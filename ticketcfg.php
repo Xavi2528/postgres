@@ -89,8 +89,7 @@ form.tc{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
   <div class="ln"><div class="tx"><?php for ($i = 1; $i <= 3; $i++) echo '<input name="lin' . $i . '" value="' . $v('lin' . $i) . '" maxlength="40">'; ?></div>
     <label class="ck" style="align-self:flex-end"><input type="checkbox" name="exl" value="1"<?= $ck('exl') ?>> Lletra Gran a les Linees</label></div>
 </div>
-<div class="bt"><button><span class="v">✔</span>ACEPTAR</button><a href="gestion.php"><span class="x">✖</span>CANCEL·LAR</a>
-  <a class="off" title="Todavía no está en la web" onclick="return false" href="#"><span style="font-size:28px">👤</span>Código Usuario</a></div></div>
+<div class="bt"><button><span class="v">✔</span>ACEPTAR</button><a href="gestion.php"><span class="x">✖</span>CANCEL·LAR</a></div></div>
 <div data-teclado></div>
 </form>
 <script src="assets/teclado.js"></script>
