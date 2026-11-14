@@ -23,16 +23,21 @@ $tiles = [
 ];
 ?>
 <style>
-.ft{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:980px;margin:0 auto}
-.ft a,.ft div.t{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:104px;padding:8px;background:linear-gradient(#fff,#ece6d8);border:1px solid #b9b19c;border-radius:4px;color:#1d2fd0;font-weight:700;font-size:13px;text-align:center;text-decoration:none;letter-spacing:.2px}
-.ft a:hover{background:#fff7dd}.ft .ic{font-size:34px;line-height:1}.ft .off{opacity:.38;pointer-events:none;filter:grayscale(.6)}
-.ft .sal{grid-column:4}.fb{max-width:980px;margin:0 auto 10px}
-@media(max-width:700px){.ft{grid-template-columns:repeat(2,1fr)}.ft .sal{grid-column:2}}
+/* Todo en una pantalla, sin desplazarse: 6 columnas y botones que se ajustan a la altura disponible */
+body{height:100vh;display:flex;flex-direction:column;overflow:hidden}main.wide{margin:2px 4px;flex:1;display:flex;flex-direction:column;min-height:0}
+.fb{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:0 0 4px}
+.fb h1{margin:0;font-size:20px}.fb form,.fb .any{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.fb .btn,.fb button{padding:5px 10px}
+.ft{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(4,minmax(54px,1fr));gap:4px;flex:1;min-height:0}
+.ft a,.ft div.t{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px;background:linear-gradient(#fff,#ece6d8);border:1px solid #b9b19c;border-radius:4px;color:#1d2fd0;font-weight:700;font-size:12px;line-height:1.15;text-align:center;text-decoration:none;overflow:hidden}
+.ft a:hover{background:#fff7dd}.ft .ic{font-size:clamp(20px,5vh,32px);line-height:1}.ft .off{opacity:.38;pointer-events:none;filter:grayscale(.6)}
+@media(max-width:700px),(max-height:420px){body{height:auto;overflow:auto}.ft{grid-template-columns:repeat(3,1fr);grid-template-rows:none;grid-auto-rows:72px}}
 </style>
-<div class="fb"><h1 style="margin:6px 0">Funciones <small style="font-weight:400;font-size:14px">· <?= h($quien['g_des'] ?? '') ?></small></h1>
-<?php if ($msg) echo '<p style="color:#b00020;font-weight:bold">' . $msg . '</p>'; ?>
-<form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-  <span>🔑 Llave maestra:</span><input type="password" name="maestra" autocomplete="off" style="width:150px"><button class="sec">Abrir todo</button></form></div>
+<div class="fb"><h1>Funciones <small style="font-weight:400;font-size:13px">· <?= h($quien['g_des'] ?? '') ?></small></h1>
+<form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+  <span>🔑</span><input type="password" name="maestra" autocomplete="off" placeholder="Llave maestra" style="width:130px"><button class="sec">Abrir todo</button></form>
+<div class="any" id="any"><b>Año:</b>
+<?php foreach (cfg('years') as $y) echo '<a class="btn' . ($y === year() ? '' : ' sec') . '" href="funciones.php?setyear2=' . $y . '">' . $y . '</a>'; ?></div>
+<?php if ($msg) echo '<span style="color:#b00020;font-weight:bold">' . $msg . '</span>'; ?></div>
 <div class="ft">
 <?php foreach ($tiles as [$t, $ic, $u, $perm]):
     $ok = $u !== null && puede($perm);
@@ -42,6 +47,4 @@ $tiles = [
 endforeach; ?>
 <a class="sal" href="funciones.php?fin=1"><span class="ic">🚪</span>SORTIR</a>
 </div>
-<div id="any" class="fb" style="margin-top:14px"><b>Año de trabajo:</b>
-<?php foreach (cfg('years') as $y) echo '<a class="btn' . ($y === year() ? '' : ' sec') . '" href="funciones.php?setyear2=' . $y . '">' . $y . '</a> '; ?></div>
 <?php foot();

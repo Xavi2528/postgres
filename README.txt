@@ -72,7 +72,8 @@ INSTALAR COMO APLICACION (pantalla completa, sin barras del navegador)
   (modo quiosco: sin barras; se sale con Alt+F4).
 
 ENVÍO A LA CENTRAL (.MMM POR FTP)
-- Al cerrar el Z se prepara el mismo paquete .MMM que el "Enviar datos" del tpvwin (R + número de tienda + díames + horaminuto + año)
+- Al cerrar el Z se prepara el mismo paquete .MMM que el "Enviar datos" del tpvwin (R + número de tienda + díames + horaminuto + año),
+  con las mismas 21 tablas (T21, T24, T42, T44, T71, T70ENCL, T73, T12CLI, T60PRES, T23SAL, T80ALM, T61APC3, T52ACC, T90MENC, TPVTEMP)
   con todos los Z cerrados desde el último envío, y se guarda en data/enviar.
 - Funciones > ENVIAMENT CENTRAL: número de tienda (el de entrar en el facwin), servidor, puerto, usuario, clave y carpeta del FTP
   (por defecto /CENTRAL, como el tpvwin). "Probar conexión" comprueba los datos y "Enviar ahora" sube lo pendiente.

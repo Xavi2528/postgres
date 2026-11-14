@@ -10,9 +10,22 @@ function envio_q(string $sql, array $p = []): ?array {
     try { return q($sql, $p); } catch (PDOException $e) { error_log('tpvweb envío: ' . $e->getMessage()); return null; }
 }
 
+/** Busca la tabla en la base del año y en la común (en el tpvwin unas están en la carpeta del año y otras en TPVWIN).
+ *  $sql lleva {T} donde va el nombre. Devuelve las filas, o null si la tabla no existe en ningún sitio. */
+function envio_t(array $nombres, string $sql, array $p = [], bool $comunPrimero = false): ?array {
+    foreach ($nombres as $n) {
+        $donde = $comunPrimero ? [tcom($n), $n] : [$n, tcom($n)];
+        foreach (array_unique($donde) as $t) {
+            try { return q(str_replace('{T}', $t, $sql), $p); } catch (PDOException $e) {}
+        }
+    }
+    error_log('tpvweb envío: no se encuentra la tabla ' . implode('/', $nombres));
+    return null;
+}
+
 /** Paquete con los cierres hechos entre $desde y $hasta (Y-m-d), sus tickets y movimientos, los créditos pendientes,
  *  los encargos desde $desde, los clientes y la presencia. Devuelve [nombre del fichero, contenido]. */
-function envio_paquete(string $desde, string $hasta, ?int $ts = null): array {
+function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $quien = ''): array {
     $ts ??= time();
     $T = fn(string $f) => file_get_contents(__DIR__ . '/mmm/' . $f);
     $tablas = [];                                                     // nombre en el paquete => [plantilla .db, filas, plantilla .PX o null]
@@ -36,10 +49,23 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null): array {
         $docs = array_map(fn($e) => (int)$e['tpv_doc'], $enc); $in = implode(',', array_fill(0, count($docs), '?'));
         $tablas['T71TRAS.db']  = ['T71TRAS.db',  $enc];
         $tablas['T71TRASL.db'] = ['T71TRASL.db', envio_q("SELECT * FROM t71encl WHERE tpv_doc IN ($in) ORDER BY tpv_doc, tpv_num", $docs) ?? []];
+        if (($fij = envio_t(['t70encl'], 'SELECT * FROM {T}', [], true)) !== null) $tablas['T70ENCL.DB'] = ['T70ENCL.db', $fij, 'T70ENCL.PX'];   // encargos fijos
+    }
+    // Albaranes (devoluciones) de esas fechas, con sus líneas
+    $alb = envio_t(['t73alb'], 'SELECT * FROM {T} WHERE tpv_fec >= ? AND tpv_fec <= ? ORDER BY tpv_doc', [$desde, $hasta]);
+    if ($alb) {
+        $docs = array_map(fn($e) => (int)$e['tpv_doc'], $alb); $in = implode(',', array_fill(0, count($docs), '?'));
+        $tablas['T73TRAS.db']  = ['T73TRAS.db', $alb];
+        $tablas['T73TRASL.db'] = ['T73TRASL.db', envio_t(['t73albl', 't73lin', 't73albaral'], "SELECT * FROM {T} WHERE tpv_doc IN ($in) ORDER BY tpv_doc, tpv_num", $docs) ?? []];
     }
     if ($cli = envio_q('SELECT * FROM t12cli')) $tablas['T12CLI.db'] = ['T12CLI.db', $cli, 'T12CLI.PX'];
     if ($pre = envio_q('SELECT * FROM t60pres')) $tablas['T60PRES.db'] = ['T60PRES.db', $pre, 'T60PRES.PX'];
     if ($sal = envio_q('SELECT * FROM t23sal')) $tablas['T23SAL.db'] = ['T23SAL.db', $sal];
+    // Tablas que el tpvwin envía enteras
+    foreach (['T80ALM.DB' => ['T80ALM.db', 't80alm'], 'T61APC3.DB' => ['T61APC3.db', 't61apc3'], 'T52ACC.DB' => ['T52ACC.db', 't52acc'], 'T90MENC.db' => ['T90MENC.db', 't90menc']] as $nom => [$pl, $tb])
+        if (($f = envio_t([$tb], 'SELECT * FROM {T}', [], true)) !== null) $tablas[$nom] = [$pl, $f];
+    // TPVTEMP: una fila con las fechas del envío y quién lo hace (como el tpvwin)
+    if ($tablas) $tablas['TPVTEMP.db'] = ['TPVTEMP.db', [['tpv_fec' => $desde, 'tpv_des1' => date('d/m/Y', strtotime($hasta)), 'tpv_des' => mb_substr($quien, 0, 30)]]];
 
     $fich = [];
     foreach ($tablas as $nombre => $t) {
@@ -71,12 +97,12 @@ function envio_carpeta(): string {
  *  (así entran los Z que se hayan cerrado desde entonces) y lo deja en la carpeta de envío. Nunca impide el cierre. */
 function envio_al_cerrar(int $z): ?string {
     try {
-        $f = q1('SELECT num_fec FROM t24cie WHERE num_z = ?', [$z]);
+        $f = q1('SELECT c.num_fec, t.g_des FROM t24cie c LEFT JOIN t13tra t ON t.g_cod = c.num_cai WHERE c.num_z = ?', [$z]);
         $dia = substr((string)($f['num_fec'] ?? date('Y-m-d')), 0, 10);
         $ult = envio_carpeta() . '/ultimo_envio.txt';
         $desde = trim((string)@file_get_contents($ult));
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $desde) || $desde > $dia || $desde < date('Y-m-d', strtotime($dia . ' -31 days'))) $desde = $dia;
-        [$nombre, $bytes] = envio_paquete($desde, $dia);
+        [$nombre, $bytes] = envio_paquete($desde, $dia, null, trim((string)($f['g_des'] ?? '')));
         $ruta = envio_carpeta() . '/' . $nombre;
         if (@file_put_contents($ruta, $bytes, LOCK_EX) === false) throw new RuntimeException('no se pudo escribir ' . $ruta);
         @file_put_contents($ult, $dia, LOCK_EX);
