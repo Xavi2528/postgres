@@ -4,6 +4,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/paradox.php';
 require_once __DIR__ . '/mmm.php';
+require_once __DIR__ . '/ajustes.php';
 
 /** Lanza una consulta y, si la tabla no existe en esta instalación, devuelve null (esa tabla no se envía). */
 function envio_q(string $sql, array $p = []): ?array {
@@ -29,8 +30,9 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
     $ts ??= time();
     $T = fn(string $f) => file_get_contents(__DIR__ . '/mmm/' . $f);
     $tablas = [];                                                     // nombre en el paquete => [plantilla .db, filas, plantilla .PX o null]
+    $on = envio_conf();                                               // casillas de Gestió > Comunicacions > Configuració
 
-    $cie = envio_q('SELECT * FROM t24cie WHERE num_fec >= ? AND num_fec <= ? ORDER BY num_z', [$desde, $hasta]) ?? [];
+    $cie = !$on[12] ? [] : envio_q('SELECT * FROM t24cie WHERE num_fec >= ? AND num_fec <= ? ORDER BY num_z', [$desde, $hasta]) ?? [];
     if ($cie) {
         $zs = array_map(fn($c) => (int)$c['num_z'], $cie); $in = implode(',', array_fill(0, count($zs), '?'));
         $tablas['T21TRAS.db']  = ['T21TRAS.db',  envio_q("SELECT * FROM t21cab WHERE tpv_z IN ($in) ORDER BY tpv_z, tpv_doc", $zs) ?? []];
@@ -38,13 +40,13 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
         $tablas['T24TRAS.db']  = ['T24TRAS.db',  $cie];
     }
     // Movimientos de los Z ya cerrados en esas fechas
-    $mov = envio_q('SELECT m.* FROM t42mov m JOIN t24cie c ON c.num_z = m.g_numz AND c.num_fec IS NOT NULL WHERE m.g_fec >= ? AND m.g_fec <= ? ORDER BY m.g_numz', [$desde, $hasta]);
+    $mov = !$on[11] ? null : envio_q('SELECT m.* FROM t42mov m JOIN t24cie c ON c.num_z = m.g_numz AND c.num_fec IS NOT NULL WHERE m.g_fec >= ? AND m.g_fec <= ? ORDER BY m.g_numz', [$desde, $hasta]);
     if ($mov) $tablas['T42TRAS.DB'] = ['T42TRAS.db', $mov];
     // Crédito: siempre todo lo pendiente de cobrar
-    $cre = envio_q('SELECT * FROM ' . tcre() . " WHERE g_pag IS NULL OR g_pag = '' ORDER BY g_numz");
+    $cre = !$on[10] ? null : envio_q('SELECT * FROM ' . tcre() . " WHERE g_pag IS NULL OR g_pag = '' ORDER BY g_numz");
     if ($cre) $tablas['T44TRAS.db'] = ['T44TRAS.db', $cre];
     // Encargos desde la fecha inicial (también los de días posteriores)
-    $enc = envio_q('SELECT * FROM t71enc WHERE tpv_fec >= ? ORDER BY tpv_doc', [$desde]);
+    $enc = !$on[13] ? null : envio_q('SELECT * FROM t71enc WHERE tpv_fec >= ? ORDER BY tpv_doc', [$desde]);
     if ($enc) {
         $docs = array_map(fn($e) => (int)$e['tpv_doc'], $enc); $in = implode(',', array_fill(0, count($docs), '?'));
         $tablas['T71TRAS.db']  = ['T71TRAS.db',  $enc];
@@ -52,18 +54,18 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
         if (($fij = envio_t(['t70encl'], 'SELECT * FROM {T}', [], true)) !== null) $tablas['T70ENCL.DB'] = ['T70ENCL.db', $fij, 'T70ENCL.PX'];   // encargos fijos
     }
     // Albaranes (devoluciones) de esas fechas, con sus líneas
-    $alb = envio_t(['t73alb'], 'SELECT * FROM {T} WHERE tpv_fec >= ? AND tpv_fec <= ? ORDER BY tpv_doc', [$desde, $hasta]);
+    $alb = !$on[15] ? null : envio_t(['t73alb'], 'SELECT * FROM {T} WHERE tpv_fec >= ? AND tpv_fec <= ? ORDER BY tpv_doc', [$desde, $hasta]);
     if ($alb) {
         $docs = array_map(fn($e) => (int)$e['tpv_doc'], $alb); $in = implode(',', array_fill(0, count($docs), '?'));
         $tablas['T73TRAS.db']  = ['T73TRAS.db', $alb];
         $tablas['T73TRASL.db'] = ['T73TRASL.db', envio_t(['t73albl', 't73lin', 't73albaral'], "SELECT * FROM {T} WHERE tpv_doc IN ($in) ORDER BY tpv_doc, tpv_num", $docs) ?? []];
     }
-    if ($cli = envio_q('SELECT * FROM t12cli')) $tablas['T12CLI.db'] = ['T12CLI.db', $cli, 'T12CLI.PX'];
-    if ($pre = envio_q('SELECT * FROM t60pres')) $tablas['T60PRES.db'] = ['T60PRES.db', $pre, 'T60PRES.PX'];
+    if ($on[4] && $cli = envio_q('SELECT * FROM t12cli')) $tablas['T12CLI.db'] = ['T12CLI.db', $cli, 'T12CLI.PX'];
+    if ($on[9] && $pre = envio_q('SELECT * FROM t60pres')) $tablas['T60PRES.db'] = ['T60PRES.db', $pre, 'T60PRES.PX'];
     if ($sal = envio_q('SELECT * FROM t23sal')) $tablas['T23SAL.db'] = ['T23SAL.db', $sal];
     // Tablas que el tpvwin envía enteras
-    foreach (['T80ALM.DB' => ['T80ALM.db', 't80alm'], 'T61APC3.DB' => ['T61APC3.db', 't61apc3'], 'T52ACC.DB' => ['T52ACC.db', 't52acc'], 'T90MENC.db' => ['T90MENC.db', 't90menc']] as $nom => [$pl, $tb])
-        if (($f = envio_t([$tb], 'SELECT * FROM {T}', [], true)) !== null) $tablas[$nom] = [$pl, $f];
+    foreach (['T80ALM.DB' => ['T80ALM.db', 't80alm', 16], 'T61APC3.DB' => ['T61APC3.db', 't61apc3', 18], 'T52ACC.DB' => ['T52ACC.db', 't52acc', 0], 'T90MENC.db' => ['T90MENC.db', 't90menc', 17]] as $nom => [$pl, $tb, $n])
+        if (($n === 0 || $on[$n]) && ($f = envio_t([$tb], 'SELECT * FROM {T}', [], true)) !== null) $tablas[$nom] = [$pl, $f];
     // TPVTEMP: una fila con las fechas del envío y quién lo hace (como el tpvwin)
     if ($tablas) $tablas['TPVTEMP.db'] = ['TPVTEMP.db', [['tpv_fec' => $desde, 'tpv_des1' => date('d/m/Y', strtotime($hasta)), 'tpv_des' => mb_substr($quien, 0, 30)]]];
 

@@ -4,7 +4,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/envio.php';
 
-const FTP_DEF = ['tienda' => '', 'host' => '', 'puerto' => 21, 'usuario' => '', 'clave' => '', 'carpeta' => '/CENTRAL', 'pasivo' => true, 'ftps' => false, 'auto' => true];
+const FTP_DEF = ['tienda' => '', 'host' => '', 'puerto' => 21, 'usuario' => '', 'clave' => '', 'carpeta' => '/CENTRAL', 'pasivo' => true, 'ftps' => false, 'auto' => true, 'proxy' => false, 'proxy_host' => ''];
 
 function ftp_cfg_ruta(): string { return dirname(__DIR__) . '/data/ftp.php'; }
 
@@ -17,7 +17,7 @@ function ftp_cfg_guardar(array $c): void {
     $c = array_replace(FTP_DEF, array_intersect_key($c, FTP_DEF));
     $d = dirname(ftp_cfg_ruta());
     if (!is_dir($d)) @mkdir($d, 0770, true);
-    $php = "<?php\n// Datos del FTP de la central (se cambian en Funciones > Enviament central).\nreturn " . var_export($c, true) . ";\n";
+    $php = "<?php\n// Datos del FTP de la central (se cambian en Funcions > Gestió > Comunicacions > Configuració FTP).\nreturn " . var_export($c, true) . ";\n";
     if (@file_put_contents(ftp_cfg_ruta(), $php, LOCK_EX) === false) throw new RuntimeException('No se puede escribir ' . ftp_cfg_ruta());
     if (function_exists('opcache_invalidate')) @opcache_invalidate(ftp_cfg_ruta(), true);
 }
