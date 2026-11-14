@@ -10,16 +10,20 @@ function magatzem_tablas(): void {
     static $hecho = false; if ($hecho) return; $hecho = true;
     $my = cfg('driver') === 'mysql'; $d = $my ? 'DOUBLE' : 'REAL'; $e = $my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
     $sql = [
-        "CREATE TABLE IF NOT EXISTS t72ped (lin_fec DATE NOT NULL, lin_via CHAR(1) NOT NULL, lin_num INT NOT NULL, lin_fec1 DATE NULL, lin_art INT NULL,
+        't72ped' => "CREATE TABLE t72ped (lin_fec DATE NOT NULL, lin_via CHAR(1) NOT NULL, lin_num INT NOT NULL, lin_fec1 DATE NULL, lin_art INT NULL,
             lin_des VARCHAR(27) NULL, lin_can $d NULL, lin_can1 $d NULL, lin_ser $d NULL, lin_env CHAR(2) NULL, lin_alb SMALLINT NULL, lin_win VARCHAR(12) NULL,
             lin_fecc DATE NULL, lin_horc VARCHAR(5) NULL, lin_fecm DATE NULL, lin_horm VARCHAR(5) NULL, PRIMARY KEY (lin_fec, lin_via, lin_num))$e",
-        "CREATE TABLE IF NOT EXISTS t73alb (tpv_doc INT NOT NULL PRIMARY KEY, tpv_cli INT NULL, tpv_fec DATE NULL, tpv_nom VARCHAR(25) NULL, tpv_ref VARCHAR(25) NULL,
+        't73alb' => "CREATE TABLE t73alb (tpv_doc INT NOT NULL PRIMARY KEY, tpv_cli INT NULL, tpv_fec DATE NULL, tpv_nom VARCHAR(25) NULL, tpv_ref VARCHAR(25) NULL,
             tpv_ser SMALLINT NULL, tpv_ent SMALLINT NULL, tpv_reg CHAR(1) NULL)$e",
-        "CREATE TABLE IF NOT EXISTS t73albl (tpv_doc INT NOT NULL, tpv_num INT NOT NULL, tpv_fec DATE NULL, tpv_cli INT NULL, tpv_art INT NULL, tpv_des VARCHAR(27) NULL,
+        't73albl' => "CREATE TABLE t73albl (tpv_doc INT NOT NULL, tpv_num INT NOT NULL, tpv_fec DATE NULL, tpv_cli INT NULL, tpv_art INT NULL, tpv_des VARCHAR(27) NULL,
             tpv_can $d NULL, tpv_reg CHAR(1) NULL, tpv_can1 $d NULL, tpv_pre1 $d NULL, PRIMARY KEY (tpv_doc, tpv_num))$e",
-        'CREATE TABLE IF NOT EXISTS ' . tcom('t80alm') . " (tpv_art INT NOT NULL PRIMARY KEY, tpv_des VARCHAR(25) NULL, tpv_can $d NULL)$e",
+        tcom('t80alm') => 'CREATE TABLE ' . tcom('t80alm') . " (tpv_art INT NOT NULL PRIMARY KEY, tpv_des VARCHAR(25) NULL, tpv_can $d NULL)$e",
     ];
-    foreach ($sql as $q) db()->exec($q);
+    foreach ($sql as $t => $q) {
+        try { db()->query("SELECT 1 FROM $t LIMIT 1"); continue; } catch (Throwable $e) {}     // ya existe: no hace falta permiso CREATE
+        try { db()->exec($q); }
+        catch (Throwable $e) { throw new RuntimeException('No se puede crear la tabla ' . str_replace('`', '', $t) . ' (' . $e->getMessage() . '). Créala con el archivo crear_tablas_pedidos.sql.'); }
+    }
 }
 
 /** Suma (o resta) al stock de un artículo; si no está en el magatzem, lo da de alta. */
