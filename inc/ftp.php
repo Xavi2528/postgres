@@ -4,7 +4,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/envio.php';
 
-const FTP_DEF = ['tienda' => '', 'host' => '', 'puerto' => 21, 'usuario' => '', 'clave' => '', 'carpeta' => '/CENTRAL', 'pasivo' => true, 'ftps' => false, 'auto' => true, 'proxy' => false, 'proxy_host' => ''];
+const FTP_DEF = ['tienda' => '', 'host' => '', 'puerto' => 21, 'usuario' => '', 'clave' => '', 'carpeta' => '/CENTRAL', 'pasivo' => true, 'ftps' => false, 'auto' => true, 'proxy' => false, 'proxy_host' => '', 'carpeta_rebre' => '/TPVWIN'];
 
 function ftp_cfg_ruta(): string { return dirname(__DIR__) . '/data/ftp.php'; }
 

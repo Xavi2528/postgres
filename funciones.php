@@ -15,7 +15,7 @@ $quien = q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)($_SESSION['func_c
 
 // Botones como en Funcions del tpvwin, en el mismo orden (4 columnas). [texto, icono, página (null = aún no en la web), permiso]
 $tiles = [
-    ['GESTIO', '🛠️', 'gestion.php', 37], ['COPIA SEGURETAT', '💾', null, 4], ['REBRE DADES', '⬇️', null, 5], ['ENVIAR DADES CENTRAL', '⬆️', 'central.php', 32],
+    ['GESTIO', '🛠️', 'gestion.php', 37], ['COPIA SEGURETAT', '💾', null, 4], ['REBRE DADES', '⬇️', 'rebre.php', 5], ['ENVIAR DADES CENTRAL', '⬆️', 'central.php', 32],
     ['PREVISIO FORN', '🧺', null, 33], ['VALORACIO FULLA', '📄', null, 34], ['ALBARA MAGATZEM', '🚚', null, 35], ['REGULARITZAR MAGATZEM', '📋', null, 35],
     ['RESUM FACTURES SIMPLIFICADES', '👥', 'ventas.php', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 'clientes.php', 12], ['CANVI Torn/Calaix', '🗄️', null, 17], ['TANCAR CAIXA', '💰', 'cerrar.php', 6],
     ['TIQUETS ANTERIORS', '🎫', 'cierres.php', 22], ['MISSATGE CENTRAL', '💬', null, 0], ['TASQUES CENTRAL', '📅', null, 0], ['DEVOLUCIONS', '🛒', null, 0],

@@ -89,3 +89,11 @@ FUNCIONS Y GESTIÓ (como el tpvwin)
 - COMUNICACIONS > Configuració FTP: pantalla INTERNET (servidor, usuario, clave, puerto, pasivo, proxy, carpeta, botiga).
 - COMUNICACIONS > Configuració: qué datos se envían a la central (campo EM_CONF de T52ACC). El envío lo respeta.
 - ENVIAR DADES CENTRAL: envía un periodo (des de / fins a) o reintenta lo pendiente.
+
+REBRE DADES (datos que manda la central)
+- Funcions > REBRE DADES > "Rebre de l'FTP": descarga de la carpeta /TPVWIN del FTP los paquetes T + número de tienda (T06....MMM)
+  y los borra del FTP, como el tpvwin. También se puede abrir un .MMM desde un PenDrive.
+- Se ve qué trae cada paquete (artículos, treballadors, clients, textes, taula, tipus moviments, conf. tiquet, missatges, APPCC)
+  y a qué tabla va. Con ACEPTAR, cada tabla marcada sustituye a la de la base con el mismo nombre (T13TRA -> t13tra...).
+  Antes se guarda una copia de cada tabla en data/rebre/copia/<fecha>/. Los paquetes puestos pasan a data/rebre/posats.
+- A los trabajadores que ya han fichado se les mantiene el fichaje.
