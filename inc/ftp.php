@@ -68,7 +68,20 @@ function ftp_entrar($con, string $dir): bool {
         if ($d !== '' && @ftp_chdir($con, $d)) return true;
         @ftp_chdir($con, $ini);
     }
-    // Sin distinguir mayúsculas, parte a parte desde donde deja el FTP al entrar
+    if (ftp_entrar_ci($con, $rel)) return true;
+    @ftp_chdir($con, $ini);
+    // Un nivel más abajo (p. ej. /httpdocs/CENTRAL en los servidores Plesk)
+    foreach (ftp_carpetas($con) as $sub) {
+        if (!@ftp_chdir($con, $sub)) continue;
+        if (@ftp_chdir($con, $rel) || ftp_entrar_ci($con, $rel)) return true;
+        @ftp_chdir($con, $ini);
+    }
+    return false;
+}
+
+/** Entra parte a parte sin distinguir mayúsculas desde la carpeta actual. */
+function ftp_entrar_ci($con, string $rel): bool {
+    $ini = @ftp_pwd($con) ?: '/';
     foreach (explode('/', $rel) as $parte) {
         $ok = false;
         foreach (ftp_carpetas($con) as $f) if (strcasecmp($f, $parte) === 0 && @ftp_chdir($con, $f)) { $ok = true; break; }
