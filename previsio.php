@@ -14,7 +14,7 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 .top{display:flex;align-items:baseline;gap:40px;font:700 22px system-ui,sans-serif;padding:2px 4px;white-space:nowrap;overflow:hidden}
 .top small{font-size:13px;margin-left:auto}
 .pv{flex:1;display:grid;grid-template-columns:minmax(330px,38%) 1fr;gap:8px;min-height:0}
-.L{display:flex;flex-direction:column;gap:4px;min-height:0}.R{display:flex;flex-direction:column;gap:6px;min-height:0}
+.L{display:flex;flex-direction:column;gap:4px;min-height:0}.R{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0}
 .ls{flex:1;overflow:auto;background:#fff;border:1px solid #888;min-height:120px}
 .ls table{width:100%;border-collapse:collapse;font:700 15px system-ui,sans-serif}
 .ls th{background:#fbe7a6;font-weight:400;font-size:13px;text-align:left;border:1px solid #999;padding:1px 4px;position:sticky;top:0}
@@ -30,7 +30,8 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 .grid5{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:minmax(70px,1fr);flex:1;min-height:0}
 .bot{display:flex;gap:6px;background:#f07c28;padding:6px;justify-content:center}
 .bot button{width:132px;height:70px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);font:700 15px system-ui;color:#222;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.bot button b{font-size:26px;line-height:1}.bot button:disabled{opacity:.4;cursor:default}
+.bot button b{font-size:26px;line-height:1}.bot button[hidden]{display:none}.bot button.ok{width:280px;flex-shrink:1;height:auto;min-height:96px;margin-top:-30px;background:linear-gradient(#e9ffe9,#9be59b);border:2px solid #2a2;font-size:18px}.bot button.ok b{font-size:40px}
+.bot{align-items:flex-end}.bot button:disabled{opacity:.4;cursor:default}
 .big{flex:1;display:flex;align-items:flex-start;justify-content:center;padding-top:40px}.big div{background:#aaa;font:700 40px system-ui;padding:4px 10px;line-height:1.15}
 .av{font:700 16px system-ui;color:#b00020;text-align:center;white-space:pre-line;min-height:20px}
 .modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;z-index:50}.modal.on{display:flex}
@@ -59,9 +60,10 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
     <div class="bot">
       <button type="button" id="bSor"><b>🚪</b>SORTIR</button>
       <button type="button" id="bAce"><b style="color:#2a2">✔</b>ACEPTAR</button>
+      <?php if ($val): ?><button type="button" id="bOk" class="ok" title="Confirma la línea y pasa a la siguiente (Intro)"><b>🧺 OK</b>SEGÜENT LINEA</button><?php endif; ?>
       <button type="button" id="bVia">CANVIAR EL VIATGE</button>
-      <button type="button" id="bImp"<?= $val ? ' disabled' : '' ?>><b>🖨️</b>IMPRIMIR</button>
-      <button type="button" id="bCop"<?= $val ? ' disabled' : '' ?>><b>📅</b>COPIAR</button>
+      <button type="button" id="bImp"<?= $val ? ' hidden' : '' ?>><b>🖨️</b>IMPRIMIR</button>
+      <button type="button" id="bCop"<?= $val ? ' hidden' : '' ?>><b>📅</b>COPIAR</button>
     </div>
   </div>
 </div>
@@ -142,6 +144,7 @@ $('barra').onclick = () => {
   if (!l.alb) { if (buf !== '') { const v = cantidad(); if (v === null) return; l.ser = v; } else if (l.ser === null) l.ser = l.can; l.mk = true; }
   buf = ''; const sig = L.findIndex((x, i) => i > sel && !x.alb); sel = sig >= 0 ? sig : Math.min(sel + 1, L.length - 1); pinta();
 };
+if ($('bOk')) $('bOk').onclick = () => $('barra').click();
 document.addEventListener('keydown', e => { if (VAL && e.key === 'Enter') { e.preventDefault(); $('barra').click(); } });
 
 // ---------- pantalla de artículos (PREVISIO) ----------
