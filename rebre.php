@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 /** "T06141115302026.MMM" -> "Botiga 6 · 14/11 15:30" */
 function rebre_titulo(string $n): string {
-    if (!preg_match('/^T(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{4})/i', $n, $m)) return $n;
+    if (!preg_match('/^[TR](\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{4})/i', $n, $m)) return $n;
     return "Botiga " . (int)$m[1] . " · {$m[2]}/{$m[3]}/{$m[6]} {$m[4]}:{$m[5]}";
 }
 

@@ -91,7 +91,7 @@ FUNCIONS Y GESTIÓ (como el tpvwin)
 - ENVIAR DADES CENTRAL: envía un periodo (des de / fins a) o reintenta lo pendiente.
 
 REBRE DADES (datos que manda la central)
-- Funcions > REBRE DADES > "Rebre de l'FTP": descarga de la carpeta /TPVWIN del FTP los paquetes T + número de tienda (T06....MMM)
+- Funcions > REBRE DADES > "Rebre de l'FTP": descarga de la carpeta /TPVWIN del FTP los paquetes T o R + número de tienda (T06....MMM o R06....MMM)
   y los borra del FTP, como el tpvwin. También se puede abrir un .MMM desde un PenDrive.
 - Se ve qué trae cada paquete (artículos, treballadors, clients, textes, taula, tipus moviments, conf. tiquet, missatges, APPCC)
   y a qué tabla va. Con ACEPTAR, cada tabla marcada sustituye a la de la base con el mismo nombre (T13TRA -> t13tra...).

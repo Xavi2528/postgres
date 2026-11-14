@@ -1,6 +1,6 @@
 <?php
 // REBRE DADES: como "Recibir datos" del tpvwin (TpvEnvC.pas). La central deja en el FTP, carpeta \TPVWIN, paquetes .MMM
-// que empiezan por T + número de tienda (T06....MMM). Se descargan (y se borran del FTP, como hace el tpvwin), se abren y
+// que empiezan por T o R + número de tienda (T06....MMM o R06....MMM). Se descargan (y se borran del FTP, como hace el tpvwin), se abren y
 // cada tabla Paradox que traen sustituye a la tabla del mismo nombre de la base (T13TRA -> t13tra, T11ART -> t11art...).
 declare(strict_types=1);
 require_once __DIR__ . '/ftp.php';
@@ -8,7 +8,7 @@ require_once __DIR__ . '/paradox.php';
 
 /** Grupos de la pantalla de recibir del tpvwin: nº de casilla (DBDATn) => [texto, prefijos de las tablas]. */
 const REBRE_GRUPOS = [
-    1 => ['ARTICLES/GRUPS/TARIFA', ['T11', 'T31', 'T32']], 2 => ['CONFIGURACIO PANTALLA', ['T15', 'T33']], 3 => ['TREBALLADORS', ['T13']],
+    1 => ['ARTICLES/GRUPS/TARIFA', ['T11', 'T14', 'T31', 'T32']], 2 => ['CONFIGURACIO PANTALLA', ['T15', 'T33']], 3 => ['TREBALLADORS', ['T13']],
     4 => ['CLIENTS', ['T12']], 5 => ['TEXTES', ['T43']], 6 => ['TAULA', ['T34']], 7 => ['TIPUS MOVIMENTS', ['T41']],
     8 => ['CONFIGURACIO TIQUET', ['T51']], 17 => ['MISSATGES', ['T90']], 18 => ['APPCC', ['T61']],
 ];
@@ -152,16 +152,18 @@ function rebre_aplicar(string $ruta, array $grupos): array {
     return $res;
 }
 
-/** Descarga del FTP los paquetes de esta tienda (T + tienda + ....MMM) y los borra del FTP, como el tpvwin.
+/** Descarga del FTP los paquetes de esta tienda (T o R + tienda + ....MMM) y los borra del FTP, como el tpvwin.
  *  Devuelve [nº descargados, error o null]. */
 function rebre_ftp(?array $c = null): array {
     $c ??= ftp_cfg();
+    $nd = fn($d) => strtoupper(trim(str_replace('\\', '/', (string)$d), '/'));
+    if ($nd($c['carpeta_rebre'] ?: '/TPVWIN') === $nd($c['carpeta'])) return [0, 'La carpeta de Rebre no puede ser la misma que la de Enviar (se cogerían los envíos de la tienda).'];
     try { $con = ftp_abrir(array_replace($c, ['carpeta' => $c['carpeta_rebre'] ?: '/TPVWIN'])); } catch (Throwable $e) { ftp_log('ERROR rebre: ' . $e->getMessage()); return [0, $e->getMessage()]; }
-    $pre = 'T' . str_pad(envio_tienda(), 2, '0', STR_PAD_LEFT);
+    $tie = str_pad(envio_tienda(), 2, '0', STR_PAD_LEFT);         // el tpvwin antiguo usa T06..., el facwin actual R06...
     $ok = 0; $err = null;
     foreach (@ftp_nlist($con, '.') ?: [] as $f) {
         $n = basename(str_replace('\\', '/', $f));
-        if (strcasecmp(substr($n, 0, 3), $pre) !== 0 || !preg_match('/\.mmm$/i', $n)) continue;
+        if (!preg_match('/^[TR]' . $tie . '.*\.mmm$/i', $n)) continue;
         $local = rebre_carpeta() . '/' . $n;
         if (@ftp_get($con, $local . '.part', $n, FTP_BINARY) && (($sz = @ftp_size($con, $n)) < 0 || $sz === filesize($local . '.part'))) {
             rename($local . '.part', $local); @ftp_delete($con, $n); $ok++;
