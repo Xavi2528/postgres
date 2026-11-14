@@ -95,8 +95,23 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
     return [$nombre, mmm_paquete($fich, $ts)];
 }
 
-/** Número de tienda con el que entra en el facwin: el de Funciones > Enviament central, o si no el de config.php. */
+/** Número de tienda (Botiga): el de Gestió > CONFIGURACIO TICKET (T51EMP.EM_TERM, como el tpvwin);
+ *  si no está, el que se puso antes en la configuración FTP o en config.php. */
 function envio_tienda(): string {
+    static $t = null;
+    if ($t !== null) return $t;
+    try { $r = q1('SELECT * FROM ' . tcom('t51emp') . ' LIMIT 1'); $r = $r ? array_change_key_case($r, CASE_LOWER) : []; } catch (Throwable $e) { $r = []; }
+    $v = trim((string)($r['em_term'] ?? ''));
+    if ($v === '' && !array_key_exists('em_term', $r)) {
+        $f = dirname(__DIR__) . '/data/ticketcfg.php';
+        $v = is_file($f) ? trim((string)(((array)include $f)['term'] ?? '')) : '';
+    }
+    $v = preg_replace('/\D/', '', $v);
+    return $t = ($v !== '' ? str_pad($v, 2, '0', STR_PAD_LEFT) : envio_tienda_cfg());
+}
+
+/** Número de tienda de la configuración FTP antigua o de config.php. */
+function envio_tienda_cfg(): string {
     $f = dirname(__DIR__) . '/data/ftp.php';
     $t = is_file($f) ? trim((string)(((array)include $f)['tienda'] ?? '')) : '';
     return $t !== '' ? $t : (string)(cfg('mmm_tienda') ?? '01');

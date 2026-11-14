@@ -47,6 +47,11 @@ if ($a === 'funciones' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $_SESSION['func_caj'] = (int)$t['g_cod'];
     json_out(['ok' => true]);
 }
+if ($a === 'progreso') {                // barra de Enviar/Rebre dades
+    session_write_close();
+    $p = json_decode((string)@file_get_contents(__DIR__ . '/data/progreso.json'), true) ?: [];
+    json_out(($p['ts'] ?? 0) > time() - 60 ? $p : ['t' => '', 'h' => 0, 'n' => 0]);
+}
 if ($a === 'presencia') json_out(lista_cajeros());
 if ($a === 'ficha_cerrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {       // al salir del programa: la dependienta ya no está → se cierra su ficha sin pedir código
     csrf_check();

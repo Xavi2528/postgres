@@ -11,6 +11,8 @@ $ruta = $sel !== '' && is_file(rebre_carpeta() . '/' . $sel) ? rebre_carpeta() .
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    session_write_close();                                                    // para que la barra de progreso pueda preguntar mientras tanto
+    progreso('', 0, 0, true);
     $acc = (string)($_POST['acc'] ?? '');
     try {
         if ($acc === 'ftp') {
@@ -48,7 +50,8 @@ head('Rebre dades', 'funciones.php', true, true);
 $cont = null;
 if ($ruta) { try { $cont = rebre_contenido($ruta); } catch (Throwable $e) { $err = $e->getMessage(); } }
 $hay = []; if ($cont) foreach ($cont as $x) if ($x['grupo'] !== null) $hay[$x['grupo']] = true;
-$botiga = envio_tienda(); $nomb = trim((string)((ajustes_acc() ?? [])['EM_V2'] ?? ''));
+$botiga = envio_tienda(); try { $nomb = trim((string)(array_change_key_case(q1('SELECT * FROM ' . tcom('t51emp') . ' LIMIT 1') ?: [], CASE_LOWER)['em_nom'] ?? '')); } catch (Throwable $e) { $nomb = ''; }
+if ($nomb === '') $nomb = trim((string)((ajustes_acc() ?? [])['EM_V2'] ?? ''));
 // Casillas como en el tpvwin: a la izquierda 1-8 e Imatge, a la derecha 9-18
 $etq = ENVIO_DATOS + [19 => 'Imatge'];
 $orden = [1, 2, 3, 4, 5, 6, 7, 8, 19, 0, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
@@ -76,7 +79,7 @@ h1{background:#ff0;color:#1d2fd0;padding:0 6px;margin:0 0 6px;font-size:23px;lin
 .ac b{font-size:32px;line-height:1}
 .pd{font-size:13px;margin-top:6px}
 </style>
-<form method="post" class="pp" id="fp" enctype="multipart/form-data" onkeydown="return event.key !== 'Enter' || event.target.tagName === 'BUTTON'"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<form method="post" class="pp" id="fp" enctype="multipart/form-data" data-progreso onkeydown="return event.key !== 'Enter' || event.target.tagName === 'BUTTON'"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <h1>REBRE DADES DE LA CENTRAL a la Botiga <?= h($botiga) ?><?= $nomb !== '' ? '<br>' . h($nomb) : '' ?></h1>
 <div class="box lsb"><div class="ls">
 <?php if (!$pend) echo '<p>No hay datos de la central pendientes de poner. Pulsa <b>Rebre de l\'FTP</b>.</p>';
@@ -100,8 +103,9 @@ foreach ($pend as $f) { $n = basename($f); echo '<a href="rebre.php?f=' . rawurl
 <p class="pd">O desde un PenDrive: <input type="file" name="mmm" accept=".mmm,.MMM"> <button name="acc" value="subir">Obrir</button></p>
 </form>
 <div class="ac">
-  <button form="fp" name="acc" value="ftp" style="height:62px;font-size:16px">Internet<small style="font-weight:400;font-size:12px">rebre de l'FTP</small></button>
-  <?php if ($ruta && $cont !== null): ?><button form="fp" name="acc" value="posar"><b style="color:#2a2">✔</b>ACEPTAR</button><?php endif; ?>
+  <button form="fp" name="acc" value="ftp" data-progreso="Recibiendo de la central..." style="height:62px;font-size:16px">Internet<small style="font-weight:400;font-size:12px">rebre de l'FTP</small></button>
+  <?php if ($ruta && $cont !== null): ?><button form="fp" name="acc" value="posar" data-progreso="Poniendo los datos en la base..."><b style="color:#2a2">✔</b>ACEPTAR</button><?php endif; ?>
   <a href="funciones.php"><b style="color:#d00">✖</b>SORTIR</a>
 </div>
+<script src="assets/progreso.js"></script>
 <?php foot();

@@ -32,6 +32,27 @@ function ftp_pendientes(): array {
     return $f;
 }
 
+/** Progreso del envío/recepción en curso, para la barra de la pantalla (api.php?a=progreso). */
+function progreso(string $txt, int $hecho = 0, int $total = 0, bool $forzar = false): void {
+    static $ult = 0.0;
+    if (!$forzar && microtime(true) - $ult < 0.25) return;
+    $ult = microtime(true);
+    $f = dirname(__DIR__) . '/data/progreso.json';
+    @file_put_contents($f . '.tmp', json_encode(['t' => $txt, 'h' => $hecho, 'n' => $total, 'ts' => time()], JSON_UNESCAPED_UNICODE));
+    @rename($f . '.tmp', $f);
+}
+
+/** Copia por FTP mostrando el progreso. $subir: true = sube $local como $remoto, false = baja $remoto a $local. */
+function ftp_copiar($con, bool $subir, string $remoto, string $local, string $txt): bool {
+    $total = $subir ? (int)filesize($local) : max(0, (int)@ftp_size($con, $remoto));
+    $fh = @fopen($local, $subir ? 'rb' : 'wb'); if (!$fh) return false;
+    $r = $subir ? @ftp_nb_fput($con, $remoto, $fh, FTP_BINARY) : @ftp_nb_fget($con, $fh, $remoto, FTP_BINARY);
+    while ($r === FTP_MOREDATA) { progreso($txt, (int)ftell($fh), $total); $r = @ftp_nb_continue($con); }
+    $h = (int)ftell($fh); fclose($fh);
+    progreso($txt, $h, $total ?: $h, true);
+    return $r === FTP_FINISHED;
+}
+
 function ftp_log(string $m): void { @file_put_contents(envio_carpeta() . '/envios.log', date('Y-m-d H:i:s') . ' ' . $m . "\n", FILE_APPEND | LOCK_EX); }
 
 /** Últimas líneas del registro de envíos. */
@@ -118,7 +139,7 @@ function ftp_enviar_pendientes(?array $c = null, int $timeout = 15): array {
     $ok = 0; $err = null;
     foreach ($pend as $f) {
         $n = basename($f);
-        if (@ftp_put($con, $n, $f, FTP_BINARY) && (($sz = @ftp_size($con, $n)) < 0 || $sz === filesize($f))) {
+        if (ftp_copiar($con, true, $n, $f, 'ENVIANDO ' . $n) && (($sz = @ftp_size($con, $n)) < 0 || $sz === filesize($f))) {
             @rename($f, ftp_enviados() . '/' . $n);
             ftp_log('ENVIADO ' . $n . ' (' . filesize(ftp_enviados() . '/' . $n) . ' bytes)');
             $ok++;

@@ -11,11 +11,14 @@ $hasta = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['hasta'] ?? '') ? $_POST['ha
 $on = envio_conf();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    session_write_close();                                                    // para que la barra de progreso pueda preguntar mientras tanto
+    progreso('', 0, 0, true);
     if (isset($_POST['marcadas'])) foreach ($on as $i => $v) $on[$i] = !empty($_POST['d'][$i]);
     try {
         if (($_POST['acc'] ?? '') === 'preparar') {          // paquete entre dos fechas con lo marcado
             if ($desde > $hasta) throw new RuntimeException('La fecha inicial es posterior a la final.');
             if (!array_filter(array_intersect_key($on, array_flip(ENVIO_WEB)))) throw new RuntimeException('Marca qué datos quieres enviar.');
+            progreso('PREPARANDO EL PAQUETE', 0, 0, true);
             $q = q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)($_SESSION['func_caj'] ?? 0)]);
             [$nombre, $bytes] = envio_paquete($desde, $hasta, null, trim((string)($q['g_des'] ?? '')), $on);
             if (@file_put_contents(envio_carpeta() . '/' . $nombre, $bytes, LOCK_EX) === false) throw new RuntimeException('No se puede guardar el paquete.');
@@ -52,7 +55,7 @@ h1{background:#ff0;color:#1d2fd0;display:inline-block;padding:0 4px;margin:0 0 1
 .ac button,.ac a{display:flex;flex-direction:column;align-items:center;justify-content:center;width:150px;height:84px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#1d2fd0;font-weight:700;font-size:18px;text-decoration:none;cursor:pointer;text-align:center}
 .ac b{font-size:34px;line-height:1}
 </style>
-<form method="post" class="pp" id="fe"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="marcadas" value="1">
+<form method="post" class="pp" id="fe" data-progreso><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="marcadas" value="1">
 <h1>ENVIAR DADES A LA CENTRAL des de la Botiga <?= h(envio_tienda()) ?></h1>
 <?php if ($msg) echo '<p class="ok">' . h($msg) . '</p>'; if ($err) echo '<p class="ko">' . h($err) . '</p>'; ?>
 <div class="box fe"><label>Des de <input type="date" name="desde" value="<?= h($desde) ?>"></label><label>Fins a <input type="date" name="hasta" value="<?= h($hasta) ?>"></label></div>
@@ -71,8 +74,9 @@ h1{background:#ff0;color:#1d2fd0;display:inline-block;padding:0 4px;margin:0 0 1
 ?></div>
 </form>
 <div class="ac">
-  <button form="fe" name="acc" value="preparar"><b style="color:#2a2">✔</b>ACEPTAR</button>
-  <?php if ($pend): ?><button form="fe" name="acc" value="pendientes" style="height:56px;font-size:14px">Reintentar pendientes</button><?php endif; ?>
+  <button form="fe" name="acc" value="preparar" data-progreso="Enviando a la central..."><b style="color:#2a2">✔</b>ACEPTAR</button>
+  <?php if ($pend): ?><button form="fe" name="acc" value="pendientes" data-progreso="Enviando a la central..." style="height:56px;font-size:14px">Reintentar pendientes</button><?php endif; ?>
   <a href="funciones.php"><b style="color:#d00">✖</b>SORTIR</a>
 </div>
+<script src="assets/progreso.js"></script>
 <?php foot();

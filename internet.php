@@ -18,7 +18,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'proxy_host' => trim((string)($_POST['proxy_host'] ?? '')),
         'carpeta' => trim((string)($_POST['carpeta'] ?? '')) ?: '/CENTRAL',
         'carpeta_rebre' => trim((string)($_POST['carpeta_rebre'] ?? '')) ?: '/TPVWIN',
-        'tienda'  => preg_replace('/\D/', '', (string)($_POST['tienda'] ?? '')),
         'ftps'    => !empty($_POST['ftps']),
     ]);
     try {
@@ -59,7 +58,7 @@ if (!function_exists('ftp_connect')) echo '<p class="ko">El PHP del servidor no 
   <span>Pasword</span><input type="password" name="clave" value="" placeholder="<?= $c['clave'] !== '' ? '•••••• (en blanco = no cambiarla)' : '' ?>" autocomplete="new-password" style="width:320px">
   <span>Port</span><div style="display:flex;justify-content:space-between;align-items:center"><input name="puerto" value="<?= (int)$c['puerto'] ?>" inputmode="numeric" style="width:60px"><label class="ck"><input type="checkbox" name="pasivo" value="1"<?= $ck('pasivo') ?>> Modo pasivo</label></div>
   <div class="box"><label class="ck"><input type="checkbox" name="proxy" value="1"<?= $ck('proxy') ?>> Proxy Server</label><span></span><span>Proxy Server</span><input name="proxy_host" value="<?= h($c['proxy_host']) ?>" style="width:420px"></div>
-  <span>Carpetes</span><div style="display:flex;gap:10px;align-items:center"><span title="Donde se dejan los envíos a la central">Enviar</span><input name="carpeta" value="<?= h($c['carpeta']) ?>" style="width:110px"><span title="De donde se recogen los datos que manda la central">Rebre</span><input name="carpeta_rebre" value="<?= h($c['carpeta_rebre']) ?>" style="width:110px"><span>Botiga</span><input name="tienda" value="<?= h($c['tienda'] !== '' ? $c['tienda'] : (string)cfg('mmm_tienda')) ?>" inputmode="numeric" maxlength="2" style="width:50px" title="Número de tienda con el que entra en el facwin"><label class="ck"><input type="checkbox" name="ftps" value="1"<?= $ck('ftps') ?>> FTPS</label></div>
+  <span>Carpetes</span><div style="display:flex;gap:10px;align-items:center"><span title="Donde se dejan los envíos a la central">Enviar</span><input name="carpeta" value="<?= h($c['carpeta']) ?>" style="width:110px"><span title="De donde se recogen los datos que manda la central">Rebre</span><input name="carpeta_rebre" value="<?= h($c['carpeta_rebre']) ?>" style="width:110px"><span title="Se cambia en GESTIO > CONFIGURACIO TICKET">Botiga <b><?= h(envio_tienda()) ?></b></span><label class="ck"><input type="checkbox" name="ftps" value="1"<?= $ck('ftps') ?>> FTPS</label></div>
 </div>
 <div class="bt"><a href="gestio.php?tab=comun"><span class="x">✖</span>CANCEL·LAR</a><button name="acc" value="ok"><span class="v">✔</span>ACEPTAR</button><button name="acc" value="probar" style="height:50px;font-size:15px">Probar conexión</button></div></div>
 <div data-teclado></div>

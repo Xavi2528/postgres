@@ -15,7 +15,7 @@ $tiles = [
 ];
 echo MENU_CSS;
 // Sin línea de arriba (como el tpvwin); solo un aviso flotante un momento al guardar
-$ok = ($_GET['ok'] ?? '') === 'gestio' ? 'Configuració guardada.' : (($_GET['ok'] ?? '') === 'any' ? 'Any canviat a ' . year() . '.' : '');
+$ok = ['gestio' => 'Configuració guardada.', 'ticket' => 'Configuració ticket guardada.', 'any' => 'Any canviat a ' . year() . '.'][$_GET['ok'] ?? ''] ?? '';
 if ($ok) echo '<div id="av" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#e5f4e5;color:#060;font-weight:bold;padding:8px 18px;border-radius:8px;box-shadow:0 2px 8px #0004;z-index:5">' . h($ok) . '</div><script>setTimeout(() => document.getElementById("av").remove(), 2500)</script>';
 menu_tiles($tiles, 'funciones.php');
 // CANVI D'ANY: elegir el año de trabajo

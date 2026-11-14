@@ -117,7 +117,10 @@ function rebre_contenido(string $ruta): array {
  *  Devuelve líneas de resultado para la pantalla. */
 function rebre_aplicar(string $ruta, array $grupos): array {
     $res = []; $copia = rebre_carpeta('copia/' . date('Ymd-His'));
-    foreach (mmm_extraer((string)file_get_contents($ruta)) as $nom => $datos) {
+    $todo = mmm_extraer((string)file_get_contents($ruta));
+    $total = 0; foreach ($todo as $nom => $datos) if (preg_match('/\.db$/i', $nom) && !empty($grupos[rebre_grupo($nom) ?? 0])) $total += (int)unpack('V', $datos, 6)[1];
+    $hecho = 0;
+    foreach ($todo as $nom => $datos) {
         if (!preg_match('/\.db$/i', $nom)) continue;
         $g = rebre_grupo($nom);
         if ($g === null || empty($grupos[$g])) continue;
@@ -139,7 +142,7 @@ function rebre_aplicar(string $ruta, array $grupos): array {
             ex("DELETE FROM $tabla");
             if ($filas) {
                 $st = $pdo->prepare("INSERT INTO $tabla (" . implode(',', $real) . ') VALUES (' . implode(',', array_fill(0, count($real), '?')) . ')');
-                foreach ($filas as $f) $st->execute(array_map(fn($c) => $f[$c], $usar));
+                foreach ($filas as $f) { $st->execute(array_map(fn($c) => $f[$c], $usar)); progreso('PONIENDO ' . $nom, ++$hecho, $total); }
             }
             foreach ($pres as $cod => $r) ex("UPDATE $tabla SET " . implode(', ', array_map(fn($c) => "$c = ?", $pcols)) . ' WHERE g_cod = ?', array_merge(array_map(fn($c) => $r[$c], $pcols), [$cod]));
             $pdo->commit();
@@ -165,7 +168,7 @@ function rebre_ftp(?array $c = null): array {
         $n = basename(str_replace('\\', '/', $f));
         if (!preg_match('/^[TR]' . $tie . '.*\.mmm$/i', $n)) continue;
         $local = rebre_carpeta() . '/' . $n;
-        if (@ftp_get($con, $local . '.part', $n, FTP_BINARY) && (($sz = @ftp_size($con, $n)) < 0 || $sz === filesize($local . '.part'))) {
+        if (ftp_copiar($con, false, $n, $local . '.part', 'RECIBIENDO ' . $n) && (($sz = @ftp_size($con, $n)) < 0 || $sz === filesize($local . '.part'))) {
             rename($local . '.part', $local); @ftp_delete($con, $n); $ok++;
             ftp_log('REBUT ' . $n . ' (' . filesize($local) . ' bytes)');
         } else { @unlink($local . '.part'); $err = 'No se pudo descargar ' . $n . '.'; ftp_log('ERROR rebre: ' . $err); break; }
