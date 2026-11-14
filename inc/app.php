@@ -33,7 +33,32 @@ function freno_fallo(string $k): void {
 }
 function freno_ok(string $k): void { @unlink(_freno_ruta($k)); }
 
+/** Mensaje de error para el usuario: los de la base de datos se apuntan en el registro del servidor y no se enseñan (dan nombres de tablas y columnas). */
+function err_msg(Throwable $e): string {
+    if ($e instanceof PDOException) { error_log('tpvweb: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine()); return 'error de la base de datos (detalle en el registro del servidor).'; }
+    return $e->getMessage();
+}
+set_exception_handler(function (Throwable $e) {
+    error_log('tpvweb: ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    if (!headers_sent()) http_response_code(500);
+    if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'json') || basename($_SERVER['SCRIPT_NAME'] ?? '') === 'api.php') { if (!headers_sent()) header('Content-Type: application/json; charset=utf-8'); echo json_encode(['error' => 'Error interno (detalle en el registro del servidor).']); }
+    else echo 'Error interno. El detalle queda en el registro del servidor.';
+});
+
 function cfg(string $k) { global $CFG; return $CFG[$k] ?? null; }
+
+/** Claves de config.php que no deben usarse desde fuera del propio servidor. Devuelve los avisos (vacío = todo bien). */
+function config_insegura(): array {
+    $av = [];
+    $pw = (string)cfg('admin_password');
+    if ($pw === '' || $pw === 'tpv' || str_starts_with($pw, 'CAMBIA_')) $av[] = 'admin_password sigue con la clave por defecto: pon una clave larga (mejor su hash, ver inc/hash.php).';
+    $m = (string)cfg('clave_maestra');
+    if ($m !== '' && !str_starts_with($m, '$2y$') && !str_starts_with($m, '$argon') && strlen($m) < 10) $av[] = 'clave_maestra es corta y está en claro: pon una de 10 caracteres o más, o su hash (ver inc/hash.php).';
+    if (cfg('driver') !== 'sqlite' && cfg('user') === 'root' && (string)cfg('password') === '') $av[] = 'La base de datos se usa con root sin clave: crea un usuario propio con clave (ver README).';
+    return $av;
+}
+/** ¿La petición viene del propio servidor? Desde ahí se permite entrar aunque la configuración sea insegura (pruebas). */
+function es_local(): bool { return in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true); }
 function h($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
 function year(): int {
@@ -95,7 +120,7 @@ function json_out($data, int $code = 200): void {
 }
 /** Los 38 permisos de T50CLAC, en el orden de la cadena S/N de T13TRA.G_ACC */
 const PERMISOS = ['FUNCIONES - CONFIGURACION PROGRAMA','FUNCIONES - CONFIGURACION TIQUET','FUNCIONES - REPARAR','FUNCIONES - COPIA SEGURIDAD','FUNCIONES - RECIBIR DATOS','FUNCIONES - CERRAR CAJA','GESTION - GRUPOS/ TIPOS DE IVA','GESTION - ARTICULOS','GESTION - LISTADO DE ARTICULOS','GESTION - CONFIGURACION PANTALLA','GESTION - TRABAJADORES','FUNCIONES - MODIFICAR CLIENTES','GESTION - RESTAURAR COPIA','GESTION - TIPOS MOVIMIENTOS','GESTION - TEXTOS','GESTION - CAMBIO AÑO','GESTION - CAJA PARCIAL','GESTION - INFORMES VENTAS','INFORMES VENTAS - INFORME Z','INFORMES VENTAS - INFORME ARTICULOS','INFORMES VENTAS - INFORME MOVIMIENTOS','INFORMES VENTAS - IMPRIMIR TIQUETS','INFORMES VENTAS - INFORME CAJEROS','INFORMES VENTAS - INFORME HORARIO','GESTION -MESAS','INFORMES VENTAS - INFORME CAJA','GESTION - UTILIDADES','INFORMES VENTAS - INFORME STOCK','FUNCIONES -DIRECCION INTERNET','CREDITO / PEDIDO HORNO - BORRAR LINEAS','FUNCIONES - MODIFICAR ARTICULOS','FUNCIONES - ENVIAR DATOS A LA CENTRAL','FUNCIONES - PREVISION HORNO','FUNCIONES - VALORACION HOJA','FUNCIONES - ALBARAN ALMACEN','INFORMES VENTAS - INFORME TESORERIA','FUNCIONES - GESTION','FUNCIONES - MANUAL'];
-const PERM_PAGINA = ['articulos.php' => 8, 'clientes.php' => 12, 'ventas.php' => 18, 'index.php' => 18, 'cierres.php' => 19, 'cerrar.php' => 6, 'presencia.php' => 24, 'trabajadores.php' => 11, 'utilidades.php' => 27];
+const PERM_PAGINA = ['articulos.php' => [8, 9], 'clientes.php' => 12, 'ventas.php' => 18, 'index.php' => 18, 'cierres.php' => 19, 'cerrar.php' => 6, 'presencia.php' => 24, 'trabajadores.php' => 11, 'utilidades.php' => 27];
 /** ¿La dependienta que entró en Funciones tiene el permiso nº $i (1..38)? La llave maestra lo da todo. */
 function puede(int $i): bool { $p = (string)($_SESSION['perm'] ?? ''); return ($p[$i - 1] ?? 'N') === 'S'; }
 
@@ -108,8 +133,8 @@ function require_login(bool $api = false): void {
     if (!$api && !in_array(basename($_SERVER['SCRIPT_NAME']), ['caja.php', 'ticket.php'], true)) {
         if (empty($_SESSION['func']) || $_SESSION['func'] < time() - 1800) { unset($_SESSION['func']); header('Location: caja.php'); exit; }
         $_SESSION['func'] = time();   // se renueva con la actividad (caduca a los 30 min sin usar)
-        $need = PERM_PAGINA[basename($_SERVER['SCRIPT_NAME'])] ?? 0;
-        if ($need && !puede($need)) { header('Location: funciones.php?no=' . $need); exit; }
+        $need = (array)(PERM_PAGINA[basename($_SERVER['SCRIPT_NAME'])] ?? []);    // basta con uno de los permisos de la lista
+        if ($need && !array_filter($need, 'puede')) { header('Location: funciones.php?no=' . $need[0]); exit; }
     }
 }
 

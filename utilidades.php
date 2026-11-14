@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($mov) ex("DELETE FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$zAct, $d]);
                 ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$d]); ex('DELETE FROM t71enc WHERE tpv_doc = ?', [$d]);
                 $pdo->commit(); $msg = 'Encargo ' . $d . ' anulado' . ($mov ? ' (se ha quitado también lo entregado a cuenta de este Z).' : '.');
-            } catch (Throwable $e2) { $pdo->rollBack(); $msg = 'Error: ' . $e2->getMessage(); }
+            } catch (Throwable $e2) { $pdo->rollBack(); $msg = 'Error: ' . err_msg($e2); }
         }
     } elseif ($acc === 'mov') {
         ex('DELETE FROM t42mov WHERE g_numz = ? AND g_hor = ? AND g_cod = ? AND g_imp = ? AND g_doc IS NULL AND g_pag IS NULL AND g_tip IN (0,1)', [$zAct, $_POST['hor'], (int)$_POST['cod'], (float)$_POST['imp']]);
@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     else ex('UPDATE ' . tcre() . ' SET g_sal = ? WHERE g_numz = ? AND g_doc = ? AND g_any = ?', [round((float)$cr['g_sal'] + (float)$m['g_imp'], 2), (int)$p[2], (int)$p[3], $p[1]]);
                     ex("DELETE FROM t42mov WHERE g_numz = ? AND g_pag = 'C' AND g_nom = ? AND g_imp = ? AND g_hor = ?", [$zAct, $m['g_nom'], (float)$m['g_imp'], $m['g_hor']]);
                     $pdo->commit(); $msg = 'Cobro anulado: el crédito vuelve a estar pendiente.';
-                } catch (Throwable $e) { $pdo->rollBack(); $msg = 'Error: ' . $e->getMessage(); }
+                } catch (Throwable $e) { $pdo->rollBack(); $msg = 'Error: ' . err_msg($e); }
             }
         }
     }

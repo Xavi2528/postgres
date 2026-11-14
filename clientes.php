@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ex('UPDATE t12cli SET ' . implode(',', array_map(fn($c) => "$c=?", array_keys($vals))) . ' WHERE cli_cod=?', array_merge(array_values($vals), [$id]));
         }
         header('Location: clientes.php?id=' . $id . '&ok=1'); exit;
-    } catch (Throwable $e) { $msg = 'Error al guardar: ' . $e->getMessage(); }
+    } catch (Throwable $e) { $msg = 'Error al guardar: ' . err_msg($e); }
 }
 
 head('Clientes', 'clientes.php');

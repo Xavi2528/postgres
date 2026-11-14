@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: cierres.php?z=' . $z . '&cerrado=1'); exit;
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            $err = 'No se pudo cerrar: ' . $e->getMessage();
+            $err = 'No se pudo cerrar: ' . err_msg($e);
         }
     }
 }

@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $pdo->commit();
             header('Location: articulos.php?id=' . $id . '&ok=1'); exit;
-        } catch (Throwable $e) { $pdo->rollBack(); $msg = 'Error al guardar: ' . $e->getMessage(); }
+        } catch (Throwable $e) { $pdo->rollBack(); $msg = 'Error al guardar: ' . err_msg($e); }
     }
 }
 

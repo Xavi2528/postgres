@@ -53,3 +53,9 @@ NOVEDADES (botones grises)
   Configuració ticket (ticketcfg.php), Configuració programa (programa.php, solo lectura), Caixa parcial (parcial.php).
 - Utilitats: Salir sin control presencia, Anul.lar encàrrecs.
 - Siguen sin hacer: Valoració, Restaurar còpia, y en Utilitats mensajes, tareas, magatzem, Nº Z/devolución, impresora artículo, borrar archivos.
+
+BLOQUEO POR CONFIGURACION INSEGURA
+Desde fuera del propio servidor la web no deja entrar mientras config.php tenga admin_password por defecto ("tpv"),
+una clave_maestra de menos de 10 caracteres en claro o la base con root sin clave. Desde el propio servidor (127.0.0.1) si deja, para pruebas.
+Para no dejar las claves en claro: en el servidor, php inc/hash.php 'tu clave larga' y pega el resultado ($2y$...) en admin_password o clave_maestra.
+Los errores de la base de datos ya no se enseñan en pantalla: quedan en el registro de errores de PHP del servidor.

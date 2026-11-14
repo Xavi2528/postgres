@@ -79,7 +79,7 @@ if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $res = ['ok' => true, 'accion' => 'salida', 'nombre' => $t['g_des'], 'hora' => date('H:i'), 'desde' => substr((string)$t['g_hore'], 0, 5)];
         }
         $pdo->commit();
-    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => 'No se pudo fichar: ' . $e->getMessage()], 500); }
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => 'No se pudo fichar: ' . err_msg($e)], 500); }
     json_out($res);
 }
 if ($a === 'movs') {
@@ -153,7 +153,7 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->commit(); json_out(['ok' => true, 'doc' => $doc, 'total' => $tot]);
         } catch (PDOException $e) {
             $pdo->rollBack();
-            if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo aparcar: ' . $e->getMessage()], 500);
+            if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo aparcar: ' . err_msg($e)], 500);
             usleep(random_int(20000, 120000));
         }
     }
@@ -200,7 +200,7 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($cnt === 0) throw new RuntimeException('Nada que cobrar.');
         $pdo->commit();
-    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => $e->getMessage()], 400); }
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => err_msg($e)], 400); }
     json_out(['ok' => true, 'cobrado' => $cobrado, 'cambio' => round($pagar - $cobrado, 2), 'z' => $z]);
 }
 if ($a === 'clientes') {
@@ -295,7 +295,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb]);
         } catch (PDOException $e) {
             $pdo->rollBack();
-            if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar: ' . $e->getMessage()], 500);
+            if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar: ' . err_msg($e)], 500);
             usleep(random_int(20000, 120000));   // otra caja cogió el mismo número (o bloqueo): reintenta
         }
     }
@@ -379,7 +379,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => $acu]);
         } catch (PDOException $e) {
             $pdo->rollBack();
-            if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar el encargo: ' . $e->getMessage()], 500);
+            if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar el encargo: ' . err_msg($e)], 500);
             usleep(random_int(20000, 120000));
         }
     }
@@ -398,7 +398,7 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($mov) ex("DELETE FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);
         ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$d]); ex('DELETE FROM t71enc WHERE tpv_doc = ?', [$d]);
         $pdo->commit();
-    } catch (Throwable $e2) { $pdo->rollBack(); json_out(['error' => 'No se pudo anular: ' . $e2->getMessage()], 500); }
+    } catch (Throwable $e2) { $pdo->rollBack(); json_out(['error' => 'No se pudo anular: ' . err_msg($e2)], 500); }
     json_out(['ok' => true]);
 }
 json_out(['error' => 'Acción desconocida.'], 400);

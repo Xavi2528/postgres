@@ -8,6 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pw = (string)cfg('admin_password'); $in = (string)($_POST['clave'] ?? '');
     $ok = str_starts_with($pw, '$2y$') || str_starts_with($pw, '$argon') ? password_verify($in, $pw) : hash_equals($pw, $in);
     if (es_maestra($in)) $ok = true;
+    if ($ok && config_insegura() && !es_local()) { http_response_code(403); $err = 'La web está bloqueada desde fuera del servidor hasta que se arregle config.php: ' . implode(' ', config_insegura()); goto vista; }
     if ($ok && $pw !== '' && !str_starts_with($pw, 'CAMBIA_')) {
         freno_ok('login'); session_regenerate_id(true); $_SESSION['ok'] = 1; header('Location: caja.php'); exit;
     }
