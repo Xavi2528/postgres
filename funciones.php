@@ -25,11 +25,13 @@ $tiles = [
 ];
 ?>
 <?= MENU_CSS ?>
-<div class="fb"><h1>Funcions <small style="font-weight:400;font-size:13px">· <?= h($quien['g_des'] ?? '') ?></small></h1>
-<form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-  <span>🔑</span><input type="password" name="maestra" autocomplete="off" placeholder="Llave maestra" style="width:130px"><button class="sec">Abrir todo</button></form>
-<span class="mut" style="font-size:12px">v<?= h(VERSION) ?> · Any <?= year() ?></span>
-<?php if ($msg) echo '<span style="color:#b00020;font-weight:bold">' . $msg . '</span>';
-?></div>
+<?php // Sin línea de arriba: la llave maestra sale en una ventana al tocar un botón sin permiso (o si hay un aviso)
+$verClau = $msg !== '' || isset($_GET['clau']); ?>
+<div id="clau" class="clau"<?= $verClau ? ' style="display:flex"' : '' ?>><form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+  <h2>🔑 Llave maestra</h2><?php if ($msg) echo '<p style="color:#b00020;font-weight:bold">' . $msg . '</p>'; ?>
+  <p><?= h($quien['g_des'] ?? '') ?> no tiene permiso para esta opción. Con la llave maestra se abre todo.</p>
+  <input type="password" name="maestra" autocomplete="off" style="width:220px;font-size:20px" autofocus>
+  <p><button style="font-size:18px;padding:8px 20px">Aceptar</button> <a class="btn sec" href="funciones.php" style="font-size:18px;padding:8px 20px">Cancel·lar</a></p></form></div>
+<style>.clau{display:none;position:fixed;inset:0;background:#0007;align-items:center;justify-content:center;z-index:5}.clau form{background:#fff;padding:20px 30px;border-radius:8px;text-align:center;max-width:420px}.clau h2{margin:0 0 8px}</style>
 <?php menu_tiles($tiles, 'funciones.php?fin=1'); ?>
 <?php foot();

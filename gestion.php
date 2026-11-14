@@ -14,10 +14,9 @@ $tiles = [
     null, null, null, 'SORTIR',
 ];
 echo MENU_CSS;
-echo '<div class="fb"><h1>Gestió</h1>';
-if (($_GET['ok'] ?? '') === 'gestio') echo '<span style="color:#060;font-weight:bold">Configuració guardada.</span>';
-if (($_GET['ok'] ?? '') === 'any') echo '<span style="color:#060;font-weight:bold">Any canviat a ' . year() . '.</span>';
-echo '<span class="mut" style="font-size:12px">Any ' . year() . '</span></div>';
+// Sin línea de arriba (como el tpvwin); solo un aviso flotante un momento al guardar
+$ok = ($_GET['ok'] ?? '') === 'gestio' ? 'Configuració guardada.' : (($_GET['ok'] ?? '') === 'any' ? 'Any canviat a ' . year() . '.' : '');
+if ($ok) echo '<div id="av" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#e5f4e5;color:#060;font-weight:bold;padding:8px 18px;border-radius:8px;box-shadow:0 2px 8px #0004;z-index:5">' . h($ok) . '</div><script>setTimeout(() => document.getElementById("av").remove(), 2500)</script>';
 menu_tiles($tiles, 'funciones.php');
 // CANVI D'ANY: elegir el año de trabajo
 echo '<div id="any" class="anyd"><div><h2>Canvi d\'any</h2><p>';

@@ -11,7 +11,7 @@ main.wide{margin:2px 4px;flex:1;display:flex;flex-direction:column;min-height:0}
 .ft a,.ft div.t{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 4px;background:#f0f0f0;border:1px solid #fff;border-right-color:#808080;border-bottom-color:#808080;box-shadow:1px 1px 0 #404040;color:#1515e0;font-weight:700;font-size:clamp(11px,1.9vh,17px);line-height:1.1;text-align:center;text-decoration:none;overflow:hidden}
 .ft a:active{border-color:#808080 #fff #fff #808080;box-shadow:none}
 .ft .ic{font-size:clamp(18px,4.6vh,40px);line-height:1}.ft .off{opacity:.4;pointer-events:none;filter:grayscale(.7)}.ft .gr{font-size:clamp(14px,2.6vh,24px)}
-.ft .vac{visibility:hidden}.ft .sal{font-size:clamp(14px,2.8vh,24px)}
+.ft .vac{visibility:hidden}.ft a.np{opacity:.55}.ft .sal{font-size:clamp(14px,2.8vh,24px)}
 @media(max-width:800px),(max-height:420px){body{height:auto;overflow:auto}.ft{grid-template-columns:repeat(2,1fr);grid-template-rows:none;grid-auto-rows:70px}.ft .vac{display:none}}
 </style>';
 
@@ -25,7 +25,9 @@ function menu_tiles(array $tiles, string $sortir): void {
         $ok = $u !== null && $perm > 0 && puede($perm);
         $tit = $u === null ? 'Aún no disponible en la web' : (!$ok ? 'Sin permiso: ' . (PERMISOS[$perm - 1] ?? '') : '');
         $in = ($ic !== '' ? '<span class="ic">' . $ic . '</span>' : '') . '<span' . ($ic === '' ? ' class="gr"' : '') . '>' . $t . '</span>';
-        echo $ok ? '<a href="' . h($u) . '">' . $in . '</a>' : '<div class="t off" title="' . h($tit) . '">' . $in . '</div>';
+        if ($ok) echo '<a href="' . h($u) . '">' . $in . '</a>';
+        elseif ($u !== null && $perm > 0) echo '<a class="np" href="funciones.php?clau=' . $perm . '" title="' . h($tit) . '">' . $in . '</a>';   // sin permiso: pide la llave maestra
+        else echo '<div class="t off" title="' . h($tit) . '">' . $in . '</div>';
     }
     echo '</div>';
 }
