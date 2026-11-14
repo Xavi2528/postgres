@@ -8,9 +8,9 @@ require_once __DIR__ . '/paradox.php';
 
 /** Grupos de la pantalla de recibir del tpvwin: nº de casilla (DBDATn) => [texto, prefijos de las tablas]. */
 const REBRE_GRUPOS = [
-    1 => ['ARTICLES/GRUPS/TARIFA', ['T11', 'T14', 'T31', 'T32']], 2 => ['CONFIGURACIO PANTALLA', ['T15', 'T33']], 3 => ['TREBALLADORS', ['T13']],
+    1 => ['ARTICLES/GRUPS/TARIFA', ['T11', 'T14', 'T31', 'T32']], 2 => ['CONFIGURACIO PANTALLA', ['T15', 'T33']], 3 => ['TREBALLADORS', ['T13', 'T49']],
     4 => ['CLIENTS', ['T12']], 5 => ['TEXTES', ['T43']], 6 => ['TAULA', ['T34']], 7 => ['TIPUS MOVIMENTS', ['T41']],
-    8 => ['CONFIGURACIO TIQUET', ['T51']], 17 => ['MISSATGES', ['T90']], 18 => ['APPCC', ['T61']],
+    8 => ['CONFIGURACIO TIQUET', ['T51']], 14 => ['PREVISIO FORN', ['T72']], 17 => ['MISSATGES', ['T90']], 18 => ['APPCC', ['T61']],
 ];
 /** Tablas que el tpvwin deja en la carpeta común (TPVWIN) y no en la del año. */
 const REBRE_COMUNES = ['T51', 'T52', 'T61', 'T90', 'T44'];
@@ -124,6 +124,10 @@ function rebre_aplicar(string $ruta, array $grupos): array {
         if (!preg_match('/\.db$/i', $nom)) continue;
         $g = rebre_grupo($nom);
         if ($g === null || empty($grupos[$g])) continue;
+        if (strtoupper(substr($nom, 0, 3)) === 'T72') {                      // albarà de la central: se añade a T72PED como el tpvwin (TrasPrev)
+            $res[] = rebre_albaran($nom, $datos);
+            continue;
+        }
         $dest = rebre_destino($nom);
         if ($dest === null) { $res[] = "⚠️ $nom: no hay tabla " . strtolower(pathinfo($nom, PATHINFO_FILENAME)) . ' en la base, no se ha puesto.'; continue; }
         [$tabla, $cols] = $dest;
@@ -154,6 +158,35 @@ function rebre_aplicar(string $ruta, array $grupos): array {
     }
     progreso('PUESTOS LOS DATOS', $hecho, $total, true);
     return $res;
+}
+
+/** T72TRAS (albarà / previsió que manda el facwin) -> T72PED, por fecha y viaje, como TrasPrev del tpvwin:
+ *  si ese día y viaje ya está como albarán (LIN_ALB) se deja; si no, se sustituye por el que llega. */
+function rebre_albaran(string $nom, string $datos): string {
+    $dest = rebre_destino('T72PED.db');
+    if ($dest === null) return "⚠️ $nom: no hay tabla t72ped en la base, no se ha puesto.";
+    [$tabla, $cols] = $dest;
+    $lc = array_change_key_case(array_flip($cols), CASE_UPPER);
+    $filas = px_leer($datos); $grupos = [];
+    foreach ($filas as $f) $grupos[$f['LIN_FEC'] . '|' . $f['LIN_VIA']][] = $f;
+    $c = fn($n) => $cols[$lc[$n]];
+    $pdo = db(); $pdo->beginTransaction(); $puestos = 0; $dejados = [];
+    try {
+        foreach ($grupos as $k => $ff) {
+            [$fec, $via] = explode('|', $k, 2);
+            $hay = q1("SELECT COUNT(*) n, SUM(CASE WHEN " . $c('LIN_ALB') . " = 1 THEN 1 ELSE 0 END) a FROM $tabla WHERE " . $c('LIN_FEC') . ' = ? AND ' . $c('LIN_VIA') . ' = ?', [$fec, $via]);
+            if ((int)($hay['a'] ?? 0) > 0) { $dejados[] = date('d/m', strtotime($fec)) . " viaje $via"; continue; }
+            ex("DELETE FROM $tabla WHERE " . $c('LIN_FEC') . ' = ? AND ' . $c('LIN_VIA') . ' = ?', [$fec, $via]);
+            $usar = array_values(array_filter(array_keys($ff[0]), fn($x) => isset($lc[$x])));
+            $st = $pdo->prepare("INSERT INTO $tabla (" . implode(',', array_map($c, $usar)) . ') VALUES (' . implode(',', array_fill(0, count($usar), '?')) . ')');
+            foreach ($ff as $f) { $st->execute(array_map(fn($x) => $f[$x], $usar)); $puestos++; }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack(); error_log('tpvweb rebre ' . $nom . ': ' . $e->getMessage());
+        return "⚠️ $nom: no se ha podido poner el albarán (error de la base).";
+    }
+    return "✔ $nom → $tabla: $puestos líneas de albarán" . ($dejados ? ' (ya estaban como albarán y no se tocan: ' . implode(', ', $dejados) . ')' : '') . '.';
 }
 
 /** Descarga del FTP los paquetes de esta tienda (T o R + tienda + ....MMM) y los borra del FTP, como el tpvwin.

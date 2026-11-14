@@ -31,6 +31,9 @@ const ENVIO_MAESTROS = [
     1 => ['T11ART.db', 'T11ALERG.db', 'T11ARTM.db', 'T11ARTB.db', 'T31VEN.DB', 'T32CAI.DB', 'T14IVA.DB', 'T11ARTN.db', 'T11TAR.db', 'T11PROM.DB'],
     2 => ['T15CONF.db', 'T33PAN.DB'],
     3 => ['T13TRA.db', 'T13HUE.DB'],
+    5 => ['T43TEX.db', 'T43TEXN.db'],
+    6 => ['T34MES.DB'],
+    7 => ['T41TIP.db'],
 ];
 
 /** $on = casillas para este envío (si no, las de la configuración). */
@@ -71,6 +74,11 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
     if ($on[4] && $cli = envio_q('SELECT * FROM t12cli')) $tablas['T12CLI.db'] = ['T12CLI.db', $cli, 'T12CLI.PX'];
     if ($on[9] && $pre = envio_q('SELECT * FROM t60pres')) $tablas['T60PRES.db'] = ['T60PRES.db', $pre, 'T60PRES.PX'];
     if ($sal = envio_q('SELECT * FROM t23sal')) $tablas['T23SAL.db'] = ['T23SAL.db', $sal];
+    // Previsió forn (comandas al obrador, T72PED) desde la fecha inicial, como el tpvwin; las de esas fechas quedan como enviadas
+    if (!empty($on[14]) && ($ped = envio_t(['t72ped'], 'SELECT * FROM {T} WHERE lin_fec >= ? ORDER BY lin_fec, lin_via, lin_num', [$desde]))) {
+        $tablas['T72TRAS.DB'] = ['T72TRAS.db', $ped];
+        try { ex('UPDATE t72ped SET lin_env = ? WHERE lin_fec >= ? AND lin_fec <= ?', ['SI', $desde, $hasta]); } catch (Throwable $e) {}
+    }
     // Artículos, pantalla, treballadors: la tabla entera (si existe en esta instalación)
     foreach (ENVIO_MAESTROS as $n => $lista) if (!empty($on[$n])) foreach ($lista as $nom) {
         $tb = strtoupper(pathinfo($nom, PATHINFO_FILENAME));
