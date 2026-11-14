@@ -1,5 +1,14 @@
 <?php
 require __DIR__ . '/inc/app.php'; require_login();
+if (isset($_GET['mmm'], $_GET['z'])) {                 // descargar el envío a la central de ese Z (se vuelve a generar)
+    require_once __DIR__ . '/inc/envio.php';
+    $c = q1('SELECT num_fec FROM t24cie WHERE num_z = ? AND num_fec IS NOT NULL', [(int)$_GET['z']]);
+    if ($c) {
+        $dia = substr((string)$c['num_fec'], 0, 10); [$nombre, $bytes] = envio_paquete($dia, $dia);
+        header('Content-Type: application/octet-stream'); header('Content-Disposition: attachment; filename="' . $nombre . '"'); header('Content-Length: ' . strlen($bytes));
+        echo $bytes; exit;
+    }
+}
 head('Cierres', 'cierres.php');
 
 if (isset($_GET['z'])) {
@@ -18,6 +27,7 @@ if (isset($_GET['z'])) {
     foreach (q('SELECT g.g_des fam, SUM(l.tpv_imp) s FROM t21lin l LEFT JOIN t32cai g ON g.g_cod = l.tpv_gcai WHERE l.tpv_z = ? GROUP BY g.g_des ORDER BY s DESC', [$z]) as $r)
         echo '<tr><td>' . h($r['fam'] ?: '(sin familia)') . '</td><td class="n">' . money($r['s']) . '</td></tr>';
     echo '</table></div>';
+    if ($c && $c['num_fec']) echo '<p><a class="btn sec" href="cierres.php?z=' . $z . '&mmm=1">⬇ Envío a la central (.MMM) del ' . fecha_es($c['num_fec']) . '</a></p>';
     if ($c && $c['num_fec']) {
         $cu = (float)$c['tic_cua'];
         echo '<div class="card"><b>Saldo de caja:</b> ' . money($c['tot_cai']) . ' · <b>Salida:</b> ' . money($c['tic_sal']) . ' · <b>Queda:</b> ' . money($c['tic_can']) . ' · '

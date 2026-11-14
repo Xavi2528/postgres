@@ -1,5 +1,6 @@
 <?php
-// Configuracion del TPV web. Edita estos valores antes de usarlo.
+// Configuracion del TPV web. Las claves reales de cada tienda van en config.local.php (no se sube a GitHub):
+// ese archivo devuelve un array solo con lo que cambia, p. ej. return ['clave_maestra' => '...', 'admin_password' => '...'];
 return [
     'nombre'         => 'TPV',              // nombre que sale en pantalla y en el ticket
     'driver'         => 'mysql',            // 'mysql' (MariaDB) o 'sqlite' (solo para pruebas)
@@ -19,4 +20,7 @@ return [
     'forzar_https'   => false,              // pon true cuando el servidor tenga HTTPS (recomendado si se usa desde internet)
     'terminal'       => 'tpvwin',              // se graba en el ticket (max. 12 caracteres)
     'presencia'      => true,               // true = solo atienden las dependientas que han fichado (boton Presencia); false = cualquiera
+    'mmm_prefijo'    => 'R',                // envío a la central: R + tienda + díames + horaminuto + año .MMM (como el tpvwin)
+    'mmm_tienda'     => '06',               // código de tienda/terminal (EM_TERM del tpvwin), 2 cifras
+    'mmm_carpeta'    => '',                 // carpeta donde se deja el .MMM al cerrar el Z; vacío = tpvweb/data/enviar
 ];

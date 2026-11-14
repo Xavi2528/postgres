@@ -53,6 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ex('UPDATE t23sal SET num_z = ?, num_fec = NULL, num_hor = NULL, num_ape = 0, tot_cai = NULL, num_tic = NULL, num_pend = NULL, tic_tot = NULL, tic_zant = ?, tic_cre = NULL, tic_sal = NULL, tot_sal = ?, tic_can = NULL, tic_cua = NULL, tic_canc = 0, tic_efe = 0 WHERE num_z = ?',
                [$z + 1, $next, $next, $z]);
             $pdo->commit();
+            require_once __DIR__ . '/inc/envio.php';
+            envio_al_cerrar($z);                          // paquete .MMM para la central (si falla, queda en el registro y no impide el cierre)
             header('Location: cerrar.php?hecho=' . $z); exit;
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
