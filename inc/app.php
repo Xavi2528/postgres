@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
+const VERSION = '1.3 · 14/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
 // ---- Seguridad para uso a través de internet ----
@@ -146,7 +147,9 @@ if (isset($_GET['setyear']) && !empty($_SESSION['ok'])) {
 
 /** Lo necesario para instalar el TPV como aplicación (pantalla completa, sin barras del navegador). */
 const APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">'
-    . '<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>';
+    . '<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});'
+    // Pantalla completa sin F11: el navegador solo la permite tras un toque, y se pierde al cambiar de página, así que se pide en el primer toque de cada página.
+    . 'document.addEventListener("pointerdown", () => { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({navigationUI: "hide"}).catch(() => {}); });</script>';
 
 function head(string $title, string $active = '', bool $wide = false): void {
     $nav = ['caja.php' => '◂ Caja', 'funciones.php' => 'Funciones', 'index.php' => 'Resumen', 'ventas.php' => 'Ventas', 'cierres.php' => 'Cierres',
@@ -158,7 +161,7 @@ function head(string $title, string $active = '', bool $wide = false): void {
     if ($sinNav) { echo '<main' . ($wide ? ' class="wide"' : '') . '>'; return; }
     echo '<header class="top"><strong>' . h(cfg('nombre')) . '</strong><nav>';
     foreach ($nav as $f => $t) echo '<a href="' . $f . '"' . ($active === $f ? ' class="on"' : '') . '>' . h($t) . '</a>';
-    echo '</nav><span class="sp"></span>';
+    echo '</nav><span class="sp"></span><span class="yr" title="Versión del TPV">v' . h(VERSION) . '</span>';
     if (count(cfg('years')) > 1) {
         echo '<span class="yr">Año: ';
         foreach (cfg('years') as $y) echo '<a href="?setyear=' . $y . '"' . ($y === year() ? ' class="on"' : '') . '>' . $y . '</a> ';

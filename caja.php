@@ -31,7 +31,7 @@ head('Caja', 'caja.php', true);
     </div>
   </section>
   <section class="R">
-    <div class="hdr"><span id="hdrEmp"></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button></div>
+    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button></div>
     <div class="groups" id="groups"></div>
     <div class="grid5" id="grid"></div>
     <div class="bottom">
@@ -522,8 +522,6 @@ async function enviar(cobro, efectivo) {
 $('okNew').onclick = () => { shut('mOk'); lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking(); };
 $('btnImp').onclick = () => { if (!last) { toast('Todavía no hay ningún ticket para imprimir'); return; } window.open('ticket.php?z=' + last.z + '&doc=' + last.doc + '&print=1', '_blank'); };
 
-// Pantalla completa: al primer toque la caja ocupa toda la pantalla, sin barras ni pestañas del navegador (el navegador exige un toque para permitirlo).
-document.addEventListener("pointerdown", () => { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({navigationUI: "hide"}).catch(() => {}); });
 
 init();
 </script>

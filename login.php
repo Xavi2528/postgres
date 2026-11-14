@@ -21,4 +21,4 @@ vista:
 <form method="post" class="card"><h1><?= h(cfg('nombre')) ?></h1>
 <?php if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<label>Clave<input type="password" name="clave" autofocus></label><button>Entrar</button></form></body></html>
+<label>Clave<input type="password" name="clave" autofocus></label><button>Entrar</button><p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0">Versión <?= h(VERSION) ?></p></form></body></html>
