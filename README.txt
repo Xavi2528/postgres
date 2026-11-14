@@ -70,3 +70,12 @@ INSTALAR COMO APLICACION (pantalla completa, sin barras del navegador)
 - El navegador solo deja instalar si la web va por HTTPS o se abre en el propio equipo (http://localhost/tpvweb/).
 - Sin HTTPS, en Windows se puede hacer un acceso directo con:  "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --app=http://SERVIDOR/tpvweb/login.php
   (modo quiosco: sin barras; se sale con Alt+F4).
+
+ENVÍO A LA CENTRAL (.MMM POR FTP)
+- Al cerrar el Z se prepara el mismo paquete .MMM que el "Enviar datos" del tpvwin (R + número de tienda + díames + horaminuto + año)
+  con todos los Z cerrados desde el último envío, y se guarda en data/enviar.
+- Funciones > ENVIAMENT CENTRAL: número de tienda (el de entrar en el facwin), servidor, puerto, usuario, clave y carpeta del FTP
+  (por defecto /CENTRAL, como el tpvwin). "Probar conexión" comprueba los datos y "Enviar ahora" sube lo pendiente.
+- Si "Enviar automáticamente al cerrar el Z" está marcado, se sube al cerrar. Si falla, el archivo se queda pendiente y se vuelve
+  a intentar en el siguiente cierre. Los enviados pasan a data/enviar/enviados y quedan anotados en data/enviar/envios.log.
+- Los datos del FTP se guardan en data/ftp.php. El PHP necesita la extensión ftp (en php.ini: extension=ftp).

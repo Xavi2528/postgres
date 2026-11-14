@@ -49,8 +49,15 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null): array {
         if ($px !== null) $fich[preg_replace('/\.db$/i', '.PX', $nombre)] = $px;
     }
     // Nombre como el del tpvwin: prefijo + tienda (2 cifras) + díames + horaminuto + año
-    $nombre = (string)(cfg('mmm_prefijo') ?? 'R') . str_pad((string)(cfg('mmm_tienda') ?? '01'), 2, '0', STR_PAD_LEFT) . date('dmHiY', $ts) . '.MMM';
+    $nombre = (string)(cfg('mmm_prefijo') ?? 'R') . str_pad(envio_tienda(), 2, '0', STR_PAD_LEFT) . date('dmHiY', $ts) . '.MMM';
     return [$nombre, mmm_paquete($fich, $ts)];
+}
+
+/** Número de tienda con el que entra en el facwin: el de Funciones > Enviament central, o si no el de config.php. */
+function envio_tienda(): string {
+    $f = dirname(__DIR__) . '/data/ftp.php';
+    $t = is_file($f) ? trim((string)(((array)include $f)['tienda'] ?? '')) : '';
+    return $t !== '' ? $t : (string)(cfg('mmm_tienda') ?? '01');
 }
 
 /** Carpeta donde se dejan los envíos (no accesible desde internet). */

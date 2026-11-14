@@ -53,8 +53,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ex('UPDATE t23sal SET num_z = ?, num_fec = NULL, num_hor = NULL, num_ape = 0, tot_cai = NULL, num_tic = NULL, num_pend = NULL, tic_tot = NULL, tic_zant = ?, tic_cre = NULL, tic_sal = NULL, tot_sal = ?, tic_can = NULL, tic_cua = NULL, tic_canc = 0, tic_efe = 0 WHERE num_z = ?',
                [$z + 1, $next, $next, $z]);
             $pdo->commit();
-            require_once __DIR__ . '/inc/envio.php';
+            require_once __DIR__ . '/inc/ftp.php';
             envio_al_cerrar($z);                          // paquete .MMM para la central (si falla, queda en el registro y no impide el cierre)
+            $fc = ftp_cfg();
+            if ($fc['auto'] && $fc['host'] !== '') {      // y lo sube por FTP con lo que hubiera pendiente; si no puede, se queda para el próximo
+                [$nOk, $fErr] = ftp_enviar_pendientes($fc, 8);
+                $_SESSION['envio_msg'] = $fErr === null ? '📤 Datos enviados a la central.' : '⚠️ No se han podido enviar los datos a la central: ' . $fErr . ' Se volverán a enviar en el próximo cierre o desde Funciones > Enviament central.';
+            }
             header('Location: cerrar.php?hecho=' . $z); exit;
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
@@ -74,6 +79,7 @@ if (isset($_GET['hecho'])) {
     else {
         $cu = round((float)$c['tic_cua'], 2); $nom = trim((string)($c['g_des'] ?? ''));
         echo '<p class="mut">Z ' . $hz . ' cerrado y guardado.</p>';
+        if (!empty($_SESSION['envio_msg'])) { echo '<p class="mut">' . h($_SESSION['envio_msg']) . '</p>'; unset($_SESSION['envio_msg']); }
         if ($cu == 0.0) echo '<div class="ic">🎉</div><h1 style="color:var(--ok)">¡Cuadre a cero!</h1><p class="big">¡Felicidades' . ($nom !== '' ? ', ' . h($nom) : '') . '! La caja cuadra perfecta.</p>';
         else echo '<div class="ic">⚠️</div><h1 style="color:var(--bad)">Descuadre</h1><p class="big">' . ($cu < 0 ? 'Sobran ' . money(-$cu) : 'Faltan ' . money($cu)) . '</p>';
     }

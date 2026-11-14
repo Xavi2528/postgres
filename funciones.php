@@ -19,7 +19,7 @@ $tiles = [
     ['TAULA', '🧑‍🍳', 'tabla.php?t=mesas', 25], ['TEXTES', '💬', 'tabla.php?t=textos', 15], ['TEXTES ENCARRECS', '📝', 'tabla.php?t=textosenc', 15], ['TIPUS MOVIMENTS', '👛', 'tabla.php?t=tipos', 14],
     ['UTILITATS', '🛠️', 'utilidades.php', 27], ["CANVI D'ANY", '📂', '#any', 16], ['RESTAURAR COPIA', '🗄️', null, 13], ['INFORMES VENDES', '🗒️', 'ventas.php', 18],
     ['CAIXA PARCIAL', '💰', 'parcial.php', 17],
-    ['TANCAR CAIXA (Z)', '🔒', 'cerrar.php', 6], ['CIERRES Z', '🗂️', 'cierres.php', 19], ['PRESÈNCIA / HORARI', '🕘', 'presencia.php', 24], ['CLIENTS', '🧑‍🤝‍🧑', 'clientes.php', 12], ['RESUM', '📊', 'index.php', 18],
+    ['TANCAR CAIXA (Z)', '🔒', 'cerrar.php', 6], ['CIERRES Z', '🗂️', 'cierres.php', 19], ['ENVIAMENT CENTRAL', '📤', 'central.php', 32], ['PRESÈNCIA / HORARI', '🕘', 'presencia.php', 24], ['CLIENTS', '🧑‍🤝‍🧑', 'clientes.php', 12], ['RESUM', '📊', 'index.php', 18],
 ];
 ?>
 <style>
