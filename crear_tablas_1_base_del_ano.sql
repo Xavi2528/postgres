@@ -1,9 +1,6 @@
--- Tablas de PREVISIO FORN, VALORACIO FULLA y REGULARITZAR MAGATZEM (misma estructura que en el tpvwin).
--- Ejecútalo en HeidiSQL o phpMyAdmin con el usuario root.
--- ANTES cambia tpv2026 por el nombre de la base del año que usa la web (el db_name de config.local.php)
--- y tpvwin por la base común si se llama distinto. Si alguna tabla ya existe, no se toca.
-
-USE tpv2026;
+-- 1/2  PREVISIO FORN, VALORACIO FULLA y REGULARITZAR: tablas de la BASE DEL AÑO.
+-- En phpMyAdmin selecciona a la izquierda la base del año que usa la web (la que tiene T72PED del tpvwin, o el db_name
+-- de config.local.php) y en esa base: Importar > este archivo. Si alguna tabla ya existe, no se toca.
 
 CREATE TABLE IF NOT EXISTS t72ped (
   lin_fec DATE NOT NULL, lin_via CHAR(1) NOT NULL, lin_num INT NOT NULL, lin_fec1 DATE NULL, lin_art INT NULL,
@@ -20,10 +17,4 @@ CREATE TABLE IF NOT EXISTS t73alb (
 CREATE TABLE IF NOT EXISTS t73albl (
   tpv_doc INT NOT NULL, tpv_num INT NOT NULL, tpv_fec DATE NULL, tpv_cli INT NULL, tpv_art INT NULL, tpv_des VARCHAR(27) NULL,
   tpv_can DOUBLE NULL, tpv_reg CHAR(1) NULL, tpv_can1 DOUBLE NULL, tpv_pre1 DOUBLE NULL, PRIMARY KEY (tpv_doc, tpv_num)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-USE tpvwin;
-
-CREATE TABLE IF NOT EXISTS t80alm (
-  tpv_art INT NOT NULL PRIMARY KEY, tpv_des VARCHAR(25) NULL, tpv_can DOUBLE NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

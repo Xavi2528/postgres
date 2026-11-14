@@ -22,7 +22,7 @@ function magatzem_tablas(): void {
     foreach ($sql as $t => $q) {
         try { db()->query("SELECT 1 FROM $t LIMIT 1"); continue; } catch (Throwable $e) {}     // ya existe: no hace falta permiso CREATE
         try { db()->exec($q); }
-        catch (Throwable $e) { throw new RuntimeException('No se puede crear la tabla ' . str_replace('`', '', $t) . ' (' . $e->getMessage() . '). Créala con el archivo crear_tablas_pedidos.sql.'); }
+        catch (Throwable $e) { throw new RuntimeException('No se puede crear la tabla ' . str_replace('`', '', $t) . ' (' . $e->getMessage() . '). Créala importando crear_tablas_1_base_del_ano.sql y crear_tablas_2_base_comun.sql.'); }
     }
 }
 
