@@ -38,6 +38,7 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 .modal .vb button{height:60px;font:700 26px system-ui;cursor:pointer}.modal .vb button.hay{color:#e00}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:6px;display:none;z-index:60;font:600 16px system-ui}
 @media print{.R,.keys,.disp,.bot,.av{display:none}.pv{display:block}.ls{border:0}}
+.grid5 .bt.anul{background:#6b6b6b !important;border-color:#444}.grid5 .bt.anul img{opacity:.5}
 </style>
 <div class="top" style="color:#1d2fd0"><span>REGULARITZAR MAGATZEM</span><span style="margin-left:auto;margin-right:auto"><?= date('d/m/Y') ?></span></div>
 <div class="pv">
@@ -68,6 +69,7 @@ function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = '
 async function get(a, q = '') { const r = await fetch('api.php?a=' + a + q); return r.json(); }
 async function post(a, d) { const r = await fetch('api.php?a=' + a, {method: 'POST', headers: {'X-CSRF': CSRF, 'Content-Type': 'application/json'}, body: JSON.stringify(d)}); return r.json(); }
 const ya = art => L.some(l => l.art === art && l.ya);
+const puesto = art => L.some(l => l.art === art);          // con cantidad (guardada o no): el botón queda anulado
 function pinta() {
   $('lin').innerHTML = L.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''} ${l.ya ? 'ok' : ''}"><td>${esc(l.d)}</td><td class="n">${num(l.can)}</td><td class="n">${l.ya ? (l.dif > 0 ? '+' : '') + num(l.dif) : ''}</td></tr>`).join('')
     + `<tr data-i="${L.length}" class="${sel === L.length ? 'sel' : ''}"><td>&nbsp;</td><td></td><td></td></tr>`;
@@ -100,8 +102,8 @@ function pintaGrid() {
   const rows = confBy[scr.tip + '|' + scr.cai + '|' + scr.n] || []; const slot = {}; rows.forEach(r => slot[r[3]] = r);
   const mas = !!confBy[scr.tip + '|' + scr.cai + '|' + (scr.n + 1)]; let h = '';
   for (let i = 1; i <= 24; i++) { const r = slot[i]; if (!r) { h += '<div></div>'; continue; }
-    const [, , , , art, , d, d1, d2, bmp, col, bold, flat] = r; const gris = art && ya(art);
-    h += `<button type="button" class="bt ${flat === 1 ? 'flat' : ''}" data-i="${i}" ${gris ? 'style="opacity:.45" title="Ya regularizado hoy"' : ''}>${img(bmp)}<div class="t" style="color:${gris ? '#888' : dcol(col)};font-weight:${bold ? 700 : 400}">${[d, d1, d2].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div></button>`; }
+    const [, , , , art, , d, d1, d2, bmp, col, bold, flat] = r; const gris = art && puesto(art);
+    h += `<button type="button" class="bt ${flat === 1 ? 'flat' : ''}${gris ? ' anul' : ''}" data-i="${i}" ${gris ? 'title="Ya regularizado hoy"' : ''}>${img(bmp)}<div class="t" style="color:${gris ? '#fff' : dcol(col)};font-weight:${gris || bold ? 700 : 400}">${[d, d1, d2].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div></button>`; }
   h += (mas || scr.n > 1) ? `<button type="button" class="bt" data-mas="1" style="color:#1d56a5;font-weight:700">${mas ? 'MÉS ▸' : '◂ 1'}</button>` : '<div></div>';
   $('grid').innerHTML = h;
 }
@@ -109,8 +111,8 @@ function tocaArt(art) {
   if (ya(art)) { toast('Este artículo ya se ha regularizado hoy.'); return; }
   const v = cantidad(); if (v === null) { toast('Primero teclea la cantidad contada.'); return; }
   const d = P.arts[art]; if (d === undefined) return;
-  const i = L.findIndex(l => l.art === art);
-  if (i >= 0) { L[i].can = v; sel = i; } else { L.push({art, d, can: v}); sel = L.length; }
+  if (puesto(art)) { toast('Este artículo ya tiene cantidad: para corregirla toca su línea, o 🗑️ para quitarla.'); return; }
+  L.push({art, d, can: v}); sel = L.length;
   buf = ''; pinta();
 }
 (async () => {
