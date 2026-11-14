@@ -33,6 +33,20 @@ function stock_mov(int $art, string $des, float $delta): void {
         ex("INSERT INTO $T (tpv_art, tpv_des, tpv_can) VALUES (?, ?, ?)", [$art, mb_substr($des, 0, 25), $delta]);
 }
 
+/** VENTA: con "Control stock" activo (Gestió > Caixer, EM_ST), cada artículo con control de stock (ART_ST) resta lo vendido.
+ *  Una devolución (cantidad negativa) lo vuelve a sumar. Si algo falla no para la venta: queda en el registro del servidor. */
+function stock_venta(array $lineas): void {
+    try {
+        require_once __DIR__ . '/ajustes.php';
+        if (empty(ajustes()['stock'])) return;
+        magatzem_tablas();
+        foreach ($lineas as [$art, $can]) {
+            if (!in_array(strtoupper(trim((string)($art['art_st'] ?? ''))), ['1', 'S', 'T', 'TRUE'], true) || !(float)$can) continue;
+            stock_mov((int)$art['art_cod'], (string)$art['art_des'], -(float)$can);
+        }
+    } catch (Throwable $e) { error_log('tpvweb stock_venta: ' . $e->getMessage()); }
+}
+
 function stock_de(int $art): ?float {
     $r = q1('SELECT tpv_can FROM ' . tcom('t80alm') . ' WHERE tpv_art = ?', [$art]);
     return $r === null ? null : (float)$r['tpv_can'];

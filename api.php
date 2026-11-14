@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . '/inc/app.php'; require_login(true);
+require __DIR__ . '/inc/app.php'; require_login(true); require_once __DIR__ . '/inc/magatzem.php';
 $a = $_GET['a'] ?? '';
 
 function lista_cajeros(): array {
@@ -241,7 +241,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $n = $i + 1;
         $can = round((float)($l['can'] ?? 0), 3);
         if ($can == 0.0 || abs($can) > 9999) json_out(['error' => 'Cantidad no válida en la línea ' . $n], 400);   // negativa = devolución
-        $art = q1('SELECT art_cod, art_des, art_cai, art_ven, art_pts FROM t11art WHERE art_cod = ?', [(int)($l['art'] ?? 0)]);
+        $art = q1('SELECT * FROM t11art WHERE art_cod = ?', [(int)($l['art'] ?? 0)]); if ($art) $art = array_change_key_case($art, CASE_LOWER);
         if (!$art) json_out(['error' => 'Artículo inexistente en la línea ' . $n], 400);
         $tar = max(1, (int)($l['tar'] ?? 0) ?: $tarifaDef);
         $manual = !empty($l['man']) || (int)$art['art_pts'] === 1;     // precio escrito a mano o artículo de precio libre
@@ -290,6 +290,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($lineas as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t21lin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $k + 1, (string)$tar, $fec, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cli ? (int)$cli['cli_cod'] : null, $ahora, $art['art_ven'], $art['art_cai'], 'A', $tur]);
+            stock_venta($lineas);   // con Control stock, lo vendido se descuenta del magatzem (T80ALM)
             if ($esFiado) {          // el fiado crea la deuda pendiente en T44CRE
                 ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $fec, $ahora, 1, mb_substr((string)$cob['g_des'], 0, 20), 'Z ' . $z . ' TIQUET ' . $doc, $deb, (int)$cli['cli_cod'], mb_substr((string)$cli['cli_nom'], 0, 30), (int)$caj['g_cod'], $nom, 2, $deb, $deb, (string)year()]);
