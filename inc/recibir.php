@@ -7,10 +7,11 @@ require_once __DIR__ . '/ftp.php';
 require_once __DIR__ . '/paradox.php';
 
 /** Grupos de la pantalla de recibir del tpvwin: nº de casilla (DBDATn) => [texto, prefijos de las tablas]. */
+// T49TURNO (torns MATI/TARDA) va con la tienda, no con los treballadors (xavi, 15/11/2026).
 const REBRE_GRUPOS = [
-    1 => ['ARTICLES/GRUPS/TARIFA', ['T11', 'T14', 'T31', 'T32']], 2 => ['CONFIGURACIO PANTALLA', ['T15', 'T33']], 3 => ['TREBALLADORS', ['T13', 'T49']],
+    1 => ['ARTICLES/GRUPS/TARIFA', ['T11', 'T14', 'T31', 'T32']], 2 => ['CONFIGURACIO PANTALLA', ['T15', 'T33']], 3 => ['TREBALLADORS', ['T13']],
     4 => ['CLIENTS', ['T12']], 5 => ['TEXTES', ['T43']], 6 => ['TAULA', ['T34']], 7 => ['TIPUS MOVIMENTS', ['T41']],
-    8 => ['CONFIGURACIO TIQUET', ['T51']], 14 => ['PREVISIO FORN', ['T72']], 17 => ['MISSATGES', ['T90']], 18 => ['APPCC', ['T61']],
+    8 => ['CONFIGURACIO TIQUET', ['T51', 'T49']], 14 => ['PREVISIO FORN', ['T72']], 17 => ['MISSATGES', ['T90']], 18 => ['APPCC', ['T61']],
 ];
 /** Tablas que el tpvwin deja en la carpeta común (TPVWIN) y no en la del año. */
 const REBRE_COMUNES = ['T51', 'T52', 'T61', 'T90', 'T44'];
