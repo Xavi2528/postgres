@@ -16,7 +16,7 @@ $quien = q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)($_SESSION['func_c
 // Botones como en Funcions del tpvwin, en el mismo orden (4 columnas). [texto, icono, página (null = aún no en la web), permiso]
 $tiles = [
     ['GESTIO', '🛠️', 'gestion.php', 37], ['COPIA SEGURETAT', '💾', null, 4], ['REBRE DADES', '⬇️', 'rebre.php', 5], ['ENVIAR DADES CENTRAL', '⬆️', 'central.php', 32],
-    ['PREVISIO FORN', '🧺', null, 33], ['VALORACIO FULLA', '📄', null, 34], ['ALBARA MAGATZEM', '🚚', null, 35], ['REGULARITZAR MAGATZEM', '📋', null, 35],
+    ['PREVISIO FORN', '🧺', 'previsio.php', 33], ['VALORACIO FULLA', '📄', 'previsio.php?m=val', 34], ['ALBARA MAGATZEM', '🚚', null, 35], ['REGULARITZAR MAGATZEM', '📋', 'regul.php', 35],
     ['RESUM FACTURES SIMPLIFICADES', '👥', 'ventas.php', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 'clientes.php', 12], ['CANVI Torn/Calaix', '🗄️', null, 17], ['TANCAR CAIXA', '💰', 'cerrar.php', 6],
     ['TIQUETS ANTERIORS', '🎫', 'cierres.php', 22], ['MISSATGE CENTRAL', '💬', null, 0], ['TASQUES CENTRAL', '📅', null, 0], ['DEVOLUCIONS', '🛒', null, 0],
     ['TANCAR Torn/Calaix', '🧰', 'parcial.php', 17], ['CREAR MISSATGE', '✏️', null, 0], ['REPARAR', '🔧', null, 3], ['MODIFICAR ARTICLES', '🧮', 'articulos.php', 31],

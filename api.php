@@ -406,4 +406,29 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e2) { $pdo->rollBack(); json_out(['error' => 'No se pudo anular: ' . err_msg($e2)], 500); }
     json_out(['ok' => true]);
 }
+// ---------- PREVISIO FORN / VALORACIO FULLA / REGULARITZAR MAGATZEM ----------
+if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guardar', 'regul', 'regul_guardar'], true)) {
+    require_once __DIR__ . '/inc/magatzem.php';
+    if (empty($_SESSION['func']) || !(puede(33) || puede(34) || puede(35))) json_out(['error' => 'Sin permiso.'], 403);
+    $in = $_SERVER['REQUEST_METHOD'] === 'POST' ? (csrf_check() ?? (json_decode(file_get_contents('php://input'), true) ?: [])) : [];
+    $fec = (string)($in['fec'] ?? $_GET['fec'] ?? ''); $via = substr(preg_replace('/\D/', '', (string)($in['via'] ?? $_GET['via'] ?? '1')), 0, 1) ?: '1';
+    if ($a !== 'pantalla' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) json_out(['error' => 'Fecha no válida.'], 400);
+    try {
+        if ($a === 'pantalla') {
+            $conf = [];
+            foreach (q('SELECT tpv_tip, tpv_cai, tpv_nump, tpv_pos, tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat FROM t15conf ORDER BY tpv_tip, tpv_cai, tpv_nump, tpv_pos') as $r)
+                $conf[] = [$r['tpv_tip'], (string)$r['tpv_cai'], (int)$r['tpv_nump'], (int)$r['tpv_pos'], $r['tpv_art'] === null ? null : (int)$r['tpv_art'], (string)($r['tpv_pan'] ?? ''),
+                           (string)($r['tpv_des'] ?? ''), (string)($r['tpv_des1'] ?? ''), (string)($r['tpv_des2'] ?? ''), (string)($r['tpv_bmp'] ?? ''), (string)($r['tpv_col'] ?? ''), (int)$r['tpv_bold'], $r['tpv_flat'] === null ? null : (int)$r['tpv_flat']];
+            $arts = []; foreach (q('SELECT art_cod, art_des FROM t11art') as $r) $arts[(int)$r['art_cod']] = (string)$r['art_des'];
+            json_out(['imgs' => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0, 'grupos' => q('SELECT g_cod c, g_des d, g_bmp b FROM t33pan ORDER BY g_pos, g_cod'), 'conf' => $conf, 'arts' => (object)$arts, 'csrf' => csrf()]);
+        }
+        if ($a === 'prev') json_out(prev_cargar($fec, $via));
+        if ($a === 'prev_guardar') { if (!puede(33)) json_out(['error' => 'Sin permiso.'], 403); prev_guardar($fec, $via, (array)($in['lineas'] ?? [])); json_out(['ok' => true]); }
+        if ($a === 'prev_copiar') { if (!puede(33)) json_out(['error' => 'Sin permiso.'], 403); $de = (string)($in['de'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $de)) json_out(['error' => 'Fecha no válida.'], 400); json_out(['ok' => true, 'n' => prev_copiar($fec, $de)]); }
+        if ($a === 'val_guardar') { if (!puede(34)) json_out(['error' => 'Sin permiso.'], 403); json_out(['ok' => true, 'n' => val_guardar($fec, $via, (array)($in['lineas'] ?? []))]); }
+        if ($a === 'regul') json_out(['lineas' => regul_cargar($fec)]);
+        if ($a === 'regul_guardar') { if (!puede(35)) json_out(['error' => 'Sin permiso.'], 403); json_out(['ok' => true, 'n' => regul_guardar($fec, (array)($in['lineas'] ?? []))]); }
+    } catch (PDOException $e) { error_log('tpvweb magatzem: ' . $e->getMessage()); json_out(['error' => 'Error de la base de datos (¿existen T72PED, T73ALB, T80ALM?).'], 500); }
+      catch (Throwable $e) { json_out(['error' => $e->getMessage()], 400); }
+}
 json_out(['error' => 'Acción desconocida.'], 400);

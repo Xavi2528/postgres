@@ -1,0 +1,124 @@
+<?php
+// PREVISIO FORN, VALORACIO FULLA y REGULARITZAR MAGATZEM, como el tpvwin (TpvPed.pas, TpvRegul.pas).
+// T72PED (base del año): comanda al obrador por fecha (LIN_FEC) y viatge (LIN_VIA). LIN_CAN = lo pedido,
+// LIN_SER = lo servido (lo que ha llegado), LIN_ALB = ya pasado al magatzem, LIN_ENV = 'SI' cuando ya se ha enviado a la central.
+// T80ALM (base común): stock por artículo. T73ALB / T73ALBL: albaranes; la regularización es un albarán con TPV_REG = 'S'.
+declare(strict_types=1);
+
+/** Suma (o resta) al stock de un artículo; si no está en el magatzem, lo da de alta. */
+function stock_mov(int $art, string $des, float $delta): void {
+    $T = tcom('t80alm');
+    if (ex("UPDATE $T SET tpv_can = COALESCE(tpv_can, 0) + ? WHERE tpv_art = ?", [$delta, $art]) === 0 && !q1("SELECT tpv_art FROM $T WHERE tpv_art = ?", [$art]))
+        ex("INSERT INTO $T (tpv_art, tpv_des, tpv_can) VALUES (?, ?, ?)", [$art, mb_substr($des, 0, 25), $delta]);
+}
+
+function stock_de(int $art): ?float {
+    $r = q1('SELECT tpv_can FROM ' . tcom('t80alm') . ' WHERE tpv_art = ?', [$art]);
+    return $r === null ? null : (float)$r['tpv_can'];
+}
+
+/** Lo que hay en un día y viatge, con el total de todos los viatges de ese día por artículo. */
+function prev_cargar(string $fec, string $via): array {
+    $l = q('SELECT lin_num, lin_art, lin_des, lin_can, lin_can1, lin_ser, lin_env, lin_alb, lin_fec1 FROM t72ped WHERE lin_fec = ? AND lin_via = ? ORDER BY lin_num', [$fec, $via]);
+    $tot = []; foreach (q('SELECT lin_art, SUM(lin_can) s FROM t72ped WHERE lin_fec = ? GROUP BY lin_art', [$fec]) as $r) $tot[(int)$r['lin_art']] = (float)$r['s'];
+    $vias = array_map(fn($r) => (string)$r['lin_via'], q('SELECT DISTINCT lin_via FROM t72ped WHERE lin_fec = ? ORDER BY lin_via', [$fec]));
+    $env = false; $alb = false; $de = null;
+    $out = [];
+    foreach ($l as $r) {
+        $env = $env || strtoupper((string)$r['lin_env']) === 'SI';
+        $alb = $alb || !empty($r['lin_alb']);
+        $de ??= $r['lin_fec1'] ?: null;
+        $out[] = ['art' => (int)$r['lin_art'], 'd' => (string)$r['lin_des'], 'can' => (float)$r['lin_can'], 'tv' => $tot[(int)$r['lin_art']] ?? (float)$r['lin_can'],
+                  'ven' => $r['lin_can1'] === null ? null : (float)$r['lin_can1'], 'ser' => $r['lin_ser'] === null ? null : (float)$r['lin_ser'], 'alb' => !empty($r['lin_alb']) ? 1 : 0];
+    }
+    return ['lineas' => $out, 'vias' => $vias, 'enviat' => $env, 'magatzem' => $alb, 'de' => $de];
+}
+
+/** PREVISIO FORN: guarda la comanda de ese día y viatge (sustituye a la que había). */
+function prev_guardar(string $fec, string $via, array $lineas): void {
+    $act = prev_cargar($fec, $via);
+    if ($act['enviat'] || $act['magatzem']) throw new RuntimeException('Esta comanda ya se ha enviado o pasado al magatzem: NO MODIFICABLE.');
+    if ($fec <= date('Y-m-d')) throw new RuntimeException('La comanda no puede ser para hoy: el obrador no tiene tiempo de hacerla.');
+    $de = $act['de'];
+    $pdo = db(); $pdo->beginTransaction();
+    try {
+        ex('DELETE FROM t72ped WHERE lin_fec = ? AND lin_via = ?', [$fec, $via]);
+        $n = 0;
+        foreach ($lineas as $x) {
+            $art = (int)($x['art'] ?? 0); $can = (float)($x['can'] ?? 0); if (!$art || !$can) continue;
+            $a = q1('SELECT art_des FROM t11art WHERE art_cod = ?', [$art]); if (!$a) continue;
+            ex('INSERT INTO t72ped (lin_fec, lin_via, lin_num, lin_fec1, lin_art, lin_des, lin_can, lin_can1, lin_ser, lin_alb) VALUES (?,?,?,?,?,?,?,?,?,?)',
+               [$fec, $via, ++$n, $de, $art, mb_substr((string)$a['art_des'], 0, 27), $can, isset($x['ven']) && $x['ven'] !== '' ? (float)$x['ven'] : null, $can, 0]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+}
+
+/** COPIAR: copia a $fec las comandas (todos los viatges) de otro día, si $fec aún no tiene nada. */
+function prev_copiar(string $fec, string $de): int {
+    if ($fec <= date('Y-m-d')) throw new RuntimeException('La comanda no puede ser para hoy.');
+    if (q1('SELECT lin_fec FROM t72ped WHERE lin_fec = ? LIMIT 1', [$fec])) throw new RuntimeException(date('d/m/Y', strtotime($fec)) . ' ya tiene comanda.');
+    $l = q('SELECT p.lin_via, p.lin_art, p.lin_can, a.art_des FROM t72ped p JOIN t11art a ON a.art_cod = p.lin_art WHERE p.lin_fec = ? ORDER BY p.lin_via, p.lin_num', [$de]);
+    if (!$l) throw new RuntimeException('El ' . date('d/m/Y', strtotime($de)) . ' no hay comanda.');
+    $num = [];
+    foreach ($l as $r) {
+        $v = (string)$r['lin_via']; $num[$v] = ($num[$v] ?? 0) + 1;
+        ex('INSERT INTO t72ped (lin_fec, lin_via, lin_num, lin_fec1, lin_art, lin_des, lin_can, lin_ser, lin_alb) VALUES (?,?,?,?,?,?,?,?,?)',
+           [$fec, $v, $num[$v], $de, $r['lin_art'], mb_substr((string)$r['art_des'], 0, 27), $r['lin_can'], $r['lin_can'], 0]);
+    }
+    return count($l);
+}
+
+/** VALORACIO FULLA: guarda lo servido y pasa al magatzem (stock +) las líneas marcadas que aún no lo estaban. */
+function val_guardar(string $fec, string $via, array $lineas): int {
+    if ($fec > date('Y-m-d')) throw new RuntimeException('No se puede pasar al magatzem una comanda de un día que aún no ha llegado.');
+    $act = q('SELECT lin_num, lin_art, lin_des, lin_alb FROM t72ped WHERE lin_fec = ? AND lin_via = ?', [$fec, $via]);
+    $por = []; foreach ($act as $r) $por[(int)$r['lin_num']] = $r;
+    $pdo = db(); $pdo->beginTransaction(); $pas = 0;
+    try {
+        foreach ($lineas as $x) {
+            $n = (int)($x['num'] ?? 0); if (!isset($por[$n]) || !empty($por[$n]['lin_alb'])) continue;   // lo que ya está en el magatzem no se toca
+            $ser = (float)($x['ser'] ?? 0); $marca = !empty($x['alb']);
+            ex('UPDATE t72ped SET lin_ser = ?, lin_alb = ? WHERE lin_fec = ? AND lin_via = ? AND lin_num = ?', [$ser, $marca ? 1 : 0, $fec, $via, $n]);
+            if ($marca) { stock_mov((int)$por[$n]['lin_art'], (string)$por[$n]['lin_des'], $ser); $pas++; }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    return $pas;
+}
+
+/** REGULARITZAR MAGATZEM: el albarán de regularización del día (TPV_REG = 'S'). */
+function regul_cargar(string $fec): array {
+    $c = q1("SELECT tpv_doc FROM t73alb WHERE tpv_fec = ? AND tpv_reg = 'S' ORDER BY tpv_doc LIMIT 1", [$fec]);
+    if (!$c) return [];
+    return array_map(fn($r) => ['art' => (int)$r['tpv_art'], 'd' => (string)$r['tpv_des'], 'can' => (float)$r['tpv_can1'], 'dif' => (float)$r['tpv_can'], 'ya' => 1],
+        q('SELECT tpv_art, tpv_des, tpv_can1, tpv_can FROM t73albl WHERE tpv_doc = ? ORDER BY tpv_num', [$c['tpv_doc']]));
+}
+
+/** Guarda la regularización: cada artículo nuevo del día pasa a tener de stock lo contado (TPV_CAN1); en el albarán
+ *  TPV_CAN = lo que se suma o resta y TPV_PRE1 = el stock que había. Un artículo ya regularizado hoy no se puede volver a regularizar. */
+function regul_guardar(string $fec, array $lineas): int {
+    $pdo = db(); $pdo->beginTransaction(); $n = 0;
+    try {
+        $c = q1("SELECT tpv_doc FROM t73alb WHERE tpv_fec = ? AND tpv_reg = 'S' ORDER BY tpv_doc LIMIT 1", [$fec]);
+        $ya = []; $num = 0;
+        if ($c) { $doc = (int)$c['tpv_doc']; foreach (q('SELECT tpv_art, tpv_num FROM t73albl WHERE tpv_doc = ?', [$doc]) as $r) { $ya[(int)$r['tpv_art']] = true; $num = max($num, (int)$r['tpv_num']); } }
+        else {
+            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t73alb')['m'] ?? 0) + 1;
+            ex("INSERT INTO t73alb (tpv_doc, tpv_fec, tpv_ser, tpv_reg, tpv_ref) VALUES (?, ?, 1, 'S', ?)", [$doc, $fec, 'REGULARITZACIO - MAGATZEM']);
+        }
+        foreach ($lineas as $x) {
+            $art = (int)($x['art'] ?? 0); if (!$art || isset($ya[$art]) || !isset($x['can']) || $x['can'] === '') continue;
+            $a = q1('SELECT art_des FROM t11art WHERE art_cod = ?', [$art]); if (!$a) continue;
+            $cont = (float)$x['can']; $des = mb_substr((string)$a['art_des'], 0, 27);
+            $pre = stock_de($art) ?? 0.0; $dif = $cont - $pre;
+            stock_mov($art, $des, $dif);
+            try { ex('UPDATE t11art SET art_st = 1 WHERE art_cod = ? AND (art_st IS NULL OR art_st = 0)', [$art]); } catch (Throwable $e) {}
+            ex("INSERT INTO t73albl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_reg, tpv_can1, tpv_pre1) VALUES (?,?,?,?,?,?,'S',?,?)",
+               [$doc, ++$num, $fec, $art, $des, $dif, $cont, $pre]);
+            $ya[$art] = true; $n++;
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    return $n;
+}

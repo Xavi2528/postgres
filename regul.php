@@ -1,0 +1,138 @@
+<?php
+// Funcions > REGULARITZAR MAGATZEM, como TpvRegul.pas del tpvwin: se teclea lo que hay contado y se toca el artículo.
+// Al ACEPTAR, el stock de cada artículo queda igual a lo contado con un albarán de regularización del día (suma o resta).
+// Un artículo regularizado hoy sale en gris y no se puede volver a regularizar hasta mañana.
+require __DIR__ . '/inc/app.php'; require_login();
+if (!puede(35)) { header('Location: funciones.php?no=35'); exit; }
+head('Regularitzar magatzem', 'funciones.php', true, true);
+?>
+<style>
+body{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#f0f0f0}
+main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
+.top{display:flex;align-items:baseline;gap:40px;font:700 22px system-ui,sans-serif;padding:2px 4px;white-space:nowrap;overflow:hidden}
+.top small{font-size:13px;margin-left:auto}
+.pv{flex:1;display:grid;grid-template-columns:minmax(330px,38%) 1fr;gap:8px;min-height:0}
+.L{display:flex;flex-direction:column;gap:4px;min-height:0}.R{display:flex;flex-direction:column;gap:6px;min-height:0}
+.ls{flex:1;overflow:auto;background:#fff;border:1px solid #888;min-height:120px}
+.ls table{width:100%;border-collapse:collapse;font:700 15px system-ui,sans-serif}
+.ls th{background:#fbe7a6;font-weight:400;font-size:13px;text-align:left;border:1px solid #999;padding:1px 4px;position:sticky;top:0}
+.ls td{border:1px solid #ccc;padding:2px 4px;background:#fdebe1;cursor:pointer}.ls td.n{text-align:right;width:62px}
+.ls td.tv{background:#e00;color:#fff}.ls tr.sel td:first-child{background:#1d5fd0;color:#fff}
+.ls tr.mk td.sv{background:#84f2b0}.ls tr.ok td{background:#080;color:#fff}
+.disp{display:flex;gap:4px;height:58px}.disp div{flex:1;background:#fff;border:1px solid #aaa;font:700 30px system-ui;display:flex;align-items:center;justify-content:flex-end;padding:0 12px}
+.disp button{width:90px;font-size:30px;border:1px solid #aaa;background:linear-gradient(#fff,#e6e6e6);cursor:pointer}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:62px;gap:3px}
+.keys button{font:700 34px system-ui;border:1px solid #999;background:linear-gradient(#fff,#e9e9e9);cursor:pointer;color:#111}
+.keys .ar{color:#1d5fd0}
+.groups{display:grid;grid-template-columns:repeat(5,1fr);border:3px solid #f07c28;background:#fff}
+.grid5{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:minmax(70px,1fr);flex:1;min-height:0}
+.bot{display:flex;gap:6px;background:#f07c28;padding:6px;justify-content:center}
+.top span{font-size:22px}
+.bot button{width:132px;height:70px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);font:700 15px system-ui;color:#222;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.bot button b{font-size:26px;line-height:1}.bot button:disabled{opacity:.4;cursor:default}
+.big{flex:1;display:flex;align-items:flex-start;justify-content:center;padding-top:40px}.big div{background:#aaa;font:700 40px system-ui;padding:4px 10px;line-height:1.15}
+.av{font:700 16px system-ui;color:#b00020;text-align:center;white-space:pre-line;min-height:20px}
+.modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;z-index:50}.modal.on{display:flex}
+.modal .box{background:#fff;padding:20px 24px;border:2px solid #1d2fd0;min-width:320px;font:600 17px system-ui}
+.modal input[type=date]{font-size:22px;padding:4px}.modal .vb{display:grid;grid-template-columns:repeat(3,80px);gap:6px;margin:10px 0}
+.modal .vb button{height:60px;font:700 26px system-ui;cursor:pointer}.modal .vb button.hay{color:#e00}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:6px;display:none;z-index:60;font:600 16px system-ui}
+@media print{.R,.keys,.disp,.bot,.av{display:none}.pv{display:block}.ls{border:0}}
+</style>
+<div class="top" style="color:#1d2fd0"><span>REGULARITZAR MAGATZEM</span><span style="margin-left:auto;margin-right:auto"><?= date('d/m/Y') ?></span></div>
+<div class="pv">
+  <div class="L">
+    <div class="ls"><table><thead><tr><th>DESCRIPCIO</th><th>QUANT</th><th title="Lo que se suma o resta al stock">+/−</th></tr></thead><tbody id="lin"></tbody></table></div>
+    <div class="av" id="av"></div>
+    <div class="disp"><button type="button" id="barra" style="visibility:hidden"></button><div id="buf"></div></div>
+    <div class="keys">
+      <button class="ar" data-k="up">⬆</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="-">−</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k=".">·</button><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button class="ar" data-k="dn">⬇</button><button data-k="0">0</button><button data-k="c" style="font-size:22px">C</button><button data-k="del">🗑️</button>
+    </div>
+  </div>
+  <div class="R">
+    <div class="groups" id="groups"></div><div class="grid5" id="grid"></div>
+    <div class="bot" style="gap:60px"><button type="button" id="bImp"><b>🖨️</b>IMPRIMIR</button><button type="button" id="bAce"><b style="color:#2a2">✔</b>ACEPTAR</button><button type="button" id="bSor"><b>🚪</b>SORTIR</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = v => v === null || v === undefined || v === '' ? '' : (Number.isInteger(+v) ? String(+v) : (+v).toFixed(2).replace('.', ','));
+const d0 = new Date(), fec = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+let L = [], sel = 0, buf = '', CSRF = '', P = null, scr = null;
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2800); }
+async function get(a, q = '') { const r = await fetch('api.php?a=' + a + q); return r.json(); }
+async function post(a, d) { const r = await fetch('api.php?a=' + a, {method: 'POST', headers: {'X-CSRF': CSRF, 'Content-Type': 'application/json'}, body: JSON.stringify(d)}); return r.json(); }
+const ya = art => L.some(l => l.art === art && l.ya);
+function pinta() {
+  $('lin').innerHTML = L.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''} ${l.ya ? 'ok' : ''}"><td>${esc(l.d)}</td><td class="n">${num(l.can)}</td><td class="n">${l.ya ? (l.dif > 0 ? '+' : '') + num(l.dif) : ''}</td></tr>`).join('')
+    + `<tr data-i="${L.length}" class="${sel === L.length ? 'sel' : ''}"><td>&nbsp;</td><td></td><td></td></tr>`;
+  $('buf').textContent = buf; const r = $('lin').querySelector('tr.sel'); if (r) r.scrollIntoView({block: 'nearest'});
+  if (P && scr) pintaGrid();
+}
+async function carga() { const j = await get('regul', '&fec=' + fec); if (j.error) { toast(j.error); return; } L = j.lineas; sel = L.length; buf = ''; pinta(); }
+const cantidad = () => { if (buf === '') return null; const v = parseFloat(buf.replace(',', '.')); return isNaN(v) ? null : v; };
+document.querySelector('.keys').onclick = e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
+  if (k === 'up') { if (sel > 0) sel--; buf = ''; pinta(); return; }
+  if (k === 'dn') { if (sel < L.length) sel++; buf = ''; pinta(); return; }
+  if (k === 'c') { buf = ''; pinta(); return; }
+  if (k === 'del') { if (buf) { buf = ''; pinta(); return; } if (sel < L.length && !L[sel].ya) { L.splice(sel, 1); pinta(); } else if (sel < L.length) toast('Ya regularizado hoy: no se puede quitar.'); return; }
+  if (k === '-') { buf = buf.startsWith('-') ? buf.slice(1) : '-' + buf; pinta(); return; }
+  if (k === '.' && buf.includes('.')) return;
+  if (buf.length < 8) buf += k; pinta();
+};
+$('lin').onclick = e => {
+  const r = e.target.closest('tr[data-i]'); if (!r) return; const i = +r.dataset.i;
+  if (buf !== '' && i < L.length && !L[i].ya) { const v = cantidad(); if (v !== null) L[i].can = v; buf = ''; }
+  sel = i; pinta();
+};
+const COL = {clRed:'#ff0000',clBlack:'#000000',clGreen:'#008000',clBlue:'#0000ff',clPurple:'#800080',clMaroon:'#800000',clTeal:'#008080',clOlive:'#808000',clGray:'#808080',clNavy:'#000080',clFuchsia:'#ff00ff'};
+const dcol = c => { if (!c) return '#0000ff'; if (COL[c]) return COL[c]; const m = /^\$([0-9a-f]{8})$/i.exec(c); if (!m || m[1].toUpperCase() === 'FFFFFFFF') return '#0000ff'; const h = m[1]; return '#' + h.slice(6, 8) + h.slice(4, 6) + h.slice(2, 4); };
+const img = b => { if (!b || !P.imgs) return ''; const f = b.split(/[\\/]/).pop().replace(/\.bmp$/i, '').normalize('NFC').toLowerCase(); return `<img src="assets/bmp/${esc(f)}.png" alt="" onerror="this.remove()">`; };
+const confBy = {};
+function pintaGrupos() { $('groups').innerHTML = P.grupos.map(g => `<button type="button" class="bt ${scr.tip === 'C' && scr.cai === String(g.c) ? 'on' : ''}" data-g="${g.c}">${img(g.b)}<div class="t"><span>${esc(g.d)}</span></div></button>`).join(''); }
+function pintaGrid() {
+  const rows = confBy[scr.tip + '|' + scr.cai + '|' + scr.n] || []; const slot = {}; rows.forEach(r => slot[r[3]] = r);
+  const mas = !!confBy[scr.tip + '|' + scr.cai + '|' + (scr.n + 1)]; let h = '';
+  for (let i = 1; i <= 24; i++) { const r = slot[i]; if (!r) { h += '<div></div>'; continue; }
+    const [, , , , art, , d, d1, d2, bmp, col, bold, flat] = r; const gris = art && ya(art);
+    h += `<button type="button" class="bt ${flat === 1 ? 'flat' : ''}" data-i="${i}" ${gris ? 'style="opacity:.45" title="Ya regularizado hoy"' : ''}>${img(bmp)}<div class="t" style="color:${gris ? '#888' : dcol(col)};font-weight:${bold ? 700 : 400}">${[d, d1, d2].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div></button>`; }
+  h += (mas || scr.n > 1) ? `<button type="button" class="bt" data-mas="1" style="color:#1d56a5;font-weight:700">${mas ? 'MÉS ▸' : '◂ 1'}</button>` : '<div></div>';
+  $('grid').innerHTML = h;
+}
+function tocaArt(art) {
+  if (ya(art)) { toast('Este artículo ya se ha regularizado hoy.'); return; }
+  const v = cantidad(); if (v === null) { toast('Primero teclea la cantidad contada.'); return; }
+  const d = P.arts[art]; if (d === undefined) return;
+  const i = L.findIndex(l => l.art === art);
+  if (i >= 0) { L[i].can = v; sel = i; } else { L.push({art, d, can: v}); sel = L.length; }
+  buf = ''; pinta();
+}
+(async () => {
+  P = await get('pantalla'); if (P.error) { toast(P.error); return; } CSRF = P.csrf;
+  P.conf.forEach(r => { const k = r[0] + '|' + r[1] + '|' + r[2]; (confBy[k] = confBy[k] || []).push(r); });
+  scr = {tip: 'C', cai: P.grupos.length ? String(P.grupos[0].c) : '1', n: 1}; pintaGrupos();
+  $('groups').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; scr = {tip: 'C', cai: b.dataset.g, n: 1}; pintaGrupos(); pintaGrid(); };
+  $('grid').onclick = e => {
+    if (e.target.closest('[data-mas]')) { scr.n = confBy[scr.tip + '|' + scr.cai + '|' + (scr.n + 1)] ? scr.n + 1 : 1; pintaGrid(); return; }
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    const r = (confBy[scr.tip + '|' + scr.cai + '|' + scr.n] || []).find(x => x[3] === +b.dataset.i); if (!r) return;
+    if (r[5]) { if (confBy['A|' + r[5] + '|1']) { scr = {tip: 'A', cai: r[5], n: 1}; pintaGrupos(); pintaGrid(); } return; }
+    if (r[4]) tocaArt(r[4]);
+  };
+  carga();
+})();
+$('bSor').onclick = () => location = 'funciones.php';
+$('bImp').onclick = () => window.print();
+$('bAce').onclick = async () => {
+  const nuevas = L.filter(l => !l.ya); if (!nuevas.length) { location = 'funciones.php'; return; }
+  const j = await post('regul_guardar', {fec, lineas: nuevas.map(l => ({art: l.art, can: l.can}))});
+  if (j.error) { toast(j.error); return; } toast(j.n + ' artícles regularitzats.'); carga();
+};
+</script>
+<?php foot();
