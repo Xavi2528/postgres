@@ -152,6 +152,7 @@ function rebre_aplicar(string $ruta, array $grupos): array {
             $res[] = "⚠️ $nom: no se ha podido poner (" . ($e instanceof PDOException ? 'error de la base' : $e->getMessage()) . '). La tabla queda como estaba.';
         }
     }
+    progreso('PUESTOS LOS DATOS', $hecho, $total, true);
     return $res;
 }
 

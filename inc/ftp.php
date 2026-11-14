@@ -42,6 +42,20 @@ function progreso(string $txt, int $hecho = 0, int $total = 0, bool $forzar = fa
     @rename($f . '.tmp', $f);
 }
 
+/** Barra fija con el último progreso (se ve al terminar aunque haya ido muy rápido). */
+function progreso_barra(): string {
+    $p = json_decode((string)@file_get_contents(dirname(__DIR__) . '/data/progreso.json'), true) ?: [];
+    if (($p['t'] ?? '') === '' || ($p['ts'] ?? 0) < time() - 300) return '';
+    $pc = ($p['n'] ?? 0) > 0 ? min(100, (int)floor($p['h'] * 100 / $p['n'])) : 100;
+    $u = preg_match('/^PUES|^PONI/', $p['t']) ? ' registros' : ' bytes';
+    $num = fn($x) => number_format((int)$x, 0, ',', '.');
+    return '<div class="prgf" style="position:relative;height:26px;border:1px solid #777;background:#eee;margin-top:auto">'
+        . '<div style="position:absolute;inset:0 auto 0 0;width:' . $pc . '%;background:linear-gradient(#4c8df0,#1d5fd0)"></div>'
+        . '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px system-ui,sans-serif;text-shadow:0 0 3px #fff">' . $pc . ' %</div></div>'
+        . '<div style="font:13px monospace;background:#fff;border:1px solid #bbb;border-top:0;padding:2px 8px">' . h($p['t'])
+        . (($p['n'] ?? 0) > 0 ? ' · ' . $num($p['h']) . $u . ' de ' . $num($p['n']) . ' TOTALES' : '') . '</div>';
+}
+
 /** Copia por FTP mostrando el progreso. $subir: true = sube $local como $remoto, false = baja $remoto a $local. */
 function ftp_copiar($con, bool $subir, string $remoto, string $local, string $txt): bool {
     $total = $subir ? (int)filesize($local) : max(0, (int)@ftp_size($con, $remoto));
@@ -49,7 +63,8 @@ function ftp_copiar($con, bool $subir, string $remoto, string $local, string $tx
     $r = $subir ? @ftp_nb_fput($con, $remoto, $fh, FTP_BINARY) : @ftp_nb_fget($con, $fh, $remoto, FTP_BINARY);
     while ($r === FTP_MOREDATA) { progreso($txt, (int)ftell($fh), $total); $r = @ftp_nb_continue($con); }
     $h = (int)ftell($fh); fclose($fh);
-    progreso($txt, $h, $total ?: $h, true);
+    $fin = strtr($txt, ['RECIBIENDO' => 'RECIBIDO', 'ENVIANDO' => 'ENVIADO']);
+    progreso($r === FTP_FINISHED ? $fin : 'ERROR ' . $txt, $h, $total ?: $h, true);
     return $r === FTP_FINISHED;
 }
 

@@ -49,7 +49,7 @@ h1{background:#ff0;color:#1d2fd0;display:inline-block;padding:0 4px;margin:0 0 1
 .ls label{display:flex;justify-content:space-between;align-items:center;font:700 15px/1.3 monospace;letter-spacing:.5px;cursor:pointer}
 .ls input{width:20px;height:20px}.ls .nw{opacity:.45;cursor:default}
 .nota{font-weight:700;font-size:15px;margin:6px 0;text-align:center}
-.st{background:#fff;border:1px solid #bbb;padding:3px 8px;font:13px monospace;min-height:20px;margin-top:auto}
+.st{background:#fff;border:1px solid #bbb;padding:3px 8px;font:13px monospace;min-height:20px;margin-top:6px}
 .ok{background:#e5f4e5;padding:6px 10px}.ko{background:#fde8ea;color:#b00020;padding:6px 10px;font-weight:700}
 .ac{width:170px;display:flex;flex-direction:column;gap:12px;justify-content:center;align-items:center;background:#ffa385;border:1px solid #c98a72}
 .ac button,.ac a{display:flex;flex-direction:column;align-items:center;justify-content:center;width:150px;height:84px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#1d2fd0;font-weight:700;font-size:18px;text-decoration:none;cursor:pointer;text-align:center}
@@ -68,6 +68,7 @@ h1{background:#ff0;color:#1d2fd0;display:inline-block;padding:0 4px;margin:0 0 1
 } ?>
 </div>
 <p class="nota">NO INTERRUMPIR ESTE PROCESO, PUEDE TARDAR VARIOS MINUTOS SEGUN LA INFORMACION SOLICITADA</p>
+<?php if ($_SERVER['REQUEST_METHOD'] === 'POST') echo progreso_barra(); ?>
 <div class="st"><?php
     if ($pend) echo 'Pendientes de enviar: ' . h(implode(', ', array_map('basename', $pend)));
     else echo h($log[0] ?? ('FTP ' . ($c['host'] !== '' ? $c['host'] . $c['carpeta'] : 'sin configurar')));

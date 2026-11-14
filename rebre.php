@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($acc === 'ftp') {
             [$n, $e] = rebre_ftp();
             if ($e !== null) $err = $e;
-            else $msg = $n ? "Recibidos $n " . ($n === 1 ? 'paquete' : 'paquetes') . ' de la central.' : 'No hay nada nuevo de la central en el FTP.';
+            else $msg = $n ? ($n === 1 ? "Recibido 1 paquete" : "Recibidos $n paquetes") . ' de la central.' : 'No hay nada nuevo de la central en el FTP.';
         } elseif ($acc === 'subir' && !empty($_FILES['mmm']['tmp_name'])) {      // como el PenDrive del tpvwin
             $nom = basename((string)$_FILES['mmm']['name']);
             if (!preg_match('/^[A-Za-z0-9_\-]+\.mmm$/i', $nom)) throw new RuntimeException('El archivo tiene que ser un .MMM.');
@@ -72,7 +72,7 @@ h1{background:#ff0;color:#1d2fd0;padding:0 6px;margin:0 0 6px;font-size:23px;lin
 .gr input{width:20px;height:20px}.gr .off{color:#fff;opacity:.75;cursor:default;text-shadow:0 0 1px #a66}
 .nota{font-weight:700;font-size:15px;margin:4px 0;text-align:center}
 .ruta{font:600 15px monospace;margin:4px 0}
-.st{background:#fff;border:1px solid #bbb;padding:3px 8px;font:13px monospace;min-height:20px;margin-top:auto;max-height:110px;overflow:auto}
+.st{background:#fff;border:1px solid #bbb;padding:3px 8px;font:13px monospace;min-height:20px;margin-top:6px;max-height:110px;overflow:auto}
 .ok{color:#060}.ko{color:#b00020;font-weight:700}
 .ac{width:170px;display:flex;flex-direction:column;gap:14px;justify-content:center;align-items:center;background:#ffa385;border:1px solid #c98a72}
 .ac button,.ac a{display:flex;flex-direction:column;align-items:center;justify-content:center;width:150px;height:84px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#1d2fd0;font-weight:700;font-size:18px;text-decoration:none;cursor:pointer;text-align:center}
@@ -94,6 +94,7 @@ foreach ($pend as $f) { $n = basename($f); echo '<a href="rebre.php?f=' . rawurl
 </div>
 <p class="nota">NO INTERRUMPIR ESTE PROCESO, PUEDE TARDAR VARIOS MINUTOS SEGUN LA INFORMACION SOLICITADA</p>
 <p class="ruta"><?= $ruta ? h('data/rebre/' . basename($ruta)) . ' · ' . number_format((int)filesize($ruta), 0, ',', '.') . ' bytes' : '&nbsp;' ?></p>
+<?php if ($_SERVER['REQUEST_METHOD'] === 'POST') echo progreso_barra(); ?>
 <div class="st"><?php
     if ($msg) echo '<div class="ok">' . h($msg) . '</div>';
     if ($err) echo '<div class="ko">' . h($err) . '</div>';
