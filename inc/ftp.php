@@ -47,19 +47,52 @@ function ftp_abrir(array $c, int $timeout = 15) {
     $con = $c['ftps'] ? @ftp_ssl_connect($c['host'], (int)$c['puerto'], $timeout) : @ftp_connect($c['host'], (int)$c['puerto'], $timeout);
     if (!$con) throw new RuntimeException('No se puede conectar con ' . $c['host'] . ':' . $c['puerto'] . '.');
     if (!@ftp_login($con, $c['usuario'], $c['clave'])) { @ftp_close($con); throw new RuntimeException('El servidor FTP no acepta el usuario o la clave.'); }
+    if (defined('FTP_USEPASVADDRESS')) @ftp_set_option($con, FTP_USEPASVADDRESS, false);   // FTP detrás de un router: usa la IP del servidor, no la que anuncia
     @ftp_pasv($con, (bool)$c['pasivo']);
-    $dir = trim(str_replace('\\', '/', (string)$c['carpeta']));
-    if ($dir !== '' && $dir !== '/' && !@ftp_chdir($con, $dir)) { @ftp_close($con); throw new RuntimeException('No existe la carpeta ' . $dir . ' en el FTP.'); }
+    $dir = (string)$c['carpeta'];
+    if (trim(str_replace('\\', '/', $dir), '/ ') !== '' && !ftp_entrar($con, $dir)) {
+        $hay = ftp_carpetas($con);
+        @ftp_close($con);
+        throw new RuntimeException('No se encuentra la carpeta ' . $dir . ' en el FTP.' . ($hay ? ' Carpetas que hay al entrar: ' . implode(', ', $hay) . '.' : ' Al entrar no se ve ninguna carpeta (prueba a cambiar Modo pasivo).'));
+    }
     return $con;
+}
+
+/** Entra en la carpeta como lo haría el tpvwin (\CENTRAL): prueba la ruta tal cual, relativa a donde deja el FTP al entrar
+ *  y sin distinguir mayúsculas. */
+function ftp_entrar($con, string $dir): bool {
+    $dir = trim(str_replace('\\', '/', $dir));
+    $ini = @ftp_pwd($con) ?: '/';
+    $rel = trim($dir, '/');
+    foreach (array_unique([$dir, $rel, '/' . $rel]) as $d) {
+        if ($d !== '' && @ftp_chdir($con, $d)) return true;
+        @ftp_chdir($con, $ini);
+    }
+    // Sin distinguir mayúsculas, parte a parte desde donde deja el FTP al entrar
+    foreach (explode('/', $rel) as $parte) {
+        $ok = false;
+        foreach (ftp_carpetas($con) as $f) if (strcasecmp($f, $parte) === 0 && @ftp_chdir($con, $f)) { $ok = true; break; }
+        if (!$ok) { @ftp_chdir($con, $ini); return false; }
+    }
+    return true;
+}
+
+/** Nombres de las carpetas (y archivos) de la carpeta actual del FTP. */
+function ftp_carpetas($con): array {
+    $l = @ftp_nlist($con, '.');
+    if ($l === false) $l = @ftp_nlist($con, '');
+    return array_values(array_filter(array_map(fn($x) => basename(str_replace('\\', '/', $x)), $l ?: []), fn($x) => $x !== '.' && $x !== '..'));
 }
 
 /** Prueba la conexión: devuelve el texto para la pantalla. */
 function ftp_probar(array $c): string {
-    $con = ftp_abrir($c);
-    $dir = @ftp_pwd($con) ?: '/';
-    $n = @ftp_nlist($con, '.');
-    @ftp_close($con);
-    return 'Conexión correcta. Carpeta ' . $dir . ($n === false ? '' : ' (' . count($n) . ' archivos).');
+    $out = [];
+    foreach (['Enviar' => $c['carpeta'], 'Rebre' => $c['carpeta_rebre'] ?: '/TPVWIN'] as $q => $d) {
+        $con = ftp_abrir(array_replace($c, ['carpeta' => $d]));
+        $out[] = "$q: " . (@ftp_pwd($con) ?: '/') . ' (' . count(ftp_carpetas($con)) . ' archivos)';
+        @ftp_close($con);
+    }
+    return 'Conexión correcta. ' . implode(' · ', $out) . '.';
 }
 
 /** Sube los .MMM pendientes. Si un archivo se queda a medias lo borra del FTP (como el tpvwin) y lo deja pendiente.
