@@ -307,14 +307,23 @@ async function abreSortir() {
 }
 $('btnSor').onclick = abreSortir;
 $('sorBody').onclick = async e => {
-  if (e.target.id === 'sorSigue') { location = 'login.php?salir=1'; return; }
+  if (e.target.id === 'sorSigue') { finSortir(); return; }
   const b = e.target.closest('[data-v]'); if (!b) return;
   const j = await apiPost('ficha_cerrar', {cajero: +b.dataset.v});
   if (j.error) { toast(j.error); return; }
   abreSortir();
 };
-function finSortir() {            // nadie en activo: se sale y se intenta cerrar el navegador
-  fetch('login.php?salir=1').finally(() => { window.top.close(); document.body.innerHTML = '<p style="font:22px sans-serif;padding:40px;text-align:center">Sesión cerrada. Ya puedes cerrar el navegador.<br><br><a href="login.php">Volver a entrar</a></p>'; });
+function finSortir() {            // se cierra la sesión, se quita la pantalla completa y se intenta cerrar la ventana
+  const cerrar = () => { try { window.top.close(); } catch (e) {} try { window.close(); } catch (e) {} };
+  fetch('login.php?salir=1').finally(async () => {
+    try { const d = window.top.document; if (d.fullscreenElement) await d.exitFullscreen(); } catch (e) {}
+    cerrar();
+    document.body.innerHTML = '<div style="font:22px system-ui,sans-serif;padding:40px;text-align:center">Sesión cerrada.<br><br>'
+      + '<button type="button" id="cerrarV" style="font-size:24px;padding:18px 40px;color:#d00;font-weight:700">✖ CERRAR VENTANA</button>'
+      + '<p style="font-size:18px;color:#555">Si la ventana no se cierra, pulsa <b>Alt + F4</b> en el teclado.</p>'
+      + '<p><a href="tpv.html" target="_top">Volver a entrar</a></p></div>';
+    document.getElementById('cerrarV').onclick = cerrar;
+  });
 }
 
 // ---------- teclado ----------
