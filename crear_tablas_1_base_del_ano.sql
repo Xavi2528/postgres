@@ -1,5 +1,5 @@
 -- 1/2  PREVISIO FORN, VALORACIO FULLA y REGULARITZAR: tablas de la BASE DEL AÑO.
--- En phpMyAdmin selecciona a la izquierda la base del año que usa la web (la que tiene T72PED del tpvwin, o el db_name
+-- En phpMyAdmin selecciona a la izquierda la base del año que usa la web (la de las ventas, p. ej. tpv2026; es el db_name
 -- de config.local.php) y en esa base: Importar > este archivo. Si alguna tabla ya existe, no se toca.
 
 CREATE TABLE IF NOT EXISTS t72ped (
