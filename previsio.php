@@ -23,6 +23,7 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 .ls tr.mk td.sv{background:#84f2b0}.ls tr.ok td{background:#080;color:#fff}
 .disp{display:flex;gap:4px;height:58px}.disp div{flex:1;background:#fff;border:1px solid #aaa;font:700 30px system-ui;display:flex;align-items:center;justify-content:flex-end;padding:0 12px}
 .disp button{width:90px;font-size:30px;border:1px solid #aaa;background:linear-gradient(#fff,#e6e6e6);cursor:pointer}
+.disp.val{height:76px}.disp.val button{width:50%;font:700 34px system-ui;background:linear-gradient(#efffef,#a8e8a8);border:2px solid #2a2}
 .keys{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:62px;gap:3px}
 .keys button{font:700 34px system-ui;border:1px solid #999;background:linear-gradient(#fff,#e9e9e9);cursor:pointer;color:#111}
 .keys .ar{color:#1d5fd0}
@@ -30,8 +31,7 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 .grid5{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:minmax(70px,1fr);flex:1;min-height:0}
 .bot{display:flex;gap:6px;background:#f07c28;padding:6px;justify-content:center}
 .bot button{width:132px;height:70px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);font:700 15px system-ui;color:#222;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.bot button b{font-size:26px;line-height:1}.bot button[hidden]{display:none}.bot button.ok{width:280px;flex-shrink:1;height:auto;min-height:96px;margin-top:-30px;background:linear-gradient(#e9ffe9,#9be59b);border:2px solid #2a2;font-size:18px}.bot button.ok b{font-size:40px}
-.bot{align-items:flex-end}.bot button:disabled{opacity:.4;cursor:default}
+.bot button b{font-size:26px;line-height:1}.bot button:disabled{opacity:.4;cursor:default}
 .big{flex:1;display:flex;align-items:flex-start;justify-content:center;padding-top:40px}.big div{background:#aaa;font:700 40px system-ui;padding:4px 10px;line-height:1.15}
 .av{font:700 16px system-ui;color:#b00020;text-align:center;white-space:pre-line;min-height:20px}
 .modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;z-index:50}.modal.on{display:flex}
@@ -46,7 +46,7 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
   <div class="L">
     <div class="ls"><table><thead><tr><th>DESCRIPCIO</th><th>QUANT</th><th>T.VIATGE</th><th><?= $val ? 'Servit?' : 'VENDA' ?></th></tr></thead><tbody id="lin"></tbody></table></div>
     <div class="av" id="av"></div>
-    <div class="disp"><button type="button" id="barra" title="<?= $val ? 'Confirma la línea y pasa a la siguiente' : '' ?>">🧺</button><div id="buf"></div></div>
+    <div class="disp<?= $val ? ' val' : '' ?>"><button type="button" id="barra" title="<?= $val ? 'Confirma la línea y pasa a la siguiente (Intro)' : '' ?>">🧺<?= $val ? ' OK' : '' ?></button><div id="buf"></div></div>
     <div class="keys">
       <button class="ar" data-k="up">⬆</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
       <button data-k="-">−</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
@@ -60,10 +60,9 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
     <div class="bot">
       <button type="button" id="bSor"><b>🚪</b>SORTIR</button>
       <button type="button" id="bAce"><b style="color:#2a2">✔</b>ACEPTAR</button>
-      <?php if ($val): ?><button type="button" id="bOk" class="ok" title="Confirma la línea y pasa a la siguiente (Intro)"><b>🧺 OK</b>SEGÜENT LINEA</button><?php endif; ?>
       <button type="button" id="bVia">CANVIAR EL VIATGE</button>
-      <button type="button" id="bImp"<?= $val ? ' hidden' : '' ?>><b>🖨️</b>IMPRIMIR</button>
-      <button type="button" id="bCop"<?= $val ? ' hidden' : '' ?>><b>📅</b>COPIAR</button>
+      <button type="button" id="bImp"<?= $val ? ' disabled' : '' ?>><b>🖨️</b>IMPRIMIR</button>
+      <button type="button" id="bCop"<?= $val ? ' disabled' : '' ?>><b>📅</b>COPIAR</button>
     </div>
   </div>
 </div>
@@ -79,7 +78,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const num = v => v === null || v === undefined || v === '' ? '' : (Number.isInteger(+v) ? String(+v) : (+v).toFixed(2).replace('.', ','));
 const DIES = ['DIUMENGE', 'DILLUNS', 'DIMARTS', 'DIMECRES', 'DIJOUS', 'DIVENDRES', 'DISSABTE'];
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-const hoy = new Date(), manana = new Date(Date.now() + 864e5);
+const hoy = new Date('<?= date('Y-m-d') ?>T12:00'), manana = new Date(hoy.getTime() + 864e5);   // la fecha del servidor, no la del navegador
 let fec = VAL ? iso(hoy) : iso(manana), via = '1', L = [], sel = -1, buf = '', bloq = false, CSRF = '', P = null, scr = null;
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2800); }
 async function get(a, q = '') { const r = await fetch('api.php?a=' + a + q); return r.json(); }
@@ -144,7 +143,6 @@ $('barra').onclick = () => {
   if (!l.alb) { if (buf !== '') { const v = cantidad(); if (v === null) return; l.ser = v; } else if (l.ser === null) l.ser = l.can; l.mk = true; }
   buf = ''; const sig = L.findIndex((x, i) => i > sel && !x.alb); sel = sig >= 0 ? sig : Math.min(sel + 1, L.length - 1); pinta();
 };
-if ($('bOk')) $('bOk').onclick = () => $('barra').click();
 document.addEventListener('keydown', e => { if (VAL && e.key === 'Enter') { e.preventDefault(); $('barra').click(); } });
 
 // ---------- pantalla de artículos (PREVISIO) ----------

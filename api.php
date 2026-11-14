@@ -409,6 +409,7 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------- PREVISIO FORN / VALORACIO FULLA / REGULARITZAR MAGATZEM ----------
 if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guardar', 'regul', 'regul_guardar'], true)) {
     require_once __DIR__ . '/inc/magatzem.php';
+    try { magatzem_tablas(); } catch (Throwable $e) { json_out(['error' => 'No se pueden crear las tablas de pedidos y magatzem: ' . err_msg($e)], 500); }
     if (empty($_SESSION['func']) || !(puede(33) || puede(34) || puede(35))) json_out(['error' => 'Sin permiso.'], 403);
     $in = $_SERVER['REQUEST_METHOD'] === 'POST' ? (csrf_check() ?? (json_decode(file_get_contents('php://input'), true) ?: [])) : [];
     $fec = (string)($in['fec'] ?? $_GET['fec'] ?? ''); $via = substr(preg_replace('/\D/', '', (string)($in['via'] ?? $_GET['via'] ?? '1')), 0, 1) ?: '1';

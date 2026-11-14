@@ -163,6 +163,7 @@ function rebre_aplicar(string $ruta, array $grupos): array {
 /** T72TRAS (albarà / previsió que manda el facwin) -> T72PED, por fecha y viaje, como TrasPrev del tpvwin:
  *  si ese día y viaje ya está como albarán (LIN_ALB) se deja; si no, se sustituye por el que llega. */
 function rebre_albaran(string $nom, string $datos): string {
+    require_once __DIR__ . '/magatzem.php'; try { magatzem_tablas(); } catch (Throwable $e) {}
     $dest = rebre_destino('T72PED.db');
     if ($dest === null) return "⚠️ $nom: no hay tabla t72ped en la base, no se ha puesto.";
     [$tabla, $cols] = $dest;
