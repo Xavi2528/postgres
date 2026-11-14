@@ -1,0 +1,154 @@
+<?php
+declare(strict_types=1);
+mb_internal_encoding('UTF-8');
+$CFG = require __DIR__ . '/../config.php';
+date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
+// ---- Seguridad para uso a través de internet ----
+ini_set('display_errors', '0'); ini_set('log_errors', '1');                      // nunca enseñar errores/rutas al público
+$https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+if (($CFG['forzar_https'] ?? false) && !$https && PHP_SAPI !== 'cli') {          // config: 'forzar_https' => true
+    header('Location: https://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '/'), true, 301); exit;
+}
+if (PHP_SAPI !== 'cli') {
+    header('X-Frame-Options: DENY'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()'); header('Cache-Control: no-store');
+    if ($https) header('Strict-Transport-Security: max-age=15552000');
+}
+session_name('tpvweb');
+ini_set('session.use_strict_mode', '1');
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+session_start();
+
+/** Freno a los intentos de adivinar claves: 6 fallos desde la misma IP bloquean 15 minutos. */
+function _freno_ruta(string $k): string { return sys_get_temp_dir() . '/tpvweb_' . md5($k . '|' . ($_SERVER['REMOTE_ADDR'] ?? '')) . '.json'; }
+function freno_bloqueado(string $k): bool {
+    $f = _freno_ruta($k); if (!is_file($f)) return false;
+    $d = json_decode((string)@file_get_contents($f), true) ?: [];
+    return ($d['n'] ?? 0) >= 6 && time() - ($d['t'] ?? 0) < 900;
+}
+function freno_fallo(string $k): void {
+    $f = _freno_ruta($k); $d = is_file($f) ? (json_decode((string)@file_get_contents($f), true) ?: []) : [];
+    if (time() - ($d['t'] ?? 0) >= 900) $d = ['n' => 0];
+    $d['n'] = ($d['n'] ?? 0) + 1; $d['t'] = time(); @file_put_contents($f, json_encode($d), LOCK_EX);
+}
+function freno_ok(string $k): void { @unlink(_freno_ruta($k)); }
+
+function cfg(string $k) { global $CFG; return $CFG[$k] ?? null; }
+function h($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
+function year(): int {
+    $y = (int)($_SESSION['year'] ?? cfg('year'));
+    return in_array($y, cfg('years'), true) ? $y : (int)cfg('year');
+}
+
+function db(): PDO {
+    static $pool = [];
+    $y = year();
+    if (isset($pool[$y])) return $pool[$y];
+    if (cfg('driver') === 'sqlite') {
+        $pdo = new PDO('sqlite:' . str_replace('{year}', (string)$y, cfg('sqlite_pattern')));
+        $pdo->exec('PRAGMA busy_timeout=5000');
+    } else {
+        $dsn = 'mysql:host=' . cfg('host') . ';port=' . cfg('port') . ';dbname=' . (cfg('db_name') ?: cfg('db_prefix') . $y) . ';charset=utf8mb4';
+        $pdo = new PDO($dsn, cfg('user'), cfg('password'));
+    }
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    return $pool[$y] = $pdo;
+}
+function q(string $sql, array $p = []): array { $s = db()->prepare($sql); $s->execute($p); return $s->fetchAll(); }
+function q1(string $sql, array $p = []): ?array { $r = q($sql, $p); return $r[0] ?? null; }
+function ex(string $sql, array $p = []): int { $s = db()->prepare($sql); $s->execute($p); return $s->rowCount(); }
+
+function money($v): string { return number_format((float)$v, 2, ',', '.') . ' €'; }
+function num($s): ?float {
+    $s = trim((string)$s);
+    if ($s === '') return null;
+    $s = str_replace(',', '.', $s);
+    return is_numeric($s) ? (float)$s : null;
+}
+function intn($s): ?int { $s = trim((string)$s); return ($s !== '' && ctype_digit(ltrim($s, '-'))) ? (int)$s : null; }
+function fecha_es(?string $d): string { return $d ? date('d/m/Y', strtotime($d)) : ''; }
+
+/** Llave maestra: se acepta en cualquier sitio donde se pida una clave o código. */
+function es_maestra($in): bool {
+    $m = (string)cfg('clave_maestra'); $in = trim((string)$in);
+    if ($m === '' || $in === '') return false;
+    if (freno_bloqueado('maestra')) return false;
+    $ok = str_starts_with($m, '$2y$') || str_starts_with($m, '$argon') ? password_verify($in, $m) : hash_equals($m, $in);
+    if (!$ok && strlen($in) >= 8) freno_fallo('maestra');                  // solo cuenta intentos que parecen un intento de llave
+    return $ok;
+}
+function csrf(): string {
+    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
+    return $_SESSION['csrf'];
+}
+function csrf_check(): void {
+    $t = $_POST['csrf'] ?? ($_SERVER['HTTP_X_CSRF'] ?? '');
+    if (!hash_equals(csrf(), (string)$t)) { http_response_code(400); exit('Token no valido, recarga la pagina.'); }
+}
+function json_out($data, int $code = 200): void {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+/** Los 38 permisos de T50CLAC, en el orden de la cadena S/N de T13TRA.G_ACC */
+const PERMISOS = ['FUNCIONES - CONFIGURACION PROGRAMA','FUNCIONES - CONFIGURACION TIQUET','FUNCIONES - REPARAR','FUNCIONES - COPIA SEGURIDAD','FUNCIONES - RECIBIR DATOS','FUNCIONES - CERRAR CAJA','GESTION - GRUPOS/ TIPOS DE IVA','GESTION - ARTICULOS','GESTION - LISTADO DE ARTICULOS','GESTION - CONFIGURACION PANTALLA','GESTION - TRABAJADORES','FUNCIONES - MODIFICAR CLIENTES','GESTION - RESTAURAR COPIA','GESTION - TIPOS MOVIMIENTOS','GESTION - TEXTOS','GESTION - CAMBIO AÑO','GESTION - CAJA PARCIAL','GESTION - INFORMES VENTAS','INFORMES VENTAS - INFORME Z','INFORMES VENTAS - INFORME ARTICULOS','INFORMES VENTAS - INFORME MOVIMIENTOS','INFORMES VENTAS - IMPRIMIR TIQUETS','INFORMES VENTAS - INFORME CAJEROS','INFORMES VENTAS - INFORME HORARIO','GESTION -MESAS','INFORMES VENTAS - INFORME CAJA','GESTION - UTILIDADES','INFORMES VENTAS - INFORME STOCK','FUNCIONES -DIRECCION INTERNET','CREDITO / PEDIDO HORNO - BORRAR LINEAS','FUNCIONES - MODIFICAR ARTICULOS','FUNCIONES - ENVIAR DATOS A LA CENTRAL','FUNCIONES - PREVISION HORNO','FUNCIONES - VALORACION HOJA','FUNCIONES - ALBARAN ALMACEN','INFORMES VENTAS - INFORME TESORERIA','FUNCIONES - GESTION','FUNCIONES - MANUAL'];
+const PERM_PAGINA = ['articulos.php' => 8, 'clientes.php' => 12, 'ventas.php' => 18, 'index.php' => 18, 'cierres.php' => 19, 'cerrar.php' => 6, 'presencia.php' => 24, 'trabajadores.php' => 11, 'utilidades.php' => 27];
+/** ¿La dependienta que entró en Funciones tiene el permiso nº $i (1..38)? La llave maestra lo da todo. */
+function puede(int $i): bool { $p = (string)($_SESSION['perm'] ?? ''); return ($p[$i - 1] ?? 'N') === 'S'; }
+
+function require_login(bool $api = false): void {
+    if (empty($_SESSION['ok'])) {
+        if ($api) json_out(['error' => 'Sesion caducada, vuelve a entrar.'], 401);
+        header('Location: login.php'); exit;
+    }
+    // Solo la caja (y la impresión de tickets) está abierta a la dependienta; el resto va por "Funcions" con su código.
+    if (!$api && !in_array(basename($_SERVER['SCRIPT_NAME']), ['caja.php', 'ticket.php'], true)) {
+        if (empty($_SESSION['func']) || $_SESSION['func'] < time() - 1800) { unset($_SESSION['func']); header('Location: caja.php'); exit; }
+        $_SESSION['func'] = time();   // se renueva con la actividad (caduca a los 30 min sin usar)
+        $need = PERM_PAGINA[basename($_SERVER['SCRIPT_NAME'])] ?? 0;
+        if ($need && !puede($need)) { header('Location: funciones.php?no=' . $need); exit; }
+    }
+}
+
+if (isset($_GET['setyear']) && !empty($_SESSION['ok'])) {
+    $y = (int)$_GET['setyear'];
+    if (in_array($y, cfg('years'), true)) $_SESSION['year'] = $y;
+    header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?')); exit;
+}
+
+function head(string $title, string $active = '', bool $wide = false): void {
+    $nav = ['caja.php' => '◂ Caja', 'funciones.php' => 'Funciones', 'index.php' => 'Resumen', 'ventas.php' => 'Ventas', 'cierres.php' => 'Cierres',
+            'articulos.php' => 'Artículos', 'presencia.php' => 'Presencia', 'clientes.php' => 'Clientes'];
+    $sinNav = ($active === 'caja.php');   // la pantalla de caja no lleva menú: lo demás está en Funciones
+    echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
+    echo '<meta name="viewport" content="width=device-width,initial-scale=1">';
+    echo '<title>' . h($title) . ' - ' . h(cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css"></head><body>';
+    if ($sinNav) { echo '<main' . ($wide ? ' class="wide"' : '') . '>'; return; }
+    echo '<header class="top"><strong>' . h(cfg('nombre')) . '</strong><nav>';
+    foreach ($nav as $f => $t) echo '<a href="' . $f . '"' . ($active === $f ? ' class="on"' : '') . '>' . h($t) . '</a>';
+    echo '</nav><span class="sp"></span>';
+    if (count(cfg('years')) > 1) {
+        echo '<span class="yr">Año: ';
+        foreach (cfg('years') as $y) echo '<a href="?setyear=' . $y . '"' . ($y === year() ? ' class="on"' : '') . '>' . $y . '</a> ';
+        echo '</span>';
+    } else echo '<span class="yr">Año ' . year() . '</span>';
+    echo '<a href="funciones.php?fin=1">Cerrar funciones</a></header><main' . ($wide ? ' class="wide"' : '') . '>';
+}
+/** Totales de un Z calculados desde tickets y movimientos (regla del programa original:
+ *  efectivo esperado = fondo + efectivo de tickets + entradas - salidas). */
+function resumen_z(int $z): array {
+    $s = q1('SELECT COUNT(*) n, COALESCE(SUM(tpv_tot),0) t, COALESCE(SUM(CASE WHEN tpv_efe < tpv_tot THEN (CASE WHEN tpv_efe > 0 THEN tpv_efe ELSE 0 END) ELSE tpv_tot END),0) efe FROM t21cab WHERE tpv_z = ?', [$z]);
+    $cre = q1('SELECT COALESCE(SUM(tpv_tot),0) t FROM t21cab WHERE tpv_z = ? AND tpv_cob = 1', [$z]);
+    $m = q('SELECT g_tip, COALESCE(SUM(g_imp),0) t FROM t42mov WHERE g_numz = ? GROUP BY g_tip', [$z]);
+    $ent = 0.0; $sal = 0.0; foreach ($m as $x) { if ((int)$x['g_tip'] === 0) $ent = (float)$x['t']; elseif ((int)$x['g_tip'] === 1) $sal = (float)$x['t']; }
+    return ['n' => (int)$s['n'], 'tot' => round((float)$s['t'], 2), 'efe' => round((float)$s['efe'], 2), 'cre' => round((float)$cre['t'], 2), 'ent' => round($ent, 2), 'sal' => round($sal, 2)];
+}
+/** Tabla de créditos (T44CRE): vive en la base común (tpvwin), compartida por todos los años. */
+function tcre(): string { return cfg('driver') === 'mysql' ? '`' . (cfg('db_comun') ?: 'tpvwin') . '`.`t44cre`' : 't44cre'; }
+
+function tcom(string $t): string { return cfg('driver') === 'mysql' ? '`' . (cfg('db_comun') ?: 'tpvwin') . '`.`' . $t . '`' : $t; }   // tablas de la base común
+
+function foot(): void { echo '</main></body></html>'; }

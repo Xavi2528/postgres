@@ -1,0 +1,12 @@
+Options -Indexes
+# Nada de esto debe poder descargarse desde internet
+<FilesMatch "(^config\.php$|\.(sql|sqlite|db|log|txt|md|zip|bak|ini)$)">
+    Require all denied
+</FilesMatch>
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(inc|data)(/|$) - [F,L]
+</IfModule>
+<IfModule mod_php.c>
+    php_flag display_errors off
+</IfModule>

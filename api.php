@@ -1,0 +1,404 @@
+<?php
+require __DIR__ . '/inc/app.php'; require_login(true);
+$a = $_GET['a'] ?? '';
+
+function lista_cajeros(): array {
+    $r = q('SELECT g_cod c, g_des n, g_act a, g_fec f, g_hore h, (CASE WHEN g_cla IS NULL OR LENGTH(TRIM(g_cla)) = 0 THEN 0 ELSE 1 END) k FROM t13tra WHERE g_caj = 1 AND g_baja IS NULL ORDER BY g_des');
+    foreach ($r as &$x) { $x['c'] = (int)$x['c']; $x['k'] = (int)$x['k']; $x['a'] = !empty($x['a']) ? 1 : 0; $x['h'] = $x['a'] ? substr((string)$x['h'], 0, 5) : ''; $x['f'] = $x['a'] ? (string)$x['f'] : ''; }
+    return $r;
+}
+
+
+// Todo lo que necesita la pantalla de caja, en una sola llamada.
+if ($a === 'caja') {
+    $conf = [];
+    foreach (q('SELECT tpv_tip, tpv_cai, tpv_nump, tpv_pos, tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat, tpv_tar FROM t15conf ORDER BY tpv_tip, tpv_cai, tpv_nump, tpv_pos') as $r)
+        $conf[] = [$r['tpv_tip'], (string)$r['tpv_cai'], (int)$r['tpv_nump'], (int)$r['tpv_pos'], $r['tpv_art'] === null ? null : (int)$r['tpv_art'],
+                   (string)($r['tpv_pan'] ?? ''), (string)($r['tpv_des'] ?? ''), (string)($r['tpv_des1'] ?? ''), (string)($r['tpv_des2'] ?? ''),
+                   (string)($r['tpv_bmp'] ?? ''), (string)($r['tpv_col'] ?? ''), (int)$r['tpv_bold'], $r['tpv_flat'] === null ? null : (int)$r['tpv_flat'], $r['tpv_tar'] === null ? 0 : (int)$r['tpv_tar']];
+    $arts = [];
+    foreach (q('SELECT art_cod, art_des, art_pes, art_pts FROM t11art') as $r) $arts[(int)$r['art_cod']] = [(string)$r['art_des'], (int)$r['art_pes'], (int)$r['art_pts']];
+    $precios = [];
+    foreach (q('SELECT art_cod, art_tar, pv1 FROM t11tar') as $r) $precios[(int)$r['art_cod']][(int)$r['art_tar']] = (float)$r['pv1'];
+    json_out([
+        'imgs'    => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0,
+        'anyo'    => year(),
+        'nombre'  => cfg('nombre'),
+        'grupos'  => q('SELECT g_cod c, g_des d, g_bmp b FROM t33pan ORDER BY g_pos, g_cod'),
+        'conf'    => $conf,
+        'tarifas' => q('SELECT g_cod c, g_des d FROM t11artn ORDER BY g_cod'),
+        'arts'    => (object)$arts,
+        'precios' => (object)$precios,
+        'presencia' => cfg('presencia') !== false,
+        'cajeros' => lista_cajeros(),
+        'cobros'  => q('SELECT g_cod c, g_des n, g_cli cli FROM t41tip WHERE g_cobt = 1 ORDER BY g_des'),
+        'csrf'    => csrf(),
+    ]);
+}
+if ($a === 'funciones' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    // Funciones está abierto a cualquier dependienta (sin código); lo que ve depende de sus permisos (T13TRA.G_ACC).
+    $t = q1('SELECT g_cod FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
+    if (!$t) json_out(['error' => 'Elige primero la dependienta.'], 400);
+    $_SESSION['func'] = time();
+    $acc = q1('SELECT g_acc FROM t13tra WHERE g_cod = ?', [(int)$t['g_cod']]);
+    $_SESSION['perm'] = str_pad(substr((string)($acc['g_acc'] ?? ''), 0, 38), 38, 'N');
+    $_SESSION['func_caj'] = (int)$t['g_cod'];
+    json_out(['ok' => true]);
+}
+if ($a === 'presencia') json_out(lista_cajeros());
+if ($a === 'ficha_cerrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {       // al salir del programa: la dependienta ya no está → se cierra su ficha sin pedir código
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore FROM t13tra WHERE g_cod = ? AND g_caj = 1 AND g_act = 1', [(int)($in['cajero'] ?? 0)]);
+    if ($t) {
+        if (!empty($t['g_fec'])) ex('INSERT INTO t60pres (g_cod, g_des, g_fec, g_hore, g_hors) VALUES (?,?,?,?,?)', [$t['g_cod'], $t['g_des'], $t['g_fec'], $t['g_hore'], date('H:i:s')]);
+        ex('UPDATE t13tra SET g_act = 0 WHERE g_cod = ?', [$t['g_cod']]);
+    }
+    json_out(['ok' => true, 'quedan' => count(array_filter(lista_cajeros(), fn($c) => $c['a']))]);
+}
+if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore, g_cla FROM t13tra WHERE g_cod = ? AND g_caj = 1 AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
+    if (!$t) json_out(['error' => 'Dependienta no válida.'], 400);
+    // El código personal (g_cla) se pide al entrar y al salir; si la ficha no tiene código no se pide.
+    $code = trim((string)($t['g_cla'] ?? ''));
+    if ($code !== '' && freno_bloqueado('cod')) json_out(['error' => 'Demasiados intentos. Espera unos minutos.'], 429);
+    if ($code !== '' && !hash_equals($code, trim((string)($in['clave'] ?? ''))) && !es_maestra($in['clave'] ?? '')) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Código incorrecto.'], 403); }
+    $pdo = db();
+    try {
+        $pdo->beginTransaction();
+        if (empty($t['g_act'])) {                                   // ENTRADA
+            ex('UPDATE t13tra SET g_act = 1, g_fec = ?, g_hore = ? WHERE g_cod = ?', [date('Y-m-d'), date('H:i:s'), $t['g_cod']]);
+            $res = ['ok' => true, 'accion' => 'entrada', 'nombre' => $t['g_des'], 'hora' => date('H:i')];
+        } else {                                                    // SALIDA: pasa a presencia
+            if (!empty($t['g_fec'])) ex('INSERT INTO t60pres (g_cod, g_des, g_fec, g_hore, g_hors) VALUES (?,?,?,?,?)', [$t['g_cod'], $t['g_des'], $t['g_fec'], $t['g_hore'], date('H:i:s')]);
+            ex('UPDATE t13tra SET g_act = 0 WHERE g_cod = ?', [$t['g_cod']]);
+            $res = ['ok' => true, 'accion' => 'salida', 'nombre' => $t['g_des'], 'hora' => date('H:i'), 'desde' => substr((string)$t['g_hore'], 0, 5)];
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => 'No se pudo fichar: ' . $e->getMessage()], 500); }
+    json_out($res);
+}
+if ($a === 'movs') {
+    $zr = q1('SELECT num_z, tic_zant FROM t23sal LIMIT 1'); $z = (int)($zr['num_z'] ?? 0);
+    $r = resumen_z($z); $caja = round((float)($zr['tic_zant'] ?? 0) + $r['efe'] + $r['ent'] - $r['sal'], 2);
+    json_out([
+        'tipos' => q('SELECT g_cod c, g_des d, g_tip t FROM t41tip WHERE g_sal = 1 AND g_tip IN (0,1) ORDER BY g_tip DESC, g_des'),
+        'movs'  => q('SELECT g_hor h, g_des d, g_nom n, g_imp i, g_tip t, g_nomj j FROM t42mov WHERE g_numz = ? AND g_tip IN (0,1) ORDER BY g_hor DESC LIMIT 40', [$z]),
+        'caja'  => $caja, 'z' => $z,
+    ]);
+}
+if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]);
+    if (!$caj) json_out(['error' => 'Elige un cajero.'], 400);
+    $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_sal = 1 AND g_tip IN (0,1)', [(int)($in['tipo'] ?? 0)]);
+    if (!$tp) json_out(['error' => 'Tipo de movimiento no válido.'], 400);
+    $imp = round((float)($in['importe'] ?? 0), 2);
+    if ($imp <= 0 || $imp > 100000) json_out(['error' => 'Importe no válido.'], 400);
+    $txt = trim((string)($in['texto'] ?? ''));
+    if ($txt === '') json_out(['error' => 'Escribe una descripción.'], 400);
+    $zr = q1('SELECT num_z, tic_zant FROM t23sal LIMIT 1'); $z = (int)($zr['num_z'] ?? 0);
+    if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
+    $r = resumen_z($z); $caja = round((float)($zr['tic_zant'] ?? 0) + $r['efe'] + $r['ent'] - $r['sal'], 2);
+    if ((int)$tp['g_tip'] === 1 && $caja - $imp < 0) json_out(['error' => 'No hay suficiente efectivo en caja (' . number_format($caja, 2, ',', '.') . ' €).'], 400);
+    ex('INSERT INTO t42mov (g_numz, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_caj, g_nomj, g_tip) VALUES (?,?,?,?,?,?,?,?,?,?)',
+       [$z, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($txt, 0, 30), $imp, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip']]);
+    json_out(['ok' => true, 'caja' => round($caja + ((int)$tp['g_tip'] === 1 ? -$imp : $imp), 2)]);
+}
+// ---------- PARKING: tickets aparcados (T22PCAB / T22PLIN) ----------
+if ($a === 'parking') {
+    json_out(q('SELECT c.tpv_z z, c.tpv_doc doc, c.tpv_hor h, c.tpv_fec f, c.tpv_nom n, c.tpv_cli cli, c.tpv_tot t, c.tpv_ser tar, (SELECT COUNT(*) FROM t22plin l WHERE l.tpv_z = c.tpv_z AND l.tpv_doc = c.tpv_doc) nl FROM t22pcab c ORDER BY c.tpv_z DESC, c.tpv_doc DESC LIMIT 60'));
+}
+if ($a === 'parking_ver') {
+    $z = (int)($_GET['z'] ?? 0); $d = (int)($_GET['doc'] ?? 0);
+    $c = q1('SELECT tpv_cli, tpv_ser, tpv_tot FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$z, $d]);
+    if (!$c) json_out(['error' => 'Ticket no encontrado (quizá ya se cobró).'], 404);
+    $cn = $c['tpv_cli'] ? q1('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_cod = ?', [(int)$c['tpv_cli']]) : null;
+    json_out(['cli' => $cn, 'tar' => max(1, (int)$c['tpv_ser']), 'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_ser tar FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $d])]);
+}
+if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    if (empty($in['lineas']) || !is_array($in['lineas'])) json_out(['error' => 'El ticket está vacío.'], 400);
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Elige un cajero.'], 400);
+    $cliId = !empty($in['cliente']) ? (int)$in['cliente'] : null;
+    if ($cliId && !q1('SELECT 1 x FROM t12cli WHERE cli_cod = ?', [$cliId])) json_out(['error' => 'Cliente no encontrado.'], 400);
+    $zr = q1('SELECT num_z FROM t23sal LIMIT 1'); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
+    $ls = []; $tot = 0.0;
+    foreach ($in['lineas'] as $i => $l) {
+        $art = q1('SELECT art_cod, art_des, art_cai, art_ven FROM t11art WHERE art_cod = ?', [(int)($l['art'] ?? 0)]);
+        $can = round((float)($l['can'] ?? 0), 3); $pre = round((float)($l['pre'] ?? 0), 4);
+        if (!$art || $can == 0.0 || abs($can) > 9999 || $pre < 0) json_out(['error' => 'Línea ' . ($i + 1) . ' no válida.'], 400);
+        $imp = round($can * $pre, 2); $tot += $imp; $ls[] = [$art, $can, $pre, $imp, max(1, (int)($l['tar'] ?? 1))];
+    }
+    $tot = round($tot, 2); $tarT = (string)max(1, (int)($in['tarifa'] ?? 1));
+    $hms = date('H:i:s'); $tur = 1; foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
+    $pdo = db();
+    for ($try = 0; $try < 5; $try++) {
+        $pdo->beginTransaction();
+        try {
+            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t22pcab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
+            ex('INSERT INTO t22pcab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               [$z, $doc, date('Y-m-d'), $tarT, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $cliId, date('G:i'), $tot, 0, 0, null, 'A', mb_substr((string)cfg('terminal'), 0, 12), $tur]);
+            foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
+                ex('INSERT INTO t22plin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $k + 1, (string)$tar, date('Y-m-d'), (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cliId, date('G:i'), $art['art_ven'], $art['art_cai'], 'A', $tur]);
+            // si venía de un ticket ya aparcado, se sustituye por esta versión
+            if (!empty($in['reemplaza']['doc'])) { $rz = (int)($in['reemplaza']['z'] ?? 0); $rd = (int)$in['reemplaza']['doc']; ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); }
+            $pdo->commit(); json_out(['ok' => true, 'doc' => $doc, 'total' => $tot]);
+        } catch (PDOException $e) {
+            $pdo->rollBack();
+            if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo aparcar: ' . $e->getMessage()], 500);
+            usleep(random_int(20000, 120000));
+        }
+    }
+}
+if ($a === 'parking_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [(int)($in['z'] ?? 0), (int)($in['doc'] ?? 0)]);
+    ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [(int)($in['z'] ?? 0), (int)($in['doc'] ?? 0)]);
+    json_out(['ok' => true]);
+}
+
+// ---------- CRÈDIT: cobrar lo fiado a clientes (T44CRE) ----------
+if ($a === 'cred_clientes') {
+    json_out(['clientes' => q('SELECT g_cli c, g_nomc n, SUM(g_sal) s, COUNT(*) k FROM ' . tcre() . " WHERE g_pag IS NULL OR g_pag <> 'C' GROUP BY g_cli, g_nomc ORDER BY g_nomc"),
+              'tipos' => q('SELECT g_cod c, g_des d FROM t41tip WHERE g_cob = 1 ORDER BY g_des')]);
+}
+if ($a === 'cred_lista') {
+    $c = (int)($_GET['c'] ?? 0); $n = (string)($_GET['n'] ?? '');
+    json_out(q('SELECT g_numz z, g_doc d, g_any y, g_fec f, g_nom t, g_tot tot, g_sal s FROM ' . tcre() . " WHERE (g_pag IS NULL OR g_pag <> 'C') AND g_cli = ? AND COALESCE(g_nomc, '') = ? ORDER BY g_fec, g_doc", [$c, $n]));
+}
+if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Elige un cajero.'], 400);
+    $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_cob = 1', [(int)($in['tipo'] ?? 0)]); if (!$tp) json_out(['error' => 'Forma de cobro no válida.'], 400);
+    $items = is_array($in['items'] ?? null) ? $in['items'] : []; if (!$items) json_out(['error' => 'Marca qué tickets se cobran.'], 400);
+    $pagar = round((float)($in['importe'] ?? 0), 2); if ($pagar <= 0) json_out(['error' => 'Importe no válido.'], 400);
+    $zr = q1('SELECT num_z FROM t23sal LIMIT 1'); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
+    $pdo = db(); $rest = $pagar; $cobrado = 0.0; $cliId = null; $cnt = 0;
+    try {
+        $pdo->beginTransaction();
+        foreach ($items as $it) {
+            if ($rest <= 0.004) break;
+            $cr = q1('SELECT * FROM ' . tcre() . " WHERE g_numz = ? AND g_doc = ? AND g_any = ? AND (g_pag IS NULL OR g_pag <> 'C')", [(int)($it['z'] ?? 0), (int)($it['d'] ?? 0), (string)($it['y'] ?? '')]);
+            if (!$cr) throw new RuntimeException('Un crédito marcado ya estaba cobrado. Recarga la lista.');
+            if ($cliId !== null && (int)$cr['g_cli'] !== $cliId) throw new RuntimeException('No se pueden cobrar créditos de clientes distintos a la vez.');
+            $cliId = (int)$cr['g_cli'];
+            $sal = round((float)$cr['g_sal'], 2);
+            if ($sal <= $rest + 0.004) { $parte = $sal; ex('UPDATE ' . tcre() . " SET g_pag = 'C' WHERE g_numz = ? AND g_doc = ? AND g_any = ?", [$cr['g_numz'], $cr['g_doc'], $cr['g_any']]); }
+            else { $parte = $rest; ex('UPDATE ' . tcre() . ' SET g_sal = ? WHERE g_numz = ? AND g_doc = ? AND g_any = ?', [round($sal - $rest, 2), $cr['g_numz'], $cr['g_doc'], $cr['g_any']]); }
+            $rest = round($rest - $parte, 2); $cobrado = round($cobrado + $parte, 2); $cnt++;
+            $tipMov = (int)$tp['g_tip'] === 1 ? 2 : (int)$tp['g_tip'];       // si "resta", pasa a neutro (como el original)
+            ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag, g_tra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               [$z, (int)$cr['g_doc'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr(fecha_es($cr['g_fec']) . ' Z ' . (int)$cr['g_numz'] . ' TIQ. ' . (int)$cr['g_doc'], 0, 30), $parte, $cliId, $cr['g_nomc'], (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $tipMov, 'C', $cr['g_tra']]);
+        }
+        if ($cnt === 0) throw new RuntimeException('Nada que cobrar.');
+        $pdo->commit();
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => $e->getMessage()], 400); }
+    json_out(['ok' => true, 'cobrado' => $cobrado, 'cambio' => round($pagar - $cobrado, 2), 'z' => $z]);
+}
+if ($a === 'clientes') {
+    $s = trim((string)($_GET['q'] ?? ''));
+    if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
+    $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
+    $rows = q('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_nom LIKE ? OR cli_nom1 LIKE ?' . (ctype_digit($s) ? ' OR cli_cod = ?' : '') . ' ORDER BY cli_nom LIMIT 12', ctype_digit($s) ? [$l, $l, (int)$s] : [$l, $l]);
+    foreach ($rows as &$r) { $r['c'] = (int)$r['c']; $r['t'] = $r['t'] ? (int)$r['t'] : 1; }
+    json_out($rows);
+}
+if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($in) || empty($in['lineas']) || !is_array($in['lineas'])) json_out(['error' => 'El ticket está vacío.'], 400);
+
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]);
+    if (!$caj) json_out(['error' => 'Elige un cajero.'], 400);
+    if (cfg('presencia') !== false && !q1('SELECT 1 x FROM t13tra WHERE g_cod = ? AND g_act = 1', [(int)$caj['g_cod']])) json_out(['error' => $caj['g_des'] . ' no ha fichado la entrada (botón Presència).'], 403);
+    $cli = null;
+    if (!empty($in['cliente'])) {
+        $cli = q1('SELECT cli_cod, cli_tarf, cli_nom FROM t12cli WHERE cli_cod = ?', [(int)$in['cliente']]);
+        if (!$cli) json_out(['error' => 'Cliente no encontrado.'], 400);
+    }
+    $tarifaDef = max(1, (int)($in['tarifa'] ?? 1));
+    $cob = null;
+    if (!empty($in['cobro'])) {
+        $cob = q1('SELECT g_cod, g_des, g_cli FROM t41tip WHERE g_cod = ? AND g_cobt = 1', [(int)$in['cobro']]);
+        if (!$cob) json_out(['error' => 'Forma de cobro no válida.'], 400);
+        if (((int)$cob['g_cod'] === 1 || (int)$cob['g_cli'] === 1) && !$cli) json_out(['error' => 'Esta forma de cobro necesita un cliente.'], 400);
+    }
+    $lineas = []; $tot = 0.0;
+    foreach ($in['lineas'] as $i => $l) {
+        $n = $i + 1;
+        $can = round((float)($l['can'] ?? 0), 3);
+        if ($can == 0.0 || abs($can) > 9999) json_out(['error' => 'Cantidad no válida en la línea ' . $n], 400);   // negativa = devolución
+        $art = q1('SELECT art_cod, art_des, art_cai, art_ven, art_pts FROM t11art WHERE art_cod = ?', [(int)($l['art'] ?? 0)]);
+        if (!$art) json_out(['error' => 'Artículo inexistente en la línea ' . $n], 400);
+        $tar = max(1, (int)($l['tar'] ?? 0) ?: $tarifaDef);
+        $manual = !empty($l['man']) || (int)$art['art_pts'] === 1;     // precio escrito a mano o artículo de precio libre
+        if ($manual) $pre = round(max(0.0, (float)($l['pre'] ?? 0)), 2);
+        else {
+            $pv = q1('SELECT pv1 FROM t11tar WHERE art_cod = ? AND art_tar = ?', [$art['art_cod'], $tar]) ?: q1('SELECT pv1 FROM t11tar WHERE art_cod = ? AND art_tar = 1', [$art['art_cod']]);
+            $pre = round((float)($pv['pv1'] ?? 0), 4);
+            if ($pre <= 0) $pre = round(max(0.0, (float)($l['pre'] ?? 0)), 2);   // sin precio en tarifa: usa el tecleado
+        }
+        $imp = round($can * $pre, 2); $tot += $imp;
+        $lineas[] = [$art, $can, $pre, $imp, $tar];
+    }
+    $tot = round($tot, 2);
+    $enc = null; $efeEnc = 0.0;            // recogida de un encargo: lo entregado a cuenta se descuenta
+    if (!empty($in['enc'])) {
+        $enc = q1('SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?', [(int)$in['enc']]);
+        if (!$enc || trim((string)$enc['tpv_tic']) !== '') json_out(['error' => 'Este encargo ya se recogió o se anuló.'], 409);
+        $efeEnc = round((float)$enc['tpv_efe'], 2);
+    }
+    $deb = round(max(0.0, $tot - $efeEnc), 2);          // lo que queda por pagar
+    $esFiado = $cob && (int)$cob['g_cod'] === 1;
+    if ($esFiado && $deb <= 0) json_out(['error' => 'No se puede fiar un ticket sin importe positivo.'], 400);
+    $park = !empty($in['parking']) && is_array($in['parking']) ? ['z' => (int)($in['parking']['z'] ?? 0), 'doc' => (int)($in['parking']['doc'] ?? 0)] : null;
+    if ($park && !q1('SELECT 1 x FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']])) json_out(['error' => 'Este ticket aparcado ya se cobró o se eliminó.'], 409);
+    if ($cob) { $efe = 0.0; $camb = -$deb; }
+    else {
+        $efe = round((float)($in['efectivo'] ?? 0), 2); if ($efe < $deb) json_out(['error' => 'El efectivo entregado no cubre el total.'], 400);
+        $camb = round($efe - $deb, 2);
+        if ($enc) $efe = $deb;                           // el cambio no se queda en caja y lo ya entregado a cuenta ya está en Moviments
+    }
+
+    $zr = q1('SELECT num_z FROM t23sal LIMIT 1');
+    if (!$zr) json_out(['error' => 'No hay un Z abierto (tabla t23sal vacía).'], 500);
+    $z = (int)$zr['num_z'];
+    $ahora = date('G:i'); $hms = date('H:i:s'); $tur = 1;
+    foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
+    $fec = date('Y-m-d'); $nom = mb_substr((string)$caj['g_des'], 0, 20);
+
+    $pdo = db();
+    for ($try = 0; $try < 5; $try++) {
+        $pdo->beginTransaction();
+        try {
+            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
+            ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $ahora, $tot, $efe, $camb, 0, $cob ? (int)$cob['g_cod'] : null, 'A', mb_substr((string)cfg('terminal'), 0, 12), $tur]);
+            foreach ($lineas as $k => [$art, $can, $pre, $imp, $tar])
+                ex('INSERT INTO t21lin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $k + 1, (string)$tar, $fec, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cli ? (int)$cli['cli_cod'] : null, $ahora, $art['art_ven'], $art['art_cai'], 'A', $tur]);
+            if ($esFiado) {          // el fiado crea la deuda pendiente en T44CRE
+                ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $fec, $ahora, 1, mb_substr((string)$cob['g_des'], 0, 20), 'Z ' . $z . ' TIQUET ' . $doc, $deb, (int)$cli['cli_cod'], mb_substr((string)$cli['cli_nom'], 0, 30), (int)$caj['g_cod'], $nom, 2, $deb, $deb, (string)year()]);
+            }
+            if ($enc) ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [(int)$enc['tpv_doc']]);
+            if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
+            $pdo->commit();
+            json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb]);
+        } catch (PDOException $e) {
+            $pdo->rollBack();
+            if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar: ' . $e->getMessage()], 500);
+            usleep(random_int(20000, 120000));   // otra caja cogió el mismo número (o bloqueo): reintenta
+        }
+    }
+}
+
+if ($a === 'art_buscar') {
+    $qs = trim((string)($_GET['q'] ?? '')); if ($qs === '') json_out([]);
+    if (ctype_digit($qs)) json_out(q('SELECT art_cod c, art_des d FROM t11art WHERE art_cod = ? OR art_des LIKE ? ORDER BY art_des LIMIT 20', [(int)$qs, '%' . $qs . '%']));
+    json_out(q('SELECT art_cod c, art_des d FROM t11art WHERE art_des LIKE ? ORDER BY art_des LIMIT 20', ['%' . $qs . '%']));
+}
+// ---------- ARTÍCULO: comentario y alérgenos (botones Comentari / Al·lèrgens) ----------
+if ($a === 'art_info') {
+    $c = (int)($_GET['c'] ?? 0);
+    $art = q1('SELECT art_cod, art_des, art_tex FROM t11art WHERE art_cod = ?', [$c]);
+    if (!$art) json_out(['error' => 'Artículo no encontrado.'], 404);
+    $al = [];
+    try {
+        $codes = array_map(fn($r) => (int)$r['c'], q('SELECT art_ale c FROM t11alerg WHERE art_cod = ?', [$c]));
+        if ($codes) foreach (q('SELECT em_cod c, tit1 t1, tit2 t2, des1 d1, des2 d2 FROM ' . tcom('t52alerg') . ' ORDER BY em_cod') as $r)
+            if (in_array((int)$r['c'], $codes, true)) $al[] = ['c' => (int)$r['c'], 't1' => trim((string)$r['t1']), 't2' => trim((string)$r['t2']), 'd1' => trim((string)$r['d1']), 'd2' => trim((string)$r['d2'])];
+    } catch (Throwable $e) {}
+    json_out(['d' => $art['art_des'], 'tex' => trim((string)$art['art_tex']), 'ale' => $al]);
+}
+// ---------- ENCARGOS (T71ENC / T71ENCL) ----------
+if ($a === 'enc_lista') {
+    $todos = !empty($_GET['todos']);
+    $w = $todos ? '' : ' AND e.tpv_fec >= ?';
+    $p = $todos ? [] : [date('Y-m-d', strtotime('-3 days'))];
+    json_out(q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, e.tpv_des1 obs, e.tpv_nom caj, (SELECT COUNT(*) FROM t71encl l WHERE l.tpv_doc = e.tpv_doc) nl FROM t71enc e WHERE (e.tpv_tic IS NULL OR e.tpv_tic = '')" . $w . " ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 150", $p));
+}
+if ($a === 'enc_ver') {
+    $d = (int)($_GET['doc'] ?? 0);
+    $e = q1("SELECT tpv_doc, tpv_cli, tpv_nomc, tpv_efe, tpv_tel, tpv_des1, tpv_tic FROM t71enc WHERE tpv_doc = ?", [$d]);
+    if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encargo no disponible (quizá ya se recogió).'], 404);
+    $cn = (int)$e['tpv_cli'] > 1 ? q1('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_cod = ?', [(int)$e['tpv_cli']]) : null;
+    json_out(['cli' => $cn, 'nomc' => $e['tpv_nomc'], 'efe' => round((float)$e['tpv_efe'], 2), 'tel' => $e['tpv_tel'], 'obs' => $e['tpv_des1'],
+              'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_tar tar FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [$d])]);
+}
+if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    if (empty($in['lineas']) || !is_array($in['lineas'])) json_out(['error' => 'El ticket está vacío: añade primero los artículos del encargo.'], 400);
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Elige un cajero.'], 400);
+    $fecha = (string)($in['fecha'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) json_out(['error' => 'Indica la fecha de entrega.'], 400);
+    $hora = preg_match('/^\d{1,2}:\d{2}$/', (string)($in['hora'] ?? '')) ? $in['hora'] : '';
+    $cliId = !empty($in['cliente']) ? (int)$in['cliente'] : 0;
+    $cl = $cliId ? q1('SELECT cli_cod, cli_nom FROM t12cli WHERE cli_cod = ?', [$cliId]) : null;
+    if ($cliId && !$cl) json_out(['error' => 'Cliente no encontrado.'], 400);
+    $nomc = mb_substr(trim((string)($in['nombre'] ?? '')) ?: (string)($cl['cli_nom'] ?? ''), 0, 30);
+    if ($nomc === '') json_out(['error' => 'Escribe el nombre del cliente.'], 400);
+    $tel = mb_substr(trim((string)($in['tel'] ?? '')), 0, 15);
+    $obs = mb_substr(trim((string)($in['obs'] ?? '')), 0, 120);
+    $acu = round(max(0.0, (float)($in['acuenta'] ?? 0)), 2);
+    $ls = []; $tot = 0.0;
+    foreach ($in['lineas'] as $i => $l) {
+        $art = q1('SELECT art_cod, art_des, art_ven FROM t11art WHERE art_cod = ?', [(int)($l['art'] ?? 0)]);
+        $can = round((float)($l['can'] ?? 0), 3); $pre = round((float)($l['pre'] ?? 0), 4);
+        if (!$art || $can <= 0 || $can > 9999 || $pre < 0) json_out(['error' => 'Línea ' . ($i + 1) . ' no válida.'], 400);
+        $imp = round($can * $pre, 2); $tot += $imp; $ls[] = [$art, $can, $pre, $imp, (string)max(1, (int)($l['tar'] ?? 1))];
+    }
+    $tot = round($tot, 2);
+    if ($acu > $tot) json_out(['error' => 'Lo entregado a cuenta no puede superar el total (' . number_format($tot, 2, ',', '.') . ' €).'], 400);
+    $zr = q1('SELECT num_z FROM t23sal LIMIT 1'); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
+    $tip = $acu > 0 ? q1('SELECT g_cod, g_des FROM t41tip WHERE g_enc = 1 AND g_tip = 0 ORDER BY g_cod LIMIT 1') : null;
+    if ($acu > 0 && !$tip) json_out(['error' => 'Falta un tipo de movimiento de entrada marcado para encargos (Funciones → Tipus moviments).'], 500);
+    $hoy = date('Y-m-d'); $hm = date('G:i'); $hms = date('H:i:s');
+    $pdo = db();
+    for ($try = 0; $try < 5; $try++) {
+        $pdo->beginTransaction();
+        try {
+            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc')['m'] ?? 0) + 1;
+            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, tpv_des1, tpv_win, tpv_hor, tpv_tel) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+               [$doc, $cl ? (int)$cl['cli_cod'] : 1, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $nomc, $tot, $acu > 0 ? $acu : null, 'N', $obs !== '' ? $obs : null, mb_substr((string)cfg('terminal'), 0, 12), $hora !== '' ? $hora : null, $tel !== '' ? $tel : null]);
+            foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
+                ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$doc, $k + 1, $fecha, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, $tar, $cl ? (int)$cl['cli_cod'] : 1, $hora !== '' ? $hora : null, $art['art_ven']]);
+            if ($acu > 0)
+                ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $hoy, $hm, (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $acu, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, 'E']);
+            $pdo->commit();
+            json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => $acu]);
+        } catch (PDOException $e) {
+            $pdo->rollBack();
+            if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar el encargo: ' . $e->getMessage()], 500);
+            usleep(random_int(20000, 120000));
+        }
+    }
+}
+if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $d = (int)($in['doc'] ?? 0);
+    $e = q1("SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?", [$d]);
+    if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encargo no disponible.'], 404);
+    $zr = q1('SELECT num_z FROM t23sal LIMIT 1'); $z = (int)($zr['num_z'] ?? 0);
+    $mov = q1("SELECT 1 x FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);
+    if ((float)$e['tpv_efe'] > 0 && !$mov) json_out(['error' => 'Este encargo tiene dinero a cuenta de un Z anterior. Devuélvelo con Moviment (salida) y después anula el encargo desde Utilitats.'], 409);
+    $pdo = db(); $pdo->beginTransaction();
+    try {
+        if ($mov) ex("DELETE FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);
+        ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$d]); ex('DELETE FROM t71enc WHERE tpv_doc = ?', [$d]);
+        $pdo->commit();
+    } catch (Throwable $e2) { $pdo->rollBack(); json_out(['error' => 'No se pudo anular: ' . $e2->getMessage()], 500); }
+    json_out(['ok' => true]);
+}
+json_out(['error' => 'Acción desconocida.'], 400);

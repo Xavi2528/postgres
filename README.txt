@@ -1,0 +1,55 @@
+TPV WEB (PHP + MariaDB)
+=======================
+Requisitos: hosting o servidor con PHP 8.1 o superior (extension pdo_mysql) y MariaDB/MySQL.
+
+1. Importa en MariaDB los dos archivos SQL que te di: tpvwin_comun.sql y tpv2019.sql
+   (crean las bases "tpvwin" y "tpv2019").
+2. Crea un usuario de base de datos con permisos sobre ellas:
+     CREATE USER 'tpv'@'localhost' IDENTIFIED BY 'tu_clave';
+     GRANT ALL PRIVILEGES ON tpv2019.* TO 'tpv'@'localhost';
+     FLUSH PRIVILEGES;
+3. Sube la carpeta tpvweb al servidor (por ejemplo a una subcarpeta de httpdocs).
+4. Edita config.php: usuario y clave de la base, y admin_password (la clave para entrar en la web).
+5. Abre https://tu-dominio/tpvweb/ y entra con esa clave.
+   IMPORTANTE: usa siempre HTTPS y una clave larga; esta web contiene tus ventas y clientes.
+
+Pantallas: Inicio (resumen), Caja (venta tactil), Ventas (por dia y ticket), Cierres (Z),
+Articulos (alta/modificacion y precios por tarifa), Clientes.
+
+Cambio de ano: crea la base tpv2020 con paradox2sql.py (o copiando la anterior), y anade 2020 a 'years' en config.php.
+
+LIMITES DE ESTA PRIMERA VERSION (lo que NO hace todavia)
+- No cierra el Z (el cierre de caja con recuento de monedas y billetes).
+- No imprime directamente en la impresora termica ni abre el cajon: el ticket sale por el
+  dialogo de impresion del navegador.
+- No gestiona encargos, pedidos, albaranes, creditos, mesas, PDA, etiquetas ni los informes de QuickReport.
+- No aplica el descuento % del cliente en la caja.
+- No se puede borrar articulos ni clientes (evita romper el historial).
+
+CIERRE Z: Cierres > "Cerrar caja (hacer Z)" (cerrar.php). Cuenta billetes/monedas, graba en t24cie y abre el Z siguiente.
+
+ENTRADA: clave de la tienda -> caja -> se elige dependienta. Funcions (boton de la caja) abre directamente (sin codigo) Ventas, Cierres, Articulos, Clientes. Caduca a los 30 min sin uso.
+
+PRESENCIA: boton Presencia de la caja = fichar entrada/salida. Pide el codigo personal (g_cla) al fichar entrada y salida. Solo atienden las dependientas en activo (config.php: "presencia" => false lo desactiva). Informe en Funciones > Presencia.
+
+MOVIMENT: boton de la caja para entradas/salidas de efectivo (T42MOV). El cierre Z lo incluye: esperado = fondo + efectivo tickets + entradas - salidas.
+
+PARKING: tecla P de la caja. Con lineas aparca el ticket; sin lineas muestra los aparcados para recuperarlos (T22PCAB/T22PLIN).
+CREDIT: boton Credit = cobrar fiado a clientes (T44CRE, en la base comun tpvwin: config db_comun). El fiado en caja ya crea la deuda en T44CRE.
+
+LLAVE MAESTRA: config.php "clave_maestra" vale en cualquier sitio donde se pida una clave o codigo (entrada, fichaje...).
+
+FUNCIONES: menu de cuadros como el programa original. Cada dependienta ve activos solo los cuadros que su ficha permite (T13TRA.G_ACC, 38 permisos de T50CLAC). La llave maestra (config clave_maestra) abre todo.
+TREBALLADORS: alta/edicion de trabajadores y sus permisos (Caixer/a, Supervisor...). Borrar = baja (no se pierde historico).
+UTILITATS: anular credito cobrado, anular ticket pendiente/parking, anular movimientos.
+
+SEGURIDAD (uso desde internet): usa HTTPS y pon 'forzar_https' => true; cambia admin_password y clave_maestra por claves largas;
+no uses el usuario root de MariaDB sin clave: crea un usuario propio con clave. 6 fallos de clave bloquean 15 min. Las carpetas inc/ y data/ y config.php no son accesibles desde fuera (.htaccess).
+
+NOVEDADES (botones grises)
+- Caja: Parcial (cobra parte del ticket y aparca el resto), Encàrrec (crear/recoger/anular encargos, con entrega a cuenta),
+  Comentari / Al·lèrgens / Pes balança (se pulsan y luego se toca un artículo), Calaix (sin cajón en la web: solo avisa).
+- Funciones: Grups, Tarifes, Taula, Textes, Textes encàrrecs, Tipus moviments (tabla.php), Configuració pantalla (pantalla.php),
+  Configuració ticket (ticketcfg.php), Configuració programa (programa.php, solo lectura), Caixa parcial (parcial.php).
+- Utilitats: Salir sin control presencia, Anul.lar encàrrecs.
+- Siguen sin hacer: Valoració, Restaurar còpia, y en Utilitats mensajes, tareas, magatzem, Nº Z/devolución, impresora artículo, borrar archivos.

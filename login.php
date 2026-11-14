@@ -1,0 +1,23 @@
+<?php
+require __DIR__ . '/inc/app.php';
+if (isset($_GET['salir'])) { $_SESSION = []; session_destroy(); header('Location: login.php'); exit; }
+$err = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    if (freno_bloqueado('login')) { usleep(600000); http_response_code(429); $err = 'Demasiados intentos. Espera 15 minutos.'; goto vista; }
+    $pw = (string)cfg('admin_password'); $in = (string)($_POST['clave'] ?? '');
+    $ok = str_starts_with($pw, '$2y$') || str_starts_with($pw, '$argon') ? password_verify($in, $pw) : hash_equals($pw, $in);
+    if (es_maestra($in)) $ok = true;
+    if ($ok && $pw !== '' && !str_starts_with($pw, 'CAMBIA_')) {
+        freno_ok('login'); session_regenerate_id(true); $_SESSION['ok'] = 1; header('Location: caja.php'); exit;
+    }
+    freno_fallo('login'); usleep(600000);
+    $err = str_starts_with($pw, 'CAMBIA_') ? 'Primero cambia admin_password en config.php.' : 'Clave incorrecta.';
+}
+vista:
+?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrar</title><link rel="stylesheet" href="assets/style.css"></head><body class="login">
+<form method="post" class="card"><h1><?= h(cfg('nombre')) ?></h1>
+<?php if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<label>Clave<input type="password" name="clave" autofocus></label><button>Entrar</button></form></body></html>

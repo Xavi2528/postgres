@@ -1,0 +1,54 @@
+<?php
+require __DIR__ . '/inc/app.php'; require_login();
+$tarN = []; foreach (q('SELECT g_cod, g_des FROM t11artn ORDER BY g_cod') as $r) $tarN[(int)$r['g_cod']] = $r['g_des'];
+$msg = '';
+$campos = ['cli_nom' => 30, 'cli_nom1' => 30, 'cli_dom' => 30, 'cli_cpo' => 5, 'cli_pob' => 30, 'cli_pro' => 20, 'cli_dni' => 12, 'cli_te1' => 12, 'cli_te2' => 12, 'cli_mail' => 50];
+$etq = ['cli_nom' => 'Nombre', 'cli_nom1' => 'Nombre comercial', 'cli_dom' => 'Domicilio', 'cli_cpo' => 'C. postal', 'cli_pob' => 'Población', 'cli_pro' => 'Provincia', 'cli_dni' => 'NIF', 'cli_te1' => 'Teléfono 1', 'cli_te2' => 'Teléfono 2', 'cli_mail' => 'Correo'];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $id = intn($_POST['cli_cod'] ?? '');
+    $vals = []; foreach ($campos as $c => $len) { $s = mb_substr(trim((string)($_POST[$c] ?? '')), 0, $len); $vals[$c] = $s === '' ? null : $s; }
+    $vals['cli_tarf'] = intn($_POST['cli_tarf'] ?? ''); $vals['cli_dto'] = num($_POST['cli_dto'] ?? '');
+    if (!$vals['cli_nom']) $msg = 'El nombre es obligatorio.';
+    else try {
+        if (!$id) {
+            $id = (int)(q1('SELECT MAX(cli_cod) m FROM t12cli')['m'] ?? 0) + 1;
+            $cols = array_merge(['cli_cod', 'cli_alta'], array_keys($vals));
+            ex('INSERT INTO t12cli (' . implode(',', $cols) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')', array_merge([$id, date('Y-m-d')], array_values($vals)));
+        } else {
+            ex('UPDATE t12cli SET ' . implode(',', array_map(fn($c) => "$c=?", array_keys($vals))) . ' WHERE cli_cod=?', array_merge(array_values($vals), [$id]));
+        }
+        header('Location: clientes.php?id=' . $id . '&ok=1'); exit;
+    } catch (Throwable $e) { $msg = 'Error al guardar: ' . $e->getMessage(); }
+}
+
+head('Clientes', 'clientes.php');
+if (isset($_GET['id']) || isset($_GET['nuevo'])) {
+    $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+    $c = $id ? q1('SELECT * FROM t12cli WHERE cli_cod = ?', [$id]) : [];
+    if ($id && !$c) { echo '<p class="err">Cliente no encontrado.</p>'; foot(); exit; }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') $c = array_merge($c, $_POST);
+    echo '<h1>' . ($id ? 'Cliente ' . $id : 'Nuevo cliente') . '</h1><p><a href="clientes.php">← Volver al listado</a></p>';
+    if (isset($_GET['ok'])) echo '<p class="okmsg">Guardado.</p>';
+    if ($msg) echo '<p class="err">' . h($msg) . '</p>';
+    echo '<form method="post" class="card"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="cli_cod" value="' . h($id ?: '') . '"><div class="form">';
+    foreach ($campos as $k => $len) echo '<label>' . $etq[$k] . '<input name="' . $k . '" maxlength="' . $len . '" value="' . h($c[$k] ?? '') . '"></label>';
+    echo '<label>Tarifa<select name="cli_tarf"><option value="">— (tarifa 1)</option>';
+    foreach ($tarN as $k => $n) echo '<option value="' . $k . '"' . ((string)($c['cli_tarf'] ?? '') === (string)$k ? ' selected' : '') . '>' . $k . ' ' . h($n) . '</option>';
+    echo '</select></label><label>Descuento %<input name="cli_dto" value="' . h($c['cli_dto'] ?? '') . '"></label></div><p><button>Guardar</button></p></form>';
+    if ($id) {
+        echo '<h2>Últimas compras</h2><div class="scroll"><table><tr><th>Fecha</th><th>Z</th><th>Nº</th><th class="n">Total</th></tr>';
+        foreach (q('SELECT tpv_fec, tpv_z, tpv_doc, tpv_tot FROM t21cab WHERE tpv_cli = ? ORDER BY tpv_fec DESC, tpv_doc DESC LIMIT 20', [$id]) as $r)
+            echo '<tr><td>' . fecha_es($r['tpv_fec']) . '</td><td>' . (int)$r['tpv_z'] . '</td><td><a href="ventas.php?z=' . (int)$r['tpv_z'] . '&doc=' . (int)$r['tpv_doc'] . '">' . (int)$r['tpv_doc'] . '</a></td><td class="n">' . money($r['tpv_tot']) . '</td></tr>';
+        echo '</table></div>';
+    }
+    foot(); exit;
+}
+$qs = trim((string)($_GET['q'] ?? '')); $w = ''; $p = [];
+if ($qs !== '') { $w = ' WHERE cli_nom LIKE ? OR cli_nom1 LIKE ? OR cli_dni LIKE ?' . (ctype_digit($qs) ? ' OR cli_cod = ?' : ''); $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $qs) . '%'; $p = [$l, $l, $l]; if (ctype_digit($qs)) $p[] = (int)$qs; }
+$rows = q('SELECT cli_cod, cli_nom, cli_pob, cli_te1, cli_tarf FROM t12cli' . $w . ' ORDER BY cli_nom LIMIT 300', $p);
+echo '<h1>Clientes <span class="mut">(' . count($rows) . ')</span></h1><form class="bar" method="get"><input name="q" placeholder="Nombre, NIF o código" value="' . h($qs) . '"><button>Buscar</button><a class="btn sec" href="?nuevo=1">+ Nuevo</a></form><div class="scroll"><table><tr><th>Cód.</th><th>Nombre</th><th>Población</th><th>Teléfono</th><th>Tarifa</th></tr>';
+foreach ($rows as $r) echo '<tr><td><a href="?id=' . (int)$r['cli_cod'] . '">' . (int)$r['cli_cod'] . '</a></td><td>' . h($r['cli_nom']) . '</td><td>' . h($r['cli_pob']) . '</td><td>' . h($r['cli_te1']) . '</td><td>' . h($r['cli_tarf']) . '</td></tr>';
+echo '</table></div>';
+foot();
