@@ -1,5 +1,5 @@
 <?php
-// Funcions > GESTIO: las cuatro pestañas de opciones del tpvwin (GENERAL, CONFIGURACIO, CAIXER/A, COMUNICACIONS),
+// Funcions > GESTIO > CONFIGURACIO PROGRAMA: las cuatro pestañas de opciones del tpvwin (GENERAL, CONFIGURACIO, CAIXER/A, COMUNICACIONS),
 // con el teclado en pantalla y CANCEL·LAR / ACEPTAR.
 require __DIR__ . '/inc/app.php'; require_login();
 require_once __DIR__ . '/inc/ftp.php';
@@ -20,8 +20,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         ajustes_guardar($n);
         $fc = ftp_cfg(); $fc['auto'] = $n['enviar_cierre']; ftp_cfg_guardar($fc);   // "Enviar dades al tancar caixa"
-        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php'], true) ? $_POST['ir'] : 'funciones.php';
-        header('Location: ' . $ir . ($ir === 'funciones.php' ? '?ok=gestio' : '?de=gestio')); exit;
+        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php'], true) ? $_POST['ir'] : 'gestion.php';
+        header('Location: ' . $ir . ($ir === 'gestion.php' ? '?ok=gestio' : '?de=gestio')); exit;
     } catch (Throwable $e) { $err = err_msg($e); }
 }
 
@@ -118,7 +118,7 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
 
 </div>
 <div data-teclado></div>
-<div class="peu"><a href="funciones.php"><span class="x">✖</span>CANCEL·LAR</a><button name="ir" value=""><span class="v">✔</span>ACEPTAR</button></div>
+<div class="peu"><a href="gestion.php"><span class="x">✖</span>CANCEL·LAR</a><button name="ir" value=""><span class="v">✔</span>ACEPTAR</button></div>
 </form>
 <script src="assets/teclado.js"></script>
 <script>

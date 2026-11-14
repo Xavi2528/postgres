@@ -1,0 +1,27 @@
+<?php
+// Funcions > GESTIO: menú de gestión del tpvwin (CONFIGURACIO PROGRAMA, TICKET, GRUPS, TARIFES, ARTICLES...).
+require __DIR__ . '/inc/app.php'; require_login();
+require_once __DIR__ . '/inc/menu.php';
+if (isset($_GET['setyear2'])) { $y = (int)$_GET['setyear2']; if (in_array($y, cfg('years'), true)) { $_SESSION['year'] = $y; header('Location: gestion.php?ok=any'); exit; } }
+head('Gestió', 'funciones.php', true, true);
+
+$tiles = [
+    ['CONFIGURACIO PROGRAMA', '⚙️', 'gestio.php', 1], ['CONFIGURACIO TICKET', '🎫', 'ticketcfg.php', 2], ['GRUPS', '📒', 'tabla.php?t=gventa', 7], ['TARIFES', '💶', 'tabla.php?t=tarifas', 7],
+    ['ARTICLES', '🧮', 'articulos.php', 8], ["LLISTAT D'ARTICLES<br>CANVI PREUS", '📋', 'articulos.php', 9], ['CONFIGURACIO PANTALLA', '👆', 'pantalla.php', 10], ['TREBALLADORS', '👥', 'trabajadores.php', 11],
+    ['TAULA', '🧑‍🍳', 'tabla.php?t=mesas', 25], ['TEXTES', '💬', 'tabla.php?t=textos', 15], ['TEXTES ENCARRECS', '📝', 'tabla.php?t=textosenc', 15], ['TIPUS MOVIMENTS', '👛', 'tabla.php?t=tipos', 14],
+    ['UTILITATS', '🛠️', 'utilidades.php', 27], ["CANVI D'ANY", '📂', count(cfg('years')) > 1 ? '#any' : null, 16], ['RESTAURAR COPIA', '🗄️', null, 13], ['INFORMES VENDES', '🗒️', 'ventas.php', 18],
+    ['CAIXA PARCIAL', '💰', 'parcial.php', 17], null, null, null,
+    null, null, null, 'SORTIR',
+];
+echo MENU_CSS;
+echo '<div class="fb"><h1>Gestió</h1>';
+if (($_GET['ok'] ?? '') === 'gestio') echo '<span style="color:#060;font-weight:bold">Configuració guardada.</span>';
+if (($_GET['ok'] ?? '') === 'any') echo '<span style="color:#060;font-weight:bold">Any canviat a ' . year() . '.</span>';
+echo '<span class="mut" style="font-size:12px">Any ' . year() . '</span></div>';
+menu_tiles($tiles, 'funciones.php');
+// CANVI D'ANY: elegir el año de trabajo
+echo '<div id="any" class="anyd"><div><h2>Canvi d\'any</h2><p>';
+foreach (cfg('years') as $y) echo '<a class="btn' . ($y === year() ? '' : ' sec') . '" style="font-size:22px;padding:10px 24px;margin:4px" href="gestion.php?setyear2=' . $y . '">' . $y . '</a>';
+echo '</p><a class="btn sec" href="#">Tancar</a></div></div>';
+echo '<style>.anyd{display:none;position:fixed;inset:0;background:#0006;align-items:center;justify-content:center}.anyd:target{display:flex}.anyd>div{background:#fff;padding:20px 30px;border-radius:8px;text-align:center}</style>';
+foot();

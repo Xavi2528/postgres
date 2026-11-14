@@ -82,9 +82,9 @@ ENVÍO A LA CENTRAL (.MMM POR FTP)
 - Los datos del FTP se guardan en data/ftp.php. El PHP necesita la extensión ftp (en php.ini: extension=ftp).
 
 FUNCIONS Y GESTIÓ (como el tpvwin)
-- Funcions tiene los mismos botones y en el mismo orden que el tpvwin. Los que la web aún no hace salen en gris.
-  A la derecha, "MÉS" lleva a las pantallas de gestión que ya tenía la web (artículos, grupos, trabajadores...).
-- GESTIO: pestañas GENERAL, CONFIGURACIO, CAIXER/A y COMUNICACIONS con teclado en pantalla, CANCEL·LAR y ACEPTAR.
+- Funcions tiene los mismos botones y en el mismo orden que el tpvwin, sin la barra de menú. Los que la web aún no hace salen en gris.
+- GESTIO abre el menú de gestión (CONFIGURACIO PROGRAMA, CONFIGURACIO TICKET, GRUPS, TARIFES, ARTICLES, ... CAIXA PARCIAL).
+- CONFIGURACIO PROGRAMA: pestañas GENERAL, CONFIGURACIO, CAIXER/A y COMUNICACIONS con teclado en pantalla, CANCEL·LAR y ACEPTAR.
   Las opciones que el tpvwin guarda en T52ACC se graban en esa tabla (base común); el resto en data/gestio.php.
 - COMUNICACIONS > Configuració FTP: pantalla INTERNET (servidor, usuario, clave, puerto, pasivo, proxy, carpeta, botiga).
 - COMUNICACIONS > Configuració: qué datos se envían a la central (campo EM_CONF de T52ACC). El envío lo respeta.
