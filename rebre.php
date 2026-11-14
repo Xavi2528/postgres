@@ -1,5 +1,6 @@
 <?php
-// Funcions > REBRE DADES: recoge del FTP los .MMM que manda la central y pone sus datos en la base (como el tpvwin).
+// Funcions > REBRE DADES: como "Rebre dades de la central" del tpvwin. Recoge del FTP los .MMM que manda la central,
+// enseña qué trae cada uno (lo que no trae sale en gris), se marca o desmarca y con ACEPTAR se pone en la base.
 require __DIR__ . '/inc/app.php'; require_login();
 require_once __DIR__ . '/inc/recibir.php';
 
@@ -23,70 +24,84 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             move_uploaded_file($_FILES['mmm']['tmp_name'], rebre_carpeta() . '/' . $nom);
             header('Location: rebre.php?f=' . rawurlencode($nom)); exit;
         } elseif ($acc === 'posar' && $ruta) {
-            $g = array_map(fn($x) => true, (array)($_POST['g'] ?? []));
+            $g = array_map(fn($x) => true, array_intersect_key((array)($_POST['g'] ?? []), REBRE_GRUPOS));
             if (!$g) throw new RuntimeException('Marca qué datos quieres poner.');
             $res = rebre_aplicar($ruta, $g);
             @rename($ruta, rebre_carpeta('posats') . '/' . basename($ruta));
             ftp_log('POSAT ' . basename($ruta) . ': ' . implode(' ', array_map(fn($i) => REBRE_GRUPOS[$i][0], array_keys($g))));
             $msg = 'Datos puestos.';
-        } elseif ($acc === 'esborrar' && $ruta) {
+        } elseif ($acc === 'esborrar' && $ruta) {                                // la papelera del tpvwin
             @rename($ruta, rebre_carpeta('esborrats') . '/' . basename($ruta));
-            $msg = 'Paquete apartado sin poner (queda en data/rebre/esborrats).';
+            $msg = basename($ruta) . ' apartado sin poner (queda en data/rebre/esborrats).';
         }
     } catch (Throwable $e) { $err = err_msg($e); }
     $pend = rebre_pendientes(); if (!$ruta || !is_file($ruta)) $ruta = $pend[0] ?? null;
 }
 
-/** "T06141115302026.MMM" -> "Botiga 6 · 14/11 15:30" */
+/** "R60141121282026.MMM" -> "Botiga 60 14/11 Hora 21:28" (T o R + tienda + díames + horaminuto + año) */
 function rebre_titulo(string $n): string {
     if (!preg_match('/^[TR](\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{4})/i', $n, $m)) return $n;
-    return "Botiga " . (int)$m[1] . " · {$m[2]}/{$m[3]}/{$m[6]} {$m[4]}:{$m[5]}";
+    return "Botiga " . (int)$m[1] . " {$m[2]}/{$m[3]} Hora {$m[4]}:{$m[5]}";
 }
 
 head('Rebre dades', 'funciones.php', true, true);
 $cont = null;
 if ($ruta) { try { $cont = rebre_contenido($ruta); } catch (Throwable $e) { $err = $e->getMessage(); } }
 $hay = []; if ($cont) foreach ($cont as $x) if ($x['grupo'] !== null) $hay[$x['grupo']] = true;
+$botiga = envio_tienda(); $nomb = trim((string)((ajustes_acc() ?? [])['EM_V2'] ?? ''));
+// Casillas como en el tpvwin: a la izquierda 1-8 e Imatge, a la derecha 9-18
+$etq = ENVIO_DATOS + [19 => 'Imatge'];
+$orden = [1, 2, 3, 4, 5, 6, 7, 8, 19, 0, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 ?>
 <style>
 body{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#f0f0f0}
-main.wide{flex:1;display:flex;gap:10px;min-height:0;margin:6px 8px}
-.pp{flex:1;background:#b9d7f0;border:1px solid #7fa6c7;padding:12px 24px;display:flex;flex-direction:column;min-height:0;overflow:auto}
-h1{background:#ff0;color:#1d2fd0;display:inline-block;padding:0 4px;margin:0 0 12px;font-size:24px;align-self:flex-start}
-.ls{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}.ls a{display:block;padding:6px 10px;background:#fff;border:1px solid #9ab;color:#111;text-decoration:none;font-family:monospace;font-size:16px}
-.ls a.on{background:#1d2fd0;color:#fff}
-.gr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 50px;padding:10px 20px;border:1px solid #fff8;margin:6px 0}
-.gr label{display:flex;justify-content:space-between;align-items:center;font:700 15px/1.3 monospace;cursor:pointer}.gr input{width:22px;height:22px}.gr .off{opacity:.4}
-table.tb{font-size:13px;background:#fff8;border-collapse:collapse}table.tb td{padding:1px 8px}
-.ac{width:170px;display:flex;flex-direction:column;gap:12px;justify-content:center;align-items:center;background:#b9d7f0;border:1px solid #7fa6c7}
-.ac button,.ac a{display:flex;flex-direction:column;align-items:center;justify-content:center;width:150px;height:78px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#1d2fd0;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer;text-align:center}
-.ac b{font-size:30px;line-height:1}.ok{background:#e5f4e5;padding:6px 10px;border-radius:6px}.ko{background:#fde8ea;color:#b00020;padding:6px 10px;border-radius:6px;font-weight:700}
-.nota{font-weight:700;font-size:15px;text-align:center;margin-top:8px}
+main.wide{flex:1;display:flex;gap:10px;min-height:0;margin:4px 8px}
+form.pp{flex:1;background:#ffa385;border:1px solid #c98a72;padding:10px 30px;display:flex;flex-direction:column;min-height:0;overflow:auto}
+h1{background:#ff0;color:#1d2fd0;padding:0 6px;margin:0 0 6px;font-size:23px;line-height:1.25;max-width:880px}
+.box{border:1px solid #fff8;padding:6px 10px;margin-bottom:8px}
+.lsb{display:flex;gap:6px;align-items:flex-start}
+.ls{flex:1;max-width:700px;min-height:96px;max-height:150px;overflow:auto;background:#ffffe8;border:1px solid #888}
+.ls a{display:block;padding:2px 10px;color:#1d2fd0;text-decoration:none;font:600 20px/1.35 system-ui,sans-serif;white-space:nowrap}
+.ls a.on{background:#1d6fd0;color:#fff}.ls p{margin:8px 10px;color:#555}
+.pap{width:68px;height:78px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);font-size:36px;cursor:pointer}
+.gr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(10,auto);gap:3px 60px;padding:12px 30px}
+.gr label{display:flex;justify-content:space-between;align-items:center;font:700 15px/1.3 monospace;letter-spacing:.5px;cursor:pointer;min-height:22px}
+.gr input{width:20px;height:20px}.gr .off{color:#fff;opacity:.75;cursor:default;text-shadow:0 0 1px #a66}
+.nota{font-weight:700;font-size:15px;margin:4px 0;text-align:center}
+.ruta{font:600 15px monospace;margin:4px 0}
+.st{background:#fff;border:1px solid #bbb;padding:3px 8px;font:13px monospace;min-height:20px;margin-top:auto;max-height:110px;overflow:auto}
+.ok{color:#060}.ko{color:#b00020;font-weight:700}
+.ac{width:170px;display:flex;flex-direction:column;gap:14px;justify-content:center;align-items:center;background:#ffa385;border:1px solid #c98a72}
+.ac button,.ac a{display:flex;flex-direction:column;align-items:center;justify-content:center;width:150px;height:84px;border:1px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#1d2fd0;font-weight:700;font-size:18px;text-decoration:none;cursor:pointer;text-align:center}
+.ac b{font-size:32px;line-height:1}
+.pd{font-size:13px;margin-top:6px}
 </style>
-<form method="post" class="pp" id="fp" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<h1>REBRE DADES</h1>
-<?php if ($msg) echo '<p class="ok">' . h($msg) . '</p>'; if ($err) echo '<p class="ko">' . h($err) . '</p>';
-foreach ($res as $r) echo '<div>' . h($r) . '</div>';
-if (!$pend) echo '<p>No hay datos de la central pendientes de poner. Pulsa <b>Rebre de l\'FTP</b> para mirar si hay algo nuevo.</p>';
-else {
-    echo '<div class="ls">';
-    foreach ($pend as $f) { $n = basename($f); echo '<a href="rebre.php?f=' . rawurlencode($n) . '"' . ($ruta === $f ? ' class="on"' : '') . '>' . h($n) . ' : ' . h(rebre_titulo($n)) . '</a>'; }
-    echo '</div><input type="hidden" name="f" value="' . h(basename((string)$ruta)) . '">';
-    if ($cont !== null) {
-        echo '<div class="gr">';
-        foreach (REBRE_GRUPOS as $i => [$t]) echo '<label' . (isset($hay[$i]) ? '' : ' class="off"') . '>' . h($t) . '<input type="checkbox" name="g[' . $i . ']" value="1"' . (isset($hay[$i]) ? ' checked' : ' disabled') . '></label>';
-        echo '</div><table class="tb"><tr><th>Arxiu</th><th>Registres</th><th>Va a</th></tr>';
-        foreach ($cont as $nom => $x) echo '<tr><td>' . h($nom) . '</td><td style="text-align:right">' . $x['filas'] . '</td><td>'
-            . ($x['grupo'] === null ? '<i>no se pone</i>' : ($x['destino'] ? h(str_replace('`', '', $x['destino'])) : '<b style="color:#b00020">no está en la base</b>')) . '</td></tr>';
-        echo '</table><p class="nota">Lo marcado sustituye a lo que hay en la base (se guarda una copia antes en data/rebre/copia).<br>NO INTERRUMPIR ESTE PROCESO.</p>';
-    }
+<form method="post" class="pp" id="fp" enctype="multipart/form-data" onkeydown="return event.key !== 'Enter' || event.target.tagName === 'BUTTON'"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<h1>REBRE DADES DE LA CENTRAL a la Botiga <?= h($botiga) ?><?= $nomb !== '' ? '<br>' . h($nomb) : '' ?></h1>
+<div class="box lsb"><div class="ls">
+<?php if (!$pend) echo '<p>No hay datos de la central pendientes de poner. Pulsa <b>Rebre de l\'FTP</b>.</p>';
+foreach ($pend as $f) { $n = basename($f); echo '<a href="rebre.php?f=' . rawurlencode($n) . '"' . ($ruta === $f ? ' class="on"' : '') . '>' . h($n) . ' : ' . h(rebre_titulo($n)) . '</a>'; } ?>
+</div><?php if ($ruta): ?><button class="pap" name="acc" value="esborrar" title="Apartar este paquete sin poner">🗑️</button><input type="hidden" name="f" value="<?= h(basename($ruta)) ?>"><?php endif; ?></div>
+<div class="box gr">
+<?php foreach ($orden as $i) {
+    if ($i === 0) { echo '<span></span>'; continue; }
+    $si = $cont !== null && isset($hay[$i]) && isset(REBRE_GRUPOS[$i]);      // lo trae el paquete y la web lo sabe poner
+    echo '<label' . ($si ? '' : ' class="off"') . '>' . h($etq[$i]) . '<input type="checkbox"' . ($si ? ' name="g[' . $i . ']" value="1"' : ' disabled') . ' checked></label>';
 } ?>
-<p style="margin-top:auto">O desde un PenDrive: <input type="file" name="mmm" accept=".mmm,.MMM"> <button name="acc" value="subir">Obrir</button></p>
+</div>
+<p class="nota">NO INTERRUMPIR ESTE PROCESO, PUEDE TARDAR VARIOS MINUTOS SEGUN LA INFORMACION SOLICITADA</p>
+<p class="ruta"><?= $ruta ? h('data/rebre/' . basename($ruta)) . ' · ' . number_format((int)filesize($ruta), 0, ',', '.') . ' bytes' : '&nbsp;' ?></p>
+<div class="st"><?php
+    if ($msg) echo '<div class="ok">' . h($msg) . '</div>';
+    if ($err) echo '<div class="ko">' . h($err) . '</div>';
+    foreach ($res as $r) echo '<div>' . h($r) . '</div>';
+    if (!$msg && !$err && !$res && $cont) { $t = []; foreach ($cont as $nom => $x) $t[] = $nom . ' ' . $x['filas'] . ($x['grupo'] !== null && !$x['destino'] ? ' (no está en la base)' : ''); echo h(implode(' · ', $t)); }
+?></div>
+<p class="pd">O desde un PenDrive: <input type="file" name="mmm" accept=".mmm,.MMM"> <button name="acc" value="subir">Obrir</button></p>
 </form>
 <div class="ac">
-  <button form="fp" name="acc" value="ftp"><b>⬇️</b>Rebre de l'FTP</button>
-  <?php if ($ruta && $cont !== null): ?><button form="fp" name="acc" value="posar"><b style="color:#2a2">✔</b>ACEPTAR</button>
-  <button form="fp" name="acc" value="esborrar" style="height:56px;font-size:14px">Apartar sense posar</button><?php endif; ?>
-  <a href="funciones.php"><b>🚪</b>SORTIR</a>
+  <button form="fp" name="acc" value="ftp" style="height:62px;font-size:16px">Internet<small style="font-weight:400;font-size:12px">rebre de l'FTP</small></button>
+  <?php if ($ruta && $cont !== null): ?><button form="fp" name="acc" value="posar"><b style="color:#2a2">✔</b>ACEPTAR</button><?php endif; ?>
+  <a href="funciones.php"><b style="color:#d00">✖</b>SORTIR</a>
 </div>
 <?php foot();

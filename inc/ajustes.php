@@ -145,7 +145,7 @@ const ENVIO_DATOS = [1 => 'ARTICLES/GRUPS/TARIFA', 2 => 'CONFIGURACIO PANTALLA',
     7 => 'TIPUS MOVIMENTS', 8 => 'CONFIGURACIO TIQUET', 9 => 'PRESENCIA', 10 => 'CREDIT', 11 => 'MOVIMIENTS', 12 => 'TIQUETS', 13 => 'ENCARREC',
     14 => 'PREVISIO FORN', 15 => 'ALBARA', 16 => 'STOCK ACTUAL', 17 => 'MISSATGES', 18 => 'APPCC'];
 /** Las que la web ya sabe enviar. */
-const ENVIO_WEB = [4, 9, 10, 11, 12, 13, 15, 16, 17, 18];
+const ENVIO_WEB = [1, 2, 3, 4, 9, 10, 11, 12, 13, 15, 16, 17, 18];
 
 function envio_conf(): array {
     $acc = ajustes_acc();

@@ -97,3 +97,10 @@ REBRE DADES (datos que manda la central)
   y a qué tabla va. Con ACEPTAR, cada tabla marcada sustituye a la de la base con el mismo nombre (T13TRA -> t13tra...).
   Antes se guarda una copia de cada tabla en data/rebre/copia/<fecha>/. Los paquetes puestos pasan a data/rebre/posats.
 - A los trabajadores que ya han fichado se les mantiene el fichaje.
+
+ENVIAR / REBRE DADES como en el tpvwin (v1.13)
+- ENVIAR DADES CENTRAL: salen marcadas las casillas de Gestió > Comunicacions > Configuració y para este envío se pueden
+  marcar o desmarcar. Ya se pueden enviar también ARTICLES/GRUPS/TARIFA, CONFIGURACIO PANTALLA y TREBALLADORS
+  (T11ART, T11TAR, T11ALERG, T14IVA, T31VEN, T32CAI, T15CONF, T33PAN, T13TRA...), igual que el paquete R02 de la tienda 02.
+- REBRE DADES DE LA CENTRAL: lista de paquetes "Botiga NN dd/mm Hora hh:mm", papelera para apartar uno, casillas marcadas
+  de lo que trae el paquete y en gris lo que no trae; ACEPTAR pone lo marcado.

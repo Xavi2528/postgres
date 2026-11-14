@@ -26,11 +26,19 @@ function envio_t(array $nombres, string $sql, array $p = [], bool $comunPrimero 
 
 /** Paquete con los cierres hechos entre $desde y $hasta (Y-m-d), sus tickets y movimientos, los créditos pendientes,
  *  los encargos desde $desde, los clientes y la presencia. Devuelve [nombre del fichero, contenido]. */
-function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $quien = ''): array {
+/** Datos maestros que se envían enteros si se marca su casilla (como el R02 de la tienda 02). */
+const ENVIO_MAESTROS = [
+    1 => ['T11ART.db', 'T11ALERG.db', 'T11ARTM.db', 'T11ARTB.db', 'T31VEN.DB', 'T32CAI.DB', 'T14IVA.DB', 'T11ARTN.db', 'T11TAR.db', 'T11PROM.DB'],
+    2 => ['T15CONF.db', 'T33PAN.DB'],
+    3 => ['T13TRA.db', 'T13HUE.DB'],
+];
+
+/** $on = casillas para este envío (si no, las de la configuración). */
+function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $quien = '', ?array $on = null): array {
     $ts ??= time();
     $T = fn(string $f) => file_get_contents(__DIR__ . '/mmm/' . $f);
     $tablas = [];                                                     // nombre en el paquete => [plantilla .db, filas, plantilla .PX o null]
-    $on = envio_conf();                                               // casillas de Gestió > Comunicacions > Configuració
+    $on = ($on ?? []) + envio_conf();                                 // casillas de este envío o las de Gestió > Comunicacions > Configuració
 
     $cie = !$on[12] ? [] : envio_q('SELECT * FROM t24cie WHERE num_fec >= ? AND num_fec <= ? ORDER BY num_z', [$desde, $hasta]) ?? [];
     if ($cie) {
@@ -63,6 +71,12 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
     if ($on[4] && $cli = envio_q('SELECT * FROM t12cli')) $tablas['T12CLI.db'] = ['T12CLI.db', $cli, 'T12CLI.PX'];
     if ($on[9] && $pre = envio_q('SELECT * FROM t60pres')) $tablas['T60PRES.db'] = ['T60PRES.db', $pre, 'T60PRES.PX'];
     if ($sal = envio_q('SELECT * FROM t23sal')) $tablas['T23SAL.db'] = ['T23SAL.db', $sal];
+    // Artículos, pantalla, treballadors: la tabla entera (si existe en esta instalación)
+    foreach (ENVIO_MAESTROS as $n => $lista) if (!empty($on[$n])) foreach ($lista as $nom) {
+        $tb = strtoupper(pathinfo($nom, PATHINFO_FILENAME));
+        if (($f = envio_t([strtolower($tb)], 'SELECT * FROM {T}')) === null) continue;
+        $tablas[$nom] = [$tb . '.db', $f, is_file(__DIR__ . '/mmm/' . $tb . '.PX') ? $tb . '.PX' : null];
+    }
     // Tablas que el tpvwin envía enteras
     foreach (['T80ALM.DB' => ['T80ALM.db', 't80alm', 16], 'T61APC3.DB' => ['T61APC3.db', 't61apc3', 18], 'T52ACC.DB' => ['T52ACC.db', 't52acc', 0], 'T90MENC.db' => ['T90MENC.db', 't90menc', 17]] as $nom => [$pl, $tb, $n])
         if (($n === 0 || $on[$n]) && ($f = envio_t([$tb], 'SELECT * FROM {T}', [], true)) !== null) $tablas[$nom] = [$pl, $f];
