@@ -59,3 +59,10 @@ Desde fuera del propio servidor la web no deja entrar mientras config.php tenga 
 una clave_maestra de menos de 10 caracteres en claro o la base con root sin clave. Desde el propio servidor (127.0.0.1) si deja, para pruebas.
 Para no dejar las claves en claro: en el servidor, php inc/hash.php 'tu clave larga' y pega el resultado ($2y$...) en admin_password o clave_maestra.
 Los errores de la base de datos ya no se enseñan en pantalla: quedan en el registro de errores de PHP del servidor.
+
+INSTALAR COMO APLICACION (pantalla completa, sin barras del navegador)
+- Chrome o Edge: abre la web, entra, y pulsa el icono de instalar de la barra de direcciones (o menu ⋮ > Enviar, guardar y compartir > Instalar pagina como aplicacion).
+  Queda un icono "TPV" en el escritorio/menu Inicio que abre la caja a pantalla completa. En la caja, el primer toque pone tambien la pantalla completa.
+- El navegador solo deja instalar si la web va por HTTPS o se abre en el propio equipo (http://localhost/tpvweb/).
+- Sin HTTPS, en Windows se puede hacer un acceso directo con:  "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --app=http://SERVIDOR/tpvweb/login.php
+  (modo quiosco: sin barras; se sale con Alt+F4).

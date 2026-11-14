@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 vista:
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Entrar</title><link rel="stylesheet" href="assets/style.css"></head><body class="login">
+<title>Entrar</title><link rel="stylesheet" href="assets/style.css"><?= APP_HEAD ?></head><body class="login">
 <form method="post" class="card"><h1><?= h(cfg('nombre')) ?></h1>
 <?php if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">

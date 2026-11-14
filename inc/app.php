@@ -144,13 +144,17 @@ if (isset($_GET['setyear']) && !empty($_SESSION['ok'])) {
     header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?')); exit;
 }
 
+/** Lo necesario para instalar el TPV como aplicación (pantalla completa, sin barras del navegador). */
+const APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">'
+    . '<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>';
+
 function head(string $title, string $active = '', bool $wide = false): void {
     $nav = ['caja.php' => '◂ Caja', 'funciones.php' => 'Funciones', 'index.php' => 'Resumen', 'ventas.php' => 'Ventas', 'cierres.php' => 'Cierres',
             'articulos.php' => 'Artículos', 'presencia.php' => 'Presencia', 'clientes.php' => 'Clientes'];
     $sinNav = ($active === 'caja.php');   // la pantalla de caja no lleva menú: lo demás está en Funciones
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width,initial-scale=1">';
-    echo '<title>' . h($title) . ' - ' . h(cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css"></head><body>';
+    echo '<title>' . h($title) . ' - ' . h(cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css">' . APP_HEAD . '</head><body>';
     if ($sinNav) { echo '<main' . ($wide ? ' class="wide"' : '') . '>'; return; }
     echo '<header class="top"><strong>' . h(cfg('nombre')) . '</strong><nav>';
     foreach ($nav as $f => $t) echo '<a href="' . $f . '"' . ($active === $f ? ' class="on"' : '') . '>' . h($t) . '</a>';

@@ -522,6 +522,9 @@ async function enviar(cobro, efectivo) {
 $('okNew').onclick = () => { shut('mOk'); lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking(); };
 $('btnImp').onclick = () => { if (!last) { toast('Todavía no hay ningún ticket para imprimir'); return; } window.open('ticket.php?z=' + last.z + '&doc=' + last.doc + '&print=1', '_blank'); };
 
+// Pantalla completa: al primer toque la caja ocupa toda la pantalla, sin barras ni pestañas del navegador (el navegador exige un toque para permitirlo).
+document.addEventListener("pointerdown", () => { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({navigationUI: "hide"}).catch(() => {}); });
+
 init();
 </script>
 <?php foot();

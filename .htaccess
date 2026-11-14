@@ -10,3 +10,7 @@ Options -Indexes
 <IfModule mod_php.c>
     php_flag display_errors off
 </IfModule>
+# Instalar como aplicacion
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>
