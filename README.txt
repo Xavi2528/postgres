@@ -26,7 +26,9 @@ LIMITES DE ESTA PRIMERA VERSION (lo que NO hace todavia)
 - No aplica el descuento % del cliente en la caja.
 - No se puede borrar articulos ni clientes (evita romper el historial).
 
-CIERRE Z: Cierres > "Cerrar caja (hacer Z)" (cerrar.php). Cuenta billetes/monedas, graba en t24cie y abre el Z siguiente.
+CIERRE Z (ciego): Funciones > Tancar caixa (cerrar.php). La dependienta no ve lo que deberia haber: solo cuenta, con el teclado
+numerico de la pantalla, las unidades de cada billete/moneda que retira y que deja (Aceptar = linea siguiente). Al cerrar ve solo
+el cuadre (a cero = felicitacion; si no, cuanto sobra o falta). Se graba en t24cie y se abre el Z siguiente con lo que queda como fondo.
 
 ENTRADA: clave de la tienda -> caja -> se elige dependienta. Funcions (boton de la caja) abre directamente (sin codigo) Ventas, Cierres, Articulos, Clientes. Caduca a los 30 min sin uso.
 
