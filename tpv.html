@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TPV</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/icon-192.png">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#f6f4ef}iframe{display:block;border:0;width:100%;height:100%}</style>
+</head><body>
+<!-- Marco del TPV: todas las pantallas se abren dentro de este marco, así la pantalla completa no se pierde al cambiar de página. -->
+<iframe id="app" title="TPV" allow="fullscreen"></iframe>
+<script>
+const p = new URLSearchParams(location.search).get('p') || '';
+const app = document.getElementById('app');
+app.src = /^[a-z0-9_]+\.php(\?[^#]*)?$/i.test(p) ? p : 'login.php';      // solo páginas del propio TPV
+app.addEventListener('load', () => { try { document.title = app.contentDocument.title || 'TPV'; } catch (e) {} });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body></html>

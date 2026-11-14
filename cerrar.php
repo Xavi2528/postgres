@@ -129,8 +129,8 @@ document.addEventListener('keydown', e => {                 // también con tecl
   if (/^[0-9]$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('del'); else if (e.key === 'Enter') tecla('ok'); else return;
   e.preventDefault();
 });
-document.getElementById('fin').onclick = () => {
-  if (confirm('¿Cerrar el Z <?= $z ?>?\nRetiras ' + eur(suma('sal')) + ' y dejas ' + eur(suma('can')) + ' en caja.\nYa no se podrá volver a abrir.')) f.submit();
+document.getElementById('fin').onclick = e => {      // cierra directamente y enseña el cuadre (sin ventana de confirmación: en pantalla completa queda oculta)
+  e.target.disabled = true; e.target.textContent = 'Cerrando…'; f.submit();
 };
 foco(0);
 </script>

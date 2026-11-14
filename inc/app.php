@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.3 · 14/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.4 · 14/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
 // ---- Seguridad para uso a través de internet ----
@@ -11,7 +11,7 @@ if (($CFG['forzar_https'] ?? false) && !$https && PHP_SAPI !== 'cli') {         
     header('Location: https://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '/'), true, 301); exit;
 }
 if (PHP_SAPI !== 'cli') {
-    header('X-Frame-Options: DENY'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
+    header('X-Frame-Options: SAMEORIGIN'); header("Content-Security-Policy: frame-ancestors 'self'");   // solo dentro del marco propio (tpv.html) header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()'); header('Cache-Control: no-store');
     if ($https) header('Strict-Transport-Security: max-age=15552000');
 }
@@ -147,9 +147,10 @@ if (isset($_GET['setyear']) && !empty($_SESSION['ok'])) {
 
 /** Lo necesario para instalar el TPV como aplicación (pantalla completa, sin barras del navegador). */
 const APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">'
-    . '<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});'
-    // Pantalla completa sin F11: el navegador solo la permite tras un toque, y se pierde al cambiar de página, así que se pide en el primer toque de cada página.
-    . 'document.addEventListener("pointerdown", () => { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({navigationUI: "hide"}).catch(() => {}); });</script>';
+    // Las páginas se abren dentro del marco tpv.html: así la pantalla completa (sin F11) no se pierde al cambiar de página.
+    // Si se abren sueltas, se recargan dentro del marco. La pantalla completa se pide al primer toque (el navegador exige un toque).
+    . '<script>if (window.top === window) location.replace("tpv.html?p=" + encodeURIComponent(location.pathname.split("/").pop() + location.search));'
+    . 'document.addEventListener("pointerdown", () => { const t = window.top.document; if (!t.fullscreenElement && t.documentElement.requestFullscreen) t.documentElement.requestFullscreen({navigationUI: "hide"}).catch(() => {}); });</script>';
 
 function head(string $title, string $active = '', bool $wide = false): void {
     $nav = ['caja.php' => '◂ Caja', 'funciones.php' => 'Funciones', 'index.php' => 'Resumen', 'ventas.php' => 'Ventas', 'cierres.php' => 'Cierres',

@@ -2,7 +2,7 @@
   "name": "TPV",
   "short_name": "TPV",
   "id": "./",
-  "start_url": "login.php",
+  "start_url": "tpv.html",
   "scope": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],

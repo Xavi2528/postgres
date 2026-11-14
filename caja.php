@@ -314,7 +314,7 @@ $('sorBody').onclick = async e => {
   abreSortir();
 };
 function finSortir() {            // nadie en activo: se sale y se intenta cerrar el navegador
-  fetch('login.php?salir=1').finally(() => { window.close(); document.body.innerHTML = '<p style="font:22px sans-serif;padding:40px;text-align:center">Sesión cerrada. Ya puedes cerrar el navegador.<br><br><a href="login.php">Volver a entrar</a></p>'; });
+  fetch('login.php?salir=1').finally(() => { window.top.close(); document.body.innerHTML = '<p style="font:22px sans-serif;padding:40px;text-align:center">Sesión cerrada. Ya puedes cerrar el navegador.<br><br><a href="login.php">Volver a entrar</a></p>'; });
 }
 
 // ---------- teclado ----------

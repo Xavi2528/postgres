@@ -63,6 +63,8 @@ Para no dejar las claves en claro: en el servidor, php inc/hash.php 'tu clave la
 Los errores de la base de datos ya no se enseñan en pantalla: quedan en el registro de errores de PHP del servidor.
 
 INSTALAR COMO APLICACION (pantalla completa, sin barras del navegador)
+- Entrada recomendada: http://SERVIDOR/tpvweb/tpv.html (las paginas se abren dentro de ese marco y la pantalla completa no se pierde al cambiar de pagina;
+  si se abre otra pagina suelta, se recarga sola dentro del marco).
 - Chrome o Edge: abre la web, entra, y pulsa el icono de instalar de la barra de direcciones (o menu ⋮ > Enviar, guardar y compartir > Instalar pagina como aplicacion).
   Queda un icono "TPV" en el escritorio/menu Inicio que abre la caja a pantalla completa. En la caja, el primer toque pone tambien la pantalla completa.
 - El navegador solo deja instalar si la web va por HTTPS o se abre en el propio equipo (http://localhost/tpvweb/).
