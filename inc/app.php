@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.24 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.25 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -181,8 +181,16 @@ function resumen_z(int $z): array {
     return ['n' => (int)$s['n'], 'tot' => round((float)$s['t'], 2), 'efe' => round((float)$s['efe'], 2), 'cre' => round((float)$cre['t'], 2), 'ent' => round($ent, 2), 'sal' => round($sal, 2)];
 }
 /** Tabla de créditos (T44CRE): vive en la base común (tpvwin), compartida por todos los años. */
-function tcre(): string { return cfg('driver') === 'mysql' ? '`' . (cfg('db_comun') ?: 'tpvwin') . '`.`t44cre`' : 't44cre'; }
+function tcre(): string { return tcom('t44cre'); }
 
-function tcom(string $t): string { return cfg('driver') === 'mysql' ? '`' . (cfg('db_comun') ?: 'tpvwin') . '`.`' . $t . '`' : $t; }   // tablas de la base común
+/** Base común (db_comun, por defecto tpvwin). Si en el servidor no existe, las tablas "comunes" van a la base del año. */
+function base_comun(): ?string {
+    static $b = false; if ($b !== false) return $b;
+    if (cfg('driver') !== 'mysql') return $b = null;
+    $n = (string)(cfg('db_comun') ?: 'tpvwin');
+    try { $b = q1('SELECT schema_name FROM information_schema.schemata WHERE schema_name = ?', [$n]) ? $n : null; } catch (Throwable $e) { $b = $n; }
+    return $b;
+}
+function tcom(string $t): string { $b = base_comun(); return $b === null ? $t : '`' . $b . '`.`' . $t . '`'; }   // tablas de la base común
 
 function foot(): void { echo '</main></body></html>'; }
