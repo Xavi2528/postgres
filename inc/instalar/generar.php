@@ -36,8 +36,12 @@ $tipo = function (string $t, int $n): string {
     return 'VARCHAR(255)';
 };
 $E = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
-$out = "-- Estructura vacía de las tablas del TPV web (generada con inc/instalar/generar.php). La usa install.php.\n\n";
+$base = is_file(__DIR__ . '/base_real.sql') ? (string)file_get_contents(__DIR__ . '/base_real.sql') : '';   // estructura real de una base que funciona
+preg_match_all('/CREATE TABLE (?:IF NOT EXISTS )?`?(\w+)`?/i', $base, $m); $hay = array_flip(array_map('strtolower', $m[1]));
+$out = "-- Estructura vacía de las tablas del TPV web (generada con inc/instalar/generar.php). La usa install.php.\n"
+     . "-- 1) estructura real de la base (base_real.sql); 2) tablas que faltan, sacadas de las plantillas Paradox del tpvwin.\n\n" . $base . "\n";
 foreach ($plant as $tab => $px) {
+    if (isset($hay[$tab])) continue;
     $f = glob($M . $px . '.[dD][bB]')[0] ?? null; if (!$f) { fwrite(STDERR, "falta $px\n"); continue; }
     $s = px_schema(file_get_contents($f));
     $k = $pk[$tab] ?? [];
@@ -51,8 +55,8 @@ foreach ($plant as $tab => $px) {
     else $cols[] = '  KEY `k1` (`' . strtolower($s['campos'][0][0]) . '`)';
     $out .= "CREATE TABLE IF NOT EXISTS `$tab` (\n" . implode(",\n", $cols) . "\n)$E;\n\n";
 }
-// tablas sin plantilla Paradox
-$out .= <<<SQL
+// tablas sin plantilla Paradox (solo las que no estén ya en la base real)
+$fijas = <<<SQL
 CREATE TABLE IF NOT EXISTS `t51emp` (
   `em_cod` INT NOT NULL, `em_nom` VARCHAR(35) NULL, `em_dni` VARCHAR(12) NULL, `em_fac` INT NULL, `em_term` VARCHAR(2) NULL,
   `em_tpv` INT NULL, `em_cta` INT NULL, `em_logo` VARCHAR(80) NULL,
@@ -70,5 +74,6 @@ CREATE TABLE IF NOT EXISTS `tpw_term` (
 )$E;
 
 SQL;
+foreach (preg_split('/;\s*\n/', $fijas) as $s) { $s = trim($s); if ($s === '' || !preg_match('/CREATE TABLE IF NOT EXISTS `(\w+)`/', $s, $t) || isset($hay[$t[1]])) continue; $out .= $s . ";\n\n"; }
 file_put_contents(__DIR__ . '/estructura.sql', $out);
 echo "estructura.sql: " . substr_count($out, 'CREATE TABLE') . " tablas\n";
