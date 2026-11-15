@@ -122,6 +122,10 @@ async function init() {
   $('hdrEmp').textContent = D.nombre; $('hdrAny').textContent = D.anyo;
   const saved = sessionStorage.getItem('tpv_cajero');      // la dependienta se elige al entrar (y al cambiar de turno)
   window.cajero = D.cajeros.find(c => String(c.c) === saved) || null;
+  if (!cajero) {                     // si ya hay dependientas fichadas en Presència no se pregunta: atiende la última que ha entrado
+    const act = D.cajeros.filter(c => c.a).sort((x, y) => (y.f + ' ' + y.h).localeCompare(x.f + ' ' + x.h));
+    if (act.length) { cajero = act[0]; sessionStorage.setItem('tpv_cajero', cajero.c); }
+  }
   $('cajNom').textContent = cajero ? cajero.n : '—';
   if (!cajero) abreCajeros(true);
   refrescaParking();
