@@ -2,9 +2,19 @@
 // Funcions > REGULARITZAR MAGATZEM, como TpvRegul.pas del tpvwin: se teclea lo que hay contado y se toca el artículo.
 // Al ACEPTAR, el stock de cada artículo queda igual a lo contado con un albarán de regularización del día (suma o resta).
 // Un artículo regularizado hoy sale en gris y no se puede volver a regularizar hasta mañana.
+// Con ?m=dev es Funcions > DEVOLUCIONS (el mismo formulario del tpvwin con regul = 'D'): lo que ha sobrado en la tienda.
+// Se puede repetir un artículo y corregir todo el día; al ACEPTAR resta del stock lo devuelto (un artículo del día queda a 0).
 require __DIR__ . '/inc/app.php'; require_login();
 if (!puede(35)) { header('Location: funciones.php?no=35'); exit; }
-head('Regularitzar magatzem', 'funciones.php', true, true);
+$dev = ($_GET['m'] ?? '') === 'dev';
+require_once __DIR__ . '/inc/ajustes.php';
+$sinStock = empty(ajustes()['stock']);
+head($dev ? 'Devolucions' : 'Regularitzar magatzem', 'funciones.php', true, true);
+if ($dev && $sinStock) {   // como el tpvwin: sin Control stock no deja entrar
+    echo '<main class="wide"><div class="card" style="max-width:560px;margin:60px auto;text-align:center;font:700 20px system-ui"><p>⚠️ ACTIVA Control Stock en CONFIGURACIO PROGRAMA</p>'
+       . '<p style="font-weight:400;font-size:16px">Gestió &gt; Configuració Programa &gt; Caixer &gt; Control stock.</p><p><a class="btn" href="funciones.php" style="font-size:18px;padding:8px 20px">Tornar</a></p></div></main>';
+    foot(); exit;
+}
 ?>
 <style>
 body{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#f0f0f0}
@@ -40,10 +50,10 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 @media print{.R,.keys,.disp,.bot,.av{display:none}.pv{display:block}.ls{border:0}}
 .grid5 .bt.anul{background:#6b6b6b !important;border-color:#444}.grid5 .bt.anul img{opacity:.5}
 </style>
-<div class="top" style="color:#1d2fd0"><span>REGULARITZAR MAGATZEM</span><span style="margin-left:auto;margin-right:auto"><?= date('d/m/Y') ?></span></div>
+<div class="top" style="color:#1d2fd0"><span><?= $dev ? 'DEVOLUCIONS' : 'REGULARITZAR MAGATZEM' ?></span><span style="margin-left:auto;margin-right:auto"><?= date('d/m/Y') ?></span></div>
 <div class="pv">
   <div class="L">
-    <div class="ls"><table><thead><tr><th>DESCRIPCIO</th><th>QUANT</th><th title="Lo que se suma o resta al stock">+/−</th></tr></thead><tbody id="lin"></tbody></table></div>
+    <div class="ls"><table><thead><tr><th>DESCRIPCIO</th><th>QUANT</th><?php if (!$dev): ?><th title="Lo que se suma o resta al stock">+/−</th><?php endif; ?></tr></thead><tbody id="lin"></tbody></table></div>
     <div class="av" id="av"></div>
     <div class="disp"><button type="button" id="barra" style="visibility:hidden"></button><div id="buf"></div></div>
     <div class="keys">
@@ -64,19 +74,20 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num = v => v === null || v === undefined || v === '' ? '' : (Number.isInteger(+v) ? String(+v) : (+v).toFixed(2).replace('.', ','));
 const fec = '<?= date('Y-m-d') ?>';   // la fecha del servidor
+const DEV = <?= $dev ? 'true' : 'false' ?>;   // DEVOLUCIONS: se puede repetir y corregir todo; sin columna +/−
 let L = [], sel = 0, buf = '', CSRF = '', P = null, scr = null;
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2800); }
 async function get(a, q = '') { const r = await fetch('api.php?a=' + a + q); return r.json(); }
 async function post(a, d) { const r = await fetch('api.php?a=' + a, {method: 'POST', headers: {'X-CSRF': CSRF, 'Content-Type': 'application/json'}, body: JSON.stringify(d)}); return r.json(); }
 const ya = art => L.some(l => l.art === art && l.ya);
-const puesto = art => L.some(l => l.art === art);          // con cantidad (guardada o no): el botón queda anulado
+const puesto = art => !DEV && L.some(l => l.art === art);          // con cantidad (guardada o no): el botón queda anulado
 function pinta() {
-  $('lin').innerHTML = L.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''} ${l.ya ? 'ok' : ''}"><td>${esc(l.d)}</td><td class="n">${num(l.can)}</td><td class="n">${l.ya ? (l.dif > 0 ? '+' : '') + num(l.dif) : ''}</td></tr>`).join('')
-    + `<tr data-i="${L.length}" class="${sel === L.length ? 'sel' : ''}"><td>&nbsp;</td><td></td><td></td></tr>`;
+  $('lin').innerHTML = L.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''} ${l.ya ? 'ok' : ''}"><td>${esc(l.d)}</td><td class="n">${num(l.can)}</td>${DEV ? '' : `<td class="n">${l.ya ? (l.dif > 0 ? '+' : '') + num(l.dif) : ''}</td>`}</tr>`).join('')
+    + `<tr data-i="${L.length}" class="${sel === L.length ? 'sel' : ''}"><td>&nbsp;</td><td></td>${DEV ? '' : '<td></td>'}</tr>`;
   $('buf').textContent = buf; const r = $('lin').querySelector('tr.sel'); if (r) r.scrollIntoView({block: 'nearest'});
   if (P && scr) pintaGrid();
 }
-async function carga() { const j = await get('regul', '&fec=' + fec); if (j.error) { toast(j.error); return; } L = j.lineas; sel = L.length; buf = ''; pinta(); }
+async function carga() { const j = await get(DEV ? 'dev' : 'regul', '&fec=' + fec); if (j.error) { toast(j.error); return; } L = j.lineas; sel = L.length; buf = ''; pinta(); }
 const cantidad = () => { if (buf === '') return null; const v = parseFloat(buf.replace(',', '.')); return isNaN(v) ? null : v; };
 document.querySelector('.keys').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
@@ -108,6 +119,11 @@ function pintaGrid() {
   $('grid').innerHTML = h;
 }
 function tocaArt(art) {
+  if (DEV) {   // como el tpvwin: sin cantidad tecleada es 1
+    const d = P.arts[art]; if (d === undefined) return;
+    const v = buf === '' ? 1 : cantidad(); if (!v) { toast('Cantidad incorrecta.'); buf = ''; pinta(); return; }
+    L.push({art, d, can: v}); sel = L.length; buf = ''; pinta(); return;
+  }
   if (ya(art)) { toast('Este artículo ya se ha regularizado hoy.'); return; }
   const v = cantidad(); if (v === null) { toast('Primero teclea la cantidad contada.'); return; }
   const d = P.arts[art]; if (d === undefined) return;
@@ -132,6 +148,10 @@ function tocaArt(art) {
 $('bSor').onclick = () => location = 'funciones.php';
 $('bImp').onclick = () => window.print();
 $('bAce').onclick = async () => {
+  if (DEV) {
+    const j = await post('dev_guardar', {fec, lineas: L.map(l => ({art: l.art, can: l.can}))});
+    if (j.error) { toast(j.error); return; } toast(j.n ? j.n + ' línies de devolució guardades.' : 'Devolucions esborrades.'); setTimeout(() => location = 'funciones.php', 1500); return;
+  }
   const nuevas = L.filter(l => !l.ya); if (!nuevas.length) { location = 'funciones.php'; return; }
   const j = await post('regul_guardar', {fec, lineas: nuevas.map(l => ({art: l.art, can: l.can}))});
   if (j.error) { toast(j.error); return; } toast(j.n + ' artícles regularitzats.'); carga();
