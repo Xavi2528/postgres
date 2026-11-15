@@ -64,6 +64,7 @@ function px_tabla(string $plantilla, array $filas, ?string $plantillaPx = null):
     $h = substr($plantilla, 0, $hs);
     $h = substr_replace($h, pack('V', count($regs)), 0x06, 4);                          // nº de registros
     $h = substr_replace($h, pack('vvvv', $nb, $nb, $nb ? 1 : 0, $nb), 0x0A, 8);         // siguiente bloque libre, bloques, primero, último
+    $h = substr_replace($h, pack('v', $nb), 0x3A, 2);                                   // nº de bloques usados: si no cuadra, el BDE da "Corrupt table/index header"
     $px = null;
     if ($nk && $plantillaPx !== null) {
         // Índice primario de un nivel: una entrada por bloque de datos = clave de su primer registro + nº de bloque + nº de registros + 0
@@ -74,6 +75,7 @@ function px_tabla(string $plantilla, array $filas, ?string $plantillaPx = null):
         $ph = substr($plantillaPx, 0, $ps['hs']);
         $ph = substr_replace($ph, pack('V', count($ent)), 0x06, 4);
         $ph = substr_replace($ph, pack('vvvv', $pn, $pn, $pn ? 1 : 0, $pn), 0x0A, 8);
+        $ph = substr_replace($ph, pack('v', $pn), 0x3A, 2);
         $px = $ph . $pd;
     }
     return [$h . $datos, $px];
