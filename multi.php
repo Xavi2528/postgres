@@ -9,7 +9,7 @@ function volver(string $q = '', string $msg = ''): void { if ($msg !== '') $_SES
 
 $err = '';
 if (cfg('driver') !== 'mysql') exit('La multiempresa necesita MariaDB/MySQL (driver mysql en config.php).');
-if (isset($_GET['salir'])) { unset($_SESSION['superadmin']); header('Location: multi.php'); exit; }
+if (isset($_GET['salir'])) { unset($_SESSION['superadmin']); header('Location: tpv.html'); exit; }   // SORTIR: cierra la administración y va a la entrada del TPV
 
 // ---- Entrada del administrador desde fuera del servidor ----
 if (!admin_ok()) {
@@ -117,7 +117,7 @@ $url = fn(string $slug) => (($_SERVER['HTTP_HOST'] ?? '') !== '' ? '//' . $_SERV
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración multiempresa</title>
 <link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>"><style>.chk{display:flex;gap:12px;flex-wrap:wrap}.chk label{flex-direction:row;align-items:center;color:var(--ink);font-size:15px}</style></head><body>
 <header class="top"><strong>ADMINISTRACIÓN MULTIEMPRESA</strong><span class="sp"></span><span class="yr">v<?= h(VERSION) ?></span>
-<?= $emp ? '<a href="multi.php">◂ Empresas</a>' : '' ?><?= !es_local() ? '<a class="salir" href="multi.php?salir=1">🚪 SORTIR</a>' : '' ?></header><main>
+<?= $emp ? '<a href="multi.php">◂ Empresas</a>' : '' ?><a class="salir" href="multi.php?salir=1">🚪 SORTIR</a></header><main>
 <?php if ($msg) echo '<p class="okmsg"><b>' . h($msg) . '</b></p>'; if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>';
 if (!es_multi()) echo '<div class="card"><b>La multiempresa aún no está activada.</b> Puedes preparar aquí la base central, las empresas y los usuarios sin que cambie nada. Cuando esté todo listo, pon <code>\'multi\' => true</code> en config.local.php y se entrará por la dirección de cada empresa.</div>';
 
