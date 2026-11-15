@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.36 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.37 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -122,7 +122,7 @@ function json_out($data, int $code = 200): void {
 }
 /** Los 38 permisos de T50CLAC, en el orden de la cadena S/N de T13TRA.G_ACC */
 const PERMISOS = ['FUNCIONES - CONFIGURACION PROGRAMA','FUNCIONES - CONFIGURACION TIQUET','FUNCIONES - REPARAR','FUNCIONES - COPIA SEGURIDAD','FUNCIONES - RECIBIR DATOS','FUNCIONES - CERRAR CAJA','GESTION - GRUPOS/ TIPOS DE IVA','GESTION - ARTICULOS','GESTION - LISTADO DE ARTICULOS','GESTION - CONFIGURACION PANTALLA','GESTION - TRABAJADORES','FUNCIONES - MODIFICAR CLIENTES','GESTION - RESTAURAR COPIA','GESTION - TIPOS MOVIMIENTOS','GESTION - TEXTOS','GESTION - CAMBIO AÑO','GESTION - CAJA PARCIAL','GESTION - INFORMES VENTAS','INFORMES VENTAS - INFORME Z','INFORMES VENTAS - INFORME ARTICULOS','INFORMES VENTAS - INFORME MOVIMIENTOS','INFORMES VENTAS - IMPRIMIR TIQUETS','INFORMES VENTAS - INFORME CAJEROS','INFORMES VENTAS - INFORME HORARIO','GESTION -MESAS','INFORMES VENTAS - INFORME CAJA','GESTION - UTILIDADES','INFORMES VENTAS - INFORME STOCK','FUNCIONES -DIRECCION INTERNET','CREDITO / PEDIDO HORNO - BORRAR LINEAS','FUNCIONES - MODIFICAR ARTICULOS','FUNCIONES - ENVIAR DATOS A LA CENTRAL','FUNCIONES - PREVISION HORNO','FUNCIONES - VALORACION HOJA','FUNCIONES - ALBARAN ALMACEN','INFORMES VENTAS - INFORME TESORERIA','FUNCIONES - GESTION','FUNCIONES - MANUAL'];
-const PERM_PAGINA = ['articulos.php' => [8, 9], 'clientes.php' => 12, 'ventas.php' => 18, 'index.php' => 18, 'cierres.php' => 19, 'cerrar.php' => 6, 'presencia.php' => 24, 'trabajadores.php' => 11, 'utilidades.php' => 27, 'central.php' => [32, 29], 'gestion.php' => 37, 'rebre.php' => 5, 'gestio.php' => 1, 'internet.php' => [1, 29], 'enviardades.php' => [1, 32], 'previsio.php' => [33, 34], 'regul.php' => 35];
+const PERM_PAGINA = ['articulos.php' => [8, 9], 'clientes.php' => 12, 'ventas.php' => 18, 'index.php' => 18, 'cierres.php' => 19, 'cerrar.php' => 6, 'presencia.php' => 24, 'trabajadores.php' => 11, 'utilidades.php' => 27, 'central.php' => [32, 29], 'gestion.php' => 37, 'rebre.php' => 5, 'gestio.php' => 1, 'internet.php' => [1, 29], 'enviardades.php' => [1, 32], 'previsio.php' => [33, 34], 'regul.php' => 35, 'terminals.php' => 1, 'torn.php' => 17];
 /** ¿La dependienta que entró en Funciones tiene el permiso nº $i (1..38)? La llave maestra lo da todo. */
 function puede(int $i): bool { $p = (string)($_SESSION['perm'] ?? ''); return ($p[$i - 1] ?? 'N') === 'S'; }
 
@@ -192,3 +192,4 @@ function base_comun(): ?string {
 function tcom(string $t): string { $b = base_comun(); return $b === null ? $t : '`' . $b . '`.`' . $t . '`'; }   // tablas de la base común
 
 function foot(): void { echo '</main></body></html>'; }
+require_once __DIR__ . '/terminal.php';   // terminals, calaix i Z obert de cada calaix

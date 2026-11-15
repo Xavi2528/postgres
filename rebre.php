@@ -2,6 +2,7 @@
 // Funcions > REBRE DADES: como "Rebre dades de la central" del tpvwin. Recoge del FTP los .MMM que manda la central,
 // enseña qué trae cada uno (lo que no trae sale en gris), se marca o desmarca y con ACEPTAR se pone en la base.
 require __DIR__ . '/inc/app.php'; require_login();
+if (!term_es_mare()) { head('Dades central', 'funciones.php'); echo '<p class="err" style="font-size:22px"><b>' . h(term_txt()) . '</b><br>Les dades amb la central s\'envien i es reben des del terminal mare.</p>'; foot(); exit; }
 require_once __DIR__ . '/inc/recibir.php';
 
 $msg = ''; $err = ''; $res = [];

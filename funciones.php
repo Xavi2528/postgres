@@ -18,12 +18,19 @@ $quien = q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)($_SESSION['func_c
 $tiles = [
     ['GESTIO', '🛠️', 'gestion.php', 37], ['COPIA SEGURETAT', '💾', null, 4], ['REBRE DADES', '⬇️', 'rebre.php', 5], ['ENVIAR DADES CENTRAL', '⬆️', 'central.php', 32],
     ['PREVISIO FORN', '🧺', 'previsio.php', 33], ['VALORACIO FULLA', '📄', 'previsio.php?m=val', 34], ['ALBARA MAGATZEM', '🚚', null, 35], ['REGULARITZAR MAGATZEM', '📋', 'regul.php', 35],
-    ['RESUM FACTURES SIMPLIFICADES', '👥', 'ventas.php', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 'clientes.php', 12], ['CANVI Torn/Calaix', '🗄️', null, 17], ['TANCAR CAIXA', '💰', 'cerrar.php', 6],
+    ['RESUM FACTURES SIMPLIFICADES', '👥', 'ventas.php', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 'clientes.php', 12], ['CANVI Torn/Calaix', '🗄️', 'torn.php', 17], ['TANCAR CAIXA', '💰', 'cerrar.php', 6],
     ['TIQUETS ANTERIORS', '🎫', 'cierres.php', 22], ['MISSATGE CENTRAL', '💬', null, 0], ['TASQUES CENTRAL', '📅', null, 0], ['DEVOLUCIONS', '🛒', 'regul.php?m=dev', 35],
-    ['TANCAR Torn/Calaix', '🧰', 'parcial.php', 17], ['CREAR MISSATGE', '✏️', null, 0], ['REPARAR', '🔧', null, 3], ['MODIFICAR ARTICLES', '🧮', 'articulos.php', 31],
+    ['TANCAR Torn/Calaix', '🧰', 'torn.php?m=tancar', 17], ['CREAR MISSATGE', '✏️', null, 0], ['REPARAR', '🔧', null, 3], ['MODIFICAR ARTICLES', '🧮', 'articulos.php', 31],
     ['ETIQUETA/MODIFICAR', '🏷️', null, 0], ['E-MAIL', '✉️', null, 0], ['OBRADOR<br>FACWIN', '', null, 0], ['RESUM VENDES', '📊', 'index.php', 18],
     ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], null, 'SORTIR',
 ];
+// Terminals (tpvwin TpvFun.FormActivate): si no és el terminal mare no rep ni envia; amb "1 Z" tampoc tanca caixa ni canvia torn/calaix
+foreach ($tiles as &$tl) {
+    if (!is_array($tl)) continue;
+    if (!term_es_mare() && in_array($tl[2], ['rebre.php', 'central.php'], true)) { $tl[2] = null; $tl[4] = 'Només des del terminal mare'; }
+    if (!term_pot_tancar() && in_array($tl[2], ['cerrar.php', 'torn.php', 'torn.php?m=tancar'], true)) { $tl[2] = null; $tl[4] = 'Aquest terminal fa servir el Z del terminal mare'; }
+}
+unset($tl);
 ?>
 <?= MENU_CSS ?>
 <?php // Sin línea de arriba: la llave maestra sale en una ventana al tocar un botón sin permiso (o si hay un aviso)
@@ -35,4 +42,5 @@ $verClau = $msg !== '' || isset($_GET['clau']); ?>
   <p><button style="font-size:18px;padding:8px 20px">Aceptar</button> <a class="btn sec" href="funciones.php" style="font-size:18px;padding:8px 20px">Cancel·lar</a></p></form></div>
 <style>.clau{display:none;position:fixed;inset:0;background:#0007;align-items:center;justify-content:center;z-index:5}.clau form{background:#fff;padding:20px 30px;border-radius:8px;text-align:center;max-width:420px}.clau h2{margin:0 0 8px}</style>
 <?php menu_tiles($tiles, 'funciones.php?fin=1'); ?>
+<p style="text-align:center;color:#555;margin:6px 0"><?= h(term_txt()) ?><?= term_es_mare() ? ' · terminal mare' : '' ?></p>
 <?php foot();
