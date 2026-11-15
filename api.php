@@ -422,7 +422,7 @@ if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guarda
                 $conf[] = [$r['tpv_tip'], (string)$r['tpv_cai'], (int)$r['tpv_nump'], (int)$r['tpv_pos'], $r['tpv_art'] === null ? null : (int)$r['tpv_art'], (string)($r['tpv_pan'] ?? ''),
                            (string)($r['tpv_des'] ?? ''), (string)($r['tpv_des1'] ?? ''), (string)($r['tpv_des2'] ?? ''), (string)($r['tpv_bmp'] ?? ''), (string)($r['tpv_col'] ?? ''), (int)$r['tpv_bold'], $r['tpv_flat'] === null ? null : (int)$r['tpv_flat']];
             $arts = []; foreach (q('SELECT art_cod, art_des FROM t11art') as $r) $arts[(int)$r['art_cod']] = (string)$r['art_des'];
-            json_out(['imgs' => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0, 'grupos' => q('SELECT g_cod c, g_des d, g_bmp b FROM t33pan ORDER BY g_pos, g_cod'), 'conf' => $conf, 'arts' => (object)$arts, 'csrf' => csrf()]);
+            json_out(['imgs' => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0, 'grupos' => q('SELECT g_cod c, g_des d, g_bmp b FROM t33pan ORDER BY g_pos, g_cod'), 'conf' => $conf, 'arts' => (object)$arts, 'eq' => (object)art_equiv_mapa(), 'csrf' => csrf()]);
         }
         if ($a === 'prev') json_out(prev_cargar($fec, $via));
         if ($a === 'prev_guardar') { if (!puede(33)) json_out(['error' => 'Sin permiso.'], 403); prev_guardar($fec, $via, (array)($in['lineas'] ?? [])); json_out(['ok' => true]); }
