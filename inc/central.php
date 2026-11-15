@@ -168,6 +168,13 @@ function central_importar_trabajadores(int $tiendaId): array {
     return [$creados, $enlazados, $sinClave];
 }
 
+/** Nombre de la base de una tienda nueva: tpv_<empresa>_<código> (p. ej. tpv_cangirabent_60). Lo pone siempre el programa. */
+function central_nombre_base_tienda(string $slug, int $codigo): string {
+    $b = substr('tpv_' . str_replace('-', '_', $slug), 0, 50) . '_' . $codigo;
+    if (!slug_ok($slug) || $codigo <= 0 || !nombre_base_ok($b)) throw new RuntimeException('No se puede formar el nombre de la base.');
+    return $b;
+}
+
 /** Separa un .sql en sentencias (sin comentarios de línea ni ';' dentro de comillas). Igual que en install.php. */
 function central_sql_sentencias(string $sql): array {
     $out = []; $cur = ''; $q = null; $n = strlen($sql);

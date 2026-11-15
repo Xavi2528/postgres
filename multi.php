@@ -64,7 +64,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($a === 'tienda') {
             $nueva = ($_POST['modo'] ?? 'nueva') === 'nueva';
-            $b = trim((string)($nueva ? ($_POST['db_nueva'] ?? '') : ($_POST['db'] ?? ''))); $cod = (int)$_POST['codigo']; $nom = trim((string)$_POST['nombre']);
+            $cod = (int)$_POST['codigo']; $nom = trim((string)$_POST['nombre']);
+            $slugE = (string)(qc1('SELECT slug FROM empresas WHERE id = ?', [$eid])['slug'] ?? '');
+            $b = $nueva ? central_nombre_base_tienda($slugE, $cod) : trim((string)($_POST['db'] ?? ''));   // la base nueva la nombra el programa
             if ($cod <= 0 || $nom === '') throw new RuntimeException('Falta el código o el nombre de la tienda.');
             if (!qc1('SELECT 1 x FROM empresas WHERE id = ?', [$eid])) throw new RuntimeException('Empresa no encontrada.');
             if (qc1('SELECT 1 x FROM tiendas WHERE empresa_id = ? AND codigo = ?', [$eid, $cod])) throw new RuntimeException('Esta empresa ya tiene una tienda con el código ' . $cod . '.');
@@ -174,16 +176,16 @@ if (!$hay): ?>
 <label>Código de tienda<input name="codigo" type="number" min="1" required oninput="nomBase()"></label><label>Nombre (el pueblo, p. ej.)<input name="nombre" required maxlength="35"></label>
 <div class="chk" style="grid-column:1/-1"><label><input type="radio" name="modo" value="nueva" checked onchange="verModo()"> Crear una base nueva (tienda nueva, vacía)</label>
 <label><input type="radio" name="modo" value="existente" onchange="verModo()"<?= $libres ? '' : ' disabled' ?>> Usar una base que ya existe<?= $libres ? '' : ' (no hay ninguna libre)' ?></label></div>
-<label class="mnueva">Nombre de la base nueva<input name="db_nueva" pattern="[A-Za-z0-9_]{1,64}" maxlength="64" oninput="this.dataset.t=1" data-slug="<?= h(str_replace('-', '_', $emp['slug'])) ?>"></label>
+<p class="mnueva mut" style="grid-column:1/-1;margin:0">La base se llamará <b id="nbase"></b> (la nombra el programa).</p>
 <label class="mnueva">Contraseña del encargado (código 1)<input name="clave_enc" type="password" minlength="4" maxlength="10" autocomplete="new-password"></label>
 <label class="mexist" style="display:none">Base que ya existe<select name="db"><?php foreach ($libres as $b) echo '<option>' . h($b) . '</option>'; ?></select></label>
 <div><button>Añadir tienda</button></div></form>
 <script>
-function nomBase() { const f = document.getElementById('ftienda'), d = f.db_nueva; if (!d.dataset.t) d.value = 'tpv_' + d.dataset.slug + '_' + (f.codigo.value || ''); }
+function nomBase() { const c = document.getElementById('ftienda').codigo.value; document.getElementById('nbase').textContent = <?= json_encode('tpv_' . str_replace('-', '_', $emp['slug']) . '_') ?> + (c || '…'); }
 function verModo() { const n = document.getElementById('ftienda').modo.value === 'nueva';
   document.querySelectorAll('#ftienda .mnueva').forEach(e => e.style.display = n ? '' : 'none');
   document.querySelectorAll('#ftienda .mexist').forEach(e => e.style.display = n ? 'none' : '');
-  document.getElementById('ftienda').db_nueva.required = n; document.getElementById('ftienda').clave_enc.required = n; }
+  document.getElementById('ftienda').clave_enc.required = n; }
 nomBase(); verModo();
 </script></div>
 
