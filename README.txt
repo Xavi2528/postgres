@@ -1,5 +1,7 @@
 TPV WEB (PHP + MariaDB)
 =======================
+SERVIDOR NUEVO: abre http://SERVIDOR/tpvweb/install.php y sigue INSTALAR.txt (crea la base tpvweb vacía y config.local.php).
+
 Requisitos: hosting o servidor con PHP 8.1 o superior (extension pdo_mysql) y MariaDB/MySQL.
 
 1. Importa en MariaDB los dos archivos SQL que te di: tpvwin_comun.sql y tpv2019.sql

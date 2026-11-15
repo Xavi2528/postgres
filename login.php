@@ -19,6 +19,7 @@ vista:
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entrar</title><link rel="stylesheet" href="assets/style.css"><?= APP_HEAD ?></head><body class="login">
 <form method="post" class="card"><h1><?= h(cfg('nombre')) ?></h1>
-<?php if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
+<?php if ($err) echo '<p class="err">' . h($err) . '</p>';
+if (!is_file(__DIR__ . '/config.local.php') && !is_file(__DIR__ . '/data/instalado.lock') && is_file(__DIR__ . '/install.php')) echo '<p class="err">Este TPV aún no está instalado: <a href="install.php">INSTALAR</a></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <label>Clave<input type="password" name="clave" autofocus></label><button>Entrar</button><p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0">Versión <?= h(VERSION) ?></p></form></body></html>
