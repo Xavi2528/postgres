@@ -119,6 +119,7 @@ function pintaGrid() {
   $('grid').innerHTML = h;
 }
 function tocaArt(art) {
+  art = (P.eq && P.eq[art]) || art;   // Equiv. Stock: la línea va al artículo que lleva el stock
   if (DEV) {   // como el tpvwin: sin cantidad tecleada es 1
     const d = P.arts[art]; if (d === undefined) return;
     const v = buf === '' ? 1 : cantidad(); if (!v) { toast('Cantidad incorrecta.'); buf = ''; pinta(); return; }

@@ -1,7 +1,7 @@
 :root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mut:#777;--ac:#8a5a1f;--ac2:#f1e3cf;--line:#e2dccf;--ok:#2e7d32;--bad:#b3261e}
 *{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
 a{color:var(--ac)}header.top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--ac);color:#fff;padding:8px 14px}
-header.top a{color:#fff;text-decoration:none;padding:4px 8px;border-radius:6px}header.top a.on,header.top a:hover{background:rgba(255,255,255,.22)}
+header.top a{color:#fff;text-decoration:none;padding:4px 8px;border-radius:6px}header.top a.on,header.top a:hover{background:rgba(255,255,255,.22)}header.top strong{font-size:20px}header.top a.salir{font-weight:700;font-size:17px;padding:8px 16px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.5)}
 header.top nav{display:flex;gap:2px;flex-wrap:wrap}.sp{flex:1}main{max-width:1100px;margin:14px auto;padding:0 12px}
 h1{font-size:22px;margin:6px 0 12px}h2{font-size:17px;margin:18px 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
@@ -85,3 +85,5 @@ main.wide{max-width:none;margin:4px 6px;padding:0}
 .fx small{margin-left:4px;font-weight:700;color:#b00020}
 /* teclado numérico del código (Presència) */
 .pin-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0;user-select:none;-webkit-user-select:none}.pin-k button{font-size:30px;min-height:68px;border-radius:10px}.pin-k .sec{font-size:20px}.pin-k .okk{font-size:20px;background:var(--ok)}
+
+.modal .box{position:relative}.modal .box .sortir{display:flex;justify-content:flex-end;margin:-6px -6px 6px 0}.modal .box .sortir button{font-weight:700;font-size:17px;padding:8px 16px;background:linear-gradient(#fff,#e6e6e6);color:#222;border:1px solid #999;border-radius:6px;cursor:pointer}

@@ -26,6 +26,32 @@ function magatzem_tablas(): void {
     }
 }
 
+/** EQUIV. STOCK (Gestió > Caixer): un artículo con "Codi Equiv. Stock" (T11ART.ART_CODP) que apunta a otro artículo
+ *  mueve el stock de ese otro (se vende de otra forma pero en fabricación es lo mismo). Devuelve [código, descripción] del
+ *  artículo que lleva el stock; sin la opción, sin código o si el código no existe, el propio artículo. */
+function art_equiv(int $art): array {
+    static $map = null;
+    if ($map === null) {
+        $map = [];
+        require_once __DIR__ . '/ajustes.php';
+        if (!empty(ajustes()['equiv_stock'])) {
+            try {
+                foreach (q('SELECT a.art_cod, p.art_cod p, p.art_des d FROM t11art a JOIN t11art p ON p.art_cod = a.art_codp WHERE a.art_codp IS NOT NULL AND a.art_codp <> 0 AND a.art_codp <> a.art_cod') as $r)
+                    $map[(int)$r['art_cod']] = [(int)$r['p'], (string)$r['d']];
+            } catch (Throwable $e) { error_log('tpvweb art_equiv: ' . $e->getMessage()); }
+        }
+    }
+    return $map[$art] ?? [$art, null];
+}
+
+/** Lista artículo => artículo que lleva su stock (para que la pantalla ya ponga la línea en el bueno). */
+function art_equiv_mapa(): array {
+    $o = [];
+    try { foreach (q('SELECT art_cod FROM t11art WHERE art_codp IS NOT NULL AND art_codp <> 0 AND art_codp <> art_cod') as $r) { [$p] = art_equiv((int)$r['art_cod']); if ($p !== (int)$r['art_cod']) $o[(int)$r['art_cod']] = $p; } }
+    catch (Throwable $e) {}
+    return $o;
+}
+
 /** Suma (o resta) al stock de un artículo; si no está en el magatzem, lo da de alta. */
 function stock_mov(int $art, string $des, float $delta): void {
     $T = tcom('t80alm');
@@ -41,8 +67,12 @@ function stock_venta(array $lineas): void {
         if (empty(ajustes()['stock'])) return;
         magatzem_tablas();
         foreach ($lineas as [$art, $can]) {
-            if (!in_array(strtoupper(trim((string)($art['art_st'] ?? ''))), ['1', 'S', 'T', 'TRUE'], true) || !(float)$can) continue;
-            stock_mov((int)$art['art_cod'], (string)$art['art_des'], -(float)$can);
+            if (!(float)$can) continue;
+            [$cod, $des] = art_equiv((int)$art['art_cod']);       // Equiv. Stock: el stock lo lleva otro artículo
+            $st = es_si($art['art_st'] ?? '');
+            if (!$st && $des !== null) { $p = q1('SELECT art_st FROM t11art WHERE art_cod = ?', [$cod]); $st = $p && es_si($p['art_st']); }
+            if (!$st) continue;
+            stock_mov($cod, $des ?? (string)$art['art_des'], -(float)$can);
         }
     } catch (Throwable $e) { error_log('tpvweb stock_venta: ' . $e->getMessage()); }
 }
@@ -115,7 +145,7 @@ function val_guardar(string $fec, string $via, array $lineas): int {
             $n = (int)($x['num'] ?? 0); if (!isset($por[$n]) || !empty($por[$n]['lin_alb'])) continue;   // lo que ya está en el magatzem no se toca
             $ser = (float)($x['ser'] ?? 0); $marca = !empty($x['alb']);
             ex('UPDATE t72ped SET lin_ser = ?, lin_alb = ? WHERE lin_fec = ? AND lin_via = ? AND lin_num = ?', [$ser, $marca ? 1 : 0, $fec, $via, $n]);
-            if ($marca) { stock_mov((int)$por[$n]['lin_art'], (string)$por[$n]['lin_des'], $ser); $pas++; }
+            if ($marca) { [$cod, $des] = art_equiv((int)$por[$n]['lin_art']); stock_mov($cod, $des ?? (string)$por[$n]['lin_des'], $ser); $pas++; }
         }
         $pdo->commit();
     } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
@@ -143,7 +173,7 @@ function regul_guardar(string $fec, array $lineas): int {
             ex("INSERT INTO t73alb (tpv_doc, tpv_fec, tpv_ser, tpv_reg, tpv_ref) VALUES (?, ?, 1, 'S', ?)", [$doc, $fec, 'REGULARITZACIO - MAGATZEM']);
         }
         foreach ($lineas as $x) {
-            $art = (int)($x['art'] ?? 0); if (!$art || isset($ya[$art]) || !isset($x['can']) || $x['can'] === '') continue;
+            $art = art_equiv((int)($x['art'] ?? 0))[0]; if (!$art || isset($ya[$art]) || !isset($x['can']) || $x['can'] === '') continue;
             $a = q1('SELECT art_des FROM t11art WHERE art_cod = ?', [$art]); if (!$a) continue;
             $cont = (float)$x['can']; $des = mb_substr((string)$a['art_des'], 0, 27);
             $pre = stock_de($art) ?? 0.0; $dif = $cont - $pre;
@@ -198,7 +228,7 @@ function dev_guardar(string $fec, array $lineas): int {
             ex("INSERT INTO t73alb (tpv_doc, tpv_cli, tpv_fec, tpv_ser, tpv_reg, tpv_ref) VALUES (?, -1, ?, 1, 'D', ?)", [$doc, $fec, 'REGULARITZAR - QUADRAMENT']);
         }
         foreach ($lineas as $x) {
-            $art = (int)($x['art'] ?? 0); $can = round((float)($x['can'] ?? 0), 3);
+            $art = art_equiv((int)($x['art'] ?? 0))[0]; $can = round((float)($x['can'] ?? 0), 3);   // como el tpvwin: la línea va al artículo de Equiv. Stock
             if (!$art || !$can || abs($can) > 9999) continue;
             $a = q1('SELECT art_des' . ($dia ? ', art_dia' : '') . ' FROM t11art WHERE art_cod = ?', [$art]); if (!$a) continue;
             $des = mb_substr((string)$a['art_des'], 0, 27);

@@ -3,6 +3,7 @@
 require __DIR__ . '/inc/app.php'; require_login();
 require_once __DIR__ . '/inc/menu.php';
 if (isset($_GET['setyear2'])) { $y = (int)$_GET['setyear2']; if (in_array($y, cfg('years'), true)) { $_SESSION['year'] = $y; header('Location: gestion.php?ok=any'); exit; } }
+$_SESSION['menu'] = 'gestion.php';
 head('Gestió', 'funciones.php', true, true);
 
 $tiles = [
@@ -21,6 +22,6 @@ menu_tiles($tiles, 'funciones.php');
 // CANVI D'ANY: elegir el año de trabajo
 echo '<div id="any" class="anyd"><div><h2>Canvi d\'any</h2><p>';
 foreach (cfg('years') as $y) echo '<a class="btn' . ($y === year() ? '' : ' sec') . '" style="font-size:22px;padding:10px 24px;margin:4px" href="gestion.php?setyear2=' . $y . '">' . $y . '</a>';
-echo '</p><a class="btn sec" href="#">Tancar</a></div></div>';
+echo '</p><a class="btn sec" href="#">🚪 SORTIR</a></div></div>';
 echo '<style>.anyd{display:none;position:fixed;inset:0;background:#0006;align-items:center;justify-content:center}.anyd:target{display:flex}.anyd>div{background:#fff;padding:20px 30px;border-radius:8px;text-align:center}</style>';
 foot();

@@ -48,24 +48,24 @@ head('Caja', 'caja.php', true);
   </section>
 </div>
 
-<div class="modal" id="mCaj"><div class="box"><h2 id="cajTit">¿Quién atiende?</h2><div id="cajList"></div><p id="cajCerrar"><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
-<div class="modal" id="mPres"><div class="box"><h2>Presència</h2><p>Toca tu nombre para fichar la <b>entrada</b> o la <b>salida</b>.</p><div id="presList"></div><p id="presMsg" style="font-weight:bold"></p><p><button class="sec" type="button" id="presCerrar">Cerrar</button></p></div></div>
-<div class="modal" id="mMov"><div class="box"><h2>Moviments de caixa</h2><p>En caja: <b id="movCaja">—</b></p>
+<div class="modal" id="mCaj"><div class="box"><div class="sortir" id="cajCerrar"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="cajTit">¿Quién atiende?</h2><div id="cajList"></div></div></div>
+<div class="modal" id="mPres"><div class="box"><div class="sortir"><button type="button" id="presCerrar">🚪 SORTIR</button></div><h2>Presència</h2><p>Toca tu nombre para fichar la <b>entrada</b> o la <b>salida</b>.</p><div id="presList"></div><p id="presMsg" style="font-weight:bold"></p></div></div>
+<div class="modal" id="mMov"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Moviments de caixa</h2><p>En caja: <b id="movCaja">—</b></p>
   <div id="movTipos"></div>
   <div id="movForm" style="display:none"><p><b id="movTipTxt"></b></p><label>Importe (€)<input id="movImp" inputmode="decimal" style="width:100%;font-size:24px"></label><label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label><p id="movErr" class="err"></p><p><button type="button" id="movOk">Aceptar</button> <button class="sec" type="button" id="movAtras">Atrás</button></p></div>
-  <h3>Movimientos de este Z</h3><div id="movLista" style="font-size:14px"></div><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
-<div class="modal" id="mPark"><div class="box"><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
-<div class="modal" id="mCre"><div class="box" style="width:min(560px,96vw)"><h2>Crèdit · cobrar fiado</h2>
+  <h3>Movimientos de este Z</h3><div id="movLista" style="font-size:14px"></div></div></div>
+<div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
+<div class="modal" id="mCre"><div class="box" style="width:min(560px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Crèdit · cobrar fiado</h2>
   <div id="creV1"><input id="creQ" placeholder="Buscar cliente…" style="width:100%;font-size:18px"><div id="creClis" style="margin-top:8px"></div></div>
   <div id="creV2" style="display:none"><p><button class="sec" type="button" id="creAtras">◂ Clientes</button> <b id="creNom"></b></p>
     <div id="creItems" style="max-height:40vh;overflow:auto"></div>
     <p>Seleccionado: <b id="creSel">0,00</b> € &nbsp; Importe a cobrar: <input id="creImp" inputmode="decimal" style="width:110px;font-size:20px;text-align:right"> €</p>
     <p id="creTipos"></p></div>
-  <p id="creErr" class="err"></p><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
+  <p id="creErr" class="err"></p></div></div>
 <div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Código de <b id="funQui"></b>:</p><input id="funIn" type="password" inputmode="none" autocomplete="off" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
-<div class="modal" id="mTar"><div class="box"><h2>Tarifa</h2><div id="tarList"></div><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
-<div class="modal" id="mCli"><div class="box"><h2>Cliente</h2><input id="cliQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="cliRes"></div><p><button class="sec" type="button" id="cliNo">Sin cliente</button> <button class="sec" type="button" data-close>Cerrar</button></p></div></div>
-<div class="modal" id="mBus"><div class="box"><h2>Buscar artículo</h2><input id="busQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="busRes"></div><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
+<div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
+<div class="modal" id="mCli"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2><input id="cliQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="cliRes"></div><p><button class="sec" type="button" id="cliNo">Sin cliente</button></p></div></div>
+<div class="modal" id="mBus"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Buscar artículo</h2><input id="busQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="busRes"></div></div></div>
 <div class="modal" id="mNum"><div class="box"><h2 id="numTit"></h2><input id="numIn" inputmode="decimal" style="width:100%;font-size:26px"><p id="numErr" class="err"></p><p><button type="button" id="numOk">Aceptar</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mPay"><div class="box"><h2>Cobrar <span id="payTot"></span></h2>
   <label>Efectivo entregado<input id="efe" inputmode="decimal" style="width:100%;font-size:24px"></label>
@@ -73,11 +73,11 @@ head('Caja', 'caja.php', true);
   <button id="payEfe" type="button" style="width:100%;font-size:18px;padding:12px">Cobrar en efectivo</button>
   <h2>Otras formas</h2><div class="pay" id="payOtros"></div><p id="payErr" class="err"></p><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mOk"><div class="box"><h2>Ticket guardado</h2><div id="okTxt" style="font-size:24px;margin:8px 0"></div><p><a id="okPrint" class="btn sec" target="_blank">Imprimir ticket</a> <button id="okNew" type="button">Nuevo ticket</button></p></div></div>
-<div class="modal" id="mInfo"><div class="box"><h2 id="infTit"></h2><div id="infTxt" style="font-size:18px;line-height:1.4"></div><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
+<div class="modal" id="mInfo"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="infTit"></h2><div id="infTxt" style="font-size:18px;line-height:1.4"></div></div></div>
 <div class="modal" id="mParc"><div class="box" style="width:min(560px,96vw)"><h2>Cobro parcial</h2><p>Marca lo que se cobra ahora. Lo demás queda <b>aparcado</b> para cobrarlo después.</p>
   <div id="parcList" style="max-height:48vh;overflow:auto"></div><p>A cobrar ahora: <b id="parcTot">0,00</b> €</p><p id="parcErr" class="err"></p>
   <p><button type="button" id="parcOk">Cobrar lo marcado</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
-<div class="modal" id="mEnc"><div class="box" style="width:min(640px,96vw)"><h2>Encàrrecs</h2>
+<div class="modal" id="mEnc"><div class="box" style="width:min(640px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Encàrrecs</h2>
   <div id="encV1"><p><button type="button" id="encNou">➕ Nuevo encargo con este ticket</button> <label style="margin-left:8px"><input type="checkbox" id="encTodos"> ver también los antiguos</label></p>
     <div id="encLista" style="max-height:48vh;overflow:auto"></div></div>
   <div id="encV2" style="display:none"><p><b>Nuevo encargo</b> · total <b id="encTot"></b> €</p>
@@ -87,7 +87,7 @@ head('Caja', 'caja.php', true);
     <label>Entregado a cuenta (€)<input id="encAcu" inputmode="decimal" placeholder="0" style="width:100%;font-size:18px"></label>
     <label>Observaciones (texto de la tarta, alérgenos…)<input id="encObs" maxlength="120" style="width:100%;font-size:18px"></label>
     <p><button type="button" id="encOk">Guardar encargo</button> <button class="sec" type="button" id="encAtras">Atrás</button></p></div>
-  <p id="encErr" class="err"></p><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
+  <p id="encErr" class="err"></p></div></div>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
 <div class="toast" id="toast"></div>
 
