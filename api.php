@@ -408,7 +408,7 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     json_out(['ok' => true]);
 }
 // ---------- PREVISIO FORN / VALORACIO FULLA / REGULARITZAR MAGATZEM ----------
-if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guardar', 'regul', 'regul_guardar'], true)) {
+if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guardar', 'regul', 'regul_guardar', 'dev', 'dev_guardar'], true)) {
     require_once __DIR__ . '/inc/magatzem.php';
     try { magatzem_tablas(); } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 500); }
     if (empty($_SESSION['func']) || !(puede(33) || puede(34) || puede(35))) json_out(['error' => 'Sin permiso.'], 403);
@@ -428,6 +428,8 @@ if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guarda
         if ($a === 'prev_guardar') { if (!puede(33)) json_out(['error' => 'Sin permiso.'], 403); prev_guardar($fec, $via, (array)($in['lineas'] ?? [])); json_out(['ok' => true]); }
         if ($a === 'prev_copiar') { if (!puede(33)) json_out(['error' => 'Sin permiso.'], 403); $de = (string)($in['de'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $de)) json_out(['error' => 'Fecha no válida.'], 400); json_out(['ok' => true, 'n' => prev_copiar($fec, $de)]); }
         if ($a === 'val_guardar') { if (!puede(34)) json_out(['error' => 'Sin permiso.'], 403); json_out(['ok' => true, 'n' => val_guardar($fec, $via, (array)($in['lineas'] ?? []))]); }
+        if ($a === 'dev') json_out(['lineas' => dev_cargar($fec)]);
+        if ($a === 'dev_guardar') { if (!puede(35)) json_out(['error' => 'Sin permiso.'], 403); json_out(['ok' => true, 'n' => dev_guardar($fec, (array)($in['lineas'] ?? []))]); }
         if ($a === 'regul') json_out(['lineas' => regul_cargar($fec)]);
         if ($a === 'regul_guardar') { if (!puede(35)) json_out(['error' => 'Sin permiso.'], 403); json_out(['ok' => true, 'n' => regul_guardar($fec, (array)($in['lineas'] ?? []))]); }
     } catch (PDOException $e) { error_log('tpvweb magatzem: ' . $e->getMessage()); json_out(['error' => 'Error de la base de datos (¿existen T72PED, T73ALB, T80ALM?).'], 500); }

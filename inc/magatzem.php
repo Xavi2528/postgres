@@ -157,3 +157,63 @@ function regul_guardar(string $fec, array $lineas): int {
     } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
     return $n;
 }
+
+/** ¿Tiene T11ART la columna ART_DIA (artículo del día: lo que sobra no queda en stock)? */
+function art_dia_hay(): bool {
+    static $hay = null; if ($hay !== null) return $hay;
+    try { db()->query('SELECT art_dia FROM t11art LIMIT 1'); $hay = true; } catch (Throwable $e) { $hay = false; }
+    return $hay;
+}
+
+function es_si($v): bool { return in_array(strtoupper(trim((string)$v)), ['1', 'S', 'T', 'TRUE'], true); }
+
+/** DEVOLUCIONS: el albarán de devoluciones del día (TPV_REG = 'D', TPV_CLI = -1), como TpvRegul.pas con regul = 'D'. */
+function dev_cargar(string $fec): array {
+    $c = q1("SELECT tpv_doc FROM t73alb WHERE tpv_fec = ? AND tpv_reg = 'D' ORDER BY tpv_doc LIMIT 1", [$fec]);
+    if (!$c) return [];
+    return array_map(fn($r) => ['art' => (int)$r['tpv_art'], 'd' => (string)$r['tpv_des'], 'can' => (float)$r['tpv_can1']],
+        q('SELECT tpv_art, tpv_des, tpv_can1 FROM t73albl WHERE tpv_doc = ? ORDER BY tpv_num', [$c['tpv_doc']]));
+}
+
+/** Guarda las devoluciones del día (lo que ha sobrado en la tienda), sustituyendo las que ya había:
+ *  primero devuelve al stock lo de la vez anterior; después cada línea resta del stock lo devuelto,
+ *  y un artículo del día (ART_DIA) se queda con stock 0. En la línea TPV_CAN = TPV_CAN1 = lo devuelto y TPV_PRE1 = el stock que había.
+ *  La central lo recibe con el resto de albaranes (T73TRAS / T73TRASL) en ENVIAR DADES. */
+function dev_guardar(string $fec, array $lineas): int {
+    if (count($lineas) > 500) throw new RuntimeException('Demasiadas líneas.');
+    $dia = art_dia_hay(); $T = tcom('t80alm');
+    $pdo = db(); $pdo->beginTransaction(); $num = 0;
+    try {
+        $c = q1("SELECT tpv_doc FROM t73alb WHERE tpv_fec = ? AND tpv_reg = 'D' ORDER BY tpv_doc LIMIT 1", [$fec]);
+        if ($c) {
+            $doc = (int)$c['tpv_doc'];
+            foreach (q('SELECT l.tpv_art, l.tpv_des, l.tpv_can, l.tpv_pre1' . ($dia ? ', a.art_dia' : '') . ' FROM t73albl l LEFT JOIN t11art a ON a.art_cod = l.tpv_art WHERE l.tpv_doc = ? ORDER BY l.tpv_num DESC', [$doc]) as $r) {
+                // deshace la vez anterior: lo devuelto vuelve al stock; un artículo del día, que se puso a 0, recupera lo que tenía
+                $diario = $dia && es_si($r['art_dia'] ?? '');
+                stock_mov((int)$r['tpv_art'], (string)$r['tpv_des'], $diario ? (float)$r['tpv_pre1'] : (float)$r['tpv_can']);
+            }
+            ex('DELETE FROM t73albl WHERE tpv_doc = ?', [$doc]);
+        } else {
+            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t73alb')['m'] ?? 0) + 1;
+            ex("INSERT INTO t73alb (tpv_doc, tpv_cli, tpv_fec, tpv_ser, tpv_reg, tpv_ref) VALUES (?, -1, ?, 1, 'D', ?)", [$doc, $fec, 'REGULARITZAR - QUADRAMENT']);
+        }
+        foreach ($lineas as $x) {
+            $art = (int)($x['art'] ?? 0); $can = round((float)($x['can'] ?? 0), 3);
+            if (!$art || !$can || abs($can) > 9999) continue;
+            $a = q1('SELECT art_des' . ($dia ? ', art_dia' : '') . ' FROM t11art WHERE art_cod = ?', [$art]); if (!$a) continue;
+            $des = mb_substr((string)$a['art_des'], 0, 27);
+            $pre = stock_de($art);
+            if ($pre === null) {                       // no estaba en el magatzem: lo da de alta y le pone control de stock
+                stock_mov($art, $des, 0.0);
+                try { ex('UPDATE t11art SET art_st = 1 WHERE art_cod = ? AND (art_st IS NULL OR art_st = 0)', [$art]); } catch (Throwable $e) {}
+            }
+            if ($dia && es_si($a['art_dia'] ?? '')) ex("UPDATE $T SET tpv_can = 0 WHERE tpv_art = ?", [$art]);
+            else stock_mov($art, $des, -$can);
+            ex("INSERT INTO t73albl (tpv_doc, tpv_num, tpv_fec, tpv_cli, tpv_art, tpv_des, tpv_can, tpv_reg, tpv_can1, tpv_pre1) VALUES (?,?,?,-1,?,?,?,'D',?,?)",
+               [$doc, ++$num, $fec, $art, $des, $can, $can, $pre ?? 0.0]);
+        }
+        if (!$num) ex('DELETE FROM t73alb WHERE tpv_doc = ?', [$doc]);   // sin líneas no queda albarán
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    return $num;
+}
