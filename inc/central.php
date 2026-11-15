@@ -168,11 +168,15 @@ function central_importar_trabajadores(int $tiendaId): array {
     return [$creados, $enlazados, $sinClave];
 }
 
-/** Nombre de la base de una tienda nueva: tpv_<empresa>_<código> (p. ej. tpv_cangirabent_60). Lo pone siempre el programa. */
-function central_nombre_base_tienda(string $slug, int $codigo): string {
-    $b = substr('tpv_' . str_replace('-', '_', $slug), 0, 50) . '_' . $codigo;
-    if (!slug_ok($slug) || $codigo <= 0 || !nombre_base_ok($b)) throw new RuntimeException('No se puede formar el nombre de la base.');
-    return $b;
+/** Nombre de la base de una tienda nueva: las tres primeras letras de la empresa y un número consecutivo
+ *  (can001, can002...). El número es el siguiente libre para esas letras en el servidor. Lo pone siempre el programa. */
+function central_nombre_base_tienda(string $slug): string {
+    $p = substr(str_pad((string)preg_replace('/[^a-z]/', '', strtolower($slug)), 3, 'x'), 0, 3);
+    $s = pdo_mysql('')->prepare('SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE ?'); $s->execute([$p . '%']);
+    $max = 0;
+    foreach ($s->fetchAll() as $r) if (preg_match('/^' . $p . '(\d+)$/', (string)$r['schema_name'], $m)) $max = max($max, (int)$m[1]);
+    foreach (qc('SELECT db_nombre FROM tiendas WHERE db_nombre LIKE ?', [$p . '%']) as $r) if (preg_match('/^' . $p . '(\d+)$/', (string)$r['db_nombre'], $m)) $max = max($max, (int)$m[1]);
+    return $p . str_pad((string)($max + 1), 3, '0', STR_PAD_LEFT);
 }
 
 /** Separa un .sql en sentencias (sin comentarios de línea ni ';' dentro de comillas). Igual que en install.php. */
