@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.27 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.28 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -159,7 +159,7 @@ function head(string $title, string $active = '', bool $wide = false, bool $sinM
     $sinNav = ($active === 'caja.php') || $sinMenu;   // pantallas como las del tpvwin, con sus propios botones de salir   // la pantalla de caja no lleva menú: lo demás está en Funciones
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width,initial-scale=1">';
-    echo '<title>' . h($title) . ' - ' . h(cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css">' . APP_HEAD . '</head><body>';
+    echo '<title>' . h($title) . ' - ' . h(cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css?v=' . rawurlencode(VERSION) . '">' . APP_HEAD . '</head><body>';
     if ($sinNav) { echo '<main' . ($wide ? ' class="wide"' : '') . '>'; return; }
     echo '<header class="top"><strong>' . h(cfg('nombre')) . '</strong><nav>';
     foreach ($nav as $f => $t) echo '<a href="' . $f . '"' . ($active === $f ? ' class="on"' : '') . '>' . h($t) . '</a>';

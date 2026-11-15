@@ -62,7 +62,7 @@ head('Caja', 'caja.php', true);
     <p>Seleccionado: <b id="creSel">0,00</b> € &nbsp; Importe a cobrar: <input id="creImp" inputmode="decimal" style="width:110px;font-size:20px;text-align:right"> €</p>
     <p id="creTipos"></p></div>
   <p id="creErr" class="err"></p><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
-<div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Código de <b id="funQui"></b>:</p><input id="funIn" type="password" inputmode="numeric" autocomplete="off" style="width:100%;font-size:26px"><p id="funErr" class="err"></p><p><button type="button" id="funOk">Entrar</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
+<div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Código de <b id="funQui"></b>:</p><input id="funIn" type="password" inputmode="none" autocomplete="off" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mTar"><div class="box"><h2>Tarifa</h2><div id="tarList"></div><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
 <div class="modal" id="mCli"><div class="box"><h2>Cliente</h2><input id="cliQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="cliRes"></div><p><button class="sec" type="button" id="cliNo">Sin cliente</button> <button class="sec" type="button" data-close>Cerrar</button></p></div></div>
 <div class="modal" id="mBus"><div class="box"><h2>Buscar artículo</h2><input id="busQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="busRes"></div><p><button class="sec" type="button" data-close>Cerrar</button></p></div></div>
@@ -470,7 +470,11 @@ async function confirmaFichaje() {
   if (j.accion === 'entrada') { cajero = D.cajeros.find(x => x.c === c.c); sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; shut('mCaj'); toast('Entrada de ' + j.nombre + ' a las ' + j.hora); }
   else { if (cajero && cajero.c === c.c) { cajero = null; sessionStorage.removeItem('tpv_cajero'); $('cajNom').textContent = '—'; } toast('Salida de ' + j.nombre + ' a las ' + j.hora); if (!cajero) abreCajeros(true); }
 }
-$('funOk').onclick = confirmaFichaje;
+$('funKeys').onclick = e => {               // teclado numérico en pantalla para el código
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, f = $('funIn');
+  if (k === 'ok') confirmaFichaje(); else if (k === 'del') f.value = f.value.slice(0, -1); else f.value += k;
+  f.focus({preventScroll: true});
+};
 $('funIn').onkeydown = e => { if (e.key === 'Enter') confirmaFichaje(); };
 $('cajList').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cajero = D.cajeros.find(c => c.c === +b.dataset.c); sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; shut('mCaj'); };
 // Funciones: pide el código de la dependienta (si no tiene código entra directo)

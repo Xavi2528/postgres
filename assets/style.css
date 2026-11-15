@@ -83,3 +83,5 @@ main.wide{max-width:none;margin:4px 6px;padding:0}
 }
 .fx.on{background:#ffe08a;outline:3px solid #e09a00}
 .fx small{margin-left:4px;font-weight:700;color:#b00020}
+/* teclado numérico del código (Presència) */
+.pin-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0;user-select:none;-webkit-user-select:none}.pin-k button{font-size:30px;min-height:68px;border-radius:10px}.pin-k .sec{font-size:20px}.pin-k .okk{font-size:20px;background:var(--ok)}
