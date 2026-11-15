@@ -43,6 +43,21 @@ function progreso(string $txt, int $hecho = 0, int $total = 0, bool $forzar = fa
 }
 
 /** Barra fija con el último progreso (se ve al terminar aunque haya ido muy rápido). */
+/** Ventana al terminar ENVIAR / REBRE DADES: dice claramente si ha ido bien, "PROCÉS FINALITZAT", y botón SORTIR.
+ *  Con $seguir sale también CONTINUAR (cierra la ventana y deja seguir en la pantalla). */
+function fin_proceso(bool $ok, string $titulo, string $detalle, bool $seguir = false, string $salir = 'funciones.php'): string {
+    return '<div id="finp" style="position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:90">'
+        . '<div style="background:#fff;border:3px solid ' . ($ok ? '#1b7f2a' : '#b00020') . ';border-radius:8px;padding:24px 34px;max-width:min(560px,92vw);text-align:center;font-family:system-ui,sans-serif">'
+        . '<div style="font-size:54px;line-height:1">' . ($ok ? '✅' : '❌') . '</div>'
+        . '<div style="font:800 26px system-ui;color:' . ($ok ? '#1b7f2a' : '#b00020') . ';margin:8px 0 2px">' . h($titulo) . '</div>'
+        . '<div style="font:700 18px system-ui;margin-bottom:10px">' . ($ok ? 'PROCÉS FINALITZAT' : 'NO S\'HA POGUT ACABAR') . '</div>'
+        . '<div style="font-size:15px;color:#333;margin-bottom:18px;white-space:pre-line">' . h($detalle) . '</div>'
+        . '<div style="display:flex;gap:14px;justify-content:center">'
+        . ($seguir || !$ok ? '<button type="button" onclick="document.getElementById(\'finp\').remove()" style="font:700 18px system-ui;padding:12px 22px;border:1px solid #999;border-radius:6px;background:linear-gradient(#fff,#e6e6e6);cursor:pointer">' . ($ok ? '▶ CONTINUAR' : '↩ TORNAR') . '</button>' : '')
+        . '<a href="' . h($salir) . '" style="font:700 18px system-ui;padding:12px 26px;border:1px solid #999;border-radius:6px;background:linear-gradient(#fff,#e6e6e6);color:#222;text-decoration:none">🚪 SORTIR</a>'
+        . '</div></div></div>';
+}
+
 function progreso_barra(): string {
     $p = json_decode((string)@file_get_contents(dirname(__DIR__) . '/data/progreso.json'), true) ?: [];
     if (($p['t'] ?? '') === '' || ($p['ts'] ?? 0) < time() - 300) return '';

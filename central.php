@@ -79,5 +79,7 @@ h1{background:#ff0;color:#1d2fd0;display:inline-block;padding:0 4px;margin:0 0 1
   <?php if ($pend): ?><button form="fe" name="acc" value="pendientes" data-progreso="Enviando a la central..." style="height:56px;font-size:14px">Reintentar pendientes</button><?php endif; ?>
   <a href="funciones.php"><b style="color:#d00">✖</b>SORTIR</a>
 </div>
+<?php if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($msg !== '' || $err !== ''))
+    echo $err !== '' ? fin_proceso(false, 'ERROR EN L\'ENVIAMENT', trim($msg . "\n" . $err)) : fin_proceso(true, str_contains($msg, 'Enviado') ? 'ENVIAT CORRECTAMENT' : 'FET', $msg); ?>
 <script src="assets/progreso.js"></script>
 <?php foot();
