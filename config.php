@@ -23,4 +23,8 @@ return [
     'mmm_prefijo'    => 'R',                // envío a la central: R + tienda + díames + horaminuto + año .MMM (como el tpvwin)
     'mmm_tienda'     => '06',               // código de tienda/terminal (EM_TERM del tpvwin), 2 cifras
     'mmm_carpeta'    => '',                 // carpeta donde se deja el .MMM al cerrar el Z; vacío = tpvweb/data/enviar
+    // ---- Multiempresa (tpvweb.com/empresa). Con 'multi' => false todo funciona como siempre, con una sola tienda. ----
+    'multi'          => false,              // true = se entra por tpvweb.com/<empresa> con código, tienda y contraseña
+    'db_central'     => 'tpvweb_central',   // base central: empresas, tiendas, usuarios y permisos (la crea multi.php)
+    'admin_central'  => '',                 // clave del administrador (multi.php) desde fuera del servidor; vacío = solo desde el propio servidor
 ];

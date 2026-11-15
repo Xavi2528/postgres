@@ -23,7 +23,7 @@ if ($a === 'caja') {
     json_out([
         'imgs'    => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0,
         'anyo'    => year(),
-        'nombre'  => cfg('nombre'),
+        'nombre'  => es_multi() ? ($_SESSION['tienda_nom'] ?? cfg('nombre')) : cfg('nombre'),
         'grupos'  => q('SELECT g_cod c, g_des d, g_bmp b FROM t33pan ORDER BY g_pos, g_cod'),
         'conf'    => $conf,
         'tarifas' => q('SELECT g_cod c, g_des d FROM t11artn ORDER BY g_cod'),

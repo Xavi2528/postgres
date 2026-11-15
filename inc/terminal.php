@@ -8,6 +8,8 @@
 declare(strict_types=1);
 
 const TERM_COOKIE = 'tpv_term';
+/** Galeta del terminal: amb multiempresa, una per botiga (un mateix navegador pot ser terminal de botigues diferents). */
+function term_cookie(): string { return es_multi() ? TERM_COOKIE . '_' . (int)($_SESSION['tienda_id'] ?? 0) : TERM_COOKIE; }
 
 function term_tablas(): void {
     static $hecho = false; if ($hecho) return; $hecho = true;
@@ -36,7 +38,7 @@ function term_mare(): array {
 /** El terminal d'aquest dispositiu (galeta). Sense galeta, o si ja no existeix, és el terminal mare. */
 function term_actual(): array {
     static $t = null; if ($t !== null) return $t;
-    $n = (int)($_COOKIE[TERM_COOKIE] ?? 0);
+    $n = (int)($_COOKIE[term_cookie()] ?? 0);
     foreach (term_lista() as $x) if ((int)$x['ter_cod'] === $n) return $t = $x;
     return $t = term_mare();
 }
