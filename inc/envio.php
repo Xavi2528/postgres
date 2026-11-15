@@ -43,9 +43,10 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
     $tablas = [];                                                     // nombre en el paquete => [plantilla .db, filas, plantilla .PX o null]
     $on = ($on ?? []) + envio_conf();                                 // casillas de este envío o las de Gestió > Comunicacions > Configuració
 
+    $GLOBALS['envio_zs'] = [];                                        // los Z que van en el paquete (para enseñarlos)
     $cie = !$on[12] ? [] : envio_q('SELECT * FROM t24cie WHERE num_fec >= ? AND num_fec <= ? ORDER BY num_z', [$desde, $hasta]) ?? [];
     if ($cie) {
-        $zs = array_map(fn($c) => (int)$c['num_z'], $cie); $in = implode(',', array_fill(0, count($zs), '?'));
+        $zs = array_map(fn($c) => (int)$c['num_z'], $cie); $GLOBALS['envio_zs'] = $zs; $in = implode(',', array_fill(0, count($zs), '?'));
         $tablas['T21TRAS.db']  = ['T21TRAS.db',  envio_q("SELECT * FROM t21cab WHERE tpv_z IN ($in) ORDER BY tpv_z, tpv_doc", $zs) ?? []];
         $tablas['T21TRASL.db'] = ['T21TRASL.db', envio_q("SELECT * FROM t21lin WHERE tpv_z IN ($in) ORDER BY tpv_z, tpv_doc, tpv_num", $zs) ?? []];
         $tablas['T24TRAS.db']  = ['T24TRAS.db',  $cie];
@@ -101,6 +102,12 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
     // Nombre como el del tpvwin: prefijo + tienda (2 cifras) + díames + horaminuto + año
     $nombre = (string)(cfg('mmm_prefijo') ?? 'R') . str_pad(envio_tienda(), 2, '0', STR_PAD_LEFT) . date('dmHiY', $ts) . '.MMM';
     return [$nombre, mmm_paquete($fich, $ts)];
+}
+
+/** Texto con los Z del último paquete preparado, para comprobarlos al recibir en la central. */
+function envio_zs_txt(): string {
+    $z = $GLOBALS['envio_zs'] ?? [];
+    return $z ? (count($z) === 1 ? 'Z ' . $z[0] : 'Z ' . implode(', ', $z)) : 'sin Z';
 }
 
 /** Número de tienda (Botiga): el de Gestió > CONFIGURACIO TICKET (T51EMP.EM_TERM, como el tpvwin);
