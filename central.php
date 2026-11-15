@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             [$nombre, $bytes] = envio_paquete($desde, $hasta, null, trim((string)($q['g_des'] ?? '')), $on);
             if (@file_put_contents(envio_carpeta() . '/' . $nombre, $bytes, LOCK_EX) === false) throw new RuntimeException('No se puede guardar el paquete.');
             if ($on[12] && $hasta > $ult) @file_put_contents(envio_carpeta() . '/ultimo_envio.txt', $hasta, LOCK_EX);
-            $msg = 'Preparado ' . $nombre . ' (' . number_format(strlen($bytes), 0, ',', '.') . ' bytes). ';
+            $msg = 'Preparado ' . $nombre . ' con ' . envio_zs_txt() . ' (' . number_format(strlen($bytes), 0, ',', '.') . ' bytes). ';
         }
         if ($c['host'] === '') $err = 'Faltan los datos del FTP: Funcions > GESTIO > CONFIGURACIO PROGRAMA > COMUNICACIONS > Configuració FTP.';
         else {

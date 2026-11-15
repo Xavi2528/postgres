@@ -54,11 +54,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                [$z + 1, $next, $next, $z]);
             $pdo->commit();
             require_once __DIR__ . '/inc/ftp.php';
-            envio_al_cerrar($z);                          // paquete .MMM para la central (si falla, queda en el registro y no impide el cierre)
+            envio_al_cerrar($z); $envZ = envio_zs_txt();                          // paquete .MMM para la central (si falla, queda en el registro y no impide el cierre)
             $fc = ftp_cfg();
             if ($fc['auto'] && $fc['host'] !== '') {      // y lo sube por FTP con lo que hubiera pendiente; si no puede, se queda para el próximo
                 [$nOk, $fErr] = ftp_enviar_pendientes($fc, 8);
-                $_SESSION['envio_msg'] = $fErr === null ? '📤 Datos enviados a la central.' : '⚠️ No se han podido enviar los datos a la central: ' . $fErr . ' Se volverán a enviar en el próximo cierre o desde Funciones > Enviament central.';
+                $_SESSION['envio_msg'] = $fErr === null ? '📤 Datos enviados a la central (' . $envZ . ').' : '⚠️ No se han podido enviar los datos a la central: ' . $fErr . ' Se volverán a enviar en el próximo cierre o desde Funciones > Enviament central.';
             }
             header('Location: cerrar.php?hecho=' . $z); exit;
         } catch (Throwable $e) {
