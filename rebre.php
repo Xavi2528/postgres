@@ -109,4 +109,10 @@ foreach ($pend as $f) { $n = basename($f); echo '<a href="rebre.php?f=' . rawurl
   <a href="funciones.php"><b style="color:#d00">✖</b>SORTIR</a>
 </div>
 <script src="assets/progreso.js"></script>
+<?php if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($msg !== '' || $err !== '')) {
+    if ($err !== '') echo fin_proceso(false, 'ERROR EN REBRE DADES', $err);
+    elseif (($acc ?? '') === 'posar') echo fin_proceso(true, 'DADES POSADES CORRECTAMENT', implode("\n", $res));
+    elseif (($acc ?? '') === 'ftp' && $pend) echo fin_proceso(true, 'REBUT CORRECTAMENT', $msg . "\nToca ACEPTAR per posar les dades.", true);
+    else echo fin_proceso(true, ($acc ?? '') === 'ftp' ? 'REBUT CORRECTAMENT' : 'FET', $msg);
+} ?>
 <?php foot();
