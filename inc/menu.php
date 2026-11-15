@@ -23,7 +23,7 @@ function menu_tiles(array $tiles, string $sortir): void {
         if ($tl === 'SORTIR') { echo '<a class="sal" href="' . h($sortir) . '"><span class="ic">🚪</span>SORTIR</a>'; continue; }
         [$t, $ic, $u, $perm] = $tl;
         $ok = $u !== null && $perm > 0 && puede($perm);
-        $tit = $u === null ? 'Aún no disponible en la web' : (!$ok ? 'Sin permiso: ' . (PERMISOS[$perm - 1] ?? '') : '');
+        $tit = $u === null ? ($tl[4] ?? 'Aún no disponible en la web') : (!$ok ? 'Sin permiso: ' . (PERMISOS[$perm - 1] ?? '') : '');
         $in = ($ic !== '' ? '<span class="ic">' . $ic . '</span>' : '') . '<span' . ($ic === '' ? ' class="gr"' : '') . '>' . $t . '</span>';
         if ($ok) echo '<a href="' . h($u) . '">' . $in . '</a>';
         elseif ($u !== null && $perm > 0) echo '<a class="np" href="funciones.php?clau=' . $perm . '" title="' . h($tit) . '">' . $in . '</a>';   // sin permiso: pide la llave maestra

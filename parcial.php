@@ -2,7 +2,7 @@
 // Caixa parcial: cuadro del Z abierto sin cerrarlo (consulta; el cierre se hace en "Tancar caixa").
 require __DIR__ . '/inc/app.php'; require_login();
 if (!puede(17)) { header('Location: funciones.php?no=17'); exit; }
-$zr = q1('SELECT num_z, num_fec, num_hor, tic_zant FROM t23sal LIMIT 1');
+$zr = z_abierto();
 head('Caixa parcial', 'funciones.php');
 if (!$zr) { echo '<h1>Caixa parcial</h1><p>No hay un Z abierto.</p>'; foot(); exit; }
 $z = (int)$zr['num_z']; $r = resumen_z($z); $fondo = (float)$zr['tic_zant'];

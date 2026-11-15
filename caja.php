@@ -444,12 +444,14 @@ async function abreMov() {
   const j = await (await fetch('api.php?a=movs')).json();
   $('movCaja').textContent = j.caja.toLocaleString('es-ES', {minimumFractionDigits: 2}) + ' €';
   $('movTipos').style.display = ''; $('movForm').style.display = 'none';
-  $('movTipos').innerHTML = j.tipos.map(t => `<button type="button" class="mrow" data-t="${t.c}" data-n="${esc(t.d)}" data-s="${t.t}">${t.t == 1 ? '➖' : '➕'} ${esc(t.d)}</button>`).join('');
-  $('movLista').innerHTML = j.movs.length ? '<table style="width:100%">' + j.movs.map(m => `<tr><td>${esc(m.h)}</td><td>${esc(m.d)}<br><small>${esc(m.n || '')}</small></td><td style="text-align:right;color:${m.t == 1 ? '#b00020' : '#1b7f2a'}">${m.t == 1 ? '−' : '+'}${Number(m.i).toFixed(2).replace('.', ',')}</td></tr>`).join('') + '</table>' : '<small>Ninguno todavía.</small>';
+  const sig = t => t == 1 ? '➖' : (t == 0 ? '➕' : '⚪');
+  $('movTipos').innerHTML = j.tipos.length ? j.tipos.map(t => `<button type="button" class="mrow" data-t="${t.c}" data-n="${esc(t.d)}" data-s="${t.t}">${sig(t.t)} ${esc(t.d)}</button>`).join('')
+    : '<p class="err">No hi ha cap tipus de moviment per al botó. Posa-ho a Gestió &gt; TIPUS MOVIMENTS (casella «Sale en el botón Moviment»).</p>';
+  $('movLista').innerHTML = j.movs.length ? '<table style="width:100%">' + j.movs.map(m => `<tr><td>${esc(m.h)}</td><td>${esc(m.d)}<br><small>${esc(m.n || '')}</small></td><td style="text-align:right;color:${m.t == 1 ? '#b00020' : (m.t == 0 ? '#1b7f2a' : '#666')}">${m.t == 1 ? '−' : (m.t == 0 ? '+' : '')}${Number(m.i).toFixed(2).replace('.', ',')}</td></tr>`).join('') + '</table>' : '<small>Ninguno todavía.</small>';
   open('mMov');
 }
 $('btnMov').onclick = abreMov;
-$('movTipos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : 'ENTRADA · ') + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = ''; setTimeout(() => $('movImp').focus(), 50); };
+$('movTipos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = ''; setTimeout(() => $('movImp').focus(), 50); };
 $('movAtras').onclick = () => { $('movTipos').style.display = ''; $('movForm').style.display = 'none'; };
 $('movOk').onclick = async () => {
   const j = await (await fetch('api.php?a=mover', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, tipo: movTipo, importe: parseFloat($('movImp').value.replace(',', '.')), texto: $('movTxt').value})})).json().catch(() => ({error: 'Error de red'}));

@@ -14,7 +14,7 @@ head('Cierres', 'cierres.php');
 if (isset($_GET['z'])) {
     $z = (int)$_GET['z'];
     $c = q1('SELECT * FROM t24cie WHERE num_z = ?', [$z]);
-    $open = q1('SELECT num_z FROM t23sal LIMIT 1');
+    $open = z_abierto();
     if (isset($_GET['cerrado'])) echo '<p style="background:#e5f4e5;padding:10px;border-radius:8px"><b>Z ' . $z . ' cerrado correctamente.</b> Ya está abierto el siguiente.</p>';
     echo '<h1>Z ' . $z . '</h1><p><a href="cierres.php">← Todos los cierres</a>' . ($open && (int)$open['num_z'] === $z ? ' · <b>Z abierto actualmente</b>' : '') . '</p>';
     $s = q1('SELECT COUNT(*) n, COALESCE(SUM(tpv_tot),0) t, MIN(tpv_fec) d1, MAX(tpv_fec) d2 FROM t21cab WHERE tpv_z = ?', [$z]);
@@ -40,7 +40,7 @@ if (isset($_GET['z'])) {
     }
     foot(); exit;
 }
-$ab = q1('SELECT num_z FROM t23sal LIMIT 1');
+$ab = z_abierto();
 echo '<h1>Cierres de caja (Z)</h1><p>' . ($ab ? 'Z abierto: <b>' . (int)$ab['num_z'] . '</b> · ' : '') . '<a class="btn" href="cerrar.php">Cerrar caja (hacer Z)</a></p>';
 echo '<div class="scroll"><table><tr><th>Z</th><th>Fecha</th><th>Hora</th><th class="n">Tickets</th><th class="n">Total tickets</th><th class="n">Caja</th></tr>';
 foreach (q('SELECT num_z, num_fec, num_hor, num_tic, tic_tot, tot_cai FROM t24cie WHERE num_fec IS NOT NULL ORDER BY num_z DESC LIMIT 200') as $r)

@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/inc/app.php'; require_login();
-$zr = q1('SELECT num_z FROM t23sal LIMIT 1'); $zAct = (int)($zr['num_z'] ?? 0);
+$zr = z_abierto(); $zAct = (int)($zr['num_z'] ?? 0);
 $x = $_GET['x'] ?? ''; $msg = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

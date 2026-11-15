@@ -2,6 +2,7 @@
 // Funcions > ENVIAR DADES CENTRAL: como "Enviar dades" del tpvwin. Salen marcadas las casillas de la configuración
 // (Gestió > Comunicacions > Configuració) y, para este envío, se pueden marcar o desmarcar. Prepara el .MMM y lo sube por FTP.
 require __DIR__ . '/inc/app.php'; require_login();
+if (!term_es_mare()) { head('Dades central', 'funciones.php'); echo '<p class="err" style="font-size:22px"><b>' . h(term_txt()) . '</b><br>Les dades amb la central s\'envien i es reben des del terminal mare.</p>'; foot(); exit; }
 require_once __DIR__ . '/inc/ftp.php';
 
 $c = ftp_cfg(); $msg = ''; $err = '';

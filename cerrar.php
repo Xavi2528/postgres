@@ -7,7 +7,10 @@ $DEN = ['01' => 0.01, '02' => 0.02, '05' => 0.05, '10' => 0.10, '20' => 0.20, '5
 $NOM = ['01' => '1 cént.', '02' => '2 cént.', '05' => '5 cént.', '10' => '10 cént.', '20' => '20 cént.', '50' => '50 cént.',
         'e1' => '1 €', 'e2' => '2 €', 'e5' => '5 €', 'e10' => '10 €', 'e20' => '20 €', 'e50' => '50 €', 'e100' => '100 €', 'e200' => '200 €'];
 
-$sal = q1('SELECT * FROM t23sal LIMIT 1');
+if (!isset($_GET['hecho']) && !term_pot_tancar()) {     // tpvwin: terminal "Sense Tancament de Caixa (1 Z)" no tanca, ho fa el terminal mare
+    head('Tancar caixa', 'funciones.php'); echo '<p class="err" style="font-size:22px"><b>' . h(term_txt()) . '</b><br>Aquest terminal fa servir el Z del terminal mare: la caixa es tanca des del terminal mare.</p>'; foot(); exit;
+}
+$sal = z_abierto();
 if (!$sal) { head('Cerrar caja', 'cierres.php'); echo '<p class="err">No hay un Z abierto (tabla t23sal vacía).</p>'; foot(); exit; }
 $z = (int)$sal['num_z'];
 $zant = round((float)($sal['tic_zant'] ?? 0), 2);
@@ -41,30 +44,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hora = date('G:i'); $fecha = date('Y-m-d');
         $caj = !empty($_SESSION['func_caj']) ? ['tpv_cai' => (int)$_SESSION['func_caj']] : q1('SELECT tpv_cai FROM t21cab WHERE tpv_z = ? ORDER BY tpv_doc DESC LIMIT 1', [$z]);   // quien cierra
         $cols = ['num_z' => $z, 'num_fec' => $fecha, 'num_hor' => $hora, 'num_cai' => (int)($caj['tpv_cai'] ?? 0),
-                 'num_ape' => (int)($sal['num_ape'] ?? 0), 'tot_cai' => $totCai, 'num_tic' => $r['n'], 'num_pend' => cfg('terminal'),
+                 'num_ape' => (int)($sal['num_ape'] ?? 0), 'tot_cai' => $totCai, 'num_tic' => $r['n'], 'num_pend' => (int)term_actual()['ter_cod'],
                  'tic_tot' => $r['tot'], 'tic_zant' => $zant, 'tic_cre' => $r['cre'], 'tic_sal' => $tSal, 'tot_sal' => $totSal,
                  'tic_can' => $tCan, 'tic_cua' => $cua, 'tic_canc' => (int)($sal['tic_canc'] ?? 0), 'tic_efe' => $r['efe']] + $cnt;
         $pdo = db();
         try {
             $pdo->beginTransaction();
-            $abierto = q1('SELECT num_z FROM t23sal LIMIT 1');
-            if (!$abierto || (int)$abierto['num_z'] !== $z) throw new RuntimeException('El Z ya fue cerrado.');
-            if (q1('SELECT 1 x FROM t24cie WHERE num_z = ?', [$z])) {
-                $set = implode(',', array_map(fn($c) => "$c = ?", array_keys($cols)));
-                ex("UPDATE t24cie SET $set WHERE num_z = ?", array_merge(array_values($cols), [$z]));
-            } else {
-                ex('INSERT INTO t24cie (' . implode(',', array_keys($cols)) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')', array_values($cols));
-            }
-            if (!q1('SELECT 1 x FROM t24cie WHERE num_z = ?', [$z + 1])) ex('INSERT INTO t24cie (num_z) VALUES (?)', [$z + 1]);
-            ex('UPDATE t23sal SET num_z = ?, num_fec = NULL, num_hor = NULL, num_ape = 0, tot_cai = NULL, num_tic = NULL, num_pend = NULL, tic_tot = NULL, tic_zant = ?, tic_cre = NULL, tic_sal = NULL, tot_sal = ?, tic_can = NULL, tic_cua = NULL, tic_canc = 0, tic_efe = 0 WHERE num_z = ?',
-               [$z + 1, $next, $next, $z]);
+            z_tancar($z, $cols, $next);
             $pdo->commit();
             require_once __DIR__ . '/inc/ftp.php';
-            envio_al_cerrar($z); $envZ = envio_zs_txt();                          // paquete .MMM para la central (si falla, queda en el registro y no impide el cierre)
-            $fc = ftp_cfg();
-            if ($fc['auto'] && $fc['host'] !== '') {      // y lo sube por FTP con lo que hubiera pendiente; si no puede, se queda para el próximo
-                [$nOk, $fErr] = ftp_enviar_pendientes($fc, 8);
-                $_SESSION['envio_msg'] = $fErr === null ? '📤 Datos enviados a la central (' . $envZ . ').' : '⚠️ No se han podido enviar los datos a la central: ' . $fErr . ' Se volverán a enviar en el próximo cierre o desde Funciones > Enviament central.';
+            if (term_es_mare()) {                       // com el tpvwin, envia el terminal mare; els Z dels altres terminals van en el seu paquet (per dates)
+                envio_al_cerrar($z); $envZ = envio_zs_txt();            // paquete .MMM para la central (si falla, queda en el registro y no impide el cierre)
+                $fc = ftp_cfg();
+                if ($fc['auto'] && $fc['host'] !== '') {   // y lo sube por FTP con lo que hubiera pendiente; si no puede, se queda para el próximo
+                    [$nOk, $fErr] = ftp_enviar_pendientes($fc, 8);
+                    $_SESSION['envio_msg'] = $fErr === null ? '📤 Datos enviados a la central (' . $envZ . ').' : '⚠️ No se han podido enviar los datos a la central: ' . $fErr . ' Se volverán a enviar en el próximo cierre o desde Funciones > Enviament central.';
+                }
             }
             header('Location: cerrar.php?hecho=' . $z); exit;
         } catch (Throwable $e) {
@@ -125,7 +120,7 @@ echo '<button type="button" data-t="del" class="del" title="Borrar">🗑️</but
 echo '<button type="button" id="bOk"><span class="ok">✔</span>ACEPTAR</button><button type="button" id="bMov"><span>👛</span>MOVIMIENTS</button>';
 echo '<button type="button" id="bCan"><span class="ko">✖</span>CANCEL.LAR</button></div></div>';
 if (!empty($err)) echo '<p class="tz-err">' . h($err) . '</p>';
-echo '<p class="tz-z">Z ' . $z . ' · Escriu la quantitat i toca la moneda o el bitllet</p></div></div>';
+echo '<p class="tz-z">Z ' . $z . ' · ' . h(term_txt()) . ' · Escriu la quantitat i toca la moneda o el bitllet</p></div></div>';
 // Ventana roja de error de quadrament (Maxlin del tpvwin)
 echo '<div class="tz-q" id="quad"><h2>TANCAR CAIXA ERROR QUADRAMENT !!</h2><h2>VOLS REVISAR LES MONEDES ?</h2><div><button type="button" id="qOk"><span class="ok">✔</span>ACEPTAR</button><button type="button" id="qNo"><span class="ko">✖</span>CANCEL.LAR</button></div></div>';
 // INFORME MOVIMENTS
