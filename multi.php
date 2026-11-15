@@ -63,12 +63,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             volver('emp=' . $eid, $st === 1 ? 'Empresa activada.' : 'Empresa bloqueada: sus usuarios no pueden entrar.');
         }
         if ($a === 'tienda') {
-            $b = trim((string)$_POST['db']); $cod = (int)$_POST['codigo']; $nom = trim((string)$_POST['nombre']);
-            if (!in_array($b, central_bases_tpv(), true)) throw new RuntimeException('La base «' . $b . '» no existe en el servidor o no tiene la estructura del tpvwin.');
+            $nueva = ($_POST['modo'] ?? 'nueva') === 'nueva';
+            $b = trim((string)($nueva ? ($_POST['db_nueva'] ?? '') : ($_POST['db'] ?? ''))); $cod = (int)$_POST['codigo']; $nom = trim((string)$_POST['nombre']);
             if ($cod <= 0 || $nom === '') throw new RuntimeException('Falta el código o el nombre de la tienda.');
+            if (!qc1('SELECT 1 x FROM empresas WHERE id = ?', [$eid])) throw new RuntimeException('Empresa no encontrada.');
+            if (qc1('SELECT 1 x FROM tiendas WHERE empresa_id = ? AND codigo = ?', [$eid, $cod])) throw new RuntimeException('Esta empresa ya tiene una tienda con el código ' . $cod . '.');
             if (qc1('SELECT 1 x FROM tiendas WHERE db_nombre = ?', [$b])) throw new RuntimeException('Esa base ya es de otra tienda.');
+            if ($nueva) {
+                $cla = trim((string)($_POST['clave_enc'] ?? ''));
+                if (mb_strlen($cla) < 4 || mb_strlen($cla) > 10) throw new RuntimeException('La contraseña del encargado debe tener entre 4 y 10 caracteres.');
+                central_crear_base_tienda($b, $nom, $cod, $cla);
+            } elseif (!in_array($b, central_bases_tpv(), true)) throw new RuntimeException('La base «' . $b . '» no existe en el servidor o no tiene la estructura del tpvwin.');
             exc('INSERT INTO tiendas (empresa_id, codigo, nombre, db_nombre, activa, creada) VALUES (?,?,?,?,1,NOW())', [$eid, $cod, mb_substr($nom, 0, 100), $b]);
-            central_log('tienda_alta', "$cod $b", $eid, null, (int)dbc()->lastInsertId());
+            $tid = (int)dbc()->lastInsertId();
+            central_log($nueva ? 'tienda_alta_base_nueva' : 'tienda_alta', "$cod $b", $eid, null, $tid);
+            if ($nueva) {
+                central_importar_trabajadores($tid);
+                volver('emp=' . $eid, "Tienda creada con su base nueva «{$b}». Ya se puede entrar con el código 1 (ENCARREGAT/DA) y la contraseña que has puesto.");
+            }
             volver('emp=' . $eid, 'Tienda añadida. Ahora puedes pasar sus trabajadores.');
         }
         if ($a === 'tienda_activa') {
@@ -158,10 +170,22 @@ if (!$hay): ?>
 </table></div><?php endif; ?>
 <?php $libres = array_values(array_diff(central_bases_tpv(), array_column(qc('SELECT db_nombre FROM tiendas'), 'db_nombre'))); ?>
 <h2>Añadir tienda</h2>
-<?php if (!$libres): ?><p class="mut">No hay ninguna base de tienda libre en el servidor. (Las bases nuevas se crearán solas en la fase 3; de momento, créala con install.php.)</p>
-<?php else: ?><form method="post" class="form"><?= $hid ?><input type="hidden" name="a" value="tienda">
-<label>Código de tienda<input name="codigo" type="number" min="1" required></label><label>Nombre (el pueblo, p. ej.)<input name="nombre" required></label>
-<label>Base de datos<select name="db"><?php foreach ($libres as $b) echo '<option>' . h($b) . '</option>'; ?></select></label><div><button>Añadir tienda</button></div></form><?php endif; ?></div>
+<form method="post" class="form" id="ftienda"><?= $hid ?><input type="hidden" name="a" value="tienda">
+<label>Código de tienda<input name="codigo" type="number" min="1" required oninput="nomBase()"></label><label>Nombre (el pueblo, p. ej.)<input name="nombre" required maxlength="35"></label>
+<div class="chk" style="grid-column:1/-1"><label><input type="radio" name="modo" value="nueva" checked onchange="verModo()"> Crear una base nueva (tienda nueva, vacía)</label>
+<label><input type="radio" name="modo" value="existente" onchange="verModo()"<?= $libres ? '' : ' disabled' ?>> Usar una base que ya existe<?= $libres ? '' : ' (no hay ninguna libre)' ?></label></div>
+<label class="mnueva">Nombre de la base nueva<input name="db_nueva" pattern="[A-Za-z0-9_]{1,64}" maxlength="64" oninput="this.dataset.t=1" data-slug="<?= h(str_replace('-', '_', $emp['slug'])) ?>"></label>
+<label class="mnueva">Contraseña del encargado (código 1)<input name="clave_enc" type="password" minlength="4" maxlength="10" autocomplete="new-password"></label>
+<label class="mexist" style="display:none">Base que ya existe<select name="db"><?php foreach ($libres as $b) echo '<option>' . h($b) . '</option>'; ?></select></label>
+<div><button>Añadir tienda</button></div></form>
+<script>
+function nomBase() { const f = document.getElementById('ftienda'), d = f.db_nueva; if (!d.dataset.t) d.value = 'tpv_' + d.dataset.slug + '_' + (f.codigo.value || ''); }
+function verModo() { const n = document.getElementById('ftienda').modo.value === 'nueva';
+  document.querySelectorAll('#ftienda .mnueva').forEach(e => e.style.display = n ? '' : 'none');
+  document.querySelectorAll('#ftienda .mexist').forEach(e => e.style.display = n ? 'none' : '');
+  document.getElementById('ftienda').db_nueva.required = n; document.getElementById('ftienda').clave_enc.required = n; }
+nomBase(); verModo();
+</script></div>
 
 <div class="card"><h2>Usuarios</h2>
 <div class="scroll"><table><tr><th>Código</th><th>Nombre</th><th>Tiendas</th><th>Contraseña</th><th>Estado</th><th>Último acceso</th></tr>

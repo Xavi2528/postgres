@@ -167,3 +167,48 @@ function central_importar_trabajadores(int $tiendaId): array {
     }
     return [$creados, $enlazados, $sinClave];
 }
+
+/** Separa un .sql en sentencias (sin comentarios de línea ni ';' dentro de comillas). Igual que en install.php. */
+function central_sql_sentencias(string $sql): array {
+    $out = []; $cur = ''; $q = null; $n = strlen($sql);
+    for ($i = 0; $i < $n; $i++) {
+        $c = $sql[$i];
+        if ($q === null && $c === '-' && ($sql[$i + 1] ?? '') === '-') { $e = strpos($sql, "\n", $i); $i = $e === false ? $n : $e; $cur .= "\n"; continue; }
+        if ($q === null && $c === '/' && ($sql[$i + 1] ?? '') === '*') { $e = strpos($sql, '*/', $i + 2); $i = $e === false ? $n : $e + 1; continue; }
+        if ($q !== null && $c === '\\') { $cur .= $c . ($sql[$i + 1] ?? ''); $i++; continue; }
+        if ($c === "'" || $c === '"' || $c === '`') { if ($q === null) $q = $c; elseif ($q === $c) $q = null; }
+        if ($c === ';' && $q === null) { if (trim($cur) !== '') $out[] = trim($cur); $cur = ''; continue; }
+        $cur .= $c;
+    }
+    if (trim($cur) !== '') $out[] = trim($cur);
+    return $out;
+}
+
+/** Crea la base de una tienda nueva con la estructura del tpvwin (la misma que el instalador): tablas vacías,
+ *  configuración mínima (T51EMP con el código de tienda, terminal 1, tarifa 1, IVA, tipos de movimiento),
+ *  el trabajador 1 ENCARREGAT/DA con todos los permisos y la clave dada, y el primer Z abierto.
+ *  No toca una base que ya exista con tablas. */
+function central_crear_base_tienda(string $db, string $nombre, int $codigo, string $claveEnc): void {
+    if (!nombre_base_ok($db)) throw new RuntimeException('El nombre de la base solo puede tener letras, números y _ (hasta 64).');
+    if ($db === central_nombre()) throw new RuntimeException('Ese nombre es el de la base central.');
+    $pdo = pdo_mysql('');
+    $s = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ?'); $s->execute([$db]);
+    if ((int)$s->fetchColumn() > 0) throw new RuntimeException("La base «{$db}» ya existe y tiene tablas: para no borrar nada, no se toca. Pon otro nombre o elígela en «Base que ya existe».");
+    $dir = __DIR__ . '/instalar';
+    $pdo->exec("CREATE DATABASE IF NOT EXISTS `$db` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
+    $pdo->exec("USE `$db`");
+    foreach (central_sql_sentencias((string)file_get_contents($dir . '/estructura.sql')) as $q) {
+        if (preg_match('/^\s*(USE|CREATE\s+DATABASE|DROP\s+DATABASE)\b/i', $q)) continue;
+        $pdo->exec($q);
+    }
+    $rep = ['{NOMBRE}' => $pdo->quote(mb_substr($nombre, 0, 35)), '{BOTIGA}' => $pdo->quote(str_pad((string)$codigo, 2, '0', STR_PAD_LEFT)),
+        '{TERMINAL}' => $pdo->quote('TPV1'), '{CLAVE_TRA}' => $pdo->quote(mb_substr($claveEnc, 0, 10)), '{ACC}' => $pdo->quote(str_repeat('S', 38)),
+        '{ANY}' => $pdo->quote(date('Y'))];
+    foreach (central_sql_sentencias((string)file_get_contents($dir . '/datos_minimos.sql')) as $q) {
+        if (!preg_match('/^\s*INSERT\s+INTO\s+`?(\w+)`?/i', $q, $m)) continue;
+        if ((int)$pdo->query("SELECT COUNT(*) FROM `{$m[1]}`")->fetchColumn() > 0) continue;
+        $pdo->exec(strtr($q, $rep));
+    }
+    $pdo->exec('INSERT INTO t23sal (num_z, num_ape, tic_zant, tot_sal, tic_canc, tic_efe, num_cal) VALUES (1, 0, 0, 0, 0, 0, 1)');
+    $pdo->exec('INSERT INTO t24cie (num_z) VALUES (1)');
+}
