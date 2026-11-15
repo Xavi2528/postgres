@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/inc/app.php'; require_login();
-head('Inicio', 'index.php');
+head('Resum vendes', 'index.php');
 $ult = q1('SELECT MAX(tpv_fec) m FROM t21cab')['m'] ?? null;
 echo '<h1>Resumen</h1>';
 if (!$ult) { echo '<p class="mut">No hay ventas en este año.</p>'; foot(); exit; }

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.30 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.31 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -154,22 +154,20 @@ const APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="t
     . 'document.addEventListener("pointerdown", () => { const t = window.top.document; if (!t.fullscreenElement && t.documentElement.requestFullscreen) t.documentElement.requestFullscreen({navigationUI: "hide"}).catch(() => {}); });</script>';
 
 function head(string $title, string $active = '', bool $wide = false, bool $sinMenu = false): void {
-    $nav = ['caja.php' => '◂ Caja', 'funciones.php' => 'Funciones', 'index.php' => 'Resumen', 'ventas.php' => 'Ventas', 'cierres.php' => 'Cierres',
-            'articulos.php' => 'Artículos', 'presencia.php' => 'Presencia', 'clientes.php' => 'Clientes'];
-    $sinNav = ($active === 'caja.php') || $sinMenu;   // pantallas como las del tpvwin, con sus propios botones de salir   // la pantalla de caja no lleva menú: lo demás está en Funciones
+    $sinNav = ($active === 'caja.php') || $sinMenu;   // pantallas como las del tpvwin, con sus propios botones de salir; la caja no lleva barra
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width,initial-scale=1">';
     echo '<title>' . h($title) . ' - ' . h(cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css?v=' . rawurlencode(VERSION) . '">' . APP_HEAD . '</head><body>';
     if ($sinNav) { echo '<main' . ($wide ? ' class="wide"' : '') . '>'; return; }
-    echo '<header class="top"><strong>' . h(cfg('nombre')) . '</strong><nav>';
-    foreach ($nav as $f => $t) echo '<a href="' . $f . '"' . ($active === $f ? ' class="on"' : '') . '>' . h($t) . '</a>';
-    echo '</nav><span class="sp"></span><span class="yr" title="Versión del TPV">v' . h(VERSION) . '</span>';
+    // Sin la línea de menú (Caja, Funciones, Resumen...): cada pantalla se abre desde su icono y SORTIR vuelve al menú de donde se vino
+    $volver = in_array($_SESSION['menu'] ?? '', ['funciones.php', 'gestion.php'], true) ? $_SESSION['menu'] : 'funciones.php';
+    echo '<header class="top"><strong>' . h(mb_strtoupper($title)) . '</strong><span class="sp"></span><span class="yr" title="Versión del TPV">v' . h(VERSION) . '</span>';
     if (count(cfg('years')) > 1) {
         echo '<span class="yr">Año: ';
         foreach (cfg('years') as $y) echo '<a href="?setyear=' . $y . '"' . ($y === year() ? ' class="on"' : '') . '>' . $y . '</a> ';
         echo '</span>';
     } else echo '<span class="yr">Año ' . year() . '</span>';
-    echo '<a href="funciones.php?fin=1">Cerrar funciones</a></header><main' . ($wide ? ' class="wide"' : '') . '>';
+    echo '<a class="salir" href="' . $volver . '">🚪 SORTIR</a></header><main' . ($wide ? ' class="wide"' : '') . '>';
 }
 /** Totales de un Z calculados desde tickets y movimientos (regla del programa original:
  *  efectivo esperado = fondo + efectivo de tickets + entradas - salidas). */

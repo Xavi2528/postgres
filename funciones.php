@@ -10,6 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['maestra'])) {        
 }
 if (isset($_GET['no'])) $msg = 'No tienes permiso para: ' . h(PERMISOS[(int)$_GET['no'] - 1] ?? '') . '. Usa la llave maestra para entrar.';
 if (isset($_GET['setyear2'])) { $y = (int)$_GET['setyear2']; if (in_array($y, cfg('years'), true)) { $_SESSION['year'] = $y; header('Location: funciones.php'); exit; } }
+$_SESSION['menu'] = 'funciones.php';   // SORTIR de las pantallas abiertas desde aquí vuelve aquí
 head('Funcions', 'funciones.php', true, true);   // sin la barra de menú: todo está en los botones
 $quien = q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)($_SESSION['func_caj'] ?? 0)]);
 
@@ -20,8 +21,8 @@ $tiles = [
     ['RESUM FACTURES SIMPLIFICADES', '👥', 'ventas.php', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 'clientes.php', 12], ['CANVI Torn/Calaix', '🗄️', null, 17], ['TANCAR CAIXA', '💰', 'cerrar.php', 6],
     ['TIQUETS ANTERIORS', '🎫', 'cierres.php', 22], ['MISSATGE CENTRAL', '💬', null, 0], ['TASQUES CENTRAL', '📅', null, 0], ['DEVOLUCIONS', '🛒', 'regul.php?m=dev', 35],
     ['TANCAR Torn/Calaix', '🧰', 'parcial.php', 17], ['CREAR MISSATGE', '✏️', null, 0], ['REPARAR', '🔧', null, 3], ['MODIFICAR ARTICLES', '🧮', 'articulos.php', 31],
-    ['ETIQUETA/MODIFICAR', '🏷️', null, 0], ['E-MAIL', '✉️', null, 0], ['OBRADOR<br>FACWIN', '', null, 0], null,
-    null, ['TECNICO SIAC', '', null, 0], null, 'SORTIR',
+    ['ETIQUETA/MODIFICAR', '🏷️', null, 0], ['E-MAIL', '✉️', null, 0], ['OBRADOR<br>FACWIN', '', null, 0], ['RESUM VENDES', '📊', 'index.php', 18],
+    ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], null, 'SORTIR',
 ];
 ?>
 <?= MENU_CSS ?>
