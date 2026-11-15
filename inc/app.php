@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.39 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.40 · 15/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -68,19 +68,36 @@ function year(): int {
     return in_array($y, cfg('years'), true) ? $y : (int)cfg('year');
 }
 
+/** Multiempresa activado (config 'multi'): cada sesión trabaja con la base de SU tienda, apuntada al entrar (entrar.php). */
+function es_multi(): bool { return (bool)cfg('multi') && cfg('driver') === 'mysql'; }
+/** Nombre de base válido (solo letras, números y _): nunca se usa un nombre que venga del navegador sin pasar por aquí. */
+function nombre_base_ok(string $n): bool { return (bool)preg_match('/^[A-Za-z0-9_]{1,64}$/', $n); }
+/** Conexión MariaDB a una base ('' = sin base, para crearla). */
+function pdo_mysql(string $base): PDO {
+    $dsn = 'mysql:host=' . cfg('host') . ';port=' . cfg('port') . ($base !== '' ? ';dbname=' . $base : '') . ';charset=utf8mb4';
+    $pdo = new PDO($dsn, cfg('user'), cfg('password'));
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    return $pdo;
+}
+
 function db(): PDO {
     static $pool = [];
+    if (es_multi()) {                                  // la base de la tienda la decide la sesión, nunca la petición
+        $b = (string)($_SESSION['tienda_db'] ?? '');
+        if (!nombre_base_ok($b)) throw new RuntimeException('La sesión no tiene tienda: vuelve a entrar.');
+        return $pool['m:' . $b] ??= pdo_mysql($b);
+    }
     $y = year();
     if (isset($pool[$y])) return $pool[$y];
     if (cfg('driver') === 'sqlite') {
         $pdo = new PDO('sqlite:' . str_replace('{year}', (string)$y, cfg('sqlite_pattern')));
         $pdo->exec('PRAGMA busy_timeout=5000');
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     } else {
-        $dsn = 'mysql:host=' . cfg('host') . ';port=' . cfg('port') . ';dbname=' . (cfg('db_name') ?: cfg('db_prefix') . $y) . ';charset=utf8mb4';
-        $pdo = new PDO($dsn, cfg('user'), cfg('password'));
+        $pdo = pdo_mysql((string)(cfg('db_name') ?: cfg('db_prefix') . $y));
     }
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     return $pool[$y] = $pdo;
 }
 function q(string $sql, array $p = []): array { $s = db()->prepare($sql); $s->execute($p); return $s->fetchAll(); }
@@ -127,6 +144,10 @@ const PERM_PAGINA = ['articulos.php' => [8, 9], 'clientes.php' => 12, 'ventas.ph
 function puede(int $i): bool { $p = (string)($_SESSION['perm'] ?? ''); return ($p[$i - 1] ?? 'N') === 'S'; }
 
 function require_login(bool $api = false): void {
+    if (es_multi() && !empty($_SESSION['ok'])) {          // multiempresa: la sesión debe tener tienda y seguir permitida en la base central
+        require_once __DIR__ . '/central.php';
+        if (!central_sesion_valida()) { $_SESSION = []; }
+    }
     if (empty($_SESSION['ok'])) {
         if ($api) json_out(['error' => 'Sesion caducada, vuelve a entrar.'], 401);
         header('Location: login.php'); exit;
@@ -157,12 +178,13 @@ function head(string $title, string $active = '', bool $wide = false, bool $sinM
     $sinNav = ($active === 'caja.php') || $sinMenu;   // pantallas como las del tpvwin, con sus propios botones de salir; la caja no lleva barra
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width,initial-scale=1">';
-    echo '<title>' . h($title) . ' - ' . h(cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css?v=' . rawurlencode(VERSION) . '">' . APP_HEAD . '</head><body>';
+    echo '<title>' . h($title) . ' - ' . h(es_multi() ? ($_SESSION['tienda_nom'] ?? cfg('nombre')) : cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css?v=' . rawurlencode(VERSION) . '">' . APP_HEAD . '</head><body>';
     if ($sinNav) { echo '<main' . ($wide ? ' class="wide"' : '') . '>'; return; }
     // Sin la línea de menú (Caja, Funciones, Resumen...): cada pantalla se abre desde su icono y SORTIR vuelve al menú de donde se vino
     $volver = in_array($_SESSION['menu'] ?? '', ['funciones.php', 'gestion.php'], true) ? $_SESSION['menu'] : 'funciones.php';
     echo '<header class="top"><strong>' . h(mb_strtoupper($title)) . '</strong><span class="sp"></span><span class="yr" title="Versión del TPV">v' . h(VERSION) . '</span>';
-    if (count(cfg('years')) > 1) {
+    if (es_multi()) echo '<span class="yr">' . h(($_SESSION['emp_nom'] ?? '') . ' · ' . ($_SESSION['tienda_nom'] ?? '')) . '</span>';
+    elseif (count(cfg('years')) > 1) {
         echo '<span class="yr">Año: ';
         foreach (cfg('years') as $y) echo '<a href="?setyear=' . $y . '"' . ($y === year() ? ' class="on"' : '') . '>' . $y . '</a> ';
         echo '</span>';
@@ -184,7 +206,7 @@ function tcre(): string { return tcom('t44cre'); }
 /** Base común (db_comun, por defecto tpvwin). Si en el servidor no existe, las tablas "comunes" van a la base del año. */
 function base_comun(): ?string {
     static $b = false; if ($b !== false) return $b;
-    if (cfg('driver') !== 'mysql') return $b = null;
+    if (cfg('driver') !== 'mysql' || es_multi()) return $b = null;   // multiempresa: todo va en la base de cada tienda
     $n = (string)(cfg('db_comun') ?: 'tpvwin');
     try { $b = q1('SELECT schema_name FROM information_schema.schemata WHERE schema_name = ?', [$n]) ? $n : null; } catch (Throwable $e) { $b = $n; }
     return $b;

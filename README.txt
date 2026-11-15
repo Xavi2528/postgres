@@ -2,6 +2,19 @@ TPV WEB (PHP + MariaDB)
 =======================
 SERVIDOR NUEVO: abre http://SERVIDOR/tpvweb/install.php y sigue INSTALAR.txt (crea la base tpvweb vacía y config.local.php).
 
+MULTIEMPRESA (v1.40, fase 1) - tpvweb.com/<empresa>
+  Con 'multi' => false (lo normal) todo funciona como siempre, con una sola tienda.
+  Para usarla:
+  1. Abre http://SERVIDOR/tpvweb/multi.php DESDE EL PROPIO SERVIDOR (desde fuera pide la clave
+     'admin_central' de config.local.php). Pulsa "Crear la base central" (tpvweb_central).
+  2. Nueva empresa: nombre y direccion (p. ej. "cangirabent" -> tpvweb.com/cangirabent).
+  3. Añadir tienda: codigo (60), nombre (el pueblo) y su base (p. ej. tpv2019 o la que cree install.php).
+  4. "Pasar trabajadores": crea un usuario por cada trabajador de la tienda (T13TRA) con su misma clave.
+     A los que no tengan clave, ponsela en Usuarios. Ahi tambien se marcan las tiendas de cada uno.
+  5. En config.local.php pon 'multi' => true. Desde entonces se entra por http://SERVIDOR/tpvweb/<empresa>
+     con codigo de trabajador, tienda y contraseña. Para volver atras, 'multi' => false.
+  Necesita Apache con mod_rewrite (el .htaccess ya trae la regla) y MariaDB.
+
 Requisitos: hosting o servidor con PHP 8.1 o superior (extension pdo_mysql) y MariaDB/MySQL.
 
 1. Importa en MariaDB los dos archivos SQL que te di: tpvwin_comun.sql y tpv2019.sql

@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($_POST['assignar'])) {                       // aquest dispositiu passa a ser el terminal triat
             $n = (int)$_POST['assignar'];
             if (!q1('SELECT 1 x FROM tpw_term WHERE ter_cod = ?', [$n])) throw new RuntimeException('Aquest terminal no existeix.');
-            setcookie(TERM_COOKIE, (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
+            setcookie(term_cookie(), (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
             header('Location: terminals.php?ok=1'); exit;
         }
         if (isset($_POST['esborrar'])) {
@@ -33,8 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         else ex('INSERT INTO tpw_term (ter_cod, ter_nom, ter_ser, ter_cal, ter_rcie) VALUES (?,?,?,?,?)', [$n, $nom, $ser, $cal, $rcie]);
         if (!q1('SELECT 1 x FROM tpw_term WHERE ter_ser = 1')) ex('UPDATE tpw_term SET ter_ser = 1 WHERE ter_cod = (SELECT m FROM (SELECT MIN(ter_cod) m FROM tpw_term) x)');
         $pdo->commit();
-        if ($orig && $orig !== $n && (int)($_COOKIE[TERM_COOKIE] ?? 0) === $orig)
-            setcookie(TERM_COOKIE, (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
+        if ($orig && $orig !== $n && (int)($_COOKIE[term_cookie()] ?? 0) === $orig)
+            setcookie(term_cookie(), (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
         header('Location: terminals.php?ok=3'); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = err_msg($e); }
 }
