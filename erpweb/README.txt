@@ -77,6 +77,9 @@ RESULTADO DE LA ÚLTIMA CONVERSIÓN (empresa 1, 2026)
 - Solo 2026: lo que solo estaba en 2024 (IVA tipo 6, precios de tarifa 3, artículos del proveedor 72) se borró en 2026.
 
 - Todo FACWIN de la empresa 1: 420.912 registros de 420.920 (las 9 diferencias son filas vacías sin clave) en ~20 s.
+- IMPORTACIÓN PROBADA (16/11/2026) en el servidor Plesk de fleca360.com, base fleca_prueba, con phpMyAdmin:
+  120 tablas y todos los recuentos iguales a FACWIN; el diario cuadra al céntimo (2024 y 2026).
+  Si una tabla se creó con otra estructura, el CREATE TABLE IF NOT EXISTS no la cambia: hay que borrarla antes (DROP TABLE).
 - T13TEN (trabajador-tienda): la cabecera de Paradox dice 26 y hay 27; la de más es "27 | 99". Se pasa. CONFIRMAR.
 - Comprobado: el Debe y el Haber del DIARIO cuadran al céntimo entre Paradox y el SQL
   (2024: 5.094.714,84 €, 35.084 apuntes; 2026: 7.074.953,43 €, 45.940 apuntes).
