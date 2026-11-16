@@ -1,4 +1,4 @@
--- Generado por generar_todo.ps1 el 16/11/2026 20:06
+-- Generado por generar_todo.ps1 el 16/11/2026 22:10
 SET NAMES utf8mb4;
 
 
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS `t21lin` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T23SAL (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (el primer campo se repite o está vacío))
+-- T23SAL (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t23sal` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `tienda` SMALLINT NOT NULL,
@@ -157,7 +157,7 @@ CREATE TABLE IF NOT EXISTS `t34mes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T42MOV (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (el primer campo se repite o está vacío))
+-- T42MOV (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t42mov` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `tienda` SMALLINT NOT NULL,
@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS `t42mov` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T44CRE (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (el primer campo se repite o está vacío))
+-- T44CRE (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t44cre` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `tienda` SMALLINT NOT NULL,
@@ -213,7 +213,7 @@ CREATE TABLE IF NOT EXISTS `t44cre` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T52ACC (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (el primer campo se repite o está vacío))
+-- T52ACC (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t52acc` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `tienda` SMALLINT NOT NULL,
@@ -293,7 +293,7 @@ CREATE TABLE IF NOT EXISTS `t60pres` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T61APC2 (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (el primer campo se repite o está vacío))
+-- T61APC2 (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t61apc2` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `tienda` SMALLINT NOT NULL,
@@ -323,11 +323,12 @@ CREATE TABLE IF NOT EXISTS `t61apc2` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T61APC3 (una tabla para todos: tienda, any; clave: tienda + any + primer campo (no se repite))
+-- T61APC3 (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t61apc3` (
+  `id` INT NOT NULL AUTO_INCREMENT,
   `tienda` SMALLINT NOT NULL,
   `any` SMALLINT NOT NULL,
-  `g_doc` INT NOT NULL,
+  `g_doc` INT NULL,
   `g_cod` INT NULL,
   `g_des` VARCHAR(27) NULL,
   `g_feci` DATE NULL,
@@ -347,7 +348,8 @@ CREATE TABLE IF NOT EXISTS `t61apc3` (
   `g_dep` INT NULL,
   `g_tra` INT NULL,
   `g_inci` INT NULL,
-  PRIMARY KEY (`tienda`, `any`, `g_doc`)
+  PRIMARY KEY (`id`),
+  KEY `extra` (`tienda`, `any`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
@@ -482,18 +484,20 @@ CREATE TABLE IF NOT EXISTS `t73albl` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T80ALM (una tabla para todos: tienda, any; clave: tienda + any + primer campo (no se repite))
+-- T80ALM (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t80alm` (
+  `id` INT NOT NULL AUTO_INCREMENT,
   `tienda` SMALLINT NOT NULL,
   `any` SMALLINT NOT NULL,
-  `tpv_art` INT NOT NULL,
+  `tpv_art` INT NULL,
   `tpv_des` VARCHAR(25) NULL,
   `tpv_can` DECIMAL(15,4) NULL,
-  PRIMARY KEY (`tienda`, `any`, `tpv_art`)
+  PRIMARY KEY (`id`),
+  KEY `extra` (`tienda`, `any`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T90MENC (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (el primer campo se repite o está vacío))
+-- T90MENC (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t90menc` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `tienda` SMALLINT NOT NULL,
@@ -517,7 +521,7 @@ CREATE TABLE IF NOT EXISTS `t90menc` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T90MENL (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (el primer campo se repite o está vacío))
+-- T90MENL (una tabla para todos: tienda, any; clave: tienda + any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t90menl` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `tienda` SMALLINT NOT NULL,

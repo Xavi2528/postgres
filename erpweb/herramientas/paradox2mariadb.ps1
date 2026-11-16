@@ -36,10 +36,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-if (-not ('PxV3.Lector' -as [type])) {
+if (-not ('PxV4.Lector' -as [type])) {
 Add-Type -Language CSharp -TypeDefinition @'
 using System; using System.IO; using System.Text; using System.Collections.Generic; using System.Globalization; using System.Linq;
-namespace PxV3 {
+namespace PxV4 {
   public class Campo { public string Nombre; public char Tipo; public int Tam; public int Escala; public int Precision; }
   public class Tabla {
     public List<Campo> Campos = new List<Campo>(); public int Clave; public int Registros;
@@ -162,6 +162,11 @@ namespace PxV3 {
       int any = extraCols.Length;   // >0 = hay columnas extra
       var cols = t.Campos.Select(c => c.Nombre.ToLower()).ToList(); int k = 0; string origen;
       if (t.Clave > 0) { k = t.Clave; origen = "clave de Paradox"; }
+      else if (any > 0) {
+        // Tabla que junta varias fuentes (años, números, tiendas): no se adivina la clave mirando solo una de ellas,
+        // porque en otra puede haber filas con el primer campo vacío o repetido. Se usa un id automático.
+        origen = "id nuevo (tabla sin clave en Paradox que junta varias fuentes)";
+      }
       else {
         var f0 = t.Campos.Count > 0 ? t.Campos[0].Tipo : '?';
         bool unica = (f0 == 'I' || f0 == 'S' || f0 == 'A' || f0 == '+') && t.Filas.Count > 0 && t.Filas.All(r => r[0] != null) && t.Filas.Select(r => Lit(r[0])).Distinct().Count() == t.Filas.Count;
@@ -231,15 +236,15 @@ try {
     $f = Get-ChildItem $Carpeta -File | Where-Object { $_.BaseName -ieq $tab -and $_.Extension -ieq '.db' } | Select-Object -First 1
     if (-not $f) { Write-Warning "No está $tab en $Carpeta"; continue }
     $mb = Get-ChildItem $Carpeta -File | Where-Object { $_.BaseName -ieq $tab -and $_.Extension -ieq '.mb' } | Select-Object -First 1
-    $t = [PxV3.Lector]::Leer($f.FullName, $(if ($mb) { $mb.FullName } else { $null }))
+    $t = [PxV4.Lector]::Leer($f.FullName, $(if ($mb) { $mb.FullName } else { $null }))
     if (-not $SinDecimal) {
       # Decimales de cada campo numérico según los datos de esta carpeta y de las de -TambienDe (así todos los años usan la misma estructura)
-      $lista = New-Object 'System.Collections.Generic.List[PxV3.Tabla]'; $lista.Add($t)
+      $lista = New-Object 'System.Collections.Generic.List[PxV4.Tabla]'; $lista.Add($t)
       foreach ($otra in $TambienDe) {
         $fo = Get-ChildItem $otra -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -ieq $tab -and $_.Extension -ieq '.db' } | Select-Object -First 1
-        if ($fo) { $lista.Add([PxV3.Lector]::Leer($fo.FullName, $null)) }
+        if ($fo) { $lista.Add([PxV4.Lector]::Leer($fo.FullName, $null)) }
       }
-      [PxV3.Lector]::DecidirDecimales($lista)
+      [PxV4.Lector]::DecidirDecimales($lista)
     }
     # Columnas extra: tienda, any (año), num (tablas numeradas como T15CP1..7)
     $ec = @(); $ev = @()
@@ -247,7 +252,7 @@ try {
     if ($Any -gt 0)    { $ec += 'any';    $ev += $Any }
     if ($Num -ge 0)    { $ec += 'num';    $ev += $Num }
     $dest = if ($Destino) { $Destino.ToLower() } else { $tab.ToLower() }
-    $r = [PxV3.Lector]::Escribir($t, $dest, $tab, [string[]]$ec, [int[]]$ev, $est, $dat)
+    $r = [PxV4.Lector]::Escribir($t, $dest, $tab, [string[]]$ec, [int[]]$ev, $est, $dat)
     $resumen += [pscustomobject]@{ tabla = $tab; paradox = $t.Registros; sql = $r[2]; descartadas = $r[3]; clave = $r[0]; avisos = ($t.Avisos -join '; ') }
   }
 } finally { $dat.Close() }

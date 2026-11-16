@@ -1,4 +1,4 @@
--- Generado por paradox2mariadb.ps1 el 16/11/2026 20:06 desde C:\facwin\1\2026
+-- Generado por paradox2mariadb.ps1 el 16/11/2026 22:10 desde C:\facwin\1\2026
 
 -- ALBCAB (una tabla para todos: any; clave: any + clave de Paradox)
 CREATE TABLE IF NOT EXISTS `albcab` (
@@ -204,7 +204,7 @@ CREATE TABLE IF NOT EXISTS `faclin` (
   PRIMARY KEY (`any`, `lin_clave`, `lin_num`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- ALBPAG (una tabla para todos: any; clave: any + id nuevo (el primer campo se repite o está vacío))
+-- ALBPAG (una tabla para todos: any; clave: any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `albpag` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `any` SMALLINT NOT NULL,
@@ -245,7 +245,7 @@ CREATE TABLE IF NOT EXISTS `cargos` (
   PRIMARY KEY (`any`, `lin_clave`, `lin_num`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- ALBMI (una tabla para todos: any; clave: any + id nuevo (el primer campo se repite o está vacío))
+-- ALBMI (una tabla para todos: any; clave: any + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `albmi` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `any` SMALLINT NOT NULL,

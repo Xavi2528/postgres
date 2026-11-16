@@ -1,8 +1,8 @@
--- Generado por generar_todo.ps1 el 16/11/2026 20:06
+-- Generado por generar_todo.ps1 el 16/11/2026 22:10
 SET NAMES utf8mb4;
 
 
--- T15CP (una tabla para todos: num; clave: num + id nuevo (el primer campo se repite o está vacío))
+-- T15CP (una tabla para todos: num; clave: num + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t15cp` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `num` SMALLINT NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS `t15cp` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- T15GP (una tabla para todos: num; clave: num + id nuevo (el primer campo se repite o está vacío))
+-- T15GP (una tabla para todos: num; clave: num + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `t15gp` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `num` SMALLINT NOT NULL,
@@ -41,14 +41,16 @@ CREATE TABLE IF NOT EXISTS `t15gp` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- GTIPOIMP (una tabla para todos: num; clave: num + primer campo (no se repite))
+-- GTIPOIMP (una tabla para todos: num; clave: num + id nuevo (tabla sin clave en Paradox que junta varias fuentes))
 CREATE TABLE IF NOT EXISTS `gtipoimp` (
+  `id` INT NOT NULL AUTO_INCREMENT,
   `num` SMALLINT NOT NULL,
-  `g_cod` INT NOT NULL,
+  `g_cod` INT NULL,
   `g_imp` INT NULL,
   `g_nom` VARCHAR(50) NULL,
   `em_let` VARCHAR(50) NULL,
   `em_size` VARCHAR(2) NULL,
-  PRIMARY KEY (`num`, `g_cod`)
+  PRIMARY KEY (`id`),
+  KEY `extra` (`num`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

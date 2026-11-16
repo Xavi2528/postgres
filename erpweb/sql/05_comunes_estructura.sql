@@ -1,4 +1,4 @@
--- Generado por paradox2mariadb.ps1 el 16/11/2026 20:06 desde C:\facwin\1
+-- Generado por paradox2mariadb.ps1 el 16/11/2026 22:10 desde C:\facwin\1
 
 -- FACREC (11160 registros en Paradox; clave: clave de Paradox)
 CREATE TABLE IF NOT EXISTS `facrec` (
