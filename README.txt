@@ -11,8 +11,10 @@ MULTIEMPRESA (v1.40, fase 1) - tpvweb.com/<empresa>
   3. Añadir tienda: codigo (60), nombre (el pueblo) y su base (p. ej. tpv2019 o la que cree install.php).
   4. "Pasar trabajadores": crea un usuario por cada trabajador de la tienda (T13TRA) con su misma clave.
      A los que no tengan clave, ponsela en Usuarios. Ahi tambien se marcan las tiendas de cada uno.
-  5. En config.local.php pon 'multi' => true. Desde entonces se entra por http://SERVIDOR/tpvweb/<empresa>
-     con codigo de trabajador, tienda y contraseña. Para volver atras, 'multi' => false.
+  5. En config.local.php pon 'multi' => true. Desde entonces cada tienda entra por su direccion,
+     http://SERVIDOR/tpvweb/<base de la tienda> (p. ej. /rie001), solo con codigo y contraseña.
+     Tambien vale /<empresa> (pide la tienda). En http://SERVIDOR/tpvweb sin nada no se entra:
+     pide la empresa o tienda, o crear una nueva. Para volver atras, 'multi' => false.
   Necesita Apache con mod_rewrite (el .htaccess ya trae la regla) y MariaDB.
 
 Requisitos: hosting o servidor con PHP 8.1 o superior (extension pdo_mysql) y MariaDB/MySQL.

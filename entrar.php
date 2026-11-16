@@ -1,6 +1,8 @@
 <?php
-// Entrada de cada empresa (multiempresa): tpvweb.com/<empresa> -> trabajador (código), tienda y contraseña.
-// La regla del .htaccess lleva /<empresa> a entrar.php?e=<empresa>.
+// Entrada (multiempresa). La regla del .htaccess lleva /<nombre> a entrar.php?e=<nombre>, donde <nombre> es:
+//  - el de la base de una tienda (p. ej. /rie001): la empresa y la tienda ya se saben, solo se pide código y contraseña;
+//  - o el de una empresa (p. ej. /cangirabent): se pide código, tienda y contraseña.
+// Sin nombre (localhost/tpvweb) no se entra en ninguna caja: se pide la empresa o tienda, o crear una nueva.
 require __DIR__ . '/inc/app.php';
 if (!es_multi()) { header('Location: login.php'); exit; }
 require_once __DIR__ . '/inc/central.php';
@@ -8,9 +10,13 @@ require_once __DIR__ . '/inc/central.php';
 $slug = strtolower(trim((string)($_GET['e'] ?? $_POST['e'] ?? '')));
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';   // carpeta del programa (p. ej. /tpvweb/)
 $err = ''; $emp = null; $tiendas = [];
-try { $emp = central_empresa($slug); if ($emp) $tiendas = central_tiendas((int)$emp['id']); }
-catch (Throwable $e) { $err = 'No se puede abrir la base central: ' . err_msg($e); }
-if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa activa con el nombre «' . $slug . '».';
+$fija = null;   // tienda fijada por la dirección
+try {
+    if ($slug !== '' && nombre_base_ok($slug) && ($fija = central_tienda_por_base($slug))) {
+        $emp = qc1('SELECT * FROM empresas WHERE id = ?', [(int)$fija['empresa_id']]); $tiendas = [$fija];
+    } else { $emp = central_empresa($slug); if ($emp) $tiendas = central_tiendas((int)$emp['id']); }
+} catch (Throwable $e) { $err = 'No se puede abrir la base central: ' . err_msg($e); }
+if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni tienda activa con el nombre «' . $slug . '».';
 $ckTienda = $emp ? 'tpv_tienda_' . (int)$emp['id'] : '';
 
 if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -30,7 +36,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST') {
             exc('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [(int)$u['id']]);
             central_log('entrar', $u['codigo'] . ' ' . $u['nombre'], (int)$emp['id'], (int)$u['id'], (int)$t['id']);
             $ck = ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'];
-            setcookie('tpv_emp', $emp['slug'], $ck);                 // la próxima vez, login.php va directo a esta empresa
+            setcookie('tpv_ult', $slug, $ck);                         // la próxima vez sale escrito en la entrada sin nombre
             setcookie($ckTienda, (string)(int)$t['id'], $ck);         // y la tienda sale ya elegida
             header('Location: caja.php'); exit;
         }
@@ -40,6 +46,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $tSel = (int)($_POST['tienda'] ?? ($ckTienda !== '' ? ($_COOKIE[$ckTienda] ?? 0) : 0));
+$ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$/', $ult)) $ult = '';
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <base href="<?= h($base) ?>">
 <title><?= h($emp['nombre'] ?? 'tpvweb') ?></title><link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>">
@@ -51,16 +58,18 @@ document.addEventListener('pointerdown', () => { const t = window.top.document; 
 <?php if (!$emp): ?>
 <form method="get" action="entrar.php" class="card"><h1>tpvweb</h1>
 <?php if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
-<label>Empresa<input name="e" value="<?= h($slug) ?>" autocomplete="organization" autocapitalize="none" required autofocus></label>
+<label>Empresa o tienda (p. ej. rie001)<input name="e" value="<?= h($slug !== '' ? $slug : $ult) ?>" autocomplete="organization" autocapitalize="none" required autofocus></label>
 <button>Continuar</button>
+<p style="text-align:center;margin:14px 0 0"><a href="multi.php">¿Empresa nueva? Crear una</a></p>
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0">Versión <?= h(VERSION) ?></p></form>
 <?php else: ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"><h1><?= h($emp['nombre']) ?></h1>
+<?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
 <?php if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
 <label>Código de trabajador<input name="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="username" required autofocus></label>
 <?php if (count($tiendas) === 1): ?>
-<input type="hidden" name="tienda" value="<?= (int)$tiendas[0]['id'] ?>"><p>Tienda: <b><?= h($tiendas[0]['nombre']) ?></b></p>
+<input type="hidden" name="tienda" value="<?= (int)$tiendas[0]['id'] ?>"><?php if (!$fija) echo '<p>Tienda: <b>' . h($tiendas[0]['nombre']) . '</b></p>'; ?>
 <?php elseif ($tiendas): ?>
 <label>Tienda<select name="tienda" required><?php foreach ($tiendas as $t) echo '<option value="' . (int)$t['id'] . '"' . ((int)$t['id'] === $tSel ? ' selected' : '') . '>' . h($t['nombre']) . ' (' . (int)$t['codigo'] . ')</option>'; ?></select></label>
 <?php else: ?>
@@ -68,6 +77,6 @@ document.addEventListener('pointerdown', () => { const t = window.top.document; 
 <?php endif; ?>
 <label>Contraseña<input type="password" name="clave" autocomplete="current-password" required></label>
 <button>Entrar</button>
-<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><a href="entrar.php">Otra empresa</a> · Versión <?= h(VERSION) ?></p></form>
+<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><a href="entrar.php">Otra empresa o tienda</a> · Versión <?= h(VERSION) ?></p></form>
 <?php endif; ?>
 </body></html>

@@ -7,6 +7,8 @@ require_once __DIR__ . '/inc/central.php';
 function admin_ok(): bool { return es_local() || !empty($_SESSION['superadmin']); }
 function volver(string $q = '', string $msg = ''): void { if ($msg !== '') $_SESSION['multi_msg'] = $msg; header('Location: multi.php' . ($q !== '' ? '?' . $q : '')); exit; }
 
+$base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
+$url = fn(string $slug) => (($_SERVER['HTTP_HOST'] ?? '') !== '' ? ($GLOBALS['https'] ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'] : '') . $base . $slug;
 $err = '';
 if (cfg('driver') !== 'mysql') exit('La multiempresa necesita MariaDB/MySQL (driver mysql en config.php).');
 if (isset($_GET['salir'])) { unset($_SESSION['superadmin']); header('Location: tpv.html'); exit; }   // SORTIR: cierra la administración y va a la entrada del TPV
@@ -80,8 +82,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $tid = (int)dbc()->lastInsertId();
             central_log($nueva ? 'tienda_alta_base_nueva' : 'tienda_alta', "$cod $b", $eid, null, $tid);
             if ($nueva) {
+                $yaUno = (bool)qc1("SELECT 1 x FROM usuarios WHERE empresa_id = ? AND codigo = '1'", [$eid]);
                 central_importar_trabajadores($tid);
-                volver('emp=' . $eid, "Tienda creada con su base nueva «{$b}». Ya se puede entrar con el código 1 (ENCARREGAT/DA) y la contraseña que has puesto.");
+                volver('emp=' . $eid, "Tienda creada con su base nueva «{$b}». Se entra por " . $url($b) . ' con el código 1 (ENCARREGAT/DA) y '
+                    . ($yaUno ? 'la contraseña que ya tenía en las otras tiendas de la empresa (la que acabas de poner solo vale dentro de la tienda, en Funcions).' : 'la contraseña que has puesto.'));
             }
             volver('emp=' . $eid, 'Tienda añadida. Ahora puedes pasar sus trabajadores.');
         }
@@ -126,8 +130,6 @@ $msg = (string)($_SESSION['multi_msg'] ?? ''); unset($_SESSION['multi_msg']);
 $eid = (int)($_GET['emp'] ?? $_POST['emp'] ?? 0);
 $emp = $hay && $eid ? qc1('SELECT * FROM empresas WHERE id = ?', [$eid]) : null;
 $ESTADOS = [0 => 'Pendiente de confirmar', 1 => 'Activa', 2 => 'Bloqueada'];
-$base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
-$url = fn(string $slug) => (($_SERVER['HTTP_HOST'] ?? '') !== '' ? '//' . $_SERVER['HTTP_HOST'] : '') . $base . $slug;
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración multiempresa</title>
 <link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>"><style>.chk{display:flex;gap:12px;flex-wrap:wrap}.chk label{flex-direction:row;align-items:center;color:var(--ink);font-size:15px}</style></head><body>
 <header class="top"><strong>ADMINISTRACIÓN MULTIEMPRESA</strong><span class="sp"></span><span class="yr">v<?= h(VERSION) ?></span>
@@ -165,8 +167,8 @@ if (!$hay): ?>
 <?= (int)$emp['estado'] === 1 ? '<input type="hidden" name="estado" value="2"><button class="bad">Bloquear empresa</button>' : '<input type="hidden" name="estado" value="1"><button>Activar empresa</button>' ?></form></div>
 
 <div class="card"><h2>Tiendas</h2>
-<?php if ($tiendas): ?><div class="scroll"><table><tr><th class="n">Código</th><th>Nombre</th><th>Base</th><th>Estado</th><th></th></tr>
-<?php foreach ($tiendas as $t) echo '<tr><td class="n">' . (int)$t['codigo'] . '</td><td>' . h($t['nombre']) . '</td><td>' . h($t['db_nombre']) . '</td><td>' . ((int)$t['activa'] ? 'Activa' : 'Desactivada') . '</td><td>'
+<?php if ($tiendas): ?><div class="scroll"><table><tr><th class="n">Código</th><th>Nombre</th><th>Dirección de la tienda</th><th>Estado</th><th></th></tr>
+<?php foreach ($tiendas as $t) echo '<tr><td class="n">' . (int)$t['codigo'] . '</td><td>' . h($t['nombre']) . '</td><td><a href="' . h($url($t['db_nombre'])) . '" target="_blank" title="Dirección de entrada de esta tienda">' . h($url($t['db_nombre'])) . '</a></td><td>' . ((int)$t['activa'] ? 'Activa' : 'Desactivada') . '</td><td>'
     . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="importar"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec" title="Crea un usuario por cada trabajador de la tienda (T13TRA), con su misma clave">Pasar trabajadores</button></form> '
     . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="tienda_activa"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><input type="hidden" name="activa" value="' . ((int)$t['activa'] ? 0 : 1) . '"><button class="sec">' . ((int)$t['activa'] ? 'Desactivar' : 'Activar') . '</button></form></td></tr>'; ?>
 </table></div><?php endif; ?>

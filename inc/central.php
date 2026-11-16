@@ -108,6 +108,10 @@ function central_empresa(string $slug): ?array {
     if (!slug_ok($slug)) return null;
     return qc1('SELECT * FROM empresas WHERE slug = ? AND estado = 1', [$slug]);
 }
+/** Tienda activa (de empresa activa) por el nombre de su base: la dirección localhost/tpvweb/rie001. */
+function central_tienda_por_base(string $db): ?array {
+    return qc1('SELECT t.* FROM tiendas t JOIN empresas e ON e.id = t.empresa_id WHERE t.db_nombre = ? AND t.activa = 1 AND e.estado = 1', [$db]);
+}
 function central_tiendas(int $emp): array { return qc('SELECT * FROM tiendas WHERE empresa_id = ? AND activa = 1 ORDER BY codigo', [$emp]); }
 
 /** Comprueba usuario, tienda y contraseña. Devuelve la fila de acceso (usuario + tienda) o null. */
