@@ -46,6 +46,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $tSel = (int)($_POST['tienda'] ?? ($ckTienda !== '' ? ($_COOKIE[$ckTienda] ?? 0) : 0));
+$reintento = $err !== '' && trim((string)($_POST['codigo'] ?? '')) !== '';   // clave equivocada: el cuadro de la clave sale vacío y con el cursor
 $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$/', $ult)) $ult = '';
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <base href="<?= h($base) ?>">
@@ -57,7 +58,7 @@ document.addEventListener('pointerdown', () => { const t = window.top.document; 
 </head><body class="login">
 <?php if (!$emp): ?>
 <form method="get" action="entrar.php" class="card"><h1>tpvweb</h1>
-<?php if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
+<?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
 <label>Empresa o tienda (p. ej. rie001)<input name="e" value="<?= h($slug !== '' ? $slug : $ult) ?>" autocomplete="organization" autocapitalize="none" required autofocus></label>
 <button>Continuar</button>
 <p style="text-align:center;margin:14px 0 0"><a href="multi.php">¿Empresa nueva? Crear una</a></p>
@@ -65,9 +66,9 @@ document.addEventListener('pointerdown', () => { const t = window.top.document; 
 <?php else: ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"><h1><?= h($emp['nombre']) ?></h1>
 <?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
-<?php if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
+<?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
-<label>Código de trabajador<input name="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="username" required autofocus></label>
+<label>Código de trabajador<input name="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="off" required<?= $reintento ? '' : ' autofocus' ?>></label>
 <?php if (count($tiendas) === 1): ?>
 <input type="hidden" name="tienda" value="<?= (int)$tiendas[0]['id'] ?>"><?php if (!$fija) echo '<p>Tienda: <b>' . h($tiendas[0]['nombre']) . '</b></p>'; ?>
 <?php elseif ($tiendas): ?>
@@ -75,8 +76,8 @@ document.addEventListener('pointerdown', () => { const t = window.top.document; 
 <?php else: ?>
 <p class="err">Esta empresa aún no tiene ninguna tienda activa.</p>
 <?php endif; ?>
-<label>Contraseña<input type="password" name="clave" autocomplete="current-password" required></label>
+<label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" required<?= $reintento ? ' autofocus' : '' ?>></label>
 <button>Entrar</button>
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><a href="entrar.php">Otra empresa o tienda</a> · Versión <?= h(VERSION) ?></p></form>
 <?php endif; ?>
-</body></html>
+<script src="assets/pwd.js"></script><script>(function () { const a = document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>

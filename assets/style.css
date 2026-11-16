@@ -87,3 +87,7 @@ main.wide{max-width:none;margin:4px 6px;padding:0}
 .pin-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0;user-select:none;-webkit-user-select:none}.pin-k button{font-size:30px;min-height:68px;border-radius:10px}.pin-k .sec{font-size:20px}.pin-k .okk{font-size:20px;background:var(--ok)}
 
 .modal .box{position:relative}.modal .box .sortir{display:flex;justify-content:flex-end;margin:-6px -6px 6px 0}.modal .box .sortir button{font-weight:700;font-size:17px;padding:8px 16px;background:linear-gradient(#fff,#e6e6e6);color:#222;border:1px solid #999;border-radius:6px;cursor:pointer}
+
+/* claves: texto tapado, así el navegador no ofrece guardarlas */
+input.pwd{-webkit-text-security:disc;text-security:disc;font-family:Verdana,sans-serif;letter-spacing:.1em}
+.aviso{background:#fdecea;border:2px solid var(--bad);color:var(--bad);font-weight:700;border-radius:8px;padding:10px 12px;margin:8px 0}

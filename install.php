@@ -176,13 +176,13 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0
       <label>Servidor<input name="host" value="<?= h($v['host']) ?>" required></label>
       <label>Puerto<input name="port" value="<?= h($v['port']) ?>" inputmode="numeric" required></label>
       <label>Usuario administrador<input name="user" value="<?= h($v['user']) ?>" required autocomplete="off"></label>
-      <label>Clave del usuario<input type="password" name="password" autocomplete="new-password"></label>
+      <label>Clave del usuario<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="password"></label>
       <label>Nombre de la base nueva<input name="db" value="<?= h($v['db']) ?>" required></label>
     </div>
     <p><label><input type="checkbox" name="crear_usuario" value="1" <?= $v['crear_usuario'] === '1' ? 'checked' : '' ?>> Crear un usuario propio para el TPV (recomendado: así la web no usa root)</label></p>
     <div class="form">
       <label>Usuario nuevo<input name="nuevo_user" value="<?= h($v['nuevo_user']) ?>" autocomplete="off"></label>
-      <label>Clave del usuario nuevo (8 o más)<input type="password" name="nuevo_pass" autocomplete="new-password"></label>
+      <label>Clave del usuario nuevo (8 o más)<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="nuevo_pass"></label>
     </div>
   </fieldset>
   <fieldset><legend>2. Tienda</legend>
@@ -196,8 +196,8 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0
   </fieldset>
   <fieldset><legend>3. Claves</legend>
     <div class="form">
-      <label>Clave para entrar en la web (8 o más)<input type="password" name="admin" autocomplete="new-password" required></label>
-      <label>Llave maestra (10 o más, abre todo)<input type="password" name="maestra" autocomplete="new-password" required></label>
+      <label>Clave para entrar en la web (8 o más)<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="admin" required></label>
+      <label>Llave maestra (10 o más, abre todo)<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" required></label>
       <label>Código del encargado/a (números)<input name="clave_tra" value="<?= h($v['clave_tra']) ?>" inputmode="numeric" maxlength="10"></label>
     </div>
     <p class="ayuda">Se crea un trabajador "ENCARREGAT/DA" con todos los permisos y ese código. Los demás trabajadores se dan de alta en Gestió &gt; Treballadors o llegan de la central.</p>
@@ -205,4 +205,4 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0
   <p style="text-align:center"><button class="grande" <?= $reqOk ? '' : 'disabled' ?>>INSTALAR</button></p>
   </form>
 <?php endif; ?>
-</main></body></html>
+</main><script src="assets/pwd.js"></script></body></html>
