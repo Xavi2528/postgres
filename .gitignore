@@ -1,0 +1,25 @@
+# ---- NUNCA SUBIR: datos reales y claves ----
+# SQL con datos de clientes, ventas, contabilidad... (generados desde FACWIN)
+erpweb/sql/*datos*.sql
+erpweb/sql_*/
+# Volcados de bases de datos sueltos
+/*.sql
+# Claves y datos de cada instalación de tpvweb
+config.local.php
+tpvweb/data/
+# Paquetes de tienda (llevan ventas reales) y tablas Paradox reales
+*.MMM
+*.mmm
+# (las plantillas vacías de tpvweb/inc/mmm/*.db sí se suben)
+
+# ---- No hace falta subir ----
+# Versiones anteriores en zip (el código ya está en tpvweb/)
+*.zip
+# Capturas de pantalla y paquetes de prueba
+imagenes/
+# Archivos temporales
+*.tmp
+*.bak
+~*
+Thumbs.db
+desktop.ini

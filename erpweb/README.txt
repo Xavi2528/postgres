@@ -1,0 +1,96 @@
+ERP WEB (FACWIN en PHP + MariaDB)
+=================================
+Paso de FACWIN (Delphi + Paradox) a PHP + MariaDB, dentro de la multiempresa de tpvweb.
+
+ARQUITECTURA (decidida el 16/11/2026)
+- tpvweb_central: empresas, tiendas, usuarios y permisos (como ahora en tpvweb).
+- UNA SOLA BASE POR EMPRESA con el ERP y todas sus tiendas. Nombre: 3 primeras letras de la empresa + número (can001).
+- Las tablas de tienda (tickets, Z, movimientos, presencia, clientes de tienda, créditos, encargos, pedidos al obrador)
+  llevan una columna "tienda". tpvweb se adaptará para filtrar por la tienda en la que se entra.
+- Clientes de factura: solo en el ERP. Clientes de tienda: de su tienda (tienda + código), se buscan desde todas.
+- Créditos: quedan en la tienda donde se fía; se cobran en cualquiera.
+- Todos los años en la misma base (fecha en cada tabla), no una carpeta por año.
+
+DOCUMENTOS (decidido: tablas separadas, como FACWIN)
+- Venta: albarán ALBCAB/ALBLIN, factura FACCABC/FACLIN (misma estructura). El albarán guarda su factura en alb_fact.
+- Compra: pedido ALBMPED/ALBMLP, albarán ALBMC/ALBML, factura FACMC/FACML (misma estructura salvo 2 campos).
+- Ticket de tienda: T21CAB/T21LIN (de tpvweb, con columna tienda).
+- Código PHP compartido: una sola pantalla de documento que recibe la tabla. Facturas aparte por VeriFactu.
+- Velocidad: depende de los índices, no de separar o unir. Al hacer las pantallas, añadir índices por fecha,
+  cliente/proveedor, número, alb_fact y artículo; el diario por cuenta y fecha.
+
+PANTALLAS
+- Enter pasa al siguiente campo, como en Delphi (no envía el formulario).
+- Búsquedas al momento con fetch() contra PHP que devuelve JSON, sin recargar la página.
+
+CARPETAS
+- herramientas\paradox2mariadb.ps1  Convierte tablas Paradox a SQL. Solo LEE las tablas Paradox. Lector en C#: segundos.
+- sql\01_maestros_estructura.sql    CREATE TABLE de los maestros (clientes, artículos, proveedores...).
+- sql\02_maestros_datos.sql         Datos de la empresa 1, año 2026.
+- herramientas\generar_todo.ps1     Genera todos los SQL de una empresa de una vez.
+- sql\01_maestros_*                 Maestros (último año): clientes, artículos, proveedores, formas de pago, bancos,
+                                    series, asientos predefinidos, centros, departamentos, proyectos, divisas...
+- sql\03_anuales_estructura.sql     Tablas de cada año juntas, con columna `any` (año) en la clave:
+                                    ventas (ALBCAB, ALBLIN, FACCABC, FACLIN...), compras (ALBMC, ALBML, ALBMPED,
+                                    FACMC, FACML...), contabilidad (DIARIO, SALDOS, SUBCTA) e INVENTARIO.
+- sql\04_anuales_datos_<año>.sql    Datos de ese año (borra e inserta solo ese `any`).
+- sql\05_comunes_* / 06_*           Lo que FACWIN guarda en la carpeta de la empresa: recibos (FACREC), remesas
+                                    (FACREM), lotes (LOTES), plantillas de albarán (ALBPLANC/ALBPLANL).
+                                    También producción (FORCAB, FORLIN, GOTAREA...), personal (TRABAJO, JORNADA),
+                                    stock (ARTST), clientes de tienda (CLITPV, clave cli_tie + cli_cod) y la
+                                    configuración de tiendas que lleva la central (T49TEN, T49TAR, T13TEN, T15CONF...).
+- sql\07_globales_* / 08_*          Lo de C:\facwin común a todas las empresas: BALANCE, BTITULO, BDIARIO.
+- sql\09_numeradas_* / 10_*         Tablas repetidas con número unidas en una con columna `num` (sin número = 0):
+                                    T15CP/T15CP1..7 -> t15cp, T15GP1..7 -> t15gp, GTIPOIMP/GTIPOIMP1..23 -> gtipoimp.
+- sql\11_tiendas_* / 12_*           Lo recibido de cada tienda (C:\facwin\<empresa>\CENTRAL\<tienda>\<año>) con columnas
+                                    `tienda` y `any`: tickets (T21CAB/T21LIN), Z (T24CIE), créditos (T44CRE),
+                                    presencia (T60PRES), APPCC (T61APC3), encargos (T71*), pedidos (T72PED)...
+                                    Mismos nombres de tabla que tpvweb, que trabajará sobre ellas filtrando por tienda.
+  LOS ARCHIVOS *datos*.sql CONTIENEN DATOS PERSONALES: no subirlos a GitHub ni dentro de la carpeta web (httpdocs).
+  Orden de importación: 01, 02, 03, 04 (cada año), 05, 06, 07, 08, 09, 10, 11, 12.
+  No se pasan las tablas T* de las carpetas de año (T11ART, T13TRA...): son copias de paso para montar los
+  paquetes .MMM y casi todas están vacías.
+
+VOLVER A GENERAR TODO (lo normal; unos 10 segundos)
+  cd C:\tpvweb\erpweb
+  .\herramientas\generar_todo.ps1                         (empresa 1, años 2024 y 2026)
+  .\herramientas\generar_todo.ps1 -Empresa C:\facwin\2 -Anys 2026 -Salida C:\tpvweb\erpweb\sql_emp2
+
+VOLVER A GENERAR LOS MAESTROS A MANO (PowerShell)
+  cd C:\tpvweb\erpweb
+  $t = 'CLIENTS','CLIGRU','CLIETI','CLIPLAN','GCLIEN','GCLIVEN','ARTICLES','ARTPREU','ARTCLI','ARTNOMT','ARTCOSTE',
+       'ARTESP','ARTGANA','ARTCONF','GART','GPROD','GTIPO','GFAB','GMED','GFORM','TIVA','ALMACEN','PROVEED','ARTPROV',
+       'FPAGO','BANCO','GSERIE','GRUTA','REPRES'
+  .\herramientas\paradox2mariadb.ps1 -Carpeta C:\facwin\1\2026 -Tablas $t -Estructura sql\01_maestros_estructura.sql -Datos sql\02_maestros_datos.sql
+  (tarda 2 segundos; -Base can001 añade USE `can001`; al principio)
+
+TABLAS POR AÑO
+  ALB_CLAVE / LIN_CLAVE = serie + número y la numeración vuelve a empezar cada año (A10 existe en 2024 y en 2026):
+  por eso la clave es año + clave de FACWIN. La lista de tablas de cada tipo está en generar_todo.ps1.
+
+PROBAR EN MARIADB
+  Crear una base de prueba e importar primero 01_maestros_estructura.sql y después 02_maestros_datos.sql
+  (phpMyAdmin > Importar, o:  mysql -u usuario -p base_prueba < sql\01_maestros_estructura.sql).
+
+RESULTADO DE LA ÚLTIMA CONVERSIÓN (empresa 1, 2026)
+- 29 tablas, 10.089 registros; cuadran con Paradox salvo 7 filas vacías (sin código) que se descartan.
+- Solo 2026: lo que solo estaba en 2024 (IVA tipo 6, precios de tarifa 3, artículos del proveedor 72) se borró en 2026.
+
+- Todo FACWIN de la empresa 1: 420.912 registros de 420.920 (las 9 diferencias son filas vacías sin clave) en ~20 s.
+- T13TEN (trabajador-tienda): la cabecera de Paradox dice 26 y hay 27; la de más es "27 | 99". Se pasa. CONFIRMAR.
+- Comprobado: el Debe y el Haber del DIARIO cuadran al céntimo entre Paradox y el SQL
+  (2024: 5.094.714,84 €, 35.084 apuntes; 2026: 7.074.953,43 €, 45.940 apuntes).
+
+NÚMEROS CON DECIMALES (decidido: DECIMAL, no DOUBLE)
+- Importes, bases, cuotas de IVA, totales: DECIMAL(15,2).
+- Precios, cantidades, costes, descuentos, unidades: DECIMAL(15,4) (aunque hoy tengan 2, por si mañana hacen falta).
+- Si los datos tienen más decimales: DECIMAL(15,6). El conversor lo decide mirando todos los años, y nunca recorta
+  un valor salvo en los que avisa (diferencias de menos de una millonésima: costes calculados de ARTCOSTE y
+  7 importes de plantillas de albarán ALBPLANC).
+- Así 140.10000000000002 (error de coma flotante de Paradox) queda 140.1.
+
+SIGUIENTE
+- Probar la importación en MariaDB.
+- Empresa 2 (C:\facwin\2, solo 2026):  .\herramientas\generar_todo.ps1 -Empresa C:\facwin\2 -Anys 2026 -Salida ...\sql_emp2
+- Empezar las pantallas PHP (Enter = siguiente campo; búsquedas con fetch() + JSON).
+- Adaptar tpvweb a la base de empresa (columna `tienda` en sus tablas).
