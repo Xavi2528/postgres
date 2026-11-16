@@ -1,0 +1,30 @@
+# Tablas de tienda que son de cada AÑO: su numeración (Z, tickets, encargos...) vuelve a empezar cada año.
+# En la base de empresa llevan la clave tienda + any + la suya. El resto de tablas de tienda llevan tienda + la suya.
+# Lo leen inc/instalar/generar_empresa.ps1 (tpvweb) y erpweb/herramientas/generar_todo.ps1 (datos de FACWIN).
+t21cab
+t21lin
+t21tras
+t21trasl
+t22cob
+t22pcab
+t22plin
+t23sal
+t24cie
+t24tras
+t42mov
+t42tras
+t44tras
+t60pres
+t71enc
+t71encl
+t71tras
+t71trasl
+t72ped
+t72tras
+t73alb
+t73albl
+t73tras
+t73trasl
+t90trasl
+t12tras
+tpvtemp

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.47 · 16/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.48 · 16/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -86,7 +86,19 @@ function db(): PDO {
     if (es_multi()) {                                  // la base de la tienda la decide la sesión, nunca la petición
         $b = (string)($_SESSION['tienda_db'] ?? '');
         if (!nombre_base_ok($b)) throw new RuntimeException('La sesión no tiene tienda: vuelve a entrar.');
-        return $pool['m:' . $b] ??= pdo_mysql($b);
+        if (isset($pool['m:' . $b])) return $pool['m:' . $b];
+        $pdo = pdo_mysql($b);
+        if (!empty($_SESSION['en_empresa'])) {
+            // Base de empresa (v1.48): las vistas solo enseñan lo de la tienda de la conexión, y en las tablas de cada año,
+            // lo de su año de trabajo (T52ACC.EM_ANY, como el tpvwin: cambia al hacer el cambio de año, no al cambiar la fecha).
+            $cod = (int)($_SESSION['tienda_cod'] ?? 0);
+            if ($cod < 1 || $cod > 32767) throw new RuntimeException('La sesión no tiene código de tienda: vuelve a entrar.');
+            $pdo->exec('SET @tienda = ' . $cod . ', @any = NULL');
+            $any = 0; try { $any = (int)$pdo->query('SELECT em_any FROM t52acc LIMIT 1')->fetchColumn(); } catch (Throwable $e) {}
+            if ($any < 2000 || $any > 2100) $any = (int)date('Y');
+            $pdo->exec('SET @any = ' . $any);
+        }
+        return $pool['m:' . $b] = $pdo;
     }
     $y = year();
     if (isset($pool[$y])) return $pool[$y];

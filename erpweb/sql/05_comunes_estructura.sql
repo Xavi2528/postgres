@@ -1,4 +1,4 @@
--- Generado por paradox2mariadb.ps1 el 16/11/2026 22:10 desde C:\facwin\1
+-- Generado por paradox2mariadb.ps1 el 16/11/2026 22:32 desde C:\facwin\1
 
 -- FACREC (11160 registros en Paradox; clave: clave de Paradox)
 CREATE TABLE IF NOT EXISTS `facrec` (
@@ -587,43 +587,11 @@ CREATE TABLE IF NOT EXISTS `t49tar` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- T49TURNO (2 registros en Paradox; clave: primer campo (no se repite))
-CREATE TABLE IF NOT EXISTS `t49turno` (
-  `g_cod` INT NOT NULL,
-  `g_des` VARCHAR(25) NULL,
-  `g_hori` TIME NULL,
-  `g_horf` TIME NULL,
-  PRIMARY KEY (`g_cod`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
 -- T13TEN (26 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
 CREATE TABLE IF NOT EXISTS `t13ten` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `g_cod` INT NULL,
   `g_tie` INT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- T15CONF (820 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
-CREATE TABLE IF NOT EXISTS `t15conf` (
-  `id` INT NOT NULL AUTO_INCREMENT,
-  `tpv_tip` VARCHAR(2) NULL,
-  `tpv_cai` INT NULL,
-  `tpv_nump` INT NULL,
-  `tpv_pos` INT NULL,
-  `tpv_art` INT NULL,
-  `tpv_pan` VARCHAR(6) NULL,
-  `tpv_des` VARCHAR(15) NULL,
-  `tpv_des1` VARCHAR(15) NULL,
-  `tpv_des2` VARCHAR(15) NULL,
-  `tpv_bmp` VARCHAR(50) NULL,
-  `tpv_col` VARCHAR(15) NULL,
-  `tpv_bold` TINYINT(1) NULL,
-  `tpv_flat` TINYINT(1) NULL,
-  `tpv_tar` INT NULL,
-  `tpv_pda` VARCHAR(15) NULL,
-  `tpv_pda1` VARCHAR(15) NULL,
-  `tpv_pda2` VARCHAR(15) NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -634,33 +602,6 @@ CREATE TABLE IF NOT EXISTS `t15pant` (
   `g_tip` INT NULL,
   `g_pda` TINYINT(1) NULL,
   PRIMARY KEY (`g_cod`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- T33PAN (10 registros en Paradox; clave: primer campo (no se repite))
-CREATE TABLE IF NOT EXISTS `t33pan` (
-  `g_cod` INT NOT NULL,
-  `g_des` VARCHAR(25) NULL,
-  `g_bmp` VARCHAR(50) NULL,
-  `g_pos` INT NULL,
-  PRIMARY KEY (`g_cod`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- T11PROM (0 registros en Paradox; clave: clave de Paradox)
-CREATE TABLE IF NOT EXISTS `t11prom` (
-  `art_doc` INT NOT NULL,
-  `art_nom` VARCHAR(30) NULL,
-  `art_fec` DATE NULL,
-  `art_fec1` DATE NULL,
-  `art_cod` INT NULL,
-  `art_cod1` INT NULL,
-  `art_gru` INT NULL,
-  `g_mhori` TIME NULL,
-  `g_mhorf` TIME NULL,
-  `g_thori` TIME NULL,
-  `g_thorf` TIME NULL,
-  `art_tar` INT NULL,
-  `art_dto` DECIMAL(15,4) NULL,
-  PRIMARY KEY (`art_doc`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- T50CLAC (37 registros en Paradox; clave: primer campo (no se repite))
@@ -757,5 +698,68 @@ CREATE TABLE IF NOT EXISTS `t90men` (
   `g_fecf` DATE NULL,
   `g_caj` INT NULL,
   PRIMARY KEY (`g_doc`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- T15CONF (820 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
+CREATE TABLE IF NOT EXISTS `cen_t15conf` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `tpv_tip` VARCHAR(2) NULL,
+  `tpv_cai` INT NULL,
+  `tpv_nump` INT NULL,
+  `tpv_pos` INT NULL,
+  `tpv_art` INT NULL,
+  `tpv_pan` VARCHAR(6) NULL,
+  `tpv_des` VARCHAR(15) NULL,
+  `tpv_des1` VARCHAR(15) NULL,
+  `tpv_des2` VARCHAR(15) NULL,
+  `tpv_bmp` VARCHAR(50) NULL,
+  `tpv_col` VARCHAR(15) NULL,
+  `tpv_bold` TINYINT(1) NULL,
+  `tpv_flat` TINYINT(1) NULL,
+  `tpv_tar` INT NULL,
+  `tpv_pda` VARCHAR(15) NULL,
+  `tpv_pda1` VARCHAR(15) NULL,
+  `tpv_pda2` VARCHAR(15) NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- T33PAN (10 registros en Paradox; clave: primer campo (no se repite))
+CREATE TABLE IF NOT EXISTS `cen_t33pan` (
+  `g_cod` INT NOT NULL,
+  `g_des` VARCHAR(25) NULL,
+  `g_bmp` VARCHAR(50) NULL,
+  `g_pos` INT NULL,
+  PRIMARY KEY (`g_cod`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- T49TURNO (2 registros en Paradox; clave: primer campo (no se repite))
+CREATE TABLE IF NOT EXISTS `cen_t49turno` (
+  `g_cod` INT NOT NULL,
+  `g_des` VARCHAR(25) NULL,
+  `g_hori` TIME NULL,
+  `g_horf` TIME NULL,
+  PRIMARY KEY (`g_cod`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- T11PROM (0 registros en Paradox; clave: clave de Paradox)
+CREATE TABLE IF NOT EXISTS `cen_t11prom` (
+  `art_doc` INT NOT NULL,
+  `art_nom` VARCHAR(30) NULL,
+  `art_fec` DATE NULL,
+  `art_fec1` DATE NULL,
+  `art_cod` INT NULL,
+  `art_cod1` INT NULL,
+  `art_gru` INT NULL,
+  `g_mhori` TIME NULL,
+  `g_mhorf` TIME NULL,
+  `g_thori` TIME NULL,
+  `g_thorf` TIME NULL,
+  `art_tar` INT NULL,
+  `art_dto` DECIMAL(15,4) NULL,
+  PRIMARY KEY (`art_doc`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

@@ -17,6 +17,25 @@ MULTIEMPRESA (v1.40, fase 1) - tpvweb.com/<empresa>
      pide la empresa o tienda, o crear una nueva. Para volver atras, 'multi' => false.
   Necesita Apache con mod_rewrite (el .htaccess ya trae la regla) y MariaDB.
 
+BASE DE EMPRESA (v1.48) - todas las tiendas de una empresa en una sola base (la misma que usa el ERP)
+  Cada tienda puede seguir con su base propia o pasar a la base de su empresa, de una en una.
+  En la base de la empresa hay dos bases:
+   - base de datos (p. ej. can001): las tablas de todas las tiendas, con la columna `tienda`; las de cada año
+     (tickets, Z, movimientos, encargos... ver inc/instalar/tablas_de_any.txt) llevan también `any`, porque su
+     numeración vuelve a empezar cada año. Es la que lee el ERP.
+   - base de vistas (p. ej. can001_tpv): la que usa el TPV. Una vista por tabla, con el mismo nombre, que solo deja
+     ver y tocar lo de la tienda que ha entrado y, en las tablas de cada año, su año de trabajo (T52ACC.EM_ANY, como
+     el tpvwin: cambia al hacer el cambio de año, no al cambiar la fecha). Al guardar, un disparador pone la tienda y el año.
+     Así una tienda nunca puede ver ni tocar lo de otra, aunque una consulta se olvide de filtrar.
+  Pasos (multi.php, ficha de la empresa):
+  1. En Plesk crea las dos bases (Bases de datos), con el mismo usuario que la base central.
+  2. "Base de la empresa": pon los dos nombres y pulsa "Preparar la base de la empresa". Repetirlo después de cada
+     versión nueva no borra nada: crea lo que falte y añade las columnas nuevas.
+  3. Con la tienda cerrada, "Pasar a la base de la empresa": copia todos sus datos (su base propia no se toca) y desde
+     entonces entra por la base de la empresa. "Volver a su base" lo deshace (lo hecho en la base de empresa no vuelve).
+  Si cambia inc/instalar/estructura.sql: ejecutar inc/instalar/generar_empresa.ps1 (rehace empresa_tablas.sql y
+  empresa_vistas.sql) y luego "Poner al día la base de la empresa".
+
 Requisitos: hosting o servidor con PHP 8.1 o superior (extension pdo_mysql) y MariaDB/MySQL.
 
 1. Importa en MariaDB los dos archivos SQL que te di: tpvwin_comun.sql y tpv2019.sql

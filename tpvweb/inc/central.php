@@ -1,6 +1,8 @@
 <?php
 // Base central del tpvweb multiempresa: quién es quién (empresas, tiendas, usuarios y en qué tiendas entra cada uno).
-// Nunca guarda ventas: cada tienda tiene su propia base con la estructura del tpvwin.
+// Nunca guarda ventas. Cada tienda trabaja, o en su propia base con la estructura del tpvwin (tiendas.db_nombre),
+// o en la base de su empresa (v1.48, tiendas.en_empresa = 1): una base con las tablas de todas las tiendas
+// (empresas.base_datos, columna `tienda`) y otra de vistas (empresas.base_tpv) donde cada tienda solo ve lo suyo.
 declare(strict_types=1);
 
 /** Tablas de la base central. */
@@ -11,7 +13,9 @@ const CENTRAL_TABLAS = [
         nombre VARCHAR(100) NOT NULL,
         cif VARCHAR(20) NULL, email VARCHAR(120) NULL, telefono VARCHAR(30) NULL, direccion VARCHAR(200) NULL,
         estado TINYINT NOT NULL DEFAULT 1,           -- 0 pendiente de confirmar, 1 activa, 2 bloqueada
-        creada DATETIME NOT NULL
+        creada DATETIME NOT NULL,
+        base_datos VARCHAR(64) NULL,                 -- base de la empresa (p. ej. can001): tablas de todas sus tiendas, con columna tienda
+        base_tpv VARCHAR(64) NULL                    -- base de vistas (p. ej. can001_tpv): la que usa el TPV; cada tienda solo ve lo suyo
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     "CREATE TABLE IF NOT EXISTS tiendas (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -21,6 +25,7 @@ const CENTRAL_TABLAS = [
         db_nombre VARCHAR(64) NOT NULL UNIQUE,       -- su base, con la estructura del tpvwin
         activa TINYINT NOT NULL DEFAULT 1,
         creada DATETIME NOT NULL,
+        en_empresa TINYINT NOT NULL DEFAULT 0,       -- 1 = trabaja en la base de la empresa (empresas.base_tpv) y no en db_nombre
         UNIQUE KEY emp_cod (empresa_id, codigo),
         CONSTRAINT fk_tie_emp FOREIGN KEY (empresa_id) REFERENCES empresas(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -88,6 +93,14 @@ function central_crear(): void {
     pdo_mysql('')->exec("CREATE DATABASE IF NOT EXISTS `$n` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
     $c = pdo_mysql($n);
     foreach (CENTRAL_TABLAS as $sql) $c->exec($sql);
+    central_columnas();
+}
+/** Columnas añadidas después de crear la base central (v1.48: base de empresa). Si ya están, no hace nada. */
+function central_columnas(): void {
+    static $hecho = false; if ($hecho) return; $hecho = true;
+    foreach (['ALTER TABLE empresas ADD COLUMN IF NOT EXISTS base_datos VARCHAR(64) NULL',
+              'ALTER TABLE empresas ADD COLUMN IF NOT EXISTS base_tpv VARCHAR(64) NULL',
+              'ALTER TABLE tiendas ADD COLUMN IF NOT EXISTS en_empresa TINYINT NOT NULL DEFAULT 0'] as $s) dbc()->exec($s);
 }
 
 function dbc(): PDO { static $c = null; return $c ??= pdo_mysql(central_nombre()); }
@@ -116,6 +129,7 @@ function central_tiendas(int $emp): array { return qc('SELECT * FROM tiendas WHE
 
 /** Comprueba usuario, tienda y contraseña. Devuelve la fila de acceso (usuario + tienda) o null. */
 function central_entrar(int $emp, string $codigo, int $tienda, string $clave): ?array {
+    central_columnas();
     $u = qc1('SELECT * FROM usuarios WHERE empresa_id = ? AND codigo = ? AND activo = 1', [$emp, $codigo]);
     $hash = (string)($u['clave'] ?? '');
     // Sin usuario se verifica igualmente contra un hash cualquiera: así tarda lo mismo y no se sabe qué códigos existen
@@ -135,8 +149,9 @@ function central_sesion_valida(): bool {
     try {
         $r = qc1('SELECT 1 x FROM usuarios u JOIN empresas e ON e.id = u.empresa_id JOIN usuario_tienda ut ON ut.usuario_id = u.id
                   JOIN tiendas t ON t.id = ut.tienda_id
-                  WHERE u.id = ? AND e.id = ? AND t.id = ? AND u.activo = 1 AND e.estado = 1 AND t.activa = 1 AND t.db_nombre = ?',
-                 [(int)$_SESSION['usuario_id'], (int)$_SESSION['emp_id'], (int)($_SESSION['tienda_id'] ?? 0), (string)$_SESSION['tienda_db']]);
+                  WHERE u.id = ? AND e.id = ? AND t.id = ? AND u.activo = 1 AND e.estado = 1 AND t.activa = 1
+                    AND ((t.en_empresa = 0 AND t.db_nombre = ?) OR (t.en_empresa = 1 AND e.base_tpv = ?))',
+                 [(int)$_SESSION['usuario_id'], (int)$_SESSION['emp_id'], (int)($_SESSION['tienda_id'] ?? 0), (string)$_SESSION['tienda_db'], (string)$_SESSION['tienda_db']]);
     } catch (Throwable $e) { error_log('tpvweb central: ' . $e->getMessage()); return true; }   // si la central no responde, no se echa a nadie a media venta
     if (!$r) return false;
     $_SESSION['central_chk'] = time();
@@ -145,7 +160,7 @@ function central_sesion_valida(): bool {
 
 /** Bases de la tienda que hay en el servidor y que parecen del tpvwin (tienen T13TRA y T21CAB). */
 function central_bases_tpv(): array {
-    $r = pdo_mysql('')->query("SELECT table_schema b FROM information_schema.tables WHERE table_name IN ('t13tra','t21cab')
+    $r = pdo_mysql('')->query("SELECT table_schema b FROM information_schema.tables WHERE table_name IN ('t13tra','t21cab') AND table_type = 'BASE TABLE'
                                GROUP BY table_schema HAVING COUNT(DISTINCT table_name) = 2 ORDER BY table_schema")->fetchAll();
     return array_values(array_filter(array_column($r, 'b'), 'nombre_base_ok'));
 }
@@ -227,3 +242,108 @@ function central_crear_base_tienda(string $db, string $nombre, int $codigo, stri
     $pdo->exec('INSERT INTO t23sal (num_z, num_ape, tic_zant, tot_sal, tic_canc, tic_efe, num_cal) VALUES (1, 0, 0, 0, 0, 0, 1)');
     $pdo->exec('INSERT INTO t24cie (num_z) VALUES (1)');
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// BASE DE EMPRESA (v1.48): todas las tiendas de una empresa en una sola base, cada una viendo solo lo suyo.
+//  - $datos (p. ej. can001): las tablas del tpvwin con la columna `tienda` (y `any` en las de cada año, ver
+//    instalar/tablas_de_any.txt), un disparador que al guardar pone la tienda y el año de la conexión, y las
+//    funciones tienda_actual()/any_actual(). Es la base que lee el ERP.
+//  - $vistas (p. ej. can001_tpv): una vista por tabla, con el mismo nombre y sin `tienda`/`any`, que solo deja ver
+//    y tocar lo de la tienda y año de la conexión. Es la base que usa el TPV (app.php: SET @tienda, @any).
+// Los dos .sql los genera instalar/generar_empresa.ps1 a partir de instalar/estructura.sql.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Tablas de tienda que son de cada año (su numeración vuelve a empezar cada año). */
+function central_tablas_de_any(): array {
+    $l = file(__DIR__ . '/instalar/tablas_de_any.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_values(array_filter(array_map(fn($x) => strtolower(trim($x)), $l), fn($x) => (bool)preg_match('/^\w+$/', $x)));
+}
+/** Columnas de cada tabla (o vista) de una base: [tabla => [columna, ...]]. */
+function central_columnas_de(PDO $pdo, string $base, bool $soloTablas = false): array {
+    $s = $pdo->prepare('SELECT c.table_name t, c.column_name c FROM information_schema.columns c JOIN information_schema.tables t
+                        ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+                        WHERE c.table_schema = ?' . ($soloTablas ? " AND t.table_type = 'BASE TABLE'" : '') . ' ORDER BY c.table_name, c.ordinal_position');
+    $s->execute([$base]); $r = [];
+    foreach ($s->fetchAll() as $x) $r[strtolower($x['t'])][] = strtolower($x['c']);
+    return $r;
+}
+
+/** Prepara (o pone al día) la base de una empresa: tablas, disparadores y vistas. Se puede repetir: no borra nada,
+ *  crea lo que falte y añade las columnas nuevas de estructura.sql. Las dos bases deben existir (en Plesk se crean
+ *  en Bases de datos) y el usuario de la base de datos debe poder usar las dos. Devuelve el nº de tablas. */
+function central_preparar_empresa(int $eid, string $datos, string $vistas): int {
+    if (!nombre_base_ok($datos) || !nombre_base_ok($vistas)) throw new RuntimeException('Los nombres de las bases solo pueden tener letras, números y _ (hasta 64).');
+    if ($datos === $vistas) throw new RuntimeException('La base de datos y la de vistas tienen que ser dos bases distintas.');
+    if (in_array(central_nombre(), [$datos, $vistas], true)) throw new RuntimeException('Esa es la base central.');
+    if (!qc1('SELECT 1 x FROM empresas WHERE id = ?', [$eid])) throw new RuntimeException('Empresa no encontrada.');
+    foreach (qc('SELECT nombre, base_datos, base_tpv FROM empresas WHERE id <> ?', [$eid]) as $o)
+        if (array_intersect([$datos, $vistas], [$o['base_datos'], $o['base_tpv']])) throw new RuntimeException('Esa base ya es de la empresa «' . $o['nombre'] . '».');
+    if (in_array($datos, array_column(qc('SELECT db_nombre FROM tiendas'), 'db_nombre'), true) || in_array($vistas, array_column(qc('SELECT db_nombre FROM tiendas'), 'db_nombre'), true))
+        throw new RuntimeException('Esa base es la base propia de una tienda: la base de la empresa tiene que ser otra.');
+    $srv = pdo_mysql('');
+    foreach ([$datos, $vistas] as $b) {
+        $s = $srv->prepare('SELECT 1 FROM information_schema.schemata WHERE schema_name = ?'); $s->execute([$b]);
+        if (!$s->fetch()) {
+            try { $srv->exec("CREATE DATABASE `$b` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci"); }
+            catch (Throwable $e) { throw new RuntimeException("La base «{$b}» no existe y este usuario no puede crearla: créala en Plesk (Bases de datos) con el mismo usuario y vuelve a pulsar Preparar."); }
+        }
+    }
+    $dir = __DIR__ . '/instalar';
+    // 1) Tablas, funciones y disparadores en la base de datos de la empresa
+    $pd = pdo_mysql($datos); $sentencias = central_sql_sentencias((string)file_get_contents($dir . '/empresa_tablas.sql'));
+    foreach ($sentencias as $q) $pd->exec($q);
+    // 2) Columnas que falten en tablas que ya existían (estructura.sql ha crecido desde la última vez)
+    $hay = central_columnas_de($pd, $datos, true); $n = 0;
+    foreach ($sentencias as $q) {
+        if (!preg_match('/^CREATE TABLE IF NOT EXISTS `(\w+)`\s*\((.*)\)\s*ENGINE/is', $q, $m)) continue;
+        $tab = strtolower($m[1]); $n++;
+        foreach (preg_split('/\R/', $m[2]) as $l) {
+            if (!preg_match('/^\s*`(\w+)`\s+(.+?),?\s*$/', $l, $c) || in_array(strtolower($c[1]), $hay[$tab] ?? [], true)) continue;
+            $pd->exec("ALTER TABLE `$tab` ADD COLUMN `{$c[1]}` {$c[2]}");
+        }
+        // Tablas creadas antes por otro camino (p. ej. la importación de FACWIN): tienda/any con 0 por defecto, para que el disparador los rellene
+        foreach (['tienda', 'any'] as $col) if (in_array($col, $hay[$tab] ?? [], true)) $pd->exec("ALTER TABLE `$tab` ALTER COLUMN `$col` SET DEFAULT 0");
+    }
+    // 3) Vistas en la base de vistas (con el nombre de la base de datos dentro)
+    $pv = pdo_mysql($vistas);
+    foreach (central_sql_sentencias(strtr((string)file_get_contents($dir . '/empresa_vistas.sql'), ['{BASE}' => $datos, '{VISTAS}' => $vistas])) as $q) $pv->exec($q);
+    exc('UPDATE empresas SET base_datos = ?, base_tpv = ? WHERE id = ?', [$datos, $vistas, $eid]);
+    return $n;
+}
+
+/** Pasa una tienda de su base propia a la base de su empresa: copia todas sus tablas (con su código de tienda y,
+ *  en las de cada año, su año de trabajo T52ACC.EM_ANY) y la marca para que a partir de ahora entre por la base de
+ *  la empresa. Se puede repetir: antes de copiar borra lo que esa tienda (y año) ya tuviera en la base de la empresa.
+ *  La base propia de la tienda no se toca. Devuelve [tablas, filas, año]. */
+function central_pasar_tienda(int $tid): array {
+    $t = qc1('SELECT t.*, e.base_datos, e.base_tpv FROM tiendas t JOIN empresas e ON e.id = t.empresa_id WHERE t.id = ?', [$tid]);
+    if (!$t) throw new RuntimeException('Tienda no encontrada.');
+    $src = (string)$t['db_nombre']; $dst = (string)$t['base_datos']; $cod = (int)$t['codigo'];
+    if (!nombre_base_ok($dst) || !nombre_base_ok((string)$t['base_tpv'])) throw new RuntimeException('Primero prepara la base de la empresa.');
+    if (!nombre_base_ok($src)) throw new RuntimeException('La tienda no tiene base propia.');
+    if ($cod < 1 || $cod > 32767) throw new RuntimeException('El código de tienda tiene que estar entre 1 y 32767.');
+    $pdo = pdo_mysql('');
+    $de = central_columnas_de($pdo, $src, true); $a = central_columnas_de($pdo, $dst, true);
+    if (!$de) throw new RuntimeException("La base «{$src}» de la tienda no existe o no tiene tablas.");
+    $any = 0; try { $any = (int)$pdo->query("SELECT em_any FROM `$src`.`t52acc` LIMIT 1")->fetchColumn(); } catch (Throwable $e) {}
+    if ($any < 2000 || $any > 2100) $any = (int)date('Y');
+    $deAny = central_tablas_de_any(); $tablas = 0; $filas = 0;
+    $pdo->beginTransaction();
+    try {
+        foreach ($de as $tab => $cols) {
+            if (!isset($a[$tab]) || !in_array('tienda', $a[$tab], true)) continue;          // tabla que la base de empresa no tiene
+            $comun = array_values(array_diff(array_intersect($cols, $a[$tab]), ['tienda', 'any']));
+            if (!$comun) continue;
+            $anual = in_array($tab, $deAny, true) && in_array('any', $a[$tab], true);
+            $lista = implode(', ', array_map(fn($c) => "`$c`", $comun));
+            $pdo->exec("DELETE FROM `$dst`.`$tab` WHERE `tienda` = $cod" . ($anual ? " AND `any` = $any" : ''));
+            $filas += $pdo->exec("INSERT INTO `$dst`.`$tab` (`tienda`, " . ($anual ? '`any`, ' : '') . "$lista) SELECT $cod, " . ($anual ? "$any, " : '') . "$lista FROM `$src`.`$tab`");
+            $tablas++;
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    exc('UPDATE tiendas SET en_empresa = 1 WHERE id = ?', [$tid]);
+    return [$tablas, $filas, $any];
+}
+/** La tienda vuelve a entrar por su base propia (que no se tocó al pasarla). Lo que hizo en la base de la empresa no se copia de vuelta. */
+function central_tienda_a_su_base(int $tid): void { exc('UPDATE tiendas SET en_empresa = 0 WHERE id = ?', [$tid]); }

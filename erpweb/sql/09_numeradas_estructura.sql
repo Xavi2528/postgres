@@ -1,4 +1,4 @@
--- Generado por generar_todo.ps1 el 16/11/2026 22:10
+-- Generado por generar_todo.ps1 el 16/11/2026 22:32
 SET NAMES utf8mb4;
 
 

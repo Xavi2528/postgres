@@ -28,9 +28,12 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($acc) {
             freno_ok('login');
             $u = $acc['usuario']; $t = $acc['tienda'];
+            // v1.48: la tienda que ya trabaja en la base de la empresa entra por la base de vistas (y db() pone @tienda y @any)
+            $enEmp = !empty($t['en_empresa']) && nombre_base_ok((string)($emp['base_tpv'] ?? ''));
             $_SESSION = []; session_regenerate_id(true);
             $_SESSION += ['ok' => 1, 'emp_id' => (int)$emp['id'], 'emp_slug' => $emp['slug'], 'emp_nom' => $emp['nombre'],
-                'tienda_id' => (int)$t['id'], 'tienda_db' => $t['db_nombre'], 'tienda_nom' => $t['nombre'], 'tienda_cod' => (int)$t['codigo'],
+                'tienda_id' => (int)$t['id'], 'tienda_db' => $enEmp ? $emp['base_tpv'] : $t['db_nombre'], 'en_empresa' => $enEmp ? 1 : 0,
+                'tienda_nom' => $t['nombre'], 'tienda_cod' => (int)$t['codigo'],
                 'usuario_id' => (int)$u['id'], 'usuario_nom' => $u['nombre'], 'tra_cod' => $t['tra_cod'] !== null ? (int)$t['tra_cod'] : null,
                 'responsable' => (int)$u['responsable'], 'central_chk' => time()];
             exc('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [(int)$u['id']]);

@@ -36,6 +36,7 @@ if (!admin_ok()) {
 
 // ---- Acciones ----
 $hay = central_existe();
+if ($hay) { try { central_columnas(); } catch (Throwable $e) { error_log('tpvweb multi: ' . $e->getMessage()); } }   // v1.48: base de empresa
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $a = (string)($_POST['a'] ?? ''); $eid = (int)($_POST['emp'] ?? 0);
@@ -92,6 +93,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($a === 'tienda_activa') {
             exc('UPDATE tiendas SET activa = ? WHERE id = ? AND empresa_id = ?', [(int)$_POST['activa'] ? 1 : 0, (int)$_POST['tienda'], $eid]);
             central_log('tienda_activa', (string)(int)$_POST['activa'], $eid, null, (int)$_POST['tienda']); volver('emp=' . $eid, 'Tienda actualizada.');
+        }
+        if ($a === 'base_empresa') {
+            $bd = trim((string)($_POST['base_datos'] ?? '')); $bv = trim((string)($_POST['base_tpv'] ?? ''));
+            $n = central_preparar_empresa($eid, $bd, $bv); central_log('empresa_base', "$bd / $bv", $eid);
+            volver('emp=' . $eid, "Base de la empresa preparada ($n tablas en «{$bd}», vistas en «{$bv}»). Ahora puedes pasar las tiendas.");
+        }
+        if ($a === 'pasar_tienda' || $a === 'tienda_su_base') {
+            $tid = (int)$_POST['tienda'];
+            if (!qc1('SELECT 1 x FROM tiendas WHERE id = ? AND empresa_id = ?', [$tid, $eid])) throw new RuntimeException('Tienda no encontrada.');
+            if ($a === 'tienda_su_base') { central_tienda_a_su_base($tid); central_log('tienda_su_base', '', $eid, null, $tid); volver('emp=' . $eid, 'La tienda vuelve a trabajar en su base propia. Sus usuarios tienen que volver a entrar.'); }
+            [$nt, $nf, $any] = central_pasar_tienda($tid); central_log('tienda_a_empresa', "$nt tablas, $nf filas, año $any", $eid, null, $tid);
+            volver('emp=' . $eid, "Tienda pasada a la base de la empresa: $nf filas de $nt tablas (año de trabajo $any). Sus usuarios tienen que volver a entrar.");
         }
         if ($a === 'importar') {
             $tid = (int)$_POST['tienda'];
@@ -166,13 +179,28 @@ if (!$hay): ?>
 <form method="post" style="margin-top:10px"><?= $hid ?><input type="hidden" name="a" value="estado">
 <?= (int)$emp['estado'] === 1 ? '<input type="hidden" name="estado" value="2"><button class="bad">Bloquear empresa</button>' : '<input type="hidden" name="estado" value="1"><button>Activar empresa</button>' ?></form></div>
 
+<?php $bd = (string)($emp['base_datos'] ?? ''); $bv = (string)($emp['base_tpv'] ?? ''); $sugBd = $bd !== '' ? $bd : central_nombre_base_tienda($emp['slug']); ?>
+<div class="card"><h2>Base de la empresa</h2>
+<p>Todas las tiendas de la empresa en una sola base: <b>la base de datos</b> guarda lo de todas las tiendas (es la que lee el ERP) y <b>la base de vistas</b> es la que usa el TPV, donde cada tienda solo ve lo suyo y su año de trabajo.
+<?= $bd !== '' ? 'Ahora: <b>' . h($bd) . '</b> y <b>' . h($bv) . '</b>. Vuelve a pulsar el botón después de cada versión nueva del programa: no borra nada, solo añade lo que falte.' : 'Las dos bases tienen que existir (en Plesk se crean en Bases de datos, con el mismo usuario que el resto).' ?></p>
+<form method="post" class="form"><?= $hid ?><input type="hidden" name="a" value="base_empresa">
+<label>Base de datos de la empresa<input name="base_datos" value="<?= h($sugBd) ?>" required pattern="\w{1,64}" oninput="const v=this.form.base_tpv;if(!v.dataset.t)v.value=this.value+'_tpv'"></label>
+<label>Base de vistas (la del TPV)<input name="base_tpv" value="<?= h($bv !== '' ? $bv : $sugBd . '_tpv') ?>" required pattern="\w{1,64}" oninput="this.dataset.t=1"></label>
+<div><button><?= $bd !== '' ? 'Poner al día la base de la empresa' : 'Preparar la base de la empresa' ?></button></div></form></div>
+
 <div class="card"><h2>Tiendas</h2>
-<?php if ($tiendas): ?><div class="scroll"><table><tr><th class="n">Código</th><th>Nombre</th><th>Dirección de la tienda</th><th>Estado</th><th></th></tr>
-<?php foreach ($tiendas as $t) echo '<tr><td class="n">' . (int)$t['codigo'] . '</td><td>' . h($t['nombre']) . '</td><td><a href="' . h($url($t['db_nombre'])) . '" target="_blank" title="Dirección de entrada de esta tienda">' . h($url($t['db_nombre'])) . '</a></td><td>' . ((int)$t['activa'] ? 'Activa' : 'Desactivada') . '</td><td>'
+<?php if ($tiendas): ?><div class="scroll"><table><tr><th class="n">Código</th><th>Nombre</th><th>Dirección de la tienda</th><th>Trabaja en</th><th>Estado</th><th></th></tr>
+<?php foreach ($tiendas as $t) echo '<tr><td class="n">' . (int)$t['codigo'] . '</td><td>' . h($t['nombre']) . '</td><td><a href="' . h($url($t['db_nombre'])) . '" target="_blank" title="Dirección de entrada de esta tienda">' . h($url($t['db_nombre'])) . '</a></td>'
+    . '<td>' . (!empty($t['en_empresa']) ? 'Base de la empresa' : 'Su base (' . h($t['db_nombre']) . ')') . ' '
+    . (!empty($t['en_empresa'])
+        ? '<form method="post" style="display:inline" onsubmit="return confirm(\'La tienda volverá a trabajar en su base propia, que está como cuando se pasó. Lo que haya hecho en la base de la empresa no se copia. ¿Seguir?\')">' . $hid . '<input type="hidden" name="a" value="tienda_su_base"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec">Volver a su base</button></form>'
+        : ($bd !== '' ? '<form method="post" style="display:inline" onsubmit="return confirm(\'Se copian todos los datos de la tienda a la base de la empresa (su base propia no se toca) y a partir de ahora entrará por la base de la empresa. Hazlo con la tienda cerrada. ¿Seguir?\')">' . $hid . '<input type="hidden" name="a" value="pasar_tienda"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec">Pasar a la base de la empresa</button></form>' : ''))
+    . '</td><td>' . ((int)$t['activa'] ? 'Activa' : 'Desactivada') . '</td><td>'
     . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="importar"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec" title="Crea un usuario por cada trabajador de la tienda (T13TRA), con su misma clave">Pasar trabajadores</button></form> '
     . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="tienda_activa"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><input type="hidden" name="activa" value="' . ((int)$t['activa'] ? 0 : 1) . '"><button class="sec">' . ((int)$t['activa'] ? 'Desactivar' : 'Activar') . '</button></form></td></tr>'; ?>
 </table></div><?php endif; ?>
-<?php $libres = array_values(array_diff(central_bases_tpv(), array_column(qc('SELECT db_nombre FROM tiendas'), 'db_nombre'))); ?>
+<?php $libres = array_values(array_diff(central_bases_tpv(), array_column(qc('SELECT db_nombre FROM tiendas'), 'db_nombre'),
+                                        array_column(qc('SELECT base_datos FROM empresas WHERE base_datos IS NOT NULL'), 'base_datos'))); ?>
 <h2>Añadir tienda</h2>
 <form method="post" class="form" id="ftienda"><?= $hid ?><input type="hidden" name="a" value="tienda">
 <label>Código de tienda<input name="codigo" type="number" min="1" required></label><label>Nombre (el pueblo, p. ej.)<input name="nombre" required maxlength="35"></label>

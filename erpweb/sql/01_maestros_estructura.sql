@@ -1,4 +1,4 @@
--- Generado por paradox2mariadb.ps1 el 16/11/2026 22:10 desde C:\facwin\1\2026
+-- Generado por paradox2mariadb.ps1 el 16/11/2026 22:32 desde C:\facwin\1\2026
 
 -- CLIENTS (173 registros en Paradox; clave: clave de Paradox)
 CREATE TABLE IF NOT EXISTS `clients` (

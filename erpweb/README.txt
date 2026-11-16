@@ -38,16 +38,24 @@ CARPETAS
                                     (FACREM), lotes (LOTES), plantillas de albarán (ALBPLANC/ALBPLANL).
                                     También producción (FORCAB, FORLIN, GOTAREA...), personal (TRABAJO, JORNADA),
                                     stock (ARTST), clientes de tienda (CLITPV, clave cli_tie + cli_cod) y la
-                                    configuración de tiendas que lleva la central (T49TEN, T49TAR, T13TEN, T15CONF...).
+                                    configuración de tiendas que lleva la central (T49TEN, T49TAR, T13TEN...).
+                                    Las copias de la central de T15CONF, T33PAN, T49TURNO y T11PROM se llaman
+                                    cen_t15conf, cen_t33pan... para no chocar con las mismas tablas de tpvweb.
 - sql\07_globales_* / 08_*          Lo de C:\facwin común a todas las empresas: BALANCE, BTITULO, BDIARIO.
 - sql\09_numeradas_* / 10_*         Tablas repetidas con número unidas en una con columna `num` (sin número = 0):
                                     T15CP/T15CP1..7 -> t15cp, T15GP1..7 -> t15gp, GTIPOIMP/GTIPOIMP1..23 -> gtipoimp.
-- sql\11_tiendas_* / 12_*           Lo recibido de cada tienda (C:\facwin\<empresa>\CENTRAL\<tienda>\<año>) con columnas
-                                    `tienda` y `any`: tickets (T21CAB/T21LIN), Z (T24CIE), créditos (T44CRE),
-                                    presencia (T60PRES), APPCC (T61APC3), encargos (T71*), pedidos (T72PED)...
-                                    Mismos nombres de tabla que tpvweb, que trabajará sobre ellas filtrando por tienda.
+- sql\11_tiendas_* / 12_*           Lo recibido de cada tienda (C:\facwin\<empresa>\CENTRAL\<tienda>\<año>):
+                                    tickets (T21CAB/T21LIN), Z (T24CIE), créditos (T44CRE), presencia (T60PRES),
+                                    APPCC (T61APC3), encargos (T71*), pedidos (T72PED)... Van a las MISMAS tablas que
+                                    usa tpvweb en la base de empresa (columna `tienda`, y `any` en las de cada año según
+                                    tpvweb/inc/instalar/tablas_de_any.txt). Esas tablas NO las crea 11: las crea
+                                    tpvweb/inc/instalar/empresa_tablas.sql (o el botón "Preparar la base de la empresa"
+                                    de multi.php), que hay que pasar ANTES del 12. 11 solo crea las que tpvweb no tiene
+                                    (t61apc2, t90menl).
   LOS ARCHIVOS *datos*.sql CONTIENEN DATOS PERSONALES: no subirlos a GitHub ni dentro de la carpeta web (httpdocs).
-  Orden de importación: 01, 02, 03, 04 (cada año), 05, 06, 07, 08, 09, 10, 11, 12.
+  Orden de importación en la base de la empresa (p. ej. can001):
+    1) las tablas de tpvweb: botón "Preparar la base de la empresa" en multi.php (o tpvweb/inc/instalar/empresa_tablas.sql)
+    2) 01, 02, 03, 04 (cada año), 05, 06, 07, 08, 09, 10, 11, 12.
   No se pasan las tablas T* de las carpetas de año (T11ART, T13TRA...): son copias de paso para montar los
   paquetes .MMM y casi todas están vacías.
 

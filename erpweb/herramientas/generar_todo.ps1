@@ -49,9 +49,16 @@ $comunes  = @(
   'TRABAJO','JORNADA','HUELLA',                                            # personal
   # configuración de las tiendas que lleva la central
   'CLITPV',                                                                # clientes de tienda (cli_tie = tienda)
-  'T49TEN','T49EMP','T49SUB','T49TAR','T49TURNO','T13TEN','T15CONF','T15PANT','T33PAN','T11PROM',
+  'T49TEN','T49EMP','T49SUB','T49TAR','T13TEN','T15PANT',
   'T50CLAC','T52MAIL','T54INT','T61APC','T61APC1','T61DEP','T90MEN'
 )
+# Copias de la central de tablas de configuración que tpvweb también tiene (con la columna tienda):
+# para no chocar con ellas en la base de empresa se llaman cen_<tabla>.
+$centralConfig = 'T15CONF','T33PAN','T49TURNO','T11PROM'
+# Tablas de tpvweb (la base de empresa las crea con tpvweb/inc/instalar/empresa_tablas.sql) y cuáles son de cada año
+$instalarTpv = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'tpvweb\inc\instalar'
+$tablasTpv = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $instalarTpv 'estructura.sql')), 'CREATE TABLE (?:IF NOT EXISTS )?`(\w+)`') | ForEach-Object { $_.Groups[1].Value.ToLower() })
+$deAny = @(Get-Content (Join-Path $instalarTpv 'tablas_de_any.txt') | Where-Object { $_ -match '^\w' } | ForEach-Object { $_.Trim().ToLower() })
 # Tablas numeradas (misma estructura repetida): se unen en una con columna `num` (sin número = 0)
 $numeradas = @(
   @{ base = 'T15CP';    carpeta = $Empresa },                              # pantallas de caja por tipo de terminal
@@ -85,6 +92,17 @@ function Juntar([string[]]$partes, [string]$destino) {
   foreach ($p in $partes) { if (Test-Path $p) { foreach ($l in [IO.File]::ReadAllLines($p, [Text.Encoding]::UTF8)) { if ($l -notmatch '^-- Generado' -and $l -notmatch '^SET NAMES') { [void]$sb.Append($l + "`n") } }; Remove-Item $p } }
   [IO.File]::WriteAllText($destino, $sb.ToString(), $utf8)
 }
+# Añade al final de un archivo generado el contenido de otro (sin su cabecera) y borra el segundo
+function Anadir([string]$parte, [string]$destino) {
+  $l = [IO.File]::ReadAllLines($parte, [Text.Encoding]::UTF8) | Where-Object { $_ -notmatch '^-- Generado' -and $_ -notmatch '^SET NAMES' }
+  [IO.File]::AppendAllText($destino, ($l -join "`n") + "`n", $utf8); Remove-Item $parte
+}
+
+# Copias de la central de la configuración de tiendas: cen_t15conf, cen_t33pan... (al final de 05/06)
+foreach ($cc in $centralConfig) {
+  $res += & $conv -Carpeta $Empresa -Tablas $cc -Destino "cen_$cc" -Estructura "$Salida\_c_e.sql" -Datos "$Salida\_c_d.sql"
+  Anadir "$Salida\_c_e.sql" "$Salida\05_comunes_estructura.sql"; Anadir "$Salida\_c_d.sql" "$Salida\06_comunes_datos.sql"
+}
 
 # Numeradas: T15CP, T15CP1..7 -> t15cp (num 0..7)
 $estN = @(); $datN = @()
@@ -102,14 +120,20 @@ foreach ($n in $numeradas) {
 }
 Juntar $estN "$Salida\09_numeradas_estructura.sql"; Juntar $datN "$Salida\10_numeradas_datos.sql"
 
-# Tiendas: CENTRAL\<tienda>\<año> -> mismas tablas con columnas `tienda` y `any`
+# Tiendas: CENTRAL\<tienda>\<año> -> las tablas de tpvweb de la base de empresa (columna `tienda`, y `any` si es de cada año).
+# Las que tiene tpvweb no llevan estructura aquí: la pone tpvweb/inc/instalar/empresa_tablas.sql (importar ANTES que 12).
+# Las que solo tiene FACWIN (t61apc2, t90menl...) se crean aquí con `tienda` y `any`.
 $central = Join-Path $Empresa 'CENTRAL'; $estT = @(); $datT = @(); $hecha = @{}
 foreach ($dt in (Get-ChildItem $central -Directory -ErrorAction SilentlyContinue)) {
   foreach ($da in (Get-ChildItem $dt.FullName -Directory | Where-Object { $_.Name -match '^\d{4}$' })) {
     $tablasT = @(Get-ChildItem $da.FullName -File -Filter *.db | ForEach-Object { $_.BaseName.ToUpper() })
     foreach ($tt in $tablasT) {
-      $d = "$Salida\_t_d_$($dt.Name)_$($da.Name)_$tt.sql"
-      if (-not $hecha[$tt]) { $e = "$Salida\_t_e_$tt.sql"; $res += & $conv -Carpeta $da.FullName -Tablas $tt -Tienda ([int]$dt.Name) -Any ([int]$da.Name) -Estructura $e -Datos $d; $estT += $e; $hecha[$tt] = 1 }
+      $d = "$Salida\_t_d_$($dt.Name)_$($da.Name)_$tt.sql"; $low = $tt.ToLower()
+      if ($tablasTpv -contains $low) {
+        $anyT = if ($deAny -contains $low) { [int]$da.Name } else { 0 }
+        $res += & $conv -Carpeta $da.FullName -Tablas $tt -Tienda ([int]$dt.Name) -Any $anyT -SinEstructura -Datos $d
+      }
+      elseif (-not $hecha[$tt]) { $e = "$Salida\_t_e_$tt.sql"; $res += & $conv -Carpeta $da.FullName -Tablas $tt -Tienda ([int]$dt.Name) -Any ([int]$da.Name) -Estructura $e -Datos $d; $estT += $e; $hecha[$tt] = 1 }
       else { $res += & $conv -Carpeta $da.FullName -Tablas $tt -Tienda ([int]$dt.Name) -Any ([int]$da.Name) -SinEstructura -Datos $d }
       $datT += $d
     }
