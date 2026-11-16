@@ -1,0 +1,214 @@
+<?php
+// Administración multiempresa (fase 1): crear la base central, dar de alta empresas y tiendas, y sus usuarios.
+// Solo para el administrador del servicio: desde el propio servidor, o con la clave 'admin_central' de config.php.
+require __DIR__ . '/inc/app.php';
+require_once __DIR__ . '/inc/central.php';
+
+function admin_ok(): bool { return es_local() || !empty($_SESSION['superadmin']); }
+function volver(string $q = '', string $msg = ''): void { if ($msg !== '') $_SESSION['multi_msg'] = $msg; header('Location: multi.php' . ($q !== '' ? '?' . $q : '')); exit; }
+
+$base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
+$url = fn(string $slug) => (($_SERVER['HTTP_HOST'] ?? '') !== '' ? ($GLOBALS['https'] ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'] : '') . $base . $slug;
+$err = '';
+if (cfg('driver') !== 'mysql') exit('La multiempresa necesita MariaDB/MySQL (driver mysql en config.php).');
+if (isset($_GET['salir'])) { unset($_SESSION['superadmin']); header('Location: tpv.html'); exit; }   // SORTIR: cierra la administración y va a la entrada del TPV
+
+// ---- Entrada del administrador desde fuera del servidor ----
+if (!admin_ok()) {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_check();
+        $pw = (string)cfg('admin_central'); $in = (string)($_POST['clave'] ?? '');
+        if (freno_bloqueado('admin')) { usleep(600000); $err = 'Demasiados intentos. Espera 15 minutos.'; }
+        elseif ($pw !== '' && strlen($in) > 0 && (str_starts_with($pw, '$2y$') || str_starts_with($pw, '$argon') ? password_verify($in, $pw) : (strlen($pw) >= 10 && hash_equals($pw, $in)))) {
+            freno_ok('admin'); session_regenerate_id(true); $_SESSION['superadmin'] = 1;
+            if (central_existe()) central_log('admin_entrar');
+            header('Location: multi.php'); exit;
+        } else { freno_fallo('admin'); usleep(600000); $err = 'Clave incorrecta.'; }
+    }
+    $sinClave = (string)cfg('admin_central') === '';
+    ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración</title>
+    <link rel="stylesheet" href="assets/style.css"></head><body class="login"><form method="post" class="card"><h1>Administración</h1>
+    <?php if ($sinClave) echo '<p class="err">Esta página solo se abre desde el propio servidor, o poniendo una clave en admin_central de config.php (10 caracteres o más, o su hash).</p>';
+    if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><label>Clave<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" autofocus></label><button>Entrar</button></form><script src="assets/pwd.js"></script></body></html><?php
+    exit;
+}
+
+// ---- Acciones ----
+$hay = central_existe();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $a = (string)($_POST['a'] ?? ''); $eid = (int)($_POST['emp'] ?? 0);
+    try {
+        if ($a === 'crear_central') { central_crear(); central_log('central_creada'); volver('', 'Base central creada.'); }
+        if (!$hay) volver('', 'Primero crea la base central.');
+        if ($a === 'empresa') {
+            $slug = strtolower(trim((string)$_POST['slug'])); $nom = trim((string)$_POST['nombre']);
+            if (!slug_ok($slug)) throw new RuntimeException('El nombre de la dirección solo puede tener letras minúsculas, números y guiones (2 a 40), y no puede ser una palabra reservada.');
+            if ($nom === '') throw new RuntimeException('Falta el nombre de la empresa.');
+            if (qc1('SELECT 1 x FROM empresas WHERE slug = ?', [$slug])) throw new RuntimeException('Ya hay una empresa con la dirección «' . $slug . '».');
+            exc('INSERT INTO empresas (slug, nombre, cif, email, telefono, direccion, estado, creada) VALUES (?,?,?,?,?,?,1,NOW())',
+                [$slug, mb_substr($nom, 0, 100), mb_substr(trim((string)$_POST['cif']), 0, 20) ?: null, mb_substr(trim((string)$_POST['email']), 0, 120) ?: null,
+                 mb_substr(trim((string)($_POST['telefono'] ?? '')), 0, 30) ?: null, mb_substr(trim((string)($_POST['direccion'] ?? '')), 0, 200) ?: null]);
+            $eid = (int)dbc()->lastInsertId(); central_log('empresa_alta', $slug, $eid);
+            volver('emp=' . $eid, 'Empresa creada. Ahora añade su tienda.');
+        }
+        if ($a === 'ficha') {
+            exc('UPDATE empresas SET nombre = ?, cif = ?, email = ?, telefono = ?, direccion = ? WHERE id = ?',
+                [mb_substr(trim((string)$_POST['nombre']), 0, 100), mb_substr(trim((string)$_POST['cif']), 0, 20) ?: null, mb_substr(trim((string)$_POST['email']), 0, 120) ?: null,
+                 mb_substr(trim((string)$_POST['telefono']), 0, 30) ?: null, mb_substr(trim((string)$_POST['direccion']), 0, 200) ?: null, $eid]);
+            central_log('empresa_ficha', '', $eid); volver('emp=' . $eid, 'Ficha guardada.');
+        }
+        if ($a === 'estado') {
+            $st = (int)$_POST['estado']; if (!in_array($st, [0, 1, 2], true)) throw new RuntimeException('Estado no válido.');
+            exc('UPDATE empresas SET estado = ? WHERE id = ?', [$st, $eid]); central_log('empresa_estado', (string)$st, $eid);
+            volver('emp=' . $eid, $st === 1 ? 'Empresa activada.' : 'Empresa bloqueada: sus usuarios no pueden entrar.');
+        }
+        if ($a === 'tienda') {
+            $nueva = ($_POST['modo'] ?? 'nueva') === 'nueva';
+            $cod = (int)$_POST['codigo']; $nom = trim((string)$_POST['nombre']);
+            $slugE = (string)(qc1('SELECT slug FROM empresas WHERE id = ?', [$eid])['slug'] ?? '');
+            $b = $nueva ? central_nombre_base_tienda($slugE) : trim((string)($_POST['db'] ?? ''));   // la base nueva la nombra el programa
+            if ($cod <= 0 || $nom === '') throw new RuntimeException('Falta el código o el nombre de la tienda.');
+            if (!qc1('SELECT 1 x FROM empresas WHERE id = ?', [$eid])) throw new RuntimeException('Empresa no encontrada.');
+            if (qc1('SELECT 1 x FROM tiendas WHERE empresa_id = ? AND codigo = ?', [$eid, $cod])) throw new RuntimeException('Esta empresa ya tiene una tienda con el código ' . $cod . '.');
+            if (qc1('SELECT 1 x FROM tiendas WHERE db_nombre = ?', [$b])) throw new RuntimeException('Esa base ya es de otra tienda.');
+            if ($nueva) {
+                $cla = trim((string)($_POST['clave_enc'] ?? ''));
+                if (mb_strlen($cla) < 4 || mb_strlen($cla) > 10) throw new RuntimeException('La contraseña del encargado debe tener entre 4 y 10 caracteres.');
+                central_crear_base_tienda($b, $nom, $cod, $cla);
+            } elseif (!in_array($b, central_bases_tpv(), true)) throw new RuntimeException('La base «' . $b . '» no existe en el servidor o no tiene la estructura del tpvwin.');
+            exc('INSERT INTO tiendas (empresa_id, codigo, nombre, db_nombre, activa, creada) VALUES (?,?,?,?,1,NOW())', [$eid, $cod, mb_substr($nom, 0, 100), $b]);
+            $tid = (int)dbc()->lastInsertId();
+            central_log($nueva ? 'tienda_alta_base_nueva' : 'tienda_alta', "$cod $b", $eid, null, $tid);
+            if ($nueva) {
+                $yaUno = (bool)qc1("SELECT 1 x FROM usuarios WHERE empresa_id = ? AND codigo = '1'", [$eid]);
+                central_importar_trabajadores($tid);
+                volver('emp=' . $eid, "Tienda creada con su base nueva «{$b}». Se entra por " . $url($b) . ' con el código 1 (ENCARREGAT/DA) y '
+                    . ($yaUno ? 'la contraseña que ya tenía en las otras tiendas de la empresa (la que acabas de poner solo vale dentro de la tienda, en Funcions).' : 'la contraseña que has puesto.'));
+            }
+            volver('emp=' . $eid, 'Tienda añadida. Ahora puedes pasar sus trabajadores.');
+        }
+        if ($a === 'tienda_activa') {
+            exc('UPDATE tiendas SET activa = ? WHERE id = ? AND empresa_id = ?', [(int)$_POST['activa'] ? 1 : 0, (int)$_POST['tienda'], $eid]);
+            central_log('tienda_activa', (string)(int)$_POST['activa'], $eid, null, (int)$_POST['tienda']); volver('emp=' . $eid, 'Tienda actualizada.');
+        }
+        if ($a === 'importar') {
+            $tid = (int)$_POST['tienda'];
+            if (!qc1('SELECT 1 x FROM tiendas WHERE id = ? AND empresa_id = ?', [$tid, $eid])) throw new RuntimeException('Tienda no encontrada.');
+            [$c, $l, $s] = central_importar_trabajadores($tid); central_log('importar_trabajadores', "$c creados, $l enlazados", $eid, null, $tid);
+            volver('emp=' . $eid, "Trabajadores: $c usuarios nuevos, $l accesos a la tienda añadidos." . ($s ? " $s no tienen contraseña: pónsela abajo para que puedan entrar." : ''));
+        }
+        if ($a === 'usuario') {
+            $uid = (int)($_POST['uid'] ?? 0); $cod = trim((string)$_POST['codigo']); $nom = trim((string)$_POST['nombre']); $cla = (string)($_POST['clave'] ?? '');
+            if ($cod === '' || !preg_match('/^[A-Za-z0-9._-]{1,20}$/', $cod) || $nom === '') throw new RuntimeException('Falta el código (letras y números, hasta 20) o el nombre.');
+            if ($cla !== '' && mb_strlen($cla) < 4) throw new RuntimeException('La contraseña debe tener 4 caracteres o más.');
+            $dup = qc1('SELECT id FROM usuarios WHERE empresa_id = ? AND codigo = ? AND id <> ?', [$eid, $cod, $uid]);
+            if ($dup) throw new RuntimeException('Ya hay otro usuario con el código ' . $cod . '.');
+            $v = [$cod, mb_substr($nom, 0, 60), mb_substr(trim((string)($_POST['email'] ?? '')), 0, 120) ?: null, !empty($_POST['responsable']) ? 1 : 0, !empty($_POST['activo']) ? 1 : 0];
+            if ($uid) {
+                if (!qc1('SELECT 1 x FROM usuarios WHERE id = ? AND empresa_id = ?', [$uid, $eid])) throw new RuntimeException('Usuario no encontrado.');
+                exc('UPDATE usuarios SET codigo = ?, nombre = ?, email = ?, responsable = ?, activo = ? WHERE id = ?', array_merge($v, [$uid]));
+            } else {
+                exc('INSERT INTO usuarios (codigo, nombre, email, responsable, activo, empresa_id, creado) VALUES (?,?,?,?,?,?,NOW())', array_merge($v, [$eid]));
+                $uid = (int)dbc()->lastInsertId();
+            }
+            if ($cla !== '') exc('UPDATE usuarios SET clave = ? WHERE id = ?', [password_hash($cla, PASSWORD_DEFAULT), $uid]);
+            // Tiendas donde puede entrar (solo de esta empresa); se conserva su código de trabajador si ya lo tenía
+            $mis = array_map('intval', (array)($_POST['tiendas'] ?? []));
+            foreach (qc('SELECT id FROM tiendas WHERE empresa_id = ?', [$eid]) as $t) {
+                $tid = (int)$t['id'];
+                if (in_array($tid, $mis, true)) exc('INSERT IGNORE INTO usuario_tienda (usuario_id, tienda_id, tra_cod) VALUES (?,?,?)', [$uid, $tid, ctype_digit($cod) ? (int)$cod : null]);
+                else exc('DELETE FROM usuario_tienda WHERE usuario_id = ? AND tienda_id = ?', [$uid, $tid]);
+            }
+            central_log('usuario_guardar', $cod . ($cla !== '' ? ' (nueva contraseña)' : ''), $eid, $uid);
+            volver('emp=' . $eid, 'Usuario guardado.');
+        }
+    } catch (Throwable $e) { $err = err_msg($e); }
+}
+$msg = (string)($_SESSION['multi_msg'] ?? ''); unset($_SESSION['multi_msg']);
+$eid = (int)($_GET['emp'] ?? $_POST['emp'] ?? 0);
+$emp = $hay && $eid ? qc1('SELECT * FROM empresas WHERE id = ?', [$eid]) : null;
+$ESTADOS = [0 => 'Pendiente de confirmar', 1 => 'Activa', 2 => 'Bloqueada'];
+?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración multiempresa</title>
+<link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>"><style>.chk{display:flex;gap:12px;flex-wrap:wrap}.chk label{flex-direction:row;align-items:center;color:var(--ink);font-size:15px}</style></head><body>
+<header class="top"><strong>ADMINISTRACIÓN MULTIEMPRESA</strong><span class="sp"></span><span class="yr">v<?= h(VERSION) ?></span>
+<?= $emp ? '<a href="multi.php">◂ Empresas</a>' : '' ?><a class="salir" href="multi.php?salir=1">🚪 SORTIR</a></header><main>
+<?php if ($msg) echo '<p class="okmsg"><b>' . h($msg) . '</b></p>'; if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>';
+if (!es_multi()) echo '<div class="card"><b>La multiempresa aún no está activada.</b> Puedes preparar aquí la base central, las empresas y los usuarios sin que cambie nada. Cuando esté todo listo, pon <code>\'multi\' => true</code> en config.local.php y se entrará por la dirección de cada empresa.</div>';
+
+if (!$hay): ?>
+<div class="card"><h2>Base central</h2><p>La base central <b><?= h(central_nombre()) ?></b> todavía no existe. Guarda la lista de empresas, tiendas y usuarios (nunca ventas).</p>
+<form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="crear_central"><button>Crear la base central</button></form></div>
+<?php elseif (!$emp): ?>
+<h1>Empresas</h1>
+<div class="scroll"><table><tr><th>Empresa</th><th>Dirección</th><th>Estado</th><th class="n">Tiendas</th><th class="n">Usuarios</th><th>Último acceso</th></tr>
+<?php foreach (qc('SELECT e.*, (SELECT COUNT(*) FROM tiendas t WHERE t.empresa_id = e.id) nt, (SELECT COUNT(*) FROM usuarios u WHERE u.empresa_id = e.id) nu,
+                    (SELECT MAX(ultimo_acceso) FROM usuarios u WHERE u.empresa_id = e.id) ua FROM empresas e ORDER BY e.nombre') as $e)
+    echo '<tr><td><a href="multi.php?emp=' . (int)$e['id'] . '"><b>' . h($e['nombre']) . '</b></a></td><td>' . h($url($e['slug'])) . '</td><td>' . h($ESTADOS[(int)$e['estado']] ?? '') . '</td><td class="n">' . (int)$e['nt'] . '</td><td class="n">' . (int)$e['nu'] . '</td><td>' . h($e['ua'] ? date('d/m/Y H:i', strtotime($e['ua'])) : '') . '</td></tr>'; ?>
+</table></div>
+<div class="card"><h2>Nueva empresa</h2><form method="post" class="form"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="empresa">
+<label>Nombre de la empresa<input name="nombre" required oninput="const s=this.form.slug;if(!s.dataset.t)s.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'')"></label>
+<label>Dirección: <?= h($url('')) ?>…<input name="slug" required pattern="[a-z0-9][a-z0-9\-]{0,38}[a-z0-9]" oninput="this.dataset.t=1"></label>
+<label>CIF<input name="cif"></label><label>Email<input name="email" type="email"></label><label>Teléfono<input name="telefono"></label><label>Dirección postal<input name="direccion"></label>
+<div><button>Crear empresa</button></div></form></div>
+<?php else:
+    $eid = (int)$emp['id']; $tiendas = qc('SELECT * FROM tiendas WHERE empresa_id = ? ORDER BY codigo', [$eid]);
+    $usuarios = qc('SELECT * FROM usuarios WHERE empresa_id = ? ORDER BY activo DESC, nombre', [$eid]);
+    $acc = []; foreach (qc('SELECT ut.* FROM usuario_tienda ut JOIN usuarios u ON u.id = ut.usuario_id WHERE u.empresa_id = ?', [$eid]) as $r) $acc[(int)$r['usuario_id']][(int)$r['tienda_id']] = true;
+    $hid = '<input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="emp" value="' . $eid . '">';
+    $editU = isset($_GET['u']) ? ((int)$_GET['u'] ? qc1('SELECT * FROM usuarios WHERE id = ? AND empresa_id = ?', [(int)$_GET['u'], $eid]) : ['id' => 0, 'codigo' => '', 'nombre' => '', 'email' => '', 'responsable' => 0, 'activo' => 1]) : null; ?>
+<h1><?= h($emp['nombre']) ?> <span class="mut" style="font-size:15px"><?= h($ESTADOS[(int)$emp['estado']] ?? '') ?> · entra por <a href="<?= h($url($emp['slug'])) ?>" target="_blank"><?= h($url($emp['slug'])) ?></a></span></h1>
+<div class="card"><h2>Ficha</h2><form method="post" class="form"><?= $hid ?><input type="hidden" name="a" value="ficha">
+<label>Nombre<input name="nombre" value="<?= h($emp['nombre']) ?>" required></label><label>CIF<input name="cif" value="<?= h($emp['cif']) ?>"></label>
+<label>Email<input name="email" type="email" value="<?= h($emp['email']) ?>"></label><label>Teléfono<input name="telefono" value="<?= h($emp['telefono']) ?>"></label>
+<label>Dirección postal<input name="direccion" value="<?= h($emp['direccion']) ?>"></label><div><button>Guardar ficha</button></div></form>
+<form method="post" style="margin-top:10px"><?= $hid ?><input type="hidden" name="a" value="estado">
+<?= (int)$emp['estado'] === 1 ? '<input type="hidden" name="estado" value="2"><button class="bad">Bloquear empresa</button>' : '<input type="hidden" name="estado" value="1"><button>Activar empresa</button>' ?></form></div>
+
+<div class="card"><h2>Tiendas</h2>
+<?php if ($tiendas): ?><div class="scroll"><table><tr><th class="n">Código</th><th>Nombre</th><th>Dirección de la tienda</th><th>Estado</th><th></th></tr>
+<?php foreach ($tiendas as $t) echo '<tr><td class="n">' . (int)$t['codigo'] . '</td><td>' . h($t['nombre']) . '</td><td><a href="' . h($url($t['db_nombre'])) . '" target="_blank" title="Dirección de entrada de esta tienda">' . h($url($t['db_nombre'])) . '</a></td><td>' . ((int)$t['activa'] ? 'Activa' : 'Desactivada') . '</td><td>'
+    . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="importar"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec" title="Crea un usuario por cada trabajador de la tienda (T13TRA), con su misma clave">Pasar trabajadores</button></form> '
+    . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="tienda_activa"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><input type="hidden" name="activa" value="' . ((int)$t['activa'] ? 0 : 1) . '"><button class="sec">' . ((int)$t['activa'] ? 'Desactivar' : 'Activar') . '</button></form></td></tr>'; ?>
+</table></div><?php endif; ?>
+<?php $libres = array_values(array_diff(central_bases_tpv(), array_column(qc('SELECT db_nombre FROM tiendas'), 'db_nombre'))); ?>
+<h2>Añadir tienda</h2>
+<form method="post" class="form" id="ftienda"><?= $hid ?><input type="hidden" name="a" value="tienda">
+<label>Código de tienda<input name="codigo" type="number" min="1" required></label><label>Nombre (el pueblo, p. ej.)<input name="nombre" required maxlength="35"></label>
+<div class="chk" style="grid-column:1/-1"><label><input type="radio" name="modo" value="nueva" checked onchange="verModo()"> Crear una base nueva (tienda nueva, vacía)</label>
+<label><input type="radio" name="modo" value="existente" onchange="verModo()"<?= $libres ? '' : ' disabled' ?>> Usar una base que ya existe<?= $libres ? '' : ' (no hay ninguna libre)' ?></label></div>
+<p class="mnueva mut" style="grid-column:1/-1;margin:0">La base se llamará <b><?= h(central_nombre_base_tienda($emp['slug'])) ?></b> (tres letras de la empresa y un número; lo pone el programa).</p>
+<label class="mnueva">Contraseña del encargado (código 1)<input name="clave_enc" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore minlength="4" maxlength="10"></label>
+<label class="mexist" style="display:none">Base que ya existe<select name="db"><?php foreach ($libres as $b) echo '<option>' . h($b) . '</option>'; ?></select></label>
+<div><button>Añadir tienda</button></div></form>
+<script>
+function verModo() { const n = document.getElementById('ftienda').modo.value === 'nueva';
+  document.querySelectorAll('#ftienda .mnueva').forEach(e => e.style.display = n ? '' : 'none');
+  document.querySelectorAll('#ftienda .mexist').forEach(e => e.style.display = n ? 'none' : '');
+  document.getElementById('ftienda').clave_enc.required = n; }
+verModo();
+</script></div>
+
+<div class="card"><h2>Usuarios</h2>
+<div class="scroll"><table><tr><th>Código</th><th>Nombre</th><th>Tiendas</th><th>Contraseña</th><th>Estado</th><th>Último acceso</th></tr>
+<?php foreach ($usuarios as $u) {
+    $ts = array_filter($tiendas, fn($t) => isset($acc[(int)$u['id']][(int)$t['id']]));
+    echo '<tr><td><a href="multi.php?emp=' . $eid . '&u=' . (int)$u['id'] . '#usuario">' . h($u['codigo']) . '</a></td><td>' . h($u['nombre']) . ((int)$u['responsable'] ? ' <span class="mut">(responsable)</span>' : '') . '</td><td>'
+        . h(implode(', ', array_map(fn($t) => $t['nombre'], $ts))) . '</td><td>' . ($u['clave'] !== '' ? 'Sí' : '<span class="err">Falta</span>') . '</td><td>' . ((int)$u['activo'] ? 'Activo' : 'Desactivado') . '</td><td>'
+        . h($u['ultimo_acceso'] ? date('d/m/Y H:i', strtotime($u['ultimo_acceso'])) : '') . '</td></tr>';
+} ?></table></div>
+<p><a class="btn sec" href="multi.php?emp=<?= $eid ?>&u=0#usuario">+ Nuevo usuario</a></p>
+<?php if ($editU): ?>
+<form method="post" class="form" id="usuario"><?= $hid ?><input type="hidden" name="a" value="usuario"><input type="hidden" name="uid" value="<?= (int)$editU['id'] ?>">
+<h2 style="grid-column:1/-1"><?= (int)$editU['id'] ? 'Usuario ' . h($editU['codigo']) : 'Nuevo usuario' ?></h2>
+<label>Código (el de trabajador)<input name="codigo" value="<?= h($editU['codigo']) ?>" required maxlength="20"></label><label>Nombre<input name="nombre" value="<?= h($editU['nombre']) ?>" required maxlength="60"></label>
+<label>Email<input name="email" type="email" value="<?= h($editU['email']) ?>"></label>
+<label><?= (int)$editU['id'] ? 'Nueva contraseña (vacío = no cambia)' : 'Contraseña' ?><input name="clave" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore <?= (int)$editU['id'] ? '' : 'required' ?> minlength="4"></label>
+<div style="grid-column:1/-1"><b>Tiendas donde puede entrar</b><div class="chk"><?php foreach ($tiendas as $t) echo '<label><input type="checkbox" name="tiendas[]" value="' . (int)$t['id'] . '"' . (isset($acc[(int)$editU['id']][(int)$t['id']]) ? ' checked' : '') . '> ' . h($t['nombre']) . '</label>'; ?></div></div>
+<div class="chk" style="grid-column:1/-1"><label><input type="checkbox" name="activo" value="1"<?= (int)$editU['activo'] ? ' checked' : '' ?>> Activo</label>
+<label><input type="checkbox" name="responsable" value="1"<?= (int)$editU['responsable'] ? ' checked' : '' ?>> Responsable de la empresa</label></div>
+<div><button>Guardar usuario</button> <a class="btn sec" href="multi.php?emp=<?= $eid ?>">Cancelar</a></div></form>
+<?php endif; ?></div>
+<?php endif; ?>
+</main><script src="assets/pwd.js"></script></body></html>

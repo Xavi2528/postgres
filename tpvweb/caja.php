@@ -1,0 +1,547 @@
+<?php
+require __DIR__ . '/inc/app.php'; require_login();
+head('Caja', 'caja.php', true);
+?>
+<div class="pos" id="pos">
+  <section class="L">
+    <div class="info" id="info">Sin cliente · Tarifa GENERAL</div>
+    <div class="tkt"><table><thead><tr><th>DESCRIPCIÓ</th><th class="n">QUANT</th><th class="n">P.V.P</th><th class="n">TOTAL</th></tr></thead><tbody id="lines"></tbody></table></div>
+    <div class="band"><small id="bandLbl"></small><span id="buf"></span></div>
+    <div class="rowtot">
+      <button class="fx off" type="button" title="Aún no disponible"><span class="ic">🧺</span>Valoració</button>
+      <button class="fx" type="button" id="btnCaj"><span class="ic">👤</span><span id="cajNom">—</span></button>
+      <button class="fx total" type="button" id="btnTotal">0</button>
+    </div>
+    <div class="keys" id="keys">
+      <button class="k fx" type="button" id="btnPark" title="Aparcar el ticket / ver tickets aparcados"><span class="ic">🅿️</span><small id="parkN"></small></button>
+      <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button>
+      <button class="k fx" type="button" id="btnImp"><span class="ic">🖨️</span>Imprimir</button>
+
+      <button class="k fx" type="button" id="btnTar"><span class="ic">€</span><span id="tarNom">General</span></button>
+      <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
+      <button class="k fx" type="button" id="btnParcial" title="Cobrar solo una parte del ticket"><span class="ic">✔️</span>Parcial</button>
+
+      <button class="k fx" type="button" id="btnEnc"><span class="ic">💬</span>Encàrrec<small id="encN"></small></button>
+      <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button>
+      <button class="k fx" type="button" id="btnCal"><span class="ic">🗄️</span>Calaix</button>
+
+      <button class="k" id="btnX" style="color:#1d56a5">X</button>
+      <button class="k" data-k="0">0</button><button class="k" data-k=".">.</button><button class="k" data-k="-">−</button>
+      <button class="k fx" type="button" id="btnDel"><span class="ic">🗑️</span></button>
+    </div>
+  </section>
+  <section class="R">
+    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button></div>
+    <div class="groups" id="groups"></div>
+    <div class="grid5" id="grid"></div>
+    <div class="bottom">
+      <button class="fx" type="button" id="btnCli"><span class="ic">👥</span>Clients</button>
+      <button class="fx" type="button" id="btnPes" title="Pulsa y toca un artículo: escribes el peso"><span class="ic">⚖️</span>Pes balança</button>
+      <button class="fx" type="button" id="btnAle" title="Pulsa y toca un artículo para ver sus alérgenos"><span class="ic">🌾</span>Al·lèrgens</button>
+      <button class="fx" type="button" id="btnCom" title="Pulsa y toca un artículo para ver su comentario"><span class="ic">🗨️</span>Comentari</button>
+      <button class="fx" type="button" id="btnSor"><span class="ic">🚪</span>Sortir</button>
+      <button class="fx" type="button" id="btnPres"><span class="ic">🕘</span>Presència</button>
+      <button class="fx" type="button" id="btnFun"><span class="ic">🛠️</span>Funcions</button>
+      <button class="fx" type="button" id="btnCre"><span class="ic">💳</span>Crèdit</button>
+      <button class="fx" type="button" id="btnMov"><span class="ic">👛</span>Moviment</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="mCaj"><div class="box"><div class="sortir" id="cajCerrar"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="cajTit">¿Quién atiende?</h2><div id="cajList"></div></div></div>
+<div class="modal" id="mPres"><div class="box"><div class="sortir"><button type="button" id="presCerrar">🚪 SORTIR</button></div><h2>Presència</h2><p>Toca tu nombre para fichar la <b>entrada</b> o la <b>salida</b>.</p><div id="presList"></div><p id="presMsg" style="font-weight:bold"></p></div></div>
+<div class="modal" id="mMov"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Moviments de caixa</h2><p>En caja: <b id="movCaja">—</b></p>
+  <div id="movTipos"></div>
+  <div id="movForm" style="display:none"><p><b id="movTipTxt"></b></p><label>Importe (€)<input id="movImp" inputmode="decimal" style="width:100%;font-size:24px"></label><label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label><p id="movErr" class="err"></p><p><button type="button" id="movOk">Aceptar</button> <button class="sec" type="button" id="movAtras">Atrás</button></p></div>
+  <h3>Movimientos de este Z</h3><div id="movLista" style="font-size:14px"></div></div></div>
+<div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
+<div class="modal" id="mCre"><div class="box" style="width:min(560px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Crèdit · cobrar fiado</h2>
+  <div id="creV1"><input id="creQ" placeholder="Buscar cliente…" style="width:100%;font-size:18px"><div id="creClis" style="margin-top:8px"></div></div>
+  <div id="creV2" style="display:none"><p><button class="sec" type="button" id="creAtras">◂ Clientes</button> <b id="creNom"></b></p>
+    <div id="creItems" style="max-height:40vh;overflow:auto"></div>
+    <p>Seleccionado: <b id="creSel">0,00</b> € &nbsp; Importe a cobrar: <input id="creImp" inputmode="decimal" style="width:110px;font-size:20px;text-align:right"> €</p>
+    <p id="creTipos"></p></div>
+  <p id="creErr" class="err"></p></div></div>
+<div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Código de <b id="funQui"></b>:</p><input id="funIn" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="none" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
+<div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
+<div class="modal" id="mCli"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2><input id="cliQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="cliRes"></div><p><button class="sec" type="button" id="cliNo">Sin cliente</button></p></div></div>
+<div class="modal" id="mBus"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Buscar artículo</h2><input id="busQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="busRes"></div></div></div>
+<div class="modal" id="mNum"><div class="box"><h2 id="numTit"></h2><input id="numIn" inputmode="decimal" style="width:100%;font-size:26px"><p id="numErr" class="err"></p><p><button type="button" id="numOk">Aceptar</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
+<div class="modal" id="mPay"><div class="box"><h2>Cobrar <span id="payTot"></span></h2>
+  <label>Efectivo entregado<input id="efe" inputmode="decimal" style="width:100%;font-size:24px"></label>
+  <div class="bar" id="quick" style="margin-top:8px"></div><div id="cambio" style="font-size:24px;margin:8px 0"></div>
+  <button id="payEfe" type="button" style="width:100%;font-size:18px;padding:12px">Cobrar en efectivo</button>
+  <h2>Otras formas</h2><div class="pay" id="payOtros"></div><p id="payErr" class="err"></p><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
+<div class="modal" id="mOk"><div class="box"><h2>Ticket guardado</h2><div id="okTxt" style="font-size:24px;margin:8px 0"></div><p><a id="okPrint" class="btn sec" target="_blank">Imprimir ticket</a> <button id="okNew" type="button">Nuevo ticket</button></p></div></div>
+<div class="modal" id="mInfo"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="infTit"></h2><div id="infTxt" style="font-size:18px;line-height:1.4"></div></div></div>
+<div class="modal" id="mParc"><div class="box" style="width:min(560px,96vw)"><h2>Cobro parcial</h2><p>Marca lo que se cobra ahora. Lo demás queda <b>aparcado</b> para cobrarlo después.</p>
+  <div id="parcList" style="max-height:48vh;overflow:auto"></div><p>A cobrar ahora: <b id="parcTot">0,00</b> €</p><p id="parcErr" class="err"></p>
+  <p><button type="button" id="parcOk">Cobrar lo marcado</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
+<div class="modal" id="mEnc"><div class="box" style="width:min(640px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Encàrrecs</h2>
+  <div id="encV1"><p><button type="button" id="encNou">➕ Nuevo encargo con este ticket</button> <label style="margin-left:8px"><input type="checkbox" id="encTodos"> ver también los antiguos</label></p>
+    <div id="encLista" style="max-height:48vh;overflow:auto"></div></div>
+  <div id="encV2" style="display:none"><p><b>Nuevo encargo</b> · total <b id="encTot"></b> €</p>
+    <label>Cliente<input id="encNom" maxlength="30" style="width:100%;font-size:18px"></label>
+    <label>Teléfono<input id="encTel" maxlength="15" inputmode="tel" style="width:100%;font-size:18px"></label>
+    <div style="display:flex;gap:8px"><label style="flex:1">Fecha de entrega<input id="encFec" type="date" style="width:100%;font-size:18px"></label><label style="flex:1">Hora<input id="encHor" type="time" style="width:100%;font-size:18px"></label></div>
+    <label>Entregado a cuenta (€)<input id="encAcu" inputmode="decimal" placeholder="0" style="width:100%;font-size:18px"></label>
+    <label>Observaciones (texto de la tarta, alérgenos…)<input id="encObs" maxlength="120" style="width:100%;font-size:18px"></label>
+    <p><button type="button" id="encOk">Guardar encargo</button> <button class="sec" type="button" id="encAtras">Atrás</button></p></div>
+  <p id="encErr" class="err"></p></div></div>
+<div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const es = v => r2(v).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const COL = {clRed:'#ff0000',clBlack:'#000000',clGreen:'#008000',clBlue:'#0000ff',clPurple:'#800080',clMaroon:'#800000',clTeal:'#008080',clOlive:'#808000',clGray:'#808080',clSilver:'#c0c0c0',clYellow:'#ffff00',clNavy:'#000080',clLime:'#00ff00',clFuchsia:'#ff00ff',clAqua:'#00ffff',clWhite:'#ffffff'};
+function delphiColor(c) {            // 'clRed' o '$00BBGGRR'
+  if (!c) return '#0000ff';
+  if (COL[c]) return COL[c];
+  const m = /^\$([0-9a-f]{8})$/i.exec(c);
+  if (!m || m[1].toUpperCase() === 'FFFFFFFF') return '#0000ff';
+  const h = m[1]; return '#' + h.slice(6, 8) + h.slice(4, 6) + h.slice(2, 4);
+}
+function badge(v) { return (Number.isInteger(v) ? String(v) : v.toFixed(2)) + ' €'; }
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2600); }
+const open = id => $(id).classList.add('on'), shut = id => $(id).classList.remove('on');
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('on'));
+
+let D = null, lines = [], sel = -1, buf = '', cli = null, tarifa = 1, scr = {tip: 'C', cai: '1', n: 1}, last = null, CSRF = '';
+const confBy = {};
+
+async function api(a, extra = '') { const r = await fetch('api.php?a=' + a + extra); if (r.status === 401) { location = 'login.php'; return null; } return r.json(); }
+
+// ---------- carga ----------
+async function init() {
+  D = await api('caja'); if (!D) return;
+  CSRF = D.csrf;
+  D.conf.forEach(r => { const k = r[0] + '|' + r[1] + '|' + r[2]; (confBy[k] = confBy[k] || []).push(r); });
+  $('hdrEmp').textContent = D.nombre; $('hdrAny').textContent = D.anyo;
+  const saved = sessionStorage.getItem('tpv_cajero');      // la dependienta se elige al entrar (y al cambiar de turno)
+  window.cajero = D.cajeros.find(c => String(c.c) === saved) || null;
+  if (!cajero) {                     // si ya hay dependientas fichadas en Presència no se pregunta: atiende la última que ha entrado
+    const act = D.cajeros.filter(c => c.a).sort((x, y) => (y.f + ' ' + y.h).localeCompare(x.f + ' ' + x.h));
+    if (act.length) { cajero = act[0]; sessionStorage.setItem('tpv_cajero', cajero.c); }
+  }
+  $('cajNom').textContent = cajero ? cajero.n : '—';
+  if (!cajero) abreCajeros(true);
+  refrescaParking();
+  if (D.grupos.length) scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
+  pintaGrupos(); pintaGrid(); pintaTicket(); pintaTarifa();
+  setInterval(() => { if (!$('hdrHora')) return; const d = new Date(); $('hdrHora').textContent = d.toLocaleTimeString('es-ES') + '  ' + d.toLocaleDateString('es-ES'); }, 1000);
+}
+const img = (b) => { if (!b || !D.imgs) return ''; const f = b.split(/[\\/]/).pop().replace(/\.bmp$/i, '').normalize('NFC').toLowerCase(); return `<img src="assets/bmp/${esc(f)}.png" alt="" onerror="this.remove()">`; };
+
+// ---------- pantalla: grupos y rejilla de 24 ----------
+function pintaGrupos() {
+  $('groups').innerHTML = D.grupos.map(g => `<button type="button" class="bt ${scr.tip === 'C' && scr.cai === String(g.c) ? 'on' : ''}" data-g="${g.c}">${img(g.b)}<div class="t"><span>${esc(g.d)}</span></div></button>`).join('');
+}
+$('groups').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; scr = {tip: 'C', cai: b.dataset.g, n: 1}; pintaGrupos(); pintaGrid(); };
+
+function precioArt(art, tar) {
+  const p = D.precios[art]; if (!p) return null;
+  const v = p[tar] ?? p[1]; return v === undefined ? null : v;
+}
+function pintaGrid() {
+  const rows = confBy[scr.tip + '|' + scr.cai + '|' + scr.n] || [];
+  const slot = {}; rows.forEach(r => slot[r[3]] = r);
+  const hayMas = !!confBy[scr.tip + '|' + scr.cai + '|' + (scr.n + 1)];
+  let h = '';
+  for (let i = 1; i <= 24; i++) {
+    const r = slot[i];
+    if (!r) { h += '<div></div>'; continue; }
+    const [, , , , art, pan, d, d1, d2, bmp, col, bold, flat, tar] = r;
+    const A = art ? D.arts[art] : null;
+    let pr = ''; if (A && !pan) { const v = precioArt(art, tar || tarifa); if (v) pr = `<div class="price">${badge(v)}${A[1] ? ' Kg' : ''}</div>`; }
+    h += `<button type="button" class="bt ${flat === 1 ? 'flat' : ''}" data-i="${i}">${img(bmp)}<div class="t" style="color:${delphiColor(col)};font-weight:${bold ? 700 : 400}">${[d, d1, d2].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>${pr}</button>`;
+  }
+  h += (hayMas || scr.n > 1) ? `<button type="button" class="bt" data-mas="1" style="color:#1d56a5;font-weight:700">${hayMas ? 'MÉS ▸' : '◂ 1'}</button>` : '<div></div>';
+  $('grid').innerHTML = h; $('grid').dataset.key = '';
+}
+$('grid').onclick = e => {
+  const m = e.target.closest('[data-mas]');
+  if (m) { scr.n = confBy[scr.tip + '|' + scr.cai + '|' + (scr.n + 1)] ? scr.n + 1 : 1; pintaGrid(); return; }
+  const b = e.target.closest('[data-i]'); if (!b) return;
+  const r = (confBy[scr.tip + '|' + scr.cai + '|' + scr.n] || []).find(x => x[3] === +b.dataset.i); if (!r) return;
+  const [, , , , art, pan, , , , , , , , tar] = r;
+  if (pan) {                                  // abre una subpantalla de variantes
+    if (!confBy['A|' + pan + '|1']) { toast('La pantalla ' + pan + ' no está definida'); return; }
+    scr = {tip: 'A', cai: pan, n: 1}; pintaGrupos(); pintaGrid(); return;
+  }
+  if (art) tocaArt(art, tar);
+};
+
+// ---------- ticket ----------
+function pintaTicket() {
+  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${esc(l.d)}</td><td class="n">${l.can}</td><td class="n">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('') + '<tr class="vacia"><td colspan="4"></td></tr>';
+  if (!lines.length && encRef) { encRef = null; pintaTarifa(); }
+  const t = aPagar(); $('btnTotal').textContent = t === 0 && !lines.length ? '0' : es(t);
+  const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
+  $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
+}
+const total = () => r2(lines.reduce((s, l) => s + r2(l.can * l.pre), 0));
+$('lines').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; sel = +tr.dataset.i; pintaTicket(); };
+function pintaTarifa() {
+  const t = D.tarifas.find(x => x.c === tarifa);
+  $('tarNom').textContent = t ? t.d : 'Tarifa ' + tarifa;
+  $('info').textContent = (cli ? 'Cliente: ' + cli.n : 'Sin cliente') + ' · Tarifa ' + (t ? t.d : tarifa) + (encRef ? ' · ENCARGO nº ' + encRef.doc + (encRef.efe > 0 ? ' · a cuenta ' + es(encRef.efe) + ' €' : '') : '');
+  pintaGrid();
+}
+
+function askNum(titulo, cb) {
+  $('numTit').textContent = titulo; $('numIn').value = ''; $('numErr').textContent = ''; open('mNum'); setTimeout(() => $('numIn').focus(), 50);
+  $('numOk').onclick = () => { const n = parseFloat($('numIn').value.replace(',', '.')); if (isNaN(n) || n === 0) { $('numErr').textContent = 'Número no válido'; return; } shut('mNum'); cb(n); };
+  $('numIn').onkeydown = e => { if (e.key === 'Enter') $('numOk').click(); };
+}
+function addArt(art, btnTar, forcedQty) {
+  const A = D.arts[art]; if (!A) return;
+  const tar = btnTar || tarifa;
+  const push = (can, pre, man) => { lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0}); sel = lines.length - 1; buf = ''; pintaTicket(); };
+  const precio = precioArt(art, tar) || 0;
+  const b = buf === '-' ? '-1' : buf;
+  if (A[2]) {                                  // precio libre: el importe se teclea
+    if (b !== '') { const n = parseFloat(b); if (isNaN(n)) { toast('Cantidad incorrecta'); buf = ''; pintaTicket(); return; } push(1, Math.abs(n), true); }
+    else askNum('Importe de ' + A[0] + ' (€)', n => push(1, n, true));
+    return;
+  }
+  if (b === '' && A[1]) { askNum('Kg de ' + A[0], n => push(n, precio, false)); return; }   // artículo de peso
+  const n = b === '' ? 1 : parseFloat(b);
+  if (isNaN(n) || n === 0) { toast('Cantidad incorrecta'); buf = ''; pintaTicket(); return; }
+  push(n, precio, false);
+}
+
+// ---------- modos: Comentari / Al·lèrgens / Pes balança (se pulsan y afectan al siguiente artículo tocado) ----------
+let modo = null;
+const MODOS = {com: 'btnCom', ale: 'btnAle', pes: 'btnPes'};
+function setModo(m) { modo = (modo === m) ? null : m; for (const [k, id] of Object.entries(MODOS)) $(id).classList.toggle('on', modo === k); if (modo) toast({com: 'Toca un artículo para ver su comentario', ale: 'Toca un artículo para ver sus alérgenos', pes: 'Toca un artículo e indica el peso'}[modo]); }
+$('btnCom').onclick = () => setModo('com'); $('btnAle').onclick = () => setModo('ale'); $('btnPes').onclick = () => setModo('pes');
+async function tocaArt(art, tar) {
+  if (!modo) { addArt(art, tar); return; }
+  const m = modo; setModo(m);                       // el modo vale para un solo artículo
+  if (m === 'pes') { const A = D.arts[art]; askNum('Peso de ' + (A ? A[0] : '') + ' (kg)', n => { buf = String(n); addArt(art, tar); }); return; }
+  const j = await api('art_info', '&c=' + art); if (!j) return;
+  if (j.error) { toast(j.error); return; }
+  if (m === 'com') { $('infTit').textContent = '🗨️ ' + j.d; $('infTxt').innerHTML = j.tex ? esc(j.tex).replace(/\n/g, '<br>') : '<i>Este artículo no tiene comentario.</i>'; }
+  else { $('infTit').textContent = '🌾 Alérgenos · ' + j.d; $('infTxt').innerHTML = j.ale.length ? j.ale.map(a => `<p><b>${esc(a.t1 || a.t2)}</b>${a.t2 && a.t2 !== a.t1 ? ' / ' + esc(a.t2) : ''}<br><small>${esc(a.d1)}</small></p>`).join('') : '<i>Sin alérgenos declarados para este artículo.</i>'; }
+  open('mInfo');
+}
+$('btnCal').onclick = () => toast('El cajón se abre con la impresora de tickets; en la versión web no hay cajón conectado.');
+
+// ---------- Parcial: cobrar solo parte del ticket y aparcar el resto ----------
+let parcU = [];
+$('btnParcial').onclick = () => {
+  if (!cajero) { abreCajeros(true); return; }
+  if (!lines.length) { toast('No hay líneas en el ticket'); return; }
+  if (total() < 0) { toast('No disponible con devoluciones'); return; }
+  parcU = []; lines.forEach((l, i) => {
+    const entera = Number.isInteger(l.can) && l.can > 1;
+    if (entera) for (let k = 0; k < l.can; k++) parcU.push({l, can: 1, ok: false}); else parcU.push({l, can: l.can, ok: false});
+  });
+  pintaParc(); $('parcErr').textContent = ''; open('mParc');
+};
+function pintaParc() {
+  $('parcList').innerHTML = '<table style="width:100%">' + parcU.map((u, i) => `<tr><td style="width:40px"><input type="checkbox" class="chk" data-i="${i}" ${u.ok ? 'checked' : ''}></td><td>${esc(u.l.d)}${u.can !== 1 ? ' <small>× ' + u.can + '</small>' : ''}</td><td style="text-align:right">${es(u.can * u.l.pre)}</td></tr>`).join('') + '</table>';
+  $('parcTot').textContent = es(parcU.filter(u => u.ok).reduce((s, u) => s + r2(u.can * u.l.pre), 0));
+}
+$('parcList').onchange = e => { const c = e.target.closest('[data-i]'); if (!c) return; parcU[+c.dataset.i].ok = c.checked; pintaParc(); };
+$('parcOk').onclick = async () => {
+  const si = parcU.filter(u => u.ok), no = parcU.filter(u => !u.ok);
+  if (!si.length) { $('parcErr').textContent = 'Marca al menos una línea.'; return; }
+  const junta = us => { const m = new Map(); us.forEach(u => { const k = u.l.art + '|' + u.l.pre + '|' + u.l.tar + '|' + u.l.man; const x = m.get(k); if (x) x.can = r2(x.can + u.can); else m.set(k, {...u.l, can: u.can}); }); return [...m.values()]; };
+  if (no.length) {
+    if (encRef) { $('parcErr').textContent = 'Un encargo se cobra entero.'; return; }
+    const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: junta(no).map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
+    if (j.error) { $('parcErr').textContent = j.error; return; }
+    parkRef = null; refrescaParking(); toast('Lo restante queda aparcado (nº ' + j.doc + ', ' + es(j.total) + ' €)');
+  }
+  lines = junta(si); sel = lines.length - 1; buf = ''; pintaTicket(); shut('mParc');
+  if (no.length) setTimeout(() => $('btnTotal').click(), 100);
+};
+
+// ---------- Encàrrecs ----------
+let encRef = null;
+const aPagar = () => r2(Math.max(0, total() - (encRef ? encRef.efe : 0)));
+async function abreEnc() {
+  if (!cajero) { abreCajeros(true); return; }
+  $('encErr').textContent = ''; $('encV1').style.display = ''; $('encV2').style.display = 'none'; await pintaEncLista(); open('mEnc');
+}
+async function pintaEncLista() {
+  const l = await api('enc_lista', $('encTodos').checked ? '&todos=1' : ''); if (!l) return;
+  $('encN').textContent = '';
+  $('encLista').innerHTML = l.length ? l.map(e => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" class="sec" data-r="${e.doc}" style="flex:1;text-align:left"><b>${esc(e.f.split('-').reverse().join('/'))}</b> ${esc(e.h || '')} · ${esc(e.n || '')}${e.tel ? ' · ☎ ' + esc(e.tel) : ''}<br><small>#${e.doc} · ${e.nl} líneas${e.obs ? ' · ' + esc(e.obs) : ''}${Number(e.efe) > 0 ? ' · a cuenta ' + es(+e.efe) + ' €' : ''}</small> <b style="float:right">${es(+e.t)} €</b></button><button type="button" class="bad" data-x="${e.doc}" title="Anular encargo">🗑</button></div>`).join('') : '<p>No hay encargos pendientes.</p>';
+}
+$('btnEnc').onclick = abreEnc; $('encTodos').onchange = pintaEncLista;
+$('encNou').onclick = () => {
+  if (!lines.length) { $('encErr').textContent = 'Primero añade al ticket los artículos del encargo y vuelve a pulsar Encàrrec.'; return; }
+  if (encRef) { $('encErr').textContent = 'Este ticket ya es un encargo.'; return; }
+  const m = new Date(Date.now() + 864e5), iso = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
+  $('encTot').textContent = es(total()); $('encNom').value = cli ? cli.n : ''; $('encTel').value = ''; $('encFec').value = iso; $('encHor').value = ''; $('encAcu').value = ''; $('encObs').value = '';
+  $('encErr').textContent = ''; $('encV1').style.display = 'none'; $('encV2').style.display = '';
+};
+$('encAtras').onclick = () => { $('encV2').style.display = 'none'; $('encV1').style.display = ''; $('encErr').textContent = ''; };
+$('encOk').onclick = async () => {
+  const j = await apiPost('enc_guardar', {cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0, obs: $('encObs').value, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
+  if (j.error) { $('encErr').textContent = j.error; return; }
+  lines = []; sel = -1; buf = ''; parkRef = null; setCli(null); pintaTicket(); shut('mEnc');
+  toast('Encargo nº ' + j.doc + ' guardado' + (j.acuenta > 0 ? ' · a cuenta ' + es(j.acuenta) + ' €' : ''));
+};
+$('encLista').onclick = async e => {
+  const x = e.target.closest('[data-x]');
+  if (x) { if (!confirm('¿Anular el encargo nº ' + x.dataset.x + '?')) return; const j = await apiPost('enc_borrar', {doc: +x.dataset.x}); if (j.error) { $('encErr').textContent = j.error; return; } $('encErr').textContent = ''; pintaEncLista(); return; }
+  const b = e.target.closest('[data-r]'); if (!b) return;
+  if (lines.length && !confirm('Se sustituirá el ticket actual por el encargo. ¿Seguir?')) return;
+  const j = await api('enc_ver', '&doc=' + b.dataset.r); if (!j) return;
+  if (j.error) { $('encErr').textContent = j.error; pintaEncLista(); return; }
+  parkRef = null; setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null);
+  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = '';
+  encRef = {doc: +b.dataset.r, efe: j.efe, nom: j.nomc}; pintaTicket(); pintaTarifa(); shut('mEnc');
+  toast('Encargo cargado. ' + (j.efe > 0 ? 'A cuenta ' + es(j.efe) + ' €: se descontará al cobrar.' : 'Cóbralo.'));
+};
+setTimeout(async () => { try { const l = await (await fetch('api.php?a=enc_lista')).json(); const hoy = new Date().toISOString().slice(0, 10); const n = l.filter(e => e.f <= hoy).length; $('encN').textContent = n ? ' ' + n : ''; } catch (e) {} }, 1200);
+
+// ---------- Sortir: pregunta si las dependientas en activo siguen; a las que ya no están se les cierra la ficha ----------
+async function abreSortir() {
+  const l = await (await fetch('api.php?a=presencia')).json(); D.cajeros = l; const act = l.filter(c => c.a);
+  if (!act.length) { finSortir(); return; }
+  $('sorBody').innerHTML = '<p>Hay dependientas en activo. ¿Sigue alguna en la tienda?</p>' + act.map(c => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(c.n)}</b><button type="button" class="bad" data-v="${c.c}">Ya no está · cerrar ficha</button></div>`).join('') + '<p><button type="button" id="sorSigue" class="sec">Sigue alguien: solo salir</button></p>';
+  open('mSor');
+}
+$('btnSor').onclick = abreSortir;
+$('sorBody').onclick = async e => {
+  if (e.target.id === 'sorSigue') { finSortir(); return; }
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  const j = await apiPost('ficha_cerrar', {cajero: +b.dataset.v});
+  if (j.error) { toast(j.error); return; }
+  abreSortir();
+};
+function finSortir() {            // se cierra la sesión, se quita la pantalla completa y se intenta cerrar la ventana
+  const cerrar = () => { try { window.top.close(); } catch (e) {} try { window.close(); } catch (e) {} };
+  fetch('login.php?salir=1').finally(async () => {
+    try { const d = window.top.document; if (d.fullscreenElement) await d.exitFullscreen(); } catch (e) {}
+    cerrar();
+    document.body.innerHTML = '<div style="font:22px system-ui,sans-serif;padding:40px;text-align:center">Sesión cerrada.<br><br>'
+      + '<button type="button" id="cerrarV" style="font-size:24px;padding:18px 40px;color:#d00;font-weight:700">✖ CERRAR VENTANA</button>'
+      + '<p style="font-size:18px;color:#555">Si la ventana no se cierra, pulsa <b>Alt + F4</b> en el teclado.</p>'
+      + '<p><a href="tpv.html" target="_top">Volver a entrar</a></p></div>';
+    document.getElementById('cerrarV').onclick = cerrar;
+  });
+}
+
+// ---------- teclado ----------
+$('keys').onclick = e => {
+  const k = e.target.closest('[data-k]'); if (!k) return;
+  const c = k.dataset.k;
+  if (c === '.' && buf.includes('.')) return;
+  if (c === '-' && buf.includes('-')) return;
+  buf += c; pintaTicket();
+};
+$('btnX').onclick = () => {                    // X: pone la cantidad escrita en la línea seleccionada
+  const n = parseFloat(buf); if (isNaN(n) || n === 0 || sel < 0 || !lines[sel]) { buf = ''; pintaTicket(); return; }
+  lines[sel].can = n; buf = ''; pintaTicket();
+};
+$('buf').parentElement.onclick = () => {       // tocar la banda con un importe escrito: cambia el precio de la línea
+  const n = parseFloat(buf); if (isNaN(n) || n < 0 || sel < 0 || !lines[sel]) return;
+  lines[sel].pre = n; lines[sel].man = 1; buf = ''; pintaTicket();
+};
+$('btnDel').onclick = () => {                  // papelera: borra lo escrito; si no hay nada, la línea seleccionada
+  if (buf !== '') { buf = ''; pintaTicket(); return; }
+  if (!lines.length) return;
+  lines.splice(sel >= 0 ? sel : lines.length - 1, 1); sel = lines.length - 1; pintaTicket();
+};
+
+// ---------- cajero, tarifa, cliente, búsqueda ----------
+async function abreCajeros(obligatorio) {
+  try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
+  $('cajTit').textContent = obligatorio ? '¿Quién atiende?' : 'Cambiar de dependienta';
+  $('cajCerrar').style.display = obligatorio ? 'none' : '';
+  const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros;
+  $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + lista.map(c => `<button type="button" class="mrow ${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}" style="font-size:20px;padding:14px">${esc(c.n)}</button>`).join('');
+  open('mCaj');
+}
+$('btnCaj').onclick = () => abreCajeros(false);
+// Presència: fichar entrada / salida (controla el horario; solo atienden las dependientas en activo)
+async function abrePres(msg) {
+  const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json();
+  $('presMsg').textContent = msg || '';
+  $('presList').innerHTML = D.cajeros.map(c => `<button type="button" class="mrow ${c.a ? 'on' : ''}" data-c="${c.c}" style="font-size:18px;padding:12px">${c.a ? '🟢' : '⚪'} ${esc(c.n)} <small style="float:right">${c.a ? 'en activo desde ' + c.h : 'fuera'}</small></button>`).join('');
+  open('mPres');
+}
+$('btnPres').onclick = () => abrePres();
+
+// ---------- Parking: aparcar el ticket en curso y recuperarlo más tarde ----------
+let parkRef = null;
+const apiPost = (a, body) => fetch('api.php?a=' + a, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)}).then(r => r.json()).catch(() => ({error: 'Sin conexión con el servidor.'}));
+async function refrescaParking() { try { const l = await (await fetch('api.php?a=parking')).json(); $('parkN').textContent = l.length ? l.length : ''; return l; } catch (e) { return []; } }
+$('btnPark').onclick = async () => {
+  if (!cajero) { abreCajeros(true); return; }
+  if (lines.length && encRef) { toast('Un encargo no se puede aparcar: cóbralo o vacía el ticket'); return; }
+  if (lines.length) {                                   // con líneas: aparca
+    const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
+    if (j.error) { toast(j.error); return; }
+    lines = []; sel = -1; buf = ''; parkRef = null; setCli(null); pintaTicket(); refrescaParking(); toast('Ticket aparcado nº ' + j.doc + ' (' + es(j.total) + ' €)'); return;
+  }
+  await listaParking();                                  // sin líneas: muestra los aparcados
+};
+async function listaParking(msg) {
+  const l = await refrescaParking(); $('parkMsg').textContent = msg || '';
+  $('parkList').innerHTML = l.length ? l.map(t => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" data-z="${t.z}" data-d="${t.doc}" class="sec" style="flex:1;text-align:left">#${t.doc} · ${esc(t.h)} · ${esc(t.n || '')}<br><small>${t.nl} líneas${t.cli ? ' · cliente ' + t.cli : ''}</small> <b style="float:right">${es(t.t)} €</b></button><button type="button" class="bad" data-del="1" data-z="${t.z}" data-d="${t.doc}" title="Eliminar">🗑</button></div>`).join('') : '<p>No hay tickets aparcados.</p>';
+  open('mPark');
+}
+$('parkList').onclick = async e => {
+  const b = e.target.closest('[data-z]'); if (!b) return;
+  if (b.dataset.del) { if (!confirm('¿Eliminar el ticket aparcado nº ' + b.dataset.d + '?')) return; await apiPost('parking_borrar', {z: +b.dataset.z, doc: +b.dataset.d}); listaParking('Eliminado.'); return; }
+  const j = await (await fetch('api.php?a=parking_ver&z=' + b.dataset.z + '&doc=' + b.dataset.d)).json();
+  if (j.error) { listaParking(j.error); return; }
+  setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
+  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = ''; parkRef = {z: +b.dataset.z, doc: +b.dataset.d};
+  pintaTicket(); shut('mPark'); toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
+};
+
+// ---------- Crèdit: cobrar lo que los clientes tienen fiado ----------
+let creD = null, creCli = null;
+async function abreCredit() {
+  if (!cajero) { abreCajeros(true); return; }
+  $('creErr').textContent = ''; $('creV1').style.display = ''; $('creV2').style.display = 'none'; $('creQ').value = '';
+  creD = await (await fetch('api.php?a=cred_clientes')).json(); pintaCreClis(); open('mCre'); setTimeout(() => $('creQ').focus(), 50);
+}
+function pintaCreClis() {
+  const q = $('creQ').value.trim().toLowerCase(), l = creD.clientes.filter(c => !q || String(c.n || '').toLowerCase().includes(q));
+  $('creClis').innerHTML = l.length ? l.map((c, i) => `<button type="button" class="mrow" data-i="${creD.clientes.indexOf(c)}">${esc(c.n || '(sin nombre)')} <small>· ${c.k} ticket${c.k > 1 ? 's' : ''}</small><b style="float:right">${es(c.s)} €</b></button>`).join('') : '<p>Nadie tiene crédito pendiente.</p>';
+}
+$('creQ').oninput = pintaCreClis; $('btnCre').onclick = abreCredit;
+$('creClis').onclick = async e => {
+  const b = e.target.closest('[data-i]'); if (!b) return; creCli = creD.clientes[+b.dataset.i];
+  const l = await (await fetch('api.php?a=cred_lista&c=' + creCli.c + '&n=' + encodeURIComponent(creCli.n || ''))).json();
+  $('creNom').textContent = creCli.n || ''; $('creErr').textContent = '';
+  $('creItems').innerHTML = '<table style="width:100%">' + l.map(x => `<tr><td><input type="checkbox" class="chk" checked data-z="${x.z}" data-d="${x.d}" data-y="${x.y}" data-s="${x.s}"></td><td>${esc(x.f)}<br><small>${esc(x.t || '')}</small></td><td style="text-align:right">${es(x.s)}${x.s != x.tot ? '<br><small>de ' + es(x.tot) + '</small>' : ''}</td></tr>`).join('') + '</table>';
+  $('creTipos').innerHTML = creD.tipos.map(t => `<button type="button" data-t="${t.c}" style="margin:3px">${esc(t.d)}</button>`).join('');
+  creRecalc(true); $('creV1').style.display = 'none'; $('creV2').style.display = '';
+};
+function creRecalc(reset) {
+  let t = 0; document.querySelectorAll('#creItems .chk:checked').forEach(c => t += parseFloat(c.dataset.s));
+  t = Math.round(t * 100) / 100; $('creSel').textContent = es(t); if (reset) $('creImp').value = String(t).replace('.', ',');
+}
+$('creItems').onchange = () => creRecalc(true);
+$('creAtras').onclick = () => { $('creV2').style.display = 'none'; $('creV1').style.display = ''; };
+$('creTipos').onclick = async e => {
+  const b = e.target.closest('[data-t]'); if (!b) return;
+  const items = [...document.querySelectorAll('#creItems .chk:checked')].map(c => ({z: +c.dataset.z, d: +c.dataset.d, y: c.dataset.y}));
+  const imp = parseFloat($('creImp').value.replace(',', '.'));
+  if (!items.length) { $('creErr').textContent = 'Marca al menos un ticket.'; return; }
+  if (!(imp > 0)) { $('creErr').textContent = 'Importe no válido.'; return; }
+  if (!confirm('Cobrar ' + es(imp) + ' € a ' + creCli.n + ' (' + b.textContent + ')?')) return;
+  const j = await apiPost('cred_cobrar', {cajero: cajero.c, tipo: +b.dataset.t, importe: imp, items});
+  if (j.error) { $('creErr').textContent = j.error; return; }
+  shut('mCre'); toast('Cobrado ' + es(j.cobrado) + ' €' + (j.cambio > 0 ? ' · devolver ' + es(j.cambio) + ' €' : ''));
+};
+// Moviments: entradas y salidas de efectivo (cambio, pagos a proveedores, retiradas...)
+let movTipo = null;
+async function abreMov() {
+  if (!cajero) { abreCajeros(true); return; }
+  const j = await (await fetch('api.php?a=movs')).json();
+  $('movCaja').textContent = j.caja.toLocaleString('es-ES', {minimumFractionDigits: 2}) + ' €';
+  $('movTipos').style.display = ''; $('movForm').style.display = 'none';
+  const sig = t => t == 1 ? '➖' : (t == 0 ? '➕' : '⚪');
+  $('movTipos').innerHTML = j.tipos.length ? j.tipos.map(t => `<button type="button" class="mrow" data-t="${t.c}" data-n="${esc(t.d)}" data-s="${t.t}">${sig(t.t)} ${esc(t.d)}</button>`).join('')
+    : '<p class="err">No hi ha cap tipus de moviment per al botó. Posa-ho a Gestió &gt; TIPUS MOVIMENTS (casella «Sale en el botón Moviment»).</p>';
+  $('movLista').innerHTML = j.movs.length ? '<table style="width:100%">' + j.movs.map(m => `<tr><td>${esc(m.h)}</td><td>${esc(m.d)}<br><small>${esc(m.n || '')}</small></td><td style="text-align:right;color:${m.t == 1 ? '#b00020' : (m.t == 0 ? '#1b7f2a' : '#666')}">${m.t == 1 ? '−' : (m.t == 0 ? '+' : '')}${Number(m.i).toFixed(2).replace('.', ',')}</td></tr>`).join('') + '</table>' : '<small>Ninguno todavía.</small>';
+  open('mMov');
+}
+$('btnMov').onclick = abreMov;
+$('movTipos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = ''; setTimeout(() => $('movImp').focus(), 50); };
+$('movAtras').onclick = () => { $('movTipos').style.display = ''; $('movForm').style.display = 'none'; };
+$('movOk').onclick = async () => {
+  const j = await (await fetch('api.php?a=mover', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, tipo: movTipo, importe: parseFloat($('movImp').value.replace(',', '.')), texto: $('movTxt').value})})).json().catch(() => ({error: 'Error de red'}));
+  if (j.error) { $('movErr').textContent = j.error; return; }
+  shut('mMov'); toast('Movimiento grabado. En caja: ' + j.caja.toLocaleString('es-ES', {minimumFractionDigits: 2}) + ' €');
+};
+$('presCerrar').onclick = () => { shut('mPres'); if (!cajero) abreCajeros(true); };
+$('presList').onclick = e => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  const c = D.cajeros.find(x => x.c === +b.dataset.c), hora = new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'});
+  ficha = c; $('funTit').textContent = (c.a ? 'SALIDA' : 'ENTRADA') + ' · ' + hora; $('funQui').textContent = c.n;
+  $('funIn').value = ''; $('funErr').textContent = ''; open('mFun'); setTimeout(() => $('funIn').focus(), 50);
+};
+let ficha = null;
+async function confirmaFichaje() {
+  if (!ficha) return;
+  const j = await (await fetch('api.php?a=fichar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: ficha.c, clave: $('funIn').value})})).json().catch(() => ({error: 'Error de red'}));
+  if (j.error) { $('funErr').textContent = '⚠️ ' + j.error; $('funIn').value = ''; $('funIn').focus(); return; }   // clave equivocada: aviso y cuadro vacío
+  const c = ficha; ficha = null;
+  shut('mFun'); shut('mPres');
+  try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
+  if (j.accion === 'entrada') { cajero = D.cajeros.find(x => x.c === c.c); sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; shut('mCaj'); toast('Entrada de ' + j.nombre + ' a las ' + j.hora); }
+  else { if (cajero && cajero.c === c.c) { cajero = null; sessionStorage.removeItem('tpv_cajero'); $('cajNom').textContent = '—'; } toast('Salida de ' + j.nombre + ' a las ' + j.hora); if (!cajero) abreCajeros(true); }
+}
+$('funKeys').onclick = e => {               // teclado numérico en pantalla para el código
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, f = $('funIn');
+  if (k === 'ok') confirmaFichaje(); else if (k === 'del') f.value = f.value.slice(0, -1); else f.value += k;
+  f.focus({preventScroll: true});
+};
+$('funIn').onkeydown = e => { if (e.key === 'Enter') confirmaFichaje(); };
+$('cajList').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cajero = D.cajeros.find(c => c.c === +b.dataset.c); sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; shut('mCaj'); };
+// Funciones: pide el código de la dependienta (si no tiene código entra directo)
+async function entraFunciones(clave) {
+  const r = await fetch('api.php?a=funciones', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, clave, csrf: CSRF})});
+  return r.json().catch(() => ({error: 'Error de red'}));
+}
+$('btnFun').onclick = async () => {
+  if (!cajero) { abreCajeros(true); return; }
+  const j = await entraFunciones('');
+  if (j.ok) { location.href = 'funciones.php'; return; }
+  alert(j.error || 'No se pudo abrir Funciones.'); return;
+  $('funQui').textContent = cajero.n; $('funIn').value = ''; $('funErr').textContent = ''; open('mFun'); setTimeout(() => $('funIn').focus(), 50);
+};
+$('btnTar').onclick = () => { $('tarList').innerHTML = D.tarifas.map(t => `<button type="button" class="mrow ${t.c === tarifa ? 'on' : ''}" data-t="${t.c}">${esc(t.d)}</button>`).join(''); open('mTar'); };
+$('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tarifa = +b.dataset.t; shut('mTar'); pintaTarifa(); };
+function setCli(c) { cli = c; if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; pintaTarifa(); }
+$('btnCli').onclick = () => { open('mCli'); $('cliQ').value = ''; $('cliRes').innerHTML = ''; setTimeout(() => $('cliQ').focus(), 50); };
+$('cliNo').onclick = () => { setCli(null); shut('mCli'); };
+let tm; $('cliQ').oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
+  const r = await api('clientes', '&q=' + encodeURIComponent($('cliQ').value)); if (!r) return;
+  $('cliRes').innerHTML = r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(#${c.c})</small></button>`).join('') || '<p class="mut">Sin resultados</p>'; }, 250); };
+$('cliRes').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; setCli(JSON.parse(b.dataset.c)); shut('mCli'); };
+$('btnBuscar').onclick = () => { open('mBus'); $('busQ').value = ''; $('busRes').innerHTML = ''; setTimeout(() => $('busQ').focus(), 50); };
+$('busQ').oninput = () => {
+  const s = $('busQ').value.trim().toLowerCase(); if (s.length < 2 && !/^\d+$/.test(s)) { $('busRes').innerHTML = ''; return; }
+  const out = []; for (const [c, A] of Object.entries(D.arts)) { if (A[0].toLowerCase().includes(s) || c === s) { out.push([c, A]); if (out.length >= 30) break; } }
+  $('busRes').innerHTML = out.map(([c, A]) => `<button type="button" class="mrow" data-a="${c}">${esc(A[0])} <small>#${c}${precioArt(+c, tarifa) ? ' · ' + es(precioArt(+c, tarifa)) + ' €' : ''}</small></button>`).join('') || '<p class="mut">Sin resultados</p>';
+};
+$('busRes').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; shut('mBus'); tocaArt(+b.dataset.a, 0); };
+
+// ---------- cobro ----------
+$('btnTotal').onclick = () => {
+  if (!lines.length) return;
+  const t = aPagar(); $('payTot').textContent = es(t) + ' €' + (encRef && encRef.efe > 0 ? ' (total ' + es(total()) + ' − a cuenta ' + es(encRef.efe) + ')' : ''); $('efe').value = ''; $('payErr').textContent = ''; $('cambio').textContent = '';
+  const q = [5, 10, 20, 50, 100].filter(v => v >= t);
+  $('quick').innerHTML = `<button type="button" class="sec" data-v="${t}">Justo</button>` + q.map(v => `<button type="button" class="sec" data-v="${v}">${v} €</button>`).join('');
+  $('payOtros').innerHTML = D.cobros.map(c => `<button type="button" class="sec" data-o="${c.c}">${esc(c.n)}</button>`).join('');
+  if (buf !== '' && parseFloat(buf) >= t) { $('efe').value = buf.replace('.', ','); buf = ''; pintaTicket(); calcCambio(); }
+  open('mPay'); $('efe').focus();
+};
+$('quick').onclick = e => { const b = e.target.closest('button'); if (b) { $('efe').value = String(b.dataset.v).replace('.', ','); calcCambio(); } };
+function calcCambio() { const v = parseFloat($('efe').value.replace(',', '.')); const d = r2((isNaN(v) ? 0 : v) - aPagar()); $('cambio').textContent = !isNaN(v) && d >= 0 ? 'Cambio: ' + es(d) + ' €' : ''; }
+$('efe').oninput = calcCambio;
+$('payEfe').onclick = () => { const v = parseFloat($('efe').value.replace(',', '.')); enviar(null, isNaN(v) ? 0 : v); };
+$('payOtros').onclick = e => { const b = e.target.closest('button'); if (b) enviar(+b.dataset.o, 0); };
+async function enviar(cobro, efectivo) {
+  $('payErr').textContent = '';
+  if (cobro === null && efectivo < aPagar()) { $('payErr').textContent = 'El efectivo no cubre el total.'; return; }
+  const body = {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))};
+  let r; try { r = await (await fetch('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)})).json(); }
+  catch (e) { $('payErr').textContent = 'Sin conexión con el servidor. El ticket NO se ha guardado.'; return; }
+  if (!r.ok) { $('payErr').textContent = r.error || 'Error'; return; }
+  shut('mPay'); last = r;
+  $('okTxt').innerHTML = 'Z' + r.z + ' · nº ' + r.doc + '<br>Total ' + es(r.total) + ' €' + (r.pagar !== r.total ? ' (cobrado ' + es(r.pagar) + ' €)' : '') + (cobro === null ? '<br><b>Cambio ' + es(r.cambio) + ' €</b>' : '');
+  $('okPrint').href = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1'; open('mOk');
+}
+$('okNew').onclick = () => { shut('mOk'); lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking(); };
+$('btnImp').onclick = () => { if (!last) { toast('Todavía no hay ningún ticket para imprimir'); return; } window.open('ticket.php?z=' + last.z + '&doc=' + last.doc + '&print=1', '_blank'); };
+
+
+init();
+</script>
+<?php foot();
