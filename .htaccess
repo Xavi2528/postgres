@@ -6,10 +6,10 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^(inc|data)(/|$) - [F,L]
-    # Multiempresa: tpvweb.com/<empresa> abre la entrada de esa empresa (solo si no es un archivo o carpeta del programa)
+    # Multiempresa: tpvweb/<tienda> (p. ej. rie001) o tpvweb/<empresa> abre su entrada (solo si no es un archivo o carpeta del programa)
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^([a-z0-9][a-z0-9-]{0,38}[a-z0-9])/?$ entrar.php?e=$1 [L,QSA]
+    RewriteRule ^([a-z0-9][a-z0-9_-]{0,62}[a-z0-9])/?$ entrar.php?e=$1 [L,QSA]
 </IfModule>
 <IfModule mod_php.c>
     php_flag display_errors off
