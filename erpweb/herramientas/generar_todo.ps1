@@ -1,7 +1,7 @@
 ﻿<#
   generar_todo.ps1 — Vuelve a generar todos los SQL del ERP desde las tablas Paradox de FACWIN (solo las lee).
   Uso:  .\herramientas\generar_todo.ps1                       (empresa 1, carpeta C:\facwin\1, años 2024 y 2026)
-        .\herramientas\generar_todo.ps1 -Empresa C:\facwin\2 -Anys 2026 -Salida C:\tpvweb\erpweb\sql_emp2
+        .\herramientas\generar_todo.ps1 -Empresa C:\facwin\2 -Anys 2026 -Salida C:\fleca360\erpweb\sql_emp2
 
   Archivos (importar en este orden):
     01_maestros_estructura.sql / 02_maestros_datos.sql      maestros, del último año

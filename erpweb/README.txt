@@ -52,12 +52,12 @@ CARPETAS
   paquetes .MMM y casi todas están vacías.
 
 VOLVER A GENERAR TODO (lo normal; unos 10 segundos)
-  cd C:\tpvweb\erpweb
+  cd C:\fleca360\erpweb
   .\herramientas\generar_todo.ps1                         (empresa 1, años 2024 y 2026)
-  .\herramientas\generar_todo.ps1 -Empresa C:\facwin\2 -Anys 2026 -Salida C:\tpvweb\erpweb\sql_emp2
+  .\herramientas\generar_todo.ps1 -Empresa C:\facwin\2 -Anys 2026 -Salida C:\fleca360\erpweb\sql_emp2
 
 VOLVER A GENERAR LOS MAESTROS A MANO (PowerShell)
-  cd C:\tpvweb\erpweb
+  cd C:\fleca360\erpweb
   $t = 'CLIENTS','CLIGRU','CLIETI','CLIPLAN','GCLIEN','GCLIVEN','ARTICLES','ARTPREU','ARTCLI','ARTNOMT','ARTCOSTE',
        'ARTESP','ARTGANA','ARTCONF','GART','GPROD','GTIPO','GFAB','GMED','GFORM','TIVA','ALMACEN','PROVEED','ARTPROV',
        'FPAGO','BANCO','GSERIE','GRUTA','REPRES'
