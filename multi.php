@@ -29,8 +29,8 @@ if (!admin_ok()) {
     ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración</title>
     <link rel="stylesheet" href="assets/style.css"></head><body class="login"><form method="post" class="card"><h1>Administración</h1>
     <?php if ($sinClave) echo '<p class="err">Esta página solo se abre desde el propio servidor, o poniendo una clave en admin_central de config.php (10 caracteres o más, o su hash).</p>';
-    if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
-    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><label>Clave<input type="password" name="clave" autofocus></label><button>Entrar</button></form></body></html><?php
+    if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><label>Clave<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" autofocus></label><button>Entrar</button></form><script src="assets/pwd.js"></script></body></html><?php
     exit;
 }
 
@@ -179,7 +179,7 @@ if (!$hay): ?>
 <div class="chk" style="grid-column:1/-1"><label><input type="radio" name="modo" value="nueva" checked onchange="verModo()"> Crear una base nueva (tienda nueva, vacía)</label>
 <label><input type="radio" name="modo" value="existente" onchange="verModo()"<?= $libres ? '' : ' disabled' ?>> Usar una base que ya existe<?= $libres ? '' : ' (no hay ninguna libre)' ?></label></div>
 <p class="mnueva mut" style="grid-column:1/-1;margin:0">La base se llamará <b><?= h(central_nombre_base_tienda($emp['slug'])) ?></b> (tres letras de la empresa y un número; lo pone el programa).</p>
-<label class="mnueva">Contraseña del encargado (código 1)<input name="clave_enc" type="password" minlength="4" maxlength="10" autocomplete="new-password"></label>
+<label class="mnueva">Contraseña del encargado (código 1)<input name="clave_enc" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore minlength="4" maxlength="10"></label>
 <label class="mexist" style="display:none">Base que ya existe<select name="db"><?php foreach ($libres as $b) echo '<option>' . h($b) . '</option>'; ?></select></label>
 <div><button>Añadir tienda</button></div></form>
 <script>
@@ -204,11 +204,11 @@ verModo();
 <h2 style="grid-column:1/-1"><?= (int)$editU['id'] ? 'Usuario ' . h($editU['codigo']) : 'Nuevo usuario' ?></h2>
 <label>Código (el de trabajador)<input name="codigo" value="<?= h($editU['codigo']) ?>" required maxlength="20"></label><label>Nombre<input name="nombre" value="<?= h($editU['nombre']) ?>" required maxlength="60"></label>
 <label>Email<input name="email" type="email" value="<?= h($editU['email']) ?>"></label>
-<label><?= (int)$editU['id'] ? 'Nueva contraseña (vacío = no cambia)' : 'Contraseña' ?><input name="clave" type="password" autocomplete="new-password" <?= (int)$editU['id'] ? '' : 'required' ?> minlength="4"></label>
+<label><?= (int)$editU['id'] ? 'Nueva contraseña (vacío = no cambia)' : 'Contraseña' ?><input name="clave" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore <?= (int)$editU['id'] ? '' : 'required' ?> minlength="4"></label>
 <div style="grid-column:1/-1"><b>Tiendas donde puede entrar</b><div class="chk"><?php foreach ($tiendas as $t) echo '<label><input type="checkbox" name="tiendas[]" value="' . (int)$t['id'] . '"' . (isset($acc[(int)$editU['id']][(int)$t['id']]) ? ' checked' : '') . '> ' . h($t['nombre']) . '</label>'; ?></div></div>
 <div class="chk" style="grid-column:1/-1"><label><input type="checkbox" name="activo" value="1"<?= (int)$editU['activo'] ? ' checked' : '' ?>> Activo</label>
 <label><input type="checkbox" name="responsable" value="1"<?= (int)$editU['responsable'] ? ' checked' : '' ?>> Responsable de la empresa</label></div>
 <div><button>Guardar usuario</button> <a class="btn sec" href="multi.php?emp=<?= $eid ?>">Cancelar</a></div></form>
 <?php endif; ?></div>
 <?php endif; ?>
-</main></body></html>
+</main><script src="assets/pwd.js"></script></body></html>
