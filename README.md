@@ -4,9 +4,12 @@ Programas de gestión para panaderías con tiendas, en PHP + MariaDB, en multiem
 
 | Carpeta | Qué es |
 |---|---|
-| `tpvweb/` | TPV web de las tiendas (sustituye al tpvwin). Ver `tpvweb/README.txt` e `tpvweb/INSTALAR.txt`. |
+| `tpvweb/` | TPV web de las tiendas (sustituye al tpvwin), v1.47. Ver `tpvweb/README.txt` e `tpvweb/INSTALAR.txt`. Incluye todo su historial, traído del antiguo repositorio `tpwweb`. |
 | `erpweb/` | ERP de la central (sustituye a FACWIN, Delphi + Paradox). Ver `erpweb/README.txt`. |
 | `index.php` | Redirección al panel de Plesk. |
+
+## Dónde se trabaja
+Todo el proyecto (TPV y ERP) se trabaja **solo en este repositorio**. Los repositorios `tpwweb` y `Facwin` ya no se usan.
 
 ## Arquitectura
 - `tpvweb_central`: empresas, tiendas, usuarios y permisos.
