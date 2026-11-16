@@ -23,3 +23,6 @@ imagenes/
 ~*
 Thumbs.db
 desktop.ini
+
+# Zips para importar en phpMyAdmin (llevan datos reales)
+importar*/
