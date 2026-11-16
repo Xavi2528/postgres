@@ -1,0 +1,16 @@
+# Raíz de fleca360.com (raíz de documentos de Plesk = carpeta del repositorio fleca360).
+# Solo se ve la portada (index.php), el TPV (tpvweb/) y el ERP (erpweb/). Cada carpeta lleva sus propias protecciones.
+Options -Indexes
+DirectoryIndex index.php
+
+# Archivos del repositorio que no deben verse desde internet (README, .gitignore, .git...)
+<FilesMatch "(^\.|\.(md|txt|sql|ps1|zip|bak|log|ini|db)$)">
+    Require all denied
+</FilesMatch>
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Let's Encrypt (renovación del certificado) usa /.well-known/: tiene que poder pasar
+    RewriteRule ^\.well-known/ - [L]
+    # La carpeta .git (si la hubiera) y cualquier otra carpeta o archivo oculto
+    RewriteRule (^|/)\. - [F,L]
+</IfModule>

@@ -6,7 +6,13 @@ Programas de gestión para panaderías con tiendas, en PHP + MariaDB, en multiem
 |---|---|
 | `tpvweb/` | TPV web de las tiendas (sustituye al tpvwin), v1.47. Ver `tpvweb/README.txt` e `tpvweb/INSTALAR.txt`. Incluye todo su historial, traído del antiguo repositorio `tpwweb`. |
 | `erpweb/` | ERP de la central (sustituye a FACWIN, Delphi + Paradox). Ver `erpweb/README.txt`. |
-| `index.php` | Redirección al panel de Plesk. |
+| `index.php` | Portada de https://fleca360.com con dos iconos: **Tienda** (`tpvweb/`) y **Oficina** (`erpweb/`). |
+| `.htaccess` | Protecciones de la raíz: desde internet solo se ven la portada, el TPV y el ERP. |
+
+## Servidor (Plesk)
+- Git: repositorio `git@github.com:Xavi2528/fleca360.git`, despliegue manual en `/fleca360`.
+- Raíz de documentos de fleca360.com: `fleca360` (la carpeta del repositorio).
+- Tras cada cambio subido a GitHub: Plesk → fleca360.com → Git → **Pull ahora** y **Desplegar ahora**.
 
 ## Dónde se trabaja
 Todo el proyecto (TPV y ERP) se trabaja **solo en este repositorio**. Los repositorios `tpwweb` y `Facwin` ya no se usan.

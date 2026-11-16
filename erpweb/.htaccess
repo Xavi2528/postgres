@@ -1,0 +1,14 @@
+# ERP (Oficina). Desde internet solo se ven las páginas PHP de esta carpeta y assets/.
+# Las herramientas de conversión (herramientas/), los SQL (sql/), la configuración (config*.php) y inc/ quedan cerrados.
+Options -Indexes
+DirectoryIndex index.php
+<FilesMatch "(^config(\.local)?\.php$|^\.|\.(sql|ps1|txt|md|zip|bak|log|ini|db)$)">
+    Require all denied
+</FilesMatch>
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(herramientas|sql|inc|data|importar[^/]*)(/|$) - [F,L]
+</IfModule>
+<IfModule mod_php.c>
+    php_flag display_errors off
+</IfModule>

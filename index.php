@@ -1,25 +1,37 @@
 <?php
-// Entrada a Plesk: redirige al panel en el puerto 8443 del mismo servidor
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-$host = preg_replace('/:\d+$/', '', $host);   // quita el puerto si lo trae
-$url  = 'https://' . $host . ':8443/';
-
-header('Location: ' . $url, true, 302);
-?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta http-equiv="refresh" content="0;url=<?= htmlspecialchars($url) ?>">
-  <title>Acceso a Plesk</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background:#f4f6f9; display:flex;
-           align-items:center; justify-content:center; height:100vh; margin:0; }
-    a { background:#53bce6; color:#fff; padding:14px 28px; border-radius:6px;
-        text-decoration:none; font-size:18px; }
-  </style>
-</head>
+// Portada de fleca360: elegir Tienda (TPV, carpeta tpvweb) u Oficina (ERP, carpeta erpweb).
+declare(strict_types=1);
+header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
+?><!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fleca360</title>
+<meta name="theme-color" content="#8a5a1f"><link rel="icon" href="tpvweb/assets/icon-192.png">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mut:#777;--ac:#8a5a1f;--ac2:#f1e3cf;--line:#e2dccf}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;
+     font:16px/1.4 system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);padding:24px 16px}
+h1{margin:0;font-size:34px;letter-spacing:.02em;color:var(--ac)}
+.sub{margin:-18px 0 0;color:var(--mut)}
+.opc{display:flex;gap:22px;flex-wrap:wrap;justify-content:center}
+a.ico{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:220px;height:200px;
+      background:var(--card);border:2px solid var(--line);border-radius:18px;text-decoration:none;color:var(--ink);
+      box-shadow:0 2px 6px rgba(0,0,0,.06);transition:border-color .15s,transform .15s}
+a.ico:hover,a.ico:focus-visible{border-color:var(--ac);transform:translateY(-2px);outline:none}
+a.ico svg{width:72px;height:72px;stroke:var(--ac);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+a.ico b{font-size:24px;letter-spacing:.04em}
+a.ico span{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){a.ico{transition:none}a.ico:hover{transform:none}}
+</style></head>
 <body>
-  <a href="<?= htmlspecialchars($url) ?>">Entrar en Plesk</a>
-</body>
-</html>
+<h1>fleca360</h1>
+<p class="sub">Gestión de la panadería</p>
+<div class="opc">
+  <a class="ico" href="tpvweb/" accesskey="t">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-5h4v5"/></svg>
+    <b>TIENDA</b><span>Caja (TPV)</span></a>
+  <a class="ico" href="erpweb/" accesskey="o">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 10h4a1 1 0 0 1 1 1v10"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/></svg>
+    <b>OFICINA</b><span>Gestión (ERP)</span></a>
+</div>
+</body></html>
