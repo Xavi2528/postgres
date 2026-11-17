@@ -6,8 +6,8 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
 require_login();
-$g = $_GET; $any = any_actual(); $m = in_array($g['m'] ?? '', ['major', 'sumes', 'pig', 'sit'], true) ? $g['m'] : 'sumes';
-$titol = t(['major' => 'Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació'][$m]);
+$g = $_GET; $any = any_actual(); $m = in_array($g['m'] ?? '', ['major', 'sumes', 'pig', 'sit', 'dif'], true) ? $g['m'] : 'sumes';
+$titol = t(['major' => 'Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'dif' => 'Diferències Sumes Saldos i Previsió'][$m]);
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : "$any-01-01";
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : "$any-12-31";
 $tips = empty($g['regul']) ? ' AND COALESCE(lin_tip, 0) NOT IN (10, 11)' : '';
@@ -24,7 +24,27 @@ try {
     if ($cta('cta_i') !== '') { $wc .= ' AND lin_cta >= ?'; $pc[] = $cta('cta_i'); } if ($cta('cta_f') !== '') { $wc .= ' AND lin_cta <= ?'; $pc[] = $cta('cta_f'); }
     $noms = []; foreach (q('SELECT g_cod, g_des FROM subcta WHERE `any` = ?', [$any]) as $x) $noms[(string)$x['g_cod']] = (string)$x['g_des'];
 
-    if ($m === 'major') {
+    if ($m === 'dif') {
+        // ---- Diferències Sumes Saldos i Previsió (com FACWIN): saldo de les subcomptes de clients (430-435) o proveïdors (400-419 i 523)
+        //      comparat amb la suma dels venciments pendents (facrec / facrem amb alb_cta buida) de cada client / proveïdor (la seva subcompta cli_con)
+        $prov = ($g['qui'] ?? 'cli') === 'prov';
+        $serie = empty($g['totes']) ? (in_array($g['serie'] ?? 'A', ['A', 'B'], true) ? $g['serie'] : 'A') : null;
+        $rangs = $prov ? [['400', '419'], ['523', '523']] : [['430', '435']];
+        $sal = [];
+        foreach ($rangs as [$a, $b]) foreach (q('SELECT lin_cta, SUM(COALESCE(lin_deb,0)) d, SUM(COALESCE(lin_hab,0)) h FROM diario WHERE `any` = ? AND LEFT(lin_cta, 3) BETWEEN ? AND ?' . ($serie ? ' AND lin_ser = ?' : '') . ' GROUP BY lin_cta', array_merge([$any, $a, $b], $serie ? [$serie] : [])) as $x)
+            $sal[(string)$x['lin_cta']] = $prov ? (float)$x['h'] - (float)$x['d'] : (float)$x['d'] - (float)$x['h'];
+        $prev = [];
+        $sqlP = $prov ? 'SELECT p.cli_con cta, SUM(v.alb_pts) s FROM facrem v JOIN proveed p ON p.g_cod = v.alb_cli' : 'SELECT c.cli_con cta, SUM(v.alb_pts) s FROM facrec v JOIN clients c ON c.cli_cod = v.alb_cli';
+        foreach (q($sqlP . " WHERE v.alb_anyt <= ? AND COALESCE(v.alb_cta, '') = ''" . ($serie ? ' AND v.alb_serie = ?' : '') . ' GROUP BY cta', array_merge([$any], $serie ? [$serie] : [])) as $x) if ((string)$x['cta'] !== '') $prev[(string)$x['cta']] = (float)$x['s'];
+        $comptes = array_unique(array_merge(array_keys($sal), array_keys($prev))); sort($comptes, SORT_STRING);
+        $cols = '<colgroup><col style="width:22mm"><col><col style="width:28mm"><col style="width:28mm"><col style="width:28mm"></colgroup><thead><tr><th>' . h(t('Subcompta')) . '</th><th>' . h(t('Descripció')) . '</th><th class="n">' . h(t('Saldo comptable')) . '</th><th class="n">' . h(t('Previsió')) . '</th><th class="n">' . h(t('Diferència')) . '</th></tr></thead>';
+        $cap = fn($n) => $capBase($n, t($prov ? 'Proveïdors' : 'Clients') . ($serie ? ' · ' . t('Sèrie') . ' ' . $serie : ''), $cols);
+        $tS = $tP = 0.0;
+        foreach ($comptes as $c) { $s1 = round($sal[$c] ?? 0, 2); $p1 = round($prev[$c] ?? 0, 2); if (abs($s1 - $p1) < 0.005) continue; $tS += $s1; $tP += $p1;
+            $files[] = '<tr><td>' . h((string)$c) . '</td><td>' . h($noms[$c] ?? '') . '</td><td class="n">' . $en($s1) . '</td><td class="n">' . $en($p1) . '</td><td class="n"><b>' . $en($s1 - $p1) . '</b></td></tr>'; }
+        if ($files) $files[] = '<tr class="ltot"><td></td><td>' . h(t('TOTAL')) . '</td><td class="n">' . $en($tS) . '</td><td class="n">' . $en($tP) . '</td><td class="n">' . $en($tS - $tP) . '</td></tr>';
+        else $files[] = '<tr><td colspan="5">' . h(t('Totes les subcomptes quadren amb la previsió.')) . '</td></tr>';
+    } elseif ($m === 'major') {
         // ---- Llibre Major ----
         $cols = '<colgroup><col style="width:18mm"><col style="width:14mm"><col><col style="width:24mm"><col style="width:24mm"><col style="width:26mm"></colgroup><thead><tr><th>' . h(t('Data')) . '</th><th>' . h(t('Apunt')) . '</th><th>' . h(t('Concepte')) . '</th><th class="n">' . h(t('Deure')) . '</th><th class="n">' . h(t('Haver')) . '</th><th class="n">' . h(t('Saldo')) . '</th></tr></thead>';
         $cap = fn($n) => $capBase($n, $dd($des) . ' ' . t('a') . ' ' . $dd($fin), $cols);

@@ -181,6 +181,9 @@ return [
     'Subcomptes' => 'Subcuentas', 'Alta Subcompta' => 'Alta Subcuenta', 'Subcompta o nom...' => 'Subcuenta o nombre...', 'Dades Fiscals' => 'Datos Fiscales', 'D.N.I./C.I.F.' => 'D.N.I./C.I.F.',
     'Subcompta desada.' => 'Subcuenta grabada.', 'Subcompta esborrada' => 'Subcuenta borrada', 'Esborrar la subcompta' => 'Borrar la subcuenta',
     'La subcompta ha de tenir entre 3 i 12 xifres.' => 'La subcuenta debe tener entre 3 y 12 cifras.', 'Aquesta subcompta té apunts: no es pot esborrar.' => 'Esta subcuenta tiene apuntes: no se puede borrar.',
+    'Diferències Sumes Saldos i Previsió' => 'Diferencias Sumas Saldos y Previsión', 'Saldo comptable' => 'Saldo contable', 'Diferència' => 'Diferencia', 'Clients' => 'Clientes',
+    'Totes les subcomptes quadren amb la previsió.' => 'Todas las subcuentas cuadran con la previsión.',
+    'Surten només les subcomptes on el saldo comptable no coincideix amb els venciments pendents (previsió).' => 'Salen solo las subcuentas donde el saldo contable no coincide con los vencimientos pendientes (previsión).',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',
