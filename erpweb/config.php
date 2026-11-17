@@ -1,0 +1,15 @@
+<?php
+// Configuración del ERP (Oficina). Lo propio de cada servidor va en config.local.php (no se sube a GitHub):
+// ese archivo devuelve un array solo con lo que cambia, p. ej. return ['base' => 'can001'];
+// Lo que no se ponga se coge de la instalación del TPV (../tpvweb/config.local.php): servidor, usuario y clave
+// de MariaDB, y la clave para entrar (la misma que la del TPV, "admin_password").
+return [
+    'base'      => 'fleca_prueba',   // base de datos de la empresa (PRUEBA: la de la importación de FACWIN)
+    'empresa'   => '1',              // empresa que se abre al entrar (EM_COD de la tabla empresa)
+    'host'      => null,             // null = el del TPV
+    'port'      => null,
+    'user'      => null,
+    'password'  => null,
+    'clave'     => null,             // clave para entrar (texto o hash de password_hash); null = la del TPV
+    'timezone'  => 'Europe/Madrid',
+];

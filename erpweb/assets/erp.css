@@ -1,0 +1,84 @@
+/* Oficina (ERP): mismo aire que el TPV (colores de fleca360) y la distribución de FACWIN */
+:root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mut:#6f6a60;--ac:#8a5a1f;--ac2:#f1e3cf;--line:#ddd5c5;--ok:#2e7d32;--bad:#b3261e;--off:#a9a39a;--work:#e9e5dc}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;font:14px/1.35 system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--ac)}
+.mut{color:var(--mut)}.err{color:var(--bad);font-weight:600}.okmsg{color:var(--ok);font-weight:600}
+button,.btn{font:inherit;background:var(--ac);color:#fff;border:0;border-radius:6px;padding:6px 14px;cursor:pointer}
+button.sec{background:#fff;color:var(--ac);border:1px solid var(--ac)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+input,select{font:inherit;padding:3px 6px;border:1px solid #bdb4a2;border-radius:4px;background:#fff;color:var(--ink);max-width:100%}
+input[readonly]{background:#f3f0ea}
+input.n{text-align:right;font-variant-numeric:tabular-nums}
+
+/* Barra de título, menús, iconos, estado */
+header.titol{display:flex;align-items:center;gap:14px;background:var(--ac);color:#fff;padding:5px 12px}
+header.titol .logo{font-weight:700;letter-spacing:.03em;opacity:.85}
+header.titol a{color:#fff;text-decoration:none;padding:3px 9px;border:1px solid rgba(255,255,255,.45);border-radius:5px}
+.sp{flex:1}
+nav.menus{display:flex;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line);padding:0 4px}
+.menu{position:relative}
+.menu .mb{background:none;color:var(--ink);border-radius:0;padding:6px 12px}
+.menu .mb:hover,.menu.abierto .mb{background:var(--ac2)}
+.menu .drop{display:none;position:absolute;left:0;top:100%;z-index:20;min-width:260px;background:#fff;border:1px solid var(--line);box-shadow:0 4px 12px rgba(0,0,0,.12);padding:4px 0}
+.menu.abierto .drop{display:block}
+.drop .op{display:block;padding:5px 22px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.drop a.op:hover,.drop a.op:focus{background:var(--ac2);outline:none}
+.drop .op.on{font-weight:700}
+.drop .op.off{color:var(--off);cursor:default}
+.drop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.barra{display:flex;flex-wrap:wrap;align-items:stretch;gap:2px;background:#fbfaf7;border-bottom:1px solid var(--line);padding:4px 6px}
+.bt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:92px;padding:4px 2px;border-radius:6px;text-align:center;font-size:12px;color:#22427a;text-decoration:none}
+a.bt:hover{background:var(--ac2)}
+.bt.off{color:var(--off)}
+.ico{fill:none;stroke:var(--ac);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.bt.off .ico{stroke:var(--off)}
+.exercici{margin-left:auto;display:flex;align-items:center;padding:0 8px}
+.exercici label{display:flex;flex-direction:column;font-weight:700}
+.exercici select{font-size:22px;font-weight:700;color:#c62828;border:0;background:transparent;padding:0}
+main{flex:1;overflow:auto;background:var(--work);padding:10px}
+footer.estat{display:flex;gap:2px;background:#fff;border-top:1px solid var(--line);font-size:13px}
+footer.estat span{border:1px solid var(--line);padding:2px 10px}
+
+/* Inici */
+.benvinguda{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px;max-width:760px}
+.benvinguda h1{margin:0 0 6px;color:var(--ac)}
+
+/* Entrada */
+body.entrar{display:grid;place-items:center}
+.caixa{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 26px;width:300px;display:flex;flex-direction:column;gap:10px}
+.caixa h1{margin:0;color:var(--ac)}.caixa label{display:flex;flex-direction:column;gap:3px;color:var(--mut)}
+
+/* Empresa */
+.empresa{display:grid;grid-template-columns:260px minmax(0,780px);gap:10px;align-items:start}
+.llista{background:#fffde7;border:1px solid var(--line)}
+.llista table{border-collapse:collapse;width:100%}
+.llista th{background:var(--ac2);text-align:left;padding:4px 6px}
+.llista td{padding:3px 6px;border-top:1px solid #efe9c8}
+.llista td.n{text-align:right;width:3em}
+.llista tr.on td{background:#3d6fb6}.llista tr.on a,.llista tr.on td{color:#fff}
+.llista a{text-decoration:none;color:var(--ink)}
+.fitxa{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.cap{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:10px}
+.cap h1{margin:0;font-size:18px}
+.dades{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
+label.c{display:grid;grid-template-columns:9.5em minmax(0,1fr);align-items:center;gap:6px}
+label.c span{color:#333}
+.fila{display:flex;flex-wrap:wrap;gap:4px 14px;grid-column:1/-1}
+.fila label.c{grid-template-columns:auto auto}
+fieldset{border:1px solid var(--line);border-radius:6px;padding:4px 10px;margin:0}
+fieldset.idioma{display:flex;gap:16px;align-items:center}
+.pestanyes{display:flex;gap:2px;margin:14px 0 0;border-bottom:1px solid var(--line)}
+.pestanyes button{background:#f3f0ea;color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;padding:5px 14px;font-weight:600}
+.pestanyes button[aria-selected="true"]{background:#fff;color:#1d5bb8;position:relative;top:1px}
+.pest{border:1px solid var(--line);border-top:0;padding:12px;display:flex;flex-direction:column;gap:6px}
+.pest h3{margin:0 0 4px;font-size:14px}
+.dues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px}
+.dues>div{display:flex;flex-direction:column;gap:6px}
+label.k{display:flex;align-items:center;gap:6px}
+label.k.off{color:var(--off)}label.k small{font-size:11px}
+table.dec{border-collapse:collapse}table.dec td,table.dec th{padding:2px 6px;text-align:left;font-weight:normal}table.dec th{color:var(--mut)}
+fieldset.viatges{display:grid;grid-template-columns:repeat(2,4em);gap:2px 10px;width:max-content}
+@media (max-width:900px){.empresa{grid-template-columns:1fr}.dades,.dues{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

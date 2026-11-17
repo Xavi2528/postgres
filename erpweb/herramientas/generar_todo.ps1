@@ -66,7 +66,8 @@ $numeradas = @(
   @{ base = 'GTIPOIMP'; carpeta = (& $carpetaAny $ultimo) }                # tipos de impreso
 )
 # Tablas de C:\facwin comunes a todas las empresas
-$globales = 'BALANCE','BTITULO','BDIARIO'
+#  EMPRESA: ficha de cada empresa y año (EM_COD + EM_ANY): datos, decimales, periodo contable, copias, TPV...
+$globales = 'BALANCE','BTITULO','BDIARIO','EMPRESA'
 
 # Quitar archivos de una versión anterior con otros nombres
 Remove-Item (Join-Path $Salida '03_ventas_*'),(Join-Path $Salida '04_ventas_*'),(Join-Path $Salida '05_ventas_*'),(Join-Path $Salida '06_ventas_*') -ErrorAction SilentlyContinue

@@ -1,4 +1,4 @@
--- Generado por paradox2mariadb.ps1 el 16/11/2026 22:32 desde C:\facwin
+-- Generado por paradox2mariadb.ps1 el 17/11/2026 01:38 desde C:\facwin
 
 -- BALANCE (497 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
 CREATE TABLE IF NOT EXISTS `balance` (
@@ -32,5 +32,71 @@ CREATE TABLE IF NOT EXISTS `bdiario` (
   `g_des` VARCHAR(20) NULL,
   `g_facw` VARCHAR(2) NULL,
   PRIMARY KEY (`g_cod`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- EMPRESA (18 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
+CREATE TABLE IF NOT EXISTS `empresa` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `em_cod` VARCHAR(3) NULL,
+  `em_any` VARCHAR(5) NULL,
+  `em_nom` VARCHAR(30) NULL,
+  `em_tit` VARCHAR(30) NULL,
+  `em_dir` VARCHAR(30) NULL,
+  `em_pob` VARCHAR(30) NULL,
+  `em_pro` VARCHAR(25) NULL,
+  `em_pos` VARCHAR(5) NULL,
+  `em_te1` VARCHAR(12) NULL,
+  `em_te2` VARCHAR(12) NULL,
+  `em_fax` VARCHAR(12) NULL,
+  `em_dni` VARCHAR(12) NULL,
+  `em_idi` SMALLINT NULL,
+  `em_imp` INT NULL,
+  `em_dec` SMALLINT NULL,
+  `em_cane` SMALLINT NULL,
+  `em_cand` SMALLINT NULL,
+  `em_pve` SMALLINT NULL,
+  `em_pvd` SMALLINT NULL,
+  `em_acop` INT NULL,
+  `em_fcop` INT NULL,
+  `em_fc` INT NULL,
+  `em_mail` VARCHAR(50) NULL,
+  `g_imag` VARCHAR(25) NULL,
+  `g_asia` INT NULL,
+  `g_asib` INT NULL,
+  `g_apua` INT NULL,
+  `g_apub` INT NULL,
+  `g_fei` DATE NULL,
+  `g_fef` DATE NULL,
+  `g_fec` DATE NULL,
+  `em_cta` VARCHAR(10) NULL,
+  `em_cen` TINYINT(1) NULL,
+  `em_env` TINYINT(1) NULL,
+  `em_fce` INT NULL,
+  `em_fcd` INT NULL,
+  `em_st` TINYINT(1) NULL,
+  `em_impl` TINYINT(1) NULL,
+  `em_sep` VARCHAR(1) NULL,
+  `em_reb` TINYINT(1) NULL,
+  `em_pre` TINYINT(1) NULL,
+  `em_dev` TINYINT(1) NULL,
+  `em_fac` TINYINT(1) NULL,
+  `em_com` TINYINT(1) NULL,
+  `em_real` TINYINT(1) NULL,
+  `em_pdf` VARCHAR(60) NULL,
+  `em_rl` TINYINT(1) NULL,
+  `em_dir1` VARCHAR(60) NULL,
+  `em_dir2` VARCHAR(60) NULL,
+  `em_fec` DATE NULL,
+  `em_fec1` DATE NULL,
+  `em_via` VARCHAR(9) NULL,
+  `em_cua` TINYINT(1) NULL,
+  `em_cc` VARCHAR(60) NULL,
+  `em_cb` VARCHAR(10) NULL,
+  `em_esp` TINYINT(1) NULL,
+  `em_firma` VARCHAR(60) NULL,
+  `em_prod` INT NULL,
+  `em_caja` TINYINT(1) NULL,
+  `em_conf` VARCHAR(20) NULL,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

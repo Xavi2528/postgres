@@ -1,19 +1,19 @@
 <?php
-// Oficina (ERP): entrada provisional mientras se hacen las primeras pantallas.
-declare(strict_types=1);
-header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
-?><!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Oficina - fleca360</title>
-<style>
-:root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mut:#777;--ac:#8a5a1f;--line:#e2dccf}
-body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);padding:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px 30px;max-width:460px}
-h1{margin:0 0 8px;color:var(--ac);font-size:26px}p{margin:8px 0;color:var(--mut)}a{color:var(--ac)}
-</style></head>
-<body><div class="card">
-<h1>Oficina</h1>
-<p>La gestión (el ERP que sustituye a FACWIN) está en preparación. Las primeras pantallas serán clientes, artículos y proveedores.</p>
-<p><a href="../">← Volver a la portada</a></p>
-<p style="font-size:13px">Esta web se actualiza sola desde GitHub (comprobado el 17/11/2026).</p>
-</div></body></html>
+// Oficina (ERP): ventana principal, como la de FACWIN (menús, barra d'icones, exercici i barra d'estat).
+require __DIR__ . '/inc/app.php';
+require_login();
+head('Inici');
+$f = null; $err = '';
+try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->getMessage()); $err = 'No es pot llegir la base de dades «' . cfg('base') . '».'; }
+?>
+<div class="benvinguda">
+<?php if ($err): ?><p class="err"><?= h($err) ?></p>
+<?php elseif (!$f): ?><p class="err">La base «<?= h(cfg('base')) ?>» no té la fitxa de l'empresa <?= h(empresa_actual()) ?> per a l'any <?= any_actual() ?> (taula <code>empresa</code>). Importa els fitxers de les taules globals.</p>
+<?php else: ?>
+<h1><?= h($f['em_nom']) ?></h1>
+<p class="mut"><?= h($f['em_dir']) ?> · <?= h($f['em_pob']) ?> · NIF <?= h($f['em_dni']) ?></p>
+<p>Exercici <b><?= any_actual() ?></b> · període comptable <?= h(date('d/m/Y', strtotime((string)$f['g_fei']))) ?> – <?= h(date('d/m/Y', strtotime((string)$f['g_fef']))) ?></p>
+<p class="mut">Les opcions en gris dels menús encara s'estan fent. Ja funciona: <a href="empresa.php">Empresa</a>.</p>
+<?php endif; ?>
+</div>
+<?php foot();

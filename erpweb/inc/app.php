@@ -1,0 +1,95 @@
+<?php
+// Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
+declare(strict_types=1);
+mb_internal_encoding('UTF-8');
+const ERP_VERSION = '0.1 · 17/11/2026';
+
+// ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
+$ERP = require __DIR__ . '/../config.php';
+if (is_file(__DIR__ . '/../config.local.php')) $ERP = array_replace($ERP, (array)require __DIR__ . '/../config.local.php');
+$TPVCFG = is_file(__DIR__ . '/../../tpvweb/config.local.php') ? (array)require __DIR__ . '/../../tpvweb/config.local.php' : [];
+foreach (['host' => 'localhost', 'port' => 3306, 'user' => 'root', 'password' => ''] as $k => $def) $ERP[$k] ??= $TPVCFG[$k] ?? $def;
+$ERP['clave'] ??= $TPVCFG['admin_password'] ?? '';
+date_default_timezone_set((string)($ERP['timezone'] ?? 'Europe/Madrid'));
+function cfg(string $k) { global $ERP; return $ERP[$k] ?? null; }
+
+// ---- Seguridad ----
+ini_set('display_errors', '0'); ini_set('log_errors', '1');
+$HTTPS = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+if (PHP_SAPI !== 'cli') {
+    header('X-Frame-Options: SAMEORIGIN'); header("Content-Security-Policy: frame-ancestors 'self'");
+    header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin'); header('Cache-Control: no-store');
+    if ($HTTPS) header('Strict-Transport-Security: max-age=15552000');
+}
+session_name('erpweb');
+ini_set('session.use_strict_mode', '1');
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $HTTPS, 'path' => rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\') . '/']);
+session_start();
+
+set_exception_handler(function (Throwable $e) {
+    error_log('erpweb: ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    if (!headers_sent()) http_response_code(500);
+    echo 'Error intern. El detall queda al registre del servidor.';
+});
+function h($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
+// Freno a los intentos de adivinar la clave: 6 fallos desde la misma IP bloquean 15 minutos
+function _freno(): string { return sys_get_temp_dir() . '/erpweb_' . md5('login|' . ($_SERVER['REMOTE_ADDR'] ?? '')) . '.json'; }
+function freno_bloqueado(): bool { $d = json_decode((string)@file_get_contents(_freno()), true) ?: []; return ($d['n'] ?? 0) >= 6 && time() - ($d['t'] ?? 0) < 900; }
+function freno_fallo(): void { $d = json_decode((string)@file_get_contents(_freno()), true) ?: []; if (time() - ($d['t'] ?? 0) >= 900) $d = ['n' => 0]; $d['n'] = ($d['n'] ?? 0) + 1; $d['t'] = time(); @file_put_contents(_freno(), json_encode($d), LOCK_EX); }
+function freno_ok(): void { @unlink(_freno()); }
+
+function csrf(): string { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
+function csrf_check(): void {
+    $t = $_POST['csrf'] ?? ($_SERVER['HTTP_X_CSRF'] ?? '');
+    if (!hash_equals(csrf(), (string)$t)) { http_response_code(400); exit('Token no vàlid: torna a carregar la pàgina.'); }
+}
+function json_out($data, int $code = 200): void { http_response_code($code); header('Content-Type: application/json; charset=utf-8'); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
+
+// ---- Entrada ----
+function clave_ok(string $in): bool {
+    $c = (string)cfg('clave'); if ($c === '' || $in === '') return false;
+    return str_starts_with($c, '$2y$') || str_starts_with($c, '$argon') ? password_verify($in, $c) : hash_equals($c, $in);
+}
+function require_login(bool $api = false): void {
+    if (!empty($_SESSION['ok']) && time() - (int)($_SESSION['vist'] ?? 0) < 4 * 3600) {   // caduca a les 4 h sense ús
+        $_SESSION['vist'] = time();
+        // Canvi d'exercici (desplegable de la barra): només un any que tingui fitxa a la taula empresa
+        if (!$api && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['cambiar_any'])) {
+            csrf_check(); $a = (int)$_POST['cambiar_any'];
+            if (in_array($a, anys_empresa(empresa_actual()), true)) $_SESSION['any'] = $a;
+            header('Location: ' . basename($_SERVER['SCRIPT_NAME'] ?? 'index.php')); exit;
+        }
+        return;
+    }
+    $_SESSION = [];
+    if ($api) json_out(['error' => 'La sessió ha caducat: torna a entrar.'], 401);
+    header('Location: login.php'); exit;
+}
+
+// ---- Base de datos de la empresa ----
+function nombre_base_ok(string $n): bool { return (bool)preg_match('/^[A-Za-z0-9_]{1,64}$/', $n); }
+function db(): PDO {
+    static $pdo = null; if ($pdo) return $pdo;
+    $b = (string)cfg('base'); if (!nombre_base_ok($b)) throw new RuntimeException('Base de dades no vàlida a la configuració.');
+    $pdo = new PDO('mysql:host=' . cfg('host') . ';port=' . (int)cfg('port') . ';dbname=' . $b . ';charset=utf8mb4', (string)cfg('user'), (string)cfg('password'),
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
+    return $pdo;
+}
+function q(string $sql, array $p = []): array { $s = db()->prepare($sql); $s->execute($p); return $s->fetchAll(); }
+function q1(string $sql, array $p = []): ?array { $r = q($sql, $p); return $r[0] ?? null; }
+function ex(string $sql, array $p = []): int { $s = db()->prepare($sql); $s->execute($p); return $s->rowCount(); }
+
+// ---- Empresa y ejercicio de la sesión (como la barra de título de FACWIN: "1 - GIRABENT VILARDELL F.J. - 2026") ----
+function empresa_actual(): string { return (string)($_SESSION['emp'] ?? cfg('empresa') ?? '1'); }
+function anys_empresa(string $emp): array { return array_map('intval', array_column(q('SELECT DISTINCT em_any FROM empresa WHERE em_cod = ? ORDER BY em_any DESC', [$emp]), 'em_any')); }
+function any_actual(): int {
+    $a = (int)($_SESSION['any'] ?? 0); if ($a) return $a;
+    try { $l = anys_empresa(empresa_actual()); } catch (Throwable $e) { $l = []; }
+    return $_SESSION['any'] = ($l[0] ?? (int)date('Y'));
+}
+function ficha_empresa(?string $emp = null, ?int $any = null): ?array {
+    return q1('SELECT * FROM empresa WHERE em_cod = ? AND em_any = ? ORDER BY id LIMIT 1', [$emp ?? empresa_actual(), (string)($any ?? any_actual())]);
+}
+
+require_once __DIR__ . '/menu.php';
