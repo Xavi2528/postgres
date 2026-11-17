@@ -60,6 +60,11 @@
   document.addEventListener('click', function (ev) { if (!ev.target.closest('.menu')) cerrarMenus(); });
   window.addEventListener('blur', function () { cerrarMenus(); });   // clic dins de la pantalla: es tanca el menú
 
+  // ---- Oberta com a aplicació (accés directe amb --app): la finestra ocupa tota la pantalla. En una pestanya normal el navegador ho ignora.
+  if ((fr || document.body.classList.contains('entrar')) && !dins && window.resizeTo && (window.outerWidth < screen.availWidth - 8 || window.outerHeight < screen.availHeight - 8)) {
+    try { window.moveTo(screen.availLeft || 0, screen.availTop || 0); window.resizeTo(screen.availWidth, screen.availHeight); } catch (e) {}
+  }
+
   // ---- Pantalla completa automàtica: el navegador només la deixa posar després d'un clic o una tecla, així que es posa
   //      amb la primera acció a l'Oficina. Si l'usuari en surt (Esc), no es torna a posar fins que torni a entrar.
   function nofs() { try { return sessionStorage.getItem('nofs') === '1'; } catch (e) { return false; } }
