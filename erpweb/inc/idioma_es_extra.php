@@ -60,5 +60,12 @@ return [
     'No s\'ha pogut pujar el fitxer.' => 'No se ha podido subir el archivo.', 'El fitxer és massa gran (màxim 25 MB).' => 'El archivo es demasiado grande (máximo 25 MB).',
     'El fitxer no és un PDF.' => 'El archivo no es un PDF.', 'No es pot crear la carpeta dels PDF al servidor.' => 'No se puede crear la carpeta de los PDF en el servidor.',
     'No s\'ha pogut desar el PDF al servidor.' => 'No se ha podido guardar el PDF en el servidor.',
+    // Pujar PDF
+    'Pujar PDF de documents' => 'Subir PDF de documentos', 'Exercici no vàlid.' => 'Ejercicio no válido.', 'Nom de fitxer no vàlid.' => 'Nombre de archivo no válido.',
+    'Tria la carpeta PDF de FACWIN (la que diu la fitxa de l\'Empresa, per exemple' => 'Elige la carpeta PDF de FACWIN (la que indica la ficha de la Empresa, por ejemplo',
+    'i l\'exercici. Es pujaran tots els PDF; els que ja hi són iguals se salten.' => 'y el ejercicio. Se subirán todos los PDF; los que ya están iguales se saltan.',
+    'Triar carpeta...' => 'Elegir carpeta...', 'Triar fitxers...' => 'Elegir archivos...', 'Aturar' => 'Parar', 'Pujant' => 'Subiendo', 'de' => 'de', 'nous' => 'nuevos',
+    'ja hi eren' => 'ya estaban', 'substituïts' => 'sustituidos', 'amb error' => 'con error', 'Acabat.' => 'Terminado.',
+    'No hi ha cap PDF a la carpeta triada.' => 'No hay ningún PDF en la carpeta elegida.', 'Aturat.' => 'Parado.',
     'No hi ha cap línia.' => 'No hay ninguna línea.', 'Desar' => 'Grabar', 'Cercar' => 'Buscar', 'Cap resultat.' => 'Ningún resultado.',
 ];

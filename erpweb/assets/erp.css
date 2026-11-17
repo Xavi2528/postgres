@@ -183,6 +183,11 @@ fieldset.repart label.c{grid-template-columns:5.5em auto}
 .rej th:last-child,.rej td:last-child{border-right:0}
 .rej tbody tr:hover td{background:#fff3c4}
 .rej tbody tr.on:hover td{background:#3d6fb6}
+.pujar{display:flex;flex-direction:column;gap:10px;max-width:900px}
+.pujar code{background:#fff;border:1px solid var(--line);padding:0 4px}
+.pujar label.btn{cursor:pointer;padding:4px 12px}
+.pestat{display:flex;align-items:center;gap:12px}.pestat progress{width:320px;height:16px}
+.perrors{color:var(--bad);margin:0;padding-left:18px;max-height:40vh;overflow:auto}
 .rej tr.clic{cursor:pointer}
 .rej td.ic{text-align:center;padding:1px 4px}.rej td.ic a{display:inline-flex}
 dialog.dpdf{padding:0;border:1px solid #9fb3d6;border-radius:6px;width:min(1100px,96vw);height:92vh;box-shadow:0 8px 30px rgba(0,0,0,.3);flex-direction:column}
