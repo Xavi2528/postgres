@@ -9,6 +9,10 @@ DirectoryIndex index.php
     RewriteEngine On
     RewriteRule ^(herramientas|sql|inc|data|importar[^/]*)(/|$) - [F,L]
 </IfModule>
+# Instalar la Oficina como aplicación (ventana propia, sin barras del navegador)
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>
 <IfModule mod_php.c>
     php_flag display_errors off
 </IfModule>

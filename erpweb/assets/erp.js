@@ -57,6 +57,18 @@
     try { var g = sessionStorage.getItem('pest:' + location.pathname); var tg = tabs.find(function (x) { return x.dataset.p === g; }); if (tg) mostrar(tg); } catch (e) {}
   });
 
+  // ---- Pantalla completa (botón de la barra de título). Instalada como aplicación ya no hace falta y el botón se esconde ----
+  var pc = document.getElementById('pcompleta');
+  if (pc) {
+    var instalada = window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
+    if (instalada || !document.documentElement.requestFullscreen) pc.hidden = true;
+    pc.addEventListener('click', function () {
+      if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+      else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
+    });
+    document.addEventListener('fullscreenchange', function () { pc.textContent = document.fullscreenElement ? 'Sortir de pantalla completa' : 'Pantalla completa'; });
+  }
+
   // ---- Reloj de la barra de estado ----
   var hora = document.getElementById('hora');
   if (hora) setInterval(function () { var d = new Date(); hora.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }, 15000);

@@ -17,6 +17,7 @@ header.titol{display:flex;align-items:center;gap:14px;background:var(--ac);color
 header.titol .logo{font-weight:700;letter-spacing:.03em;opacity:.85}
 header.titol a{color:#fff;text-decoration:none;padding:3px 9px;border:1px solid rgba(255,255,255,.45);border-radius:5px}
 .sp{flex:1}
+header.titol .ptc{background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;padding:3px 9px;border-radius:5px;font-size:13px}
 nav.menus{display:flex;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line);padding:0 4px}
 .menu{position:relative}
 .menu .mb{background:none;color:var(--ink);border-radius:0;padding:6px 12px}

@@ -51,6 +51,8 @@ const ICONOS = [
     'tresoreria' => '<rect x="4" y="4" width="16" height="17" rx="1"/><path d="M4 9h16M8 3v3M16 3v3M8 13h2M12 13h2M16 13h0M8 17h2M12 17h2"/>',
     'euro' => '<path d="M17 6a7 7 0 1 0 0 12"/><path d="M4 10h9M4 14h9"/>',
 ];
+/** Para instalar la Oficina como aplicación (Chrome/Edge: icono de instalar en la barra de direcciones). */
+const ERP_APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="../tpvweb/assets/icon-192.png"><link rel="apple-touch-icon" href="../tpvweb/assets/icon-192.png"><meta name="mobile-web-app-capable" content="yes">';
 function icono(string $n, int $px = 30): string {
     return '<svg viewBox="0 0 24 24" width="' . $px . '" height="' . $px . '" aria-hidden="true" class="ico">' . (ICONOS[$n] ?? '') . '</svg>';
 }
@@ -61,8 +63,10 @@ function head(string $titulo): void {
     $nomEmp = empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual();
     $actual = basename($_SERVER['SCRIPT_NAME'] ?? '');
     echo '<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
-    echo '<title>' . h($titulo) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '"></head><body>';
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span><a href="../" title="Tornar a la portada">Portada</a><a href="salir.php">Sortir</a></header>';
+    echo '<title>' . h($titulo) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . '</head><body>';
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span>'
+       . '<button type="button" id="pcompleta" class="ptc" title="Pantalla completa (també F11). Per tenir-la sempre: instal·la l\'Oficina com a aplicació">Pantalla completa</button>'
+       . '<a href="../" title="Tornar a la portada">Portada</a><a href="salir.php">Sortir</a></header>';
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h($nom) . '</button><div class="drop" role="menu">';
