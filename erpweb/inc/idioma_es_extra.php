@@ -171,6 +171,16 @@ return [
     'Posa la data.' => 'Pon la fecha.', 'Posa una subcompta de banc que existeixi.' => 'Pon una subcuenta de banco que exista.', 'L\'import no pot ser més gran que el venciment.' => 'El importe no puede ser mayor que el vencimiento.',
     'Venciments liquidats' => 'Vencimientos liquidados', 'Venciments tornats a previsió' => 'Vencimientos devueltos a previsión',
     'Es liquidaran els venciments marcats. És correcte?' => 'Se liquidarán los vencimientos marcados. ¿Es correcto?', 'Els venciments marcats tornaran a previsió. És correcte?' => 'Los vencimientos marcados volverán a previsión. ¿Es correcto?',
+    // Comptabilitat
+    'Sumes i Saldos' => 'Sumas y Saldos', 'Compte de Pèrdues i Guanys' => 'Cuenta de Pérdidas y Ganancias', 'Balanç de Situació' => 'Balance de Situación', 'Llibre Major' => 'Libro Mayor',
+    'Fins a' => 'Hasta', 'Treure les que tenen saldo 0' => 'Quitar las que tienen saldo 0', 'per subcompta' => 'por subcuenta', 'També les subcomptes sense moviments' => 'También las subcuentas sin movimientos',
+    'Detall' => 'Detalle', 'Grups' => 'Grupos', 'Apartats' => 'Apartados', 'Comptes' => 'Cuentas', 'Treure les línies a 0' => 'Quitar las líneas a 0', 'Incloure regularització i tancament' => 'Incluir regularización y cierre',
+    'Deure' => 'Debe', 'Haver' => 'Haber', 'Saldo anterior' => 'Saldo anterior', 'Saldo Deutor' => 'Saldo Deudor', 'Saldo Creditor' => 'Saldo Acreedor', 'ACTIU' => 'ACTIVO', 'PASSIU' => 'PASIVO',
+    'DEURE (Despeses)' => 'DEBE (Gastos)', 'HAVER (Ingressos)' => 'HABER (Ingresos)', 'RESULTAT: BENEFICI' => 'RESULTADO: BENEFICIO', 'RESULTAT: PÈRDUA' => 'RESULTADO: PÉRDIDA',
+    'Diferència (resultat de l\'exercici sense regularitzar)' => 'Diferencia (resultado del ejercicio sin regularizar)', 'Exercici' => 'Ejercicio',
+    'Subcomptes' => 'Subcuentas', 'Alta Subcompta' => 'Alta Subcuenta', 'Subcompta o nom...' => 'Subcuenta o nombre...', 'Dades Fiscals' => 'Datos Fiscales', 'D.N.I./C.I.F.' => 'D.N.I./C.I.F.',
+    'Subcompta desada.' => 'Subcuenta grabada.', 'Subcompta esborrada' => 'Subcuenta borrada', 'Esborrar la subcompta' => 'Borrar la subcuenta',
+    'La subcompta ha de tenir entre 3 i 12 xifres.' => 'La subcuenta debe tener entre 3 y 12 cifras.', 'Aquesta subcompta té apunts: no es pot esborrar.' => 'Esta subcuenta tiene apuntes: no se puede borrar.',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

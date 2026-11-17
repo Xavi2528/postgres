@@ -22,8 +22,8 @@ const MENUS = [
                    ['Magatzem', null], ['Llistat Lot', null], ['Llistat Traçabilitat', null], ['Llistat Fabricació', null], '-', ['Iniciar Stock', null]],
     'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat Factures IRPF', null],
                         ['Gestió Cobrament-Pagament', 'cobpag.php'], ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',
-                        ['Pla General Comptable', null], ['Llistat Subcomptes', null], '-',
-                        ['Llistat Llibre Major', null], ['Modificar el Major', null], ['Balanç', null], ['Impostos', null], ['Llistats Llibre Diari', null],
+                        ['Pla General Comptable', 'subcomptes.php'], ['Llistat Subcomptes', 'subcomptes.php'], '-',
+                        ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', null], ['Llistats Llibre Diari', null],
                         ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',
                         ['Utilitats d\'Apunts', null], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
     'Botigues TPV' => [['Botigues Tresoreria', null], ['Botigues Desquadrament', null]],
@@ -36,7 +36,7 @@ const MENUS = [
 const BARRA = [
     ['Viatge Plantilla', 'plantilles.php', 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', 'factura.php', 'factura'], ['Articles', 'articles.php', 'article'],
     ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', 'compra.php?t=fac', 'compra'], ['Cobrament Pagament', 'cobpag.php', 'cobrament'],
-    ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', null, 'major'], ['Botigues Tresoreria', null, 'tresoreria'], ['Botigues Desquadrament', null, 'euro'],
+    ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', 'comptes.php?m=major', 'major'], ['Botigues Tresoreria', null, 'tresoreria'], ['Botigues Desquadrament', null, 'euro'],
 ];
 // Iconos sencillos (trazo), para no depender de imágenes
 const ICONOS = [

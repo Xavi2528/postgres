@@ -267,6 +267,11 @@ input.groc{background:#ffff9c}
 .finestra .rej.cpgrid{flex:1;min-height:150px;max-height:none}.rej.cpgrid th{background:#c9cff5}
 .rej.cpgrid tr.pagat td{color:#2e7d32}
 .cptot{flex:none;margin:4px 0;text-align:right}
+/* Subcomptes */
+.subc{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:12px;flex:1;min-height:0}
+.subc .col{display:flex;flex-direction:column;gap:6px;min-height:0}
+.finestra .rej.subllista{flex:1;max-height:none;min-height:200px}
+.subfitxa{display:flex;flex-direction:column;gap:4px}
 /* Generar Albarans */
 .gen2{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:10px 20px}
 .gen2 fieldset{display:flex;flex-direction:column;gap:4px;padding:6px 12px}
