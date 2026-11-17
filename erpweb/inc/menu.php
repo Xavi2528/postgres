@@ -10,7 +10,7 @@ const MENUS = [
     'Vendes' => [['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
                  ['Llistat Albarans', 'llistalb.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Comprovació Albarans', 'comprova.php'], '-',
                  ['Resum Vendes', 'resum.php'], ['Llistat Costos', 'costos.php?m=ll'], ['Resum Costos', 'costos.php?m=res'], ['Informe anual', 'infanu.php'], '-',
-                 ['Factures Emeses', null], ['Generar Factures', null], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Cobrament Factura', null], '-',
+                 ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Cobrament Factura', null], '-',
                  ['Cobrament albarà', null], ['Llistat Cobrament', 'cobrament.php'], '-', ['Llistat Repartidor', null], ['Llistat Comisió', null]],
     'Producció' => [['Llistat de Producció', null], ['Llistat de Producció Setmana', null], ['Estadística Producció', null], '-',
                     ['Llistat de Repartiment', null], ['Configuració Llistat Repartiment', null], '-',
@@ -34,7 +34,7 @@ const MENUS = [
 ];
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
-    ['Viatge Plantilla', 'plantilles.php', 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', null, 'factura'], ['Articles', 'articles.php', 'article'],
+    ['Viatge Plantilla', 'plantilles.php', 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', 'factura.php', 'factura'], ['Articles', 'articles.php', 'article'],
     ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', null, 'compra'], ['Cobrament Pagament', null, 'cobrament'],
     ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', null, 'major'], ['Botigues Tresoreria', null, 'tresoreria'], ['Botigues Desquadrament', null, 'euro'],
 ];

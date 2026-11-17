@@ -40,6 +40,13 @@ try {
             }
             unset($l);
             json_out(['ok' => 1, 'linies' => $r]);
+        case 'factures':   // cerca de factures emeses: número, client o data dd/mm
+            $w = "? = ''"; $p = [$q];
+            if ($q !== '') { $w = 'CAST(a.alb_num AS CHAR) = ? OR a.alb_clave = ? OR CAST(a.alb_cli AS CHAR) = ? OR c.cli_raz LIKE ?'; $p = [$q, strtoupper($q), $q, $like];
+                if (preg_match('~^(\d{1,2})/(\d{1,2})$~', $q, $mm)) { $w .= ' OR a.alb_fec = ?'; $p[] = sprintf('%04d-%02d-%02d', any_actual(), $mm[2], $mm[1]); } }
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(c.cli_raz, a.alb_cli)) r, CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' €') n
+                    FROM faccabc a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60", array_merge([any_actual()], $p));
+            json_out(['ok' => 1, 'files' => $r]);
         case 'treballadors':
             $r = q("SELECT g_cod c, g_des r, g_cat n FROM trabajo WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_des1 LIKE ? ORDER BY (g_baja IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
