@@ -2,6 +2,31 @@ ERP WEB (FACWIN en PHP + MariaDB)
 =================================
 Paso de FACWIN (Delphi + Paradox) a PHP + MariaDB, dentro de la multiempresa de tpvweb.
 
+OFICINA WEB (https://fleca360.com/erpweb) - estado a 17/11/2026, versión 0.1
+- Entrada: misma clave que el TPV (admin_password de tpvweb/config.local.php). "Usuari" solo es un nombre.
+- Conexión: la de tpvweb/config.local.php; base = config.php 'base' (ahora fleca_prueba, PRUEBA).
+- Pantallas hechas (copiadas de FACWIN con herramientas\leer_dfm.ps1, que lee los .dfm binarios de Delphi):
+    Ventana principal (menús, iconos, exercici, barra de estado) · Empresa (ficha + 4 pestañas)
+    Clients (buscador al momento + ficha + 11 pestañas) · Articles (buscador + ficha + 11 pestañas, alérgenos editables)
+    Albarans de Venda (listado + albarán con líneas, precio de la tarifa del cliente, totales por IVA)
+- Comunes: inc/form.php (campos, guardar, rejillas, pestañas), api.php (búsquedas fetch + JSON), assets/erp.js (Enter = campo
+  siguiente, Ctrl+S = desar, menús con teclado, buscador con flechas), assets/albara.js (líneas del albarán).
+- CÁLCULO DEL ALBARÁN (comprobado con A-3 de 02/01/2026): importe línea = (cantidad - devol.) × precio × (1 - dte/100);
+  por tipo de IVA: brut = suma; precios CON IVA (alb_tip 'T'): base = brut/(1+IVA), IVA = brut - base, total = suma de bruts.
+  POR CONFIRMAR: alb_tip 'F' (588 albaranes) se trata como precios SIN IVA (base = brut, IVA = base × %).
+- POR CONFIRMAR (etiquetas o campo dudoso): Empresa: 5 casillas "(pendent)" y EM_CONF 'SSNN'. Clients/Vendes: no había
+  captura; etiquetas de cli_inc, cli_dtot, cli_dtog, g_ctd, cli_max puestas a ojo. Articles/General: "G.Obrador" = art_rt.
+- Las rejillas de Clients/Articles (descuentos, agenda, tarifas, proveedores...) son de solo consulta por ahora.
+
+PROBAR (con la sesión iniciada)
+  0. Importar de nuevo en fleca_prueba: 01, 02, 06, 07, 08 y 09 (traen GFACT, VEHICULO, REPARTE, GIMPRES, AVISOT, AVISOG,
+     y cen_t11alerg, cen_t11artb, cen_t11artm, cen_t32cai, cen_t52alerg). Ninguno borra nada que no vuelva a poner.
+  1. Clients: buscar "girabent" y por teléfono; abrir el 1; mirar las pestañas; cambiar un teléfono, Desar, recargar.
+  2. Articles: abrir 1109 (BARRETA LLARGA); Tarifa Venda, Proveïdor, Alergènics (marcar uno, Desar, comprobar).
+  3. Albarans: Vendes > Llistat Albarans; abrir A-3 de 02/01: totales 41,30/39,71/1,59 y 219,80/199,82/19,98, total 261,10.
+     Nuevo albarán: cliente 1, artículo 1109 → debe poner descripción, 0,80 y 4%; cantidad 6 → 4,80; Desar.
+  4. Un albarán facturado (con nº de factura en el listado) debe abrirse solo para consulta.
+
 ARQUITECTURA (decidida el 16/11/2026)
 - tpvweb_central: empresas, tiendas, usuarios y permisos (como ahora en tpvweb).
 - UNA SOLA BASE POR EMPRESA con el ERP y todas sus tiendas. Nombre: 3 primeras letras de la empresa + número (can001).
