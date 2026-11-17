@@ -142,18 +142,18 @@ echo f_pestanyes(['v' => 'Vendes', 'a' => 'Albarà', 'b' => 'Banc', 'de' => 'Des
 </section>
 
 <section id="de" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla(q('SELECT g.g_des, c.g_dto FROM cligru c LEFT JOIN gart g ON g.g_cod = c.g_gru WHERE c.g_cli = ? ORDER BY g.g_des', [$cod]), ['g_des' => ['Grup Article'], 'g_dto' => ['Dte', 'm']]) ?>
+  <?= f_rejilla_q('SELECT g.g_des, c.g_dto FROM cligru c LEFT JOIN gart g ON g.g_cod = c.g_gru WHERE c.g_cli = ? ORDER BY g.g_des', [$cod], ['g_des' => ['Grup Article'], 'g_dto' => ['Dte', 'm']]) ?>
 </section>
 
 <section id="ag" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla(q('SELECT g_nom, g_te1, g_mail, g_tex FROM avisot WHERE g_tip = 1 AND g_cli = ? AND (g_emp IS NULL OR g_emp = ?) ORDER BY g_nom', [$cod, (int)empresa_actual()]),
+  <?= f_rejilla_q('SELECT g_nom, g_te1, g_mail, g_tex FROM avisot WHERE g_tip = 1 AND g_cli = ? AND (g_emp IS NULL OR g_emp = ?) ORDER BY g_nom', [$cod, (int)empresa_actual()],
                 ['g_nom' => ['Contacte'], 'g_te1' => ['Telèfon'], 'g_mail' => ['E_Mail'], 'g_tex' => ['Comentari']]) ?>
 </section>
 
 <section id="te" class="pest" role="tabpanel" hidden>
   <?php $esp = (int)($f['cli_esp'] ?? -1); ?>
   <p class="mut"><?= $esp > 0 ? 'Preus de la tarifa ' . $esp . ' (' . h($tarifes[(string)$esp] ?? '') . ')' : 'Aquest client no té tarifa especial (pestanya Vendes).' ?></p>
-  <?= $esp > 0 ? f_rejilla(q('SELECT p.art_cod, a.art_des, p.pv1, p.pv1s, p.dto1 FROM artpreu p LEFT JOIN articles a ON a.art_cod = p.art_cod WHERE p.art_tar = ? ORDER BY p.art_cod', [$esp]),
+  <?= $esp > 0 ? f_rejilla_q('SELECT p.art_cod, a.art_des, p.pv1, p.pv1s, p.dto1 FROM artpreu p LEFT JOIN articles a ON a.art_cod = p.art_cod WHERE p.art_tar = ? ORDER BY p.art_cod', [$esp],
         ['art_cod' => ['Art.', 'n'], 'art_des' => ['Descripció'], 'pv1' => ['P.V.P', 'm'], 'pv1s' => ['Sense IVA', 'm'], 'dto1' => ['Dte', 'm']]) : '' ?>
 </section>
 
@@ -173,7 +173,7 @@ echo f_pestanyes(['v' => 'Vendes', 'a' => 'Albarà', 'b' => 'Banc', 'de' => 'Des
 </section>
 
 <section id="fa" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla(q('SELECT alb_num, alb_serie, alb_fec, alb_pts, alb_ref FROM faccabc WHERE `any` = ? AND alb_cli = ? ORDER BY alb_fec DESC, alb_num DESC', [any_actual(), $cod]),
+  <?= f_rejilla_q('SELECT alb_num, alb_serie, alb_fec, alb_pts, alb_ref FROM faccabc WHERE `any` = ? AND alb_cli = ? ORDER BY alb_fec DESC, alb_num DESC', [any_actual(), $cod],
         ['alb_num' => ['Num.', 'n'], 'alb_serie' => ['Sèrie'], 'alb_fec' => ['Data', 'd'], 'alb_pts' => ['Total', 'm'], 'alb_ref' => ['Referència']], 'No hi ha factures aquest exercici.') ?>
 </section>
 
@@ -187,7 +187,7 @@ echo f_pestanyes(['v' => 'Vendes', 'a' => 'Albarà', 'b' => 'Banc', 'de' => 'Des
 </div></div></section>
 
 <section id="et" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla(q('SELECT e.art, a.art_des, e.pvp, e.barras FROM clieti e LEFT JOIN articles a ON a.art_cod = e.art WHERE e.cli = ? ORDER BY e.art', [$cod]),
+  <?= f_rejilla_q('SELECT e.art, a.art_des, e.pvp, e.barras FROM clieti e LEFT JOIN articles a ON a.art_cod = e.art WHERE e.cli = ? ORDER BY e.art', [$cod],
         ['art' => ['Art.', 'n'], 'art_des' => ['Descripció'], 'pvp' => ['P.V.P', 'm'], 'barras' => ['C.Barras']]) ?>
 </section>
 <?php endif; ?>
