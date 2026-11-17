@@ -240,6 +240,17 @@ dialog.dpregunta input.demana{width:100%;font-size:15px;padding:5px 8px;margin:0
 .rs fieldset.fila{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 18px}
 .rs .viatges{display:flex;flex-direction:column;gap:1px}
 .rs .rej.grups{max-height:220px}
+/* Treballadors */
+.blau{color:#1d5bb8}
+table.jornada{border-collapse:collapse;margin-top:8px;border:1px solid var(--line)}table.jornada th,table.jornada td{padding:3px 6px;text-align:center}table.jornada th:first-child{text-align:left}
+table.jornada input[type=time]{width:9ch}
+.semafor-eines{display:flex;gap:10px;align-items:center;margin-bottom:4px}
+ul.semafor{list-style:none;margin:0;padding:4px;border:1px solid var(--line);background:#fff;max-height:360px;overflow:auto}
+ul.semafor li{display:flex;align-items:center;gap:6px;padding:1px 4px;cursor:pointer;border-radius:3px;user-select:none}
+ul.semafor li.n0{font-weight:600;margin-top:2px}ul.semafor li.n1{padding-left:26px}
+ul.semafor li.sel{background:#d6e2f8}
+ul.semafor .llum{width:12px;height:12px;border-radius:50%;background:#2e9e4f;box-shadow:0 0 0 1px #1b5e20 inset}
+ul.semafor li.no .llum{background:#d32f2f;box-shadow:0 0 0 1px #8a1c1c inset}ul.semafor li.no{color:#8a1c1c}
 /* Generar Albarans */
 .gen2{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:10px 20px}
 .gen2 fieldset{display:flex;flex-direction:column;gap:4px;padding:6px 12px}

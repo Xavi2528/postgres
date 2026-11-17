@@ -126,6 +126,16 @@ return [
     'Per article; si poses un rang de clients, per client i article.' => 'Por artículo; si pones un rango de clientes, por cliente y artículo.',
     'Llistat Factures' => 'Listado Facturas', 'Llistat Cobrament' => 'Listado Cobros', 'Cobrat' => 'Cobrado', 'Pendents' => 'Pendientes', 'Pendent' => 'Pendiente',
     'Cli.' => 'Cli.', 'Rep.' => 'Rep.', 'Saldo' => 'Saldo', 'Repartidor' => 'Repartidor',
+    // Treballadors
+    'Treballadors' => 'Trabajadores', 'Llistat Treballadors' => 'Listado Trabajadores', 'Alta Treballador' => 'Alta Trabajador', 'Cercar treballador' => 'Buscar trabajador', 'Codi o nom...' => 'Código o nombre...',
+    'Es de TPV' => 'Es de TPV', 'Imatge' => 'Imagen', 'Dades' => 'Datos', 'Oficina' => 'Oficina', 'TPV E-Mail' => 'TPV E-Mail', 'Nom 1' => 'Nombre 1', 'Clau' => 'Clave', 'Categoria' => 'Categoría',
+    'DNI' => 'DNI', 'Veure avisos' => 'Ver avisos', 'Botiga' => 'Tienda', 'Comentari' => 'Comentario', 'Caixer/a' => 'Cajero/a', 'Supervisor' => 'Supervisor', 'Altres' => 'Otros', 'Extern' => 'Externo',
+    'Tipus' => 'Tipo', 'Preu hora extra' => 'Precio hora extra', 'Total Hores jornada laboral' => 'Total Horas jornada laboral', 'Jornada' => 'Jornada', 'Entrada' => 'Entrada', 'Sortida' => 'Salida',
+    'Port' => 'Puerto', 'Compta' => 'Cuenta', 'Password' => 'Contraseña', 'Servidor amb Autentificació' => 'Servidor con Autenticación', 'El destinatari confirma la recepció' => 'El destinatario confirma la recepción',
+    'Permís per enviar per un altre Mail' => 'Permiso para enviar por otro Mail', 'Escriu-la només per canviar-la' => 'Escríbela solo para cambiarla', 'Sí' => 'Sí', 'No' => 'No',
+    'Tria una opció i prem Sí o No (o doble clic)' => 'Elige una opción y pulsa Sí o No (o doble clic)', 'Tienda' => 'Tienda', 'E-mail Encàrrecs' => 'E-mail Encargos', 'POP' => 'POP',
+    'Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.' => 'Este correo es el que usa el botón E-mail de los listados cuando entra este trabajador.',
+    'Treballador desat.' => 'Trabajador grabado.', 'Treballador donat d\'alta: completa la fitxa i desa.' => 'Trabajador dado de alta: completa la ficha y graba.',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

@@ -40,6 +40,9 @@ try {
             }
             unset($l);
             json_out(['ok' => 1, 'linies' => $r]);
+        case 'treballadors':
+            $r = q("SELECT g_cod c, g_des r, g_cat n FROM trabajo WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_des1 LIKE ? ORDER BY (g_baja IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
         case 'subctes':   // cerca de subcomptes (apunts): codi o nom
             $r = q("SELECT g_cod c, g_des r, g_dni n FROM subcta WHERE `any` = ? AND (? = '' OR g_cod LIKE ? OR g_des LIKE ? OR g_dni LIKE ?) ORDER BY g_cod LIMIT 60",
                    [any_actual(), $q, $q . '%', $like, $like]);
