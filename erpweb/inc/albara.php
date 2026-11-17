@@ -2,7 +2,7 @@
 // Càlcul d'albarans de venda (com FACWIN). Comprovat amb l'albarà A-3 de 02/01/2026:
 //   import línia = (quantitat - devolució) × preu × (1 - dte/100)
 //   per cada tipus d'IVA (fins a 3): brut = suma d'imports; si els preus porten IVA (alb_tip 'T'): base = brut / (1 + IVA/100),
-//   IVA = brut - base; total = suma de bruts. Si no porten IVA (alb_tip 'F'): base = brut, IVA = base × IVA/100, total = base + IVA.
+//   IVA = brut - base; total = suma de bruts. Si no porten IVA (alb_tip 'F', confirmat): base = brut, IVA = base × IVA/100, total = base + IVA.
 //   Descompte general de l'albarà (alb_dto %) s'aplica al brut de cada tipus.
 declare(strict_types=1);
 

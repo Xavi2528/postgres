@@ -13,7 +13,7 @@ OFICINA WEB (https://fleca360.com/erpweb) - estado a 17/11/2026, versión 0.1
   siguiente, Ctrl+S = desar, menús con teclado, buscador con flechas), assets/albara.js (líneas del albarán).
 - CÁLCULO DEL ALBARÁN (comprobado con A-3 de 02/01/2026): importe línea = (cantidad - devol.) × precio × (1 - dte/100);
   por tipo de IVA: brut = suma; precios CON IVA (alb_tip 'T'): base = brut/(1+IVA), IVA = brut - base, total = suma de bruts.
-  POR CONFIRMAR: alb_tip 'F' (588 albaranes) se trata como precios SIN IVA (base = brut, IVA = base × %).
+  alb_tip 'F' (588 albaranes) = precios SIN IVA (confirmado por el usuario el 17/11/2026): base = brut, IVA = base × %, total = base + IVA.
 - POR CONFIRMAR (etiquetas o campo dudoso): Empresa: 5 casillas "(pendent)" y EM_CONF 'SSNN'. Clients/Vendes: no había
   captura; etiquetas de cli_inc, cli_dtot, cli_dtog, g_ctd, cli_max puestas a ojo. Articles/General: "G.Obrador" = art_rt.
 - Las rejillas de Clients/Articles (descuentos, agenda, tarifas, proveedores...) son de solo consulta por ahora.
