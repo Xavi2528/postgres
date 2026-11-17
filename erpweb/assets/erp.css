@@ -333,3 +333,10 @@ dialog.dcerca form{margin:0}
 .dcos .resultats{max-height:60vh}
 @media (max-width:900px){.gen{grid-template-columns:1fr}.empresa,.mestre{grid-template-columns:1fr}.dades,.dues,.dades.d3{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Mode obrador (terminal amb Botiga): botons grans com un TPV */
+body.obrador .titol .term{margin-left:18px;opacity:.9}body.obrador .obtorna{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.6);border-radius:6px;padding:4px 12px;margin-left:10px}
+body.obrador:not(.obert) .obtorna{display:none}body.obrador:not(.obert) #pantalla{display:none}body.obrador.obert .obbotons{display:none}
+.obbotons{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;padding:24px;align-content:center;background:var(--work)}
+.obt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:150px;border-radius:12px;background:#fff;border:2px solid #b9a27a;box-shadow:0 2px 6px rgba(0,0,0,.15);color:#3a2a10;text-decoration:none;font:700 20px Tahoma,Arial;text-align:center;padding:12px}
+.obt:hover,.obt:focus{background:#fff6e0;outline:3px solid #8a5a1e}.obt.off{opacity:.45;cursor:not-allowed}.obt.sortir{border-color:#b3261e;color:#b3261e}

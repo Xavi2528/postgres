@@ -4,7 +4,8 @@ require __DIR__ . '/inc/app.php';
 $err = '';
 $terms = terminals();                                                   // terminal d'aquest ordinador (es recorda en aquest navegador)
 $termTriat = (int)($_POST['term'] ?? ($_COOKIE['erp_term'] ?? 0)); if ($terms && !isset($terms[$termTriat])) $termTriat = (int)array_key_first($terms);
-$posaTerm = function () use ($terms, $termTriat) { if (!$terms) return; $_SESSION['term'] = $termTriat; setcookie('erp_term', (string)$termTriat, ['expires' => time() + 3 * 365 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); };
+$posaTerm = function () use ($terms, $termTriat) { if (!$terms) return; $_SESSION['term'] = $termTriat;
+    $tr = terminal_actual(); if ($tr && (int)($tr['em_pan'] ?? 0) > 0) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {} } setcookie('erp_term', (string)$termTriat, ['expires' => time() + 3 * 365 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); };
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     if (freno_bloqueado()) { usleep(600000); http_response_code(429); $err = 'Massa intents. Espera 15 minuts.'; }

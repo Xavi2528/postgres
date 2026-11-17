@@ -218,6 +218,7 @@ return [
     '✔ = el terminal amb què has entrat. Cada ordinador tria el seu terminal a l\'entrada.' => '✔ = el terminal con el que has entrado. Cada ordenador elige su terminal en la entrada.',
     'No pots esborrar el terminal amb què has entrat.' => 'No puedes borrar el terminal con el que has entrado.', 'Presencia Treballadors' => 'Presencia Trabajadores', 'Prov.' => 'Prov.',
     'Serie Fabricació' => 'Serie Fabricación', 'Serie Comanda/Compra' => 'Serie Pedido/Compra', 'Balança' => 'Balanza', 'Port' => 'Puerto', 'Pantalla Compra' => 'Pantalla Compra', 'Pantalla Fab.' => 'Pantalla Fab.', 'C.Fab.' => 'C.Fab.',
+    'Botons' => 'Botones', 'ALBARÀ VENDA' => 'ALBARÁN VENTA', 'ALBARÀ COMPRA' => 'ALBARÁN COMPRA', 'COMANDA COMPRA' => 'PEDIDO COMPRA', 'FABRICACIÓ' => 'FABRICACIÓN', 'PRESÈNCIA' => 'PRESENCIA', 'MATÈRIA ACTIVA' => 'MATERIA ACTIVA', 'LOTS VENDA' => 'LOTES VENTA', 'SORTIR' => 'SALIR',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

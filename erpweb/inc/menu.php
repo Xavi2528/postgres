@@ -192,6 +192,27 @@ function marc(string $p): void {
     peu();
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script></body></html>';
 }
+// ---- Mode obrador (com FACWIN quan el terminal té Botiga): sense menús, botons grans com un TPV ----
+const BOTONS_OBRADOR = [['ALBARÀ VENDA', null, 'albara'], ['ALBARÀ COMPRA', 'compra.php?t=alb', 'compra'], ['COMANDA COMPRA', 'compra.php?t=com', 'proveidors'],
+                        ['FABRICACIÓ', null, 'article'], ['PRESÈNCIA', null, 'clients'], ['APPCC', null, 'major'], ['MATÈRIA ACTIVA', null, 'tresoreria'], ['LOTS VENDA', null, 'factura']];
+function marc_obrador(string $p): void {
+    $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}
+    $tr = terminal_actual();
+    html_inici('Obrador', 'marc obrador' . ($p !== 'inici.php' ? ' obert' : ''));
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . '</span><span class="sp"></span>'
+       . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a></header>';
+    echo '<div class="obbotons">';
+    foreach (BOTONS_OBRADOR as [$t, $pg, $ic]) {
+        $in = icono($ic, 64) . '<span>' . h(t($t)) . '</span>';
+        if ($pg && !pot_entrar($pg)) { echo '<span class="obt off" title="' . h(t('Sense permís')) . '">' . $in . '</span>'; continue; }
+        echo $pg ? '<a class="obt" href="' . h($pg) . '" target="pantalla">' . $in . '</a>' : '<span class="obt off" title="' . h(t('Encara no està fet')) . '">' . $in . '</span>';
+    }
+    echo '<a class="obt sortir" href="salir.php" target="_top">' . icona_f('sortir', 64) . '<span>' . h(t('SORTIR')) . '</span></a></div>';
+    echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
+    peu();
+    echo '<script>(function () { var fr = document.getElementById("pantalla"); fr.addEventListener("load", function () { var u = ""; try { u = fr.contentWindow.location.pathname; } catch (e) {} document.body.classList.toggle("obert", !/inici\.php$/.test(u)); }); })();</script>';
+    echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script></body></html>';
+}
 /** Inicio de cada pantalla. Dentro del marco solo pinta el contenido; abierta sola, se pasa al marco. */
 function head(string $titulo): void {
     $self = basename($_SERVER['SCRIPT_NAME'] ?? '');

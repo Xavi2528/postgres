@@ -10,4 +10,4 @@ if (en_marc()) {   // p. ex. després de canviar d'empresa: es torna a carregar 
 }
 $p = (string)($_GET['p'] ?? '');
 if (!pantalla_valida($p)) $p = 'inici.php';
-marc($p);
+if (!empty($_SESSION['obrador'])) marc_obrador($p); else marc($p);
