@@ -118,6 +118,9 @@ return [
     'Document' => 'Documento', 'Total client' => 'Total cliente', 'albarans' => 'albaranes', 'Des de' => 'Desde', 'Per' => 'Por',
     'Adreça de correu no vàlida.' => 'Dirección de correo no válida.', 'Enviat per correu a' => 'Enviado por correo a', 'No s\'ha pogut enviar el correu.' => 'No se ha podido enviar el correo.',
     'Adjunt el llistat (obre\'l amb el navegador per veure\'l o imprimir-lo).' => 'Adjunto el listado (ábrelo con el navegador para verlo o imprimirlo).',
+    'Ordre d\'Entrega' => 'Orden de Entrega', 'Repartiment Viatges' => 'Reparto Viajes', 'Imprimir també les línies a 0' => 'Imprimir también las líneas a 0', 'V.' => 'V.',
+    'Comprovació Albarans' => 'Comprobación Albaranes', 'Només els clients sense albarà' => 'Solo los clientes sin albarán', 'Treure els clients de baixa' => 'Quitar los clientes de baja',
+    'Clients sense albarà' => 'Clientes sin albarán',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

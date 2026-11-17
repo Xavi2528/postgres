@@ -33,11 +33,12 @@ function imp_doc_albara(int $any, string $k): ?array {
  * HTML d'impressió d'uns quants albarans (tots en un sol treball, cada un amb el format i les còpies del seu client).
  * Torna null si cap client té format disponible (aleshores es fa servir la impressió senzilla).
  */
-function imp_albarans(int $any, array $claus, ?string $forçaFormat = null): ?array {
+function imp_albarans(int $any, array $claus, ?string $forçaFormat = null, string $tipus = 'alb', ?callable $filtre = null): ?array {
     $grups = []; $falten = [];
     foreach ($claus as $k) {
         $d = imp_doc_albara($any, $k); if (!$d) continue;
-        $f = imp_format_client($d['cli'], 'alb');
+        if ($filtre) { $d['linies'] = array_values(array_filter($d['linies'], $filtre)); if (!$d['linies']) continue; }   // p. ex. Ordre d'Entrega: només les línies del grup
+        $f = imp_format_client($d['cli'], $tipus);
         $fitxer = $forçaFormat !== null ? qr2_fitxer($forçaFormat) : ($f['g'] ? qr2_fitxer((string)$f['g']['g_dbf']) : null);
         if (!$fitxer) { $falten[] = $f['g']['g_dbf'] ?? '?'; continue; }
         $grups[] = [$fitxer, $d, $forçaFormat !== null ? 1 : $f['copies']];
