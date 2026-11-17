@@ -1,0 +1,72 @@
+// Documents de compra: mateix ritme que l'albarà de venda (número → data → proveïdor → línies; fletxa avall; F8; Ins; Esc desa i en fa un de nou).
+(function () {
+  'use strict';
+  var form = document.querySelector('form.compra'); if (!form) return;
+  var tbody = document.querySelector('#linies tbody'), plantilla = document.getElementById('nova-linia');
+  var prov = document.getElementById('alb_cli'), cd = document.querySelectorAll('#clidades .cd'), codi = document.getElementById('codi'), fec = document.getElementById('alb_fec');
+  var nfila = tbody.rows.length;
+  function pregunta(t, avis) { return window.erpPregunta(t, avis); }
+  function num(v) { var n = parseFloat(String(v || '').replace(',', '.')); return isNaN(n) ? 0 : n; }
+  function api(p) { return fetch('api.php?' + p, { credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json(); }); }
+  function q(tr, c) { return tr.querySelector('.' + c); }
+  function buida(tr) { return !q(tr, 'art').value.trim() && !q(tr, 'des').value.trim(); }
+  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var i = num(q(tr, 'can').value) * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); }
+  function afegeix() { if (plantilla && plantilla.innerHTML.trim()) tbody.insertAdjacentHTML('beforeend', plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']')); return tbody.lastElementChild; }
+  function enfoca(tr) { var a = tr && q(tr, 'art'); if (a) { a.focus(); a.select(); } }
+  function serie() { var s = document.getElementById('alb_serie') || document.getElementById('serie'); return (s && s.value) || 'A'; }
+  // Número
+  codi.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation();
+    var v = codi.value.trim();
+    if (v === '' || v === String(form.dataset.num || '')) { fec.focus(); return; }
+    if (!/^\d+$/.test(v)) return;
+    api('f=compres&t=' + form.dataset.t + '&q=' + encodeURIComponent(v)).then(function (d) {
+      var x = (d.files || []).filter(function (f) { return f.c === serie() + v; })[0];
+      if (x) { location = form.dataset.url + '&k=' + encodeURIComponent(x.c); return; }
+      pregunta(form.dataset.msgAlta.replace('%s', serie() + '-' + v)).then(function (si) { if (si) location = form.dataset.url + '&nou=1&num=' + v; else { codi.value = form.dataset.num || ''; codi.select(); } });
+    });
+  });
+  fec.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); prov.focus(); prov.select(); } });
+  // Proveïdor: les seves dades i el R.Equiv.; Enter → línies
+  prov.addEventListener('change', function () {
+    var c = prov.value.trim(); if (!c) return;
+    api('f=proveidor&c=' + encodeURIComponent(c)).then(function (d) {
+      cd.forEach(function (s) { s.textContent = ''; });
+      if (d.error) { pregunta(d.error, true).then(function () { prov.value = ''; prov.focus(); }); return; }
+      [d.raz, d.nom, d.dom, d.dni, d.tel].forEach(function (t, i) { if (cd[i]) cd[i].textContent = t || ''; });
+      var re = document.getElementById('alb_re'); if (re && !form.dataset.num) re.checked = !!d.req;
+    });
+  });
+  prov.addEventListener('keydown', function (ev) { if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); prov.dispatchEvent(new Event('change')); enfoca(tbody.firstElementChild); });
+  // Article: preu del proveïdor, IVA...; si no existeix, avís i s'esborra
+  tbody.addEventListener('change', function (ev) {
+    var i = ev.target; if (!i.classList.contains('art')) return;
+    var tr = i.closest('tr'), v = i.value.trim(); if (!v) return;
+    api('f=preucompra&art=' + encodeURIComponent(v) + '&prov=' + encodeURIComponent(prov.value)).then(function (d) {
+      if (d.error) { pregunta(d.error, true).then(function () { i.value = ''; i.focus(); }); return; }
+      q(tr, 'des').value = d.des; q(tr, 'pre').value = d.pre.toFixed(3); q(tr, 'iva').value = d.iva; if (!q(tr, 'dto').value) q(tr, 'dto').value = d.dto ? d.dto.toFixed(2) : '';
+      if (!q(tr, 'env').value && d.env) q(tr, 'env').value = d.env;
+      recalcula(tr); var c = q(tr, 'can'); c.focus(); c.select();
+    });
+  });
+  tbody.addEventListener('input', function (ev) { var tr = ev.target.closest('tr'); recalcula(tr); if (tr === tbody.lastElementChild && !buida(tr)) afegeix(); });
+  var actual = null; tbody.addEventListener('focusin', function (ev) { actual = ev.target.closest('tr'); });
+  tbody.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return; var tr = ev.target.closest('tr'); if (!tr) return; ev.preventDefault(); recalcula(tr);
+    var d = ev.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling; if (!d && ev.key === 'ArrowDown') { if (buida(tr)) return; d = afegeix(); } enfoca(d);
+  });
+  function esborra() { var tr = actual; if (!tr || !tbody.contains(tr) || buida(tr)) return;
+    pregunta(form.dataset.msgTreu.replace('%s', (q(tr, 'art').value + ' ' + q(tr, 'des').value).trim())).then(function (si) { if (!si) return;
+      if (tr === tbody.lastElementChild) tr.querySelectorAll('input').forEach(function (x) { x.value = ''; }); else tr.remove(); actual = null; enfoca(tbody.lastElementChild); }); }
+  function insereix() { var tr = actual && tbody.contains(actual) ? actual : null; var h = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
+    if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h); enfoca(tr ? tr.previousElementSibling : tbody.lastElementChild); }
+  document.addEventListener('keydown', function (ev) {
+    if (document.querySelector('dialog[open]') || !plantilla.innerHTML.trim()) return;
+    if (ev.key === 'F8') { ev.preventDefault(); esborra(); } else if (ev.key === 'Insert') { ev.preventDefault(); insereix(); }
+    else if (ev.key === 'Escape' && (prov.value.trim() || Array.prototype.some.call(tbody.rows, function (tr) { return !buida(tr); }))) {
+      ev.preventDefault(); pregunta(form.dataset.msgEsc).then(function (si) { if (si) { document.getElementById('seguent').value = '1'; form.submit(); } });
+    }
+  });
+  var b; if ((b = document.getElementById('bf8'))) b.addEventListener('click', esborra); if ((b = document.getElementById('bins'))) b.addEventListener('click', insereix);
+  if ((b = document.getElementById('besb'))) b.addEventListener('click', function () { pregunta(form.dataset.msgEsb).then(function (si) { if (si) document.getElementById('fesb').submit(); }); });
+})();

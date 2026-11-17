@@ -16,11 +16,11 @@ const MENUS = [
                     ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Configuració Llistat Repartiment', null], '-',
                     ['Llistat Devolucions', null], ['Llistat Vendes/Dev. Setmana', null], ['Llistat Encàrrecs amb Text', null], '-',
                     ['Informació Article', null], ['Llistat Incidències', null], ['Llistat Càrrega Vehicle', null], ['Imprimir Etiqueta', null], ['Imprimir Fitxa Tècnica', null]],
-    'Magatzem' => [['Albarans de Compra', null], ['Llistat Albarans', null], ['Estadística Compra Anual', null], ['Generar Factures Compra', null], '-',
-                   ['Incidències Articles Compra', null], '-', ['Comandes', null], ['Llistat Comandes', null], '-',
+    'Magatzem' => [['Albarans de Compra', 'compra.php?t=alb'], ['Llistat Albarans', null], ['Estadística Compra Anual', null], ['Generar Factures Compra', null], '-',
+                   ['Incidències Articles Compra', null], '-', ['Comandes', 'compra.php?t=com'], ['Llistat Comandes', null], '-',
                    ['Llistat Moviments Magatzem', null], ['Inventari', null], ['Llistat Stock Actual', null], '-',
                    ['Magatzem', null], ['Llistat Lot', null], ['Llistat Traçabilitat', null], ['Llistat Fabricació', null], '-', ['Iniciar Stock', null]],
-    'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', null], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat Factures IRPF', null],
+    'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat Factures IRPF', null],
                         ['Gestió Cobrament-Pagament', null], ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',
                         ['Pla General Comptable', null], ['Llistat Subcomptes', null], '-',
                         ['Llistat Llibre Major', null], ['Modificar el Major', null], ['Balanç', null], ['Impostos', null], ['Llistats Llibre Diari', null],
@@ -35,7 +35,7 @@ const MENUS = [
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
     ['Viatge Plantilla', 'plantilles.php', 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', 'factura.php', 'factura'], ['Articles', 'articles.php', 'article'],
-    ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', null, 'compra'], ['Cobrament Pagament', null, 'cobrament'],
+    ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', 'compra.php?t=fac', 'compra'], ['Cobrament Pagament', null, 'cobrament'],
     ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', null, 'major'], ['Botigues Tresoreria', null, 'tresoreria'], ['Botigues Desquadrament', null, 'euro'],
 ];
 // Iconos sencillos (trazo), para no depender de imágenes

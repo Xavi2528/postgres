@@ -1,0 +1,149 @@
+<?php
+// Documents de compra (com FACWIN): ?t=alb Albarans de Compra (albmc/albml) · ?t=com Comandes (albmped/albmlp) · ?t=fac Factures Rebudes (facmc/facml).
+// Capçalera, línies (Art., Descripció, Caixa, Env., Quantitat, Preu, Dte, P.Verd, Import, Iva, Alm, Botiga) i totals per IVA
+// (els preus de compra són sense IVA; amb R.Equiv. s'hi suma el recàrrec). Mateix ritme que l'albarà de venda (número, Enter, Esc...).
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/form.php';
+require_login();
+$any = any_actual();
+$t = in_array($_GET['t'] ?? '', ['alb', 'com', 'fac'], true) ? $_GET['t'] : 'alb';
+[$tc, $tl, $titol] = ['alb' => ['albmc', 'albml', 'Albarans de Compra'], 'com' => ['albmped', 'albmlp', 'Comandes'], 'fac' => ['facmc', 'facml', 'Factures Rebudes']][$t];
+$url = 'compra.php?t=' . $t;
+$k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
+if ($k === '' && isset($_GET['n'])) { $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $r = q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ?", [$any, $sn, (int)$_GET['n']]); $k = $r ? (string)$r['k'] : ''; }
+$msg = ''; $err = '';
+$N = fn($v) => (float)str_replace(',', '.', trim((string)$v));
+
+/** Totals d'un document de compra: fins a 3 tipus d'IVA; base = suma d'imports - dte general; IVA i recàrrec a sobre. */
+function compra_totals(array $ls, float $dto, bool $re): array {
+    $per = []; foreach ($ls as $l) { $iv = (string)(float)$l['iva']; $per[$iv] ??= ['b' => 0.0, 'req' => (float)$l['req']]; $per[$iv]['b'] += (float)$l['imp']; }
+    ksort($per, SORT_NUMERIC); $t = ['alb_pts' => 0.0, 'alb_des' => 0.0]; $i = 0;
+    foreach ($per as $iv => $x) { if (++$i > 3) throw new RuntimeException('Un document no pot tenir més de 3 tipus d\'IVA.');
+        $des = round($x['b'] * $dto / 100, 2); $base = round($x['b'] - $des, 2); $quota = round($base * (float)$iv / 100, 2); $rq = $re ? round($base * $x['req'] / 100, 2) : 0.0;
+        $t["alb_bru$i"] = round($x['b'], 2); $t["alb_bim$i"] = $base; $t["alb_iva$i"] = $quota; $t["alb_tiva$i"] = (float)$iv; $t["alb_req$i"] = $rq; $t["alb_treq$i"] = $re ? $x['req'] : 0;
+        $t['alb_pts'] += $base + $quota + $rq; $t['alb_des'] += $des; }
+    for ($j = $i + 1; $j <= 3; $j++) foreach (['bru', 'bim', 'iva', 'tiva', 'req', 'treq'] as $c) $t["alb_$c$j"] = 0;
+    $t['alb_pts'] = round($t['alb_pts'], 2); return $t;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 'esborrar') {
+    csrf_check();
+    try { db()->beginTransaction(); $c = q1("SELECT alb_cont FROM `$tc` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
+        if (!$c) throw new RuntimeException('Aquest document no existeix.'); if (strtoupper((string)$c['alb_cont']) === 'S') throw new RuntimeException('Ja està comptabilitzat: no es pot esborrar.');
+        ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]); ex("DELETE FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); db()->commit();
+        header("Location: $url&esborrat=" . rawurlencode($k)); exit; }
+    catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+} elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_check();
+    try {
+        $prov = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
+        if (!q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$prov])) throw new RuntimeException('Aquest proveïdor no existeix.');
+        $re = !empty($_POST['alb_re']); $dto = $N($_POST['alb_dto'] ?? 0);
+        $ls = []; $n = 0;
+        foreach ((array)($_POST['l'] ?? []) as $l) {
+            $art = (int)($l['art'] ?? 0); if (!$art && trim((string)($l['des'] ?? '')) === '') continue;
+            $a = $art ? q1('SELECT a.art_cod, a.art_gru, t.tpcr FROM articles a LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?', [$art]) : null;
+            if ($art && !$a) throw new RuntimeException("L'article $art no existeix.");
+            $can = $N($l['can'] ?? 0); $pre = $N($l['pre'] ?? 0); $dl = $N($l['dto'] ?? 0);
+            $ls[] = ['num' => ++$n, 'art' => $art ?: null, 'des' => mb_substr(trim((string)($l['des'] ?? '')), 0, 35), 'uni' => $N($l['uni'] ?? 0) ?: null, 'env' => $N($l['env'] ?? 0) ?: null, 'can' => $can, 'pre' => $pre,
+                     'dto' => $dl, 'pv' => $N($l['pv'] ?? 0) ?: null, 'imp' => round($can * $pre * (1 - $dl / 100), 2), 'iva' => $N($l['iva'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0),
+                     'alm' => (int)($l['alm'] ?? 0) ?: 1, 'ten' => (int)($l['ten'] ?? 0) ?: null, 'gru' => $a['art_gru'] ?? null];
+        }
+        $pdo = db(); $pdo->beginTransaction();
+        $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['alb_serie'] ?? 'A'))) ?: 'A';
+        if ($k === '') {
+            $num = (int)($_POST['num_nou'] ?? 0);
+            if ($num > 0) { if (q1("SELECT 1 x FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ? FOR UPDATE", [$any, $serie, $num])) throw new RuntimeException("Ja existeix el document $serie-$num."); }
+            else $num = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$tc` WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $serie])['n'] ?? 1);
+            $k = $serie . $num; ex("INSERT INTO `$tc` (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_pts) VALUES (?,?,?,?,?,?,'F',0)", [$any, $k, $num, $serie, $prov, $fec]);
+        }
+        $cab = q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
+        if (strtoupper((string)($cab['alb_cont'] ?? '')) === 'S') throw new RuntimeException('Ja està comptabilitzat: no es pot modificar.');
+        $tot = compra_totals($ls, $dto, $re);
+        $set = ['alb_cli' => $prov, 'alb_fec' => $fec, 'alb_re' => $re ? 1 : 0, 'alb_dto' => $dto, 'alb_veh' => mb_substr(trim((string)($_POST['alb_veh'] ?? '')), 0, $t === 'fac' ? 25 : 12) ?: null,
+                'alb_fecf' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['alb_fecf'] ?? '')) ? $_POST['alb_fecf'] : null, 'alb_mon' => (int)($_POST['alb_mon'] ?? 0) ?: null,
+                'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null] + $tot;
+        if ($t === 'fac') $set['alb_pag'] = !empty($_POST['alb_pag']) ? 1 : 0;
+        $ss = []; $vv = []; foreach ($set as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
+        ex("UPDATE `$tc` SET " . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
+        ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
+        foreach ($ls as $l) ex("INSERT INTO `$tl` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv)
+                               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$any, $k, $l['num'], $cab['alb_serie'], $cab['alb_num'], $l['art'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'], $l['ten'], $l['pv']]);
+        $pdo->commit();
+        $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
+        header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom)); exit;
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb compra: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+}
+if (isset($_GET['desat'])) $msg = t('Document desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']);
+if (isset($_GET['esborrat'])) $msg = t('Document esborrat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['esborrat']);
+$cab = $k !== '' ? q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]) : null;
+$nou = !$cab; $lin = $cab ? q("SELECT * FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]) : [];
+$numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
+$cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_re' => 0, 'alb_veh' => '', 'alb_fecf' => date('Y-m-d'), 'alb_mon' => ''];
+$bloc = strtoupper((string)($cab['alb_cont'] ?? '')) === 'S';
+$prov = $cab['alb_cli'] !== '' ? q1('SELECT * FROM proveed WHERE g_cod = ?', [(int)$cab['alb_cli']]) : null;
+$ant = !$nou ? q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
+$seg = !$nou ? q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
+$pdfUrl = (!$nou && $t === 'fac') ? 'pdf.php?t=fcomp&k=' . rawurlencode($k) : null;
+
+head($titol);
+$avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '') . ($bloc ? '<span class="err">' . h(t('Comptabilitzat: només consulta')) . '</span>' : '');
+finestra($titol, $t === 'fac' ? 'compra' : 'albara', [
+    ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
+    ['llistat', 'Llistat'], ['imprimir', 'Imprimir'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
+    ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document PDF', $pdfUrl ? 'pdf:' . $pdfUrl : null], ['sortir', 'Sortir', 'href:inici.php'],
+], $avis);
+finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t, $url . '&k=', 'Número, document del proveïdor, codi o nom...');
+$fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
+?>
+<?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="<?= h($url) ?>&amp;k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
+<form method="post" id="fitxa" class="fitxa compra albara" action="<?= h($url) ?><?= $nou ? '' : '&amp;k=' . h(rawurlencode($k)) ?>" data-t="<?= $t ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-url="<?= h($url) ?>"
+  data-msg-alta="<?= h(t('El document %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà el document i es passarà al següent.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
+  data-msg-esb="<?= h(t('Segur que vols esborrar el document') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '?') ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
+<div class="albcap"><div class="col">
+  <div class="fila">
+    <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => 'A'], f_opciones('gserie', 'g_cod', 'g_cod')) : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
+    <label class="c"><span><?= h(t('Document')) ?></span><input id="codi" value="<?= h((string)$cab['alb_num']) ?>" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
+    <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h((string)$cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
+    <?php if ($t !== 'com'): ?><label class="c"><span><?= h(t($t === 'fac' ? 'Factura' : 'Albarà')) ?></span><input name="alb_veh" value="<?= h((string)$cab['alb_veh']) ?>" style="width:14ch"></label>
+    <label class="c"><span><?= h(t($t === 'fac' ? 'Data Fra' : 'Data Alb.')) ?></span><input type="date" name="alb_fecf" value="<?= h((string)$cab['alb_fecf']) ?>"></label><?php endif; ?>
+    <?= $ant ? '<a class="fl" href="' . h($url) . '&amp;k=' . rawurlencode($ant['k']) . '">' . icona_f('ant', 22) . '</a>' : '' ?><?= $seg ? '<a class="fl" href="' . h($url) . '&amp;k=' . rawurlencode($seg['k']) . '">' . icona_f('seg', 22) . '</a>' : '' ?>
+  </div>
+  <div class="fila">
+    <label class="c"><span><?= h(t('Proveïdor')) ?></span><input name="alb_cli" id="alb_cli" value="<?= h((string)$cab['alb_cli']) ?>" class="n" style="width:8ch" required data-cerca="proveidors" data-cerca-titol="<?= h(t('Cercar proveïdor')) ?> (F2)"></label>
+    <label class="k"><input type="checkbox" name="alb_re" id="alb_re" value="1"<?= !empty($cab['alb_re']) ? ' checked' : '' ?>> <?= h(t('R.Equiv.')) ?></label>
+    <?php if ($t === 'fac'): ?><label class="k"><input type="checkbox" name="alb_pag" value="1"<?= !empty($cab['alb_pag']) ? ' checked' : '' ?>> <?= h(t('Al Comptat')) ?></label><?php endif; ?>
+    <label class="c"><span><?= h(t('Botiga')) ?></span><input name="alb_mon" value="<?= h((string)$cab['alb_mon']) ?>" class="n" style="width:6ch"></label>
+    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"></label>
+  </div>
+  <div class="fila"><label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:40ch"></label></div>
+ </div>
+ <div class="clidades" id="clidades"><?php $c = $prov ?? [];
+   echo '<span class="cd">' . h($c['g_des'] ?? '') . '</span><span class="cd">' . h($c['g_nom'] ?? '') . '</span><span class="cd">' . h(trim(($c['g_dom'] ?? '') . ' ' . ($c['g_pob'] ?? ''))) . '</span><span class="cd2"><span class="cd">' . h($c['g_dni'] ?? '') . '</span><span class="cd">' . h($c['g_te1'] ?? '') . '</span></span>'; ?></div>
+</div>
+<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Art. Compra')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th>
+  <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('P. Verd')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Alm')) ?></th><th class="n"><?= h(t('Botiga')) ?></th></tr></thead><tbody>
+<?php
+$fila = function (int $i, array $l) use ($bloc, $fv): string {
+    $ro = $bloc ? ' readonly' : ''; $p = 'l[' . $i . ']';
+    $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input name="' . $p . '[' . $c . ']" class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . $extra . '></td>';
+    return '<tr>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="articles"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 30, ' maxlength="35"')
+         . $in('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $in('env', 'n env', $fv($l['lin_env'] ?? '', 2), 6) . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8)
+         . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 3), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5) . $in('pv', 'n pv', $fv($l['lin_pv'] ?? '', 2), 6)
+         . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . $in('alm', 'n', (string)($l['lin_alm'] ?? ''), 3, ' tabindex="-1"') . $in('ten', 'n', (string)($l['lin_ten'] ?? ''), 4, ' tabindex="-1"') . '</tr>';
+};
+foreach ($lin as $i => $l) echo $fila($i, $l);
+if (!$bloc) echo $fila(count($lin), []);
+?>
+</tbody></table></div>
+<template id="nova-linia"><?= $bloc ? '' : $fila(9999, []) ?></template>
+<?php $m = fn($x) => number_format((float)$x, 2, '.', ','); $col = ['b' => [], 'bi' => [], 'iv' => [], 'rq' => []];
+for ($j = 1; $j <= 3; $j++) if ((float)($cab["alb_bim$j"] ?? 0) != 0) { $col['b'][] = $m($cab["alb_bru$j"]); $col['bi'][] = $m($cab["alb_bim$j"]); $col['iv'][] = '<small>' . (float)$cab["alb_tiva$j"] . '</small> ' . $m($cab["alb_iva$j"]); $col['rq'][] = '<small>' . (float)$cab["alb_treq$j"] . '</small> ' . $m($cab["alb_req$j"]); }
+$cx = fn($tt, $v) => '<div class="tcaixa"><b>' . h(t($tt)) . '</b><div>' . ($v ? implode('<br>', $v) : '0.00') . '</div></div>';
+echo '<div class="totals albtot" id="totals">' . $cx('Total Brut', $col['b']) . $cx('Base Imp.', $col['bi']) . '<div class="tcaixa"><b>' . h(t('Descompte')) . '</b><div>' . $m($cab['alb_des'] ?? 0) . '</div></div>' . $cx('I.V.A.', $col['iv']) . $cx('R. Equiv.', $col['rq'])
+   . '<div class="tcaixa gran"><b>' . h(t('Total')) . '</b><div>' . $m($cab['alb_pts'] ?? 0) . '</div></div></div>'; ?>
+</form>
+<script src="assets/compra.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
+<?php finestra_fi(); foot();

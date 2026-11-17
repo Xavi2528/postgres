@@ -156,6 +156,13 @@ return [
     'Llistat de Producció' => 'Listado de Producción', 'Llistat de Repartiment' => 'Listado de Reparto', 'C.Fabricació' => 'C.Fabricación', 'Imprimir Totals' => 'Imprimir Totales',
     'Imprimir Total Quantitat' => 'Imprimir Total Cantidad', 'Detallat Grup Producció' => 'Detallado Grupo Producción', 'G.Obrador' => 'G.Obrador', 'Ordenar Per' => 'Ordenar Por',
     'Codi Equiv.' => 'Código Equiv.', 'Codi Fórmula' => 'Código Fórmula', 'Detallat Per Viatge' => 'Detallado Por Viaje', 'Nom Conf. Rep. Client' => 'Nombre Conf. Rep. Cliente', 'Sense cap marcat: tots.' => 'Sin ninguno marcado: todos.',
+    // Compres
+    'Albarans de Compra' => 'Albaranes de Compra', 'Comandes' => 'Pedidos', 'Factures Rebudes' => 'Facturas Recibidas', 'Art. Compra' => 'Art. Compra', 'Caixa' => 'Caja', 'Env.' => 'Env.',
+    'P. Verd' => 'P. Verde', 'Data Alb.' => 'Fecha Alb.', 'Data Fra' => 'Fecha Fra', 'Al Comptat' => 'Al Contado', 'Proveïdor' => 'Proveedor', 'Document PDF' => 'Documento PDF',
+    'Esborrar el document' => 'Borrar el documento', 'Cercar document' => 'Buscar documento', 'Número, document del proveïdor, codi o nom...' => 'Número, documento del proveedor, código o nombre...',
+    'Document desat' => 'Documento grabado', 'Document esborrat' => 'Documento borrado', 'Comptabilitzat: només consulta' => 'Contabilizado: solo consulta',
+    'El document %s no existeix. El vols donar d\'alta?' => 'El documento %s no existe. ¿Lo quieres dar de alta?', 'És correcte? Es desarà el document i es passarà al següent.' => '¿Es correcto? Se grabará el documento y se pasará al siguiente.',
+    'Segur que vols esborrar el document' => '¿Seguro que quieres borrar el documento', 'Aquest proveïdor no existeix.' => 'Este proveedor no existe.', 'Llistat' => 'Listado',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

@@ -47,6 +47,24 @@ try {
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(c.cli_raz, a.alb_cli)) r, CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' €') n
                     FROM faccabc a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60", array_merge([any_actual()], $p));
             json_out(['ok' => 1, 'files' => $r]);
+        case 'preucompra':   // compres: preu del proveïdor (artprov) o el cost de compra de l'article, i l'IVA
+            $art = (int)($_GET['art'] ?? 0); $prov = (int)($_GET['prov'] ?? 0);
+            $a = q1('SELECT a.art_cod, a.art_des, a.art_pcom, a.art_alm, t.tpci, t.tpcr FROM articles a LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?', [$art]);
+            if (!$a) json_out(['error' => t('Aquest article no existeix.')]);
+            $ap = $prov ? q1('SELECT art_en, art_dto, art_des, art_cenv FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, $prov]) : null;
+            json_out(['ok' => 1, 'des' => (string)(($ap['art_des'] ?? '') ?: $a['art_des']), 'pre' => (float)($ap['art_en'] ?? $a['art_pcom'] ?? 0), 'dto' => (float)($ap['art_dto'] ?? 0),
+                      'env' => (float)($ap['art_cenv'] ?? 0), 'iva' => (float)($a['tpci'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0), 'alm' => $a['art_alm']]);
+        case 'proveidor':
+            $c = q1('SELECT g_des, g_nom, g_dom, g_pob, g_dni, g_te1, g_req FROM proveed WHERE g_cod = ?', [(int)($_GET['c'] ?? 0)]);
+            if (!$c) json_out(['error' => t('Aquest proveïdor no existeix.')]);
+            json_out(['ok' => 1, 'raz' => $c['g_des'], 'nom' => $c['g_nom'], 'dom' => trim($c['g_dom'] . ' ' . $c['g_pob']), 'dni' => $c['g_dni'], 'tel' => $c['g_te1'], 'req' => (int)$c['g_req']]);
+        case 'compres':   // cerca de documents de compra (t = alb / com / fac)
+            $tc = ['alb' => 'albmc', 'com' => 'albmped', 'fac' => 'facmc'][$_GET['t'] ?? 'alb'] ?? 'albmc';
+            $w = "? = ''"; $p = [$q];
+            if ($q !== '') { $w = 'CAST(a.alb_num AS CHAR) = ? OR a.alb_veh = ? OR CAST(a.alb_cli AS CHAR) = ? OR v.g_des LIKE ?'; $p = [$q, $q, $q, $like]; }
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(v.g_des, a.alb_cli)) r, CONCAT(COALESCE(a.alb_veh, ''), ' · ', FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' €') n
+                    FROM `$tc` a LEFT JOIN proveed v ON v.g_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60", array_merge([any_actual()], $p));
+            json_out(['ok' => 1, 'files' => $r]);
         case 'treballadors':
             $r = q("SELECT g_cod c, g_des r, g_cat n FROM trabajo WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_des1 LIKE ? ORDER BY (g_baja IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
