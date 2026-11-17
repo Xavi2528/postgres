@@ -23,6 +23,7 @@ function llistat_css(string $extra = ''): string {
 }
 /** Mostra el llistat (pantalla / impressora) o l'envia per e-mail si la petició porta ?email=. */
 function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', float $ample = 210, float $alt = 297): void {
+    if (!empty($_GET['excel'])) { llistat_excel($pagines, $titol); return; }
     $html = str_replace('</head>', llistat_css($cssExtra) . '</head>', qr2_pagina(['pagines' => $pagines, 'ample' => $ample, 'alt' => $alt], $titol . ' - ' . count($pagines) . ' ' . t('Pag')));
     $email = trim((string)($_GET['email'] ?? ''));
     if ($email !== '') {
@@ -30,12 +31,12 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
         $html = str_replace('<div class="eines">', '<div class="avis' . ($avis[0] ? '' : ' err') . '">' . h($avis[1]) . '</div><div class="eines">', $html);
     }
     // E-mail des de la pantalla: es veu el llistat i s'envia el mateix que es veu
-    $barra = '<span class="lmail"><input type="email" id="lmail" placeholder="' . h(t('Correu electrònic')) . '"><button type="button" id="blmail">✉ ' . h(t('Enviar per e-mail')) . '</button></span>';
+    $barra = '<button type="button" id="blxls">📊 ' . h(t('Excel')) . '</button><span class="lmail"><input type="email" id="lmail" placeholder="' . h(t('Correu electrònic')) . '"><button type="button" id="blmail">✉ ' . h(t('Enviar per e-mail')) . '</button></span>';
     $js = '<script>(function(){var i=document.getElementById("lmail"),b=document.getElementById("blmail"),u=new URL(location.href),fet=u.searchParams.get("email");'
         . 'u.searchParams.delete("email");u.searchParams.delete("imprimir");try{history.replaceState(null,"",u.toString());}catch(e){}'
         . 'try{i.value=fet||localStorage.getItem("erp_email")||"";}catch(e){}if(u.searchParams.get("mail")){i.focus();i.select();}'
         . 'function envia(){var a=i.value.trim();if(!a||!i.checkValidity()){i.focus();return;}try{localStorage.setItem("erp_email",a);}catch(e){}b.disabled=true;b.textContent="…";u.searchParams.delete("mail");u.searchParams.set("email",a);location.href=u.toString();}'
-        . 'b.addEventListener("click",envia);i.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();envia();}});})();</script>';
+        . 'document.getElementById("blxls").addEventListener("click",function(){var x=new URL(u.toString());x.searchParams.delete("mail");x.searchParams.set("excel","1");location.href=x.toString();});b.addEventListener("click",envia);i.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();envia();}});})();</script>';
     $html = preg_replace('~(<div class="eines">.*?)</div>~s', '$1' . str_replace('$', '\$', $barra) . '</div>', $html, 1);
     $html = str_replace('</body>', $js . '</body>', $html);
     echo $html;
@@ -68,4 +69,46 @@ function llistat_email(string $a, string $titol, string $html): array {
     $ok = @mail($a, mb_encode_mimeheader($titol, 'UTF-8'), $cos, $caps, '-f' . $de);
     if (!$ok) error_log('erpweb email: no s\'ha pogut enviar a ' . $a);
     return $ok ? [true, t('Enviat per correu a') . ' ' . $a] : [false, t('No s\'ha pogut enviar el correu.')];
+}
+
+/**
+ * Llistat en format Excel (CSV amb ; i coma decimal, que l'Excel en castellà/català obre directament): totes les files de les taules
+ * de les pàgines, amb la capçalera una sola vegada. Les xifres (columnes .n) es passen a número.
+ */
+function llistat_excel(array $pagines, string $titol): void {
+    $files = []; $capFeta = false;
+    $num = function (string $v): string {
+        $v = trim(str_replace(["\xc2\xa0", ' ', '€', '%', 'º'], '', $v)); if ($v === '' || !preg_match('/^-?[\d.,]+$/', $v)) return $v;
+        $pc = strrpos($v, ','); $pp = strrpos($v, '.');
+        if ($pc !== false && $pp !== false) $dec = $pc > $pp ? ',' : '.';
+        else { $sep = $pc !== false ? ',' : ($pp !== false ? '.' : ''); $dec = ($sep !== '' && (substr_count($v, $sep) > 1 || preg_match('/' . preg_quote($sep, '/') . '\d{3}$/', $v))) ? '' : $sep; }
+        $mil = $dec === ',' ? '.' : ($dec === '.' ? ',' : '.,');
+        $v = str_replace(str_split($mil), '', $v); if ($dec === '.') $v = str_replace('.', ',', $v);
+        return $v;
+    };
+    foreach ($pagines as $pg) {
+        $doc = new DOMDocument(); libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="utf-8"?><div>' . $pg . '</div>'); libxml_clear_errors();
+        foreach ($doc->getElementsByTagName('tr') as $tr) {
+            $esCap = $tr->parentNode && $tr->parentNode->nodeName === 'thead';
+            if ($esCap && $capFeta) continue;
+            $fila = [];
+            foreach ($tr->childNodes as $c) {
+                if (!in_array($c->nodeName, ['td', 'th'], true)) continue;
+                $txt = trim(preg_replace('/\s+/u', ' ', $c->textContent));
+                $fila[] = (!$esCap && preg_match('/(^|\s)n(\s|$)/', (string)$c->getAttribute('class'))) ? $num($txt) : $txt;
+                for ($i = 1; $i < (int)($c->getAttribute('colspan') ?: 1); $i++) $fila[] = '';
+            }
+            if (!$fila || !array_filter($fila, fn($x) => $x !== '')) continue;
+            if ($esCap) $capFeta = true;
+            $files[] = $fila;
+        }
+    }
+    $fitxer = preg_replace('/[^A-Za-z0-9 _.-]/', '', iconv('UTF-8', 'ASCII//TRANSLIT', $titol) ?: 'llistat') . ' ' . date('Y-m-d') . '.csv';
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $fitxer . '"');
+    $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, [$titol], ';'); fputcsv($out, [(string)(ficha_empresa()['em_nom'] ?? ''), date('d/m/Y')], ';'); fputcsv($out, [], ';');
+    foreach ($files as $f) fputcsv($out, $f, ';');
+    fclose($out);
 }
