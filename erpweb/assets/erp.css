@@ -219,6 +219,11 @@ body.visorbuit{display:block;padding:20px;background:#f4f6fb}
 .albtot .tcaixa b{display:block;text-align:center;color:#8b1a1a;font-size:12.5px;margin-bottom:2px}
 .albtot .tcaixa small{color:var(--mut)}
 .albtot .gran{min-width:220px;margin-left:auto}.albtot .gran div{font-size:24px;font-weight:700;color:#c00}
+dialog.dpregunta{border:1px solid #9fb3d6;border-radius:8px;padding:18px 24px 14px;min-width:340px;max-width:min(520px,92vw);box-shadow:0 10px 34px rgba(0,0,0,.35);text-align:center}
+dialog.dpregunta::backdrop{background:rgba(0,0,0,.3)}
+dialog.dpregunta p{margin:0 0 16px;font-size:15px;white-space:pre-line}
+dialog.dpregunta .botons{display:flex;justify-content:center;gap:14px}
+dialog.dpregunta button{min-width:100px;padding:7px 18px;font-size:14px}
 .mutil{position:fixed;z-index:30;background:#fff;border:1px solid #9fb3d6;box-shadow:0 4px 12px rgba(0,0,0,.2);border-radius:4px;padding:3px 0}
 .mutil form{display:flex;flex-direction:column;margin:0}
 .mutil button{background:none;color:var(--ink);text-align:left;border-radius:0;padding:6px 16px}

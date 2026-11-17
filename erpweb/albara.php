@@ -120,7 +120,7 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : 
       . ($bloquejat ? '<span class="err">' . h(t('Facturat')) . ' (' . h($cab['alb_fact']) . '): ' . h(t('només consulta')) . '</span>' : '');
 // Barra d'icones com la de FACWIN
 finestra('Albarans de Venda', 'albara', [
-    ['menys', 'Treure la línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Albarà nou (Ins)', 'href:albara.php?nou=1'], '|',
+    ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], ['nou', 'Albarà nou', 'href:albara.php?nou=1'], '|',
     ['compra', 'Comandes'], ['etiqueta', 'Etiqueta'], ['calendari', 'Albarans del dia', 'href:albarans.php?des=' . rawurlencode((string)$cab['alb_fec']) . '&fin=' . rawurlencode((string)$cab['alb_fec'])],
     ['llistat', 'Llistat Albarans', 'href:albarans.php'], ['eines', 'Utilitats', $nou ? null : 'id:butil'],
     ['imprimir', 'Imprimir', $nou ? null : 'pdf:albara_imp.php?k=' . rawurlencode($k)], '|',
@@ -138,7 +138,8 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
 </div>
 <?php endif; ?>
 <form method="post" id="fitxa" class="fitxa albara" action="albara.php<?= $nou ? '' : '?k=' . rawurlencode($k) ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
-  data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>">
+  data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
+  data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-suma="<?= h(t('Suma de línies (abans de desar):')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <input type="hidden" name="alb_num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
 <div class="albcap">
@@ -169,7 +170,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
 
 <div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
   <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th>
-  <th class="n"><?= h(t('Prod')) ?></th><th class="n"><?= h(t('Alm')) ?></th><th class="n"><?= h(t('Fab')) ?></th><th class="n"><?= h(t('T.Art')) ?></th><th><?= h(t('Lote')) ?></th><th></th></tr></thead><tbody>
+  <th class="n"><?= h(t('Prod')) ?></th><th class="n"><?= h(t('Alm')) ?></th><th class="n"><?= h(t('Fab')) ?></th><th class="n"><?= h(t('T.Art')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
 <?php
 $fila = function (int $i, array $l) use ($bloquejat): string {
     $ro = $bloquejat ? ' readonly' : '';
@@ -187,8 +188,7 @@ $fila = function (int $i, array $l) use ($bloquejat): string {
          . '<td><input name="' . $p . '[alm]" class="n" value="' . h($l['lin_alm'] ?? '') . '" style="width:3ch" tabindex="-1" readonly></td>'
          . '<td><input name="' . $p . '[cfab]" class="n" value="' . h($l['lin_cfab'] ?? '') . '" style="width:3ch" tabindex="-1" readonly></td>'
          . '<td><input name="' . $p . '[mod]" class="n" value="' . h($l['lin_mod'] ?? '') . '" style="width:3ch" tabindex="-1" readonly></td>'
-         . '<td><input name="' . $p . '[lot]" value="' . h($l['lin_lot'] ?? '') . '" maxlength="25" style="width:10ch" tabindex="-1"' . $ro . '></td>'
-         . '<td>' . ($bloquejat ? '' : '<button type="button" class="treu" title="' . h(t('Treure la línia (F8)')) . '" tabindex="-1">✕</button>') . '</td></tr>';
+         . '<td><input name="' . $p . '[lot]" value="' . h($l['lin_lot'] ?? '') . '" maxlength="25" style="width:10ch" tabindex="-1"' . $ro . '></td></tr>';
 };
 foreach ($lin as $i => $l) echo $fila($i, $l);
 if (!$bloquejat) echo $fila(count($lin), []);

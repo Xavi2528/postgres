@@ -132,6 +132,29 @@
     });
     cercar();
   }
+  // ---- Pregunta Sí/No (o avís amb D'acord) al mig de la pantalla, com els missatges de FACWIN. Retorna una promesa (true = Sí).
+  //      Enter = Sí (o D'acord), Esc = No.
+  window.erpPregunta = function (text, nomesAvis) {
+    return new Promise(function (resol) {
+      var es = document.documentElement.lang === 'es';
+      var d = document.createElement('dialog'); d.className = 'dpregunta';
+      d.innerHTML = '<p></p><div class="botons"><button type="button" class="si"></button>' + (nomesAvis ? '' : '<button type="button" class="no sec"></button>') + '</div>';
+      d.querySelector('p').textContent = text;
+      d.querySelector('.si').textContent = nomesAvis ? (es ? 'Aceptar' : "D'acord") : 'Sí';
+      if (!nomesAvis) d.querySelector('.no').textContent = 'No';
+      var fet = false;
+      function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
+      d.querySelector('.si').addEventListener('click', function () { fi(true); });
+      if (!nomesAvis) d.querySelector('.no').addEventListener('click', function () { fi(false); });
+      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(!!nomesAvis); });
+      d.addEventListener('keydown', function (ev) {
+        ev.stopPropagation();
+        if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { var bs = d.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement); bs[(i + 1) % bs.length].focus(); }
+      });
+      document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
+    });
+  };
+
   // ---- Visor de PDF: qualsevol element amb data-pdf obre el document en una finestra damunt de la pantalla ----
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-pdf]');
