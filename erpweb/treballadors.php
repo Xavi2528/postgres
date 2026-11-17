@@ -11,7 +11,7 @@ try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_vser'")) ex('ALTER TABLE trabaj
 const CAMPS_TRAB = [
     'g_des' => ['t', 25], 'g_bmp' => ['t', 50], 'g_tpv' => ['b'], 'g_ob' => ['b'], 'g_ofi' => ['b'], 'g_alta' => ['d'], 'g_baja' => ['d'],
     // Dades
-    'g_des1' => ['t', 40], 'g_cla' => ['t', 10], 'g_dom' => ['t', 35], 'g_pob' => ['t', 25], 'g_cpo' => ['t', 5], 'g_cat' => ['t', 35], 'g_dni' => ['t', 12],
+    'g_des1' => ['t', 40], 'g_dom' => ['t', 35], 'g_pob' => ['t', 25], 'g_cpo' => ['t', 5], 'g_cat' => ['t', 35], 'g_dni' => ['t', 12],
     'g_te1' => ['t', 12], 'g_te2' => ['t', 12], 'g_avis' => ['b'], 'g_iban' => ['t', 24], 'g_cenc' => ['k'], 'g_cen' => ['k'], 'g_com1' => ['t', 75], 'g_com2' => ['t', 75],
     // TPV
     'g_caj' => ['b'], 'g_tra' => ['l', [1, 2, 3, 4]], 'g_preu' => ['m'],
@@ -40,7 +40,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (isset($_POST['desar'])) {
             if (!q1('SELECT 1 x FROM trabajo WHERE g_cod = ?', [$cod])) throw new RuntimeException('Aquest treballador no existeix.');
             db()->beginTransaction();
-            f_guardar('trabajo', CAMPS_TRAB, 'g_cod = ?', [$cod]);
+            $priv = veu_serie();                                                 // permís de privacitat (filtre de sèrie i claus)
+            $campsT = CAMPS_TRAB; if (!$priv) unset($campsT['g_vser']);          // sense permís no es pot donar ni treure
+            f_guardar('trabajo', $campsT, 'g_cod = ?', [$cod]);
+            // Clau d'entrada: només es desa si se n'escriu una; sense el permís no es pot canviar la d'un treballador que el tingui
+            $cla = trim((string)($_POST['g_cla'] ?? ''));
+            if ($cla !== '') {
+                if (!$priv && !empty(q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [$cod])['g_vser'])) throw new RuntimeException('No pots canviar la clau d\'aquest treballador.');
+                ex('UPDATE trabajo SET g_cla = ? WHERE g_cod = ?', [mb_substr($cla, 0, 10), $cod]);
+            }
             // permisos: una xifra 0/1 per node
             $ac = preg_replace('/[^01]/', '', (string)($_POST['g_ac'] ?? ''));
             if ($ac !== '') ex('UPDATE trabajo SET g_ac = ? WHERE g_cod = ?', [substr($ac, 0, 254), $cod]);
@@ -101,7 +109,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $dies = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
 ?>
 <section id="td" class="pest" role="tabpanel"><div class="dues"><div>
-  <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?= f_txt('g_cla', 'Clau', $f, 10, 12) ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
+  <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 10, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="password" name="g_cla" value="" maxlength="10" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" autocomplete="new-password" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
   <div class="fila"><?= f_txt('g_pob', 'Població', $f, 25, 30) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>
   <?= f_txt('g_cat', 'Categoria', $f, 35, 36) ?><?= f_txt('g_dni', 'DNI', $f, 12, 12) ?>
   <div class="fila"><?= f_txt('g_te1', 'Telèfon', $f, 12, 13) ?><?= f_txt('g_te2', '', $f, 12, 13) ?></div>
@@ -126,7 +134,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_txt('g_mail', 'E-Mail', $f, 50, 40) ?><div class="fila"><?= f_txt('g_smtp', 'SMTP', $f, 50, 30) ?><?= f_num('g_port', 'Port', $f, 6) ?></div>
   <?= f_txt('g_cta', 'Compta', $f, 50, 40) ?>
   <label class="c"><span><?= h(t('Password')) ?></span><input type="password" name="g_pw" value="" placeholder="<?= !empty($f['g_pw']) ? '••••••••' : '' ?>" autocomplete="new-password" style="width:18ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label>
-  <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?><?= f_chk('g_vser', 'Veu el filtre de sèrie als llistats (privat)', $f) ?>
+  <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?><?php if (veu_serie()) echo f_chk('g_vser', 'Veu el filtre de sèrie als llistats (privat)', $f); ?>
   <?= f_txt('g_cco', 'C.C', $f, 50, 40) ?>
   <p class="mut"><?= h(t('Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.')) ?></p>
 </div><div>
