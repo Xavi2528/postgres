@@ -14,6 +14,7 @@
 param(
   [string]$Empresa = 'C:\facwin\1',
   [int[]]$Anys = @(2024, 2026),
+  [int[]]$Tiendas = @(),          # tiendas de CENTRAL que se pasan (vacío = todas); solo los años de -Anys
   [string]$Salida = (Join-Path (Split-Path $PSScriptRoot) 'sql')
 )
 $ErrorActionPreference = 'Stop'
@@ -132,8 +133,8 @@ Juntar $estN "$Salida\09_numeradas_estructura.sql"; Juntar $datN "$Salida\10_num
 # Las que tiene tpvweb no llevan estructura aquí: la pone tpvweb/inc/instalar/empresa_tablas.sql (importar ANTES que 12).
 # Las que solo tiene FACWIN (t61apc2, t90menl...) se crean aquí con `tienda` y `any`.
 $central = Join-Path $Empresa 'CENTRAL'; $estT = @(); $datT = @(); $hecha = @{}
-foreach ($dt in (Get-ChildItem $central -Directory -ErrorAction SilentlyContinue)) {
-  foreach ($da in (Get-ChildItem $dt.FullName -Directory | Where-Object { $_.Name -match '^\d{4}$' })) {
+foreach ($dt in (Get-ChildItem $central -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+$' -and (-not $Tiendas -or $Tiendas -contains [int]$_.Name) })) {
+  foreach ($da in (Get-ChildItem $dt.FullName -Directory | Where-Object { $_.Name -match '^\d{4}$' -and $Anys -contains [int]$_.Name })) {
     $tablasT = @(Get-ChildItem $da.FullName -File -Filter *.db | ForEach-Object { $_.BaseName.ToUpper() })
     foreach ($tt in $tablasT) {
       $d = "$Salida\_t_d_$($dt.Name)_$($da.Name)_$tt.sql"; $low = $tt.ToLower()
