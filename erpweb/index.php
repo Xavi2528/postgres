@@ -4,7 +4,7 @@ require __DIR__ . '/inc/app.php';
 require_login();
 head('Inici');
 $f = null; $err = '';
-try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->getMessage()); $err = 'No es pot llegir la base de dades «' . cfg('base') . '».'; }
+try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->getMessage()); $err = motivo_bd($e); }
 ?>
 <div class="benvinguda">
 <?php if ($err): ?><p class="err"><?= h($err) ?></p>

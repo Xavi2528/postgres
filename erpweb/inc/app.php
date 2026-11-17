@@ -76,6 +76,18 @@ function db(): PDO {
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
     return $pdo;
 }
+/** Explica en pocas palabras por qué falla la base de datos (sin enseñar detalles internos). */
+function motivo_bd(Throwable $e): string {
+    $c = $e instanceof PDOException ? (int)($e->errorInfo[1] ?? 0) : 0; $b = (string)cfg('base');
+    if (!$c && $e instanceof PDOException && preg_match('/\[(\d{4})\]/', $e->getMessage(), $m)) $c = (int)$m[1];
+    return match ($c) {
+        1044, 1045, 1142 => "L'usuari de la base de dades no té permís sobre «{$b}». A Plesk, posa-li accés a aquesta base (o a totes les de la subscripció).",
+        1049 => "La base de dades «{$b}» no existeix al servidor.",
+        1146 => "A la base «{$b}» hi falta alguna taula (per exemple, empresa): importa els fitxers que falten.",
+        2002, 2006 => 'No es pot connectar amb el servidor de bases de dades.',
+        default => "No es pot llegir la base de dades «{$b}» (error $c; detall al registre del servidor).",
+    };
+}
 function q(string $sql, array $p = []): array { $s = db()->prepare($sql); $s->execute($p); return $s->fetchAll(); }
 function q1(string $sql, array $p = []): ?array { $r = q($sql, $p); return $r[0] ?? null; }
 function ex(string $sql, array $p = []): int { $s = db()->prepare($sql); $s->execute($p); return $s->rowCount(); }
