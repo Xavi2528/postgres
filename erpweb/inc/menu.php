@@ -110,6 +110,18 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
     echo '<div class="fcos">';
 }
 function finestra_fi(): void { echo '</div></section>'; }
+/** Nodes del semàfor de permisos, en l'ordre de FACWIN: cada menú i les seves opcions (sense separadors ni Ventana / ?). */
+function menu_nodes(): array {
+    $n = [];
+    foreach (MENUS as $menu => $ops) {
+        if (in_array($menu, ['Ventana', '?'], true)) continue;
+        $n[] = ['t' => $menu, 'nivell' => 0, 'p' => null];
+        foreach ($ops as $o) if ($o !== '-') $n[] = ['t' => $o[0], 'nivell' => 1, 'p' => $o[1]];
+    }
+    return $n;
+}
+/** El treballador que ha entrat pot obrir aquesta pàgina? (semàfor) */
+function pot_entrar(?string $pagina): bool { return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
 /** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
 function llistat_botons(): array {
     return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['sortir', 'Sortir', 'href:inici.php']];
@@ -150,6 +162,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
         foreach ($ops as $o) {
             if ($o === '-') { echo '<hr>'; continue; }
             [$t, $pg] = $o;
+            if ($pg && !pot_entrar($pg)) { echo '<span role="menuitem" aria-disabled="true" class="op off nega" title="' . h(t('Sense permís')) . '">' . h(t($t)) . '</span>'; continue; }
             echo $pg ? '<a role="menuitem" class="op' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '"' . (str_ends_with($pg, 'salir.php') ? ' target="_top"' : $tg) . '>' . h(t($t)) . '</a>'
                      : '<span role="menuitem" aria-disabled="true" class="op off" title="' . $nofet . '">' . h(t($t)) . '</span>';
         }
@@ -158,6 +171,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     echo '</nav><div class="barra">';
     foreach (BARRA as [$t, $pg, $ic]) {
         $in = icono($ic) . '<span>' . h(t($t)) . '</span>';
+        if ($pg && !pot_entrar($pg)) { echo '<span class="bt off" title="' . h(t('Sense permís')) . '">' . $in . '</span>'; continue; }
         echo $pg ? '<a class="bt" href="' . h($pg) . '"' . $tg . '>' . $in . '</a>' : '<span class="bt off" title="' . h(t('Encara no està fet')) . '">' . $in . '</span>';
     }
     echo '<form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'

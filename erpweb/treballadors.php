@@ -23,17 +23,6 @@ const CAMPS_TRAB = [
     'g_mail1' => ['t', 50], 'g_smtp1' => ['t', 50], 'g_pop' => ['t', 50], 'g_cta1' => ['t', 50], 'g_au1' => ['b'], 'g_ten' => ['n'], 'g_cc1' => ['t', 50], 'g_tmail' => ['t', 80],
 ];
 
-/** Nodes del mapa de permisos, en l'ordre de FACWIN: cada menú i les seves opcions (sense separadors ni Ventana / ?). */
-function trab_nodes(): array {
-    $n = [];
-    foreach (MENUS as $menu => $ops) {
-        if (in_array($menu, ['Ventana', '?'], true)) continue;
-        $n[] = ['t' => $menu, 'nivell' => 0];
-        foreach ($ops as $o) if ($o !== '-') $n[] = ['t' => $o[0], 'nivell' => 1];
-    }
-    return $n;
-}
-
 $cod = (int)($_GET['c'] ?? 0); $nou = isset($_GET['nou']); $msg = ''; $err = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
@@ -143,7 +132,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <div class="semafor-eines"><button type="button" class="sec" id="psi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec" id="pno">⛔ <?= h(t('No')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
   <input type="hidden" name="g_ac" id="g_ac" value="<?= h((string)($f['g_ac'] ?? '')) ?>">
   <ul class="semafor" id="semafor" role="tree">
-  <?php $ac = (string)($f['g_ac'] ?? ''); foreach (trab_nodes() as $i => $nd) { $no = ($ac[$i] ?? '0') === '1';
+  <?php $ac = (string)($f['g_ac'] ?? ''); foreach (menu_nodes() as $i => $nd) { $no = ($ac[$i] ?? '0') === '1';
       echo '<li role="treeitem" tabindex="-1" class="n' . $nd['nivell'] . ($no ? ' no' : '') . '" data-i="' . $i . '"><span class="llum"></span>' . h(t($nd['t'])) . '</li>'; } ?>
   </ul>
 </div></div></section>

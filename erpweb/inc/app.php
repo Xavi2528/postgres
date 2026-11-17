@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.14 · 17/11/2026';
+const ERP_VERSION = '0.15 · 17/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -51,6 +51,32 @@ function clave_ok(string $in): bool {
     $c = (string)cfg('clave'); if ($c === '' || $in === '') return false;
     return str_starts_with($c, '$2y$') || str_starts_with($c, '$argon') ? password_verify($in, $c) : hash_equals($c, $in);
 }
+/**
+ * Entrada d'un treballador (com FACWIN): codi o nom + la seva Clau (trabajo.g_cla), amb accés a Oficina i sense baixa.
+ * Torna la fila del treballador o null.
+ */
+function treballador_ok(string $usuari, string $clau): ?array {
+    $usuari = trim($usuari); if ($usuari === '' || $clau === '') return null;
+    try {
+        $t = ctype_digit($usuari) ? q1('SELECT * FROM trabajo WHERE g_cod = ?', [(int)$usuari]) : q1('SELECT * FROM trabajo WHERE UPPER(TRIM(g_des)) = UPPER(?) ORDER BY g_cod LIMIT 1', [$usuari]);
+    } catch (Throwable $e) { error_log('erpweb login: ' . $e->getMessage()); return null; }
+    if (!$t || trim((string)$t['g_cla']) === '' || !hash_equals(trim((string)$t['g_cla']), $clau)) return null;
+    if (empty($t['g_ofi'])) return null;                                             // sense accés a l'Oficina
+    if (!empty($t['g_baja']) && $t['g_baja'] <= date('Y-m-d')) return null;          // de baixa
+    return $t;
+}
+/** Pàgines que el treballador no pot obrir segons el seu semàfor (g_ac): les que només surten en opcions en vermell. */
+function pagines_negades(string $ac): array {
+    $si = []; $no = []; $pareNo = false;
+    foreach (menu_nodes() as $i => $n) {
+        $vermell = ($ac[$i] ?? '0') === '1';
+        if ($n['nivell'] === 0) { $pareNo = $vermell; continue; }
+        if (!$n['p']) continue;
+        $pg = (string)strtok($n['p'], '?');
+        if ($vermell || $pareNo) $no[$pg] = true; else $si[$pg] = true;
+    }
+    return array_values(array_diff(array_keys($no), array_keys($si), ['salir.php', 'inici.php']));
+}
 /** Pantalla que es pot obrir dins del marc: "pagina.php" o "pagina.php?..." d'aquesta carpeta (no l'entrada, la sortida ni l'API). */
 function pantalla_valida(string $p): bool {
     if (!preg_match('~^([a-z][a-z0-9_]*\.php)(\?[^#\s"\'<>\\\\]*)?$~', $p, $m)) return false;
@@ -65,6 +91,14 @@ function require_login(bool $api = false): void {
             if (in_array($a, anys_empresa(empresa_actual()), true)) $_SESSION['any'] = $a;
             $p = (string)($_POST['p'] ?? '');
             header('Location: index.php' . (pantalla_valida($p) ? '?p=' . rawurlencode($p) : '')); exit;
+        }
+        // Semàfor de permisos del treballador: les pantalles dels menús en vermell no es poden obrir
+        if (!$api && in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), (array)($_SESSION['nega'] ?? []), true)) {
+            http_response_code(403);
+            echo '<!doctype html><html lang="ca"><meta charset="utf-8"><title>' . h(t('Sense permís')) . '</title><link rel="stylesheet" href="assets/erp.css"><body class="dins" style="display:grid;place-items:center">'
+               . '<div class="benvinguda"><h2>' . h(t('Sense permís')) . '</h2><p>' . h(t('No tens permís per entrar en aquesta opció. Ho pot canviar el responsable a Empresa > Treballadors (pestanya Oficina).')) . '</p>'
+               . '<p><a href="inici.php">' . h(t('Tornar')) . '</a></p></div></body></html>';
+            exit;
         }
         return;
     }

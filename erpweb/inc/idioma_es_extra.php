@@ -136,6 +136,8 @@ return [
     'Tria una opció i prem Sí o No (o doble clic)' => 'Elige una opción y pulsa Sí o No (o doble clic)', 'Tienda' => 'Tienda', 'E-mail Encàrrecs' => 'E-mail Encargos', 'POP' => 'POP',
     'Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.' => 'Este correo es el que usa el botón E-mail de los listados cuando entra este trabajador.',
     'Treballador desat.' => 'Trabajador grabado.', 'Treballador donat d\'alta: completa la fitxa i desa.' => 'Trabajador dado de alta: completa la ficha y graba.',
+    'Sense permís' => 'Sin permiso', 'Tornar' => 'Volver',
+    'No tens permís per entrar en aquesta opció. Ho pot canviar el responsable a Empresa > Treballadors (pestanya Oficina).' => 'No tienes permiso para entrar en esta opción. Lo puede cambiar el responsable en Empresa > Trabajadores (pestaña Oficina).',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

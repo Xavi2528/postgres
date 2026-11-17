@@ -41,6 +41,18 @@ function llistat_email(string $a, string $titol, string $html): array {
          . $titol . "\r\n" . t('Adjunt el llistat (obre\'l amb el navegador per veure\'l o imprimir-lo).') . "\r\n\r\n" . ($emp['em_nom'] ?? '') . "\r\n"
          . '--' . $limit . "\r\nContent-Type: text/html; charset=UTF-8; name=\"$fitxer\"\r\nContent-Disposition: attachment; filename=\"$fitxer\"\r\nContent-Transfer-Encoding: base64\r\n\r\n"
          . chunk_split(base64_encode($html)) . '--' . $limit . "--\r\n";
+    // Amb el correu del treballador que ha entrat (Treballadors > Oficina), com FACWIN; si no en té, pel correu del servidor
+    $tr = null; try { if (!empty($_SESSION['treb'])) $tr = q1('SELECT g_mail, g_smtp, g_port, g_cta, g_pw, g_au, g_cco, g_con FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']]); } catch (Throwable $e) {}
+    if ($tr && trim((string)$tr['g_smtp']) !== '' && trim((string)$tr['g_cta']) !== '') {
+        require_once __DIR__ . '/smtp.php';
+        $deT = filter_var(trim((string)$tr['g_mail']), FILTER_VALIDATE_EMAIL) ? trim((string)$tr['g_mail']) : trim((string)$tr['g_cta']);
+        $cc = filter_var(trim((string)$tr['g_cco']), FILTER_VALIDATE_EMAIL) ? trim((string)$tr['g_cco']) : '';
+        $cap = "Date: " . date('r') . "\r\nFrom: $nomDe <$deT>\r\nTo: <$a>\r\n" . ($cc ? "Cc: <$cc>\r\n" : '') . 'Subject: ' . mb_encode_mimeheader($titol, 'UTF-8') . "\r\nMessage-ID: <" . bin2hex(random_bytes(12)) . '@' . (explode('@', $deT)[1] ?? 'fleca360.com') . ">\r\n"
+             . (!empty($tr['g_con']) ? "Disposition-Notification-To: <$deT>\r\n" : '') . "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$limit\"";
+        $e = smtp_envia((string)$tr['g_smtp'], (int)($tr['g_port'] ?? 0), trim((string)$tr['g_cta']), (string)$tr['g_pw'], $deT, array_values(array_filter([$a, $cc])), $cap, $cos, (bool)($tr['g_au'] ?? 1));
+        if ($e !== '') { error_log('erpweb email: ' . $e); return [false, t('No s\'ha pogut enviar el correu.') . ' ' . $e]; }
+        return [true, t('Enviat per correu a') . ' ' . $a . ($cc ? ' (CC ' . $cc . ')' : '')];
+    }
     $caps = "From: $nomDe <$de>\r\nReply-To: " . (filter_var((string)($emp['em_mail'] ?? ''), FILTER_VALIDATE_EMAIL) ? $emp['em_mail'] : $de) . "\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$limit\"";
     $ok = @mail($a, mb_encode_mimeheader($titol, 'UTF-8'), $cos, $caps, '-f' . $de);
     if (!$ok) error_log('erpweb email: no s\'ha pogut enviar a ' . $a);
