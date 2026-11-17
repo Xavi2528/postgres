@@ -261,6 +261,12 @@ input.groc{background:#ffff9c}
 .rs.prod{grid-template-columns:minmax(0,420px) max-content minmax(0,340px)}
 .mllista{display:flex;flex-direction:column;max-height:150px;overflow:auto;background:#fffde7;border:1px solid var(--line);padding:2px 6px;margin-bottom:4px;font-size:12.5px}
 .mllista label{display:flex;gap:5px;align-items:center;white-space:nowrap}
+/* Gestió Cobrament-Pagament */
+.cpfil{gap:6px 14px;align-items:flex-start;flex:none}.cpfil fieldset{display:flex;flex-direction:column;gap:2px;padding:3px 8px}
+.cpliq{gap:6px 18px;align-items:center;background:#eef2fb;border:1px solid #9fb3d6;padding:4px 10px;margin:6px 0;flex:none}
+.finestra .rej.cpgrid{flex:1;min-height:150px;max-height:none}.rej.cpgrid th{background:#c9cff5}
+.rej.cpgrid tr.pagat td{color:#2e7d32}
+.cptot{flex:none;margin:4px 0;text-align:right}
 /* Generar Albarans */
 .gen2{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:10px 20px}
 .gen2 fieldset{display:flex;flex-direction:column;gap:4px;padding:6px 12px}

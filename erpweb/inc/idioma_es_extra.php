@@ -163,6 +163,14 @@ return [
     'Document desat' => 'Documento grabado', 'Document esborrat' => 'Documento borrado', 'Comptabilitzat: només consulta' => 'Contabilizado: solo consulta',
     'El document %s no existeix. El vols donar d\'alta?' => 'El documento %s no existe. ¿Lo quieres dar de alta?', 'És correcte? Es desarà el document i es passarà al següent.' => '¿Es correcto? Se grabará el documento y se pasará al siguiente.',
     'Segur que vols esborrar el document' => '¿Seguro que quieres borrar el documento', 'Aquest proveïdor no existeix.' => 'Este proveedor no existe.', 'Llistat' => 'Listado',
+    // Gestió Cobrament-Pagament
+    'Gestió Cobrament-Pagament' => 'Gestión Cobro-Pago', 'Pagament' => 'Pago', 'Cobrament' => 'Cobro', 'Venciment' => 'Vencimiento', 'Previsió' => 'Previsión', 'Històric' => 'Histórico',
+    'No Remesa' => 'No Remesa', 'Buscar' => 'Buscar', 'Liquidar' => 'Liquidar', 'Tornar a previsió' => 'Volver a previsión', 'Subcompta banc' => 'Subcuenta banco',
+    'Import (si en marques un)' => 'Importe (si marcas uno)', 'Marcar tots' => 'Marcar todos', 'Total Fra.' => 'Total Fra.', 'Remesa' => 'Remesa', 'Fra. prov.' => 'Fra. prov.',
+    'venciments' => 'vencimientos', '(només els 1.500 primers: afina els filtres)' => '(solo los 1.500 primeros: afina los filtros)', 'Marca algun venciment.' => 'Marca algún vencimiento.',
+    'Posa la data.' => 'Pon la fecha.', 'Posa una subcompta de banc que existeixi.' => 'Pon una subcuenta de banco que exista.', 'L\'import no pot ser més gran que el venciment.' => 'El importe no puede ser mayor que el vencimiento.',
+    'Venciments liquidats' => 'Vencimientos liquidados', 'Venciments tornats a previsió' => 'Vencimientos devueltos a previsión',
+    'Es liquidaran els venciments marcats. És correcte?' => 'Se liquidarán los vencimientos marcados. ¿Es correcto?', 'Els venciments marcats tornaran a previsió. És correcte?' => 'Los vencimientos marcados volverán a previsión. ¿Es correcto?',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',
