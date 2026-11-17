@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.24.1 · 17/11/2026';
+const ERP_VERSION = '0.25 · 17/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -82,6 +82,14 @@ function pantalla_valida(string $p): bool {
     if (!preg_match('~^([a-z][a-z0-9_]*\.php)(\?[^#\s"\'<>\\\\]*)?$~', $p, $m)) return false;
     return !in_array($m[1], ['index.php', 'login.php', 'salir.php', 'api.php'], true) && is_file(dirname(__DIR__) . '/' . $m[1]);
 }
+/** Pot veure el filtre de sèrie dels llistats? Només qui té el permís a la fitxa del treballador (pestanya Oficina) o la clau mestra. */
+function veu_serie(): bool {
+    static $v = null; if ($v !== null) return $v;
+    if (empty($_SESSION['treb'])) return $v = !empty($_SESSION['ok']);
+    try { $r = q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']]); return $v = !empty($r['g_vser']); } catch (Throwable $e) { return $v = false; }
+}
+/** Llistats: qui no té el permís sempre ho veu tot (totes les sèries), encara que l'adreça porti una sèrie. */
+function serie_privada(): void { if (!veu_serie()) { $_GET['totes'] = '1'; unset($_GET['serie'], $_GET['ser']); } }
 function require_login(bool $api = false): void {
     if (!empty($_SESSION['ok']) && time() - (int)($_SESSION['vist'] ?? 0) < 4 * 3600) {   // caduca a les 4 h sense ús
         $_SESSION['vist'] = time();

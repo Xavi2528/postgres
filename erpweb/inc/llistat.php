@@ -3,6 +3,7 @@
 // Pantalla, Impressora (?imprimir=1: obre la impressió) o E-mail (?email=adreça: s'envia el llistat com a fitxer adjunt).
 declare(strict_types=1);
 require_once __DIR__ . '/qr2.php';
+serie_privada();                                                                  // filtre de sèrie només amb permís
 
 /** Reparteix les files (HTML de <tr>) en pàgines amb la capçalera ($cap(numPàgina) torna l'HTML fins a <tbody>). */
 function llistat_pagines(callable $cap, array $files, int $perPag = 50): array {

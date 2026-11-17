@@ -194,6 +194,7 @@ return [
     'Aquesta factura té venciments pagats o remesats: primer torna\'ls a previsió.' => 'Esta factura tiene vencimientos pagados o remesados: primero devuélvelos a previsión.',
     'Emeses' => 'Emitidas', 'Rebudes' => 'Recibidas', 'Trimestre' => 'Trimestre', 'Règim especial del criteri de caixa' => 'Régimen especial del criterio de caja', 'Exempt' => 'Exento', 'Pendent' => 'Pendiente',
     'Resum per tipus d\'IVA' => 'Resumen por tipo de IVA', 'Base' => 'Base', 'Quota' => 'Cuota', 'Rec.' => 'Rec.', 'Assent.' => 'Asiento', 'NIF' => 'NIF', 'Del' => 'Del', 'al' => 'al',
+    'Veu el filtre de sèrie als llistats (privat)' => 'Ve el filtro de serie en los listados (privado)',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

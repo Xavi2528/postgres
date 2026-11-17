@@ -6,6 +6,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
+try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_vser'")) ex('ALTER TABLE trabajo ADD COLUMN g_vser TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb g_vser: ' . $e->getMessage()); }
 
 const CAMPS_TRAB = [
     'g_des' => ['t', 25], 'g_bmp' => ['t', 50], 'g_tpv' => ['b'], 'g_ob' => ['b'], 'g_ofi' => ['b'], 'g_alta' => ['d'], 'g_baja' => ['d'],
@@ -18,7 +19,7 @@ const CAMPS_TRAB = [
     'g_jore1' => ['t', 8], 'g_jors1' => ['t', 8], 'g_jore2' => ['t', 8], 'g_jors2' => ['t', 8], 'g_jore3' => ['t', 8], 'g_jors3' => ['t', 8], 'g_jore4' => ['t', 8], 'g_jors4' => ['t', 8],
     'g_jore5' => ['t', 8], 'g_jors5' => ['t', 8], 'g_jore6' => ['t', 8], 'g_jors6' => ['t', 8], 'g_jore7' => ['t', 8], 'g_jors7' => ['t', 8],
     // Oficina
-    'g_ser' => ['t', 1], 'g_mail' => ['t', 50], 'g_smtp' => ['t', 50], 'g_port' => ['n'], 'g_cta' => ['t', 50], 'g_au' => ['b'], 'g_con' => ['b'], 'g_md' => ['b'], 'g_cco' => ['t', 50],
+    'g_ser' => ['t', 1], 'g_mail' => ['t', 50], 'g_smtp' => ['t', 50], 'g_port' => ['n'], 'g_cta' => ['t', 50], 'g_au' => ['b'], 'g_con' => ['b'], 'g_md' => ['b'], 'g_cco' => ['t', 50], 'g_vser' => ['b'],
     // TPV E-Mail
     'g_mail1' => ['t', 50], 'g_smtp1' => ['t', 50], 'g_pop' => ['t', 50], 'g_cta1' => ['t', 50], 'g_au1' => ['b'], 'g_ten' => ['n'], 'g_cc1' => ['t', 50], 'g_tmail' => ['t', 80],
 ];
@@ -125,7 +126,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_txt('g_mail', 'E-Mail', $f, 50, 40) ?><div class="fila"><?= f_txt('g_smtp', 'SMTP', $f, 50, 30) ?><?= f_num('g_port', 'Port', $f, 6) ?></div>
   <?= f_txt('g_cta', 'Compta', $f, 50, 40) ?>
   <label class="c"><span><?= h(t('Password')) ?></span><input type="password" name="g_pw" value="" placeholder="<?= !empty($f['g_pw']) ? '••••••••' : '' ?>" autocomplete="new-password" style="width:18ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label>
-  <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?>
+  <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?><?= f_chk('g_vser', 'Veu el filtre de sèrie als llistats (privat)', $f) ?>
   <?= f_txt('g_cco', 'C.C', $f, 50, 40) ?>
   <p class="mut"><?= h(t('Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.')) ?></p>
 </div><div>
