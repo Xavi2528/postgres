@@ -124,6 +124,8 @@ return [
     'Llistat Costos' => 'Listado Costes', 'Resum Costos' => 'Resumen Costes', 'per client' => 'por cliente', 'Can.' => 'Can.', 'Dev.' => 'Dev.', '% Ind.' => '% Ind.', 'Imp.Dev' => 'Imp.Dev',
     'C.Neta' => 'C.Neta', 'Imp.T.' => 'Imp.T.', 'T.coste' => 'T.coste', 'Ben.' => 'Ben.', 'Una línia per client (o per grup d\'article si es marca).' => 'Una línea por cliente (o por grupo de artículo si se marca).',
     'Per article; si poses un rang de clients, per client i article.' => 'Por artículo; si pones un rango de clientes, por cliente y artículo.',
+    'Llistat Factures' => 'Listado Facturas', 'Llistat Cobrament' => 'Listado Cobros', 'Cobrat' => 'Cobrado', 'Pendents' => 'Pendientes', 'Pendent' => 'Pendiente',
+    'Cli.' => 'Cli.', 'Rep.' => 'Rep.', 'Saldo' => 'Saldo', 'Repartidor' => 'Repartidor',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

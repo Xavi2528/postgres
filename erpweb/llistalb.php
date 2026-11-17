@@ -4,10 +4,12 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
 $avui = date('Y-m-d'); $ini = date('Y-m-01');
-head('Llistat Albarans');
-finestra('Llistat Albarans', 'llistat', llistat_botons());
+$fac = ($_GET['doc'] ?? '') === 'fac'; $titol = $fac ? 'Llistat Factures' : 'Llistat Albarans';   // Llistat Factures = el mateix sobre les factures (com FACWIN)
+head($titol);
+finestra($titol, 'llistat', llistat_botons());
 ?>
 <form id="fitxa" class="fitxa llistalb" onsubmit="return false" data-llistat="llistalb_imp.php">
+<input type="hidden" name="doc" value="<?= $fac ? 'fac' : 'alb' ?>">
 <div class="rs">
  <div class="col">
   <fieldset class="caixeta fila"><label class="k"><input type="checkbox" name="totes" value="1" checked> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label>
