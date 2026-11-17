@@ -53,7 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $ac = preg_replace('/[^01]/', '', (string)($_POST['g_ac'] ?? ''));
             if ($ac !== '') ex('UPDATE trabajo SET g_ac = ? WHERE g_cod = ?', [substr($ac, 0, 254), $cod]);
             // contrasenyes: només si se n'escriu una de nova
-            foreach (['g_pw', 'g_pw1'] as $c) { $v = (string)($_POST[$c] ?? ''); if ($v !== '') ex("UPDATE trabajo SET `$c` = ? WHERE g_cod = ?", [mb_substr($v, 0, 50), $cod]); }
+            foreach (['g_pw', 'g_pw1'] as $c) { $v = (string)($_POST[$c] ?? ''); if ($v !== '' && !$priv && !empty(q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [$cod])['g_vser'])) throw new RuntimeException('No pots canviar la clau d\'aquest treballador.'); if ($v !== '') ex("UPDATE trabajo SET `$c` = ? WHERE g_cod = ?", [mb_substr($v, 0, 50), $cod]); }
             db()->commit();
             $msg = 'Treballador desat.';
         }
@@ -133,7 +133,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_sel('g_ser', 'Sèrie', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?>
   <?= f_txt('g_mail', 'E-Mail', $f, 50, 40) ?><div class="fila"><?= f_txt('g_smtp', 'SMTP', $f, 50, 30) ?><?= f_num('g_port', 'Port', $f, 6) ?></div>
   <?= f_txt('g_cta', 'Compta', $f, 50, 40) ?>
-  <label class="c"><span><?= h(t('Password')) ?></span><input type="password" name="g_pw" value="" placeholder="<?= !empty($f['g_pw']) ? '••••••••' : '' ?>" autocomplete="new-password" style="width:18ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label>
+  <label class="c"><span><?= h(t('Password')) ?></span><input type="<?= veu_serie() ? 'text' : 'password' ?>" name="g_pw" value="<?= veu_serie() ? h((string)($f['g_pw'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw']) ? '••••••••' : '' ?>" autocomplete="new-password" style="width:18ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label>
   <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?><?php if (veu_serie()) echo f_chk('g_vser', 'Veu el filtre de sèrie als llistats (privat)', $f); ?>
   <?= f_txt('g_cco', 'C.C', $f, 50, 40) ?>
   <p class="mut"><?= h(t('Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.')) ?></p>
@@ -148,7 +148,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 
 <section id="te" class="pest" role="tabpanel" hidden><div class="dues"><div>
   <?= f_txt('g_mail1', 'E-Mail', $f, 50, 40) ?><?= f_txt('g_smtp1', 'SMTP', $f, 50, 30) ?><?= f_txt('g_pop', 'POP', $f, 50, 30) ?><?= f_txt('g_cta1', 'Compta', $f, 50, 40) ?>
-  <label class="c"><span><?= h(t('Password')) ?></span><input type="password" name="g_pw1" value="" placeholder="<?= !empty($f['g_pw1']) ? '••••••••' : '' ?>" autocomplete="new-password" style="width:18ch"></label>
+  <label class="c"><span><?= h(t('Password')) ?></span><input type="<?= veu_serie() ? 'text' : 'password' ?>" name="g_pw1" value="<?= veu_serie() ? h((string)($f['g_pw1'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw1']) ? '••••••••' : '' ?>" autocomplete="new-password" style="width:18ch"></label>
   <?= f_chk('g_au1', 'Servidor amb Autentificació', $f) ?><?= f_num('g_ten', 'Tienda', $f, 5) ?>
   <?= f_txt('g_cc1', 'C.C', $f, 50, 40) ?><?= f_txt('g_tmail', 'E-mail Encàrrecs', $f, 80, 40) ?>
 </div></div></section>
