@@ -9,6 +9,7 @@
     if (document.body.classList.contains('entrar') || document.body.classList.contains('marc')) { top.location.href = location.href; return; }
     document.body.classList.add('dins');   // navegador sense Sec-Fetch-Dest: amaga la capçalera repetida
   }
+  if (document.body.classList.contains('entrar')) { try { sessionStorage.removeItem('nofs'); } catch (e) {} }   // en entrar, torna la pantalla completa
   var fr = document.getElementById('pantalla');
   function docPantalla() { try { return fr && fr.contentDocument; } catch (e) { return null; } }
 
@@ -57,6 +58,23 @@
   document.addEventListener('click', function (ev) { if (!ev.target.closest('.menu')) cerrarMenus(); });
   window.addEventListener('blur', function () { cerrarMenus(); });   // clic dins de la pantalla: es tanca el menú
 
+  // ---- Pantalla completa automàtica: el navegador només la deixa posar després d'un clic o una tecla, així que es posa
+  //      amb la primera acció a l'Oficina. Si l'usuari en surt (Esc), no es torna a posar fins que torni a entrar.
+  function nofs() { try { return sessionStorage.getItem('nofs') === '1'; } catch (e) { return false; } }
+  function posarPC() {
+    var de = document.documentElement;
+    if (!fr || document.fullscreenElement || !de.requestFullscreen || nofs()) return;
+    de.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
+  }
+  if (fr) {
+    document.addEventListener('pointerdown', posarPC, true); document.addEventListener('keydown', posarPC, true);
+    var eraPC = false;
+    document.addEventListener('fullscreenchange', function () {
+      if (document.fullscreenElement) eraPC = true;
+      else if (eraPC) { eraPC = false; try { sessionStorage.setItem('nofs', '1'); } catch (e) {} }
+    });
+  }
+
   // ---- Marc: en carregar cada pantalla, adreça (per poder actualitzar), títol, opció marcada i focus a la pantalla ----
   if (fr) {
     fr.addEventListener('load', function () {
@@ -69,6 +87,7 @@
       document.querySelectorAll('.drop a.op').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href').split('?')[0] === pag); });
       cerrarMenus();
       d.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cerrarMenus(); });
+      d.addEventListener('pointerdown', posarPC, true); d.addEventListener('keydown', posarPC, true);   // clic dins de la pantalla
       try { fr.contentWindow.focus(); var af = d.querySelector('[autofocus]'); if (af) af.focus(); } catch (e) {}
     });
   }
