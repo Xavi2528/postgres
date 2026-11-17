@@ -74,9 +74,8 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->getMessage()); }
     $nomEmp = empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual();
     $tg = $target ? ' target="' . h($target) . '"' : '';
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span>'
-       . '<button type="button" id="pcompleta" class="ptc" title="Pantalla completa (també F11)">Pantalla completa</button>'
-       . '<a href="../" target="_top" title="Tornar a la portada">Portada</a><a href="salir.php" target="_top">Sortir</a></header>';
+    // Com la barra de títol de FACWIN: només l'empresa i l'any (per sortir: Empresa > Sortir; pantalla completa: F11)
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b></header>';
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h($nom) . '</button><div class="drop" role="menu">';
