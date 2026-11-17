@@ -117,7 +117,8 @@ function finestra_cerca(string $titol, string $api, string $url, string $placeho
 function en_marc(): bool { return ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '') === 'iframe'; }
 
 function html_inici(string $titulo, string $classe = ''): void {
-    echo '<!doctype html><html lang="' . idioma() . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
+    // translate="no" + notranslate: que Edge/Chrome no ofereixin traduir la pàgina (l'idioma el posa la fitxa de l'Empresa)
+    echo '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">';
     echo '<title>' . h(t($titulo)) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . '</head><body' . ($classe ? ' class="' . $classe . '"' : '') . '>';
 }
 /** Título (empresa - año), menús, barra de iconos y ejercicio. $target: dónde se abren las opciones ('pantalla' en el marco). */

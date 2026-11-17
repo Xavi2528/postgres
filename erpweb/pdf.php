@@ -39,7 +39,7 @@ if ($fitxer) {
     header('Content-Length: ' . filesize($fitxer));
     readfile($fitxer); exit;
 }
-?><!doctype html><html lang="<?= idioma() ?>"><head><meta charset="utf-8"><title>PDF</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></head>
+?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>PDF</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></head>
 <body class="visorbuit"><div class="benvinguda">
 <?php if ($err): ?><p class="err"><?= h($err) ?></p>
 <?php else: ?>
