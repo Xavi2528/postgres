@@ -115,7 +115,7 @@
         var li = document.createElement('li'), a = document.createElement('a');
         a.href = cerca.dataset.url + encodeURIComponent(f.c);
         a.textContent = f.c + ' · ' + (f.r || f.n || '');
-        var s = document.createElement('small'); s.textContent = [f.n && f.n !== f.r ? f.n : '', f.p || '', f.t || '', f.b || ''].filter(Boolean).join(' · ');
+        var s = document.createElement('small'); s.textContent = [f.n && f.n !== f.r ? f.n : '', f.p || '', f.t || '', f.b && String(f.b) !== String(f.c) ? f.b : ''].filter(Boolean).join(' · ');
         if (s.textContent) a.appendChild(s);
         li.appendChild(a); res.appendChild(li);
       });
