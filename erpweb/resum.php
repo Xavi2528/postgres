@@ -46,8 +46,8 @@ finestra('Resum Vendes', 'llistat', [['imprimir', 'Imprimir', 'id:bimp'], ['pant
 <script>
 (function () {
   var f = document.getElementById('fitxa');
-  function obre() {
-    var url = 'resum_imp.php?' + new URLSearchParams(new FormData(f)).toString();
+  function obre(ev) {
+    var url = 'resum_imp.php?' + new URLSearchParams(new FormData(f)).toString() + (ev && ev.currentTarget && ev.currentTarget.id === 'bimp' ? '&imprimir=1' : '');
     var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = url; a.dataset.titol = document.title; document.body.appendChild(a); a.click(); a.remove();
   }
   ['bimp', 'bpant'].forEach(function (id) { var b = document.getElementById(id); if (b) b.addEventListener('click', obre); });

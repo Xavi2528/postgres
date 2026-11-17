@@ -315,5 +315,6 @@ function qr2_pagina(array $r, string $titol): string {
     $h = '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>' . h($titol) . '</title><style>' . $css . '</style></head><body>'
        . '<div class="eines"><button type="button" onclick="window.print()">' . h(t('Imprimir')) . '</button></div>';
     foreach ($r['pagines'] as $p) $h .= '<div class="pag">' . $p . '</div>';
+    if (!empty($_GET['imprimir'])) $h .= '<script>window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });</script>';   // botó Impressora: obre la impressió directament
     return $h . '</body></html>';
 }
