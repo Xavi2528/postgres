@@ -29,6 +29,8 @@ const MENUS = [
     'Botigues TPV' => [['Botigues Tresoreria', null], ['Botigues Desquadrament', null]],
     'Utilitats' => [],
     'Formulació' => [],
+    'Ventana' => [],
+    '?' => [],
 ];
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
@@ -93,14 +95,14 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
         echo $pg ? '<a class="bt" href="' . h($pg) . '"' . $tg . '>' . $in . '</a>' : '<span class="bt off" title="Encara no està fet">' . $in . '</span>';
     }
     echo '<form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
-       . '<input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>Exercici<select name="cambiar_any" onchange="this.form.submit()">';
+       . '<input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>Ejercicio<select name="cambiar_any" onchange="this.form.submit()">';
     $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}
     if (!in_array(any_actual(), $anys, true)) array_unshift($anys, any_actual());
     foreach ($anys as $a) echo '<option' . ($a === any_actual() ? ' selected' : '') . '>' . $a . '</option>';
     echo '</select></label></form></div>';
 }
 function peu(): void {
-    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('H:i') . '</span><span>Usuari ' . h($_SESSION['usuari'] ?? '') . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
+    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span><span>Usuari ' . h($_SESSION['usuari'] ?? '') . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
 }
 /** El marco (index.php) con la pantalla $p dentro. */
 function marc(string $p): void {

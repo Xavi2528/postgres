@@ -132,5 +132,5 @@
 
   // ---- Reloj de la barra de estado ----
   var hora = document.getElementById('hora');
-  if (hora) setInterval(function () { var d = new Date(); hora.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }, 15000);
+  if (hora) setInterval(function () { var d = new Date(); hora.textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'); }, 1000);
 })();
