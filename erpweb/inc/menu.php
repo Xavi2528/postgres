@@ -23,7 +23,7 @@ const MENUS = [
     'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat Factures IRPF', null],
                         ['Gestió Cobrament-Pagament', 'cobpag.php'], ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',
                         ['Pla General Comptable', 'subcomptes.php'], ['Llistat Subcomptes', 'subcomptes.php'], '-',
-                        ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', null], ['Llistats Llibre Diari', null],
+                        ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Llistats Llibre Diari', null],
                         ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',
                         ['Utilitats d\'Apunts', null], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
     'Botigues TPV' => [['Botigues Tresoreria', null], ['Botigues Desquadrament', null]],
