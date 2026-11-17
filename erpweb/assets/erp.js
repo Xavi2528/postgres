@@ -158,10 +158,68 @@
   var dcerca = document.getElementById('dcerca'), bcerca = document.getElementById('bcerca');
   function obrirCerca() { if (!dcerca || dcerca.open) return; dcerca.showModal(); if (cerca) { cerca.focus(); cerca.select(); } }
   if (bcerca) bcerca.addEventListener('click', obrirCerca);
-  if (dcerca) {
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'F2') { ev.preventDefault(); obrirCerca(); } });
-    dcerca.addEventListener('click', function (ev) { if (ev.target === dcerca) dcerca.close(); });   // clic fora: tanca
+  if (dcerca) dcerca.addEventListener('click', function (ev) { if (ev.target === dcerca) dcerca.close(); });   // clic fora: tanca
+
+  // ---- F2 dins d'un camp amb data-cerca (client, article...): obre la cerca d'AQUELL camp i, en triar, hi posa el codi (com FACWIN).
+  //      F2 fora d'aquests camps: la cerca de la pantalla (lupa).
+  var dcamp = null, campDesti = null;
+  function cercaCamp(input) {
+    var tipus = input.dataset.cerca;
+    if (!dcamp) {
+      dcamp = document.createElement('dialog'); dcamp.className = 'dcerca'; dcamp.id = 'dcamp';
+      dcamp.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div>'
+        + '<div class="dcos"><input type="search" autocomplete="off"><ul class="resultats" role="listbox"></ul></div>';
+      document.body.appendChild(dcamp);
+      var inp = dcamp.querySelector('input'), ul = dcamp.querySelector('ul'), temp = null, sel = -1, ultim = null;
+      function triar(c) {
+        dcamp.close();
+        if (!campDesti) return;
+        campDesti.value = c;
+        campDesti.dispatchEvent(new Event('input', { bubbles: true }));
+        campDesti.dispatchEvent(new Event('change', { bubbles: true }));
+        campDesti.focus();
+      }
+      function pintar(files) {
+        ul.innerHTML = ''; sel = -1;
+        files.forEach(function (f) {
+          var li = document.createElement('li'), a = document.createElement('a'); a.href = '#'; a.dataset.c = f.c;
+          a.textContent = f.c + ' · ' + (f.r || f.n || '');
+          var s = document.createElement('small'); s.textContent = [f.n && f.n !== f.r ? f.n : '', f.p || '', f.t || '', f.b && String(f.b) !== String(f.c) ? f.b : ''].filter(Boolean).join(' · ');
+          if (s.textContent) a.appendChild(s);
+          li.appendChild(a); ul.appendChild(li);
+        });
+        if (!files.length) { var li = document.createElement('li'); li.className = 'mut'; li.textContent = '—'; ul.appendChild(li); }
+      }
+      function cercar() {
+        var q = inp.value.trim(), k = dcamp.dataset.tipus + '|' + q; if (k === ultim) return; ultim = k;
+        fetch('api.php?f=' + encodeURIComponent(dcamp.dataset.tipus) + '&q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+          .then(function (r) { return r.json(); }).then(function (d) { if (q === inp.value.trim()) pintar(d.files || []); }).catch(function () {});
+      }
+      inp.addEventListener('input', function () { clearTimeout(temp); temp = setTimeout(cercar, 180); });
+      inp.addEventListener('keydown', function (ev) {
+        var ll = ul.querySelectorAll('a'); if (!ll.length) return;
+        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+          ev.preventDefault(); if (sel >= 0) ll[sel].classList.remove('sel');
+          sel = (sel + (ev.key === 'ArrowDown' ? 1 : -1) + ll.length) % ll.length; ll[sel].classList.add('sel'); ll[sel].scrollIntoView({ block: 'nearest' });
+        } else if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); triar(ll[sel >= 0 ? sel : 0].dataset.c); }
+      });
+      ul.addEventListener('click', function (ev) { var a = ev.target.closest('a'); if (a) { ev.preventDefault(); triar(a.dataset.c); } });
+      dcamp.addEventListener('click', function (ev) { if (ev.target === dcamp) dcamp.close(); });
+      dcamp.addEventListener('close', function () { if (campDesti && document.activeElement !== campDesti) campDesti.focus(); });
+      dcamp._cercar = function () { ultim = null; cercar(); };
+    }
+    campDesti = input;
+    dcamp.dataset.tipus = tipus;
+    dcamp.querySelector('b').textContent = input.dataset.cercaTitol || (document.documentElement.lang === 'es' ? 'Buscar' : 'Cercar');
+    var i = dcamp.querySelector('input'); i.value = '';
+    dcamp.showModal(); i.focus(); dcamp._cercar();
   }
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'F2') return;
+    var a = document.activeElement;
+    if (a && a.dataset && a.dataset.cerca && !a.readOnly && !a.disabled) { ev.preventDefault(); cercaCamp(a); return; }
+    if (dcerca) { ev.preventDefault(); obrirCerca(); }
+  });
 
   // ---- Pantalla completa (botón de la barra de título). Instalada como aplicación ya no hace falta y el botón se esconde ----
   var pc = document.getElementById('pcompleta');

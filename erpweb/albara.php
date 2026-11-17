@@ -153,7 +153,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
     <?= $seg ? '<a class="fl" href="albara.php?k=' . rawurlencode($seg['k']) . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 22) . '</a>' : '<span class="fl off">' . icona_f('seg', 22) . '</span>' ?>
   </div>
   <div class="fila">
-    <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required></label>
+    <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required></label>
     <label class="c off" title="<?= h(t('Encara no està fet')) ?>"><span><?= h(t('Copiar de Plantilla')) ?></span><select disabled style="width:14ch"><option></option></select></label>
     <?= f_sel('alb_via', 'Viatge', $cab, array_combine(range(1, 9), range(1, 9))) ?>
     <?= f_num('alb_dto', 'Dte', $cab, 6) ?>
@@ -167,7 +167,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
  ?></div>
 </div>
 
-<div class="rej linies"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
+<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
   <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th>
   <th class="n"><?= h(t('Prod')) ?></th><th class="n"><?= h(t('Alm')) ?></th><th class="n"><?= h(t('Fab')) ?></th><th class="n"><?= h(t('T.Art')) ?></th><th><?= h(t('Lote')) ?></th><th></th></tr></thead><tbody>
 <?php
@@ -175,7 +175,7 @@ $fila = function (int $i, array $l) use ($bloquejat): string {
     $ro = $bloquejat ? ' readonly' : '';
     $v = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
     $p = 'l[' . $i . ']';
-    return '<tr><td><input name="' . $p . '[art]" class="n art" value="' . h($l['lin_art'] ?? '') . '" style="width:7ch"' . $ro . '></td>'
+    return '<tr><td><input name="' . $p . '[art]" class="n art" data-cerca="articles" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '" value="' . h($l['lin_art'] ?? '') . '" style="width:7ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:30ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[can]" class="n can" value="' . h($v($l['lin_can'] ?? '', 3)) . '" style="width:8ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[dev]" class="n dev" value="' . h($v($l['lin_dev'] ?? '', 3)) . '" style="width:7ch"' . $ro . '></td>'
