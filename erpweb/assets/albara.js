@@ -147,6 +147,7 @@
     ls.forEach(function (l) {
       afegeixFila(); var tr = tbody.lastElementChild;
       fixa(tr, 'art', l.art); fixa(tr, 'des', l.des); fixa(tr, 'can', l.can == null ? '' : fix(num(l.can), 3)); fixa(tr, 'pre', fix(num(l.pre), 2));
+      if (l.noart) { tr.classList.add('noexist'); tr.title = form.dataset.msgNoart || ''; }
       fixa(tr, 'iva', l.iva == null ? '' : +l.iva); fixa(tr, 'dto', num(l.dto) ? fix(num(l.dto), 2) : ''); fixa(tr, 'artp', l.artp); fixa(tr, 'alm', l.alm); fixa(tr, 'cfab', l.cfab); fixa(tr, 'mod', l.mod);
       recalcula(tr);
     });
@@ -210,6 +211,7 @@
         pregunta(d.error, true).then(function () { inp.value = ''; tr.querySelector('.des').value = ''; recalcula(tr); inp.focus(); });
         return;
       }
+      tr.classList.remove('noexist'); tr.title = '';
       tr.querySelector('.des').value = d.des; tr.querySelector('.pre').value = fix(d.pre, 2); tr.querySelector('.iva').value = d.iva;
       if (!tr.querySelector('.dto').value) tr.querySelector('.dto').value = fix(d.dto, 2);
       recalcula(tr);

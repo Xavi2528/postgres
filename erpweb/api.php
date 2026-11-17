@@ -36,6 +36,7 @@ try {
                 if (!(int)$l['art']) continue;
                 $a = alb_preu_article((int)$l['art'], $cli);
                 if ($a) { $l['pre'] = $a['pre']; $l['iva'] = $a['iva']; $l['dto'] = $a['dto']; $l['des'] = $l['des'] ?: $a['des']; }
+                else $l['noart'] = 1;                                       // l'article ja no existeix: la línia surt en vermell
             }
             unset($l);
             json_out(['ok' => 1, 'linies' => $r]);

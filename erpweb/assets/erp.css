@@ -206,6 +206,8 @@ body.visorbuit{display:block;padding:20px;background:#f4f6fb}
 .albcap .col{display:flex;flex-direction:column;gap:3px}
 .albcap .fila{gap:3px 14px}
 .albcap label.c.off{opacity:.45}
+.rej.linies tr.noexist td,.rej.linies tr.noexist input{background:#ffd6d6;color:#b00000}
+.rej.linies tr.noexist td.imp{color:#b00000}
 .bcopia{display:inline-flex;align-items:center;gap:4px;background:#e8eefb;color:#1d5bb8;border:1px solid #9fb3d6;padding:2px 10px;font-size:13px;border-radius:4px}
 .bcopia:hover{background:#d6e2f8}
 .albcap .fl{display:inline-flex;border-radius:4px}.albcap .fl:hover{background:#e8eefb}.albcap .fl.off{opacity:.25}

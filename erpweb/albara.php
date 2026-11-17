@@ -141,7 +141,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-suma="<?= h(t('Suma de línies (abans de desar):')) ?>"
   data-k="<?= h($k) ?>" data-msg-copia-cli="<?= h(t('Primer posa el client.')) ?>" data-msg-copia-titol="<?= h(t('Copiar d\'un albarà del client')) ?>"
-  data-msg-copia="<?= h(t('Afegir les línies de l\'albarà %s?')) ?>" data-msg-copia-cap="<?= h(t('Aquest client no té cap altre albarà aquest exercici.')) ?>">
+  data-msg-copia="<?= h(t('Afegir les línies de l\'albarà %s?')) ?>" data-msg-copia-cap="<?= h(t('Aquest client no té cap altre albarà aquest exercici.')) ?>" data-msg-noart="<?= h(t('Aquest article no existeix.')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <input type="hidden" name="alb_num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
 <div class="albcap">
@@ -175,11 +175,19 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th>
   <th class="n"><?= h(t('Prod')) ?></th><th class="n"><?= h(t('Alm')) ?></th><th class="n"><?= h(t('Fab')) ?></th><th class="n"><?= h(t('T.Art')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
 <?php
-$fila = function (int $i, array $l) use ($bloquejat): string {
+// Articles de les línies que ja no existeixen: la línia surt en vermell
+$artsNo = [];
+$codis = array_values(array_unique(array_filter(array_map(fn($l) => (int)$l['lin_art'], $lin))));
+if ($codis) {
+    $hi = array_map('intval', array_column(q('SELECT art_cod FROM articles WHERE art_cod IN (' . implode(',', array_fill(0, count($codis), '?')) . ')', $codis), 'art_cod'));
+    $artsNo = array_flip(array_diff($codis, $hi));
+}
+$fila = function (int $i, array $l) use ($bloquejat, $artsNo): string {
     $ro = $bloquejat ? ' readonly' : '';
     $v = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
     $p = 'l[' . $i . ']';
-    return '<tr><td><input name="' . $p . '[art]" class="n art" data-cerca="articles" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '" value="' . h($l['lin_art'] ?? '') . '" style="width:7ch"' . $ro . '></td>'
+    $no = isset($artsNo[(int)($l['lin_art'] ?? 0)]);
+    return '<tr' . ($no ? ' class="noexist" title="' . h(t('Aquest article no existeix.')) . '"' : '') . '><td><input name="' . $p . '[art]" class="n art" data-cerca="articles" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '" value="' . h($l['lin_art'] ?? '') . '" style="width:7ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:30ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[can]" class="n can" value="' . h($v($l['lin_can'] ?? '', 3)) . '" style="width:8ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[dev]" class="n dev" value="' . h($v($l['lin_dev'] ?? '', 3)) . '" style="width:7ch"' . $ro . '></td>'
