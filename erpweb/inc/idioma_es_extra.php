@@ -227,6 +227,11 @@ return [
     'Desar el document? És correcte?' => '¿Grabar el documento? ¿Es correcto?', 'Referència (document del proveïdor):' => 'Referencia (documento del proveedor):', 'Comanda desada' => 'Pedido grabado', 'Albarà desat' => 'Albarán grabado',
     'COPIAR' => 'COPIAR', 'NOU' => 'NUEVO', 'Núm.' => 'Núm.', 'Art.' => 'Art.',
     'Tria un proveïdor (grup)' => 'Elige un proveedor (grupo)', 'Aquestes línies són d\'un altre proveïdor. Es comença un document nou: és correcte?' => 'Estas líneas son de otro proveedor. Se empieza un documento nuevo: ¿es correcto?',
+    'TOTES' => 'TODAS', 'BUSCAR' => 'BUSCAR', 'CLIENTS' => 'CLIENTES', 'TOTS' => 'TODOS', 'IMPRIMIR' => 'IMPRIMIR', 'MODIFICAR' => 'MODIFICAR', 'DATA' => 'FECHA', 'ALB.' => 'ALB.', 'CLIENT' => 'CLIENTE', 'VIATGE' => 'VIAJE',
+    'ETIQUETA REPARTIMENT' => 'ETIQUETA REPARTO', 'ETIQUETA Venda Traçabilitat' => 'ETIQUETA Venta Trazabilidad', 'DESCRIPCIÓ' => 'DESCRIPCIÓN', 'QUAN.' => 'CANT.', 'DEV.' => 'DEV.', 'LOTE' => 'LOTE', 'DESAR' => 'GRABAR',
+    'Desar l\'albarà?' => '¿Grabar el albarán?', 'Esborrar l\'albarà %s? És correcte?' => '¿Borrar el albarán %s? ¿Es correcto?', 'Sortir sense desar? Es perdran els canvis.' => '¿Salir sin grabar? Se perderán los cambios.',
+    'Copiar les línies de l\'últim albarà d\'aquest client?' => '¿Copiar las líneas del último albarán de este cliente?', 'Albarà esborrat' => 'Albarán borrado',
+    'Aquest albarà ja està facturat: no es pot esborrar.' => 'Este albarán ya está facturado: no se puede borrar.', 'Aquest albarà ja està facturat: no es pot modificar.' => 'Este albarán ya está facturado: no se puede modificar.',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

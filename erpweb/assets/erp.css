@@ -398,4 +398,15 @@ dialog.dcli{width:min(640px,95vw);border:1px solid #888;border-radius:10px;paddi
 .obpos .bt:active{background:#ffe6b0}.obpos .bt.on{background:linear-gradient(#f3d98a,#e6c15c);border-color:#b08a22}.obpos .bt.flat{background:transparent;border-color:transparent;cursor:default}
 .obpos .bt .t{font-size:13px;line-height:1.12;text-align:center;text-transform:uppercase;max-width:100%}.obpos .bt .t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .obpos .groups .bt .t{font-size:14px;font-weight:600}
-.obpos .bottom{display:grid;grid-template-columns:repeat(6,1fr);border:2px solid #e2b04a;background:#fff;height:70px}.obpos .bottom .fx{border-width:0 1px 0 0}
+.obpos .bottom{display:grid;grid-template-columns:repeat(6,1fr);border:2px solid #e2b04a;background:#fff;height:70px}.obpos .bottom .fx{border-width:0 1px 0 0}/* Albarà Venda obrador: 1) llista · 2) tria del client · 3) entrada */
+.obvenda>.obclients{display:none}.obvenda.triacli{display:flex;flex-direction:column}.obvenda.triacli>.obclients{display:flex}.obvenda.triacli>.L,.obvenda.triacli>.R,.obvenda.triacli>.obinici{display:none}
+.obvenda .obinici{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px}
+.obbar{display:flex;gap:4px}.obbar .fx{flex:1;min-height:62px}.obbar .fx.verd{color:#1b5e20}.obbar label.fx select{font-size:16px}
+.obllista.grans{flex:1;min-height:120px}.obllista.grans td{font:700 19px system-ui;padding:6px}.obllista.grans th{font-size:16px}
+.obclients{flex:1;gap:10px;background:#fde9b8;padding:10px}.obclgrid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:80px;gap:0;align-content:start;overflow:auto}
+.obclgrid .bt{color:#1030c0;font:600 16px system-ui;text-transform:uppercase;border:1px solid #aaa;background:#f0f0f0;cursor:pointer}
+.obcllat{width:150px;display:flex;flex-direction:column;gap:8px}.obcllat input{font-size:16px;padding:8px}.obcllat .fx{min-height:80px}
+.obcapv{display:flex;gap:10px;align-items:center;font:600 15px system-ui}.obcapv input,.obcapv select{font-size:18px}
+.obclinom{color:#1030c0;font-size:20px}
+.obpos .bt img{max-height:52px;max-width:88%;object-fit:contain}
+.obpos .bottom.b5{grid-template-columns:repeat(5,1fr)}
