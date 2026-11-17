@@ -59,6 +59,56 @@ function icono(string $n, int $px = 30): string {
     return '<svg viewBox="0 0 24 24" width="' . $px . '" height="' . $px . '" aria-hidden="true" class="ico">' . (ICONOS[$n] ?? '') . '</svg>';
 }
 
+// ---- Ventana interior de cada pantalla (como las fichas de FACWIN): barra de título, barra de iconos y contenido ----
+// Iconos de color de la barra de cada ventana (como FACWIN)
+const ICONES_F = [
+    'pdf' => '<path d="M6 2h9l5 5v15H6z" fill="#fff" stroke="#888"/><rect x="2" y="12" width="14" height="7" rx="1" fill="#d32f2f"/><text x="9" y="17.7" font-size="5.6" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text>',
+    'obrir' => '<path d="M2 5h7l2 2h11v13H2z" fill="#7fb2e5" stroke="#2e6da4"/><path d="M2 10h20" stroke="#2e6da4"/>',
+    'refrescar' => '<path d="M19.5 13A7.5 7.5 0 1 1 16 6.2" fill="none" stroke="#1e66c8" stroke-width="2.8" stroke-linecap="round"/><path d="M17 1.5v5.5h-5.5" fill="none" stroke="#1e66c8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    'llistat' => '<path d="M4 4h16M4 8h16M4 12h16M4 16h16M4 20h16" stroke="#3b5998" stroke-width="2"/>',
+    'nou' => '<path d="M5 2h10l4 4v16H5z" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/><path d="M12 9v8M8 13h8" stroke="#2e7d32" stroke-width="2.6" stroke-linecap="round"/>',
+    'esborrar' => '<path d="M5 5l14 14M19 5L5 19" stroke="#d32f2f" stroke-width="3.6" stroke-linecap="round"/>',
+    'desar' => '<path d="M3 13l6 6L21 6" fill="none" stroke="#43a047" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    'cercar' => '<circle cx="10" cy="10" r="6.5" fill="#d6ecff" stroke="#1e66c8" stroke-width="2"/><path d="M15 15l6 6" stroke="#a0522d" stroke-width="3.6" stroke-linecap="round"/>',
+    'sortir' => '<path d="M4 2h10v20H4z" fill="#9e9e9e" stroke="#555"/><path d="M22.5 12h-9M17 8l-4 4 4 4" fill="none" stroke="#d32f2f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    'ant' => '<path d="M15.5 3.5L7 12l8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    'seg' => '<path d="M8.5 3.5L17 12l-8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
+];
+function icona_f(string $n, int $px = 30): string {
+    $c = ICONES_F[$n] ?? (isset(ICONOS[$n]) ? '<g fill="none" stroke="#8a5a1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' . ICONOS[$n] . '</g>' : '');
+    return '<svg viewBox="0 0 24 24" width="' . $px . '" height="' . $px . '" aria-hidden="true">' . $c . '</svg>';
+}
+/**
+ * Obre una finestra: títol + barra d'icones. Cada botó: [icona, text, acció] on acció és
+ *   'href:pagina.php' (enllaç), 'submit:nom' (desa el formulari #fitxa), 'id:element' (botó amb id per a JS) o null (encara no fet, en gris).
+ */
+function finestra(string $titol, string $icona, array $botons, string $avis = ''): void {
+    echo '<section class="finestra" aria-label="' . h(t($titol)) . '"><div class="ftitol">' . icona_f($icona, 18) . '<b>' . h(t($titol)) . '</b><span class="sp"></span>'
+       . '<a class="ftancar" href="inici.php" title="' . h(t('Tancar')) . '" aria-label="' . h(t('Tancar')) . '"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></div>';
+    echo '<div class="feines" role="toolbar">';
+    foreach ($botons as $b) {
+        if ($b === '|') { echo '<span class="fsep"></span>'; continue; }
+        [$ic, $tx, $acc] = $b + [2 => null];
+        $tt = h(t($tx)); $in = icona_f($ic) . '<span class="vh">' . $tt . '</span>';
+        if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t('Encara no està fet')) . '">' . $in . '</span>'; continue; }
+        [$tipus, $v] = explode(':', $acc, 2);
+        if ($tipus === 'href') echo '<a class="fb" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';
+        elseif ($tipus === 'submit') echo '<button class="fb" form="fitxa" name="' . h($v) . '" value="1" title="' . $tt . '">' . $in . '</button>';
+        else echo '<button type="button" class="fb" id="' . h($v) . '" title="' . $tt . '">' . $in . '</button>';
+    }
+    echo '</div>';
+    if ($avis !== '') echo '<div class="favis">' . $avis . '</div>';
+    echo '<div class="fcos">';
+}
+function finestra_fi(): void { echo '</div></section>'; }
+/** Finestra de cerca (s'obre amb la lupa o F2): escrivint surt la llista al moment; fletxes i Enter per obrir. */
+function finestra_cerca(string $titol, string $api, string $url, string $placeholder): void {
+    echo '<dialog id="dcerca" class="dcerca" aria-label="' . h(t($titol)) . '"><div class="ftitol"><b>' . h(t($titol)) . '</b><span class="sp"></span>'
+       . '<form method="dialog"><button class="ftancar" aria-label="' . h(t('Tancar')) . '"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div>'
+       . '<div class="dcos"><input type="search" id="cerca" placeholder="' . h(t($placeholder)) . '" autocomplete="off" data-api="' . h($api) . '" data-url="' . h($url) . '" aria-label="' . h(t($titol)) . '">'
+       . '<ul id="resultats" class="resultats" role="listbox"></ul></div></dialog>';
+}
+
 // ---- Marco fijo (como la ventana principal de FACWIN) ----
 // index.php es el marco: título, menús, barra de iconos y barra de estado se cargan UNA vez y cada pantalla se abre
 // dentro (iframe "pantalla"). Así la pantalla completa no se pierde al cambiar de pantalla.

@@ -38,5 +38,12 @@ return [
     'Format Document' => 'Formato Documento', 'Etiqueta Repartiment' => 'Etiqueta Reparto', 'Tarifa Venda' => 'Tarifa Venta', 'CC Botiga' => 'CC Tienda',
     'Cost Article' => 'Coste Artículo', 'Dades TPV' => 'Datos TPV', 'Codi Barres TPV' => 'Código Barras TPV', 'Compost TPV' => 'Compuesto TPV',
     'Alergènics' => 'Alérgenos', 'Inf.Nutricional' => 'Inf.Nutricional', 'Fórmula Base' => 'Fórmula Base', 'G.Obrador' => 'G.Obrador',
+    // Finestres, barra d'icones i cerca
+    'Tancar' => 'Cerrar', 'Llistat PDF' => 'Listado PDF', 'Obrir' => 'Abrir', 'Desfer els canvis' => 'Deshacer los cambios', 'Llistat Articles' => 'Listado Artículos',
+    'Alta Article' => 'Alta Artículo', 'Esborrar' => 'Borrar', 'Desar (Ctrl+S)' => 'Grabar (Ctrl+S)', 'Cercar (F2)' => 'Buscar (F2)', 'Cercar article' => 'Buscar artículo',
+    'Codi, descripció o codi de barres...' => 'Código, descripción o código de barras...', 'Escriu un codi i prem Enter' => 'Escribe un código y pulsa Enter',
+    'Ej. 0.100 = 100 grm' => 'Ej. 0.100 = 100 grm', 'Total existències' => 'Total existencias', 'Següent' => 'Siguiente', 'Article de' => 'Artículo de',
+    'deixa el codi buit per posar el següent lliure' => 'deja el código vacío para poner el siguiente libre', 'Article desat.' => 'Artículo grabado.',
+    'Article donat d\'alta: completa la fitxa i desa.' => 'Artículo dado de alta: completa la ficha y graba.', 'Pes' => 'Peso',
     'No hi ha cap línia.' => 'No hay ninguna línea.', 'Desar' => 'Grabar', 'Cercar' => 'Buscar', 'Cap resultat.' => 'Ningún resultado.',
 ];

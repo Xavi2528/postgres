@@ -25,13 +25,15 @@
     if (ev.key === 'Enter' && !ev.ctrlKey && !ev.altKey && t.form && /^(INPUT|SELECT)$/.test(t.tagName) && t.type !== 'submit' && t.type !== 'button') {
       if (t.closest('form.caixa')) return;                       // en la entrada, Enter entra
       ev.preventDefault();
+      // Camp de codi (com FACWIN): escrius el codi i Enter obre aquesta fitxa
+      if (t.dataset.anar && t.value.trim() !== '' && t.value.trim() !== t.defaultValue.trim()) { location = t.dataset.anar + encodeURIComponent(t.value.trim()); return; }
       var l = enfocables(t.form), i = l.indexOf(t);
       var sig = l.slice(i + 1).find(function (e) { return e.tagName !== 'BUTTON'; }) || l[i + 1];
       if (sig) { sig.focus(); if (sig.select && sig.tagName === 'INPUT' && sig.type !== 'checkbox' && sig.type !== 'radio') sig.select(); }
     }
     // Ctrl+S = Desar
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S')) {
-      var dp = docPantalla(), b = document.querySelector('button[name="desar"]') || (dp && dp.querySelector('button[name="desar"]'));
+      var dp = docPantalla(), b = document.querySelector('button[name="desar"],button[name="alta"]') || (dp && dp.querySelector('button[name="desar"],button[name="alta"]'));
       if (b) { ev.preventDefault(); b.click(); }
     }
     // Esc cierra el menú abierto
@@ -135,6 +137,14 @@
       } else if (ev.key === 'Enter') { ev.preventDefault(); location = ll[sel >= 0 ? sel : 0].href; }
     });
     cercar();
+  }
+  // Finestra de cerca (lupa de la barra o F2), com FACWIN: la cerca no ocupa la pantalla fins que la demanes
+  var dcerca = document.getElementById('dcerca'), bcerca = document.getElementById('bcerca');
+  function obrirCerca() { if (!dcerca || dcerca.open) return; dcerca.showModal(); if (cerca) { cerca.focus(); cerca.select(); } }
+  if (bcerca) bcerca.addEventListener('click', obrirCerca);
+  if (dcerca) {
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'F2') { ev.preventDefault(); obrirCerca(); } });
+    dcerca.addEventListener('click', function (ev) { if (ev.target === dcerca) dcerca.close(); });   // clic fora: tanca
   }
 
   // ---- Pantalla completa (botón de la barra de título). Instalada como aplicación ya no hace falta y el botón se esconde ----

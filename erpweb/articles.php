@@ -66,66 +66,81 @@ $ant = $f ? (q1('SELECT MAX(art_cod) c FROM articles WHERE art_cod < ?', [$cod])
 $seg = $f ? (q1('SELECT MIN(art_cod) c FROM articles WHERE art_cod > ?', [$cod])['c'] ?? null) : null;
 
 head('Articles');
+$avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
+// Barra d'icones com la de FACWIN (les que encara no estan fetes surten en gris)
+finestra('Articles', 'article', [
+    ['pdf', 'Llistat PDF'], ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:articles.php' : 'href:articles.php?c=' . $cod], ['llistat', 'Llistat Articles'],
+    ['proveidors', 'Proveïdors'], ['compra', 'Compra'], ['nou', 'Alta Article', 'href:articles.php?nou=1'],
+    ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+], $avis);
+finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi, descripció o codi de barres...');
 ?>
-<div class="mestre">
-<aside class="cerca">
-  <input type="search" id="cerca" placeholder="Cerca: codi, descripció, codi de barres..." autocomplete="off" data-api="api.php?f=articles" data-url="articles.php?c=" aria-label="Cercar article">
-  <ul id="resultats" class="resultats" role="listbox"></ul>
-</aside>
-
 <?php if ($nou): ?>
-<form method="post" class="fitxa" action="articles.php?nou=1">
+<form method="post" id="fitxa" class="fitxa" action="articles.php?nou=1">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<div class="cap"><h1>Alta Article</h1><?php if ($err) echo '<span class="err" role="alert">' . h($err) . '</span>'; ?><span class="sp"></span><a class="btn sec" href="articles.php">Cancel·lar</a></div>
-<p class="mut">Deixa el codi buit per posar el següent lliure (<?= (int)(q1('SELECT COALESCE(MAX(art_cod),0)+1 m FROM articles')['m'] ?? 1) ?>).</p>
-<div class="dades">
-  <label class="c"><span>Codi</span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" autofocus></label>
-  <label class="c"><span>Descripció</span><input name="art_des" maxlength="27" required></label>
-</div>
-<p><button name="alta" value="1">Donar d'alta</button></p>
+<p class="mut"><?= h(t('Alta Article')) ?>: <?= h(t('deixa el codi buit per posar el següent lliure')) ?> (<?= (int)(q1('SELECT COALESCE(MAX(art_cod),0)+1 m FROM articles')['m'] ?? 1) ?>).</p>
+<div class="acap"><div>
+  <label class="c"><span><?= h(t('Codi')) ?></span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" autofocus></label>
+  <label class="c"><span><?= h(t('Descripció')) ?></span><input name="art_des" maxlength="27" required style="width:30ch"></label>
+</div></div>
 </form>
 <?php else: ?>
-<form method="post" class="fitxa" action="articles.php?c=<?= $cod ?>">
+<form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<div class="cap"><h1>Articles</h1>
-<?php if ($msg) echo '<span class="okmsg" role="status">' . h($msg) . '</span>'; if ($err) echo '<span class="err" role="alert">' . h($err) . '</span>'; ?>
-<span class="sp"></span>
-<?= $ant !== null ? '<a class="btn sec" href="articles.php?c=' . (int)$ant . '" title="Anterior">◀</a>' : '' ?><?= $seg !== null ? '<a class="btn sec" href="articles.php?c=' . (int)$seg . '" title="Següent">▶</a>' : '' ?>
-<a class="btn sec" href="articles.php?nou=1">Alta Article</a>
-<?php if ($f): ?><button name="desar" value="1" title="Desar (Ctrl+S)">Desar</button><?php endif; ?></div>
-<?php if ($f):
+<?php
     $ivas = []; try { foreach (q('SELECT g_cod, tpci, g_des FROM tiva ORDER BY g_cod') as $x) $ivas[(string)$x['g_cod']] = rtrim(rtrim(number_format((float)$x['tpci'], 2, '.', ''), '0'), '.') . ' %'; } catch (Throwable $e) {}
     $impresos = f_opciones('gimpres');
 ?>
-<div class="dades d3">
-  <label class="c"><span>Codi</span><input value="<?= h($f['art_cod']) ?>" readonly tabindex="-1" style="width:8ch"></label>
-  <?= f_num('art_codp', 'Equiv. Producció', $f) ?>
-  <fieldset class="radios"><legend>Article de</legend><?= f_chk('art_tip', 'Venda', $f) ?><?= f_chk('art_tipc', 'Compra', $f) ?><?= f_chk('art_tie', 'TPV', $f) ?></fieldset>
-  <?= f_txt('art_des', 'Descripció', $f, 27) ?><?= f_num('art_pesn', 'Pes (0.100 = 100 g)', $f) ?><?= f_sel('art_iva', 'IVA', $f, $ivas) ?>
-  <?= f_sel('art_gru', 'Grup Article', $f, f_opciones('gart')) ?><?= f_txt('art_cta', 'Subcompta Venda', $f, 9, 12) ?><?= f_dat('art_baj', 'Data Baixa', $f) ?>
-  <?= f_sel('art_prod', 'Producció', $f, f_opciones('gprod')) ?><?= f_txt('art_va', 'Devol. Venda', $f, 9, 12) ?><span></span>
-  <?= f_txt('art_bar', 'Codi Barres', $f, 20) ?>
+<div class="acap">
+ <div class="col">
+  <label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? h($f['art_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="articles.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
+<?php if ($f): ?>
+  <?= f_txt('art_des', 'Descripció', $f, 27, 30) ?>
+  <?= f_sel('art_gru', 'Grup Article', $f, f_opciones('gart')) ?>
+  <?= f_sel('art_prod', 'Producció', $f, f_opciones('gprod')) ?>
+  <?= f_txt('art_bar', 'Codi Barres', $f, 20, 28) ?>
+ </div>
+ <div class="col">
+  <?= f_num('art_codp', 'Equiv. Producció', $f, 8) ?>
+  <?= f_num('art_pesn', 'Pes', $f, 8) ?><small class="ajuda"><?= h(t('Ej. 0.100 = 100 grm')) ?></small>
+  <?= f_txt('art_cta', 'Subcompta Venda', $f, 9, 11) ?>
+  <?= f_txt('art_va', 'Devol. Venda', $f, 9, 11) ?>
+ </div>
+ <div class="col">
+  <fieldset class="artde"><legend><?= h(t('Article de')) ?></legend><?= f_chk('art_tip', 'Venda', $f) ?><?= f_chk('art_tipc', 'Compra', $f) ?><?= f_chk('art_tie', 'TPV', $f) ?></fieldset>
+  <?= f_sel('art_iva', 'IVA', $f, $ivas) ?>
+  <?= f_dat('art_baj', 'Data Baixa', $f) ?>
+ </div>
+ <div class="navega">
+  <?= $ant !== null ? '<a href="articles.php?c=' . (int)$ant . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 34) . '</a>' : '<span class="off">' . icona_f('ant', 34) . '</span>' ?>
+  <?= $seg !== null ? '<a href="articles.php?c=' . (int)$seg . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 34) . '</a>' : '<span class="off">' . icona_f('seg', 34) . '</span>' ?>
+ </div>
+<?php else: ?>
+ </div>
+<?php endif; ?>
 </div>
+<?php if ($f): ?>
 
 <?= f_pestanyes(['g' => 'General', 'tv' => 'Tarifa Venda', 'pr' => 'Proveïdor', 'cc' => 'CC Botiga', 'co' => 'Cost Article', 'tp' => 'Dades TPV',
                  'cb' => 'Codi Barres TPV', 'cm' => 'Compost TPV', 'tr' => 'Traçabilitat', 'al' => 'Alergènics', 'nu' => 'Inf.Nutricional']) ?>
 
-<section id="g" class="pest" role="tabpanel"><div class="dues"><div>
-  <div class="fila"><?= f_chksn('art_car', 'Càrrec', $f) ?><?= f_chksn('art_enc', 'Encàrrec', $f) ?><?= f_chksn('art_env', 'Envasat', $f) ?></div>
+<section id="g" class="pest" role="tabpanel"><div class="gen"><div class="col">
+  <fieldset class="fila caixeta"><?= f_chksn('art_car', 'Càrrec', $f) ?><?= f_chksn('art_enc', 'Encàrrec', $f) ?><?= f_chksn('art_env', 'Envasat', $f) ?></fieldset>
   <?= f_chk('art_sum', 'Copiar al Generar Albarans', $f) ?>
   <?= f_sel('art_cfab', 'Centre Fabricació', $f, f_opciones('gfab')) ?><?= f_sel('art_mod', 'Tipus Article', $f, f_opciones('gtipo')) ?>
-  <?= f_num('art_rt', 'G.Obrador', $f) ?><?= f_num('art_minp', 'Quantitat Mínima Producció', $f) ?><?= f_num('art_cenv', 'Envàs General', $f) ?>
-  <div class="fila"><?= f_chk('art_st', 'Control Stock', $f) ?><?= f_num('art_min', 'Stock Mínim', $f) ?></div>
+  <?= f_num('art_rt', 'G.Obrador', $f, 6) ?><?= f_num('art_minp', 'Quantitat Mínima Producció', $f, 6) ?><?= f_num('art_cenv', 'Envàs General', $f, 6) ?>
+  <div class="fila"><?= f_chk('art_st', 'Control Stock', $f) ?><?= f_num('art_min', 'Stock Mínim', $f, 6) ?></div>
   <?= f_sel('art_eti', 'Etiqueta Venda', $f, $impresos) ?>
-</div><div>
-  <div class="fila"><?= f_txt('art_ctai', 'Fórmula Base', $f, 9, 10) ?><?= f_num('art_blc', 'Fórmula Article', $f) ?></div>
-  <div class="fila"><?= f_num('art_pf', 'Pes art. fórmula', $f) ?><?= f_sel('art_med', 'Mesura', $f, f_opciones('gmed')) ?></div>
-  <div class="fila"><?= f_chk('art_fab', 'Article de Fabricació', $f) ?><?= f_chk('art_std', 'Article de Producció', $f) ?></div>
+</div><div class="col">
+  <fieldset class="caixeta formula">
+    <?= f_txt('art_ctai', 'Fórmula Base', $f, 9, 10) ?><?= f_num('art_blc', 'Fórmula Article', $f, 8) ?><?= f_chk('art_fab', 'Article de Fabricació', $f) ?>
+    <?= f_num('art_pf', 'Pes art. fórmula', $f, 8) ?><?= f_sel('art_med', 'Mesura', $f, f_opciones('gmed')) ?><?= f_chk('art_std', 'Article de Producció', $f) ?>
+  </fieldset>
   <?= f_sel('art_alm', 'Magatzem', $f, f_opciones('almacen')) ?>
   <?php
   $st = []; try { $st = q('SELECT s.art_alm, a.g_des, s.art_lot, s.art_cad, s.art_st FROM artst s LEFT JOIN almacen a ON a.g_cod = s.art_alm WHERE s.art_cod = ? ORDER BY s.art_alm, s.art_lot', [$cod]); } catch (Throwable $e) {}
   echo f_rejilla($st, ['art_alm' => ['Cod.', 'n'], 'g_des' => ['Nom'], 'art_lot' => ['Lot'], 'art_cad' => ['Caducitat', 'd'], 'art_st' => ['Actual', 'm']]);
-  echo '<p><b>Total existències: ' . h(number_format(array_sum(array_map(fn($x) => (float)$x['art_st'], $st)), 2, ',', '.')) . '</b></p>';
+  echo '<p class="totex"><b>' . h(t('Total existències')) . '</b><output>' . h(number_format(array_sum(array_map(fn($x) => (float)$x['art_st'], $st)), 2, ',', '.')) . '</output></p>';
   ?>
 </div></div></section>
 
@@ -208,5 +223,4 @@ head('Articles');
 <?php endif; ?>
 </form>
 <?php endif; ?>
-</div>
-<?php foot();
+<?php finestra_fi(); foot();

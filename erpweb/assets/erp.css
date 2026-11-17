@@ -126,5 +126,57 @@ fieldset.radios{display:grid;grid-template-columns:repeat(2,minmax(0,max-content
 .alergens{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:4px 16px}
 .alergens label.k{align-items:flex-start}
 textarea{font:inherit;border:1px solid #bdb4a2;border-radius:4px;padding:6px}
-@media (max-width:900px){.empresa,.mestre{grid-template-columns:1fr}.dades,.dues,.dades.d3{grid-template-columns:1fr}}
+/* ---- Finestra interior (com les fitxes de FACWIN): compacta, tot a la vista ---- */
+.finestra{background:#f4f6fb;border:1px solid #9fb3d6;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.18);max-width:1180px;font-size:13px}
+.finestra input,.finestra select{padding:1px 4px;font-size:13px;border-radius:2px}
+.ftitol{display:flex;align-items:center;gap:6px;background:linear-gradient(#dfe8f6,#c9d7ee);border-bottom:1px solid #9fb3d6;padding:2px 4px 2px 8px;border-radius:6px 6px 0 0}
+.ftitol b{font-weight:600}
+.ftancar{display:flex;align-items:center;justify-content:center;width:30px;height:20px;background:#c75050;border:1px solid #8a2f2f;border-radius:3px;padding:0;cursor:pointer}
+.ftancar svg{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round}
+.ftancar:hover{background:#e04343}
+.feines{display:flex;flex-wrap:wrap;align-items:center;gap:2px;background:#fff;border-bottom:1px solid #c9d3e6;padding:3px 6px}
+.fb{display:flex;align-items:center;justify-content:center;width:62px;height:44px;background:none;border:1px solid transparent;border-radius:4px;padding:0;color:inherit;cursor:pointer}
+a.fb:hover,button.fb:hover,.fb:focus-visible{background:#e8eefb;border-color:#b7c6e4}
+.fb.off{filter:grayscale(1);opacity:.35;cursor:default}
+.fsep{width:1px;align-self:stretch;background:#d5dbe8;margin:0 4px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.favis{padding:3px 10px;background:#fffde7;border-bottom:1px solid #eee3a8}
+.fcos{padding:8px 10px}
+.finestra label.c{grid-template-columns:8.5em auto;gap:4px;margin:1px 0}
+.finestra label.c span{white-space:nowrap}
+.finestra fieldset{border:1px solid #c3cbdb;border-radius:2px;padding:2px 8px;margin:2px 0;background:transparent}
+.finestra .fila{display:flex;flex-wrap:wrap;align-items:center;gap:2px 16px}
+.finestra .fila label.c{grid-template-columns:auto auto}
+/* Capçalera de l'article com FACWIN: 3 columnes + fletxes */
+.acap{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 26px}
+.acap .col{display:flex;flex-direction:column;gap:1px}
+.acap .col:nth-child(2) label.c{grid-template-columns:9.5em auto}
+.acap .col:nth-child(3) label.c{grid-template-columns:6em auto}
+.ajuda{color:#1d5bb8;margin:-2px 0 2px 9.8em;font-size:12px}
+fieldset.artde{display:flex;gap:18px;padding:3px 10px}
+fieldset.artde legend{font-size:12px}
+.navega{display:flex;gap:16px;align-items:center;padding-top:6px}
+.navega a{display:flex;border-radius:4px}.navega a:hover{background:#e8eefb}.navega .off{opacity:.25}
+/* Pestanyes en una sola línia, petites, com FACWIN */
+.finestra .pestanyes{margin:8px 0 0;flex-wrap:nowrap;overflow-x:auto;gap:0}
+.finestra .pestanyes button{padding:3px 8px;font-size:13px;white-space:nowrap;border-radius:3px 3px 0 0}
+.finestra .pest{background:#fff;padding:8px 10px;gap:3px}
+.gen{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:10px 24px;align-items:start}
+.gen .col{display:flex;flex-direction:column;gap:2px}
+.gen .col label.c{grid-template-columns:13em auto}
+fieldset.caixeta{display:grid;gap:2px 16px}
+fieldset.formula{grid-template-columns:repeat(3,max-content);align-items:center}
+fieldset.formula label.c{grid-template-columns:auto auto}
+.finestra .rej{max-height:200px}
+.totex{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:6px 0 0}
+.totex b{color:#1d5bb8;font-size:15px}
+.totex output{min-width:9em;text-align:right;border:1px solid #bdb4a2;background:#fff;padding:2px 8px;font-weight:700;color:#1d5bb8}
+/* Finestra de cerca */
+dialog.dcerca{padding:0;border:1px solid #9fb3d6;border-radius:6px;width:min(560px,94vw);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+dialog.dcerca::backdrop{background:rgba(0,0,0,.25)}
+dialog.dcerca form{margin:0}
+.dcos{padding:8px}
+.dcos input{width:100%;font-size:15px;padding:4px 8px}
+.dcos .resultats{max-height:60vh}
+@media (max-width:900px){.gen{grid-template-columns:1fr}.empresa,.mestre{grid-template-columns:1fr}.dades,.dues,.dades.d3{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
