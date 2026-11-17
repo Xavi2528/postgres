@@ -1,6 +1,6 @@
--- Generado por paradox2mariadb.ps1 el 17/11/2026 01:38 desde C:\facwin\1\2026
+-- Generado por paradox2mariadb.ps1 el 17/11/2026 02:05 desde C:\facwin\1\2026
 
--- CLIENTS (173 registros en Paradox; clave: clave de Paradox)
+-- CLIENTS (175 registros en Paradox; clave: clave de Paradox)
 CREATE TABLE IF NOT EXISTS `clients` (
   `cli_cod` INT NOT NULL,
   `cli_raz` VARCHAR(40) NULL,
@@ -627,6 +627,46 @@ CREATE TABLE IF NOT EXISTS `planalb` (
   `g_dia` INT NULL,
   `g_fec` DATE NULL,
   PRIMARY KEY (`g_cod`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- GFACT (12 registros en Paradox; clave: primer campo (no se repite))
+CREATE TABLE IF NOT EXISTS `gfact` (
+  `g_cod` INT NOT NULL,
+  `g_des` VARCHAR(25) NULL,
+  PRIMARY KEY (`g_cod`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- VEHICULO (0 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
+CREATE TABLE IF NOT EXISTS `vehiculo` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `g_cod` INT NULL,
+  `g_mat` VARCHAR(12) NULL,
+  `g_des` VARCHAR(25) NULL,
+  `g_mar` VARCHAR(15) NULL,
+  `g_km` INT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- REPARTE (0 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
+CREATE TABLE IF NOT EXISTS `reparte` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `g_cod` INT NULL,
+  `g_des` VARCHAR(30) NULL,
+  `g_nom` VARCHAR(30) NULL,
+  `g_per` VARCHAR(30) NULL,
+  `g_dom` VARCHAR(30) NULL,
+  `g_cpo` VARCHAR(5) NULL,
+  `g_pob` VARCHAR(20) NULL,
+  `g_pro` VARCHAR(20) NULL,
+  `g_dni` VARCHAR(12) NULL,
+  `g_te1` VARCHAR(12) NULL,
+  `g_te2` VARCHAR(12) NULL,
+  `g_te3` VARCHAR(12) NULL,
+  `g_mail` VARCHAR(25) NULL,
+  `g_com` DECIMAL(15,2) NULL,
+  `g_con` VARCHAR(9) NULL,
+  `g_req` TINYINT(1) NULL,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- PREDE (101 registros en Paradox; clave: clave de Paradox)

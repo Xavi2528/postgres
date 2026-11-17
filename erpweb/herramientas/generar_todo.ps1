@@ -27,7 +27,7 @@ $maestros = @(
   # clientes, artículos, proveedores
   'CLIENTS','CLIGRU','CLIETI','CLIPLAN','GCLIEN','GCLIVEN','ARTICLES','ARTPREU','ARTCLI','ARTNOMT','ARTCOSTE','ARTESP',
   'ARTGANA','ARTCONF','GART','GPROD','GTIPO','GFAB','GMED','GFORM','TIVA','ALMACEN','PROVEED','ARTPROV','FPAGO','BANCO',
-  'GSERIE','GRUTA','REPRES','PLANALB',
+  'GSERIE','GRUTA','REPRES','PLANALB','GFACT','VEHICULO','REPARTE',
   # contabilidad: asientos predefinidos, centros, departamentos, proyectos, secciones, conceptos, divisas, activos
   'PREDE','PREDELIN','GCENTRO','GDEPAR','GPROYE','GSECCIO','GCONCE','GDIVISA','ACTIVA',
   # tipos de jornada (la versión del año tiene un campo más que la de la carpeta de la empresa)
@@ -67,7 +67,8 @@ $numeradas = @(
 )
 # Tablas de C:\facwin comunes a todas las empresas
 #  EMPRESA: ficha de cada empresa y año (EM_COD + EM_ANY): datos, decimales, periodo contable, copias, TPV...
-$globales = 'BALANCE','BTITULO','BDIARIO','EMPRESA'
+#  GIMPRES: formatos de impresión. AVISOT/AVISOG: agenda telefónica (G_TIP 1 = cliente, 2 = proveedor; G_EMP = empresa)
+$globales = 'BALANCE','BTITULO','BDIARIO','EMPRESA','GIMPRES','AVISOT','AVISOG'
 
 # Quitar archivos de una versión anterior con otros nombres
 Remove-Item (Join-Path $Salida '03_ventas_*'),(Join-Path $Salida '04_ventas_*'),(Join-Path $Salida '05_ventas_*'),(Join-Path $Salida '06_ventas_*') -ErrorAction SilentlyContinue

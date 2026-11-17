@@ -81,5 +81,28 @@ label.k{display:flex;align-items:center;gap:6px}
 label.k.off{color:var(--off)}label.k small{font-size:11px}
 table.dec{border-collapse:collapse}table.dec td,table.dec th{padding:2px 6px;text-align:left;font-weight:normal}table.dec th{color:var(--mut)}
 fieldset.viatges{display:grid;grid-template-columns:repeat(2,4em);gap:2px 10px;width:max-content}
-@media (max-width:900px){.empresa{grid-template-columns:1fr}.dades,.dues{grid-template-columns:1fr}}
+/* Fichas con buscador (Clients, Articles...) */
+.mestre{display:grid;grid-template-columns:270px minmax(0,1fr);gap:10px;align-items:start;max-width:1400px}
+.cerca{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;position:sticky;top:0}
+.cerca input{width:100%}
+.resultats{list-style:none;margin:6px 0 0;padding:0;max-height:70vh;overflow:auto}
+.resultats li a{display:block;padding:4px 6px;border-radius:4px;color:var(--ink);text-decoration:none;font-size:13px}
+.resultats li a small{display:block;color:var(--mut)}
+.resultats li a:hover,.resultats li a.sel{background:var(--ac2)}
+.dades.d3{grid-template-columns:repeat(3,minmax(0,1fr))}
+h3.sub{margin:12px 0 4px;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
+.btn{display:inline-block;text-decoration:none}
+a.btn.sec{background:#fff;color:var(--ac);border:1px solid var(--ac);padding:5px 10px;border-radius:6px}
+fieldset.radios{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:2px 18px}
+.rej{overflow:auto;max-height:420px;border:1px solid var(--line);background:#fffde7}
+.rej table{border-collapse:collapse;width:100%;font-size:13px}
+.rej th{position:sticky;top:0;background:var(--ac2);text-align:left;padding:4px 6px;font-weight:600}
+.rej td{padding:3px 6px;border-top:1px solid #efe9c8}
+.rej .n{text-align:right;font-variant-numeric:tabular-nums}
+.grafic{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;height:220px;align-items:end;padding:8px;background:#fff;border:1px solid var(--line)}
+.grafic .bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.grafic .bar span{display:block;width:70%;background:var(--ac);border-radius:3px 3px 0 0;min-height:1px}
+.grafic .bar small{color:var(--mut);margin-top:3px}
+textarea{font:inherit;border:1px solid #bdb4a2;border-radius:4px;padding:6px}
+@media (max-width:900px){.empresa,.mestre{grid-template-columns:1fr}.dades,.dues,.dades.d3{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

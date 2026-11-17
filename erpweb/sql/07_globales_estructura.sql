@@ -1,4 +1,4 @@
--- Generado por paradox2mariadb.ps1 el 17/11/2026 01:38 desde C:\facwin
+-- Generado por paradox2mariadb.ps1 el 17/11/2026 02:05 desde C:\facwin
 
 -- BALANCE (497 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
 CREATE TABLE IF NOT EXISTS `balance` (
@@ -98,5 +98,43 @@ CREATE TABLE IF NOT EXISTS `empresa` (
   `em_caja` TINYINT(1) NULL,
   `em_conf` VARCHAR(20) NULL,
   PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- GIMPRES (25 registros en Paradox; clave: primer campo (no se repite))
+CREATE TABLE IF NOT EXISTS `gimpres` (
+  `g_cod` INT NOT NULL,
+  `g_des` VARCHAR(25) NULL,
+  `g_dbf` VARCHAR(100) NULL,
+  `g_alb` TINYINT(1) NULL,
+  `g_fac` TINYINT(1) NULL,
+  `g_ped` TINYINT(1) NULL,
+  `g_albc` TINYINT(1) NULL,
+  `g_facc` TINYINT(1) NULL,
+  `g_reb` TINYINT(1) NULL,
+  `g_eti` TINYINT(1) NULL,
+  `g_des1` VARCHAR(60) NULL,
+  PRIMARY KEY (`g_cod`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- AVISOT (423 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
+CREATE TABLE IF NOT EXISTS `avisot` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `g_cod` INT NULL,
+  `g_nom` VARCHAR(40) NULL,
+  `g_tip` INT NULL,
+  `g_te1` VARCHAR(30) NULL,
+  `g_tex` VARCHAR(70) NULL,
+  `g_cli` INT NULL,
+  `g_mail` VARCHAR(50) NULL,
+  `g_emp` INT NULL,
+  `g_raz` VARCHAR(40) NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- AVISOG (3 registros en Paradox; clave: primer campo (no se repite))
+CREATE TABLE IF NOT EXISTS `avisog` (
+  `g_cod` INT NOT NULL,
+  `g_des` VARCHAR(25) NULL,
+  PRIMARY KEY (`g_cod`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

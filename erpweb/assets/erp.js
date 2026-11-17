@@ -57,6 +57,40 @@
     try { var g = sessionStorage.getItem('pest:' + location.pathname); var tg = tabs.find(function (x) { return x.dataset.p === g; }); if (tg) mostrar(tg); } catch (e) {}
   });
 
+  // ---- Buscador al momento (fetch + JSON), con teclado: flechas para moverse, Enter para abrir ----
+  var cerca = document.getElementById('cerca'), res = document.getElementById('resultats');
+  if (cerca && res) {
+    var temp = null, ultim = null, sel = -1;
+    function pintar(files) {
+      res.innerHTML = ''; sel = -1;
+      files.forEach(function (f) {
+        var li = document.createElement('li'), a = document.createElement('a');
+        a.href = cerca.dataset.url + encodeURIComponent(f.c);
+        a.textContent = f.c + ' · ' + (f.r || f.n || '');
+        var s = document.createElement('small'); s.textContent = [f.n && f.n !== f.r ? f.n : '', f.p || '', f.t || '', f.b || ''].filter(Boolean).join(' · ');
+        if (s.textContent) a.appendChild(s);
+        li.appendChild(a); res.appendChild(li);
+      });
+      if (!files.length) { var li = document.createElement('li'); li.className = 'mut'; li.textContent = 'Cap resultat.'; res.appendChild(li); }
+    }
+    function cercar() {
+      var q = cerca.value.trim(); if (q === ultim) return; ultim = q;
+      fetch(cerca.dataset.api + '&q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json(); })
+        .then(function (d) { if (q === cerca.value.trim()) pintar(d.files || []); })
+        .catch(function () {});
+    }
+    cerca.addEventListener('input', function () { clearTimeout(temp); temp = setTimeout(cercar, 180); });
+    cerca.addEventListener('keydown', function (ev) {
+      var ll = res.querySelectorAll('a'); if (!ll.length) return;
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault(); if (sel >= 0) ll[sel].classList.remove('sel');
+        sel = (sel + (ev.key === 'ArrowDown' ? 1 : -1) + ll.length) % ll.length; ll[sel].classList.add('sel'); ll[sel].scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'Enter') { ev.preventDefault(); location = ll[sel >= 0 ? sel : 0].href; }
+    });
+    cercar();
+  }
+
   // ---- Pantalla completa (botón de la barra de título). Instalada como aplicación ya no hace falta y el botón se esconde ----
   var pc = document.getElementById('pcompleta');
   if (pc) {

@@ -65,7 +65,9 @@ function Recorrer($c, [string]$padre) {
   $g = { param($n) if ($c.P.ContainsKey($n)) { $c.P[$n] } else { $null } }
   $items = & $g 'Items.Strings'; if ($items -is [System.Collections.IList]) { $items = ($items -join ' | ') }
   [void]$lista.Add([pscustomobject]@{ nivel = $c.Nivel; padre = $padre; clase = $c.Clase; nombre = $c.Nombre; left = (& $g 'Left'); top = (& $g 'Top'); width = (& $g 'Width'); height = (& $g 'Height')
-    caption = (& $g 'Caption'); campo = (& $g 'DataField'); origen = (& $g 'DataSource'); tab = (& $g 'TabOrder'); items = $items; maxlen = (& $g 'MaxLength'); visible = (& $g 'Visible'); hint = (& $g 'Hint') })
+    caption = (& $g 'Caption'); campo = (& $g 'DataField'); origen = (& $g 'DataSource'); tab = (& $g 'TabOrder'); items = $items; maxlen = (& $g 'MaxLength'); visible = (& $g 'Visible'); hint = (& $g 'Hint')
+    lista = (& $g 'ListSource'); clave = (& $g 'KeyField'); muestra = (& $g 'ListField'); tabla = (& $g 'TableName'); datos = (& $g 'DataSet')
+    columnas = $(if ($c.P.ContainsKey('Columns')) { ($c.P['Columns'] | ForEach-Object { if ($_ -is [System.Collections.IDictionary]) { "$($_['FieldName'])=$($_['Title.Caption'])" } }) -join ' | ' } else { $null }) })
   foreach ($h in $c.Hijos) { Recorrer $h $c.Nombre }
 }
 Recorrer $raiz ''
