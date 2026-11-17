@@ -104,6 +104,13 @@ return [
     'L\'apunt %s no existeix. El vols donar d\'alta?' => 'El apunte %s no existe. ¿Lo quieres dar de alta?', 'És correcte? Es desarà l\'apunt i es passarà al següent.' => '¿Es correcto? Se grabará el apunte y se pasará al siguiente.',
     'Segur que vols esborrar l\'apunt' => '¿Seguro que quieres borrar el apunte', 'Número + Enter: obre l\'apunt · * + Enter: apunt nou amb predefinit' => 'Número + Enter: abre el apunte · * + Enter: apunte nuevo con predefinido',
     'Hi ha una línia sense subcompta.' => 'Hay una línea sin subcuenta.', 'L\'apunt no té cap línia.' => 'El apunte no tiene ninguna línea.',
+    // Resum Vendes
+    'Resum Vendes' => 'Resumen Ventas', 'Pantalla' => 'Pantalla', 'Per Grup Article' => 'Por Grupo Artículo', 'Valoració' => 'Valoración', 'Grup Producció' => 'Grupo Producción',
+    'Ruta' => 'Ruta', 'Vehicle' => 'Vehículo', 'Grup Facturació' => 'Grupo Facturación', 'Article' => 'Artículo', 'Tipus Article' => 'Tipo Artículo',
+    'Clients Preu No iva inc. NO sumar IVA' => 'Clientes Precio No iva inc. NO sumar IVA', 'Ordenar' => 'Ordenar', 'Alfabètic' => 'Alfabético', 'Quantitat' => 'Cantidad',
+    'Grup Client' => 'Grupo Cliente', 'Cod.' => 'Cód.', 'Sense cap grup marcat: tots els clients.' => 'Sin ningún grupo marcado: todos los clientes.', 'a' => 'a', 'VIATGE' => 'VIAJE',
+    'Pag.' => 'Pág.', 'Pag' => 'Pág', 'Art.' => 'Art.', 'Quant.' => 'Cant.', 'Cost' => 'Coste', 'Marge' => 'Margen', 'Total grup' => 'Total grupo', 'TOTAL' => 'TOTAL',
+    'No hi ha vendes amb aquests filtres.' => 'No hay ventas con estos filtros.',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

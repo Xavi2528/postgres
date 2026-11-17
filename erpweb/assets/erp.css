@@ -232,6 +232,14 @@ body.visorbuit{display:block;padding:20px;background:#f4f6fb}
 .descuadre{text-align:center;margin-right:15%}.descuadre b{display:block;color:#8b1a1a;font-size:18px}
 .descuadre output{display:block;min-width:150px;border:1px solid var(--line);background:#fff;padding:10px;font-size:20px;color:#c00;text-align:right}
 dialog.dpregunta input.demana{width:100%;font-size:15px;padding:5px 8px;margin:0 0 14px}
+/* Resum Vendes (filtres) */
+.rs{display:grid;grid-template-columns:minmax(0,430px) max-content minmax(0,320px);gap:10px 24px;align-items:start}
+.rs .col{display:flex;flex-direction:column;gap:5px}
+.rs label.c{grid-template-columns:9em auto}
+.rs fieldset{display:flex;flex-direction:column;gap:3px;padding:4px 10px}
+.rs fieldset.fila{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 18px}
+.rs .viatges{display:flex;flex-direction:column;gap:1px}
+.rs .rej.grups{max-height:220px}
 /* Generar Albarans */
 .gen2{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:10px 20px}
 .gen2 fieldset{display:flex;flex-direction:column;gap:4px;padding:6px 12px}
