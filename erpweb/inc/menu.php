@@ -28,7 +28,7 @@ const MENUS = [
                         ['Utilitats d\'Apunts', null], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
     'Botigues TPV' => [['Botigues Tresoreria', null], ['Botigues Desquadrament', null]],
     'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Formats d\'impressió', 'formats.php']],
-    'Formulació' => [],
+    'Formulació' => [['Entrada Fórmula', 'formula.php']],
     'Ventana' => [],
     '?' => [],
 ];

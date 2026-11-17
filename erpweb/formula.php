@@ -1,0 +1,136 @@
+<?php
+// Entrada Fórmula (com FACWIN, formula.pas): escandall d'un producte. Codi + Enter obre la fórmula (o en fa una de nova),
+// línies d'articles (preu actual de compra o de fabricació) i de despeses (marca G), i els totals de cost.
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/formula.php';
+require_login();
+$N = fn($v) => (float)str_replace(',', '.', trim((string)$v));
+$cod = isset($_GET['c']) ? round((float)$_GET['c'], 2) : null; if ($cod !== null && $cod <= 0) $cod = null;
+$nou = isset($_GET['nou']); $msg = ''; $err = '';
+$fc = fn($x) => rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.');   // codi de fórmula sense decimals sobrers
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_check();
+    try {
+        $acc = (string)($_POST['accio'] ?? 'desar');
+        if ($acc === 'recalcular') {
+            db()->beginTransaction(); [$nf, $na] = for_recalcula_totes(); db()->commit();
+            header('Location: formula.php?recalc=' . $nf . '-' . $na); exit;
+        }
+        if ($acc === 'esborrar') {
+            if ($cod === null || !q1('SELECT 1 x FROM forcab WHERE for_cod = ?', [$cod])) throw new RuntimeException('Aquesta fórmula no existeix.');
+            db()->beginTransaction(); ex('DELETE FROM forlin WHERE lin_for = ?', [$cod]); ex('DELETE FROM forcab WHERE for_cod = ?', [$cod]); db()->commit();
+            header('Location: formula.php?esborrada=' . $fc($cod)); exit;
+        }
+        $fec = (string)($_POST['for_fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
+        $des = trim((string)($_POST['for_des'] ?? '')); if ($des === '') throw new RuntimeException('Posa el nom de la fórmula.');
+        $ls = [];
+        foreach ((array)($_POST['l'] ?? []) as $l) {
+            $art = (int)($l['art'] ?? 0); $d = trim((string)($l['des'] ?? '')); if (!$art && $d === '') continue;
+            $g = !empty($l['g']); $x = null;
+            if ($art) { $x = $g ? for_despesa($art) : for_article($art); if (!$x) throw new RuntimeException(($g ? 'La despesa ' : "L'article ") . $art . ' no existeix.'); }
+            $ls[] = ['art' => $art ?: null, 'des' => $d !== '' ? $d : (string)($x['des'] ?? ''), 'pre' => $N($l['pre'] ?? 0), 'can' => $N($l['can'] ?? 0), 'dto' => $g ? $N($l['dto'] ?? 0) : 0.0, 'g' => $g,
+                     'med' => $g ? '' : (string)($x['med'] ?? ''), 'eq' => $g ? 1.0 : (float)($x['eq'] ?? 1), 'codm' => $g ? null : ($x['codm'] ?? null)];
+        }
+        db()->beginTransaction();
+        if ($cod === null) {                                                   // fórmula nova: el número del comptador (fordoc), com FACWIN
+            $num = round($N($_POST['num_nou'] ?? 0), 2);
+            if ($num <= 0) { $num = (float)(q1('SELECT GREATEST(COALESCE((SELECT MAX(for_num) FROM fordoc), 0), COALESCE((SELECT MAX(for_cod) FROM forcab), 0)) + 1 n')['n'] ?? 1); $num = floor($num); $comptador = true; }
+            if (q1('SELECT 1 x FROM forcab WHERE for_cod = ? FOR UPDATE', [$num])) throw new RuntimeException('Ja existeix la fórmula ' . $fc($num) . '.');
+            ex('INSERT INTO forcab (for_cod) VALUES (?)', [$num]); $cod = $num;
+            if (!empty($comptador)) { if (q1('SELECT 1 x FROM fordoc LIMIT 1')) ex('UPDATE fordoc SET for_num = ?', [$num]); else ex('INSERT INTO fordoc (for_num) VALUES (?)', [$num]); }
+        }
+        $cab = ['for_des' => mb_substr($des, 0, 40), 'for_fec' => $fec, 'for_gru' => (int)($_POST['for_gru'] ?? 0) ?: null, 'for_ob' => (int)($_POST['for_ob'] ?? 0) ?: null, 'for_canf' => $N($_POST['for_canf'] ?? 0) ?: null];
+        for ($i = 1; $i <= 4; $i++) $cab["for_tex$i"] = mb_substr(trim((string)($_POST["for_tex$i"] ?? '')), 0, 50) ?: null;
+        $ss = []; $vv = []; foreach ($cab as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
+        ex('UPDATE forcab SET ' . implode(', ', $ss) . ' WHERE for_cod = ?', array_merge($vv, [$cod]));
+        for_desa_linies($cod, $cab, $ls);
+        db()->commit();
+        header('Location: formula.php?' . (!empty($_POST['seguent']) ? 'desada=' . $fc($cod) : 'c=' . $fc($cod) . '&desada=' . $fc($cod))); exit;
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb formula: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+}
+if (isset($_GET['desada'])) $msg = t('Fórmula desada') . ': ' . preg_replace('/[^0-9.]/', '', (string)$_GET['desada']);
+if (isset($_GET['esborrada'])) $msg = t('Fórmula esborrada') . ': ' . preg_replace('/[^0-9.]/', '', (string)$_GET['esborrada']);
+if (isset($_GET['recalc'])) { [$a, $b] = array_map('intval', explode('-', (string)$_GET['recalc']) + [0, 0]); $msg = t('Fórmules recalculades') . ": $a · " . t('Articles amb el cost posat al dia') . ": $b"; }
+
+$cab = $cod !== null ? q1('SELECT * FROM forcab WHERE for_cod = ?', [$cod]) : null;
+if ($cod !== null && !$cab && !$nou) { $err = $err ?: t('Aquesta fórmula no existeix.'); }
+$copia = isset($_GET['copia']) ? round((float)$_GET['copia'], 2) : null;     // Copiar: les línies d'una altra fórmula
+$lin = $copia ? for_linies($copia) : ($cab ? for_linies($cod) : []);
+$numNou = !$cab && $nou && $cod !== null ? $cod : null;
+$cab = $cab ?? ['for_cod' => '', 'for_des' => '', 'for_fec' => date('Y-m-d'), 'for_gru' => null, 'for_ob' => null, 'for_canf' => null];
+[$lin] = for_calcula($lin);
+$ant = $cab['for_cod'] !== '' ? q1('SELECT for_cod c FROM forcab WHERE for_cod < ? ORDER BY for_cod DESC LIMIT 1', [$cab['for_cod']]) : null;
+$seg = $cab['for_cod'] !== '' ? q1('SELECT for_cod c FROM forcab WHERE for_cod > ? ORDER BY for_cod LIMIT 1', [$cab['for_cod']]) : null;
+$existeix = $cab['for_cod'] !== '';
+
+head('Entrada Fórmula');
+$avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
+finestra('Entrada Fórmula', 'article', [
+    ['nou', 'Copiar d\'una altra fórmula', 'id:bcopia'], ['menys', 'Esborrar línia (F8)', 'id:bf8'], ['mes', 'Inserir línia (Ins)', 'id:bins'], '|',
+    ['eines', 'Recalcular totes les fórmules', 'id:brecalc'], ['esborrar', 'Esborrar la fórmula', $existeix ? 'id:besb' : null],
+    ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+], $avis);
+finestra_cerca('Cercar fórmula', 'api.php?f=formules', 'formula.php?c=', 'Codi o nom de la fórmula...');
+$fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : rtrim(rtrim(number_format((float)$x, $d, '.', ''), '0'), '.');
+$m2 = fn($x) => number_format((float)$x, 2, '.', '');
+?>
+<form method="post" id="futil" action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="uaccio" value=""></form>
+<form method="post" id="fitxa" class="fitxa formula albara" action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>" data-cod="<?= h($existeix ? $fc($cab['for_cod']) : '') ?>"
+  data-msg-alta="<?= h(t('La fórmula %s no existeix. La vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà la fórmula.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
+  data-msg-esb="<?= h(t('Segur que vols esborrar la fórmula') . ' ' . ($existeix ? $fc($cab['for_cod']) . ' ' . $cab['for_des'] : '') . '?') ?>" data-msg-recalc="<?= h(t('Recalcular totes les fórmules amb els preus actuals i posar el cost de fabricació als articles?')) ?>"
+  data-msg-copia="<?= h(t('Copiar les línies de la fórmula número:')) ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ? h($fc($numNou)) : '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
+<div class="albcap"><div class="col">
+  <div class="fila">
+    <label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= h($existeix ? $fc($cab['for_cod']) : ($numNou ? $fc($numNou) : '')) ?>" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"<?= $numNou || $copia ? '' : ' autofocus' ?>></label>
+    <b class="fortit"><?= $existeix ? h(t('Fórmula') . ' ' . $fc($cab['for_cod'])) : h(t('Alta')) ?></b>
+    <label class="c"><span><?= h(t('Nom')) ?></span><input name="for_des" id="for_des" value="<?= h((string)$cab['for_des']) ?>" maxlength="40" style="width:40ch" required<?= $numNou || $copia ? ' autofocus' : '' ?>></label>
+    <?= $ant ? '<a class="fl" href="formula.php?c=' . h($fc($ant['c'])) . '">' . icona_f('ant', 22) . '</a>' : '' ?><?= $seg ? '<a class="fl" href="formula.php?c=' . h($fc($seg['c'])) . '">' . icona_f('seg', 22) . '</a>' : '' ?>
+  </div>
+  <div class="fila">
+    <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="for_fec" value="<?= h((string)$cab['for_fec']) ?>" required></label>
+    <?= f_sel('for_gru', 'Grup', $cab, f_opciones('gart')) ?><?= f_sel('for_ob', 'Obrador', $cab, f_opciones('gform')) ?>
+    <label class="c"><span><?= h(t('Quantitat a Fabricar')) ?></span><input name="for_canf" value="<?= h($fv($cab['for_canf'], 3)) ?>" class="n" style="width:9ch"></label>
+  </div>
+</div></div>
+<div class="rej linies forlin" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th><?= h(t('Mesura')) ?></th>
+  <th class="n"><?= h(t('Cost')) ?></th><th class="n"><?= h(t('% Quan')) ?></th><th class="n">%</th><th class="n"><?= h(t('Eq. Mesura')) ?></th><th title="<?= h(t('Despesa')) ?>">G</th></tr></thead><tbody>
+<?php
+$fila = function (int $i, array $l) use ($fv, $m2): string {
+    $p = 'l[' . $i . ']'; $g = !empty($l['g']); $pc = $g && (float)($l['dto'] ?? 0) != 0;
+    $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input name="' . $p . '[' . $c . ']" class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $extra . '></td>';
+    return '<tr class="' . ($g ? ($pc ? 'gpc' : 'gfix') : '') . '" data-base="' . (!empty($l['base']) ? 1 : 0) . '" data-fix="' . (!empty($l['fix']) ? 1 : 0) . '" data-eq="' . h((string)($l['eq'] ?? 1)) . '">'
+         . $in('art', 'n art', (string)($l['art'] ?? ''), 8, ' data-cerca="' . ($g ? 'despeses' : 'articles') . '"') . $in('des', 'des', (string)($l['des'] ?? ''), 32, ' maxlength="40"')
+         . $in('pre', 'n pre', isset($l['pre']) ? $m2($l['pre']) : '', 8) . $in('can', 'n can', $fv($l['can'] ?? '', 3), 8)
+         . '<td class="med">' . h((string)($l['med'] ?? '')) . '</td><td class="n imp">' . (isset($l['imp']) && ($l['art'] ?? null) ? $m2($l['imp']) : '') . '</td><td class="n can2">' . (!$g && isset($l['can2']) ? $fv($l['can2']) : '') . '</td>'
+         . $in('dto', 'n dto', $g && (float)($l['dto'] ?? 0) != 0 ? $fv($l['dto']) : '', 4, $g ? '' : ' disabled') . '<td class="n cme">' . (isset($l['cme']) && $l['cme'] !== null ? h($fv($l['cme'], 3)) : '') . '</td>'
+         . '<td><input type="checkbox" name="' . $p . '[g]" value="1" class="g" tabindex="-1"' . ($g ? ' checked' : '') . '></td></tr>';
+};
+foreach ($lin as $i => $l) echo $fila($i, $l);
+echo $fila(count($lin), []);
+?>
+</tbody></table></div>
+<template id="nova-linia"><?= $fila(9999, []) ?></template>
+<div class="forpeu">
+  <div class="col"><b><?= h(t('Comentari')) ?></b><?php for ($i = 1; $i <= 4; $i++) echo '<input name="for_tex' . $i . '" value="' . h((string)($cab["for_tex$i"] ?? '')) . '" maxlength="50" style="width:50ch">'; ?></div>
+  <div class="fortot">
+    <span class="et"><?= h(t('Base')) ?></span><output id="t1">0.00</output><output id="p1">0.00</output><span>%</span>
+    <span class="et vermell"><?= h(t('Despeses Fixes')) ?></span><output id="t2">0.00</output><output id="p2">0.00</output><span>%</span>
+    <span class="et verd"><?= h(t('Despeses')) ?></span><output id="t3">0.00</output><output id="p3">0.00</output><span>%</span>
+    <span class="et"><b><?= h(t('Cost Fabricació')) ?></b></span><output id="tpts">0.00</output><span></span><span></span>
+    <span class="et"><?= h(t('Quantitat Total')) ?></span><output id="tcan">0.00</output><span></span><span></span>
+  </div>
+</div>
+</form>
+<style>
+.formula .fortit{color:#1e66c8;align-self:center;margin:0 10px}
+.forlin tr.gfix input,.forlin tr.gfix td{color:#e00000}.forlin tr.gpc input,.forlin tr.gpc td{color:#1b8a1b}.forlin td.imp{color:#1e66c8}
+.forlin td.med{min-width:9ch}.forlin td.cme,.forlin td.can2{min-width:7ch}
+.forpeu{display:flex;gap:40px;flex-wrap:wrap;margin-top:8px;padding:8px;border-top:1px solid #ccc}.forpeu .col{display:flex;flex-direction:column;gap:4px}
+.fortot{display:grid;grid-template-columns:auto 11ch 8ch auto;gap:4px 8px;align-items:center}.fortot output{background:#ffffc8;border:1px solid #999;text-align:right;padding:2px 5px;font:13px Tahoma,Arial}
+.fortot .vermell{color:#e00000}.fortot .verd{color:#1b8a1b}
+</style>
+<script src="assets/formula.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
+<?php finestra_fi(); foot();

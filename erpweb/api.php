@@ -65,6 +65,23 @@ try {
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(v.g_des, a.alb_cli)) r, CONCAT(COALESCE(a.alb_veh, ''), ' · ', FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' €') n
                     FROM `$tc` a LEFT JOIN proveed v ON v.g_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60", array_merge([any_actual()], $p));
             json_out(['ok' => 1, 'files' => $r]);
+        case 'formules':   // cerca de fórmules: codi o nom
+            $r = q("SELECT TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM CAST(f.for_cod AS CHAR))) c, f.for_des r, g.g_des n FROM forcab f LEFT JOIN gform g ON g.g_cod = f.for_ob
+                    WHERE ? = '' OR CAST(FLOOR(f.for_cod) AS CHAR) = ? OR f.for_des LIKE ? ORDER BY f.for_cod LIMIT 200", [$q, $q, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'formula_num':
+            json_out(['ok' => 1, 'existeix' => (bool)q1('SELECT 1 x FROM forcab WHERE for_cod = ?', [round((float)($_GET['c'] ?? 0), 2)])]);
+        case 'formart':    // fórmula: article (preu de compra o de fabricació, mesura)
+            require_once __DIR__ . '/inc/formula.php';
+            $a = for_article((int)($_GET['c'] ?? 0)); if (!$a) json_out(['error' => t('Aquest article no existeix.')]);
+            json_out(['ok' => 1] + $a);
+        case 'despesa':    // fórmula: despesa (fordes)
+            require_once __DIR__ . '/inc/formula.php';
+            $a = for_despesa((int)($_GET['c'] ?? 0)); if (!$a) json_out(['error' => t('Aquesta despesa no existeix.')]);
+            json_out(['ok' => 1] + $a);
+        case 'despeses':   // cerca de despeses de fórmula
+            $r = q("SELECT art_cod c, art_des r, CONCAT(COALESCE(pvc, ''), IF(dto IS NULL, '', CONCAT(' ', dto, '%'))) n FROM fordes WHERE ? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? ORDER BY art_cod LIMIT 100", [$q, $q, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
         case 'treballadors':
             $r = q("SELECT g_cod c, g_des r, g_cat n FROM trabajo WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_des1 LIKE ? ORDER BY (g_baja IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
