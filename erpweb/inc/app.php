@@ -114,7 +114,8 @@ function ficha_empresa(?string $emp = null, ?int $any = null): ?array {
 // La Oficina s'escriu en català; t() ho passa al castellà amb la taula Ms(n) de FACWIN (idioma_es.php) i idioma_es_extra.php.
 function idioma(): string {
     static $i = null; if ($i !== null) return $i;
-    try { $f = ficha_empresa(); $i = ($f && (int)$f['em_idi'] !== 2) ? 'es' : 'ca';   // com FACWIN: català només amb em_idi = 2 } catch (Throwable $e) { $i = 'ca'; }
+    // com FACWIN: català només amb em_idi = 2
+    try { $f = ficha_empresa(); $i = ($f && (int)$f['em_idi'] !== 2) ? 'es' : 'ca'; } catch (Throwable $e) { $i = 'ca'; }
     return $i;
 }
 function t(string $ca): string {
