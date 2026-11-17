@@ -67,5 +67,14 @@ return [
     'Triar carpeta...' => 'Elegir carpeta...', 'Triar fitxers...' => 'Elegir archivos...', 'Aturar' => 'Parar', 'Pujant' => 'Subiendo', 'de' => 'de', 'nous' => 'nuevos',
     'ja hi eren' => 'ya estaban', 'substituïts' => 'sustituidos', 'amb error' => 'con error', 'Acabat.' => 'Terminado.',
     'No hi ha cap PDF a la carpeta triada.' => 'No hay ningún PDF en la carpeta elegida.', 'Aturat.' => 'Parado.',
+    // Albarà
+    'Treure la línia (F8)' => 'Quitar la línea (F8)', 'Albarà nou (Ins)' => 'Albarán nuevo (Ins)', 'Comandes' => 'Pedidos', 'Albarans del dia' => 'Albaranes del día',
+    'Utilitats' => 'Utilidades', 'Imprimir' => 'Imprimir', 'Cercar albarà (F2)' => 'Buscar albarán (F2)', 'Cercar albarà' => 'Buscar albarán',
+    'Número, codi o nom del client, data (dd/mm)...' => 'Número, código o nombre del cliente, fecha (dd/mm)...', 'Duplicar l\'albarà (data d\'avui)' => 'Duplicar el albarán (fecha de hoy)',
+    'Esborrar l\'albarà' => 'Borrar el albarán', 'Segur que vols esborrar l\'albarà' => '¿Seguro que quieres borrar el albarán', 'Albarà copiat de' => 'Albarán copiado de',
+    'Albarà esborrat' => 'Albarán borrado', 'Facturat' => 'Facturado', 'només consulta' => 'solo consulta', 'Escriu un número i prem Enter' => 'Escribe un número y pulsa Enter',
+    '(nou)' => '(nuevo)', 'Copiar de Plantilla' => 'Copiar de Plantilla', 'Escriu el codi del client.' => 'Escribe el código del cliente.', 'Devol.' => 'Devol.',
+    'Prod' => 'Prod', 'Alm' => 'Alm', 'Fab' => 'Fab', 'Lote' => 'Lote', 'Total Brut' => 'Total Bruto', 'Base Imp.' => 'Base Imp.', 'R. Equiv.' => 'R. Equiv.', 'Quota' => 'Cuota',
+    'Aquest albarà no existeix.' => 'Este albarán no existe.', 'Albarà desat.' => 'Albarán grabado.',
     'No hi ha cap línia.' => 'No hay ninguna línea.', 'Desar' => 'Grabar', 'Cercar' => 'Buscar', 'Cap resultat.' => 'Ningún resultado.',
 ];

@@ -34,7 +34,7 @@ const MENUS = [
 ];
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
-    ['Viatge Plantilla', null, 'viatge'], ['Albarà Venda', 'albarans.php', 'albara'], ['Factures Emeses', null, 'factura'], ['Articles', 'articles.php', 'article'],
+    ['Viatge Plantilla', null, 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', null, 'factura'], ['Articles', 'articles.php', 'article'],
     ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', null, 'compra'], ['Cobrament Pagament', null, 'cobrament'],
     ['Apunt Comptable', null, 'apunt'], ['Llibre Major', null, 'major'], ['Botigues Tresoreria', null, 'tresoreria'], ['Botigues Desquadrament', null, 'euro'],
 ];
@@ -71,6 +71,12 @@ const ICONES_F = [
     'desar' => '<path d="M3 13l6 6L21 6" fill="none" stroke="#43a047" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>',
     'cercar' => '<circle cx="10" cy="10" r="6.5" fill="#d6ecff" stroke="#1e66c8" stroke-width="2"/><path d="M15 15l6 6" stroke="#a0522d" stroke-width="3.6" stroke-linecap="round"/>',
     'sortir' => '<path d="M4 2h10v20H4z" fill="#9e9e9e" stroke="#555"/><path d="M22.5 12h-9M17 8l-4 4 4 4" fill="none" stroke="#d32f2f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    'menys' => '<path d="M5 12h14" stroke="#d32f2f" stroke-width="3.6" stroke-linecap="round"/><text x="12" y="23" font-size="6" font-weight="700" fill="#d32f2f" text-anchor="middle" font-family="Arial">F8</text>',
+    'mes' => '<path d="M12 4v14M5 11h14" stroke="#2e7d32" stroke-width="3.6" stroke-linecap="round"/><text x="12" y="23.5" font-size="6" font-weight="700" fill="#d32f2f" text-anchor="middle" font-family="Arial">Ins</text>',
+    'etiqueta' => '<path d="M3 4v12M5 4v12M7.5 4v12M9 4v12M11.5 4v12M14 4v12M15.5 4v12M18 4v12M20.5 4v12" stroke="#222" stroke-width="1.3"/><text x="12" y="22.5" font-size="5.5" fill="#1d5bb8" text-anchor="middle" font-family="Arial">Etiqueta</text>',
+    'calendari' => '<rect x="3" y="4" width="18" height="17" rx="1" fill="#fff" stroke="#888"/><path d="M3 4h18v4H3z" fill="#2e9e4f"/><path d="M6 11h3M10.5 11h3M15 11h3M6 14.5h3M10.5 14.5h3M15 14.5h3M6 18h3M10.5 18h3" stroke="#bbb" stroke-width="1.6"/>',
+    'eines' => '<path d="M4 20l9-9" stroke="#1e66c8" stroke-width="3" stroke-linecap="round"/><path d="M14 4a4 4 0 0 0 5 5l-2-1-2-2z" fill="#888" stroke="#555"/><path d="M20 20l-9-9" stroke="#d32f2f" stroke-width="3" stroke-linecap="round"/><path d="M4 4l3 1 1 3-2 1-2-2z" fill="#888" stroke="#555"/>',
+    'imprimir' => '<path d="M6 3h12v6H6z" fill="#fff" stroke="#777"/><rect x="2" y="9" width="20" height="9" rx="2" fill="#9aa3ad" stroke="#555"/><path d="M6 14h12v7H6z" fill="#fff" stroke="#777"/><path d="M8 17h8M8 19h6" stroke="#aaa"/><circle cx="18.5" cy="11.5" r="1" fill="#2e9e4f"/>',
     'ant' => '<path d="M15.5 3.5L7 12l8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
     'seg' => '<path d="M8.5 3.5L17 12l-8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
 ];

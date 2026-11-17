@@ -25,7 +25,31 @@
     var html = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
     tbody.insertAdjacentHTML('beforeend', html);
   }
+  // Utilitats (botó d'eines): menú amb duplicar / esborrar; esborrar demana confirmació
+  var butil = document.getElementById('butil'), mutil = document.getElementById('mutil');
+  if (butil && mutil) {
+    butil.addEventListener('click', function (ev) {
+      ev.stopPropagation(); var r = butil.getBoundingClientRect();
+      mutil.style.left = r.left + 'px'; mutil.style.top = (r.bottom + 2) + 'px'; mutil.hidden = !mutil.hidden;
+      if (!mutil.hidden) { var b = mutil.querySelector('button'); if (b) b.focus(); }
+    });
+    document.addEventListener('click', function (ev) { if (!ev.target.closest('#mutil')) mutil.hidden = true; });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') mutil.hidden = true; });
+    mutil.addEventListener('click', function (ev) { var b = ev.target.closest('[data-confirma]'); if (b && !confirm(b.dataset.confirma)) ev.preventDefault(); });
+  }
   if (!tbody || !plantilla || !plantilla.innerHTML.trim()) return;     // albarà facturat: només consulta
+
+  // F8 (o el botó "–" de la barra) = treure la línia on hi ha el cursor, com FACWIN
+  var ultimaFila = null;
+  tbody.addEventListener('focusin', function (ev) { ultimaFila = ev.target.closest('tr'); });
+  function treuFila(tr) {
+    if (!tr || !tbody.contains(tr)) return;
+    if (tr === tbody.lastElementChild) { tr.querySelectorAll('input:not([readonly])').forEach(function (i) { i.value = ''; }); recalcula(tr); return; }
+    var seg = tr.nextElementSibling; tr.remove(); recalcula(tbody.lastElementChild);
+    var c = seg && seg.querySelector('input.art'); if (c) c.focus();
+  }
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'F8') { ev.preventDefault(); treuFila(ultimaFila); } });
+  var bf8 = document.getElementById('bf8'); if (bf8) bf8.addEventListener('click', function () { treuFila(ultimaFila); });
 
   tbody.addEventListener('input', function (ev) {
     var tr = ev.target.closest('tr'); if (!tr) return;
@@ -46,16 +70,16 @@
   });
   tbody.addEventListener('click', function (ev) {
     var b = ev.target.closest('button.treu'); if (!b) return;
-    var tr = b.closest('tr'); if (tr === tbody.lastElementChild) { tr.querySelectorAll('input:not([readonly])').forEach(function (i) { i.value = ''; }); recalcula(tr); return; }
-    tr.remove(); recalcula(tbody.lastElementChild);
+    treuFila(b.closest('tr'));
   });
   if (cli) cli.addEventListener('change', function () {
     var c = cli.value.trim(); if (!c) return;
     api('f=client&c=' + encodeURIComponent(c)).then(function (d) {
-      clidades.innerHTML = '';
-      if (d.error) { clidades.textContent = d.error; cli.setCustomValidity(d.error); cli.reportValidity(); return; }
+      var cd = clidades.querySelectorAll('.cd');
+      cd.forEach(function (s) { s.textContent = ''; s.classList.remove('mut'); });
+      if (d.error) { cd[0].textContent = d.error; cli.setCustomValidity(d.error); cli.reportValidity(); return; }
       cli.setCustomValidity('');
-      [d.raz, d.nom, d.dom, [d.dni, d.tel].filter(Boolean).join('  ')].forEach(function (t, i) { var s = document.createElement(i ? 'span' : 'b'); s.textContent = t || ''; clidades.appendChild(s); clidades.appendChild(document.createElement('br')); });
+      [d.raz, d.nom, d.dom, d.dni, d.tel].forEach(function (t, i) { if (cd[i]) cd[i].textContent = t || ''; });
       if (d.via && form.alb_via && !form.alb_via.value) form.alb_via.value = d.via;
     }).catch(function () {});
   });

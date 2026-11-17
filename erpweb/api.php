@@ -16,6 +16,18 @@ try {
                     WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_nom LIKE ? OR g_dni LIKE ? OR g_te1 LIKE ? OR g_pob LIKE ?
                     ORDER BY (g_baj IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like, $like, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'albarans':   // cerca d'albarans de l'exercici: número, client (codi o nom) o data dd/mm
+            $w = "? = ''"; $p = [$q];
+            if ($q !== '') {
+                $w = 'CAST(a.alb_num AS CHAR) = ? OR CONCAT(a.alb_serie, a.alb_num) = ? OR CAST(a.alb_cli AS CHAR) = ? OR c.cli_raz LIKE ? OR c.cli_nom LIKE ?';
+                $p = [$q, strtoupper($q), $q, $like, $like];
+                if (preg_match('~^(\d{1,2})/(\d{1,2})$~', $q, $mm)) { $w .= ' OR a.alb_fec = ?'; $p[] = sprintf('%04d-%02d-%02d', any_actual(), $mm[2], $mm[1]); }
+            }
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(c.cli_raz, a.alb_cli)) r,
+                           CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' €', IF(a.alb_fact IS NULL OR a.alb_fact = '', '', CONCAT(' · Fra. ', a.alb_fact))) n
+                    FROM albcab a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60",
+                   array_merge([any_actual()], $p));
+            json_out(['ok' => 1, 'files' => $r]);
         case 'articles':
             $r = q("SELECT art_cod c, art_des r, art_bar b FROM articles
                     WHERE ? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? OR art_bar LIKE ?
