@@ -3,6 +3,7 @@
 // (sèrie + número). Les línies de la factura són les dels seus albarans sumades per article i preu (més les de faclin, si n'hi ha).
 declare(strict_types=1);
 require_once __DIR__ . '/albara.php';
+require_once __DIR__ . '/venciments.php';
 
 /** Línies d'una factura: alblin dels albarans de la factura, sumades per article, descripció, preu, IVA i dte. */
 function fac_linies(int $any, string $k): array {
@@ -40,6 +41,7 @@ function fac_crear(int $any, string $serie, int $cli, string $fec, array $albs, 
         $c["alb_bru$i"] = round($x['bru'], 2); $c["alb_bim$i"] = round($x['bim'], 2); $c["alb_iva$i"] = round($x['iva'], 2); $c["alb_tiva$i"] = (float)$iv; $c["alb_req$i"] = round($x['req'], 2); $c["alb_treq$i"] = $x['treq']; }
     ex('INSERT INTO faccabc (`' . implode('`,`', array_keys($c)) . '`) VALUES (' . implode(',', array_fill(0, count($c), '?')) . ')', array_values($c));
     foreach ($albs as $a) ex('UPDATE albcab SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND (alb_fact IS NULL OR alb_fact = \'\')', [$k, $any, $a['alb_clave']]);
+    venc_crear($any, $c, false);                                                 // venciments (Gestió Cobrament) i entregues a compte
     return $k;
 }
 /** Esborra una factura no comptabilitzada: els seus albarans tornen a quedar pendents. */
@@ -47,6 +49,7 @@ function fac_esborrar(int $any, string $k): void {
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
     if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
     if (fac_comptabilitzada($cab)) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot esborrar.');
+    venc_esborrar($any, $k, false);
     ex('UPDATE albcab SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?', [$any, $k]);
     ex('DELETE FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
     ex('DELETE FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);

@@ -4,23 +4,40 @@
 //   Liquidar: data i subcompta de banc als venciments marcats; si se'n paga només una part, el venciment es parteix (com FACWIN).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/venciments.php';
 require_login();
 $g = $_GET; $any = any_actual();   // els filtres sempre a l'adreça (també quan es liquida)
 $cob = ($g['tip'] ?? 'pag') === 'cob'; $tb = $cob ? 'facrec' : 'facrem'; [$tn, $tk, $tr] = $cob ? ['clients', 'cli_cod', 'cli_raz'] : ['proveed', 'g_cod', 'g_des'];
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : ($any - 1) . '-01-01';
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : ($any + 1) . '-12-31';
-$prev = !isset($g['buscar']) || !empty($g['prev']); $hist = !empty($g['hist']);
+$prev = !isset($g['buscar']) || !empty($g['prev']); $hist = !empty($g['hist']); $acomp = !empty($g['acompte']);
 $msg = ''; $err = '';
 // ---- Liquidar / desfer ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     try {
+        if (($_POST['accio'] ?? '') === 'acompte') {                         // nova entrega a compte
+            $cli = (int)($_POST['ac_cli'] ?? 0); $fec = (string)($_POST['ac_fec'] ?? ''); $imp = round((float)str_replace(',', '.', (string)($_POST['ac_imp'] ?? '')), 2); $banc = trim((string)($_POST['ac_banc'] ?? ''));
+            if (!q1("SELECT 1 x FROM `$tn` WHERE $tk = ?", [$cli])) throw new RuntimeException($cob ? 'Aquest client no existeix.' : 'Aquest proveïdor no existeix.');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
+            if ($imp <= 0) throw new RuntimeException('Posa l\'import.');
+            if ($banc === '' || !q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $banc])) throw new RuntimeException('Posa una subcompta de banc que existeixi.');
+            db()->beginTransaction(); $n = venc_nou_acompte($any, !$cob, $cli, $fec, $imp, $banc); db()->commit();
+            $msg = t('Entrega a compte desada') . ': A/C ' . $n;
+            goto consulta;
+        }
         $sel = array_values(array_filter((array)($_POST['sel'] ?? []), fn($x) => preg_match('/^[^|]{1,40}\|\d{4}\|\d+$/', (string)$x)));
         if (!$sel) throw new RuntimeException('Marca algun venciment.');
         db()->beginTransaction();
         foreach ($sel as $s) {
             [$cf, $ay, $nm] = explode('|', $s);
             $v = q1("SELECT * FROM `$tb` WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ? FOR UPDATE", [$cf, (int)$ay, (int)$nm]); if (!$v) continue;
+            if ($cf === VENC_ACOMPTE) {                                       // entrega a compte: només es pot treure si no s'ha aplicat
+                if (($_POST['accio'] ?? '') !== 'desfer') throw new RuntimeException('Una entrega a compte no es liquida: s\'aplica sola a les factures.');
+                if (abs((float)$v['alb_pts'] - (float)$v['alb_ptsf']) > 0.004) throw new RuntimeException('Aquesta entrega a compte ja s\'ha aplicat a alguna factura: primer torna a previsió els venciments.');
+                ex("DELETE FROM `$tb` WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); continue;
+            }
+            if (($_POST['accio'] ?? '') === 'desfer' && $v['alb_est'] === 'A') { venc_tornar_acompte($tb, $v); ex("UPDATE `$tb` SET alb_est = NULL, alb_hor = NULL WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); }
             if (($_POST['accio'] ?? '') === 'desfer') { ex("UPDATE `$tb` SET alb_cta = '', alb_anyt = alb_any WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); continue; }
             $fec = (string)($_POST['fliq'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
             $banc = trim((string)($_POST['banc'] ?? '')); if ($banc === '' || !q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $banc])) throw new RuntimeException('Posa una subcompta de banc que existeixi.');
@@ -38,9 +55,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb cobpag: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 // ---- Consulta ----
+consulta:
 $w = ['v.alb_fec BETWEEN ? AND ?', 'v.alb_anyt <= ?']; $p = [$des, $fin, $any];
+$w[] = $acomp ? 'v.alb_clavef = ?' : 'v.alb_clavef <> ?'; $p[] = VENC_ACOMPTE;
 if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $w[] = 'v.alb_serie = ?'; $p[] = $s; }
-if ($prev && !$hist) $w[] = "COALESCE(v.alb_cta, '') = ''"; elseif ($hist && !$prev) $w[] = "COALESCE(v.alb_cta, '') <> ''";
+if ($acomp) { if ($prev && !$hist) $w[] = 'v.alb_pts > 0'; elseif ($hist && !$prev) $w[] = 'v.alb_pts = 0'; }   // a compte: per aplicar / ja aplicades
+elseif ($prev && !$hist) $w[] = "COALESCE(v.alb_cta, '') = ''"; elseif ($hist && !$prev) $w[] = "COALESCE(v.alb_cta, '') <> ''";
 foreach (['doc' => 'CAST(v.alb_fact AS UNSIGNED)', 'cod' => 'v.alb_cli'] as $k => $c) { if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; } }
 if (($g['sc_i'] ?? '') !== '') { $w[] = ($hist ? 'v.alb_cta' : 'v.alb_ctab') . ' >= ?'; $p[] = (string)$g['sc_i']; } if (($g['sc_f'] ?? '') !== '') { $w[] = ($hist ? 'v.alb_cta' : 'v.alb_ctab') . ' <= ?'; $p[] = (string)$g['sc_f']; }
 if (!empty($g['norem'])) $w[] = 'COALESCE(v.alb_rem, 0) = 0';
@@ -50,7 +70,7 @@ try { $rs = q("SELECT v.*, t.$tr raz FROM `$tb` v LEFT JOIN `$tn` t ON t.$tk = v
 catch (Throwable $e) { error_log('erpweb cobpag: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 head('Gestió Cobrament-Pagament');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-finestra('Gestió Cobrament-Pagament', 'cobrament', [['cercar', 'Buscar', 'id:bbusca'], ['desar', 'Liquidar', 'id:bliq'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
+finestra('Gestió Cobrament-Pagament', 'cobrament', [['cercar', 'Buscar', 'id:bbusca'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Entrega a compte', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
 $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
 ?>
 <form method="get" id="fbusca" class="cpfil fila" action="cobpag.php"><input type="hidden" name="buscar" value="1">
@@ -59,7 +79,7 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
   <fieldset class="caixeta"><legend><?= h(t('Venciment')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= h($des) ?>"></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= h($fin) ?>"></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Codi')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input name="cod_i" value="<?= h((string)($g['cod_i'] ?? '')) ?>" class="n" style="width:8ch"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="cod_f" value="<?= h((string)($g['cod_f'] ?? '')) ?>" class="n" style="width:8ch"></label></fieldset>
   <fieldset class="caixeta"><label class="k"><input type="checkbox" name="totes" value="1"<?= !isset($g['buscar']) || !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? '')) ?>" style="width:4ch">
-    <label class="k"><input type="checkbox" name="prev" value="1"<?= $prev ? ' checked' : '' ?>> <?= h(t('Previsió')) ?></label><label class="k"><input type="checkbox" name="hist" value="1"<?= $hist ? ' checked' : '' ?>> <?= h(t('Històric')) ?></label>
+    <label class="k"><input type="checkbox" name="prev" value="1"<?= $prev ? ' checked' : '' ?>> <?= h(t('Previsió')) ?></label><label class="k"><input type="checkbox" name="hist" value="1"<?= $hist ? ' checked' : '' ?>> <?= h(t('Històric')) ?></label><label class="k"><input type="checkbox" name="acompte" value="1"<?= $acomp ? ' checked' : '' ?>> <?= h(t('A Compte')) ?></label>
     <label class="k"><input type="checkbox" name="norem" value="1"<?= !empty($g['norem']) ? ' checked' : '' ?>> <?= h(t('No Remesa')) ?></label><label class="k"><input type="checkbox" name="nonorma" value="1"<?= !empty($g['nonorma']) ? ' checked' : '' ?>> <?= h(t('No Norma Bancària')) ?></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Subcompta')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input name="sc_i" value="<?= h((string)($g['sc_i'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="sc_f" value="<?= h((string)($g['sc_f'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"></label></fieldset>
 </form>
@@ -73,13 +93,29 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 <div class="rej cpgrid"><table><thead><tr><th><input type="checkbox" id="cptots" title="<?= h(t('Marcar tots')) ?>"></th><th><?= h(t('Document')) ?></th><th><?= h(t('Data')) ?></th><th><?= h(t('Venciment')) ?></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Raó Social')) ?></th>
   <th class="n"><?= h(t('Total Fra.')) ?></th><th class="n"><?= h(t('Import')) ?></th><th><?= h(t('Subcompta')) ?></th><th class="n"><?= h(t('Remesa')) ?></th><th><?= h(t('Previsió')) ?></th><th><?= h(t('Norma')) ?></th></tr></thead><tbody>
 <?php $tot = 0.0; foreach ($rs as $r) { $tot += (float)$r['alb_pts']; $id = $r['alb_clavef'] . '|' . $r['alb_any'] . '|' . $r['alb_num'];
-  echo '<tr' . (trim((string)$r['alb_cta']) !== '' ? ' class="pagat"' : '') . '><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td>' . h($dd($r['alb_fec'])) . '</td><td>' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
+  echo '<tr' . (trim((string)$r['alb_cta']) !== '' && $r['alb_clavef'] !== VENC_ACOMPTE ? ' class="pagat"' : '') . ' title="' . h($r['alb_est'] === 'A' ? t('Pagat amb entrega a compte') . ' ' . $r['alb_hor'] : ($r['alb_clavef'] === VENC_ACOMPTE ? t('Entrega a compte: Total = entregat, Import = per aplicar') : '')) . '"><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td>' . h($dd($r['alb_fec'])) . '</td><td>' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
      . '<td class="n">' . ($r['alb_ptsf'] !== null ? $m($r['alb_ptsf']) : '') . '</td><td class="n">' . $m($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . ((int)$r['alb_rem'] ? (int)$r['alb_rem'] : '') . '</td><td>' . h((string)$r['alb_ctab']) . '</td><td>' . h($dd($r['alb_fecn'])) . '</td></tr>'; }
 if (!$rs) echo '<tr><td colspan="12" class="mut">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr>'; ?>
 </tbody></table></div>
 <p class="cptot"><?= count($rs) ?> <?= h(t('venciments')) ?> · <?= h(t('Total')) ?> <b><?= $m($tot) ?></b><?= count($rs) >= 1500 ? ' · ' . h(t('(només els 1.500 primers: afina els filtres)')) : '' ?></p>
 </form>
+<dialog id="dacomp" class="dacomp"><form method="post" action="cobpag.php?<?= h(http_build_query(array_diff_key($_GET, ['csrf' => 1]) + ['acompte' => 1, 'buscar' => 1])) ?>">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="acompte">
+  <h3><?= h(t('Entrega a compte')) ?> · <?= h(t($cob ? 'Client' : 'Proveïdor')) ?></h3>
+  <p class="mut"><?= h(t('Quan entri una factura seva, s\'hi descomptarà automàticament.')) ?></p>
+  <label class="c"><span><?= h(t('Codi')) ?></span><input name="ac_cli" class="n" style="width:8ch" data-cerca="<?= $cob ? 'clients' : 'proveidors' ?>" required></label>
+  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="ac_fec" value="<?= date('Y-m-d') ?>" required></label>
+  <label class="c"><span><?= h(t('Import')) ?></span><input name="ac_imp" class="n" style="width:11ch" required></label>
+  <label class="c"><span><?= h(t('Subcompta banc')) ?></span><input name="ac_banc" style="width:11ch" data-cerca="subctes" required></label>
+  <p class="fila"><button><?= h(t('Desar')) ?></button><button type="button" class="sec" id="acno"><?= h(t('Sortir')) ?></button></p>
+</form></dialog>
+<style>.dacomp{border:1px solid #888;padding:14px 18px;font:13px Tahoma,Arial}.dacomp h3{margin:0 0 6px}.dacomp label.c{display:flex;gap:8px;align-items:center;margin:6px 0}.dacomp label.c span{width:12ch}</style>
 <script>
+(function () {
+  var dac = document.getElementById('dacomp');
+  document.getElementById('bacomp').addEventListener('click', function () { dac.showModal(); dac.querySelector('[name=ac_cli]').focus(); });
+  document.getElementById('acno').addEventListener('click', function () { dac.close(); });
+})();
 (function () {
   var fb = document.getElementById('fbusca'), fl = document.getElementById('fliq'), info = document.getElementById('cpsel');
   document.getElementById('bbusca').addEventListener('click', function () { fb.submit(); });

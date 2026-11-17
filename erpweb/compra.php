@@ -4,6 +4,7 @@
 // (els preus de compra són sense IVA; amb R.Equiv. s'hi suma el recàrrec). Mateix ritme que l'albarà de venda (número, Enter, Esc...).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/venciments.php';
 require_login();
 $any = any_actual();
 $t = in_array($_GET['t'] ?? '', ['alb', 'com', 'fac'], true) ? $_GET['t'] : 'alb';
@@ -30,6 +31,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
     csrf_check();
     try { db()->beginTransaction(); $c = q1("SELECT alb_cont FROM `$tc` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
         if (!$c) throw new RuntimeException('Aquest document no existeix.'); if (strtoupper((string)$c['alb_cont']) === 'S') throw new RuntimeException('Ja està comptabilitzat: no es pot esborrar.');
+        if ($t === 'fac') venc_esborrar($any, $k, true);
         ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]); ex("DELETE FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); db()->commit();
         header("Location: $url&esborrat=" . rawurlencode($k)); exit; }
     catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -64,12 +66,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         $set = ['alb_cli' => $prov, 'alb_fec' => $fec, 'alb_re' => $re ? 1 : 0, 'alb_dto' => $dto, 'alb_veh' => mb_substr(trim((string)($_POST['alb_veh'] ?? '')), 0, $t === 'fac' ? 25 : 12) ?: null,
                 'alb_fecf' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['alb_fecf'] ?? '')) ? $_POST['alb_fecf'] : null, 'alb_mon' => (int)($_POST['alb_mon'] ?? 0) ?: null,
                 'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null] + $tot;
-        if ($t === 'fac') $set['alb_pag'] = !empty($_POST['alb_pag']) ? 1 : 0;
+        if ($t === 'fac') { $set['alb_pag'] = !empty($_POST['alb_pag']) ? 1 : 0; $set['alb_st'] = 'S';
+            if (!(int)($cab['alb_pago'] ?? 0) || (int)$cab['alb_cli'] !== $prov) $set['alb_pago'] = (int)(q1('SELECT cli_for FROM proveed WHERE g_cod = ?', [$prov])['cli_for'] ?? 0) ?: null; }
         $ss = []; $vv = []; foreach ($set as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
         ex("UPDATE `$tc` SET " . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
         ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
         foreach ($ls as $l) ex("INSERT INTO `$tl` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv)
                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$any, $k, $l['num'], $cab['alb_serie'], $cab['alb_num'], $l['art'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'], $l['ten'], $l['pv']]);
+        if ($t === 'fac') venc_crear($any, q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]), true);   // venciments (Gestió Pagament) i entregues a compte
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
         header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom)); exit;

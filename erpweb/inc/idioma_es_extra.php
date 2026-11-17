@@ -185,6 +185,13 @@ return [
     'Totes les subcomptes quadren amb la previsió.' => 'Todas las subcuentas cuadran con la previsión.',
     'Surten només les subcomptes on el saldo comptable no coincideix amb els venciments pendents (previsió).' => 'Salen solo las subcuentas donde el saldo contable no coincide con los vencimientos pendientes (previsión).',
     'Correu electrònic' => 'Correo electrónico', 'Enviar per e-mail' => 'Enviar por e-mail', 'No Norma Bancària' => 'No Norma Bancaria', 'Norma' => 'Norma',
+    'A Compte' => 'A Cuenta', 'Entrega a compte' => 'Entrega a cuenta', 'Entrega a compte desada' => 'Entrega a cuenta grabada', 'Pagat amb entrega a compte' => 'Pagado con entrega a cuenta',
+    'Entrega a compte: Total = entregat, Import = per aplicar' => 'Entrega a cuenta: Total = entregado, Importe = por aplicar',
+    'Quan entri una factura seva, s\'hi descomptarà automàticament.' => 'Cuando entre una factura suya, se descontará automáticamente.',
+    'Posa l\'import.' => 'Pon el importe.', 
+    'Una entrega a compte no es liquida: s\'aplica sola a les factures.' => 'Una entrega a cuenta no se liquida: se aplica sola a las facturas.',
+    'Aquesta entrega a compte ja s\'ha aplicat a alguna factura: primer torna a previsió els venciments.' => 'Esta entrega a cuenta ya se ha aplicado a alguna factura: primero devuelve a previsión los vencimientos.',
+    'Aquesta factura té venciments pagats o remesats: primer torna\'ls a previsió.' => 'Esta factura tiene vencimientos pagados o remesados: primero devuélvelos a previsión.',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',
