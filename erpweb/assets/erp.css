@@ -257,6 +257,10 @@ input.groc{background:#ffff9c}
 .gfmodes{display:flex;gap:4px;margin-bottom:8px}.gfmodes a{padding:4px 12px;border:1px solid var(--line);border-radius:4px;background:#f3f0ea;color:var(--ink);text-decoration:none}.gfmodes a.on{background:#fff;color:#1d5bb8;font-weight:600}
 .gfcap{gap:6px 24px;margin-bottom:6px}
 .finestra .rej.gflist{flex:1;min-height:150px;max-height:none;background:#fffde7}
+/* Llistats de Producció */
+.rs.prod{grid-template-columns:minmax(0,420px) max-content minmax(0,340px)}
+.mllista{display:flex;flex-direction:column;max-height:150px;overflow:auto;background:#fffde7;border:1px solid var(--line);padding:2px 6px;margin-bottom:4px;font-size:12.5px}
+.mllista label{display:flex;gap:5px;align-items:center;white-space:nowrap}
 /* Generar Albarans */
 .gen2{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:10px 20px}
 .gen2 fieldset{display:flex;flex-direction:column;gap:4px;padding:6px 12px}

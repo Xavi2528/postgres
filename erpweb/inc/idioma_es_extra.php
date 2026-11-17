@@ -153,6 +153,9 @@ return [
     'Forma de pagament' => 'Forma de pago', 'IVA' => 'IVA',
     'Llistat Repartidor' => 'Listado Repartidor', 'Llistat Comisió' => 'Listado Comisión', 'Representant' => 'Representante', 'Per Client' => 'Por Cliente', 'Comissió' => 'Comisión',
     'Comissions' => 'Comisiones', 'RUTA' => 'RUTA', '(sense)' => '(sin)', 'Número' => 'Número',
+    'Llistat de Producció' => 'Listado de Producción', 'Llistat de Repartiment' => 'Listado de Reparto', 'C.Fabricació' => 'C.Fabricación', 'Imprimir Totals' => 'Imprimir Totales',
+    'Imprimir Total Quantitat' => 'Imprimir Total Cantidad', 'Detallat Grup Producció' => 'Detallado Grupo Producción', 'G.Obrador' => 'G.Obrador', 'Ordenar Per' => 'Ordenar Por',
+    'Codi Equiv.' => 'Código Equiv.', 'Codi Fórmula' => 'Código Fórmula', 'Detallat Per Viatge' => 'Detallado Por Viaje', 'Nom Conf. Rep. Client' => 'Nombre Conf. Rep. Cliente', 'Sense cap marcat: tots.' => 'Sin ninguno marcado: todos.',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',
