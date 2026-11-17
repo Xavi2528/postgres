@@ -6,7 +6,7 @@ declare(strict_types=1);
 const MENUS = [
     'Empresa' => [['Seleccionar', 'empresa.php'], ['Copiar', null], '-', ['Sense Fons', null], ['Series', null], ['Tipus d\'IVA', null], '-',
                   ['Treballadors', null], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', null], ['Sortir', 'salir.php']],
-    'General' => [['Articles', null], ['Clients', 'clients.php'], ['Proveïdors', null]],
+    'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', null]],
     'Vendes' => [['Albarans de Venda', null], ['Generar Albarans', null], ['Plantilles i Viatges', null], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
                  ['Llistat Albarans', null], ['Ordre d\'Entrega', null], ['Comprovació Albarans', null], '-',
                  ['Resum Vendes', null], ['Llistat Costos', null], ['Resum Costos', null], ['Informe anual', null], '-',
@@ -32,7 +32,7 @@ const MENUS = [
 ];
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
-    ['Viatge Plantilla', null, 'viatge'], ['Albarà Venda', null, 'albara'], ['Factures Emeses', null, 'factura'], ['Articles', null, 'article'],
+    ['Viatge Plantilla', null, 'viatge'], ['Albarà Venda', null, 'albara'], ['Factures Emeses', null, 'factura'], ['Articles', 'articles.php', 'article'],
     ['Clients', 'clients.php', 'clients'], ['Proveïdors', null, 'proveidors'], ['Factures Rebudes', null, 'compra'], ['Cobrament Pagament', null, 'cobrament'],
     ['Apunt Comptable', null, 'apunt'], ['Llibre Major', null, 'major'], ['Botigues Tresoreria', null, 'tresoreria'], ['Botigues Desquadrament', null, 'euro'],
 ];

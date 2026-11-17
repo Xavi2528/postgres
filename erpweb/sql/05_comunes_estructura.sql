@@ -1,4 +1,4 @@
--- Generado por paradox2mariadb.ps1 el 17/11/2026 02:05 desde C:\facwin\1
+-- Generado por paradox2mariadb.ps1 el 17/11/2026 02:10 desde C:\facwin\1
 
 -- FACREC (11160 registros en Paradox; clave: clave de Paradox)
 CREATE TABLE IF NOT EXISTS `facrec` (
@@ -761,5 +761,56 @@ CREATE TABLE IF NOT EXISTS `cen_t11prom` (
   `art_tar` INT NULL,
   `art_dto` DECIMAL(15,4) NULL,
   PRIMARY KEY (`art_doc`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- T11ALERG (453 registros en Paradox; clave: clave de Paradox)
+CREATE TABLE IF NOT EXISTS `cen_t11alerg` (
+  `art_cod` INT NOT NULL,
+  `art_ale` INT NOT NULL,
+  PRIMARY KEY (`art_cod`, `art_ale`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- T11ARTB (131 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
+CREATE TABLE IF NOT EXISTS `cen_t11artb` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `art_cod` INT NULL,
+  `art_codm` INT NULL,
+  `art_des` VARCHAR(25) NULL,
+  `art_can` DECIMAL(15,4) NULL,
+  `art_tar` INT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- T11ARTM (7 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
+CREATE TABLE IF NOT EXISTS `cen_t11artm` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `art_cod` INT NULL,
+  `art_codm` INT NULL,
+  `art_des` VARCHAR(25) NULL,
+  `art_can` DECIMAL(15,4) NULL,
+  `art_tar` INT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- T32CAI (9 registros en Paradox; clave: primer campo (no se repite))
+CREATE TABLE IF NOT EXISTS `cen_t32cai` (
+  `g_cod` INT NOT NULL,
+  `g_des` VARCHAR(25) NULL,
+  `g_iva` INT NULL,
+  `g_cv` VARCHAR(9) NULL,
+  PRIMARY KEY (`g_cod`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- T52ALERG (15 registros en Paradox; clave: primer campo (no se repite))
+CREATE TABLE IF NOT EXISTS `cen_t52alerg` (
+  `em_cod` INT NOT NULL,
+  `des1` TEXT NULL,
+  `des2` TEXT NULL,
+  PRIMARY KEY (`em_cod`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

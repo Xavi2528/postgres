@@ -54,7 +54,13 @@ $comunes  = @(
 )
 # Copias de la central de tablas de configuración que tpvweb también tiene (con la columna tienda):
 # para no chocar con ellas en la base de empresa se llaman cen_<tabla>.
-$centralConfig = 'T15CONF','T33PAN','T49TURNO','T11PROM'
+#  [tabla, carpeta]: también los maestros de artículo del TPV que FACWIN guarda en el año (alérgenos, códigos de barras,
+#  compuestos, grupos de caja) y la descripción de los alérgenos (C:\facwin).
+$centralConfig = @(
+  @('T15CONF', $Empresa), @('T33PAN', $Empresa), @('T49TURNO', $Empresa), @('T11PROM', $Empresa),
+  @('T11ALERG', (& $carpetaAny $ultimo)), @('T11ARTB', (& $carpetaAny $ultimo)), @('T11ARTM', (& $carpetaAny $ultimo)), @('T32CAI', (& $carpetaAny $ultimo)),
+  @('T52ALERG', (Split-Path $Empresa))
+)
 # Tablas de tpvweb (la base de empresa las crea con tpvweb/inc/instalar/empresa_tablas.sql) y cuáles son de cada año
 $instalarTpv = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'tpvweb\inc\instalar'
 $tablasTpv = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $instalarTpv 'estructura.sql')), 'CREATE TABLE (?:IF NOT EXISTS )?`(\w+)`') | ForEach-Object { $_.Groups[1].Value.ToLower() })
@@ -102,7 +108,7 @@ function Anadir([string]$parte, [string]$destino) {
 
 # Copias de la central de la configuración de tiendas: cen_t15conf, cen_t33pan... (al final de 05/06)
 foreach ($cc in $centralConfig) {
-  $res += & $conv -Carpeta $Empresa -Tablas $cc -Destino "cen_$cc" -Estructura "$Salida\_c_e.sql" -Datos "$Salida\_c_d.sql"
+  $res += & $conv -Carpeta $cc[1] -Tablas $cc[0] -Destino "cen_$($cc[0])" -Estructura "$Salida\_c_e.sql" -Datos "$Salida\_c_d.sql"
   Anadir "$Salida\_c_e.sql" "$Salida\05_comunes_estructura.sql"; Anadir "$Salida\_c_d.sql" "$Salida\06_comunes_datos.sql"
 }
 

@@ -1,0 +1,212 @@
+<?php
+// Articles (com FACWIN): cercador, capçalera i pestanyes General, Tarifa Venda, Proveïdor, CC Botiga, Cost Article,
+// Dades TPV, Codi Barres TPV, Compost TPV, Traçabilitat, Alergènics i Inf. Nutricional.
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/form.php';
+require_login();
+
+const CAMPS_ART = [
+    // capçalera
+    'art_codp' => ['n'], 'art_des' => ['t', 27], 'art_pesn' => ['m'], 'art_iva' => ['k'], 'art_baj' => ['d'], 'art_tip' => ['b'], 'art_tipc' => ['b'], 'art_tie' => ['b'],
+    'art_gru' => ['k'], 'art_prod' => ['k'], 'art_cta' => ['t', 9], 'art_va' => ['t', 9], 'art_bar' => ['t', 20],
+    // general
+    'art_car' => ['s'], 'art_enc' => ['s'], 'art_env' => ['s'], 'art_sum' => ['b'], 'art_cfab' => ['k'], 'art_mod' => ['k'], 'art_rt' => ['n'],
+    'art_minp' => ['n'], 'art_cenv' => ['m'], 'art_st' => ['b'], 'art_min' => ['n'], 'art_eti' => ['k'],
+    'art_ctai' => ['t', 9], 'art_blc' => ['n'], 'art_pf' => ['m'], 'art_med' => ['k'], 'art_fab' => ['b'], 'art_std' => ['b'], 'art_alm' => ['k'],
+    // cost
+    'art_pcom' => ['m'], 'art_pcom1' => ['m'], 'art_cos' => ['m'], 'art_cos1' => ['m'], 'art_req' => ['b'],
+    // dades TPV
+    'art_pts' => ['b'], 'art_pes' => ['b'], 'art_cdia' => ['b'], 'art_tpv' => ['k'], 'art_ed' => ['b'],
+    'art_e1' => ['b'], 'art_e2' => ['b'], 'art_e3' => ['b'], 'art_e4' => ['b'], 'art_e5' => ['b'], 'art_e6' => ['b'], 'art_e7' => ['b'], 'art_ho' => ['m'],
+    'art_bmp' => ['t', 50], 'art_tex' => ['t', 50], 'art_texe' => ['b'], 'art_enva' => ['n'], 'art_codf' => ['n'], 'art_imp' => ['n'], 'art_bl' => ['n'],
+    // traçabilitat
+    'art_reg' => ['t', 50], 'art_des1' => ['t', 50], 'art_des2' => ['t', 50], 'art_des3' => ['t', 50], 'art_des4' => ['t', 50], 'art_cad' => ['n'],
+    'art_uc' => ['m'], 'art_pc' => ['m'], 'art_up' => ['m'], 'art_tp' => ['t', 60], 'art_eti1' => ['k'], 'art_ing' => ['x'],
+    // inf. nutricional
+    'art_n1' => ['t', 40], 'art_n2' => ['t', 40], 'art_n3' => ['t', 40], 'art_n4' => ['t', 40], 'art_n5' => ['t', 40], 'art_n6' => ['t', 40], 'art_n7' => ['t', 40],
+];
+
+$cod = (int)($_GET['c'] ?? 0); $nou = isset($_GET['nou']); $msg = ''; $err = '';
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_check();
+    try {
+        if (isset($_POST['alta'])) {
+            $nc = trim((string)($_POST['nou_cod'] ?? ''));
+            $nc = $nc === '' ? (int)(q1('SELECT COALESCE(MAX(art_cod), 0) + 1 m FROM articles')['m'] ?? 1) : (int)$nc;
+            if ($nc < 1) throw new RuntimeException('Codi no vàlid.');
+            if (q1('SELECT 1 x FROM articles WHERE art_cod = ?', [$nc])) throw new RuntimeException("Ja hi ha un article amb el codi $nc.");
+            $des = trim((string)($_POST['art_des'] ?? '')); if ($des === '') throw new RuntimeException('Posa la descripció.');
+            ex("INSERT INTO articles (art_cod, art_des, art_tip, art_tipc, art_tie, art_car, art_enc, art_env, art_alm) VALUES (?,?,1,1,1,'N','N','N',1)", [$nc, mb_substr($des, 0, 27)]);
+            header('Location: articles.php?c=' . $nc . '&alta=1'); exit;
+        }
+        if (isset($_POST['desar'])) {
+            if (!q1('SELECT 1 x FROM articles WHERE art_cod = ?', [$cod])) throw new RuntimeException('Aquest article no existeix.');
+            db()->beginTransaction();
+            f_guardar('articles', CAMPS_ART, 'art_cod = ?', [$cod]);
+            // Alergènics: les caselles marcades
+            if (isset($_POST['alergens_form'])) {
+                ex('DELETE FROM cen_t11alerg WHERE art_cod = ?', [$cod]);
+                foreach (array_unique(array_map('intval', (array)($_POST['alergen'] ?? []))) as $a) if ($a > 0 && $a < 100) ex('INSERT INTO cen_t11alerg (art_cod, art_ale) VALUES (?, ?)', [$cod, $a]);
+            }
+            db()->commit();
+            $msg = 'Article desat.';
+        }
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb articles: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+}
+if (isset($_GET['alta'])) $msg = 'Article donat d\'alta: completa la fitxa i desa.';
+
+$f = [];
+if (!$nou) {
+    if (!$cod) $cod = (int)(q1('SELECT MIN(art_cod) m FROM articles')['m'] ?? 0);
+    $f = q1('SELECT * FROM articles WHERE art_cod = ?', [$cod]) ?? [];
+    if (!$f && $cod) $err = $err ?: "No hi ha cap article amb el codi $cod.";
+}
+$ant = $f ? (q1('SELECT MAX(art_cod) c FROM articles WHERE art_cod < ?', [$cod])['c'] ?? null) : null;
+$seg = $f ? (q1('SELECT MIN(art_cod) c FROM articles WHERE art_cod > ?', [$cod])['c'] ?? null) : null;
+
+head('Articles');
+?>
+<div class="mestre">
+<aside class="cerca">
+  <input type="search" id="cerca" placeholder="Cerca: codi, descripció, codi de barres..." autocomplete="off" data-api="api.php?f=articles" data-url="articles.php?c=" aria-label="Cercar article">
+  <ul id="resultats" class="resultats" role="listbox"></ul>
+</aside>
+
+<?php if ($nou): ?>
+<form method="post" class="fitxa" action="articles.php?nou=1">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<div class="cap"><h1>Alta Article</h1><?php if ($err) echo '<span class="err" role="alert">' . h($err) . '</span>'; ?><span class="sp"></span><a class="btn sec" href="articles.php">Cancel·lar</a></div>
+<p class="mut">Deixa el codi buit per posar el següent lliure (<?= (int)(q1('SELECT COALESCE(MAX(art_cod),0)+1 m FROM articles')['m'] ?? 1) ?>).</p>
+<div class="dades">
+  <label class="c"><span>Codi</span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" autofocus></label>
+  <label class="c"><span>Descripció</span><input name="art_des" maxlength="27" required></label>
+</div>
+<p><button name="alta" value="1">Donar d'alta</button></p>
+</form>
+<?php else: ?>
+<form method="post" class="fitxa" action="articles.php?c=<?= $cod ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<div class="cap"><h1>Articles</h1>
+<?php if ($msg) echo '<span class="okmsg" role="status">' . h($msg) . '</span>'; if ($err) echo '<span class="err" role="alert">' . h($err) . '</span>'; ?>
+<span class="sp"></span>
+<?= $ant !== null ? '<a class="btn sec" href="articles.php?c=' . (int)$ant . '" title="Anterior">◀</a>' : '' ?><?= $seg !== null ? '<a class="btn sec" href="articles.php?c=' . (int)$seg . '" title="Següent">▶</a>' : '' ?>
+<a class="btn sec" href="articles.php?nou=1">Alta Article</a>
+<?php if ($f): ?><button name="desar" value="1" title="Desar (Ctrl+S)">Desar</button><?php endif; ?></div>
+<?php if ($f):
+    $ivas = []; try { foreach (q('SELECT g_cod, tpci, g_des FROM tiva ORDER BY g_cod') as $x) $ivas[(string)$x['g_cod']] = rtrim(rtrim(number_format((float)$x['tpci'], 2, '.', ''), '0'), '.') . ' %'; } catch (Throwable $e) {}
+    $impresos = f_opciones('gimpres');
+?>
+<div class="dades d3">
+  <label class="c"><span>Codi</span><input value="<?= h($f['art_cod']) ?>" readonly tabindex="-1" style="width:8ch"></label>
+  <?= f_num('art_codp', 'Equiv. Producció', $f) ?>
+  <fieldset class="radios"><legend>Article de</legend><?= f_chk('art_tip', 'Venda', $f) ?><?= f_chk('art_tipc', 'Compra', $f) ?><?= f_chk('art_tie', 'TPV', $f) ?></fieldset>
+  <?= f_txt('art_des', 'Descripció', $f, 27) ?><?= f_num('art_pesn', 'Pes (0.100 = 100 g)', $f) ?><?= f_sel('art_iva', 'IVA', $f, $ivas) ?>
+  <?= f_sel('art_gru', 'Grup Article', $f, f_opciones('gart')) ?><?= f_txt('art_cta', 'Subcompta Venda', $f, 9, 12) ?><?= f_dat('art_baj', 'Data Baixa', $f) ?>
+  <?= f_sel('art_prod', 'Producció', $f, f_opciones('gprod')) ?><?= f_txt('art_va', 'Devol. Venda', $f, 9, 12) ?><span></span>
+  <?= f_txt('art_bar', 'Codi Barres', $f, 20) ?>
+</div>
+
+<?= f_pestanyes(['g' => 'General', 'tv' => 'Tarifa Venda', 'pr' => 'Proveïdor', 'cc' => 'CC Botiga', 'co' => 'Cost Article', 'tp' => 'Dades TPV',
+                 'cb' => 'Codi Barres TPV', 'cm' => 'Compost TPV', 'tr' => 'Traçabilitat', 'al' => 'Alergènics', 'nu' => 'Inf.Nutricional']) ?>
+
+<section id="g" class="pest" role="tabpanel"><div class="dues"><div>
+  <div class="fila"><?= f_chksn('art_car', 'Càrrec', $f) ?><?= f_chksn('art_enc', 'Encàrrec', $f) ?><?= f_chksn('art_env', 'Envasat', $f) ?></div>
+  <?= f_chk('art_sum', 'Copiar al Generar Albarans', $f) ?>
+  <?= f_sel('art_cfab', 'Centre Fabricació', $f, f_opciones('gfab')) ?><?= f_sel('art_mod', 'Tipus Article', $f, f_opciones('gtipo')) ?>
+  <?= f_num('art_rt', 'G.Obrador', $f) ?><?= f_num('art_minp', 'Quantitat Mínima Producció', $f) ?><?= f_num('art_cenv', 'Envàs General', $f) ?>
+  <div class="fila"><?= f_chk('art_st', 'Control Stock', $f) ?><?= f_num('art_min', 'Stock Mínim', $f) ?></div>
+  <?= f_sel('art_eti', 'Etiqueta Venda', $f, $impresos) ?>
+</div><div>
+  <div class="fila"><?= f_txt('art_ctai', 'Fórmula Base', $f, 9, 10) ?><?= f_num('art_blc', 'Fórmula Article', $f) ?></div>
+  <div class="fila"><?= f_num('art_pf', 'Pes art. fórmula', $f) ?><?= f_sel('art_med', 'Mesura', $f, f_opciones('gmed')) ?></div>
+  <div class="fila"><?= f_chk('art_fab', 'Article de Fabricació', $f) ?><?= f_chk('art_std', 'Article de Producció', $f) ?></div>
+  <?= f_sel('art_alm', 'Magatzem', $f, f_opciones('almacen')) ?>
+  <?php
+  $st = []; try { $st = q('SELECT s.art_alm, a.g_des, s.art_lot, s.art_cad, s.art_st FROM artst s LEFT JOIN almacen a ON a.g_cod = s.art_alm WHERE s.art_cod = ? ORDER BY s.art_alm, s.art_lot', [$cod]); } catch (Throwable $e) {}
+  echo f_rejilla($st, ['art_alm' => ['Cod.', 'n'], 'g_des' => ['Nom'], 'art_lot' => ['Lot'], 'art_cad' => ['Caducitat', 'd'], 'art_st' => ['Actual', 'm']]);
+  echo '<p><b>Total existències: ' . h(number_format(array_sum(array_map(fn($x) => (float)$x['art_st'], $st)), 2, ',', '.')) . '</b></p>';
+  ?>
+</div></div></section>
+
+<section id="tv" class="pest" role="tabpanel" hidden>
+  <?= f_rejilla_q('SELECT n.g_des, p.pv1, p.pv1s, p.dto1, p.art_fec, p.art_ant FROM artpreu p LEFT JOIN artnomt n ON n.g_cod = p.art_tar WHERE p.art_cod = ? ORDER BY p.art_tar', [$cod],
+        ['g_des' => ['TARIFA'], 'pv1' => ['P.V.P', 'm'], 'pv1s' => ['Sense IVA', 'm'], 'dto1' => ['Dte', 'm'], 'art_fec' => ['Data M.', 'd'], 'art_ant' => ['P.V.P Ant.', 'm']]) ?>
+</section>
+
+<section id="pr" class="pest" role="tabpanel" hidden>
+  <?= f_rejilla_q('SELECT p.art_prov, v.g_des, p.art_des, p.art_cenv, p.art_en, p.art_dto, p.art_pvf, p.art_fec, p.art_can, p.art_cos FROM artprov p LEFT JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = ? ORDER BY p.art_num', [$cod],
+        ['art_prov' => ['Prov.', 'n'], 'g_des' => ['Raó Social'], 'art_des' => ['Nom Article'], 'art_cenv' => ['Env.', 'm'], 'art_en' => ['Preu', 'm'], 'art_dto' => ['Dte', 'm'],
+         'art_pvf' => ['P. Verd', 'm'], 'art_fec' => ['Última Compra', 'd'], 'art_can' => ['Quantitat', 'm'], 'art_cos' => ['Cost', 'm']]) ?>
+</section>
+
+<section id="cc" class="pest" role="tabpanel" hidden>
+  <?= f_rejilla_q('SELECT c.art_cli, t.em_nom, g.g_des FROM artcli c LEFT JOIN t49ten t ON t.em_cod = c.art_cli LEFT JOIN gcentro g ON g.g_cod = c.art_cen WHERE c.art_cod = ? ORDER BY c.art_cli', [$cod],
+        ['art_cli' => ['Botiga', 'n'], 'em_nom' => ['Raó Social'], 'g_des' => ['Centre Cost']]) ?>
+</section>
+
+<section id="co" class="pest" role="tabpanel" hidden>
+  <div class="fila"><?= f_num('art_pcom', 'Cost Compra', $f, 11) ?><?= f_num('art_pcom1', 'Anterior', $f, 11) ?><?= f_chk('art_req', 'R.Equiv.', $f) ?></div>
+  <div class="fila"><?= f_num('art_cos', 'Cost Venda', $f, 11) ?><?= f_num('art_cos1', 'Anterior', $f, 11) ?></div>
+  <?= f_rejilla_q('SELECT n.g_des, p.pv1, p.pv1s, p.ben, p.pvis, p.pvi, p.dif, p.bent FROM artpreu p LEFT JOIN artnomt n ON n.g_cod = p.art_tar WHERE p.art_cod = ? ORDER BY p.art_tar', [$cod],
+        ['g_des' => ['TARIFA'], 'pv1' => ['P.V.P', 'm'], 'pv1s' => ['Sense IVA', 'm'], 'ben' => ['% Ben.', 'm'], 'pvis' => ['Preu Ideal', 'm'], 'pvi' => ['Ideal +IVA', 'm'], 'dif' => ['Dif Tar-Ideal', 'm'], 'bent' => ['BEN. NET', 'm']]) ?>
+</section>
+
+<section id="tp" class="pest" role="tabpanel" hidden><div class="dues"><div>
+  <div class="fila"><?= f_chk('art_pts', 'PVP Lliure', $f) ?><?= f_chk('art_pes', 'Pes', $f) ?><?= f_chk('art_cdia', 'Stock Diari', $f) ?></div>
+  <?= f_sel('art_tpv', 'Grup Caixa', $f, f_opciones('cen_t32cai')) ?>
+  <?= f_chk('art_ed', 'Encàrrecs control Fabricació Dies', $f) ?>
+  <fieldset class="radios"><legend>Fabricació</legend>
+    <?php foreach (['art_e1' => 'Dilluns', 'art_e2' => 'Dimarts', 'art_e3' => 'Dimecres', 'art_e4' => 'Dijous', 'art_e5' => 'Divendres', 'art_e6' => 'Dissabte', 'art_e7' => 'Diumenge'] as $c => $t) echo f_chk($c, $t, $f); ?>
+  </fieldset>
+  <?= f_num('art_ho', 'Hores fabricació', $f) ?>
+</div><div>
+  <?= f_txt('art_bmp', 'Imatge', $f, 50) ?><?= f_txt('art_tex', 'Comentari', $f, 50) ?><?= f_chk('art_texe', 'Mostrar Dades Comentari', $f) ?>
+  <?= f_num('art_enva', 'Codi Equiv. Stock', $f) ?><?= f_num('art_codf', 'Codi Fabricació', $f) ?><?= f_num('art_imp', 'Impresora', $f) ?>
+</div></div></section>
+
+<section id="cb" class="pest" role="tabpanel" hidden>
+  <?= f_rejilla_q('SELECT art_des FROM cen_t11artb WHERE art_cod = ? ORDER BY art_des', [$cod], ['art_des' => ['Codi Barres']]) ?>
+</section>
+
+<section id="cm" class="pest" role="tabpanel" hidden>
+  <?= f_rejilla_q('SELECT art_codm, art_des, art_can FROM cen_t11artm WHERE art_cod = ? ORDER BY art_codm', [$cod], ['art_codm' => ['Art.', 'n'], 'art_des' => ['Nom'], 'art_can' => ['Quantitat', 'm']]) ?>
+  <?= f_num('art_bl', 'Compost Nº Articles lliures', $f) ?>
+</section>
+
+<section id="tr" class="pest" role="tabpanel" hidden><div class="dues"><div>
+  <?= f_txt('art_reg', 'Registre Sanitari', $f, 50) ?>
+  <?php foreach (['art_des1', 'art_des2', 'art_des3', 'art_des4'] as $i => $c) echo f_txt($c, $i ? '' : 'Ingredients Tipus env.', $f, 50); ?>
+  <?= f_num('art_cad', 'Consumir preferentment abans de (dies)', $f) ?>
+  <div class="fila"><?= f_num('art_uc', 'Uni.Caixa', $f) ?><?= f_num('art_pc', 'Pes Caixa', $f) ?></div>
+  <div class="fila"><?= f_num('art_up', 'Uni./Palet', $f) ?><?= f_txt('art_tp', 'T.Art', $f, 60) ?></div>
+  <?= f_sel('art_eti1', 'Etiqueta', $f, $impresos) ?>
+</div><div>
+  <label class="c" style="grid-template-columns:1fr"><span>+ Ingredients</span><textarea name="art_ing" rows="12"><?= h($f['art_ing'] ?? '') ?></textarea></label>
+</div></div></section>
+
+<section id="al" class="pest" role="tabpanel" hidden>
+  <input type="hidden" name="alergens_form" value="1">
+  <?php
+  $te = []; try { foreach (q('SELECT art_ale FROM cen_t11alerg WHERE art_cod = ?', [$cod]) as $x) $te[(int)$x['art_ale']] = 1; } catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
+  $desc = []; try { foreach (q('SELECT em_cod, des1 FROM cen_t52alerg ORDER BY em_cod') as $x) $desc[(int)$x['em_cod']] = (string)$x['des1']; } catch (Throwable $e) {}
+  if (!$desc) $desc = array_fill_keys(range(1, 14), '');
+  echo '<div class="alergens">';
+  foreach ($desc as $n => $d) {
+      $tit = trim(strtok(str_replace("\r", '', $d) ?: (string)$n, "\n"));
+      echo '<label class="k" title="' . h($d) . '"><input type="checkbox" name="alergen[]" value="' . $n . '"' . (isset($te[$n]) ? ' checked' : '') . '> ' . h($tit !== '' ? $tit : (string)$n) . '</label>';
+  }
+  echo '</div>';
+  ?>
+</section>
+
+<section id="nu" class="pest" role="tabpanel" hidden>
+  <h3>INF. NUTRICIONAL</h3>
+  <?php foreach (['art_n1' => 'Valor energètic kJ/kcal', 'art_n2' => 'Greixos (g)', 'art_n3' => 'dels quals saturats (g)', 'art_n4' => 'Hidrats de carboni (g)',
+                  'art_n5' => 'dels quals sucres (g)', 'art_n6' => 'Proteïnes (g)', 'art_n7' => 'Sal (g)'] as $c => $t) echo f_txt($c, $t, $f, 40, 20); ?>
+</section>
+<?php endif; ?>
+</form>
+<?php endif; ?>
+</div>
+<?php foot();

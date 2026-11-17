@@ -1,4 +1,4 @@
--- Generado por paradox2mariadb.ps1 el 17/11/2026 02:05 desde C:\facwin
+-- Generado por paradox2mariadb.ps1 el 17/11/2026 02:10 desde C:\facwin
 
 -- BALANCE (497 registros en Paradox; clave: id nuevo (el primer campo se repite o está vacío))
 CREATE TABLE IF NOT EXISTS `balance` (

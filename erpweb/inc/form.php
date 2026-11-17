@@ -13,6 +13,7 @@ function f_valor(string $c, array $def, $v) {
         case 'm': $v = str_replace(',', '.', trim((string)$v)); if ($v === '') return null; if (!is_numeric($v)) throw new RuntimeException("«{$c}» ha de ser un número."); return $v;
         case 'd': $v = trim((string)$v); if ($v === '') return null; if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) throw new RuntimeException("«{$c}» ha de ser una data."); return $v;
         case 'b': return !empty($v) ? 1 : 0;
+        case 's': return !empty($v) ? 'S' : 'N';                         // casilla guardada como S/N (como FACWIN)
         case 'l': $v = (string)$v; if ($v === '') return null; if (!in_array($v, array_map('strval', $def[1]), true)) throw new RuntimeException("Valor no vàlid a «{$c}»."); return $v;
         case 'k': $v = trim((string)$v); return $v === '' ? null : $v;   // desplegable de otra tabla: el valor sale de la propia lista
     }
@@ -22,7 +23,7 @@ function f_valor(string $c, array $def, $v) {
 function f_guardar(string $tabla, array $campos, string $where, array $whereVals): int {
     $set = []; $vals = [];
     foreach ($campos as $c => $def) {
-        if ($def[0] !== 'b' && !array_key_exists($c, $_POST)) continue;
+        if (!in_array($def[0], ['b', 's'], true) && !array_key_exists($c, $_POST)) continue;
         $set[] = "`$c` = ?"; $vals[] = f_valor($c, $def, $_POST[$c] ?? null);
     }
     if (!$set) return 0;
@@ -41,6 +42,14 @@ function f_dat(string $c, string $etq, array $f): string {
 }
 function f_chk(string $c, string $etq, array $f): string {
     return '<label class="k"><input type="checkbox" name="' . $c . '" id="' . $c . '" value="1"' . (!empty($f[$c]) ? ' checked' : '') . '> ' . h($etq) . '</label>';
+}
+function f_chksn(string $c, string $etq, array $f): string {
+    return '<label class="k"><input type="checkbox" name="' . $c . '" id="' . $c . '" value="1"' . (strtoupper((string)($f[$c] ?? '')) === 'S' ? ' checked' : '') . '> ' . h($etq) . '</label>';
+}
+/** Rejilla de una consulta: si la consulta falla (p. ej. falta una tabla), lo dice en la propia rejilla y el resto de la página sigue. */
+function f_rejilla_q(string $sql, array $p, array $cols, string $vacio = 'No hi ha cap línia.'): string {
+    try { return f_rejilla(q($sql, $p), $cols, $vacio); }
+    catch (Throwable $e) { error_log('erpweb rejilla: ' . $e->getMessage()); return '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
 }
 /** Desplegable con las filas de otra tabla: [código => texto]. */
 function f_opciones(string $tabla, string $clave = 'g_cod', string $texto = 'g_des', string $orden = ''): array {

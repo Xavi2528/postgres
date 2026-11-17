@@ -1,4 +1,4 @@
--- Generado por paradox2mariadb.ps1 el 17/11/2026 02:05 desde C:\facwin\1\2026
+-- Generado por paradox2mariadb.ps1 el 17/11/2026 02:10 desde C:\facwin\1\2026
 
 -- ALBCAB (una tabla para todos: any; clave: any + clave de Paradox)
 CREATE TABLE IF NOT EXISTS `albcab` (
