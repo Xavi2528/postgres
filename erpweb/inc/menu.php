@@ -75,7 +75,9 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     $nomEmp = empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual();
     $tg = $target ? ' target="' . h($target) . '"' : '';
     // Com la barra de títol de FACWIN: només l'empresa i l'any (per sortir: Empresa > Sortir; pantalla completa: F11)
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b></header>';
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span>'
+       . '<a href="salir.php" target="_top" id="tancar" class="tancar" title="Tancar l\'Oficina" aria-label="Tancar l\'Oficina">'
+       . '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></header>';
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h($nom) . '</button><div class="drop" role="menu">';

@@ -130,6 +130,16 @@
     document.addEventListener('fullscreenchange', function () { pc.textContent = document.fullscreenElement ? 'Sortir de pantalla completa' : 'Pantalla completa'; });
   }
 
+  // ---- X de dalt a la dreta: tanca la sessió i, si el navegador ho deixa, la finestra; si no, torna a l'entrada ----
+  var tancar = document.getElementById('tancar');
+  if (tancar) tancar.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    fetch('salir.php', { credentials: 'same-origin', redirect: 'manual' }).catch(function () {}).then(function () {
+      try { window.close(); } catch (e) {}
+      setTimeout(function () { location.href = 'login.php'; }, 300);   // el navegador no deixa tancar-la: a l'entrada
+    });
+  });
+
   // ---- Reloj de la barra de estado ----
   var hora = document.getElementById('hora');
   if (hora) setInterval(function () { var d = new Date(); hora.textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'); }, 1000);

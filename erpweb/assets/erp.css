@@ -17,6 +17,10 @@ header.titol{display:flex;align-items:center;gap:14px;background:var(--ac);color
 header.titol .logo{font-weight:700;letter-spacing:.03em;opacity:.85}
 header.titol a{color:#fff;text-decoration:none;padding:3px 9px;border:1px solid rgba(255,255,255,.45);border-radius:5px}
 .sp{flex:1}
+header.titol{padding-right:0}
+header.titol a.tancar{display:flex;align-items:center;justify-content:center;width:46px;align-self:stretch;margin:-5px 0;padding:0;border:0;border-radius:0}
+header.titol a.tancar svg{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+header.titol a.tancar:hover,header.titol a.tancar:focus-visible{background:#c42b1c;outline:none}
 header.titol .ptc{background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;padding:3px 9px;border-radius:5px;font-size:13px}
 nav.menus{display:flex;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line);padding:0 4px}
 .menu{position:relative}
