@@ -4,6 +4,19 @@ require __DIR__ . '/inc/app.php';
 require_login();
 $any = any_actual();
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
+// Amb els formats de FACWIN (.QR2): el de cada client i les seves còpies. ?ks=A1,A2,... = uns quants albarans en un sol treball;
+// ?f=NOM.QR2 = provar un format concret. Si el format no s'ha pujat, es fa servir la impressió senzilla de sota.
+$avisMotor = '';
+if (empty($_GET['senzill'])) {
+    try {
+        require_once __DIR__ . '/inc/imprimir.php';
+        $claus = array_values(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9]/', '', $x), explode(',', (string)($_GET['ks'] ?? $k)))));
+        $f = isset($_GET['f']) ? basename(str_replace('\\', '/', (string)$_GET['f'])) : null;
+        $r = $claus ? imp_albarans($any, $claus, $f) : null;
+        if ($r && $r['pagines']) { echo qr2_pagina($r, t('Albarà') . ' ' . implode(', ', $claus)); exit; }
+        if ($r && $r['falten']) $avisMotor = t('Falta pujar el format') . ': ' . implode(', ', $r['falten']) . ' (' . t('Utilitats > Pujar formats d\'impressió') . ')';
+    } catch (Throwable $e) { error_log('erpweb motor impressio: ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine()); $avisMotor = t('Error del motor d\'impressió') . ': ' . $e->getMessage(); }
+}
 $cab = null; $lin = []; $cli = null; $emp = null; $err = '';
 try {
     $cab = q1('SELECT * FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
@@ -40,7 +53,7 @@ $q = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ',');
 </style></head><body>
 <?php if ($err): ?><div class="full"><p><?= h($err) ?></p></div>
 <?php else: ?>
-<div class="eines"><button type="button" onclick="window.print()"><?= h(t('Imprimir')) ?></button></div>
+<div class="eines"><button type="button" onclick="window.print()"><?= h(t('Imprimir')) ?></button><?php if ($avisMotor): ?><span style="color:#ffd27a;margin-left:14px;font:13px Arial"><?= h($avisMotor) ?></span><?php endif; ?></div>
 <div class="full">
   <div class="cap">
     <div class="emp"><b><?= h($emp['em_nom'] ?? '') ?></b><br><?= h($emp['em_dir'] ?? '') ?><br><?= h($emp['em_pob'] ?? '') ?><br>NIF <?= h($emp['em_dni'] ?? '') ?><?= !empty($emp['em_te1']) ? '<br>Tel. ' . h($emp['em_te1']) : '' ?></div>

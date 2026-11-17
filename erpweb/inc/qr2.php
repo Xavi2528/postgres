@@ -1,0 +1,319 @@
+<?php
+// Motor d'impressió amb els formats de FACWIN (.QR2 de QuickReport): llegeix el format (text de formulari Delphi),
+// hi posa les dades i el dibuixa en HTML amb les posicions exactes en mil·límetres (@page amb la mida del paper).
+// Els formats es pugen a una carpeta privada del servidor (Utilitats > Pujar formats d'impressió); no van a GitHub.
+declare(strict_types=1);
+
+// ======================= 1. Lector del format (text de formulari Delphi) =======================
+function qr2_dir(): string { return rtrim((string)(cfg('formats_dir') ?: dirname(__DIR__, 3) . '/fleca360-formats'), '/\\'); }
+/** Camí del fitxer d'un format pel nom que diu la taula d'impresos (p. ex. "etiquetas\ALB.24x11.QR2"), sense distingir majúscules. */
+function qr2_fitxer(string $nom): ?string {
+    $base = mb_strtolower(basename(str_replace('\\', '/', $nom))); $dir = qr2_dir();
+    if ($base === '' || !is_dir($dir)) return null;
+    foreach ((array)scandir($dir) as $f) if (mb_strtolower((string)$f) === $base && is_file("$dir/$f")) return "$dir/$f";
+    return null;
+}
+/** Converteix un valor de text Delphi ('abc'#39'def' + ...) a UTF-8. */
+function qr2_str(string $v): string {
+    $out = ''; $n = strlen($v); $i = 0;
+    while ($i < $n) {
+        $c = $v[$i];
+        if ($c === "'") { $j = $i + 1; $s = '';
+            while ($j < $n) { if ($v[$j] === "'") { if ($j + 1 < $n && $v[$j + 1] === "'") { $s .= "'"; $j += 2; continue; } break; } $s .= $v[$j++]; }
+            $out .= mb_convert_encoding($s, 'UTF-8', 'Windows-1252'); $i = $j + 1; }
+        elseif ($c === '#') { $j = $i + 1; $d = ''; while ($j < $n && ctype_digit($v[$j])) $d .= $v[$j++];
+            $out .= mb_convert_encoding(chr(((int)$d) & 255), 'UTF-8', 'Windows-1252'); $i = $j; }
+        else $i++;
+    }
+    return $out;
+}
+/** Llegeix el text del .QR2 i torna l'arbre: ['c' => classe, 'n' => nom, 'p' => [propietat => valor], 'f' => [fills]]. */
+function qr2_llegir(string $txt): array {
+    $ls = preg_split('/\r\n|\r|\n/', $txt); $i = 0; $n = count($ls);
+    $node = function () use (&$node, &$i, $ls, $n): array {
+        $l = trim($ls[$i++]);
+        preg_match('/^(?:object|inherited|inline)\s+(?:(\w+)\s*:\s*)?(\w+)/i', $l, $m);
+        $o = ['c' => $m[2] ?? '', 'n' => $m[1] ?? '', 'p' => [], 'f' => []];
+        while ($i < $n) {
+            $l = trim($ls[$i]);
+            if ($l === '') { $i++; continue; }
+            if (strcasecmp($l, 'end') === 0) { $i++; break; }
+            if (preg_match('/^(object|inherited|inline)\s/i', $l)) { $o['f'][] = $node(); continue; }
+            $i++;
+            if (!preg_match('/^([\w\.]+)\s*=\s*(.*)$/', $l, $m)) continue;
+            [$k, $v] = [$m[1], $m[2]];
+            if ($v === '(') {                                            // llista ( ... )
+                $items = [];
+                while ($i < $n) { $x = trim($ls[$i++]); $fi = str_ends_with($x, ')'); if ($fi) $x = substr($x, 0, -1);
+                    if ($x !== '') { while (str_ends_with($x, '+') && $i < $n) $x = rtrim(substr($x, 0, -1)) . trim($ls[$i++]); $items[] = ($x[0] === "'" || $x[0] === '#') ? qr2_str($x) : $x; }
+                    if ($fi) break; }
+                $o['p'][$k] = $items;
+            } elseif ($v === '{') {                                      // dades binàries en hexadecimal (imatges)
+                $hex = ''; while ($i < $n) { $x = trim($ls[$i++]); $fi = str_ends_with($x, '}'); $hex .= rtrim($x, '}'); if ($fi) break; }
+                $o['p'][$k] = $hex;
+            } else {
+                while (str_ends_with($v, '+') && $i < $n) $v = rtrim(substr($v, 0, -1)) . trim($ls[$i++]);
+                $o['p'][$k] = ($v !== '' && ($v[0] === "'" || $v[0] === '#')) ? qr2_str($v) : $v;
+            }
+        }
+        return $o;
+    };
+    $arrels = [];
+    while ($i < $n) { if (preg_match('/^\s*(object|inherited|inline)\s/i', $ls[$i])) $arrels[] = $node(); else $i++; }
+    return $arrels;
+}
+function qr2_cerca(array $nodes, callable $f, array &$res = []): array { foreach ($nodes as $x) { if ($f($x)) $res[] = $x; qr2_cerca($x['f'], $f, $res); } return $res; }
+
+// ======================= 2. Format de números i dates (com Delphi FormatFloat) =======================
+function qr2_num(float $v, string $mask): string {
+    $mask = trim($mask); if ($mask === '') return qr2_def($v);
+    $sec = explode(';', $mask); if ($v < 0 && isset($sec[1]) && $sec[1] !== '') { $mask = $sec[1]; $v = -$v; } else $mask = $sec[0];
+    if (isset($sec[2]) && $v == 0 && $sec[2] !== '') return $sec[2];
+    $p = strpos($mask, '.'); $dec = $p === false ? 0 : strlen(preg_replace('/[^0#]/', '', substr($mask, $p + 1)));
+    $minDec = $p === false ? 0 : strlen(preg_replace('/[^0]/', '', substr($mask, $p + 1)));
+    $mil = strpos($mask, ',') !== false;
+    $s = number_format(abs($v), $dec, ',', $mil ? '.' : '');
+    if ($dec > $minDec) { [$e, $d] = explode(',', $s) + [1 => '']; $d = rtrim($d, '0'); if (strlen($d) < $minDec) $d = str_pad($d, $minDec, '0'); $s = $e . ($d !== '' ? ',' . $d : ''); }
+    $ent = $p === false ? $mask : substr($mask, 0, $p);
+    if (strpos($ent, '0') === false && (float)$s == 0 && $dec === 0) $s = '';
+    $pre = ''; $suf = ''; if (preg_match('/^([^#0,\.]*)/', $mask, $m)) $pre = $m[1]; if (preg_match('/([^#0,\.]*)$/', $mask, $m)) $suf = $m[1];
+    return ($v < 0 ? '-' : '') . $pre . $s . $suf;
+}
+function qr2_def($v): string {                                            // com FloatToStr de Delphi (coma decimal)
+    if (is_float($v) || is_int($v)) { $s = rtrim(rtrim(number_format((float)$v, 6, ',', ''), '0'), ','); return $s === '-0' ? '0' : $s; }
+    return (string)$v;
+}
+
+// ======================= 3. Expressions de QuickReport =======================
+/** Avalua una expressió (camps, + - * /, comparacions, and/or/not, COPY, SUM, IF, STR, UPPER...). $ctx: callable(nom) → valor; $sum: callable(expr) → suma. */
+function qr2_expr(string $e, callable $ctx, callable $sum) {
+    preg_match_all('/\s*(\d+(?:\.\d+)?|\'(?:[^\']|\'\')*\'|[A-Za-z_][\w\.]*|<>|<=|>=|[-+*\/=<>(),])/A', $e, $m);
+    $t = $m[1]; $i = 0;
+    $peek = function () use (&$t, &$i) { return $t[$i] ?? null; };
+    $expr = null;
+    $prim = function () use (&$t, &$i, &$expr, $ctx, $sum, $e) {
+        $x = $t[$i++] ?? null; if ($x === null) return '';
+        if ($x === '(') { $v = $expr(); $i++; return $v; }
+        if ($x === '-') return -(float)$expr(3);
+        if ($x[0] === "'") return str_replace("''", "'", substr($x, 1, -1));
+        if (is_numeric($x)) return (float)$x;
+        $u = strtoupper($x);
+        if ($u === 'NOT') return !$expr(3);
+        if ($u === 'TRUE') return true; if ($u === 'FALSE') return false;
+        if (($t[$i] ?? '') === '(') {                                  // funció
+            $i++; $args = []; $raw = [];
+            if (($t[$i] ?? '') !== ')') { do { $ini = $i; $args[] = $u === 'SUM' ? null : $expr(); $raw[] = $ini; } while (($t[$i] ?? '') === ',' && ++$i); }
+            if ($u === 'SUM') { $j = $raw[0] ?? $i; $prof = 0; $s = ''; while ($j < count($t)) { if ($t[$j] === '(') $prof++; if ($t[$j] === ')') { if ($prof === 0) break; $prof--; } $s .= $t[$j++] . ' '; } $i = $j; $i++; return $sum(trim($s)); }
+            $i++;
+            switch ($u) {
+                case 'COPY': return mb_substr((string)($args[0] ?? ''), max(0, (int)($args[1] ?? 1) - 1), (int)($args[2] ?? 0));
+                case 'IF': return !empty($args[0]) ? ($args[1] ?? '') : ($args[2] ?? '');
+                case 'STR': return qr2_def($args[0] ?? '');
+                case 'UPPER': return mb_strtoupper((string)($args[0] ?? '')); case 'LOWER': return mb_strtolower((string)($args[0] ?? ''));
+                case 'INT': return (float)(int)($args[0] ?? 0); case 'FRAC': return (float)($args[0] ?? 0) - (int)($args[0] ?? 0);
+                case 'FORMATNUMERIC': return qr2_num((float)($args[1] ?? 0), (string)($args[0] ?? ''));
+                case 'DATE': return date('d/m/Y'); case 'TIME': return date('H:i');
+                case 'LENGTH': return (float)mb_strlen((string)($args[0] ?? ''));
+                default: return $args[0] ?? '';
+            }
+        }
+        return $ctx($x);
+    };
+    // precedència: 0 or · 1 and · 2 comparació · 3 + - · 4 * /
+    $expr = function (int $min = 0) use (&$expr, &$t, &$i, $prim) {
+        $nivell = function ($op) { $u = strtoupper((string)$op); return $u === 'OR' ? 0 : ($u === 'AND' ? 1 : (in_array($u, ['=', '<>', '<', '>', '<=', '>='], true) ? 2 : (in_array($u, ['+', '-'], true) ? 3 : (in_array($u, ['*', '/'], true) ? 4 : -1)))); };
+        $a = $min >= 5 ? $prim() : ($min === 4 ? $prim() : $expr($min + 1));
+        if ($min >= 4) {
+            while (($op = $t[$i] ?? null) !== null && $nivell($op) === 4) { $i++; $b = $prim(); $a = $op === '*' ? (float)$a * (float)$b : ((float)$b != 0 ? (float)$a / (float)$b : 0.0); }
+            return $a;
+        }
+        while (($op = $t[$i] ?? null) !== null && $nivell($op) === $min) {
+            $i++; $b = $expr($min + 1); $u = strtoupper($op);
+            switch ($u) {
+                case 'OR': $a = $a || $b; break; case 'AND': $a = $a && $b; break;
+                case '+': $a = (is_string($a) || is_string($b)) ? qr2_def($a) . qr2_def($b) : (float)$a + (float)$b; break;
+                case '-': $a = (float)$a - (float)$b; break;
+                case '=': $a = is_numeric($a) && is_numeric($b) ? (float)$a == (float)$b : (string)$a === (string)$b; break;
+                case '<>': $a = is_numeric($a) && is_numeric($b) ? (float)$a != (float)$b : (string)$a !== (string)$b; break;
+                case '<': $a = $a < $b; break; case '>': $a = $a > $b; break; case '<=': $a = $a <= $b; break; case '>=': $a = $a >= $b; break;
+            }
+        }
+        return $a;
+    };
+    try { return $expr(0); } catch (Throwable $ex) { return ''; }
+}
+
+// ======================= 4. Dibuix en HTML (mm) =======================
+/**
+ * Dibuixa documents amb un format. $docs: llista de ['ds' => [nomDataset => fila], 'linies' => [files], 'ds_linia' => callable(fila) → [nomDataset => fila]].
+ * Torna l'HTML de totes les pàgines (cada document comença a pàgina nova).
+ */
+function qr2_html(array $arbre, array $docs, int $copies = 1): array {
+    $rep = qr2_cerca($arbre, fn($x) => stripos($x['c'], 'QuickRep') !== false || stripos($x['c'], 'DesignQuickReport') !== false)[0] ?? null;
+    if (!$rep) throw new RuntimeException('El format no té cap informe (QuickReport).');
+    $pv = array_map('floatval', (array)($rep['p']['Page.Values'] ?? [100, 2970, 100, 2100, 100, 100, 0]));
+    [$mT, $alt, $mB, $ample, $mL] = [$pv[0] / 10, $pv[1] / 10, $pv[2] / 10, $pv[3] / 10, $pv[4] / 10];
+    if (($rep['p']['Page.Orientation'] ?? '') === 'poLandscape' && $alt < $ample === false) [$alt, $ample] = [$ample, $alt];
+    // camps de cada dataset (format de visualització) i noms de taula
+    $dm = qr2_cerca($arbre, fn($x) => $x['c'] === 'TRuntimeDatamodule')[0] ?? ['f' => []];
+    $fmt = []; $taules = [];
+    foreach ($dm['f'] as $d) {
+        if (!preg_match('/^T(Query|Table)$/', $d['c'])) continue;
+        $tb = strtolower((string)preg_replace('/\.db$/i', '', basename(str_replace(['\\', "'", '"'], ['/', '', ''], (string)($d['p']['TableName'] ?? '')))));
+        if ($tb === '' && !empty($d['p']['SQL.Strings'])) { $sql = implode(' ', (array)$d['p']['SQL.Strings']); if (preg_match('/from\s+["\']?([\w\.\\\\]+)/i', $sql, $m)) $tb = strtolower(preg_replace('/\.db$/i', '', basename(str_replace('\\', '/', $m[1])))); }
+        $taules[strtoupper($d['n'])] = $tb;
+        foreach ($d['f'] as $c) if (!empty($c['p']['FieldName']) && !empty($c['p']['DisplayFormat'])) $fmt[strtoupper($d['n'])][strtolower($c['p']['FieldName'])] = (string)$c['p']['DisplayFormat'];
+    }
+    // bandes
+    $bandes = [];
+    foreach (qr2_cerca([$rep], fn($x) => in_array($x['c'], ['TQRDesignBand', 'TQRDesignSubdetail', 'TQRDesignGroup', 'TQRBand', 'TQRSubDetail', 'TQRGroup'], true)) as $b) {
+        $sv = (array)($b['p']['Size.Values'] ?? []); $h = isset($sv[0]) ? (float)$sv[0] / 10 : (float)($b['p']['Height'] ?? 0) * 0.2646;
+        $tipus = stripos($b['c'], 'Subdetail') !== false ? 'sub' : (stripos($b['c'], 'Group') !== false ? 'grup' : strtolower(substr((string)($b['p']['BandType'] ?? 'rbDetail'), 2)));
+        $bandes[] = ['t' => $tipus, 'h' => $h, 'node' => $b, 'baix' => ($b['p']['AlignToBottom'] ?? '') === 'True', 'expr' => (string)($b['p']['PrintExpression'] ?? $b['p']['Expression'] ?? '')];
+    }
+    $de = fn($t) => array_values(array_filter($bandes, fn($b) => $b['t'] === $t));
+    $hT = fn($t) => array_sum(array_map(fn($b) => $b['h'], $de($t)));
+    $pagines = [];
+    foreach ($docs as $doc) for ($cp = 0; $cp < max(1, $copies); $cp++) {
+        // ---- maquetació: llista de pàgines amb les bandes i la seva fila ----
+        $pags = []; $pg = []; $y = $mT; $limit = $alt - $mB - $hT('pagefooter');
+        $nova = function () use (&$pags, &$pg, &$y, $mT, $de) { if ($pg) $pags[] = $pg; $pg = []; $y = $mT; foreach (array_merge($de('pageheader'), $de('columnheader')) as $b) { $pg[] = [$b, null, $y]; $y += $b['h']; } };
+        $nova(); foreach ($de('title') as $b) { $pg[] = [$b, null, $y]; $y += $b['h']; }
+        foreach (array_merge($de('detail'), $de('grup')) as $b) { $pg[] = [$b, null, $y]; $y += $b['h']; }
+        $resum = $de('summary'); $hRes = array_sum(array_map(fn($b) => $b['h'], $resum));
+        foreach ($de('sub') as $b) foreach ($doc['linies'] as $fila) {
+            if ($b['expr'] !== '' && !qr2_expr($b['expr'], qr2_ctx($doc, $fila, $taules, 0, 0), fn() => 0)) continue;
+            if ($y + $b['h'] > $limit + 0.01) $nova();
+            $pg[] = [$b, $fila, $y]; $y += $b['h'];
+        }
+        foreach ($resum as $b) {
+            if ($b['baix']) { if ($y > $limit - $hRes + 0.01) $nova(); $pg[] = [$b, null, $limit - $hRes]; }
+            else { if ($y + $b['h'] > $limit + 0.01) $nova(); $pg[] = [$b, null, $y]; $y += $b['h']; }
+        }
+        $pags[] = $pg;
+        // ---- dibuix ----
+        $nPags = count($pags);
+        foreach ($pags as $np => $pg) {
+            $h = '';
+            foreach (array_merge($pg, array_map(fn($b) => [$b, null, $alt - $mB - $hT('pagefooter')], $de('pagefooter'))) as [$b, $fila, $yb]) {
+                $ctx = qr2_ctx($doc, $fila, $taules, $np + 1, $nPags);
+                $sum = function (string $ex) use ($doc, $taules, $np, $nPags) { $s = 0.0; foreach ($doc['linies'] as $f) $s += (float)qr2_expr($ex, qr2_ctx($doc, $f, $taules, $np + 1, $nPags), fn() => 0); return $s; };
+                if (in_array($b['t'], ['summary', 'pagefooter'], true) && $b['expr'] !== '' && !qr2_expr($b['expr'], $ctx, $sum)) continue;
+                $h .= qr2_banda($b['node'], $mL, $yb, $ctx, $sum, $fmt);
+            }
+            $pagines[] = $h;
+        }
+    }
+    return ['pagines' => $pagines, 'ample' => $ample, 'alt' => $alt];
+}
+/** Context de dades per a les expressions i els camps: fila de línia, datasets del document, PAGENUMBER/PAGECOUNT. */
+function qr2_ctx(array $doc, ?array $fila, array $taules, int $pag, int $nPags): callable {
+    $perLinia = $fila && isset($doc['ds_linia']) ? ($doc['ds_linia'])($fila) : [];
+    return function (string $nom) use ($doc, $fila, $taules, $pag, $nPags, $perLinia) {
+        $u = strtoupper($nom);
+        if ($u === 'PAGENUMBER') return (float)$pag; if ($u === 'PAGECOUNT') return (float)$nPags;
+        $ds = null; $camp = $nom;
+        if (strpos($nom, '.') !== false) [$ds, $camp] = explode('.', $nom, 2);
+        $camp = strtolower($camp);
+        $files = [];
+        if ($ds !== null) { $tb = $taules[strtoupper($ds)] ?? strtolower($ds); $files[] = $perLinia[$tb] ?? ($tb === 'alblin' || $tb === 'lineas' ? $fila : null) ?? $doc['ds'][$tb] ?? null; }
+        else { $files = array_merge([$fila], array_values($perLinia), array_values($doc['ds'])); }
+        foreach ($files as $f) if (is_array($f) && array_key_exists($camp, $f)) { $v = $f[$camp]; return is_numeric($v) && !preg_match('/^0\d/', (string)$v) && !is_string($v) ? (float)$v : ($v === null ? '' : (is_numeric($v) && strpbrk((string)$v, '.') !== false ? (float)$v : $v)); }
+        return '';
+    };
+}
+function qr2_color(string $c): ?string {
+    $m = ['clBlack' => '#000', 'clWhite' => '#fff', 'clRed' => '#c00', 'clBlue' => '#00c', 'clNavy' => '#000080', 'clMaroon' => '#800000', 'clGreen' => '#080', 'clGray' => '#808080', 'clSilver' => '#c0c0c0', 'clYellow' => '#ff0', 'clWindowText' => '#000', 'clBtnFace' => '#f0f0f0', 'clNone' => null];
+    if (array_key_exists($c, $m)) return $m[$c];
+    if (preg_match('/^-?\d+$/', $c) || preg_match('/^\$([0-9A-Fa-f]{6,8})$/', $c)) { $n = $c[0] === '$' ? hexdec(substr($c, -6)) : (int)$c; if ($n < 0) return null; return sprintf('#%02x%02x%02x', $n & 255, ($n >> 8) & 255, ($n >> 16) & 255); }
+    return null;
+}
+function qr2_banda(array $b, float $x0, float $y0, callable $ctx, callable $sum, array $fmt): string {
+    $h = '';
+    foreach ($b['f'] as $e) {
+        $p = $e['p']; if (($p['Visible'] ?? '') === 'False') continue;
+        $sv = array_map('floatval', (array)($p['Size.Values'] ?? []));
+        if (count($sv) < 4) continue;
+        [$hh, $l, $t, $w] = [$sv[0] / 10, $sv[1] / 10, $sv[2] / 10, $sv[3] / 10];
+        $st = sprintf('left:%.2fmm;top:%.2fmm;width:%.2fmm;height:%.2fmm;', $x0 + $l, $y0 + $t, $w, $hh);
+        $c = $e['c'];
+        if (stripos($c, 'Shape') !== false) {
+            $pw = max(0.2, (float)($p['Pen.Width'] ?? 1) * 0.26); $col = qr2_color((string)($p['Pen.Color'] ?? 'clBlack')) ?? '#000';
+            $fons = (($p['Brush.Style'] ?? '') === 'bsClear') ? 'transparent' : (qr2_color((string)($p['Brush.Color'] ?? 'clWhite')) ?? 'transparent');
+            switch ($p['Shape'] ?? 'qrsRectangle') {
+                case 'qrsHorLine': $h .= '<div class="e" style="' . sprintf('left:%.2fmm;top:%.2fmm;width:%.2fmm;', $x0 + $l, $y0 + $t + $hh / 2, $w) . 'border-top:' . $pw . 'mm solid ' . $col . '"></div>'; break;
+                case 'qrsVertLine': $h .= '<div class="e" style="' . sprintf('left:%.2fmm;top:%.2fmm;height:%.2fmm;', $x0 + $l + $w / 2, $y0 + $t, $hh) . 'border-left:' . $pw . 'mm solid ' . $col . '"></div>'; break;
+                case 'qrsCircle': $h .= '<div class="e" style="' . $st . 'border:' . $pw . 'mm solid ' . $col . ';border-radius:50%;background:' . $fons . '"></div>'; break;
+                default: $h .= '<div class="e" style="' . $st . 'border:' . $pw . 'mm solid ' . $col . ';background:' . $fons . (($p['Shape'] ?? '') === 'qrsRoundRect' ? ';border-radius:3mm' : '') . '"></div>';
+            }
+            continue;
+        }
+        if (stripos($c, 'Image') !== false) {
+            $src = qr2_imatge((string)($p['Picture.Data'] ?? ''));
+            if ($src) $h .= '<img class="e" style="' . $st . 'object-fit:' . (($p['Stretch'] ?? '') === 'True' ? 'fill' : 'contain') . '" src="' . $src . '" alt="">';
+            continue;
+        }
+        // text: etiqueta, camp, expressió, dades del sistema, memo, codi de barres
+        $txt = '';
+        if (stripos($c, 'DBText') !== false) {
+            $ds = strtoupper(preg_replace('/^.*\./', '', (string)($p['DataSet'] ?? '')));
+            $v = $ctx(($ds !== '' ? $ds . '.' : '') . (string)($p['DataField'] ?? ''));
+            $mask = (string)($p['Mask'] ?? ($fmt[$ds][strtolower((string)($p['DataField'] ?? ''))] ?? ''));
+            $txt = qr2_valor($v, $mask, ($p['BlankIfZero'] ?? '') === 'True');
+        } elseif (stripos($c, 'Expr') !== false) {
+            $v = qr2_expr((string)($p['Expression'] ?? ''), $ctx, $sum);
+            if (is_bool($v)) $v = $v ? 'True' : 'False';
+            $txt = qr2_valor($v, (string)($p['Mask'] ?? ''), ($p['BlankIfZero'] ?? '') === 'True');
+        } elseif (stripos($c, 'Sysdata') !== false) {
+            $d = (string)($p['Data'] ?? '');
+            $txt = (string)($p['Text'] ?? '') . match ($d) { 'qrsDateTime' => date('d/m/Y H:i'), 'qrsDate' => date('d/m/Y'), 'qrsTime' => date('H:i'),
+                'qrsPageNumber' => (string)(int)$ctx('PAGENUMBER'), 'qrsReportTitle' => '', default => '' };
+        } elseif (stripos($c, 'Memo') !== false) { $txt = implode("\n", (array)($p['Lines.Strings'] ?? []));
+        } elseif (stripos($c, 'Barcode') !== false) { $txt = (string)$ctx((string)($p['Text'] ?? $p['DataField'] ?? '')) ?: (string)($p['Text'] ?? '');
+        } else { $txt = (string)($p['Caption'] ?? ''); }
+        if ($txt === '') continue;
+        $fs = isset($p['Font.Height']) ? abs((float)$p['Font.Height']) * 0.75 : (float)($p['FontSize'] ?? 10);
+        $estil = (string)($p['Font.Style'] ?? '');
+        $al = ['taRightJustify' => 'right', 'taCenter' => 'center'][$p['Alignment'] ?? ''] ?? 'left';
+        $css = $st . 'font-size:' . round($fs, 2) . 'pt;text-align:' . $al . ';';
+        if (!empty($p['Font.Name'])) $css .= 'font-family:"' . str_replace('"', '', (string)$p['Font.Name']) . '",Arial,sans-serif;';
+        if (stripos($estil, 'fsBold') !== false) $css .= 'font-weight:700;'; if (stripos($estil, 'fsItalic') !== false) $css .= 'font-style:italic;';
+        if (stripos($estil, 'fsUnderline') !== false) $css .= 'text-decoration:underline;';
+        if (($col = qr2_color((string)($p['Font.Color'] ?? 'clBlack'))) && $col !== '#000') $css .= 'color:' . $col . ';';
+        if (($p['WordWrap'] ?? '') !== 'True' || stripos($c, 'Memo') === false) $css .= 'white-space:' . (($p['WordWrap'] ?? '') === 'True' ? 'pre-wrap' : 'pre') . ';';
+        if (($p['AutoSize'] ?? '') === 'True' && $al === 'left') $css .= 'width:auto;';
+        if (($p['Transparent'] ?? 'True') === 'False' && ($bg = qr2_color((string)($p['Color'] ?? 'clWhite'))) && $bg !== '#fff') $css .= 'background:' . $bg . ';';
+        foreach (['Top', 'Bottom', 'Left', 'Right'] as $vora) if (($p['Frame.Draw' . $vora] ?? '') === 'True') $css .= 'border-' . strtolower($vora) . ':0.26mm solid #000;';
+        $h .= '<div class="e t" style="' . $css . '">' . h($txt) . '</div>';
+    }
+    return $h;
+}
+function qr2_valor($v, string $mask, bool $buitSiZero): string {
+    if (is_float($v) || is_int($v)) { if ($buitSiZero && (float)$v == 0) return ''; return $mask !== '' && !preg_match('/[hnsdmy]/i', $mask) ? qr2_num((float)$v, $mask) : qr2_def($v); }
+    $s = (string)$v;
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $s, $m)) return "$m[3]/$m[2]/$m[1]";
+    if ($mask === 'hh:mm' && preg_match('/^(\d{2}):(\d{2})/', $s, $m)) return "$m[1]:$m[2]";
+    if ($buitSiZero && is_numeric($s) && (float)$s == 0) return '';
+    return $s;
+}
+/** Imatge guardada al format (TPicture de Delphi: nom de classe + mida + BMP/JPEG) → data URI. */
+function qr2_imatge(string $hex): ?string {
+    $hex = preg_replace('/\s+/', '', $hex); if ($hex === '' || strlen($hex) % 2) return null;
+    $b = hex2bin($hex); if ($b === false || strlen($b) < 10) return null;
+    $n = ord($b[0]); $cls = substr($b, 1, $n); $dades = substr($b, 1 + $n);
+    if (stripos($cls, 'Bitmap') !== false) { if (substr($dades, 4, 2) === 'BM') $dades = substr($dades, 4); return 'data:image/bmp;base64,' . base64_encode($dades); }
+    if (stripos($cls, 'JPEG') !== false) { $p = strpos($dades, "\xFF\xD8"); return $p === false ? null : 'data:image/jpeg;base64,' . base64_encode(substr($dades, $p)); }
+    return null;
+}
+/** Pàgina HTML completa per imprimir (mida del paper exacta, sense marges del navegador). */
+function qr2_pagina(array $r, string $titol): string {
+    $css = '@page{size:' . $r['ample'] . 'mm ' . $r['alt'] . 'mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}'
+         . 'body{background:#525659;font-family:Arial,sans-serif;color:#000}.pag{position:relative;width:' . $r['ample'] . 'mm;height:' . $r['alt'] . 'mm;overflow:hidden;background:#fff;margin:10px auto;box-shadow:0 2px 10px rgba(0,0,0,.4);page-break-after:always;break-after:page}'
+         . '.pag:last-child{page-break-after:auto;break-after:auto}.e{position:absolute}.t{overflow:hidden;line-height:1.15}'
+         . '.eines{position:sticky;top:0;z-index:5;text-align:center;padding:6px;background:#3c3f43}.eines button{font:14px Arial;padding:6px 18px;cursor:pointer}'
+         . '@media print{body{background:#fff}.pag{margin:0;box-shadow:none}.eines{display:none}}';
+    $h = '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>' . h($titol) . '</title><style>' . $css . '</style></head><body>'
+       . '<div class="eines"><button type="button" onclick="window.print()">' . h(t('Imprimir')) . '</button></div>';
+    foreach ($r['pagines'] as $p) $h .= '<div class="pag">' . $p . '</div>';
+    return $h . '</body></html>';
+}

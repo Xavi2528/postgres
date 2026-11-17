@@ -104,6 +104,11 @@ return [
     'L\'apunt %s no existeix. El vols donar d\'alta?' => 'El apunte %s no existe. ¿Lo quieres dar de alta?', 'És correcte? Es desarà l\'apunt i es passarà al següent.' => '¿Es correcto? Se grabará el apunte y se pasará al siguiente.',
     'Segur que vols esborrar l\'apunt' => '¿Seguro que quieres borrar el apunte', 'Número + Enter: obre l\'apunt · * + Enter: apunt nou amb predefinit' => 'Número + Enter: abre el apunte · * + Enter: apunte nuevo con predefinido',
     'Hi ha una línia sense subcompta.' => 'Hay una línea sin subcuenta.', 'L\'apunt no té cap línia.' => 'El apunte no tiene ninguna línea.',
+    // Impressió
+    'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
+    'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',
+    'No és un format de FACWIN (.QR2).' => 'No es un formato de FACWIN (.QR2).', 'Falta pujar el format' => 'Falta subir el formato', 'Utilitats > Pujar formats d\'impressió' => 'Utilidades > Formatos de impresión',
+    'Error del motor d\'impressió' => 'Error del motor de impresión', 'i' => 'y',
     'Aquest article no existeix.' => 'Este artículo no existe.', 'Aquest client no existeix.' => 'Este cliente no existe.',
     'Aquest albarà no existeix.' => 'Este albarán no existe.', 'Albarà desat.' => 'Albarán grabado.', 'Albarà desat' => 'Albarán grabado',
     'L\'albarà %s no existeix. El vols donar d\'alta?' => 'El albarán %s no existe. ¿Lo quieres dar de alta?',
