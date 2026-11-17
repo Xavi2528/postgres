@@ -9,7 +9,7 @@ const MENUS = [
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php']],
     'Vendes' => [['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
                  ['Llistat Albarans', 'llistalb.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Comprovació Albarans', 'comprova.php'], '-',
-                 ['Resum Vendes', 'resum.php'], ['Llistat Costos', null], ['Resum Costos', null], ['Informe anual', 'infanu.php'], '-',
+                 ['Resum Vendes', 'resum.php'], ['Llistat Costos', 'costos.php?m=ll'], ['Resum Costos', 'costos.php?m=res'], ['Informe anual', 'infanu.php'], '-',
                  ['Factures Emeses', null], ['Generar Factures', null], ['Llistat Factures', null], ['Cobrament Factura', null], '-',
                  ['Cobrament albarà', null], ['Llistat Cobrament', null], '-', ['Llistat Repartidor', null], ['Llistat Comisió', null]],
     'Producció' => [['Llistat de Producció', null], ['Llistat de Producció Setmana', null], ['Estadística Producció', null], '-',
