@@ -78,6 +78,8 @@ const ICONES_F = [
     'eines' => '<path d="M4 20l9-9" stroke="#1e66c8" stroke-width="3" stroke-linecap="round"/><path d="M14 4a4 4 0 0 0 5 5l-2-1-2-2z" fill="#888" stroke="#555"/><path d="M20 20l-9-9" stroke="#d32f2f" stroke-width="3" stroke-linecap="round"/><path d="M4 4l3 1 1 3-2 1-2-2z" fill="#888" stroke="#555"/>',
     'imprimir' => '<path d="M6 3h12v6H6z" fill="#fff" stroke="#777"/><rect x="2" y="9" width="20" height="9" rx="2" fill="#9aa3ad" stroke="#555"/><path d="M6 14h12v7H6z" fill="#fff" stroke="#777"/><path d="M8 17h8M8 19h6" stroke="#aaa"/><circle cx="18.5" cy="11.5" r="1" fill="#2e9e4f"/>',
     'email' => '<rect x="2.5" y="5" width="19" height="14" rx="1.5" fill="#fff8d6" stroke="#b8860b" stroke-width="1.4"/><path d="M3 6l9 7 9-7" fill="none" stroke="#b8860b" stroke-width="1.6"/>',
+    'excel' => '<rect x="3" y="2.5" width="18" height="19" rx="1.5" fill="#1d6f42"/><path d="M8 7l8 10M16 7L8 17" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>',
+    'csv' => '<rect x="3" y="2.5" width="18" height="19" rx="1.5" fill="#fff" stroke="#666"/><text x="12" y="15.5" font-size="7" font-family="Arial" font-weight="700" text-anchor="middle" fill="#1d6f42">CSV</text>',
     'pantalla' => '<rect x="2.5" y="3" width="19" height="13" rx="1" fill="#5fa8e8" stroke="#2e6da4"/><path d="M9 21h6M12 16v5" stroke="#555" stroke-width="2"/>',
     'ant' => '<path d="M15.5 3.5L7 12l8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
     'seg' => '<path d="M8.5 3.5L17 12l-8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -124,7 +126,7 @@ function menu_nodes(): array {
 function pot_entrar(?string $pagina): bool { return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
 /** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
 function llistat_botons(): array {
-    return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['sortir', 'Sortir', 'href:inici.php']];
+    return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['excel', 'Excel', 'id:bxls'], ['csv', 'CSV', 'id:bcsv'], ['sortir', 'Sortir', 'href:inici.php']];
 }
 /** Finestra de cerca (s'obre amb la lupa o F2): escrivint surt la llista al moment; fletxes i Enter per obrir. */
 function finestra_cerca(string $titol, string $api, string $url, string $placeholder): void {

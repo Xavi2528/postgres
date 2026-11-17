@@ -207,6 +207,10 @@
     if ((bb = document.getElementById('bimp'))) bb.addEventListener('click', function () { obreLl('&imprimir=1'); });
     // E-mail: s'obre el llistat a pantalla amb la casella del correu, així es veu el que s'envia
     if ((bb = document.getElementById('bmail'))) bb.addEventListener('click', function () { obreLl('&mail=1'); });
+    // Excel / CSV: es descarrega el fitxer amb els mateixos filtres
+    var baixa = function (extra) { var a = document.createElement('a'); a.href = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString() + extra; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); };
+    if ((bb = document.getElementById('bxls'))) bb.addEventListener('click', function () { baixa('&excel=1'); });
+    if ((bb = document.getElementById('bcsv'))) bb.addEventListener('click', function () { baixa('&csv=1'); });
     document.addEventListener('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && /^[sp]$/i.test(ev.key) && !document.querySelector('dialog[open]')) { ev.preventDefault(); obreLl(ev.key.toLowerCase() === 'p' ? '&imprimir=1' : ''); } });
   }
 
