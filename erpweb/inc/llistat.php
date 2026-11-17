@@ -72,19 +72,19 @@ function llistat_email(string $a, string $titol, string $html): array {
 }
 
 /**
- * Llistat en format Excel (CSV amb ; i coma decimal, que l'Excel en castellà/català obre directament): totes les files de les taules
- * de les pàgines, amb la capçalera una sola vegada. Les xifres (columnes .n) es passen a número.
+ * Llistat en Excel (.xlsx): totes les files de les taules de les pàgines, amb la capçalera una sola vegada.
+ * Les xifres (columnes .n) van com a números; capçalera, grups, subtotals i totals en negreta. Sense llibreries: OOXML dins d'un ZIP.
  */
 function llistat_excel(array $pagines, string $titol): void {
-    $files = []; $capFeta = false;
-    $num = function (string $v): string {
-        $v = trim(str_replace(["\xc2\xa0", ' ', '€', '%', 'º'], '', $v)); if ($v === '' || !preg_match('/^-?[\d.,]+$/', $v)) return $v;
+    $files = []; $capFeta = false; $amples = [];
+    $num = function (string $v): ?string {      // text del llistat → número amb punt decimal (o null si no és un número)
+        $v = trim(str_replace(["\xc2\xa0", ' ', '€', '%', 'º'], '', $v)); if ($v === '' || !preg_match('/^-?[\d.,]*\d$/', $v)) return null;
         $pc = strrpos($v, ','); $pp = strrpos($v, '.');
         if ($pc !== false && $pp !== false) $dec = $pc > $pp ? ',' : '.';
         else { $sep = $pc !== false ? ',' : ($pp !== false ? '.' : ''); $dec = ($sep !== '' && (substr_count($v, $sep) > 1 || preg_match('/' . preg_quote($sep, '/') . '\d{3}$/', $v))) ? '' : $sep; }
-        $mil = $dec === ',' ? '.' : ($dec === '.' ? ',' : '.,');
-        $v = str_replace(str_split($mil), '', $v); if ($dec === '.') $v = str_replace('.', ',', $v);
-        return $v;
+        $mil = $dec === ',' ? ['.'] : ($dec === '.' ? [','] : ['.', ',']);
+        $v = str_replace($mil, '', $v); if ($dec === ',') $v = str_replace(',', '.', $v);
+        return is_numeric($v) ? $v : null;
     };
     foreach ($pagines as $pg) {
         $doc = new DOMDocument(); libxml_use_internal_errors(true);
@@ -92,23 +92,61 @@ function llistat_excel(array $pagines, string $titol): void {
         foreach ($doc->getElementsByTagName('tr') as $tr) {
             $esCap = $tr->parentNode && $tr->parentNode->nodeName === 'thead';
             if ($esCap && $capFeta) continue;
-            $fila = [];
+            $neg = $esCap || preg_match('/\b(lgrup|lsub|ltot)\b/', (string)$tr->getAttribute('class'));
+            $fila = []; $col = 0;
             foreach ($tr->childNodes as $c) {
                 if (!in_array($c->nodeName, ['td', 'th'], true)) continue;
                 $txt = trim(preg_replace('/\s+/u', ' ', $c->textContent));
-                $fila[] = (!$esCap && preg_match('/(^|\s)n(\s|$)/', (string)$c->getAttribute('class'))) ? $num($txt) : $txt;
-                for ($i = 1; $i < (int)($c->getAttribute('colspan') ?: 1); $i++) $fila[] = '';
+                $n = (!$esCap && preg_match('/(^|\s)n(\s|$)/', (string)$c->getAttribute('class'))) ? $num($txt) : null;
+                $fila[] = ['v' => $n ?? $txt, 'n' => $n !== null];
+                $amples[$col] = max($amples[$col] ?? 6, min(50, mb_strlen($txt) + 2)); $col++;
+                for ($i = 1; $i < (int)($c->getAttribute('colspan') ?: 1); $i++) { $fila[] = ['v' => '', 'n' => false]; $col++; }
             }
-            if (!$fila || !array_filter($fila, fn($x) => $x !== '')) continue;
+            if (!$fila || !array_filter($fila, fn($x) => $x['v'] !== '')) continue;
             if ($esCap) $capFeta = true;
-            $files[] = $fila;
+            $files[] = ['neg' => (bool)$neg, 'c' => $fila];
         }
     }
-    $fitxer = preg_replace('/[^A-Za-z0-9 _.-]/', '', iconv('UTF-8', 'ASCII//TRANSLIT', $titol) ?: 'llistat') . ' ' . date('Y-m-d') . '.csv';
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="' . $fitxer . '"');
-    $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, [$titol], ';'); fputcsv($out, [(string)(ficha_empresa()['em_nom'] ?? ''), date('d/m/Y')], ';'); fputcsv($out, [], ';');
-    foreach ($files as $f) fputcsv($out, $f, ';');
-    fclose($out);
+    $fitxer = preg_replace('/[^A-Za-z0-9 _.-]/', '', iconv('UTF-8', 'ASCII//TRANSLIT', $titol) ?: 'llistat') . ' ' . date('Y-m-d');
+    if (!class_exists('ZipArchive')) {                        // servidor sense zip: CSV
+        header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="' . $fitxer . '.csv"');
+        $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF"); fputcsv($out, [$titol], ';');
+        foreach ($files as $f) fputcsv($out, array_map(fn($x) => $x['n'] ? str_replace('.', ',', $x['v']) : $x['v'], $f['c']), ';');
+        fclose($out); return;
+    }
+    $x = fn(string $t) => htmlspecialchars($t, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    $ref = function (int $c, int $r): string { $l = ''; for ($c++; $c > 0; $c = intdiv($c - 1, 26)) $l = chr(65 + ($c - 1) % 26) . $l; return $l . $r; };
+    // estils: 0 normal · 1 negreta · 2 número · 3 número en negreta · 4 títol
+    $fil = []; $r = 1;
+    $fil[] = '<row r="1"><c r="A1" t="inlineStr" s="4"><is><t>' . $x($titol) . '</t></is></c></row>';
+    $fil[] = '<row r="2"><c r="A2" t="inlineStr"><is><t>' . $x((string)(ficha_empresa()['em_nom'] ?? '') . ' · ' . date('d/m/Y')) . '</t></is></c></row>';
+    $r = 3;
+    foreach ($files as $f) {
+        $r++; $cs = '';
+        foreach ($f['c'] as $i => $c) {
+            if ($c['v'] === '') continue;
+            $cs .= $c['n'] ? '<c r="' . $ref($i, $r) . '" s="' . ($f['neg'] ? 3 : 2) . '"><v>' . $c['v'] . '</v></c>'
+                           : '<c r="' . $ref($i, $r) . '" t="inlineStr"' . ($f['neg'] ? ' s="1"' : '') . '><is><t xml:space="preserve">' . $x($c['v']) . '</t></is></c>';
+        }
+        $fil[] = '<row r="' . $r . '">' . $cs . '</row>';
+    }
+    $cols = ''; foreach ($amples as $i => $w) $cols .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $w . '" customWidth="1"/>';
+    $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+           . ($cols ? '<cols>' . $cols . '</cols>' : '') . '<sheetData>' . implode('', $fil) . '</sheetData></worksheet>';
+    $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>'
+            . '<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font></fonts>'
+            . '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>'
+            . '<cellXfs count="5"><xf fontId="0"/><xf fontId="1" applyFont="1"/><xf fontId="0" numFmtId="164" applyNumberFormat="1"/><xf fontId="1" numFmtId="164" applyNumberFormat="1" applyFont="1"/><xf fontId="2" applyFont="1"/></cellXfs></styleSheet>';
+    $nomFull = $x(mb_substr(preg_replace('~[\\\\/?*\[\]:]~', ' ', $titol), 0, 31) ?: 'Llistat');
+    $tmp = tempnam(sys_get_temp_dir(), 'xlsx'); $z = new ZipArchive(); $z->open($tmp, ZipArchive::OVERWRITE);
+    $z->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+    $z->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+    $z->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' . $nomFull . '" sheetId="1" r:id="rId1"/></sheets></workbook>');
+    $z->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+    $z->addFromString('xl/worksheets/sheet1.xml', $sheet);
+    $z->addFromString('xl/styles.xml', $styles);
+    $z->close();
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . $fitxer . '.xlsx"'); header('Content-Length: ' . filesize($tmp));
+    readfile($tmp); @unlink($tmp);
 }
