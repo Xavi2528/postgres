@@ -75,6 +75,8 @@ return [
     'Albarà esborrat' => 'Albarán borrado', 'Facturat' => 'Facturado', 'només consulta' => 'solo consulta', 'Escriu un número i prem Enter' => 'Escribe un número y pulsa Enter',
     '(nou)' => '(nuevo)', 'Copiar de Plantilla' => 'Copiar de Plantilla', 'Escriu el codi del client.' => 'Escribe el código del cliente.', 'Devol.' => 'Devol.',
     'Prod' => 'Prod', 'Alm' => 'Alm', 'Fab' => 'Fab', 'Lote' => 'Lote', 'Total Brut' => 'Total Bruto', 'Base Imp.' => 'Base Imp.', 'R. Equiv.' => 'R. Equiv.', 'Quota' => 'Cuota',
-    'Aquest albarà no existeix.' => 'Este albarán no existe.', 'Albarà desat.' => 'Albarán grabado.',
+    'Aquest albarà no existeix.' => 'Este albarán no existe.', 'Albarà desat.' => 'Albarán grabado.', 'Albarà desat' => 'Albarán grabado',
+    'L\'albarà %s no existeix. El vols donar d\'alta?' => 'El albarán %s no existe. ¿Lo quieres dar de alta?',
+    'És correcte? Es desarà l\'albarà i es passarà al següent.' => '¿Es correcto? Se grabará el albarán y se pasará al siguiente.',
     'No hi ha cap línia.' => 'No hay ninguna línea.', 'Desar' => 'Grabar', 'Cercar' => 'Buscar', 'Cap resultat.' => 'Ningún resultado.',
 ];

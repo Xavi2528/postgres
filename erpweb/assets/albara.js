@@ -25,6 +25,31 @@
     var html = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
     tbody.insertAdjacentHTML('beforeend', html);
   }
+  // ---- Ritme de FACWIN: es comença al camp Albarà ----
+  //  número que existeix + Enter → l'obre · número que no existeix → pregunta si es dona d'alta · buit + Enter → Data
+  var codi = document.getElementById('codi'), fec = document.getElementById('alb_fec');
+  function serie() { var s = document.getElementById('alb_serie') || document.getElementById('serie'); return (s && s.value) || 'A'; }
+  if (codi) codi.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault(); ev.stopPropagation();
+    var v = codi.value.trim();
+    if (v === '' || v === String(form.dataset.num || '')) { if (fec) { fec.focus(); } return; }
+    if (!/^\d+$/.test(v)) { codi.select(); return; }
+    api('f=albara_num&s=' + encodeURIComponent(serie()) + '&n=' + encodeURIComponent(v)).then(function (d) {
+      if (d.k) { location = 'albara.php?k=' + encodeURIComponent(d.k); return; }
+      if (confirm((form.dataset.msgAlta || '%s?').replace('%s', serie() + '-' + v))) location = 'albara.php?nou=1&s=' + encodeURIComponent(serie()) + '&num=' + encodeURIComponent(v);
+      else { codi.value = form.dataset.num || ''; codi.focus(); codi.select(); }
+    }).catch(function () {});
+  });
+  // Client + Enter → a les línies (el viatge, dte i referència es poden tocar amb el ratolí o Tab)
+  if (cli) cli.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' || !tbody) return;
+    var a = tbody.querySelector('input.art:not([readonly])'); if (!a) return;
+    ev.preventDefault(); ev.stopPropagation();
+    cli.dispatchEvent(new Event('change', { bubbles: true }));
+    a.focus(); a.select();
+  });
+
   // Utilitats (botó d'eines): menú amb duplicar / esborrar; esborrar demana confirmació
   var butil = document.getElementById('butil'), mutil = document.getElementById('mutil');
   if (butil && mutil) {
@@ -49,6 +74,31 @@
     var c = seg && seg.querySelector('input.art'); if (c) c.focus();
   }
   document.addEventListener('keydown', function (ev) { if (ev.key === 'F8') { ev.preventDefault(); treuFila(ultimaFila); } });
+
+  // Fletxa avall: es calcula la línia i es passa al codi de la següent (si és l'última, se'n crea una de nova). Fletxa amunt: a l'anterior.
+  tbody.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+    var tr = ev.target.closest('tr'); if (!tr || ev.target.tagName !== 'INPUT') return;
+    ev.preventDefault();
+    recalcula(tr);
+    var dest = ev.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling;
+    if (!dest && ev.key === 'ArrowDown') {
+      if (!tr.querySelector('.art').value && !tr.querySelector('.des').value) return;   // última línia buida: no se'n fan més
+      afegeixFila(); dest = tbody.lastElementChild;
+    }
+    var a = dest && dest.querySelector('input.art'); if (a) { a.focus(); a.select(); }
+  });
+
+  // Esc: pregunta si és correcte, desa i passa a un albarà nou amb el cursor al número (com FACWIN)
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || document.querySelector('dialog[open]') || (mutil && !mutil.hidden)) return;
+    var res = (cli && cli.value.trim()) || Array.prototype.some.call(tbody.querySelectorAll('input.art'), function (i) { return i.value.trim() !== ''; });
+    if (!res) return;                                                  // albarà buit: no hi ha res a desar
+    ev.preventDefault();
+    if (!confirm(form.dataset.msgEsc || '?')) return;
+    var s = document.getElementById('seguent'); if (s) s.value = '1';
+    form.submit();
+  });
   var bf8 = document.getElementById('bf8'); if (bf8) bf8.addEventListener('click', function () { treuFila(ultimaFila); });
 
   tbody.addEventListener('input', function (ev) {

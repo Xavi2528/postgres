@@ -16,6 +16,10 @@ try {
                     WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_nom LIKE ? OR g_dni LIKE ? OR g_te1 LIKE ? OR g_pob LIKE ?
                     ORDER BY (g_baj IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like, $like, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'albara_num':   // albarà: existeix aquest número a la sèrie? (camp Albarà + Enter)
+            $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';
+            $r = q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num = ?', [any_actual(), $sn, (int)($_GET['n'] ?? 0)]);
+            json_out(['ok' => 1, 'k' => $r['k'] ?? null]);
         case 'albarans':   // cerca d'albarans de l'exercici: número, client (codi o nom) o data dd/mm
             $w = "? = ''"; $p = [$q];
             if ($q !== '') {

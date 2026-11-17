@@ -56,7 +56,9 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $dto = (float)str_replace(',', '.', (string)($_POST['alb_dto'] ?? '0'));
         if ($k === '') {                                                         // albarà nou: següent número de la sèrie
             $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['alb_serie'] ?? 'A'))) ?: 'A';
-            $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
+            $num = (int)($_POST['alb_num_nou'] ?? 0);                           // número triat al camp Albarà (com FACWIN)
+            if ($num > 0) { if (q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num = ? FOR UPDATE', [$any, $serie, $num])) throw new RuntimeException("Ja existeix l'albarà $serie-$num."); }
+            else $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
             $k = $serie . $num;
             ex("INSERT INTO albcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts) VALUES (?,?,?,?,?,?, 'T', ?, ?, ?, ?, 0)",
                [$any, $k, $num, $serie, $cli, $fec, $via, $fec, $c['cli_for'], $dto]);
@@ -92,10 +94,13 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $set = []; $vals = []; foreach ($t as $c2 => $v) { $set[] = "`$c2` = ?"; $vals[] = $v; }
         ex('UPDATE albcab SET ' . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vals, [$any, $k]));
         $pdo->commit();
-        header('Location: albara.php?k=' . rawurlencode($k) . '&desat=1'); exit;
+        // Esc (com FACWIN): desa i passa a un albarà nou, amb el cursor al número. Ctrl+S / ✔: desa i s'hi queda.
+        $nomAlb = $cab['alb_serie'] . '-' . $cab['alb_num'];
+        if (!empty($_POST['seguent'])) { header('Location: albara.php?nou=1&s=' . rawurlencode($cab['alb_serie']) . '&desat=' . rawurlencode($nomAlb)); exit; }
+        header('Location: albara.php?k=' . rawurlencode($k) . '&desat=' . rawurlencode($nomAlb)); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb albara: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
-if (isset($_GET['desat'])) $msg = 'Albarà desat.';
+if (isset($_GET['desat'])) $msg = t('Albarà desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']) . '.';
 if (isset($_GET['duplicat'])) $msg = t('Albarà copiat de') . ' ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['duplicat']) . '.';
 if (isset($_GET['esborrat'])) $msg = t('Albarà esborrat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['esborrat']) . '.';
 
@@ -103,7 +108,9 @@ $cab = $k !== '' ? q1('SELECT * FROM albcab WHERE `any` = ? AND alb_clave = ?', 
 if ($k !== '' && !$cab) $err = $err ?: 'Aquest albarà no existeix a l\'exercici ' . $any . '.';
 $lin = $cab ? q('SELECT * FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]) : [];
 $nou = !$cab;
-$cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => '', 'alb_fec' => date('Y-m-d') <= "$any-12-31" && date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_via' => '', 'alb_dto' => 0, 'alb_tip' => 'T'];
+$numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;                   // número triat per donar d'alta (camp Albarà)
+$serieNova = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';
+$cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y-m-d') <= "$any-12-31" && date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_via' => '', 'alb_dto' => 0, 'alb_tip' => 'T'];
 $bloquejat = !empty($cab['alb_fact']);
 $client = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
 $ant = !$nou ? q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
@@ -130,21 +137,23 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   </form>
 </div>
 <?php endif; ?>
-<form method="post" id="fitxa" class="fitxa albara" action="albara.php<?= $nou ? '' : '?k=' . rawurlencode($k) ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>">
+<form method="post" id="fitxa" class="fitxa albara" action="albara.php<?= $nou ? '' : '?k=' . rawurlencode($k) ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
+  data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<input type="hidden" name="alb_num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
 <div class="albcap">
  <div class="col">
   <div class="fila">
-    <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => 'A'], f_opciones('gserie', 'g_cod', 'g_des'))
-             : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
+    <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => $serieNova], f_opciones('gserie', 'g_cod', 'g_des'))
+             : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
     <label class="c"><span><?= h(t('Albarà')) ?></span><input id="codi" value="<?= h($cab['alb_num']) ?>" inputmode="numeric" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"
-      data-anar="albara.php?s=<?= h(rawurlencode((string)$cab['alb_serie'])) ?>&amp;n=" title="<?= h(t('Escriu un número i prem Enter')) ?>"></label>
-    <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" value="<?= h($cab['alb_fec']) ?>" required></label>
+      title="<?= h(t('Escriu un número i prem Enter')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
+    <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h($cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
     <?= $ant ? '<a class="fl" href="albara.php?k=' . rawurlencode($ant['k']) . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 22) . '</a>' : '<span class="fl off">' . icona_f('ant', 22) . '</span>' ?>
     <?= $seg ? '<a class="fl" href="albara.php?k=' . rawurlencode($seg['k']) . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 22) . '</a>' : '<span class="fl off">' . icona_f('seg', 22) . '</span>' ?>
   </div>
   <div class="fila">
-    <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required<?= $nou ? ' autofocus' : '' ?>></label>
+    <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required></label>
     <label class="c off" title="<?= h(t('Encara no està fet')) ?>"><span><?= h(t('Copiar de Plantilla')) ?></span><select disabled style="width:14ch"><option></option></select></label>
     <?= f_sel('alb_via', 'Viatge', $cab, array_combine(range(1, 9), range(1, 9))) ?>
     <?= f_num('alb_dto', 'Dte', $cab, 6) ?>
