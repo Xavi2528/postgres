@@ -7,7 +7,7 @@ const MENUS = [
     'Empresa' => [['Seleccionar', 'empresa.php'], ['Copiar', null], '-', ['Sense Fons', null], ['Series', null], ['Tipus d\'IVA', null], '-',
                   ['Treballadors', null], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', null], ['Sortir', 'salir.php']],
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php']],
-    'Vendes' => [['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', null], ['Plantilles i Viatges', null], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
+    'Vendes' => [['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
                  ['Llistat Albarans', 'albarans.php'], ['Ordre d\'Entrega', null], ['Comprovació Albarans', null], '-',
                  ['Resum Vendes', null], ['Llistat Costos', null], ['Resum Costos', null], ['Informe anual', null], '-',
                  ['Factures Emeses', null], ['Generar Factures', null], ['Llistat Factures', null], ['Cobrament Factura', null], '-',
@@ -34,7 +34,7 @@ const MENUS = [
 ];
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
-    ['Viatge Plantilla', null, 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', null, 'factura'], ['Articles', 'articles.php', 'article'],
+    ['Viatge Plantilla', 'plantilles.php', 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', null, 'factura'], ['Articles', 'articles.php', 'article'],
     ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', null, 'compra'], ['Cobrament Pagament', null, 'cobrament'],
     ['Apunt Comptable', null, 'apunt'], ['Llibre Major', null, 'major'], ['Botigues Tresoreria', null, 'tresoreria'], ['Botigues Desquadrament', null, 'euro'],
 ];
