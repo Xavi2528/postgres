@@ -11,6 +11,8 @@ $titol = t(['major' => 'Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Co
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : "$any-01-01";
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : "$any-12-31";
 $tips = empty($g['regul']) ? ' AND COALESCE(lin_tip, 0) NOT IN (10, 11)' : '';
+$serieF = $m !== 'dif' && in_array($g['ser'] ?? '', ['A', 'B'], true) ? $g['ser'] : '';   // sèrie dels apunts (per defecte, totes)
+if ($serieF !== '') { $tips .= " AND lin_ser = '$serieF'"; $titol .= ' - ' . t('Sèrie') . ' ' . $serieF; }
 $en = fn($x) => number_format((float)$x, 2, '.', ','); $e0 = fn($x) => abs((float)$x) < 0.005 ? '' : number_format((float)$x, 2, '.', ',');
 $emp = ficha_empresa(); $err = ''; $files = []; $cap = null; $salt = false;
 $capBase = function (int $n, string $rang, string $cols) use ($titol, $emp, $any) {

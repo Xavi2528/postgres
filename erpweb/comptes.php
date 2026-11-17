@@ -36,6 +36,9 @@ finestra($titol, 'major', llistat_botons());
   <fieldset class="caixeta fila"><legend><?= h(t('Detall')) ?></legend><?php foreach ([2 => 'Grups', 3 => 'Apartats', 5 => 'Comptes'] as $n => $tx) echo '<label class="k"><input type="radio" name="niv" value="' . $n . '"' . ($n === 5 ? ' checked' : '') . '> ' . h(t($tx)) . '</label>'; ?></fieldset>
   <label class="k"><input type="checkbox" name="zero" value="1" checked> <?= h(t('Treure les línies a 0')) ?></label>
   <?php endif; ?>
+  <?php if ($m !== 'dif'): ?>
+  <fieldset class="caixeta fila"><legend><?= h(t('Sèrie')) ?></legend><?php foreach (['' => 'Total', 'A' => 'A', 'B' => 'B'] as $sv => $st) echo '<label class="k"><input type="radio" name="ser" value="' . $sv . '"' . ($sv === '' ? ' checked' : '') . '> ' . h(t($st)) . '</label>'; ?></fieldset>
+  <?php endif; ?>
   <label class="k"><input type="checkbox" name="regul" value="1"> <?= h(t('Incloure regularització i tancament')) ?></label>
 </div></div>
 </form>
