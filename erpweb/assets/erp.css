@@ -262,8 +262,14 @@ input.groc{background:#ffff9c}
 .mllista{display:flex;flex-direction:column;max-height:150px;overflow:auto;background:#fffde7;border:1px solid var(--line);padding:2px 6px;margin-bottom:4px;font-size:12.5px}
 .mllista label{display:flex;gap:5px;align-items:center;white-space:nowrap}
 /* Gestió Cobrament-Pagament */
-.cpfil{gap:6px 14px;align-items:flex-start;flex:none}.cpfil fieldset{display:flex;flex-direction:column;gap:2px;padding:3px 8px}
-.cpliq{gap:6px 18px;align-items:center;background:#eef2fb;border:1px solid #9fb3d6;padding:4px 10px;margin:6px 0;flex:none}
+/* tots els filtres en una sola franja a dalt: la llista ocupa gairebé tota la pantalla */
+.cpfil{flex:none;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
+.cpfil fieldset{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:2px 8px;padding:0 6px 2px;margin:0}
+.cpfil fieldset legend{font-size:11px;padding:0 3px}
+.cpfil label.c,.cpliq label.c{grid-template-columns:auto auto;gap:3px}
+.cpfil label.c span{font-size:11px;color:var(--mut)}
+.cpfil input[type=date]{width:13ch}
+.cpliq{gap:4px 14px;align-items:center;background:#eef2fb;border:1px solid #9fb3d6;padding:2px 8px;margin:3px 0;flex:none}
 .finestra .rej.cpgrid{flex:1;min-height:150px;max-height:none}.rej.cpgrid th{background:#c9cff5}
 .rej.cpgrid tr.pagat td{color:#2e7d32}
 .cptot{flex:none;margin:4px 0;text-align:right}
