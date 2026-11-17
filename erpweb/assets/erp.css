@@ -177,6 +177,24 @@ fieldset.repart{display:flex;flex-direction:column;gap:1px;padding:4px 10px}
 fieldset.repart label.c{grid-template-columns:5.5em auto}
 .finestra .dues{gap:4px 30px}
 .rej tr.on td{background:#3d6fb6;color:#fff}.rej tr.on a{color:#fff}
+/* Rejilles amb línies verticals entre columnes, com les de FACWIN */
+.rej th,.rej td{border-right:1px solid #d9cf9c}
+.rej th{border-bottom:1px solid #c9b98a;border-right-color:#c9b98a}
+.rej th:last-child,.rej td:last-child{border-right:0}
+.rej tbody tr:hover td{background:#fff3c4}
+.rej tbody tr.on:hover td{background:#3d6fb6}
+.rej tr.clic{cursor:pointer}
+.rej td.ic{text-align:center;padding:1px 4px}.rej td.ic a{display:inline-flex}
+dialog.dpdf{padding:0;border:1px solid #9fb3d6;border-radius:6px;width:min(1100px,96vw);height:92vh;box-shadow:0 8px 30px rgba(0,0,0,.3);flex-direction:column}
+dialog.dpdf[open]{display:flex}
+dialog.dpdf::backdrop{background:rgba(0,0,0,.35)}
+dialog.dpdf form{margin:0}
+dialog.dpdf iframe{flex:1;width:100%;border:0;background:#525659}
+.obrepdf{font-size:12px;color:#1d5bb8;margin-right:8px}
+body.visorbuit{display:block;padding:20px;background:#f4f6fb}
+.tornar{display:flex;align-items:center;gap:12px;margin:0 0 6px}
+.tornar a{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border:1px solid #9fb3d6;border-radius:4px;background:#e8eefb;color:#1d5bb8;text-decoration:none;font-weight:600}
+.tornar a:hover{background:#d6e2f8}
 /* Pestanyes en una sola línia, petites, com FACWIN */
 .finestra .pestanyes{margin:8px 0 0;flex-wrap:nowrap;overflow-x:auto;gap:0}
 .finestra .pestanyes button{padding:3px 8px;font-size:13px;white-space:nowrap;border-radius:3px 3px 0 0}

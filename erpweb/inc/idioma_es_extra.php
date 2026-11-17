@@ -53,5 +53,12 @@ return [
     'Contrapartida' => 'Contrapartida', 'Subcompta Dte' => 'Subcuenta Dto', 'Alb. Compra' => 'Alb. Compra', 'Fra.' => 'Fra.', 'Referència' => 'Referencia',
     'No hi ha factures aquest exercici.' => 'No hay facturas este ejercicio.', 'Compres (factures) per mes' => 'Compras (facturas) por mes', 'exercici' => 'ejercicio',
     'Proveïdor desat.' => 'Proveedor grabado.', 'Client desat.' => 'Cliente grabado.', 'Num.' => 'Núm.', 'Caixa' => 'Caja', 'CIF' => 'CIF', 'Data Alta' => 'Fecha Alta',
+    // Visor PDF
+    'Veure PDF' => 'Ver PDF', 'Veure les línies' => 'Ver las líneas', 'Tornar a les factures' => 'Volver a las facturas', 'Document PDF del proveïdor' => 'Documento PDF del proveedor',
+    'Document no trobat.' => 'Documento no encontrado.', 'No hi ha el PDF d\'aquest document.' => 'No está el PDF de este documento.', 'A FACWIN es diu' => 'En FACWIN se llama',
+    ' o ' => ' o ', 'i és a la carpeta PDF de l\'empresa.' => 'y está en la carpeta PDF de la empresa.', 'Pujar el PDF' => 'Subir el PDF',
+    'No s\'ha pogut pujar el fitxer.' => 'No se ha podido subir el archivo.', 'El fitxer és massa gran (màxim 25 MB).' => 'El archivo es demasiado grande (máximo 25 MB).',
+    'El fitxer no és un PDF.' => 'El archivo no es un PDF.', 'No es pot crear la carpeta dels PDF al servidor.' => 'No se puede crear la carpeta de los PDF en el servidor.',
+    'No s\'ha pogut desar el PDF al servidor.' => 'No se ha podido guardar el PDF en el servidor.',
     'No hi ha cap línia.' => 'No hay ninguna línea.', 'Desar' => 'Grabar', 'Cercar' => 'Buscar', 'Cap resultat.' => 'Ningún resultado.',
 ];

@@ -54,7 +54,7 @@ $seg = $f ? (q1('SELECT MIN(g_cod) c FROM proveed WHERE g_cod > ?', [$cod])['c']
 head('Proveïdors');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Proveïdors', 'proveidors', [
-    ['pdf', 'Llistat PDF'], ['refrescar', 'Desfer els canvis', $nou ? 'href:proveidors.php' : 'href:proveidors.php?c=' . $cod], ['llistat', 'Llistat Proveïdors'],
+    ['pdf', 'Document PDF del proveïdor', $f ? 'pdf:pdf.php?t=prov&c=' . $cod : null], ['refrescar', 'Desfer els canvis', $nou ? 'href:proveidors.php' : 'href:proveidors.php?c=' . $cod], ['llistat', 'Llistat Proveïdors'],
     ['nou', 'Alta Proveïdor', 'href:proveidors.php?nou=1'], ['esborrar', 'Esborrar'],
     ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
@@ -120,21 +120,27 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
 
 <section id="fa" class="pest" role="tabpanel" hidden>
   <?php
-  // Factures rebudes del proveïdor (exercici actual) i, en clicar-ne una, les seves línies
+  // Factures rebudes del proveïdor (exercici actual). En clicar-ne una, se'n veuen les línies i "Tornar a les factures" torna a la llista.
   $fac = (string)($_GET['fac'] ?? '');
   $fs = []; try { $fs = q('SELECT alb_clave, alb_num, alb_serie, alb_veh, alb_fec, alb_pts, alb_ref FROM facmc WHERE `any` = ? AND alb_cli = ? ORDER BY alb_fec DESC, alb_serie, alb_num DESC', [any_actual(), $cod]); }
   catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
-  echo '<div class="rej"><table><thead><tr><th class="n">' . h(t('Num.')) . '</th><th>' . h(t('Sèrie')) . '</th><th>' . h(t('Fra.')) . '</th><th>' . h(t('Data')) . '</th><th class="n">' . h(t('Total')) . '</th><th>' . h(t('Referència')) . '</th></tr></thead><tbody>';
-  if (!$fs) echo '<tr><td colspan="6" class="mut">' . h(t('No hi ha factures aquest exercici.')) . '</td></tr>';
-  foreach ($fs as $x) {
-      $url = 'proveidors.php?c=' . $cod . '&fac=' . rawurlencode((string)$x['alb_clave']);
-      echo '<tr' . ($fac === (string)$x['alb_clave'] ? ' class="on"' : '') . '><td class="n"><a href="' . h($url) . '">' . h($x['alb_num']) . '</a></td><td>' . h($x['alb_serie']) . '</td><td>' . h($x['alb_veh']) . '</td><td>'
-         . h($x['alb_fec'] ? date('d/m/Y', strtotime((string)$x['alb_fec'])) : '') . '</td><td class="n">' . h(number_format((float)$x['alb_pts'], 2, ',', '.')) . '</td><td>' . h($x['alb_ref']) . '</td></tr>';
-  }
-  echo '</tbody></table></div>';
-  if ($fac !== '') {
+  $sel = null; foreach ($fs as $x) if ((string)$x['alb_clave'] === $fac) $sel = $x;
+  $data = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
+  if ($sel) {
+      echo '<div class="tornar"><a href="proveidors.php?c=' . $cod . '" data-pest="fa">◀ ' . h(t('Tornar a les factures')) . '</a><b>' . h(t('Factura')) . ' ' . h($sel['alb_serie'] . '-' . $sel['alb_num'])
+         . ($sel['alb_veh'] ? ' (' . h($sel['alb_veh']) . ')' : '') . '</b><span>' . h($data($sel['alb_fec'])) . '</span><b>' . h(number_format((float)$sel['alb_pts'], 2, ',', '.')) . ' €</b>'
+         . '<a href="#" data-pdf="pdf.php?t=fcomp&amp;k=' . h(rawurlencode((string)$sel['alb_clave'])) . '" data-titol="' . h(t('Factura') . ' ' . $sel['alb_serie'] . '-' . $sel['alb_num']) . '">' . icona_f('pdf', 18) . ' ' . h(t('Veure PDF')) . '</a></div>';
       echo f_rejilla_q('SELECT lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_dto, lin_imp FROM facml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [any_actual(), $fac],
           ['lin_art' => ['Art.', 'n'], 'lin_des' => ['Descripció'], 'lin_uni' => ['Caixa', 'm'], 'lin_env' => ['Env.', 'm'], 'lin_can' => ['Quantitat', 'm'], 'lin_pre' => ['Preu', 'm'], 'lin_dto' => ['Dte', 'm'], 'lin_imp' => ['Total', 'm']]);
+  } else {
+      echo '<div class="rej"><table><thead><tr><th class="n">' . h(t('Num.')) . '</th><th>' . h(t('Sèrie')) . '</th><th>' . h(t('Fra.')) . '</th><th>' . h(t('Data')) . '</th><th class="n">' . h(t('Total')) . '</th><th>' . h(t('Referència')) . '</th><th>PDF</th></tr></thead><tbody>';
+      if (!$fs) echo '<tr><td colspan="7" class="mut">' . h(t('No hi ha factures aquest exercici.')) . '</td></tr>';
+      foreach ($fs as $x) {
+          $url = 'proveidors.php?c=' . $cod . '&fac=' . rawurlencode((string)$x['alb_clave']);
+          echo '<tr class="clic" data-url="' . h($url) . '" title="' . h(t('Veure les línies')) . '"><td class="n"><a href="' . h($url) . '">' . h($x['alb_num']) . '</a></td><td>' . h($x['alb_serie']) . '</td><td>' . h($x['alb_veh']) . '</td><td>'
+             . h($data($x['alb_fec'])) . '</td><td class="n">' . h(number_format((float)$x['alb_pts'], 2, ',', '.')) . '</td><td>' . h($x['alb_ref']) . '</td><td class="ic"><a href="#" data-pdf="pdf.php?t=fcomp&amp;k=' . h(rawurlencode((string)$x['alb_clave'])) . '" data-titol="' . h(t('Factura') . ' ' . $x['alb_serie'] . '-' . $x['alb_num']) . '" title="' . h(t('Veure PDF')) . '">' . icona_f('pdf', 18) . '</a></td></tr>';
+      }
+      echo '</tbody></table></div>';
   }
   ?>
 </section>

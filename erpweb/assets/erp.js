@@ -143,6 +143,30 @@
     });
     cercar();
   }
+  // ---- Visor de PDF: qualsevol element amb data-pdf obre el document en una finestra damunt de la pantalla ----
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-pdf]');
+    if (el) {
+      ev.preventDefault();
+      var d = document.getElementById('dpdf');
+      if (!d) {
+        d = document.createElement('dialog'); d.id = 'dpdf'; d.className = 'dpdf';
+        d.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><a class="obrepdf" target="_blank" rel="noopener"></a>'
+          + '<form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><iframe title="PDF"></iframe>';
+        document.body.appendChild(d);
+        d.addEventListener('close', function () { d.querySelector('iframe').src = 'about:blank'; });
+      }
+      d.querySelector('b').textContent = el.dataset.titol || 'PDF';
+      var o = d.querySelector('.obrepdf'); o.href = el.dataset.pdf; o.textContent = document.documentElement.lang === 'es' ? 'Abrir aparte' : 'Obrir a part';
+      d.querySelector('iframe').src = el.dataset.pdf;
+      d.showModal();
+      return;
+    }
+    // Files de rejilla que es poden clicar senceres (p. ex. una factura per veure'n les línies)
+    var tr = ev.target.closest('tr.clic');
+    if (tr && !ev.target.closest('a,button,input,select')) location = tr.dataset.url;
+  });
+
   // Finestra de cerca (lupa de la barra o F2), com FACWIN: la cerca no ocupa la pantalla fins que la demanes
   var dcerca = document.getElementById('dcerca'), bcerca = document.getElementById('bcerca');
   function obrirCerca() { if (!dcerca || dcerca.open) return; dcerca.showModal(); if (cerca) { cerca.focus(); cerca.select(); } }

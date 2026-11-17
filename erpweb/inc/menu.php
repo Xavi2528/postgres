@@ -80,7 +80,7 @@ function icona_f(string $n, int $px = 30): string {
 }
 /**
  * Obre una finestra: títol + barra d'icones. Cada botó: [icona, text, acció] on acció és
- *   'href:pagina.php' (enllaç), 'submit:nom' (desa el formulari #fitxa), 'id:element' (botó amb id per a JS) o null (encara no fet, en gris).
+ *   'href:pagina.php' (enllaç), 'pdf:pdf.php?...' (obre el visor de PDF), 'submit:nom' (desa el formulari #fitxa), 'id:element' (botó amb id per a JS) o null (encara no fet, en gris).
  */
 function finestra(string $titol, string $icona, array $botons, string $avis = ''): void {
     echo '<section class="finestra" aria-label="' . h(t($titol)) . '"><div class="ftitol">' . icona_f($icona, 18) . '<b>' . h(t($titol)) . '</b><span class="sp"></span>'
@@ -93,6 +93,7 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
         if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t('Encara no està fet')) . '">' . $in . '</span>'; continue; }
         [$tipus, $v] = explode(':', $acc, 2);
         if ($tipus === 'href') echo '<a class="fb" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';
+        elseif ($tipus === 'pdf') echo '<button type="button" class="fb" data-pdf="' . h($v) . '" data-titol="' . $tt . '" title="' . $tt . '">' . $in . '</button>';
         elseif ($tipus === 'submit') echo '<button class="fb" form="fitxa" name="' . h($v) . '" value="1" title="' . $tt . '">' . $in . '</button>';
         else echo '<button type="button" class="fb" id="' . h($v) . '" title="' . $tt . '">' . $in . '</button>';
     }
