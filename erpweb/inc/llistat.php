@@ -109,7 +109,7 @@ function llistat_excel(array $pagines, string $titol, bool $csv = false): void {
     }
     $fitxer = preg_replace('/[^A-Za-z0-9 _.-]/', '', iconv('UTF-8', 'ASCII//TRANSLIT', $titol) ?: 'llistat') . ' ' . date('Y-m-d');
     if ($csv || !class_exists('ZipArchive')) {               // CSV (o servidor sense zip)
-        header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="' . $fitxer . '.csv"');
+        while (ob_get_level() > 0) ob_end_clean();
         $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF"); fputcsv($out, [$titol], ';');
         foreach ($files as $f) fputcsv($out, array_map(fn($x) => $x['n'] ? str_replace('.', ',', $x['v']) : $x['v'], $f['c']), ';');
         fclose($out); return;
@@ -130,15 +130,15 @@ function llistat_excel(array $pagines, string $titol, bool $csv = false): void {
         }
         $fil[] = '<row r="' . $r . '">' . $cs . '</row>';
     }
-    $cols = ''; foreach ($amples as $i => $w) $cols .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $w . '" customWidth="1"/>';
+    ksort($amples); $cols = ''; foreach ($amples as $i => $w) $cols .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $w . '" customWidth="1"/>';
     $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
            . ($cols ? '<cols>' . $cols . '</cols>' : '') . '<sheetData>' . implode('', $fil) . '</sheetData></worksheet>';
     $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>'
             . '<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font></fonts>'
-            . '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>'
-            . '<cellXfs count="5"><xf fontId="0"/><xf fontId="1" applyFont="1"/><xf fontId="0" numFmtId="164" applyNumberFormat="1"/><xf fontId="1" numFmtId="164" applyNumberFormat="1" applyFont="1"/><xf fontId="2" applyFont="1"/></cellXfs></styleSheet>';
+            . '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+            . '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
     $nomFull = $x(mb_substr(preg_replace('~[\\\\/?*\[\]:]~', ' ', $titol), 0, 31) ?: 'Llistat');
-    $tmp = tempnam(sys_get_temp_dir(), 'xlsx'); $z = new ZipArchive(); $z->open($tmp, ZipArchive::OVERWRITE);
+    $tmp = tempnam(sys_get_temp_dir(), 'xlsx'); @unlink($tmp); $z = new ZipArchive(); if ($z->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) throw new RuntimeException('No s\'ha pogut crear el fitxer Excel.');
     $z->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
     $z->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
     $z->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' . $nomFull . '" sheetId="1" r:id="rId1"/></sheets></workbook>');
@@ -146,7 +146,7 @@ function llistat_excel(array $pagines, string $titol, bool $csv = false): void {
     $z->addFromString('xl/worksheets/sheet1.xml', $sheet);
     $z->addFromString('xl/styles.xml', $styles);
     $z->close();
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    while (ob_get_level() > 0) ob_end_clean();                // res abans del fitxer (avisos, espais...)
     header('Content-Disposition: attachment; filename="' . $fitxer . '.xlsx"'); header('Content-Length: ' . filesize($tmp));
     readfile($tmp); @unlink($tmp);
 }

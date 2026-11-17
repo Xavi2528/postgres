@@ -24,12 +24,12 @@ $ord = isset($ordN[$g['ord'] ?? '']) ? $g['ord'] : 'data';
 $err = ''; $rs = [];
 try {
     if ($tip === 'tot') {
-        $rs = q("SELECT a.alb_cli, MAX(c.$tpr) cli_raz, COUNT(*) n, SUM(a.alb_pts) alb_pts FROM `` a LEFT JOIN `` c ON c.$tpk = a.alb_cli WHERE " . implode(' AND ', $w)
+        $rs = q("SELECT a.alb_cli, MAX(c.$tpr) cli_raz, COUNT(*) n, SUM(a.alb_pts) alb_pts FROM `$tc` a LEFT JOIN `$tp` c ON c.$tpk = a.alb_cli WHERE " . implode(' AND ', $w)
               . ' GROUP BY a.alb_cli ORDER BY ' . ($ord === 'alfa' ? 'cli_raz' : 'a.alb_cli'), $p);
     } else {
         $o = ['data' => 'a.alb_fec, a.alb_serie, a.alb_num', 'num' => 'a.alb_serie, a.alb_num', 'codi' => 'a.alb_cli, a.alb_fec, a.alb_num', 'alfa' => "c.$tpr, a.alb_fec, a.alb_num"][$ord];
         if ($tip === 'det') $o = ($ord === 'alfa' ? "c.$tpr, " : 'a.alb_cli, ') . 'a.alb_fec, a.alb_num';
-        $rs = q("SELECT a.alb_fec, a.alb_serie, a.alb_num, a.alb_fact, a.alb_ref, a.alb_veh, a.alb_cli, c.$tpr cli_raz, a.alb_via, a.alb_dto, a.alb_pts FROM `` a LEFT JOIN `` c ON c.$tpk = a.alb_cli WHERE "
+        $rs = q("SELECT a.alb_fec, a.alb_serie, a.alb_num, a.alb_fact, a.alb_ref, a.alb_veh, a.alb_cli, c.$tpr cli_raz, a.alb_via, a.alb_dto, a.alb_pts FROM `$tc` a LEFT JOIN `$tp` c ON c.$tpk = a.alb_cli WHERE "
               . implode(' AND ', $w) . ' ORDER BY ' . $o, $p);
     }
 } catch (Throwable $e) { error_log('erpweb llistalb: ' . $e->getMessage()); $err = motivo_bd($e); }
