@@ -205,14 +205,8 @@
     var bb;
     if ((bb = document.getElementById('bpant'))) bb.addEventListener('click', function () { obreLl(''); });
     if ((bb = document.getElementById('bimp'))) bb.addEventListener('click', function () { obreLl('&imprimir=1'); });
-    if ((bb = document.getElementById('bmail'))) bb.addEventListener('click', function () {
-      var ult = ''; try { ult = localStorage.getItem('erp_email') || ''; } catch (e) {}
-      window.erpDemana(document.documentElement.lang === 'es' ? 'Enviar el listado por correo a:' : 'Enviar el llistat per correu a:', ult).then(function (a) {
-        a = (a || '').trim(); if (!a) return;
-        try { localStorage.setItem('erp_email', a); } catch (e) {}
-        obreLl('&email=' + encodeURIComponent(a));
-      });
-    });
+    // E-mail: s'obre el llistat a pantalla amb la casella del correu, així es veu el que s'envia
+    if ((bb = document.getElementById('bmail'))) bb.addEventListener('click', function () { obreLl('&mail=1'); });
     document.addEventListener('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && /^[sp]$/i.test(ev.key) && !document.querySelector('dialog[open]')) { ev.preventDefault(); obreLl(ev.key.toLowerCase() === 'p' ? '&imprimir=1' : ''); } });
   }
 

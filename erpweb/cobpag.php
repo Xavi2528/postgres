@@ -44,6 +44,7 @@ if ($prev && !$hist) $w[] = "COALESCE(v.alb_cta, '') = ''"; elseif ($hist && !$p
 foreach (['doc' => 'CAST(v.alb_fact AS UNSIGNED)', 'cod' => 'v.alb_cli'] as $k => $c) { if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; } }
 if (($g['sc_i'] ?? '') !== '') { $w[] = ($hist ? 'v.alb_cta' : 'v.alb_ctab') . ' >= ?'; $p[] = (string)$g['sc_i']; } if (($g['sc_f'] ?? '') !== '') { $w[] = ($hist ? 'v.alb_cta' : 'v.alb_ctab') . ' <= ?'; $p[] = (string)$g['sc_f']; }
 if (!empty($g['norem'])) $w[] = 'COALESCE(v.alb_rem, 0) = 0';
+if (!empty($g['nonorma'])) $w[] = 'v.alb_fecn IS NULL';
 $rs = [];
 try { $rs = q("SELECT v.*, t.$tr raz FROM `$tb` v LEFT JOIN `$tn` t ON t.$tk = v.alb_cli WHERE " . implode(' AND ', $w) . ' ORDER BY v.alb_fec, v.alb_clave LIMIT 1500', $p); }
 catch (Throwable $e) { error_log('erpweb cobpag: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
@@ -59,7 +60,7 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
   <fieldset class="caixeta"><legend><?= h(t('Codi')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input name="cod_i" value="<?= h((string)($g['cod_i'] ?? '')) ?>" class="n" style="width:8ch"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="cod_f" value="<?= h((string)($g['cod_f'] ?? '')) ?>" class="n" style="width:8ch"></label></fieldset>
   <fieldset class="caixeta"><label class="k"><input type="checkbox" name="totes" value="1"<?= !isset($g['buscar']) || !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? '')) ?>" style="width:4ch">
     <label class="k"><input type="checkbox" name="prev" value="1"<?= $prev ? ' checked' : '' ?>> <?= h(t('Previsió')) ?></label><label class="k"><input type="checkbox" name="hist" value="1"<?= $hist ? ' checked' : '' ?>> <?= h(t('Històric')) ?></label>
-    <label class="k"><input type="checkbox" name="norem" value="1"<?= !empty($g['norem']) ? ' checked' : '' ?>> <?= h(t('No Remesa')) ?></label></fieldset>
+    <label class="k"><input type="checkbox" name="norem" value="1"<?= !empty($g['norem']) ? ' checked' : '' ?>> <?= h(t('No Remesa')) ?></label><label class="k"><input type="checkbox" name="nonorma" value="1"<?= !empty($g['nonorma']) ? ' checked' : '' ?>> <?= h(t('No Norma Bancària')) ?></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Subcompta')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input name="sc_i" value="<?= h((string)($g['sc_i'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="sc_f" value="<?= h((string)($g['sc_f'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"></label></fieldset>
 </form>
 <form method="post" id="fliq" action="cobpag.php?<?= h(http_build_query(array_diff_key($_GET, ['csrf' => 1]))) ?>" data-msg="<?= h(t('Es liquidaran els venciments marcats. És correcte?')) ?>" data-msgd="<?= h(t('Els venciments marcats tornaran a previsió. És correcte?')) ?>">
@@ -70,10 +71,10 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
   <label class="c"><span><?= h(t('Import (si en marques un)')) ?></span><input name="imp" class="n" style="width:10ch"></label>
   <span class="mut" id="cpsel"></span></div>
 <div class="rej cpgrid"><table><thead><tr><th><input type="checkbox" id="cptots" title="<?= h(t('Marcar tots')) ?>"></th><th><?= h(t('Document')) ?></th><th><?= h(t('Data')) ?></th><th><?= h(t('Venciment')) ?></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Raó Social')) ?></th>
-  <th class="n"><?= h(t('Total Fra.')) ?></th><th class="n"><?= h(t('Import')) ?></th><th><?= h(t('Subcompta')) ?></th><th class="n"><?= h(t('Remesa')) ?></th><th><?= h(t('Previsió')) ?></th><th><?= h(t('Fra. prov.')) ?></th></tr></thead><tbody>
+  <th class="n"><?= h(t('Total Fra.')) ?></th><th class="n"><?= h(t('Import')) ?></th><th><?= h(t('Subcompta')) ?></th><th class="n"><?= h(t('Remesa')) ?></th><th><?= h(t('Previsió')) ?></th><th><?= h(t('Norma')) ?></th></tr></thead><tbody>
 <?php $tot = 0.0; foreach ($rs as $r) { $tot += (float)$r['alb_pts']; $id = $r['alb_clavef'] . '|' . $r['alb_any'] . '|' . $r['alb_num'];
   echo '<tr' . (trim((string)$r['alb_cta']) !== '' ? ' class="pagat"' : '') . '><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td>' . h($dd($r['alb_fec'])) . '</td><td>' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
-     . '<td class="n">' . ($r['alb_ptsf'] !== null ? $m($r['alb_ptsf']) : '') . '</td><td class="n">' . $m($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . ((int)$r['alb_rem'] ? (int)$r['alb_rem'] : '') . '</td><td>' . h((string)$r['alb_ctab']) . '</td><td>' . h((string)($r['alb_facp'] ?? '')) . '</td></tr>'; }
+     . '<td class="n">' . ($r['alb_ptsf'] !== null ? $m($r['alb_ptsf']) : '') . '</td><td class="n">' . $m($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . ((int)$r['alb_rem'] ? (int)$r['alb_rem'] : '') . '</td><td>' . h((string)$r['alb_ctab']) . '</td><td>' . h($dd($r['alb_fecn'])) . '</td></tr>'; }
 if (!$rs) echo '<tr><td colspan="12" class="mut">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr>'; ?>
 </tbody></table></div>
 <p class="cptot"><?= count($rs) ?> <?= h(t('venciments')) ?> · <?= h(t('Total')) ?> <b><?= $m($tot) ?></b><?= count($rs) >= 1500 ? ' · ' . h(t('(només els 1.500 primers: afina els filtres)')) : '' ?></p>

@@ -17,6 +17,7 @@ function llistat_css(string $extra = ''): string {
          . 'table.ll{width:100%;border-collapse:collapse;table-layout:fixed}.ll th{text-align:left;border-bottom:.3mm solid #000;padding:.5mm 1mm;font-weight:700}.ll td{padding:.35mm 1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:4.4mm}'
          . '.ll .n{text-align:right}.ll tr.lgrup td{font-weight:700;padding-top:2mm}.ll tr.lsub td{font-weight:700;border-top:.2mm solid #888}.ll tr.ltot td{font-weight:700;border-top:.3mm solid #000;padding-top:1mm}'
          . '.avis{position:sticky;top:42px;z-index:5;margin:0 auto;width:max-content;background:#e8f5e9;border:1px solid #2e7d32;color:#1b5e20;padding:6px 14px;font:13px Arial}.avis.err{background:#fdecea;border-color:#b3261e;color:#b3261e}'
+         . '.lmail{margin-left:24px}.lmail input{font:14px Arial;padding:5px 8px;width:30ch;margin-right:6px}'
          . $extra . '</style>';
 }
 /** Mostra el llistat (pantalla / impressora) o l'envia per e-mail si la petició porta ?email=. */
@@ -27,6 +28,15 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
         $avis = llistat_email($email, $titol, $html);
         $html = str_replace('<div class="eines">', '<div class="avis' . ($avis[0] ? '' : ' err') . '">' . h($avis[1]) . '</div><div class="eines">', $html);
     }
+    // E-mail des de la pantalla: es veu el llistat i s'envia el mateix que es veu
+    $barra = '<span class="lmail"><input type="email" id="lmail" placeholder="' . h(t('Correu electrònic')) . '"><button type="button" id="blmail">✉ ' . h(t('Enviar per e-mail')) . '</button></span>';
+    $js = '<script>(function(){var i=document.getElementById("lmail"),b=document.getElementById("blmail"),u=new URL(location.href),fet=u.searchParams.get("email");'
+        . 'u.searchParams.delete("email");u.searchParams.delete("imprimir");try{history.replaceState(null,"",u.toString());}catch(e){}'
+        . 'try{i.value=fet||localStorage.getItem("erp_email")||"";}catch(e){}if(u.searchParams.get("mail")){i.focus();i.select();}'
+        . 'function envia(){var a=i.value.trim();if(!a||!i.checkValidity()){i.focus();return;}try{localStorage.setItem("erp_email",a);}catch(e){}b.disabled=true;b.textContent="…";u.searchParams.delete("mail");u.searchParams.set("email",a);location.href=u.toString();}'
+        . 'b.addEventListener("click",envia);i.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();envia();}});})();</script>';
+    $html = preg_replace('~(<div class="eines">.*?)</div>~s', '$1' . str_replace('$', '\$', $barra) . '</div>', $html, 1);
+    $html = str_replace('</body>', $js . '</body>', $html);
     echo $html;
 }
 /** Envia el llistat per correu (adjunt HTML, que s'obre i s'imprimeix amb qualsevol navegador). Torna [bé?, missatge]. */
