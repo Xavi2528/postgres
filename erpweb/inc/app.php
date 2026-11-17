@@ -110,4 +110,23 @@ function ficha_empresa(?string $emp = null, ?int $any = null): ?array {
     return q1('SELECT * FROM empresa WHERE em_cod = ? AND em_any = ? ORDER BY id LIMIT 1', [$emp ?? empresa_actual(), (string)($any ?? any_actual())]);
 }
 
+// ---- Idioma (com FACWIN: el de la fitxa de l'empresa, em_idi 1 = castellà, 2 = català) ----
+// La Oficina s'escriu en català; t() ho passa al castellà amb la taula Ms(n) de FACWIN (idioma_es.php) i idioma_es_extra.php.
+function idioma(): string {
+    static $i = null; if ($i !== null) return $i;
+    try { $f = ficha_empresa(); $i = ($f && (int)$f['em_idi'] !== 2) ? 'es' : 'ca';   // com FACWIN: català només amb em_idi = 2 } catch (Throwable $e) { $i = 'ca'; }
+    return $i;
+}
+function t(string $ca): string {
+    if ($ca === '' || idioma() === 'ca') return $ca;
+    static $d = null, $dl = null;
+    if ($d === null) {
+        $d = (array)require __DIR__ . '/idioma_es_extra.php';
+        $d += (array)require __DIR__ . '/idioma_es.php';
+        $dl = []; foreach ($d as $k => $v) $dl[mb_strtolower((string)$k)] ??= $v;
+    }
+    $k = trim($ca);
+    return $d[$k] ?? $dl[mb_strtolower($k)] ?? $ca;
+}
+
 require_once __DIR__ . '/menu.php';

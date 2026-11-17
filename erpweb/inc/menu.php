@@ -66,8 +66,8 @@ function icono(string $n, int $px = 30): string {
 function en_marc(): bool { return ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '') === 'iframe'; }
 
 function html_inici(string $titulo, string $classe = ''): void {
-    echo '<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
-    echo '<title>' . h($titulo) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . '</head><body' . ($classe ? ' class="' . $classe . '"' : '') . '>';
+    echo '<!doctype html><html lang="' . idioma() . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
+    echo '<title>' . h(t($titulo)) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . '</head><body' . ($classe ? ' class="' . $classe . '"' : '') . '>';
 }
 /** Título (empresa - año), menús, barra de iconos y ejercicio. $target: dónde se abren las opciones ('pantalla' en el marco). */
 function capcalera(string $actual, string $target = '', string $p = ''): void {
@@ -76,34 +76,35 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     $tg = $target ? ' target="' . h($target) . '"' : '';
     // Com la barra de títol de FACWIN: només l'empresa i l'any (per sortir: Empresa > Sortir; pantalla completa: F11)
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span>'
-       . '<a href="salir.php" target="_top" id="tancar" class="tancar" title="Tancar l\'Oficina" aria-label="Tancar l\'Oficina">'
+       . '<a href="salir.php" target="_top" id="tancar" class="tancar" title="' . h(t('Tancar l\'Oficina')) . '" aria-label="' . h(t('Tancar l\'Oficina')) . '">'
        . '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></header>';
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
-        echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h($nom) . '</button><div class="drop" role="menu">';
-        if (!$ops) echo '<span class="op off">(pendent)</span>';
+        echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h(t($nom)) . '</button><div class="drop" role="menu">';
+        if (!$ops) echo '<span class="op off">' . h(t('(pendent)')) . '</span>';
+        $nofet = h(t('Encara no està fet'));
         foreach ($ops as $o) {
             if ($o === '-') { echo '<hr>'; continue; }
             [$t, $pg] = $o;
-            echo $pg ? '<a role="menuitem" class="op' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '"' . (str_ends_with($pg, 'salir.php') ? ' target="_top"' : $tg) . '>' . h($t) . '</a>'
-                     : '<span role="menuitem" aria-disabled="true" class="op off" title="Encara no està fet">' . h($t) . '</span>';
+            echo $pg ? '<a role="menuitem" class="op' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '"' . (str_ends_with($pg, 'salir.php') ? ' target="_top"' : $tg) . '>' . h(t($t)) . '</a>'
+                     : '<span role="menuitem" aria-disabled="true" class="op off" title="' . $nofet . '">' . h(t($t)) . '</span>';
         }
         echo '</div></div>';
     }
     echo '</nav><div class="barra">';
     foreach (BARRA as [$t, $pg, $ic]) {
-        $in = icono($ic) . '<span>' . h($t) . '</span>';
-        echo $pg ? '<a class="bt" href="' . h($pg) . '"' . $tg . '>' . $in . '</a>' : '<span class="bt off" title="Encara no està fet">' . $in . '</span>';
+        $in = icono($ic) . '<span>' . h(t($t)) . '</span>';
+        echo $pg ? '<a class="bt" href="' . h($pg) . '"' . $tg . '>' . $in . '</a>' : '<span class="bt off" title="' . h(t('Encara no està fet')) . '">' . $in . '</span>';
     }
     echo '<form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
-       . '<input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>Ejercicio<select name="cambiar_any" onchange="this.form.submit()">';
+       . '<input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>' . h(t('Exercici')) . '<select name="cambiar_any" onchange="this.form.submit()">';
     $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}
     if (!in_array(any_actual(), $anys, true)) array_unshift($anys, any_actual());
     foreach ($anys as $a) echo '<option' . ($a === any_actual() ? ' selected' : '') . '>' . $a . '</option>';
     echo '</select></label></form></div>';
 }
 function peu(): void {
-    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span><span>Usuari ' . h($_SESSION['usuari'] ?? '') . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
+    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span><span>' . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
 }
 /** El marco (index.php) con la pantalla $p dentro. */
 function marc(string $p): void {

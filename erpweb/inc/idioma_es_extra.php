@@ -1,0 +1,42 @@
+<?php
+// Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
+// Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
+return [
+    'Albarà Venda' => 'Albarán Venta', 'Albarans de Venda' => 'Albaranes de Venta', 'Albarans de Compra' => 'Albaranes de Compra',
+    'Analítica' => 'Analítica', 'Apunt Comptable' => 'Apunte Contable', 'Botigues Desquadrament' => 'Tiendas Descuadre',
+    'Botigues Tresoreria' => 'Tiendas Tesorería', 'Botigues TPV' => 'Tiendas TPV', 'Cobrament Factura' => 'Cobro Factura',
+    'Cobrament Pagament' => 'Cobro Pago', 'Cobrament albarà' => 'Cobro albarán', 'Comandes CSV Albarà' => 'Pedidos CSV Albarán',
+    'Concepte Jornada' => 'Concepto Jornada', 'Configurar TPV' => 'Configurar TPV', 'Copiar' => 'Copiar',
+    'Estadística Compra Anual' => 'Estadística Compra Anual', 'Estadística Producció' => 'Estadística Producción',
+    'Factures Emeses' => 'Facturas Emitidas', 'Factures Rebudes' => 'Facturas Recibidas', 'Generar Factures Compra' => 'Generar Facturas Compra',
+    'Gestió Cobrament-Pagament' => 'Gestión Cobro-Pago', 'Imprimir Etiqueta' => 'Imprimir Etiqueta', 'Imprimir Fitxa Tècnica' => 'Imprimir Ficha Técnica',
+    'Informe anual' => 'Informe anual', 'Iniciar Stock' => 'Iniciar Stock', 'Inventari' => 'Inventario', 'Llistat Comandes' => 'Listado Pedidos',
+    'Llistat Comisió' => 'Listado Comisión', 'Llistat de Producció Setmana' => 'Listado de Producción Semana', 'Llistat Devolucions' => 'Listado Devoluciones',
+    'Llistat Encàrrecs amb Text' => 'Listado Encargos con Texto', 'Llistat Fabricació' => 'Listado Fabricación', 'Llistat Factures IRPF' => 'Listado Facturas IRPF',
+    'Llistat Llibre Major' => 'Listado Libro Mayor', 'Llistat Lot' => 'Listado Lote', 'Llistat registre jornada' => 'Listado registro jornada',
+    'Llistat Repartidor' => 'Listado Repartidor', 'Llistat Subcomptes' => 'Listado Subcuentas', 'Llistat Traçabilitat' => 'Listado Trazabilidad',
+    'Llistat Vendes/Dev. Setmana' => 'Listado Ventas/Dev. Semana', 'Lot Vendes' => 'Lote Ventas', 'Modificar el Major' => 'Modificar el Mayor',
+    'Proveïdors' => 'Proveedores', 'Seleccionar' => 'Seleccionar', 'Series' => 'Series', 'Terminal' => 'Terminal', 'Viatge Plantilla' => 'Viaje Plantilla',
+    'Exercici' => 'Ejercicio', 'Usuari' => 'Usuario', 'Tancar l\'Oficina' => 'Cerrar la Oficina', 'Encara no està fet' => 'Todavía no está hecho',
+    '(pendent)' => '(pendiente)', 'Oficina' => 'Oficina', 'Inici' => 'Inicio', 'Pantalla' => 'Pantalla', 'Menú' => 'Menú',
+    // Etiquetes de les fitxes (Empresa, Clients, Articles, Albarans)
+    'al' => 'al', 'Anterior' => 'Anterior', 'Article de Fabricació' => 'Artículo de Fabricación', 'Article de Producció' => 'Artículo de Producción',
+    'C.Postal' => 'C.Postal', 'C/C' => 'C/C', 'Codi Equiv. Stock' => 'Código Equiv. Stock', 'Consumir preferentment abans de (dies)' => 'Consumir preferentemente antes de (días)',
+    'Control Stock' => 'Control Stock', 'Còpies' => 'Copias', 'Cost Compra' => 'Coste Compra', 'Cost Venda' => 'Coste Venta', 'Crear A Compte' => 'Crear A Cuenta',
+    'Crear Previsió' => 'Crear Previsión', 'Data Baixa' => 'Fecha Baja', 'del (dd/mm)' => 'del (dd/mm)', 'Descompte %' => 'Descuento %',
+    'Descompte per Grup' => 'Descuento por Grupo', 'Descompte sobre Tarifa' => 'Descuento sobre Tarifa', 'Devol. Venda' => 'Devol. Venta',
+    'Dies Pagament' => 'Días Pago', 'Dte. general %' => 'Dto. general %', 'Encàrrecs control Fabricació Dies' => 'Encargos control Fabricación Días',
+    'Envàs General' => 'Envase General', 'Equiv. Producció' => 'Equiv. Producción', 'Etiqueta Venda' => 'Etiqueta Venta', 'Fórmula Article' => 'Fórmula Artículo',
+    'Grup Venda' => 'Grupo Venta', 'Hores fabricació' => 'Horas fabricación', 'Impresora' => 'Impresora', 'Imprimir Albarà' => 'Imprimir Albarán',
+    'Incloure (inc)' => 'Incluir (inc)', 'Mesura' => 'Medida', 'Model Factura imp. Matricial' => 'Modelo Factura imp. Matricial',
+    'Mostrar Dades Comentari' => 'Mostrar Datos Comentario', 'Nº Oficina' => 'Nº Oficina', 'Obrador' => 'Obrador', 'Pes (0.100 = 100 g)' => 'Peso (0.100 = 100 g)',
+    'Pes art. fórmula' => 'Peso art. fórmula', 'Pes Caixa' => 'Peso Caja', 'Província' => 'Provincia', 'R.Equiv.' => 'R.Equiv.',
+    'Recàrrec d\'Equivalència' => 'Recargo de Equivalencia', 'Risc màxim' => 'Riesgo máximo', 'ROI (Nº Op. Intracomunitari)' => 'ROI (Nº Op. Intracomunitario)',
+    'Sèrie' => 'Serie', 'Stock Diari' => 'Stock Diario', 'Stock Mínim' => 'Stock Mínimo', 'Subcompta Descompte' => 'Subcuenta Descuento',
+    'Subcompta Venda' => 'Subcuenta Venta', 'T.Art' => 'T.Art', 'Tarifa Especial' => 'Tarifa Especial', 'Uni./Palet' => 'Uni./Palet', 'Uni.Caixa' => 'Uni.Caja',
+    // Pestanyes
+    'Format Document' => 'Formato Documento', 'Etiqueta Repartiment' => 'Etiqueta Reparto', 'Tarifa Venda' => 'Tarifa Venta', 'CC Botiga' => 'CC Tienda',
+    'Cost Article' => 'Coste Artículo', 'Dades TPV' => 'Datos TPV', 'Codi Barres TPV' => 'Código Barras TPV', 'Compost TPV' => 'Compuesto TPV',
+    'Alergènics' => 'Alérgenos', 'Inf.Nutricional' => 'Inf.Nutricional', 'Fórmula Base' => 'Fórmula Base', 'G.Obrador' => 'G.Obrador',
+    'No hi ha cap línia.' => 'No hay ninguna línea.', 'Desar' => 'Grabar', 'Cercar' => 'Buscar', 'Cap resultat.' => 'Ningún resultado.',
+];

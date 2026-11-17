@@ -32,19 +32,19 @@ function f_guardar(string $tabla, array $campos, string $where, array $whereVals
 
 // ---- Pintar campos (Enter pasa al siguiente, como FACWIN) ----
 function f_txt(string $c, string $etq, array $f, int $max = 60, int $ancho = 0, string $extra = ''): string {
-    return '<label class="c"><span>' . h($etq) . '</span><input name="' . $c . '" id="' . $c . '" value="' . h($f[$c] ?? '') . '" maxlength="' . $max . '"' . ($ancho ? ' style="width:' . $ancho . 'ch"' : '') . $extra . '></label>';
+    return '<label class="c"><span>' . h(t($etq)) . '</span><input name="' . $c . '" id="' . $c . '" value="' . h($f[$c] ?? '') . '" maxlength="' . $max . '"' . ($ancho ? ' style="width:' . $ancho . 'ch"' : '') . $extra . '></label>';
 }
 function f_num(string $c, string $etq, array $f, int $ancho = 9): string {
-    return '<label class="c"><span>' . h($etq) . '</span><input name="' . $c . '" id="' . $c . '" value="' . h($f[$c] ?? '') . '" inputmode="decimal" class="n" style="width:' . $ancho . 'ch"></label>';
+    return '<label class="c"><span>' . h(t($etq)) . '</span><input name="' . $c . '" id="' . $c . '" value="' . h($f[$c] ?? '') . '" inputmode="decimal" class="n" style="width:' . $ancho . 'ch"></label>';
 }
 function f_dat(string $c, string $etq, array $f): string {
-    return '<label class="c"><span>' . h($etq) . '</span><input type="date" name="' . $c . '" id="' . $c . '" value="' . h($f[$c] ?? '') . '"></label>';
+    return '<label class="c"><span>' . h(t($etq)) . '</span><input type="date" name="' . $c . '" id="' . $c . '" value="' . h($f[$c] ?? '') . '"></label>';
 }
 function f_chk(string $c, string $etq, array $f): string {
-    return '<label class="k"><input type="checkbox" name="' . $c . '" id="' . $c . '" value="1"' . (!empty($f[$c]) ? ' checked' : '') . '> ' . h($etq) . '</label>';
+    return '<label class="k"><input type="checkbox" name="' . $c . '" id="' . $c . '" value="1"' . (!empty($f[$c]) ? ' checked' : '') . '> ' . h(t($etq)) . '</label>';
 }
 function f_chksn(string $c, string $etq, array $f): string {
-    return '<label class="k"><input type="checkbox" name="' . $c . '" id="' . $c . '" value="1"' . (strtoupper((string)($f[$c] ?? '')) === 'S' ? ' checked' : '') . '> ' . h($etq) . '</label>';
+    return '<label class="k"><input type="checkbox" name="' . $c . '" id="' . $c . '" value="1"' . (strtoupper((string)($f[$c] ?? '')) === 'S' ? ' checked' : '') . '> ' . h(t($etq)) . '</label>';
 }
 /** Rejilla de una consulta: si la consulta falla (p. ej. falta una tabla), lo dice en la propia rejilla y el resto de la página sigue. */
 function f_rejilla_q(string $sql, array $p, array $cols, string $vacio = 'No hi ha cap línia.'): string {
@@ -60,22 +60,22 @@ function f_opciones(string $tabla, string $clave = 'g_cod', string $texto = 'g_d
     return $cache[$k] = $o;
 }
 function f_sel(string $c, string $etq, array $f, array $opciones, bool $conCodigo = false): string {
-    $v = (string)($f[$c] ?? ''); $h = '<label class="c"><span>' . h($etq) . '</span><select name="' . $c . '" id="' . $c . '"><option value=""></option>';
+    $v = (string)($f[$c] ?? ''); $h = '<label class="c"><span>' . h(t($etq)) . '</span><select name="' . $c . '" id="' . $c . '"><option value=""></option>';
     if ($v !== '' && !array_key_exists($v, $opciones)) $h .= '<option value="' . h($v) . '" selected>' . h($v) . ' (no existeix)</option>';
     foreach ($opciones as $k => $t) $h .= '<option value="' . h($k) . '"' . ((string)$k === $v ? ' selected' : '') . '>' . h($conCodigo ? "$k - $t" : $t) . '</option>';
     return $h . '</select></label>';
 }
 function f_radios(string $c, string $etq, array $f, array $opciones): string {
-    $v = (string)($f[$c] ?? ''); $h = '<fieldset class="radios"><legend>' . h($etq) . '</legend>';
-    foreach ($opciones as $k => $t) $h .= '<label><input type="radio" name="' . $c . '" value="' . h($k) . '"' . ((string)$k === $v ? ' checked' : '') . '> ' . h($t) . '</label>';
+    $v = (string)($f[$c] ?? ''); $h = '<fieldset class="radios"><legend>' . h(t($etq)) . '</legend>';
+    foreach ($opciones as $k => $t) $h .= '<label><input type="radio" name="' . $c . '" value="' . h($k) . '"' . ((string)$k === $v ? ' checked' : '') . '> ' . h(t((string)$t)) . '</label>';
     return $h . '</fieldset>';
 }
 /** Tabla de solo lectura (las rejillas de FACWIN). $cols = [columna => [título, 'n'|'m'|'d'|'']]. */
 function f_rejilla(array $filas, array $cols, string $vacio = 'No hi ha cap línia.'): string {
     $h = '<div class="rej"><table><thead><tr>';
-    foreach ($cols as $t) $h .= '<th' . (in_array($t[1] ?? '', ['n', 'm'], true) ? ' class="n"' : '') . '>' . h($t[0]) . '</th>';
+    foreach ($cols as $t) $h .= '<th' . (in_array($t[1] ?? '', ['n', 'm'], true) ? ' class="n"' : '') . '>' . h(t((string)$t[0])) . '</th>';
     $h .= '</tr></thead><tbody>';
-    if (!$filas) $h .= '<tr><td colspan="' . count($cols) . '" class="mut">' . h($vacio) . '</td></tr>';
+    if (!$filas) $h .= '<tr><td colspan="' . count($cols) . '" class="mut">' . h(t($vacio)) . '</td></tr>';
     foreach ($filas as $r) {
         $h .= '<tr>';
         foreach ($cols as $c => $t) {
@@ -91,6 +91,6 @@ function f_rejilla(array $filas, array $cols, string $vacio = 'No hi ha cap lín
 /** Pestañas: [id => título]. La primera sale abierta. */
 function f_pestanyes(array $p): string {
     $h = '<div class="pestanyes" role="tablist">'; $i = 0;
-    foreach ($p as $id => $t) $h .= '<button type="button" role="tab" data-p="' . h($id) . '" aria-selected="' . ($i++ ? 'false' : 'true') . '">' . h($t) . '</button>';
+    foreach ($p as $id => $t) $h .= '<button type="button" role="tab" data-p="' . h($id) . '" aria-selected="' . ($i++ ? 'false' : 'true') . '">' . h(t((string)$t)) . '</button>';
     return $h . '</div>';
 }
