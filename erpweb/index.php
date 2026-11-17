@@ -1,19 +1,13 @@
 <?php
-// Oficina (ERP): ventana principal, como la de FACWIN (menús, barra d'icones, exercici i barra d'estat).
+// Oficina (ERP): el marc, com la ventana principal de FACWIN. Menús, barra d'icones, exercici i barra d'estat es carreguen
+// una sola vegada; cada pantalla s'obre a dins (?p=pantalla.php). Així la pantalla completa es manté.
 require __DIR__ . '/inc/app.php';
 require_login();
-head('Inici');
-$f = null; $err = '';
-try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->getMessage()); $err = motivo_bd($e); }
-?>
-<div class="benvinguda">
-<?php if ($err): ?><p class="err"><?= h($err) ?></p>
-<?php elseif (!$f): ?><p class="err">La base «<?= h(cfg('base')) ?>» no té la fitxa de l'empresa <?= h(empresa_actual()) ?> per a l'any <?= any_actual() ?> (taula <code>empresa</code>). Importa els fitxers de les taules globals.</p>
-<?php else: ?>
-<h1><?= h($f['em_nom']) ?></h1>
-<p class="mut"><?= h($f['em_dir']) ?> · <?= h($f['em_pob']) ?> · NIF <?= h($f['em_dni']) ?></p>
-<p>Exercici <b><?= any_actual() ?></b> · període comptable <?= h(date('d/m/Y', strtotime((string)$f['g_fei']))) ?> – <?= h(date('d/m/Y', strtotime((string)$f['g_fef']))) ?></p>
-<p class="mut">Les opcions en gris dels menús encara s'estan fent. Ja funciona: <a href="empresa.php">Empresa</a>.</p>
-<?php endif; ?>
-</div>
-<?php foot();
+if (en_marc()) {   // p. ex. després de canviar d'empresa: es torna a carregar el marc sencer, no un marc dins d'un altre
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><meta charset="utf-8"><title>Oficina</title><script>top.location.href = "index.php";</script><a href="index.php" target="_top">Continuar</a>';
+    exit;
+}
+$p = (string)($_GET['p'] ?? '');
+if (!pantalla_valida($p)) $p = 'inici.php';
+marc($p);

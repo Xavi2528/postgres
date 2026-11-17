@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.1 · 17/11/2026';
+const ERP_VERSION = '0.2 · 17/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -51,6 +51,11 @@ function clave_ok(string $in): bool {
     $c = (string)cfg('clave'); if ($c === '' || $in === '') return false;
     return str_starts_with($c, '$2y$') || str_starts_with($c, '$argon') ? password_verify($in, $c) : hash_equals($c, $in);
 }
+/** Pantalla que es pot obrir dins del marc: "pagina.php" o "pagina.php?..." d'aquesta carpeta (no l'entrada, la sortida ni l'API). */
+function pantalla_valida(string $p): bool {
+    if (!preg_match('~^([a-z][a-z0-9_]*\.php)(\?[^#\s"\'<>\\\\]*)?$~', $p, $m)) return false;
+    return !in_array($m[1], ['index.php', 'login.php', 'salir.php', 'api.php'], true) && is_file(dirname(__DIR__) . '/' . $m[1]);
+}
 function require_login(bool $api = false): void {
     if (!empty($_SESSION['ok']) && time() - (int)($_SESSION['vist'] ?? 0) < 4 * 3600) {   // caduca a les 4 h sense ús
         $_SESSION['vist'] = time();
@@ -58,7 +63,8 @@ function require_login(bool $api = false): void {
         if (!$api && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['cambiar_any'])) {
             csrf_check(); $a = (int)$_POST['cambiar_any'];
             if (in_array($a, anys_empresa(empresa_actual()), true)) $_SESSION['any'] = $a;
-            header('Location: ' . basename($_SERVER['SCRIPT_NAME'] ?? 'index.php')); exit;
+            $p = (string)($_POST['p'] ?? '');
+            header('Location: index.php' . (pantalla_valida($p) ? '?p=' . rawurlencode($p) : '')); exit;
         }
         return;
     }

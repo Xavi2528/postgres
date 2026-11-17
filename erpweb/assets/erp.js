@@ -2,6 +2,16 @@
 (function () {
   'use strict';
 
+  // ---- Marc: la ventana principal fija (index.php) con cada pantalla dentro del iframe "pantalla" ----
+  var dins = false; try { dins = window.top !== window.self; } catch (e) { dins = true; }
+  if (dins) {
+    // L'entrada (sessió caducada) i el marc sencer sempre a la finestra de dalt, mai dins d'una altra
+    if (document.body.classList.contains('entrar') || document.body.classList.contains('marc')) { top.location.href = location.href; return; }
+    document.body.classList.add('dins');   // navegador sense Sec-Fetch-Dest: amaga la capçalera repetida
+  }
+  var fr = document.getElementById('pantalla');
+  function docPantalla() { try { return fr && fr.contentDocument; } catch (e) { return null; } }
+
   // ---- Enter = pasar al campo siguiente (como Delphi), sin enviar el formulario ----
   // Se guarda solo con el botón Desar o Ctrl+S. En un botón, Enter lo pulsa como siempre.
   function enfocables(form) {
@@ -20,7 +30,7 @@
     }
     // Ctrl+S = Desar
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S')) {
-      var b = document.querySelector('button[name="desar"]');
+      var dp = docPantalla(), b = document.querySelector('button[name="desar"]') || (dp && dp.querySelector('button[name="desar"]'));
       if (b) { ev.preventDefault(); b.click(); }
     }
     // Esc cierra el menú abierto
@@ -45,6 +55,23 @@
     });
   });
   document.addEventListener('click', function (ev) { if (!ev.target.closest('.menu')) cerrarMenus(); });
+  window.addEventListener('blur', function () { cerrarMenus(); });   // clic dins de la pantalla: es tanca el menú
+
+  // ---- Marc: en carregar cada pantalla, adreça (per poder actualitzar), títol, opció marcada i focus a la pantalla ----
+  if (fr) {
+    fr.addEventListener('load', function () {
+      var d = docPantalla(); if (!d) return;
+      var u = fr.contentWindow.location, p = u.pathname.split('/').pop() + u.search;
+      try { history.replaceState(null, '', p === 'inici.php' ? 'index.php' : 'index.php?p=' + encodeURIComponent(p)); } catch (e) {}
+      document.title = d.title || 'Oficina';
+      var pa = document.getElementById('pactual'); if (pa) pa.value = p;
+      var pag = u.pathname.split('/').pop();
+      document.querySelectorAll('.drop a.op').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href').split('?')[0] === pag); });
+      cerrarMenus();
+      d.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cerrarMenus(); });
+      try { fr.contentWindow.focus(); var af = d.querySelector('[autofocus]'); if (af) af.focus(); } catch (e) {}
+    });
+  }
 
   // ---- Pestañas ----
   document.querySelectorAll('.pestanyes').forEach(function (bar) {

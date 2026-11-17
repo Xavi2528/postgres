@@ -2,7 +2,10 @@ ERP WEB (FACWIN en PHP + MariaDB)
 =================================
 Paso de FACWIN (Delphi + Paradox) a PHP + MariaDB, dentro de la multiempresa de tpvweb.
 
-OFICINA WEB (https://fleca360.com/erpweb) - estado a 17/11/2026, versión 0.1
+OFICINA WEB (https://fleca360.com/erpweb) - estado a 17/11/2026, versión 0.2
+- MARCO (v0.2): index.php es la ventana principal fija (título, menús, iconos, exercici, barra de estado); cada pantalla se abre
+  DENTRO (iframe "pantalla", index.php?p=clients.php...). Así la pantalla completa no se pierde al cambiar de pantalla.
+  Cada pantalla, abierta sola, se pasa al marco (Sec-Fetch-Dest); dentro del marco no pinta cabecera ni pie. Inicio = inici.php.
 - Entrada: misma clave que el TPV (admin_password de tpvweb/config.local.php). "Usuari" solo es un nombre.
 - Conexión: la de tpvweb/config.local.php; base = config.php 'base' (ahora fleca_prueba, PRUEBA).
 - Pantallas hechas (copiadas de FACWIN con herramientas\leer_dfm.ps1, que lee los .dfm binarios de Delphi):
@@ -26,6 +29,8 @@ PROBAR (con la sesión iniciada)
   3. Albarans: Vendes > Llistat Albarans; abrir A-3 de 02/01: totales 41,30/39,71/1,59 y 219,80/199,82/19,98, total 261,10.
      Nuevo albarán: cliente 1, artículo 1109 → debe poner descripción, 0,80 y 4%; cantidad 6 → 4,80; Desar.
   4. Un albarán facturado (con nº de factura en el listado) debe abrirse solo para consulta.
+  5. Marco: Pantalla completa y luego ir por los menús (Clients, Articles, Albarans): no debe salir de pantalla completa.
+     Actualizar (F5) debe dejar la misma pantalla. Cambiar el Exercici debe quedarse en la pantalla abierta.
 
 ARQUITECTURA (decidida el 16/11/2026)
 - tpvweb_central: empresas, tiendas, usuarios y permisos (como ahora en tpvweb).
