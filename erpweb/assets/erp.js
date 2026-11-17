@@ -78,6 +78,8 @@
       document.title = d.title || 'Oficina';
       var pa = document.getElementById('pactual'); if (pa) pa.value = p;
       var pag = u.pathname.split('/').pop();
+      // Amb una pantalla oberta (Articles, Albarans...), la finestra tapa la barra d'icones: només queda la línia de menús (com FACWIN)
+      document.body.classList.toggle('obert', pag !== 'inici.php' && pag !== '');
       document.querySelectorAll('.drop a.op').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href').split('?')[0] === pag); });
       cerrarMenus();
       d.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cerrarMenus(); });

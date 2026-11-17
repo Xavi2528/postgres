@@ -45,6 +45,7 @@ a.bt:hover{background:var(--ac2)}
 .exercici select{font-size:22px;font-weight:700;color:#c62828;border:0;background:transparent;padding:0}
 main{flex:1;overflow:auto;background:var(--work);padding:10px}
 /* Marc: la ventana principal fija con la pantalla dentro */
+body.marc.obert .barra{display:none}
 body.marc #pantalla{flex:1;display:block;width:100%;min-height:0;border:0;background:var(--work)}
 body.dins header.titol,body.dins nav.menus,body.dins .barra,body.dins footer.estat{display:none}
 footer.estat{display:flex;gap:2px;background:#fff;border-top:1px solid var(--line);font-size:13px}
