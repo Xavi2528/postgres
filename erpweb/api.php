@@ -16,6 +16,16 @@ try {
                     WHERE ? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? OR art_bar LIKE ?
                     ORDER BY art_des LIMIT 60", [$q, $q, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'preu':      // albarà: descripció, preu de la tarifa del client, IVA i dte d'un article
+            require_once __DIR__ . '/inc/albara.php';
+            $a = alb_preu_article((int)($_GET['art'] ?? 0), (int)($_GET['cli'] ?? 0));
+            if (!$a) json_out(['error' => 'Aquest article no existeix.']);
+            json_out(['ok' => 1] + $a);
+        case 'client':    // albarà: dades del client
+            $c = q1('SELECT cli_raz, cli_nom, cli_dom, cli_dni, cli_te1, cli_baj FROM clients WHERE cli_cod = ?', [(int)($_GET['c'] ?? 0)]);
+            if (!$c) json_out(['error' => 'Aquest client no existeix.']);
+            json_out(['ok' => 1, 'raz' => $c['cli_raz'], 'nom' => $c['cli_nom'], 'dom' => $c['cli_dom'], 'dni' => $c['cli_dni'], 'tel' => $c['cli_te1'],
+                      'baixa' => $c['cli_baj']]);
     }
     json_out(['error' => 'Consulta desconeguda.'], 400);
 } catch (Throwable $e) { error_log('erpweb api: ' . $e->getMessage()); json_out(['error' => motivo_bd($e)], 500); }

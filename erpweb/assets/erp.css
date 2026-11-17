@@ -103,6 +103,19 @@ fieldset.radios{display:grid;grid-template-columns:repeat(2,minmax(0,max-content
 .grafic .bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
 .grafic .bar span{display:block;width:70%;background:var(--ac);border-radius:3px 3px 0 0;min-height:1px}
 .grafic .bar small{color:var(--mut);margin-top:3px}
+/* Albarà */
+.albcap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
+.clidades{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:#fffde7;font-size:13px}
+.rej.linies{max-height:52vh;margin-top:10px}
+.rej.linies input{border:0;background:transparent;padding:2px 4px}
+.rej.linies input:focus{background:#fff;outline:2px solid var(--ac)}
+.rej.linies td.imp{color:#8b1a1a;font-weight:700}
+.rej.linies button.treu{background:none;color:var(--bad);padding:0 6px}
+.totals{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.totals>div{border:1px solid var(--line);border-radius:6px;padding:6px 12px;background:#fff;text-align:right;min-width:110px;font-variant-numeric:tabular-nums}
+.totals>div b{display:block;color:#8b1a1a;text-align:center;margin-bottom:2px}
+.totals .gran{font-size:22px;font-weight:700;color:#8b1a1a;min-width:180px}
+.filtre{align-items:flex-end;margin-bottom:8px}
 .alergens{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:4px 16px}
 .alergens label.k{align-items:flex-start}
 textarea{font:inherit;border:1px solid #bdb4a2;border-radius:4px;padding:6px}
