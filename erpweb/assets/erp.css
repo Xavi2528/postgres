@@ -337,9 +337,9 @@ dialog.dcerca form{margin:0}
 /* Mode obrador (terminal amb Botiga): botons grans com un TPV */
 body.obrador .titol .term{margin-left:18px;opacity:.9}body.obrador .obtorna{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.6);border-radius:6px;padding:4px 12px;margin-left:10px}
 body.obrador:not(.obert) .obtorna{display:none}body.obrador:not(.obert) #pantalla{display:none}body.obrador.obert .obbotons{display:none}
-.obbotons{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;padding:24px;align-content:center;background:var(--work)}
-.obt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:150px;border-radius:12px;background:#fff;border:2px solid #b9a27a;box-shadow:0 2px 6px rgba(0,0,0,.15);color:#3a2a10;text-decoration:none;font:700 20px Tahoma,Arial;text-align:center;padding:12px}
-.obt:hover,.obt:focus{background:#fff6e0;outline:3px solid #8a5a1e}.obt.off{opacity:.45;cursor:not-allowed}.obt.sortir{border-color:#b3261e;color:#b3261e}
+.obbotons{flex:1;display:grid;grid-template-columns:repeat(3,minmax(200px,310px));gap:16px 22px;padding:20px 40px;align-content:start;justify-content:start;background:#c0c0c0;overflow:auto}.obnom{grid-column:1/-1;text-align:center;font:700 34px Tahoma,Arial;margin:6px 0 4px;color:#111}.obt.buit{visibility:hidden}
+.obt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;border-radius:2px;background:#f0f0f0;border:2px outset #fff;box-shadow:1px 1px 0 #888;color:#111;text-decoration:none;font:700 24px Tahoma,Arial;text-align:center;padding:8px}
+.obt:hover,.obt:focus{background:#fff6e0;outline:3px solid #8a5a1e}.obt.off{opacity:.45;cursor:not-allowed}.obt.sortir{font-size:34px}
 /* Albarà Venda tàctil (mode obrador) */
 .obalb{display:flex;flex-direction:column;height:100%;gap:6px;font:15px Tahoma,Arial;user-select:none}
 .obcap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#f4ead6;border:1px solid #c9b48a;border-radius:8px;padding:6px 10px}

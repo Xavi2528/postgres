@@ -193,21 +193,27 @@ function marc(string $p): void {
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script></body></html>';
 }
 // ---- Mode obrador (com FACWIN quan el terminal té Botiga): sense menús, botons grans com un TPV ----
-const BOTONS_OBRADOR = [['ALBARÀ VENDA', 'obalb.php', 'albara'], ['ALBARÀ COMPRA', 'compra.php?t=alb', 'compra'], ['COMANDA COMPRA', 'compra.php?t=com', 'proveidors'],
-                        ['FABRICACIÓ', null, 'article'], ['PRESÈNCIA', null, 'clients'], ['APPCC', null, 'major'], ['MATÈRIA ACTIVA', null, 'tresoreria'], ['LOTS VENDA', null, 'factura']];
+const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; null = encara no fet; '' = forat)
+    ['Presencia', null, 'clients'], ['APPCC', null, ''], ['Fabricació', null, 'article'],
+    ['Comanda Compra', 'compra.php?t=com', 'proveidors'], ['ETIQUETA', null, 'etiqueta'], ['Albarans de Compra', 'compra.php?t=alb', 'compra'],
+    ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', null, 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
+    ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],
+    ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['', '', ''], ['__SORTIR__', '', '']];
 function marc_obrador(string $p): void {
     $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}
     $tr = terminal_actual();
     html_inici('Obrador', 'marc obrador' . ($p !== 'inici.php' ? ' obert' : ''));
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . '</span><span class="sp"></span>'
        . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a></header>';
-    echo '<div class="obbotons">';
+    echo '<div class="obbotons"><h2 class="obnom">' . h((string)($tr['em_des'] ?? t('Obrador'))) . '</h2>';
     foreach (BOTONS_OBRADOR as [$t, $pg, $ic]) {
-        $in = icono($ic, 64) . '<span>' . h(t($t)) . '</span>';
+        if ($t === '') { echo '<span class="obt buit"></span>'; continue; }
+        if ($t === '__SORTIR__') { echo '<a class="obt sortir" href="salir.php" target="_top">' . icona_f('sortir', 56) . '<span>' . h(t('SORTIR')) . '</span></a>'; continue; }
+        $in = ($ic ? ($ic === 'etiqueta' || $ic === 'calendari' ? icona_f($ic, 56) : icono($ic, 56)) : '') . '<span>' . h(t($t)) . '</span>';
         if ($pg && !pot_entrar($pg)) { echo '<span class="obt off" title="' . h(t('Sense permís')) . '">' . $in . '</span>'; continue; }
         echo $pg ? '<a class="obt" href="' . h($pg) . '" target="pantalla">' . $in . '</a>' : '<span class="obt off" title="' . h(t('Encara no està fet')) . '">' . $in . '</span>';
     }
-    echo '<a class="obt sortir" href="salir.php" target="_top">' . icona_f('sortir', 64) . '<span>' . h(t('SORTIR')) . '</span></a></div>';
+    echo '</div>';
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
     echo '<script>(function () { var fr = document.getElementById("pantalla"); fr.addEventListener("load", function () { var u = ""; try { u = fr.contentWindow.location.pathname; } catch (e) {} document.body.classList.toggle("obert", !/inici\.php$/.test(u)); }); })();</script>';
