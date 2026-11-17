@@ -151,6 +151,8 @@ return [
     'Aquest client no té albarans pendents entre aquestes dates.' => 'Este cliente no tiene albaranes pendientes entre estas fechas.',
     'Escriu el client (F2 per cercar-lo) i prem Enter per veure els albarans pendents.' => 'Escribe el cliente (F2 para buscarlo) y pulsa Enter para ver los albaranes pendientes.',
     'Forma de pagament' => 'Forma de pago', 'IVA' => 'IVA',
+    'Llistat Repartidor' => 'Listado Repartidor', 'Llistat Comisió' => 'Listado Comisión', 'Representant' => 'Representante', 'Per Client' => 'Por Cliente', 'Comissió' => 'Comisión',
+    'Comissions' => 'Comisiones', 'RUTA' => 'RUTA', '(sense)' => '(sin)', 'Número' => 'Número',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',
