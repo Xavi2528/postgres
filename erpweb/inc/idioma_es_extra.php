@@ -214,6 +214,10 @@ return [
     'Matrícula' => 'Matrícula', 'Estat' => 'Estado', 'Doc.' => 'Doc.', 'Només els albarans de compra marcats per a traçabilitat.' => 'Solo los albaranes de compra marcados para trazabilidad.',
     'Estadística Compra Anual' => 'Estadística Compra Anual', 'Documents' => 'Documentos', 'Albarans de Compra' => 'Albaranes de Compra', 'Factures Rebudes' => 'Facturas Recibidas', 'Valor' => 'Valor',
     'per article' => 'por artículo', '% sobre el total' => '% sobre el total', 'Gen' => 'Ene', 'Mai' => 'May', 'Set' => 'Sep', 'Des' => 'Dic', 'Ago' => 'Ago', 'Abr' => 'Abr',
+    'Terminal desat.' => 'Terminal grabado.', 'Terminal esborrat' => 'Terminal borrado', 'Alta Terminal' => 'Alta Terminal', 'Esborrar el terminal' => 'Borrar el terminal', 'Encara no hi ha cap terminal.' => 'Todavía no hay ningún terminal.',
+    '✔ = el terminal amb què has entrat. Cada ordinador tria el seu terminal a l\'entrada.' => '✔ = el terminal con el que has entrado. Cada ordenador elige su terminal en la entrada.',
+    'No pots esborrar el terminal amb què has entrat.' => 'No puedes borrar el terminal con el que has entrado.', 'Presencia Treballadors' => 'Presencia Trabajadores', 'Prov.' => 'Prov.',
+    'Serie Fabricació' => 'Serie Fabricación', 'Serie Comanda/Compra' => 'Serie Pedido/Compra', 'Balança' => 'Balanza', 'Port' => 'Puerto', 'Pantalla Compra' => 'Pantalla Compra', 'Pantalla Fab.' => 'Pantalla Fab.', 'C.Fab.' => 'C.Fab.',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

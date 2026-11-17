@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 const MENUS = [
     'Empresa' => [['Seleccionar', 'empresa.php'], ['Copiar', null], '-', ['Sense Fons', null], ['Series', null], ['Tipus d\'IVA', null], '-',
-                  ['Treballadors', 'treballadors.php'], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', null], ['Sortir', 'salir.php']],
+                  ['Treballadors', 'treballadors.php'], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', 'terminal.php'], ['Sortir', 'salir.php']],
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php']],
     'Vendes' => [['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
                  ['Llistat Albarans', 'llistalb.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Comprovació Albarans', 'comprova.php'], '-',
@@ -182,7 +182,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     echo '</select></label></form></div>';
 }
 function peu(): void {
-    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span><span>' . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
+    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span>' . (!empty($_SESSION['term']) ? '<span>' . h(t('Terminal')) . ' ' . (int)$_SESSION['term'] . '</span>' : '') . '<span>' . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
 }
 /** El marco (index.php) con la pantalla $p dentro. */
 function marc(string $p): void {

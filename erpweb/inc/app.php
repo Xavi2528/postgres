@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.27 · 17/11/2026';
+const ERP_VERSION = '0.28 · 17/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -141,6 +141,17 @@ function q1(string $sql, array $p = []): ?array { $r = q($sql, $p); return $r[0]
 function ex(string $sql, array $p = []): int { $s = db()->prepare($sql); $s->execute($p); return $s->rowCount(); }
 
 // ---- Empresa y ejercicio de la sesión (como la barra de título de FACWIN: "1 - GIRABENT VILARDELL F.J. - 2026") ----
+// ---- Terminals (com FACWIN, Terminal.db): cada ordinador treballa com un terminal (sèries, botiga, pantalles, magatzem, impressores...) ----
+function terminal_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    ex('CREATE TABLE IF NOT EXISTS terminal (em_ter INT NOT NULL, em_des VARCHAR(20) NULL, em_any VARCHAR(5) NULL, em_emp VARCHAR(4) NULL, em_ac TINYINT(1) NULL, em_pan INT NULL, em_bal INT NULL, em_port INT NULL,
+        em_prov INT NULL, em_ser VARCHAR(1) NULL, em_ser1 VARCHAR(1) NULL, em_usu VARCHAR(40) NULL, em_pre TINYINT(1) NULL, em_imp TINYINT(1) NULL, em_pda TINYINT(1) NULL, em_pant INT NULL, em_pantf INT NULL,
+        em_fab INT NULL, em_alm INT NULL, em_lib INT NULL, PRIMARY KEY (em_ter)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
+}
+/** Terminals donats d'alta [codi => nom]. */
+function terminals(): array { try { terminal_taula(); $o = []; foreach (q('SELECT em_ter, em_des FROM terminal ORDER BY em_ter') as $r) $o[(int)$r['em_ter']] = (string)$r['em_des']; return $o; } catch (Throwable $e) { error_log('erpweb terminals: ' . $e->getMessage()); return []; } }
+/** El terminal amb què s'ha entrat (fitxa), o null. */
+function terminal_actual(): ?array { $n = (int)($_SESSION['term'] ?? 0); if (!$n) return null; try { return q1('SELECT * FROM terminal WHERE em_ter = ?', [$n]); } catch (Throwable $e) { return null; } }
 function empresa_actual(): string { return (string)($_SESSION['emp'] ?? cfg('empresa') ?? '1'); }
 function anys_empresa(string $emp): array { return array_map('intval', array_column(q('SELECT DISTINCT em_any FROM empresa WHERE em_cod = ? ORDER BY em_any DESC', [$emp]), 'em_any')); }
 function any_actual(): int {
