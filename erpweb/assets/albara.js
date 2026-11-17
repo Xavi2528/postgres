@@ -163,7 +163,7 @@
         if (!a) return;
         pregunta((form.dataset.msgCopia || '%s?').replace('%s', a.r)).then(function (si) {
           if (!si) return;
-          api('f=albara_linies&k=' + encodeURIComponent(a.c)).then(function (d2) { posaLinies(d2.linies || []); }).catch(function () {});
+          api('f=albara_linies&k=' + encodeURIComponent(a.c) + '&cli=' + encodeURIComponent(c)).then(function (d2) { posaLinies(d2.linies || []); }).catch(function () {});
         });
       });
     }).catch(function () {});

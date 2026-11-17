@@ -29,6 +29,15 @@ try {
         case 'albara_linies':     // albarà: línies d'un albarà (per copiar-les)
             $r = q('SELECT lin_art art, lin_des des, lin_can can, lin_pre pre, lin_iva iva, lin_dto dto, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod`
                     FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [any_actual(), (string)($_GET['k'] ?? '')]);
+            // Preus de la tarifa ACTUAL del client (no els de l'albarà copiat), amb l'IVA i el dte d'ara
+            require_once __DIR__ . '/inc/albara.php';
+            $cli = (int)($_GET['cli'] ?? 0);
+            foreach ($r as &$l) {
+                if (!(int)$l['art']) continue;
+                $a = alb_preu_article((int)$l['art'], $cli);
+                if ($a) { $l['pre'] = $a['pre']; $l['iva'] = $a['iva']; $l['dto'] = $a['dto']; $l['des'] = $l['des'] ?: $a['des']; }
+            }
+            unset($l);
             json_out(['ok' => 1, 'linies' => $r]);
         case 'albarans':   // cerca d'albarans de l'exercici: número, client (codi o nom) o data dd/mm
             $w = "? = ''"; $p = [$q];
