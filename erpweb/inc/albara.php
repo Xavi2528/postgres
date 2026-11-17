@@ -37,19 +37,26 @@ function alb_crear(int $any, string $serie, int $cli, string $fec, ?string $via,
     $k = $serie . $num;
     ex("INSERT INTO albcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts) VALUES (?,?,?,?,?,?, 'T', ?, ?, ?, ?, 0)",
        [$any, $k, $num, $serie, $cli, $fec, $via, $fec, $pago, $dtoG]);
+    alb_desa_linies($any, $k, ['serie' => $serie, 'num' => $num, 'cli' => $cli, 'fec' => $fec, 'via' => $via, 'dto' => $dtoG], $ls);
+    return $k;
+}
+
+/** (Re)desa les línies d'un albarà i en recalcula els totals. $c: serie, num, cli, fec, via, dto. Dins d'una transacció. */
+function alb_desa_linies(int $any, string $k, array $c, array $ls): void {
+    [$serie, $num, $cli, $fec, $via, $dtoG] = [$c['serie'], $c['num'], $c['cli'], $c['fec'], $c['via'], (float)$c['dto']];
+    ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
     $linies = []; $n = 0;
     foreach ($ls as $l) {
         $dev = (float)($l['dev'] ?? 0); $imp = alb_import_linia((float)$l['can'], $dev, (float)$l['pre'], (float)$l['dto']);
         $linies[] = ['lin_iva' => (float)$l['iva'], 'lin_imp' => $imp];
         ex("INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_car, lin_env, lin_enc, lin_st)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N','N', 1)",
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N','N', 1)",
            [$any, $k, ++$n, $serie, $num, $l['art'] ?: null, mb_substr((string)$l['des'], 0, 35), (float)$l['can'], (float)$l['can'], $dev, (float)$l['pre'], (float)$l['iva'], (float)$l['dto'], $imp, $imp,
             $fec, $cli, $l['gru'] ?? null, $via, $fec, ($l['artp'] ?? null) ?: ($l['art'] ?: null), ($l['alm'] ?? null) ?: 1, ($l['cfab'] ?? null) ?: null, ($l['mod'] ?? null) ?: 1]);
     }
     $t = alb_totals($linies, 'T', $dtoG);
     $set = []; $vals = []; foreach ($t as $c => $v) { $set[] = "`$c` = ?"; $vals[] = $v; }
     ex('UPDATE albcab SET ' . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vals, [$any, $k]));
-    return $k;
 }
 
 /** Preu d'un article per a un client (la tarifa del client; si no, la 1), IVA de l'article i descripció. */
