@@ -116,6 +116,59 @@
   var bf8 = document.getElementById('bf8'); if (bf8) bf8.addEventListener('click', esborraLinia);
   var bins = document.getElementById('bins'); if (bins) bins.addEventListener('click', insereixLinia);
 
+  // ---- Copiar albarà: tria un albarà anterior del mateix client i n'afegeix les línies (al final) ----
+  function triaAlbara(files) {
+    return new Promise(function (resol) {
+      var d = document.createElement('dialog'); d.className = 'dcerca';
+      d.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><div class="dcos"><ul class="resultats" role="listbox"></ul></div>';
+      d.querySelector('b').textContent = form.dataset.msgCopiaTitol || '';
+      var ul = d.querySelector('ul'), sel = 0, triat = null;
+      files.forEach(function (f, i) {
+        var li = document.createElement('li'), a = document.createElement('a'); a.href = '#'; a.dataset.i = i; a.textContent = f.r;
+        var s = document.createElement('small'); s.textContent = f.n || ''; a.appendChild(s); li.appendChild(a); ul.appendChild(li);
+      });
+      var ll = ul.querySelectorAll('a'); ll[0].classList.add('sel');
+      function mou(n) { ll[sel].classList.remove('sel'); sel = (sel + n + ll.length) % ll.length; ll[sel].classList.add('sel'); ll[sel].focus(); }
+      d.addEventListener('keydown', function (ev) {
+        ev.stopPropagation();
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); mou(1); } else if (ev.key === 'ArrowUp') { ev.preventDefault(); mou(-1); }
+        else if (ev.key === 'Enter') { ev.preventDefault(); triat = files[sel]; d.close(); }
+      });
+      ul.addEventListener('click', function (ev) { var a = ev.target.closest('a'); if (a) { ev.preventDefault(); triat = files[+a.dataset.i]; d.close(); } });
+      d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
+      d.addEventListener('close', function () { d.remove(); resol(triat); });
+      document.body.appendChild(d); d.showModal(); ll[0].focus();
+    });
+  }
+  function posaLinies(ls) {
+    // treu les línies buides del final i afegeix les copiades
+    while (tbody.lastElementChild && !descrFila(tbody.lastElementChild)) tbody.lastElementChild.remove();
+    var fixa = function (tr, camp, v) { var i = tr.querySelector('input[name$="[' + camp + ']"]'); if (i) i.value = v == null ? '' : v; };
+    ls.forEach(function (l) {
+      afegeixFila(); var tr = tbody.lastElementChild;
+      fixa(tr, 'art', l.art); fixa(tr, 'des', l.des); fixa(tr, 'can', l.can == null ? '' : fix(num(l.can), 3)); fixa(tr, 'pre', fix(num(l.pre), 2));
+      fixa(tr, 'iva', l.iva == null ? '' : +l.iva); fixa(tr, 'dto', num(l.dto) ? fix(num(l.dto), 2) : ''); fixa(tr, 'artp', l.artp); fixa(tr, 'alm', l.alm); fixa(tr, 'cfab', l.cfab); fixa(tr, 'mod', l.mod);
+      recalcula(tr);
+    });
+    afegeixFila(); var ultima = tbody.lastElementChild; ultimaFila = ultima; enfocaArt(ultima);
+  }
+  var bcopia = document.getElementById('bcopia');
+  if (bcopia) bcopia.addEventListener('click', function () {
+    var c = cli ? cli.value.trim() : '';
+    if (!c) { pregunta(form.dataset.msgCopiaCli || '?', true).then(function () { if (cli) cli.focus(); }); return; }
+    api('f=albarans_client&c=' + encodeURIComponent(c) + '&no=' + encodeURIComponent(form.dataset.k || '')).then(function (d) {
+      var fs = d.files || [];
+      if (!fs.length) { pregunta(form.dataset.msgCopiaCap || '—', true); return; }
+      triaAlbara(fs).then(function (a) {
+        if (!a) return;
+        pregunta((form.dataset.msgCopia || '%s?').replace('%s', a.r)).then(function (si) {
+          if (!si) return;
+          api('f=albara_linies&k=' + encodeURIComponent(a.c)).then(function (d2) { posaLinies(d2.linies || []); }).catch(function () {});
+        });
+      });
+    }).catch(function () {});
+  });
+
   // Fletxa avall: es calcula la línia i es passa al codi de la següent (si és l'última, se'n crea una de nova). Fletxa amunt: a l'anterior.
   tbody.addEventListener('keydown', function (ev) {
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;

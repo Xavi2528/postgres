@@ -20,6 +20,16 @@ try {
             $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';
             $r = q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num = ?', [any_actual(), $sn, (int)($_GET['n'] ?? 0)]);
             json_out(['ok' => 1, 'k' => $r['k'] ?? null]);
+        case 'albarans_client':   // albarà: els últims albarans d'un client (per copiar-ne les línies)
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y')) r,
+                           CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM alblin l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n
+                    FROM albcab a WHERE a.`any` = ? AND a.alb_cli = ? AND a.alb_clave <> ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 40",
+                   [any_actual(), (int)($_GET['c'] ?? 0), (string)($_GET['no'] ?? '')]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'albara_linies':     // albarà: línies d'un albarà (per copiar-les)
+            $r = q('SELECT lin_art art, lin_des des, lin_can can, lin_pre pre, lin_iva iva, lin_dto dto, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod`
+                    FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [any_actual(), (string)($_GET['k'] ?? '')]);
+            json_out(['ok' => 1, 'linies' => $r]);
         case 'albarans':   // cerca d'albarans de l'exercici: número, client (codi o nom) o data dd/mm
             $w = "? = ''"; $p = [$q];
             if ($q !== '') {
