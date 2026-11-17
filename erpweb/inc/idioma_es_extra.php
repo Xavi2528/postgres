@@ -45,5 +45,13 @@ return [
     'Ej. 0.100 = 100 grm' => 'Ej. 0.100 = 100 grm', 'Total existències' => 'Total existencias', 'Següent' => 'Siguiente', 'Article de' => 'Artículo de',
     'deixa el codi buit per posar el següent lliure' => 'deja el código vacío para poner el siguiente libre', 'Article desat.' => 'Artículo grabado.',
     'Article donat d\'alta: completa la fitxa i desa.' => 'Artículo dado de alta: completa la ficha y graba.', 'Pes' => 'Peso',
+    // Clients i Proveïdors
+    'Llistat Clients' => 'Listado Clientes', 'Albarans' => 'Albaranes', 'Alta Client' => 'Alta Cliente', 'Cercar client' => 'Buscar cliente',
+    'Codi, nom, NIF, telèfon...' => 'Código, nombre, NIF, teléfono...', 'Dades Repartiment' => 'Datos Reparto', 'Fax' => 'Fax',
+    'Llistat Proveïdors' => 'Listado Proveedores', 'Alta Proveïdor' => 'Alta Proveedor', 'Cercar proveïdor' => 'Buscar proveedor',
+    'Dades Factura' => 'Datos Factura', 'Format Documents' => 'Formato Documentos', 'Veure Previsió' => 'Ver Previsión', 'Factura per Totals' => 'Factura por Totales',
+    'Contrapartida' => 'Contrapartida', 'Subcompta Dte' => 'Subcuenta Dto', 'Alb. Compra' => 'Alb. Compra', 'Fra.' => 'Fra.', 'Referència' => 'Referencia',
+    'No hi ha factures aquest exercici.' => 'No hay facturas este ejercicio.', 'Compres (factures) per mes' => 'Compras (facturas) por mes', 'exercici' => 'ejercicio',
+    'Proveïdor desat.' => 'Proveedor grabado.', 'Client desat.' => 'Cliente grabado.', 'Num.' => 'Núm.', 'Caixa' => 'Caja', 'CIF' => 'CIF', 'Data Alta' => 'Fecha Alta',
     'No hi ha cap línia.' => 'No hay ninguna línea.', 'Desar' => 'Grabar', 'Cercar' => 'Buscar', 'Cap resultat.' => 'Ningún resultado.',
 ];

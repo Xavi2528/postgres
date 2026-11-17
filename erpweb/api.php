@@ -11,6 +11,11 @@ try {
                     WHERE ? = '' OR CAST(cli_cod AS CHAR) = ? OR cli_raz LIKE ? OR cli_nom LIKE ? OR cli_dni LIKE ? OR cli_te1 LIKE ? OR cli_pob LIKE ?
                     ORDER BY (cli_baj IS NOT NULL), cli_raz LIMIT 60", [$q, $q, $like, $like, $like, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'proveidors':
+            $r = q("SELECT g_cod c, g_des r, g_nom n, g_pob p, g_te1 t FROM proveed
+                    WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_nom LIKE ? OR g_dni LIKE ? OR g_te1 LIKE ? OR g_pob LIKE ?
+                    ORDER BY (g_baj IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like, $like, $like, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
         case 'articles':
             $r = q("SELECT art_cod c, art_des r, art_bar b FROM articles
                     WHERE ? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? OR art_bar LIKE ?

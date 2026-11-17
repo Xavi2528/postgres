@@ -62,50 +62,52 @@ $ant = $f ? q1('SELECT MAX(cli_cod) c FROM clients WHERE cli_cod < ?', [$cod])['
 $seg = $f ? q1('SELECT MIN(cli_cod) c FROM clients WHERE cli_cod > ?', [$cod])['c'] ?? null : null;
 
 head('Clients');
+$avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
+finestra('Clients', 'clients', [
+    ['pdf', 'Llistat PDF'], ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:clients.php' : 'href:clients.php?c=' . $cod], ['llistat', 'Llistat Clients'],
+    ['albara', 'Albarans', 'href:albarans.php'], ['nou', 'Alta Client', 'href:clients.php?nou=1'],
+    ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+], $avis);
+finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, nom, NIF, telèfon...');
 ?>
-<div class="mestre">
-<aside class="cerca">
-  <input type="search" id="cerca" placeholder="Cerca: codi, nom, NIF, telèfon..." autocomplete="off" data-api="api.php?f=clients" data-url="clients.php?c=" aria-label="Cercar client">
-  <ul id="resultats" class="resultats" role="listbox"></ul>
-</aside>
-
 <?php if ($nou): ?>
-<form method="post" class="fitxa" action="clients.php?nou=1">
+<form method="post" id="fitxa" class="fitxa" action="clients.php?nou=1">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<div class="cap"><h1>Alta Client</h1><?php if ($err) echo '<span class="err" role="alert">' . h($err) . '</span>'; ?><span class="sp"></span><a class="btn sec" href="clients.php">Cancel·lar</a></div>
-<p class="mut">Deixa el codi buit per posar el següent lliure (<?= (int)(q1('SELECT COALESCE(MAX(cli_cod),0)+1 m FROM clients')['m'] ?? 1) ?>).</p>
-<div class="dades">
-  <label class="c"><span>Codi</span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" autofocus></label>
-  <label class="c"><span>Raó Social</span><input name="cli_raz" maxlength="40" required></label>
-</div>
-<p><button name="alta" value="1">Donar d'alta</button></p>
+<p class="mut"><?= h(t('Alta Client')) ?>: <?= h(t('deixa el codi buit per posar el següent lliure')) ?> (<?= (int)(q1('SELECT COALESCE(MAX(cli_cod),0)+1 m FROM clients')['m'] ?? 1) ?>).</p>
+<div class="ccap"><div class="col">
+  <label class="c"><span><?= h(t('Codi')) ?></span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" autofocus></label>
+  <label class="c"><span><?= h(t('Raó Social')) ?></span><input name="cli_raz" maxlength="40" required style="width:40ch"></label>
+</div></div>
 </form>
 <?php else: ?>
-<form method="post" class="fitxa" action="clients.php?c=<?= $cod ?>">
+<form method="post" id="fitxa" class="fitxa" action="clients.php?c=<?= $cod ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<div class="cap"><h1>Clients</h1>
-<?php if ($msg) echo '<span class="okmsg" role="status">' . h($msg) . '</span>'; if ($err) echo '<span class="err" role="alert">' . h($err) . '</span>'; ?>
-<span class="sp"></span>
-<?= $ant !== null ? '<a class="btn sec" href="clients.php?c=' . (int)$ant . '" title="Anterior">◀</a>' : '' ?><?= $seg !== null ? '<a class="btn sec" href="clients.php?c=' . (int)$seg . '" title="Següent">▶</a>' : '' ?>
-<a class="btn sec" href="clients.php?nou=1">Alta Client</a>
-<?php if ($f): ?><button name="desar" value="1" title="Desar (Ctrl+S)">Desar</button><?php endif; ?></div>
+<div class="ccap">
+ <div class="col">
+  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? h($f['cli_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="clients.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
-<div class="dades d3">
-  <label class="c"><span>Codi</span><input value="<?= h($f['cli_cod']) ?>" readonly tabindex="-1" style="width:8ch"></label>
-  <?= f_dat('cli_al', 'Data Alta', $f) ?><?= f_dat('cli_baj', 'Data Baixa', $f) ?>
-  <?= f_txt('cli_raz', 'Raó Social', $f, 40) ?><?= f_txt('cli_dni', 'NIF', $f, 12, 14) ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 12) ?>
-  <?= f_txt('cli_nom', 'Nom', $f, 40) ?><?= f_txt('cli_noi', 'ROI (Nº Op. Intracomunitari)', $f, 20) ?><span></span>
-  <?= f_txt('cli_per', 'Contacte', $f, 25) ?><?= f_sel('cli_cen', 'Centre Cost', $f, f_opciones('gcentro')) ?><span></span>
-  <?= f_txt('cli_dom', 'Domicili', $f, 40) ?><span></span><span></span>
-  <?= f_txt('cli_pob', 'Població', $f, 40) ?><?= f_txt('cli_cpo', 'C.Postal', $f, 5, 7) ?><?= f_txt('cli_pro', 'Província', $f, 30) ?>
-  <div class="fila"><?= f_txt('cli_te1', 'Telèfon', $f, 12, 14) ?><?= f_txt('cli_te2', '', $f, 12, 14) ?><?= f_txt('cli_te3', '', $f, 12, 14) ?></div>
-  <?= f_txt('cli_mail', 'E-mail', $f, 50) ?><?= f_txt('cli_web', 'Web', $f, 25) ?><span></span>
+   <?= f_dat('cli_al', 'Data Alta', $f) ?><?= f_dat('cli_baj', 'Data Baixa', $f) ?></div>
+  <div class="fila"><?= f_txt('cli_raz', 'Raó Social', $f, 40, 36) ?></div>
+  <div class="fila"><?= f_txt('cli_nom', 'Nom', $f, 40, 36) ?><?= f_txt('cli_dni', 'NIF', $f, 12, 12) ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 10) ?></div>
+  <div class="fila"><?= f_txt('cli_per', 'Contacte', $f, 25, 36) ?><?= f_sel('cli_cen', 'Centre Cost', $f, f_opciones('gcentro')) ?></div>
+  <div class="fila"><?= f_txt('cli_dom', 'Domicili', $f, 40, 36) ?><?= f_txt('cli_noi', 'ROI (Nº Op. Intracomunitari)', $f, 20, 16) ?></div>
+  <div class="fila"><?= f_txt('cli_pob', 'Població', $f, 40, 36) ?><?= f_txt('cli_cpo', 'C.Postal', $f, 5, 6) ?><?= f_txt('cli_pro', 'Província', $f, 30, 18) ?></div>
+  <div class="fila"><?= f_txt('cli_te1', 'Telèfon', $f, 12, 13) ?><?= f_txt('cli_te2', '', $f, 12, 13) ?><?= f_txt('cli_te3', 'Fax', $f, 12, 13) ?></div>
+  <div class="fila"><?= f_txt('cli_mail', 'E-mail', $f, 50, 36) ?><?= f_txt('cli_web', 'Web', $f, 25, 24) ?></div>
+ </div>
+ <fieldset class="col repart"><legend><?= h(t('Dades Repartiment')) ?></legend>
+  <?= f_txt('cli_dom1', 'Domicili', $f, 60, 30) ?><?= f_txt('cli_pos1', 'C.Postal', $f, 10, 8) ?><?= f_txt('cli_pob1', 'Població', $f, 60, 30) ?>
+  <?= f_txt('cli_pro1', 'Província', $f, 40, 24) ?><?= f_txt('cli_com1', 'Contacte', $f, 60, 30) ?>
+ </fieldset>
+ <div class="navega">
+  <?= $ant !== null ? '<a href="clients.php?c=' . (int)$ant . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 34) . '</a>' : '<span class="off">' . icona_f('ant', 34) . '</span>' ?>
+  <?= $seg !== null ? '<a href="clients.php?c=' . (int)$seg . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 34) . '</a>' : '<span class="off">' . icona_f('seg', 34) . '</span>' ?>
+ </div>
+<?php else: ?>
+  </div></div>
+<?php endif; ?>
 </div>
-<h3 class="sub">Dades Repartiment</h3>
-<div class="dades d3">
-  <?= f_txt('cli_dom1', 'Domicili', $f, 60) ?><?= f_txt('cli_pos1', 'C.Postal', $f, 10, 8) ?><?= f_txt('cli_pob1', 'Població', $f, 60) ?>
-  <?= f_txt('cli_pro1', 'Província', $f, 40) ?><?= f_txt('cli_com1', 'Contacte', $f, 60) ?><span></span>
-</div>
+<?php if ($f): ?>
 
 <?php
 $tarifes = f_opciones('artnomt'); $impresos = f_opciones('gimpres');
@@ -193,5 +195,4 @@ echo f_pestanyes(['v' => 'Vendes', 'a' => 'Albarà', 'b' => 'Banc', 'de' => 'Des
 <?php endif; ?>
 </form>
 <?php endif; ?>
-</div>
-<?php foot();
+<?php finestra_fi(); foot();

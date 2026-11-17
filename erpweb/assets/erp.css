@@ -167,6 +167,16 @@ fieldset.artde{display:flex;gap:18px;padding:3px 10px}
 fieldset.artde legend{font-size:12px}
 .navega{display:flex;gap:16px;align-items:center;padding-top:6px}
 .navega a{display:flex;border-radius:4px}.navega a:hover{background:#e8eefb}.navega .off{opacity:.25}
+/* Capçalera de Clients i Proveïdors: files com FACWIN; la primera etiqueta de cada fila alineada */
+.ccap{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 30px;flex:none}
+.ccap > .col{display:flex;flex-direction:column;gap:1px}
+.ccap .fila{gap:2px 14px}
+.ccap .fila > label.c:first-child{grid-template-columns:6.5em auto}
+.ccap > .col > label.c{grid-template-columns:6.5em auto}
+fieldset.repart{display:flex;flex-direction:column;gap:1px;padding:4px 10px}
+fieldset.repart label.c{grid-template-columns:5.5em auto}
+.finestra .dues{gap:4px 30px}
+.rej tr.on td{background:#3d6fb6;color:#fff}.rej tr.on a{color:#fff}
 /* Pestanyes en una sola línia, petites, com FACWIN */
 .finestra .pestanyes{margin:8px 0 0;flex-wrap:nowrap;overflow-x:auto;gap:0}
 .finestra .pestanyes button{padding:3px 8px;font-size:13px;white-space:nowrap;border-radius:3px 3px 0 0}
