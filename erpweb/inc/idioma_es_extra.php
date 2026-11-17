@@ -223,6 +223,9 @@ return [
     'Devolució' => 'Devolución', 'TOTAL / Desar' => 'TOTAL / Grabar', 'Més' => 'Más', 'Pantalla' => 'Pantalla', 'Desar l\'albarà? És correcte?' => '¿Grabar el albarán? ¿Es correcto?',
     'Hi ha línies sense desar. Sortir igualment?' => 'Hay líneas sin grabar. ¿Salir igualmente?', 'Dades incorrectes.' => 'Datos incorrectos.',
     'Presencia' => 'Presencia', 'Fabricació' => 'Fabricación', 'Comanda Compra' => 'Pedido Compra', 'ETIQUETA' => 'ETIQUETA', 'Albarà Venda' => 'Albarán Venta', 'Encarrecs Botigues' => 'Encargos Tiendas', 'Factura Venda' => 'Factura Venta', 'Buscar Lot' => 'Buscar Lote', 'Recollir dades' => 'Recoger datos', 'Gestió del treball' => 'Gestión del trabajo', 'Mov. Magatzem' => 'Mov. Almacén',
+    'Tria el proveïdor' => 'Elige el proveedor', 'Nom del proveïdor...' => 'Nombre del proveedor...', 'Art. Compra' => 'Art. Compra', 'REFERÈNCIA' => 'REFERENCIA', 'Canviar' => 'Cambiar', 'ACCEPTAR' => 'ACEPTAR',
+    'Desar el document? És correcte?' => '¿Grabar el documento? ¿Es correcto?', 'Referència (document del proveïdor):' => 'Referencia (documento del proveedor):', 'Comanda desada' => 'Pedido grabado', 'Albarà desat' => 'Albarán grabado',
+    'COPIAR' => 'COPIAR', 'NOU' => 'NUEVO', 'Núm.' => 'Núm.', 'Art.' => 'Art.',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',
