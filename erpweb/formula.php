@@ -76,7 +76,7 @@ finestra_cerca('Cercar fórmula', 'api.php?f=formules', 'formula.php?c=', 'Codi 
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : rtrim(rtrim(number_format((float)$x, $d, '.', ''), '0'), '.');
 $m2 = fn($x) => number_format((float)$x, 2, '.', '');
 ?>
-<form method="post" id="futil" action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="uaccio" value=""></form>
+<form method="post" id="futil" hidden action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="uaccio" value=""></form>
 <form method="post" id="fitxa" class="fitxa formula albara" action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>" data-cod="<?= h($existeix ? $fc($cab['for_cod']) : '') ?>"
   data-msg-alta="<?= h(t('La fórmula %s no existeix. La vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà la fórmula.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Segur que vols esborrar la fórmula') . ' ' . ($existeix ? $fc($cab['for_cod']) . ' ' . $cab['for_des'] : '') . '?') ?>" data-msg-recalc="<?= h(t('Recalcular totes les fórmules amb els preus actuals i posar el cost de fabricació als articles?')) ?>"
@@ -128,7 +128,7 @@ echo $fila(count($lin), []);
 .formula .fortit{color:#1e66c8;align-self:center;margin:0 10px}
 .forlin tr.gfix input,.forlin tr.gfix td{color:#e00000}.forlin tr.gpc input,.forlin tr.gpc td{color:#1b8a1b}.forlin td.imp{color:#1e66c8}
 .forlin td.med{min-width:9ch}.forlin td.cme,.forlin td.can2{min-width:7ch}
-.forpeu{display:flex;gap:40px;flex-wrap:wrap;margin-top:8px;padding:8px;border-top:1px solid #ccc}.forpeu .col{display:flex;flex-direction:column;gap:4px}
+.forlin{flex:1;min-height:140px;overflow:auto}.forpeu{flex-shrink:0;display:flex;gap:40px;flex-wrap:wrap;margin-top:8px;padding:8px;border-top:1px solid #ccc}.forpeu .col{display:flex;flex-direction:column;gap:4px}
 .fortot{display:grid;grid-template-columns:auto 11ch 8ch auto;gap:4px 8px;align-items:center}.fortot output{background:#ffffc8;border:1px solid #999;text-align:right;padding:2px 5px;font:13px Tahoma,Arial}
 .fortot .vermell{color:#e00000}.fortot .verd{color:#1b8a1b}
 </style>
