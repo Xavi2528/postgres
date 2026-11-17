@@ -111,6 +111,13 @@ return [
     'Grup Client' => 'Grupo Cliente', 'Cod.' => 'Cód.', 'Sense cap grup marcat: tots els clients.' => 'Sin ningún grupo marcado: todos los clientes.', 'a' => 'a', 'VIATGE' => 'VIAJE',
     'Pag.' => 'Pág.', 'Pag' => 'Pág', 'Art.' => 'Art.', 'Quant.' => 'Cant.', 'Cost' => 'Coste', 'Marge' => 'Margen', 'Total grup' => 'Total grupo', 'TOTAL' => 'TOTAL',
     'No hi ha vendes amb aquests filtres.' => 'No hay ventas con estos filtros.',
+    // Llistats
+    'Impressora' => 'Impresora', 'E-mail' => 'E-mail', 'Informe anual' => 'Informe anual', 'Informe Exercici' => 'Informe Ejercicio', 'Nivell' => 'Nivel', 'Tipus LListat' => 'Tipo Listado',
+    'Per Import' => 'Por Importe', 'Per Percentatge' => 'Por Porcentaje', 'Per Centre de Cost' => 'Por Centro de Coste', 'Compte' => 'Cuenta', 'Trim.' => 'Trim.', 'RESULTAT' => 'RESULTADO',
+    'Vendes' => 'Ventas', 'Despesses' => 'Gastos', 'Llistat Albarans' => 'Listado Albaranes', 'Ordenat' => 'Ordenado', 'Detallat' => 'Detallado', 'Salt de Pàgina' => 'Salto de Página',
+    'Document' => 'Documento', 'Total client' => 'Total cliente', 'albarans' => 'albaranes', 'Des de' => 'Desde', 'Per' => 'Por',
+    'Adreça de correu no vàlida.' => 'Dirección de correo no válida.', 'Enviat per correu a' => 'Enviado por correo a', 'No s\'ha pogut enviar el correu.' => 'No se ha podido enviar el correo.',
+    'Adjunt el llistat (obre\'l amb el navegador per veure\'l o imprimir-lo).' => 'Adjunto el listado (ábrelo con el navegador para verlo o imprimirlo).',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',

@@ -2,7 +2,7 @@
 // Llistat del Resum Vendes (com el de FACWIN): per article, quantitat, devolució, import i percentatges; per grup d'article si es demana.
 // S'obre al visor amb els filtres de resum.php (GET).
 require __DIR__ . '/inc/app.php';
-require __DIR__ . '/inc/qr2.php';
+require __DIR__ . '/inc/llistat.php';
 require_login();
 $g = $_GET;
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : date('Y-m-d');
@@ -67,14 +67,7 @@ if ($perGrup) {
     foreach ($per as $gk => $fs) { $items[] = '<tr class="lgrup"><td colspan="' . ($val ? 10 : 8) . '">' . h($gk . ' - ' . ($grups[$gk] ?? '')) . '</td></tr>'; foreach ($fs as $f) $items[] = $fila($f); $items[] = $total(t('Total grup'), $fs, 'lsub'); }
 } else foreach ($files as $f) $items[] = $fila($f);
 $items[] = $total(t('TOTAL'), $files, 'ltot');
-$perPag = 50; $trossos = array_chunk($items, $perPag) ?: [[]];
-$pagines = [];
-foreach ($trossos as $n => $tros) $pagines[] = '<div class="lfull">' . $cap($n + 1) . implode('', $tros) . '</tbody></table></div>';
+$pagines = llistat_pagines($cap, $items, 50);
 if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
 elseif (!$files) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="8">' . h(t('No hi ha vendes amb aquests filtres.')) . '</td></tr></tbody></table></div>'];
-$html = qr2_pagina(['pagines' => $pagines, 'ample' => 210, 'alt' => 297], t('Resum Vendes') . ' - ' . count($pagines) . ' ' . t('Pag'));
-$css = '<style>.lfull{position:absolute;inset:14mm 12mm 12mm 20mm;font:8.6pt Tahoma,Verdana,Arial,sans-serif}.lcap{display:flex;align-items:baseline;gap:30mm}.lcap h1{font:15pt Tahoma,Arial;text-decoration:underline;margin:0}'
-     . '.rang{font-size:8.5pt}.lsub{margin:2mm 0;line-height:1.6}.lemp{display:flex;gap:30mm;font-weight:700;margin:1mm 0}.lemp span{font-weight:normal}.lpag{text-align:right;margin:2mm 40mm 1mm 0}'
-     . 'table.ll{width:100%;border-collapse:collapse;table-layout:fixed}.ll th{text-align:left;border-bottom:.3mm solid #000;padding:.5mm 1mm;font-weight:700}.ll td{padding:.35mm 1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:4.4mm}'
-     . '.ll .n{text-align:right}.ll tr.lgrup td{font-weight:700;padding-top:2mm}.ll tr.lsub td{font-weight:700;border-top:.2mm solid #888}.ll tr.ltot td{font-weight:700;border-top:.3mm solid #000;padding-top:1mm}</style>';
-echo str_replace('</head>', $css . '</head>', $html);
+llistat_sortida($pagines, t('Resum Vendes'), '.lcap{gap:30mm}.lpag{margin-right:40mm}');

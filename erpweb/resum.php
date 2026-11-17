@@ -8,9 +8,9 @@ $opc = fn($t, $k = 'g_cod', $d = 'g_des') => f_opciones($t, $k, $d);
 $sel = function (string $nom, string $etq, array $ops) { $h = '<label class="c"><span>' . h(t($etq)) . '</span><select name="' . $nom . '"><option value=""></option>';
     foreach ($ops as $k => $v) $h .= '<option value="' . h((string)$k) . '">' . h($v) . '</option>'; return $h . '</select></label>'; };
 head('Resum Vendes');
-finestra('Resum Vendes', 'llistat', [['imprimir', 'Imprimir', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['sortir', 'Sortir', 'href:inici.php']]);
+finestra('Resum Vendes', 'llistat', llistat_botons());
 ?>
-<form id="fitxa" class="fitxa resum" onsubmit="return false">
+<form id="fitxa" class="fitxa resum" onsubmit="return false" data-llistat="resum_imp.php">
 <div class="rs">
  <div class="col">
   <fieldset class="caixeta fila"><label class="k"><input type="radio" name="doc" value="alb" checked> <?= h(t('Albarà')) ?></label><label class="k"><input type="radio" name="doc" value="fac"> <?= h(t('Factura')) ?></label></fieldset>
@@ -43,15 +43,4 @@ finestra('Resum Vendes', 'llistat', [['imprimir', 'Imprimir', 'id:bimp'], ['pant
  </div>
 </div>
 </form>
-<script>
-(function () {
-  var f = document.getElementById('fitxa');
-  function obre(ev) {
-    var url = 'resum_imp.php?' + new URLSearchParams(new FormData(f)).toString() + (ev && ev.currentTarget && ev.currentTarget.id === 'bimp' ? '&imprimir=1' : '');
-    var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = url; a.dataset.titol = document.title; document.body.appendChild(a); a.click(); a.remove();
-  }
-  ['bimp', 'bpant'].forEach(function (id) { var b = document.getElementById(id); if (b) b.addEventListener('click', obre); });
-  document.addEventListener('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S' || ev.key === 'p' || ev.key === 'P')) { ev.preventDefault(); obre(); } });
-})();
-</script>
 <?php finestra_fi(); foot();

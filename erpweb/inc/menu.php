@@ -8,8 +8,8 @@ const MENUS = [
                   ['Treballadors', null], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', null], ['Sortir', 'salir.php']],
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php']],
     'Vendes' => [['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
-                 ['Llistat Albarans', 'albarans.php'], ['Ordre d\'Entrega', null], ['Comprovació Albarans', null], '-',
-                 ['Resum Vendes', 'resum.php'], ['Llistat Costos', null], ['Resum Costos', null], ['Informe anual', null], '-',
+                 ['Llistat Albarans', 'llistalb.php'], ['Ordre d\'Entrega', null], ['Comprovació Albarans', null], '-',
+                 ['Resum Vendes', 'resum.php'], ['Llistat Costos', null], ['Resum Costos', null], ['Informe anual', 'infanu.php'], '-',
                  ['Factures Emeses', null], ['Generar Factures', null], ['Llistat Factures', null], ['Cobrament Factura', null], '-',
                  ['Cobrament albarà', null], ['Llistat Cobrament', null], '-', ['Llistat Repartidor', null], ['Llistat Comisió', null]],
     'Producció' => [['Llistat de Producció', null], ['Llistat de Producció Setmana', null], ['Estadística Producció', null], '-',
@@ -21,7 +21,7 @@ const MENUS = [
                    ['Llistat Moviments Magatzem', null], ['Inventari', null], ['Llistat Stock Actual', null], '-',
                    ['Magatzem', null], ['Llistat Lot', null], ['Llistat Traçabilitat', null], ['Llistat Fabricació', null], '-', ['Iniciar Stock', null]],
     'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', null], ['Llistat Factures', null], ['Llistat Factures IRPF', null],
-                        ['Gestió Cobrament-Pagament', null], ['Documents a Comptabilitat', null], ['Informe anual', null], '-',
+                        ['Gestió Cobrament-Pagament', null], ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',
                         ['Pla General Comptable', null], ['Llistat Subcomptes', null], '-',
                         ['Llistat Llibre Major', null], ['Modificar el Major', null], ['Balanç', null], ['Impostos', null], ['Llistats Llibre Diari', null],
                         ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',
@@ -77,6 +77,7 @@ const ICONES_F = [
     'calendari' => '<rect x="3" y="4" width="18" height="17" rx="1" fill="#fff" stroke="#888"/><path d="M3 4h18v4H3z" fill="#2e9e4f"/><path d="M6 11h3M10.5 11h3M15 11h3M6 14.5h3M10.5 14.5h3M15 14.5h3M6 18h3M10.5 18h3" stroke="#bbb" stroke-width="1.6"/>',
     'eines' => '<path d="M4 20l9-9" stroke="#1e66c8" stroke-width="3" stroke-linecap="round"/><path d="M14 4a4 4 0 0 0 5 5l-2-1-2-2z" fill="#888" stroke="#555"/><path d="M20 20l-9-9" stroke="#d32f2f" stroke-width="3" stroke-linecap="round"/><path d="M4 4l3 1 1 3-2 1-2-2z" fill="#888" stroke="#555"/>',
     'imprimir' => '<path d="M6 3h12v6H6z" fill="#fff" stroke="#777"/><rect x="2" y="9" width="20" height="9" rx="2" fill="#9aa3ad" stroke="#555"/><path d="M6 14h12v7H6z" fill="#fff" stroke="#777"/><path d="M8 17h8M8 19h6" stroke="#aaa"/><circle cx="18.5" cy="11.5" r="1" fill="#2e9e4f"/>',
+    'email' => '<rect x="2.5" y="5" width="19" height="14" rx="1.5" fill="#fff8d6" stroke="#b8860b" stroke-width="1.4"/><path d="M3 6l9 7 9-7" fill="none" stroke="#b8860b" stroke-width="1.6"/>',
     'pantalla' => '<rect x="2.5" y="3" width="19" height="13" rx="1" fill="#5fa8e8" stroke="#2e6da4"/><path d="M9 21h6M12 16v5" stroke="#555" stroke-width="2"/>',
     'ant' => '<path d="M15.5 3.5L7 12l8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
     'seg' => '<path d="M8.5 3.5L17 12l-8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -109,6 +110,10 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
     echo '<div class="fcos">';
 }
 function finestra_fi(): void { echo '</div></section>'; }
+/** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
+function llistat_botons(): array {
+    return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['sortir', 'Sortir', 'href:inici.php']];
+}
 /** Finestra de cerca (s'obre amb la lupa o F2): escrivint surt la llista al moment; fletxes i Enter per obrir. */
 function finestra_cerca(string $titol, string $api, string $url, string $placeholder): void {
     echo '<dialog id="dcerca" class="dcerca" aria-label="' . h(t($titol)) . '"><div class="ftitol"><b>' . h(t($titol)) . '</b><span class="sp"></span>'

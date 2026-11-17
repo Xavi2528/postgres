@@ -195,6 +195,27 @@
     if (tr && !ev.target.closest('a,button,input,select')) location = tr.dataset.url;
   });
 
+  // ---- Llistats: Impressora / Pantalla / E-mail amb els filtres del formulari (form#fitxa[data-llistat]) ----
+  var fl = document.querySelector('form[data-llistat]');
+  if (fl) {
+    var obreLl = function (extra) {
+      var url = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString() + (extra || '');
+      var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = url; a.dataset.titol = document.title; document.body.appendChild(a); a.click(); a.remove();
+    };
+    var bb;
+    if ((bb = document.getElementById('bpant'))) bb.addEventListener('click', function () { obreLl(''); });
+    if ((bb = document.getElementById('bimp'))) bb.addEventListener('click', function () { obreLl('&imprimir=1'); });
+    if ((bb = document.getElementById('bmail'))) bb.addEventListener('click', function () {
+      var ult = ''; try { ult = localStorage.getItem('erp_email') || ''; } catch (e) {}
+      window.erpDemana(document.documentElement.lang === 'es' ? 'Enviar el listado por correo a:' : 'Enviar el llistat per correu a:', ult).then(function (a) {
+        a = (a || '').trim(); if (!a) return;
+        try { localStorage.setItem('erp_email', a); } catch (e) {}
+        obreLl('&email=' + encodeURIComponent(a));
+      });
+    });
+    document.addEventListener('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && /^[sp]$/i.test(ev.key) && !document.querySelector('dialog[open]')) { ev.preventDefault(); obreLl(ev.key.toLowerCase() === 'p' ? '&imprimir=1' : ''); } });
+  }
+
   // Finestra de cerca (lupa de la barra o F2), com FACWIN: la cerca no ocupa la pantalla fins que la demanes
   var dcerca = document.getElementById('dcerca'), bcerca = document.getElementById('bcerca');
   function obrirCerca() { if (!dcerca || dcerca.open) return; dcerca.showModal(); if (cerca) { cerca.focus(); cerca.select(); } }
