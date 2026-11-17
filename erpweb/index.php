@@ -15,5 +15,5 @@ h1{margin:0 0 8px;color:var(--ac);font-size:26px}p{margin:8px 0;color:var(--mut)
 <h1>Oficina</h1>
 <p>La gestión (el ERP que sustituye a FACWIN) está en preparación. Las primeras pantallas serán clientes, artículos y proveedores.</p>
 <p><a href="../">← Volver a la portada</a></p>
-<p style="font-size:13px">Esta web se actualiza sola desde GitHub (17/11/2026).</p>
+<p style="font-size:13px">Esta web se actualiza sola desde GitHub (comprobado el 17/11/2026).</p>
 </div></body></html>
