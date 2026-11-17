@@ -193,7 +193,7 @@ function marc(string $p): void {
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script></body></html>';
 }
 // ---- Mode obrador (com FACWIN quan el terminal té Botiga): sense menús, botons grans com un TPV ----
-const BOTONS_OBRADOR = [['ALBARÀ VENDA', null, 'albara'], ['ALBARÀ COMPRA', 'compra.php?t=alb', 'compra'], ['COMANDA COMPRA', 'compra.php?t=com', 'proveidors'],
+const BOTONS_OBRADOR = [['ALBARÀ VENDA', 'obalb.php', 'albara'], ['ALBARÀ COMPRA', 'compra.php?t=alb', 'compra'], ['COMANDA COMPRA', 'compra.php?t=com', 'proveidors'],
                         ['FABRICACIÓ', null, 'article'], ['PRESÈNCIA', null, 'clients'], ['APPCC', null, 'major'], ['MATÈRIA ACTIVA', null, 'tresoreria'], ['LOTS VENDA', null, 'factura']];
 function marc_obrador(string $p): void {
     $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}

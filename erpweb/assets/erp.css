@@ -340,3 +340,25 @@ body.obrador:not(.obert) .obtorna{display:none}body.obrador:not(.obert) #pantall
 .obbotons{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;padding:24px;align-content:center;background:var(--work)}
 .obt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:150px;border-radius:12px;background:#fff;border:2px solid #b9a27a;box-shadow:0 2px 6px rgba(0,0,0,.15);color:#3a2a10;text-decoration:none;font:700 20px Tahoma,Arial;text-align:center;padding:12px}
 .obt:hover,.obt:focus{background:#fff6e0;outline:3px solid #8a5a1e}.obt.off{opacity:.45;cursor:not-allowed}.obt.sortir{border-color:#b3261e;color:#b3261e}
+/* Albarà Venda tàctil (mode obrador) */
+.obalb{display:flex;flex-direction:column;height:100%;gap:6px;font:15px Tahoma,Arial;user-select:none}
+.obcap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#f4ead6;border:1px solid #c9b48a;border-radius:8px;padding:6px 10px}
+.obcap select{font-size:16px;padding:4px}.obcap .sp{flex:1}.obcli{font:700 18px Tahoma,Arial;padding:10px 16px;border-radius:8px;border:2px solid #8a5a1e;background:#fff;min-width:280px;text-align:left}
+.obtotal{font-size:20px}.obtotal b{font-size:30px;color:#1b5e20;margin-left:8px}
+.obcos{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,1.2fr) 150px minmax(360px,2fr) 210px;gap:8px}
+.oblin{display:flex;flex-direction:column;min-height:0;gap:6px}.oblinies{flex:1;overflow:auto;background:#ffffe8;border:1px solid #bbb}
+.oblinies table{width:100%;border-collapse:collapse}.oblinies th{position:sticky;top:0;background:#a0522d;color:#fff;padding:4px;text-align:left}.oblinies td{padding:6px 4px;border-bottom:1px solid #e3dcc0}
+.oblinies .n{text-align:right}.oblinies tr.on td{background:#d96c00;color:#fff}
+.obaccions{display:grid;grid-template-columns:1fr 1fr;gap:6px}.obaccions button,.obteclat button,.obgrups button,.obgraella button,.obmes{font:700 16px Tahoma,Arial;border-radius:8px;border:1px solid #9c8455;background:#fff;cursor:pointer;touch-action:manipulation}
+.obaccions button{padding:16px 6px}.obaccions .verd{background:#2e7d32;color:#fff}.obaccions .vermell{color:#b3261e}.obaccions button.on{background:#ffd27a}
+.obgrups{display:flex;flex-direction:column;gap:6px;overflow:auto}.obgrups button{padding:14px 6px;min-height:56px}.obgrups button.on{background:#8a5a1e;color:#fff}
+.obbotonsart{display:flex;flex-direction:column;gap:6px;min-height:0}.obgraella{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(6,1fr);gap:6px;min-height:0}
+.obgraella button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px;color:#0030c0;padding:4px;min-height:52px}.obgraella button.buit{visibility:hidden}
+.obgraella button:active,.obteclat button:active,.obgrups button:active{background:#ffe6b0}.obmes{padding:12px}
+.obteclat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:start}.obteclat button{font-size:26px;padding:16px 0}
+.obqua{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;background:#000;color:#7CFC00;border-radius:8px;padding:8px 12px;font:18px monospace}.obqua b{font-size:32px}
+.obavis{margin:0;min-height:1.4em;font-weight:700;color:#1b5e20}.obavis.err{color:#b3261e}
+dialog.dcli{width:min(640px,95vw);border:1px solid #888;border-radius:10px;padding:0}.dcli .ftitol{padding:10px 14px;background:#8a5a1e;color:#fff}.dcli .dcos{padding:12px}
+.dcli input{width:100%;font-size:20px;padding:10px;box-sizing:border-box}.clillista{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;max-height:60vh;overflow:auto}
+.clillista button{font:16px Tahoma,Arial;padding:14px 8px;text-align:left;border-radius:8px;border:1px solid #c9b48a;background:#fff}
+@media (max-width:1100px){.obcos{grid-template-columns:1fr 120px 1.6fr 180px}}
