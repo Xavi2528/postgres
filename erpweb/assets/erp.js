@@ -65,22 +65,9 @@
     try { window.moveTo(screen.availLeft || 0, screen.availTop || 0); window.resizeTo(screen.availWidth, screen.availHeight); } catch (e) {}
   }
 
-  // ---- Pantalla completa automàtica: el navegador només la deixa posar després d'un clic o una tecla, així que es posa
-  //      amb la primera acció a l'Oficina. Si l'usuari en surt (Esc), no es torna a posar fins que torni a entrar.
-  function nofs() { try { return sessionStorage.getItem('nofs') === '1'; } catch (e) { return false; } }
-  function posarPC() {
-    var de = document.documentElement;
-    if (!fr || document.fullscreenElement || !de.requestFullscreen || nofs()) return;
-    de.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
-  }
-  if (fr) {
-    document.addEventListener('pointerdown', posarPC, true); document.addEventListener('keydown', posarPC, true);
-    var eraPC = false;
-    document.addEventListener('fullscreenchange', function () {
-      if (document.fullscreenElement) eraPC = true;
-      else if (eraPC) { eraPC = false; try { sessionStorage.setItem('nofs', '1'); } catch (e) {} }
-    });
-  }
+  // ---- Pantalla completa automàtica: TRETA (17/11/2026). El navegador sempre hi mostra l'avís "Prem Esc per sortir" i no es pot
+  //      amagar. L'Oficina s'obre com a aplicació maximitzada (accés directe), sense barres del navegador; F11 si es vol la completa.
+  function posarPC() {}
 
   // ---- Marc: en carregar cada pantalla, adreça (per poder actualitzar), títol, opció marcada i focus a la pantalla ----
   if (fr) {
