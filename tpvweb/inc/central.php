@@ -82,9 +82,10 @@ function slug_de(string $t): string {
 
 function central_nombre(): string { $n = (string)(cfg('db_central') ?: 'tpvweb_central'); return nombre_base_ok($n) ? $n : 'tpvweb_central'; }
 
-/** ¿Existe ya la base central? */
+/** ¿Existe ya la base central (con sus tablas)? */
 function central_existe(): bool {
-    try { $s = pdo_mysql('')->prepare('SELECT 1 FROM information_schema.schemata WHERE schema_name = ?'); $s->execute([central_nombre()]); return (bool)$s->fetch(); }
+    // Que tenga las tablas (en Plesk la base se crea vacía antes de pulsar 'Crear la base central')
+    try { $s = pdo_mysql('')->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema = ? AND table_name = ?'); $s->execute([central_nombre(), 'empresas']); return (bool)$s->fetch(); }
     catch (Throwable $e) { return false; }
 }
 /** Crea la base central y sus tablas (si ya existen no toca nada). */
