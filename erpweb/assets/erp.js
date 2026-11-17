@@ -155,6 +155,22 @@
     });
   };
 
+  // ---- Demanar un valor al mig de la pantalla (com els predefinits de FACWIN). Retorna el text o null (Esc).
+  window.erpDemana = function (text, perDefecte) {
+    return new Promise(function (resol) {
+      var d = document.createElement('dialog'); d.className = 'dpregunta';
+      d.innerHTML = '<p></p><input type="text" class="demana" autocomplete="off"><div class="botons"><button type="button" class="si">' + (document.documentElement.lang === 'es' ? 'Aceptar' : "D'acord") + '</button></div>';
+      d.querySelector('p').textContent = text;
+      var i = d.querySelector('input'); i.value = perDefecte == null ? '' : perDefecte;
+      var fet = false;
+      function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
+      d.querySelector('.si').addEventListener('click', function () { fi(i.value); });
+      i.addEventListener('keydown', function (ev) { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); fi(i.value); } });
+      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(null); });
+      document.body.appendChild(d); d.showModal(); i.focus(); i.select();
+    });
+  };
+
   // ---- Visor de PDF: qualsevol element amb data-pdf obre el document en una finestra damunt de la pantalla ----
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-pdf]');

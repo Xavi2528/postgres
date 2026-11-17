@@ -20,7 +20,7 @@ const MENUS = [
                    ['Incidències Articles Compra', null], '-', ['Comandes', null], ['Llistat Comandes', null], '-',
                    ['Llistat Moviments Magatzem', null], ['Inventari', null], ['Llistat Stock Actual', null], '-',
                    ['Magatzem', null], ['Llistat Lot', null], ['Llistat Traçabilitat', null], ['Llistat Fabricació', null], '-', ['Iniciar Stock', null]],
-    'Comptabilitat' => [['Entrada d\'Apunts', null], ['Factures Rebudes', null], ['Llistat Factures', null], ['Llistat Factures IRPF', null],
+    'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', null], ['Llistat Factures', null], ['Llistat Factures IRPF', null],
                         ['Gestió Cobrament-Pagament', null], ['Documents a Comptabilitat', null], ['Informe anual', null], '-',
                         ['Pla General Comptable', null], ['Llistat Subcomptes', null], '-',
                         ['Llistat Llibre Major', null], ['Modificar el Major', null], ['Balanç', null], ['Impostos', null], ['Llistats Llibre Diari', null],
@@ -36,7 +36,7 @@ const MENUS = [
 const BARRA = [
     ['Viatge Plantilla', 'plantilles.php', 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', null, 'factura'], ['Articles', 'articles.php', 'article'],
     ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', null, 'compra'], ['Cobrament Pagament', null, 'cobrament'],
-    ['Apunt Comptable', null, 'apunt'], ['Llibre Major', null, 'major'], ['Botigues Tresoreria', null, 'tresoreria'], ['Botigues Desquadrament', null, 'euro'],
+    ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', null, 'major'], ['Botigues Tresoreria', null, 'tresoreria'], ['Botigues Desquadrament', null, 'euro'],
 ];
 // Iconos sencillos (trazo), para no depender de imágenes
 const ICONOS = [

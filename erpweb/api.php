@@ -40,6 +40,32 @@ try {
             }
             unset($l);
             json_out(['ok' => 1, 'linies' => $r]);
+        case 'subctes':   // cerca de subcomptes (apunts): codi o nom
+            $r = q("SELECT g_cod c, g_des r, g_dni n FROM subcta WHERE `any` = ? AND (? = '' OR g_cod LIKE ? OR g_des LIKE ? OR g_dni LIKE ?) ORDER BY g_cod LIMIT 60",
+                   [any_actual(), $q, $q . '%', $like, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'subcta':    // apunts: nom i saldo d'una subcompta a l'exercici
+            $c = q1('SELECT g_cod, g_des FROM subcta WHERE `any` = ? AND g_cod = ?', [any_actual(), (string)($_GET['c'] ?? '')]);
+            if (!$c) json_out(['error' => t('Aquesta subcompta no existeix.')]);
+            $s = q1('SELECT COALESCE(SUM(lin_deb), 0) d, COALESCE(SUM(lin_hab), 0) h FROM diario WHERE `any` = ? AND lin_cta = ?', [any_actual(), $c['g_cod']]);
+            json_out(['ok' => 1, 'des' => $c['g_des'], 'deb' => (float)$s['d'], 'hab' => (float)$s['h']]);
+        case 'apunt_num':
+            $r = q1("SELECT lin_clave k FROM diario WHERE `any` = ? AND lin_ser = 'A' AND lin_doc = ? LIMIT 1", [any_actual(), (int)($_GET['n'] ?? 0)]);
+            json_out(['ok' => 1, 'k' => $r ? (int)$_GET['n'] : null]);
+        case 'apunts':    // cerca d'apunts: número, subcompta o concepte
+            $r = q("SELECT lin_doc c, CONCAT(DATE_FORMAT(MIN(lin_fec), '%d/%m/%Y'), ' · ', MIN(lin_des)) r, CONCAT(FORMAT(SUM(lin_deb), 2, 'de_DE'), ' €') n
+                    FROM diario WHERE `any` = ? AND lin_ser = 'A' AND (? = '' OR CAST(lin_doc AS CHAR) = ? OR lin_cta LIKE ? OR lin_des LIKE ?)
+                    GROUP BY lin_doc ORDER BY lin_doc DESC LIMIT 60", [any_actual(), $q, $q, $q . '%', $like]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'predes':    // predefinits (plantilles d'assentament)
+            $r = q("SELECT g_cod c, g_des r FROM prede WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? ORDER BY g_cod LIMIT 80", [$q, $q, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'prede':     // línies d'un predefinit, amb el % d'IVA
+            $p = q1('SELECT g_cod, g_des FROM prede WHERE g_cod = ?', [(int)($_GET['c'] ?? 0)]);
+            if (!$p) json_out(['error' => t('Aquest predefinit no existeix.')]);
+            $ls = q('SELECT p.lin_ser dh, p.lin_cta cta, p.lin_des des, p.lin_par par, p.lin_for fo, p.lin_cen cen, p.lin_pro pro, p.lin_dep dep, p.lin_sec sec,
+                            p.lin_serf serf, p.lin_tras tras, t.tpci iva FROM predelin p LEFT JOIN tiva t ON t.g_cod = p.lin_iva WHERE p.lin_clave = ? ORDER BY p.lin_num', [(string)$p['g_cod']]);
+            json_out(['ok' => 1, 'des' => $p['g_des'], 'linies' => $ls]);
         case 'albarans':   // cerca d'albarans de l'exercici: número, client (codi o nom) o data dd/mm
             $w = "? = ''"; $p = [$q];
             if ($q !== '') {

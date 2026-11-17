@@ -1,0 +1,135 @@
+<?php
+// Entrada d'Apunts (com FACWIN): número d'apunt, tipus, data, predefinit i línies (subcompta, concepte, deure, haver,
+// contrapartida, centre, doc, projecte, departament, secció, IVA, recàrrec, registre i base). Taula diario (lin_clave = 'A' + número).
+//   Número + Enter: obre l'apunt (si no existeix, pregunta si es dona d'alta) · "*" + Enter: apunt nou amb predefinit.
+//   Esc: pregunta si és correcte, desa i passa a un apunt nou. L'apunt ha de quadrar (deure = haver).
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/form.php';
+require_login();
+$any = any_actual();
+$n = (int)($_GET['n'] ?? 0); $nou = isset($_GET['nou']) || !$n; $pred = isset($_GET['pred']);
+$msg = ''; $err = '';
+$NUM = fn($v) => (float)str_replace(',', '.', trim((string)$v));
+
+// ---- Esborrar l'apunt ----
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 'esborrar') {
+    csrf_check();
+    try { ex("DELETE FROM diario WHERE `any` = ? AND lin_clave = ?", [$any, 'A' . $n]); header('Location: apunts.php?nou=1&esborrat=' . $n); exit; }
+    catch (Throwable $e) { error_log('erpweb apunts: ' . $e->getMessage()); $err = motivo_bd($e); }
+}
+// ---- Desar ----
+elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_check();
+    try {
+        $fec = (string)($_POST['fec'] ?? ''); $tip = (int)($_POST['tip'] ?? 1);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
+        $ls = []; $deb = 0.0; $hab = 0.0;
+        foreach ((array)($_POST['l'] ?? []) as $l) {
+            $cta = trim((string)($l['cta'] ?? '')); $d = $NUM($l['deb'] ?? 0); $h = $NUM($l['hab'] ?? 0);
+            if ($cta === '' && !$d && !$h && trim((string)($l['des'] ?? '')) === '') continue;
+            if ($cta === '') throw new RuntimeException('Hi ha una línia sense subcompta.');
+            if (!q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $cta])) throw new RuntimeException("La subcompta $cta no existeix.");
+            $deb += $d; $hab += $h; $ls[] = $l + ['_d' => $d, '_h' => $h, '_cta' => $cta];
+        }
+        if (!$ls) throw new RuntimeException("L'apunt no té cap línia.");
+        if (round($deb - $hab, 2) != 0) throw new RuntimeException('L\'apunt no quadra: descuadre ' . number_format($deb - $hab, 2, ',', '.') . '.');
+        $pdo = db(); $pdo->beginTransaction();
+        if ($nou) {
+            $num = (int)($_POST['num_nou'] ?? 0);
+            if ($num > 0) { if (q1("SELECT 1 x FROM diario WHERE `any` = ? AND lin_clave = ? FOR UPDATE", [$any, 'A' . $num])) throw new RuntimeException("Ja existeix l'apunt $num."); }
+            else $num = (int)(q1("SELECT COALESCE(MAX(lin_doc), 0) + 1 m FROM diario WHERE `any` = ? AND lin_ser = 'A' FOR UPDATE", [$any])['m'] ?? 1);
+            $n = $num;
+        }
+        $k = 'A' . $n;
+        ex('DELETE FROM diario WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
+        $i = 0;
+        foreach ($ls as $l) {
+            $x = json_decode((string)($l['x'] ?? ''), true) ?: [];                 // camps que no es veuen (enllaç amb factures, etc.): es conserven
+            $reg = strtoupper(trim((string)($l['reg'] ?? ''))); $serf = $reg !== '' ? (preg_match('/^[A-Z]/', $reg) ? $reg[0] : null) : null; $fra = $reg !== '' ? ((int)preg_replace('/\D/', '', $reg) ?: null) : null;
+            $v = fn($c) => ($t = trim((string)($l[$c] ?? ''))) === '' ? null : $t;
+            ex('INSERT INTO diario (`any`, lin_clave, lin_num, lin_doc, lin_ser, lin_fec, lin_cta, lin_des, lin_deb, lin_hab, lin_par, lin_tip, lin_serf, lin_fra, lin_imp, lin_iva, lin_req,
+                                    lin_totr, lin_totf, lin_pro, lin_dep, lin_sec, lin_gru, lin_for, lin_cen, lin_tras, lin_sal, lin_fecf, lin_full, lin_pc, lin_fc)
+                VALUES (?,?,?,?,\'A\',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               [$any, $k, ++$i, $n, $fec, $l['_cta'], mb_substr(trim((string)($l['des'] ?? '')), 0, 30), $l['_d'], $l['_h'], $v('par'), $tip, $serf, $fra,
+                $v('imp') !== null ? $NUM($l['imp']) : null, $v('iva') !== null ? $NUM($l['iva']) : null, $v('req') !== null ? $NUM($l['req']) : null,
+                $x['totr'] ?? null, $x['totf'] ?? null, $v('pro'), $v('dep'), $v('sec'), $x['gru'] ?? 1, $v('doc'), $v('cen'), $x['tras'] ?? null, $x['sal'] ?? null,
+                $x['fecf'] ?? null, $x['full'] ?? null, $x['pc'] ?? null, $x['fc'] ?? null]);
+        }
+        $pdo->commit();
+        $_SESSION['apunt_tip'] = $tip;
+        if (!empty($_POST['seguent'])) { header('Location: apunts.php?nou=1&desat=' . $n); exit; }
+        header('Location: apunts.php?n=' . $n . '&desat=' . $n); exit;
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb apunts: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+}
+if (isset($_GET['desat'])) $msg = t('Apunt desat') . ': ' . (int)$_GET['desat'] . '.';
+if (isset($_GET['esborrat'])) $msg = t('Apunt esborrat') . ': ' . (int)$_GET['esborrat'] . '.';
+
+$lin = $nou ? [] : q("SELECT * FROM diario WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, 'A' . $n]);
+if (!$nou && !$lin) { $err = $err ?: t('Aquest apunt no existeix.'); }
+$numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
+$fec = $lin[0]['lin_fec'] ?? ($_SESSION['apunt_fec'] ?? (date('Y') == $any ? date('Y-m-d') : "$any-01-01"));
+$tip = (int)($lin[0]['lin_tip'] ?? ($_SESSION['apunt_tip'] ?? 1));
+$noms = []; if ($lin) foreach (q('SELECT g_cod, g_des FROM subcta WHERE `any` = ? AND g_cod IN (' . implode(',', array_fill(0, count($lin), '?')) . ')', array_merge([$any], array_column($lin, 'lin_cta'))) as $x) $noms[$x['g_cod']] = $x['g_des'];
+$registre = ''; foreach ($lin as $l) if (!empty($l['lin_tras'])) { $registre = (string)substr((string)$l['lin_tras'], 2); break; }
+
+head("Entrada d'Apunts");
+$avis = ($msg ? '<span class="okmsg" role="status">' . h($msg) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
+finestra("Entrada d'Apunts", 'apunt', [
+    ['calendari', 'Ordenar'], ['nou', 'Banc'], ['obrir', 'Copiar'], ['mes', 'Inserir línia (Ins)', 'id:bins'], ['menys', 'Esborrar línia (F8)', 'id:bf8'], '|',
+    ['imprimir', 'Imprimir'], ['esborrar', "Esborrar l'apunt", $nou ? null : 'id:besb'], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['cercar', 'Cercar apunt (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+], $avis);
+finestra_cerca('Cercar apunt', 'api.php?f=apunts', 'apunts.php?n=', 'Número, subcompta o concepte...');
+$fm = fn($x) => $x === null || $x === '' || (float)$x == 0 ? '' : rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.');
+?>
+<?php if (!$nou): ?><form method="post" id="fesb" action="apunts.php?n=<?= $n ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
+<form method="post" id="fitxa" class="fitxa apunts" action="apunts.php<?= $nou ? '?nou=1' : '?n=' . $n ?>" data-num="<?= $nou ? '' : $n ?>" data-pred="<?= $pred ? 1 : 0 ?>"
+  data-msg-alta="<?= h(t("L'apunt %s no existeix. El vols donar d'alta?")) ?>" data-msg-esc="<?= h(t("És correcte? Es desarà l'apunt i es passarà al següent.")) ?>"
+  data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-esb="<?= h(t("Segur que vols esborrar l'apunt") . ' ' . $n . '?') ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
+<div class="apcap fila">
+  <label class="c"><span><?= h(t('Apunt')) ?></span><input id="codi" value="<?= $nou ? ($numNou ?: '') : $n ?>" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>" title="<?= h(t('Número + Enter: obre l\'apunt · * + Enter: apunt nou amb predefinit')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
+  <label class="c"><span><?= h(t('Tipus Apunt')) ?></span><select name="tip" id="tip"><?php foreach (q('SELECT g_cod, g_des FROM bdiario ORDER BY g_cod') as $x) echo '<option value="' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === $tip ? ' selected' : '') . '>' . h($x['g_des']) . '</option>'; ?></select></label>
+  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="fec" id="fec" value="<?= h((string)$fec) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
+</div>
+<div class="appred fila" id="appred"<?= $pred ? '' : ' hidden' ?>>
+  <label class="c"><span><?= h(t('Predefinit')) ?></span><input id="pred" class="n" style="width:7ch" data-cerca="predes" data-cerca-titol="<?= h(t('Predefinits')) ?> (F2)" title="F2: <?= h(t('Predefinits')) ?>"></label>
+  <span class="cd" id="predes"></span>
+</div>
+<div class="apinfo"><span><?= $nou ? h(t('Alta Apunt')) : h(t('Apunt')) . ' ' . $n ?></span><b class="vermell"><?= h($registre) ?></b><span><?= h(t('Accés Comptable')) ?></span></div>
+<div class="rej linies aplin" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Subcompta')) ?></th><th><?= h(t('Concepte Apunt')) ?></th><th class="n"><?= h(t('DEURE')) ?></th><th class="n"><?= h(t('HAVER')) ?></th>
+  <th><?= h(t('Contrapartida')) ?></th><th class="n"><?= h(t('Centre Co.')) ?></th><th><?= h(t('Doc.')) ?></th><th class="n"><?= h(t('Project.')) ?></th><th class="n"><?= h(t('Dep.')) ?></th><th class="n"><?= h(t('Secció')) ?></th>
+  <th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Eq.')) ?></th><th><?= h(t('Registre')) ?></th><th class="n"><?= h(t('B.Imp')) ?></th></tr></thead><tbody>
+<?php
+$fila = function (int $i, array $l) use ($fm, $noms): string {
+    $p = 'l[' . $i . ']'; $g = fn($c) => h((string)($l[$c] ?? ''));
+    $x = json_encode(['totr' => $l['lin_totr'] ?? null, 'totf' => $l['lin_totf'] ?? null, 'gru' => $l['lin_gru'] ?? null, 'tras' => $l['lin_tras'] ?? null, 'sal' => $l['lin_sal'] ?? null,
+                      'fecf' => $l['lin_fecf'] ?? null, 'full' => $l['lin_full'] ?? null, 'pc' => $l['lin_pc'] ?? null, 'fc' => $l['lin_fc'] ?? null]);
+    $reg = trim(($l['lin_serf'] ?? '') . ($l['lin_fra'] ?? ''));
+    return '<tr data-nom="' . h($noms[$l['lin_cta'] ?? ''] ?? '') . '"><td><input name="' . $p . '[cta]" class="cta" value="' . $g('lin_cta') . '" maxlength="10" style="width:11ch" data-cerca="subctes" data-cerca-titol="' . h(t('Cercar subcompta')) . ' (F2)"><input type="hidden" name="' . $p . '[x]" value="' . h($l ? (string)$x : '') . '"></td>'
+         . '<td><input name="' . $p . '[des]" class="des" value="' . $g('lin_des') . '" maxlength="30" style="width:30ch"></td>'
+         . '<td><input name="' . $p . '[deb]" class="n deb" value="' . h($fm($l['lin_deb'] ?? null)) . '" style="width:9ch"></td>'
+         . '<td><input name="' . $p . '[hab]" class="n hab" value="' . h($fm($l['lin_hab'] ?? null)) . '" style="width:9ch"></td>'
+         . '<td><input name="' . $p . '[par]" class="par" value="' . $g('lin_par') . '" maxlength="10" style="width:11ch" data-cerca="subctes" data-cerca-titol="' . h(t('Cercar subcompta')) . ' (F2)"></td>'
+         . '<td><input name="' . $p . '[cen]" class="n cen" value="' . $g('lin_cen') . '" style="width:4ch"></td>'
+         . '<td><input name="' . $p . '[doc]" class="doc" value="' . $g('lin_for') . '" maxlength="25" style="width:6ch"></td>'
+         . '<td><input name="' . $p . '[pro]" class="n pro" value="' . $g('lin_pro') . '" style="width:4ch"></td>'
+         . '<td><input name="' . $p . '[dep]" class="n dep" value="' . $g('lin_dep') . '" style="width:4ch"></td>'
+         . '<td><input name="' . $p . '[sec]" class="n sec" value="' . $g('lin_sec') . '" style="width:4ch"></td>'
+         . '<td><input name="' . $p . '[iva]" class="n iva" value="' . h($fm($l['lin_iva'] ?? null)) . '" style="width:4ch"></td>'
+         . '<td><input name="' . $p . '[req]" class="n req" value="' . h($fm($l['lin_req'] ?? null)) . '" style="width:4ch"></td>'
+         . '<td><input name="' . $p . '[reg]" class="reg" value="' . h($reg) . '" maxlength="12" style="width:7ch"></td>'
+         . '<td><input name="' . $p . '[imp]" class="n imp" value="' . h($fm($l['lin_imp'] ?? null)) . '" style="width:9ch"></td></tr>';
+};
+foreach ($lin as $i => $l) echo $fila($i, $l);
+echo $fila(count($lin), []);
+?>
+</tbody></table></div>
+<template id="nova-linia"><?= $fila(9999, []) ?></template>
+<div class="apsal">
+  <div><span class="cd" id="apnom"></span>
+    <table class="saldos"><tr><th><?= h(t('SALDO DEURE')) ?></th><td id="sdeb">0</td></tr><tr><th><?= h(t('SALDO HAVER')) ?></th><td id="shab">0</td></tr><tr><th><?= h(t('SALDO')) ?></th><td id="ssal">0</td></tr></table></div>
+  <div class="descuadre"><b><?= h(t('Descuadre')) ?></b><output id="desq">0,00</output></div>
+</div>
+</form>
+<script src="assets/apunts.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
+<?php finestra_fi(); foot();
