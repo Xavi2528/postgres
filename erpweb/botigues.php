@@ -39,7 +39,9 @@ if ($api) {
         $zs = [];
         foreach ($tics as $t) $zs[(int)$t['y'] . '-' . (int)$t['z']] = [(int)$t['y'], (int)$t['z']];
         foreach (q('SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? AND num_fec = ?', [$tda, $f]) as $r) $zs[(int)$r['y'] . '-' . (int)$r['z']] = [(int)$r['y'], (int)$r['z']];
-        if ($f === date('Y-m-d')) foreach (q('SELECT `any` y, num_z z FROM t23sal WHERE tienda = ?', [$tda]) as $r) $zs[(int)$r['y'] . '-' . (int)$r['z']] = [(int)$r['y'], (int)$r['z']];
+        // la Z oberta (t23sal) només si és d'aquest any i encara no és a t24cie (t23sal pot guardar files d'altres anys)
+        if ($f === date('Y-m-d')) foreach (q('SELECT s.`any` y, s.num_z z FROM t23sal s WHERE s.tienda = ? AND s.`any` = ? AND NOT EXISTS (SELECT 1 FROM t24cie c WHERE c.tienda = s.tienda AND c.`any` = s.`any` AND c.num_z = s.num_z)',
+                                             [$tda, (int)substr($f, 0, 4)]) as $r) $zs[(int)$r['y'] . '-' . (int)$r['z']] = [(int)$r['y'], (int)$r['z']];
         ksort($zs, SORT_NATURAL);
         $caixes = [];
         foreach ($zs as [$y, $z]) {
@@ -52,8 +54,13 @@ if ($api) {
                          WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ? AND h.tpv_cob IS NOT NULL GROUP BY 1 HAVING ABS(i) >= 0.005 ORDER BY 1', [$tda, $y, $z]);
             $movs = q('SELECT m.g_hor h, m.g_des d, m.g_nom n, m.g_nomc c, m.g_nomj j, COALESCE(m.g_imp,0) i, m.g_tip t FROM t42mov m
                        WHERE m.tienda = ? AND m.`any` = ? AND m.g_numz = ? AND NOT ' . MOV_NO_EFE . ' ORDER BY m.g_fec, m.g_hor', [$tda, $y, $z]);
-            $ent = 0.0; $sor = 0.0;
-            foreach ($movs as $m) { if ((int)$m['t'] === 0) $ent += (float)$m['i']; elseif ((int)$m['t'] === 1) $sor += (float)$m['i']; }
+            $ent = 0.0; $sor = 0.0; $neu = [];
+            foreach ($movs as $m) {
+                if ((int)$m['t'] === 0) $ent += (float)$m['i']; elseif ((int)$m['t'] === 1) $sor += (float)$m['i'];
+                else { $k = trim((string)$m['d']); $neu[$k] ??= ['d' => $k, 'n' => 0, 'i' => 0.0]; $neu[$k]['n']++; $neu[$k]['i'] += (float)$m['i']; }   // neutres (targeta, facturació...): no mouen efectiu
+            }
+            $movs = array_values(array_filter($movs, fn($m) => in_array((int)$m['t'], [0, 1], true)));
+            foreach ($neu as $x) $formes[] = ['d' => $x['d'], 'n' => $x['n'], 'i' => round($x['i'], 2)];
             $caixes[] = ['y' => $y, 'z' => $z, 'tancada' => (bool)$cie, 'hora' => $cie['num_hor'] ?? null, 'datat' => $cie['num_fec'] ?? null,
                          'ini' => $ini, 'n' => (int)$v['n'], 'vendes' => round((float)$v['tot'], 2), 'efe' => round((float)$v['efe'], 2),
                          'ent' => round($ent, 2), 'sor' => round($sor, 2), 'total' => round($ini + (float)$v['efe'] + $ent - $sor, 2), 'movs' => $movs, 'formes' => $formes];
@@ -97,8 +104,9 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 .diadia .dtic tfoot td{font-weight:700;font-size:15px;border-top:2px solid #1d56a5;border-bottom:0}
 .diadia .dcaixes{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .diadia .caixa{border:1px solid #2e7d32;background:#f6fbf5;border-radius:4px;padding:8px}
-.diadia .caixa h4{margin:0 0 6px;display:flex;gap:6px;font-size:14px}
-.diadia .caixa h4 small{margin-left:auto;font-weight:400;color:#555}
+.diadia .caixa h4{margin:0 0 6px;display:flex;gap:10px;font-size:15px;align-items:baseline}
+.diadia .caixa h4 b{white-space:nowrap}
+.diadia .caixa h4 small{margin-left:auto;font-weight:400;color:#555;text-align:right}
 .diadia .caixa table{width:100%;border-collapse:collapse}
 .diadia .caixa td{padding:2px 4px}
 .diadia .caixa .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -173,7 +181,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   function pintaCaixes(cs) {
     if (!cs.length) { $('dcaixes').innerHTML = '<p class="mut">' + esc(TX.capz) + '</p>'; return; }
     $('dcaixes').innerHTML = cs.map(function (c) {
-      var h = '<div class="caixa"><h4>Z ' + c.z + ' <small>' + (c.tancada ? esc(TX.tancada) + (c.hora ? ' ' + esc(c.hora) : '') : esc(TX.oberta)) + ' · ' + c.n + ' ' + esc(TX.Tiquets).toLowerCase() + ' · ' + esc(TX['Vendes Z']) + ' ' + eu(c.vendes) + '</small></h4><table>';
+      var h = '<div class="caixa"><h4><b>Z ' + c.z + '</b> <small>' + (c.tancada ? esc(TX.tancada) + (c.hora ? ' ' + esc(c.hora) : '') : esc(TX.oberta)) + ' · ' + c.n + ' ' + esc(TX.Tiquets).toLowerCase() + ' · ' + esc(TX['Vendes Z']) + ' ' + eu(c.vendes) + '</small></h4><table>';
       h += '<tr><td>' + esc(TX['Saldo inicial']) + '</td><td class="n">' + eu(c.ini) + '</td></tr>';
       h += '<tr><td>+ ' + esc(TX['Vendes efectiu']) + '</td><td class="n mes">' + eu(c.efe) + '</td></tr>';
       h += '<tr><td colspan="2"><b>' + esc(TX.Moviments) + '</b>' + (c.movs.length ? '' : ' <span class="mut">' + esc(TX.capmov) + '</span>') + '</td></tr>';
