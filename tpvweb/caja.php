@@ -111,14 +111,33 @@ head('Caja', 'caja.php', true);
     <div class="encbot"><button type="button" class="bad" id="encAnu">🗑 ANUL·LAR ENCARREC</button><button type="button" id="encBus">🔍 BUSCAR nº</button><button type="button" id="encNou">💬 ENTRAR ENCARREC</button><button type="button" id="encMod">📌 MODIFICAR</button>
       <button type="button" disabled title="Properament">GENERAR ENCARRECS</button><button type="button" disabled title="Properament">PLANTILLA ENCARRECS</button><button type="button" data-close>🚪 SORTIR</button></div>
   </div>
-  <div id="encV2" style="display:none"><p><b id="encTit">Nou encàrrec</b> · total <b id="encTot"></b> €</p>
-    <label>Cliente<input id="encNom" maxlength="30" style="width:100%;font-size:18px"></label>
-    <label>Teléfono<input id="encTel" maxlength="15" inputmode="tel" style="width:100%;font-size:18px"></label>
-    <div style="display:flex;gap:8px"><label style="flex:1">Fecha de entrega<input id="encFec" type="date" style="width:100%;font-size:18px"></label><label style="flex:1">Hora<input id="encHor" type="time" style="width:100%;font-size:18px"></label></div>
-    <label>Entregado a cuenta (€)<input id="encAcu" inputmode="decimal" placeholder="0" style="width:100%;font-size:18px"></label>
-    <label>Observaciones (texto de la tarta, alérgenos…)<textarea id="encObs" maxlength="180" rows="3" style="width:100%;font-size:18px"></textarea></label>
-    <p><button type="button" id="encOk">Guardar encargo</button> <button class="sec" type="button" id="encAtras">Atrás</button></p></div>
+  <div id="encV2" style="display:none;flex-direction:column;flex:1;min-height:0">
+    <div class="encf"><div class="encc"><div><b id="encTit">TOTAL ENCARREC</b> <b id="encTot" style="float:right;font-size:20px"></b></div>
+        <label>DINERS A COMPTE<input id="encAcu" inputmode="decimal" style="width:110px"></label><label>HORA LLIURAMENT<input id="encHor" type="time"></label></div>
+      <div class="encc"><label>NOM<input id="encNom" maxlength="25" style="width:230px"></label><label>TELEFON<input id="encTel" maxlength="12" inputmode="tel" style="width:150px"></label>
+        <label>Persones<input id="encPer" inputmode="numeric" style="width:60px"></label><label>Data<input id="encFec" type="date"></label>
+        <label class="chk"><input type="checkbox" id="encImpC"> IMPRIMIR Client</label><label class="chk"><input type="checkbox" id="encImpO"> IMPRIMIR OBRADOR</label></div>
+      <div class="encc" style="justify-content:center"><button type="button" id="encOk" style="font-size:18px">✔ ACEPTAR</button><button type="button" class="sec" id="encAtras">✖ TORNAR</button></div></div>
+    <div class="enctx" id="encTx"></div>
+    <div id="encTxL" class="enctxl" style="display:none"></div>
+    <div data-teclado></div>
+  </div>
+  <div id="encV3" style="display:none;padding:30px"><h2 style="color:#1d2fd0">ENTRAR ENCARREC</h2><p style="font-size:20px">Data de l'encàrrec <input type="date" id="encFecN" style="font-size:20px"></p>
+    <p><button type="button" id="encV3ok" style="font-size:18px">✔ ACEPTAR</button> <button type="button" class="sec" id="encV3no">Tornar</button></p></div>
   <p id="encErr" class="err"></p></div></div>
+<style>
+#mEnc .encbox{position:relative}#mEnc .encf{display:flex;gap:10px;flex-wrap:wrap}#mEnc .encc{display:flex;flex-direction:column;gap:6px;background:#fde3a7;border:1px solid #c9a;padding:6px 10px;flex-wrap:wrap}
+#mEnc .encc label{font-weight:700;color:#1d2fd0;display:flex;gap:8px;align-items:center;justify-content:space-between}#mEnc .encc input{font-size:18px}
+#mEnc .enctx{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin:8px 0}#mEnc .enctx div{display:flex;gap:4px;align-items:center}
+#mEnc .enctx input{flex:1;font-size:17px;min-width:0}#mEnc .enctx b{width:22px;text-align:right}
+#mEnc .enctxl{position:absolute;left:10%;right:10%;top:12%;max-height:70%;overflow:auto;background:#fff;border:2px solid #1d2fd0;z-index:5;padding:6px}
+#mEnc .enctxl button{display:block;width:100%;text-align:left;font-size:17px;margin:2px 0}
+#mEnc .tq{display:flex;flex-direction:column;flex:1;min-height:150px;max-height:300px}#mEnc .tq-f{display:flex;flex:1}
+#mEnc .tq button{font:700 clamp(14px,2.4vh,24px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);min-width:0;color:#111}
+#mEnc .tq button.vac{visibility:hidden}#mEnc .tq button.on,#mEnc .tq button:active{background:#ffe08a}
+#btnTotal small.encl{display:block;background:#080;color:#fff;font-size:16px;padding:1px 4px}
+</style>
+<script src="assets/teclado.js"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
 <div class="toast" id="toast"></div>
 
@@ -209,7 +228,9 @@ $('grid').onclick = e => {
 function pintaTicket() {
   $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${esc(l.d)}</td><td class="n">${l.can}</td><td class="n">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('') + '<tr class="vacia"><td colspan="4"></td></tr>';
   if (!lines.length && encRef) { encRef = null; pintaTarifa(); }
+  if (encNou) { if (lines.length) encNou.t = true; else if (encNou.t) encNou = null; }   // buidar el tiquet surt del mode encàrrec
   const t = aPagar(); $('btnTotal').textContent = t === 0 && !lines.length ? '0' : es(t);
+  if (encModo()) $('btnTotal').innerHTML = '<small class="encl">** ENCARREC **</small>' + es(total());
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
 }
@@ -300,7 +321,9 @@ const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '
 const DIES = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'];
 let encF = isoD(new Date()), encTots = true, encOrd = 'n', encSel = null, encL = [];
 const encE = () => encL.find(x => +x.doc === encSel);
-const encV = n => { $('encV1').style.display = n === 1 ? 'flex' : 'none'; $('encV2').style.display = n === 2 ? '' : 'none'; $('encErr').textContent = ''; };
+const encV = n => { $('encV1').style.display = n === 1 ? 'flex' : 'none'; $('encV2').style.display = n === 2 ? 'flex' : 'none'; $('encV3').style.display = n === 3 ? '' : 'none'; $('encTxL').style.display = 'none'; $('encErr').textContent = ''; };
+let encNou = null;                       // ENTRAR ENCARREC: data triada; el tiquet que es fa és l'encàrrec i el TOTAL obre la fitxa
+const encModo = () => !!(encNou || (encRef && encRef.mod));
 async function abreEnc() {
   if (!cajero) { abreCajeros(true); return; }
   encV(1); await pintaEncLista(); open('mEnc');
@@ -356,33 +379,56 @@ async function encATiquet(mod) {
   if (j.error) { $('encErr').textContent = j.error; pintaEncLista(); return; }
   parkRef = null; setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null);
   lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = '';
-  encRef = {doc: +e.doc, efe: j.efe, nom: j.nomc, tel: j.tel || '', fec: j.fec, hor: j.hor || '', obs: j.obs || ''}; pintaTicket(); pintaTarifa(); shut('mEnc');
-  toast(mod ? 'Encàrrec nº ' + e.doc + ' carregat: canvia el tiquet i torna a Encàrrec → ENTRAR ENCARREC per guardar-lo.' : 'Encargo cargado. ' + (j.efe > 0 ? 'A cuenta ' + es(j.efe) + ' €: se descontará al cobrar.' : 'Cóbralo.'));
+  encNou = null; encRef = {doc: +e.doc, efe: j.efe, nom: j.nomc, tel: j.tel || '', fec: j.fec, hor: j.hor || '', lin: j.lin || [], per: j.per || '', ob: !!+j.ob, mod: !!mod}; pintaTicket(); pintaTarifa(); shut('mEnc');
+  toast(mod ? 'Encàrrec nº ' + e.doc + ' carregat: canvia el tiquet i prem el TOTAL per guardar-lo.' :'Encargo cargado. ' + (j.efe > 0 ? 'A cuenta ' + es(j.efe) + ' €: se descontará al cobrar.' : 'Cóbralo.'));
 }
 $('encTiq').onclick = () => encATiquet(false); $('encMod').onclick = () => encATiquet(true);
-$('encNou').onclick = () => {
-  if (!lines.length) { $('encErr').textContent = 'Primer posa al tiquet els articles de l\'encàrrec i torna a prémer Encàrrec.'; return; }
-  const hoy = isoD(new Date()), dem = isoD(new Date(Date.now() + 864e5));
-  $('encTit').textContent = encRef ? 'Modificar encàrrec nº ' + encRef.doc : 'Nou encàrrec';
-  $('encTot').textContent = es(total()); $('encNom').value = encRef ? encRef.nom || '' : (cli ? cli.n : ''); $('encTel').value = encRef ? encRef.tel : '';
-  $('encFec').value = encRef ? encRef.fec : (encF > hoy ? encF : dem); $('encHor').value = encRef && /^\d{1,2}:\d\d$/.test(encRef.hor) ? encRef.hor.padStart(5, '0') : '';
-  $('encAcu').value = encRef && encRef.efe > 0 ? encRef.efe : ''; $('encAcu').disabled = !!encRef; $('encObs').value = encRef ? encRef.obs : '';
-  encV(2);
+// ENTRAR ENCARREC (com el tpvwin): demana la data, torna a la caixa amb el rètol ** ENCARREC ** i el TOTAL obre la fitxa
+$('encNou').onclick = () => { const hoy = isoD(new Date()); $('encFecN').value = encF >= hoy ? encF : hoy; encV(3); };
+$('encV3no').onclick = () => encV(1);
+$('encV3ok').onclick = () => {
+  if (!$('encFecN').value) return;
+  encRef = null; encNou = {fec: $('encFecN').value, t: lines.length > 0}; shut('mEnc'); pintaTicket(); pintaTarifa();
+  toast('ENCÀRREC del ' + encNou.fec.split('-').reverse().join('/') + ': posa els articles i prem el TOTAL');
 };
-$('encAtras').onclick = () => encV(1);
+function abreEncForm() {
+  const r = encRef && encRef.mod ? encRef : null;
+  $('encTit').textContent = r ? 'ENCARREC Nº ' + r.doc : 'TOTAL ENCARREC'; $('encTot').textContent = es(total());
+  $('encNom').value = r ? r.nom || '' : (cli ? cli.n : ''); $('encTel').value = r ? r.tel : (cli && cli.tel ? cli.tel : '');
+  $('encFec').value = r ? r.fec : encNou.fec; $('encHor').value = r && /^\d{1,2}:\d\d$/.test(r.hor) ? r.hor.padStart(5, '0') : '';
+  $('encAcu').value = r && r.efe > 0 ? r.efe : ''; $('encAcu').disabled = !!r; $('encPer').value = r ? r.per || '' : '';
+  $('encImpC').checked = false; $('encImpO').checked = r ? r.ob : false;
+  const lin = r ? r.lin : [];
+  $('encTx').innerHTML = Array.from({length: 12}, (_, i) => `<div><b>${i + 1}</b><input maxlength="36" data-l="${i}" value="${esc(lin[i] || '')}"><button type="button" class="sec" data-tx="${i}" title="Textos">📝</button></div>`).join('');
+  encV(2); open('mEnc'); ($('encNom').value ? $('encAcu') : $('encNom')).focus();
+}
+let encTxDe = 0;
+$('encTx').onclick = async e => {
+  const b = e.target.closest('[data-tx]'); if (!b) return; encTxDe = +b.dataset.tx;
+  const l = await api('enc_textos'); if (!l) return;
+  $('encTxL').innerHTML = (l.length ? l.map(t => `<button type="button" class="sec" data-t="${esc(t.d)}">${esc(t.d)}</button>`).join('') : '<p>No hi ha textos (Rebre dades → TEXTES).</p>') + '<button type="button" data-t="">✖ Tancar</button>';
+  $('encTxL').style.display = '';
+};
+$('encTxL').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t) document.querySelector(`#encTx [data-l="${encTxDe}"]`).value = b.dataset.t; $('encTxL').style.display = 'none'; };
+$('encAtras').onclick = () => shut('mEnc');
 $('encOk').onclick = async () => {
-  const j = await apiPost('enc_guardar', {doc: encRef ? encRef.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0, obs: $('encObs').value, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
+  const r = encRef && encRef.mod ? encRef : null;
+  const lin = [...document.querySelectorAll('#encTx [data-l]')].map(i => i.value);
+  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
   if (j.error) { $('encErr').textContent = j.error; return; }
-  const mod = !!encRef; lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); pintaTarifa(); shut('mEnc');
-  toast('Encàrrec nº ' + j.doc + (mod ? ' modificat' : ' guardat') + (j.acuenta > 0 ? ' · a compte ' + es(j.acuenta) + ' €' : ''));
+  const imp = [$('encImpC').checked, $('encImpO').checked];
+  lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; encNou = null; setCli(null); pintaTicket(); pintaTarifa(); shut('mEnc');
+  toast('Encàrrec nº ' + j.doc + (r ? ' modificat' : ' guardat') + (j.acuenta > 0 ? ' · a compte ' + es(j.acuenta) + ' €' : ''));
+  if (imp[0]) encImprimir([j.doc]); if (imp[1]) encImprimir([j.doc], 'OBRADOR');
 };
-async function encImprimir(docs) {
+async function encImprimir(docs, tit) {
   docs = docs.filter(Boolean); if (!docs.length) return;
   const w = window.open('', '_blank', 'width=420,height=640'); if (!w) { toast('Permet les finestres emergents per imprimir'); return; }
   let h = '';
   for (const d of docs) {
-    const e = encL.find(x => +x.doc === +d), l = await api('enc_lin', '&doc=' + d); if (!e || !l) continue;
-    h += `<div class="t"><h3>ENCÀRREC Nº ${e.doc}</h3><p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc($('encDia').textContent)}${e.h ? ' · ' + esc(e.h) : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>`).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}${e.obs ? '<br>' + esc(e.obs) : ''}<br><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
+    let e = encL.find(x => +x.doc === +d); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => +x.doc === +d) : null; }
+    const l = await api('enc_lin', '&doc=' + d); if (!e || !l) continue;
+    h += `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3><p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>`).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}${e.obs ? '<br>' + esc(e.obs) : ''}<br><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
   }
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Encàrrecs</title><style>body{font:14px monospace;width:72mm;margin:0}.t{page-break-after:always;padding:4px}h3{margin:4px 0}table{width:100%;border-collapse:collapse}</style>${h}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close();
 }
@@ -602,6 +648,7 @@ $('busRes').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) ret
 // ---------- cobro ----------
 $('btnTotal').onclick = () => {
   if (!lines.length) return;
+  if (encModo()) { if (!cajero) { abreCajeros(true); return; } abreEncForm(); return; }   // encàrrec: el TOTAL obre la fitxa en lloc del cobrament
   const t = aPagar(); $('payTot').textContent = es(t) + ' €' + (encRef && encRef.efe > 0 ? ' (total ' + es(total()) + ' − a cuenta ' + es(encRef.efe) + ')' : ''); $('efe').value = ''; $('payErr').textContent = ''; $('cambio').textContent = '';
   const q = [5, 10, 20, 50, 100].filter(v => v >= t);
   $('quick').innerHTML = `<button type="button" class="sec" data-v="${t}">Justo</button>` + q.map(v => `<button type="button" class="sec" data-v="${v}">${v} €</button>`).join('');

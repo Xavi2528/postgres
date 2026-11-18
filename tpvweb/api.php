@@ -337,19 +337,24 @@ if ($a === 'enc_lista') {
     json_out(q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, e.tpv_des1 obs, e.tpv_nom caj, (SELECT COUNT(*) FROM t71encl l WHERE l.tpv_doc = e.tpv_doc) nl FROM t71enc e WHERE (e.tpv_tic IS NULL OR e.tpv_tic = '')" . $w . " ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 150", $p));
 }
 // Observaciones del encargo: el tpvwin las guarda en líneas de 36 (TPV_DES1..DES5)
-const ENC_OBS = "TRIM(CONCAT_WS(' ', NULLIF(e.tpv_des1,''), NULLIF(e.tpv_des2,''), NULLIF(e.tpv_des3,''), NULLIF(e.tpv_des4,''), NULLIF(e.tpv_des5,'')))";
-function enc_obs_cols(string $obs): array {
-    $p = []; $obs = trim(preg_replace('/\s+/u', ' ', $obs));
-    for ($i = 0; $i < 5; $i++) { $p[] = $obs !== '' ? mb_substr($obs, 0, 36) : null; $obs = trim(mb_substr($obs, 36)); }
+const ENC_OBS = "TRIM(CONCAT_WS(' / ', NULLIF(e.tpv_des1,''), NULLIF(e.tpv_des2,''), NULLIF(e.tpv_des3,''), NULLIF(e.tpv_des4,''), NULLIF(e.tpv_des5,''), NULLIF(e.tpv_des6,''), NULLIF(e.tpv_des7,''), NULLIF(e.tpv_des8,''), NULLIF(e.tpv_des9,''), NULLIF(e.tpv_des10,''), NULLIF(e.tpv_des11,''), NULLIF(e.tpv_des12,'')))";
+const ENC_DES = 'tpv_des1, tpv_des2, tpv_des3, tpv_des4, tpv_des5, tpv_des6, tpv_des7, tpv_des8, tpv_des9, tpv_des10, tpv_des11, tpv_des12';
+/** Las 12 líneas de texto del encargo (36 letras cada una), como la ficha del tpvwin. */
+function enc_obs_cols($obs): array {
+    $p = [];
+    if (is_array($obs)) { for ($i = 0; $i < 12; $i++) { $v = trim((string)($obs[$i] ?? '')); $p[] = $v !== '' ? mb_substr($v, 0, 36) : null; } return $p; }
+    $obs = trim(preg_replace('/\s+/u', ' ', (string)$obs));
+    for ($i = 0; $i < 12; $i++) { $p[] = $obs !== '' ? mb_substr($obs, 0, 36) : null; $obs = trim(mb_substr($obs, 36)); }
     return $p;
 }
+if ($a === 'enc_textos') json_out(q('SELECT g_cod c, g_des d FROM t43texn WHERE g_des IS NOT NULL AND g_des <> \'\' ORDER BY g_des'));
 // Pantalla ENCARRECS del dia (como TpvEnc.pas): todos los del día o solo pendientes; ?doc= busca por número
 if ($a === 'enc_dia') {
     $doc = (int)($_GET['doc'] ?? 0);
     if ($doc) { $r = q1('SELECT tpv_fec FROM t71enc WHERE tpv_doc = ?', [$doc]); if (!$r) json_out(['error' => "No existeix l'encàrrec nº $doc."]); $f = (string)$r['tpv_fec']; }
     else $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
     $w = empty($_GET['pend']) ? '' : " AND (e.tpv_tic IS NULL OR e.tpv_tic = '')";
-    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
+    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
 }
 if ($a === 'enc_lin') json_out(q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [(int)($_GET['doc'] ?? 0)]));
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas
@@ -363,10 +368,11 @@ if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // 
 }
 if ($a === 'enc_ver') {
     $d = (int)($_GET['doc'] ?? 0);
-    $e = q1("SELECT e.tpv_doc, e.tpv_cli, e.tpv_nomc, e.tpv_efe, e.tpv_tel, e.tpv_fec, e.tpv_hor, e.tpv_tic, " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_doc = ?", [$d]);
+    $e = q1("SELECT e.tpv_doc, e.tpv_cli, e.tpv_nomc, e.tpv_efe, e.tpv_tel, e.tpv_fec, e.tpv_hor, e.tpv_tic, e.tpv_per, e.tpv_ob, " . ENC_DES . ", " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_doc = ?", [$d]);
     if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encargo no disponible (quizá ya se recogió).'], 404);
     $cn = (int)$e['tpv_cli'] > 1 ? q1('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_cod = ?', [(int)$e['tpv_cli']]) : null;
-    json_out(['cli' => $cn, 'nomc' => $e['tpv_nomc'], 'efe' => round((float)$e['tpv_efe'], 2), 'tel' => $e['tpv_tel'], 'obs' => $e['obs'], 'fec' => $e['tpv_fec'], 'hor' => $e['tpv_hor'],
+    json_out(['cli' => $cn, 'nomc' => $e['tpv_nomc'], 'efe' => round((float)$e['tpv_efe'], 2), 'tel' => $e['tpv_tel'], 'obs' => $e['obs'], 'fec' => $e['tpv_fec'], 'hor' => $e['tpv_hor'], 'per' => $e['tpv_per'], 'ob' => (int)$e['tpv_ob'],
+              'lin' => array_map(fn($i) => (string)($e['tpv_des' . $i] ?? ''), range(1, 12)),
               'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_tar tar FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [$d])]);
 }
 if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -382,7 +388,9 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $nomc = mb_substr(trim((string)($in['nombre'] ?? '')) ?: (string)($cl['cli_nom'] ?? ''), 0, 25);   // T71ENC: tpv_nomc 25, tpv_tel 12
     if ($nomc === '') json_out(['error' => 'Escribe el nombre del cliente.'], 400);
     $tel = mb_substr(trim((string)($in['tel'] ?? '')), 0, 12);
-    $obsC = enc_obs_cols((string)($in['obs'] ?? ''));
+    $obsC = enc_obs_cols($in['obs'] ?? '');
+    $per = is_numeric($in['per'] ?? null) ? max(0, min(9999, (float)$in['per'])) : null;
+    $ob = !empty($in['ob']) ? 1 : 0; $dia = !empty($in['imp']) ? 'S' : 'N';     // TPV_OB = imprimir obrador, TPV_DIA 'S' = imprimir al grabar (tpvwin)
     $mod = null;
     if (!empty($in['doc'])) {                                                 // MODIFICAR: el encargo ya existe y sigue pendiente
         $mod = q1('SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?', [(int)$in['doc']]);
@@ -403,8 +411,8 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ((float)$mod['tpv_efe'] > $tot + 0.001) json_out(['error' => 'El total no pot ser menor que el que ja es va donar a compte (' . number_format((float)$mod['tpv_efe'], 2, ',', '.') . ' €).'], 400);
         $doc = (int)$mod['tpv_doc']; $pdo = db(); $pdo->beginTransaction();
         try {
-            ex('UPDATE t71enc SET tpv_cli = ?, tpv_fec = ?, tpv_nomc = ?, tpv_tot = ?, tpv_hor = ?, tpv_tel = ?, tpv_des1 = ?, tpv_des2 = ?, tpv_des3 = ?, tpv_des4 = ?, tpv_des5 = ? WHERE tpv_doc = ?',
-               array_merge([$cl ? (int)$cl['cli_cod'] : 1, $fecha, $nomc, $tot, $hora !== '' ? $hora : null, $tel !== '' ? $tel : null], $obsC, [$doc]));
+            ex('UPDATE t71enc SET tpv_cli = ?, tpv_fec = ?, tpv_nomc = ?, tpv_tot = ?, tpv_hor = ?, tpv_tel = ?, tpv_per = ?, tpv_ob = ?, tpv_dia = ?, ' . implode(' = ?, ', explode(', ', ENC_DES)) . ' = ? WHERE tpv_doc = ?',
+               array_merge([$cl ? (int)$cl['cli_cod'] : 1, $fecha, $nomc, $tot, $hora !== '' ? $hora : null, $tel !== '' ? $tel : null, $per, $ob, $dia], $obsC, [$doc]));
             ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$doc]);
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -422,8 +430,8 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->beginTransaction();
         try {
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc')['m'] ?? 0) + 1;
-            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, tpv_des1, tpv_des2, tpv_des3, tpv_des4, tpv_des5, tpv_win, tpv_hor, tpv_tel) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-               array_merge([$doc, $cl ? (int)$cl['cli_cod'] : 1, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), $nomc, $tot, $acu > 0 ? $acu : null, 'N'], $obsC, [term_nom(), $hora !== '' ? $hora : null, $tel !== '' ? $tel : null]));
+            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, " . ENC_DES . ", tpv_win, tpv_hor, tpv_tel, tpv_per, tpv_ob) VALUES (" . implode(',', array_fill(0, 26, '?')) . ")",
+               array_merge([$doc, $cl ? (int)$cl['cli_cod'] : 1, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), $nomc, $tot, $acu > 0 ? $acu : null, $dia], $obsC, [term_nom(), $hora !== '' ? $hora : null, $tel !== '' ? $tel : null, $per, $ob]));
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$doc, $k + 1, $fecha, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, $tar, $cl ? (int)$cl['cli_cod'] : 1, $hora !== '' ? $hora : null, $art['art_ven']]);
