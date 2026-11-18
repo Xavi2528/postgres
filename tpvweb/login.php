@@ -22,16 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {    
 }
 vista:
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Entrar</title><link rel="stylesheet" href="assets/style.css"><?= APP_HEAD ?></head><body class="login">
+<title>Entrar</title><link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>"><?= APP_HEAD ?></head><body class="login">
 <form method="post" class="card"><h1><?= h(cfg('nombre')) ?></h1>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>';
 if (!is_file(__DIR__ . '/config.local.php') && !is_file(__DIR__ . '/data/instalado.lock') && is_file(__DIR__ . '/install.php')) echo '<p class="err">Este TPV aún no está instalado: <a href="install.php">INSTALAR</a></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<label>Clave<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value=""<?= freno_bloqueado('login') ? '' : ' autofocus' ?>></label><button>Entrar</button><p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0">Versión <?= h(VERSION) ?></p></form>
+<div class="lrow"><label>Clave<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value=""<?= freno_bloqueado('login') ? '' : ' autofocus' ?>></label><button>Entrar</button></div><p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0">Versión <?= h(VERSION) ?></p></form>
 <?php if (freno_bloqueado('login')): ?>
 <form method="post" class="card" style="margin-top:12px"><h2 style="margin:0 0 6px">🔒 Entrada bloqueada</h2>
 <p>Ha habido demasiados intentos fallidos. Se desbloquea sola 15 minutos después del último fallo, o ahora con la llave maestra:</p>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="desbloquear" value="1">
-<label>Llave maestra<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" inputmode="numeric" required autofocus></label>
-<button>🔓 Desbloquear</button></form>
+<div class="lrow"><label>Llave maestra<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" inputmode="numeric" required autofocus></label>
+<button>🔓 Desbloquear</button></div></form>
 <?php endif; ?><script src="assets/pwd.js"></script></body></html>

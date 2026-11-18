@@ -15,7 +15,12 @@ button.sec,.btn.sec{background:#fff;color:var(--ac);border:1px solid var(--ac)}b
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.form label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
 .form input,.form select{color:var(--ink);font-size:15px}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .err{color:var(--bad)}.okmsg{color:var(--ok)}.mut{color:var(--mut)}.pager{display:flex;gap:6px;margin:10px 0}
-body.login{display:grid;place-items:center;min-height:100vh}body.login .card{width:300px}body.login label{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+body.login{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding-top:3vh;box-sizing:border-box}body.login .card{width:min(360px,96vw)}body.login label{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+/* Entrada a dalt i en horitzontal: amb pantalla tàctil el teclat surt a baix i no la tapa */
+body.login .card:has(.lrow){width:min(820px,96vw)}
+body.login .lrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+body.login .lrow label{flex:1 1 170px;margin:6px 0}body.login .lrow label input,body.login .lrow label select{width:100%;box-sizing:border-box;font-size:20px;padding:8px}
+body.login .lrow button{flex:0 0 auto;margin:6px 0;font-size:20px;padding:10px 26px}
 /* caja */
 .caja{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:12px;align-items:start}
 .tk{position:sticky;top:8px}.tk .lines{min-height:200px;max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}

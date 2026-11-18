@@ -76,23 +76,24 @@ document.addEventListener('pointerdown', () => { const t = window.top.document; 
 <?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
+<?php if (count($tiendas) === 1 && !$fija) echo '<p style="margin:4px 0">Tienda: <b>' . h($tiendas[0]['nombre']) . '</b></p>'; elseif (!$tiendas) echo '<p class="err">Esta empresa aún no tiene ninguna tienda activa.</p>'; ?>
+<div class="lrow">
 <label>Código de trabajador<input name="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="off" required<?= $reintento ? '' : ' autofocus' ?>></label>
 <?php if (count($tiendas) === 1): ?>
-<input type="hidden" name="tienda" value="<?= (int)$tiendas[0]['id'] ?>"><?php if (!$fija) echo '<p>Tienda: <b>' . h($tiendas[0]['nombre']) . '</b></p>'; ?>
+<input type="hidden" name="tienda" value="<?= (int)$tiendas[0]['id'] ?>">
 <?php elseif ($tiendas): ?>
 <label>Tienda<select name="tienda" required><?php foreach ($tiendas as $t) echo '<option value="' . (int)$t['id'] . '"' . ((int)$t['id'] === $tSel ? ' selected' : '') . '>' . h($t['nombre']) . ' (' . (int)$t['codigo'] . ')</option>'; ?></select></label>
-<?php else: ?>
-<p class="err">Esta empresa aún no tiene ninguna tienda activa.</p>
 <?php endif; ?>
 <label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" required<?= $reintento ? ' autofocus' : '' ?>></label>
 <button>Entrar</button>
+</div>
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><a href="entrar.php">Otra empresa o tienda</a> · Versión <?= h(VERSION) ?></p></form>
 <?php if (freno_bloqueado('login')): ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="margin-top:12px"><h2 style="margin:0 0 6px">🔒 Entrada bloqueada</h2>
 <p>Ha habido demasiados intentos fallidos. Se desbloquea sola 15 minutos después del último fallo, o ahora con la llave maestra:</p>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="desbloquear" value="1">
-<label>Llave maestra<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" inputmode="numeric" required autofocus></label>
-<button>🔓 Desbloquear</button></form>
+<div class="lrow"><label>Llave maestra<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" inputmode="numeric" required autofocus></label>
+<button>🔓 Desbloquear</button></div></form>
 <?php endif; ?>
 <?php endif; ?>
 <script src="assets/pwd.js"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>
