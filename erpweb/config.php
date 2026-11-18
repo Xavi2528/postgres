@@ -4,7 +4,7 @@
 // Lo que no se ponga se coge de la instalación del TPV (../tpvweb/config.local.php): servidor, usuario y clave
 // de MariaDB, y la clave para entrar (la misma que la del TPV, "admin_password").
 return [
-    'base'      => 'fleca_prueba',   // base de datos de la empresa (PRUEBA: la de la importación de FACWIN)
+    'base'      => '36001',          // base de la empresa: Oficina + tiendas (tpvweb multi.php > Base de la empresa). Abans: fleca_prueba
     'empresa'   => '1',              // empresa que se abre al entrar (EM_COD de la tabla empresa)
     'host'      => null,             // null = el del TPV
     'port'      => null,
