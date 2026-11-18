@@ -88,7 +88,8 @@ head('Caja', 'caja.php', true);
 #mEnc table.encl th.acom{background:#e00;color:#1d2fd0}
 #mEnc table.encl td{padding:3px 5px;border-bottom:1px solid #ddd;white-space:nowrap}
 #mEnc .n{text-align:right}
-#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}
+#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.plan td{color:#7b1fa2}
+#mEnc .enlleg{display:flex;gap:14px;font:600 13px system-ui,sans-serif;margin:4px 2px 0}#mEnc .enlleg span::before{content:'■ '}
 #mEnc #encLista tr.on td{background:#0a6fd6;color:#fff}
 #mEnc .encbtn{width:150px;display:flex;flex-direction:column;gap:6px}
 #mEnc .encbtn button,#mEnc .encbot button{font-size:14px;font-weight:700;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:1px solid #999;padding:8px 4px}
@@ -107,6 +108,7 @@ head('Caja', 'caja.php', true);
       <div class="encbtn"><button type="button" id="encSer">MARCAR SERVIT</button><button type="button" id="encTots">PENDENTS</button><button type="button" id="encImpT">🖨 IMPRIMIR TOTS</button><button type="button" id="encImp">🖨 IMPRIMIR sele.</button>
         <button type="button" id="encUp">⬆</button><button type="button" id="encDown">⬇</button><button type="button" id="encTiq" style="margin-top:auto;color:#080">🎫 A TIQUET</button></div>
     </div>
+    <div class="enlleg"><span style="color:#111">Fet a mà</span><span style="color:#7b1fa2">📅 De la plantilla</span><span style="color:#00b000">Entregat</span></div>
     <div class="encdet"><div style="flex:1"><table class="encl" id="encLin"></table></div><div style="flex:1;padding:6px" id="encInf"></div></div>
     <div class="encbot"><button type="button" class="bad" id="encAnu">🗑 ANUL·LAR ENCARREC</button><button type="button" id="encBus">🔍 BUSCAR nº</button><button type="button" id="encNou">💬 ENTRAR ENCARREC</button><button type="button" id="encMod">📌 MODIFICAR</button>
       <button type="button" id="encGen">⚙ GENERAR ENCARRECS</button><button type="button" id="encPlan">📅 PLANTILLA ENCARRECS</button><button type="button" data-close>🚪 SORTIR</button></div>
@@ -141,9 +143,12 @@ head('Caja', 'caja.php', true);
   </div>
   <div id="encV6" style="display:none;padding:10px 20px">
     <h2 style="color:#1d2fd0">GENERAR ENCARRECS DE LA PLANTILLA</h2>
-    <p>Marca els dies. Cada dia de la setmana és el <b>pròxim</b> (avui inclòs). Els festius es generen a la data que posis, amb la seva plantilla i els clients d'aquell dia de la setmana marcats «Festiu».</p>
-    <div id="gnDies" class="gndies"></div>
-    <p id="gnFesP" style="font-size:18px">Data del festiu <input type="date" id="gnFes" style="font-size:18px"> <b id="gnFesD"></b></p>
+    <p style="font-size:17px;margin:4px 0">Quin dia vols fer els encàrrecs?</p>
+    <div class="gnf"><button type="button" class="sec" id="gnAnt">◀</button><input type="date" id="gnFes"><button type="button" class="sec" id="gnSeg">▶</button>
+      <b id="gnFesD"></b><button type="button" class="sec" id="gnAvui">AVUI</button><button type="button" class="sec" id="gnDema">DEMÀ</button></div>
+    <p style="margin:10px 0 4px"><b style="color:#1d2fd0">Copiar de la plantilla:</b></p>
+    <div id="gnPl" class="pfcop"><button type="button" data-pl="0" class="on" id="gnPlDia">DEL DIA</button><button type="button" data-pl="8">FESTIU 1</button><button type="button" data-pl="9">FESTIU 2</button></div>
+    <p id="gnPrevi" class="gnprevi"></p>
     <label class="chk" style="font-size:17px"><input type="checkbox" id="gnRep"> Crear-lo també als clients que ja tenen encàrrec aquell dia</label>
     <p><button type="button" id="gnOk" style="font-size:18px">⚙ GENERAR</button> <button type="button" class="sec" id="gnNo">Tornar</button></p>
     <div id="gnRes" style="font-size:16px"></div>
@@ -186,6 +191,9 @@ head('Caja', 'caja.php', true);
 #mEnc .pldia table{font-size:13px}#mEnc .pldia td{padding:2px 4px}#mEnc .pldia tr.ext td{color:#d00}
 #mEnc .plvac{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;background:#fde3a7;border:1px solid #c9a;padding:6px 10px;font-weight:700;color:#1d2fd0}
 #mEnc #pfLin input{font-size:16px;width:100%;min-width:0}#mEnc #pfLin td{white-space:nowrap}
+#mEnc .gnf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#mEnc .gnf input{font-size:22px;padding:6px}#mEnc .gnf button{font-size:20px;padding:8px 14px}
+#mEnc #gnFesD{font-size:22px;color:#1d2fd0;min-width:130px}
+#mEnc .gnprevi{font-size:18px;background:#fff;border:1px solid #999;padding:8px 10px;margin:10px 0}
 #mEnc .gndies{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 #mEnc .gndies label{font:700 17px system-ui,sans-serif;color:#1d2fd0;background:#fff;border:1px solid #999;padding:10px 14px;display:flex;gap:8px;align-items:center}
 #mEnc .gndies small{color:#555;font-weight:400}
@@ -414,7 +422,7 @@ async function pintaEncLista(doc) {
   encL = j.l.filter(e => !q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q);
   encL.sort((a, b) => num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || '')));
   if (doc) encSel = +doc; else if (!encE()) encSel = encL.length ? +encL[0].doc : null;
-  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${e.tic === 'SI' ? ' serv' : ''}"><td>${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">No hi ha encàrrecs aquest dia.</td></tr>';
+  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${e.tic === 'SI' ? ' serv' : (+e.pl ? ' plan' : '')}"><td>${+e.pl ? '📅 ' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">No hi ha encàrrecs aquest dia.</td></tr>';
   pintaEncDet();
 }
 async function pintaEncDet() {
@@ -655,24 +663,35 @@ $('pfOk').onclick = async () => {
 };
 
 // ---------- GENERAR ENCARRECS (com TpvEnc.GeneraEnc): de la plantilla als encàrrecs del dia ----------
+// Es demana el dia (per defecte demà); es copia la plantilla del seu dia de la setmana, o FESTIU 1 / 2 si és festa
+let gnPla = 0;
+const gnDiaSem = () => { const d = new Date($('gnFes').value + 'T12:00').getDay(); return d === 0 ? 7 : d; };   // 1 = dilluns ... 7 = diumenge
+async function gnPinta() {
+  if (!$('gnFes').value) return;
+  $('gnFesD').textContent = DIES[new Date($('gnFes').value + 'T12:00').getDay()].toUpperCase();
+  $('gnPlDia').textContent = 'DEL ' + PDIES[gnDiaSem()];
+  document.querySelectorAll('#gnPl [data-pl]').forEach(b => b.classList.toggle('on', +b.dataset.pl === gnPla));
+  const f = $('gnFes').value, j = await api('plan_previ', '&f=' + f + '&pla=' + gnPla); if (!j || $('gnFes').value !== f) return;
+  $('gnPrevi').innerHTML = `Plantilla <b>${PDIES[j.dia]}</b>${j.dia > 7 ? ' (i els clients del ' + PDIES[j.sem] + ' marcats Festiu)' : ''}: <b>${j.clients}</b> client${j.clients === 1 ? '' : 's'}.`
+    + (j.ja ? ` <span style="color:#b45f00">${j.ja} ja tenen encàrrec el ${fDMY(f)}.</span>` : '') + (j.clients ? '' : ' <span style="color:#d00">No hi ha res a generar.</span>');
+}
+const gnMou = n => { const d = new Date($('gnFes').value + 'T12:00'); d.setDate(d.getDate() + n); if (isoD(d) < isoD(new Date())) return; $('gnFes').value = isoD(d); gnPinta(); };
 $('encGen').onclick = () => {
-  $('gnDies').innerHTML = PDIES.map((n, i) => {
-    if (!i) return '';
-    if (i > 7) return `<label><input type="checkbox" data-g="${i}"> ${n} <small>(amb data)</small></label>`;
-    const d = new Date(); d.setDate(d.getDate() + (i - (d.getDay() || 7) + 7) % 7);
-    return `<label><input type="checkbox" data-g="${i}"> ${n} <small>${d.toLocaleDateString('es-ES')}</small></label>`;
-  }).join('');
-  $('gnFes').value = ''; $('gnFesD').textContent = ''; $('gnRep').checked = false; $('gnRes').innerHTML = ''; encV(6);
+  const d = new Date(); d.setDate(d.getDate() + 1); $('gnFes').value = isoD(d); $('gnFes').min = isoD(new Date());
+  gnPla = 0; $('gnRep').checked = false; $('gnRes').innerHTML = ''; encV(6); gnPinta();
 };
-$('gnFes').onchange = () => { $('gnFesD').textContent = $('gnFes').value ? DIES[new Date($('gnFes').value + 'T12:00').getDay()] : ''; };
+$('gnFes').onchange = gnPinta;
+$('gnAnt').onclick = () => gnMou(-1); $('gnSeg').onclick = () => gnMou(1);
+$('gnAvui').onclick = () => { $('gnFes').value = isoD(new Date()); gnPinta(); };
+$('gnDema').onclick = () => { const d = new Date(); d.setDate(d.getDate() + 1); $('gnFes').value = isoD(d); gnPinta(); };
+$('gnPl').onclick = e => { const b = e.target.closest('[data-pl]'); if (b) { gnPla = +b.dataset.pl; gnPinta(); } };
 $('gnNo').onclick = () => { encV(1); pintaEncLista(); };
 $('gnOk').onclick = async () => {
-  const dias = [...document.querySelectorAll('#gnDies [data-g]:checked')].map(c => +c.dataset.g);
-  if (!dias.length) { $('encErr').textContent = 'Marca almenys un dia.'; return; }
-  if (dias.some(d => d > 7) && !$('gnFes').value) { $('encErr').textContent = 'Posa la data del festiu.'; return; }
-  if (!confirm('Generar els encàrrecs de: ' + dias.map(d => PDIES[d]).join(', ') + '?')) return;
+  const f = $('gnFes').value; if (!f) { $('encErr').textContent = 'Tria el dia.'; return; }
+  const pl = gnPla ? PDIES[gnPla] : PDIES[gnDiaSem()];
+  if (!confirm('Generar els encàrrecs del ' + $('gnFesD').textContent + ' ' + fDMY(f) + ' amb la plantilla ' + pl + '?')) return;
   $('gnOk').disabled = true;
-  const j = await apiPost('plan_generar', {dias, fecha: $('gnFes').value || null, repetir: $('gnRep').checked, cajero: cajero.c});
+  const j = await apiPost('plan_generar', {fecha: f, pla: gnPla, repetir: $('gnRep').checked, cajero: cajero.c});
   $('gnOk').disabled = false;
   if (j.error) { $('encErr').textContent = j.error; return; }
   $('encErr').textContent = '';
@@ -680,6 +699,7 @@ $('gnOk').onclick = async () => {
   $('gnRes').innerHTML = j.r.map(r => `<p><b>${PDIES[r.dia]} ${fDMY(r.f)}</b>: ${r.fets} encàrrec${r.fets === 1 ? '' : 's'} fet${r.fets === 1 ? '' : 's'}`
     + ll('Ja en tenien aquell dia (no s\'han repetit)', r.ja, '#b45f00') + ll('De vacances', r.vacances, '#555') + ll('De baixa', r.baixa, '#555')
     + ` <button type="button" class="sec" data-gf="${r.f}">Veure'ls ▸</button></p>`).join('');
+  gnPinta();
 };
 $('gnRes').onclick = e => { const b = e.target.closest('[data-gf]'); if (!b) return; encF = b.dataset.gf; encSel = null; encTots = true; encV(1); pintaEncLista(); };
 setTimeout(async () => { try { const l = await (await fetch('api.php?a=enc_lista')).json(); const hoy = new Date().toISOString().slice(0, 10); const n = l.filter(e => e.f <= hoy).length; $('encN').textContent = n ? ' ' + n : ''; } catch (e) {} }, 1200);

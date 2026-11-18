@@ -365,7 +365,8 @@ if ($a === 'enc_dia') {
     if ($doc) { $r = q1('SELECT tpv_fec FROM t71enc WHERE tpv_doc = ?', [$doc]); if (!$r) json_out(['error' => "No existeix l'encàrrec nº $doc."]); $f = (string)$r['tpv_fec']; }
     else $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
     $w = empty($_GET['pend']) ? '' : " AND (e.tpv_tic IS NULL OR e.tpv_tic = '')";
-    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
+    // pl = 1: encàrrec generat de la plantilla (tpv_dia 'SI', com el tpvwin) → surt d'un altre color
+    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
 }
 if ($a === 'enc_lin') json_out(q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [(int)($_GET['doc'] ?? 0)]));
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas
@@ -599,7 +600,7 @@ if ($a === 'plan_vac' && $_SERVER['REQUEST_METHOD'] === 'POST') {            // 
 }
 /** La data que es genera per a cada casella: el pròxim dia de la setmana (avui inclòs) o la data del festiu. */
 function plan_data(int $dia, ?string $fes): ?string {
-    if ($dia > 7) return $fes;
+    if ($fes) return $fes;                                                    // dia triat (o festiu)
     $hoy = (int)date('N');
     return date('Y-m-d', strtotime('+' . (($dia - $hoy + 7) % 7) . ' days'));
 }
@@ -644,14 +645,23 @@ function plan_genera(int $dia, string $fecha, bool $nomesFes, bool $repetir, arr
         ex("UPDATE t70encl SET tpv_fec1 = NULL, tpv_fec2 = NULL, tpv_ex = NULL, tpv_can1 = NULL WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? AND tpv_dia = ? AND tpv_fec2 IS NOT NULL AND tpv_fec2 < ?", [$cli, $tra, $dia, $fecha]);
     }
 }
+if ($a === 'plan_previ') {                                                    // abans de generar: quants clients té la plantilla d'aquell dia i quants ja tenen encàrrec
+    $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
+    $pla = (int)($_GET['pla'] ?? 0); $sem = (int)date('N', strtotime($f)); $dia = $pla === 8 || $pla === 9 ? $pla : $sem;
+    $w = $dia > 7 ? '(tpv_dia = ? OR (tpv_dia = ? AND tpv_fes = 1))' : 'tpv_dia = ?'; $p = $dia > 7 ? [$dia, $sem] : [$dia];
+    $cl = q("SELECT DISTINCT tpv_cli c, COALESCE(tpv_tra, '') tra FROM t70encl WHERE $w", $p);
+    $ja = 0; foreach ($cl as $c) if (q1("SELECT 1 x FROM t71enc WHERE tpv_fec = ? AND tpv_cli = ? AND COALESCE(tpv_tra, '') = ?", [$f, (int)$c['c'], $c['tra']])) $ja++;
+    json_out(['f' => $f, 'dia' => $dia, 'sem' => $sem, 'clients' => count($cl), 'ja' => $ja]);
+}
 if ($a === 'plan_generar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
-    $dias = array_values(array_unique(array_filter(array_map('intval', (array)($in['dias'] ?? [])), fn($d) => $d >= 1 && $d <= 9)));
-    if (!$dias) json_out(['error' => 'Marca almenys un dia.'], 400);
+    // Es demana el dia: la plantilla és la del seu dia de la setmana; o FESTIU 1/2 (pla = 8/9) per a un dia de festa
     $fes = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['fecha'] ?? '')) ? (string)$in['fecha'] : null;
-    if (array_filter($dias, fn($d) => $d > 7) && !$fes) json_out(['error' => 'Per generar un festiu indica la data.'], 400);
-    if ($fes && $fes < date('Y-m-d')) json_out(['error' => 'La data del festiu ja ha passat.'], 400);
+    $pla = (int)($in['pla'] ?? 0);
+    if ($fes) { if ($fes < date('Y-m-d')) json_out(['error' => 'Aquest dia ja ha passat.'], 400); $dias = [$pla === 8 || $pla === 9 ? $pla : (int)date('N', strtotime($fes))]; }
+    else $dias = array_values(array_unique(array_filter(array_map('intval', (array)($in['dias'] ?? [])), fn($d) => $d >= 1 && $d <= 7)));   // (forma antiga: pròxims dies de la setmana)
+    if (!$dias) json_out(['error' => 'Tria el dia.'], 400);
     $repetir = !empty($in['repetir']);
     $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Tria qui atén (caixer/a).'], 400);
     $pdo = db(); $pdo->beginTransaction();
