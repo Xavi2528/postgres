@@ -103,8 +103,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $tid = (int)$_POST['tienda'];
             if (!qc1('SELECT 1 x FROM tiendas WHERE id = ? AND empresa_id = ?', [$tid, $eid])) throw new RuntimeException('Tienda no encontrada.');
             if ($a === 'tienda_su_base') { central_tienda_a_su_base($tid); central_log('tienda_su_base', '', $eid, null, $tid); volver('emp=' . $eid, 'La tienda vuelve a trabajar en su base propia. Sus usuarios tienen que volver a entrar.'); }
-            [$nt, $nf, $any] = central_pasar_tienda($tid); central_log('tienda_a_empresa', "$nt tablas, $nf filas, año $any", $eid, null, $tid);
-            volver('emp=' . $eid, "Tienda pasada a la base de la empresa: $nf filas de $nt tablas (año de trabajo $any). Sus usuarios tienen que volver a entrar.");
+            [$nt, $nf, $any, $cons] = central_pasar_tienda($tid); central_log('tienda_a_empresa', "$nt tablas, $nf filas, año $any, conservades " . count($cons), $eid, null, $tid);
+            volver('emp=' . $eid, "Tienda pasada a la base de la empresa: $nf filas de $nt tablas (año de trabajo $any)." . ($cons ? ' Se han conservado las ventas que ya había en la base de la empresa (' . array_sum($cons) . ' filas de ' . implode(', ', array_keys($cons)) . ').' : '') . ' Sus usuarios tienen que volver a entrar.');
         }
         if ($a === 'importar') {
             $tid = (int)$_POST['tienda'];
@@ -194,7 +194,7 @@ if (!$hay): ?>
     . '<td>' . (!empty($t['en_empresa']) ? 'Base de la empresa' : 'Su base (' . h($t['db_nombre']) . ')') . ' '
     . (!empty($t['en_empresa'])
         ? '<form method="post" style="display:inline" onsubmit="return confirm(\'La tienda volverá a trabajar en su base propia, que está como cuando se pasó. Lo que haya hecho en la base de la empresa no se copia. ¿Seguir?\')">' . $hid . '<input type="hidden" name="a" value="tienda_su_base"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec">Volver a su base</button></form>'
-        : ($bd !== '' ? '<form method="post" style="display:inline" onsubmit="return confirm(\'Se copian todos los datos de la tienda a la base de la empresa (su base propia no se toca) y a partir de ahora entrará por la base de la empresa. Hazlo con la tienda cerrada. ¿Seguir?\')">' . $hid . '<input type="hidden" name="a" value="pasar_tienda"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec">Pasar a la base de la empresa</button></form>' : ''))
+        : ($bd !== '' ? '<form method="post" style="display:inline" onsubmit="return confirm(\'Se copia la configuración de la tienda a la base de la empresa (su base propia no se toca) y a partir de ahora entrará por la base de la empresa. Las ventas que ya haya en la base de la empresa (p. ej. las de FACWIN) se conservan y la numeración sigue detrás. Hazlo con la tienda cerrada. ¿Seguir?\')">' . $hid . '<input type="hidden" name="a" value="pasar_tienda"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec">Pasar a la base de la empresa</button></form>' : ''))
     . '</td><td>' . ((int)$t['activa'] ? 'Activa' : 'Desactivada') . '</td><td>'
     . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="importar"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec" title="Crea un usuario por cada trabajador de la tienda (T13TRA), con su misma clave">Pasar trabajadores</button></form> '
     . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="tienda_activa"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><input type="hidden" name="activa" value="' . ((int)$t['activa'] ? 0 : 1) . '"><button class="sec">' . ((int)$t['activa'] ? 'Desactivar' : 'Activar') . '</button></form></td></tr>'; ?>

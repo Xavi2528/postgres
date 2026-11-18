@@ -316,6 +316,8 @@ function central_preparar_empresa(int $eid, string $datos, string $vistas): int 
  *  en las de cada año, su año de trabajo T52ACC.EM_ANY) y la marca para que a partir de ahora entre por la base de
  *  la empresa. Se puede repetir: antes de copiar borra lo que esa tienda (y año) ya tuviera en la base de la empresa.
  *  La base propia de la tienda no se toca. Devuelve [tablas, filas, año]. */
+/** Taules de tienda que són dades (no configuració) encara que no siguin de cada any: en passar la tienda no s'esborren. */
+const DADES_TIENDA = ['t44cre', 't44tras', 't80alm', 't61apc3', 't70encl', 't34mes', 't90menc', 't90trasl'];
 function central_pasar_tienda(int $tid): array {
     $t = qc1('SELECT t.*, e.base_datos, e.base_tpv FROM tiendas t JOIN empresas e ON e.id = t.empresa_id WHERE t.id = ?', [$tid]);
     if (!$t) throw new RuntimeException('Tienda no encontrada.');
@@ -328,7 +330,7 @@ function central_pasar_tienda(int $tid): array {
     if (!$de) throw new RuntimeException("La base «{$src}» de la tienda no existe o no tiene tablas.");
     $any = 0; try { $any = (int)$pdo->query("SELECT em_any FROM `$src`.`t52acc` LIMIT 1")->fetchColumn(); } catch (Throwable $e) {}
     if ($any < 2000 || $any > 2100) $any = (int)date('Y');
-    $deAny = central_tablas_de_any(); $tablas = 0; $filas = 0;
+    $deAny = central_tablas_de_any(); $tablas = 0; $filas = 0; $conservades = [];
     $pdo->beginTransaction();
     try {
         foreach ($de as $tab => $cols) {
@@ -337,14 +339,26 @@ function central_pasar_tienda(int $tid): array {
             if (!$comun) continue;
             $anual = in_array($tab, $deAny, true) && in_array('any', $a[$tab], true);
             $lista = implode(', ', array_map(fn($c) => "`$c`", $comun));
-            $pdo->exec("DELETE FROM `$dst`.`$tab` WHERE `tienda` = $cod" . ($anual ? " AND `any` = $any" : ''));
+            $on = "`tienda` = $cod" . ($anual ? " AND `any` = $any" : '');
+            // Conservar el que ja hi ha a la base de l'empresa (p. ej. les vendes que venen de FACWIN):
+            //  - si la base pròpia de la tienda no en té res, no s'esborra res;
+            //  - les taules de vendes/moviments (les de cada any i DADES_TIENDA) no s'esborren: només s'hi afegeix el que falti.
+            //  La numeració (Z, tiquets, encàrrecs...) es calcula amb el darrer que hi ha + 1, així que continua darrere de FACWIN.
+            $nSrc = (int)$pdo->query("SELECT COUNT(*) FROM `$src`.`$tab`")->fetchColumn();
+            $nDst = (int)$pdo->query("SELECT COUNT(*) FROM `$dst`.`$tab` WHERE $on")->fetchColumn();
+            if ($nSrc === 0) { if ($nDst) $conservades[$tab] = $nDst; continue; }
+            if (($anual || in_array($tab, DADES_TIENDA, true)) && $nDst > 0) {
+                $filas += $pdo->exec("INSERT IGNORE INTO `$dst`.`$tab` (`tienda`, " . ($anual ? '`any`, ' : '') . "$lista) SELECT $cod, " . ($anual ? "$any, " : '') . "$lista FROM `$src`.`$tab`");
+                $conservades[$tab] = $nDst; $tablas++; continue;
+            }
+            $pdo->exec("DELETE FROM `$dst`.`$tab` WHERE $on");
             $filas += $pdo->exec("INSERT INTO `$dst`.`$tab` (`tienda`, " . ($anual ? '`any`, ' : '') . "$lista) SELECT $cod, " . ($anual ? "$any, " : '') . "$lista FROM `$src`.`$tab`");
             $tablas++;
         }
         $pdo->commit();
     } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
     exc('UPDATE tiendas SET en_empresa = 1 WHERE id = ?', [$tid]);
-    return [$tablas, $filas, $any];
+    return [$tablas, $filas, $any, $conservades];
 }
 /** La tienda vuelve a entrar por su base propia (que no se tocó al pasarla). Lo que hizo en la base de la empresa no se copia de vuelta. */
 function central_tienda_a_su_base(int $tid): void { exc('UPDATE tiendas SET en_empresa = 0 WHERE id = ?', [$tid]); }
