@@ -62,7 +62,7 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/icon-192.png">
 <script>if (window.top === window) location.replace(<?= json_encode($base . 'tpv.html?p=' . rawurlencode('entrar.php?e=' . $slug)) ?>);
 // Pantalla completa al primer toque, como el resto del TPV (el navegador exige un toque para permitirla)
-document.addEventListener('pointerdown', () => { const t = window.top.document; if (!t.fullscreenElement && t.documentElement.requestFullscreen) t.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {}); });</script>
+<?= PANTALLA_COMPLETA_JS ?></script>
 </head><body class="login">
 <?php if (!$emp): ?>
 <form method="get" action="entrar.php" class="card"><h1>tpvweb</h1>

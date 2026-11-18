@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.63 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.64 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -187,12 +187,23 @@ if (isset($_GET['setyear']) && !empty($_SESSION['ok'])) {
     header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?')); exit;
 }
 
+/** Pantalla completa al tocar (el navegador exige un toque). Sin parpadeo con pantalla táctil: al tocar una casilla de escribir
+ *  sale el teclado y el navegador puede salir de la pantalla completa; si se volviera a pedir a cada toque, la pantalla se haría
+ *  grande y pequeña sin parar. Por eso no se pide al tocar casillas, ni durante 8 s después de que el navegador la quite. */
+const PANTALLA_COMPLETA_JS = '(function () { let t; try { t = window.top.document; } catch (e) { return; }'
+    . ' try { if (!window.top.__fsHook) { window.top.__fsHook = 1; t.addEventListener("fullscreenchange", () => { if (!t.fullscreenElement) window.top.__fsOff = Date.now(); }); } } catch (e) {}'
+    . ' document.addEventListener("pointerdown", e => { if (t.fullscreenElement || !t.documentElement.requestFullscreen) return;'
+    . ' if (e.target.closest && e.target.closest("input,textarea,select,[contenteditable]")) return;'
+    . ' if (Date.now() - (window.top.__fsOff || 0) < 8000) return;'
+    . ' const w = window.top; if (w.innerWidth >= screen.width - 2 && w.innerHeight >= screen.height - 2) return;'   // ja ocupa tota la pantalla (mode quiosc o F11): no cal, i així no surt el rètol del navegador
+
+    . ' t.documentElement.requestFullscreen({navigationUI: "hide"}).catch(() => {}); }); })();';
 /** Lo necesario para instalar el TPV como aplicación (pantalla completa, sin barras del navegador). */
 const APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">'
     // Las páginas se abren dentro del marco tpv.html: así la pantalla completa (sin F11) no se pierde al cambiar de página.
-    // Si se abren sueltas, se recargan dentro del marco. La pantalla completa se pide al primer toque (el navegador exige un toque).
+    // Si se abren sueltas, se recargan dentro del marco.
     . '<script>if (window.top === window) location.replace("tpv.html?p=" + encodeURIComponent(location.pathname.split("/").pop() + location.search));'
-    . 'document.addEventListener("pointerdown", () => { const t = window.top.document; if (!t.fullscreenElement && t.documentElement.requestFullscreen) t.documentElement.requestFullscreen({navigationUI: "hide"}).catch(() => {}); });</script>';
+    . PANTALLA_COMPLETA_JS . '</script>';
 
 function head(string $title, string $active = '', bool $wide = false, bool $sinMenu = false): void {
     $sinNav = ($active === 'caja.php') || $sinMenu;   // pantallas como las del tpvwin, con sus propios botones de salir; la caja no lleva barra
