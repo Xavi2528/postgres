@@ -142,9 +142,11 @@ head('Caja', 'caja.php', true);
       <div class="encc pfcopc"><b style="color:#1d2fd0;font-size:17px">REPETIR TAMBÉ ALS ALTRES DIES?</b>
         <div class="pfrap"><button type="button" data-cr="tots">TOTS ELS DIES</button><button type="button" data-cr="lab">DILLUNS A DIVENDRES</button><button type="button" data-cr="cap">CAP</button></div>
         <div id="pfCop" class="pfcop"></div></div></div>
-    <div class="enctab" style="margin-top:8px"><table class="encl"><thead><tr><th>ARTICLE</th><th class="n">QUANT.</th><th class="n">P.V.P</th><th class="n">TOTAL</th><th class="acom">EXTRA quant.</th><th class="acom">des del</th><th class="acom">fins al</th></tr></thead><tbody id="pfLin"></tbody></table></div>
-    <p style="margin:6px 0"><small>EXTRA: entre les dues dates es posa aquesta quantitat en lloc de la normal (quan ha passat, s'esborra sola). Per canviar els articles, torna al tiquet.</small></p>
-    <div class="encc" style="flex-direction:row;justify-content:center"><button type="button" id="pfOk" style="font-size:18px">✔ DESAR PLANTILLA</button><button type="button" class="sec" id="pfTiq">◂ TORNAR AL TIQUET</button><button type="button" class="bad" id="pfNo">✖ SORTIR SENSE DESAR</button></div>
+    <p style="margin:6px 0"><button type="button" class="sec" id="pfExtB" style="font-size:13px">EXTRES ▸</button> <small id="pfExtN"></small></p>
+    <div id="pfExt" style="display:none">   <!-- les línies només per posar extres (una altra quantitat entre dues dates); amagades de primer -->
+    <div class="enctab"><table class="encl"><thead><tr><th>ARTICLE</th><th class="n">QUANT.</th><th class="acom">EXTRA quant.</th><th class="acom">des del</th><th class="acom">fins al</th></tr></thead><tbody id="pfLin"></tbody></table></div>
+    <p style="margin:6px 0"><small>EXTRA: entre les dues dates es posa aquesta quantitat en lloc de la normal (quan ha passat, s'esborra sola).</small></p></div>
+    <div class="encc" style="flex-direction:row;justify-content:center;margin-top:auto"><button type="button" id="pfOk" style="font-size:18px">✔ DESAR PLANTILLA</button><button type="button" class="bad" id="pfNo">✖ SORTIR SENSE DESAR</button></div>
   </div>
   <div id="encV6" style="display:none;padding:10px 20px">
     <h2 style="color:#1d2fd0">GENERAR ENCARRECS DE LA PLANTILLA</h2>
@@ -644,9 +646,11 @@ function abrePlanForm() {
   $('pfTit').textContent = r.n + ' · ' + PDIES[r.dia]; $('pfTot').textContent = es(total()) + ' €';
   $('pfHor').value = /^\d{1,2}:\d\d$/.test(r.hor || '') ? r.hor.padStart(5, '0') : ''; $('pfFes').checked = r.fes;
   $('pfCop').innerHTML = PDIES.map((n, i) => i && i !== r.dia ? `<button type="button" data-cp="${i}">${n}</button>` : '').join('');
-  $('pfLin').innerHTML = lines.length ? lines.map((l, i) => `<tr data-i="${i}"><td>${esc(l.d)}</td><td class="n">${nq(l.can)}</td><td class="n">${es(l.pre)}${l.man ? ' <small>lliure</small>' : ''}</td><td class="n">${es(l.can * l.pre)}</td>`
-      + `<td><input data-x="c" inputmode="decimal" style="width:80px" value="${l.x && l.x.c != null ? l.x.c : ''}"></td><td><input type="date" data-x="f1" value="${l.x && l.x.f1 ? l.x.f1 : ''}"></td><td><input type="date" data-x="f2" value="${l.x && l.x.f2 ? l.x.f2 : ''}"></td></tr>`).join('')
-    : '<tr><td colspan="7"><b style="color:#d00">El tiquet és buit: en desar s\'esborrarà la plantilla d\'aquest dia.</b></td></tr>';
+  $('pfLin').innerHTML = lines.map((l, i) => `<tr data-i="${i}"><td>${esc(l.d)}</td><td class="n">${nq(l.can)}</td>`
+      + `<td><input data-x="c" inputmode="decimal" style="width:80px" value="${l.x && l.x.c != null ? l.x.c : ''}"></td><td><input type="date" data-x="f1" value="${l.x && l.x.f1 ? l.x.f1 : ''}"></td><td><input type="date" data-x="f2" value="${l.x && l.x.f2 ? l.x.f2 : ''}"></td></tr>`).join('');
+  const nx = lines.filter(l => l.x).length;
+  $('pfExt').style.display = 'none'; $('pfExtB').textContent = 'EXTRES ▸'; $('pfExtB').style.display = lines.length ? '' : 'none';
+  $('pfExtN').innerHTML = !lines.length ? '<b style="color:#d00">El tiquet és buit: en desar s\'esborrarà la plantilla d\'aquest dia.</b>' : nx ? nx + ' línia' + (nx === 1 ? '' : 'es') + ' amb extra' : '';
   encV(5); open('mEnc');
 }
 // Repetir als altres dies: cada dia s'encén o s'apaga en tocar-lo; TOTS (dilluns a diumenge), DILLUNS A DIVENDRES, CAP
@@ -656,7 +660,7 @@ document.querySelector('#mEnc .pfrap').onclick = e => {
   document.querySelectorAll('#pfCop [data-cp]').forEach(x => { const d = +x.dataset.cp; x.classList.toggle('on', m === 'tots' ? d <= 7 : m === 'lab' ? d <= 5 : false); });
 };
 function planSurt(r) { planRef = null; lines = []; sel = -1; buf = ''; setCli(null); pintaTicket(); pintaTarifa(); abrePlan(r.c, r.tra); }
-$('pfTiq').onclick = () => { pfLlegeix(); shut('mEnc'); };
+$('pfExtB').onclick = () => { const v = $('pfExt').style.display === 'none'; $('pfExt').style.display = v ? '' : 'none'; $('pfExtB').textContent = v ? 'EXTRES ▾' : 'EXTRES ▸'; };
 $('pfNo').onclick = () => { if (confirm('Sortir sense desar els canvis de la plantilla?')) planSurt(planRef); };
 $('pfOk').onclick = async () => {
   const r = planRef; if (!r) return; pfLlegeix();
