@@ -429,7 +429,9 @@ $('encOk').onclick = async () => {
   const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
   if (j.error) { $('encErr').textContent = j.error; return; }
   const imp = [$('encImpC').checked, $('encImpO').checked];
-  lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; encNou = null; setCli(null); pintaTicket(); pintaTarifa(); shut('mEnc');
+  encF = $('encFec').value || encF; encSel = +j.doc; $('encQ').value = '';
+  lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; encNou = null; setCli(null); pintaTicket(); pintaTarifa();
+  encV(1); pintaEncLista();                                    // com el tpvwin: torna a la pantalla d'encàrrecs per fer-ne un altre o llistar
   toast('Encàrrec nº ' + j.doc + (r ? ' modificat' : ' guardat') + (j.acuenta > 0 ? ' · a compte ' + es(j.acuenta) + ' €' : ''));
   if (imp[0]) encImprimir([j.doc]); if (imp[1]) encImprimir([j.doc], 'OBRADOR');
 };
