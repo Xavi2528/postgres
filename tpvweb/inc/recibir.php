@@ -11,7 +11,7 @@ require_once __DIR__ . '/paradox.php';
 const REBRE_GRUPOS = [
     1 => ['ARTICLES/GRUPS/TARIFA', ['T11', 'T14', 'T31', 'T32']], 2 => ['CONFIGURACIO PANTALLA', ['T15', 'T33']], 3 => ['TREBALLADORS', ['T13']],
     4 => ['CLIENTS', ['T12']], 5 => ['TEXTES', ['T43']], 6 => ['TAULA', ['T34']], 7 => ['TIPUS MOVIMENTS', ['T41']],
-    8 => ['CONFIGURACIO TIQUET', ['T51', 'T49']], 14 => ['PREVISIO FORN', ['T72']], 17 => ['MISSATGES', ['T90']], 18 => ['APPCC', ['T61']],
+    8 => ['CONFIGURACIO TIQUET', ['T51', 'T49', 'T52']], 14 => ['PREVISIO FORN', ['T72']], 17 => ['MISSATGES', ['T90']], 18 => ['APPCC', ['T61']],
 ];
 /** Tablas que el tpvwin deja en la carpeta común (TPVWIN) y no en la del año. */
 const REBRE_COMUNES = ['T51', 'T52', 'T61', 'T90', 'T44'];
@@ -82,6 +82,7 @@ function px_leer(string $b): array {
 
 /** Nº de casilla del grupo de una tabla del paquete (null = no se aplica). */
 function rebre_grupo(string $fichero): ?int {
+    if (rebre_es_texto($fichero)) return 17;                                   // .RTF/.TXT: van con MISSATGES, como en el tpvwin
     $p = strtoupper(substr($fichero, 0, 3));
     foreach (REBRE_GRUPOS as $n => [, $pref]) if (in_array($p, $pref, true)) return $n;
     return null;
@@ -104,14 +105,81 @@ function rebre_destino(string $fichero): ?array {
 
 /** Lo que trae un paquete: [fichero => ['grupo' => n|null, 'filas' => n, 'destino' => tabla|null]]. */
 function rebre_contenido(string $ruta): array {
-    $out = [];
+    $out = []; $textos = [];
     foreach (mmm_extraer((string)file_get_contents($ruta)) as $nom => $datos) {
+        if (rebre_es_texto($nom)) { $textos[strtoupper($nom)] = true; continue; }
         if (!preg_match('/\.db$/i', $nom)) continue;                          // .PX, .MB, imágenes...: no hacen falta en la base
         $g = rebre_grupo($nom); $d = $g !== null ? rebre_destino($nom) : null;
-        $out[$nom] = ['grupo' => $g, 'filas' => (int)unpack('V', $datos, 6)[1], 'destino' => $d[0] ?? null];
+        $out[$nom] = ['grupo' => $g, 'filas' => (int)unpack('V', $datos, 6)[1], 'destino' => $d[0] ?? 'nueva'];
     }
     ksort($out);
+    if ($textos) $out['Comentaris (.RTF/.TXT)'] = ['grupo' => 17, 'filas' => count($textos), 'destino' => tcom('tpv_textos')];
     return $out;
+}
+
+/** Comentario de artículo, mensaje o texto APPCC que el tpvwin guardaba en \TPVWIN\MENSAJE (el campo art_tex / g_tex lleva el nombre del archivo). */
+function rebre_es_texto(string $fichero): bool { return (bool)preg_match('/\.(rtf|txt)$/i', $fichero); }
+
+/** Texto de un RTF sencillo (el que hace el tpvwin/facwin): quita formatos, \par = salto de línea, \'xx = letra Windows-1252. */
+function rtf_a_texto(string $rtf): string {
+    if (strncmp(ltrim($rtf), '{\rtf', 5) !== 0) return trim(mb_convert_encoding($rtf, 'UTF-8', 'Windows-1252'));   // .TXT
+    $out = ''; $pila = []; $salta = false; $n = strlen($rtf); $uc = 1; $saltarCar = 0;
+    $grupos = ['fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'header', 'footer', 'object', 'listtable', 'listoverridetable', 'rsidtbl', 'generator'];
+    for ($i = 0; $i < $n; $i++) {
+        $c = $rtf[$i];
+        if ($c === '{') { $pila[] = $salta; continue; }
+        if ($c === '}') { $salta = $pila ? array_pop($pila) : false; continue; }
+        if ($c === "\r" || $c === "\n") continue;
+        if ($c !== '\\') { if ($saltarCar > 0) { $saltarCar--; continue; } if (!$salta) $out .= mb_convert_encoding($c, 'UTF-8', 'Windows-1252'); continue; }
+        $s = $rtf[$i + 1] ?? '';
+        if ($s === "'") { $h = substr($rtf, $i + 2, 2); $i += 3; if ($saltarCar > 0) { $saltarCar--; continue; } if (!$salta) $out .= mb_convert_encoding(chr((int)hexdec($h)), 'UTF-8', 'Windows-1252'); continue; }
+        if ($s === '\\' || $s === '{' || $s === '}') { $i++; if (!$salta) $out .= $s; continue; }
+        if ($s === '*') { $salta = true; $i++; continue; }
+        if (!preg_match('/\G\\\\([a-z]+)(-?\d+)? ?/i', $rtf, $m, 0, $i)) { $i++; continue; }
+        $i += strlen($m[0]) - 1; $w = strtolower($m[1]);
+        if (in_array($w, $grupos, true)) $salta = true;
+        elseif ($salta) continue;
+        elseif ($w === 'par' || $w === 'line') $out .= "\n";
+        elseif ($w === 'tab') $out .= "\t";
+        elseif ($w === 'uc') $uc = (int)($m[2] ?? 1);
+        elseif ($w === 'u') { $u = (int)$m[2]; if ($u < 0) $u += 65536; $out .= mb_chr($u, 'UTF-8'); $saltarCar = $uc; }
+    }
+    return trim(implode("\n", array_map('rtrim', explode("\n", $out))));
+}
+
+/** Guarda los .RTF/.TXT del paquete en tpv_textos (nombre en mayúsculas => texto). */
+function rebre_textos(array $textos): string {
+    $t = tcom('tpv_textos');
+    ex("CREATE TABLE IF NOT EXISTS $t (nom VARCHAR(100) NOT NULL PRIMARY KEY, tex MEDIUMTEXT, rtf MEDIUMTEXT)");
+    $pdo = db(); $pdo->beginTransaction();
+    try {
+        foreach ($textos as $nom => $rtf) {
+            ex("DELETE FROM $t WHERE nom = ?", [$nom]);
+            ex("INSERT INTO $t (nom, tex, rtf) VALUES (?, ?, ?)", [$nom, rtf_a_texto($rtf), mb_convert_encoding($rtf, 'UTF-8', 'Windows-1252')]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack(); error_log('tpvweb rebre textos: ' . $e->getMessage());
+        return '⚠️ Comentaris (.RTF): no se han podido poner (error de la base).';
+    }
+    return '✔ Comentaris (.RTF/.TXT) → tpv_textos: ' . count($textos) . ' textos.';
+}
+
+/** Crea en la base una tabla que llega en el paquete y la web aún no tenía (p.ej. T52MAIL), con las columnas de la tabla Paradox. */
+function rebre_crear_tabla(string $fichero, string $datos): ?array {
+    $t = strtolower(pathinfo($fichero, PATHINFO_FILENAME));
+    if (!preg_match('/^t\d\d[a-z0-9_]{0,27}$/', $t)) return null;
+    $q = in_array(strtoupper(substr($fichero, 0, 3)), REBRE_COMUNES, true) ? tcom($t) : $t;
+    $tipos = ['A' => fn($sz) => "VARCHAR($sz)", 'S' => fn() => 'INT', 'I' => fn() => 'INT', '+' => fn() => 'INT', 'N' => fn() => 'DOUBLE', '$' => fn() => 'DOUBLE',
+              'D' => fn() => 'DATE', 'T' => fn() => 'TIME', 'L' => fn() => 'TINYINT(1)'];
+    $cols = [];
+    foreach (px_schema($datos)['campos'] as [$nom, $tp, $sz]) {
+        if (!isset($tipos[$tp]) || !preg_match('/^[A-Za-z0-9_]{1,40}$/', $nom)) continue;   // memos, gráficos...: no se traen
+        $cols[] = strtolower($nom) . ' ' . $tipos[$tp]($sz) . ' DEFAULT NULL';
+    }
+    if (!$cols) return null;
+    try { ex("CREATE TABLE IF NOT EXISTS $q (" . implode(', ', $cols) . ')'); } catch (Throwable $e) { error_log('tpvweb rebre crear ' . $t . ': ' . $e->getMessage()); return null; }
+    return rebre_destino($fichero);
 }
 
 /** Pone en la base las tablas de los grupos marcados. Antes guarda una copia de cada tabla en data/rebre/copia/.
@@ -120,8 +188,9 @@ function rebre_aplicar(string $ruta, array $grupos): array {
     $res = []; $copia = rebre_carpeta('copia/' . date('Ymd-His'));
     $todo = mmm_extraer((string)file_get_contents($ruta));
     $total = 0; foreach ($todo as $nom => $datos) if (preg_match('/\.db$/i', $nom) && !empty($grupos[rebre_grupo($nom) ?? 0])) $total += (int)unpack('V', $datos, 6)[1];
-    $hecho = 0;
+    $hecho = 0; $textos = [];
     foreach ($todo as $nom => $datos) {
+        if (rebre_es_texto($nom)) { if (!empty($grupos[17])) $textos[strtoupper(basename(str_replace('\\', '/', $nom)))] = $datos; continue; }
         if (!preg_match('/\.db$/i', $nom)) continue;
         $g = rebre_grupo($nom);
         if ($g === null || empty($grupos[$g])) continue;
@@ -129,8 +198,8 @@ function rebre_aplicar(string $ruta, array $grupos): array {
             $res[] = rebre_albaran($nom, $datos);
             continue;
         }
-        $dest = rebre_destino($nom);
-        if ($dest === null) { $res[] = "⚠️ $nom: no hay tabla " . strtolower(pathinfo($nom, PATHINFO_FILENAME)) . ' en la base, no se ha puesto.'; continue; }
+        $dest = rebre_destino($nom) ?? rebre_crear_tabla($nom, $datos);
+        if ($dest === null) { $res[] = "⚠️ $nom: no hay tabla" . strtolower(pathinfo($nom, PATHINFO_FILENAME)) . ' en la base, no se ha puesto.'; continue; }
         [$tabla, $cols] = $dest;
         $filas = px_leer($datos);
         $lc = array_change_key_case(array_flip($cols), CASE_UPPER);              // CAMPO => posición, para saber qué columnas hay
@@ -157,6 +226,7 @@ function rebre_aplicar(string $ruta, array $grupos): array {
             $res[] = "⚠️ $nom: no se ha podido poner (" . ($e instanceof PDOException ? 'error de la base' : $e->getMessage()) . '). La tabla queda como estaba.';
         }
     }
+    if ($textos) $res[] = rebre_textos($textos);
     progreso('PUESTOS LOS DATOS', $hecho, $total, true);
     return $res;
 }

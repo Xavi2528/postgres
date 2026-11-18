@@ -323,7 +323,11 @@ if ($a === 'art_info') {
         if ($codes) foreach (q('SELECT em_cod c, tit1 t1, tit2 t2, des1 d1, des2 d2 FROM ' . tcom('t52alerg') . ' ORDER BY em_cod') as $r)
             if (in_array((int)$r['c'], $codes, true)) $al[] = ['c' => (int)$r['c'], 't1' => trim((string)$r['t1']), 't2' => trim((string)$r['t2']), 'd1' => trim((string)$r['d1']), 'd2' => trim((string)$r['d2'])];
     } catch (Throwable $e) {}
-    json_out(['d' => $art['art_des'], 'tex' => trim((string)$art['art_tex']), 'ale' => $al]);
+    $tex = trim((string)$art['art_tex']);
+    if (preg_match('/\.(rtf|txt)$/i', $tex)) {                                 // como el tpvwin: art_tex es el nombre del archivo del comentario (llega en Rebre dades)
+        try { $tex = trim((string)(q1('SELECT tex FROM ' . tcom('tpv_textos') . ' WHERE nom = ?', [strtoupper(basename(str_replace('\\', '/', $tex)))])['tex'] ?? '')); } catch (Throwable $e) { $tex = ''; }
+    }
+    json_out(['d' => $art['art_des'], 'tex' => $tex, 'ale' => $al]);
 }
 // ---------- ENCARGOS (T71ENC / T71ENCL) ----------
 if ($a === 'enc_lista') {
