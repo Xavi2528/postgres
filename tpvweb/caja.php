@@ -113,8 +113,15 @@ head('Caja', 'caja.php', true);
   </div>
   <div id="encV4" style="display:none;flex-direction:column;flex:1;min-height:0">
     <h2 class="enctit">PLANTILLA ENCARRECS <b id="plNom" style="color:#000"></b>
-      <span style="margin-left:auto;display:flex;gap:6px"><input id="plQ" placeholder="🔍 client (nom o codi)" style="width:220px" autocomplete="off"><button type="button" class="sec" id="plBus">BUSCAR</button><button type="button" class="sec" id="plTorna">◂ ENCARRECS</button></span></h2>
+      <span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="sec" id="plBus">🔍 CANVIAR CLIENT</button><button type="button" class="sec" id="plTorna">◂ ENCARRECS</button></span></h2>
     <div id="plRes" class="enctxl" style="display:none"></div>
+    <div id="plCli" class="plcli" style="display:none"><div class="plclibox">
+      <h2 style="margin:0;color:#1d2fd0">CLIENT DE LA PLANTILLA</h2>
+      <input id="plCq" placeholder="Nom o telèfon del client" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <div id="plCres" class="plcres"><p class="mut">Escriu el nom o el telèfon (o el codi).</p></div>
+      <div data-teclado></div>
+      <p style="margin:0;text-align:center"><button type="button" class="sec" id="plCx">✖ TANCAR</button></p>
+    </div></div>
     <div class="plmid">
       <div class="pllst"><table class="encl"><thead><tr><th>CLIENT</th><th>DIES</th></tr></thead><tbody id="plClis"></tbody></table></div>
       <div class="plsem" id="plSem"><p style="padding:20px;font-size:18px">Tria un client de la llista o busca'l per posar-li la plantilla.</p></div>
@@ -179,6 +186,15 @@ head('Caja', 'caja.php', true);
 #mEnc .gndies label{font:700 17px system-ui,sans-serif;color:#1d2fd0;background:#fff;border:1px solid #999;padding:10px 14px;display:flex;gap:8px;align-items:center}
 #mEnc .gndies small{color:#555;font-weight:400}
 @media (max-width:820px){#mEnc .plmid{flex-direction:column}#mEnc .pllst{width:auto;max-height:24vh}}
+#mEnc .plcli{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:6;align-items:center;justify-content:center;padding:10px}
+#mEnc .plclibox{background:#fde9b4;border:2px solid #1d2fd0;border-radius:6px;padding:14px;width:min(820px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#mEnc #plCq{font-size:26px;padding:8px;width:100%}
+#mEnc .plcres{min-height:120px;max-height:34vh;overflow:auto;background:#fff;border:1px solid #999}
+#mEnc .plcres button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;font-size:18px;padding:9px 10px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#111}
+#mEnc .plcres button.on,#mEnc .plcres button:hover{background:#0a6fd6;color:#fff}
+#mEnc .plcres small{color:inherit;opacity:.75}#mEnc .plcres .tepl{margin-left:auto;font-size:14px;font-weight:700;color:#080;white-space:nowrap}
+#mEnc .plcres button.on .tepl,#mEnc .plcres button:hover .tepl{color:#fff}
+#mEnc .plcres p{padding:10px;margin:0}
 </style>
 <script src="assets/teclado.js"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -369,7 +385,7 @@ const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '
 const DIES = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'];
 let encF = isoD(new Date()), encTots = true, encOrd = 'n', encSel = null, encL = [];
 const encE = () => encL.find(x => +x.doc === encSel);
-const encV = n => { [1, 2, 4, 5].forEach(i => $('encV' + i).style.display = n === i ? 'flex' : 'none'); [3, 6].forEach(i => $('encV' + i).style.display = n === i ? '' : 'none'); $('encTxL').style.display = 'none'; $('plRes').style.display = 'none'; $('encErr').textContent = ''; };
+const encV = n => { [1, 2, 4, 5].forEach(i => $('encV' + i).style.display = n === i ? 'flex' : 'none'); [3, 6].forEach(i => $('encV' + i).style.display = n === i ? '' : 'none'); $('encTxL').style.display = 'none'; $('plRes').style.display = 'none'; $('plCli').style.display = 'none'; $('encErr').textContent = ''; };
 let encNou = null;                       // ENTRAR ENCARREC: data triada; el tiquet que es fa és l'encàrrec i el TOTAL obre la fitxa
 const encModo = () => !!(encNou || (encRef && encRef.mod));
 async function abreEnc() {
@@ -517,7 +533,7 @@ async function plCarrega(c, tra) {
 }
 function plPinta() {
   document.querySelectorAll('#plClis tr[data-pc]').forEach(t => t.classList.toggle('on', !!plC && +t.dataset.pc === +plC.c && t.dataset.pt === plC.tra));
-  if (!plC) { $('plNom').innerHTML = ''; $('plVac').style.display = 'none'; return; }
+  if (!plC) { $('plNom').innerHTML = ''; $('plVac').style.display = 'none'; $('plSem').innerHTML = '<p style="padding:20px;font-size:18px">Tria un client: 🔍 CANVIAR CLIENT, o un de la llista.</p>'; return; }
   $('plNom').innerHTML = esc(plC.n) + ` <small>#${plC.c}</small> <button type="button" class="sec" id="plHist">📜 HISTORIAL</button>`;
   let h = '';
   for (let d = 1; d <= 9; d++) {
@@ -531,17 +547,29 @@ function plPinta() {
   $('plVac').style.display = plC.tra ? 'none' : 'flex';
   $('plVacOn').checked = !!plC.va1; $('plVa1').value = plC.va1 || ''; $('plVa2').value = plC.va2 || ''; $('plVacF').style.visibility = plC.va1 ? '' : 'hidden';
 }
-$('encPlan').onclick = () => abrePlan(plC ? plC.c : null, plC ? plC.tra : '');
+// En entrar sempre es demana el client (quadre al mig): per nom, telèfon o codi; en triar-lo s'obre la pantalla dels dies
+$('encPlan').onclick = async () => { plC = null; plD = {}; await abrePlan(); plDemana(); };
+function plDemana() {
+  $('plCq').value = ''; $('plCres').innerHTML = '<p class="mut">Escriu el nom o el telèfon (o el codi).</p>'; plCl = [];
+  $('plCli').style.display = 'flex'; setTimeout(() => $('plCq').focus(), 30);
+}
+let plCl = [], plCt = null;
+$('plCq').oninput = () => { clearTimeout(plCt); plCt = setTimeout(async () => {
+  const q = $('plCq').value.trim();
+  if (q.length < 2 && !/^\d+$/.test(q)) { plCl = []; $('plCres').innerHTML = '<p class="mut">Escriu almenys 2 lletres del nom, o el telèfon.</p>'; return; }
+  const r = await api('clientes', '&n=30&q=' + encodeURIComponent(q)); if (!r || $('plCq').value.trim() !== q) return;
+  plCl = r;
+  $('plCres').innerHTML = r.length ? r.map((c, i) => `<button type="button" data-ci="${i}"${i === 0 ? ' class="on"' : ''}><b>${esc(c.n)}</b><small>#${c.c}${c.tel ? ' · ☎ ' + esc(c.tel) : ''}${c.tel2 ? ' · ' + esc(c.tel2) : ''}${c.pob ? ' · ' + esc(c.pob) : ''}</small>${c.pl ? '<span class="tepl">📅 té plantilla</span>' : ''}</button>`).join('')
+    : '<p>Cap client amb aquest nom o telèfon.</p>';
+}, 220); };
+const plTria = i => { const c = plCl[i]; if (!c) return; $('plCli').style.display = 'none'; plCarrega(c.c, ''); };
+$('plCres').onclick = e => { const b = e.target.closest('[data-ci]'); if (b) plTria(+b.dataset.ci); };
+$('plCq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (plCl.length) plTria(0); } };   // ENTER = el primer de la llista
+$('plCx').onclick = () => { $('plCli').style.display = 'none'; };
 $('plTorna').onclick = () => { encV(1); pintaEncLista(); };
 $('plClis').onclick = e => { const t = e.target.closest('[data-pc]'); if (t) plCarrega(+t.dataset.pc, t.dataset.pt); };
-const plBusca = async () => {
-  const q = $('plQ').value.trim(); if (q.length < 2 && !/^\d+$/.test(q)) { $('encErr').textContent = 'Escriu almenys 2 lletres del nom (o el codi).'; return; }
-  const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r) return; $('encErr').textContent = '';
-  $('plRes').innerHTML = (r.length ? r.map(c => `<button type="button" class="sec" data-pk="${c.c}">${esc(c.n)} <small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') : '<p>Cap client amb aquest nom.</p>') + '<button type="button" data-pk="">✖ Tancar</button>';
-  $('plRes').style.display = '';
-};
-$('plBus').onclick = plBusca; $('plQ').onkeydown = e => { if (e.key === 'Enter') plBusca(); };
-$('plRes').onclick = e => { const b = e.target.closest('[data-pk]'); if (!b) return; $('plRes').style.display = 'none'; if (b.dataset.pk) { $('plQ').value = ''; plCarrega(+b.dataset.pk, ''); } };
+$('plBus').onclick = plDemana;
+$('plRes').onclick = e => { const b = e.target.closest('[data-pk]'); if (b) $('plRes').style.display = 'none'; };   // tancar l'historial
 // Historial: qui ha canviat la plantilla, quan, i com estava abans
 $('plNom').onclick = async e => {
   if (e.target.id !== 'plHist' || !plC) return;
