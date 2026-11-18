@@ -93,6 +93,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 .diadia .rej{flex:1;max-height:none;min-height:200px}
 .diadia .rej:focus{outline:2px solid #1d56a5}
 .diadia .rej td.z{color:#888;font-size:11px}
+.diadia .rej tr.ttic{cursor:pointer}   /* no «clic»: erp.js porta les files .clic a data-url */
 .diadia .rej tr.zsep td{background:#e8eefb;font-weight:600;color:#1d3f73;cursor:default}
 .diadia .dtic{border:1px solid #9fb3d6;background:#fff;border-radius:4px;padding:8px;flex:1;min-height:200px;overflow:auto}
 .diadia .dtic .cap{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-bottom:8px}
@@ -156,7 +157,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
     tics.forEach(function (t, i) {
       if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="4">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
       tot += +t.tot;
-      h += '<tr class="clic" data-i="' + i + '"><td class="n">' + t.d + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
+      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
     });
     $('dtics').innerHTML = h || '<tr><td colspan="4" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dntic').textContent = tics.length ? tics.length + ' · ' + eu(tot) + ' €' : '';
