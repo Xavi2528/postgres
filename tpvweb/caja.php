@@ -31,7 +31,11 @@ head('Caja', 'caja.php', true);
     </div>
   </section>
   <section class="R">
-    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button></div>
+    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small> <small style="color:#1d56a5;font-weight:700" title="Botiga i base de dades que fa servir aquest TPV (la Oficina només veu les botigues de la base de l'empresa)"><?php
+      // quina botiga i quina base agafa aquest TPV
+      if (es_multi()) echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($_SESSION['tienda_db'] ?? '?') . (!empty($_SESSION['en_empresa']) ? ' (empresa)' : ' (pròpia de la botiga)'));
+      else echo h('base ' . (cfg('db_name') ?: cfg('db_prefix') . year()));
+    ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button></div>
     <div class="groups" id="groups"></div>
     <div class="grid5" id="grid"></div>
     <div class="bottom">
