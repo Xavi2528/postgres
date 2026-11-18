@@ -120,7 +120,8 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 <div class="diadia" id="diadia" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">
  <div class="dbar">
   <div class="dbots" id="dbots"><?php foreach ($bots as $k => $n) echo '<button type="button" data-t="' . $k . '">' . h($k . ' · ' . $n) . '</button> ';
-   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?></div>
+   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?>
+   <small class="mut" style="margin-left:8px"><?= h(t('Base') . ' ' . (string)cfg('base') . ' · ' . t('només surten les botigues que treballen en aquesta base')) ?></small></div>
   <div class="ddata"><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
  </div>
  <div class="dcols">

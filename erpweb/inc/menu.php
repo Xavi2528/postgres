@@ -185,7 +185,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     echo '</select></label></form></div>';
 }
 function peu(): void {
-    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span>' . (!empty($_SESSION['term']) ? '<span>' . h(t('Terminal')) . ' ' . (int)$_SESSION['term'] . '</span>' : '') . '<span>' . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
+    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span>' . (!empty($_SESSION['term']) ? '<span>' . h(t('Terminal')) . ' ' . (int)$_SESSION['term'] . '</span>' : '') . '<span>' . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>' . h(t('Base') . ' ' . (string)cfg('base')) . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
 }
 /** El marco (index.php) con la pantalla $p dentro. */
 function marc(string $p): void {
