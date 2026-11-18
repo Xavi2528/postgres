@@ -232,7 +232,7 @@ function delphiColor(c) {            // 'clRed' o '$00BBGGRR'
   const h = m[1]; return '#' + h.slice(6, 8) + h.slice(4, 6) + h.slice(2, 4);
 }
 function badge(v) { return (Number.isInteger(v) ? String(v) : v.toFixed(2)) + ' €'; }
-function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2600); }
+function toast(t, ms = 2600) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms); }
 const open = id => $(id).classList.add('on'), shut = id => $(id).classList.remove('on');
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('on'));
 
@@ -694,12 +694,12 @@ $('gnOk').onclick = async () => {
   const j = await apiPost('plan_generar', {fecha: f, pla: gnPla, repetir: $('gnRep').checked, cajero: cajero.c});
   $('gnOk').disabled = false;
   if (j.error) { $('encErr').textContent = j.error; return; }
-  $('encErr').textContent = '';
-  const ll = (t, l, c) => l.length ? `<br><span style="color:${c}">${t}: ${esc(l.join(', '))}</span>` : '';
-  $('gnRes').innerHTML = j.r.map(r => `<p><b>${PDIES[r.dia]} ${fDMY(r.f)}</b>: ${r.fets} encàrrec${r.fets === 1 ? '' : 's'} fet${r.fets === 1 ? '' : 's'}`
-    + ll('Ja en tenien aquell dia (no s\'han repetit)', r.ja, '#b45f00') + ll('De vacances', r.vacances, '#555') + ll('De baixa', r.baixa, '#555')
-    + ` <button type="button" class="sec" data-gf="${r.f}">Veure'ls ▸</button></p>`).join('');
-  gnPinta();
+  // Fet: torna a la pantalla d'ENCARRECS, al dia generat, amb el resum en un avís
+  const r = j.r[0] || {f, fets: 0, ja: [], vacances: [], baixa: []};
+  const ll = (t, l) => l.length ? ' · ' + t + ': ' + l.join(', ') : '';
+  encF = r.f; encSel = null; encTots = true; $('encQ').value = ''; encV(1); await pintaEncLista();
+  toast(r.fets + ' encàrrec' + (r.fets === 1 ? '' : 's') + ' de plantilla fet' + (r.fets === 1 ? '' : 's') + ' per al ' + fDMY(r.f)
+    + ll('ja en tenien', r.ja) + ll('de vacances', r.vacances) + ll('de baixa', r.baixa), 7000);
 };
 $('gnRes').onclick = e => { const b = e.target.closest('[data-gf]'); if (!b) return; encF = b.dataset.gf; encSel = null; encTots = true; encV(1); pintaEncLista(); };
 setTimeout(async () => { try { const l = await (await fetch('api.php?a=enc_lista')).json(); const hoy = new Date().toISOString().slice(0, 10); const n = l.filter(e => e.f <= hoy).length; $('encN').textContent = n ? ' ' + n : ''; } catch (e) {} }, 1200);
