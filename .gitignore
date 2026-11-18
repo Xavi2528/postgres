@@ -11,6 +11,10 @@ tpvweb/data/
 *.MMM
 *.mmm
 # (las plantillas vacías de tpvweb/inc/mmm/*.db sí se suben)
+# PDF de facturas y documentos (datos de clientes y proveedores): se suben al servidor con Oficina > Utilitats > Pujar PDF
+/PDF*/
+/pdf*/
+/*.pdf
 
 # ---- No hace falta subir ----
 # Versiones anteriores en zip (el código ya está en tpvweb/)
