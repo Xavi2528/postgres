@@ -159,7 +159,7 @@ $ESTADOS = [0 => 'Pendiente de confirmar', 1 => 'Activa', 2 => 'Bloqueada'];
 <?= $emp ? '<a href="multi.php">◂ Empresas</a>' : '' ?><a class="salir" href="multi.php?salir=1">🚪 SORTIR</a></header><main>
 <?php if ($msg) echo '<p class="okmsg"><b>' . h($msg) . '</b></p>'; if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>';
 $mCfg = (string)cfg('clave_maestra');
-$mEst = $mCfg === '' ? '<b style="color:#b00020">no está puesta</b>' : (str_starts_with($mCfg, '$2y$') || str_starts_with($mCfg, '$argon') ? '<b style="color:#080">puesta (cifrada)</b>' : (strlen($mCfg) < 10 ? '<b style="color:#b00020">puesta en claro y corta: bloquea la entrada desde fuera; cífrala</b>' : 'puesta en claro (mejor cifrada)'));
+$mEst = $mCfg === '' ? '<b style="color:#b00020">no está puesta</b>' : (str_starts_with($mCfg, '$2y$') || str_starts_with($mCfg, '$argon') ? '<b style="color:#080">puesta (cifrada)</b>' : (strlen($mCfg) < 9 ? '<b style="color:#b00020">puesta en claro y corta: bloquea la entrada desde fuera; cífrala</b>' : 'puesta en claro (mejor cifrada)'));
 echo '<details class="card"' . (isset($hashMaestra) || $mCfg === '' ? ' open' : '') . '><summary><b>🔑 Llave maestra</b> · ' . $mEst . '</summary>'
    . '<p>Vale en todas partes: entrada de empresa y tienda (con cualquier usuario), código de la dependienta, Funcions, esta administración y la Oficina. Se pone en <code>tpvweb/config.local.php</code> del servidor: <code>\'clave_maestra\' => \'…\'</code>.</p>'
    . (isset($hashMaestra) ? '<p>Copia esta línea en config.local.php (dentro del <code>return [ … ]</code>) y guarda:<br><input readonly style="width:100%;font:14px monospace" onclick="this.select()" value="' . h("'clave_maestra' => '" . $hashMaestra . "',") . '"></p>' : '')

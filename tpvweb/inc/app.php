@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.56 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.57 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -55,7 +55,7 @@ function config_insegura(): array {
     $pw = (string)cfg('admin_password');
     if ($pw === '' || $pw === 'tpv' || str_starts_with($pw, 'CAMBIA_')) $av[] = 'admin_password sigue con la clave por defecto: pon una clave larga (mejor su hash, ver inc/hash.php).';
     $m = (string)cfg('clave_maestra');
-    if ($m !== '' && !str_starts_with($m, '$2y$') && !str_starts_with($m, '$argon') && strlen($m) < 10) $av[] = 'clave_maestra es corta y está en claro: pon una de 10 caracteres o más, o su hash (ver inc/hash.php).';
+    if ($m !== '' && !str_starts_with($m, '$2y$') && !str_starts_with($m, '$argon') && strlen($m) < 9) $av[] = 'clave_maestra es corta y está en claro: pon una de 9 caracteres o más (los códigos tienen de 4 a 8), o su hash (multi.php > Llave maestra > Cifrar).';
     if (cfg('driver') !== 'sqlite' && cfg('user') === 'root' && (string)cfg('password') === '') $av[] = 'La base de datos se usa con root sin clave: crea un usuario propio con clave (ver README).';
     return $av;
 }
