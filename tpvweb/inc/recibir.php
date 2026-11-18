@@ -202,6 +202,9 @@ function rebre_aplicar(string $ruta, array $grupos): array {
         if ($dest === null) { $res[] = "⚠️ $nom: no hay tabla" . strtolower(pathinfo($nom, PATHINFO_FILENAME)) . ' en la base, no se ha puesto.'; continue; }
         [$tabla, $cols] = $dest;
         $filas = px_leer($datos);
+        $clave = array_key_first($filas[0] ?? []); $antes = count($filas);       // el 1r campo es la clave: Paradox deja filas en blanco (sin código) que la base no admite
+        if ($clave !== null) $filas = array_values(array_filter($filas, fn($f) => $f[$clave] !== null && $f[$clave] !== ''));
+        $vacias = $antes - count($filas);
         $lc = array_change_key_case(array_flip($cols), CASE_UPPER);              // CAMPO => posición, para saber qué columnas hay
         $usar = array_values(array_filter(array_keys($filas[0] ?? []), fn($c) => isset($lc[$c])));
         if (!$usar && $filas) { $res[] = "⚠️ $nom: las columnas no coinciden con $tabla, no se ha puesto."; continue; }
@@ -220,10 +223,10 @@ function rebre_aplicar(string $ruta, array $grupos): array {
             }
             foreach ($pres as $cod => $r) ex("UPDATE $tabla SET " . implode(', ', array_map(fn($c) => "$c = ?", $pcols)) . ' WHERE g_cod = ?', array_merge(array_map(fn($c) => $r[$c], $pcols), [$cod]));
             $pdo->commit();
-            $res[] = "✔ $nom → $tabla: " . count($filas) . ' registros.';
+            $res[] = "✔ $nom → $tabla: " . count($filas) . ' registros' . ($vacias ? " ($vacias en blanco, sin código, no se ponen)" : '') . '.';
         } catch (Throwable $e) {
             $pdo->rollBack(); error_log('tpvweb rebre ' . $nom . ': ' . $e->getMessage());
-            $res[] = "⚠️ $nom: no se ha podido poner (" . ($e instanceof PDOException ? 'error de la base' : $e->getMessage()) . '). La tabla queda como estaba.';
+            $res[] = "⚠️ $nom: no se ha podido poner (" . ($e instanceof PDOException ? 'error de la base: ' . mb_substr((string)($e->errorInfo[2] ?? $e->getMessage()), 0, 160) : $e->getMessage()) . '). La tabla queda como estaba.';
         }
     }
     if ($textos) $res[] = rebre_textos($textos);
