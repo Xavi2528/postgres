@@ -212,7 +212,7 @@ if ($a === 'clientes') {
     $s = trim((string)($_GET['q'] ?? ''));
     if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
     $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
-    $rows = q('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_nom LIKE ? OR cli_nom1 LIKE ?' . (ctype_digit($s) ? ' OR cli_cod = ?' : '') . ' ORDER BY cli_nom LIMIT 12', ctype_digit($s) ? [$l, $l, (int)$s] : [$l, $l]);
+    $rows = q('SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel FROM t12cli WHERE cli_nom LIKE ? OR cli_nom1 LIKE ?' . (ctype_digit($s) ? ' OR cli_cod = ?' : '') . ' ORDER BY cli_nom LIMIT 12', ctype_digit($s) ? [$l, $l, (int)$s] : [$l, $l]);
     foreach ($rows as &$r) { $r['c'] = (int)$r['c']; $r['t'] = $r['t'] ? (int)$r['t'] : 1; }
     json_out($rows);
 }

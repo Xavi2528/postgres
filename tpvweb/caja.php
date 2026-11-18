@@ -114,7 +114,7 @@ head('Caja', 'caja.php', true);
   <div id="encV2" style="display:none;flex-direction:column;flex:1;min-height:0">
     <div class="encf"><div class="encc"><div><b id="encTit">TOTAL ENCARREC</b> <b id="encTot" style="float:right;font-size:20px"></b></div>
         <label>DINERS A COMPTE<input id="encAcu" inputmode="decimal" style="width:110px"></label><label>HORA LLIURAMENT<input id="encHor" type="time"></label></div>
-      <div class="encc"><label>NOM<input id="encNom" maxlength="25" style="width:230px"></label><label>TELEFON<input id="encTel" maxlength="12" inputmode="tel" style="width:150px"></label>
+      <div class="encc"><label>NOM<span><input id="encNom" maxlength="25" style="width:230px"> <button type="button" class="sec" id="encCli" title="Buscar la fitxa del client pel nom escrit">👥 FITXA</button></span></label><small id="encCliN" style="color:#080;font-weight:700"></small><label>TELEFON<input id="encTel" maxlength="12" inputmode="tel" style="width:150px"></label>
         <label>Persones<input id="encPer" inputmode="numeric" style="width:60px"></label><label>Data<input id="encFec" type="date"></label>
         <label class="chk"><input type="checkbox" id="encImpC"> IMPRIMIR Client</label><label class="chk"><input type="checkbox" id="encImpO"> IMPRIMIR OBRADOR</label></div>
       <div class="encc" style="justify-content:center"><button type="button" id="encOk" style="font-size:18px">✔ ACEPTAR</button><button type="button" class="sec" id="encAtras">✖ TORNAR</button></div></div>
@@ -400,8 +400,17 @@ function abreEncForm() {
   $('encImpC').checked = false; $('encImpO').checked = r ? r.ob : false;
   const lin = r ? r.lin : [];
   $('encTx').innerHTML = Array.from({length: 12}, (_, i) => `<div><b>${i + 1}</b><input maxlength="36" data-l="${i}" value="${esc(lin[i] || '')}"><button type="button" class="sec" data-tx="${i}" title="Textos">📝</button></div>`).join('');
-  encV(2); open('mEnc'); ($('encNom').value ? $('encAcu') : $('encNom')).focus();
+  encV(2); encCliPinta(); open('mEnc'); ($('encNom').value ? $('encAcu') : $('encNom')).focus();
 }
+// El nom pot ser lliure (client 0 / encàrrecs varis) o la fitxa d'un client
+const encCliPinta = () => { $('encCliN').innerHTML = cli ? 'Fitxa client #' + cli.c + ' <button type="button" class="sec" id="encCliX" title="Treure la fitxa (nom lliure)">✖</button>' : 'Nom lliure (sense fitxa)'; };
+$('encCliN').onclick = e => { if (e.target.id === 'encCliX') { setCli(null); encCliPinta(); } };
+$('encCli').onclick = async () => {
+  const q = $('encNom').value.trim(); if (q.length < 2 && !/^\d+$/.test(q)) { $('encErr').textContent = 'Escriu almenys 2 lletres del nom (o el codi) i prem FITXA.'; return; }
+  const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r) return; $('encErr').textContent = '';
+  $('encTxL').innerHTML = (r.length ? r.map(c => `<button type="button" class="sec" data-cf="${esc(JSON.stringify(c))}">${esc(c.n)} <small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') : '<p>Cap client amb aquest nom.</p>') + '<button type="button" data-cf="">✖ Tancar</button>';
+  $('encTxL').style.display = '';
+};
 let encTxDe = 0;
 $('encTx').onclick = async e => {
   const b = e.target.closest('[data-tx]'); if (!b) return; encTxDe = +b.dataset.tx;
@@ -409,7 +418,10 @@ $('encTx').onclick = async e => {
   $('encTxL').innerHTML = (l.length ? l.map(t => `<button type="button" class="sec" data-t="${esc(t.d)}">${esc(t.d)}</button>`).join('') : '<p>No hi ha textos (Rebre dades → TEXTES).</p>') + '<button type="button" data-t="">✖ Tancar</button>';
   $('encTxL').style.display = '';
 };
-$('encTxL').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t) document.querySelector(`#encTx [data-l="${encTxDe}"]`).value = b.dataset.t; $('encTxL').style.display = 'none'; };
+$('encTxL').onclick = e => {
+  const f = e.target.closest('[data-cf]');
+  if (f) { if (f.dataset.cf) { const c = JSON.parse(f.dataset.cf); setCli(c); $('encNom').value = String(c.n || '').slice(0, 25); if (c.tel && !$('encTel').value) $('encTel').value = c.tel; encCliPinta(); } $('encTxL').style.display = 'none'; return; }
+  const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t) document.querySelector(`#encTx [data-l="${encTxDe}"]`).value = b.dataset.t; $('encTxL').style.display = 'none'; };
 $('encAtras').onclick = () => shut('mEnc');
 $('encOk').onclick = async () => {
   const r = encRef && encRef.mod ? encRef : null;
