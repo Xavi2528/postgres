@@ -132,7 +132,9 @@ head('Caja', 'caja.php', true);
   <div id="encV5" style="display:none;flex-direction:column;flex:1;min-height:0">
     <h2 class="enctit">PLANTILLA <span id="pfTit"></span> <b id="pfTot" style="margin-left:auto;font-size:20px"></b></h2>
     <div class="encf"><div class="encc"><label>HORA LLIURAMENT<input id="pfHor" type="time"></label><label class="chk" title="Si es genera un festiu amb data, aquest client també hi surt"><input type="checkbox" id="pfFes"> FESTIU (també els festius)</label></div>
-      <div class="encc"><b style="color:#1d2fd0">COPIAR TAMBÉ A:</b><div id="pfCop" style="display:flex;flex-wrap:wrap;gap:4px 12px"></div></div></div>
+      <div class="encc pfcopc"><b style="color:#1d2fd0;font-size:17px">REPETIR TAMBÉ ALS ALTRES DIES?</b>
+        <div class="pfrap"><button type="button" data-cr="tots">TOTS ELS DIES</button><button type="button" data-cr="lab">DILLUNS A DIVENDRES</button><button type="button" data-cr="cap">CAP</button></div>
+        <div id="pfCop" class="pfcop"></div></div></div>
     <div class="enctab" style="margin-top:8px"><table class="encl"><thead><tr><th>ARTICLE</th><th class="n">QUANT.</th><th class="n">P.V.P</th><th class="n">TOTAL</th><th class="acom">EXTRA quant.</th><th class="acom">des del</th><th class="acom">fins al</th></tr></thead><tbody id="pfLin"></tbody></table></div>
     <p style="margin:6px 0"><small>EXTRA: entre les dues dates es posa aquesta quantitat en lloc de la normal (quan ha passat, s'esborra sola). Per canviar els articles, torna al tiquet.</small></p>
     <div class="encc" style="flex-direction:row;justify-content:center"><button type="button" id="pfOk" style="font-size:18px">✔ DESAR PLANTILLA</button><button type="button" class="sec" id="pfTiq">◂ TORNAR AL TIQUET</button><button type="button" class="bad" id="pfNo">✖ SORTIR SENSE DESAR</button></div>
@@ -170,8 +172,10 @@ head('Caja', 'caja.php', true);
 #mEnc .tq{display:flex;flex-direction:column;flex:1;min-height:150px;max-height:300px}#mEnc .tq-f{display:flex;flex:1}
 #mEnc .tq button{font:700 clamp(14px,2.4vh,24px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);min-width:0;color:#111}
 #mEnc .tq button.vac{visibility:hidden}#mEnc .tq button.on,#mEnc .tq button:active{background:#ffe08a}
-#btnTotal small.encl{display:block;background:#080;color:#fff;font-size:16px;padding:1px 4px}
+#btnTotal small.encl{display:block;background:#080;color:#fff;font-size:13px;line-height:1.35;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;letter-spacing:.02em}
 #btnTotal small.encl.plan{background:#b45f00}
+#btnTotal:has(small.encl){font-size:28px;line-height:1.15;padding:3px 4px;display:flex;flex-direction:column;justify-content:center;align-items:stretch;overflow:hidden}
+#bandLbl.plband{font-size:17px;font-weight:700;color:#7a3c00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mEnc .plmid{flex:1;display:flex;gap:8px;min-height:0}
 #mEnc .pllst{width:260px;overflow:auto;background:#fff;border:1px solid #999}
 #mEnc #plClis tr{cursor:pointer}#mEnc #plClis tr.on td{background:#0a6fd6;color:#fff}
@@ -195,6 +199,12 @@ head('Caja', 'caja.php', true);
 #mEnc .plcres small{color:inherit;opacity:.75}#mEnc .plcres .tepl{margin-left:auto;font-size:14px;font-weight:700;color:#080;white-space:nowrap}
 #mEnc .plcres button.on .tepl,#mEnc .plcres button:hover .tepl{color:#fff}
 #mEnc .plcres p{padding:10px;margin:0}
+#mEnc .pfcopc{flex:1;min-width:280px}
+#mEnc .pfrap,#mEnc .pfcop{display:flex;flex-wrap:wrap;gap:6px}
+#mEnc .pfrap button{font:700 14px system-ui,sans-serif;color:#1d2fd0;background:#fff;border:1px solid #1d2fd0;padding:6px 10px}
+#mEnc .pfcop button{font:700 15px system-ui,sans-serif;min-width:96px;padding:12px 8px;border:2px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#555}
+#mEnc .pfcop button.on{background:#0a6fd6;border-color:#0a6fd6;color:#fff}
+#mEnc .pfcop button.on::before{content:'✔ '}
 </style>
 <script src="assets/teclado.js"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -291,10 +301,12 @@ function pintaTicket() {
   if (!lines.length && encRef) { encRef = null; pintaTarifa(); }
   if (encNou) { if (lines.length) encNou.t = true; else if (encNou.t) encNou = null; }   // buidar el tiquet surt del mode encàrrec
   const t = aPagar(); $('btnTotal').textContent = t === 0 && !lines.length ? '0' : es(t);
-  if (encModo()) $('btnTotal').innerHTML = '<small class="encl">** ENCARREC **</small>' + es(total());
-  if (planRef) $('btnTotal').innerHTML = '<small class="encl plan">** PLANTILLA ' + PDIES[planRef.dia] + ' **</small>' + es(total());
+  if (encModo()) $('btnTotal').innerHTML = '<small class="encl">ENCÀRREC</small>' + es(total());
+  if (planRef) $('btnTotal').innerHTML = '<small class="encl plan">PLANTILLA · ' + PDIES[planRef.dia] + '</small>' + es(total());
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
+  $('bandLbl').classList.toggle('plband', !buf && !!planRef);                // la barra groga diu de qui i de quin dia és la plantilla
+  if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];
 }
 const total = () => r2(lines.reduce((s, l) => s + r2(l.can * l.pre), 0));
 $('lines').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; sel = +tr.dataset.i; pintaTicket(); };
@@ -614,19 +626,25 @@ function abrePlanForm() {
   const r = planRef;
   $('pfTit').textContent = r.n + ' · ' + PDIES[r.dia]; $('pfTot').textContent = es(total()) + ' €';
   $('pfHor').value = /^\d{1,2}:\d\d$/.test(r.hor || '') ? r.hor.padStart(5, '0') : ''; $('pfFes').checked = r.fes;
-  $('pfCop').innerHTML = PDIES.map((n, i) => i && i !== r.dia ? `<label class="chk"><input type="checkbox" data-cp="${i}"> ${n}</label>` : '').join('');
+  $('pfCop').innerHTML = PDIES.map((n, i) => i && i !== r.dia ? `<button type="button" data-cp="${i}">${n}</button>` : '').join('');
   $('pfLin').innerHTML = lines.length ? lines.map((l, i) => `<tr data-i="${i}"><td>${esc(l.d)}</td><td class="n">${nq(l.can)}</td><td class="n">${es(l.pre)}${l.man ? ' <small>lliure</small>' : ''}</td><td class="n">${es(l.can * l.pre)}</td>`
       + `<td><input data-x="c" inputmode="decimal" style="width:80px" value="${l.x && l.x.c != null ? l.x.c : ''}"></td><td><input type="date" data-x="f1" value="${l.x && l.x.f1 ? l.x.f1 : ''}"></td><td><input type="date" data-x="f2" value="${l.x && l.x.f2 ? l.x.f2 : ''}"></td></tr>`).join('')
     : '<tr><td colspan="7"><b style="color:#d00">El tiquet és buit: en desar s\'esborrarà la plantilla d\'aquest dia.</b></td></tr>';
   encV(5); open('mEnc');
 }
+// Repetir als altres dies: cada dia s'encén o s'apaga en tocar-lo; TOTS (dilluns a diumenge), DILLUNS A DIVENDRES, CAP
+$('pfCop').onclick = e => { const b = e.target.closest('[data-cp]'); if (b) b.classList.toggle('on'); };
+document.querySelector('#mEnc .pfrap').onclick = e => {
+  const b = e.target.closest('[data-cr]'); if (!b) return; const m = b.dataset.cr;
+  document.querySelectorAll('#pfCop [data-cp]').forEach(x => { const d = +x.dataset.cp; x.classList.toggle('on', m === 'tots' ? d <= 7 : m === 'lab' ? d <= 5 : false); });
+};
 function planSurt(r) { planRef = null; lines = []; sel = -1; buf = ''; setCli(null); pintaTicket(); pintaTarifa(); abrePlan(r.c, r.tra); }
 $('pfTiq').onclick = () => { pfLlegeix(); shut('mEnc'); };
 $('pfNo').onclick = () => { if (confirm('Sortir sense desar els canvis de la plantilla?')) planSurt(planRef); };
 $('pfOk').onclick = async () => {
   const r = planRef; if (!r) return; pfLlegeix();
   for (const [i, l] of lines.entries()) if (l.x && (l.x.c === null || isNaN(l.x.c) || !l.x.f1)) { $('encErr').textContent = 'Línia ' + (i + 1) + ' (' + l.d + '): per a l\'extra cal la quantitat i la data des del.'; return; }
-  const cop = [...document.querySelectorAll('#pfCop [data-cp]:checked')].map(c => +c.dataset.cp);
+  const cop = [...document.querySelectorAll('#pfCop [data-cp].on')].map(c => +c.dataset.cp);
   if (!lines.length && !confirm('Esborrar la plantilla del ' + PDIES[r.dia] + (cop.length ? ' i dels dies marcats' : '') + '?')) return;
   if (cop.length && !confirm('Es substituirà la plantilla de: ' + cop.map(d => PDIES[d]).join(', ') + '. És correcte?')) return;
   const j = await apiPost('plan_guardar', {cli: r.c, tra: r.tra, dia: r.dia, copiar: cop, hor: $('pfHor').value, fes: $('pfFes').checked, cajero: cajero.c,
