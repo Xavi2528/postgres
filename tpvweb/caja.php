@@ -226,7 +226,9 @@ $('grid').onclick = e => {
 
 // ---------- ticket ----------
 function pintaTicket() {
-  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${esc(l.d)}</td><td class="n">${l.can}</td><td class="n">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('') + '<tr class="vacia"><td colspan="4"></td></tr>';
+  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${esc(l.d)}</td><td class="n">${l.can}</td><td class="n">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
+    + (encRef && encRef.efe > 0 && lines.length ? `<tr style="color:#c00;font-weight:700"><td>A COMPTE ENCÀRREC nº ${encRef.doc}</td><td class="n">1</td><td class="n">-${es(encRef.efe)}</td><td class="n">-${es(encRef.efe)}</td></tr>` : '')   // com la línia 'E' del tpvwin
+    + '<tr class="vacia"><td colspan="4"></td></tr>';
   if (!lines.length && encRef) { encRef = null; pintaTarifa(); }
   if (encNou) { if (lines.length) encNou.t = true; else if (encNou.t) encNou = null; }   // buidar el tiquet surt del mode encàrrec
   const t = aPagar(); $('btnTotal').textContent = t === 0 && !lines.length ? '0' : es(t);
