@@ -94,7 +94,9 @@ head('Caja', 'caja.php', true);
 #mEnc .encbtn button,#mEnc .encbot button{font-size:14px;font-weight:700;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:1px solid #999;padding:8px 4px}
 #mEnc .encdet{display:flex;gap:10px;margin-top:6px;height:22vh}
 #mEnc .encdet>div{background:#ffffe8;border:1px solid #999;overflow:auto}
-#mEnc .encbot{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px}
+#mEnc .encbot{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin-top:6px}
+#mEnc .encbox{overflow:auto}
+@media (max-width:820px){#mEnc .encmid{flex-direction:column;min-height:40vh}#mEnc .encbtn{width:auto;flex-direction:row;flex-wrap:wrap}#mEnc .encbtn button{flex:1 1 100px}#mEnc .encdet{height:auto;min-height:18vh}}
 </style>
 <div class="modal" id="mEnc"><div class="box encbox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div>
   <div id="encV1" style="display:flex;flex-direction:column;flex:1;min-height:0">
