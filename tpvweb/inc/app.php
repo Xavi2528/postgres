@@ -226,8 +226,8 @@ function head(string $title, string $active = '', bool $wide = false, bool $sinM
  *  efectivo esperado = fondo + efectivo de tickets + entradas - salidas). */
 function resumen_z(int $z): array {
     $s = q1('SELECT COUNT(*) n, COALESCE(SUM(tpv_tot),0) t, COALESCE(SUM(CASE WHEN tpv_efe < tpv_tot THEN (CASE WHEN tpv_efe > 0 THEN tpv_efe ELSE 0 END) ELSE tpv_tot END),0) efe FROM t21cab WHERE tpv_z = ?', [$z]);
-    $cre = q1('SELECT COALESCE(SUM(tpv_tot),0) t FROM t21cab WHERE tpv_z = ? AND tpv_cob = 1', [$z]);
-    $m = q('SELECT g_tip, COALESCE(SUM(g_imp),0) t FROM t42mov WHERE g_numz = ? GROUP BY g_tip', [$z]);
+    $cre = q1('SELECT COALESCE(SUM(tpv_tot - GREATEST(COALESCE(tpv_efe,0),0)),0) t FROM t21cab WHERE tpv_z = ? AND tpv_cob = 1', [$z]);   // solo lo fiado (si pagó parte en efectivo, eso no)
+    $m = q("SELECT g_tip, COALESCE(SUM(g_imp),0) t FROM t42mov WHERE g_numz = ? AND (g_pag IS NULL OR g_pag <> 'T') GROUP BY g_tip", [$z]);   // 'T' = resto de un ticket cobrado con tarjeta u otra forma: no es efectivo
     $ent = 0.0; $sal = 0.0; foreach ($m as $x) { if ((int)$x['g_tip'] === 0) $ent = (float)$x['t']; elseif ((int)$x['g_tip'] === 1) $sal = (float)$x['t']; }
     return ['n' => (int)$s['n'], 'tot' => round((float)$s['t'], 2), 'efe' => round((float)$s['efe'], 2), 'cre' => round((float)$cre['t'], 2), 'ent' => round($ent, 2), 'sal' => round($sal, 2)];
 }

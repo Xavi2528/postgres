@@ -26,7 +26,7 @@ const MENUS = [
                         ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Llistats Llibre Diari', null],
                         ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',
                         ['Utilitats d\'Apunts', null], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
-    'Botigues TPV' => [['Botigues Tresoreria', null], ['Botigues Desquadrament', null]],
+    'Botigues TPV' => [['Dia a dia Botigues', 'botigues.php', 'nova'], '-', ['Botigues Tresoreria', null], ['Botigues Desquadrament', null]],
     'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Formats d\'impressió', 'formats.php']],
     'Formulació' => [['Entrada Fórmula', 'formula.php']],
     'Ventana' => [],
@@ -118,7 +118,8 @@ function menu_nodes(): array {
     foreach (MENUS as $menu => $ops) {
         if (in_array($menu, ['Ventana', '?'], true)) continue;
         $n[] = ['t' => $menu, 'nivell' => 0, 'p' => null];
-        foreach ($ops as $o) if ($o !== '-') $n[] = ['t' => $o[0], 'nivell' => 1, 'p' => $o[1]];
+        // 'nova' = opció que FACWIN no tenia: fora del semàfor, perquè les xifres de g_ac van per la posició de cada opció de FACWIN
+        foreach ($ops as $o) if ($o !== '-' && ($o[2] ?? '') !== 'nova') $n[] =['t' => $o[0], 'nivell' => 1, 'p' => $o[1]];
     }
     return $n;
 }

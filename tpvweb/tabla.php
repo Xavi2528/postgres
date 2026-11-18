@@ -17,7 +17,7 @@ $DEF = [
     'tipos'     => ['Tipus de moviments', 't41tip', 14, [['g_cod', 'Código', 'k'], ['g_des', 'Nombre', 't', 20],
                     ['g_tip', 'Efecto en caja', 's', [0 => 'Suma (entrada de efectivo)', 1 => 'Resta (salida de efectivo)', 2 => 'Neutro (no mueve efectivo)']],
                     ['g_sal', 'Sale en el botón Moviment', 'b'], ['g_cob', 'Sirve para cobrar crédito (Crèdit)', 'b'], ['g_cobt', 'Forma de cobro en caja', 'b'],
-                    ['g_cli', 'Pide cliente', 'b'], ['g_enc', 'Entregas a cuenta de encargos', 'b']],
+                    ['g_cli', 'Pide cliente', 'b'], ['g_val', 'Ticket a 0 (invitación: no suma ni admite efectivo)', 'b'], ['g_enc', 'Entregas a cuenta de encargos', 'b']],
                     ['SELECT COUNT(*) n FROM t42mov WHERE g_cod = ?', 'movimientos'], 1],
     'textos'    => ['Textes', 't43tex', 15, [['g_cod', 'Código', 'k'], ['g_pant', 'Pantalla', 'i'], ['g_pos', 'Posición', 'i'], ['g_des', 'Texto', 't', 30]], null],
     'textosenc' => ['Textes encàrrecs', 't43texn', 15, [['g_cod', 'Código', 'k'], ['g_des', 'Texto', 't', 40]], null],

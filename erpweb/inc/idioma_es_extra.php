@@ -2,6 +2,14 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // Dia a dia Botigues (botigues.php)
+    'Dia a dia Botigues' => 'Día a día Tiendas', 'Tiquets' => 'Tickets', 'Tiquet' => 'Ticket', 'Caixa' => 'Caja', 'Saldo inicial' => 'Saldo inicial',
+    'Vendes en efectiu' => 'Ventas en efectivo', 'Entrades' => 'Entradas', 'Sortides' => 'Salidas', 'Total caixa' => 'Total caja', 'Moviments' => 'Movimientos',
+    'Cap moviment.' => 'Ningún movimiento.', 'Cobrat amb altres formes (no és a la caixa)' => 'Cobrado con otras formas (no está en la caja)',
+    'Vendes de la Z' => 'Ventas de la Z', 'Oberta' => 'Abierta', 'Tancada' => 'Cerrada', 'Dependenta' => 'Dependienta', 'Cap caixa aquest dia.' => 'Ninguna caja este día.',
+    'No hi ha tiquets aquest dia.' => 'No hay tickets este día.', 'Tria un tiquet de la llista.' => 'Elige un ticket de la lista.', 'Botiga' => 'Tienda',
+    'Aquesta botiga no té dades.' => 'Esta tienda no tiene datos.', 'Data incorrecta.' => 'Fecha incorrecta.', 'Cap botiga té dades de TPV en aquesta base.' => 'Ninguna tienda tiene datos de TPV en esta base.',
+    'Dia anterior' => 'Día anterior', 'Dia següent' => 'Día siguiente', 'Avui' => 'Hoy', 'Efectiu' => 'Efectivo',
     'Albarà Venda' => 'Albarán Venta', 'Albarans de Venda' => 'Albaranes de Venta', 'Albarans de Compra' => 'Albaranes de Compra',
     'Analítica' => 'Analítica', 'Apunt Comptable' => 'Apunte Contable', 'Botigues Desquadrament' => 'Tiendas Descuadre',
     'Botigues Tresoreria' => 'Tiendas Tesorería', 'Botigues TPV' => 'Tiendas TPV', 'Cobrament Factura' => 'Cobro Factura',

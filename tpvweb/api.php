@@ -243,7 +243,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $tarifaDef = max(1, (int)($in['tarifa'] ?? 1));
     $cob = null;
     if (!empty($in['cobro'])) {
-        $cob = q1('SELECT g_cod, g_des, g_cli FROM t41tip WHERE g_cod = ? AND g_cobt = 1', [(int)$in['cobro']]);
+        $cob = q1('SELECT g_cod, g_des, g_cli, g_tip, g_val FROM t41tip WHERE g_cod = ? AND g_cobt = 1', [(int)$in['cobro']]);
         if (!$cob) json_out(['error' => 'Forma de cobro no válida.'], 400);
         if (((int)$cob['g_cod'] === 1 || (int)$cob['g_cli'] === 1) && !$cli) json_out(['error' => 'Esta forma de cobro necesita un cliente.'], 400);
     }
@@ -273,12 +273,22 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $efeEnc = round((float)$enc['tpv_efe'], 2);
     }
     $deb = round(max(0.0, $tot - $efeEnc), 2);          // lo que queda por pagar
+    // Como TpvGen del tpvwin: con una forma de cobro, lo que se da en efectivo va a caja y EL RESTO a esa forma
+    // (CRÈDIT = deuda del cliente en T44CRE; las otras = movimiento en T42 con el ticket y el cliente: así se ve dónde está el dinero).
+    // g_val = "tiquet a 0" (invitación...): no admite efectivo y el ticket no suma importe.
     $esFiado = $cob && (int)$cob['g_cod'] === 1;
-    if ($esFiado && $deb <= 0) json_out(['error' => 'No se puede fiar un ticket sin importe positivo.'], 400);
+    $sinImp = $cob && (int)$cob['g_val'] === 1;
     $park = !empty($in['parking']) && is_array($in['parking']) ? ['z' => (int)($in['parking']['z'] ?? 0), 'doc' => (int)($in['parking']['doc'] ?? 0)] : null;
     if ($park && !q1('SELECT 1 x FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']])) json_out(['error' => 'Este ticket aparcado ya se cobró o se eliminó.'], 409);
-    if ($cob) { $efe = 0.0; $camb = -$deb; }
-    else {
+    $resto = 0.0;
+    if ($cob) {
+        $efe = max(0.0, round((float)($in['efectivo'] ?? 0), 2));
+        if ($sinImp && $efe != 0.0) json_out(['error' => $cob['g_des'] . ': el ticket va a 0, no se pone efectivo.'], 400);
+        if (!$sinImp && $efe > 0 && $efe >= $deb) json_out(['error' => 'El efectivo ya cubre el total: cóbralo en efectivo.'], 400);
+        $resto = $sinImp ? 0.0 : round($deb - $efe, 2);
+        if ($esFiado && $resto <= 0) json_out(['error' => 'No se puede fiar un ticket sin importe positivo.'], 400);
+        $camb = round($efe - $deb, 2);
+    } else {
         $efe = round((float)($in['efectivo'] ?? 0), 2); if ($efe < $deb) json_out(['error' => 'El efectivo entregado no cubre el total.'], 400);
         $camb = round($efe - $deb, 2);
         if ($enc) $efe = $deb;                           // el cambio no se queda en caja y lo ya entregado a cuenta ya está en Moviments
@@ -297,14 +307,17 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
             ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $ahora, $tot, $efe, $camb, 0, $cob ? (int)$cob['g_cod'] : null, 'A', term_nom(), $tur]);
+               [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $ahora, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : null, 'A', term_nom(), $tur]);
             foreach ($lineas as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t21lin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $k + 1, (string)$tar, $fec, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cli ? (int)$cli['cli_cod'] : null, $ahora, $art['art_ven'], $art['art_cai'], 'A', $tur]);
             stock_venta($lineas);   // con Control stock, lo vendido se descuenta del magatzem (T80ALM)
             if ($esFiado) {          // el fiado crea la deuda pendiente en T44CRE
                 ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $fec, $ahora, 1, mb_substr((string)$cob['g_des'], 0, 20), 'Z ' . $z . ' TIQUET ' . $doc, $deb, (int)$cli['cli_cod'], mb_substr((string)$cli['cli_nom'], 0, 30), (int)$caj['g_cod'], $nom, 2, $deb, $deb, (string)year()]);
+                   [$z, $doc, $fec, $ahora, 1, mb_substr((string)$cob['g_des'], 0, 20), 'Z ' . $z . ' TIQUET ' . $doc, $resto, (int)$cli['cli_cod'], mb_substr((string)$cli['cli_nom'], 0, 30), (int)$caj['g_cod'], $nom, 2, $tot, $resto, (string)year()]);
+            } elseif ($cob && $resto > 0) {   // tarjeta u otra forma: movimiento del resto (g_pag 'T' = cobro de ticket, no es efectivo de caja)
+                ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $fec, $ahora, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), 'Z ' . $z . ' TIQUET ' . $doc, $resto, $cli ? (int)$cli['cli_cod'] : null, $cli ? mb_substr((string)$cli['cli_nom'], 0, 30) : null, (int)$caj['g_cod'], $nom, (int)$cob['g_tip'], 'T']);
             }
             if ($enc) ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [(int)$enc['tpv_doc']]);
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }

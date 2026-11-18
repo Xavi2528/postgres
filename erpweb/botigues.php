@@ -1,0 +1,212 @@
+<?php
+// Botigues TPV > Dia a dia: es tria la botiga i el dia; a l'esquerra els tiquets en vertical (fletxes amunt/avall),
+// al mig el que porta el tiquet triat i a la dreta la caixa de cada Z: saldo inicial, vendes en efectiu, moviments i total de caixa.
+// Llegeix les taules del tpvweb a la base de l'empresa (t21cab/t21lin, t23sal/t24cie, t42mov, t41tip), sempre filtrant per tienda.
+// Pantalla nova (a FACWIN no existia).
+require __DIR__ . '/inc/app.php';
+$api = isset($_GET['f']);
+require_login($api);
+
+/** Botigues que tenen dades de TPV a la base de l'empresa [codi => nom]. */
+function botigues(): array {
+    $o = [];
+    try {
+        foreach (q('SELECT tienda FROM t24cie UNION SELECT tienda FROM t23sal UNION SELECT tienda FROM t21cab ORDER BY 1') as $r) if ((int)$r['tienda'] > 0) $o[(int)$r['tienda']] = t('Botiga') . ' ' . (int)$r['tienda'];
+        foreach (q('SELECT tienda, MAX(em_nom) n FROM t51emp GROUP BY tienda') as $r) if (isset($o[(int)$r['tienda']]) && trim((string)$r['n']) !== '') $o[(int)$r['tienda']] = trim((string)$r['n']);
+    } catch (Throwable $e) { error_log('erpweb botigues: ' . $e->getMessage()); }
+    return $o;
+}
+// Efectiu que ha entrat a caixa per un tiquet (com el tpvweb: si ha pagat una part amb una altra forma, només l'efectiu)
+const EFE_TIC = 'CASE WHEN COALESCE(h.tpv_efe,0) < COALESCE(h.tpv_tot,0) THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE COALESCE(h.tpv_tot,0) END';
+// Moviments que són el cobrament d'un tiquet amb targeta o una altra forma: no són efectiu de caixa
+const MOV_NO_EFE = "(COALESCE(m.g_pag,'') = 'T' OR (m.g_doc IS NOT NULL AND EXISTS (SELECT 1 FROM t41tip p WHERE p.tienda = m.tienda AND p.g_cod = m.g_cod AND p.g_cobt = 1)))";
+
+if ($api) {
+    try {
+        $tda = (int)($_GET['tienda'] ?? 0);
+        if (!isset(botigues()[$tda])) json_out(['error' => t('Aquesta botiga no té dades.')]);
+        if ($_GET['f'] === 'lin') {                     // línies d'un tiquet
+            $ls = q('SELECT tpv_art a, tpv_des d, tpv_can c, tpv_pre p, tpv_imp i FROM t21lin WHERE tienda = ? AND `any` = ? AND tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num',
+                    [$tda, (int)($_GET['any'] ?? 0), (int)($_GET['z'] ?? 0), (int)($_GET['doc'] ?? 0)]);
+            json_out(['ok' => 1, 'ls' => $ls]);
+        }
+        $f = (string)($_GET['data'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) json_out(['error' => t('Data incorrecta.')]);
+        $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, COALESCE(h.tpv_tot,0) tot, ' . EFE_TIC . ' efe
+                   FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
+                   LEFT JOIN (SELECT tienda, g_cod, MAX(g_des) g_des FROM t41tip GROUP BY tienda, g_cod) p ON p.tienda = h.tienda AND p.g_cod = h.tpv_cob
+                   WHERE h.tienda = ? AND h.tpv_fec = ? ORDER BY h.tpv_z, h.tpv_doc', [$tda, $f]);
+        // Z d'aquest dia: les dels tiquets, les tancades aquest dia i l'oberta si és d'avui
+        $zs = [];
+        foreach ($tics as $t) $zs[(int)$t['y'] . '-' . (int)$t['z']] = [(int)$t['y'], (int)$t['z']];
+        foreach (q('SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? AND num_fec = ?', [$tda, $f]) as $r) $zs[(int)$r['y'] . '-' . (int)$r['z']] = [(int)$r['y'], (int)$r['z']];
+        if ($f === date('Y-m-d')) foreach (q('SELECT `any` y, num_z z FROM t23sal WHERE tienda = ?', [$tda]) as $r) $zs[(int)$r['y'] . '-' . (int)$r['z']] = [(int)$r['y'], (int)$r['z']];
+        ksort($zs, SORT_NATURAL);
+        $caixes = [];
+        foreach ($zs as [$y, $z]) {
+            $cie = q1('SELECT num_fec, num_hor, tic_zant FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
+            $sal = $cie ? null : q1('SELECT tic_zant FROM t23sal WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
+            $ini = round((float)(($cie ?? $sal)['tic_zant'] ?? 0), 2);
+            $v = q1('SELECT COUNT(*) n, COALESCE(SUM(COALESCE(h.tpv_tot,0)),0) tot, COALESCE(SUM(' . EFE_TIC . '),0) efe FROM t21cab h WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ?', [$tda, $y, $z]);
+            $formes = q('SELECT COALESCE(p.g_des, CONCAT(\'#\', h.tpv_cob)) d, COUNT(*) n, SUM(COALESCE(h.tpv_tot,0) - ' . EFE_TIC . ') i FROM t21cab h
+                         LEFT JOIN (SELECT tienda, g_cod, MAX(g_des) g_des FROM t41tip GROUP BY tienda, g_cod) p ON p.tienda = h.tienda AND p.g_cod = h.tpv_cob
+                         WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ? AND h.tpv_cob IS NOT NULL GROUP BY 1 HAVING ABS(i) >= 0.005 ORDER BY 1', [$tda, $y, $z]);
+            $movs = q('SELECT m.g_hor h, m.g_des d, m.g_nom n, m.g_nomc c, m.g_nomj j, COALESCE(m.g_imp,0) i, m.g_tip t FROM t42mov m
+                       WHERE m.tienda = ? AND m.`any` = ? AND m.g_numz = ? AND NOT ' . MOV_NO_EFE . ' ORDER BY m.g_fec, m.g_hor', [$tda, $y, $z]);
+            $ent = 0.0; $sor = 0.0;
+            foreach ($movs as $m) { if ((int)$m['t'] === 0) $ent += (float)$m['i']; elseif ((int)$m['t'] === 1) $sor += (float)$m['i']; }
+            $caixes[] = ['y' => $y, 'z' => $z, 'tancada' => (bool)$cie, 'hora' => $cie['num_hor'] ?? null, 'datat' => $cie['num_fec'] ?? null,
+                         'ini' => $ini, 'n' => (int)$v['n'], 'vendes' => round((float)$v['tot'], 2), 'efe' => round((float)$v['efe'], 2),
+                         'ent' => round($ent, 2), 'sor' => round($sor, 2), 'total' => round($ini + (float)$v['efe'] + $ent - $sor, 2), 'movs' => $movs, 'formes' => $formes];
+        }
+        json_out(['ok' => 1, 'tics' => $tics, 'caixes' => $caixes]);
+    } catch (Throwable $e) { error_log('erpweb botigues: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()]); }
+}
+
+$bots = botigues();
+$TX = ['Tiquets' => t('Tiquets'), 'cap' => t('No hi ha tiquets aquest dia.'), 'tria' => t('Tria un tiquet de la llista.'), 'Saldo inicial' => t('Saldo inicial'),
+       'Vendes efectiu' => t('Vendes en efectiu'), 'Entrades' => t('Entrades'), 'Sortides' => t('Sortides'), 'Total caixa' => t('Total caixa'),
+       'Moviments' => t('Moviments'), 'capmov' => t('Cap moviment.'), 'Altres' => t('Cobrat amb altres formes (no és a la caixa)'), 'Vendes Z' => t('Vendes de la Z'),
+       'oberta' => t('Oberta'), 'tancada' => t('Tancada'), 'Client' => t('Client'), 'Dependenta' => t('Dependenta'), 'Total' => t('Total'), 'capz' => t('Cap caixa aquest dia.'),
+       'Efectiu' => t('Efectiu'), 'Hora' => t('Hora'), 'Cobrament' => t('Cobrament'), 'Article' => t('Article'), 'Quant' => t('Quantitat'), 'Preu' => t('Preu'), 'Import' => t('Import')];
+head('Dia a dia Botigues');
+finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bref'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
+?>
+<style>
+.diadia{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+.diadia .dbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.diadia .dbots button{padding:6px 14px;font-size:15px;font-weight:600;border:1px solid #9fb3d6;background:#fff;color:#1d3f73;border-radius:4px;cursor:pointer}
+.diadia .dbots button.on{background:#1d56a5;color:#fff;border-color:#1d56a5}
+.diadia .ddata{display:flex;align-items:center;gap:4px;margin-left:auto}
+.diadia .ddata input{font-size:15px;padding:3px 6px}
+.diadia .ddata button{font-size:15px;padding:3px 10px;cursor:pointer}
+.diadia .dcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.1fr) minmax(300px,1.1fr);gap:8px}
+.diadia .dcol{min-height:0;display:flex;flex-direction:column;gap:6px}
+.diadia .dcol h3{margin:0;font-size:14px;color:#1d3f73;display:flex;gap:8px}
+.diadia .dcol h3 b{margin-left:auto}
+.diadia .rej{flex:1;max-height:none;min-height:200px}
+.diadia .rej:focus{outline:2px solid #1d56a5}
+.diadia .rej td.z{color:#888;font-size:11px}
+.diadia .rej tr.zsep td{background:#e8eefb;font-weight:600;color:#1d3f73;cursor:default}
+.diadia .dtic{border:1px solid #9fb3d6;background:#fff;border-radius:4px;padding:8px;flex:1;min-height:200px;overflow:auto}
+.diadia .dtic .cap{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-bottom:8px}
+.diadia .dtic .cap span{color:#666}
+.diadia .dtic table{width:100%;border-collapse:collapse}
+.diadia .dtic th{text-align:left;border-bottom:1px solid #9fb3d6;padding:3px}
+.diadia .dtic td{padding:3px;border-bottom:1px dotted #ddd}
+.diadia .dtic .n{text-align:right;font-variant-numeric:tabular-nums}
+.diadia .dtic tfoot td{font-weight:700;font-size:15px;border-top:2px solid #1d56a5;border-bottom:0}
+.diadia .dcaixes{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.diadia .caixa{border:1px solid #2e7d32;background:#f6fbf5;border-radius:4px;padding:8px}
+.diadia .caixa h4{margin:0 0 6px;display:flex;gap:6px;font-size:14px}
+.diadia .caixa h4 small{margin-left:auto;font-weight:400;color:#555}
+.diadia .caixa table{width:100%;border-collapse:collapse}
+.diadia .caixa td{padding:2px 4px}
+.diadia .caixa .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.diadia .caixa tr.tot td{border-top:2px solid #2e7d32;font-weight:700;font-size:16px}
+.diadia .caixa tr.mov td{font-size:12px;color:#333}
+.diadia .caixa tr.mov td:first-child{padding-left:14px}
+.diadia .caixa .mes{color:#2e7d32}.diadia .caixa .menys{color:#b3261e}
+.diadia .caixa .altres{margin-top:6px;border-top:1px dashed #999;padding-top:4px;font-size:12px;color:#444}
+@media (max-width:900px){.diadia .dcols{grid-template-columns:1fr}}
+</style>
+<div class="diadia" id="diadia" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">
+ <div class="dbar">
+  <div class="dbots" id="dbots"><?php foreach ($bots as $k => $n) echo '<button type="button" data-t="' . $k . '">' . h($k . ' · ' . $n) . '</button> ';
+   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?></div>
+  <div class="ddata"><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
+ </div>
+ <div class="dcols">
+  <div class="dcol"><h3><?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
+   <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
+  <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b></h3><div class="dtic" id="dtic"></div></div>
+  <div class="dcol"><h3><?= h(t('Caixa')) ?></h3><div class="dcaixes" id="dcaixes"></div></div>
+ </div>
+ <p class="err" id="derr" role="status"></p>
+</div>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, TX = JSON.parse($('diadia').dataset.tx);
+  var tda = 0, tics = [], sel = -1, req = 0, reqL = 0;
+  var avui = function (x) { x = x || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  var eu = function (v) { return (+v || 0).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
+  function get(qs) { return fetch('botigues.php?' + qs, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; }); }
+  function carrega() {
+    if (!tda) return;
+    var n = ++req, f = $('ddia').value; $('derr').textContent = '';
+    try { localStorage.setItem('erp_diadia_t', tda); } catch (e) {}
+    get('f=dia&tienda=' + tda + '&data=' + encodeURIComponent(f)).then(function (j) {
+      if (n !== req) return;
+      if (j.error) { $('derr').textContent = j.error; return; }
+      tics = j.tics; pintaTics(); pintaCaixes(j.caixes);
+      if (tics.length) tria(0); else { sel = -1; $('dtic').innerHTML = '<p class="mut">' + esc(TX.cap) + '</p>'; $('dtnum').textContent = ''; }
+    });
+  }
+  function pintaTics() {
+    var h = '', zAnt = null, tot = 0;
+    tics.forEach(function (t, i) {
+      if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="4">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
+      tot += +t.tot;
+      h += '<tr class="clic" data-i="' + i + '"><td class="n">' + t.d + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
+    });
+    $('dtics').innerHTML = h || '<tr><td colspan="4" class="mut">' + esc(TX.cap) + '</td></tr>';
+    $('dntic').textContent = tics.length ? tics.length + ' · ' + eu(tot) + ' €' : '';
+  }
+  function tria(i) {
+    if (i < 0 || i >= tics.length) return;
+    sel = i; var t = tics[i];
+    document.querySelectorAll('#dtics tr.on').forEach(function (r) { r.classList.remove('on'); });
+    var tr = document.querySelector('#dtics tr[data-i="' + i + '"]'); if (tr) { tr.classList.add('on'); tr.scrollIntoView({block: 'nearest'}); }
+    $('dtnum').textContent = 'Z ' + t.z + ' · ' + t.d;
+    var n = ++reqL;
+    get('f=lin&tienda=' + tda + '&any=' + t.y + '&z=' + t.z + '&doc=' + t.d).then(function (j) {
+      if (n !== reqL) return;
+      if (j.error) { $('dtic').innerHTML = '<p class="err">' + esc(j.error) + '</p>'; return; }
+      var h = '<div class="cap"><span>' + esc(TX.Dependenta) + '</span><b>' + esc(t.nom) + '</b><span>' + esc(TX.Client) + '</span><b>' + (t.cli ? esc(t.clin || '') + ' #' + t.cli : '—') + '</b>'
+        + '<span>' + esc(TX.Hora) + '</span><b>' + esc(t.h) + '</b><span>' + esc(TX.Cobrament) + '</span><b>' + esc(t.cob || TX.Efectiu) + (t.cob && +t.efe > 0 ? ' (' + TX.Efectiu.toLowerCase() + ' ' + eu(t.efe) + ')' : '') + '</b></div>';
+      h += '<table><thead><tr><th>' + esc(TX.Article) + '</th><th class="n">' + esc(TX.Quant) + '</th><th class="n">' + esc(TX.Preu) + '</th><th class="n">' + esc(TX.Import) + '</th></tr></thead><tbody>';
+      j.ls.forEach(function (l) { h += '<tr><td>' + esc(l.d) + '</td><td class="n">' + (+l.c).toLocaleString('es-ES', {maximumFractionDigits: 3}) + '</td><td class="n">' + eu(l.p) + '</td><td class="n">' + eu(l.i) + '</td></tr>'; });
+      h += '</tbody><tfoot><tr><td colspan="3">' + esc(TX.Total) + '</td><td class="n">' + eu(t.tot) + ' €</td></tr></tfoot></table>';
+      $('dtic').innerHTML = h;
+    });
+  }
+  function pintaCaixes(cs) {
+    if (!cs.length) { $('dcaixes').innerHTML = '<p class="mut">' + esc(TX.capz) + '</p>'; return; }
+    $('dcaixes').innerHTML = cs.map(function (c) {
+      var h = '<div class="caixa"><h4>Z ' + c.z + ' <small>' + (c.tancada ? esc(TX.tancada) + (c.hora ? ' ' + esc(c.hora) : '') : esc(TX.oberta)) + ' · ' + c.n + ' ' + esc(TX.Tiquets).toLowerCase() + ' · ' + esc(TX['Vendes Z']) + ' ' + eu(c.vendes) + '</small></h4><table>';
+      h += '<tr><td>' + esc(TX['Saldo inicial']) + '</td><td class="n">' + eu(c.ini) + '</td></tr>';
+      h += '<tr><td>+ ' + esc(TX['Vendes efectiu']) + '</td><td class="n mes">' + eu(c.efe) + '</td></tr>';
+      h += '<tr><td colspan="2"><b>' + esc(TX.Moviments) + '</b>' + (c.movs.length ? '' : ' <span class="mut">' + esc(TX.capmov) + '</span>') + '</td></tr>';
+      c.movs.forEach(function (m) {
+        var s = +m.t === 1 ? '− ' : (+m.t === 0 ? '+ ' : ''), cl = +m.t === 1 ? 'menys' : (+m.t === 0 ? 'mes' : 'mut');
+        h += '<tr class="mov"><td>' + esc(m.h) + ' ' + esc(m.d) + (m.n ? ' · ' + esc(m.n) : '') + (m.c ? ' · ' + esc(m.c) : '') + (m.j ? ' <span class="mut">(' + esc(m.j) + ')</span>' : '') + '</td><td class="n ' + cl + '">' + s + eu(m.i) + '</td></tr>';
+      });
+      if (c.movs.length) h += '<tr><td>' + esc(TX.Entrades) + ' / ' + esc(TX.Sortides) + '</td><td class="n"><span class="mes">+' + eu(c.ent) + '</span> <span class="menys">−' + eu(c.sor) + '</span></td></tr>';
+      h += '<tr class="tot"><td>= ' + esc(TX['Total caixa']) + '</td><td class="n">' + eu(c.total) + ' €</td></tr></table>';
+      if (c.formes.length) h += '<div class="altres"><b>' + esc(TX.Altres) + '</b><br>' + c.formes.map(function (f) { return esc(f.d) + ' (' + f.n + '): ' + eu(f.i) + ' €'; }).join('<br>') + '</div>';
+      return h + '</div>';
+    }).join('');
+  }
+  $('dbots').onclick = function (e) {
+    var b = e.target.closest('[data-t]'); if (!b) return;
+    document.querySelectorAll('#dbots button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    tda = +b.dataset.t; carrega(); $('dllista').focus();
+  };
+  $('dtics').onclick = function (e) { var r = e.target.closest('[data-i]'); if (r) { tria(+r.dataset.i); $('dllista').focus(); } };
+  $('dllista').onkeydown = function (e) {
+    var k = {ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10}[e.key];
+    if (e.key === 'Home') k = -1e9; if (e.key === 'End') k = 1e9;
+    if (!k || !tics.length) return; e.preventDefault();
+    tria(Math.max(0, Math.min(tics.length - 1, (sel < 0 ? 0 : sel) + k)));
+  };
+  var mouDia = function (d) { var x = new Date($('ddia').value + 'T12:00:00'); if (isNaN(x)) x = new Date(); x.setDate(x.getDate() + d); $('ddia').value = avui(x); carrega(); };
+  $('dant').onclick = function () { mouDia(-1); }; $('dseg').onclick = function () { mouDia(1); };
+  $('dav').onclick = function () { $('ddia').value = avui(); carrega(); };
+  $('ddia').onchange = carrega;
+  if ($('bref')) $('bref').onclick = carrega;
+  var ult = 0; try { ult = +localStorage.getItem('erp_diadia_t') || 0; } catch (e) {}
+  var b0 = document.querySelector('#dbots button[data-t="' + ult + '"]') || document.querySelector('#dbots button[data-t]');
+  if (b0) b0.click();
+})();
+</script>
+<?php finestra_fi(); foot();

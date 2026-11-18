@@ -719,6 +719,8 @@ setTimeout(async () => { try { const l = await (await fetch('api.php?a=enc_lista
 
 // ---------- Sortir: pregunta si las dependientas en activo siguen; a las que ya no están se les cierra la ficha ----------
 async function abreSortir() {
+  if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir sense desar'); return; }
+  if (lines.length) { toast(encRef ? 'Hi ha un encàrrec a mig fer: cobra\'l, desa\'l o buida el tiquet abans de sortir' : 'Hi ha un tiquet a mig fer: cobra\'l, aparca\'l o buida\'l abans de sortir'); return; }
   const l = await (await fetch('api.php?a=presencia')).json(); D.cajeros = l; const act = l.filter(c => c.a);
   if (!act.length) { finSortir(); return; }
   $('sorBody').innerHTML = '<p>Hay dependientas en activo. ¿Sigue alguna en la tienda?</p>' + act.map(c => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(c.n)}</b><button type="button" class="bad" data-v="${c.c}">Ya no está · cerrar ficha</button></div>`).join('') + '<p><button type="button" id="sorSigue" class="sec">Sigue alguien: solo salir</button></p>';
@@ -917,12 +919,15 @@ $('btnFun').onclick = async () => {
 $('btnTar').onclick = () => { $('tarList').innerHTML = D.tarifas.map(t => `<button type="button" class="mrow ${t.c === tarifa ? 'on' : ''}" data-t="${t.c}">${esc(t.d)}</button>`).join(''); open('mTar'); };
 $('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tarifa = +b.dataset.t; shut('mTar'); pintaTarifa(); };
 function setCli(c) { cli = c; if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; pintaTarifa(); }
-$('btnCli').onclick = () => { open('mCli'); $('cliQ').value = ''; $('cliRes').innerHTML = ''; setTimeout(() => $('cliQ').focus(), 50); };
-$('cliNo').onclick = () => { setCli(null); shut('mCli'); };
+$('btnCli').onclick = () => { cliCobro = null; document.querySelector('#mCli h2').textContent = 'Cliente'; open('mCli'); $('cliQ').value = ''; $('cliRes').innerHTML = ''; setTimeout(() => $('cliQ').focus(), 50); };
+$('cliNo').onclick = () => { setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mPay'); $('payErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
 let tm; $('cliQ').oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
   const r = await api('clientes', '&q=' + encodeURIComponent($('cliQ').value)); if (!r) return;
   $('cliRes').innerHTML = r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(#${c.c})</small></button>`).join('') || '<p class="mut">Sin resultados</p>'; }, 250); };
-$('cliRes').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; setCli(JSON.parse(b.dataset.c)); shut('mCli'); };
+$('cliRes').onclick = e => {
+  const b = e.target.closest('[data-c]'); if (!b) return; setCli(JSON.parse(b.dataset.c)); shut('mCli');
+  if (cliCobro) { const o = cliCobro; cliCobro = null; open('mPay'); enviar(o, cliEfe); }   // venia del cobrament: ara ja es pot fiar
+};
 $('btnBuscar').onclick = () => { open('mBus'); $('busQ').value = ''; $('busRes').innerHTML = ''; setTimeout(() => $('busQ').focus(), 50); };
 $('busQ').oninput = () => {
   const s = $('busQ').value.trim().toLowerCase(); if (s.length < 2 && !/^\d+$/.test(s)) { $('busRes').innerHTML = ''; return; }
@@ -935,6 +940,7 @@ $('busRes').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) ret
 $('btnTotal').onclick = () => {
   if (planRef) { abrePlanForm(); return; }                    // plantilla: el TOTAL obre la fitxa del dia (també buit, per esborrar-lo)
   if (!lines.length) return;
+  cliCobro = null;
   if (encModo()) { if (!cajero) { abreCajeros(true); return; } abreEncForm(); return; }   // encàrrec: el TOTAL obre la fitxa en lloc del cobrament
   const t = aPagar(); $('payTot').textContent = es(t) + ' €' + (encRef && encRef.efe > 0 ? ' (total ' + es(total()) + ' − a cuenta ' + es(encRef.efe) + ')' : ''); $('efe').value = ''; $('payErr').textContent = ''; $('cambio').textContent = '';
   const q = [5, 10, 20, 50, 100].filter(v => v >= t);
@@ -947,7 +953,19 @@ $('quick').onclick = e => { const b = e.target.closest('button'); if (b) { $('ef
 function calcCambio() { const v = parseFloat($('efe').value.replace(',', '.')); const d = r2((isNaN(v) ? 0 : v) - aPagar()); $('cambio').textContent = !isNaN(v) && d >= 0 ? 'Cambio: ' + es(d) + ' €' : ''; }
 $('efe').oninput = calcCambio;
 $('payEfe').onclick = () => { const v = parseFloat($('efe').value.replace(',', '.')); enviar(null, isNaN(v) ? 0 : v); };
-$('payOtros').onclick = e => { const b = e.target.closest('button'); if (b) enviar(+b.dataset.o, 0); };
+// CRÈDIT (o un cobrament marcat «necessita client») sense client: es demana el client aquí mateix, per saber qui ho deu
+let cliCobro = null, cliEfe = 0;
+$('payOtros').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const o = D.cobros.find(c => +c.c === +b.dataset.o);
+  const v = parseFloat($('efe').value.replace(',', '.')); cliEfe = isNaN(v) ? 0 : v;   // el efectivo tecleado va a caja; el resto, a aquesta forma
+  if (!cli && o && (+o.c === 1 || +o.cli === 1)) {
+    cliCobro = +o.c; shut('mPay');
+    document.querySelector('#mCli h2').textContent = 'Client · ' + o.n + ': qui ho deu?';
+    open('mCli'); $('cliQ').value = ''; $('cliRes').innerHTML = ''; setTimeout(() => $('cliQ').focus(), 50); return;
+  }
+  enviar(+b.dataset.o, cliEfe);
+};
 async function enviar(cobro, efectivo) {
   $('payErr').textContent = '';
   if (cobro === null && efectivo < aPagar()) { $('payErr').textContent = 'El efectivo no cubre el total.'; return; }
