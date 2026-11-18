@@ -81,6 +81,10 @@ head('Caja', 'caja.php', true);
 #mEnc .encbox{width:min(1200px,98vw);height:94vh;display:flex;flex-direction:column;background:#fde9b4}
 #mEnc .enctit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:#1d2fd0;margin:0 0 6px}
 #mEnc .enctit input{font-size:16px}
+#mEnc .enctitd{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#mEnc .enctc{display:flex;gap:10px;align-items:center;justify-self:center}#mEnc .enctc button{font-size:20px;padding:4px 14px}
+#mEnc .encdt{font-size:26px;white-space:nowrap}#mEnc .enctr{justify-self:end;display:flex;gap:6px;align-items:center}
+@media (max-width:820px){#mEnc .enctitd{grid-template-columns:1fr}#mEnc .enctl,#mEnc .enctr{justify-self:center}#mEnc .enctl{order:3}}
 #mEnc .encmid{flex:1;display:flex;gap:8px;min-height:0}
 #mEnc .enctab{flex:1;overflow:auto;background:#fff;border:1px solid #999}
 #mEnc table.encl{width:100%;border-collapse:collapse;font:600 15px system-ui,sans-serif}
@@ -101,11 +105,12 @@ head('Caja', 'caja.php', true);
 </style>
 <div class="modal" id="mEnc"><div class="box encbox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div>
   <div id="encV1" style="display:flex;flex-direction:column;flex:1;min-height:0">
-    <h2 class="enctit">ENCARRECS <span id="encDia"></span> <button type="button" class="sec" id="encAnt" title="Dia anterior">◀</button><button type="button" class="sec" id="encSeg" title="Dia següent">▶</button>
-      <input type="date" id="encFecD" title="Canviar dia"> <button type="button" class="sec" id="encHoy">Avui</button> <input id="encQ" placeholder="🔍 client (nom o codi)" style="width:200px"></h2>
+    <h2 class="enctit enctitd"><span class="enctl"><input id="encQ" placeholder="🔍 client (nom o codi)" style="width:200px"></span>
+      <span class="enctc"><button type="button" class="sec" id="encAnt" title="Dia anterior">◀</button><span class="encdt">ENCARRECS <span id="encDia"></span></span><button type="button" class="sec" id="encSeg" title="Dia següent">▶</button></span>
+      <span class="enctr"><input type="date" id="encFecD" title="Canviar dia"> <button type="button" class="sec" id="encHoy">Avui</button></span></h2>
     <div class="encmid">
       <div class="enctab"><table class="encl"><thead><tr><th data-o="doc">NUM.</th><th data-o="caj">CAIXER/A</th><th data-o="cli" class="n">CLI.</th><th data-o="n">CLIENT</th><th data-o="t" class="n">TOTAL</th><th data-o="efe" class="acom n">A Compte</th><th data-o="h">HORA</th><th>TEL.</th><th class="n">Pers.</th></tr></thead><tbody id="encLista"></tbody></table></div>
-      <div class="encbtn"><button type="button" id="encSer">MARCAR SERVIT</button><button type="button" id="encTots">PENDENTS</button><button type="button" id="encImpT">🖨 IMPRIMIR TOTS</button><button type="button" id="encImp">🖨 IMPRIMIR sele.</button>
+      <div class="encbtn"><button type="button" id="encSer">MARCAR SERVIT</button><button type="button" id="encTots">PENDENTS</button><button type="button" id="encFil" title="Quins encàrrecs es veuen">VEURE: TOTS</button><button type="button" id="encImpT">🖨 IMPRIMIR TOTS</button><button type="button" id="encImp">🖨 IMPRIMIR sele.</button>
         <button type="button" id="encUp">⬆</button><button type="button" id="encDown">⬇</button><button type="button" id="encTiq" style="margin-top:auto;color:#080">🎫 A TIQUET</button></div>
     </div>
     <div class="enlleg"><span style="color:#111">Fet a mà</span><span style="color:#7b1fa2">📅 De la plantilla</span><span style="color:#00b000">Entregat</span></div>
@@ -410,7 +415,7 @@ let encNou = null;                       // ENTRAR ENCARREC: data triada; el tiq
 const encModo = () => !!(encNou || (encRef && encRef.mod));
 async function abreEnc() {
   if (!cajero) { abreCajeros(true); return; }
-  encV(1); await pintaEncLista(); open('mEnc');
+  encFil = 0; encV(1); await pintaEncLista(); open('mEnc');
 }
 async function pintaEncLista(doc) {
   const j = await api('enc_dia', doc ? '&doc=' + doc : '&f=' + encF + (encTots ? '' : '&pend=1')); if (!j) return;
@@ -419,10 +424,12 @@ async function pintaEncLista(doc) {
   $('encDia').textContent = encF.split('-').reverse().join('/') + ' ' + DIES[new Date(encF + 'T12:00').getDay()];
   $('encTots').textContent = encTots ? 'PENDENTS' : 'TOTS';
   const q = $('encQ').value.trim().toLowerCase(), k = encOrd, num = ['doc', 'cli', 't', 'efe'].includes(k);
-  encL = j.l.filter(e => !q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q);
+  $('encFil').textContent = ['VEURE: TOTS', '📅 DE PLANTILLA', '✍ FETS A MÀ'][encFil];
+  $('encFil').style.color = encFil === 1 ? '#7b1fa2' : '';
+  encL = j.l.filter(e => (!q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q) && (!encFil || (encFil === 1) === !!+e.pl));
   encL.sort((a, b) => num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || '')));
   if (doc) encSel = +doc; else if (!encE()) encSel = encL.length ? +encL[0].doc : null;
-  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${e.tic === 'SI' ? ' serv' : (+e.pl ? ' plan' : '')}"><td>${+e.pl ? '📅 ' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">No hi ha encàrrecs aquest dia.</td></tr>';
+  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${e.tic === 'SI' ? ' serv' : (+e.pl ? ' plan' : '')}"><td>${+e.pl ? '📅 ' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
   pintaEncDet();
 }
 async function pintaEncDet() {
@@ -442,6 +449,8 @@ $('encHoy').onclick = () => { encF = isoD(new Date()); encSel = null; pintaEncLi
 $('encFecD').onchange = () => { if ($('encFecD').value) { encF = $('encFecD').value; encSel = null; pintaEncLista(); } };
 $('encQ').oninput = () => pintaEncLista();
 $('encTots').onclick = () => { encTots = !encTots; pintaEncLista(); };
+let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà
+$('encFil').onclick = () => { encFil = (encFil + 1) % 3; encSel = null; pintaEncLista(); };
 $('encBus').onclick = () => { const n = (prompt('Número d\'encàrrec') || '').trim(); if (/^\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
 const encPas = n => { const i = encL.findIndex(x => +x.doc === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = +t.doc; pintaEncDet(); } };
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
@@ -697,7 +706,7 @@ $('gnOk').onclick = async () => {
   // Fet: torna a la pantalla d'ENCARRECS, al dia generat, amb el resum en un avís
   const r = j.r[0] || {f, fets: 0, ja: [], vacances: [], baixa: []};
   const ll = (t, l) => l.length ? ' · ' + t + ': ' + l.join(', ') : '';
-  encF = r.f; encSel = null; encTots = true; $('encQ').value = ''; encV(1); await pintaEncLista();
+  encF = r.f; encSel = null; encTots = true; encFil = 1; $('encQ').value = ''; encV(1); await pintaEncLista();   // es veuen en llista els generats
   toast(r.fets + ' encàrrec' + (r.fets === 1 ? '' : 's') + ' de plantilla fet' + (r.fets === 1 ? '' : 's') + ' per al ' + fDMY(r.f)
     + ll('ja en tenien', r.ja) + ll('de vacances', r.vacances) + ll('de baixa', r.baixa), 7000);
 };
