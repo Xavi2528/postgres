@@ -302,7 +302,7 @@ function pintaTicket() {
   if (encNou) { if (lines.length) encNou.t = true; else if (encNou.t) encNou = null; }   // buidar el tiquet surt del mode encàrrec
   const t = aPagar(); $('btnTotal').textContent = t === 0 && !lines.length ? '0' : es(t);
   if (encModo()) $('btnTotal').innerHTML = '<small class="encl">ENCÀRREC</small>' + es(total());
-  if (planRef) $('btnTotal').innerHTML = '<small class="encl plan">PLANTILLA · ' + PDIES[planRef.dia] + '</small>' + es(total());
+  if (planRef) $('btnTotal').innerHTML = '<small class="encl plan">' + PDIES[planRef.dia] + '</small>' + es(total());
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
   $('bandLbl').classList.toggle('plband', !buf && !!planRef);                // la barra groga diu de qui i de quin dia és la plantilla
