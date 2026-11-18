@@ -196,6 +196,7 @@ return [
     'Resum per tipus d\'IVA' => 'Resumen por tipo de IVA', 'Base' => 'Base', 'Quota' => 'Cuota', 'Rec.' => 'Rec.', 'Assent.' => 'Asiento', 'NIF' => 'NIF', 'Del' => 'Del', 'al' => 'al',
     'Veu el filtre de sèrie als llistats (privat)' => 'Ve el filtro de serie en los listados (privado)',
     'No pots canviar la clau d\'aquest treballador.' => 'No puedes cambiar la clave de este trabajador.',
+    'La clau ha de ser de números, de 4 a 8 xifres.' => 'La clave ha de ser de números, de 4 a 8 cifras.',
     'Entrada Fórmula' => 'Entrada Fórmula', 'Fórmula' => 'Fórmula', 'Alta' => 'Alta', 'Obrador' => 'Obrador', 'Quantitat a Fabricar' => 'Cantidad a Fabricar', 'Mesura' => 'Medida', 'Cost' => 'Coste',
     '% Quan' => '% Cant', 'Eq. Mesura' => 'Eq. Medida', 'Despesa' => 'Gasto', 'Comentari' => 'Comentario', 'Despeses Fixes' => 'Gastos Fijos', 'Despeses' => 'Gastos', 'Cost Fabricació' => 'Coste Fabricación',
     'Quantitat Total' => 'Cantidad Total', 'Copiar d\'una altra fórmula' => 'Copiar de otra fórmula', 'Recalcular totes les fórmules' => 'Recalcular todas las fórmulas', 'Esborrar la fórmula' => 'Borrar la fórmula',

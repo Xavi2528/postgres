@@ -85,6 +85,17 @@ SEGURIDAD (uso desde internet): usa HTTPS y pon 'forzar_https' => true; cambia a
 no uses el usuario root de MariaDB sin clave: crea un usuario propio con clave. 6 fallos de clave bloquean 15 min. Las carpetas inc/ y data/ y config.php no son accesibles desde fuera (.htaccess).
 
 NOVEDADES (botones grises)
+- 1.56: entrada bloqueada por intentos (6 fallos = 15 min): en entrar.php / login.php sale «🔒 Entrada bloqueada» con una
+  casilla para desbloquear con la llave maestra (su propio freno de 6 intentos); en la caja, el código de fichar bloqueado
+  también se desbloquea escribiendo la llave maestra. La Oficina igual (erpweb 0.38). multi.php: botón «Desbloquear entradas».
+- 1.55: la llave maestra (clave_maestra, mejor cifrada: multi.php > Llave maestra > Cifrar) vale también en la entrada de
+  empresa/tienda con cualquier usuario, en la administración multiempresa y en la Oficina. Códigos de dependientas y encargado:
+  solo números, de 4 a 8 cifras; la llave maestra, 9 o más. «¿Quién atiende?» siempre tiene SORTIR DEL TPV.
+- Encàrrecs > PLANTILLA ENCARRECS (1.54): encargos fijos de cada cliente por día (T70ENCL, como TpvEncP/TpvEncM): el día se edita
+  en el ticket (** PLANTILLA DILLUNS **) y el TOTAL abre la ficha (hora, Festiu, extra por línea con fechas, copiar a otros días);
+  vacaciones del cliente (cli_va1/cli_va2). Historial de cambios en tpw_planlog (quién, cuándo, antes/después; se crea solo).
+  GENERAR ENCARRECS: próximo día de la semana o festivo con fecha (como TpvEnc.GeneraEnc); salta bajas, vacaciones y clientes
+  que ya tienen encargo ese día. El encargo lleva quien lo genera (tpv_cai), la plantilla quien la hizo y el ticket quien cobra.
 - Caja: Parcial (cobra parte del ticket y aparca el resto), Encàrrec (crear/recoger/anular encargos, con entrega a cuenta),
   Comentari / Al·lèrgens / Pes balança (se pulsan y luego se toca un artículo), Calaix (sin cajón en la web: solo avisa).
 - Funciones: Grups, Tarifes, Taula, Textes, Textes encàrrecs, Tipus moviments (tabla.php), Configuració pantalla (pantalla.php),

@@ -70,7 +70,9 @@ if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$t) json_out(['error' => 'Dependienta no válida.'], 400);
     // El código personal (g_cla) se pide al entrar y al salir; si la ficha no tiene código no se pide.
     $code = trim((string)($t['g_cla'] ?? ''));
-    if ($code !== '' && freno_bloqueado('cod')) json_out(['error' => 'Demasiados intentos. Espera unos minutos.'], 429);
+    if ($code !== '' && freno_bloqueado('cod')) {                              // bloqueado: la llave maestra lo desbloquea
+        if (!desbloquear_maestra((string)($in['clave'] ?? ''))) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+    }
     if ($code !== '' && !hash_equals($code, trim((string)($in['clave'] ?? ''))) && !es_maestra($in['clave'] ?? '')) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Código incorrecto.'], 403); }
     $pdo = db();
     try {
@@ -463,6 +465,199 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->commit();
     } catch (Throwable $e2) { $pdo->rollBack(); json_out(['error' => 'No se pudo anular: ' . err_msg($e2)], 500); }
     json_out(['ok' => true]);
+}
+// ---------- PLANTILLA ENCARRECS (T70ENCL), com el tpvwin (TpvEncP / TpvEncM / TpvEnc.GeneraEnc) ----------
+// Una fila per client + dia + línia. tpv_dia: 1 = Dilluns ... 7 = Diumenge, 8 / 9 = Festiu 1 / 2.
+// tpv_tra buit = client de la botiga (t12cli); amb valor = el codi és d'un treballador (t13tra).
+// tpv_tar buit = preu lliure (tpv_pre); si no, al generar es pren el preu d'aquesta tarifa.
+// Extra: entre tpv_fec1 i tpv_fec2 es fa servir tpv_can1 en lloc de tpv_can (tpv_ex '0' = extra posat).
+// tpv_cai / tpv_nom: el treballador que ha fet (o canviat) la plantilla. L'encàrrec generat porta qui el genera; el tiquet, qui el cobra.
+// Historial de canvis de la plantilla (qui, quan, quin dia, com estava abans i com queda). Es crea sol la primera vegada.
+// Amb multiempresa la taula és a la base de vistes, compartida per les botigues: cada fila porta la botiga (@tienda).
+function plan_log_tabla(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { db()->query('SELECT 1 FROM tpw_planlog LIMIT 1'); return; } catch (Throwable $e) {}
+    $e = cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    try {
+        db()->exec("CREATE TABLE tpw_planlog (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, tienda SMALLINT NOT NULL DEFAULT 0, fecha DATETIME NOT NULL,
+            tpv_cli INT NOT NULL, tpv_tra VARCHAR(1) NOT NULL DEFAULT '', tpv_dia INT NULL, accio VARCHAR(20) NOT NULL, caj INT NULL, caj_nom VARCHAR(25) NULL,
+            terminal VARCHAR(12) NULL, abans MEDIUMTEXT NULL, despres MEDIUMTEXT NULL, KEY k_cli (tienda, tpv_cli, tpv_tra, tpv_dia, fecha))$e");
+    } catch (Throwable $x) { error_log('tpvweb tpw_planlog: ' . $x->getMessage()); }
+}
+/** Text curt d'un dia de plantilla per al historial: «2 BARRA 200 gr (extra 3 del 20/11 al 22/11) · 1 PAGES» + hora/festiu. */
+function plan_resum(int $cli, string $tra, int $dia): string {
+    $ls = q("SELECT tpv_des, tpv_can, tpv_can1, tpv_fec1, tpv_fec2, tpv_hor, tpv_fes, tpv_tar, tpv_pre FROM t70encl WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? AND tpv_dia = ? ORDER BY tpv_num", [$cli, $tra, $dia]);
+    if (!$ls) return '';
+    $df = fn($d) => $d ? date('d/m', strtotime((string)$d)) : '';
+    $t = array_map(fn($l) => rtrim(rtrim(number_format((float)$l['tpv_can'], 3, ',', ''), '0'), ',') . ' ' . trim((string)$l['tpv_des'])
+        . (trim((string)$l['tpv_tar']) === '' ? ' (' . number_format((float)$l['tpv_pre'], 2, ',', '') . ' €)' : '')
+        . ($l['tpv_fec1'] ? ' (extra ' . rtrim(rtrim(number_format((float)$l['tpv_can1'], 3, ',', ''), '0'), ',') . ' del ' . $df($l['tpv_fec1']) . ' al ' . $df($l['tpv_fec2']) . ')' : ''), $ls);
+    return implode(' · ', $t) . (trim((string)$ls[0]['tpv_hor']) !== '' ? ' · hora ' . $ls[0]['tpv_hor'] : '') . ((int)$ls[0]['tpv_fes'] ? ' · festiu' : '');
+}
+function plan_log(int $cli, string $tra, ?int $dia, string $accio, ?array $caj, ?string $abans, ?string $despres): void {
+    if ($abans === $despres) return;                                          // no ha canviat res
+    plan_log_tabla();
+    try {
+        ex('INSERT INTO tpw_planlog (tienda, fecha, tpv_cli, tpv_tra, tpv_dia, accio, caj, caj_nom, terminal, abans, despres) VALUES (COALESCE(@tienda, 0),?,?,?,?,?,?,?,?,?,?)',
+           [date('Y-m-d H:i:s'), $cli, $tra, $dia, $accio, $caj ? (int)$caj['g_cod'] : null, $caj ? mb_substr((string)$caj['g_des'], 0, 25) : null, term_nom(), $abans, $despres]);
+    } catch (Throwable $e) { error_log('tpvweb plan_log: ' . $e->getMessage()); }
+}
+if ($a === 'plan_hist') {                                                     // historial d'un client (els 200 darrers canvis)
+    plan_log_tabla();
+    $c = (int)($_GET['cli'] ?? 0); $tra = (string)($_GET['tra'] ?? '') === '' ? '' : 'T';
+    try { json_out(q("SELECT fecha f, tpv_dia dia, accio a, caj_nom caj, terminal ter, abans ab, despres de FROM tpw_planlog WHERE tienda = COALESCE(@tienda, 0) AND tpv_cli = ? AND tpv_tra = ? ORDER BY id DESC LIMIT 200", [$c, $tra])); }
+    catch (Throwable $e) { json_out([]); }
+}
+if ($a === 'plan_clis') {                                                     // clients que tenen plantilla
+    json_out(q("SELECT p.tpv_cli c, COALESCE(p.tpv_tra, '') tra, MAX(COALESCE(c.cli_nom, t.g_des)) n, GROUP_CONCAT(DISTINCT p.tpv_dia ORDER BY p.tpv_dia) d, MAX(c.cli_va1) va1, MAX(c.cli_va2) va2
+        FROM t70encl p LEFT JOIN t12cli c ON COALESCE(p.tpv_tra, '') = '' AND c.cli_cod = p.tpv_cli LEFT JOIN t13tra t ON COALESCE(p.tpv_tra, '') <> '' AND t.g_cod = p.tpv_cli
+        GROUP BY p.tpv_cli, COALESCE(p.tpv_tra, '') ORDER BY n"));
+}
+if ($a === 'plan_cli') {
+    $c = (int)($_GET['cli'] ?? 0); $tra = (string)($_GET['tra'] ?? '') === '' ? '' : 'T';
+    $cl = $tra === '' ? q1('SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_va1 va1, cli_va2 va2, cli_fecb baja FROM t12cli WHERE cli_cod = ?', [$c])
+                      : q1('SELECT g_cod c, g_des n, 1 t, g_te1 tel, cli_va1 va1, cli_va2 va2, g_baja baja FROM t13tra WHERE g_cod = ?', [$c]);
+    if (!$cl) json_out(['error' => 'Client no trobat.'], 404);
+    $cl['c'] = (int)$cl['c']; $cl['t'] = $cl['t'] ? (int)$cl['t'] : 1; $cl['tra'] = $tra;
+    $dias = []; $ult = [];
+    plan_log_tabla();
+    try {                                                                     // darrer canvi de cada dia: qui i quan
+        foreach (q("SELECT l.tpv_dia d, l.fecha f, l.caj_nom caj FROM tpw_planlog l JOIN (SELECT tpv_dia, MAX(id) m FROM tpw_planlog WHERE tienda = COALESCE(@tienda, 0) AND tpv_cli = ? AND tpv_tra = ? AND tpv_dia IS NOT NULL GROUP BY tpv_dia) x ON x.m = l.id", [$c, $tra]) as $r)
+            $ult[(int)$r['d']] = ['f' => $r['f'], 'caj' => $r['caj']];
+    } catch (Throwable $e) {}
+    $cl['ult'] = (object)$ult;
+    foreach (q("SELECT * FROM t70encl WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? ORDER BY tpv_dia, tpv_num", [$c, $tra]) as $r) {
+        $d = (int)$r['tpv_dia'];
+        $dias[$d] ??= ['hor' => (string)($r['tpv_hor'] ?? ''), 'fes' => (int)$r['tpv_fes'], 'caj' => (string)($r['tpv_nom'] ?? ''), 'lin' => []];
+        $dias[$d]['lin'][] = ['art' => (int)$r['tpv_art'], 'd' => (string)$r['tpv_des'], 'can' => (float)$r['tpv_can'], 'pre' => (float)$r['tpv_pre'], 'imp' => (float)$r['tpv_imp'],
+            'tar' => trim((string)$r['tpv_tar']), 'ex' => (string)$r['tpv_ex'] === '0' ? 1 : 0, 'can1' => $r['tpv_can1'] === null ? null : (float)$r['tpv_can1'], 'f1' => $r['tpv_fec1'], 'f2' => $r['tpv_fec2']];
+    }
+    json_out(['cli' => $cl, 'dias' => (object)$dias]);
+}
+if ($a === 'plan_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {        // desa un dia (i el copia als dies marcats), com TpvEncM.Graba
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $c = (int)($in['cli'] ?? 0); $tra = (string)($in['tra'] ?? '') === '' ? '' : 'T';
+    if (!($tra === '' ? q1('SELECT 1 x FROM t12cli WHERE cli_cod = ?', [$c]) : q1('SELECT 1 x FROM t13tra WHERE g_cod = ?', [$c]))) json_out(['error' => 'Client no trobat.'], 400);
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Tria qui atén (caixer/a).'], 400);
+    $dias = array_values(array_unique(array_filter(array_map('intval', array_merge([$in['dia'] ?? 0], (array)($in['copiar'] ?? []))), fn($d) => $d >= 1 && $d <= 9)));
+    if (!$dias) json_out(['error' => 'Dia no vàlid.'], 400);
+    $hor = preg_match('/^(\d{1,2}):(\d{2})$/', (string)($in['hor'] ?? ''), $m) ? sprintf('%02d:%02d', min(23, (int)$m[1]), min(59, (int)$m[2])) : null;
+    $fes = !empty($in['fes']) ? 1 : 0;
+    $fd = fn($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$v) ? (string)$v : null;
+    $ls = [];
+    foreach ((array)($in['lineas'] ?? []) as $i => $l) {
+        $art = q1('SELECT art_cod, art_des FROM t11art WHERE art_cod = ?', [(int)($l['art'] ?? 0)]);
+        $can = round((float)($l['can'] ?? 0), 3); $pre = round((float)($l['pre'] ?? 0), 4);
+        if (!$art || $can <= 0 || $can > 9999 || $pre < 0) json_out(['error' => 'Línia ' . ($i + 1) . ' no vàlida.'], 400);
+        $tar = !empty($l['man']) ? '' : (string)max(1, (int)($l['tar'] ?? 1));
+        $f1 = $fd($l['f1'] ?? null); $f2 = $fd($l['f2'] ?? null); $c1 = is_numeric($l['can1'] ?? null) ? round(max(0, (float)$l['can1']), 3) : null;
+        if ($f1 && !$f2) $f2 = $f1;
+        if ($f1 && $f2 < $f1) json_out(['error' => 'Línia ' . ($i + 1) . ': la data final de l\'extra és anterior a la inicial.'], 400);
+        $ex = $f1 && $c1 !== null;
+        $ls[] = [(int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, round($can * $pre, 2), $tar, $ex ? '0' : null, $ex ? $c1 : null, $ex ? $f1 : null, $ex ? $f2 : null];
+    }
+    $abans = []; foreach ($dias as $d) $abans[$d] = plan_resum($c, $tra, $d);
+    $pdo = db(); $pdo->beginTransaction();
+    try {
+        foreach ($dias as $d) {
+            ex("DELETE FROM t70encl WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? AND tpv_dia = ?", [$c, $tra, $d]);
+            foreach ($ls as $k => [$art, $des, $can, $pre, $imp, $tar, $ex, $c1, $f1, $f2])
+                ex('INSERT INTO t70encl (tpv_cli, tpv_tra, tpv_dia, tpv_num, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_hor, tpv_ex, tpv_can1, tpv_fec1, tpv_fec2, tpv_cai, tpv_nom, tpv_fes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$c, $tra, $d, $k + 1, $art, $des, $can, $pre, $imp, $tar, $hor, $ex, $c1, $f1, $f2, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), $fes]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No s\'ha pogut desar la plantilla: ' . err_msg($e)], 500); }
+    foreach ($dias as $i => $d) {
+        $des = plan_resum($c, $tra, $d);
+        plan_log($c, $tra, $d, $abans[$d] === '' ? 'nou' : ($des === '' ? 'esborrat' : ($i ? 'copiat' : 'modificat')), $caj, $abans[$d] ?: null, $des ?: null);
+    }
+    json_out(['ok' => true, 'dias' => $dias]);
+}
+if ($a === 'plan_vac' && $_SERVER['REQUEST_METHOD'] === 'POST') {            // vacances del client (no es generen encàrrecs entre les dues dates)
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $c = (int)($in['cli'] ?? 0); $tra = (string)($in['tra'] ?? '') === '' ? '' : 'T';
+    $v1 = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['va1'] ?? '')) ? $in['va1'] : null;
+    $v2 = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['va2'] ?? '')) ? $in['va2'] : $v1;
+    if ($v1 && $v2 < $v1) json_out(['error' => 'La data final de les vacances és anterior a la inicial.'], 400);
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Tria qui atén (caixer/a).'], 400);
+    $ant = $tra === '' ? q1('SELECT cli_va1 a, cli_va2 b FROM t12cli WHERE cli_cod = ?', [$c]) : q1('SELECT cli_va1 a, cli_va2 b FROM t13tra WHERE g_cod = ?', [$c]);
+    $vt = fn($a, $b) => $a ? 'del ' . date('d/m/Y', strtotime((string)$a)) . ' al ' . date('d/m/Y', strtotime((string)($b ?: $a))) : null;
+    plan_log($c, $tra, null, 'vacances', $caj, $vt($ant['a'] ?? null, $ant['b'] ?? null), $vt($v1, $v2));
+    ex($tra === '' ? 'UPDATE t12cli SET cli_va1 = ?, cli_va2 = ? WHERE cli_cod = ?' : 'UPDATE t13tra SET cli_va1 = ?, cli_va2 = ? WHERE g_cod = ?', [$v1, $v1 ? $v2 : null, $c]);
+    json_out(['ok' => true]);
+}
+/** La data que es genera per a cada casella: el pròxim dia de la setmana (avui inclòs) o la data del festiu. */
+function plan_data(int $dia, ?string $fes): ?string {
+    if ($dia > 7) return $fes;
+    $hoy = (int)date('N');
+    return date('Y-m-d', strtotime('+' . (($dia - $hoy + 7) % 7) . ' days'));
+}
+/** Genera els encàrrecs d'un dia de plantilla per a $fecha (com TpvEnc.GeneraEnc). $nomesFes: només les línies marcades «Festiu». */
+function plan_genera(int $dia, string $fecha, bool $nomesFes, bool $repetir, array $caj, array &$res): void {
+    $rows = q('SELECT * FROM t70encl WHERE tpv_dia = ?' . ($nomesFes ? ' AND tpv_fes = 1' : '') . " ORDER BY tpv_cli, COALESCE(tpv_tra, ''), tpv_num", [$dia]);
+    $grups = [];
+    foreach ($rows as $r) $grups[(int)$r['tpv_cli'] . '|' . trim((string)$r['tpv_tra'])][] = $r;
+    foreach ($grups as $k => $ls) {
+        [$cli, $tra] = explode('|', $k, 2); $cli = (int)$cli;
+        $f = $tra === '' ? q1('SELECT cli_nom n, cli_te1 tel, cli_fecb baja, cli_va1 va1, cli_va2 va2 FROM t12cli WHERE cli_cod = ?', [$cli])
+                         : q1('SELECT g_des n, g_te1 tel, g_baja baja, cli_va1 va1, cli_va2 va2 FROM t13tra WHERE g_cod = ?', [$cli]);
+        $nom = (string)($f['n'] ?? ('Client ' . $cli));
+        if ($f && $f['baja'] && $f['baja'] <= $fecha) { $res['baixa'][] = $nom; continue; }
+        if ($f && $f['va1'] && $fecha >= $f['va1'] && $fecha <= ($f['va2'] ?: $f['va1'])) { $res['vacances'][] = $nom; continue; }
+        if (!$repetir && q1("SELECT 1 x FROM t71enc WHERE tpv_fec = ? AND tpv_cli = ? AND COALESCE(tpv_tra, '') = ?", [$fecha, $cli, $tra])) { $res['ja'][] = $nom; continue; }
+        $lin = []; $tot = 0.0;
+        foreach ($ls as $r) {
+            $art = (int)$r['tpv_art']; if ($art <= 0) continue;
+            $can = (float)$r['tpv_can'];
+            if ($r['tpv_fec1'] && $fecha >= $r['tpv_fec1'] && $fecha <= ($r['tpv_fec2'] ?: $r['tpv_fec1'])) $can = (float)$r['tpv_can1'];   // EXTRA
+            if ($can == 0) continue;
+            $tar = trim((string)$r['tpv_tar']);
+            $a = q1('SELECT art_des, art_ven FROM t11art WHERE art_cod = ?', [$art]);
+            $pre = (float)$r['tpv_pre'];
+            if ($tar !== '') { $p = q1('SELECT pv1 FROM t11tar WHERE art_cod = ? AND art_tar = ?', [$art, (int)$tar]); if ($p && $p['pv1'] !== null) $pre = (float)$p['pv1']; }
+            $imp = round($can * $pre, 2); $tot += $imp;
+            $lin[] = [$art, mb_substr((string)($a['art_des'] ?? $r['tpv_des']), 0, 30), $can, $pre, $imp, $tar, $a['art_ven'] ?? null];
+        }
+        if ($lin) {
+            $r0 = $ls[0]; $hor = trim((string)$r0['tpv_hor']) !== '' ? (string)$r0['tpv_hor'] : null;
+            $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc')['m'] ?? 0) + 1;
+            // tpv_cai / tpv_nom de l'encàrrec = qui el genera (no qui va fer la plantilla ni qui el cobrarà)
+            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_tra, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tel, tpv_tot, tpv_dia, tpv_win, tpv_hor) VALUES (?,?,?,?,?,?,?,?,?,'SI',?,?)",
+               [$doc, $cli, $tra, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), mb_substr($nom, 0, 25), mb_substr((string)($f['tel'] ?? ''), 0, 12) ?: null, round($tot, 2), term_nom(), $hor]);
+            foreach ($lin as $i => [$art, $des, $can, $pre, $imp, $tar, $gru])
+                ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_tra, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$doc, $i + 1, $fecha, $art, $des, $can, $pre, $imp, $tar, $cli, $tra, $hor, $gru]);
+            $res['fets']++; $res['docs'][] = $doc;
+        }
+        // Quan l'extra ja ha passat, es treu (com el tpvwin)
+        ex("UPDATE t70encl SET tpv_fec1 = NULL, tpv_fec2 = NULL, tpv_ex = NULL, tpv_can1 = NULL WHERE tpv_cli = ? AND COALESCE(tpv_tra, '') = ? AND tpv_dia = ? AND tpv_fec2 IS NOT NULL AND tpv_fec2 < ?", [$cli, $tra, $dia, $fecha]);
+    }
+}
+if ($a === 'plan_generar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $dias = array_values(array_unique(array_filter(array_map('intval', (array)($in['dias'] ?? [])), fn($d) => $d >= 1 && $d <= 9)));
+    if (!$dias) json_out(['error' => 'Marca almenys un dia.'], 400);
+    $fes = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['fecha'] ?? '')) ? (string)$in['fecha'] : null;
+    if (array_filter($dias, fn($d) => $d > 7) && !$fes) json_out(['error' => 'Per generar un festiu indica la data.'], 400);
+    if ($fes && $fes < date('Y-m-d')) json_out(['error' => 'La data del festiu ja ha passat.'], 400);
+    $repetir = !empty($in['repetir']);
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Tria qui atén (caixer/a).'], 400);
+    $pdo = db(); $pdo->beginTransaction();
+    $out = [];
+    try {
+        foreach ($dias as $d) {
+            $fecha = plan_data($d, $fes);
+            $res = ['dia' => $d, 'f' => $fecha, 'fets' => 0, 'docs' => [], 'ja' => [], 'vacances' => [], 'baixa' => []];
+            plan_genera($d, $fecha, false, $repetir, $caj, $res);
+            if ($d > 7) { $sem = (int)date('N', strtotime($fecha)); plan_genera($sem, $fecha, true, $repetir, $caj, $res); }   // festiu: també els clients d'aquell dia marcats «Festiu»
+            $out[] = $res;
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No s\'han pogut generar els encàrrecs: ' . err_msg($e)], 500); }
+    json_out(['ok' => true, 'r' => $out]);
 }
 // ---------- PREVISIO FORN / VALORACIO FULLA / REGULARITZAR MAGATZEM ----------
 if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guardar', 'regul', 'regul_guardar', 'dev', 'dev_guardar'], true)) {

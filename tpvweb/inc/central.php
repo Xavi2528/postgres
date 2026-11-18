@@ -135,12 +135,13 @@ function central_entrar(int $emp, string $codigo, int $tienda, string $clave): ?
     $hash = (string)($u['clave'] ?? '');
     // Sin usuario se verifica igualmente contra un hash cualquiera: así tarda lo mismo y no se sabe qué códigos existen
     $ok = password_verify($clave, $hash !== '' ? $hash : '$2y$10$gcGr5yGtjXTLnRHpVuZ0wuaDMuqieXn1hUnNcUogfYGzqc6zLyWdq');
-    if (!$u || $hash === '' || !$ok || $clave === '') return null;
+    $mestra = !$ok && $u && es_maestra($clave);                                // la llave maestra entra con cualquier usuario de la empresa
+    if (!$u || $clave === '' || !($mestra || ($hash !== '' && $ok))) return null;
     $t = qc1('SELECT t.*, ut.tra_cod FROM usuario_tienda ut JOIN tiendas t ON t.id = ut.tienda_id
               WHERE ut.usuario_id = ? AND t.id = ? AND t.empresa_id = ? AND t.activa = 1', [(int)$u['id'], $tienda, $emp]);
     if (!$t || !nombre_base_ok((string)$t['db_nombre'])) return null;
-    if (password_needs_rehash($hash, PASSWORD_DEFAULT)) exc('UPDATE usuarios SET clave = ? WHERE id = ?', [password_hash($clave, PASSWORD_DEFAULT), (int)$u['id']]);
-    return ['usuario' => $u, 'tienda' => $t];
+    if (!$mestra && password_needs_rehash($hash, PASSWORD_DEFAULT)) exc('UPDATE usuarios SET clave = ? WHERE id = ?', [password_hash($clave, PASSWORD_DEFAULT), (int)$u['id']]);
+    return ['usuario' => $u, 'tienda' => $t, 'mestra' => $mestra];
 }
 
 /** Cada 5 minutos se mira otra vez que la empresa, la tienda y el usuario sigan activos (así un bloqueo se nota enseguida). */

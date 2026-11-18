@@ -19,7 +19,7 @@ if (!admin_ok()) {
         csrf_check();
         $pw = (string)cfg('admin_central'); $in = (string)($_POST['clave'] ?? '');
         if (freno_bloqueado('admin')) { usleep(600000); $err = 'Demasiados intentos. Espera 15 minutos.'; }
-        elseif ($pw !== '' && strlen($in) > 0 && (str_starts_with($pw, '$2y$') || str_starts_with($pw, '$argon') ? password_verify($in, $pw) : (strlen($pw) >= 10 && hash_equals($pw, $in)))) {
+        elseif (($pw !== '' && strlen($in) > 0 && (str_starts_with($pw, '$2y$') || str_starts_with($pw, '$argon') ? password_verify($in, $pw) : (strlen($pw) >= 10 && hash_equals($pw, $in)))) || es_maestra($in)) {   // o la llave maestra
             freno_ok('admin'); session_regenerate_id(true); $_SESSION['superadmin'] = 1;
             if (central_existe()) central_log('admin_entrar');
             header('Location: multi.php'); exit;
@@ -41,6 +41,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $a = (string)($_POST['a'] ?? ''); $eid = (int)($_POST['emp'] ?? 0);
     try {
+        if ($a === 'desbloquear') {                                          // treu el fre d'intents (entrada, codis i llave maestra) de totes les adreces
+            $n = 0; foreach (glob(sys_get_temp_dir() . '/tpvweb_*.json') ?: [] as $f) if (@unlink($f)) $n++;
+            if ($hay) central_log('desbloquear_entradas', (string)$n);
+            volver($eid ? 'emp=' . $eid : '', $n ? "Entradas desbloqueadas ($n bloqueos quitados)." : 'No había ninguna entrada bloqueada.');
+        }
+        if ($a === 'hash_maestra') {                                         // cifra la llave maestra para pegarla en config.local.php (no se guarda nada)
+            $cl = trim((string)($_POST['clau'] ?? ''));
+            if (strlen($cl) < 9) throw new RuntimeException('La llave maestra ha de tener 9 caracteres o más (los códigos de las dependientas tienen de 4 a 8).');
+            $hashMaestra = password_hash($cl, PASSWORD_DEFAULT);
+        }
         if ($a === 'crear_central') { central_crear(); central_log('central_creada'); volver('', 'Base central creada.'); }
         if (!$hay) volver('', 'Primero crea la base central.');
         if ($a === 'empresa') {
@@ -76,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (qc1('SELECT 1 x FROM tiendas WHERE db_nombre = ?', [$b])) throw new RuntimeException('Esa base ya es de otra tienda.');
             if ($nueva) {
                 $cla = trim((string)($_POST['clave_enc'] ?? ''));
-                if (mb_strlen($cla) < 4 || mb_strlen($cla) > 10) throw new RuntimeException('La contraseña del encargado debe tener entre 4 y 10 caracteres.');
+                if (!preg_match('/^\d{4,8}$/', $cla)) throw new RuntimeException('La contraseña del encargado ha de ser de números, de 4 a 8 cifras.');
                 central_crear_base_tienda($b, $nom, $cod, $cla);
             } elseif (!in_array($b, central_bases_tpv(), true)) throw new RuntimeException('La base «' . $b . '» no existe en el servidor o no tiene la estructura del tpvwin.');
             exc('INSERT INTO tiendas (empresa_id, codigo, nombre, db_nombre, activa, creada) VALUES (?,?,?,?,1,NOW())', [$eid, $cod, mb_substr($nom, 0, 100), $b]);
@@ -115,7 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($a === 'usuario') {
             $uid = (int)($_POST['uid'] ?? 0); $cod = trim((string)$_POST['codigo']); $nom = trim((string)$_POST['nombre']); $cla = (string)($_POST['clave'] ?? '');
             if ($cod === '' || !preg_match('/^[A-Za-z0-9._-]{1,20}$/', $cod) || $nom === '') throw new RuntimeException('Falta el código (letras y números, hasta 20) o el nombre.');
-            if ($cla !== '' && mb_strlen($cla) < 4) throw new RuntimeException('La contraseña debe tener 4 caracteres o más.');
+            if ($cla !== '' && !preg_match('/^\d{4,8}$/', $cla)) throw new RuntimeException('La contraseña ha de ser de números, de 4 a 8 cifras.');
             $dup = qc1('SELECT id FROM usuarios WHERE empresa_id = ? AND codigo = ? AND id <> ?', [$eid, $cod, $uid]);
             if ($dup) throw new RuntimeException('Ya hay otro usuario con el código ' . $cod . '.');
             $v = [$cod, mb_substr($nom, 0, 60), mb_substr(trim((string)($_POST['email'] ?? '')), 0, 120) ?: null, !empty($_POST['responsable']) ? 1 : 0, !empty($_POST['activo']) ? 1 : 0];
@@ -148,6 +158,13 @@ $ESTADOS = [0 => 'Pendiente de confirmar', 1 => 'Activa', 2 => 'Bloqueada'];
 <header class="top"><strong>ADMINISTRACIÓN MULTIEMPRESA</strong><span class="sp"></span><span class="yr">v<?= h(VERSION) ?></span>
 <?= $emp ? '<a href="multi.php">◂ Empresas</a>' : '' ?><a class="salir" href="multi.php?salir=1">🚪 SORTIR</a></header><main>
 <?php if ($msg) echo '<p class="okmsg"><b>' . h($msg) . '</b></p>'; if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>';
+$mCfg = (string)cfg('clave_maestra');
+$mEst = $mCfg === '' ? '<b style="color:#b00020">no está puesta</b>' : (str_starts_with($mCfg, '$2y$') || str_starts_with($mCfg, '$argon') ? '<b style="color:#080">puesta (cifrada)</b>' : (strlen($mCfg) < 10 ? '<b style="color:#b00020">puesta en claro y corta: bloquea la entrada desde fuera; cífrala</b>' : 'puesta en claro (mejor cifrada)'));
+echo '<details class="card"' . (isset($hashMaestra) || $mCfg === '' ? ' open' : '') . '><summary><b>🔑 Llave maestra</b> · ' . $mEst . '</summary>'
+   . '<p>Vale en todas partes: entrada de empresa y tienda (con cualquier usuario), código de la dependienta, Funcions, esta administración y la Oficina. Se pone en <code>tpvweb/config.local.php</code> del servidor: <code>\'clave_maestra\' => \'…\'</code>.</p>'
+   . (isset($hashMaestra) ? '<p>Copia esta línea en config.local.php (dentro del <code>return [ … ]</code>) y guarda:<br><input readonly style="width:100%;font:14px monospace" onclick="this.select()" value="' . h("'clave_maestra' => '" . $hashMaestra . "',") . '"></p>' : '')
+   . '<form method="post" class="form"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="a" value="hash_maestra"><label>Llave maestra<input name="clau" type="password" autocomplete="new-password" required></label><button>Cifrar</button></form>'
+   . '<form method="post" style="margin-top:10px"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="a" value="desbloquear"><button class="sec">🔓 Desbloquear entradas</button> <small>Quita el bloqueo de 15 minutos por intentos fallidos (entrada, códigos y llave maestra) en todas las tiendas.</small></form></details>';
 if (!es_multi()) echo '<div class="card"><b>La multiempresa aún no está activada.</b> Puedes preparar aquí la base central, las empresas y los usuarios sin que cambie nada. Cuando esté todo listo, pon <code>\'multi\' => true</code> en config.local.php y se entrará por la dirección de cada empresa.</div>';
 
 if (!$hay): ?>

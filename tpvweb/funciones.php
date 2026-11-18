@@ -5,7 +5,7 @@ if (isset($_GET['fin'])) { unset($_SESSION['func'], $_SESSION['perm'], $_SESSION
 $msg = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['maestra'])) {          // llave maestra: abre todos los permisos
     csrf_check();
-    if (es_maestra($_POST['maestra'])) { $_SESSION['perm'] = str_repeat('S', 38); header('Location: funciones.php'); exit; }
+    if (es_maestra($_POST['maestra'], true)) { $_SESSION['perm'] = str_repeat('S', 38); header('Location: funciones.php'); exit; }
     usleep(600000); $msg = 'Código incorrecto.';
 }
 if (isset($_GET['no'])) $msg = 'No tienes permiso para: ' . h(PERMISOS[(int)$_GET['no'] - 1] ?? '') . '. Usa la llave maestra para entrar.';

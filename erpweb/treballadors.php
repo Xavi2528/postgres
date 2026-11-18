@@ -45,8 +45,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             f_guardar('trabajo', $campsT, 'g_cod = ?', [$cod]);
             // Clau d'entrada: només es desa si se n'escriu una; sense el permís no es pot canviar la d'un treballador que el tingui
             $cla = trim((string)($_POST['g_cla'] ?? ''));
-            if ($cla !== '') {
+            if ($cla !== '' && $cla !== trim((string)(q1('SELECT g_cla FROM trabajo WHERE g_cod = ?', [$cod])['g_cla'] ?? ''))) {   // només si canvia
                 if (!$priv && !empty(q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [$cod])['g_vser'])) throw new RuntimeException('No pots canviar la clau d\'aquest treballador.');
+                if (!preg_match('/^\d{4,8}$/', $cla)) throw new RuntimeException('La clau ha de ser de números, de 4 a 8 xifres.');   // com el TPV; la llave mestra en té 9 o més
                 ex('UPDATE trabajo SET g_cla = ? WHERE g_cod = ?', [mb_substr($cla, 0, 10), $cod]);
             }
             // permisos: una xifra 0/1 per node
@@ -109,7 +110,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $dies = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
 ?>
 <section id="td" class="pest" role="tabpanel"><div class="dues"><div>
-  <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 10, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="password" name="g_cla" value="" maxlength="10" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" autocomplete="new-password" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
+  <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 8, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="password" name="g_cla" value="" maxlength="8" inputmode="numeric" pattern="\d{4,8}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" autocomplete="new-password" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
   <div class="fila"><?= f_txt('g_pob', 'Població', $f, 25, 30) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>
   <?= f_txt('g_cat', 'Categoria', $f, 35, 36) ?><?= f_txt('g_dni', 'DNI', $f, 12, 12) ?>
   <div class="fila"><?= f_txt('g_te1', 'Telèfon', $f, 12, 13) ?><?= f_txt('g_te2', '', $f, 12, 13) ?></div>

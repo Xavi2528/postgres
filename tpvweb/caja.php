@@ -109,7 +109,35 @@ head('Caja', 'caja.php', true);
     </div>
     <div class="encdet"><div style="flex:1"><table class="encl" id="encLin"></table></div><div style="flex:1;padding:6px" id="encInf"></div></div>
     <div class="encbot"><button type="button" class="bad" id="encAnu">🗑 ANUL·LAR ENCARREC</button><button type="button" id="encBus">🔍 BUSCAR nº</button><button type="button" id="encNou">💬 ENTRAR ENCARREC</button><button type="button" id="encMod">📌 MODIFICAR</button>
-      <button type="button" disabled title="Properament">GENERAR ENCARRECS</button><button type="button" disabled title="Properament">PLANTILLA ENCARRECS</button><button type="button" data-close>🚪 SORTIR</button></div>
+      <button type="button" id="encGen">⚙ GENERAR ENCARRECS</button><button type="button" id="encPlan">📅 PLANTILLA ENCARRECS</button><button type="button" data-close>🚪 SORTIR</button></div>
+  </div>
+  <div id="encV4" style="display:none;flex-direction:column;flex:1;min-height:0">
+    <h2 class="enctit">PLANTILLA ENCARRECS <b id="plNom" style="color:#000"></b>
+      <span style="margin-left:auto;display:flex;gap:6px"><input id="plQ" placeholder="🔍 client (nom o codi)" style="width:220px" autocomplete="off"><button type="button" class="sec" id="plBus">BUSCAR</button><button type="button" class="sec" id="plTorna">◂ ENCARRECS</button></span></h2>
+    <div id="plRes" class="enctxl" style="display:none"></div>
+    <div class="plmid">
+      <div class="pllst"><table class="encl"><thead><tr><th>CLIENT</th><th>DIES</th></tr></thead><tbody id="plClis"></tbody></table></div>
+      <div class="plsem" id="plSem"><p style="padding:20px;font-size:18px">Tria un client de la llista o busca'l per posar-li la plantilla.</p></div>
+    </div>
+    <div class="plvac" id="plVac" style="display:none"><label class="chk"><input type="checkbox" id="plVacOn"> VACANCES</label>
+      <span id="plVacF">del <input type="date" id="plVa1"> al <input type="date" id="plVa2"></span><button type="button" id="plVacOk">✔ Desar vacances</button><small>Entre aquestes dates no es generen els seus encàrrecs.</small></div>
+  </div>
+  <div id="encV5" style="display:none;flex-direction:column;flex:1;min-height:0">
+    <h2 class="enctit">PLANTILLA <span id="pfTit"></span> <b id="pfTot" style="margin-left:auto;font-size:20px"></b></h2>
+    <div class="encf"><div class="encc"><label>HORA LLIURAMENT<input id="pfHor" type="time"></label><label class="chk" title="Si es genera un festiu amb data, aquest client també hi surt"><input type="checkbox" id="pfFes"> FESTIU (també els festius)</label></div>
+      <div class="encc"><b style="color:#1d2fd0">COPIAR TAMBÉ A:</b><div id="pfCop" style="display:flex;flex-wrap:wrap;gap:4px 12px"></div></div></div>
+    <div class="enctab" style="margin-top:8px"><table class="encl"><thead><tr><th>ARTICLE</th><th class="n">QUANT.</th><th class="n">P.V.P</th><th class="n">TOTAL</th><th class="acom">EXTRA quant.</th><th class="acom">des del</th><th class="acom">fins al</th></tr></thead><tbody id="pfLin"></tbody></table></div>
+    <p style="margin:6px 0"><small>EXTRA: entre les dues dates es posa aquesta quantitat en lloc de la normal (quan ha passat, s'esborra sola). Per canviar els articles, torna al tiquet.</small></p>
+    <div class="encc" style="flex-direction:row;justify-content:center"><button type="button" id="pfOk" style="font-size:18px">✔ DESAR PLANTILLA</button><button type="button" class="sec" id="pfTiq">◂ TORNAR AL TIQUET</button><button type="button" class="bad" id="pfNo">✖ SORTIR SENSE DESAR</button></div>
+  </div>
+  <div id="encV6" style="display:none;padding:10px 20px">
+    <h2 style="color:#1d2fd0">GENERAR ENCARRECS DE LA PLANTILLA</h2>
+    <p>Marca els dies. Cada dia de la setmana és el <b>pròxim</b> (avui inclòs). Els festius es generen a la data que posis, amb la seva plantilla i els clients d'aquell dia de la setmana marcats «Festiu».</p>
+    <div id="gnDies" class="gndies"></div>
+    <p id="gnFesP" style="font-size:18px">Data del festiu <input type="date" id="gnFes" style="font-size:18px"> <b id="gnFesD"></b></p>
+    <label class="chk" style="font-size:17px"><input type="checkbox" id="gnRep"> Crear-lo també als clients que ja tenen encàrrec aquell dia</label>
+    <p><button type="button" id="gnOk" style="font-size:18px">⚙ GENERAR</button> <button type="button" class="sec" id="gnNo">Tornar</button></p>
+    <div id="gnRes" style="font-size:16px"></div>
   </div>
   <div id="encV2" style="display:none;flex-direction:column;flex:1;min-height:0">
     <div class="encf"><div class="encc"><div><b id="encTit">TOTAL ENCARREC</b> <b id="encTot" style="float:right;font-size:20px"></b></div>
@@ -136,6 +164,21 @@ head('Caja', 'caja.php', true);
 #mEnc .tq button{font:700 clamp(14px,2.4vh,24px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);min-width:0;color:#111}
 #mEnc .tq button.vac{visibility:hidden}#mEnc .tq button.on,#mEnc .tq button:active{background:#ffe08a}
 #btnTotal small.encl{display:block;background:#080;color:#fff;font-size:16px;padding:1px 4px}
+#btnTotal small.encl.plan{background:#b45f00}
+#mEnc .plmid{flex:1;display:flex;gap:8px;min-height:0}
+#mEnc .pllst{width:260px;overflow:auto;background:#fff;border:1px solid #999}
+#mEnc #plClis tr{cursor:pointer}#mEnc #plClis tr.on td{background:#0a6fd6;color:#fff}
+#mEnc .plsem{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;align-content:start}
+#mEnc .pldia{background:#fff;border:1px solid #999;display:flex;flex-direction:column;min-height:120px}
+#mEnc .pldia>button{font:700 16px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:0;border-bottom:1px solid #999;padding:6px;text-align:left;display:flex;justify-content:space-between}
+#mEnc .pldia>button.fes{color:#d00}
+#mEnc .pldia table{font-size:13px}#mEnc .pldia td{padding:2px 4px}#mEnc .pldia tr.ext td{color:#d00}
+#mEnc .plvac{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;background:#fde3a7;border:1px solid #c9a;padding:6px 10px;font-weight:700;color:#1d2fd0}
+#mEnc #pfLin input{font-size:16px;width:100%;min-width:0}#mEnc #pfLin td{white-space:nowrap}
+#mEnc .gndies{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#mEnc .gndies label{font:700 17px system-ui,sans-serif;color:#1d2fd0;background:#fff;border:1px solid #999;padding:10px 14px;display:flex;gap:8px;align-items:center}
+#mEnc .gndies small{color:#555;font-weight:400}
+@media (max-width:820px){#mEnc .plmid{flex-direction:column}#mEnc .pllst{width:auto;max-height:24vh}}
 </style>
 <script src="assets/teclado.js"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -233,6 +276,7 @@ function pintaTicket() {
   if (encNou) { if (lines.length) encNou.t = true; else if (encNou.t) encNou = null; }   // buidar el tiquet surt del mode encàrrec
   const t = aPagar(); $('btnTotal').textContent = t === 0 && !lines.length ? '0' : es(t);
   if (encModo()) $('btnTotal').innerHTML = '<small class="encl">** ENCARREC **</small>' + es(total());
+  if (planRef) $('btnTotal').innerHTML = '<small class="encl plan">** PLANTILLA ' + PDIES[planRef.dia] + ' **</small>' + es(total());
   const cont = document.querySelector('.tkt'); cont.scrollTop = cont.scrollHeight;
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
 }
@@ -241,7 +285,8 @@ $('lines').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) 
 function pintaTarifa() {
   const t = D.tarifas.find(x => x.c === tarifa);
   $('tarNom').textContent = t ? t.d : 'Tarifa ' + tarifa;
-  $('info').textContent = (cli ? 'Cliente: ' + cli.n : 'Sin cliente') + ' · Tarifa ' + (t ? t.d : tarifa) + (encRef ? ' · ENCARGO nº ' + encRef.doc + (encRef.efe > 0 ? ' · a cuenta ' + es(encRef.efe) + ' €' : '') : '');
+  $('info').textContent = (cli ? 'Cliente: ' + cli.n : 'Sin cliente') + ' · Tarifa ' + (t ? t.d : tarifa) + (encRef ? ' · ENCARGO nº ' + encRef.doc + (encRef.efe > 0 ? ' · a cuenta ' + es(encRef.efe) + ' €' : '') : '')
+    + (planRef ? ' · PLANTILLA ' + planRef.n + ' ' + PDIES[planRef.dia] : '');
   pintaGrid();
 }
 
@@ -289,6 +334,7 @@ let parcU = [];
 $('btnParcial').onclick = () => {
   if (!cajero) { abreCajeros(true); return; }
   if (!lines.length) { toast('No hay líneas en el ticket'); return; }
+  if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir'); return; }
   if (total() < 0) { toast('No disponible con devoluciones'); return; }
   parcU = []; lines.forEach((l, i) => {
     const entera = Number.isInteger(l.can) && l.can > 1;
@@ -323,7 +369,7 @@ const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '
 const DIES = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'];
 let encF = isoD(new Date()), encTots = true, encOrd = 'n', encSel = null, encL = [];
 const encE = () => encL.find(x => +x.doc === encSel);
-const encV = n => { $('encV1').style.display = n === 1 ? 'flex' : 'none'; $('encV2').style.display = n === 2 ? 'flex' : 'none'; $('encV3').style.display = n === 3 ? '' : 'none'; $('encTxL').style.display = 'none'; $('encErr').textContent = ''; };
+const encV = n => { [1, 2, 4, 5].forEach(i => $('encV' + i).style.display = n === i ? 'flex' : 'none'); [3, 6].forEach(i => $('encV' + i).style.display = n === i ? '' : 'none'); $('encTxL').style.display = 'none'; $('plRes').style.display = 'none'; $('encErr').textContent = ''; };
 let encNou = null;                       // ENTRAR ENCARREC: data triada; el tiquet que es fa és l'encàrrec i el TOTAL obre la fitxa
 const encModo = () => !!(encNou || (encRef && encRef.mod));
 async function abreEnc() {
@@ -449,6 +495,147 @@ async function encImprimir(docs, tit) {
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Encàrrecs</title><style>body{font:14px monospace;width:72mm;margin:0}.t{page-break-after:always;padding:4px}h3{margin:4px 0}table{width:100%;border-collapse:collapse}</style>${h}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close();
 }
 $('encImp').onclick = () => encImprimir([encSel]); $('encImpT').onclick = () => encImprimir(encL.map(e => +e.doc));
+
+// ---------- PLANTILLA ENCARRECS (com TpvEncP / TpvEncM del tpvwin) ----------
+// Cada client té, per a cada dia (Dilluns..Diumenge, Festiu 1 i 2), els articles que s'emporta. Un dia s'edita al tiquet
+// (rètol ** PLANTILLA DILLUNS **) i el TOTAL obre la fitxa: hora, festiu, extres per línia i copiar a altres dies.
+const PDIES = ['', 'DILLUNS', 'DIMARTS', 'DIMECRES', 'DIJOUS', 'DIVENDRES', 'DISSABTE', 'DIUMENGE', 'FESTIU 1', 'FESTIU 2'];
+let plC = null, plD = {}, planRef = null;
+const fDM = d => d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) : '';
+const fDMY = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '';
+const nq = v => (+v).toLocaleString('es-ES', {maximumFractionDigits: 3});
+async function abrePlan(c, tra) {
+  encV(4);
+  const l = await api('plan_clis'); if (!l) return;
+  $('plClis').innerHTML = l.length ? l.map(x => `<tr data-pc="${x.c}" data-pt="${esc(x.tra)}"><td>${esc(x.n || ('#' + x.c))}<br><small>#${x.c}${x.tra ? ' · treballador' : ''}${x.va1 ? ' · vacances ' + fDM(x.va1) + '-' + fDM(x.va2) : ''}</small></td><td><small>${String(x.d || '').split(',').filter(Boolean).map(d => PDIES[+d].slice(0, 2)).join(' ')}</small></td></tr>`).join('') : '<tr><td colspan="2">Cap client té plantilla. Busca\'n un a dalt.</td></tr>';
+  if (c) await plCarrega(c, tra || ''); else plPinta();
+}
+async function plCarrega(c, tra) {
+  const j = await api('plan_cli', '&cli=' + c + '&tra=' + encodeURIComponent(tra)); if (!j) return;
+  if (j.error) { $('encErr').textContent = j.error; return; }
+  plC = j.cli; plD = j.dias || {}; plPinta();
+}
+function plPinta() {
+  document.querySelectorAll('#plClis tr[data-pc]').forEach(t => t.classList.toggle('on', !!plC && +t.dataset.pc === +plC.c && t.dataset.pt === plC.tra));
+  if (!plC) { $('plNom').innerHTML = ''; $('plVac').style.display = 'none'; return; }
+  $('plNom').innerHTML = esc(plC.n) + ` <small>#${plC.c}</small> <button type="button" class="sec" id="plHist">📜 HISTORIAL</button>`;
+  let h = '';
+  for (let d = 1; d <= 9; d++) {
+    const x = plD[d], u = plC.ult ? plC.ult[d] : null;
+    const tot = x ? x.lin.reduce((s, l) => s + r2((l.ex ? +l.can1 : +l.can) * l.pre), 0) : 0;
+    h += `<div class="pldia"><button type="button" data-pd="${d}" class="${x && x.fes ? 'fes' : ''}" title="Tocar per canviar la plantilla d'aquest dia"><span>${PDIES[d]}${x && x.fes ? ' · FESTIU' : ''}</span><span>${x && x.hor ? '🕘 ' + esc(x.hor) + ' · ' : ''}${x ? es(tot) : '✎'}</span></button>`
+      + (x ? '<table class="encl">' + x.lin.map(l => `<tr class="${l.ex ? 'ext' : ''}"><td>${esc(l.d)}</td><td class="n">${nq(l.ex ? l.can1 : l.can)}</td><td class="n">${es(+l.pre)}</td><td>${l.ex ? fDM(l.f1) + '-' + fDM(l.f2) : ''}</td></tr>`).join('') + '</table>' : '<small style="padding:6px;color:#888">Sense encàrrec</small>')
+      + (u ? `<small style="margin-top:auto;padding:2px 6px;color:#555">Modificat per ${esc(u.caj || '?')} el ${fDMY(u.f)} ${String(u.f).slice(11, 16)}</small>` : '') + '</div>';
+  }
+  $('plSem').innerHTML = h;
+  $('plVac').style.display = plC.tra ? 'none' : 'flex';
+  $('plVacOn').checked = !!plC.va1; $('plVa1').value = plC.va1 || ''; $('plVa2').value = plC.va2 || ''; $('plVacF').style.visibility = plC.va1 ? '' : 'hidden';
+}
+$('encPlan').onclick = () => abrePlan(plC ? plC.c : null, plC ? plC.tra : '');
+$('plTorna').onclick = () => { encV(1); pintaEncLista(); };
+$('plClis').onclick = e => { const t = e.target.closest('[data-pc]'); if (t) plCarrega(+t.dataset.pc, t.dataset.pt); };
+const plBusca = async () => {
+  const q = $('plQ').value.trim(); if (q.length < 2 && !/^\d+$/.test(q)) { $('encErr').textContent = 'Escriu almenys 2 lletres del nom (o el codi).'; return; }
+  const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r) return; $('encErr').textContent = '';
+  $('plRes').innerHTML = (r.length ? r.map(c => `<button type="button" class="sec" data-pk="${c.c}">${esc(c.n)} <small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') : '<p>Cap client amb aquest nom.</p>') + '<button type="button" data-pk="">✖ Tancar</button>';
+  $('plRes').style.display = '';
+};
+$('plBus').onclick = plBusca; $('plQ').onkeydown = e => { if (e.key === 'Enter') plBusca(); };
+$('plRes').onclick = e => { const b = e.target.closest('[data-pk]'); if (!b) return; $('plRes').style.display = 'none'; if (b.dataset.pk) { $('plQ').value = ''; plCarrega(+b.dataset.pk, ''); } };
+// Historial: qui ha canviat la plantilla, quan, i com estava abans
+$('plNom').onclick = async e => {
+  if (e.target.id !== 'plHist' || !plC) return;
+  const l = await api('plan_hist', '&cli=' + plC.c + '&tra=' + encodeURIComponent(plC.tra)); if (!l) return;
+  $('plRes').innerHTML = `<h3 style="margin:4px">HISTORIAL · ${esc(plC.n)}</h3>` + (l.length ? '<table class="encl"><tr><th>DATA</th><th>QUI</th><th>DIA</th><th>QUÈ</th><th>ABANS</th><th>ARA</th></tr>'
+    + l.map(x => `<tr><td>${fDMY(x.f)} ${String(x.f).slice(11, 16)}</td><td>${esc(x.caj || '')}<br><small>${esc(x.ter || '')}</small></td><td>${x.dia ? PDIES[+x.dia] : ''}</td><td>${esc(x.a)}</td><td style="white-space:normal">${esc(x.ab || '—')}</td><td style="white-space:normal">${esc(x.de || '—')}</td></tr>`).join('') + '</table>'
+    : '<p>Encara no hi ha cap canvi apuntat (s\'apunten des d\'aquesta versió).</p>') + '<button type="button" data-pk="">✖ Tancar</button>';
+  $('plRes').style.display = '';
+};
+// Tocar un dia: es posa al tiquet per canviar-lo amb les tecles d'articles
+$('plSem').onclick = e => {
+  const b = e.target.closest('[data-pd]'); if (!b || !plC) return; const d = +b.dataset.pd;
+  if (lines.length && !confirm('Se sustituirá el ticket actual por la plantilla. ¿Seguir?')) return;
+  const x = plD[d] || {hor: '', fes: 0, lin: []};
+  parkRef = null; encRef = null; encNou = null;
+  setCli(plC.tra ? null : {c: plC.c, n: plC.n, t: plC.t, tel: plC.tel});
+  lines = x.lin.map(l => { const man = l.tar === ''; const tar = man ? tarifa : +l.tar; const p = man ? +l.pre : (precioArt(l.art, tar) ?? +l.pre);
+    return {art: +l.art, d: l.d, can: +l.can, pre: p, tar, man: man ? 1 : 0, x: l.ex ? {c: l.can1, f1: l.f1, f2: l.f2} : null}; });
+  sel = lines.length - 1; buf = '';
+  planRef = {c: plC.c, tra: plC.tra, n: plC.n, dia: d, hor: x.hor, fes: !!x.fes};
+  shut('mEnc'); pintaTicket(); pintaTarifa();
+  toast('PLANTILLA ' + plC.n + ' · ' + PDIES[d] + ': posa o treu articles i prem el TOTAL per desar');
+};
+$('plVacOn').onchange = () => { $('plVacF').style.visibility = $('plVacOn').checked ? '' : 'hidden'; };
+$('plVacOk').onclick = async () => {
+  if (!plC) return; const on = $('plVacOn').checked;
+  if (on && !$('plVa1').value) { $('encErr').textContent = 'Posa la data d\'inici de les vacances.'; return; }
+  const j = await apiPost('plan_vac', {cli: plC.c, tra: plC.tra, va1: on ? $('plVa1').value : null, va2: on ? ($('plVa2').value || $('plVa1').value) : null, cajero: cajero.c});
+  if (j.error) { $('encErr').textContent = j.error; return; }
+  toast(on ? 'Vacances desades' : 'Vacances tretes'); abrePlan(plC.c, plC.tra);
+};
+// Fitxa del dia (el TOTAL en mode plantilla)
+function pfLlegeix() {                         // guarda als articles del tiquet els extres escrits a la fitxa
+  document.querySelectorAll('#pfLin tr[data-i]').forEach(tr => {
+    const l = lines[+tr.dataset.i]; if (!l) return; const g = k => tr.querySelector(`[data-x="${k}"]`).value.trim();
+    const c = g('c').replace(',', '.'), f1 = g('f1'), f2 = g('f2');
+    l.x = c !== '' || f1 || f2 ? {c: c === '' ? null : +c, f1: f1 || null, f2: f2 || f1 || null} : null;
+  });
+}
+function abrePlanForm() {
+  if (!cajero) { abreCajeros(true); return; }
+  const r = planRef;
+  $('pfTit').textContent = r.n + ' · ' + PDIES[r.dia]; $('pfTot').textContent = es(total()) + ' €';
+  $('pfHor').value = /^\d{1,2}:\d\d$/.test(r.hor || '') ? r.hor.padStart(5, '0') : ''; $('pfFes').checked = r.fes;
+  $('pfCop').innerHTML = PDIES.map((n, i) => i && i !== r.dia ? `<label class="chk"><input type="checkbox" data-cp="${i}"> ${n}</label>` : '').join('');
+  $('pfLin').innerHTML = lines.length ? lines.map((l, i) => `<tr data-i="${i}"><td>${esc(l.d)}</td><td class="n">${nq(l.can)}</td><td class="n">${es(l.pre)}${l.man ? ' <small>lliure</small>' : ''}</td><td class="n">${es(l.can * l.pre)}</td>`
+      + `<td><input data-x="c" inputmode="decimal" style="width:80px" value="${l.x && l.x.c != null ? l.x.c : ''}"></td><td><input type="date" data-x="f1" value="${l.x && l.x.f1 ? l.x.f1 : ''}"></td><td><input type="date" data-x="f2" value="${l.x && l.x.f2 ? l.x.f2 : ''}"></td></tr>`).join('')
+    : '<tr><td colspan="7"><b style="color:#d00">El tiquet és buit: en desar s\'esborrarà la plantilla d\'aquest dia.</b></td></tr>';
+  encV(5); open('mEnc');
+}
+function planSurt(r) { planRef = null; lines = []; sel = -1; buf = ''; setCli(null); pintaTicket(); pintaTarifa(); abrePlan(r.c, r.tra); }
+$('pfTiq').onclick = () => { pfLlegeix(); shut('mEnc'); };
+$('pfNo').onclick = () => { if (confirm('Sortir sense desar els canvis de la plantilla?')) planSurt(planRef); };
+$('pfOk').onclick = async () => {
+  const r = planRef; if (!r) return; pfLlegeix();
+  for (const [i, l] of lines.entries()) if (l.x && (l.x.c === null || isNaN(l.x.c) || !l.x.f1)) { $('encErr').textContent = 'Línia ' + (i + 1) + ' (' + l.d + '): per a l\'extra cal la quantitat i la data des del.'; return; }
+  const cop = [...document.querySelectorAll('#pfCop [data-cp]:checked')].map(c => +c.dataset.cp);
+  if (!lines.length && !confirm('Esborrar la plantilla del ' + PDIES[r.dia] + (cop.length ? ' i dels dies marcats' : '') + '?')) return;
+  if (cop.length && !confirm('Es substituirà la plantilla de: ' + cop.map(d => PDIES[d]).join(', ') + '. És correcte?')) return;
+  const j = await apiPost('plan_guardar', {cli: r.c, tra: r.tra, dia: r.dia, copiar: cop, hor: $('pfHor').value, fes: $('pfFes').checked, cajero: cajero.c,
+    lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man, can1: l.x ? l.x.c : null, f1: l.x ? l.x.f1 : null, f2: l.x ? l.x.f2 : null}))});
+  if (j.error) { $('encErr').textContent = j.error; return; }
+  toast('Plantilla desada: ' + j.dias.map(d => PDIES[d]).join(', '));
+  planSurt(r);
+};
+
+// ---------- GENERAR ENCARRECS (com TpvEnc.GeneraEnc): de la plantilla als encàrrecs del dia ----------
+$('encGen').onclick = () => {
+  $('gnDies').innerHTML = PDIES.map((n, i) => {
+    if (!i) return '';
+    if (i > 7) return `<label><input type="checkbox" data-g="${i}"> ${n} <small>(amb data)</small></label>`;
+    const d = new Date(); d.setDate(d.getDate() + (i - (d.getDay() || 7) + 7) % 7);
+    return `<label><input type="checkbox" data-g="${i}"> ${n} <small>${d.toLocaleDateString('es-ES')}</small></label>`;
+  }).join('');
+  $('gnFes').value = ''; $('gnFesD').textContent = ''; $('gnRep').checked = false; $('gnRes').innerHTML = ''; encV(6);
+};
+$('gnFes').onchange = () => { $('gnFesD').textContent = $('gnFes').value ? DIES[new Date($('gnFes').value + 'T12:00').getDay()] : ''; };
+$('gnNo').onclick = () => { encV(1); pintaEncLista(); };
+$('gnOk').onclick = async () => {
+  const dias = [...document.querySelectorAll('#gnDies [data-g]:checked')].map(c => +c.dataset.g);
+  if (!dias.length) { $('encErr').textContent = 'Marca almenys un dia.'; return; }
+  if (dias.some(d => d > 7) && !$('gnFes').value) { $('encErr').textContent = 'Posa la data del festiu.'; return; }
+  if (!confirm('Generar els encàrrecs de: ' + dias.map(d => PDIES[d]).join(', ') + '?')) return;
+  $('gnOk').disabled = true;
+  const j = await apiPost('plan_generar', {dias, fecha: $('gnFes').value || null, repetir: $('gnRep').checked, cajero: cajero.c});
+  $('gnOk').disabled = false;
+  if (j.error) { $('encErr').textContent = j.error; return; }
+  $('encErr').textContent = '';
+  const ll = (t, l, c) => l.length ? `<br><span style="color:${c}">${t}: ${esc(l.join(', '))}</span>` : '';
+  $('gnRes').innerHTML = j.r.map(r => `<p><b>${PDIES[r.dia]} ${fDMY(r.f)}</b>: ${r.fets} encàrrec${r.fets === 1 ? '' : 's'} fet${r.fets === 1 ? '' : 's'}`
+    + ll('Ja en tenien aquell dia (no s\'han repetit)', r.ja, '#b45f00') + ll('De vacances', r.vacances, '#555') + ll('De baixa', r.baixa, '#555')
+    + ` <button type="button" class="sec" data-gf="${r.f}">Veure'ls ▸</button></p>`).join('');
+};
+$('gnRes').onclick = e => { const b = e.target.closest('[data-gf]'); if (!b) return; encF = b.dataset.gf; encSel = null; encTots = true; encV(1); pintaEncLista(); };
 setTimeout(async () => { try { const l = await (await fetch('api.php?a=enc_lista')).json(); const hoy = new Date().toISOString().slice(0, 10); const n = l.filter(e => e.f <= hoy).length; $('encN').textContent = n ? ' ' + n : ''; } catch (e) {} }, 1200);
 
 // ---------- Sortir: pregunta si las dependientas en activo siguen; a las que ya no están se les cierra la ficha ----------
@@ -505,7 +692,10 @@ $('btnDel').onclick = () => {                  // papelera: borra lo escrito; si
 async function abreCajeros(obligatorio) {
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
   $('cajTit').textContent = obligatorio ? '¿Quién atiende?' : 'Cambiar de dependienta';
-  $('cajCerrar').style.display = obligatorio ? 'none' : '';
+  // Si nadie sabe el código, siempre se puede salir: obligatorio = SORTIR DEL TPV (cierra la sesión); si no, solo cierra la ventana
+  const bs = $('cajCerrar').querySelector('button');
+  bs.textContent = obligatorio ? '🚪 SORTIR DEL TPV' : '🚪 SORTIR';
+  bs.onclick = obligatorio ? () => { if (confirm('Sortir del TPV?')) { shut('mCaj'); finSortir(); } } : () => shut('mCaj');
   const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros;
   $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + lista.map(c => `<button type="button" class="mrow ${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}" style="font-size:20px;padding:14px">${esc(c.n)}</button>`).join('');
   open('mCaj');
@@ -527,6 +717,7 @@ async function refrescaParking() { try { const l = await (await fetch('api.php?a
 $('btnPark').onclick = async () => {
   if (!cajero) { abreCajeros(true); return; }
   if (lines.length && encRef) { toast('Un encargo no se puede aparcar: cóbralo o vacía el ticket'); return; }
+  if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir'); return; }
   if (lines.length) {                                   // con líneas: aparca
     const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
     if (j.error) { toast(j.error); return; }
@@ -663,6 +854,7 @@ $('busRes').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) ret
 
 // ---------- cobro ----------
 $('btnTotal').onclick = () => {
+  if (planRef) { abrePlanForm(); return; }                    // plantilla: el TOTAL obre la fitxa del dia (també buit, per esborrar-lo)
   if (!lines.length) return;
   if (encModo()) { if (!cajero) { abreCajeros(true); return; } abreEncForm(); return; }   // encàrrec: el TOTAL obre la fitxa en lloc del cobrament
   const t = aPagar(); $('payTot').textContent = es(t) + ' €' + (encRef && encRef.efe > 0 ? ' (total ' + es(total()) + ' − a cuenta ' + es(encRef.efe) + ')' : ''); $('efe').value = ''; $('payErr').textContent = ''; $('cambio').textContent = '';

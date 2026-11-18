@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.53 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.56 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -126,14 +126,22 @@ function num($s): ?float {
 function intn($s): ?int { $s = trim((string)$s); return ($s !== '' && ctype_digit(ltrim($s, '-'))) ? (int)$s : null; }
 function fecha_es(?string $d): string { return $d ? date('d/m/Y', strtotime($d)) : ''; }
 
-/** Llave maestra: se acepta en cualquier sitio donde se pida una clave o código. */
-function es_maestra($in): bool {
+/** Llave maestra: se acepta en cualquier sitio donde se pida una clave o código.
+ *  $propia = la casilla solo pide la llave (Funcions, «Desbloquear»): usa su propio freno (6 fallos = 15 min), aparte del de la entrada.
+ *  En la entrada, los códigos o la administración ya los frena su propio freno, y así un bloqueo de la entrada no bloquea la llave. */
+function es_maestra($in, bool $propia = false): bool {
     $m = (string)cfg('clave_maestra'); $in = trim((string)$in);
     if ($m === '' || $in === '') return false;
-    if (freno_bloqueado('maestra')) return false;
+    if ($propia && freno_bloqueado('maestra')) return false;
     $ok = str_starts_with($m, '$2y$') || str_starts_with($m, '$argon') ? password_verify($in, $m) : hash_equals($m, $in);
-    if (!$ok && strlen($in) >= 8) freno_fallo('maestra');                  // solo cuenta intentos que parecen un intento de llave
+    if ($propia) { if ($ok) freno_ok('maestra'); else freno_fallo('maestra'); }
     return $ok;
+}
+/** «Desbloquear con la llave maestra»: si es correcta, quita el bloqueo por intentos de la entrada y de los códigos. */
+function desbloquear_maestra(string $in): bool {
+    if (!es_maestra($in, true)) { usleep(600000); return false; }
+    foreach (['login', 'cod', 'admin'] as $k) freno_ok($k);
+    return true;
 }
 function csrf(): string {
     if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));

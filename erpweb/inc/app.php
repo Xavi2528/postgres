@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.36 · 18/11/2026';
+const ERP_VERSION = '0.38 · 19/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -10,6 +10,7 @@ if (is_file(__DIR__ . '/../config.local.php')) $ERP = array_replace($ERP, (array
 $TPVCFG = is_file(__DIR__ . '/../../tpvweb/config.local.php') ? (array)require __DIR__ . '/../../tpvweb/config.local.php' : [];
 foreach (['host' => 'localhost', 'port' => 3306, 'user' => 'root', 'password' => ''] as $k => $def) $ERP[$k] ??= $TPVCFG[$k] ?? $def;
 $ERP['clave'] ??= $TPVCFG['admin_password'] ?? '';
+$ERP['clave_maestra'] ??= $TPVCFG['clave_maestra'] ?? '';                 // llave maestra: la misma del TPV (abre todo)
 date_default_timezone_set((string)($ERP['timezone'] ?? 'Europe/Madrid'));
 function cfg(string $k) { global $ERP; return $ERP[$k] ?? null; }
 
@@ -34,10 +35,11 @@ set_exception_handler(function (Throwable $e) {
 function h($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
 // Freno a los intentos de adivinar la clave: 6 fallos desde la misma IP bloquean 15 minutos
-function _freno(): string { return sys_get_temp_dir() . '/erpweb_' . md5('login|' . ($_SERVER['REMOTE_ADDR'] ?? '')) . '.json'; }
-function freno_bloqueado(): bool { $d = json_decode((string)@file_get_contents(_freno()), true) ?: []; return ($d['n'] ?? 0) >= 6 && time() - ($d['t'] ?? 0) < 900; }
-function freno_fallo(): void { $d = json_decode((string)@file_get_contents(_freno()), true) ?: []; if (time() - ($d['t'] ?? 0) >= 900) $d = ['n' => 0]; $d['n'] = ($d['n'] ?? 0) + 1; $d['t'] = time(); @file_put_contents(_freno(), json_encode($d), LOCK_EX); }
-function freno_ok(): void { @unlink(_freno()); }
+// ($k = 'mestra': fre propi de la casella «Desbloquejar amb la llave mestra», a part del de l'entrada)
+function _freno(string $k = 'login'): string { return sys_get_temp_dir() . '/erpweb_' . md5($k . '|' . ($_SERVER['REMOTE_ADDR'] ?? '')) . '.json'; }
+function freno_bloqueado(string $k = 'login'): bool { $d = json_decode((string)@file_get_contents(_freno($k)), true) ?: []; return ($d['n'] ?? 0) >= 6 && time() - ($d['t'] ?? 0) < 900; }
+function freno_fallo(string $k = 'login'): void { $d = json_decode((string)@file_get_contents(_freno($k)), true) ?: []; if (time() - ($d['t'] ?? 0) >= 900) $d = ['n' => 0]; $d['n'] = ($d['n'] ?? 0) + 1; $d['t'] = time(); @file_put_contents(_freno($k), json_encode($d), LOCK_EX); }
+function freno_ok(string $k = 'login'): void { @unlink(_freno($k)); }
 
 function csrf(): string { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
 function csrf_check(): void {
@@ -50,6 +52,11 @@ function json_out($data, int $code = 200): void { http_response_code($code); hea
 function clave_ok(string $in): bool {
     $c = (string)cfg('clave'); if ($c === '' || $in === '') return false;
     return str_starts_with($c, '$2y$') || str_starts_with($c, '$argon') ? password_verify($in, $c) : hash_equals($c, $in);
+}
+/** Llave maestra (la del TPV, clave_maestra): entra con cualquier usuario y sin límites. */
+function es_maestra(string $in): bool {
+    $m = (string)cfg('clave_maestra'); $in = trim($in); if ($m === '' || $in === '') return false;
+    return str_starts_with($m, '$2y$') || str_starts_with($m, '$argon') ? password_verify($in, $m) : hash_equals($m, $in);
 }
 /**
  * Entrada d'un treballador (com FACWIN): codi o nom + la seva Clau (trabajo.g_cla), amb accés a Oficina i sense baixa.
