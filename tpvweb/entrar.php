@@ -83,7 +83,7 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
-<?php if (count($tiendas) === 1 && !$fija) echo '<p style="margin:4px 0">Tienda: <b>' . h($tiendas[0]['nombre']) . '</b></p>'; elseif (!$tiendas) echo '<p class="err">Esta empresa aún no tiene ninguna tienda activa.</p>'; ?>
+<?php if (count($tiendas) === 1 && !$fija) echo '<p style="margin:4px 0;font-size:18px">Tienda: <b>' . (int)$tiendas[0]['codigo'] . ' ' . h($tiendas[0]['nombre']) . '</b> <span class="mut" style="font-size:13px">(la única activa de la empresa)</span></p>'; elseif (!$tiendas) echo '<p class="err">Esta empresa aún no tiene ninguna tienda activa.</p>'; ?>
 <div class="lrow">
 <label>Código de trabajador<input name="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="off" required<?= $reintento ? '' : ' autofocus' ?>></label>
 <?php if (count($tiendas) === 1): ?>
