@@ -274,20 +274,18 @@ function dev_oficina(string $fec, array $abans, array $ara, string $albAbans): s
     $gs ??= q1("SELECT g_cod, g_iva FROM `$B`.gserie ORDER BY g_cod LIMIT 1");
     $serie = (string)($gs['g_cod'] ?? 'A'); $conIva = es_si($gs['g_iva'] ?? '');
 
+    // el albarán de la vez anterior; si no se pasó o ya no existe, lo de antes no cuenta y se pasa todo
+    $cab = $albAbans !== '' ? q1("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ?", [$any, $albAbans]) : null;
+    if (!$cab) $abans = [];
+
     // diferencia por artículo con lo que ya se había pasado
     $dif = [];
     foreach ($ara as $a => $v) $dif[$a] = $v - ($abans[$a] ?? 0);
     foreach ($abans as $a => $v) if (!isset($ara[$a])) $dif[$a] = -$v;
     $dif = array_filter($dif, fn($v) => abs($v) > 0.0001);
-
-    // el albarán: el de la vez anterior; si no, el del día y cliente sin facturar; si no, uno nuevo
-    $cab = null;
-    if ($albAbans !== '') {
-        $cab = q1("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ?", [$any, $albAbans]);
-        if ($cab && trim((string)$cab['alb_fact']) !== '' && $dif)
-            throw new RuntimeException("Les devolucions d'aquest dia ja són a l'albarà $albAbans i està FACTURAT: no es poden modificar.");
-    }
-    if (!$dif) return $cab ? (string)$cab['alb_clave'] : $albAbans;
+    if (!$dif) return $cab ? (string)$cab['alb_clave'] : '';
+    if ($cab && trim((string)$cab['alb_fact']) !== '')
+        throw new RuntimeException("Les devolucions d'aquest dia ja són a l'albarà $albAbans i està FACTURAT: no es poden modificar.");
     if (!$cab) $cab = q1("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND (alb_fact IS NULL OR alb_fact = '') ORDER BY alb_num LIMIT 1", [$any, $cli, $fec]);
     if (!$cab) {
         if (!array_filter($dif, fn($v) => $v > 0)) return '';
