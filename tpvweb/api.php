@@ -111,13 +111,33 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $imp = round((float)($in['importe'] ?? 0), 2);
     if ($imp <= 0 || $imp > 100000) json_out(['error' => 'Importe no válido.'], 400);
     $txt = trim((string)($in['texto'] ?? ''));
-    if ($txt === '') json_out(['error' => 'Escribe una descripción.'], 400);
+    $encN = (int)($in['enc'] ?? 0);                     // DEVOLUCIÓ DE DINERS A COMPTE: sortida amb el nº d'encàrrec
+    if ($encN && (int)$tp['g_tip'] !== 1) json_out(['error' => "El nº d'encàrrec només va amb un moviment de SORTIDA (tornar diners a compte)."], 400);
+    if ($txt === '' && !$encN) json_out(['error' => 'Escribe una descripción.'], 400);
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0);
     if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
     $r = resumen_z($z); $caja = round((float)($zr['tic_zant'] ?? 0) + $r['efe'] + $r['ent'] - $r['sal'], 2);
     if ((int)$tp['g_tip'] === 1 && $caja - $imp < 0) json_out(['error' => 'No hay suficiente efectivo en caja (' . number_format($caja, 2, ',', '.') . ' €).'], 400);
-    ex('INSERT INTO t42mov (g_numz, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_caj, g_nomj, g_tip) VALUES (?,?,?,?,?,?,?,?,?,?)',
-       [$z, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($txt, 0, 30), $imp, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip']]);
+    $pdo = db(); $pdo->beginTransaction();
+    try {
+        $docM = null; $anyM = null; $cliM = null; $nomcM = null;
+        if ($encN) {
+            $en = q1('SELECT tpv_doc, tpv_efe, tpv_tic, tpv_cli, tpv_nomc FROM t71enc WHERE tpv_doc = ? FOR UPDATE', [$encN]);
+            if (!$en) throw new RuntimeException("No existeix l'encàrrec nº $encN.");
+            if (trim((string)$en['tpv_tic']) !== '') throw new RuntimeException("L'encàrrec nº $encN ja està servit.");
+            $efe = round((float)$en['tpv_efe'], 2);
+            if ($efe <= 0) throw new RuntimeException("L'encàrrec nº $encN no té diners a compte.");
+            if ($imp > $efe + 0.004) throw new RuntimeException("A l'encàrrec nº $encN només hi ha " . number_format($efe, 2, ',', '.') . ' € a compte.');
+            $resta = round($efe - $imp, 2);
+            ex('UPDATE t71enc SET tpv_efe = ? WHERE tpv_doc = ?', [$resta > 0 ? $resta : null, $encN]);
+            $docM = $encN; $anyM = 'D'; $cliM = (int)$en['tpv_cli']; $nomcM = mb_substr((string)$en['tpv_nomc'], 0, 30);
+            $txt = 'DEV. ENC. ' . $encN . ' ' . ($txt !== '' ? $txt : (string)$en['tpv_nomc']);
+        }
+        ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+           [$z, $docM, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($txt, 0, 30), $imp, $cliM, $nomcM, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], $anyM]);
+        $pdo->commit();
+    } catch (RuntimeException $e) { $pdo->rollBack(); json_out(['error' => $e->getMessage()], 400);
+    } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No se pudo grabar el movimiento: ' . err_msg($e)], 500); }
     json_out(['ok' => true, 'caja' => round($caja + ((int)$tp['g_tip'] === 1 ? -$imp : ((int)$tp['g_tip'] === 0 ? $imp : 0)), 2)]);
 }
 // ---------- PARKING: tickets aparcados (T22PCAB / T22PLIN) ----------
@@ -500,15 +520,19 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $d = (int)($in['doc'] ?? 0);
     $e = q1("SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?", [$d]);
     if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encargo no disponible.'], 404);
-    $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0);
-    $mov = q1("SELECT 1 x FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);
-    $cre = q1('SELECT g_pag, g_imp, g_sal FROM ' . tcre() . " WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);   // a compte fiat
-    if ($cre && ($cre['g_pag'] === 'C' || abs((float)$cre['g_sal'] - (float)$cre['g_imp']) > 0.004)) json_out(['error' => 'El a cuenta fiado de este encargo ya se ha cobrado (Crèdit): devuélvelo antes de anularlo.'], 409);
-    if ((float)$e['tpv_efe'] > 0 && !$mov && !$cre) json_out(['error' => 'Este encargo tiene dinero a cuenta de un Z anterior. Devuélvelo con Moviment (salida) y después anula el encargo desde Utilitats.'], 409);
+    // Con dinero a cuenta NO se anula: se MODIFICA (añadir o quitar artículos) mientras el total no baje de lo dado a cuenta,
+    // o primero se devuelve el dinero con MOVIMENT (salida) poniendo el nº de encargo.
+    if ((float)$e['tpv_efe'] > 0) json_out(['error' => "Aquest encàrrec té " . number_format((float)$e['tpv_efe'], 2, ',', '.') . " € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d'encàrrec."], 409);
+    // Només un administrador: treballador amb el permís «CRÈDIT / COMANDA FORN - ESBORRAR LÍNIES» (nº 30 de T13TRA.G_ACC) o la llave mestra.
+    $cla = trim((string)($in['clave'] ?? ''));
+    if ($cla === '') json_out(['error' => "Només un administrador pot anul·lar encàrrecs: cal el seu codi."], 403);
+    if (freno_bloqueado('cod') && !desbloquear_maestra($cla)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+    $adm = es_maestra($cla);
+    if (!$adm) foreach (q('SELECT g_cla, g_acc FROM t13tra WHERE g_baja IS NULL AND g_cla IS NOT NULL AND g_cla <> ?', ['']) as $t)
+        if (hash_equals(trim((string)$t['g_cla']), $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') { $adm = true; break; }
+    if (!$adm) { freno_fallo('cod'); usleep(700000); json_out(['error' => "Codi incorrecte o sense permís per anul·lar encàrrecs."], 403); }
     $pdo = db(); $pdo->beginTransaction();
     try {
-        if ($cre) ex('DELETE FROM ' . tcre() . " WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);
-        if ($mov) ex("DELETE FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);
         ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$d]); ex('DELETE FROM t71enc WHERE tpv_doc = ?', [$d]);
         $pdo->commit();
     } catch (Throwable $e2) { $pdo->rollBack(); json_out(['error' => 'No se pudo anular: ' . err_msg($e2)], 500); }

@@ -56,7 +56,7 @@ head('Caja', 'caja.php', true);
 <div class="modal" id="mPres"><div class="box"><div class="sortir"><button type="button" id="presCerrar">🚪 SORTIR</button></div><h2>Presència</h2><p>Toca tu nombre para fichar la <b>entrada</b> o la <b>salida</b>.</p><div id="presList"></div><p id="presMsg" style="font-weight:bold"></p></div></div>
 <div class="modal" id="mMov"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Moviments de caixa</h2><p>En caja: <b id="movCaja">—</b></p>
   <div id="movTipos"></div>
-  <div id="movForm" style="display:none"><p><b id="movTipTxt"></b></p><label>Importe (€)<input id="movImp" inputmode="decimal" style="width:100%;font-size:24px"></label><label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label><p id="movErr" class="err"></p><p><button type="button" id="movOk">Aceptar</button> <button class="sec" type="button" id="movAtras">Atrás</button></p></div>
+  <div id="movForm" style="display:none"><p><b id="movTipTxt"></b></p><label>Importe (€)<input id="movImp" inputmode="decimal" style="width:100%;font-size:24px"></label><label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" style="width:100%;font-size:20px"></label><label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label><p id="movErr" class="err"></p><p><button type="button" id="movOk">Aceptar</button> <button class="sec" type="button" id="movAtras">Atrás</button></p></div>
   <h3>Movimientos de este Z</h3><div id="movLista" style="font-size:14px"></div></div></div>
 <div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
 <div class="modal" id="mCre"><div class="box" style="width:min(560px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Crèdit · cobrar fiado</h2>
@@ -407,6 +407,7 @@ $('grid').onclick = e => {
 function pintaTicket() {
   $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${esc(l.d)}</td><td class="n">${l.can}</td><td class="n">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
     + (encRef && encRef.efe > 0 && lines.length ? `<tr style="color:#0a0;font-weight:700" title="Encàrrec nº ${encRef.doc}"><td>DINERS A COMPTE</td><td></td><td></td><td class="n">-${es(encRef.efe)}</td></tr>` : '')   // com la línia 'E' del tpvwin
+    + (encRef && encRef.mod && encRef.efe > 0 && lines.length ? `<tr style="font-weight:700;color:${total() < encRef.efe - 0.004 ? '#c00' : '#00c'}"><td>${total() < encRef.efe - 0.004 ? 'SALDO NEGATIU: TORNA A POSAR ARTICLES' : 'SALDO (falta per pagar)'}</td><td></td><td></td><td class="n">${es(total() - encRef.efe)}</td></tr>` : '')
     + '<tr class="vacia"><td colspan="4"></td></tr>';
   if (!lines.length && encRef) { encRef = null; pintaTarifa(); }
   if (encNou) { if (lines.length) encNou.t = true; else if (encNou.t) encNou = null; }   // buidar el tiquet surt del mode encàrrec
@@ -558,8 +559,10 @@ $('encSer').onclick = async () => {
 };
 $('encAnu').onclick = async () => {
   const e = encE(); if (!e) return; if (e.tic === 'SI') { $('encErr').textContent = 'Aquest encàrrec ja està servit.'; return; }
+  if (+e.efe > 0) { $('encErr').textContent = 'Té ' + es(+e.efe) + ' € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s\'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d\'encàrrec ' + e.doc + '.'; return; }
   if (!confirm('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '?')) return;
-  const j = await apiPost('enc_borrar', {doc: +e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } encSel = null; pintaEncLista();
+  const clave = (prompt('Només un ADMINISTRADOR pot anul·lar encàrrecs.\nCodi de l\'administrador:') || '').trim(); if (!clave) return;
+  const j = await apiPost('enc_borrar', {doc: +e.doc, clave}); if (j.error) { $('encErr').textContent = j.error; return; } encSel = null; pintaEncLista();
 };
 async function encATiquet(mod) {
   const e = encE(); if (!e) return;
@@ -980,10 +983,10 @@ async function abreMov() {
   open('mMov');
 }
 $('btnMov').onclick = abreMov;
-$('movTipos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = ''; setTimeout(() => $('movImp').focus(), 50); };
+$('movTipos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movEnc').value = ''; $('movEncL').style.display = b.dataset.s == 1 ? '' : 'none'; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = ''; setTimeout(() => $('movImp').focus(), 50); };
 $('movAtras').onclick = () => { $('movTipos').style.display = ''; $('movForm').style.display = 'none'; };
 $('movOk').onclick = async () => {
-  const j = await (await fetch('api.php?a=mover', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, tipo: movTipo, importe: parseFloat($('movImp').value.replace(',', '.')), texto: $('movTxt').value})})).json().catch(() => ({error: 'Error de red'}));
+  const j = await (await fetch('api.php?a=mover', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, tipo: movTipo, importe: parseFloat($('movImp').value.replace(',', '.')), texto: $('movTxt').value, enc: parseInt($('movEnc').value, 10) || null})})).json().catch(() => ({error: 'Error de red'}));
   if (j.error) { $('movErr').textContent = j.error; return; }
   shut('mMov'); toast('Movimiento grabado. En caja: ' + j.caja.toLocaleString('es-ES', {minimumFractionDigits: 2}) + ' €');
 };
@@ -1117,6 +1120,7 @@ $('btnTotal').onclick = () => {
   if (planRef) { abrePlanForm(); return; }                    // plantilla: el TOTAL obre la fitxa del dia (també buit, per esborrar-lo)
   if (!lines.length) return;
   cliCobro = null;
+  if (encRef && encRef.mod && encRef.efe > 0 && total() < encRef.efe - 0.004) { toast('El total (' + es(total()) + ' €) no pot ser menor que el que ja s\'ha donat a compte (' + es(encRef.efe) + ' €).'); return; }
   if (encModo()) { if (!cajero) { abreCajeros(true); return; } abreEncForm(); return; }   // encàrrec: el TOTAL obre la fitxa en lloc del cobrament
   const t = aPagar();
   abreCobro({t, lbl: 'TOTAL TICKET', sub: encRef && encRef.efe > 0 ? 'Total ' + es(total()) + ' − a compte ' + es(encRef.efe) : '', paga: cobraTicket});
