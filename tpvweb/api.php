@@ -31,7 +31,7 @@ if ($a === 'caja') {
         'precios' => (object)$precios,
         'presencia' => cfg('presencia') !== false,
         'cajeros' => lista_cajeros(),
-        'cobros'  => q('SELECT g_cod c, g_des n, g_cli cli FROM t41tip WHERE g_cobt = 1 ORDER BY g_des'),
+        'cobros'  => q('SELECT g_cod c, g_des n, g_cli cli, g_val val FROM t41tip WHERE g_cobt = 1 ORDER BY g_cod'),   // en l'ordre del codi, com el tpvwin
         'csrf'    => csrf(),
     ]);
 }
@@ -448,8 +448,19 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => 0]);
     }
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
-    $tip = $acu > 0 ? q1('SELECT g_cod, g_des FROM t41tip WHERE g_enc = 1 AND g_tip = 0 ORDER BY g_cod LIMIT 1') : null;
-    if ($acu > 0 && !$tip) json_out(['error' => 'Falta un tipo de movimiento de entrada marcado para encargos (Funciones → Tipus moviments).'], 500);
+    // Forma de pago del a compte (pantalla FALTA PER COBRAR): lo dado en efectivo va a caja con el tipo de encargos;
+    // el resto, a la forma elegida (CRÈDIT = deuda del cliente en T44CRE; las otras = movimiento g_pag 'T', que no es efectivo).
+    $cob = null; $efeA = $acu; $restoA = 0.0;
+    if ($acu > 0 && !empty($in['cobro'])) {
+        $cob = q1('SELECT g_cod, g_des, g_cli, g_tip, g_val FROM t41tip WHERE g_cod = ? AND g_cobt = 1', [(int)$in['cobro']]);
+        if (!$cob || (int)$cob['g_val'] === 1) json_out(['error' => 'Forma de pago no válida para un a cuenta.'], 400);
+        if (((int)$cob['g_cod'] === 1 || (int)$cob['g_cli'] === 1) && !$cl) json_out(['error' => $cob['g_des'] . ': el encargo necesita la ficha del cliente (botón FITXA).'], 400);
+        $efeA = round(min($acu, max(0.0, (float)($in['efectivo'] ?? 0))), 2);
+        if ($efeA >= $acu) json_out(['error' => 'El efectivo ya cubre el a cuenta: cóbralo en efectivo.'], 400);
+        $restoA = round($acu - $efeA, 2);
+    }
+    $tip = $efeA > 0 ? q1('SELECT g_cod, g_des FROM t41tip WHERE g_enc = 1 AND g_tip = 0 ORDER BY g_cod LIMIT 1') : null;
+    if ($efeA > 0 && !$tip) json_out(['error' => 'Falta un tipo de movimiento de entrada marcado para encargos (Funciones → Tipus moviments).'], 500);
     $hoy = date('Y-m-d'); $hm = date('G:i'); $hms = date('H:i:s');
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
@@ -461,9 +472,15 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$doc, $k + 1, $fecha, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, $tar, $cl ? (int)$cl['cli_cod'] : 1, $hora !== '' ? $hora : null, $art['art_ven']]);
-            if ($acu > 0)
+            if ($efeA > 0)
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $hoy, $hm, (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $acu, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, 'E']);
+                   [$z, $doc, $hoy, $hm, (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $efeA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, 'E']);
+            if ($cob && (int)$cob['g_cod'] === 1)          // a compte fiat: deute del client (es cobra amb Crèdit)
+                ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $hoy, $hm, 1, mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $restoA, (int)$cl['cli_cod'], mb_substr((string)$cl['cli_nom'], 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 2, $acu, $restoA, 'E']);
+            elseif ($cob)                                   // targeta, Cashdro...: moviment g_pag 'T' (no és efectiu del calaix)
+                ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $hoy, $hm, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $restoA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$cob['g_tip'], 'T', 'E']);
             $pdo->commit();
             json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => $acu]);
         } catch (PDOException $e) {
@@ -481,9 +498,12 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$e || trim((string)$e['tpv_tic']) !== '') json_out(['error' => 'Encargo no disponible.'], 404);
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0);
     $mov = q1("SELECT 1 x FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);
-    if ((float)$e['tpv_efe'] > 0 && !$mov) json_out(['error' => 'Este encargo tiene dinero a cuenta de un Z anterior. Devuélvelo con Moviment (salida) y después anula el encargo desde Utilitats.'], 409);
+    $cre = q1('SELECT g_pag, g_imp, g_sal FROM ' . tcre() . " WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);   // a compte fiat
+    if ($cre && ($cre['g_pag'] === 'C' || abs((float)$cre['g_sal'] - (float)$cre['g_imp']) > 0.004)) json_out(['error' => 'El a cuenta fiado de este encargo ya se ha cobrado (Crèdit): devuélvelo antes de anularlo.'], 409);
+    if ((float)$e['tpv_efe'] > 0 && !$mov && !$cre) json_out(['error' => 'Este encargo tiene dinero a cuenta de un Z anterior. Devuélvelo con Moviment (salida) y después anula el encargo desde Utilitats.'], 409);
     $pdo = db(); $pdo->beginTransaction();
     try {
+        if ($cre) ex('DELETE FROM ' . tcre() . " WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);
         if ($mov) ex("DELETE FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$z, $d]);
         ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$d]); ex('DELETE FROM t71enc WHERE tpv_doc = ?', [$d]);
         $pdo->commit();

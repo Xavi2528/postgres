@@ -71,17 +71,73 @@ head('Caja', 'caja.php', true);
 <div class="modal" id="mCli"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2><input id="cliQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="cliRes"></div><p><button class="sec" type="button" id="cliNo">Sin cliente</button></p></div></div>
 <div class="modal" id="mBus"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Buscar artículo</h2><input id="busQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="busRes"></div></div></div>
 <div class="modal" id="mNum"><div class="box"><h2 id="numTit"></h2><input id="numIn" inputmode="decimal" style="width:100%;font-size:26px"><p id="numErr" class="err"></p><p><button type="button" id="numOk">Aceptar</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
-<div class="modal" id="mPay"><div class="box"><h2>Cobrar <span id="payTot"></span></h2>
-  <label>Efectivo entregado<input id="efe" inputmode="decimal" style="width:100%;font-size:24px"></label>
-  <div class="bar" id="quick" style="margin-top:8px"></div><div id="cambio" style="font-size:24px;margin:8px 0"></div>
-  <button id="payEfe" type="button" style="width:100%;font-size:18px;padding:12px">Cobrar</button>
-  <div id="payFormas" style="display:none"><h2 id="payFalta">Forma de pago</h2><div class="pay" id="payOtros"></div></div><p id="payErr" class="err"></p><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
-<div class="modal" id="mOk"><div class="box"><h2>Ticket guardado</h2><div id="okTxt" style="font-size:24px;margin:8px 0"></div><p><a id="okPrint" class="btn sec" target="_blank">Imprimir ticket</a> <button id="okNew" type="button">Nuevo ticket</button></p></div></div>
+<!-- COBRAMENT com el tpvwin: TOTAL TICKET, teclat, EFECTIU / TOTAL ENTREGAT / CANVI A TORNAR, CAIXA · CAIXA/IMPRIMIR · CANCEL.LAR -->
+<div class="modal" id="mPay"><div class="box cobbox">
+  <div class="cobtit"><span id="payLbl">TOTAL TICKET</span><span id="payTot"></span></div>
+  <div class="cobsub" id="paySub"></div>
+  <div class="cobmid">
+    <div class="cobkeys" id="payKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="0">0</button><button type="button" data-k=".">.</button><button type="button" data-k="bs" title="Esborrar l'última xifra">⌫</button><button type="button" data-k="cl" class="cobdel" title="Esborrar l'efectiu">🗑️</button></div>
+    <div class="cobcen">
+      <div class="cobefe"><span>EFECTIU</span><input id="efe" inputmode="decimal" autocomplete="off"></div>
+      <div class="cobrow"><span>TOTAL ENTREGAT</span><b id="payEnt"></b></div>
+      <div class="cobrow canvi"><span>CANVI A TORNAR</span><b id="cambio"></b></div>
+      <p id="payErr" class="err"></p>
+    </div>
+    <div class="cobbtn">
+      <button type="button" id="payEfe"><span class="ic">👛</span>CAIXA</button><span></span>
+      <button type="button" id="payImp"><span class="ic">🖨️</span>CAIXA/IMPRIMIR</button><button type="button" id="payNo"><span class="ic" style="color:#e00">✖</span>CANCEL.LAR</button>
+    </div>
+  </div></div></div>
+<!-- FALTA PER COBRAR: l'efectiu no arriba; la resta va a la forma de pagament triada -->
+<div class="modal" id="mForma"><div class="box formbox">
+  <div class="formtit"><span>FALTA PER COBRAR</span><span id="formFalta"></span></div>
+  <div class="formgrid" id="payOtros"></div>
+  <p id="formErr" class="err"></p>
+  <div class="formbot"><button type="button" id="formOk"><span class="ic" style="color:#2a2">✔</span>ACEPTAR</button><button type="button" id="formNo"><span class="ic" style="color:#e00">✖</span>CANCEL.LAR</button></div>
+  <!-- en tocar un mode: «CORRECTE?» SÍ / NO -->
+  <div class="formconf" id="formConf" style="display:none"><div><p id="formConfTxt"></p><p class="formconfq">CORRECTE?</p>
+    <div class="formbot"><button type="button" id="formSi"><span class="ic" style="color:#2a2">✔</span>SÍ</button><button type="button" id="formNoC"><span class="ic" style="color:#e00">✖</span>NO</button></div></div></div>
+</div></div>
 <div class="modal" id="mInfo"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="infTit"></h2><div id="infTxt" style="font-size:18px;line-height:1.4"></div></div></div>
 <div class="modal" id="mParc"><div class="box" style="width:min(560px,96vw)"><h2>Cobro parcial</h2><p>Marca lo que se cobra ahora. Lo demás queda <b>aparcado</b> para cobrarlo después.</p>
   <div id="parcList" style="max-height:48vh;overflow:auto"></div><p>A cobrar ahora: <b id="parcTot">0,00</b> €</p><p id="parcErr" class="err"></p>
   <p><button type="button" id="parcOk">Cobrar lo marcado</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <style>
+/* Cobrament (com el tpvwin) */
+#mPay{z-index:20}#mForma{z-index:21}
+#mCaj .box{width:min(980px,96vw)}
+#mCaj .cajicons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+#mCaj .cajicons button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:130px;padding:10px 6px;font:700 18px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
+#mCaj .cajicons button .ic{font-size:54px;line-height:1}
+#mCaj .cajicons button.on{background:linear-gradient(#e3f0ff,#b9d4f5);border-color:#0a6fd6}   /* per damunt de la fitxa de l'encàrrec (a compte) */
+#mPay .cobbox{width:min(1250px,98vw);background:#fdf0cc;border:3px solid #f5a95b;border-radius:4px;padding:10px;font-family:system-ui,sans-serif}
+#mPay .cobtit{display:flex;justify-content:center;gap:28px;background:#fde9b4;border:1px solid #d9c89a;font:800 clamp(24px,3.4vw,38px) system-ui,sans-serif;padding:6px}
+#mPay .cobsub{text-align:center;font-weight:700;color:#0a0;min-height:1.2em;margin:4px 0}
+#mPay .cobmid{display:grid;grid-template-columns:minmax(220px,300px) 1fr auto;gap:22px;align-items:start;margin-top:8px}
+#mPay .cobkeys{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;user-select:none;-webkit-user-select:none}
+#mPay .cobkeys button{min-height:72px;font:800 44px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:3px;cursor:pointer;padding:0}
+#mPay .cobkeys .cobdel{grid-column:1/-1;font-size:32px;background:linear-gradient(#fff,#e6e6e6)}
+#mPay .cobcen{display:flex;flex-direction:column;gap:22px;padding-top:10px}
+#mPay .cobefe{display:flex;align-items:center;justify-content:space-between;gap:12px;font:800 clamp(22px,2.6vw,34px) system-ui,sans-serif;padding-left:60px}
+#mPay .cobefe input{width:180px;font:700 30px system-ui,sans-serif;text-align:right;border:2px inset #999;background:#fff;padding:4px 8px}
+#mPay .cobrow{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #bbb;background:#fff8e6;padding:6px 10px;font:800 clamp(22px,2.6vw,34px) system-ui,sans-serif}
+#mPay .cobrow.canvi{color:#1d2fd0;background:#fde9b4}
+#mPay .cobbtn{display:grid;grid-template-columns:repeat(2,minmax(150px,190px));gap:20px 12px;padding-top:10px}
+#mPay .cobbtn button,#mForma .formbot button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:86px;font:700 16px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:3px;cursor:pointer}
+#mPay .cobbtn .ic,#mForma .formbot .ic{font-size:32px;line-height:1}
+@media (max-width:900px){#mPay .cobmid{grid-template-columns:1fr}#mPay .cobefe{padding-left:0}#mPay .cobbtn{grid-template-columns:repeat(3,1fr)}#mPay .cobbtn>span{display:none}}
+/* FALTA PER COBRAR */
+#mForma .formbox{position:relative;width:min(1250px,98vw);min-height:min(640px,92vh);background:#f0f0f0;border-radius:2px;padding:0}
+#mForma .formtit{display:flex;gap:16vw;padding:14px 34px 40px;border-bottom:2px solid #999;font:800 clamp(22px,2.4vw,30px) system-ui,sans-serif;color:#e00}
+#mForma .formgrid{display:grid;grid-template-columns:repeat(5,minmax(0,218px));margin:24px 54px}
+#mForma .formgrid button{min-height:84px;font:700 14px system-ui,sans-serif;color:#1d2fd0;background:#f0f0f0;border:1px solid #fff;border-right-color:#999;border-bottom-color:#999;cursor:pointer;padding:4px}
+#mForma .formgrid button.on{background:#0a6fd6;color:#fff}
+#mForma .formbot{display:flex;gap:6px;justify-content:center;margin:30px 0 20px}#mForma .formbot button{width:174px;min-height:80px}
+#mForma .formconf{position:absolute;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center}
+#mForma .formconf>div{background:#fff;border:3px solid #f5a95b;padding:18px 26px;text-align:center;font:700 22px system-ui,sans-serif}
+#mForma .formconfq{font-size:30px;color:#1d2fd0;margin:8px 0}
+@media (max-width:900px){#mForma .formgrid{grid-template-columns:repeat(2,1fr);margin:12px}}
+
 #mEnc .encbox{width:min(1200px,98vw);height:94vh;display:flex;flex-direction:column;background:#fde9b4}
 #mEnc .enctit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:#1d2fd0;margin:0 0 6px}
 #mEnc .enctit input{font-size:16px}
@@ -522,18 +578,31 @@ $('encTxL').onclick = e => {
   if (f) { if (f.dataset.cf) { const c = JSON.parse(f.dataset.cf); setCli(c); $('encNom').value = String(c.n || '').slice(0, 25); if (c.tel && !$('encTel').value) $('encTel').value = c.tel; encCliPinta(); } $('encTxL').style.display = 'none'; return; }
   const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t) document.querySelector(`#encTx [data-l="${encTxDe}"]`).value = b.dataset.t; $('encTxL').style.display = 'none'; };
 $('encAtras').onclick = () => shut('mEnc');
+// ACCEPTAR: si hi ha diners a compte (encàrrec nou), primer la pantalla de COBRAMENT per triar com es paga (efectiu, targeta, fiat...)
 $('encOk').onclick = async () => {
+  const r = encRef && encRef.mod ? encRef : null, acu = r2(parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0);
+  $('encErr').textContent = '';
+  if (!r && acu > 0) {
+    if (acu > total()) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
+    abreCobro({t: acu, lbl: 'A COMPTE ENCÀRREC', sub: 'Total encàrrec ' + es(total()) + ' €', acompte: true, paga: encGuarda}); return;
+  }
+  const err = await encGuarda(null, 0, false); if (err) $('encErr').textContent = err;
+};
+async function encGuarda(cobro, efectivo, impCob) {
   const r = encRef && encRef.mod ? encRef : null;
   const lin = [...document.querySelectorAll('#encTx [data-l]')].map(i => i.value);
-  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
-  if (j.error) { $('encErr').textContent = j.error; return; }
+  if (impCob) $('encImpC').checked = true;                    // CAIXA/IMPRIMIR = imprimir el del client
+  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0, cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
+  if (j.error) return j.error;
+  shut('mPay'); shut('mForma');
   const imp = [$('encImpC').checked, $('encImpO').checked];
   encF = $('encFec').value || encF; encSel = +j.doc; $('encQ').value = '';
   lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; encNou = null; setCli(null); pintaTicket(); pintaTarifa();
   encV(1); pintaEncLista();                                    // com el tpvwin: torna a la pantalla d'encàrrecs per fer-ne un altre o llistar
   toast('Encàrrec nº ' + j.doc + (r ? ' modificat' : ' guardat') + (j.acuenta > 0 ? ' · a compte ' + es(j.acuenta) + ' €' : ''));
   if (imp[0]) encImprimir([j.doc]); if (imp[1]) encImprimir([j.doc], 'OBRADOR');
-};
+  return '';
+}
 async function encImprimir(docs, tit) {
   docs = docs.filter(Boolean); if (!docs.length) return;
   const w = window.open('', '_blank', 'width=420,height=640'); if (!w) { toast('Permet les finestres emergents per imprimir'); return; }
@@ -782,7 +851,7 @@ async function abreCajeros(obligatorio) {
   bs.textContent = obligatorio ? '🚪 SORTIR DEL TPV' : '🚪 SORTIR';
   bs.onclick = obligatorio ? () => { if (confirm('Sortir del TPV?')) { shut('mCaj'); finSortir(); } } : () => shut('mCaj');
   const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros;
-  $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + lista.map(c => `<button type="button" class="mrow ${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}" style="font-size:20px;padding:14px">${esc(c.n)}</button>`).join('');
+  $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + (lista.length ? '<div class="cajicons">' + lista.map(c => `<button type="button" class="${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}"><span class="ic">👤</span>${esc(c.n)}</button>`).join('') + '</div>' : '');   // icones amb el nom, com el tpvwin
   open('mCaj');
 }
 $('btnCaj').onclick = () => abreCajeros(false);
@@ -924,13 +993,13 @@ $('btnTar').onclick = () => { $('tarList').innerHTML = D.tarifas.map(t => `<butt
 $('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tarifa = +b.dataset.t; shut('mTar'); pintaTarifa(); };
 function setCli(c) { cli = c; if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; pintaTarifa(); }
 $('btnCli').onclick = () => { cliCobro = null; document.querySelector('#mCli h2').textContent = 'Cliente'; open('mCli'); $('cliQ').value = ''; $('cliRes').innerHTML = ''; setTimeout(() => $('cliQ').focus(), 50); };
-$('cliNo').onclick = () => { setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mPay'); $('payErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
+$('cliNo').onclick = () => { setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
 let tm; $('cliQ').oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
   const r = await api('clientes', '&q=' + encodeURIComponent($('cliQ').value)); if (!r) return;
   $('cliRes').innerHTML = r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(#${c.c})</small></button>`).join('') || '<p class="mut">Sin resultados</p>'; }, 250); };
 $('cliRes').onclick = e => {
   const b = e.target.closest('[data-c]'); if (!b) return; setCli(JSON.parse(b.dataset.c)); shut('mCli');
-  if (cliCobro) { const o = cliCobro; cliCobro = null; open('mPay'); enviar(o, cliEfe); }   // venia del cobrament: ara ja es pot fiar
+  if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
 };
 $('btnBuscar').onclick = () => { open('mBus'); $('busQ').value = ''; $('busRes').innerHTML = ''; setTimeout(() => $('busQ').focus(), 50); };
 $('busQ').oninput = () => {
@@ -946,52 +1015,88 @@ $('btnTotal').onclick = () => {
   if (!lines.length) return;
   cliCobro = null;
   if (encModo()) { if (!cajero) { abreCajeros(true); return; } abreEncForm(); return; }   // encàrrec: el TOTAL obre la fitxa en lloc del cobrament
-  const t = aPagar(); $('payTot').textContent = es(t) + ' €' + (encRef && encRef.efe > 0 ? ' (total ' + es(total()) + ' − a cuenta ' + es(encRef.efe) + ')' : ''); $('efe').value = ''; $('payErr').textContent = ''; $('cambio').textContent = '';
-  const q = [5, 10, 20, 50, 100].filter(v => v >= t);
-  $('quick').innerHTML = `<button type="button" class="sec" data-v="${t}">Justo</button>` + q.map(v => `<button type="button" class="sec" data-v="${v}">${v} €</button>`).join('');
-  $('payOtros').innerHTML = D.cobros.map(c => `<button type="button" class="sec" data-o="${c.c}">${esc(c.n)}</button>`).join('');
-  $('payFormas').style.display = 'none';   // las formas de pago solo salen si al cobrar el efectivo no llega
-  if (buf !== '' && parseFloat(buf) >= t) { $('efe').value = buf.replace('.', ','); buf = ''; pintaTicket(); calcCambio(); }
-  open('mPay'); $('efe').focus();
+  const t = aPagar();
+  abreCobro({t, lbl: 'TOTAL TICKET', sub: encRef && encRef.efe > 0 ? 'Total ' + es(total()) + ' − a compte ' + es(encRef.efe) : '', paga: cobraTicket});
+  if (buf !== '' && parseFloat(buf) >= t) { $('efe').value = buf.replace('.', ','); buf = ''; pintaTicket(); pintaCobro(); }
 };
-$('quick').onclick = e => { const b = e.target.closest('button'); if (b) { $('efe').value = String(b.dataset.v).replace('.', ','); calcCambio(); } };
-function calcCambio() { const v = parseFloat($('efe').value.replace(',', '.')); const d = r2((isNaN(v) ? 0 : v) - aPagar()); $('cambio').textContent = !isNaN(v) && d >= 0 ? 'Cambio: ' + es(d) + ' €' : ''; }
-$('efe').oninput = () => { calcCambio(); $('payFormas').style.display = 'none'; $('payErr').textContent = ''; };
-$('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } };   // ENTER = COBRAR
-// COBRAR: si el efectivo cubre el total, se cobra en efectivo. Si es cero o menos, salen las formas de pago activadas para tickets.
-$('payEfe').onclick = () => {
-  const v = parseFloat($('efe').value.replace(',', '.')), e = isNaN(v) ? 0 : v;
-  if (e >= aPagar()) { enviar(null, e); return; }
-  $('payErr').textContent = '';
-  if (!D.cobros.length) { $('payErr').textContent = 'El efectivo no cubre el total y no hay formas de pago activadas para tickets.'; return; }
-  $('payFalta').textContent = e > 0 ? 'Faltan ' + es(r2(aPagar() - e)) + ' €: forma de pago' : 'Forma de pago';
-  $('payFormas').style.display = '';
+// Pantalla de COBRAMENT (com el tpvwin). cob = què es cobra: {t, lbl, sub, acompte, paga(cobro, efectivo, imprimir) → '' o l'error}
+// EFECTIU buit = justet. Si l'efectiu arriba → CAIXA cobra en efectiu; si no (p. ex. 0 + CAIXA) → FALTA PER COBRAR amb els modes.
+let cob = null, cobImp = false, formSel = null, cobrant = false, cliCobro = null;
+const efeVal = () => { const s = $('efe').value.trim(); if (s === '') return null; const v = parseFloat(s.replace(',', '.')); return isNaN(v) ? NaN : r2(v); };
+function abreCobro(o) {
+  cob = o; $('payLbl').textContent = o.lbl; $('payTot').textContent = es(o.t); $('paySub').textContent = o.sub || '';
+  $('efe').value = ''; $('payErr').textContent = ''; pintaCobro(); open('mPay'); setTimeout(() => $('efe').focus(), 30);
+}
+function pintaCobro() {
+  const v = efeVal(), ent = v === null || isNaN(v) ? cob.t : v;
+  $('payEnt').textContent = es(ent); $('cambio').textContent = es(Math.max(0, r2(ent - cob.t)));
+}
+$('payKeys').onclick = e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('efe');
+  if (k === 'cl') i.value = ''; else if (k === 'bs') i.value = i.value.slice(0, -1);
+  else if (k === '.') { if (!/[.,]/.test(i.value)) i.value = (i.value || '0') + ','; }
+  else if (!/[.,]\d\d$/.test(i.value)) i.value += k;
+  $('payErr').textContent = ''; pintaCobro();
 };
-// CRÈDIT (o un cobrament marcat «necessita client») sense client: es demana el client aquí mateix, per saber qui ho deu
-let cliCobro = null, cliEfe = 0;
+$('efe').oninput = () => { $('payErr').textContent = ''; pintaCobro(); };
+$('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } else if (e.key === 'Escape') shut('mPay'); };   // ENTER = CAIXA
+$('payNo').onclick = () => shut('mPay');
+$('payEfe').onclick = () => caixa(false);
+$('payImp').onclick = () => caixa(true);
+async function caixa(imp) {
+  if (cobrant) return;
+  const v = efeVal(); if (Number.isNaN(v)) { $('payErr').textContent = "L'efectiu no és un import vàlid."; return; }
+  cobImp = imp; const e = v === null ? cob.t : v;
+  if (e >= cob.t) { cobrant = true; const err = await cob.paga(null, e, imp); cobrant = false; if (err) $('payErr').textContent = err; return; }
+  const fs = D.cobros.filter(c => !cob.acompte || +c.val !== 1);   // un a compte no pot anar a «tiquet a 0» (invitació...)
+  if (!fs.length) { $('payErr').textContent = "L'efectiu no arriba i no hi ha modes de cobrament activats."; return; }
+  formSel = null; $('formFalta').textContent = es(r2(cob.t - e)); $('formErr').textContent = ''; $('formConf').style.display = 'none';
+  $('payOtros').innerHTML = fs.map(c => `<button type="button" data-o="${c.c}">${esc(c.n)}</button>`).join('');
+  shut('mPay'); open('mForma');
+}
+// FALTA PER COBRAR: tocar un mode → «CORRECTE?» SÍ / NO
 $('payOtros').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const o = D.cobros.find(c => +c.c === +b.dataset.o);
-  const v = parseFloat($('efe').value.replace(',', '.')); cliEfe = isNaN(v) ? 0 : v;   // el efectivo tecleado va a caja; el resto, a aquesta forma
-  if (!cli && o && (+o.c === 1 || +o.cli === 1)) {
-    cliCobro = +o.c; shut('mPay');
+  const b = e.target.closest('[data-o]'); if (!b) return; formSel = +b.dataset.o;
+  $('payOtros').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pregunta();
+};
+$('formOk').onclick = () => { if (formSel === null) { $('formErr').textContent = 'Toca un mode de cobrament.'; return; } pregunta(); };
+$('formNo').onclick = () => { shut('mForma'); open('mPay'); setTimeout(() => $('efe').focus(), 30); };
+function pregunta() {
+  const o = D.cobros.find(c => +c.c === formSel); if (!o) return; $('formErr').textContent = '';
+  if (!cli && (+o.c === 1 || +o.cli === 1)) {          // CRÈDIT (o un mode «necessita client») sense client
+    if (cob.acompte) { $('formErr').textContent = o.n + ": cal la fitxa del client (botó FITXA de l'encàrrec)."; return; }
+    cliCobro = +o.c; shut('mForma');                   // es demana el client aquí mateix, per saber qui ho deu
     document.querySelector('#mCli h2').textContent = 'Client · ' + o.n + ': qui ho deu?';
     open('mCli'); $('cliQ').value = ''; $('cliRes').innerHTML = ''; setTimeout(() => $('cliQ').focus(), 50); return;
   }
-  enviar(+b.dataset.o, cliEfe);
+  $('formConfTxt').textContent = o.n + ' · ' + $('formFalta').textContent + ' €'; $('formConf').style.display = '';
+}
+$('formNoC').onclick = () => { $('formConf').style.display = 'none'; };
+$('formSi').onclick = async () => {
+  if (cobrant || formSel === null) return; $('formConf').style.display = 'none';
+  const v = efeVal(); cobrant = true; const err = await cob.paga(formSel, v === null || isNaN(v) ? 0 : v, cobImp); cobrant = false;   // l'efectiu teclejat va a caixa; la resta, a aquest mode
+  if (err) $('formErr').textContent = err;
 };
-async function enviar(cobro, efectivo) {
-  $('payErr').textContent = '';
-  if (cobro === null && efectivo < aPagar()) { $('payErr').textContent = 'El efectivo no cubre el total.'; return; }
+async function cobraTicket(cobro, efectivo, imp) {
+  const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
   const body = {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))};
   let r; try { r = await (await fetch('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)})).json(); }
-  catch (e) { $('payErr').textContent = 'Sin conexión con el servidor. El ticket NO se ha guardado.'; return; }
-  if (!r.ok) { $('payErr').textContent = r.error || 'Error'; return; }
-  shut('mPay'); last = r;
-  $('okTxt').innerHTML = 'Z' + r.z + ' · nº ' + r.doc + '<br>Total ' + es(r.total) + ' €' + (r.pagar !== r.total ? ' (cobrado ' + es(r.pagar) + ' €)' : '') + (cobro === null ? '<br><b>Cambio ' + es(r.cambio) + ' €</b>' : '');
-  $('okPrint').href = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1'; open('mOk');
+  catch (e) { if (w) w.close(); return 'Sense connexió amb el servidor. El tiquet NO s\'ha guardat.'; }
+  if (!r.ok) { if (w) w.close(); return r.error || 'Error'; }
+  shut('mPay'); shut('mForma'); last = r;
+  if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1';
+  lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking();
+  toast('Z' + r.z + ' · tiquet nº ' + r.doc + ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : ''), 4000);
+  seguentDependenta();
+  return '';
 }
-$('okNew').onclick = () => { shut('mOk'); lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking(); };
+// Després de cada tiquet: qui fa el següent? Si només n'hi ha una (en actiu), es queda ella i se segueix.
+async function seguentDependenta() {
+  try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
+  const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros;
+  if (lista.length === 1) { cajero = lista[0]; sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; return; }
+  if (lista.length > 1) { await abreCajeros(false); $('cajTit').textContent = 'Qui fa el següent tiquet?'; }
+}
 $('btnImp').onclick = () => { if (!last) { toast('Todavía no hay ningún ticket para imprimir'); return; } window.open('ticket.php?z=' + last.z + '&doc=' + last.doc + '&print=1', '_blank'); };
 
 
