@@ -50,6 +50,12 @@
     });
   });
   tbody.addEventListener('input', function (ev) { var tr = ev.target.closest('tr'); recalcula(tr); if (tr === tbody.lastElementChild && !buida(tr)) afegeix(); });
+  // Enter al codi d'article buit (com FACWIN): avís «no hi ha codi» i el cursor no es mou. Amb codi, Enter passa de camp en camp (erp.js).
+  tbody.addEventListener('keydown', function (ev) {
+    var i = ev.target; if (ev.key !== 'Enter' || !i.classList.contains('art') || i.value.trim() !== '') return;
+    ev.preventDefault(); ev.stopPropagation();
+    pregunta(form.dataset.msgNocodi, true).then(function () { i.focus(); });
+  });
   var actual = null; tbody.addEventListener('focusin', function (ev) { actual = ev.target.closest('tr'); });
   tbody.addEventListener('keydown', function (ev) {
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return; var tr = ev.target.closest('tr'); if (!tr) return; ev.preventDefault(); recalcula(tr);
