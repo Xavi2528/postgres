@@ -141,6 +141,14 @@
       }); });
     }, Promise.resolve());
   }
+  // Veure Caixa i Env. (Sí/No): amaga les dues columnes; es recorda en aquest navegador. Els valors es desen igual.
+  var bcx = document.getElementById('bcxenv');
+  if (bcx) {
+    var posaCx = function (veu) { form.classList.toggle('sensecx', !veu); bcx.setAttribute('aria-pressed', veu ? 'true' : 'false'); bcx.querySelector('.sino').textContent = veu ? form.dataset.msgSi : form.dataset.msgNo; };
+    var veuCx = true; try { veuCx = localStorage.getItem('erp_compra_cx') !== '0'; } catch (e) {}
+    posaCx(veuCx);
+    bcx.addEventListener('click', function () { veuCx = !veuCx; posaCx(veuCx); try { localStorage.setItem('erp_compra_cx', veuCx ? '1' : '0'); } catch (e) {} });
+  }
   if ((b = document.getElementById('bartp'))) b.addEventListener('click', lupaProv);
   if ((b = document.getElementById('barts'))) b.addEventListener('click', lupaTots);
   if ((b = document.getElementById('bcopc'))) b.addEventListener('click', function () {

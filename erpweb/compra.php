@@ -113,7 +113,7 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
   data-msg-com-prov="<?= h(t('Primer posa el proveïdor.')) ?>" data-msg-com-cap="<?= h(t('Aquest proveïdor no té comandes pendents.')) ?>"
   data-msg-com-titol="<?= h(t('Comandes pendents')) ?>" data-msg-com-ok="<?= h(t('Passar a l\'albarà')) ?>" data-k="<?= h($nou ? '' : $k) ?>"
   data-msg-cop-titol="<?= h(t(['com' => 'Copiar comanda', 'alb' => 'Copiar albarà', 'fac' => 'Copiar factura'][$t])) ?>" data-msg-cop-cap="<?= h(t('Aquest proveïdor no té documents anteriors.')) ?>"
-  data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
+  data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
 <div class="albcap"><div class="col">
   <div class="fila">
@@ -135,6 +135,7 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
     <button type="button" id="bartp" class="bcopia" title="<?= h(t('Articles que serveix aquest proveïdor')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del proveïdor')) ?> (F3)</button>
     <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles, amb els proveïdors que els serveixen')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button>
     <button type="button" id="bcopc" class="bcopia" title="<?= h(t(['com' => 'Copiar les línies d\'una comanda anterior d\'aquest proveïdor', 'alb' => 'Copiar les línies d\'un albarà anterior d\'aquest proveïdor', 'fac' => 'Copiar les línies d\'una factura anterior d\'aquest proveïdor'][$t])) ?>"><?= icona_f('albara', 16) ?> <?= h(t(['com' => 'Copiar comanda', 'alb' => 'Copiar albarà', 'fac' => 'Copiar factura'][$t])) ?></button>
+    <button type="button" id="bcxenv" class="bcopia" aria-pressed="true" title="<?= h(t('Veure o amagar les columnes Caixa i Env.')) ?>"><?= h(t('Caixa i envàs')) ?>: <b class="sino"><?= h(t('Sí')) ?></b></button>
     <?php if ($t === 'alb'): ?><button type="button" id="bcom" class="bcopia" title="<?= h(t('Passar les comandes pendents d\'aquest proveïdor a l\'albarà')) ?>"><?= icona_f('compra', 16) ?> <?= h(t('Passar comandes')) ?></button><?php endif; ?>
   </div><?php endif; ?>
   <div class="fila"><label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:40ch"></label></div>

@@ -98,6 +98,9 @@ fieldset.viatges{display:grid;grid-template-columns:repeat(2,4em);gap:2px 10px;w
 .resultats li a{display:block;padding:4px 6px;border-radius:4px;color:var(--ink);text-decoration:none;font-size:13px}
 .resultats li a small{display:block;color:var(--mut)}
 .resultats li a:hover,.resultats li a.sel{background:var(--ac2)}
+/* Compres: Caixa i Env. amagades (botó Caixa i envàs: No) — 3a i 4a columna de les línies */
+form.compra.sensecx #linies th:nth-child(3),form.compra.sensecx #linies th:nth-child(4),form.compra.sensecx #linies td:nth-child(3),form.compra.sensecx #linies td:nth-child(4){display:none}
+.bcopia[aria-pressed="false"] .sino{color:#b00000}
 /* Lupes de camp (article, proveïdor...) i triar documents: una fila per resultat, en columnes alineades */
 .resultats.cols li a{display:grid;grid-template-columns:8ch minmax(0,1fr) minmax(0,auto);gap:10px;align-items:baseline;white-space:nowrap;padding:3px 6px;border-bottom:1px solid #eef2f8;border-radius:0}
 .resultats.cols li a>span,.resultats.cols li a small{overflow:hidden;text-overflow:ellipsis}
