@@ -99,7 +99,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 .diadia .ddata{display:flex;align-items:center;gap:4px;margin-left:auto}
 .diadia .ddata input{font-size:15px;padding:3px 6px}
 .diadia .ddata button{font-size:15px;padding:3px 10px;cursor:pointer}
-.diadia .dcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,1fr) minmax(230px,.75fr) minmax(360px,1.35fr);gap:8px}
+.diadia .dcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(330px,410px) minmax(280px,1fr) minmax(400px,1.15fr);gap:8px}
 .diadia .dcol{min-height:0;display:flex;flex-direction:column;gap:6px}
 .diadia .dcol h3{margin:0;font-size:14px;color:#1d3f73;display:flex;gap:8px}
 .diadia .dcol h3 b{margin-left:auto}
