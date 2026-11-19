@@ -70,8 +70,8 @@ head('Caja', 'caja.php', true);
 <div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
 <!-- CLIENT: teclat numèric per al codi; la lupa obre el teclat sencer per buscar-lo pel nom -->
 <div class="modal" id="mCli"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2>
-  <form class="clibus" id="cliF" data-enter-envia><input id="cliQ" placeholder="Codi del client" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="cliLupa" title="Buscar pel nom (teclat sencer)">🔍</button></form>
-  <div class="climid"><div id="cliRes" class="clires"><p class="mut">Escriu el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p></div>
+  <form class="clibus" id="cliF" data-enter-envia><input id="cliQ" placeholder="Telèfon o codi del client" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="cliLupa" title="Buscar pel nom (teclat sencer)">🔍</button></form>
+  <div class="climid"><div id="cliRes" class="clires"><p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p></div>
     <div class="clinum" id="cliNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
   <div id="cliTec" style="display:none"><div data-teclado></div></div>
   <p><button class="sec" type="button" id="cliNo">Sin cliente</button></p></div></div>
@@ -1013,7 +1013,7 @@ $('btnCli').onclick = () => { cliCobro = null; cliAbre('Client'); };
 $('cliNo').onclick = () => { setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
 let tm, cliL = [];
 async function cliBusca() {
-  const q = $('cliQ').value.trim(); if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
+  const q = $('cliQ').value.trim(); if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
   const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || $('cliQ').value.trim() !== q) return; cliL = r;
   $('cliRes').innerHTML = r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(#${c.c})</small></button>`).join('') || '<p class="mut">Sin resultados</p>';
 }
@@ -1033,13 +1033,13 @@ $('cliNum').onclick = e => {
 // Lupa: teclat sencer per buscar pel nom (i torna al numèric)
 function cliModo(tec) {
   $('mCli').classList.toggle('tec', tec); $('cliTec').style.display = tec ? '' : 'none'; $('cliLupa').classList.toggle('on', tec);
-  $('cliQ').placeholder = tec ? 'Nom, telèfon o codi del client' : 'Codi del client';
+  $('cliQ').placeholder = tec ? 'Nom o telèfon del client' : 'Telèfon o codi del client';
   $('cliQ').focus();
 }
 $('cliLupa').onclick = () => cliModo(!$('mCli').classList.contains('tec'));
 function cliAbre(tit) {
   document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = [];
-  $('cliRes').innerHTML = '<p class="mut">Escriu el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
+  $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
   open('mCli'); setTimeout(() => cliModo(false), 50);
 }
 $('cliRes').onclick = e => {
