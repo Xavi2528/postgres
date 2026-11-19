@@ -121,7 +121,13 @@ head('Caja', 'caja.php', true);
 #mCli .clinum{display:grid;grid-template-columns:repeat(3,76px);gap:5px;user-select:none;-webkit-user-select:none}
 #mCli .clinum button{min-height:66px;font:800 32px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:3px;cursor:pointer;padding:0}
 #mCli .clinum .okk{font-size:16px;color:#fff;background:var(--ok,#2a2)}
-#mCli.tec .clinum{display:none}#mCli.tec .clires{max-height:28vh}
+#mCli.tec .clinum{display:none}#mCli.tec .clires{max-height:24vh;min-height:60px}
+/* lupa: el teclat sencer, tot l'ample de la pantalla i tecles proporcionades */
+#mCli.tec .clibox{width:99vw;max-width:none;max-height:98vh;padding:10px}
+#mCli .tq{display:flex;flex-direction:column;gap:4px;height:clamp(240px,46vh,460px);margin-top:8px;user-select:none;-webkit-user-select:none}
+#mCli .tq-f{display:flex;flex:1;gap:4px}
+#mCli .tq button{flex-basis:0;min-width:0;padding:0;font:700 clamp(18px,3.6vh,34px) system-ui,sans-serif;color:#111;background:linear-gradient(#fff,#e8e8e8);border:1px solid #aaa;border-radius:5px;cursor:pointer}
+#mCli .tq button.vac{visibility:hidden}#mCli .tq button.on,#mCli .tq button:active{background:#ffe08a}
 @media (max-width:640px){#mCli .climid{flex-direction:column-reverse}#mCli .clinum{align-self:center}}
 #mCaj .cajicons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
 #mCaj .cajicons button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:130px;padding:10px 6px;font:700 18px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
