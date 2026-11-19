@@ -127,7 +127,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
  </div>
  <div class="dcols">
   <div class="dcol"><h3><?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
-   <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
+   <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
   <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b></h3><div class="dtic" id="dtic"></div></div>
   <div class="dcol"><h3><?= h(t('Caixa')) ?></h3><div class="dcaixes" id="dcaixes"></div></div>
  </div>
@@ -166,11 +166,11 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   function pintaTics() {
     var h = '', zAnt = null, tot = 0;
     tics.forEach(function (t, i) {
-      if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="4">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
+      if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="5">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
       tot += +t.tot;
-      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
+      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
     });
-    $('dtics').innerHTML = h || '<tr><td colspan="4" class="mut">' + esc(TX.cap) + '</td></tr>';
+    $('dtics').innerHTML = h || '<tr><td colspan="5" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dntic').textContent = tics.length ? tics.length + ' · ' + eu(tot) + ' €' : '';
   }
   function tria(i) {

@@ -3,7 +3,7 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     // Dia a dia Botigues (botigues.php)
-    'Base' => 'Base', 'només surten les botigues que treballen en aquesta base' => 'solo salen las tiendas que trabajan en esta base',
+    'Treballador' => 'Trabajador', 'Base' => 'Base','només surten les botigues que treballen en aquesta base' => 'solo salen las tiendas que trabajan en esta base',
     'Dia a dia Botigues' => 'Día a día Tiendas','Tiquets' => 'Tickets', 'Tiquet' => 'Ticket', 'Caixa' => 'Caja', 'Saldo inicial' => 'Saldo inicial',
     'Vendes en efectiu' => 'Ventas en efectivo', 'Entrades' => 'Entradas', 'Sortides' => 'Salidas', 'Total caixa' => 'Total caja', 'Moviments' => 'Movimientos',
     'Cap moviment.' => 'Ningún movimiento.', 'Cobrat amb altres formes (no és a la caixa)' => 'Cobrado con otras formas (no está en la caja)',
