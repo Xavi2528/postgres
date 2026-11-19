@@ -227,7 +227,9 @@ function central_crear_base_tienda(string $db, string $nombre, int $codigo, stri
     $s = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ?'); $s->execute([$db]);
     if ((int)$s->fetchColumn() > 0) throw new RuntimeException("La base «{$db}» ya existe y tiene tablas: para no borrar nada, no se toca. Pon otro nombre o elígela en «Base que ya existe».");
     $dir = __DIR__ . '/instalar';
-    $pdo->exec("CREATE DATABASE IF NOT EXISTS `$db` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
+    // si ja s'ha creat a Plesk (buida), no es torna a crear: l'usuari de la base sovint no té permís de CREATE DATABASE
+    $s = $pdo->prepare('SELECT 1 FROM information_schema.schemata WHERE schema_name = ?'); $s->execute([$db]);
+    if (!$s->fetchColumn()) $pdo->exec("CREATE DATABASE `$db` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
     $pdo->exec("USE `$db`");
     foreach (central_sql_sentencias((string)file_get_contents($dir . '/estructura.sql')) as $q) {
         if (preg_match('/^\s*(USE|CREATE\s+DATABASE|DROP\s+DATABASE)\b/i', $q)) continue;

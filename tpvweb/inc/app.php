@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.08 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.09 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -50,7 +50,14 @@ function freno_ok(string $k): void { @unlink(_freno_ruta($k)); }
 
 /** Mensaje de error para el usuario: los de la base de datos se apuntan en el registro del servidor y no se enseñan (dan nombres de tablas y columnas). */
 function err_msg(Throwable $e): string {
-    if ($e instanceof PDOException) { error_log('tpvweb: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine()); return 'error de la base de datos (detalle en el registro del servidor).'; }
+    if ($e instanceof PDOException) {
+        error_log('tpvweb: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+        $c = (int)($e->errorInfo[1] ?? 0);
+        $m = [1044 => 'el usuario de la base de datos no tiene permiso sobre esa base (en Plesk, asígnale la base o crea la base con ese usuario)',
+              1045 => 'usuario o contraseña de la base de datos incorrectos', 1049 => 'la base de datos no existe', 1050 => 'una tabla ya existe en esa base',
+              1142 => 'el usuario de la base de datos no tiene permiso para esa operación', 1146 => 'falta una tabla en la base'][$c] ?? '';
+        return 'error de la base de datos' . ($m !== '' ? ': ' . $m : '') . ($c ? " (código $c)" : '') . ' (detalle en el registro del servidor).';
+    }
     return $e->getMessage();
 }
 set_exception_handler(function (Throwable $e) {
