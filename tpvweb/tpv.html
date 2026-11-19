@@ -12,5 +12,24 @@ const app = document.getElementById('app');
 app.src = /^[a-z0-9_]+\.php(\?[^#]*)?$/i.test(p) ? p : 'login.php';      // solo páginas del propio TPV
 app.addEventListener('load', () => { try { document.title = app.contentDocument.title || 'TPV'; } catch (e) {} });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Pantalla encendida: mientras se use el TPV la pantalla no se apaga. Si pasa 1 hora sin tocarla,
+// se deja que el aparato la suspenda como siempre; al volver a tocarla, otra hora.
+(function () {
+  if (!('wakeLock' in navigator)) return;            // navegador sin esta función (o página sin https)
+  const HORA = 60 * 60 * 1000;
+  let lock = null, ultimo = Date.now();
+  async function pide() {
+    if (lock || document.visibilityState !== 'visible' || Date.now() - ultimo > HORA) return;
+    try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch (e) { lock = null; }
+  }
+  function toca() { ultimo = Date.now(); pide(); }
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, toca, true));
+  // Los toques dentro del marco (todas las pantallas del TPV) también cuentan
+  app.addEventListener('load', () => { try { const d = app.contentDocument; ['pointerdown', 'keydown'].forEach(ev => d.addEventListener(ev, toca, true)); } catch (e) {} toca(); });
+  document.addEventListener('visibilitychange', pide);   // al volver a la pestaña o encender la pantalla, se vuelve a pedir
+  setInterval(() => { if (lock && Date.now() - ultimo > HORA) { lock.release().catch(() => {}); lock = null; } }, 60 * 1000);
+  pide();
+})();
 </script>
 </body></html>

@@ -63,14 +63,21 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <script>if (window.top === window) location.replace(<?= json_encode($base . 'tpv.html?p=' . rawurlencode('entrar.php?e=' . $slug)) ?>);
 // Pantalla completa al primer toque, como el resto del TPV (el navegador exige un toque para permitirla)
 <?= PANTALLA_COMPLETA_JS ?></script>
+<style>
+.ent-tq{display:flex;flex-direction:column;width:min(1100px,98vw);height:clamp(200px,38vh,340px);margin-top:10px;user-select:none;-webkit-user-select:none}
+.ent-tq .tq-f{display:flex;flex:1}.ent-tq button{font:700 clamp(16px,2.8vh,26px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);margin:0;min-width:0;cursor:pointer;color:#111;border-radius:0;padding:0}
+.ent-tq button.vac{visibility:hidden}.ent-tq button.on,.ent-tq button:active{background:#ffe08a}
+.ent-pin{width:min(420px,96vw);margin-top:10px}
+</style>
 </head><body class="login">
 <?php if (!$emp): ?>
-<form method="get" action="entrar.php" class="card"><h1>tpvweb</h1>
+<form method="get" action="entrar.php" class="card" data-enter-envia><h1>tpvweb</h1>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
 <label>Empresa o tienda (p. ej. rie001)<input name="e" value="<?= h($slug !== '' ? $slug : $ult) ?>" autocomplete="organization" autocapitalize="none" required autofocus></label>
 <button>Continuar</button>
 <p style="text-align:center;margin:14px 0 0"><a href="multi.php">¿Empresa nueva? Crear una</a></p>
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0">Versión <?= h(VERSION) ?></p></form>
+<div class="tq ent-tq" data-teclado></div><script src="assets/teclado.js?v=<?= h(rawurlencode(VERSION)) ?>"></script>
 <?php else: ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"><h1><?= h($emp['nombre']) ?></h1>
 <?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
@@ -95,5 +102,27 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <div class="lrow"><label>Llave maestra<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" inputmode="numeric" required autofocus></label>
 <button>🔓 Desbloquear</button></div></form>
 <?php endif; ?>
+<div class="pin-k ent-pin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div>
+<script>
+// Teclado numérico del trabajador: escribe en la última casilla tocada (código, contraseña o llave maestra).
+// Aceptar pasa a la casilla siguiente; en la última, entra.
+(function () {
+  const sel = 'input[name=codigo],input[name=clave],input[name=maestra]';
+  let campo = document.querySelector('[autofocus]') || document.querySelector(sel);
+  document.addEventListener('focusin', e => { if (e.target.matches(sel)) campo = e.target; });
+  document.getElementById('entPin').addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b || !campo) return; e.preventDefault();
+    const k = b.dataset.k;
+    if (k === 'del') campo.value = campo.value.slice(0, -1);
+    else if (k === 'ok') {
+      const l = [...campo.form.querySelectorAll(sel)], i = l.indexOf(campo);
+      if (campo.value === '') { campo.focus(); return; }
+      if (i >= 0 && i < l.length - 1) { campo = l[i + 1]; campo.focus(); return; }
+      campo.form.requestSubmit ? campo.form.requestSubmit() : campo.form.submit(); return;
+    } else campo.value += k;
+    campo.focus({preventScroll: true});
+  });
+})();
+</script>
 <?php endif; ?>
 <script src="assets/pwd.js"></script><script src="assets/android.js?v=1.69"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>
