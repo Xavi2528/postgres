@@ -231,7 +231,41 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($cnt === 0) throw new RuntimeException('Nada que cobrar.');
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => err_msg($e)], 400); }
+    if ($cliId) cli_varis_revisa($cliId);                 // un VARIS que ja no deu res deixa de sortir a clients
     json_out(['ok' => true, 'cobrado' => $cobrado, 'cambio' => round($pagar - $cobrado, 2), 'z' => $z]);
+}
+// CLIENT VARIS per fiar (19/11/2026): algú sense fitxa a qui es fia. Es crea a t12cli amb cli_rdif = 'VARIS' (camp que el tpvwin no fa servir),
+// nom i telèfon. Quan ja no li queda cap crèdit per cobrar se li posa cli_fecb (baixa) i deixa de sortir a la cerca; si torna a deure, es reactiva.
+const CLI_VARIS = 'VARIS';
+function cli_varis_revisa(int $cli): void {
+    try {
+        $c = q1('SELECT cli_rdif, cli_fecb FROM t12cli WHERE cli_cod = ?', [$cli]); if (!$c || (string)$c['cli_rdif'] !== 'VARIS') return;
+        $deu = (float)(q1('SELECT COALESCE(SUM(g_sal),0) s FROM ' . tcre() . " WHERE g_cli = ? AND (g_pag IS NULL OR g_pag <> 'C')", [$cli])['s'] ?? 0);
+        if ($deu > 0.004 && $c['cli_fecb'] !== null) ex('UPDATE t12cli SET cli_fecb = NULL WHERE cli_cod = ?', [$cli]);
+        elseif ($deu <= 0.004 && $c['cli_fecb'] === null) ex('UPDATE t12cli SET cli_fecb = ? WHERE cli_cod = ?', [date('Y-m-d'), $cli]);
+    } catch (Throwable $e) { error_log('tpvweb cli_varis: ' . $e->getMessage()); }
+}
+if ($a === 'cli_varis' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $nom = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($in['nom'] ?? ''))), 0, 30); $tel = preg_replace('/\D/', '', (string)($in['tel'] ?? ''));
+    if (mb_strlen($nom) < 2) json_out(['error' => 'Escribe el nombre.'], 400);
+    if (strlen($tel) !== 9) json_out(['error' => 'El teléfono ha de tener 9 cifras.'], 400);
+    $tw = "REPLACE(REPLACE(REPLACE(COALESCE(cli_te1, ''), ' ', ''), '.', ''), '-', '') = ?";
+    // ja hi és amb aquest telèfon (un client normal actiu o un VARIS, encara que estigués de baixa): es fa servir aquesta fitxa
+    $ex = q1("SELECT cli_cod, cli_nom, cli_tarf, cli_te1, cli_rdif, cli_fecb FROM t12cli WHERE $tw AND (cli_fecb IS NULL OR cli_rdif = ?) ORDER BY cli_fecb IS NOT NULL, cli_cod LIMIT 1", [$tel, CLI_VARIS]);
+    if ($ex) {
+        if ((string)$ex['cli_rdif'] === CLI_VARIS) { ex('UPDATE t12cli SET cli_nom = ?, cli_fecb = NULL WHERE cli_cod = ?', [$nom, (int)$ex['cli_cod']]); $ex['cli_nom'] = $nom; }
+        json_out(['ok' => true, 'existia' => true, 'cli' => ['c' => (int)$ex['cli_cod'], 'n' => $ex['cli_nom'], 't' => (int)($ex['cli_tarf'] ?: 1), 'tel' => $ex['cli_te1']]]);
+    }
+    for ($try = 0; $try < 5; $try++) {
+        try {
+            $cod = (int)(q1('SELECT MAX(cli_cod) m FROM t12cli')['m'] ?? 0) + 1;
+            ex('INSERT INTO t12cli (cli_cod, cli_nom, cli_te1, cli_alta, cli_tarf, cli_rdif) VALUES (?,?,?,?,?,?)', [$cod, $nom, $tel, date('Y-m-d'), 1, CLI_VARIS]);
+            json_out(['ok' => true, 'existia' => false, 'cli' => ['c' => $cod, 'n' => $nom, 't' => 1, 'tel' => $tel]]);
+        } catch (PDOException $e) {
+            if ((string)($e->errorInfo[0] ?? $e->getCode()) !== '23000' || $try === 4) json_out(['error' => 'No se pudo crear el cliente: ' . err_msg($e)], 500);
+        }
+    }
 }
 if ($a === 'clientes') {
     $s = trim((string)($_GET['q'] ?? ''));
@@ -244,6 +278,7 @@ if ($a === 'clientes') {
         $lt = '%' . $dig . '%'; $nt = fn($c) => "REPLACE(REPLACE(REPLACE(COALESCE($c, ''), ' ', ''), '.', ''), '-', '') LIKE ?";
         $w .= ' OR ' . $nt('cli_te1') . ' OR ' . $nt('cli_te2') . ' OR ' . $nt('cli_te3'); array_push($p, $lt, $lt, $lt);
     }
+    $w = "($w) AND NOT (COALESCE(cli_rdif, '') = '" . CLI_VARIS . "' AND cli_fecb IS NOT NULL)";   // els VARIS sense crèdit pendent ja no surten
     $lim = min(40, max(12, (int)($_GET['n'] ?? 12)));
     $ord = ctype_digit($s) ? 'cli_cod = ' . (int)$s . ' DESC, ' : '';          // el client amb aquest codi exacte, el primer
     try { $rows = q("SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_te2 tel2, cli_pob pob, (SELECT COUNT(*) FROM t70encl p WHERE p.tpv_cli = t12cli.cli_cod AND COALESCE(p.tpv_tra, '') = '') pl FROM t12cli WHERE $w ORDER BY {$ord}cli_nom LIMIT $lim", $p); }

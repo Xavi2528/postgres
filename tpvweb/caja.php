@@ -84,7 +84,7 @@ head('Caja', 'caja.php', true);
   <div class="climid"><div id="cliRes" class="clires"><p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p></div>
     <div class="clinum" id="cliNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
   <div id="cliTec" class="tecw" style="display:none"><div data-teclado></div></div>
-  <p><button class="sec" type="button" id="cliNo">Sin cliente</button></p></div></div>
+  <p><button type="button" id="cliVar" style="display:none;font-size:18px;padding:10px 18px">👤 CLIENT VARIS (nom i telèfon)</button> <button class="sec" type="button" id="cliNo">Sin cliente</button></p></div></div>
 <!-- BUSCAR ARTICLE (com el de clients): teclat numèric per al codi; la lupa obre el teclat sencer. Cada resultat diu on és el seu botó. -->
 <div class="modal kbm" id="mBus"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Buscar article</h2>
   <form class="clibus" id="busF" data-enter-envia><input id="busQ" placeholder="Codi de l'article" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="busLupa" title="Buscar pel nom (teclat sencer)">🔍</button></form>
@@ -1212,8 +1212,20 @@ $('cliLupa').onclick = () => cliModo(!$('mCli').classList.contains('tec'));
 function cliAbre(tit) {
   document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = [];
   $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
+  $('cliVar').style.display = cliCobro ? '' : 'none';            // només per fiar: client VARIS (nom + telèfon), si no el tenim fitxat
   open('mCli'); setTimeout(() => cliModo(false), 50);
 }
+// FIAR a algú que no és client: es demanen el nom i el telèfon (9 xifres) i es crea un client VARIS.
+// Quan ja no li queda cap crèdit per cobrar, deixa de sortir a la cerca de clients (el servidor li posa la data de baixa).
+$('cliVar').onclick = async () => {
+  let q = $('cliQ').value.trim();
+  const nom = await demana('CLIENT VARIS · NOM', /\D/.test(q) ? q : '', 'text', 30); if (nom === null || !nom.trim()) return;
+  let tel = await demana('CLIENT VARIS · TELÈFON (9 xifres)', /^\d{9}$/.test(q) ? q : '', 'num', 9); if (tel === null) return;
+  tel = tel.replace(/\D/g, ''); if (tel.length !== 9) { await avis('El telèfon ha de tenir 9 xifres.'); return; }
+  const j = await apiPost('cli_varis', {nom: nom.trim(), tel}); if (j.error) { await avis(j.error); return; }
+  if (j.existia) toast('Ja hi havia ' + j.cli.n + ' amb aquest telèfon: es fa servir aquesta fitxa');
+  cliTria(j.cli);
+};
 $('cliRes').onclick = e => {
   const b = e.target.closest('[data-c]'); if (b) cliTria(JSON.parse(b.dataset.c));
 };

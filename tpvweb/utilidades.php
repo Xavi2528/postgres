@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($cr['g_pag'] === 'C') ex('UPDATE ' . tcre() . ' SET g_pag = NULL WHERE g_numz = ? AND g_doc = ? AND g_any = ?', [(int)$p[2], (int)$p[3], $p[1]]);
                     else ex('UPDATE ' . tcre() . ' SET g_sal = ? WHERE g_numz = ? AND g_doc = ? AND g_any = ?', [round((float)$cr['g_sal'] + (float)$m['g_imp'], 2), (int)$p[2], (int)$p[3], $p[1]]);
                     ex("DELETE FROM t42mov WHERE g_numz = ? AND g_pag = 'C' AND g_nom = ? AND g_imp = ? AND g_hor = ?", [$zAct, $m['g_nom'], (float)$m['g_imp'], $m['g_hor']]);
+                    if ((int)$m['g_cli'] > 0) ex("UPDATE t12cli SET cli_fecb = NULL WHERE cli_cod = ? AND cli_rdif = 'VARIS'", [(int)$m['g_cli']]);   // client VARIS: torna a deure, torna a sortir
                     $pdo->commit(); $msg = 'Cobro anulado: el crédito vuelve a estar pendiente.';
                 } catch (Throwable $e) { $pdo->rollBack(); $msg = 'Error: ' . err_msg($e); }
             }
