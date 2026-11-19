@@ -50,7 +50,9 @@ if ($api) {
         if (!$Z) $Z = $zKey(q1('SELECT s.`any` y, s.num_z z FROM t23sal s WHERE s.tienda = ? AND s.`any` = ? AND NOT EXISTS (SELECT 1 FROM t24cie c WHERE c.tienda = s.tienda AND c.`any` = s.`any` AND c.num_z = s.num_z) ORDER BY s.num_z LIMIT 1', [$tda, (int)date('Y')]))
                     ?? $zKey(q1('SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? ORDER BY `any` DESC, num_z DESC LIMIT 1', [$tda]));
         if (!$Z) json_out(['ok' => 1, 'buit' => 1, 'tics' => [], 'caixes' => []]);
-        $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, COALESCE(h.tpv_tot,0) tot, ' . EFE_TIC . ' efe
+        // terminal: el número (tpv_term de les línies; tpvweb 1.68+) o, si no n'hi ha, el nom (tpv_win)
+        $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom,
+                          COALESCE((SELECT MAX(l.tpv_term) FROM t21lin l WHERE l.tienda = h.tienda AND l.`any` = h.`any` AND l.tpv_z = h.tpv_z AND l.tpv_doc = h.tpv_doc), h.tpv_win) ter, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, COALESCE(h.tpv_tot,0) tot, ' . EFE_TIC . ' efe
                    FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
                    LEFT JOIN (SELECT tienda, g_cod, MAX(g_des) g_des FROM t41tip GROUP BY tienda, g_cod) p ON p.tienda = h.tienda AND p.g_cod = h.tpv_cob
                    WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ? ORDER BY h.tpv_doc', [$tda, $Z[0], $Z[1]]);
@@ -99,7 +101,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 .diadia .ddata{display:flex;align-items:center;gap:4px;margin-left:auto}
 .diadia .ddata input{font-size:15px;padding:3px 6px}
 .diadia .ddata button{font-size:15px;padding:3px 10px;cursor:pointer}
-.diadia .dcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(330px,410px) minmax(280px,1fr) minmax(400px,1.15fr);gap:8px}
+.diadia .dcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(370px,450px) minmax(280px,1fr) minmax(400px,1.15fr);gap:8px}
 .diadia .dcol{min-height:0;display:flex;flex-direction:column;gap:6px}
 .diadia .dcol h3{margin:0;font-size:14px;color:#1d3f73;display:flex;gap:8px}
 .diadia .dcol h3 b{margin-left:auto}
@@ -148,7 +150,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
  </div>
  <div class="dcols">
   <div class="dcol"><h3><?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
-   <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
+   <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Term.')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
   <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b></h3><div class="dtic" id="dtic"></div></div>
   <div class="dcol"><h3><?= h(t('Caixa')) ?> <b id="dzn"></b></h3>
    <div class="dznav"><button type="button" id="dzant">◀ <?= h(t('Z anterior')) ?></button><button type="button" id="dzact"><?= h(t('Z actual')) ?></button><button type="button" id="dzseg"><?= h(t('Z següent')) ?> ▶</button></div>
@@ -203,11 +205,11 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   function pintaTics() {
     var h = '', zAnt = null, tot = 0;
     tics.forEach(function (t, i) {
-      if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="5">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
+      if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="6">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
       tot += +t.tot;
-      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
+      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.ter) + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
     });
-    $('dtics').innerHTML = h || '<tr><td colspan="5" class="mut">' + esc(TX.cap) + '</td></tr>';
+    $('dtics').innerHTML = h || '<tr><td colspan="6" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dntic').textContent = tics.length ? tics.length + ' · ' + eu(tot) + ' €' : '';
   }
   function tria(i) {

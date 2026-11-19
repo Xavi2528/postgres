@@ -3,7 +3,7 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     // Dia a dia Botigues (botigues.php)
-    'Es refresca sol cada 10 segons' => 'Se refresca solo cada 10 segundos', 'últim' => 'último', 'Z anterior' => 'Z anterior','Z actual' => 'Z actual', 'Z següent' => 'Z siguiente', 'No hi ha cap Z anterior.' => 'No hay ninguna Z anterior.', 'No hi ha cap Z posterior.' => 'No hay ninguna Z posterior.',
+    'Term.' => 'Term.', 'Es refresca sol cada 10 segons' =>'Se refresca solo cada 10 segundos', 'últim' => 'último', 'Z anterior' => 'Z anterior','Z actual' => 'Z actual', 'Z següent' => 'Z siguiente', 'No hi ha cap Z anterior.' => 'No hay ninguna Z anterior.', 'No hi ha cap Z posterior.' => 'No hay ninguna Z posterior.',
     'Treballador' => 'Trabajador','Saldo anterior' => 'Saldo anterior', 'FIAT CLIENTS' => 'FIADO CLIENTES', 'SORTIDA' => 'SALIDA', 'SALDO' => 'SALDO', 'CANVI' => 'CAMBIO',
     'QUADRA' => 'CUADRA', 'QUADRAMENT NEGATIU' => 'CUADRE NEGATIVO', 'QUADRAMENT POSITIU' => 'CUADRE POSITIVO', 'SALDO (a caixa ara)' => 'SALDO (en caja ahora)','Base' => 'Base','només surten les botigues que treballen en aquesta base' => 'solo salen las tiendas que trabajan en esta base',
     'Dia a dia Botigues' => 'Día a día Tiendas','Tiquets' => 'Tickets', 'Tiquet' => 'Ticket', 'Caixa' => 'Caja', 'Saldo inicial' => 'Saldo inicial',

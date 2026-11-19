@@ -308,9 +308,10 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
             ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $ahora, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : null, 'A', term_nom(), $tur]);
+            $nTerm = (int)(term_actual()['ter_cod'] ?? 0) ?: null;   // número de terminal a cada línia (tpv_term, com el tpvwin)
             foreach ($lineas as $k => [$art, $can, $pre, $imp, $tar])
-                ex('INSERT INTO t21lin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $k + 1, (string)$tar, $fec, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cli ? (int)$cli['cli_cod'] : null, $ahora, $art['art_ven'], $art['art_cai'], 'A', $tur]);
+                ex('INSERT INTO t21lin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_term, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $k + 1, (string)$tar, $fec, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cli ? (int)$cli['cli_cod'] : null, $ahora, $art['art_ven'], $art['art_cai'], 'A', $nTerm, $tur]);
             stock_venta($lineas);   // con Control stock, lo vendido se descuenta del magatzem (T80ALM)
             if ($esFiado) {          // el fiado crea la deuda pendiente en T44CRE
                 ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
