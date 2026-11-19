@@ -22,8 +22,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: articles.php?c=' . $nc . '&alta=1'); exit;
         }
         if (isset($_POST['desar'])) {
-            if (!q1('SELECT 1 x FROM articles WHERE art_cod = ?', [$cod])) throw new RuntimeException('Aquest article no existeix.');
+            $existeix = (bool)q1('SELECT 1 x FROM articles WHERE art_cod = ?', [$cod]);
+            if (!$existeix && (empty($_POST['alta_nova']) || $cod < 1)) throw new RuntimeException('Aquest article no existeix.');
+            if (!$existeix && trim((string)($_POST['art_des'] ?? '')) === '') throw new RuntimeException('Posa la descripció.');
             db()->beginTransaction();
+            // Article nou (s'ha escrit un codi que no existia): es dona d'alta en desar, com FACWIN
+            if (!$existeix) ex("INSERT INTO articles (art_cod, art_des, art_tip, art_tipc, art_tie, art_car, art_enc, art_env, art_alm) VALUES (?,?,1,1,1,'N','N','N',1)", [$cod, mb_substr(trim((string)$_POST['art_des']), 0, 27)]);
             f_guardar('articles', CAMPS_ART, 'art_cod = ?', [$cod]);
             // Alergènics: les caselles marcades
             if (isset($_POST['alergens_form'])) {
@@ -31,18 +35,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 foreach (array_unique(array_map('intval', (array)($_POST['alergen'] ?? []))) as $a) if ($a > 0 && $a < 100) ex('INSERT INTO cen_t11alerg (art_cod, art_ale) VALUES (?, ?)', [$cod, $a]);
             }
             db()->commit();
-            $msg = 'Article desat.';
+            if (!empty($_POST['seguent'])) { header('Location: articles.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
+            $msg = $existeix ? 'Article desat.' : 'Article donat d\'alta.';
         }
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb articles: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['alta'])) $msg = 'Article donat d\'alta: completa la fitxa i desa.';
 
-$f = [];
-if (!$nou) {
-    if (!$cod) $cod = (int)(q1('SELECT MIN(art_cod) m FROM articles')['m'] ?? 0);
+if (isset($_GET['desat'])) $msg = 'Article ' . (int)$_GET['desat'] . ' desat.';
+
+// Com FACWIN: s'entra amb la pantalla en blanc; s'escriu un codi: si existeix es modifica, si no, és un article nou (s'afegeix en desar)
+$f = []; $altaNova = false;
+if (!$nou && $cod > 0) {
     $f = q1('SELECT * FROM articles WHERE art_cod = ?', [$cod]) ?? [];
-    if (!$f && $cod) $err = $err ?: "No hi ha cap article amb el codi $cod.";
-}
+    if (!$f) {
+        $altaNova = true;
+        foreach (q('SHOW COLUMNS FROM articles') as $c) $f[$c['Field']] = null;
+        $f = array_merge($f, ['art_cod' => $cod, 'art_tip' => 1, 'art_tipc' => 1, 'art_tie' => 1, 'art_car' => 'N', 'art_enc' => 'N', 'art_env' => 'N', 'art_alm' => 1]);
+        if (!$msg && !$err) $msg = "Article nou $cod: omple la fitxa i desa.";
+    }
+} elseif (!$nou) $cod = 0;
 $ant = $f ? (q1('SELECT MAX(art_cod) c FROM articles WHERE art_cod < ?', [$cod])['c'] ?? null) : null;
 $seg = $f ? (q1('SELECT MIN(art_cod) c FROM articles WHERE art_cod > ?', [$cod])['c'] ?? null) : null;
 
@@ -66,8 +78,10 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>" data-art="<?= $f ? 1 : 0 ?>" data-nou="<?= $altaNova ? 1 : 0 ?>"
+      data-msg-esc="<?= h(t('Vols desar els canvis de l\'article? (Sí = desar, No = sortir sense desar)')) ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" id="seguent" value="">
+<?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
 <?php
     $ivas = []; try { foreach (q('SELECT g_cod, tpci, g_des FROM tiva ORDER BY g_cod') as $x) $ivas[(string)$x['g_cod']] = rtrim(rtrim(number_format((float)$x['tpci'], 2, '.', ''), '0'), '.') . ' %'; } catch (Throwable $e) {}
     $impresos = f_opciones('gimpres');
@@ -76,7 +90,7 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
  <div class="col">
   <label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? h($f['art_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="articles.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
-  <?= f_txt('art_des', 'Descripció', $f, 27, 30) ?>
+  <?= f_txt('art_des', 'Descripció', $f, 27, 30, $altaNova ? ' autofocus required' : '') ?>
   <?= f_sel('art_gru', 'Grup Article', $f, f_opciones('gart')) ?>
   <?= f_sel('art_prod', 'Producció', $f, f_opciones('gprod')) ?>
   <?= f_txt('art_bar', 'Codi Barres', $f, 20, 28) ?>
@@ -203,5 +217,25 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 </section>
 <?php endif; ?>
 </form>
+<script>
+// Esc (com FACWIN): si hi ha canvis pregunta si es desen (Sí = desar, No = sortir sense desar); després torna a la pantalla en blanc.
+(function () {
+  var f = document.getElementById('fitxa'); if (!f || f.dataset.art !== '1') return;
+  var brut = f.dataset.nou === '1';
+  var marca = function (ev) { if (ev.target.id !== 'codi') brut = true; };
+  f.addEventListener('input', marca); f.addEventListener('change', marca);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]')) return;
+    ev.preventDefault();
+    if (!brut) { location = 'articles.php'; return; }
+    window.erpPregunta(f.dataset.msgEsc).then(function (si) {
+      if (!si) { brut = false; location = 'articles.php'; return; }
+      var d = f.querySelector('[name=art_des]'); if (d && !d.value.trim()) { d.focus(); return; }
+      document.getElementById('seguent').value = '1';
+      var b = document.createElement('input'); b.type = 'hidden'; b.name = 'desar'; b.value = '1'; f.appendChild(b); f.submit();
+    });
+  });
+})();
+</script>
 <?php endif; ?>
 <?php finestra_fi(); foot();
