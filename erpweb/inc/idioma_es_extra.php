@@ -244,7 +244,9 @@ return [
     'Desar l\'albarà?' => '¿Grabar el albarán?', 'Esborrar l\'albarà %s? És correcte?' => '¿Borrar el albarán %s? ¿Es correcto?', 'Sortir sense desar? Es perdran els canvis.' => '¿Salir sin grabar? Se perderán los cambios.',
     'Copiar les línies de l\'últim albarà d\'aquest client?' => '¿Copiar las líneas del último albarán de este cliente?', 'Albarà esborrat' => 'Albarán borrado',
     'Aquest albarà ja està facturat: no es pot esborrar.' => 'Este albarán ya está facturado: no se puede borrar.', 'Aquest albarà ja està facturat: no es pot modificar.' => 'Este albarán ya está facturado: no se puede modificar.',
-    'Excel' => 'Excel', 'Ordre' => 'Orden', 'Excel per modificar articles (tots, amb tots els camps)' => 'Excel para modificar artículos (todos, con todos los campos)', 'Entrar Excel modificat' => 'Entrar Excel modificado',
+    'Excel' => 'Excel', 'Ordre' => 'Orden', 'Excel per modificar articles (tots, amb tots els camps)' => 'Excel para modificar artículos (todos, con todos los campos)', 'Entrar Excel modificat' => 'Entrar Excel modificado', 'Modificació Articles' => 'Modificación Artículos', 'Treure l\'Excel' => 'Sacar el Excel', 'Entrar l\'Excel modificat' => 'Entrar el Excel modificado', 'Excel per modificar' => 'Excel para modificar', 'Llegir el fitxer' => 'Leer el archivo',
+    'Tots els articles amb tots els camps (sense filtres). En vermell, els que no es poden modificar. No canviïs la fila 1 ni la columna art_cod.' => 'Todos los artículos con todos los campos (sin filtros). En rojo, los que no se pueden modificar. No cambies la fila 1 ni la columna art_cod.',
+    'El fitxer es desa a la carpeta de Baixades (Descargas) del navegador.' => 'El archivo se guarda en la carpeta de Descargas del navegador.', 'Tria el fitxer un cop modificat. Abans de gravar es mostraran els canvis.' => 'Elige el archivo una vez modificado. Antes de grabar se mostrarán los cambios.',
     'CSV' => 'CSV',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',

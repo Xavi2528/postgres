@@ -210,9 +210,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 $lots = []; try { ai_taula(); $lots = q('SELECT lot, MIN(data) data, MAX(usuari) usuari, MAX(fitxer) fitxer, COUNT(*) n, SUM(desfet) desfets FROM art_canvis GROUP BY lot ORDER BY lot DESC LIMIT 15'); } catch (Throwable $e) { error_log('erpweb art_importar lots: ' . $e->getMessage()); }
 
-$titol = 'Entrar Excel d\'articles';
+// Pantalla General > Modificació Articles (menú, sota Llistat Articles; 19/11/2026): 1) treure l'Excel, 2) entrar-lo modificat, i les últimes entrades
+$titol = 'Modificació Articles';
 head($titol);
-finestra($titol, 'article', [['sortir', 'Sortir', 'href:llistart.php']]);
+finestra($titol, 'article', [['xlsbaixar', 'Excel per modificar articles (tots, amb tots els camps)', 'href:art_excel.php'], ['xlspujar', 'Entrar Excel modificat', 'id:bpujar'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
 $vh = fn($v) => $v === null ? '<i class="mut">(' . h(t('buit')) . ')</i>' : h((string)$v);
 ?>
 <div class="pujar">
@@ -243,12 +244,21 @@ $vh = fn($v) => $v === null ? '<i class="mut">(' . h(t('buit')) . ')</i>' : h((s
   </form>
   <?php else: ?><p><b><?= h(t('No hi ha cap canvi per gravar.')) ?></b></p><?php endif; ?>
 <?php else: ?>
-  <p><?= h(t('Puja l\'Excel que has tret amb «Excel per modificar» (Llistat Articles) un cop modificat. Abans de gravar es mostraran els canvis.')) ?></p>
-  <form method="post" enctype="multipart/form-data" class="fila">
-    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="llegir">
-    <input type="file" name="f" accept=".xlsx,.csv" required>
-    <button class="btn"><?= h(t('Llegir el fitxer')) ?></button>
-  </form>
+  <div class="modart">
+   <fieldset class="caixeta"><legend>1. <?= h(t('Treure l\'Excel')) ?></legend>
+    <p><?= h(t('Tots els articles amb tots els camps (sense filtres). En vermell, els que no es poden modificar. No canviïs la fila 1 ni la columna art_cod.')) ?></p>
+    <p><a class="btn" href="art_excel.php">📊 <?= h(t('Excel per modificar')) ?></a></p>
+    <p class="mut"><?= h(t('El fitxer es desa a la carpeta de Baixades (Descargas) del navegador.')) ?></p>
+   </fieldset>
+   <fieldset class="caixeta"><legend>2. <?= h(t('Entrar l\'Excel modificat')) ?></legend>
+    <p><?= h(t('Tria el fitxer un cop modificat. Abans de gravar es mostraran els canvis.')) ?></p>
+    <form method="post" enctype="multipart/form-data" class="fila">
+     <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="llegir">
+     <input type="file" name="f" id="fpujar" accept=".xlsx,.csv" required>
+     <button class="btn">⬆ <?= h(t('Llegir el fitxer')) ?></button>
+    </form>
+   </fieldset>
+  </div>
 <?php endif; ?>
   <h3><?= h(t('Últimes entrades')) ?></h3>
   <?php if (!$lots): ?><p class="mut"><?= h(t('Encara no se n\'ha fet cap.')) ?></p><?php else: ?>
@@ -258,4 +268,5 @@ $vh = fn($v) => $v === null ? '<i class="mut">(' . h(t('buit')) . ')</i>' : h((s
   </tbody></table></div>
   <?php endif; ?>
 </div>
+<script>(function () { var b = document.getElementById('bpujar'); if (b) b.addEventListener('click', function () { var f = document.getElementById('fpujar'); if (f) f.click(); else location.href = 'art_importar.php'; }); })();</script>
 <?php finestra_fi(); foot();

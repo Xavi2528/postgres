@@ -266,6 +266,10 @@ input.groc{background:#ffff9c}
 .llart label.c{grid-template-columns:8.5em auto}
 .llart .fila{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
 .llart .fila label.c{grid-template-columns:auto auto}
+/* Modificació Articles: els dos passos un al costat de l'altre */
+.modart{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:stretch;margin-bottom:10px}
+.modart fieldset{flex:1 1 320px;max-width:520px;display:block;padding:6px 12px}
+.modart p{margin:4px 0}
 .mllista{display:flex;flex-direction:column;max-height:150px;overflow:auto;background:#fffde7;border:1px solid var(--line);padding:2px 6px;margin-bottom:4px;font-size:12.5px}
 .mllista label{display:flex;gap:5px;align-items:center;white-space:nowrap}
 /* Gestió Cobrament-Pagament */

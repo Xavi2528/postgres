@@ -1,7 +1,7 @@
 <?php
 // Llistat Articles (FACWIN ListArt.pas + captura del 19/11/2026): General, Tarifes, Etiqueta Impresora (A4 70x37, 24 per full),
 // Benefici i Producció. Només articles de venda (art_tip).
-// Modificar articles amb Excel: dues icones a la barra (baixar l'Excel / entrar l'Excel modificat). Pantalla en horitzontal (19/11/2026).
+// Pantalla en horitzontal (19/11/2026). Modificar articles amb Excel va a part: General > Modificació Articles (art_importar.php).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
@@ -13,10 +13,8 @@ $radio = function (string $nom, array $ops, string $def) { $h = ''; foreach ($op
 $periodes = [];
 try { $c = q1('SELECT * FROM artconf LIMIT 1') ?? [];
     for ($i = 1; $i <= 7; $i++) if (!empty($c['art_fec' . $i])) $periodes[$i] = date('d/m/Y', strtotime($c['art_fec' . $i])) . ' ' . t('al') . ' ' . (!empty($c['art_fec' . $i . 'f']) ? date('d/m/Y', strtotime($c['art_fec' . $i . 'f'])) : ''); } catch (Throwable $e) {}
-$botons = llistat_botons();
-array_splice($botons, count($botons) - 1, 0, ['|', ['xlsbaixar', 'Excel per modificar articles (tots, amb tots els camps)', 'href:art_excel.php'], ['xlspujar', 'Entrar Excel modificat', 'href:art_importar.php'], '|']);
 head($titol);
-finestra($titol, 'llistat', $botons);
+finestra($titol, 'llistat', llistat_botons());
 ?>
 <form id="fitxa" class="fitxa produccio" onsubmit="return false" data-llistat="llistart_imp.php">
 <div class="llart">
