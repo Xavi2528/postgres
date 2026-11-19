@@ -441,3 +441,14 @@ dialog.dcli{width:min(640px,95vw);border:1px solid #888;border-radius:10px;paddi
 .obpos .bt img{max-height:52px;max-width:88%;object-fit:contain}
 .obpos .bottom.b5{grid-template-columns:repeat(5,1fr)}/* Empresa: també en pantalles estretes es manté en horitzontal (llista al costat, dues columnes) */
 @media (max-width:900px) and (min-width:620px){.empresa{grid-template-columns:170px minmax(0,1fr)}.dades.emp,.empresa .dues{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+/* Empresa > Seleccionar (com FACWIN): llista d'empreses i, al costat, la d'exercicis; doble clic o ✔ per entrar */
+.emptria{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:6px 0 0 40px}
+.emptria .emps{width:430px;height:min(580px,calc(100vh - 250px));overflow:auto;outline:none}.emptria .emps tr[data-e]{cursor:pointer;user-select:none}.emptria .emps:focus tr.on td{outline:1px dotted #fff;outline-offset:-2px}
+.emptria .exercici{display:flex;flex-direction:column;gap:2px}
+.emptria .exercici b{color:#1d4fd0;font-size:17px}
+ul.llista.anys{list-style:none;margin:0;padding:2px 4px;width:96px;height:min(580px,calc(100vh - 254px));overflow:auto;outline:none}
+ul.llista.anys li{font-weight:700;font-size:16px;padding:1px 4px;cursor:pointer;user-select:none}
+ul.llista.anys li.on{background:#3d6fb6;color:#fff}
+ul.llista.anys:focus li.on{outline:1px dotted #fff;outline-offset:-2px}
+.empfitxa{max-width:960px}
+@media (max-width:700px){.emptria{padding:6px 0 0;gap:12px}.emptria .emps{width:auto;flex:1}}

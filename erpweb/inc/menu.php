@@ -70,6 +70,7 @@ const ICONES_F = [
     'esborrar' => '<path d="M5 5l14 14M19 5L5 19" stroke="#d32f2f" stroke-width="3.6" stroke-linecap="round"/>',
     'desar' => '<path d="M3 13l6 6L21 6" fill="none" stroke="#43a047" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>',
     'cercar' => '<circle cx="10" cy="10" r="6.5" fill="#d6ecff" stroke="#1e66c8" stroke-width="2"/><path d="M15 15l6 6" stroke="#a0522d" stroke-width="3.6" stroke-linecap="round"/>',
+    'ok' => '<path d="M3 13l6 6L21 6" fill="none" stroke="#2e9d3a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
     'sortir' => '<path d="M4 2h10v20H4z" fill="#9e9e9e" stroke="#555"/><path d="M22.5 12h-9M17 8l-4 4 4 4" fill="none" stroke="#d32f2f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
     'menys' => '<path d="M5 12h14" stroke="#d32f2f" stroke-width="3.6" stroke-linecap="round"/><text x="12" y="23" font-size="6" font-weight="700" fill="#d32f2f" text-anchor="middle" font-family="Arial">F8</text>',
     'mes' => '<path d="M12 4v14M5 11h14" stroke="#2e7d32" stroke-width="3.6" stroke-linecap="round"/><text x="12" y="23.5" font-size="6" font-weight="700" fill="#d32f2f" text-anchor="middle" font-family="Arial">Ins</text>',

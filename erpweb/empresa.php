@@ -48,7 +48,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desar'])) {
     } catch (Throwable $e) { error_log('erpweb empresa: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['triar'])) {   // Seleccionar: treballar amb aquesta empresa i any
-    csrf_check(); $_SESSION['emp'] = $emp; $_SESSION['any'] = $any; header('Location: index.php'); exit;
+    csrf_check();
+    $anysE = anys_empresa($emp); if (!$anysE) { header('Location: empresa.php'); exit; }
+    $actual = (int)($_SESSION['any'] ?? 0);                         // sense triar any: el que ja es fa servir si l'empresa el té, si no el seu últim
+    $_SESSION['emp'] = $emp; $_SESSION['any'] = in_array($actual, $anysE, true) ? $actual : $anysE[0];
+    header('Location: index.php'); exit;
 }
 
 $llista = q('SELECT e.em_cod, e.em_nom FROM empresa e JOIN (SELECT em_cod, MAX(em_any) a FROM empresa GROUP BY em_cod) u ON u.em_cod = e.em_cod AND u.a = e.em_any ORDER BY CAST(e.em_cod AS UNSIGNED)');
@@ -72,19 +76,46 @@ function sel(string $c, array $f): string {
 function pendent(string $etq): string { return '<label class="k off" title="Pendent de saber a quin camp de FACWIN va"><input type="checkbox" disabled> ' . h($etq) . ' <small>(pendent)</small></label>'; }
 
 head('Empresa');
-?>
-<div class="empresa">
-<aside class="llista"><table><thead><tr><th>Cod.</th><th>Empresa</th></tr></thead><tbody>
-<?php foreach ($llista as $l) echo '<tr' . ((string)$l['em_cod'] === $emp ? ' class="on"' : '') . '><td class="n">' . h($l['em_cod']) . '</td><td><a href="empresa.php?e=' . rawurlencode((string)$l['em_cod']) . '">' . h($l['em_nom'] ?: '(sense nom)') . '</a></td></tr>'; ?>
-</tbody></table></aside>
+$fitxa = isset($_GET['fitxa']) || isset($_POST['desar']);
+$avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
+$qs = 'e=' . rawurlencode($emp) . '&a=' . $any;
 
-<form method="post" class="fitxa" action="empresa.php?e=<?= h(rawurlencode($emp)) ?>&amp;a=<?= $any ?>">
+if (!$fitxa):   // ---- 1) Seleccionar empresa (com FACWIN, sense la llista d'anys: decidit per l'usuari 19/11/2026); ✔, doble clic o Enter per entrar ----
+finestra('Empresa', 'clients', [
+    ['esborrar', 'Esborrar'], ['nou', 'Nova empresa'], ['eines', 'Crear Any / Modificar', 'id:bmod'], ['ok', 'Seleccionar', 'submit:triar'], ['sortir', 'Sortir', 'href:inici.php'],
+], $avis);
+?>
+<form method="post" id="fitxa" class="emptria" action="empresa.php?<?= h($qs) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="triar" value="1">
+<p class="mut"><?= h(t('Tria l\'empresa i prem ✔ (o doble clic / Enter) per entrar-hi.')) ?></p>
+<div class="llista emps" id="emps" role="listbox" tabindex="0" aria-label="Empresa"><table><thead><tr><th>Cod.</th><th>Empresa</th></tr></thead><tbody>
+<?php foreach ($llista as $l) echo '<tr role="option" data-e="' . h($l['em_cod']) . '"' . ((string)$l['em_cod'] === $emp ? ' class="on" aria-selected="true"' : '') . '><td class="n">' . h($l['em_cod']) . '</td><td>' . h($l['em_nom'] ?: '(sense nom)') . '</td></tr>'; ?>
+</tbody></table></div>
+</form>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var box = document.getElementById('emps'), f = document.getElementById('fitxa'), e = <?= json_encode($emp) ?>;
+  function tria(tr) { box.querySelectorAll('tr[data-e]').forEach(function (x) { x.classList.toggle('on', x === tr); x.setAttribute('aria-selected', x === tr ? 'true' : 'false'); }); e = tr.dataset.e; f.action = 'empresa.php?e=' + encodeURIComponent(e); tr.scrollIntoView({block: 'nearest'}); }
+  box.addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-e]'); if (tr) tria(tr); });
+  box.addEventListener('dblclick', function (ev) { var tr = ev.target.closest('tr[data-e]'); if (tr) { tria(tr); f.submit(); } });   // doble clic = entrar
+  box.addEventListener('keydown', function (ev) {
+    var on = box.querySelector('tr.on'); if (!on) return;
+    if (ev.key === 'ArrowDown' && on.nextElementSibling) { ev.preventDefault(); tria(on.nextElementSibling); }
+    if (ev.key === 'ArrowUp' && on.previousElementSibling) { ev.preventDefault(); tria(on.previousElementSibling); }
+    if (ev.key === 'Enter') { ev.preventDefault(); f.submit(); }
+  });
+  document.getElementById('bmod').addEventListener('click', function () { location = 'empresa.php?e=' + encodeURIComponent(e) + '&fitxa=1'; });
+  box.focus();
+});
+</script>
+<?php finestra_fi(); foot(); exit; endif;
+
+// ---- 2) Fitxa de l'empresa (Crear Any / Modificar) ----
+finestra('Empresa', 'clients', [
+    ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:empresa.php?' . $qs],
+], $avis);
+?>
+<form method="post" id="fitxa" class="fitxa empfitxa" action="empresa.php?<?= h($qs) ?>&amp;fitxa=1">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<div class="cap"><h1>Empresa</h1>
-<?php if ($msg) echo '<span class="okmsg" role="status">' . h($msg) . '</span>'; if ($err) echo '<span class="err" role="alert">' . h($err) . '</span>'; ?>
-<span class="sp"></span>
-<button name="desar" value="1" title="Desar (Ctrl+S)">Desar</button>
-<button name="triar" value="1" class="sec" title="Treballar amb aquesta empresa i any">Seleccionar</button></div>
 <?php if (!$f): ?><p class="err">No hi ha fitxa per a l'empresa <?= h($emp) ?>.</p><?php else: ?>
 <?php // com la fitxa de FACWIN: a l'esquerra les dades, a la dreta Any, Idioma, C.Postal (fila de Població) i Fax (fila de Telèfon) ?>
 <div class="dades emp">
@@ -162,5 +193,4 @@ head('Empresa');
 </section>
 <?php endif; ?>
 </form>
-</div>
-<?php foot();
+<?php finestra_fi(); foot();
