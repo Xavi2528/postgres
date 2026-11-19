@@ -452,6 +452,18 @@ if ($a === 'art_info') {
     json_out(['d' => $art['art_des'], 'tex' => $tex, 'ale' => $al]);
 }
 // ---------- ENCARGOS (T71ENC / T71ENCL) ----------
+// LUPA de la pantalla ENCÀRRECS: busca encàrrecs pendents de qualsevol dia (des de fa 7 dies) pel nom, el telèfon, el codi de client o el nº
+if ($a === 'enc_cerca') {
+    $s = trim((string)($_GET['q'] ?? '')); if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
+    $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
+    $w = 'e.tpv_nomc LIKE ?'; $p = [$l];
+    $dig = preg_replace('/\D/', '', $s);
+    if (strlen($dig) >= 3) { $w .= " OR REPLACE(COALESCE(e.tpv_tel, ''), ' ', '') LIKE ?"; $p[] = '%' . $dig . '%'; }
+    if (ctype_digit($s)) { $w .= ' OR e.tpv_doc = ? OR e.tpv_cli = ?'; array_push($p, (int)$s, (int)$s); }
+    $p[] = date('Y-m-d', strtotime('-7 days'));
+    json_out(q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe FROM t71enc e
+                WHERE ($w) AND (e.tpv_tic IS NULL OR e.tpv_tic = '') AND e.tpv_fec >= ? ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 40", $p));
+}
 if ($a === 'enc_lista') {
     $todos = !empty($_GET['todos']);
     $w = $todos ? '' : ' AND e.tpv_fec >= ?';

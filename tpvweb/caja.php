@@ -220,7 +220,7 @@ head('Caja', 'caja.php', true);
 </style>
 <div class="modal" id="mEnc"><div class="box encbox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div>
   <div id="encV1" style="display:flex;flex-direction:column;flex:1;min-height:0">
-    <h2 class="enctit enctitd"><span class="enctl"><input id="encQ" placeholder="🔍 client (nom o codi)" style="width:200px"></span>
+    <h2 class="enctit enctitd"><span class="enctl"><input id="encQ" placeholder="🔍 client (nom, telèfon o nº)" readonly inputmode="none" style="width:220px;cursor:pointer;background:#fff"></span>
       <span class="enctc"><button type="button" class="sec" id="encAnt" title="Dia anterior">◀</button><span class="encdt">ENCARRECS <span id="encDia"></span></span><button type="button" class="sec" id="encSeg" title="Dia següent">▶</button></span>
       <span class="enctr"><input type="date" id="encFecD" title="Canviar dia"> <button type="button" class="sec" id="encHoy">Avui</button></span></h2>
     <!-- a l'esquerra, tot de la mateixa amplada: la llista, la llegenda i les línies + la fitxa (SERVIT); a la dreta, tota l'alçada per als botons grans -->
@@ -618,7 +618,7 @@ document.querySelectorAll('#mEnc th[data-o]').forEach(th => th.onclick = () => {
 $('encAnt').onclick = () => encMou(-1); $('encSeg').onclick = () => encMou(1);
 $('encHoy').onclick = () => { encF = isoD(new Date()); encSel = null; pintaEncLista(); };
 $('encFecD').onchange = () => { if ($('encFecD').value) { encF = $('encFecD').value; encSel = null; pintaEncLista(); } };
-$('encQ').oninput = () => pintaEncLista();
+$('encQ').onclick = () => encKbAbre('cerca');   // la lupa: teclat gran i cerca d'encàrrecs de qualsevol dia
 $('encTots').onclick = () => { encTots = !encTots; pintaEncLista(); };
 let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà
 $('encFil').onclick = () => { encFil = (encFil + 1) % 3; encSel = null; pintaEncLista(); };
@@ -700,29 +700,38 @@ $('encNum').onclick = e => {
 // ---- NOM i TEXTOS: teclat sencer gran al mig; per al nom, cerca de clients (nom, telèfon o codi) o VARIS = nom lliure sense fitxa ----
 let encKbM = null, encKbTx = null, encKbN = 0, encKbTm = 0;
 function encKbAbre(mode, inp) {
-  encKbM = mode; encKbTx = inp || null; const nom = mode === 'nom';
-  $('encKbT').textContent = nom ? 'NOM: busca la fitxa del client o escriu el nom i prem VARIS' : 'TEXT LÍNIA ' + (+inp.dataset.l + 1);
-  $('encKbQ').value = nom ? $('encNom').value : inp.value; $('encKbQ').maxLength = nom ? 25 : 36;
-  $('encKbV').textContent = nom ? '✔ VARIS (nom lliure)' : '✔ ACCEPTAR';
-  $('encKbR').style.display = nom ? '' : 'none'; $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o el codi del client.</p>';
+  encKbM = mode; encKbTx = inp || null; const nom = mode === 'nom', cer = mode === 'cerca';
+  $('encKbT').textContent = nom ? 'NOM: busca la fitxa del client o escriu el nom i prem VARIS' : cer ? 'BUSCAR ENCÀRREC (qualsevol dia): nom, telèfon o nº' : 'TEXT LÍNIA ' + (+inp.dataset.l + 1);
+  $('encKbQ').value = nom ? $('encNom').value : cer ? $('encQ').value : inp.value; $('encKbQ').maxLength = nom ? 25 : 36;
+  $('encKbV').textContent = nom ? '✔ VARIS (nom lliure)' : cer ? '✔ FILTRAR AQUEST DIA' : '✔ ACCEPTAR';
+  $('encKbR').style.display = nom || cer ? '' : 'none'; $('encKbR').innerHTML = '<p class="mut">' + (cer ? 'Escriu el nom, el telèfon o el nº de l\'encàrrec.' : 'Escriu el nom, el telèfon o el codi del client.') + '</p>';
   $('encKb').style.display = '';
-  setTimeout(() => { const q = $('encKbQ'); q.focus(); const n = q.value.length; try { q.setSelectionRange(n, n); } catch (e) {} if (nom && q.value) encKbBusca(); }, 30);
+  setTimeout(() => { const q = $('encKbQ'); q.focus(); const n = q.value.length; try { q.setSelectionRange(n, n); } catch (e) {} if ((nom || cer) && q.value) encKbBusca(); }, 30);
 }
 async function encKbBusca() {
   const q = $('encKbQ').value.trim(), t = ++encKbN;
-  if (q.length < 2 && !/^\d+$/.test(q)) { $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o el codi del client.</p>'; return; }
+  if (q.length < 2 && !/^\d+$/.test(q)) { $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o ' + (encKbM === 'cerca' ? 'el nº de l\'encàrrec.' : 'el codi del client.') + '</p>'; return; }
+  if (encKbM === 'cerca') {                       // encàrrecs pendents de qualsevol dia
+    const r = await api('enc_cerca', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'cerca') return;
+    $('encKbR').innerHTML = r.length ? r.map(e => `<button type="button" data-ed="${e.doc}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${esc(e.n || '')} <small>nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join('')
+      : '<p class="mut">Cap encàrrec pendent amb això.</p>';
+    return;
+  }
   const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'nom') return;
   $('encKbR').innerHTML = r.length ? r.map(c => `<button type="button" data-cf="${esc(JSON.stringify(c))}">${esc(c.n)} <small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('')
     : '<p class="mut">Cap client: prem VARIS per posar aquest nom sense fitxa.</p>';
 }
-$('encKbQ').addEventListener('input', () => { if (encKbM === 'nom') { clearTimeout(encKbTm); encKbTm = setTimeout(encKbBusca, 250); } });
+$('encKbQ').addEventListener('input', () => { if (encKbM === 'nom' || encKbM === 'cerca') { clearTimeout(encKbTm); encKbTm = setTimeout(encKbBusca, 250); } });
 $('encKbR').onclick = e => {
+  const ed = e.target.closest('[data-ed]');                      // un encàrrec trobat: s'obre el seu dia amb ell marcat
+  if (ed) { $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(+ed.dataset.ed); return; }
   const f = e.target.closest('[data-cf]'); if (!f) return; const c = JSON.parse(f.dataset.cf);
   setCli(c); $('encNom').value = String(c.n || '').slice(0, 25); if (c.tel && !$('encTel').value) $('encTel').value = telNorm(c.tel).slice(0, 9); encCliPinta();
   $('encKb').style.display = 'none'; encNumTria($('encTel').value ? ($('encAcu').disabled ? $('encHor') : $('encAcu')) : $('encTel'));
 };
 $('encKbV').onclick = () => {
   const v = $('encKbQ').value.replace(/\s+/g, ' ').trim();
+  if (encKbM === 'cerca') { $('encQ').value = v; $('encKb').style.display = 'none'; pintaEncLista(); return; }   // filtra la llista del dia que es veu
   if (encKbM === 'nom') { if (!v) { $('encKbR').innerHTML = '<p class="err">Escriu el nom.</p>'; return; } if (cli) setCli(null); $('encNom').value = v.slice(0, 25); encCliPinta(); encNumTria($('encTel')); }
   else if (encKbTx) encKbTx.value = v.slice(0, 36);
   $('encKb').style.display = 'none';
