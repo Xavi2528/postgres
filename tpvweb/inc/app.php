@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.05 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.06 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -137,16 +137,17 @@ function tarifes_oficina(): ?array {
     catch (Throwable $e) { error_log('tpvweb tarifes_oficina: ' . $e->getMessage()); return null; }
     return $r ?: null;
 }
-/** Caixers/es de la botiga a l'Oficina (t13ten → codis de TRABAJO); null = no és directa o no n'hi ha cap (llavors tots els de la botiga).
+/** Caixers/es de la botiga directa (decidit per l'usuari 19/11/2026): primer els de la botiga (Caixer/a de la fitxa, t13ten) i després
+ *  TOTES les dependentes de l'empresa (TRABAJO amb g_caj, sense baixa). Torna els codis de la botiga (per posar-los primer); [] = cap; null = no és directa.
  *  Els que encara no són a la taula de treballadors de la botiga (t13tra) s'hi afegeixen amb les dades de TRABAJO (com l'enviament de la FACWIN). */
 function caixers_oficina(): ?array {
     static $r = false; if ($r !== false) return $r;
     if (!directa_oficina() || ($B = base_empresa()) === '') return $r = null;
     try {
         $codis = array_map('intval', array_column(q("SELECT DISTINCT g_cod FROM `$B`.t13ten WHERE g_tie = ? AND g_cod IS NOT NULL", [(int)($_SESSION['tienda_cod'] ?? 0)]), 'g_cod'));
-        if (!$codis) return $r = null;
+        $totes = array_map('intval', array_column(q("SELECT g_cod FROM `$B`.trabajo WHERE g_caj = 1 AND g_baja IS NULL"), 'g_cod'));
         $hi = array_map('intval', array_column(q('SELECT g_cod FROM t13tra'), 'g_cod'));
-        foreach (array_diff($codis, $hi) as $c) {
+        foreach (array_diff(array_unique(array_merge($codis, $totes)), $hi) as $c) {
             $w = q1("SELECT * FROM `$B`.trabajo WHERE g_cod = ?", [$c]); if (!$w) continue;
             ex('INSERT INTO t13tra (g_cod, g_des, g_cla, g_acc, g_bmp, g_dom, g_pob, g_te1, g_te2, g_dni, g_cat, g_tra, g_tpv, g_tie, g_caj, g_alta) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,1,0,1,?)',
                [$c, $w['g_des'], $w['g_cla'], $w['g_acc'], $w['g_bmp'], $w['g_dom'], $w['g_pob'], $w['g_te1'], $w['g_te2'], $w['g_dni'], $w['g_cat'], date('Y-m-d')]);

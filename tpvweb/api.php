@@ -5,10 +5,10 @@ $a = $_GET['a'] ?? '';
 /** Gestió → CAIXER/A → «PROVES: sense codi de treballador»: es fitxa sense demanar el codi. */
 function sin_codigos(): bool { require_once __DIR__ . '/inc/ajustes.php'; return !empty(ajustes()['sin_codigos']); }
 function lista_cajeros(): array {
-    // botiga directa: només els caixers/es de la fitxa Botiga de l'Oficina (t13ten), si n'hi ha
+    // botiga directa: primer els caixers/es de la fitxa Botiga de l'Oficina (t13ten) i després totes les dependentes
     $of = caixers_oficina();
-    $r = q('SELECT g_cod c, g_des n, g_act a, g_fec f, g_hore h, (CASE WHEN g_cla IS NULL OR LENGTH(TRIM(g_cla)) = 0 THEN 0 ELSE 1 END) k FROM t13tra WHERE g_caj = 1 AND g_baja IS NULL'
-         . ($of ? ' AND g_cod IN (' . implode(',', array_map('intval', $of)) . ')' : '') . ' ORDER BY g_des');
+    $r = q('SELECT g_cod c, g_des n, g_act a, g_fec f, g_hore h, (CASE WHEN g_cla IS NULL OR LENGTH(TRIM(g_cla)) = 0 THEN 0 ELSE 1 END) k FROM t13tra WHERE g_caj = 1 AND g_baja IS NULL ORDER BY '
+         . ($of ? '(g_cod IN (' . implode(',', array_map('intval', $of)) . ')) DESC, ' : '') . 'g_des');
     $sense = sin_codigos();
     foreach ($r as &$x) { $x['c'] = (int)$x['c']; $x['k'] = $sense ? 0 : (int)$x['k']; $x['a'] = !empty($x['a']) ? 1 : 0; $x['h'] = $x['a'] ? substr((string)$x['h'], 0, 5) : ''; $x['f'] = $x['a'] ? (string)$x['f'] : ''; }
     return $r;

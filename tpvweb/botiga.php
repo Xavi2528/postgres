@@ -105,7 +105,7 @@ head('Fitxa botiga', 'gestion.php', true, true);
    <tr><td><?= $sel("tre[$i][cod]", $treb, $r['g_cod'] ?? '') ?></td><td class="c"><?= $r ? '<input type="checkbox" name="tre[' . $i . '][x]" value="1">' : '' ?></td></tr>
 <?php $i++; endforeach; ?>
   </table>
-  <p style="font-weight:400;font-size:13px;margin:4px 0">Sense cap, a la caixa surten tots els caixers/es de la botiga.</p>
+  <p style="font-weight:400;font-size:13px;margin:4px 0">A la caixa surten primer aquests i després totes les dependentes de l'empresa.</p>
  </fieldset>
  <fieldset><legend>Despesses</legend>
   <table><tr><th>Descripció</th><th>Import Diari</th></tr>
