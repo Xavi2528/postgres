@@ -40,7 +40,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
                 'tienda_id' => (int)$t['id'], 'tienda_db' => $enEmp ? $emp['base_tpv'] : $t['db_nombre'], 'en_empresa' => $enEmp ? 1 : 0,
                 'tienda_nom' => $t['nombre'], 'tienda_cod' => (int)$t['codigo'],
                 'usuario_id' => (int)$u['id'], 'usuario_nom' => $u['nombre'], 'tra_cod' => $t['tra_cod'] !== null ? (int)$t['tra_cod'] : null,
-                'responsable' => (int)$u['responsable'], 'central_chk' => time()];
+                'responsable' => (int)$u['responsable'], 'central_chk' => time(), 'mestra' => !empty($acc['mestra']) ? 1 : 0];
             exc('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [(int)$u['id']]);
             central_log('entrar', $u['codigo'] . ' ' . $u['nombre'] . (!empty($acc['mestra']) ? ' (llave maestra)' : ''), (int)$emp['id'], (int)$u['id'], (int)$t['id']);
             $ck = ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'];

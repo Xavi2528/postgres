@@ -139,6 +139,12 @@ function central_entrar(int $emp, string $codigo, int $tienda, string $clave): ?
     if (!$u || $clave === '' || !($mestra || ($hash !== '' && $ok))) return null;
     $t = qc1('SELECT t.*, ut.tra_cod FROM usuario_tienda ut JOIN tiendas t ON t.id = ut.tienda_id
               WHERE ut.usuario_id = ? AND t.id = ? AND t.empresa_id = ? AND t.activa = 1', [(int)$u['id'], $tienda, $emp]);
+    // Sense accés marcat: a les botigues que treballen a la base de l'empresa (els treballadors surten de l'Oficina) hi pot entrar
+    // qualsevol usuari actiu de l'empresa, i amb la llau mestra a qualsevol botiga activa de l'empresa (decidit per l'usuari 19/11/2026).
+    if (!$t) {
+        $t2 = qc1('SELECT t.*, NULL tra_cod FROM tiendas t WHERE t.id = ? AND t.empresa_id = ? AND t.activa = 1', [$tienda, $emp]);
+        if ($t2 && ($mestra || !empty($t2['en_empresa']))) { $t = $t2; $t['tra_cod'] = ctype_digit((string)$u['codigo']) ? (int)$u['codigo'] : null; }
+    }
     if (!$t || !nombre_base_ok((string)$t['db_nombre'])) return null;
     if (!$mestra && password_needs_rehash($hash, PASSWORD_DEFAULT)) exc('UPDATE usuarios SET clave = ? WHERE id = ?', [password_hash($clave, PASSWORD_DEFAULT), (int)$u['id']]);
     return ['usuario' => $u, 'tienda' => $t, 'mestra' => $mestra];
@@ -149,11 +155,12 @@ function central_sesion_valida(): bool {
     if (empty($_SESSION['tienda_db']) || empty($_SESSION['usuario_id']) || empty($_SESSION['emp_id'])) return false;
     if (time() - (int)($_SESSION['central_chk'] ?? 0) < 300) return true;
     try {
-        $r = qc1('SELECT 1 x FROM usuarios u JOIN empresas e ON e.id = u.empresa_id JOIN usuario_tienda ut ON ut.usuario_id = u.id
-                  JOIN tiendas t ON t.id = ut.tienda_id
+        // accés: marcat a usuario_tienda, o botiga a la base de l'empresa, o entrada amb la llau mestra (com central_entrar)
+        $r = qc1('SELECT 1 x FROM usuarios u JOIN empresas e ON e.id = u.empresa_id JOIN tiendas t ON t.empresa_id = e.id
                   WHERE u.id = ? AND e.id = ? AND t.id = ? AND u.activo = 1 AND e.estado = 1 AND t.activa = 1
+                    AND (t.en_empresa = 1 OR ? = 1 OR EXISTS (SELECT 1 FROM usuario_tienda ut WHERE ut.usuario_id = u.id AND ut.tienda_id = t.id))
                     AND ((t.en_empresa = 0 AND t.db_nombre = ?) OR (t.en_empresa = 1 AND e.base_tpv = ?))',
-                 [(int)$_SESSION['usuario_id'], (int)$_SESSION['emp_id'], (int)($_SESSION['tienda_id'] ?? 0), (string)$_SESSION['tienda_db'], (string)$_SESSION['tienda_db']]);
+                 [(int)$_SESSION['usuario_id'], (int)$_SESSION['emp_id'], (int)($_SESSION['tienda_id'] ?? 0), empty($_SESSION['mestra']) ? 0 : 1, (string)$_SESSION['tienda_db'], (string)$_SESSION['tienda_db']]);
     } catch (Throwable $e) { error_log('tpvweb central: ' . $e->getMessage()); return true; }   // si la central no responde, no se echa a nadie a media venta
     if (!$r) return false;
     $_SESSION['central_chk'] = time();
