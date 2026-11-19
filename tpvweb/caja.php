@@ -81,6 +81,8 @@ head('Caja', 'caja.php', true);
   <div class="climid"><div id="busRes" class="clires"></div>
     <div class="clinum" id="busNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
   <div class="tecw" style="display:none"><div data-teclado></div></div></div></div>
+<!-- Preguntes pròpies en lloc de confirm()/prompt()/alert() del navegador: a Android aquests treuen la pantalla completa i, en tornar-hi, surt el rètol del navegador -->
+<div class="modal" id="mDlg" style="z-index:9999"><div class="box"><h2 id="dlgTxt" style="white-space:pre-line;font-size:22px"></h2><input id="dlgIn" autocomplete="off" style="width:100%;font-size:26px"><p><button type="button" id="dlgOk" style="font-size:22px;padding:14px 30px">SÍ</button> <button class="sec" type="button" id="dlgNo" style="font-size:22px;padding:14px 30px">NO</button></p></div></div>
 <div class="modal" id="mNum"><div class="box"><h2 id="numTit"></h2><input id="numIn" inputmode="decimal" style="width:100%;font-size:26px"><p id="numErr" class="err"></p><p><button type="button" id="numOk">Aceptar</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <!-- COBRAMENT com el tpvwin: TOTAL TICKET, teclat, EFECTIU / TOTAL ENTREGAT / CANVI A TORNAR, CAIXA · CAIXA/IMPRIMIR · CANCEL.LAR -->
 <div class="modal" id="mPay"><div class="box cobbox">
@@ -421,11 +423,11 @@ function pintaTicket() {
 }
 const total = () => r2(lines.reduce((s, l) => s + r2(l.can * l.pre), 0));
 // En un ENCÀRREC, tocar la línia que ja està marcada = posar-li una NOTA («sense sucre», «escriure FELICITATS»...)
-$('lines').onclick = e => {
+$('lines').onclick = async e => {
   const tr = e.target.closest('tr[data-i]'); if (!tr) return; const i = +tr.dataset.i;
   if (encModo() && i === sel && lines[i]) {
-    const t = prompt('NOTA per a «' + lines[i].d + '» (buit = treure-la):', lines[i].nota || '');
-    if (t !== null) lines[i].nota = t.replace(/\s+/g, ' ').trim().slice(0, 60);
+    const l = lines[i], t = await demana('NOTA per a «' + l.d + '»\n(buit = treure-la)', l.nota || '', 'text', 60);
+    if (t !== null) l.nota = t.replace(/\s+/g, ' ').trim().slice(0, 60);
   }
   sel = i; pintaTicket();
 };
@@ -437,6 +439,21 @@ function pintaTarifa() {
   pintaGrid();
 }
 
+// siNo(text) → true/false · demana(text, valor, tipus) → text o null (cancel·lat) · avis(text). Sempre amb await.
+function dlg(txt, o = {}) {
+  return new Promise(res => {
+    const i = $('dlgIn'), amb = o.input !== undefined;
+    $('dlgTxt').textContent = txt; i.style.display = amb ? '' : 'none'; i.type = o.tipus === 'password' ? 'password' : 'text';
+    i.inputMode = o.tipus === 'password' || o.tipus === 'num' ? 'numeric' : 'text'; i.value = amb ? (o.input || '') : ''; i.maxLength = o.max || 524288;
+    $('dlgOk').textContent = o.ok || (amb ? 'ACCEPTAR' : 'SÍ'); $('dlgNo').textContent = o.no === '' ? '' : (o.no || (amb ? "CANCEL·LAR" : 'NO')); $('dlgNo').style.display = o.no === '' ? 'none' : '';
+    const fi = v => { shut('mDlg'); $('dlgOk').onclick = $('dlgNo').onclick = i.onkeydown = null; res(v); };
+    $('dlgOk').onclick = () => fi(amb ? i.value : true);
+    $('dlgNo').onclick = () => fi(amb ? null : false);
+    i.onkeydown = e => { if (e.key === 'Enter') $('dlgOk').click(); else if (e.key === 'Escape') $('dlgNo').click(); };
+    open('mDlg'); setTimeout(() => (amb ? i : $('dlgOk')).focus(), 50);
+  });
+}
+const siNo = t => dlg(t), demana = (t, v = '', tipus = 'text', max) => dlg(t, {input: v, tipus, max}), avis = t => dlg(t, {ok: "D'ACORD", no: ''});
 function askNum(titulo, cb) {
   $('numTit').textContent = titulo; $('numIn').value = ''; $('numErr').textContent = ''; open('mNum'); setTimeout(() => $('numIn').focus(), 50);
   $('numOk').onclick = () => { const n = parseFloat($('numIn').value.replace(',', '.')); if (isNaN(n) || n === 0) { $('numErr').textContent = 'Número no válido'; return; } shut('mNum'); cb(n); };
@@ -557,25 +574,25 @@ $('encQ').oninput = () => pintaEncLista();
 $('encTots').onclick = () => { encTots = !encTots; pintaEncLista(); };
 let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà
 $('encFil').onclick = () => { encFil = (encFil + 1) % 3; encSel = null; pintaEncLista(); };
-$('encBus').onclick = () => { const n = (prompt('Número d\'encàrrec') || '').trim(); if (/^\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
+$('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
 const encPas = n => { const i = encL.findIndex(x => +x.doc === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = +t.doc; pintaEncDet(); } };
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
 $('encSer').onclick = async () => {
   const e = encE(); if (!e || e.tic === 'SI') return;
-  if (!confirm('Encàrrec ' + (e.n || e.doc) + ' servit?')) return;
+  if (!await siNo('Encàrrec ' + (e.n || e.doc) + ' servit?')) return;
   const j = await apiPost('enc_servit', {doc: +e.doc}); if (j.error) { $('encErr').textContent = j.error; return; } pintaEncLista();
 };
 $('encAnu').onclick = async () => {
   const e = encE(); if (!e) return; if (e.tic === 'SI') { $('encErr').textContent = 'Aquest encàrrec ja està servit.'; return; }
   if (+e.efe > 0) { $('encErr').textContent = 'Té ' + es(+e.efe) + ' € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s\'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d\'encàrrec ' + e.doc + '.'; return; }
-  if (!confirm('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '?')) return;
-  const clave = (prompt('Només un ADMINISTRADOR pot anul·lar encàrrecs.\nCodi de l\'administrador:') || '').trim(); if (!clave) return;
+  if (!await siNo('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '?')) return;
+  const clave = ((await demana('Només un ADMINISTRADOR pot anul·lar encàrrecs.\nCodi de l\'administrador:', '', 'password')) || '').trim(); if (!clave) return;
   const j = await apiPost('enc_borrar', {doc: +e.doc, clave}); if (j.error) { $('encErr').textContent = j.error; return; } encSel = null; pintaEncLista();
 };
 async function encATiquet(mod) {
   const e = encE(); if (!e) return;
   if (e.tic === 'SI') { $('encErr').textContent = 'Aquest encàrrec ja està servit.'; return; }
-  if (lines.length && !confirm('Se sustituirá el ticket actual por el encargo. ¿Seguir?')) return;
+  if (lines.length && !await siNo('Se sustituirá el ticket actual por el encargo. ¿Seguir?')) return;
   const j = await api('enc_ver', '&doc=' + e.doc); if (!j) return;
   if (j.error) { $('encErr').textContent = j.error; pintaEncLista(); return; }
   parkRef = null; setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null);
@@ -730,9 +747,9 @@ $('plNom').onclick = async e => {
   $('plRes').style.display = '';
 };
 // Tocar un dia: es posa al tiquet per canviar-lo amb les tecles d'articles
-$('plSem').onclick = e => {
+$('plSem').onclick = async e => {
   const b = e.target.closest('[data-pd]'); if (!b || !plC) return; const d = +b.dataset.pd;
-  if (lines.length && !confirm('Se sustituirá el ticket actual por la plantilla. ¿Seguir?')) return;
+  if (lines.length && !await siNo('Se sustituirá el ticket actual por la plantilla. ¿Seguir?')) return;
   const x = plD[d] || {hor: '', fes: 0, lin: []};
   parkRef = null; encRef = null; encNou = null;
   setCli(plC.tra ? null : {c: plC.c, n: plC.n, t: plC.t, tel: plC.tel});
@@ -780,13 +797,13 @@ document.querySelector('#mEnc .pfrap').onclick = e => {
 };
 function planSurt(r) { planRef = null; lines = []; sel = -1; buf = ''; setCli(null); pintaTicket(); pintaTarifa(); abrePlan(r.c, r.tra); }
 $('pfExtB').onclick = () => { const v = $('pfExt').style.display === 'none'; $('pfExt').style.display = v ? '' : 'none'; $('pfExtB').textContent = v ? 'EXTRES ▾' : 'EXTRES ▸'; };
-$('pfNo').onclick = () => { if (confirm('Sortir sense desar els canvis de la plantilla?')) planSurt(planRef); };
+$('pfNo').onclick = async () => { if (await siNo('Sortir sense desar els canvis de la plantilla?')) planSurt(planRef); };
 $('pfOk').onclick = async () => {
   const r = planRef; if (!r) return; pfLlegeix();
   for (const [i, l] of lines.entries()) if (l.x && (l.x.c === null || isNaN(l.x.c) || !l.x.f1)) { $('encErr').textContent = 'Línia ' + (i + 1) + ' (' + l.d + '): per a l\'extra cal la quantitat i la data des del.'; return; }
   const cop = [...document.querySelectorAll('#pfCop [data-cp].on')].map(c => +c.dataset.cp);
-  if (!lines.length && !confirm('Esborrar la plantilla del ' + PDIES[r.dia] + (cop.length ? ' i dels dies marcats' : '') + '?')) return;
-  if (cop.length && !confirm('Es substituirà la plantilla de: ' + cop.map(d => PDIES[d]).join(', ') + '. És correcte?')) return;
+  if (!lines.length && !await siNo('Esborrar la plantilla del ' + PDIES[r.dia] + (cop.length ? ' i dels dies marcats' : '') + '?')) return;
+  if (cop.length && !await siNo('Es substituirà la plantilla de: ' + cop.map(d => PDIES[d]).join(', ') + '. És correcte?')) return;
   const j = await apiPost('plan_guardar', {cli: r.c, tra: r.tra, dia: r.dia, copiar: cop, hor: $('pfHor').value, fes: $('pfFes').checked, cajero: cajero.c,
     lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man, can1: l.x ? l.x.c : null, f1: l.x ? l.x.f1 : null, f2: l.x ? l.x.f2 : null}))});
   if (j.error) { $('encErr').textContent = j.error; return; }
@@ -821,7 +838,7 @@ $('gnNo').onclick = () => { encV(1); pintaEncLista(); };
 $('gnOk').onclick = async () => {
   const f = $('gnFes').value; if (!f) { $('encErr').textContent = 'Tria el dia.'; return; }
   const pl = gnPla ? PDIES[gnPla] : PDIES[gnDiaSem()];
-  if (!confirm('Generar els encàrrecs del ' + $('gnFesD').textContent + ' ' + fDMY(f) + ' amb la plantilla ' + pl + '?')) return;
+  if (!await siNo('Generar els encàrrecs del ' + $('gnFesD').textContent + ' ' + fDMY(f) + ' amb la plantilla ' + pl + '?')) return;
   $('gnOk').disabled = true;
   const j = await apiPost('plan_generar', {fecha: f, pla: gnPla, repetir: $('gnRep').checked, cajero: cajero.c});
   $('gnOk').disabled = false;
@@ -895,7 +912,7 @@ async function abreCajeros(obligatorio) {
   // Si nadie sabe el código, siempre se puede salir: obligatorio = SORTIR DEL TPV (cierra la sesión); si no, solo cierra la ventana
   const bs = $('cajCerrar').querySelector('button');
   bs.textContent = obligatorio ? '🚪 SORTIR DEL TPV' : '🚪 SORTIR';
-  bs.onclick = obligatorio ? () => { if (confirm('Sortir del TPV?')) { shut('mCaj'); finSortir(); } } : () => shut('mCaj');
+  bs.onclick = obligatorio ? async () => { if (await siNo('Sortir del TPV?')) { shut('mCaj'); finSortir(); } } : () => shut('mCaj');
   const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros;
   $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + (lista.length ? '<div class="cajicons">' + lista.map(c => `<button type="button" class="${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}"><span class="ic">👤</span>${esc(c.n)}</button>`).join('') + '</div>' : '');   // icones amb el nom, com el tpvwin
   open('mCaj');
@@ -932,7 +949,7 @@ async function listaParking(msg) {
 }
 $('parkList').onclick = async e => {
   const b = e.target.closest('[data-z]'); if (!b) return;
-  if (b.dataset.del) { if (!confirm('¿Eliminar el ticket aparcado nº ' + b.dataset.d + '?')) return; await apiPost('parking_borrar', {z: +b.dataset.z, doc: +b.dataset.d}); listaParking('Eliminado.'); return; }
+  if (b.dataset.del) { if (!await siNo('¿Eliminar el ticket aparcado nº ' + b.dataset.d + '?')) return; await apiPost('parking_borrar', {z: +b.dataset.z, doc: +b.dataset.d}); listaParking('Eliminado.'); return; }
   const j = await (await fetch('api.php?a=parking_ver&z=' + b.dataset.z + '&doc=' + b.dataset.d)).json();
   if (j.error) { listaParking(j.error); return; }
   setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
@@ -972,7 +989,7 @@ $('creTipos').onclick = async e => {
   const imp = parseFloat($('creImp').value.replace(',', '.'));
   if (!items.length) { $('creErr').textContent = 'Marca al menos un ticket.'; return; }
   if (!(imp > 0)) { $('creErr').textContent = 'Importe no válido.'; return; }
-  if (!confirm('Cobrar ' + es(imp) + ' € a ' + creCli.n + ' (' + b.textContent + ')?')) return;
+  if (!await siNo('Cobrar ' + es(imp) + ' € a ' + creCli.n + ' (' + b.textContent + ')?')) return;
   const j = await apiPost('cred_cobrar', {cajero: cajero.c, tipo: +b.dataset.t, importe: imp, items});
   if (j.error) { $('creErr').textContent = j.error; return; }
   shut('mCre'); toast('Cobrado ' + es(j.cobrado) + ' €' + (j.cambio > 0 ? ' · devolver ' + es(j.cambio) + ' €' : ''));
@@ -1034,7 +1051,7 @@ $('btnFun').onclick = async () => {
   if (!cajero) { abreCajeros(true); return; }
   const j = await entraFunciones('');
   if (j.ok) { location.href = 'funciones.php'; return; }
-  alert(j.error || 'No se pudo abrir Funciones.'); return;
+  await avis(j.error || 'No se pudo abrir Funciones.'); return;
   $('funQui').textContent = cajero.n; $('funIn').value = ''; $('funErr').textContent = ''; open('mFun'); setTimeout(() => $('funIn').focus(), 50);
 };
 $('btnTar').onclick = () => { $('tarList').innerHTML = D.tarifas.map(t => `<button type="button" class="mrow ${t.c === tarifa ? 'on' : ''}" data-t="${t.c}">${esc(t.d)}</button>`).join(''); open('mTar'); };
