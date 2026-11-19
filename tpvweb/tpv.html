@@ -15,12 +15,19 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 
 // Pantalla encendida: mientras el TPV esté abierto y a la vista, la pantalla NO se apaga nunca
 // (en la tienda tiene que estar siempre lista). Solo se apaga con el botón de encendido o cerrando el TPV.
+// Si no lo consigue, sale un aviso rojo abajo a la izquierda con el motivo (al tocarlo se ve entero).
 (function () {
-  if (!('wakeLock' in navigator)) return;            // navegador sin esta función (o página sin https)
+  const av = document.createElement('div'); av.id = 'avLuz';
+  av.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;background:#c00;color:#fff;font:600 13px system-ui,sans-serif;padding:4px 8px;border-radius:6px;display:none;max-width:70vw;cursor:pointer';
+  document.body.appendChild(av);
+  const avisa = t => { av.textContent = '☾ Pantalla: ' + t; av.title = t; av.style.display = t ? '' : 'none'; };
+  av.onclick = () => alert('La pantalla se puede apagar sola.\n\nMotivo: ' + av.title + '\n\nSi es "NotAllowedError", suele ser el AHORRO DE BATERÍA de Android: desactívalo (o quita Chrome del ahorro de batería).');
+  if (!('wakeLock' in navigator)) { avisa(isSecureContext ? 'este navegador no lo permite' : 'hace falta https'); return; }
   let lock = null;
   async function pide() {
     if (lock || document.visibilityState !== 'visible') return;
-    try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch (e) { lock = null; }
+    try { lock = await navigator.wakeLock.request('screen'); av.style.display = 'none'; lock.addEventListener('release', () => { lock = null; }); }
+    catch (e) { lock = null; avisa((e && e.name ? e.name + ' ' : '') + (e && e.message ? e.message : '')); }
   }
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, pide, true));
   // Los toques dentro del marco (todas las pantallas del TPV) también cuentan (por si el navegador la soltó)
