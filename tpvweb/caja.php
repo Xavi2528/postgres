@@ -736,7 +736,7 @@ $('encTxL').onclick = e => {
   if (f) { if (f.dataset.cf) { const c = JSON.parse(f.dataset.cf); setCli(c); $('encNom').value = String(c.n || '').slice(0, 25); if (c.tel && !$('encTel').value) $('encTel').value = c.tel; encCliPinta(); } $('encTxL').style.display = 'none'; return; }
   const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t) document.querySelector(`#encTx [data-l="${encTxDe}"]`).value = b.dataset.t; $('encTxL').style.display = 'none'; };
 $('encAtras').onclick = () => shut('mEnc');
-// ACCEPTAR: si hi ha diners a compte (encàrrec nou), primer la pantalla de COBRAMENT per triar com es paga (efectiu, targeta, fiat...)
+// ACCEPTAR: desa l'encàrrec; el a compte (encàrrec nou) entra a caixa en efectiu, sense pantalla de cobrament
 $('encOk').onclick = async () => {
   const r = encRef && encRef.mod ? encRef : null, acu = r2(parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0);
   $('encErr').textContent = '';
@@ -744,10 +744,8 @@ $('encOk').onclick = async () => {
   const hn = horaNorm($('encHor').value); if (hn === null) { $('encErr').textContent = 'Hora no vàlida (p. ex. 1030 = 10:30).'; encNumTria($('encHor')); return; } $('encHor').value = hn;
   if (telNorm($('encTel').value).length !== 9) { $('encErr').textContent = 'Cal el TELÈFON del client (9 xifres).'; encNumTria($('encTel')); return; }
   $('encTel').value = telNorm($('encTel').value);
-  if (!r && acu > 0) {
-    if (acu > total()) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
-    abreCobro({t: acu, lbl: 'A COMPTE ENCÀRREC', sub: 'Total encàrrec ' + es(total()) + ' €', acompte: true, paga: encGuarda}); return;
-  }
+  // el a compte es dona sempre en EFECTIU: no es demana la forma de pagament (decidit 19/11/2026)
+  if (!r && acu > total()) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
   const err = await encGuarda(null, 0, false); if (err) $('encErr').textContent = err;
 };
 async function encGuarda(cobro, efectivo, impCob) {
