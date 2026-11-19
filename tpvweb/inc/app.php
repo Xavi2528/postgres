@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.90 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.91 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -18,8 +18,21 @@ if (PHP_SAPI !== 'cli') {
 }
 session_name('tpvweb');
 ini_set('session.use_strict_mode', '1');
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+// Sessió d'un torn sencer (19/11/2026, a Android sortia «Sesión caducada»): PHP esborra la sessió als 24 min sense peticions i
+// Android, en tancar Chrome per darrere, perdia la galeta de sessió. Ara dura 16 h des de l'últim ús, amb carpeta pròpia fora de la web
+// (<vhost>/fleca360-sesiones), perquè la neteja del servidor (que va amb els 24 min del php.ini) no la toqui.
+const SESION_SEG = 16 * 3600;
+if (PHP_SAPI !== 'cli') {
+    $sesDir = (string)($CFG['sesiones_dir'] ?? dirname(__DIR__, 3) . '/fleca360-sesiones');
+    if (!is_dir($sesDir)) @mkdir($sesDir, 0700, true);
+    if (is_dir($sesDir) && is_writable($sesDir)) { session_save_path($sesDir); ini_set('session.gc_probability', '1'); ini_set('session.gc_divisor', '200'); }
+    ini_set('session.gc_maxlifetime', (string)SESION_SEG);
+}
+session_set_cookie_params(['lifetime' => SESION_SEG, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
 session_start();
+// la galeta es renova a cada petició: caduca 16 h després de l'últim ús, no 16 h després d'entrar
+if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE && !headers_sent())
+    setcookie(session_name(), session_id(), ['expires' => time() + SESION_SEG, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
 
 /** Freno a los intentos de adivinar claves: 6 fallos desde la misma IP bloquean 15 minutos. */
 function _freno_ruta(string $k): string { return sys_get_temp_dir() . '/tpvweb_' . md5($k . '|' . ($_SERVER['REMOTE_ADDR'] ?? '')) . '.json'; }
