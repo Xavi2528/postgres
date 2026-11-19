@@ -181,14 +181,14 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
       var c0 = j.caixes[0]; if (!sol) curZ = c0 ? {y: c0.y, z: c0.z} : null;
       if (c0 && !sol && c0.fec) $('ddia').value = String(c0.fec).slice(0, 10);   // el dia de la Z que es mira
       $('dzn').textContent = c0 ? 'Z ' + c0.z : '';
-      var js = JSON.stringify(j); if (sol && js === ultJson) return; ultJson = js;   // res de nou: no es toca res
-      var abans = sol ? clau(tics[sel]) : '', eraUltim = sol && sel === tics.length - 1, scr = $('dllista').scrollTop, scrC = $('dcaixes').scrollTop;
-      tics = j.tics; pintaTics(); pintaCaixes(j.caixes);
-      if (sol) { $('dllista').scrollTop = scr; $('dcaixes').scrollTop = scrC; }
+      // sempre es va a l'últim tiquet de la Z (també en cada refresc); si no ha canviat res i ja hi és, no es toca res
+      var js = JSON.stringify(j), igual = sol && js === ultJson; ultJson = js;
+      if (igual && sel === tics.length - 1) return;
+      var abans = clau(tics[sel]), scrC = $('dcaixes').scrollTop;
+      if (!igual) { tics = j.tics; pintaTics(); pintaCaixes(j.caixes); if (sol) $('dcaixes').scrollTop = scrC; }
       if (!tics.length) { sel = -1; $('dtic').innerHTML = '<p class="mut">' + esc(TX.cap) + '</p>'; $('dtnum').textContent = ''; return; }
-      var i = -1; if (abans && !eraUltim) tics.forEach(function (t, k) { if (clau(t) === abans) i = k; });
-      if (i < 0) i = tics.length - 1;              // es comença per l'últim tiquet de la Z
-      if (sol && clau(tics[i]) === abans) { sel = i; var tr = document.querySelector('#dtics tr[data-i="' + i + '"]'); if (tr) tr.classList.add('on'); return; }   // el mateix tiquet: no es tornen a demanar les línies
+      var i = tics.length - 1;
+      if (sol && clau(tics[i]) === abans) { sel = i; var tr = document.querySelector('#dtics tr[data-i="' + i + '"]'); if (tr) { tr.classList.add('on'); tr.scrollIntoView({block: 'nearest'}); } return; }   // ja era l'últim: no es tornen a demanar les línies
       tria(i);
     });
   }
