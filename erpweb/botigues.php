@@ -7,13 +7,16 @@ require __DIR__ . '/inc/app.php';
 $api = isset($_GET['f']);
 require_login($api);
 
-/** Botigues que tenen dades de TPV a la base de l'empresa [codi => nom]. */
+/** Botigues [codi => nom]: les de la fitxa Botigues (t49ten, sense baixa) i les que tenen dades de TPV a la base de l'empresa.
+ *  El nom és el de la fitxa Botigues; si no hi és, el de la Configuració Tiquet del TPV (t51emp). */
 function botigues(): array {
     $o = [];
     try {
-        foreach (q('SELECT tienda FROM t24cie UNION SELECT tienda FROM t23sal UNION SELECT tienda FROM t21cab ORDER BY 1') as $r) if ((int)$r['tienda'] > 0) $o[(int)$r['tienda']] = t('Botiga') . ' ' . (int)$r['tienda'];
-        foreach (q('SELECT tienda, MAX(em_nom) n FROM t51emp GROUP BY tienda') as $r) if (isset($o[(int)$r['tienda']]) && trim((string)$r['n']) !== '') $o[(int)$r['tienda']] = trim((string)$r['n']);
+        foreach (q('SELECT tienda FROM t24cie UNION SELECT tienda FROM t23sal UNION SELECT tienda FROM t21cab') as $r) if ((int)$r['tienda'] > 0) $o[(int)$r['tienda']] = t('Botiga') . ' ' . (int)$r['tienda'];
     } catch (Throwable $e) { error_log('erpweb botigues: ' . $e->getMessage()); }
+    try { foreach (q('SELECT tienda, MAX(em_nom) n FROM t51emp GROUP BY tienda') as $r) if (isset($o[(int)$r['tienda']]) && trim((string)$r['n']) !== '') $o[(int)$r['tienda']] = trim((string)$r['n']); } catch (Throwable $e) {}
+    try { foreach (q('SELECT em_cod, em_nom FROM t49ten WHERE COALESCE(em_baja, 0) = 0') as $r) if ((int)$r['em_cod'] > 0) $o[(int)$r['em_cod']] = trim((string)$r['em_nom']) ?: t('Botiga') . ' ' . (int)$r['em_cod']; } catch (Throwable $e) { error_log('erpweb botigues t49ten: ' . $e->getMessage()); }
+    ksort($o);
     return $o;
 }
 // Efectiu que ha entrat a caixa per un tiquet (com el tpvweb: si ha pagat una part amb una altra forma, només l'efectiu)
@@ -146,7 +149,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
  <div class="dbar">
   <div class="dbots" id="dbots"><?php foreach ($bots as $k => $n) echo '<button type="button" data-t="' . $k . '">' . h($k . ' · ' . $n) . '</button> ';
    if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?>
-   <small class="mut" style="margin-left:8px"><?= h(t('Base') . ' ' . (string)cfg('base') . ' · ' . t('només surten les botigues que treballen en aquesta base')) ?></small></div>
+   <small class="mut" style="margin-left:8px"><?= h(t('Base') . ' ' . (string)cfg('base') . ' · ' . t('les botigues de la fitxa Botigues; les que no treballen en aquesta base no tenen tiquets')) ?></small></div>
   <div class="ddata"><span class="drefr" title="<?= h(t('Es refresca sol cada 10 segons')) ?>">⟳ <b id="drel">10</b> s · <?= h(t('últim')) ?> <span id="dult">—</span></span><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
  </div>
  <div class="dcols">
