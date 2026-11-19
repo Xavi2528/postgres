@@ -141,17 +141,28 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   var eu = function (v) { return (+v || 0).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   function get(qs) { return fetch('botigues.php?' + qs, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; }); }
-  function carrega() {
+  var clau = function (t) { return t ? t.y + '-' + t.z + '-' + t.d : ''; }, ultJson = '';
+  // sol = refresc automàtic (cada 10 s): es manté el tiquet triat; si era l'últim, es passa al nou últim
+  function carrega(sol) {
     if (!tda) return;
-    var n = ++req, f = $('ddia').value; $('derr').textContent = '';
+    var n = ++req, f = $('ddia').value; if (!sol) $('derr').textContent = '';
     try { localStorage.setItem('erp_diadia_t', tda); } catch (e) {}
     get('f=dia&tienda=' + tda + '&data=' + encodeURIComponent(f)).then(function (j) {
       if (n !== req) return;
       if (j.error) { $('derr').textContent = j.error; return; }
+      $('derr').textContent = '';
+      var js = JSON.stringify(j); if (sol && js === ultJson) return; ultJson = js;   // res de nou: no es toca res
+      var abans = sol ? clau(tics[sel]) : '', eraUltim = sol && sel === tics.length - 1, scr = $('dllista').scrollTop, scrC = $('dcaixes').scrollTop;
       tics = j.tics; pintaTics(); pintaCaixes(j.caixes);
-      if (tics.length) tria(0); else { sel = -1; $('dtic').innerHTML = '<p class="mut">' + esc(TX.cap) + '</p>'; $('dtnum').textContent = ''; }
+      if (sol) { $('dllista').scrollTop = scr; $('dcaixes').scrollTop = scrC; }
+      if (!tics.length) { sel = -1; $('dtic').innerHTML = '<p class="mut">' + esc(TX.cap) + '</p>'; $('dtnum').textContent = ''; return; }
+      var i = -1; if (abans && !eraUltim) tics.forEach(function (t, k) { if (clau(t) === abans) i = k; });
+      if (i < 0) i = sol ? tics.length - 1 : 0;
+      if (sol && clau(tics[i]) === abans) { sel = i; var tr = document.querySelector('#dtics tr[data-i="' + i + '"]'); if (tr) tr.classList.add('on'); return; }   // el mateix tiquet: no es tornen a demanar les línies
+      tria(i);
     });
   }
+  setInterval(function () { if (!document.hidden) carrega(true); }, 10000);
   function pintaTics() {
     var h = '', zAnt = null, tot = 0;
     tics.forEach(function (t, i) {
