@@ -26,6 +26,12 @@ $DEF = [
 $k = (string)($_GET['t'] ?? $_POST['t'] ?? '');
 if (!isset($DEF[$k])) { header('Location: funciones.php'); exit; }
 [$titulo, $tabla, $perm, $cols, $uso] = $DEF[$k] + [4 => null]; $protegido1 = $DEF[$k][5] ?? 0;
+// Grups de la pantalla, botiga directa: els de la Pantalla Venta de la fitxa Botiga de l'Oficina (t15gp, num = em_pant)
+$W = ''; $numIns = null;
+if ($k === 'gpantalla' && ($PT = pant_taules())['num'] !== null) {
+    $tabla = $PT['grups']; $W = $PT['w']; $numIns = (int)$PT['num'];
+    $uso = ["SELECT COUNT(*) n FROM {$PT['conf']} WHERE tpv_tip = 'C' AND tpv_cai = ?{$PT['w']}", $uso[1]];
+}
 if (!puede($perm)) { header('Location: funciones.php?no=' . $perm); exit; }
 
 $opciones = [];                        // listas de BD
@@ -50,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $n = (int)(q1($uso[0], array_fill(0, $uso[2] ?? 1, $id))['n'] ?? 0);
             if ($n > 0) $err = 'No se puede borrar: se usa en ' . $n . ' ' . $uso[1] . '.';
         }
-        if (!$err) { ex("DELETE FROM $tabla WHERE g_cod = ?", [$id]); header('Location: tabla.php?t=' . $k . '&ok=1'); exit; }
+        if (!$err) { ex("DELETE FROM $tabla WHERE g_cod = ?$W", [$id]); header('Location: tabla.php?t=' . $k . '&ok=1'); exit; }
     } else {
         $vals = []; foreach ($cols as $c) if ($c[2] !== 'k') $vals[$c[0]] = valor($c, $_POST[$c[0]] ?? null);
         $nom = array_key_exists('g_des', $vals) ? $vals['g_des'] : 'x';
@@ -58,10 +64,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($nom === '') $err = 'El nombre es obligatorio.';
         elseif ($k === 'iva' && ($vals['tpci'] < 0 || $vals['tpci'] > 100)) $err = 'Porcentaje no válido.';
         else {
-            if (q1("SELECT 1 x FROM $tabla WHERE g_cod = ?", [$id])) {
+            if (q1("SELECT 1 x FROM $tabla WHERE g_cod = ?$W", [$id])) {
                 $set = implode(', ', array_map(fn($f) => "$f = ?", array_keys($vals)));
-                ex("UPDATE $tabla SET $set WHERE g_cod = ?", array_merge(array_values($vals), [$id]));
+                ex("UPDATE $tabla SET $set WHERE g_cod = ?$W", array_merge(array_values($vals), [$id]));
             } else {
+                if ($numIns !== null) $vals['num'] = $numIns;
                 $f = array_merge(['g_cod'], array_keys($vals));
                 ex("INSERT INTO $tabla (" . implode(', ', $f) . ') VALUES (' . implode(',', array_fill(0, count($f), '?')) . ')', array_merge([$id], array_values($vals)));
             }
@@ -75,8 +82,8 @@ if (isset($_GET['ok'])) echo '<p style="background:#e5f4e5;padding:8px;border-ra
 if ($err) echo '<p style="color:#b00020;font-weight:bold">' . h($err) . '</p>';
 
 if (isset($_GET['c']) || isset($_GET['nuevo']) || ($err && $_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['borrar']))) {
-    $id = $_SERVER['REQUEST_METHOD'] === 'POST' ? (int)$_POST['g_cod'] : (isset($_GET['nuevo']) ? (int)(q1("SELECT MAX(g_cod) m FROM $tabla")['m'] ?? 0) + 1 : (int)$_GET['c']);
-    $r = q1("SELECT * FROM $tabla WHERE g_cod = ?", [$id]);
+    $id = $_SERVER['REQUEST_METHOD'] === 'POST' ? (int)$_POST['g_cod'] : (isset($_GET['nuevo']) ? (int)(q1("SELECT MAX(g_cod) m FROM $tabla WHERE 1 = 1$W")['m'] ?? 0) + 1 : (int)$_GET['c']);
+    $r = q1("SELECT * FROM $tabla WHERE g_cod = ?$W", [$id]);
     $esNuevo = !$r; if ($esNuevo) $r = [];
     if ($_SERVER['REQUEST_METHOD'] === 'POST') $r = array_merge($r, $_POST);
     echo '<p><a href="tabla.php?t=' . $k . '">← Todos</a></p><form method="post" class="card"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="t" value="' . $k . '"><input type="hidden" name="g_cod" value="' . $id . '"><div style="display:grid;grid-template-columns:230px 1fr;gap:8px;max-width:680px;align-items:center">';
@@ -94,7 +101,7 @@ if (isset($_GET['c']) || isset($_GET['nuevo']) || ($err && $_SERVER['REQUEST_MET
     if (!$esNuevo && !($protegido1 && $id === 1)) echo ' <button class="bad" name="borrar" value="1" onclick="return confirm(\'¿Borrar este registro?\')" formnovalidate>Borrar</button>';
     echo '</p></form>';
 } else {
-    $rows = q("SELECT * FROM $tabla ORDER BY " . ($k === 'textos' ? 'g_pant, g_pos, g_cod' : 'g_cod'));
+    $rows = q("SELECT * FROM $tabla WHERE 1 = 1$W ORDER BY " . ($k === 'textos' ? 'g_pant, g_pos, g_cod' : 'g_cod'));
     echo '<p><a class="btn" href="tabla.php?t=' . $k . '&nuevo=1">+ Nuevo</a> <a class="btn sec" href="funciones.php">◂ Funciones</a></p><div class="scroll"><table><tr>';
     foreach ($cols as $c) echo '<th>' . h($c[1]) . '</th>';
     echo '</tr>';

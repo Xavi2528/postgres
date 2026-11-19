@@ -29,8 +29,8 @@ function tarifes_caixa(): array {
 
 // Todo lo que necesita la pantalla de caja, en una sola llamada.
 if ($a === 'caja') {
-    $conf = [];
-    foreach (q('SELECT tpv_tip, tpv_cai, tpv_nump, tpv_pos, tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat, tpv_tar FROM t15conf ORDER BY tpv_tip, tpv_cai, tpv_nump, tpv_pos') as $r)
+    $conf = []; $PT = pant_taules();   // botiga directa: la Pantalla Venta de la fitxa Botiga de l'Oficina
+    foreach (q('SELECT tpv_tip, tpv_cai, tpv_nump, tpv_pos, tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat, tpv_tar FROM ' . $PT['conf'] . ' WHERE 1 = 1' . $PT['w'] . ' ORDER BY tpv_tip, tpv_cai, tpv_nump, tpv_pos') as $r)
         $conf[] = [$r['tpv_tip'], (string)$r['tpv_cai'], (int)$r['tpv_nump'], (int)$r['tpv_pos'], $r['tpv_art'] === null ? null : (int)$r['tpv_art'],
                    (string)($r['tpv_pan'] ?? ''), (string)($r['tpv_des'] ?? ''), (string)($r['tpv_des1'] ?? ''), (string)($r['tpv_des2'] ?? ''),
                    (string)($r['tpv_bmp'] ?? ''), (string)($r['tpv_col'] ?? ''), (int)$r['tpv_bold'], $r['tpv_flat'] === null ? null : (int)$r['tpv_flat'], $r['tpv_tar'] === null ? 0 : (int)$r['tpv_tar']];
@@ -42,7 +42,7 @@ if ($a === 'caja') {
         'imgs'    => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0,
         'anyo'    => year(),
         'nombre'  => es_multi() ? ($_SESSION['tienda_nom'] ?? cfg('nombre')) : cfg('nombre'),
-        'grupos'  => q('SELECT g_cod c, g_des d, g_bmp b FROM t33pan ORDER BY g_pos, g_cod'),
+        'grupos'  => q('SELECT g_cod c, g_des d, g_bmp b FROM ' . $PT['grups'] . ' WHERE 1 = 1' . $PT['w'] . ' ORDER BY g_pos, g_cod'),
         'conf'    => $conf,
         'tarifas' => tarifes_caixa(),
         'arts'    => (object)$arts,
@@ -900,12 +900,12 @@ if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guarda
     if ($a !== 'pantalla' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) json_out(['error' => 'Fecha no válida.'], 400);
     try {
         if ($a === 'pantalla') {
-            $conf = [];
-            foreach (q('SELECT tpv_tip, tpv_cai, tpv_nump, tpv_pos, tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat FROM t15conf ORDER BY tpv_tip, tpv_cai, tpv_nump, tpv_pos') as $r)
+            $conf = []; $PT = pant_taules();
+            foreach (q('SELECT tpv_tip, tpv_cai, tpv_nump, tpv_pos, tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat FROM ' . $PT['conf'] . ' WHERE 1 = 1' . $PT['w'] . ' ORDER BY tpv_tip, tpv_cai, tpv_nump, tpv_pos') as $r)
                 $conf[] = [$r['tpv_tip'], (string)$r['tpv_cai'], (int)$r['tpv_nump'], (int)$r['tpv_pos'], $r['tpv_art'] === null ? null : (int)$r['tpv_art'], (string)($r['tpv_pan'] ?? ''),
                            (string)($r['tpv_des'] ?? ''), (string)($r['tpv_des1'] ?? ''), (string)($r['tpv_des2'] ?? ''), (string)($r['tpv_bmp'] ?? ''), (string)($r['tpv_col'] ?? ''), (int)$r['tpv_bold'], $r['tpv_flat'] === null ? null : (int)$r['tpv_flat']];
             $arts = []; foreach (q('SELECT art_cod, art_des FROM t11art') as $r) $arts[(int)$r['art_cod']] = (string)$r['art_des'];
-            json_out(['imgs' => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0, 'grupos' => q('SELECT g_cod c, g_des d, g_bmp b FROM t33pan ORDER BY g_pos, g_cod'), 'conf' => $conf, 'arts' => (object)$arts, 'eq' => (object)art_equiv_mapa(), 'csrf' => csrf()]);
+            json_out(['imgs' => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0, 'grupos' => q('SELECT g_cod c, g_des d, g_bmp b FROM ' . $PT['grups'] . ' WHERE 1 = 1' . $PT['w'] . ' ORDER BY g_pos, g_cod'), 'conf' => $conf, 'arts' => (object)$arts, 'eq' => (object)art_equiv_mapa(), 'csrf' => csrf()]);
         }
         if ($a === 'prev') json_out(prev_cargar($fec, $via));
         if ($a === 'prev_guardar') { if (!puede(33)) json_out(['error' => 'Sin permiso.'], 403); prev_guardar($fec, $via, (array)($in['lineas'] ?? [])); json_out(['ok' => true]); }

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.04 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.05 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -154,6 +154,18 @@ function caixers_oficina(): ?array {
         $r = $codis;
     } catch (Throwable $e) { error_log('tpvweb caixers_oficina: ' . $e->getMessage()); $r = null; }
     return $r;
+}
+/** PANTALLA DE VENDA de la botiga. Com la FACWIN (Enviar.pas: T15CP<em_pant> → T15CONF, T15GP<em_pant> → T33PAN): la botiga directa fa servir
+ *  la «Pantalla Venta» de la fitxa Botiga de l'Oficina (t49ten.em_pant), a les taules t15cp / t15gp (columna num) de la base de l'empresa.
+ *  Torna ['conf' => taula botons, 'grups' => taula grups, 'w' => condició extra (' AND num = N' o ''), 'num' => N o null].
+ *  Sense botiga directa, sense pantalla a la fitxa o si aquesta pantalla no té cap botó: les de la botiga (t15conf / t33pan). */
+function pant_taules(): array {
+    static $r = null; if ($r !== null) return $r;
+    $r = ['conf' => 't15conf', 'grups' => 't33pan', 'w' => '', 'num' => null];
+    $f = botiga_oficina(); $n = (int)($f['em_pant'] ?? 0); $B = base_empresa();
+    if (!$f || $n < 1 || $B === '') return $r;
+    try { if (!q1("SELECT 1 x FROM `$B`.t15cp WHERE num = ? LIMIT 1", [$n])) return $r; } catch (Throwable $e) { error_log('tpvweb pant_taules: ' . $e->getMessage()); return $r; }
+    return $r = ['conf' => "`$B`.`t15cp`", 'grups' => "`$B`.`t15gp`", 'w' => ' AND num = ' . $n, 'num' => $n];
 }
 /** Nombre de base válido (solo letras, números y _): nunca se usa un nombre que venga del navegador sin pasar por aquí. */
 function nombre_base_ok(string $n): bool { return (bool)preg_match('/^[A-Za-z0-9_]{1,64}$/', $n); }

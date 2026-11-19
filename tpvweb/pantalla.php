@@ -12,7 +12,9 @@ function css_color(?string $c): string {
 $tip = ($_GET['tip'] ?? $_POST['tip'] ?? 'C') === 'A' ? 'A' : 'C';
 $cai = trim((string)(($_GET['cai2'] ?? '') !== '' ? $_GET['cai2'] : ($_GET['cai'] ?? $_POST['cai'] ?? '')));
 $nump = max(1, (int)($_GET['n'] ?? $_POST['n'] ?? 1));
-$grupos = q('SELECT g_cod, g_des FROM t33pan ORDER BY g_pos, g_cod');
+// Botiga directa: es canvia la Pantalla Venta de la fitxa Botiga de l'Oficina (t15cp / t15gp, num = em_pant), com la FACWIN
+$PT = pant_taules(); $TC = $PT['conf']; $W = $PT['w'];
+$grupos = q('SELECT g_cod, g_des FROM ' . $PT['grups'] . ' WHERE 1 = 1' . $W . ' ORDER BY g_pos, g_cod');
 if ($cai === '' && $tip === 'C') $cai = (string)($grupos[0]['g_cod'] ?? '1');
 $self = fn(array $x = []) => 'pantalla.php?' . http_build_query(array_merge(['tip' => $tip, 'cai' => $cai, 'n' => $nump], $x));
 
@@ -21,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $pos = (int)($_POST['pos'] ?? 0);
     if ($pos < 1 || $pos > 24 || $cai === '') $err = 'Posición no válida.';
-    elseif (isset($_POST['borrar'])) { ex('DELETE FROM t15conf WHERE tpv_tip = ? AND tpv_cai = ? AND tpv_nump = ? AND tpv_pos = ?', [$tip, $cai, $nump, $pos]); header('Location: ' . $self() . '&ok=1'); exit; }
+    elseif (isset($_POST['borrar'])) { ex("DELETE FROM $TC WHERE tpv_tip = ? AND tpv_cai = ? AND tpv_nump = ? AND tpv_pos = ?$W", [$tip, $cai, $nump, $pos]); header('Location: ' . $self() . '&ok=1'); exit; }
     else {
         $art = trim((string)$_POST['art']) !== '' ? (int)$_POST['art'] : null;
         $pan = trim((string)$_POST['pan']);
@@ -31,8 +33,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         else {
             $v = [$art, $pan !== '' ? mb_substr($pan, 0, 10) : null, mb_substr(trim((string)$_POST['d']), 0, 14) ?: null, mb_substr(trim((string)$_POST['d1']), 0, 14) ?: null, mb_substr(trim((string)$_POST['d2']), 0, 14) ?: null,
                   trim((string)$_POST['bmp']) ?: null, trim((string)$_POST['col']) ?: null, isset($_POST['bold']) ? 1 : 0, isset($_POST['flat']) ? 1 : 0, (int)$_POST['tar'] ?: null];
-            if (q1('SELECT 1 x FROM t15conf WHERE tpv_tip = ? AND tpv_cai = ? AND tpv_nump = ? AND tpv_pos = ?', [$tip, $cai, $nump, $pos]))
-                ex('UPDATE t15conf SET tpv_art=?, tpv_pan=?, tpv_des=?, tpv_des1=?, tpv_des2=?, tpv_bmp=?, tpv_col=?, tpv_bold=?, tpv_flat=?, tpv_tar=? WHERE tpv_tip=? AND tpv_cai=? AND tpv_nump=? AND tpv_pos=?', array_merge($v, [$tip, $cai, $nump, $pos]));
+            if (q1("SELECT 1 x FROM $TC WHERE tpv_tip = ? AND tpv_cai = ? AND tpv_nump = ? AND tpv_pos = ?$W", [$tip, $cai, $nump, $pos]))
+                ex("UPDATE $TC SET tpv_art=?, tpv_pan=?, tpv_des=?, tpv_des1=?, tpv_des2=?, tpv_bmp=?, tpv_col=?, tpv_bold=?, tpv_flat=?, tpv_tar=? WHERE tpv_tip=? AND tpv_cai=? AND tpv_nump=? AND tpv_pos=?$W", array_merge($v, [$tip, $cai, $nump, $pos]));
+            elseif ($PT['num'] !== null)
+                ex("INSERT INTO $TC (tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat, tpv_tar, tpv_tip, tpv_cai, tpv_nump, tpv_pos, num) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", array_merge($v, [$tip, $cai, $nump, $pos, (int)$PT['num']]));
             else
                 ex('INSERT INTO t15conf (tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat, tpv_tar, tpv_tip, tpv_cai, tpv_nump, tpv_pos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', array_merge($v, [$tip, $cai, $nump, $pos]));
             header('Location: ' . $self() . '&ok=1'); exit;
@@ -41,9 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 head('Configuració pantalla', 'funciones.php', true);
-$slots = []; foreach (q('SELECT * FROM t15conf WHERE tpv_tip = ? AND tpv_cai = ? AND tpv_nump = ?', [$tip, $cai, $nump]) as $r) $slots[(int)$r['tpv_pos']] = $r;
-$maxN = (int)(q1('SELECT MAX(tpv_nump) m FROM t15conf WHERE tpv_tip = ? AND tpv_cai = ?', [$tip, $cai])['m'] ?? 1);
-$sub = q("SELECT tpv_cai c, MIN(tpv_des) d FROM t15conf WHERE tpv_tip = 'A' GROUP BY tpv_cai ORDER BY tpv_cai");
+$slots = []; foreach (q("SELECT * FROM $TC WHERE tpv_tip = ? AND tpv_cai = ? AND tpv_nump = ?$W", [$tip, $cai, $nump]) as $r) $slots[(int)$r['tpv_pos']] = $r;
+$maxN = (int)(q1("SELECT MAX(tpv_nump) m FROM $TC WHERE tpv_tip = ? AND tpv_cai = ?$W", [$tip, $cai])['m'] ?? 1);
+$sub = q("SELECT tpv_cai c, MIN(tpv_des) d FROM $TC WHERE tpv_tip = 'A'$W GROUP BY tpv_cai ORDER BY tpv_cai");
 $hayImg = is_dir(__DIR__ . '/assets/bmp');
 $imgTag = function (?string $b) use ($hayImg) { if (!$b || !$hayImg) return ''; $f = strtolower(preg_replace('/\.bmp$/i', '', basename(str_replace('\\', '/', $b)))); return '<img src="assets/bmp/' . h($f) . '.png" alt="" style="height:36px" onerror="this.remove()">'; };
 ?>
