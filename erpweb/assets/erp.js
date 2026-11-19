@@ -297,7 +297,12 @@
       if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
       else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
     });
-    document.addEventListener('fullscreenchange', function () { pc.textContent = document.fullscreenElement ? 'Sortir de pantalla completa' : 'Pantalla completa'; });
+    // En pantalla completa l'Esc el fan servir les pantalles (com FACWIN: desar/sortir del document), no el navegador per reduir-la.
+    // Keyboard Lock (Chrome/Edge): Esc curt arriba a la pàgina; per sortir de la pantalla completa, mantenir Esc premut o el botó.
+    document.addEventListener('fullscreenchange', function () {
+      pc.textContent = document.fullscreenElement ? 'Sortir de pantalla completa' : 'Pantalla completa';
+      try { if (navigator.keyboard && navigator.keyboard.lock) { if (document.fullscreenElement) navigator.keyboard.lock(['Escape']).catch(function () {}); else navigator.keyboard.unlock(); } } catch (e) {}
+    });
   }
 
   // ---- X de dalt a la dreta: tanca la sessió i, si el navegador ho deixa, la finestra; si no, torna a l'entrada ----

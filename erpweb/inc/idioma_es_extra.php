@@ -264,6 +264,6 @@ return [
     'Copiar comanda' => 'Copiar pedido', 'Copiar les línies d\'una comanda anterior d\'aquest proveïdor' => 'Copiar las líneas de un pedido anterior de este proveedor',
     'Copiar les línies d\'un albarà anterior d\'aquest proveïdor' => 'Copiar las líneas de un albarán anterior de este proveedor',
     'Passar comandes' => 'Pasar pedidos', 'Passar les comandes pendents d\'aquest proveïdor a l\'albarà' => 'Pasar los pedidos pendientes de este proveedor al albarán',
-    'No hi ha codi d\'article.' => 'No hay código de artículo.', 'Comandes pendents' => 'Pedidos pendientes', 'Passar a l\'albarà' => 'Pasar al albarán', 'Primer posa el proveïdor.' => 'Primero pon el proveedor.',
+    'No hi ha codi d\'article.' => 'No hay código de artículo.', 'Vols desar els canvis abans de sortir?' => '¿Quieres grabar los cambios antes de salir?', 'Sortir sense desar' => 'Salir sin grabar', 'Comandes pendents' => 'Pedidos pendientes', 'Passar a l\'albarà' => 'Pasar al albarán', 'Primer posa el proveïdor.' => 'Primero pon el proveedor.',
     'Aquest proveïdor no té comandes pendents.' => 'Este proveedor no tiene pedidos pendientes.', 'Aquest proveïdor no té documents anteriors.' => 'Este proveedor no tiene documentos anteriores.',
 ];
