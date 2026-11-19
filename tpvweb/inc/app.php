@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.89 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.90 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -70,6 +70,9 @@ function year(): int {
 
 /** Multiempresa activado (config 'multi'): cada sesión trabaja con la base de SU tienda, apuntada al entrar (entrar.php). */
 function es_multi(): bool { return (bool)cfg('multi') && cfg('driver') === 'mysql'; }
+/** Botiga DIRECTA amb l'Oficina: treballa a la base de l'empresa i l'Oficina en llegeix les dades al moment.
+ *  Els paquets .MMM només són per a EMERGÈNCIES (a mà, des de Funcions > Enviar dades central); en tancar la Z no se'n fa cap (19/11/2026). */
+function directa_oficina(): bool { return es_multi() && !empty($_SESSION['en_empresa']); }
 /** Nombre de base válido (solo letras, números y _): nunca se usa un nombre que venga del navegador sin pasar por aquí. */
 function nombre_base_ok(string $n): bool { return (bool)preg_match('/^[A-Za-z0-9_]{1,64}$/', $n); }
 /** Conexión MariaDB a una base ('' = sin base, para crearla). */

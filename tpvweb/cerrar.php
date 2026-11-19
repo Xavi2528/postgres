@@ -53,7 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             z_tancar($z, $cols, $next);
             $pdo->commit();
             require_once __DIR__ . '/inc/ftp.php';
-            if (term_es_mare()) {                       // com el tpvwin, envia el terminal mare; els Z dels altres terminals van en el seu paquet (per dates)
+            if (directa_oficina()) $_SESSION['envio_msg'] = "🔗 Botiga directa amb l'Oficina: les dades ja hi són, no cal enviar res.";
+            elseif (term_es_mare()) {                   // com el tpvwin, envia el terminal mare; els Z dels altres terminals van en el seu paquet (per dates)
                 envio_al_cerrar($z); $envZ = envio_zs_txt();            // paquete .MMM para la central (si falla, queda en el registro y no impide el cierre)
                 $fc = ftp_cfg();
                 if ($fc['auto'] && $fc['host'] !== '') {   // y lo sube por FTP con lo que hubiera pendiente; si no puede, se queda para el próximo

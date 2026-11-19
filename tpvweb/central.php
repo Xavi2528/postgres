@@ -36,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 head('Enviar dades', 'funciones.php', true, true);
+if (directa_oficina()) echo '<p style="background:#fff3cd;border:2px solid #e0a800;padding:8px 12px;margin:6px 8px;font:700 17px system-ui">🔗 Aquesta botiga treballa DIRECTA amb l\'Oficina: les dades ja hi són al moment. Envia el paquet .MMM només en cas d\'EMERGÈNCIA (per exemple, si l\'oficina ha de treballar amb el FACWIN).</p>';
 $pend = ftp_pendientes();
 $log = ftp_log_ultimas(4);
 ?>
