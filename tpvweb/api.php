@@ -417,19 +417,21 @@ if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // 
     json_out(['ok' => true]);
 }
 // Nota per línia de l'encàrrec («sense sucre», «escriure FELICITATS»...). T71ENCL (format del tpvwin) no té on posar-la:
-// va a la taula pròpia tpw_encnota (tienda + doc + línia), que es crea sola com tpw_planlog.
+// va a la taula pròpia tpw_encnotes (tienda + any + doc + línia), que es crea sola com tpw_planlog.
 // Ojo: CREATE TABLE fa commit implícit → cridar enc_nota_tabla() ABANS d'obrir la transacció.
 function enc_nota_tabla(): void {
     static $fet = false; if ($fet) return; $fet = true;
-    try { db()->query('SELECT 1 FROM tpw_encnota LIMIT 1'); return; } catch (Throwable $e) {}
+    try { db()->query('SELECT 1 FROM tpw_encnotes LIMIT 1'); return; } catch (Throwable $e) {}
     $e = cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
-    try { db()->exec("CREATE TABLE tpw_encnota (tienda SMALLINT NOT NULL DEFAULT 0, tpv_doc INT NOT NULL, tpv_num INT NOT NULL, nota VARCHAR(60) NOT NULL, PRIMARY KEY (tienda, tpv_doc, tpv_num))$e"); }
-    catch (Throwable $x) { error_log('tpvweb tpw_encnota: ' . $x->getMessage()); }
+    // els encàrrecs es numeren per any (t71enc és taula de cada any) → la clau porta botiga + any + nº + línia. L'Oficina (encarrecs.php) la llegeix.
+    try { db()->exec("CREATE TABLE tpw_encnotes (tienda SMALLINT NOT NULL DEFAULT 0, `any` SMALLINT NOT NULL DEFAULT 0, tpv_doc INT NOT NULL, tpv_num INT NOT NULL, nota VARCHAR(60) NOT NULL, PRIMARY KEY (tienda, `any`, tpv_doc, tpv_num))$e"); }
+    catch (Throwable $x) { error_log('tpvweb tpw_encnotes: ' . $x->getMessage()); }
 }
+const ENC_NOTA_W = 'tienda = COALESCE(@tienda, 0) AND `any` = COALESCE(@any, 0) AND tpv_doc = ?';
 /** Notes d'un encàrrec: [nº línia => nota] */
 function enc_notas(int $doc): array {
     enc_nota_tabla(); $r = [];
-    try { foreach (q('SELECT tpv_num, nota FROM tpw_encnota WHERE tienda = COALESCE(@tienda, 0) AND tpv_doc = ?', [$doc]) as $n) $r[(int)$n['tpv_num']] = (string)$n['nota']; }
+    try { foreach (q('SELECT tpv_num, nota FROM tpw_encnotes WHERE ' . ENC_NOTA_W, [$doc]) as $n) $r[(int)$n['tpv_num']] = (string)$n['nota']; }
     catch (Throwable $e) {}
     return $r;
 }
@@ -438,11 +440,11 @@ function enc_lin_notas(int $doc, array $ls): array {
     $n = enc_notas($doc); foreach ($ls as $i => &$l) $l['nota'] = $n[$i + 1] ?? ''; unset($l);
     return $ls;
 }
-function enc_notas_borrar(int $doc): void { ex('DELETE FROM tpw_encnota WHERE tienda = COALESCE(@tienda, 0) AND tpv_doc = ?', [$doc]); }
+function enc_notas_borrar(int $doc): void { ex('DELETE FROM tpw_encnotes WHERE ' . ENC_NOTA_W, [$doc]); }
 /** Dins de la transacció: torna a escriure les notes de l'encàrrec. $notas = [nº línia => text] */
 function enc_notas_guardar(int $doc, array $notas): void {
     enc_notas_borrar($doc);
-    foreach ($notas as $num => $t) if ($t !== '') ex('INSERT INTO tpw_encnota (tienda, tpv_doc, tpv_num, nota) VALUES (COALESCE(@tienda, 0),?,?,?)', [$doc, $num, $t]);
+    foreach ($notas as $num => $t) if ($t !== '') ex('INSERT INTO tpw_encnotes (tienda, `any`, tpv_doc, tpv_num, nota) VALUES (COALESCE(@tienda, 0), COALESCE(@any, 0),?,?,?)', [$doc, $num, $t]);
 }
 if ($a === 'enc_ver') {
     $d = (int)($_GET['doc'] ?? 0);
