@@ -8,9 +8,13 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
 require_login();
 serie_privada();
-$g = $_GET; $m = in_array($g['m'] ?? '', ['dev', 'car', 'inc', 'info'], true) ? $g['m'] : 'dev';
+//   est:  Estadística Producció — producció (lin_artp, sense càrrecs ni línies de comanda lin_numc) de fins a 4 períodes en columnes;
+//         "Comparar amb devolucions" = període 1 i 2 amb quantitat, devolució i diferència (a FACWIN, "Comparar Empresa" amb una altra empresa/any).
+//   enc:  Encàrrecs amb Text — taula cargos (codi, descripció, quantitat, client, data, albarà; títol i 3 línies de text).
+$g = $_GET; $m = in_array($g['m'] ?? '', ['dev', 'car', 'inc', 'info', 'est', 'enc'], true) ? $g['m'] : 'dev';
+if ($m === 'est') { $g['des'] = $g['des1'] ?? ''; $g['fin'] = $g['fin1'] ?? ''; }
 $tipInc = ['car' => ['lin_car', 'Càrrec'], 'enc' => ['lin_enc', 'Encàrrec'], 'env' => ['lin_env', 'Envasat']][$g['tipus'] ?? 'car'] ?? ['lin_car', 'Càrrec'];
-$titol = match ($m) { 'dev' => t('Llistat Devolucions'), 'car' => t('Llistat Càrrega Vehicle'), 'inc' => t('Llistat') . ' ' . t($tipInc[1]), default => t('Informació Article') };
+$titol = match ($m) { 'dev' => t('Llistat Devolucions'), 'car' => t('Llistat Càrrega Vehicle'), 'inc' => t('Llistat') . ' ' . t($tipInc[1]), 'est' => t('Estadística Producció'), 'enc' => t('Llistat Encàrrecs amb Text'), default => t('Informació Article') };
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : date('Y-m-d');
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : $des;
 $w = ['l.`any` BETWEEN ? AND ?', 'l.lin_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
@@ -27,8 +31,32 @@ $qcol = ($m === 'dev' || ($m === 'info' && ($g['tipus'] ?? '') === 'dev')) ? 'l.
 if ($m !== 'inc') $w[] = "COALESCE($qcol, 0) <> 0";
 $from = 'FROM alblin l LEFT JOIN articles a ON a.art_cod = l.lin_art LEFT JOIN clients cl ON cl.cli_cod = l.lin_cli WHERE ' . implode(' AND ', $w);
 $detInc = $m === 'inc' && !empty($g['det']);
-$err = ''; $rs = [];
+$err = ''; $rs = []; $per = [];
+$dt = fn($k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g[$k] ?? '')) ? $g[$k] : null;
+if ($m === 'est') {
+    // Períodes: 1 i 2 sempre; 3 i 4 si estan marcats (amb "Comparar" només 1 i 2).
+    for ($i = 1; $i <= 4; $i++) if (($i <= 2 || (!empty($g['per' . $i]) && empty($g['comp']))) && ($d = $dt('des' . $i))) $per[$i] = [$d, $dt('fin' . $i) ?? $d];
+}
 try {
+    if ($m === 'enc') {
+        $we = ['c.`any` BETWEEN ? AND ?', 'c.lin_fec BETWEEN ? AND ?']; $pe = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
+        if ((int)($g['cli_i'] ?? 0)) { $we[] = 'c.lin_cli >= ?'; $pe[] = (int)$g['cli_i']; } if ((int)($g['cli_f'] ?? 0)) { $we[] = 'c.lin_cli <= ?'; $pe[] = (int)$g['cli_f']; }
+        $rs = q('SELECT c.*, cl.cli_raz FROM cargos c LEFT JOIN clients cl ON cl.cli_cod = c.lin_cli WHERE ' . implode(' AND ', $we) . ' ORDER BY '
+            . (['des' => 'c.lin_des', 'cli' => 'cl.cli_raz, c.lin_art'][$g['ord'] ?? ''] ?? 'c.lin_fec, c.lin_art'), $pe);
+    } elseif ($m === 'est') {
+        $art = 'COALESCE(l.lin_artp, l.lin_art)'; $detGrup = !empty($g['detgrup']);
+        $w0 = array_slice($w, 2, -1); $p0 = array_slice($p, 4);   // filtres sense les dates ni "quantitat <> 0"
+        $from0 = "FROM alblin l LEFT JOIN articles a ON a.art_cod = $art LEFT JOIN clients cl ON cl.cli_cod = l.lin_cli LEFT JOIN gprod gp ON gp.g_cod = l.lin_gru1
+                  WHERE l.`any` BETWEEN ? AND ? AND l.lin_fec BETWEEN ? AND ?" . ($w0 ? ' AND ' . implode(' AND ', $w0) : '') . " AND $art IS NOT NULL AND COALESCE(l.lin_car, '') <> 'S' AND COALESCE(l.lin_numc, 0) = 0";
+        foreach ($per as $i => [$d1, $d2])
+            foreach (q("SELECT $art art, MAX(COALESCE(a.art_des, l.lin_des)) des, " . ($detGrup ? 'COALESCE(l.lin_gru1, 0)' : '0') . " gp, MAX(gp.g_des) gpd, SUM(l.lin_can) q, SUM(l.lin_dev) d $from0 GROUP BY 3, 1",
+                         array_merge([(int)substr($d1, 0, 4), (int)substr($d2, 0, 4), $d1, $d2], $p0)) as $r) {
+                $k = $r['gp'] . '|' . $r['art'];
+                $rs[$k] ??= ['art' => (int)$r['art'], 'des' => $r['des'], 'gp' => (int)$r['gp'], 'gpd' => (string)$r['gpd'], 'q' => [], 'd' => []];
+                $rs[$k]['q'][$i] = (float)$r['q']; $rs[$k]['d'][$i] = (float)$r['d'];
+            }
+        uasort($rs, fn($a, $b) => [$a['gp'], $a['art']] <=> [$b['gp'], $b['art']]);
+    } else
     $rs = match (true) {
         $m === 'dev' => q("SELECT l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, l.lin_cli cli, SUM(l.lin_dev) q $from GROUP BY l.lin_art, l.lin_cli ORDER BY 1", $p),
         $m === 'car' => q("SELECT COALESCE(l.lin_veh, '') veh, l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, l.lin_cli cli, SUM(l.lin_can) q $from GROUP BY l.lin_veh, l.lin_art, l.lin_cli ORDER BY 1, 2", $p),
@@ -66,6 +94,41 @@ $matriu = function (array $files0, string $sub) use (&$pagines, $cap, $q0) {
 };
 if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
 elseif (!$rs) $pagines = ['<div class="lfull">' . $cap(1, '') . '<tr><td>' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
+elseif ($m === 'enc') {
+    // Com QRepLisCar: Codi, Descripció, Quan., Client, Data, Alb.; a sota el títol i les 3 línies de text.
+    $cols = '<colgroup><col style="width:14mm"><col style="width:62mm"><col style="width:16mm"><col><col style="width:22mm"><col style="width:20mm"></colgroup><thead><tr><th>' . h(t('Codi')) . '</th><th>' . h(t('Descripció')) . '</th><th class="n">' . h(t('Quan.')) . '</th><th>' . h(t('Client')) . '</th><th>' . h(t('Data')) . '</th><th>' . h(t('Alb.')) . '</th></tr></thead>';
+    $files = [];
+    foreach ($rs as $r) {
+        $txt = '';
+        foreach (['lin_tit', 'lin_des1', 'lin_des2', 'lin_des3'] as $k) if (trim((string)($r[$k] ?? '')) !== '') $txt .= '<div' . ($k === 'lin_tit' ? ' style="font-weight:bold"' : ' style="padding-left:8mm"') . '>' . h((string)$r[$k]) . '</div>';
+        $files[] = '<tr' . ($txt ? ' style="border-bottom:0"' : '') . '><td>' . h((string)$r['lin_art']) . '</td><td>' . h((string)$r['lin_des']) . '</td><td class="n">' . $q0($r['lin_can']) . '</td><td>' . h(mb_substr((string)($r['cli_raz'] ?? $r['lin_cli']), 0, 30)) . '</td><td>' . ($r['lin_fec'] ? date('d/m/Y', strtotime((string)$r['lin_fec'])) : '') . '</td><td>' . h(trim($r['lin_serie'] . ' ' . $r['lin_doc'])) . '</td></tr>';
+        if ($txt) $files[] = '<tr><td></td><td colspan="5">' . $txt . '</td></tr>';
+    }
+    $pagines = llistat_pagines(fn($n) => $cap($n, $cols), $files, 40);
+} elseif ($m === 'est') {
+    // Una columna per període (Quant.1..4); amb "Comparar": Quant.1, Devol.1, Quant.2, Devol.2 i Diferència (Quant.1 - Quant.2).
+    $comp = !empty($g['comp']); $detGrup = !empty($g['detgrup']);
+    $heads = []; foreach ($per as $i => $_) { $heads[] = [$i, 'q', t('Quant.') . $i]; if ($comp) $heads[] = [$i, 'd', t('Devol.') . ' ' . $i]; }
+    if ($comp) $heads[] = [0, 'dif', t('Diferència')];
+    $cols = '<colgroup><col style="width:14mm"><col>' . str_repeat('<col style="width:20mm">', count($heads)) . '</colgroup><thead><tr><th>' . h(t('Art.')) . '</th><th>' . h(t('Descripció')) . '</th>';
+    foreach ($heads as [, , $txt]) $cols .= '<th class="n">' . h($txt) . '</th>';
+    $cols .= '</tr></thead>';
+    $files = []; $ant = null; $tot = []; $sub = [];
+    $val = fn($x, $i, $c) => $c === 'dif' ? ($x['q'][1] ?? 0) - ($x['q'][2] ?? 0) : ($x[$c][$i] ?? 0);
+    $filaTot = function (string $etq, array $s, string $cls) use ($heads, $q0) { $f = '<tr class="' . $cls . '"><td></td><td>' . h($etq) . '</td>'; foreach ($heads as $k => $_) $f .= '<td class="n">' . $q0($s[$k] ?? 0) . '</td>'; return $f . '</tr>'; };
+    foreach ($rs as $x) {
+        $hiHa = false; foreach ($heads as [$i, $c]) if ($c !== 'dif' && $val($x, $i, $c) != 0) $hiHa = true;
+        if (!$hiHa) continue;
+        if ($detGrup && $x['gp'] !== $ant) { if ($ant !== null) $files[] = $filaTot(t('Total grup'), $sub, 'lsub'); $files[] = '<tr class="lgrup"><td colspan="' . (2 + count($heads)) . '">' . h($x['gp'] . ' - ' . $x['gpd']) . '</td></tr>'; $ant = $x['gp']; $sub = []; }
+        $f = '<tr><td>' . $x['art'] . '</td><td>' . h((string)$x['des']) . '</td>';
+        foreach ($heads as $k => [$i, $c]) { $v = $val($x, $i, $c); $sub[$k] = ($sub[$k] ?? 0) + $v; $tot[$k] = ($tot[$k] ?? 0) + $v; $f .= '<td class="n">' . $q0($v) . '</td>'; }
+        $files[] = $f . '</tr>';
+    }
+    if ($detGrup && $ant !== null) $files[] = $filaTot(t('Total grup'), $sub, 'lsub');
+    $files[] = $filaTot(t('TOTAL'), $tot, 'ltot');
+    $rang = []; foreach ($per as $i => [$d1, $d2]) $rang[] = $i . ': ' . date('d/m/Y', strtotime($d1)) . ' - ' . date('d/m/Y', strtotime($d2));
+    $pagines = llistat_pagines(fn($n) => $cap($n, $cols, implode('   ', $rang)), $files, 50);
+}
 elseif ($m === 'dev') $matriu($rs, '');
 elseif ($m === 'car') {
     $noms = f_veh(); $per = [];

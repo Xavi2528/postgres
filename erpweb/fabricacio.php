@@ -5,8 +5,9 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
-$m = $_GET['m'] ?? 'dev'; if (!in_array($m, ['dev', 'car', 'inc', 'info'], true)) $m = 'dev';
-$titol = ['dev' => 'Llistat Devolucions', 'car' => 'Llistat Càrrega Vehicle', 'inc' => 'Llistat Incidències', 'info' => 'Informació Article'][$m];
+//   ?m=est  Estadística Producció (EstFabricacio.pas: fins a 4 períodes en columnes)   ?m=enc  Llistat Encàrrecs amb Text (LisEnc.pas, taula cargos)
+$m = $_GET['m'] ?? 'dev'; if (!in_array($m, ['dev', 'car', 'inc', 'info', 'est', 'enc'], true)) $m = 'dev';
+$titol = ['dev' => 'Llistat Devolucions', 'car' => 'Llistat Càrrega Vehicle', 'inc' => 'Llistat Incidències', 'info' => 'Informació Article', 'est' => 'Estadística Producció', 'enc' => 'Llistat Encàrrecs amb Text'][$m];
 $avui = date('Y-m-d');
 $ii = fn($n, $cerca) => '<label class="c"><span>' . h(t('Inicial')) . '</span><input name="' . $n . '_i" class="n" style="width:8ch" data-cerca="' . $cerca . '"></label><label class="c"><span>' . h(t('Final')) . '</span><input name="' . $n . '_f" class="n" style="width:8ch" data-cerca="' . $cerca . '"></label>';
 $sel = function (string $nom, string $etq, array $ops) { $h = '<label class="c"><span>' . h(t($etq)) . '</span><select name="' . $nom . '"><option value=""></option>';
@@ -19,9 +20,29 @@ finestra($titol, 'llistat', llistat_botons());
 ?>
 <form id="fitxa" class="fitxa produccio" onsubmit="return false" data-llistat="fabricacio_imp.php">
 <input type="hidden" name="m" value="<?= h($m) ?>">
+<?php if ($m === 'enc'): ?>
 <div class="rs prod">
  <div class="col">
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $avui ?>" autofocus></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
+  <fieldset class="caixeta"><legend><?= h(t('Client')) ?></legend><?= $ii('cli', 'clients') ?></fieldset>
+  <?= $radio('ord', 'Ordenat', ['data' => 'Data', 'des' => 'Descripció', 'cli' => 'Client']) ?>
+ </div>
+</div>
+</form>
+<?php finestra_fi(); foot(); return; endif; ?>
+<div class="rs prod">
+<?php if ($m === 'est'): ?>
+ <div class="col">
+  <label class="k"><input type="checkbox" name="comp" value="1"> <?= h(t('Comparar amb devolucions')) ?></label>
+<?php for ($i = 1; $i <= 4; $i++): ?>
+  <fieldset class="caixeta"><legend><?= $i > 2 ? '<input type="checkbox" name="per' . $i . '" value="1"> ' : '' ?><?= h(t('Quantitat')) ?> <?= $i ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des<?= $i ?>" value="<?= $avui ?>"<?= $i === 1 ? ' autofocus' : '' ?>></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin<?= $i ?>" value="<?= $avui ?>"></label></fieldset>
+<?php endfor; ?>
+  <label class="k"><input type="checkbox" name="detgrup" value="1"> <?= h(t('Detallat Grup Producció')) ?></label>
+ </div>
+<?php endif; ?>
+ <div class="col">
+<?php if ($m !== 'est'): ?>  <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $avui ?>" autofocus></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
+<?php endif; ?>
   <?= $sel('prod', 'Grup Producció', f_opciones('gprod')) ?><?= $sel('ruta', 'Ruta', f_opciones('gruta')) ?><?= $sel('veh', 'Vehicle', f_opciones('vehiculo', 'g_mat')) ?>
   <div class="fila"><fieldset class="caixeta"><legend><?= h(t('Article')) ?></legend><?= $ii('art', 'articles') ?></fieldset><fieldset class="caixeta"><legend><?= h(t('Client')) ?></legend><?= $ii('cli', 'clients') ?></fieldset></div>
 <?php if ($m === 'inc'): ?>
