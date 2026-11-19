@@ -150,7 +150,7 @@ head('Caja', 'caja.php', true);
 #mPay .cobefe{display:flex;align-items:center;justify-content:space-between;gap:12px;font:800 clamp(22px,2.6vw,34px) system-ui,sans-serif;padding-left:60px}
 #mPay .cobefe input{width:180px;font:700 30px system-ui,sans-serif;text-align:right;border:2px inset #999;background:#fff;padding:4px 8px}
 #mPay .cobrow{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #bbb;background:#fff8e6;padding:6px 10px;font:800 clamp(22px,2.6vw,34px) system-ui,sans-serif}
-#mPay .cobrow.canvi{color:#1d2fd0;background:#fde9b4}
+#mPay .cobrow.canvi{color:#1d2fd0;background:#fde9b4}#mPay .cobrow.canvi.on{background:#ffe08a;outline:3px solid #f5a95b}
 #mPay .cobbtn{display:grid;grid-template-columns:repeat(2,minmax(150px,190px));gap:20px 12px;padding-top:10px}
 #mPay .cobbtn button,#mForma .formbot button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:86px;font:700 16px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:3px;cursor:pointer}
 #mPay .cobbtn .ic,#mForma .formbot .ic{font-size:32px;line-height:1}
@@ -1123,13 +1123,15 @@ const efeVal = () => { const s = $('efe').value.trim(); if (s === '') return nul
 function abreCobro(o) {
   cob = o; $('payLbl').textContent = o.lbl; $('payTot').textContent = es(o.t); $('paySub').textContent = o.sub || '';
   // com el tpvwin: l'EFECTIU surt ple amb el total (CAIXA = acabar); la primera tecla el substitueix (p. ex. 0 + CAIXA = modes de cobrament)
-  $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; $('payErr').textContent = ''; pintaCobro(); open('mPay');
+  $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); open('mPay');
   setTimeout(() => { $('efe').focus(); $('efe').select(); }, 30);
 }
-let efeNou = false;
+// com el tpvwin: el 1r CAIXA marca el CANVI A TORNAR; el 2n CAIXA acaba el tiquet (si es toca l'efectiu, torna a començar)
+let efeNou = false, cobMarcat = false;
 function pintaCobro() {
   const v = efeVal(), ent = v === null || isNaN(v) ? cob.t : v;
-  $('payEnt').textContent = es(ent); $('cambio').textContent = es(Math.max(0, r2(ent - cob.t)));
+  $('payEnt').textContent = es(ent); $('cambio').textContent = cobMarcat ? es(Math.max(0, r2(ent - cob.t))) : '';
+  $('cambio').parentElement.classList.toggle('on', cobMarcat);
 }
 $('payKeys').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('efe');
@@ -1137,9 +1139,9 @@ $('payKeys').onclick = e => {
   if (k === 'cl') i.value = ''; else if (k === 'bs') i.value = i.value.slice(0, -1);
   else if (k === '.') { if (!/[.,]/.test(i.value)) i.value = (i.value || '0') + ','; }
   else if (!/[.,]\d\d$/.test(i.value)) i.value += k;
-  $('payErr').textContent = ''; pintaCobro();
+  cobMarcat = false; $('payErr').textContent = ''; pintaCobro();
 };
-$('efe').oninput = () => { efeNou = false; $('payErr').textContent = ''; pintaCobro(); };
+$('efe').oninput = () => { efeNou = false; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); };
 $('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } else if (e.key === 'Escape') shut('mPay'); };   // ENTER = CAIXA
 $('payNo').onclick = () => shut('mPay');
 $('payEfe').onclick = () => caixa(false);
@@ -1148,7 +1150,8 @@ async function caixa(imp) {
   if (cobrant) return;
   const v = efeVal(); if (Number.isNaN(v)) { $('payErr').textContent = "L'efectiu no és un import vàlid."; return; }
   cobImp = imp; const e = v === null ? cob.t : v;
-  if (e >= cob.t) { cobrant = true; const err = await cob.paga(null, e, imp); cobrant = false; if (err) $('payErr').textContent = err; return; }
+  if (e >= cob.t && !cobMarcat) { cobMarcat = true; pintaCobro(); $('payErr').textContent = ''; $('efe').focus(); return; }   // 1r CAIXA: surt el canvi
+  if (e >= cob.t) { cobrant = true; const err = await cob.paga(null, e, imp); cobrant = false; if (err) $('payErr').textContent = err; return; }   // 2n CAIXA: s'acaba
   const fs = D.cobros.filter(c => !cob.acompte || +c.val !== 1);   // un a compte no pot anar a «tiquet a 0» (invitació...)
   if (!fs.length) { $('payErr').textContent = "L'efectiu no arriba i no hi ha modes de cobrament activats."; return; }
   formSel = null; $('formFalta').textContent = es(r2(cob.t - e)); $('formErr').textContent = ''; $('formConf').style.display = 'none';
