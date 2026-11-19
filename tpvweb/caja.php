@@ -58,6 +58,12 @@ head('Caja', 'caja.php', true);
   <div id="movTipos"></div>
   <div id="movForm" style="display:none"><p><b id="movTipTxt"></b></p><label>Importe (€)<input id="movImp" inputmode="decimal" style="width:100%;font-size:24px"></label><label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" style="width:100%;font-size:20px"></label><label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label><p id="movErr" class="err"></p><p><button type="button" id="movOk">Aceptar</button> <button class="sec" type="button" id="movAtras">Atrás</button></p></div>
   <h3>Movimientos de este Z</h3><div id="movLista" style="font-size:14px"></div></div></div>
+<!-- TIQUET EN NEGATIU (devolució): el tiquet no toca l'efectiu; els diners que es tornen surten amb un MOVIMENT de sortida -->
+<div class="modal" id="mDev"><div class="box"><h2 style="color:#b00020">DEVOLUCIÓ · A TORNAR <span id="devImp"></span> €</h2>
+  <p>Tria el moviment de sortida de caixa:</p><div id="devTipos"></div>
+  <label>Motiu<input id="devTxt" maxlength="20" style="width:100%;font-size:20px" placeholder="p. ex. pa en mal estat"></label>
+  <p id="devErr" class="err"></p>
+  <p><button type="button" id="devOk" style="font-size:20px;padding:12px 24px">💶 TORNAR</button> <button type="button" id="devImpB" style="font-size:20px;padding:12px 24px">🖨 TORNAR I IMPRIMIR</button> <button class="sec" type="button" data-close style="font-size:20px;padding:12px 24px">CANCEL·LAR</button></p></div></div>
 <div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
 <div class="modal" id="mCre"><div class="box" style="width:min(560px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Crèdit · cobrar fiado</h2>
   <div id="creV1"><input id="creQ" placeholder="Buscar cliente…" style="width:100%;font-size:18px"><div id="creClis" style="margin-top:8px"></div></div>
@@ -527,7 +533,7 @@ $('parcOk').onclick = async () => {
 
 // ---------- Encàrrecs ----------
 let encRef = null;
-const aPagar = () => r2(Math.max(0, total() - (encRef ? encRef.efe : 0)));
+const aPagar = () => encRef ? r2(Math.max(0, total() - encRef.efe)) : total();   // sense encàrrec pot ser negatiu (devolució)
 // Pantalla ENCARRECS del dia, com la del tpvwin (TpvEnc.pas): llista del dia, línies de l'escollit, servits en verd.
 const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const DIES = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'];
@@ -1148,6 +1154,7 @@ $('btnTotal').onclick = () => {
   if (encRef && encRef.mod && encRef.efe > 0 && total() < encRef.efe - 0.004) { toast('El total (' + es(total()) + ' €) no pot ser menor que el que ja s\'ha donat a compte (' + es(encRef.efe) + ' €).'); return; }
   if (encModo()) { if (!cajero) { abreCajeros(true); return; } abreEncForm(); return; }   // encàrrec: el TOTAL obre la fitxa en lloc del cobrament
   const t = aPagar();
+  if (t < 0) { if (!cajero) { abreCajeros(true); return; } abreDev(); return; }   // tiquet en negatiu: devolució amb moviment de sortida
   abreCobro({t, lbl: 'TOTAL TICKET', sub: encRef && encRef.efe > 0 ? 'Total ' + es(total()) + ' − a compte ' + es(encRef.efe) : '', paga: cobraTicket});
   if (buf !== '' && parseFloat(buf) >= t) { $('efe').value = buf.replace('.', ','); buf = ''; pintaTicket(); pintaCobro(); }
 };
@@ -1224,16 +1231,37 @@ $('formSi').onclick = async () => {
   const v = efeVal(); cobrant = true; const err = await cob.paga(formSel, v === null || isNaN(v) ? 0 : v, cobImp); cobrant = false;   // l'efectiu teclejat va a caixa; la resta, a aquest mode
   if (err) $('formErr').textContent = err;
 };
-async function cobraTicket(cobro, efectivo, imp) {
+// DEVOLUCIÓ (tiquet en negatiu): es tria el tipus de moviment de sortida (els del botó Moviment) i el motiu
+let devTipo = null;
+async function abreDev() {
+  const j = await api('movs'); if (!j) return;
+  const ts = (j.tipos || []).filter(t => +t.t === 1);
+  $('devImp').textContent = es(-total()); $('devTxt').value = ''; $('devErr').textContent = ''; devTipo = ts.length === 1 ? +ts[0].c : null;
+  // només es pot tornar si a la caixa hi ha prou efectiu; si no, el tiquet queda bloquejat
+  const falta = +j.caja + total() < -0.004;
+  $('devOk').disabled = $('devImpB').disabled = falta;
+  if (falta) $('devErr').innerHTML = '<b style="font-size:24px">NO HAY SUFICIENTE EFECTIVO EN CAJA</b><br>En caja ' + es(+j.caja) + ' € · a devolver ' + es(-total()) + ' €';
+  $('devTipos').innerHTML = ts.length ? ts.map(t => `<button type="button" class="mrow${devTipo === +t.c ? ' on' : ''}" data-dt="${t.c}">➖ ${esc(t.d)}</button>`).join('')
+    : '<p class="err">No hi ha cap tipus de moviment de SORTIDA per al botó Moviment (Gestió &gt; TIPUS MOVIMENTS).</p>';
+  open('mDev');
+}
+$('devTipos').onclick = e => { const b = e.target.closest('[data-dt]'); if (!b) return; devTipo = +b.dataset.dt; $('devTipos').querySelectorAll('[data-dt]').forEach(x => x.classList.toggle('on', x === b)); $('devErr').textContent = ''; };
+const devFes = async imp => {
+  if (cobrant) return; if (!devTipo) { $('devErr').textContent = 'Tria el moviment de sortida.'; return; }
+  cobrant = true; const err = await cobraTicket(null, 0, imp, {devol: {tipo: devTipo, texto: $('devTxt').value}}); cobrant = false;
+  if (err) $('devErr').textContent = err; else shut('mDev');
+};
+$('devOk').onclick = () => devFes(false); $('devImpB').onclick = () => devFes(true);
+async function cobraTicket(cobro, efectivo, imp, extra) {
   const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
-  const body = {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))};
+  const body = Object.assign({cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
   let r; try { r = await (await fetch('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)})).json(); }
   catch (e) { if (w) w.close(); return 'Sense connexió amb el servidor. El tiquet NO s\'ha guardat.'; }
   if (!r.ok) { if (w) w.close(); return r.error || 'Error'; }
   shut('mPay'); shut('mForma'); last = r;
   if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1';
   lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking();
-  toast('Z' + r.z + ' · tiquet nº ' + r.doc + ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : ''), 4000);
+  toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? ' · DEVOLUCIÓ: TORNAR ' + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);
   seguentDependenta();
   return '';
 }

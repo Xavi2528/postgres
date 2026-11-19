@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.91 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.92 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -241,7 +241,7 @@ function head(string $title, string $active = '', bool $wide = false, bool $sinM
 /** Totales de un Z calculados desde tickets y movimientos (regla del programa original:
  *  efectivo esperado = fondo + efectivo de tickets + entradas - salidas). */
 function resumen_z(int $z): array {
-    $s = q1('SELECT COUNT(*) n, COALESCE(SUM(tpv_tot),0) t, COALESCE(SUM(CASE WHEN tpv_efe < tpv_tot THEN (CASE WHEN tpv_efe > 0 THEN tpv_efe ELSE 0 END) ELSE tpv_tot END),0) efe FROM t21cab WHERE tpv_z = ?', [$z]);
+    $s = q1('SELECT COUNT(*) n, COALESCE(SUM(tpv_tot),0) t, COALESCE(SUM(CASE WHEN tpv_tot < 0 AND tpv_cob IS NOT NULL THEN 0 WHEN tpv_efe < tpv_tot THEN (CASE WHEN tpv_efe > 0 THEN tpv_efe ELSE 0 END) ELSE tpv_tot END),0) efe FROM t21cab WHERE tpv_z = ?', [$z]);
     $cre = q1('SELECT COALESCE(SUM(tpv_tot - GREATEST(COALESCE(tpv_efe,0),0)),0) t FROM t21cab WHERE tpv_z = ? AND tpv_cob = 1', [$z]);   // solo lo fiado (si pagó parte en efectivo, eso no)
     $m = q("SELECT g_tip, COALESCE(SUM(g_imp),0) t FROM t42mov WHERE g_numz = ? AND (g_pag IS NULL OR g_pag <> 'T') GROUP BY g_tip", [$z]);   // 'T' = resto de un ticket cobrado con tarjeta u otra forma: no es efectivo
     $ent = 0.0; $sal = 0.0; foreach ($m as $x) { if ((int)$x['g_tip'] === 0) $ent = (float)$x['t']; elseif ((int)$x['g_tip'] === 1) $sal = (float)$x['t']; }

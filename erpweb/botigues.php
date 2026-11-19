@@ -17,7 +17,8 @@ function botigues(): array {
     return $o;
 }
 // Efectiu que ha entrat a caixa per un tiquet (com el tpvweb: si ha pagat una part amb una altra forma, només l'efectiu)
-const EFE_TIC = 'CASE WHEN COALESCE(h.tpv_efe,0) < COALESCE(h.tpv_tot,0) THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE COALESCE(h.tpv_tot,0) END';
+// (tiquet en negatiu amb forma = devolució: els diners surten pel moviment de sortida, el tiquet no toca l'efectiu; tpvweb 1.92)
+const EFE_TIC = 'CASE WHEN COALESCE(h.tpv_tot,0) < 0 AND h.tpv_cob IS NOT NULL THEN 0 WHEN COALESCE(h.tpv_efe,0) < COALESCE(h.tpv_tot,0) THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE COALESCE(h.tpv_tot,0) END';
 // Moviments que són el cobrament d'un tiquet amb targeta o una altra forma: no són efectiu de caixa
 const MOV_NO_EFE = "(COALESCE(m.g_pag,'') = 'T' OR (m.g_doc IS NOT NULL AND EXISTS (SELECT 1 FROM t41tip p WHERE p.tienda = m.tienda AND p.g_cod = m.g_cod AND p.g_cobt = 1)))";
 

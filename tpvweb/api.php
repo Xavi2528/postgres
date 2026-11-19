@@ -296,6 +296,20 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$enc || trim((string)$enc['tpv_tic']) !== '') json_out(['error' => 'Este encargo ya se recogió o se anuló.'], 409);
         $efeEnc = round((float)$enc['tpv_efe'], 2);
     }
+    // DEVOLUCIÓ (tiquet en negatiu, decidit 19/11/2026): el tiquet NO toca l'efectiu (tpv_efe 0, tpv_cob = el tipus de sortida)
+    // i els diners que es tornen surten amb un MOVIMENT de sortida (t42mov g_tip 1, g_doc = nº tiquet). Només si a la caixa hi ha prou efectiu.
+    $dev = null;
+    if ($tot < 0) {
+        if (!empty($in['enc'])) json_out(['error' => 'Un encargo no puede quedar en negativo.'], 400);
+        if (!empty($in['cobro'])) json_out(['error' => 'Un ticket en negativo se devuelve con un movimiento de salida.'], 400);
+        $dv = is_array($in['devol'] ?? null) ? $in['devol'] : [];
+        $dev = q1('SELECT g_cod, g_des FROM t41tip WHERE g_cod = ? AND g_sal = 1 AND g_tip = 1', [(int)($dv['tipo'] ?? 0)]);
+        if (!$dev) json_out(['error' => 'Ticket en negativo: elige el movimiento de SALIDA con que se devuelve el dinero.'], 400);
+        $dev['txt'] = mb_substr(trim((string)($dv['texto'] ?? '')), 0, 20);
+        $zr0 = z_abierto(); $r0 = resumen_z((int)($zr0['num_z'] ?? 0));
+        $caja0 = round((float)($zr0['tic_zant'] ?? 0) + $r0['efe'] + $r0['ent'] - $r0['sal'], 2);
+        if ($caja0 + $tot < -0.004) json_out(['error' => 'NO HAY SUFICIENTE EFECTIVO EN CAJA para devolver ' . number_format(-$tot, 2, ',', '.') . ' € (en caja: ' . number_format($caja0, 2, ',', '.') . ' €).'], 400);
+    }
     $deb = round(max(0.0, $tot - $efeEnc), 2);          // lo que queda por pagar
     // Como TpvGen del tpvwin: con una forma de cobro, lo que se da en efectivo va a caja y EL RESTO a esa forma
     // (CRÈDIT = deuda del cliente en T44CRE; las otras = movimiento en T42 con el ticket y el cliente: así se ve dónde está el dinero).
@@ -312,6 +326,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $resto = $sinImp ? 0.0 : round($deb - $efe, 2);
         if ($esFiado && $resto <= 0) json_out(['error' => 'No se puede fiar un ticket sin importe positivo.'], 400);
         $camb = round($efe - $deb, 2);
+    } elseif ($dev) {
+        $efe = 0.0; $camb = 0.0;
     } else {
         $efe = round((float)($in['efectivo'] ?? 0), 2); if ($efe < $deb) json_out(['error' => 'El efectivo entregado no cubre el total.'], 400);
         $camb = round($efe - $deb, 2);
@@ -331,7 +347,12 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
             ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $ahora, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : null, 'A', term_nom(), $tur]);
+               [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $ahora, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : ($dev ? (int)$dev['g_cod'] : null), 'A', term_nom(), $tur]);
+            if ($dev) {              // la devolució: moviment de SORTIDA d'efectiu lligat al tiquet
+                ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $fec, $ahora, (int)$dev['g_cod'], mb_substr((string)$dev['g_des'], 0, 20), mb_substr('DEV. TIQ. ' . $doc . ($dev['txt'] !== '' ? ' ' . $dev['txt'] : ''), 0, 30), round(-$tot, 2),
+                    $cli ? (int)$cli['cli_cod'] : null, $cli ? mb_substr((string)$cli['cli_nom'], 0, 30) : null, (int)$caj['g_cod'], $nom, 1]);
+            }
             $nTerm = (int)(term_actual()['ter_cod'] ?? 0) ?: null;   // número de terminal a cada línia (tpv_term, com el tpvwin)
             foreach ($lineas as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t21lin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_term, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -347,7 +368,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($enc) ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [(int)$enc['tpv_doc']]);
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
             $pdo->commit();
-            json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb]);
+            json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev ? round(-$tot, 2) : 0]);
         } catch (PDOException $e) {
             $pdo->rollBack();
             if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar: ' . err_msg($e)], 500);
