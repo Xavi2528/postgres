@@ -119,12 +119,14 @@
   // ---- Copiar albarà: tria un albarà anterior del mateix client i n'afegeix les línies (al final) ----
   function triaAlbara(files) {
     return new Promise(function (resol) {
-      var d = document.createElement('dialog'); d.className = 'dcerca';
-      d.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><div class="dcos"><ul class="resultats" role="listbox"></ul></div>';
+      var d = document.createElement('dialog'); d.className = 'dcerca ample';
+      d.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><div class="dcos"><ul class="resultats cols" role="listbox"></ul></div>';
       d.querySelector('b').textContent = form.dataset.msgCopiaTitol || '';
       var ul = d.querySelector('ul'), sel = 0, triat = null;
       files.forEach(function (f, i) {
-        var li = document.createElement('li'), a = document.createElement('a'); a.href = '#'; a.dataset.i = i; a.textContent = f.r;
+        var li = document.createElement('li'), a = document.createElement('a'); a.href = '#'; a.dataset.i = i;
+        var c1 = document.createElement('span'); c1.className = 'rc'; a.appendChild(c1);
+        var c2 = document.createElement('span'); c2.textContent = f.r; a.appendChild(c2);
         var s = document.createElement('small'); s.textContent = f.n || ''; a.appendChild(s); li.appendChild(a); ul.appendChild(li);
       });
       var ll = ul.querySelectorAll('a'); ll[0].classList.add('sel');

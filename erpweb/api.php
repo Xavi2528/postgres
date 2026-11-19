@@ -4,6 +4,11 @@ require __DIR__ . '/inc/app.php';
 require_login(true);
 $q = trim((string)($_GET['q'] ?? '')); $f = (string)($_GET['f'] ?? '');
 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+// Informació de la caixa d'un article (àlies de la taula articles): "Caixa 12 u. 5 kg" (art_uc Uni.Caixa, art_pc Pes Caixa)
+function art_caixa_sql(string $a = ''): string {
+    $uc = $a . 'art_uc'; $pc = $a . 'art_pc'; $cx = str_replace("'", '', t('Caixa'));
+    return "NULLIF(CONCAT_WS(' ', IF(COALESCE($uc, 0) > 0 OR COALESCE($pc, 0) > 0, '$cx', NULL), IF(COALESCE($uc, 0) > 0, CONCAT(0 + $uc, ' u.'), NULL), IF(COALESCE($pc, 0) > 0, CONCAT(0 + $pc, ' kg'), NULL)), '')";
+}
 try {
     switch ($f) {
         case 'clients':
@@ -87,14 +92,15 @@ try {
                     FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [any_actual(), $k]);
             json_out(['ok' => 1, 'dto' => (float)$c['alb_dto'], 'linies' => $r]);
         case 'artprov':         // lupa d'articles DEL PROVEÏDOR (artprov): codi, descripció del proveïdor o de l'article, preu
-            $r = q("SELECT a.art_cod c, COALESCE(NULLIF(p.art_des, ''), a.art_des) r, CONCAT(FORMAT(COALESCE(p.art_en, a.art_pcom, 0), 3, 'de_DE'), ' €') n
+            $r = q("SELECT a.art_cod c, COALESCE(NULLIF(p.art_des, ''), a.art_des) r,
+                           CONCAT_WS(' · ', IF(COALESCE(p.art_cenv, 0) > 0, CONCAT('" . t('Env.') . " ', 0 + p.art_cenv), NULL), " . art_caixa_sql('a.') . ", CONCAT(FORMAT(COALESCE(p.art_en, a.art_pcom, 0), 3, 'de_DE'), ' €')) n
                     FROM artprov p JOIN articles a ON a.art_cod = p.art_cod
                     WHERE p.art_prov = ? AND (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR p.art_des LIKE ? OR a.art_bar LIKE ?)
                     GROUP BY a.art_cod ORDER BY r LIMIT 200", [(int)($_GET['prov'] ?? 0), $q, $q, $like, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'artcompra':       // lupa de TOTS els articles, amb els proveïdors que els serveixen (per comprar-ne d'altres proveïdors)
             $r = q("SELECT a.art_cod c, a.art_des r,
-                           (SELECT GROUP_CONCAT(DISTINCT v.g_des ORDER BY p.art_num SEPARATOR ', ') FROM artprov p JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = a.art_cod) n
+                           CONCAT_WS(' · ', " . art_caixa_sql('a.') . ", (SELECT GROUP_CONCAT(DISTINCT v.g_des ORDER BY p.art_num SEPARATOR ', ') FROM artprov p JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = a.art_cod)) n
                     FROM articles a WHERE ? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR a.art_bar LIKE ?
                     ORDER BY a.art_des LIMIT 100", [$q, $q, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
@@ -157,7 +163,8 @@ try {
                    array_merge([any_actual()], $p));
             json_out(['ok' => 1, 'files' => $r]);
         case 'articles':
-            $r = q("SELECT art_cod c, art_des r, art_bar b FROM articles
+            // a la línia: la caixa (unitats i pes) i el codi de barres
+            $r = q("SELECT art_cod c, art_des r, CONCAT_WS(' · ', " . art_caixa_sql() . ", NULLIF(art_bar, '')) n FROM articles
                     WHERE ? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? OR art_bar LIKE ?
                     ORDER BY art_des LIMIT 60", [$q, $q, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);

@@ -108,9 +108,11 @@
       files.forEach(function (f) {
         var li = document.createElement('li'), a = document.createElement('a');
         a.href = cerca.dataset.url + encodeURIComponent(f.c);
-        a.textContent = f.c + ' · ' + (f.r || f.n || '');
+        // una fila per resultat, en columnes: codi | nom | la resta
+        var c1 = document.createElement('span'); c1.className = 'rc'; c1.textContent = f.c;
+        var c2 = document.createElement('span'); c2.textContent = f.r || f.n || '';
         var s = document.createElement('small'); s.textContent = [f.n && f.n !== f.r ? f.n : '', f.p || '', f.t || '', f.b && String(f.b) !== String(f.c) ? f.b : ''].filter(Boolean).join(' · ');
-        if (s.textContent) a.appendChild(s);
+        s.title = s.textContent; a.appendChild(c1); a.appendChild(c2); a.appendChild(s);
         li.appendChild(a); res.appendChild(li);
       });
       if (!files.length) { var li = document.createElement('li'); li.className = 'mut'; li.textContent = 'Cap resultat.'; res.appendChild(li); }
