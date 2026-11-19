@@ -69,13 +69,18 @@ head('Caja', 'caja.php', true);
 <div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Código de <b id="funQui"></b>:</p><input id="funIn" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="none" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
 <!-- CLIENT: teclat numèric per al codi; la lupa obre el teclat sencer per buscar-lo pel nom -->
-<div class="modal" id="mCli"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2>
+<div class="modal kbm" id="mCli"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2>
   <form class="clibus" id="cliF" data-enter-envia><input id="cliQ" placeholder="Telèfon o codi del client" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="cliLupa" title="Buscar pel nom (teclat sencer)">🔍</button></form>
   <div class="climid"><div id="cliRes" class="clires"><p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p></div>
     <div class="clinum" id="cliNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
-  <div id="cliTec" style="display:none"><div data-teclado></div></div>
+  <div id="cliTec" class="tecw" style="display:none"><div data-teclado></div></div>
   <p><button class="sec" type="button" id="cliNo">Sin cliente</button></p></div></div>
-<div class="modal" id="mBus"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Buscar artículo</h2><input id="busQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="busRes"></div></div></div>
+<!-- BUSCAR ARTICLE (com el de clients): teclat numèric per al codi; la lupa obre el teclat sencer. Cada resultat diu on és el seu botó. -->
+<div class="modal kbm" id="mBus"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Buscar article</h2>
+  <form class="clibus" id="busF" data-enter-envia><input id="busQ" placeholder="Codi de l'article" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="busLupa" title="Buscar pel nom (teclat sencer)">🔍</button></form>
+  <div class="climid"><div id="busRes" class="clires"></div>
+    <div class="clinum" id="busNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
+  <div class="tecw" style="display:none"><div data-teclado></div></div></div></div>
 <div class="modal" id="mNum"><div class="box"><h2 id="numTit"></h2><input id="numIn" inputmode="decimal" style="width:100%;font-size:26px"><p id="numErr" class="err"></p><p><button type="button" id="numOk">Aceptar</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <!-- COBRAMENT com el tpvwin: TOTAL TICKET, teclat, EFECTIU / TOTAL ENTREGAT / CANVI A TORNAR, CAIXA · CAIXA/IMPRIMIR · CANCEL.LAR -->
 <div class="modal" id="mPay"><div class="box cobbox">
@@ -112,22 +117,23 @@ head('Caja', 'caja.php', true);
 /* Cobrament (com el tpvwin) */
 #mPay{z-index:20}#mForma{z-index:21}
 #mCaj .box{width:min(980px,96vw)}
-#mCli .clibox{width:min(900px,98vw)}
-#mCli .clibus{display:flex;gap:8px}#mCli .clibus input{flex:1;font-size:26px;padding:6px 10px}
-#mCli .clibus button{font-size:30px;padding:2px 18px;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
-#mCli .clibus button.on{background:linear-gradient(#e3f0ff,#b9d4f5);border-color:#0a6fd6}
-#mCli .climid{display:flex;gap:12px;margin-top:8px;align-items:flex-start}
-#mCli .clires{flex:1;max-height:46vh;overflow:auto;min-height:120px}#mCli .clires .mrow{font-size:19px;padding:12px}
-#mCli .clinum{display:grid;grid-template-columns:repeat(3,76px);gap:5px;user-select:none;-webkit-user-select:none}
-#mCli .clinum button{min-height:66px;font:800 32px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:3px;cursor:pointer;padding:0}
-#mCli .clinum .okk{font-size:16px;color:#fff;background:var(--ok,#2a2)}
-#mCli.tec .clinum{display:none}#mCli.tec .clires{max-height:24vh;min-height:60px}
+#mBus .cami{color:#1d2fd0;font-weight:700;font-size:15px}   /* on és el botó: PANADERIA / BARRES / BARRA 200 */
+.kbm .clibox{width:min(900px,98vw)}
+.kbm .clibus{display:flex;gap:8px}.kbm .clibus input{flex:1;font-size:26px;padding:6px 10px}
+.kbm .clibus button{font-size:30px;padding:2px 18px;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
+.kbm .clibus button.on{background:linear-gradient(#e3f0ff,#b9d4f5);border-color:#0a6fd6}
+.kbm .climid{display:flex;gap:12px;margin-top:8px;align-items:flex-start}
+.kbm .clires{flex:1;max-height:46vh;overflow:auto;min-height:120px}.kbm .clires .mrow{font-size:19px;padding:12px}
+.kbm .clinum{display:grid;grid-template-columns:repeat(3,76px);gap:5px;user-select:none;-webkit-user-select:none}
+.kbm .clinum button{min-height:66px;font:800 32px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:3px;cursor:pointer;padding:0}
+.kbm .clinum .okk{font-size:16px;color:#fff;background:var(--ok,#2a2)}
+.kbm.tec .clinum{display:none}.kbm.tec .clires{max-height:24vh;min-height:60px}
 /* lupa: el teclat sencer, tot l'ample de la pantalla i tecles proporcionades */
-#mCli.tec .clibox{width:99vw;max-width:none;max-height:98vh;padding:10px}
-#mCli .tq{display:flex;flex-direction:column;gap:4px;height:clamp(240px,46vh,460px);margin-top:8px;user-select:none;-webkit-user-select:none}
-#mCli .tq-f{display:flex;flex:1;gap:4px}
-#mCli .tq button{flex-basis:0;min-width:0;padding:0;font:700 clamp(18px,3.6vh,34px) system-ui,sans-serif;color:#111;background:linear-gradient(#fff,#e8e8e8);border:1px solid #aaa;border-radius:5px;cursor:pointer}
-#mCli .tq button.vac{visibility:hidden}#mCli .tq button.on,#mCli .tq button:active{background:#ffe08a}
+.kbm.tec .clibox{width:99vw;max-width:none;max-height:98vh;padding:10px}
+.kbm .tq{display:flex;flex-direction:column;gap:4px;height:clamp(240px,46vh,460px);margin-top:8px;user-select:none;-webkit-user-select:none}
+.kbm .tq-f{display:flex;flex:1;gap:4px}
+.kbm .tq button{flex-basis:0;min-width:0;padding:0;font:700 clamp(18px,3.6vh,34px) system-ui,sans-serif;color:#111;background:linear-gradient(#fff,#e8e8e8);border:1px solid #aaa;border-radius:5px;cursor:pointer}
+.kbm .tq button.vac{visibility:hidden}.kbm .tq button.on,.kbm .tq button:active{background:#ffe08a}
 @media (max-width:640px){#mCli .climid{flex-direction:column-reverse}#mCli .clinum{align-self:center}}
 #mCaj .cajicons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
 #mCaj .cajicons button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:130px;padding:10px 6px;font:700 18px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
@@ -1057,11 +1063,46 @@ function cliTria(c) {
   setCli(c); shut('mCli');
   if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
 }
-$('btnBuscar').onclick = () => { open('mBus'); $('busQ').value = ''; $('busRes').innerHTML = ''; setTimeout(() => $('busQ').focus(), 50); };
-$('busQ').oninput = () => {
-  const s = $('busQ').value.trim().toLowerCase(); if (s.length < 2 && !/^\d+$/.test(s)) { $('busRes').innerHTML = ''; return; }
-  const out = []; for (const [c, A] of Object.entries(D.arts)) { if (A[0].toLowerCase().includes(s) || c === s) { out.push([c, A]); if (out.length >= 30) break; } }
-  $('busRes').innerHTML = out.map(([c, A]) => `<button type="button" class="mrow" data-a="${c}">${esc(A[0])} <small>#${c}${precioArt(+c, tarifa) ? ' · ' + es(precioArt(+c, tarifa)) + ' €' : ''}</small></button>`).join('') || '<p class="mut">Sin resultados</p>';
+// ---------- BUSCAR ARTICLE: com el de clients, i cada resultat diu on és el seu botó (PANADERIA / BARRES / BARRA 200) ----------
+const BUS_AJ = '<p class="mut">Escriu el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
+const txtBoto = r => [r[6], r[7], r[8]].filter(Boolean).join(' ').trim();
+// Camí d'un botó: el grup (pantalla C) i, si és d'una subpantalla (A), el botó que hi porta
+function camiBoto(r, vist = new Set()) {
+  const [tip, cai, n] = r, pag = +n > 1 ? ' (pàg. ' + n + ')' : '';
+  if (tip === 'C') { const g = D.grupos.find(x => String(x.c) === String(cai)); return [(g ? g.d : 'Grup ' + cai) + pag]; }
+  const k = tip + '|' + cai; if (vist.has(k)) return ['?']; vist.add(k);
+  const pare = D.conf.find(x => x[5] && String(x[5]) === String(cai));   // el botó que obre aquesta subpantalla
+  return pare ? [...camiBoto(pare, vist), (txtBoto(pare) || 'Subpantalla ' + cai) + pag] : ['Subpantalla ' + cai + pag];
+}
+function onEsArt(art) {   // tots els botons de la pantalla que posen aquest article
+  return D.conf.filter(r => r[4] && +r[4] === +art).map(r => [...camiBoto(r), txtBoto(r) || D.arts[art][0]].join(' / '));
+}
+function busBusca() {
+  const s = $('busQ').value.trim().toLowerCase(); if (!s) { $('busRes').innerHTML = BUS_AJ; return; }
+  if (s.length < 2 && !/^\d+$/.test(s)) { $('busRes').innerHTML = ''; return; }
+  const out = D.arts[s] ? [[s, D.arts[s]]] : [];                     // el codi exacte, el primer
+  for (const [c, A] of Object.entries(D.arts)) { if (c !== s && (A[0].toLowerCase().includes(s) || (/^\d+$/.test(s) && c.startsWith(s)))) { out.push([c, A]); if (out.length >= 30) break; } }
+  $('busRes').innerHTML = out.map(([c, A]) => {
+    const p = precioArt(+c, tarifa), on = onEsArt(c);
+    return `<button type="button" class="mrow" data-a="${c}">${esc(A[0])} <small>#${c}${p ? ' · ' + es(p) + ' €' : ''}</small>`
+      + `<br><small class="cami">${on.length ? on.map(esc).join('<br>') : 'Sense botó a la pantalla'}</small></button>`;
+  }).join('') || '<p class="mut">Sense resultats</p>';
+}
+function busModo(tec) {
+  $('mBus').classList.toggle('tec', tec); $('mBus').querySelector('.tecw').style.display = tec ? '' : 'none'; $('busLupa').classList.toggle('on', tec);
+  $('busQ').placeholder = tec ? "Nom o codi de l'article" : "Codi de l'article"; $('busQ').focus();
+}
+$('btnBuscar').onclick = () => { $('busQ').value = ''; $('busRes').innerHTML = BUS_AJ; open('mBus'); setTimeout(() => busModo(false), 50); };
+$('busQ').oninput = busBusca;
+$('busLupa').onclick = () => busModo(!$('mBus').classList.contains('tec'));
+$('busNum').onclick = e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('busQ');
+  if (k === 'ok') { $('busF').requestSubmit(); return; }
+  i.value = k === 'bs' ? i.value.slice(0, -1) : i.value + k; busBusca();
+};
+$('busF').onsubmit = e => {   // ENTER: l'article amb aquest codi exacte (o l'únic que surt)
+  e.preventDefault(); busBusca(); const l = $('busRes').querySelectorAll('[data-a]'), s = $('busQ').value.trim();
+  const b = [...l].find(x => x.dataset.a === s) || (l.length === 1 ? l[0] : null); if (b) b.click();
 };
 $('busRes').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; shut('mBus'); tocaArt(+b.dataset.a, 0); };
 
