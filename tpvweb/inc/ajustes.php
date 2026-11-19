@@ -118,7 +118,7 @@ function ajustes(): array {
 
 /** Graba las opciones: las de T52ACC en la tabla (si existe y tiene el campo) y todas en data/gestio.php. */
 function ajustes_guardar(array $nuevo): void {
-    if (empresa_oficina() !== null) unset($nuevo['stock']);   // botiga directa: Control stock el mana l'Oficina (no es toca des d'aquí)
+    unset($nuevo['stock']);   // Control stock el porta l'Empresa (Oficina; o T52ACC.EM_ST que arriba de FACWIN): la botiga no el toca mai
     $val = array_replace(ajustes(), array_intersect_key($nuevo, AJUSTES));
     $acc = ajustes_acc();
     if ($acc !== null) {
