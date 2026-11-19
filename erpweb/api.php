@@ -65,6 +65,39 @@ try {
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(v.g_des, a.alb_cli)) r, CONCAT(COALESCE(a.alb_veh, ''), ' · ', FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' €') n
                     FROM `$tc` a LEFT JOIN proveed v ON v.g_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60", array_merge([any_actual()], $p));
             json_out(['ok' => 1, 'files' => $r]);
+        case 'comandes_pend':   // albarà de compra: comandes del proveïdor encara no passades a albarà (alb_fact buit), com FACWIN (AlbCop)
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), IF(COALESCE(a.alb_ref, '') <> '', CONCAT(' · ', a.alb_ref), '')) r,
+                           CONCAT(FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM albmlp l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n
+                    FROM albmped a WHERE a.`any` = ? AND a.alb_cli = ? AND COALESCE(a.alb_fact, '') = '' ORDER BY a.alb_fec, a.alb_serie, a.alb_num LIMIT 100",
+                   [any_actual(), (int)($_GET['prov'] ?? 0)]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'compres_prov':    // documents anteriors del mateix proveïdor (t = alb / com), per copiar-ne les línies
+            [$tc, $tl] = ['alb' => ['albmc', 'albml'], 'com' => ['albmped', 'albmlp']][$_GET['t'] ?? 'com'] ?? ['albmped', 'albmlp'];
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), IF(COALESCE(a.alb_ref, '') <> '', CONCAT(' · ', a.alb_ref), '')) r,
+                           CONCAT(FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM `$tl` l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n
+                    FROM `$tc` a WHERE a.`any` = ? AND a.alb_cli = ? AND a.alb_clave <> ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 40",
+                   [any_actual(), (int)($_GET['prov'] ?? 0), (string)($_GET['no'] ?? '')]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'compra_linies':   // línies d'un document de compra (t = alb / com) per copiar-les o passar-les a l'albarà, amb el dte general
+            [$tc, $tl] = ['alb' => ['albmc', 'albml'], 'com' => ['albmped', 'albmlp']][$_GET['t'] ?? 'com'] ?? ['albmped', 'albmlp'];
+            $k = (string)($_GET['k'] ?? '');
+            $c = q1("SELECT alb_dto FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [any_actual(), $k]);
+            if (!$c) json_out(['error' => t('Aquest document no existeix.')]);
+            $r = q("SELECT lin_art art, lin_des des, lin_uni uni, lin_env env, lin_can can, lin_pre pre, lin_dto dto, lin_pv pv, lin_iva iva, lin_alm alm, lin_ten ten
+                    FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [any_actual(), $k]);
+            json_out(['ok' => 1, 'dto' => (float)$c['alb_dto'], 'linies' => $r]);
+        case 'artprov':         // lupa d'articles DEL PROVEÏDOR (artprov): codi, descripció del proveïdor o de l'article, preu
+            $r = q("SELECT a.art_cod c, COALESCE(NULLIF(p.art_des, ''), a.art_des) r, CONCAT(FORMAT(COALESCE(p.art_en, a.art_pcom, 0), 3, 'de_DE'), ' €') n
+                    FROM artprov p JOIN articles a ON a.art_cod = p.art_cod
+                    WHERE p.art_prov = ? AND (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR p.art_des LIKE ? OR a.art_bar LIKE ?)
+                    GROUP BY a.art_cod ORDER BY r LIMIT 200", [(int)($_GET['prov'] ?? 0), $q, $q, $like, $like, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'artcompra':       // lupa de TOTS els articles, amb els proveïdors que els serveixen (per comprar-ne d'altres proveïdors)
+            $r = q("SELECT a.art_cod c, a.art_des r,
+                           (SELECT GROUP_CONCAT(DISTINCT v.g_des ORDER BY p.art_num SEPARATOR ', ') FROM artprov p JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = a.art_cod) n
+                    FROM articles a WHERE ? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR a.art_bar LIKE ?
+                    ORDER BY a.art_des LIMIT 100", [$q, $q, $like, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
         case 'formules':   // cerca de fórmules: codi o nom
             $r = q("SELECT TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM CAST(f.for_cod AS CHAR))) c, f.for_des r, g.g_des n FROM forcab f LEFT JOIN gform g ON g.g_cod = f.for_ob
                     WHERE ? = '' OR CAST(FLOOR(f.for_cod) AS CHAR) = ? OR f.for_des LIKE ? ORDER BY f.for_cod LIMIT 200", [$q, $q, $like]);

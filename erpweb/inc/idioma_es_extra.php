@@ -258,4 +258,12 @@ return [
     'L\'albarà %s no existeix. El vols donar d\'alta?' => 'El albarán %s no existe. ¿Lo quieres dar de alta?',
     'És correcte? Es desarà l\'albarà i es passarà al següent.' => '¿Es correcto? Se grabará el albarán y se pasará al siguiente.',
     'No hi ha cap línia.' => 'No hay ninguna línea.', 'Desar' => 'Grabar', 'Cercar' => 'Buscar', 'Cap resultat.' => 'Ningún resultado.',
+    // Compres: lupes d'articles, copiar document, passar comandes a l'albarà (0.46)
+    'Articles del proveïdor' => 'Artículos del proveedor', 'Articles que serveix aquest proveïdor' => 'Artículos que sirve este proveedor',
+    'Tots els articles' => 'Todos los artículos', 'Tots els articles, amb els proveïdors que els serveixen' => 'Todos los artículos, con los proveedores que los sirven',
+    'Copiar comanda' => 'Copiar pedido', 'Copiar les línies d\'una comanda anterior d\'aquest proveïdor' => 'Copiar las líneas de un pedido anterior de este proveedor',
+    'Copiar les línies d\'un albarà anterior d\'aquest proveïdor' => 'Copiar las líneas de un albarán anterior de este proveedor',
+    'Passar comandes' => 'Pasar pedidos', 'Passar les comandes pendents d\'aquest proveïdor a l\'albarà' => 'Pasar los pedidos pendientes de este proveedor al albarán',
+    'Comandes pendents' => 'Pedidos pendientes', 'Passar a l\'albarà' => 'Pasar al albarán', 'Primer posa el proveïdor.' => 'Primero pon el proveedor.',
+    'Aquest proveïdor no té comandes pendents.' => 'Este proveedor no tiene pedidos pendientes.', 'Aquest proveïdor no té documents anteriors.' => 'Este proveedor no tiene documentos anteriores.',
 ];

@@ -32,6 +32,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
     try { db()->beginTransaction(); $c = q1("SELECT alb_cont FROM `$tc` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
         if (!$c) throw new RuntimeException('Aquest document no existeix.'); if (strtoupper((string)$c['alb_cont']) === 'S') throw new RuntimeException('Ja està comptabilitzat: no es pot esborrar.');
         if ($t === 'fac') venc_esborrar($any, $k, true);
+        if ($t === 'alb') ex("UPDATE albmped SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?", [$any, $k]);   // les comandes passades a aquest albarà tornen a quedar pendents
         ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]); ex("DELETE FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); db()->commit();
         header("Location: $url&esborrat=" . rawurlencode($k)); exit; }
     catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -74,6 +75,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         foreach ($ls as $l) ex("INSERT INTO `$tl` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv)
                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$any, $k, $l['num'], $cab['alb_serie'], $cab['alb_num'], $l['art'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'], $l['ten'], $l['pv']]);
         if ($t === 'fac') venc_crear($any, q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]), true);   // venciments (Gestió Pagament) i entregues a compte
+        if ($t === 'alb')   // comandes passades a l'albarà: queden marcades amb l'albarà (alb_fact), com FACWIN, i ja no surten com a pendents
+            foreach (array_filter(explode(',', preg_replace('/[^A-Za-z0-9,]/', '', (string)($_POST['comandes'] ?? '')))) as $kc)
+                ex("UPDATE albmped SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND alb_cli = ? AND COALESCE(alb_fact, '') = ''", [$k, $any, $kc, $prov]);
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
         header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom)); exit;
@@ -104,8 +108,12 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
 <?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="<?= h($url) ?>&amp;k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
 <form method="post" id="fitxa" class="fitxa compra albara" action="<?= h($url) ?><?= $nou ? '' : '&amp;k=' . h(rawurlencode($k)) ?>" data-t="<?= $t ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-url="<?= h($url) ?>"
   data-msg-alta="<?= h(t('El document %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà el document i es passarà al següent.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
-  data-msg-esb="<?= h(t('Segur que vols esborrar el document') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '?') ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
+  data-msg-esb="<?= h(t('Segur que vols esborrar el document') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '?') ?>"
+  data-msg-com-prov="<?= h(t('Primer posa el proveïdor.')) ?>" data-msg-com-cap="<?= h(t('Aquest proveïdor no té comandes pendents.')) ?>"
+  data-msg-com-titol="<?= h(t('Comandes pendents')) ?>" data-msg-com-ok="<?= h(t('Passar a l\'albarà')) ?>" data-k="<?= h($nou ? '' : $k) ?>"
+  data-msg-cop-titol="<?= h(t($t === 'com' ? 'Copiar comanda' : 'Copiar albarà')) ?>" data-msg-cop-cap="<?= h(t('Aquest proveïdor no té documents anteriors.')) ?>"
+  data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
 <div class="albcap"><div class="col">
   <div class="fila">
     <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => 'A'], f_opciones('gserie', 'g_cod', 'g_cod')) : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
@@ -120,8 +128,14 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
     <label class="k"><input type="checkbox" name="alb_re" id="alb_re" value="1"<?= !empty($cab['alb_re']) ? ' checked' : '' ?>> <?= h(t('R.Equiv.')) ?></label>
     <?php if ($t === 'fac'): ?><label class="k"><input type="checkbox" name="alb_pag" value="1"<?= !empty($cab['alb_pag']) ? ' checked' : '' ?>> <?= h(t('Al Comptat')) ?></label><?php endif; ?>
     <label class="c"><span><?= h(t('Botiga')) ?></span><input name="alb_mon" value="<?= h((string)$cab['alb_mon']) ?>" class="n" style="width:6ch"></label>
-    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"></label>
+    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" id="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"></label>
   </div>
+  <?php if (!$bloc && $t !== 'fac'): ?><div class="fila botsprov">
+    <button type="button" id="bartp" class="bcopia" title="<?= h(t('Articles que serveix aquest proveïdor')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del proveïdor')) ?> (F3)</button>
+    <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles, amb els proveïdors que els serveixen')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button>
+    <button type="button" id="bcopc" class="bcopia" title="<?= h(t($t === 'com' ? 'Copiar les línies d\'una comanda anterior d\'aquest proveïdor' : 'Copiar les línies d\'un albarà anterior d\'aquest proveïdor')) ?>"><?= icona_f('albara', 16) ?> <?= h(t($t === 'com' ? 'Copiar comanda' : 'Copiar albarà')) ?></button>
+    <?php if ($t === 'alb'): ?><button type="button" id="bcom" class="bcopia" title="<?= h(t('Passar les comandes pendents d\'aquest proveïdor a l\'albarà')) ?>"><?= icona_f('compra', 16) ?> <?= h(t('Passar comandes')) ?></button><?php endif; ?>
+  </div><?php endif; ?>
   <div class="fila"><label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:40ch"></label></div>
  </div>
  <div class="clidades" id="clidades"><?php $c = $prov ?? [];
@@ -133,7 +147,7 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
 $fila = function (int $i, array $l) use ($bloc, $fv): string {
     $ro = $bloc ? ' readonly' : ''; $p = 'l[' . $i . ']';
     $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input name="' . $p . '[' . $c . ']" class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . $extra . '></td>';
-    return '<tr>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="articles"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 30, ' maxlength="35"')
+    return '<tr>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 30, ' maxlength="35"')
          . $in('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $in('env', 'n env', $fv($l['lin_env'] ?? '', 2), 6) . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8)
          . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 3), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5) . $in('pv', 'n pv', $fv($l['lin_pv'] ?? '', 2), 6)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . $in('alm', 'n', (string)($l['lin_alm'] ?? ''), 3, ' tabindex="-1"') . $in('ten', 'n', (string)($l['lin_ten'] ?? ''), 4, ' tabindex="-1"') . '</tr>';

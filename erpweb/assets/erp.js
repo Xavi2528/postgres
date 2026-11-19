@@ -223,8 +223,10 @@
   // ---- F2 dins d'un camp amb data-cerca (client, article...): obre la cerca d'AQUELL camp i, en triar, hi posa el codi (com FACWIN).
   //      F2 fora d'aquests camps: la cerca de la pantalla (lupa).
   var dcamp = null, campDesti = null;
-  function cercaCamp(input) {
-    var tipus = input.dataset.cerca;
+  // opc (opcional): { tipus, titol, extra } — una altra cerca per al mateix camp (p. ex. articles del proveïdor); extra = paràmetres '&prov=..'
+  function cercaCamp(input, opc) {
+    opc = opc || {};
+    var tipus = opc.tipus || input.dataset.cerca;
     if (!dcamp) {
       dcamp = document.createElement('dialog'); dcamp.className = 'dcerca'; dcamp.id = 'dcamp';
       dcamp.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div>'
@@ -251,8 +253,8 @@
         if (!files.length) { var li = document.createElement('li'); li.className = 'mut'; li.textContent = '—'; ul.appendChild(li); }
       }
       function cercar() {
-        var q = inp.value.trim(), k = dcamp.dataset.tipus + '|' + q; if (k === ultim) return; ultim = k;
-        fetch('api.php?f=' + encodeURIComponent(dcamp.dataset.tipus) + '&q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        var q = inp.value.trim(), k = dcamp.dataset.tipus + '|' + (dcamp.dataset.extra || '') + '|' + q; if (k === ultim) return; ultim = k;
+        fetch('api.php?f=' + encodeURIComponent(dcamp.dataset.tipus) + (dcamp.dataset.extra || '') + '&q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
           .then(function (r) { return r.json(); }).then(function (d) { if (q === inp.value.trim()) pintar(d.files || []); }).catch(function () {});
       }
       inp.addEventListener('input', function () { clearTimeout(temp); temp = setTimeout(cercar, 180); });
@@ -269,11 +271,12 @@
       dcamp._cercar = function () { ultim = null; cercar(); };
     }
     campDesti = input;
-    dcamp.dataset.tipus = tipus;
-    dcamp.querySelector('b').textContent = input.dataset.cercaTitol || (document.documentElement.lang === 'es' ? 'Buscar' : 'Cercar');
+    dcamp.dataset.tipus = tipus; dcamp.dataset.extra = opc.extra || '';
+    dcamp.querySelector('b').textContent = opc.titol || input.dataset.cercaTitol || (document.documentElement.lang === 'es' ? 'Buscar' : 'Cercar');
     var i = dcamp.querySelector('input'); i.value = '';
     dcamp.showModal(); i.focus(); dcamp._cercar();
   }
+  window.erpCercaCamp = cercaCamp;
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'F2') return;
     var a = document.activeElement;

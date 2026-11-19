@@ -67,6 +67,92 @@
       ev.preventDefault(); pregunta(form.dataset.msgEsc).then(function (si) { if (si) { document.getElementById('seguent').value = '1'; form.submit(); } });
     }
   });
+  // ---- Lupes d'articles: F3 = articles del proveïdor (artprov), F2 = tots els articles (amb els seus proveïdors) ----
+  function filaDesti() { var tr = actual && tbody.contains(actual) && !q(actual, 'art').value.trim() ? actual : null;
+    if (!tr) { tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix(); } return tr; }
+  function senseProv() { if (prov.value.trim()) return false; pregunta(form.dataset.msgComProv, true).then(function () { prov.focus(); }); return true; }
+  function lupaProv() { if (senseProv() || !window.erpCercaCamp) return; window.erpCercaCamp(q(filaDesti(), 'art'), { tipus: 'artprov', titol: form.dataset.msgArtp, extra: '&prov=' + encodeURIComponent(prov.value.trim()) }); }
+  function lupaTots() { if (window.erpCercaCamp) window.erpCercaCamp(q(filaDesti(), 'art'), { tipus: 'artcompra', titol: form.dataset.msgArts }); }
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'F3' && !document.querySelector('dialog[open]') && plantilla.innerHTML.trim() && document.getElementById('bartp')) { ev.preventDefault(); lupaProv(); } });
+
+  // ---- Copiar un document anterior / passar comandes a l'albarà (com FACWIN: tria i se n'afegeixen les línies al final) ----
+  function triaDocs(files, titol, multi, boto) {
+    return new Promise(function (resol) {
+      var d = document.createElement('dialog'); d.className = 'dcerca';
+      d.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><div class="dcos"><ul class="resultats" role="listbox"></ul></div>';
+      d.querySelector('b').textContent = titol || '';
+      var ul = d.querySelector('ul'), sel = 0, triats = null;
+      files.forEach(function (f, i) {
+        var li = document.createElement('li'), a = document.createElement('a'); a.href = '#'; a.dataset.i = i;
+        if (multi) { var ck = document.createElement('input'); ck.type = 'checkbox'; ck.tabIndex = -1; ck.style.marginRight = '6px'; a.appendChild(ck); }
+        a.appendChild(document.createTextNode(f.r)); var s = document.createElement('small'); s.textContent = f.n || ''; a.appendChild(s); li.appendChild(a); ul.appendChild(li);
+      });
+      var ll = ul.querySelectorAll('a'), ok = null;
+      if (multi) { ok = document.createElement('button'); ok.type = 'button'; ok.className = 'bcopia'; ok.textContent = boto || 'OK'; ok.style.margin = '8px'; d.querySelector('.dcos').appendChild(ok);
+        ok.addEventListener('click', function () { triats = files.filter(function (f, i) { return ll[i].querySelector('input').checked; }); d.close(); }); }
+      ll[0].classList.add('sel');
+      function mou(n) { ll[sel].classList.remove('sel'); sel = (sel + n + ll.length) % ll.length; ll[sel].classList.add('sel'); ll[sel].focus(); }
+      function marca(i) { var c = ll[i].querySelector('input'); c.checked = !c.checked; }
+      d.addEventListener('keydown', function (ev) {
+        ev.stopPropagation();
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); mou(1); } else if (ev.key === 'ArrowUp') { ev.preventDefault(); mou(-1); }
+        else if (ev.key === ' ' && multi && ev.target !== ok) { ev.preventDefault(); marca(sel); }
+        else if (ev.key === 'Enter' && ev.target !== ok) { ev.preventDefault();
+          if (!multi) { triats = [files[sel]]; d.close(); return; }
+          var cap = !Array.prototype.some.call(ll, function (a) { return a.querySelector('input').checked; }); if (cap) marca(sel); ok.click(); }
+      });
+      ul.addEventListener('click', function (ev) { var a = ev.target.closest('a'); if (!a) return; ev.preventDefault();
+        if (multi) { sel = +a.dataset.i; if (ev.target.tagName !== 'INPUT') marca(sel); } else { triats = [files[+a.dataset.i]]; d.close(); } });
+      d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
+      d.addEventListener('close', function () { d.remove(); resol(triats && triats.length ? triats : null); });
+      document.body.appendChild(d); d.showModal(); ll[0].focus();
+    });
+  }
+  function posaLinies(ls) {
+    while (tbody.lastElementChild && buida(tbody.lastElementChild) && tbody.rows.length > 1) tbody.lastElementChild.remove();
+    var fixa = function (tr, c, v) { var i = tr.querySelector('input[name$="[' + c + ']"]'); if (i) i.value = v == null ? '' : v; };
+    var f = function (v, d) { return v == null || v === '' ? '' : num(v).toFixed(d); };
+    ls.forEach(function (l) {
+      var tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix();
+      fixa(tr, 'art', l.art); fixa(tr, 'des', l.des); fixa(tr, 'uni', l.uni == null ? '' : num(l.uni)); fixa(tr, 'env', f(l.env, 2)); fixa(tr, 'can', f(l.can, 3)); fixa(tr, 'pre', f(l.pre, 3));
+      fixa(tr, 'dto', num(l.dto) ? f(l.dto, 2) : ''); fixa(tr, 'pv', num(l.pv) ? f(l.pv, 2) : ''); fixa(tr, 'iva', l.iva == null ? '' : num(l.iva)); fixa(tr, 'alm', l.alm); fixa(tr, 'ten', l.ten);
+      recalcula(tr);
+    });
+    enfoca(afegeix());
+  }
+  // Porta les línies dels documents triats (en ordre); el dte general i la botiga de la comanda si l'albarà no en té
+  function portaDocs(t, docs) {
+    return docs.reduce(function (p, doc) {
+      return p.then(function () { return api('f=compra_linies&t=' + t + '&k=' + encodeURIComponent(doc.c)).then(function (d) {
+        if (d.error) return pregunta(d.error, true);
+        var dto = document.getElementById('alb_dto'); if (dto && !num(dto.value) && d.dto) dto.value = num(d.dto).toFixed(2);
+        var bo = form.querySelector('input[name="alb_mon"]'), l0 = (d.linies || [])[0]; if (bo && !bo.value.trim() && l0 && l0.ten) bo.value = l0.ten;
+        posaLinies(d.linies || []);
+      }); });
+    }, Promise.resolve());
+  }
+  if ((b = document.getElementById('bartp'))) b.addEventListener('click', lupaProv);
+  if ((b = document.getElementById('barts'))) b.addEventListener('click', lupaTots);
+  if ((b = document.getElementById('bcopc'))) b.addEventListener('click', function () {
+    if (senseProv()) return; var t = form.dataset.t;
+    api('f=compres_prov&t=' + t + '&prov=' + encodeURIComponent(prov.value.trim()) + '&no=' + encodeURIComponent(form.dataset.k || '')).then(function (d) {
+      if (!(d.files || []).length) { pregunta(form.dataset.msgCopCap, true); return; }
+      triaDocs(d.files, form.dataset.msgCopTitol, false).then(function (docs) { if (docs) portaDocs(t, docs); });
+    }).catch(function () {});
+  });
+  if ((b = document.getElementById('bcom'))) b.addEventListener('click', function () {
+    if (senseProv()) return;
+    api('f=comandes_pend&prov=' + encodeURIComponent(prov.value.trim())).then(function (d) {
+      var ja = (document.getElementById('comandes').value || '').split(',').filter(Boolean);
+      var fs = (d.files || []).filter(function (f) { return ja.indexOf(f.c) < 0; });
+      if (!fs.length) { pregunta(form.dataset.msgComCap, true); return; }
+      triaDocs(fs, form.dataset.msgComTitol, true, form.dataset.msgComOk).then(function (docs) {
+        if (!docs) return;
+        portaDocs('com', docs).then(function () { document.getElementById('comandes').value = ja.concat(docs.map(function (x) { return x.c; })).join(','); });
+      });
+    }).catch(function () {});
+  });
+
   var b; if ((b = document.getElementById('bf8'))) b.addEventListener('click', esborra); if ((b = document.getElementById('bins'))) b.addEventListener('click', insereix);
   if ((b = document.getElementById('besb'))) b.addEventListener('click', function () { pregunta(form.dataset.msgEsb).then(function (si) { if (si) document.getElementById('fesb').submit(); }); });
 })();
