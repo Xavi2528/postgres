@@ -202,14 +202,19 @@ head('Caja', 'caja.php', true);
 #mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.plan td{color:#7b1fa2}
 #mEnc .enlleg{display:flex;gap:14px;font:600 13px system-ui,sans-serif;margin:4px 2px 0}#mEnc .enlleg span::before{content:'■ '}
 #mEnc #encLista tr.on td{background:#0a6fd6;color:#fff}
-#mEnc .encbtn{width:150px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto}
-#mEnc .encbtn button{flex:0 0 auto}
-#mEnc .encbtn #encTiq{font-size:17px;padding:12px 4px;border:2px solid #080}
-@media (max-height:760px){#mEnc .encbtn{gap:4px}#mEnc .encbtn button,#mEnc .encbot button{padding:5px 4px;font-size:13px}#mEnc .encbtn #encTiq{font-size:15px;padding:8px 4px}#mEnc .encdet{height:18vh}}
-#mEnc .encbtn button,#mEnc .encbot button{font-size:14px;font-weight:700;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:1px solid #999;padding:8px 4px}
-#mEnc .encdet{display:flex;gap:10px;margin-top:6px;height:22vh}
+#mEnc .encesq{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+/* botons de la dreta: tota l'alçada de la pantalla, repartits i grans */
+#mEnc .encbtn{width:clamp(170px,17vw,230px);display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto}
+#mEnc .encbtn button{flex:1 1 0;min-height:52px;font-size:18px!important}
+#mEnc .encbtn #encUp,#mEnc .encbtn #encDown{font-size:28px!important}
+#mEnc .encbtn #encTiq{font-size:22px!important;border:2px solid #080;flex-grow:1.4}
+#mEnc .encbtn button,#mEnc .encbot button{font-size:15px;font-weight:700;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:1px solid #999;padding:8px 4px}
+#mEnc .encdet{display:flex;gap:10px;margin-top:6px;height:24vh}
 #mEnc .encdet>div{background:#ffffe8;border:1px solid #999;overflow:auto}
+/* botons de baix: una línia més alts */
 #mEnc .encbot{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin-top:6px}
+#mEnc .encbot button{min-height:62px;padding:12px 4px}
+@media (max-height:760px){#mEnc .encbtn{gap:4px}#mEnc .encbtn button{min-height:40px;font-size:15px!important}#mEnc .encbtn #encTiq{font-size:18px!important}#mEnc .encbot button{min-height:50px;padding:8px 4px;font-size:13px}#mEnc .encdet{height:20vh}}
 #mEnc .encbox{overflow:auto}
 @media (max-width:820px){#mEnc .encmid{flex-direction:column;min-height:40vh}#mEnc .encbtn{width:auto;flex-direction:row;flex-wrap:wrap}#mEnc .encbtn button{flex:1 1 100px}#mEnc .encdet{height:auto;min-height:18vh}}
 </style>
@@ -218,13 +223,16 @@ head('Caja', 'caja.php', true);
     <h2 class="enctit enctitd"><span class="enctl"><input id="encQ" placeholder="🔍 client (nom o codi)" style="width:200px"></span>
       <span class="enctc"><button type="button" class="sec" id="encAnt" title="Dia anterior">◀</button><span class="encdt">ENCARRECS <span id="encDia"></span></span><button type="button" class="sec" id="encSeg" title="Dia següent">▶</button></span>
       <span class="enctr"><input type="date" id="encFecD" title="Canviar dia"> <button type="button" class="sec" id="encHoy">Avui</button></span></h2>
+    <!-- a l'esquerra, tot de la mateixa amplada: la llista, la llegenda i les línies + la fitxa (SERVIT); a la dreta, tota l'alçada per als botons grans -->
     <div class="encmid">
+     <div class="encesq">
       <div class="enctab"><table class="encl"><thead><tr><th data-o="doc">NUM.</th><th data-o="caj">CAIXER/A</th><th data-o="cli" class="n">CLI.</th><th data-o="n">CLIENT</th><th data-o="t" class="n">TOTAL</th><th data-o="efe" class="acom n">A Compte</th><th data-o="h">HORA</th><th>TEL.</th><th class="n">Pers.</th></tr></thead><tbody id="encLista"></tbody></table></div>
+      <div class="enlleg"><span style="color:#111">Fet a mà</span><span style="color:#7b1fa2">📅 De la plantilla</span><span style="color:#00b000">Entregat</span></div>
+      <div class="encdet"><div style="flex:1"><table class="encl" id="encLin"></table></div><div style="flex:1;padding:6px" id="encInf"></div></div>
+     </div>
       <div class="encbtn"><button type="button" id="encTiq" style="color:#080">🎫 A TIQUET</button><button type="button" id="encUp">⬆</button><button type="button" id="encDown">⬇</button>
-        <button type="button" id="encSer">MARCAR SERVIT</button><button type="button" id="encTots">PENDENTS</button><button type="button" id="encFil" title="Quins encàrrecs es veuen">VEURE: TOTS</button><button type="button" id="encImpT">🖨 IMPRIMIR TOTS</button><button type="button" id="encImp">🖨 IMPRIMIR sele.</button></div>
+        <button type="button" id="encSer">✔ MARCAR SERVIT</button><button type="button" id="encTots">PENDENTS</button><button type="button" id="encFil" title="Quins encàrrecs es veuen">VEURE: TOTS</button><button type="button" id="encImpT">🖨 IMPRIMIR TOTS</button><button type="button" id="encImp">🖨 IMPRIMIR sele.</button></div>
     </div>
-    <div class="enlleg"><span style="color:#111">Fet a mà</span><span style="color:#7b1fa2">📅 De la plantilla</span><span style="color:#00b000">Entregat</span></div>
-    <div class="encdet"><div style="flex:1"><table class="encl" id="encLin"></table></div><div style="flex:1;padding:6px" id="encInf"></div></div>
     <div class="encbot"><button type="button" class="bad" id="encAnu">🗑 ANUL·LAR ENCARREC</button><button type="button" id="encBus">🔍 BUSCAR nº</button><button type="button" id="encNou">💬 ENTRAR ENCARREC</button><button type="button" id="encMod">📌 MODIFICAR</button>
       <button type="button" id="encGen">⚙ GENERAR ENCARRECS</button><button type="button" id="encPlan">📅 PLANTILLA ENCARRECS</button><button type="button" data-close>🚪 SORTIR</button></div>
   </div>
