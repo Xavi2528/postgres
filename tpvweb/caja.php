@@ -74,8 +74,8 @@ head('Caja', 'caja.php', true);
 <div class="modal" id="mPay"><div class="box"><h2>Cobrar <span id="payTot"></span></h2>
   <label>Efectivo entregado<input id="efe" inputmode="decimal" style="width:100%;font-size:24px"></label>
   <div class="bar" id="quick" style="margin-top:8px"></div><div id="cambio" style="font-size:24px;margin:8px 0"></div>
-  <button id="payEfe" type="button" style="width:100%;font-size:18px;padding:12px">Cobrar en efectivo</button>
-  <h2>Otras formas</h2><div class="pay" id="payOtros"></div><p id="payErr" class="err"></p><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
+  <button id="payEfe" type="button" style="width:100%;font-size:18px;padding:12px">Cobrar</button>
+  <div id="payFormas" style="display:none"><h2 id="payFalta">Forma de pago</h2><div class="pay" id="payOtros"></div></div><p id="payErr" class="err"></p><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mOk"><div class="box"><h2>Ticket guardado</h2><div id="okTxt" style="font-size:24px;margin:8px 0"></div><p><a id="okPrint" class="btn sec" target="_blank">Imprimir ticket</a> <button id="okNew" type="button">Nuevo ticket</button></p></div></div>
 <div class="modal" id="mInfo"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="infTit"></h2><div id="infTxt" style="font-size:18px;line-height:1.4"></div></div></div>
 <div class="modal" id="mParc"><div class="box" style="width:min(560px,96vw)"><h2>Cobro parcial</h2><p>Marca lo que se cobra ahora. Lo demás queda <b>aparcado</b> para cobrarlo después.</p>
@@ -950,13 +950,23 @@ $('btnTotal').onclick = () => {
   const q = [5, 10, 20, 50, 100].filter(v => v >= t);
   $('quick').innerHTML = `<button type="button" class="sec" data-v="${t}">Justo</button>` + q.map(v => `<button type="button" class="sec" data-v="${v}">${v} €</button>`).join('');
   $('payOtros').innerHTML = D.cobros.map(c => `<button type="button" class="sec" data-o="${c.c}">${esc(c.n)}</button>`).join('');
+  $('payFormas').style.display = 'none';   // las formas de pago solo salen si al cobrar el efectivo no llega
   if (buf !== '' && parseFloat(buf) >= t) { $('efe').value = buf.replace('.', ','); buf = ''; pintaTicket(); calcCambio(); }
   open('mPay'); $('efe').focus();
 };
 $('quick').onclick = e => { const b = e.target.closest('button'); if (b) { $('efe').value = String(b.dataset.v).replace('.', ','); calcCambio(); } };
 function calcCambio() { const v = parseFloat($('efe').value.replace(',', '.')); const d = r2((isNaN(v) ? 0 : v) - aPagar()); $('cambio').textContent = !isNaN(v) && d >= 0 ? 'Cambio: ' + es(d) + ' €' : ''; }
-$('efe').oninput = calcCambio;
-$('payEfe').onclick = () => { const v = parseFloat($('efe').value.replace(',', '.')); enviar(null, isNaN(v) ? 0 : v); };
+$('efe').oninput = () => { calcCambio(); $('payFormas').style.display = 'none'; $('payErr').textContent = ''; };
+$('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } };   // ENTER = COBRAR
+// COBRAR: si el efectivo cubre el total, se cobra en efectivo. Si es cero o menos, salen las formas de pago activadas para tickets.
+$('payEfe').onclick = () => {
+  const v = parseFloat($('efe').value.replace(',', '.')), e = isNaN(v) ? 0 : v;
+  if (e >= aPagar()) { enviar(null, e); return; }
+  $('payErr').textContent = '';
+  if (!D.cobros.length) { $('payErr').textContent = 'El efectivo no cubre el total y no hay formas de pago activadas para tickets.'; return; }
+  $('payFalta').textContent = e > 0 ? 'Faltan ' + es(r2(aPagar() - e)) + ' €: forma de pago' : 'Forma de pago';
+  $('payFormas').style.display = '';
+};
 // CRÈDIT (o un cobrament marcat «necessita client») sense client: es demana el client aquí mateix, per saber qui ho deu
 let cliCobro = null, cliEfe = 0;
 $('payOtros').onclick = e => {
