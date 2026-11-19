@@ -73,7 +73,10 @@ if (!$nou && $cod > 0) {
         if (!$msg && !$err) $msg = "Client nou $cod: omple la fitxa i desa.";
     }
 } elseif (!$nou) $cod = 0;
-$ant = $f ? q1('SELECT MAX(cli_cod) c FROM clients WHERE cli_cod < ?', [$cod])['c'] ?? null : null;
+// Sense codi: la fitxa sencera amb tots els camps en blanc (només s'hi pot escriure el codi; erp.js bloqueja la resta amb data-buida)
+$buida = false;
+if (!$nou && !$f) { $buida = true; try { foreach (q('SHOW COLUMNS FROM clients') as $c) $f[$c['Field']] = null; } catch (Throwable $e) { $buida = false; } }
+$ant = $f && !$buida ? q1('SELECT MAX(cli_cod) c FROM clients WHERE cli_cod < ?', [$cod])['c'] ?? null : null;
 $seg = $f ? q1('SELECT MIN(cli_cod) c FROM clients WHERE cli_cod > ?', [$cod])['c'] ?? null : null;
 
 head('Clients');
@@ -81,7 +84,7 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : 
 finestra('Clients', 'clients', [
     ['pdf', 'Llistat PDF'], ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:clients.php' : 'href:clients.php?c=' . $cod], ['llistat', 'Llistat Clients'],
     ['albara', 'Albarans', 'href:albarans.php'], ['nou', 'Alta Client', 'href:clients.php?nou=1'],
-    ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, nom, NIF, telèfon...');
 ?>
@@ -95,13 +98,13 @@ finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, no
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="clients.php?c=<?= $cod ?>" <?= $f ? 'data-blanc="clients.php" data-oblig="cli_raz"' : '' ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
+<form method="post" id="fitxa" class="fitxa" action="clients.php?c=<?= $cod ?>" <?= $buida ? 'data-buida="1"' : ($f ? 'data-blanc="clients.php" data-oblig="cli_raz"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
       data-msg-esc="<?= h(t('Vols desar els canvis del client? (Sí = desar, No = sortir sense desar)')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" value="">
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
 <div class="ccap">
  <div class="col">
-  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? h($f['cli_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="clients.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
+  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f && !$buida ? h($f['cli_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="clients.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f && !$buida ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
    <?= f_dat('cli_al', 'Data Alta', $f) ?><?= f_dat('cli_baj', 'Data Baixa', $f) ?></div>
   <div class="fila"><?= f_txt('cli_raz', 'Raó Social', $f, 40, 36, $altaNova ? ' autofocus required' : '') ?></div>

@@ -266,6 +266,8 @@ input.groc{background:#ffff9c}
 .llart label.c{grid-template-columns:8.5em auto}
 .llart .fila{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
 .llart .fila label.c{grid-template-columns:auto auto}
+/* Fitxa en blanc (Articles, Clients, Proveïdors sense codi): camps buits, en blanc i no en gris */
+form[data-buida] input:disabled, form[data-buida] select:disabled, form[data-buida] textarea:disabled{background:#fff;color:inherit;opacity:1;cursor:default}
 /* Modificació Articles: els dos passos un al costat de l'altre */
 .modart{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:stretch;margin-bottom:10px}
 .modart fieldset{flex:1 1 320px;max-width:520px;display:block;padding:6px 12px}

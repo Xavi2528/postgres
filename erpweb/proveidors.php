@@ -61,15 +61,18 @@ try {
         }
     } elseif (!$nou) $cod = 0;
 } catch (Throwable $e) { error_log('erpweb proveidors: ' . $e->getMessage()); $err = motivo_bd($e); }
-$ant = $f ? (q1('SELECT MAX(g_cod) c FROM proveed WHERE g_cod < ?', [$cod])['c'] ?? null) : null;
+// Sense codi: la fitxa sencera amb tots els camps en blanc (només s'hi pot escriure el codi; erp.js bloqueja la resta amb data-buida)
+$buida = false;
+if (!$nou && !$f) { $buida = true; try { foreach (q('SHOW COLUMNS FROM proveed') as $c) $f[$c['Field']] = null; } catch (Throwable $e) { $buida = false; } }
+$ant = $f && !$buida ? (q1('SELECT MAX(g_cod) c FROM proveed WHERE g_cod < ?', [$cod])['c'] ?? null) : null;
 $seg = $f ? (q1('SELECT MIN(g_cod) c FROM proveed WHERE g_cod > ?', [$cod])['c'] ?? null) : null;
 
 head('Proveïdors');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Proveïdors', 'proveidors', [
-    ['pdf', 'Document PDF del proveïdor', $f && !$altaNova ? 'pdf:pdf.php?t=prov&c=' . $cod : null], ['refrescar', 'Desfer els canvis', $nou ? 'href:proveidors.php' : 'href:proveidors.php?c=' . $cod], ['llistat', 'Llistat Proveïdors'],
+    ['pdf', 'Document PDF del proveïdor', $f && !$altaNova && !$buida ? 'pdf:pdf.php?t=prov&c=' . $cod : null], ['refrescar', 'Desfer els canvis', $nou ? 'href:proveidors.php' : 'href:proveidors.php?c=' . $cod], ['llistat', 'Llistat Proveïdors'],
     ['nou', 'Alta Proveïdor', 'href:proveidors.php?nou=1'], ['esborrar', 'Esborrar'],
-    ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=', 'Codi, nom, NIF, telèfon...');
 ?>
@@ -83,13 +86,13 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="proveidors.php?c=<?= $cod ?>" <?= $f ? 'data-blanc="proveidors.php" data-oblig="g_des"' : '' ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
+<form method="post" id="fitxa" class="fitxa" action="proveidors.php?c=<?= $cod ?>" <?= $buida ? 'data-buida="1"' : ($f ? 'data-blanc="proveidors.php" data-oblig="g_des"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
       data-msg-esc="<?= h(t('Vols desar els canvis del proveïdor? (Sí = desar, No = sortir sense desar)')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" value="">
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
 <div class="ccap">
  <div class="col">
-  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? h($f['g_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="proveidors.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
+  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f && !$buida ? h($f['g_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="proveidors.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f && !$buida ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
    <?= f_dat('g_al', 'Data Alta', $f) ?><?= f_dat('g_baj', 'Data Baixa', $f) ?></div>
   <div class="fila"><?= f_txt('g_des', 'Raó Social', $f, 40, 36, $altaNova ? ' autofocus required' : '') ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 10) ?></div>

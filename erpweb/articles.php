@@ -55,7 +55,10 @@ if (!$nou && $cod > 0) {
         if (!$msg && !$err) $msg = "Article nou $cod: omple la fitxa i desa.";
     }
 } elseif (!$nou) $cod = 0;
-$ant = $f ? (q1('SELECT MAX(art_cod) c FROM articles WHERE art_cod < ?', [$cod])['c'] ?? null) : null;
+// Sense codi: la fitxa sencera amb tots els camps en blanc (només s'hi pot escriure el codi; erp.js bloqueja la resta amb data-buida)
+$buida = false;
+if (!$nou && !$f) { $buida = true; try { foreach (q('SHOW COLUMNS FROM articles') as $c) $f[$c['Field']] = null; } catch (Throwable $e) { $buida = false; } }
+$ant = $f && !$buida ? (q1('SELECT MAX(art_cod) c FROM articles WHERE art_cod < ?', [$cod])['c'] ?? null) : null;
 $seg = $f ? (q1('SELECT MIN(art_cod) c FROM articles WHERE art_cod > ?', [$cod])['c'] ?? null) : null;
 
 head('Articles');
@@ -64,7 +67,7 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : 
 finestra('Articles', 'article', [
     ['pdf', 'Llistat PDF'], ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:articles.php' : 'href:articles.php?c=' . $cod], ['llistat', 'Llistat Articles'],
     ['proveidors', 'Proveïdors'], ['compra', 'Compra'], ['nou', 'Alta Article', 'href:articles.php?nou=1'],
-    ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi, descripció o codi de barres...');
 ?>
@@ -78,7 +81,7 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>" <?= $f ? 'data-blanc="articles.php" data-oblig="art_des"' : '' ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
+<form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>" <?= $buida ? 'data-buida="1"' : ($f ? 'data-blanc="articles.php" data-oblig="art_des"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
       data-msg-esc="<?= h(t('Vols desar els canvis de l\'article? (Sí = desar, No = sortir sense desar)')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" id="seguent" value="">
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
@@ -88,7 +91,7 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 ?>
 <div class="acap">
  <div class="col">
-  <label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? h($f['art_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="articles.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
+  <label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f && !$buida ? h($f['art_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="articles.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f && !$buida ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
   <?= f_txt('art_des', 'Descripció', $f, 27, 30, $altaNova ? ' autofocus required' : '') ?>
   <?= f_sel('art_gru', 'Grup Article', $f, f_opciones('gart')) ?>

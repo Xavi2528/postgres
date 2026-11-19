@@ -303,6 +303,13 @@
     });
   });
 
+  // ---- Fitxa en blanc (data-buida): es veuen tots els camps buits, però només es pot escriure el codi
+  (function () {
+    var f = document.querySelector('form#fitxa[data-buida]'); if (!f) return;
+    f.querySelectorAll('input, select, textarea').forEach(function (e) { if (e.id !== 'codi' && e.type !== 'hidden') e.disabled = true; });
+    var c = document.getElementById('codi'); if (c) c.focus();
+  })();
+
   // ---- Fitxes (Articles, Clients, Proveïdors), com FACWIN: Esc → si hi ha canvis pregunta si es desen
   //      (Sí = desar, No = sortir sense desar) i torna a la fitxa en blanc (data-blanc). data-oblig = camp obligatori per desar.
   (function () {
