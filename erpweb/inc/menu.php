@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 const MENUS = [
     'Empresa' => [['Seleccionar', 'empresa.php'], ['Copiar', null], '-', ['Sense Fons', null], ['Series', null], ['Tipus d\'IVA', null], '-',
-                  ['Treballadors', 'treballadors.php'], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Botigues', 'botiga.php', 'nova'], ['Terminal', 'terminal.php'], ['Sortir', 'salir.php']],
+                  ['Treballadors', 'treballadors.php'], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', 'terminal.php'], ['Sortir', 'salir.php']],
     'General' => [['Articles', 'articles.php'], ['Llistat Articles', 'llistart.php', 'nova'], ['Modificació Articles', 'art_importar.php', 'nova'],['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php']],
     'Vendes' => [['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
                  ['Llistat Albarans', 'llistalb.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Comprovació Albarans', 'comprova.php'], '-',
@@ -26,7 +26,7 @@ const MENUS = [
                         ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Llistats Llibre Diari', null],
                         ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',
                         ['Utilitats d\'Apunts', null], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
-    'Botigues TPV' => [['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-', ['Botigues Tresoreria', null], ['Botigues Desquadrament', null]],
+    'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-', ['Botigues Tresoreria', null], ['Botigues Desquadrament', null]],
     'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Formats d\'impressió', 'formats.php']],
     'Formulació' => [['Entrada Fórmula', 'formula.php']],
     'Ventana' => [],
