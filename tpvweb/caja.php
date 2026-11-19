@@ -99,6 +99,8 @@ head('Caja', 'caja.php', true);
       <button type="button" id="payImp"><span class="ic">🖨️</span>CAIXA/IMPRIMIR</button><button type="button" id="payNo"><span class="ic" style="color:#e00">✖</span>CANCEL.LAR</button>
     </div>
   </div></div></div>
+<!-- 30 s parat al cobrament: avís gran (es treu tocant-lo) -->
+<div id="avCob" class="avcob" style="display:none"><div><span class="ic">⏰</span><b>TERMINAR TICKET</b><span>POR FAVOR</span><small>Toca la pantalla para continuar</small></div></div>
 <!-- FALTA PER COBRAR: l'efectiu no arriba; la resta va a la forma de pagament triada -->
 <div class="modal" id="mForma"><div class="box formbox">
   <div class="formtit"><span>FALTA PER COBRAR</span><span id="formFalta"></span></div>
@@ -116,6 +118,10 @@ head('Caja', 'caja.php', true);
 <style>
 /* Cobrament (com el tpvwin) */
 #mPay{z-index:20}#mForma{z-index:21}
+.avcob{position:fixed;inset:0;z-index:40;background:rgba(200,0,0,.92);display:grid;place-items:center;cursor:pointer;animation:avcob 1s ease-in-out infinite alternate}
+.avcob>div{display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;text-align:center;font-family:system-ui,sans-serif;padding:20px}
+.avcob .ic{font-size:clamp(60px,12vw,140px);line-height:1}.avcob b{font-size:clamp(40px,8vw,110px);font-weight:900}.avcob span:not(.ic){font-size:clamp(30px,5vw,70px);font-weight:800}.avcob small{font-size:20px;opacity:.85}
+@keyframes avcob{from{background:rgba(200,0,0,.92)}to{background:rgba(255,120,0,.92)}}
 #mCaj .box{width:min(980px,96vw)}
 #mBus .cami{color:#1d2fd0;font-weight:700;font-size:15px}   /* on és el botó: PANADERIA / BARRES / BARRA 200 */
 .kbm .clibox{width:min(900px,98vw)}
@@ -1126,6 +1132,15 @@ function abreCobro(o) {
   $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); open('mPay');
   setTimeout(() => { $('efe').focus(); $('efe').select(); }, 30);
 }
+// Si es queda 30 s parat al cobrament (o a FALTA PER COBRAR) sense acabar: avís gran «TERMINAR TICKET POR FAVOR»
+let cobToc = Date.now();
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { cobToc = Date.now(); }, true));
+$('avCob').onclick = () => { $('avCob').style.display = 'none'; cobToc = Date.now(); };
+setInterval(() => {
+  const obert = $('mPay').classList.contains('on') || $('mForma').classList.contains('on');
+  if (!obert) { $('avCob').style.display = 'none'; cobToc = Date.now(); return; }
+  if (Date.now() - cobToc >= 30000 && $('avCob').style.display === 'none') $('avCob').style.display = '';
+}, 1000);
 // com el tpvwin: el 1r CAIXA marca el CANVI A TORNAR; el 2n CAIXA acaba el tiquet (si es toca l'efectiu, torna a començar)
 let efeNou = false, cobMarcat = false;
 function pintaCobro() {
