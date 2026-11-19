@@ -58,6 +58,10 @@ head('Caja', 'caja.php', true);
   <div id="movTipos"></div>
   <div id="movForm" style="display:none"><p><b id="movTipTxt"></b></p><label>Importe (€)<input id="movImp" inputmode="decimal" style="width:100%;font-size:24px"></label><label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" style="width:100%;font-size:20px"></label><label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label><p id="movErr" class="err"></p><p><button type="button" id="movOk">Aceptar</button> <button class="sec" type="button" id="movAtras">Atrás</button></p></div>
   <h3>Movimientos de este Z</h3><div id="movLista" style="font-size:14px"></div></div></div>
+<!-- ENCÀRREC: la resta (després del a compte en efectiu) amb una altra forma de pagament -->
+<div class="modal" id="mEncPag" style="z-index:9000"><div class="box"><h2>FALTA PER PAGAR <span id="encPagF"></span> €</h2><p>Amb quina forma ho paga? (l'efectiu ja és el a compte)</p>
+  <div id="encPagL" class="encpagl"></div><p id="encPagErr" class="err"></p><p><button class="sec" type="button" id="encPagNo" style="font-size:20px;padding:10px 24px">TORNAR</button></p></div></div>
+<style>.encpagl{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.encpagl button{font:700 20px system-ui,sans-serif;padding:16px 8px;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:1px solid #999;cursor:pointer}</style>
 <!-- TIQUET EN NEGATIU (devolució): el tiquet no toca l'efectiu; els diners que es tornen surten amb un MOVIMENT de sortida -->
 <div class="modal" id="mDev"><div class="box"><h2 style="color:#b00020">DEVOLUCIÓ · A TORNAR <span id="devImp"></span> €</h2>
   <p>Tria el moviment de sortida de caixa:</p><div id="devTipos"></div>
@@ -746,13 +750,36 @@ $('encOk').onclick = async () => {
   $('encTel').value = telNorm($('encTel').value);
   // el a compte es dona sempre en EFECTIU: no es demana la forma de pagament (decidit 19/11/2026)
   if (!r && acu > total()) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
+  // Si ha donat a compte i encara queda saldo: es pregunta si ho paga tot ara; si diu SÍ, la resta amb una ALTRA forma (targeta, fiat...)
+  const resta = r2(total() - acu);
+  if (!r && acu > 0 && resta > 0.004 && await siNo('A compte ' + es(acu) + ' € en efectiu.\nQueda per pagar ' + es(resta) + ' €.\n\nHo paga tot ara?')) { encPagAbre(acu, resta); return; }
   const err = await encGuarda(null, 0, false); if (err) $('encErr').textContent = err;
 };
-async function encGuarda(cobro, efectivo, impCob) {
+// La resta del encàrrec amb una altra forma de pagament (no efectiu, que ja és el a compte): el encàrrec queda pagat del tot
+let encPagD = null;
+function encPagAbre(acu, resta) {
+  const fs = D.cobros.filter(c => +c.val !== 1);              // no «tiquet a 0»
+  if (!fs.length) { $('encErr').textContent = 'No hi ha cap altra forma de pagament activada.'; return; }
+  encPagD = {acu, resta, sel: null};
+  $('encPagF').textContent = es(resta); $('encPagErr').textContent = '';
+  $('encPagL').innerHTML = fs.map(c => `<button type="button" data-ep="${c.c}">${esc(c.n)}</button>`).join('');
+  open('mEncPag');
+}
+$('encPagL').onclick = async e => {
+  const b = e.target.closest('[data-ep]'); if (!b || !encPagD) return;
+  const o = D.cobros.find(c => +c.c === +b.dataset.ep); if (!o) return;
+  if ((+o.c === 1 || +o.cli === 1) && !cli) { $('encPagErr').textContent = o.n + ": cal la fitxa del client (NOM → triar el client)."; return; }
+  if (!await siNo(o.n + ' · ' + es(encPagD.resta) + ' €\nCORRECTE?')) return;
+  const err = await encGuarda(+o.c, encPagD.acu, false, r2(encPagD.acu + encPagD.resta));   // a compte = el total: efectiu + la resta amb aquesta forma
+  if (err) { $('encPagErr').textContent = err; return; }
+  shut('mEncPag'); encPagD = null;
+};
+$('encPagNo').onclick = () => { shut('mEncPag'); encPagD = null; };
+async function encGuarda(cobro, efectivo, impCob, acuTot) {
   const r = encRef && encRef.mod ? encRef : null;
   const lin = [...document.querySelectorAll('#encTx [data-l]')].map(i => i.value);
   if (impCob) $('encImpC').checked = true;                    // CAIXA/IMPRIMIR = imprimir el del client
-  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0, cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
+  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
   if (j.error) return j.error;
   shut('mPay'); shut('mForma');
   const imp = [$('encImpC').checked, $('encImpO').checked];
