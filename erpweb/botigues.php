@@ -30,21 +30,32 @@ if ($api) {
                     [$tda, (int)($_GET['any'] ?? 0), (int)($_GET['z'] ?? 0), (int)($_GET['doc'] ?? 0)]);
             json_out(['ok' => 1, 'ls' => $ls]);
         }
-        $f = (string)($_GET['data'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) json_out(['error' => t('Data incorrecta.')]);
-        $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, COALESCE(h.tpv_tot,0) tot, ' . EFE_TIC . ' efe
+        // Es veu UNA Z: la que es demana (any+z), la veïna (dir -1/1: Z anterior/següent), l'última d'un dia (data) o, sense res, l'actual
+        // (l'oberta d'aquest any, que no és a t24cie; si no n'hi ha, l'última tancada).
+        $zKey = fn($r) => $r ? [(int)$r['y'], (int)$r['z']] : null;
+        $Z = null; $dir = (int)($_GET['dir'] ?? 0);
+        if (isset($_GET['z'])) {
+            $y0 = (int)($_GET['any'] ?? 0); $z0 = (int)$_GET['z'];
+            if ($dir) {
+                $op = $dir < 0 ? '<' : '>'; $ord = $dir < 0 ? 'DESC' : 'ASC';
+                $Z = $zKey(q1("SELECT y, z FROM (SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? UNION SELECT `any`, tpv_z FROM t21cab WHERE tienda = ? UNION SELECT `any`, num_z FROM t23sal WHERE tienda = ?) x
+                               WHERE (y = ? AND z $op ?) OR y $op ? ORDER BY y $ord, z $ord LIMIT 1", [$tda, $tda, $tda, $y0, $z0, $y0]));
+                if (!$Z) json_out(['error' => $dir < 0 ? t('No hi ha cap Z anterior.') : t('No hi ha cap Z posterior.')]);
+            } else $Z = [$y0, $z0];
+        } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['data'] ?? ''))) {
+            $f = (string)$_GET['data'];
+            $Z = $zKey(q1('SELECT y, z FROM (SELECT `any` y, tpv_z z FROM t21cab WHERE tienda = ? AND tpv_fec = ? UNION SELECT `any`, num_z FROM t24cie WHERE tienda = ? AND num_fec = ?) x ORDER BY y DESC, z DESC LIMIT 1', [$tda, $f, $tda, $f]));
+            if (!$Z) json_out(['ok' => 1, 'buit' => 1, 'tics' => [], 'caixes' => []]);
+        }
+        if (!$Z) $Z = $zKey(q1('SELECT s.`any` y, s.num_z z FROM t23sal s WHERE s.tienda = ? AND s.`any` = ? AND NOT EXISTS (SELECT 1 FROM t24cie c WHERE c.tienda = s.tienda AND c.`any` = s.`any` AND c.num_z = s.num_z) ORDER BY s.num_z LIMIT 1', [$tda, (int)date('Y')]))
+                    ?? $zKey(q1('SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? ORDER BY `any` DESC, num_z DESC LIMIT 1', [$tda]));
+        if (!$Z) json_out(['ok' => 1, 'buit' => 1, 'tics' => [], 'caixes' => []]);
+        $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, COALESCE(h.tpv_tot,0) tot, ' . EFE_TIC . ' efe
                    FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
                    LEFT JOIN (SELECT tienda, g_cod, MAX(g_des) g_des FROM t41tip GROUP BY tienda, g_cod) p ON p.tienda = h.tienda AND p.g_cod = h.tpv_cob
-                   WHERE h.tienda = ? AND h.tpv_fec = ? ORDER BY h.tpv_z, h.tpv_doc', [$tda, $f]);
-        // Z d'aquest dia: les dels tiquets, les tancades aquest dia i l'oberta si és d'avui
-        $zs = [];
-        foreach ($tics as $t) $zs[(int)$t['y'] . '-' . (int)$t['z']] = [(int)$t['y'], (int)$t['z']];
-        foreach (q('SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? AND num_fec = ?', [$tda, $f]) as $r) $zs[(int)$r['y'] . '-' . (int)$r['z']] = [(int)$r['y'], (int)$r['z']];
-        // la Z oberta (t23sal) només si és d'aquest any i encara no és a t24cie (t23sal pot guardar files d'altres anys)
-        if ($f === date('Y-m-d')) foreach (q('SELECT s.`any` y, s.num_z z FROM t23sal s WHERE s.tienda = ? AND s.`any` = ? AND NOT EXISTS (SELECT 1 FROM t24cie c WHERE c.tienda = s.tienda AND c.`any` = s.`any` AND c.num_z = s.num_z)',
-                                             [$tda, (int)substr($f, 0, 4)]) as $r) $zs[(int)$r['y'] . '-' . (int)$r['z']] = [(int)$r['y'], (int)$r['z']];
-        ksort($zs, SORT_NATURAL);
+                   WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ? ORDER BY h.tpv_doc', [$tda, $Z[0], $Z[1]]);
         $caixes = [];
-        foreach ($zs as [$y, $z]) {
+        foreach ([$Z] as [$y, $z]) {
             // Com l'INFORME TRESORERIA del tpvwin (TpvCie): saldo anterior + efectiu, la suma de cada tipus de moviment, fiat a clients i TOTAL
             $cie = q1('SELECT num_fec, num_hor, tic_zant, num_ape, tic_sal, tic_can, tic_cua, tot_cai FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
             $sal = $cie ? null : q1('SELECT num_fec, num_hor, tic_zant, num_ape FROM t23sal WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
@@ -116,6 +127,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 .diadia .caixa tr.tot td{border-top:2px solid #2e7d32;font-weight:700;font-size:16px}
 .diadia .caixa tr.mov td{font-size:12px;color:#333}
 .diadia .caixa tr.mov td:first-child{padding-left:14px}
+.diadia .dznav{display:flex;gap:4px}.diadia .dznav button{flex:1;padding:5px 6px;font-size:13px;font-weight:600;cursor:pointer}
 .diadia .caixa .mes{color:#2e7d32}.diadia .caixa .menys{color:#b3261e}.diadia .caixa .neu{color:#1d56a5}
 .diadia .caixa .itop{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;font-size:12px;color:#444;border-bottom:1px solid #2e7d32;padding-bottom:4px;margin-bottom:4px}
 .diadia .caixa table td{font-weight:600}
@@ -137,7 +149,9 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   <div class="dcol"><h3><?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
    <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
   <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b></h3><div class="dtic" id="dtic"></div></div>
-  <div class="dcol"><h3><?= h(t('Caixa')) ?></h3><div class="dcaixes" id="dcaixes"></div></div>
+  <div class="dcol"><h3><?= h(t('Caixa')) ?> <b id="dzn"></b></h3>
+   <div class="dznav"><button type="button" id="dzant">◀ <?= h(t('Z anterior')) ?></button><button type="button" id="dzact"><?= h(t('Z actual')) ?></button><button type="button" id="dzseg"><?= h(t('Z següent')) ?> ▶</button></div>
+   <div class="dcaixes" id="dcaixes"></div></div>
  </div>
  <p class="err" id="derr" role="status"></p>
 </div>
@@ -150,22 +164,30 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   function get(qs) { return fetch('botigues.php?' + qs, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; }); }
   var clau = function (t) { return t ? t.y + '-' + t.z + '-' + t.d : ''; }, ultJson = '';
-  // sol = refresc automàtic (cada 10 s): es manté el tiquet triat; si era l'últim, es passa al nou últim
-  function carrega(sol) {
+  // Es mira UNA Z (curZ). Com: 'act' = la Z actual, 'dia' = l'última Z del dia triat, -1/1 = Z anterior/següent, true = refresc automàtic (cada 10 s) de la mateixa Z:
+  // en el refresc es manté el tiquet triat; si era l'últim, es passa al nou últim
+  var curZ = null;
+  function carrega(com) {
     if (!tda) return;
-    var n = ++req, f = $('ddia').value; if (!sol) $('derr').textContent = '';
+    var sol = com === true, qs = 'f=z&tienda=' + tda;
+    if (com === 'dia') qs += '&data=' + encodeURIComponent($('ddia').value);
+    else if (com !== 'act' && curZ) qs += '&any=' + curZ.y + '&z=' + curZ.z + (com === -1 || com === 1 ? '&dir=' + com : '');
+    var n = ++req; if (!sol) $('derr').textContent = '';
     try { localStorage.setItem('erp_diadia_t', tda); } catch (e) {}
-    get('f=dia&tienda=' + tda + '&data=' + encodeURIComponent(f)).then(function (j) {
+    get(qs).then(function (j) {
       if (n !== req) return;
       if (j.error) { $('derr').textContent = j.error; return; }
       $('derr').textContent = '';
+      var c0 = j.caixes[0]; if (!sol) curZ = c0 ? {y: c0.y, z: c0.z} : null;
+      if (c0 && !sol && c0.fec) $('ddia').value = String(c0.fec).slice(0, 10);   // el dia de la Z que es mira
+      $('dzn').textContent = c0 ? 'Z ' + c0.z : '';
       var js = JSON.stringify(j); if (sol && js === ultJson) return; ultJson = js;   // res de nou: no es toca res
       var abans = sol ? clau(tics[sel]) : '', eraUltim = sol && sel === tics.length - 1, scr = $('dllista').scrollTop, scrC = $('dcaixes').scrollTop;
       tics = j.tics; pintaTics(); pintaCaixes(j.caixes);
       if (sol) { $('dllista').scrollTop = scr; $('dcaixes').scrollTop = scrC; }
       if (!tics.length) { sel = -1; $('dtic').innerHTML = '<p class="mut">' + esc(TX.cap) + '</p>'; $('dtnum').textContent = ''; return; }
       var i = -1; if (abans && !eraUltim) tics.forEach(function (t, k) { if (clau(t) === abans) i = k; });
-      if (i < 0) i = sol ? tics.length - 1 : 0;
+      if (i < 0) i = tics.length - 1;              // es comença per l'últim tiquet de la Z
       if (sol && clau(tics[i]) === abans) { sel = i; var tr = document.querySelector('#dtics tr[data-i="' + i + '"]'); if (tr) tr.classList.add('on'); return; }   // el mateix tiquet: no es tornen a demanar les línies
       tria(i);
     });
@@ -227,7 +249,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   $('dbots').onclick = function (e) {
     var b = e.target.closest('[data-t]'); if (!b) return;
     document.querySelectorAll('#dbots button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    tda = +b.dataset.t; carrega(); $('dllista').focus();
+    tda = +b.dataset.t; curZ = null; carrega('act'); $('dllista').focus();
   };
   $('dtics').onclick = function (e) { var r = e.target.closest('[data-i]'); if (r) { tria(+r.dataset.i); $('dllista').focus(); } };
   $('dllista').onkeydown = function (e) {
@@ -236,11 +258,12 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
     if (!k || !tics.length) return; e.preventDefault();
     tria(Math.max(0, Math.min(tics.length - 1, (sel < 0 ? 0 : sel) + k)));
   };
-  var mouDia = function (d) { var x = new Date($('ddia').value + 'T12:00:00'); if (isNaN(x)) x = new Date(); x.setDate(x.getDate() + d); $('ddia').value = avui(x); carrega(); };
+  var mouDia = function (d) { var x = new Date($('ddia').value + 'T12:00:00'); if (isNaN(x)) x = new Date(); x.setDate(x.getDate() + d); $('ddia').value = avui(x); carrega('dia'); };
   $('dant').onclick = function () { mouDia(-1); }; $('dseg').onclick = function () { mouDia(1); };
-  $('dav').onclick = function () { $('ddia').value = avui(); carrega(); };
-  $('ddia').onchange = carrega;
-  if ($('bref')) $('bref').onclick = carrega;
+  $('dav').onclick = function () { carrega('act'); };
+  $('ddia').onchange = function () { carrega('dia'); };
+  $('dzant').onclick = function () { carrega(-1); }; $('dzseg').onclick = function () { carrega(1); }; $('dzact').onclick = function () { carrega('act'); };
+  if ($('bref')) $('bref').onclick = function () { carrega('mateixa'); };
   var ult = 0; try { ult = +localStorage.getItem('erp_diadia_t') || 0; } catch (e) {}
   var b0 = document.querySelector('#dbots button[data-t="' + ult + '"]') || document.querySelector('#dbots button[data-t]');
   if (b0) b0.click();
