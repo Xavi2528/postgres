@@ -137,6 +137,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             if (!$colCamp) throw new RuntimeException(t('El fitxer no té cap columna que es pugui modificar.'));
             $db = []; foreach (q('SELECT art_cod, `' . implode('`, `', array_values(array_unique($colCamp))) . '` FROM articles') as $r) $db[(int)$r['art_cod']] = $r;
+            // Camps que són el codi d'una altra taula (els desplegables de la fitxa): el codi nou ha d'existir; si no, error i es queda l'antic
+            $taules = ['art_iva' => ['tiva', 'IVA'], 'art_gru' => ['gart', 'Grup Article'], 'art_prod' => ['gprod', 'Grup Producció'], 'art_cfab' => ['gfab', 'Centre Fabricació'],
+                       'art_mod' => ['gtipo', 'Tipus Article'], 'art_med' => ['gmed', 'Mesura'], 'art_alm' => ['almacen', 'Magatzem'], 'art_tpv' => ['cen_t32cai', 'Grup Caixa'],
+                       'art_eti' => ['gimpres', 'Etiqueta Venda'], 'art_eti1' => ['gimpres', 'Etiqueta']];
+            $valids = [];
+            foreach ($taules as $c => [$tb]) if (in_array($c, $colCamp, true)) {
+                try { $valids[$c] = []; foreach (q("SELECT g_cod FROM `$tb`") as $x) $valids[$c][(string)(int)$x['g_cod']] = true; }
+                catch (Throwable $e) { unset($valids[$c]); error_log("erpweb art_importar $tb: " . $e->getMessage()); }   // sense taula: no es comprova
+            }
             $canvis = []; $errors = []; $vistos = []; $llegides = 0;
             foreach ($files as $n => $f) {
                 if ($n <= $cap) continue;
@@ -153,6 +162,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $raw = (string)($f[$i] ?? '');
                     try { $nou = ai_fitxer(CAMPS_ART[$c], $raw); } catch (RuntimeException $e) { $errors[] = [$fila, $cod, $c, $raw, $e->getMessage()]; continue; }
                     $vell = ai_db(CAMPS_ART[$c], $db[$cod][$c]);
+                    if ($nou !== $vell && $nou !== null && isset($valids[$c]) && !isset($valids[$c][$nou])) {
+                        $errors[] = [$fila, $cod, $c, $raw, sprintf(t('el codi %s no existeix a %s: es queda l\'antic (%s)'), $nou, t($taules[$c][1]), $vell ?? t('buit'))]; continue;
+                    }
                     if ($nou !== $vell) $canvis[] = [$cod, $c, $vell, $nou];
                 }
             }
