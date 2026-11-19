@@ -78,7 +78,7 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>" data-art="<?= $f ? 1 : 0 ?>" data-nou="<?= $altaNova ? 1 : 0 ?>"
+<form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>" <?= $f ? 'data-blanc="articles.php" data-oblig="art_des"' : '' ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
       data-msg-esc="<?= h(t('Vols desar els canvis de l\'article? (Sí = desar, No = sortir sense desar)')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" id="seguent" value="">
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
@@ -217,25 +217,5 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 </section>
 <?php endif; ?>
 </form>
-<script>
-// Esc (com FACWIN): si hi ha canvis pregunta si es desen (Sí = desar, No = sortir sense desar); després torna a la pantalla en blanc.
-(function () {
-  var f = document.getElementById('fitxa'); if (!f || f.dataset.art !== '1') return;
-  var brut = f.dataset.nou === '1';
-  var marca = function (ev) { if (ev.target.id !== 'codi') brut = true; };
-  f.addEventListener('input', marca); f.addEventListener('change', marca);
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]')) return;
-    ev.preventDefault();
-    if (!brut) { location = 'articles.php'; return; }
-    window.erpPregunta(f.dataset.msgEsc).then(function (si) {
-      if (!si) { brut = false; location = 'articles.php'; return; }
-      var d = f.querySelector('[name=art_des]'); if (d && !d.value.trim()) { d.focus(); return; }
-      document.getElementById('seguent').value = '1';
-      var b = document.createElement('input'); b.type = 'hidden'; b.name = 'desar'; b.value = '1'; f.appendChild(b); f.submit();
-    });
-  });
-})();
-</script>
 <?php endif; ?>
 <?php finestra_fi(); foot();

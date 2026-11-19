@@ -44,20 +44,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: clients.php?c=' . $nc . '&alta=1'); exit;
         }
         if (isset($_POST['desar'])) {
-            if (!q1('SELECT 1 x FROM clients WHERE cli_cod = ?', [$cod])) throw new RuntimeException('Aquest client no existeix.');
+            $existeix = (bool)q1('SELECT 1 x FROM clients WHERE cli_cod = ?', [$cod]);
+            if (!$existeix && (empty($_POST['alta_nova']) || $cod < 1)) throw new RuntimeException('Aquest client no existeix.');
+            $raz = trim((string)($_POST['cli_raz'] ?? ''));
+            if (!$existeix && $raz === '') throw new RuntimeException('Posa la Raó Social.');
+            // Client nou (s'ha escrit un codi que no existia): es dona d'alta en desar, com FACWIN
+            if (!$existeix) ex('INSERT INTO clients (cli_cod, cli_raz, cli_nom, cli_al, cli_tar, cli_serie, cli_cen, cli_fes, cli_alb, cli_ialb, cli_ncop, cli_nce, cli_ncop1, cli_ncopr, cli_esp) VALUES (?,?,?,?,1,\'A\',1,\'0\',1,1,\'1\',\'1\',\'1\',\'1\',-1)',
+                [$cod, mb_substr($raz, 0, 40), mb_substr($raz, 0, 40), date('Y-m-d')]);
             f_guardar('clients', CAMPS_CLI, 'cli_cod = ?', [$cod]);
-            $msg = 'Client desat.';
+            if (!empty($_POST['seguent'])) { header('Location: clients.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
+            $msg = $existeix ? 'Client desat.' : 'Client donat d\'alta.';
         }
     } catch (Throwable $e) { error_log('erpweb clients: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['alta'])) $msg = 'Client donat d\'alta: completa la fitxa i desa.';
 
-$f = [];
-if (!$nou) {
-    if (!$cod) $cod = (int)(q1('SELECT MIN(cli_cod) m FROM clients')['m'] ?? 0);
+if (isset($_GET['desat'])) $msg = 'Client ' . (int)$_GET['desat'] . ' desat.';
+
+// Com FACWIN: s'entra amb la pantalla en blanc; s'escriu un codi: si existeix es modifica, si no, és un client nou (s'afegeix en desar)
+$f = []; $altaNova = false;
+if (!$nou && $cod > 0) {
     $f = q1('SELECT * FROM clients WHERE cli_cod = ?', [$cod]) ?? [];
-    if (!$f && $cod) $err = $err ?: "No hi ha cap client amb el codi $cod.";
-}
+    if (!$f) {
+        $altaNova = true;
+        foreach (q('SHOW COLUMNS FROM clients') as $c) $f[$c['Field']] = null;
+        $f = array_merge($f, ['cli_cod' => $cod, 'cli_al' => date('Y-m-d'), 'cli_tar' => 1, 'cli_serie' => 'A', 'cli_cen' => 1, 'cli_fes' => '0', 'cli_alb' => 1, 'cli_ialb' => 1,
+                              'cli_ncop' => '1', 'cli_nce' => '1', 'cli_ncop1' => '1', 'cli_ncopr' => '1', 'cli_esp' => -1]);
+        if (!$msg && !$err) $msg = "Client nou $cod: omple la fitxa i desa.";
+    }
+} elseif (!$nou) $cod = 0;
 $ant = $f ? q1('SELECT MAX(cli_cod) c FROM clients WHERE cli_cod < ?', [$cod])['c'] ?? null : null;
 $seg = $f ? q1('SELECT MIN(cli_cod) c FROM clients WHERE cli_cod > ?', [$cod])['c'] ?? null : null;
 
@@ -80,14 +95,16 @@ finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, no
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="clients.php?c=<?= $cod ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<form method="post" id="fitxa" class="fitxa" action="clients.php?c=<?= $cod ?>" <?= $f ? 'data-blanc="clients.php" data-oblig="cli_raz"' : '' ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
+      data-msg-esc="<?= h(t('Vols desar els canvis del client? (Sí = desar, No = sortir sense desar)')) ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" value="">
+<?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
 <div class="ccap">
  <div class="col">
   <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? h($f['cli_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="clients.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
    <?= f_dat('cli_al', 'Data Alta', $f) ?><?= f_dat('cli_baj', 'Data Baixa', $f) ?></div>
-  <div class="fila"><?= f_txt('cli_raz', 'Raó Social', $f, 40, 36) ?></div>
+  <div class="fila"><?= f_txt('cli_raz', 'Raó Social', $f, 40, 36, $altaNova ? ' autofocus required' : '') ?></div>
   <div class="fila"><?= f_txt('cli_nom', 'Nom', $f, 40, 36) ?><?= f_txt('cli_dni', 'NIF', $f, 12, 12) ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 10) ?></div>
   <div class="fila"><?= f_txt('cli_per', 'Contacte', $f, 25, 36) ?><?= f_sel('cli_cen', 'Centre Cost', $f, f_opciones('gcentro')) ?></div>
   <div class="fila"><?= f_txt('cli_dom', 'Domicili', $f, 40, 36) ?><?= f_txt('cli_noi', 'ROI (Nº Op. Intracomunitari)', $f, 20, 16) ?></div>

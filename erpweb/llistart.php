@@ -38,11 +38,10 @@ finestra($titol, 'llistat', llistat_botons());
   <fieldset class="caixeta fila"><label class="k"><input type="checkbox" name="alta" value="1" checked> <?= h(t('Alta')) ?></label><label class="k"><input type="checkbox" name="baixa" value="1"> <?= h(t('Baixa')) ?></label></fieldset>
   <p class="mut"><?= h(t('Per a Excel o CSV, fes servir els botons de dalt.')) ?></p>
   <fieldset class="caixeta"><legend><?= h(t('Modificar articles amb Excel')) ?></legend>
-   <button type="button" id="artxls">📊 <?= h(t('Excel per modificar')) ?></button>
+   <a class="btn" href="art_excel.php">📊 <?= h(t('Excel per modificar')) ?></a>
    <a class="btn sec" href="art_importar.php">⬆ <?= h(t('Entrar Excel modificat')) ?></a>
-   <p class="mut"><?= h(t('Tots els camps dels articles filtrats. En vermell, els que no es poden modificar. No canviïs la fila 1 ni la columna art_cod.')) ?></p>
+   <p class="mut"><?= h(t('Tots els articles amb tots els camps (sense filtres). En vermell, els que no es poden modificar. No canviïs la fila 1 ni la columna art_cod. El fitxer es desa a la carpeta de Baixades (Descargas) del navegador.')) ?></p>
   </fieldset>
-  <script>document.getElementById('artxls').addEventListener('click', function () { location.href = 'art_excel.php?' + new URLSearchParams(new FormData(document.getElementById('fitxa'))).toString(); });</script>
  </div>
 </div>
 </form>

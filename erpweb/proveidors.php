@@ -32,21 +32,34 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: proveidors.php?c=' . $nc . '&alta=1'); exit;
         }
         if (isset($_POST['desar'])) {
-            if (!q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$cod])) throw new RuntimeException('Aquest proveïdor no existeix.');
+            $existeix = (bool)q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$cod]);
+            if (!$existeix && (empty($_POST['alta_nova']) || $cod < 1)) throw new RuntimeException('Aquest proveïdor no existeix.');
+            $raz = trim((string)($_POST['g_des'] ?? ''));
+            if (!$existeix && $raz === '') throw new RuntimeException('Posa la Raó Social.');
+            // Proveïdor nou (s'ha escrit un codi que no existia): es dona d'alta en desar, com FACWIN
+            if (!$existeix) ex("INSERT INTO proveed (g_cod, g_des, g_nom, g_al, cli_serie) VALUES (?,?,?,?,'A')", [$cod, mb_substr($raz, 0, 40), mb_substr($raz, 0, 40), date('Y-m-d')]);
             f_guardar('proveed', CAMPS_PROV, 'g_cod = ?', [$cod]);
-            $msg = 'Proveïdor desat.';
+            if (!empty($_POST['seguent'])) { header('Location: proveidors.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
+            $msg = $existeix ? 'Proveïdor desat.' : 'Proveïdor donat d\'alta.';
         }
     } catch (Throwable $e) { error_log('erpweb proveidors: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['alta'])) $msg = 'Proveïdor donat d\'alta: completa la fitxa i desa.';
 
-$f = [];
+if (isset($_GET['desat'])) $msg = 'Proveïdor ' . (int)$_GET['desat'] . ' desat.';
+
+// Com FACWIN: s'entra amb la pantalla en blanc; s'escriu un codi: si existeix es modifica, si no, és un proveïdor nou (s'afegeix en desar)
+$f = []; $altaNova = false;
 try {
-    if (!$nou) {
-        if (!$cod) $cod = (int)(q1('SELECT MIN(g_cod) m FROM proveed')['m'] ?? 0);
+    if (!$nou && $cod > 0) {
         $f = q1('SELECT * FROM proveed WHERE g_cod = ?', [$cod]) ?? [];
-        if (!$f && $cod) $err = $err ?: "No hi ha cap proveïdor amb el codi $cod.";
-    }
+        if (!$f) {
+            $altaNova = true;
+            foreach (q('SHOW COLUMNS FROM proveed') as $c) $f[$c['Field']] = null;
+            $f = array_merge($f, ['g_cod' => $cod, 'g_al' => date('Y-m-d'), 'cli_serie' => 'A']);
+            if (!$msg && !$err) $msg = "Proveïdor nou $cod: omple la fitxa i desa.";
+        }
+    } elseif (!$nou) $cod = 0;
 } catch (Throwable $e) { error_log('erpweb proveidors: ' . $e->getMessage()); $err = motivo_bd($e); }
 $ant = $f ? (q1('SELECT MAX(g_cod) c FROM proveed WHERE g_cod < ?', [$cod])['c'] ?? null) : null;
 $seg = $f ? (q1('SELECT MIN(g_cod) c FROM proveed WHERE g_cod > ?', [$cod])['c'] ?? null) : null;
@@ -54,7 +67,7 @@ $seg = $f ? (q1('SELECT MIN(g_cod) c FROM proveed WHERE g_cod > ?', [$cod])['c']
 head('Proveïdors');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Proveïdors', 'proveidors', [
-    ['pdf', 'Document PDF del proveïdor', $f ? 'pdf:pdf.php?t=prov&c=' . $cod : null], ['refrescar', 'Desfer els canvis', $nou ? 'href:proveidors.php' : 'href:proveidors.php?c=' . $cod], ['llistat', 'Llistat Proveïdors'],
+    ['pdf', 'Document PDF del proveïdor', $f && !$altaNova ? 'pdf:pdf.php?t=prov&c=' . $cod : null], ['refrescar', 'Desfer els canvis', $nou ? 'href:proveidors.php' : 'href:proveidors.php?c=' . $cod], ['llistat', 'Llistat Proveïdors'],
     ['nou', 'Alta Proveïdor', 'href:proveidors.php?nou=1'], ['esborrar', 'Esborrar'],
     ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
@@ -70,14 +83,16 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="proveidors.php?c=<?= $cod ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<form method="post" id="fitxa" class="fitxa" action="proveidors.php?c=<?= $cod ?>" <?= $f ? 'data-blanc="proveidors.php" data-oblig="g_des"' : '' ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
+      data-msg-esc="<?= h(t('Vols desar els canvis del proveïdor? (Sí = desar, No = sortir sense desar)')) ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" value="">
+<?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
 <div class="ccap">
  <div class="col">
   <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? h($f['g_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="proveidors.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
    <?= f_dat('g_al', 'Data Alta', $f) ?><?= f_dat('g_baj', 'Data Baixa', $f) ?></div>
-  <div class="fila"><?= f_txt('g_des', 'Raó Social', $f, 40, 36) ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 10) ?></div>
+  <div class="fila"><?= f_txt('g_des', 'Raó Social', $f, 40, 36, $altaNova ? ' autofocus required' : '') ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 10) ?></div>
   <div class="fila"><?= f_txt('g_nom', 'Nom', $f, 40, 36) ?><?= f_txt('g_dni', 'CIF', $f, 12, 12) ?></div>
   <div class="fila"><?= f_txt('g_dom', 'Domicili', $f, 40, 36) ?><?= f_txt('g_per', 'Contacte', $f, 30, 30) ?></div>
   <div class="fila"><?= f_txt('g_pob', 'Població', $f, 40, 36) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>

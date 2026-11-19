@@ -1,19 +1,12 @@
 <?php
 // Excel per modificar articles: totes les columnes de la taula articles, una fila per article.
 // Les columnes que es poden modificar (CAMPS_ART, les mateixes que desa la fitxa) van en negre; la resta, en vermell (no es tornaran a entrar).
-// La fila 1 porta el nom del camp: no s'ha de canviar, perquè serveix per tornar a entrar el fitxer. Filtres: els del Llistat Articles.
+// La fila 1 porta el nom del camp: no s'ha de canviar, perquè serveix per tornar a entrar el fitxer. Surten tots els articles, sense filtres.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/articles_camps.php';
 require_login();
-$g = $_GET;
-$w = []; $p = [];
-if ((int)($g['art_i'] ?? 0)) { $w[] = 'art_cod >= ?'; $p[] = (int)$g['art_i']; }
-if ((int)($g['art_f'] ?? 0)) { $w[] = 'art_cod <= ?'; $p[] = (int)$g['art_f']; }
-foreach (['gart' => 'art_gru', 'gprod' => 'art_prod', 'gcai' => 'art_tpv', 'tip' => 'art_mod', 'cfab' => 'art_cfab'] as $k => $c) if (($g[$k] ?? '') !== '') { $w[] = "$c = ?"; $p[] = (int)$g[$k]; }
-if (($g['fab'] ?? 'tots') === 'si') $w[] = 'art_fab = 1'; elseif (($g['fab'] ?? 'tots') === 'no') $w[] = 'COALESCE(art_fab, 0) = 0';
-$alta = !empty($g['alta']); $baixa = !empty($g['baixa']);
-if ($alta && !$baixa) $w[] = 'art_baj IS NULL'; elseif ($baixa && !$alta) $w[] = 'art_baj IS NOT NULL';
-$ord = ['alfa' => 'art_des, art_cod', 'gart' => 'art_gru, art_cod', 'gprod' => 'art_prod, art_cod'][$g['ord'] ?? ''] ?? 'art_cod';
+// Sempre TOTS els articles (alta i baixa), sense filtres, per codi (decidit amb l'usuari el 19/11/2026)
+$w = []; $p = []; $ord = 'art_cod';
 try {
     $cols = []; foreach (q('SHOW COLUMNS FROM articles') as $c) $cols[$c['Field']] = strtolower((string)$c['Type']);
     // art_cod primer (identifica l'article), art_des segon; la resta en l'ordre de la taula
@@ -55,7 +48,7 @@ foreach ($rs as $a) {
 $colsXml = ''; foreach ($amples as $i => $wd) $colsXml .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $wd . '" customWidth="1"/>';
 $ult = $ref(count($cols) - 1, max(1, $r));
 $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>'
-       . '<cols>' . $colsXml . '</cols><sheetData>' . implode('', $fil) . '</sheetData><autoFilter ref="A1:' . $ult . '"/>';
+       . '<cols>' . $colsXml . '</cols><sheetData>' . implode('', $fil) . '</sheetData>';
 // Full "Llistes": una columna per camp; les cel·les d'aquests camps tenen una llista desplegable (avisa si s'escriu una altra cosa, però ho deixa)
 $fullL = []; $valid = ''; $nv = 0; $li = 0; $maxL = 0;
 foreach ($llistes as $c => $ops) { $maxL = max($maxL, count($ops)); }
@@ -85,7 +78,7 @@ $tmp = tempnam(sys_get_temp_dir(), 'xlsx'); @unlink($tmp); $z = new ZipArchive()
 if ($z->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) { http_response_code(500); echo h(t('No s\'ha pogut crear el fitxer Excel.')); exit; }
 $z->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
 $z->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
-$z->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Articles" sheetId="1" r:id="rId1"/><sheet name="Llistes" sheetId="2" r:id="rId3"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Articles!$A$1:$' . preg_replace('/\d+$/', '', $ult) . '$' . max(1, $r) . '</definedName></definedNames></workbook>');
+$z->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Articles" sheetId="1" r:id="rId1"/><sheet name="Llistes" sheetId="2" r:id="rId3"/></sheets></workbook>');
 $z->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>');
 $z->addFromString('xl/worksheets/sheet1.xml', $sheet);
 $z->addFromString('xl/worksheets/sheet2.xml', $sheet2);

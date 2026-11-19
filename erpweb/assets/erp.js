@@ -303,6 +303,26 @@
     });
   });
 
+  // ---- Fitxes (Articles, Clients, Proveïdors), com FACWIN: Esc → si hi ha canvis pregunta si es desen
+  //      (Sí = desar, No = sortir sense desar) i torna a la fitxa en blanc (data-blanc). data-oblig = camp obligatori per desar.
+  (function () {
+    var f = document.querySelector('form#fitxa[data-blanc]'); if (!f) return;
+    var brut = f.dataset.nou === '1';
+    var marca = function (ev) { if (ev.target.id !== 'codi') brut = true; };
+    f.addEventListener('input', marca); f.addEventListener('change', marca);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]')) return;
+      ev.preventDefault();
+      if (!brut) { location = f.dataset.blanc; return; }
+      window.erpPregunta(f.dataset.msgEsc).then(function (si) {
+        if (!si) { brut = false; location = f.dataset.blanc; return; }
+        var o = f.dataset.oblig && f.querySelector('[name="' + f.dataset.oblig + '"]'); if (o && !o.value.trim()) { o.focus(); return; }
+        var s = f.querySelector('[name=seguent]'); if (s) s.value = '1';
+        var b = document.createElement('input'); b.type = 'hidden'; b.name = 'desar'; b.value = '1'; f.appendChild(b); f.submit();
+      });
+    });
+  })();
+
   // ---- Reloj de la barra de estado ----
   var hora = document.getElementById('hora');
   if (hora) setInterval(function () { var d = new Date(); hora.textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'); }, 1000);
