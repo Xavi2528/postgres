@@ -2,6 +2,17 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // Comentari memo de l'article i Encàrrecs Botigues (encarrecs.php)
+    "tret de l'arxiu" => 'sacado del archivo', 'desa per guardar-lo' => 'guarda para conservarlo', 'Encàrrecs Botigues' => 'Encargos Tiendas', 'Encàrrecs' => 'Encargos',
+    'Cap encàrrec aquest dia.' => 'Ningún encargo este día.', 'Tria un encàrrec de la llista.' => 'Elige un encargo de la lista.', 'Servit' => 'Servido', 'Pendent' => 'Pendiente',
+    'de plantilla' => 'de plantilla', 'A compte' => 'A cuenta', 'Falta per pagar' => 'Falta por pagar', 'Persones' => 'Personas', 'Caixer/a' => 'Cajero/a', 'Textos' => 'Textos',
+    'Anul·lar encàrrec' => 'Anular encargo', "Anul·lar l'encàrrec nº" => 'Anular el encargo nº', 'Encàrrec anul·lat.' => 'Encargo anulado.', 'Estat' => 'Estado',
+    "Només un ADMINISTRADOR pot anul·lar encàrrecs.\nCodi de l'administrador:" => "Solo un ADMINISTRADOR puede anular encargos.\nCódigo del administrador:",
+    "Té diners a compte: no es pot anul·lar. Cal tornar-los a la botiga amb MOVIMENT (sortida) posant el nº d'encàrrec." => 'Tiene dinero a cuenta: no se puede anular. Hay que devolverlo en la tienda con MOVIMIENTO (salida) poniendo el nº de encargo.',
+    'Ja està servit: no es pot anul·lar.' => 'Ya está servido: no se puede anular.', "No existeix aquest encàrrec." => 'No existe este encargo.', "Aquest encàrrec ja està servit." => 'Este encargo ya está servido.',
+    "Aquest encàrrec té diners a compte: no es pot anul·lar. Cal tornar-los a la botiga amb MOVIMENT (sortida) posant el nº d'encàrrec." => 'Este encargo tiene dinero a cuenta: no se puede anular. Hay que devolverlo en la tienda con MOVIMIENTO (salida) poniendo el nº de encargo.',
+    "Només un administrador pot anul·lar encàrrecs: cal el seu codi." => 'Solo un administrador puede anular encargos: hace falta su código.', 'Massa intents. Espera 15 minuts o escriu la llave mestra.' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.',
+    "Codi incorrecte o sense permís per anul·lar encàrrecs." => 'Código incorrecto o sin permiso para anular encargos.',
     // Dia a dia Botigues (botigues.php)
     'Term.' => 'Term.', 'Es refresca sol cada 10 segons' =>'Se refresca solo cada 10 segundos', 'últim' => 'último', 'Z anterior' => 'Z anterior','Z actual' => 'Z actual', 'Z següent' => 'Z siguiente', 'No hi ha cap Z anterior.' => 'No hay ninguna Z anterior.', 'No hi ha cap Z posterior.' => 'No hay ninguna Z posterior.',
     'Treballador' => 'Trabajador','Saldo anterior' => 'Saldo anterior', 'FIAT CLIENTS' => 'FIADO CLIENTES', 'SORTIDA' => 'SALIDA', 'SALDO' => 'SALDO', 'CANVI' => 'CAMBIO',

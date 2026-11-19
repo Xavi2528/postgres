@@ -6,6 +6,7 @@ require __DIR__ . '/inc/form.php';
 require_login();
 
 require __DIR__ . '/inc/articles_camps.php';   // CAMPS_ART (també els fa servir l'Excel per modificar)
+art_memo_columna();                            // comentari com a camp memo (la primera vegada crea la columna i hi passa els .RTF)
 
 $cod = (int)($_GET['c'] ?? 0); $nou = isset($_GET['nou']); $msg = ''; $err = '';
 
@@ -174,7 +175,11 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
   </fieldset>
   <?= f_num('art_ho', 'Hores fabricació', $f) ?>
 </div><div>
-  <?= f_txt('art_bmp', 'Imatge', $f, 50) ?><?= f_txt('art_tex', 'Comentari', $f, 50) ?><?= f_chk('art_texe', 'Mostrar Dades Comentari', $f) ?>
+  <?= f_txt('art_bmp', 'Imatge', $f, 50) ?>
+  <?php $memo = (string)($f['art_memo'] ?? ''); $deRtf = $memo === '' && !$buida ? art_memo_antic((string)($f['art_tex'] ?? '')) : ''; ?>
+  <label class="c" style="grid-template-columns:1fr"><span><?= h(t('Comentari')) ?><?= $deRtf !== '' ? ' <small class="mut">(' . h(t("tret de l'arxiu") . ' ' . $f['art_tex']) . ': ' . h(t('desa per guardar-lo')) . ')</small>' : '' ?></span><textarea name="art_memo" rows="8"><?= h($memo !== '' ? $memo : $deRtf) ?></textarea></label>
+  <?= f_chk('art_texe', 'Mostrar Dades Comentari', $f) ?>
+  <input type="hidden" name="art_tex" value="<?= h($f['art_tex'] ?? '') ?>">
   <?= f_num('art_enva', 'Codi Equiv. Stock', $f) ?><?= f_num('art_codf', 'Codi Fabricació', $f) ?><?= f_num('art_imp', 'Impresora', $f) ?>
 </div></div></section>
 

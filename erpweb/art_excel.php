@@ -5,6 +5,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/articles_camps.php';
 require_login();
+art_memo_columna();
 // Sempre TOTS els articles (alta i baixa), sense filtres, per codi (decidit amb l'usuari el 19/11/2026)
 $w = []; $p = []; $ord = 'art_cod';
 try {

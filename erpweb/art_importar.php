@@ -8,6 +8,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/articles_camps.php';
 require_login();
+art_memo_columna();
 
 function ai_taula(): void {
     ex('CREATE TABLE IF NOT EXISTS art_canvis (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, lot VARCHAR(20) NOT NULL, data DATETIME NOT NULL, usuari VARCHAR(40) NULL, fitxer VARCHAR(120) NULL,

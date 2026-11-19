@@ -361,6 +361,21 @@ if ($a === 'art_buscar') {
     if (ctype_digit($qs)) json_out(q('SELECT art_cod c, art_des d FROM t11art WHERE art_cod = ? OR art_des LIKE ? ORDER BY art_des LIMIT 20', [(int)$qs, '%' . $qs . '%']));
     json_out(q('SELECT art_cod c, art_des d FROM t11art WHERE art_des LIKE ? ORDER BY art_des LIMIT 20', ['%' . $qs . '%']));
 }
+/** Comentari de l'article com a camp memo (articles.art_memo de la base de l'empresa, el que s'escriu a la fitxa de l'Oficina; 19/11/2026).
+ *  Només amb multiempresa: la base de l'empresa és empresas.base_datos de la central (la del TPV és la de vistes). Sense res → ''. */
+function art_memo_oficina(int $art): string {
+    if (!es_multi()) return '';
+    try {
+        static $base = false;
+        if ($base === false) {
+            require_once __DIR__ . '/inc/central.php';
+            $cur = (string)(q1('SELECT DATABASE() b')['b'] ?? '');
+            $base = (string)(qc1('SELECT base_datos FROM empresas WHERE base_tpv = ?', [$cur])['base_datos'] ?? '');
+        }
+        if (!nombre_base_ok($base)) return '';
+        return trim((string)(q1("SELECT art_memo FROM `$base`.articles WHERE art_cod = ?", [$art])['art_memo'] ?? ''));
+    } catch (Throwable $e) { return ''; }   // encara sense la columna (no s'ha obert cap fitxa d'article a l'Oficina) o sense permís
+}
 // ---------- ARTÍCULO: comentario y alérgenos (botones Comentari / Al·lèrgens) ----------
 if ($a === 'art_info') {
     $c = (int)($_GET['c'] ?? 0);
@@ -373,7 +388,9 @@ if ($a === 'art_info') {
             if (in_array((int)$r['c'], $codes, true)) $al[] = ['c' => (int)$r['c'], 't1' => trim((string)$r['t1']), 't2' => trim((string)$r['t2']), 'd1' => trim((string)$r['d1']), 'd2' => trim((string)$r['d2'])];
     } catch (Throwable $e) {}
     $tex = trim((string)$art['art_tex']);
-    if (preg_match('/\.(rtf|txt)$/i', $tex)) {                                 // como el tpvwin: art_tex es el nombre del archivo del comentario (llega en Rebre dades)
+    $memo = art_memo_oficina($c);                                               // primer el comentari MEMO de la fitxa de la Oficina
+    if ($memo !== '') $tex = $memo;
+    elseif (preg_match('/\.(rtf|txt)$/i', $tex)) {                                 // como el tpvwin: art_tex es el nombre del archivo del comentario (llega en Rebre dades)
         try { $tex = trim((string)(q1('SELECT tex FROM ' . tcom('tpv_textos') . ' WHERE nom = ?', [strtoupper(basename(str_replace('\\', '/', $tex)))])['tex'] ?? '')); } catch (Throwable $e) { $tex = ''; }
     }
     json_out(['d' => $art['art_des'], 'tex' => $tex, 'ale' => $al]);
