@@ -39,6 +39,7 @@ finestra($titol, 'llistat', llistat_botons());
   <p class="mut"><?= h(t('Per a Excel o CSV, fes servir els botons de dalt.')) ?></p>
   <fieldset class="caixeta"><legend><?= h(t('Modificar articles amb Excel')) ?></legend>
    <button type="button" id="artxls">📊 <?= h(t('Excel per modificar')) ?></button>
+   <a class="btn sec" href="art_importar.php">⬆ <?= h(t('Entrar Excel modificat')) ?></a>
    <p class="mut"><?= h(t('Tots els camps dels articles filtrats. En vermell, els que no es poden modificar. No canviïs la fila 1 ni la columna art_cod.')) ?></p>
   </fieldset>
   <script>document.getElementById('artxls').addEventListener('click', function () { location.href = 'art_excel.php?' + new URLSearchParams(new FormData(document.getElementById('fitxa'))).toString(); });</script>
