@@ -405,7 +405,7 @@ $('grid').onclick = e => {
 
 // ---------- ticket ----------
 function pintaTicket() {
-  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${esc(l.d)}</td><td class="n">${l.can}</td><td class="n">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
+  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${esc(l.d)}${l.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(l.nota) + '</small>' : ''}</td><td class="n">${l.can}</td><td class="n">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
     + (encRef && encRef.efe > 0 && lines.length ? `<tr style="color:#0a0;font-weight:700" title="Encàrrec nº ${encRef.doc}"><td>DINERS A COMPTE</td><td></td><td></td><td class="n">-${es(encRef.efe)}</td></tr>` : '')   // com la línia 'E' del tpvwin
     + (encRef && encRef.mod && encRef.efe > 0 && lines.length ? `<tr style="font-weight:700;color:${total() < encRef.efe - 0.004 ? '#c00' : '#00c'}"><td>${total() < encRef.efe - 0.004 ? 'SALDO NEGATIU: TORNA A POSAR ARTICLES' : 'SALDO (falta per pagar)'}</td><td></td><td></td><td class="n">${es(total() - encRef.efe)}</td></tr>` : '')
     + '<tr class="vacia"><td colspan="4"></td></tr>';
@@ -420,7 +420,15 @@ function pintaTicket() {
   if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];
 }
 const total = () => r2(lines.reduce((s, l) => s + r2(l.can * l.pre), 0));
-$('lines').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; sel = +tr.dataset.i; pintaTicket(); };
+// En un ENCÀRREC, tocar la línia que ja està marcada = posar-li una NOTA («sense sucre», «escriure FELICITATS»...)
+$('lines').onclick = e => {
+  const tr = e.target.closest('tr[data-i]'); if (!tr) return; const i = +tr.dataset.i;
+  if (encModo() && i === sel && lines[i]) {
+    const t = prompt('NOTA per a «' + lines[i].d + '» (buit = treure-la):', lines[i].nota || '');
+    if (t !== null) lines[i].nota = t.replace(/\s+/g, ' ').trim().slice(0, 60);
+  }
+  sel = i; pintaTicket();
+};
 function pintaTarifa() {
   const t = D.tarifas.find(x => x.c === tarifa);
   $('tarNom').textContent = t ? t.d : 'Tarifa ' + tarifa;
@@ -534,7 +542,7 @@ async function pintaEncDet() {
   const e = encE(); document.querySelectorAll('#encLista tr').forEach(t => t.classList.toggle('on', +t.dataset.r === encSel));
   if (!e) { $('encLin').innerHTML = ''; $('encInf').innerHTML = ''; return; }
   const l = await api('enc_lin', '&doc=' + e.doc); if (!l || +e.doc !== encSel) return;
-  $('encLin').innerHTML = l.map(x => `<tr><td>${esc(x.d || '')}</td><td class="n">${+x.can}</td><td class="n">${es(+x.pre)}</td><td class="n">${es(+x.imp)}</td></tr>`).join('');
+  $('encLin').innerHTML = l.map(x => `<tr><td>${esc(x.d || '')}${x.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(x.nota) + '</small>' : ''}</td><td class="n">${+x.can}</td><td class="n">${es(+x.pre)}</td><td class="n">${es(+x.imp)}</td></tr>`).join('');
   $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
 }
 const encMou = n => { const d = new Date(encF + 'T12:00'); d.setDate(d.getDate() + n); encF = isoD(d); encSel = null; pintaEncLista(); };
@@ -571,9 +579,9 @@ async function encATiquet(mod) {
   const j = await api('enc_ver', '&doc=' + e.doc); if (!j) return;
   if (j.error) { $('encErr').textContent = j.error; pintaEncLista(); return; }
   parkRef = null; setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null);
-  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = '';
+  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1, nota: l.nota || ''})); sel = lines.length - 1; buf = '';
   encNou = null; encRef = {doc: +e.doc, efe: j.efe, nom: j.nomc, tel: j.tel || '', fec: j.fec, hor: j.hor || '', lin: j.lin || [], per: j.per || '', ob: !!+j.ob, mod: !!mod}; pintaTicket(); pintaTarifa(); shut('mEnc');
-  toast(mod ? 'Encàrrec nº ' + e.doc + ' carregat: canvia el tiquet i prem el TOTAL per guardar-lo.' :'Encargo cargado. ' + (j.efe > 0 ? 'A cuenta ' + es(j.efe) + ' €: se descontará al cobrar.' : 'Cóbralo.'));
+  toast(mod ? 'Encàrrec nº ' + e.doc + ' carregat: canvia el tiquet (toca 2 cops una línia per posar-hi una NOTA) i prem el TOTAL per guardar-lo.' :'Encargo cargado. ' + (j.efe > 0 ? 'A cuenta ' + es(j.efe) + ' €: se descontará al cobrar.' : 'Cóbralo.'));
 }
 $('encTiq').onclick = () => encATiquet(false); $('encMod').onclick = () => encATiquet(true);
 // ENTRAR ENCARREC (com el tpvwin): demana la data, torna a la caixa amb el rètol ** ENCARREC ** i el TOTAL obre la fitxa
@@ -582,7 +590,7 @@ $('encV3no').onclick = () => encV(1);
 $('encV3ok').onclick = () => {
   if (!$('encFecN').value) return;
   encRef = null; encNou = {fec: $('encFecN').value, t: lines.length > 0}; shut('mEnc'); pintaTicket(); pintaTarifa();
-  toast('ENCÀRREC del ' + encNou.fec.split('-').reverse().join('/') + ': posa els articles i prem el TOTAL');
+  toast('ENCÀRREC del ' + encNou.fec.split('-').reverse().join('/') + ': posa els articles (toca 2 cops una línia per posar-hi una NOTA) i prem el TOTAL');
 };
 function abreEncForm() {
   const r = encRef && encRef.mod ? encRef : null;
@@ -630,7 +638,7 @@ async function encGuarda(cobro, efectivo, impCob) {
   const r = encRef && encRef.mod ? encRef : null;
   const lin = [...document.querySelectorAll('#encTx [data-l]')].map(i => i.value);
   if (impCob) $('encImpC').checked = true;                    // CAIXA/IMPRIMIR = imprimir el del client
-  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0, cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
+  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0, cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
   if (j.error) return j.error;
   shut('mPay'); shut('mForma');
   const imp = [$('encImpC').checked, $('encImpO').checked];
@@ -648,7 +656,7 @@ async function encImprimir(docs, tit) {
   for (const d of docs) {
     let e = encL.find(x => +x.doc === +d); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => +x.doc === +d) : null; }
     const l = await api('enc_lin', '&doc=' + d); if (!e || !l) continue;
-    h += `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3><p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>`).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}${e.obs ? '<br>' + esc(e.obs) : ''}<br><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
+    h += `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3><p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}${e.obs ? '<br>' + esc(e.obs) : ''}<br><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
   }
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Encàrrecs</title><style>body{font:14px monospace;width:72mm;margin:0}.t{page-break-after:always;padding:4px}h3{margin:4px 0}table{width:100%;border-collapse:collapse}</style>${h}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close();
 }

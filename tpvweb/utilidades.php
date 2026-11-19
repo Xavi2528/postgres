@@ -13,18 +13,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ex('UPDATE t13tra SET g_act = 0 WHERE g_cod = ?', [(int)$_POST['cod']]);
         $msg = 'Listo: salió sin registrar horas en el control de presencia.';
     } elseif ($acc === 'enc') {
-        $d = (int)$_POST['doc']; $e = q1("SELECT tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?", [$d]);
-        $mov = q1("SELECT 1 x FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$zAct, $d]);
-        if (!$e || trim((string)$e['tpv_tic']) !== '') $msg = 'Ese encargo ya no está pendiente.';
-        elseif ((float)$e['tpv_efe'] > 0 && !$mov) $msg = 'Ese encargo tiene dinero a cuenta de un Z anterior: devuélvelo primero con Moviment (salida) y vuelve a anularlo.';
-        else {
-            $pdo = db(); $pdo->beginTransaction();
-            try {
-                if ($mov) ex("DELETE FROM t42mov WHERE g_numz = ? AND g_doc = ? AND g_any = 'E'", [$zAct, $d]);
-                ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$d]); ex('DELETE FROM t71enc WHERE tpv_doc = ?', [$d]);
-                $pdo->commit(); $msg = 'Encargo ' . $d . ' anulado' . ($mov ? ' (se ha quitado también lo entregado a cuenta de este Z).' : '.');
-            } catch (Throwable $e2) { $pdo->rollBack(); $msg = 'Error: ' . err_msg($e2); }
-        }
+        // Decidit 19/11/2026: els encàrrecs NOMÉS els anul·la un administrador des de la pantalla d'ENCÀRRECS de la caixa.
+        $msg = "Els encàrrecs només els pot anul·lar un administrador des de la pantalla d'ENCÀRRECS de la caixa.";
     } elseif ($acc === 'mov') {
         ex('DELETE FROM t42mov WHERE g_numz = ? AND g_hor = ? AND g_cod = ? AND g_imp = ? AND g_doc IS NULL AND g_pag IS NULL AND g_tip IN (0,1)', [$zAct, $_POST['hor'], (int)$_POST['cod'], (float)$_POST['imp']]);
         $msg = 'Movimiento anulado: el saldo de caja se ha recalculado.';
@@ -50,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 head('Utilitats', 'utilidades.php', true);
 $tiles = [
-    ['ANUL.LAR CREDIT COBRAT', '💰', '?x=cred'], ['SALIR SIN CONTROL PRESENCIA', '🚶', '?x=pres'], ['ANUL.LAR ENCARRECS', '📝', '?x=enc'], ['ANUL.LAR MISSATGE', '🟧', null],
+    ['ANUL.LAR CREDIT COBRAT', '💰', '?x=cred'], ['SALIR SIN CONTROL PRESENCIA', '🚶', '?x=pres'], ['ANUL.LAR ENCARRECS', '📝', null], ['ANUL.LAR MISSATGE', '🟧', null],
     ['ANUL.LAR TASQUES', '📅', null], ['ANUL.LAR PENDENT PER COBRAR/PARKING', '🎫', '?x=parking'], ['ALTA CLIENTS CODI', '🧑‍🤝‍🧑', 'clientes.php'], ['INICIA MAGATZEM', '📄', null],
     ['Nº Z/DEVOLUCION', '🅩', null], ['IMPRESORA ARTICLE', '🖨️', null], ['BORRAR ARXIUS', '🗑️', null], ['ANUL.LAR MOVIMENTS', '👛', '?x=mov'],
 ];
@@ -68,9 +58,7 @@ if ($x === 'parking') {
     foreach (q('SELECT g_cod, g_des, g_fec, g_hore FROM t13tra WHERE g_act = 1 AND g_baja IS NULL ORDER BY g_des') as $t) { echo '<tr><td>' . h($t['g_des']) . '</td><td>' . h(fecha_es($t['g_fec'])) . ' ' . h(substr((string)$t['g_hore'], 0, 5)) . '</td><td>'; $f('pres', ['cod' => $t['g_cod']], 'Salir'); echo '</td></tr>'; }
     echo '</table><p><a href="utilidades.php">← Utilitats</a></p></div>';
 } elseif ($x === 'enc') {
-    echo '<div class="card" style="max-width:980px;margin:0 auto"><h2>Anular encargos pendientes</h2><div class="scroll"><table><tr><th>Nº</th><th>Entrega</th><th>Cliente</th><th>Tel.</th><th class="n">Total</th><th class="n">A cuenta</th><th></th></tr>';
-    foreach (q("SELECT tpv_doc, tpv_fec, tpv_nomc, tpv_tel, tpv_tot, tpv_efe FROM t71enc WHERE tpv_tic IS NULL OR tpv_tic = '' ORDER BY tpv_fec DESC, tpv_doc DESC LIMIT 200") as $t) { echo '<tr><td>' . (int)$t['tpv_doc'] . '</td><td>' . h(fecha_es($t['tpv_fec'])) . '</td><td>' . h($t['tpv_nomc']) . '</td><td>' . h($t['tpv_tel']) . '</td><td class="n">' . money($t['tpv_tot']) . '</td><td class="n">' . ((float)$t['tpv_efe'] > 0 ? money($t['tpv_efe']) : '') . '</td><td>'; $f('enc', ['doc' => $t['tpv_doc']], 'Anular'); echo '</td></tr>'; }
-    echo '</table></div><p><a href="utilidades.php">← Utilitats</a></p></div>';
+    echo '<div class="card" style="max-width:980px;margin:0 auto"><h2>Anul·lar encàrrecs</h2><p>Els encàrrecs només els pot anul·lar un administrador des de la pantalla d\'ENCÀRRECS de la caixa (si tenen diners a compte, primer cal tornar-los amb MOVIMENT de sortida posant el nº d\'encàrrec).</p><p><a href="utilidades.php">← Utilitats</a></p></div>';
 } elseif ($x === 'mov') {
     echo '<div class="card" style="max-width:980px;margin:0 auto"><h2>Anular movimientos del Z ' . $zAct . '</h2><table><tr><th>Hora</th><th>Tipo</th><th>Descripción</th><th>Dependienta</th><th class="n">Importe</th><th></th></tr>';
     foreach (q('SELECT g_hor, g_cod, g_des, g_nom, g_nomj, g_imp, g_tip FROM t42mov WHERE g_numz = ? AND g_doc IS NULL AND g_pag IS NULL AND g_tip IN (0,1) ORDER BY g_hor', [$zAct]) as $m) {

@@ -406,7 +406,7 @@ if ($a === 'enc_dia') {
     // pl = 1: encàrrec generat de la plantilla (tpv_dia 'SI', com el tpvwin) → surt d'un altre color
     json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
 }
-if ($a === 'enc_lin') json_out(q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [(int)($_GET['doc'] ?? 0)]));
+if ($a === 'enc_lin') json_out(enc_lin_notas((int)($_GET['doc'] ?? 0), q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [(int)($_GET['doc'] ?? 0)])));
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -416,6 +416,34 @@ if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // 
     ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [$d]); ex("UPDATE t71encl SET tpv_tic = 'SI' WHERE tpv_doc = ?", [$d]);
     json_out(['ok' => true]);
 }
+// Nota per línia de l'encàrrec («sense sucre», «escriure FELICITATS»...). T71ENCL (format del tpvwin) no té on posar-la:
+// va a la taula pròpia tpw_encnota (tienda + doc + línia), que es crea sola com tpw_planlog.
+// Ojo: CREATE TABLE fa commit implícit → cridar enc_nota_tabla() ABANS d'obrir la transacció.
+function enc_nota_tabla(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { db()->query('SELECT 1 FROM tpw_encnota LIMIT 1'); return; } catch (Throwable $e) {}
+    $e = cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    try { db()->exec("CREATE TABLE tpw_encnota (tienda SMALLINT NOT NULL DEFAULT 0, tpv_doc INT NOT NULL, tpv_num INT NOT NULL, nota VARCHAR(60) NOT NULL, PRIMARY KEY (tienda, tpv_doc, tpv_num))$e"); }
+    catch (Throwable $x) { error_log('tpvweb tpw_encnota: ' . $x->getMessage()); }
+}
+/** Notes d'un encàrrec: [nº línia => nota] */
+function enc_notas(int $doc): array {
+    enc_nota_tabla(); $r = [];
+    try { foreach (q('SELECT tpv_num, nota FROM tpw_encnota WHERE tienda = COALESCE(@tienda, 0) AND tpv_doc = ?', [$doc]) as $n) $r[(int)$n['tpv_num']] = (string)$n['nota']; }
+    catch (Throwable $e) {}
+    return $r;
+}
+/** Afegeix la nota a cada línia (les línies van per ordre de tpv_num, començant per 1). */
+function enc_lin_notas(int $doc, array $ls): array {
+    $n = enc_notas($doc); foreach ($ls as $i => &$l) $l['nota'] = $n[$i + 1] ?? ''; unset($l);
+    return $ls;
+}
+function enc_notas_borrar(int $doc): void { ex('DELETE FROM tpw_encnota WHERE tienda = COALESCE(@tienda, 0) AND tpv_doc = ?', [$doc]); }
+/** Dins de la transacció: torna a escriure les notes de l'encàrrec. $notas = [nº línia => text] */
+function enc_notas_guardar(int $doc, array $notas): void {
+    enc_notas_borrar($doc);
+    foreach ($notas as $num => $t) if ($t !== '') ex('INSERT INTO tpw_encnota (tienda, tpv_doc, tpv_num, nota) VALUES (COALESCE(@tienda, 0),?,?,?)', [$doc, $num, $t]);
+}
 if ($a === 'enc_ver') {
     $d = (int)($_GET['doc'] ?? 0);
     $e = q1("SELECT e.tpv_doc, e.tpv_cli, e.tpv_nomc, e.tpv_efe, e.tpv_tel, e.tpv_fec, e.tpv_hor, e.tpv_tic, e.tpv_per, e.tpv_ob, " . ENC_DES . ", " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_doc = ?", [$d]);
@@ -423,7 +451,7 @@ if ($a === 'enc_ver') {
     $cn = (int)$e['tpv_cli'] > 1 ? q1('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_cod = ?', [(int)$e['tpv_cli']]) : null;
     json_out(['cli' => $cn, 'nomc' => $e['tpv_nomc'], 'efe' => round((float)$e['tpv_efe'], 2), 'tel' => $e['tpv_tel'], 'obs' => $e['obs'], 'fec' => $e['tpv_fec'], 'hor' => $e['tpv_hor'], 'per' => $e['tpv_per'], 'ob' => (int)$e['tpv_ob'],
               'lin' => array_map(fn($i) => (string)($e['tpv_des' . $i] ?? ''), range(1, 12)),
-              'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_tar tar FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [$d])]);
+              'lineas' => enc_lin_notas($d, q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_tar tar FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [$d]))]);
 }
 if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -448,8 +476,9 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $in['acuenta'] = 0;                                                   // lo entregado a cuenta no cambia
     }
     $acu = round(max(0.0, (float)($in['acuenta'] ?? 0)), 2);
-    $ls = []; $tot = 0.0;
+    $ls = []; $tot = 0.0; $notas = [];
     foreach ($in['lineas'] as $i => $l) {
+        $nt = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($l['nota'] ?? ''))), 0, 60); if ($nt !== '') $notas[count($ls) + 1] = $nt;
         $art = q1('SELECT art_cod, art_des, art_ven FROM t11art WHERE art_cod = ?', [(int)($l['art'] ?? 0)]);
         $can = round((float)($l['can'] ?? 0), 3); $pre = round((float)($l['pre'] ?? 0), 4);
         if (!$art || $can <= 0 || $can > 9999 || $pre < 0) json_out(['error' => 'Línea ' . ($i + 1) . ' no válida.'], 400);
@@ -459,6 +488,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($acu > $tot) json_out(['error' => 'Lo entregado a cuenta no puede superar el total (' . number_format($tot, 2, ',', '.') . ' €).'], 400);
     if ($mod) {
         if ((float)$mod['tpv_efe'] > $tot + 0.001) json_out(['error' => 'El total no pot ser menor que el que ja es va donar a compte (' . number_format((float)$mod['tpv_efe'], 2, ',', '.') . ' €).'], 400);
+        enc_nota_tabla();
         $doc = (int)$mod['tpv_doc']; $pdo = db(); $pdo->beginTransaction();
         try {
             ex('UPDATE t71enc SET tpv_cli = ?, tpv_fec = ?, tpv_nomc = ?, tpv_tot = ?, tpv_hor = ?, tpv_tel = ?, tpv_per = ?, tpv_ob = ?, tpv_dia = ?, ' . implode(' = ?, ', explode(', ', ENC_DES)) . ' = ? WHERE tpv_doc = ?',
@@ -467,6 +497,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$doc, $k + 1, $fecha, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, $tar, $cl ? (int)$cl['cli_cod'] : 1, $hora !== '' ? $hora : null, $art['art_ven']]);
+            enc_notas_guardar($doc, $notas);
             $pdo->commit();
         } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No se pudo modificar el encargo: ' . err_msg($e)], 500); }
         json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => 0]);
@@ -486,6 +517,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $tip = $efeA > 0 ? q1('SELECT g_cod, g_des FROM t41tip WHERE g_enc = 1 AND g_tip = 0 ORDER BY g_cod LIMIT 1') : null;
     if ($efeA > 0 && !$tip) json_out(['error' => 'Falta un tipo de movimiento de entrada marcado para encargos (Funciones → Tipus moviments).'], 500);
     $hoy = date('Y-m-d'); $hm = date('G:i'); $hms = date('H:i:s');
+    enc_nota_tabla();
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();
@@ -496,6 +528,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$doc, $k + 1, $fecha, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, $tar, $cl ? (int)$cl['cli_cod'] : 1, $hora !== '' ? $hora : null, $art['art_ven']]);
+            enc_notas_guardar($doc, $notas);
             if ($efeA > 0)
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $hoy, $hm, (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $efeA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, 'E']);
@@ -531,8 +564,10 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$adm) foreach (q('SELECT g_cla, g_acc FROM t13tra WHERE g_baja IS NULL AND g_cla IS NOT NULL AND g_cla <> ?', ['']) as $t)
         if (hash_equals(trim((string)$t['g_cla']), $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') { $adm = true; break; }
     if (!$adm) { freno_fallo('cod'); usleep(700000); json_out(['error' => "Codi incorrecte o sense permís per anul·lar encàrrecs."], 403); }
+    enc_nota_tabla();
     $pdo = db(); $pdo->beginTransaction();
     try {
+        enc_notas_borrar($d);
         ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$d]); ex('DELETE FROM t71enc WHERE tpv_doc = ?', [$d]);
         $pdo->commit();
     } catch (Throwable $e2) { $pdo->rollBack(); json_out(['error' => 'No se pudo anular: ' . err_msg($e2)], 500); }
