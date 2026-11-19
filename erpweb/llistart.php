@@ -37,6 +37,11 @@ finestra($titol, 'llistat', llistat_botons());
   <label class="k"><input type="checkbox" name="salt" value="1"> <?= h(t('Salt de Pàgina Per Grup')) ?></label>
   <fieldset class="caixeta fila"><label class="k"><input type="checkbox" name="alta" value="1" checked> <?= h(t('Alta')) ?></label><label class="k"><input type="checkbox" name="baixa" value="1"> <?= h(t('Baixa')) ?></label></fieldset>
   <p class="mut"><?= h(t('Per a Excel o CSV, fes servir els botons de dalt.')) ?></p>
+  <fieldset class="caixeta"><legend><?= h(t('Modificar articles amb Excel')) ?></legend>
+   <button type="button" id="artxls">📊 <?= h(t('Excel per modificar')) ?></button>
+   <p class="mut"><?= h(t('Tots els camps dels articles filtrats. En vermell, els que no es poden modificar. No canviïs la fila 1 ni la columna art_cod.')) ?></p>
+  </fieldset>
+  <script>document.getElementById('artxls').addEventListener('click', function () { location.href = 'art_excel.php?' + new URLSearchParams(new FormData(document.getElementById('fitxa'))).toString(); });</script>
  </div>
 </div>
 </form>
