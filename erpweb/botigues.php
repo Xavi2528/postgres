@@ -51,8 +51,11 @@ if ($api) {
             $Z = $zKey(q1('SELECT y, z FROM (SELECT `any` y, tpv_z z FROM t21cab WHERE tienda = ? AND tpv_fec = ? UNION SELECT `any`, num_z FROM t24cie WHERE tienda = ? AND num_fec = ?) x ORDER BY y DESC, z DESC LIMIT 1', [$tda, $f, $tda, $f]));
             if (!$Z) json_out(['ok' => 1, 'buit' => 1, 'tics' => [], 'caixes' => []]);
         }
-        if (!$Z) $Z = $zKey(q1('SELECT s.`any` y, s.num_z z FROM t23sal s WHERE s.tienda = ? AND s.`any` = ? AND NOT EXISTS (SELECT 1 FROM t24cie c WHERE c.tienda = s.tienda AND c.`any` = s.`any` AND c.num_z = s.num_z) ORDER BY s.num_z LIMIT 1', [$tda, (int)date('Y')]))
-                    ?? $zKey(q1('SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? ORDER BY `any` DESC, num_z DESC LIMIT 1', [$tda]));
+        // Z actual = la Z oberta (T23SAL) on hi ha l'últim tiquet; si no, la primera Z oberta; si no, l'última tancada de debò.
+        // (el tpvweb reserva a T24CIE el número de la Z oberta amb num_fec buit: això NO vol dir que estigui tancada)
+        if (!$Z) $Z = $zKey(q1('SELECT h.`any` y, h.tpv_z z FROM t21cab h JOIN t23sal s ON s.tienda = h.tienda AND s.`any` = h.`any` AND s.num_z = h.tpv_z WHERE h.tienda = ? ORDER BY h.`any` DESC, h.tpv_z DESC LIMIT 1', [$tda]))
+                    ?? $zKey(q1('SELECT `any` y, num_z z FROM t23sal WHERE tienda = ? ORDER BY `any` DESC, num_z LIMIT 1', [$tda]))
+                    ?? $zKey(q1('SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? AND num_fec IS NOT NULL ORDER BY `any` DESC, num_z DESC LIMIT 1', [$tda]));
         if (!$Z) json_out(['ok' => 1, 'buit' => 1, 'tics' => [], 'caixes' => []]);
         // terminal: el número (tpv_term de les línies; tpvweb 1.68+) o, si no n'hi ha, el nom (tpv_win)
         $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom,
@@ -63,8 +66,9 @@ if ($api) {
         $caixes = [];
         foreach ([$Z] as [$y, $z]) {
             // Com l'INFORME TRESORERIA del tpvwin (TpvCie): saldo anterior + efectiu, la suma de cada tipus de moviment, fiat a clients i TOTAL
-            $cie = q1('SELECT num_fec, num_hor, tic_zant, num_ape, tic_sal, tic_can, tic_cua, tot_cai FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
-            $sal = $cie ? null : q1('SELECT num_fec, num_hor, tic_zant, num_ape FROM t23sal WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
+            // oberta = és a T23SAL (encara que el tpvweb n'hagi reservat el número a T24CIE)
+            $sal = q1('SELECT num_fec, num_hor, tic_zant, num_ape FROM t23sal WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
+            $cie = $sal ? null : q1('SELECT num_fec, num_hor, tic_zant, num_ape, tic_sal, tic_can, tic_cua, tot_cai FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
             $cab = $cie ?? $sal ?? [];
             $ini = round((float)($cab['tic_zant'] ?? 0), 2);
             $v = q1('SELECT COUNT(*) n, SUM(COALESCE(h.tpv_tot,0) < 0) neg, MIN(h.tpv_fec) f1, MIN(h.tpv_hor) h1, COALESCE(SUM(COALESCE(h.tpv_tot,0)),0) tot, COALESCE(SUM(' . EFE_TIC . '),0) efe
