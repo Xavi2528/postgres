@@ -59,7 +59,7 @@ function stock_mov(int $art, string $des, float $delta): void {
         ex("INSERT INTO $T (tpv_art, tpv_des, tpv_can) VALUES (?, ?, ?)", [$art, mb_substr($des, 0, 25), $delta]);
 }
 
-/** VENTA: con "Control stock" activo (Gestió > Caixer, EM_ST), cada artículo con control de stock (ART_ST) resta lo vendido.
+/** VENTA: con "Control stock" activo (botiga directa: ficha Empresa de la Oficina; si no, Gestió > Caixer, EM_ST), cada artículo con control de stock (ART_ST) resta lo vendido.
  *  Una devolución (cantidad negativa) lo vuelve a sumar. Si algo falla no para la venta: queda en el registro del servidor. */
 function stock_venta(array $lineas): void {
     try {
@@ -260,10 +260,10 @@ function dev_guardar(string $fec, array $lineas): int {
  *  cantidad 0). Solo pasa lo devuelto en positivo. Como se puede corregir todo el día, se aplica la diferencia con lo que ya se pasó
  *  ($abans, en el albarán $albAbans = t73alb.tpv_nom). Devuelve la clave del albarán ('' si no se ha pasado nada). Dentro de la transacción. */
 function dev_oficina(string $fec, array $abans, array $ara, string $albAbans): string {
-    if (!function_exists('directa_oficina') || !directa_oficina() || !function_exists('base_empresa')) return '';
+    if (!directa_oficina()) return '';
     $B = base_empresa(); if ($B === '') return '';
     $tda = (int)($_SESSION['tienda_cod'] ?? 0); $any = (int)substr($fec, 0, 4);
-    $emp = q1("SELECT em_dev FROM `$B`.empresa WHERE CAST(em_any AS UNSIGNED) <= ? ORDER BY CAST(em_any AS UNSIGNED) DESC, id LIMIT 1", [$any]);
+    $emp = empresa_oficina();                                               // la fitxa Empresa de la botiga (t49ten.em_emp)
     if (!$emp || !es_si($emp['em_dev'] ?? '')) return '';                     // Empresa sin «Devolucions»: como FACWIN, no crea nada
     $ten = q1("SELECT em_cli, em_ser FROM `$B`.t49ten WHERE em_cod = ?", [$tda]);
     $cli = (int)($ten['em_cli'] ?? 0);

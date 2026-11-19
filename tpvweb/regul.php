@@ -12,7 +12,7 @@ $sinStock = empty(ajustes()['stock']);
 head($dev ? 'Devolucions' : 'Regularitzar magatzem', 'funciones.php', true, true);
 if ($dev && $sinStock) {   // como el tpvwin: sin Control stock no deja entrar
     echo '<main class="wide"><div class="card" style="max-width:560px;margin:60px auto;text-align:center;font:700 20px system-ui"><p>⚠️ ACTIVA Control Stock en CONFIGURACIO PROGRAMA</p>'
-       . '<p style="font-weight:400;font-size:16px">Gestió &gt; Configuració Programa &gt; Caixer &gt; Control stock.</p><p><a class="btn" href="funciones.php" style="font-size:18px;padding:8px 20px">Tornar</a></p></div></main>';
+       . '<p style="font-weight:400;font-size:16px">' . (empresa_oficina() !== null ? 'Oficina: Empresa &gt; Modificar &gt; Configuració &gt; Control Stock.' : 'Gestió &gt; Configuració Programa &gt; Caixer &gt; Control stock.') . '</p><p><a class="btn" href="funciones.php" style="font-size:18px;padding:8px 20px">Tornar</a></p></div></main>';
     foot(); exit;
 }
 ?>

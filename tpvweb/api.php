@@ -420,17 +420,6 @@ if ($a === 'art_buscar') {
 }
 /** Comentari de l'article com a camp memo (articles.art_memo de la base de l'empresa, el que s'escriu a la fitxa de l'Oficina; 19/11/2026).
  *  Només amb multiempresa: la base de l'empresa és empresas.base_datos de la central (la del TPV és la de vistes). Sense res → ''. */
-/** Base de l'empresa (multiempresa): empresas.base_datos de la central; la del TPV és la de vistes. '' si no n'hi ha. */
-function base_empresa(): string {
-    static $b = null; if ($b !== null) return $b;
-    if (!es_multi()) return $b = '';
-    try {
-        require_once __DIR__ . '/inc/central.php';
-        $cur = (string)(q1('SELECT DATABASE() b')['b'] ?? '');
-        $b = (string)(qc1('SELECT base_datos FROM empresas WHERE base_tpv = ?', [$cur])['base_datos'] ?? '');
-    } catch (Throwable $e) { $b = ''; }
-    return $b = nombre_base_ok($b) ? $b : '';
-}
 /** Hora del tiquet amb SEGONS (19/11/2026): tpv_hor de t21cab/t21lin passa de VARCHAR(5) a VARCHAR(8) la primera vegada (a la base de
  *  l'empresa amb multiempresa; ampliar un VARCHAR curt és instantani a MariaDB). Torna true si ja hi caben els segons. */
 function hora_seg(): bool {

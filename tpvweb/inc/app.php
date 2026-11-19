@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.01 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.02 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -86,6 +86,29 @@ function es_multi(): bool { return (bool)cfg('multi') && cfg('driver') === 'mysq
 /** Botiga DIRECTA amb l'Oficina: treballa a la base de l'empresa i l'Oficina en llegeix les dades al moment.
  *  Els paquets .MMM només són per a EMERGÈNCIES (a mà, des de Funcions > Enviar dades central); en tancar la Z no se'n fa cap (19/11/2026). */
 function directa_oficina(): bool { return es_multi() && !empty($_SESSION['en_empresa']); }
+/** Base de l'empresa (multiempresa): empresas.base_datos de la central; la del TPV és la de vistes. '' si no n'hi ha. */
+function base_empresa(): string {
+    static $b = null; if ($b !== null) return $b;
+    if (!es_multi()) return $b = '';
+    try {
+        require_once __DIR__ . '/central.php';
+        $cur = (string)(q1('SELECT DATABASE() b')['b'] ?? '');
+        $b = (string)(qc1('SELECT base_datos FROM empresas WHERE base_tpv = ?', [$cur])['base_datos'] ?? '');
+    } catch (Throwable $e) { $b = ''; }
+    return $b = nombre_base_ok($b) ? $b : '';
+}
+/** Fitxa Empresa de l'Oficina per a aquesta botiga (botiga directa): l'empresa de FACWIN de la botiga (t49ten.em_emp, si no la 1),
+ *  la de l'any de treball o la darrera d'abans. Hi ha Control Stock (em_st) i Devolucions (em_dev). null = no és directa o no hi és. */
+function empresa_oficina(): ?array {
+    static $r = false; if ($r !== false) return $r;
+    if (!directa_oficina() || ($B = base_empresa()) === '') return $r = null;
+    try {
+        $tda = (int)($_SESSION['tienda_cod'] ?? 0);
+        $emp = trim((string)(q1("SELECT em_emp FROM `$B`.t49ten WHERE em_cod = ?", [$tda])['em_emp'] ?? '')) ?: '1';
+        $r = q1("SELECT * FROM `$B`.empresa WHERE em_cod = ? AND CAST(em_any AS UNSIGNED) <= ? ORDER BY CAST(em_any AS UNSIGNED) DESC, id LIMIT 1", [$emp, (int)date('Y')]);
+    } catch (Throwable $e) { error_log('tpvweb empresa_oficina: ' . $e->getMessage()); $r = null; }
+    return $r;
+}
 /** Nombre de base válido (solo letras, números y _): nunca se usa un nombre que venga del navegador sin pasar por aquí. */
 function nombre_base_ok(string $n): bool { return (bool)preg_match('/^[A-Za-z0-9_]{1,64}$/', $n); }
 /** Conexión MariaDB a una base ('' = sin base, para crearla). */

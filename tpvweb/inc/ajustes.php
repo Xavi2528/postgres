@@ -111,11 +111,14 @@ function ajustes(): array {
         $out[$k] = $v ?? $d[4];
     }
     if (function_exists('ftp_cfg')) $out['enviar_cierre'] = (bool)ftp_cfg()['auto'];
+    // Botiga directa: CONTROL STOCK el mana la fitxa Empresa de l'Oficina (Configuració > Control Stock), per a tot (decidit 19/11/2026)
+    if (($e = empresa_oficina()) !== null) $out['stock'] = !empty($e['em_st']);
     return $out;
 }
 
 /** Graba las opciones: las de T52ACC en la tabla (si existe y tiene el campo) y todas en data/gestio.php. */
 function ajustes_guardar(array $nuevo): void {
+    if (empresa_oficina() !== null) unset($nuevo['stock']);   // botiga directa: Control stock el mana l'Oficina (no es toca des d'aquí)
     $val = array_replace(ajustes(), array_intersect_key($nuevo, AJUSTES));
     $acc = ajustes_acc();
     if ($acc !== null) {
