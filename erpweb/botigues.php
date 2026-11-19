@@ -19,6 +19,11 @@ function botigues(): array {
     ksort($o);
     return $o;
 }
+/** Botigues amb la caixa oberta a la base de l'empresa (tenen una Z oberta a T23SAL): les altres surten en vermell. */
+function botigues_obertes(): array {
+    try { return array_map('intval', array_column(q('SELECT DISTINCT tienda FROM t23sal WHERE tienda > 0'), 'tienda')); }
+    catch (Throwable $e) { error_log('erpweb botigues_obertes: ' . $e->getMessage()); return []; }
+}
 // Efectiu que ha entrat a caixa per un tiquet (com el tpvweb: si ha pagat una part amb una altra forma, només l'efectiu)
 // (tiquet en negatiu amb forma = devolució: els diners surten pel moviment de sortida, el tiquet no toca l'efectiu; tpvweb 1.92)
 const EFE_TIC = 'CASE WHEN COALESCE(h.tpv_tot,0) < 0 AND h.tpv_cob IS NOT NULL THEN 0 WHEN COALESCE(h.tpv_efe,0) < COALESCE(h.tpv_tot,0) THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE COALESCE(h.tpv_tot,0) END';
@@ -105,6 +110,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 .diadia{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
 .diadia .dbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .diadia .dbots button{padding:6px 14px;font-size:15px;font-weight:600;border:1px solid #9fb3d6;background:#fff;color:#1d3f73;border-radius:4px;cursor:pointer}
+.diadia .dbots button.tanc{border-color:#d9534f;background:#fde8ea;color:#b00020}
 .diadia .dbots button.on{background:#1d56a5;color:#fff;border-color:#1d56a5}
 .diadia .ddata{display:flex;align-items:center;gap:4px;margin-left:auto}
 .diadia .ddata input{font-size:15px;padding:3px 6px}
@@ -151,7 +157,9 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 </style>
 <div class="diadia" id="diadia" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">
  <div class="dbar">
-  <div class="dbots" id="dbots"><?php foreach ($bots as $k => $n) echo '<button type="button" data-t="' . $k . '">' . h($k . ' · ' . $n) . '</button> ';
+  <div class="dbots" id="dbots"><?php $obertes = botigues_obertes();
+   foreach ($bots as $k => $n) { $ob = in_array((int)$k, $obertes, true);
+     echo '<button type="button" data-t="' . $k . '"' . ($ob ? '' : ' class="tanc" title="' . h(t('Aquesta botiga encara no treballa amb l\'Oficina (no té la caixa oberta en aquesta base)')) . '"') . '>' . h($k . ' · ' . $n) . '</button> '; }
    if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?>
    <small class="mut" style="margin-left:8px"><?= h(t('Base') . ' ' . (string)cfg('base') . ' · ' . t('les botigues de la fitxa Botigues; les que no treballen en aquesta base no tenen tiquets')) ?></small></div>
   <div class="ddata"><span class="drefr" title="<?= h(t('Es refresca sol cada 10 segons')) ?>">⟳ <b id="drel">10</b> s · <?= h(t('últim')) ?> <span id="dult">—</span></span><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
