@@ -29,6 +29,7 @@ function tarifes_caixa(): array {
 
 // Todo lo que necesita la pantalla de caja, en una sola llamada.
 if ($a === 'caja') {
+    articles_oficina();   // botiga directa: articles i preus de l'Oficina (com a molt un cop per minut)
     $conf = []; $PT = pant_taules();   // botiga directa: la Pantalla Venta de la fitxa Botiga de l'Oficina
     foreach (q('SELECT tpv_tip, tpv_cai, tpv_nump, tpv_pos, tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat, tpv_tar FROM ' . $PT['conf'] . ' WHERE 1 = 1' . $PT['w'] . ' ORDER BY tpv_tip, tpv_cai, tpv_nump, tpv_pos') as $r)
         $conf[] = [$r['tpv_tip'], (string)$r['tpv_cai'], (int)$r['tpv_nump'], (int)$r['tpv_pos'], $r['tpv_art'] === null ? null : (int)$r['tpv_art'],

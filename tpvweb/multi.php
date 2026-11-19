@@ -79,7 +79,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $nueva = ($_POST['modo'] ?? 'nueva') === 'nueva';
             $cod = (int)$_POST['codigo']; $nom = trim((string)$_POST['nombre']);
             $slugE = (string)(qc1('SELECT slug FROM empresas WHERE id = ?', [$eid])['slug'] ?? '');
-            $b = $nueva ? central_nombre_base_tienda($slugE) : trim((string)($_POST['db'] ?? ''));   // la base nueva la nombra el programa
+            // base nova: el nom que s'escriu (p. ej. el del poble, creada buida a Plesk) o, si no se n'escriu cap, el que posa el programa
+            $bNom = strtolower(trim((string)($_POST['db_nova'] ?? '')));
+            if ($nueva && $bNom !== '' && !nombre_base_ok($bNom)) throw new RuntimeException('El nombre de la base solo puede tener letras sin acento, números y _.');
+            $b = $nueva ? ($bNom !== '' ? $bNom : central_nombre_base_tienda($slugE)) : trim((string)($_POST['db'] ?? ''));
             if ($cod <= 0 || $nom === '') throw new RuntimeException('Falta el código o el nombre de la tienda.');
             if (!qc1('SELECT 1 x FROM empresas WHERE id = ?', [$eid])) throw new RuntimeException('Empresa no encontrada.');
             if (qc1('SELECT 1 x FROM tiendas WHERE empresa_id = ? AND codigo = ?', [$eid, $cod])) throw new RuntimeException('Esta empresa ya tiene una tienda con el código ' . $cod . '.');
@@ -223,7 +226,8 @@ if (!$hay): ?>
 <label>Código de tienda<input name="codigo" type="number" min="1" required></label><label>Nombre (el pueblo, p. ej.)<input name="nombre" required maxlength="35"></label>
 <div class="chk" style="grid-column:1/-1"><label><input type="radio" name="modo" value="nueva" checked onchange="verModo()"> Crear una base nueva (tienda nueva, vacía)</label>
 <label><input type="radio" name="modo" value="existente" onchange="verModo()"<?= $libres ? '' : ' disabled' ?>> Usar una base que ya existe<?= $libres ? '' : ' (no hay ninguna libre)' ?></label></div>
-<p class="mnueva mut" style="grid-column:1/-1;margin:0">La base se llamará <b><?= h(central_nombre_base_tienda($emp['slug'])) ?></b> (tres letras de la empresa y un número; lo pone el programa).</p>
+<label class="mnueva">Nombre de la base (p. ej. el del pueblo; puede estar ya creada vacía en Plesk)<input name="db_nova" value="<?= h(central_nombre_base_tienda($emp['slug'])) ?>" pattern="[A-Za-z0-9_]{1,64}" title="Letras sin acento, números y _" autocapitalize="off" spellcheck="false"></label>
+<p class="mnueva mut" style="grid-column:1/-1;margin:0">Si la base no existe, el programa la intenta crear; si ya existe y está vacía, le pone las tablas. Una base con tablas no se toca.</p>
 <label class="mnueva">Contraseña del encargado (código 1)<input name="clave_enc" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore minlength="4" maxlength="10"></label>
 <label class="mexist" style="display:none">Base que ya existe<select name="db"><?php foreach ($libres as $b) echo '<option>' . h($b) . '</option>'; ?></select></label>
 <div><button>Añadir tienda</button></div></form>

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.07 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.08 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -167,6 +167,45 @@ function pant_taules(): array {
     if (!$f || $n < 1 || $B === '') return $r;
     try { if (!q1("SELECT 1 x FROM `$B`.t15cp WHERE num = ? LIMIT 1", [$n])) return $r; } catch (Throwable $e) { error_log('tpvweb pant_taules: ' . $e->getMessage()); return $r; }
     return $r = ['conf' => "`$B`.`t15cp`", 'grups' => "`$B`.`t15gp`", 'w' => ' AND num = ' . $n, 'num' => $n];
+}
+/** ARTICLES I PREUS de la botiga directa, de l'Oficina (sense .MMM), com l'enviament de la FACWIN (Enviar.pas):
+ *  - t11art = ARTICLES amb «enviar a botiga» (art_tie); si la botiga és de BLATS (t49emp.em_bl), només els que tenen codi BLATS (art_bl).
+ *    Camps: art_codp = art_enva, art_gru = art_codf, art_ven = art_gru, art_cai = art_tpv, art_dia = art_cdia (la resta, igual).
+ *  - t11artn = les tarifes de la fitxa Botiga (t49tar; si no n'hi ha cap, totes) amb Demanar Client / Trab. / visor.
+ *  - t11tar = ARTPREU d'aquestes tarifes, amb el preu del PERÍODE de tarifa vigent avui (artconf art_fecN..art_fecNf, com BuscaTarAct).
+ *  Es refà com a molt un cop per minut i sessió ($forcar = ara). Si l'Oficina no té cap article per enviar, no es toca res. */
+function articles_oficina(bool $forcar = false): void {
+    if (!directa_oficina() || ($B = base_empresa()) === '') return;
+    if (!$forcar && (int)($_SESSION['sync_art'] ?? 0) > time() - 60) return;
+    $_SESSION['sync_art'] = time();
+    $tda = (int)($_SESSION['tienda_cod'] ?? 0); if ($tda < 1) return;
+    $pdo = db();
+    try {
+        // període de tarifa d'avui (1..7)
+        $per = 1; $avui = date('Y-m-d');
+        try { $c = q1("SELECT * FROM `$B`.artconf LIMIT 1") ?? [];
+              for ($i = 1; $i <= 7; $i++) if (!empty($c['art_fec' . $i]) && $c['art_fec' . $i] <= $avui && (empty($c['art_fec' . $i . 'f']) || $c['art_fec' . $i . 'f'] >= $avui)) $per = $i; } catch (Throwable $e) {}
+        $blats = trim((string)(tiquet_fila()['em_bl'] ?? '')) !== '';
+        $wArt = 'COALESCE(a.art_tie, 0) = 1' . ($blats ? ' AND COALESCE(a.art_bl, 0) <> 0' : '');
+        if ((int)(q1("SELECT COUNT(*) n FROM `$B`.articles a WHERE $wArt")['n'] ?? 0) === 0) return;
+        $tars = q("SELECT t.g_cod, MAX(t.g_cli) cli, MAX(t.g_tra) tra, MAX(t.g_vis) vis FROM `$B`.t49tar t WHERE t.g_tie = ? AND t.g_cod IS NOT NULL GROUP BY t.g_cod", [$tda]);
+        $pdo->beginTransaction();
+        ex("DELETE FROM `$B`.t11art WHERE tienda = ?", [$tda]);
+        ex("INSERT INTO `$B`.t11art (tienda, art_cod, art_codp, art_des, art_gru, art_ven, art_cai, art_iva, art_st, art_min, art_col, art_pts, art_pes, art_bar, art_dia, art_tex, art_bmp, art_bl)
+            SELECT ?, a.art_cod, a.art_enva, LEFT(a.art_des, 30), a.art_codf, a.art_gru, a.art_tpv, a.art_iva, a.art_st, a.art_min, a.art_col, a.art_pts, a.art_pes, LEFT(a.art_bar, 16), a.art_cdia, a.art_tex, a.art_bmp, a.art_bl
+            FROM `$B`.articles a WHERE $wArt", [$tda]);
+        ex("DELETE FROM `$B`.t11artn WHERE tienda = ?", [$tda]);
+        if ($tars) foreach ($tars as $t)
+            ex("INSERT INTO `$B`.t11artn (tienda, g_cod, g_des, g_cli, g_tra, g_num, g_vis) SELECT ?, n.g_cod, n.g_des, ?, ?, n.g_num, ? FROM `$B`.artnomt n WHERE n.g_cod = ?",
+               [$tda, empty($t['cli']) ? 0 : 1, empty($t['tra']) ? 0 : 1, empty($t['vis']) ? 0 : 1, (int)$t['g_cod']]);
+        else ex("INSERT INTO `$B`.t11artn (tienda, g_cod, g_des, g_cli, g_tra, g_num, g_vis) SELECT ?, g_cod, g_des, 0, 0, g_num, 0 FROM `$B`.artnomt", [$tda]);
+        ex("DELETE FROM `$B`.t11tar WHERE tienda = ?", [$tda]);
+        ex("INSERT INTO `$B`.t11tar (tienda, art_cod, art_tar, pv1, pv1s, dto1)
+            SELECT ?, p.art_cod, p.art_tar, p.pv$per, p.pv{$per}s, p.dto$per FROM `$B`.artpreu p
+            JOIN `$B`.t11art a ON a.tienda = ? AND a.art_cod = p.art_cod
+            WHERE p.art_tar IN (SELECT g_cod FROM `$B`.t11artn WHERE tienda = ?)", [$tda, $tda, $tda]);
+        $pdo->commit();
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); error_log('tpvweb articles_oficina: ' . $e->getMessage()); }
 }
 /** Nombre de base válido (solo letras, números y _): nunca se usa un nombre que venga del navegador sin pasar por aquí. */
 function nombre_base_ok(string $n): bool { return (bool)preg_match('/^[A-Za-z0-9_]{1,64}$/', $n); }

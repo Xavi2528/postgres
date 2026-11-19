@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         foreach ((array)($_POST['tre'] ?? []) as $r) { $w = (int)($r['cod'] ?? 0); if ($w < 1 || !empty($r['x']) || isset($vist[$w])) continue; $vist[$w] = 1;
             ex("INSERT INTO `$B`.t13ten (g_cod, g_tie) VALUES (?, ?)", [$w, $cod]); }
         $pdo->commit();
+        articles_oficina(true);   // les tarifes noves ja a la caixa
         header('Location: gestion.php?ok=botiga'); exit;
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); error_log('tpvweb botiga: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'No s\'ha pogut desar (base de dades).' : $e->getMessage(); }
 }
