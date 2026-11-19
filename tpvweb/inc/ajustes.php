@@ -39,6 +39,7 @@ const AJUSTES = [
     'sin_salir'     => ['caixer', 'chk', 'Sense icona sortir al cobrar ticket', null, false],
     'marcar_caj'    => ['caixer', 'chk', 'Obligació Marcar Caixer/a', 'EM_DEP', true],
     'presencia'     => ['caixer', 'chk', 'Control Presencia', 'EM_PRES', true],
+    'sin_codigos'   => ['caixer', 'chk', 'PROVES: sense codi de treballador', null, true],    // marcada mentre estem en proves (19/11/2026)   // fitxar sense demanar el codi (només mentre es prova)
     'saldo_ini'     => ['caixer', 'chk', 'Demanar el Saldo Inicial de Caixa', null, true],
     'sin_cajon'     => ['caixer', 'chk', 'Sense icona obrir calaix', null, true],
     'mesas'         => ['caixer', 'chk', 'Control Taula', 'EM_MES', true],

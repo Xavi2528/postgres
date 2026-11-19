@@ -2,9 +2,12 @@
 require __DIR__ . '/inc/app.php'; require_login(true); require_once __DIR__ . '/inc/magatzem.php';
 $a = $_GET['a'] ?? '';
 
+/** Gestió → CAIXER/A → «PROVES: sense codi de treballador»: es fitxa sense demanar el codi. */
+function sin_codigos(): bool { require_once __DIR__ . '/inc/ajustes.php'; return !empty(ajustes()['sin_codigos']); }
 function lista_cajeros(): array {
     $r = q('SELECT g_cod c, g_des n, g_act a, g_fec f, g_hore h, (CASE WHEN g_cla IS NULL OR LENGTH(TRIM(g_cla)) = 0 THEN 0 ELSE 1 END) k FROM t13tra WHERE g_caj = 1 AND g_baja IS NULL ORDER BY g_des');
-    foreach ($r as &$x) { $x['c'] = (int)$x['c']; $x['k'] = (int)$x['k']; $x['a'] = !empty($x['a']) ? 1 : 0; $x['h'] = $x['a'] ? substr((string)$x['h'], 0, 5) : ''; $x['f'] = $x['a'] ? (string)$x['f'] : ''; }
+    $sense = sin_codigos();
+    foreach ($r as &$x) { $x['c'] = (int)$x['c']; $x['k'] = $sense ? 0 : (int)$x['k']; $x['a'] = !empty($x['a']) ? 1 : 0; $x['h'] = $x['a'] ? substr((string)$x['h'], 0, 5) : ''; $x['f'] = $x['a'] ? (string)$x['f'] : ''; }
     return $r;
 }
 
@@ -69,7 +72,7 @@ if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore, g_cla FROM t13tra WHERE g_cod = ? AND g_caj = 1 AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
     if (!$t) json_out(['error' => 'Dependienta no válida.'], 400);
     // El código personal (g_cla) se pide al entrar y al salir; si la ficha no tiene código no se pide.
-    $code = trim((string)($t['g_cla'] ?? ''));
+    $code = sin_codigos() ? '' : trim((string)($t['g_cla'] ?? ''));   // en proves no es demana
     if ($code !== '' && freno_bloqueado('cod')) {                              // bloqueado: la llave maestra lo desbloquea
         if (!desbloquear_maestra((string)($in['clave'] ?? ''))) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
     }

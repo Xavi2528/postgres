@@ -980,13 +980,15 @@ $('presList').onclick = e => {
   const b = e.target.closest('[data-c]'); if (!b) return;
   const c = D.cajeros.find(x => x.c === +b.dataset.c), hora = new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'});
   ficha = c; $('funTit').textContent = (c.a ? 'SALIDA' : 'ENTRADA') + ' · ' + hora; $('funQui').textContent = c.n;
-  $('funIn').value = ''; $('funErr').textContent = ''; open('mFun'); setTimeout(() => $('funIn').focus(), 50);
+  $('funIn').value = ''; $('funErr').textContent = '';
+  if (!c.k) { confirmaFichaje(); return; }                     // sense codi (o en PROVES): fitxa directament
+  open('mFun'); setTimeout(() => $('funIn').focus(), 50);
 };
 let ficha = null;
 async function confirmaFichaje() {
   if (!ficha) return;
   const j = await (await fetch('api.php?a=fichar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: ficha.c, clave: $('funIn').value})})).json().catch(() => ({error: 'Error de red'}));
-  if (j.error) { $('funErr').textContent = '⚠️ ' + j.error; $('funIn').value = ''; $('funIn').focus(); return; }   // clave equivocada: aviso y cuadro vacío
+  if (j.error) { open('mFun'); $('funErr').textContent = '⚠️ ' + j.error; $('funIn').value = ''; $('funIn').focus(); return; }   // clave equivocada: aviso y cuadro vacío
   const c = ficha; ficha = null;
   shut('mFun'); shut('mPres');
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
