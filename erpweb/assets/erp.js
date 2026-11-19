@@ -228,9 +228,9 @@
     opc = opc || {};
     var tipus = opc.tipus || input.dataset.cerca;
     if (!dcamp) {
-      dcamp = document.createElement('dialog'); dcamp.className = 'dcerca'; dcamp.id = 'dcamp';
+      dcamp = document.createElement('dialog'); dcamp.className = 'dcerca ample'; dcamp.id = 'dcamp';
       dcamp.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div>'
-        + '<div class="dcos"><input type="search" autocomplete="off"><ul class="resultats" role="listbox"></ul></div>';
+        + '<div class="dcos"><input type="search" autocomplete="off"><ul class="resultats cols" role="listbox"></ul></div>';
       document.body.appendChild(dcamp);
       var inp = dcamp.querySelector('input'), ul = dcamp.querySelector('ul'), temp = null, sel = -1, ultim = null;
       function triar(c) {
@@ -244,10 +244,12 @@
       function pintar(files) {
         ul.innerHTML = ''; sel = -1;
         files.forEach(function (f) {
+          // una fila per resultat, en columnes: codi | nom | la resta (com les reixes de FACWIN)
           var li = document.createElement('li'), a = document.createElement('a'); a.href = '#'; a.dataset.c = f.c;
-          a.textContent = f.c + ' · ' + (f.r || f.n || '');
+          var c1 = document.createElement('span'); c1.className = 'rc'; c1.textContent = f.c;
+          var c2 = document.createElement('span'); c2.textContent = f.r || f.n || '';
           var s = document.createElement('small'); s.textContent = [f.n && f.n !== f.r ? f.n : '', f.p || '', f.t || '', f.b && String(f.b) !== String(f.c) ? f.b : ''].filter(Boolean).join(' · ');
-          if (s.textContent) a.appendChild(s);
+          s.title = s.textContent; a.appendChild(c1); a.appendChild(c2); a.appendChild(s);
           li.appendChild(a); ul.appendChild(li);
         });
         if (!files.length) { var li = document.createElement('li'); li.className = 'mut'; li.textContent = '—'; ul.appendChild(li); }

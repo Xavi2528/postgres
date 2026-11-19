@@ -78,14 +78,15 @@
   // ---- Copiar un document anterior / passar comandes a l'albarà (com FACWIN: tria i se n'afegeixen les línies al final) ----
   function triaDocs(files, titol, multi, boto) {
     return new Promise(function (resol) {
-      var d = document.createElement('dialog'); d.className = 'dcerca';
-      d.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><div class="dcos"><ul class="resultats" role="listbox"></ul></div>';
+      var d = document.createElement('dialog'); d.className = 'dcerca ample';
+      d.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><div class="dcos"><ul class="resultats cols" role="listbox"></ul></div>';
       d.querySelector('b').textContent = titol || '';
       var ul = d.querySelector('ul'), sel = 0, triats = null;
       files.forEach(function (f, i) {
         var li = document.createElement('li'), a = document.createElement('a'); a.href = '#'; a.dataset.i = i;
-        if (multi) { var ck = document.createElement('input'); ck.type = 'checkbox'; ck.tabIndex = -1; ck.style.marginRight = '6px'; a.appendChild(ck); }
-        a.appendChild(document.createTextNode(f.r)); var s = document.createElement('small'); s.textContent = f.n || ''; a.appendChild(s); li.appendChild(a); ul.appendChild(li);
+        var c1 = document.createElement('span'); c1.className = 'rc';
+        if (multi) { var ck = document.createElement('input'); ck.type = 'checkbox'; ck.tabIndex = -1; c1.appendChild(ck); }
+        var c2 = document.createElement('span'); c2.textContent = f.r; a.appendChild(c1); a.appendChild(c2); var s = document.createElement('small'); s.textContent = f.n || ''; a.appendChild(s); li.appendChild(a); ul.appendChild(li);
       });
       var ll = ul.querySelectorAll('a'), ok = null;
       if (multi) { ok = document.createElement('button'); ok.type = 'button'; ok.className = 'bcopia'; ok.textContent = boto || 'OK'; ok.style.margin = '8px'; d.querySelector('.dcos').appendChild(ok);
