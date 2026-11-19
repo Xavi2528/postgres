@@ -259,6 +259,13 @@ input.groc{background:#ffff9c}
 .finestra .rej.gflist{flex:1;min-height:150px;max-height:none;background:#fffde7}
 /* Llistats de Producció */
 .rs.prod{grid-template-columns:minmax(0,420px) max-content minmax(0,340px)}
+/* Llistat Articles: tot en horitzontal (columnes una al costat de l'altra; baixen només si la finestra és estreta) */
+.llart{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-start}
+.llart .col{display:flex;flex-direction:column;gap:6px}
+.llart fieldset{display:flex;flex-direction:column;gap:3px;padding:4px 10px}
+.llart label.c{grid-template-columns:8.5em auto}
+.llart .fila{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.llart .fila label.c{grid-template-columns:auto auto}
 .mllista{display:flex;flex-direction:column;max-height:150px;overflow:auto;background:#fffde7;border:1px solid var(--line);padding:2px 6px;margin-bottom:4px;font-size:12.5px}
 .mllista label{display:flex;gap:5px;align-items:center;white-space:nowrap}
 /* Gestió Cobrament-Pagament */

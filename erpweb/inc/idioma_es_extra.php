@@ -244,7 +244,7 @@ return [
     'Desar l\'albarà?' => '¿Grabar el albarán?', 'Esborrar l\'albarà %s? És correcte?' => '¿Borrar el albarán %s? ¿Es correcto?', 'Sortir sense desar? Es perdran els canvis.' => '¿Salir sin grabar? Se perderán los cambios.',
     'Copiar les línies de l\'últim albarà d\'aquest client?' => '¿Copiar las líneas del último albarán de este cliente?', 'Albarà esborrat' => 'Albarán borrado',
     'Aquest albarà ja està facturat: no es pot esborrar.' => 'Este albarán ya está facturado: no se puede borrar.', 'Aquest albarà ja està facturat: no es pot modificar.' => 'Este albarán ya está facturado: no se puede modificar.',
-    'Excel' => 'Excel',
+    'Excel' => 'Excel', 'Ordre' => 'Orden', 'Excel per modificar articles (tots, amb tots els camps)' => 'Excel para modificar artículos (todos, con todos los campos)', 'Entrar Excel modificat' => 'Entrar Excel modificado',
     'CSV' => 'CSV',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
