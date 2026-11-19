@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.68 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.69 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -244,5 +244,5 @@ function base_comun(): ?string {
 }
 function tcom(string $t): string { $b = base_comun(); return $b === null ? $t : '`' . $b . '`.`' . $t . '`'; }   // tablas de la base común
 
-function foot(): void { echo '</main><script src="assets/pwd.js"></script></body></html>'; }
+function foot(): void { echo '</main><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.69"></script></body></html>'; }
 require_once __DIR__ . '/terminal.php';   // terminals, calaix i Z obert de cada calaix

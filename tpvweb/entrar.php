@@ -96,4 +96,4 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <button>🔓 Desbloquear</button></div></form>
 <?php endif; ?>
 <?php endif; ?>
-<script src="assets/pwd.js"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>
+<script src="assets/pwd.js"></script><script src="assets/android.js?v=1.69"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>
