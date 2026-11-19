@@ -266,21 +266,48 @@ head('Caja', 'caja.php', true);
     <p><button type="button" id="gnOk" style="font-size:18px">⚙ GENERAR</button> <button type="button" class="sec" id="gnNo">Tornar</button></p>
     <div id="gnRes" style="font-size:16px"></div>
   </div>
-  <div id="encV2" style="display:none;flex-direction:column;flex:1;min-height:0">
+  <div id="encV2" style="display:none;flex-direction:row;flex:1;min-height:0;gap:10px">
+   <div class="encv2l">
     <div class="encf"><div class="encc"><div><b id="encTit">TOTAL ENCARREC</b> <b id="encTot" style="float:right;font-size:20px"></b></div>
-        <label>DINERS A COMPTE<input id="encAcu" inputmode="decimal" style="width:110px"></label><label>HORA LLIURAMENT<input id="encHor" type="time"></label></div>
-      <div class="encc"><label>NOM<span><input id="encNom" maxlength="25" style="width:230px"> <button type="button" class="sec" id="encCli" title="Buscar la fitxa del client pel nom escrit">👥 FITXA</button></span></label><small id="encCliN" style="color:#080;font-weight:700"></small><label>TELEFON<input id="encTel" maxlength="12" inputmode="tel" style="width:150px"></label>
-        <label>Persones<input id="encPer" inputmode="numeric" style="width:60px"></label><label>Data<input id="encFec" type="date"></label>
+        <label>DINERS A COMPTE<input id="encAcu" class="encn" inputmode="none" autocomplete="off" style="width:110px"></label><label>HORA LLIURAMENT<input id="encHor" class="encn" inputmode="none" autocomplete="off" placeholder="hh:mm" maxlength="5" style="width:90px"></label></div>
+      <div class="encc"><label>NOM<span><input id="encNom" maxlength="25" inputmode="none" autocomplete="off" readonly style="width:230px;cursor:pointer;background:#fff" placeholder="toca per buscar o escriure"> <button type="button" class="sec" id="encCli" title="Buscar el client o posar un nom lliure (VARIS)">👥 CLIENT</button></span></label><small id="encCliN" style="color:#080;font-weight:700"></small><label>TELEFON<input id="encTel" class="encn" maxlength="12" inputmode="none" autocomplete="off" style="width:150px"></label>
+        <label>Persones<input id="encPer" class="encn" inputmode="none" autocomplete="off" style="width:60px"></label><label>Data<input id="encFec" type="date"></label>
         <label class="chk"><input type="checkbox" id="encImpC"> IMPRIMIR Client</label><label class="chk"><input type="checkbox" id="encImpO"> IMPRIMIR OBRADOR</label></div>
       <div class="encc" style="justify-content:center"><button type="button" id="encOk" style="font-size:18px">✔ ACEPTAR</button><button type="button" class="sec" id="encAtras">✖ TORNAR</button></div></div>
     <div class="enctx" id="encTx"></div>
     <div id="encTxL" class="enctxl" style="display:none"></div>
-    <div data-teclado></div>
+   </div>
+   <!-- teclat numèric al lateral: escriu a la casella numèrica tocada (a compte, hora, telèfon, persones) -->
+   <div class="encnum" id="encNum"><div class="encnumq" id="encNumQ">A COMPTE</div>
+     <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+     <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+     <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+     <button type="button" data-k=",">,</button><button type="button" data-k="0">0</button><button type="button" data-k="bs">⌫</button>
+     <button type="button" data-k="cl" class="encnc">C</button><button type="button" data-k="ok" class="encnok">SEGÜENT ⏎</button></div>
   </div>
+  <!-- NOM / TEXTOS: teclat sencer gran al mig de la pantalla; per al nom, cerca de clients i VARIS (nom lliure) -->
+  <div id="encKb" class="enckb" style="display:none"><div class="enckbbox">
+    <h2 id="encKbT" style="margin:0;color:#1d2fd0">NOM DEL CLIENT</h2>
+    <form id="encKbF" data-enter-envia style="display:flex"><input id="encKbQ" maxlength="36" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="none" style="flex:1"></form>
+    <div id="encKbR" class="plcres"></div>
+    <div data-teclado></div>
+    <p style="margin:0;display:flex;gap:10px;justify-content:center"><button type="button" id="encKbV" style="font-size:20px;padding:10px 26px">✔ VARIS (nom lliure)</button><button type="button" class="sec" id="encKbX" style="font-size:20px;padding:10px 26px">✖ TANCAR</button></p>
+  </div></div>
   <div id="encV3" style="display:none;padding:30px"><h2 style="color:#1d2fd0">ENTRAR ENCARREC</h2><p style="font-size:20px">Data de l'encàrrec <input type="date" id="encFecN" style="font-size:20px"></p>
     <p><button type="button" id="encV3ok" style="font-size:18px">✔ ACEPTAR</button> <button type="button" class="sec" id="encV3no">Tornar</button></p></div>
   <p id="encErr" class="err"></p></div></div>
 <style>
+#mEnc .encv2l{flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto}
+#mEnc .encnum{width:clamp(200px,24vw,280px);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(54px,1fr);gap:5px;align-content:start;user-select:none;-webkit-user-select:none}
+#mEnc .encnum button{font:800 30px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:4px;padding:0;cursor:pointer}
+#mEnc .encnum .encnok{grid-column:span 2;font-size:17px;color:#fff;background:#2a2}#mEnc .encnum .encnc{font-size:22px;color:#b00020}
+#mEnc .encnumq{grid-column:1/-1;text-align:center;font:700 15px system-ui,sans-serif;color:#1d2fd0;background:#fde3a7;border:1px solid #c9a;padding:4px}
+#mEnc input.encn.on,#mEnc .enctx input.on{outline:3px solid #0a6fd6}
+#mEnc .enckb{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:7;display:flex;align-items:center;justify-content:center;padding:8px}
+#mEnc .enckbbox{background:#fde9b4;border:2px solid #1d2fd0;border-radius:6px;padding:12px;width:min(1000px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#mEnc .enckbbox #encKbQ{font-size:28px;padding:6px 10px}
+#mEnc .enckbbox .tq{min-height:240px;max-height:42vh}
+@media (max-width:820px){#mEnc #encV2{flex-direction:column!important}#mEnc .encnum{width:auto;grid-template-columns:repeat(7,1fr);grid-auto-rows:48px}#mEnc .encnumq{display:none}#mEnc .encnum .encnok{grid-column:span 2}}
 #mEnc .encbox{position:relative}#mEnc .encf{display:flex;gap:10px;flex-wrap:wrap}#mEnc .encc{display:flex;flex-direction:column;gap:6px;background:#fde3a7;border:1px solid #c9a;padding:6px 10px;flex-wrap:wrap}
 #mEnc .encc label{font-weight:700;color:#1d2fd0;display:flex;gap:8px;align-items:center;justify-content:space-between}#mEnc .encc input{font-size:18px}
 #mEnc .enctx{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin:8px 0}#mEnc .enctx div{display:flex;gap:4px;align-items:center}
@@ -542,7 +569,7 @@ const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '
 const DIES = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'];
 let encF = isoD(new Date()), encTots = true, encOrd = 'n', encSel = null, encL = [];
 const encE = () => encL.find(x => +x.doc === encSel);
-const encV = n => { [1, 2, 4, 5].forEach(i => $('encV' + i).style.display = n === i ? 'flex' : 'none'); [3, 6].forEach(i => $('encV' + i).style.display = n === i ? '' : 'none'); $('encTxL').style.display = 'none'; $('plRes').style.display = 'none'; $('plCli').style.display = 'none'; $('encErr').textContent = ''; };
+const encV = n => { [1, 2, 4, 5].forEach(i => $('encV' + i).style.display = n === i ? 'flex' : 'none'); [3, 6].forEach(i => $('encV' + i).style.display = n === i ? '' : 'none'); $('encTxL').style.display = 'none'; $('encKb').style.display = 'none'; $('plRes').style.display = 'none'; $('plCli').style.display = 'none'; $('encErr').textContent = ''; };
 let encNou = null;                       // ENTRAR ENCARREC: data triada; el tiquet que es fa és l'encàrrec i el TOTAL obre la fitxa
 const encModo = () => !!(encNou || (encRef && encRef.mod));
 async function abreEnc() {
@@ -626,20 +653,79 @@ function abreEncForm() {
   $('encAcu').value = r && r.efe > 0 ? r.efe : ''; $('encAcu').disabled = !!r; $('encPer').value = r ? r.per || '' : '';
   $('encImpC').checked = false; $('encImpO').checked = r ? r.ob : false;
   const lin = r ? r.lin : [];
-  $('encTx').innerHTML = Array.from({length: 12}, (_, i) => `<div><b>${i + 1}</b><input maxlength="36" data-l="${i}" value="${esc(lin[i] || '')}"><button type="button" class="sec" data-tx="${i}" title="Textos">📝</button></div>`).join('');
-  encV(2); encCliPinta(); open('mEnc'); ($('encNom').value ? $('encAcu') : $('encNom')).focus();
+  $('encTx').innerHTML = Array.from({length: 12}, (_, i) => `<div><b>${i + 1}</b><input maxlength="36" data-l="${i}" value="${esc(lin[i] || '')}" readonly inputmode="none" style="cursor:pointer;background:#fff"><button type="button" class="sec" data-tx="${i}" title="Textos">📝</button></div>`).join('');
+  encV(2); encCliPinta(); open('mEnc');
+  encNumTria($('encAcu').disabled ? $('encHor') : $('encAcu'));
+  if (!$('encNom').value) encKbAbre('nom');                    // sense nom: de seguida el teclat gran per buscar el client o posar VARIS
 }
+// ---- Fitxa de l'encàrrec: teclat numèric al lateral (a compte, hora, telèfon, persones) ----
+let encNumC = null;
+const ENC_NUM_T = {encAcu: 'DINERS A COMPTE', encHor: 'HORA (1030 = 10:30)', encTel: 'TELÈFON (9 xifres)', encPer: 'PERSONES'};
+function encNumTria(i) { if (!i || i.disabled) return; encNumC = i; document.querySelectorAll('#encV2 input.encn').forEach(x => x.classList.toggle('on', x === i)); $('encNumQ').textContent = ENC_NUM_T[i.id] || ''; }
+document.querySelectorAll('#encV2 input.encn').forEach(i => { i.addEventListener('focus', () => encNumTria(i)); i.addEventListener('pointerdown', () => encNumTria(i)); });
+// Hora escrita amb números: 9 → 09:00, 930 → 09:30, 1030 → 10:30. null = no vàlida
+const horaNorm = v => { const d = String(v || '').replace(/\D/g, '').slice(0, 4); if (!d) return ''; const h = d.length <= 2 ? +d : +d.slice(0, -2), m = d.length <= 2 ? 0 : +d.slice(-2); return h < 24 && m < 60 ? String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') : null; };
+const telNorm = v => String(v || '').replace(/\D/g, '');
+$('encHor').addEventListener('blur', () => { const n = horaNorm($('encHor').value); if (n) $('encHor').value = n; });
+$('encNum').onclick = e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
+  const ord = ['encAcu', 'encHor', 'encTel', 'encPer'].map($).filter(x => !x.disabled);
+  const i = encNumC && !encNumC.disabled ? encNumC : ord[0]; if (!i) return; $('encErr').textContent = '';
+  if (k === 'ok') {
+    if (i.id === 'encHor') { const n = horaNorm(i.value); if (n === null) { $('encErr').textContent = 'Hora no vàlida (p. ex. 1030 = 10:30).'; return; } i.value = n; }
+    if (i.id === 'encTel' && telNorm(i.value).length !== 9) { $('encErr').textContent = 'El telèfon ha de tenir 9 xifres.'; return; }
+    encNumTria(ord[(ord.indexOf(i) + 1) % ord.length]); return;
+  }
+  if (k === 'cl') i.value = '';
+  else if (k === 'bs') i.value = i.id === 'encHor' ? (d => d.length > 2 ? d.slice(0, -2) + ':' + d.slice(-2) : d)(i.value.replace(/\D/g, '').slice(0, -1)) : i.value.slice(0, -1);
+  else if (k === ',') { if (i.id === 'encAcu' && !/[.,]/.test(i.value)) i.value = (i.value || '0') + ','; }
+  else if (i.id === 'encHor') { const d = (i.value.replace(/\D/g, '') + k).slice(0, 4); i.value = d.length > 2 ? d.slice(0, -2) + ':' + d.slice(-2) : d; }
+  else if (i.id === 'encAcu') { if (!/[.,]\d\d$/.test(i.value) && i.value.length < 8) i.value += k; }
+  else if (i.id === 'encTel') { if (telNorm(i.value).length < 9) i.value = telNorm(i.value) + k; }
+  else if (i.value.length < 4) i.value += k;
+  encNumTria(i);
+};
+// ---- NOM i TEXTOS: teclat sencer gran al mig; per al nom, cerca de clients (nom, telèfon o codi) o VARIS = nom lliure sense fitxa ----
+let encKbM = null, encKbTx = null, encKbN = 0, encKbTm = 0;
+function encKbAbre(mode, inp) {
+  encKbM = mode; encKbTx = inp || null; const nom = mode === 'nom';
+  $('encKbT').textContent = nom ? 'NOM: busca la fitxa del client o escriu el nom i prem VARIS' : 'TEXT LÍNIA ' + (+inp.dataset.l + 1);
+  $('encKbQ').value = nom ? $('encNom').value : inp.value; $('encKbQ').maxLength = nom ? 25 : 36;
+  $('encKbV').textContent = nom ? '✔ VARIS (nom lliure)' : '✔ ACCEPTAR';
+  $('encKbR').style.display = nom ? '' : 'none'; $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o el codi del client.</p>';
+  $('encKb').style.display = '';
+  setTimeout(() => { const q = $('encKbQ'); q.focus(); const n = q.value.length; try { q.setSelectionRange(n, n); } catch (e) {} if (nom && q.value) encKbBusca(); }, 30);
+}
+async function encKbBusca() {
+  const q = $('encKbQ').value.trim(), t = ++encKbN;
+  if (q.length < 2 && !/^\d+$/.test(q)) { $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o el codi del client.</p>'; return; }
+  const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'nom') return;
+  $('encKbR').innerHTML = r.length ? r.map(c => `<button type="button" data-cf="${esc(JSON.stringify(c))}">${esc(c.n)} <small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('')
+    : '<p class="mut">Cap client: prem VARIS per posar aquest nom sense fitxa.</p>';
+}
+$('encKbQ').addEventListener('input', () => { if (encKbM === 'nom') { clearTimeout(encKbTm); encKbTm = setTimeout(encKbBusca, 250); } });
+$('encKbR').onclick = e => {
+  const f = e.target.closest('[data-cf]'); if (!f) return; const c = JSON.parse(f.dataset.cf);
+  setCli(c); $('encNom').value = String(c.n || '').slice(0, 25); if (c.tel && !$('encTel').value) $('encTel').value = telNorm(c.tel).slice(0, 9); encCliPinta();
+  $('encKb').style.display = 'none'; encNumTria($('encTel').value ? ($('encAcu').disabled ? $('encHor') : $('encAcu')) : $('encTel'));
+};
+$('encKbV').onclick = () => {
+  const v = $('encKbQ').value.replace(/\s+/g, ' ').trim();
+  if (encKbM === 'nom') { if (!v) { $('encKbR').innerHTML = '<p class="err">Escriu el nom.</p>'; return; } if (cli) setCli(null); $('encNom').value = v.slice(0, 25); encCliPinta(); encNumTria($('encTel')); }
+  else if (encKbTx) encKbTx.value = v.slice(0, 36);
+  $('encKb').style.display = 'none';
+};
+$('encKbX').onclick = () => { $('encKb').style.display = 'none'; };
+$('encKbF').onsubmit = e => { e.preventDefault(); $('encKbV').click(); };   // ENTER (teclat de pantalla o físic) = VARIS / ACCEPTAR
+$('encKbQ').onkeydown = e => { if (e.key === 'Escape') $('encKbX').click(); };
+$('encNom').onclick = () => encKbAbre('nom');
 // El nom pot ser lliure (client 0 / encàrrecs varis) o la fitxa d'un client
 const encCliPinta = () => { $('encCliN').innerHTML = cli ? 'Fitxa client #' + cli.c + ' <button type="button" class="sec" id="encCliX" title="Treure la fitxa (nom lliure)">✖</button>' : 'Nom lliure (sense fitxa)'; };
 $('encCliN').onclick = e => { if (e.target.id === 'encCliX') { setCli(null); encCliPinta(); } };
-$('encCli').onclick = async () => {
-  const q = $('encNom').value.trim(); if (q.length < 2 && !/^\d+$/.test(q)) { $('encErr').textContent = 'Escriu almenys 2 lletres del nom (o el codi) i prem FITXA.'; return; }
-  const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r) return; $('encErr').textContent = '';
-  $('encTxL').innerHTML = (r.length ? r.map(c => `<button type="button" class="sec" data-cf="${esc(JSON.stringify(c))}">${esc(c.n)} <small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('') : '<p>Cap client amb aquest nom.</p>') + '<button type="button" data-cf="">✖ Tancar</button>';
-  $('encTxL').style.display = '';
-};
+$('encCli').onclick = () => encKbAbre('nom');
 let encTxDe = 0;
 $('encTx').onclick = async e => {
+  const inp = e.target.closest('input[data-l]'); if (inp) { encKbAbre('tx', inp); return; }   // la línia de text: teclat gran
   const b = e.target.closest('[data-tx]'); if (!b) return; encTxDe = +b.dataset.tx;
   const l = await api('enc_textos'); if (!l) return;
   $('encTxL').innerHTML = (l.length ? l.map(t => `<button type="button" class="sec" data-t="${esc(t.d)}">${esc(t.d)}</button>`).join('') : '<p>No hi ha textos (Rebre dades → TEXTES).</p>') + '<button type="button" data-t="">✖ Tancar</button>';
@@ -654,6 +740,10 @@ $('encAtras').onclick = () => shut('mEnc');
 $('encOk').onclick = async () => {
   const r = encRef && encRef.mod ? encRef : null, acu = r2(parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0);
   $('encErr').textContent = '';
+  if (!$('encNom').value.trim()) { encKbAbre('nom'); return; }
+  const hn = horaNorm($('encHor').value); if (hn === null) { $('encErr').textContent = 'Hora no vàlida (p. ex. 1030 = 10:30).'; encNumTria($('encHor')); return; } $('encHor').value = hn;
+  if (telNorm($('encTel').value).length !== 9) { $('encErr').textContent = 'Cal el TELÈFON del client (9 xifres).'; encNumTria($('encTel')); return; }
+  $('encTel').value = telNorm($('encTel').value);
   if (!r && acu > 0) {
     if (acu > total()) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
     abreCobro({t: acu, lbl: 'A COMPTE ENCÀRREC', sub: 'Total encàrrec ' + es(total()) + ' €', acompte: true, paga: encGuarda}); return;

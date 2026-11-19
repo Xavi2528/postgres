@@ -505,7 +505,8 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($cliId && !$cl) json_out(['error' => 'Cliente no encontrado.'], 400);
     $nomc = mb_substr(trim((string)($in['nombre'] ?? '')) ?: (string)($cl['cli_nom'] ?? ''), 0, 25);   // T71ENC: tpv_nomc 25, tpv_tel 12
     if ($nomc === '') json_out(['error' => 'Escribe el nombre del cliente.'], 400);
-    $tel = mb_substr(trim((string)($in['tel'] ?? '')), 0, 12);
+    $tel = preg_replace('/\D/', '', (string)($in['tel'] ?? ''));                 // obligatori, 9 xifres (decidit 19/11/2026)
+    if (strlen($tel) !== 9) json_out(['error' => 'Falta el teléfono del cliente (9 cifras).'], 400);
     $obsC = enc_obs_cols($in['obs'] ?? '');
     $per = is_numeric($in['per'] ?? null) ? max(0, min(9999, (float)$in['per'])) : null;
     $ob = !empty($in['ob']) ? 1 : 0; $dia = !empty($in['imp']) ? 'S' : 'N';     // TPV_OB = imprimir obrador, TPV_DIA 'S' = imprimir al grabar (tpvwin)
