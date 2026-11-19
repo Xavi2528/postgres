@@ -18,7 +18,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 // Si no lo consigue, sale un aviso rojo abajo a la izquierda con el motivo (al tocarlo se ve entero).
 (function () {
   const av = document.createElement('div'); av.id = 'avLuz';
-  av.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;background:#c00;color:#fff;font:600 13px system-ui,sans-serif;padding:4px 8px;border-radius:6px;display:none;max-width:70vw;cursor:pointer';
+  av.style.cssText = 'position:fixed;right:6px;bottom:6px;z-index:99;background:#c00;color:#fff;font:600 13px system-ui,sans-serif;padding:4px 8px;border-radius:6px;display:none;max-width:70vw;cursor:pointer';
   document.body.appendChild(av);
   const avisa = t => { av.style.background = '#c00'; av.textContent = '☾ Pantalla: ' + t; av.title = t; av.style.display = t ? '' : 'none'; };
   // PRUEBA (quitar cuando funcione): un punto verde fijo = la pantalla está retenida encendida
