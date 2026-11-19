@@ -1025,20 +1025,24 @@ let cob = null, cobImp = false, formSel = null, cobrant = false, cliCobro = null
 const efeVal = () => { const s = $('efe').value.trim(); if (s === '') return null; const v = parseFloat(s.replace(',', '.')); return isNaN(v) ? NaN : r2(v); };
 function abreCobro(o) {
   cob = o; $('payLbl').textContent = o.lbl; $('payTot').textContent = es(o.t); $('paySub').textContent = o.sub || '';
-  $('efe').value = ''; $('payErr').textContent = ''; pintaCobro(); open('mPay'); setTimeout(() => $('efe').focus(), 30);
+  // com el tpvwin: l'EFECTIU surt ple amb el total (CAIXA = acabar); la primera tecla el substitueix (p. ex. 0 + CAIXA = modes de cobrament)
+  $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; $('payErr').textContent = ''; pintaCobro(); open('mPay');
+  setTimeout(() => { $('efe').focus(); $('efe').select(); }, 30);
 }
+let efeNou = false;
 function pintaCobro() {
   const v = efeVal(), ent = v === null || isNaN(v) ? cob.t : v;
   $('payEnt').textContent = es(ent); $('cambio').textContent = es(Math.max(0, r2(ent - cob.t)));
 }
 $('payKeys').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('efe');
+  if (efeNou && k !== 'bs') i.value = ''; efeNou = false;   // la primera tecla substitueix el total
   if (k === 'cl') i.value = ''; else if (k === 'bs') i.value = i.value.slice(0, -1);
   else if (k === '.') { if (!/[.,]/.test(i.value)) i.value = (i.value || '0') + ','; }
   else if (!/[.,]\d\d$/.test(i.value)) i.value += k;
   $('payErr').textContent = ''; pintaCobro();
 };
-$('efe').oninput = () => { $('payErr').textContent = ''; pintaCobro(); };
+$('efe').oninput = () => { efeNou = false; $('payErr').textContent = ''; pintaCobro(); };
 $('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } else if (e.key === 'Escape') shut('mPay'); };   // ENTER = CAIXA
 $('payNo').onclick = () => shut('mPay');
 $('payEfe').onclick = () => caixa(false);
