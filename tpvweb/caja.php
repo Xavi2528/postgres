@@ -454,8 +454,12 @@ $('grid').onclick = e => {
 };
 
 // ---------- ticket ----------
+// Selecció: tocar el nom = tota la línia; tocar la QUANTITAT o el PREU = només aquesta casella (selCampo 'can' / 'pre')
+let selCampo = null, selCampoI = -1;
 function pintaTicket() {
-  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${esc(l.d)}${l.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(l.nota) + '</small>' : ''}</td><td class="n">${l.can}</td><td class="n">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
+  if (selCampo && selCampoI !== sel) selCampo = null;           // s'ha canviat de línia per un altre camí (article nou, esborrar...)
+  const sc = (i, c) => i === sel && selCampo === c ? ' selc' : '';
+  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel && !selCampo ? 'sel' : ''}"><td>${esc(l.d)}${l.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(l.nota) + '</small>' : ''}</td><td class="n${sc(i, 'can')}" data-c="can">${l.can}</td><td class="n${sc(i, 'pre')}" data-c="pre">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
     + (encRef && encRef.efe > 0 && lines.length ? `<tr style="color:#0a0;font-weight:700" title="Encàrrec nº ${encRef.doc}"><td>DINERS A COMPTE</td><td></td><td></td><td class="n">-${es(encRef.efe)}</td></tr>` : '')   // com la línia 'E' del tpvwin
     + (encRef && encRef.mod && encRef.efe > 0 && lines.length ? `<tr style="font-weight:700;color:${total() < encRef.efe - 0.004 ? '#c00' : '#00c'}"><td>${total() < encRef.efe - 0.004 ? 'SALDO NEGATIU: TORNA A POSAR ARTICLES' : 'SALDO (falta per pagar)'}</td><td></td><td></td><td class="n">${es(total() - encRef.efe)}</td></tr>` : '')
     + '<tr class="vacia"><td colspan="4"></td></tr>';
@@ -473,7 +477,10 @@ const total = () => r2(lines.reduce((s, l) => s + r2(l.can * l.pre), 0));
 // En un ENCÀRREC, tocar la línia que ja està marcada = posar-li una NOTA («sense sucre», «escriure FELICITATS»...)
 $('lines').onclick = async e => {
   const tr = e.target.closest('tr[data-i]'); if (!tr) return; const i = +tr.dataset.i;
-  if (encModo() && i === sel && lines[i]) {
+  const td = e.target.closest('td[data-c]'), camp = td ? td.dataset.c : null;
+  if (camp) { sel = i; selCampo = camp; selCampoI = i; pintaTicket(); return; }   // quantitat o preu: només la casella
+  const jaLinia = i === sel && !selCampo; selCampo = null;
+  if (encModo() && jaLinia && lines[i]) {
     const l = lines[i], t = await demana('NOTA per a «' + l.d + '»\n(buit = treure-la)', l.nota || '', 'text', 60);
     if (t !== null) l.nota = t.replace(/\s+/g, ' ').trim().slice(0, 60);
   }
@@ -1032,8 +1039,10 @@ $('keys').onclick = e => {
   if (c === '-' && buf.includes('-')) return;
   buf += c; pintaTicket();
 };
-$('btnX').onclick = () => {                    // X: pone la cantidad escrita en la línea seleccionada
-  const n = parseFloat(buf); if (isNaN(n) || n === 0 || sel < 0 || !lines[sel]) { buf = ''; pintaTicket(); return; }
+$('btnX').onclick = () => {                    // X: pone la cantidad escrita en la línea seleccionada (o el precio, si está marcada la casilla del precio)
+  const n = parseFloat(buf);
+  if (selCampo === 'pre') { if (isNaN(n) || n < 0 || sel < 0 || !lines[sel]) { buf = ''; pintaTicket(); return; } lines[sel].pre = n; lines[sel].man = 1; buf = ''; pintaTicket(); return; }
+  if (isNaN(n) || n === 0 || sel < 0 || !lines[sel]) { buf = ''; pintaTicket(); return; }
   lines[sel].can = n; buf = ''; pintaTicket();
 };
 $('buf').parentElement.onclick = () => {       // tocar la banda con un importe escrito: cambia el precio de la línea

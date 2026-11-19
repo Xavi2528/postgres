@@ -373,6 +373,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$zr) json_out(['error' => 'No hay un Z abierto (tabla t23sal vacía).'], 500);
     $z = (int)$zr['num_z'];
     $ahora = date('G:i'); $hms = date('H:i:s'); $tur = 1;
+    $horTic = hora_seg() ? $hms : $ahora;               // el tiquet (t21cab/t21lin) porta els SEGONS; moviments i crèdits continuen amb H:MM
     foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
     $fec = date('Y-m-d'); $nom = mb_substr((string)$caj['g_des'], 0, 20);
 
@@ -382,7 +383,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
             ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $ahora, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : ($dev ? (int)$dev['g_cod'] : null), 'A', term_nom(), $tur]);
+               [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $horTic, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : ($dev ? (int)$dev['g_cod'] : null), 'A', term_nom(), $tur]);
             if ($dev) {              // la devolució: moviment de SORTIDA d'efectiu lligat al tiquet
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $fec, $ahora, (int)$dev['g_cod'], mb_substr((string)$dev['g_des'], 0, 20), mb_substr('DEV. TIQ. ' . $doc . ($dev['txt'] !== '' ? ' ' . $dev['txt'] : ''), 0, 30), round(-$tot, 2),
@@ -391,7 +392,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $nTerm = (int)(term_actual()['ter_cod'] ?? 0) ?: null;   // número de terminal a cada línia (tpv_term, com el tpvwin)
             foreach ($lineas as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t21lin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_term, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $k + 1, (string)$tar, $fec, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cli ? (int)$cli['cli_cod'] : null, $ahora, $art['art_ven'], $art['art_cai'], 'A', $nTerm, $tur]);
+                   [$z, $doc, $k + 1, (string)$tar, $fec, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cli ? (int)$cli['cli_cod'] : null, $horTic, $art['art_ven'], $art['art_cai'], 'A', $nTerm, $tur]);
             stock_venta($lineas);   // con Control stock, lo vendido se descuenta del magatzem (T80ALM)
             if ($esFiado) {          // el fiado crea la deuda pendiente en T44CRE
                 ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -419,15 +420,37 @@ if ($a === 'art_buscar') {
 }
 /** Comentari de l'article com a camp memo (articles.art_memo de la base de l'empresa, el que s'escriu a la fitxa de l'Oficina; 19/11/2026).
  *  Només amb multiempresa: la base de l'empresa és empresas.base_datos de la central (la del TPV és la de vistes). Sense res → ''. */
+/** Base de l'empresa (multiempresa): empresas.base_datos de la central; la del TPV és la de vistes. '' si no n'hi ha. */
+function base_empresa(): string {
+    static $b = null; if ($b !== null) return $b;
+    if (!es_multi()) return $b = '';
+    try {
+        require_once __DIR__ . '/inc/central.php';
+        $cur = (string)(q1('SELECT DATABASE() b')['b'] ?? '');
+        $b = (string)(qc1('SELECT base_datos FROM empresas WHERE base_tpv = ?', [$cur])['base_datos'] ?? '');
+    } catch (Throwable $e) { $b = ''; }
+    return $b = nombre_base_ok($b) ? $b : '';
+}
+/** Hora del tiquet amb SEGONS (19/11/2026): tpv_hor de t21cab/t21lin passa de VARCHAR(5) a VARCHAR(8) la primera vegada (a la base de
+ *  l'empresa amb multiempresa; ampliar un VARCHAR curt és instantani a MariaDB). Torna true si ja hi caben els segons. */
+function hora_seg(): bool {
+    if (!empty($_SESSION['hor8'])) return true;
+    if (cfg('driver') !== 'mysql') return false;
+    try {
+        $base = es_multi() ? base_empresa() : (string)(q1('SELECT DATABASE() b')['b'] ?? '');
+        if (!nombre_base_ok($base)) return false;
+        foreach (['t21cab', 't21lin'] as $t) {
+            $c = q1('SELECT CHARACTER_MAXIMUM_LENGTH l FROM information_schema.columns WHERE table_schema = ? AND table_name = ? AND column_name = ?', [$base, $t, 'tpv_hor']);
+            if (!$c) return false;
+            if ((int)$c['l'] < 8) db()->exec("ALTER TABLE `$base`.`$t` MODIFY tpv_hor VARCHAR(8) NULL");
+        }
+        $_SESSION['hor8'] = 1; return true;
+    } catch (Throwable $e) { error_log('tpvweb hora_seg: ' . $e->getMessage()); return false; }
+}
 function art_memo_oficina(int $art): string {
     if (!es_multi()) return '';
     try {
-        static $base = false;
-        if ($base === false) {
-            require_once __DIR__ . '/inc/central.php';
-            $cur = (string)(q1('SELECT DATABASE() b')['b'] ?? '');
-            $base = (string)(qc1('SELECT base_datos FROM empresas WHERE base_tpv = ?', [$cur])['base_datos'] ?? '');
-        }
+        $base = base_empresa();
         if (!nombre_base_ok($base)) return '';
         return trim((string)(q1("SELECT art_memo FROM `$base`.articles WHERE art_cod = ?", [$art])['art_memo'] ?? ''));
     } catch (Throwable $e) { return ''; }   // encara sense la columna (no s'ha obert cap fitxa d'article a l'Oficina) o sense permís
