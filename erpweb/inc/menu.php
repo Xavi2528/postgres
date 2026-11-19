@@ -14,7 +14,7 @@ const MENUS = [
                  ['Cobrament albarà', null], ['Llistat Cobrament', 'cobrament.php'], '-', ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com']],
     'Producció' => [['Llistat de Producció', 'produccio.php?m=prod'], ['Llistat de Producció Setmana', null], ['Estadística Producció', 'fabricacio.php?m=est'], '-',
                     ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Configuració Llistat Repartiment', null], '-',
-                    ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', null], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], '-',
+                    ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], '-',
                     ['Informació Article', 'fabricacio.php?m=info'], ['Llistat Incidències', 'fabricacio.php?m=inc'], ['Llistat Càrrega Vehicle', 'fabricacio.php?m=car'], ['Imprimir Etiqueta', null], ['Imprimir Fitxa Tècnica', null]],
     'Magatzem' => [['Albarans de Compra', 'compra.php?t=alb'], ['Llistat Albarans', 'llistalb.php?doc=albc'], ['Estadística Compra Anual', 'compranu.php'], ['Generar Factures Compra', null], '-',
                    ['Incidències Articles Compra', null], '-', ['Comandes', 'compra.php?t=com'], ['Llistat Comandes', 'llistalb.php?doc=com'], '-',
