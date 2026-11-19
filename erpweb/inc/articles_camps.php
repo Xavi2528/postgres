@@ -21,3 +21,8 @@ const CAMPS_ART = [
     // inf. nutricional
     'art_n1' => ['t', 40], 'art_n2' => ['t', 40], 'art_n3' => ['t', 40], 'art_n4' => ['t', 40], 'art_n5' => ['t', 40], 'art_n6' => ['t', 40], 'art_n7' => ['t', 40],
 ];
+// Camps que són el codi d'una altra taula (desplegables de la fitxa): [taula (g_cod, g_des), nom]. L'Excel hi posa una llista per triar
+// ("codi - nom") i en tornar-lo a entrar es comprova que el codi existeix.
+const ART_TAULES = ['art_iva' => ['tiva', 'IVA'], 'art_gru' => ['gart', 'Grup Article'], 'art_prod' => ['gprod', 'Grup Producció'], 'art_cfab' => ['gfab', 'Centre Fabricació'],
+                    'art_mod' => ['gtipo', 'Tipus Article'], 'art_med' => ['gmed', 'Mesura'], 'art_alm' => ['almacen', 'Magatzem'], 'art_tpv' => ['cen_t32cai', 'Grup Caixa'],
+                    'art_eti' => ['gimpres', 'Etiqueta Venda'], 'art_eti1' => ['gimpres', 'Etiqueta']];

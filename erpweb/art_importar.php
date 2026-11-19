@@ -38,6 +38,7 @@ function ai_fitxer(array $def, string $v): ?string {
             throw new RuntimeException(t('ha de ser 1 o 0 (S o N)'));
         case 'n': case 'k':
             if ($v === '') return null;
+            if ($def[0] === 'k' && preg_match('/^(-?\d+)\s*-\s/u', $v . ' ', $m)) $v = $m[1];   // triat de la llista de l'Excel: "codi - nom"
             $f = ai_num($v); if ($f === null || abs($f - round($f)) > 0.0001 || abs($f) > 999999999) throw new RuntimeException(t('ha de ser un número enter'));
             return (string)(int)round($f);
         case 'm':
@@ -138,9 +139,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$colCamp) throw new RuntimeException(t('El fitxer no té cap columna que es pugui modificar.'));
             $db = []; foreach (q('SELECT art_cod, `' . implode('`, `', array_values(array_unique($colCamp))) . '` FROM articles') as $r) $db[(int)$r['art_cod']] = $r;
             // Camps que són el codi d'una altra taula (els desplegables de la fitxa): el codi nou ha d'existir; si no, error i es queda l'antic
-            $taules = ['art_iva' => ['tiva', 'IVA'], 'art_gru' => ['gart', 'Grup Article'], 'art_prod' => ['gprod', 'Grup Producció'], 'art_cfab' => ['gfab', 'Centre Fabricació'],
-                       'art_mod' => ['gtipo', 'Tipus Article'], 'art_med' => ['gmed', 'Mesura'], 'art_alm' => ['almacen', 'Magatzem'], 'art_tpv' => ['cen_t32cai', 'Grup Caixa'],
-                       'art_eti' => ['gimpres', 'Etiqueta Venda'], 'art_eti1' => ['gimpres', 'Etiqueta']];
+            $taules = ART_TAULES;
             $valids = [];
             foreach ($taules as $c => [$tb]) if (in_array($c, $colCamp, true)) {
                 try { $valids[$c] = []; foreach (q("SELECT g_cod FROM `$tb`") as $x) $valids[$c][(string)(int)$x['g_cod']] = true; }
