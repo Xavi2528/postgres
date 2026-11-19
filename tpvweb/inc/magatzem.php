@@ -214,13 +214,15 @@ function dev_guardar(string $fec, array $lineas): int {
     $dia = art_dia_hay(); $T = tcom('t80alm');
     $pdo = db(); $pdo->beginTransaction(); $num = 0;
     try {
-        $c = q1("SELECT tpv_doc FROM t73alb WHERE tpv_fec = ? AND tpv_reg = 'D' ORDER BY tpv_doc LIMIT 1", [$fec]);
+        $c = q1("SELECT tpv_doc, tpv_nom FROM t73alb WHERE tpv_fec = ? AND tpv_reg = 'D' ORDER BY tpv_doc LIMIT 1", [$fec]);
+        $abans = []; $ara = []; $albAbans = $c ? trim((string)$c['tpv_nom']) : '';   // lo que ya se pasó al albarán de la Oficina
         if ($c) {
             $doc = (int)$c['tpv_doc'];
             foreach (q('SELECT l.tpv_art, l.tpv_des, l.tpv_can, l.tpv_pre1' . ($dia ? ', a.art_dia' : '') . ' FROM t73albl l LEFT JOIN t11art a ON a.art_cod = l.tpv_art WHERE l.tpv_doc = ? ORDER BY l.tpv_num DESC', [$doc]) as $r) {
                 // deshace la vez anterior: lo devuelto vuelve al stock; un artículo del día, que se puso a 0, recupera lo que tenía
                 $diario = $dia && es_si($r['art_dia'] ?? '');
                 stock_mov((int)$r['tpv_art'], (string)$r['tpv_des'], $diario ? (float)$r['tpv_pre1'] : (float)$r['tpv_can']);
+                if ((float)$r['tpv_can'] > 0) $abans[(int)$r['tpv_art']] = ($abans[(int)$r['tpv_art']] ?? 0) + (float)$r['tpv_can'];
             }
             ex('DELETE FROM t73albl WHERE tpv_doc = ?', [$doc]);
         } else {
@@ -241,9 +243,109 @@ function dev_guardar(string $fec, array $lineas): int {
             else stock_mov($art, $des, -$can);
             ex("INSERT INTO t73albl (tpv_doc, tpv_num, tpv_fec, tpv_cli, tpv_art, tpv_des, tpv_can, tpv_reg, tpv_can1, tpv_pre1) VALUES (?,?,?,-1,?,?,?,'D',?,?)",
                [$doc, ++$num, $fec, $art, $des, $can, $can, $pre ?? 0.0]);
+            if ($can > 0) $ara[$art] = ($ara[$art] ?? 0) + $can;
         }
-        if (!$num) ex('DELETE FROM t73alb WHERE tpv_doc = ?', [$doc]);   // sin líneas no queda albarán
+        // Botiga DIRECTA amb l'Oficina: com si hagués arribat el .MMM (FACWIN Recibe1.pas CreaDev) → al albarán de venta del día
+        $alb = dev_oficina($fec, $abans, $ara, $albAbans);
+        if ($num) ex('UPDATE t73alb SET tpv_nom = ? WHERE tpv_doc = ?', [$alb !== '' ? $alb : null, $doc]);
+        else ex('DELETE FROM t73alb WHERE tpv_doc = ?', [$doc]);   // sin líneas no queda albarán
         $pdo->commit();
     } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
     return $num;
+}
+
+/** DEVOLUCIONS → OFICINA (botiga directa, sin .MMM), como CreaDev de FACWIN (Recibe1.pas) con EM_DEV marcado en la ficha Empresa:
+ *  el cliente es el de la botiga (t49ten.em_cli) y la serie la suya (em_ser); va al albarán de venta de ese día y cliente que no esté
+ *  facturado o, si no hay, a uno nuevo. Cada artículo devuelto suma a LIN_DEV/LIN_DEV1 de su línea (si no la hay, línea nueva con
+ *  cantidad 0). Solo pasa lo devuelto en positivo. Como se puede corregir todo el día, se aplica la diferencia con lo que ya se pasó
+ *  ($abans, en el albarán $albAbans = t73alb.tpv_nom). Devuelve la clave del albarán ('' si no se ha pasado nada). Dentro de la transacción. */
+function dev_oficina(string $fec, array $abans, array $ara, string $albAbans): string {
+    if (!function_exists('directa_oficina') || !directa_oficina() || !function_exists('base_empresa')) return '';
+    $B = base_empresa(); if ($B === '') return '';
+    $tda = (int)($_SESSION['tienda_cod'] ?? 0); $any = (int)substr($fec, 0, 4);
+    $emp = q1("SELECT em_dev FROM `$B`.empresa WHERE CAST(em_any AS UNSIGNED) <= ? ORDER BY CAST(em_any AS UNSIGNED) DESC, id LIMIT 1", [$any]);
+    if (!$emp || !es_si($emp['em_dev'] ?? '')) return '';                     // Empresa sin «Devolucions»: como FACWIN, no crea nada
+    $ten = q1("SELECT em_cli, em_ser FROM `$B`.t49ten WHERE em_cod = ?", [$tda]);
+    $cli = (int)($ten['em_cli'] ?? 0);
+    if (!$cli) { error_log("tpvweb dev_oficina: la botiga $tda no té client (t49ten.em_cli)"); return ''; }   // FACWIN: sin cliente no pasa nada
+    $k = q1("SELECT * FROM `$B`.clients WHERE cli_cod = ?", [$cli]) ?? [];
+    $serie = trim((string)($ten['em_ser'] ?? ''));
+    $gs = $serie !== '' ? q1("SELECT g_cod, g_iva FROM `$B`.gserie WHERE g_cod = ?", [$serie]) : null;
+    $gs ??= q1("SELECT g_cod, g_iva FROM `$B`.gserie ORDER BY g_cod LIMIT 1");
+    $serie = (string)($gs['g_cod'] ?? 'A'); $conIva = es_si($gs['g_iva'] ?? '');
+
+    // diferencia por artículo con lo que ya se había pasado
+    $dif = [];
+    foreach ($ara as $a => $v) $dif[$a] = $v - ($abans[$a] ?? 0);
+    foreach ($abans as $a => $v) if (!isset($ara[$a])) $dif[$a] = -$v;
+    $dif = array_filter($dif, fn($v) => abs($v) > 0.0001);
+
+    // el albarán: el de la vez anterior; si no, el del día y cliente sin facturar; si no, uno nuevo
+    $cab = null;
+    if ($albAbans !== '') {
+        $cab = q1("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ?", [$any, $albAbans]);
+        if ($cab && trim((string)$cab['alb_fact']) !== '' && $dif)
+            throw new RuntimeException("Les devolucions d'aquest dia ja són a l'albarà $albAbans i està FACTURAT: no es poden modificar.");
+    }
+    if (!$dif) return $cab ? (string)$cab['alb_clave'] : $albAbans;
+    if (!$cab) $cab = q1("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND (alb_fact IS NULL OR alb_fact = '') ORDER BY alb_num LIMIT 1", [$any, $cli, $fec]);
+    if (!$cab) {
+        if (!array_filter($dif, fn($v) => $v > 0)) return '';
+        $n = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$B`.albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $serie])['n'] ?? 1);
+        ex("INSERT INTO `$B`.albcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_ref, alb_abo, alb_ruta, alb_veh, alb_dto, alb_pts)
+            VALUES (?,?,?,?,?,?,?, '1', ?, ?, ?, ?, ?, 0)",
+           [$any, $serie . $n, $n, $serie, $cli, $fec, es_si($k['cli_inc'] ?? '') ? 'T' : 'F', mb_substr('Devolucions botiga ' . $tda, 0, 40), $fec, $k['cli_rut'] ?? null, $k['cli_veh'] ?? null, (float)($k['cli_dto'] ?? 0)]);
+        $cab = q1("SELECT * FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ?", [$any, $serie . $n]);
+    }
+    $clave = (string)$cab['alb_clave']; $tip = (string)$cab['alb_tip'] === 'F' ? 'F' : 'T';
+    $imp = fn($can, $dev, $pre, $dto) => round(($can - $dev) * $pre * (1 - $dto / 100), 2);   // como erpweb/inc/albara.php
+
+    foreach ($dif as $art => $d) {
+        $l = q1("SELECT lin_num, lin_can, lin_dev, lin_dev1, lin_pre, lin_dto FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ? AND lin_art = ? ORDER BY lin_num LIMIT 1", [$any, $clave, $art]);
+        if ($l) {
+            $dev = round((float)$l['lin_dev'] + $d, 3); $dev1 = round((float)$l['lin_dev1'] + $d, 3);
+            if ((float)$l['lin_can'] == 0.0 && $dev <= 0) { ex("DELETE FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ? AND lin_num = ?", [$any, $clave, $l['lin_num']]); continue; }
+            $i = $imp((float)$l['lin_can'], $dev, (float)$l['lin_pre'], (float)$l['lin_dto']);
+            ex("UPDATE `$B`.alblin SET lin_dev = ?, lin_dev1 = ?, lin_imp = ?, lin_imp1 = ? WHERE `any` = ? AND lin_clave = ? AND lin_num = ?", [$dev, $dev1, $i, $i, $any, $clave, $l['lin_num']]);
+            continue;
+        }
+        if ($d <= 0) continue;
+        $a = q1("SELECT a.art_des, a.art_gru, a.art_alm, a.art_prod, a.art_env, a.art_fab, a.art_car, a.art_codp, t.tpci FROM `$B`.articles a LEFT JOIN `$B`.tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?", [$art]);
+        if (!$a) continue;
+        // precio: tarifa especial del cliente, si no la suya, si no la 1; con IVA (pv1) si el albarán lleva IVA incluido, si no sin (pv1s)
+        $p = null; foreach (array_filter([(int)($k['cli_esp'] ?? 0), (int)($k['cli_tar'] ?? 0), 1]) as $tar) { $p = q1("SELECT pv1, pv1s, dto1 FROM `$B`.artpreu WHERE art_cod = ? AND art_tar = ?", [$art, $tar]); if ($p) break; }
+        $pre = (float)($tip === 'T' ? ($p['pv1'] ?? 0) : ($p['pv1s'] ?? $p['pv1'] ?? 0));
+        $dto = es_si($k['cli_dtot'] ?? '') ? (float)($p['dto1'] ?? 0) : 0.0;
+        $iva = $conIva ? (float)($a['tpci'] ?? 0) : 0.0;
+        $num = (int)(q1("SELECT COALESCE(MAX(lin_num), 0) + 1 n FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ?", [$any, $clave])['n'] ?? 1);
+        $i = $imp(0.0, $d, $pre, $dto);
+        ex("INSERT INTO `$B`.alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_dev1, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1,
+              lin_fec, lin_cli, lin_via, lin_rut, lin_abo, lin_veh, lin_artp, lin_st, lin_alm, lin_gru1, lin_env, lin_fab, lin_car, lin_enc)
+            VALUES (?,?,?,?,?,?,?, 0, 0, ?,?,?,?,?,?,?, ?,?,?,?,?,?,?, 1, ?,?,?,?,?, '')",
+           [$any, $clave, $num, $cab['alb_serie'], $cab['alb_num'], $art, mb_substr((string)$a['art_des'], 0, 35), $d, $d, $pre, $iva, $dto, $i, $i,
+            $fec, $cli, $cab['alb_via'], $cab['alb_ruta'], $fec, $cab['alb_veh'], $a['art_codp'] ?: $art, $a['art_alm'] ?: 1, $a['art_prod'], $a['art_env'], es_si($a['art_fab'] ?? '') ? 'T' : 'F', $a['art_car']]);
+    }
+    $ls = q("SELECT lin_iva, lin_imp FROM `$B`.alblin WHERE `any` = ? AND lin_clave = ?", [$any, $clave]);
+    if (!$ls && str_starts_with((string)$cab['alb_ref'], 'Devolucions botiga')) { ex("DELETE FROM `$B`.albcab WHERE `any` = ? AND alb_clave = ?", [$any, $clave]); return ''; }
+    dev_oficina_totals($B, $any, $clave, $ls, $tip, (float)$cab['alb_dto']);
+    return $clave;
+}
+
+/** Totales del albarán como erpweb/inc/albara.php alb_totals (hasta 3 tipos de IVA; 'T' precios con IVA, 'F' sin IVA). */
+function dev_oficina_totals(string $B, int $any, string $clave, array $ls, string $tip, float $dtoG): void {
+    $per = []; foreach ($ls as $l) { $iv = (string)(float)$l['lin_iva']; $per[$iv] = ($per[$iv] ?? 0) + (float)$l['lin_imp']; }
+    ksort($per, SORT_NUMERIC);
+    $t = ['alb_pts' => 0.0, 'alb_des' => 0.0]; $i = 0;
+    foreach ($per as $iva => $brut) {
+        if (++$i > 3) throw new RuntimeException("L'albarà $clave tindria més de 3 tipus d'IVA.");
+        $desc = round($brut * $dtoG / 100, 2); $bd = $brut - $desc; $iv = (float)$iva;
+        if ($tip === 'F') { $base = round($bd, 2); $quota = round($base * $iv / 100, 2); $tot = $base + $quota; }
+        else { $base = round($bd / (1 + $iv / 100), 2); $quota = round($bd - $base, 2); $tot = $bd; }
+        $t["alb_bru$i"] = round($brut, 2); $t["alb_bim$i"] = $base; $t["alb_iva$i"] = $quota; $t["alb_tiva$i"] = $iv; $t["alb_req$i"] = 0; $t["alb_treq$i"] = 0;
+        $t['alb_pts'] += $tot; $t['alb_des'] += $desc;
+    }
+    for ($j = $i + 1; $j <= 3; $j++) foreach (['bru', 'bim', 'iva', 'tiva', 'req', 'treq'] as $c) $t["alb_$c$j"] = 0;
+    $t['alb_pts'] = round($t['alb_pts'], 2); $t['alb_des'] = round($t['alb_des'], 2);
+    $set = []; $v = []; foreach ($t as $c => $x) { $set[] = "`$c` = ?"; $v[] = $x; }
+    ex("UPDATE `$B`.albcab SET " . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($v, [$any, $clave]));
 }
