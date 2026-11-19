@@ -127,6 +127,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 .diadia .caixa tr.tot td{border-top:2px solid #2e7d32;font-weight:700;font-size:16px}
 .diadia .caixa tr.mov td{font-size:12px;color:#333}
 .diadia .caixa tr.mov td:first-child{padding-left:14px}
+.diadia .drefr{font-size:14px;color:#1d3f73;margin-right:10px;white-space:nowrap}.diadia .drefr b{display:inline-block;min-width:2ch;text-align:right;color:#2e7d32}
 .diadia .dznav{display:flex;gap:4px}.diadia .dznav button{flex:1;padding:5px 6px;font-size:13px;font-weight:600;cursor:pointer}
 .diadia .caixa .mes{color:#2e7d32}.diadia .caixa .menys{color:#b3261e}.diadia .caixa .neu{color:#1d56a5}
 .diadia .caixa .itop{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;font-size:12px;color:#444;border-bottom:1px solid #2e7d32;padding-bottom:4px;margin-bottom:4px}
@@ -143,7 +144,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   <div class="dbots" id="dbots"><?php foreach ($bots as $k => $n) echo '<button type="button" data-t="' . $k . '">' . h($k . ' · ' . $n) . '</button> ';
    if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?>
    <small class="mut" style="margin-left:8px"><?= h(t('Base') . ' ' . (string)cfg('base') . ' · ' . t('només surten les botigues que treballen en aquesta base')) ?></small></div>
-  <div class="ddata"><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
+  <div class="ddata"><span class="drefr" title="<?= h(t('Es refresca sol cada 10 segons')) ?>">⟳ <b id="drel">10</b> s · <?= h(t('últim')) ?> <span id="dult">—</span></span><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
  </div>
  <div class="dcols">
   <div class="dcol"><h3><?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
@@ -192,7 +193,13 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
       tria(i);
     });
   }
-  setInterval(function () { if (!document.hidden) carrega(true); }, 10000);
+  // rellotge del refresc: compte enrere de 10 s i hora de l'últim refresc
+  var falta = 10, hhmmss = function () { var d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (x) { return String(x).padStart(2, '0'); }).join(':'); };
+  setInterval(function () {
+    if (document.hidden) { $('drel').textContent = '⏸'; return; }
+    if (--falta <= 0) { falta = 10; carrega(true); $('dult').textContent = hhmmss(); }
+    $('drel').textContent = falta;
+  }, 1000);
   function pintaTics() {
     var h = '', zAnt = null, tot = 0;
     tics.forEach(function (t, i) {
