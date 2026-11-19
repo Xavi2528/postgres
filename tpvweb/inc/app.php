@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '1.79 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '1.80 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -209,7 +209,7 @@ function head(string $title, string $active = '', bool $wide = false, bool $sinM
     $sinNav = ($active === 'caja.php') || $sinMenu;   // pantallas como las del tpvwin, con sus propios botones de salir; la caja no lleva barra
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width,initial-scale=1">';
-    echo '<title>' . h($title) . ' - ' . h(es_multi() ? ($_SESSION['tienda_nom'] ?? cfg('nombre')) : cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css?v=' . rawurlencode(VERSION) . '">' . APP_HEAD . '</head><body>';
+    echo '<title>' . h($title) . ' - ' . h(es_multi() ? ($_SESSION['tienda_nom'] ?? cfg('nombre')) : cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css?v=' . rawurlencode(VERSION) . '">' . APP_HEAD . '<script src="assets/luz.js?v=' . rawurlencode(VERSION) . '" defer></script></head><body>';
     if ($sinNav) { echo '<main' . ($wide ? ' class="wide"' : '') . '>'; return; }
     // Sin la línea de menú (Caja, Funciones, Resumen...): cada pantalla se abre desde su icono y SORTIR vuelve al menú de donde se vino
     $volver = in_array($_SESSION['menu'] ?? '', ['funciones.php', 'gestion.php'], true) ? $_SESSION['menu'] : 'funciones.php';
