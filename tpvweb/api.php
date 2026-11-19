@@ -222,8 +222,9 @@ if ($a === 'clientes') {
         $w .= ' OR ' . $nt('cli_te1') . ' OR ' . $nt('cli_te2') . ' OR ' . $nt('cli_te3'); array_push($p, $lt, $lt, $lt);
     }
     $lim = min(40, max(12, (int)($_GET['n'] ?? 12)));
-    try { $rows = q("SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_te2 tel2, cli_pob pob, (SELECT COUNT(*) FROM t70encl p WHERE p.tpv_cli = t12cli.cli_cod AND COALESCE(p.tpv_tra, '') = '') pl FROM t12cli WHERE $w ORDER BY cli_nom LIMIT $lim", $p); }
-    catch (Throwable $e) { $rows = q("SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_te2 tel2, cli_pob pob, 0 pl FROM t12cli WHERE $w ORDER BY cli_nom LIMIT $lim", $p); }   // base sense T70ENCL
+    $ord = ctype_digit($s) ? 'cli_cod = ' . (int)$s . ' DESC, ' : '';          // el client amb aquest codi exacte, el primer
+    try { $rows = q("SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_te2 tel2, cli_pob pob, (SELECT COUNT(*) FROM t70encl p WHERE p.tpv_cli = t12cli.cli_cod AND COALESCE(p.tpv_tra, '') = '') pl FROM t12cli WHERE $w ORDER BY {$ord}cli_nom LIMIT $lim", $p); }
+    catch (Throwable $e) { $rows = q("SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_te2 tel2, cli_pob pob, 0 pl FROM t12cli WHERE $w ORDER BY {$ord}cli_nom LIMIT $lim", $p); }   // base sense T70ENCL
     foreach ($rows as &$r) { $r['c'] = (int)$r['c']; $r['t'] = $r['t'] ? (int)$r['t'] : 1; $r['pl'] = (int)$r['pl']; }
     json_out($rows);
 }

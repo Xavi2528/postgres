@@ -68,7 +68,13 @@ head('Caja', 'caja.php', true);
   <p id="creErr" class="err"></p></div></div>
 <div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Código de <b id="funQui"></b>:</p><input id="funIn" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="none" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
-<div class="modal" id="mCli"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2><input id="cliQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="cliRes"></div><p><button class="sec" type="button" id="cliNo">Sin cliente</button></p></div></div>
+<!-- CLIENT: teclat numèric per al codi; la lupa obre el teclat sencer per buscar-lo pel nom -->
+<div class="modal" id="mCli"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2>
+  <form class="clibus" id="cliF" data-enter-envia><input id="cliQ" placeholder="Codi del client" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="cliLupa" title="Buscar pel nom (teclat sencer)">🔍</button></form>
+  <div class="climid"><div id="cliRes" class="clires"><p class="mut">Escriu el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p></div>
+    <div class="clinum" id="cliNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
+  <div id="cliTec" style="display:none"><div data-teclado></div></div>
+  <p><button class="sec" type="button" id="cliNo">Sin cliente</button></p></div></div>
 <div class="modal" id="mBus"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Buscar artículo</h2><input id="busQ" placeholder="Nombre o código" style="width:100%" autocomplete="off"><div id="busRes"></div></div></div>
 <div class="modal" id="mNum"><div class="box"><h2 id="numTit"></h2><input id="numIn" inputmode="decimal" style="width:100%;font-size:26px"><p id="numErr" class="err"></p><p><button type="button" id="numOk">Aceptar</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <!-- COBRAMENT com el tpvwin: TOTAL TICKET, teclat, EFECTIU / TOTAL ENTREGAT / CANVI A TORNAR, CAIXA · CAIXA/IMPRIMIR · CANCEL.LAR -->
@@ -106,6 +112,17 @@ head('Caja', 'caja.php', true);
 /* Cobrament (com el tpvwin) */
 #mPay{z-index:20}#mForma{z-index:21}
 #mCaj .box{width:min(980px,96vw)}
+#mCli .clibox{width:min(900px,98vw)}
+#mCli .clibus{display:flex;gap:8px}#mCli .clibus input{flex:1;font-size:26px;padding:6px 10px}
+#mCli .clibus button{font-size:30px;padding:2px 18px;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
+#mCli .clibus button.on{background:linear-gradient(#e3f0ff,#b9d4f5);border-color:#0a6fd6}
+#mCli .climid{display:flex;gap:12px;margin-top:8px;align-items:flex-start}
+#mCli .clires{flex:1;max-height:46vh;overflow:auto;min-height:120px}#mCli .clires .mrow{font-size:19px;padding:12px}
+#mCli .clinum{display:grid;grid-template-columns:repeat(3,76px);gap:5px;user-select:none;-webkit-user-select:none}
+#mCli .clinum button{min-height:66px;font:800 32px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:3px;cursor:pointer;padding:0}
+#mCli .clinum .okk{font-size:16px;color:#fff;background:var(--ok,#2a2)}
+#mCli.tec .clinum{display:none}#mCli.tec .clires{max-height:28vh}
+@media (max-width:640px){#mCli .climid{flex-direction:column-reverse}#mCli .clinum{align-self:center}}
 #mCaj .cajicons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
 #mCaj .cajicons button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:130px;padding:10px 6px;font:700 18px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
 #mCaj .cajicons button .ic{font-size:54px;line-height:1}
@@ -992,15 +1009,46 @@ $('btnFun').onclick = async () => {
 $('btnTar').onclick = () => { $('tarList').innerHTML = D.tarifas.map(t => `<button type="button" class="mrow ${t.c === tarifa ? 'on' : ''}" data-t="${t.c}">${esc(t.d)}</button>`).join(''); open('mTar'); };
 $('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tarifa = +b.dataset.t; shut('mTar'); pintaTarifa(); };
 function setCli(c) { cli = c; if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; pintaTarifa(); }
-$('btnCli').onclick = () => { cliCobro = null; document.querySelector('#mCli h2').textContent = 'Cliente'; open('mCli'); $('cliQ').value = ''; $('cliRes').innerHTML = ''; setTimeout(() => $('cliQ').focus(), 50); };
+$('btnCli').onclick = () => { cliCobro = null; cliAbre('Client'); };
 $('cliNo').onclick = () => { setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
-let tm; $('cliQ').oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
-  const r = await api('clientes', '&q=' + encodeURIComponent($('cliQ').value)); if (!r) return;
-  $('cliRes').innerHTML = r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(#${c.c})</small></button>`).join('') || '<p class="mut">Sin resultados</p>'; }, 250); };
-$('cliRes').onclick = e => {
-  const b = e.target.closest('[data-c]'); if (!b) return; setCli(JSON.parse(b.dataset.c)); shut('mCli');
-  if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
+let tm, cliL = [];
+async function cliBusca() {
+  const q = $('cliQ').value.trim(); if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
+  const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || $('cliQ').value.trim() !== q) return; cliL = r;
+  $('cliRes').innerHTML = r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(#${c.c})</small></button>`).join('') || '<p class="mut">Sin resultados</p>';
+}
+$('cliQ').oninput = () => { clearTimeout(tm); tm = setTimeout(cliBusca, 250); };
+// ENTER: el client amb aquest codi exacte (o l'únic que surt)
+async function cliEnter() {
+  clearTimeout(tm); await cliBusca(); const q = $('cliQ').value.trim();
+  const c = cliL.find(x => String(x.c) === q) || (cliL.length === 1 ? cliL[0] : null);
+  if (c) cliTria(c);
+}
+$('cliF').onsubmit = e => { e.preventDefault(); cliEnter(); };   // ENTER (teclat físic o el de pantalla)
+$('cliNum').onclick = e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('cliQ');
+  if (k === 'ok') { cliEnter(); return; }
+  i.value = k === 'bs' ? i.value.slice(0, -1) : i.value + k; i.dispatchEvent(new Event('input'));
 };
+// Lupa: teclat sencer per buscar pel nom (i torna al numèric)
+function cliModo(tec) {
+  $('mCli').classList.toggle('tec', tec); $('cliTec').style.display = tec ? '' : 'none'; $('cliLupa').classList.toggle('on', tec);
+  $('cliQ').placeholder = tec ? 'Nom, telèfon o codi del client' : 'Codi del client';
+  $('cliQ').focus();
+}
+$('cliLupa').onclick = () => cliModo(!$('mCli').classList.contains('tec'));
+function cliAbre(tit) {
+  document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = [];
+  $('cliRes').innerHTML = '<p class="mut">Escriu el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
+  open('mCli'); setTimeout(() => cliModo(false), 50);
+}
+$('cliRes').onclick = e => {
+  const b = e.target.closest('[data-c]'); if (b) cliTria(JSON.parse(b.dataset.c));
+};
+function cliTria(c) {
+  setCli(c); shut('mCli');
+  if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
+}
 $('btnBuscar').onclick = () => { open('mBus'); $('busQ').value = ''; $('busRes').innerHTML = ''; setTimeout(() => $('busQ').focus(), 50); };
 $('busQ').oninput = () => {
   const s = $('busQ').value.trim().toLowerCase(); if (s.length < 2 && !/^\d+$/.test(s)) { $('busRes').innerHTML = ''; return; }
@@ -1070,8 +1118,7 @@ function pregunta() {
   if (!cli && (+o.c === 1 || +o.cli === 1)) {          // CRÈDIT (o un mode «necessita client») sense client
     if (cob.acompte) { $('formErr').textContent = o.n + ": cal la fitxa del client (botó FITXA de l'encàrrec)."; return; }
     cliCobro = +o.c; shut('mForma');                   // es demana el client aquí mateix, per saber qui ho deu
-    document.querySelector('#mCli h2').textContent = 'Client · ' + o.n + ': qui ho deu?';
-    open('mCli'); $('cliQ').value = ''; $('cliRes').innerHTML = ''; setTimeout(() => $('cliQ').focus(), 50); return;
+    cliAbre('Client · ' + o.n + ': qui ho deu?'); return;
   }
   $('formConfTxt').textContent = o.n + ' · ' + $('formFalta').textContent + ' €'; $('formConf').style.display = '';
 }
