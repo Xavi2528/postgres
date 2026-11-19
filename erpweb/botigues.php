@@ -45,36 +45,38 @@ if ($api) {
         ksort($zs, SORT_NATURAL);
         $caixes = [];
         foreach ($zs as [$y, $z]) {
-            $cie = q1('SELECT num_fec, num_hor, tic_zant FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
-            $sal = $cie ? null : q1('SELECT tic_zant FROM t23sal WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
-            $ini = round((float)(($cie ?? $sal)['tic_zant'] ?? 0), 2);
-            $v = q1('SELECT COUNT(*) n, COALESCE(SUM(COALESCE(h.tpv_tot,0)),0) tot, COALESCE(SUM(' . EFE_TIC . '),0) efe FROM t21cab h WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ?', [$tda, $y, $z]);
-            $formes = q('SELECT COALESCE(p.g_des, CONCAT(\'#\', h.tpv_cob)) d, COUNT(*) n, SUM(COALESCE(h.tpv_tot,0) - ' . EFE_TIC . ') i FROM t21cab h
-                         LEFT JOIN (SELECT tienda, g_cod, MAX(g_des) g_des FROM t41tip GROUP BY tienda, g_cod) p ON p.tienda = h.tienda AND p.g_cod = h.tpv_cob
-                         WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ? AND h.tpv_cob IS NOT NULL GROUP BY 1 HAVING ABS(i) >= 0.005 ORDER BY 1', [$tda, $y, $z]);
+            // Com l'INFORME TRESORERIA del tpvwin (TpvCie): saldo anterior + efectiu, la suma de cada tipus de moviment, fiat a clients i TOTAL
+            $cie = q1('SELECT num_fec, num_hor, tic_zant, num_ape, tic_sal, tic_can, tic_cua, tot_cai FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
+            $sal = $cie ? null : q1('SELECT num_fec, num_hor, tic_zant, num_ape FROM t23sal WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
+            $cab = $cie ?? $sal ?? [];
+            $ini = round((float)($cab['tic_zant'] ?? 0), 2);
+            $v = q1('SELECT COUNT(*) n, SUM(COALESCE(h.tpv_tot,0) < 0) neg, MIN(h.tpv_fec) f1, MIN(h.tpv_hor) h1, COALESCE(SUM(COALESCE(h.tpv_tot,0)),0) tot, COALESCE(SUM(' . EFE_TIC . '),0) efe
+                     FROM t21cab h WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ?', [$tda, $y, $z]);
+            // suma de cada tipus de moviment de tresoreria de la Z; 'efe' = mou efectiu de caixa (entrada/sortida), si no, només informa (targeta, facturació...)
+            $tipus = q('SELECT m.g_cod c, MAX(m.g_des) d, m.g_tip t, (m.g_tip IN (0,1) AND NOT ' . MOV_NO_EFE . ') efe, COUNT(*) n, SUM(COALESCE(m.g_imp,0)) i FROM t42mov m
+                        WHERE m.tienda = ? AND m.`any` = ? AND m.g_numz = ? GROUP BY m.g_cod, m.g_tip, 4 ORDER BY m.g_cod, m.g_tip', [$tda, $y, $z]);
+            $ent = 0.0; $sor = 0.0;
+            foreach ($tipus as &$m) { $m['efe'] = (int)$m['efe']; $m['i'] = round((float)$m['i'], 2); if ($m['efe']) { if ((int)$m['t'] === 0) $ent += $m['i']; else $sor += $m['i']; } } unset($m);
+            $fiat = q1('SELECT COALESCE(SUM(COALESCE(h.tpv_tot,0) - ' . EFE_TIC . '),0) i FROM t21cab h WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ? AND h.tpv_cob = 1', [$tda, $y, $z]);
             $movs = q('SELECT m.g_hor h, m.g_des d, m.g_nom n, m.g_nomc c, m.g_nomj j, COALESCE(m.g_imp,0) i, m.g_tip t FROM t42mov m
-                       WHERE m.tienda = ? AND m.`any` = ? AND m.g_numz = ? AND NOT ' . MOV_NO_EFE . ' ORDER BY m.g_fec, m.g_hor', [$tda, $y, $z]);
-            $ent = 0.0; $sor = 0.0; $neu = [];
-            foreach ($movs as $m) {
-                if ((int)$m['t'] === 0) $ent += (float)$m['i']; elseif ((int)$m['t'] === 1) $sor += (float)$m['i'];
-                else { $k = trim((string)$m['d']); $neu[$k] ??= ['d' => $k, 'n' => 0, 'i' => 0.0]; $neu[$k]['n']++; $neu[$k]['i'] += (float)$m['i']; }   // neutres (targeta, facturació...): no mouen efectiu
-            }
-            $movs = array_values(array_filter($movs, fn($m) => in_array((int)$m['t'], [0, 1], true)));
-            foreach ($neu as $x) $formes[] = ['d' => $x['d'], 'n' => $x['n'], 'i' => round($x['i'], 2)];
-            $caixes[] = ['y' => $y, 'z' => $z, 'tancada' => (bool)$cie, 'hora' => $cie['num_hor'] ?? null, 'datat' => $cie['num_fec'] ?? null,
-                         'ini' => $ini, 'n' => (int)$v['n'], 'vendes' => round((float)$v['tot'], 2), 'efe' => round((float)$v['efe'], 2),
-                         'ent' => round($ent, 2), 'sor' => round($sor, 2), 'total' => round($ini + (float)$v['efe'] + $ent - $sor, 2), 'movs' => $movs, 'formes' => $formes];
+                       WHERE m.tienda = ? AND m.`any` = ? AND m.g_numz = ? ORDER BY m.g_fec, m.g_hor', [$tda, $y, $z]);   // el detall, per desplegar
+            $total = round($ini + (float)$v['efe'] + $ent - $sor, 2);
+            $caixes[] = ['y' => $y, 'z' => $z, 'tancada' => (bool)$cie, 'fec' => $cab['num_fec'] ?? $v['f1'], 'hora' => $cab['num_hor'] ?? $v['h1'], 'ape' => (int)($cab['num_ape'] ?? 0),
+                         'ini' => $ini, 'n' => (int)$v['n'], 'neg' => (int)$v['neg'], 'vendes' => round((float)$v['tot'], 2), 'efe' => round((float)$v['efe'], 2),
+                         'tipus' => $tipus, 'fiat' => round((float)$fiat['i'], 2), 'total' => $total, 'movs' => $movs,
+                         'tsal' => $cie ? round((float)$cie['tic_sal'], 2) : null, 'tcan' => $cie ? round((float)$cie['tic_can'], 2) : null, 'tcua' => $cie ? round((float)$cie['tic_cua'], 2) : null];
         }
         json_out(['ok' => 1, 'tics' => $tics, 'caixes' => $caixes]);
     } catch (Throwable $e) { error_log('erpweb botigues: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()]); }
 }
 
 $bots = botigues();
-$TX = ['Tiquets' => t('Tiquets'), 'cap' => t('No hi ha tiquets aquest dia.'), 'tria' => t('Tria un tiquet de la llista.'), 'Saldo inicial' => t('Saldo inicial'),
+$TX = ['Tiquets' => t('Tiquets'), 'cap' => t('No hi ha tiquets aquest dia.'), 'tria' => t('Tria un tiquet de la llista.'), 'Saldo inicial' => t('Saldo anterior'),
        'Vendes efectiu' => t('Vendes en efectiu'), 'Entrades' => t('Entrades'), 'Sortides' => t('Sortides'), 'Total caixa' => t('Total caixa'),
        'Moviments' => t('Moviments'), 'capmov' => t('Cap moviment.'), 'Altres' => t('Cobrat amb altres formes (no és a la caixa)'), 'Vendes Z' => t('Vendes de la Z'),
        'oberta' => t('Oberta'), 'tancada' => t('Tancada'), 'Client' => t('Client'), 'Dependenta' => t('Dependenta'), 'Total' => t('Total'), 'capz' => t('Cap caixa aquest dia.'),
-       'Efectiu' => t('Efectiu'), 'Hora' => t('Hora'), 'Cobrament' => t('Cobrament'), 'Article' => t('Article'), 'Quant' => t('Quantitat'), 'Preu' => t('Preu'), 'Import' => t('Import')];
+       'Efectiu' => t('Efectiu'), 'Vendes' => t('Vendes'), 'Fiat' => t('FIAT CLIENTS'), 'Sortida' => t('SORTIDA'), 'Saldo' => t('SALDO'), 'Canvi' => t('CANVI'),
+       'Quadra' => t('QUADRA'), 'Quad neg' => t('QUADRAMENT NEGATIU'), 'Quad pos' => t('QUADRAMENT POSITIU'), 'Saldo ara' => t('SALDO (a caixa ara)'),'Hora' => t('Hora'), 'Cobrament' => t('Cobrament'), 'Article' => t('Article'), 'Quant' => t('Quantitat'), 'Preu' => t('Preu'), 'Import' => t('Import')];
 head('Dia a dia Botigues');
 finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bref'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
 ?>
@@ -114,7 +116,13 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 .diadia .caixa tr.tot td{border-top:2px solid #2e7d32;font-weight:700;font-size:16px}
 .diadia .caixa tr.mov td{font-size:12px;color:#333}
 .diadia .caixa tr.mov td:first-child{padding-left:14px}
-.diadia .caixa .mes{color:#2e7d32}.diadia .caixa .menys{color:#b3261e}
+.diadia .caixa .mes{color:#2e7d32}.diadia .caixa .menys{color:#b3261e}.diadia .caixa .neu{color:#1d56a5}
+.diadia .caixa .itop{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;font-size:12px;color:#444;border-bottom:1px solid #2e7d32;padding-bottom:4px;margin-bottom:4px}
+.diadia .caixa table td{font-weight:600}
+.diadia .caixa tr.sal td{font-size:17px;font-weight:700;background:#e6f2e6}
+.diadia .caixa tr.quad td{font-weight:700}
+.diadia .caixa details.det{margin-top:6px;font-size:12px}.diadia .caixa details.det td{font-weight:400}
+.diadia .caixa details.det summary{cursor:pointer;color:#1d3f73}
 .diadia .caixa .altres{margin-top:6px;border-top:1px dashed #999;padding-top:4px;font-size:12px;color:#444}
 @media (max-width:900px){.diadia .dcols{grid-template-columns:1fr}}
 </style>
@@ -193,18 +201,26 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   }
   function pintaCaixes(cs) {
     if (!cs.length) { $('dcaixes').innerHTML = '<p class="mut">' + esc(TX.capz) + '</p>'; return; }
+    // com l'INFORME TRESORERIA del tpvwin, sense quadrament mentre la Z és oberta. Verd = suma, vermell = resta, blau = neutre (no mou efectiu)
+    var fila = function (txt, imp, cl, sig) { return '<tr><td>' + esc(txt) + '</td><td class="n ' + (cl || '') + '">' + (sig || '') + eu(imp) + '</td></tr>'; };
+    var obertes = {}; document.querySelectorAll('#dcaixes details[open]').forEach(function (d) { obertes[d.dataset.z] = 1; });   // el detall obert es manté en refrescar
+    var dmy = function (f) { return f ? String(f).slice(8, 10) + '/' + String(f).slice(5, 7) + '/' + String(f).slice(0, 4) : ''; };
     $('dcaixes').innerHTML = cs.map(function (c) {
-      var h = '<div class="caixa"><h4><b>Z ' + c.z + '</b> <small>' + (c.tancada ? esc(TX.tancada) + (c.hora ? ' ' + esc(c.hora) : '') : esc(TX.oberta)) + ' · ' + c.n + ' ' + esc(TX.Tiquets).toLowerCase() + ' · ' + esc(TX['Vendes Z']) + ' ' + eu(c.vendes) + '</small></h4><table>';
-      h += '<tr><td>' + esc(TX['Saldo inicial']) + '</td><td class="n">' + eu(c.ini) + '</td></tr>';
-      h += '<tr><td>+ ' + esc(TX['Vendes efectiu']) + '</td><td class="n mes">' + eu(c.efe) + '</td></tr>';
-      h += '<tr><td colspan="2"><b>' + esc(TX.Moviments) + '</b>' + (c.movs.length ? '' : ' <span class="mut">' + esc(TX.capmov) + '</span>') + '</td></tr>';
-      c.movs.forEach(function (m) {
-        var s = +m.t === 1 ? '− ' : (+m.t === 0 ? '+ ' : ''), cl = +m.t === 1 ? 'menys' : (+m.t === 0 ? 'mes' : 'mut');
-        h += '<tr class="mov"><td>' + esc(m.h) + ' ' + esc(m.d) + (m.n ? ' · ' + esc(m.n) : '') + (m.c ? ' · ' + esc(m.c) : '') + (m.j ? ' <span class="mut">(' + esc(m.j) + ')</span>' : '') + '</td><td class="n ' + cl + '">' + s + eu(m.i) + '</td></tr>';
-      });
-      if (c.movs.length) h += '<tr><td>' + esc(TX.Entrades) + ' / ' + esc(TX.Sortides) + '</td><td class="n"><span class="mes">+' + eu(c.ent) + '</span> <span class="menys">−' + eu(c.sor) + '</span></td></tr>';
-      h += '<tr class="tot"><td>= ' + esc(TX['Total caixa']) + '</td><td class="n">' + eu(c.total) + ' €</td></tr></table>';
-      if (c.formes.length) h += '<div class="altres"><b>' + esc(TX.Altres) + '</b><br>' + c.formes.map(function (f) { return esc(f.d) + ' (' + f.n + '): ' + eu(f.i) + ' €'; }).join('<br>') + '</div>';
+      var h = '<div class="caixa"><h4><b>Z ' + c.z + '</b><small>' + dmy(c.fec) + (c.hora ? ' · ' + esc(c.tancada ? TX.tancada : TX.oberta) + ' ' + esc(c.hora) : ' · ' + esc(TX.oberta)) + '</small></h4>'
+        + '<div class="itop"><span>' + esc(TX.Tiquets).toUpperCase() + ' <b>' + c.n + '</b></span><span>TICK. NEG. <b>' + c.neg + '</b></span><span>' + esc(TX.Vendes).toUpperCase() + ' <b>' + eu(c.vendes) + '</b></span><span>APER. <b>' + c.ape + '</b></span></div><table>';
+      h += fila(TX['Saldo inicial'].toUpperCase(), c.ini, 'mes', '+ ');
+      h += fila(TX.Efectiu.toUpperCase(), c.efe, 'mes', '+ ');
+      c.tipus.forEach(function (m) { var cl = !m.efe ? 'neu' : (+m.t === 1 ? 'menys' : 'mes'); h += fila((m.d || '#' + m.c).toUpperCase(), m.i, cl, !m.efe ? '' : (+m.t === 1 ? '− ' : '+ ')); });
+      if (+c.fiat) h += fila(TX.Fiat, c.fiat, 'neu');
+      h += '<tr class="tot"><td>' + esc(TX.Total) + '</td><td class="n">' + eu(c.total) + ' €</td></tr>';
+      if (c.tancada && c.tsal !== null && (+c.tsal || +c.tcan)) {      // Z tancada: el que es va fer en tancar (com el tpvwin)
+        h += fila(TX.Sortida, c.tsal, 'menys', '− ') + fila(TX.Saldo, c.total - c.tsal) + fila(TX.Canvi, c.tcan);
+        h += '<tr class="quad"><td>' + esc(+c.tcua === 0 ? TX.Quadra : (c.tcua > 0 ? TX['Quad neg'] : TX['Quad pos'])) + '</td><td class="n ' + (+c.tcua === 0 ? 'mes' : 'menys') + '">' + eu(Math.abs(c.tcua)) + '</td></tr>';
+      } else if (!c.tancada) h += '<tr class="sal"><td>' + esc(TX['Saldo ara']) + '</td><td class="n">' + eu(c.total) + ' €</td></tr>';
+      h += '</table>';
+      if (c.movs.length) h += '<details class="det" data-z="' + c.z + '"' + (obertes[c.z] ? ' open' : '') + '><summary>' + esc(TX.Moviments) + ' (' + c.movs.length + ')</summary><table>' + c.movs.map(function (m) {
+        return '<tr class="mov"><td>' + esc(m.h) + ' ' + esc(m.d) + (m.n ? ' · ' + esc(m.n) : '') + (m.c ? ' · ' + esc(m.c) : '') + (m.j ? ' <span class="mut">(' + esc(m.j) + ')</span>' : '') + '</td><td class="n">' + eu(m.i) + '</td></tr>';
+      }).join('') + '</table></details>';
       return h + '</div>';
     }).join('');
   }
