@@ -137,6 +137,9 @@ try {
         case 'despeses':   // cerca de despeses de fórmula
             $r = q("SELECT art_cod c, art_des r, CONCAT(COALESCE(pvc, ''), IF(dto IS NULL, '', CONCAT(' ', dto, '%'))) n FROM fordes WHERE ? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? ORDER BY art_cod LIMIT 100", [$q, $q, $like]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'botigues':   // fitxa Botigues (t49ten): codi o nom
+            $r = q("SELECT em_cod c, em_nom r, em_pob n FROM t49ten WHERE ? = '' OR CAST(em_cod AS CHAR) = ? OR em_nom LIKE ? OR em_pob LIKE ? ORDER BY em_cod LIMIT 60", [$q, $q, $like, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
         case 'treballadors':
             $r = q("SELECT g_cod c, g_des r, g_cat n FROM trabajo WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_des1 LIKE ? ORDER BY (g_baja IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
