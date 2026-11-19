@@ -89,12 +89,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (qc1('SELECT 1 x FROM tiendas WHERE db_nombre = ?', [$b])) throw new RuntimeException('Esa base ya es de otra tienda.');
             if ($nueva) {
                 $cla = trim((string)($_POST['clave_enc'] ?? ''));
-                if (!preg_match('/^\d{4,8}$/', $cla)) throw new RuntimeException('La contraseña del encargado ha de ser de números, de 4 a 8 cifras.');
+                // opcional: amb la botiga a la base de l'empresa, els treballadors surten de l'Oficina (fitxa Botiga > Caixer/a i dependentes)
+                if ($cla !== '' && !preg_match('/^\d{4,8}$/', $cla)) throw new RuntimeException('La contraseña del encargado ha de ser de números, de 4 a 8 cifras.');
                 central_crear_base_tienda($b, $nom, $cod, $cla);
             } elseif (!in_array($b, central_bases_tpv(), true)) throw new RuntimeException('La base «' . $b . '» no existe en el servidor o no tiene la estructura del tpvwin.');
             exc('INSERT INTO tiendas (empresa_id, codigo, nombre, db_nombre, activa, creada) VALUES (?,?,?,?,1,NOW())', [$eid, $cod, mb_substr($nom, 0, 100), $b]);
             $tid = (int)dbc()->lastInsertId();
             central_log($nueva ? 'tienda_alta_base_nueva' : 'tienda_alta', "$cod $b", $eid, null, $tid);
+            if ($nueva && $cla === '') volver('emp=' . $eid, "Tienda creada con su base «{$b}». Ahora pulsa «Pasar a la base de la empresa» y, en Usuarios, marca esta tienda a quien tenga que entrar: los trabajadores salen de la Oficina.");
             if ($nueva) {
                 $yaUno = (bool)qc1("SELECT 1 x FROM usuarios WHERE empresa_id = ? AND codigo = '1'", [$eid]);
                 central_importar_trabajadores($tid);
@@ -228,14 +230,14 @@ if (!$hay): ?>
 <label><input type="radio" name="modo" value="existente" onchange="verModo()"<?= $libres ? '' : ' disabled' ?>> Usar una base que ya existe<?= $libres ? '' : ' (no hay ninguna libre)' ?></label></div>
 <label class="mnueva">Nombre de la base (p. ej. el del pueblo; puede estar ya creada vacía en Plesk)<input name="db_nova" value="<?= h(central_nombre_base_tienda($emp['slug'])) ?>" pattern="[A-Za-z0-9_]{1,64}" title="Letras sin acento, números y _" autocapitalize="off" spellcheck="false"></label>
 <p class="mnueva mut" style="grid-column:1/-1;margin:0">Si la base no existe, el programa la intenta crear; si ya existe y está vacía, le pone las tablas. Una base con tablas no se toca.</p>
-<label class="mnueva">Contraseña del encargado (código 1)<input name="clave_enc" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore minlength="4" maxlength="10"></label>
+<label class="mnueva">Contraseña del encargado (código 1) — opcional: los trabajadores salen de la Oficina<input name="clave_enc" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore minlength="4" maxlength="10"></label>
 <label class="mexist" style="display:none">Base que ya existe<select name="db"><?php foreach ($libres as $b) echo '<option>' . h($b) . '</option>'; ?></select></label>
 <div><button>Añadir tienda</button></div></form>
 <script>
 function verModo() { const n = document.getElementById('ftienda').modo.value === 'nueva';
   document.querySelectorAll('#ftienda .mnueva').forEach(e => e.style.display = n ? '' : 'none');
   document.querySelectorAll('#ftienda .mexist').forEach(e => e.style.display = n ? 'none' : '');
-  document.getElementById('ftienda').clave_enc.required = n; }
+  document.getElementById('ftienda').clave_enc.required = false; }
 verModo();
 </script></div>
 
