@@ -1,151 +1,257 @@
 <?php
-// Botigues (com FACWIN, Tienda.pas / Tienda.dfm, menú Tiendas): fitxa de cada botiga a la taula t49ten de la base de l'empresa.
-// El CLIENT (em_cli) i la SÈRIE (em_ser) són els que fa servir el TPV per passar les devolucions a l'albarà de venda del dia
-// (tpvweb inc/magatzem.php dev_oficina, com CreaDev de FACWIN). Les pestanyes Tarifes / Subcomptes / Treballadors
-// (t49tar, t49sub, t13ten) de moment només es veuen. Camps que no surten a les fonts de 2008: pestanya «Altres (pendent)».
+// Botigues (com FACWIN, Tienda.pas / Tienda.dfm + captures de la FACWIN actual, 19/11/2026): fitxa de cada botiga a t49ten.
+// La botiga es regeix per aquestes dades (client i sèrie de les devolucions del TPV, pantalla, magatzem, tarifes, subcomptes, tiquet, caixers).
+// Pestanyes: Tarifa (t49tar), Subcompta (t49sub), Configuració Tiquet (t49emp, clau = codi de botiga en text), Caixer/a (t13ten), Despesses (em_des/em_imp).
+// Com les altres fitxes: s'entra en blanc; s'escriu un codi: si existeix es modifica, si no és una botiga nova (s'afegeix en desar); Esc pregunta desar.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
 
 const CAMPS_BOT = [
     'em_nom' => ['t', 30], 'em_dir' => ['t', 30], 'em_pob' => ['t', 30], 'em_pro' => ['t', 25], 'em_pos' => ['t', 5],
-    'em_te1' => ['t', 12], 'em_te2' => ['t', 12], 'em_cli' => ['n'], 'em_ser' => ['k'], 'em_pant' => ['k'], 'em_env' => ['t', 60], 'em_mes' => ['b'],
-    // Comptabilitat
+    'em_te1' => ['t', 12], 'em_te2' => ['t', 12], 'em_cli' => ['n'], 'em_ser' => ['k'], 'em_pant' => ['k'], 'em_alm' => ['k'],
+    'em_feca' => ['d'], 'em_baja' => ['b'], 'em_mes' => ['b'], 'em_env' => ['t', 60],
+    // Dades Comptabilitat
     'em_emp' => ['t', 6], 'em_cta' => ['t', 9], 'em_cai' => ['t', 30], 'em_serc' => ['k'], 'em_ten1' => ['n'],
-    // Altres (camps de la FACWIN actual que no surten a les fonts de 2008)
-    'em_fax' => ['t', 12], 'em_idi' => ['n'], 'em_sel' => ['t', 2], 'em_sum' => ['b'], 'em_pant1' => ['k'], 'em_alm' => ['n'], 'em_var' => ['t', 15],
-    'em_feca' => ['d'], 'em_fecb' => ['d'], 'em_baja' => ['b'],
+    // Despesses (import diari)
     'em_des1' => ['t', 35], 'em_des2' => ['t', 35], 'em_des3' => ['t', 35], 'em_des4' => ['t', 35], 'em_des5' => ['t', 35], 'em_des6' => ['t', 35],
     'em_imp1' => ['m'], 'em_imp2' => ['m'], 'em_imp3' => ['m'], 'em_imp4' => ['m'], 'em_imp5' => ['m'], 'em_imp6' => ['m'],
 ];
+// Configuració Tiquet (t49emp): els noms dels camps del formulari porten el prefix tq_ per no barrejar-se amb t49ten
+const CAMPS_TIQ = [
+    'em_nom' => ['t', 35], 'em_dni' => ['t', 12], 'em_imp' => ['b'], 'em_cab1' => ['t', 40], 'em_cab2' => ['t', 40], 'em_cab3' => ['t', 40], 'em_cab4' => ['t', 40],
+    'em_exc' => ['b'], 'em_lin1' => ['t', 40], 'em_lin2' => ['t', 40], 'em_lin3' => ['t', 40], 'em_exl' => ['b'], 'em_term' => ['n'], 'em_cta' => ['t', 9],
+    'em_logo' => ['t', 60], 'em_bl' => ['t', 6],
+];
 
-$cod = (int)($_GET['c'] ?? 0); $nou = isset($_GET['nou']); $msg = ''; $err = '';
+/** Les files d'una rejilla editable (tar[], sub[], tre[]): les que tenen codi i no estan marcades per esborrar. */
+function bot_files(string $nom): array {
+    $o = [];
+    foreach ((array)($_POST[$nom] ?? []) as $r) { if (!is_array($r) || !empty($r['x'])) continue; $c = trim((string)($r['cod'] ?? '')); if ($c === '') continue; $r['cod'] = $c; $o[] = $r; }
+    return $o;
+}
+/** Desa les tres rejilles i la configuració del tiquet de la botiga (tot dins la mateixa transacció que la fitxa). */
+function bot_desar_pestanyes(int $cod): void {
+    // Tarifa: copiar d'una altra botiga, o les files de la rejilla
+    $cT = (int)($_POST['copiar_tar'] ?? 0);
+    ex('DELETE FROM t49tar WHERE g_tie = ?', [$cod]);
+    if ($cT > 0 && $cT !== $cod) ex('INSERT INTO t49tar (g_cod, g_cli, g_tra, g_tie, g_vis) SELECT g_cod, g_cli, g_tra, ?, g_vis FROM t49tar WHERE g_tie = ?', [$cod, $cT]);
+    else { $vist = []; foreach (bot_files('tar') as $r) { $t = (int)$r['cod']; if (isset($vist[$t])) continue; $vist[$t] = 1;
+        ex('INSERT INTO t49tar (g_cod, g_cli, g_tra, g_tie, g_vis) VALUES (?, ?, ?, ?, ?)', [$t, empty($r['cli']) ? 0 : 1, empty($r['tra']) ? 0 : 1, $cod, empty($r['vis']) ? 0 : 1]); } }
+    // Subcompta (grup de caixa → subcompta de vendes 700)
+    $cS = (int)($_POST['copiar_sub'] ?? 0);
+    ex('DELETE FROM t49sub WHERE g_tie = ?', [$cod]);
+    if ($cS > 0 && $cS !== $cod) ex('INSERT INTO t49sub (g_cod, g_tie, g_cv) SELECT g_cod, ?, g_cv FROM t49sub WHERE g_tie = ?', [$cod, $cS]);
+    else { $vist = []; foreach (bot_files('sub') as $r) { $g = (int)$r['cod']; if (isset($vist[$g])) continue; $vist[$g] = 1;
+        $cv = mb_substr(trim((string)($r['cv'] ?? '')), 0, 9);
+        if ($cv !== '' && !preg_match('/^\d+$/', $cv)) throw new RuntimeException("Subcompta no vàlida: $cv.");
+        ex('INSERT INTO t49sub (g_cod, g_tie, g_cv) VALUES (?, ?, ?)', [$g, $cod, $cv === '' ? null : $cv]); } }
+    // Caixer/a: treballadors de la botiga
+    ex('DELETE FROM t13ten WHERE g_tie = ?', [$cod]);
+    $vist = []; foreach (bot_files('tre') as $r) { $w = (int)$r['cod']; if (isset($vist[$w])) continue; $vist[$w] = 1; ex('INSERT INTO t13ten (g_cod, g_tie) VALUES (?, ?)', [$w, $cod]); }
+    // Configuració Tiquet (t49emp, clau = codi de botiga en text)
+    $k = (string)$cod;
+    if (!q1('SELECT 1 x FROM t49emp WHERE em_cod = ?', [$k])) ex('INSERT INTO t49emp (em_cod) VALUES (?)', [$k]);
+    $set = []; $vals = [];
+    foreach (CAMPS_TIQ as $c => $def) { $set[] = "`$c` = ?"; $vals[] = f_valor($c, $def, $_POST['tq_' . $c] ?? null); }
+    ex('UPDATE t49emp SET ' . implode(', ', $set) . ' WHERE em_cod = ?', array_merge($vals, [$k]));
+}
+
+$cod = (int)($_GET['c'] ?? 0); $msg = ''; $err = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
+    $pdo = db();
     try {
-        if (isset($_POST['alta'])) {
-            $nc = (int)trim((string)($_POST['nou_cod'] ?? ''));
-            if ($nc < 1 || $nc > 32767) throw new RuntimeException('Codi no vàlid (1 a 32767).');
-            if (q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$nc])) throw new RuntimeException("Ja hi ha una botiga amb el codi $nc.");
-            $nom = trim((string)($_POST['em_nom'] ?? '')); if ($nom === '') throw new RuntimeException('Posa el nom.');
-            ex("INSERT INTO t49ten (em_cod, em_nom, em_ser, em_serc) VALUES (?, ?, 'A', 'A')", [$nc, mb_substr($nom, 0, 30)]);
-            header('Location: botiga.php?c=' . $nc . '&alta=1'); exit;
+        if (($_POST['accio'] ?? '') === 'esborrar') {
+            if (!q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$cod])) throw new RuntimeException('Aquesta botiga no existeix.');
+            $pdo->beginTransaction();
+            foreach (['t49tar', 't49sub', 't13ten'] as $tb) ex("DELETE FROM `$tb` WHERE g_tie = ?", [$cod]);
+            ex('DELETE FROM t49emp WHERE em_cod = ?', [(string)$cod]);
+            ex('DELETE FROM t49ten WHERE em_cod = ?', [$cod]);
+            $pdo->commit();
+            header('Location: botiga.php?esborrat=' . $cod); exit;
         }
         if (isset($_POST['desar'])) {
-            if (!q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$cod])) throw new RuntimeException('Aquesta botiga no existeix.');
+            if ($cod < 1 || $cod > 32767) throw new RuntimeException('Codi no vàlid (1 a 32767).');
+            $existeix = (bool)q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$cod]);
+            if (!$existeix && empty($_POST['alta_nova'])) throw new RuntimeException('Aquesta botiga no existeix.');
+            if (trim((string)($_POST['em_nom'] ?? '')) === '') throw new RuntimeException('Posa el nom.');
             $cli = trim((string)($_POST['em_cli'] ?? ''));
             if ($cli !== '' && (int)$cli > 0 && !q1('SELECT 1 x FROM clients WHERE cli_cod = ?', [(int)$cli])) throw new RuntimeException("El client $cli no existeix.");
+            $pdo->beginTransaction();
+            if (!$existeix) ex('INSERT INTO t49ten (em_cod) VALUES (?)', [$cod]);
             f_guardar('t49ten', CAMPS_BOT, 'em_cod = ?', [$cod]);
-            $msg = 'Botiga desada.';
+            bot_desar_pestanyes($cod);
+            $pdo->commit();
+            if (!empty($_POST['seguent'])) { header('Location: botiga.php?desat=' . $cod); exit; }   // Esc → desar: torna a la fitxa en blanc
+            header('Location: botiga.php?c=' . $cod . '&ok=' . ($existeix ? 1 : 2)); exit;
         }
-    } catch (Throwable $e) { error_log('erpweb botiga: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('erpweb botiga: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage();
+    }
 }
-if (isset($_GET['alta'])) $msg = 'Botiga donada d\'alta: completa la fitxa i desa.';
-$f = [];
-if (!$nou) {
-    if (!$cod) $cod = (int)(q1('SELECT MIN(em_cod) m FROM t49ten')['m'] ?? 0);
-    $f = q1('SELECT * FROM t49ten WHERE em_cod = ?', [$cod]) ?? [];
-    if (!$f && $cod) $err = $err ?: "No hi ha cap botiga amb el codi $cod.";
-}
-$ant = $f ? (q1('SELECT MAX(em_cod) c FROM t49ten WHERE em_cod < ?', [$cod])['c'] ?? null) : null;
-$seg = $f ? (q1('SELECT MIN(em_cod) c FROM t49ten WHERE em_cod > ?', [$cod])['c'] ?? null) : null;
+if (isset($_GET['ok'])) $msg = (int)$_GET['ok'] === 2 ? 'Botiga donada d\'alta.' : 'Botiga desada.';
+if (isset($_GET['desat'])) $msg = t('Botiga desada') . ': ' . (int)$_GET['desat'];
+if (isset($_GET['esborrat'])) $msg = t('Botiga esborrada') . ': ' . (int)$_GET['esborrat'];
+
+// Com FACWIN: s'entra en blanc; amb codi existent es modifica; amb codi nou, alta
+$f = []; $altaNova = false; $buida = false;
+try {
+    if ($cod > 0) {
+        $f = q1('SELECT * FROM t49ten WHERE em_cod = ?', [$cod]) ?? [];
+        if (!$f) {
+            $altaNova = true;
+            foreach (q('SHOW COLUMNS FROM t49ten') as $c) $f[$c['Field']] = null;
+            $f = array_merge($f, ['em_cod' => $cod, 'em_ser' => 'A', 'em_serc' => 'A', 'em_feca' => date('Y-m-d'), 'em_emp' => empresa_actual()]);
+            if (!$msg && !$err) $msg = t('Botiga nova') . " $cod: " . t('omple la fitxa i desa.');
+        }
+    }
+    if (!$f) { $buida = true; foreach (q('SHOW COLUMNS FROM t49ten') as $c) $f[$c['Field']] = null; }
+} catch (Throwable $e) { error_log('erpweb botiga: ' . $e->getMessage()); $err = motivo_bd($e); }
+$tq = [];
+if ($cod > 0 && !$buida) { try { $tq = q1('SELECT * FROM t49emp WHERE em_cod = ?', [(string)$cod]) ?? []; } catch (Throwable $e) { $tq = []; } }
+$tqf = []; foreach (CAMPS_TIQ as $c => $d) $tqf['tq_' . $c] = $tq[$c] ?? null;
+// si s'ha tornat amb error, que no es perdi el que s'havia escrit
+if ($err && isset($_POST['desar'])) { foreach (CAMPS_BOT as $c => $d) if (array_key_exists($c, $_POST)) $f[$c] = $_POST[$c]; foreach ($tqf as $c => $v) if (array_key_exists($c, $_POST)) $tqf[$c] = $_POST[$c]; }
+
+$ant = !$buida ? (q1('SELECT MAX(em_cod) c FROM t49ten WHERE em_cod < ?', [$cod])['c'] ?? null) : null;
+$seg = q1('SELECT MIN(em_cod) c FROM t49ten WHERE em_cod > ?', [$cod])['c'] ?? null;
+$seguentLliure = (int)(q1('SELECT COALESCE(MAX(em_cod), 0) + 1 m FROM t49ten')['m'] ?? 1);
 $nomCli = '';
-if ($f && (int)($f['em_cli'] ?? 0) > 0) { $c = q1('SELECT cli_raz, cli_nom, cli_pob FROM clients WHERE cli_cod = ?', [(int)$f['em_cli']]); $nomCli = $c ? implode(' · ', array_filter([trim((string)$c['cli_raz']), trim((string)$c['cli_nom']), trim((string)$c['cli_pob'])])) : t('(no existeix)'); }
+if ((int)($f['em_cli'] ?? 0) > 0) { $c = q1('SELECT cli_raz, cli_nom, cli_pob FROM clients WHERE cli_cod = ?', [(int)$f['em_cli']]); $nomCli = $c ? implode(' · ', array_filter([trim((string)$c['cli_raz']), trim((string)$c['cli_nom']), trim((string)$c['cli_pob'])])) : t('(no existeix)'); }
 $series = f_opciones('gserie', 'g_cod', 'g_des');
 $pantalles = f_opciones('t15pant', 'g_cod', 'g_des');
+$magatzems = f_opciones('almacen', 'g_cod', 'g_des');
+$tarifes = f_opciones('artnomt', 'g_cod', 'g_des');
+$grupsCaixa = f_opciones('cen_t32cai', 'g_cod', 'g_des');
+$treballadors = f_opciones('trabajo', 'g_cod', 'g_des');
+$filTar = $filSub = $filTre = [];
+if (!$buida && !$altaNova) {
+    try {
+        $filTar = q('SELECT g_cod, g_cli, g_tra, g_vis FROM t49tar WHERE g_tie = ? ORDER BY id', [$cod]);
+        $filSub = q('SELECT g_cod, g_cv FROM t49sub WHERE g_tie = ? ORDER BY g_cod, id', [$cod]);
+        $filTre = q('SELECT g_cod FROM t13ten WHERE g_tie = ? ORDER BY id', [$cod]);
+    } catch (Throwable $e) { error_log('erpweb botiga rejilles: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
+}
+/** <select> d'una fila de rejilla */
+function bot_sel(string $nom, array $op, $v): string {
+    $v = (string)($v ?? ''); $h = '<select name="' . h($nom) . '"><option value=""></option>';
+    if ($v !== '' && !array_key_exists($v, $op)) $h .= '<option value="' . h($v) . '" selected>' . h($v) . ' ' . h(t('(no existeix)')) . '</option>';
+    foreach ($op as $k => $t) $h .= '<option value="' . h((string)$k) . '"' . ((string)$k === $v ? ' selected' : '') . '>' . h($t) . '</option>';
+    return $h . '</select>';
+}
+function bot_chk(string $nom, $v): string { return '<input type="checkbox" name="' . h($nom) . '" value="1"' . (!empty($v) ? ' checked' : '') . '>'; }
+function bot_x(string $nom): string { return '<label class="k" title="' . h(t('Esborrar la línia en desar')) . '"><input type="checkbox" name="' . h($nom) . '" value="1"> ' . icona_f('esborrar', 18) . '</label>'; }
 
 head('Botigues');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Botigues', 'clients', [
-    ['nou', 'Alta Botiga', 'href:botiga.php?nou=1'], ['esborrar', 'Esborrar'],
-    ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['refrescar', 'Desfer els canvis', $buida ? null : 'href:botiga.php?c=' . $cod],
+    ['nou', 'Alta Botiga', 'href:botiga.php?c=' . $seguentLliure],
+    ['esborrar', 'Esborrar', ($buida || $altaNova) ? null : 'id:besb'],
+    ['desar', 'Desar (Ctrl+S)', $buida ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar botiga', 'api.php?f=botigues', 'botiga.php?c=', 'Codi o nom...');
+$dis = $buida ? ' disabled' : '';
 ?>
-<?php if ($nou): ?>
-<form method="post" id="fitxa" class="fitxa" action="botiga.php?nou=1"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<div class="ccap"><div class="col">
-  <label class="c"><span><?= h(t('Botiga')) ?></span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" required autofocus></label>
-  <label class="c"><span><?= h(t('Nom')) ?></span><input name="em_nom" maxlength="30" required style="width:32ch"></label>
-</div></div></form>
-<?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="botiga.php?c=<?= $cod ?>" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<form method="post" id="fitxa" class="fitxa botiga" action="botiga.php?c=<?= $cod ?>" autocomplete="off" <?= $buida ? 'data-buida="1"' : 'data-blanc="botiga.php" data-oblig="em_nom"' ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
+      data-msg-esc="<?= h(t('Vols desar els canvis de la botiga? (Sí = desar, No = sortir sense desar)')) ?>" data-msg="<?= h(t('Segur que vols esborrar la botiga') . ' ' . $cod . '?') ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" value=""><input type="hidden" name="accio" id="accio" value="">
+<?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
 <div class="ccap">
  <div class="col">
-  <div class="fila"><label class="c"><span><?= h(t('Botiga')) ?></span><input id="codi" value="<?= $f ? (int)$f['em_cod'] : '' ?>" class="n" style="width:8ch" data-anar="botiga.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
-<?php if ($f): ?>
-   <label class="c"><span><?= h(t('Equiv. Client')) ?></span><input name="em_cli" id="em_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h($f['em_cli'] ?? '') ?>" inputmode="numeric" class="n" style="width:8ch"></label>
+  <div class="fila"><label class="c"><span><?= h(t('Botiga')) ?></span><input id="codi" value="<?= $buida ? '' : (int)$cod ?>" inputmode="numeric" class="n" style="width:7ch" data-anar="botiga.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $buida ? ' autofocus' : '' ?>></label>
+   <label class="c"><span><?= h(t('Equiv. Client')) ?></span><input name="em_cli" id="em_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h((string)($f['em_cli'] ?? '')) ?>" inputmode="numeric" class="n" style="width:7ch"></label>
    <span class="blau" id="nomcli"><?= h($nomCli) ?></span>
-   <?= f_sel('em_ser', 'Serie Albarans (Previsió Forn)', $f, $series, true) ?></div>
-  <div class="fila"><?= f_txt('em_nom', 'Nom', $f, 30, 32) ?><?= f_sel('em_pant', 'Pantalla', $f, $pantalles, true) ?></div>
+   <?= f_sel('em_ser', 'Serie Albarans (Previsió Forn)', $f, $series) ?></div>
+  <div class="fila"><?= f_txt('em_nom', 'Nom', $f, 30, 32, $altaNova ? ' autofocus required' : '') ?><?= f_dat('em_feca', 'Data alta', $f) ?><?= f_chk('em_baja', 'Baixa', $f) ?></div>
   <?= f_txt('em_dir', 'Domicili', $f, 30, 32) ?>
-  <div class="fila"><?= f_txt('em_pob', 'Població', $f, 30, 32) ?><?= f_txt('em_pos', 'C.Postal', $f, 5, 6) ?></div>
-  <div class="fila"><?= f_txt('em_pro', 'Provincia', $f, 25, 28) ?><?= f_txt('em_te1', 'Tel.', $f, 12, 13) ?><?= f_txt('em_te2', '', $f, 12, 13) ?></div>
+  <div class="fila"><?= f_txt('em_pob', 'Població', $f, 30, 32) ?><?= f_txt('em_pos', 'C.Postal', $f, 5, 6) ?><?= f_sel('em_pant', 'Pantalla Venta', $f, $pantalles) ?></div>
+  <div class="fila"><?= f_txt('em_pro', 'Provincia', $f, 25, 32) ?><?= f_txt('em_te1', 'Tel.', $f, 12, 13) ?><?= f_txt('em_te2', '', $f, 12, 13) ?>
+   <fieldset class="caixeta"><legend><?= h(t('Dades només de la botiga')) ?></legend><?= f_chk('em_mes', 'Taules', $f) ?></fieldset></div>
+  <div class="fila"><?= f_sel('em_alm', 'Magatzem', $f, $magatzems) ?></div>
  </div>
  <div class="navega">
   <?= $ant !== null ? '<a href="botiga.php?c=' . (int)$ant . '">' . icona_f('ant', 34) . '</a>' : '<span class="off">' . icona_f('ant', 34) . '</span>' ?>
   <?= $seg !== null ? '<a href="botiga.php?c=' . (int)$seg . '">' . icona_f('seg', 34) . '</a>' : '<span class="off">' . icona_f('seg', 34) . '</span>' ?>
  </div>
-<?php else: ?></div></div><?php endif; ?>
 </div>
-<?php if ($f):
-  echo f_pestanyes(['tc' => 'Dades Comptabilitat', 'tt' => 'Tarifa', 'ts' => 'Subcompta', 'tr' => 'Caixer/a', 'ta' => 'Altres (pendent)']);
-?>
-<section id="tc" class="pest" role="tabpanel"><div class="dues"><div>
-  <?= f_txt('em_emp', 'Empresa Facwin', $f, 6, 8) ?>
-  <?= f_txt('em_cta', 'Subcompta Caixa', $f, 9, 11) ?><?= f_txt('em_cai', 'Descripció Apunt Caixa', $f, 30, 32) ?>
-  <?= f_sel('em_serc', 'Serie Albarans de Compra', $f, $series, true) ?>
+<fieldset class="caixeta"><legend><?= h(t('Dades Comptabilitat')) ?></legend>
+  <div class="fila"><?= f_txt('em_emp', 'Empresa Facwin', $f, 6, 6) ?>
+   <label class="c"><span><?= h(t('Subcompta Caixa')) ?></span><input name="em_cta" id="em_cta" value="<?= h((string)($f['em_cta'] ?? '')) ?>" maxlength="9" inputmode="numeric" style="width:11ch" data-cerca="subctes" data-cerca-titol="<?= h(t('Cercar subcompta')) ?> (F2)" title="F2: <?= h(t('Cercar subcompta')) ?>"></label></div>
+  <div class="fila"><?= f_txt('em_cai', 'Descripció Apunt Caixa', $f, 30, 32) ?><?= f_sel('em_serc', 'Serie Albarans de Compra', $f, $series) ?></div>
   <?= f_num('em_ten1', 'Crear estadistica amb la botiga', $f, 6) ?>
-</div><div>
-  <fieldset class="caixeta"><legend><?= h(t('Dades només de la botiga')) ?></legend><?= f_chk('em_mes', 'Taules', $f) ?></fieldset>
-  <?= f_txt('em_env', 'Unitat (Enviament de dades per xarxa)', $f, 60, 40) ?>
-</div></div></section>
+</fieldset>
+<?= f_txt('em_env', 'Unitat (Enviament de dades per xarxa)', $f, 60, 40) ?>
 
-<section id="tt" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT r.g_cod, x.g_des, r.g_cli, r.g_tra, r.g_vis FROM t49tar r LEFT JOIN artnomt x ON x.g_cod = r.g_cod WHERE r.g_tie = ? ORDER BY r.g_cod', [$cod],
-        ['g_cod' => ['Tarifa', 'n'], 'g_des' => ['Descripció'], 'g_cli' => ['Demanar Client', 'n'], 'g_tra' => ['Demanar Trab.', 'n'], 'g_vis' => ['Visible', 'n']], 'Aquesta botiga no té tarifes.') ?>
-  <p class="mut"><?= h(t('De moment només es veu: per canviar-ho, FACWIN.')) ?></p>
-</section>
+<?= f_pestanyes(['tt' => 'Tarifa', 'ts' => 'Subcompta', 'tq' => 'Configuració Tiquet', 'tr' => 'Caixer/a', 'td' => 'Despesses']) ?>
+<section id="tt" class="pest" role="tabpanel"><div class="dues"><div>
+  <div class="rej"><table><thead><tr><th><?= h(t('Tarifa')) ?></th><th><?= h(t('Demanar Client')) ?></th><th><?= h(t('Demanar Trab.')) ?></th><th><?= h(t('No ensenyar al visor')) ?></th><th></th></tr></thead><tbody>
+<?php $i = 0; foreach (array_merge($filTar, [[], [], []]) as $r): ?>
+   <tr><td><?= bot_sel("tar[$i][cod]", $tarifes, $r['g_cod'] ?? '') ?></td><td class="c"><?= bot_chk("tar[$i][cli]", $r['g_cli'] ?? 0) ?></td><td class="c"><?= bot_chk("tar[$i][tra]", $r['g_tra'] ?? 0) ?></td><td class="c"><?= bot_chk("tar[$i][vis]", $r['g_vis'] ?? 0) ?></td><td><?= $r ? bot_x("tar[$i][x]") : '' ?></td></tr>
+<?php $i++; endforeach; ?>
+  </tbody></table></div>
+ </div><div>
+  <fieldset class="caixeta"><label class="c"><span><?= h(t('Copiar Tarifa de Botiga')) ?></span><input name="copiar_tar" inputmode="numeric" class="n" style="width:6ch"<?= $dis ?>></label>
+   <p class="mut"><?= h(t('En desar, les tarifes d\'aquesta botiga se substitueixen per les de la botiga escrita.')) ?></p></fieldset>
+ </div></div></section>
 
-<section id="ts" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT g_cod, g_cv FROM t49sub WHERE g_tie = ? ORDER BY g_cod', [$cod], ['g_cod' => ['Grup Caixa', 'n'], 'g_cv' => ['Subcompta (700)']], 'Aquesta botiga no té subcomptes.') ?>
-  <p class="mut"><?= h(t('De moment només es veu: per canviar-ho, FACWIN.')) ?></p>
-</section>
+<section id="ts" class="pest" role="tabpanel" hidden><div class="dues"><div>
+  <div class="rej"><table><thead><tr><th><?= h(t('Grup Caixa')) ?></th><th><?= h(t('Subcompta (700)')) ?></th><th></th></tr></thead><tbody>
+<?php $i = 0; foreach (array_merge($filSub, [[], [], []]) as $r): ?>
+   <tr><td><?= bot_sel("sub[$i][cod]", $grupsCaixa, $r['g_cod'] ?? '') ?></td><td><input name="sub[<?= $i ?>][cv]" value="<?= h((string)($r['g_cv'] ?? '')) ?>" maxlength="9" inputmode="numeric" style="width:11ch"></td><td><?= $r ? bot_x("sub[$i][x]") : '' ?></td></tr>
+<?php $i++; endforeach; ?>
+  </tbody></table></div>
+ </div><div>
+  <fieldset class="caixeta"><label class="c"><span><?= h(t('Copiar subcomptes de Botiga')) ?></span><input name="copiar_sub" inputmode="numeric" class="n" style="width:6ch"<?= $dis ?>></label>
+   <p class="mut"><?= h(t('En desar, les subcomptes d\'aquesta botiga se substitueixen per les de la botiga escrita.')) ?></p></fieldset>
+ </div></div></section>
+
+<section id="tq" class="pest" role="tabpanel" hidden><div class="dues"><div>
+  <div class="fila"><?= f_txt('tq_em_nom', 'Empresa', $tqf, 35, 36) ?><?= f_txt('tq_em_dni', 'DNI/CIF', $tqf, 12, 13) ?></div>
+  <?= f_txt('tq_em_cab1', 'Capçalera', $tqf, 40, 42) ?><?= f_txt('tq_em_cab2', '', $tqf, 40, 42) ?><?= f_txt('tq_em_cab3', '', $tqf, 40, 42) ?><?= f_txt('tq_em_cab4', '', $tqf, 40, 42) ?>
+  <?= f_chk('tq_em_exc', 'Capçalera expandida', $tqf) ?>
+  <?= f_txt('tq_em_lin1', 'Peu del tiquet', $tqf, 40, 42) ?><?= f_txt('tq_em_lin2', '', $tqf, 40, 42) ?><?= f_txt('tq_em_lin3', '', $tqf, 40, 42) ?>
+  <?= f_chk('tq_em_exl', 'Línies expandides', $tqf) ?>
+ </div><div>
+  <?= f_chk('tq_em_imp', 'Imprimir el Tiquet', $tqf) ?>
+  <?= f_num('tq_em_term', 'Terminal', $tqf, 6) ?>
+  <?= f_txt('tq_em_cta', 'Empresa (comptabilitat)', $tqf, 9, 11) ?>
+  <?= f_txt('tq_em_logo', 'Logo', $tqf, 60, 40) ?>
+  <?= f_txt('tq_em_bl', 'C.Blats', $tqf, 6, 8) ?>
+ </div></div></section>
 
 <section id="tr" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT t.g_cod, w.g_des FROM t13ten t LEFT JOIN trabajo w ON w.g_cod = t.g_cod WHERE t.g_tie = ? ORDER BY t.g_cod', [$cod], ['g_cod' => ['Codi', 'n'], 'g_des' => ['Treballadors']], 'Aquesta botiga no té treballadors.') ?>
-  <p class="mut"><?= h(t('De moment només es veu: per canviar-ho, FACWIN.')) ?></p>
+  <div class="rej" style="max-width:46ch"><table><thead><tr><th><?= h(t('Treballadors')) ?></th><th></th></tr></thead><tbody>
+<?php $i = 0; foreach (array_merge($filTre, [[], [], []]) as $r): ?>
+   <tr><td><?= bot_sel("tre[$i][cod]", $treballadors, $r['g_cod'] ?? '') ?></td><td><?= $r ? bot_x("tre[$i][x]") : '' ?></td></tr>
+<?php $i++; endforeach; ?>
+  </tbody></table></div>
 </section>
 
-<section id="ta" class="pest" role="tabpanel" hidden>
-  <p class="mut"><?= h(t('Camps de la FACWIN actual que no surten a les fonts: noms provisionals fins a tenir la captura de la fitxa.')) ?></p>
-  <div class="dues"><div>
-    <div class="fila"><?= f_txt('em_fax', 'Fax', $f, 12, 13) ?><?= f_num('em_idi', 'Idioma', $f, 4) ?><?= f_txt('em_sel', 'Seleccionada (SI)', $f, 2, 4) ?></div>
-    <div class="fila"><?= f_sel('em_pant1', 'Pantalla 2', $f, $pantalles, true) ?><?= f_num('em_alm', 'Magatzem', $f, 6) ?><?= f_txt('em_var', 'Var', $f, 15, 16) ?></div>
-    <div class="fila"><?= f_chk('em_sum', 'Sum', $f) ?><?= f_chk('em_baja', 'Baixa', $f) ?></div>
-    <div class="fila"><?= f_dat('em_feca', 'Data A', $f) ?><?= f_dat('em_fecb', 'Data B', $f) ?></div>
-  </div><div>
-    <table class="jornada"><thead><tr><th><?= h(t('Despesa')) ?></th><th><?= h(t('Import')) ?></th></tr></thead><tbody>
+<section id="td" class="pest" role="tabpanel" hidden>
+  <table class="jornada"><thead><tr><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Import Diari')) ?></th></tr></thead><tbody>
 <?php for ($i = 1; $i <= 6; $i++): ?>
-      <tr><td><input name="em_des<?= $i ?>" maxlength="35" value="<?= h((string)($f["em_des$i"] ?? '')) ?>" style="width:30ch"></td><td><input name="em_imp<?= $i ?>" class="n" inputmode="decimal" value="<?= h((string)($f["em_imp$i"] ?? '')) ?>" style="width:10ch"></td></tr>
+    <tr><td><input name="em_des<?= $i ?>" maxlength="35" value="<?= h((string)($f["em_des$i"] ?? '')) ?>" style="width:36ch"></td><td><input name="em_imp<?= $i ?>" class="n" inputmode="decimal" value="<?= ($f["em_imp$i"] ?? '') === '' || $f["em_imp$i"] === null ? '' : h(number_format((float)$f["em_imp$i"], 2, '.', '')) ?>" style="width:11ch"></td></tr>
 <?php endfor; ?>
-    </tbody></table>
-  </div></div>
+  </tbody></table>
 </section>
-<?php endif; ?>
 </form>
 <script>
-// en sortir de la casella del client, el nom al costat (api clients)
 document.addEventListener('DOMContentLoaded', function () {
-  var i = document.getElementById('em_cli'), n = document.getElementById('nomcli'); if (!i || !n) return;
-  i.addEventListener('change', function () {
+  // en sortir de la casella del client, el nom al costat (api clients)
+  var i = document.getElementById('em_cli'), n = document.getElementById('nomcli');
+  if (i && n) i.addEventListener('change', function () {
     var v = i.value.trim(); if (!/^\d+$/.test(v)) { n.textContent = ''; return; }
     fetch('api.php?f=clients&q=' + encodeURIComponent(v)).then(function (r) { return r.json(); }).then(function (j) {
       var c = (j.files || []).filter(function (x) { return String(x.c) === v; })[0];
       n.textContent = c ? (c.r || '') + (c.n ? ' · ' + c.n : '') + (c.p ? ' (' + c.p + ')' : '') : <?= json_encode(t('(no existeix)')) ?>;
     }).catch(function () {});
   });
+  // Esborrar la botiga (amb pregunta)
+  var b = document.getElementById('besb'), f = document.getElementById('fitxa');
+  if (b && f) b.addEventListener('click', function () { window.erpPregunta(f.dataset.msg).then(function (si) { if (si) { document.getElementById('accio').value = 'esborrar'; f.submit(); } }); });
 });
 </script>
-<?php endif; ?>
 <?php finestra_fi(); foot();
