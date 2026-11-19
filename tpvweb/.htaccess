@@ -14,6 +14,12 @@ Options -Indexes
 <IfModule mod_php.c>
     php_flag display_errors off
 </IfModule>
+# El marco del TPV, el service worker y los .js siempre recien bajados (si no, el aparato se queda con la version vieja)
+<FilesMatch "\.(html|js|webmanifest)$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache"
+    </IfModule>
+</FilesMatch>
 # Instalar como aplicacion
 <IfModule mod_mime.c>
     AddType application/manifest+json .webmanifest

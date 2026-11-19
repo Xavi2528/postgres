@@ -20,13 +20,15 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   const av = document.createElement('div'); av.id = 'avLuz';
   av.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;background:#c00;color:#fff;font:600 13px system-ui,sans-serif;padding:4px 8px;border-radius:6px;display:none;max-width:70vw;cursor:pointer';
   document.body.appendChild(av);
-  const avisa = t => { av.textContent = '☾ Pantalla: ' + t; av.title = t; av.style.display = t ? '' : 'none'; };
+  const avisa = t => { av.style.background = '#c00'; av.textContent = '☾ Pantalla: ' + t; av.title = t; av.style.display = t ? '' : 'none'; };
+  // PRUEBA (quitar cuando funcione): un punto verde fijo = la pantalla está retenida encendida
+  const ok = () => { av.style.background = '#0a0'; av.textContent = '☀ v2'; av.title = 'activa'; av.style.display = ''; };
   av.onclick = () => alert('La pantalla se puede apagar sola.\n\nMotivo: ' + av.title + '\n\nSi es "NotAllowedError", suele ser el AHORRO DE BATERÍA de Android: desactívalo (o quita Chrome del ahorro de batería).');
   if (!('wakeLock' in navigator)) { avisa(isSecureContext ? 'este navegador no lo permite' : 'hace falta https'); return; }
   let lock = null;
   async function pide() {
     if (lock || document.visibilityState !== 'visible') return;
-    try { lock = await navigator.wakeLock.request('screen'); av.style.display = 'none'; lock.addEventListener('release', () => { lock = null; }); }
+    try { lock = await navigator.wakeLock.request('screen'); ok(); lock.addEventListener('release', () => { lock = null; avisa('soltada por el navegador ' + new Date().toLocaleTimeString()); }); }
     catch (e) { lock = null; avisa((e && e.name ? e.name + ' ' : '') + (e && e.message ? e.message : '')); }
   }
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, pide, true));
