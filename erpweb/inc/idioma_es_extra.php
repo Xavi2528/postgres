@@ -13,6 +13,10 @@ return [
     "Aquest encàrrec té diners a compte: no es pot anul·lar. Cal tornar-los a la botiga amb MOVIMENT (sortida) posant el nº d'encàrrec." => 'Este encargo tiene dinero a cuenta: no se puede anular. Hay que devolverlo en la tienda con MOVIMIENTO (salida) poniendo el nº de encargo.',
     "Només un administrador pot anul·lar encàrrecs: cal el seu codi." => 'Solo un administrador puede anular encargos: hace falta su código.', 'Massa intents. Espera 15 minuts o escriu la llave mestra.' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.',
     "Codi incorrecte o sense permís per anul·lar encàrrecs." => 'Código incorrecto o sin permiso para anular encargos.',
+    // Cobraments Botigues (cobbotigues.php)
+    'Cobraments Botigues' => 'Cobros Tiendas', 'Cap tiquet cobrat amb altres formes.' => 'Ningún ticket cobrado con otras formas.', 'Targeta / altres' => 'Tarjeta / otras',
+    'Fiat' => 'Fiado', 'MIXT' => 'MIXTO', 'Resum per forma de cobrament' => 'Resumen por forma de cobro', 'Amb la forma' => 'Con la forma', 'Només cobraments mixtos' => 'Solo cobros mixtos',
+    'Com a molt 3 mesos.' => 'Como mucho 3 meses.', 'Massa tiquets: només surten els 3000 primers. Escurça les dates.' => 'Demasiados tickets: solo salen los 3000 primeros. Acorta las fechas.', 'Forma' => 'Forma',
     // Previsió Botigues (prevbotigues.php)
     'Previsió Botigues' => 'Previsión Tiendas', 'Cap previsió aquest dia.' => 'Ninguna previsión este día.', 'Viatge' => 'Viaje', 'Demanat' => 'Pedido', 'Venut' => 'Vendido',
     'Enviada (.MMM)' => 'Enviada (.MMM)', 'Al magatzem' => 'En almacén', 'Oberta' => 'Abierta', 'TOTES' => 'TODAS', 'Demà' => 'Mañana',
