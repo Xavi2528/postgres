@@ -192,6 +192,15 @@
       ocupat: function () { return !!(mutil && !mutil.hidden); },
       teContingut: function () { return form.dataset.nou !== '1' || !!(cli && cli.value.trim()) || Array.prototype.some.call(tbody.querySelectorAll('input.art, input.des'), function (i) { return i.value.trim() !== ''; }); } });
   });
+  // Lupes: F3 articles del client (el que ha comprat aquest exercici), F2 tots els articles. L'article triat va a la línia buida.
+  var filaAct = null; if (tbody) tbody.addEventListener('focusin', function (ev) { filaAct = ev.target.closest('tr'); });
+  function filaDesti() { var tr = filaAct && tbody.contains(filaAct) && !filaAct.querySelector('.art').value.trim() ? filaAct : null;
+    if (!tr) { tr = tbody.lastElementChild; if (!tr || tr.querySelector('.art').value.trim() || tr.querySelector('.des').value.trim()) { afegeixFila(); tr = tbody.lastElementChild; } } return tr; }
+  function lupaCli() { if (!cli || !cli.value.trim()) { pregunta(form.dataset.msgCopiaCli || '?', true).then(function () { if (cli) cli.focus(); }); return; }
+    window.erpCercaCamp(filaDesti().querySelector('.art'), { tipus: 'artclient', titol: form.dataset.msgArtc, extra: '&cli=' + encodeURIComponent(cli.value.trim()) }); }
+  var bl; if ((bl = document.getElementById('bartc'))) bl.addEventListener('click', lupaCli);
+  if ((bl = document.getElementById('barts'))) bl.addEventListener('click', function () { window.erpCercaCamp(filaDesti().querySelector('.art'), { tipus: 'artcompra', titol: form.dataset.msgArts }); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'F3' && document.getElementById('bartc') && !document.querySelector('dialog[open]')) { ev.preventDefault(); lupaCli(); } });
   // Enter al codi d'article buit (com FACWIN): avís «no hi ha codi» i el cursor no es mou
   if (tbody) tbody.addEventListener('keydown', function (ev) {
     var i = ev.target; if (ev.key !== 'Enter' || !i.classList.contains('art') || i.value.trim() !== '' || i.readOnly) return;

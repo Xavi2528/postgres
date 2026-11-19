@@ -98,6 +98,22 @@ try {
                     WHERE p.art_prov = ? AND (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR p.art_des LIKE ? OR a.art_bar LIKE ?)
                     GROUP BY a.art_cod ORDER BY r LIMIT 200", [(int)($_GET['prov'] ?? 0), $q, $q, $like, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'artclient':       // lupa d'articles DEL CLIENT: el que ha comprat aquest exercici (els més comprats primer)
+            $r = q("SELECT a.art_cod c, a.art_des r, CONCAT_WS(' · ', " . art_caixa_sql('a.') . ", CONCAT(COUNT(*), ' " . t('cops') . "'), CONCAT('" . t('últim') . " ', DATE_FORMAT(MAX(l.lin_fec), '%d/%m'))) n
+                    FROM alblin l JOIN articles a ON a.art_cod = l.lin_art
+                    WHERE l.`any` = ? AND l.lin_cli = ? AND (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR a.art_bar LIKE ?)
+                    GROUP BY a.art_cod, a.art_des, a.art_uc, a.art_pc ORDER BY COUNT(*) DESC, a.art_des LIMIT 200", [any_actual(), (int)($_GET['cli'] ?? 0), $q, $q, $like, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'factures_cli':    // factures anteriors d'un client (per copiar-ne les línies)
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), IF(COALESCE(a.alb_ref, '') <> '', CONCAT(' · ', a.alb_ref), '')) r, CONCAT(FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' €') n
+                    FROM faccabc a WHERE a.`any` = ? AND a.alb_cli = ? AND a.alb_clave <> ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 40",
+                   [any_actual(), (int)($_GET['c'] ?? 0), (string)($_GET['no'] ?? '')]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'factura_linies':  // línies d'una factura (dels albarans i fetes a mà) per copiar-les
+            require_once __DIR__ . '/inc/factura.php';
+            $r = array_map(fn($l) => ['art' => $l['lin_art'], 'des' => $l['lin_des'], 'can' => (float)$l['lin_can'] - (float)($l['lin_dev'] ?? 0), 'pre' => $l['lin_pre'], 'iva' => $l['lin_iva'], 'dto' => $l['lin_dto']],
+                           fac_linies(any_actual(), (string)($_GET['k'] ?? '')));
+            json_out(['ok' => 1, 'linies' => $r]);
         case 'artcompra':       // lupa de TOTS els articles, amb els proveïdors que els serveixen (per comprar-ne d'altres proveïdors)
             $r = q("SELECT a.art_cod c, a.art_des r,
                            CONCAT_WS(' · ', " . art_caixa_sql('a.') . ", (SELECT GROUP_CONCAT(DISTINCT v.g_des ORDER BY p.art_num SEPARATOR ', ') FROM artprov p JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = a.art_cod)) n

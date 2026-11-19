@@ -139,7 +139,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
 </div>
 <?php endif; ?>
 <form method="post" id="fitxa" class="fitxa albara" action="albara.php<?= $nou ? '' : '?k=' . rawurlencode($k) ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
-  data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
+  data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-suma="<?= h(t('Suma de línies (abans de desar):')) ?>"
   data-k="<?= h($k) ?>" data-msg-copia-cli="<?= h(t('Primer posa el client.')) ?>" data-msg-copia-titol="<?= h(t('Copiar d\'un albarà del client')) ?>"
   data-msg-copia="<?= h(t('Afegir les línies de l\'albarà %s?')) ?>" data-msg-copia-cap="<?= h(t('Aquest client no té cap altre albarà aquest exercici.')) ?>" data-msg-noart="<?= h(t('Aquest article no existeix.')) ?>">
@@ -158,7 +158,9 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required></label>
-    <?php if (!$bloquejat): ?><button type="button" id="bcopia" class="bcopia" title="<?= h(t('Copiar les línies d\'un albarà anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar albarà')) ?></button><?php endif; ?>
+    <?php if (!$bloquejat): ?><button type="button" id="bcopia" class="bcopia" title="<?= h(t('Copiar les línies d\'un albarà anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar albarà')) ?></button>
+    <button type="button" id="bartc" class="bcopia" title="<?= h(t('Articles que ha comprat aquest client')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del client')) ?> (F3)</button>
+    <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button><?php endif; ?>
     <label class="c off" title="<?= h(t('Encara no està fet')) ?>"><span><?= h(t('Copiar de Plantilla')) ?></span><select disabled style="width:14ch"><option></option></select></label>
     <?= f_sel('alb_via', 'Viatge', $cab, array_combine(range(1, 9), range(1, 9))) ?>
     <?= f_num('alb_dto', 'Dte', $cab, 6) ?>

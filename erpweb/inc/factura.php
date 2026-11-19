@@ -44,6 +44,45 @@ function fac_crear(int $any, string $serie, int $cli, string $fec, array $albs, 
     venc_crear($any, $c, false);                                                 // venciments (Gestió Cobrament) i entregues a compte
     return $k;
 }
+/**
+ * Recalcula els totals d'una factura: els dels seus albarans (per tipus d'IVA, com fac_crear) més les línies fetes a mà
+ * (faclin, amb el dte general de la factura). Refà els venciments si no n'hi ha cap de cobrat. Dins d'una transacció.
+ */
+function fac_recalcular(int $any, string $k): void {
+    $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
+    if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
+    $per = []; $des = 0.0; $pts = 0.0;
+    $suma = function (array $a) use (&$per) {
+        for ($j = 1; $j <= 3; $j++) {
+            if ((float)($a["alb_bru$j"] ?? 0) == 0 && (float)($a["alb_bim$j"] ?? 0) == 0) continue;
+            $iv = (string)(float)($a["alb_tiva$j"] ?? 0);
+            $per[$iv] ??= ['bru' => 0.0, 'bim' => 0.0, 'iva' => 0.0, 'req' => 0.0, 'treq' => (float)($a["alb_treq$j"] ?? 0)];
+            foreach (['bru', 'bim', 'iva', 'req'] as $c) $per[$iv][$c] += (float)($a["alb_$c$j"] ?? 0);
+        }
+    };
+    foreach (q('SELECT * FROM albcab WHERE `any` = ? AND alb_fact = ?', [$any, $k]) as $a) { $suma($a); $des += (float)$a['alb_des']; $pts += (float)$a['alb_pts']; }
+    $ml = q('SELECT lin_iva, lin_imp FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
+    if ($ml) { $t = alb_totals($ml, (string)($cab['alb_tip'] ?: 'T'), (float)$cab['alb_dto']); $suma($t); $des += $t['alb_des']; $pts += $t['alb_pts']; }
+    ksort($per, SORT_NUMERIC);
+    $set = ['alb_pts' => round($pts, 2), 'alb_des' => round($des, 2)]; $i = 0;
+    foreach ($per as $iv => $x) { if (++$i > 3) throw new RuntimeException('Una factura no pot tenir més de 3 tipus d\'IVA.');
+        $set["alb_bru$i"] = round($x['bru'], 2); $set["alb_bim$i"] = round($x['bim'], 2); $set["alb_iva$i"] = round($x['iva'], 2); $set["alb_tiva$i"] = (float)$iv; $set["alb_req$i"] = round($x['req'], 2); $set["alb_treq$i"] = $x['treq']; }
+    for ($j = $i + 1; $j <= 3; $j++) foreach (['bru', 'bim', 'iva', 'tiva', 'req', 'treq'] as $c) $set["alb_$c$j"] = 0;
+    $ss = []; $vv = []; foreach ($set as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
+    ex('UPDATE faccabc SET ' . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
+    venc_crear($any, q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]), false);   // si ja hi ha cobraments, no es toquen
+}
+/** Desa les línies fetes a mà d'una factura (faclin). $ls: art, des, can, pre, iva, dto. Dins d'una transacció. */
+function fac_desa_linies(int $any, array $cab, array $ls): void {
+    $k = (string)$cab['alb_clave'];
+    ex('DELETE FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k]); $n = 0;
+    foreach ($ls as $l) {
+        $imp = alb_import_linia((float)$l['can'], 0.0, (float)$l['pre'], (float)$l['dto']);
+        ex('INSERT INTO faclin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$any, $k, ++$n, $cab['alb_serie'], $cab['alb_num'], $l['art'] ?: null, mb_substr((string)$l['des'], 0, 35), (float)$l['can'], (float)$l['pre'],
+            (float)$l['iva'], (float)$l['dto'], $imp, $cab['alb_fec'], $cab['alb_cli'], $l['gru'] ?? null, ($l['alm'] ?? null) ?: 1]);
+    }
+}
 /** Esborra una factura no comptabilitzada: els seus albarans tornen a quedar pendents. */
 function fac_esborrar(int $any, string $k): void {
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
