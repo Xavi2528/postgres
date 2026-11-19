@@ -115,7 +115,8 @@ function envio_zs_txt(): string {
 function envio_tienda(): string {
     static $t = null;
     if ($t !== null) return $t;
-    try { $r = q1('SELECT * FROM ' . tcom('t51emp') . ' LIMIT 1'); $r = $r ? array_change_key_case($r, CASE_LOWER) : []; } catch (Throwable $e) { $r = []; }
+    if (directa_oficina() && (int)($_SESSION['tienda_cod'] ?? 0) > 0) return $t = (string)(int)$_SESSION['tienda_cod'];   // botiga directa: el seu codi
+    $r = tiquet_fila();
     $v = trim((string)($r['em_term'] ?? ''));
     if ($v === '' && !array_key_exists('em_term', $r)) {
         $f = dirname(__DIR__) . '/data/ticketcfg.php';

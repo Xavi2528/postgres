@@ -4,7 +4,7 @@ $z = (int)($_GET['z'] ?? 0); $doc = (int)($_GET['doc'] ?? 0);
 $c = q1('SELECT h.*, c.cli_nom, t.g_des cobro FROM t21cab h LEFT JOIN t12cli c ON c.cli_cod = h.tpv_cli LEFT JOIN t41tip t ON t.g_cod = h.tpv_cob WHERE h.tpv_z = ? AND h.tpv_doc = ?', [$z, $doc]);
 if (!$c) { http_response_code(404); exit('Ticket no encontrado'); }
 $lin = q('SELECT * FROM t21lin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $doc]);
-try { $emp = q1('SELECT * FROM ' . tcom('t51emp') . ' ORDER BY em_cod LIMIT 1') ?: []; } catch (Throwable $e) { $emp = []; }
+$emp = tiquet_fila();   // botiga directa: la Configuració Tiquet de la fitxa Botiga de l'Oficina (t49emp)
 $n = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ',');
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ticket <?= $doc ?></title>
 <style>body{font:13px/1.35 "Courier New",monospace;width:72mm;margin:6px auto;color:#000}h1{font-size:16px;text-align:center;margin:0 0 4px}

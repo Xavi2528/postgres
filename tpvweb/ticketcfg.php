@@ -5,7 +5,8 @@
 require __DIR__ . '/inc/app.php'; require_login();
 require_once __DIR__ . '/inc/envio.php';
 if (!puede(2)) { header('Location: funciones.php?no=2'); exit; }
-$T = tcom('t51emp');
+// Botiga directa: es desa a la fitxa Botiga de l'Oficina (t49emp, fila = codi de botiga): la mateixa que la pestanya Configuració Tiquet
+$T = tiquet_taula(); $directa = directa_oficina() && base_empresa() !== '';
 
 // campo de la pantalla => [columnas posibles en T51EMP, longitud, tipo]
 $CAMPOS = [
@@ -19,12 +20,13 @@ $local = __DIR__ . '/data/ticketcfg.php';
 $loc = is_file($local) ? (array)(include $local) : [];
 
 $row = null; $aviso = '';
-try { $row = q1("SELECT * FROM $T LIMIT 1"); } catch (Throwable $e) { $aviso = 'No se encuentra la tabla de empresa (t51emp) en la base común: los datos se guardan solo en la web.'; }
+try { $row = $directa ? (tiquet_fila(true) ?: null) : q1("SELECT * FROM $T LIMIT 1"); } catch (Throwable $e) { $aviso = 'No se encuentra la tabla de empresa (t51emp) en la base común: los datos se guardan solo en la web.'; }
 $cols = $row ? array_change_key_case(array_combine(array_keys($row), array_keys($row)), CASE_LOWER) : [];
 $col = []; foreach ($CAMPOS as $k => [$pos]) foreach ($pos as $p) if (isset($cols[$p])) { $col[$k] = $cols[$p]; break; }
 $val = [];
 foreach ($CAMPOS as $k => [, , $t]) $val[$k] = isset($col[$k]) ? $row[$col[$k]] : ($loc[$k] ?? null);
 if (!isset($col['term']) && ($val['term'] ?? '') === '') $val['term'] = envio_tienda_cfg();
+if ($directa && ($val['term'] ?? '') === '') $val['term'] = (int)($_SESSION['tienda_cod'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();

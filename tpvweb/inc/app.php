@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.03 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.04 · 19/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -107,6 +107,52 @@ function empresa_oficina(): ?array {
         $emp = trim((string)(q1("SELECT em_emp FROM `$B`.t49ten WHERE em_cod = ?", [$tda])['em_emp'] ?? '')) ?: '1';
         $r = q1("SELECT * FROM `$B`.empresa WHERE em_cod = ? AND CAST(em_any AS UNSIGNED) <= ? ORDER BY CAST(em_any AS UNSIGNED) DESC, id LIMIT 1", [$emp, (int)date('Y')]);
     } catch (Throwable $e) { error_log('tpvweb empresa_oficina: ' . $e->getMessage()); $r = null; }
+    return $r;
+}
+/** FITXA BOTIGA de l'Oficina (t49ten de la base de l'empresa) per a aquesta botiga: la botiga directa es regeix per aquestes dades
+ *  (com la FACWIN: Tarifa = t49tar, Caixer/a = t13ten, Configuració Tiquet = t49emp). Es poden canviar a l'Oficina o des de la botiga (botiga.php). */
+function botiga_oficina(): ?array {
+    static $r = false; if ($r !== false) return $r;
+    if (!directa_oficina() || ($B = base_empresa()) === '') return $r = null;
+    try { $r = q1("SELECT * FROM `$B`.t49ten WHERE em_cod = ?", [(int)($_SESSION['tienda_cod'] ?? 0)]); } catch (Throwable $e) { error_log('tpvweb botiga_oficina: ' . $e->getMessage()); $r = null; }
+    return $r;
+}
+/** Taula de la Configuració Tiquet: la de l'Oficina (t49emp, fila = codi de botiga) si és directa; si no, T51EMP de la base comuna. */
+function tiquet_taula(): string { $B = directa_oficina() ? base_empresa() : ''; return $B !== '' ? "`$B`.`t49emp`" : tcom('t51emp'); }
+/** La fila de la Configuració Tiquet (claus en minúscula). Amb $crear, a la botiga directa la crea si encara no hi és. */
+function tiquet_fila(bool $crear = false): array {
+    try {
+        if (directa_oficina() && base_empresa() !== '') {
+            $T = tiquet_taula(); $k = (string)(int)($_SESSION['tienda_cod'] ?? 0);
+            $r = q1("SELECT * FROM $T WHERE em_cod = ?", [$k]);
+            if (!$r && $crear) { ex("INSERT INTO $T (em_cod, em_term) VALUES (?, ?)", [$k, (int)$k]); $r = q1("SELECT * FROM $T WHERE em_cod = ?", [$k]); }
+        } else $r = q1('SELECT * FROM ' . tcom('t51emp') . ' ORDER BY em_cod LIMIT 1');
+        return $r ? array_change_key_case($r, CASE_LOWER) : [];
+    } catch (Throwable $e) { error_log('tpvweb tiquet_fila: ' . $e->getMessage()); return []; }
+}
+/** Tarifes de la botiga a l'Oficina (t49tar): [[c, cli, tra, vis]...] en l'ordre de la fitxa; null = no és directa o no n'hi ha cap (llavors totes). */
+function tarifes_oficina(): ?array {
+    if (!directa_oficina() || ($B = base_empresa()) === '') return null;
+    try { $r = q("SELECT g_cod c, g_cli cli, g_tra tra, g_vis vis FROM `$B`.t49tar WHERE g_tie = ? AND g_cod IS NOT NULL ORDER BY id", [(int)($_SESSION['tienda_cod'] ?? 0)]); }
+    catch (Throwable $e) { error_log('tpvweb tarifes_oficina: ' . $e->getMessage()); return null; }
+    return $r ?: null;
+}
+/** Caixers/es de la botiga a l'Oficina (t13ten → codis de TRABAJO); null = no és directa o no n'hi ha cap (llavors tots els de la botiga).
+ *  Els que encara no són a la taula de treballadors de la botiga (t13tra) s'hi afegeixen amb les dades de TRABAJO (com l'enviament de la FACWIN). */
+function caixers_oficina(): ?array {
+    static $r = false; if ($r !== false) return $r;
+    if (!directa_oficina() || ($B = base_empresa()) === '') return $r = null;
+    try {
+        $codis = array_map('intval', array_column(q("SELECT DISTINCT g_cod FROM `$B`.t13ten WHERE g_tie = ? AND g_cod IS NOT NULL", [(int)($_SESSION['tienda_cod'] ?? 0)]), 'g_cod'));
+        if (!$codis) return $r = null;
+        $hi = array_map('intval', array_column(q('SELECT g_cod FROM t13tra'), 'g_cod'));
+        foreach (array_diff($codis, $hi) as $c) {
+            $w = q1("SELECT * FROM `$B`.trabajo WHERE g_cod = ?", [$c]); if (!$w) continue;
+            ex('INSERT INTO t13tra (g_cod, g_des, g_cla, g_acc, g_bmp, g_dom, g_pob, g_te1, g_te2, g_dni, g_cat, g_tra, g_tpv, g_tie, g_caj, g_alta) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,1,0,1,?)',
+               [$c, $w['g_des'], $w['g_cla'], $w['g_acc'], $w['g_bmp'], $w['g_dom'], $w['g_pob'], $w['g_te1'], $w['g_te2'], $w['g_dni'], $w['g_cat'], date('Y-m-d')]);
+        }
+        $r = $codis;
+    } catch (Throwable $e) { error_log('tpvweb caixers_oficina: ' . $e->getMessage()); $r = null; }
     return $r;
 }
 /** Nombre de base válido (solo letras, números y _): nunca se usa un nombre que venga del navegador sin pasar por aquí. */

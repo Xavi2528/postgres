@@ -5,12 +5,27 @@ $a = $_GET['a'] ?? '';
 /** Gestió → CAIXER/A → «PROVES: sense codi de treballador»: es fitxa sense demanar el codi. */
 function sin_codigos(): bool { require_once __DIR__ . '/inc/ajustes.php'; return !empty(ajustes()['sin_codigos']); }
 function lista_cajeros(): array {
-    $r = q('SELECT g_cod c, g_des n, g_act a, g_fec f, g_hore h, (CASE WHEN g_cla IS NULL OR LENGTH(TRIM(g_cla)) = 0 THEN 0 ELSE 1 END) k FROM t13tra WHERE g_caj = 1 AND g_baja IS NULL ORDER BY g_des');
+    // botiga directa: només els caixers/es de la fitxa Botiga de l'Oficina (t13ten), si n'hi ha
+    $of = caixers_oficina();
+    $r = q('SELECT g_cod c, g_des n, g_act a, g_fec f, g_hore h, (CASE WHEN g_cla IS NULL OR LENGTH(TRIM(g_cla)) = 0 THEN 0 ELSE 1 END) k FROM t13tra WHERE g_caj = 1 AND g_baja IS NULL'
+         . ($of ? ' AND g_cod IN (' . implode(',', array_map('intval', $of)) . ')' : '') . ' ORDER BY g_des');
     $sense = sin_codigos();
     foreach ($r as &$x) { $x['c'] = (int)$x['c']; $x['k'] = $sense ? 0 : (int)$x['k']; $x['a'] = !empty($x['a']) ? 1 : 0; $x['h'] = $x['a'] ? substr((string)$x['h'], 0, 5) : ''; $x['f'] = $x['a'] ? (string)$x['f'] : ''; }
     return $r;
 }
 
+
+/** Tarifes del botó TARIFA de la caixa. Botiga directa amb tarifes a la fitxa Botiga de l'Oficina (t49tar): només aquestes, en el seu ordre,
+ *  amb Demanar Client (cli), Demanar Trab. (tra) i No ensenyar al visor (vis). Si no, totes les de T11ARTN. */
+function tarifes_caixa(): array {
+    $noms = []; foreach (q('SELECT g_cod c, g_des d FROM t11artn ORDER BY g_cod') as $t) $noms[(int)$t['c']] = (string)$t['d'];
+    $of = tarifes_oficina();
+    if (!$of) { $o = []; foreach ($noms as $c => $d) $o[] = ['c' => $c, 'd' => $d]; return $o; }
+    $o = [];
+    foreach ($of as $t) { $c = (int)$t['c']; if (!isset($noms[$c])) continue;
+        $o[] = ['c' => $c, 'd' => $noms[$c], 'cli' => !empty($t['cli']) ? 1 : 0, 'tra' => !empty($t['tra']) ? 1 : 0, 'vis' => !empty($t['vis']) ? 1 : 0]; }
+    return $o ?: array_map(fn($c, $d) => ['c' => $c, 'd' => $d], array_keys($noms), $noms);
+}
 
 // Todo lo que necesita la pantalla de caja, en una sola llamada.
 if ($a === 'caja') {
@@ -29,7 +44,7 @@ if ($a === 'caja') {
         'nombre'  => es_multi() ? ($_SESSION['tienda_nom'] ?? cfg('nombre')) : cfg('nombre'),
         'grupos'  => q('SELECT g_cod c, g_des d, g_bmp b FROM t33pan ORDER BY g_pos, g_cod'),
         'conf'    => $conf,
-        'tarifas' => q('SELECT g_cod c, g_des d FROM t11artn ORDER BY g_cod'),
+        'tarifas' => tarifes_caixa(),
         'arts'    => (object)$arts,
         'precios' => (object)$precios,
         'presencia' => cfg('presencia') !== false,

@@ -5,7 +5,7 @@ require __DIR__ . '/inc/app.php'; require_login();
 $val = ($_GET['m'] ?? '') === 'val';
 if (!puede($val ? 34 : 33)) { header('Location: funciones.php?no=' . ($val ? 34 : 33)); exit; }
 require_once __DIR__ . '/inc/envio.php';
-try { $emp = trim((string)(array_change_key_case(q1('SELECT * FROM ' . tcom('t51emp') . ' LIMIT 1') ?: [], CASE_LOWER)['em_nom'] ?? '')); } catch (Throwable $e) { $emp = ''; }
+$emp = trim((string)(tiquet_fila()['em_nom'] ?? ''));
 head($val ? 'Valoració' : 'Previsió forn', 'funciones.php', true, true);
 ?>
 <style>

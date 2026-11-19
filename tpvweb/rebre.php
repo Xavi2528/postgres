@@ -51,7 +51,7 @@ head('Rebre dades', 'funciones.php', true, true);
 $cont = null;
 if ($ruta) { try { $cont = rebre_contenido($ruta); } catch (Throwable $e) { $err = $e->getMessage(); } }
 $hay = []; if ($cont) foreach ($cont as $x) if ($x['grupo'] !== null) $hay[$x['grupo']] = true;
-$botiga = envio_tienda(); try { $nomb = trim((string)(array_change_key_case(q1('SELECT * FROM ' . tcom('t51emp') . ' LIMIT 1') ?: [], CASE_LOWER)['em_nom'] ?? '')); } catch (Throwable $e) { $nomb = ''; }
+$botiga = envio_tienda(); $nomb = trim((string)(tiquet_fila()['em_nom'] ?? ''));
 if ($nomb === '') $nomb = trim((string)((ajustes_acc() ?? [])['EM_V2'] ?? ''));
 // Casillas como en el tpvwin: a la izquierda 1-8 e Imatge, a la derecha 9-18
 $etq = ENVIO_DATOS + [19 => 'Imatge'];

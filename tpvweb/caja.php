@@ -1205,8 +1205,10 @@ $('btnFun').onclick = async () => {
   $('funQui').textContent = cajero.n; $('funIn').value = ''; $('funErr').textContent = ''; open('mFun'); setTimeout(() => $('funIn').focus(), 50);
 };
 $('btnTar').onclick = () => { $('tarList').innerHTML = D.tarifas.map(t => `<button type="button" class="mrow ${t.c === tarifa ? 'on' : ''}" data-t="${t.c}">${esc(t.d)}</button>`).join(''); open('mTar'); };
-$('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tarifa = +b.dataset.t; shut('mTar'); pintaTarifa(); };
-function setCli(c) { cli = c; if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; pintaTarifa(); }
+let tarPend = 0;   // tarifa triada que demana client (fitxa Botiga de l'Oficina, «Demanar Client»): es manté en posar el client
+$('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tarifa = +b.dataset.t; shut('mTar'); pintaTarifa();
+  const t = D.tarifas.find(x => x.c === tarifa); if (t && t.cli && !cli) { tarPend = tarifa; cliCobro = null; cliAbre('Client'); } };
+function setCli(c) { cli = c; if (c && tarPend) tarifa = tarPend; else if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; tarPend = 0; pintaTarifa(); }
 $('btnCli').onclick = () => { cliCobro = null; cliAbre('Client'); };
 $('cliNo').onclick = () => { setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
 let tm, cliL = [];
