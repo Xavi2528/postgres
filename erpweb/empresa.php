@@ -86,20 +86,25 @@ head('Empresa');
 <button name="desar" value="1" title="Desar (Ctrl+S)">Desar</button>
 <button name="triar" value="1" class="sec" title="Treballar amb aquesta empresa i any">Seleccionar</button></div>
 <?php if (!$f): ?><p class="err">No hi ha fitxa per a l'empresa <?= h($emp) ?>.</p><?php else: ?>
-<div class="dades">
+<?php // com la fitxa de FACWIN: a l'esquerra les dades, a la dreta Any, Idioma, C.Postal (fila de Població) i Fax (fila de Telèfon) ?>
+<div class="dades emp">
   <label class="c"><span>Codi</span><input value="<?= h($f['em_cod']) ?>" readonly tabindex="-1" style="width:5ch"></label>
-  <label class="c any"><span>Any</span><select onchange="location='empresa.php?e=<?= h(rawurlencode($emp)) ?>&a='+this.value"><?php foreach ($anys as $a) echo '<option' . ($a === $any ? ' selected' : '') . '>' . $a . '</option>'; ?></select></label>
-  <?= txt('em_nom', 'Empresa', $f) ?>
-  <fieldset class="idioma"><legend>Idioma</legend>
+  <label class="c r"><span>Any</span><select style="width:9ch" onchange="location='empresa.php?e=<?= h(rawurlencode($emp)) ?>&a='+this.value"><?php foreach ($anys as $a) echo '<option' . ($a === $any ? ' selected' : '') . '>' . $a . '</option>'; ?></select></label>
+  <?= txt('em_nom', 'Empresa', $f, 32) ?>
+  <fieldset class="idioma r2"><legend>Idioma</legend>
     <label><input type="radio" name="em_idi" value="1"<?= (string)($f['em_idi'] ?? '') === '1' ? ' checked' : '' ?>> Castellano</label>
     <label><input type="radio" name="em_idi" value="2"<?= (string)($f['em_idi'] ?? '') === '2' ? ' checked' : '' ?>> Català</label></fieldset>
-  <?= txt('em_tit', 'Titular', $f) ?><?= txt('em_dir', 'Domicili', $f) ?>
-  <?= txt('em_pob', 'Població', $f) ?><?= txt('em_pos', 'C.Postal', $f, 7) ?>
-  <?= txt('em_pro', 'Província', $f) ?>
-  <div class="fila"><?= txt('em_te1', 'Telèfon', $f, 14) ?><?= txt('em_te2', 'Telèfon 2', $f, 14) ?><?= txt('em_fax', 'Fax', $f, 14) ?></div>
-  <?= txt('em_dni', 'NIF/DNI', $f, 14) ?>
-  <?= txt('em_mail', 'E-Mail', $f) ?><?= txt('em_cc', 'E-Mail CC', $f) ?>
-  <?= txt('g_imag', 'Fons Pantalla', $f) ?><?= txt('em_firma', 'Firma Mail', $f) ?>
+  <?= txt('em_tit', 'Titular', $f, 32) ?>
+  <?= txt('em_dir', 'Domicili', $f, 32) ?><span></span>
+  <?= txt('em_pob', 'Població', $f, 32) ?><?= str_replace('<label class="c">', '<label class="c r">', txt('em_pos', 'C.Postal', $f, 7)) ?>
+  <?= txt('em_pro', 'Província', $f, 28) ?><span></span>
+  <label class="c"><span>Telèfon</span><span class="dos"><input name="em_te1" value="<?= h($f['em_te1'] ?? '') ?>" maxlength="12" style="width:13ch"><input name="em_te2" value="<?= h($f['em_te2'] ?? '') ?>" maxlength="12" style="width:13ch" aria-label="Telèfon 2"></span></label>
+  <?= str_replace('<label class="c">', '<label class="c r">', txt('em_fax', 'Fax', $f, 13)) ?>
+  <?= txt('em_dni', 'NIF/DNI', $f, 13) ?><span></span>
+  <?= txt('em_mail', 'E-Mail', $f, 46) ?><span></span>
+  <?= txt('em_cc', 'E-Mail CC', $f, 46) ?><span></span>
+  <?= txt('g_imag', 'Fons Pantalla', $f, 30) ?><span></span>
+  <?= txt('em_firma', 'Firma Mail', $f, 42) ?><span></span>
 </div>
 
 <div class="pestanyes" role="tablist">

@@ -61,7 +61,13 @@ body.entrar{display:grid;place-items:center}
 .caixa h1{margin:0;color:var(--ac)}.caixa label{display:flex;flex-direction:column;gap:3px;color:var(--mut)}
 
 /* Empresa */
-.empresa{display:grid;grid-template-columns:260px minmax(0,780px);gap:10px;align-items:start}
+.empresa{display:grid;grid-template-columns:230px minmax(0,960px);gap:10px;align-items:start}
+/* fitxa Empresa com FACWIN: dades a l'esquerra, Any / Idioma / C.Postal / Fax a la dreta */
+.dades.emp{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:3px 24px;align-items:center}
+.dades.emp label.c{grid-template-columns:8em auto;justify-content:start}
+.dades.emp label.c.r{grid-template-columns:5.5em auto}
+.dades.emp fieldset.r2{grid-row:span 2;align-self:center;justify-self:start}
+.dades.emp .dos{display:flex;gap:8px}
 .llista{background:#fffde7;border:1px solid var(--line)}
 .llista table{border-collapse:collapse;width:100%}
 .llista th{background:var(--ac2);text-align:left;padding:4px 6px}
@@ -433,4 +439,5 @@ dialog.dcli{width:min(640px,95vw);border:1px solid #888;border-radius:10px;paddi
 .obcapv{display:flex;gap:10px;align-items:center;font:600 15px system-ui}.obcapv input,.obcapv select{font-size:18px}
 .obclinom{color:#1030c0;font-size:20px}
 .obpos .bt img{max-height:52px;max-width:88%;object-fit:contain}
-.obpos .bottom.b5{grid-template-columns:repeat(5,1fr)}
+.obpos .bottom.b5{grid-template-columns:repeat(5,1fr)}/* Empresa: també en pantalles estretes es manté en horitzontal (llista al costat, dues columnes) */
+@media (max-width:900px) and (min-width:620px){.empresa{grid-template-columns:170px minmax(0,1fr)}.dades.emp,.empresa .dues{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
