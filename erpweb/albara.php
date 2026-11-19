@@ -96,6 +96,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $pdo->commit();
         // Esc (com FACWIN): desa i passa a un albarà nou, amb el cursor al número. Ctrl+S / ✔: desa i s'hi queda.
         $nomAlb = $cab['alb_serie'] . '-' . $cab['alb_num'];
+        if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
         if (!empty($_POST['seguent'])) { header('Location: albara.php?nou=1&s=' . rawurlencode($cab['alb_serie']) . '&desat=' . rawurlencode($nomAlb)); exit; }
         header('Location: albara.php?k=' . rawurlencode($k) . '&desat=' . rawurlencode($nomAlb)); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb albara: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -138,12 +139,12 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
 </div>
 <?php endif; ?>
 <form method="post" id="fitxa" class="fitxa albara" action="albara.php<?= $nou ? '' : '?k=' . rawurlencode($k) ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
-  data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
+  data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-suma="<?= h(t('Suma de línies (abans de desar):')) ?>"
   data-k="<?= h($k) ?>" data-msg-copia-cli="<?= h(t('Primer posa el client.')) ?>" data-msg-copia-titol="<?= h(t('Copiar d\'un albarà del client')) ?>"
   data-msg-copia="<?= h(t('Afegir les línies de l\'albarà %s?')) ?>" data-msg-copia-cap="<?= h(t('Aquest client no té cap altre albarà aquest exercici.')) ?>" data-msg-noart="<?= h(t('Aquest article no existeix.')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<input type="hidden" name="alb_num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
+<input type="hidden" name="alb_num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" value="">
 <div class="albcap">
  <div class="col">
   <div class="fila">

@@ -157,6 +157,45 @@
     });
   };
 
+  // ---- Sortir d'un document (icona Sortir, X o Esc): Desar o Sortir sense desar. Esc a la pregunta = continuar al document.
+  //      Retorna una promesa: 'desar', 'sortir' o null.
+  window.erpSortida = function () {
+    return new Promise(function (resol) {
+      var es = document.documentElement.lang === 'es';
+      var d = document.createElement('dialog'); d.className = 'dpregunta';
+      d.innerHTML = '<p></p><div class="botons"><button type="button" class="si"></button><button type="button" class="no sec"></button></div>';
+      d.querySelector('p').textContent = es ? '¿Quieres grabar los cambios antes de salir?' : 'Vols desar els canvis abans de sortir?';
+      d.querySelector('.si').textContent = es ? 'Grabar' : 'Desar'; d.querySelector('.no').textContent = es ? 'Salir sin grabar' : 'Sortir sense desar';
+      var fet = false; function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
+      d.querySelector('.si').addEventListener('click', function () { fi('desar'); });
+      d.querySelector('.no').addEventListener('click', function () { fi('sortir'); });
+      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(null); });
+      d.addEventListener('keydown', function (ev) { ev.stopPropagation();
+        if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { var bs = d.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement); bs[(i + 1) % bs.length].focus(); } });
+      document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
+    });
+  };
+  /** Documents (comandes, albarans, factures): Sortir/X/Esc sempre pregunten. opc: { form, teContingut(), urlNou, potDesar }.
+   *  Desar: Esc → desa i document nou (camp seguent); icona → desa i a la pantalla principal (camp sortir). Sortir: no es desa res. */
+  window.erpSortidaDocument = function (opc) {
+    var form = opc.form;
+    function vesA(desti) { location = desti === 'nou' ? opc.urlNou : desti; }
+    function surt(desti) {
+      if (!opc.potDesar || !opc.teContingut()) { vesA(desti); return; }
+      window.erpSortida().then(function (r) {
+        if (r === 'desar') { var c = form.querySelector(desti === 'nou' ? 'input[name="seguent"]' : 'input[name="sortir"]'); if (c) c.value = '1'; form.submit(); }
+        else if (r === 'sortir') vesA(desti);
+      });
+    }
+    document.querySelectorAll('.finestra .feines a[href="inici.php"], .finestra .ftancar[href="inici.php"]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); surt(a.getAttribute('href')); });
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]') || (opc.ocupat && opc.ocupat())) return;
+      ev.preventDefault(); surt('nou');
+    });
+  };
+
   // ---- Demanar un valor al mig de la pantalla (com els predefinits de FACWIN). Retorna el text o null (Esc).
   window.erpDemana = function (text, perDefecte) {
     return new Promise(function (resol) {

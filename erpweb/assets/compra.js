@@ -68,35 +68,12 @@
     if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h); enfoca(tr ? tr.previousElementSibling : tbody.lastElementChild); }
   // ---- Sortir (icona Sortir, X o Esc): sempre pregunta Desar o Sortir. Sortir no desa res: el document queda com estava.
   //      Esc → després de desar o sortir, document nou (com FACWIN); icona → a la pantalla principal. Esc a la pregunta = continuar aquí.
-  function teContingut() { return !!form.dataset.num || prov.value.trim() !== '' || Array.prototype.some.call(tbody.rows, function (tr) { return !buida(tr); }); }
-  function triaSortida() {
-    return new Promise(function (resol) {
-      var d = document.createElement('dialog'); d.className = 'dpregunta';
-      d.innerHTML = '<p></p><div class="botons"><button type="button" class="si"></button><button type="button" class="no sec"></button></div>';
-      d.querySelector('p').textContent = form.dataset.msgSortir; d.querySelector('.si').textContent = form.dataset.msgDesar; d.querySelector('.no').textContent = form.dataset.msgSurt;
-      var fet = false; function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
-      d.querySelector('.si').addEventListener('click', function () { fi('desar'); });
-      d.querySelector('.no').addEventListener('click', function () { fi('sortir'); });
-      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(null); });
-      d.addEventListener('keydown', function (ev) { ev.stopPropagation();
-        if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { var bs = d.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement); bs[(i + 1) % bs.length].focus(); } });
-      document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
-    });
-  }
-  function surt(desti) {   // desti: 'nou' (Esc) o la pàgina de l'icona
-    if (!plantilla.innerHTML.trim() || !teContingut()) { location = desti === 'nou' ? form.dataset.url + '&nou=1' : desti; return; }
-    triaSortida().then(function (r) {
-      if (r === 'desar') { if (desti === 'nou') document.getElementById('seguent').value = '1'; else document.getElementById('sortir').value = '1'; form.submit(); }
-      else if (r === 'sortir') location = desti === 'nou' ? form.dataset.url + '&nou=1' : desti;
-    });
-  }
-  document.querySelectorAll('.finestra .feines a[href="inici.php"], .finestra .ftancar[href="inici.php"]').forEach(function (a) {
-    a.addEventListener('click', function (ev) { ev.preventDefault(); surt(a.getAttribute('href')); });
+  document.addEventListener('DOMContentLoaded', function () {   // erp.js es carrega després d'aquest fitxer
+    window.erpSortidaDocument({ form: form, urlNou: form.dataset.url + '&nou=1', potDesar: !!plantilla.innerHTML.trim(),
+      teContingut: function () { return !!form.dataset.num || prov.value.trim() !== '' || Array.prototype.some.call(tbody.rows, function (tr) { return !buida(tr); }); } });
   });
   document.addEventListener('keydown', function (ev) {
-    if (document.querySelector('dialog[open]')) return;
-    if (ev.key === 'Escape') { ev.preventDefault(); surt('nou'); return; }
-    if (!plantilla.innerHTML.trim()) return;
+    if (document.querySelector('dialog[open]') || !plantilla.innerHTML.trim()) return;
     if (ev.key === 'F8') { ev.preventDefault(); esborra(); } else if (ev.key === 'Insert') { ev.preventDefault(); insereix(); }
   });
   // ---- Lupes d'articles: F3 = articles del proveïdor (artprov), F2 = tots els articles (amb els seus proveïdors) ----

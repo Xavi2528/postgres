@@ -72,7 +72,7 @@
       if (!mutil.hidden) { var b = mutil.querySelector('button'); if (b) b.focus(); }
     });
     document.addEventListener('click', function (ev) { if (!ev.target.closest('#mutil')) mutil.hidden = true; });
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') mutil.hidden = true; });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !mutil.hidden) { mutil.hidden = true; ev.preventDefault(); } });   // Esc tanca el menú (no surt de l'albarà)
     mutil.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-confirma]'); if (!b) return;
       ev.preventDefault(); mutil.hidden = true;
@@ -186,17 +186,16 @@
     enfocaArt(dest);
   });
 
-  // Esc: pregunta al mig si és correcte, desa i passa a un albarà nou amb el cursor al número
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key !== 'Escape' || document.querySelector('dialog[open]') || (mutil && !mutil.hidden)) return;
-    var res = (cli && cli.value.trim()) || Array.prototype.some.call(tbody.querySelectorAll('input.art'), function (i) { return i.value.trim() !== ''; });
-    if (!res) return;                                                  // albarà buit: no hi ha res a desar
-    ev.preventDefault();
-    pregunta(form.dataset.msgEsc || '?').then(function (si) {
-      if (!si) return;
-      var s = document.getElementById('seguent'); if (s) s.value = '1';
-      form.submit();
-    });
+  // Sortir (icona, X o Esc): sempre Desar o Sortir sense desar (erp.js). Esc + Desar → desa i albarà nou; Sortir → no es desa res.
+  document.addEventListener('DOMContentLoaded', function () {   // erp.js es carrega després d'aquest fitxer
+    window.erpSortidaDocument({ form: form, urlNou: 'albara.php?nou=1', potDesar: !!(plantilla && plantilla.innerHTML.trim()),
+      ocupat: function () { return !!(mutil && !mutil.hidden); },
+      teContingut: function () { return form.dataset.nou !== '1' || !!(cli && cli.value.trim()) || Array.prototype.some.call(tbody.querySelectorAll('input.art, input.des'), function (i) { return i.value.trim() !== ''; }); } });
+  });
+  // Enter al codi d'article buit (com FACWIN): avís «no hi ha codi» i el cursor no es mou
+  if (tbody) tbody.addEventListener('keydown', function (ev) {
+    var i = ev.target; if (ev.key !== 'Enter' || !i.classList.contains('art') || i.value.trim() !== '' || i.readOnly) return;
+    ev.preventDefault(); ev.stopPropagation(); pregunta(form.dataset.msgNocodi || '?', true).then(function () { i.focus(); });
   });
 
   tbody.addEventListener('input', function (ev) {
