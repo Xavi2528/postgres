@@ -44,6 +44,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
             exc('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [(int)$u['id']]);
             central_log('entrar', $u['codigo'] . ' ' . $u['nombre'] . (!empty($acc['mestra']) ? ' (llave maestra)' : ''), (int)$emp['id'], (int)$u['id'], (int)$t['id']);
             $ck = ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'];
+            registre_tpv('entrar', (string)$u['codigo'] . (!empty($acc['mestra']) ? ' (llau mestra)' : ''));   // registre d'activitat de l'empresa
             setcookie('tpv_ult', $slug, $ck);                         // la próxima vez sale escrito en la entrada sin nombre
             setcookie($ckTienda, (string)(int)$t['id'], $ck);         // y la tienda sale ya elegida
             header('Location: caja.php'); exit;

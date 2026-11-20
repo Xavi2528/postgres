@@ -47,19 +47,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         }
         session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr($tm ? (string)$tm['g_des'] : ($us !== '' ? $us : 'Mestra'), 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => []] + ($tm ? ['treb' => (int)$tm['g_cod']] : []);
-        $posaTerm(); header('Location: index.php'); exit;
+        $posaTerm(); registre('entrar', 'llau mestra'); header('Location: index.php'); exit;
     } elseif ($tr = treballador_ok((string)($_POST['usuari'] ?? ''), (string)($_POST['clave'] ?? ''))) {
         // Treballador (com FACWIN): el seu nom, el seu semàfor de permisos i el seu correu
         freno_ok();
         // Ha de poder entrar en AQUEST terminal: Oficina (treballador amb Oficina) o obrador (treballador d'obrador o d'Oficina)
         $tRow = $aparell ?: ($terms ? terminal_per_codi($termTriat) : null);
         $mode = treb_mode($tr, $tRow);
-        if ($demanar()) { /* aparell sense autoritzar: s'ha enviat la sol·licitud */ }
-        elseif ($mode === '') { $err = 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
+        if ($demanar()) { registre('sol·licitud', 'aparell sense autoritzar', (string)$tr['g_des']); }
+        elseif ($mode === '') { registre('entrar_no', 'sense permís en aquest terminal', (string)$tr['g_des']); $err = 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
         else { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => (string)$tr['g_des'], 'treb' => (int)$tr['g_cod'], 'emp' => (string)cfg('empresa'),
                      'nega' => pagines_negades((string)($tr['g_ac'] ?? ''))];
-        $posaTerm($mode); header('Location: index.php'); exit; }
+        $posaTerm($mode); registre('entrar', $mode); header('Location: index.php'); exit; }
     } elseif (clave_ok((string)($_POST['clave'] ?? '')) && !clau_general_activa()) {
         freno_fallo(); usleep(600000); $err = 'La clau general ja no serveix: entra amb el teu usuari i la teva clau.';
     } elseif (clave_ok((string)($_POST['clave'] ?? ''))) {
@@ -67,8 +67,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         freno_ok();
         if (!$demanar()) { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => []];
-        $posaTerm(); header('Location: index.php'); exit; }
-    } else { freno_fallo(); usleep(600000); $err = 'Usuari o clau incorrectes.'; }
+        $posaTerm(); registre('entrar', 'clau general'); header('Location: index.php'); exit; }
+    } else { freno_fallo(); registre('entrar_error', 'usuari o clau incorrectes', mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 40)); usleep(600000); $err = 'Usuari o clau incorrectes.'; }
 }
 ?><!doctype html><html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oficina - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?></head>

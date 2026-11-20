@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/inc/app.php';
-if (isset($_GET['salir'])) { $_SESSION = []; session_destroy(); header('Location: login.php'); exit; }
+if (isset($_GET['salir'])) { if (!empty($_SESSION['ok'])) registre_tpv('sortir'); $_SESSION = []; session_destroy(); header('Location: login.php'); exit; }
 if (es_multi()) { header('Location: entrar.php'); exit; }   // multiempresa: sin nombre no se entra; entrar.php pide la empresa o la tienda
 $err = ''; $okDesb = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {      // entrada bloqueada: se quita con la llave maestra

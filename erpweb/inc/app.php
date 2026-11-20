@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.71 · 20/11/2026';
+const ERP_VERSION = '0.72 · 20/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -129,13 +129,14 @@ function require_login(bool $api = false): void {
         if (!empty($_SESSION['term']) && (int)($_SESSION['term_vist'] ?? 0) < time() - 120 && terminal_te_us()) {
             $_SESSION['term_vist'] = time();
             $ap = terminal_aparell_oficina();
-            if (!$ap || (int)$ap['em_ter'] !== (int)$_SESSION['term']) { $_SESSION = []; if ($api) json_out(['error' => 'Aquest ordinador ja no està autoritzat.'], 401); header('Location: login.php'); exit; }
+            if (!$ap || (int)$ap['em_ter'] !== (int)$_SESSION['term']) { registre('fora', 'aparell ja no autoritzat'); $_SESSION = []; if ($api) json_out(['error' => 'Aquest ordinador ja no està autoritzat.'], 401); header('Location: login.php'); exit; }
             // i el treballador ha de seguir actiu i amb accés (si se li dona de baixa o se li treu l'Oficina, se'n surt)
             if (!empty($_SESSION['treb'])) {
                 $tw = null; try { $tw = q1('SELECT * FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']]); } catch (Throwable $e) {}
-                if ($tw && (!treb_actiu($tw) || (empty($tw['g_ofi']) && empty($tw['g_ob'])))) { $_SESSION = []; if ($api) json_out(['error' => 'Aquest treballador ja no té accés.'], 401); header('Location: login.php'); exit; }
+                if ($tw && (!treb_actiu($tw) || (empty($tw['g_ofi']) && empty($tw['g_ob'])))) { registre('fora', 'treballador sense accés'); $_SESSION = []; if ($api) json_out(['error' => 'Aquest treballador ja no té accés.'], 401); header('Location: login.php'); exit; }
             }
         }
+        registre_post();   // registre d'activitat: cada desar
         // Canvi d'exercici (desplegable de la barra): només un any que tingui fitxa a la taula empresa
         if (!$api && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['cambiar_any'])) {
             csrf_check(); $a = (int)$_POST['cambiar_any'];
@@ -252,6 +253,35 @@ function terminal_demanar(string $tipus, ?int $tienda, ?int $terVol, string $nom
     ex("DELETE FROM terminal_sol WHERE disp = ? AND estat = 'P'", [disp_token()]);
     ex("INSERT INTO terminal_sol (data, tipus, tienda, ter_vol, nom, pc, tipo, ip, disp, usuari, estat) VALUES (?,?,?,?,?,?,?,?,?,?,'P')",
        [date('Y-m-d H:i:s'), $tipus, $tienda, $terVol, mb_substr($nom, 0, 20), mb_substr($pc, 0, 40) ?: null, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), disp_token(), mb_substr($usuari, 0, 40) ?: null]);
+}
+// ---- Registre d'activitat (20/11/2026): qui, des de quin terminal i aparell, quan i què. Taula `registre` de la base de l'empresa,
+//      la comparteixen l'Oficina (app OFI) i les caixes de les botigues directes (app TPV). Es guarden 3 anys.
+function registre_taula(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    try { ex("CREATE TABLE IF NOT EXISTS registre (id BIGINT NOT NULL AUTO_INCREMENT, data DATETIME NOT NULL, app VARCHAR(4) NULL, tienda INT NULL, terminal INT NULL,
+              aparell VARCHAR(12) NULL, ip VARCHAR(45) NULL, treb INT NULL, usuari VARCHAR(40) NULL, accio VARCHAR(40) NULL, detall VARCHAR(255) NULL,
+              PRIMARY KEY (id), KEY k_data (data), KEY k_term (tienda, terminal, data)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"); return $ok = true; }
+    catch (Throwable $e) { error_log('erpweb registre: ' . $e->getMessage()); return $ok = false; }
+}
+/** Apunta una acció de l'Oficina al registre (mai fa fallar la pantalla). */
+function registre(string $accio, string $detall = '', ?string $usuari = null): void {
+    if (!registre_taula()) return;
+    try {
+        ex('INSERT INTO registre (data, app, terminal, aparell, ip, treb, usuari, accio, detall) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+           [date('Y-m-d H:i:s'), !empty($_SESSION['obrador']) ? 'OBR' : 'OFI', !empty($_SESSION['term']) ? (int)$_SESSION['term'] : null, substr(disp_token(), 0, 12),
+            mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), !empty($_SESSION['treb']) ? (int)$_SESSION['treb'] : null,
+            mb_substr($usuari ?? (string)($_SESSION['usuari'] ?? ''), 0, 40) ?: null, mb_substr($accio, 0, 40), mb_substr($detall, 0, 255) ?: null]);
+        if (random_int(1, 500) === 1) ex('DELETE FROM registre WHERE data < DATE_SUB(NOW(), INTERVAL 3 YEAR) LIMIT 5000');   // de tant en tant, el que té més de 3 anys
+    } catch (Throwable $e) { error_log('erpweb registre: ' . $e->getMessage()); }
+}
+/** Cada desar de l'Oficina (POST): la pantalla, la fitxa (?c=) i què s'ha premut. */
+function registre_post(): void {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
+    $pg = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    $q = (string)($_SERVER['QUERY_STRING'] ?? ''); $q = $q !== '' ? '?' . mb_substr($q, 0, 60) : '';
+    $botons = []; foreach ($_POST as $k => $v) { if ($k === 'csrf' || is_array($v)) continue; if (in_array($k, ['accio', 'desar', 'alta', 'esborrar', 'nou', 'generar', 'imprimir', 'enviar', 'treure_aparell'], true)) $botons[] = $k . ($k === 'accio' ? '=' . mb_substr((string)$v, 0, 20) : ''); }
+    $camps = count(array_filter(array_keys($_POST), fn($k) => $k !== 'csrf'));
+    registre('desar', $pg . $q . ($botons ? ' [' . implode(',', $botons) . ']' : '') . ' · ' . $camps . ' camps');
 }
 /** La taula terminal ja té les columnes de la fitxa única (la primera vegada que les té, s'hi porten els terminals de les botigues). */
 function terminal_te_us(bool $acabades = false): bool {

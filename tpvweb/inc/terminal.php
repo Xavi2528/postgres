@@ -184,6 +184,44 @@ function aparell_tipus(): string {
     $nav = preg_match('/Edg\//', $u) ? 'Edge' : (preg_match('/OPR\//', $u) ? 'Opera' : (preg_match('/Firefox\//', $u) ? 'Firefox' : (preg_match('/Chrome\//', $u) ? 'Chrome' : (preg_match('/Safari\//', $u) ? 'Safari' : ''))));
     return implode(' · ', array_filter([$tip, $so, $nav]));
 }
+// ---- Registre d'activitat (20/11/2026): taula `registre` de la base de l'empresa (la mateixa que l'Oficina, app TPV), o de la base
+//      pròpia de la botiga si no és directa. Entrades, sortides, cada desar i cada acció de la caixa que escriu (POST a l'API).
+function registre_t(): string {
+    static $t = null; if ($t !== null) return $t;
+    $B = function_exists('directa_oficina') && directa_oficina() ? base_empresa() : '';
+    $t = $B !== '' ? "`$B`.registre" : 'registre';
+    if (cfg('driver') !== 'mysql') return $t = '';
+    try { db()->exec("CREATE TABLE IF NOT EXISTS $t (id BIGINT NOT NULL AUTO_INCREMENT, data DATETIME NOT NULL, app VARCHAR(4) NULL, tienda INT NULL, terminal INT NULL,
+              aparell VARCHAR(12) NULL, ip VARCHAR(45) NULL, treb INT NULL, usuari VARCHAR(40) NULL, accio VARCHAR(40) NULL, detall VARCHAR(255) NULL,
+              PRIMARY KEY (id), KEY k_data (data), KEY k_term (tienda, terminal, data)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"); }
+    catch (Throwable $e) { error_log('tpvweb registre: ' . $e->getMessage()); $t = ''; }
+    return $t;
+}
+/** Apunta una acció de la caixa (mai fa fallar res). $caixer = codi de la dependenta, si se sap. */
+function registre_tpv(string $accio, string $detall = '', ?int $caixer = null): void {
+    $t = registre_t(); if ($t === '') return;
+    try {
+        $us = (string)($_SESSION['usuario_nom'] ?? ($_SESSION['ok'] ?? '' ? 'admin' : ''));
+        ex("INSERT INTO $t (data, app, tienda, terminal, aparell, ip, treb, usuari, accio, detall) VALUES (?, 'TPV', ?, ?, ?, ?, ?, ?, ?, ?)",
+           [date('Y-m-d H:i:s'), (int)($_SESSION['tienda_cod'] ?? 0) ?: null, term_assignat() ?: null, substr(disp_token(), 0, 12), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45),
+            $caixer, mb_substr($us, 0, 40) ?: null, mb_substr($accio, 0, 40), mb_substr($detall, 0, 255) ?: null]);
+        if (random_int(1, 1000) === 1) ex("DELETE FROM $t WHERE data < DATE_SUB(NOW(), INTERVAL 3 YEAR) LIMIT 5000");
+    } catch (Throwable $e) { error_log('tpvweb registre: ' . $e->getMessage()); }
+}
+/** Cada POST (pantalles i API): què, la pantalla o l'acció, i la dependenta si la porta. */
+function registre_tpv_post(bool $api): void {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
+    $pg = basename($_SERVER['SCRIPT_NAME'] ?? ''); $caj = null; $det = '';
+    if ($api) {
+        $in = json_decode((string)file_get_contents('php://input'), true); $in = is_array($in) ? $in : $_POST;
+        foreach (['caj', 'cajero', 'tra'] as $k) if (isset($in[$k]) && is_scalar($in[$k]) && ctype_digit((string)$in[$k])) { $caj = (int)$in[$k]; break; }
+        foreach (['doc', 'z', 'cli', 'total', 'tot'] as $k) if (isset($in[$k]) && is_scalar($in[$k])) $det .= " $k=" . mb_substr((string)$in[$k], 0, 15);
+        registre_tpv('api:' . mb_substr((string)($_GET['a'] ?? ''), 0, 30), trim($det), $caj);
+        return;
+    }
+    $q = (string)($_SERVER['QUERY_STRING'] ?? '');
+    registre_tpv('desar', $pg . ($q !== '' ? '?' . mb_substr($q, 0, 60) : '') . ' · ' . count(array_filter(array_keys($_POST), fn($k) => $k !== 'csrf' && $k !== 'maestra')) . ' camps');
+}
 /** Sol·licituds d'alta d'aparells (base de l'empresa, les autoritza l'Oficina a Empresa > Terminal). '' si la botiga no és directa. */
 function term_sol_t(): string {
     static $t = null; if ($t !== null) return $t;
