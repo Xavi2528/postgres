@@ -34,7 +34,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['comprovar']))
             $acc = !empty($t['g_ofi']) || !empty($t['g_ob']); $passos[] = [$acc, 'Accés a la fitxa: Oficina ' . (!empty($t['g_ofi']) ? 'SÍ' : 'no') . ' · Obrador ' . (!empty($t['g_ob']) ? 'SÍ' : 'no') . ($acc ? '' : ' → no pot entrar enlloc de l\'Oficina.')];
             $act = treb_actiu($t); $passos[] = [$act, $act ? 'No està de baixa.' : 'Està DE BAIXA des del ' . date('d/m/Y', strtotime((string)$t['g_baja'])) . '.'];
             $mode = treb_mode($t, $term);
-            $passos[] = [$mode !== '', $term ? ('En aquest terminal (' . ($term['em_ofi'] ? 'Oficina' : '') . ((int)$term['em_pan'] > 0 ? ' Obrador' : '') . ((int)$term['em_tpv'] === 1 ? ' Caixa botiga' : '') . '): ' . ($mode !== '' ? 'entraria en mode ' . strtoupper($mode) . '.' : 'NO hi pot entrar.')) : ('Sense terminal: ' . ($mode !== '' ? 'entraria a l\'Oficina.' : 'no entraria.'))];
+            $passos[] = [$mode !== '', $term ? ('En aquest terminal (' . ($term['em_ofi'] ? 'Oficina' : '') . (term_es_obrador($term) ? ' Obrador' : '') . ((int)$term['em_tpv'] === 1 ? ' Caixa botiga' : '') . '): ' . ($mode !== '' ? 'entraria en mode ' . strtoupper($mode) . '.' : 'NO hi pot entrar.')) : ('Sense terminal: ' . ($mode !== '' ? 'entraria a l\'Oficina.' : 'no entraria.'))];
             if ($term) { $aut = !empty($term['em_disp']); $passos[] = [$aut, $aut ? 'El terminal té un aparell autoritzat (només hi entra AQUELL ordinador).' : 'El terminal encara no té cap aparell autoritzat: l\'ordinador hauria de demanar l\'alta.']; }
             $resultat = $claOk && $acc && $act && $mode !== '';
         }

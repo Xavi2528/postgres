@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.75 · 21/11/2026';
+const ERP_VERSION = '0.76 · 21/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -87,10 +87,13 @@ function treb_taula(): void {
 function treb_mode(array $t, ?array $term): string {
     if (!$term) return !empty($t['g_ofi']) ? 'oficina' : '';
     if ((int)($term['em_ofi'] ?? 0) === 1 && !empty($t['g_ofi'])) return 'oficina';
-    if ((int)($term['em_pan'] ?? 0) > 0 && (!empty($t['g_ob']) || !empty($t['g_ofi']))) return 'obrador';
-    if ((int)($term['em_ofi'] ?? 0) !== 1 && (int)($term['em_pan'] ?? 0) === 0 && !empty($t['g_ofi'])) return 'oficina';   // terminal d'abans sense ús marcat
+    if (term_es_obrador($term) && (!empty($t['g_ob']) || !empty($t['g_ofi']))) return 'obrador';
+    if ((int)($term['em_ofi'] ?? 0) !== 1 && !term_es_obrador($term) && (int)($term['em_tpv'] ?? 0) !== 1 && !empty($t['g_ofi'])) return 'oficina';   // terminal d'abans sense ús marcat
     return '';
 }
+/** El terminal pot entrar a l'Obrador: casella Obrador de la fitxa (em_obr, 21/11/2026: qualsevol terminal pot ser obrador),
+ *  o els d'abans que tenien posada la botiga de l'obrador (em_pan). */
+function term_es_obrador(?array $term): bool { return $term && ((int)($term['em_obr'] ?? 0) === 1 || (int)($term['em_pan'] ?? 0) > 0); }
 /** La clau general (la del TPV) ja no val quan hi ha treballadors que poden entrar a l'Oficina amb la seva clau. */
 function clau_general_activa(): bool {
     treb_taula();
@@ -238,7 +241,7 @@ function aparell_tipus(): string {
 /** El terminal d'aquest aparell que pot entrar a l'Oficina (Oficina o obrador), o null. */
 function terminal_aparell_oficina(): ?array {
     terminal_taula(); if (!terminal_te_us()) return null;
-    try { return q1('SELECT * FROM terminal WHERE em_disp = ? AND (COALESCE(em_ofi, 0) = 1 OR COALESCE(em_pan, 0) > 0) ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) { return null; }
+    try { return q1('SELECT * FROM terminal WHERE em_disp = ? AND (COALESCE(em_ofi, 0) = 1 OR COALESCE(em_obr, 0) = 1 OR COALESCE(em_pan, 0) > 0) ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) { return null; }
 }
 /** Apunta a la fitxa del terminal l'aparell, el tipus, la IP i l'hora. */
 function terminal_apuntar(int $ter): void {
@@ -287,7 +290,13 @@ function registre_post(): void {
 function terminal_te_us(bool $acabades = false): bool {
     static $ok = null; if ($ok === true) return true;
     try { $ok = (bool)q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'terminal' AND column_name = 'em_disp'"); } catch (Throwable $e) { $ok = false; }
-    if ($ok) terminals_de_botigues();
+    if ($ok) {
+        // casella Obrador (21/11/2026): si encara no hi és, es crea i hi passen els terminals que ja tenien la botiga de l'obrador
+        try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'terminal' AND column_name = 'em_obr'")) {
+                  ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_obr TINYINT(1) NULL'); ex('UPDATE terminal SET em_obr = 1 WHERE COALESCE(em_pan, 0) > 0'); } }
+        catch (Throwable $e) { error_log('erpweb terminal em_obr: ' . $e->getMessage()); }
+        terminals_de_botigues();
+    }
     return $ok;
 }
 /** Porta a la fitxa els terminals que les botigues tenien al tpvweb (tpw_term de la base de l'empresa, amb el seu aparell de tpw_termx).
@@ -313,7 +322,7 @@ function terminals_de_botigues(): void {
 function terminals(bool $entrada = false): array {
     try {
         terminal_taula(); $o = [];
-        $w = $entrada && terminal_te_us() ? ' WHERE COALESCE(em_ofi, 0) = 1 OR COALESCE(em_pan, 0) > 0 OR (COALESCE(em_tpv, 0) = 0 AND COALESCE(em_pda, 0) = 0)' : '';
+        $w = $entrada && terminal_te_us() ? ' WHERE COALESCE(em_ofi, 0) = 1 OR COALESCE(em_obr, 0) = 1 OR COALESCE(em_pan, 0) > 0 OR (COALESCE(em_tpv, 0) = 0 AND COALESCE(em_pda, 0) = 0)' : '';
         foreach (q('SELECT em_ter, em_des FROM terminal' . $w . ' ORDER BY em_ter') as $r) $o[(int)$r['em_ter']] = (string)$r['em_des'];
         return $o;
     } catch (Throwable $e) { error_log('erpweb terminals: ' . $e->getMessage()); return []; }

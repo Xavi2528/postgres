@@ -11,7 +11,7 @@ $aparell = $controlAparell ? terminal_aparell_oficina() : null;
 if ($controlAparell && !$aparell && ($ct = (int)($_COOKIE['erp_term'] ?? 0)) > 0) {
     // ordinador que ja entrava amb un terminal de l'Oficina (galeta d'abans) i el terminal encara no té aparell: s'hi lliga
     try { $r = q1('SELECT em_ter, em_tpv FROM terminal WHERE em_ter = ? AND em_disp IS NULL AND COALESCE(em_tpv, 0) = 0 AND COALESCE(em_pda, 0) = 0', [$ct]);
-          if ($r) { ex('UPDATE terminal SET em_ofi = 1 WHERE em_ter = ? AND COALESCE(em_pan, 0) = 0', [$ct]); terminal_apuntar($ct); $aparell = terminal_aparell_oficina(); } } catch (Throwable $e) {}
+          if ($r) { ex('UPDATE terminal SET em_ofi = 1 WHERE em_ter = ? AND COALESCE(em_pan, 0) = 0 AND COALESCE(em_obr, 0) = 0', [$ct]); terminal_apuntar($ct); $aparell = terminal_aparell_oficina(); } } catch (Throwable $e) {}
 }
 $terms = $controlAparell ? [] : terminals(true);
 $termTriat = (int)($_POST['term'] ?? ($_COOKIE['erp_term'] ?? 0)); if ($terms && !isset($terms[$termTriat])) $termTriat = (int)array_key_first($terms);
@@ -19,7 +19,7 @@ $termTriat = (int)($_POST['term'] ?? ($_COOKIE['erp_term'] ?? 0)); if ($terms &&
 $posaTerm = function (?string $mode = null) use (&$aparell, $terms, $termTriat) {
     $t = $aparell ? (int)$aparell['em_ter'] : ($terms ? $termTriat : 0); if (!$t) return;
     $_SESSION['term'] = $t; if ($aparell) terminal_apuntar($t);
-    $tr = terminal_actual(); if ($tr && ($mode === 'obrador' || ($mode === null && (int)($tr['em_pan'] ?? 0) > 0))) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {} }
+    $tr = terminal_actual(); if ($tr && ($mode === 'obrador' || ($mode === null && term_es_obrador($tr)))) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {} }
     setcookie('erp_term', (string)$t, ['expires' => time() + 3 * 365 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); };
 /** Aparell sense autoritzar i clau bona: s'envia la sol·licitud (no s'entra). */
 $demanar = function () use ($controlAparell, $aparell, &$okDesb, $m): bool {
@@ -50,7 +50,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr($tm ? (string)$tm['g_des'] : ($us !== '' ? $us : 'Mestra'), 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => []] + ($tm ? ['treb' => (int)$tm['g_cod']] : []);
         $tm2 = $aparell ?: terminal_per_codi($termTriat);
-        $mm = $m === 'obrador' ? ((int)($tm2['em_pan'] ?? 0) > 0 ? 'obrador' : 'oficina') : ($m === 'oficina' ? 'oficina' : null);
+        $mm = $m === 'obrador' ? (term_es_obrador($tm2) ? 'obrador' : 'oficina') : ($m === 'oficina' ? 'oficina' : null);
         $posaTerm($mm); registre('entrar', 'llau mestra' . ($mm ? ' · ' . $mm : '')); header('Location: index.php'); exit;
     } elseif ($tr = treballador_ok((string)($_POST['usuari'] ?? ''), (string)($_POST['clave'] ?? ''))) {
         // Treballador (com FACWIN): el seu nom, el seu semàfor de permisos i el seu correu
@@ -58,10 +58,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         // Ha de poder entrar en AQUEST terminal: Oficina (treballador amb Oficina) o obrador (treballador d'obrador o d'Oficina)
         $tRow = $aparell ?: ($terms ? terminal_per_codi($termTriat) : null);
         $mode = treb_mode($tr, $tRow);
-        if ($m === 'obrador') $mode = ($tRow && (int)($tRow['em_pan'] ?? 0) > 0 && (!empty($tr['g_ob']) || !empty($tr['g_ofi']))) ? 'obrador' : '';
-        if ($m === 'oficina') $mode = (!empty($tr['g_ofi']) && (!$tRow || (int)($tRow['em_ofi'] ?? 0) === 1 || ((int)($tRow['em_pan'] ?? 0) === 0 && (int)($tRow['em_tpv'] ?? 0) === 0))) ? 'oficina' : '';
+        if ($m === 'obrador') $mode = (term_es_obrador($tRow) && (!empty($tr['g_ob']) || !empty($tr['g_ofi']))) ? 'obrador' : '';
+        if ($m === 'oficina') $mode = (!empty($tr['g_ofi']) && (!$tRow || (int)($tRow['em_ofi'] ?? 0) === 1 || (!term_es_obrador($tRow) && (int)($tRow['em_tpv'] ?? 0) === 0))) ? 'oficina' : '';
         if ($demanar()) { registre('sol·licitud', 'aparell sense autoritzar', (string)$tr['g_des']); }
-        elseif ($mode === '') { registre('entrar_no', 'sense permís en aquest terminal', (string)$tr['g_des']); $err = $m === 'obrador' ? 'No es pot entrar a l\'Obrador: el terminal ha de ser d\'obrador (Empresa > Terminal) i el treballador ha de tenir Obrador (Empresa > Treballadors).' : 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
+        elseif ($mode === '') { registre('entrar_no', 'sense permís en aquest terminal', (string)$tr['g_des']); $err = $m === 'obrador' ? 'No es pot entrar a l\'Obrador: el terminal ha de tenir marcat Obrador (Empresa > Terminal) i el treballador també (Empresa > Treballadors).' : 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
         else { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => (string)$tr['g_des'], 'treb' => (int)$tr['g_cod'], 'emp' => (string)cfg('empresa'),
                      'nega' => pagines_negades((string)($tr['g_ac'] ?? ''))];

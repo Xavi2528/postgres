@@ -307,6 +307,12 @@ form[data-buida] input:disabled, form[data-buida] select:disabled, form[data-bui
 .subc{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:12px;flex:1;min-height:0}
 .subc .col{display:flex;flex-direction:column;gap:6px;min-height:0}
 .finestra .rej.subllista{flex:1;max-height:none;min-height:200px}
+/* Empresa > Terminal: llista estreta a l'esquerra i la fitxa a la dreta amb barra de desplaçament (que es vegi tota) */
+.subc.termc{grid-template-columns:minmax(0,260px) minmax(0,1fr)}
+.subc.termc #fitxa{overflow:auto;min-height:0;padding-right:6px}
+.subc.termc .fila{flex-wrap:wrap}
+.subc.termc small.us{color:var(--mut);font-size:11px}
+.subc.termc .rej tr.on small.us{color:#dde6f5}
 .subfitxa{display:flex;flex-direction:column;gap:4px}
 /* Generar Albarans */
 .gen2{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:10px 20px}

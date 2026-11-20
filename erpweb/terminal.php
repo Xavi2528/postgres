@@ -9,7 +9,7 @@ terminal_taula();
 const CAMPS_TERM = ['em_des' => ['t', 20], 'em_usu' => ['t', 40], 'em_emp' => ['t', 4], 'em_any' => ['t', 5], 'em_pre' => ['b'], 'em_pan' => ['n'], 'em_prov' => ['n'], 'em_ser' => ['t', 1], 'em_ser1' => ['t', 1],
                     'em_bal' => ['n'], 'em_port' => ['n'], 'em_pant' => ['n'], 'em_pantf' => ['n'], 'em_alm' => ['n'], 'em_fab' => ['n'],
                     // fitxa única de l'empresa (20/11/2026): ús del terminal, caixa de botiga i aparell
-                    'em_ofi' => ['b'], 'em_tpv' => ['b'], 'em_pda' => ['b'], 'em_tie' => ['n'], 'em_tnum' => ['n'], 'em_cal' => ['n'], 'em_tser' => ['b'], 'em_rcie' => ['b'], 'em_pc' => ['t', 40]];
+                    'em_ofi' => ['b'], 'em_tpv' => ['b'], 'em_pda' => ['b'], 'em_obr' => ['b'], 'em_tie' => ['n'], 'em_tnum' => ['n'], 'em_cal' => ['n'], 'em_tser' => ['b'], 'em_rcie' => ['b'], 'em_pc' => ['t', 40]];
 /** Comprova la part de caixa de botiga i deixa un sol terminal mare per botiga. */
 function term_validar_tpv(int $c): void {
     if (empty($_POST['em_tpv'])) return;
@@ -43,7 +43,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             db()->beginTransaction();
             if ($desti === 'nou') {
                 if (!$ofi && !$tpv && !$pda && !$obr) throw new RuntimeException('Marca on pot entrar aquest aparell.');
-                if (($tpv || $obr) && ($tie < 1 || !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie]))) throw new RuntimeException($obr && !$tpv ? 'Obrador: tria la botiga de l\'obrador.' : 'Caixa de botiga: tria la botiga.');
+                if ($tpv && ($tie < 1 || !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie]))) throw new RuntimeException('Caixa de botiga: tria la botiga.');
                 $c = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
                 $nom = mb_substr(trim((string)($_POST['nom'] ?? '')) ?: ((string)$s['nom'] ?: 'Terminal ' . $c), 0, 20);
                 $tn = null; $cal = null; $tser = 0; $rcie = 0;
@@ -52,8 +52,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $m = q1('SELECT em_cal FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tser = 1', [$tie]);
                     if ($m) { $cal = max(1, (int)$m['em_cal']); $rcie = 1; } else { $cal = 1; $tser = 1; }   // la primera caixa de la botiga és la mare
                 }
-                ex('INSERT INTO terminal (em_ter, em_des, em_emp, em_any, em_ofi, em_tpv, em_pda, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc, em_pan) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$c, $nom, empresa_actual(), (string)any_actual(), $ofi, $tpv, $pda, $tpv ? $tie : null, $tn, $cal, $tser, $rcie, $s['pc'] ?: null, $obr ? $tie : null]);
+                ex('INSERT INTO terminal (em_ter, em_des, em_emp, em_any, em_ofi, em_tpv, em_pda, em_obr, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc, em_pan) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$c, $nom, empresa_actual(), (string)any_actual(), $ofi, $tpv, $pda, $obr, $tpv ? $tie : null, $tn, $cal, $tser, $rcie, $s['pc'] ?: null, $obr && $tie > 0 ? $tie : null]);
             } else {
                 $c = (int)$desti; if (!q1('SELECT 1 x FROM terminal WHERE em_ter = ?', [$c])) throw new RuntimeException('Aquest terminal no existeix.');
                 if ($s['pc']) ex('UPDATE terminal SET em_pc = ? WHERE em_ter = ?', [$s['pc'], $c]);
@@ -92,8 +92,8 @@ if (!$f && !$nou && $llista) { $c = (int)array_key_first($llista); $f = q1('SELE
 $f = $f ?? ['em_ter' => $c ?: 1, 'em_emp' => empresa_actual(), 'em_any' => (string)any_actual(), 'em_ser' => 'A', 'em_ser1' => 'A', 'em_bal' => 0, 'em_ofi' => 1, 'em_cal' => 1, 'em_rcie' => 1];
 // si s'ha tornat amb error, que no es perdi el que s'havia escrit
 if ($err && ($_POST['accio'] ?? '') !== 'esborrar') foreach (CAMPS_TERM as $k => $d) $f[$k] = $_POST[$k] ?? (in_array($d[0], ['b'], true) ? 0 : ($f[$k] ?? null));
-$usos = []; try { foreach (q('SELECT em_ter, em_ofi, em_tpv, em_pda, em_pan, em_tie, em_tnum FROM terminal') as $x) {
-    $u = []; if ((int)$x['em_tpv'] === 1) $u[] = 'Botiga ' . (int)$x['em_tie'] . ' · T' . (int)$x['em_tnum']; if ((int)$x['em_pan'] > 0) $u[] = 'Obrador';
+$usos = []; try { foreach (q('SELECT * FROM terminal') as $x) {
+    $u = []; if ((int)$x['em_tpv'] === 1) $u[] = 'Botiga ' . (int)$x['em_tie'] . ' · T' . (int)$x['em_tnum']; if (term_es_obrador($x)) $u[] = 'Obrador';
     if ((int)$x['em_ofi'] === 1 || (!$u && (int)$x['em_pda'] !== 1)) $u[] = 'Oficina'; if ((int)$x['em_pda'] === 1) $u[] = 'PDA';
     $usos[(int)$x['em_ter']] = implode(', ', $u); } } catch (Throwable $e) {}
 $botigues = f_opciones('t49ten', 'em_cod', 'em_nom');
@@ -123,11 +123,11 @@ finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1
  <p class="mut"><?= h(t('Terminal nou: es dona d\'alta amb el que marquis. Terminal existent: l\'aparell passa a ser aquell terminal (l\'aparell que tenia ja no hi podrà entrar).')) ?></p>
 </fieldset>
 <?php endif; ?>
-<div class="subc">
+<div class="subc termc">
  <div class="col">
-  <div class="rej subllista"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Ús')) ?></th></tr></thead><tbody>
-  <?php foreach ($llista as $k => $v) echo '<tr class="clic' . ($k === (int)$f['em_ter'] && !$nou ? ' on' : '') . '" data-url="terminal.php?c=' . $k . '"><td class="n">' . $k . '</td><td>' . h($v) . ($k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '') . '</td><td class="mut">' . h(t($usos[$k] ?? '')) . '</td></tr>';
-  if (!$llista) echo '<tr><td colspan="3" class="mut">' . h(t('Encara no hi ha cap terminal.')) . '</td></tr>'; ?>
+  <div class="rej subllista"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th></tr></thead><tbody>
+  <?php foreach ($llista as $k => $v) echo '<tr class="clic' . ($k === (int)$f['em_ter'] && !$nou ? ' on' : '') . '" data-url="terminal.php?c=' . $k . '"><td class="n">' . $k . '</td><td>' . h($v) . ($k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '') . '<br><small class="us">' . h(t($usos[$k] ?? '')) . '</small></td></tr>';
+  if (!$llista) echo '<tr><td colspan="2" class="mut">' . h(t('Encara no hi ha cap terminal.')) . '</td></tr>'; ?>
   </tbody></table></div>
   <p class="mut"><?= h(t('✔ = el terminal amb què has entrat. Cada ordinador tria el seu terminal a l\'entrada.')) ?></p>
  </div>
@@ -138,8 +138,7 @@ finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1
   <?= f_txt('em_usu', 'Usuari', $f, 40, 40) ?>
   <div class="fila"><?= f_sel('em_emp', 'Empresa', $f, $emps) ?><?= f_txt('em_any', 'Any', $f, 5, 6) ?></div>
   <fieldset class="caixeta"><legend><b><u><?= h(t('Ús del terminal')) ?></u></b></legend>
-    <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga (TPV)', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?>
-     <span class="mut"><?= h(t('Obrador: posa la botiga de l\'obrador més avall.')) ?></span></div>
+    <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga (TPV)', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?></div>
     <div class="fila"><?= f_sel('em_tie', 'Botiga', $f, $botigues, true) ?><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>
      <?= f_chk('em_tser', 'Terminal mare (servidor)', $f) ?><?= f_chk('em_rcie', 'Sense tancament de caixa (1 Z)', $f) ?></div>
     <p class="mut"><?= h(t('Caixa de botiga: el «Terminal a la botiga» és el número que queda a cada línia de tiquet. Els terminals amb el mateix calaix comparteixen la Z. Cada botiga té un sol terminal mare.')) ?></p>
@@ -152,7 +151,7 @@ finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1
   </fieldset>
   <fieldset class="caixeta"><legend><b><u><?= h(t('Obrador')) ?></u></b></legend>
     <?= f_chk('em_pre', 'Presencia Treballadors', $f) ?>
-    <div class="fila"><?= f_num('em_pan', 'Botiga', $f, 6) ?><?= f_num('em_prov', 'Prov.', $f, 6) ?><?= f_sel('em_ser', 'Serie Fabricació', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?><?= f_sel('em_ser1', 'Serie Comanda/Compra', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?></div>
+    <div class="fila"><?= f_sel('em_pan', 'Botiga de l\'obrador (opcional)', $f, $botigues, true) ?><?= f_num('em_prov', 'Prov.', $f, 6) ?><?= f_sel('em_ser', 'Serie Fabricació', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?><?= f_sel('em_ser1', 'Serie Comanda/Compra', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?></div>
     <div class="fila"><?= f_sel('em_bal', 'Balança', $f, $balances) ?><?= f_num('em_port', 'Port', $f, 4) ?></div>
     <div class="fila"><?= f_sel('em_pant', 'Pantalla Compra', $f, f_opciones('t15pant')) ?><?= f_sel('em_alm', 'Magatzem', $f, f_opciones('almacen')) ?></div>
     <div class="fila"><?= f_sel('em_pantf', 'Pantalla Fab.', $f, f_opciones('t15pant')) ?><?= f_sel('em_fab', 'C.Fab.', $f, f_opciones('gfab')) ?></div>
