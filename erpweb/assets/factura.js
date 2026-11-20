@@ -79,8 +79,15 @@
   function esborra() { var tr = actual; if (!tr || !tbody.contains(tr) || buida(tr) || tr.classList.contains('dalb')) return;   // les dels albarans no
     pregunta(form.dataset.msgTreu.replace('%s', (q(tr, 'art').value + ' ' + q(tr, 'des').value).trim())).then(function (si) { if (!si) return;
       if (tr === tbody.lastElementChild) tr.querySelectorAll('input').forEach(function (x) { x.value = ''; }); else tr.remove(); actual = null; enfoca(tbody.lastElementChild); }); }
-  function insereix() { var tr = actual && tbody.contains(actual) ? actual : null; var h = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
-    if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h); enfoca(tr ? tr.previousElementSibling : tbody.lastElementChild); }
+  // Inserir (+ / Ins): línia nova a sobre de la línia on s'és i s'obre la cerca d'articles; si no se'n tria cap, la línia es treu (no queda en blanc)
+  function insereix() { var tr = actual && tbody.contains(actual) && !actual.classList.contains('dalb') ? actual : null; var h = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
+    if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h);
+    var nova = tr ? tr.previousElementSibling : tbody.lastElementChild; enfoca(nova); actual = nova;
+    var a = q(nova, 'art'); if (!a || !window.erpCercaCamp) return;
+    window.erpCercaCamp(a, { tipus: 'artcompra', titol: form.dataset.msgArts });
+    var d = document.getElementById('dcamp');
+    if (d) d.addEventListener('close', function () { setTimeout(function () { if (nova.isConnected && buida(nova) && nova !== tbody.lastElementChild) { nova.remove(); actual = null; enfoca(tbody.lastElementChild); } }, 120); }, { once: true });
+  }
 
   // Lupes: F3 articles del client (el que ha comprat), F2 tots els articles
   function filaDesti() { var tr = actual && tbody.contains(actual) && !q(actual, 'art').value.trim() ? actual : null;

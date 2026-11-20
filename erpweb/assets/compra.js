@@ -64,8 +64,17 @@
   function esborra() { var tr = actual; if (!tr || !tbody.contains(tr) || buida(tr)) return;
     pregunta(form.dataset.msgTreu.replace('%s', (q(tr, 'art').value + ' ' + q(tr, 'des').value).trim())).then(function (si) { if (!si) return;
       if (tr === tbody.lastElementChild) tr.querySelectorAll('input').forEach(function (x) { x.value = ''; }); else tr.remove(); actual = null; enfoca(tbody.lastElementChild); }); }
+  // Inserir (+ / Ins): línia nova a sobre de la línia on s'és i s'obre la cerca d'articles (els del proveïdor si n'hi ha);
+  // si no se'n tria cap, la línia es treu (no queda en blanc)
   function insereix() { var tr = actual && tbody.contains(actual) ? actual : null; var h = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
-    if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h); enfoca(tr ? tr.previousElementSibling : tbody.lastElementChild); }
+    if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h);
+    var nova = tr ? tr.previousElementSibling : tbody.lastElementChild; enfoca(nova); actual = nova;
+    var a = q(nova, 'art'); if (!a || !window.erpCercaCamp) return;
+    if (prov && prov.value.trim()) window.erpCercaCamp(a, { tipus: 'artprov', titol: form.dataset.msgArtp, extra: '&prov=' + encodeURIComponent(prov.value.trim()) });
+    else window.erpCercaCamp(a, { tipus: 'artcompra', titol: form.dataset.msgArts });
+    var d = document.getElementById('dcamp');
+    if (d) d.addEventListener('close', function () { setTimeout(function () { if (nova.isConnected && buida(nova) && nova !== tbody.lastElementChild) { nova.remove(); actual = null; enfoca(tbody.lastElementChild); } }, 120); }, { once: true });
+  }
   // ---- Sortir (icona Sortir, X o Esc): sempre pregunta Desar o Sortir. Sortir no desa res: el document queda com estava.
   //      Esc → després de desar o sortir, document nou (com FACWIN); icona → a la pantalla principal. Esc a la pregunta = continuar aquí.
   document.addEventListener('DOMContentLoaded', function () {   // erp.js es carrega després d'aquest fitxer
