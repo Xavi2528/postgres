@@ -44,7 +44,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         }
         $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
         if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
-        if (fac_comptabilitzada($cab)) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot modificar.');
+        if (fac_comptabilitzada($cab) || q1('SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1', [$any, '%/' . $k])) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot modificar.');
         $teAlb = (bool)q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_fact = ? LIMIT 1', [$any, $k]);
         $set = ['alb_fec' => $fec, 'alb_dto' => $N($_POST['alb_dto'] ?? 0), 'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null];
         if (!$teAlb && (int)($_POST['alb_cli'] ?? 0)) {                       // sense albarans, el client es pot canviar
@@ -73,7 +73,20 @@ if ($cab && !$linMa) $linMa = fac_linies_albarans($any, $k);
 $cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_ref' => ''];
 $cli = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
 $apunt = !$nou ? q1("SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1", [$any, '%/' . $k]) : null;
-$bloc = !$nou && fac_comptabilitzada($cab);
+// Correcció (21/11/2026): abans la web sumava albarans + FACLIN i alguna factura va quedar desada amb el total DOBLE.
+// Si el total desat és exactament el doble de les seves línies, es torna a calcular (amb les línies de FACLIN, com FACWIN).
+if (!$nou) {
+    $sFl = (float)(q1('SELECT COALESCE(SUM(lin_imp), 0) s FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k])['s'] ?? 0);
+    $sAl = (float)(q1('SELECT COALESCE(SUM(l.lin_imp), 0) s FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave WHERE c.`any` = ? AND c.alb_fact = ?', [$any, $k])['s'] ?? 0);
+    $bru = 0.0; for ($j = 1; $j <= 3; $j++) $bru += (float)($cab["alb_bru$j"] ?? 0);
+    if ($sFl > 0 && $sAl > 0 && abs($sFl - $sAl) < 0.02 && abs($bru - ($sFl + $sAl)) < 0.05) {
+        try { db()->beginTransaction(); fac_recalcular($any, $k); db()->commit(); registre('factura_corregida', $k . ': total doble ' . $cab['alb_pts'] . ' recalculat');
+              $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) ?? $cab; $msg = t('Total corregit (sortia doble)') . ': ' . number_format((float)$cab['alb_pts'], 2, ',', '.'); }
+        catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb factura correccio: ' . $e->getMessage()); }
+    }
+}
+// Comptabilitzada (marcada, o ja té l'apunt de comptabilitat): només consulta, i als albarans no s'hi pot anar
+$bloc = !$nou && (fac_comptabilitzada($cab) || $apunt);
 $albs = !$nou ? q('SELECT alb_clave, alb_serie, alb_num, alb_fec, alb_pts FROM albcab WHERE `any` = ? AND alb_fact = ? ORDER BY alb_fec, alb_num', [$any, $k]) : [];
 $ant = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 $seg = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
@@ -152,7 +165,8 @@ if (!$bloc) echo $fila(count($linMa), []);
   $caixa = fn($t, $v) => '<div class="tcaixa"><b>' . h(t($t)) . '</b><div>' . ($v ? implode('<br>', $v) : '0.00') . '</div></div>';
   echo '<div class="totals albtot">' . $caixa('Total Brut', $col['brut']) . $caixa('Base Imp.', $col['base']) . '<div class="tcaixa"><b>' . h(t('Descompte')) . '</b><div>' . h(t('Dte')) . ' ' . h((string)(float)$cab['alb_dto']) . '<br>' . $m($cab['alb_des']) . '</div></div>'
      . $caixa('I.V.A.', $col['iva']) . $caixa('R. Equiv.', $col['req']) . '<div class="tcaixa gran"><b>' . h(t('Total')) . '</b><div>' . $m($cab['alb_pts']) . '</div></div></div>';
-  if ($albs) echo '<p class="mut">' . h(t('Albarans')) . ': ' . implode(', ', array_map(fn($a) => '<a href="albara.php?k=' . h(rawurlencode($a['alb_clave'])) . '">' . h($a['alb_serie'] . '-' . $a['alb_num']) . '</a>', $albs)) . '</p>';
+  if ($albs) echo '<p class="mut">' . h(t('Albarans')) . ': ' . implode(', ', array_map(fn($a) => $bloc ? h($a['alb_serie'] . '-' . $a['alb_num'])   // comptabilitzada: sense enllaç
+      : '<a href="albara.php?k=' . h(rawurlencode($a['alb_clave'])) . '">' . h($a['alb_serie'] . '-' . $a['alb_num']) . '</a>', $albs)) . '</p>';
 endif; ?>
 </form>
 <script src="assets/factura.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
