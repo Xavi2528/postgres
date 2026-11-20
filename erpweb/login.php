@@ -2,6 +2,8 @@
 // Entrada a l'Oficina. De moment, amb la mateixa clau que el TPV (més endavant, amb els usuaris de la central).
 require __DIR__ . '/inc/app.php';
 $err = '';
+// Entrada triada a la portada (20/11/2026): Oficina o Obrador (sense res = segons el terminal i el treballador)
+$m = in_array($_REQUEST['m'] ?? '', ['oficina', 'obrador'], true) ? (string)$_REQUEST['m'] : '';
 // Terminal = AQUEST aparell (20/11/2026): només entra un aparell autoritzat a la fitxa de terminals (Oficina o obrador).
 // Si no ho està, amb una clau bona s'envia la sol·licitud d'alta i a l'Oficina surt l'avís; amb la llau mestra s'autoritza a l'instant.
 $controlAparell = terminal_te_us();                                     // sense les columnes noves (no s'han pogut crear) es fa com abans
@@ -20,10 +22,10 @@ $posaTerm = function (?string $mode = null) use (&$aparell, $terms, $termTriat) 
     $tr = terminal_actual(); if ($tr && ($mode === 'obrador' || ($mode === null && (int)($tr['em_pan'] ?? 0) > 0))) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {} }
     setcookie('erp_term', (string)$t, ['expires' => time() + 3 * 365 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); };
 /** Aparell sense autoritzar i clau bona: s'envia la sol·licitud (no s'entra). */
-$demanar = function () use ($controlAparell, $aparell, &$okDesb): bool {
+$demanar = function () use ($controlAparell, $aparell, &$okDesb, $m): bool {
     if (!$controlAparell || $aparell) return false;
     $pc = trim((string)($_POST['pc'] ?? '')); $us = trim((string)($_POST['usuari'] ?? ''));
-    terminal_demanar('OFI', null, null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, $us);
+    terminal_demanar($m === 'obrador' ? 'OBR' : 'OFI', null, null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, $us);
     $okDesb = 'Aquest ordinador encara no està autoritzat per entrar a l\'Oficina. S\'ha enviat la sol·licitud: quan l\'autoritzin (Empresa > Terminal) podràs entrar.';
     return true;
 };
@@ -47,15 +49,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         }
         session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr($tm ? (string)$tm['g_des'] : ($us !== '' ? $us : 'Mestra'), 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => []] + ($tm ? ['treb' => (int)$tm['g_cod']] : []);
-        $posaTerm(); registre('entrar', 'llau mestra'); header('Location: index.php'); exit;
+        $tm2 = $aparell ?: terminal_per_codi($termTriat);
+        $mm = $m === 'obrador' ? ((int)($tm2['em_pan'] ?? 0) > 0 ? 'obrador' : 'oficina') : ($m === 'oficina' ? 'oficina' : null);
+        $posaTerm($mm); registre('entrar', 'llau mestra' . ($mm ? ' · ' . $mm : '')); header('Location: index.php'); exit;
     } elseif ($tr = treballador_ok((string)($_POST['usuari'] ?? ''), (string)($_POST['clave'] ?? ''))) {
         // Treballador (com FACWIN): el seu nom, el seu semàfor de permisos i el seu correu
         freno_ok();
         // Ha de poder entrar en AQUEST terminal: Oficina (treballador amb Oficina) o obrador (treballador d'obrador o d'Oficina)
         $tRow = $aparell ?: ($terms ? terminal_per_codi($termTriat) : null);
         $mode = treb_mode($tr, $tRow);
+        if ($m === 'obrador') $mode = ($tRow && (int)($tRow['em_pan'] ?? 0) > 0 && (!empty($tr['g_ob']) || !empty($tr['g_ofi']))) ? 'obrador' : '';
+        if ($m === 'oficina') $mode = (!empty($tr['g_ofi']) && (!$tRow || (int)($tRow['em_ofi'] ?? 0) === 1 || ((int)($tRow['em_pan'] ?? 0) === 0 && (int)($tRow['em_tpv'] ?? 0) === 0))) ? 'oficina' : '';
         if ($demanar()) { registre('sol·licitud', 'aparell sense autoritzar', (string)$tr['g_des']); }
-        elseif ($mode === '') { registre('entrar_no', 'sense permís en aquest terminal', (string)$tr['g_des']); $err = 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
+        elseif ($mode === '') { registre('entrar_no', 'sense permís en aquest terminal', (string)$tr['g_des']); $err = $m === 'obrador' ? 'No es pot entrar a l\'Obrador: el terminal ha de ser d\'obrador (Empresa > Terminal) i el treballador ha de tenir Obrador (Empresa > Treballadors).' : 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
         else { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => (string)$tr['g_des'], 'treb' => (int)$tr['g_cod'], 'emp' => (string)cfg('empresa'),
                      'nega' => pagines_negades((string)($tr['g_ac'] ?? ''))];
@@ -67,13 +73,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         freno_ok();
         if (!$demanar()) { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => []];
-        $posaTerm(); registre('entrar', 'clau general'); header('Location: index.php'); exit; }
+        $posaTerm($m === 'oficina' ? 'oficina' : null); registre('entrar', 'clau general'); header('Location: index.php'); exit; }
     } else { freno_fallo(); registre('entrar_error', 'usuari o clau incorrectes', mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 40)); usleep(600000); $err = 'Usuari o clau incorrectes.'; }
 }
 ?><!doctype html><html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oficina - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?></head>
 <body class="entrar"><form method="post" class="caixa" autocomplete="off">
-<h1>Oficina</h1>
+<h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?></h1><input type="hidden" name="m" value="<?= h($m) ?>">
 <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <label>Usuari<input name="usuari" value="<?= h($_POST['usuari'] ?? '') ?>" maxlength="25" autofocus placeholder="codi o nom del treballador" autocomplete="username"></label>
