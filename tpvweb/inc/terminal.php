@@ -30,7 +30,7 @@ function term_lista(bool $refrescar = false): array {
     static $l = null; if ($l !== null && !$refrescar) return $l;
     if (($T = term_oficina()) !== '') {
         try { return $l = q("SELECT em_tnum ter_cod, em_des ter_nom, em_tser ter_ser, em_cal ter_cal, em_rcie ter_rcie, em_ter, em_pc ter_pc, em_tipo ter_tipo, em_ip ter_ip, em_ult ter_ult, em_disp ter_disp
-                             FROM $T WHERE em_tpv = 1 AND (em_tie = ? OR em_tie = 0) ORDER BY em_tnum", [(int)($_SESSION['tienda_cod'] ?? 0)]);   // 0 = totes les botigues }
+                             FROM $T WHERE em_tpv = 1 AND (em_tie = ? OR em_tie = 0) ORDER BY em_tnum", [(int)($_SESSION['tienda_cod'] ?? 0)]); }   // em_tie 0 = totes les botigues
         catch (Throwable $e) { error_log('tpvweb term_lista oficina: ' . $e->getMessage()); return $l = []; }
     }
     term_tablas(); try { return $l = q('SELECT * FROM tpw_term ORDER BY ter_cod'); } catch (Throwable $e) { return $l = []; }
