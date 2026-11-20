@@ -158,11 +158,21 @@ function terminal_taula(): void {
     //   em_ofi = Oficina · em_tpv = caixa d'una botiga (em_tie botiga, em_tnum número dins la botiga = tpv_term dels tiquets,
     //   em_cal calaix, em_tser terminal mare, em_rcie sense tancament de caixa / 1 Z) · em_pda = PDA · obrador = em_pan (botiga de l'obrador).
     //   Aparell: em_pc nom de l'ordinador (a mà), em_tipo / em_ip / em_ult (els apunta el tpvweb), em_disp (galeta de l'aparell).
-    ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_ofi TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_tpv TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_tie INT NULL,
-        ADD COLUMN IF NOT EXISTS em_tnum INT NULL, ADD COLUMN IF NOT EXISTS em_cal INT NULL, ADD COLUMN IF NOT EXISTS em_tser TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_rcie TINYINT(1) NULL,
-        ADD COLUMN IF NOT EXISTS em_pc VARCHAR(40) NULL, ADD COLUMN IF NOT EXISTS em_tipo VARCHAR(60) NULL, ADD COLUMN IF NOT EXISTS em_ip VARCHAR(45) NULL,
-        ADD COLUMN IF NOT EXISTS em_ult DATETIME NULL, ADD COLUMN IF NOT EXISTS em_disp VARCHAR(32) NULL');
-    terminals_de_botigues();
+    if (terminal_te_us()) return;
+    try {
+        ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_ofi TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_tpv TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_tie INT NULL,
+            ADD COLUMN IF NOT EXISTS em_tnum INT NULL, ADD COLUMN IF NOT EXISTS em_cal INT NULL, ADD COLUMN IF NOT EXISTS em_tser TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_rcie TINYINT(1) NULL,
+            ADD COLUMN IF NOT EXISTS em_pc VARCHAR(40) NULL, ADD COLUMN IF NOT EXISTS em_tipo VARCHAR(60) NULL, ADD COLUMN IF NOT EXISTS em_ip VARCHAR(45) NULL,
+            ADD COLUMN IF NOT EXISTS em_ult DATETIME NULL, ADD COLUMN IF NOT EXISTS em_disp VARCHAR(32) NULL');
+    } catch (Throwable $e) { error_log('erpweb terminal ALTER: ' . $e->getMessage()); return; }
+    terminal_te_us(true);
+}
+/** La taula terminal ja té les columnes de la fitxa única (la primera vegada que les té, s'hi porten els terminals de les botigues). */
+function terminal_te_us(bool $acabades = false): bool {
+    static $ok = null; if ($ok === true) return true;
+    try { $ok = (bool)q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'terminal' AND column_name = 'em_disp'"); } catch (Throwable $e) { $ok = false; }
+    if ($ok) terminals_de_botigues();
+    return $ok;
 }
 /** Porta a la fitxa els terminals que les botigues tenien al tpvweb (tpw_term de la base de l'empresa, amb el seu aparell de tpw_termx).
  *  Només les botigues que encara no en tenen cap a la fitxa. */
@@ -187,7 +197,7 @@ function terminals_de_botigues(): void {
 function terminals(bool $entrada = false): array {
     try {
         terminal_taula(); $o = [];
-        $w = $entrada ? ' WHERE COALESCE(em_ofi, 0) = 1 OR COALESCE(em_pan, 0) > 0 OR (COALESCE(em_tpv, 0) = 0 AND COALESCE(em_pda, 0) = 0)' : '';
+        $w = $entrada && terminal_te_us() ? ' WHERE COALESCE(em_ofi, 0) = 1 OR COALESCE(em_pan, 0) > 0 OR (COALESCE(em_tpv, 0) = 0 AND COALESCE(em_pda, 0) = 0)' : '';
         foreach (q('SELECT em_ter, em_des FROM terminal' . $w . ' ORDER BY em_ter') as $r) $o[(int)$r['em_ter']] = (string)$r['em_des'];
         return $o;
     } catch (Throwable $e) { error_log('erpweb terminals: ' . $e->getMessage()); return []; }
