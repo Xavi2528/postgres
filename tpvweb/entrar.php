@@ -66,7 +66,10 @@ if ($emp && count($tiendas) > 1 && nombre_base_ok((string)($emp['base_datos'] ??
         $s = pdo_mysql('')->prepare('SELECT em_tie FROM `' . $emp['base_datos'] . '`.terminal WHERE em_disp = ? AND em_tpv = 1 ORDER BY em_ter LIMIT 1');
         $s->execute([(string)($_COOKIE['tpv_disp'] ?? '-')]); $r = $s->fetch();
         if ($r && (int)$r['em_tie'] > 0) foreach ($tiendas as $t) if ((int)$t['codigo'] === (int)$r['em_tie']) $tFixa = $t;
-    } catch (Throwable $e) {}
+        $totes = $r && (int)$r['em_tie'] === 0;
+    } catch (Throwable $e) { $totes = false; }
+    // si no, la botiga que aquest aparell va triar l'última vegada (també directa); «Canviar botiga» = ?botiga=1. Els de totes les botigues la trien sempre.
+    if (!$tFixa && empty($totes) && !isset($_GET['botiga']) && $tSel) foreach ($tiendas as $t) if ((int)$t['id'] === $tSel) $tFixa = $t;
 }
 $reintento = $err !== '' && trim((string)($_POST['codigo'] ?? '')) !== '';   // clave equivocada: el cuadro de la clave sale vacío y con el cursor
 $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$/', $ult)) $ult = '';
@@ -93,7 +96,7 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0">Versión <?= h(VERSION) ?></p></form>
 <div class="tq ent-tq" data-teclado></div><script src="assets/teclado.js?v=<?= h(rawurlencode(VERSION)) ?>"></script>
 <?php else: ?>
-<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"><h1><?= h($emp['nombre']) ?></h1>
+<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>
 <?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
@@ -103,14 +106,14 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <?php if (count($tiendas) === 1): ?>
 <input type="hidden" name="tienda" value="<?= (int)$tiendas[0]['id'] ?>">
 <?php elseif ($tFixa): ?>
-<input type="hidden" name="tienda" value="<?= (int)$tFixa['id'] ?>"><p style="margin:4px 0;font-size:18px">Tienda: <b><?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?></b> <span class="mut" style="font-size:13px">(la de este terminal)</span></p>
+<input type="hidden" name="tienda" value="<?= (int)$tFixa['id'] ?>">
 <?php elseif ($tiendas): ?>
 <label>Tienda<select name="tienda" required><?php foreach ($tiendas as $t) echo '<option value="' . (int)$t['id'] . '"' . ((int)$t['id'] === $tSel ? ' selected' : '') . '>' . h($t['nombre']) . ' (' . (int)$t['codigo'] . ')</option>'; ?></select></label>
 <?php endif; ?>
 <label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" required<?= $reintento ? ' autofocus' : '' ?>></label>
 <button>Entrar</button>
 </div>
-<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><a href="entrar.php?otra=1">Otra empresa o tienda</a> · Versión <?= h(VERSION) ?></p></form>
+<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if (!empty($tFixa) && count($tiendas) > 1): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;botiga=1">Cambiar tienda</a> · <?php endif; ?><a href="entrar.php?otra=1">Otra empresa</a> · Versión <?= h(VERSION) ?></p></form>
 <?php if (freno_bloqueado('login')): ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="margin-top:12px"><h2 style="margin:0 0 6px">🔒 Entrada bloqueada</h2>
 <p>Ha habido demasiados intentos fallidos. Se desbloquea sola 15 minutos después del último fallo, o ahora con la llave maestra:</p>
