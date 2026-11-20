@@ -71,8 +71,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         $c = (int)($_POST['em_ter'] ?? 0); if ($c < 1) throw new RuntimeException('Codi no vàlid.');
         if (($_POST['accio'] ?? '') === 'esborrar') {
-            if ($c === (int)($_SESSION['term'] ?? 0)) throw new RuntimeException('No pots esborrar el terminal amb què has entrat.');
-            ex('DELETE FROM terminal WHERE em_ter = ?', [$c]); header('Location: terminal.php?esborrat=' . $c); exit;
+            ex('DELETE FROM terminal WHERE em_ter = ?', [$c]);
+            // El terminal amb què s'ha entrat (21/11/2026: es pot esborrar): se surt de l'Oficina; per tornar-hi, llau mestra o sol·licitud
+            if ($c === (int)($_SESSION['term'] ?? 0)) { registre('terminal_esborrat', 'el propi terminal ' . $c . ': surt'); header('Location: salir.php'); exit; }
+            header('Location: terminal.php?esborrat=' . $c); exit;
         }
         if (trim((string)($_POST['em_des'] ?? '')) === '') throw new RuntimeException('Posa el nom.');
         term_validar_tpv($c);
@@ -138,7 +140,9 @@ finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1
   </tbody></table></div>
   <p class="mut"><?= h(t('✔ = el terminal amb què has entrat. Cada ordinador tria el seu terminal a l\'entrada.')) ?></p>
  </div>
- <form method="post" id="fitxa" class="fitxa" action="terminal.php?c=<?= (int)$f['em_ter'] ?>" data-msg="<?= h(t('Esborrar el terminal') . ' ' . (int)$f['em_ter'] . '?') ?>">
+ <form method="post" id="fitxa" class="fitxa" action="terminal.php?c=<?= (int)$f['em_ter'] ?>" data-msg="<?= h((int)$f['em_ter'] === (int)($_SESSION['term'] ?? 0)
+      ? t('És el terminal amb què has entrat: si l\'esborres, sortiràs de l\'Oficina i per tornar a entrar des d\'aquest ordinador caldrà la llau mestra o demanar l\'alta. Esborrar el terminal') . ' ' . (int)$f['em_ter'] . '?'
+      : t('Esborrar el terminal') . ' ' . (int)$f['em_ter'] . '?') ?>">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="accio" value="desar">
   <label class="c"><span><?= h(t('Codi')) ?></span><input name="em_ter" value="<?= (int)$f['em_ter'] ?>" class="n" style="width:6ch"<?= $nou ? ' autofocus' : ' readonly' ?>></label>
   <?= f_txt('em_des', 'Nom', $f, 20, 30, $nou ? '' : ' autofocus') ?>
