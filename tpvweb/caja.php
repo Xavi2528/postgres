@@ -2,15 +2,14 @@
 require __DIR__ . '/inc/app.php'; require_login();
 head('Caja', 'caja.php', true);
 ?>
-<?php if (botiga_proves()): // fitxa Botigues de l'Oficina: Funcionament = PROVES ?>
-<div class="franja-proves" role="status">PROVES – aquests tiquets no són reals (la botiga ven amb FACWIN)</div>
-<style>.franja-proves{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:900;background:#d9a400;color:#000;font-weight:700;font-size:13px;padding:2px 14px;border-radius:0 0 8px 8px;box-shadow:0 2px 6px rgba(0,0,0,.3);pointer-events:none;opacity:.92;white-space:nowrap}</style>
-<?php endif; ?>
+<?php // Funcionament de la botiga (fitxa Botigues de l'Oficina): PROVES en vermell o REAL en verd, a la barra de sobre del TOTAL (21/11/2026)
+$modeBotiga = directa_oficina() ? (botiga_proves() ? 'proves' : 'real') : ''; ?>
+<style>.band b.modeb{font-size:15px;font-weight:800;letter-spacing:.08em;padding:1px 10px;border-radius:4px;color:#fff}.band b.modeb.proves{background:#c00}.band b.modeb.real{background:#1b7a1b}</style>
 <div class="pos" id="pos">
   <section class="L">
     <div class="info" id="info">Sin cliente · Tarifa GENERAL</div>
     <div class="tkt"><table><thead><tr><th>DESCRIPCIÓ</th><th class="n">QUANT</th><th class="n">P.V.P</th><th class="n">TOTAL</th></tr></thead><tbody id="lines"></tbody></table></div>
-    <div class="band"><small id="bandLbl"></small><span id="buf"></span></div>
+    <div class="band"><small id="bandLbl"></small><?php if ($modeBotiga): ?><b class="modeb <?= $modeBotiga ?>" title="<?= $modeBotiga === 'proves' ? 'La botiga ven amb FACWIN: aquests tiquets són de proves' : 'La botiga ven amb la web' ?>"><?= $modeBotiga === 'proves' ? 'PROVES' : 'REAL' ?></b><?php endif; ?><span id="buf"></span></div>
     <div class="rowtot">
       <button class="fx off" type="button" title="Aún no disponible"><span class="ic">🧺</span>Valoració</button>
       <button class="fx" type="button" id="btnCaj"><span class="ic">👤</span><span id="cajNom">—</span></button>
