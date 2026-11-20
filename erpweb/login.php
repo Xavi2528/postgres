@@ -89,8 +89,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <label>Usuari<input name="usuari" value="<?= h($_POST['usuari'] ?? '') ?>" maxlength="25" autofocus placeholder="codi o nom del treballador" autocomplete="username"></label>
 <label>Clau<input name="clave" type="password" required<?= $err ? ' autofocus' : '' ?>></label>
-<?php if ($controlAparell && !$aparell): ?>
+<?php if ($controlAparell && !$aparell):
+    $jaTerm = null; try { $jaTerm = q1('SELECT * FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) {} ?>
+<?php if ($jaTerm): ?>
+<p class="err" style="max-width:36ch">⚠ <?= h('Aquest ordinador ja és el terminal ' . (int)$jaTerm['em_ter'] . ' (' . $jaTerm['em_des'] . ((int)$jaTerm['em_tpv'] === 1 ? ', caixa de botiga' : '') . '), però no té marcat «' . ($m === 'obrador' ? 'Obrador' : 'Oficina') . '». Amb la llau mestra a la Clau s\'hi afegeix ara mateix; si no, s\'enviarà la sol·licitud.') ?></p>
+<?php else: ?>
 <p class="mut" style="max-width:34ch">⚠ <?= h('Aquest ordinador (' . aparell_tipus() . ') encara no és cap terminal autoritzat. En entrar s\'enviarà la sol·licitud a l\'Oficina; amb la llau mestra queda autoritzat ara mateix.') ?></p>
+<?php endif; ?>
 <label>Nom d'aquest ordinador<input name="pc" maxlength="40" value="<?= h($_POST['pc'] ?? '') ?>" placeholder="p. ex. OFICINA-PC1"></label>
 <?php elseif ($aparell): ?><p class="mut">Terminal <?= (int)$aparell['em_ter'] ?> · <?= h($aparell['em_des']) ?></p><?php endif; ?>
 <?php if ($terms): ?><label>Terminal<select name="term"><?php foreach ($terms as $k => $v) echo '<option value="' . $k . '"' . ($k === $termTriat ? ' selected' : '') . '>' . $k . ' - ' . h($v) . '</option>'; ?></select></label><?php endif; ?>
