@@ -10,7 +10,7 @@ require_login();
 const CAMPS_BOT = [
     'em_nom' => ['t', 30], 'em_dir' => ['t', 30], 'em_pob' => ['t', 30], 'em_pro' => ['t', 25], 'em_pos' => ['t', 5],
     'em_te1' => ['t', 12], 'em_te2' => ['t', 12], 'em_cli' => ['n'], 'em_ser' => ['k'], 'em_pant' => ['k'], 'em_alm' => ['k'],
-    'em_feca' => ['d'], 'em_baja' => ['b'], 'em_mes' => ['b'], 'em_env' => ['t', 60],
+    'em_feca' => ['d'], 'em_baja' => ['b'], 'em_mes' => ['b'],   // em_env (Unitat d'enviament per xarxa) anul·lat 21/11/2026: a la web no cal
     'em_real' => ['l', [0, 1]],   // Funcionament (21/11/2026): 0 = PROVES (la botiga ven amb FACWIN, la web és per provar), 1 = REAL (ven amb la web)
     // Dades Comptabilitat
     'em_emp' => ['t', 6], 'em_cta' => ['t', 9], 'em_cai' => ['t', 30], 'em_serc' => ['k'], 'em_ten1' => ['n'],
@@ -201,7 +201,6 @@ $dis = $buida ? ' disabled' : '';
   <div class="fila"><?= f_txt('em_cai', 'Descripció Apunt Caixa', $f, 30, 32) ?><?= f_sel('em_serc', 'Serie Albarans de Compra', $f, $series) ?></div>
   <?= f_num('em_ten1', 'Crear estadistica amb la botiga', $f, 6) ?>
 </fieldset>
-<?= f_txt('em_env', 'Unitat (Enviament de dades per xarxa)', $f, 60, 40) ?>
 
 <?= f_pestanyes(['tt' => 'Tarifa', 'ts' => 'Subcompta', 'tq' => 'Configuració Tiquet', 'tr' => 'Caixer/a', 'td' => 'Despesses']) ?>
 <section id="tt" class="pest" role="tabpanel"><div class="dues"><div>
