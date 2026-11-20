@@ -42,9 +42,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         $us = trim((string)($_POST['usuari'] ?? '')); $tm = null;
         try { if ($us !== '') $tm = ctype_digit($us) ? q1('SELECT g_cod, g_des FROM trabajo WHERE g_cod = ?', [(int)$us]) : q1('SELECT g_cod, g_des FROM trabajo WHERE UPPER(TRIM(g_des)) = UPPER(?) ORDER BY g_cod LIMIT 1', [$us]); } catch (Throwable $e) {}
         freno_ok();
-        if ($controlAparell && !$aparell) {   // llau mestra: aquest ordinador queda autoritzat ara mateix com a terminal d'Oficina
-            $pc = mb_substr(trim((string)($_POST['pc'] ?? '')), 0, 40); $n = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
-            ex('INSERT INTO terminal (em_ter, em_des, em_ofi, em_pc, em_emp, em_any) VALUES (?, ?, 1, ?, ?, ?)', [$n, mb_substr($pc !== '' ? $pc : 'Oficina ' . $n, 0, 20), $pc !== '' ? $pc : null, (string)cfg('empresa'), (string)date('Y')]);
+        if ($controlAparell && !$aparell) {   // llau mestra: aquest ordinador queda autoritzat ara mateix com a terminal d'Oficina (o d'Obrador)
+            $pc = mb_substr(trim((string)($_POST['pc'] ?? '')), 0, 40);
+            $us = $m === 'obrador' ? 'em_obr' : 'em_ofi';
+            // un aparell = UN terminal amb diversos usos: si ja és un terminal (p. ex. una caixa de botiga), s'hi afegeix l'ús
+            $meu = q1('SELECT em_ter FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [disp_token()]);
+            if ($meu) { $n = (int)$meu['em_ter']; ex("UPDATE terminal SET $us = 1, em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?", [$pc !== '' ? $pc : null, $n]); }
+            else { $n = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
+                ex("INSERT INTO terminal (em_ter, em_des, $us, em_pc, em_emp, em_any) VALUES (?, ?, 1, ?, ?, ?)", [$n, mb_substr($pc !== '' ? $pc : ($m === 'obrador' ? 'Obrador ' : 'Oficina ') . $n, 0, 20), $pc !== '' ? $pc : null, (string)cfg('empresa'), (string)date('Y')]); }
             terminal_apuntar($n); $aparell = terminal_aparell_oficina();
         }
         session_regenerate_id(true);

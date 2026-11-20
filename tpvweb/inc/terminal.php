@@ -93,6 +93,15 @@ function term_alta(string $nom, string $pc = ''): int {
         if ($tn > 99) throw new RuntimeException('Ja hi ha 99 terminals en aquesta botiga.');
         $n = (int)(q1("SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM $T")['n'] ?? 1);
         $primer = !q1("SELECT 1 x FROM $T WHERE em_tpv = 1 AND em_tie = ?", [$tie]);   // la primera caixa de la botiga és la mare (i tanca caixa)
+        // Un aparell = UN terminal amb diversos usos (21/11/2026): si aquest aparell ja és un terminal (p. ex. d'Oficina) que encara
+        // no és caixa de cap botiga, s'hi afegeix «Caixa de botiga» en lloc de fer-ne un altre
+        $meu = q1("SELECT em_ter FROM $T WHERE em_disp = ? AND COALESCE(em_tpv, 0) = 0 ORDER BY em_ter LIMIT 1", [disp_token()]);
+        if ($meu) {
+            ex("UPDATE $T SET em_tpv = 1, em_tie = ?, em_tnum = ?, em_cal = ?, em_tser = ?, em_rcie = ?, em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?",
+               [$tie, $tn, $primer ? 1 : $cal, $primer ? 1 : 0, $primer ? 0 : 1, $pc !== '' ? mb_substr($pc, 0, 40) : null, (int)$meu['em_ter']]);
+            term_lista(true);
+            return $tn;
+        }
         ex("INSERT INTO $T (em_ter, em_des, em_tpv, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)", [$n, mb_substr($nom, 0, 20), $tie, $tn, $primer ? 1 : $cal, $primer ? 1 : 0, $primer ? 0 : 1, $pc !== '' ? mb_substr($pc, 0, 40) : null]);
         term_lista(true);
         return $tn;
@@ -270,6 +279,21 @@ function term_assignat(): int {
 /** Aquest aparell passa a ser el terminal $n (en treu qualsevol altre aparell). */
 function term_assignar(int $n): void {
     setcookie(term_cookie(), (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
+    // Fitxa de l'Oficina: si l'aparell ja era un altre terminal (p. ex. d'Oficina), els seus usos passen a aquest i l'altre queda sense aparell
+    if (($T = term_oficina()) !== '') {
+        try {
+            $tie = (int)($_SESSION['tienda_cod'] ?? 0);
+            $dest = q1("SELECT em_ter FROM $T WHERE em_tpv = 1 AND em_tie = ? AND em_tnum = ?", [$tie, $n]);
+            $vell = $dest ? q1("SELECT * FROM $T WHERE em_disp = ? AND em_ter <> ? LIMIT 1", [disp_token(), (int)$dest['em_ter']]) : null;
+            if ($vell) {
+                $set = []; $v = [];
+                foreach (['em_ofi', 'em_obr', 'em_pda'] as $c) if (array_key_exists($c, $vell) && (int)$vell[$c] === 1) $set[] = "$c = 1";
+                if ((int)($vell['em_pan'] ?? 0) > 0) { $set[] = 'em_pan = COALESCE(em_pan, ?)'; $v[] = (int)$vell['em_pan']; }
+                if ($set) ex("UPDATE $T SET " . implode(', ', $set) . ' WHERE em_ter = ?', array_merge($v, [(int)$dest['em_ter']]));
+                ex("UPDATE $T SET em_disp = NULL WHERE em_ter = ?", [(int)$vell['em_ter']]);
+            }
+        } catch (Throwable $e) { error_log('tpvweb term_assignar: ' . $e->getMessage()); }
+    }
     termx_desar($n, ['ter_disp' => disp_token(), 'ter_tipo' => mb_substr(aparell_tipus(), 0, 60), 'ter_ip' => mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), 'ter_ult' => date('Y-m-d H:i:s')]);
 }
 /** En entrar a la caixa: apunta l'aparell, el tipus, la IP i l'hora al terminal (com a molt un cop per minut). */
