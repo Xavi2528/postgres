@@ -345,6 +345,10 @@ CREATE TABLE IF NOT EXISTS `t21cab` (
   `tpv_tur` int(11) DEFAULT NULL,
   `tpv_tra` varchar(1) DEFAULT NULL,
   `tpv_tot1` double DEFAULT NULL,
+  `veri_id` varchar(60) DEFAULT NULL,
+  `veri_mens` varchar(30) DEFAULT NULL,
+  `veri_urlqr` varchar(200) DEFAULT NULL,
+  `veri_hue` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`tienda`, `any`, `tpv_z`, `tpv_doc`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 DROP TRIGGER IF EXISTS `t21cab_tienda`;
