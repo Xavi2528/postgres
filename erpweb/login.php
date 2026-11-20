@@ -13,6 +13,15 @@ if ($controlAparell && !$aparell && ($ct = (int)($_COOKIE['erp_term'] ?? 0)) > 0
     try { $r = q1('SELECT em_ter, em_tpv FROM terminal WHERE em_ter = ? AND em_disp IS NULL AND COALESCE(em_tpv, 0) = 0 AND COALESCE(em_pda, 0) = 0', [$ct]);
           if ($r) { ex('UPDATE terminal SET em_ofi = 1 WHERE em_ter = ? AND COALESCE(em_pan, 0) = 0 AND COALESCE(em_obr, 0) = 0', [$ct]); terminal_apuntar($ct); $aparell = terminal_aparell_oficina(); } } catch (Throwable $e) {}
 }
+// Nom del treballador quan s'escriu l'usuari (21/11/2026): només a un aparell ja autoritzat (que no serveixi per endevinar noms des de fora)
+if (isset($_GET['nom'])) {
+    $u = trim((string)$_GET['nom']); $n = '';
+    if ($u !== '' && (!$controlAparell || $aparell)) {
+        try { $r = ctype_digit($u) ? q1('SELECT g_des, g_baja FROM trabajo WHERE g_cod = ?', [(int)$u]) : q1('SELECT g_des, g_baja FROM trabajo WHERE UPPER(TRIM(g_des)) = UPPER(?) LIMIT 1', [$u]);
+              if ($r && treb_actiu($r)) $n = (string)$r['g_des']; } catch (Throwable $e) {}
+    }
+    json_out(['n' => $n]);
+}
 $terms = $controlAparell ? [] : terminals(true);
 $termTriat = (int)($_POST['term'] ?? ($_COOKIE['erp_term'] ?? 0)); if ($terms && !isset($terms[$termTriat])) $termTriat = (int)array_key_first($terms);
 /** $mode: 'oficina' / 'obrador' segons el treballador i el terminal; null = pel terminal (llau mestra, clau general). */
@@ -87,7 +96,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
 <h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?></h1><input type="hidden" name="m" value="<?= h($m) ?>">
 <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<label>Usuari<input name="usuari" value="<?= h($_POST['usuari'] ?? '') ?>" maxlength="25" autofocus placeholder="codi o nom del treballador" autocomplete="username"></label>
+<label>Usuari<input name="usuari" id="usuari" value="<?= h($_POST['usuari'] ?? '') ?>" maxlength="25" autofocus placeholder="codi o nom del treballador" autocomplete="username"></label>
+<p class="nomtreb" id="nomtreb" aria-live="polite"></p>
+<script>
+// En escriure l'usuari: surt el nom del treballador; Enter passa a la Clau (21/11/2026)
+(function () {
+  var u = document.getElementById('usuari'), n = document.getElementById('nomtreb'), t = null;
+  function mira() { var v = u.value.trim(); if (!v) { n.textContent = ''; return; }
+    fetch('login.php?nom=' + encodeURIComponent(v) + '&m=<?= h($m) ?>', { credentials: 'same-origin' }).then(function (r) { return r.json(); })
+      .then(function (d) { if (u.value.trim() === v) { n.textContent = d.n || ''; n.classList.toggle('no', !d.n); } }).catch(function () {}); }
+  u.addEventListener('input', function () { clearTimeout(t); t = setTimeout(mira, 250); });
+  u.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); mira(); var c = document.querySelector('input[name=clave]'); if (c) c.focus(); } });
+  if (u.value.trim()) mira();
+})();
+</script>
 <label>Clau<input name="clave" type="password" required<?= $err ? ' autofocus' : '' ?>></label>
 <?php if ($controlAparell && !$aparell):
     $jaTerm = null; try { $jaTerm = q1('SELECT * FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) {} ?>

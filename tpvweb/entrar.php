@@ -20,6 +20,18 @@ try {
 } catch (Throwable $e) { $err = 'No se puede abrir la base central: ' . err_msg($e); }
 if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni tienda activa con el nombre «' . $slug . '».';
 $ckTienda = $emp ? 'tpv_tienda_' . (int)$emp['id'] : '';
+// Nom de l'usuari quan s'escriu el codi (21/11/2026): només si aquest aparell ja és un terminal autoritzat de l'empresa
+if ($emp && isset($_GET['nomusu'])) {
+    $n = ''; $cod = trim((string)$_GET['nomusu']);
+    try {
+        $ok = false; $bd = (string)($emp['base_datos'] ?? '');
+        if (nombre_base_ok($bd) && preg_match('/^[a-f0-9]{32}$/', (string)($_COOKIE['tpv_disp'] ?? ''))) {
+            $s = pdo_mysql('')->prepare('SELECT 1 FROM `' . $bd . '`.terminal WHERE em_disp = ? LIMIT 1'); $s->execute([(string)$_COOKIE['tpv_disp']]); $ok = (bool)$s->fetch();
+        }
+        if ($ok && $cod !== '') { $u = qc1('SELECT nombre FROM usuarios WHERE empresa_id = ? AND codigo = ? AND activo = 1', [(int)$emp['id'], $cod]); $n = (string)($u['nombre'] ?? ''); }
+    } catch (Throwable $e) {}
+    json_out(['n' => $n]);
+}
 
 $okDesb = '';
 if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {     // entrada bloqueada: se quita con la llave maestra
@@ -107,7 +119,19 @@ document.addEventListener('click', function (e) {
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
 <?php if (count($tiendas) === 1 && !$fija) echo '<p style="margin:4px 0;font-size:18px">Tienda: <b>' . (int)$tiendas[0]['codigo'] . ' ' . h($tiendas[0]['nombre']) . '</b> <span class="mut" style="font-size:13px">(la única activa de la empresa)</span></p>'; elseif (!$tiendas) echo '<p class="err">Esta empresa aún no tiene ninguna tienda activa.</p>'; ?>
 <div class="lrow">
-<label>Código de trabajador<input name="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="off" required<?= $reintento ? '' : ' autofocus' ?>></label>
+<label>Código de trabajador<input name="codigo" id="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="off" required<?= $reintento ? '' : ' autofocus' ?>><b id="nomusu" class="nomusu" aria-live="polite"></b></label>
+<script>
+// En escriure el codi: surt el nom del treballador (només en aparells autoritzats), 21/11/2026
+(function () {
+  var c = document.getElementById('codigo'), n = document.getElementById('nomusu'), t = null;
+  function mira() { var v = c.value.trim(); if (!v) { n.textContent = ''; return; }
+    fetch('entrar.php?e=<?= h(rawurlencode($slug)) ?>&nomusu=' + encodeURIComponent(v), { credentials: 'same-origin' }).then(function (r) { return r.json(); })
+      .then(function (d) { if (c.value.trim() === v) n.textContent = d.n || ''; }).catch(function () {}); }
+  c.addEventListener('input', function () { clearTimeout(t); t = setTimeout(mira, 250); });
+  c.addEventListener('change', mira);
+  setInterval(function () { if (c.value.trim() !== (c.dataset.vist || '')) { c.dataset.vist = c.value.trim(); mira(); } }, 400);   // també quan s'escriu amb el teclat de la pantalla
+})();
+</script>
 <?php if (count($tiendas) === 1): ?>
 <input type="hidden" name="tienda" value="<?= (int)$tiendas[0]['id'] ?>">
 <?php elseif ($tFixa): ?>
