@@ -344,6 +344,7 @@ form.cpfil2 .cpsc div{display:flex;gap:10px;align-items:center}form.cpfil2 .cpsc
 .subc{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:12px;flex:1;min-height:0}
 .subc .col{display:flex;flex-direction:column;gap:6px;min-height:0}
 .finestra .rej.subllista{flex:1;max-height:none;min-height:200px}
+.favis .okmsg a{color:inherit;text-decoration:underline;font-weight:600}   /* «Document desat: A-333» → torna a obrir-lo */
 /* Botigues: funcionament Proves / Real */
 .funcionament fieldset{border-radius:6px;padding:4px 10px}
 .funcionament.proves fieldset{border:2px solid #d9a400;background:#fff7dd}

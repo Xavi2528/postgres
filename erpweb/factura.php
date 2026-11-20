@@ -75,7 +75,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }
-        header('Location: factura.php?' . (!empty($_POST['seguent']) ? 'nou=1&desat=' : 'k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom)); exit;
+        header('Location: factura.php?' . (!empty($_POST['seguent']) ? 'nou=1&desat=' : 'k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k)); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb factura: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['esborrada'])) $msg = t('Factura esborrada') . ': ' . preg_replace('/[^A-Za-z0-9]/', '', (string)$_GET['esborrada']) . ' (' . t('els seus albarans tornen a estar pendents') . ')';
@@ -126,7 +126,8 @@ $albs = !$nou ? q('SELECT alb_clave, alb_serie, alb_num, alb_fec, alb_pts FROM a
 $ant = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 $seg = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 head('Factures Emeses');
-$avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
+$dk = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['dk'] ?? ''));   // document acabat de desar: enllaç per tornar-hi
+$avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="factura.php?k=' . h(rawurlencode($dk)) . '" title="' . h(t('Tornar a obrir aquesta factura')) . '">' . h($msg) . '</a>' : h($msg)) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 finestra('Factures Emeses', 'factura', [
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
     ['albara', 'Generar Factures', 'href:generar_fac.php?m=pend'], ['llistat', 'Llistat Factures', 'href:llistalb.php?doc=fac'], '|',

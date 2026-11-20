@@ -109,7 +109,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $nomAlb = $cab['alb_serie'] . '-' . $cab['alb_num'];
         if (!empty($cab['alb_fact'])) { header('Location: factura.php?k=' . rawurlencode((string)$cab['alb_fact']) . '&recalc=1'); exit; }   // albarà facturat: torna a la factura, que es recalcula
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
-        if (!empty($_POST['seguent'])) { header('Location: albara.php?nou=1&s=' . rawurlencode($cab['alb_serie']) . '&desat=' . rawurlencode($nomAlb)); exit; }
+        if (!empty($_POST['seguent'])) { header('Location: albara.php?nou=1&s=' . rawurlencode($cab['alb_serie']) . '&desat=' . rawurlencode($nomAlb) . '&dk=' . rawurlencode($k)); exit; }
         header('Location: albara.php?k=' . rawurlencode($k) . '&desat=' . rawurlencode($nomAlb)); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb albara: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
@@ -130,7 +130,9 @@ $client = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?',
 $ant = !$nou ? q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 $seg = !$nou ? q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 head('Albarà de Venda');
-$avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '')
+// El document que s'acaba de desar: el missatge és un enllaç per tornar-hi a entrar i modificar-lo (21/11/2026)
+$dk = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['dk'] ?? ''));
+$avis = ($msg ? '<span class="okmsg" role="status">' . ($dk !== '' && $dk !== $k ? '<a href="albara.php?k=' . h(rawurlencode($dk)) . '" title="' . h(t('Tornar a obrir aquest albarà')) . '">' . h(t($msg)) . '</a>' : h(t($msg))) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '')
       . ($bloquejat ? '<span class="err">' . h(t('Facturat')) . ' (' . h($cab['alb_fact']) . '): ' . h(t('només consulta; es modifica entrant-hi des de la factura')) . '</span>'
                      . ' <a class="bcopia" href="factura.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">← ' . h(t('Tornar a la factura')) . ' ' . h($cab['alb_fact']) . '</a>' : '')
       . ($desDeFac ? '<span class="okmsg">' . h(t('Albarà de la factura') . ' ' . $cab['alb_fact'] . ': ' . t('en desar es torna a la factura i es recalcula')) . '</span>'

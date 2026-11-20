@@ -81,7 +81,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
-        header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom)); exit;
+        header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k)); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb compra: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['desat'])) $msg = t('Document desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']);
@@ -97,7 +97,8 @@ $seg = !$nou ? q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie =
 $pdfUrl = (!$nou && $t === 'fac') ? 'pdf.php?t=fcomp&k=' . rawurlencode($k) : null;
 
 head($titol);
-$avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '') . ($bloc ? '<span class="err">' . h(t('Comptabilitzat: només consulta')) . '</span>' : '');
+$dk = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['dk'] ?? ''));   // document acabat de desar: enllaç per tornar-hi
+$avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="' . h($url) . '&amp;k=' . h(rawurlencode($dk)) . '" title="' . h(t('Tornar a obrir aquest document')) . '">' . h($msg) . '</a>' : h($msg)) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '') . ($bloc ? '<span class="err">' . h(t('Comptabilitzat: només consulta')) . '</span>' : '');
 finestra($titol, $t === 'fac' ? 'compra' : 'albara', [
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
