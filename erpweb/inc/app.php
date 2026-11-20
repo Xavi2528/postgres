@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.05 · 21/11/2026';
+const ERP_VERSION = '1.06 · 21/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -69,9 +69,10 @@ function treballador_ok(string $usuari, string $clau): ?array {
         $t = ctype_digit($usuari) ? q1('SELECT * FROM trabajo WHERE g_cod = ?', [(int)$usuari]) : q1('SELECT * FROM trabajo WHERE UPPER(TRIM(g_des)) = UPPER(?) ORDER BY g_cod LIMIT 1', [$usuari]);
     } catch (Throwable $e) { error_log('erpweb login: ' . $e->getMessage()); return null; }
     if (!$t) return null;
-    // Contrasenya de l'Oficina (xifrada, 20/11/2026): si en té, és l'única que val; si no, la Clau de la caixa (com fins ara)
-    if (trim((string)($t['g_clw'] ?? '')) !== '') { if (!password_verify($clau, (string)$t['g_clw'])) return null; }
-    elseif (trim((string)$t['g_cla']) === '' || !hash_equals(trim((string)$t['g_cla']), $clau)) return null;
+    // Valen les dues (21/11/2026, demanat per l'usuari): la Clau curta de la caixa (TPV, Oficina i obrador) i la contrasenya de l'Oficina (xifrada)
+    $okCla = trim((string)$t['g_cla']) !== '' && hash_equals(trim((string)$t['g_cla']), $clau);
+    $okClw = trim((string)($t['g_clw'] ?? '')) !== '' && password_verify($clau, (string)$t['g_clw']);
+    if (!$okCla && !$okClw) return null;
     if (empty($t['g_ofi']) && empty($t['g_ob'])) return null;                        // sense accés ni a l'Oficina ni a l'obrador
     if (!treb_actiu($t)) return null;                                                // de baixa
     return $t;

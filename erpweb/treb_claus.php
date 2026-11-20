@@ -28,9 +28,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['comprovar']))
             else $resultat = false;
         } else {
             $passos[] = [true, 'Treballador trobat: ' . (int)$t['g_cod'] . ' ' . $t['g_des'] . '.'];
-            if (trim((string)($t['g_clw'] ?? '')) !== '') { $b = password_verify($cl, (string)$t['g_clw']); $passos[] = [$b, 'Té CONTRASENYA DE L\'OFICINA (xifrada): ' . ($b ? 'la que has escrit és correcta.' : 'la que has escrit NO és correcta. (La Clau de la caixa aquí ja no serveix.)')]; }
-            else { $c = trim((string)$t['g_cla']); $b = $c !== '' && hash_equals($c, $cl); $passos[] = [$b, 'No té contrasenya de l\'Oficina: es mira la CLAU DE LA CAIXA' . ($c === '' ? ', però no en té cap.' : ($b ? ': correcta.' : ': NO coincideix.'))]; }
-            $claOk = end($passos)[0];
+            // valen les dues: la Clau curta de la caixa i la contrasenya de l'Oficina (21/11/2026)
+            $c = trim((string)$t['g_cla']); $bc = $c !== '' && hash_equals($c, $cl);
+            $passos[] = [$bc, 'CLAU DE LA CAIXA' . ($c === '' ? ': no en té.' : ($bc ? ': correcta.' : ': no coincideix.'))];
+            $bw = false; if (trim((string)($t['g_clw'] ?? '')) !== '') { $bw = password_verify($cl, (string)$t['g_clw']); $passos[] = [$bw, 'CONTRASENYA DE L\'OFICINA (xifrada): ' . ($bw ? 'correcta.' : 'no coincideix.')]; }
+            $claOk = $bc || $bw;
             $acc = !empty($t['g_ofi']) || !empty($t['g_ob']); $passos[] = [$acc, 'Accés a la fitxa: Oficina ' . (!empty($t['g_ofi']) ? 'SÍ' : 'no') . ' · Obrador ' . (!empty($t['g_ob']) ? 'SÍ' : 'no') . ($acc ? '' : ' → no pot entrar enlloc de l\'Oficina.')];
             $act = treb_actiu($t); $passos[] = [$act, $act ? 'No està de baixa.' : 'Està DE BAIXA des del ' . date('d/m/Y', strtotime((string)$t['g_baja'])) . '.'];
             $mode = treb_mode($t, $term);

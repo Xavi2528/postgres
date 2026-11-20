@@ -144,7 +144,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 
 <section id="to" class="pest" role="tabpanel" hidden><div class="dues"><div>
   <fieldset class="caixeta"><legend><b><?= h(t('Contrasenya de l\'Oficina')) ?></b></legend>
-   <p class="mut"><?= trim((string)($f['g_clw'] ?? '')) !== '' ? '✔ ' . h(t('En té: entra a l\'Oficina amb el seu usuari i aquesta contrasenya (la Clau de la caixa ja no hi serveix).'))
+   <p class="mut"><?= trim((string)($f['g_clw'] ?? '')) !== '' ? '✔ ' . h(t('En té: pot entrar amb aquesta contrasenya o amb la Clau de la caixa (les dues valen a TPV, Oficina i obrador).'))
        : h(t('No en té: entra a l\'Oficina amb la Clau de la caixa (4 a 8 xifres). Millor posar-n\'hi una de 8 o més caràcters.')) ?></p>
    <label class="c"><span><?= h(t('Nova contrasenya')) ?></span><input type="password" name="g_clw_nova" minlength="8" maxlength="72" autocomplete="new-password" style="width:24ch" placeholder="<?= h(t('mínim 8 caràcters')) ?>"></label>
    <label class="c"><span><?= h(t('Repeteix-la')) ?></span><input type="password" name="g_clw_rep" maxlength="72" autocomplete="new-password" style="width:24ch"></label>
