@@ -67,9 +67,20 @@ $nou = !$cab;
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
 // Línies de la factura (21/11/2026, com FACWIN): FACLIN, que ja porta les dels albarans. Una factura feta abans per la web sense
 // línies pròpies mostra les dels seus albarans a la mateixa rejilla; en desar-la passen a ser les seves (FACLIN).
-$linAlb = [];
-$linMa = $cab ? q('SELECT * FROM faclin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]) : [];
-if ($cab && !$linMa) $linMa = fac_linies_albarans($any, $k);
+// A dalt les que vénen dels albarans (lin_dalb, només consulta: es canvien a l'albarà entrant-hi des d'aquí), a sota les fetes a mà.
+fac_taula();
+$linAlb = []; $linMa = [];
+if ($cab) {
+    // Tornant d'un albarà modificat des de la factura: es refan les seves línies i es recalcula (si no és comptabilitzada)
+    if (isset($_GET['recalc']) && !fac_comptabilitzada($cab) && !q1('SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1', [$any, '%/' . $k])) {
+        try { db()->beginTransaction(); fac_refer_albarans($any, $k); fac_recalcular($any, $k); db()->commit();
+              $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) ?? $cab; $msg = t('Factura recalculada amb els albarans') . ': ' . number_format((float)$cab['alb_pts'], 2, ',', '.'); }
+        catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb factura recalc: ' . $e->getMessage()); $err = $e->getMessage(); }
+    }
+    $teAlb = fac_te_albarans($any, $k);
+    foreach (q('SELECT * FROM faclin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]) as $l) { if (fac_es_dalb($l, $teAlb)) $linAlb[] = $l; else $linMa[] = $l; }
+    if ($teAlb && !$linAlb) $linAlb = fac_linies_albarans($any, $k);   // factura d'abans de la web: les dels albarans
+}
 $cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_ref' => ''];
 $cli = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
 $apunt = !$nou ? q1("SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1", [$any, '%/' . $k]) : null;
@@ -138,22 +149,20 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
   <?php if (!$nou): ?><div class="facestat"><b><?= $apunt ? h(t('Comptabilitat Apunt') . ' ' . $apunt['lin_clave']) : ($bloc ? h(t('Comptabilitzada')) : h(t('Pendent de comptabilitzar'))) ?></b><?= $bloc ? '<b>' . h(t('No Modificable')) . '</b>' : '' ?></div><?php endif; ?>
  </div>
 </div>
-<?php if ($linAlb): ?>
-<div class="rej linies facalb"><table><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?> <small>(<?= h(t('dels albarans: es modifiquen a l\'albarà')) ?>)</small></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
-<?php foreach ($linAlb as $l) echo '<tr><td class="n">' . h((string)$l['lin_art']) . '</td><td>' . h((string)$l['lin_des']) . '</td><td class="n cx">' . ((float)$l['lin_uni'] ? h((string)(float)$l['lin_uni']) : '') . '</td><td class="n cx">' . ((float)$l['lin_en1'] ? $m($l['lin_en1']) : '') . '</td><td class="n">' . $q3($l['lin_can']) . '</td><td class="n vermell">' . $q3($l['lin_dev']) . '</td><td class="n">' . $m($l['lin_pre']) . '</td><td class="n">' . h((string)(float)$l['lin_iva']) . '</td><td class="n">' . $m($l['lin_dto']) . '</td><td class="n imp">' . $m($l['lin_imp']) . '</td><td>' . h((string)($l['lin_lot'] ?? '')) . '</td></tr>'; ?>
-</tbody></table></div>
-<?php endif; ?>
+<?php // UNA sola rejilla (21/11/2026): primer les línies dels albarans (només consulta: es canvien a l'albarà, entrant-hi des
+      // d'aquí), després les fetes a mà, d'un altre color i editables. Les dels albarans no s'envien en desar (inputs sense nom). ?>
 <div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th></tr></thead><tbody>
 <?php
-$fila = function (int $i, array $l) use ($bloc, $fv): string {
-    $ro = $bloc ? ' readonly' : ''; $p = 'l[' . $i . ']';
-    $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input name="' . $p . '[' . $c . ']" class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . $extra . '></td>';
+$fila = function (int $i, array $l, bool $dalb = false) use ($bloc, $fv): string {
+    $ro = ($bloc || $dalb) ? ' readonly tabindex="-1"' : ''; $p = 'l[' . $i . ']';
+    $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input' . ($dalb ? '' : ' name="' . $p . '[' . $c . ']"') . ' class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . ($dalb ? '' : $extra) . '></td>';
     $cx = fn($c, $cls, $v, $w) => str_replace('<td>', '<td class="cx">', $in($c, $cls, $v, $w));
-    return '<tr>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 32, ' maxlength="35"')
+    return '<tr class="' . ($dalb ? 'dalb' : 'ama') . '"' . ($dalb ? ' title="' . h(t('Línia dels albarans: es modifica a l\'albarà (enllaç a sota)')) . '"' : '') . '>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 32, ' maxlength="35"')
          . $cx('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $cx('en1', 'n en1', $fv($l['lin_en1'] ?? '', 2), 6)
          . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8) . $in('dev', 'n dev vermell', (float)($l['lin_dev'] ?? 0) ? $fv($l['lin_dev'], 3) : '', 7) . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 2), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . '</tr>';
 };
+foreach ($linAlb as $l) echo $fila(0, $l, true);
 foreach ($linMa as $i => $l) echo $fila($i, $l);
 if (!$bloc) echo $fila(count($linMa), []);
 ?>
@@ -166,7 +175,7 @@ if (!$bloc) echo $fila(count($linMa), []);
   echo '<div class="totals albtot">' . $caixa('Total Brut', $col['brut']) . $caixa('Base Imp.', $col['base']) . '<div class="tcaixa"><b>' . h(t('Descompte')) . '</b><div>' . h(t('Dte')) . ' ' . h((string)(float)$cab['alb_dto']) . '<br>' . $m($cab['alb_des']) . '</div></div>'
      . $caixa('I.V.A.', $col['iva']) . $caixa('R. Equiv.', $col['req']) . '<div class="tcaixa gran"><b>' . h(t('Total')) . '</b><div>' . $m($cab['alb_pts']) . '</div></div></div>';
   if ($albs) echo '<p class="mut">' . h(t('Albarans')) . ': ' . implode(', ', array_map(fn($a) => $bloc ? h($a['alb_serie'] . '-' . $a['alb_num'])   // comptabilitzada: sense enllaç
-      : '<a href="albara.php?k=' . h(rawurlencode($a['alb_clave'])) . '">' . h($a['alb_serie'] . '-' . $a['alb_num']) . '</a>', $albs)) . '</p>';
+      : '<a href="albara.php?k=' . h(rawurlencode($a['alb_clave'])) . '&amp;fac=' . h(rawurlencode($k)) . '" title="' . h(t('Modificar l\'albarà: en desar-lo es torna a la factura i es recalcula')) . '">' . h($a['alb_serie'] . '-' . $a['alb_num']) . '</a>', $albs)) . '</p>';
 endif; ?>
 </form>
 <script src="assets/factura.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>

@@ -18,6 +18,35 @@ function fac_linies(int $any, string $k): array {
     $fl = q('SELECT * FROM faclin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]);
     return $fl ?: fac_linies_albarans($any, $k);
 }
+/** Columna lin_dalb de FACLIN (21/11/2026): 1 = línia que ve dels albarans (la factura la refà), 0 = feta a mà.
+ *  Buida = d'abans (FACWIN): ve dels albarans si la factura en té. */
+function fac_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'faclin' AND column_name = 'lin_dalb'")) ex('ALTER TABLE faclin ADD COLUMN IF NOT EXISTS lin_dalb TINYINT(1) NULL'); }
+    catch (Throwable $e) { error_log('erpweb faclin lin_dalb: ' . $e->getMessage()); }
+}
+function fac_te_albarans(int $any, string $k): bool { return (bool)q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_fact = ? LIMIT 1', [$any, $k]); }
+/** La línia de FACLIN ve dels albarans? */
+function fac_es_dalb(array $l, bool $teAlb): bool { $d = $l['lin_dalb'] ?? null; return ($d === null || $d === '') ? $teAlb : (int)$d === 1; }
+/** Torna a fer les línies de la factura que vénen dels seus albarans (en generar-la, o després de modificar un albarà des de la
+ *  factura); les fetes a mà es queden, al final. Dins d'una transacció. Després cal fac_recalcular(). */
+function fac_refer_albarans(int $any, string $k): void {
+    fac_taula();
+    $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]); if (!$cab) return;
+    $teAlb = fac_te_albarans($any, $k);
+    $ma = array_values(array_filter(q('SELECT * FROM faclin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]), fn($l) => !fac_es_dalb($l, $teAlb)));
+    ex('DELETE FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
+    $n = 0;
+    foreach (fac_linies_albarans($any, $k) as $l)   // com FACWIN (FactAlb.pas «Pasa lineas al faclin»)
+        ex('INSERT INTO faclin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_en1, lin_can, lin_can1, lin_dev, lin_dev1, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_lot, lin_dalb)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)',
+           [$any, $k, ++$n, $cab['alb_serie'], $cab['alb_num'], $l['lin_art'], $l['lin_des'], (float)$l['lin_uni'] ?: null, $l['lin_en1'], $l['lin_can'], $l['lin_can'], $l['lin_dev'], $l['lin_dev'], $l['lin_pre'], $l['lin_iva'], $l['lin_dto'],
+            round((float)$l['lin_imp'], 2), $cab['alb_fec'], $cab['alb_cli'], $l['lin_gru1'], $l['lin_alm'] ?: 1, $l['lin_lot']]);
+    foreach ($ma as $l) {   // les fetes a mà, darrere
+        unset($l['id']); $l['lin_num'] = ++$n; $l['lin_dalb'] = 0;
+        ex('INSERT INTO faclin (`' . implode('`,`', array_keys($l)) . '`) VALUES (' . implode(',', array_fill(0, count($l), '?')) . ')', array_values($l));
+    }
+}
 /** La factura està passada a comptabilitat? (no es pot tocar) */
 function fac_comptabilitzada(array $cab): bool { return strtoupper((string)($cab['alb_cont'] ?? '')) === 'S'; }
 
@@ -46,13 +75,7 @@ function fac_crear(int $any, string $serie, int $cli, string $fec, array $albs, 
         $c["alb_bru$i"] = round($x['bru'], 2); $c["alb_bim$i"] = round($x['bim'], 2); $c["alb_iva$i"] = round($x['iva'], 2); $c["alb_tiva$i"] = (float)$iv; $c["alb_req$i"] = round($x['req'], 2); $c["alb_treq$i"] = $x['treq']; }
     ex('INSERT INTO faccabc (`' . implode('`,`', array_keys($c)) . '`) VALUES (' . implode(',', array_fill(0, count($c), '?')) . ')', array_values($c));
     foreach ($albs as $a) ex('UPDATE albcab SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND (alb_fact IS NULL OR alb_fact = \'\')', [$k, $any, $a['alb_clave']]);
-    // com FACWIN (FactAlb.pas «Pasa lineas al faclin»): les línies dels albarans es copien a la factura, sumades per article i preu
-    $n = 0;
-    foreach (fac_linies_albarans($any, $k) as $l)
-        ex('INSERT INTO faclin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_en1, lin_can, lin_can1, lin_dev, lin_dev1, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_lot)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-           [$any, $k, ++$n, $serie, $num, $l['lin_art'], $l['lin_des'], (float)$l['lin_uni'] ?: null, $l['lin_en1'], $l['lin_can'], $l['lin_can'], $l['lin_dev'], $l['lin_dev'], $l['lin_pre'], $l['lin_iva'], $l['lin_dto'],
-            round((float)$l['lin_imp'], 2), $fec, $cli, $l['lin_gru1'], $l['lin_alm'] ?: 1, $l['lin_lot']]);
+    fac_refer_albarans($any, $k);   // com FACWIN: les línies dels albarans es copien a la factura, sumades per article i preu
     venc_crear($any, $c, false);                                                 // venciments (Gestió Cobrament) i entregues a compte
     return $k;
 }
@@ -86,15 +109,20 @@ function fac_recalcular(int $any, string $k): void {
     ex('UPDATE faccabc SET ' . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
     venc_crear($any, q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]), false);   // si ja hi ha cobraments, no es toquen
 }
-/** Desa les línies fetes a mà d'una factura (faclin). $ls: art, des, can, pre, iva, dto. Dins d'una transacció. */
+/** Desa les línies fetes a mà d'una factura (faclin, lin_dalb = 0). Les que vénen dels albarans no es toquen (es canvien a
+ *  l'albarà, entrant-hi des de la factura). $ls: art, des, uni, en1, can, dev, pre, iva, dto. Dins d'una transacció. */
 function fac_desa_linies(int $any, array $cab, array $ls): void {
-    $k = (string)$cab['alb_clave'];
-    ex('DELETE FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k]); $n = 0;
+    fac_taula();
+    $k = (string)$cab['alb_clave']; $teAlb = fac_te_albarans($any, $k);
+    // factura d'abans de la web, amb albarans però sense les seves línies a FACLIN: primer s'hi posen
+    if ($teAlb && !q1('SELECT 1 x FROM faclin WHERE `any` = ? AND lin_clave = ? AND (lin_dalb = 1 OR lin_dalb IS NULL) LIMIT 1', [$any, $k])) fac_refer_albarans($any, $k);
+    ex('DELETE FROM faclin WHERE `any` = ? AND lin_clave = ? AND (lin_dalb = 0 OR (lin_dalb IS NULL AND ? = 0))', [$any, $k, $teAlb ? 1 : 0]);
+    $n = (int)(q1('SELECT COALESCE(MAX(lin_num), 0) n FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k])['n'] ?? 0);
     foreach ($ls as $l) {
         $dev = (float)($l['dev'] ?? 0);
         $imp = alb_import_linia((float)$l['can'], $dev, (float)$l['pre'], (float)$l['dto']);
-        ex('INSERT INTO faclin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_dev1, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_uni, lin_en1)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$any, $k, ++$n, $cab['alb_serie'], $cab['alb_num'], $l['art'] ?: null, mb_substr((string)$l['des'], 0, 35), (float)$l['can'], (float)$l['can'], $dev, $dev, (float)$l['pre'],
+        ex('INSERT INTO faclin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_dev1, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_uni, lin_en1, lin_dalb)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)', [$any, $k, ++$n, $cab['alb_serie'], $cab['alb_num'], $l['art'] ?: null, mb_substr((string)$l['des'], 0, 35), (float)$l['can'], (float)$l['can'], $dev, $dev, (float)$l['pre'],
             (float)$l['iva'], (float)$l['dto'], $imp, $cab['alb_fec'], $cab['alb_cli'], $l['gru'] ?? null, ($l['alm'] ?? null) ?: 1,
             (float)($l['uni'] ?? 0) ?: null, (float)($l['en1'] ?? 0) ?: null]);   // Caixa i Env. (com FACWIN)
     }

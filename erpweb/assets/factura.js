@@ -74,7 +74,7 @@
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return; var tr = i.closest('tr'); if (!tr) return; ev.preventDefault(); recalcula(tr);
     var d = ev.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling; if (!d && ev.key === 'ArrowDown') { if (buida(tr)) return; d = afegeix(); } enfoca(d);
   });
-  function esborra() { var tr = actual; if (!tr || !tbody.contains(tr) || buida(tr)) return;
+  function esborra() { var tr = actual; if (!tr || !tbody.contains(tr) || buida(tr) || tr.classList.contains('dalb')) return;   // les dels albarans no
     pregunta(form.dataset.msgTreu.replace('%s', (q(tr, 'art').value + ' ' + q(tr, 'des').value).trim())).then(function (si) { if (!si) return;
       if (tr === tbody.lastElementChild) tr.querySelectorAll('input').forEach(function (x) { x.value = ''; }); else tr.remove(); actual = null; enfoca(tbody.lastElementChild); }); }
   function insereix() { var tr = actual && tbody.contains(actual) ? actual : null; var h = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
