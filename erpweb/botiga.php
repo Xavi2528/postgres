@@ -202,8 +202,12 @@ $dis = $buida ? ' disabled' : '';
   <div class="fila"><?= f_num('em_ten1', 'Crear estadistica amb la botiga', $f, 6) ?></div>
 </fieldset>
 
-<?= f_pestanyes(['tt' => 'Tarifa', 'ts' => 'Subcompta', 'tq' => 'Configuració Tiquet', 'tr' => 'Caixer/a', 'td' => 'Despesses']) ?>
-<section id="tt" class="pest" role="tabpanel"><div class="dues"><div>
+<?php // Pestanyes convertides en icones a sota (21/11/2026): cada una obre un quadre al centre de la pantalla on es veu tot
+$popB = ['tt' => ['🏷️', 'Tarifa'], 'ts' => ['📒', 'Subcompta'], 'tq' => ['🧾', 'Configuració Tiquet'], 'tr' => ['👤', 'Caixer/a'], 'td' => ['💶', 'Despesses']]; ?>
+<div class="boticons" role="toolbar">
+<?php foreach ($popB as $id => [$ic, $tx]) echo '<button type="button" class="botic" data-pop="' . $id . '"' . $dis . '><span class="ic" aria-hidden="true">' . $ic . '</span>' . h(t($tx)) . '</button>'; ?>
+</div>
+<dialog id="tt" class="botpop"><div class="bptit"><b><?= h(t('Tarifa')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos"><div class="dues"><div>
   <div class="rej"><table><thead><tr><th><?= h(t('Tarifa')) ?></th><th><?= h(t('Demanar Client')) ?></th><th><?= h(t('Demanar Trab.')) ?></th><th><?= h(t('No ensenyar al visor')) ?></th><th></th></tr></thead><tbody>
 <?php $i = 0; foreach (array_merge($filTar, [[], [], []]) as $r): ?>
    <tr><td><?= bot_sel("tar[$i][cod]", $tarifes, $r['g_cod'] ?? '') ?></td><td class="c"><?= bot_chk("tar[$i][cli]", $r['g_cli'] ?? 0) ?></td><td class="c"><?= bot_chk("tar[$i][tra]", $r['g_tra'] ?? 0) ?></td><td class="c"><?= bot_chk("tar[$i][vis]", $r['g_vis'] ?? 0) ?></td><td><?= $r ? bot_x("tar[$i][x]") : '' ?></td></tr>
@@ -212,9 +216,9 @@ $dis = $buida ? ' disabled' : '';
  </div><div>
   <fieldset class="caixeta"><label class="c"><span><?= h(t('Copiar Tarifa de Botiga')) ?></span><input name="copiar_tar" inputmode="numeric" class="n" style="width:6ch"<?= $dis ?>></label>
    <p class="mut"><?= h(t('En desar, les tarifes d\'aquesta botiga se substitueixen per les de la botiga escrita.')) ?></p></fieldset>
- </div></div></section>
+ </div></div></div></dialog>
 
-<section id="ts" class="pest" role="tabpanel" hidden><div class="dues"><div>
+<dialog id="ts" class="botpop"><div class="bptit"><b><?= h(t('Subcompta')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos"><div class="dues"><div>
   <div class="rej"><table><thead><tr><th><?= h(t('Grup Caixa')) ?></th><th><?= h(t('Subcompta (700)')) ?></th><th></th></tr></thead><tbody>
 <?php $i = 0; foreach (array_merge($filSub, [[], [], []]) as $r): ?>
    <tr><td><?= bot_sel("sub[$i][cod]", $grupsCaixa, $r['g_cod'] ?? '') ?></td><td><input name="sub[<?= $i ?>][cv]" value="<?= h((string)($r['g_cv'] ?? '')) ?>" maxlength="9" inputmode="numeric" style="width:11ch"></td><td><?= $r ? bot_x("sub[$i][x]") : '' ?></td></tr>
@@ -223,9 +227,9 @@ $dis = $buida ? ' disabled' : '';
  </div><div>
   <fieldset class="caixeta"><label class="c"><span><?= h(t('Copiar subcomptes de Botiga')) ?></span><input name="copiar_sub" inputmode="numeric" class="n" style="width:6ch"<?= $dis ?>></label>
    <p class="mut"><?= h(t('En desar, les subcomptes d\'aquesta botiga se substitueixen per les de la botiga escrita.')) ?></p></fieldset>
- </div></div></section>
+ </div></div></div></dialog>
 
-<section id="tq" class="pest" role="tabpanel" hidden><div class="dues"><div>
+<dialog id="tq" class="botpop"><div class="bptit"><b><?= h(t('Configuració Tiquet')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos"><div class="dues"><div>
   <div class="fila"><?= f_txt('tq_em_nom', 'Empresa', $tqf, 35, 36) ?><?= f_txt('tq_em_dni', 'DNI/CIF', $tqf, 12, 13) ?></div>
   <?= f_txt('tq_em_cab1', 'Capçalera', $tqf, 40, 42) ?><?= f_txt('tq_em_cab2', '', $tqf, 40, 42) ?><?= f_txt('tq_em_cab3', '', $tqf, 40, 42) ?><?= f_txt('tq_em_cab4', '', $tqf, 40, 42) ?>
   <?= f_chk('tq_em_exc', 'Capçalera expandida', $tqf) ?>
@@ -237,23 +241,23 @@ $dis = $buida ? ' disabled' : '';
   <?= f_txt('tq_em_cta', 'Empresa (comptabilitat)', $tqf, 9, 11) ?>
   <?= f_txt('tq_em_logo', 'Logo', $tqf, 60, 40) ?>
   <?= f_txt('tq_em_bl', 'C.Blats', $tqf, 6, 8) ?>
- </div></div></section>
+ </div></div></div></dialog>
 
-<section id="tr" class="pest" role="tabpanel" hidden>
+<dialog id="tr" class="botpop"><div class="bptit"><b><?= h(t('Caixer/a')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos">
   <div class="rej" style="max-width:46ch"><table><thead><tr><th><?= h(t('Treballadors')) ?></th><th></th></tr></thead><tbody>
 <?php $i = 0; foreach (array_merge($filTre, [[], [], []]) as $r): ?>
    <tr><td><?= bot_sel("tre[$i][cod]", $treballadors, $r['g_cod'] ?? '') ?></td><td><?= $r ? bot_x("tre[$i][x]") : '' ?></td></tr>
 <?php $i++; endforeach; ?>
   </tbody></table></div>
-</section>
+</div></dialog>
 
-<section id="td" class="pest" role="tabpanel" hidden>
+<dialog id="td" class="botpop"><div class="bptit"><b><?= h(t('Despesses')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos">
   <table class="jornada"><thead><tr><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Import Diari')) ?></th></tr></thead><tbody>
 <?php for ($i = 1; $i <= 6; $i++): ?>
     <tr><td><input name="em_des<?= $i ?>" maxlength="35" value="<?= h((string)($f["em_des$i"] ?? '')) ?>" style="width:36ch"></td><td><input name="em_imp<?= $i ?>" class="n" inputmode="decimal" value="<?= ($f["em_imp$i"] ?? '') === '' || $f["em_imp$i"] === null ? '' : h(number_format((float)$f["em_imp$i"], 2, '.', '')) ?>" style="width:11ch"></td></tr>
 <?php endfor; ?>
   </tbody></table>
-</section>
+</div></dialog>
 </form>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -266,6 +270,15 @@ document.addEventListener('DOMContentLoaded', function () {
       n.textContent = c ? (c.r || '') + (c.n ? ' · ' + c.n : '') + (c.p ? ' (' + c.p + ')' : '') : <?= json_encode(t('(no existeix)')) ?>;
     }).catch(function () {});
   });
+  // Icones de sota: obren el quadre al centre (dialog dins el form: el que s'hi escriu es desa amb Desar)
+  document.querySelectorAll('.botic[data-pop]').forEach(function (bt) { bt.addEventListener('click', function () {
+    var d = document.getElementById(bt.dataset.pop); if (!d) return; d.showModal(); var p = d.querySelector('.bpcos input:not([type=hidden]), .bpcos select'); if (p) p.focus(); }); });
+  document.querySelectorAll('dialog.botpop').forEach(function (d) {
+    d.querySelector('.bptanca').addEventListener('click', function () { d.close(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });   // clicar fora del quadre el tanca
+  });
+  // Esc amb un quadre obert: només el tanca (no pregunta si desar la fitxa)
+  window.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; var d = document.querySelector('dialog.botpop[open]'); if (d) { e.preventDefault(); e.stopImmediatePropagation(); d.close(); } }, true);
   // Esborrar la botiga (amb pregunta)
   var b = document.getElementById('besb'), f = document.getElementById('fitxa');
   if (b && f) b.addEventListener('click', function () { window.erpPregunta(f.dataset.msg).then(function (si) { if (si) { document.getElementById('accio').value = 'esborrar'; f.submit(); } }); });
