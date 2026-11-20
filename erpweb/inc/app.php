@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.70 · 20/11/2026';
+const ERP_VERSION = '0.71 · 20/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -64,13 +64,38 @@ function es_maestra(string $in): bool {
  */
 function treballador_ok(string $usuari, string $clau): ?array {
     $usuari = trim($usuari); if ($usuari === '' || $clau === '') return null;
+    treb_taula();
     try {
         $t = ctype_digit($usuari) ? q1('SELECT * FROM trabajo WHERE g_cod = ?', [(int)$usuari]) : q1('SELECT * FROM trabajo WHERE UPPER(TRIM(g_des)) = UPPER(?) ORDER BY g_cod LIMIT 1', [$usuari]);
     } catch (Throwable $e) { error_log('erpweb login: ' . $e->getMessage()); return null; }
-    if (!$t || trim((string)$t['g_cla']) === '' || !hash_equals(trim((string)$t['g_cla']), $clau)) return null;
-    if (empty($t['g_ofi'])) return null;                                             // sense accés a l'Oficina
-    if (!empty($t['g_baja']) && $t['g_baja'] <= date('Y-m-d')) return null;          // de baixa
+    if (!$t) return null;
+    // Contrasenya de l'Oficina (xifrada, 20/11/2026): si en té, és l'única que val; si no, la Clau de la caixa (com fins ara)
+    if (trim((string)($t['g_clw'] ?? '')) !== '') { if (!password_verify($clau, (string)$t['g_clw'])) return null; }
+    elseif (trim((string)$t['g_cla']) === '' || !hash_equals(trim((string)$t['g_cla']), $clau)) return null;
+    if (empty($t['g_ofi']) && empty($t['g_ob'])) return null;                        // sense accés ni a l'Oficina ni a l'obrador
+    if (!treb_actiu($t)) return null;                                                // de baixa
     return $t;
+}
+function treb_actiu(array $t): bool { return empty($t['g_baja']) || $t['g_baja'] > date('Y-m-d'); }
+/** Columna de la contrasenya de l'Oficina (xifrada) a TRABAJO. */
+function treb_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'trabajo' AND column_name = 'g_clw'")) ex('ALTER TABLE trabajo ADD COLUMN IF NOT EXISTS g_clw VARCHAR(255) NULL'); }
+    catch (Throwable $e) { error_log('erpweb treb_taula: ' . $e->getMessage()); }
+}
+/** On pot entrar aquest treballador amb aquest terminal: 'oficina', 'obrador' o '' (no hi pot entrar). Sense terminal (abans): Oficina. */
+function treb_mode(array $t, ?array $term): string {
+    if (!$term) return !empty($t['g_ofi']) ? 'oficina' : '';
+    if ((int)($term['em_ofi'] ?? 0) === 1 && !empty($t['g_ofi'])) return 'oficina';
+    if ((int)($term['em_pan'] ?? 0) > 0 && (!empty($t['g_ob']) || !empty($t['g_ofi']))) return 'obrador';
+    if ((int)($term['em_ofi'] ?? 0) !== 1 && (int)($term['em_pan'] ?? 0) === 0 && !empty($t['g_ofi'])) return 'oficina';   // terminal d'abans sense ús marcat
+    return '';
+}
+/** La clau general (la del TPV) ja no val quan hi ha treballadors que poden entrar a l'Oficina amb la seva clau. */
+function clau_general_activa(): bool {
+    treb_taula();
+    try { return !q1("SELECT 1 x FROM trabajo WHERE COALESCE(g_ofi, 0) = 1 AND (g_baja IS NULL OR g_baja > CURDATE()) AND (TRIM(COALESCE(g_cla, '')) <> '' OR TRIM(COALESCE(g_clw, '')) <> '') LIMIT 1"); }
+    catch (Throwable $e) { return true; }
 }
 /** Pàgines que el treballador no pot obrir segons el seu semàfor (g_ac): les que només surten en opcions en vermell. */
 function pagines_negades(string $ac): array {
@@ -105,6 +130,11 @@ function require_login(bool $api = false): void {
             $_SESSION['term_vist'] = time();
             $ap = terminal_aparell_oficina();
             if (!$ap || (int)$ap['em_ter'] !== (int)$_SESSION['term']) { $_SESSION = []; if ($api) json_out(['error' => 'Aquest ordinador ja no està autoritzat.'], 401); header('Location: login.php'); exit; }
+            // i el treballador ha de seguir actiu i amb accés (si se li dona de baixa o se li treu l'Oficina, se'n surt)
+            if (!empty($_SESSION['treb'])) {
+                $tw = null; try { $tw = q1('SELECT * FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']]); } catch (Throwable $e) {}
+                if ($tw && (!treb_actiu($tw) || (empty($tw['g_ofi']) && empty($tw['g_ob'])))) { $_SESSION = []; if ($api) json_out(['error' => 'Aquest treballador ja no té accés.'], 401); header('Location: login.php'); exit; }
+            }
         }
         // Canvi d'exercici (desplegable de la barra): només un any que tingui fitxa a la taula empresa
         if (!$api && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['cambiar_any'])) {
@@ -258,6 +288,7 @@ function terminals(bool $entrada = false): array {
         return $o;
     } catch (Throwable $e) { error_log('erpweb terminals: ' . $e->getMessage()); return []; }
 }
+function terminal_per_codi(int $n): ?array { if ($n < 1) return null; try { return q1('SELECT * FROM terminal WHERE em_ter = ?', [$n]); } catch (Throwable $e) { return null; } }
 /** El terminal amb què s'ha entrat (fitxa), o null. */
 function terminal_actual(): ?array { $n = (int)($_SESSION['term'] ?? 0); if (!$n) return null; try { return q1('SELECT * FROM terminal WHERE em_ter = ?', [$n]); } catch (Throwable $e) { return null; } }
 function empresa_actual(): string { return (string)($_SESSION['emp'] ?? cfg('empresa') ?? '1'); }

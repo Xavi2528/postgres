@@ -50,6 +50,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if (!preg_match('/^\d{4,8}$/', $cla)) throw new RuntimeException('La clau ha de ser de números, de 4 a 8 xifres.');   // com el TPV; la llave mestra en té 9 o més
                 ex('UPDATE trabajo SET g_cla = ? WHERE g_cod = ?', [mb_substr($cla, 0, 10), $cod]);
             }
+            // Contrasenya de l'Oficina (xifrada): només si se n'escriu una de nova, o treure-la
+            $nw = (string)($_POST['g_clw_nova'] ?? '');
+            if ($nw !== '' || !empty($_POST['g_clw_treure'])) {
+                treb_taula();
+                if (!$priv && !empty(q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [$cod])['g_vser'])) throw new RuntimeException('No pots canviar la clau d\'aquest treballador.');
+                if ($nw !== '') {
+                    if (mb_strlen($nw) < 8) throw new RuntimeException('La contrasenya de l\'Oficina ha de tenir 8 caràcters o més.');
+                    if ($nw !== (string)($_POST['g_clw_rep'] ?? '')) throw new RuntimeException('Les dues contrasenyes no són iguals.');
+                    if (preg_match('/^\d+$/', $nw) && strlen($nw) < 10) throw new RuntimeException('Si només té números, la contrasenya ha de tenir 10 xifres o més.');
+                    ex('UPDATE trabajo SET g_clw = ? WHERE g_cod = ?', [password_hash($nw, PASSWORD_DEFAULT), $cod]);
+                } else ex('UPDATE trabajo SET g_clw = NULL WHERE g_cod = ?', [$cod]);
+            }
             // permisos: una xifra 0/1 per node
             $ac = preg_replace('/[^01]/', '', (string)($_POST['g_ac'] ?? ''));
             if ($ac !== '') ex('UPDATE trabajo SET g_ac = ? WHERE g_cod = ?', [substr($ac, 0, 254), $cod]);
@@ -131,6 +143,13 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </section>
 
 <section id="to" class="pest" role="tabpanel" hidden><div class="dues"><div>
+  <fieldset class="caixeta"><legend><b><?= h(t('Contrasenya de l\'Oficina')) ?></b></legend>
+   <p class="mut"><?= trim((string)($f['g_clw'] ?? '')) !== '' ? '✔ ' . h(t('En té: entra a l\'Oficina amb el seu usuari i aquesta contrasenya (la Clau de la caixa ja no hi serveix).'))
+       : h(t('No en té: entra a l\'Oficina amb la Clau de la caixa (4 a 8 xifres). Millor posar-n\'hi una de 8 o més caràcters.')) ?></p>
+   <label class="c"><span><?= h(t('Nova contrasenya')) ?></span><input type="password" name="g_clw_nova" minlength="8" maxlength="72" autocomplete="new-password" style="width:24ch" placeholder="<?= h(t('mínim 8 caràcters')) ?>"></label>
+   <label class="c"><span><?= h(t('Repeteix-la')) ?></span><input type="password" name="g_clw_rep" maxlength="72" autocomplete="new-password" style="width:24ch"></label>
+   <?php if (trim((string)($f['g_clw'] ?? '')) !== ''): ?><label class="k"><input type="checkbox" name="g_clw_treure" value="1"> <?= h(t('Treure-la (tornarà a entrar amb la Clau de la caixa)')) ?></label><?php endif; ?>
+  </fieldset>
   <?= f_sel('g_ser', 'Sèrie', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?>
   <?= f_txt('g_mail', 'E-Mail', $f, 50, 40) ?><div class="fila"><?= f_txt('g_smtp', 'SMTP', $f, 50, 30) ?><?= f_num('g_port', 'Port', $f, 6) ?></div>
   <?= f_txt('g_cta', 'Compta', $f, 50, 40) ?>

@@ -13,10 +13,11 @@ if ($controlAparell && !$aparell && ($ct = (int)($_COOKIE['erp_term'] ?? 0)) > 0
 }
 $terms = $controlAparell ? [] : terminals(true);
 $termTriat = (int)($_POST['term'] ?? ($_COOKIE['erp_term'] ?? 0)); if ($terms && !isset($terms[$termTriat])) $termTriat = (int)array_key_first($terms);
-$posaTerm = function () use (&$aparell, $terms, $termTriat) {
+/** $mode: 'oficina' / 'obrador' segons el treballador i el terminal; null = pel terminal (llau mestra, clau general). */
+$posaTerm = function (?string $mode = null) use (&$aparell, $terms, $termTriat) {
     $t = $aparell ? (int)$aparell['em_ter'] : ($terms ? $termTriat : 0); if (!$t) return;
     $_SESSION['term'] = $t; if ($aparell) terminal_apuntar($t);
-    $tr = terminal_actual(); if ($tr && (int)($tr['em_pan'] ?? 0) > 0) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {} }
+    $tr = terminal_actual(); if ($tr && ($mode === 'obrador' || ($mode === null && (int)($tr['em_pan'] ?? 0) > 0))) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {} }
     setcookie('erp_term', (string)$t, ['expires' => time() + 3 * 365 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); };
 /** Aparell sense autoritzar i clau bona: s'envia la sol·licitud (no s'entra). */
 $demanar = function () use ($controlAparell, $aparell, &$okDesb): bool {
@@ -50,12 +51,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
     } elseif ($tr = treballador_ok((string)($_POST['usuari'] ?? ''), (string)($_POST['clave'] ?? ''))) {
         // Treballador (com FACWIN): el seu nom, el seu semàfor de permisos i el seu correu
         freno_ok();
-        if (!$demanar()) { session_regenerate_id(true);
+        // Ha de poder entrar en AQUEST terminal: Oficina (treballador amb Oficina) o obrador (treballador d'obrador o d'Oficina)
+        $tRow = $aparell ?: ($terms ? terminal_per_codi($termTriat) : null);
+        $mode = treb_mode($tr, $tRow);
+        if ($demanar()) { /* aparell sense autoritzar: s'ha enviat la sol·licitud */ }
+        elseif ($mode === '') { $err = 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
+        else { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => (string)$tr['g_des'], 'treb' => (int)$tr['g_cod'], 'emp' => (string)cfg('empresa'),
                      'nega' => pagines_negades((string)($tr['g_ac'] ?? ''))];
-        $posaTerm(); header('Location: index.php'); exit; }
+        $posaTerm($mode); header('Location: index.php'); exit; }
+    } elseif (clave_ok((string)($_POST['clave'] ?? '')) && !clau_general_activa()) {
+        freno_fallo(); usleep(600000); $err = 'La clau general ja no serveix: entra amb el teu usuari i la teva clau.';
     } elseif (clave_ok((string)($_POST['clave'] ?? ''))) {
-        // Clau general (la del TPV): responsable, sense límits
+        // Clau general (la del TPV): responsable, sense límits. Només mentre cap treballador no pugui entrar a l'Oficina amb la seva clau.
         freno_ok();
         if (!$demanar()) { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => []];
