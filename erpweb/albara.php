@@ -78,17 +78,19 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $info = $art ? alb_preu_article($art, $cli) : null;
             if ($art && !$info) throw new RuntimeException("L'article $art no existeix.");
             $imp = alb_import_linia($can, $dev, $pre, $dtoL);
+            $uni = (float)str_replace(',', '.', (string)($l['uni'] ?? '0')); $en1 = (float)str_replace(',', '.', (string)($l['en1'] ?? '0'));   // Caixa i Env. (com FACWIN)
             $linies[] = ['lin_num' => ++$n, 'lin_art' => $art ?: null, 'lin_des' => mb_substr(trim((string)($l['des'] ?? '')) ?: (string)($info['des'] ?? ''), 0, 35),
+                         'lin_uni' => $uni ?: null, 'lin_en1' => $en1 ?: null,
                          'lin_can' => $can, 'lin_can1' => $can, 'lin_dev' => $dev, 'lin_pre' => $pre, 'lin_iva' => $iva, 'lin_dto' => $dtoL, 'lin_imp' => $imp, 'lin_imp1' => $imp,
                          'lin_gru1' => $info['gru'] ?? null, 'lin_alm' => (int)($l['alm'] ?? 0) ?: ($info['alm'] ?? 1), 'lin_artp' => (int)($l['artp'] ?? 0) ?: ($art ?: null),
                          'lin_cfab' => (int)($l['cfab'] ?? 0) ?: null, 'lin_mod' => (int)($l['mod'] ?? 0) ?: 1, 'lin_lot' => mb_substr(trim((string)($l['lot'] ?? '')), 0, 25) ?: null];
         }
         ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
         foreach ($linies as $l) {
-            ex("INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_lot, lin_car, lin_env, lin_enc, lin_st)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N','N', 1)",
+            ex("INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_lot, lin_uni, lin_en1, lin_car, lin_env, lin_enc, lin_st)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N','N', 1)",
                [$any, $k, $l['lin_num'], $cab['alb_serie'], $cab['alb_num'], $l['lin_art'], $l['lin_des'], $l['lin_can'], $l['lin_can1'], $l['lin_dev'], $l['lin_pre'], $l['lin_iva'], $l['lin_dto'],
-                $l['lin_imp'], $l['lin_imp1'], $fec, $cli, $l['lin_gru1'], $via, $fec, $l['lin_artp'], $l['lin_alm'], $l['lin_cfab'], $l['lin_mod'], $l['lin_lot']]);
+                $l['lin_imp'], $l['lin_imp1'], $fec, $cli, $l['lin_gru1'], $via, $fec, $l['lin_artp'], $l['lin_alm'], $l['lin_cfab'], $l['lin_mod'], $l['lin_lot'], $l['lin_uni'], $l['lin_en1']]);
         }
         $t = alb_totals($linies, (string)($cab['alb_tip'] ?: 'T'), $dto);
         $set = []; $vals = []; foreach ($t as $c2 => $v) { $set[] = "`$c2` = ?"; $vals[] = $v; }
@@ -142,7 +144,8 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-suma="<?= h(t('Suma de línies (abans de desar):')) ?>"
   data-k="<?= h($k) ?>" data-msg-copia-cli="<?= h(t('Primer posa el client.')) ?>" data-msg-copia-titol="<?= h(t('Copiar d\'un albarà del client')) ?>"
-  data-msg-copia="<?= h(t('Afegir les línies de l\'albarà %s?')) ?>" data-msg-copia-cap="<?= h(t('Aquest client no té cap altre albarà aquest exercici.')) ?>" data-msg-noart="<?= h(t('Aquest article no existeix.')) ?>">
+  data-msg-copia="<?= h(t('Afegir les línies de l\'albarà %s?')) ?>" data-msg-copia-cap="<?= h(t('Aquest client no té cap altre albarà aquest exercici.')) ?>" data-msg-noart="<?= h(t('Aquest article no existeix.')) ?>"
+  data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-cxdef="<?= !empty(ficha_empresa()['em_env']) ? 1 : 0 ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <input type="hidden" name="alb_num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" value="">
 <div class="albcap">
@@ -161,6 +164,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
     <?php if (!$bloquejat): ?><button type="button" id="bcopia" class="bcopia" title="<?= h(t('Copiar les línies d\'un albarà anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar albarà')) ?></button>
     <button type="button" id="bartc" class="bcopia" title="<?= h(t('Articles que ha comprat aquest client')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del client')) ?> (F3)</button>
     <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button><?php endif; ?>
+    <button type="button" id="bcxenv" class="bcopia" aria-pressed="true" title="<?= h(t('Veure o amagar les columnes Caixa i Env.')) ?>"><?= h(t('Caixa i envàs')) ?>: <b class="sino"><?= h(t('Sí')) ?></b></button>
     <label class="c off" title="<?= h(t('Encara no està fet')) ?>"><span><?= h(t('Copiar de Plantilla')) ?></span><select disabled style="width:14ch"><option></option></select></label>
     <?= f_sel('alb_via', 'Viatge', $cab, array_combine(range(1, 9), range(1, 9))) ?>
     <?= f_num('alb_dto', 'Dte', $cab, 6) ?>
@@ -174,7 +178,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
  ?></div>
 </div>
 
-<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
+<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
   <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th>
   <th class="n"><?= h(t('Prod')) ?></th><th class="n"><?= h(t('Alm')) ?></th><th class="n"><?= h(t('Fab')) ?></th><th class="n"><?= h(t('T.Art')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
 <?php
@@ -192,6 +196,8 @@ $fila = function (int $i, array $l) use ($bloquejat, $artsNo): string {
     $no = isset($artsNo[(int)($l['lin_art'] ?? 0)]);
     return '<tr' . ($no ? ' class="noexist" title="' . h(t('Aquest article no existeix.')) . '"' : '') . '><td><input name="' . $p . '[art]" class="n art" data-cerca="articles" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '" value="' . h($l['lin_art'] ?? '') . '" style="width:7ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:30ch"' . $ro . '></td>'
+         . '<td class="cx"><input name="' . $p . '[uni]" class="n uni" value="' . h($v($l['lin_uni'] ?? '', 0)) . '" style="width:5ch"' . $ro . '></td>'
+         . '<td class="cx"><input name="' . $p . '[en1]" class="n en1" value="' . h($v($l['lin_en1'] ?? '', 2)) . '" style="width:6ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[can]" class="n can" value="' . h($v($l['lin_can'] ?? '', 3)) . '" style="width:8ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[dev]" class="n dev" value="' . h($v($l['lin_dev'] ?? '', 3)) . '" style="width:7ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[pre]" class="n pre" value="' . h($v($l['lin_pre'] ?? '')) . '" style="width:8ch"' . $ro . '></td>'

@@ -46,10 +46,26 @@
     api('f=preu&art=' + encodeURIComponent(v) + '&cli=' + encodeURIComponent(cli.value)).then(function (d) {
       if (d.error) { pregunta(d.error, true).then(function () { i.value = ''; i.focus(); }); return; }
       q(tr, 'des').value = d.des; q(tr, 'pre').value = num(d.pre).toFixed(2); q(tr, 'iva').value = d.iva; if (!q(tr, 'dto').value && num(d.dto)) q(tr, 'dto').value = num(d.dto).toFixed(2);
-      recalcula(tr); var c = q(tr, 'can'); c.focus(); c.select();
+      var e1 = q(tr, 'en1'); if (e1 && !e1.value && num(d.env)) e1.value = num(d.env).toFixed(2);   // envàs de l'article
+      recalcula(tr); var c = (num(d.env) && veuCx() && q(tr, 'uni')) ? q(tr, 'uni') : q(tr, 'can'); c.focus(); c.select();   // amb envàs: a Caixa (com FACWIN)
     });
   });
-  tbody.addEventListener('input', function (ev) { var tr = ev.target.closest('tr'); recalcula(tr); if (tr === tbody.lastElementChild && !buida(tr)) afegeix(); });
+  tbody.addEventListener('input', function (ev) {
+    var tr = ev.target.closest('tr'); if (!tr) return;
+    if (ev.target.classList.contains('uni') || ev.target.classList.contains('en1')) {   // Caixa × Env. = Quantitat
+      var u = num(q(tr, 'uni').value), e = num(q(tr, 'en1').value); if (u && e) q(tr, 'can').value = (u * e).toFixed(3);
+    }
+    recalcula(tr); if (tr === tbody.lastElementChild && !buida(tr)) afegeix();
+  });
+  // Botó «Caixa i envàs: Sí/No» (com Compres i Albarans; el mateix record en aquest navegador que l'albarà)
+  var bcx = document.getElementById('bcxenv');
+  function veuCx() { return !form.classList.contains('sensecx'); }
+  if (bcx) {
+    var posaCx = function (veu) { form.classList.toggle('sensecx', !veu); bcx.setAttribute('aria-pressed', veu ? 'true' : 'false'); bcx.querySelector('.sino').textContent = veu ? (form.dataset.msgSi || 'Sí') : (form.dataset.msgNo || 'No'); };
+    var vc = form.dataset.cxdef === '1'; try { var g = localStorage.getItem('erp_venda_cx'); if (g !== null) vc = g === '1'; } catch (e) {}
+    posaCx(vc);
+    bcx.addEventListener('click', function () { var n = !veuCx(); posaCx(n); try { localStorage.setItem('erp_venda_cx', n ? '1' : '0'); } catch (e) {} });
+  }
   tbody.addEventListener('focusin', function (ev) { actual = ev.target.closest('tr'); });
   tbody.addEventListener('keydown', function (ev) {
     var i = ev.target;

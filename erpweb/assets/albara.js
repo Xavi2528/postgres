@@ -210,8 +210,22 @@
   tbody.addEventListener('input', function (ev) {
     var tr = ev.target.closest('tr'); if (!tr) return;
     if (tr === tbody.lastElementChild && (ev.target.classList.contains('art') || ev.target.classList.contains('des')) && ev.target.value) afegeixFila();
+    // Caixa × Env. = Quantitat (com FACWIN)
+    if (ev.target.classList.contains('uni') || ev.target.classList.contains('en1')) {
+      var u = num(tr.querySelector('.uni').value), e = num(tr.querySelector('.en1').value);
+      if (u && e) tr.querySelector('.can').value = fix(u * e, 3);
+    }
     recalcula(tr);
   });
+  // Botó «Caixa i envàs: Sí/No» (com Compres): amaga les dues columnes; es recorda en aquest navegador (de primeres, segons Envàs a les vendes de l'empresa)
+  var bcx = document.getElementById('bcxenv');
+  function veuCx() { return !form.classList.contains('sensecx'); }
+  if (bcx) {
+    var posaCx = function (veu) { form.classList.toggle('sensecx', !veu); bcx.setAttribute('aria-pressed', veu ? 'true' : 'false'); bcx.querySelector('.sino').textContent = veu ? (form.dataset.msgSi || 'Sí') : (form.dataset.msgNo || 'No'); };
+    var v = form.dataset.cxdef === '1'; try { var g = localStorage.getItem('erp_venda_cx'); if (g !== null) v = g === '1'; } catch (e) {}
+    posaCx(v);
+    bcx.addEventListener('click', function () { var n = !veuCx(); posaCx(n); try { localStorage.setItem('erp_venda_cx', n ? '1' : '0'); } catch (e) {} });
+  }
   // Codi d'article: si existeix, posa descripció, preu i IVA i passa a la quantitat; si no, ho diu i esborra el codi
   tbody.addEventListener('change', function (ev) {
     if (!ev.target.classList.contains('art')) return;
@@ -224,8 +238,10 @@
       tr.classList.remove('noexist'); tr.title = '';
       tr.querySelector('.des').value = d.des; tr.querySelector('.pre').value = fix(d.pre, 2); tr.querySelector('.iva').value = d.iva;
       if (!tr.querySelector('.dto').value) tr.querySelector('.dto').value = fix(d.dto, 2);
+      var en1 = tr.querySelector('.en1'); if (en1 && !en1.value && d.env) en1.value = fix(d.env, 2);   // envàs de l'article
       recalcula(tr);
-      var can = tr.querySelector('.can'); can.focus(); can.select();
+      // com FACWIN: si l'article té envàs i es veuen les columnes, es va a Caixa; si no, a Quantitat
+      var seg = (d.env && veuCx() && tr.querySelector('.uni')) ? tr.querySelector('.uni') : tr.querySelector('.can'); seg.focus(); seg.select();
     }).catch(function () {});
   });
 })();

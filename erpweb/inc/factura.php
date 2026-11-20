@@ -78,9 +78,10 @@ function fac_desa_linies(int $any, array $cab, array $ls): void {
     ex('DELETE FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k]); $n = 0;
     foreach ($ls as $l) {
         $imp = alb_import_linia((float)$l['can'], 0.0, (float)$l['pre'], (float)$l['dto']);
-        ex('INSERT INTO faclin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$any, $k, ++$n, $cab['alb_serie'], $cab['alb_num'], $l['art'] ?: null, mb_substr((string)$l['des'], 0, 35), (float)$l['can'], (float)$l['pre'],
-            (float)$l['iva'], (float)$l['dto'], $imp, $cab['alb_fec'], $cab['alb_cli'], $l['gru'] ?? null, ($l['alm'] ?? null) ?: 1]);
+        ex('INSERT INTO faclin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_uni, lin_en1)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$any, $k, ++$n, $cab['alb_serie'], $cab['alb_num'], $l['art'] ?: null, mb_substr((string)$l['des'], 0, 35), (float)$l['can'], (float)$l['pre'],
+            (float)$l['iva'], (float)$l['dto'], $imp, $cab['alb_fec'], $cab['alb_cli'], $l['gru'] ?? null, ($l['alm'] ?? null) ?: 1,
+            (float)($l['uni'] ?? 0) ?: null, (float)($l['en1'] ?? 0) ?: null]);   // Caixa i Env. (com FACWIN)
     }
 }
 /** Esborra una factura no comptabilitzada: els seus albarans tornen a quedar pendents. */

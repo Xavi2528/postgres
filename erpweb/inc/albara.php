@@ -61,11 +61,11 @@ function alb_desa_linies(int $any, string $k, array $c, array $ls): void {
 
 /** Preu d'un article per a un client (la tarifa del client; si no, la 1), IVA de l'article i descripció. */
 function alb_preu_article(int $art, int $cli): ?array {
-    $a = q1('SELECT a.art_cod, a.art_des, a.art_gru, a.art_alm, t.tpci FROM articles a LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?', [$art]);
+    $a = q1('SELECT a.art_cod, a.art_des, a.art_gru, a.art_alm, a.art_cenv, t.tpci FROM articles a LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?', [$art]);
     if (!$a) return null;
     $c = $cli ? q1('SELECT cli_tar, cli_esp FROM clients WHERE cli_cod = ?', [$cli]) : null;
     $tars = array_values(array_filter([(int)($c['cli_esp'] ?? -1), (int)($c['cli_tar'] ?? 1), 1], fn($x) => $x > 0));
     $p = null; foreach ($tars as $tar) { $p = q1('SELECT pv1, dto1 FROM artpreu WHERE art_cod = ? AND art_tar = ?', [$art, $tar]); if ($p) break; }
     return ['cod' => (int)$a['art_cod'], 'des' => (string)$a['art_des'], 'iva' => (float)($a['tpci'] ?? 0), 'pre' => (float)($p['pv1'] ?? 0), 'dto' => (float)($p['dto1'] ?? 0),
-            'gru' => $a['art_gru'], 'alm' => $a['art_alm']];
+            'gru' => $a['art_gru'], 'alm' => $a['art_alm'], 'env' => (float)($a['art_cenv'] ?? 0)];   // env: unitats per envàs (Caixa × Env. = Quantitat, com FACWIN)
 }

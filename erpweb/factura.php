@@ -26,7 +26,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             $art = (int)($l['art'] ?? 0); if (!$art && trim((string)($l['des'] ?? '')) === '') continue;
             $a = $art ? q1('SELECT art_cod, art_gru, art_alm FROM articles WHERE art_cod = ?', [$art]) : null;
             if ($art && !$a) throw new RuntimeException("L'article $art no existeix.");
-            $ls[] = ['art' => $art ?: null, 'des' => trim((string)($l['des'] ?? '')), 'can' => $N($l['can'] ?? 0), 'pre' => $N($l['pre'] ?? 0), 'iva' => $N($l['iva'] ?? 0), 'dto' => $N($l['dto'] ?? 0),
+            $ls[] = ['art' => $art ?: null, 'des' => trim((string)($l['des'] ?? '')), 'uni' => $N($l['uni'] ?? 0), 'en1' => $N($l['en1'] ?? 0), 'can' => $N($l['can'] ?? 0), 'pre' => $N($l['pre'] ?? 0), 'iva' => $N($l['iva'] ?? 0), 'dto' => $N($l['dto'] ?? 0),
                      'gru' => $a['art_gru'] ?? null, 'alm' => $a['art_alm'] ?? null];
         }
         $pdo = db(); $pdo->beginTransaction();
@@ -65,7 +65,7 @@ if ($k === '' && !isset($_GET['nou']) && !isset($err0)) { $u = q1('SELECT alb_cl
 $cab = $k !== '' ? q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) : null;
 $nou = !$cab;
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
-$linAlb = $cab ? q('SELECT l.lin_art, MAX(l.lin_des) lin_des, SUM(COALESCE(l.lin_can, 0)) lin_can, SUM(COALESCE(l.lin_dev, 0)) lin_dev, l.lin_pre, l.lin_iva, l.lin_dto, SUM(COALESCE(l.lin_imp, 0)) lin_imp, MAX(l.lin_lot) lin_lot
+$linAlb = $cab ? q('SELECT l.lin_art, MAX(l.lin_des) lin_des, SUM(COALESCE(l.lin_uni, 0)) lin_uni, MAX(l.lin_en1) lin_en1, SUM(COALESCE(l.lin_can, 0)) lin_can, SUM(COALESCE(l.lin_dev, 0)) lin_dev, l.lin_pre, l.lin_iva, l.lin_dto, SUM(COALESCE(l.lin_imp, 0)) lin_imp, MAX(l.lin_lot) lin_lot
              FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave WHERE c.`any` = ? AND c.alb_fact = ?
              GROUP BY l.lin_art, l.lin_pre, l.lin_iva, l.lin_dto ORDER BY MIN(c.alb_fec), MIN(l.lin_num)', [$any, $k]) : [];
 $linMa = $cab ? q('SELECT * FROM faclin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]) : [];
@@ -94,7 +94,8 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
   data-msg-esb="<?= h(t('Esborrar la factura') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '? ' . t('Els seus albarans tornaran a estar pendents.')) ?>"
   data-msg-alta="<?= h(t('La factura %s no existeix. La vols donar d\'alta?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-cli="<?= h(t('Primer posa el client.')) ?>"
-  data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-msg-cop-titol="<?= h(t('Copiar factura')) ?>" data-msg-cop-cap="<?= h(t('Aquest client no té factures anteriors.')) ?>">
+  data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-msg-cop-titol="<?= h(t('Copiar factura')) ?>" data-msg-cop-cap="<?= h(t('Aquest client no té factures anteriors.')) ?>"
+  data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-cxdef="<?= !empty(ficha_empresa()['em_env']) ? 1 : 0 ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" value=""><input type="hidden" name="sortir" value="">
 <div class="albcap">
  <div class="col">
@@ -107,31 +108,35 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" value="<?= h((string)$cab['alb_cli']) ?>" class="n" style="width:8ch" required<?= ($albs || $bloc) ? ' readonly tabindex="-1"' : ' data-cerca="clients" data-cerca-titol="' . h(t('Cercar client')) . ' (F2)"' ?>></label>
-    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"<?= $bloc ? ' readonly' : '' ?>></label>
-    <label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:30ch"<?= $bloc ? ' readonly' : '' ?>></label>
-  </div>
-  <?php if (!$bloc): ?><div class="fila botsprov">
-    <button type="button" id="bartc" class="bcopia" title="<?= h(t('Articles que ha comprat aquest client')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del client')) ?> (F3)</button>
-    <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button>
+    <?php if (!$bloc): // com l'albarà: els botons a la fila del client ?>
     <button type="button" id="bcopc" class="bcopia" title="<?= h(t('Copiar les línies d\'una factura anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar factura')) ?></button>
-  </div><?php endif; ?>
-  <?php if (!$nou): ?><div class="facestat"><b><?= $apunt ? h(t('Comptabilitat Apunt') . ' ' . $apunt['lin_clave']) : ($bloc ? h(t('Comptabilitzada')) : h(t('Pendent de comptabilitzar'))) ?></b><?= $bloc ? '<b>' . h(t('No Modificable')) . '</b>' : '' ?></div><?php endif; ?>
+    <button type="button" id="bartc" class="bcopia" title="<?= h(t('Articles que ha comprat aquest client')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del client')) ?> (F3)</button>
+    <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button><?php endif; ?>
+    <button type="button" id="bcxenv" class="bcopia" aria-pressed="true" title="<?= h(t('Veure o amagar les columnes Caixa i Env.')) ?>"><?= h(t('Caixa i envàs')) ?>: <b class="sino"><?= h(t('Sí')) ?></b></button>
+    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"<?= $bloc ? ' readonly' : '' ?>></label>
+    <label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:18ch"<?= $bloc ? ' readonly' : '' ?>></label>
+  </div>
  </div>
+ <div class="facdreta">
  <div class="clidades" id="clidades"><?php $c = $cli ?? [];
    echo '<span class="cd">' . h($c['cli_raz'] ?? '') . '</span><span class="cd">' . h($c['cli_nom'] ?? '') . '</span><span class="cd">' . h(trim(($c['cli_dom'] ?? '') . ' ' . ($c['cli_pob'] ?? ''))) . '</span>'
       . '<span class="cd2"><span class="cd">' . h($c['cli_dni'] ?? '') . '</span><span class="cd">' . h($c['cli_te1'] ?? '') . '</span></span>'; ?></div>
+  <?php if (!$nou): ?><div class="facestat"><b><?= $apunt ? h(t('Comptabilitat Apunt') . ' ' . $apunt['lin_clave']) : ($bloc ? h(t('Comptabilitzada')) : h(t('Pendent de comptabilitzar'))) ?></b><?= $bloc ? '<b>' . h(t('No Modificable')) . '</b>' : '' ?></div><?php endif; ?>
+ </div>
 </div>
 <?php if ($linAlb): ?>
-<div class="rej linies facalb"><table><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?> <small>(<?= h(t('dels albarans: es modifiquen a l\'albarà')) ?>)</small></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
-<?php foreach ($linAlb as $l) echo '<tr><td class="n">' . h((string)$l['lin_art']) . '</td><td>' . h((string)$l['lin_des']) . '</td><td class="n">' . $q3($l['lin_can']) . '</td><td class="n vermell">' . $q3($l['lin_dev']) . '</td><td class="n">' . $m($l['lin_pre']) . '</td><td class="n">' . h((string)(float)$l['lin_iva']) . '</td><td class="n">' . $m($l['lin_dto']) . '</td><td class="n imp">' . $m($l['lin_imp']) . '</td><td>' . h((string)($l['lin_lot'] ?? '')) . '</td></tr>'; ?>
+<div class="rej linies facalb"><table><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?> <small>(<?= h(t('dels albarans: es modifiquen a l\'albarà')) ?>)</small></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th><?= h(t('Lote')) ?></th></tr></thead><tbody>
+<?php foreach ($linAlb as $l) echo '<tr><td class="n">' . h((string)$l['lin_art']) . '</td><td>' . h((string)$l['lin_des']) . '</td><td class="n cx">' . ((float)$l['lin_uni'] ? h((string)(float)$l['lin_uni']) : '') . '</td><td class="n cx">' . ((float)$l['lin_en1'] ? $m($l['lin_en1']) : '') . '</td><td class="n">' . $q3($l['lin_can']) . '</td><td class="n vermell">' . $q3($l['lin_dev']) . '</td><td class="n">' . $m($l['lin_pre']) . '</td><td class="n">' . h((string)(float)$l['lin_iva']) . '</td><td class="n">' . $m($l['lin_dto']) . '</td><td class="n imp">' . $m($l['lin_imp']) . '</td><td>' . h((string)($l['lin_lot'] ?? '')) . '</td></tr>'; ?>
 </tbody></table></div>
 <?php endif; ?>
-<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th></tr></thead><tbody>
+<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th></tr></thead><tbody>
 <?php
 $fila = function (int $i, array $l) use ($bloc, $fv): string {
     $ro = $bloc ? ' readonly' : ''; $p = 'l[' . $i . ']';
     $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input name="' . $p . '[' . $c . ']" class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . $extra . '></td>';
+    $cx = fn($c, $cls, $v, $w) => str_replace('<td>', '<td class="cx">', $in($c, $cls, $v, $w));
     return '<tr>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 32, ' maxlength="35"')
+         . $cx('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $cx('en1', 'n en1', $fv($l['lin_en1'] ?? '', 2), 6)
          . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8) . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 2), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . '</tr>';
 };
