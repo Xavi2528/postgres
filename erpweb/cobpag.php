@@ -70,7 +70,8 @@ try { $rs = q("SELECT v.*, t.$tr raz FROM `$tb` v LEFT JOIN `$tn` t ON t.$tk = v
 catch (Throwable $e) { error_log('erpweb cobpag: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 head('Gestió Cobrament-Pagament');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-finestra('Gestió Cobrament-Pagament', 'cobrament', [['cercar', 'Buscar', 'id:bbusca'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Entrega a compte', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
+finestra('Gestió Cobrament-Pagament', 'cobrament', [['cercar', 'Buscar', 'id:bbusca'], ['llistat', $cob ? 'Norma 19 (pendent)' : 'Norma 34 (pendent)'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Entrega a compte', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']],
+    '<b class="cpnorma">' . h($cob ? 'Norma 19' : 'Norma 34') . '</b>' . $avis);
 $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
 ?>
 <?php // Filtres col·locats com la FACWIN (captura de l'usuari, 21/11/2026): a l'esquerra Pagament/Cobrament i Sèrie; Document, Venciment i Codi
@@ -87,8 +88,8 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
     <div class="cpk"><label class="k"><input type="checkbox" name="hist" value="1"<?= $hist ? ' checked' : '' ?>> <?= h(t('Històric')) ?></label></div>
   </div>
   <div class="cpcol"><b><?= h(t('Venciment')) ?></b>
-    <label class="cpl"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= h($des) ?>"></label>
-    <label class="cpl"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= h($fin) ?>"></label>
+    <label class="cpl"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= h($des) ?>" class="ambdia"><small class="diaset"></small></label>
+    <label class="cpl"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= h($fin) ?>" class="ambdia"><small class="diaset"></small></label>
     <div class="cpk"><label class="k"><input type="checkbox" name="norem" value="1"<?= !empty($g['norem']) ? ' checked' : '' ?>> <?= h(t('No Remesa')) ?></label></div>
     <div class="cpk"><label class="k"><input type="checkbox" name="nonorma" value="1"<?= !empty($g['nonorma']) ? ' checked' : '' ?>> <?= h(t('No Norma Bancària')) ?></label></div>
   </div>
@@ -101,16 +102,17 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 </form>
 <form method="post" id="fliq" action="cobpag.php?<?= h(http_build_query(array_diff_key($_GET, ['csrf' => 1]))) ?>" data-msg="<?= h(t('Es liquidaran els venciments marcats. És correcte?')) ?>" data-msgd="<?= h(t('Els venciments marcats tornaran a previsió. És correcte?')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="accio" value="liq"><input type="hidden" name="tip" value="<?= $cob ? 'cob' : 'pag' ?>">
-<div class="fila cpliq"><b><?= h(t('Liquidar')) ?>:</b>
+<?php // Liquidar (com FACWIN, amb el botó de la barra): finestreta amb la data, la subcompta del banc i l'import ?>
+<dialog id="dliq" class="dacomp"><h3><?= h(t('Liquidar')) ?> <span class="mut" id="cpsel"></span></h3>
   <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="fliq" value="<?= date('Y-m-d') ?>"></label>
   <label class="c"><span><?= h(t('Subcompta banc')) ?></span><input name="banc" style="width:11ch" data-cerca="subctes" value="<?= h((string)($_POST['banc'] ?? '')) ?>"></label>
-  <label class="c"><span><?= h(t('Import (si en marques un)')) ?></span><input name="imp" class="n" style="width:10ch"></label>
-  <span class="mut" id="cpsel"></span></div>
+  <label class="c"><span><?= h(t('Import')) ?></span><input name="imp" class="n" style="width:10ch" placeholder="<?= h(t('si en marques un')) ?>"></label>
+  <p class="fila"><button type="button" id="liqok"><?= h(t('Liquidar')) ?></button><button type="button" class="sec" id="liqno"><?= h(t('Sortir')) ?></button></p></dialog>
 <div class="rej cpgrid"><table><thead><tr><th><input type="checkbox" id="cptots" title="<?= h(t('Marcar tots')) ?>"></th><th><?= h(t('Document')) ?></th><th><?= h(t('Data')) ?></th><th><?= h(t('Venciment')) ?></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Raó Social')) ?></th>
   <th class="n"><?= h(t('Total Fra.')) ?></th><th class="n"><?= h(t('Import')) ?></th><th><?= h(t('Subcompta')) ?></th><th class="n"><?= h(t('Remesa')) ?></th><th><?= h(t('Previsió')) ?></th><th><?= h(t('Norma')) ?></th></tr></thead><tbody>
 <?php $tot = 0.0; foreach ($rs as $r) { $tot += (float)$r['alb_pts']; $id = $r['alb_clavef'] . '|' . $r['alb_any'] . '|' . $r['alb_num'];
-  echo '<tr' . (trim((string)$r['alb_cta']) !== '' && $r['alb_clavef'] !== VENC_ACOMPTE ? ' class="pagat"' : '') . ' title="' . h($r['alb_est'] === 'A' ? t('Pagat amb entrega a compte') . ' ' . $r['alb_hor'] : ($r['alb_clavef'] === VENC_ACOMPTE ? t('Entrega a compte: Total = entregat, Import = per aplicar') : '')) . '"><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td>' . h($dd($r['alb_fec'])) . '</td><td>' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
-     . '<td class="n">' . ($r['alb_ptsf'] !== null ? $m($r['alb_ptsf']) : '') . '</td><td class="n">' . $m($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . ((int)$r['alb_rem'] ? (int)$r['alb_rem'] : '') . '</td><td>' . h((string)$r['alb_ctab']) . '</td><td>' . h($dd($r['alb_fecn'])) . '</td></tr>'; }
+  echo '<tr' . (trim((string)$r['alb_cta']) !== '' && $r['alb_clavef'] !== VENC_ACOMPTE ? ' class="pagat"' : '') . ' title="' . h($r['alb_est'] === 'A' ? t('Pagat amb entrega a compte') . ' ' . $r['alb_hor'] : ($r['alb_clavef'] === VENC_ACOMPTE ? t('Entrega a compte: Total = entregat, Import = per aplicar') : '')) . '"><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td><b>' . h($dd($r['alb_fec'])) . '</b></td><td class="n">' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
+     . '<td class="n">' . ($r['alb_ptsf'] !== null ? $m($r['alb_ptsf']) : '') . '</td><td class="n">' . $m($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . (int)$r['alb_rem'] . '</td><td>' . h((string)$r['alb_ctab']) . '</td><td>' . h($dd($r['alb_fecn'])) . '</td></tr>'; }
 if (!$rs) echo '<tr><td colspan="12" class="mut">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr>'; ?>
 </tbody></table></div>
 <p class="cptot"><?= count($rs) ?> <?= h(t('venciments')) ?> · <?= h(t('Total')) ?> <b><?= $m($tot) ?></b><?= count($rs) >= 1500 ? ' · ' . h(t('(només els 1.500 primers: afina els filtres)')) : '' ?></p>
@@ -140,7 +142,18 @@ if (!$rs) echo '<tr><td colspan="12" class="mut">' . h(t('No hi ha Dades entre a
   fl.addEventListener('change', compte);
   document.getElementById('cptots').addEventListener('change', function () { var v = this.checked; fl.querySelectorAll('input[name="sel[]"]').forEach(function (c) { c.checked = v; }); compte(); });
   function envia(acc, msg) { document.getElementById('accio').value = acc; window.erpPregunta(msg).then(function (si) { if (si) fl.submit(); }); }
-  document.getElementById('bliq').addEventListener('click', function () { envia('liq', fl.dataset.msg); });
+  // Liquidar: primer s'han de marcar venciments; s'obre la finestreta (data, banc, import) i després es confirma
+  var dl = document.getElementById('dliq');
+  document.getElementById('bliq').addEventListener('click', function () {
+    if (!fl.querySelector('input[name="sel[]"]:checked')) { window.erpPregunta(<?= json_encode(t('Marca algun venciment.')) ?>, true); return; }
+    compte(); dl.showModal(); dl.querySelector('[name=banc]').focus();
+  });
+  document.getElementById('liqno').addEventListener('click', function () { dl.close(); });
+  document.getElementById('liqok').addEventListener('click', function () { dl.close(); envia('liq', fl.dataset.msg); });
+  // Dia de la setmana al costat de les dates de venciment (com FACWIN)
+  var dies = <?= json_encode(array_map('t', ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'])) ?>;
+  function posaDia(i) { var s = i.parentNode.querySelector('.diaset'); if (!s) return; var d = i.value ? new Date(i.value + 'T12:00:00') : null; s.textContent = d && !isNaN(d) ? dies[d.getDay()] : ''; }
+  document.querySelectorAll('input.ambdia').forEach(function (i) { posaDia(i); i.addEventListener('change', function () { posaDia(i); }); });
   document.getElementById('bdesf').addEventListener('click', function () { envia('desfer', fl.dataset.msgd); });
 })();
 </script>
