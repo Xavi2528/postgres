@@ -323,7 +323,7 @@ form[data-buida] input:disabled, form[data-buida] select:disabled, form[data-bui
 .rej.cpgrid tr.pagat td{color:#2e7d32}
 .cptot{flex:none;margin:4px 0;text-align:right}
 /* Gestió Cobrament-Pagament: filtres com FACWIN (21/11/2026) */
-form.cpfil2{flex:none;display:flex;flex-wrap:wrap;gap:6px 26px;align-items:flex-start;margin-bottom:4px}
+form.cpfil2,.finestra > .fcos > form.cpfil2{flex:none;display:flex;flex-direction:row;flex-wrap:wrap;gap:4px 34px;align-items:flex-start;margin-bottom:6px}
 form.cpfil2 .cpc1{display:flex;flex-direction:column;gap:8px;padding-top:6px}
 form.cpfil2 .cptip{display:flex;gap:22px;padding:10px 14px;margin:0}
 form.cpfil2 .cpser{display:flex;gap:10px;align-items:center;padding:6px 14px;margin:0}
@@ -333,7 +333,8 @@ form.cpfil2 .cpl{display:flex;align-items:center;gap:6px}form.cpfil2 .cpl span{w
 form.cpfil2 .cpk{display:flex;gap:30px;padding-left:4.8em}
 form.cpfil2 input[type=date]{width:14ch}
 form.cpfil2 .diaset{width:7em;font-size:13px}
-.cpnorma{font-size:17px;margin:0 18px}
+.feines .ftxt{font-size:17px;white-space:nowrap;padding:0 6px;color:#222}.feines .fb.off .ftxt{color:#222}
+form.cpfil2 .cpc1{padding-top:0;gap:6px}
 form.cpfil2 .cpsc{margin:4px 0 0;padding:2px 10px 6px}
 form.cpfil2 .cpsc div{display:flex;gap:10px;align-items:center}form.cpfil2 .cpsc div:first-child{padding-left:7.5em;gap:7em}
 /* Subcomptes */

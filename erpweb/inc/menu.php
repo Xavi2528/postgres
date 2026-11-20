@@ -103,6 +103,7 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
         if ($b === '|') { echo '<span class="fsep"></span>'; continue; }
         [$ic, $tx, $acc] = $b + [2 => null];
         $tt = h(t($tx)); $in = icona_f($ic) . '<span class="vh">' . $tt . '</span>';
+        if ($ic === 'txt') $in = '<b class="ftxt">' . $tt . '</b>';   // botó de text (com «Norma 34» a FACWIN)
         if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t('Encara no està fet')) . '">' . $in . '</span>'; continue; }
         [$tipus, $v] = explode(':', $acc, 2);
         if ($tipus === 'href') echo '<a class="fb" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';
