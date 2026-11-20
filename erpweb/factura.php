@@ -127,8 +127,8 @@ $seg = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie
 head('Factures Emeses');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 finestra('Factures Emeses', 'factura', [
-    ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
-    ['nou', 'Factura nova', 'href:factura.php?nou=1'], ['albara', 'Generar Factures', 'href:generar_fac.php?m=pend'], ['llistat', 'Llistat Factures', 'href:llistalb.php?doc=fac'], '|',
+    ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
+    ['albara', 'Generar Factures', 'href:generar_fac.php?m=pend'], ['llistat', 'Llistat Factures', 'href:llistalb.php?doc=fac'], '|',
     ['imprimir', 'Imprimir', !$nou ? 'pdf:factura_imp.php?k=' . rawurlencode($k) : null], ['esborrar', 'Esborrar la factura', !$nou && !$bloc ? 'id:besb' : null],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar factura (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
@@ -166,7 +166,7 @@ document.addEventListener('DOMContentLoaded', function () {
   data-msg-alta="<?= h(t('La factura %s no existeix. La vols donar d\'alta?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-cli="<?= h(t('Primer posa el client.')) ?>"
   data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-msg-cop-titol="<?= h(t('Copiar factura')) ?>" data-msg-cop-cap="<?= h(t('Aquest client no té factures anteriors.')) ?>"
-  data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-cxdef="<?= !empty(ficha_empresa()['em_env']) ? 1 : 0 ?>">
+  data-msg-si="<?= h(t('Envàs SÍ')) ?>" data-msg-no="<?= h(t('Envàs NO')) ?>" data-cxdef="<?= !empty(ficha_empresa()['em_env']) ? 1 : 0 ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" value=""><input type="hidden" name="sortir" value="">
 <div class="albcap">
  <div class="col">
@@ -182,9 +182,7 @@ document.addEventListener('DOMContentLoaded', function () {
     <?php if (!$bloc): // com l'albarà: els botons a la fila del client ?>
     <button type="button" id="bcopc" class="bcopia" title="<?= h(t('Copiar les línies d\'una factura anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar factura')) ?></button>
     <button type="button" id="bartc" class="bcopia" title="<?= h(t('Articles que ha comprat aquest client')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del client')) ?> (F3)</button>
-    <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button><?php endif; ?>
-    <button type="button" id="bcxenv" class="bcopia" aria-pressed="true" title="<?= h(t('Veure o amagar les columnes Caixa i Env.')) ?>"><?= h(t('Caixa i envàs')) ?>: <b class="sino"><?= h(t('Sí')) ?></b></button>
-    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"<?= $bloc ? ' readonly' : '' ?>></label>
+    <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button><?php endif; ?>    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:32ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <?php if (!$nou): // Comptabilitat (21/11/2026): vermell = comptabilitzada (amb l'apunt i el botó per esborrar-lo), verd = pendent ?>
     <span class="comptab <?= $bloc ? 'si' : 'no' ?>"><?= $bloc ? h(t('Comptabilitzada')) . ($apunts ? ' · ' . h(t(count($apunts) > 1 ? 'Apunts' : 'Apunt')) : '') : h(t('Pendent de comptabilitzar')) ?>

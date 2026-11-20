@@ -334,6 +334,9 @@ form.cpfil2 .cpk{display:flex;gap:30px;padding-left:4.8em}
 form.cpfil2 input[type=date]{width:14ch}
 form.cpfil2 .diaset{width:7em;font-size:13px}
 .feines .ftxt{font-size:17px;white-space:nowrap;padding:0 6px;color:#222}.feines .fb.off .ftxt{color:#222}
+/* Albarà i factura: botó Envàs SÍ (verd) / NO (vermell) a la barra, al costat d'Inserir/Esborrar línia */
+.feines #bcxenv .ftxt{font-size:15px;color:#fff;border-radius:5px;padding:6px 10px;background:#888}
+.feines #bcxenv.envsi .ftxt{background:#2e7d32}.feines #bcxenv.envno .ftxt{background:#c62828}
 form.cpfil2 .cpc1{padding-top:0;gap:6px}
 form.cpfil2 .cpsc{margin:4px 0 0;padding:2px 10px 6px}
 form.cpfil2 .cpsc div{display:flex;gap:10px;align-items:center}form.cpfil2 .cpsc div:first-child{padding-left:7.5em;gap:7em}

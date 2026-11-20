@@ -61,7 +61,9 @@
   var bcx = document.getElementById('bcxenv');
   function veuCx() { return !form.classList.contains('sensecx'); }
   if (bcx) {
-    var posaCx = function (veu) { form.classList.toggle('sensecx', !veu); bcx.setAttribute('aria-pressed', veu ? 'true' : 'false'); bcx.querySelector('.sino').textContent = veu ? (form.dataset.msgSi || 'Sí') : (form.dataset.msgNo || 'No'); };
+    var posaCx = function (veu) { form.classList.toggle('sensecx', !veu); bcx.setAttribute('aria-pressed', veu ? 'true' : 'false');
+      var tx = bcx.querySelector('.ftxt') || bcx.querySelector('.sino'); if (tx) tx.textContent = veu ? (form.dataset.msgSi || 'Envàs SÍ') : (form.dataset.msgNo || 'Envàs NO');
+      bcx.classList.toggle('envsi', veu); bcx.classList.toggle('envno', !veu); };   // botó de la barra: verd SÍ / vermell NO
     var vc = form.dataset.cxdef === '1'; try { var g = localStorage.getItem('erp_venda_cx'); if (g !== null) vc = g === '1'; } catch (e) {}
     posaCx(vc);
     bcx.addEventListener('click', function () { var n = !veuCx(); posaCx(n); try { localStorage.setItem('erp_venda_cx', n ? '1' : '0'); } catch (e) {} });
