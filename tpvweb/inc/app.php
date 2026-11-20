@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.20 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.21 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -103,6 +103,14 @@ function base_empresa(): string {
         $b = (string)(qc1('SELECT base_datos FROM empresas WHERE base_tpv = ?', [$cur])['base_datos'] ?? '');
     } catch (Throwable $e) { $b = ''; }
     return $b = nombre_base_ok($b) ? $b : '';
+}
+/** La botiga encara és de PROVES (fitxa Botigues de l'Oficina, Funcionament: t49ten.em_real <> 1): la caixa ho mostra ben visible.
+ *  Només per a botigues directes; sense la columna (encara no s'ha obert la fitxa a l'Oficina) també és de proves. */
+function botiga_proves(): bool {
+    static $r = null; if ($r !== null) return $r;
+    if (!directa_oficina() || ($B = base_empresa()) === '') return $r = false;
+    try { $x = q1("SELECT em_real FROM `$B`.t49ten WHERE em_cod = ?", [(int)($_SESSION['tienda_cod'] ?? 0)]); return $r = (int)($x['em_real'] ?? 0) !== 1; }
+    catch (Throwable $e) { return $r = true; }
 }
 /** Fitxa Empresa de l'Oficina per a aquesta botiga (botiga directa): l'empresa de FACWIN de la botiga (t49ten.em_emp, si no la 1),
  *  la de l'any de treball o la darrera d'abans. Hi ha Control Stock (em_st) i Devolucions (em_dev). null = no és directa o no hi és. */

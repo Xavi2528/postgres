@@ -2,6 +2,10 @@
 require __DIR__ . '/inc/app.php'; require_login();
 head('Caja', 'caja.php', true);
 ?>
+<?php if (botiga_proves()): // fitxa Botigues de l'Oficina: Funcionament = PROVES ?>
+<div class="franja-proves" role="status">PROVES – aquests tiquets no són reals (la botiga ven amb FACWIN)</div>
+<style>.franja-proves{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:900;background:#d9a400;color:#000;font-weight:700;font-size:13px;padding:2px 14px;border-radius:0 0 8px 8px;box-shadow:0 2px 6px rgba(0,0,0,.3);pointer-events:none;opacity:.92;white-space:nowrap}</style>
+<?php endif; ?>
 <div class="pos" id="pos">
   <section class="L">
     <div class="info" id="info">Sin cliente · Tarifa GENERAL</div>

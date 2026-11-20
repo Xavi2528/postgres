@@ -11,6 +11,7 @@ const CAMPS_BOT = [
     'em_nom' => ['t', 30], 'em_dir' => ['t', 30], 'em_pob' => ['t', 30], 'em_pro' => ['t', 25], 'em_pos' => ['t', 5],
     'em_te1' => ['t', 12], 'em_te2' => ['t', 12], 'em_cli' => ['n'], 'em_ser' => ['k'], 'em_pant' => ['k'], 'em_alm' => ['k'],
     'em_feca' => ['d'], 'em_baja' => ['b'], 'em_mes' => ['b'], 'em_env' => ['t', 60],
+    'em_real' => ['l', [0, 1]],   // Funcionament (21/11/2026): 0 = PROVES (la botiga ven amb FACWIN, la web és per provar), 1 = REAL (ven amb la web)
     // Dades Comptabilitat
     'em_emp' => ['t', 6], 'em_cta' => ['t', 9], 'em_cai' => ['t', 30], 'em_serc' => ['k'], 'em_ten1' => ['n'],
     // Despesses (import diari)
@@ -23,6 +24,9 @@ const CAMPS_TIQ = [
     'em_exc' => ['b'], 'em_lin1' => ['t', 40], 'em_lin2' => ['t', 40], 'em_lin3' => ['t', 40], 'em_exl' => ['b'], 'em_term' => ['n'], 'em_cta' => ['t', 9],
     'em_logo' => ['t', 60], 'em_bl' => ['t', 6],
 ];
+
+// Columna nova: Funcionament de la botiga (Proves / Real). Per defecte Proves.
+botiga_real_col();
 
 /** Les files d'una rejilla editable (tar[], sub[], tre[]): les que tenen codi i no estan marcades per esborrar. */
 function bot_files(string $nom): array {
@@ -80,7 +84,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($cli !== '' && (int)$cli > 0 && !q1('SELECT 1 x FROM clients WHERE cli_cod = ?', [(int)$cli])) throw new RuntimeException("El client $cli no existeix.");
             $pdo->beginTransaction();
             if (!$existeix) ex('INSERT INTO t49ten (em_cod) VALUES (?)', [$cod]);
+            $realAbans = (int)(q1('SELECT em_real FROM t49ten WHERE em_cod = ?', [$cod])['em_real'] ?? 0);
             f_guardar('t49ten', CAMPS_BOT, 'em_cod = ?', [$cod]);
+            $realAra = (int)($_POST['em_real'] ?? $realAbans);
+            if ($realAra !== $realAbans) registre('botiga_funcionament', 'Botiga ' . $cod . ': ' . ($realAbans ? 'REAL' : 'PROVES') . ' → ' . ($realAra ? 'REAL' : 'PROVES'));
             bot_desar_pestanyes($cod);
             $pdo->commit();
             if (!empty($_POST['seguent'])) { header('Location: botiga.php?desat=' . $cod); exit; }   // Esc → desar: torna a la fitxa en blanc
@@ -166,6 +173,8 @@ $dis = $buida ? ' disabled' : '';
    <span class="blau" id="nomcli"><?= h($nomCli) ?></span>
    <?= f_sel('em_ser', 'Serie Albarans (Previsió Forn)', $f, $series) ?></div>
   <div class="fila"><?= f_txt('em_nom', 'Nom', $f, 30, 32, $altaNova ? ' autofocus required' : '') ?><?= f_dat('em_feca', 'Data alta', $f) ?><?= f_chk('em_baja', 'Baixa', $f) ?></div>
+  <?php $fr = $f; $fr['em_real'] = (string)(int)($f['em_real'] ?? 0); ?>
+  <div class="fila funcionament<?= $fr['em_real'] === '1' ? ' real' : ' proves' ?>"><?= f_radios('em_real', 'Funcionament', $fr, ['0' => 'PROVES: ven amb FACWIN, la web és només per provar', '1' => 'REAL: ven amb la web']) ?></div>
   <?= f_txt('em_dir', 'Domicili', $f, 30, 32) ?>
   <div class="fila"><?= f_txt('em_pob', 'Població', $f, 30, 32) ?><?= f_txt('em_pos', 'C.Postal', $f, 5, 6) ?><?= f_sel('em_pant', 'Pantalla Venta', $f, $pantalles) ?></div>
   <div class="fila"><?= f_txt('em_pro', 'Provincia', $f, 25, 32) ?><?= f_txt('em_te1', 'Tel.', $f, 12, 13) ?><?= f_txt('em_te2', '', $f, 12, 13) ?>

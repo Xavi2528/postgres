@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.78 · 21/11/2026';
+const ERP_VERSION = '0.79 · 21/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -90,6 +90,12 @@ function treb_mode(array $t, ?array $term): string {
     if (term_es_obrador($term) && (!empty($t['g_ob']) || !empty($t['g_ofi']))) return 'obrador';
     if ((int)($term['em_ofi'] ?? 0) !== 1 && !term_es_obrador($term) && (int)($term['em_tpv'] ?? 0) !== 1 && !empty($t['g_ofi'])) return 'oficina';   // terminal d'abans sense ús marcat
     return '';
+}
+/** Columna Funcionament de la fitxa Botigues (21/11/2026): t49ten.em_real 0 = PROVES (ven amb FACWIN), 1 = REAL (ven amb la web). */
+function botiga_real_col(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 't49ten' AND column_name = 'em_real'")) ex('ALTER TABLE t49ten ADD COLUMN IF NOT EXISTS em_real TINYINT(1) NULL DEFAULT 0'); }
+    catch (Throwable $e) { error_log('erpweb em_real: ' . $e->getMessage()); }
 }
 /** El terminal pot entrar a l'Obrador: casella Obrador de la fitxa (em_obr, 21/11/2026: qualsevol terminal pot ser obrador),
  *  o els d'abans que tenien posada la botiga de l'obrador (em_pan). */
