@@ -22,14 +22,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
     csrf_check();
     try {
         db()->beginTransaction();
-        $ap = q1("SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1", [$any, '%/' . $k]);
-        if (!$ap) throw new RuntimeException('Aquesta factura no té cap apunt.');
+        // l'apunt triat (una factura en pot tenir més d'un), i ha de ser d'aquesta factura
+        $apc = preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['ap'] ?? ''));
+        $ap = q1("SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras LIKE ?" . ($apc !== '' ? ' AND lin_clave = ?' : '') . ' LIMIT 1', array_merge([$any, '%/' . $k], $apc !== '' ? [$apc] : []));
+        if (!$ap) throw new RuntimeException('Aquesta factura no té aquest apunt.');
         // altres documents a l'apunt, venciments cobrats o remesats, o el cobrament dins l'apunt: no es toca (per si de cas)
         if (($motiu = fac_apunt_bloqueig($any, $k, (string)$ap['lin_clave'])) !== null) throw new RuntimeException($motiu);
         $n = ex('DELETE FROM diario WHERE `any` = ? AND lin_clave = ?', [$any, $ap['lin_clave']]);
-        ex('UPDATE faccabc SET alb_cont = NULL WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+        $queden = q1("SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1", [$any, '%/' . $k]);
+        if (!$queden) ex('UPDATE faccabc SET alb_cont = NULL WHERE `any` = ? AND alb_clave = ?', [$any, $k]);   // ja no en té cap: pendent (verd)
         db()->commit();
-        registre('apunt_esborrat', 'Factura ' . $k . ': apunt ' . $ap['lin_clave'] . ' (' . $n . ' línies)');
+        registre('apunt_esborrat', 'Factura ' . $k . ': apunt ' . $ap['lin_clave'] . ' (' . $n . ' línies)' . ($queden ? ' · encara en té d\'altres' : ' · pendent de comptabilitzar'));
         header('Location: factura.php?k=' . rawurlencode($k) . '&apunt_esb=' . rawurlencode((string)$ap['lin_clave'])); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -101,7 +104,9 @@ if ($cab) {
 }
 $cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_ref' => ''];
 $cli = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
-$apunt = !$nou ? q1("SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1", [$any, '%/' . $k]) : null;
+// Tots els apunts de comptabilitat que porten aquesta factura (n'hi pot haver més d'un, p. ex. el de la factura i el del cobrament)
+$apunts = !$nou ? q("SELECT lin_clave, MIN(lin_fec) fec FROM diario WHERE `any` = ? AND lin_tras LIKE ? GROUP BY lin_clave ORDER BY lin_clave", [$any, '%/' . $k]) : [];
+$apunt = $apunts[0] ?? null;
 // Correcció (21/11/2026): abans la web sumava albarans + FACLIN i alguna factura va quedar desada amb el total DOBLE.
 // Si el total desat és exactament el doble de les seves línies, es torna a calcular (amb les línies de FACLIN, com FACWIN).
 if (!$nou) {
@@ -132,8 +137,29 @@ $m = fn($x) => number_format((float)$x, 2, '.', ',');
 $q3 = fn($x) => number_format((float)$x, 3, '.', ',');
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
 ?>
-<?php if (!$nou && $apunt): ?><form method="post" id="fapunt" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esb_apunt"></form>
-<script>document.addEventListener('DOMContentLoaded', function () { var b = document.getElementById('besbap'); if (b) b.addEventListener('click', function () { window.erpPregunta(b.dataset.msg).then(function (si) { if (si) document.getElementById('fapunt').submit(); }); }); });</script><?php endif; ?>
+<?php if (!$nou && $apunts): ?><form method="post" id="fapunt" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esb_apunt"><input type="hidden" name="ap" id="fapunt_ap" value=""></form>
+<dialog id="dapunt" class="dapunt"><b id="dapTit"></b><p id="dapMotiu" class="mut"></p>
+  <div class="fila"><a id="dapVeure" class="bcopia" href="#"><?= icona_f('cercar', 16) ?> <?= h(t('Veure l\'apunt')) ?></a>
+  <button type="button" id="dapEsb" class="bcopia perill"><?= icona_f('esborrar', 16) ?> <?= h(t('Esborrar l\'apunt')) ?></button>
+  <button type="button" id="dapNo" class="bcopia"><?= h(t('Cancel·lar')) ?></button></div></dialog>
+<script>
+// Clic al número d'apunt (21/11/2026): preguntar si es vol VEURE o ESBORRAR
+document.addEventListener('DOMContentLoaded', function () {
+  var d = document.getElementById('dapunt'); if (!d) return;
+  document.querySelectorAll('.apnum').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.getElementById('dapTit').textContent = b.dataset.tit;
+      document.getElementById('dapVeure').href = b.dataset.veure;
+      var esb = document.getElementById('dapEsb'), mot = document.getElementById('dapMotiu');
+      esb.hidden = !!b.dataset.motiu; mot.textContent = b.dataset.motiu ? '🔒 ' + b.dataset.motiu : '';
+      esb.onclick = function () { d.close(); window.erpPregunta(b.dataset.msg).then(function (si) { if (si) { document.getElementById('fapunt_ap').value = b.dataset.ap; document.getElementById('fapunt').submit(); } }); };
+      d.showModal();
+    });
+  });
+  document.getElementById('dapNo').addEventListener('click', function () { d.close(); });
+  d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
+});
+</script><?php endif; ?>
 <?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
 <form method="post" id="fitxa" class="fitxa factura albara facvenda" action="factura.php<?= $nou ? '' : '?k=' . h(rawurlencode($k)) ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-k="<?= h($nou ? '' : $k) ?>"
   data-msg-esb="<?= h(t('Esborrar la factura') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '? ' . t('Els seus albarans tornaran a estar pendents.')) ?>"
@@ -161,11 +187,12 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
     <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:18ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <?php if (!$nou): // Comptabilitat (21/11/2026): vermell = comptabilitzada (amb l'apunt i el botó per esborrar-lo), verd = pendent ?>
-    <span class="comptab <?= $bloc ? 'si' : 'no' ?>"><?= $bloc ? h(t('Comptabilitzada')) . ($apunt ? ' · ' . h(t('Apunt')) . ' <b>' . h($apunt['lin_clave']) . '</b>' : '') : h(t('Pendent de comptabilitzar')) ?>
-      <?php $apBloc = $apunt ? fac_apunt_bloqueig($any, $k, (string)$apunt['lin_clave']) : null;
-            if ($apunt && $apBloc !== null): ?><span class="besbap off" title="<?= h(t($apBloc)) ?>">🔒 <?= h(t('No es pot esborrar')) ?></span><?php endif; ?>
-      <?php if ($apunt && $apBloc === null): ?><button type="button" id="besbap" class="besbap" title="<?= h(t('Esborrar l\'apunt: la factura torna a pendent i es pot modificar i tornar a passar a comptabilitat')) ?>"
-        data-msg="<?= h(t('Esborrar l\'apunt') . ' ' . $apunt['lin_clave'] . ' ' . t('de comptabilitat? La factura tornarà a quedar pendent de comptabilitzar.')) ?>"><?= icona_f('esborrar', 14) ?> <?= h(t('Esborrar apunt')) ?></button><?php endif; ?></span>
+    <span class="comptab <?= $bloc ? 'si' : 'no' ?>"><?= $bloc ? h(t('Comptabilitzada')) . ($apunts ? ' · ' . h(t(count($apunts) > 1 ? 'Apunts' : 'Apunt')) : '') : h(t('Pendent de comptabilitzar')) ?>
+      <?php foreach ($apunts as $a): $ac = (string)$a['lin_clave']; $mot = fac_apunt_bloqueig($any, $k, $ac); ?>
+      <button type="button" class="apnum" data-ap="<?= h($ac) ?>" data-veure="apunts.php?n=<?= h(rawurlencode(preg_replace('/\D/', '', $ac))) ?>"
+        data-tit="<?= h(t('Apunt') . ' ' . $ac . ($a['fec'] ? ' · ' . date('d/m/Y', strtotime((string)$a['fec'])) : '')) ?>" data-motiu="<?= h($mot !== null ? t($mot) : '') ?>"
+        data-msg="<?= h(t('Esborrar l\'apunt') . ' ' . $ac . ' ' . t('de comptabilitat? La factura tornarà a quedar pendent de comptabilitzar.')) ?>" title="<?= h(t('Veure o esborrar l\'apunt')) ?>"><?= h($ac) ?></button>
+      <?php endforeach; ?></span>
     <?php endif; ?>
   </div>
  </div>
