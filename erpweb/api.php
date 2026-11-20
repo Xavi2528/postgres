@@ -117,7 +117,7 @@ try {
         case 'artcompra':       // lupa de TOTS els articles, amb els proveïdors que els serveixen (per comprar-ne d'altres proveïdors)
             $r = q("SELECT a.art_cod c, a.art_des r,
                            CONCAT_WS(' · ', " . art_caixa_sql('a.') . ", (SELECT GROUP_CONCAT(DISTINCT v.g_des ORDER BY p.art_num SEPARATOR ', ') FROM artprov p JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = a.art_cod)) n
-                    FROM articles a WHERE ? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR a.art_bar LIKE ?
+                    FROM articles a WHERE (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR a.art_bar LIKE ?) AND COALESCE(a.art_tipc, 0) = 1   -- només articles de compra (21/11/2026)
                     ORDER BY a.art_des LIMIT 100", [$q, $q, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'formules':   // cerca de fórmules: codi o nom
@@ -183,8 +183,9 @@ try {
             json_out(['ok' => 1, 'files' => $r]);
         case 'articles':
             // a la línia: la caixa (unitats i pes) i el codi de barres
+            // &venda=1: només els articles de venda (fitxa: Article de Venda), p. ex. a les factures emeses (21/11/2026)
             $r = q("SELECT art_cod c, art_des r, CONCAT_WS(' · ', " . art_caixa_sql() . ", NULLIF(art_bar, '')) n FROM articles
-                    WHERE ? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? OR art_bar LIKE ?
+                    WHERE (? = '' OR CAST(art_cod AS CHAR) = ? OR art_des LIKE ? OR art_bar LIKE ?)" . (!empty($_GET['venda']) ? ' AND COALESCE(art_tip, 0) = 1' : '') . "
                     ORDER BY art_des LIMIT 60", [$q, $q, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'preu':      // albarà: descripció, preu de la tarifa del client, IVA i dte d'un article

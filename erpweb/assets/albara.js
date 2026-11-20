@@ -199,7 +199,7 @@
   function lupaCli() { if (!cli || !cli.value.trim()) { pregunta(form.dataset.msgCopiaCli || '?', true).then(function () { if (cli) cli.focus(); }); return; }
     window.erpCercaCamp(filaDesti().querySelector('.art'), { tipus: 'artclient', titol: form.dataset.msgArtc, extra: '&cli=' + encodeURIComponent(cli.value.trim()) }); }
   var bl; if ((bl = document.getElementById('bartc'))) bl.addEventListener('click', lupaCli);
-  if ((bl = document.getElementById('barts'))) bl.addEventListener('click', function () { window.erpCercaCamp(filaDesti().querySelector('.art'), { tipus: 'artcompra', titol: form.dataset.msgArts }); });
+  if ((bl = document.getElementById('barts'))) bl.addEventListener('click', function () { window.erpCercaCamp(filaDesti().querySelector('.art'), { tipus: 'articles', titol: form.dataset.msgArts, extra: '&venda=1' }); });   // albarà de venda: només articles de venda
   document.addEventListener('keydown', function (ev) { if (ev.key === 'F3' && document.getElementById('bartc') && !document.querySelector('dialog[open]')) { ev.preventDefault(); lupaCli(); } });
   // Enter al codi d'article buit (com FACWIN): avís «no hi ha codi» i el cursor no es mou
   if (tbody) tbody.addEventListener('keydown', function (ev) {

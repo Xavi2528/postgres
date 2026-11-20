@@ -84,7 +84,7 @@
     if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h);
     var nova = tr ? tr.previousElementSibling : tbody.lastElementChild; enfoca(nova); actual = nova;
     var a = q(nova, 'art'); if (!a || !window.erpCercaCamp) return;
-    window.erpCercaCamp(a, { tipus: 'artcompra', titol: form.dataset.msgArts });
+    window.erpCercaCamp(a, { tipus: 'articles', titol: form.dataset.msgArts, extra: '&venda=1' });   // només articles de venda
     var d = document.getElementById('dcamp');
     if (d) d.addEventListener('close', function () { setTimeout(function () { if (nova.isConnected && buida(nova) && nova !== tbody.lastElementChild) { nova.remove(); actual = null; enfoca(tbody.lastElementChild); } }, 120); }, { once: true });
   }
@@ -94,7 +94,7 @@
     if (!tr) { tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix(); } return tr; }
   function senseCli() { if (cli.value.trim()) return false; pregunta(form.dataset.msgCli, true).then(function () { cli.focus(); }); return true; }
   function lupaCli() { if (senseCli()) return; window.erpCercaCamp(q(filaDesti(), 'art'), { tipus: 'artclient', titol: form.dataset.msgArtc, extra: '&cli=' + encodeURIComponent(cli.value.trim()) }); }
-  function lupaTots() { window.erpCercaCamp(q(filaDesti(), 'art'), { tipus: 'artcompra', titol: form.dataset.msgArts }); }
+  function lupaTots() { window.erpCercaCamp(q(filaDesti(), 'art'), { tipus: 'articles', titol: form.dataset.msgArts, extra: '&venda=1' }); }   // només de venda
   if ((b = document.getElementById('bartc'))) b.addEventListener('click', lupaCli);
   if ((b = document.getElementById('barts'))) b.addEventListener('click', lupaTots);
 

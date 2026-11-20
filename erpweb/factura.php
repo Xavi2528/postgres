@@ -208,7 +208,7 @@ $fila = function (int $i, array $l, bool $dalb = false) use ($bloc, $fv, $ambAlb
     $ro = ($bloc || $dalb) ? ' readonly tabindex="-1"' : ''; $p = 'l[' . $i . ']';
     $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input' . ($dalb ? '' : ' name="' . $p . '[' . $c . ']"') . ' class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . ($dalb ? '' : $extra) . '></td>';
     $cx = fn($c, $cls, $v, $w) => str_replace('<td>', '<td class="cx">', $in($c, $cls, $v, $w));
-    return '<tr class="' . ($dalb ? 'dalb' : ($ambAlb ? 'ama' : '')) . '"' . ($dalb ? ' title="' . h(t('Línia dels albarans: es modifica a l\'albarà (enllaç a sota)')) . '"' : '') . '>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 32, ' maxlength="35"')
+    return '<tr class="' . ($dalb ? 'dalb' : ($ambAlb ? 'ama' : '')) . '"' . ($dalb ? ' title="' . h(t('Línia dels albarans: es modifica a l\'albarà (enllaç a sota)')) . '"' : '') . '>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="articles" data-cerca-extra="&amp;venda=1"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 32, ' maxlength="35"')
          . $cx('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $cx('en1', 'n en1', $fv($l['lin_en1'] ?? '', 2), 6)
          . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8) . $in('dev', 'n dev vermell', (float)($l['lin_dev'] ?? 0) ? $fv($l['lin_dev'], 3) : '', 7) . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 2), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . '</tr>';

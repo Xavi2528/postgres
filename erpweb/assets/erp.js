@@ -314,7 +314,7 @@
       dcamp._cercar = function () { ultim = null; cercar(); };
     }
     campDesti = input;
-    dcamp.dataset.tipus = tipus; dcamp.dataset.extra = opc.extra || '';
+    dcamp.dataset.tipus = tipus; dcamp.dataset.extra = opc.extra || input.dataset.cercaExtra || '';   // data-cerca-extra: filtres fixos del camp (p. ex. &venda=1)
     dcamp.querySelector('b').textContent = opc.titol || input.dataset.cercaTitol || (document.documentElement.lang === 'es' ? 'Buscar' : 'Cercar');
     var i = dcamp.querySelector('input'); i.value = '';
     dcamp.showModal(); i.focus(); dcamp._cercar();
