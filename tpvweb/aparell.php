@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ((isset($_POST['triar']) || isset($_POST['nou'])) && !es_maestra($_POST['maestra'] ?? '', true)) { usleep(600000); throw new RuntimeException('Cal la llau mestra correcta.'); }
         if (isset($_POST['triar'])) {
             $n = (int)$_POST['triar'];
-            if (!q1('SELECT 1 x FROM tpw_term WHERE ter_cod = ?', [$n])) throw new RuntimeException('Aquest terminal no existeix.');
+            if (!in_array($n, array_map(fn($t) => (int)$t['ter_cod'], term_lista()), true)) throw new RuntimeException('Aquest terminal no existeix.');
             term_assignar($n);
             header('Location: caja.php'); exit;
         }
@@ -18,13 +18,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $nom = mb_substr(trim((string)($_POST['ter_nom'] ?? '')), 0, 20);
             $pc = mb_substr(trim((string)($_POST['ter_pc'] ?? '')), 0, 40);
             if ($nom === '') throw new RuntimeException('Posa el nom del terminal.');
-            $mare = term_mare();
-            $n = (int)(q1('SELECT COALESCE(MAX(ter_cod), 0) + 1 m FROM tpw_term')['m'] ?? 1);
-            if ($n > 99) throw new RuntimeException('Ja hi ha 99 terminals.');
-            // terminal nou: amb el calaix del terminal mare i sense tancament de caixa (1 Z), com els terminals afegits al tpvwin
-            ex('INSERT INTO tpw_term (ter_cod, ter_nom, ter_ser, ter_cal, ter_rcie) VALUES (?, ?, 0, ?, 1)', [$n, $nom, max(1, (int)($mare['ter_cal'] ?? 1))]);
+            // terminal nou (a la fitxa de l'Oficina si la botiga és directa): calaix del terminal mare i sense tancament de caixa (1 Z), com al tpvwin
+            $n = term_alta($nom, $pc);
             term_assignar($n);
-            if ($pc !== '') termx_desar($n, ['ter_pc' => $pc]);
             header('Location: caja.php'); exit;
         }
     } catch (Throwable $e) { $err = err_msg($e); }
@@ -56,7 +52,7 @@ a cada tiquet quedarà apuntat des de quin terminal s'ha fet. <b>Cal la llau mes
   <b>Terminal nou</b>
   <label>Nom del terminal (surt al tiquet)<br><input type="text" name="ter_nom" maxlength="20" required placeholder="p. ex. CAIXA 2, TAULETA OBRADOR"></label>
   <label>Nom de l'ordinador o aparell <span class="mut">(el que té a Windows o Android; el navegador no el deixa llegir)</span><br><input type="text" name="ter_pc" maxlength="40"></label>
-  <p class="mut">El terminal nou fa servir el calaix del terminal mare i no tanca caixa (1 Z). Es pot canviar a Gestió &gt; Terminals.</p>
+  <p class="mut">El terminal nou fa servir el calaix del terminal mare i no tanca caixa (1 Z). <?= term_oficina() !== '' ? 'Queda a la fitxa de terminals de l\'Oficina (Empresa &gt; Terminal), on es pot canviar.' : 'Es pot canviar a Gestió &gt; Terminals.' ?></p>
   <button name="nou" value="1">+ Donar d'alta i obrir la caixa</button>
 </form>
 </div>

@@ -2,7 +2,7 @@
 // Entrada a l'Oficina. De moment, amb la mateixa clau que el TPV (més endavant, amb els usuaris de la central).
 require __DIR__ . '/inc/app.php';
 $err = '';
-$terms = terminals();                                                   // terminal d'aquest ordinador (es recorda en aquest navegador)
+$terms = terminals(true);                                               // terminal d'aquest ordinador (es recorda en aquest navegador); no les caixes de botiga
 $termTriat = (int)($_POST['term'] ?? ($_COOKIE['erp_term'] ?? 0)); if ($terms && !isset($terms[$termTriat])) $termTriat = (int)array_key_first($terms);
 $posaTerm = function () use ($terms, $termTriat) { if (!$terms) return; $_SESSION['term'] = $termTriat;
     $tr = terminal_actual(); if ($tr && (int)($tr['em_pan'] ?? 0) > 0) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {} } setcookie('erp_term', (string)$termTriat, ['expires' => time() + 3 * 365 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); };

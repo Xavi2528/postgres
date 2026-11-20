@@ -25,8 +25,79 @@ function term_tablas(): void {
     catch (Throwable $x) { try { db()->exec('ALTER TABLE t23sal ADD num_cal INT NULL'); } catch (Throwable $x2) {} }   // calaix del Z obert (NULL = 1)
 }
 
-/** Tots els terminals. */
-function term_lista(): array { term_tablas(); try { return q('SELECT * FROM tpw_term ORDER BY ter_cod'); } catch (Throwable $e) { return []; } }
+/** Tots els terminals d'aquesta botiga. Botiga directa: de la fitxa ÚNICA de terminals de l'Oficina (Empresa > Terminal). */
+function term_lista(bool $refrescar = false): array {
+    static $l = null; if ($l !== null && !$refrescar) return $l;
+    if (($T = term_oficina()) !== '') {
+        try { return $l = q("SELECT em_tnum ter_cod, em_des ter_nom, em_tser ter_ser, em_cal ter_cal, em_rcie ter_rcie, em_ter, em_pc ter_pc, em_tipo ter_tipo, em_ip ter_ip, em_ult ter_ult, em_disp ter_disp
+                             FROM $T WHERE em_tpv = 1 AND em_tie = ? ORDER BY em_tnum", [(int)($_SESSION['tienda_cod'] ?? 0)]); }
+        catch (Throwable $e) { error_log('tpvweb term_lista oficina: ' . $e->getMessage()); return $l = []; }
+    }
+    term_tablas(); try { return $l = q('SELECT * FROM tpw_term ORDER BY ter_cod'); } catch (Throwable $e) { return $l = []; }
+}
+
+// ---- Fitxa única de terminals (20/11/2026): tot es configura a l'Oficina. La botiga directa llegeix els seus terminals de
+//      `<base empresa>`.terminal (em_tpv = 1, em_tie = botiga, em_tnum = número dins la botiga) i hi apunta l'aparell.
+//      La primera vegada hi passa els que tenia a tpw_term (i l'aparell de tpw_termx). Les botigues amb base pròpia segueixen amb tpw_term.
+/** Taula de terminals de l'Oficina per a aquesta botiga directa, o '' si la botiga no és directa. */
+function term_oficina(): string {
+    static $t = null; if ($t !== null) return $t;
+    $t = '';
+    if (!function_exists('directa_oficina') || !directa_oficina() || ($B = base_empresa()) === '') return $t;
+    $T = "`$B`.terminal";
+    try { db()->query("SELECT em_tpv, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc, em_tipo, em_ip, em_ult, em_disp FROM $T LIMIT 1"); }
+    catch (Throwable $e) {
+        try {   // la taula o les columnes noves encara no hi són (l'Oficina també les crea en obrir Empresa > Terminal)
+            db()->exec("CREATE TABLE IF NOT EXISTS $T (em_ter INT NOT NULL, em_des VARCHAR(20) NULL, em_any VARCHAR(5) NULL, em_emp VARCHAR(4) NULL, em_ac TINYINT(1) NULL, em_pan INT NULL, em_bal INT NULL, em_port INT NULL,
+                em_prov INT NULL, em_ser VARCHAR(1) NULL, em_ser1 VARCHAR(1) NULL, em_usu VARCHAR(40) NULL, em_pre TINYINT(1) NULL, em_imp TINYINT(1) NULL, em_pda TINYINT(1) NULL, em_pant INT NULL, em_pantf INT NULL,
+                em_fab INT NULL, em_alm INT NULL, em_lib INT NULL, PRIMARY KEY (em_ter)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+            db()->exec("ALTER TABLE $T ADD COLUMN IF NOT EXISTS em_ofi TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_tpv TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_tie INT NULL,
+                ADD COLUMN IF NOT EXISTS em_tnum INT NULL, ADD COLUMN IF NOT EXISTS em_cal INT NULL, ADD COLUMN IF NOT EXISTS em_tser TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_rcie TINYINT(1) NULL,
+                ADD COLUMN IF NOT EXISTS em_pc VARCHAR(40) NULL, ADD COLUMN IF NOT EXISTS em_tipo VARCHAR(60) NULL, ADD COLUMN IF NOT EXISTS em_ip VARCHAR(45) NULL,
+                ADD COLUMN IF NOT EXISTS em_ult DATETIME NULL, ADD COLUMN IF NOT EXISTS em_disp VARCHAR(32) NULL");
+        } catch (Throwable $e2) { error_log('tpvweb term_oficina: ' . $e2->getMessage()); return $t; }
+    }
+    $t = $T;
+    term_oficina_passar($T, $B);
+    return $t;
+}
+/** Si la fitxa de l'Oficina encara no té cap terminal d'aquesta botiga, hi passa els de tpw_term (o en crea l'1, terminal mare). */
+function term_oficina_passar(string $T, string $B): void {
+    $tie = (int)($_SESSION['tienda_cod'] ?? 0); if ($tie < 1) return;
+    try {
+        if (q1("SELECT 1 x FROM $T WHERE em_tpv = 1 AND em_tie = ?", [$tie])) return;
+        $vells = []; try { $vells = q('SELECT * FROM tpw_term ORDER BY ter_cod'); } catch (Throwable $e) {}
+        if (!$vells) $vells = [['ter_cod' => 1, 'ter_nom' => (string)cfg('terminal'), 'ter_ser' => 1, 'ter_cal' => 1, 'ter_rcie' => 0]];
+        $nb = trim((string)($_SESSION['tienda_nom'] ?? ''));
+        foreach ($vells as $v) {
+            $x = []; try { $x = q1("SELECT * FROM `$B`.tpw_termx WHERE tienda = ? AND ter_cod = ?", [$tie, (int)$v['ter_cod']]) ?? []; } catch (Throwable $e) {}
+            $n = (int)(q1("SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM $T")['n'] ?? 1);
+            $nom = trim((string)$v['ter_nom']) !== '' ? (string)$v['ter_nom'] : ($nb !== '' ? $nb : 'Botiga ' . $tie) . ' ' . (int)$v['ter_cod'];
+            ex("INSERT INTO $T (em_ter, em_des, em_tpv, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc, em_tipo, em_ip, em_ult, em_disp) VALUES (?,?,1,?,?,?,?,?,?,?,?,?,?)",
+               [$n, mb_substr($nom, 0, 20), $tie, (int)$v['ter_cod'], max(1, (int)$v['ter_cal']), (int)$v['ter_ser'] === 1 ? 1 : 0, (int)$v['ter_rcie'] === 1 ? 1 : 0,
+                $x['ter_pc'] ?? null, $x['ter_tipo'] ?? null, $x['ter_ip'] ?? null, $x['ter_ult'] ?? null, $x['ter_disp'] ?? null]);
+        }
+    } catch (Throwable $e) { error_log('tpvweb term_oficina_passar: ' . $e->getMessage()); }
+}
+/** Dona d'alta un terminal nou d'aquesta botiga (calaix del terminal mare, sense tancament de caixa). Torna el número dins la botiga. */
+function term_alta(string $nom, string $pc = ''): int {
+    $mare = term_mare(); $cal = max(1, (int)($mare['ter_cal'] ?? 1));
+    if (($T = term_oficina()) !== '') {
+        $tie = (int)($_SESSION['tienda_cod'] ?? 0);
+        $tn = (int)(q1("SELECT COALESCE(MAX(em_tnum), 0) + 1 n FROM $T WHERE em_tpv = 1 AND em_tie = ?", [$tie])['n'] ?? 1);
+        if ($tn > 99) throw new RuntimeException('Ja hi ha 99 terminals en aquesta botiga.');
+        $n = (int)(q1("SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM $T")['n'] ?? 1);
+        ex("INSERT INTO $T (em_ter, em_des, em_tpv, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc) VALUES (?, ?, 1, ?, ?, ?, 0, 1, ?)", [$n, mb_substr($nom, 0, 20), $tie, $tn, $cal, $pc !== '' ? mb_substr($pc, 0, 40) : null]);
+        term_lista(true);
+        return $tn;
+    }
+    $tn = (int)(q1('SELECT COALESCE(MAX(ter_cod), 0) + 1 m FROM tpw_term')['m'] ?? 1);
+    if ($tn > 99) throw new RuntimeException('Ja hi ha 99 terminals.');
+    ex('INSERT INTO tpw_term (ter_cod, ter_nom, ter_ser, ter_cal, ter_rcie) VALUES (?, ?, 0, ?, 1)', [$tn, mb_substr($nom, 0, 20), $cal]);
+    term_lista(true);
+    if ($pc !== '') termx_desar($tn, ['ter_pc' => mb_substr($pc, 0, 40)]);
+    return $tn;
+}
 
 /** El terminal mare (servidor): el primer marcat, o el primer de la llista. */
 function term_mare(): array {
@@ -68,6 +139,7 @@ function termx_t(): string {
 function termx_tienda(): int { return function_exists('directa_oficina') && directa_oficina() ? (int)($_SESSION['tienda_cod'] ?? 0) : 0; }
 /** Dades dels aparells de cada terminal: [ter_cod => fila]. */
 function termx_tots(): array {
+    if (term_oficina() !== '') { $o = []; foreach (term_lista() as $x) $o[(int)$x['ter_cod']] = $x; return $o; }   // fitxa de l'Oficina
     static $r = null; if ($r !== null) return $r;
     $r = []; $t = termx_t(); if ($t === '') return $r;
     try { foreach (q("SELECT * FROM $t WHERE tienda = ?", [termx_tienda()]) as $x) $r[(int)$x['ter_cod']] = $x; } catch (Throwable $e) {}
@@ -75,7 +147,16 @@ function termx_tots(): array {
 }
 /** Desa dades de l'aparell d'un terminal (crea la fila si cal). */
 function termx_desar(int $cod, array $camps): void {
-    $t = termx_t(); if ($t === '' || !$camps) return;
+    if (!$camps) return;
+    if (($T = term_oficina()) !== '') {   // fitxa de l'Oficina: ter_pc -> em_pc, ter_tipo -> em_tipo...
+        try {
+            $set = implode(', ', array_map(fn($c) => 'em_' . substr($c, 4) . ' = ?', array_keys($camps)));
+            ex("UPDATE $T SET $set WHERE em_tpv = 1 AND em_tie = ? AND em_tnum = ?", array_merge(array_values($camps), [(int)($_SESSION['tienda_cod'] ?? 0), $cod]));
+            term_lista(true);
+        } catch (Throwable $e) { error_log('tpvweb termx_desar oficina: ' . $e->getMessage()); }
+        return;
+    }
+    $t = termx_t(); if ($t === '') return;
     try {
         if (!q1("SELECT 1 x FROM $t WHERE tienda = ? AND ter_cod = ?", [termx_tienda(), $cod])) ex("INSERT INTO $t (tienda, ter_cod) VALUES (?, ?)", [termx_tienda(), $cod]);
         $set = implode(', ', array_map(fn($c) => "$c = ?", array_keys($camps)));

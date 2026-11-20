@@ -8,10 +8,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (isset($_POST['assignar'])) {                       // aquest dispositiu passa a ser el terminal triat
             $n = (int)$_POST['assignar'];
-            if (!q1('SELECT 1 x FROM tpw_term WHERE ter_cod = ?', [$n])) throw new RuntimeException('Aquest terminal no existeix.');
+            if (!in_array($n, array_map(fn($t) => (int)$t['ter_cod'], term_lista()), true)) throw new RuntimeException('Aquest terminal no existeix.');
             term_assignar($n);   // galeta + aquest aparell a la fitxa (un altre aparell que el tingués l'haurà de tornar a triar)
             header('Location: terminals.php?ok=1'); exit;
         }
+        // Botiga directa: els terminals es configuren a l'Oficina (Empresa > Terminal); aquí només es consulten
+        if (term_oficina() !== '') throw new RuntimeException('Els terminals es configuren a l\'Oficina: Empresa > Terminal.');
         if (isset($_POST['esborrar'])) {
             $n = (int)$_POST['esborrar'];
             if (count(term_lista()) <= 1) throw new RuntimeException('Hi ha d\'haver almenys un terminal.');
@@ -43,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = err_msg($e); }
 }
 $lista = term_lista(); $act = term_actual(); $mare = term_mare(); $tx = termx_tots(); $jo = disp_token();
+$ro = term_oficina() !== ''; $dis = $ro ? ' disabled' : '';   // botiga directa: només consulta (es configura a l'Oficina)
 $zs = []; foreach (q(sal_te_calaix() ? 'SELECT num_z, COALESCE(num_cal, 1) c FROM t23sal' : 'SELECT num_z, 1 c FROM t23sal') as $r) $zs[(int)$r['c']] = (int)$r['num_z'];
 head('Terminals', 'gestion.php');
 $okTxt = ['1' => 'Aquest dispositiu ja és el terminal triat.', '2' => 'Terminal esborrat.', '3' => 'Terminal guardat.'][$_GET['ok'] ?? ''] ?? '';
@@ -61,20 +64,21 @@ $okTxt = ['1' => 'Aquest dispositiu ja és el terminal triat.', '2' => 'Terminal
 <?php foreach ($lista as $t): $c = (int)$t['ter_cod']; $f = 'f' . $c; ?>
 <tr class="<?= $c === (int)$act['ter_cod'] ? 'yo' : '' ?>">
   <td><form method="post" id="<?= $f ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="orig" value="<?= $c ?>"></form>
-      <input form="<?= $f ?>" type="number" name="ter_cod" value="<?= $c ?>" min="1" max="99" style="width:64px"></td>
-  <td><input form="<?= $f ?>" type="text" name="ter_nom" value="<?= h($t['ter_nom']) ?>" maxlength="20" style="width:150px"></td>
+      <input form="<?= $f ?>" type="number" name="ter_cod" value="<?= $c ?>" min="1" max="99" style="width:64px"<?= $dis ?>></td>
+  <td><input form="<?= $f ?>" type="text" name="ter_nom" value="<?= h($t['ter_nom']) ?>" maxlength="20" style="width:150px"<?= $dis ?>></td>
   <?php $d = $tx[$c] ?? []; $esJo = !empty($d['ter_disp']) && hash_equals((string)$d['ter_disp'], $jo); ?>
-  <td><input form="<?= $f ?>" type="text" name="ter_pc" value="<?= h($d['ter_pc'] ?? '') ?>" maxlength="40" style="width:150px" placeholder="nom a Windows/Android"></td>
+  <td><input form="<?= $f ?>" type="text" name="ter_pc" value="<?= h($d['ter_pc'] ?? '') ?>" maxlength="40" style="width:150px" placeholder="nom a Windows/Android"<?= $dis ?>></td>
   <td style="font-size:13px"><?= h($d['ter_tipo'] ?? '—') ?><?= $esJo ? ' <b>(aquest)</b>' : '' ?><?= !empty($d['ter_ult']) ? '<br><span style="color:#666">' . h(date('d/m/Y H:i', strtotime((string)$d['ter_ult']))) . (!empty($d['ter_ip']) ? ' · IP ' . h($d['ter_ip']) : '') . '</span>' : '' ?></td>
-  <td><input form="<?= $f ?>" type="number" name="ter_cal" value="<?= max(1, (int)$t['ter_cal']) ?>" min="1" max="99" style="width:64px"></td>
-  <td style="text-align:center"><input form="<?= $f ?>" type="checkbox" name="ter_ser" value="1"<?= (int)$t['ter_ser'] === 1 ? ' checked' : '' ?>></td>
-  <td style="text-align:center"><input form="<?= $f ?>" type="checkbox" name="ter_rcie" value="1"<?= (int)$t['ter_rcie'] === 1 ? ' checked' : '' ?>></td>
+  <td><input form="<?= $f ?>" type="number" name="ter_cal" value="<?= max(1, (int)$t['ter_cal']) ?>" min="1" max="99" style="width:64px"<?= $dis ?>></td>
+  <td style="text-align:center"><input form="<?= $f ?>" type="checkbox" name="ter_ser" value="1"<?= (int)$t['ter_ser'] === 1 ? ' checked' : '' ?><?= $dis ?>></td>
+  <td style="text-align:center"><input form="<?= $f ?>" type="checkbox" name="ter_rcie" value="1"<?= (int)$t['ter_rcie'] === 1 ? ' checked' : '' ?><?= $dis ?>></td>
   <td>Z <?= $zs[term_calaix($t)] ?? '—' ?> <small>(calaix <?= term_calaix($t) ?>)</small></td>
-  <td style="white-space:nowrap"><button form="<?= $f ?>">Guardar</button>
+  <td style="white-space:nowrap"><?php if (!$ro): ?><button form="<?= $f ?>">Guardar</button><?php endif; ?>
     <?php if ($c !== (int)$act['ter_cod']): ?><form method="post" class="inl"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><button name="assignar" value="<?= $c ?>" class="sec">Aquest dispositiu</button></form><?php endif; ?>
-    <?php if (count($lista) > 1): ?><form method="post" class="inl" onsubmit="return confirm('Esborrar el terminal <?= $c ?>?')"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><button name="esborrar" value="<?= $c ?>" class="bad">🗑</button></form><?php endif; ?></td>
+    <?php if (!$ro && count($lista) > 1): ?><form method="post" class="inl" onsubmit="return confirm('Esborrar el terminal <?= $c ?>?')"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><button name="esborrar" value="<?= $c ?>" class="bad">🗑</button></form><?php endif; ?></td>
 </tr>
 <?php endforeach; ?>
+<?php if ($ro): ?><tr><td colspan="9" class="ajuda">Els terminals d'aquesta botiga es configuren a l'<b>Oficina &gt; Empresa &gt; Terminal</b> (fitxa única de l'empresa). Aquí es poden consultar i dir quin és aquest aparell.</td></tr><?php else: ?>
 <tr><td><form method="post" id="fn"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="orig" value="0"></form>
   <input form="fn" type="number" name="ter_cod" value="<?= (int)max(array_map(fn($t) => (int)$t['ter_cod'], $lista ?: [['ter_cod' => 0]])) + 1 ?>" min="1" max="99" style="width:64px"></td>
   <td><input form="fn" type="text" name="ter_nom" maxlength="20" placeholder="Nom" style="width:150px"></td>
@@ -82,7 +86,7 @@ $okTxt = ['1' => 'Aquest dispositiu ja és el terminal triat.', '2' => 'Terminal
   <td><input form="fn" type="number" name="ter_cal" value="<?= (int)$mare['ter_cal'] ?>" min="1" max="99" style="width:64px"></td>
   <td style="text-align:center"><input form="fn" type="checkbox" name="ter_ser" value="1"></td>
   <td style="text-align:center"><input form="fn" type="checkbox" name="ter_rcie" value="1" checked></td><td></td>
-  <td><button form="fn">+ Afegir terminal</button></td></tr>
+  <td><button form="fn">+ Afegir terminal</button></td></tr><?php endif; ?>
 </table>
 <div class="ajuda">
 <p><b>Botiga</b>: el número de botiga és el de Gestió &gt; Configuració Ticket (amb el que s'envia a la central). <b>Terminal</b>: cada dispositiu (ordinador, tauleta) que obre el TPV. Es grava al tancament del Z.

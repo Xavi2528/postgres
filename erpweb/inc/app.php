@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.68 · 20/11/2026';
+const ERP_VERSION = '0.69 · 20/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -154,9 +154,44 @@ function terminal_taula(): void {
     ex('CREATE TABLE IF NOT EXISTS terminal (em_ter INT NOT NULL, em_des VARCHAR(20) NULL, em_any VARCHAR(5) NULL, em_emp VARCHAR(4) NULL, em_ac TINYINT(1) NULL, em_pan INT NULL, em_bal INT NULL, em_port INT NULL,
         em_prov INT NULL, em_ser VARCHAR(1) NULL, em_ser1 VARCHAR(1) NULL, em_usu VARCHAR(40) NULL, em_pre TINYINT(1) NULL, em_imp TINYINT(1) NULL, em_pda TINYINT(1) NULL, em_pant INT NULL, em_pantf INT NULL,
         em_fab INT NULL, em_alm INT NULL, em_lib INT NULL, PRIMARY KEY (em_ter)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
+    // Fitxa ÚNICA de terminals de l'empresa (20/11/2026): també els de les botigues (el tpvweb els llegeix d'aquí).
+    //   em_ofi = Oficina · em_tpv = caixa d'una botiga (em_tie botiga, em_tnum número dins la botiga = tpv_term dels tiquets,
+    //   em_cal calaix, em_tser terminal mare, em_rcie sense tancament de caixa / 1 Z) · em_pda = PDA · obrador = em_pan (botiga de l'obrador).
+    //   Aparell: em_pc nom de l'ordinador (a mà), em_tipo / em_ip / em_ult (els apunta el tpvweb), em_disp (galeta de l'aparell).
+    ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_ofi TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_tpv TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_tie INT NULL,
+        ADD COLUMN IF NOT EXISTS em_tnum INT NULL, ADD COLUMN IF NOT EXISTS em_cal INT NULL, ADD COLUMN IF NOT EXISTS em_tser TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_rcie TINYINT(1) NULL,
+        ADD COLUMN IF NOT EXISTS em_pc VARCHAR(40) NULL, ADD COLUMN IF NOT EXISTS em_tipo VARCHAR(60) NULL, ADD COLUMN IF NOT EXISTS em_ip VARCHAR(45) NULL,
+        ADD COLUMN IF NOT EXISTS em_ult DATETIME NULL, ADD COLUMN IF NOT EXISTS em_disp VARCHAR(32) NULL');
+    terminals_de_botigues();
 }
-/** Terminals donats d'alta [codi => nom]. */
-function terminals(): array { try { terminal_taula(); $o = []; foreach (q('SELECT em_ter, em_des FROM terminal ORDER BY em_ter') as $r) $o[(int)$r['em_ter']] = (string)$r['em_des']; return $o; } catch (Throwable $e) { error_log('erpweb terminals: ' . $e->getMessage()); return []; } }
+/** Porta a la fitxa els terminals que les botigues tenien al tpvweb (tpw_term de la base de l'empresa, amb el seu aparell de tpw_termx).
+ *  Només les botigues que encara no en tenen cap a la fitxa. */
+function terminals_de_botigues(): void {
+    try {
+        if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'tpw_term' AND column_name = 'tienda'")) return;
+        $hiHaX = (bool)q1("SELECT 1 x FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'tpw_termx'");
+        $fetes = array_map('intval', array_column(q('SELECT DISTINCT em_tie FROM terminal WHERE em_tpv = 1 AND em_tie IS NOT NULL'), 'em_tie'));
+        foreach (q('SELECT * FROM tpw_term WHERE tienda > 0 ORDER BY tienda, ter_cod') as $t) {
+            $tie = (int)$t['tienda']; if (in_array($tie, $fetes, true)) continue;
+            $x = $hiHaX ? (q1('SELECT * FROM tpw_termx WHERE tienda = ? AND ter_cod = ?', [$tie, (int)$t['ter_cod']]) ?? []) : [];
+            $n = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
+            $nb = trim((string)(q1('SELECT em_nom FROM t49ten WHERE em_cod = ?', [$tie])['em_nom'] ?? ''));
+            $nom = trim((string)$t['ter_nom']) !== '' ? (string)$t['ter_nom'] : mb_substr(($nb !== '' ? $nb : 'Botiga ' . $tie) . ' ' . (int)$t['ter_cod'], 0, 20);
+            ex('INSERT INTO terminal (em_ter, em_des, em_tpv, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc, em_tipo, em_ip, em_ult, em_disp) VALUES (?,?,1,?,?,?,?,?,?,?,?,?,?)',
+               [$n, mb_substr($nom, 0, 20), $tie, (int)$t['ter_cod'], max(1, (int)$t['ter_cal']), (int)$t['ter_ser'] === 1 ? 1 : 0, (int)$t['ter_rcie'] === 1 ? 1 : 0,
+                $x['ter_pc'] ?? null, $x['ter_tipo'] ?? null, $x['ter_ip'] ?? null, $x['ter_ult'] ?? null, $x['ter_disp'] ?? null]);
+        }
+    } catch (Throwable $e) { error_log('erpweb terminals_de_botigues: ' . $e->getMessage()); }
+}
+/** Terminals donats d'alta [codi => nom]. $entrada = només els que poden entrar a l'Oficina (Oficina, obrador o fitxes d'abans sense ús marcat). */
+function terminals(bool $entrada = false): array {
+    try {
+        terminal_taula(); $o = [];
+        $w = $entrada ? ' WHERE COALESCE(em_ofi, 0) = 1 OR COALESCE(em_pan, 0) > 0 OR (COALESCE(em_tpv, 0) = 0 AND COALESCE(em_pda, 0) = 0)' : '';
+        foreach (q('SELECT em_ter, em_des FROM terminal' . $w . ' ORDER BY em_ter') as $r) $o[(int)$r['em_ter']] = (string)$r['em_des'];
+        return $o;
+    } catch (Throwable $e) { error_log('erpweb terminals: ' . $e->getMessage()); return []; }
+}
 /** El terminal amb què s'ha entrat (fitxa), o null. */
 function terminal_actual(): ?array { $n = (int)($_SESSION['term'] ?? 0); if (!$n) return null; try { return q1('SELECT * FROM terminal WHERE em_ter = ?', [$n]); } catch (Throwable $e) { return null; } }
 function empresa_actual(): string { return (string)($_SESSION['emp'] ?? cfg('empresa') ?? '1'); }
