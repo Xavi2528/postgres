@@ -157,6 +157,7 @@ finestra('Botigues', 'clients', [
     ['refrescar', 'Desfer els canvis', $buida ? null : 'href:botiga.php?c=' . $cod],
     ['nou', 'Alta Botiga', 'href:botiga.php?c=' . $seguentLliure],
     ['esborrar', 'Esborrar', ($buida || $altaNova) ? null : 'id:besb'],
+    ['txt', ((int)($f['em_real'] ?? 0) === 1) ? 'REAL' : 'PROVES', $buida ? null : 'id:breal'],   // Funcionament a la barra com l'Envàs (21/11/2026): vermell PROVES / verd REAL
     ['desar', 'Desar (Ctrl+S)', $buida ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar botiga', 'api.php?f=botigues', 'botiga.php?c=', 'Codi o nom...');
@@ -174,7 +175,15 @@ $dis = $buida ? ' disabled' : '';
    <?= f_sel('em_ser', 'Serie Albarans (Previsió Forn)', $f, $series) ?></div>
   <div class="fila"><?= f_txt('em_nom', 'Nom', $f, 30, 32, $altaNova ? ' autofocus required' : '') ?><?= f_dat('em_feca', 'Data alta', $f) ?><?= f_chk('em_baja', 'Baixa', $f) ?></div>
   <?php $fr = $f; $fr['em_real'] = (string)(int)($f['em_real'] ?? 0); ?>
-  <div class="fila funcionament<?= $fr['em_real'] === '1' ? ' real' : ' proves' ?>"><?= f_radios('em_real', 'Funcionament', $fr, ['0' => 'PROVES: ven amb FACWIN, la web és només per provar', '1' => 'REAL: ven amb la web']) ?></div>
+  <input type="hidden" name="em_real" id="em_real" value="<?= h($fr['em_real']) ?>">
+  <script>
+  // Botó PROVES/REAL de la barra: canvia el funcionament (es desa amb Desar, com la resta de la fitxa)
+  (function () { var b = document.getElementById('breal'), i = document.getElementById('em_real'); if (!b || !i) return;
+    function pinta() { var r = i.value === '1'; b.classList.toggle('envsi', r); b.classList.toggle('envno', !r); var s = b.querySelector('.ftxt'); if (s) s.textContent = r ? 'REAL' : 'PROVES';
+      b.title = r ? <?= json_encode(t('REAL: ven amb la web (clica per passar a PROVES)')) ?> : <?= json_encode(t('PROVES: ven amb FACWIN, la web és només per provar (clica per passar a REAL)')) ?>; }
+    b.addEventListener('click', function (e) { e.preventDefault(); i.value = i.value === '1' ? '0' : '1'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); pinta(); });
+    pinta(); })();
+  </script>
   <?= f_txt('em_dir', 'Domicili', $f, 30, 32) ?>
   <div class="fila"><?= f_txt('em_pob', 'Població', $f, 30, 32) ?><?= f_txt('em_pos', 'C.Postal', $f, 5, 6) ?><?= f_sel('em_pant', 'Pantalla Venta', $f, $pantalles) ?></div>
   <div class="fila"><?= f_txt('em_pro', 'Provincia', $f, 25, 32) ?><?= f_txt('em_te1', 'Tel.', $f, 12, 13) ?><?= f_txt('em_te2', '', $f, 12, 13) ?>
