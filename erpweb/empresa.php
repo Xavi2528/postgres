@@ -15,12 +15,16 @@ const CAMPS = [
     'em_cb' => ['t', 10], 'em_env' => ['b'], 'em_st' => ['b'], 'em_rl' => ['b'], 'em_impl' => ['b'], 'em_cua' => ['b'], 'em_prod' => ['n'],
     // Comptabilitat
     'g_fei' => ['d'], 'g_fef' => ['d'], 'g_fec' => ['d'], 'g_apua' => ['n'], 'em_cta' => ['t', 10], 'em_cen' => ['b'], 'em_pdf' => ['t', 60], 'em_caja' => ['b'],
+    'em_verif' => ['l', [0, 1]],   // VeriFactu (21/11/2026): 0 = no obligats, el programa no envia res a Hisenda (el que va dir l'usuari)
     // TPV
     'em_pre' => ['b'], 'em_dev' => ['b'], 'em_fac' => ['b'], 'em_com' => ['b'], 'em_real' => ['b'], 'em_via' => ['v'],
     // Còpia de seguretat
     'em_acop' => ['n'], 'em_fec' => ['d'], 'em_dir1' => ['t', 60], 'em_fc' => ['n'], 'em_fec1' => ['d'], 'em_dir2' => ['t', 60],
 ];
 
+// Columna nova de la fitxa: VeriFactu (si no hi és, es crea; per defecte 0 = no s'envia res)
+try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = 'em_verif'")) ex('ALTER TABLE empresa ADD COLUMN IF NOT EXISTS em_verif TINYINT(1) NULL DEFAULT 0'); }
+catch (Throwable $e) { error_log('erpweb empresa em_verif: ' . $e->getMessage()); }
 $emp = preg_replace('/\D/', '', (string)($_GET['e'] ?? empresa_actual())) ?: empresa_actual();
 $any = (int)($_GET['a'] ?? any_actual());
 $msg = ''; $err = '';
@@ -174,6 +178,12 @@ finestra('Empresa', 'clients', [
   <?= txt('em_pdf', 'Ruta PDF', $f) ?>
   <?= chk('em_caja', 'Règim especial del criteri de caixa', $f) ?>
   <?= pendent('Control IVA 0 factura') ?><?= pendent('Sumar Botiga Fac.Compra') ?><?= pendent('Pantalla Compra Obrador') ?>
+  <fieldset class="caixeta"><legend><b>VeriFactu (Hisenda)</b></legend>
+    <?php $vf = (string)($f['em_verif'] ?? '0'); ?>
+    <label class="k"><input type="radio" name="em_verif" value="0"<?= $vf !== '1' ? ' checked' : '' ?>> No obligats: <b>el programa no envia res a Hisenda</b></label><br>
+    <label class="k"><input type="radio" name="em_verif" value="1"<?= $vf === '1' ? ' checked' : '' ?>> Obligats a VeriFactu</label>
+    <p class="mut">Ni les caixes ni l'Oficina tenen cap enviament a Hisenda: encara que es marqui «Obligats», no s'envia res fins que es programi. Els tiquets antics de FACWIN que ja duien VeriFactu en guarden les dades només com a registre.</p>
+  </fieldset>
 </section>
 <section id="p3" class="pest" role="tabpanel" hidden>
   <h3>Enviar automàticament a facturació al recollir dades</h3>
