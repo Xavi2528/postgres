@@ -87,6 +87,18 @@ main.wide{max-width:none;margin:4px 6px;padding:0}
   .tkt{max-height:34vh}.keys{height:230px}
   .bottom{grid-template-columns:repeat(5,1fr);height:auto}.bottom .fx{min-height:62px}
 }
+/* Z Fold abierto: tpv.html escala el marco (se ve como en el monitor, reducido) */
+/* Z Fold plegado (pantalla exterior estrecha): una columna, botones más bajos para que quepa más */
+@media(max-width:599px){
+  main.wide{margin:2px}
+  .tkt{max-height:28vh}.tkt table{font-size:13px}
+  .rowtot{height:54px}.fx.total{font-size:26px}
+  .keys{height:auto;grid-auto-rows:48px;gap:3px}.k{font-size:26px}.k.fx{font-size:10px}.k.fx .ic{font-size:18px}
+  .hdr small{display:none}
+  .groups .bt{min-height:46px}.groups .bt .t{font-size:11px}
+  .grid5{grid-auto-rows:60px}.bt .t{font-size:10px}.bt img{max-height:30px}.price{font-size:10px;padding:0 3px}
+  .bottom .fx{min-height:50px;font-size:10px}
+}
 .fx.on{background:#ffe08a;outline:3px solid #e09a00}
 .fx small{margin-left:4px;font-weight:700;color:#b00020}
 /* teclado numérico del código (Presència) */

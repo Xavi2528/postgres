@@ -11,6 +11,22 @@ const p = new URLSearchParams(location.search).get('p') || '';
 const app = document.getElementById('app');
 app.src = /^[a-z0-9_]+\.php(\?[^#]*)?$/i.test(p) ? p : 'login.php';      // solo páginas del propio TPV
 app.addEventListener('load', () => { try { document.title = app.contentDocument.title || 'TPV'; } catch (e) {} });
+
+// Pantallas entre 600 y 1000 px de ancho (Samsung Z Fold abierto, tablets pequeñas): el TPV se ve
+// IGUAL que en el monitor, solo que reducido. El marco se dibuja a 1000 px de ancho y se escala a la pantalla.
+// Por debajo de 600 (Fold cerrado, móvil) se deja como está.
+(function () {
+  const W = 1000;
+  function ajusta() {
+    const w = innerWidth, h = innerHeight;
+    if (w >= 600 && w < W) {
+      const s = w / W;
+      app.style.width = W + 'px'; app.style.height = (h / s) + 'px';
+      app.style.transform = 'scale(' + s + ')'; app.style.transformOrigin = '0 0';
+    } else { app.style.width = app.style.height = app.style.transform = ''; }
+  }
+  addEventListener('resize', ajusta); ajusta();
+})();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // Pantalla encendida: mientras el TPV esté abierto y a la vista, la pantalla NO se apaga nunca
