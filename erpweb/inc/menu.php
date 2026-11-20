@@ -54,7 +54,7 @@ const ICONOS = [
     'euro' => '<path d="M17 6a7 7 0 1 0 0 12"/><path d="M4 10h9M4 14h9"/>',
 ];
 /** Para instalar la Oficina como aplicación (Chrome/Edge: icono de instalar en la barra de direcciones). */
-const ERP_APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="../tpvweb/assets/icon-192.png"><link rel="apple-touch-icon" href="../tpvweb/assets/icon-192.png"><meta name="mobile-web-app-capable" content="yes">';
+const ERP_APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="../tpvweb/assets/icon-192.png?v=2"><link rel="apple-touch-icon" href="../tpvweb/assets/apple-touch-icon.png?v=2"><meta name="mobile-web-app-capable" content="yes">';
 function icono(string $n, int $px = 30): string {
     return '<svg viewBox="0 0 24 24" width="' . $px . '" height="' . $px . '" aria-hidden="true" class="ico">' . (ICONOS[$n] ?? '') . '</svg>';
 }

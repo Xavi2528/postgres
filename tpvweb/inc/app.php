@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.15 · 20/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.16 · 20/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -353,7 +353,7 @@ const PANTALLA_COMPLETA_JS = '(function () { let t; try { t = window.top.documen
 
     . ' t.documentElement.requestFullscreen({navigationUI: "hide"}).catch(() => {}); }); })();';
 /** Lo necesario para instalar el TPV como aplicación (pantalla completa, sin barras del navegador). */
-const APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">'
+const APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="assets/icon-192.png?v=2"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">'
     // Las páginas se abren dentro del marco tpv.html: así la pantalla completa (sin F11) no se pierde al cambiar de página.
     // Si se abren sueltas, se recargan dentro del marco.
     . '<script>if (window.top === window) location.replace("tpv.html?p=" + encodeURIComponent(location.pathname.split("/").pop() + location.search));'

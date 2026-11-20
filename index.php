@@ -5,7 +5,7 @@ header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff')
 ?><!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>fleca360</title>
-<meta name="theme-color" content="#8a5a1f"><link rel="icon" href="tpvweb/assets/icon-192.png">
+<meta name="theme-color" content="#8a5a1f"><link rel="icon" href="tpvweb/assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="tpvweb/assets/icon-192.png?v=2">
 <style>
 :root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mut:#777;--ac:#8a5a1f;--ac2:#f1e3cf;--line:#e2dccf}
 *{box-sizing:border-box}
