@@ -149,7 +149,7 @@ function bot_sel(string $nom, array $op, $v): string {
     return $h . '</select>';
 }
 function bot_chk(string $nom, $v): string { return '<input type="checkbox" name="' . h($nom) . '" value="1"' . (!empty($v) ? ' checked' : '') . '>'; }
-function bot_x(string $nom): string { return '<label class="k" title="' . h(t('Esborrar la línia en desar')) . '"><input type="checkbox" name="' . h($nom) . '" value="1"> ' . icona_f('esborrar', 18) . '</label>'; }
+function bot_x(string $nom): string { return '<label class="k" title="' . h(t('Treure aquesta línia (es desa amb Desar)')) . '"><input type="checkbox" name="' . h($nom) . '" value="1"> ' . icona_f('esborrar', 18) . '</label>'; }
 
 head('Botigues');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
@@ -277,6 +277,9 @@ document.addEventListener('DOMContentLoaded', function () {
     d.querySelector('.bptanca').addEventListener('click', function () { d.close(); });
     d.addEventListener('click', function (e) { if (e.target === d) d.close(); });   // clicar fora del quadre el tanca
   });
+  // La X d'una línia (dependenta, tarifa, subcompta) la treu de la llista al moment; es desa amb Desar
+  document.querySelectorAll('dialog.botpop label.k input[type=checkbox]').forEach(function (x) { x.addEventListener('change', function () {
+    var tr = x.closest('tr'); if (tr && x.checked) tr.classList.add('treta'); }); });
   // Esc amb un quadre obert: només el tanca (no pregunta si desar la fitxa)
   window.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; var d = document.querySelector('dialog.botpop[open]'); if (d) { e.preventDefault(); e.stopImmediatePropagation(); d.close(); } }, true);
   // Esborrar la botiga (amb pregunta)
