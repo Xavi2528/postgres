@@ -61,7 +61,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
 }
 if (isset($_GET['esborrada'])) $msg = t('Factura esborrada') . ': ' . preg_replace('/[^A-Za-z0-9]/', '', (string)$_GET['esborrada']) . ' (' . t('els seus albarans tornen a estar pendents') . ')';
 if (isset($_GET['desat'])) $msg = t('Document desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']);
-if ($k === '' && !isset($_GET['nou']) && !isset($err0)) { $u = q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? ORDER BY alb_fec DESC, alb_num DESC LIMIT 1', [$any]); $k = (string)($u['k'] ?? ''); }
+// Com els albarans (21/11/2026): s'entra amb una factura NOVA en blanc i el cursor al número. Enter = factura nova;
+// un número (o F2 cercar) obre aquella factura per modificar-la (si està comptabilitzada, només consulta).
 $cab = $k !== '' ? q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) : null;
 $nou = !$cab;
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
