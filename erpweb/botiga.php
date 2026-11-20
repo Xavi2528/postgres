@@ -199,7 +199,7 @@ $dis = $buida ? ' disabled' : '';
   <div class="fila"><?= f_txt('em_emp', 'Empresa Facwin', $f, 6, 6) ?>
    <label class="c"><span><?= h(t('Subcompta Caixa')) ?></span><input name="em_cta" id="em_cta" value="<?= h((string)($f['em_cta'] ?? '')) ?>" maxlength="9" inputmode="numeric" style="width:11ch" data-cerca="subctes" data-cerca-titol="<?= h(t('Cercar subcompta')) ?> (F2)" title="F2: <?= h(t('Cercar subcompta')) ?>"></label></div>
   <div class="fila"><?= f_txt('em_cai', 'Descripció Apunt Caixa', $f, 30, 32) ?><?= f_sel('em_serc', 'Serie Albarans de Compra', $f, $series) ?></div>
-  <?= f_num('em_ten1', 'Crear estadistica amb la botiga', $f, 6) ?>
+  <div class="fila"><?= f_num('em_ten1', 'Crear estadistica amb la botiga', $f, 6) ?></div>
 </fieldset>
 
 <?= f_pestanyes(['tt' => 'Tarifa', 'ts' => 'Subcompta', 'tq' => 'Configuració Tiquet', 'tr' => 'Caixer/a', 'td' => 'Despesses']) ?>
