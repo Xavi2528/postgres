@@ -354,6 +354,42 @@
     });
   });
 
+  // ---- Rejilles editables (table.rej-ed, com les DBGrid de FACWIN): en escriure a l'última línia se n'afegeix una altra en blanc;
+  //      la casella d'esborrar ratlla la línia; en un codi amb data-cerca (proveïdor, article) surt el nom a la casella .nomref de la fila.
+  document.querySelectorAll('table.rej-ed').forEach(function (t) {
+    var tb = t.tBodies[0]; if (!tb) return;
+    var seg = 0;
+    tb.querySelectorAll('[name]').forEach(function (e) { var m = /\[(\d+)\]/.exec(e.name); if (m) seg = Math.max(seg, +m[1] + 1); });
+    function nova() {
+      var u = tb.rows[tb.rows.length - 1]; if (!u) return;
+      var c = u.cloneNode(true), i = seg++;
+      c.classList.remove('esb');
+      c.querySelectorAll('[name]').forEach(function (e) {
+        e.name = e.name.replace(/\[\d+\]/, '[' + i + ']');
+        if (e.type === 'checkbox' || e.type === 'radio') e.checked = false; else if (e.tagName === 'SELECT') e.selectedIndex = 0; else e.value = '';
+      });
+      c.querySelectorAll('td.nomref, td.ro').forEach(function (e) { e.textContent = ''; });
+      c.querySelectorAll('input[name$="[x]"]').forEach(function (e) { var l = e.closest('label'); (l || e).remove(); });
+      tb.appendChild(c);
+    }
+    function mira(ev) {
+      var e = ev.target, tr = e.closest && e.closest('tr'); if (!tr || tr.parentNode !== tb) return;
+      if (/\[x\]$/.test(e.name || '')) { tr.classList.toggle('esb', e.checked); return; }
+      if (tr === tb.rows[tb.rows.length - 1] && e.value !== '') nova();
+    }
+    tb.addEventListener('input', mira); tb.addEventListener('change', mira);
+    tb.addEventListener('change', function (ev) {
+      var e = ev.target; if (!e.dataset || !e.dataset.cerca) return;
+      var td = e.closest('tr').querySelector('td.nomref'); if (!td) return;
+      var v = e.value.trim(); if (!/^\d+$/.test(v)) { td.textContent = ''; return; }
+      fetch('api.php?f=' + encodeURIComponent(e.dataset.cerca) + '&q=' + encodeURIComponent(v), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          var x = (d.files || []).filter(function (f) { return String(f.c) === v; })[0];
+          td.textContent = x ? (x.r || x.n || '') : (document.documentElement.lang === 'es' ? '(no existe)' : '(no existeix)');
+        }).catch(function () {});
+    });
+  });
+
   // ---- Fitxa en blanc (data-buida): es veuen tots els camps buits, però només es pot escriure el codi
   (function () {
     var f = document.querySelector('form#fitxa[data-buida]'); if (!f) return;

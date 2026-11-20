@@ -3,6 +3,7 @@
 // Tarifa Especial, Comentari, Gràfic, Factures, Format Document i Etiqueta Repartiment.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/rejilles.php';   // rejilles editables: Descompte, Agenda Telefònica, Etiqueta Repartiment
 require_login();
 
 const CAMPS_CLI = [
@@ -48,14 +49,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$existeix && (empty($_POST['alta_nova']) || $cod < 1)) throw new RuntimeException('Aquest client no existeix.');
             $raz = trim((string)($_POST['cli_raz'] ?? ''));
             if (!$existeix && $raz === '') throw new RuntimeException('Posa la Raó Social.');
+            db()->beginTransaction();
             // Client nou (s'ha escrit un codi que no existia): es dona d'alta en desar, com FACWIN
             if (!$existeix) ex('INSERT INTO clients (cli_cod, cli_raz, cli_nom, cli_al, cli_tar, cli_serie, cli_cen, cli_fes, cli_alb, cli_ialb, cli_ncop, cli_nce, cli_ncop1, cli_ncopr, cli_esp) VALUES (?,?,?,?,1,\'A\',1,\'0\',1,1,\'1\',\'1\',\'1\',\'1\',-1)',
                 [$cod, mb_substr($raz, 0, 40), mb_substr($raz, 0, 40), date('Y-m-d')]);
             f_guardar('clients', CAMPS_CLI, 'cli_cod = ?', [$cod]);
+            cli_desar_rejilles($cod);   // Descompte, Agenda Telefònica, Etiqueta Repartiment
+            db()->commit();
             if (!empty($_POST['seguent'])) { header('Location: clients.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
             $msg = $existeix ? 'Client desat.' : 'Client donat d\'alta.';
         }
-    } catch (Throwable $e) { error_log('erpweb clients: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb clients: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['alta'])) $msg = 'Client donat d\'alta: completa la fitxa i desa.';
 
@@ -163,13 +167,28 @@ echo f_pestanyes(['v' => 'Vendes', 'a' => 'Albarà', 'b' => 'Banc', 'de' => 'Des
   <div class="fila"><?= f_txt('cli_pag1', 'Dies Pagament', $f, 2, 4) ?><?= f_txt('cli_pag2', '', $f, 2, 4) ?></div>
 </section>
 
+<?php
+$filDG = $filAG = $filET = [];
+if (!$buida && !$altaNova) {
+    try {
+        $filDG = q('SELECT c.id, c.g_gru, c.g_dto FROM cligru c LEFT JOIN gart g ON g.g_cod = c.g_gru WHERE c.g_cli = ? ORDER BY g.g_des, c.id', [$cod]);
+        $filAG = q('SELECT id, g_nom, g_te1, g_mail, g_tex FROM avisot WHERE g_tip = 1 AND g_cli = ? AND (g_emp IS NULL OR g_emp = ?) ORDER BY g_nom', [$cod, (int)empresa_actual()]);
+        $filET = q('SELECT e.art, a.art_des, e.pvp, e.barras FROM clieti e LEFT JOIN articles a ON a.art_cod = e.art WHERE e.cli = ? ORDER BY e.art', [$cod]);
+    } catch (Throwable $e) { error_log('erpweb clients rejilles: ' . $e->getMessage()); echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
+}
+$blanques = [[], [], []];
+?>
+<input type="hidden" name="rej_cli" value="1">
 <section id="de" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT g.g_des, c.g_dto FROM cligru c LEFT JOIN gart g ON g.g_cod = c.g_gru WHERE c.g_cli = ? ORDER BY g.g_des', [$cod], ['g_des' => ['Grup Article'], 'g_dto' => ['Dte', 'm']]) ?>
+  <?= rej_cap('dg', ['Grup Article' => '', 'Dte' => 'n'], 'estret') ?>
+<?php $i = 0; $grups = f_opciones('gart'); foreach (array_merge($filDG, $blanques) as $r): $n = "dg[$i]"; $e = !empty($r); ?>
+   <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_sel($n . '[gru]', $grups, $r['g_gru'] ?? '', true) ?></td><td><?= rej_n($n . '[dto]', $r['g_dto'] ?? null, 2, 8) ?></td><td><?= rej_x($n, $e) ?></td></tr>
+<?php $i++; endforeach; ?>
+  <?= rej_fi() ?>
 </section>
 
 <section id="ag" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT g_nom, g_te1, g_mail, g_tex FROM avisot WHERE g_tip = 1 AND g_cli = ? AND (g_emp IS NULL OR g_emp = ?) ORDER BY g_nom', [$cod, (int)empresa_actual()],
-                ['g_nom' => ['Contacte'], 'g_te1' => ['Telèfon'], 'g_mail' => ['E_Mail'], 'g_tex' => ['Comentari']]) ?>
+  <?= agenda_rejilla($filAG) ?>
 </section>
 
 <section id="te" class="pest" role="tabpanel" hidden>
@@ -209,8 +228,12 @@ echo f_pestanyes(['v' => 'Vendes', 'a' => 'Albarà', 'b' => 'Banc', 'de' => 'Des
 </div></div></section>
 
 <section id="et" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT e.art, a.art_des, e.pvp, e.barras FROM clieti e LEFT JOIN articles a ON a.art_cod = e.art WHERE e.cli = ? ORDER BY e.art', [$cod],
-        ['art' => ['Art.', 'n'], 'art_des' => ['Descripció'], 'pvp' => ['P.V.P', 'm'], 'barras' => ['C.Barras']]) ?>
+  <?= rej_cap('et', ['Art.' => '', 'Descripció' => '', 'P.V.P' => 'n', 'C.Barras' => '']) ?>
+<?php $i = 0; foreach (array_merge($filET, $blanques) as $r): $n = "et[$i]"; $e = !empty($r); ?>
+   <tr><td><?= rej_k($n, $r['art'] ?? '') . rej_in($n . '[art]', $r['art'] ?? '', 8, ' inputmode="numeric" class="n" data-cerca="articles" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '"') ?></td>
+    <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[pvp]', $r['pvp'] ?? null, 2, 9) ?></td><td><?= rej_in($n . '[bar]', $r['barras'] ?? '', 15, ' maxlength="13" inputmode="numeric"') ?></td><td><?= rej_x($n, $e) ?></td></tr>
+<?php $i++; endforeach; ?>
+  <?= rej_fi() ?>
 </section>
 <?php endif; ?>
 </form>

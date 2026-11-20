@@ -452,3 +452,12 @@ ul.llista.anys li.on{background:#3d6fb6;color:#fff}
 ul.llista.anys:focus li.on{outline:1px dotted #fff;outline-offset:-2px}
 .empfitxa{max-width:960px}
 @media (max-width:700px){.emptria{padding:6px 0 0;gap:12px}.emptria .emps{width:auto;flex:1}}
+/* Rejilles editables de les fitxes (tarifes, proveïdors, descomptes...) */
+.rej.rejed td{padding:1px 3px;vertical-align:middle}
+.rej.rejed input,.rej.rejed select{border:0;background:transparent;padding:2px 4px;font-size:13px;max-width:100%}
+.rej.rejed input:focus,.rej.rejed select:focus{background:#fff;outline:2px solid var(--ac)}
+.rej.rejed td.ro{color:#555}
+.rej.rejed tr.esb td{text-decoration:line-through;opacity:.5}
+.rej.rejed tr.neg td{color:#c00}
+.rej.rejed.estret{max-width:72ch}
+.rej.rejed label.k{display:inline-flex;align-items:center;gap:2px;cursor:pointer}

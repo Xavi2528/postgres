@@ -6,6 +6,7 @@ require __DIR__ . '/inc/form.php';
 require_login();
 
 require __DIR__ . '/inc/articles_camps.php';   // CAMPS_ART (també els fa servir l'Excel per modificar)
+require __DIR__ . '/inc/rejilles.php';         // rejilles editables: tarifes, cost, proveïdors, CC botiga, codis de barres, compost
 art_memo_columna();                            // comentari com a camp memo (la primera vegada crea la columna i hi passa els .RTF)
 
 $cod = (int)($_GET['c'] ?? 0); $nou = isset($_GET['nou']); $msg = ''; $err = '';
@@ -27,6 +28,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$existeix && (empty($_POST['alta_nova']) || $cod < 1)) throw new RuntimeException('Aquest article no existeix.');
             if (!$existeix && trim((string)($_POST['art_des'] ?? '')) === '') throw new RuntimeException('Posa la descripció.');
             db()->beginTransaction();
+            $abans = $existeix ? (q1('SELECT art_cos, art_iva, art_req FROM articles WHERE art_cod = ?', [$cod]) ?? []) : [];
             // Article nou (s'ha escrit un codi que no existia): es dona d'alta en desar, com FACWIN
             if (!$existeix) ex("INSERT INTO articles (art_cod, art_des, art_tip, art_tipc, art_tie, art_car, art_enc, art_env, art_alm) VALUES (?,?,1,1,1,'N','N','N',1)", [$cod, mb_substr(trim((string)$_POST['art_des']), 0, 27)]);
             f_guardar('articles', CAMPS_ART, 'art_cod = ?', [$cod]);
@@ -35,6 +37,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 ex('DELETE FROM cen_t11alerg WHERE art_cod = ?', [$cod]);
                 foreach (array_unique(array_map('intval', (array)($_POST['alergen'] ?? []))) as $a) if ($a > 0 && $a < 100) ex('INSERT INTO cen_t11alerg (art_cod, art_ale) VALUES (?, ?)', [$cod, $a]);
             }
+            art_desar_rejilles($cod, $abans);   // les rejilles de les pestanyes (com les DBGrid de FACWIN)
             db()->commit();
             if (!empty($_POST['seguent'])) { header('Location: articles.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
             $msg = $existeix ? 'Article desat.' : 'Article donat d\'alta.';
@@ -119,6 +122,25 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 <?php endif; ?>
 </div>
 <?php if ($f): ?>
+<?php
+// Rejilles editables: les files que ja hi ha + línies en blanc (erp.js n'afegeix més en escriure a l'última)
+$per = art_periode(); $pvd = art_pvd(); $PV = "pv$per"; $PVS = "pv{$per}s"; $DTO = "dto$per";
+$filPreu = $filProv = $filCC = $filCB = $filCM = [];
+if (!$buida && !$altaNova) {
+    try {
+        $filPreu = q('SELECT p.*, n.g_des FROM artpreu p LEFT JOIN artnomt n ON n.g_cod = p.art_tar WHERE p.art_cod = ? ORDER BY p.art_tar', [$cod]);
+        $filProv = q('SELECT p.*, v.g_des FROM artprov p LEFT JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = ? ORDER BY p.art_num', [$cod]);
+        $filCC = q('SELECT art_cli, art_cen FROM artcli WHERE art_cod = ? ORDER BY art_cli', [$cod]);
+        $filCB = q('SELECT id, art_des FROM cen_t11artb WHERE art_cod = ? ORDER BY art_des', [$cod]);
+        $filCM = q('SELECT id, art_codm, art_des, art_can FROM cen_t11artm WHERE art_cod = ? ORDER BY art_codm', [$cod]);
+    } catch (Throwable $e) { error_log('erpweb articles rejilles: ' . $e->getMessage()); echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
+}
+$ivasPct = []; try { foreach (q('SELECT g_cod, tpci FROM tiva') as $x) $ivasPct[(string)$x['g_cod']] = (float)$x['tpci']; } catch (Throwable $e) {}
+$blanques = [[], [], []];
+$data = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
+$imp = fn($v, $d = 2) => ($v === null || $v === '') ? '' : number_format((float)$v, $d, ',', '.');
+?>
+<input type="hidden" name="rej_art" value="1">
 
 <?= f_pestanyes(['g' => 'General', 'tv' => 'Tarifa Venda', 'pr' => 'Proveïdor', 'cc' => 'CC Botiga', 'co' => 'Cost Article', 'tp' => 'Dades TPV',
                  'cb' => 'Codi Barres TPV', 'cm' => 'Compost TPV', 'tr' => 'Traçabilitat', 'al' => 'Alergènics', 'nu' => 'Inf.Nutricional']) ?>
@@ -144,26 +166,52 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 </div></div></section>
 
 <section id="tv" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT n.g_des, p.pv1, p.pv1s, p.dto1, p.art_fec, p.art_ant FROM artpreu p LEFT JOIN artnomt n ON n.g_cod = p.art_tar WHERE p.art_cod = ? ORDER BY p.art_tar', [$cod],
-        ['g_des' => ['TARIFA'], 'pv1' => ['P.V.P', 'm'], 'pv1s' => ['Sense IVA', 'm'], 'dto1' => ['Dte', 'm'], 'art_fec' => ['Data M.', 'd'], 'art_ant' => ['P.V.P Ant.', 'm']]) ?>
+  <p class="mut"><?= h(t('Període de tarifa vigent')) ?>: <?= $per ?>. <?= h(t('Escriu el P.V.P o el preu sense IVA: l\'altre es calcula amb l\'IVA de l\'article.')) ?></p>
+  <?= str_replace('<table class="rej-ed"', '<table class="rej-ed" id="rejtar" data-ivas="' . h(json_encode($ivasPct)) . '" data-pvd="' . $pvd . '"', rej_cap('tar', ['TARIFA' => '', 'P.V.P' => 'n', 'Sense IVA' => 'n', 'Dte' => 'n', 'Data M.' => '', 'P.V.P Ant.' => 'n'])) ?>
+<?php $i = 0; foreach (array_merge($filPreu, $blanques) as $r): $n = "tar[$i]"; $e = !empty($r); ?>
+   <tr><td><?= rej_k($n, $r['art_tar'] ?? '') . rej_sel($n . '[tar]', f_opciones('artnomt'), $r['art_tar'] ?? '', true) ?></td>
+    <td><?= rej_n($n . '[pv]', $r[$PV] ?? null, $pvd, 10) ?></td><td><?= rej_n($n . '[pvs]', $r[$PVS] ?? null, $pvd, 10) ?></td><td><?= rej_n($n . '[dto]', $r[$DTO] ?? null, 2, 7) ?></td>
+    <td class="ro"><?= h($data($r['art_fec'] ?? null)) ?></td><td class="n ro"><?= h($imp($r['art_ant'] ?? null, $pvd)) ?></td><td><?= rej_x($n, $e) ?></td></tr>
+<?php $i++; endforeach; ?>
+  <?= rej_fi() ?>
 </section>
 
 <section id="pr" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT p.art_prov, v.g_des, p.art_des, p.art_cenv, p.art_en, p.art_dto, p.art_pvf, p.art_fec, p.art_can, p.art_cos FROM artprov p LEFT JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = ? ORDER BY p.art_num', [$cod],
-        ['art_prov' => ['Prov.', 'n'], 'g_des' => ['Raó Social'], 'art_des' => ['Nom Article'], 'art_cenv' => ['Env.', 'm'], 'art_en' => ['Preu', 'm'], 'art_dto' => ['Dte', 'm'],
-         'art_pvf' => ['P. Verd', 'm'], 'art_fec' => ['Última Compra', 'd'], 'art_can' => ['Quantitat', 'm'], 'art_cos' => ['Cost', 'm']]) ?>
+  <?= rej_cap('prv', ['Prov.' => '', 'Raó Social' => '', 'Nom Article' => '', 'Env.' => 'n', 'Preu' => 'n', 'Dte' => 'n', 'P. Verd' => 'n', 'Última Compra' => '', 'Quantitat' => 'n', 'Cost' => 'n']) ?>
+<?php $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !empty($r); ?>
+   <tr><td><?= rej_k($n, $r['art_num'] ?? '') . rej_in($n . '[prov]', $r['art_prov'] ?? '', 7, ' inputmode="numeric" class="n" data-cerca="proveidors" data-cerca-titol="' . h(t('Cercar proveïdor')) . ' (F2)" title="F2: ' . h(t('Cercar proveïdor')) . '"') ?></td>
+    <td class="nomref"><?= h((string)($r['g_des'] ?? '')) ?></td>
+    <td><?= rej_in($n . '[des]', $r['art_des'] ?? '', 26, ' maxlength="40"') ?></td><td><?= rej_n($n . '[env]', $r['art_cenv'] ?? null, 2, 7) ?></td>
+    <td><?= rej_n($n . '[en]', $r['art_en'] ?? null, 2, 10) ?></td><td><?= rej_n($n . '[dto]', $r['art_dto'] ?? null, 2, 7) ?></td>
+    <td class="n ro"><?= h($imp($r['art_pvf'] ?? null)) ?></td><td class="ro"><?= h($data($r['art_fec'] ?? null)) ?></td><td class="n ro"><?= h($imp($r['art_can'] ?? null)) ?></td><td class="n ro"><?= h($imp($r['art_cos'] ?? null, 4)) ?></td>
+    <td><?= rej_x($n, $e) ?></td></tr>
+<?php $i++; endforeach; ?>
+  <?= rej_fi() ?>
+  <p class="mut"><?= h(t('Si el nom de l\'article es deixa buit, s\'hi posa la descripció de l\'article. F2 al codi: cercar proveïdor.')) ?></p>
 </section>
 
 <section id="cc" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT c.art_cli, t.em_nom, g.g_des FROM artcli c LEFT JOIN t49ten t ON t.em_cod = c.art_cli LEFT JOIN gcentro g ON g.g_cod = c.art_cen WHERE c.art_cod = ? ORDER BY c.art_cli', [$cod],
-        ['art_cli' => ['Botiga', 'n'], 'em_nom' => ['Raó Social'], 'g_des' => ['Centre Cost']]) ?>
+  <?= rej_cap('cc', ['Botiga' => '', 'Centre Cost' => ''], 'estret') ?>
+<?php $i = 0; $botigues = f_opciones('t49ten', 'em_cod', 'em_nom'); $centres = f_opciones('gcentro');
+      foreach (array_merge($filCC, $blanques) as $r): $n = "cc[$i]"; $e = !empty($r); ?>
+   <tr><td><?= rej_k($n, $r['art_cli'] ?? '') . rej_sel($n . '[bot]', $botigues, $r['art_cli'] ?? '', true) ?></td><td><?= rej_sel($n . '[cen]', $centres, $r['art_cen'] ?? '') ?></td><td><?= rej_x($n, $e) ?></td></tr>
+<?php $i++; endforeach; ?>
+  <?= rej_fi() ?>
 </section>
 
 <section id="co" class="pest" role="tabpanel" hidden>
   <div class="fila"><?= f_num('art_pcom', 'Cost Compra', $f, 11) ?><?= f_num('art_pcom1', 'Anterior', $f, 11) ?><?= f_chk('art_req', 'R.Equiv.', $f) ?></div>
   <div class="fila"><?= f_num('art_cos', 'Cost Venda', $f, 11) ?><?= f_num('art_cos1', 'Anterior', $f, 11) ?></div>
-  <?= f_rejilla_q('SELECT n.g_des, p.pv1, p.pv1s, p.ben, p.pvis, p.pvi, p.dif, p.bent FROM artpreu p LEFT JOIN artnomt n ON n.g_cod = p.art_tar WHERE p.art_cod = ? ORDER BY p.art_tar', [$cod],
-        ['g_des' => ['TARIFA'], 'pv1' => ['P.V.P', 'm'], 'pv1s' => ['Sense IVA', 'm'], 'ben' => ['% Ben.', 'm'], 'pvis' => ['Preu Ideal', 'm'], 'pvi' => ['Ideal +IVA', 'm'], 'dif' => ['Dif Tar-Ideal', 'm'], 'bent' => ['BEN. NET', 'm']]) ?>
+  <div class="rej rejed"><table><thead><tr><th><?= h(t('TARIFA')) ?></th><th class="n">P.V.P</th><th class="n"><?= h(t('Sense IVA')) ?></th><th class="n">% Ben.</th><th class="n"><?= h(t('Preu Ideal')) ?></th><th class="n">Ideal +IVA</th><th class="n"><?= h(t('Dif Tar-Ideal')) ?></th><th class="n"><?= h(t('BEN. NET')) ?></th></tr></thead><tbody>
+<?php if (!$filPreu): ?><tr><td colspan="8" class="mut"><?= h(t('No hi ha cap línia.')) ?></td></tr><?php endif; ?>
+<?php $i = 0; foreach ($filPreu as $r): $n = "cos[$i]"; $bo = ($r['ben'] ?? null) === null ? '' : number_format((float)$r['ben'], 2, '.', ''); ?>
+   <tr<?= (float)($r['dif'] ?? 0) < 0 ? ' class="neg"' : '' ?>><td><?= h((string)($r['g_des'] ?? $r['art_tar'])) ?><?= rej_k($n, $r['art_tar']) ?><input type="hidden" name="<?= $n ?>[o]" value="<?= h($bo) ?>"></td>
+    <td class="n"><?= h($imp($r[$PV] ?? null, $pvd)) ?></td><td class="n"><?= h($imp($r[$PVS] ?? null, $pvd)) ?></td>
+    <td><input name="<?= $n ?>[ben]" value="<?= h($bo) ?>" inputmode="decimal" class="n" style="width:7ch"></td>
+    <td class="n"><?= h($imp($r['pvis'] ?? null, $pvd)) ?></td><td class="n"><?= h($imp($r['pvi'] ?? null, $pvd)) ?></td><td class="n"><?= h($imp($r['dif'] ?? null, $pvd)) ?></td><td class="n"><?= h($imp($r['bent'] ?? null, $pvd)) ?></td></tr>
+<?php $i++; endforeach; ?>
+  </tbody></table></div>
+  <p class="mut"><?= h(t('Escriu el % de benefici: en desar es calculen el preu ideal, la diferència i el benefici net (amb % 0 es treu del preu de tarifa). Les tarifes noves es posen a la pestanya Tarifa Venda.')) ?></p>
 </section>
 
 <section id="tp" class="pest" role="tabpanel" hidden><div class="dues"><div>
@@ -184,11 +232,20 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 </div></div></section>
 
 <section id="cb" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT art_des FROM cen_t11artb WHERE art_cod = ? ORDER BY art_des', [$cod], ['art_des' => ['Codi Barres']]) ?>
+  <?= rej_cap('cb', ['Codi Barres' => ''], 'estret') ?>
+<?php $i = 0; foreach (array_merge($filCB, $blanques) as $r): $n = "cb[$i]"; $e = !empty($r); ?>
+   <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_in($n . '[bar]', $r['art_des'] ?? '', 26, ' maxlength="25"') ?></td><td><?= rej_x($n, $e) ?></td></tr>
+<?php $i++; endforeach; ?>
+  <?= rej_fi() ?>
 </section>
 
 <section id="cm" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT art_codm, art_des, art_can FROM cen_t11artm WHERE art_cod = ? ORDER BY art_codm', [$cod], ['art_codm' => ['Art.', 'n'], 'art_des' => ['Nom'], 'art_can' => ['Quantitat', 'm']]) ?>
+  <?= rej_cap('cm', ['Art.' => '', 'Nom' => '', 'Quantitat' => 'n'], 'estret') ?>
+<?php $i = 0; foreach (array_merge($filCM, $blanques) as $r): $n = "cm[$i]"; $e = !empty($r); ?>
+   <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_in($n . '[art]', $r['art_codm'] ?? '', 8, ' inputmode="numeric" class="n" data-cerca="articles" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '"') ?></td>
+    <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_x($n, $e) ?></td></tr>
+<?php $i++; endforeach; ?>
+  <?= rej_fi() ?>
   <?= f_num('art_bl', 'Compost Nº Articles lliures', $f) ?>
 </section>
 
@@ -225,5 +282,20 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 </section>
 <?php endif; ?>
 </form>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // Tarifa Venda: P.V.P ↔ Sense IVA amb l'IVA de l'article (com ARTPREUBeforePost de FACWIN)
+  var t = document.getElementById('rejtar'); if (!t) return;
+  var ivas = JSON.parse(t.dataset.ivas || '{}'), dec = parseInt(t.dataset.pvd || '2', 10);
+  var num = function (v) { v = String(v || '').replace(',', '.').trim(); return v === '' || isNaN(v) ? null : parseFloat(v); };
+  t.addEventListener('change', function (ev) {
+    var e = ev.target, m = /\[(pv|pvs)\]$/.exec(e.name || ''); if (!m) return;
+    var sel = document.getElementById('art_iva'), iva = sel && ivas[sel.value] !== undefined ? ivas[sel.value] : null; if (iva === null) return;
+    var tr = e.closest('tr'), v = num(e.value), altre = tr.querySelector('[name$="[' + (m[1] === 'pv' ? 'pvs' : 'pv') + ']"]'); if (!altre) return;
+    if (v === null) return;
+    altre.value = (m[1] === 'pv' ? v / (100 + iva) * 100 : v + v * iva / 100).toFixed(dec);
+  });
+});
+</script>
 <?php endif; ?>
 <?php finestra_fi(); foot();

@@ -88,6 +88,68 @@ function f_rejilla(array $filas, array $cols, string $vacio = 'No hi ha cap lín
     }
     return $h . '</tbody></table></div>';
 }
+// ---- Rejillas EDITABLES (como las DBGrid de FACWIN) ----
+// Cada fila del formulario es nom[i][camp]; nom[i][k] = clave de la fila que ya existía (vacía = línea nueva);
+// nom[i][x] marcada = esborrar la línia en desar. Se pintan las filas existentes + líneas en blanco, y erp.js añade otra
+// en blanco cuando se escribe en la última (table.rej-ed). Todo se graba con el botón Desar de la ficha.
+
+/** Las filas recibidas de una rejilla editable: cada una con 'k' (clave anterior, '' = nueva) y 'x' (esborrar). */
+function rej_filas(string $nom): array {
+    $o = [];
+    foreach ((array)($_POST[$nom] ?? []) as $r) {
+        if (!is_array($r)) continue;
+        foreach ($r as $c => $v) if (is_string($v)) $r[$c] = trim($v);
+        $r['k'] = (string)($r['k'] ?? ''); $r['x'] = !empty($r['x']);
+        $o[] = $r;
+    }
+    return $o;
+}
+/** ¿La fila nueva está toda en blanco? (no se graba) */
+function rej_buida(array $r, array $camps): bool { foreach ($camps as $c) if (trim((string)($r[$c] ?? '')) !== '') return false; return true; }
+/** Número de una casilla de rejilla (acepta coma decimal); null si está vacía. */
+function rej_num($v, string $etq): ?float {
+    $v = str_replace(',', '.', trim((string)$v)); if ($v === '') return null;
+    if (!is_numeric($v)) throw new RuntimeException('«' . t($etq) . '» ' . t('ha de ser un número') . ": $v");
+    return (float)$v;
+}
+/** Entero de una casilla de rejilla; null si está vacía. */
+function rej_int($v, string $etq): ?int {
+    $v = trim((string)$v); if ($v === '') return null;
+    if (!preg_match('/^-?\d{1,9}$/', $v)) throw new RuntimeException('«' . t($etq) . '» ' . t('ha de ser un número enter') . ": $v");
+    return (int)$v;
+}
+/** Casilla de texto de una fila. $extra: atributos (maxlength, data-cerca...). */
+function rej_in(string $nom, $v, int $ample = 10, string $extra = ''): string {
+    return '<input name="' . h($nom) . '" value="' . h((string)($v ?? '')) . '" style="width:' . $ample . 'ch"' . $extra . '>';
+}
+/** Casilla numérica de una fila: como mínimo $dec decimales, y los que tenga de más (hasta 6) para no perder nada al desar. */
+function rej_n(string $nom, $v, int $dec = 2, int $ample = 9, string $extra = ''): string {
+    $t = '';
+    if ($v !== null && $v !== '') { $t = number_format((float)$v, 6, '.', ''); $p = strpos($t, '.');
+        while (strlen($t) - $p - 1 > $dec && substr($t, -1) === '0') $t = substr($t, 0, -1);
+        if (substr($t, -1) === '.') $t = substr($t, 0, -1); }
+    return '<input name="' . h($nom) . '" value="' . h($t) . '" inputmode="decimal" class="n" style="width:' . $ample . 'ch"' . $extra . '>';
+}
+/** Desplegable de una fila. */
+function rej_sel(string $nom, array $op, $v, bool $conCodigo = false, string $extra = ''): string {
+    $v = (string)($v ?? ''); $h = '<select name="' . h($nom) . '"' . $extra . '><option value=""></option>';
+    if ($v !== '' && !array_key_exists($v, $op)) $h .= '<option value="' . h($v) . '" selected>' . h($v) . ' ' . h(t('(no existeix)')) . '</option>';
+    foreach ($op as $k => $t) $h .= '<option value="' . h((string)$k) . '"' . ((string)$k === $v ? ' selected' : '') . '>' . h($conCodigo ? "$k - $t" : $t) . '</option>';
+    return $h . '</select>';
+}
+/** Clave anterior de la fila (oculta) + casilla para esborrar-la (solo en filas que ya existían). */
+function rej_k(string $nom, $k): string { return '<input type="hidden" name="' . h($nom) . '[k]" value="' . h((string)($k ?? '')) . '">'; }
+function rej_x(string $nom, bool $existeix): string {
+    return $existeix ? '<label class="k" title="' . h(t('Esborrar la línia en desar')) . '"><input type="checkbox" name="' . h($nom) . '[x]" value="1"> ' . icona_f('esborrar', 16) . '</label>' : '';
+}
+/** Cabecera de una rejilla editable: $cols = [título => 'n'|''] (n = alineado a la derecha). */
+function rej_cap(string $nom, array $cols, string $classe = ''): string {
+    $h = '<div class="rej rejed' . ($classe ? ' ' . $classe : '') . '"><table class="rej-ed" data-nom="' . h($nom) . '"><thead><tr>';
+    foreach ($cols as $t => $tipo) $h .= '<th' . ($tipo === 'n' ? ' class="n"' : '') . '>' . h(t((string)$t)) . '</th>';
+    return $h . '<th></th></tr></thead><tbody>';
+}
+function rej_fi(): string { return '</tbody></table></div>'; }
+
 /** Pestañas: [id => título]. La primera sale abierta. */
 function f_pestanyes(array $p): string {
     $h = '<div class="pestanyes" role="tablist">'; $i = 0;

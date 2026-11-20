@@ -3,6 +3,7 @@
 // Factura (factures rebudes del proveïdor i les seves línies) i Gràfic. Taula proveed.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/rejilles.php';   // Agenda Telefònica editable
 require_login();
 
 const CAMPS_PROV = [
@@ -36,13 +37,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$existeix && (empty($_POST['alta_nova']) || $cod < 1)) throw new RuntimeException('Aquest proveïdor no existeix.');
             $raz = trim((string)($_POST['g_des'] ?? ''));
             if (!$existeix && $raz === '') throw new RuntimeException('Posa la Raó Social.');
+            db()->beginTransaction();
             // Proveïdor nou (s'ha escrit un codi que no existia): es dona d'alta en desar, com FACWIN
             if (!$existeix) ex("INSERT INTO proveed (g_cod, g_des, g_nom, g_al, cli_serie) VALUES (?,?,?,?,'A')", [$cod, mb_substr($raz, 0, 40), mb_substr($raz, 0, 40), date('Y-m-d')]);
             f_guardar('proveed', CAMPS_PROV, 'g_cod = ?', [$cod]);
+            if (!empty($_POST['rej_prov'])) agenda_desar(2, $cod, (string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [$cod])['g_des'] ?? ''), null);
+            db()->commit();
             if (!empty($_POST['seguent'])) { header('Location: proveidors.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
             $msg = $existeix ? 'Proveïdor desat.' : 'Proveïdor donat d\'alta.';
         }
-    } catch (Throwable $e) { error_log('erpweb proveidors: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb proveidors: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['alta'])) $msg = 'Proveïdor donat d\'alta: completa la fitxa i desa.';
 
@@ -128,8 +132,9 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
 </div></div></section>
 
 <section id="ag" class="pest" role="tabpanel" hidden>
-  <?= f_rejilla_q('SELECT g_nom, g_te1, g_mail, g_tex FROM avisot WHERE g_tip = 2 AND g_cli = ? ORDER BY g_nom', [$cod],
-                ['g_nom' => ['Nom'], 'g_te1' => ['Telèfon'], 'g_mail' => ['E-mail'], 'g_tex' => ['Comentari']]) ?>
+  <input type="hidden" name="rej_prov" value="1">
+  <?php $filAG = []; if (!$buida && !$altaNova) { try { $filAG = q('SELECT id, g_nom, g_te1, g_mail, g_tex FROM avisot WHERE g_tip = 2 AND g_cli = ? ORDER BY g_nom', [$cod]); } catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; } }
+        echo agenda_rejilla($filAG); ?>
 </section>
 
 <section id="fo" class="pest" role="tabpanel" hidden>
