@@ -65,7 +65,12 @@ function term_oficina(): string {
 function term_oficina_passar(string $T, string $B): void {
     $tie = (int)($_SESSION['tienda_cod'] ?? 0); if ($tie < 1) return;
     try {
-        if (q1("SELECT 1 x FROM $T WHERE em_tpv = 1 AND em_tie = ?", [$tie])) return;
+        // Només UNA vegada per botiga (21/11/2026): si a l'Oficina se n'esborren tots els terminals, no es tornen a copiar
+        $M = "`$B`.terminal_migrat";
+        db()->exec("CREATE TABLE IF NOT EXISTS $M (tienda INT NOT NULL, data DATETIME NULL, PRIMARY KEY (tienda)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+        if (q1("SELECT 1 x FROM $T WHERE em_tpv = 1 AND em_tie = ?", [$tie])) { ex("INSERT IGNORE INTO $M (tienda, data) VALUES (?, NOW())", [$tie]); return; }
+        if (q1("SELECT 1 x FROM $M WHERE tienda = ?", [$tie])) return;   // ja es va fer: els terminals nous es demanen i s'autoritzen a l'Oficina
+        ex("INSERT IGNORE INTO $M (tienda, data) VALUES (?, NOW())", [$tie]);
         $vells = []; try { $vells = q('SELECT * FROM tpw_term ORDER BY ter_cod'); } catch (Throwable $e) {}
         if (!$vells) $vells = [['ter_cod' => 1, 'ter_nom' => (string)cfg('terminal'), 'ter_ser' => 1, 'ter_cal' => 1, 'ter_rcie' => 0]];
         $nb = trim((string)($_SESSION['tienda_nom'] ?? ''));
@@ -87,7 +92,8 @@ function term_alta(string $nom, string $pc = ''): int {
         $tn = (int)(q1("SELECT COALESCE(MAX(em_tnum), 0) + 1 n FROM $T WHERE em_tpv = 1 AND em_tie = ?", [$tie])['n'] ?? 1);
         if ($tn > 99) throw new RuntimeException('Ja hi ha 99 terminals en aquesta botiga.');
         $n = (int)(q1("SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM $T")['n'] ?? 1);
-        ex("INSERT INTO $T (em_ter, em_des, em_tpv, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc) VALUES (?, ?, 1, ?, ?, ?, 0, 1, ?)", [$n, mb_substr($nom, 0, 20), $tie, $tn, $cal, $pc !== '' ? mb_substr($pc, 0, 40) : null]);
+        $primer = !q1("SELECT 1 x FROM $T WHERE em_tpv = 1 AND em_tie = ?", [$tie]);   // la primera caixa de la botiga és la mare (i tanca caixa)
+        ex("INSERT INTO $T (em_ter, em_des, em_tpv, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)", [$n, mb_substr($nom, 0, 20), $tie, $tn, $primer ? 1 : $cal, $primer ? 1 : 0, $primer ? 0 : 1, $pc !== '' ? mb_substr($pc, 0, 40) : null]);
         term_lista(true);
         return $tn;
     }

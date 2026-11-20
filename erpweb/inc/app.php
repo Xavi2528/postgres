@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.77 · 21/11/2026';
+const ERP_VERSION = '0.78 · 21/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -305,9 +305,13 @@ function terminals_de_botigues(): void {
     try {
         if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'tpw_term' AND column_name = 'tienda'")) return;
         $hiHaX = (bool)q1("SELECT 1 x FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'tpw_termx'");
-        $fetes = array_map('intval', array_column(q('SELECT DISTINCT em_tie FROM terminal WHERE em_tpv = 1 AND em_tie IS NOT NULL'), 'em_tie'));
+        // Només UNA vegada per botiga (21/11/2026): si després s'esborren els seus terminals a la fitxa, no es tornen a copiar
+        ex('CREATE TABLE IF NOT EXISTS terminal_migrat (tienda INT NOT NULL, data DATETIME NULL, PRIMARY KEY (tienda)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
+        ex('INSERT IGNORE INTO terminal_migrat (tienda, data) SELECT DISTINCT em_tie, NOW() FROM terminal WHERE em_tpv = 1 AND em_tie IS NOT NULL');
+        $fetes = array_map('intval', array_column(q('SELECT tienda FROM terminal_migrat'), 'tienda'));
+        $novesFetes = [];
         foreach (q('SELECT * FROM tpw_term WHERE tienda > 0 ORDER BY tienda, ter_cod') as $t) {
-            $tie = (int)$t['tienda']; if (in_array($tie, $fetes, true)) continue;
+            $tie = (int)$t['tienda']; if (in_array($tie, $fetes, true)) continue; $novesFetes[$tie] = 1;
             $x = $hiHaX ? (q1('SELECT * FROM tpw_termx WHERE tienda = ? AND ter_cod = ?', [$tie, (int)$t['ter_cod']]) ?? []) : [];
             $n = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
             $nb = trim((string)(q1('SELECT em_nom FROM t49ten WHERE em_cod = ?', [$tie])['em_nom'] ?? ''));
@@ -316,6 +320,7 @@ function terminals_de_botigues(): void {
                [$n, mb_substr($nom, 0, 20), $tie, (int)$t['ter_cod'], max(1, (int)$t['ter_cal']), (int)$t['ter_ser'] === 1 ? 1 : 0, (int)$t['ter_rcie'] === 1 ? 1 : 0,
                 $x['ter_pc'] ?? null, $x['ter_tipo'] ?? null, $x['ter_ip'] ?? null, $x['ter_ult'] ?? null, $x['ter_disp'] ?? null]);
         }
+        foreach (array_keys($novesFetes) as $tie) ex('INSERT IGNORE INTO terminal_migrat (tienda, data) VALUES (?, NOW())', [$tie]);
     } catch (Throwable $e) { error_log('erpweb terminals_de_botigues: ' . $e->getMessage()); }
 }
 /** Terminals donats d'alta [codi => nom]. $entrada = només els que poden entrar a l'Oficina (Oficina, obrador o fitxes d'abans sense ús marcat). */
