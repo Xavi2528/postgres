@@ -46,7 +46,9 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
             $ck = ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'];
             registre_tpv('entrar', (string)$u['codigo'] . (!empty($acc['mestra']) ? ' (llau mestra)' : ''));   // registre d'activitat de l'empresa
             setcookie('tpv_ult', $slug, $ck);                         // la próxima vez sale escrito en la entrada sin nombre
-            setcookie($ckTienda, (string)(int)$t['id'], $ck);         // y la tienda sale ya elegida
+            // y la tienda sale ya elegida; un terminal de «Totes les botigues» no la recuerda: cada vez se elige la tienda (21/11/2026)
+            if (term_totes_botigues()) setcookie($ckTienda, '', ['expires' => time() - 3600] + $ck);
+            else setcookie($ckTienda, (string)(int)$t['id'], $ck);
             header('Location: caja.php'); exit;
         }
         freno_fallo('login'); usleep(600000);

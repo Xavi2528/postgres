@@ -237,6 +237,11 @@ function registre_tpv_post(bool $api): void {
     $q = (string)($_SERVER['QUERY_STRING'] ?? '');
     registre_tpv('desar', $pg . ($q !== '' ? '?' . mb_substr($q, 0, 60) : '') . ' · ' . count(array_filter(array_keys($_POST), fn($k) => $k !== 'csrf' && $k !== 'maestra')) . ' camps');
 }
+/** Aquest aparell és un terminal de caixa de «Totes les botigues» (fitxa de l'Oficina, em_tie = 0). */
+function term_totes_botigues(): bool {
+    if (($T = term_oficina()) === '') return false;
+    try { return (bool)q1("SELECT 1 x FROM $T WHERE em_disp = ? AND em_tpv = 1 AND em_tie = 0", [disp_token()]); } catch (Throwable $e) { return false; }
+}
 /** Sol·licituds d'alta d'aparells (base de l'empresa, les autoritza l'Oficina a Empresa > Terminal). '' si la botiga no és directa. */
 function term_sol_t(): string {
     static $t = null; if ($t !== null) return $t;
