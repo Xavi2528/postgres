@@ -30,7 +30,7 @@ function term_lista(bool $refrescar = false): array {
     static $l = null; if ($l !== null && !$refrescar) return $l;
     if (($T = term_oficina()) !== '') {
         try { return $l = q("SELECT em_tnum ter_cod, em_des ter_nom, em_tser ter_ser, em_cal ter_cal, em_rcie ter_rcie, em_ter, em_pc ter_pc, em_tipo ter_tipo, em_ip ter_ip, em_ult ter_ult, em_disp ter_disp
-                             FROM $T WHERE em_tpv = 1 AND em_tie = ? ORDER BY em_tnum", [(int)($_SESSION['tienda_cod'] ?? 0)]); }
+                             FROM $T WHERE em_tpv = 1 AND (em_tie = ? OR em_tie = 0) ORDER BY em_tnum", [(int)($_SESSION['tienda_cod'] ?? 0)]);   // 0 = totes les botigues }
         catch (Throwable $e) { error_log('tpvweb term_lista oficina: ' . $e->getMessage()); return $l = []; }
     }
     term_tablas(); try { return $l = q('SELECT * FROM tpw_term ORDER BY ter_cod'); } catch (Throwable $e) { return $l = []; }
@@ -89,7 +89,7 @@ function term_alta(string $nom, string $pc = ''): int {
     $mare = term_mare(); $cal = max(1, (int)($mare['ter_cal'] ?? 1));
     if (($T = term_oficina()) !== '') {
         $tie = (int)($_SESSION['tienda_cod'] ?? 0);
-        $tn = (int)(q1("SELECT COALESCE(MAX(em_tnum), 0) + 1 n FROM $T WHERE em_tpv = 1 AND em_tie = ?", [$tie])['n'] ?? 1);
+        $tn = (int)(q1("SELECT COALESCE(MAX(em_tnum), 0) + 1 n FROM $T WHERE em_tpv = 1 AND em_tie = ? AND em_tnum < 90", [$tie])['n'] ?? 1);   // 90-99: reservats per als de totes les botigues
         if ($tn > 99) throw new RuntimeException('Ja hi ha 99 terminals en aquesta botiga.');
         $n = (int)(q1("SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM $T")['n'] ?? 1);
         $primer = !q1("SELECT 1 x FROM $T WHERE em_tpv = 1 AND em_tie = ?", [$tie]);   // la primera caixa de la botiga és la mare (i tanca caixa)
@@ -166,7 +166,7 @@ function termx_desar(int $cod, array $camps): void {
     if (($T = term_oficina()) !== '') {   // fitxa de l'Oficina: ter_pc -> em_pc, ter_tipo -> em_tipo...
         try {
             $set = implode(', ', array_map(fn($c) => 'em_' . substr($c, 4) . ' = ?', array_keys($camps)));
-            ex("UPDATE $T SET $set WHERE em_tpv = 1 AND em_tie = ? AND em_tnum = ?", array_merge(array_values($camps), [(int)($_SESSION['tienda_cod'] ?? 0), $cod]));
+            ex("UPDATE $T SET $set WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ?", array_merge(array_values($camps), [(int)($_SESSION['tienda_cod'] ?? 0), $cod]));
             term_lista(true);
         } catch (Throwable $e) { error_log('tpvweb termx_desar oficina: ' . $e->getMessage()); }
         return;
@@ -283,7 +283,7 @@ function term_assignar(int $n): void {
     if (($T = term_oficina()) !== '') {
         try {
             $tie = (int)($_SESSION['tienda_cod'] ?? 0);
-            $dest = q1("SELECT em_ter FROM $T WHERE em_tpv = 1 AND em_tie = ? AND em_tnum = ?", [$tie, $n]);
+            $dest = q1("SELECT em_ter FROM $T WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ? ORDER BY em_tie DESC LIMIT 1", [$tie, $n]);
             $vell = $dest ? q1("SELECT * FROM $T WHERE em_disp = ? AND em_ter <> ? LIMIT 1", [disp_token(), (int)$dest['em_ter']]) : null;
             if ($vell) {
                 $set = []; $v = [];

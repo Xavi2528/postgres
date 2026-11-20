@@ -13,16 +13,33 @@ const CAMPS_TERM = ['em_des' => ['t', 20], 'em_usu' => ['t', 40], 'em_emp' => ['
 /** Comprova la part de caixa de botiga i deixa un sol terminal mare per botiga. */
 function term_validar_tpv(int $c): void {
     if (empty($_POST['em_tpv'])) return;
-    $tie = (int)($_POST['em_tie'] ?? 0); $tn = (int)($_POST['em_tnum'] ?? 0);
-    if ($tie < 1 || !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie])) throw new RuntimeException('Caixa de botiga: tria la botiga.');
+    $tieTxt = trim((string)($_POST['em_tie'] ?? '')); $tie = (int)$tieTxt; $tn = (int)($_POST['em_tnum'] ?? 0);
+    // Botiga 0 = TOTES LES BOTIGUES (21/11/2026): entra a la caixa de qualsevol botiga, sempre amb el mateix número
+    if ($tieTxt === '' || ($tie !== 0 && !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie]))) throw new RuntimeException('Caixa de botiga: tria la botiga (o «Totes les botigues»).');
     if ($tn < 1 || $tn > 99) throw new RuntimeException('Caixa de botiga: el número de terminal a la botiga ha de ser de 1 a 99.');
-    $altre = q1('SELECT em_ter, em_des FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tnum = ? AND em_ter <> ?', [$tie, $tn, $c]);
-    if ($altre) throw new RuntimeException("La botiga $tie ja té el terminal $tn: " . $altre['em_ter'] . ' ' . $altre['em_des'] . '.');
+    $altre = $tie === 0
+        ? q1('SELECT em_ter, em_des, em_tie FROM terminal WHERE em_tpv = 1 AND em_tnum = ? AND em_ter <> ?', [$tn, $c])                     // amb cap botiga
+        : q1('SELECT em_ter, em_des, em_tie FROM terminal WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ? AND em_ter <> ?', [$tie, $tn, $c]);   // ni amb un de «totes»
+    if ($altre) throw new RuntimeException('El terminal ' . $tn . ' ja és ' . ((int)$altre['em_tie'] === 0 ? 'de totes les botigues' : 'de la botiga ' . (int)$altre['em_tie']) . ': ' . $altre['em_ter'] . ' ' . $altre['em_des'] . '. Tria un altre número.');
+    if ($tie === 0) { $_POST['em_tser'] = ''; $_POST['em_rcie'] = '1'; }   // un terminal de totes les botigues mai és mare: fa servir la Z de cada botiga
     if (!empty($_POST['em_tser'])) $_POST['em_rcie'] = '';   // el terminal mare sempre tanca caixa
+}
+/** Fa el terminal $c caixa de la botiga $tie (0 = totes les botigues) amb el número $tn (0 = el següent lliure). Per autoritzar aparells. */
+function term_posar_caixa(int $c, int $tie, int $tn): void {
+    if ($tie < 0 || ($tie > 0 && !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie]))) throw new RuntimeException('Caixa de botiga: tria la botiga (o «Totes les botigues»).');
+    if ($tn < 0 || $tn > 99) throw new RuntimeException('El número a la botiga ha de ser de 1 a 99.');
+    $choca = fn(int $n) => $tie === 0 ? q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tnum = ? AND em_ter <> ?', [$n, $c])
+                                      : q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ? AND em_ter <> ?', [$tie, $n, $c]);
+    if ($tn > 0 && $choca($tn)) throw new RuntimeException("El número $tn ja és d'una altra caixa" . ($tie ? " de la botiga $tie" : '') . ': tria un altre número.');
+    if ($tn === 0) { for ($n = $tie === 0 ? 90 : 1; $n <= 99; $n++) if (!$choca($n)) { $tn = $n; break; } if ($tn === 0) throw new RuntimeException('No queda cap número lliure.'); }
+    if ($tie === 0) { $cal = 1; $tser = 0; $rcie = 1; }   // totes les botigues: mai és mare, fa servir la Z de cada botiga
+    else { $m = q1('SELECT em_cal FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tser = 1 AND em_ter <> ?', [$tie, $c]);
+           if ($m) { $cal = max(1, (int)$m['em_cal']); $tser = 0; $rcie = 1; } else { $cal = 1; $tser = 1; $rcie = 0; } }   // la primera caixa de la botiga és la mare
+    ex('UPDATE terminal SET em_tpv = 1, em_tie = ?, em_tnum = ?, em_cal = ?, em_tser = ?, em_rcie = ? WHERE em_ter = ?', [$tie, $tn, $cal, $tser, $rcie, $c]);
 }
 function term_un_mare(int $c): void {
     $t = q1('SELECT em_tpv, em_tie, em_tser FROM terminal WHERE em_ter = ?', [$c]); if (!$t || (int)$t['em_tpv'] !== 1) return;
-    $tie = (int)$t['em_tie'];
+    $tie = (int)$t['em_tie']; if ($tie === 0) return;   // totes les botigues: cap mare
     if ((int)$t['em_tser'] === 1) ex('UPDATE terminal SET em_tser = 0 WHERE em_tpv = 1 AND em_tie = ? AND em_ter <> ?', [$tie, $c]);
     if (!q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tser = 1', [$tie]))
         ex('UPDATE terminal SET em_tser = 1, em_rcie = 0 WHERE em_ter = (SELECT m FROM (SELECT em_ter m FROM terminal WHERE em_tpv = 1 AND em_tie = ? ORDER BY em_tnum LIMIT 1) x)', [$tie]);
@@ -39,42 +56,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $per = mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40);
             if ($_POST['accio'] === 'rebutjar') { ex("UPDATE terminal_sol SET estat = 'R', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), $per, (int)$s['id']]); header('Location: terminal.php?rebutjat=1'); exit; }
             $ofi = !empty($_POST['ofi']) ? 1 : 0; $tpv = !empty($_POST['tpv']) ? 1 : 0; $pda = !empty($_POST['pda']) ? 1 : 0; $obr = !empty($_POST['obr']) ? 1 : 0;
-            $desti = (string)($_POST['desti'] ?? 'nou'); $tie = (int)($_POST['tie'] ?? ($s['tienda'] ?? 0));
+            $desti = (string)($_POST['desti'] ?? 'nou'); $tieTxt = trim((string)($_POST['tie'] ?? '')); $tie = $tieTxt === '' ? -1 : (int)$tieTxt;   // 0 = totes les botigues, -1 = cap
             // un aparell = UN terminal amb diversos usos (21/11/2026): si l'aparell ja és un terminal, s'hi afegeixen els usos marcats
             $ja = q1('SELECT em_ter FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [$s['disp']]);
             if ($desti === 'nou' && $ja) $desti = (string)$ja['em_ter'];
             db()->beginTransaction();
             if ($desti === 'nou') {
                 if (!$ofi && !$tpv && !$pda && !$obr) throw new RuntimeException('Marca on pot entrar aquest aparell.');
-                if ($tpv && ($tie < 1 || !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie]))) throw new RuntimeException('Caixa de botiga: tria la botiga.');
                 // Número del terminal: el que s'hi escriu (21/11/2026), o el següent lliure
                 $c = (int)($_POST['num'] ?? 0); if ($c < 0 || $c > 9999) throw new RuntimeException('El número de terminal ha de ser de 1 a 9999.');
                 if ($c > 0 && q1('SELECT 1 x FROM terminal WHERE em_ter = ?', [$c])) throw new RuntimeException("Ja hi ha un terminal $c: tria un altre número o «terminal existent».");
                 if ($c === 0) $c = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
                 $nom = mb_substr(trim((string)($_POST['nom'] ?? '')) ?: ((string)$s['nom'] ?: 'Terminal ' . $c), 0, 20);
-                $tn = null; $cal = null; $tser = 0; $rcie = 0;
-                if ($tpv) {
-                    $tn = (int)($_POST['tnum'] ?? 0); if ($tn < 0 || $tn > 99) throw new RuntimeException('El número a la botiga ha de ser de 1 a 99.');
-                    if ($tn > 0 && q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tnum = ?', [$tie, $tn])) throw new RuntimeException("La botiga $tie ja té el terminal $tn.");
-                    if ($tn === 0) $tn = (int)(q1('SELECT COALESCE(MAX(em_tnum), 0) + 1 n FROM terminal WHERE em_tpv = 1 AND em_tie = ?', [$tie])['n'] ?? 1);
-                    $m = q1('SELECT em_cal FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tser = 1', [$tie]);
-                    if ($m) { $cal = max(1, (int)$m['em_cal']); $rcie = 1; } else { $cal = 1; $tser = 1; }   // la primera caixa de la botiga és la mare
-                }
-                ex('INSERT INTO terminal (em_ter, em_des, em_emp, em_any, em_ofi, em_tpv, em_pda, em_obr, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc, em_pan) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$c, $nom, empresa_actual(), (string)any_actual(), $ofi, $tpv, $pda, $obr, $tpv ? $tie : null, $tn, $cal, $tser, $rcie, $s['pc'] ?: null, $obr && $tie > 0 ? $tie : null]);
+                ex('INSERT INTO terminal (em_ter, em_des, em_emp, em_any, em_ofi, em_pda, em_obr, em_pc, em_pan) VALUES (?,?,?,?,?,?,?,?,?)',
+                   [$c, $nom, empresa_actual(), (string)any_actual(), $ofi, $pda, $obr, $s['pc'] ?: null, $obr && $tie > 0 ? $tie : null]);
+                if ($tpv) term_posar_caixa($c, $tie, (int)($_POST['tnum'] ?? 0));
             } else {
                 $c = (int)$desti; $row = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]); if (!$row) throw new RuntimeException('Aquest terminal no existeix.');
                 if ($s['pc']) ex('UPDATE terminal SET em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?', [$s['pc'], $c]);
                 // s'hi afegeixen els usos marcats (els que ja tenia es queden)
                 foreach (['em_ofi' => $ofi, 'em_obr' => $obr, 'em_pda' => $pda] as $col => $v) if ($v) ex("UPDATE terminal SET $col = 1 WHERE em_ter = ?", [$c]);
-                if ($tpv && !((int)$row['em_tpv'] === 1 && (int)$row['em_tie'] === $tie)) {
-                    if ($tie < 1 || !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie])) throw new RuntimeException('Caixa de botiga: tria la botiga.');
-                    $tn = (int)($_POST['tnum'] ?? 0); if ($tn < 0 || $tn > 99) throw new RuntimeException('El número a la botiga ha de ser de 1 a 99.');
-                    if ($tn > 0 && q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tnum = ? AND em_ter <> ?', [$tie, $tn, $c])) throw new RuntimeException("La botiga $tie ja té el terminal $tn.");
-                    if ($tn === 0) $tn = (int)(q1('SELECT COALESCE(MAX(em_tnum), 0) + 1 n FROM terminal WHERE em_tpv = 1 AND em_tie = ?', [$tie])['n'] ?? 1);
-                    $m = q1('SELECT em_cal FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tser = 1 AND em_ter <> ?', [$tie, $c]);
-                    ex('UPDATE terminal SET em_tpv = 1, em_tie = ?, em_tnum = ?, em_cal = ?, em_tser = ?, em_rcie = ? WHERE em_ter = ?', [$tie, $tn, $m ? max(1, (int)$m['em_cal']) : 1, $m ? 0 : 1, $m ? 1 : 0, $c]);
-                }
+                if ($tpv && !((int)$row['em_tpv'] === 1 && ((int)$row['em_tie'] === $tie || (int)$row['em_tie'] === 0))) term_posar_caixa($c, $tie, (int)($_POST['tnum'] ?? 0));
             }
             ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$s['disp'], $c]);   // un aparell = un terminal
             ex('UPDATE terminal SET em_disp = ?, em_tipo = ?, em_ip = ?, em_ult = ? WHERE em_ter = ?', [$s['disp'], $s['tipo'], $s['ip'], $s['data'], $c]);
@@ -101,7 +103,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb terminal: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['autoritzat'])) $msg = t('Aparell autoritzat: ja pot entrar.'); if (isset($_GET['rebutjat'])) $msg = t('Sol·licitud rebutjada.');
-terminal_sol_taula();
+terminals_pendents();   // resol les que ja no cal (aparell que ja té el permís) i les caducades
 $pendents = []; try { $pendents = q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' ORDER BY s.data"); } catch (Throwable $e) {}
 if (isset($_GET['desat'])) $msg = t('Terminal desat.'); if (isset($_GET['esborrat'])) $msg = t('Terminal esborrat') . ': ' . (int)$_GET['esborrat'];
 $llista = terminals();
@@ -113,7 +115,7 @@ $f = $f ?? ['em_ter' => $c ?: 1, 'em_emp' => empresa_actual(), 'em_any' => (stri
 // si s'ha tornat amb error, que no es perdi el que s'havia escrit
 if ($err && ($_POST['accio'] ?? '') !== 'esborrar') foreach (CAMPS_TERM as $k => $d) $f[$k] = $_POST[$k] ?? (in_array($d[0], ['b'], true) ? 0 : ($f[$k] ?? null));
 $usos = []; try { foreach (q('SELECT * FROM terminal') as $x) {
-    $u = []; if ((int)$x['em_tpv'] === 1) $u[] = 'Botiga ' . (int)$x['em_tie'] . ' · T' . (int)$x['em_tnum']; if (term_es_obrador($x)) $u[] = 'Obrador';
+    $u = []; if ((int)$x['em_tpv'] === 1) $u[] = ((int)$x['em_tie'] === 0 ? 'Totes les botigues' : 'Botiga ' . (int)$x['em_tie']) . ' · T' . (int)$x['em_tnum']; if (term_es_obrador($x)) $u[] = 'Obrador';
     if ((int)$x['em_ofi'] === 1 || (!$u && (int)$x['em_pda'] !== 1)) $u[] = 'Oficina'; if ((int)$x['em_pda'] === 1) $u[] = 'PDA';
     $usos[(int)$x['em_ter']] = implode(', ', $u); } } catch (Throwable $e) {}
 $botigues = f_opciones('t49ten', 'em_cod', 'em_nom');
@@ -141,7 +143,7 @@ finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1
    <label class="k"><input type="checkbox" name="tpv" value="1"<?= $s['tipus'] === 'TPV' ? ' checked' : '' ?>> <?= h(t('Caixa de botiga')) ?></label>
    <label class="k"><input type="checkbox" name="obr" value="1"<?= $s['tipus'] === 'OBR' ? ' checked' : '' ?>> <?= h(t('Obrador')) ?></label>
    <label class="k"><input type="checkbox" name="pda" value="1"> PDA</label></span>
-  <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tie"><option value=""></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
+  <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tie"><option value=""></option><option value="0"><?= h('0 - ' . t('Totes les botigues')) ?></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
   <button name="accio" value="autoritzar">✔ <?= h(t('Autoritzar')) ?></button> <button name="accio" value="rebutjar" class="sec">✖ <?= h(t('Rebutjar')) ?></button>
  </form>
 <?php endforeach; ?>
@@ -166,9 +168,9 @@ finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1
   <div class="fila"><?= f_sel('em_emp', 'Empresa', $f, $emps) ?><?= f_txt('em_any', 'Any', $f, 5, 6) ?></div>
   <fieldset class="caixeta"><legend><b><u><?= h(t('Ús del terminal')) ?></u></b></legend>
     <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga (TPV)', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?></div>
-    <div class="fila"><?= f_sel('em_tie', 'Botiga', $f, $botigues, true) ?><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>
+    <div class="fila"><?= f_sel('em_tie', 'Botiga', $f, ['0' => t('Totes les botigues')] + $botigues, true) ?><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>
      <?= f_chk('em_tser', 'Terminal mare (servidor)', $f) ?><?= f_chk('em_rcie', 'Sense tancament de caixa (1 Z)', $f) ?></div>
-    <p class="mut"><?= h(t('Caixa de botiga: el «Terminal a la botiga» és el número que queda a cada línia de tiquet. Els terminals amb el mateix calaix comparteixen la Z. Cada botiga té un sol terminal mare.')) ?></p>
+    <p class="mut"><?= h(t('Caixa de botiga: el «Terminal a la botiga» és el número que queda a cada línia de tiquet. Els terminals amb el mateix calaix comparteixen la Z. Cada botiga té un sol terminal mare. «Totes les botigues»: entra a la caixa de qualsevol botiga amb aquest número (que cap botiga no pot tenir), sense ser mai el mare.')) ?></p>
   </fieldset>
   <fieldset class="caixeta"><legend><b><u><?= h(t('Aparell')) ?></u></b></legend>
     <div class="fila"><?= f_txt('em_pc', 'Nom de l\'ordinador', $f, 40, 30) ?>

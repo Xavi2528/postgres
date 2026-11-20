@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.81 · 21/11/2026';
+const ERP_VERSION = '0.82 · 21/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -255,7 +255,17 @@ function terminal_apuntar(int $ter): void {
           ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [disp_token(), $ter]); } catch (Throwable $e) { error_log('erpweb terminal_apuntar: ' . $e->getMessage()); }
 }
 /** Sol·licituds d'alta pendents. */
-function terminals_pendents(): int { terminal_sol_taula(); try { return (int)(q1("SELECT COUNT(*) n FROM terminal_sol WHERE estat = 'P'")['n'] ?? 0); } catch (Throwable $e) { return 0; } }
+function terminals_pendents(): int {
+    terminal_sol_taula();
+    try {
+        // Es resolen soles (21/11/2026): les d'un aparell que ja té aquest permís (p. ex. després va entrar amb la llau mestra) i les de fa més de 7 dies
+        if (terminal_te_us()) ex("UPDATE terminal_sol s JOIN terminal t ON t.em_disp = s.disp SET s.estat = 'A', s.resolt = NOW(), s.per = 'automàtic'
+            WHERE s.estat = 'P' AND ((s.tipus = 'OFI' AND t.em_ofi = 1) OR (s.tipus = 'OBR' AND (COALESCE(t.em_obr, 0) = 1 OR COALESCE(t.em_pan, 0) > 0))
+                                    OR (s.tipus = 'TPV' AND t.em_tpv = 1 AND (t.em_tie = s.tienda OR t.em_tie = 0)))");
+        ex("UPDATE terminal_sol SET estat = 'C', resolt = NOW(), per = 'caducada' WHERE estat = 'P' AND data < DATE_SUB(NOW(), INTERVAL 7 DAY)");
+        return (int)(q1("SELECT COUNT(*) n FROM terminal_sol WHERE estat = 'P'")['n'] ?? 0);
+    } catch (Throwable $e) { error_log('erpweb terminals_pendents: ' . $e->getMessage()); return 0; }
+}
 /** Demana l'alta d'aquest aparell (una sola sol·licitud pendent per aparell). */
 function terminal_demanar(string $tipus, ?int $tienda, ?int $terVol, string $nom, string $pc, string $usuari = ''): void {
     terminal_sol_taula();
