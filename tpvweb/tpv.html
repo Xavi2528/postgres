@@ -2,10 +2,10 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TPV</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/icon-192.png">
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#f6f4ef}iframe{display:block;border:0;width:100%;height:100%}</style>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#f6f4ef}#marc{position:fixed;inset:0;overflow:hidden}iframe{display:block;border:0;width:100%;height:100%;position:absolute;left:0;top:0}</style>
 </head><body>
 <!-- Marco del TPV: todas las pantallas se abren dentro de este marco, así la pantalla completa no se pierde al cambiar de página. -->
-<iframe id="app" title="TPV" allow="fullscreen"></iframe>
+<div id="marc"><iframe id="app" title="TPV" allow="fullscreen"></iframe></div>
 <script>
 const p = new URLSearchParams(location.search).get('p') || '';
 const app = document.getElementById('app');
@@ -16,11 +16,13 @@ app.addEventListener('load', () => { try { document.title = app.contentDocument.
 // IGUAL que en el monitor, solo que reducido. El marco se dibuja a 1000 px de ancho y se escala a la pantalla.
 // Por debajo de 600 (Fold cerrado, móvil) se deja como está.
 (function () {
-  const W = 1000;
+  // El ancho es el que se VE de verdad (el recuadro #marc), no innerWidth: en Android innerWidth
+  // puede crecer con el marco escalado y la parte derecha se cortaba (media columna de artículos).
+  const W = 1000, marc = document.getElementById('marc');
   function ajusta() {
-    const w = innerWidth, h = innerHeight;
+    const w = marc.clientWidth, h = marc.clientHeight;
     if (w >= 600 && w < W) {
-      const s = w / W;
+      const s = (w - 2) / W;   // 2 px de margen para que no toque el borde
       app.style.width = W + 'px'; app.style.height = (h / s) + 'px';
       app.style.transform = 'scale(' + s + ')'; app.style.transformOrigin = '0 0';
     } else { app.style.width = app.style.height = app.style.transform = ''; }
