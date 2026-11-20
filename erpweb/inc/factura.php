@@ -49,7 +49,7 @@ function fac_refer_albarans(int $any, string $k): void {
 }
 /** Per què NO es pot esborrar des de la factura el seu apunt de comptabilitat (null = sí que es pot). 21/11/2026. */
 function fac_apunt_bloqueig(int $any, string $k, string $apunt): ?string {
-    $altres = q1("SELECT lin_tras FROM diario WHERE `any` = ? AND lin_clave = ? AND COALESCE(lin_tras, '') <> '' AND lin_tras NOT LIKE ? LIMIT 1", [$any, $apunt, '%/' . $k]);
+    $altres = q1("SELECT lin_tras FROM diario WHERE `any` = ? AND lin_clave = ? AND COALESCE(lin_tras, '') <> '' AND NOT (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1", [$any, $apunt, '3/' . $k, '3/' . $k . '-%']);
     if ($altres) return "L'apunt " . $apunt . ' també porta altres documents (' . $altres['lin_tras'] . '): s\'ha d\'esborrar des de Comptabilitat > Apunts.';
     $pagat = q1("SELECT 1 x FROM facrec WHERE alb_clavef = ? AND alb_any = ? AND ((TRIM(COALESCE(alb_cta, '')) <> '' AND COALESCE(alb_est, '') <> 'A') OR COALESCE(alb_rem, 0) <> 0) LIMIT 1", [$k, $any]);
     if ($pagat) return 'Aquesta factura ja té venciments cobrats o remesats: no es pot esborrar l\'apunt. Primer torna els cobraments a previsió.';

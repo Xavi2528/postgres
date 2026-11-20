@@ -24,12 +24,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         db()->beginTransaction();
         // l'apunt triat (una factura en pot tenir més d'un), i ha de ser d'aquesta factura
         $apc = preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['ap'] ?? ''));
-        $ap = q1("SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras LIKE ?" . ($apc !== '' ? ' AND lin_clave = ?' : '') . ' LIMIT 1', array_merge([$any, '%/' . $k], $apc !== '' ? [$apc] : []));
+        $ap = q1("SELECT lin_clave FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?)" . ($apc !== '' ? ' AND lin_clave = ?' : '') . ' LIMIT 1', array_merge([$any, '3/' . $k, '3/' . $k . '-%'], $apc !== '' ? [$apc] : []));
         if (!$ap) throw new RuntimeException('Aquesta factura no té aquest apunt.');
         // altres documents a l'apunt, venciments cobrats o remesats, o el cobrament dins l'apunt: no es toca (per si de cas)
         if (($motiu = fac_apunt_bloqueig($any, $k, (string)$ap['lin_clave'])) !== null) throw new RuntimeException($motiu);
         $n = ex('DELETE FROM diario WHERE `any` = ? AND lin_clave = ?', [$any, $ap['lin_clave']]);
-        $queden = q1("SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1", [$any, '%/' . $k]);
+        $queden = q1("SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1", [$any, '3/' . $k, '3/' . $k . '-%']);
         if (!$queden) ex('UPDATE faccabc SET alb_cont = NULL WHERE `any` = ? AND alb_clave = ?', [$any, $k]);   // ja no en té cap: pendent (verd)
         db()->commit();
         registre('apunt_esborrat', 'Factura ' . $k . ': apunt ' . $ap['lin_clave'] . ' (' . $n . ' línies)' . ($queden ? ' · encara en té d\'altres' : ' · pendent de comptabilitzar'));
@@ -63,7 +63,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         }
         $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
         if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
-        if (fac_comptabilitzada($cab) || q1('SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1', [$any, '%/' . $k])) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot modificar.');
+        if (fac_comptabilitzada($cab) || q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, '3/' . $k, '3/' . $k . '-%'])) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot modificar.');
         $teAlb = (bool)q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_fact = ? LIMIT 1', [$any, $k]);
         $set = ['alb_fec' => $fec, 'alb_dto' => $N($_POST['alb_dto'] ?? 0), 'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null];
         if (!$teAlb && (int)($_POST['alb_cli'] ?? 0)) {                       // sense albarans, el client es pot canviar
@@ -93,7 +93,7 @@ fac_taula();
 $linAlb = []; $linMa = [];
 if ($cab) {
     // Tornant d'un albarà modificat des de la factura: es refan les seves línies i es recalcula (si no és comptabilitzada)
-    if (isset($_GET['recalc']) && !fac_comptabilitzada($cab) && !q1('SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1', [$any, '%/' . $k])) {
+    if (isset($_GET['recalc']) && !fac_comptabilitzada($cab) && !q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, '3/' . $k, '3/' . $k . '-%'])) {
         try { db()->beginTransaction(); fac_refer_albarans($any, $k); fac_recalcular($any, $k); db()->commit();
               $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) ?? $cab; $msg = t('Factura recalculada amb els albarans') . ': ' . number_format((float)$cab['alb_pts'], 2, ',', '.'); }
         catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb factura recalc: ' . $e->getMessage()); $err = $e->getMessage(); }
@@ -105,7 +105,8 @@ if ($cab) {
 $cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_ref' => ''];
 $cli = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
 // Tots els apunts de comptabilitat que porten aquesta factura (n'hi pot haver més d'un, p. ex. el de la factura i el del cobrament)
-$apunts = !$nou ? q("SELECT lin_clave, MIN(lin_fec) fec FROM diario WHERE `any` = ? AND lin_tras LIKE ? GROUP BY lin_clave ORDER BY lin_clave", [$any, '%/' . $k]) : [];
+// (FACWIN TrasCon.pas: LIN_TRAS = «3/» + clau [+ «-any»] per a les factures de VENDA; «0/» rebudes, «1/» pagaments, «2/» cobraments)
+$apunts = !$nou ? q("SELECT lin_clave, MIN(lin_fec) fec FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) GROUP BY lin_clave ORDER BY lin_clave", [$any, '3/' . $k, '3/' . $k . '-%']) : [];
 $apunt = $apunts[0] ?? null;
 // Correcció (21/11/2026): abans la web sumava albarans + FACLIN i alguna factura va quedar desada amb el total DOBLE.
 // Si el total desat és exactament el doble de les seves línies, es torna a calcular (amb les línies de FACLIN, com FACWIN).
@@ -202,11 +203,12 @@ document.addEventListener('DOMContentLoaded', function () {
       // d'aquí), després les fetes a mà, d'un altre color i editables. Les dels albarans no s'envien en desar (inputs sense nom). ?>
 <div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th></tr></thead><tbody>
 <?php
-$fila = function (int $i, array $l, bool $dalb = false) use ($bloc, $fv): string {
+$ambAlb = (bool)$linAlb;   // el color de les línies fetes a mà només quan la factura ve d'albarans (una factura feta a mà es veu com un albarà)
+$fila = function (int $i, array $l, bool $dalb = false) use ($bloc, $fv, $ambAlb): string {
     $ro = ($bloc || $dalb) ? ' readonly tabindex="-1"' : ''; $p = 'l[' . $i . ']';
     $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input' . ($dalb ? '' : ' name="' . $p . '[' . $c . ']"') . ' class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . ($dalb ? '' : $extra) . '></td>';
     $cx = fn($c, $cls, $v, $w) => str_replace('<td>', '<td class="cx">', $in($c, $cls, $v, $w));
-    return '<tr class="' . ($dalb ? 'dalb' : 'ama') . '"' . ($dalb ? ' title="' . h(t('Línia dels albarans: es modifica a l\'albarà (enllaç a sota)')) . '"' : '') . '>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 32, ' maxlength="35"')
+    return '<tr class="' . ($dalb ? 'dalb' : ($ambAlb ? 'ama' : '')) . '"' . ($dalb ? ' title="' . h(t('Línia dels albarans: es modifica a l\'albarà (enllaç a sota)')) . '"' : '') . '>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 32, ' maxlength="35"')
          . $cx('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $cx('en1', 'n en1', $fv($l['lin_en1'] ?? '', 2), 6)
          . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8) . $in('dev', 'n dev vermell', (float)($l['lin_dev'] ?? 0) ? $fv($l['lin_dev'], 3) : '', 7) . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 2), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . '</tr>';

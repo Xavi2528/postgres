@@ -19,7 +19,7 @@ $fac = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['fac'] ?? $_POST['fac']
 function fac_modificable(int $any, string $f): bool {
     if ($f === '') return false;
     $fc = q1('SELECT alb_cont FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $f]); if (!$fc || strtoupper((string)$fc['alb_cont']) === 'S') return false;
-    return !q1('SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1', [$any, '%/' . $f]);
+    return !q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, '3/' . $f, '3/' . $f . '-%']);   // 3/ = factura de venda (TrasCon.pas)
 }
 
 // Utilitats de l'albarà (botó d'eines): duplicar-lo o esborrar-lo
