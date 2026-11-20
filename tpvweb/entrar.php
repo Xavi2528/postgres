@@ -78,8 +78,12 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <title><?= h($emp['nombre'] ?? 'tpvweb') ?></title><link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="assets/icon-192.png?v=2">
 <script>if (window.top === window) location.replace(<?= json_encode($base . 'tpv.html?p=' . rawurlencode('entrar.php?e=' . $slug)) ?>);
-// A l'entrada NO es demana pantalla completa (21/11/2026): a Android sortia el rètol de pantalla completa en teclejar la contrasenya.
-// Es demana ja dins de la caixa, al primer toc.
+// Pantalla completa: NO en tocar les caselles ni les tecles (a Android sortia en teclejar la contrasenya, 21/11/2026),
+// sinó en prémer «Entrar» o «Aceptar ⏎» (el navegador exigeix un toc). El marc tpv.html la manté a la caixa.
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('form.card button:not([type=button]), [data-k="ok"]'); if (!b) return;
+  try { var t = window.top.document; if (!t.fullscreenElement && t.documentElement.requestFullscreen) t.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {}); } catch (x) {}
+}, true);
 </script>
 <style>
 .ent-tq{display:flex;flex-direction:column;width:min(1100px,98vw);height:clamp(200px,38vh,340px);margin-top:10px;user-select:none;-webkit-user-select:none}
