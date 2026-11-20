@@ -26,7 +26,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             $art = (int)($l['art'] ?? 0); if (!$art && trim((string)($l['des'] ?? '')) === '') continue;
             $a = $art ? q1('SELECT art_cod, art_gru, art_alm FROM articles WHERE art_cod = ?', [$art]) : null;
             if ($art && !$a) throw new RuntimeException("L'article $art no existeix.");
-            $ls[] = ['art' => $art ?: null, 'des' => trim((string)($l['des'] ?? '')), 'uni' => $N($l['uni'] ?? 0), 'en1' => $N($l['en1'] ?? 0), 'can' => $N($l['can'] ?? 0), 'pre' => $N($l['pre'] ?? 0), 'iva' => $N($l['iva'] ?? 0), 'dto' => $N($l['dto'] ?? 0),
+            $ls[] = ['art' => $art ?: null, 'des' => trim((string)($l['des'] ?? '')), 'uni' => $N($l['uni'] ?? 0), 'en1' => $N($l['en1'] ?? 0), 'can' => $N($l['can'] ?? 0), 'dev' => $N($l['dev'] ?? 0), 'pre' => $N($l['pre'] ?? 0), 'iva' => $N($l['iva'] ?? 0), 'dto' => $N($l['dto'] ?? 0),
                      'gru' => $a['art_gru'] ?? null, 'alm' => $a['art_alm'] ?? null];
         }
         $pdo = db(); $pdo->beginTransaction();
@@ -65,10 +65,11 @@ if ($k === '' && !isset($_GET['nou']) && !isset($err0)) { $u = q1('SELECT alb_cl
 $cab = $k !== '' ? q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) : null;
 $nou = !$cab;
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
-$linAlb = $cab ? q('SELECT l.lin_art, MAX(l.lin_des) lin_des, SUM(COALESCE(l.lin_uni, 0)) lin_uni, MAX(l.lin_en1) lin_en1, SUM(COALESCE(l.lin_can, 0)) lin_can, SUM(COALESCE(l.lin_dev, 0)) lin_dev, l.lin_pre, l.lin_iva, l.lin_dto, SUM(COALESCE(l.lin_imp, 0)) lin_imp, MAX(l.lin_lot) lin_lot
-             FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave WHERE c.`any` = ? AND c.alb_fact = ?
-             GROUP BY l.lin_art, l.lin_pre, l.lin_iva, l.lin_dto ORDER BY MIN(c.alb_fec), MIN(l.lin_num)', [$any, $k]) : [];
+// Línies de la factura (21/11/2026, com FACWIN): FACLIN, que ja porta les dels albarans. Una factura feta abans per la web sense
+// línies pròpies mostra les dels seus albarans a la mateixa rejilla; en desar-la passen a ser les seves (FACLIN).
+$linAlb = [];
 $linMa = $cab ? q('SELECT * FROM faclin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]) : [];
+if ($cab && !$linMa) $linMa = fac_linies_albarans($any, $k);
 $cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_ref' => ''];
 $cli = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
 $apunt = !$nou ? q1("SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1", [$any, '%/' . $k]) : null;
@@ -129,7 +130,7 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
 <?php foreach ($linAlb as $l) echo '<tr><td class="n">' . h((string)$l['lin_art']) . '</td><td>' . h((string)$l['lin_des']) . '</td><td class="n cx">' . ((float)$l['lin_uni'] ? h((string)(float)$l['lin_uni']) : '') . '</td><td class="n cx">' . ((float)$l['lin_en1'] ? $m($l['lin_en1']) : '') . '</td><td class="n">' . $q3($l['lin_can']) . '</td><td class="n vermell">' . $q3($l['lin_dev']) . '</td><td class="n">' . $m($l['lin_pre']) . '</td><td class="n">' . h((string)(float)$l['lin_iva']) . '</td><td class="n">' . $m($l['lin_dto']) . '</td><td class="n imp">' . $m($l['lin_imp']) . '</td><td>' . h((string)($l['lin_lot'] ?? '')) . '</td></tr>'; ?>
 </tbody></table></div>
 <?php endif; ?>
-<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th></tr></thead><tbody>
+<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th></tr></thead><tbody>
 <?php
 $fila = function (int $i, array $l) use ($bloc, $fv): string {
     $ro = $bloc ? ' readonly' : ''; $p = 'l[' . $i . ']';
@@ -137,7 +138,7 @@ $fila = function (int $i, array $l) use ($bloc, $fv): string {
     $cx = fn($c, $cls, $v, $w) => str_replace('<td>', '<td class="cx">', $in($c, $cls, $v, $w));
     return '<tr>' . $in('art', 'n art', (string)($l['lin_art'] ?? ''), 8, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 32, ' maxlength="35"')
          . $cx('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $cx('en1', 'n en1', $fv($l['lin_en1'] ?? '', 2), 6)
-         . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8) . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 2), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5)
+         . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8) . $in('dev', 'n dev vermell', (float)($l['lin_dev'] ?? 0) ? $fv($l['lin_dev'], 3) : '', 7) . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 2), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . '</tr>';
 };
 foreach ($linMa as $i => $l) echo $fila($i, $l);

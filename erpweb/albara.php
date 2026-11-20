@@ -120,7 +120,8 @@ $ant = !$nou ? q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie 
 $seg = !$nou ? q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 head('Albarà de Venda');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '')
-      . ($bloquejat ? '<span class="err">' . h(t('Facturat')) . ' (' . h($cab['alb_fact']) . '): ' . h(t('només consulta')) . '</span>' : '');
+      . ($bloquejat ? '<span class="err">' . h(t('Facturat')) . ' (<a href="factura.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '" title="' . h(t('Tornar a la factura')) . '">' . h($cab['alb_fact']) . '</a>): ' . h(t('només consulta')) . '</span>'
+                     . ' <a class="bcopia" href="factura.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">← ' . h(t('Tornar a la factura')) . ' ' . h($cab['alb_fact']) . '</a>' : '');
 // Barra d'icones com la de FACWIN
 finestra('Albarans de Venda', 'albara', [
     ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], '|',

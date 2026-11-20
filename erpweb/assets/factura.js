@@ -12,7 +12,7 @@
   function api(p) { return fetch('api.php?' + p, { credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json(); }); }
   function q(tr, c) { return tr.querySelector('.' + c); }
   function buida(tr) { return !q(tr, 'art').value.trim() && !q(tr, 'des').value.trim(); }
-  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var i = num(q(tr, 'can').value) * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); }
+  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var i = (num(q(tr, 'can').value) - (q(tr, 'dev') ? num(q(tr, 'dev').value) : 0)) * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); }
   function afegeix() { if (plantilla && plantilla.innerHTML.trim()) tbody.insertAdjacentHTML('beforeend', plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']')); return tbody.lastElementChild; }
   function enfoca(tr) { var a = tr && q(tr, 'art'); if (a) { a.focus(); a.select(); } }
   function serie() { var s = document.getElementById('alb_serie') || document.getElementById('serie'); return (s && s.value) || 'A'; }
