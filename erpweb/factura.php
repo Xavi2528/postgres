@@ -16,6 +16,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
     csrf_check();
     try { db()->beginTransaction(); fac_esborrar($any, $k); db()->commit(); header('Location: factura.php?nou=1&esborrada=' . rawurlencode($k)); exit; }
     catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+} elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 'esb_apunt') {
+    // Esborrar l'apunt de comptabilitat de la factura (21/11/2026): la factura torna a «Pendent de comptabilitzar» i es pot modificar
+    // i tornar a passar a comptabilitat. Només si l'apunt és NOMÉS d'aquesta factura (si porta altres documents, s'ha de fer a Apunts).
+    csrf_check();
+    try {
+        db()->beginTransaction();
+        $ap = q1("SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1", [$any, '%/' . $k]);
+        if (!$ap) throw new RuntimeException('Aquesta factura no té cap apunt.');
+        $altres = q1("SELECT lin_tras FROM diario WHERE `any` = ? AND lin_clave = ? AND COALESCE(lin_tras, '') <> '' AND lin_tras NOT LIKE ? LIMIT 1", [$any, $ap['lin_clave'], '%/' . $k]);
+        if ($altres) throw new RuntimeException("L'apunt " . $ap['lin_clave'] . ' també porta altres documents (' . $altres['lin_tras'] . '): esborra\'l des de Comptabilitat > Apunts.');
+        $n = ex('DELETE FROM diario WHERE `any` = ? AND lin_clave = ?', [$any, $ap['lin_clave']]);
+        ex('UPDATE faccabc SET alb_cont = NULL WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+        db()->commit();
+        registre('apunt_esborrat', 'Factura ' . $k . ': apunt ' . $ap['lin_clave'] . ' (' . $n . ' línies)');
+        header('Location: factura.php?k=' . rawurlencode($k) . '&apunt_esb=' . rawurlencode((string)$ap['lin_clave'])); exit;
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
@@ -61,6 +77,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
 }
 if (isset($_GET['esborrada'])) $msg = t('Factura esborrada') . ': ' . preg_replace('/[^A-Za-z0-9]/', '', (string)$_GET['esborrada']) . ' (' . t('els seus albarans tornen a estar pendents') . ')';
 if (isset($_GET['desat'])) $msg = t('Document desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']);
+if (isset($_GET['apunt_esb'])) $msg = t('Apunt esborrat') . ': ' . preg_replace('/[^A-Za-z0-9]/', '', (string)$_GET['apunt_esb']) . '. ' . t('La factura es pot tornar a passar a comptabilitat.');
 // Com els albarans (21/11/2026): s'entra amb una factura NOVA en blanc i el cursor al número. Enter = factura nova;
 // un número (o F2 cercar) obre aquella factura per modificar-la (si està comptabilitzada, només consulta).
 $cab = $k !== '' ? q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) : null;
@@ -115,6 +132,8 @@ $m = fn($x) => number_format((float)$x, 2, '.', ',');
 $q3 = fn($x) => number_format((float)$x, 3, '.', ',');
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
 ?>
+<?php if (!$nou && $apunt): ?><form method="post" id="fapunt" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esb_apunt"></form>
+<script>document.addEventListener('DOMContentLoaded', function () { var b = document.getElementById('besbap'); if (b) b.addEventListener('click', function () { window.erpPregunta(b.dataset.msg).then(function (si) { if (si) document.getElementById('fapunt').submit(); }); }); });</script><?php endif; ?>
 <?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
 <form method="post" id="fitxa" class="fitxa factura albara facvenda" action="factura.php<?= $nou ? '' : '?k=' . h(rawurlencode($k)) ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-k="<?= h($nou ? '' : $k) ?>"
   data-msg-esb="<?= h(t('Esborrar la factura') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '? ' . t('Els seus albarans tornaran a estar pendents.')) ?>"
@@ -141,13 +160,17 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
     <button type="button" id="bcxenv" class="bcopia" aria-pressed="true" title="<?= h(t('Veure o amagar les columnes Caixa i Env.')) ?>"><?= h(t('Caixa i envàs')) ?>: <b class="sino"><?= h(t('Sí')) ?></b></button>
     <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:18ch"<?= $bloc ? ' readonly' : '' ?>></label>
+    <?php if (!$nou): // Comptabilitat (21/11/2026): vermell = comptabilitzada (amb l'apunt i el botó per esborrar-lo), verd = pendent ?>
+    <span class="comptab <?= $bloc ? 'si' : 'no' ?>"><?= $bloc ? h(t('Comptabilitzada')) . ($apunt ? ' · ' . h(t('Apunt')) . ' <b>' . h($apunt['lin_clave']) . '</b>' : '') : h(t('Pendent de comptabilitzar')) ?>
+      <?php if ($apunt): ?><button type="button" id="besbap" class="besbap" title="<?= h(t('Esborrar l\'apunt: la factura torna a pendent i es pot modificar i tornar a passar a comptabilitat')) ?>"
+        data-msg="<?= h(t('Esborrar l\'apunt') . ' ' . $apunt['lin_clave'] . ' ' . t('de comptabilitat? La factura tornarà a quedar pendent de comptabilitzar.')) ?>"><?= icona_f('esborrar', 14) ?> <?= h(t('Esborrar apunt')) ?></button><?php endif; ?></span>
+    <?php endif; ?>
   </div>
  </div>
  <div class="facdreta">
  <div class="clidades" id="clidades"><?php $c = $cli ?? [];
    echo '<span class="cd">' . h($c['cli_raz'] ?? '') . '</span><span class="cd">' . h($c['cli_nom'] ?? '') . '</span><span class="cd">' . h(trim(($c['cli_dom'] ?? '') . ' ' . ($c['cli_pob'] ?? ''))) . '</span>'
       . '<span class="cd2"><span class="cd">' . h($c['cli_dni'] ?? '') . '</span><span class="cd">' . h($c['cli_te1'] ?? '') . '</span></span>'; ?></div>
-  <?php if (!$nou): ?><div class="facestat"><b><?= $apunt ? h(t('Comptabilitat Apunt') . ' ' . $apunt['lin_clave']) : ($bloc ? h(t('Comptabilitzada')) : h(t('Pendent de comptabilitzar'))) ?></b><?= $bloc ? '<b>' . h(t('No Modificable')) . '</b>' : '' ?></div><?php endif; ?>
  </div>
 </div>
 <?php // UNA sola rejilla (21/11/2026): primer les línies dels albarans (només consulta: es canvien a l'albarà, entrant-hi des
