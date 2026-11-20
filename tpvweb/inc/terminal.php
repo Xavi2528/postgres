@@ -184,9 +184,39 @@ function aparell_tipus(): string {
     $nav = preg_match('/Edg\//', $u) ? 'Edge' : (preg_match('/OPR\//', $u) ? 'Opera' : (preg_match('/Firefox\//', $u) ? 'Firefox' : (preg_match('/Chrome\//', $u) ? 'Chrome' : (preg_match('/Safari\//', $u) ? 'Safari' : ''))));
     return implode(' · ', array_filter([$tip, $so, $nav]));
 }
+/** Sol·licituds d'alta d'aparells (base de l'empresa, les autoritza l'Oficina a Empresa > Terminal). '' si la botiga no és directa. */
+function term_sol_t(): string {
+    static $t = null; if ($t !== null) return $t;
+    $t = ''; if (term_oficina() === '' || ($B = base_empresa()) === '') return $t;
+    try { db()->exec("CREATE TABLE IF NOT EXISTS `$B`.terminal_sol (id INT NOT NULL AUTO_INCREMENT, data DATETIME NULL, tipus VARCHAR(10) NULL, tienda INT NULL, ter_vol INT NULL,
+              nom VARCHAR(20) NULL, pc VARCHAR(40) NULL, tipo VARCHAR(60) NULL, ip VARCHAR(45) NULL, disp VARCHAR(32) NULL, usuari VARCHAR(40) NULL,
+              estat CHAR(1) NULL, resolt DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+          $t = "`$B`.terminal_sol"; } catch (Throwable $e) { error_log('tpvweb terminal_sol: ' . $e->getMessage()); }
+    return $t;
+}
+/** Aquest aparell demana a l'Oficina ser un terminal de caixa d'aquesta botiga ($terVol = em_ter d'un terminal que ja existeix, o null = nou). */
+function term_demanar(?int $terVol, string $nom, string $pc): void {
+    $S = term_sol_t(); if ($S === '') throw new RuntimeException('No es pot enviar la sol·licitud a l\'Oficina.');
+    ex("DELETE FROM $S WHERE disp = ? AND estat = 'P'", [disp_token()]);
+    ex("INSERT INTO $S (data, tipus, tienda, ter_vol, nom, pc, tipo, ip, disp, usuari, estat) VALUES (?, 'TPV', ?, ?, ?, ?, ?, ?, ?, ?, 'P')",
+       [date('Y-m-d H:i:s'), (int)($_SESSION['tienda_cod'] ?? 0), $terVol, mb_substr($nom, 0, 20), $pc !== '' ? mb_substr($pc, 0, 40) : null, mb_substr(aparell_tipus(), 0, 60),
+        mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), disp_token(), mb_substr((string)($_SESSION['usuario'] ?? $_SESSION['usuari'] ?? ''), 0, 40) ?: null]);
+}
+/** La sol·licitud d'aquest aparell (la darrera), o null. */
+function term_sol_meva(): ?array {
+    $S = term_sol_t(); if ($S === '') return null;
+    try { return q1("SELECT * FROM $S WHERE disp = ? ORDER BY id DESC LIMIT 1", [disp_token()]); } catch (Throwable $e) { return null; }
+}
 /** Número del terminal d'aquest aparell, o 0 si aquest aparell encara no és cap terminal (o un altre aparell n'ha agafat el seu). */
 function term_assignat(): int {
     static $r = null; if ($r !== null) return $r;
+    if (term_oficina() !== '') {   // fitxa de l'Oficina: l'aparell és el que hi té apuntat (l'autoritza l'Oficina o la llau mestra)
+        foreach (term_lista() as $x) if (!empty($x['ter_disp']) && hash_equals((string)$x['ter_disp'], disp_token())) return $r = (int)$x['ter_cod'];
+        // pas d'abans: aparell que ja era aquest terminal (galeta del terminal) i el terminal encara no té cap aparell apuntat → s'hi lliga una vegada
+        $n = (int)($_COOKIE[term_cookie()] ?? 0);
+        if ($n) foreach (term_lista() as $x) if ((int)$x['ter_cod'] === $n && empty($x['ter_disp'])) { termx_desar($n, ['ter_disp' => disp_token()]); return $r = $n; }
+        return $r = 0;
+    }
     $n = (int)($_COOKIE[term_cookie()] ?? 0);
     $hi = false; foreach (term_lista() as $x) if ((int)$x['ter_cod'] === $n) $hi = true;
     if (!$n || !$hi) return $r = 0;

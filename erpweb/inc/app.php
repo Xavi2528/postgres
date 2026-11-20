@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '0.69 · 20/11/2026';
+const ERP_VERSION = '0.70 · 20/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -100,6 +100,12 @@ function serie_privada(): void { if (!veu_serie()) { $_GET['totes'] = '1'; unset
 function require_login(bool $api = false): void {
     if (!empty($_SESSION['ok']) && time() - (int)($_SESSION['vist'] ?? 0) < 4 * 3600) {   // caduca a les 4 h sense ús
         $_SESSION['vist'] = time();
+        // L'aparell ha de seguir autoritzat (cada 2 minuts): si a Empresa > Terminal se li treu l'aparell o l'Oficina, se'n surt
+        if (!empty($_SESSION['term']) && (int)($_SESSION['term_vist'] ?? 0) < time() - 120 && terminal_te_us()) {
+            $_SESSION['term_vist'] = time();
+            $ap = terminal_aparell_oficina();
+            if (!$ap || (int)$ap['em_ter'] !== (int)$_SESSION['term']) { $_SESSION = []; if ($api) json_out(['error' => 'Aquest ordinador ja no està autoritzat.'], 401); header('Location: login.php'); exit; }
+        }
         // Canvi d'exercici (desplegable de la barra): només un any que tingui fitxa a la taula empresa
         if (!$api && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['cambiar_any'])) {
             csrf_check(); $a = (int)$_POST['cambiar_any'];
@@ -166,6 +172,56 @@ function terminal_taula(): void {
             ADD COLUMN IF NOT EXISTS em_ult DATETIME NULL, ADD COLUMN IF NOT EXISTS em_disp VARCHAR(32) NULL');
     } catch (Throwable $e) { error_log('erpweb terminal ALTER: ' . $e->getMessage()); return; }
     terminal_te_us(true);
+}
+// ---- Aparells i sol·licituds d'alta (20/11/2026, idea de l'usuari): cada aparell (navegador) es reconeix per la galeta tpv_disp
+//      (la mateixa que fa servir la caixa: tot fleca360.com). Un aparell que no és cap terminal demana l'alta; a l'Oficina surt l'avís
+//      i qui té permís a Empresa > Terminal l'autoritza (i diu on pot entrar: Oficina, caixa de botiga, PDA...) o la rebutja.
+//      La llau mestra autoritza a l'instant (p. ex. el primer ordinador de l'Oficina).
+function terminal_sol_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { ex("CREATE TABLE IF NOT EXISTS terminal_sol (id INT NOT NULL AUTO_INCREMENT, data DATETIME NULL, tipus VARCHAR(10) NULL, tienda INT NULL, ter_vol INT NULL,
+              nom VARCHAR(20) NULL, pc VARCHAR(40) NULL, tipo VARCHAR(60) NULL, ip VARCHAR(45) NULL, disp VARCHAR(32) NULL, usuari VARCHAR(40) NULL,
+              estat CHAR(1) NULL, resolt DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"); }
+    catch (Throwable $e) { error_log('erpweb terminal_sol: ' . $e->getMessage()); }
+}
+/** Identificador d'aquest aparell (galeta tpv_disp, 10 anys; si no en té, se li'n dona un). */
+function disp_token(): string {
+    static $k = null; if ($k !== null) return $k;
+    $k = (string)($_COOKIE['tpv_disp'] ?? '');
+    if (!preg_match('/^[a-f0-9]{32}$/', $k)) {
+        $k = bin2hex(random_bytes(16));
+        if (!headers_sent()) setcookie('tpv_disp', $k, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => true]);
+        $_COOKIE['tpv_disp'] = $k;
+    }
+    return $k;
+}
+/** Tipus d'aparell segons el navegador: "Ordinador · Windows · Edge". */
+function aparell_tipus(): string {
+    $u = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    if (preg_match('/iPad|Tablet|Tab\b|SM-T|Nexus 7|Nexus 10|KF[A-Z]{2}/i', $u) || (stripos($u, 'Android') !== false && stripos($u, 'Mobile') === false)) $tip = 'Tauleta';
+    elseif (preg_match('/Mobile|iPhone|iPod|Android/i', $u)) $tip = 'Mòbil'; else $tip = 'Ordinador';
+    $so = preg_match('/Windows/i', $u) ? 'Windows' : (preg_match('/Android/i', $u) ? 'Android' : (preg_match('/iPhone|iPad|iPod/i', $u) ? 'iOS' : (preg_match('/Mac OS/i', $u) ? 'Mac' : (preg_match('/Linux/i', $u) ? 'Linux' : ''))));
+    $nav = preg_match('/Edg\//', $u) ? 'Edge' : (preg_match('/Firefox\//', $u) ? 'Firefox' : (preg_match('/Chrome\//', $u) ? 'Chrome' : (preg_match('/Safari\//', $u) ? 'Safari' : '')));
+    return implode(' · ', array_filter([$tip, $so, $nav]));
+}
+/** El terminal d'aquest aparell que pot entrar a l'Oficina (Oficina o obrador), o null. */
+function terminal_aparell_oficina(): ?array {
+    terminal_taula(); if (!terminal_te_us()) return null;
+    try { return q1('SELECT * FROM terminal WHERE em_disp = ? AND (COALESCE(em_ofi, 0) = 1 OR COALESCE(em_pan, 0) > 0) ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) { return null; }
+}
+/** Apunta a la fitxa del terminal l'aparell, el tipus, la IP i l'hora. */
+function terminal_apuntar(int $ter): void {
+    try { ex('UPDATE terminal SET em_disp = ?, em_tipo = ?, em_ip = ?, em_ult = ? WHERE em_ter = ?', [disp_token(), mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), date('Y-m-d H:i:s'), $ter]);
+          ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [disp_token(), $ter]); } catch (Throwable $e) { error_log('erpweb terminal_apuntar: ' . $e->getMessage()); }
+}
+/** Sol·licituds d'alta pendents. */
+function terminals_pendents(): int { terminal_sol_taula(); try { return (int)(q1("SELECT COUNT(*) n FROM terminal_sol WHERE estat = 'P'")['n'] ?? 0); } catch (Throwable $e) { return 0; } }
+/** Demana l'alta d'aquest aparell (una sola sol·licitud pendent per aparell). */
+function terminal_demanar(string $tipus, ?int $tienda, ?int $terVol, string $nom, string $pc, string $usuari = ''): void {
+    terminal_sol_taula();
+    ex("DELETE FROM terminal_sol WHERE disp = ? AND estat = 'P'", [disp_token()]);
+    ex("INSERT INTO terminal_sol (data, tipus, tienda, ter_vol, nom, pc, tipo, ip, disp, usuari, estat) VALUES (?,?,?,?,?,?,?,?,?,?,'P')",
+       [date('Y-m-d H:i:s'), $tipus, $tienda, $terVol, mb_substr($nom, 0, 20), mb_substr($pc, 0, 40) ?: null, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), disp_token(), mb_substr($usuari, 0, 40) ?: null]);
 }
 /** La taula terminal ja té les columnes de la fitxa única (la primera vegada que les té, s'hi porten els terminals de les botigues). */
 function terminal_te_us(bool $acabades = false): bool {

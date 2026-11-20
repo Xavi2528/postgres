@@ -461,3 +461,7 @@ ul.llista.anys:focus li.on{outline:1px dotted #fff;outline-offset:-2px}
 .rej.rejed tr.neg td{color:#c00}
 .rej.rejed.estret{max-width:72ch}
 .rej.rejed label.k{display:inline-flex;align-items:center;gap:2px;cursor:pointer}
+/* Aparells esperant autorització (Empresa > Terminal i avís al marc) */
+.solt{border-color:#d9a400;background:#fff7dd;margin-bottom:10px}
+.solt form.sol{gap:12px;align-items:flex-end;flex-wrap:wrap;border-bottom:1px solid #e8d9a8;padding:6px 0}
+a.avis-term{position:fixed;right:12px;bottom:34px;z-index:50;background:#d9a400;color:#000;font-weight:700;padding:8px 14px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.25);text-decoration:none}

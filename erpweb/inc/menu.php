@@ -188,6 +188,9 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     echo '</select></label></form></div>';
 }
 function peu(): void {
+    // Avís: aparells que han demanat l'alta i esperen autorització (només a qui pot obrir Empresa > Terminal)
+    $pend = !in_array('terminal.php', (array)($_SESSION['nega'] ?? []), true) ? terminals_pendents() : 0;
+    if ($pend) echo '<a class="avis-term" href="terminal.php" target="pantalla">⚠ ' . h(t('Aparells esperant autorització')) . ': ' . $pend . '</a>';
     echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span>' . (!empty($_SESSION['term']) ? '<span>' . h(t('Terminal')) . ' ' . (int)$_SESSION['term'] . '</span>' : '') . '<span>' . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>' . h(t('Base') . ' ' . (string)cfg('base')) . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
 }
 /** El marco (index.php) con la pantalla $p dentro. */
