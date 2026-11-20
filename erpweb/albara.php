@@ -177,7 +177,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required></label>
-    <?php if (!$bloquejat): ?><button type="button" id="bcopia" class="bcopia" title="<?= h(t('Copiar les línies d\'un albarà anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar albarà')) ?></button>
+    <?php if (!$bloquejat): ?><?php if ($nou): // copiar: només en un document nou (demanat per l'usuari) ?><button type="button" id="bcopia" class="bcopia" title="<?= h(t('Copiar les línies d\'un albarà anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar albarà')) ?></button><?php endif; ?>
     <button type="button" id="bartc" class="bcopia" title="<?= h(t('Articles que ha comprat aquest client')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del client')) ?> (F3)</button>
     <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button><?php endif; ?>    <label class="c off" title="<?= h(t('Encara no està fet')) ?>"><span><?= h(t('Copiar de Plantilla')) ?></span><select disabled style="width:14ch"><option></option></select></label>
     <?= f_sel('alb_via', 'Viatge', $cab, array_combine(range(1, 9), range(1, 9))) ?>
