@@ -6,6 +6,8 @@ $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     try {
+        // Un aparell nou només pot ser terminal amb la llau mestra (el codi de la dependenta sol no basta)
+        if ((isset($_POST['triar']) || isset($_POST['nou'])) && !es_maestra($_POST['maestra'] ?? '', true)) { usleep(600000); throw new RuntimeException('Cal la llau mestra correcta.'); }
         if (isset($_POST['triar'])) {
             $n = (int)$_POST['triar'];
             if (!q1('SELECT 1 x FROM tpw_term WHERE ter_cod = ?', [$n])) throw new RuntimeException('Aquest terminal no existeix.');
@@ -39,8 +41,9 @@ head('Aparell', '', false, true);
 <div class="ap">
 <h1>Quin terminal és aquest aparell?</h1>
 <p class="av">Aquest aparell (<b><?= h(aparell_tipus()) ?></b>) encara no és cap terminal. Tria quin és o dona'n d'alta un de nou:
-a cada tiquet quedarà apuntat des de quin terminal s'ha fet.</p>
+a cada tiquet quedarà apuntat des de quin terminal s'ha fet. <b>Cal la llau mestra</b> (l'encarregat).</p>
 <?php if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>'; ?>
+<label>Llau mestra<br><input type="password" id="maestra" autocomplete="off" required style="font-size:17px;padding:6px;max-width:320px;width:100%"></label>
 <table><tr><th>Terminal</th><th>Nom</th><th>Aparell</th><th>Darrera entrada</th><th></th></tr>
 <?php foreach ($lista as $t): $c = (int)$t['ter_cod']; $d = $x[$c] ?? []; $altre = !empty($d['ter_disp']) && !hash_equals((string)$d['ter_disp'], $jo); ?>
 <tr><td><b><?= $c ?></b><?= (int)$t['ter_ser'] === 1 ? ' <small>(mare)</small>' : '' ?></td><td><?= h($t['ter_nom']) ?><?= !empty($d['ter_pc']) ? '<br><span class="mut">' . h($d['ter_pc']) . '</span>' : '' ?></td>
@@ -57,4 +60,14 @@ a cada tiquet quedarà apuntat des de quin terminal s'ha fet.</p>
   <button name="nou" value="1">+ Donar d'alta i obrir la caixa</button>
 </form>
 </div>
+<script>
+// la llau mestra s'escriu una vegada a dalt i va amb el botó que es toqui
+document.querySelectorAll('.ap form').forEach(function (f) {
+  f.addEventListener('submit', function (ev) {
+    var m = document.getElementById('maestra');
+    if (!m.value) { ev.preventDefault(); m.focus(); return; }
+    var i = f.querySelector('input[name=maestra]'); if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = 'maestra'; f.appendChild(i); } i.value = m.value;
+  });
+});
+</script>
 <?php foot();
