@@ -9,13 +9,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($_POST['assignar'])) {                       // aquest dispositiu passa a ser el terminal triat
             $n = (int)$_POST['assignar'];
             if (!q1('SELECT 1 x FROM tpw_term WHERE ter_cod = ?', [$n])) throw new RuntimeException('Aquest terminal no existeix.');
-            setcookie(term_cookie(), (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
+            term_assignar($n);   // galeta + aquest aparell a la fitxa (un altre aparell que el tingués l'haurà de tornar a triar)
             header('Location: terminals.php?ok=1'); exit;
         }
         if (isset($_POST['esborrar'])) {
             $n = (int)$_POST['esborrar'];
             if (count(term_lista()) <= 1) throw new RuntimeException('Hi ha d\'haver almenys un terminal.');
             ex('DELETE FROM tpw_term WHERE ter_cod = ?', [$n]);
+            if (($tx = termx_t()) !== '') { try { ex("DELETE FROM $tx WHERE tienda = ? AND ter_cod = ?", [termx_tienda(), $n]); } catch (Throwable $e) {} }
             header('Location: terminals.php?ok=2'); exit;
         }
         $n = (int)($_POST['ter_cod'] ?? 0);
@@ -33,12 +34,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         else ex('INSERT INTO tpw_term (ter_cod, ter_nom, ter_ser, ter_cal, ter_rcie) VALUES (?,?,?,?,?)', [$n, $nom, $ser, $cal, $rcie]);
         if (!q1('SELECT 1 x FROM tpw_term WHERE ter_ser = 1')) ex('UPDATE tpw_term SET ter_ser = 1 WHERE ter_cod = (SELECT m FROM (SELECT MIN(ter_cod) m FROM tpw_term) x)');
         $pdo->commit();
+        // dades de l'aparell: si el terminal ha canviat de número, les seves passen al número nou; i el nom de l'ordinador
+        if ($orig && $orig !== $n && ($tx = termx_t()) !== '') { try { ex("DELETE FROM $tx WHERE tienda = ? AND ter_cod = ?", [termx_tienda(), $n]); ex("UPDATE $tx SET ter_cod = ? WHERE tienda = ? AND ter_cod = ?", [$n, termx_tienda(), $orig]); } catch (Throwable $e) {} }
+        if (array_key_exists('ter_pc', $_POST)) termx_desar($n, ['ter_pc' => mb_substr(trim((string)$_POST['ter_pc']), 0, 40) ?: null]);
         if ($orig && $orig !== $n && (int)($_COOKIE[term_cookie()] ?? 0) === $orig)
             setcookie(term_cookie(), (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
         header('Location: terminals.php?ok=3'); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = err_msg($e); }
 }
-$lista = term_lista(); $act = term_actual(); $mare = term_mare();
+$lista = term_lista(); $act = term_actual(); $mare = term_mare(); $tx = termx_tots(); $jo = disp_token();
 $zs = []; foreach (q(sal_te_calaix() ? 'SELECT num_z, COALESCE(num_cal, 1) c FROM t23sal' : 'SELECT num_z, 1 c FROM t23sal') as $r) $zs[(int)$r['c']] = (int)$r['num_z'];
 head('Terminals', 'gestion.php');
 $okTxt = ['1' => 'Aquest dispositiu ja és el terminal triat.', '2' => 'Terminal esborrat.', '3' => 'Terminal guardat.'][$_GET['ok'] ?? ''] ?? '';
@@ -53,12 +57,15 @@ $okTxt = ['1' => 'Aquest dispositiu ja és el terminal triat.', '2' => 'Terminal
 <h1>TERMINALS</h1>
 <?php if ($okTxt) echo '<p class="ok">' . h($okTxt) . '</p>'; if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>'; ?>
 <div class="act">Aquest dispositiu: <b><?= h(term_txt()) ?></b><?= term_es_mare() ? ' · <b>TERMINAL MARE</b>' : '' ?><?= !term_pot_tancar() ? ' · sense tancament de caixa' : '' ?></div>
-<table><tr><th>Terminal</th><th>Nom</th><th>Calaix</th><th>Terminal mare<br>(servidor)</th><th>Sense Tancament<br>de Caixa (1 Z)</th><th>Z obert</th><th></th></tr>
+<table><tr><th>Terminal</th><th>Nom</th><th>Nom ordinador</th><th>Aparell</th><th>Calaix</th><th>Terminal mare<br>(servidor)</th><th>Sense Tancament<br>de Caixa (1 Z)</th><th>Z obert</th><th></th></tr>
 <?php foreach ($lista as $t): $c = (int)$t['ter_cod']; $f = 'f' . $c; ?>
 <tr class="<?= $c === (int)$act['ter_cod'] ? 'yo' : '' ?>">
   <td><form method="post" id="<?= $f ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="orig" value="<?= $c ?>"></form>
       <input form="<?= $f ?>" type="number" name="ter_cod" value="<?= $c ?>" min="1" max="99" style="width:64px"></td>
   <td><input form="<?= $f ?>" type="text" name="ter_nom" value="<?= h($t['ter_nom']) ?>" maxlength="20" style="width:150px"></td>
+  <?php $d = $tx[$c] ?? []; $esJo = !empty($d['ter_disp']) && hash_equals((string)$d['ter_disp'], $jo); ?>
+  <td><input form="<?= $f ?>" type="text" name="ter_pc" value="<?= h($d['ter_pc'] ?? '') ?>" maxlength="40" style="width:150px" placeholder="nom a Windows/Android"></td>
+  <td style="font-size:13px"><?= h($d['ter_tipo'] ?? '—') ?><?= $esJo ? ' <b>(aquest)</b>' : '' ?><?= !empty($d['ter_ult']) ? '<br><span style="color:#666">' . h(date('d/m/Y H:i', strtotime((string)$d['ter_ult']))) . (!empty($d['ter_ip']) ? ' · IP ' . h($d['ter_ip']) : '') . '</span>' : '' ?></td>
   <td><input form="<?= $f ?>" type="number" name="ter_cal" value="<?= max(1, (int)$t['ter_cal']) ?>" min="1" max="99" style="width:64px"></td>
   <td style="text-align:center"><input form="<?= $f ?>" type="checkbox" name="ter_ser" value="1"<?= (int)$t['ter_ser'] === 1 ? ' checked' : '' ?>></td>
   <td style="text-align:center"><input form="<?= $f ?>" type="checkbox" name="ter_rcie" value="1"<?= (int)$t['ter_rcie'] === 1 ? ' checked' : '' ?>></td>
@@ -71,6 +78,7 @@ $okTxt = ['1' => 'Aquest dispositiu ja és el terminal triat.', '2' => 'Terminal
 <tr><td><form method="post" id="fn"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="orig" value="0"></form>
   <input form="fn" type="number" name="ter_cod" value="<?= (int)max(array_map(fn($t) => (int)$t['ter_cod'], $lista ?: [['ter_cod' => 0]])) + 1 ?>" min="1" max="99" style="width:64px"></td>
   <td><input form="fn" type="text" name="ter_nom" maxlength="20" placeholder="Nom" style="width:150px"></td>
+  <td><input form="fn" type="text" name="ter_pc" maxlength="40" placeholder="nom a Windows/Android" style="width:150px"></td><td></td>
   <td><input form="fn" type="number" name="ter_cal" value="<?= (int)$mare['ter_cal'] ?>" min="1" max="99" style="width:64px"></td>
   <td style="text-align:center"><input form="fn" type="checkbox" name="ter_ser" value="1"></td>
   <td style="text-align:center"><input form="fn" type="checkbox" name="ter_rcie" value="1" checked></td><td></td>
@@ -80,6 +88,9 @@ $okTxt = ['1' => 'Aquest dispositiu ja és el terminal triat.', '2' => 'Terminal
 <p><b>Botiga</b>: el número de botiga és el de Gestió &gt; Configuració Ticket (amb el que s'envia a la central). <b>Terminal</b>: cada dispositiu (ordinador, tauleta) que obre el TPV. Es grava al tancament del Z.
 <b>Calaix</b>: els terminals amb el mateix calaix comparteixen el Z; un terminal amb calaix propi té el seu Z i es tanca a part. El número de Z és únic per a tots.</p>
 <p><b>Terminal mare</b>: és el servidor; envia i rep les dades de la central. <b>Sense Tancament de Caixa (1 Z)</b>, com al tpvwin: el terminal fa servir el Z del terminal mare i no pot tancar caixa ni canviar torn/calaix.</p>
-<p>Per dir quin terminal és un dispositiu, obre aquesta pantalla des d'aquell dispositiu i toca <b>Aquest dispositiu</b>. Un dispositiu sense assignar és el terminal mare.</p>
+<p>Per dir quin terminal és un dispositiu, obre aquesta pantalla des d'aquell dispositiu i toca <b>Aquest dispositiu</b>. Un aparell que encara no és cap terminal,
+en entrar a la caixa ha de triar-ne un o donar-ne d'alta un de nou. Un terminal = un aparell: si un altre aparell l'agafa, el primer l'ha de tornar a triar.
+A cada línia de tiquet queda el número de terminal; aquí es veu de quin aparell és (tipus, nom de l'ordinador, IP i darrera entrada).
+El <b>nom de l'ordinador</b> s'escriu a mà: el navegador no el deixa llegir.</p>
 </div></div>
 <?php foot();

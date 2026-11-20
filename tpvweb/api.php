@@ -192,8 +192,8 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             ex('INSERT INTO t22pcab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, $doc, date('Y-m-d'), $tarT, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $cliId, date('G:i'), $tot, 0, 0, null, 'A', term_nom(), $tur]);
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
-                ex('INSERT INTO t22plin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $k + 1, (string)$tar, date('Y-m-d'), (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cliId, date('G:i'), $art['art_ven'], $art['art_cai'], 'A', $tur]);
+                ex('INSERT INTO t22plin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_term, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [$z, $doc, $k + 1, (string)$tar, date('Y-m-d'), (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cliId, date('G:i'), $art['art_ven'], $art['art_cai'], 'A', (int)(term_actual()['ter_cod'] ?? 0) ?: null, $tur]);
             // si venía de un ticket ya aparcado, se sustituye por esta versión
             if (!empty($in['reemplaza']['doc'])) { $rz = (int)($in['reemplaza']['z'] ?? 0); $rd = (int)$in['reemplaza']['doc']; ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); }
             $pdo->commit(); json_out(['ok' => true, 'doc' => $doc, 'total' => $tot]);

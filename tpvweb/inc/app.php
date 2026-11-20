@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.13 · 20/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.14 · 20/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -320,8 +320,14 @@ function require_login(bool $api = false): void {
         if ($api) json_out(['error' => 'Sesion caducada, vuelve a entrar.'], 401);
         header('Location: login.php'); exit;
     }
+    // Cada aparell ha de ser un terminal (fitxa a Gestió > Terminals): si aquest encara no ho és, primer el tria o el dona d'alta
+    $pag = basename($_SERVER['SCRIPT_NAME']);
+    if (!$api && $pag === 'caja.php') {
+        if (!term_assignat()) { header('Location: aparell.php'); exit; }
+        term_apuntar_entrada();
+    }
     // Solo la caja (y la impresión de tickets) está abierta a la dependienta; el resto va por "Funcions" con su código.
-    if (!$api && !in_array(basename($_SERVER['SCRIPT_NAME']), ['caja.php', 'ticket.php'], true)) {
+    if (!$api && !in_array($pag, ['caja.php', 'ticket.php', 'aparell.php'], true)) {
         if (empty($_SESSION['func']) || $_SESSION['func'] < time() - 1800) { unset($_SESSION['func']); header('Location: caja.php'); exit; }
         $_SESSION['func'] = time();   // se renueva con la actividad (caduca a los 30 min sin usar)
         $need = (array)(PERM_PAGINA[basename($_SERVER['SCRIPT_NAME'])] ?? []);    // basta con uno de los permisos de la lista
