@@ -87,12 +87,16 @@ if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
     $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore, g_cla FROM t13tra WHERE g_cod = ? AND g_caj = 1 AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
     if (!$t) json_out(['error' => 'Dependienta no válida.'], 400);
-    // El código personal (g_cla) se pide al entrar y al salir; si la ficha no tiene código no se pide.
-    $code = sin_codigos() ? '' : trim((string)($t['g_cla'] ?? ''));   // en proves no es demana
-    if ($code !== '' && freno_bloqueado('cod')) {                              // bloqueado: la llave maestra lo desbloquea
-        if (!desbloquear_maestra((string)($in['clave'] ?? ''))) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+    // La contrasenya de la dependenta (g_cla, 4 a 8 xifres) es demana SEMPRE a l'entrada i a la sortida (21/11/2026, també en PROVES).
+    $code = trim((string)($t['g_cla'] ?? '')); $clau = trim((string)($in['clave'] ?? ''));
+    if (freno_bloqueado('cod')) {                              // bloqueado: la llave maestra lo desbloquea
+        if (!desbloquear_maestra($clau)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
     }
-    if ($code !== '' && !hash_equals($code, trim((string)($in['clave'] ?? ''))) && !es_maestra($in['clave'] ?? '')) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Código incorrecto.'], 403); }
+    if (!es_maestra($clau)) {
+        if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (ficha del trabajador, de 4 a 8 cifras).'], 403);
+        if (!preg_match('/^\d{4,8}$/', $clau)) json_out(['error' => 'La contraseña es de 4 a 8 cifras.'], 400);
+        if (!hash_equals($code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
+    }
     $pdo = db();
     try {
         $pdo->beginTransaction();

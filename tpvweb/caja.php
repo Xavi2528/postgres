@@ -79,7 +79,7 @@ $modeBotiga = directa_oficina() ? (botiga_proves() ? 'proves' : 'real') : ''; ?>
     <p>Seleccionado: <b id="creSel">0,00</b> € &nbsp; Importe a cobrar: <input id="creImp" inputmode="decimal" style="width:110px;font-size:20px;text-align:right"> €</p>
     <p id="creTipos"></p></div>
   <p id="creErr" class="err"></p></div></div>
-<div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Código de <b id="funQui"></b>:</p><input id="funIn" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="none" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
+<div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Contraseña de <b id="funQui"></b> (4 a 8 cifras):</p><input id="funIn" type="text" class="pwd" maxlength="8" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="none" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
 <!-- CLIENT: teclat numèric per al codi; la lupa obre el teclat sencer per buscar-lo pel nom -->
 <div class="modal kbm" id="mCli"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2>
@@ -1174,8 +1174,7 @@ $('presList').onclick = e => {
   const c = D.cajeros.find(x => x.c === +b.dataset.c), hora = new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'});
   ficha = c; $('funTit').textContent = (c.a ? 'SALIDA' : 'ENTRADA') + ' · ' + hora; $('funQui').textContent = c.n;
   $('funIn').value = ''; $('funErr').textContent = '';
-  if (!c.k) { confirmaFichaje(); return; }                     // sense codi (o en PROVES): fitxa directament
-  open('mFun'); setTimeout(() => $('funIn').focus(), 50);
+  open('mFun');                                                // contrasenya sempre (4 a 8 xifres), també en PROVES setTimeout(() => $('funIn').focus(), 50);
 };
 let ficha = null;
 async function confirmaFichaje() {

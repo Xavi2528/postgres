@@ -83,6 +83,25 @@ if ($emp && count($tiendas) > 1 && nombre_base_ok((string)($emp['base_datos'] ??
     // si no, la botiga que aquest aparell va triar l'última vegada (també directa); «Canviar botiga» = ?botiga=1. Els de totes les botigues la trien sempre.
     if (!$tFixa && empty($totes) && !isset($_GET['botiga']) && $tSel) foreach ($tiendas as $t) if ((int)$t['id'] === $tSel) $tFixa = $t;
 }
+// Dependentes de la botiga com a botons (21/11/2026, com quan es tria qui despatxa): les de la fitxa Botigues de l'Oficina (pestanya Caixer/a, t13ten)
+// que poden entrar (usuari actiu de l'empresa amb el mateix codi). «Totes»: desplegable amb les de les altres botigues. Només en aparells autoritzats.
+$deps = []; $altresDeps = [];
+$tieDeps = $tFixa ?: (count($tiendas) === 1 ? $tiendas[0] : null);
+$bdE = (string)($emp['base_datos'] ?? '');
+if ($emp && $tieDeps && nombre_base_ok($bdE) && preg_match('/^[a-f0-9]{32}$/', (string)($_COOKIE['tpv_disp'] ?? ''))) {
+    try {
+        $pd = pdo_mysql('');
+        $s = $pd->prepare("SELECT 1 FROM `$bdE`.terminal WHERE em_disp = ? LIMIT 1"); $s->execute([(string)$_COOKIE['tpv_disp']]);
+        if ($s->fetch()) {
+            $usus = []; foreach (qc('SELECT codigo, nombre FROM usuarios WHERE empresa_id = ? AND activo = 1', [(int)$emp['id']]) as $u) $usus[(string)$u['codigo']] = (string)$u['nombre'];
+            $s = $pd->prepare("SELECT t.g_cod, t.g_des FROM `$bdE`.t13ten c JOIN `$bdE`.trabajo t ON t.g_cod = c.g_cod WHERE c.g_tie = ? AND (t.g_baja IS NULL OR t.g_baja > CURDATE()) ORDER BY t.g_des");
+            $s->execute([(int)$tieDeps['codigo']]);
+            foreach ($s->fetchAll() as $r) if (isset($usus[(string)$r['g_cod']])) $deps[(string)$r['g_cod']] = trim((string)$r['g_des']) ?: $usus[(string)$r['g_cod']];
+            foreach ($usus as $c => $n) if (!isset($deps[$c])) $altresDeps[$c] = $n;
+            asort($altresDeps, SORT_NATURAL | SORT_FLAG_CASE);
+        }
+    } catch (Throwable $e) { error_log('tpvweb entrar deps: ' . $e->getMessage()); }
+}
 $reintento = $err !== '' && trim((string)($_POST['codigo'] ?? '')) !== '';   // clave equivocada: el cuadro de la clave sale vacío y con el cursor
 $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$/', $ult)) $ult = '';
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -117,6 +136,25 @@ document.addEventListener('click', function (e) {
 <?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
+<?php if ($deps || $altresDeps): ?>
+<div class="deps" role="group" aria-label="Dependentes">
+  <?php foreach ($deps as $c => $n) echo '<button type="button" class="dep" data-c="' . h($c) . '">' . h($n) . '</button>'; ?>
+  <?php if (!$deps) echo '<p class="mut">Esta tienda no tiene dependientas en su ficha (Oficina › Botigues › Caixer/a).</p>'; ?>
+</div>
+<?php if ($altresDeps): ?><div class="depsfoot"><select id="seltotes" hidden><option value="">— Dependienta de otra tienda —</option><?php foreach ($altresDeps as $c => $n) echo '<option value="' . h($c) . '">' . h($n) . '</option>'; ?></select>
+  <button type="button" id="btotes" class="sec">Todas</button></div><?php endif; ?>
+<script>
+// Tocar una dependenta (o triar-la a «Todas»): el seu codi queda posat i es demana la contrasenya
+(function () {
+  function tria(c) { var i = document.getElementById('codigo'), p = document.querySelector('input[name=clave]'); if (!i) return; i.value = c; i.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelectorAll('.dep').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); }); if (p) { p.value = ''; p.focus(); } }
+  document.querySelectorAll('.dep').forEach(function (b) { b.addEventListener('click', function () { tria(b.dataset.c); }); });
+  var bt = document.getElementById('btotes'), st = document.getElementById('seltotes');
+  if (bt && st) { bt.addEventListener('click', function () { st.hidden = false; st.focus(); try { st.showPicker(); } catch (e) {} });
+    st.addEventListener('change', function () { if (st.value) tria(st.value); }); }
+})();
+</script>
+<?php endif; ?>
 <?php if (count($tiendas) === 1 && !$fija) echo '<p style="margin:4px 0;font-size:18px">Tienda: <b>' . (int)$tiendas[0]['codigo'] . ' ' . h($tiendas[0]['nombre']) . '</b> <span class="mut" style="font-size:13px">(la única activa de la empresa)</span></p>'; elseif (!$tiendas) echo '<p class="err">Esta empresa aún no tiene ninguna tienda activa.</p>'; ?>
 <div class="lrow">
 <label>Código de trabajador<input name="codigo" id="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="off" required<?= $reintento ? '' : ' autofocus' ?>><b id="nomusu" class="nomusu" aria-live="polite"></b></label>
