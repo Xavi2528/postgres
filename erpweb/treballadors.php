@@ -85,7 +85,7 @@ $seg = $f ? (q1('SELECT MIN(g_cod) c FROM trabajo WHERE g_cod > ?', [$cod])['c']
 head('Treballadors');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Treballadors', 'clients', [
-    ['pdf', 'Llistat PDF'], ['llistat', 'Llistat Treballadors'], ['nou', 'Alta Treballador', 'href:treballadors.php?nou=1'], ['esborrar', 'Esborrar'],
+    ['pdf', 'Llistat PDF'], ['llistat', 'Llistat Treballadors'], ['obrir', 'Usuaris i claus (proves)', veu_serie() ? 'href:treb_claus.php' : null], ['nou', 'Alta Treballador', 'href:treballadors.php?nou=1'], ['esborrar', 'Esborrar'],
     ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar treballador', 'api.php?f=treballadors', 'treballadors.php?c=', 'Codi o nom...');

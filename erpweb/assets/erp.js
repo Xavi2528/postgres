@@ -354,6 +354,14 @@
     });
   });
 
+  // ---- Ull al costat de cada contrasenya: mantenint-lo premut (o tocant-lo) es veu el que s'ha escrit
+  document.querySelectorAll('input[type=password]').forEach(function (i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'ull'; b.tabIndex = -1; b.textContent = '👁';
+    b.title = document.documentElement.lang === 'es' ? 'Ver lo escrito' : 'Veure el que has escrit';
+    b.addEventListener('click', function () { i.type = i.type === 'password' ? 'text' : 'password'; b.classList.toggle('on', i.type === 'text'); i.focus(); });
+    i.insertAdjacentElement('afterend', b);
+  });
+
   // ---- Rejilles editables (table.rej-ed, com les DBGrid de FACWIN): en escriure a l'última línia se n'afegeix una altra en blanc;
   //      la casella d'esborrar ratlla la línia; en un codi amb data-cerca (proveïdor, article) surt el nom a la casella .nomref de la fila.
   document.querySelectorAll('table.rej-ed').forEach(function (t) {
