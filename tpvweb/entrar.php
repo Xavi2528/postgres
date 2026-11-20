@@ -8,6 +8,8 @@ if (!es_multi()) { header('Location: login.php'); exit; }
 require_once __DIR__ . '/inc/central.php';
 
 $slug = strtolower(trim((string)($_GET['e'] ?? $_POST['e'] ?? '')));
+// L'empresa només es demana la primera vegada (21/11/2026): després, aquest aparell va directe a la darrera (enllaç «Otra empresa» = ?otra=1)
+if ($slug === '' && !isset($_GET['otra'])) { $u0 = (string)($_COOKIE['tpv_ult'] ?? ''); if (preg_match('/^[a-z0-9_-]{2,64}$/', $u0)) $slug = $u0; }
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';   // carpeta del programa (p. ej. /tpvweb/)
 $err = ''; $emp = null; $tiendas = [];
 $fija = null;   // tienda fijada por la dirección
@@ -57,6 +59,15 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
     }
 }
 $tSel = (int)($_POST['tienda'] ?? ($ckTienda !== '' ? ($_COOKIE[$ckTienda] ?? 0) : 0));
+// La botiga del terminal d'aquest aparell (fitxa de terminals de l'Oficina): si és la caixa d'una botiga concreta, surt fixada
+$tFixa = null;
+if ($emp && count($tiendas) > 1 && nombre_base_ok((string)($emp['base_datos'] ?? ''))) {
+    try {
+        $s = pdo_mysql('')->prepare('SELECT em_tie FROM `' . $emp['base_datos'] . '`.terminal WHERE em_disp = ? AND em_tpv = 1 ORDER BY em_ter LIMIT 1');
+        $s->execute([(string)($_COOKIE['tpv_disp'] ?? '-')]); $r = $s->fetch();
+        if ($r && (int)$r['em_tie'] > 0) foreach ($tiendas as $t) if ((int)$t['codigo'] === (int)$r['em_tie']) $tFixa = $t;
+    } catch (Throwable $e) {}
+}
 $reintento = $err !== '' && trim((string)($_POST['codigo'] ?? '')) !== '';   // clave equivocada: el cuadro de la clave sale vacío y con el cursor
 $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$/', $ult)) $ult = '';
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -91,13 +102,15 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <label>Código de trabajador<input name="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="off" required<?= $reintento ? '' : ' autofocus' ?>></label>
 <?php if (count($tiendas) === 1): ?>
 <input type="hidden" name="tienda" value="<?= (int)$tiendas[0]['id'] ?>">
+<?php elseif ($tFixa): ?>
+<input type="hidden" name="tienda" value="<?= (int)$tFixa['id'] ?>"><p style="margin:4px 0;font-size:18px">Tienda: <b><?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?></b> <span class="mut" style="font-size:13px">(la de este terminal)</span></p>
 <?php elseif ($tiendas): ?>
 <label>Tienda<select name="tienda" required><?php foreach ($tiendas as $t) echo '<option value="' . (int)$t['id'] . '"' . ((int)$t['id'] === $tSel ? ' selected' : '') . '>' . h($t['nombre']) . ' (' . (int)$t['codigo'] . ')</option>'; ?></select></label>
 <?php endif; ?>
 <label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" required<?= $reintento ? ' autofocus' : '' ?>></label>
 <button>Entrar</button>
 </div>
-<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><a href="entrar.php">Otra empresa o tienda</a> · Versión <?= h(VERSION) ?></p></form>
+<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><a href="entrar.php?otra=1">Otra empresa o tienda</a> · Versión <?= h(VERSION) ?></p></form>
 <?php if (freno_bloqueado('login')): ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="margin-top:12px"><h2 style="margin:0 0 6px">🔒 Entrada bloqueada</h2>
 <p>Ha habido demasiados intentos fallidos. Se desbloquea sola 15 minutos después del último fallo, o ahora con la llave maestra:</p>
