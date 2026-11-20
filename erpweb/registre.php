@@ -38,7 +38,7 @@ head('Registre d\'activitat');
 finestra('Registre d\'activitat', 'llistat', [['sortir', 'Sortir', 'href:inici.php']], $err ? '<span class="err">' . h($err) . '</span>' : '');
 $url = function (array $canvi) use ($g): string { return 'registre.php?' . http_build_query(array_merge($g, $canvi)); };
 ?>
-<form method="get" class="fila filtres" style="flex-wrap:wrap;gap:10px;align-items:flex-end">
+<form method="get" class="regfil">
   <label class="c"><span><?= h(t('Des de')) ?></span><input type="date" name="des" value="<?= h($des) ?>"></label>
   <label class="c"><span><?= h(t('Fins')) ?></span><input type="date" name="fins" value="<?= h($fins) ?>"></label>
   <label class="c"><span><?= h(t('On')) ?></span><select name="app"><option value=""><?= h(t('Tot')) ?></option><?php foreach (['OFI' => 'Oficina', 'OBR' => 'Obrador', 'TPV' => 'Caixa de botiga'] as $k => $v) echo '<option value="' . $k . '"' . ($app === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
