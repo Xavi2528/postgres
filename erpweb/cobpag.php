@@ -73,15 +73,31 @@ $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<s
 finestra('Gestió Cobrament-Pagament', 'cobrament', [['cercar', 'Buscar', 'id:bbusca'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Entrega a compte', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
 $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
 ?>
-<form method="get" id="fbusca" class="cpfil fila" action="cobpag.php"><input type="hidden" name="buscar" value="1">
-  <fieldset class="caixeta fila"><label class="k"><input type="radio" name="tip" value="pag"<?= $cob ? '' : ' checked' ?>> <?= h(t('Pagament')) ?></label><label class="k"><input type="radio" name="tip" value="cob"<?= $cob ? ' checked' : '' ?>> <?= h(t('Cobrament')) ?></label></fieldset>
-  <fieldset class="caixeta"><legend><?= h(t('Document')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input name="doc_i" value="<?= h((string)($g['doc_i'] ?? '')) ?>" class="n" style="width:8ch"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="doc_f" value="<?= h((string)($g['doc_f'] ?? '')) ?>" class="n" style="width:8ch"></label></fieldset>
-  <fieldset class="caixeta"><legend><?= h(t('Venciment')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= h($des) ?>"></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= h($fin) ?>"></label></fieldset>
-  <fieldset class="caixeta"><legend><?= h(t('Codi')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input name="cod_i" value="<?= h((string)($g['cod_i'] ?? '')) ?>" class="n" style="width:8ch"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="cod_f" value="<?= h((string)($g['cod_f'] ?? '')) ?>" class="n" style="width:8ch"></label></fieldset>
-  <fieldset class="caixeta"><?php if (veu_serie()): ?><label class="k"><input type="checkbox" name="totes" value="1"<?= !isset($g['buscar']) || !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? '')) ?>" style="width:4ch"><?php endif; ?>
-    <label class="k"><input type="checkbox" name="prev" value="1"<?= $prev ? ' checked' : '' ?>> <?= h(t('Previsió')) ?></label><label class="k"><input type="checkbox" name="hist" value="1"<?= $hist ? ' checked' : '' ?>> <?= h(t('Històric')) ?></label><label class="k"><input type="checkbox" name="acompte" value="1"<?= $acomp ? ' checked' : '' ?>> <?= h(t('A Compte')) ?></label>
-    <label class="k"><input type="checkbox" name="norem" value="1"<?= !empty($g['norem']) ? ' checked' : '' ?>> <?= h(t('No Remesa')) ?></label><label class="k"><input type="checkbox" name="nonorma" value="1"<?= !empty($g['nonorma']) ? ' checked' : '' ?>> <?= h(t('No Norma Bancària')) ?></label></fieldset>
-  <fieldset class="caixeta"><legend><?= h(t('Subcompta')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input name="sc_i" value="<?= h((string)($g['sc_i'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="sc_f" value="<?= h((string)($g['sc_f'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"></label></fieldset>
+<?php // Filtres col·locats com la FACWIN (captura de l'usuari, 21/11/2026): a l'esquerra Pagament/Cobrament i Sèrie; Document, Venciment i Codi
+      // amb Inicial/Final un sota l'altre i les caselles a sota; a la dreta el quadre Subcompta. ?>
+<form method="get" id="fbusca" class="cpfil2" action="cobpag.php"><input type="hidden" name="buscar" value="1">
+  <div class="cpc1">
+    <fieldset class="caixeta cptip"><label class="k"><input type="radio" name="tip" value="pag"<?= $cob ? '' : ' checked' ?>> <?= h(t('Pagament')) ?></label><label class="k"><input type="radio" name="tip" value="cob"<?= $cob ? ' checked' : '' ?>> <?= h(t('Cobrament')) ?></label></fieldset>
+    <?php if (veu_serie()): ?><fieldset class="caixeta cpser"><span><?= h(t('Sèrie')) ?></span><label class="k"><input type="checkbox" name="totes" value="1"<?= !isset($g['buscar']) || !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? '')) ?>" style="width:4ch"></fieldset><?php endif; ?>
+  </div>
+  <div class="cpcol"><b><?= h(t('Document')) ?></b>
+    <label class="cpl"><span><?= h(t('Inicial')) ?></span><input name="doc_i" value="<?= h((string)($g['doc_i'] ?? '')) ?>" class="n" style="width:9ch"></label>
+    <label class="cpl"><span><?= h(t('Final')) ?></span><input name="doc_f" value="<?= h((string)($g['doc_f'] ?? '')) ?>" class="n" style="width:9ch"></label>
+    <div class="cpk"><label class="k"><input type="checkbox" name="prev" value="1"<?= $prev ? ' checked' : '' ?>> <?= h(t('Previsió')) ?></label><label class="k"><input type="checkbox" name="acompte" value="1"<?= $acomp ? ' checked' : '' ?>> <?= h(t('A Compte')) ?></label></div>
+    <div class="cpk"><label class="k"><input type="checkbox" name="hist" value="1"<?= $hist ? ' checked' : '' ?>> <?= h(t('Històric')) ?></label></div>
+  </div>
+  <div class="cpcol"><b><?= h(t('Venciment')) ?></b>
+    <label class="cpl"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= h($des) ?>"></label>
+    <label class="cpl"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= h($fin) ?>"></label>
+    <div class="cpk"><label class="k"><input type="checkbox" name="norem" value="1"<?= !empty($g['norem']) ? ' checked' : '' ?>> <?= h(t('No Remesa')) ?></label></div>
+    <div class="cpk"><label class="k"><input type="checkbox" name="nonorma" value="1"<?= !empty($g['nonorma']) ? ' checked' : '' ?>> <?= h(t('No Norma Bancària')) ?></label></div>
+  </div>
+  <div class="cpcol"><b><?= h(t('Codi')) ?></b>
+    <label class="cpl"><span><?= h(t('Inicial')) ?></span><input name="cod_i" value="<?= h((string)($g['cod_i'] ?? '')) ?>" class="n" style="width:9ch" data-cerca="<?= $cob ? 'clients' : 'proveidors' ?>"></label>
+    <label class="cpl"><span><?= h(t('Final')) ?></span><input name="cod_f" value="<?= h((string)($g['cod_f'] ?? '')) ?>" class="n" style="width:9ch" data-cerca="<?= $cob ? 'clients' : 'proveidors' ?>"></label>
+    <fieldset class="caixeta cpsc"><div><span><?= h(t('Inicial')) ?></span><span><?= h(t('Final')) ?></span></div>
+      <div><b><?= h(t('Subcompta')) ?></b><input name="sc_i" value="<?= h((string)($g['sc_i'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"><input name="sc_f" value="<?= h((string)($g['sc_f'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"></div></fieldset>
+  </div>
 </form>
 <form method="post" id="fliq" action="cobpag.php?<?= h(http_build_query(array_diff_key($_GET, ['csrf' => 1]))) ?>" data-msg="<?= h(t('Es liquidaran els venciments marcats. És correcte?')) ?>" data-msgd="<?= h(t('Els venciments marcats tornaran a previsió. És correcte?')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="accio" value="liq"><input type="hidden" name="tip" value="<?= $cob ? 'cob' : 'pag' ?>">
