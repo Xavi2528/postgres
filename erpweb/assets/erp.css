@@ -348,6 +348,7 @@ dialog.botpop::backdrop{background:rgba(0,0,0,.35)}
 dialog.botpop .bptit{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:#2b6cb0;color:#fff;position:sticky;top:0;z-index:1}
 dialog.botpop .bptit b{font-size:16px}
 dialog.botpop .bptanca{font-size:14px;padding:4px 14px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer}
+dialog.botpop fieldset.caixeta label.c{grid-template-columns:auto auto;justify-content:start}   /* «Copiar tarifa/subcomptes de Botiga»: el rètol no tapa la casella */
 dialog.botpop .bpcos{padding:12px 14px;overflow:auto;max-height:calc(90vh - 48px)}
 .feines #breal .ftxt{font-size:12px;font-weight:600;color:#fff;border-radius:4px;padding:2px 7px;background:#888}
 .feines #breal.envsi .ftxt{background:#2e7d32}.feines #breal.envno .ftxt{background:#c62828}
