@@ -181,7 +181,7 @@ document.addEventListener('DOMContentLoaded', function () {
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" value="<?= h((string)$cab['alb_cli']) ?>" class="n" style="width:8ch" required<?= ($albs || $bloc) ? ' readonly tabindex="-1"' : ' data-cerca="clients" data-cerca-titol="' . h(t('Cercar client')) . ' (F2)"' ?>></label>
-    <?php if (!$bloc): // com l'albarà: els botons a la fila del client ?>
+    <?php if (!$bloc && $nou): // Copiar factura: només en una factura nova (número en blanc), demanat per l'usuari ?>
     <button type="button" id="bcopc" class="bcopia" title="<?= h(t('Copiar les línies d\'una factura anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar factura')) ?></button><?php endif; // F3 articles del client i F2 tots els articles: només amb el teclat (sense botons, demanat per l'usuari) ?>    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:32ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <?php if (!$nou): // Comptabilitat (21/11/2026): vermell = comptabilitzada (amb l'apunt i el botó per esborrar-lo), verd = pendent ?>
