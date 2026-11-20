@@ -113,6 +113,8 @@ form.sensecx .cx{display:none}
 .albcap .facdreta{display:flex;flex-direction:column;gap:4px;min-width:0}
 .albcap .facdreta .facestat{margin-top:0;font-size:13px;padding:4px 8px}
 .finestra form.facvenda .rej.linies.facalb{flex:0 1 auto;max-height:38%;min-height:80px}
+/* El formulari amagat d'«Esborrar» (factures, compres) no ha d'ocupar lloc: deixava mitja pantalla buida a dalt */
+.finestra > .fcos > form#fesb{display:none}
 /* Lupes de camp (article, proveïdor...) i triar documents: una fila per resultat, en columnes alineades */
 .resultats.cols li a{display:grid;grid-template-columns:8ch minmax(0,1fr) minmax(0,auto);gap:10px;align-items:baseline;white-space:nowrap;padding:3px 6px;border-bottom:1px solid #eef2f8;border-radius:0}
 .resultats.cols li a>span,.resultats.cols li a small{overflow:hidden;text-overflow:ellipsis}
