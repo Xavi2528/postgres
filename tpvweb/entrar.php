@@ -78,8 +78,9 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <title><?= h($emp['nombre'] ?? 'tpvweb') ?></title><link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="assets/icon-192.png?v=2">
 <script>if (window.top === window) location.replace(<?= json_encode($base . 'tpv.html?p=' . rawurlencode('entrar.php?e=' . $slug)) ?>);
-// Pantalla completa al primer toque, como el resto del TPV (el navegador exige un toque para permitirla)
-<?= PANTALLA_COMPLETA_JS ?></script>
+// A l'entrada NO es demana pantalla completa (21/11/2026): a Android sortia el rètol de pantalla completa en teclejar la contrasenya.
+// Es demana ja dins de la caixa, al primer toc.
+</script>
 <style>
 .ent-tq{display:flex;flex-direction:column;width:min(1100px,98vw);height:clamp(200px,38vh,340px);margin-top:10px;user-select:none;-webkit-user-select:none}
 .ent-tq .tq-f{display:flex;flex:1}.ent-tq button{font:700 clamp(16px,2.8vh,26px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);margin:0;min-width:0;cursor:pointer;color:#111;border-radius:0;padding:0}
