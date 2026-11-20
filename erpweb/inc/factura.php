@@ -47,6 +47,16 @@ function fac_refer_albarans(int $any, string $k): void {
         ex('INSERT INTO faclin (`' . implode('`,`', array_keys($l)) . '`) VALUES (' . implode(',', array_fill(0, count($l), '?')) . ')', array_values($l));
     }
 }
+/** Per què NO es pot esborrar des de la factura el seu apunt de comptabilitat (null = sí que es pot). 21/11/2026. */
+function fac_apunt_bloqueig(int $any, string $k, string $apunt): ?string {
+    $altres = q1("SELECT lin_tras FROM diario WHERE `any` = ? AND lin_clave = ? AND COALESCE(lin_tras, '') <> '' AND lin_tras NOT LIKE ? LIMIT 1", [$any, $apunt, '%/' . $k]);
+    if ($altres) return "L'apunt " . $apunt . ' també porta altres documents (' . $altres['lin_tras'] . '): s\'ha d\'esborrar des de Comptabilitat > Apunts.';
+    $pagat = q1("SELECT 1 x FROM facrec WHERE alb_clavef = ? AND alb_any = ? AND ((TRIM(COALESCE(alb_cta, '')) <> '' AND COALESCE(alb_est, '') <> 'A') OR COALESCE(alb_rem, 0) <> 0) LIMIT 1", [$k, $any]);
+    if ($pagat) return 'Aquesta factura ja té venciments cobrats o remesats: no es pot esborrar l\'apunt. Primer torna els cobraments a previsió.';
+    $cobr = q1("SELECT lin_cta FROM diario WHERE `any` = ? AND lin_clave = ? AND lin_cta LIKE '57%' LIMIT 1", [$any, $apunt]);
+    if ($cobr) return "L'apunt " . $apunt . ' porta també el cobrament (compte ' . $cobr['lin_cta'] . '): no es pot esborrar des d\'aquí.';
+    return null;
+}
 /** La factura està passada a comptabilitat? (no es pot tocar) */
 function fac_comptabilitzada(array $cab): bool { return strtoupper((string)($cab['alb_cont'] ?? '')) === 'S'; }
 

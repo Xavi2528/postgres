@@ -24,8 +24,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         db()->beginTransaction();
         $ap = q1("SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1", [$any, '%/' . $k]);
         if (!$ap) throw new RuntimeException('Aquesta factura no té cap apunt.');
-        $altres = q1("SELECT lin_tras FROM diario WHERE `any` = ? AND lin_clave = ? AND COALESCE(lin_tras, '') <> '' AND lin_tras NOT LIKE ? LIMIT 1", [$any, $ap['lin_clave'], '%/' . $k]);
-        if ($altres) throw new RuntimeException("L'apunt " . $ap['lin_clave'] . ' també porta altres documents (' . $altres['lin_tras'] . '): esborra\'l des de Comptabilitat > Apunts.');
+        // altres documents a l'apunt, venciments cobrats o remesats, o el cobrament dins l'apunt: no es toca (per si de cas)
+        if (($motiu = fac_apunt_bloqueig($any, $k, (string)$ap['lin_clave'])) !== null) throw new RuntimeException($motiu);
         $n = ex('DELETE FROM diario WHERE `any` = ? AND lin_clave = ?', [$any, $ap['lin_clave']]);
         ex('UPDATE faccabc SET alb_cont = NULL WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
         db()->commit();
@@ -162,7 +162,9 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
     <label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:18ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <?php if (!$nou): // Comptabilitat (21/11/2026): vermell = comptabilitzada (amb l'apunt i el botó per esborrar-lo), verd = pendent ?>
     <span class="comptab <?= $bloc ? 'si' : 'no' ?>"><?= $bloc ? h(t('Comptabilitzada')) . ($apunt ? ' · ' . h(t('Apunt')) . ' <b>' . h($apunt['lin_clave']) . '</b>' : '') : h(t('Pendent de comptabilitzar')) ?>
-      <?php if ($apunt): ?><button type="button" id="besbap" class="besbap" title="<?= h(t('Esborrar l\'apunt: la factura torna a pendent i es pot modificar i tornar a passar a comptabilitat')) ?>"
+      <?php $apBloc = $apunt ? fac_apunt_bloqueig($any, $k, (string)$apunt['lin_clave']) : null;
+            if ($apunt && $apBloc !== null): ?><span class="besbap off" title="<?= h(t($apBloc)) ?>">🔒 <?= h(t('No es pot esborrar')) ?></span><?php endif; ?>
+      <?php if ($apunt && $apBloc === null): ?><button type="button" id="besbap" class="besbap" title="<?= h(t('Esborrar l\'apunt: la factura torna a pendent i es pot modificar i tornar a passar a comptabilitat')) ?>"
         data-msg="<?= h(t('Esborrar l\'apunt') . ' ' . $apunt['lin_clave'] . ' ' . t('de comptabilitat? La factura tornarà a quedar pendent de comptabilitzar.')) ?>"><?= icona_f('esborrar', 14) ?> <?= h(t('Esborrar apunt')) ?></button><?php endif; ?></span>
     <?php endif; ?>
   </div>

@@ -121,6 +121,7 @@ form.facvenda #linies tr.dalb input{color:#333;cursor:default}
 /* Factura: estat de comptabilitat al costat de la referència (vermell = comptabilitzada, verd = pendent) */
 .comptab{display:inline-flex;align-items:center;gap:8px;padding:3px 10px;border-radius:4px;font-weight:600;font-size:13px;color:#fff}
 .comptab.si{background:#c62828}.comptab.no{background:#2e7d32}
+.comptab .besbap.off{color:#555;cursor:help}
 .comptab .besbap{background:#fff;color:#b00000;border:0;border-radius:3px;padding:1px 6px;font-size:12px;display:inline-flex;align-items:center;gap:3px;cursor:pointer}
 /* Lupes de camp (article, proveïdor...) i triar documents: una fila per resultat, en columnes alineades */
 .resultats.cols li a{display:grid;grid-template-columns:8ch minmax(0,1fr) minmax(0,auto);gap:10px;align-items:baseline;white-space:nowrap;padding:3px 6px;border-bottom:1px solid #eef2f8;border-radius:0}
