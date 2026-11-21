@@ -38,7 +38,7 @@ $modeBotiga = directa_oficina() ? (botiga_proves() ? 'proves' : 'real') : ''; ?>
       // quina botiga i quina base agafa aquest TPV
       if (es_multi()) echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($_SESSION['tienda_db'] ?? '?') . (!empty($_SESSION['en_empresa']) ? ' (empresa)' : ' (pròpia de la botiga)'));
       else echo h('base ' . (cfg('db_name') ?: cfg('db_prefix') . year()));
-    ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button></div>
+    ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button></div>
     <div class="groups" id="groups"></div>
     <div class="grid5" id="grid"></div>
     <div class="bottom">
@@ -446,6 +446,7 @@ async function init() {
   if (!D) { document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:1000;background:#f6f4ef;display:flex;flex-direction:column;align-items:center;justify-content:center;font:22px system-ui;text-align:center;padding:20px">Sin conexión con el servidor del TPV<br>y este aparato aún no tiene una copia de la caja guardada.<br><br><button onclick="location.reload()" style="font-size:22px;padding:12px 24px">Reintentar</button></div>'); return; }
   CSRF = D.csrf;
   pintaCua(); if (!senseXarxa) setTimeout(enviaCua, 1500);   // tiquets guardats sense connexió d'abans
+  setTimeout(visorInicia, 300);
   D.conf.forEach(r => { const k = r[0] + '|' + r[1] + '|' + r[2]; (confBy[k] = confBy[k] || []).push(r); });
   $('hdrEmp').textContent = D.nombre; $('hdrAny').textContent = D.anyo;
   if (D.entra) sessionStorage.setItem('tpv_cajero', String(D.entra));   // qui acaba d'entrar ja està fitxada i és qui atén
@@ -522,6 +523,7 @@ function pintaTicket() {
   $('buf').textContent = buf; $('bandLbl').textContent = buf ? 'cantidad / importe' : '';
   $('bandLbl').classList.toggle('plband', !buf && !!planRef);                // la barra groga diu de qui i de quin dia és la plantilla
   if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];
+  visorTicket();
 }
 const total = () => r2(lines.reduce((s, l) => s + r2(l.can * l.pre), 0));
 // En un ENCÀRREC, tocar la línia que ja està marcada = posar-li una NOTA («sense sucre», «escriure FELICITATS»...)
@@ -1432,6 +1434,7 @@ function abreCobro(o) {
   cob = o; $('payLbl').textContent = o.lbl; $('payTot').textContent = es(o.t); $('paySub').textContent = o.sub || '';
   // com el tpvwin: l'EFECTIU surt ple amb el total (CAIXA = acabar); la primera tecla el substitueix (p. ex. 0 + CAIXA = modes de cobrament)
   $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); open('mPay');
+  visorTotal(o.t);
   setTimeout(() => { $('efe').focus(); $('efe').select(); }, 30);
 }
 // Si es queda 30 s parat al cobrament (o a FALTA PER COBRAR) sense acabar: avís gran «TERMINAR TICKET POR FAVOR»
@@ -1548,6 +1551,7 @@ async function cobraTicket(cobro, efectivo, imp, extra) {
   if (senseXarxa) avisXarxa(false);
   shut('mPay'); shut('mForma'); last = r;
   if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1';
+  if (!r.tornat) visorFi(+r.pagar, cobro === null ? +r.cambio : 0, cobro === null ? r2(+efectivo || 0) : null);
   netejaTicket();
   toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? ' · DEVOLUCIÓ: TORNAR ' + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);
   seguentDependenta();
@@ -1584,6 +1588,7 @@ function guardaOffline(body, cobro, efectivo, w) {
   catch (x) { if (w) w.close(); return 'Sin conexión y este aparato no puede guardar el ticket (' + x.message + '). El ticket NO se ha guardado.'; }
   ticUuid = null; shut('mPay'); shut('mForma'); last = {off: e};
   if (w) imprimeOffline(w, e);
+  visorFi(t, o ? 0 : e.camb, o ? null : efe);
   netejaTicket(); pintaCua();
   toast('SIN CONEXIÓN · ticket guardado ' + ref + ' · ' + es(t) + ' €' + (!o && e.camb > 0 ? ' · CAMBIO ' + es(e.camb) + ' €' : '') + ' · se enviará al volver la conexión', 6000);
   seguentDependenta();
@@ -1684,6 +1689,110 @@ async function descarta() {
   cuaDesc = null; $('cuaD').style.display = 'none'; pintaCua(); pintaLlistaCua();
 }
 setInterval(() => { if (D && !senseXarxa && !enviant && cuaLlegeix().length) enviaCua(); }, 60000);
+
+// ---------- VISOR DE CLIENT (2.47 · 21/11/2026) ----------
+// 1) Visor USB de 2 línies x 20 (com el tpvwin, TpvGen.MuestraVisor): el USB fa un port COM; Chrome/Edge hi escriuen amb Web Serial.
+//    Mateixos codis per esborrar segons el tipus de Gestió (POS, EPSON, DSP850) i els mateixos textos: l'article al marcar-lo
+//    (descripció / quantitat * preu = import), TOTAL al cobrar i els dos MISSATGES quan la caixa està parada. A més, el CANVI en acabar.
+// 2) Pantalla per al client (visor.php): en un 2n monitor del mateix PC (BroadcastChannel, a l'instant) o en una tauleta (pel servidor).
+// Si el visor falla o no hi és, la caixa segueix igual (mai dona error en vendre).
+// var (no const): pintaTicket() el pot cridar abans d'arribar aquí
+var VIS = {port: null, w: null, txt: '', fiFins: 0, fiT: null, bc: null, st: null, envT: null, ultEnv: 0, mirant: false};
+const visAscii = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/€/g, 'E').replace(/[ñÑ]/g, c => c === 'ñ' ? 'n' : 'N').replace(/[^\x20-\x7e]/g, '?');
+const vis20 = s => visAscii(s).slice(0, 20).padEnd(20, ' ');
+const visNum = v => String(+(+v).toFixed(3)).replace('.', ',');
+function visorAmagat() { const t = D && D.tarifas ? D.tarifas.find(x => x.c === tarifa) : null; return !!(t && t.vis); }   // tarifa «No ensenyar al visor»
+async function visorConnecta(demanar) {
+  if (!('serial' in navigator)) { if (demanar) toast('Este navegador no puede usar el visor USB: usa Chrome o Edge en el PC'); return false; }
+  try {
+    let p = null;
+    if (demanar) p = await navigator.serial.requestPort();
+    else p = (await navigator.serial.getPorts())[0] || null;   // el que ja es va triar un altre dia: sense preguntar
+    if (!p) return false;
+    if (!p.writable) await p.open({baudRate: 9600});
+    VIS.port = p; VIS.w = p.writable.getWriter(); VIS.txt = '';
+    visorEnvia(); if (demanar) toast('Visor conectado', 2500);
+    return true;
+  } catch (e) { if (demanar && e.name !== 'NotFoundError') toast('Visor: ' + e.message, 5000); return false; }
+}
+if ('serial' in navigator) navigator.serial.addEventListener('disconnect', e => { if (e.target === VIS.port) { VIS.port = null; VIS.w = null; VIS.txt = ''; } });
+// Les dues línies del visor USB, a partir de l'estat
+function visorLinies(s) {
+  if (s.m === 'lin' && s.l) return [s.l.d, visNum(s.l.can) + ' * ' + es(s.l.pre) + '= ' + es(s.l.imp)];
+  if (s.m === 'tot') return ['TOTAL : ' + es(s.tot), ''];
+  if (s.m === 'fi') return ['TOTAL : ' + es(s.tot), s.camb > 0 ? 'CAMBIO : ' + es(s.camb) : 'GRACIAS'];
+  return [s.m1, s.m2];
+}
+async function visorUsb(s) {
+  if (!VIS.w) return;
+  const [a, b] = visorLinies(s), t = vis20(a) + vis20(b);
+  if (t === VIS.txt) return; VIS.txt = t;
+  const tp = (D.visor && D.visor.tipo) || 'POS';
+  const pre = tp === 'DSP850' ? '\x04\x01C1X\x17\x04\x01P01\x17' : '\x0c' + (tp === 'EPSON' ? '\x1f\x01' : '\x18');
+  try { await VIS.w.write(new TextEncoder().encode(pre + t)); } catch (e) { VIS.w = null; VIS.txt = ''; }
+}
+// Estat per a totes dues: m = idle (missatge) | lin (l'article) | tot (cobrant) | fi (cobrat, amb el canvi)
+function visorEstat(s) {
+  if (!D || !VIS) return;
+  const v = D.visor || {};
+  VIS.st = Object.assign({nom: D.nombre || '', m1: v.m1 || '', m2: v.m2 || '', t: Date.now()}, s);
+  visorEnvia();
+}
+function visorEnvia() {
+  if (!VIS.st) return;
+  visorUsb(VIS.st);
+  try { if (!VIS.bc && 'BroadcastChannel' in window && D.visor) VIS.bc = new BroadcastChannel('tpv-visor-' + D.visor.clau); if (VIS.bc) VIS.bc.postMessage(VIS.st); } catch (e) {}
+  // tauleta: pel servidor, agrupant els canvis (si no hi ha cap tauleta mirant, com a molt cada 20 s, per saber si n'hi ha)
+  clearTimeout(VIS.envT);
+  VIS.envT = setTimeout(async () => {
+    if (senseXarxa || (!VIS.mirant && Date.now() - VIS.ultEnv < 20000)) return;
+    VIS.ultEnv = Date.now();
+    try { const r = await fetchT('api.php?a=visor_estat', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(VIS.st)}, 5000); const j = await r.json(); VIS.mirant = !!j.mirant; } catch (e) {}
+  }, 250);
+}
+function visorTicket() {
+  if (!D || !VIS) return;
+  if (!lines.length) { if (Date.now() < VIS.fiFins) return; visorEstat({m: 'idle'}); return; }   // acabat de cobrar: es deixa veure el canvi uns segons
+  VIS.fiFins = 0;
+  if (visorAmagat()) { visorEstat({m: 'idle'}); return; }
+  const l = lines[sel >= 0 && sel < lines.length ? sel : lines.length - 1];
+  visorEstat({m: 'lin', l: {d: l.d, can: l.can, pre: l.pre, imp: r2(l.can * l.pre)}, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)})), tot: total()});
+}
+function visorTotal(t) {
+  if (visorAmagat()) return;
+  visorEstat({m: 'tot', tot: t, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)}))});
+}
+function visorFi(tot, camb, ent) {
+  if (visorAmagat()) { visorEstat({m: 'idle'}); return; }
+  VIS.fiFins = Date.now() + 10000;
+  visorEstat({m: 'fi', tot, camb: r2(camb || 0), ent});
+  clearTimeout(VIS.fiT); VIS.fiT = setTimeout(() => { VIS.fiFins = 0; if (!lines.length) visorEstat({m: 'idle'}); }, 10000);
+}
+function visorUrl() { return new URL('visor.php?k=' + encodeURIComponent(D.visor.clau), location.href).href; }
+$('btnVisor').onclick = () => {
+  let m = $('mVis');
+  if (!m) {
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="mVis"><div class="box" style="max-width:640px"><h2>Visor de cliente</h2>'
+      + '<p><b>Visor USB</b> (el pequeño de 2 líneas): <span id="visEst"></span><br><button type="button" id="visUsb" style="font-size:18px;padding:10px 16px;margin-top:6px">🔌 CONECTAR VISOR USB</button></p>'
+      + '<p style="margin-top:14px"><b>Pantalla para el cliente</b> (2º monitor o tableta):<br><button type="button" id="visObre" style="font-size:18px;padding:10px 16px;margin-top:6px">🖥 ABRIR EN ESTE PC</button>'
+      + ' <small>y arrástrala al monitor del cliente (F11 = pantalla completa)</small></p>'
+      + '<p>En una <b>tableta</b>, abre esta dirección (es la de este terminal):<br><input type="text" id="visUrl" readonly style="width:100%;font-size:14px" onclick="this.select()"> <button type="button" id="visCopia" class="sec">Copiar</button></p>'
+      + '<p><button type="button" class="sec" id="visTanca" style="font-size:18px;padding:10px 16px">Volver a la caja</button></p></div></div>');
+    $('visTanca').onclick = () => shut('mVis');
+    $('visUsb').onclick = async () => { await visorConnecta(true); pintaVis(); };
+    $('visObre').onclick = () => { window.open(visorUrl(), 'tpv_visor', 'width=1024,height=700'); setTimeout(visorEnvia, 1500); };
+    $('visCopia').onclick = () => { try { navigator.clipboard.writeText(visorUrl()); toast('Dirección copiada'); } catch (e) { $('visUrl').select(); } };
+  }
+  pintaVis(); open('mVis');
+};
+function pintaVis() {
+  const usb = 'serial' in navigator;
+  $('visEst').textContent = !usb ? 'este navegador no puede (hace falta Chrome o Edge en el PC)' : VIS.w ? '✔ conectado (' + ((D.visor && D.visor.tipo) || 'POS') + ')' : (D.visor && D.visor.on ? 'no conectado' : 'no conectado · en Gestió no está marcado «Té Visor de Client»');
+  $('visUsb').disabled = !usb;
+  $('visUrl').value = visorUrl();
+}
+// En obrir la caixa: si a Gestió hi ha visor i ja es va triar el port un altre dia, es connecta sol
+function visorInicia() { if (D.visor && D.visor.on) visorConnecta(false); visorTicket(); }
 // Després de cada tiquet: qui fa el següent? Si només n'hi ha una (en actiu), es queda ella i se segueix.
 async function seguentDependenta() {
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}

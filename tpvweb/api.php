@@ -29,6 +29,25 @@ function tarifes_caixa(): array {
     return $o ?: array_map(fn($c, $d) => ['c' => $c, 'd' => $d], array_keys($noms), $noms);
 }
 
+/** VISOR DE CLIENT en tauleta o 2n monitor (2.47, 21/11/2026): clau de cada botiga + terminal per obrir visor.php?k=… sense entrar al TPV.
+ *  L'estat (què es ven ara) va a data/visor/<clau>.json (data/ no es pot baixar des d'internet; només visor.php el llegeix per la clau). */
+function visor_dir(): string { $d = __DIR__ . '/data/visor'; if (!is_dir($d)) @mkdir($d, 0775, true); return $d; }
+function visor_clau(): string {
+    $f = visor_dir() . '/.secret';
+    $s = is_file($f) ? trim((string)@file_get_contents($f)) : '';
+    if (strlen($s) < 32) { $s = bin2hex(random_bytes(32)); @file_put_contents($f, $s, LOCK_EX); }
+    return substr(hash_hmac('sha256', botiga_clau() . ':' . (int)(term_actual()['ter_cod'] ?? 0), $s), 0, 24);
+}
+if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); session_write_close();
+    $raw = (string)file_get_contents('php://input');
+    if (strlen($raw) > 30000 || !is_array(json_decode($raw, true))) json_out(['error' => 'Estat no vàlid.'], 400);
+    $f = visor_dir() . '/' . visor_clau();
+    @file_put_contents($f . '.json', $raw, LOCK_EX);
+    // «mirant» = hi ha una tauleta que ha preguntat fa poc (visor.php toca <clau>.vist): si no, la caixa no envia cada canvi
+    json_out(['ok' => true, 'mirant' => is_file($f . '.vist') && filemtime($f . '.vist') > time() - 30]);
+}
+
 // Todo lo que necesita la pantalla de caja, en una sola llamada.
 if ($a === 'caja') {
     articles_oficina();   // botiga directa: articles i preus de l'Oficina (com a molt un cop per minut)
@@ -72,6 +91,9 @@ if ($a === 'caja') {
         'term'    => (int)(term_actual()['ter_cod'] ?? 0),
         // quina botiga/base és: els tiquets guardats sense connexió només s'envien a la mateixa (si al mateix aparell s'entra a una altra botiga, no)
         'botiga'  => botiga_clau(),
+        // VISOR DE CLIENT (2.47): el de Gestió (casella, tipus i els dos missatges, com el tpvwin) i la clau de la pantalla de tauleta
+        'visor'   => (function () { require_once __DIR__ . '/inc/ajustes.php'; $j = ajustes();
+                         return ['on' => !empty($j['visor']), 'tipo' => (string)($j['visor_tipo'] ?? 'POS'), 'm1' => (string)($j['visor_1'] ?? ''), 'm2' => (string)($j['visor_2'] ?? ''), 'clau' => visor_clau()]; })(),
         'tic'     => (function () { $e = tiquet_fila(); $t = fn($k) => trim((string)($e[$k] ?? ''));
                          return ['cab' => array_values(array_filter([$t('em_cab2'), $t('em_cab3'), $t('em_cab4')])), 'tit' => $t('em_cab1') ?: (string)cfg('nombre'), 'nif' => $t('em_dni'),
                                  'pie' => array_values(array_filter([$t('em_lin1'), $t('em_lin2'), $t('em_lin3')]))]; })(),

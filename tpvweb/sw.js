@@ -3,7 +3,7 @@
 // per poder obrir la caixa quan el servidor no contesta. Les dades (api.php) NO passen per aquí: la caixa en guarda la seva còpia.
 // Sempre es prova primer el servidor (així no es queda mai amb una versió vella); la còpia només es fa servir si no contesta.
 const CACHE = 'tpv-v1';
-const PAGINES = ['tpv.html', 'caja.php'];          // pàgines que es guarden (la darrera que ha arribat bé)
+const PAGINES = ['tpv.html', 'caja.php', 'visor.php'];   // pàgines que es guarden (la darrera que ha arribat bé); visor.php: el 2n monitor segueix sense connexió
 const ESPERA_PAG = 8000, ESPERA_FIT = 6000;         // amb wifi però sense internet, fetch es pot quedar esperant minuts
 
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.add('tpv.html')).catch(() => {})); });

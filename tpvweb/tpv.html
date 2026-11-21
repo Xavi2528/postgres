@@ -5,7 +5,7 @@
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#f6f4ef}#marc{position:fixed;inset:0;overflow:hidden}iframe{display:block;border:0;width:100%;height:100%;position:absolute;left:0;top:0}</style>
 </head><body>
 <!-- Marco del TPV: todas las pantallas se abren dentro de este marco, así la pantalla completa no se pierde al cambiar de página. -->
-<div id="marc"><iframe id="app" title="TPV" allow="fullscreen"></iframe></div>
+<div id="marc"><iframe id="app" title="TPV" allow="fullscreen; serial"></iframe></div>
 <script>
 const p = new URLSearchParams(location.search).get('p') || '';
 const app = document.getElementById('app');
