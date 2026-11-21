@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.12 · 21/11/2026';
+const ERP_VERSION = '1.13 · 21/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -11,6 +11,10 @@ $TPVCFG = is_file(__DIR__ . '/../../tpvweb/config.local.php') ? (array)require _
 foreach (['host' => 'localhost', 'port' => 3306, 'user' => 'root', 'password' => ''] as $k => $def) $ERP[$k] ??= $TPVCFG[$k] ?? $def;
 $ERP['clave'] ??= $TPVCFG['admin_password'] ?? '';
 $ERP['clave_maestra'] ??= $TPVCFG['clave_maestra'] ?? '';                 // llave maestra: la misma del TPV (abre todo)
+$ERP['real'] ??= $TPVCFG['real'] ?? false;                                 // web REAL (cangirabent.es): 'real' => true a config.local.php
+/** Web real (21/11/2026, demanat per l'usuari: «aquí només la real, res de proves»): no hi ha PROVES/REAL a les botigues
+ *  (totes venen amb la web) ni pantalles de proves. Es posa amb 'real' => true a tpvweb/config.local.php (o erpweb/config.local.php). */
+function web_real(): bool { return !empty(cfg('real')); }
 date_default_timezone_set((string)($ERP['timezone'] ?? 'Europe/Madrid'));
 function cfg(string $k) { global $ERP; return $ERP[$k] ?? null; }
 

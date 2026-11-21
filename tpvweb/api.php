@@ -3,7 +3,7 @@ require __DIR__ . '/inc/app.php'; require_login(true); require_once __DIR__ . '/
 $a = $_GET['a'] ?? '';
 
 /** Gestió → CAIXER/A → «PROVES: sense codi de treballador»: es fitxa sense demanar el codi. */
-function sin_codigos(): bool { require_once __DIR__ . '/inc/ajustes.php'; return !empty(ajustes()['sin_codigos']); }
+function sin_codigos(): bool { if (web_real()) return false; require_once __DIR__ . '/inc/ajustes.php'; return !empty(ajustes()['sin_codigos']); }   // web real: sempre amb codi
 function lista_cajeros(): array {
     // botiga directa: primer els caixers/es de la fitxa Botiga de l'Oficina (t13ten) i després totes les dependentes
     $of = caixers_oficina();

@@ -85,6 +85,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $pdo->beginTransaction();
             if (!$existeix) ex('INSERT INTO t49ten (em_cod) VALUES (?)', [$cod]);
             $realAbans = (int)(q1('SELECT em_real FROM t49ten WHERE em_cod = ?', [$cod])['em_real'] ?? 0);
+            if (web_real()) $_POST['em_real'] = '1';                                   // web real: totes les botigues són REAL
             f_guardar('t49ten', CAMPS_BOT, 'em_cod = ?', [$cod]);
             $realAra = (int)($_POST['em_real'] ?? $realAbans);
             if ($realAra !== $realAbans) registre('botiga_funcionament', 'Botiga ' . $cod . ': ' . ($realAbans ? 'REAL' : 'PROVES') . ' → ' . ($realAra ? 'REAL' : 'PROVES'));
@@ -153,13 +154,13 @@ function bot_x(string $nom): string { return '<label class="k" title="' . h(t('T
 
 head('Botigues');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
-finestra('Botigues', 'clients', [
+finestra('Botigues', 'clients', array_values(array_filter([
     ['refrescar', 'Desfer els canvis', $buida ? null : 'href:botiga.php?c=' . $cod],
     ['nou', 'Alta Botiga', 'href:botiga.php?c=' . $seguentLliure],
     ['esborrar', 'Esborrar', ($buida || $altaNova) ? null : 'id:besb'],
-    ['txt', ((int)($f['em_real'] ?? 0) === 1) ? 'REAL' : 'PROVES', $buida ? null : 'id:breal'],   // Funcionament a la barra com l'Envàs (21/11/2026): vermell PROVES / verd REAL
+    web_real() ? null : ['txt', ((int)($f['em_real'] ?? 0) === 1) ? 'REAL' : 'PROVES', $buida ? null : 'id:breal'],   // Funcionament a la barra com l'Envàs (21/11/2026): vermell PROVES / verd REAL; a la web real no hi és
     ['desar', 'Desar (Ctrl+S)', $buida ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
-], $avis);
+])), $avis);
 finestra_cerca('Cercar botiga', 'api.php?f=botigues', 'botiga.php?c=', 'Codi o nom...');
 $dis = $buida ? ' disabled' : '';
 ?>

@@ -18,7 +18,7 @@ function botigues(): array {
     try { foreach (q('SELECT em_cod, em_nom FROM t49ten WHERE COALESCE(em_baja, 0) = 0') as $r) if ((int)$r['em_cod'] > 0) $o[(int)$r['em_cod']] = trim((string)$r['em_nom']) ?: t('Botiga') . ' ' . (int)$r['em_cod']; } catch (Throwable $e) { error_log('erpweb botigues t49ten: ' . $e->getMessage()); }
     // Funcionament (fitxa Botigues): les que encara són de PROVES ho diuen al costat del nom
     botiga_real_col();
-    try { foreach (q('SELECT em_cod FROM t49ten WHERE COALESCE(em_real, 0) <> 1') as $r) if (isset($o[(int)$r['em_cod']])) $o[(int)$r['em_cod']] .= ' · ' . t('PROVES'); } catch (Throwable $e) {}
+    if (!web_real()) { try { foreach (q('SELECT em_cod FROM t49ten WHERE COALESCE(em_real, 0) <> 1') as $r) if (isset($o[(int)$r['em_cod']])) $o[(int)$r['em_cod']] .= ' · ' . t('PROVES'); } catch (Throwable $e) {} }   // a la web real no hi ha PROVES
     ksort($o);
     return $o;
 }

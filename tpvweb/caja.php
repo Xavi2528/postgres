@@ -3,7 +3,7 @@ require __DIR__ . '/inc/app.php'; require_login();
 head('Caja', 'caja.php', true);
 ?>
 <?php // Funcionament de la botiga (fitxa Botigues de l'Oficina): PROVES en vermell o REAL en verd, a la barra de sobre del TOTAL (21/11/2026)
-$modeBotiga = directa_oficina() ? (botiga_proves() ? 'proves' : 'real') : ''; ?>
+$modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 'real') : ''; ?>
 <style>/* 2.48: la barra de dalt no salta de línia i amaga el que no hi cap: el text llarg (botiga · base) s'escurça amb «…» i els botons es veuen sempre */
 .hdr>span:first-child{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.hdr>span:not(:first-child),.hdr>button{flex:none}
 #btnVisor{margin-left:4px;font-weight:700}

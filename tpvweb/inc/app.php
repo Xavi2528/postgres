@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.58 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.59 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -68,6 +68,9 @@ set_exception_handler(function (Throwable $e) {
 });
 
 function cfg(string $k) { global $CFG; return $CFG[$k] ?? null; }
+/** Web REAL (cangirabent.es, 21/11/2026: «aquí només la real, res de proves»): 'real' => true a config.local.php.
+ *  Sense PROVES/REAL a la caixa ni «PROVES: sense codi de treballador». */
+function web_real(): bool { return !empty(cfg('real')); }
 
 /** Claves de config.php que no deben usarse desde fuera del propio servidor. Devuelve los avisos (vacío = todo bien). */
 function config_insegura(): array {
@@ -108,7 +111,7 @@ function base_empresa(): string {
  *  Només per a botigues directes; sense la columna (encara no s'ha obert la fitxa a l'Oficina) també és de proves. */
 function botiga_proves(): bool {
     static $r = null; if ($r !== null) return $r;
-    if (!directa_oficina() || ($B = base_empresa()) === '') return $r = false;
+    if (web_real() || !directa_oficina() || ($B = base_empresa()) === '') return $r = false;
     try { $x = q1("SELECT em_real FROM `$B`.t49ten WHERE em_cod = ?", [(int)($_SESSION['tienda_cod'] ?? 0)]); return $r = (int)($x['em_real'] ?? 0) !== 1; }
     catch (Throwable $e) { return $r = true; }
 }

@@ -7,6 +7,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
 treb_taula(); terminal_taula();
+if (web_real()) { header('Location: treballadors.php'); exit; }               // pantalla de proves: a la web real no hi és
 if (!veu_serie()) {
     head('Usuaris i claus'); finestra('Usuaris i claus', 'clients', [['sortir', 'Sortir', 'href:treballadors.php']]);
     echo '<p class="err">' . h(t('Cal el permís privat (Treballadors > Oficina) o entrar amb la llau mestra.')) . '</p>'; finestra_fi(); foot(); exit;

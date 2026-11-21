@@ -89,7 +89,7 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
 <section data-t="caixer">
   <div class="g2">
     <div class="box"><?= $chk('comp_mov') ?><?= $chk('comp_cre') ?><?= $chk('no_linea0') ?><?= $chk('sin_salir') ?></div>
-    <div class="box"><?= $chk('marcar_caj') ?><?= $chk('presencia') ?><?= $chk('sin_codigos') ?><?= $chk('saldo_ini') ?><?= $chk('sin_cajon') ?></div>
+    <div class="box"><?= $chk('marcar_caj') ?><?= $chk('presencia') ?><?= web_real() ? '' : $chk('sin_codigos') ?><?= $chk('saldo_ini') ?><?= $chk('sin_cajon') ?></div>
     <div class="box"><?= $chk('mesas') ?><?= $chk('pend_mesas') ?><?= $chk('sin_total') ?><?= $chk('sin_borrar') ?><?= $chk('sin_negativo') ?><?= $chk('marcar_cambio') ?></div>
     <div class="box"><?php /* Control stock ja no és de la botiga: el porta la fitxa Empresa de l'Oficina (decidit 19/11/2026) */ ?><div class="row"><?= $chk('equiv_stock') ?></div><?= $chk('devoluciones') ?><?= $chk('valoracion') ?><?= $chk('copiar_forn') ?>
       <div class="row"><?= $num('copias_enc', 50) ?></div></div>
