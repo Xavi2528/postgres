@@ -395,10 +395,54 @@ let D = null, lines = [], sel = -1, buf = '', cli = null, tarifa = 1, scr = {tip
 const confBy = {};
 
 async function api(a, extra = '') { const r = await fetch('api.php?a=' + a + extra); if (r.status === 401) { location = 'login.php'; return null; } return r.json(); }
+// fetch amb temps màxim: amb wifi però sense internet, fetch es pot quedar esperant minuts
+function fetchT(url, opt = {}, ms = 10000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, Object.assign({}, opt, {signal: c.signal})).finally(() => clearTimeout(t)); }
+
+// ---------- SENSE CONNEXIÓ (fase 1, 21/11/2026) ----------
+// Cada cop que arriben les dades de la caixa (articles, preus, pantalla, dependentes) se'n guarda una còpia al navegador.
+// Si el servidor no contesta, la caixa s'obre amb la còpia i surt l'avís vermell. Cobrar sense connexió encara no (fase 3).
+const COPIA_D = 'tpv_caja_D';
+let senseXarxa = false, pingT = null;
+function avisXarxa(on, quan) {
+  senseXarxa = on; let a = $('avXarxa');
+  if (!a) { a = document.createElement('div'); a.id = 'avXarxa'; a.style.cssText = 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:999;background:#c00;color:#fff;font:700 16px system-ui,sans-serif;padding:6px 16px;border-radius:6px;box-shadow:0 2px 8px #0006;display:none;text-align:center'; document.body.appendChild(a); }
+  a.textContent = '⚠ SIN CONEXIÓN CON EL SERVIDOR' + (quan ? ' · datos del ' + new Date(quan).toLocaleString('es-ES', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '') + ' · aún no se pueden cobrar tickets';
+  a.style.display = on ? '' : 'none';
+  if (on && !pingT) pingT = setInterval(provaXarxa, 15000);
+  if (!on && pingT) { clearInterval(pingT); pingT = null; }
+}
+async function carregaD() {
+  let r;
+  try { r = await fetchT('api.php?a=caja', {}, 12000); }
+  catch (e) { r = null; }
+  if (r && r.status === 401) { location = 'login.php'; return null; }
+  if (r && r.ok) {
+    try { const d = await r.json(); try { localStorage.setItem(COPIA_D, JSON.stringify({t: Date.now(), d})); } catch (e) {} return d; } catch (e) {}
+  }
+  let c = null; try { c = JSON.parse(localStorage.getItem(COPIA_D) || 'null'); } catch (e) {}
+  if (!c || !c.d) return null;
+  c.d.entra = null;            // de la còpia no: ni «qui acaba d'entrar» ni el fitxatge
+  avisXarxa(true, c.t); return c.d;
+}
+// Mentre no hi ha connexió, cada 15 s es mira si ja torna. Quan torna: dades noves (preus, CSRF...) sense perdre el tiquet que s'està fent.
+async function provaXarxa() {
+  let r; try { r = await fetchT('api.php?a=caja', {}, 8000); } catch (e) { return; }
+  if (r.status === 401) { if (!lines.length) location = 'login.php'; else $('avXarxa').textContent = '⚠ Conexión recuperada: la sesión ha caducado. Termina el ticket y vuelve a entrar.'; return; }
+  if (!r.ok) return;
+  let d; try { d = await r.json(); } catch (e) { return; }
+  try { localStorage.setItem(COPIA_D, JSON.stringify({t: Date.now(), d})); } catch (e) {}
+  d.entra = null; Object.assign(D, d); CSRF = D.csrf;
+  for (const k in confBy) delete confBy[k];
+  D.conf.forEach(x => { const k = x[0] + '|' + x[1] + '|' + x[2]; (confBy[k] = confBy[k] || []).push(x); });
+  if (D.grupos.length && !D.grupos.some(g => String(g.c) === scr.cai) && scr.tip === 'C') scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
+  pintaGrupos(); pintaGrid(); pintaTarifa(); refrescaParking();
+  avisXarxa(false); toast('Conexión con el servidor recuperada', 4000);
+}
 
 // ---------- carga ----------
 async function init() {
-  D = await api('caja'); if (!D) return;
+  D = await carregaD();
+  if (!D) { document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:1000;background:#f6f4ef;display:flex;flex-direction:column;align-items:center;justify-content:center;font:22px system-ui;text-align:center;padding:20px">Sin conexión con el servidor del TPV<br>y este aparato aún no tiene una copia de la caja guardada.<br><br><button onclick="location.reload()" style="font-size:22px;padding:12px 24px">Reintentar</button></div>'); return; }
   CSRF = D.csrf;
   D.conf.forEach(r => { const k = r[0] + '|' + r[1] + '|' + r[2]; (confBy[k] = confBy[k] || []).push(r); });
   $('hdrEmp').textContent = D.nombre; $('hdrAny').textContent = D.anyo;
@@ -1465,12 +1509,28 @@ const devFes = async imp => {
   if (err) $('devErr').textContent = err; else shut('mDev');
 };
 $('devOk').onclick = () => devFes(false); $('devImpB').onclick = () => devFes(true);
+// Codi únic (UUID) de cada tiquet: si el servidor el grava però la resposta es perd, en tornar a cobrar el MATEIX tiquet
+// s'envia el mateix codi i el servidor no el grava dos cops. Si el tiquet canvia (línies, client, forma...), codi nou.
+let ticUuid = null;
+function nouUuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
 async function cobraTicket(cobro, efectivo, imp, extra) {
   const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
   const body = Object.assign({cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
-  let r; try { r = await (await fetch('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)})).json(); }
-  catch (e) { if (w) w.close(); return 'Sense connexió amb el servidor. El tiquet NO s\'ha guardat.'; }
+  const sig = JSON.stringify([body.cliente, body.tarifa, body.cobro, body.parking, body.enc, body.lineas, body.devol || null]);   // l'efectiu entregat no compta: és el mateix tiquet
+  if (!ticUuid || ticUuid.sig !== sig) ticUuid = {sig, id: nouUuid()};
+  body.uuid = ticUuid.id;
+  let resp; try { resp = await fetchT('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)}, 20000); }
+  catch (e) { if (w) w.close(); avisXarxa(true); return 'Sense connexió amb el servidor. El tiquet NO s\'ha guardat (o no s\'ha pogut confirmar): torna a cobrar quan torni la connexió, no es gravarà dos cops.'; }
+  let r; try { r = await resp.clone().json(); }
+  catch (e) { if (w) w.close(); let t = ''; try { t = (await resp.text()).slice(0, 160); } catch (x) {} return 'Error del servidor (' + resp.status + ')' + (t ? ': ' + t : ''); }
   if (!r.ok) { if (w) w.close(); return r.error || 'Error'; }
+  ticUuid = null;
+  if (senseXarxa) avisXarxa(false);
   shut('mPay'); shut('mForma'); last = r;
   if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1';
   lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking();

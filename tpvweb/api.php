@@ -344,9 +344,29 @@ if ($a === 'clientes') {
     foreach ($rows as &$r) { $r['c'] = (int)$r['c']; $r['t'] = $r['t'] ? (int)$r['t'] : 1; $r['pl'] = (int)$r['pl']; }
     json_out($rows);
 }
+/** Codi únic de cada tiquet (UUID que posa la caixa, 21/11/2026): si la resposta del servidor es perd i la caixa torna a enviar
+ *  el mateix tiquet, no es grava dos cops; es torna el que ja hi ha. Base per cobrar sense connexió (els tiquets s'enviaran després).
+ *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció (com enc_nota_tabla). */
+function tic_uuid_tabla(): bool {   // false = no s'ha pogut crear: es cobra igual, sense el control de repetits
+    static $ok = null; if ($ok !== null) return $ok;
+    try { db()->query('SELECT 1 FROM tpw_tic_uuid LIMIT 1'); return $ok = true; } catch (Throwable $e) {}
+    $e = cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    try { db()->exec("CREATE TABLE tpw_tic_uuid (uuid CHAR(36) NOT NULL PRIMARY KEY, tienda SMALLINT NOT NULL DEFAULT 0, tpv_z INT NOT NULL, tpv_doc INT NOT NULL,
+        total DECIMAL(12,2) NOT NULL DEFAULT 0, pagar DECIMAL(12,2) NOT NULL DEFAULT 0, cambio DECIMAL(12,2) NOT NULL DEFAULT 0, tornat DECIMAL(12,2) NOT NULL DEFAULT 0, creat DATETIME NOT NULL)$e"); return $ok = true; }
+    catch (Throwable $x) { error_log('tpvweb tpw_tic_uuid: ' . $x->getMessage()); return $ok = false; }
+}
+/** Si aquest tiquet (UUID) ja es va gravar, contesta com si s'acabés de cobrar (amb 'repetit') i acaba. */
+function tic_uuid_ja(string $u): void {
+    if ($u === '') return;
+    try { $r = q1('SELECT tpv_z, tpv_doc, total, pagar, cambio, tornat FROM tpw_tic_uuid WHERE uuid = ?', [$u]); } catch (Throwable $e) { return; }
+    if ($r) json_out(['ok' => true, 'repetit' => true, 'z' => (int)$r['tpv_z'], 'doc' => (int)$r['tpv_doc'], 'total' => (float)$r['total'], 'pagar' => (float)$r['pagar'], 'cambio' => (float)$r['cambio'], 'tornat' => (float)$r['tornat']]);
+}
 if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true);
+    $uuid = is_array($in) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', (string)($in['uuid'] ?? '')) ? strtolower((string)$in['uuid']) : '';
+    if ($uuid !== '' && !tic_uuid_tabla()) $uuid = '';
+    tic_uuid_ja($uuid);   // ja gravat (la caixa no va rebre la resposta): no es torna a validar ni a gravar
     if (!is_array($in) || empty($in['lineas']) || !is_array($in['lineas'])) json_out(['error' => 'El ticket está vacío.'], 400);
 
     $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]);
@@ -437,9 +457,12 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
+        if ($uuid !== '' && $try > 0) tic_uuid_ja($uuid);   // dues peticions del mateix tiquet alhora: l'altra ja l'ha gravat
         $pdo->beginTransaction();
         try {
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
+            if ($uuid !== '') ex('INSERT INTO tpw_tic_uuid (uuid, tienda, tpv_z, tpv_doc, total, pagar, cambio, tornat, creat) VALUES (?,?,?,?,?,?,?,?,?)',
+                [$uuid, !empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc, $tot, $deb, $camb, $dev ? round(-$tot, 2) : 0, date('Y-m-d H:i:s')]);
             ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $horTic, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : ($dev ? (int)$dev['g_cod'] : null), 'A', term_nom(), $tur]);
             if ($dev) {              // la devolució: moviment de SORTIDA d'efectiu lligat al tiquet
