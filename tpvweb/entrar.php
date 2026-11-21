@@ -158,7 +158,8 @@ document.addEventListener('click', function (e) {
 .ent-tq .tq-f{display:flex;flex:1}.ent-tq button{font:700 clamp(16px,2.8vh,26px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);margin:0;min-width:0;cursor:pointer;color:#111;border-radius:0;padding:0}
 .ent-tq button.vac{visibility:hidden}.ent-tq button.on,.ent-tq button:active{background:#ffe08a}
 .ent-pin{width:min(420px,96vw);margin-top:10px}
-.entmodes{display:flex;gap:8px;margin:4px 0 10px}.entmode{flex:1;font-size:20px;padding:10px 8px;background:#fff;color:#8a5a1f;border:2px solid #c9b48f}
+.entmodes{display:flex;gap:8px;margin:2px 0 8px}.entmode{flex:1;font-size:17px;padding:5px 8px;min-height:0;line-height:1.2;background:#fff;color:#8a5a1f;border:2px solid #c9b48f}
+.entmode small{display:inline!important;margin-left:6px}.entmode:disabled{opacity:.6;cursor:not-allowed}
 .entmode.on{background:#8a5a1f;color:#fff;border-color:#8a5a1f}
 .entvis{background:#fff6e3;border:1px solid #e0c48a;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-size:15px}
 .entvisult{display:inline-block;margin:6px 0 2px;font-size:18px;font-weight:700}
@@ -179,7 +180,7 @@ document.addEventListener('click', function (e) {
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
 <?php // 2.49: TIENDA (entrar a la caixa, com sempre) o VISOR (aquest aparell fa de pantalla per al client: es tria el terminal i ja està) ?>
 <input type="hidden" name="modo" id="modo" value="<?= ($_POST['modo'] ?? '') === 'visor' && $visorOk ? 'visor' : 'tienda' ?>">
-<div class="entmodes" role="group" aria-label="Qué abrir"><button type="button" class="entmode" data-m="tienda">🏪 Tienda</button><button type="button" class="entmode" data-m="visor"<?= $visorOk ? '' : ' disabled title="Ninguna caja abierta ahora en esta tienda"' ?>>🖥 Visor<?= $visorOk ? '' : '<small style="display:block;font-size:12px;font-weight:400">ninguna caja abierta</small>' ?></button></div>
+<div class="entmodes" role="group" aria-label="Qué abrir"><button type="button" class="entmode" data-m="tienda">🏪 Tienda</button><button type="button" class="entmode" data-m="visor"<?= $visorOk ? '' : ' disabled title="Ninguna caja abierta ahora en esta tienda"' ?>>🖥 Visor<?= $visorOk ? '' : '<small style="font-size:12px;font-weight:400">· ninguna caja abierta</small>' ?></button></div>
 <div id="visAv" class="entvis" hidden><b>Visor de cliente:</b> esta pantalla mostrará al cliente lo que se vende en un terminal.
   <span id="visUlt" hidden><br><a href="#" id="visUltA" target="_top" class="entvisult"></a></span>
   <br><small>Para elegir el terminal, entra una vez con tu código y contraseña (no se queda abierta la caja).</small></div>
