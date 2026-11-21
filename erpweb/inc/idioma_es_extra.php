@@ -289,6 +289,13 @@ return [
     'Es pot posar qualsevol data, també d\'altres anys o uns quants anys junts.' => 'Se puede poner cualquier fecha, también de otros años o de varios años juntos.',
     'Esborrar de la llista l\'empresa' => 'Borrar de la lista la empresa', 'Només es treu la seva fitxa (tots els anys); no s\'esborra cap dada.' => 'Solo se quita su ficha (todos los años); no se borra ningún dato.',
     'Empresa esborrada de la llista.' => 'Empresa borrada de la lista.', 'No es pot esborrar l\'empresa amb què estàs treballant.' => 'No se puede borrar la empresa con la que estás trabajando.', 'Contrasenya per esborrar incorrecta.' => 'Contraseña para borrar incorrecta.',
+    // Botigues Tresoreria / Desquadrament (tresoreria.php)
+    'Informe Tresoreria' => 'Informe Tesorería', 'Informe Desquadrament' => 'Informe Descuadre', 'Botigues Tresoreria' => 'Tiendas Tesorería', 'Botigues Desquadrament' => 'Tiendas Descuadre',
+    'Imprimir Plantilla monedes' => 'Imprimir Plantilla monedas', 'Total per botiga al final' => 'Total por tienda al final', 'Ordenar per desquadrament' => 'Ordenar por descuadre',
+    'INFORME TRESORERIA' => 'INFORME TESORERÍA', 'NUM. Z' => 'NÚM. Z', 'TIQUETS' => 'TICKETS', 'VENDES' => 'VENTAS', 'APERTURA' => 'APERTURA', 'CAIXER/A' => 'CAJERO/A', 'SALDO ANTERIOR' => 'SALDO ANTERIOR',
+    'EFECTIU' => 'EFECTIVO', 'CREDIT' => 'CRÉDITO', 'A Compte' => 'A Cuenta', 'SORTIDA' => 'SALIDA', 'CANVI' => 'CAMBIO', 'REAL' => 'REAL', 'QUADRAMENT NEGATIU' => 'CUADRE NEGATIVO', 'QUADRAMENT POSITIU' => 'CUADRE POSITIVO',
+    'Cai.' => 'Caj.', 'Vendes' => 'Ventas', 'Crèdit' => 'Crédito', 'T.Caixa' => 'T.Caja', 'Targeta' => 'Tarjeta', 'Sortida' => 'Salida', 'T Sortida' => 'T Salida', 'Total S' => 'Total S', 'Canvi' => 'Cambio', 'QUADRA.' => 'CUADRE',
+    'C.POSITIU' => 'C.POSITIVO', 'C.NEGATIU' => 'C.NEGATIVO', 'RESTA' => 'RESTA', 'SUMA TOTAL' => 'SUMA TOTAL',
     // Informe Z (llistz.php)
     'Num. Z' => 'Núm. Z', 'Nº Tiq.' => 'Nº Tic.', 'Terminal Per Data Tiquets' => 'Terminal Por Fecha Tickets', 'Sense cap botiga marcada: totes.' => 'Sin ninguna tienda marcada: todas.', 'TOTAL GENERAL' => 'TOTAL GENERAL', 'Opcions' => 'Opciones',
     'Aquest proveïdor no té comandes pendents.' => 'Este proveedor no tiene pedidos pendientes.', 'Aquest proveïdor no té documents anteriors.' => 'Este proveedor no tiene documentos anteriores.',
