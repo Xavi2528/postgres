@@ -1066,16 +1066,32 @@ async function abreCajeros(obligatorio) {
   const bs = $('cajCerrar').querySelector('button');
   bs.textContent = obligatorio ? '🚪 SORTIR DEL TPV' : '🚪 SORTIR';
   bs.onclick = obligatorio ? async () => { if (await siNo('Sortir del TPV?')) { shut('mCaj'); finSortir(); } } : () => shut('mCaj');
-  const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros;
-  $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + (lista.length ? '<div class="cajicons">' + lista.map(c => `<button type="button" class="${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}"><span class="ic">👤</span>${esc(c.n)}</button>`).join('') + '</div>' : '');   // icones amb el nom, com el tpvwin
+  const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros.filter(c => c.b || c.a);   // sense presència: les de la fitxa de la botiga (+ «Todas»)
+  $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + (lista.length ? '<div class="cajicons">' + lista.map(c => `<button type="button" class="${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}"><span class="ic">👤</span>${esc(c.n)}</button>`).join('') + '</div>' : '')   // icones amb el nom, com el tpvwin
+    + (D.presencia ? '' : selTotes(lista, 'cajList'));
   open('mCaj');
 }
 $('btnCaj').onclick = () => abreCajeros(false);
+// «Todas» (abaix a la dreta): desplegable amb les dependentes d'altres botigues; triar-ne una fa com tocar-la a la llista
+function selTotes(vistes, llista) {
+  const ja = new Set(vistes.map(c => c.c)), altres = D.cajeros.filter(c => !ja.has(c.c));
+  if (!altres.length) return '';
+  return `<div class="depsfoot" style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><select hidden style="font-size:17px;padding:6px;max-width:60%" onchange="triaTotes(this,'${llista}')"><option value="">— De otra tienda —</option>`
+    + altres.map(c => `<option value="${c.c}">${esc(c.n)}</option>`).join('')
+    + `</select><button type="button" style="font-size:17px;padding:8px 18px" onclick="const s=this.previousElementSibling;s.hidden=false;s.focus();try{s.showPicker()}catch(e){}">Todas</button></div>`;
+}
+function triaTotes(sel, llista) {
+  if (!sel.value) return;
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.c = sel.value; b.hidden = true;
+  $(llista).appendChild(b); b.click(); b.remove();   // la llista ja sap què fer en tocar una dependenta (data-c)
+}
 // Presència: fichar entrada / salida (controla el horario; solo atienden las dependientas en activo)
 async function abrePres(msg) {
   const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json();
   $('presMsg').textContent = msg || '';
-  $('presList').innerHTML = D.cajeros.map(c => `<button type="button" class="mrow ${c.a ? 'on' : ''}" data-c="${c.c}" style="font-size:18px;padding:12px">${c.a ? '🟢' : '⚪'} ${esc(c.n)} <small style="float:right">${c.a ? 'en activo desde ' + c.h : 'fuera'}</small></button>`).join('');
+  const bas = D.cajeros.filter(c => c.b || c.a);   // les de la fitxa de la botiga (i les que ja són en actiu); les altres amb «Todas»
+  $('presList').innerHTML = bas.map(c => `<button type="button" class="mrow ${c.a ? 'on' : ''}" data-c="${c.c}" style="font-size:18px;padding:12px">${c.a ? '🟢' : '⚪'} ${esc(c.n)} <small style="float:right">${c.a ? 'en activo desde ' + c.h : 'fuera'}</small></button>`).join('')
+    + selTotes(bas, 'presList');
   open('mPres');
 }
 $('btnPres').onclick = () => abrePres();
@@ -1428,7 +1444,7 @@ async function cobraTicket(cobro, efectivo, imp, extra) {
 // Després de cada tiquet: qui fa el següent? Si només n'hi ha una (en actiu), es queda ella i se segueix.
 async function seguentDependenta() {
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
-  const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros;
+  const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros.filter(c => c.b || c.a);
   if (lista.length === 1) { cajero = lista[0]; sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; return; }
   if (lista.length > 1) { await abreCajeros(false); $('cajTit').textContent = 'Qui fa el següent tiquet?'; }
 }

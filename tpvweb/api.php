@@ -10,7 +10,9 @@ function lista_cajeros(): array {
     $r = q('SELECT g_cod c, g_des n, g_act a, g_fec f, g_hore h, (CASE WHEN g_cla IS NULL OR LENGTH(TRIM(g_cla)) = 0 THEN 0 ELSE 1 END) k FROM t13tra WHERE g_caj = 1 AND g_baja IS NULL ORDER BY '
          . ($of ? '(g_cod IN (' . implode(',', array_map('intval', $of)) . ')) DESC, ' : '') . 'g_des');
     $sense = sin_codigos();
-    foreach ($r as &$x) { $x['c'] = (int)$x['c']; $x['k'] = $sense ? 0 : (int)$x['k']; $x['a'] = !empty($x['a']) ? 1 : 0; $x['h'] = $x['a'] ? substr((string)$x['h'], 0, 5) : ''; $x['f'] = $x['a'] ? (string)$x['f'] : ''; }
+    // b = 1: és de la botiga (fitxa Botigues de l'Oficina, Caixer/a) → surt a la llista; les altres només amb «Todas» (21/11/2026)
+    $deBot = $of ? array_flip(array_map('intval', $of)) : null;
+    foreach ($r as &$x) { $x['b'] = $deBot === null || isset($deBot[(int)$x['c']]) ? 1 : 0; $x['c'] = (int)$x['c']; $x['k'] = $sense ? 0 : (int)$x['k']; $x['a'] = !empty($x['a']) ? 1 : 0; $x['h'] = $x['a'] ? substr((string)$x['h'], 0, 5) : ''; $x['f'] = $x['a'] ? (string)$x['f'] : ''; }
     return $r;
 }
 
