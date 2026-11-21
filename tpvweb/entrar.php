@@ -34,25 +34,27 @@ if ($emp && isset($_GET['nomusu'])) {
     json_out(['n' => $n]);
 }
 
-/** Dependentes de l'Oficina a les botigues directes (21/11/2026): si el codi és un treballador actiu de l'empresa (trabajo) i la clau és la seva
- *  (Clau curta g_cla, o la de l'Oficina g_clw), se li fa o s'actualitza l'usuari de la central amb aquesta clau. Un usuari desactivat no es reactiva. */
-function treb_empresa_sync(?array $emp, array $tiendas, string $codigo, string $clave): bool {
+/** Dependentes de l'Oficina a les botigues directes (21/11/2026). UNA sola contrasenya per a tot arreu: la Clau de Treballadors (Dades, 4 a 9 xifres).
+ *  Torna null si el codi no és cap treballador de l'empresa (entra com sempre), true si la Clau és bona (l'usuari de la central es fa o s'actualitza
+ *  amb aquesta clau) i false si és un treballador però la clau no és la seva. La llave maestra obre sempre (central_entrar). Un usuari desactivat no es reactiva. */
+function treb_empresa_sync(?array $emp, array $tiendas, string $codigo, string $clave): ?bool {
     $bd = (string)($emp['base_datos'] ?? '');
-    if (!$emp || $clave === '' || !ctype_digit($codigo) || !nombre_base_ok($bd)) return false;
-    if (!array_filter($tiendas, fn($t) => !empty($t['en_empresa']))) return false;
+    if (!$emp || !ctype_digit($codigo) || !nombre_base_ok($bd)) return null;
+    if (!array_filter($tiendas, fn($t) => !empty($t['en_empresa']))) return null;
     try {
         $pd = pdo_mysql('');
         $s = $pd->prepare("SELECT * FROM `$bd`.trabajo WHERE g_cod = ? AND (g_baja IS NULL OR g_baja > CURDATE())"); $s->execute([(int)$codigo]); $w = $s->fetch();
-        if (!$w) return false;
-        $cla = trim((string)($w['g_cla'] ?? '')); $clw = (string)($w['g_clw'] ?? '');
-        if (!(($cla !== '' && hash_equals($cla, trim($clave))) || ($clw !== '' && password_verify($clave, $clw)))) return false;
+        if (!$w) return null;
         $cod = (string)(int)$codigo; $nom = mb_substr(trim((string)$w['g_des']) ?: 'Trabajador ' . $cod, 0, 60);
         $u = qc1('SELECT id, clave, activo FROM usuarios WHERE empresa_id = ? AND codigo = ?', [(int)$emp['id'], $cod]);
-        if (!$u) { exc('INSERT INTO usuarios (empresa_id, codigo, nombre, clave, creado) VALUES (?,?,?,?,NOW())', [(int)$emp['id'], $cod, $nom, password_hash($clave, PASSWORD_DEFAULT)]); return true; }
+        if (es_maestra($clave)) { if (!$u) exc('INSERT INTO usuarios (empresa_id, codigo, nombre, clave, creado) VALUES (?,?,?,?,NOW())', [(int)$emp['id'], $cod, $nom, '']); return null; }
+        $cla = trim((string)($w['g_cla'] ?? ''));
+        if ($cla === '' || !preg_match('/^\d{4,9}$/', trim($clave)) || !hash_equals($cla, trim($clave))) return false;
+        if (!$u) { exc('INSERT INTO usuarios (empresa_id, codigo, nombre, clave, creado) VALUES (?,?,?,?,NOW())', [(int)$emp['id'], $cod, $nom, password_hash(trim($clave), PASSWORD_DEFAULT)]); return true; }
         if (empty($u['activo'])) return false;
-        exc('UPDATE usuarios SET clave = ?, nombre = ? WHERE id = ?', [password_hash($clave, PASSWORD_DEFAULT), $nom, (int)$u['id']]);
+        if (!password_verify(trim($clave), (string)$u['clave'])) exc('UPDATE usuarios SET clave = ?, nombre = ? WHERE id = ?', [password_hash(trim($clave), PASSWORD_DEFAULT), $nom, (int)$u['id']]);
         return true;
-    } catch (Throwable $e) { error_log('tpvweb treb_empresa_sync: ' . $e->getMessage()); return false; }
+    } catch (Throwable $e) { error_log('tpvweb treb_empresa_sync: ' . $e->getMessage()); return null; }
 }
 $okDesb = '';
 if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {     // entrada bloqueada: se quita con la llave maestra
@@ -64,8 +66,9 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
     $codigo = trim((string)($_POST['codigo'] ?? '')); $tid = (int)($_POST['tienda'] ?? 0); $clave = (string)($_POST['clave'] ?? '');
     if (freno_bloqueado('login')) { usleep(600000); http_response_code(429); $err = 'Demasiados intentos. Espera 15 minutos.'; }
     else {
-        $acc = central_entrar((int)$emp['id'], $codigo, $tid, $clave);
-        if (!$acc && treb_empresa_sync($emp, $tiendas, $codigo, $clave)) $acc = central_entrar((int)$emp['id'], $codigo, $tid, $clave);
+        // un treballador de l'Oficina només entra amb la seva Clau (o la llave maestra); la contrasenya antiga de la caixa ja no val
+        $tr = treb_empresa_sync($emp, $tiendas, $codigo, $clave);
+        $acc = $tr === false ? null : central_entrar((int)$emp['id'], $codigo, $tid, $clave);
         if ($acc) {
             freno_ok('login');
             $u = $acc['usuario']; $t = $acc['tienda'];

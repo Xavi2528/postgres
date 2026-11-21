@@ -89,14 +89,16 @@ if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
     $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore, g_cla FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]); if ($t && !in_array((int)$t['g_cod'], array_column(lista_cajeros(), 'c'), true)) $t = null;   // caixer/a o de la fitxa de la botiga
     if (!$t) json_out(['error' => 'Dependienta no válida.'], 400);
-    // La contrasenya de la dependenta (g_cla, 4 a 8 xifres) es demana SEMPRE a l'entrada i a la sortida (21/11/2026, també en PROVES).
+    // La contrasenya de la dependenta (la Clau de la seva fitxa, 4 a 9 xifres) es demana SEMPRE a l'entrada i a la sortida (21/11/2026, també en PROVES).
+    // Botiga directa: la Clau és la de Treballadors de l'Oficina (trabajo), l'única contrasenya per a tot arreu. La llave maestra obre sempre.
     $code = trim((string)($t['g_cla'] ?? '')); $clau = trim((string)($in['clave'] ?? ''));
+    if (directa_oficina() && ($B = base_empresa()) !== '') { try { $w = q1("SELECT g_cla FROM `$B`.trabajo WHERE g_cod = ?", [(int)$t['g_cod']]); if ($w) $code = trim((string)$w['g_cla']); } catch (Throwable $e) {} }
     if (freno_bloqueado('cod')) {                              // bloqueado: la llave maestra lo desbloquea
         if (!desbloquear_maestra($clau)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
     }
     if (!es_maestra($clau)) {
-        if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (ficha del trabajador, de 4 a 8 cifras).'], 403);
-        if (!preg_match('/^\d{4,8}$/', $clau)) json_out(['error' => 'La contraseña es de 4 a 8 cifras.'], 400);
+        if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau, de 4 a 9 cifras).'], 403);
+        if (!preg_match('/^\d{4,9}$/', $clau)) json_out(['error' => 'La contraseña es de 4 a 9 cifras.'], 400);
         if (!hash_equals($code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
     }
     $pdo = db();

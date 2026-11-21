@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.08 · 21/11/2026';
+const ERP_VERSION = '1.09 · 21/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -69,10 +69,9 @@ function treballador_ok(string $usuari, string $clau): ?array {
         $t = ctype_digit($usuari) ? q1('SELECT * FROM trabajo WHERE g_cod = ?', [(int)$usuari]) : q1('SELECT * FROM trabajo WHERE UPPER(TRIM(g_des)) = UPPER(?) ORDER BY g_cod LIMIT 1', [$usuari]);
     } catch (Throwable $e) { error_log('erpweb login: ' . $e->getMessage()); return null; }
     if (!$t) return null;
-    // Valen les dues (21/11/2026, demanat per l'usuari): la Clau curta de la caixa (TPV, Oficina i obrador) i la contrasenya de l'Oficina (xifrada)
-    $okCla = trim((string)$t['g_cla']) !== '' && hash_equals(trim((string)$t['g_cla']), $clau);
-    $okClw = trim((string)($t['g_clw'] ?? '')) !== '' && password_verify($clau, (string)$t['g_clw']);
-    if (!$okCla && !$okClw) return null;
+    // UNA sola contrasenya per a tot arreu (21/11/2026, demanat per l'usuari): la Clau de la fitxa del treballador (Dades), de 4 a 9 xifres
+    $okCla = trim((string)$t['g_cla']) !== '' && hash_equals(trim((string)$t['g_cla']), trim($clau));
+    if (!$okCla) return null;
     if (empty($t['g_ofi']) && empty($t['g_ob'])) return null;                        // sense accés ni a l'Oficina ni a l'obrador
     if (!treb_actiu($t)) return null;                                                // de baixa
     return $t;
@@ -104,7 +103,7 @@ function term_es_obrador(?array $term): bool { return $term && ((int)($term['em_
 /** La clau general (la del TPV) ja no val quan hi ha treballadors que poden entrar a l'Oficina amb la seva clau. */
 function clau_general_activa(): bool {
     treb_taula();
-    try { return !q1("SELECT 1 x FROM trabajo WHERE COALESCE(g_ofi, 0) = 1 AND (g_baja IS NULL OR g_baja > CURDATE()) AND (TRIM(COALESCE(g_cla, '')) <> '' OR TRIM(COALESCE(g_clw, '')) <> '') LIMIT 1"); }
+    try { return !q1("SELECT 1 x FROM trabajo WHERE COALESCE(g_ofi, 0) = 1 AND (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> '' LIMIT 1"); }
     catch (Throwable $e) { return true; }
 }
 /** Pàgines que el treballador no pot obrir segons el seu semàfor (g_ac): les que només surten en opcions en vermell. */
