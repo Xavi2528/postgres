@@ -1037,10 +1037,11 @@ function tancaJo() {
 $('sorBody').onclick = async e => {
   if (e.target.id === 'sorSigue') { await tancaJo(); finSortir(); return; }
   if (e.target.id === 'sorTotes') {
-    const j = await apiPost('tancar_totes', {cajero: D.jo || (cajero ? cajero.c : 0)});
+    const jo = D.jo || (cajero ? cajero.c : 0);
+    const j = await apiPost('tancar_totes', {cajero: jo, excepte: jo});   // les altres; qui plega fitxa amb la seva contrasenya
     if (j.error) { toast(j.error); return; }
     if (j.tancades && j.tancades.length) toast('⚠️ No se han despedido: ' + j.tancades.join(', ') + ' (anotado para control)', 5000);
-    shut('mSor'); setTimeout(finSortir, j.tancades && j.tancades.length ? 2500 : 0); return;
+    shut('mSor'); await tancaJo(); finSortir(); return;
   }
   const b = e.target.closest('[data-v]'); if (!b) return;
   const j = await apiPost('ficha_cerrar', {cajero: +b.dataset.v});
