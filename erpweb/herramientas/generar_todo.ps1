@@ -149,4 +149,7 @@ foreach ($dt in (Get-ChildItem $central -Directory -ErrorAction SilentlyContinue
   }
 }
 Juntar $estT "$Salida\11_tiendas_estructura.sql"; Juntar $datT "$Salida\12_tiendas_datos.sql"
+
+# Claves de los trabajadores: la web pide 4 a 9 cifras; las de 1-3 cifras se rellenan delante (5 -> 1005, 55 -> 1055, 123 -> 1123)
+[IO.File]::AppendAllText("$Salida\06_comunes_datos.sql", "`n-- Claus de menys de 4 xifres: es completen davant amb 1, 10 o 100`nUPDATE ``trabajo`` SET ``g_cla`` = CONCAT(SUBSTRING('1000', 1, 4 - CHAR_LENGTH(TRIM(``g_cla``))), TRIM(``g_cla``)) WHERE TRIM(``g_cla``) REGEXP '^[0-9]{1,3}`$';`n", $utf8)
 $res
