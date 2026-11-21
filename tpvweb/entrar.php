@@ -8,8 +8,11 @@ if (!es_multi()) { header('Location: login.php'); exit; }
 require_once __DIR__ . '/inc/central.php';
 
 $slug = strtolower(trim((string)($_GET['e'] ?? $_POST['e'] ?? '')));
+// 2.58: «Cambiar tienda» i «Otra empresa» només per a un ADMINISTRADOR (responsable de l'empresa) o amb la llave maestra (demanat per l'usuari):
+// es demana el codi i la contrasenya i, si val, durant 5 minuts aquest aparell pot canviar de botiga o d'empresa
+$adminOk = !empty($_SESSION['admin_canvi']) && time() - (int)$_SESSION['admin_canvi'] < 300;
 // L'empresa només es demana la primera vegada (21/11/2026): després, aquest aparell va directe a la darrera (enllaç «Otra empresa» = ?otra=1)
-if ($slug === '' && !isset($_GET['otra'])) { $u0 = (string)($_COOKIE['tpv_ult'] ?? ''); if (preg_match('/^[a-z0-9_-]{2,64}$/', $u0)) $slug = $u0; }
+if ($slug === '' && !($adminOk && isset($_GET['otra']))) { $u0 = (string)($_COOKIE['tpv_ult'] ?? ''); if (preg_match('/^[a-z0-9_-]{2,64}$/', $u0)) $slug = $u0; }
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';   // carpeta del programa (p. ej. /tpvweb/)
 $err = ''; $emp = null; $tiendas = [];
 $fija = null;   // tienda fijada por la dirección
@@ -61,6 +64,27 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
     csrf_check();
     if (desbloquear_maestra((string)($_POST['maestra'] ?? ''))) { central_log('desbloquear_maestra', '', (int)$emp['id']); $okDesb = 'Entrada desbloqueada. Ya puedes entrar.'; }
     else $err = freno_bloqueado('maestra') ? 'Demasiados intentos con la llave maestra. Espera 15 minutos.' : 'Llave maestra incorrecta.';
+} elseif ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adm'])) {   // 2.58: administrador per canviar de botiga / empresa
+    csrf_check();
+    $ac = trim((string)($_POST['adm_codigo'] ?? '')); $ak = trim((string)($_POST['adm_clave'] ?? ''));
+    $anar = ($_POST['adm'] ?? '') === 'otra' ? 'entrar.php?otra=1' : 'entrar.php?e=' . rawurlencode($slug) . '&botiga=1';
+    $ok = false;
+    if (freno_bloqueado('login')) { usleep(600000); $err = 'Demasiados intentos. Espera 15 minutos.'; }
+    elseif (es_maestra($ak)) $ok = true;
+    else {
+        $u = $ac !== '' ? qc1('SELECT id, clave, responsable FROM usuarios WHERE empresa_id = ? AND codigo = ? AND activo = 1', [(int)$emp['id'], $ac]) : null;
+        // la contrasenya: la de l'usuari, o la Clau de Treballadors de l'Oficina (botigues directes, com en entrar)
+        $claveOk = $u && ((string)$u['clave'] !== '' && password_verify($ak, (string)$u['clave']));
+        if ($u && !$claveOk && treb_empresa_sync($emp, $tiendas, $ac, $ak) === true) $claveOk = true;
+        if ($claveOk && !empty($u['responsable'])) $ok = true;
+        elseif ($claveOk) $err = 'Solo un administrador de la empresa puede cambiar de tienda o de empresa.';
+        else { freno_fallo('login'); usleep(600000); $err = 'Código o contraseña incorrectos.'; }
+    }
+    if ($ok) {
+        freno_ok('login'); $_SESSION['admin_canvi'] = time();
+        central_log('admin_canvi', mb_substr($ac, 0, 20) . ' ' . ($_POST['adm'] ?? ''), (int)$emp['id']);
+        header('Location: ' . $anar); exit;
+    }
 } elseif ($emp && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $codigo = trim((string)($_POST['codigo'] ?? '')); $tid = (int)($_POST['tienda'] ?? 0); $clave = (string)($_POST['clave'] ?? '');
@@ -109,7 +133,7 @@ if ($emp && count($tiendas) > 1 && nombre_base_ok((string)($emp['base_datos'] ??
         $totes = $r && (int)$r['em_tie'] === 0;
     } catch (Throwable $e) { $totes = false; }
     // si no, la botiga que aquest aparell va triar l'última vegada (també directa); «Canviar botiga» = ?botiga=1. Els de totes les botigues la trien sempre.
-    if (!$tFixa && empty($totes) && !isset($_GET['botiga']) && $tSel) foreach ($tiendas as $t) if ((int)$t['id'] === $tSel) $tFixa = $t;
+    if (!$tFixa && empty($totes) && !($adminOk && isset($_GET['botiga'])) && $tSel) foreach ($tiendas as $t) if ((int)$t['id'] === $tSel) $tFixa = $t;
 }
 // Dependentes de la botiga com a botons (21/11/2026, com quan es tria qui despatxa): les de la fitxa Botigues de l'Oficina (pestanya Caixer/a, t13ten)
 // que poden entrar (usuari actiu de l'empresa amb el mateix codi). «Totes»: desplegable amb les de les altres botigues. Només en aparells autoritzats.
@@ -236,7 +260,24 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px);pad
 })();
 </script>
 <?php endif; ?>
-<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if (!empty($tFixa) && count($tiendas) > 1): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;botiga=1">Cambiar tienda</a> · <?php endif; ?><a href="entrar.php?otra=1">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · Versión <?= h(VERSION) ?></p></form>
+<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if (!empty($tFixa) && count($tiendas) > 1): ?><a href="#" data-adm="botiga">Cambiar tienda</a> · <?php endif; ?><a href="#" data-adm="otra">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · Versión <?= h(VERSION) ?></p></form>
+<?php // 2.58: «Cambiar tienda» / «Otra empresa» → codi i contrasenya d'un ADMINISTRADOR (responsable de l'empresa) o la llave maestra ?>
+<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card admbox" id="admBox"<?= isset($_POST['adm']) ? '' : ' hidden' ?> style="width:min(820px,96vw);border:2px solid #b3261e">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="adm" id="admT" value="<?= h((string)($_POST['adm'] ?? 'otra')) ?>">
+<p style="margin:0 0 4px"><b>🔒 Solo un administrador</b> · <span id="admTit"><?= ($_POST['adm'] ?? '') === 'botiga' ? 'Cambiar tienda' : 'Otra empresa' ?></span></p>
+<div class="lrow"><label>Código de administrador<input name="adm_codigo" inputmode="numeric" autocomplete="off"></label>
+<label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="adm_clave"></label>
+<button>Aceptar</button> <button type="button" class="sec" id="admNo">Cancelar</button></div></form>
+<script>
+(function () {
+  var b = document.getElementById('admBox'); if (!b) return;
+  document.querySelectorAll('[data-adm]').forEach(function (a) { a.addEventListener('click', function (e) {
+    e.preventDefault(); document.getElementById('admT').value = a.dataset.adm; document.getElementById('admTit').textContent = a.textContent;
+    b.hidden = false; b.scrollIntoView({block: 'nearest'}); var c = b.querySelector('[name=adm_codigo]'); c.value = ''; b.querySelector('[name=adm_clave]').value = ''; c.focus();
+  }); });
+  document.getElementById('admNo').addEventListener('click', function () { b.hidden = true; });
+})();
+</script>
 <script>
 // 2.49: Tienda / Visor. En mode Visor el botó d'entrar porta a triar el terminal; si aquest aparell ja feia de visor, enllaç directe al darrer.
 (function () {
@@ -267,7 +308,7 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px);pad
 // Teclado numérico del trabajador: escribe en la última casilla tocada (código, contraseña o llave maestra).
 // Aceptar pasa a la casilla siguiente; en la última, entra.
 (function () {
-  const sel = 'input[name=codigo],input[name=clave],input[name=maestra]';
+  const sel = 'input[name=codigo],input[name=clave],input[name=maestra],input[name=adm_codigo],input[name=adm_clave]';
   let campo = document.querySelector('[autofocus]') || document.querySelector(sel);
   document.addEventListener('focusin', e => { if (e.target.matches(sel)) campo = e.target; });
   document.getElementById('entPin').addEventListener('pointerdown', e => {
