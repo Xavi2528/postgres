@@ -16,7 +16,10 @@ if (isset($_GET['j'])) {
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
     if (!is_file($f . '.json')) { echo '{}'; exit; }
     @touch($f . '.vist');          // la caixa sap que hi ha algú mirant i envia cada canvi
-    readfile($f . '.json'); exit;
+    // _edat = segons des de l'últim avís de la caixa (avisa cada minut mentre està oberta): així el visor sap si s'ha apagat (2.55)
+    $s = json_decode((string)@file_get_contents($f . '.json'), true); if (!is_array($s)) $s = [];
+    clearstatcache(); $s['_edat'] = max(0, time() - (int)@filemtime($f . '.json'));
+    echo json_encode($s, JSON_UNESCAPED_UNICODE); exit;
 }
 header('Cache-Control: no-store');
 $n = mb_substr(trim((string)($_GET['n'] ?? '')), 0, 60);   // nom (botiga · terminal) quan s'obre des de l'entrada: només per ensenyar-lo petit
@@ -35,6 +38,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .car{position:absolute;inset:0;overflow:hidden}
 .car>img,.car>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .8s}
 .car>.on{opacity:1}
+#apagat{position:fixed;inset:0;z-index:20;background:#1b1410;color:#fff8ee;display:none;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:4vw}
+#apagat.on{display:flex}#apagat .ic{font-size:16vmin;line-height:1;color:#f0b24a}#apagat h1{font-size:7vmin;margin:0}#apagat p{font-size:5vmin;margin:0;color:#c9b8a0}
+#apagat a{font-size:3.2vmin;color:#f0b24a;margin-top:3vh}
 #espera{position:fixed;inset:0;z-index:5;background:#000;display:none}
 #espera.on{display:block}
 #espera>img,#espera>video{object-fit:cover}   /* 2.53: la d'ESPERA omple tota la pantalla (retalla les vores si la proporció no és la mateixa) */
@@ -61,6 +67,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 #peu{position:fixed;left:8px;bottom:4px;font-size:11px;color:#0000002e;text-decoration:none}
 </style></head><body>
 <div id="pant"><div id="app"></div><div id="pub"></div></div><div id="espera"></div>
+<div id="apagat"><div class="ic">🔌</div><h1>El terminal ya se ha apagado</h1><p>Cierra la ventana</p><a href="tpv.html" target="_top">Volver a la entrada</a></div>
 <a id="peu" href="tpv.html" target="_top" title="Volver a la entrada"><?= htmlspecialchars($n !== '' ? $n : 'Visor', ENT_QUOTES) ?> · salir</a>
 <script>
 // 2.50: sempre dins del marc tpv.html (com totes les pantalles del TPV): és el que manté la PANTALLA COMPLETA
@@ -74,10 +81,11 @@ const el = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 let ult = '', st = {};
 function pinta(s) {
   st = s || {};
-  // si la caixa fa estona que no diu res (tancada, sense connexió), no es queda un tiquet vell a la pantalla
-  const vell = st.t && Date.now() - st.t > 5 * 60000 && st.m !== 'idle';
-  const m = !st.m || vell ? 'idle' : st.m;
-  pintaPub(m);
+  // 2.55: la caixa ha sortit (Sortir) o fa més de 3 minuts que no avisa (la caixa avisa cada minut): «El terminal ya se ha apagado»
+  const apagat = !!st.tancat || (typeof st._edat === 'number' && st._edat > 180);
+  document.getElementById('apagat').classList.toggle('on', apagat);
+  const m = !st.m || apagat ? 'idle' : st.m;
+  pintaPub(apagat ? 'apagat' : m);
   const clau =JSON.stringify([m, st.ls, st.sel, st.tot, st.camb, st.ent, st.nom, st.m1, st.m2, st.l && st.l.d]);
   if (clau === ult && m !== 'idle') return; ult = clau;
   $app.textContent = '';
@@ -162,7 +170,10 @@ try { const bc = new BroadcastChannel('tpv-visor-' + K); bc.onmessage = e => { r
 let rebutBc = 0;
 // Tauleta: cada segon al servidor (si el mateix PC ja li parla, no cal tan sovint)
 async function pregunta() {
-  try { const r = await fetch('visor.php?k=' + K + '&j=1', {cache: 'no-store'}); if (r.ok) { const s = await r.json(); if (!rebutBc || (s.t || 0) > (st.t || 0)) pinta(s); } } catch (e) {}
+  try {
+    const r = await fetch('visor.php?k=' + K + '&j=1', {cache: 'no-store'});
+    if (r.ok) { const s = await r.json(); if (Date.now() - rebutBc > 90000 || (s.t || 0) > (st.t || 0) || s.tancat) pinta(s); }   // també si no hi ha canvis: _edat diu si la caixa segueix viva
+  } catch (e) {}
   setTimeout(pregunta, Date.now() - rebutBc < 60000 ? 5000 : 1000);
 }
 pregunta();
