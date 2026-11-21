@@ -50,6 +50,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if (!preg_match('/^\d{4,9}$/', $cla)) throw new RuntimeException('La clau ha de ser de números, de 4 a 9 xifres.');   // l'única contrasenya: TPV, Oficina, obrador i presència
                 ex('UPDATE trabajo SET g_cla = ? WHERE g_cod = ?', [mb_substr($cla, 0, 10), $cod]);
             }
+            // Mapa del que pot fer a la botiga (permisos del TPV, g_acc: 38 lletres S/N)
+            $gacc = strtoupper((string)($_POST['g_acc'] ?? ''));
+            if (preg_match('/^[SN]{38}$/', $gacc)) ex('UPDATE trabajo SET g_acc = ? WHERE g_cod = ?', [$gacc, $cod]);
             // (21/11/2026) Ja no hi ha contrasenya de l'Oficina a part: si n'hi havia, es treu
             treb_taula(); ex('UPDATE trabajo SET g_clw = NULL WHERE g_cod = ? AND g_clw IS NOT NULL', [$cod]);
             // permisos: una xifra 0/1 per node
@@ -122,6 +125,36 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </div></div></section>
 
 <section id="tt" class="pest" role="tabpanel" hidden>
+  <?php // Mapa del que pot fer a la botiga (21/11/2026): les icones de les pantalles Funcions i Gestió del TPV, verd = pot, vermell = no.
+  // Clicar una icona canvia el permís (g_acc, una lletra S/N per permís, 38, com el tpvwin). Les icones amb el mateix permís canvien juntes.
+  $acc = str_pad(substr((string)($f['g_acc'] ?? ''), 0, 38), 38, 'N');
+  $mapa = [
+    'Funcions' => [['GESTIO', '🛠️', 37], ['COPIA SEGURETAT', '💾', 4], ['REBRE DADES', '⬇️', 5], ['ENVIAR DADES CENTRAL', '⬆️', 32], ['PREVISIO FORN', '🧺', 33], ['VALORACIO FULLA', '📄', 34],
+        ['ALBARA MAGATZEM', '🚚', 35], ['REGULARITZAR MAGATZEM', '📋', 35], ['RESUM FACTURES SIMPLIFICADES', '👥', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 12], ['CANVI Torn/Calaix', '🗄️', 17], ['TANCAR CAIXA', '💰', 6],
+        ['TIQUETS ANTERIORS', '🎫', 22], ['DEVOLUCIONS', '🛒', 35], ['TANCAR Torn/Calaix', '🧰', 17], ['REPARAR', '🔧', 3], ['MODIFICAR ARTICLES', '🧮', 31], ['RESUM VENDES', '📊', 18], ['PRESENCIA', '🕒', 24]],
+    'Gestió' => [['CONFIGURACIO PROGRAMA', '⚙️', 1], ['CONFIGURACIO TICKET', '🎫', 2], ['GRUPS / TARIFES', '📒', 7], ['ARTICLES', '🧮', 8], ["LLISTAT D'ARTICLES", '📋', 9], ['CONFIGURACIO PANTALLA', '👆', 10],
+        ['TREBALLADORS', '👥', 11], ['TAULA', '🧑‍🍳', 25], ['TEXTES', '💬', 15], ['TIPUS MOVIMENTS', '👛', 14], ['UTILITATS', '🛠️', 27], ["CANVI D'ANY", '📂', 16], ['RESTAURAR COPIA', '🗄️', 13], ['INFORMES VENDES', '🗒️', 18],
+        ['CAIXA PARCIAL', '💰', 17], ['TERMINALS', '🖥️', 1]],
+    'Informes i altres' => [['INFORME Z', '🧾', 19], ['INFORME ARTICLES', '📦', 20], ['INFORME MOVIMENTS', '↔️', 21], ['INFORME CAIXERS', '👤', 23], ['INFORME HORARI', '⏰', 24], ['INFORME CAIXA', '💶', 26],
+        ['INFORME STOCK', '📊', 28], ['INFORME TRESORERIA', '🏦', 36], ['ANUL·LAR ENCÀRRECS / ESBORRAR LÍNIES CRÈDIT', '🗑️', 30], ['ADREÇA INTERNET', '🌐', 29], ['MANUAL', '📖', 38]],
+  ]; ?>
+  <fieldset class="caixeta mapatpv"><legend><b><?= h(t('Què pot fer a la botiga')) ?></b> <span class="mut"><?= h(t('(verd = pot, vermell = no; clica per canviar; es desa amb Desar)')) ?></span></legend>
+   <input type="hidden" name="g_acc" id="g_acc" value="<?= h($acc) ?>">
+   <div class="mapbot"><button type="button" data-pre="NNSSSSNNNNNSNNNNNNNNNNNNNNNNNNNSSSSNNN"><?= h(t('Caixer/a')) ?></button><button type="button" data-pre="<?= str_repeat('S', 38) ?>"><?= h(t('Tot verd (supervisor)')) ?></button><button type="button" data-pre="<?= str_repeat('N', 38) ?>"><?= h(t('Tot vermell')) ?></button></div>
+   <?php foreach ($mapa as $pant => $ics): ?>
+   <div class="mapt"><?= h(t($pant)) ?></div><div class="mapgrid">
+    <?php foreach ($ics as [$tx, $ic, $p]) echo '<button type="button" class="mapic ' . ($acc[$p - 1] === 'S' ? 'si' : 'no') . '" data-p="' . $p . '" title="' . h(t('Permís') . ' ' . $p) . '"><span class="ic">' . $ic . '</span>' . h($tx) . '</button>'; ?>
+   </div>
+   <?php endforeach; ?>
+  </fieldset>
+  <script>
+  (function () { var i = document.getElementById('g_acc'); if (!i) return;
+    function pinta() { document.querySelectorAll('.mapic').forEach(function (b) { var s = i.value.charAt(+b.dataset.p - 1) === 'S'; b.classList.toggle('si', s); b.classList.toggle('no', !s); }); }
+    function canvi() { i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); pinta(); }
+    document.querySelectorAll('.mapic').forEach(function (b) { b.addEventListener('click', function () { var k = +b.dataset.p - 1, v = i.value.split(''); v[k] = v[k] === 'S' ? 'N' : 'S'; i.value = v.join(''); canvi(); }); });
+    document.querySelectorAll('.mapbot [data-pre]').forEach(function (b) { b.addEventListener('click', function () { i.value = b.dataset.pre; canvi(); }); });
+  })();
+  </script>
   <?= f_chk('g_caj', 'Caixer/a', $f) ?>
   <?= f_radios('g_tra', 'Tipus', $f, ['1' => 'Caixer/a', '2' => 'Supervisor', '3' => 'Altres', '4' => 'Extern']) ?>
   <?= f_num('g_preu', 'Preu hora extra', $f, 7) ?>

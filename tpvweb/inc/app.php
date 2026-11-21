@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.36 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.37 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -171,6 +171,10 @@ function caixers_oficina(): ?array {
                    [$tda, $c, mb_substr((string)$w['g_des'], 0, 25), $w['g_cla'], $w['g_acc'], $w['g_bmp'], $w['g_dom'], $w['g_pob'], $w['g_te1'], $w['g_te2'], $w['g_dni'], $w['g_cat'], (int)($w['g_tra'] ?? 1) ?: 1, date('Y-m-d')]);
             } catch (Throwable $e) { error_log("tpvweb caixers_oficina $c: " . $e->getMessage()); }
         }
+        // La fitxa de Treballadors de l'Oficina mana (21/11/2026): nom, Clau, permisos (mapa g_acc) i baixa passen a la botiga
+        try { ex("UPDATE `$B`.t13tra t JOIN `$B`.trabajo w ON w.g_cod = t.g_cod SET t.g_des = LEFT(w.g_des, 25), t.g_cla = w.g_cla, t.g_acc = w.g_acc, t.g_baja = w.g_baja
+                  WHERE t.tienda = ? AND (NOT (t.g_des <=> LEFT(w.g_des, 25)) OR NOT (t.g_cla <=> w.g_cla) OR NOT (t.g_acc <=> w.g_acc) OR NOT (t.g_baja <=> w.g_baja))", [$tda]); }
+        catch (Throwable $e) { error_log('tpvweb caixers_oficina sync: ' . $e->getMessage()); }
         $r = $codis;
     } catch (Throwable $e) { error_log('tpvweb caixers_oficina: ' . $e->getMessage()); $r = null; }
     return $r;

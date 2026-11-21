@@ -337,6 +337,14 @@ form.cpfil2 .diaset{width:7em;font-size:13px}
 /* Albarà i factura: botó Envàs SÍ (verd) / NO (vermell) a la barra, al costat d'Inserir/Esborrar línia */
 .feines #bcxenv .ftxt{font-size:12px;font-weight:400;color:#fff;border-radius:4px;padding:2px 7px;background:#888}
 .feines #bcxenv.envsi .ftxt{background:#2e7d32}.feines #bcxenv.envno .ftxt{background:#c62828}
+/* Treballadors › TPV: mapa del que pot fer a la botiga (21/11/2026) */
+fieldset.mapatpv{display:block;margin:0 0 10px}
+.mapatpv .mapbot{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.mapatpv .mapbot button{padding:3px 10px}
+.mapatpv .mapt{font-weight:700;margin:8px 0 4px;color:#1515e0}
+.mapatpv .mapgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:760px}
+.mapatpv .mapic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px;padding:3px;font-size:11px;font-weight:700;line-height:1.1;text-align:center;border-radius:6px;cursor:pointer;color:#fff;border:1px solid transparent}
+.mapatpv .mapic .ic{font-size:20px;line-height:1}
+.mapatpv .mapic.si{background:#2e7d32;border-color:#1b5e20}.mapatpv .mapic.no{background:#c62828;border-color:#8e1b1b}
 /* Botigues: pestanyes com a icones a sota que obren un quadre al centre (21/11/2026) */
 .boticons{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}
 .boticons .botic{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:104px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:linear-gradient(#fff,#eef2f6);cursor:pointer;font-size:13px}

@@ -60,6 +60,7 @@ if ($a === 'funciones' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
     // Funciones está abierto a cualquier dependienta (sin código); lo que ve depende de sus permisos (T13TRA.G_ACC).
+    caixers_oficina();   // botiga directa: els permisos acabats de canviar a l'Oficina (mapa de Treballadors › TPV)
     $t = q1('SELECT g_cod FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
     if (!$t) json_out(['error' => 'Elige primero la dependienta.'], 400);
     $_SESSION['func'] = time();
