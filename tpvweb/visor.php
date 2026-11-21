@@ -37,6 +37,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .car>.on{opacity:1}
 #espera{position:fixed;inset:0;z-index:5;background:#000;display:none}
 #espera.on{display:block}
+#espera>img,#espera>video{object-fit:cover}   /* 2.53: la d'ESPERA omple tota la pantalla (retalla les vores si la proporció no és la mateixa) */
 #pub .buit{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;color:var(--ac);font-size:clamp(22px,6vmin,60px);font-weight:700;text-align:center;padding:2vw}
 #pub .buit img{position:static;opacity:1;width:28%;height:auto}
 @media (orientation:portrait){#pant{grid-template-columns:1fr;grid-template-rows:1.3fr 1fr}#pub{border-left:0;border-top:3px solid #222}}
