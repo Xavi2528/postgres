@@ -158,12 +158,6 @@ document.addEventListener('click', function (e) {
 .ent-tq .tq-f{display:flex;flex:1}.ent-tq button{font:700 clamp(16px,2.8vh,26px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);margin:0;min-width:0;cursor:pointer;color:#111;border-radius:0;padding:0}
 .ent-tq button.vac{visibility:hidden}.ent-tq button.on,.ent-tq button:active{background:#ffe08a}
 .ent-pin{width:min(420px,96vw);margin-top:10px}
-/* 2.49: amb la fila Tienda / Visor no hi cabia tot: sense el marge de dalt (3vh + 3em) i el teclat numèric una mica més baix */
-body.login:has(.entmodes){padding-top:6px}body.login:has(.entmodes) .card{margin-bottom:6px}
-body.login .entdreta #entPin button{min-height:0;height:clamp(46px,8.5vh,78px)}
-.entmodes{display:flex;gap:8px;margin:2px 0 8px}.entmode{flex:1;font-size:17px;padding:5px 8px;min-height:0;line-height:1.2;background:#fff;color:#8a5a1f;border:2px solid #c9b48f}
-.entmode small{display:inline!important;margin-left:6px}.entmode:disabled{opacity:.6;cursor:not-allowed}
-.entmode.on{background:#8a5a1f;color:#fff;border-color:#8a5a1f}
 .entvis{background:#fff6e3;border:1px solid #e0c48a;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-size:15px}
 .entvisult{display:inline-block;margin:6px 0 2px;font-size:18px;font-weight:700}
 </style>
@@ -183,8 +177,7 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(46px,8.5vh,78px)}
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
 <?php // 2.49: TIENDA (entrar a la caixa, com sempre) o VISOR (aquest aparell fa de pantalla per al client: es tria el terminal i ja està) ?>
 <input type="hidden" name="modo" id="modo" value="<?= ($_POST['modo'] ?? '') === 'visor' && $visorOk ? 'visor' : 'tienda' ?>">
-<div class="entmodes" role="group" aria-label="Qué abrir"><button type="button" class="entmode" data-m="tienda">🏪 Tienda</button><button type="button" class="entmode" data-m="visor"<?= $visorOk ? '' : ' disabled title="Ninguna caja abierta ahora en esta tienda"' ?>>🖥 Visor<?= $visorOk ? '' : '<small style="font-size:12px;font-weight:400">· ninguna caja abierta</small>' ?></button></div>
-<div id="visAv" class="entvis" hidden><b>Visor de cliente:</b> esta pantalla mostrará al cliente lo que se vende en un terminal.
+<div id="visAv" class="entvis" hidden><b>🖥 Visor de cliente:</b> esta pantalla mostrará al cliente lo que se vende en un terminal. <a href="#" id="visNo">Volver a la tienda</a>
   <span id="visUlt" hidden><br><a href="#" id="visUltA" target="_top" class="entvisult"></a></span>
   <br><small>Para elegir el terminal, entra una vez con tu código y contraseña (no se queda abierta la caja).</small></div>
 <?php $grid = $deps || $altresDeps; if ($grid): // 21/11/2026: dependentes a l'esquerra; a la dreta usuari (3 xifres) i a sota contrasenya (9); abaix a la dreta «Todas» ?>
@@ -240,17 +233,18 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(46px,8.5vh,78px)}
 })();
 </script>
 <?php endif; ?>
-<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if (!empty($tFixa) && count($tiendas) > 1): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;botiga=1">Cambiar tienda</a> · <?php endif; ?><a href="entrar.php?otra=1">Otra empresa</a> · Versión <?= h(VERSION) ?></p></form>
+<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if (!empty($tFixa) && count($tiendas) > 1): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;botiga=1">Cambiar tienda</a> · <?php endif; ?><a href="entrar.php?otra=1">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · Versión <?= h(VERSION) ?></p></form>
 <script>
 // 2.49: Tienda / Visor. En mode Visor el botó d'entrar porta a triar el terminal; si aquest aparell ja feia de visor, enllaç directe al darrer.
 (function () {
   var m = document.getElementById('modo'); if (!m) return;
   var av = document.getElementById('visAv'), bt = document.querySelector('form.card button:not([type])');
   function pon(v) {
-    m.value = v; document.querySelectorAll('.entmode').forEach(function (b) { b.classList.toggle('on', b.dataset.m === v); });
-    av.hidden = v !== 'visor'; if (bt) bt.textContent = v === 'visor' ? 'Elegir terminal ›' : 'Entrar';
+    m.value = v; av.hidden = v !== 'visor'; if (bt) bt.textContent = v === 'visor' ? 'Elegir terminal ›' : 'Entrar';
+    var l = document.getElementById('visLink'); if (l) l.style.fontWeight = v === 'visor' ? '700' : '';
   }
-  document.querySelectorAll('.entmode').forEach(function (b) { b.addEventListener('click', function () { pon(b.dataset.m); }); });
+  var vl = document.getElementById('visLink'); if (vl) vl.addEventListener('click', function (e) { e.preventDefault(); pon('visor'); });
+  document.getElementById('visNo').addEventListener('click', function (e) { e.preventDefault(); pon('tienda'); });
   try {
     var u = JSON.parse(localStorage.getItem('tpv_visor_ult') || 'null');
     if (u && /^visor\.php\?k=[0-9a-f]{24}/.test(u.u)) { var a = document.getElementById('visUltA'); a.href = u.u; a.textContent = '▶ Abrir el último visor: ' + (u.n || 'terminal'); document.getElementById('visUlt').hidden = false; }
