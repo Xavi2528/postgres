@@ -1429,8 +1429,8 @@ CREATE TABLE IF NOT EXISTS `t51emp` (
   `em_tpv` INT NULL, `em_cta` INT NULL, `em_logo` VARCHAR(80) NULL,
   `em_cab1` VARCHAR(40) NULL, `em_cab2` VARCHAR(40) NULL, `em_cab3` VARCHAR(40) NULL, `em_cab4` VARCHAR(40) NULL,
   `em_lin1` VARCHAR(40) NULL, `em_lin2` VARCHAR(40) NULL, `em_lin3` VARCHAR(40) NULL,
-  `em_imp` TINYINT(1) NULL, `em_exc` TINYINT(1) NULL, `em_exl` TINYINT(1) NULL, PRIMARY KEY (`em_cod`),
-  KEY `tienda` (`tienda`)
+  `em_imp` TINYINT(1) NULL, `em_exc` TINYINT(1) NULL, `em_exl` TINYINT(1) NULL,
+  PRIMARY KEY (`tienda`, `em_cod`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 DROP TRIGGER IF EXISTS `t51emp_tienda`;
 CREATE TRIGGER `t51emp_tienda` BEFORE INSERT ON `t51emp` FOR EACH ROW SET NEW.`tienda` = IF(NEW.`tienda` = 0, @tienda, NEW.`tienda`);
@@ -1438,8 +1438,8 @@ CREATE TRIGGER `t51emp_tienda` BEFORE INSERT ON `t51emp` FOR EACH ROW SET NEW.`t
 -- t52alerg (de cada tienda)
 CREATE TABLE IF NOT EXISTS `t52alerg` (
   `tienda` smallint(6) NOT NULL DEFAULT 0,
-  `em_cod` INT NOT NULL, `tit1` VARCHAR(40) NULL, `tit2` VARCHAR(40) NULL, `des1` VARCHAR(255) NULL, `des2` VARCHAR(255) NULL, PRIMARY KEY (`em_cod`),
-  KEY `tienda` (`tienda`)
+  `em_cod` INT NOT NULL, `tit1` VARCHAR(40) NULL, `tit2` VARCHAR(40) NULL, `des1` VARCHAR(255) NULL, `des2` VARCHAR(255) NULL,
+  PRIMARY KEY (`tienda`, `em_cod`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 DROP TRIGGER IF EXISTS `t52alerg_tienda`;
 CREATE TRIGGER `t52alerg_tienda` BEFORE INSERT ON `t52alerg` FOR EACH ROW SET NEW.`tienda` = IF(NEW.`tienda` = 0, @tienda, NEW.`tienda`);

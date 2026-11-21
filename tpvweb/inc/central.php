@@ -312,6 +312,14 @@ function central_preparar_empresa(int $eid, string $datos, string $vistas): int 
             if (!preg_match('/^\s*`(\w+)`\s+(.+?),?\s*$/', $l, $c) || in_array(strtolower($c[1]), $hay[$tab] ?? [], true)) continue;
             $pd->exec("ALTER TABLE `$tab` ADD COLUMN `{$c[1]}` {$c[2]}");
         }
+        // Clave primaria sin la tienda (t51emp y t52alerg hasta la v2.60: «registro repetido» al pasar la 2ª tienda): se pone la buena
+        if (preg_match('/PRIMARY KEY\s*\(([^)]*)\)/i', $m[2], $pk)) {
+            $quiere = array_map(fn($x) => strtolower(trim($x, " `")), explode(',', $pk[1]));
+            $s = $pd->prepare("SELECT LOWER(column_name) FROM information_schema.statistics WHERE table_schema = ? AND table_name = ? AND index_name = 'PRIMARY' ORDER BY seq_in_index");
+            $s->execute([$datos, $tab]); $ara = $s->fetchAll(PDO::FETCH_COLUMN);
+            if ($ara && $ara !== $quiere && in_array('tienda', $quiere, true) && !in_array('tienda', $ara, true))
+                $pd->exec("ALTER TABLE `$tab` DROP PRIMARY KEY, ADD PRIMARY KEY (" . implode(', ', array_map(fn($x) => "`$x`", $quiere)) . ')');
+        }
         // Tablas creadas antes por otro camino (p. ej. la importación de FACWIN): tienda/any con 0 por defecto, para que el disparador los rellene
         foreach (['tienda', 'any'] as $col) if (in_array($col, $hay[$tab] ?? [], true)) $pd->exec("ALTER TABLE `$tab` ALTER COLUMN `$col` SET DEFAULT 0");
     }

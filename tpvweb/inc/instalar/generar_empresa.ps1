@@ -36,6 +36,8 @@ foreach ($m in [regex]::Matches($sql, '(?is)CREATE TABLE (?:IF NOT EXISTS )?`(\w
   $n = $m.Groups[1].Value.ToLower(); $t = @{ cols = [ordered]@{}; pk = @() }
   foreach ($l in ($m.Groups[2].Value -split "`n")) {
     $l = $l.Trim().TrimEnd(',')
+    # clave al final de una línea de columnas («..., PRIMARY KEY (`em_cod`)», p. ej. t51emp): se separa para ponerle tienda delante
+    if ($l -match '^(`.+?),\s*PRIMARY KEY\s*\(([^)]*)\)$') { $t.pk = @($Matches[2] -split ',' | % { $_.Trim(' ','`').ToLower() }); $l = $Matches[1] }
     if ($l -match '^PRIMARY KEY\s*\((.*)\)') { $t.pk = @($Matches[1] -split ',' | % { $_.Trim(' ','`').ToLower() }); continue }
     if ($l -match '^`(\w+)`\s+(.+)$') { $t.cols[$Matches[1].ToLower()] = $Matches[2] }
   }
