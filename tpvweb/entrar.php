@@ -165,18 +165,6 @@ document.addEventListener('click', function (e) {
   <?php if (!$deps) echo '<p class="mut">Esta tienda no tiene dependientas en su ficha (Oficina › Botigues › Caixer/a).</p>'; ?>
 </div><div class="entdreta">
 <?php endif; ?>
-<script>
-// Tocar una dependenta (o triar-la a «Todas»): el seu codi queda posat i es demana la contrasenya
-(function () {
-  function tria(c) { var i = document.getElementById('codigo'), p = document.querySelector('input[name=clave]'); if (!i) return; i.value = c; i.dispatchEvent(new Event('input', { bubbles: true }));
-    document.querySelectorAll('.dep').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); }); if (p) { p.value = ''; p.focus(); } }
-  document.querySelectorAll('.dep').forEach(function (b) { b.addEventListener('click', function () { tria(b.dataset.c); }); });
-  var bt = document.getElementById('btotes'), st = document.getElementById('seltotes');
-  if (bt && st) { bt.addEventListener('click', function () { st.hidden = false; st.focus(); try { st.showPicker(); } catch (e) {} });
-    st.addEventListener('change', function () { if (st.value) tria(st.value); }); }
-})();
-</script>
-<?php endif; ?>
 <?php if (count($tiendas) === 1 && !$fija) echo '<p style="margin:4px 0;font-size:18px">Tienda: <b>' . (int)$tiendas[0]['codigo'] . ' ' . h($tiendas[0]['nombre']) . '</b> <span class="mut" style="font-size:13px">(la única activa de la empresa)</span></p>'; elseif (!$tiendas) echo '<p class="err">Esta empresa aún no tiene ninguna tienda activa.</p>'; ?>
 <div class="lrow">
 <label>Código de trabajador<input name="codigo" id="codigo" value="<?= h($_POST['codigo'] ?? '') ?>" inputmode="numeric" autocomplete="off" required<?= $reintento ? '' : ' autofocus' ?>><b id="nomusu" class="nomusu" aria-live="polite"></b></label>
