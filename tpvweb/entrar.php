@@ -158,6 +158,10 @@ document.addEventListener('click', function (e) {
 .ent-tq .tq-f{display:flex;flex:1}.ent-tq button{font:700 clamp(16px,2.8vh,26px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);margin:0;min-width:0;cursor:pointer;color:#111;border-radius:0;padding:0}
 .ent-tq button.vac{visibility:hidden}.ent-tq button.on,.ent-tq button:active{background:#ffe08a}
 .ent-pin{width:min(420px,96vw);margin-top:10px}
+/* 2.49: amb les dependentes, a una finestra baixa (~660 px) el teclat i el peu (Otra empresa · Visor) quedaven fora: sense el marge de dalt
+   i el teclat numèric s'ajusta a l'alçada de la finestra */
+body.login:has(.entgrid){padding-top:8px}
+body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px)}
 .entvis{background:#fff6e3;border:1px solid #e0c48a;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-size:15px}
 .entvisult{display:inline-block;margin:6px 0 2px;font-size:18px;font-weight:700}
 </style>
