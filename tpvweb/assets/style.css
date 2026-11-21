@@ -20,20 +20,25 @@ body.login{display:flex;flex-direction:column;align-items:center;justify-content
 body.login .card:has(.lrow){width:min(820px,96vw)}
 body.login .lrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 /* Entrada de la botiga: dependentes com a botons i «Todas» (21/11/2026) */
-body.login .entgrid{display:flex;gap:18px;align-items:stretch;margin:8px 0}
-body.login .entgrid .deps{flex:1 1 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;max-height:calc(4 * 74px + 3 * 8px + 4px);overflow-y:auto}   /* 4 per fila, 4 files = 16 a la vista */
-body.login .card:has(.entgrid){width:min(900px,98vw)}
-body.login .dep{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 17px system-ui,sans-serif;padding:10px 6px;border:1px solid #b08a22;border-radius:8px;background:linear-gradient(#fffbea,#f3e2a6);color:#222;cursor:pointer;min-height:74px}
+body.login .card:has(.entgrid){width:min(1240px,98vw)}
+body.login .entgrid{display:flex;gap:18px;align-items:flex-start;margin:8px 0}
+body.login .entgrid .deps{flex:1 1 52%;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;max-height:calc(4 * 74px + 3 * 8px + 4px);overflow-y:auto}   /* 3 per fila (demanat), 4 files a la vista */
+body.login .dep{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 17px system-ui,sans-serif;padding:10px 6px;border:1px solid #b08a22;border-radius:8px;background:linear-gradient(#fffbea,#f3e2a6);color:#222;cursor:pointer;min-height:74px;min-width:0;overflow:hidden}
 body.login .dep .ic{font-size:24px;line-height:1}
 body.login .dep.on{background:#2e7d32;color:#fff;border-color:#1b5e20}
-body.login .entdreta{flex:0 0 auto;display:flex;flex-direction:column;border-left:1px solid #ddd;padding-left:16px}
-body.login .entdreta .lrow{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0}
-body.login .entdreta .lrow label{flex:0 0 auto}
+/* a la dreta (esbós de l'usuari): Codi | Contrasenya, a sota Todas | Entrar, i a sota el teclat */
+body.login .entdreta{flex:1 1 48%;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-content:start;border-left:1px solid #ddd;padding-left:16px}
+body.login .entdreta .lrow{display:contents}
+body.login .entdreta .lrow label{margin:0;flex:none}
+body.login .entdreta .lrow label:has(#codigo){grid-column:1;grid-row:1}
+body.login .entdreta .lrow label:has(input[name=clave]){grid-column:2;grid-row:1}
+body.login .entdreta .lrow label:has(select){grid-column:1 / -1}
+body.login .entdreta .lrow > button{grid-column:2;grid-row:2;margin:0;font-size:20px;padding:10px 26px}
+body.login .entdreta .depsfoot{grid-column:1;grid-row:2;display:flex;align-items:stretch;margin:0;padding:0}
+body.login .entdreta .depsfoot button{font-size:17px;padding:10px 16px;width:100%}
+body.login .entdreta #entPin{grid-column:1 / -1;width:100%;margin-top:6px}
 body.login .entdreta input[name=codigo]{width:5ch!important;text-align:center}   /* usuari: 3 xifres */
 body.login .entdreta input[name=clave]{width:11ch!important;text-align:center}   /* contrasenya: 9 xifres */
-body.login .entdreta .lrow button{align-self:stretch}
-body.login .depsfoot{margin-top:auto;display:flex;justify-content:flex-end;padding-top:10px}
-body.login .depsfoot button{font-size:17px;padding:10px 16px}
 body.login .totespop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:50}
 body.login .totespop[hidden]{display:none}
 body.login .tpbox{background:#fff;border-radius:10px;width:min(900px,96vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35)}

@@ -203,6 +203,8 @@ document.addEventListener('click', function (e) {
 // Tocar una dependenta (aquí o a «Todas»): el seu codi queda posat i es demana la contrasenya
 (function () {
   var pop = document.getElementById('totespop');
+  // el teclat numèric va a la dreta, a sota de Todas / Entrar (esbós de l'usuari)
+  document.addEventListener('DOMContentLoaded', function () { var k = document.getElementById('entPin'), d = document.querySelector('.entdreta'); if (k && d) d.appendChild(k); });
   function tria(c) { var i = document.getElementById('codigo'), p = document.querySelector('input[name=clave]'); if (!i) return; i.value = c; i.dispatchEvent(new Event('input', { bubbles: true }));
     document.querySelectorAll('.dep').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); }); if (pop) pop.hidden = true; if (p) { p.value = ''; p.focus(); } }
   document.querySelectorAll('.dep').forEach(function (b) { b.addEventListener('click', function () { tria(b.dataset.c); }); });
