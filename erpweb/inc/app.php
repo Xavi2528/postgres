@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.16 · 21/11/2026';
+const ERP_VERSION = '1.17 · 21/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -130,6 +130,7 @@ function pantalla_valida(string $p): bool {
 /** Pot veure el filtre de sèrie dels llistats? Només qui té el permís a la fitxa del treballador (pestanya Oficina) o la clau mestra. */
 function veu_serie(): bool {
     static $v = null; if ($v !== null) return $v;
+    if (!empty($_SESSION['mestra'])) return $v = true;                // amb la llau mestra es veu sempre (i es pot donar el permís a un treballador)
     if (empty($_SESSION['treb'])) return $v = !empty($_SESSION['ok']);
     try { $r = q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']]); return $v = !empty($r['g_vser']); } catch (Throwable $e) { return $v = false; }
 }

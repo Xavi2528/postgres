@@ -62,7 +62,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
             terminal_apuntar($n); $aparell = terminal_aparell_oficina();
         }
         session_regenerate_id(true);
-        $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr($tm ? (string)$tm['g_des'] : ($us !== '' ? $us : 'Mestra'), 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => []] + ($tm ? ['treb' => (int)$tm['g_cod']] : []);
+        $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr($tm ? (string)$tm['g_des'] : ($us !== '' ? $us : 'Mestra'), 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => [], 'mestra' => 1] + ($tm ? ['treb' => (int)$tm['g_cod']] : []);
         $tm2 = $aparell ?: terminal_per_codi($termTriat);
         $mm = $m === 'obrador' ? (term_es_obrador($tm2) ? 'obrador' : 'oficina') : ($m === 'oficina' ? 'oficina' : null);
         $posaTerm($mm); registre('entrar', 'llau mestra' . ($mm ? ' · ' . $mm : '')); header('Location: index.php'); exit;
