@@ -127,7 +127,9 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <section id="tt" class="pest" role="tabpanel" hidden>
   <?php // Mapa del que pot fer a la botiga (21/11/2026): les icones de les pantalles Funcions i Gestió del TPV, verd = pot, vermell = no.
   // Clicar una icona canvia el permís (g_acc, una lletra S/N per permís, 38, com el tpvwin). Les icones amb el mateix permís canvien juntes.
-  $acc = str_pad(substr((string)($f['g_acc'] ?? ''), 0, 38), 38, 'N');
+  $acc0 = trim((string)($f['g_acc'] ?? ''));
+  if ($acc0 === '') { try { $acc0 = (string)(q1("SELECT g_acc FROM t13tra WHERE g_cod = ? AND COALESCE(g_acc, '') <> '' LIMIT 1", [(int)$f['g_cod']])['g_acc'] ?? ''); } catch (Throwable $e) { $acc0 = ''; } }   // el que ja tenia a la botiga
+  $acc = str_pad(substr(strtoupper($acc0), 0, 38), 38, 'N');
   $mapa = [
     'Funcions' => [['GESTIO', '🛠️', 37], ['COPIA SEGURETAT', '💾', 4], ['REBRE DADES', '⬇️', 5], ['ENVIAR DADES CENTRAL', '⬆️', 32], ['PREVISIO FORN', '🧺', 33], ['VALORACIO FULLA', '📄', 34],
         ['ALBARA MAGATZEM', '🚚', 35], ['REGULARITZAR MAGATZEM', '📋', 35], ['RESUM FACTURES SIMPLIFICADES', '👥', 18], ['MODIFICAR CLIENTS', '🧑‍🤝‍🧑', 12], ['CANVI Torn/Calaix', '🗄️', 17], ['TANCAR CAIXA', '💰', 6],
