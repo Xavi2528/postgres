@@ -86,10 +86,13 @@ try {
         // ---- Pèrdues i Guanys / Situació amb la plantilla de FACWIN ----
         $pig = $m === 'pig'; [$tA, $tB] = $pig ? ['21', '22'] : ['11', '12'];
         $niv = (int)($g['niv'] ?? 5);
-        $saldos = []; foreach (q("SELECT lin_cta, SUM(COALESCE(lin_deb,0)) - SUM(COALESCE(lin_hab,0)) s FROM diario WHERE `any` = ? AND lin_fec <= ? $tips GROUP BY lin_cta", [$any, $fin]) as $x) $saldos[(string)$x['lin_cta']] = (float)$x['s'];
+        // Pèrdues i Guanys de data a data (21/11/2026, demanat per l'usuari: per veure altres anys o uns quants junts): no es limita a l'exercici.
+        // Sense regularització ni tancament (per defecte), les despeses i ingressos de cada any no es barregen.
+        $saldos = []; foreach (($pig ? q("SELECT lin_cta, SUM(COALESCE(lin_deb,0)) - SUM(COALESCE(lin_hab,0)) s FROM diario WHERE lin_fec BETWEEN ? AND ? $tips GROUP BY lin_cta", [$des, $fin])
+                                     : q("SELECT lin_cta, SUM(COALESCE(lin_deb,0)) - SUM(COALESCE(lin_hab,0)) s FROM diario WHERE `any` = ? AND lin_fec <= ? $tips GROUP BY lin_cta", [$any, $fin])) as $x) $saldos[(string)$x['lin_cta']] = (float)$x['s'];
         $perPrefix = fn(string $pre) => array_sum(array_filter($saldos, fn($k) => str_starts_with((string)$k, $pre), ARRAY_FILTER_USE_KEY));
         $cols = '<colgroup><col><col style="width:30mm"><col style="width:30mm"></colgroup><thead><tr><th>' . h(t('Concepte')) . '</th><th class="n">' . h(t('Import')) . '</th><th class="n">' . h(t('Total')) . '</th></tr></thead>';
-        $cap = fn($n) => $capBase($n, t('Fins a') . ' ' . $dd($fin), $cols);
+        $cap = fn($n) => $capBase($n, $pig ? $dd($des) . ' ' . t('a') . ' ' . $dd($fin) : t('Fins a') . ' ' . $dd($fin), $cols);
         $res = [];
         foreach ([$tA, $tB] as $tip) {
             $ls = q('SELECT bal_cod, bal_nom, bal_cta, bal_for, bal_niv FROM balance WHERE bal_tip = ? AND COALESCE(bal_mod, 1) = 1 ORDER BY id', [$tip]);
