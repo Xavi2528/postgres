@@ -15,7 +15,7 @@ button.sec,.btn.sec{background:#fff;color:var(--ac);border:1px solid var(--ac)}b
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.form label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
 .form input,.form select{color:var(--ink);font-size:15px}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .err{color:var(--bad)}.okmsg{color:var(--ok)}.mut{color:var(--mut)}.pager{display:flex;gap:6px;margin:10px 0}
-body.login{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;margin:0;padding:6px 0;box-sizing:border-box}body.login .card{width:min(360px,96vw)}body.login label{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+body.login{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;margin:0;padding:0 0 6px;box-sizing:border-box}body.login>.card:first-of-type{margin-top:0}body.login .card{width:min(360px,96vw)}body.login label{display:flex;flex-direction:column;gap:4px;margin:10px 0}
 /* Entrada a dalt i en horitzontal: amb pantalla tàctil el teclat surt a baix i no la tapa */
 body.login .card:has(.lrow){width:min(820px,96vw)}
 body.login .lrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
