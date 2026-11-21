@@ -158,6 +158,9 @@ document.addEventListener('click', function (e) {
 .ent-tq .tq-f{display:flex;flex:1}.ent-tq button{font:700 clamp(16px,2.8vh,26px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);margin:0;min-width:0;cursor:pointer;color:#111;border-radius:0;padding:0}
 .ent-tq button.vac{visibility:hidden}.ent-tq button.on,.ent-tq button:active{background:#ffe08a}
 .ent-pin{width:min(420px,96vw);margin-top:10px}
+/* 2.49: amb la fila Tienda / Visor no hi cabia tot: sense el marge de dalt (3vh + 3em) i el teclat numèric una mica més baix */
+body.login:has(.entmodes){padding-top:6px}body.login:has(.entmodes) .card{margin-bottom:6px}
+body.login .entdreta #entPin button{min-height:0;height:clamp(46px,8.5vh,78px)}
 .entmodes{display:flex;gap:8px;margin:2px 0 8px}.entmode{flex:1;font-size:17px;padding:5px 8px;min-height:0;line-height:1.2;background:#fff;color:#8a5a1f;border:2px solid #c9b48f}
 .entmode small{display:inline!important;margin-left:6px}.entmode:disabled{opacity:.6;cursor:not-allowed}
 .entmode.on{background:#8a5a1f;color:#fff;border-color:#8a5a1f}
