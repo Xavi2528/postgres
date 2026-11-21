@@ -1011,12 +1011,23 @@ async function abreSortir() {
   if (lines.length) { toast(encRef ? 'Hi ha un encàrrec a mig fer: cobra\'l, desa\'l o buida el tiquet abans de sortir' : 'Hi ha un tiquet a mig fer: cobra\'l, aparca\'l o buida\'l abans de sortir'); return; }
   const l = await (await fetch('api.php?a=presencia')).json(); D.cajeros = l; const act = l.filter(c => c.a);
   if (!act.length) { finSortir(); return; }
-  $('sorBody').innerHTML = '<p>Hay dependientas en activo. ¿Sigue alguna en la tienda?</p>' + act.map(c => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(c.n)}</b><button type="button" class="bad" data-v="${c.c}">Ya no está · cerrar ficha</button></div>`).join('') + '<p><button type="button" id="sorSigue" class="sec">Sigue alguien: solo salir</button></p>';
+  // Qui plega: si encara hi ha gent fitxada, «¿Han salido todas?» → Sí: les tanca totes (les que no s'han acomiadat queden al registre per control)
+  $('sorBody').innerHTML = '<p style="font-size:19px"><b>¿Han salido todas?</b> Aún hay dependientas con la entrada fichada:</p>'
+    + act.map(c => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><b style="flex:1">🟢 ${esc(c.n)}</b><small>desde las ${esc(c.h)}</small><button type="button" class="bad" data-v="${c.c}">Ya no está · cerrar ficha</button></div>`).join('')
+    + '<p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" id="sorTotes" class="bad" style="font-size:18px;padding:12px 18px">Sí, han salido todas: cerrarlas</button>'
+    + '<button type="button" id="sorSigue" class="sec" style="font-size:18px;padding:12px 18px">No, sigue alguien: solo salir</button></p>'
+    + '<p class="mut" style="font-size:13px">Las que se cierran así quedan anotadas en el registro de la Oficina como «no se ha despedido».</p>';
   open('mSor');
 }
 $('btnSor').onclick = abreSortir;
 $('sorBody').onclick = async e => {
   if (e.target.id === 'sorSigue') { finSortir(); return; }
+  if (e.target.id === 'sorTotes') {
+    const j = await apiPost('tancar_totes', {cajero: cajero ? cajero.c : 0});
+    if (j.error) { toast(j.error); return; }
+    if (j.tancades && j.tancades.length) toast('⚠️ No se han despedido: ' + j.tancades.join(', ') + ' (anotado para control)', 5000);
+    shut('mSor'); setTimeout(finSortir, j.tancades && j.tancades.length ? 2500 : 0); return;
+  }
   const b = e.target.closest('[data-v]'); if (!b) return;
   const j = await apiPost('ficha_cerrar', {cajero: +b.dataset.v});
   if (j.error) { toast(j.error); return; }
