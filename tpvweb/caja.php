@@ -1758,8 +1758,8 @@ function visorTicket() {
   if (!lines.length) { if (Date.now() < VIS.fiFins) return; visorEstat({m: 'idle'}); return; }   // acabat de cobrar: es deixa veure el canvi uns segons
   VIS.fiFins = 0;
   if (visorAmagat()) { visorEstat({m: 'idle'}); return; }
-  const l = lines[sel >= 0 && sel < lines.length ? sel : lines.length - 1];
-  visorEstat({m: 'lin', l: {d: l.d, can: l.can, pre: l.pre, imp: r2(l.can * l.pre)}, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)})), tot: total()});
+  const iSel = sel >= 0 && sel < lines.length ? sel : lines.length - 1, l = lines[iSel];
+  visorEstat({m: 'lin', sel: iSel, l: {d: l.d, can: l.can, pre: l.pre, imp: r2(l.can * l.pre)}, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)})), tot: total()});
 }
 function visorTotal(t) {
   if (visorAmagat()) return;

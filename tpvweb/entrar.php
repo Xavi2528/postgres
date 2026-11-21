@@ -182,7 +182,7 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px)}
 <?php // 2.49: TIENDA (entrar a la caixa, com sempre) o VISOR (aquest aparell fa de pantalla per al client: es tria el terminal i ja està) ?>
 <input type="hidden" name="modo" id="modo" value="<?= ($_POST['modo'] ?? '') === 'visor' && $visorOk ? 'visor' : 'tienda' ?>">
 <div id="visAv" class="entvis" hidden><b>🖥 Visor de cliente:</b> esta pantalla mostrará al cliente lo que se vende en un terminal. <a href="#" id="visNo">Volver a la tienda</a>
-  <span id="visUlt" hidden><br><a href="#" id="visUltA" target="_top" class="entvisult"></a></span>
+  <span id="visUlt" hidden><br><a href="#" id="visUltA" class="entvisult"></a></span>
   <br><small>Para elegir el terminal, entra una vez con tu código y contraseña (no se queda abierta la caja).</small></div>
 <?php $grid = $deps || $altresDeps; if ($grid): // 21/11/2026: dependentes a l'esquerra; a la dreta usuari (3 xifres) i a sota contrasenya (9); abaix a la dreta «Todas» ?>
 <div class="entgrid"><div class="deps" role="group" aria-label="Dependentes">

@@ -18,29 +18,34 @@ $n = mb_substr(trim((string)($_GET['n'] ?? '')), 0, 60);   // nom (botiga · ter
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor</title><meta name="theme-color" content="#1b1410">
 <style>
-:root{--bg:#1b1410;--fg:#fff8ee;--mut:#c9b8a0;--ac:#f0b24a;--ok:#6fdc8c}
+/* 2.50: com el tiquet de la caixa (style.css .tkt / .fx.total), demanat per l'usuari amb una captura */
+:root{--bg:#f6f4ef;--fg:#222;--mut:#777;--ac:#8a5a1f;--ok:#2e7d32}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI",sans-serif;overflow:hidden}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:3vh 4vw;box-sizing:border-box}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;gap:1.5vh;padding:2vh 2vw;box-sizing:border-box}
 .idle{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2vh}
 .idle h1{font-size:8vmin;margin:0;color:var(--ac);letter-spacing:.02em}
 .idle p{font-size:5vmin;margin:0}
 .idle .hora{font-size:4vmin;color:var(--mut);margin-top:4vh}
-.ls{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
-.ls table{width:100%;border-collapse:collapse;font-size:4.2vmin}
-.ls td{padding:.6vh .5vw;border-bottom:1px solid #ffffff1a;vertical-align:top}
-.ls td.n{text-align:right;white-space:nowrap;color:var(--mut)}
-.ls td.i{text-align:right;white-space:nowrap;font-weight:600}
-.ls tr.on td{color:var(--ac)}
-.tot{display:flex;justify-content:space-between;align-items:baseline;border-top:3px solid var(--ac);margin-top:2vh;padding-top:2vh;font-size:7vmin;font-weight:800}
-.tot small{font-size:4vmin;font-weight:600;color:var(--mut)}
+.tkt{flex:1;min-height:0;overflow:hidden;background:#fffdf4;border:1px solid #9d957f;display:flex;flex-direction:column}
+.tkt .sc{flex:1;min-height:0;overflow:auto}
+.tkt table{width:100%;border-collapse:collapse;font-size:clamp(16px,3.6vmin,34px)}
+.tkt th{position:sticky;top:0;background:#d9d1b8;border:1px solid #b9b09a;padding:.4vh .8vw;font-size:clamp(12px,2.2vmin,22px);text-align:left}
+.tkt td{padding:.9vh .8vw;background:#fff;border-bottom:1px solid #e4dec9;border-left:1px solid #cfc6ad;border-right:1px solid #cfc6ad}
+.tkt th.n,.tkt td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tkt tr.sel td{background:#1f6fd0;color:#fff}
+.peu{display:flex;align-items:stretch;gap:1vw;height:clamp(60px,14vh,150px)}
+.peu .lbl{flex:1;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,4.5vmin,44px);font-weight:700;color:#8a5a1f;background:linear-gradient(#fbe7b5,#e2b65a);border:1px solid #b9923f;border-radius:4px}
+.peu .total{flex:1.7;display:flex;align-items:center;justify-content:center;font-size:clamp(30px,9vmin,96px);font-weight:700;color:#1d56a5;background:linear-gradient(#f3f8ff,#d3e2f6);border:2px solid #7f9fcf;border-radius:4px;font-variant-numeric:tabular-nums}
 .fi{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;font-size:6vmin;text-align:center}
 .fi .c{font-size:12vmin;font-weight:800;color:var(--ok)}
 .fi .g{font-size:5vmin;color:var(--ac)}
-#peu{position:fixed;left:8px;bottom:6px;font-size:12px;color:#ffffff40;text-decoration:none}
+#peu{position:fixed;left:8px;bottom:4px;font-size:11px;color:#0000002e;text-decoration:none}
 </style></head><body>
 <div id="app"></div>
-<a id="peu" href="tpv.html" title="Volver a la entrada"><?= htmlspecialchars($n !== '' ? $n : 'Visor', ENT_QUOTES) ?> · salir</a>
+<a id="peu" href="tpv.html" target="_top" title="Volver a la entrada"><?= htmlspecialchars($n !== '' ? $n : 'Visor', ENT_QUOTES) ?> · salir</a>
 <script>
+// 2.50: sempre dins del marc tpv.html (com totes les pantalles del TPV): és el que manté la PANTALLA COMPLETA
+if (window.top === window) location.replace('tpv.html?p=' + encodeURIComponent('visor.php' + location.search));
 const K = <?= json_encode($k) ?>, $app = document.getElementById('app');
 // aquest aparell recorda el darrer visor (a l'entrada, «Visor» ofereix tornar-hi directament)
 try { const p = new URLSearchParams(location.search), n = p.get('n') || ''; localStorage.setItem('tpv_visor_ult', JSON.stringify({u: 'visor.php?k=' + K + (n ? '&n=' + encodeURIComponent(n) : ''), n: n || 'terminal'})); } catch (e) {}
@@ -53,7 +58,7 @@ function pinta(s) {
   // si la caixa fa estona que no diu res (tancada, sense connexió), no es queda un tiquet vell a la pantalla
   const vell = st.t && Date.now() - st.t > 5 * 60000 && st.m !== 'idle';
   const m = !st.m || vell ? 'idle' : st.m;
-  const clau = JSON.stringify([m, st.ls, st.tot, st.camb, st.ent, st.nom, st.m1, st.m2, st.l && st.l.d]);
+  const clau = JSON.stringify([m, st.ls, st.sel, st.tot, st.camb, st.ent, st.nom, st.m1, st.m2, st.l && st.l.d]);
   if (clau === ult && m !== 'idle') return; ult = clau;
   $app.textContent = '';
   if (m === 'idle') {
@@ -70,16 +75,16 @@ function pinta(s) {
     d.append(el('div', 'g', '¡Gracias!'));
     $app.append(d); return;
   }
-  const ls = el('div', 'ls'), tb = el('table'), lin = st.ls || [];
-  lin.slice(-12).forEach((l, i, a) => {
-    const tr = el('tr', i === a.length - 1 && m === 'lin' ? 'on' : '');
-    tr.append(el('td', '', l.d), el('td', 'n', qn(l.can) + ' x ' + eu(l.pre)), el('td', 'i', eu(l.imp)));
-    tb.append(tr);
-  });
-  ls.append(tb); $app.append(ls);
-  const t = el('div', 'tot'); t.append(el('span', '', m === 'tot' ? 'A PAGAR' : 'TOTAL'), el('span', '', eu(st.tot) + ' €'));
-  if (lin.length > 12) t.firstChild.append(el('small', '', '  (' + lin.length + ' artículos)'));
-  $app.append(t);
+  // com el tiquet de la caixa: DESCRIPCIÓ · QUANT · P.V.P · TOTAL, la línia marcada en blau i el total a sota
+  const lin = st.ls || [], sel = m === 'lin' ? (Number.isInteger(st.sel) ? st.sel : lin.length - 1) : -1;
+  const tk = el('div', 'tkt'), sc = el('div', 'sc'), tb = el('table'), th = el('tr');
+  [['DESCRIPCIÓ', ''], ['QUANT', 'n'], ['P.V.P', 'n'], ['TOTAL', 'n']].forEach(([t, c]) => th.append(el('th', c, t)));
+  const hd = el('thead'); hd.append(th); tb.append(hd); const bd = el('tbody');
+  lin.forEach((l, i) => { const tr = el('tr', i === sel ? 'sel' : ''); tr.append(el('td', '', l.d), el('td', 'n', qn(l.can)), el('td', 'n', eu(l.pre)), el('td', 'n', eu(l.imp))); bd.append(tr); });
+  tb.append(bd); sc.append(tb); tk.append(sc); $app.append(tk);
+  const p = el('div', 'peu'); p.append(el('div', 'lbl', m === 'tot' ? 'A PAGAR' : 'TOTAL'), el('div', 'total', eu(st.tot)));
+  $app.append(p);
+  const on = sc.querySelector('tr.sel') || bd.lastElementChild; if (on) on.scrollIntoView({block: 'nearest'});
 }
 pinta({});
 // Mateix PC que la caixa: a l'instant
@@ -96,6 +101,10 @@ setInterval(() => { if (!st.m || st.m === 'idle') { ult = ''; pinta(st); } }, 30
 let lock = null;
 async function encesa() { try { if (!lock && 'wakeLock' in navigator && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) {} }
 document.addEventListener('visibilitychange', encesa); encesa();
-document.addEventListener('pointerdown', () => { encesa(); if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); });
+// pantalla completa del marc (window.top), com la caixa: el navegador exigeix un toc, el primer toc a la pantalla la posa
+document.addEventListener('pointerdown', () => {
+  encesa();
+  try { const d = window.top.document; if (!d.fullscreenElement && d.documentElement.requestFullscreen) d.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {}); } catch (e) {}
+});
 </script>
 </body></html>

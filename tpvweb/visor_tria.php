@@ -22,7 +22,7 @@ if (isset($_GET['t'])) {
 <script>
 const u = <?= json_encode($url) ?>, n = <?= json_encode($nom) ?>;
 try { localStorage.setItem('tpv_visor_ult', JSON.stringify({u, n})); } catch (e) {}
-(window.top || window).location.replace(new URL(u, location.href).href);   // fora del marc tpv.html: el visor ocupa tota la pantalla
+location.replace(u);   // dins del marc tpv.html (com la caixa): així es manté la pantalla completa
 </script><?php
         exit;
     }
