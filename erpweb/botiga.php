@@ -203,7 +203,7 @@ $dis = $buida ? ' disabled' : '';
 </fieldset>
 
 <?php // Pestanyes convertides en icones a sota (21/11/2026): cada una obre un quadre al centre de la pantalla on es veu tot
-$popB = ['tt' => ['🏷️', 'Tarifa'], 'ts' => ['📒', 'Subcompta'], 'tq' => ['🧾', 'Configuració Tiquet'], 'tr' => ['👤', 'Caixer/a'], 'td' => ['💶', 'Despesses']]; ?>
+$popB = ['tt' => ['🏷️', 'Tarifa'], 'ts' => ['📒', 'Subcompta'], 'tq' => ['🧾', 'Configuració Tiquet'], 'tr' => ['👤', 'Caixer/a'], 'td' => ['💶', 'Despesses'], 'tv' => ['🖥', 'Visor']]; ?>
 <div class="boticons" role="toolbar">
 <?php foreach ($popB as $id => [$ic, $tx]) echo '<button type="button" class="botic" data-pop="' . $id . '"' . $dis . '><span class="ic" aria-hidden="true">' . $ic . '</span>' . h(t($tx)) . '</button>'; ?>
 </div>
@@ -258,6 +258,18 @@ $popB = ['tt' => ['🏷️', 'Tarifa'], 'ts' => ['📒', 'Subcompta'], 'tq' => [
 <?php endfor; ?>
   </tbody></table>
 </div></dialog>
+
+<?php // VISOR (2.52 TPV): imatges i vídeos del visor de client d'aquesta botiga — es desen al moment (botiga_visor.php), no amb Desar ?>
+<dialog id="tv" class="botpop"><div class="bptit"><b>🖥 <?= h(t('Visor de client')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos" style="min-width:min(760px,90vw)">
+<?php if ($altaNova): ?><p class="err"><?= h(t('Desa primer la botiga.')) ?></p><?php else: ?>
+  <p class="mut" style="margin:0 0 8px"><?= h(t('Imatges i vídeos del visor (pantalla o tauleta) d\'aquesta botiga. LATERAL: a la dreta del tiquet mentre es ven. ESPERA: a tota la pantalla quan la caixa està parada. Es desa al moment.')) ?></p>
+  <div class="fila" style="align-items:center;gap:10px">
+   <label class="c"><span><?= h(t('Afegir com a')) ?></span><select id="tvUs"><option value="L"><?= h(t('Lateral')) ?></option><option value="E"><?= h(t('Espera')) ?></option><option value="A"><?= h(t('Lateral i espera')) ?></option></select></label>
+   <label class="botic" style="cursor:pointer"><span class="ic" aria-hidden="true">➕</span><?= h(t('Afegir imatges o vídeos')) ?><input type="file" id="tvFi" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple hidden></label>
+   <span id="tvEst" class="blau"></span></div>
+  <div class="rej" style="max-height:52vh"><table><thead><tr><th></th><th><?= h(t('Fitxer')) ?></th><th><?= h(t('Ús')) ?></th><th><?= h(t('Ordre')) ?></th><th></th></tr></thead><tbody id="tvL"></tbody></table></div>
+<?php endif; ?>
+</div></dialog>
 </form>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -282,6 +294,63 @@ document.addEventListener('DOMContentLoaded', function () {
     var tr = x.closest('tr'); if (tr && x.checked) tr.classList.add('treta'); }); });
   // Esc amb un quadre obert: només el tanca (no pregunta si desar la fitxa)
   window.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; var d = document.querySelector('dialog.botpop[open]'); if (d) { e.preventDefault(); e.stopImmediatePropagation(); d.close(); } }, true);
+  // ---- VISOR: llista, ús (desplegable), ordre, treure i pujar a trossos d'1 MB ----
+  (function () {
+    var L = document.getElementById('tvL'); if (!L) return;
+    var C = <?= (int)$cod ?>, CS = <?= json_encode(csrf()) ?>, US = {L: <?= json_encode(t('Lateral')) ?>, E: <?= json_encode(t('Espera')) ?>, A: <?= json_encode(t('Lateral i espera')) ?>};
+    var est = document.getElementById('tvEst');
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+    function pinta(l) {
+      L.innerHTML = l.length ? l.map(function (x, i) {
+        var pre = x.t === 'V' ? '<video src="' + esc(x.u) + '" muted preload="metadata" style="width:120px;height:68px;object-fit:cover;background:#000"></video>' : '<img src="' + esc(x.u) + '" alt="" style="width:120px;height:68px;object-fit:cover;background:#eee">';
+        var sel = '<select data-us="' + x.id + '">' + ['L', 'E', 'A'].map(function (k) { return '<option value="' + k + '"' + (x.us === k ? ' selected' : '') + '>' + esc(US[k]) + '</option>'; }).join('') + '</select>';
+        return '<tr><td>' + pre + '</td><td>' + (x.t === 'V' ? '🎬 ' : '🖼 ') + esc(x.n) + '</td><td>' + sel + '</td><td style="white-space:nowrap"><button type="button" data-mou="' + x.id + '" data-dir="-1"' + (i ? '' : ' disabled') + '>▲</button> <button type="button" data-mou="' + x.id + '" data-dir="1"' + (i < l.length - 1 ? '' : ' disabled') + '>▼</button></td><td><button type="button" data-treu="' + x.id + '">' + <?= json_encode(t('Treure')) ?> + '</button></td></tr>';
+      }).join('') : '<tr><td colspan="5" class="mut">' + <?= json_encode(t('Encara no hi ha cap imatge ni vídeo: el visor ensenya el logo i el nom de la botiga.')) ?> + '</td></tr>';
+    }
+    function post(dades) {
+      var fd = new FormData(); fd.append('csrf', CS); fd.append('c', C); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
+      return fetch('botiga_visor.php', {method: 'POST', body: fd}).then(function (r) { return r.json(); });
+    }
+    function respon(j) { if (j.error) { est.textContent = '⚠ ' + j.error; return; } est.textContent = ''; if (j.l) pinta(j.l); }
+    var carregat = false;
+    document.querySelector('.botic[data-pop="tv"]').addEventListener('click', function () {
+      if (carregat) return; carregat = true;
+      fetch('botiga_visor.php?c=' + C).then(function (r) { return r.json(); }).then(respon).catch(function () { est.textContent = '⚠ error'; });
+    });
+    L.addEventListener('change', function (e) { var s = e.target.closest('[data-us]'); if (s) post({a: 'us', id: s.dataset.us, us: s.value}).then(respon); });
+    L.addEventListener('click', function (e) {
+      var m = e.target.closest('[data-mou]'); if (m) { post({a: 'moure', id: m.dataset.mou, dir: m.dataset.dir}).then(respon); return; }
+      var t = e.target.closest('[data-treu]'); if (t) window.erpPregunta(<?= json_encode(t('Treure aquest fitxer del visor?')) ?>).then(function (si) { if (si) post({a: 'treure', id: t.dataset.treu}).then(respon); });
+    });
+    // Imatges: es redueixen aquí (màx. 1920 px, JPEG) · Vídeos: tal qual, a trossos d'1 MB
+    function redueix(f) {
+      return new Promise(function (ok) {
+        if (!/^image\//.test(f.type)) return ok(null);
+        var im = new Image(), u = URL.createObjectURL(f);
+        im.onload = function () { var s = Math.min(1, 1920 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+          c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+          c.toBlob(function (b) { ok(b); }, 'image/jpeg', 0.85); };
+        im.onerror = function () { URL.revokeObjectURL(u); ok(null); }; im.src = u;
+      });
+    }
+    async function puja(f, us, k, tot) {
+      var b = await redueix(f), nom = f.name; if (b) { nom = nom.replace(/\.[^.]+$/, '') + '.jpg'; } else b = f;
+      var T = 1024 * 1024, n = Math.max(1, Math.ceil(b.size / T)), tok = Array.from(crypto.getRandomValues(new Uint8Array(12)), function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+      for (var i = 0; i < n; i++) {
+        est.textContent = <?= json_encode(t('Pujant')) ?> + ' ' + k + '/' + tot + ' · ' + Math.round(i * 100 / n) + '%';
+        var fd = new FormData(); fd.append('csrf', CS); fd.append('c', C); fd.append('a', 'pujar'); fd.append('tok', tok); fd.append('i', i); fd.append('n', n); fd.append('nom', nom); fd.append('us', us);
+        fd.append('tros', b.slice(i * T, (i + 1) * T), 'tros');
+        var j = await (await fetch('botiga_visor.php', {method: 'POST', body: fd})).json();
+        if (j.error) throw new Error(j.error);
+        if (j.l) pinta(j.l);
+      }
+    }
+    document.getElementById('tvFi').addEventListener('change', async function (e) {
+      var fs = Array.from(e.target.files), us = document.getElementById('tvUs').value, errs = [];
+      for (var k = 0; k < fs.length; k++) { try { await puja(fs[k], us, k + 1, fs.length); } catch (x) { errs.push(fs[k].name + ': ' + x.message); } }
+      e.target.value = ''; est.textContent = errs.length ? '⚠ ' + errs.join(' · ') : <?= json_encode(t('Fet')) ?>;
+    });
+  })();
   // Esborrar la botiga (amb pregunta)
   var b = document.getElementById('besb'), f = document.getElementById('fitxa');
   if (b && f) b.addEventListener('click', function () { window.erpPregunta(f.dataset.msg).then(function (si) { if (si) { document.getElementById('accio').value = 'esborrar'; f.submit(); } }); });

@@ -36,7 +36,7 @@ if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (strlen($raw) > 30000 || !is_array(json_decode($raw, true))) json_out(['error' => 'Estat no vàlid.'], 400);
     $f = visor_dir() . '/' . visor_clau();
     @file_put_contents($f . '.json', $raw, LOCK_EX);
-    $b = botiga_clau(); if (!is_file($f . '.bot') || trim((string)@file_get_contents($f . '.bot')) !== $b) @file_put_contents($f . '.bot', $b);   // de quina botiga és (fotos del visor)
+    if (!is_file($f . '.media.json') || filemtime($f . '.media.json') < time() - 60) visor_media_escriu();   // imatges i vídeos de l'Oficina (com a molt cada minut)
     // «mirant» = hi ha una tauleta que ha preguntat fa poc (visor.php toca <clau>.vist): si no, la caixa no envia cada canvi
     json_out(['ok' => true, 'mirant' => is_file($f . '.vist') && filemtime($f . '.vist') > time() - 30]);
 }
@@ -86,7 +86,7 @@ if ($a === 'caja') {
         'botiga'  => botiga_clau(),
         // VISOR DE CLIENT (2.47): el de Gestió (casella, tipus i els dos missatges, com el tpvwin) i la clau de la pantalla de tauleta
         'visor'   => (function () { require_once __DIR__ . '/inc/ajustes.php'; $j = ajustes();
-                         return ['on' => !empty($j['visor']), 'tipo' => (string)($j['visor_tipo'] ?? 'POS'), 'm1' => (string)($j['visor_1'] ?? ''), 'm2' => (string)($j['visor_2'] ?? ''), 'clau' => visor_clau()]; })(),
+                         return ['on' => !empty($j['visor']), 'tipo' => (string)($j['visor_tipo'] ?? 'POS'), 'm1' => (string)($j['visor_1'] ?? ''), 'm2' => (string)($j['visor_2'] ?? ''), 'clau' => visor_clau(), 'media' => visor_media_escriu()]; })(),
         'tic'     => (function () { $e = tiquet_fila(); $t = fn($k) => trim((string)($e[$k] ?? ''));
                          return ['cab' => array_values(array_filter([$t('em_cab2'), $t('em_cab3'), $t('em_cab4')])), 'tit' => $t('em_cab1') ?: (string)cfg('nombre'), 'nif' => $t('em_dni'),
                                  'pie' => array_values(array_filter([$t('em_lin1'), $t('em_lin2'), $t('em_lin3')]))]; })(),

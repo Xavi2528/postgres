@@ -7,6 +7,8 @@ erpweb/sql_*/
 # Claves y datos de cada instalación de tpvweb
 config.local.php
 tpvweb/data/
+# Imatges i vídeos del visor de client (es pugen des de l'Oficina › Botigues › Visor)
+tpvweb/media/
 # Paquetes de tienda (llevan ventas reales) y tablas Paradox reales
 *.MMM
 *.mmm

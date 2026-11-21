@@ -1738,7 +1738,7 @@ async function visorUsb(s) {
 function visorEstat(s) {
   if (!D || !VIS) return;
   const v = D.visor || {};
-  VIS.st = Object.assign({nom: D.nombre || '', m1: v.m1 || '', m2: v.m2 || '', t: Date.now()}, s);
+  VIS.st = Object.assign({nom: D.nombre || '', m1: v.m1 || '', m2: v.m2 || '', media: v.media || [], t: Date.now()}, s);   // media: imatges/vídeos de l'Oficina (2.52)
   visorEnvia();
 }
 function visorEnvia() {
@@ -1759,14 +1759,7 @@ function visorTicket() {
   VIS.fiFins = 0;
   if (visorAmagat()) { visorEstat({m: 'idle'}); return; }
   const iSel = sel >= 0 && sel < lines.length ? sel : lines.length - 1, l = lines[iSel];
-  visorEstat({m: 'lin', sel: iSel, img: visorImgArt(l.art), l: {d: l.d, can: l.can, pre: l.pre, imp: r2(l.can * l.pre)}, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)})), tot: total()});
-}
-// 2.51: la foto del botó de l'article (la mateixa que surt a la pantalla de la caixa) per a la part dreta del visor
-let visImgs = null;
-function visorImgArt(art) {
-  if (!D || !D.imgs || !art) return '';
-  if (!visImgs) { visImgs = {}; D.conf.forEach(r => { if (r[4] && r[9] && !visImgs[r[4]]) visImgs[r[4]] = 'assets/bmp/' + r[9].split(/[\\/]/).pop().replace(/\.bmp$/i, '').normalize('NFC').toLowerCase() + '.png'; }); }
-  return visImgs[art] || '';
+  visorEstat({m: 'lin', sel: iSel, l: {d: l.d, can: l.can, pre: l.pre, imp: r2(l.can * l.pre)}, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)})), tot: total()});
 }
 function visorTotal(t) {
   if (visorAmagat()) return;

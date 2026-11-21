@@ -6,19 +6,11 @@
 $k = (string)($_GET['k'] ?? '');
 if (!preg_match('/^[0-9a-f]{24}$/', $k)) { http_response_code(404); exit('Visor no encontrado'); }
 $f = __DIR__ . '/data/visor/' . $k;
-// 2.51: FOTOS de publicitat (part dreta): les de la botiga d'aquest terminal (<clau>.bot, el posa la caixa). Llista i cada foto.
-if (isset($_GET['fotos']) || isset($_GET['foto'])) {
-    $bot = is_file($f . '.bot') ? preg_replace('/[^a-f0-9]/', '', (string)@file_get_contents($f . '.bot')) : '';
-    $dir = __DIR__ . '/data/visor/fotos/' . $bot;
-    if (isset($_GET['fotos'])) {
-        header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
-        $o = []; if ($bot !== '' && is_dir($dir)) foreach ((array)glob($dir . '/*') as $x) if (is_file($x) && preg_match('/^[a-z0-9_-]{1,60}\.(jpe?g|png|webp)$/', basename($x))) $o[] = basename($x);
-        sort($o, SORT_NATURAL); echo json_encode($o); exit;
-    }
-    $n = (string)$_GET['foto'];
-    if ($bot === '' || !preg_match('/^[a-z0-9_-]{1,60}\.(jpe?g|png|webp)$/', $n) || !is_file("$dir/$n")) { http_response_code(404); exit; }
-    header('Content-Type: ' . (str_ends_with($n, '.png') ? 'image/png' : (str_ends_with($n, '.webp') ? 'image/webp' : 'image/jpeg')));
-    header('Cache-Control: public, max-age=86400'); readfile("$dir/$n"); exit;
+// 2.52: IMATGES I VÍDEOS de l'Oficina › Botigues › Visor (la caixa escriu la llista a <clau>.media.json, com a molt cada minut)
+if (isset($_GET['media'])) {
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+    if (is_file($f . '.media.json')) readfile($f . '.media.json'); else echo 'null';
+    exit;
 }
 if (isset($_GET['j'])) {
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
@@ -39,11 +31,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 #pant{position:fixed;inset:0;display:grid;grid-template-columns:1fr 1fr;background:var(--bg)}
 #app{position:relative;display:flex;flex-direction:column;gap:1.5vh;padding:2vh 1.5vw;box-sizing:border-box;min-width:0;min-height:0}
 #pub{position:relative;overflow:hidden;background:#fff;border-left:3px solid #222;min-width:0;min-height:0}
-#pub img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .8s}
-#pub img.on{opacity:1}
-#pub .art{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:#fff;padding:3vh 2vw;text-align:center}
-#pub .art img{position:static;opacity:1;width:auto;height:auto;max-width:90%;max-height:62%;object-fit:contain}
-#pub .art b{font-size:clamp(20px,5vmin,52px)}#pub .art span{font-size:clamp(24px,7vmin,72px);font-weight:800;color:#1d56a5}
+/* 2.52: imatges i vídeos (LATERAL a #pub, ESPERA a #espera, a tota la pantalla amb la caixa parada) */
+.car{position:absolute;inset:0;overflow:hidden}
+.car>img,.car>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .8s}
+.car>.on{opacity:1}
+#espera{position:fixed;inset:0;z-index:5;background:#000;display:none}
+#espera.on{display:block}
 #pub .buit{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;color:var(--ac);font-size:clamp(22px,6vmin,60px);font-weight:700;text-align:center;padding:2vw}
 #pub .buit img{position:static;opacity:1;width:28%;height:auto}
 @media (orientation:portrait){#pant{grid-template-columns:1fr;grid-template-rows:1.3fr 1fr}#pub{border-left:0;border-top:3px solid #222}}
@@ -66,7 +59,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .fi .g{font-size:5vmin;color:var(--ac)}
 #peu{position:fixed;left:8px;bottom:4px;font-size:11px;color:#0000002e;text-decoration:none}
 </style></head><body>
-<div id="pant"><div id="app"></div><div id="pub"></div></div>
+<div id="pant"><div id="app"></div><div id="pub"></div></div><div id="espera"></div>
 <a id="peu" href="tpv.html" target="_top" title="Volver a la entrada"><?= htmlspecialchars($n !== '' ? $n : 'Visor', ENT_QUOTES) ?> · salir</a>
 <script>
 // 2.50: sempre dins del marc tpv.html (com totes les pantalles del TPV): és el que manté la PANTALLA COMPLETA
@@ -83,7 +76,7 @@ function pinta(s) {
   // si la caixa fa estona que no diu res (tancada, sense connexió), no es queda un tiquet vell a la pantalla
   const vell = st.t && Date.now() - st.t > 5 * 60000 && st.m !== 'idle';
   const m = !st.m || vell ? 'idle' : st.m;
-  pintaPub();
+  pintaPub(m);
   const clau =JSON.stringify([m, st.ls, st.sel, st.tot, st.camb, st.ent, st.nom, st.m1, st.m2, st.l && st.l.d]);
   if (clau === ult && m !== 'idle') return; ult = clau;
   $app.textContent = '';
@@ -112,44 +105,56 @@ function pinta(s) {
   $app.append(p);
   const on = sc.querySelector('tr.sel') || bd.lastElementChild; if (on) on.scrollIntoView({block: 'nearest'});
 }
-// ---- PART DRETA (2.51): mentre es marca un article amb foto (la del seu botó a la caixa), la foto de l'article; si no,
-//      les fotos de publicitat de la botiga una darrere l'altra (8 s); sense fotos, el logo i el nom de la botiga.
-const $pub = document.getElementById('pub');
-let fotos = [], iFoto = -1, tFoto = null, modePub = '';
-async function carregaFotos() {
-  try {
-    const r = await fetch('visor.php?k=' + K + '&fotos=1', {cache: 'no-store'}); if (!r.ok) return;
-    const l = await r.json();
-    if (Array.isArray(l) && JSON.stringify(l) !== JSON.stringify(fotos)) { fotos = l; iFoto = -1; modePub = ''; pintaPub(); }
-  } catch (e) {}
-}
-function pintaPub() {
-  if (st.m === 'lin' && st.img && /^assets\/bmp\/[^/]+\.png$/.test(st.img)) {
-    const k = 'art|' + st.img + '|' + (st.l ? st.l.d + st.l.pre : ''); if (modePub === k) return; modePub = k; clearTimeout(tFoto);
-    $pub.textContent = ''; const d = el('div', 'art'), im = el('img');
-    im.onerror = () => { st.img = ''; modePub = ''; pintaPub(); }; im.src = st.img;
-    d.append(im, el('b', '', st.l ? st.l.d : ''), el('span', '', st.l ? eu(st.l.pre) + ' €' : '')); $pub.append(d); return;
-  }
-  if (!fotos.length) {
-    const k = 'buit|' + (st.nom || ''); if (modePub === k) return; modePub = k; clearTimeout(tFoto);
-    $pub.textContent = ''; const d = el('div', 'buit'), im = el('img'); im.src = 'assets/icon-512.png?v=2'; im.alt = '';
-    d.append(im, el('div', '', st.nom || '')); $pub.append(d); return;
-  }
-  if (modePub === 'fotos') return; modePub = 'fotos'; $pub.textContent = ''; seguent();
-}
-function seguent() {
-  clearTimeout(tFoto); if (modePub !== 'fotos' || !fotos.length) return;
-  iFoto = (iFoto + 1) % fotos.length;
-  const im = el('img'); im.alt = '';
-  im.onload = () => {
-    if (modePub !== 'fotos') return;
-    $pub.append(im); requestAnimationFrame(() => im.classList.add('on'));
-    $pub.querySelectorAll('img.on').forEach(x => { if (x !== im) { x.classList.remove('on'); setTimeout(() => x.remove(), 900); } });
+// ---- IMATGES I VÍDEOS (2.52, Oficina › Botigues › Visor). LATERAL (L/A): a la dreta del tiquet, una darrere l'altra.
+//      ESPERA (E/A): a tota la pantalla quan la caixa està parada (si no n'hi ha, la pantalla d'espera de sempre). Imatges 8 s; vídeos sencers, sense so.
+function Carrusel(box) { this.box = box; this.items = []; this.i = -1; this.t = null; this.clau = null; }
+Carrusel.prototype.posa = function (items) {
+  const c = JSON.stringify(items); if (c === this.clau) return;
+  this.clau = c; this.items = items; this.i = -1; this.box.textContent = ''; this.seg();
+};
+Carrusel.prototype.atura = function () { clearTimeout(this.t); this.box.querySelectorAll('video').forEach(v => v.pause()); this.box.textContent = ''; this.clau = null; };
+Carrusel.prototype.seg = function () {
+  clearTimeout(this.t); if (!this.items.length) return;
+  const me = this, it = this.items[this.i = (this.i + 1) % this.items.length], sol = this.items.length === 1;
+  const mostra = x => {
+    if (me.items[me.i] !== it) return;
+    me.box.append(x); requestAnimationFrame(() => x.classList.add('on'));
+    me.box.querySelectorAll('.on').forEach(y => { if (y !== x) { y.classList.remove('on'); setTimeout(() => { if (y.pause) y.pause(); y.remove(); }, 900); } });
   };
-  im.src = 'visor.php?k=' + K + '&foto=' + encodeURIComponent(fotos[iFoto]);
-  tFoto = setTimeout(seguent, fotos.length > 1 ? 8000 : 600000);
+  if (it.t === 'V') {
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.loop = sol;
+    v.oncanplay = () => { v.oncanplay = null; mostra(v); v.play().catch(() => {}); };
+    v.onended = () => me.seg();
+    v.onerror = () => { me.t = setTimeout(() => me.seg(), 2000); };
+    v.src = it.u;
+    if (!sol) this.t = setTimeout(() => me.seg(), 10 * 60000);   // per si un vídeo es penja
+  } else {
+    const im = new Image(); im.alt = ''; im.onload = () => mostra(im); im.onerror = () => { me.t = setTimeout(() => me.seg(), 1000); }; im.src = it.u;
+    if (!sol) this.t = setTimeout(() => me.seg(), 8000);
+  }
+};
+const $pub = document.getElementById('pub'), $esp = document.getElementById('espera');
+const carLat = new Carrusel(el('div', 'car')), carEsp = new Carrusel($esp);
+let mediaSrv = null, modePub = '';
+async function carregaMedia() {
+  try { const r = await fetch('visor.php?k=' + K + '&media=1', {cache: 'no-store'}); if (r.ok) { const l = await r.json(); if (Array.isArray(l)) { mediaSrv = l; ult = ''; pinta(st); } } } catch (e) {}
 }
-carregaFotos(); setInterval(carregaFotos, 60000);
+function pintaPub(m) {
+  const tots = (mediaSrv || st.media || []).filter(x => x && typeof x.u === 'string' && /^media\/visor\/[a-f0-9]{20}\/[^/]+$/.test(x.u));
+  const lat = tots.filter(x => x.us === 'L' || x.us === 'A'), esp = tots.filter(x => x.us === 'E' || x.us === 'A');
+  // ESPERA: caixa parada i hi ha imatges / vídeos d'espera → a tota la pantalla
+  if (m === 'idle' && esp.length) { $esp.classList.add('on'); carEsp.posa(esp); } else { $esp.classList.remove('on'); carEsp.atura(); }
+  // LATERAL
+  if (lat.length) {
+    if (modePub !== 'car') { modePub = 'car'; $pub.textContent = ''; $pub.append(carLat.box); }
+    carLat.posa(lat);
+  } else {
+    const k = 'buit|' + (st.nom || ''); if (modePub === k) return; modePub = k; carLat.atura();
+    $pub.textContent = ''; const d = el('div', 'buit'), im = el('img'); im.src = 'assets/icon-512.png?v=2'; im.alt = '';
+    d.append(im, el('div', '', st.nom || '')); $pub.append(d);
+  }
+}
+carregaMedia(); setInterval(carregaMedia, 60000);
 pinta({});
 // Mateix PC que la caixa: a l'instant
 try { const bc = new BroadcastChannel('tpv-visor-' + K); bc.onmessage = e => { rebutBc = Date.now(); pinta(e.data); }; } catch (e) {}
