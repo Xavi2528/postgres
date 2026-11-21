@@ -159,13 +159,12 @@ document.addEventListener('click', function (e) {
 <?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
-<?php if ($deps || $altresDeps): ?>
-<div class="deps" role="group" aria-label="Dependentes">
-  <?php foreach ($deps as $c => $n) echo '<button type="button" class="dep" data-c="' . h($c) . '">' . h($n) . '</button>'; ?>
+<?php $grid = $deps || $altresDeps; if ($grid): // 21/11/2026: dependentes a l'esquerra; a la dreta usuari (3 xifres) i a sota contrasenya (9); abaix a la dreta «Todas» ?>
+<div class="entgrid"><div class="deps" role="group" aria-label="Dependentes">
+  <?php foreach ($deps as $c => $n) echo '<button type="button" class="dep" data-c="' . h($c) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . '</button>'; ?>
   <?php if (!$deps) echo '<p class="mut">Esta tienda no tiene dependientas en su ficha (Oficina › Botigues › Caixer/a).</p>'; ?>
-</div>
-<?php if ($altresDeps): ?><div class="depsfoot"><select id="seltotes" hidden><option value="">— Dependienta de otra tienda —</option><?php foreach ($altresDeps as $c => $n) echo '<option value="' . h($c) . '">' . h($n) . '</option>'; ?></select>
-  <button type="button" id="btotes" class="sec">Todas</button></div><?php endif; ?>
+</div><div class="entdreta">
+<?php endif; ?>
 <script>
 // Tocar una dependenta (o triar-la a «Todas»): el seu codi queda posat i es demana la contrasenya
 (function () {
@@ -203,6 +202,26 @@ document.addEventListener('click', function (e) {
 <label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" required<?= $reintento ? ' autofocus' : '' ?>></label>
 <button>Entrar</button>
 </div>
+<?php if ($grid): ?>
+<?php $totesDeps = $deps + $altresDeps; asort($totesDeps, SORT_NATURAL | SORT_FLAG_CASE); ?>
+<div class="depsfoot"><button type="button" id="btotes" class="sec">👥 Todas</button></div>
+</div></div>
+<div class="totespop" id="totespop" hidden><div class="tpbox"><div class="tptit"><b>Todas las dependientas de la empresa</b><button type="button" id="tptanca" class="sec">✕ Cerrar</button></div>
+  <div class="tplist"><?php foreach ($totesDeps as $c => $n) echo '<button type="button" class="dep" data-c="' . h($c) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . (isset($deps[$c]) ? '' : ' <small class="mut">otra tienda</small>') . '</button>'; ?></div></div></div>
+<script>
+// Tocar una dependenta (aquí o a «Todas»): el seu codi queda posat i es demana la contrasenya
+(function () {
+  var pop = document.getElementById('totespop');
+  function tria(c) { var i = document.getElementById('codigo'), p = document.querySelector('input[name=clave]'); if (!i) return; i.value = c; i.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelectorAll('.dep').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); }); if (pop) pop.hidden = true; if (p) { p.value = ''; p.focus(); } }
+  document.querySelectorAll('.dep').forEach(function (b) { b.addEventListener('click', function () { tria(b.dataset.c); }); });
+  document.getElementById('btotes').addEventListener('click', function () { pop.hidden = false; });
+  document.getElementById('tptanca').addEventListener('click', function () { pop.hidden = true; });
+  pop.addEventListener('click', function (e) { if (e.target === pop) pop.hidden = true; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) pop.hidden = true; });
+})();
+</script>
+<?php endif; ?>
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if (!empty($tFixa) && count($tiendas) > 1): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;botiga=1">Cambiar tienda</a> · <?php endif; ?><a href="entrar.php?otra=1">Otra empresa</a> · Versión <?= h(VERSION) ?></p></form>
 <?php if (freno_bloqueado('login')): ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="margin-top:12px"><h2 style="margin:0 0 6px">🔒 Entrada bloqueada</h2>
