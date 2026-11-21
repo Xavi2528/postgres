@@ -81,7 +81,8 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
                 'usuario_id' => (int)$u['id'], 'usuario_nom' => $u['nombre'], 'tra_cod' => $t['tra_cod'] !== null ? (int)$t['tra_cod'] : null,
                 'responsable' => (int)$u['responsable'], 'central_chk' => time(), 'mestra' => !empty($acc['mestra']) ? 1 : 0];
             $tc = $t['tra_cod'] !== null ? (int)$t['tra_cod'] : (ctype_digit((string)$u['codigo']) ? (int)$u['codigo'] : 0);
-            if ($tc > 0) $_SESSION['fitxar_entrada'] = $tc;   // a la caixa queda fitxada a la presència (api caja)
+            $modeVisor = ($_POST['modo'] ?? '') === 'visor';   // 2.49: botó «Visor» de l'entrada → triar el terminal i obrir el visor de client (no entra a la caixa ni fitxa)
+            if ($tc > 0 && !$modeVisor) $_SESSION['fitxar_entrada'] = $tc;   // a la caixa queda fitxada a la presència (api caja)
             exc('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [(int)$u['id']]);
             central_log('entrar', $u['codigo'] . ' ' . $u['nombre'] . (!empty($acc['mestra']) ? ' (llave maestra)' : ''), (int)$emp['id'], (int)$u['id'], (int)$t['id']);
             $ck = ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'];
@@ -90,7 +91,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
             // y la tienda sale ya elegida; un terminal de «Totes les botigues» no la recuerda: cada vez se elige la tienda (21/11/2026)
             if (term_totes_botigues()) setcookie($ckTienda, '', ['expires' => time() - 3600] + $ck);
             else setcookie($ckTienda, (string)(int)$t['id'], $ck);
-            header('Location: caja.php'); exit;
+            header('Location: ' . ($modeVisor ? 'visor_tria.php?e=' . rawurlencode($slug) : 'caja.php')); exit;
         }
         freno_fallo('login'); usleep(600000);
         central_log('entrar_fallo', mb_substr($codigo, 0, 20), (int)$emp['id'], null, $tid ?: null);
@@ -130,6 +131,14 @@ if ($emp && $tieDeps && nombre_base_ok($bdE) && preg_match('/^[a-f0-9]{32}$/', (
         }
     } catch (Throwable $e) { error_log('tpvweb entrar deps: ' . $e->getMessage()); }
 }
+// 2.49: el botó «Visor» només està actiu si alguna caixa de la botiga (la fixada, o qualsevol de les que es poden triar) està oberta ara
+$visorOk = false;
+if ($emp) {
+    foreach ($tFixa ? [$tFixa] : $tiendas as $t) {
+        $enEmp = !empty($t['en_empresa']) && nombre_base_ok((string)($emp['base_tpv'] ?? ''));
+        if (visor_actius(botiga_clau_de((string)($enEmp ? $emp['base_tpv'] : $t['db_nombre']), (int)$t['codigo']))) { $visorOk = true; break; }
+    }
+}
 $reintento = $err !== '' && trim((string)($_POST['codigo'] ?? '')) !== '';   // clave equivocada: el cuadro de la clave sale vacío y con el cursor
 $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$/', $ult)) $ult = '';
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -149,6 +158,10 @@ document.addEventListener('click', function (e) {
 .ent-tq .tq-f{display:flex;flex:1}.ent-tq button{font:700 clamp(16px,2.8vh,26px) system-ui,sans-serif;border:1px solid #aaa;background:linear-gradient(#fff,#e8e8e8);margin:0;min-width:0;cursor:pointer;color:#111;border-radius:0;padding:0}
 .ent-tq button.vac{visibility:hidden}.ent-tq button.on,.ent-tq button:active{background:#ffe08a}
 .ent-pin{width:min(420px,96vw);margin-top:10px}
+.entmodes{display:flex;gap:8px;margin:4px 0 10px}.entmode{flex:1;font-size:20px;padding:10px 8px;background:#fff;color:#8a5a1f;border:2px solid #c9b48f}
+.entmode.on{background:#8a5a1f;color:#fff;border-color:#8a5a1f}
+.entvis{background:#fff6e3;border:1px solid #e0c48a;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-size:15px}
+.entvisult{display:inline-block;margin:6px 0 2px;font-size:18px;font-weight:700}
 </style>
 </head><body class="login">
 <?php if (!$emp): ?>
@@ -164,6 +177,12 @@ document.addEventListener('click', function (e) {
 <?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
+<?php // 2.49: TIENDA (entrar a la caixa, com sempre) o VISOR (aquest aparell fa de pantalla per al client: es tria el terminal i ja està) ?>
+<input type="hidden" name="modo" id="modo" value="<?= ($_POST['modo'] ?? '') === 'visor' && $visorOk ? 'visor' : 'tienda' ?>">
+<div class="entmodes" role="group" aria-label="Qué abrir"><button type="button" class="entmode" data-m="tienda">🏪 Tienda</button><button type="button" class="entmode" data-m="visor"<?= $visorOk ? '' : ' disabled title="Ninguna caja abierta ahora en esta tienda"' ?>>🖥 Visor<?= $visorOk ? '' : '<small style="display:block;font-size:12px;font-weight:400">ninguna caja abierta</small>' ?></button></div>
+<div id="visAv" class="entvis" hidden><b>Visor de cliente:</b> esta pantalla mostrará al cliente lo que se vende en un terminal.
+  <span id="visUlt" hidden><br><a href="#" id="visUltA" target="_top" class="entvisult"></a></span>
+  <br><small>Para elegir el terminal, entra una vez con tu código y contraseña (no se queda abierta la caja).</small></div>
 <?php $grid = $deps || $altresDeps; if ($grid): // 21/11/2026: dependentes a l'esquerra; a la dreta usuari (3 xifres) i a sota contrasenya (9); abaix a la dreta «Todas» ?>
 <div class="entgrid"><div class="deps" role="group" aria-label="Dependentes">
   <?php foreach ($deps as $c => $n) echo '<button type="button" class="dep" data-c="' . h($c) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . '</button>'; ?>
@@ -218,6 +237,23 @@ document.addEventListener('click', function (e) {
 </script>
 <?php endif; ?>
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if (!empty($tFixa) && count($tiendas) > 1): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;botiga=1">Cambiar tienda</a> · <?php endif; ?><a href="entrar.php?otra=1">Otra empresa</a> · Versión <?= h(VERSION) ?></p></form>
+<script>
+// 2.49: Tienda / Visor. En mode Visor el botó d'entrar porta a triar el terminal; si aquest aparell ja feia de visor, enllaç directe al darrer.
+(function () {
+  var m = document.getElementById('modo'); if (!m) return;
+  var av = document.getElementById('visAv'), bt = document.querySelector('form.card button:not([type])');
+  function pon(v) {
+    m.value = v; document.querySelectorAll('.entmode').forEach(function (b) { b.classList.toggle('on', b.dataset.m === v); });
+    av.hidden = v !== 'visor'; if (bt) bt.textContent = v === 'visor' ? 'Elegir terminal ›' : 'Entrar';
+  }
+  document.querySelectorAll('.entmode').forEach(function (b) { b.addEventListener('click', function () { pon(b.dataset.m); }); });
+  try {
+    var u = JSON.parse(localStorage.getItem('tpv_visor_ult') || 'null');
+    if (u && /^visor\.php\?k=[0-9a-f]{24}/.test(u.u)) { var a = document.getElementById('visUltA'); a.href = u.u; a.textContent = '▶ Abrir el último visor: ' + (u.n || 'terminal'); document.getElementById('visUlt').hidden = false; }
+  } catch (e) {}
+  pon(m.value);
+})();
+</script>
 <?php if (freno_bloqueado('login')): ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="margin-top:12px"><h2 style="margin:0 0 6px">🔒 Entrada bloqueada</h2>
 <p>Ha habido demasiados intentos fallidos. Se desbloquea sola 15 minutos después del último fallo, o ahora con la llave maestra:</p>

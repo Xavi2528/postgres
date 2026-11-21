@@ -13,6 +13,7 @@ if (isset($_GET['j'])) {
     readfile($f . '.json'); exit;
 }
 header('Cache-Control: no-store');
+$n = mb_substr(trim((string)($_GET['n'] ?? '')), 0, 60);   // nom (botiga · terminal) quan s'obre des de l'entrada: només per ensenyar-lo petit
 ?><!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor</title><meta name="theme-color" content="#1b1410">
@@ -35,10 +36,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .fi{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;font-size:6vmin;text-align:center}
 .fi .c{font-size:12vmin;font-weight:800;color:var(--ok)}
 .fi .g{font-size:5vmin;color:var(--ac)}
+#peu{position:fixed;left:8px;bottom:6px;font-size:12px;color:#ffffff40;text-decoration:none}
 </style></head><body>
 <div id="app"></div>
+<a id="peu" href="tpv.html" title="Volver a la entrada"><?= htmlspecialchars($n !== '' ? $n : 'Visor', ENT_QUOTES) ?> · salir</a>
 <script>
 const K = <?= json_encode($k) ?>, $app = document.getElementById('app');
+// aquest aparell recorda el darrer visor (a l'entrada, «Visor» ofereix tornar-hi directament)
+try { const p = new URLSearchParams(location.search), n = p.get('n') || ''; localStorage.setItem('tpv_visor_ult', JSON.stringify({u: 'visor.php?k=' + K + (n ? '&n=' + encodeURIComponent(n) : ''), n: n || 'terminal'})); } catch (e) {}
 const eu = v => (+v || 0).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const qn = v => String(+(+v).toFixed(3)).replace('.', ',');
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };

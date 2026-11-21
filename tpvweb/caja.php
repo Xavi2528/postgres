@@ -1108,7 +1108,7 @@ $('sorBody').onclick = async e => {
 };
 function finSortir() {            // se cierra la sesión, se quita la pantalla completa y se intenta cerrar la ventana
   const cerrar = () => { try { window.top.close(); } catch (e) {} try { window.close(); } catch (e) {} };
-  fetch('login.php?salir=1').finally(async () => {
+  visorTanca().then(() => fetch('login.php?salir=1')).finally(async () => {
     try { const d = window.top.document; if (d.fullscreenElement) await d.exitFullscreen(); } catch (e) {}
     cerrar();
     document.body.innerHTML = '<div style="font:22px system-ui,sans-serif;padding:40px;text-align:center">Sesión cerrada.<br><br>'
@@ -1796,6 +1796,15 @@ function pintaVis() {
 }
 // En obrir la caixa: si a Gestió hi ha visor i ja es va triar el port un altre dia, es connecta sol
 function visorInicia() { if (D.visor && D.visor.on) visorConnecta(false); visorTicket(); }
+// 2.49: «aquesta caixa està oberta» — cada minut s'avisa el servidor encara que no hi hagi cap tauleta (el botó Visor de l'entrada
+// només deixa triar terminals amb la caixa oberta). En sortir (Sortir), s'avisa que està tancada.
+setInterval(() => { if (D && VIS && VIS.st && !senseXarxa) { VIS.ultEnv = 0; visorEnvia(); } }, 60000);
+function visorTanca() {
+  if (!D || !VIS) return Promise.resolve();
+  VIS.st = Object.assign({}, VIS.st || {}, {m: 'idle', tancat: 1, t: Date.now()}); clearTimeout(VIS.envT); visorUsb(VIS.st);
+  try { if (VIS.bc) VIS.bc.postMessage(VIS.st); } catch (e) {}
+  return fetchT('api.php?a=visor_estat', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(VIS.st)}, 4000).catch(() => {});
+}
 // Després de cada tiquet: qui fa el següent? Si només n'hi ha una (en actiu), es queda ella i se segueix.
 async function seguentDependenta() {
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}

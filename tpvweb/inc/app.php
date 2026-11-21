@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.48 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.49 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -279,7 +279,35 @@ function ex(string $sql, array $p = []): int { $s = db()->prepare($sql); $s->exe
 /** Clau curta de la botiga/base (2.44-2.45): els tiquets guardats SENSE CONNEXIÓ a l'aparell porten aquesta clau i només s'envien
  *  (i només bloquegen el tancament de caixa) a la mateixa botiga. */
 function botiga_clau(): string {
-    return substr(sha1(es_multi() ? ($_SESSION['tienda_db'] ?? '') . ':' . ($_SESSION['tienda_cod'] ?? '') : (string)(cfg('db_name') ?: cfg('db_prefix') . year())), 0, 12);
+    return es_multi() ? botiga_clau_de((string)($_SESSION['tienda_db'] ?? ''), (int)($_SESSION['tienda_cod'] ?? 0))
+                      : substr(sha1((string)(cfg('db_name') ?: cfg('db_prefix') . year())), 0, 12);
+}
+/** La mateixa clau sense sessió (entrar.php, per saber si una botiga té alguna caixa oberta): base de la sessió i codi de botiga. */
+function botiga_clau_de(string $db, int $cod): string { return substr(sha1($db . ':' . ($cod ?: '')), 0, 12); }
+/** VISOR DE CLIENT en tauleta o 2n monitor (2.47-2.49): clau de cada botiga + terminal per obrir visor.php?k=… sense entrar al TPV.
+ *  L'estat (què es ven ara) va a data/visor/<clau>.json (data/ no es pot baixar des d'internet; només visor.php el llegeix per la clau).
+ *  $ter = número de terminal (sense: el d'aquest aparell). */
+function visor_dir(): string { $d = dirname(__DIR__) . '/data/visor'; if (!is_dir($d)) @mkdir($d, 0775, true); return $d; }
+function visor_clau(?int $ter = null, ?string $bot = null): string {
+    static $s = null;
+    if ($s === null) {
+        $f = visor_dir() . '/.secret';
+        $s = is_file($f) ? trim((string)@file_get_contents($f)) : '';
+        if (strlen($s) < 32) { $s = bin2hex(random_bytes(32)); @file_put_contents($f, $s, LOCK_EX); }
+    }
+    return substr(hash_hmac('sha256', ($bot ?? botiga_clau()) . ':' . ($ter ?? (int)(term_actual()['ter_cod'] ?? 0)), $s), 0, 24);
+}
+/** El terminal té la CAIXA OBERTA ara (2.49): la caixa avisa cada minut (visor_estat) i en sortir posa «tancat». */
+function visor_actiu(string $clau): bool {
+    $f = visor_dir() . '/' . $clau . '.json';
+    if (!is_file($f) || filemtime($f) < time() - 180) return false;
+    $j = json_decode((string)@file_get_contents($f), true);
+    return is_array($j) && empty($j['tancat']);
+}
+/** Terminals (1..99) d'una botiga amb la caixa oberta, sense sessió: [número, ...] */
+function visor_actius(string $bot): array {
+    $o = []; for ($t = 1; $t <= 99; $t++) if (visor_actiu(visor_clau($t, $bot))) $o[] = $t;
+    return $o;
 }
 function money($v): string { return number_format((float)$v, 2, ',', '.') . ' €'; }
 function num($s): ?float {
@@ -345,7 +373,7 @@ function require_login(bool $api = false): void {
         term_apuntar_entrada();
     }
     // Solo la caja (y la impresión de tickets) está abierta a la dependienta; el resto va por "Funcions" con su código.
-    if (!$api && !in_array($pag, ['caja.php', 'ticket.php', 'aparell.php'], true)) {
+    if (!$api && !in_array($pag, ['caja.php', 'ticket.php', 'aparell.php', 'visor_tria.php'], true)) {
         if (empty($_SESSION['func']) || $_SESSION['func'] < time() - 1800) { unset($_SESSION['func']); header('Location: caja.php'); exit; }
         $_SESSION['func'] = time();   // se renueva con la actividad (caduca a los 30 min sin usar)
         $need = (array)(PERM_PAGINA[basename($_SERVER['SCRIPT_NAME'])] ?? []);    // basta con uno de los permisos de la lista
