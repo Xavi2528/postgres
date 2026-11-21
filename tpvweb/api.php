@@ -378,6 +378,33 @@ function tic_uuid_ja(string $u): void {
     try { $r = q1('SELECT tpv_z, tpv_doc, total, pagar, cambio, tornat FROM tpw_tic_uuid WHERE uuid = ?', [$u]); } catch (Throwable $e) { return; }
     if ($r) json_out(['ok' => true, 'repetit' => true, 'z' => (int)$r['tpv_z'], 'doc' => (int)$r['tpv_doc'], 'total' => (float)$r['total'], 'pagar' => (float)$r['pagar'], 'cambio' => (float)$r['cambio'], 'tornat' => (float)$r['tornat']]);
 }
+// DESCARTAR un tiquet fet SENSE CONNEXIÓ que no es pot enviar mai (2.46, 21/11/2026; p. ex. un article esborrat): treure'l de la llista
+// de l'aparell perquè no bloquegi el tancament de caixa. Cal la contrasenya d'una dependenta amb el permís «FUNCIONES - CERRAR CAJA»
+// o la llave maestra. Queda apuntat al registre d'activitat (què era, quant i per què) per poder-lo refer o revisar a l'Oficina.
+if ($a === 'off_descartar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $clau = trim((string)($in['clave'] ?? ''));
+    $ref = (string)($in['ref'] ?? ''); $uuid = strtolower((string)($in['uuid'] ?? ''));
+    if (!preg_match('/^T\d{1,5}-OFF-\d{1,7}$/', $ref) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $uuid)) json_out(['error' => 'Ticket no válido.'], 400);
+    if (freno_bloqueado('cod') && !desbloquear_maestra($clau)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+    $qui = null;
+    if (!es_maestra($clau)) {
+        caixers_oficina();   // botiga directa: els permisos de l'Oficina
+        $t = q1('SELECT g_cod, g_des, g_cla, g_acc FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
+        if (!$t) json_out(['error' => 'Elige primero la dependienta.'], 400);
+        $code = trim((string)($t['g_cla'] ?? ''));
+        if (directa_oficina() && ($B = base_empresa()) !== '') { try { $w = q1("SELECT g_cla FROM `$B`.trabajo WHERE g_cod = ?", [(int)$t['g_cod']]); if ($w) $code = trim((string)$w['g_cla']); } catch (Throwable $e) {} }
+        if ($code === '' || !preg_match('/^\d{4,9}$/', $clau) || !hash_equals($code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
+        if ((((string)($t['g_acc'] ?? ''))[5] ?? 'N') !== 'S') json_out(['error' => $t['g_des'] . ' no tiene permiso para cerrar caja: lo tiene que descartar quien lo tenga (o con la llave maestra).'], 403);
+        $qui = (int)$t['g_cod'];
+    }
+    // si al final sí que va arribar (UUID gravat), no es descarta res: la caixa només el treu de la llista
+    if (tic_uuid_tabla()) { $ja = q1('SELECT tpv_z, tpv_doc FROM tpw_tic_uuid WHERE uuid = ?', [$uuid]); if ($ja) json_out(['ok' => true, 'ja' => true, 'z' => (int)$ja['tpv_z'], 'doc' => (int)$ja['tpv_doc']]); }
+    registre_tpv('off_descartat', mb_substr($ref . ' ' . (string)($in['fec'] ?? '') . ' ' . (string)($in['hor'] ?? '') . ' total=' . number_format((float)($in['total'] ?? 0), 2, '.', '')
+        . ($qui === null ? ' (llave maestra)' : '') . ' · ' . (string)($in['lin'] ?? '') . ' · error: ' . (string)($in['err'] ?? ''), 0, 255), $qui);
+    json_out(['ok' => true]);
+}
 if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true);

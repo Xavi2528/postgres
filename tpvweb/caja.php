@@ -1628,10 +1628,60 @@ function pintaCua() {
   a.textContent = '📤 ' + meus.length + (meus.length === 1 ? ' ticket sin conexión' : ' tickets sin conexión') + ' pendiente' + (meus.length === 1 ? '' : 's') + ' de enviar' + (err ? ' · ' + err + ' con error (toca para ver)' : '') + (altres ? ' · ' + altres + ' de otra tienda' : '');
   a.style.display = meus.length || altres ? '' : 'none';
 }
+// Llista dels guardats (tocar l'avís taronja). Els que donen error es poden DESCARTAR (2.46): contrasenya de qui té el permís
+// de tancar caixa (o la llave maestra); queda al registre d'activitat amb el que portava, per refer-lo si cal.
+let cuaDesc = null;
 function veureCua() {
   const l = cuaLlegeix(); if (!l.length) return;
-  alert('Tickets guardados sin conexión en este aparato:\n\n' + l.map(e => e.ref + '  ' + e.fec.split('-').reverse().join('/') + ' ' + e.hor.slice(0, 5) + '  ' + es(e.t) + ' €' + (e.botiga !== (D.botiga || '') ? '  (otra tienda)' : '') + (e.err ? '\n    ⚠ ' + e.err : '')).join('\n') + '\n\nSe envían solos cuando hay conexión.');
-  if (!senseXarxa) enviaCua();
+  let m = $('mCua');
+  if (!m) {
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="mCua"><div class="box" style="max-width:760px"><h2>Tickets guardados sin conexión</h2><div id="cuaL" style="max-height:50vh;overflow:auto"></div>'
+      + '<div id="cuaD" style="display:none;margin-top:10px;padding:10px;border:2px solid #c00;border-radius:6px"><p id="cuaDT" style="margin:0 0 8px"></p>'
+      + '<p style="margin:0 0 8px">Contraseña de <b id="cuaDQ"></b> (con permiso de cerrar caja) o la llave maestra:</p>'
+      + '<input type="password" id="cuaDC" inputmode="numeric" autocomplete="off" style="font-size:22px;width:220px"> <button type="button" id="cuaDOk" class="bad" style="font-size:18px;padding:10px 16px">DESCARTAR</button> <button type="button" id="cuaDNo" class="sec" style="font-size:18px;padding:10px 16px">No</button><p class="err" id="cuaDE"></p></div>'
+      + '<p style="margin-top:12px"><button type="button" id="cuaEnv" style="font-size:18px;padding:10px 16px">📤 ENVIAR AHORA</button> <button type="button" class="sec" id="cuaTanca" style="font-size:18px;padding:10px 16px">Volver a la caja</button></p></div></div>');
+    m = $('mCua');
+    $('cuaTanca').onclick = () => shut('mCua');
+    $('cuaEnv').onclick = async () => { if (senseXarxa) { toast('Sin conexión: se enviarán cuando vuelva'); return; } await enviaCua(); pintaLlistaCua(); };
+    $('cuaL').onclick = e => { const b = e.target.closest('[data-desc]'); if (!b) return; obreDescarta(b.dataset.desc); };
+    $('cuaDNo').onclick = () => { cuaDesc = null; $('cuaD').style.display = 'none'; };
+    $('cuaDOk').onclick = descarta;
+    $('cuaDC').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); descarta(); } };
+  }
+  cuaDesc = null; $('cuaD').style.display = 'none'; pintaLlistaCua(); open('mCua');
+  if (!senseXarxa) enviaCua().then(pintaLlistaCua);
+}
+function pintaLlistaCua() {
+  const l = cuaLlegeix();
+  if (!l.length) { shut('mCua'); return; }
+  $('cuaL').innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:16px">' + l.map(e => {
+    const altra = e.botiga !== (D.botiga || '');
+    return `<tr style="border-bottom:1px solid #ddd"><td style="padding:6px 4px"><b>${esc(e.ref)}</b><br><small>${esc(e.fec.split('-').reverse().join('/') + ' ' + e.hor.slice(0, 5))} · ${esc(e.caj)}</small></td>`
+      + `<td style="text-align:right;padding:6px 4px;white-space:nowrap"><b>${es(e.t)} €</b><br><small>${esc(e.cob || 'Efectivo')}</small></td>`
+      + `<td style="padding:6px 4px">${altra ? '<small>De otra tienda: se envía al entrar en ella</small>' : e.err ? '<span style="color:#c00">⚠ ' + esc(e.err) + '</span>' : '<small>Pendiente de enviar</small>'}</td>`
+      + `<td style="padding:6px 4px">${!altra && e.err ? `<button type="button" class="bad" data-desc="${esc(e.uuid)}">Descartar…</button>` : ''}</td></tr>`;
+  }).join('') + '</table>';
+}
+function obreDescarta(uuid) {
+  const e = cuaLlegeix().find(x => x.uuid === uuid); if (!e) return;
+  cuaDesc = uuid; $('cuaDE').textContent = ''; $('cuaDC').value = '';
+  $('cuaDT').innerHTML = '<b>Descartar ' + esc(e.ref) + ' (' + es(e.t) + ' €)?</b> El ticket NO quedará grabado en la caja: si se cobró, hay que volver a hacerlo. Queda anotado en el registro de la Oficina.';
+  $('cuaDQ').textContent = cajero ? cajero.n : '—';
+  $('cuaD').style.display = ''; setTimeout(() => $('cuaDC').focus(), 30);
+}
+async function descarta() {
+  const e = cuaLlegeix().find(x => x.uuid === cuaDesc); if (!e) return;
+  if (senseXarxa) { $('cuaDE').textContent = 'Sin conexión no se puede descartar.'; return; }
+  $('cuaDOk').disabled = true;
+  let j; try { j = await (await fetchT('api.php?a=off_descartar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF},
+    body: JSON.stringify({cajero: cajero ? cajero.c : 0, clave: $('cuaDC').value, uuid: e.uuid, ref: e.ref, fec: e.fec, hor: e.hor, total: e.t, err: e.err || '',
+      lin: e.lin.map(x => x.can + 'x ' + x.d + ' ' + imp2(x.pre)).join(', ')})}, 12000)).json(); }
+  catch (x) { j = {error: 'Sin conexión con el servidor.'}; }
+  $('cuaDOk').disabled = false;
+  if (!j.ok) { $('cuaDE').textContent = j.error || 'Error'; $('cuaDC').value = ''; return; }
+  try { cuaDesa(cuaLlegeix().filter(x => x.uuid !== e.uuid)); } catch (x) {}
+  toast(j.ja ? e.ref + ' ya estaba grabado (Z' + j.z + ' · tiquet nº ' + j.doc + '): quitado de la lista' : e.ref + ' descartado (anotado en el registro)', 5000);
+  cuaDesc = null; $('cuaD').style.display = 'none'; pintaCua(); pintaLlistaCua();
 }
 setInterval(() => { if (D && !senseXarxa && !enviant && cuaLlegeix().length) enviaCua(); }, 60000);
 // Després de cada tiquet: qui fa el següent? Si només n'hi ha una (en actiu), es queda ella i se segueix.
