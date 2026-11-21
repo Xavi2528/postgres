@@ -210,7 +210,7 @@ $popB = ['tt' => ['🏷️', 'Tarifa'], 'ts' => ['📒', 'Subcompta'], 'tq' => [
 <dialog id="tt" class="botpop"><div class="bptit"><b><?= h(t('Tarifa')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos"><div class="dues"><div>
   <div class="rej"><table><thead><tr><th><?= h(t('Tarifa')) ?></th><th><?= h(t('Demanar Client')) ?></th><th><?= h(t('Demanar Trab.')) ?></th><th><?= h(t('No ensenyar al visor')) ?></th><th></th></tr></thead><tbody>
 <?php $i = 0; foreach (array_merge($filTar, [[], [], []]) as $r): ?>
-   <tr><td><?= bot_sel("tar[$i][cod]", $tarifes, $r['g_cod'] ?? '') ?></td><td class="c"><?= bot_chk("tar[$i][cli]", $r['g_cli'] ?? 0) ?></td><td class="c"><?= bot_chk("tar[$i][tra]", $r['g_tra'] ?? 0) ?></td><td class="c"><?= bot_chk("tar[$i][vis]", $r['g_vis'] ?? 0) ?></td><td><?= $r ? bot_x("tar[$i][x]") : '' ?></td></tr>
+   <tr><td><?= bot_sel("tar[$i][cod]", $tarifes, $r['g_cod'] ?? '') ?></td><td class="c"><?= bot_chk("tar[$i][cli]", $r['g_cli'] ?? 0) ?></td><td class="c"><?= bot_chk("tar[$i][tra]", $r['g_tra'] ?? 0) ?></td><td class="c"><?= bot_chk("tar[$i][vis]", $r['g_vis'] ?? 0) ?></td><td><?= bot_x("tar[$i][x]") ?></td></tr>
 <?php $i++; endforeach; ?>
   </tbody></table></div>
  </div><div>
@@ -221,7 +221,7 @@ $popB = ['tt' => ['🏷️', 'Tarifa'], 'ts' => ['📒', 'Subcompta'], 'tq' => [
 <dialog id="ts" class="botpop"><div class="bptit"><b><?= h(t('Subcompta')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos"><div class="dues"><div>
   <div class="rej"><table><thead><tr><th><?= h(t('Grup Caixa')) ?></th><th><?= h(t('Subcompta (700)')) ?></th><th></th></tr></thead><tbody>
 <?php $i = 0; foreach (array_merge($filSub, [[], [], []]) as $r): ?>
-   <tr><td><?= bot_sel("sub[$i][cod]", $grupsCaixa, $r['g_cod'] ?? '') ?></td><td><input name="sub[<?= $i ?>][cv]" value="<?= h((string)($r['g_cv'] ?? '')) ?>" maxlength="9" inputmode="numeric" style="width:11ch"></td><td><?= $r ? bot_x("sub[$i][x]") : '' ?></td></tr>
+   <tr><td><?= bot_sel("sub[$i][cod]", $grupsCaixa, $r['g_cod'] ?? '') ?></td><td><input name="sub[<?= $i ?>][cv]" value="<?= h((string)($r['g_cv'] ?? '')) ?>" maxlength="9" inputmode="numeric" style="width:11ch"></td><td><?= bot_x("sub[$i][x]") ?></td></tr>
 <?php $i++; endforeach; ?>
   </tbody></table></div>
  </div><div>
@@ -246,7 +246,7 @@ $popB = ['tt' => ['🏷️', 'Tarifa'], 'ts' => ['📒', 'Subcompta'], 'tq' => [
 <dialog id="tr" class="botpop"><div class="bptit"><b><?= h(t('Caixer/a')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos">
   <div class="rej" style="max-width:46ch"><table><thead><tr><th><?= h(t('Treballadors')) ?></th><th></th></tr></thead><tbody>
 <?php $i = 0; foreach (array_merge($filTre, [[], [], []]) as $r): ?>
-   <tr><td><?= bot_sel("tre[$i][cod]", $treballadors, $r['g_cod'] ?? '') ?></td><td><?= $r ? bot_x("tre[$i][x]") : '' ?></td></tr>
+   <tr><td><?= bot_sel("tre[$i][cod]", $treballadors, $r['g_cod'] ?? '') ?></td><td><?= bot_x("tre[$i][x]") ?></td></tr>
 <?php $i++; endforeach; ?>
   </tbody></table></div>
 </div></dialog>
