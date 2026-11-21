@@ -406,7 +406,7 @@ let senseXarxa = false, pingT = null;
 function avisXarxa(on, quan) {
   senseXarxa = on; let a = $('avXarxa');
   if (!a) { a = document.createElement('div'); a.id = 'avXarxa'; a.style.cssText = 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:999;background:#c00;color:#fff;font:700 16px system-ui,sans-serif;padding:6px 16px;border-radius:6px;box-shadow:0 2px 8px #0006;display:none;text-align:center'; document.body.appendChild(a); }
-  a.textContent = '⚠ SIN CONEXIÓN CON EL SERVIDOR' + (quan ? ' · datos del ' + new Date(quan).toLocaleString('es-ES', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '') + ' · aún no se pueden cobrar tickets';
+  a.textContent = '⚠ SIN CONEXIÓN CON EL SERVIDOR' + (quan ? ' · datos del ' + new Date(quan).toLocaleString('es-ES', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '') + ' · se cobra en efectivo o tarjeta y se envía al volver';
   a.style.display = on ? '' : 'none';
   if (on && !pingT) pingT = setInterval(provaXarxa, 15000);
   if (!on && pingT) { clearInterval(pingT); pingT = null; }
@@ -437,6 +437,7 @@ async function provaXarxa() {
   if (D.grupos.length && !D.grupos.some(g => String(g.c) === scr.cai) && scr.tip === 'C') scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
   pintaGrupos(); pintaGrid(); pintaTarifa(); refrescaParking();
   avisXarxa(false); toast('Conexión con el servidor recuperada', 4000);
+  enviaCua();   // els tiquets guardats sense connexió
 }
 
 // ---------- carga ----------
@@ -444,6 +445,7 @@ async function init() {
   D = await carregaD();
   if (!D) { document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:1000;background:#f6f4ef;display:flex;flex-direction:column;align-items:center;justify-content:center;font:22px system-ui;text-align:center;padding:20px">Sin conexión con el servidor del TPV<br>y este aparato aún no tiene una copia de la caja guardada.<br><br><button onclick="location.reload()" style="font-size:22px;padding:12px 24px">Reintentar</button></div>'); return; }
   CSRF = D.csrf;
+  pintaCua(); if (!senseXarxa) setTimeout(enviaCua, 1500);   // tiquets guardats sense connexió d'abans
   D.conf.forEach(r => { const k = r[0] + '|' + r[1] + '|' + r[2]; (confBy[k] = confBy[k] || []).push(r); });
   $('hdrEmp').textContent = D.nombre; $('hdrAny').textContent = D.anyo;
   if (D.entra) sessionStorage.setItem('tpv_cajero', String(D.entra));   // qui acaba d'entrar ja està fitxada i és qui atén
@@ -1524,8 +1526,14 @@ async function cobraTicket(cobro, efectivo, imp, extra) {
   const sig = JSON.stringify([body.cliente, body.tarifa, body.cobro, body.parking, body.enc, body.lineas, body.devol || null]);   // l'efectiu entregat no compta: és el mateix tiquet
   if (!ticUuid || ticUuid.sig !== sig) ticUuid = {sig, id: nouUuid()};
   body.uuid = ticUuid.id;
-  let resp; try { resp = await fetchT('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)}, 20000); }
-  catch (e) { if (w) w.close(); avisXarxa(true); return 'Sense connexió amb el servidor. El tiquet NO s\'ha guardat (o no s\'ha pogut confirmar): torna a cobrar quan torni la connexió, no es gravarà dos cops.'; }
+  // ja sense connexió: s'espera poc (si el servidor no contesta en 4 s, es guarda a la caixa)
+  let resp; try { resp = await fetchT('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)}, senseXarxa ? 4000 : 20000); }
+  catch (e) {
+    avisXarxa(true);
+    const no = noOffline(cobro, extra);
+    if (no) { if (w) w.close(); return 'Sin conexión con el servidor: ' + no + ' no se pueden hacer sin conexión. El ticket NO se ha guardado.'; }
+    return guardaOffline(body, cobro, efectivo, w);
+  }
   let r; try { r = await resp.clone().json(); }
   catch (e) { if (w) w.close(); let t = ''; try { t = (await resp.text()).slice(0, 160); } catch (x) {} return 'Error del servidor (' + resp.status + ')' + (t ? ': ' + t : ''); }
   if (!r.ok) { if (w) w.close(); return r.error || 'Error'; }
@@ -1533,11 +1541,92 @@ async function cobraTicket(cobro, efectivo, imp, extra) {
   if (senseXarxa) avisXarxa(false);
   shut('mPay'); shut('mForma'); last = r;
   if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1';
-  lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking();
+  netejaTicket();
   toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? ' · DEVOLUCIÓ: TORNAR ' + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);
+  seguentDependenta();
+  if (cuaLlegeix().length) enviaCua();   // si n'hi ha de guardats sense connexió, ara que hi ha connexió
+  return '';
+}
+function netejaTicket() { lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking(); }
+
+// ---------- COBRAR SENSE CONNEXIÓ (fases 3 i 4, 2.44 · 21/11/2026) ----------
+// Si el servidor no contesta, el tiquet es guarda en aquest aparell (localStorage), s'imprimeix aquí mateix amb una referència
+// provisional (T2-OFF-0015) i, quan torna la connexió, s'envia sol: el servidor li dona el número real a la Z oberta, amb la data,
+// l'hora i els preus de quan es va fer. Només efectiu o targeta: encàrrecs, crèdit, aparcats i devolucions necessiten el servidor.
+const CUA = 'tpv_cua_off', CUA_N = 'tpv_cua_n';
+function cuaLlegeix() { try { const l = JSON.parse(localStorage.getItem(CUA) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+function cuaDesa(l) { localStorage.setItem(CUA, JSON.stringify(l)); }   // si no es pot (navegador privat, ple...) llença l'error
+function noOffline(cobro, extra) {   // '' = es pot fer sense connexió; si no, què és el que no es pot
+  if (extra && extra.devol) return 'las devoluciones';
+  if (encRef) return 'los encargos';
+  if (parkRef) return 'los tickets aparcados';
+  if (total() <= 0) return 'los tickets sin importe';
+  if (cobro !== null && cobro !== undefined) { const o = D.cobros.find(c => +c.c === +cobro); if (!o || +o.c === 1 || +o.cli === 1) return 'el crédito y los cobros con cliente'; }
+  return '';
+}
+const dosD = n => String(n).padStart(2, '0');
+const imp2 = v => r2(v).toFixed(2).replace('.', ',');
+function guardaOffline(body, cobro, efectivo, w) {
+  const ara = new Date(), fec = ara.getFullYear() + '-' + dosD(ara.getMonth() + 1) + '-' + dosD(ara.getDate()), hor = dosD(ara.getHours()) + ':' + dosD(ara.getMinutes()) + ':' + dosD(ara.getSeconds());
+  let n = 0; try { n = parseInt(localStorage.getItem(CUA_N) || '0', 10) || 0; } catch (e) {}
+  n++; const ref = 'T' + (D.term || 0) + '-OFF-' + String(n).padStart(4, '0');
+  const t = total(), o = cobro ? D.cobros.find(c => +c.c === +cobro) : null, efe = r2(+efectivo || 0);
+  const e = {uuid: body.uuid, ref, fec, hor, botiga: D.botiga || '', t, efe, camb: o ? 0 : r2(efe - t), cob: o ? o.n : '', caj: cajero ? cajero.n : '', cli: cli ? (cli.n || '') : '',
+             lin: lines.map(l => ({d: l.d, can: l.can, pre: l.pre})), body: Object.assign({}, body, {offline: {fec, hor, ref}})};
+  try { const l = cuaLlegeix(); l.push(e); cuaDesa(l); localStorage.setItem(CUA_N, String(n)); }
+  catch (x) { if (w) w.close(); return 'Sin conexión y este aparato no puede guardar el ticket (' + x.message + '). El ticket NO se ha guardado.'; }
+  ticUuid = null; shut('mPay'); shut('mForma'); last = {off: e};
+  if (w) imprimeOffline(w, e);
+  netejaTicket(); pintaCua();
+  toast('SIN CONEXIÓN · ticket guardado ' + ref + ' · ' + es(t) + ' €' + (!o && e.camb > 0 ? ' · CAMBIO ' + es(e.camb) + ' €' : '') + ' · se enviará al volver la conexión', 6000);
   seguentDependenta();
   return '';
 }
+// El mateix paper que ticket.php, fet aquí (sense servidor). Capçalera i peu: la Configuració Tiquet (D.tic, de la còpia).
+function imprimeOffline(w, e) {
+  const T = D.tic || {}, q = v => String(+(+v).toFixed(3)).replace('.', ',');
+  const lin = e.lin.map(l => `<tr><td colspan="2">${esc(l.d)}</td></tr><tr><td>${q(l.can)} x ${imp2(l.pre)}</td><td class="r">${imp2(l.can * l.pre)}</td></tr>`).join('');
+  const peu = (T.pie && T.pie.length ? T.pie : ['IVA incluido · Gracias por su visita']).map(esc).join('<br>');
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ticket ${esc(e.ref)}</title>
+<style>body{font:13px/1.35 "Courier New",monospace;width:72mm;margin:6px auto;color:#000}h1{font-size:16px;text-align:center;margin:0 0 4px}.c{text-align:center}hr{border:0;border-top:1px dashed #000}table{width:100%;border-collapse:collapse}td{padding:1px 0;vertical-align:top}.r{text-align:right;white-space:nowrap}.t{font-size:17px;font-weight:bold}@media print{.np{display:none}}</style></head>
+<body><h1>${esc(T.tit || D.nombre || '')}</h1><div class="c">${(T.cab || []).map(esc).join('<br>')}${T.nif ? ((T.cab || []).length ? '<br>' : '') + 'NIF: ' + esc(T.nif) : ''}</div>
+<div class="c">${e.fec.split('-').reverse().join('/')} ${esc(e.hor.slice(0, 5))} · Ticket ${esc(e.ref)}<br>Le atendió: ${esc(e.caj)}${e.cli ? '<br>Cliente: ' + esc(e.cli) : ''}</div><hr>
+<table>${lin}</table><hr><table><tr class="t"><td>TOTAL</td><td class="r">${imp2(e.t)} €</td></tr>
+${e.cob ? `<tr><td>Cobro</td><td class="r">${esc(e.cob)}</td></tr>` : `<tr><td>Entregado</td><td class="r">${imp2(e.efe)}</td></tr><tr><td>Cambio</td><td class="r">${imp2(e.camb)}</td></tr>`}</table><hr>
+<div class="c">${peu}</div><p class="np c"><button onclick="window.print()">Imprimir</button></p><script>onload=()=>{print()}<\/script></body></html>`);
+  w.document.close();
+}
+// Envia els guardats, d'un en un i per ordre. Si un dona error (p. ex. un article esborrat), es queda a la llista amb l'error i se segueix.
+let enviant = false;
+async function enviaCua() {
+  if (enviant || !D) return; enviant = true;
+  try {
+    for (const e of cuaLlegeix().filter(x => x.botiga === (D.botiga || ''))) {
+      let resp; try { resp = await fetchT('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(e.body)}, 15000); }
+      catch (x) { avisXarxa(true); break; }
+      if (resp.status === 401) break;                        // sessió caducada: quan es torni a entrar
+      let r = null; try { r = await resp.clone().json(); } catch (x) { try { r = {error: 'Error del servidor (' + resp.status + '): ' + (await resp.text()).slice(0, 120)}; } catch (y) {} }
+      const l = cuaLlegeix(), i = l.findIndex(x => x.uuid === e.uuid); if (i < 0) continue;
+      if (r && r.ok) { l.splice(i, 1); toast('Enviado ' + e.ref + ' → Z' + r.z + ' · tiquet nº ' + r.doc, 3000); }
+      else { l[i].err = (r && r.error) || 'Error del servidor (' + resp.status + ')'; l[i].intents = (l[i].intents || 0) + 1; }
+      try { cuaDesa(l); } catch (x) {}
+    }
+  } finally { enviant = false; pintaCua(); }
+}
+// Avís taronja: quants n'hi ha per enviar (tocar-lo = la llista, amb els errors)
+function pintaCua() {
+  const l = cuaLlegeix(), meus = l.filter(x => x.botiga === (D && D.botiga || '')), err = meus.filter(x => x.err).length, altres = l.length - meus.length;
+  let a = $('avCua');
+  if (!a) { a = document.createElement('div'); a.id = 'avCua'; a.style.cssText = 'position:fixed;left:50%;top:44px;transform:translateX(-50%);z-index:999;background:#e07000;color:#fff;font:700 15px system-ui,sans-serif;padding:5px 14px;border-radius:6px;box-shadow:0 2px 8px #0006;cursor:pointer;display:none'; a.onclick = veureCua; document.body.appendChild(a); }
+  a.textContent = '📤 ' + meus.length + (meus.length === 1 ? ' ticket sin conexión' : ' tickets sin conexión') + ' pendiente' + (meus.length === 1 ? '' : 's') + ' de enviar' + (err ? ' · ' + err + ' con error (toca para ver)' : '') + (altres ? ' · ' + altres + ' de otra tienda' : '');
+  a.style.display = meus.length || altres ? '' : 'none';
+}
+function veureCua() {
+  const l = cuaLlegeix(); if (!l.length) return;
+  alert('Tickets guardados sin conexión en este aparato:\n\n' + l.map(e => e.ref + '  ' + e.fec.split('-').reverse().join('/') + ' ' + e.hor.slice(0, 5) + '  ' + es(e.t) + ' €' + (e.botiga !== (D.botiga || '') ? '  (otra tienda)' : '') + (e.err ? '\n    ⚠ ' + e.err : '')).join('\n') + '\n\nSe envían solos cuando hay conexión.');
+  if (!senseXarxa) enviaCua();
+}
+setInterval(() => { if (D && !senseXarxa && !enviant && cuaLlegeix().length) enviaCua(); }, 60000);
 // Després de cada tiquet: qui fa el següent? Si només n'hi ha una (en actiu), es queda ella i se segueix.
 async function seguentDependenta() {
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
@@ -1545,7 +1634,9 @@ async function seguentDependenta() {
   if (lista.length === 1) { cajero = lista[0]; sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; return; }
   if (lista.length > 1) { await abreCajeros(false); $('cajTit').textContent = 'Qui fa el següent tiquet?'; }
 }
-$('btnImp').onclick = () => { if (!last) { toast('Todavía no hay ningún ticket para imprimir'); return; } window.open('ticket.php?z=' + last.z + '&doc=' + last.doc + '&print=1', '_blank'); };
+$('btnImp').onclick = () => { if (!last) { toast('Todavía no hay ningún ticket para imprimir'); return; }
+  if (last.off) { const w = window.open('', '_blank'); if (w) imprimeOffline(w, last.off); return; }   // l'últim es va fer sense connexió
+  window.open('ticket.php?z=' + last.z + '&doc=' + last.doc + '&print=1', '_blank'); };
 
 
 init();

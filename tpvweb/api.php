@@ -68,6 +68,13 @@ if ($a === 'caja') {
         'presencia' => cfg('presencia') !== false,
         'cajeros' => lista_cajeros(),
         'cobros'  => q('SELECT g_cod c, g_des n, g_cli cli, g_val val FROM t41tip WHERE g_cobt = 1 ORDER BY g_cod'),   // en l'ordre del codi, com el tpvwin
+        // per als tiquets SENSE CONNEXIÓ (2.44): nº de terminal (referència T2-OFF-…) i capçalera/peu del tiquet per imprimir-lo a la mateixa caixa
+        'term'    => (int)(term_actual()['ter_cod'] ?? 0),
+        // quina botiga/base és: els tiquets guardats sense connexió només s'envien a la mateixa (si al mateix aparell s'entra a una altra botiga, no)
+        'botiga'  => substr(sha1(es_multi() ? ($_SESSION['tienda_db'] ?? '') . ':' . ($_SESSION['tienda_cod'] ?? '') : (string)(cfg('db_name') ?: cfg('db_prefix') . year())), 0, 12),
+        'tic'     => (function () { $e = tiquet_fila(); $t = fn($k) => trim((string)($e[$k] ?? ''));
+                         return ['cab' => array_values(array_filter([$t('em_cab2'), $t('em_cab3'), $t('em_cab4')])), 'tit' => $t('em_cab1') ?: (string)cfg('nombre'), 'nif' => $t('em_dni'),
+                                 'pie' => array_values(array_filter([$t('em_lin1'), $t('em_lin2'), $t('em_lin3')]))]; })(),
         'csrf'    => csrf(),
     ]);
 }
@@ -349,11 +356,21 @@ if ($a === 'clientes') {
  *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció (com enc_nota_tabla). */
 function tic_uuid_tabla(): bool {   // false = no s'ha pogut crear: es cobra igual, sense el control de repetits
     static $ok = null; if ($ok !== null) return $ok;
-    try { db()->query('SELECT 1 FROM tpw_tic_uuid LIMIT 1'); return $ok = true; } catch (Throwable $e) {}
-    $e = cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
-    try { db()->exec("CREATE TABLE tpw_tic_uuid (uuid CHAR(36) NOT NULL PRIMARY KEY, tienda SMALLINT NOT NULL DEFAULT 0, tpv_z INT NOT NULL, tpv_doc INT NOT NULL,
-        total DECIMAL(12,2) NOT NULL DEFAULT 0, pagar DECIMAL(12,2) NOT NULL DEFAULT 0, cambio DECIMAL(12,2) NOT NULL DEFAULT 0, tornat DECIMAL(12,2) NOT NULL DEFAULT 0, creat DATETIME NOT NULL)$e"); return $ok = true; }
-    catch (Throwable $x) { error_log('tpvweb tpw_tic_uuid: ' . $x->getMessage()); return $ok = false; }
+    // ref / fec_off (2.44): tiquet fet SENSE CONNEXIÓ → referència provisional que porta el paper (T2-OFF-0015) i data/hora de quan es va fer
+    try { db()->query('SELECT 1 FROM tpw_tic_uuid LIMIT 1'); }
+    catch (Throwable $e) {
+        $e = cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+        try { db()->exec("CREATE TABLE tpw_tic_uuid (uuid CHAR(36) NOT NULL PRIMARY KEY, tienda SMALLINT NOT NULL DEFAULT 0, tpv_z INT NOT NULL, tpv_doc INT NOT NULL,
+            total DECIMAL(12,2) NOT NULL DEFAULT 0, pagar DECIMAL(12,2) NOT NULL DEFAULT 0, cambio DECIMAL(12,2) NOT NULL DEFAULT 0, tornat DECIMAL(12,2) NOT NULL DEFAULT 0, creat DATETIME NOT NULL,
+            ref VARCHAR(20) NULL, fec_off DATETIME NULL)$e"); return $ok = true; }
+        catch (Throwable $x) { error_log('tpvweb tpw_tic_uuid: ' . $x->getMessage()); return $ok = false; }
+    }
+    try { db()->query('SELECT ref FROM tpw_tic_uuid LIMIT 1'); }   // creada per la 2.43, sense les columnes noves
+    catch (Throwable $e) {
+        try { db()->exec('ALTER TABLE tpw_tic_uuid ADD ref VARCHAR(20) NULL, ADD fec_off DATETIME NULL'); }
+        catch (Throwable $x) { error_log('tpvweb tpw_tic_uuid alter: ' . $x->getMessage()); return $ok = false; }
+    }
+    return $ok = true;
 }
 /** Si aquest tiquet (UUID) ja es va gravar, contesta com si s'acabés de cobrar (amb 'repetit') i acaba. */
 function tic_uuid_ja(string $u): void {
@@ -369,9 +386,22 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     tic_uuid_ja($uuid);   // ja gravat (la caixa no va rebre la resposta): no es torna a validar ni a gravar
     if (!is_array($in) || empty($in['lineas']) || !is_array($in['lineas'])) json_out(['error' => 'El ticket está vacío.'], 400);
 
+    // Tiquet fet SENSE CONNEXIÓ (2.44, 21/11/2026) que la caixa envia ara: data i hora de quan es va fer, preus que es van cobrar,
+    // i el número real és el següent de la Z oberta. Només efectiu o targeta (ni encàrrecs, ni crèdit, ni aparcats, ni devolucions).
+    $off = null;
+    if (!empty($in['offline']) && is_array($in['offline'])) {
+        if ($uuid === '') json_out(['error' => 'Ticket sin conexión sin código: no se puede grabar.'], 400);
+        $o = $in['offline']; $fo = (string)($o['fec'] ?? ''); $ho = (string)($o['hor'] ?? ''); $ro = (string)($o['ref'] ?? '');
+        $ts = preg_match('/^\d{4}-\d{2}-\d{2}$/', $fo) && preg_match('/^\d{1,2}:\d{2}:\d{2}$/', $ho) ? strtotime($fo . ' ' . $ho) : false;
+        if (!$ts || $ts > time() + 3600 || $ts < time() - 31 * 86400) json_out(['error' => 'Ticket sin conexión con fecha no válida (' . $fo . ' ' . $ho . ').'], 400);
+        if (!preg_match('/^T\d{1,5}-OFF-\d{1,7}$/', $ro)) json_out(['error' => 'Ticket sin conexión con referencia no válida.'], 400);
+        if (!empty($in['enc']) || !empty($in['parking']) || !empty($in['devol'])) json_out(['error' => 'Sin conexión solo se graban tickets normales.'], 400);
+        $off = ['ts' => $ts, 'ref' => $ro];
+    }
+
     $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]);
     if (!$caj) json_out(['error' => 'Elige un cajero.'], 400);
-    if (cfg('presencia') !== false && !q1('SELECT 1 x FROM t13tra WHERE g_cod = ? AND g_act = 1', [(int)$caj['g_cod']])) json_out(['error' => $caj['g_des'] . ' no ha fichado la entrada (botón Presència).'], 403);
+    if (!$off && cfg('presencia') !== false && !q1('SELECT 1 x FROM t13tra WHERE g_cod = ? AND g_act = 1', [(int)$caj['g_cod']])) json_out(['error' => $caj['g_des'] . ' no ha fichado la entrada (botón Presència).'], 403);
     $cli = null;
     if (!empty($in['cliente'])) {
         $cli = q1('SELECT cli_cod, cli_tarf, cli_nom FROM t12cli WHERE cli_cod = ?', [(int)$in['cliente']]);
@@ -393,7 +423,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$art) json_out(['error' => 'Artículo inexistente en la línea ' . $n], 400);
         $tar = max(1, (int)($l['tar'] ?? 0) ?: $tarifaDef);
         $manual = !empty($l['man']) || (int)$art['art_pts'] === 1;     // precio escrito a mano o artículo de precio libre
-        if ($manual) $pre = round(max(0.0, (float)($l['pre'] ?? 0)), 2);
+        if ($off) $pre = round(max(0.0, (float)($l['pre'] ?? 0)), 4);   // sense connexió: el preu que es va cobrar (i que porta el paper)
+        elseif ($manual) $pre = round(max(0.0, (float)($l['pre'] ?? 0)), 2);
         else {
             $pv = q1('SELECT pv1 FROM t11tar WHERE art_cod = ? AND art_tar = ?', [$art['art_cod'], $tar]) ?: q1('SELECT pv1 FROM t11tar WHERE art_cod = ? AND art_tar = 1', [$art['art_cod']]);
             $pre = round((float)($pv['pv1'] ?? 0), 4);
@@ -447,13 +478,15 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($enc) $efe = $deb;                           // el cambio no se queda en caja y lo ya entregado a cuenta ya está en Moviments
     }
 
+    if ($off && ($tot <= 0 || $esFiado || ($cob && (int)$cob['g_cli'] === 1))) json_out(['error' => 'Sin conexión solo se graban tickets en efectivo o tarjeta.'], 400);
     $zr = z_abierto();
     if (!$zr) json_out(['error' => 'No hay un Z abierto (tabla t23sal vacía).'], 500);
     $z = (int)$zr['num_z'];
-    $ahora = date('G:i'); $hms = date('H:i:s'); $tur = 1;
+    $tsT = $off ? $off['ts'] : time();   // sense connexió: l'hora de quan es va fer el tiquet
+    $ahora = date('G:i', $tsT); $hms = date('H:i:s', $tsT); $tur = 1;
     $horTic = hora_seg() ? $hms : $ahora;               // el tiquet (t21cab/t21lin) porta els SEGONS; moviments i crèdits continuen amb H:MM
     foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
-    $fec = date('Y-m-d'); $nom = mb_substr((string)$caj['g_des'], 0, 20);
+    $fec = date('Y-m-d', $tsT); $nom = mb_substr((string)$caj['g_des'], 0, 20);
 
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
@@ -461,8 +494,9 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->beginTransaction();
         try {
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t21cab WHERE tpv_z = ?', [$z])['m'] ?? 0) + 1;
-            if ($uuid !== '') ex('INSERT INTO tpw_tic_uuid (uuid, tienda, tpv_z, tpv_doc, total, pagar, cambio, tornat, creat) VALUES (?,?,?,?,?,?,?,?,?)',
-                [$uuid, !empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc, $tot, $deb, $camb, $dev ? round(-$tot, 2) : 0, date('Y-m-d H:i:s')]);
+            if ($uuid !== '') ex('INSERT INTO tpw_tic_uuid (uuid, tienda, tpv_z, tpv_doc, total, pagar, cambio, tornat, creat, ref, fec_off) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                [$uuid, !empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc, $tot, $deb, $camb, $dev ? round(-$tot, 2) : 0, date('Y-m-d H:i:s'),
+                 $off ? $off['ref'] : null, $off ? date('Y-m-d H:i:s', $off['ts']) : null]);
             ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $horTic, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : ($dev ? (int)$dev['g_cod'] : null), 'A', term_nom(), $tur]);
             if ($dev) {              // la devolució: moviment de SORTIDA d'efectiu lligat al tiquet
