@@ -80,6 +80,8 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
                 'tienda_nom' => $t['nombre'], 'tienda_cod' => (int)$t['codigo'],
                 'usuario_id' => (int)$u['id'], 'usuario_nom' => $u['nombre'], 'tra_cod' => $t['tra_cod'] !== null ? (int)$t['tra_cod'] : null,
                 'responsable' => (int)$u['responsable'], 'central_chk' => time(), 'mestra' => !empty($acc['mestra']) ? 1 : 0];
+            $tc = $t['tra_cod'] !== null ? (int)$t['tra_cod'] : (ctype_digit((string)$u['codigo']) ? (int)$u['codigo'] : 0);
+            if ($tc > 0) $_SESSION['fitxar_entrada'] = $tc;   // a la caixa queda fitxada a la presència (api caja)
             exc('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [(int)$u['id']]);
             central_log('entrar', $u['codigo'] . ' ' . $u['nombre'] . (!empty($acc['mestra']) ? ' (llave maestra)' : ''), (int)$emp['id'], (int)$u['id'], (int)$t['id']);
             $ck = ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'];

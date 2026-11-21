@@ -402,6 +402,7 @@ async function init() {
   CSRF = D.csrf;
   D.conf.forEach(r => { const k = r[0] + '|' + r[1] + '|' + r[2]; (confBy[k] = confBy[k] || []).push(r); });
   $('hdrEmp').textContent = D.nombre; $('hdrAny').textContent = D.anyo;
+  if (D.entra) sessionStorage.setItem('tpv_cajero', String(D.entra));   // qui acaba d'entrar ja està fitxada i és qui atén
   const saved = sessionStorage.getItem('tpv_cajero');      // la dependienta se elige al entrar (y al cambiar de turno)
   window.cajero = D.cajeros.find(c => String(c.c) === saved) || null;
   if (!cajero) {                     // si ya hay dependientas fichadas en Presència no se pregunta: atiende la última que ha entrado

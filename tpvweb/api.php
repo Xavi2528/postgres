@@ -41,7 +41,21 @@ if ($a === 'caja') {
     foreach (q('SELECT art_cod, art_des, art_pes, art_pts FROM t11art') as $r) $arts[(int)$r['art_cod']] = [(string)$r['art_des'], (int)$r['art_pes'], (int)$r['art_pts']];
     $precios = [];
     foreach (q('SELECT art_cod, art_tar, pv1 FROM t11tar') as $r) $precios[(int)$r['art_cod']][(int)$r['art_tar']] = (float)$r['pv1'];
+    // Qui entra al TPV queda fitxat a la presència (entrada) i és qui atén (21/11/2026); les altres dependentes fitxen pel botó Presència.
+    $entra = null;
+    if (!empty($_SESSION['fitxar_entrada'])) {
+        $codE = (int)$_SESSION['fitxar_entrada']; unset($_SESSION['fitxar_entrada']);
+        try {
+            lista_cajeros();   // botiga directa: la dependenta ja és a la taula de la botiga
+            $t = q1('SELECT g_cod, g_act FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [$codE]);
+            if ($t) {
+                if (empty($t['g_act'])) ex('UPDATE t13tra SET g_act = 1, g_fec = ?, g_hore = ? WHERE g_cod = ?', [date('Y-m-d'), date('H:i:s'), $codE]);
+                $entra = $codE;
+            }
+        } catch (Throwable $e) { error_log('tpvweb fitxar_entrada: ' . $e->getMessage()); }
+    }
     json_out([
+        'entra'   => $entra,
         'imgs'    => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0,
         'anyo'    => year(),
         'nombre'  => es_multi() ? ($_SESSION['tienda_nom'] ?? cfg('nombre')) : cfg('nombre'),
