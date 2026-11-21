@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         ajustes_guardar($n);
         $fc = ftp_cfg(); $fc['auto'] = $n['enviar_cierre']; ftp_cfg_guardar($fc);   // "Enviar dades al tancar caixa"
-        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php'], true) ? $_POST['ir'] : 'gestion.php';
+        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php', 'visor_fotos.php'], true) ? $_POST['ir'] : 'gestion.php';
         header('Location: ' . $ir . ($ir === 'gestion.php' ? '?ok=gestio' : '?de=gestio')); exit;
     } catch (Throwable $e) { $err = err_msg($e); }
 }
@@ -107,7 +107,8 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
     <div class="box" style="margin-top:6px;display:flex;gap:16px"><div>
       <div class="row"><?= $chk('visor') ?><span class="lb">Port</span><?= $txt('visor_port', 40) ?></div>
       <div class="row"><span class="lb">MISSATGE</span><?= $txt('visor_1', 240) ?></div><div class="row"><span class="lb" style="visibility:hidden">MISSATGE</span><?= $txt('visor_2', 240) ?></div></div>
-      <div class="box vt"><?= $radio('visor_tipo', AJUSTES['visor_tipo'][5]) ?></div></div>
+      <div class="box vt"><?= $radio('visor_tipo', AJUSTES['visor_tipo'][5]) ?></div>
+      <button class="ib" name="ir" value="visor_fotos.php" title="Fotos de publicidad que salen a la derecha del visor de pantalla / tableta"><b>🖼</b>Fotos visor</button></div>
   </div><div class="box"><h4 style="text-decoration:underline">Configuració per enviar</h4>
     <div class="row"><?= $chk('mail_z') ?><span style="width:20px"></span><?= $chk('mail_enc') ?></div>
     <div class="ml"><?php foreach (['mail', 'mail_smtp', 'mail_cuenta'] as $k) echo '<span class="lb">' . h(AJUSTES[$k][2]) . '</span>' . $txt($k, 250); ?>

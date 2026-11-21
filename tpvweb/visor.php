@@ -6,6 +6,20 @@
 $k = (string)($_GET['k'] ?? '');
 if (!preg_match('/^[0-9a-f]{24}$/', $k)) { http_response_code(404); exit('Visor no encontrado'); }
 $f = __DIR__ . '/data/visor/' . $k;
+// 2.51: FOTOS de publicitat (part dreta): les de la botiga d'aquest terminal (<clau>.bot, el posa la caixa). Llista i cada foto.
+if (isset($_GET['fotos']) || isset($_GET['foto'])) {
+    $bot = is_file($f . '.bot') ? preg_replace('/[^a-f0-9]/', '', (string)@file_get_contents($f . '.bot')) : '';
+    $dir = __DIR__ . '/data/visor/fotos/' . $bot;
+    if (isset($_GET['fotos'])) {
+        header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+        $o = []; if ($bot !== '' && is_dir($dir)) foreach ((array)glob($dir . '/*') as $x) if (is_file($x) && preg_match('/^[a-z0-9_-]{1,60}\.(jpe?g|png|webp)$/', basename($x))) $o[] = basename($x);
+        sort($o, SORT_NATURAL); echo json_encode($o); exit;
+    }
+    $n = (string)$_GET['foto'];
+    if ($bot === '' || !preg_match('/^[a-z0-9_-]{1,60}\.(jpe?g|png|webp)$/', $n) || !is_file("$dir/$n")) { http_response_code(404); exit; }
+    header('Content-Type: ' . (str_ends_with($n, '.png') ? 'image/png' : (str_ends_with($n, '.webp') ? 'image/webp' : 'image/jpeg')));
+    header('Cache-Control: public, max-age=86400'); readfile("$dir/$n"); exit;
+}
 if (isset($_GET['j'])) {
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
     if (!is_file($f . '.json')) { echo '{}'; exit; }
@@ -21,7 +35,18 @@ $n = mb_substr(trim((string)($_GET['n'] ?? '')), 0, 60);   // nom (botiga · ter
 /* 2.50: com el tiquet de la caixa (style.css .tkt / .fx.total), demanat per l'usuari amb una captura */
 :root{--bg:#f6f4ef;--fg:#222;--mut:#777;--ac:#8a5a1f;--ok:#2e7d32}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI",sans-serif;overflow:hidden}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;gap:1.5vh;padding:2vh 2vw;box-sizing:border-box}
+/* 2.51: dues meitats (esbós de l'usuari): a l'esquerra el tiquet, a la dreta publicitat / foto. Tauleta dreta: una a sobre de l'altra. */
+#pant{position:fixed;inset:0;display:grid;grid-template-columns:1fr 1fr;background:var(--bg)}
+#app{position:relative;display:flex;flex-direction:column;gap:1.5vh;padding:2vh 1.5vw;box-sizing:border-box;min-width:0;min-height:0}
+#pub{position:relative;overflow:hidden;background:#fff;border-left:3px solid #222;min-width:0;min-height:0}
+#pub img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .8s}
+#pub img.on{opacity:1}
+#pub .art{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:#fff;padding:3vh 2vw;text-align:center}
+#pub .art img{position:static;opacity:1;width:auto;height:auto;max-width:90%;max-height:62%;object-fit:contain}
+#pub .art b{font-size:clamp(20px,5vmin,52px)}#pub .art span{font-size:clamp(24px,7vmin,72px);font-weight:800;color:#1d56a5}
+#pub .buit{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;color:var(--ac);font-size:clamp(22px,6vmin,60px);font-weight:700;text-align:center;padding:2vw}
+#pub .buit img{position:static;opacity:1;width:28%;height:auto}
+@media (orientation:portrait){#pant{grid-template-columns:1fr;grid-template-rows:1.3fr 1fr}#pub{border-left:0;border-top:3px solid #222}}
 .idle{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2vh}
 .idle h1{font-size:8vmin;margin:0;color:var(--ac);letter-spacing:.02em}
 .idle p{font-size:5vmin;margin:0}
@@ -41,7 +66,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .fi .g{font-size:5vmin;color:var(--ac)}
 #peu{position:fixed;left:8px;bottom:4px;font-size:11px;color:#0000002e;text-decoration:none}
 </style></head><body>
-<div id="app"></div>
+<div id="pant"><div id="app"></div><div id="pub"></div></div>
 <a id="peu" href="tpv.html" target="_top" title="Volver a la entrada"><?= htmlspecialchars($n !== '' ? $n : 'Visor', ENT_QUOTES) ?> · salir</a>
 <script>
 // 2.50: sempre dins del marc tpv.html (com totes les pantalles del TPV): és el que manté la PANTALLA COMPLETA
@@ -58,7 +83,8 @@ function pinta(s) {
   // si la caixa fa estona que no diu res (tancada, sense connexió), no es queda un tiquet vell a la pantalla
   const vell = st.t && Date.now() - st.t > 5 * 60000 && st.m !== 'idle';
   const m = !st.m || vell ? 'idle' : st.m;
-  const clau = JSON.stringify([m, st.ls, st.sel, st.tot, st.camb, st.ent, st.nom, st.m1, st.m2, st.l && st.l.d]);
+  pintaPub();
+  const clau =JSON.stringify([m, st.ls, st.sel, st.tot, st.camb, st.ent, st.nom, st.m1, st.m2, st.l && st.l.d]);
   if (clau === ult && m !== 'idle') return; ult = clau;
   $app.textContent = '';
   if (m === 'idle') {
@@ -86,6 +112,44 @@ function pinta(s) {
   $app.append(p);
   const on = sc.querySelector('tr.sel') || bd.lastElementChild; if (on) on.scrollIntoView({block: 'nearest'});
 }
+// ---- PART DRETA (2.51): mentre es marca un article amb foto (la del seu botó a la caixa), la foto de l'article; si no,
+//      les fotos de publicitat de la botiga una darrere l'altra (8 s); sense fotos, el logo i el nom de la botiga.
+const $pub = document.getElementById('pub');
+let fotos = [], iFoto = -1, tFoto = null, modePub = '';
+async function carregaFotos() {
+  try {
+    const r = await fetch('visor.php?k=' + K + '&fotos=1', {cache: 'no-store'}); if (!r.ok) return;
+    const l = await r.json();
+    if (Array.isArray(l) && JSON.stringify(l) !== JSON.stringify(fotos)) { fotos = l; iFoto = -1; modePub = ''; pintaPub(); }
+  } catch (e) {}
+}
+function pintaPub() {
+  if (st.m === 'lin' && st.img && /^assets\/bmp\/[^/]+\.png$/.test(st.img)) {
+    const k = 'art|' + st.img + '|' + (st.l ? st.l.d + st.l.pre : ''); if (modePub === k) return; modePub = k; clearTimeout(tFoto);
+    $pub.textContent = ''; const d = el('div', 'art'), im = el('img');
+    im.onerror = () => { st.img = ''; modePub = ''; pintaPub(); }; im.src = st.img;
+    d.append(im, el('b', '', st.l ? st.l.d : ''), el('span', '', st.l ? eu(st.l.pre) + ' €' : '')); $pub.append(d); return;
+  }
+  if (!fotos.length) {
+    const k = 'buit|' + (st.nom || ''); if (modePub === k) return; modePub = k; clearTimeout(tFoto);
+    $pub.textContent = ''; const d = el('div', 'buit'), im = el('img'); im.src = 'assets/icon-512.png?v=2'; im.alt = '';
+    d.append(im, el('div', '', st.nom || '')); $pub.append(d); return;
+  }
+  if (modePub === 'fotos') return; modePub = 'fotos'; $pub.textContent = ''; seguent();
+}
+function seguent() {
+  clearTimeout(tFoto); if (modePub !== 'fotos' || !fotos.length) return;
+  iFoto = (iFoto + 1) % fotos.length;
+  const im = el('img'); im.alt = '';
+  im.onload = () => {
+    if (modePub !== 'fotos') return;
+    $pub.append(im); requestAnimationFrame(() => im.classList.add('on'));
+    $pub.querySelectorAll('img.on').forEach(x => { if (x !== im) { x.classList.remove('on'); setTimeout(() => x.remove(), 900); } });
+  };
+  im.src = 'visor.php?k=' + K + '&foto=' + encodeURIComponent(fotos[iFoto]);
+  tFoto = setTimeout(seguent, fotos.length > 1 ? 8000 : 600000);
+}
+carregaFotos(); setInterval(carregaFotos, 60000);
 pinta({});
 // Mateix PC que la caixa: a l'instant
 try { const bc = new BroadcastChannel('tpv-visor-' + K); bc.onmessage = e => { rebutBc = Date.now(); pinta(e.data); }; } catch (e) {}

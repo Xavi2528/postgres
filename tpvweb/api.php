@@ -36,6 +36,7 @@ if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (strlen($raw) > 30000 || !is_array(json_decode($raw, true))) json_out(['error' => 'Estat no vàlid.'], 400);
     $f = visor_dir() . '/' . visor_clau();
     @file_put_contents($f . '.json', $raw, LOCK_EX);
+    $b = botiga_clau(); if (!is_file($f . '.bot') || trim((string)@file_get_contents($f . '.bot')) !== $b) @file_put_contents($f . '.bot', $b);   // de quina botiga és (fotos del visor)
     // «mirant» = hi ha una tauleta que ha preguntat fa poc (visor.php toca <clau>.vist): si no, la caixa no envia cada canvi
     json_out(['ok' => true, 'mirant' => is_file($f . '.vist') && filemtime($f . '.vist') > time() - 30]);
 }
