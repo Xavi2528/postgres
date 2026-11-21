@@ -106,8 +106,9 @@ if ($a === 'tancar_totes' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
     $qui = (int)($in['cajero'] ?? 0); $quiN = (string)(q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [$qui])['g_des'] ?? '');
-    $tancades = [];
+    $tancades = []; $excepte = (int)($in['excepte'] ?? 0);   // «Treure-les totes menys jo»: qui està treballant es queda
     foreach (q('SELECT g_cod, g_des, g_fec, g_hore FROM t13tra WHERE g_act = 1') as $t) {
+        if ($excepte && (int)$t['g_cod'] === $excepte) continue;
         if (!empty($t['g_fec'])) ex('INSERT INTO t60pres (g_cod, g_des, g_fec, g_hore, g_hors) VALUES (?,?,?,?,?)', [$t['g_cod'], $t['g_des'], $t['g_fec'], $t['g_hore'], date('H:i:s')]);
         ex('UPDATE t13tra SET g_act = 0 WHERE g_cod = ?', [$t['g_cod']]);
         if ((int)$t['g_cod'] !== $qui) {

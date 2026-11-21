@@ -1023,7 +1023,17 @@ async function abreSortir() {
   open('mSor');
 }
 $('btnSor').onclick = abreSortir;
-async function tancaJo() { const jo = D.jo || (cajero ? cajero.c : 0); if (jo && D.cajeros.some(c => c.c === jo && c.a)) await apiPost('ficha_cerrar', {cajero: jo}); }
+// Qui plega fitxa la sortida amb la seva contrasenya i després surt (si tanca el quadre sense posar-la, no surt)
+let fichaDesp = null;
+function tancaJo() {
+  const jo = D.jo || (cajero ? cajero.c : 0), c = D.cajeros.find(x => x.c === jo && x.a);
+  if (!c) return Promise.resolve();
+  return new Promise(res => {
+    shut('mSor'); ficha = c; fichaDesp = res;
+    $('funTit').textContent = 'SALIDA · ' + new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'}); $('funQui').textContent = c.n;
+    $('funIn').value = ''; $('funErr').textContent = ''; open('mFun'); setTimeout(() => $('funIn').focus(), 50);
+  });
+}
 $('sorBody').onclick = async e => {
   if (e.target.id === 'sorSigue') { await tancaJo(); finSortir(); return; }
   if (e.target.id === 'sorTotes') {
@@ -1106,8 +1116,17 @@ async function abrePres(msg) {
   const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json();
   $('presMsg').textContent = msg || '';
   const bas = D.cajeros.filter(c => c.b || c.a);   // les de la fitxa de la botiga (i les que ja són en actiu); les altres amb «Todas»
+  const jo = D.jo || (cajero ? cajero.c : 0), altresAct = D.cajeros.filter(c => c.a && c.c !== jo), joN = (D.cajeros.find(c => c.c === jo) || {}).n || '';
   $('presList').innerHTML = bas.map(c => `<button type="button" class="mrow ${c.a ? 'on' : ''}" data-c="${c.c}" style="font-size:18px;padding:12px">${c.a ? '🟢' : '⚪'} ${esc(c.n)} <small style="float:right">${c.a ? 'en activo desde ' + c.h : 'fuera'}</small></button>`).join('')
-    + selTotes(bas, 'presList');
+    + selTotes(bas, 'presList')
+    + (jo && altresAct.length ? `<p style="margin-top:12px"><button type="button" id="presTreu" class="bad" style="font-size:17px;padding:10px 16px">Cerrar a todas menos ${esc(joN || 'yo')} (${altresAct.length})</button></p>` : '');
+  const bt = $('presTreu');
+  if (bt) bt.onclick = async ev => { ev.stopPropagation();
+    if (!await siNo('¿Cerrar la ficha de ' + altresAct.map(c => c.n).join(', ') + '? Quedarán anotadas como «no se ha despedido».')) return;
+    const j = await apiPost('tancar_totes', {cajero: jo, excepte: jo});
+    if (j.error) { toast(j.error); return; }
+    if (cajero && cajero.c !== jo) { cajero = null; sessionStorage.removeItem('tpv_cajero'); }
+    toast('Cerradas: ' + (j.tancades || []).join(', '), 4000); abrePres(); };
   open('mPres');
 }
 $('btnPres').onclick = () => abrePres();
@@ -1204,7 +1223,7 @@ $('presCerrar').onclick = () => { shut('mPres'); if (!cajero) abreCajeros(true);
 $('presList').onclick = e => {
   const b = e.target.closest('[data-c]'); if (!b) return;
   const c = D.cajeros.find(x => x.c === +b.dataset.c), hora = new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'});
-  ficha = c; $('funTit').textContent = (c.a ? 'SALIDA' : 'ENTRADA') + ' · ' + hora; $('funQui').textContent = c.n;
+  ficha = c; fichaDesp = null; $('funTit').textContent = (c.a ? 'SALIDA' : 'ENTRADA') + ' · ' + hora; $('funQui').textContent = c.n;
   $('funIn').value = ''; $('funErr').textContent = '';
   open('mFun');                                                // contrasenya sempre (4 a 8 xifres), també en PROVES setTimeout(() => $('funIn').focus(), 50);
 };
@@ -1216,6 +1235,7 @@ async function confirmaFichaje() {
   const c = ficha; ficha = null;
   shut('mFun'); shut('mPres');
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
+  if (fichaDesp) { const f = fichaDesp; fichaDesp = null; toast('Salida de ' + j.nombre + ' a las ' + j.hora); f(); return; }   // qui plega: ha fitxat la sortida i continua sortint
   if (j.accion === 'entrada') { cajero = D.cajeros.find(x => x.c === c.c); sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; shut('mCaj'); toast('Entrada de ' + j.nombre + ' a las ' + j.hora); }
   else { if (cajero && cajero.c === c.c) { cajero = null; sessionStorage.removeItem('tpv_cajero'); $('cajNom').textContent = '—'; } toast('Salida de ' + j.nombre + ' a las ' + j.hora); if (!cajero) abreCajeros(true); }
 }
