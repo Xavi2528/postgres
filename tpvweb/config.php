@@ -27,4 +27,5 @@ return [
     'multi'          => false,              // true = se entra por tpvweb.com/<empresa> con código, tienda y contraseña
     'db_central'     => 'tpvweb_central',   // base central: empresas, tiendas, usuarios y permisos (la crea multi.php)
     'admin_central'  => '',                 // clave del administrador (multi.php) desde fuera del servidor; vacío = solo desde el propio servidor
+    'real'           => false,              // true = web REAL (cangirabent.es): sin PROVES/REAL ni pantallas de pruebas. fleca360.com = false (pruebas)
 ];
