@@ -51,6 +51,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desar'])) {
         $msg = 'Fitxa desada.';
     } catch (Throwable $e) { error_log('erpweb empresa: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
 }
+// Esborrar una empresa de la llista (21/11/2026, demanat per l'usuari: en surten que no existeixen). Només treu les seves fitxes
+// (taula empresa, tots els anys); no toca cap dada. No es pot esborrar l'empresa amb què s'està treballant.
+// Si l'empresa actual té «Contrasenya per esborrar» (em_cb), la demana (també val la llau mestra).
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['esborrar'])) {
+    csrf_check();
+    try {
+        $del = preg_replace('/\D/', '', (string)$_POST['esborrar']);
+        if ($del === '' || !anys_empresa($del)) throw new RuntimeException('Aquesta empresa no existeix.');
+        if ($del === (string)empresa_actual() || $del === (string)cfg('empresa')) throw new RuntimeException('No es pot esborrar l\'empresa amb què estàs treballant.');
+        $cb = trim((string)(ficha_empresa(empresa_actual(), any_actual())['em_cb'] ?? '')); $cl = trim((string)($_POST['clau'] ?? ''));
+        if ($cb !== '' && $cl !== $cb && !es_maestra($cl)) throw new RuntimeException('Contrasenya per esborrar incorrecta.');
+        ex('DELETE FROM empresa WHERE em_cod = ?', [$del]);
+        $msg = 'Empresa esborrada de la llista.'; $emp = (string)empresa_actual();
+    } catch (Throwable $e) { error_log('erpweb empresa esborrar: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
+}
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['triar'])) {   // Seleccionar: treballar amb aquesta empresa i any
     csrf_check();
     $anysE = anys_empresa($emp); if (!$anysE) { header('Location: empresa.php'); exit; }
@@ -61,6 +76,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['triar'])) {  
 
 $llista = q('SELECT e.em_cod, e.em_nom FROM empresa e JOIN (SELECT em_cod, MAX(em_any) a FROM empresa GROUP BY em_cod) u ON u.em_cod = e.em_cod AND u.a = e.em_any ORDER BY CAST(e.em_cod AS UNSIGNED)');
 $anys = anys_empresa($emp);
+$cbDemana = trim((string)(ficha_empresa(empresa_actual(), any_actual())['em_cb'] ?? '')) !== '';
 if (!in_array($any, $anys, true) && $anys) $any = $anys[0];
 $f = ficha_empresa($emp, $any) ?? [];
 
@@ -86,7 +102,7 @@ $qs = 'e=' . rawurlencode($emp) . '&a=' . $any;
 
 if (!$fitxa):   // ---- 1) Seleccionar empresa (com FACWIN, sense la llista d'anys: decidit per l'usuari 19/11/2026); ✔, doble clic o Enter per entrar ----
 finestra('Empresa', 'clients', [
-    ['esborrar', 'Esborrar'], ['nou', 'Nova empresa'], ['eines', 'Crear Any / Modificar', 'id:bmod'], ['ok', 'Seleccionar', 'submit:triar'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['esborrar', 'Esborrar', 'id:besb'], ['nou', 'Nova empresa'], ['eines', 'Crear Any / Modificar', 'id:bmod'], ['ok', 'Seleccionar', 'submit:triar'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 ?>
 <form method="post" id="fitxa" class="emptria" action="empresa.php?<?= h($qs) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="triar" value="1">
@@ -108,6 +124,16 @@ document.addEventListener('DOMContentLoaded', function () {
     if (ev.key === 'Enter') { ev.preventDefault(); f.submit(); }
   });
   document.getElementById('bmod').addEventListener('click', function () { location = 'empresa.php?e=' + encodeURIComponent(e) + '&fitxa=1'; });
+  var besb = document.getElementById('besb');
+  if (besb) besb.addEventListener('click', function () {
+    var on = box.querySelector('tr.on'); if (!on) return;
+    if (!confirm(<?= json_encode(t('Esborrar de la llista l\'empresa')) ?> + ' ' + on.dataset.e + ' - ' + on.cells[1].textContent + '?\n' + <?= json_encode(t('Només es treu la seva fitxa (tots els anys); no s\'esborra cap dada.')) ?>)) return;
+    var cl = <?= json_encode($cbDemana) ?> ? prompt(<?= json_encode(t('Contrasenya per esborrar')) ?>) : '';
+    if (cl === null) return;
+    var g = document.createElement('form'); g.method = 'post'; g.action = 'empresa.php';
+    [['csrf', <?= json_encode(csrf()) ?>], ['esborrar', on.dataset.e], ['clau', cl]].forEach(function (x) { var i = document.createElement('input'); i.type = 'hidden'; i.name = x[0]; i.value = x[1]; g.appendChild(i); });
+    document.body.appendChild(g); g.submit();
+  });
   box.focus();
 });
 </script>
