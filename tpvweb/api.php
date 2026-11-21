@@ -56,6 +56,7 @@ if ($a === 'caja') {
     }
     json_out([
         'entra'   => $entra,
+        'jo'      => !empty($_SESSION['tra_cod']) ? (int)$_SESSION['tra_cod'] : null,   // qui ha entrat al TPV: en sortir se li tanca la fitxa sola
         'imgs'    => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0,
         'anyo'    => year(),
         'nombre'  => es_multi() ? ($_SESSION['tienda_nom'] ?? cfg('nombre')) : cfg('nombre'),

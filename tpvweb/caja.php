@@ -1009,8 +1009,11 @@ setTimeout(async () => { try { const l = await (await fetch('api.php?a=enc_lista
 async function abreSortir() {
   if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir sense desar'); return; }
   if (lines.length) { toast(encRef ? 'Hi ha un encàrrec a mig fer: cobra\'l, desa\'l o buida el tiquet abans de sortir' : 'Hi ha un tiquet a mig fer: cobra\'l, aparca\'l o buida\'l abans de sortir'); return; }
-  const l = await (await fetch('api.php?a=presencia')).json(); D.cajeros = l; const act = l.filter(c => c.a);
-  if (!act.length) { finSortir(); return; }
+  // Qui plega (qui ha entrat al TPV) surt sense passar per la presència: se li tanca la fitxa sola; només es pregunta per les altres
+  const jo = D.jo || (cajero ? cajero.c : 0);
+  const l = await (await fetch('api.php?a=presencia')).json(); D.cajeros = l;
+  const act = l.filter(c => c.a && c.c !== jo);
+  if (!act.length) { await tancaJo(); finSortir(); return; }
   // Qui plega: si encara hi ha gent fitxada, «¿Han salido todas?» → Sí: les tanca totes (les que no s'han acomiadat queden al registre per control)
   $('sorBody').innerHTML = '<p style="font-size:19px"><b>¿Han salido todas?</b> Aún hay dependientas con la entrada fichada:</p>'
     + act.map(c => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><b style="flex:1">🟢 ${esc(c.n)}</b><small>desde las ${esc(c.h)}</small><button type="button" class="bad" data-v="${c.c}">Ya no está · cerrar ficha</button></div>`).join('')
@@ -1020,10 +1023,11 @@ async function abreSortir() {
   open('mSor');
 }
 $('btnSor').onclick = abreSortir;
+async function tancaJo() { const jo = D.jo || (cajero ? cajero.c : 0); if (jo && D.cajeros.some(c => c.c === jo && c.a)) await apiPost('ficha_cerrar', {cajero: jo}); }
 $('sorBody').onclick = async e => {
-  if (e.target.id === 'sorSigue') { finSortir(); return; }
+  if (e.target.id === 'sorSigue') { await tancaJo(); finSortir(); return; }
   if (e.target.id === 'sorTotes') {
-    const j = await apiPost('tancar_totes', {cajero: cajero ? cajero.c : 0});
+    const j = await apiPost('tancar_totes', {cajero: D.jo || (cajero ? cajero.c : 0)});
     if (j.error) { toast(j.error); return; }
     if (j.tancades && j.tancades.length) toast('⚠️ No se han despedido: ' + j.tancades.join(', ') + ' (anotado para control)', 5000);
     shut('mSor'); setTimeout(finSortir, j.tancades && j.tancades.length ? 2500 : 0); return;
