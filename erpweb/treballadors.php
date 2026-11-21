@@ -74,13 +74,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 if (isset($_GET['alta'])) $msg = 'Treballador donat d\'alta: completa la fitxa i desa.';
 $f = [];
-if (!$nou) {
-    if (!$cod) $cod = (int)(q1('SELECT MIN(g_cod) m FROM trabajo')['m'] ?? 0);
+// Com els albarans i les altres fitxes (21/11/2026): s'entra en blanc amb el cursor al Codi; codi existent = modificar, codi nou = alta
+if (!$nou && $cod) {
     $f = q1('SELECT * FROM trabajo WHERE g_cod = ?', [$cod]) ?? [];
-    if (!$f && $cod) $err = $err ?: "No hi ha cap treballador amb el codi $cod.";
+    if (!$f) { $nou = true; if (!$msg && !$err) $msg = "Treballador nou $cod: posa el nom i desa."; }
 }
 $ant = $f ? (q1('SELECT MAX(g_cod) c FROM trabajo WHERE g_cod < ?', [$cod])['c'] ?? null) : null;
-$seg = $f ? (q1('SELECT MIN(g_cod) c FROM trabajo WHERE g_cod > ?', [$cod])['c'] ?? null) : null;
+$seg = q1('SELECT MIN(g_cod) c FROM trabajo WHERE g_cod > ?', [$f ? $cod : 0])['c'] ?? null;
 
 head('Treballadors');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
@@ -94,8 +94,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <?php if ($nou): ?>
 <form method="post" id="fitxa" class="fitxa" action="treballadors.php?nou=1"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <div class="ccap"><div class="col">
-  <label class="c"><span><?= h(t('Codi')) ?></span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" autofocus></label>
-  <label class="c"><span><?= h(t('Nom')) ?></span><input name="g_des" maxlength="25" required style="width:30ch"></label>
+  <label class="c"><span><?= h(t('Codi')) ?></span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" value="<?= $cod ? (int)$cod : '' ?>"<?= $cod ? '' : ' autofocus' ?>></label>
+  <label class="c"><span><?= h(t('Nom')) ?></span><input name="g_des" maxlength="25" required style="width:30ch"<?= $cod ? ' autofocus' : '' ?>></label>
 </div></div></form>
 <?php else: ?>
 <form method="post" id="fitxa" class="fitxa" action="treballadors.php?c=<?= $cod ?>" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
