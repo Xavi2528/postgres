@@ -71,7 +71,7 @@ if ($a === 'caja') {
         // per als tiquets SENSE CONNEXIÓ (2.44): nº de terminal (referència T2-OFF-…) i capçalera/peu del tiquet per imprimir-lo a la mateixa caixa
         'term'    => (int)(term_actual()['ter_cod'] ?? 0),
         // quina botiga/base és: els tiquets guardats sense connexió només s'envien a la mateixa (si al mateix aparell s'entra a una altra botiga, no)
-        'botiga'  => substr(sha1(es_multi() ? ($_SESSION['tienda_db'] ?? '') . ':' . ($_SESSION['tienda_cod'] ?? '') : (string)(cfg('db_name') ?: cfg('db_prefix') . year())), 0, 12),
+        'botiga'  => botiga_clau(),
         'tic'     => (function () { $e = tiquet_fila(); $t = fn($k) => trim((string)($e[$k] ?? ''));
                          return ['cab' => array_values(array_filter([$t('em_cab2'), $t('em_cab3'), $t('em_cab4')])), 'tit' => $t('em_cab1') ?: (string)cfg('nombre'), 'nif' => $t('em_dni'),
                                  'pie' => array_values(array_filter([$t('em_lin1'), $t('em_lin2'), $t('em_lin3')]))]; })(),

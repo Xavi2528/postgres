@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.44 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.45 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -276,6 +276,11 @@ function q(string $sql, array $p = []): array { $s = db()->prepare($sql); $s->ex
 function q1(string $sql, array $p = []): ?array { $r = q($sql, $p); return $r[0] ?? null; }
 function ex(string $sql, array $p = []): int { $s = db()->prepare($sql); $s->execute($p); return $s->rowCount(); }
 
+/** Clau curta de la botiga/base (2.44-2.45): els tiquets guardats SENSE CONNEXIÓ a l'aparell porten aquesta clau i només s'envien
+ *  (i només bloquegen el tancament de caixa) a la mateixa botiga. */
+function botiga_clau(): string {
+    return substr(sha1(es_multi() ? ($_SESSION['tienda_db'] ?? '') . ':' . ($_SESSION['tienda_cod'] ?? '') : (string)(cfg('db_name') ?: cfg('db_prefix') . year())), 0, 12);
+}
 function money($v): string { return number_format((float)$v, 2, ',', '.') . ' €'; }
 function num($s): ?float {
     $s = trim((string)$s);

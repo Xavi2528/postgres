@@ -66,8 +66,13 @@ if ($api) {
                     ?? $zKey(q1('SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? AND num_fec IS NOT NULL ORDER BY `any` DESC, num_z DESC LIMIT 1', [$tda]));
         if (!$Z) json_out(['ok' => 1, 'buit' => 1, 'tics' => [], 'caixes' => []]);
         // terminal: el número (tpv_term de les línies; tpvweb 1.68+) o, si no n'hi ha, el nom (tpv_win)
+        // tpvweb 2.44+: els tiquets fets SENSE CONNEXIÓ porten a tpw_tic_uuid la referència del paper (T2-OFF-0015) i quan es van fer
+        // (la taula la crea el tpvweb amb el primer tiquet; si encara no hi és, no es mira). Per Z + nº + data: el nº de Z pot repetir-se d'un any a l'altre.
+        $ambOff = false; try { q('SELECT ref FROM tpw_tic_uuid LIMIT 1'); $ambOff = true; } catch (Throwable $e) {}
         $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom,
-                          COALESCE((SELECT MAX(l.tpv_term) FROM t21lin l WHERE l.tienda = h.tienda AND l.`any` = h.`any` AND l.tpv_z = h.tpv_z AND l.tpv_doc = h.tpv_doc), h.tpv_win) ter, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, COALESCE(h.tpv_tot,0) tot, ' . EFE_TIC . ' efe
+                          COALESCE((SELECT MAX(l.tpv_term) FROM t21lin l WHERE l.tienda = h.tienda AND l.`any` = h.`any` AND l.tpv_z = h.tpv_z AND l.tpv_doc = h.tpv_doc), h.tpv_win) ter, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, COALESCE(h.tpv_tot,0) tot, ' . EFE_TIC . ' efe'
+                   . ($ambOff ? ', (SELECT MAX(u.ref) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `off`,
+                          (SELECT MAX(u.creat) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `offe`' : '') . '
                    FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
                    LEFT JOIN (SELECT tienda, g_cod, MAX(g_des) g_des FROM t41tip GROUP BY tienda, g_cod) p ON p.tienda = h.tienda AND p.g_cod = h.tpv_cob
                    WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ? ORDER BY h.tpv_doc', [$tda, $Z[0], $Z[1]]);
@@ -105,7 +110,8 @@ $TX = ['Tiquets' => t('Tiquets'), 'cap' => t('No hi ha tiquets aquest dia.'), 't
        'Moviments' => t('Moviments'), 'capmov' => t('Cap moviment.'), 'Altres' => t('Cobrat amb altres formes (no és a la caixa)'), 'Vendes Z' => t('Vendes de la Z'),
        'oberta' => t('Oberta'), 'tancada' => t('Tancada'), 'Client' => t('Client'), 'Dependenta' => t('Dependenta'), 'Total' => t('Total'), 'capz' => t('Cap caixa aquest dia.'),
        'Efectiu' => t('Efectiu'), 'Vendes' => t('Vendes'), 'Fiat' => t('FIAT CLIENTS'), 'Sortida' => t('SORTIDA'), 'Saldo' => t('SALDO'), 'Canvi' => t('CANVI'),
-       'Quadra' => t('QUADRA'), 'Quad neg' => t('QUADRAMENT NEGATIU'), 'Quad pos' => t('QUADRAMENT POSITIU'), 'Saldo ara' => t('SALDO (a caixa ara)'),'Hora' => t('Hora'), 'Cobrament' => t('Cobrament'), 'Article' => t('Article'), 'Quant' => t('Quantitat'), 'Preu' => t('Preu'), 'Import' => t('Import')];
+       'Quadra' => t('QUADRA'), 'Quad neg' => t('QUADRAMENT NEGATIU'), 'Quad pos' => t('QUADRAMENT POSITIU'), 'Saldo ara' => t('SALDO (a caixa ara)'),'Hora' => t('Hora'), 'Cobrament' => t('Cobrament'), 'Article' => t('Article'), 'Quant' => t('Quantitat'),
+       'Sense' => t('Fet sense connexió'), 'Paper' => t('referència del paper'), 'Arribat' => t('arribat al servidor el'), 'Preu' => t('Preu'), 'Import' => t('Import')];
 head('Dia a dia Botigues');
 finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bref'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
 ?>
@@ -226,7 +232,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
     tics.forEach(function (t, i) {
       if (t.z !== zAnt) { h += '<tr class="zsep"><td colspan="6">Z ' + t.z + '</td></tr>'; zAnt = t.z; }
       tot += +t.tot;
-      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.ter) + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
+      h += '<tr class="ttic" data-i="' + i + '"><td class="n">' + t.d + (t.off ? ' <span title="' + esc(TX.Sense + ' · ' + t.off) + '">📴</span>' : '') + '</td><td>' + esc(t.h) + '</td><td>' + esc(t.ter) + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.cob || TX.Efectiu) + '</td><td class="n">' + eu(t.tot) + '</td></tr>';
     });
     $('dtics').innerHTML = h || '<tr><td colspan="6" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dntic').textContent = tics.length ? tics.length + ' · ' + eu(tot) + ' €' : '';
@@ -242,7 +248,8 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
       if (n !== reqL) return;
       if (j.error) { $('dtic').innerHTML = '<p class="err">' + esc(j.error) + '</p>'; return; }
       var h = '<div class="cap"><span>' + esc(TX.Dependenta) + '</span><b>' + esc(t.nom) + '</b><span>' + esc(TX.Client) + '</span><b>' + (t.cli ? esc(t.clin || '') + ' #' + t.cli : '—') + '</b>'
-        + '<span>' + esc(TX.Hora) + '</span><b>' + esc(t.h) + '</b><span>' + esc(TX.Cobrament) + '</span><b>' + esc(t.cob || TX.Efectiu) + (t.cob && +t.efe > 0 ? ' (' + TX.Efectiu.toLowerCase() + ' ' + eu(t.efe) + ')' : '') + '</b></div>';
+        + '<span>' + esc(TX.Hora) + '</span><b>' + esc(t.h) + '</b><span>' + esc(TX.Cobrament) + '</span><b>' + esc(t.cob || TX.Efectiu) + (t.cob && +t.efe > 0 ? ' (' + TX.Efectiu.toLowerCase() + ' ' + eu(t.efe) + ')' : '') + '</b></div>'
+        + (t.off ? '<p style="margin:6px 0;padding:5px 8px;background:#fff3e0;border:1px solid #e07000;color:#8a4500;border-radius:4px">📴 <b>' + esc(TX.Sense) + '</b> · ' + esc(TX.Paper) + ' <b>' + esc(t.off) + '</b>' + (t.offe ? ' · ' + esc(TX.Arribat) + ' ' + esc(String(t.offe).slice(0, 16)) : '') + '</p>' : '');
       h += '<table><thead><tr><th>' + esc(TX.Article) + '</th><th class="n">' + esc(TX.Quant) + '</th><th class="n">' + esc(TX.Preu) + '</th><th class="n">' + esc(TX.Import) + '</th></tr></thead><tbody>';
       j.ls.forEach(function (l) { h += '<tr><td>' + esc(l.d) + '</td><td class="n">' + (+l.c).toLocaleString('es-ES', {maximumFractionDigits: 3}) + '</td><td class="n">' + eu(l.p) + '</td><td class="n">' + eu(l.i) + '</td></tr>'; });
       h += '</tbody><tfoot><tr><td colspan="3">' + esc(TX.Total) + '</td><td class="n">' + eu(t.tot) + ' €</td></tr></tfoot></table>';

@@ -1055,6 +1055,13 @@ setTimeout(async () => { try { const l = await (await fetch('api.php?a=enc_lista
 async function abreSortir() {
   if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir sense desar'); return; }
   if (lines.length) { toast(encRef ? 'Hi ha un encàrrec a mig fer: cobra\'l, desa\'l o buida el tiquet abans de sortir' : 'Hi ha un tiquet a mig fer: cobra\'l, aparca\'l o buida\'l abans de sortir'); return; }
+  // Tiquets fets sense connexió encara per enviar (2.45): si hi ha connexió s'envien ara; si no, es pot sortir però s'avisa
+  if (senseXarxa) { toast('Sin conexión no se puede cerrar la sesión: vuelve a probar cuando haya conexión', 5000); return; }
+  if (cuaLlegeix().some(x => x.botiga === (D.botiga || ''))) {
+    await enviaCua();
+    const n = cuaLlegeix().filter(x => x.botiga === (D.botiga || '')).length;   // els que no s'han pogut enviar (amb error)
+    if (n && !confirm('Hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' SIN CONEXIÓN que no se ' + (n === 1 ? 'ha' : 'han') + ' podido enviar (toca el aviso naranja para ver el motivo).\n\nSe quedan guardados en ESTE aparato y se volverán a enviar cuando se entre en él. La caja no se puede cerrar hasta entonces.\n\n¿Salir igualmente?')) return;
+  }
   // Qui plega (qui ha entrat al TPV) surt sense passar per la presència: se li tanca la fitxa sola; només es pregunta per les altres
   const jo = D.jo || (cajero ? cajero.c : 0);
   const l = await (await fetch('api.php?a=presencia')).json(); D.cajeros = l;

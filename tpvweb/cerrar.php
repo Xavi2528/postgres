@@ -212,7 +212,21 @@ document.querySelectorAll('.mo,.bi').forEach(b => b.onclick = () => {     // la 
 });
 document.querySelectorAll('.tz-p').forEach(p => p.onclick = () => panel(p.dataset.g));
 let enviando = false;
-function tancar() { if (enviando) return; enviando = true; document.getElementById('bOk').disabled = true; f.submit(); }
+// Tiquets fets SENSE CONNEXIÓ en aquest aparell que encara no han arribat al servidor: no es pot tancar (la caixa no quadraria).
+// (2.45) Només es veuen els d'aquest aparell: si una altra caixa en té, els envia sola quan torna la connexió i van a la Z següent.
+const CLAU_BOT = <?= json_encode(botiga_clau()) ?>;
+function pendentsOff() { try { const l = JSON.parse(localStorage.getItem('tpv_cua_off') || '[]'); return Array.isArray(l) ? l.filter(x => x.botiga === CLAU_BOT).length : 0; } catch (e) { return 0; } }
+(function () {
+  const n = pendentsOff(); if (!n) return;
+  const a = document.createElement('div');
+  a.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:999;background:#c00;color:#fff;font:700 18px system-ui,sans-serif;padding:10px 18px;border-radius:6px;box-shadow:0 2px 8px #0006;text-align:center';
+  a.innerHTML = '⚠ Hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' SIN CONEXIÓN que aún no se ' + (n === 1 ? 'ha' : 'han') + ' enviado.<br>Vuelve a la caja con conexión para que se envíen antes de cerrar.';
+  document.body.appendChild(a);
+})();
+function tancar() {
+  const n = pendentsOff();
+  if (n) { alert('NO SE PUEDE CERRAR LA CAJA: hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' sin conexión pendiente' + (n === 1 ? '' : 's') + ' de enviar.\n\nVuelve a la caja: se envían solos cuando hay conexión (el aviso naranja desaparece).'); return; }
+  if (enviando) return; enviando = true; document.getElementById('bOk').disabled = true; f.submit(); }
 document.getElementById('bOk').onclick = tancar;
 document.getElementById('bCan').onclick = () => location.href = 'funciones.php';
 document.getElementById('bMov').onclick = () => document.getElementById('mov').classList.add('on');
