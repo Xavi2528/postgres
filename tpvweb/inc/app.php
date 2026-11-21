@@ -172,8 +172,8 @@ function caixers_oficina(): ?array {
             } catch (Throwable $e) { error_log("tpvweb caixers_oficina $c: " . $e->getMessage()); }
         }
         // La fitxa de Treballadors de l'Oficina mana (21/11/2026): nom, Clau, permisos (mapa g_acc) i baixa passen a la botiga
-        try { ex("UPDATE `$B`.t13tra t JOIN `$B`.trabajo w ON w.g_cod = t.g_cod SET t.g_des = LEFT(w.g_des, 25), t.g_cla = w.g_cla, t.g_acc = w.g_acc, t.g_baja = w.g_baja
-                  WHERE t.tienda = ? AND (NOT (t.g_des <=> LEFT(w.g_des, 25)) OR NOT (t.g_cla <=> w.g_cla) OR NOT (t.g_acc <=> w.g_acc) OR NOT (t.g_baja <=> w.g_baja))", [$tda]); }
+        try { ex("UPDATE `$B`.t13tra t JOIN `$B`.trabajo w ON w.g_cod = t.g_cod SET t.g_des = LEFT(w.g_des, 25), t.g_cla = w.g_cla, t.g_acc = COALESCE(NULLIF(w.g_acc, ''), t.g_acc), t.g_baja = w.g_baja
+                  WHERE t.tienda = ? AND (NOT (t.g_des <=> LEFT(w.g_des, 25)) OR NOT (t.g_cla <=> w.g_cla) OR (NULLIF(w.g_acc, '') IS NOT NULL AND NOT (t.g_acc <=> w.g_acc)) OR NOT (t.g_baja <=> w.g_baja))", [$tda]); }
         catch (Throwable $e) { error_log('tpvweb caixers_oficina sync: ' . $e->getMessage()); }
         $r = $codis;
     } catch (Throwable $e) { error_log('tpvweb caixers_oficina: ' . $e->getMessage()); $r = null; }
