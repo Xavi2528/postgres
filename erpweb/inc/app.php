@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.17 · 21/11/2026';
+const ERP_VERSION = '1.18 · 21/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -134,8 +134,9 @@ function veu_serie(): bool {
     if (empty($_SESSION['treb'])) return $v = !empty($_SESSION['ok']);
     try { $r = q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']]); return $v = !empty($r['g_vser']); } catch (Throwable $e) { return $v = false; }
 }
-/** Llistats: qui no té el permís sempre ho veu tot (totes les sèries), encara que l'adreça porti una sèrie. */
-function serie_privada(): void { if (!veu_serie()) { $_GET['totes'] = '1'; unset($_GET['serie'], $_GET['ser']); } }
+/** Llistats: qui no té el permís (no veu el filtre) només veu la sèrie A, encara que l'adreça porti una altra sèrie o «totes»
+ *  (21/11/2026, l'usuari: «si no se ve nada es la A»). Qui té el permís surt per defecte amb la A marcada. */
+function serie_privada(): void { if (!veu_serie()) { unset($_GET['totes']); $_GET['serie'] = 'A'; $_GET['ser'] = 'A'; } }
 function require_login(bool $api = false): void {
     if (!empty($_SESSION['ok']) && time() - (int)($_SESSION['vist'] ?? 0) < 4 * 3600) {   // caduca a les 4 h sense ús
         $_SESSION['vist'] = time();

@@ -6,7 +6,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/venciments.php';
 require_login();
-serie_privada(); $g = $_GET; $any = any_actual();   // els filtres sempre a l'adreça (també quan es liquida)
+serie_privada(); $g = $_GET; $g['serie'] ??= 'A'; $any = any_actual();   // per defecte, la sèrie A   // els filtres sempre a l'adreça (també quan es liquida)
 $cob = ($g['tip'] ?? 'pag') === 'cob'; $tb = $cob ? 'facrec' : 'facrem'; [$tn, $tk, $tr] = $cob ? ['clients', 'cli_cod', 'cli_raz'] : ['proveed', 'g_cod', 'g_des'];
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : ($any - 1) . '-01-01';
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : ($any + 1) . '-12-31';
@@ -79,7 +79,7 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 <form method="get" id="fbusca" class="cpfil2" action="cobpag.php"><input type="hidden" name="buscar" value="1">
   <div class="cpc1">
     <fieldset class="caixeta cptip"><label class="k"><input type="radio" name="tip" value="pag"<?= $cob ? '' : ' checked' ?>> <?= h(t('Pagament')) ?></label><label class="k"><input type="radio" name="tip" value="cob"<?= $cob ? ' checked' : '' ?>> <?= h(t('Cobrament')) ?></label></fieldset>
-    <?php if (veu_serie()): ?><fieldset class="caixeta cpser"><span><?= h(t('Sèrie')) ?></span><label class="k"><input type="checkbox" name="totes" value="1"<?= !isset($g['buscar']) || !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? '')) ?>" style="width:4ch"></fieldset><?php endif; ?>
+    <?php if (veu_serie()): ?><fieldset class="caixeta cpser"><span><?= h(t('Sèrie')) ?></span><label class="k"><input type="checkbox" name="totes" value="1"<?= !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? 'A')) ?>" style="width:4ch"></fieldset><?php endif; ?>
   </div>
   <div class="cpcol"><b><?= h(t('Document')) ?></b>
     <label class="cpl"><span><?= h(t('Inicial')) ?></span><input name="doc_i" value="<?= h((string)($g['doc_i'] ?? '')) ?>" class="n" style="width:9ch"></label>

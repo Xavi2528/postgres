@@ -16,7 +16,7 @@ finestra($titol, 'llistat', llistat_botons());
 <div class="rs prod">
  <div class="col">
   <fieldset class="caixeta fila">
-<?php if (veu_serie()): ?>   <label class="k"><input type="checkbox" name="totes" value="1" checked> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label>
+<?php if (veu_serie()): ?>   <label class="k"><input type="checkbox" name="totes" value="1"> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label>
    <select name="serie"><?php foreach (f_opciones('gserie', 'g_cod', 'g_des') as $k => $v) echo '<option value="' . h((string)$k) . '">' . h((string)$k) . '</option>'; ?></select>
 <?php endif; ?>   <label class="k"><input type="checkbox" name="salt" value="1"> <?= h(t('Salt de Pàgina')) ?></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $dilluns ?>" autofocus></label></fieldset>

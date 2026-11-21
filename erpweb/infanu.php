@@ -10,7 +10,7 @@ finestra('Informe anual', 'llistat', llistat_botons());
 <form id="fitxa" class="fitxa infanu" onsubmit="return false" data-llistat="infanu_imp.php">
 <div class="rs">
  <div class="col">
-<?php if (veu_serie()): ?>  <fieldset class="caixeta fila"><label class="k"><input type="checkbox" name="totes" value="1" checked> <?= h(t('Sèrie')) ?>: <?= h(t('Total')) ?></label>
+<?php if (veu_serie()): ?>  <fieldset class="caixeta fila"><label class="k"><input type="checkbox" name="totes" value="1"> <?= h(t('Sèrie')) ?>: <?= h(t('Total')) ?></label>
     <select name="serie"><option>A</option><option>B</option></select></fieldset><?php endif; ?>
   <fieldset class="caixeta fila"><legend><?= h(t('Nivell')) ?></legend><label class="k"><input type="radio" name="niv" value="3" checked> <?= h(t('Nivell')) ?> 3</label><label class="k"><input type="radio" name="niv" value="9"> <?= h(t('Nivell')) ?> 9</label></fieldset>
   <fieldset class="caixeta fila"><legend><?= h(t('Tipus LListat')) ?></legend><label class="k"><input type="radio" name="per" value="imp" checked> <?= h(t('Per Import')) ?></label><label class="k"><input type="radio" name="per" value="pc"> <?= h(t('Per Percentatge')) ?></label></fieldset>

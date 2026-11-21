@@ -30,7 +30,7 @@ finestra($titol, 'major', llistat_botons());
   <label class="k"><input type="checkbox" name="buides" value="1"> <?= h(t('També les subcomptes sense moviments')) ?></label>
   <?php elseif ($m === 'dif'): ?>
   <fieldset class="caixeta fila"><legend><?= h(t('Tipus LListat')) ?></legend><label class="k"><input type="radio" name="qui" value="cli" checked> <?= h(t('Clients')) ?></label><label class="k"><input type="radio" name="qui" value="prov"> <?= h(t('Proveïdors')) ?></label></fieldset>
-  <?php if (veu_serie()): ?><fieldset class="caixeta fila"><label class="k"><input type="checkbox" name="totes" value="1" checked> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label><select name="serie"><option>A</option><option>B</option></select></fieldset><?php endif; ?>
+  <?php if (veu_serie()): ?><fieldset class="caixeta fila"><label class="k"><input type="checkbox" name="totes" value="1"> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label><select name="serie"><option>A</option><option>B</option></select></fieldset><?php endif; ?>
   <p class="mut"><?= h(t('Surten només les subcomptes on el saldo comptable no coincideix amb els venciments pendents (previsió).')) ?></p>
   <?php else: ?>
   <fieldset class="caixeta fila"><legend><?= h(t('Detall')) ?></legend><?php foreach ([2 => 'Grups', 3 => 'Apartats', 5 => 'Comptes'] as $n => $tx) echo '<label class="k"><input type="radio" name="niv" value="' . $n . '"' . ($n === 5 ? ' checked' : '') . '> ' . h(t($tx)) . '</label>'; ?></fieldset>
@@ -38,7 +38,7 @@ finestra($titol, 'major', llistat_botons());
   <?php if ($m === 'pig'): ?><p class="mut"><?= h(t('Es pot posar qualsevol data, també d\'altres anys o uns quants anys junts.')) ?></p><?php endif; ?>
   <?php endif; ?>
   <?php if ($m !== 'dif' && veu_serie()): ?>
-  <fieldset class="caixeta fila"><legend><?= h(t('Sèrie')) ?></legend><?php foreach (['' => 'Total', 'A' => 'A', 'B' => 'B'] as $sv => $st) echo '<label class="k"><input type="radio" name="ser" value="' . $sv . '"' . ($sv === '' ? ' checked' : '') . '> ' . h(t($st)) . '</label>'; ?></fieldset>
+  <fieldset class="caixeta fila"><legend><?= h(t('Sèrie')) ?></legend><?php foreach (['' => 'Total', 'A' => 'A', 'B' => 'B'] as $sv => $st) echo '<label class="k"><input type="radio" name="ser" value="' . $sv . '"' . ($sv === 'A' ? ' checked' : '') . '> ' . h(t($st)) . '</label>'; ?></fieldset>
   <?php endif; ?>
   <label class="k"><input type="checkbox" name="regul" value="1"> <?= h(t('Incloure regularització i tancament')) ?></label>
 </div></div>
