@@ -28,11 +28,32 @@ if ($emp && isset($_GET['nomusu'])) {
         if (nombre_base_ok($bd) && preg_match('/^[a-f0-9]{32}$/', (string)($_COOKIE['tpv_disp'] ?? ''))) {
             $s = pdo_mysql('')->prepare('SELECT 1 FROM `' . $bd . '`.terminal WHERE em_disp = ? LIMIT 1'); $s->execute([(string)$_COOKIE['tpv_disp']]); $ok = (bool)$s->fetch();
         }
-        if ($ok && $cod !== '') { $u = qc1('SELECT nombre FROM usuarios WHERE empresa_id = ? AND codigo = ? AND activo = 1', [(int)$emp['id'], $cod]); $n = (string)($u['nombre'] ?? ''); }
+        if ($ok && $cod !== '') { $u = qc1('SELECT nombre FROM usuarios WHERE empresa_id = ? AND codigo = ? AND activo = 1', [(int)$emp['id'], $cod]); $n = (string)($u['nombre'] ?? '');
+            if ($n === '' && ctype_digit($cod)) { $s = pdo_mysql('')->prepare("SELECT g_des FROM `$bd`.trabajo WHERE g_cod = ? AND (g_baja IS NULL OR g_baja > CURDATE())"); $s->execute([(int)$cod]); $n = trim((string)($s->fetch()['g_des'] ?? '')); } }
     } catch (Throwable $e) {}
     json_out(['n' => $n]);
 }
 
+/** Dependentes de l'Oficina a les botigues directes (21/11/2026): si el codi és un treballador actiu de l'empresa (trabajo) i la clau és la seva
+ *  (Clau curta g_cla, o la de l'Oficina g_clw), se li fa o s'actualitza l'usuari de la central amb aquesta clau. Un usuari desactivat no es reactiva. */
+function treb_empresa_sync(?array $emp, array $tiendas, string $codigo, string $clave): bool {
+    $bd = (string)($emp['base_datos'] ?? '');
+    if (!$emp || $clave === '' || !ctype_digit($codigo) || !nombre_base_ok($bd)) return false;
+    if (!array_filter($tiendas, fn($t) => !empty($t['en_empresa']))) return false;
+    try {
+        $pd = pdo_mysql('');
+        $s = $pd->prepare("SELECT * FROM `$bd`.trabajo WHERE g_cod = ? AND (g_baja IS NULL OR g_baja > CURDATE())"); $s->execute([(int)$codigo]); $w = $s->fetch();
+        if (!$w) return false;
+        $cla = trim((string)($w['g_cla'] ?? '')); $clw = (string)($w['g_clw'] ?? '');
+        if (!(($cla !== '' && hash_equals($cla, trim($clave))) || ($clw !== '' && password_verify($clave, $clw)))) return false;
+        $cod = (string)(int)$codigo; $nom = mb_substr(trim((string)$w['g_des']) ?: 'Trabajador ' . $cod, 0, 60);
+        $u = qc1('SELECT id, clave, activo FROM usuarios WHERE empresa_id = ? AND codigo = ?', [(int)$emp['id'], $cod]);
+        if (!$u) { exc('INSERT INTO usuarios (empresa_id, codigo, nombre, clave, creado) VALUES (?,?,?,?,NOW())', [(int)$emp['id'], $cod, $nom, password_hash($clave, PASSWORD_DEFAULT)]); return true; }
+        if (empty($u['activo'])) return false;
+        exc('UPDATE usuarios SET clave = ?, nombre = ? WHERE id = ?', [password_hash($clave, PASSWORD_DEFAULT), $nom, (int)$u['id']]);
+        return true;
+    } catch (Throwable $e) { error_log('tpvweb treb_empresa_sync: ' . $e->getMessage()); return false; }
+}
 $okDesb = '';
 if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {     // entrada bloqueada: se quita con la llave maestra
     csrf_check();
@@ -44,6 +65,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
     if (freno_bloqueado('login')) { usleep(600000); http_response_code(429); $err = 'Demasiados intentos. Espera 15 minutos.'; }
     else {
         $acc = central_entrar((int)$emp['id'], $codigo, $tid, $clave);
+        if (!$acc && treb_empresa_sync($emp, $tiendas, $codigo, $clave)) $acc = central_entrar((int)$emp['id'], $codigo, $tid, $clave);
         if ($acc) {
             freno_ok('login');
             $u = $acc['usuario']; $t = $acc['tienda'];
@@ -93,11 +115,12 @@ if ($emp && $tieDeps && nombre_base_ok($bdE) && preg_match('/^[a-f0-9]{32}$/', (
         $pd = pdo_mysql('');
         $s = $pd->prepare("SELECT 1 FROM `$bdE`.terminal WHERE em_disp = ? LIMIT 1"); $s->execute([(string)$_COOKIE['tpv_disp']]);
         if ($s->fetch()) {
-            $usus = []; foreach (qc('SELECT codigo, nombre FROM usuarios WHERE empresa_id = ? AND activo = 1', [(int)$emp['id']]) as $u) $usus[(string)$u['codigo']] = (string)$u['nombre'];
-            $s = $pd->prepare("SELECT t.g_cod, t.g_des FROM `$bdE`.t13ten c JOIN `$bdE`.trabajo t ON t.g_cod = c.g_cod WHERE c.g_tie = ? AND (t.g_baja IS NULL OR t.g_baja > CURDATE()) ORDER BY t.g_des");
+            // directament dels Treballadors de l'Oficina (trabajo): les de la fitxa de la botiga i, a «Todas», les altres dependentes (g_caj)
+            $s = $pd->prepare("SELECT DISTINCT t.g_cod, t.g_des FROM `$bdE`.t13ten c JOIN `$bdE`.trabajo t ON t.g_cod = c.g_cod WHERE c.g_tie = ? AND (t.g_baja IS NULL OR t.g_baja > CURDATE()) ORDER BY t.g_des");
             $s->execute([(int)$tieDeps['codigo']]);
-            foreach ($s->fetchAll() as $r) if (isset($usus[(string)$r['g_cod']])) $deps[(string)$r['g_cod']] = trim((string)$r['g_des']) ?: $usus[(string)$r['g_cod']];
-            foreach ($usus as $c => $n) if (!isset($deps[$c])) $altresDeps[$c] = $n;
+            foreach ($s->fetchAll() as $r) $deps[(string)(int)$r['g_cod']] = trim((string)$r['g_des']) ?: 'Treballador ' . (int)$r['g_cod'];
+            foreach ($pd->query("SELECT g_cod, g_des FROM `$bdE`.trabajo WHERE g_caj = 1 AND (g_baja IS NULL OR g_baja > CURDATE())")->fetchAll() as $r)
+                if (!isset($deps[(string)(int)$r['g_cod']])) $altresDeps[(string)(int)$r['g_cod']] = trim((string)$r['g_des']) ?: 'Treballador ' . (int)$r['g_cod'];
             asort($altresDeps, SORT_NATURAL | SORT_FLAG_CASE);
         }
     } catch (Throwable $e) { error_log('tpvweb entrar deps: ' . $e->getMessage()); }

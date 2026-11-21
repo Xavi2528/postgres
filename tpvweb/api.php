@@ -7,7 +7,7 @@ function sin_codigos(): bool { require_once __DIR__ . '/inc/ajustes.php'; return
 function lista_cajeros(): array {
     // botiga directa: primer els caixers/es de la fitxa Botiga de l'Oficina (t13ten) i després totes les dependentes
     $of = caixers_oficina();
-    $r = q('SELECT g_cod c, g_des n, g_act a, g_fec f, g_hore h, (CASE WHEN g_cla IS NULL OR LENGTH(TRIM(g_cla)) = 0 THEN 0 ELSE 1 END) k FROM t13tra WHERE g_caj = 1 AND g_baja IS NULL ORDER BY '
+    $r = q('SELECT g_cod c, g_des n, g_act a, g_fec f, g_hore h, (CASE WHEN g_cla IS NULL OR LENGTH(TRIM(g_cla)) = 0 THEN 0 ELSE 1 END) k FROM t13tra WHERE (g_caj = 1' . ($of ? ' OR g_cod IN (' . implode(',', array_map('intval', $of)) . ')' : '') . ') AND g_baja IS NULL ORDER BY '   // les de la fitxa de la botiga, encara que no tinguin «caixer» marcat
          . ($of ? '(g_cod IN (' . implode(',', array_map('intval', $of)) . ')) DESC, ' : '') . 'g_des');
     $sense = sin_codigos();
     // b = 1: és de la botiga (fitxa Botigues de l'Oficina, Caixer/a) → surt a la llista; les altres només amb «Todas» (21/11/2026)
@@ -77,7 +77,7 @@ if ($a === 'presencia') json_out(lista_cajeros());
 if ($a === 'ficha_cerrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {       // al salir del programa: la dependienta ya no está → se cierra su ficha sin pedir código
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
-    $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore FROM t13tra WHERE g_cod = ? AND g_caj = 1 AND g_act = 1', [(int)($in['cajero'] ?? 0)]);
+    $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore FROM t13tra WHERE g_cod = ? AND g_act = 1', [(int)($in['cajero'] ?? 0)]); if ($t && !in_array((int)$t['g_cod'], array_column(lista_cajeros(), 'c'), true)) $t = null;
     if ($t) {
         if (!empty($t['g_fec'])) ex('INSERT INTO t60pres (g_cod, g_des, g_fec, g_hore, g_hors) VALUES (?,?,?,?,?)', [$t['g_cod'], $t['g_des'], $t['g_fec'], $t['g_hore'], date('H:i:s')]);
         ex('UPDATE t13tra SET g_act = 0 WHERE g_cod = ?', [$t['g_cod']]);
@@ -87,7 +87,7 @@ if ($a === 'ficha_cerrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {       // a
 if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
-    $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore, g_cla FROM t13tra WHERE g_cod = ? AND g_caj = 1 AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]);
+    $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore, g_cla FROM t13tra WHERE g_cod = ? AND g_baja IS NULL', [(int)($in['cajero'] ?? 0)]); if ($t && !in_array((int)$t['g_cod'], array_column(lista_cajeros(), 'c'), true)) $t = null;   // caixer/a o de la fitxa de la botiga
     if (!$t) json_out(['error' => 'Dependienta no válida.'], 400);
     // La contrasenya de la dependenta (g_cla, 4 a 8 xifres) es demana SEMPRE a l'entrada i a la sortida (21/11/2026, també en PROVES).
     $code = trim((string)($t['g_cla'] ?? '')); $clau = trim((string)($in['clave'] ?? ''));
