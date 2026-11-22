@@ -280,6 +280,9 @@ return [
     'Marca algun albarà.' => 'Marca algún albarán.', 'Data albarà' => 'Fecha albarán', 'Data cobrament' => 'Fecha cobro', 'Total Alb.' => 'Total Alb.', 'Pendent' => 'Pendiente', 'Cobrat' => 'Cobrado',
     'Afegir' => 'Añadir', 'albarans' => 'albaranes', 'Per cobrar un albarà d\'un client que no té marcat «Cobrament albarà».' => 'Para cobrar un albarán de un cliente que no tiene marcado «Cobro albarán».',
     'Cobrament d\'albarans (com FACWIN Cobrament albarà)' => 'Cobro de albaranes (como FACWIN Cobrar albarán)',
+    'Moviments' => 'Movimientos', 'Entrada' => 'Entrada', 'Sortida' => 'Salida', 'Informatiu' => 'Informativo', 'Tipus' => 'Tipo',
+    'L\'efectiu va a la «Subcompta Caixa» de la botiga. Aquí, la subcompta dels altres moviments (targeta, banc, transferència...): és la que es fa servir quan la botiga cobra un albarà amb aquest moviment.' => 'El efectivo va a la «Subcuenta Caja» de la tienda. Aquí, la subcuenta de los demás movimientos (tarjeta, banco, transferencia...): es la que se usa cuando la tienda cobra un albarán con este movimiento.',
+    'Aquesta botiga encara no té moviments (es porten des de la caixa).' => 'Esta tienda todavía no tiene movimientos (se traen desde la caja).',
     'Dia del cobrament' => 'Día del cobro', 'Subcompta (caixa / banc)' => 'Subcuenta (caja / banco)', 'Facturat: es cobra des de la factura' => 'Facturado: se cobra desde la factura', 'Ja està cobrat' => 'Ya está cobrado',
     // Avís de la primera fila (1.37)
     'Autoritzar l\'aparell «%s» com a %s? (%s · IP %s · %s)' => '¿Autorizar el aparato «%s» como %s? (%s · IP %s · %s)', 'Caixa de botiga' => 'Caja de tienda',

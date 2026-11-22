@@ -1604,6 +1604,17 @@ function netejaTicket() { lines = []; sel = -1; buf = ''; parkRef = null; encRef
 // En acabar, l'albarà amb les condicions del client (preus de la seva tarifa). Després: «¿Cobra ahora?» → moviment de FACTURACIÓ a la caixa
 // (entrada d'efectiu) + ENTREGA A COMPTE a l'Oficina, que es descomptarà quan se li faci la factura.
 let albFent = false;
+// Tria d'una forma de cobrament amb botons grans (per al cobrament d'albarans): torna el codi, o null si es cancel·la
+function triaForma(tit, l) {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
+    m.innerHTML = '<div class="box" style="max-width:520px"><h2 style="margin-top:0">' + esc(tit) + '</h2>'
+      + l.map(f => `<button type="button" class="mrow" data-f="${f.c}" style="font-size:22px;padding:16px;margin:6px 0;width:100%">${f.c ? '💳 ' : '💶 '}${esc(f.d)}</button>`).join('')
+      + '<p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px">Cancelar</button></p></div>';
+    document.body.appendChild(m);
+    m.onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; m.remove(); res(b.dataset.f === 'x' ? null : +b.dataset.f); };
+  });
+}
 async function albaraClient() {
   if (albFent) return;
   if (total() <= 0) { await avis('Un albarán de venta ha de tener importe (las devoluciones de un cliente de facturación se hacen en la Oficina).'); return; }
@@ -1616,10 +1627,14 @@ async function albaraClient() {
   netejaTicket();
   const ref = j.serie + '-' + j.num;
   if (await siNo('ALBARÁN ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' €\n\n¿El cliente PAGA AHORA? (queda como cobro de este albarán)')) {
+    // 2.84: com paga: EFECTIU (caixa de la botiga) o un dels moviments amb subcompta a l'Oficina (Botigues › Moviments)
+    let formes = [{c: 0, d: 'EFECTIVO'}]; try { const fr = await api('albara_formes', ''); if (Array.isArray(fr) && fr.length) formes = fr; } catch (e) {}
+    const forma = formes.length > 1 ? await triaForma('¿CÓMO PAGA? · albarán ' + ref, formes) : 0;
+    if (forma === null) { toast('Albarán ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' € (sin cobrar: irá a su factura)', 6000); return; }
     const v = await demana('IMPORTE QUE PAGA (albarán ' + es(j.total) + ' €)', String(j.total).replace('.', ','), 'num', 10);
     const imp = v === null ? 0 : r2(parseFloat(String(v).replace(',', '.')) || 0);
     if (imp > 0) {
-      const c = await apiPost('albara_cobra', {cajero: cajero.c, any: j.any, k: j.k, cli: ext.c, importe: imp});
+      const c = await apiPost('albara_cobra', {cajero: cajero.c, any: j.any, k: j.k, cli: ext.c, importe: imp, forma});
       if (!c || c.error) { await avis('El albarán ' + ref + ' está hecho, pero NO se ha cobrado: ' + ((c && c.error) || 'error') + '\nSe puede cobrar en la Oficina (Cobro albarán).'); return; }
       toast('Albarán ' + ref + ' · cobrado ' + es(imp) + ' € (movimiento de facturación)', 6000);
       return;

@@ -27,6 +27,10 @@ const CAMPS_TIQ = [
 
 // Columna nova: Funcionament de la botiga (Proves / Real). Per defecte Proves.
 botiga_real_col();
+// 1.45 (l'usuari): MOVIMENTS de la botiga (t41tip) amb la seva SUBCOMPTA (g_cta). L'efectiu va a la «Subcompta Caixa» de la botiga;
+// els altres moviments (targeta, banc...) a la subcompta d'aquí (ho fa servir el cobrament d'albarans a la botiga). Fora de cap transacció (ALTER).
+try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 't41tip' AND column_name = 'g_cta'")) ex('ALTER TABLE t41tip ADD COLUMN IF NOT EXISTS g_cta VARCHAR(12) NULL'); }
+catch (Throwable $e) { error_log('erpweb t41tip g_cta: ' . $e->getMessage()); }
 
 /** Les files d'una rejilla editable (tar[], sub[], tre[]): les que tenen codi i no estan marcades per esborrar. */
 function bot_files(string $nom): array {
@@ -50,6 +54,12 @@ function bot_desar_pestanyes(int $cod): void {
         $cv = mb_substr(trim((string)($r['cv'] ?? '')), 0, 9);
         if ($cv !== '' && !preg_match('/^\d+$/', $cv)) throw new RuntimeException("Subcompta no vàlida: $cv.");
         ex('INSERT INTO t49sub (g_cod, g_tie, g_cv) VALUES (?, ?, ?)', [$g, $cod, $cv === '' ? null : $cv]); } }
+    // Moviments (1.45): la subcompta de cada tipus de moviment de la botiga
+    foreach ((array)($_POST['mov'] ?? []) as $g => $cta) {
+        $cta = mb_substr(trim((string)$cta), 0, 12);
+        if ($cta !== '' && !preg_match('/^\d+$/', $cta)) throw new RuntimeException("Subcompta no vàlida: $cta.");
+        ex('UPDATE t41tip SET g_cta = ? WHERE tienda = ? AND g_cod = ?', [$cta === '' ? null : $cta, $cod, (int)$g]);
+    }
     // Caixer/a: treballadors de la botiga
     ex('DELETE FROM t13ten WHERE g_tie = ?', [$cod]);
     $vist = []; foreach (bot_files('tre') as $r) { $w = (int)$r['cod']; if (isset($vist[$w])) continue; $vist[$w] = 1; ex('INSERT INTO t13ten (g_cod, g_tie) VALUES (?, ?)', [$w, $cod]); }
@@ -134,12 +144,13 @@ $magatzems = f_opciones('almacen', 'g_cod', 'g_des');
 $tarifes = f_opciones('artnomt', 'g_cod', 'g_des');
 $grupsCaixa = f_opciones('cen_t32cai', 'g_cod', 'g_des');
 $treballadors = f_opciones('trabajo', 'g_cod', 'g_des');
-$filTar = $filSub = $filTre = [];
+$filTar = $filSub = $filTre = $filMov = [];
 if (!$buida && !$altaNova) {
     try {
         $filTar = q('SELECT g_cod, g_cli, g_tra, g_vis FROM t49tar WHERE g_tie = ? ORDER BY id', [$cod]);
         $filSub = q('SELECT g_cod, g_cv FROM t49sub WHERE g_tie = ? ORDER BY g_cod, id', [$cod]);
         $filTre = q('SELECT g_cod FROM t13ten WHERE g_tie = ? ORDER BY id', [$cod]);
+        try { $filMov = q('SELECT g_cod, g_des, g_tip, g_cta FROM t41tip WHERE tienda = ? ORDER BY g_cod', [$cod]); } catch (Throwable $e) { $filMov = []; }
     } catch (Throwable $e) { error_log('erpweb botiga rejilles: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 }
 /** <select> d'una fila de rejilla */
@@ -204,11 +215,11 @@ $dis = $buida ? ' disabled' : '';
 </fieldset>
 
 <?php // Pestanyes convertides en icones a sota (21/11/2026): cada una obre un quadre al centre de la pantalla on es veu tot
-$popB = ['tt' => ['🏷️', 'Tarifa'], 'ts' => ['📒', 'Subcompta'], 'tq' => ['🧾', 'Configuració Tiquet'], 'tr' => ['👤', 'Caixer/a'], 'td' => ['💶', 'Despesses'], 'tv' => ['🖥️', 'Visor']]; ?>
+$popB = ['tt' => ['🏷️', 'Tarifa'], 'ts' => ['📒', 'Subcompta'], 'tq' => ['🧾', 'Configuració Tiquet'], 'tr' => ['👤', 'Caixer/a'], 'td' => ['💶', 'Despesses'], 'tv' => ['🖥️', 'Visor'], 'tm' => ['💳', 'Moviments']]; ?>
 <div class="boticons" role="toolbar">
 <?php foreach ($popB as $id => [$ic, $tx]) echo '<button type="button" class="botic" data-pop="' . $id . '"' . $dis . '><span class="ic" aria-hidden="true">' . $ic . '</span>' . h(t($tx)) . '</button>'; ?>
 <?php // 2 icones reservades per a utilitats que es faran (22/11/2026): en gris fins que tinguin quadre; per activar-ne una, passar-la a $popB amb el seu <dialog>
-foreach ([['🛠️', 'Utilitat 1'], ['🧰', 'Utilitat 2']] as [$ic, $tx]) echo '<button type="button" class="botic" disabled title="' . h(t('En preparació')) . '"><span class="ic" aria-hidden="true">' . $ic . '</span>' . h(t($tx)) . '</button>'; ?>
+foreach ([['🧰', 'Utilitat 2']] as [$ic, $tx])   // 1.45: la 1 ara és Moviments echo '<button type="button" class="botic" disabled title="' . h(t('En preparació')) . '"><span class="ic" aria-hidden="true">' . $ic . '</span>' . h(t($tx)) . '</button>'; ?>
 </div>
 <dialog id="tt" class="botpop"><div class="bptit"><b><?= h(t('Tarifa')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos"><div class="dues"><div>
   <div class="rej"><table><thead><tr><th><?= h(t('Tarifa')) ?></th><th><?= h(t('Demanar Client')) ?></th><th><?= h(t('Demanar Trab.')) ?></th><th><?= h(t('No ensenyar al visor')) ?></th><th></th></tr></thead><tbody>
@@ -251,6 +262,17 @@ foreach ([['🛠️', 'Utilitat 1'], ['🧰', 'Utilitat 2']] as [$ic, $tx]) echo
 <?php $i = 0; foreach (array_merge($filTre, [[], [], []]) as $r): ?>
    <tr><td><?= bot_sel("tre[$i][cod]", $treballadors, $r['g_cod'] ?? '') ?></td><td><?= bot_x("tre[$i][x]") ?></td></tr>
 <?php $i++; endforeach; ?>
+  </tbody></table></div>
+</div></dialog>
+
+<?php // 1.45 MOVIMENTS de la botiga amb la seva subcompta (es desa amb Desar, com les altres icones) ?>
+<dialog id="tm" class="botpop"><div class="bptit"><b>💳 <?= h(t('Moviments')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos">
+  <p class="mut" style="margin:0 0 8px;max-width:70ch"><?= h(t('L\'efectiu va a la «Subcompta Caixa» de la botiga. Aquí, la subcompta dels altres moviments (targeta, banc, transferència...): és la que es fa servir quan la botiga cobra un albarà amb aquest moviment.')) ?></p>
+  <div class="rej"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th><?= h(t('Tipus')) ?></th><th><?= h(t('Subcompta')) ?></th></tr></thead><tbody>
+<?php foreach ($filMov as $mv): $tipM = [0 => t('Entrada'), 1 => t('Sortida'), 2 => t('Informatiu')][(int)$mv['g_tip']] ?? ''; ?>
+   <tr><td class="n"><?= (int)$mv['g_cod'] ?></td><td><?= h(trim((string)$mv['g_des'])) ?></td><td><?= h($tipM) ?></td>
+     <td><input name="mov[<?= (int)$mv['g_cod'] ?>]" value="<?= h((string)($mv['g_cta'] ?? '')) ?>" maxlength="12" inputmode="numeric" style="width:12ch" data-cerca="subctes" title="F2: <?= h(t('Cercar subcompta')) ?>"></td></tr>
+<?php endforeach; if (!$filMov) echo '<tr><td colspan="4" class="mut">' . h(t($altaNova ? 'Desa primer la botiga.' : 'Aquesta botiga encara no té moviments (es porten des de la caixa).')) . '</td></tr>'; ?>
   </tbody></table></div>
 </div></dialog>
 

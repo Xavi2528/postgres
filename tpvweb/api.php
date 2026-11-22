@@ -394,6 +394,17 @@ if ($a === 'clientes') {
 // albara_cli: crea l'albarà amb les condicions del client (inc/albara_tpv.php). albara_cobra: si el client paga ara, MOVIMENT DE FACTURACIÓ
 // (entrada d'efectiu a la caixa, tipus de moviment «FACTURACIÓ») + COBRAMENT D'ALBARÀ a l'Oficina (albpag, com FACWIN Vendes > Cobrament albarà;
 // surt a Llistat Cobrament). 2.81: abans era una entrega a compte (facrec); ara el cobrament va lligat a l'albarà.
+// 2.84: formes de cobrar un albarà a la botiga: EFECTIU (subcompta de caixa de la botiga) + els moviments que tenen subcompta a la fitxa
+// de la botiga a l'Oficina (Botigues > Moviments, t41tip.g_cta), p. ex. targeta o banc
+if ($a === 'albara_formes') {
+    $B = base_empresa(); $l = [['c' => 0, 'd' => 'EFECTIVO']];
+    if ($B !== '' && nombre_base_ok($B)) {
+        try { foreach (q("SELECT g_cod c, g_des d FROM `$B`.t41tip WHERE tienda = ? AND COALESCE(g_cta, '') <> '' AND g_tip IN (0, 2) ORDER BY g_cod", [(int)($_SESSION['tienda_cod'] ?? 0)]) as $r)
+                  $l[] = ['c' => (int)$r['c'], 'd' => trim((string)$r['d'])]; }
+        catch (Throwable $e) { error_log('tpvweb albara_formes: ' . $e->getMessage()); }   // encara sense la columna g_cta: només efectiu
+    }
+    json_out($l);
+}
 if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
     require_once __DIR__ . '/inc/albara_tpv.php';
@@ -411,8 +422,16 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
     // albara_cobra
     $any = (int)($in['any'] ?? 0); $k = (string)($in['k'] ?? ''); $cli = (int)($in['cli'] ?? 0); $imp = round((float)($in['importe'] ?? 0), 2);
     if ($imp <= 0 || $imp > 100000) json_out(['error' => 'Importe no válido.'], 400);
-    $tp = q1("SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_tip = 0 AND UPPER(g_des) LIKE '%FACTUR%' ORDER BY g_sal DESC, g_cod LIMIT 1");
-    if (!$tp) json_out(['error' => 'No hay ningún tipo de movimiento de ENTRADA llamado «FACTURACIÓN»: créalo en la Oficina (tipos de cobro / movimientos).'], 400);
+    $forma = (int)($in['forma'] ?? 0);   // 2.84: 0 = efectiu; si no, el tipus de moviment (amb la seva subcompta de la fitxa de la botiga)
+    $ctaForma = '';
+    if ($forma) {
+        $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_tip IN (0, 2)', [$forma]);
+        try { $ctaForma = trim((string)(q1("SELECT g_cta FROM `$B`.t41tip WHERE tienda = ? AND g_cod = ?", [$tie, $forma])['g_cta'] ?? '')); } catch (Throwable $e) { $ctaForma = ''; }
+        if (!$tp || $ctaForma === '') json_out(['error' => 'Esta forma de cobro no tiene subcuenta en la Oficina (Botigues › Moviments).'], 400);
+    } else {
+        $tp = q1("SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_tip = 0 AND UPPER(g_des) LIKE '%FACTUR%' ORDER BY g_sal DESC, g_cod LIMIT 1");
+        if (!$tp) json_out(['error' => 'No hay ningún tipo de movimiento de ENTRADA llamado «FACTURACIÓN»: créalo en la Oficina (tipos de cobro / movimientos).'], 400);
+    }
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
     try {
         $pd = pdo_mysql($B);
@@ -424,7 +443,8 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         // 1) COBRAMENT D'ALBARÀ com FACWIN (taula albpag, UNA fila per albarà: total, cobrat, saldo acumulat del client), igual que la
         //    pantalla Cobrament albarà de l'Oficina (cobpag.php?tip=alb). 2.82: el cobrament se suma a la fila de l'albarà i la subcompta és
         //    la «Subcompta Caixa» de la botiga: quan es faci la factura, passarà a entrega a compte d'aquesta caixa (erpweb albpag_a_compte).
-        $cta = trim((string)(albt_q1($pd, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [$tie])['em_cta'] ?? ''));
+        // 2.84 (l'usuari): l'EFECTIU va a la subcompta de caixa de la botiga; els altres moviments, a la subcompta de la seva fitxa
+        $cta = $forma ? $ctaForma : trim((string)(albt_q1($pd, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [$tie])['em_cta'] ?? ''));
         $pd->beginTransaction();
         $tot = round((float)(albt_q1($pd, 'SELECT alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k])['alb_pts'] ?? 0), 2);
         $fila = albt_q1($pd, 'SELECT id, lin_can FROM albpag WHERE `any` = ? AND lin_clave = ? ORDER BY id LIMIT 1 FOR UPDATE', [$any, $k]);
@@ -439,7 +459,7 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         try {
             ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, (int)$alb['alb_num'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $imp, null, mb_substr($nomC, 0, 30),
-                (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, null]);
+                (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], null]);   // 2.84: el tipus del moviment (targeta = informatiu, no suma efectiu)
         } catch (Throwable $e) { $pd->rollBack(); throw $e; }
         $pd->commit();
     } catch (Throwable $e) { if (isset($pd) && $pd->inTransaction()) $pd->rollBack(); error_log('tpvweb albara_cobra: ' . $e->getMessage()); json_out(['error' => 'No se pudo cobrar: ' . err_msg($e)], 500); }
