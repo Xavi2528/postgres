@@ -60,9 +60,9 @@ if (!$ya && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!preg_match('/^\d{1,3}$/', $v['botiga'])) $err[] = 'Pon el número de botiga (el mismo que en el facwin, por ejemplo 60).';
     if ($v['nombre'] === '') $err[] = 'Pon el nombre de la tienda (sale en pantalla y en el ticket).';
     if (mb_strlen($v['admin']) < 8) $err[] = 'La clave para entrar en la web ha de tener 8 caracteres o más.';
-    if (mb_strlen($v['maestra']) < 9) $err[] = 'La llave maestra ha de tener 9 caracteres o más (así no coincide con ningún código de 4 a 8 cifras).';
+    if (mb_strlen($v['maestra']) < 8) $err[] = 'La llave maestra ha de tener 8 caracteres o más (así no coincide con ninguna clave de 4 a 7 cifras).';
     if ($v['admin'] !== '' && $v['admin'] === $v['maestra']) $err[] = 'La llave maestra ha de ser distinta de la clave de entrada.';
-    if (!preg_match('/^\d{4,8}$/', $v['clave_tra'])) $err[] = 'El código del encargado/a ha de ser de números, de 4 a 8 cifras.';
+    if (!preg_match('/^\d{4,7}$/', $v['clave_tra'])) $err[] = 'El código del encargado/a ha de ser de números, de 4 a 7 cifras.';
     if (!preg_match('/^\d{1,9}$/', $v['primer_z']) || (int)$v['primer_z'] < 1) $err[] = 'El número del primer Z ha de ser 1 o más.';
     if ($v['crear_usuario'] === '1') {
         if (!preg_match('/^[A-Za-z0-9_]{1,32}$/', $v['nuevo_user'])) $err[] = 'El usuario nuevo de la base solo puede llevar letras, números y _.';
@@ -198,7 +198,7 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0
     <div class="form">
       <label>Clave para entrar en la web (8 o más)<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="admin" required></label>
       <label>Llave maestra (9 o más, abre todo)<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" required></label>
-      <label>Código del encargado/a (números)<input name="clave_tra" value="<?= h($v['clave_tra']) ?>" inputmode="numeric" maxlength="8" pattern="\d{4,8}" title="Números, de 4 a 8 cifras"></label>
+      <label>Código del encargado/a (números)<input name="clave_tra" value="<?= h($v['clave_tra']) ?>" inputmode="numeric" maxlength="7" pattern="\d{4,7}" title="Números, de 4 a 7 cifras"></label>
     </div>
     <p class="ayuda">Se crea un trabajador "ENCARREGAT/DA" con todos los permisos y ese código. Los demás trabajadores se dan de alta en Gestió &gt; Treballadors o llegan de la central.</p>
   </fieldset>

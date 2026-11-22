@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cla = trim((string)($_POST['g_cla'] ?? ''));
     if ($nom === '') $err = 'El nombre es obligatorio.';
     elseif (!$id) $err = 'Código no válido.';
-    elseif ($cla !== '' && !preg_match('/^\d{4,8}$/', $cla)) $err = 'La clau ha de ser de números, de 4 a 8 cifras.';
+    elseif ($cla !== '' && !preg_match('/^\d{4,7}$/', $cla)) $err = 'La clave ha de ser de números, de 4 a 7 cifras.';   // 2.77: 4 a 7 (la llave maestra, 8 o más)
     else {
         $v = [mb_substr($nom, 0, 20), mb_substr(trim((string)$_POST['g_cla']), 0, 10), $tipo, $tipo <= 2 ? 1 : 0, $acc,
               trim((string)$_POST['g_dom']) ?: null, trim((string)$_POST['g_pob']) ?: null, trim((string)$_POST['g_te1']) ?: null, trim((string)$_POST['g_te2']) ?: null,
@@ -42,7 +42,7 @@ if (isset($_GET['c']) || isset($_GET['nuevo']) || $err) {
     echo '<p><a href="trabajadores.php">← Todos</a></p><form method="post" class="card"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="g_cod" value="' . $id . '"><div class="form" style="display:grid;grid-template-columns:140px 1fr;gap:8px;max-width:640px">';
     $f = fn($lbl, $name, $val, $extra = '') => '<label>' . $lbl . '</label><input name="' . $name . '" value="' . h($val) . '" ' . $extra . '>';
     echo '<label>Codi</label><b>' . $id . ($esNuevo ? ' (nuevo)' : '') . '</b>';
-    echo $f('Nom', 'g_des', $r['g_des'], 'maxlength="20" required') . $f('Clau', 'g_cla', $r['g_cla'], 'maxlength="8" inputmode="numeric" pattern="\d{4,8}" title="Números, de 4 a 8 cifras"') . $f('Img./RFID', 'g_bmp', $r['g_bmp'] ?? '');
+    echo $f('Nom', 'g_des', $r['g_des'], 'maxlength="20" required') . $f('Clau', 'g_cla', $r['g_cla'], 'maxlength="7" inputmode="numeric" pattern="\d{4,7}" title="Números, de 4 a 7 cifras"') . $f('Img./RFID', 'g_bmp', $r['g_bmp'] ?? '');
     echo '<label>Tipus</label><div>';
     foreach ($TIPUS as $k => $n) echo '<label style="margin-right:12px"><input type="radio" name="g_tra" value="' . $k . '"' . ((int)$r['g_tra'] === $k ? ' checked' : '') . ' onclick="preset(' . $k . ')"> ' . h($n) . '</label>';
     echo '</div>';

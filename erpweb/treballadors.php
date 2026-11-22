@@ -47,7 +47,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $cla = trim((string)($_POST['g_cla'] ?? ''));
             if ($cla !== '' && $cla !== trim((string)(q1('SELECT g_cla FROM trabajo WHERE g_cod = ?', [$cod])['g_cla'] ?? ''))) {   // només si canvia
                 if (!$priv && !empty(q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [$cod])['g_vser'])) throw new RuntimeException('No pots canviar la clau d\'aquest treballador.');
-                if (!preg_match('/^\d{4,9}$/', $cla)) throw new RuntimeException('La clau ha de ser de números, de 4 a 9 xifres.');   // l'única contrasenya: TPV, Oficina, obrador i presència
+                if (!preg_match('/^\d{4,7}$/', $cla)) throw new RuntimeException('La clau ha de ser de números, de 4 a 7 xifres.');   // 1.41: 4 a 7 (la llave maestra, 8 o més)   // l'única contrasenya: TPV, Oficina, obrador i presència
                 ex('UPDATE trabajo SET g_cla = ? WHERE g_cod = ?', [mb_substr($cla, 0, 10), $cod]);
             }
             // Mapa del que pot fer a la botiga (permisos del TPV, g_acc: 38 lletres S/N)
@@ -117,7 +117,9 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $dies = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
 ?>
 <section id="td" class="pest" role="tabpanel"><div class="dues"><div>
-  <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 9, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="g_cla" value="" maxlength="9" inputmode="numeric" pattern="\d{4,9}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" autocomplete="new-password" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
+  <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 7, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="g_cla" value="" maxlength="7" inputmode="numeric" pattern="\d{4,7}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?php
+  // 1.41 (l'usuari): claus de 4 a 7 xifres (la llave maestra en té 8 o més i no hi pot coincidir); les d'abans més llargues encara entren però s'han de canviar
+  if (strlen(trim((string)($f['g_cla'] ?? ''))) > 7) echo '<p class="err" style="margin:2px 0">' . h(t('Aquesta clau té més de 7 xifres: canvia-la per una de 4 a 7.')) . '</p>'; ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
   <div class="fila"><?= f_txt('g_pob', 'Població', $f, 25, 30) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>
   <?= f_txt('g_cat', 'Categoria', $f, 35, 36) ?><?= f_txt('g_dni', 'DNI', $f, 12, 12) ?>
   <div class="fila"><?= f_txt('g_te1', 'Telèfon', $f, 12, 13) ?><?= f_txt('g_te2', '', $f, 12, 13) ?></div>
@@ -170,7 +172,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </section>
 
 <section id="to" class="pest" role="tabpanel" hidden><div class="dues"><div>
-  <p class="mut"><?= h(t('Per entrar a l\'Oficina, l\'obrador, la caixa i la presència es fa servir la Clau de la pestanya Dades (4 a 9 xifres).')) ?></p>
+  <p class="mut"><?= h(t('Per entrar a l\'Oficina, l\'obrador, la caixa i la presència es fa servir la Clau de la pestanya Dades (4 a 7 xifres).')) ?></p>
   <?= f_sel('g_ser', 'Sèrie', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?>
   <?= f_txt('g_mail', 'E-Mail', $f, 50, 40) ?><div class="fila"><?= f_txt('g_smtp', 'SMTP', $f, 50, 30) ?><?= f_num('g_port', 'Port', $f, 6) ?></div>
   <?= f_txt('g_cta', 'Compta', $f, 50, 40) ?>

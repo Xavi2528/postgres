@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($a === 'hash_maestra') {                                         // cifra la llave maestra para pegarla en config.local.php (no se guarda nada)
             $cl = trim((string)($_POST['clau'] ?? ''));
-            if (strlen($cl) < 9) throw new RuntimeException('La llave maestra ha de tener 9 caracteres o más (los códigos de las dependientas tienen de 4 a 8).');
+            if (strlen($cl) < 8) throw new RuntimeException('La llave maestra ha de tener 8 caracteres o más (las claves de las dependientas tienen de 4 a 7).');
             $hashMaestra = password_hash($cl, PASSWORD_DEFAULT);
         }
         if ($a === 'crear_central') { central_crear(); central_log('central_creada'); volver('', 'Base central creada.'); }
@@ -90,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($nueva) {
                 $cla = trim((string)($_POST['clave_enc'] ?? ''));
                 // opcional: amb la botiga a la base de l'empresa, els treballadors surten de l'Oficina (fitxa Botiga > Caixer/a i dependentes)
-                if ($cla !== '' && !preg_match('/^\d{4,8}$/', $cla)) throw new RuntimeException('La contraseña del encargado ha de ser de números, de 4 a 8 cifras.');
+                if ($cla !== '' && !preg_match('/^\d{4,7}$/', $cla)) throw new RuntimeException('La contraseña del encargado ha de ser de números, de 4 a 7 cifras.');
                 central_crear_base_tienda($b, $nom, $cod, $cla);
             } elseif (!in_array($b, central_bases_tpv(), true)) throw new RuntimeException('La base «' . $b . '» no existe en el servidor o no tiene la estructura del tpvwin.');
             exc('INSERT INTO tiendas (empresa_id, codigo, nombre, db_nombre, activa, creada) VALUES (?,?,?,?,1,NOW())', [$eid, $cod, mb_substr($nom, 0, 100), $b]);
@@ -130,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($a === 'usuario') {
             $uid = (int)($_POST['uid'] ?? 0); $cod = trim((string)$_POST['codigo']); $nom = trim((string)$_POST['nombre']); $cla = (string)($_POST['clave'] ?? '');
             if ($cod === '' || !preg_match('/^[A-Za-z0-9._-]{1,20}$/', $cod) || $nom === '') throw new RuntimeException('Falta el código (letras y números, hasta 20) o el nombre.');
-            if ($cla !== '' && !preg_match('/^\d{4,8}$/', $cla)) throw new RuntimeException('La contraseña ha de ser de números, de 4 a 8 cifras.');
+            if ($cla !== '' && !preg_match('/^\d{4,7}$/', $cla)) throw new RuntimeException('La contraseña ha de ser de números, de 4 a 7 cifras.');
             $dup = qc1('SELECT id FROM usuarios WHERE empresa_id = ? AND codigo = ? AND id <> ?', [$eid, $cod, $uid]);
             if ($dup) throw new RuntimeException('Ya hay otro usuario con el código ' . $cod . '.');
             $v = [$cod, mb_substr($nom, 0, 60), mb_substr(trim((string)($_POST['email'] ?? '')), 0, 120) ?: null, !empty($_POST['responsable']) ? 1 : 0, !empty($_POST['activo']) ? 1 : 0];

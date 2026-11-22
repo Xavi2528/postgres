@@ -153,7 +153,7 @@ if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!desbloquear_maestra($clau)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
     }
     if (!es_maestra($clau)) {
-        if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau, de 4 a 9 cifras).'], 403);
+        if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau, de 4 a 7 cifras).'], 403);
         if (!preg_match('/^\d{4,9}$/', $clau)) json_out(['error' => 'La contraseña es de 4 a 9 cifras.'], 400);
         if (!hash_equals($code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
     }

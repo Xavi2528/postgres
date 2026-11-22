@@ -226,6 +226,8 @@ return [
     'Veu el filtre de sèrie als llistats (privat)' => 'Ve el filtro de serie en los listados (privado)',
     'No pots canviar la clau d\'aquest treballador.' => 'No puedes cambiar la clave de este trabajador.',
     'La clau ha de ser de números, de 4 a 8 xifres.' => 'La clave ha de ser de números, de 4 a 8 cifras.',
+    'La clau ha de ser de números, de 4 a 7 xifres.' => 'La clave ha de ser de números, de 4 a 7 cifras.', 'Aquesta clau té més de 7 xifres: canvia-la per una de 4 a 7.' => 'Esta clave tiene más de 7 cifras: cámbiala por una de 4 a 7.',
+    'Per entrar a l\'Oficina, l\'obrador, la caixa i la presència es fa servir la Clau de la pestanya Dades (4 a 7 xifres).' => 'Para entrar en la Oficina, el obrador, la caja y la presencia se usa la Clave de la pestaña Datos (4 a 7 cifras).',
     'Entrada Fórmula' => 'Entrada Fórmula', 'Fórmula' => 'Fórmula', 'Alta' => 'Alta', 'Obrador' => 'Obrador', 'Quantitat a Fabricar' => 'Cantidad a Fabricar', 'Mesura' => 'Medida', 'Cost' => 'Coste',
     '% Quan' => '% Cant', 'Eq. Mesura' => 'Eq. Medida', 'Despesa' => 'Gasto', 'Comentari' => 'Comentario', 'Despeses Fixes' => 'Gastos Fijos', 'Despeses' => 'Gastos', 'Cost Fabricació' => 'Coste Fabricación',
     'Quantitat Total' => 'Cantidad Total', 'Copiar d\'una altra fórmula' => 'Copiar de otra fórmula', 'Recalcular totes les fórmules' => 'Recalcular todas las fórmulas', 'Esborrar la fórmula' => 'Borrar la fórmula',
