@@ -281,11 +281,12 @@ function term_sol_t(): string {
     return $t;
 }
 /** Aquest aparell demana a l'Oficina ser un terminal de caixa d'aquesta botiga ($terVol = em_ter d'un terminal que ja existeix, o null = nou). */
-function term_demanar(?int $terVol, string $nom, string $pc): void {
+function term_demanar(?int $terVol, string $nom, string $pc, ?int $tienda = null): void {
     $S = term_sol_t(); if ($S === '') throw new RuntimeException('No es pot enviar la sol·licitud a l\'Oficina.');
-    ex("DELETE FROM $S WHERE disp = ? AND estat = 'P'", [disp_token()]);
+    // 22/11/2026: només es treu la de caixa pendent d'aquest aparell (abans també la d'Oficina/Obrador, i la que s'havia demanat desapareixia)
+    ex("DELETE FROM $S WHERE disp = ? AND estat = 'P' AND tipus = 'TPV'", [disp_token()]);
     ex("INSERT INTO $S (data, tipus, tienda, ter_vol, nom, pc, tipo, ip, disp, usuari, estat) VALUES (?, 'TPV', ?, ?, ?, ?, ?, ?, ?, ?, 'P')",
-       [date('Y-m-d H:i:s'), (int)($_SESSION['tienda_cod'] ?? 0), $terVol, mb_substr($nom, 0, 20), $pc !== '' ? mb_substr($pc, 0, 40) : null, mb_substr(aparell_tipus(), 0, 60),
+       [date('Y-m-d H:i:s'), $tienda ?? (int)($_SESSION['tienda_cod'] ?? 0), $terVol, mb_substr($nom, 0, 20), $pc !== '' ? mb_substr($pc, 0, 40) : null, mb_substr(aparell_tipus(), 0, 60),
         mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), disp_token(), mb_substr((string)($_SESSION['usuario'] ?? $_SESSION['usuari'] ?? ''), 0, 40) ?: null]);
 }
 /** La sol·licitud d'aquest aparell (la darrera), o null. */

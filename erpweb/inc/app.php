@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.34 · 22/11/2026';
+const ERP_VERSION = '1.35 · 22/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -276,7 +276,7 @@ function terminals_pendents(): int {
 /** Demana l'alta d'aquest aparell (una sola sol·licitud pendent per aparell). */
 function terminal_demanar(string $tipus, ?int $tienda, ?int $terVol, string $nom, string $pc, string $usuari = ''): void {
     terminal_sol_taula();
-    ex("DELETE FROM terminal_sol WHERE disp = ? AND estat = 'P'", [disp_token()]);
+    ex("DELETE FROM terminal_sol WHERE disp = ? AND estat = 'P' AND tipus = ?", [disp_token(), $tipus]);   // 22/11/2026: només la del mateix tipus (la de caixa es quedava esborrada)
     ex("INSERT INTO terminal_sol (data, tipus, tienda, ter_vol, nom, pc, tipo, ip, disp, usuari, estat) VALUES (?,?,?,?,?,?,?,?,?,?,'P')",
        [date('Y-m-d H:i:s'), $tipus, $tienda, $terVol, mb_substr($nom, 0, 20), mb_substr($pc, 0, 40) ?: null, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), disp_token(), mb_substr($usuari, 0, 40) ?: null]);
 }

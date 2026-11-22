@@ -11,6 +11,15 @@ $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     try {
+        // 22/11/2026 (l'usuari): amb l'Oficina, la botiga només demana el codi de botiga i el nom de l'ordinador; sense llau mestra
+        if ($ofi) {
+            $tie = (int)($_POST['botiga'] ?? 0); $pc = mb_substr(trim((string)($_POST['ter_pc'] ?? '')), 0, 40);
+            if ($tie < 1) throw new RuntimeException('Escriu el codi de la botiga.');
+            $B = base_empresa(); if ($B !== '' && !q1("SELECT 1 x FROM `$B`.t49ten WHERE em_cod = ?", [$tie])) throw new RuntimeException('Aquesta botiga no existeix.');
+            if ($pc === '') throw new RuntimeException('Escriu el nom de l\'ordinador.');
+            term_demanar(null, mb_substr($pc, 0, 20), $pc, $tie);
+            header('Location: aparell.php?demanat=1'); exit;
+        }
         $m = trim((string)($_POST['maestra'] ?? ''));
         $nom = mb_substr(trim((string)($_POST['ter_nom'] ?? '')), 0, 20); $pc = mb_substr(trim((string)($_POST['ter_pc'] ?? '')), 0, 40);
         $n = isset($_POST['triar']) ? (int)$_POST['triar'] : 0; $fila = null;
@@ -41,6 +50,26 @@ head('Aparell', '', false, true);
 .ap .mut{color:#666;font-size:14px}.ap input[type=text],.ap input[type=password]{font-size:17px;padding:6px;width:100%;max-width:320px}.ap button{font-size:17px;padding:8px 14px}
 .ap .nou{background:#eef6ee;border:1px solid #9c9;border-radius:8px;padding:10px 14px;margin-top:14px}.ap label{display:block;margin:6px 0}
 </style>
+<?php if ($ofi): // ---- Amb l'Oficina: codi de botiga + nom de l'ordinador → sol·licitud (l'autoritza l'Oficina a Empresa > Terminal) ---- ?>
+<div class="ap">
+<h1>Alta d'aquest aparell</h1>
+<?php if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>'; ?>
+<?php if ($esperant): ?>
+<p class="esp">⏳ Sol·licitud enviada a l'Oficina el <?= h(date('d/m/Y H:i', strtotime((string)$sol['data']))) ?>: botiga <b><?= (int)$sol['tienda'] ?></b> · <?= h((string)($sol['pc'] ?: $sol['nom'])) ?>.<br>
+Quan l'autoritzin a <b>Empresa &gt; Terminal</b>, aquesta pantalla obrirà la caixa sola.</p>
+<p class="mut">Si t'has equivocat, torna-la a enviar a sota (substitueix l'anterior).</p>
+<?php elseif ($rebutjada): ?>
+<p class="av">✖ L'Oficina ha rebutjat la sol·licitud d'aquest aparell. Parla amb l'encarregat.</p>
+<?php else: ?>
+<p class="av">Aquest aparell (<b><?= h(aparell_tipus()) ?></b>) encara no està autoritzat per obrir la caixa. Escriu el codi de la botiga i el nom de l'ordinador: la sol·licitud va a l'Oficina.</p>
+<?php endif; ?>
+<form method="post" class="nou"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+  <label>Codi de botiga<br><input type="text" name="botiga" inputmode="numeric" maxlength="6" required style="max-width:10ch" value="<?= h((string)($_POST['botiga'] ?? ($sol['tienda'] ?? ($_SESSION['tienda_cod'] ?? '')))) ?>"<?= $esperant ? '' : ' autofocus' ?>></label>
+  <label>Nom de l'ordinador <span class="mut">(el que té a Windows o Android, p. ex. CAIXA-FIGARO; el navegador no el deixa llegir)</span><br><input type="text" name="ter_pc" maxlength="40" required value="<?= h((string)($_POST['ter_pc'] ?? ($sol['pc'] ?? ''))) ?>"></label>
+  <button><?= $esperant ? '↻ Tornar a enviar' : '+ Demanar l\'alta' ?></button>
+</form>
+</div>
+<?php foot(); return; endif; ?>
 <div class="ap">
 <h1>Quin terminal és aquest aparell?</h1>
 <?php if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>'; ?>
