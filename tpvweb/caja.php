@@ -194,9 +194,11 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 /* FALTA PER COBRAR */
 #mForma .formbox{position:relative;width:min(1250px,98vw);min-height:min(640px,92vh);background:#f0f0f0;border-radius:2px;padding:0}
 #mForma .formtit{display:flex;gap:16vw;padding:14px 34px 40px;border-bottom:2px solid #999;font:800 clamp(22px,2.4vw,30px) system-ui,sans-serif;color:#e00}
-#mForma .formgrid{display:grid;grid-template-columns:repeat(5,minmax(0,218px));margin:24px 54px}
-#mForma .formgrid button{min-height:84px;font:700 14px system-ui,sans-serif;color:#1d2fd0;background:#f0f0f0;border:1px solid #fff;border-right-color:#999;border-bottom-color:#999;cursor:pointer;padding:4px}
-#mForma .formgrid button.on{background:#0a6fd6;color:#fff}
+/* 2.89 (l'usuari): les formes de cobrament amb la mateixa proporció i colors que les dependentes de l'entrada */
+#mForma .formgrid{display:grid;grid-template-columns:repeat(5,minmax(0,218px));gap:8px;margin:24px 54px}
+#mForma .formgrid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:84px;font:600 17px system-ui,sans-serif;color:#222;background:linear-gradient(#fffbea,#f3e2a6);border:1px solid #b08a22;border-radius:8px;cursor:pointer;padding:10px 6px;overflow:hidden}
+#mForma .formgrid button .ic{font-size:24px;line-height:1}
+#mForma .formgrid button.on{background:#2e7d32;color:#fff;border-color:#1b5e20}
 #mForma .formbot{display:flex;gap:6px;justify-content:center;margin:30px 0 20px}#mForma .formbot button{width:174px;min-height:80px}
 #mForma .formconf{position:absolute;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center}
 #mForma .formconf>div{background:#fff;border:3px solid #f5a95b;padding:18px 26px;text-align:center;font:700 22px system-ui,sans-serif}
@@ -1516,7 +1518,7 @@ async function caixa(imp) {
   const fs = D.cobros.filter(c => !cob.acompte || +c.val !== 1);   // un a compte no pot anar a «tiquet a 0» (invitació...)
   if (!fs.length) { $('payErr').textContent = "L'efectiu no arriba i no hi ha modes de cobrament activats."; return; }
   formSel = null; $('formFalta').textContent = es(r2(cob.t - e)); $('formErr').textContent = ''; $('formConf').style.display = 'none';
-  $('payOtros').innerHTML = fs.map(c => `<button type="button" data-o="${c.c}">${esc(c.n)}</button>`).join('');
+  $('payOtros').innerHTML = fs.map(c => `<button type="button" data-o="${c.c}"><span class="ic" aria-hidden="true">💳</span>${esc(c.n)}</button>`).join('');   // 2.89: icona com les dependentes
   shut('mPay'); open('mForma');
 }
 // FALTA PER COBRAR: tocar un mode → «CORRECTE?» SÍ / NO
