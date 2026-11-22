@@ -51,7 +51,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         $us = trim((string)($_POST['usuari'] ?? '')); $tm = null;
         try { if ($us !== '') $tm = ctype_digit($us) ? q1('SELECT g_cod, g_des FROM trabajo WHERE g_cod = ?', [(int)$us]) : q1('SELECT g_cod, g_des FROM trabajo WHERE UPPER(TRIM(g_des)) = UPPER(?) ORDER BY g_cod LIMIT 1', [$us]); } catch (Throwable $e) {}
         freno_ok();
-        if ($controlAparell && !$aparell) {   // llau mestra: aquest ordinador queda autoritzat ara mateix com a terminal d'Oficina (o d'Obrador)
+        // 1.58 (l'usuari): també si l'aparell ja és terminal però li falta la marca de l'entrada triada (p. ex. el PC de l'Oficina, a l'Obrador)
+        $faltaMarca = $aparell && (($m === 'obrador' && !term_es_obrador($aparell)) || ($m === 'oficina' && (int)($aparell['em_ofi'] ?? 0) !== 1));
+        if ($controlAparell && (!$aparell || $faltaMarca)) {   // llau mestra: aquest ordinador queda autoritzat ara mateix com a terminal d'Oficina (o d'Obrador)
             $pc = mb_substr(trim((string)($_POST['pc'] ?? '')), 0, 40);
             $us = $m === 'obrador' ? 'em_obr' : 'em_ofi';
             // un aparell = UN terminal amb diversos usos: si ja és un terminal (p. ex. una caixa de botiga), s'hi afegeix l'ús
@@ -81,7 +83,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         if ($m === 'obrador') $mode = (term_es_obrador($tRow) && (!empty($tr['g_ob']) || !empty($tr['g_ofi']))) ? 'obrador' : '';
         if ($m === 'oficina') $mode = (!empty($tr['g_ofi']) && (!$tRow || (int)($tRow['em_ofi'] ?? 0) === 1 || (!term_es_obrador($tRow) && (int)($tRow['em_tpv'] ?? 0) === 0))) ? 'oficina' : '';
         if ($demanar()) { registre('sol·licitud', 'aparell sense autoritzar', (string)$tr['g_des']); }
-        elseif ($mode === '') { registre('entrar_no', 'sense permís en aquest terminal', (string)$tr['g_des']); $err = $m === 'obrador' ? 'No es pot entrar a l\'Obrador: el terminal ha de tenir marcat Obrador (Empresa > Terminal) i el treballador també (Empresa > Treballadors).' : 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
+        elseif ($mode === '') { registre('entrar_no', 'sense permís en aquest terminal', (string)$tr['g_des']); $err = $m === 'obrador' ? 'No es pot entrar a l\'Obrador: el terminal ha de tenir marcat Obrador (Empresa > Terminal) i el treballador també (Empresa > Treballadors). Amb la llau mestra a la Clau, aquest ordinador queda marcat per a l\'Obrador ara mateix.' : 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
         else { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => (string)$tr['g_des'], 'treb' => (int)$tr['g_cod'], 'emp' => (string)cfg('empresa'),
                      'nega' => pagines_negades((string)($tr['g_ac'] ?? ''))];
