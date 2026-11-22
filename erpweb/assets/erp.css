@@ -558,3 +558,5 @@ header.titol .ptitol[hidden]{display:none}
 body.dins .finestra > .ftitol{display:none}
 .fb{width:74px;height:54px}
 .feines .fdreta{flex:1 0 0;min-width:8px}
+/* Barra d'accessos: Sortir a la dreta de tot, despres de l'Exercici (22/11/2026) */
+.barra .bsortir{flex:none;margin-left:6px;border-left:1px solid var(--line)}

@@ -194,7 +194,10 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}
     if (!in_array(any_actual(), $anys, true)) array_unshift($anys, any_actual());
     foreach ($anys as $a) echo '<option' . ($a === any_actual() ? ' selected' : '') . '>' . $a . '</option>';
-    echo '</select></label></form></div>';
+    echo '</select></label></form>';
+    // Sortir de l'Oficina, a la dreta de tot de la barra d'accessos (22/11/2026, l'usuari); erp.js (#tancar) tanca la sessió i la finestra
+    echo '<a class="bt bsortir" href="salir.php" target="_top" id="tancar" title="' . h(t('Sortir de l\'Oficina')) . '">' . icona_f('sortir', 34) . '<span>' . h(t('Sortir')) . '</span></a>';
+    echo '</div>';
 }
 function peu(): void {
     // Avís: aparells que han demanat l'alta i esperen autorització (només a qui pot obrir Empresa > Terminal)
