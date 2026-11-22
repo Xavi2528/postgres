@@ -7,6 +7,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/factura.php';
 require_login();
+albpag_taula();   // 1.42: columna lin_ac de Cobrament albarà (fora de cap transacció)
 $any = any_actual();
 $m = in_array($_GET['m'] ?? '', ['grup', 'pend', 'gcli'], true) ? $_GET['m'] : 'pend';
 $titol = ['grup' => 'Per Grup Facturació', 'pend' => 'Albarans Pendents', 'gcli' => 'Per Grup Factura Client'][$m];

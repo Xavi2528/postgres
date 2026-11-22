@@ -420,16 +420,20 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         if (!$alb) json_out(['error' => 'No se encuentra el albarán ' . $k . '.'], 400);
         $nomC = (string)(albt_q1($pd, "SELECT COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n FROM clients WHERE cli_cod = ?", [$cli])['n'] ?? '');
         $ref = 'COB. ALB ' . $alb['alb_serie'] . '-' . $alb['alb_num'];
-        // 1) 2.81 (l'usuari): COBRAMENT D'ALBARÀ com FACWIN (Vendes > Cobrament albarà, taula albpag): el cobrament queda lligat a l'albarà
-        //    i surt a Llistat Cobrament (Cobrat / Pendents) de l'Oficina. Saldo = total de l'albarà - el que se n'ha cobrat fins ara.
+        // 1) COBRAMENT D'ALBARÀ com FACWIN (taula albpag, UNA fila per albarà: total, cobrat, saldo acumulat del client), igual que la
+        //    pantalla Cobrament albarà de l'Oficina (cobpag.php?tip=alb). 2.82: el cobrament se suma a la fila de l'albarà i la subcompta és
+        //    la «Subcompta Caixa» de la botiga: quan es faci la factura, passarà a entrega a compte d'aquesta caixa (erpweb albpag_a_compte).
+        $cta = trim((string)(albt_q1($pd, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [$tie])['em_cta'] ?? ''));
         $pd->beginTransaction();
-        $tot = (float)(albt_q1($pd, 'SELECT alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k])['alb_pts'] ?? 0);
-        $ja = (float)(albt_q1($pd, 'SELECT COALESCE(SUM(lin_can), 0) s FROM albpag WHERE `any` = ? AND lin_clave = ? FOR UPDATE', [$any, $k])['s'] ?? 0);
+        $tot = round((float)(albt_q1($pd, 'SELECT alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k])['alb_pts'] ?? 0), 2);
+        $fila = albt_q1($pd, 'SELECT id, lin_can FROM albpag WHERE `any` = ? AND lin_clave = ? ORDER BY id LIMIT 1 FOR UPDATE', [$any, $k]);
+        $ja = round((float)($fila['lin_can'] ?? 0), 2);
         if ($ja + $imp > $tot + 0.004) { $pd->rollBack(); json_out(['error' => 'Del albarán ' . $k . ' solo quedan ' . number_format(max(0, $tot - $ja), 2, ',', '.') . ' € por cobrar.'], 400); }
-        $nL = (int)(albt_q1($pd, 'SELECT COALESCE(MAX(lin_num), 0) + 1 n FROM albpag WHERE `any` = ? AND lin_clave = ?', [$any, $k])['n'] ?? 1);
-        albt_ex($pd, 'INSERT INTO albpag (`any`, lin_fec, lin_cli, lin_serie, lin_clave, lin_doc, lin_num, lin_con, lin_can, lin_can1, lin_tot, lin_sal, lin_rep) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL)',
-            [$any, date('Y-m-d'), $cli, (string)$alb['alb_serie'], $k, (int)$alb['alb_num'], $nL, mb_substr('BOTIGA ' . $tie . ' CAIXA ' . term_nom(), 0, 30), $imp, $imp, round($tot, 2), round($tot - $ja - $imp, 2)]);
-        $nAc = $nL;
+        $nou = round($ja + $imp, 2);
+        if ($fila) albt_ex($pd, 'UPDATE albpag SET lin_can = ?, lin_can1 = ?, lin_tot = ?, lin_fec = ?, lin_con = ? WHERE id = ?', [$nou, $nou, $tot, date('Y-m-d'), mb_substr($cta, 0, 30) ?: null, (int)$fila['id']]);
+        else albt_ex($pd, 'INSERT INTO albpag (`any`, lin_fec, lin_cli, lin_serie, lin_clave, lin_doc, lin_num, lin_con, lin_can, lin_can1, lin_tot, lin_sal, lin_rep) VALUES (?,?,?,?,?,?,1,?,?,?,?,0,NULL)',
+            [$any, date('Y-m-d'), $cli, (string)$alb['alb_serie'], $k, (int)$alb['alb_num'], mb_substr($cta, 0, 30) ?: null, $nou, $nou, $tot]);
+        albt_saldo($pd, $any, $cli);
         // 2) moviment de FACTURACIÓ a la caixa (entrada d'efectiu): si falla, es desfà el cobrament de l'albarà
         try {
             ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',

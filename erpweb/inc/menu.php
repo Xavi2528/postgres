@@ -11,7 +11,7 @@ const MENUS = [
                  ['Llistat Albarans', 'llistalb.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Comprovació Albarans', 'comprova.php'], '-',
                  ['Resum Vendes', 'resum.php'], ['Llistat Costos', 'costos.php?m=ll'], ['Resum Costos', 'costos.php?m=res'], ['Informe anual', 'infanu.php'], '-',
                  ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Cobrament Factura', null], '-',
-                 ['Cobrament albarà', null], ['Llistat Cobrament', 'cobrament.php'], '-', ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com']],
+                 ['Cobrament albarà', 'cobpag.php?tip=alb&buscar=1&prev=1'], ['Llistat Cobrament', 'cobrament.php'], '-', ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com']],
     'Producció' => [['Llistat de Producció', 'produccio.php?m=prod'], ['Llistat de Producció Setmana', null], ['Estadística Producció', 'fabricacio.php?m=est'], '-',
                     ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Configuració Llistat Repartiment', null], '-',
                     ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], '-',

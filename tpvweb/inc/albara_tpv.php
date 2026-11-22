@@ -9,6 +9,11 @@ declare(strict_types=1);
 function albt_q1(PDO $pd, string $sql, array $p = []): ?array { $s = $pd->prepare($sql); $s->execute($p); $r = $s->fetch(); return $r ?: null; }
 function albt_ex(PDO $pd, string $sql, array $p = []): void { $pd->prepare($sql)->execute($p); }
 
+/** Saldo acumulat del client a Cobrament albarà (com erpweb albpag_saldo / FACWIN AlbPag.RecalSaldo). */
+function albt_saldo(PDO $pd, int $any, int $cli): void {
+    $s = 0.0; $st = $pd->prepare('SELECT id, lin_tot, lin_can FROM albpag WHERE `any` = ? AND lin_cli = ? ORDER BY lin_fec, id'); $st->execute([$any, $cli]);
+    foreach ($st->fetchAll() as $r) { $s = round($s + (float)$r['lin_tot'] - (float)$r['lin_can'], 2); albt_ex($pd, 'UPDATE albpag SET lin_sal = ? WHERE id = ?', [$s, (int)$r['id']]); }
+}
 /** Preu de l'article per al client (com alb_preu_article de l'Oficina). */
 function albt_preu(PDO $pd, int $art, array $cli): ?array {
     $a = albt_q1($pd, 'SELECT a.art_cod, a.art_des, a.art_gru, a.art_alm, t.tpci FROM articles a LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?', [$art]);
@@ -24,7 +29,7 @@ function albt_preu(PDO $pd, int $art, array $cli): ?array {
  */
 function albt_crear(string $B, int $cliCod, array $ls): array {
     $pd = pdo_mysql($B);
-    $cli = albt_q1($pd, 'SELECT cli_cod, cli_raz, cli_nom, cli_baj, cli_tar, cli_esp, cli_serie, cli_for FROM clients WHERE cli_cod = ?', [$cliCod]);
+    $cli = albt_q1($pd, 'SELECT cli_cod, cli_raz, cli_nom, cli_baj, cli_tar, cli_esp, cli_serie, cli_for, cli_albc FROM clients WHERE cli_cod = ?', [$cliCod]);
     if (!$cli) throw new RuntimeException('El cliente de facturación ' . $cliCod . ' no existe.');
     if (!empty($cli['cli_baj']) && $cli['cli_baj'] <= date('Y-m-d')) throw new RuntimeException('El cliente ' . $cliCod . ' está de baja.');
     $any = (int)date('Y'); $fec = date('Y-m-d'); $serie = strtoupper(trim((string)($cli['cli_serie'] ?? ''))) ?: 'A';
@@ -61,6 +66,12 @@ function albt_crear(string $B, int $cliCod, array $ls): array {
         $t['alb_pts'] = round($t['alb_pts'], 2);
         $set = []; $vals = []; foreach ($t as $c => $v) { $set[] = "`$c` = ?"; $vals[] = $v; }
         albt_ex($pd, 'UPDATE albcab SET ' . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vals, [$any, $k]));
+        // 2.82: si el client té «Cobrament albarà», la seva fila a Cobrament albarà (com FACWIN CreaAlbC i l'Oficina albpag_alta)
+        if (!empty($cli['cli_albc'])) {
+            albt_ex($pd, 'INSERT INTO albpag (`any`, lin_fec, lin_cli, lin_serie, lin_clave, lin_doc, lin_num, lin_con, lin_can, lin_can1, lin_tot, lin_sal, lin_rep) VALUES (?,?,?,?,?,?,1,NULL,0,0,?,0,NULL)',
+                [$any, $fec, $cliCod, $serie, $k, $num, $t['alb_pts']]);
+            albt_saldo($pd, $any, $cliCod);
+        }
         $pd->commit();
     } catch (Throwable $e) { if ($pd->inTransaction()) $pd->rollBack(); throw $e; }
     return ['k' => $k, 'serie' => $serie, 'num' => $num, 'any' => $any, 'total' => $t['alb_pts'], 'cli' => trim((string)($cli['cli_raz'] ?: $cli['cli_nom']))];

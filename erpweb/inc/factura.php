@@ -86,6 +86,7 @@ function fac_crear(int $any, string $serie, int $cli, string $fec, array $albs, 
     ex('INSERT INTO faccabc (`' . implode('`,`', array_keys($c)) . '`) VALUES (' . implode(',', array_fill(0, count($c), '?')) . ')', array_values($c));
     foreach ($albs as $a) ex('UPDATE albcab SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND (alb_fact IS NULL OR alb_fact = \'\')', [$k, $any, $a['alb_clave']]);
     fac_refer_albarans($any, $k);   // com FACWIN: les línies dels albarans es copien a la factura, sumades per article i preu
+    if (function_exists('albpag_a_compte')) albpag_a_compte($any, $k);           // 1.42: el que ja s'ha cobrat dels albarans → entrega a compte
     venc_crear($any, $c, false);                                                 // venciments (Gestió Cobrament) i entregues a compte
     return $k;
 }

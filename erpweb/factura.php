@@ -7,6 +7,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/factura.php';
 require_login();
+albpag_taula();   // 1.42: columna lin_ac de Cobrament albarà (fora de cap transacció)
 $any = any_actual();
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 if ($k === '' && isset($_GET['n'])) { $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $r = q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num = ?', [$any, $sn, (int)$_GET['n']]); $k = $r ? (string)$r['k'] : ''; if (!$r) $err0 = t('Aquesta factura no existeix.'); }

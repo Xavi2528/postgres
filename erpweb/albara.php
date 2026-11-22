@@ -33,6 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
             if (!empty($cab['alb_fact'])) throw new RuntimeException('Aquest albarà ja està facturat (' . $cab['alb_fact'] . '): no es pot esborrar.');
             ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
             ex('DELETE FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+            albpag_baixa($any, $k);   // 1.42: i la seva fila de cobrament
             $pdo->commit();
             header('Location: albara.php?nou=1&esborrat=' . rawurlencode($cab['alb_serie'] . '-' . $cab['alb_num'])); exit;
         }
@@ -46,6 +47,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
                 $l['lin_clave'] = $nk; $l['lin_doc'] = $num; $l['lin_fec'] = $fec; $l['lin_abo'] = $fec; unset($l['id']);
                 ex('INSERT INTO alblin (`' . implode('`,`', array_keys($l)) . '`) VALUES (' . implode(',', array_fill(0, count($l), '?')) . ')', array_values($l));
             }
+            albpag_alta($any, $nk);   // 1.42: cobrament d'albarà de la còpia (si el client en té)
             $pdo->commit();
             header('Location: albara.php?k=' . rawurlencode($nk) . '&duplicat=' . rawurlencode($cab['alb_serie'] . '-' . $cab['alb_num'])); exit;
         }
@@ -104,6 +106,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $t = alb_totals($linies, (string)($cab['alb_tip'] ?: 'T'), $dto);
         $set = []; $vals = []; foreach ($t as $c2 => $v) { $set[] = "`$c2` = ?"; $vals[] = $v; }
         ex('UPDATE albcab SET ' . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vals, [$any, $k]));
+        albpag_alta($any, $k);   // 1.42: cobrament d'albarà (com FACWIN CreaAlbC), si el client en té
         $pdo->commit();
         // Esc (com FACWIN): desa i passa a un albarà nou, amb el cursor al número. Ctrl+S / ✔: desa i s'hi queda.
         $nomAlb = $cab['alb_serie'] . '-' . $cab['alb_num'];

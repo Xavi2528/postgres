@@ -275,6 +275,11 @@ return [
     'Error del motor d\'impressió' => 'Error del motor de impresión', 'i' => 'y',
     'Utilitat 1' => 'Utilidad 1', 'Utilitat 2' => 'Utilidad 2', 'En preparació' => 'En preparación',
     'Base de dades amb què treballa aquesta Oficina' => 'Base de datos con la que trabaja esta Oficina', 'PROVES' => 'PRUEBAS',
+    // Cobrament albarà a Gestió Cobrament-Pagament (1.42)
+    'Albarans' => 'Albaranes', 'Afegir albarà' => 'Añadir albarán', 'Albarà afegit' => 'Albarán añadido', 'Cobrament desfet' => 'Cobro deshecho', 'Albarans cobrats' => 'Albaranes cobrados',
+    'Marca algun albarà.' => 'Marca algún albarán.', 'Data albarà' => 'Fecha albarán', 'Data cobrament' => 'Fecha cobro', 'Total Alb.' => 'Total Alb.', 'Pendent' => 'Pendiente', 'Cobrat' => 'Cobrado',
+    'Afegir' => 'Añadir', 'albarans' => 'albaranes', 'Per cobrar un albarà d\'un client que no té marcat «Cobrament albarà».' => 'Para cobrar un albarán de un cliente que no tiene marcado «Cobro albarán».',
+    'Cobrament d\'albarans (com FACWIN Cobrament albarà)' => 'Cobro de albaranes (como FACWIN Cobrar albarán)',
     // Avís de la primera fila (1.37)
     'Autoritzar l\'aparell «%s» com a %s? (%s · IP %s · %s)' => '¿Autorizar el aparato «%s» como %s? (%s · IP %s · %s)', 'Caixa de botiga' => 'Caja de tienda',
     // Treballadors › Usuaris actius (1.34)
