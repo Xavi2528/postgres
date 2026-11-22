@@ -96,13 +96,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
         $posaTerm($m === 'oficina' ? 'oficina' : null); registre('entrar', 'clau general'); header('Location: index.php'); exit; }
     } else { freno_fallo(); registre('entrar_error', 'usuari o clau incorrectes', mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 40)); usleep(600000); $err = 'Usuari o clau incorrectes.'; }
 }
+// 1.54 (l'usuari): els usuaris de l'Oficina (o de l'Obrador) com a ICONES a la pantalla; en tocar-ne un es demana la contrasenya.
+// Més de 20: es demana el nom (com abans). Només en un aparell ja autoritzat (que des de fora no es vegin els noms).
+$usus = [];
+if (!$controlAparell || $aparell) {
+    try { $usus = q("SELECT g_cod, g_des FROM trabajo WHERE " . ($m === 'obrador' ? '(COALESCE(g_ob, 0) = 1 OR COALESCE(g_ofi, 0) = 1)' : 'COALESCE(g_ofi, 0) = 1')
+                    . " AND (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> '' ORDER BY g_des LIMIT 21"); } catch (Throwable $e) { $usus = []; }
+    if (count($usus) > 20) $usus = [];
+}
 ?><!doctype html><html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oficina - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?></head>
-<body class="entrar"><form method="post" class="caixa" autocomplete="off">
+<body class="entrar"><form method="post" class="caixa<?= $usus ? ' ambusus' : '' ?>" autocomplete="off">
 <h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?></h1><input type="hidden" name="m" value="<?= h($m) ?>">
 <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<label>Usuari<input name="usuari" id="usuari" value="<?= h($_POST['usuari'] ?? '') ?>" maxlength="25" autofocus placeholder="codi o nom del treballador" autocomplete="username"></label>
+<?php if ($usus): ?>
+<div class="entusus" role="group" aria-label="Usuaris"><?php foreach ($usus as $u) echo '<button type="button" class="entusu" data-c="' . (int)$u['g_cod'] . '"><span class="ic" aria-hidden="true">👤</span>' . h(trim((string)$u['g_des']) ?: 'Usuari ' . (int)$u['g_cod']) . '</button>'; ?></div>
+<script>
+// tocar un usuari: el seu codi a «Usuari» (surt el nom) i el cursor a la Clau
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.entusu').forEach(function (b) { b.addEventListener('click', function () {
+    var u = document.getElementById('usuari'), c = document.querySelector('input[name=clave]');
+    u.value = b.dataset.c; u.dispatchEvent(new Event('input', {bubbles: true}));
+    document.querySelectorAll('.entusu').forEach(function (x) { x.classList.toggle('on', x === b); });
+    if (c) { c.value = ''; c.focus(); }
+  }); });
+});
+</script>
+<?php endif; ?>
+<label>Usuari<input name="usuari" id="usuari" value="<?= h($_POST['usuari'] ?? '') ?>" maxlength="25" autofocus placeholder="codi o nom del treballador" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label><?php // 1.54: sense la llista d'usuaris/contrasenyes desats del navegador ?>
 <p class="nomtreb" id="nomtreb" aria-live="polite"></p>
 <script>
 // En escriure l'usuari: surt el nom del treballador; Enter passa a la Clau (21/11/2026)

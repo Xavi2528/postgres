@@ -111,7 +111,7 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
   </div><div class="box"><h4 style="text-decoration:underline">Configuració per enviar</h4>
     <div class="row"><?= $chk('mail_z') ?><span style="width:20px"></span><?= $chk('mail_enc') ?></div>
     <div class="ml"><?php foreach (['mail', 'mail_smtp', 'mail_cuenta'] as $k) echo '<span class="lb">' . h(AJUSTES[$k][2]) . '</span>' . $txt($k, 250); ?>
-    <span class="lb">Pasword</span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="mail_clave" value="" placeholder="<?= $v['mail_clave'] !== '' ? '••••••' : '' ?>" style="width:250px" autocomplete="new-password"></div>
+    <span class="lb">Pasword</span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="mail_clave" value="" placeholder="<?= $v['mail_clave'] !== '' ? '••••••' : '' ?>" style="width:250px"></div>
     <?= $chk('mail_auth') ?><div class="ml"><span class="lb">E-mail a</span><?= $txt('mail_a1', 250) ?><span></span><?= $txt('mail_a2', 250) ?></div>
   </div></div>
 </section>

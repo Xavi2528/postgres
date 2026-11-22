@@ -176,7 +176,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_sel('g_ser', 'Sèrie', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?>
   <?= f_txt('g_mail', 'E-Mail', $f, 50, 40) ?><div class="fila"><?= f_txt('g_smtp', 'SMTP', $f, 50, 30) ?><?= f_num('g_port', 'Port', $f, 6) ?></div>
   <?= f_txt('g_cta', 'Compta', $f, 50, 40) ?>
-  <label class="c"><span><?= h(t('Password')) ?></span><input type="<?= veu_serie() ? 'text' : 'password' ?>" name="g_pw" value="<?= veu_serie() ? h((string)($f['g_pw'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw']) ? '••••••••' : '' ?>" autocomplete="new-password" style="width:18ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label>
+  <label class="c"><span><?= h(t('Password')) ?></span><input type="text" class="<?= veu_serie() ? '' : 'pwd' ?>" name="g_pw" value="<?= veu_serie() ? h((string)($f['g_pw'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw']) ? '••••••••' : '' ?>" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:18ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label>
   <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?><?php if (veu_serie()) echo f_chk('g_vser', 'Veu el filtre de sèrie als llistats (privat)', $f); ?>
   <?= f_txt('g_cco', 'C.C', $f, 50, 40) ?>
   <p class="mut"><?= h(t('Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.')) ?></p>
@@ -191,7 +191,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 
 <section id="te" class="pest" role="tabpanel" hidden><div class="dues"><div>
   <?= f_txt('g_mail1', 'E-Mail', $f, 50, 40) ?><?= f_txt('g_smtp1', 'SMTP', $f, 50, 30) ?><?= f_txt('g_pop', 'POP', $f, 50, 30) ?><?= f_txt('g_cta1', 'Compta', $f, 50, 40) ?>
-  <label class="c"><span><?= h(t('Password')) ?></span><input type="<?= veu_serie() ? 'text' : 'password' ?>" name="g_pw1" value="<?= veu_serie() ? h((string)($f['g_pw1'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw1']) ? '••••••••' : '' ?>" autocomplete="new-password" style="width:18ch"></label>
+  <label class="c"><span><?= h(t('Password')) ?></span><input type="text" class="<?= veu_serie() ? '' : 'pwd' ?>" name="g_pw1" value="<?= veu_serie() ? h((string)($f['g_pw1'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw1']) ? '••••••••' : '' ?>" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:18ch"></label>
   <?= f_chk('g_au1', 'Servidor amb Autentificació', $f) ?><?= f_num('g_ten', 'Tienda', $f, 5) ?>
   <?= f_txt('g_cc1', 'C.C', $f, 50, 40) ?><?= f_txt('g_tmail', 'E-mail Encàrrecs', $f, 80, 40) ?>
 </div></div></section>
