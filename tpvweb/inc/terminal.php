@@ -223,6 +223,34 @@ function registre_tpv(string $accio, string $detall = '', ?int $caixer = null): 
         if (random_int(1, 1000) === 1) ex("DELETE FROM $t WHERE data < DATE_SUB(NOW(), INTERVAL 3 YEAR) LIMIT 5000");
     } catch (Throwable $e) { error_log('tpvweb registre: ' . $e->getMessage()); }
 }
+/** USUARIS ACTIUS (22/11/2026): la caixa apunta la seva sessió a la taula `actius` de la base de l'empresa (com a molt un cop per minut),
+ *  perquè a l'Oficina (Treballadors > Usuaris actius) es vegi qui està connectat. Mateixa taula que erpweb (inc/app.php actius_taula). */
+function actius_t(): string {
+    static $t = null; if ($t !== null) return $t;
+    if (cfg('driver') !== 'mysql') return $t = '';
+    $B = function_exists('directa_oficina') && directa_oficina() ? base_empresa() : '';
+    $t = $B !== '' ? "`$B`.actius" : 'actius';
+    try { db()->exec("CREATE TABLE IF NOT EXISTS $t (clau CHAR(16) NOT NULL, app VARCHAR(4) NOT NULL, tienda INT NULL, terminal INT NULL, treb INT NULL, usuari VARCHAR(40) NULL,
+              aparell VARCHAR(60) NULL, ip VARCHAR(45) NULL, entrada DATETIME NOT NULL, ult DATETIME NOT NULL, PRIMARY KEY (clau), KEY k_ult (ult)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"); }
+    catch (Throwable $e) { error_log('tpvweb actius: ' . $e->getMessage()); $t = ''; }
+    return $t;
+}
+function actiu_tpv(): void {
+    if (empty($_SESSION['ok']) || (int)($_SESSION['act_vist'] ?? 0) > time() - 60) return;
+    $_SESSION['act_vist'] = time();
+    $t = actius_t(); if ($t === '') return;
+    $_SESSION['act_id'] ??= bin2hex(random_bytes(8));
+    try {
+        ex("INSERT INTO $t (clau, app, tienda, terminal, usuari, aparell, ip, entrada, ult) VALUES (?, 'TPV', ?, ?, ?, ?, ?, NOW(), NOW())
+            ON DUPLICATE KEY UPDATE tienda = VALUES(tienda), terminal = VALUES(terminal), usuari = VALUES(usuari), aparell = VALUES(aparell), ip = VALUES(ip), ult = NOW()",
+           [$_SESSION['act_id'], (int)($_SESSION['tienda_cod'] ?? 0) ?: null, term_assignat() ?: null, mb_substr((string)($_SESSION['usuario_nom'] ?? ''), 0, 40) ?: null,
+            mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+    } catch (Throwable $e) { error_log('tpvweb actius: ' . $e->getMessage()); }
+}
+function actiu_tpv_treure(): void {
+    if (empty($_SESSION['act_id']) || ($t = actius_t()) === '') return;
+    try { ex("DELETE FROM $t WHERE clau = ?", [$_SESSION['act_id']]); } catch (Throwable $e) {}
+}
 /** Cada POST (pantalles i API): què, la pantalla o l'acció, i la dependenta si la porta. */
 function registre_tpv_post(bool $api): void {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;

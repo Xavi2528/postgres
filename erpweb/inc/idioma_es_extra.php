@@ -272,6 +272,11 @@ return [
     'No és un format de FACWIN (.QR2).' => 'No es un formato de FACWIN (.QR2).', 'Falta pujar el format' => 'Falta subir el formato', 'Utilitats > Pujar formats d\'impressió' => 'Utilidades > Formatos de impresión',
     'Error del motor d\'impressió' => 'Error del motor de impresión', 'i' => 'y',
     'Utilitat 1' => 'Utilidad 1', 'Utilitat 2' => 'Utilidad 2', 'En preparació' => 'En preparación',
+    // Treballadors › Usuaris actius (1.34)
+    'Usuaris actius' => 'Usuarios activos', 'Actualitzar' => 'Actualizar', 'Actius en els darrers' => 'Activos en los últimos', 'On' => 'Dónde', 'Entrada' => 'Entrada',
+    'Darrera activitat' => 'Última actividad', 'ara' => 'ahora', 'fa %d min' => 'hace %d min', 'Ara no hi ha ningú connectat.' => 'Ahora no hay nadie conectado.',
+    'Només l\'administrador pot veure els usuaris actius.' => 'Solo el administrador puede ver los usuarios activos.',
+    'Actiu = ha fet servir l\'Oficina o la caixa en aquest temps (s\'apunta com a molt un cop per minut). Qui tanca el navegador sense Sortir deixa de sortir quan passa el temps triat. La fila marcada ets tu.' => 'Activo = ha usado la Oficina o la caja en este tiempo (se apunta como mucho una vez por minuto). Quien cierra el navegador sin Salir deja de salir cuando pasa el tiempo elegido. La fila marcada eres tú.',
     // Terminal › Llista d'aparells (1.33)
     'Llista d\'aparells' => 'Lista de aparatos', 'Fitxa' => 'Ficha', 'Tots' => 'Todos', 'Amb aparell' => 'Con aparato', 'Sense aparell' => 'Sin aparato',
     'Fa més de 30 dies que no entren' => 'Hace más de 30 días que no entran', 'Aparell' => 'Aparato', 'Pot entrar a' => 'Puede entrar en', 'Darrera entrada' => 'Última entrada',

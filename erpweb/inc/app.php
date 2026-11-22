@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.33 · 22/11/2026';
+const ERP_VERSION = '1.34 · 22/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -152,6 +152,7 @@ function require_login(bool $api = false): void {
             }
         }
         registre_post();   // registre d'activitat: cada desar
+        if (!$api) actiu_apuntar();   // usuaris actius (com a molt un cop per minut)
         // Canvi d'exercici (desplegable de la barra): només un any que tingui fitxa a la taula empresa
         if (!$api && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['cambiar_any'])) {
             csrf_check(); $a = (int)$_POST['cambiar_any'];
@@ -299,6 +300,32 @@ function registre(string $accio, string $detall = '', ?string $usuari = null): v
         if (random_int(1, 500) === 1) ex('DELETE FROM registre WHERE data < DATE_SUB(NOW(), INTERVAL 3 YEAR) LIMIT 5000');   // de tant en tant, el que té més de 3 anys
     } catch (Throwable $e) { error_log('erpweb registre: ' . $e->getMessage()); }
 }
+// ---- USUARIS ACTIUS (22/11/2026): qui està connectat ara a l'Oficina, l'Obrador i les caixes (taula `actius`, una fila per sessió) ----
+// L'Oficina apunta la seva sessió a cada pàgina (com a molt un cop per minut); la caixa (tpvweb) fa el mateix a la base de l'empresa.
+// En sortir se'n treu la fila; si es tanca el navegador sense sortir, deixa de sortir com a actiu quan fa estona que no es mou.
+function actius_taula(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    try { ex("CREATE TABLE IF NOT EXISTS actius (clau CHAR(16) NOT NULL, app VARCHAR(4) NOT NULL, tienda INT NULL, terminal INT NULL, treb INT NULL, usuari VARCHAR(40) NULL,
+              aparell VARCHAR(60) NULL, ip VARCHAR(45) NULL, entrada DATETIME NOT NULL, ult DATETIME NOT NULL, PRIMARY KEY (clau), KEY k_ult (ult)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"); return $ok = true; }
+    catch (Throwable $e) { error_log('erpweb actius: ' . $e->getMessage()); return $ok = false; }
+}
+function actiu_apuntar(): void {
+    if (empty($_SESSION['ok']) || (int)($_SESSION['act_vist'] ?? 0) > time() - 60 || !actius_taula()) return;
+    $_SESSION['act_vist'] = time(); $_SESSION['act_id'] ??= bin2hex(random_bytes(8));
+    try {
+        ex('INSERT INTO actius (clau, app, terminal, treb, usuari, aparell, ip, entrada, ult) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            ON DUPLICATE KEY UPDATE app = VALUES(app), terminal = VALUES(terminal), treb = VALUES(treb), usuari = VALUES(usuari), aparell = VALUES(aparell), ip = VALUES(ip), ult = NOW()',
+           [$_SESSION['act_id'], !empty($_SESSION['obrador']) ? 'OBR' : 'OFI', !empty($_SESSION['term']) ? (int)$_SESSION['term'] : null, !empty($_SESSION['treb']) ? (int)$_SESSION['treb'] : null,
+            mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40) ?: null, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+        if (random_int(1, 200) === 1) ex('DELETE FROM actius WHERE ult < DATE_SUB(NOW(), INTERVAL 1 DAY)');
+    } catch (Throwable $e) { error_log('erpweb actius: ' . $e->getMessage()); }
+}
+function actiu_treure(): void {
+    if (empty($_SESSION['act_id']) || !actius_taula()) return;
+    try { ex('DELETE FROM actius WHERE clau = ?', [$_SESSION['act_id']]); } catch (Throwable $e) {}
+}
+/** Administrador (llau mestra o permís de privacitat a la fitxa del treballador): veu els usuaris actius. */
+function es_administrador(): bool { return veu_serie(); }
 /** Cada desar de l'Oficina (POST): la pantalla, la fitxa (?c=) i què s'ha premut. */
 function registre_post(): void {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;

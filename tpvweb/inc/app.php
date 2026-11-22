@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '2.60 · 21/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '2.61 · 22/11/2026';   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -388,6 +388,7 @@ function require_login(bool $api = false): void {
     // Cada aparell ha de ser un terminal (fitxa a Gestió > Terminals): si aquest encara no ho és, primer el tria o el dona d'alta
     $pag = basename($_SERVER['SCRIPT_NAME']);
     registre_tpv_post($api);   // registre d'activitat: cada desar i cada acció de la caixa que escriu
+    actiu_tpv();               // usuaris actius (com a molt un cop per minut; la caixa oberta pregunta sovint a l'API)
     if (!$api && $pag === 'caja.php') {
         if (!term_assignat()) { header('Location: aparell.php'); exit; }
         term_apuntar_entrada();
