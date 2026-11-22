@@ -16,7 +16,7 @@ $ivas = []; try { foreach (q('SELECT g_cod, tpci FROM tiva ORDER BY g_cod') as $
 // 1.49 (l'usuari): també les fitxes de General > Grups Generals de FACWIN (codi i nom; taules de l'Oficina, no de cada botiga: 'bot' => false)
 const FG = ['cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod', 'bot' => false, 'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25]]];
 const FT = [
-    'tar'   => FG + ['titol' => 'Nom Tarifa', 'taula' => 'artnomt', 'ic' => '🏷️', 'grup' => 'gen', 'fixa' => true,   // 1.50 (l'usuari): el número d'una tarifa no es pot canviar
+    'tar'   => FG + ['titol' => 'Nom Tarifa', 'taula' => 'artnomt', 'ic' => '🏷️', 'grup' => 'gen', 'fixa' => true, 'bloc' => true,   // 1.50 (l'usuari): el número no es pot canviar · 1.51: si està ACTIVA (en ús), no es pot tocar res
                      'usos' => [['clients', 'cli_tar', 'clients (tarifa)'], ['clients', 'cli_esp', 'clients (tarifa especial)'], ['artpreu', 'art_tar', 'preus d\'articles'], ['t49tar', 'g_cod', 'tarifes de botigues']]],
     'gart'  => FG + ['titol' => 'Grup Article', 'taula' => 'gart', 'ic' => '📦', 'grup' => 'gen',
                      'usos' => [['articles', 'art_gru', 'articles'], ['alblin', 'lin_gru1', 'línies d\'albarans'], ['faclin', 'lin_gru1', 'línies de factures']]],
@@ -77,6 +77,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!is_array($r)) continue;
             $orig = (string)($r['orig'] ?? '');                                   // clau de la fila existent («3» o «1|12»), buida = fila nova
             $origV = $orig !== '' ? array_map('intval', explode('|', $orig)) : [];
+            if ($orig !== '' && !empty($F['bloc']) && ($usB = ft_usos($F['usos'], $origV[0]))) {   // 1.51: ACTIVA → no es pot tocar (ni nom, ni número, ni treure)
+                $ara = q1("SELECT g_des FROM `$tb` WHERE `g_cod` = ?", [$origV[0]]);
+                if (!empty($r['x']) || (isset($r['g_des']) && trim((string)$r['g_des']) !== trim((string)($ara['g_des'] ?? ''))) || (isset($r['g_cod']) && (int)$r['g_cod'] !== $origV[0]))
+                    throw new RuntimeException(t($F['titol']) . ' ' . $origV[0] . ': ' . t('està activa') . ' (' . implode(', ', $usB) . '): ' . t('no es pot tocar.'));
+                continue;
+            }
             if (!empty($r['x'])) {                                                // ✖ Treure
                 if ($orig === '') continue;
                 if ($F['usos']) {
@@ -143,7 +149,14 @@ head($F['titol']);
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 finestra($F['titol'], 'eines', [['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['txt', 'Grups Generals', 'href:fitxes_tpv.php'], ['sortir', 'Sortir', $F['bot'] ? 'href:botiga.php' : 'href:fitxes_tpv.php']], $avis);
 $opPassar = ''; foreach ($ls as $k => $r) if (count($F['clau']) === 1) $opPassar .= '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h(trim((string)($r['g_des'] ?? ''))) . '</option>';
-$fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar): string {
+// 1.51: les ACTIVES (en ús) d'una fitxa bloquejada, només per mirar
+$actius = []; if (!empty($F['bloc'])) foreach ($ls as $k => $r) { $u = ft_usos($F['usos'], (int)$k); if ($u) $actius[$k] = $u; }
+$fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar, $actius): string {
+    if (!$nou && isset($actius[$k])) {
+        $o = '<tr class="actiu" title="' . h(t('Activa') . ': ' . implode(', ', $actius[$k])) . '"><td style="white-space:nowrap">🔒 <small class="mut">' . h(t('activa')) . '</small></td>';
+        foreach ($F['camps'] as $c => [$ti, $et, $mi]) $o .= '<td' . ($ti === 'n' ? ' class="n"' : '') . '>' . h(trim((string)($r[$c] ?? ''))) . '</td>';
+        return $o . '</tr>';
+    }
     $o = '<tr><td style="white-space:nowrap">' . ($nou ? '<span class="mut">' . h(t('nou')) . '</span>'
         : '<input type="hidden" name="m[' . $k . '][orig]" value="' . h($k) . '"><label class="k" title="' . h(t('Treure')) . '"><input type="checkbox" class="ftx" name="m[' . $k . '][x]" value="1"> ✖</label>'
           . ($F['usos'] ? ' <select name="m[' . $k . '][a]" class="ftpas" hidden title="' . h(t('Si està en ús, tot el que el fa servir passa a aquest')) . '"><option value="">' . h(t('Passar a...')) . '</option>' . $opPassar . '</select>' : '')) . '</td>';
