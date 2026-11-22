@@ -1442,7 +1442,7 @@ function cliAbre(tit, forca) {   // forca (2.93): 'F' clients de facturació o '
   $('cliOrig').style.display = cliCobro || forca ? 'none' : 'flex';   // per fiar només serveixen els d'aquesta botiga
   $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
   $('cliVar').style.display = cliCobro ? '' : 'none';            // només per fiar: client VARIS (nom + telèfon), si no el tenim fitxat
-  open('mCli'); setTimeout(() => cliModo(false), 50);
+  open('mCli'); setTimeout(() => cliModo(!!forca), 50);   // 2.97 (l'usuari): des de Moviments s'obre ja amb el TECLAT sencer (per escriure el nom)
 }
 // FIAR a algú que no és client: es demanen el nom i el telèfon (9 xifres) i es crea un client VARIS.
 // Quan ja no li queda cap crèdit per cobrar, deixa de sortir a la cerca de clients (el servidor li posa la data de baixa).
