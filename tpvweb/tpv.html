@@ -38,9 +38,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   const av = document.createElement('div'); av.id = 'avLuz';
   av.style.cssText = 'position:fixed;right:6px;bottom:6px;z-index:99;background:#c00;color:#fff;font:600 13px system-ui,sans-serif;padding:4px 8px;border-radius:6px;display:none;max-width:70vw;cursor:pointer';
   document.body.appendChild(av);
-  const avisa = t => { av.style.background = '#c00'; av.textContent = '☾ Pantalla: ' + t; av.title = t; av.style.display = t ? '' : 'none'; };
-  // PRUEBA (quitar cuando funcione): un punto verde fijo = la pantalla está retenida encendida
-  const ok = () => { av.style.background = '#0a0'; av.textContent = '☀ v2'; av.title = 'activa'; av.style.display = ''; };
+  // 2.68 (el usuario: «anula los letreros»): sin letrero rojo/verde en la pantalla; el motivo queda en la consola del navegador
+  const avisa = t => { av.style.display = 'none'; if (t) console.warn('Pantalla encendida: ' + t); };
+  const ok = () => { av.style.display = 'none'; };
   av.onclick = () => alert('La pantalla se puede apagar sola.\n\nMotivo: ' + av.title + '\n\nSi es "NotAllowedError", suele ser el AHORRO DE BATERÍA de Android: desactívalo (o quita Chrome del ahorro de batería).');
   if (!('wakeLock' in navigator)) { avisa(isSecureContext ? 'este navegador no lo permite' : 'hace falta https'); return; }
   let lock = null;

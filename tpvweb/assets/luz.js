@@ -4,8 +4,8 @@
   try { if (window.parent !== window && window.parent.document.getElementById('avLuz')) return; } catch (e) {}
   const av = document.createElement('div');
   av.style.cssText = 'position:fixed;right:6px;bottom:6px;z-index:9999;color:#fff;font:600 13px system-ui,sans-serif;padding:4px 8px;border-radius:6px;display:none;max-width:70vw;cursor:pointer';
-  // PRUEBA (quitar cuando funcione): verde = pantalla retenida encendida; rojo = no, con el motivo
-  const pinta = (ok, t) => { av.style.background = ok ? '#0a0' : '#c00'; av.textContent = ok ? '☀ v3' : '☾ Pantalla: ' + t; av.title = t || 'activa'; av.style.display = ''; };
+  // 2.68 (el usuario: «anula los letreros»): sin letrero en la pantalla; si no se consigue, el motivo queda en la consola
+  const pinta = (ok, t) => { av.style.display = 'none'; if (!ok && t) console.warn('Pantalla encendida: ' + t); };
   av.onclick = () => alert('Pantalla: ' + av.title + '\n\nSi es "NotAllowedError", suele ser el AHORRO DE BATERÍA de Android: desactívalo (o quita Chrome del ahorro de batería).');
   const pon = () => { if (!av.isConnected && document.body) document.body.appendChild(av); };
   if (!('wakeLock' in navigator)) { pon(); pinta(false, isSecureContext ? 'este navegador no lo permite' : 'hace falta https'); return; }
