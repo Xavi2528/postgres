@@ -271,6 +271,7 @@ return [
     'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',
     'No és un format de FACWIN (.QR2).' => 'No es un formato de FACWIN (.QR2).', 'Falta pujar el format' => 'Falta subir el formato', 'Utilitats > Pujar formats d\'impressió' => 'Utilidades > Formatos de impresión',
     'Error del motor d\'impressió' => 'Error del motor de impresión', 'i' => 'y',
+    'Utilitat 1' => 'Utilidad 1', 'Utilitat 2' => 'Utilidad 2', 'En preparació' => 'En preparación',
     'Aquest article no existeix.' => 'Este artículo no existe.', 'Aquest client no existeix.' => 'Este cliente no existe.',
     'Aquest albarà no existeix.' => 'Este albarán no existe.', 'Albarà desat.' => 'Albarán grabado.', 'Albarà desat' => 'Albarán grabado',
     'L\'albarà %s no existeix. El vols donar d\'alta?' => 'El albarán %s no existe. ¿Lo quieres dar de alta?',

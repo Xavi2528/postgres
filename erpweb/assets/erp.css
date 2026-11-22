@@ -347,7 +347,7 @@ fieldset.mapatpv{display:block;margin:0 0 10px}
 .mapatpv .mapic.si{background:#2e7d32;border-color:#1b5e20}.mapatpv .mapic.no{background:#c62828;border-color:#8e1b1b}
 /* Botigues: pestanyes com a icones a sota que obren un quadre al centre (21/11/2026) */
 .boticons{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}
-.boticons .botic{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:104px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:linear-gradient(#fff,#eef2f6);cursor:pointer;font-size:13px}
+.boticons .botic{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:104px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:linear-gradient(#fff,#eef2f6);color:var(--ink);cursor:pointer;font-size:13px}
 .boticons .botic .ic{font-size:26px;line-height:1}
 .boticons .botic:hover:not(:disabled){border-color:#2b6cb0;background:#e8f1fb}
 .boticons .botic:disabled{opacity:.45;cursor:default}
