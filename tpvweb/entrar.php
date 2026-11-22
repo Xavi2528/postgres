@@ -279,6 +279,8 @@ document.addEventListener('click', function (e) {
 body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px);padding:0;display:flex;align-items:center;justify-content:center;line-height:1}
 .entvis{background:#fff6e3;border:1px solid #e0c48a;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-size:15px}
 .entvisult{display:inline-block;margin:6px 0 2px;font-size:18px;font-weight:700}
+/* 2.70 (l'usuari): l'entrada centrada a la pantalla (abans enganxada a dalt) */
+body.login{justify-content:center;padding:12px 0}
 </style>
 </head><body class="login">
 <?php if (!$emp): ?>
@@ -299,8 +301,18 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px);pad
 <?php if ($gErr) echo '<p class="aviso" role="alert">⚠️ ' . h($gErr) . '</p>'; ?>
 <?php if ($gate === 'botiga'): ?>
 <p style="margin:0 0 8px">Escribe el código de la tienda.</p>
-<div class="lrow"><label>Código de tienda<input name="botiga_cod" inputmode="numeric" autocomplete="off" required autofocus value="<?= h((string)($_POST['botiga_cod'] ?? '')) ?>"></label>
+<div class="lrow" style="align-items:center"><label>Código de tienda<input name="botiga_cod" inputmode="numeric" autocomplete="off" required autofocus maxlength="5" style="width:6ch;text-align:center;font-size:22px" value="<?= h((string)($_POST['botiga_cod'] ?? '')) ?>"></label>
+<b id="nomTie" class="nomusu" aria-live="polite" style="font-size:20px;min-width:12ch"></b>
 <button name="pas" value="botiga">Siguiente ›</button></div>
+<script>
+// 2.70: en escribir el código sale el nombre de la tienda al lado
+(function () {
+  var T = <?= json_encode(array_column(array_map(fn($t) => ['c' => (string)(int)$t['codigo'], 'n' => (string)$t['nombre']], $tiendas), 'n', 'c'), JSON_UNESCAPED_UNICODE) ?>;
+  var i = document.querySelector('input[name=botiga_cod]'), n = document.getElementById('nomTie');
+  function pon() { var v = String(parseInt(i.value, 10) || ''); n.textContent = v && T[v] ? T[v] : (i.value ? '—' : ''); }
+  i.addEventListener('input', pon); setInterval(pon, 300);   // també amb el teclat de la pantalla
+})();
+</script>
 <?php else: // 'nom' i 'espera' a la mateixa pantalla (2.66): s'escriu el nom i al costat surt «Esperando permiso, un momento…»
     $esp = $gate === 'espera'; $tCod = $gTie ? (int)$gTie['codigo'] : (int)($gSol['tienda'] ?? 0);
     $pcV = $esp ? (string)($gSol['pc'] ?: $gSol['nom']) : (string)($_POST['ter_pc'] ?? ''); ?>
@@ -344,6 +356,8 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 <div id="visAv" class="entvis" hidden><b>🖥 Visor de cliente:</b> esta pantalla mostrará al cliente lo que se vende en un terminal. <a href="#" id="visNo">Volver a la tienda</a>
   <span id="visUlt" hidden><br><a href="#" id="visUltA" class="entvisult"></a></span>
   <br><small>Para elegir el terminal, entra una vez con tu código y contraseña (no se queda abierta la caja).</small></div>
+<?php $tTit = $tFixa ?: (count($tiendas) === 1 ? $tiendas[0] : null);   // 2.70: el nom de la botiga a sobre de les dependentes
+if ($tTit && ($deps || $altresDeps)) echo '<p style="margin:2px 0 6px;font-size:24px;font-weight:700;color:#8a5a1f">🏪 ' . (int)$tTit['codigo'] . ' · ' . h($tTit['nombre']) . '</p>'; ?>
 <?php $grid = $deps || $altresDeps; if ($grid): // 21/11/2026: dependentes a l'esquerra; a la dreta usuari (3 xifres) i a sota contrasenya (9); abaix a la dreta «Todas» ?>
 <div class="entgrid"><div class="deps" role="group" aria-label="Dependentes">
   <?php foreach ($deps as $c => $n) echo '<button type="button" class="dep" data-c="' . h($c) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . '</button>'; ?>
