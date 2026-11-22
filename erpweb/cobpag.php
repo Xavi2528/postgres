@@ -173,12 +173,53 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 <div class="rej cpgrid"><table><thead><tr><th><input type="checkbox" id="cptots" title="<?= h(t('Marcar tots')) ?>"></th><th><?= h(t($alb ? 'Albarà' : 'Document')) ?></th><th><?= h(t($alb ? 'Data albarà' : 'Data')) ?></th><th><?= h(t($alb ? 'Data cobrament' : 'Venciment')) ?></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Raó Social')) ?></th>
   <th class="n"><?= h(t($alb ? 'Total Alb.' : 'Total Fra.')) ?></th><th class="n"><?= h(t($alb ? ($hist && !$prev ? 'Cobrat' : 'Pendent') : 'Import')) ?></th><th><?= h(t('Subcompta')) ?></th><th class="n"><?= h(t($alb ? '' : 'Remesa')) ?></th><th><?= h(t($alb ? '' : 'Previsió')) ?></th><th><?= h(t($alb ? '' : 'Norma')) ?></th></tr></thead><tbody>
 <?php $tot = 0.0; foreach ($rs as $r) { $tot += (float)$r['alb_pts']; $id = $r['alb_clavef'] . '|' . $r['alb_any'] . '|' . $r['alb_num'];
-  echo '<tr' . (trim((string)$r['alb_cta']) !== '' && $r['alb_clavef'] !== VENC_ACOMPTE ? ' class="pagat"' : '') . ' title="' . h($r['alb_est'] === 'A' ? t('Pagat amb entrega a compte') . ' ' . $r['alb_hor'] : ($r['alb_clavef'] === VENC_ACOMPTE ? t('Entrega a compte: Total = entregat, Import = per aplicar') : '')) . '"><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td><b>' . h($dd($r['alb_fec'])) . '</b></td><td class="n">' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
+  echo '<tr' . ($alb ? ' data-sel="' . h($id) . '" data-alb="' . h((string)$r['alb_clave']) . '" data-raz="' . h((string)$r['raz']) . '" data-tot="' . h((string)$r['alb_ptsf']) . '" data-pen="' . h((string)$r['pend']) . '" data-fact="' . h(str_starts_with((string)$r['alb_cta'], 'FRA. ') ? substr((string)$r['alb_cta'], 5) : '') . '" data-cta="' . h((string)($r['alb_ctab'] ?? '')) . '"' : '') . (trim((string)$r['alb_cta']) !== '' && $r['alb_clavef'] !== VENC_ACOMPTE ? ' class="pagat"' : '') . ' title="' . h($r['alb_est'] === 'A' ? t('Pagat amb entrega a compte') . ' ' . $r['alb_hor'] : ($r['alb_clavef'] === VENC_ACOMPTE ? t('Entrega a compte: Total = entregat, Import = per aplicar') : '')) . '"><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td><b>' . h($dd($r['alb_fec'])) . '</b></td><td class="n">' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
      . '<td class="n">' . ($r['alb_ptsf'] !== null ? $m($r['alb_ptsf']) : '') . '</td><td class="n">' . $m($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . (int)$r['alb_rem'] . '</td><td>' . h((string)$r['alb_ctab']) . '</td><td>' . h($dd($r['alb_fecn'])) . '</td></tr>'; }
 if (!$rs) echo '<tr><td colspan="12" class="mut">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr>'; ?>
 </tbody></table></div>
 <p class="cptot"><?= count($rs) ?> <?= h(t($alb ? 'albarans' : 'venciments')) ?> · <?= h(t('Total')) ?> <b><?= $m($tot) ?></b><?= count($rs) >= 1500 ? ' · ' . h(t('(només els 1.500 primers: afina els filtres)')) : '' ?></p>
 </form>
+<?php if ($alb): // 1.44 (l'usuari): clicar una línia obre a BAIX de la pantalla el quadre d'aquell albarà: COBRAT (import), QUIN DIA i a quina subcompta (caixa / banc) ?>
+<form method="post" id="falb" class="albedit" hidden action="cobpag.php?<?= h(http_build_query(array_diff_key($_GET, ['csrf' => 1]) + ['tip' => 'alb', 'buscar' => 1])) ?>">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="liq"><input type="hidden" name="sel[]" id="aesel">
+  <div class="aecap"><b id="aealb"></b> <span id="aeraz"></span> · <?= h(t('Total')) ?> <b id="aetot"></b> · <?= h(t('Pendent')) ?> <b id="aepen"></b><span id="aefact" class="err"></span></div>
+  <div class="fila aecamps">
+    <label class="c"><span><?= h(t('Dia del cobrament')) ?></span><input type="date" name="fliq" id="aefec" value="<?= date('Y-m-d') ?>" required></label>
+    <label class="c"><span><?= h(t('Cobrat')) ?></span><input name="imp" id="aeimp" class="n" style="width:11ch" inputmode="decimal" required></label>
+    <label class="c"><span><?= h(t('Subcompta (caixa / banc)')) ?></span><input name="banc" id="aecta" style="width:11ch" data-cerca="subctes" required title="F2: <?= h(t('Cercar subcompta')) ?>"></label>
+    <button id="aeok"><?= h(t('Desar')) ?></button> <button type="button" class="sec" id="aeno"><?= h(t('Cancel·lar')) ?></button>
+  </div>
+</form>
+<style>
+.albedit{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fffbea;border-top:3px solid #8a5a1f;box-shadow:0 -4px 14px rgba(0,0,0,.18);padding:8px 16px 10px}
+.albedit .aecap{font-size:15px;margin-bottom:4px}.albedit .aecamps{gap:14px;align-items:flex-end}.albedit label.c{margin:0}
+.cpgrid tr[data-sel]{cursor:pointer}.cpgrid tr.aeon td{background:#ffe08a!important}
+</style>
+<script>
+(function () {
+  var f = document.getElementById('falb'), g = document.querySelector('.cpgrid tbody'); if (!f || !g) return;
+  var $ = function (i) { return document.getElementById(i); }, es = function (v) { return (parseFloat(v) || 0).toFixed(2).replace('.', ','); };
+  var ultCta = ''; try { ultCta = localStorage.getItem('erp_albcob_cta') || ''; } catch (e) {}
+  g.addEventListener('click', function (e) {
+    if (e.target.closest('input,a')) return;                     // la casella de marcar continua igual (per liquidar-ne uns quants)
+    var tr = e.target.closest('tr[data-sel]'); if (!tr) return;
+    g.querySelectorAll('tr.aeon').forEach(function (x) { x.classList.remove('aeon'); }); tr.classList.add('aeon');
+    $('aesel').value = tr.dataset.sel; $('aealb').textContent = <?= json_encode(t('Albarà')) ?> + ' ' + tr.dataset.alb; $('aeraz').textContent = tr.dataset.raz;
+    $('aetot').textContent = es(tr.dataset.tot); $('aepen').textContent = es(tr.dataset.pen);
+    var fact = tr.dataset.fact, pen = parseFloat(tr.dataset.pen) || 0;
+    $('aefact').textContent = fact ? ' · ' + <?= json_encode(t('Facturat: es cobra des de la factura')) ?> + ' (' + fact + ')' : (pen <= 0 ? ' · ' + <?= json_encode(t('Ja està cobrat')) ?> : '');
+    var bloc = !!fact || pen <= 0;
+    ['aefec', 'aeimp', 'aecta', 'aeok'].forEach(function (i) { $(i).disabled = bloc; });
+    $('aeimp').value = pen > 0 ? es(pen) : ''; $('aecta').value = tr.dataset.cta || ultCta;
+    f.hidden = false; document.body.style.paddingBottom = (f.offsetHeight + 10) + 'px';
+    if (!bloc) { $('aeimp').focus(); $('aeimp').select(); }
+  });
+  f.addEventListener('submit', function () { try { localStorage.setItem('erp_albcob_cta', $('aecta').value.trim()); } catch (e) {} });   // la subcompta es recorda per al següent
+  $('aeno').addEventListener('click', function () { f.hidden = true; document.body.style.paddingBottom = ''; g.querySelectorAll('tr.aeon').forEach(function (x) { x.classList.remove('aeon'); }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !f.hidden && !document.querySelector('dialog[open]')) $('aeno').click(); });
+})();
+</script>
+<?php endif; ?>
 <?php if ($alb): // Afegir albarà (en lloc d'Entrega a compte): un albarà d'un client que no té «Cobrament albarà» ?>
 <dialog id="dacomp" class="dacomp"><form method="post" action="cobpag.php?<?= h(http_build_query(array_diff_key($_GET, ['csrf' => 1]) + ['tip' => 'alb', 'buscar' => 1])) ?>">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="afegir">
