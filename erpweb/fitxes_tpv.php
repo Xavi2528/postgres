@@ -150,7 +150,7 @@ try {
 head($F['titol']);
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 $torna = $F['bot'] ? 'fitxes_tpv.php?g=tpv' : 'fitxes_tpv.php';   // 1.52: les de botigues tornen a Utilitats Botigues
-finestra($F['titol'], 'eines', [['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['txt', $F['bot'] ? 'Utilitats Botigues' : 'Grups Generals', 'href:' . $torna], ['sortir', 'Sortir', 'href:' . $torna]], $avis);
+finestra($F['titol'], 'eines', [['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:' . $torna]], $avis);   // 1.56: sense rètols de text a la barra (Sortir ja hi torna)
 $opPassar = ''; foreach ($ls as $k => $r) if (count($F['clau']) === 1) $opPassar .= '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h(trim((string)($r['g_des'] ?? ''))) . '</option>';
 // 1.51: les ACTIVES (en ús) d'una fitxa bloquejada, només per mirar
 $actius = []; if (!empty($F['bloc'])) foreach ($ls as $k => $r) { $u = ft_usos($F['usos'], (int)$k); if ($u) $actius[$k] = $u; }
