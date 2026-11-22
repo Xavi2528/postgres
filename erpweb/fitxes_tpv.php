@@ -16,7 +16,7 @@ $ivas = []; try { foreach (q('SELECT g_cod, tpci FROM tiva ORDER BY g_cod') as $
 // 1.49 (l'usuari): també les fitxes de General > Grups Generals de FACWIN (codi i nom; taules de l'Oficina, no de cada botiga: 'bot' => false)
 const FG = ['cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod', 'bot' => false, 'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25]]];
 const FT = [
-    'tar'   => FG + ['titol' => 'Nom Tarifa', 'taula' => 'artnomt', 'ic' => '🏷️', 'grup' => 'gen',
+    'tar'   => FG + ['titol' => 'Nom Tarifa', 'taula' => 'artnomt', 'ic' => '🏷️', 'grup' => 'gen', 'fixa' => true,   // 1.50 (l'usuari): el número d'una tarifa no es pot canviar
                      'usos' => [['clients', 'cli_tar', 'clients (tarifa)'], ['clients', 'cli_esp', 'clients (tarifa especial)'], ['artpreu', 'art_tar', 'preus d\'articles'], ['t49tar', 'g_cod', 'tarifes de botigues']]],
     'gart'  => FG + ['titol' => 'Grup Article', 'taula' => 'gart', 'ic' => '📦', 'grup' => 'gen',
                      'usos' => [['articles', 'art_gru', 'articles'], ['alblin', 'lin_gru1', 'línies d\'albarans'], ['faclin', 'lin_gru1', 'línies de factures']]],
@@ -109,6 +109,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($orig === '' || $kv !== $origV) {                                 // alta, o CANVI DE CODI: el nou no hi pot ser
                 if (q1("SELECT 1 x FROM `$tb` WHERE $wh LIMIT 1", $kv)) throw new RuntimeException(t('Ja existeix') . ': ' . $nomK($kv) . '.');
             }
+            if ($orig !== '' && $kv !== $origV && !empty($F['fixa'])) throw new RuntimeException(t('El número d\'una tarifa no es pot canviar') . ' (' . $nomK($origV) . ').');
             if ($orig !== '' && $kv !== $origV) {                                 // canvi de codi: la fila (a totes les botigues) i tot el que la feia servir
                 $setK = implode(', ', array_map(fn($c) => "`$c` = ?", $F['clau']));
                 ex("UPDATE `$tb` SET $setK WHERE $wh", array_merge($kv, $origV));
@@ -151,7 +152,8 @@ $fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar): st
         if ($ti === 's') { $o .= '<td><select name="' . $nm . '"><option value=""></option>'; foreach ($ivas as $iv => $l) $o .= '<option value="' . $iv . '"' . ((string)$val !== '' && (int)$val === $iv ? ' selected' : '') . '>' . h($l) . '</option>'; $o .= '</select></td>'; }
         elseif ($ti === 'h') $o .= '<td><input type="time" name="' . $nm . '" value="' . h($val ? substr((string)$val, 0, 5) : '') . '"></td>';
         elseif ($ti === 't') $o .= '<td><input name="' . $nm . '" value="' . h(trim((string)$val)) . '" maxlength="' . $mi . '" style="width:' . min(36, $mi + 1) . 'ch"></td>';
-        else $o .= '<td><input name="' . $nm . '" value="' . h((string)$val) . '" class="n" inputmode="numeric" style="width:' . ($mi + 1) . 'ch"' . ($nou && $c === $F['auto'] ? ' placeholder="' . h(t('auto')) . '"' : '') . '></td>';
+        else $o .= '<td><input name="' . $nm . '" value="' . h((string)$val) . '" class="n" inputmode="numeric" style="width:' . ($mi + 1) . 'ch"' . ($nou && $c === $F['auto'] ? ' placeholder="' . h(t('auto')) . '"' : '')
+                 . (!$nou && !empty($F['fixa']) && in_array($c, $F['clau'], true) ? ' readonly tabindex="-1" title="' . h(t('El número d\'una tarifa no es pot canviar')) . '"' : '') . '></td>';
     }
     return $o . '</tr>';
 };
