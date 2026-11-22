@@ -1626,8 +1626,14 @@ async function albaraClient() {
   if (!j || j.error) { await avis((j && j.error) || 'No se pudo hacer el albarán.'); return; }
   netejaTicket();
   const ref = j.serie + '-' + j.num;
+  await albaraCobra(j, ref, nom, ext);
+  // 2.88 (l'usuari): en acabar, imprimir l'albarà com un tiquet de la botiga, amb el nom del client
+  if (await siNo('ALBARÁN ' + ref + ' · ' + nom + '\n\n¿Imprimir el albarán?'))
+    window.open('albtic.php?any=' + j.any + '&k=' + encodeURIComponent(j.k) + '&caj=' + encodeURIComponent(cajero.n || '') + '&print=1', '_blank');
+}
+async function albaraCobra(j, ref, nom, ext) {
   if (await siNo('ALBARÁN ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' €\n\n¿El cliente PAGA AHORA? (queda como cobro de este albarán)')) {
-    // 2.84: com paga: EFECTIU (caixa de la botiga) o un dels moviments amb subcompta a l'Oficina (Botigues › Moviments)
+    // com paga: les mateixes formes que els tiquets (efectiu → caixa de la botiga; la resta → compte de Tipus Moviments)
     let formes = [{c: 0, d: 'EFECTIVO'}]; try { const fr = await api('albara_formes', ''); if (Array.isArray(fr) && fr.length) formes = fr; } catch (e) {}
     const forma = formes.length > 1 ? await triaForma('¿CÓMO PAGA? · albarán ' + ref, formes) : 0;
     if (forma === null) { toast('Albarán ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' € (sin cobrar: irá a su factura)', 6000); return; }
