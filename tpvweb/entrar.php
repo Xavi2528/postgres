@@ -60,47 +60,57 @@ function treb_empresa_sync(?array $emp, array $tiendas, string $codigo, string $
     } catch (Throwable $e) { error_log('tpvweb treb_empresa_sync: ' . $e->getMessage()); return null; }
 }
 // ---- ENTRADA PER PASSOS (2.63, 22/11/2026, demanat per l'usuari) a les botigues que treballen amb l'Oficina ----
-// 1) Codi de botiga. 2) Si aquest aparell ja és una caixa autoritzada → codi i contrasenya (com sempre).
-// 3) Si no → nom de l'ordinador → sol·licitud a l'Oficina (Empresa > Terminal) → espera; quan l'autoritzen → codi i contrasenya i entra.
+// 2.64 (l'usuari: «primer la botiga, després miro si el terminal està actiu»): SEMPRE es comença pel codi de botiga.
+// 1) Codi de botiga. 2) Aquest aparell és un terminal actiu d'aquesta botiga (o de totes)? → codi i contrasenya, amb la botiga fixada.
+// 3) Si no → nom del terminal → sol·licitud a l'Oficina (Empresa > Terminal) → espera; quan l'autoritzen → codi i contrasenya i entra.
 // Sense llau mestra. ?visor=1 salta els passos (pantalla per al client; la caixa igualment exigeix l'aparell autoritzat, aparell.php).
-$gate = null; $gErr = ''; $gTie = null; $gSol = null;
+// La botiga triada es guarda a la sessió d'abans d'entrar (ent_tie); en entrar la sessió es fa de nou, i la propera vegada es torna a demanar.
+$gate = null; $gErr = ''; $gTie = null; $gSol = null; $entTie = null;
 $bdG = (string)($emp['base_datos'] ?? '');
 if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) => !empty($t['en_empresa'])) && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor'
     && !isset($_POST['codigo']) && !isset($_POST['adm']) && !isset($_POST['desbloquear'])) {
     try {
         $pdG = pdo_mysql(''); $dispG = disp_token();
-        $s = $pdG->prepare("SELECT em_ter, em_tie FROM `$bdG`.terminal WHERE em_disp = ? AND em_tpv = 1 ORDER BY em_ter LIMIT 1"); $s->execute([$dispG]);
-        if (!$s->fetch()) {   // aquest aparell encara no és cap caixa autoritzada
-            $pdG->exec("CREATE TABLE IF NOT EXISTS `$bdG`.terminal_sol (id INT NOT NULL AUTO_INCREMENT, data DATETIME NULL, tipus VARCHAR(10) NULL, tienda INT NULL, ter_vol INT NULL,
-                nom VARCHAR(20) NULL, pc VARCHAR(40) NULL, tipo VARCHAR(60) NULL, ip VARCHAR(45) NULL, disp VARCHAR(32) NULL, usuari VARCHAR(40) NULL,
-                estat CHAR(1) NULL, resolt DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
-            $tiePerCodi = function (int $c) use ($tiendas) { foreach ($tiendas as $t) if ((int)$t['codigo'] === $c && !empty($t['en_empresa'])) return $t; return null; };
+        $pdG->exec("CREATE TABLE IF NOT EXISTS `$bdG`.terminal_sol (id INT NOT NULL AUTO_INCREMENT, data DATETIME NULL, tipus VARCHAR(10) NULL, tienda INT NULL, ter_vol INT NULL,
+            nom VARCHAR(20) NULL, pc VARCHAR(40) NULL, tipo VARCHAR(60) NULL, ip VARCHAR(45) NULL, disp VARCHAR(32) NULL, usuari VARCHAR(40) NULL,
+            estat CHAR(1) NULL, resolt DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+        $tiePerCodi = function (int $c) use ($tiendas) { foreach ($tiendas as $t) if ((int)$t['codigo'] === $c) return $t; return null; };
+        // l'aparell és un terminal de caixa actiu d'aquesta botiga (o de «totes les botigues»)? Botiga amb base pròpia: ho mira la caixa (aparell.php)
+        $esCaixa = function (array $t) use ($pdG, $bdG, $dispG): bool {
+            if (empty($t['en_empresa'])) return true;
+            $s = $pdG->prepare("SELECT 1 FROM `$bdG`.terminal WHERE em_disp = ? AND em_tpv = 1 AND (em_tie = ? OR em_tie = 0) LIMIT 1"); $s->execute([$dispG, (int)$t['codigo']]);
+            return (bool)$s->fetch();
+        };
+        if (isset($_GET['tornar'])) unset($_SESSION['ent_tie']);
+        if (!empty($_SESSION['ent_tie'])) foreach ($tiendas as $t) if ((int)$t['id'] === (int)$_SESSION['ent_tie'] && $esCaixa($t)) $entTie = $t;
+        if (!$entTie) {
             $gate = 'botiga';
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pas'])) {
                 csrf_check();
                 $gTie = $tiePerCodi((int)($_POST['botiga_cod'] ?? 0));
                 if (!$gTie) { $gErr = 'Esta tienda no existe (escribe el código de la tienda).'; }
+                elseif ($esCaixa($gTie)) { $_SESSION['ent_tie'] = (int)$gTie['id']; header('Location: entrar.php?e=' . rawurlencode($slug)); exit; }   // terminal actiu → codi i contrasenya
                 elseif ($_POST['pas'] === 'botiga') { $gate = 'nom'; }
                 elseif ($_POST['pas'] === 'demanar') {
                     $pc = mb_substr(trim((string)($_POST['ter_pc'] ?? '')), 0, 40);
-                    if ($pc === '') { $gate = 'nom'; $gErr = 'Escribe el nombre del ordenador.'; }
+                    if ($pc === '') { $gate = 'nom'; $gErr = 'Escribe el nombre del terminal.'; }
                     else {
                         $pdG->prepare("DELETE FROM `$bdG`.terminal_sol WHERE disp = ? AND estat = 'P' AND tipus = 'TPV'")->execute([$dispG]);
                         $pdG->prepare("INSERT INTO `$bdG`.terminal_sol (data, tipus, tienda, nom, pc, tipo, ip, disp, estat) VALUES (?, 'TPV', ?, ?, ?, ?, ?, ?, 'P')")
                             ->execute([date('Y-m-d H:i:s'), (int)$gTie['codigo'], mb_substr($pc, 0, 20), $pc, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), $dispG]);
                         central_log('aparell_demanar', 'botiga ' . (int)$gTie['codigo'] . ' · ' . $pc, (int)$emp['id']);
+                        $_SESSION['ent_tie'] = (int)$gTie['id'];   // quan l'autoritzin, aquesta pantalla passa sola a codi i contrasenya
                         header('Location: entrar.php?e=' . rawurlencode($slug)); exit;
                     }
                 }
-            } else {
+            } elseif (!isset($_GET['tornar'])) {
                 // la darrera sol·licitud de caixa d'aquest aparell: esperant, o rebutjada (avui)
                 $s = $pdG->prepare("SELECT * FROM `$bdG`.terminal_sol WHERE disp = ? AND tipus = 'TPV' ORDER BY id DESC LIMIT 1"); $s->execute([$dispG]); $gSol = $s->fetch() ?: null;
                 if ($gSol && $gSol['estat'] === 'P') { $gate = 'espera'; $gTie = $tiePerCodi((int)$gSol['tienda']); }
                 elseif ($gSol && $gSol['estat'] === 'R' && strtotime((string)$gSol['resolt']) > time() - 86400) $gErr = 'La Oficina ha rechazado la solicitud de este aparato. Habla con el encargado.';
-                if (isset($_GET['tornar'])) $gate = 'botiga';
             }
         }
-    } catch (Throwable $e) { error_log('tpvweb entrar passos: ' . $e->getMessage()); $gate = null; }   // si falla, l'entrada de sempre
+    } catch (Throwable $e) { error_log('tpvweb entrar passos: ' . $e->getMessage()); $gate = null; $entTie = null; }   // si falla, l'entrada de sempre
 }
 $okDesb = '';
 if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {     // entrada bloqueada: se quita con la llave maestra
@@ -178,6 +188,7 @@ if ($emp && count($tiendas) > 1 && nombre_base_ok((string)($emp['base_datos'] ??
     // si no, la botiga que aquest aparell va triar l'última vegada (també directa); «Canviar botiga» = ?botiga=1. Els de totes les botigues la trien sempre.
     if (!$tFixa && empty($totes) && !($adminOk && isset($_GET['botiga'])) && $tSel) foreach ($tiendas as $t) if ((int)$t['id'] === $tSel) $tFixa = $t;
 }
+if ($entTie) $tFixa = $entTie;   // 2.64: la botiga triada al primer pas (entrada per passos)
 // Dependentes de la botiga com a botons (21/11/2026, com quan es tria qui despatxa): les de la fitxa Botigues de l'Oficina (pestanya Caixer/a, t13ten)
 // que poden entrar (usuari actiu de l'empresa amb el mateix codi). «Totes»: desplegable amb les de les altres botigues. Només en aparells autoritzats.
 $deps = []; $altresDeps = [];
@@ -247,12 +258,13 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px);pad
 <?php if ($gErr) echo '<p class="aviso" role="alert">⚠️ ' . h($gErr) . '</p>'; ?>
 <?php if ($gate === 'botiga'): ?>
 <p style="margin:0 0 8px">Este aparato (<b><?= h(aparell_tipus()) ?></b>) todavía no está autorizado como caja.</p>
-<div class="lrow"><label>Código de tienda<input name="botiga_cod" inputmode="numeric" autocomplete="off" required autofocus value="<?= h((string)($_POST['botiga_cod'] ?? ($gSol['tienda'] ?? ''))) ?>"></label>
+<div class="lrow"><label>Código de tienda<input name="botiga_cod" inputmode="numeric" autocomplete="off" required autofocus value="<?= h((string)($_POST['botiga_cod'] ?? '')) ?>"></label>
 <button name="pas" value="botiga">Siguiente ›</button></div>
 <?php elseif ($gate === 'nom'): ?>
 <p style="margin:0 0 8px">Tienda <b><?= (int)$gTie['codigo'] . ' ' . h($gTie['nombre']) ?></b> · <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">cambiar</a></p>
 <input type="hidden" name="botiga_cod" value="<?= (int)$gTie['codigo'] ?>">
-<div class="lrow"><label>Nombre del ordenador <span class="mut" style="font-size:13px">(el que tiene en Windows o Android, p. ej. CAJA-FIGARO)</span><input name="ter_pc" maxlength="40" autocomplete="off" required autofocus value="<?= h((string)($_POST['ter_pc'] ?? '')) ?>"></label>
+<div class="lrow"><p style="margin:0 0 8px">Este aparato no es ningún terminal activo de esta tienda.</p>
+<label>Nombre del terminal <span class="mut" style="font-size:13px">(p. ej. CAJA 2, TABLETA MOSTRADOR)</span><input name="ter_pc" maxlength="40" autocomplete="off" required autofocus value="<?= h((string)($_POST['ter_pc'] ?? '')) ?>"></label>
 <button name="pas" value="demanar">Pedir el alta</button></div>
 <p class="mut" style="font-size:13px">La solicitud va a la Oficina (Empresa › Terminal). Cuando la autoricen, aquí se pedirá tu código y contraseña.</p>
 <?php else: // espera ?>
@@ -340,7 +352,7 @@ Cuando la autoricen en <b>Empresa › Terminal</b>, esta pantalla pedirá tu có
 })();
 </script>
 <?php endif; ?>
-<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if (!empty($tFixa) && count($tiendas) > 1): ?><a href="#" data-adm="botiga">Cambiar tienda</a> · <?php endif; ?><a href="#" data-adm="otra">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · Versión <?= h(VERSION) ?></p></form>
+<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if ($entTie): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">Cambiar tienda</a> · <?php elseif (!empty($tFixa) && count($tiendas) > 1): ?><a href="#" data-adm="botiga">Cambiar tienda</a> · <?php endif; ?><a href="#" data-adm="otra">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · Versión <?= h(VERSION) ?></p></form>
 <?php // 2.58: «Cambiar tienda» / «Otra empresa» → codi i contrasenya d'un ADMINISTRADOR (responsable de l'empresa) o la llave maestra ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card admbox" id="admBox"<?= isset($_POST['adm']) ? '' : ' hidden' ?> style="width:min(820px,96vw);border:2px solid #b3261e">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="adm" id="admT" value="<?= h((string)($_POST['adm'] ?? 'otra')) ?>">
