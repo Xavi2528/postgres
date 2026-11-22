@@ -61,7 +61,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 
 <div class="modal" id="mCaj"><div class="box"><div class="sortir" id="cajCerrar"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="cajTit">¿Quién atiende?</h2><div id="cajList"></div></div></div>
 <div class="modal" id="mPres"><div class="box"><div class="sortir"><button type="button" id="presCerrar">🚪 SORTIR</button></div><h2>Presència</h2><p>Toca tu nombre para fichar la <b>entrada</b> o la <b>salida</b>.</p><div id="presList"></div><p id="presMsg" style="font-weight:bold"></p></div></div>
-<div class="modal" id="mMov"><div class="box" style="max-width:min(860px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Moviments de caixa</h2><p>En caja: <b id="movCaja">—</b></p>
+<div class="modal" id="mMov"><div class="box" style="width:min(900px,96vw);max-width:none"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Moviments de caixa</h2><p>En caja: <b id="movCaja">—</b></p>
   <div id="movTipos"></div>
   <div id="movForm" style="display:none"><p><b id="movTipTxt"></b></p>
     <?php // 2.93 (l'usuari): cobraments → client (amb la seva fitxa d'albarans i factures pendents); pagaments → proveïdor; import amb teclat numèric ?>
@@ -71,7 +71,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       <div style="flex:1;min-width:240px"><label>Importe (€)<input id="movImp" inputmode="none" autocomplete="off" style="width:100%;font-size:30px;text-align:right"></label>
         <label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" style="width:100%;font-size:20px"></label>
         <label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label></div>
-      <div class="pin-k" id="movKeys" style="width:250px;flex:none"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k=",">,</button><button type="button" data-k="0">0</button><button type="button" data-k="bs" class="sec">⌫</button></div>
+      <div class="movnum" id="movKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k=",">,</button><button type="button" data-k="0">0</button><button type="button" data-k="bs" class="sec">⌫</button></div>
     </div>
     <p id="movErr" class="err"></p><p><button type="button" id="movOk" style="font-size:20px;padding:10px 22px">Aceptar</button> <button class="sec" type="button" id="movAtras">Atrás</button></p></div>
   <h3>Movimientos de este Z</h3><div id="movLista" style="font-size:14px"></div></div></div>
@@ -173,6 +173,10 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 .kbm .clinum{display:grid;grid-template-columns:repeat(3,76px);gap:5px;user-select:none;-webkit-user-select:none}
 .kbm .clinum button{min-height:66px;font:800 32px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:3px;cursor:pointer;padding:0}
 .kbm .clinum .okk{font-size:16px;color:#fff;background:var(--ok,#2a2)}
+/* 2.96: teclat numèric de l'import de Moviments, igual que el de la cerca de clients (blau) i al costat de les caselles */
+.movnum{display:grid;grid-template-columns:repeat(3,76px);gap:5px;flex:none;user-select:none;-webkit-user-select:none}
+.movnum button{min-height:66px;font:800 32px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:3px;cursor:pointer;padding:0}
+.movnum button.sec{font-size:26px}
 .kbm.tec .clinum{display:none}.kbm.tec .clires{max-height:24vh;min-height:60px}
 /* lupa: el teclat sencer, tot l'ample de la pantalla i tecles proporcionades */
 .kbm.tec .clibox{width:99vw;max-width:none;max-height:98vh;padding:10px}
