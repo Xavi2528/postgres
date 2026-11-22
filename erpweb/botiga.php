@@ -259,7 +259,7 @@ foreach ([['🧰', 'Utilitat 2']] as [$ic, $tx]) echo '<button type="button" cla
 <?php // 1.46 UTILITATS: les cinc fitxes generals de les botigues (com FACWIN General > Grups Generals TPV); les que encara no estan fetes, en gris ?>
 <dialog id="tu" class="botpop"><div class="bptit"><b>🛠️ <?= h(t('Utilitats')) ?> · <?= h(t('Fitxes generals de les botigues')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos">
   <div class="boticons" role="toolbar" style="margin:4px 0">
-  <?php foreach ([['🧺', 'Grup Caixa', null], ['💳', 'Tipus Moviments', 'tipmov.php'], ['📝', 'Textes', null], ['📋', 'Textes Encàrrecs', null], ['🕘', 'Torn', null]] as [$ic, $tx, $pg])
+  <?php foreach ([['🧺', 'Grup Caixa', 'fitxes_tpv.php?t=gcai'], ['💳', 'Tipus Moviments', 'tipmov.php'], ['📝', 'Textes', 'fitxes_tpv.php?t=tex'], ['📋', 'Textes Encàrrecs', 'fitxes_tpv.php?t=texn'], ['🕘', 'Torn', 'fitxes_tpv.php?t=torn']] as [$ic, $tx, $pg])
       echo $pg ? '<a class="botic" href="' . h($pg) . '" style="text-decoration:none"><span class="ic" aria-hidden="true">' . $ic . '</span>' . h(t($tx)) . '</a>'
                : '<button type="button" class="botic" disabled title="' . h(t('En preparació')) . '"><span class="ic" aria-hidden="true">' . $ic . '</span>' . h(t($tx)) . '</button>'; ?>
   </div>
