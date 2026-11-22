@@ -21,7 +21,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
 elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
-        $fec = (string)($_POST['fec'] ?? ''); control_any_doc($fec); $tip = (int)($_POST['tip'] ?? 1);
+        $fec = (string)($_POST['fec'] ?? ''); control_any_doc($fec, true); $tip = (int)($_POST['tip'] ?? 1);
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');   // d'un altre any: es pot, confirmant-ho (control_any_doc)
         $ls = []; $deb = 0.0; $hab = 0.0;
         foreach ((array)($_POST['l'] ?? []) as $l) {
@@ -82,7 +82,7 @@ finestra_cerca('Cercar apunt', 'api.php?f=apunts', 'apunts.php?n=', 'Número, su
 $fm = fn($x) => $x === null || $x === '' || (float)$x == 0 ? '' : rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.');
 ?>
 <?php if (!$nou): ?><form method="post" id="fesb" action="apunts.php?n=<?= $n ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
-<form method="post" id="fitxa" class="fitxa apunts" action="apunts.php<?= $nou ? '?nou=1' : '?n=' . $n ?>" data-num="<?= $nou ? '' : $n ?>" data-pred="<?= $pred ? 1 : 0 ?>"
+<form method="post" id="fitxa" class="fitxa apunts" data-tancats="<?= h(implode(',', anys_tancats())) ?>" action="apunts.php<?= $nou ? '?nou=1' : '?n=' . $n ?>" data-num="<?= $nou ? '' : $n ?>" data-pred="<?= $pred ? 1 : 0 ?>"
   data-msg-alta="<?= h(t("L'apunt %s no existeix. El vols donar d'alta?")) ?>" data-msg-esc="<?= h(t("És correcte? Es desarà l'apunt i es passarà al següent.")) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-esb="<?= h(t("Segur que vols esborrar l'apunt") . ' ' . $n . '?') ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">

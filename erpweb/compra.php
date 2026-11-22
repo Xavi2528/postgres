@@ -39,7 +39,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
-        $prov = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? ''); control_any_doc($fec);
+        $prov = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? ''); control_any_doc($fec, $t === 'fac');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');   // d'un altre any: es pot, confirmant-ho (control_any_doc)
         if (!q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$prov])) throw new RuntimeException('Aquest proveïdor no existeix.');
         $re = !empty($_POST['alb_re']); $dto = $N($_POST['alb_dto'] ?? 0);
@@ -108,7 +108,7 @@ finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t, $url . '&k=', 'N�
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
 ?>
 <?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="<?= h($url) ?>&amp;k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
-<form method="post" id="fitxa" class="fitxa compra albara" action="<?= h($url) ?><?= $nou ? '' : '&amp;k=' . h(rawurlencode($k)) ?>" data-t="<?= $t ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-url="<?= h($url) ?>"
+<form method="post" id="fitxa" class="fitxa compra albara"<?= $t === 'fac' ? ' data-tancats="' . h(implode(',', anys_tancats())) . '"' : '' ?> action="<?= h($url) ?><?= $nou ? '' : '&amp;k=' . h(rawurlencode($k)) ?>" data-t="<?= $t ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-url="<?= h($url) ?>"
   data-msg-alta="<?= h(t('El document %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà el document i es passarà al següent.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Segur que vols esborrar el document') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '?') ?>"
   data-msg-com-prov="<?= h(t('Primer posa el proveïdor.')) ?>" data-msg-com-cap="<?= h(t('Aquest proveïdor no té comandes pendents.')) ?>"

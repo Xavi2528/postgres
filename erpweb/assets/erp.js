@@ -31,6 +31,8 @@
       if (camp.readOnly || !/^\d{4}-/.test(camp.value)) return;
       var a = +camp.value.slice(0, 4);
       if (a === anyT || fx.querySelector('input[name="ok_any"][value="1"]')) return;
+      // factures rebudes i comptabilitat: només si l'any de la data ja està tancat
+      if (fx.hasAttribute('data-tancats') && fx.dataset.tancats.split(',').indexOf(String(a)) < 0) return;
       ev.preventDefault();
       var dt = camp.value.slice(8, 10) + '/' + camp.value.slice(5, 7) + '/' + a;
       if (!confirm('ATENCIÓ: la data ' + dt + ' és de l\'any ' + a + ', però estàs treballant a l\'exercici ' + anyT + '.\n\nÉs correcte?')) { camp.focus(); return; }

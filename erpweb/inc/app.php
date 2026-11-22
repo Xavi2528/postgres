@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.30 · 22/11/2026';
+const ERP_VERSION = '1.31 · 22/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -374,8 +374,16 @@ function anys_empresa(string $emp): array {
 /** Documents (albarans, factures, compres, apunts) amb una data d'un altre any que l'exercici de treball (22/11/2026, l'usuari):
  *  no es graven sense haver-ho confirmat dues vegades i posat la contrasenya del treballador (o la llau mestra). Ho demana erp.js
  *  (ok_any + clau_any); aquí es torna a comprovar per si el navegador no ho ha fet. */
-function control_any_doc(string $fec): void {
+/** Anys amb el tancament de l'exercici fet (apunts de tancament, tipus 11, al diari). */
+function anys_tancats(): array {
+    static $l = null; if ($l !== null) return $l;
+    try { $l = array_map('intval', array_column(q('SELECT DISTINCT `any` a FROM diario WHERE lin_tip = 11 ORDER BY 1'), 'a')); } catch (Throwable $e) { $l = []; }
+    return $l;
+}
+/** $nomesTancats: factures rebudes i comptabilitat (l'usuari, 22/11/2026): l'avís només val si l'any de la data ja està tancat. */
+function control_any_doc(string $fec, bool $nomesTancats = false): void {
     if (!preg_match('/^(\d{4})-\d{2}-\d{2}$/', $fec, $m) || (int)$m[1] === any_actual()) return;
+    if ($nomesTancats && !in_array((int)$m[1], anys_tancats(), true)) return;
     if (empty($_POST['ok_any'])) throw new RuntimeException(sprintf(t('La data és de l\'any %d i estàs treballant a l\'exercici %d: no s\'ha gravat. Torna-ho a provar i confirma-ho.'), (int)$m[1], any_actual()));
     $cl = trim((string)($_POST['clau_any'] ?? ''));
     $ok = $cl !== '' && (es_maestra($cl) || (!empty($_SESSION['treb']) && treballador_ok((string)$_SESSION['treb'], $cl)));
