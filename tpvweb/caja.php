@@ -98,6 +98,13 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <div class="climid"><div id="busRes" class="clires"></div>
     <div class="clinum" id="busNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
   <div class="tecw" style="display:none"><div data-teclado></div></div></div></div>
+<!-- BUSCAR TREBALLADOR (2.78, l'usuari: «com la lupa dels clients», en lloc de «Todas»): codi amb el teclat numèric, o 🔍 per buscar pel nom;
+     ENTER tria (o tocar-lo a la llista) i es demana la contrasenya com sempre -->
+<div class="modal kbm" id="mTre"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Buscar trabajador</h2>
+  <form class="clibus" id="treF" data-enter-envia><input id="treQ" placeholder="Código o nombre del trabajador" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="treLupa" title="Buscar por el nombre (teclado entero)">🔍</button></form>
+  <div class="climid"><div id="treRes" class="clires"></div>
+    <div class="clinum" id="treNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
+  <div id="treTec" class="tecw" style="display:none"><div data-teclado></div></div></div></div>
 <!-- Preguntes pròpies en lloc de confirm()/prompt()/alert() del navegador: a Android aquests treuen la pantalla completa i, en tornar-hi, surt el rètol del navegador -->
 <div class="modal" id="mDlg" style="z-index:9999"><div class="box"><h2 id="dlgTxt" style="white-space:pre-line;font-size:22px"></h2><input id="dlgIn" autocomplete="off" style="width:100%;font-size:26px"><p><button type="button" id="dlgOk" style="font-size:22px;padding:14px 30px">SÍ</button> <button class="sec" type="button" id="dlgNo" style="font-size:22px;padding:14px 30px">NO</button></p></div></div>
 <div class="modal" id="mNum"><div class="box"><h2 id="numTit"></h2><input id="numIn" inputmode="decimal" style="width:100%;font-size:26px"><p id="numErr" class="err"></p><p><button type="button" id="numOk">Aceptar</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
@@ -1158,19 +1165,38 @@ async function abreCajeros(obligatorio) {
   open('mCaj');
 }
 $('btnCaj').onclick = () => abreCajeros(false);
-// «Todas» (abaix a la dreta): desplegable amb les dependentes d'altres botigues; triar-ne una fa com tocar-la a la llista
+// 2.78 (l'usuari): en lloc de «Todas», la LUPA (com la de clients): codi o nom, teclat numèric, ENTER → es demana la contrasenya
 function selTotes(vistes, llista) {
-  const ja = new Set(vistes.map(c => c.c)), altres = D.cajeros.filter(c => !ja.has(c.c));
-  if (!altres.length) return '';
-  return `<div class="depsfoot" style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><select hidden style="font-size:17px;padding:6px;max-width:60%" onchange="triaTotes(this,'${llista}')"><option value="">— De otra tienda —</option>`
-    + altres.map(c => `<option value="${c.c}">${esc(c.n)}</option>`).join('')
-    + `</select><button type="button" style="font-size:17px;padding:8px 18px" onclick="const s=this.previousElementSibling;s.hidden=false;s.focus();try{s.showPicker()}catch(e){}">Todas</button></div>`;
+  return `<div class="depsfoot" style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button type="button" style="font-size:18px;padding:10px 20px" onclick="treAbre('${llista}')">🔍 Buscar trabajador</button></div>`;
 }
-function triaTotes(sel, llista) {
-  if (!sel.value) return;
-  const b = document.createElement('button'); b.type = 'button'; b.dataset.c = sel.value; b.hidden = true;
-  $(llista).appendChild(b); b.click(); b.remove();   // la llista ja sap què fer en tocar una dependenta (data-c)
+let treDesti = '';
+const TRE_AJ = '<p class="mut">Escribe el código y pulsa ENTER, o toca 🔍 para buscar por el nombre.</p>';
+function treLlista() {
+  const q = $('treQ').value.trim().toLowerCase(); if (!q) return [];
+  const nq = q.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return D.cajeros.filter(c => String(c.c) === q || String(c.c).startsWith(q) || String(c.n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(nq)).slice(0, 40);
 }
+function trePinta() {
+  const q = $('treQ').value.trim(), l = treLlista();
+  $('treRes').innerHTML = !q ? TRE_AJ : (l.map(c => `<button type="button" class="mrow" data-c="${c.c}">${c.a ? '🟢 ' : ''}${esc(c.n)} <small>(#${c.c})</small></button>`).join('') || '<p class="mut">Sin resultados</p>');
+}
+function treAbre(desti) { treDesti = desti; $('treQ').value = ''; trePinta(); open('mTre'); setTimeout(() => treModo(false), 50); }
+function treModo(tec) {
+  $('mTre').classList.toggle('tec', tec); $('treTec').style.display = tec ? '' : 'none'; $('treLupa').classList.toggle('on', tec);
+  $('treQ').placeholder = tec ? 'Nombre del trabajador' : 'Código o nombre del trabajador'; $('treQ').focus();
+}
+function treTria(c) {   // fa com tocar-la a la llista d'on venia (aquesta ja sap què fer: demanar la contrasenya, fitxar...)
+  shut('mTre');
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.c = c; b.hidden = true;
+  $(treDesti).appendChild(b); b.click(); b.remove();
+}
+function treEnter() { const q = $('treQ').value.trim(), l = treLlista(); const c = l.find(x => String(x.c) === q) || (l.length === 1 ? l[0] : null); if (c) treTria(c.c); }
+$('treQ').oninput = trePinta;
+$('treF').onsubmit = e => { e.preventDefault(); treEnter(); };
+$('treNum').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('treQ');
+  if (k === 'ok') { treEnter(); return; } i.value = k === 'bs' ? i.value.slice(0, -1) : i.value + k; trePinta(); };
+$('treRes').onclick = e => { const b = e.target.closest('[data-c]'); if (b) treTria(b.dataset.c); };
+$('treLupa').onclick = () => treModo(!$('mTre').classList.contains('tec'));
 // Presència: fichar entrada / salida (controla el horario; solo atienden las dependientas en activo)
 async function abrePres(msg) {
   const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json();

@@ -425,10 +425,19 @@ if ($tTit && ($deps || $altresDeps)) echo '<p style="margin:2px 0 6px;font-size:
 </div>
 <?php if ($grid): ?>
 <?php $totesDeps = $deps + $altresDeps; asort($totesDeps, SORT_NATURAL | SORT_FLAG_CASE); ?>
-<div class="depsfoot"><button type="button" id="btotes" class="sec">👥 Todas</button></div>
+<div class="depsfoot"><button type="button" id="btotes" class="sec">🔍 Buscar</button></div>
 </div></div>
-<div class="totespop" id="totespop" hidden><div class="tpbox"><div class="tptit"><b>Todas las dependientas de la empresa</b><button type="button" id="tptanca" class="sec">✕ Cerrar</button></div>
-  <div class="tplist"><?php foreach ($totesDeps as $c => $n) echo '<button type="button" class="dep" data-c="' . h($c) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . (isset($deps[$c]) ? '' : ' <small class="mut">otra tienda</small>') . '</button>'; ?></div></div></div>
+<?php // 2.78 (l'usuari): en lloc de «Todas», la LUPA com la de clients: codi o nom, teclat numèric (🔍 = teclat sencer per al nom), ENTER → contrasenya ?>
+<div class="totespop" id="totespop" hidden><div class="tpbox"><div class="tptit"><b>Buscar trabajador</b><button type="button" id="tptanca" class="sec">✕ Cerrar</button></div>
+  <form id="tpF" data-enter-envia style="display:flex;gap:8px;padding:10px 14px 0"><input id="tpQ" placeholder="Código o nombre del trabajador" autocomplete="off" inputmode="none" spellcheck="false" style="flex:1;font-size:24px;padding:6px 10px">
+    <button type="button" id="tpLupa" title="Buscar por el nombre (teclado entero)" style="font-size:26px;padding:2px 16px">🔍</button></form>
+  <div style="display:flex;gap:12px;padding:8px 14px;align-items:flex-start;min-height:0">
+    <div class="tplist" id="tpList" style="flex:1;max-height:46vh;overflow:auto"><?php foreach ($totesDeps as $c => $n) echo '<button type="button" class="dep" hidden data-c="' . h($c) . '" data-n="' . h(mb_strtolower($n)) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . ' <small class="mut">#' . h($c) . (isset($deps[$c]) ? '' : ' · otra tienda') . '</small></button>'; ?>
+      <p class="mut" id="tpAj">Escribe el código y pulsa ENTER, o toca 🔍 para buscar por el nombre.</p></div>
+    <div class="pin-k" id="tpNum" style="width:240px;flex:none"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs" class="sec">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
+  <div id="tpTec" style="display:none;padding:0 10px 10px"><div class="tq ent-tq" data-teclado style="width:100%"></div></div>
+</div></div>
+<script src="assets/teclado.js?v=<?= h(rawurlencode(VERSION)) ?>"></script>
 <script>
 // Tocar una dependenta (aquí o a «Todas»): el seu codi queda posat i es demana la contrasenya
 (function () {
@@ -438,7 +447,22 @@ if ($tTit && ($deps || $altresDeps)) echo '<p style="margin:2px 0 6px;font-size:
   function tria(c) { var i = document.getElementById('codigo'), p = document.querySelector('input[name=clave]'); if (!i) return; i.value = c; i.dispatchEvent(new Event('input', { bubbles: true }));
     document.querySelectorAll('.dep').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); }); if (pop) pop.hidden = true; if (p) { p.value = ''; p.focus(); } }
   document.querySelectorAll('.dep').forEach(function (b) { b.addEventListener('click', function () { tria(b.dataset.c); }); });
-  document.getElementById('btotes').addEventListener('click', function () { pop.hidden = false; });
+  // 2.78: lupa de treballadors (codi o nom; ENTER tria el del codi exacte o l'únic que surt)
+  var q = document.getElementById('tpQ'), aj = document.getElementById('tpAj');
+  var sa = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+  function filtra() { var v = sa(q.value.trim()), n = 0;
+    document.querySelectorAll('#tpList .dep').forEach(function (b) { var ok = v !== '' && (b.dataset.c === v || b.dataset.c.indexOf(v) === 0 || sa(b.dataset.n).indexOf(v) >= 0); b.hidden = !ok; if (ok) n++; });
+    aj.hidden = n > 0; aj.textContent = v === '' ? 'Escribe el código y pulsa ENTER, o toca 🔍 para buscar por el nombre.' : 'Sin resultados'; }
+  function enter() { var v = q.value.trim(), l = [].slice.call(document.querySelectorAll('#tpList .dep:not([hidden])'));
+    var b = l.filter(function (x) { return x.dataset.c === v; })[0] || (l.length === 1 ? l[0] : null); if (b) tria(b.dataset.c); }
+  function modo(tec) { document.getElementById('tpTec').style.display = tec ? '' : 'none'; document.getElementById('tpNum').style.display = tec ? 'none' : '';
+    document.getElementById('tpLupa').classList.toggle('on', tec); q.placeholder = tec ? 'Nombre del trabajador' : 'Código o nombre del trabajador'; q.focus(); }
+  q.addEventListener('input', filtra);
+  document.getElementById('tpF').addEventListener('submit', function (e) { e.preventDefault(); enter(); });
+  document.getElementById('tpNum').addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); var k = b.dataset.k;
+    if (k === 'ok') { enter(); return; } q.value = k === 'bs' ? q.value.slice(0, -1) : q.value + k; filtra(); q.focus({preventScroll: true}); });
+  document.getElementById('tpLupa').addEventListener('click', function () { modo(document.getElementById('tpTec').style.display === 'none'); });
+  document.getElementById('btotes').addEventListener('click', function () { pop.hidden = false; q.value = ''; filtra(); modo(false); });
   document.getElementById('tptanca').addEventListener('click', function () { pop.hidden = true; });
   pop.addEventListener('click', function (e) { if (e.target === pop) pop.hidden = true; });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) pop.hidden = true; });
