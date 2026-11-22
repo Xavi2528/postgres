@@ -240,7 +240,7 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($imp > $totP + 0.004) json_out(['error' => 'El importe es mayor que lo pendiente de los documentos marcados (' . number_format($totP, 2, ',', '.') . ' €).'], 400);
         $resta = $imp; foreach ($sel as $d) { if ($resta <= 0.004) break; $p = round(min($d['pen'], $resta), 2); $resta = round($resta - $p, 2); $aplic[] = [$d, $p]; $refs[] = $d['ref']; }   // els més antics primer
     }
-    if ($txt === '' && $nomcX) $txt = $refs ? 'COB. ' . implode(' ', $refs) : $nomcX;
+    if ($txt === '' && $nomcX) $txt = ($cliF ? 'COB. ' : 'PAG. ') . ($refs ? implode(' ', array_map(fn($x) => preg_replace(['/^ALB /', '/^FRA /'], ['', 'F'], $x), $refs)) . ' · ' : '') . $nomcX;   // 2.94: números i nom
     if ($txt === '' && !$encN) json_out(['error' => 'Escribe una descripción.'], 400);
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0);
     if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);

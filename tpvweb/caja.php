@@ -1326,10 +1326,11 @@ $('movCliBtn').onclick = () => {
   cliPerMov = async c => {
     const cod = c.ext ? c.ext.c : 0; if (!cod) return;
     $('movCliNom').textContent = c.n + ' (' + (esCli ? 'cliente' : 'proveedor') + ' #' + cod + ')'; $('movDocs').innerHTML = '';
-    if (!esCli) { movX.prov = cod; movX.cli = 0; movX.docs = []; $('movImp').focus(); return; }
+    movX.nom = c.n; movDesc();   // 2.94: la descripció es posa sola (COB./PAG. + nom; amb documents, els números)
+    if (!esCli) { movX.prov = cod; movX.cli = 0; movX.docs = []; movDesc(); $('movImp').focus(); return; }
     movX.cli = cod; movX.prov = 0; movX.docs = [];
     const r = await api('mov_pend', '&cli=' + cod); const ds = (r && r.docs) || [];
-    $('movDocs').innerHTML = ds.length ? '<p style="margin:6px 0 2px"><b>Pendiente de cobro</b> · marca lo que paga:</p>' + ds.map(d => `<label class="mrow" style="display:flex;gap:10px;align-items:center;font-size:17px;padding:8px;margin:3px 0"><input type="checkbox" class="movdoc" value="${esc(d.id)}" data-p="${d.pen}" style="width:26px;height:26px"> <b>${esc(d.ref)}</b> <span class="mut">${esc((d.fec || '').split('-').reverse().join('/'))}</span><span style="margin-left:auto">${es(d.pen)} €</span></label>`).join('')
+    $('movDocs').innerHTML = ds.length ? '<p style="margin:6px 0 2px"><b>Pendiente de cobro</b> · marca lo que paga:</p>' + ds.map(d => `<label class="mrow" style="display:flex;gap:10px;align-items:center;font-size:17px;padding:8px;margin:3px 0"><input type="checkbox" class="movdoc" value="${esc(d.id)}" data-p="${d.pen}" data-r="${esc(d.ref)}" style="width:26px;height:26px"> <b>${esc(d.ref)}</b> <span class="mut">${esc((d.fec || '').split('-').reverse().join('/'))}</span><span style="margin-left:auto">${es(d.pen)} €</span></label>`).join('')
       : '<p class="mut">Sin albaranes ni facturas pendientes: solo se apunta el nombre.</p>';
   };
   cliAbre(esCli ? 'Cliente (cobro)' : 'Proveedor (pago)', esCli ? 'F' : 'P');
@@ -1337,7 +1338,15 @@ $('movCliBtn').onclick = () => {
 $('movDocs').onchange = () => {   // marcar documents: l'import és el que en falta (es pot canviar: es cobren primer els més antics)
   const m = [...document.querySelectorAll('.movdoc:checked')]; movX.docs = m.map(x => x.value);
   $('movImp').value = m.length ? String(r2(m.reduce((s, x) => s + (+x.dataset.p || 0), 0))).replace('.', ',') : '';
+  movDesc();
 };
+// 2.94 (l'usuari): descripció = COB. + números dels albarans/factures marcats + nom (cobraments) · PAG. + nom (pagaments); 30 caràcters
+function movDesc() {
+  if (!movX.nom) return;
+  const refs = [...document.querySelectorAll('.movdoc:checked')].map(x => x.dataset.r.replace(/^ALB /, '').replace(/^FRA /, 'F'));   // albarà: «A-12» (sèrie-número) · factura: «F» + clau
+  const pre = movX.s === 1 ? 'PAG. ' : 'COB. ', mig = refs.length ? refs.join(' ') + ' · ' : '';
+  $('movTxt').value = (pre + mig + movX.nom).slice(0, 30);
+}
 $('movKeys').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const i = $('movImp'), k = b.dataset.k;   // teclat numèric de l'import
   if (k === 'bs') i.value = i.value.slice(0, -1); else if (k === ',') { if (!i.value.includes(',')) i.value = (i.value || '0') + ','; } else if (!/,\d\d$/.test(i.value)) i.value += k; };
 $('movAtras').onclick = () => { $('movTipos').style.display = ''; $('movForm').style.display = 'none'; };
