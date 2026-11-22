@@ -24,19 +24,7 @@ function term_validar_tpv(int $c): void {
     if ($tie === 0) { $_POST['em_tser'] = ''; $_POST['em_rcie'] = '1'; }   // un terminal de totes les botigues mai és mare: fa servir la Z de cada botiga
     if (!empty($_POST['em_tser'])) $_POST['em_rcie'] = '';   // el terminal mare sempre tanca caixa
 }
-/** Fa el terminal $c caixa de la botiga $tie (0 = totes les botigues) amb el número $tn (0 = el següent lliure). Per autoritzar aparells. */
-function term_posar_caixa(int $c, int $tie, int $tn): void {
-    if ($tie < 0 || ($tie > 0 && !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie]))) throw new RuntimeException('Caixa de botiga: tria la botiga (o «Totes les botigues»).');
-    if ($tn < 0 || $tn > 99) throw new RuntimeException('El número a la botiga ha de ser de 1 a 99.');
-    $choca = fn(int $n) => $tie === 0 ? q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tnum = ? AND em_ter <> ?', [$n, $c])
-                                      : q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ? AND em_ter <> ?', [$tie, $n, $c]);
-    if ($tn > 0 && $choca($tn)) throw new RuntimeException("El número $tn ja és d'una altra caixa" . ($tie ? " de la botiga $tie" : '') . ': tria un altre número.');
-    if ($tn === 0) { for ($n = $tie === 0 ? 90 : 1; $n <= 99; $n++) if (!$choca($n)) { $tn = $n; break; } if ($tn === 0) throw new RuntimeException('No queda cap número lliure.'); }
-    if ($tie === 0) { $cal = 1; $tser = 0; $rcie = 1; }   // totes les botigues: mai és mare, fa servir la Z de cada botiga
-    else { $m = q1('SELECT em_cal FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tser = 1 AND em_ter <> ?', [$tie, $c]);
-           if ($m) { $cal = max(1, (int)$m['em_cal']); $tser = 0; $rcie = 1; } else { $cal = 1; $tser = 1; $rcie = 0; } }   // la primera caixa de la botiga és la mare
-    ex('UPDATE terminal SET em_tpv = 1, em_tie = ?, em_tnum = ?, em_cal = ?, em_tser = ?, em_rcie = ? WHERE em_ter = ?', [$tie, $tn, $cal, $tser, $rcie, $c]);
-}
+// term_posar_caixa(): ara a inc/app.php (també la fa servir l'avís de la primera fila, avis_term.php)
 function term_un_mare(int $c): void {
     $t = q1('SELECT em_tpv, em_tie, em_tser FROM terminal WHERE em_ter = ?', [$c]); if (!$t || (int)$t['em_tpv'] !== 1) return;
     $tie = (int)$t['em_tie']; if ($tie === 0) return;   // totes les botigues: cap mare

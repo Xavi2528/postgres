@@ -272,6 +272,8 @@ return [
     'No és un format de FACWIN (.QR2).' => 'No es un formato de FACWIN (.QR2).', 'Falta pujar el format' => 'Falta subir el formato', 'Utilitats > Pujar formats d\'impressió' => 'Utilidades > Formatos de impresión',
     'Error del motor d\'impressió' => 'Error del motor de impresión', 'i' => 'y',
     'Utilitat 1' => 'Utilidad 1', 'Utilitat 2' => 'Utilidad 2', 'En preparació' => 'En preparación',
+    // Avís de la primera fila (1.37)
+    'Autoritzar l\'aparell «%s» com a %s? (%s · IP %s · %s)' => '¿Autorizar el aparato «%s» como %s? (%s · IP %s · %s)', 'Caixa de botiga' => 'Caja de tienda',
     // Treballadors › Usuaris actius (1.34)
     'Usuaris actius' => 'Usuarios activos', 'Actualitzar' => 'Actualizar', 'Actius en els darrers' => 'Activos en los últimos', 'On' => 'Dónde', 'Entrada' => 'Entrada',
     'Darrera activitat' => 'Última actividad', 'ara' => 'ahora', 'fa %d min' => 'hace %d min', 'Ara no hi ha ningú connectat.' => 'Ahora no hay nadie conectado.',

@@ -169,7 +169,10 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     // Com la barra de títol de FACWIN: només l'empresa i l'any (per sortir: Empresa > Sortir; pantalla completa: F11)
     // ptitol: el títol de la pantalla oberta, al mig de la línia de l'empresa i en verd (el posa erp.js de la pantalla; 22/11/2026)
     // Sense la X de tancar a la línia de l'empresa (22/11/2026, norma de l'usuari: ja hi ha Sortir a cada pantalla; l'Oficina es tanca amb Empresa > Sortir)
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span><span class="ptitol" id="ptitol" hidden></span></header>';
+    // Avís parpellejant a la primera fila (22/11/2026, l'usuari): aparells que esperen autorització; clic → Sí / No (avis_term.php). Només a qui pot obrir Empresa > Terminal.
+    $pend = $target && pot_entrar('terminal.php') ? terminals_pendents() : 0;
+    $avis = $target && pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span></header>';
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h(t($nom)) . '</button><div class="drop" role="menu">';
@@ -201,9 +204,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     echo '</div>';
 }
 function peu(): void {
-    // Avís: aparells que han demanat l'alta i esperen autorització (només a qui pot obrir Empresa > Terminal)
-    $pend = !in_array('terminal.php', (array)($_SESSION['nega'] ?? []), true) ? terminals_pendents() : 0;
-    if ($pend) echo '<a class="avis-term" href="terminal.php" target="pantalla">⚠ ' . h(t('Aparells esperant autorització')) . ': ' . $pend . '</a>';
+    // (l'avís d'aparells esperant autorització ara és a la primera fila, parpellejant: capcalera())
     echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span>' . (!empty($_SESSION['term']) ? '<span>' . h(t('Terminal')) . ' ' . (int)$_SESSION['term'] . '</span>' : '') . '<span>' . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>' . h(t('Base') . ' ' . (string)cfg('base')) . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
 }
 /** El marco (index.php) con la pantalla $p dentro. */
@@ -212,7 +213,31 @@ function marc(string $p): void {
     capcalera((string)strtok($p, '?'), 'pantalla', $p);
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
-    echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script></body></html>';
+    echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
+    // Avís de la primera fila: es mira cada 15 s; clic → una pregunta Sí / No per cada aparell que espera (Sí = autoritzar, No = rebutjar)
+    if (pot_entrar('terminal.php')) echo '<script>(function () {
+  var b = document.getElementById("avisTerm"), n = document.getElementById("avisTermN"), CS = ' . json_encode(csrf()) . ', ocupat = false, llista = [];
+  if (!b) return;
+  function pinta(j) { if (!j || j.error) return; llista = j.l || []; n.textContent = j.n; b.hidden = !j.n; }
+  function mira() { if (ocupat) return; fetch("avis_term.php", {credentials: "same-origin"}).then(function (r) { return r.json(); }).then(pinta).catch(function () {}); }
+  async function resol() {
+    ocupat = true;
+    try {
+      await fetch("avis_term.php", {credentials: "same-origin"}).then(function (r) { return r.json(); }).then(pinta);
+      for (var i = 0; i < llista.length; i++) {
+        var si = await window.erpPregunta(llista[i].txt);
+        var fd = new FormData(); fd.append("csrf", CS); fd.append("id", llista[i].id); fd.append("r", si ? "si" : "no");
+        var j = await fetch("avis_term.php", {method: "POST", body: fd, credentials: "same-origin"}).then(function (r) { return r.json(); });
+        if (j.error) { await window.erpPregunta(j.error, true); break; }
+      }
+    } catch (e) {}
+    ocupat = false; mira();
+    try { var f = document.getElementById("pantalla"); if (f && /terminal\.php/.test(f.contentWindow.location.pathname)) f.contentWindow.location.reload(); } catch (e) {}
+  }
+  b.addEventListener("click", resol);
+  setInterval(mira, 15000);
+})();</script>';
+    echo '</body></html>';
 }
 // ---- Mode obrador (com FACWIN quan el terminal té Botiga): sense menús, botons grans com un TPV ----
 const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; null = encara no fet; '' = forat)

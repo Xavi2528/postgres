@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.36 · 22/11/2026';
+const ERP_VERSION = '1.37 · 22/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -272,6 +272,44 @@ function terminals_pendents(): int {
         ex("UPDATE terminal_sol SET estat = 'C', resolt = NOW(), per = 'caducada' WHERE estat = 'P' AND data < DATE_SUB(NOW(), INTERVAL 7 DAY)");
         return (int)(q1("SELECT COUNT(*) n FROM terminal_sol WHERE estat = 'P'")['n'] ?? 0);
     } catch (Throwable $e) { error_log('erpweb terminals_pendents: ' . $e->getMessage()); return 0; }
+}
+/** Fa el terminal $c caixa de la botiga $tie (0 = totes les botigues) amb el número $tn (0 = el següent lliure). Per autoritzar aparells. */
+function term_posar_caixa(int $c, int $tie, int $tn): void {
+    if ($tie < 0 || ($tie > 0 && !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie]))) throw new RuntimeException('Caixa de botiga: tria la botiga (o «Totes les botigues»).');
+    if ($tn < 0 || $tn > 99) throw new RuntimeException('El número a la botiga ha de ser de 1 a 99.');
+    $choca = fn(int $n) => $tie === 0 ? q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tnum = ? AND em_ter <> ?', [$n, $c])
+                                      : q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ? AND em_ter <> ?', [$tie, $n, $c]);
+    if ($tn > 0 && $choca($tn)) throw new RuntimeException("El número $tn ja és d'una altra caixa" . ($tie ? " de la botiga $tie" : '') . ': tria un altre número.');
+    if ($tn === 0) { for ($n = $tie === 0 ? 90 : 1; $n <= 99; $n++) if (!$choca($n)) { $tn = $n; break; } if ($tn === 0) throw new RuntimeException('No queda cap número lliure.'); }
+    if ($tie === 0) { $cal = 1; $tser = 0; $rcie = 1; }   // totes les botigues: mai és mare, fa servir la Z de cada botiga
+    else { $m = q1('SELECT em_cal FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tser = 1 AND em_ter <> ?', [$tie, $c]);
+           if ($m) { $cal = max(1, (int)$m['em_cal']); $tser = 0; $rcie = 1; } else { $cal = 1; $tser = 1; $rcie = 0; } }   // la primera caixa de la botiga és la mare
+    ex('UPDATE terminal SET em_tpv = 1, em_tie = ?, em_tnum = ?, em_cal = ?, em_tser = ?, em_rcie = ? WHERE em_ter = ?', [$tie, $tn, $cal, $tser, $rcie, $c]);
+}
+/** Autoritza una sol·licitud tal com ve (22/11/2026, avís de la primera fila: «Sí»): l'aparell passa a ser un terminal (el que ja era, o un de nou)
+ *  amb l'ús que demanava: Oficina, Obrador o caixa de la seva botiga (número, calaix i mare automàtics). Torna el número de terminal. */
+function terminal_autoritzar_sol(array $s): int {
+    $tip = (string)$s['tipus']; $tie = (int)($s['tienda'] ?? 0); $per = mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40);
+    db()->beginTransaction();
+    try {
+        $ja = q1('SELECT em_ter FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [$s['disp']]);
+        if ($ja) $c = (int)$ja['em_ter'];
+        else {
+            $c = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
+            $nom = mb_substr(trim((string)($s['nom'] ?: $s['pc'])) ?: 'Terminal ' . $c, 0, 20);
+            ex('INSERT INTO terminal (em_ter, em_des, em_emp, em_any, em_pc) VALUES (?, ?, ?, ?, ?)', [$c, $nom, empresa_actual(), (string)any_actual(), $s['pc'] ?: null]);
+        }
+        if ($s['pc']) ex('UPDATE terminal SET em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?', [$s['pc'], $c]);
+        if ($tip === 'OBR') ex('UPDATE terminal SET em_obr = 1 WHERE em_ter = ?', [$c]);
+        elseif ($tip === 'TPV') { $r = q1('SELECT em_tpv, em_tie FROM terminal WHERE em_ter = ?', [$c]);
+            if (!((int)($r['em_tpv'] ?? 0) === 1 && ((int)$r['em_tie'] === $tie || (int)$r['em_tie'] === 0))) term_posar_caixa($c, $tie, 0); }
+        else ex('UPDATE terminal SET em_ofi = 1 WHERE em_ter = ?', [$c]);
+        ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$s['disp'], $c]);   // un aparell = un terminal
+        ex('UPDATE terminal SET em_disp = ?, em_tipo = ?, em_ip = ?, em_ult = ? WHERE em_ter = ?', [$s['disp'], $s['tipo'], $s['ip'], $s['data'], $c]);
+        ex("UPDATE terminal_sol SET estat = 'A', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), $per, (int)$s['id']]);
+        db()->commit();
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+    return $c;
 }
 /** Demana l'alta d'aquest aparell (una sola sol·licitud pendent per aparell). */
 function terminal_demanar(string $tipus, ?int $tienda, ?int $terVol, string $nom, string $pc, string $usuari = ''): void {
