@@ -416,8 +416,9 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
     try {
         $pd = pdo_mysql($B);
-        $alb = albt_q1($pd, 'SELECT alb_clave, alb_serie, alb_num, alb_cli FROM albcab WHERE `any` = ? AND alb_clave = ? AND alb_cli = ?', [$any, $k, $cli]);
+        $alb = albt_q1($pd, 'SELECT alb_clave, alb_serie, alb_num, alb_cli, alb_fact FROM albcab WHERE `any` = ? AND alb_clave = ? AND alb_cli = ?', [$any, $k, $cli]);
         if (!$alb) json_out(['error' => 'No se encuentra el albarán ' . $k . '.'], 400);
+        if (trim((string)$alb['alb_fact']) !== '') json_out(['error' => 'El albarán ' . $k . ' ya está facturado (factura ' . $alb['alb_fact'] . '): se cobra desde la factura en la Oficina.'], 400);   // 2.83
         $nomC = (string)(albt_q1($pd, "SELECT COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n FROM clients WHERE cli_cod = ?", [$cli])['n'] ?? '');
         $ref = 'COB. ALB ' . $alb['alb_serie'] . '-' . $alb['alb_num'];
         // 1) COBRAMENT D'ALBARÀ com FACWIN (taula albpag, UNA fila per albarà: total, cobrat, saldo acumulat del client), igual que la

@@ -27,8 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db()->beginTransaction();
             if ($acc === 'afegir') {                                          // un albarà d'un client que no té «Cobrament albarà»
                 $se = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['af_serie'] ?? 'A'))) ?: 'A'; $nu = (int)($_POST['af_num'] ?? 0);
-                $a = q1('SELECT alb_clave, alb_cli FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num = ?', [$any, $se, $nu]);
+                $a = q1('SELECT alb_clave, alb_cli, alb_fact FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num = ?', [$any, $se, $nu]);
                 if (!$a) throw new RuntimeException("No existeix l'albarà $se-$nu a l'exercici $any.");
+                if (trim((string)$a['alb_fact']) !== '') throw new RuntimeException("L'albarà $se-$nu ja està facturat (factura " . $a['alb_fact'] . '): es cobra des de la factura (Cobrament).');
                 if (q1('SELECT 1 x FROM albpag WHERE `any` = ? AND lin_clave = ?', [$any, $a['alb_clave']])) throw new RuntimeException("L'albarà $se-$nu ja és a la llista.");
                 albpag_alta($any, (string)$a['alb_clave'], true);
                 $msg = t('Albarà afegit') . ": $se-$nu";
@@ -42,7 +43,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 foreach ($sel as $s) {
                     $id = (int)explode('|', $s)[2];
-                    $v = q1('SELECT p.*, a.alb_fec FROM albpag p LEFT JOIN albcab a ON a.`any` = p.`any` AND a.alb_clave = p.lin_clave WHERE p.id = ? FOR UPDATE', [$id]); if (!$v) continue;
+                    $v = q1('SELECT p.*, a.alb_fec, a.alb_fact FROM albpag p LEFT JOIN albcab a ON a.`any` = p.`any` AND a.alb_clave = p.lin_clave WHERE p.id = ? FOR UPDATE', [$id]); if (!$v) continue;
+                    // 1.43 (l'usuari): un albarà FACTURAT queda bloquejat: ja no es cobra com a albarà sinó per la factura
+                    if (trim((string)$v['alb_fact']) !== '') throw new RuntimeException("L'albarà " . $v['lin_serie'] . '-' . $v['lin_doc'] . ' ja està facturat (factura ' . $v['alb_fact'] . '): es cobra des de la factura (Cobrament).');
                     $clis[(int)$v['lin_cli'] . '|' . (int)$v['any']] = true;
                     if ($acc === 'desfer') { ex('UPDATE albpag SET lin_can = 0, lin_can1 = 0, lin_fec = COALESCE(?, lin_fec), lin_con = NULL WHERE id = ?', [$v['alb_fec'], $id]); continue; }
                     $pen = round((float)$v['lin_tot'] - (float)$v['lin_can'], 2); if ($pen <= 0) continue;
@@ -111,11 +114,12 @@ if ($alb) {   // ALBARANS: les files d'albpag amb els mateixos noms de columna q
     $pen = 'ROUND(COALESCE(p.lin_tot, 0) - COALESCE(p.lin_can, 0), 2)';
     $wa = ['p.`any` <= ?', 'COALESCE(a.alb_fec, p.lin_fec) BETWEEN ? AND ?']; $pa = [$any, $des, $fin];
     if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $wa[] = 'p.lin_serie = ?'; $pa[] = $s; }
-    if ($prev && !$hist) $wa[] = "$pen > 0"; elseif ($hist && !$prev) $wa[] = 'COALESCE(p.lin_can, 0) > 0';
+    $noFact = "COALESCE(a.alb_fact, '') = ''";   // 1.43: els facturats ja no es cobren com a albarà (bloquejats): no surten com a pendents
+    if ($prev && !$hist) $wa[] = "$pen > 0 AND $noFact"; elseif ($hist && !$prev) $wa[] = 'COALESCE(p.lin_can, 0) > 0'; else $wa[] = "($noFact OR COALESCE(p.lin_can, 0) > 0)";
     foreach (['doc' => 'p.lin_doc', 'cod' => 'p.lin_cli'] as $k => $c) { if ((int)($g[$k . '_i'] ?? 0)) { $wa[] = "$c >= ?"; $pa[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $wa[] = "$c <= ?"; $pa[] = (int)$g[$k . '_f']; } }
     try { $rs = q("SELECT 'ALB' alb_clavef, p.`any` alb_any, p.id alb_num, CONCAT(p.lin_serie, '-', p.lin_doc) alb_clave, p.lin_clave lk, a.alb_fec alb_fecf,
             CASE WHEN COALESCE(p.lin_can, 0) > 0 THEN p.lin_fec ELSE a.alb_fec END alb_fec, p.lin_cli alb_cli, c.cli_raz raz, p.lin_tot alb_ptsf,
-            CASE WHEN $pen > 0 AND NOT (? AND NOT ?) THEN $pen ELSE p.lin_can END alb_pts, CASE WHEN $pen <= 0 THEN COALESCE(NULLIF(p.lin_con, ''), '✔') ELSE '' END alb_cta,
+            CASE WHEN $pen > 0 AND NOT (? AND NOT ?) THEN $pen ELSE p.lin_can END alb_pts, CASE WHEN COALESCE(a.alb_fact, '') <> '' THEN CONCAT('FRA. ', a.alb_fact) WHEN $pen <= 0 THEN COALESCE(NULLIF(p.lin_con, ''), '✔') ELSE '' END alb_cta,
             0 alb_rem, p.lin_con alb_ctab, NULL alb_fecn, NULL alb_est, NULL alb_hor, $pen pend
             FROM albpag p LEFT JOIN albcab a ON a.`any` = p.`any` AND a.alb_clave = p.lin_clave LEFT JOIN clients c ON c.cli_cod = p.lin_cli
             WHERE " . implode(' AND ', $wa) . ' ORDER BY COALESCE(a.alb_fec, p.lin_fec), p.lin_serie, p.lin_doc LIMIT 1500', array_merge([$hist ? 1 : 0, $prev ? 1 : 0], $pa)); }
