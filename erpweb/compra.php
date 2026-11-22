@@ -39,8 +39,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
-        $prov = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? '');
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
+        $prov = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? ''); control_any_doc($fec);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');   // d'un altre any: es pot, confirmant-ho (control_any_doc)
         if (!q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$prov])) throw new RuntimeException('Aquest proveïdor no existeix.');
         $re = !empty($_POST['alb_re']); $dto = $N($_POST['alb_dto'] ?? 0);
         $ls = []; $n = 0;

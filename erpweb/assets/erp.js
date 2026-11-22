@@ -9,6 +9,40 @@
     if (document.body.classList.contains('entrar') || document.body.classList.contains('marc')) { top.location.href = location.href; return; }
     document.body.classList.add('dins');   // navegador sense Sec-Fetch-Dest: amaga la capçalera repetida
   }
+  // ---- Document d'un altre any (22/11/2026, l'usuari): si la data no és de l'exercici de treball, dues preguntes i la contrasenya
+  //      del treballador (o la llau mestra) abans de gravar. El servidor ho torna a comprovar (control_any_doc).
+  (function () {
+    var fx = document.getElementById('fitxa'), anyT = +(document.body.dataset.any || 0);
+    if (!fx || !anyT) return;
+    var camp = fx.querySelector('input[type="date"][name="alb_fec"], input[type="date"][name="fec"]');
+    if (!camp) return;
+    var hid = function (n, v) { var i = fx.querySelector('input[type="hidden"][name="' + n + '"]'); if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = n; fx.appendChild(i); } i.value = v; };
+    function demanaClau(fet) {
+      var d = document.createElement('dialog'); d.className = 'dclau';
+      d.innerHTML = '<form method="dialog"><p><b>Contrasenya del treballador</b></p><p>Per gravar un document d\'un altre any, posa la teva contrasenya (o la llau mestra).</p>'
+        + '<input type="password" autocomplete="off" style="font-size:16px;width:100%"><p style="text-align:right;margin:10px 0 0"><button value="no">Cancel·lar</button> <button value="si">Gravar</button></p></form>';
+      document.body.appendChild(d); var inp = d.querySelector('input');
+      d.addEventListener('close', function () { var v = d.returnValue === 'si' ? inp.value : ''; d.remove(); fet(v); });
+      d.showModal(); inp.focus();
+    }
+    fx.addEventListener('submit', function (ev) {
+      var sb = ev.submitter;
+      if (sb && sb.name && !/^(desar|alta)$/.test(sb.name)) return;          // només en gravar el document
+      if (camp.readOnly || !/^\d{4}-/.test(camp.value)) return;
+      var a = +camp.value.slice(0, 4);
+      if (a === anyT || fx.querySelector('input[name="ok_any"][value="1"]')) return;
+      ev.preventDefault();
+      var dt = camp.value.slice(8, 10) + '/' + camp.value.slice(5, 7) + '/' + a;
+      if (!confirm('ATENCIÓ: la data ' + dt + ' és de l\'any ' + a + ', però estàs treballant a l\'exercici ' + anyT + '.\n\nÉs correcte?')) { camp.focus(); return; }
+      if (!confirm('Segur? El document es gravarà a l\'exercici ' + anyT + ' amb una data de l\'any ' + a + '.')) { camp.focus(); return; }
+      demanaClau(function (cl) {
+        if (!cl) { camp.focus(); return; }
+        hid('ok_any', '1'); hid('clau_any', cl);
+        if (sb) fx.requestSubmit(sb); else fx.requestSubmit();
+      });
+    });
+  })();
+
   // Títol de la pantalla al mig de la línia de l'empresa, en verd (22/11/2026); a l'inici (sense finestra), res
   if (dins) try {
     var pt = parent.document.getElementById('ptitol'), tb = document.querySelector('.finestra > .ftitol b');

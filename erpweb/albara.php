@@ -56,7 +56,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
         $pdo = db(); $pdo->beginTransaction();
-        $cli = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? '');
+        $cli = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? ''); control_any_doc($fec);
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data de l\'albarà.');
         if ((int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
         $c = q1('SELECT cli_cod, cli_for FROM clients WHERE cli_cod = ?', [$cli]); if (!$c) throw new RuntimeException('El client ' . $cli . ' no existeix.');

@@ -21,8 +21,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
 elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
-        $fec = (string)($_POST['fec'] ?? ''); $tip = (int)($_POST['tip'] ?? 1);
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
+        $fec = (string)($_POST['fec'] ?? ''); control_any_doc($fec); $tip = (int)($_POST['tip'] ?? 1);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');   // d'un altre any: es pot, confirmant-ho (control_any_doc)
         $ls = []; $deb = 0.0; $hab = 0.0;
         foreach ((array)($_POST['l'] ?? []) as $l) {
             $cta = trim((string)($l['cta'] ?? '')); $d = $NUM($l['deb'] ?? 0); $h = $NUM($l['hab'] ?? 0);
