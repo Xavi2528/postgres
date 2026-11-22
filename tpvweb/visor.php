@@ -185,7 +185,8 @@ document.addEventListener('visibilitychange', encesa); encesa();
 // pantalla completa del marc (window.top), com la caixa: el navegador exigeix un toc, el primer toc a la pantalla la posa
 document.addEventListener('pointerdown', () => {
   encesa();
-  try { const d = window.top.document; if (!d.fullscreenElement && d.documentElement.requestFullscreen) d.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {}); } catch (e) {}
+  try { const d = window.top.document, w = window.top; if (w.innerWidth >= screen.width - 2 && w.innerHeight >= screen.height - 2) return;   // 2.69: ja ocupa tota la pantalla
+        if (!d.fullscreenElement && d.documentElement.requestFullscreen) d.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {}); } catch (e) {}
 });
 </script>
 </body></html>

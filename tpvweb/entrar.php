@@ -264,7 +264,9 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 // sinó en prémer «Entrar» o «Aceptar ⏎» (el navegador exigeix un toc). El marc tpv.html la manté a la caixa.
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('form.card button:not([type=button]), [data-k="ok"]'); if (!b) return;
-  try { var t = window.top.document; if (!t.fullscreenElement && t.documentElement.requestFullscreen) t.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {}); } catch (x) {}
+  try { var t = window.top.document, w = window.top;
+    if (w.innerWidth >= screen.width - 2 && w.innerHeight >= screen.height - 2) return;   // 2.69: ja ocupa tota la pantalla (app instal·lada o mode quiosc): així no surt «Pulse Esc»
+    if (!t.fullscreenElement && t.documentElement.requestFullscreen) t.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {}); } catch (x) {}
 }, true);
 </script>
 <style>
