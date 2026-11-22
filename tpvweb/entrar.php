@@ -362,7 +362,10 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 </script>
 <?php endif; ?>
 <?php else: ?>
-<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>
+<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"<?= $entTie ? ' style="position:relative"' : '' ?>><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>
+<?php if ($entTie): // 2.74 (l'usuari): per tornar enrere si ens hem equivocat de botiga ?>
+<a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1" style="position:absolute;top:8px;right:8px;font-size:16px;font-weight:700;padding:6px 14px;border:2px solid #8a5a1f;border-radius:6px;color:#8a5a1f;background:#fff;text-decoration:none">← Atrás</a>
+<?php endif; ?>
 <?php if ($fija) echo '<p style="margin:-6px 0 6px"><b>' . h($fija['nombre']) . '</b> <span class="mut">(' . h($fija['db_nombre']) . ')</span></p>'; ?>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
@@ -426,7 +429,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p style="margin:2px 0 6px;font-size:
 })();
 </script>
 <?php endif; ?>
-<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if ($entTie): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">Cambiar tienda</a> · <?php elseif (!empty($tFixa) && count($tiendas) > 1): ?><a href="#" data-adm="botiga">Cambiar tienda</a> · <?php endif; ?><a href="#" data-adm="otra">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · Versión <?= h(VERSION) ?></p></form>
+<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if ($entTie): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">← Atrás</a> · <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">Cambiar tienda</a> ·<?php elseif (!empty($tFixa) && count($tiendas) > 1): ?><a href="#" data-adm="botiga">Cambiar tienda</a> · <?php endif; ?><a href="#" data-adm="otra">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · Versión <?= h(VERSION) ?></p></form>
 <?php // 2.58: «Cambiar tienda» / «Otra empresa» → codi i contrasenya d'un ADMINISTRADOR (responsable de l'empresa) o la llave maestra ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card admbox" id="admBox"<?= isset($_POST['adm']) ? '' : ' hidden' ?> style="width:min(820px,96vw);border:2px solid #b3261e">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="adm" id="admT" value="<?= h((string)($_POST['adm'] ?? 'otra')) ?>">
