@@ -310,7 +310,8 @@ body.login.dalt{justify-content:flex-start;padding-top:6px}
 }, 4000); })();</script><?php endif; ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="width:min(560px,96vw);position:relative"><h1 style="margin:0 0 6px;font-size:22px"><?= h($emp['nombre']) ?></h1>
 <?php if ($gate !== 'botiga'): // 2.66: icona petita «Clau» a dalt a la dreta (l'encarregat autoritza aquí mateix) ?>
-<button type="button" id="bClau" title="Autorizar aquí con la clave" style="position:absolute;top:8px;right:8px;font-size:12px;padding:3px 8px;background:#fff;color:#8a5a1f;border:1px solid #c9b48a;border-radius:6px;min-height:0">🔑 Clave</button>
+<?php // 2.75 (l'usuari): icona INVISIBLE a dalt a l'esquerra; en tocar-la amb el dit surt a dalt la casella de la clau ?>
+<button type="button" id="bClau" aria-label="Clave" style="position:absolute;top:0;left:0;width:64px;height:64px;padding:0;margin:0;opacity:0;background:transparent;border:0;min-height:0;cursor:default"></button>
 <?php endif; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
 <?php if ($gErr) echo '<p class="aviso" role="alert">⚠️ ' . h($gErr) . '</p>'; ?>
@@ -339,7 +340,7 @@ body.login.dalt{justify-content:flex-start;padding-top:6px}
 <?php else: ?><button name="pas" value="demanar">Pedir el alta</button><?php endif; ?></div>
 <p class="mut" style="font-size:13px"><?= $esp ? 'Solicitud enviada a la Oficina el ' . h(date('d/m/Y H:i', strtotime((string)$gSol['data']))) . '. Cuando la autoricen, aquí se pedirá tu código y contraseña. · <a href="entrar.php?e=' . h(rawurlencode($slug)) . '&amp;tornar=1">Volver a empezar</a>'
     : 'La solicitud va a la Oficina. Cuando la autoricen, aquí se pedirá tu código y contraseña.' ?></p>
-<div id="clauBox" hidden style="border-top:1px solid #e0d6c0;margin-top:8px;padding-top:8px"><div class="lrow"><label>Clave<input type="password" name="clau" autocomplete="off" inputmode="numeric"></label>
+<div id="clauBox" hidden style="position:absolute;top:44px;left:10px;right:10px;z-index:5;background:#fff;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2)"><div class="lrow"><label>Clave<input type="password" name="clau" autocomplete="off" inputmode="numeric"></label>
 <button name="pas" value="clau">Autorizar</button></div></div>
 <script>document.getElementById('bClau').addEventListener('click', function () { var b = document.getElementById('clauBox'); b.hidden = !b.hidden; if (!b.hidden) b.querySelector('input').focus(); });
 document.querySelector('input[name=clau]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('button[name=pas][value=clau]').click(); } });   // Enter a la clau = Autorizar
@@ -363,6 +364,21 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 <?php endif; ?>
 <?php else: ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"<?= $entTie ? ' style="position:relative"' : '' ?>><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>
+<?php // 2.75 (l'usuari): zona INVISIBLE a dalt a l'esquerra; en tocar-la surt a dalt la casella de la llave maestra (va a la Contraseña: cal el codi d'un treballador) ?>
+<button type="button" id="bMestra" aria-label="Llave maestra" style="position:absolute;top:0;left:0;width:64px;height:64px;padding:0;margin:0;opacity:0;background:transparent;border:0;min-height:0;cursor:default"></button>
+<div id="mestraBox" hidden style="margin:0 0 8px;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;background:#fff">
+ <label style="margin:0">🔑 Llave maestra<input type="text" class="pwd" id="mestraIn" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
+ <small class="mut">Escribe abajo el código de un trabajador y pulsa Entrar.</small></div>
+<script>
+(function () {
+  var b = document.getElementById('bMestra'), x = document.getElementById('mestraBox'), i = document.getElementById('mestraIn');
+  b.closest('form').style.position = 'relative';
+  b.addEventListener('click', function () { x.hidden = !x.hidden; if (!x.hidden) i.focus(); });
+  // la llave maestra es copia a la Contraseña (és el que valida el servidor)
+  function copia() { var c = document.querySelector('input[name=clave]'); if (c && !x.hidden && i.value !== '') c.value = i.value; }
+  i.addEventListener('input', copia); setInterval(copia, 250);   // també quan s'escriu amb el teclat numèric de la pantalla
+})();
+</script>
 <?php if ($entTie): // 2.74 (l'usuari): per tornar enrere si ens hem equivocat de botiga ?>
 <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1" style="position:absolute;top:8px;right:8px;font-size:16px;font-weight:700;padding:6px 14px;border:2px solid #8a5a1f;border-radius:6px;color:#8a5a1f;background:#fff;text-decoration:none">← Atrás</a>
 <?php endif; ?>
@@ -477,7 +493,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p style="margin:2px 0 6px;font-size:
 // Teclado numérico del trabajador: escribe en la última casilla tocada (código, contraseña o llave maestra).
 // Aceptar pasa a la casilla siguiente; en la última, entra.
 (function () {
-  const sel = 'input[name=codigo],input[name=clave],input[name=maestra],input[name=adm_codigo],input[name=adm_clave]';
+  const sel = '#mestraIn,input[name=codigo],input[name=clave],input[name=maestra],input[name=adm_codigo],input[name=adm_clave]';
   let campo = document.querySelector('[autofocus]') || document.querySelector(sel);
   document.addEventListener('focusin', e => { if (e.target.matches(sel)) campo = e.target; });
   document.getElementById('entPin').addEventListener('pointerdown', e => {
