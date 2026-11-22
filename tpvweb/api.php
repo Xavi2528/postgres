@@ -399,11 +399,10 @@ if ($a === 'clientes') {
 if ($a === 'albara_formes') {
     $B = base_empresa(); $l = [['c' => 0, 'd' => 'EFECTIVO']];
     if ($B !== '' && nombre_base_ok($B)) {
-        $sql = "SELECT g_cod c, g_des d FROM `$B`.t41tip WHERE tienda = ? AND COALESCE(g_cta, '') <> '' AND g_tip IN (0, 2)";
-        $rs = null;
-        try { $rs = q($sql . ' AND COALESCE(g_off, 0) = 0 ORDER BY g_cod', [(int)($_SESSION['tienda_cod'] ?? 0)]); }   // 2.85: sense els que «no surten als llocs» (Oficina > Tipus Moviments 🚫)
-        catch (Throwable $e) { try { $rs = q($sql . ' ORDER BY g_cod', [(int)($_SESSION['tienda_cod'] ?? 0)]); } catch (Throwable $e2) { error_log('tpvweb albara_formes: ' . $e2->getMessage()); } }   // encara sense g_off / g_cta
-        foreach ((array)$rs as $r) $l[] = ['c' => (int)$r['c'], 'd' => trim((string)$r['d'])];
+        // 2.86 (l'usuari: «els albarans agafen el mateix que els tiquets, però en llistat»): les formes de cobrament dels tiquets (Cobrament tiquet),
+        // en l'ordre del codi, sense CRÈDIT (1: l'albarà ja queda pendent si no paga) ni les de «tiquet a 0». Les apagades (🚫) ja no tenen Cobrament tiquet.
+        try { foreach (q('SELECT g_cod c, g_des d FROM t41tip WHERE g_cobt = 1 AND g_cod <> 1 AND COALESCE(g_val, 0) = 0 ORDER BY g_cod') as $r) $l[] = ['c' => (int)$r['c'], 'd' => trim((string)$r['d'])]; }
+        catch (Throwable $e) { error_log('tpvweb albara_formes: ' . $e->getMessage()); }
     }
     json_out($l);
 }
@@ -427,9 +426,10 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
     $forma = (int)($in['forma'] ?? 0);   // 2.84: 0 = efectiu; si no, el tipus de moviment (amb la seva subcompta de la fitxa de la botiga)
     $ctaForma = '';
     if ($forma) {
-        $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_tip IN (0, 2)', [$forma]);
+        $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_cobt = 1 AND g_cod <> 1', [$forma]);   // 2.86: les mateixes que als tiquets
+        if (!$tp) json_out(['error' => 'Forma de cobro no válida.'], 400);
         try { $ctaForma = trim((string)(q1("SELECT g_cta FROM `$B`.t41tip WHERE tienda = ? AND g_cod = ?", [$tie, $forma])['g_cta'] ?? '')); } catch (Throwable $e) { $ctaForma = ''; }
-        if (!$tp || $ctaForma === '') json_out(['error' => 'Esta forma de cobro no tiene subcuenta en la Oficina (Botigues › Moviments).'], 400);
+        if ($ctaForma === '') json_out(['error' => '«' . trim((string)$tp['g_des']) . '» no tiene cuenta contable: ponla en la Oficina (Botigues TPV › Utilitats Botigues › Tipus Moviments).'], 400);
     } else {
         $tp = q1("SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_tip = 0 AND UPPER(g_des) LIKE '%FACTUR%' ORDER BY g_sal DESC, g_cod LIMIT 1");
         if (!$tp) json_out(['error' => 'No hay ningún tipo de movimiento de ENTRADA llamado «FACTURACIÓN»: créalo en la Oficina (tipos de cobro / movimientos).'], 400);

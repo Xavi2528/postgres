@@ -1609,7 +1609,7 @@ function triaForma(tit, l) {
   return new Promise(res => {
     const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
     m.innerHTML = '<div class="box" style="max-width:520px"><h2 style="margin-top:0">' + esc(tit) + '</h2>'
-      + l.map(f => `<button type="button" class="mrow" data-f="${f.c}" style="font-size:22px;padding:16px;margin:6px 0;width:100%">${f.c ? '💳 ' : '💶 '}${esc(f.d)}</button>`).join('')
+      + '<div style="max-height:60vh;overflow:auto">' + l.map(f => `<button type="button" class="mrow" data-f="${f.c}" style="font-size:19px;padding:12px;margin:4px 0;width:100%;text-align:left">${f.c ? '💳 ' : '💶 '}${esc(f.d)}</button>`).join('') + '</div>'   // 2.86: en llistat (com els tiquets)
       + '<p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px">Cancelar</button></p></div>';
     document.body.appendChild(m);
     m.onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; m.remove(); res(b.dataset.f === 'x' ? null : +b.dataset.f); };
