@@ -121,7 +121,7 @@ echo '<button type="button" data-t="del" class="del" title="Borrar">🗑️</but
 echo '<button type="button" id="bOk"><span class="ok">✔</span>ACEPTAR</button><button type="button" id="bMov"><span>👛</span>MOVIMIENTS</button>';
 echo '<button type="button" id="bCan"><span class="ko">✖</span>CANCEL.LAR</button></div></div>';
 if (!empty($err)) echo '<p class="tz-err">' . h($err) . '</p>';
-echo '<p class="tz-z">Z ' . $z . ' · ' . h(term_txt()) . ' · Escriu la quantitat i toca la moneda o el bitllet</p></div></div>';
+echo '<p class="tz-z">Z ' . $z . ' · ' . h(term_txt()) . ' · Toca la moneda o el bitllet: cada toc és una unitat (o escriu la quantitat i toca-la)</p></div></div>';
 // Ventana roja de error de quadrament (Maxlin del tpvwin)
 echo '<div class="tz-q" id="quad"><h2>TANCAR CAIXA ERROR QUADRAMENT !!</h2><h2>VOLS REVISAR LES MONEDES ?</h2><div><button type="button" id="qOk"><span class="ok">✔</span>ACEPTAR</button><button type="button" id="qNo"><span class="ko">✖</span>CANCEL.LAR</button></div></div>';
 // INFORME MOVIMENTS
@@ -207,8 +207,10 @@ function pinta() {
 function tecla(k) { if (k === 'del') txt = ''; else if (txt.length < 5) txt = (txt === '0' ? '' : txt) + k; vis.textContent = txt; }
 document.querySelectorAll('.tz-k button').forEach(b => b.onclick = () => tecla(b.dataset.t));
 document.querySelectorAll('.mo,.bi').forEach(b => b.onclick = () => {     // la cantidad escrita va a esa moneda del panel activo
-  if (txt === '') { vis.textContent = 'Escriu primer la quantitat'; setTimeout(() => { if (txt === '') vis.textContent = ''; }, 1500); return; }
-  f.elements['d' + b.dataset.k + (act === 'can' ? 'c' : '')].value = parseInt(txt) || 0; txt = ''; vis.textContent = ''; pinta();
+  const el = f.elements['d' + b.dataset.k + (act === 'can' ? 'c' : '')];
+  // 2.90 (l'usuari): sense quantitat escrita, cada toc a la moneda o el bitllet és UNA unitat més
+  if (txt === '') { el.value = (parseInt(el.value) || 0) + 1; vis.textContent = '+1 · ' + b.textContent.replace(/\s+/g, ' ').trim(); clearTimeout(window.__t1); window.__t1 = setTimeout(() => { if (txt === '') vis.textContent = ''; }, 900); pinta(); return; }
+  el.value = parseInt(txt) || 0; txt = ''; vis.textContent = ''; pinta();
 });
 document.querySelectorAll('.tz-p').forEach(p => p.onclick = () => panel(p.dataset.g));
 let enviando = false;
