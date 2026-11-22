@@ -85,6 +85,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: terminal.php?c=' . $c . '&autoritzat=1'); exit;
         }
         $c = (int)($_POST['em_ter'] ?? 0); if ($c < 1) throw new RuntimeException('Codi no vàlid.');
+        // Llista d'aparells (22/11/2026): treure l'aparell d'un terminal des de la llista (haurà de tornar a demanar l'alta o la llau mestra)
+        if (($_POST['accio'] ?? '') === 'treure_llista') {
+            ex('UPDATE terminal SET em_disp = NULL WHERE em_ter = ?', [$c]);
+            registre('terminal_treure_aparell', 'terminal ' . $c);
+            header('Location: terminal.php?llista=1&tret=' . $c); exit;
+        }
         if (($_POST['accio'] ?? '') === 'esborrar') {
             ex('DELETE FROM terminal WHERE em_ter = ?', [$c]);
             // El terminal amb què s'ha entrat (21/11/2026: es pot esborrar): se surt de l'Oficina; per tornar-hi, llau mestra o sol·licitud
@@ -106,6 +112,8 @@ if (isset($_GET['autoritzat'])) $msg = t('Aparell autoritzat: ja pot entrar.'); 
 terminals_pendents();   // resol les que ja no cal (aparell que ja té el permís) i les caducades
 $pendents = []; try { $pendents = q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' ORDER BY s.data"); } catch (Throwable $e) {}
 if (isset($_GET['desat'])) $msg = t('Terminal desat.'); if (isset($_GET['esborrat'])) $msg = t('Terminal esborrat') . ': ' . (int)$_GET['esborrat'];
+if (isset($_GET['tret'])) $msg = t('Aparell tret del terminal') . ' ' . (int)$_GET['tret'] . '.';
+$vLlista = isset($_GET['llista']) || ($_POST['accio'] ?? '') === 'treure_llista';   // vista «Llista d'aparells»
 $llista = terminals();
 $nou = isset($_GET['nou']);
 if ($nou) $c = (int)(max(array_keys($llista) ?: [0]) + 1);
@@ -123,7 +131,8 @@ $emps = []; try { foreach (q('SELECT em_cod, MAX(em_nom) em_nom FROM empresa GRO
 $balances = [0 => 'ECO o CAMPESA Basic RK10 Prot.'];
 head('Terminal');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
+if ($vLlista) finestra('Terminal', 'eines', [['txt', 'Fitxa', 'href:terminal.php'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
+else finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], '|', ['txt', 'Llista d\'aparells', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
 ?>
 <?php if ($pendents): $totsT = terminals(); ?>
 <fieldset class="caixeta solt"><legend><b>⚠ <?= h(t('Aparells esperant autorització')) ?> (<?= count($pendents) ?>)</b></legend>
@@ -150,6 +159,42 @@ finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1
  <p class="mut"><?= h(t('Terminal nou: es dona d\'alta amb el que marquis. Terminal existent: l\'aparell passa a ser aquell terminal (l\'aparell que tenia ja no hi podrà entrar).')) ?></p>
 </fieldset>
 <?php endif; ?>
+<?php if ($vLlista):
+// ---- LLISTA D'APARELLS (22/11/2026): tots els terminals d'un cop d'ull, on pot entrar cada aparell i quan va entrar per darrer cop ----
+$diesVell = 30;   // un aparell que fa més dies que no entra surt marcat (per treure'l si ja no es fa servir)
+$fil = in_array($_GET['f'] ?? '', ['amb', 'vells', 'sense'], true) ? $_GET['f'] : 'tots';
+$tots = []; try { $tots = q('SELECT * FROM terminal ORDER BY em_ult IS NULL, em_ult DESC, em_ter'); } catch (Throwable $e) {}
+$dies = fn(array $x) => empty($x['em_ult']) ? null : (int)floor((time() - strtotime((string)$x['em_ult'])) / 86400);
+$esVell = fn(array $x) => !empty($x['em_disp']) && (($d = $dies($x)) === null || $d > $diesVell);
+$compte = ['tots' => count($tots), 'amb' => 0, 'vells' => 0, 'sense' => 0];
+foreach ($tots as $x) { if (!empty($x['em_disp'])) $compte['amb']++; else $compte['sense']++; if ($esVell($x)) $compte['vells']++; }
+$files = array_filter($tots, fn($x) => $fil === 'tots' || ($fil === 'amb' && !empty($x['em_disp'])) || ($fil === 'sense' && empty($x['em_disp'])) || ($fil === 'vells' && $esVell($x)));
+$filtres = ['tots' => 'Tots', 'amb' => 'Amb aparell', 'vells' => 'Fa més de 30 dies que no entren', 'sense' => 'Sense aparell']; ?>
+<div class="fila aparfil" style="gap:6px;margin:4px 0 8px">
+<?php foreach ($filtres as $k => $tx) echo '<a class="btn' . ($k === $fil ? '' : ' sec') . '" href="terminal.php?llista=1' . ($k === 'tots' ? '' : '&f=' . $k) . '">' . h(t($tx)) . ' (' . $compte[$k] . ')</a>'; ?>
+</div>
+<div class="rej aparells" style="max-height:none"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Pot entrar a')) ?></th><th><?= h(t('Aparell')) ?></th><th>IP</th><th><?= h(t('Darrera entrada')) ?></th><th></th></tr></thead><tbody>
+<?php foreach ($files as $x): $k = (int)$x['em_ter']; $d = $dies($x); $amb = !empty($x['em_disp']); $vell = $esVell($x);
+  $quan = empty($x['em_ult']) ? '—' : date('d/m/Y H:i', strtotime((string)$x['em_ult'])) . ' · ' . ($d === 0 ? t('avui') : ($d === 1 ? t('ahir') : sprintf(t('fa %d dies'), $d))); ?>
+ <tr class="<?= !$amb ? 'sensap' : ($vell ? 'vell' : '') ?>">
+  <td class="n"><?= $k ?></td>
+  <td><a href="terminal.php?c=<?= $k ?>"><?= h((string)$x['em_des']) ?></a><?= $k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '' ?></td>
+  <td><?= h(t($usos[$k] ?? '')) ?></td>
+  <td><?= $amb ? h(trim((string)($x['em_tipo'] ?? '') . ((string)($x['em_pc'] ?? '') !== '' ? ' · ' . $x['em_pc'] : ''))) : '<span class="mut">' . h(t('Sense aparell')) . '</span>' ?></td>
+  <td><?= h((string)($x['em_ip'] ?? '')) ?></td>
+  <td><?= h($quan) ?><?= $vell ? ' <b class="vellmsg">⚠</b>' : '' ?></td>
+  <td><?php if ($amb): ?><button type="button" class="sec treuap" data-c="<?= $k ?>" data-n="<?= h($k . ' ' . $x['em_des']) ?>"><?= h(t('Treure aparell')) ?></button><?php endif; ?></td>
+ </tr>
+<?php endforeach; if (!$files) echo '<tr><td colspan="7" class="mut">' . h(t('Cap terminal.')) . '</td></tr>'; ?>
+</tbody></table></div>
+<p class="mut"><?= h(t('⚠ = fa més de 30 dies que aquest aparell no entra. «Treure aparell»: aquell ordinador o tauleta ja no podrà entrar fins que torni a demanar l\'alta (o amb la llau mestra); el terminal i les seves dades es queden. ✔ = el terminal amb què has entrat.')) ?></p>
+<form method="post" id="ftreu"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="treure_llista"><input type="hidden" name="em_ter" id="ftreuc"></form>
+<script>
+document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('click', function () {
+  window.erpPregunta(<?= json_encode(t('Treure l\'aparell del terminal')) ?> + ' ' + b.dataset.n + '? ' + <?= json_encode(t('Aquell aparell ja no podrà entrar fins que torni a demanar l\'alta.')) ?>).then(function (si) {
+    if (si) { document.getElementById('ftreuc').value = b.dataset.c; document.getElementById('ftreu').submit(); } }); }); });
+</script>
+<?php finestra_fi(); foot(); return; endif; ?>
 <div class="subc termc">
  <div class="col">
   <div class="rej subllista"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th></tr></thead><tbody>

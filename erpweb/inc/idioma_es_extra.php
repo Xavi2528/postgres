@@ -272,6 +272,13 @@ return [
     'No és un format de FACWIN (.QR2).' => 'No es un formato de FACWIN (.QR2).', 'Falta pujar el format' => 'Falta subir el formato', 'Utilitats > Pujar formats d\'impressió' => 'Utilidades > Formatos de impresión',
     'Error del motor d\'impressió' => 'Error del motor de impresión', 'i' => 'y',
     'Utilitat 1' => 'Utilidad 1', 'Utilitat 2' => 'Utilidad 2', 'En preparació' => 'En preparación',
+    // Terminal › Llista d'aparells (1.33)
+    'Llista d\'aparells' => 'Lista de aparatos', 'Fitxa' => 'Ficha', 'Tots' => 'Todos', 'Amb aparell' => 'Con aparato', 'Sense aparell' => 'Sin aparato',
+    'Fa més de 30 dies que no entren' => 'Hace más de 30 días que no entran', 'Aparell' => 'Aparato', 'Pot entrar a' => 'Puede entrar en', 'Darrera entrada' => 'Última entrada',
+    'avui' => 'hoy', 'ahir' => 'ayer', 'fa %d dies' => 'hace %d días', 'Treure aparell' => 'Quitar aparato', 'Cap terminal.' => 'Ningún terminal.',
+    'Aparell tret del terminal' => 'Aparato quitado del terminal', 'Treure l\'aparell del terminal' => '¿Quitar el aparato del terminal',
+    'Aquell aparell ja no podrà entrar fins que torni a demanar l\'alta.' => 'Ese aparato ya no podrá entrar hasta que vuelva a pedir el alta.',
+    '⚠ = fa més de 30 dies que aquest aparell no entra. «Treure aparell»: aquell ordinador o tauleta ja no podrà entrar fins que torni a demanar l\'alta (o amb la llau mestra); el terminal i les seves dades es queden. ✔ = el terminal amb què has entrat.' => '⚠ = hace más de 30 días que este aparato no entra. «Quitar aparato»: ese ordenador o tableta ya no podrá entrar hasta que vuelva a pedir el alta (o con la llave maestra); el terminal y sus datos se quedan. ✔ = el terminal con el que has entrado.',
     'Aquest article no existeix.' => 'Este artículo no existe.', 'Aquest client no existeix.' => 'Este cliente no existe.',
     'Aquest albarà no existeix.' => 'Este albarán no existe.', 'Albarà desat.' => 'Albarán grabado.', 'Albarà desat' => 'Albarán grabado',
     'L\'albarà %s no existeix. El vols donar d\'alta?' => 'El albarán %s no existe. ¿Lo quieres dar de alta?',

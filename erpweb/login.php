@@ -38,7 +38,7 @@ $demanar = function () use ($controlAparell, $aparell, &$okDesb, $m): bool {
     $okDesb = 'Aquest ordinador encara no està autoritzat per entrar a l\'Oficina. S\'ha enviat la sol·licitud: quan l\'autoritzin (Empresa > Terminal) podràs entrar.';
     return true;
 };
-$okDesb = '';
+$okDesb = isset($_GET['autoritzat']) && $aparell ? 'Aquest ordinador ja està autoritzat. Ara entra amb el teu usuari i la teva clau.' : '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear'])) {   // entrada bloquejada: es treu amb la llave mestra (fre propi)
     csrf_check();
     if (!freno_bloqueado('mestra') && es_maestra((string)($_POST['maestra'] ?? ''))) { freno_ok('mestra'); freno_ok(); $okDesb = 'Entrada desbloquejada. Ja pots entrar.'; }
@@ -60,6 +60,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
             else { $n = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
                 ex("INSERT INTO terminal (em_ter, em_des, $us, em_pc, em_emp, em_any) VALUES (?, ?, 1, ?, ?, ?)", [$n, mb_substr($pc !== '' ? $pc : ($m === 'obrador' ? 'Obrador ' : 'Oficina ') . $n, 0, 20), $pc !== '' ? $pc : null, (string)cfg('empresa'), (string)date('Y')]); }
             terminal_apuntar($n); $aparell = terminal_aparell_oficina();
+            // 22/11/2026 (l'usuari): la llau mestra només autoritza l'aparell; per entrar cal el teu usuari i la teva clau
+            // (si encara cap treballador no pot entrar amb la seva clau, es continua entrant com abans perquè ningú no quedi fora)
+            if (!clau_general_activa()) {
+                registre('terminal_autoritzat', 'llau mestra · terminal ' . $n);
+                header('Location: login.php?autoritzat=1' . ($m !== '' ? '&m=' . $m : '')); exit;
+            }
         }
         session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr($tm ? (string)$tm['g_des'] : ($us !== '' ? $us : 'Mestra'), 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => [], 'mestra' => 1] + ($tm ? ['treb' => (int)$tm['g_cod']] : []);
