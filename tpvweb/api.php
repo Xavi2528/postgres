@@ -392,8 +392,8 @@ if ($a === 'clientes') {
  *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció (com enc_nota_tabla). */
 // ---------- 2.80: CLIENT DE FACTURACIÓ → ALBARÀ DE VENDA a l'Oficina (no compta a les vendes de la caixa) ----------
 // albara_cli: crea l'albarà amb les condicions del client (inc/albara_tpv.php). albara_cobra: si el client paga ara, MOVIMENT DE FACTURACIÓ
-// (entrada d'efectiu a la caixa, tipus de moviment «FACTURACIÓ») + ENTREGA A COMPTE del client a l'Oficina (facrec, 'ACOMPTE', a la Subcompta Caixa
-// de la botiga), que s'aplica sola quan se li fa la factura (erpweb inc/venciments.php).
+// (entrada d'efectiu a la caixa, tipus de moviment «FACTURACIÓ») + COBRAMENT D'ALBARÀ a l'Oficina (albpag, com FACWIN Vendes > Cobrament albarà;
+// surt a Llistat Cobrament). 2.81: abans era una entrega a compte (facrec); ara el cobrament va lligat a l'albarà.
 if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
     require_once __DIR__ . '/inc/albara_tpv.php';
@@ -419,14 +419,18 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         $alb = albt_q1($pd, 'SELECT alb_clave, alb_serie, alb_num, alb_cli FROM albcab WHERE `any` = ? AND alb_clave = ? AND alb_cli = ?', [$any, $k, $cli]);
         if (!$alb) json_out(['error' => 'No se encuentra el albarán ' . $k . '.'], 400);
         $nomC = (string)(albt_q1($pd, "SELECT COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n FROM clients WHERE cli_cod = ?", [$cli])['n'] ?? '');
-        $cta = trim((string)(albt_q1($pd, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [$tie])['em_cta'] ?? ''));
-        $ref = 'A/C ALB ' . $alb['alb_serie'] . '-' . $alb['alb_num'];
-        // 1) entrega a compte del client a l'Oficina (s'aplicarà a la factura)
+        $ref = 'COB. ALB ' . $alb['alb_serie'] . '-' . $alb['alb_num'];
+        // 1) 2.81 (l'usuari): COBRAMENT D'ALBARÀ com FACWIN (Vendes > Cobrament albarà, taula albpag): el cobrament queda lligat a l'albarà
+        //    i surt a Llistat Cobrament (Cobrat / Pendents) de l'Oficina. Saldo = total de l'albarà - el que se n'ha cobrat fins ara.
         $pd->beginTransaction();
-        $nAc = (int)(albt_q1($pd, "SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM facrec WHERE alb_clavef = 'ACOMPTE' AND alb_any = ? FOR UPDATE", [$any])['n'] ?? 1);
-        albt_ex($pd, "INSERT INTO facrec (alb_clavef, alb_any, alb_num, alb_clave, alb_cli, alb_fec, alb_fecf, alb_pts, alb_fact, alb_serie, alb_rem, alb_ptsf, alb_cta, alb_ctab, alb_anyt)
-            VALUES ('ACOMPTE',?,?,?,?,?,?,?,0,'',0,?,?,?,?)", [$any, $nAc, 'A/C ' . $nAc, $cli, date('Y-m-d'), date('Y-m-d'), $imp, $imp, $cta, $cta, $any]);
-        // 2) moviment de FACTURACIÓ a la caixa (entrada d'efectiu): si falla, es desfà l'entrega a compte
+        $tot = (float)(albt_q1($pd, 'SELECT alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k])['alb_pts'] ?? 0);
+        $ja = (float)(albt_q1($pd, 'SELECT COALESCE(SUM(lin_can), 0) s FROM albpag WHERE `any` = ? AND lin_clave = ? FOR UPDATE', [$any, $k])['s'] ?? 0);
+        if ($ja + $imp > $tot + 0.004) { $pd->rollBack(); json_out(['error' => 'Del albarán ' . $k . ' solo quedan ' . number_format(max(0, $tot - $ja), 2, ',', '.') . ' € por cobrar.'], 400); }
+        $nL = (int)(albt_q1($pd, 'SELECT COALESCE(MAX(lin_num), 0) + 1 n FROM albpag WHERE `any` = ? AND lin_clave = ?', [$any, $k])['n'] ?? 1);
+        albt_ex($pd, 'INSERT INTO albpag (`any`, lin_fec, lin_cli, lin_serie, lin_clave, lin_doc, lin_num, lin_con, lin_can, lin_can1, lin_tot, lin_sal, lin_rep) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL)',
+            [$any, date('Y-m-d'), $cli, (string)$alb['alb_serie'], $k, (int)$alb['alb_num'], $nL, mb_substr('BOTIGA ' . $tie . ' CAIXA ' . term_nom(), 0, 30), $imp, $imp, round($tot, 2), round($tot - $ja - $imp, 2)]);
+        $nAc = $nL;
+        // 2) moviment de FACTURACIÓ a la caixa (entrada d'efectiu): si falla, es desfà el cobrament de l'albarà
         try {
             ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, (int)$alb['alb_num'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $imp, null, mb_substr($nomC, 0, 30),
@@ -434,8 +438,8 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         } catch (Throwable $e) { $pd->rollBack(); throw $e; }
         $pd->commit();
     } catch (Throwable $e) { if (isset($pd) && $pd->inTransaction()) $pd->rollBack(); error_log('tpvweb albara_cobra: ' . $e->getMessage()); json_out(['error' => 'No se pudo cobrar: ' . err_msg($e)], 500); }
-    registre_tpv('albara_cobra', $ref . ' · A/C ' . $nAc . ' · ' . number_format($imp, 2, ',', '.'), (int)$caj['g_cod']);
-    json_out(['ok' => true, 'ac' => $nAc, 'ref' => $ref]);
+    registre_tpv('albara_cobra', $ref . ' · ' . number_format($imp, 2, ',', '.'), (int)$caj['g_cod']);
+    json_out(['ok' => true, 'ref' => $ref]);
 }
 /** 2.79: client d'una ALTRA BOTIGA o de FACTURACIÓ en un tiquet (no és al fitxer de la botiga: el tiquet porta tpv_cli buit).
  *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció. */

@@ -1615,13 +1615,13 @@ async function albaraClient() {
   if (!j || j.error) { await avis((j && j.error) || 'No se pudo hacer el albarán.'); return; }
   netejaTicket();
   const ref = j.serie + '-' + j.num;
-  if (await siNo('ALBARÁN ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' €\n\n¿El cliente PAGA AHORA? (quedará como entrega a cuenta para su factura)')) {
+  if (await siNo('ALBARÁN ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' €\n\n¿El cliente PAGA AHORA? (queda como cobro de este albarán)')) {
     const v = await demana('IMPORTE QUE PAGA (albarán ' + es(j.total) + ' €)', String(j.total).replace('.', ','), 'num', 10);
     const imp = v === null ? 0 : r2(parseFloat(String(v).replace(',', '.')) || 0);
     if (imp > 0) {
       const c = await apiPost('albara_cobra', {cajero: cajero.c, any: j.any, k: j.k, cli: ext.c, importe: imp});
-      if (!c || c.error) { await avis('El albarán ' + ref + ' está hecho, pero NO se ha cobrado: ' + ((c && c.error) || 'error') + '\nSe puede cobrar en la Oficina (entrega a cuenta).'); return; }
-      toast('Albarán ' + ref + ' · cobrado ' + es(imp) + ' € (movimiento de facturación · A/C ' + c.ac + ')', 6000);
+      if (!c || c.error) { await avis('El albarán ' + ref + ' está hecho, pero NO se ha cobrado: ' + ((c && c.error) || 'error') + '\nSe puede cobrar en la Oficina (Cobro albarán).'); return; }
+      toast('Albarán ' + ref + ' · cobrado ' + es(imp) + ' € (movimiento de facturación)', 6000);
       return;
     }
   }
