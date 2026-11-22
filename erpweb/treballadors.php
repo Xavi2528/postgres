@@ -80,7 +80,7 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : 
 finestra('Treballadors', 'clients', array_values(array_filter([
     ['pdf', 'Llistat PDF'], ['llistat', 'Llistat Treballadors'], web_real() ? null : ['obrir', 'Usuaris i claus (proves)', veu_serie() ? 'href:treb_claus.php' : null], ['nou', 'Alta Treballador', 'href:treballadors.php?nou=1'], ['esborrar', 'Esborrar'],
     ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'],
-    es_administrador() ? '|' : null, es_administrador() ? ['txt', 'Usuaris actius', 'href:actius.php'] : null,   // 22/11/2026: només l'administrador
+    es_administrador() ? '|' : null, es_administrador() ? ['txt', 'Usuaris actius', 'href:actius.php'] : null, es_administrador() ? ['txt', 'Treballadors actius', 'href:actius.php?v=treb'] : null,   // 22/11/2026: només l'administrador
     ['sortir', 'Sortir', 'href:inici.php'],
 ])), $avis);
 finestra_cerca('Cercar treballador', 'api.php?f=treballadors', 'treballadors.php?c=', 'Codi o nom...');
