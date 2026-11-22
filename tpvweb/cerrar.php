@@ -121,7 +121,7 @@ echo '<button type="button" data-t="del" class="del" title="Borrar">🗑️</but
 echo '<button type="button" id="bOk"><span class="ok">✔</span>ACEPTAR</button><button type="button" id="bMov"><span>👛</span>MOVIMIENTS</button>';
 echo '<button type="button" id="bCan"><span class="ko">✖</span>CANCEL.LAR</button></div></div>';
 if (!empty($err)) echo '<p class="tz-err">' . h($err) . '</p>';
-echo '<p class="tz-z">Z ' . $z . ' · ' . h(term_txt()) . ' · Toca la moneda o el bitllet: cada toc és una unitat (o escriu la quantitat i toca-la)</p></div></div>';
+echo '<p class="tz-z">Z ' . $z . ' · ' . h(term_txt()) . ' · Toca la moneda o el bitllet: cada toc és una unitat (o escriu la quantitat i toca-la) · Per canviar una quantitat, toca-la al quadre i escriu-la</p></div></div>';
 // Ventana roja de error de quadrament (Maxlin del tpvwin)
 echo '<div class="tz-q" id="quad"><h2>TANCAR CAIXA ERROR QUADRAMENT !!</h2><h2>VOLS REVISAR LES MONEDES ?</h2><div><button type="button" id="qOk"><span class="ok">✔</span>ACEPTAR</button><button type="button" id="qNo"><span class="ko">✖</span>CANCEL.LAR</button></div></div>';
 // INFORME MOVIMENTS
@@ -152,6 +152,7 @@ body{background:#ffffe0}main.wide{max-width:none;padding:8px}
 .tz-p td{padding:3px 2px;border-bottom:2px solid #fff;white-space:nowrap}.tz-p td:first-child{text-align:right;padding-right:12px}.tz-p td.c{text-align:left}.tz-p td.i{text-align:right}
 .tz-p tr.tot td{border:0;padding-top:12px;font-size:clamp(20px,2.4vw,30px)}.tz-p tr.tot td:first-child{text-align:left}
 .tz-p:not(.on) td{opacity:.75}
+.tz-p tr[data-n]{cursor:pointer}.tz-p tr.sel td{background:#ffe600!important;color:#000;opacity:1}   /* 2.91: la quantitat que es canvia */
 .tz-m button{cursor:pointer;font-family:Arial,sans-serif}
 .tz-mon{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #bbb;background:#f0f0f0}
 .mo{height:clamp(64px,10vh,96px);background:#f0f0f0;border:1px solid #ccc;display:grid;place-items:center;padding:0}
@@ -204,15 +205,30 @@ function pinta() {
     document.getElementById('t' + g).textContent = fmt(Math.round(t * 100) / 100);
   }
 }
-function tecla(k) { if (k === 'del') txt = ''; else if (txt.length < 5) txt = (txt === '0' ? '' : txt) + k; vis.textContent = txt; }
+// 2.91 (l'usuari): tocar una línia del quadre (una quantitat) per CANVIAR-LA abans de tancar: el teclat hi escriu directament
+let sel = null;
+function triaFila(tr) {
+  document.querySelectorAll('.tz-p tr.sel').forEach(x => x.classList.remove('sel'));
+  sel = tr; txt = ''; if (tr) { tr.classList.add('sel'); vis.textContent = 'Canviant ' + tr.cells[0].textContent + ': ' + (parseInt(f.elements[tr.dataset.n].value) || 0); } else vis.textContent = '';
+}
+function tecla(k) {
+  if (k === 'del') txt = ''; else if (txt.length < 5) txt = (txt === '0' ? '' : txt) + k;
+  if (sel) { f.elements[sel.dataset.n].value = parseInt(txt) || 0; pinta(); vis.textContent = 'Canviant ' + sel.cells[0].textContent + ': ' + (txt || '0'); return; }
+  vis.textContent = txt;
+}
 document.querySelectorAll('.tz-k button').forEach(b => b.onclick = () => tecla(b.dataset.t));
 document.querySelectorAll('.mo,.bi').forEach(b => b.onclick = () => {     // la cantidad escrita va a esa moneda del panel activo
+  if (sel) triaFila(null);   // tocar una moneda deixa de canviar la línia triada
   const el = f.elements['d' + b.dataset.k + (act === 'can' ? 'c' : '')];
   // 2.90 (l'usuari): sense quantitat escrita, cada toc a la moneda o el bitllet és UNA unitat més
   if (txt === '') { el.value = (parseInt(el.value) || 0) + 1; vis.textContent = '+1 · ' + b.textContent.replace(/\s+/g, ' ').trim(); clearTimeout(window.__t1); window.__t1 = setTimeout(() => { if (txt === '') vis.textContent = ''; }, 900); pinta(); return; }
   el.value = parseInt(txt) || 0; txt = ''; vis.textContent = ''; pinta();
 });
-document.querySelectorAll('.tz-p').forEach(p => p.onclick = () => panel(p.dataset.g));
+document.querySelectorAll('.tz-p').forEach(p => p.onclick = e => {
+  const canvi = p.dataset.g !== act; panel(p.dataset.g);
+  const tr = e.target.closest('tr[data-n]'); triaFila(tr && tr !== sel ? tr : null);   // tocar-la un altre cop (o fora de les línies) la deixa
+  if (canvi && !tr) triaFila(null);
+});
 let enviando = false;
 // Tiquets fets SENSE CONNEXIÓ en aquest aparell que encara no han arribat al servidor: no es pot tancar (la caixa no quadraria).
 // (2.45) Només es veuen els d'aquest aparell: si una altra caixa en té, els envia sola quan torna la connexió i van a la Z següent.
