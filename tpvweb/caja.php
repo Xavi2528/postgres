@@ -37,11 +37,12 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     </div>
   </section>
   <section class="R">
-    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small> <small style="color:#1d56a5;font-weight:700" title="Botiga i base de dades que fa servir aquest TPV (la Oficina només veu les botigues de la base de l'empresa)"><?php
-      // quina botiga i quina base agafa aquest TPV
-      if (es_multi()) echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($_SESSION['tienda_db'] ?? '?') . (!empty($_SESSION['en_empresa']) ? ' (empresa)' : ' (pròpia de la botiga)'));
+    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button>
+    <b class="hdrBase" title="Botiga i base de dades amb què treballa aquest TPV (per vigilar-ho)"><?php
+      // 2.71 (l'usuari): a la dreta de la primera fila, la botiga i la base de dades on treballa (la de l'empresa, si la botiga hi és; si no, la seva)
+      if (es_multi()) { $bE = !empty($_SESSION['en_empresa']) ? base_empresa() : ''; echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($bE !== '' ? $bE : ($_SESSION['tienda_db'] ?? '?')) . (cfg('real') ? '' : ' · PROVES')); }
       else echo h('base ' . (cfg('db_name') ?: cfg('db_prefix') . year()));
-    ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button></div>
+    ?></b></div>
     <div class="groups" id="groups"></div>
     <div class="grid5" id="grid"></div>
     <div class="bottom">

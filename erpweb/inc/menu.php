@@ -172,7 +172,8 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     // Avís parpellejant a la primera fila (22/11/2026, l'usuari): aparells que esperen autorització; clic → Sí / No (avis_term.php). Només a qui pot obrir Empresa > Terminal.
     $pend = $target && pot_entrar('terminal.php') ? terminals_pendents() : 0;
     $avis = $target && pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span></header>';
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
+       . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina')) . '">' . h(t('Base') . ' ' . (string)cfg('base')) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h(t($nom)) . '</button><div class="drop" role="menu">';
