@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.28 · 22/11/2026';
+const ERP_VERSION = '1.29 · 22/11/2026';
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -358,7 +358,19 @@ function terminal_per_codi(int $n): ?array { if ($n < 1) return null; try { retu
 /** El terminal amb què s'ha entrat (fitxa), o null. */
 function terminal_actual(): ?array { $n = (int)($_SESSION['term'] ?? 0); if (!$n) return null; try { return q1('SELECT * FROM terminal WHERE em_ter = ?', [$n]); } catch (Throwable $e) { return null; } }
 function empresa_actual(): string { return (string)($_SESSION['emp'] ?? cfg('empresa') ?? '1'); }
-function anys_empresa(string $emp): array { return array_map('intval', array_column(q('SELECT DISTINCT em_any FROM empresa WHERE em_cod = ? ORDER BY em_any DESC', [$emp]), 'em_any')); }
+/** Anys de l'empresa: les fitxes (taula empresa) que tenen «directori», és a dir, dades d'aquell any a la base (com FACWIN, que només
+ *  ensenya els anys amb carpeta). 22/11/2026, l'usuari: a l'Exercici només els anys amb dades; les fitxes de 2015-2021 no en tenen. */
+function anys_empresa(string $emp): array {
+    $l = array_map('intval', array_column(q('SELECT DISTINCT em_any FROM empresa WHERE em_cod = ? ORDER BY em_any DESC', [$emp]), 'em_any'));
+    static $ambDades = null;
+    if ($ambDades === null) {
+        $ambDades = [];
+        foreach (['subcta', 'diario', 'albcab', 'faccabc'] as $tb) { try { foreach (q("SELECT DISTINCT `any` a FROM `$tb`") as $r) $ambDades[(int)$r['a']] = true; } catch (Throwable $e) {} }
+    }
+    if (!$ambDades) return $l;                                        // base sense dades encara (empresa nova): totes les fitxes
+    $f = array_values(array_filter($l, fn($a) => isset($ambDades[$a])));
+    return $f ?: $l;
+}
 function any_actual(): int {
     $a = (int)($_SESSION['any'] ?? 0); if ($a) return $a;
     try { $l = anys_empresa(empresa_actual()); } catch (Throwable $e) { $l = []; }
