@@ -4,21 +4,26 @@
 //   ?t=tex   Textes            (T43TEX: pantalla, posició, codi, descripció, prov. Facwin)  → t43tex de cada botiga
 //   ?t=texn  Textes Encàrrecs  (T43TEXN: codi, nom)                → t43texn de cada botiga (botons de text dels encàrrecs a la caixa)
 //   ?t=torn  Torn              (T49TURNO: codi, nom, hora inicial, hora final) → t49turno de cada botiga + cen_t49turno (la caixa tria el torn per l'hora)
-// Com Tipus Moviments: una llista general; en desar, cada fila queda igual a TOTES les botigues. Última fila = alta (codi buit = el següent). «Treure» = esborrar.
+// Com Tipus Moviments: una llista general; en desar, cada fila queda igual a TOTES les botigues. Última fila = alta (codi buit = el següent).
+// 1.48 (l'usuari: «que es pugui modificar i, si està funcionant, no es pugui esborrar; que demani de passar-ho tot a un altre grup»):
+//   - el CODI es pot canviar: tot el que el feia servir (articles, tiquets...) passa al codi nou;
+//   - ✖ d'una fila EN ÚS no l'esborra si no es tria «Passar a» un altre: llavors primer s'hi passa tot i després s'esborra.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
 $ivas = []; try { foreach (q('SELECT g_cod, tpci FROM tiva ORDER BY g_cod') as $r) $ivas[(int)$r['g_cod']] = rtrim(rtrim(number_format((float)$r['tpci'], 2, ',', ''), '0'), ',') . ' %'; } catch (Throwable $e) {}
-// camp => [tipus, etiqueta, mida]   tipus: n (número), t (text), h (hora), s (desplegable)
+// camp => [tipus, etiqueta, mida]   tipus: n (número), t (text), h (hora), s (desplegable) · usos: [taula, columna, què és] que fan servir el codi
 const FT = [
     'gcai' => ['titol' => 'Grup Caixa', 'taula' => 't32cai', 'cen' => 'cen_t32cai', 'clau' => ['g_cod'], 'auto' => 'g_cod',
-               'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_iva' => ['s', 'I.V.A.', 0]]],
+               'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_iva' => ['s', 'I.V.A.', 0]],
+               'usos' => [['articles', 'art_tpv', 'articles de l\'Oficina'], ['t11art', 'art_cai', 'articles de les botigues'], ['t21lin', 'tpv_gcai', 'línies de tiquets']]],
     'tex'  => ['titol' => 'Textes', 'taula' => 't43tex', 'cen' => null, 'clau' => ['g_pant', 'g_pos'], 'auto' => 'g_cod',
-               'camps' => ['g_pant' => ['n', 'Pantalla', 4], 'g_pos' => ['n', 'Posició', 4], 'g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Descripció', 25], 'g_prov' => ['n', 'Prov. Facwin', 7]]],
+               'camps' => ['g_pant' => ['n', 'Pantalla', 4], 'g_pos' => ['n', 'Posició', 4], 'g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Descripció', 25], 'g_prov' => ['n', 'Prov. Facwin', 7]], 'usos' => []],
     'texn' => ['titol' => 'Textes Encàrrecs', 'taula' => 't43texn', 'cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod',
-               'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 35]]],
+               'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 35]], 'usos' => []],
     'torn' => ['titol' => 'Torn', 'taula' => 't49turno', 'cen' => 'cen_t49turno', 'clau' => ['g_cod'], 'auto' => 'g_cod',
-               'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_hori' => ['h', 'Hora Inicial', 0], 'g_horf' => ['h', 'Hora Final', 0]]],
+               'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_hori' => ['h', 'Hora Inicial', 0], 'g_horf' => ['h', 'Hora Final', 0]],
+               'usos' => [['t21cab', 'tpv_tur', 'tiquets'], ['t21lin', 'tpv_tur', 'línies de tiquets'], ['t22pcab', 'tpv_tur', 'tiquets aparcats'], ['t22plin', 'tpv_tur', 'línies aparcades']]],
 ];
 $tp = isset(FT[$_GET['t'] ?? '']) ? (string)$_GET['t'] : 'gcai'; $F = FT[$tp]; $tb = $F['taula']; $cen = $F['cen'];
 $msg = ''; $err = '';
@@ -29,18 +34,37 @@ function ft_botigues(string $tb): array {
     }
     return [];
 }
+/** On es fa servir un codi: [«12 articles de l'Oficina», ...] (les taules que no hi són, es salten). */
+function ft_usos(array $usos, int $cod): array {
+    $o = [];
+    foreach ($usos as [$tb, $col, $que]) { try { $n = (int)(q1("SELECT COUNT(*) n FROM `$tb` WHERE `$col` = ?", [$cod])['n'] ?? 0); if ($n) $o[] = $n . ' ' . t($que); } catch (Throwable $e) {} }
+    return $o;
+}
+/** Passa tot el que fa servir el codi $de al codi $a. */
+function ft_passar(array $usos, int $de, int $a): void { foreach ($usos as [$tb, $col]) { try { ex("UPDATE `$tb` SET `$col` = ? WHERE `$col` = ?", [$a, $de]); } catch (PDOException $e) { if (!in_array((int)($e->errorInfo[1] ?? 0), [1146, 1054], true)) throw $e; } } }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
         $bots = ft_botigues($tb); if (!$bots) throw new RuntimeException('No hi ha cap botiga.');
         db()->beginTransaction(); $n = 0;
+        $wh = implode(' AND ', array_map(fn($c) => "`$c` = ?", $F['clau']));
+        $nomK = fn(array $kv) => implode('/', $kv);
         foreach ((array)($_POST['m'] ?? []) as $k => $r) {
             if (!is_array($r)) continue;
             $orig = (string)($r['orig'] ?? '');                                   // clau de la fila existent («3» o «1|12»), buida = fila nova
             $origV = $orig !== '' ? array_map('intval', explode('|', $orig)) : [];
-            $wh = implode(' AND ', array_map(fn($c) => "`$c` = ?", $F['clau']));
-            if (!empty($r['x'])) {                                                // Treure
+            if (!empty($r['x'])) {                                                // ✖ Treure
                 if ($orig === '') continue;
+                if ($F['usos']) {
+                    $us = ft_usos($F['usos'], $origV[0]);
+                    if ($us) {
+                        $a = (int)($r['a'] ?? 0);
+                        if ($a <= 0) throw new RuntimeException(t($F['titol']) . ' ' . $nomK($origV) . ': ' . t('està en ús') . ' (' . implode(', ', $us) . '). ' . t('Tria a quin passar-ho tot («Passar a») o no el treguis.'));
+                        if ($a === $origV[0] || !q1("SELECT 1 x FROM `$tb` WHERE $wh LIMIT 1", [$a])) throw new RuntimeException(t('El codi on passar-ho no és vàlid') . ": $a.");
+                        ft_passar($F['usos'], $origV[0], $a);
+                        registre('fitxa_tpv_passar', "$tb {$origV[0]} → $a (" . implode(', ', $us) . ')');
+                    }
+                }
                 ex("DELETE FROM `$tb` WHERE $wh", $origV); if ($cen) ex("DELETE FROM `$cen` WHERE $wh", $origV); $n++; continue;
             }
             $v = [];
@@ -53,12 +77,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($orig === '') {                                                   // fila nova
                 if (trim((string)($v['g_des'] ?? '')) === '' && !array_filter(array_intersect_key($v, array_flip($F['clau'])))) continue;   // buida
                 if ($v[$F['auto']] === null) $v[$F['auto']] = (int)(q1("SELECT COALESCE(MAX(`{$F['auto']}`), 0) + 1 n FROM `$tb`")['n'] ?? 1);
-            } else foreach ($F['clau'] as $i => $c) $v[$c] = $origV[$i];                                // la clau d'una fila existent no canvia
+            }
             foreach ($F['clau'] as $c) if ($v[$c] === null || $v[$c] <= 0) throw new RuntimeException('Falta ' . t($F['camps'][$c][1]) . '.');
-            if (trim((string)($v['g_des'] ?? '')) === '') throw new RuntimeException('Posa el nom (' . implode('/', array_map(fn($c) => $v[$c], $F['clau'])) . ').');
+            if (trim((string)($v['g_des'] ?? '')) === '') throw new RuntimeException('Posa el nom (' . $nomK(array_map(fn($c) => $v[$c], $F['clau'])) . ').');
             if ($tp === 'tex' && ($v['g_pos'] < 1 || $v['g_pos'] > 40)) throw new RuntimeException('La posició ha de ser de 1 a 40 (botons de la pantalla).');
             $kv = array_map(fn($c) => $v[$c], $F['clau']);
-            if ($orig === '' && q1("SELECT 1 x FROM `$tb` WHERE $wh LIMIT 1", $kv)) throw new RuntimeException('Ja existeix: ' . implode('/', $kv) . '.');
+            if ($orig === '' || $kv !== $origV) {                                 // alta, o CANVI DE CODI: el nou no hi pot ser
+                if (q1("SELECT 1 x FROM `$tb` WHERE $wh LIMIT 1", $kv)) throw new RuntimeException(t('Ja existeix') . ': ' . $nomK($kv) . '.');
+            }
+            if ($orig !== '' && $kv !== $origV) {                                 // canvi de codi: la fila (a totes les botigues) i tot el que la feia servir
+                $setK = implode(', ', array_map(fn($c) => "`$c` = ?", $F['clau']));
+                ex("UPDATE `$tb` SET $setK WHERE $wh", array_merge($kv, $origV));
+                if ($cen) ex("DELETE FROM `$cen` WHERE $wh", $origV);
+                if ($F['usos']) ft_passar($F['usos'], $origV[0], $kv[0]);
+                registre('fitxa_tpv_codi', "$tb " . $nomK($origV) . ' → ' . $nomK($kv));
+            }
             $set = []; foreach ($v as $c => $x) if (!in_array($c, $F['clau'], true)) $set[] = "`$c` = ?";
             $vals = array_values(array_diff_key($v, array_flip($F['clau'])));
             ex("UPDATE `$tb` SET " . implode(', ', $set) . " WHERE $wh", array_merge($vals, $kv));                      // a totes les botigues
@@ -83,22 +116,31 @@ head($F['titol']);
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 $altres = []; foreach (FT as $k => $x) if ($k !== $tp) $altres[] = ['txt', $x['titol'], 'href:fitxes_tpv.php?t=' . $k];
 finestra($F['titol'], 'eines', array_merge([['desar', 'Desar (Ctrl+S)', 'submit:desar']], $altres, [['txt', 'Tipus Moviments', 'href:tipmov.php'], ['sortir', 'Sortir', 'href:botiga.php']]), $avis);
-$fila = function (string $k, array $r, bool $nou) use ($F, $ivas): string {
-    $o = '<tr><td>' . ($nou ? '<span class="mut">' . h(t('nou')) . '</span>' : '<input type="hidden" name="m[' . $k . '][orig]" value="' . h($k) . '"><label class="k" title="' . h(t('Treure')) . '"><input type="checkbox" name="m[' . $k . '][x]" value="1"> ✖</label>') . '</td>';
+$opPassar = ''; foreach ($ls as $k => $r) if (count($F['clau']) === 1) $opPassar .= '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h(trim((string)($r['g_des'] ?? ''))) . '</option>';
+$fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar): string {
+    $o = '<tr><td style="white-space:nowrap">' . ($nou ? '<span class="mut">' . h(t('nou')) . '</span>'
+        : '<input type="hidden" name="m[' . $k . '][orig]" value="' . h($k) . '"><label class="k" title="' . h(t('Treure')) . '"><input type="checkbox" class="ftx" name="m[' . $k . '][x]" value="1"> ✖</label>'
+          . ($F['usos'] ? ' <select name="m[' . $k . '][a]" class="ftpas" hidden title="' . h(t('Si està en ús, tot el que el fa servir passa a aquest')) . '"><option value="">' . h(t('Passar a...')) . '</option>' . $opPassar . '</select>' : '')) . '</td>';
     foreach ($F['camps'] as $c => [$ti, $et, $mi]) {
-        $val = $r[$c] ?? ''; $nm = 'm[' . $k . '][' . $c . ']'; $ro = !$nou && in_array($c, $F['clau'], true);
+        $val = $r[$c] ?? ''; $nm = 'm[' . $k . '][' . $c . ']';
         if ($ti === 's') { $o .= '<td><select name="' . $nm . '"><option value=""></option>'; foreach ($ivas as $iv => $l) $o .= '<option value="' . $iv . '"' . ((string)$val !== '' && (int)$val === $iv ? ' selected' : '') . '>' . h($l) . '</option>'; $o .= '</select></td>'; }
         elseif ($ti === 'h') $o .= '<td><input type="time" name="' . $nm . '" value="' . h($val ? substr((string)$val, 0, 5) : '') . '"></td>';
         elseif ($ti === 't') $o .= '<td><input name="' . $nm . '" value="' . h(trim((string)$val)) . '" maxlength="' . $mi . '" style="width:' . min(36, $mi + 1) . 'ch"></td>';
-        else $o .= '<td><input name="' . $nm . '" value="' . h((string)$val) . '" class="n" inputmode="numeric" style="width:' . ($mi + 1) . 'ch"' . ($ro ? ' readonly tabindex="-1"' : '') . ($nou && $c === $F['auto'] ? ' placeholder="' . h(t('auto')) . '"' : '') . '></td>';
+        else $o .= '<td><input name="' . $nm . '" value="' . h((string)$val) . '" class="n" inputmode="numeric" style="width:' . ($mi + 1) . 'ch"' . ($nou && $c === $F['auto'] ? ' placeholder="' . h(t('auto')) . '"' : '') . '></td>';
     }
     return $o . '</tr>';
 };
 ?>
 <form method="post" id="fitxa" class="fitxa"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<p class="mut" style="margin:0 0 8px;max-width:90ch"><?= h(t('Comuns a totes les botigues: en desar, cada fila queda igual a totes. La darrera fila és per donar-ne d\'alta una de nova; ✖ = treure-la.')) ?></p>
+<p class="mut" style="margin:0 0 8px;max-width:95ch"><?= h(t('Comuns a totes les botigues: en desar, cada fila queda igual a totes. El codi es pot canviar (el que el feia servir passa al nou). La darrera fila és per donar-ne d\'alta una de nova; ✖ = treure-la (si està en ús, tria a quin passar-ho tot).')) ?></p>
 <div class="rej" style="max-height:none"><table><thead><tr><th></th><?php foreach ($F['camps'] as $c => [$ti, $et, $mi]) echo '<th>' . h(t($et)) . '</th>'; ?></tr></thead><tbody>
-<?php foreach ($ls as $k => $r) echo $fila($k, $r, false); echo $fila('nou', [], true); ?>
+<?php foreach ($ls as $k => $r) echo $fila((string)$k, $r, false); echo $fila('nou', [], true); ?>
 </tbody></table></div>
 </form>
+<script>
+// ✖ marcat: surt «Passar a...» (per si està en ús); el seu propi codi no s'hi pot triar
+document.querySelectorAll('.ftx').forEach(function (x) { x.addEventListener('change', function () {
+  var s = x.closest('td').querySelector('.ftpas'); if (!s) return; s.hidden = !x.checked;
+  var me = x.closest('tr').querySelector('input[type=hidden]').value; s.querySelectorAll('option').forEach(function (o) { o.hidden = o.value === me; }); }); });
+</script>
 <?php finestra_fi(); foot();
