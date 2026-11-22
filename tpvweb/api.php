@@ -176,10 +176,35 @@ if ($a === 'movs') {
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0);
     $r = resumen_z($z); $caja = round((float)($zr['tic_zant'] ?? 0) + $r['efe'] + $r['ent'] - $r['sal'], 2);
     json_out([
-        'tipos' => q('SELECT g_cod c, g_des d, g_tip t FROM t41tip WHERE g_sal = 1 AND g_tip IN (0,1,2) ORDER BY g_cod'),   // como el tpvwin: todos los que salen en el botón (2 = neutro, no mueve efectivo)
+        'tipos' => q('SELECT g_cod c, g_des d, g_tip t, COALESCE(g_cli, 0) cli FROM t41tip WHERE g_sal = 1 AND g_tip IN (0,1,2) ORDER BY g_cod'),   // como el tpvwin: todos los que salen en el botón (2 = neutro, no mueve efectivo) · cli (2.93): «Demana client» → entrada: client, sortida: proveïdor
         'movs'  => q('SELECT g_hor h, g_des d, g_nom n, g_imp i, g_tip t, g_nomj j FROM t42mov WHERE g_numz = ? AND g_tip IN (0,1,2) AND g_cod IN (SELECT g_cod FROM t41tip WHERE g_sal = 1) ORDER BY g_hor DESC LIMIT 40', [$z]),
         'caja'  => $caja, 'z' => $z,
     ]);
+}
+// ---------- 2.93 (l'usuari): MOVIMENTS amb CLIENT (cobraments) o PROVEÏDOR (pagaments) ----------
+// Els tipus amb «Demana client» (Tipus Moviments): ENTRADA → client de facturació, amb la seva fitxa d'albarans (no facturats) i factures
+// (venciments) pendents: es marquen i es cobren com el cobrament d'albarans (albpag / venciment liquidat a la Subcompta Caixa de la botiga).
+// Sense documents pendents, o SORTIDA → proveïdor: només el nom al moviment.
+/** Documents pendents de cobrar d'un client: albarans no facturats (amb el que ja se n'ha cobrat) i venciments de factures pendents. */
+function mov_pendents(PDO $pd, int $cli): array {
+    $o = []; $any = (int)date('Y');
+    $st = $pd->prepare("SELECT a.`any`, a.alb_clave, a.alb_serie, a.alb_num, a.alb_fec, a.alb_pts, COALESCE((SELECT SUM(p.lin_can) FROM albpag p WHERE p.`any` = a.`any` AND p.lin_clave = a.alb_clave), 0) cob
+                        FROM albcab a WHERE a.alb_cli = ? AND a.`any` >= ? AND COALESCE(a.alb_fact, '') = '' AND a.alb_pts > 0 ORDER BY a.alb_fec, a.alb_num");
+    $st->execute([$cli, $any - 1]);
+    foreach ($st->fetchAll() as $r) { $pen = round((float)$r['alb_pts'] - (float)$r['cob'], 2); if ($pen > 0.004)
+        $o[] = ['id' => 'A|' . (int)$r['any'] . '|' . $r['alb_clave'], 'tip' => 'A', 'ref' => 'ALB ' . $r['alb_serie'] . '-' . $r['alb_num'], 'fec' => (string)$r['alb_fec'], 'pen' => $pen]; }
+    try {
+        $st = $pd->prepare("SELECT alb_clavef, alb_any, alb_num, alb_clave, alb_fec, alb_pts FROM facrec WHERE alb_cli = ? AND alb_clavef <> 'ACOMPTE' AND COALESCE(alb_cta, '') = '' AND COALESCE(alb_rem, 0) = 0 AND alb_pts > 0 ORDER BY alb_fec, alb_any, alb_num");
+        $st->execute([$cli]);
+        foreach ($st->fetchAll() as $r) $o[] = ['id' => 'F|' . $r['alb_clavef'] . '|' . (int)$r['alb_any'] . '|' . (int)$r['alb_num'], 'tip' => 'F', 'ref' => 'FRA ' . trim((string)$r['alb_clave']), 'fec' => (string)$r['alb_fec'], 'pen' => round((float)$r['alb_pts'], 2)];
+    } catch (Throwable $e) { error_log('tpvweb mov_pendents facrec: ' . $e->getMessage()); }
+    usort($o, fn($x, $y) => strcmp($x['fec'], $y['fec']));
+    return $o;
+}
+if ($a === 'mov_pend') {
+    $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['docs' => []]);
+    try { json_out(['docs' => mov_pendents(pdo_mysql($B), (int)($_GET['cli'] ?? 0))]); }
+    catch (Throwable $e) { error_log('tpvweb mov_pend: ' . $e->getMessage()); json_out(['docs' => []]); }
 }
 if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -193,6 +218,29 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $txt = trim((string)($in['texto'] ?? ''));
     $encN = (int)($in['enc'] ?? 0);                     // DEVOLUCIÓ DE DINERS A COMPTE: sortida amb el nº d'encàrrec
     if ($encN && (int)$tp['g_tip'] !== 1) json_out(['error' => "El nº d'encàrrec només va amb un moviment de SORTIDA (tornar diners a compte)."], 400);
+    // 2.93: client (cobrament, amb els seus documents) o proveïdor (pagament)
+    $cliF = (int)($in['cli'] ?? 0); $prov = (int)($in['prov'] ?? 0); $docsSel = array_values(array_filter((array)($in['docs'] ?? []), 'is_string'));
+    $nomcX = null; $pdB = null; $aplic = []; $refs = [];
+    if ($cliF || $prov) {
+        $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina.'], 400);
+        try {
+            $pdB = pdo_mysql($B);
+            $st = $cliF ? $pdB->prepare("SELECT COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n FROM clients WHERE cli_cod = ?")
+                        : $pdB->prepare("SELECT COALESCE(NULLIF(TRIM(g_des), ''), g_nom) n FROM proveed WHERE g_cod = ?");
+            $st->execute([$cliF ?: $prov]); $nomcX = trim((string)($st->fetch()['n'] ?? ''));
+        } catch (Throwable $e) { error_log('tpvweb mover client: ' . $e->getMessage()); $nomcX = ''; }
+        if ($nomcX === '') json_out(['error' => $cliF ? 'Cliente no encontrado.' : 'Proveedor no encontrado.'], 400);
+        $nomcX = mb_substr($nomcX, 0, 30);
+    }
+    if ($docsSel) {
+        if (!$cliF || (int)$tp['g_tip'] !== 0) json_out(['error' => 'Los albaranes y facturas solo se cobran con un movimiento de ENTRADA y un cliente.'], 400);
+        $pend = mov_pendents($pdB, $cliF); $sel = array_values(array_filter($pend, fn($d) => in_array($d['id'], $docsSel, true)));
+        if (!$sel) json_out(['error' => 'Los documentos marcados ya no están pendientes.'], 400);
+        $totP = round(array_sum(array_column($sel, 'pen')), 2);
+        if ($imp > $totP + 0.004) json_out(['error' => 'El importe es mayor que lo pendiente de los documentos marcados (' . number_format($totP, 2, ',', '.') . ' €).'], 400);
+        $resta = $imp; foreach ($sel as $d) { if ($resta <= 0.004) break; $p = round(min($d['pen'], $resta), 2); $resta = round($resta - $p, 2); $aplic[] = [$d, $p]; $refs[] = $d['ref']; }   // els més antics primer
+    }
+    if ($txt === '' && $nomcX) $txt = $refs ? 'COB. ' . implode(' ', $refs) : $nomcX;
     if ($txt === '' && !$encN) json_out(['error' => 'Escribe una descripción.'], 400);
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0);
     if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
@@ -213,11 +261,42 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $docM = $encN; $anyM = 'D'; $cliM = (int)$en['tpv_cli']; $nomcM = mb_substr((string)$en['tpv_nomc'], 0, 30);
             $txt = 'DEV. ENC. ' . $encN . ' ' . ($txt !== '' ? $txt : (string)$en['tpv_nomc']);
         }
+        if ($nomcX) $nomcM = $nomcX;                                  // 2.93: el client o el proveïdor, al moviment
+        if ($aplic) {                                                 // 2.93: cobrament dels documents marcats (a l'Oficina)
+            require_once __DIR__ . '/inc/albara_tpv.php';
+            $cta = trim((string)(albt_q1($pdB, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [(int)($_SESSION['tienda_cod'] ?? 0)])['em_cta'] ?? ''));
+            $avui = date('Y-m-d'); $pdB->beginTransaction();
+            foreach ($aplic as [$d, $p]) {
+                $pp = explode('|', $d['id']);
+                if ($d['tip'] === 'A') {                              // albarà: Cobrament albarà (albpag, una fila per albarà)
+                    [, $anyA, $kA] = $pp; $anyA = (int)$anyA;
+                    $ab = albt_q1($pdB, 'SELECT alb_serie, alb_num, alb_cli, alb_fec, alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$anyA, $kA]);
+                    $fi = albt_q1($pdB, 'SELECT id, lin_can FROM albpag WHERE `any` = ? AND lin_clave = ? ORDER BY id LIMIT 1 FOR UPDATE', [$anyA, $kA]);
+                    if ($fi) { $nou = round((float)$fi['lin_can'] + $p, 2); albt_ex($pdB, 'UPDATE albpag SET lin_can = ?, lin_can1 = ?, lin_tot = ?, lin_fec = ?, lin_con = ? WHERE id = ?', [$nou, $nou, round((float)$ab['alb_pts'], 2), $avui, $cta ?: null, (int)$fi['id']]); }
+                    else albt_ex($pdB, 'INSERT INTO albpag (`any`, lin_fec, lin_cli, lin_serie, lin_clave, lin_doc, lin_num, lin_con, lin_can, lin_can1, lin_tot, lin_sal, lin_rep) VALUES (?,?,?,?,?,?,1,?,?,?,?,0,NULL)',
+                        [$anyA, $avui, $cliF, (string)$ab['alb_serie'], $kA, (int)$ab['alb_num'], $cta ?: null, $p, $p, round((float)$ab['alb_pts'], 2)]);
+                    albt_saldo($pdB, $anyA, $cliF);
+                } else {                                              // factura: el venciment liquidat a la caixa de la botiga (si se'n paga una part, es parteix, com l'Oficina)
+                    [, $cf, $ay, $nm] = $pp; $ay = (int)$ay; $nm = (int)$nm;
+                    $v = albt_q1($pdB, 'SELECT * FROM facrec WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ? FOR UPDATE', [$cf, $ay, $nm]); if (!$v) continue;
+                    $anyT = (int)date('Y');
+                    albt_ex($pdB, 'UPDATE facrec SET alb_fec = ?, alb_cta = ?, alb_ctab = ?, alb_anyt = ?, alb_pts = ? WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?', [$avui, $cta, $cta, $anyT, $p, $cf, $ay, $nm]);
+                    $resta = round((float)$v['alb_pts'] - $p, 2);
+                    if ($resta > 0.004) {
+                        $n2 = (int)(albt_q1($pdB, 'SELECT MAX(alb_num) m FROM facrec WHERE alb_clavef = ? AND alb_any = ?', [$cf, $ay])['m'] ?? 0) + 1;
+                        $nou = $v; $nou['alb_num'] = $n2; $nou['alb_clave'] = $v['alb_serie'] . '/' . $v['alb_fact'] . ' ' . $n2; $nou['alb_pts'] = $resta; $nou['alb_cta'] = ''; $nou['alb_rem'] = 0; $nou['alb_anyt'] = $anyT; unset($nou['id']);
+                        albt_ex($pdB, 'INSERT INTO facrec (`' . implode('`,`', array_keys($nou)) . '`) VALUES (' . implode(',', array_fill(0, count($nou), '?')) . ')', array_values($nou));
+                    }
+                }
+            }
+        }
         ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
            [$z, $docM, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($txt, 0, 30), $imp, $cliM, $nomcM, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], $anyM]);
         $pdo->commit();
-    } catch (RuntimeException $e) { $pdo->rollBack(); json_out(['error' => $e->getMessage()], 400);
-    } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No se pudo grabar el movimiento: ' . err_msg($e)], 500); }
+        if ($pdB && $pdB->inTransaction()) $pdB->commit();
+        if ($aplic) registre_tpv('mov_cobra', mb_substr($txt, 0, 120) . ' · ' . number_format($imp, 2, ',', '.'), (int)$caj['g_cod']);
+    } catch (RuntimeException $e) { $pdo->rollBack(); if ($pdB && $pdB->inTransaction()) $pdB->rollBack(); json_out(['error' => $e->getMessage()], 400);
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); if ($pdB && $pdB->inTransaction()) $pdB->rollBack(); error_log('tpvweb mover: ' . $e->getMessage()); json_out(['error' => 'No se pudo grabar el movimiento: ' . err_msg($e)], 500); }
     json_out(['ok' => true, 'caja' => round($caja + ((int)$tp['g_tip'] === 1 ? -$imp : ((int)$tp['g_tip'] === 0 ? $imp : 0)), 2)]);
 }
 // ---------- PARKING: tickets aparcados (T22PCAB / T22PLIN) ----------
@@ -353,7 +432,7 @@ if ($a === 'clientes') {
     // 2.79 (l'usuari): la lupa també busca a ALTRES BOTIGUES (o=A) i a FACTURACIÓ (o=F, clients de l'Oficina). Aquests van al tiquet
     // però NO es copien al fitxer de la botiga: tornen c = 0 (cap client de la botiga) i ext = {o, c, tie} (es desa a tpw_tic_cliext).
     $o = (string)($_GET['o'] ?? 'B');
-    if (in_array($o, ['A', 'F'], true)) {
+    if (in_array($o, ['A', 'F', 'P'], true)) {   // 2.93: P = proveïdors (pagaments de Moviments)
         $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out([]);
         $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%'; $dig = preg_replace('/\D/', '', $s); $lt = strlen($dig) >= 3 ? '%' . $dig . '%' : '-';
         $tieAra = (int)($_SESSION['tienda_cod'] ?? 0);
@@ -362,6 +441,10 @@ if ($a === 'clientes') {
                 $rows = q("SELECT tienda tie, cli_cod c, cli_nom n, cli_te1 tel, cli_pob pob FROM `$B`.t12cli WHERE tienda <> ? AND cli_fecb IS NULL
                     AND (cli_nom LIKE ? OR cli_nom1 LIKE ? OR CAST(cli_cod AS CHAR) = ? OR REPLACE(REPLACE(COALESCE(cli_te1, ''), ' ', ''), '.', '') LIKE ? OR REPLACE(REPLACE(COALESCE(cli_te2, ''), ' ', ''), '.', '') LIKE ?)
                     ORDER BY cli_nom LIMIT 40", [$tieAra, $l, $l, $s, $lt, $lt]);
+            } elseif ($o === 'P') {
+                $rows = q("SELECT 0 tie, g_cod c, COALESCE(NULLIF(TRIM(g_des), ''), g_nom) n, g_te1 tel, g_pob pob FROM `$B`.proveed WHERE g_baj IS NULL
+                    AND (g_des LIKE ? OR g_nom LIKE ? OR CAST(g_cod AS CHAR) = ? OR g_dni LIKE ? OR REPLACE(REPLACE(COALESCE(g_te1, ''), ' ', ''), '.', '') LIKE ?)
+                    ORDER BY n LIMIT 40", [$l, $l, $s, $l, $lt]);
             } else {
                 $rows = q("SELECT 0 tie, cli_cod c, COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n, cli_te1 tel, cli_pob pob FROM `$B`.clients WHERE cli_baj IS NULL
                     AND (cli_raz LIKE ? OR cli_nom LIKE ? OR CAST(cli_cod AS CHAR) = ? OR cli_dni LIKE ? OR REPLACE(REPLACE(COALESCE(cli_te1, ''), ' ', ''), '.', '') LIKE ?)

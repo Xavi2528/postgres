@@ -61,9 +61,19 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 
 <div class="modal" id="mCaj"><div class="box"><div class="sortir" id="cajCerrar"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="cajTit">¿Quién atiende?</h2><div id="cajList"></div></div></div>
 <div class="modal" id="mPres"><div class="box"><div class="sortir"><button type="button" id="presCerrar">🚪 SORTIR</button></div><h2>Presència</h2><p>Toca tu nombre para fichar la <b>entrada</b> o la <b>salida</b>.</p><div id="presList"></div><p id="presMsg" style="font-weight:bold"></p></div></div>
-<div class="modal" id="mMov"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Moviments de caixa</h2><p>En caja: <b id="movCaja">—</b></p>
+<div class="modal" id="mMov"><div class="box" style="max-width:min(860px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Moviments de caixa</h2><p>En caja: <b id="movCaja">—</b></p>
   <div id="movTipos"></div>
-  <div id="movForm" style="display:none"><p><b id="movTipTxt"></b></p><label>Importe (€)<input id="movImp" inputmode="decimal" style="width:100%;font-size:24px"></label><label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" style="width:100%;font-size:20px"></label><label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label><p id="movErr" class="err"></p><p><button type="button" id="movOk">Aceptar</button> <button class="sec" type="button" id="movAtras">Atrás</button></p></div>
+  <div id="movForm" style="display:none"><p><b id="movTipTxt"></b></p>
+    <?php // 2.93 (l'usuari): cobraments → client (amb la seva fitxa d'albarans i factures pendents); pagaments → proveïdor; import amb teclat numèric ?>
+    <div id="movCliB" style="display:none;margin:0 0 8px"><button type="button" id="movCliBtn" class="sec" style="font-size:18px;padding:10px 16px">🔍 <span id="movCliLbl">Buscar cliente</span></button> <b id="movCliNom" style="font-size:18px"></b></div>
+    <div id="movDocs" style="max-height:30vh;overflow:auto"></div>
+    <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
+      <div style="flex:1;min-width:240px"><label>Importe (€)<input id="movImp" inputmode="none" autocomplete="off" style="width:100%;font-size:30px;text-align:right"></label>
+        <label id="movEncL">Nº encàrrec (només per tornar diners a compte)<input id="movEnc" inputmode="numeric" style="width:100%;font-size:20px"></label>
+        <label>Descripción<input id="movTxt" maxlength="30" style="width:100%;font-size:18px"></label></div>
+      <div class="pin-k" id="movKeys" style="width:250px;flex:none"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k=",">,</button><button type="button" data-k="0">0</button><button type="button" data-k="bs" class="sec">⌫</button></div>
+    </div>
+    <p id="movErr" class="err"></p><p><button type="button" id="movOk" style="font-size:20px;padding:10px 22px">Aceptar</button> <button class="sec" type="button" id="movAtras">Atrás</button></p></div>
   <h3>Movimientos de este Z</h3><div id="movLista" style="font-size:14px"></div></div></div>
 <!-- ENCÀRREC: la resta (després del a compte en efectiu) amb una altra forma de pagament -->
 <div class="modal" id="mEncPag" style="z-index:9000"><div class="box"><h2>FALTA PER PAGAR <span id="encPagF"></span> €</h2><p>Amb quina forma ho paga? (l'efectiu ja és el a compte)</p>
@@ -1298,16 +1308,41 @@ async function abreMov() {
   $('movCaja').textContent = j.caja.toLocaleString('es-ES', {minimumFractionDigits: 2}) + ' €';
   $('movTipos').style.display = ''; $('movForm').style.display = 'none';
   const sig = t => t == 1 ? '➖' : (t == 0 ? '➕' : '⚪');
-  $('movTipos').innerHTML = j.tipos.length ? j.tipos.map(t => `<button type="button" class="mrow" data-t="${t.c}" data-n="${esc(t.d)}" data-s="${t.t}">${sig(t.t)} ${esc(t.d)}</button>`).join('')
+  $('movTipos').innerHTML = j.tipos.length ? j.tipos.map(t => `<button type="button" class="mrow" data-t="${t.c}" data-n="${esc(t.d)}" data-s="${t.t}" data-cli="${+t.cli ? 1 : 0}">${sig(t.t)} ${esc(t.d)}${+t.cli && t.t != 2 ? (t.t == 1 ? ' · <small>proveedor</small>' : ' · <small>cliente</small>') : ''}</button>`).join('')
     : '<p class="err">No hi ha cap tipus de moviment per al botó. Posa-ho a Gestió &gt; TIPUS MOVIMENTS (casella «Sale en el botón Moviment»).</p>';
   $('movLista').innerHTML = j.movs.length ? '<table style="width:100%">' + j.movs.map(m => `<tr><td>${esc(m.h)}</td><td>${esc(m.d)}<br><small>${esc(m.n || '')}</small></td><td style="text-align:right;color:${m.t == 1 ? '#b00020' : (m.t == 0 ? '#1b7f2a' : '#666')}">${m.t == 1 ? '−' : (m.t == 0 ? '+' : '')}${Number(m.i).toFixed(2).replace('.', ',')}</td></tr>`).join('') + '</table>' : '<small>Ninguno todavía.</small>';
   open('mMov');
 }
 $('btnMov').onclick = abreMov;
-$('movTipos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movEnc').value = ''; $('movEncL').style.display = b.dataset.s == 1 ? '' : 'none'; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = ''; setTimeout(() => $('movImp').focus(), 50); };
+// 2.93: client (cobrament) o proveïdor (pagament) del moviment, i els documents marcats
+let movX = {s: null, cli: 0, prov: 0, docs: []};
+$('movTipos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movEnc').value = ''; $('movEncL').style.display = b.dataset.s == 1 ? '' : 'none'; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = '';
+  movX = {s: +b.dataset.s, cli: 0, prov: 0, docs: []}; $('movDocs').innerHTML = ''; $('movCliNom').textContent = '';
+  const demana = b.dataset.cli == 1 && (b.dataset.s == 0 || b.dataset.s == 1);   // «Demana client»: entrada → client, sortida → proveïdor
+  $('movCliB').style.display = demana ? '' : 'none'; $('movCliLbl').textContent = b.dataset.s == 1 ? 'Buscar proveedor' : 'Buscar cliente';
+  if (demana) setTimeout(() => $('movCliBtn').click(), 80); else setTimeout(() => $('movImp').focus(), 50); };
+$('movCliBtn').onclick = () => {
+  const esCli = movX.s !== 1;
+  cliPerMov = async c => {
+    const cod = c.ext ? c.ext.c : 0; if (!cod) return;
+    $('movCliNom').textContent = c.n + ' (' + (esCli ? 'cliente' : 'proveedor') + ' #' + cod + ')'; $('movDocs').innerHTML = '';
+    if (!esCli) { movX.prov = cod; movX.cli = 0; movX.docs = []; $('movImp').focus(); return; }
+    movX.cli = cod; movX.prov = 0; movX.docs = [];
+    const r = await api('mov_pend', '&cli=' + cod); const ds = (r && r.docs) || [];
+    $('movDocs').innerHTML = ds.length ? '<p style="margin:6px 0 2px"><b>Pendiente de cobro</b> · marca lo que paga:</p>' + ds.map(d => `<label class="mrow" style="display:flex;gap:10px;align-items:center;font-size:17px;padding:8px;margin:3px 0"><input type="checkbox" class="movdoc" value="${esc(d.id)}" data-p="${d.pen}" style="width:26px;height:26px"> <b>${esc(d.ref)}</b> <span class="mut">${esc((d.fec || '').split('-').reverse().join('/'))}</span><span style="margin-left:auto">${es(d.pen)} €</span></label>`).join('')
+      : '<p class="mut">Sin albaranes ni facturas pendientes: solo se apunta el nombre.</p>';
+  };
+  cliAbre(esCli ? 'Cliente (cobro)' : 'Proveedor (pago)', esCli ? 'F' : 'P');
+};
+$('movDocs').onchange = () => {   // marcar documents: l'import és el que en falta (es pot canviar: es cobren primer els més antics)
+  const m = [...document.querySelectorAll('.movdoc:checked')]; movX.docs = m.map(x => x.value);
+  $('movImp').value = m.length ? String(r2(m.reduce((s, x) => s + (+x.dataset.p || 0), 0))).replace('.', ',') : '';
+};
+$('movKeys').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const i = $('movImp'), k = b.dataset.k;   // teclat numèric de l'import
+  if (k === 'bs') i.value = i.value.slice(0, -1); else if (k === ',') { if (!i.value.includes(',')) i.value = (i.value || '0') + ','; } else if (!/,\d\d$/.test(i.value)) i.value += k; };
 $('movAtras').onclick = () => { $('movTipos').style.display = ''; $('movForm').style.display = 'none'; };
 $('movOk').onclick = async () => {
-  const j = await (await fetch('api.php?a=mover', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, tipo: movTipo, importe: parseFloat($('movImp').value.replace(',', '.')), texto: $('movTxt').value, enc: parseInt($('movEnc').value, 10) || null})})).json().catch(() => ({error: 'Error de red'}));
+  const j = await (await fetch('api.php?a=mover', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, tipo: movTipo, importe: parseFloat($('movImp').value.replace(',', '.')), texto: $('movTxt').value, enc: parseInt($('movEnc').value, 10) || null, cli: movX.cli || null, prov: movX.prov || null, docs: movX.docs})})).json().catch(() => ({error: 'Error de red'}));
   if (j.error) { $('movErr').textContent = j.error; return; }
   shut('mMov'); toast('Movimiento grabado. En caja: ' + j.caja.toLocaleString('es-ES', {minimumFractionDigits: 2}) + ' €');
 };
@@ -1356,9 +1391,11 @@ $('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) re
   const t = D.tarifas.find(x => x.c === tarifa); if (t && t.cli && !cli) { tarPend = tarifa; cliCobro = null; cliAbre('Client'); } };
 function setCli(c) { cli = c; if (c && tarPend) tarifa = tarPend; else if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; tarPend = 0; pintaTarifa(); }
 $('btnCli').onclick = () => { cliCobro = null; cliAbre('Client'); };
-$('cliNo').onclick = () => { setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
+$('cliNo').onclick = () => { if (cliPerMov) { cliPerMov = null; shut('mCli'); return; }   // 2.93: des de Moviments, només es tanca
+  setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
 let tm, cliL = [], cliOrig = 'B';   // 2.79: on es busca (B aquesta botiga, A altres botigues, F facturació)
-const cliRef = c => c.ext ? (c.ext.o === 'F' ? 'fact. #' : 'tda. ' + c.ext.tie + ' · #') + c.ext.c : '#' + c.c;
+const cliRef = c => c.ext ? (c.ext.o === 'F' ? 'fact. #' : (c.ext.o === 'P' ? 'prov. #' : 'tda. ' + c.ext.tie + ' · #')) + c.ext.c : '#' + c.c;
+let cliPerMov = null;   // 2.93: la cerca de clients, oberta des de Moviments (client de facturació o proveïdor): en triar-ne un, es crida això
 async function cliBusca() {
   const q = $('cliQ').value.trim(); if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
   const o = cliOrig, r = await api('clientes', '&o=' + o + '&q=' + encodeURIComponent(q)); if (!r || $('cliQ').value.trim() !== q || o !== cliOrig) return; cliL = r;
@@ -1386,10 +1423,10 @@ function cliModo(tec) {
   $('cliQ').focus();
 }
 $('cliLupa').onclick = () => cliModo(!$('mCli').classList.contains('tec'));
-function cliAbre(tit) {
-  document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = [];
-  cliOrig = 'B'; $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === 'B'));   // cada vegada comença per aquesta botiga
-  $('cliOrig').style.display = cliCobro ? 'none' : 'flex';   // per fiar només serveixen els d'aquesta botiga
+function cliAbre(tit, forca) {   // forca (2.93): 'F' clients de facturació o 'P' proveïdors, sense les pestanyes (des de Moviments)
+  document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = []; if (!forca) cliPerMov = null;
+  cliOrig = forca || 'B'; $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === cliOrig));   // cada vegada comença per aquesta botiga
+  $('cliOrig').style.display = cliCobro || forca ? 'none' : 'flex';   // per fiar només serveixen els d'aquesta botiga
   $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
   $('cliVar').style.display = cliCobro ? '' : 'none';            // només per fiar: client VARIS (nom + telèfon), si no el tenim fitxat
   open('mCli'); setTimeout(() => cliModo(false), 50);
@@ -1409,6 +1446,7 @@ $('cliRes').onclick = e => {
   const b = e.target.closest('[data-c]'); if (b) cliTria(JSON.parse(b.dataset.c));
 };
 function cliTria(c) {
+  if (cliPerMov) { const cb = cliPerMov; cliPerMov = null; shut('mCli'); cb(c); return; }   // 2.93: era per a un moviment
   if (c.ext && cliCobro) { avis('Para fiar hace falta un cliente de ESTA tienda (los de otras tiendas o de facturación solo van en el ticket).'); return; }
   setCli(c); shut('mCli');
   if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
