@@ -257,7 +257,7 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px);pad
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
 <?php if ($gErr) echo '<p class="aviso" role="alert">⚠️ ' . h($gErr) . '</p>'; ?>
 <?php if ($gate === 'botiga'): ?>
-<p style="margin:0 0 8px">Este aparato (<b><?= h(aparell_tipus()) ?></b>) todavía no está autorizado como caja.</p>
+<p style="margin:0 0 8px">Escribe el código de la tienda.</p>
 <div class="lrow"><label>Código de tienda<input name="botiga_cod" inputmode="numeric" autocomplete="off" required autofocus value="<?= h((string)($_POST['botiga_cod'] ?? '')) ?>"></label>
 <button name="pas" value="botiga">Siguiente ›</button></div>
 <?php elseif ($gate === 'nom'): ?>
