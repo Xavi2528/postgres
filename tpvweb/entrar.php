@@ -281,8 +281,19 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px);pad
 .entvisult{display:inline-block;margin:6px 0 2px;font-size:18px;font-weight:700}
 /* 2.70 (l'usuari): l'entrada centrada a la pantalla (abans enganxada a dalt) */
 body.login{justify-content:center;padding:12px 0}
+/* 2.72: al pas del nom del terminal (s'escriu amb el teclat d'Android, que tapa la meitat de baix) la pantalla va a dalt */
+body.login.dalt{justify-content:flex-start;padding-top:6px}
 </style>
-</head><body class="login">
+</head><body class="login<?= in_array($gate, ['nom', 'espera'], true) ? ' dalt' : '' ?>">
+<script>
+// 2.72: quan surt el teclat del sistema (la pantalla es fa més baixa), la casella on s'escriu puja perquè es vegi
+(function () {
+  function mostra() { var a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) setTimeout(function () { try { a.scrollIntoView({block: 'center'}); } catch (e) {} }, 250); }
+  addEventListener('resize', mostra); if (window.visualViewport) visualViewport.addEventListener('resize', mostra);
+  try { if (window.top !== window) window.top.addEventListener('resize', mostra); } catch (e) {}
+  document.addEventListener('focusin', mostra);
+})();
+</script>
 <?php if (!$emp): ?>
 <form method="get" action="entrar.php" class="card" data-enter-envia><h1>tpvweb</h1>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
