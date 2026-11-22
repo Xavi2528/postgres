@@ -69,7 +69,7 @@ head('Articles');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 // Barra d'icones com la de FACWIN (les que encara no estan fetes surten en gris)
 finestra('Articles', 'article', [
-    ['pdf', 'Llistat PDF'], ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:articles.php' : 'href:articles.php?c=' . $cod], ['llistat', 'Llistat Articles', 'href:llistart.php'], ['excel', 'Modificació Excel', 'href:art_importar.php'],
+    ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:articles.php' : 'href:articles.php?c=' . $cod], ['llistat', 'Llistat Articles', 'href:llistart.php'], ['excel', 'Modificació Excel', 'href:art_importar.php'],
     ['proveidors', 'Proveïdors'], ['compra', 'Compra'], ['nou', 'Alta Article', 'href:articles.php?nou=1'],
     ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);

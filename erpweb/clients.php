@@ -86,7 +86,7 @@ $seg = $f ? q1('SELECT MIN(cli_cod) c FROM clients WHERE cli_cod > ?', [$cod])['
 head('Clients');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Clients', 'clients', [
-    ['pdf', 'Llistat PDF'], ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:clients.php' : 'href:clients.php?c=' . $cod], ['llistat', 'Llistat Clients', 'href:llistcli.php'],
+    ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:clients.php' : 'href:clients.php?c=' . $cod], ['llistat', 'Llistat Clients', 'href:llistcli.php'],
     ['albara', 'Albarans', 'href:albarans.php'], ['nou', 'Alta Client', 'href:clients.php?nou=1'],
     ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
