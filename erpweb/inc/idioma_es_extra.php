@@ -281,7 +281,7 @@ return [
     'Afegir' => 'Añadir', 'albarans' => 'albaranes', 'Per cobrar un albarà d\'un client que no té marcat «Cobrament albarà».' => 'Para cobrar un albarán de un cliente que no tiene marcado «Cobro albarán».',
     'Cobrament d\'albarans (com FACWIN Cobrament albarà)' => 'Cobro de albaranes (como FACWIN Cobrar albarán)',
     'Utilitats' => 'Utilidades', 'Fitxes generals de les botigues' => 'Fichas generales de las tiendas',
-    'Utilitats Botigues' => 'Utilidades Tiendas', 'Compte comptable' => 'Cuenta contable', 'No surt als llocs (caixes)' => 'No sale en los puestos (cajas)',
+    'Utilitats Botigues' => 'Utilidades Tiendas', 'Alta moviment' => 'Alta movimiento', 'Gravar (Ctrl+S)' => 'Grabar (Ctrl+S)', 'Compte comptable' => 'Cuenta contable', 'No surt als llocs (caixes)' => 'No sale en los puestos (cajas)',
     'Anul·lar o canviar (passar a un altre)' => 'Anular o cambiar (pasar a otro)', 'Que no surti als llocs (caixes de les botigues)' => 'Que no salga en los puestos (cajas de las tiendas)',
     '✖ = anul·lar o canviar (si està en ús, tria a quin passar-ho). 🚫 = que no surti als llocs (caixes de les botigues); es pot tornar a treure i surt com estava.' => '✖ = anular o cambiar (si está en uso, elige a cuál pasarlo). 🚫 = que no salga en los puestos (cajas de las tiendas); se puede volver a quitar y sale como estaba.',
     'El número d\'una tarifa no es pot canviar' => 'El número de una tarifa no se puede cambiar', 'està activa' => 'está activa', 'no es pot tocar.' => 'no se puede tocar.',

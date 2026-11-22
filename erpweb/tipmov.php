@@ -76,14 +76,15 @@ try { foreach (q('SELECT * FROM t41tip ORDER BY g_cod, tienda') as $r) $ls[(int)
 catch (Throwable $e) { error_log('erpweb tipmov llista: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 head('Tipus Moviments');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-finestra('Tipus Moviments', 'eines', [['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['txt', 'Utilitats Botigues', 'href:fitxes_tpv.php?g=tpv'], ['sortir', 'Sortir', 'href:fitxes_tpv.php?g=tpv']], $avis);
+// 1.55 (l'usuari): icona a dalt per donar d'ALTA un moviment, clicar una línia per MODIFICAR-la i icona a dalt per GRAVAR
+finestra('Tipus Moviments', 'eines', [['nou', 'Alta moviment', 'id:balta'], ['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['txt', 'Utilitats Botigues', 'href:fitxes_tpv.php?g=tpv'], ['sortir', 'Sortir', 'href:fitxes_tpv.php?g=tpv']], $avis);
 $tips = [0 => t('Entrada'), 1 => t('Sortida'), 2 => t('Informatiu (tiquet a 0)')];
 $opPassar = ''; foreach ($ls as $c => $r) $opPassar .= '<option value="' . (int)$c . '">' . (int)$c . ' - ' . h(trim((string)$r['g_des'])) . '</option>';
 $fila = function (string $k, array $r, bool $nou) use ($tips, $opPassar): string {
     $off = !$nou && !empty($r['g_off']);
     // les caselles de veritat: si «no surt», les guardades a g_offf
     $chk = []; $i = 0; foreach (TM_CHK as $c => $l) { $chk[$c] = $off && strlen((string)$r['g_offf']) === count(TM_CHK) ? ((string)$r['g_offf'])[$i] === '1' : !empty($r[$c]); $i++; }
-    $o = '<tr' . ($off ? ' class="tmoff" title="' . h(t('No surt als llocs (caixes)')) . '"' : '') . '><td style="white-space:nowrap">' . ($nou ? '<span class="mut">' . h(t('nou')) . '</span>'
+    $o = '<tr class="' . ($nou ? 'tmnou' : 'tmver') . ($off ? ' tmoff' : '') . '"' . ($nou ? ' hidden' : '') . ($off ? ' title="' . h(t('No surt als llocs (caixes)')) . '"' : '') . '><td style="white-space:nowrap">' . ($nou ? '<span class="mut">' . h(t('nou')) . '</span>'
         : '<label class="k" title="' . h(t('Anul·lar o canviar (passar a un altre)')) . '"><input type="checkbox" class="ftx" name="m[' . $k . '][x]" value="1" data-cod="' . (int)$r['g_cod'] . '"> ✖</label>'
           . ' <label class="k" title="' . h(t('Que no surti als llocs (caixes de les botigues)')) . '"><input type="checkbox" name="m[' . $k . '][off]" value="1"' . ($off ? ' checked' : '') . '> 🚫</label>'
           . ' <select name="m[' . $k . '][a]" class="ftpas" hidden><option value="">' . h(t('Passar a...')) . '</option>' . $opPassar . '</select>') . '</td>'
@@ -103,9 +104,27 @@ $fila = function (string $k, array $r, bool $nou) use ($tips, $opPassar): string
 <p class="mut"><?= h(t('Per donar d\'alta un tipus nou, omple la darrera fila (codi buit = el següent) i desa.')) ?> <?= h(t('El codi es pot canviar (el que el feia servir passa al nou); ✖ = treure-la (si està en ús, tria a quin passar-ho tot).')) ?></p>
 </form>
 <p class="mut"><?= h(t('✖ = anul·lar o canviar (si està en ús, tria a quin passar-ho). 🚫 = que no surti als llocs (caixes de les botigues); es pot tornar a treure i surt com estava.')) ?></p>
-<style>.tmchk{width:1%;padding:2px 3px!important;text-align:center;font-size:11px;line-height:1.1;white-space:normal;max-width:9ch}
+<style>tr.tmver input,tr.tmver select,tr.tmver label{pointer-events:none}tr.tmver{cursor:pointer}tr.tmver:hover td{background:#fff3c4}
+tr.tmver input:not([type=checkbox]),tr.tmver select{border-color:transparent;background:transparent;color:inherit;-webkit-appearance:none;appearance:none}
+tr.tmedit td{background:#ffe08a!important}tr.tmnou td{background:#e8f5e9!important}
+.tmchk{width:1%;padding:2px 3px!important;text-align:center;font-size:11px;line-height:1.1;white-space:normal;max-width:9ch}
 tr.tmoff td{background:#eee!important;color:#888}tr.tmoff input:not([type=checkbox]),tr.tmoff select{color:#888}</style>
 <script>
+// 1.55: les línies només per mirar (no s'envien); clicar-ne una l'obre per modificar-la; «Alta moviment» mostra la fila nova; «Gravar» desa les obertes
+(function () {
+  var tb = document.querySelector('#fitxa tbody'); if (!tb) return;
+  function estat(tr, on) { tr.querySelectorAll('input,select').forEach(function (i) { i.disabled = !on; }); }
+  tb.querySelectorAll('tr.tmver').forEach(function (tr) { estat(tr, false); });
+  var nova = tb.querySelector('tr.tmnou'); if (nova) estat(nova, false);
+  tb.addEventListener('click', function (e) {
+    var tr = e.target.closest('tr.tmver'); if (!tr) return;
+    tr.classList.remove('tmver'); tr.classList.add('tmedit'); estat(tr, true);
+    var d = tr.querySelector('input[name$="[des]"]'); if (d) d.focus();
+  });
+  document.getElementById('balta').addEventListener('click', function () {
+    if (!nova) return; nova.hidden = false; estat(nova, true); nova.scrollIntoView({block: 'nearest'}); nova.querySelector('input[name$="[des]"]').focus();
+  });
+})();
 document.querySelectorAll('.ftx').forEach(function (x) { x.addEventListener('change', function () {
   var s = x.closest('td').querySelector('.ftpas'); if (!s) return; s.hidden = !x.checked;
   s.querySelectorAll('option').forEach(function (o) { o.hidden = o.value === x.dataset.cod; }); }); });
