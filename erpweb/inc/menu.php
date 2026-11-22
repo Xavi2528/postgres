@@ -98,11 +98,19 @@ function icona_f(string $n, int $px = 30): string {
 function finestra(string $titol, string $icona, array $botons, string $avis = ''): void {
     echo '<section class="finestra" aria-label="' . h(t($titol)) . '"><div class="ftitol">' . icona_f($icona, 18) . '<b>' . h(t($titol)) . '</b><span class="sp"></span>'
        . '<a class="ftancar" href="inici.php" title="' . h(t('Tancar')) . '" aria-label="' . h(t('Tancar')) . '"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></div>';
+    // Norma general (22/11/2026, l'usuari): la lupa sempre el primer botó, a l'esquerra; Sortir sempre l'últim, a la dreta de tot.
+    $lupa = array_values(array_filter($botons, fn($b) => is_array($b) && $b[0] === 'cercar'));
+    $sortir = array_values(array_filter($botons, fn($b) => is_array($b) && $b[0] === 'sortir'));
+    $resta = array_values(array_filter($botons, fn($b) => !is_array($b) || !in_array($b[0], ['cercar', 'sortir'], true)));
+    while ($resta && $resta[0] === '|') array_shift($resta);
+    while ($resta && end($resta) === '|') array_pop($resta);
+    $botons = array_merge($lupa, $lupa && $resta ? ['|'] : [], $resta, $sortir ? [['__sortir__']] : [], $sortir);
     echo '<div class="feines" role="toolbar">';
     foreach ($botons as $b) {
+        if (is_array($b) && $b[0] === '__sortir__') { echo '<span class="fdreta"></span>'; continue; }
         if ($b === '|') { echo '<span class="fsep"></span>'; continue; }
         [$ic, $tx, $acc] = $b + [2 => null];
-        $tt = h(t($tx)); $in = icona_f($ic) . '<span class="vh">' . $tt . '</span>';
+        $tt = h(t($tx)); $in = icona_f($ic, 36) . '<span class="vh">' . $tt . '</span>';
         if ($ic === 'txt') $in = '<b class="ftxt">' . $tt . '</b>';   // botó de text (com «Norma 34» a FACWIN)
         if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t('Encara no està fet')) . '">' . $in . '</span>'; continue; }
         [$tipus, $v] = explode(':', $acc, 2);
@@ -158,7 +166,8 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     $nomEmp = empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual();
     $tg = $target ? ' target="' . h($target) . '"' : '';
     // Com la barra de títol de FACWIN: només l'empresa i l'any (per sortir: Empresa > Sortir; pantalla completa: F11)
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span>'
+    // ptitol: el títol de la pantalla oberta, al mig de la línia de l'empresa i en verd (el posa erp.js de la pantalla; 22/11/2026)
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . '<a href="salir.php" target="_top" id="tancar" class="tancar" title="' . h(t('Tancar l\'Oficina')) . '" aria-label="' . h(t('Tancar l\'Oficina')) . '">'
        . '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></header>';
     echo '<nav class="menus" aria-label="Menú">';

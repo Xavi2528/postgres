@@ -548,3 +548,13 @@ button.ull{background:none;border:0;padding:0 4px;margin-left:-2px;cursor:pointe
 .solt{border-color:#d9a400;background:#fff7dd;margin-bottom:10px}
 .solt form.sol{gap:12px;align-items:flex-end;flex-wrap:wrap;border-bottom:1px solid #e8d9a8;padding:6px 0}
 a.avis-term{position:fixed;right:12px;bottom:34px;z-index:50;background:#d9a400;color:#000;font-weight:700;padding:8px 14px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.25);text-decoration:none}
+
+/* Norma general de les finestres (22/11/2026, l'usuari): el títol de la pantalla va al mig de la línia de l'empresa, en verd;
+   icones de la barra una mica més grans; Sortir sempre a la dreta de tot (la lupa, el primer: ho fa finestra() a menu.php) */
+header.titol{position:relative}
+header.titol .ptitol{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#2e7d32;color:#fff;font-weight:700;font-size:15px;letter-spacing:.02em;
+  padding:3px 22px;border-radius:5px;white-space:nowrap;max-width:38vw;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+header.titol .ptitol[hidden]{display:none}
+body.dins .finestra > .ftitol{display:none}
+.fb{width:74px;height:54px}
+.feines .fdreta{flex:1 0 0;min-width:8px}
