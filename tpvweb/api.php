@@ -761,12 +761,15 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 ex('INSERT INTO t21lin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_term, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $k + 1, (string)$tar, $fec, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cli ? (int)$cli['cli_cod'] : null, $horTic, $art['art_ven'], $art['art_cai'], 'A', $nTerm, $tur]);
             stock_venta($lineas);   // con Control stock, lo vendido se descuenta del magatzem (T80ALM)
+            // 2.95 (l'usuari): la descripció del cobrament del tiquet, com a Moviments: número del tiquet i nom del client
+            $nomCliT = trim((string)($cli['cli_nom'] ?? ($cliExt['n'] ?? '')));
+            $descT = mb_substr('TIQ. ' . $doc . ($nomCliT !== '' ? ' · ' . $nomCliT : ''), 0, 30);
             if ($esFiado) {          // el fiado crea la deuda pendiente en T44CRE
                 ex('INSERT INTO ' . tcre() . ' (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_tot, g_sal, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $fec, $ahora, 1, mb_substr((string)$cob['g_des'], 0, 20), 'Z ' . $z . ' TIQUET ' . $doc, $resto, (int)$cli['cli_cod'], mb_substr((string)$cli['cli_nom'], 0, 30), (int)$caj['g_cod'], $nom, 2, $tot, $resto, (string)year()]);
+                   [$z, $doc, $fec, $ahora, 1, mb_substr((string)$cob['g_des'], 0, 20), $descT, $resto, (int)$cli['cli_cod'], mb_substr((string)$cli['cli_nom'], 0, 30), (int)$caj['g_cod'], $nom, 2, $tot, $resto, (string)year()]);
             } elseif ($cob && $resto > 0) {   // tarjeta u otra forma: movimiento del resto (g_pag 'T' = cobro de ticket, no es efectivo de caja)
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   [$z, $doc, $fec, $ahora, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), 'Z ' . $z . ' TIQUET ' . $doc, $resto, $cli ? (int)$cli['cli_cod'] : null, $cli ? mb_substr((string)$cli['cli_nom'], 0, 30) : null, (int)$caj['g_cod'], $nom, (int)$cob['g_tip'], 'T']);
+                   [$z, $doc, $fec, $ahora, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), $descT, $resto, $cli ? (int)$cli['cli_cod'] : null, $nomCliT !== '' ? mb_substr($nomCliT, 0, 30) : null, (int)$caj['g_cod'], $nom, (int)$cob['g_tip'], 'T']);
             }
             if ($enc) ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [(int)$enc['tpv_doc']]);
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
