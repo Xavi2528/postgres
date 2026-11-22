@@ -13,19 +13,43 @@ require __DIR__ . '/inc/form.php';
 require_login();
 $ivas = []; try { foreach (q('SELECT g_cod, tpci FROM tiva ORDER BY g_cod') as $r) $ivas[(int)$r['g_cod']] = rtrim(rtrim(number_format((float)$r['tpci'], 2, ',', ''), '0'), ',') . ' %'; } catch (Throwable $e) {}
 // camp => [tipus, etiqueta, mida]   tipus: n (número), t (text), h (hora), s (desplegable) · usos: [taula, columna, què és] que fan servir el codi
+// 1.49 (l'usuari): també les fitxes de General > Grups Generals de FACWIN (codi i nom; taules de l'Oficina, no de cada botiga: 'bot' => false)
+const FG = ['cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod', 'bot' => false, 'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25]]];
 const FT = [
-    'gcai' => ['titol' => 'Grup Caixa', 'taula' => 't32cai', 'cen' => 'cen_t32cai', 'clau' => ['g_cod'], 'auto' => 'g_cod',
+    'tar'   => FG + ['titol' => 'Nom Tarifa', 'taula' => 'artnomt', 'ic' => '🏷️', 'grup' => 'gen',
+                     'usos' => [['clients', 'cli_tar', 'clients (tarifa)'], ['clients', 'cli_esp', 'clients (tarifa especial)'], ['artpreu', 'art_tar', 'preus d\'articles'], ['t49tar', 'g_cod', 'tarifes de botigues']]],
+    'gart'  => FG + ['titol' => 'Grup Article', 'taula' => 'gart', 'ic' => '📦', 'grup' => 'gen',
+                     'usos' => [['articles', 'art_gru', 'articles'], ['alblin', 'lin_gru1', 'línies d\'albarans'], ['faclin', 'lin_gru1', 'línies de factures']]],
+    'gfact' => FG + ['titol' => 'Grup Facturació', 'taula' => 'gfact', 'ic' => '🧾', 'grup' => 'gen', 'usos' => [['clients', 'cli_gru', 'clients']]],
+    'gprod' => FG + ['titol' => 'Grup Producció', 'taula' => 'gprod', 'ic' => '🥖', 'grup' => 'gen', 'usos' => [['articles', 'art_prod', 'articles']]],
+    'gfcli' => FG + ['titol' => 'Grup Factura Client', 'taula' => 'gcliven', 'ic' => '📑', 'grup' => 'gen', 'usos' => [['clients', 'cli_ven', 'clients']]],
+    'ruta'  => FG + ['titol' => 'Ruta', 'taula' => 'gruta', 'ic' => '🚚', 'grup' => 'gen', 'usos' => [['clients', 'cli_rut', 'clients']]],
+    'gcli'  => FG + ['titol' => 'Grup Client', 'taula' => 'gclien', 'ic' => '👥', 'grup' => 'gen', 'usos' => [['clients', 'cli_gcli', 'clients']]],
+    'gfab'  => FG + ['titol' => 'Centre Fabricació', 'taula' => 'gfab', 'ic' => '🏭', 'grup' => 'gen',
+                     'usos' => [['articles', 'art_cfab', 'articles'], ['alblin', 'lin_cfab', 'línies d\'albarans'], ['terminal', 'em_fab', 'terminals']]],
+    'gtipo' => FG + ['titol' => 'Tipus Article', 'taula' => 'gtipo', 'ic' => '🔖', 'grup' => 'gen', 'usos' => [['articles', 'art_mod', 'articles'], ['alblin', 'lin_mod', 'línies d\'albarans']]],
+    'gcai' => ['titol' => 'Grup Caixa', 'ic' => '🧺', 'grup' => 'tpv', 'bot' => true, 'taula' => 't32cai', 'cen' => 'cen_t32cai', 'clau' => ['g_cod'], 'auto' => 'g_cod',
                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_iva' => ['s', 'I.V.A.', 0]],
                'usos' => [['articles', 'art_tpv', 'articles de l\'Oficina'], ['t11art', 'art_cai', 'articles de les botigues'], ['t21lin', 'tpv_gcai', 'línies de tiquets']]],
-    'tex'  => ['titol' => 'Textes', 'taula' => 't43tex', 'cen' => null, 'clau' => ['g_pant', 'g_pos'], 'auto' => 'g_cod',
+    'tex'  => ['titol' => 'Textes', 'ic' => '📝', 'grup' => 'tpv', 'bot' => true, 'taula' => 't43tex', 'cen' => null, 'clau' => ['g_pant', 'g_pos'], 'auto' => 'g_cod',
                'camps' => ['g_pant' => ['n', 'Pantalla', 4], 'g_pos' => ['n', 'Posició', 4], 'g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Descripció', 25], 'g_prov' => ['n', 'Prov. Facwin', 7]], 'usos' => []],
-    'texn' => ['titol' => 'Textes Encàrrecs', 'taula' => 't43texn', 'cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod',
+    'texn' => ['titol' => 'Textes Encàrrecs', 'ic' => '📋', 'grup' => 'tpv', 'bot' => true, 'taula' => 't43texn', 'cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod',
                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 35]], 'usos' => []],
-    'torn' => ['titol' => 'Torn', 'taula' => 't49turno', 'cen' => 'cen_t49turno', 'clau' => ['g_cod'], 'auto' => 'g_cod',
+    'torn' => ['titol' => 'Torn', 'ic' => '🕘', 'grup' => 'tpv', 'bot' => true, 'taula' => 't49turno', 'cen' => 'cen_t49turno', 'clau' => ['g_cod'], 'auto' => 'g_cod',
                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_hori' => ['h', 'Hora Inicial', 0], 'g_horf' => ['h', 'Hora Final', 0]],
                'usos' => [['t21cab', 'tpv_tur', 'tiquets'], ['t21lin', 'tpv_tur', 'línies de tiquets'], ['t22pcab', 'tpv_tur', 'tiquets aparcats'], ['t22plin', 'tpv_tur', 'línies aparcades']]],
 ];
-$tp = isset(FT[$_GET['t'] ?? '']) ? (string)$_GET['t'] : 'gcai'; $F = FT[$tp]; $tb = $F['taula']; $cen = $F['cen'];
+// sense ?t=: ÍNDEX amb les icones (com el submenú de FACWIN General > Grups Generals, i a sota Grups Generals TPV)
+if (!isset(FT[$_GET['t'] ?? ''])) {
+    head('Grups Generals');
+    finestra('Grups Generals', 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
+    $ics = function (string $g): string { $o = ''; foreach (FT as $k => $x) if ($x['grup'] === $g) $o .= '<a class="botic" href="fitxes_tpv.php?t=' . $k . '" style="text-decoration:none"><span class="ic" aria-hidden="true">' . $x['ic'] . '</span>' . h(t($x['titol'])) . '</a>'; return $o; };
+    echo '<h3 style="margin:6px 0">' . h(t('Grups Generals')) . '</h3><div class="boticons" role="toolbar">' . $ics('gen') . '</div>';
+    echo '<h3 style="margin:14px 0 6px">' . h(t('Grups Generals TPV')) . ' <small class="mut">(' . h(t('comuns a totes les botigues')) . ')</small></h3><div class="boticons" role="toolbar">' . $ics('tpv')
+       . '<a class="botic" href="tipmov.php" style="text-decoration:none"><span class="ic" aria-hidden="true">💳</span>' . h(t('Tipus Moviments')) . '</a></div>';
+    finestra_fi(); foot(); exit;
+}
+$tp = (string)$_GET['t']; $F = FT[$tp]; $tb = $F['taula']; $cen = $F['cen'];
 $msg = ''; $err = '';
 /** Les botigues que tenen fitxes (les d'aquesta taula, o les dels tipus de moviment, o les de l'Oficina). */
 function ft_botigues(string $tb): array {
@@ -45,7 +69,7 @@ function ft_passar(array $usos, int $de, int $a): void { foreach ($usos as [$tb,
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
-        $bots = ft_botigues($tb); if (!$bots) throw new RuntimeException('No hi ha cap botiga.');
+        $bots = $F['bot'] ? ft_botigues($tb) : []; if ($F['bot'] && !$bots) throw new RuntimeException('No hi ha cap botiga.');
         db()->beginTransaction(); $n = 0;
         $wh = implode(' AND ', array_map(fn($c) => "`$c` = ?", $F['clau']));
         $nomK = fn(array $kv) => implode('/', $kv);
@@ -94,7 +118,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             $set = []; foreach ($v as $c => $x) if (!in_array($c, $F['clau'], true)) $set[] = "`$c` = ?";
             $vals = array_values(array_diff_key($v, array_flip($F['clau'])));
-            ex("UPDATE `$tb` SET " . implode(', ', $set) . " WHERE $wh", array_merge($vals, $kv));                      // a totes les botigues
+            if (!$F['bot'] && $orig === '')                                                                             // fitxa de l'Oficina: alta
+                ex("INSERT INTO `$tb` (`" . implode('`,`', array_keys($v)) . '`) VALUES (' . implode(',', array_fill(0, count($v), '?')) . ')', array_values($v));
+            else ex("UPDATE `$tb` SET " . implode(', ', $set) . " WHERE $wh", array_merge($vals, $kv));                 // (TPV: a totes les botigues)
             foreach ($bots as $b) if (!q1("SELECT 1 x FROM `$tb` WHERE tienda = ? AND $wh", array_merge([$b], $kv)))  // la que no el tenia, també
                 ex("INSERT INTO `$tb` (tienda, `" . implode('`,`', array_keys($v)) . '`) VALUES (?' . str_repeat(', ?', count($v)) . ')', array_merge([$b], array_values($v)));
             if ($cen) ex("INSERT INTO `$cen` (`" . implode('`,`', array_keys($v)) . '`) VALUES (' . implode(',', array_fill(0, count($v), '?')) . ') ON DUPLICATE KEY UPDATE '
@@ -108,14 +134,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $ls = [];
 try {
     $ord = implode(', ', array_map(fn($c) => "`$c`", $F['clau']));
-    foreach (q("SELECT * FROM `$tb` ORDER BY $ord, tienda") as $r) $ls[implode('|', array_map(fn($c) => (int)$r[$c], $F['clau']))] ??= $r;
+    foreach (q("SELECT * FROM `$tb` ORDER BY $ord" . ($F['bot'] ? ', tienda' : '')) as $r) $ls[implode('|', array_map(fn($c) => (int)$r[$c], $F['clau']))] ??= $r;
     if (!$ls && $cen) foreach (q("SELECT * FROM `$cen` ORDER BY $ord") as $r) $ls[implode('|', array_map(fn($c) => (int)$r[$c], $F['clau']))] ??= $r;
 } catch (Throwable $e) { error_log('erpweb fitxes_tpv llista: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 
 head($F['titol']);
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-$altres = []; foreach (FT as $k => $x) if ($k !== $tp) $altres[] = ['txt', $x['titol'], 'href:fitxes_tpv.php?t=' . $k];
-finestra($F['titol'], 'eines', array_merge([['desar', 'Desar (Ctrl+S)', 'submit:desar']], $altres, [['txt', 'Tipus Moviments', 'href:tipmov.php'], ['sortir', 'Sortir', 'href:botiga.php']]), $avis);
+finestra($F['titol'], 'eines', [['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['txt', 'Grups Generals', 'href:fitxes_tpv.php'], ['sortir', 'Sortir', $F['bot'] ? 'href:botiga.php' : 'href:fitxes_tpv.php']], $avis);
 $opPassar = ''; foreach ($ls as $k => $r) if (count($F['clau']) === 1) $opPassar .= '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h(trim((string)($r['g_des'] ?? ''))) . '</option>';
 $fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar): string {
     $o = '<tr><td style="white-space:nowrap">' . ($nou ? '<span class="mut">' . h(t('nou')) . '</span>'
