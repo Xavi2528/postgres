@@ -399,9 +399,11 @@ if ($a === 'clientes') {
 if ($a === 'albara_formes') {
     $B = base_empresa(); $l = [['c' => 0, 'd' => 'EFECTIVO']];
     if ($B !== '' && nombre_base_ok($B)) {
-        try { foreach (q("SELECT g_cod c, g_des d FROM `$B`.t41tip WHERE tienda = ? AND COALESCE(g_cta, '') <> '' AND g_tip IN (0, 2) ORDER BY g_cod", [(int)($_SESSION['tienda_cod'] ?? 0)]) as $r)
-                  $l[] = ['c' => (int)$r['c'], 'd' => trim((string)$r['d'])]; }
-        catch (Throwable $e) { error_log('tpvweb albara_formes: ' . $e->getMessage()); }   // encara sense la columna g_cta: només efectiu
+        $sql = "SELECT g_cod c, g_des d FROM `$B`.t41tip WHERE tienda = ? AND COALESCE(g_cta, '') <> '' AND g_tip IN (0, 2)";
+        $rs = null;
+        try { $rs = q($sql . ' AND COALESCE(g_off, 0) = 0 ORDER BY g_cod', [(int)($_SESSION['tienda_cod'] ?? 0)]); }   // 2.85: sense els que «no surten als llocs» (Oficina > Tipus Moviments 🚫)
+        catch (Throwable $e) { try { $rs = q($sql . ' ORDER BY g_cod', [(int)($_SESSION['tienda_cod'] ?? 0)]); } catch (Throwable $e2) { error_log('tpvweb albara_formes: ' . $e2->getMessage()); } }   // encara sense g_off / g_cta
+        foreach ((array)$rs as $r) $l[] = ['c' => (int)$r['c'], 'd' => trim((string)$r['d'])];
     }
     json_out($l);
 }
