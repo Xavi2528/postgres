@@ -303,7 +303,11 @@ body.login.dalt{justify-content:flex-start;padding-top:6px}
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0">Versión <?= h(VERSION) ?></p></form>
 <div class="tq ent-tq" data-teclado></div><script src="assets/teclado.js?v=<?= h(rawurlencode(VERSION)) ?>"></script>
 <?php elseif ($gate): // ---- 2.63: entrada per passos (aparell sense autoritzar): botiga → nom de l'ordinador → espera ---- ?>
-<?php if ($gate === 'espera'): // es mira cada 10 s si ja l'han autoritzat (no mentre s'escriu la clau) ?><script>(function mira() { setTimeout(function () { var b = document.getElementById('clauBox'); if (b && !b.hidden) return mira(); location.replace(<?= json_encode('entrar.php?e=' . $slug) ?>); }, 10000); })();</script><?php endif; ?>
+<?php if ($gate === 'espera'): // 2.73: es mira cada 4 s, en segon pla (sense parpelleig), si ja l'han autoritzat; només llavors canvia la pantalla (no mentre s'escriu la clau) ?><script>(function mira() { setTimeout(function () {
+  var b = document.getElementById('clauBox'), u = <?= json_encode('entrar.php?e=' . $slug) ?>; if (b && !b.hidden) return mira();
+  fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.text(); })
+    .then(function (t) { if (t.indexOf('Esperando permiso') < 0) location.replace(u); else mira(); }).catch(mira);
+}, 4000); })();</script><?php endif; ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="width:min(560px,96vw);position:relative"><h1 style="margin:0 0 6px;font-size:22px"><?= h($emp['nombre']) ?></h1>
 <?php if ($gate !== 'botiga'): // 2.66: icona petita «Clau» a dalt a la dreta (l'encarregat autoritza aquí mateix) ?>
 <button type="button" id="bClau" title="Autorizar aquí con la clave" style="position:absolute;top:8px;right:8px;font-size:12px;padding:3px 8px;background:#fff;color:#8a5a1f;border:1px solid #c9b48a;border-radius:6px;min-height:0">🔑 Clave</button>

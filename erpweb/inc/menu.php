@@ -215,7 +215,7 @@ function marc(string $p): void {
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
-    // Avís de la primera fila: es mira cada 15 s; clic → una pregunta Sí / No per cada aparell que espera (Sí = autoritzar, No = rebutjar)
+    // Avís de la primera fila: es mira cada 5 s; clic → una pregunta Sí / No per cada aparell que espera (Sí = autoritzar, No = rebutjar)
     if (pot_entrar('terminal.php')) echo '<script>(function () {
   var b = document.getElementById("avisTerm"), n = document.getElementById("avisTermN"), CS = ' . json_encode(csrf()) . ', ocupat = false, llista = [];
   if (!b) return;
@@ -236,7 +236,7 @@ function marc(string $p): void {
     try { var f = document.getElementById("pantalla"); if (f && /terminal\.php/.test(f.contentWindow.location.pathname)) f.contentWindow.location.reload(); } catch (e) {}
   }
   b.addEventListener("click", resol);
-  setInterval(mira, 15000);
+  setInterval(mira, 5000);   // 1.39 (l\'usuari: «l\'alta tarda a sortir»): cada 5 s
 })();</script>';
     echo '</body></html>';
 }
