@@ -9,6 +9,11 @@
     if (document.body.classList.contains('entrar') || document.body.classList.contains('marc')) { top.location.href = location.href; return; }
     document.body.classList.add('dins');   // navegador sense Sec-Fetch-Dest: amaga la capçalera repetida
   }
+  // Títol de la pantalla al mig de la línia de l'empresa, en verd (22/11/2026); a l'inici (sense finestra), res
+  if (dins) try {
+    var pt = parent.document.getElementById('ptitol'), tb = document.querySelector('.finestra > .ftitol b');
+    if (pt) { pt.textContent = tb ? tb.textContent : ''; pt.hidden = !tb; }
+  } catch (e) {}
   if (document.body.classList.contains('entrar')) { try { sessionStorage.removeItem('nofs'); } catch (e) {} }   // en entrar, torna la pantalla completa
   var fr = document.getElementById('pantalla');
   function docPantalla() { try { return fr && fr.contentDocument; } catch (e) { return null; } }
