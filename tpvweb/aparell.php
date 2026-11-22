@@ -7,6 +7,9 @@
 require __DIR__ . '/inc/app.php'; require_login();
 $ofi = term_oficina() !== '';
 if (term_assignat()) { header('Location: caja.php'); exit; }   // ja autoritzat (p. ex. des de l'Oficina mentre esperava)
+// 2.67 (l'usuari): amb l'Oficina, l'alta d'aparells es fa a l'ENTRADA per passos (codi de botiga → nom del terminal → espera), amb tot buit;
+// si s'arriba aquí (aparell sense autoritzar amb la sessió oberta) es surt i es torna a l'entrada
+if ($ofi) { registre_tpv('sortir', 'aparell sense autoritzar: a l\'entrada per passos'); $_SESSION = []; session_destroy(); header('Location: login.php'); exit; }
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
