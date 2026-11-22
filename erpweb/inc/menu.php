@@ -26,7 +26,7 @@ const MENUS = [
                         ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Llistats Llibre Diari', null],
                         ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',
                         ['Utilitats d\'Apunts', null], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
-    'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-', ['Informe Z', 'llistz.php'], ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']],
+    'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-', ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']],
     'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Formats d\'impressió', 'formats.php']],
     'Formulació' => [['Entrada Fórmula', 'formula.php']],
     'Ventana' => [],
