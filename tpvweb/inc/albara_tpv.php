@@ -1,0 +1,67 @@
+<?php
+// 2.80 (l'usuari): un tiquet amb un client de FACTURACIÓ no compta a les vendes de la caixa: en acabar es fa un ALBARÀ DE VENDA
+// a la base de l'empresa (Oficina), amb les condicions del client, com «Generar albarans» de l'Oficina (erpweb/inc/albara.php):
+//   sèrie del client (o A), forma de pagament del client, número següent de la sèrie, data d'avui;
+//   preu = tarifa especial del client → la seva tarifa → la 1 (artpreu), amb el descompte d'aquella tarifa; IVA de l'article.
+// Mateixos càlculs que erpweb (alb_import_linia / alb_totals amb preus amb IVA, alb_tip 'T'). Tot amb la connexió a la base de l'empresa ($pd).
+declare(strict_types=1);
+
+function albt_q1(PDO $pd, string $sql, array $p = []): ?array { $s = $pd->prepare($sql); $s->execute($p); $r = $s->fetch(); return $r ?: null; }
+function albt_ex(PDO $pd, string $sql, array $p = []): void { $pd->prepare($sql)->execute($p); }
+
+/** Preu de l'article per al client (com alb_preu_article de l'Oficina). */
+function albt_preu(PDO $pd, int $art, array $cli): ?array {
+    $a = albt_q1($pd, 'SELECT a.art_cod, a.art_des, a.art_gru, a.art_alm, t.tpci FROM articles a LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?', [$art]);
+    if (!$a) return null;
+    $tars = array_values(array_filter([(int)($cli['cli_esp'] ?? -1), (int)($cli['cli_tar'] ?? 1), 1], fn($x) => $x > 0));
+    $p = null; foreach ($tars as $tar) { $p = albt_q1($pd, 'SELECT pv1, dto1 FROM artpreu WHERE art_cod = ? AND art_tar = ?', [$art, $tar]); if ($p) break; }
+    return ['des' => (string)$a['art_des'], 'iva' => (float)($a['tpci'] ?? 0), 'pre' => (float)($p['pv1'] ?? 0), 'dto' => (float)($p['dto1'] ?? 0), 'gru' => $a['art_gru'], 'alm' => $a['art_alm']];
+}
+
+/**
+ * Crea l'albarà. $ls: [['art' => codi, 'can' => quantitat, 'pre' => preu de la caixa (si la tarifa no en té)]].
+ * Torna ['k' => clau, 'serie', 'num', 'total', 'cli' => nom]. Llança RuntimeException si no es pot.
+ */
+function albt_crear(string $B, int $cliCod, array $ls): array {
+    $pd = pdo_mysql($B);
+    $cli = albt_q1($pd, 'SELECT cli_cod, cli_raz, cli_nom, cli_baj, cli_tar, cli_esp, cli_serie, cli_for FROM clients WHERE cli_cod = ?', [$cliCod]);
+    if (!$cli) throw new RuntimeException('El cliente de facturación ' . $cliCod . ' no existe.');
+    if (!empty($cli['cli_baj']) && $cli['cli_baj'] <= date('Y-m-d')) throw new RuntimeException('El cliente ' . $cliCod . ' está de baja.');
+    $any = (int)date('Y'); $fec = date('Y-m-d'); $serie = strtoupper(trim((string)($cli['cli_serie'] ?? ''))) ?: 'A';
+    $pago = $cli['cli_for'] !== null && $cli['cli_for'] !== '' ? (int)$cli['cli_for'] : null;
+    // línies amb el preu del client (si un article no té preu a la tarifa, el de la caixa)
+    $lin = [];
+    foreach ($ls as $l) {
+        $art = (int)($l['art'] ?? 0); $can = round((float)($l['can'] ?? 0), 3); if (!$art || $can == 0.0) continue;
+        $p = albt_preu($pd, $art, $cli); if (!$p) throw new RuntimeException('El artículo ' . $art . ' no existe en la Oficina: no se puede hacer el albarán.');
+        $pre = $p['pre'] > 0 ? $p['pre'] : round(max(0.0, (float)($l['pre'] ?? 0)), 4);
+        $imp = round($can * $pre * (1 - $p['dto'] / 100), 2);
+        $lin[] = ['art' => $art, 'des' => mb_substr($p['des'], 0, 35), 'can' => $can, 'pre' => $pre, 'iva' => $p['iva'], 'dto' => $p['dto'], 'imp' => $imp, 'gru' => $p['gru'], 'alm' => $p['alm'] ?: 1];
+    }
+    if (!$lin) throw new RuntimeException('El albarán no tiene ninguna línea.');
+    $pd->beginTransaction();
+    try {
+        $num = (int)(albt_q1($pd, 'SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
+        $k = $serie . $num;
+        albt_ex($pd, "INSERT INTO albcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts) VALUES (?,?,?,?,?,?, 'T', NULL, ?, ?, 0, 0)",
+            [$any, $k, $num, $serie, $cliCod, $fec, $fec, $pago]);
+        $n = 0; $per = [];
+        foreach ($lin as $l) {
+            albt_ex($pd, "INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_car, lin_env, lin_enc, lin_st)
+                VALUES (?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,NULL,?,?,?,NULL,1, 'N','N','N', 1)",
+                [$any, $k, ++$n, $serie, $num, $l['art'], $l['des'], $l['can'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $l['imp'], $fec, $cliCod, $l['gru'], $fec, $l['art'], $l['alm']]);
+            $iv = (string)(float)$l['iva']; $per[$iv] = ($per[$iv] ?? 0) + $l['imp'];
+        }
+        // totals (preus amb IVA, com alb_totals de l'Oficina amb alb_tip 'T' i sense descompte general)
+        ksort($per, SORT_NUMERIC); if (count($per) > 3) throw new RuntimeException('Un albarán no puede tener más de 3 tipos de IVA.');
+        $t = ['alb_pts' => 0.0, 'alb_des' => 0.0]; $i = 0;
+        foreach ($per as $iva => $brut) { $i++; $iv = (float)$iva; $base = round($brut / (1 + $iv / 100), 2);
+            $t["alb_bru$i"] = round($brut, 2); $t["alb_bim$i"] = $base; $t["alb_iva$i"] = round($brut - $base, 2); $t["alb_tiva$i"] = $iv; $t["alb_req$i"] = 0; $t["alb_treq$i"] = 0; $t['alb_pts'] += $brut; }
+        for ($j = $i + 1; $j <= 3; $j++) { $t["alb_bru$j"] = 0; $t["alb_bim$j"] = 0; $t["alb_iva$j"] = 0; $t["alb_tiva$j"] = 0; $t["alb_req$j"] = 0; $t["alb_treq$j"] = 0; }
+        $t['alb_pts'] = round($t['alb_pts'], 2);
+        $set = []; $vals = []; foreach ($t as $c => $v) { $set[] = "`$c` = ?"; $vals[] = $v; }
+        albt_ex($pd, 'UPDATE albcab SET ' . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vals, [$any, $k]));
+        $pd->commit();
+    } catch (Throwable $e) { if ($pd->inTransaction()) $pd->rollBack(); throw $e; }
+    return ['k' => $k, 'serie' => $serie, 'num' => $num, 'any' => $any, 'total' => $t['alb_pts'], 'cli' => trim((string)($cli['cli_raz'] ?: $cli['cli_nom']))];
+}

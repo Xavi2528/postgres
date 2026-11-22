@@ -390,6 +390,53 @@ if ($a === 'clientes') {
 /** Codi únic de cada tiquet (UUID que posa la caixa, 21/11/2026): si la resposta del servidor es perd i la caixa torna a enviar
  *  el mateix tiquet, no es grava dos cops; es torna el que ja hi ha. Base per cobrar sense connexió (els tiquets s'enviaran després).
  *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció (com enc_nota_tabla). */
+// ---------- 2.80: CLIENT DE FACTURACIÓ → ALBARÀ DE VENDA a l'Oficina (no compta a les vendes de la caixa) ----------
+// albara_cli: crea l'albarà amb les condicions del client (inc/albara_tpv.php). albara_cobra: si el client paga ara, MOVIMENT DE FACTURACIÓ
+// (entrada d'efectiu a la caixa, tipus de moviment «FACTURACIÓ») + ENTREGA A COMPTE del client a l'Oficina (facrec, 'ACOMPTE', a la Subcompta Caixa
+// de la botiga), que s'aplica sola quan se li fa la factura (erpweb inc/venciments.php).
+if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    require_once __DIR__ . '/inc/albara_tpv.php';
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Elige un cajero.'], 400);
+    $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina: no se pueden hacer albaranes.'], 400);
+    $tie = (int)($_SESSION['tienda_cod'] ?? 0);
+    if ($a === 'albara_cli') {
+        $x = $in['cliext'] ?? null; if (!is_array($x) || ($x['o'] ?? '') !== 'F' || (int)($x['c'] ?? 0) < 1) json_out(['error' => 'Falta el cliente de facturación.'], 400);
+        try { $r = albt_crear($B, (int)$x['c'], is_array($in['lineas'] ?? null) ? $in['lineas'] : []); }
+        catch (RuntimeException $e) { json_out(['error' => $e->getMessage()], 400); }
+        catch (Throwable $e) { error_log('tpvweb albara_cli: ' . $e->getMessage()); json_out(['error' => 'No se pudo hacer el albarán: ' . err_msg($e)], 500); }
+        registre_tpv('albara', $r['serie'] . '-' . $r['num'] . ' · client fact. ' . (int)$x['c'] . ' · ' . number_format($r['total'], 2, ',', '.'), (int)$caj['g_cod']);
+        json_out(['ok' => true] + $r);
+    }
+    // albara_cobra
+    $any = (int)($in['any'] ?? 0); $k = (string)($in['k'] ?? ''); $cli = (int)($in['cli'] ?? 0); $imp = round((float)($in['importe'] ?? 0), 2);
+    if ($imp <= 0 || $imp > 100000) json_out(['error' => 'Importe no válido.'], 400);
+    $tp = q1("SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_tip = 0 AND UPPER(g_des) LIKE '%FACTUR%' ORDER BY g_sal DESC, g_cod LIMIT 1");
+    if (!$tp) json_out(['error' => 'No hay ningún tipo de movimiento de ENTRADA llamado «FACTURACIÓN»: créalo en la Oficina (tipos de cobro / movimientos).'], 400);
+    $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
+    try {
+        $pd = pdo_mysql($B);
+        $alb = albt_q1($pd, 'SELECT alb_clave, alb_serie, alb_num, alb_cli FROM albcab WHERE `any` = ? AND alb_clave = ? AND alb_cli = ?', [$any, $k, $cli]);
+        if (!$alb) json_out(['error' => 'No se encuentra el albarán ' . $k . '.'], 400);
+        $nomC = (string)(albt_q1($pd, "SELECT COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n FROM clients WHERE cli_cod = ?", [$cli])['n'] ?? '');
+        $cta = trim((string)(albt_q1($pd, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [$tie])['em_cta'] ?? ''));
+        $ref = 'A/C ALB ' . $alb['alb_serie'] . '-' . $alb['alb_num'];
+        // 1) entrega a compte del client a l'Oficina (s'aplicarà a la factura)
+        $pd->beginTransaction();
+        $nAc = (int)(albt_q1($pd, "SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM facrec WHERE alb_clavef = 'ACOMPTE' AND alb_any = ? FOR UPDATE", [$any])['n'] ?? 1);
+        albt_ex($pd, "INSERT INTO facrec (alb_clavef, alb_any, alb_num, alb_clave, alb_cli, alb_fec, alb_fecf, alb_pts, alb_fact, alb_serie, alb_rem, alb_ptsf, alb_cta, alb_ctab, alb_anyt)
+            VALUES ('ACOMPTE',?,?,?,?,?,?,?,0,'',0,?,?,?,?)", [$any, $nAc, 'A/C ' . $nAc, $cli, date('Y-m-d'), date('Y-m-d'), $imp, $imp, $cta, $cta, $any]);
+        // 2) moviment de FACTURACIÓ a la caixa (entrada d'efectiu): si falla, es desfà l'entrega a compte
+        try {
+            ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               [$z, (int)$alb['alb_num'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $imp, null, mb_substr($nomC, 0, 30),
+                (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0, null]);
+        } catch (Throwable $e) { $pd->rollBack(); throw $e; }
+        $pd->commit();
+    } catch (Throwable $e) { if (isset($pd) && $pd->inTransaction()) $pd->rollBack(); error_log('tpvweb albara_cobra: ' . $e->getMessage()); json_out(['error' => 'No se pudo cobrar: ' . err_msg($e)], 500); }
+    registre_tpv('albara_cobra', $ref . ' · A/C ' . $nAc . ' · ' . number_format($imp, 2, ',', '.'), (int)$caj['g_cod']);
+    json_out(['ok' => true, 'ac' => $nAc, 'ref' => $ref]);
+}
 /** 2.79: client d'una ALTRA BOTIGA o de FACTURACIÓ en un tiquet (no és al fitxer de la botiga: el tiquet porta tpv_cli buit).
  *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció. */
 function tic_cliext_tabla(): bool {

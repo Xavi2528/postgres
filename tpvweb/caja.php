@@ -1462,6 +1462,7 @@ $('btnTotal').onclick = () => {
   if (encRef && encRef.mod && encRef.efe > 0 && total() < encRef.efe - 0.004) { toast('El total (' + es(total()) + ' €) no pot ser menor que el que ja s\'ha donat a compte (' + es(encRef.efe) + ' €).'); return; }
   if (encModo()) { if (!cajero) { abreCajeros(true); return; } abreEncForm(); return; }   // encàrrec: el TOTAL obre la fitxa en lloc del cobrament
   const t = aPagar();
+  if (cli && cli.ext && cli.ext.o === 'F') { if (!cajero) { abreCajeros(true); return; } albaraClient(); return; }   // 2.80: client de facturació → ALBARÀ
   if (t < 0) { if (!cajero) { abreCajeros(true); return; } abreDev(); return; }   // tiquet en negatiu: devolució amb moviment de sortida
   abreCobro({t, lbl: 'TOTAL TICKET', sub: encRef && encRef.efe > 0 ? 'Total ' + es(total()) + ' − a compte ' + es(encRef.efe) : '', paga: cobraTicket});
   if (buf !== '' && parseFloat(buf) >= t) { $('efe').value = buf.replace('.', ','); buf = ''; pintaTicket(); pintaCobro(); }
@@ -1599,6 +1600,33 @@ async function cobraTicket(cobro, efectivo, imp, extra) {
   return '';
 }
 function netejaTicket() { lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking(); }
+// ---------- 2.80: CLIENT DE FACTURACIÓ → ALBARÀ DE VENDA a l'Oficina (no compta a les vendes de la caixa) ----------
+// En acabar, l'albarà amb les condicions del client (preus de la seva tarifa). Després: «¿Cobra ahora?» → moviment de FACTURACIÓ a la caixa
+// (entrada d'efectiu) + ENTREGA A COMPTE a l'Oficina, que es descomptarà quan se li faci la factura.
+let albFent = false;
+async function albaraClient() {
+  if (albFent) return;
+  if (total() <= 0) { await avis('Un albarán de venta ha de tener importe (las devoluciones de un cliente de facturación se hacen en la Oficina).'); return; }
+  if (!await siNo('Cliente de facturación: ' + cli.n + '.\n¿Hacer ALBARÁN DE VENTA con sus precios? No cuenta en las ventas de la caja.')) return;
+  albFent = true;
+  const nom = cli.n, ext = cli.ext;
+  const j = await apiPost('albara_cli', {cajero: cajero.c, cliext: ext, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre}))});
+  albFent = false;
+  if (!j || j.error) { await avis((j && j.error) || 'No se pudo hacer el albarán.'); return; }
+  netejaTicket();
+  const ref = j.serie + '-' + j.num;
+  if (await siNo('ALBARÁN ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' €\n\n¿El cliente PAGA AHORA? (quedará como entrega a cuenta para su factura)')) {
+    const v = await demana('IMPORTE QUE PAGA (albarán ' + es(j.total) + ' €)', String(j.total).replace('.', ','), 'num', 10);
+    const imp = v === null ? 0 : r2(parseFloat(String(v).replace(',', '.')) || 0);
+    if (imp > 0) {
+      const c = await apiPost('albara_cobra', {cajero: cajero.c, any: j.any, k: j.k, cli: ext.c, importe: imp});
+      if (!c || c.error) { await avis('El albarán ' + ref + ' está hecho, pero NO se ha cobrado: ' + ((c && c.error) || 'error') + '\nSe puede cobrar en la Oficina (entrega a cuenta).'); return; }
+      toast('Albarán ' + ref + ' · cobrado ' + es(imp) + ' € (movimiento de facturación · A/C ' + c.ac + ')', 6000);
+      return;
+    }
+  }
+  toast('Albarán ' + ref + ' · ' + nom + ' · ' + es(j.total) + ' € (sin cobrar: irá a su factura)', 6000);
+}
 
 // ---------- COBRAR SENSE CONNEXIÓ (fases 3 i 4, 2.44 · 21/11/2026) ----------
 // Si el servidor no contesta, el tiquet es guarda en aquest aparell (localStorage), s'imprimeix aquí mateix amb una referència
