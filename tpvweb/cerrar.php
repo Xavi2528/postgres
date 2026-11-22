@@ -15,6 +15,13 @@ if (!$sal) { head('Cerrar caja', 'cierres.php'); echo '<p class="err">No hay un 
 $z = (int)$sal['num_z'];
 $zant = round((float)($sal['tic_zant'] ?? 0), 2);
 $hayTic = (bool)q1('SELECT 1 x FROM t21cab WHERE tpv_z = ? LIMIT 1', [$z]);
+// 2.92 (l'usuari): sense tiquets, en entrar a tancar caixa ja no se segueix: rètol i tornar
+if (!$hayTic && $_SERVER['REQUEST_METHOD'] !== 'POST' && !isset($_GET['hecho'])) {
+    head('Cerrar caja', 'funciones.php');
+    echo '<div class="card" style="max-width:560px;margin:30px auto;text-align:center"><div style="font-size:64px">🧾</div><h1 style="color:var(--bad);font-size:32px">NO HAY TICKETS PARA CERRAR</h1>'
+       . '<p class="mut">Z ' . $z . ' · ' . h(term_txt()) . '</p><p><a class="btn" href="funciones.php" style="font-size:22px;padding:14px 28px">Volver</a></p></div>';
+    foot(); exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -37,8 +44,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $r = resumen_z($z);
         $totCai = round($zant + $r['efe'] + $r['ent'] - $r['sal'], 2);
         $totSal = round($totCai - $tSal, 2); $cua = round($totSal - $tCan, 2); $next = $tCan;
-        // Como el tpvwin: si hay CANVI y el descuadre pasa de 3 €, pregunta "VOLS REVISAR LES MONEDES ?" (una sola vez)
-        if ($tCan != 0.0 && abs($cua) > 3 && empty($_POST['rev'])) $quadErr = true;
+        // Si el descuadre pasa de 3 €, pregunta "VOLS REVISAR LES MONEDES ?" (una sola vez). 2.92 (l'usuari): també SENSE canvi
+        // (abans, com el tpvwin, només amb canvi, i sense canvi la caixa es tancava sense mirar el quadrament)
+        if (abs($cua) > 3 && empty($_POST['rev'])) $quadErr = true;
     }
     if (!$err && empty($quadErr)) {
         $hora = date('G:i'); $fecha = date('Y-m-d');
@@ -242,6 +250,11 @@ function pendentsOff() { try { const l = JSON.parse(localStorage.getItem('tpv_cu
   document.body.appendChild(a);
 })();
 function tancar() {
+  // 2.92 (l'usuari): sense diners de canvi, es pregunta abans de tancar
+  if ((parseFloat(document.getElementById('tcan').textContent) || 0) === 0 && !tancar.siCanvi) {
+    if (!confirm('NO DEIXES DINERS DE CANVI.\n\nTancar la caixa igualment?')) { panel('can'); return; }
+    tancar.siCanvi = true;
+  }
   const n = pendentsOff();
   if (n) { alert('NO SE PUEDE CERRAR LA CAJA: hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' sin conexión pendiente' + (n === 1 ? '' : 's') + ' de enviar.\n\nVuelve a la caja: se envían solos cuando hay conexión (el aviso naranja desaparece).'); return; }
   if (enviando) return; enviando = true; document.getElementById('bOk').disabled = true; f.submit(); }
