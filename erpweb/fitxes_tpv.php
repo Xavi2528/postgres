@@ -41,11 +41,13 @@ const FT = [
 ];
 // sense ?t=: ÍNDEX amb les icones (com el submenú de FACWIN General > Grups Generals, i a sota Grups Generals TPV)
 if (!isset(FT[$_GET['t'] ?? ''])) {
-    head('Grups Generals');
-    finestra('Grups Generals', 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
+    $nomesTpv = ($_GET['g'] ?? '') === 'tpv';   // 1.52 (l'usuari): menú Botigues TPV > Utilitats Botigues (només les de les botigues)
+    $tit = $nomesTpv ? 'Utilitats Botigues' : 'Grups Generals';
+    head($tit);
+    finestra($tit, 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
     $ics = function (string $g): string { $o = ''; foreach (FT as $k => $x) if ($x['grup'] === $g) $o .= '<a class="botic" href="fitxes_tpv.php?t=' . $k . '" style="text-decoration:none"><span class="ic" aria-hidden="true">' . $x['ic'] . '</span>' . h(t($x['titol'])) . '</a>'; return $o; };
-    echo '<h3 style="margin:6px 0">' . h(t('Grups Generals')) . '</h3><div class="boticons" role="toolbar">' . $ics('gen') . '</div>';
-    echo '<h3 style="margin:14px 0 6px">' . h(t('Grups Generals TPV')) . ' <small class="mut">(' . h(t('comuns a totes les botigues')) . ')</small></h3><div class="boticons" role="toolbar">' . $ics('tpv')
+    if (!$nomesTpv) echo '<h3 style="margin:6px 0">' . h(t('Grups Generals')) . '</h3><div class="boticons" role="toolbar">' . $ics('gen') . '</div>';
+    echo '<h3 style="margin:' . ($nomesTpv ? '6' : '14') . 'px 0 6px">' . h(t('Grups Generals TPV')) . ' <small class="mut">(' . h(t('comuns a totes les botigues')) . ')</small></h3><div class="boticons" role="toolbar">' . $ics('tpv')
        . '<a class="botic" href="tipmov.php" style="text-decoration:none"><span class="ic" aria-hidden="true">💳</span>' . h(t('Tipus Moviments')) . '</a></div>';
     finestra_fi(); foot(); exit;
 }
@@ -147,7 +149,8 @@ try {
 
 head($F['titol']);
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-finestra($F['titol'], 'eines', [['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['txt', 'Grups Generals', 'href:fitxes_tpv.php'], ['sortir', 'Sortir', $F['bot'] ? 'href:botiga.php' : 'href:fitxes_tpv.php']], $avis);
+$torna = $F['bot'] ? 'fitxes_tpv.php?g=tpv' : 'fitxes_tpv.php';   // 1.52: les de botigues tornen a Utilitats Botigues
+finestra($F['titol'], 'eines', [['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['txt', $F['bot'] ? 'Utilitats Botigues' : 'Grups Generals', 'href:' . $torna], ['sortir', 'Sortir', 'href:' . $torna]], $avis);
 $opPassar = ''; foreach ($ls as $k => $r) if (count($F['clau']) === 1) $opPassar .= '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h(trim((string)($r['g_des'] ?? ''))) . '</option>';
 // 1.51: les ACTIVES (en ús) d'una fitxa bloquejada, només per mirar
 $actius = []; if (!empty($F['bloc'])) foreach ($ls as $k => $r) { $u = ft_usos($F['usos'], (int)$k); if ($u) $actius[$k] = $u; }

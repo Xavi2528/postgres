@@ -281,6 +281,7 @@ return [
     'Afegir' => 'Añadir', 'albarans' => 'albaranes', 'Per cobrar un albarà d\'un client que no té marcat «Cobrament albarà».' => 'Para cobrar un albarán de un cliente que no tiene marcado «Cobro albarán».',
     'Cobrament d\'albarans (com FACWIN Cobrament albarà)' => 'Cobro de albaranes (como FACWIN Cobrar albarán)',
     'Utilitats' => 'Utilidades', 'Fitxes generals de les botigues' => 'Fichas generales de las tiendas',
+    'Utilitats Botigues' => 'Utilidades Tiendas',
     'El número d\'una tarifa no es pot canviar' => 'El número de una tarifa no se puede cambiar', 'està activa' => 'está activa', 'no es pot tocar.' => 'no se puede tocar.',
     'Activa' => 'Activa', 'activa' => 'activa', 'Nom Tarifa' => 'Nombre Tarifa', 'Grup Article' => 'Grupo Artículo', 'Grup Facturació' => 'Grupo Facturación', 'Grup Producció' => 'Grupo Producción', 'Grup Factura Client' => 'Grupo Factura Cliente',
     'Ruta' => 'Ruta', 'Grup Client' => 'Grupo Cliente', 'Centre Fabricació' => 'Centro Fabricación', 'Tipus Article' => 'Tipo Artículo', 'Grups Generals TPV' => 'Grupos Generales TPV',

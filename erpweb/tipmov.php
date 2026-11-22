@@ -66,7 +66,7 @@ try { foreach (q('SELECT * FROM t41tip ORDER BY g_cod, tienda') as $r) $ls[(int)
 catch (Throwable $e) { error_log('erpweb tipmov llista: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 head('Tipus Moviments');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-finestra('Tipus Moviments', 'eines', [['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['txt', 'Botigues', 'href:botiga.php'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
+finestra('Tipus Moviments', 'eines', [['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['txt', 'Utilitats Botigues', 'href:fitxes_tpv.php?g=tpv'], ['sortir', 'Sortir', 'href:fitxes_tpv.php?g=tpv']], $avis);
 $tips = [0 => t('Entrada'), 1 => t('Sortida'), 2 => t('Informatiu (tiquet a 0)')];
 $opPassar = ''; foreach ($ls as $c => $r) $opPassar .= '<option value="' . (int)$c . '">' . (int)$c . ' - ' . h(trim((string)$r['g_des'])) . '</option>';
 $fila = function (string $k, array $r, bool $nou) use ($tips, $opPassar): string {
