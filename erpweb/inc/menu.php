@@ -167,9 +167,8 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     $tg = $target ? ' target="' . h($target) . '"' : '';
     // Com la barra de títol de FACWIN: només l'empresa i l'any (per sortir: Empresa > Sortir; pantalla completa: F11)
     // ptitol: el títol de la pantalla oberta, al mig de la línia de l'empresa i en verd (el posa erp.js de la pantalla; 22/11/2026)
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
-       . '<a href="salir.php" target="_top" id="tancar" class="tancar" title="' . h(t('Tancar l\'Oficina')) . '" aria-label="' . h(t('Tancar l\'Oficina')) . '">'
-       . '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></header>';
+    // Sense la X de tancar a la línia de l'empresa (22/11/2026, norma de l'usuari: ja hi ha Sortir a cada pantalla; l'Oficina es tanca amb Empresa > Sortir)
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b><span class="sp"></span><span class="ptitol" id="ptitol" hidden></span></header>';
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h(t($nom)) . '</button><div class="drop" role="menu">';
