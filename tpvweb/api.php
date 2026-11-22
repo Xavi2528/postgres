@@ -350,6 +350,27 @@ if ($a === 'cli_varis' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($a === 'clientes') {
     $s = trim((string)($_GET['q'] ?? ''));
     if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
+    // 2.79 (l'usuari): la lupa també busca a ALTRES BOTIGUES (o=A) i a FACTURACIÓ (o=F, clients de l'Oficina). Aquests van al tiquet
+    // però NO es copien al fitxer de la botiga: tornen c = 0 (cap client de la botiga) i ext = {o, c, tie} (es desa a tpw_tic_cliext).
+    $o = (string)($_GET['o'] ?? 'B');
+    if (in_array($o, ['A', 'F'], true)) {
+        $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out([]);
+        $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%'; $dig = preg_replace('/\D/', '', $s); $lt = strlen($dig) >= 3 ? '%' . $dig . '%' : '-';
+        $tieAra = (int)($_SESSION['tienda_cod'] ?? 0);
+        try {
+            if ($o === 'A') {
+                $rows = q("SELECT tienda tie, cli_cod c, cli_nom n, cli_te1 tel, cli_pob pob FROM `$B`.t12cli WHERE tienda <> ? AND cli_fecb IS NULL
+                    AND (cli_nom LIKE ? OR cli_nom1 LIKE ? OR CAST(cli_cod AS CHAR) = ? OR REPLACE(REPLACE(COALESCE(cli_te1, ''), ' ', ''), '.', '') LIKE ? OR REPLACE(REPLACE(COALESCE(cli_te2, ''), ' ', ''), '.', '') LIKE ?)
+                    ORDER BY cli_nom LIMIT 40", [$tieAra, $l, $l, $s, $lt, $lt]);
+            } else {
+                $rows = q("SELECT 0 tie, cli_cod c, COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n, cli_te1 tel, cli_pob pob FROM `$B`.clients WHERE cli_baj IS NULL
+                    AND (cli_raz LIKE ? OR cli_nom LIKE ? OR CAST(cli_cod AS CHAR) = ? OR cli_dni LIKE ? OR REPLACE(REPLACE(COALESCE(cli_te1, ''), ' ', ''), '.', '') LIKE ?)
+                    ORDER BY n LIMIT 40", [$l, $l, $s, $l, $lt]);
+            }
+        } catch (Throwable $e) { error_log('tpvweb clientes ' . $o . ': ' . $e->getMessage()); json_out([]); }
+        json_out(array_map(fn($r) => ['c' => 0, 'n' => (string)$r['n'], 't' => 1, 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0,
+            'ext' => ['o' => $o, 'c' => (int)$r['c'], 'tie' => (int)$r['tie']]], $rows));
+    }
     $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
     $w = 'cli_nom LIKE ? OR cli_nom1 LIKE ?'; $p = [$l, $l];
     if (ctype_digit($s)) { $w .= ' OR cli_cod = ?'; $p[] = (int)$s; }
@@ -369,6 +390,28 @@ if ($a === 'clientes') {
 /** Codi únic de cada tiquet (UUID que posa la caixa, 21/11/2026): si la resposta del servidor es perd i la caixa torna a enviar
  *  el mateix tiquet, no es grava dos cops; es torna el que ja hi ha. Base per cobrar sense connexió (els tiquets s'enviaran després).
  *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció (com enc_nota_tabla). */
+/** 2.79: client d'una ALTRA BOTIGA o de FACTURACIÓ en un tiquet (no és al fitxer de la botiga: el tiquet porta tpv_cli buit).
+ *  Ojo: CREATE TABLE fa commit implícit → cridar-la ABANS d'obrir la transacció. */
+function tic_cliext_tabla(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    try { db()->query('SELECT 1 FROM tpw_tic_cliext LIMIT 1'); return $ok = true; }
+    catch (Throwable $e) {
+        try { db()->exec("CREATE TABLE tpw_tic_cliext (tienda SMALLINT NOT NULL DEFAULT 0, tpv_z INT NOT NULL, tpv_doc INT NOT NULL, origen CHAR(1) NOT NULL, cli_cod INT NOT NULL,
+            cli_tie INT NULL, cli_nom VARCHAR(60) NULL, creat DATETIME NOT NULL, PRIMARY KEY (tienda, tpv_z, tpv_doc))" . (cfg('driver') === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '')); return $ok = true; }
+        catch (Throwable $e2) { error_log('tpvweb tpw_tic_cliext: ' . $e2->getMessage()); return $ok = false; }
+    }
+}
+/** Valida el client extern que envia la caixa ({o: A|F, c, tie}) i en torna el nom (null si no és vàlid). */
+function cliext_valida($x): ?array {
+    if (!is_array($x) || !in_array($x['o'] ?? '', ['A', 'F'], true) || (int)($x['c'] ?? 0) < 1) return null;
+    $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) return null;
+    try {
+        $r = $x['o'] === 'A'
+            ? q1("SELECT cli_nom n FROM `$B`.t12cli WHERE tienda = ? AND cli_cod = ?", [(int)($x['tie'] ?? 0), (int)$x['c']])
+            : q1("SELECT COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n FROM `$B`.clients WHERE cli_cod = ?", [(int)$x['c']]);
+    } catch (Throwable $e) { return null; }
+    return $r ? ['o' => $x['o'], 'c' => (int)$x['c'], 'tie' => $x['o'] === 'A' ? (int)$x['tie'] : null, 'n' => mb_substr((string)$r['n'], 0, 60)] : null;
+}
 function tic_uuid_tabla(): bool {   // false = no s'ha pogut crear: es cobra igual, sense el control de repetits
     static $ok = null; if ($ok !== null) return $ok;
     // ref / fec_off (2.44): tiquet fet SENSE CONNEXIÓ → referència provisional que porta el paper (T2-OFF-0015) i data/hora de quan es va fer
@@ -449,6 +492,10 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $cli = q1('SELECT cli_cod, cli_tarf, cli_nom FROM t12cli WHERE cli_cod = ?', [(int)$in['cliente']]);
         if (!$cli) json_out(['error' => 'Cliente no encontrado.'], 400);
     }
+    // 2.79: client d'una altra botiga o de facturació (va al tiquet, no al fitxer de la botiga)
+    $cliExt = !$cli && !empty($in['cliext']) && !$off ? cliext_valida($in['cliext']) : null;
+    if (!empty($in['cliext']) && !$cli && !$off && !$cliExt) json_out(['error' => 'Cliente no encontrado.'], 400);
+    if ($cliExt && !tic_cliext_tabla()) $cliExt = null;
     $tarifaDef = max(1, (int)($in['tarifa'] ?? 1));
     $cob = null;
     if (!empty($in['cobro'])) {
@@ -541,6 +588,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                  $off ? $off['ref'] : null, $off ? date('Y-m-d H:i:s', $off['ts']) : null]);
             ex('INSERT INTO t21cab (tpv_z, tpv_doc, tpv_fec, tpv_ser, tpv_cai, tpv_nom, tpv_cli, tpv_hor, tpv_tot, tpv_efe, tpv_can, tpv_tmon, tpv_cob, tpv_ten, tpv_win, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$z, $doc, $fec, '1', (int)$caj['g_cod'], $nom, $cli ? (int)$cli['cli_cod'] : null, $horTic, $sinImp ? 0 : $tot, $sinImp ? 0 : $efe, $sinImp ? 0 : $camb, 0, $cob ? (int)$cob['g_cod'] : ($dev ? (int)$dev['g_cod'] : null), 'A', term_nom(), $tur]);
+            if ($cliExt) ex('INSERT INTO tpw_tic_cliext (tienda, tpv_z, tpv_doc, origen, cli_cod, cli_tie, cli_nom, creat) VALUES (?,?,?,?,?,?,?,?)',
+                [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc, $cliExt['o'], $cliExt['c'], $cliExt['tie'], $cliExt['n'], date('Y-m-d H:i:s')]);
             if ($dev) {              // la devolució: moviment de SORTIDA d'efectiu lligat al tiquet
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $fec, $ahora, (int)$dev['g_cod'], mb_substr((string)$dev['g_des'], 0, 20), mb_substr('DEV. TIQ. ' . $doc . ($dev['txt'] !== '' ? ' ' . $dev['txt'] : ''), 0, 30), round(-$tot, 2),

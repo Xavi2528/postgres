@@ -88,6 +88,8 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 <!-- CLIENT: teclat numèric per al codi; la lupa obre el teclat sencer per buscar-lo pel nom -->
 <div class="modal kbm" id="mCli"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2>
   <form class="clibus" id="cliF" data-enter-envia><input id="cliQ" placeholder="Telèfon o codi del client" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="cliLupa" title="Buscar pel nom (teclat sencer)">🔍</button></form>
+  <?php // 2.79 (l'usuari): on es busca: aquesta botiga, les altres botigues o facturació (clients de l'Oficina); els de fora van al tiquet però no al fitxer de la botiga ?>
+  <div class="cliorig" id="cliOrig" style="display:flex;gap:6px;margin-top:6px"><button type="button" data-o="B" class="on">Esta tienda</button><button type="button" data-o="A">Otras tiendas</button><button type="button" data-o="F">Facturación</button></div>
   <div class="climid"><div id="cliRes" class="clires"><p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p></div>
     <div class="clinum" id="cliNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
   <div id="cliTec" class="tecw" style="display:none"><div data-teclado></div></div>
@@ -154,6 +156,8 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 .kbm .clibus{display:flex;gap:8px}.kbm .clibus input{flex:1;font-size:26px;padding:6px 10px}
 .kbm .clibus button{font-size:30px;padding:2px 18px;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
 .kbm .clibus button.on{background:linear-gradient(#e3f0ff,#b9d4f5);border-color:#0a6fd6}
+.cliorig button{flex:1;font-size:17px;padding:8px 10px;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer;color:#333}
+.cliorig button.on{background:linear-gradient(#e3f0ff,#b9d4f5);border-color:#0a6fd6;color:#0a3f8a;font-weight:700}
 .kbm .climid{display:flex;gap:12px;margin-top:8px;align-items:flex-start}
 .kbm .clires{flex:1;max-height:46vh;overflow:auto;min-height:120px}.kbm .clires .mrow{font-size:19px;padding:12px}
 .kbm .clinum{display:grid;grid-template-columns:repeat(3,76px);gap:5px;user-select:none;-webkit-user-select:none}
@@ -1351,17 +1355,20 @@ $('tarList').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) re
 function setCli(c) { cli = c; if (c && tarPend) tarifa = tarPend; else if (c) tarifa = D.tarifas.some(t => t.c === c.t) ? c.t : 1; else tarifa = 1; tarPend = 0; pintaTarifa(); }
 $('btnCli').onclick = () => { cliCobro = null; cliAbre('Client'); };
 $('cliNo').onclick = () => { setCli(null); shut('mCli'); if (cliCobro) { cliCobro = null; open('mForma'); $('formErr').textContent = 'Sense client no es pot fiar: tria un altre cobrament.'; } };
-let tm, cliL = [];
+let tm, cliL = [], cliOrig = 'B';   // 2.79: on es busca (B aquesta botiga, A altres botigues, F facturació)
+const cliRef = c => c.ext ? (c.ext.o === 'F' ? 'fact. #' : 'tda. ' + c.ext.tie + ' · #') + c.ext.c : '#' + c.c;
 async function cliBusca() {
   const q = $('cliQ').value.trim(); if (!q) { cliL = []; $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>'; return; }
-  const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || $('cliQ').value.trim() !== q) return; cliL = r;
-  $('cliRes').innerHTML = r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(#${c.c})</small></button>`).join('') || '<p class="mut">Sin resultados</p>';
+  const o = cliOrig, r = await api('clientes', '&o=' + o + '&q=' + encodeURIComponent(q)); if (!r || $('cliQ').value.trim() !== q || o !== cliOrig) return; cliL = r;
+  $('cliRes').innerHTML = r.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}">${esc(c.n)} <small>(${esc(cliRef(c))})</small></button>`).join('') || '<p class="mut">Sin resultados</p>';
 }
+$('cliOrig').onclick = e => { const b = e.target.closest('[data-o]'); if (!b) return; cliOrig = b.dataset.o;
+  $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x === b)); cliBusca(); $('cliQ').focus(); };
 $('cliQ').oninput = () => { clearTimeout(tm); tm = setTimeout(cliBusca, 250); };
 // ENTER: el client amb aquest codi exacte (o l'únic que surt)
 async function cliEnter() {
   clearTimeout(tm); await cliBusca(); const q = $('cliQ').value.trim();
-  const c = cliL.find(x => String(x.c) === q) || (cliL.length === 1 ? cliL[0] : null);
+  const c = cliL.find(x => String(x.ext ? x.ext.c : x.c) === q) || (cliL.length === 1 ? cliL[0] : null);
   if (c) cliTria(c);
 }
 $('cliF').onsubmit = e => { e.preventDefault(); cliEnter(); };   // ENTER (teclat físic o el de pantalla)
@@ -1379,6 +1386,8 @@ function cliModo(tec) {
 $('cliLupa').onclick = () => cliModo(!$('mCli').classList.contains('tec'));
 function cliAbre(tit) {
   document.querySelector('#mCli h2').textContent = tit; $('cliQ').value = ''; cliL = [];
+  cliOrig = 'B'; $('cliOrig').querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === 'B'));   // cada vegada comença per aquesta botiga
+  $('cliOrig').style.display = cliCobro ? 'none' : 'flex';   // per fiar només serveixen els d'aquesta botiga
   $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
   $('cliVar').style.display = cliCobro ? '' : 'none';            // només per fiar: client VARIS (nom + telèfon), si no el tenim fitxat
   open('mCli'); setTimeout(() => cliModo(false), 50);
@@ -1398,6 +1407,7 @@ $('cliRes').onclick = e => {
   const b = e.target.closest('[data-c]'); if (b) cliTria(JSON.parse(b.dataset.c));
 };
 function cliTria(c) {
+  if (c.ext && cliCobro) { avis('Para fiar hace falta un cliente de ESTA tienda (los de otras tiendas o de facturación solo van en el ticket).'); return; }
   setCli(c); shut('mCli');
   if (cliCobro) { const o = cliCobro; cliCobro = null; formSel = o; open('mForma'); pregunta(); }   // venia del cobrament: ara ja es pot fiar
 }
@@ -1562,7 +1572,7 @@ function nouUuid() {
 }
 async function cobraTicket(cobro, efectivo, imp, extra) {
   const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
-  const body = Object.assign({cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
+  const body = Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
   const sig = JSON.stringify([body.cliente, body.tarifa, body.cobro, body.parking, body.enc, body.lineas, body.devol || null]);   // l'efectiu entregat no compta: és el mateix tiquet
   if (!ticUuid || ticUuid.sig !== sig) ticUuid = {sig, id: nouUuid()};
   body.uuid = ticUuid.id;

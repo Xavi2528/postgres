@@ -3,6 +3,9 @@ require __DIR__ . '/inc/app.php'; require_login();
 $z = (int)($_GET['z'] ?? 0); $doc = (int)($_GET['doc'] ?? 0);
 $c = q1('SELECT h.*, c.cli_nom, t.g_des cobro FROM t21cab h LEFT JOIN t12cli c ON c.cli_cod = h.tpv_cli LEFT JOIN t41tip t ON t.g_cod = h.tpv_cob WHERE h.tpv_z = ? AND h.tpv_doc = ?', [$z, $doc]);
 if (!$c) { http_response_code(404); exit('Ticket no encontrado'); }
+// 2.79: client d'una altra botiga o de facturació (no és al fitxer de la botiga)
+if (empty($c['cli_nom'])) { try { $x = q1('SELECT origen, cli_cod, cli_tie, cli_nom FROM tpw_tic_cliext WHERE tienda = ? AND tpv_z = ? AND tpv_doc = ?', [!empty($_SESSION['en_empresa']) ? (int)($_SESSION['tienda_cod'] ?? 0) : 0, $z, $doc]);
+    if ($x) $c['cli_nom'] = $x['cli_nom'] . ' (' . ($x['origen'] === 'F' ? 'fact. ' : 'tda. ' . (int)$x['cli_tie'] . ' · ') . '#' . (int)$x['cli_cod'] . ')'; } catch (Throwable $e) {} }
 $lin = q('SELECT * FROM t21lin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $doc]);
 $emp = tiquet_fila();   // botiga directa: la Configuració Tiquet de la fitxa Botiga de l'Oficina (t49emp)
 $n = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ',');
