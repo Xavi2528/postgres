@@ -20,7 +20,7 @@
     function demanaClau(fet) {
       var d = document.createElement('dialog'); d.className = 'dclau';
       d.innerHTML = '<form method="dialog"><p><b>Contrasenya del treballador</b></p><p>Per gravar un document d\'un altre any, posa la teva contrasenya (o la llau mestra).</p>'
-        + '<input type="password" autocomplete="off" style="font-size:16px;width:100%"><p style="text-align:right;margin:10px 0 0"><button value="no">Cancel·lar</button> <button value="si">Gravar</button></p></form>';
+        + '<input type="' + (window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc') ? 'text' : 'password') + '" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="font-size:16px;width:100%"><p style="text-align:right;margin:10px 0 0"><button value="no">Cancel·lar</button> <button value="si">Gravar</button></p></form>';
       document.body.appendChild(d); var inp = d.querySelector('input');
       d.addEventListener('close', function () { var v = d.returnValue === 'si' ? inp.value : ''; d.remove(); fet(v); });
       d.showModal(); inp.focus();
@@ -395,11 +395,18 @@
     });
   });
 
+  // ---- Claus (1.40): caselles de text amb els caràcters tapats (class="pwd"), perquè el navegador no demani desar la contrasenya.
+  //      Si el navegador no les sap tapar (algun Firefox antic), tornen a ser de contrasenya normals.
+  if (!(window.CSS && CSS.supports && (CSS.supports('-webkit-text-security', 'disc') || CSS.supports('text-security', 'disc'))))
+    document.querySelectorAll('input.pwd').forEach(function (i) { i.type = 'password'; });
   // ---- Ull al costat de cada contrasenya: mantenint-lo premut (o tocant-lo) es veu el que s'ha escrit
-  document.querySelectorAll('input[type=password]').forEach(function (i) {
+  document.querySelectorAll('input[type=password], input.pwd').forEach(function (i) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'ull'; b.tabIndex = -1; b.textContent = '👁';
     b.title = document.documentElement.lang === 'es' ? 'Ver lo escrito' : 'Veure el que has escrit';
-    b.addEventListener('click', function () { i.type = i.type === 'password' ? 'text' : 'password'; b.classList.toggle('on', i.type === 'text'); i.focus(); });
+    b.addEventListener('click', function () {
+      var veu = i.type === 'password' || (i.classList.contains('pwd') && !i.classList.contains('vist'));
+      if (i.classList.contains('pwd') && i.type !== 'password') i.classList.toggle('vist', veu); else i.type = veu ? 'text' : 'password';
+      b.classList.toggle('on', veu); i.focus(); });
     i.insertAdjacentElement('afterend', b);
   });
 

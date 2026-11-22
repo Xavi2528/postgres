@@ -116,7 +116,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
   if (u.value.trim()) mira();
 })();
 </script>
-<label>Clau<input name="clave" type="password" required<?= $err ? ' autofocus' : '' ?>></label>
+<label>Clau<input name="clave" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore required<?= $err ? ' autofocus' : '' ?>></label><?php // 1.40: text tapat, sense «Desar la contrasenya?» ?>
 <?php if ($controlAparell && !$aparell):
     $jaTerm = null; try { $jaTerm = q1('SELECT * FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) {} ?>
 <?php if ($jaTerm): ?>
@@ -135,6 +135,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
 <form method="post" class="caixa" autocomplete="off" style="margin-top:12px"><h2>🔒 Entrada bloquejada</h2>
 <p>Massa intents fallits. Es desbloqueja sola 15 minuts després de l'últim error, o ara amb la llave mestra:</p>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="desbloquear" value="1">
-<label>Llave mestra<input name="maestra" type="password" inputmode="numeric" autocomplete="off" required></label>
+<label>Llave mestra<input name="maestra" type="text" class="pwd" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore required></label>
 <button>🔓 Desbloquejar</button></form>
 <?php endif; ?><script src="assets/erp.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script></body></html>

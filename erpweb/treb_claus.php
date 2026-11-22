@@ -55,7 +55,7 @@ finestra('Usuaris i claus', 'clients', [['sortir', 'Sortir', 'href:treballadors.
 <h3><?= h(t('Comprovar entrada a l\'Oficina')) ?></h3>
 <form method="post" class="fila" style="flex-wrap:wrap;gap:10px;align-items:flex-end" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
   <label class="c"><span><?= h(t('Usuari')) ?></span><input name="us" value="<?= h($_POST['us'] ?? '') ?>" style="width:16ch" placeholder="codi o nom"></label>
-  <label class="c"><span><?= h(t('Clau')) ?></span><input name="cl" type="password" autocomplete="off" style="width:18ch"></label>
+  <label class="c"><span><?= h(t('Clau')) ?></span><input name="cl" type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:18ch"></label>
   <label class="c"><span><?= h(t('Terminal')) ?></span><select name="tn"><option value="0"><?= h(t('(cap)')) ?></option><?php foreach ($terms as $k => $v) echo '<option value="' . $k . '"' . ((int)($_POST['tn'] ?? ($_SESSION['term'] ?? 0)) === $k ? ' selected' : '') . '>' . $k . ' - ' . h($v) . '</option>'; ?></select></label>
   <button name="comprovar" value="1"><?= h(t('Comprovar')) ?></button>
 </form>

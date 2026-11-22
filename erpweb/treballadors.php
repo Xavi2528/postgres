@@ -117,7 +117,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $dies = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
 ?>
 <section id="td" class="pest" role="tabpanel"><div class="dues"><div>
-  <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 9, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="password" name="g_cla" value="" maxlength="9" inputmode="numeric" pattern="\d{4,9}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" autocomplete="new-password" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
+  <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 9, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="g_cla" value="" maxlength="9" inputmode="numeric" pattern="\d{4,9}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" autocomplete="new-password" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
   <div class="fila"><?= f_txt('g_pob', 'Població', $f, 25, 30) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>
   <?= f_txt('g_cat', 'Categoria', $f, 35, 36) ?><?= f_txt('g_dni', 'DNI', $f, 12, 12) ?>
   <div class="fila"><?= f_txt('g_te1', 'Telèfon', $f, 12, 13) ?><?= f_txt('g_te2', '', $f, 12, 13) ?></div>

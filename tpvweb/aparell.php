@@ -87,7 +87,7 @@ Quan l'autoritzin a <b>Empresa &gt; Terminal</b>, aquesta pantalla obrirà la ca
 a cada tiquet quedarà apuntat des de quin terminal s'ha fet.
 <?= $ofi ? 'La sol·licitud va a l\'Oficina, que l\'ha d\'autoritzar (o l\'encarregat ara mateix amb la llau mestra).' : '<b>Cal la llau mestra</b> (l\'encarregat).' ?></p>
 <?php endif; ?>
-<label>Llau mestra <?= $ofi ? '<span class="mut">(només si l\'encarregat l\'autoritza ara; si no, deixa-la buida)</span>' : '' ?><br><input type="password" id="maestra" autocomplete="off"></label>
+<label>Llau mestra <?= $ofi ? '<span class="mut">(només si l\'encarregat l\'autoritza ara; si no, deixa-la buida)</span>' : '' ?><br><input type="text" class="pwd" id="maestra" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
 <table><tr><th>Terminal</th><th>Nom</th><th>Aparell</th><th>Darrera entrada</th><th></th></tr>
 <?php foreach ($lista as $t): $c = (int)$t['ter_cod']; $d = $x[$c] ?? []; $altre = !empty($d['ter_disp']) && !hash_equals((string)$d['ter_disp'], $jo); ?>
 <tr><td><b><?= $c ?></b><?= (int)$t['ter_ser'] === 1 ? ' <small>(mare)</small>' : '' ?></td><td><?= h($t['ter_nom']) ?><?= !empty($d['ter_pc']) ? '<br><span class="mut">' . h($d['ter_pc']) . '</span>' : '' ?></td>

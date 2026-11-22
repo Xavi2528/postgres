@@ -1647,7 +1647,7 @@ function veureCua() {
     document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="mCua"><div class="box" style="max-width:760px"><h2>Tickets guardados sin conexión</h2><div id="cuaL" style="max-height:50vh;overflow:auto"></div>'
       + '<div id="cuaD" style="display:none;margin-top:10px;padding:10px;border:2px solid #c00;border-radius:6px"><p id="cuaDT" style="margin:0 0 8px"></p>'
       + '<p style="margin:0 0 8px">Contraseña de <b id="cuaDQ"></b> (con permiso de cerrar caja) o la llave maestra:</p>'
-      + '<input type="password" id="cuaDC" inputmode="numeric" autocomplete="off" style="font-size:22px;width:220px"> <button type="button" id="cuaDOk" class="bad" style="font-size:18px;padding:10px 16px">DESCARTAR</button> <button type="button" id="cuaDNo" class="sec" style="font-size:18px;padding:10px 16px">No</button><p class="err" id="cuaDE"></p></div>'
+      + '<input type="text" class="pwd" id="cuaDC" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="font-size:22px;width:220px"> <button type="button" id="cuaDOk" class="bad" style="font-size:18px;padding:10px 16px">DESCARTAR</button> <button type="button" id="cuaDNo" class="sec" style="font-size:18px;padding:10px 16px">No</button><p class="err" id="cuaDE"></p></div>'
       + '<p style="margin-top:12px"><button type="button" id="cuaEnv" style="font-size:18px;padding:10px 16px">📤 ENVIAR AHORA</button> <button type="button" class="sec" id="cuaTanca" style="font-size:18px;padding:10px 16px">Volver a la caja</button></p></div></div>');
     m = $('mCua');
     $('cuaTanca').onclick = () => shut('mCua');
