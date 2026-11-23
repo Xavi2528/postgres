@@ -22,7 +22,7 @@ $any = any_actual();
 $N = fn($v) => (float)str_replace(',', '.', (string)$v);
 
 function fab_taula(): void {
-    if (!empty($_SESSION['fab_taula_ok6'])) return;
+    if (!empty($_SESSION['fab_taula_ok7'])) return;
     ex('CREATE TABLE IF NOT EXISTS fabricacio (`any` SMALLINT NOT NULL, fab_clave VARCHAR(12) NOT NULL, cons_clave VARCHAR(12) NULL, ref VARCHAR(40) NULL,
         for_cod DECIMAL(15,2) NULL, for_des VARCHAR(40) NULL, hora VARCHAR(8) NULL, masses DECIMAL(15,4) NULL, acabat DATETIME NULL, creat DATETIME NULL, treb INT NULL,
         PRIMARY KEY (`any`, fab_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
@@ -42,8 +42,13 @@ function fab_taula(): void {
     if (!q1("SHOW COLUMNS FROM fab_envas LIKE 'lot'")) ex('ALTER TABLE fab_envas ADD COLUMN treb INT NULL, ADD COLUMN lot VARCHAR(25) NULL, ADD KEY k_lot (lot), ADD KEY k_treb (treb)');
     // 2.14 (l'usuari): VERD = pendent; en tocar-la es posa TARONJA (en curs: s'hi estan posant les peces); ACABADA = VERMELL
     if (!q1("SHOW COLUMNS FROM fabricacio LIKE 'iniciat'")) ex('ALTER TABLE fabricacio ADD COLUMN iniciat DATETIME NULL');
+    // 2.20 (l'usuari): QUI ha pesat la fórmula (treb) i el MINUT en què s'ha pesat (pesat)
+    if (!q1("SHOW COLUMNS FROM fabricacio LIKE 'pesat'")) ex('ALTER TABLE fabricacio ADD COLUMN pesat DATETIME NULL');
+    // i de CADA LÍNIA de matèria: pesada o no, qui i quan (una fórmula oberta es pot pesar en una o dues vegades)
+    ex('CREATE TABLE IF NOT EXISTS fab_pesada (`any` SMALLINT NOT NULL, fab_clave VARCHAR(12) NOT NULL, lin INT NOT NULL, art INT NOT NULL, pes TINYINT(1) NOT NULL DEFAULT 0,
+        treb INT NULL, pesat DATETIME NULL, PRIMARY KEY (`any`, fab_clave, lin), KEY k_treb (treb)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     env_taules();
-    $_SESSION['fab_taula_ok6'] = 1;
+    $_SESSION['fab_taula_ok7'] = 1;
 }
 /** Treballadors ACTIUS (2.12, l'usuari: «només surt el que ja és actiu»): els que han fitxat l'ENTRADA a Presència (trabajo.g_act = 1), sense baixa. */
 function fab_treballadors(): array {
@@ -54,6 +59,12 @@ function fab_treballadors(): array {
 function fab_oberta(?array $x): void {
     fab_no_tancada($x);
     if ($x && !empty($x['acabat'])) throw new RuntimeException(t('Aquesta fabricació està acabada: queda blocada, només és consulta.'));
+}
+/** (l'usuari, 2.20) Cada OBRADOR només veu i toca les SEVES fabricacions (des de l'Oficina, sense obrador triat, totes). */
+function fab_meva(int $any, string $k): void {
+    $o = fab_obrador_sessio(); if (!$o) return;
+    $c = q1('SELECT alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+    if ($c && (int)$c['alb_cli'] !== $o) throw new RuntimeException(t("Aquesta fabricació és d'un altre obrador."));
 }
 /** Error si la fabricació està TANCADA (només consulta). */
 function fab_no_tancada(?array $x): void {
@@ -107,18 +118,28 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
         fab_taula();
         $f = (string)($_GET['f'] ?? '');
+        // (2.20) les accions sobre una fabricació concreta: només les de l'obrador de la sessió
+        $kP = (string)($_POST['k'] ?? ''); if ($kP === '' && isset($_POST['dades'])) $kP = (string)((json_decode((string)$_POST['dades'], true) ?: [])['k'] ?? '');
+        if ($kP !== '' && in_array($f, ['linies', 'productes', 'acabar', 'bloca', 'tancar', 'inicia', 'esborrar', ''], true)) fab_meva($any, $kP);
         if ($f === 'llista') {           // per defecte, només les que encara no estan acabades (verdes); TOTS: totes les de l'exercici (les acabades, en vermell)
             $tots = !empty($_POST['tots']);
             json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m, (SELECT COALESCE(for_tcan, 0) FROM forcab WHERE for_cod = x.for_cod) t,
                 (SELECT SUM(COALESCE(l.lin_can, 0)) FROM albml l WHERE l.`any` = x.`any` AND l.lin_clave = x.fab_clave AND l.lin_can > 0) pq,
-                x.cons_clave kc, x.acabat ac, x.tancat tc, x.iniciat ini FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
-                WHERE x.`any` = ?' . ($tots ? '' : ' AND x.acabat IS NULL') . ' ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT ' . ($tots ? 500 : 80),
-                [$any]))]);   // (l'usuari, 2.13) les ACABADES ja no surten: només amb TOTS
+                x.cons_clave kc, x.acabat ac, x.tancat tc, x.iniciat ini,
+                (SELECT COUNT(*) FROM fab_pesada p WHERE p.`any` = x.`any` AND p.fab_clave = x.fab_clave) nmat,
+                (SELECT COUNT(*) FROM fab_pesada p WHERE p.`any` = x.`any` AND p.fab_clave = x.fab_clave AND p.pes = 1) npes FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
+                WHERE x.`any` = ?' . ($tots ? '' : ' AND x.acabat IS NULL') . (fab_obrador_sessio() ? ' AND c.alb_cli = ' . (int)fab_obrador_sessio() : '') . ' ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT ' . ($tots ? 500 : 80),
+                [$any]))]);   // (l'usuari, 2.13) les ACABADES ja no surten: només amb TOTS · (2.20) cada OBRADOR només veu les seves
         }
         if ($f === 'linies') {           // matèries (document de consum, en positiu) i productes acabats
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, (string)($_POST['k'] ?? '')]);
             if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
             $mat = $x['cons_clave'] ? q('SELECT lin_art a, lin_des d, -lin_uni uni, lin_env env, -lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $x['cons_clave']]) : [];
+            // (2.20) l'estat de pesada de cada línia (en verd, qui i el minut), per continuar pesant on es va deixar
+            $ps = []; foreach (q('SELECT lin, art, pes, treb, pesat FROM fab_pesada WHERE `any` = ? AND fab_clave = ?', [$any, $x['fab_clave']]) as $r) $ps[(int)$r['lin']] = $r;
+            foreach ($mat as $i => &$m) { $r = $ps[$i + 1] ?? null; if ($r && (int)$r['art'] !== (int)$m['a']) $r = null;
+                $m['pes'] = $r ? (int)$r['pes'] : ($ps ? 0 : 1);      // fabricacions d'abans (sense registre): com a pesades
+                $m['t'] = (int)($r['treb'] ?? 0); $m['ts'] = !empty($r['pesat']) ? date('dmy.H.i', strtotime((string)$r['pesat'])) : ''; } unset($m);
             $prod = q('SELECT lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? AND lin_can > 0 ORDER BY lin_num', [$any, $x['fab_clave']]);   // (les negatives són els envasos gastats)
             $cab = q1('SELECT alb_fec, alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']]);
             json_out(['ok' => 1, 'mat' => $mat, 'prod' => $prod, 'fec' => $cab['alb_fec'] ?? null, 'prov' => (int)($cab['alb_cli'] ?? 0),
@@ -174,6 +195,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             db()->beginTransaction();
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, (string)($d['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
             fab_oberta($x);
+            // (l'usuari, 2.20) fins que TOTES les matèries no estan pesades (en verd), no es comença la fabricació
+            if (q1('SELECT 1 x FROM fab_pesada WHERE `any` = ? AND fab_clave = ? AND pes = 0 LIMIT 1', [$any, $x['fab_clave']])) throw new RuntimeException(t('Falten matèries per pesar: fins que totes no estan en verd no es comença la fabricació.'));
             $c = q1('SELECT alb_serie, alb_num, alb_cli, alb_fec FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']]);
             $almO = prov_alm((int)$c['alb_cli']);                   // el que s'ha fabricat entra al magatzem de l'obrador
             $ls = []; $envs = []; $gasta = [];
@@ -217,13 +240,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($f === 'resum') {            // PRODUCCIÓ: el que s'ha fabricat i el que s'ha gastat de cada matèria, sumant totes les fabricacions del dia
             $fec = (string)($_POST['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Data no vàlida.');
             $y = (int)substr($fec, 0, 4);
+            $wO = fab_obrador_sessio() ? ' AND c.alb_cli = ' . (int)fab_obrador_sessio() : '';   // (2.20) només les de l'obrador de la sessió
             // fabricat = línies positives de la fabricació; gastat = el consum (matèries) + els envasos de compra (línies negatives de la fabricació)
             $sum = fn(string $sig, string $w) => q("SELECT l.lin_art a, MAX(l.lin_des) d, ROUND($sig SUM(l.lin_can), 4) can, ROUND($sig SUM(l.lin_imp), 2) imp
                 FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND (c.alb_clave = x.fab_clave OR c.alb_clave = x.cons_clave) JOIN albml l ON l.`any` = c.`any` AND l.lin_clave = c.alb_clave
-                WHERE x.`any` = ? AND c.alb_fec = ? AND $w GROUP BY l.lin_art ORDER BY d", [$y, $fec]);
-            $nf = (int)(q1('SELECT COUNT(*) n FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave WHERE x.`any` = ? AND c.alb_fec = ?', [$y, $fec])['n'] ?? 0);
+                WHERE x.`any` = ? AND c.alb_fec = ? AND $w$wO GROUP BY l.lin_art ORDER BY d", [$y, $fec]);
+            $nf = (int)(q1('SELECT COUNT(*) n FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave WHERE x.`any` = ? AND c.alb_fec = ?' . $wO, [$y, $fec])['n'] ?? 0);
             json_out(['ok' => 1, 'fec' => $fec, 'nf' => $nf, 'prod' => $sum('', 'l.lin_can > 0 AND c.alb_clave = x.fab_clave'), 'mat' => $sum('-', 'l.lin_can < 0')]);
         }
+        if ($f === 'trebs') { json_out(['ok' => 1, 'trebs' => fab_treballadors(), 'treb' => (int)($_SESSION['treb'] ?? 0)]); }   // treballadors actius (per a la fórmula)
         if ($f === 'inicia') {           // (l'usuari) s'ha tocat la icona: EN CURS (taronja)
             ex('UPDATE fabricacio SET iniciat = COALESCE(iniciat, NOW()) WHERE `any` = ? AND fab_clave = ? AND acabat IS NULL', [$any, (string)($_POST['k'] ?? '')]);
             json_out(['ok' => 1]);
@@ -257,6 +282,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if (botiga_sessio()) botiga_stock(botiga_diferencia(botiga_doc_quant($any, $kk), []));   // des de la caixa: es desfà el que havia mogut al stock
                 ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $kk]); ex('DELETE FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kk]); }
             ex('DELETE FROM fab_envas WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
+            ex('DELETE FROM fab_pesada WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
             ex('DELETE FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
             db()->commit(); registre('fab_esborrar', "Fabricació $k");
             json_out(['ok' => 1, 'msg' => t('Fabricació esborrada')]);
@@ -277,9 +303,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $a = q1('SELECT art_cod, art_des, COALESCE(art_pcom, 0) pcom, art_gru, art_alm FROM articles WHERE art_cod = ?', [(int)($l['a'] ?? 0)]); if (!$a) continue;
             $env = fab_env((int)$a['art_cod']);
             $mat[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => -$can, 'pre' => (float)$a['pcom'], 'gru' => $a['art_gru'], 'alm' => $obr['alm'] ?: (int)($a['art_alm'] ?? 0),
-                      'env' => $env, 'uni' => $env > 0 ? -round($can / $env, 2) : null];
+                      'env' => $env, 'uni' => $env > 0 ? -round($can / $env, 2) : null,
+                      // (2.20) PESADA de la línia: si està en verd, QUI l'ha pesat i el MINUT (ddmmaa.hh.mm del client)
+                      'pes' => !empty($l['pes']) ? 1 : 0, 'pt' => (int)($l['t'] ?? 0) ?: null,
+                      'pm' => !empty($l['pes']) && preg_match('/^(\d{2})(\d{2})(\d{2})\.(\d{2})\.(\d{2})$/', (string)($l['ts'] ?? ''), $mm) ? sprintf('20%s-%s-%s %s:%s:00', $mm[3], $mm[2], $mm[1], $mm[4], $mm[5]) : (!empty($l['pes']) ? date('Y-m-d H:i:00') : null)];
         }
         if (!$mat) throw new RuntimeException('No hi ha cap matèria.');
+        $trebF = (int)($d['treb'] ?? 0) ?: null;   // (l'usuari, 2.20) el treballador ACTIU que ha pesat la fórmula (per a estadístiques)
         db()->beginTransaction();
         $k = (string)($d['k'] ?? '');
         if ($k !== '') {                 // modificar: es reescriu el consum (no se suma) i les dades de la fabricació
@@ -291,7 +321,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             ex('UPDATE albmc SET alb_fec = ?, alb_fecf = ?, alb_ref = ?, alb_veh = ? WHERE `any` = ? AND alb_clave = ?', [$fec, $fec, mb_substr($ref, 0, 30), $kc, $any, $k]);
             ex('UPDATE albml SET lin_fec = ? WHERE `any` = ? AND lin_clave = ?', [$fec, $any, $k]);
             fab_doc($any, $kc, (string)$cc['alb_serie'], (int)$cc['alb_num'], (int)$c['alb_cli'], $fec, $mat, $k, $ref);
-            ex('UPDATE fabricacio SET cons_clave = ?, ref = ?, for_cod = ?, for_des = ?, masses = ? WHERE `any` = ? AND fab_clave = ?', [$kc, mb_substr($ref, 0, 40), $fc['for_cod'], $fc['for_des'], $masses, $any, $k]);
+            ex('UPDATE fabricacio SET cons_clave = ?, ref = ?, for_cod = ?, for_des = ?, masses = ?, treb = COALESCE(?, treb), pesat = ? WHERE `any` = ? AND fab_clave = ?', [$kc, mb_substr($ref, 0, 40), $fc['for_cod'], $fc['for_des'], $masses, $trebF, date('Y-m-d H:i:00'), $any, $k]);
             $num = (int)$c['alb_num']; $serieF = (string)$c['alb_serie'];
         } else {
             $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1); $k = $serie . $num; $serieF = $serie;
@@ -300,9 +330,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $kc = $sc . $numc;
             fab_doc($any, $k, $serie, $num, $prov, $fec, [], $kc, $ref);   // la fabricació: sense línies fins a ACABAR
             fab_doc($any, $kc, $sc, $numc, $prov, $fec, $mat, $k, $ref);
-            ex('INSERT INTO fabricacio (`any`, fab_clave, cons_clave, ref, for_cod, for_des, hora, masses, creat, treb) VALUES (?,?,?,?,?,?,?,?,NOW(),?)',
-               [$any, $k, $kc, mb_substr($ref, 0, 40), $fc['for_cod'], $fc['for_des'], date('G:i'), $masses, !empty($_SESSION['treb']) ? (int)$_SESSION['treb'] : null]);
+            ex('INSERT INTO fabricacio (`any`, fab_clave, cons_clave, ref, for_cod, for_des, hora, masses, creat, treb, pesat) VALUES (?,?,?,?,?,?,?,?,NOW(),?,?)',
+               [$any, $k, $kc, mb_substr($ref, 0, 40), $fc['for_cod'], $fc['for_des'], date('G:i'), $masses, $trebF ?? (!empty($_SESSION['treb']) ? (int)$_SESSION['treb'] : null), date('Y-m-d H:i:00')]);
         }
+        // (2.20) l'estat de PESADA de cada línia de matèria (es pot pesar en una o dues vegades; fins que totes estan en verd no es comença a fabricar)
+        ex('DELETE FROM fab_pesada WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
+        foreach ($mat as $i => $m) ex('INSERT INTO fab_pesada (`any`, fab_clave, lin, art, pes, treb, pesat) VALUES (?, ?, ?, ?, ?, ?, ?)', [$any, $k, $i + 1, $m['a'], $m['pes'], $m['pes'] ? $m['pt'] : null, $m['pes'] ? $m['pm'] : null]);
         db()->commit();
         registre('fab_desar', "Fabricació $k (consum $kc): {$fc['for_des']} × $masses, " . count($mat) . ' matèries');
         json_out(['ok' => 1, 'k' => $k, 'msg' => t('Fabricació desada') . ': ' . $serieF . $num . ' · ' . t('DOC.') . ' ' . $kc . ' (' . count($mat) . ' ' . t('matèries') . ')']);

@@ -32,12 +32,13 @@
   // ============ 1) Llista ============
   function carrega() { return post('llista', { tots: tots ? 1 : '' }).then(function (d) { if (d.error) { avis(d.error, true); return; } docs = d.docs || []; if (docSel < 0 || docSel >= docs.length) docSel = docs.length - 1; pintaDocs(); }); }
   // Cada fabricació és una ICONA (com els encàrrecs del display): pendent = VERD, acabada = VERMELL ✔ (i només surt amb TOTS); al costat, els productes i les matèries
+  function perPesar(x) { return x && +x.nmat > 0 && +x.npes < +x.nmat; }   // (2.20) encara hi ha matèries sense pesar (no en verd)
   function pintaDocs() { var g = $('fDocs'); g.innerHTML = '';
     docs.forEach(function (x, i) { var kg = +x.t > 0 ? +x.m * +x.t : 0;
       var b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.className = 'fico' + (x.ac ? ' ac' : '') + (i === docSel ? ' on' : '');   // (l'usuari, 2.17) VERD mentre no està ACABADA; VERMELL acabada (sense taronja)
       b.title = (x.ref || '') + ' · ' + dma(x.f) + (x.kc ? ' · DOC. ' + x.kc : '');
       [['fn', x.s + x.n], ['fh', dma(x.f).slice(0, 5) + (x.h ? ' · ' + x.h : '')], ['ff', x.fd || x.ref || ''], ['fk', kg ? q3(Math.round(kg * 10) / 10) + ' kg' : (+x.m ? '×' + q3(+x.m) : '')],
-       ['fe', x.ac ? (x.tc ? '🔒 ' : '✔ ') + q3(Math.round(num(x.pq) * 1000) / 1000) + (es ? ' pzs.' : ' peces') : x.ini ? (es ? 'EN CURSO' : 'EN CURS') + (num(x.pq) > 0 ? ' · ' + q3(Math.round(num(x.pq) * 1000) / 1000) : '') : (es ? 'PENDIENTE' : 'PENDENT')]]
+       ['fe', x.ac ? (x.tc ? '🔒 ' : '✔ ') + q3(Math.round(num(x.pq) * 1000) / 1000) + (es ? ' pzs.' : ' peces') : perPesar(x) ? (es ? 'PESANDO ' : 'PESANT ') + (+x.npes) + '/' + (+x.nmat) : x.ini ? (es ? 'EN CURSO' : 'EN CURS') + (num(x.pq) > 0 ? ' · ' + q3(Math.round(num(x.pq) * 1000) / 1000) : '') : (es ? 'PENDIENTE' : 'PENDENT')]]
         .forEach(function (p) { var s = document.createElement('span'); s.className = p[0]; s.textContent = p[1]; b.appendChild(s); });
       g.appendChild(b); });
     if (!docs.length) { var p = document.createElement('p'); p.className = 'mut'; p.style.padding = '8px'; p.textContent = es ? 'Ninguna fabricación.' : 'Cap fabricació.'; g.appendChild(p); }
@@ -60,6 +61,7 @@
   // Tocar la icona: es tria i es demanen les peces de cada producte de la fórmula (ACABAR)
   $('fDocs').addEventListener('click', function (ev) { var b = ev.target.closest('.fico'); if (!b) return; docSel = +b.dataset.i; var x = docs[docSel];
     if (x.ac || x.tc) { pintaDocs(); return; }                        // (l'usuari) ACABADA (vermella) o tancada: només es veuen els seus articles
+    if (perPesar(x)) { pintaDocs(); modificar(); return; }           // (2.20) falten matèries per pesar: es continua pesant (no es pot començar a fabricar)
     pintaDocs(); obreAcabar(); });
   $('fModi').addEventListener('click', function () { modificar(); });
   // (l'usuari) TANCAR l'albarà: queda blocat (només consulta); abans es demana
@@ -94,7 +96,8 @@
   function modificar() { var x = docs[docSel]; if (!x || blocada(x)) return;
     post('linies', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
       fab = { k: x.k, c: +d.fc, d: d.fd || '', m: +d.m || 1, t: num(d.t), prov: +d.prov || 0 }; $('fRef').value = d.ref || ''; if (d.fec) $('fFec').value = d.fec;
-      linies = d.mat.map(function (l) { return { a: +l.a, d: l.d, can: num(l.can), env: num(l.env), ok: 1, pes: 0 }; }); sel = -1; canvis = false;
+      // (2.20) es continua on es va deixar: les línies ja pesades surten en verd (amb qui i quan)
+      linies = d.mat.map(function (l) { return { a: +l.a, d: l.d, can: num(l.can), env: num(l.env), ok: 1, pes: +l.pes ? 1 : 0, t: +l.t || 0, ts: l.ts || '' }; }); sel = -1; canvis = false;
       $('fDocNom').textContent = x.s + x.n; mode = 'mat'; pag = 0; entrada(); }); }
 
   // ============ 2) NOU / MODIFICAR ============
@@ -185,9 +188,9 @@
   // tocar una línia: pesada i validada (verd) — i queda triada per canviar-ne la matèria; amb un número teclejat, tocar la QUANT. la canvia
   $('fLins').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return; var i = +tr.dataset.i, c = ev.target.closest('td');
     if (buf && c && c.classList.contains('can')) { linies[i].can = num(buf); buf = ''; sel = i; canvis = true; mostra(); pintaLinies(); return; }
-    linies[i].pes = linies[i].pes ? 0 : 1; sel = i; canvis = true; pintaLinies(); });
+    linies[i].pes = linies[i].pes ? 0 : 1; linies[i].ts = linies[i].pes ? segell() : ''; linies[i].t = 0; sel = i; canvis = true; pintaLinies(); });   // (2.20) el MINUT en què s'ha pesat
   // tocar la línia del total: totes validades (o cap)
-  $('fBand').addEventListener('click', function () { if (!linies.length) return; var tot = linies.every(function (l) { return l.pes; }); linies.forEach(function (l) { l.pes = tot ? 0 : 1; }); canvis = true; pintaLinies(); });
+  $('fBand').addEventListener('click', function () { if (!linies.length) return; var tot = linies.every(function (l) { return l.pes; }), ara = segell(); linies.forEach(function (l) { var era = l.pes; l.pes = tot ? 0 : 1; if (!l.pes || !era) { l.ts = l.pes ? ara : ''; l.t = 0; } }); canvis = true; pintaLinies(); });
   // botó de matèria: amb una línia triada, la CANVIA (no n'hi ha); sense, l'AFEGEIX (amb la quantitat del teclat)
   function materia(a) {
     post('art', { a: a }).then(function (d) { if (d.error) { avis(d.error, true); return; }
@@ -205,13 +208,20 @@
     else if (k === 'treu') { if (sel < 0 || !linies[sel]) return;
       pregunta(D.msgTreu.replace('%s', linies[sel].d)).then(function (si) { if (!si) return; linies.splice(sel, 1); sel = -1; canvis = true; pintaLinies(); }); }
     mostra(); });
-  function desa() { return post('', { dades: JSON.stringify({ k: fab.k, prov: fab.prov, c: fab.c, m: fab.m, ref: $('fRef').value, fec: $('fFec').value, ls: linies.map(function (l) { return { a: l.a, can: l.can }; }) }) }); }
+  function desa() { return post('', { dades: JSON.stringify({ k: fab.k, prov: fab.prov, c: fab.c, m: fab.m, treb: fab.treb || 0, ref: $('fRef').value, fec: $('fFec').value, ls:linies.map(function (l) { return { a: l.a, can: l.can, pes: l.pes ? 1 : 0, ts: l.pes ? (l.ts || segell()) : '', t: l.pes ? (l.t || fab.treb || 0) : 0 }; }) }) }); }
   function tornaLlista(msg, k) { vista('inici'); carrega().then(function () { if (k) { var i = docs.findIndex(function (x) { return x.k === k; }); if (i >= 0) { docSel = i; pintaDocs(); } } if (msg) avis(msg); }); }
   $('fDesar').addEventListener('click', function () { if (!fab || !fab.c) { avis(D.msgTria, true); return; } if (!linies.length) return;
     if (!fab.k && !fab.prov) { triaOb(function () { $('fDesar').click(); }); return; }   // sense obrador: primer es tria
-    var fer = function () { var b = $('fDesar'); b.disabled = true;
+    var desaJa = function () { var b = $('fDesar'); b.disabled = true;
       desa().then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } canvis = false; tornaLlista(d.msg, d.k); }); };
-    if (linies.some(function (l) { return !l.pes; })) pregunta(D.msgSensepes).then(function (si) { if (si) fer(); }); else fer(); });
+    // (l'usuari, 2.20) amb les quantitats pesades, també es demana QUI ho ha fet (treballador ACTIU, per a estadístiques)
+    var fer = function () { post('trebs').then(function (d) { if (d.error) { avis(d.error, true); return; }
+      trebs = (d.trebs || []).map(function (t) { return { c: +t.c, d: t.d }; }); if (!trebUlt) trebUlt = +d.treb || 0;
+      demanaTreb(fab.d || $('fRef').value || (es ? 'Fórmula' : 'Fórmula'), function (t) { fab.treb = t;
+        linies.forEach(function (l) { if (l.pes && !l.t) { l.t = t; if (!l.ts) l.ts = segell(); } });   // les pesades ara: d'aquest treballador
+        desaJa(); }); }); };
+    // (l'usuari, 2.20) es pot desar a mitges (pesar en una o dues vegades): no es pregunta; la fabricació no comença fins que totes estan en verd
+    fer(); });
   $('fSortirE').addEventListener('click', function () {
     if (!canvis || !linies.length || !fab.c) { tornaLlista(); return; }
     pregunta(D.msgDesar).then(function (si) {
@@ -258,6 +268,7 @@
   var acaId = 0;
   function obreAcabar() { var x = docs[docSel]; if (!x) return;
     if (blocada(x)) return;
+    if (perPesar(x)) { avis((es ? 'Faltan materias por pesar (' : 'Falten matèries per pesar (') + x.npes + '/' + x.nmat + (es ? '): hasta que todas no están en verde no se empieza la fabricación.' : '): fins que totes no estan en verd no es comença la fabricació.'), true); return; }
     var id = ++acaId;                                                 // (2.19) si s'obre dues vegades seguides, només compta la darrera
     if (!x.ac && !x.ini) { x.ini = 1; post('inicia', { k: x.k }); pintaDocs(); }   // (l'usuari) en obrir-la: EN CURS (taronja)
     post('productes', { k: x.k }).then(function (d) { if (id !== acaId) return; if (d.error) { avis(d.error, true); return; }
