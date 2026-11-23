@@ -1,9 +1,12 @@
 <?php
 // Entrada a l'Oficina. De moment, amb la mateixa clau que el TPV (més endavant, amb els usuaris de la central).
 require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/obrador.php';   // 24/11/2026 (l'usuari): a l'Obrador, primer es tria l'OBRADOR (proveïdors amb «Obrador» actiu) i després el treballador
 $err = '';
 // Entrada triada a la portada (20/11/2026): Oficina o Obrador (sense res = segons el terminal i el treballador)
 $m = in_array($_REQUEST['m'] ?? '', ['oficina', 'obrador'], true) ? (string)$_REQUEST['m'] : '';
+$obs = []; if ($m === 'obrador') { try { $obs = prov_obradors(); } catch (Throwable $e) { $obs = []; } }
+$obrTriat = (int)($_POST['obr'] ?? 0); if (!array_filter($obs, fn($o) => $o['c'] === $obrTriat)) $obrTriat = count($obs) === 1 ? $obs[0]['c'] : 0;
 // Terminal = AQUEST aparell (20/11/2026): només entra un aparell autoritzat a la fitxa de terminals (Oficina o obrador).
 // Si no ho està, amb una clau bona s'envia la sol·licitud d'alta i a l'Oficina surt l'avís; amb la llau mestra s'autoritza a l'instant.
 $controlAparell = terminal_te_us();                                     // sense les columnes noves (no s'han pogut crear) es fa com abans
@@ -25,10 +28,11 @@ if (isset($_GET['nom'])) {
 $terms = $controlAparell ? [] : terminals(true);
 $termTriat = (int)($_POST['term'] ?? ($_COOKIE['erp_term'] ?? 0)); if ($terms && !isset($terms[$termTriat])) $termTriat = (int)array_key_first($terms);
 /** $mode: 'oficina' / 'obrador' segons el treballador i el terminal; null = pel terminal (llau mestra, clau general). */
-$posaTerm = function (?string $mode = null) use (&$aparell, $terms, $termTriat) {
+$posaTerm = function (?string $mode = null) use (&$aparell, $terms, $termTriat, $obrTriat) {
     $t = $aparell ? (int)$aparell['em_ter'] : ($terms ? $termTriat : 0); if (!$t) return;
     $_SESSION['term'] = $t; if ($aparell) terminal_apuntar($t);
-    $tr = terminal_actual(); if ($tr && ($mode === 'obrador' || ($mode === null && term_es_obrador($tr)))) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {} }
+    $tr = terminal_actual(); if ($tr && ($mode === 'obrador' || ($mode === null && term_es_obrador($tr)))) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {}
+        if ($obrTriat) $_SESSION['obr'] = $obrTriat; }   // l'obrador triat en entrar (Fabricació treballa amb aquest)
     setcookie('erp_term', (string)$t, ['expires' => time() + 3 * 365 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); };
 /** Aparell sense autoritzar i clau bona: s'envia la sol·licitud (no s'entra). */
 $demanar = function () use ($controlAparell, $aparell, &$okDesb, $m): bool {
@@ -46,6 +50,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear']
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     if (freno_bloqueado()) { usleep(600000); http_response_code(429); $err = 'Massa intents. Espera 15 minuts.'; }
+    elseif ($obs && !$obrTriat && (!$controlAparell || $aparell)) { $err = 'Primer tria l\'obrador.'; }
     elseif (es_maestra((string)($_POST['clave'] ?? ''))) {
         // Llave maestra: entra amb el treballador escrit (si existeix) i sense límits de permisos
         $us = trim((string)($_POST['usuari'] ?? '')); $tm = null;
@@ -108,19 +113,37 @@ if (!$controlAparell || $aparell) {
 }
 ?><!doctype html><html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oficina - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?></head>
-<body class="entrar"><form method="post" class="caixa<?= $usus ? ' ambusus' : '' ?>" autocomplete="off">
+<body class="entrar"><form method="post" class="caixa<?= $usus || ($obs && (!$controlAparell || $aparell)) ? ' ambusus' : '' ?>" autocomplete="off">
 <h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?></h1><input type="hidden" name="m" value="<?= h($m) ?>">
 <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<?php // 24/11/2026: a l'Obrador, primer l'OBRADOR (proveïdors amb «Obrador» actiu) com a icones; després, els treballadors
+if ($obs && (!$controlAparell || $aparell)): ?>
+<input type="hidden" name="obr" id="obr" value="<?= $obrTriat ?: '' ?>">
+<div class="entobrs" id="entobrs"><p class="enttit">1. <?= h('Obrador') ?></p><div class="entusus"><?php foreach ($obs as $o) echo '<button type="button" class="entusu entobr' . ($o['c'] === $obrTriat ? ' on' : '') . '" data-c="' . $o['c'] . '"><span class="ic" aria-hidden="true">🏭</span>' . h($o['d'] ?: 'Obrador ' . $o['c']) . '</button>'; ?></div>
+<p class="enttit enttit2">2. <?= h('Treballador') ?></p></div>
+<script>
+// tocar un obrador: queda triat i es passa als treballadors (sense obrador triat, no es mostren)
+document.addEventListener('DOMContentLoaded', function () {
+  var f = document.getElementById('entobrs').closest('form'), h = document.getElementById('obr');
+  function estat() { f.classList.toggle('senseobr', !h.value); }
+  document.querySelectorAll('.entobr').forEach(function (b) { b.addEventListener('click', function () {
+    h.value = b.dataset.c; document.querySelectorAll('.entobr').forEach(function (x) { x.classList.toggle('on', x === b); }); estat();
+    var u = document.getElementById('usuari'); if (u && !document.querySelector('.entusu:not(.entobr)')) u.focus();
+  }); });
+  estat();
+});
+</script>
+<?php endif; ?>
 <?php if ($usus): ?>
 <div class="entusus" role="group" aria-label="Usuaris"><?php foreach ($usus as $u) echo '<button type="button" class="entusu" data-c="' . (int)$u['g_cod'] . '"><span class="ic" aria-hidden="true">👤</span>' . h(trim((string)$u['g_des']) ?: 'Usuari ' . (int)$u['g_cod']) . '</button>'; ?></div>
 <script>
 // tocar un usuari: el seu codi a «Usuari» (surt el nom) i el cursor a la Clau
 document.addEventListener('DOMContentLoaded', function () {
-  document.querySelectorAll('.entusu').forEach(function (b) { b.addEventListener('click', function () {
+  document.querySelectorAll('.entusu:not(.entobr)').forEach(function (b) { b.addEventListener('click', function () {
     var u = document.getElementById('usuari'), c = document.querySelector('input[name=clave]');
     u.value = b.dataset.c; u.dispatchEvent(new Event('input', {bubbles: true}));
-    document.querySelectorAll('.entusu').forEach(function (x) { x.classList.toggle('on', x === b); });
+    document.querySelectorAll('.entusu:not(.entobr)').forEach(function (x) { x.classList.toggle('on', x === b); });
     if (c) { c.value = ''; c.focus(); }
   }); });
 });

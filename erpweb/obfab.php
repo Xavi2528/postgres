@@ -2,8 +2,9 @@
 // Fabricació del mode obrador (24/11/2026, demanat per l'usuari; com la pantalla de Fabricació del FACWIN que fan servir — més nova que les fonts de 2008):
 //   Llista: NUM. (F...) · DATA · REFERÈNCIA · FÓRMULA (nom + HORA) · DOC. (document de consum) i, a sota, les matèries (Art., Descripció, Caixa, Env., Quantitat).
 //   Barra: esborrar · PRODUCCIÓ (el gastat i el fabricat del dia) · FÓRMULA (obre la fórmula) · IMPRIMIR · TOTS (també les acabades) · ACABAR · NOU.
-//   NOU: es tria l'OBRADOR amb icones (proveïdors amb la casella «Obrador», com els treballadors en entrar; si només n'hi ha un, sol),
-//     la FÓRMULA i quantes masses; surten les seves matèries (es poden retocar) i en ACCEPTAR es desa:
+//   L'OBRADOR (proveïdor amb la casella «Obrador» activa) es tria EN ENTRAR a l'Obrador, abans del treballador (login.php, $_SESSION['obr']);
+//     des de l'Oficina (sense obrador triat) es demana amb icones en fer NOU, si n'hi ha més d'un.
+//   NOU: es tria la FÓRMULA i quantes masses; surten les seves matèries (es poden retocar) i en ACCEPTAR es desa:
 //     - la FABRICACIÓ a les compres (albmc), SÈRIE F OBLIGATÒRIA (l'usuari: un proveïdor d'obrador treballa amb la F i no fa factures), proveïdor = l'obrador;
 //     - el DOCUMENT DE CONSUM (albmc/albml), també sèrie F: les matèries en NEGATIU (surten de l'estoc).
 //     Les línies van al MAGATZEM de l'obrador (proveed.g_alm); si no en té, al de cada article.
@@ -25,8 +26,10 @@ function fab_taula(): void {
         PRIMARY KEY (`any`, fab_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     $_SESSION['fab_taula_ok2'] = 1;
 }
-/** Obrador (proveïdor d'obrador) per defecte: el del terminal (em_prov) si és d'obrador; si només n'hi ha un, aquest. */
+/** Obrador amb què es treballa: el triat en ENTRAR a l'Obrador (sessió); si no (p. ex. des de l'Oficina), el del terminal o l'únic que hi hagi. */
+function fab_obrador_sessio(): int { $s = (int)($_SESSION['obr'] ?? 0); return $s && prov_obrador($s) ? $s : 0; }
 function fab_obrador_defecte(array $obs): int {
+    if ($s = fab_obrador_sessio()) return $s;
     $p = (int)(terminal_actual()['em_prov'] ?? 0);
     foreach ($obs as $o) if ($o['c'] === $p) return $p;
     return count($obs) === 1 ? $obs[0]['c'] : 0;
@@ -145,7 +148,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $fc = q1('SELECT for_cod, for_des FROM forcab WHERE for_cod = ?', [round($N($d['c'] ?? 0), 2)]); if (!$fc) throw new RuntimeException('Tria una fórmula.');
         // l'obrador (proveïdor d'obrador) triat amb les icones; en modificar, el del document
         $kAnt = (string)($d['k'] ?? '');
-        $prov = $kAnt !== '' ? (int)(q1('SELECT alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kAnt])['alb_cli'] ?? 0) : (int)($d['prov'] ?? 0);
+        $prov = $kAnt !== '' ? (int)(q1('SELECT alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kAnt])['alb_cli'] ?? 0) : (fab_obrador_sessio() ?: (int)($d['prov'] ?? 0));
         $obr = prov_obrador($prov); if (!$obr) throw new RuntimeException("Tria l'obrador.");
         $serie = SERIE_OBRADOR; $sc = SERIE_OBRADOR;               // obrador: sèrie F obligatòria (fabricació i consum)
         $masses = $N($d['m'] ?? 1) ?: 1; $ref = trim((string)($d['ref'] ?? '')) ?: (string)$fc['for_des'];
@@ -190,7 +193,7 @@ $obDef = fab_obrador_defecte($obs);
 $avui = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
 head('Fabricació');
 ?>
-<div class="obpos obfabr inici" id="obf" data-obs="<?= h(json_encode($obs, JSON_UNESCAPED_UNICODE)) ?>" data-obdef="<?= $obDef ?>"data-msg-desar="<?= h(t('Desar la fabricació? És correcte?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
+<div class="obpos obfabr inici" id="obf" data-obs="<?= h(json_encode($obs, JSON_UNESCAPED_UNICODE)) ?>" data-obdef="<?= $obDef ?>" data-obses="<?= fab_obrador_sessio() ? 1 : 0 ?>" data-msg-desar="<?= h(t('Desar la fabricació? És correcte?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Esborrar la fabricació %s i el seu consum? És correcte?')) ?>" data-msg-perd="<?= h(t('Sortir sense desar? Es perdran els canvis.')) ?>"
   data-msg-tria="<?= h(t('Tria una fórmula.')) ?>" data-msg-codi="<?= h(t('Codi de l\'article:')) ?>" data-msg-busca="<?= h(t('Número de fabricació:')) ?>" data-msg-nohi="<?= h(t('No és a la llista.')) ?>"
   data-msg-acabada="<?= h(t('Acabada')) ?>" data-msg-hora="<?= h(t('HORA')) ?>" data-nou="<?= h(t('Nova')) ?>">

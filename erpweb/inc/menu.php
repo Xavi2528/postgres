@@ -264,7 +264,9 @@ function marc_obrador(string $p): void {
     html_inici('Obrador', 'marc obrador' . ($p !== 'inici.php' ? ' obert' : ''));
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . '</span><span class="sp"></span>'
        . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a></header>';
-    echo '<div class="obbotons"><h2 class="obnom">' . h((string)($tr['em_des'] ?? t('Obrador'))) . '</h2>';
+    // l'obrador triat en entrar (24/11/2026): el seu nom al costat del del terminal
+    $obN = ''; if (!empty($_SESSION['obr'])) { try { $obN = (string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$_SESSION['obr']])['g_des'] ?? ''); } catch (Throwable $e) {} }
+    echo '<div class="obbotons"><h2 class="obnom">' . h((string)($tr['em_des'] ?? t('Obrador'))) . ($obN !== '' ? ' · 🏭 ' . h(trim($obN)) : '') . '</h2>';
     foreach (BOTONS_OBRADOR as [$t, $pg, $ic]) {
         if ($t === '') { echo '<span class="obt buit"></span>'; continue; }
         if ($t === '__SORTIR__') { echo '<a class="obt sortir" href="salir.php" target="_top">' . icona_f('sortir', 56) . '<span>' . h(t('SORTIR')) . '</span></a>'; continue; }

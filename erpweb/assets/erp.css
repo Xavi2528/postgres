@@ -376,6 +376,9 @@ form.cpfil2 .cpsc div{display:flex;gap:10px;align-items:center}form.cpfil2 .cpsc
 .entusu{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;min-height:70px;font:600 15px system-ui,sans-serif;color:var(--ink);background:linear-gradient(#fffbea,#f3e2a6);border:1px solid #b08a22;border-radius:8px;cursor:pointer}
 .entusu .ic{font-size:24px;line-height:1}.entusu.on{background:#2e7d32;color:#fff;border-color:#1b5e20}
 .caixa .nomtreb{margin:-4px 0 4px;min-height:1.3em;font-weight:700;color:#1b5e20;font-size:17px}
+/* Obrador (24/11/2026): primer l'obrador (icones 🏭) i després el treballador; sense obrador triat no surt la resta */
+.caixa .enttit{margin:4px 0 0;font-weight:700;color:var(--ac)}.entobr{background:linear-gradient(#fff3e6,#f2c79a);border-color:#a0522d}.entobr .ic{font-size:30px}
+.caixa.senseobr .enttit2,.caixa.senseobr .entusus:not(#entobrs .entusus),.caixa.senseobr label,.caixa.senseobr .nomtreb,.caixa.senseobr button:not(.entobr),.caixa.senseobr p.mut:not(:last-of-type){display:none}
 .favis .okmsg a{color:inherit;text-decoration:underline;font-weight:600}   /* «Document desat: A-333» → torna a obrir-lo */
 /* Botigues: funcionament Proves / Real */
 .funcionament fieldset{border-radius:6px;padding:4px 10px}

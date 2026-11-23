@@ -8,9 +8,10 @@
   var fab = null, linies = [], sel = -1, buf = '', canvis = false;      // fab: {k, c (fórmula), d, m (masses)}
   var forms = null, grups = [], grupSel = null, pag = 0, PAG = 25;
   // Obrador (proveïdor d'obrador) triat amb icones; es recorda en aquest aparell
-  var OBS = JSON.parse(D.obs || '[]'), ob = 0;
-  try { ob = +localStorage.getItem('erp_fab_ob') || 0; } catch (e) {}
-  if (!OBS.some(function (o) { return o.c === ob; })) ob = +D.obdef || 0;
+  // l'obrador es tria EN ENTRAR a l'Obrador (D.obses = 1): llavors no es demana ni es pot canviar aquí
+  var OBS = JSON.parse(D.obs || '[]'), OBSES = D.obses === '1', ob = 0;
+  if (OBSES) ob = +D.obdef || 0;
+  else { try { ob = +localStorage.getItem('erp_fab_ob') || 0; } catch (e) {} if (!OBS.some(function (o) { return o.c === ob; })) ob = +D.obdef || 0; }
   function nomOb(c) { var o = OBS.filter(function (x) { return x.c === c; })[0]; return o ? o.d : (c ? '#' + c : ''); }
   function num(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; }
   function eur(x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); }
@@ -52,8 +53,8 @@
   $('fImp').addEventListener('click', function () { window.print(); });
   $('fSortir').addEventListener('click', function () { location = 'inici.php'; });
   function nou() { fab = { k: '', c: 0, d: '', m: 1, prov: ob }; linies = []; sel = -1; canvis = false; $('fRef').value = ''; $('fDocNom').textContent = D.nou; entrada(); }
-  // NOU: primer l'obrador (amb icones) si n'hi ha més d'un; si només n'hi ha un, directament
-  $('fNou').addEventListener('click', function () { if (OBS.length === 1) { ob = OBS[0].c; nou(); } else triaOb(nou); });
+  // NOU: amb l'obrador de l'entrada; des de l'Oficina, si n'hi ha més d'un, primer es tria (amb icones)
+  $('fNou').addEventListener('click', function () { if (OBSES && ob) nou(); else if (OBS.length === 1) { ob = OBS[0].c; nou(); } else triaOb(nou); });
   var despresOb = null;
   function triaOb(fer) { despresOb = fer; document.querySelectorAll('#fObrL .entusu').forEach(function (b) { b.classList.toggle('on', +b.dataset.c === ob); }); $('fObrD').showModal(); }
   $('fObrL').addEventListener('click', function (ev) { var b = ev.target.closest('.entusu'); if (!b) return; ob = +b.dataset.c;
@@ -70,7 +71,7 @@
   // ============ 2) NOU / MODIFICAR ============
   function entrada() { vista(''); buf = ''; avis(''); pintaFab(); pintaLinies(); mostra(); carregaFormules(); }
   function pintaFab() { $('fForNom').textContent = fab && fab.c ? fab.d : D.msgTria; $('fMasN').textContent = q3(fab ? fab.m : 1);
-    $('fObrNom').textContent = fab && fab.prov ? nomOb(fab.prov) : (es ? 'Elige el obrador' : "Tria l'obrador"); $('fObr').disabled = !!(fab && fab.k); }
+    $('fObrNom').textContent = fab && fab.prov ? nomOb(fab.prov) : (es ? 'Elige el obrador' : "Tria l'obrador"); $('fObr').disabled = !!(fab && fab.k) || OBSES; }
   function carregaFormules() { if (forms) { pintaGrups(); pintaForms(); return; }
     post('formules').then(function (d) { if (d.error) { avis(d.error, true); return; } forms = d.f || []; grups = (d.g || []).filter(function (g) { return forms.some(function (f) { return +f.g === +g.c; }); }); pintaGrups(); pintaForms(); }); }
   function pintaGrups() { var g = $('fGrups'); g.innerHTML = '';
