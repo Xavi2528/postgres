@@ -50,6 +50,11 @@ function fab_treballadors(): array {
     $r = q("SELECT g_cod c, g_des d FROM trabajo WHERE COALESCE(g_act, 0) = 1 AND (g_baja IS NULL OR g_baja > CURDATE()) ORDER BY g_des LIMIT 60");
     return array_map(fn($x) => ['c' => (int)$x['c'], 'd' => trim((string)$x['d']) ?: 'Treballador ' . (int)$x['c']], $r);
 }
+/** (l'usuari, 2.15) Una fabricació ACABADA (vermella) queda BLOCADA DEL TOT: no es pot tornar a acabar, ni modificar, ni esborrar. */
+function fab_oberta(?array $x): void {
+    fab_no_tancada($x);
+    if ($x && !empty($x['acabat'])) throw new RuntimeException(t('Aquesta fabricació està acabada: queda blocada, només és consulta.'));
+}
 /** Error si la fabricació està TANCADA (només consulta). */
 function fab_no_tancada(?array $x): void {
     if ($x && !empty($x['tancat'])) throw new RuntimeException(t('Aquest albarà de fabricació està tancat: només és consulta.'));
@@ -168,7 +173,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
             db()->beginTransaction();
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, (string)($d['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
-            fab_no_tancada($x);
+            fab_oberta($x);
             $c = q1('SELECT alb_serie, alb_num, alb_cli, alb_fec FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']]);
             $almO = prov_alm((int)$c['alb_cli']);                   // el que s'ha fabricat entra al magatzem de l'obrador
             $ls = []; $envs = []; $gasta = [];
@@ -203,10 +208,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             fab_doc($any, $x['fab_clave'], (string)$c['alb_serie'], (int)$c['alb_num'], (int)$c['alb_cli'], (string)$c['alb_fec'], $ls, (string)$x['cons_clave'], (string)$x['ref']);
             $nP = count(array_filter($ls, fn($l) => $l['can'] > 0));
-            ex('UPDATE fabricacio SET acabat = ? WHERE `any` = ? AND fab_clave = ?', [$nP ? date('Y-m-d H:i:s') : null, $any, $x['fab_clave']]);
+            // (l'usuari, 2.15) ACCEPTAR només DESA les peces: la fabricació queda EN CURS (taronja); el botó ACABAR és el que la bloca
+            ex('UPDATE fabricacio SET iniciat = COALESCE(iniciat, NOW()) WHERE `any` = ? AND fab_clave = ?', [$any, $x['fab_clave']]);
             db()->commit();
-            registre('fab_acabar', "Fabricació {$x['fab_clave']}: $nP productes" . ($gasta ? ', ' . count($gasta) . ' envasos de compra' : ''));
-            json_out(['ok' => 1, 'msg' => t('Fabricació acabada') . ': ' . $c['alb_serie'] . $c['alb_num'] . ' · ' . $nP . ' ' . t('productes') . ($gasta ? ' · ' . t('envasos gastats') . ': ' . count($gasta) : '')]);
+            registre('fab_peces', "Fabricació {$x['fab_clave']}: $nP línies" . ($gasta ? ', ' . count($gasta) . ' envasos de compra' : ''));
+            json_out(['ok' => 1, 'msg' => t('Peces desades') . ': ' . $c['alb_serie'] . $c['alb_num'] . ' · ' . $nP . ' ' . t('productes') . ($gasta ? ' · ' . t('envasos gastats') . ': ' . count($gasta) : '')]);
         }
         if ($f === 'resum') {            // PRODUCCIÓ: el que s'ha fabricat i el que s'ha gastat de cada matèria, sumant totes les fabricacions del dia
             $fec = (string)($_POST['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Data no vàlida.');
@@ -222,6 +228,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             ex('UPDATE fabricacio SET iniciat = COALESCE(iniciat, NOW()) WHERE `any` = ? AND fab_clave = ? AND acabat IS NULL', [$any, (string)($_POST['k'] ?? '')]);
             json_out(['ok' => 1]);
         }
+        if ($f === 'bloca') {            // (l'usuari, 2.15) botó ACABAR: la fabricació queda ACABADA i BLOCADA del tot (vermella, només consulta)
+            $k = (string)($_POST['k'] ?? '');
+            db()->beginTransaction();
+            $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            fab_oberta($x);
+            if (!q1('SELECT 1 x FROM albml WHERE `any` = ? AND lin_clave = ? AND lin_can > 0 LIMIT 1', [$any, $k])) throw new RuntimeException(t('Encara no hi ha peces: toca la icona i posa-les.'));
+            ex('UPDATE fabricacio SET acabat = NOW(), tancat = NOW() WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
+            db()->commit();
+            registre('fab_acabar', "Fabricació $k (blocada)");
+            json_out(['ok' => 1, 'msg' => t('Fabricació acabada') . ': ' . $k]);
+        }
         if ($f === 'tancar') {           // (l'usuari) TANCAR l'albarà: queda blocat, només consulta (cal que estigui acabat: amb les peces posades)
             $k = (string)($_POST['k'] ?? '');
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
@@ -234,8 +251,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($f === 'esborrar') {
             $k = (string)($_POST['k'] ?? '');
             db()->beginTransaction();
-            $x = q1('SELECT cons_clave, tancat FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
-            fab_no_tancada($x);
+            $x = q1('SELECT cons_clave, tancat, acabat FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            fab_oberta($x);
             foreach (array_filter([$k, $x['cons_clave']]) as $kk) {
                 if (botiga_sessio()) botiga_stock(botiga_diferencia(botiga_doc_quant($any, $kk), []));   // des de la caixa: es desfà el que havia mogut al stock
                 ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $kk]); ex('DELETE FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kk]); }
@@ -267,7 +284,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $k = (string)($d['k'] ?? '');
         if ($k !== '') {                 // modificar: es reescriu el consum (no se suma) i les dades de la fabricació
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
-            fab_no_tancada($x);
+            fab_oberta($x);
             $c = q1('SELECT alb_serie, alb_num, alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
             $kc = (string)$x['cons_clave']; $cc = $kc !== '' ? q1('SELECT alb_serie, alb_num FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kc]) : null;
             if (!$cc) { $numc = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $sc])['n'] ?? 1); $kc = $sc . $numc; $cc = ['alb_serie' => $sc, 'alb_num' => $numc]; }
@@ -323,7 +340,7 @@ head('Fabricació');
    <button type="button" class="fx" id="fImp"><span class="ic">🖨️</span><?= h(t('IMPRIMIR')) ?></button>
    <button type="button" class="fx" id="fTots"><span class="ic">🕒</span><?= h(t('TOTS')) ?></button>
    <button type="button" class="fx" id="fModi"><span class="ic">✏️</span><?= h(t('MODIFICAR')) ?></button>
-   <button type="button" class="fx" id="fTanc"><span class="ic">🔒</span><?= h(t('TANCAR')) ?></button>
+   <button type="button" class="fx" id="fTanc" hidden><?php // 2.15: ara ACABAR ja bloca (TANCAR queda amagat) ?><span class="ic">🔒</span><?= h(t('TANCAR')) ?></button>
    <button type="button" class="fx verd" id="fNou"><span class="ic">➕</span><?= h(t('NOU')) ?></button>
   </div>
   <!-- com els encàrrecs del display (l'usuari): cada fabricació és una ICONA al lateral; al costat, els seus productes (i les matèries).
@@ -450,7 +467,7 @@ head('Fabricació');
 .obfabr .fico.on{box-shadow:0 0 0 4px #1f6fd0}
 .obfabr .fdet{display:flex;flex-direction:column;gap:6px;min-height:0}
 .obfabr .fdtit{font:800 17px system-ui;color:#a0522d;padding:2px 4px;min-height:1.4em}
-.obfabr .fprod{flex:1.3}.obfabr .fmat{flex:1}.obfabr .fmat[hidden]{display:none!important}
+.obfabr .fprod{flex:1.3}.obfabr .fmat{flex:1}.obfabr .fmat[hidden],.obfabr .fx[hidden]{display:none!important}
 .obfabr .fprod td{font-size:18px}.obfabr .fprod td.n{font-weight:800;color:#2e7d32}.obfabr .fprod tr.zero td.n{color:#999}
 .obfabr .fcap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 4px}.obfabr .fcap .fnom{font:700 17px system-ui;color:#a0522d;flex:1;min-width:10em}
 .obfabr .fcap input{font-size:16px;width:12em}.obfabr .fcap .fx{min-width:84px;min-height:46px;font-size:12px}.obfabr .fcap .fx b{font-size:22px;color:#1d56a5}

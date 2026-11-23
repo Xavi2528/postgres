@@ -34,10 +34,10 @@
   // Cada fabricació és una ICONA (com els encàrrecs del display): pendent = VERD, acabada = VERMELL ✔ (i només surt amb TOTS); al costat, els productes i les matèries
   function pintaDocs() { var g = $('fDocs'); g.innerHTML = '';
     docs.forEach(function (x, i) { var kg = +x.t > 0 ? +x.m * +x.t : 0;
-      var b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.className = 'fico' + (x.ac ? ' ac' : (x.ini ? ' in' : '')) + (x.tc ? ' tc' : '') + (i === docSel ? ' on' : '');   // verd · taronja (en curs) · vermell (acabada)
+      var b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.className = 'fico' + (x.ac ? ' ac' : (x.ini ? ' in' : '')) + (x.tc && !x.ac ? ' tc' : '') + (i === docSel ? ' on' : '');   // verd · taronja (en curs) · vermell (acabada)
       b.title = (x.ref || '') + ' · ' + dma(x.f) + (x.kc ? ' · DOC. ' + x.kc : '');
       [['fn', x.s + x.n], ['fh', dma(x.f).slice(0, 5) + (x.h ? ' · ' + x.h : '')], ['ff', x.fd || x.ref || ''], ['fk', kg ? q3(Math.round(kg * 10) / 10) + ' kg' : (+x.m ? '×' + q3(+x.m) : '')],
-       ['fe', x.ac ? (x.tc ? '🔒 ' : '✔ ') + q3(Math.round(num(x.pq) * 1000) / 1000) + (es ? ' pzs.' : ' peces') : x.ini ? (es ? 'EN CURSO' : 'EN CURS') : (es ? 'PENDIENTE' : 'PENDENT')]]
+       ['fe', x.ac ? (x.tc ? '🔒 ' : '✔ ') + q3(Math.round(num(x.pq) * 1000) / 1000) + (es ? ' pzs.' : ' peces') : x.ini ? (es ? 'EN CURSO' : 'EN CURS') + (num(x.pq) > 0 ? ' · ' + q3(Math.round(num(x.pq) * 1000) / 1000) : '') : (es ? 'PENDIENTE' : 'PENDENT')]]
         .forEach(function (p) { var s = document.createElement('span'); s.className = p[0]; s.textContent = p[1]; b.appendChild(s); });
       g.appendChild(b); });
     if (!docs.length) { var p = document.createElement('p'); p.className = 'mut'; p.style.padding = '8px'; p.textContent = es ? 'Ninguna fabricación.' : 'Cap fabricació.'; g.appendChild(p); }
@@ -61,6 +61,8 @@
   $('fModi').addEventListener('click', function () { modificar(); });
   // (l'usuari) TANCAR l'albarà: queda blocat (només consulta); abans es demana
   function tancat(x) { if (x && x.tc) { avis(es ? 'Albarán cerrado: solo consulta.' : 'Albarà tancat: només consulta.', true); return true; } return false; }
+  // (l'usuari, 2.15) ACABADA (vermella) = BLOCADA DEL TOT: ni acabar, ni modificar, ni esborrar
+  function blocada(x) { if (x && x.ac) { avis(es ? 'Fabricación acabada: bloqueada, solo consulta.' : 'Fabricació acabada: blocada, només consulta.', true); return true; } return tancat(x); }
   $('fTanc').addEventListener('click', function () { var x = docs[docSel]; if (!x || tancat(x)) return;
     if (!x.ac) { avis(es ? 'Primero hay que ACABAR (poner las piezas).' : "Primer s'ha d'ACABAR (posar les peces).", true); return; }
     pregunta(es ? '¿Cerrar el albarán ' + x.s + x.n + '? Quedará bloqueado: solo consulta.' : "Tancar l'albarà " + x.s + x.n + '? Quedarà blocat: només consulta.').then(function (si) { if (!si) return;
@@ -70,7 +72,7 @@
   $('fTots').addEventListener('click', function () { tots = !tots; this.classList.toggle('on', tots); docSel = -1; carrega(); });
   $('fBusca').addEventListener('click', function () { demana(D.msgBusca, '').then(function (v) { v = String(v || '').trim().toUpperCase(); if (!v) return;
     var i = docs.findIndex(function (x) { return String(x.n) === v || (x.s + x.n) === v; }); if (i >= 0) { docSel = i; pintaDocs(); } else avis(D.msgNohi, true); }); });
-  $('fEsb').addEventListener('click', function () { var x = docs[docSel]; if (!x || tancat(x)) return;
+  $('fEsb').addEventListener('click', function () { var x = docs[docSel]; if (!x || blocada(x)) return;
     pregunta(D.msgEsb.replace('%s', x.s + x.n)).then(function (si) { if (!si) return;
       post('esborrar', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; } avis(d.msg); carrega(); }); }); });
   $('fFor').addEventListener('click', function () { var x = docs[docSel]; location = 'formula.php' + (x && x.fc ? '?c=' + encodeURIComponent(x.fc) : ''); });
@@ -86,7 +88,7 @@
     $('fObrD').close(); if (fab && !fab.k) { fab.prov = ob; pintaFab(); } var f = despresOb; despresOb = null; if (f) f(); });
   $('fObrX').addEventListener('click', function () { despresOb = null; $('fObrD').close(); });
   $('fObr').addEventListener('click', function () { if (fab && !fab.k) triaOb(null); });   // una fabricació ja desada es queda amb el seu obrador
-  function modificar() { var x = docs[docSel]; if (!x || tancat(x)) return;
+  function modificar() { var x = docs[docSel]; if (!x || blocada(x)) return;
     post('linies', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
       fab = { k: x.k, c: +d.fc, d: d.fd || '', m: +d.m || 1, t: num(d.t), prov: +d.prov || 0 }; $('fRef').value = d.ref || ''; if (d.fec) $('fFec').value = d.fec;
       linies = d.mat.map(function (l) { return { a: +l.a, d: l.d, can: num(l.can), env: num(l.env), ok: 1, pes: 0 }; }); sel = -1; canvis = false;
@@ -239,7 +241,7 @@
   function pecesProd(i) { return Math.round(lins.reduce(function (s, l) { return s + (l.p === i ? pecesAca(l) : 0); }, 0) * 1000) / 1000; }
   function idxProd(a, d, envs) { var i = prods.findIndex(function (p) { return p.a === a; }); if (i < 0) { prods.push({ a: a, d: d, envs: envs || [] }); i = prods.length - 1; } return i; }
   function obreAcabar() { var x = docs[docSel]; if (!x) return;
-    if (x.tc) { avis(es ? 'Albarán cerrado: solo consulta.' : 'Albarà tancat: només consulta.', true); return; }
+    if (blocada(x)) return;
     if (!x.ac && !x.ini) { x.ini = 1; post('inicia', { k: x.k }); pintaDocs(); }   // (l'usuari) en obrir-la: EN CURS (taronja)
     post('productes', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
       totsEnv = llEnv(d.tots); trebs = (d.trebs || []).map(function (t) { return { c: +t.c, d: t.d }; }); if (!trebUlt) trebUlt = +d.treb || 0;
@@ -253,7 +255,11 @@
       acaSel = -1; acaCamp = 'n'; acaBuf = '';
       $('fAcaT').textContent = (es ? 'PIEZAS ' : 'PECES ') + x.s + x.n; $('fAcaSub').textContent = (x.fd || x.ref || '') + ' · ' + dma(x.f); $('fAcaDoc').textContent = x.s + x.n;
       vista('acabar'); avis(''); pintaAca(); }); }   // pantalla com el tiquet (no una finestra)
-  $('fAca').addEventListener('click', obreAcabar);
+  // (l'usuari, 2.15) el botó ACABAR BLOCA la fabricació (vermella, només consulta); les peces es posen tocant la icona (taronja, ACCEPTAR les desa)
+  $('fAca').addEventListener('click', function () { var x = docs[docSel]; if (!x || blocada(x)) return;
+    if (!(num(x.pq) > 0)) { avis(es ? 'Todavía no hay piezas: toca el icono y ponlas.' : 'Encara no hi ha peces: toca la icona i posa-les.', true); return; }
+    pregunta((es ? '¿Acabar la fabricación ' : 'Acabar la fabricació ') + x.s + x.n + ' (' + q3(num(x.pq)) + (es ? ' piezas)? Quedará BLOQUEADA: solo consulta.' : ' peces)? Quedarà BLOCADA: només consulta.')).then(function (si) { if (!si) return;
+      post('bloca', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; } avis(d.msg); carrega(); }); }); });
   function pintaAca() { var tb = $('fAcaL'), x = docs[docSel], nl = 0; tb.innerHTML = '';
     lins.forEach(function (l, i) { var tr = document.createElement('tr'); tr.dataset.i = i; if (i === acaSel) tr.className = 'on'; var e = envDe(l), p = prods[l.p];
       var cp = td(tr, p.d), sm = document.createElement('small'); sm.className = 'alot';   // sota el producte: el lot i qui l'ha fet
