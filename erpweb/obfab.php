@@ -320,18 +320,28 @@ head('Fabricació');
     <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k" data-k=".">.</button><button class="k" data-k="0">0</button><button class="k" data-k="X">X</button></div>
    <button type="button" class="fx total" id="fQtOk">✔ <?= h(t('PREPARAR')) ?></button></div>
  </dialog>
- <!-- ACABAR: peces fabricades de cada producte -->
- <dialog id="fAcaD" class="obfres" aria-label="<?= h(t('Acabar')) ?>">
-  <div class="rcap"><b id="fAcaT"><?= h(t('ACABAR')) ?></b><button type="button" class="rx" id="fAcaX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
-  <div class="rcos racab">
-   <div class="obllista"><table><thead><tr><th><?= h(t('Producte')) ?></th><th><?= h(t('Envàs')) ?></th><th class="n"><?= h(t('Envasos')) ?></th><th class="n"><?= h(t('Soltes')) ?></th><th class="n"><?= h(t('Peces')) ?></th></tr></thead><tbody id="fAcaL"></tbody></table></div>
-   <div class="rkeys"><div class="band"><small id="fAcaTot"><?= h(t('Toca un producte i posa les peces')) ?></small><span id="fAcaBuf">0</span></div>
-    <div class="keys k3"><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
-     <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k" data-k=".">.</button><button class="k" data-k="0">0</button><button class="k" data-k="X">X</button></div>
-    <button type="button" class="fx" id="fAcaArt"><span class="ic">➕</span><?= h(t('ALTRE PRODUCTE')) ?></button>
-    <button type="button" class="fx total" id="fAcaOk">✔ <?= h(t('ACABAR')) ?></button></div>
+ <!-- 3) PECES (l'usuari, 24/11/2026): pantalla com el TIQUET — a l'esquerra les línies i el teclat; a la dreta els productes de la fórmula;
+      a sota ACCEPTAR, IMPRIMIR CODI (etiquetes amb codi de barres) i TORNAR a la pantalla de fabricació -->
+ <section class="L LA">
+  <div class="hdr"><b id="fAcaT"><?= h(t('PECES')) ?></b><span id="fAcaSub"></span></div>
+  <div class="tkt racab"><table><thead><tr><th><?= h(t('PRODUCTE')) ?></th><th><?= h(t('ENVÀS')) ?></th><th class="n"><?= h(t('ENVASOS')) ?></th><th class="n"><?= h(t('SOLTES')) ?></th><th class="n"><?= h(t('PECES')) ?></th></tr></thead><tbody id="fAcaL"></tbody></table></div>
+  <div class="band"><small id="fAcaTot"><?= h(t('Toca un producte i posa les peces')) ?></small><span id="fAcaBuf">0</span></div>
+  <div class="keys k4" id="fAcaK">
+   <button class="k fx" type="button" data-k="amunt"><span class="ic">⬆️</span></button><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k fx" type="button" data-k="treu"><span class="ic">🗑️</span></button>
+   <button class="k" data-k=".">.</button><button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button><button class="k" data-k="0">0</button>
+   <button class="k fx" type="button" data-k="avall"><span class="ic">⬇️</span></button><button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k" data-k="X">X</button>
   </div>
- </dialog>
+ </section>
+ <section class="R RA">
+  <div class="hdr"><b><?= h(t('Productes de la fórmula')) ?></b><span id="fAcaDoc"></span></div>
+  <div class="grid5" id="fAcaP"></div>
+  <div class="bottom b5">
+   <button class="fx" type="button" id="fAcaArt"><span class="ic">➕</span><?= h(t('ALTRE PRODUCTE')) ?></button>
+   <button class="fx" type="button" id="fAcaImp"><span class="ic">🖨️</span><?= h(t('IMPRIMIR CODI')) ?></button>
+   <button class="fx" type="button" id="fAcaX"><span class="ic">⬅️</span><?= h(t('TORNAR')) ?></button>
+   <button class="fx total" type="button" id="fAcaOk" style="grid-column:span 2">✔ <?= h(t('ACCEPTAR')) ?></button>
+  </div>
+ </section>
  <!-- PRODUCCIÓ: el gastat i el fabricat del dia -->
  <dialog id="fResD" class="obfres" aria-label="<?= h(t('Producció del dia')) ?>">
   <div class="rcap"><b><?= h(t('Producció del dia')) ?></b>
@@ -384,7 +394,12 @@ head('Fabricació');
 .obfabr .obfres .rcap button{font:700 20px system-ui;min-width:52px;min-height:44px;border:1px solid #fff;background:#fff3;color:#fff;border-radius:6px;cursor:pointer}
 .obfabr .obfres .rcos{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px}
 .obfabr .obfres .obllista td{font-size:17px}.obfabr .obfres tfoot td{font-weight:700;border-top:2px solid #a0522d;background:#fff3d6;position:sticky;bottom:0}
-.obfabr .racab{grid-template-columns:1.6fr 1fr}.obfabr .racab tr{cursor:pointer}.obfabr .racab tr.on td{background:#dde9fa;color:#222}
+/* 3) PECES: pantalla com el tiquet (LA / RA); les seccions d'entrada (L / R) s'amaguen i al revés */
+.obfabr.acabar>.L:not(.LA),.obfabr.acabar>.R:not(.RA){display:none}.obfabr:not(.acabar)>.LA,.obfabr:not(.acabar)>.RA{display:none}
+.obfabr>.LA,.obfabr>.RA{grid-row:1}.obfabr.acabar>.obavis{grid-row:2}   /* a dalt, com l'entrada (l'avís, a sota) */
+.obfabr .grid5 .bt.prod{background:linear-gradient(#fff,#e6f2e6)}.obfabr .grid5 .bt.prod.on{background:linear-gradient(#f3d98a,#e6c15c)}
+.obfabr .grid5 .bt .qp{font:800 15px system-ui;color:#2e7d32}
+.obfabr .racab tr{cursor:pointer}.obfabr .racab tr.on td{background:#dde9fa;color:#222}
 .obfabr .racab td.camp{background:#1f6fd0 !important;color:#fff;font-weight:800}.obfabr .racab td.aenv{color:#a0522d;font-weight:700}.obfabr .racab td.acp{font-weight:800;color:#2e7d32}
 .obfabr .rkeys{display:flex;flex-direction:column;gap:6px}.obfabr .rkeys .keys{height:auto;flex:1;grid-template-columns:repeat(3,1fr)}.obfabr .rkeys .fx{min-height:60px}
 .obfabr .obfres.obtria{height:auto;max-height:90vh;width:min(900px,96vw)}

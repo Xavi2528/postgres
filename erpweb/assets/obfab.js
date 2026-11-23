@@ -18,7 +18,7 @@
   function eur(x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); }
   function q3(x) { return x ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '0'; }
   function avis(t, err) { var a = $('obavis'); a.textContent = t || ''; a.className = 'obavis' + (err ? ' err' : ''); }
-  function vista(v) { arrel.classList.toggle('inici', v === 'inici'); }
+  function vista(v) { arrel.classList.toggle('inici', v === 'inici'); arrel.classList.toggle('acabar', v === 'acabar'); }   // inici = llista · '' = NOU · acabar = PECES
   function post(f, dades) { var fd = new FormData($('fob')); Object.keys(dades || {}).forEach(function (k) { fd.append(k, dades[k]); });
     return fetch('obfab.php' + (f ? '?f=' + f : ''), { method: 'POST', body: fd, credentials: 'same-origin' })
       .then(function (r) { if (r.status === 401) { top.location = 'login.php'; return '{}'; } return r.text(); })
@@ -214,7 +214,8 @@
         var it = { a: +l.a, d: l.d, envs: envs, env: env, n: num(l.n), sol: num(l.sol) };
         if (!l.env && num(l.can)) { it.n = 0; it.sol = num(l.can); }        // d'abans (sense envasos): les peces, com a soltes
         return it; });      acaSel = aca.length ? 0 : -1; acaCamp = aca[0] && aca[0].envs.length ? 'n' : 'sol'; acaBuf = '';
-      $('fAcaT').textContent = (es ? 'PIEZAS ' : 'PECES ') + x.s + x.n + ' · ' + (x.fd || x.ref || ''); pintaAca(); $('fAcaD').showModal(); }); }
+      $('fAcaT').textContent = (es ? 'PIEZAS ' : 'PECES ') + x.s + x.n; $('fAcaSub').textContent = (x.fd || x.ref || '') + ' · ' + dma(x.f); $('fAcaDoc').textContent = x.s + x.n;
+      vista('acabar'); avis(''); pintaAca(); }); }   // pantalla com el tiquet (no una finestra)
   $('fAca').addEventListener('click', obreAcabar);
   function pintaAca() { var tb = $('fAcaL'); tb.innerHTML = '';
     aca.forEach(function (l, i) { var tr = document.createElement('tr'); tr.dataset.i = i; if (i === acaSel) tr.className = 'on'; var e = envDe(l);
@@ -225,14 +226,26 @@
       td(tr, pecesAca(l) ? q3(pecesAca(l)) : '', 'n acp'); tb.appendChild(tr); });
     if (!aca.length) buit(tb, 5, es ? 'Esta fórmula no tiene productos: añade uno con «Otro producto».' : 'Aquesta fórmula no té productes: afegeix-ne un amb «Altre producte».');
     var tot = aca.reduce(function (s, l) { return s + pecesAca(l); }, 0);
-    $('fAcaBuf').textContent = acaBuf || '0'; $('fAcaTot').textContent = (es ? 'Total: ' : 'Total: ') + q3(Math.round(tot * 1000) / 1000) + (es ? ' piezas' : ' peces'); }
+    $('fAcaBuf').textContent = acaBuf || '0'; $('fAcaTot').textContent = (es ? 'Total: ' : 'Total: ') + q3(Math.round(tot * 1000) / 1000) + (es ? ' piezas' : ' peces');
+    var on = tb.querySelector('tr.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    // a la dreta: un botó per producte de la fórmula (amb les peces que porta)
+    var g = $('fAcaP'); g.innerHTML = '';
+    aca.forEach(function (l, i) { var b = document.createElement('button'); b.type = 'button'; b.className = 'bt prod' + (i === acaSel ? ' on' : ''); b.dataset.i = i;
+      var t = document.createElement('span'); t.className = 't'; (String(l.d).match(/.{1,16}(\s|$)|\S+/g) || [l.d]).slice(0, 2).forEach(function (x) { var s = document.createElement('span'); s.textContent = x.trim(); t.appendChild(s); }); b.appendChild(t);
+      var p = pecesAca(l); if (p) { var q = document.createElement('span'); q.className = 'qp'; q.textContent = q3(p); b.appendChild(q); }
+      g.appendChild(b); }); }
+  // botó de producte: es tria la seva línia (el teclat hi escriu: envasos si en té, si no peces)
+  $('fAcaP').addEventListener('click', function (ev) { var b = ev.target.closest('.bt[data-i]'); if (!b) return; var i = +b.dataset.i, l = aca[i];
+    acaSel = i; acaBuf = ''; acaCamp = envDe(l) ? 'n' : 'sol'; pintaAca(); });
   $('fAcaL').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return; var i = +tr.dataset.i, l = aca[i], c = ev.target.closest('td');
     acaSel = i; acaBuf = '';
     if (c && c.classList.contains('aenv') && l.envs.length > 1) { var j = l.envs.findIndex(function (e) { return e.c === l.env; }); l.env = l.envs[(j + 1) % l.envs.length].c; }   // canviar l'envàs
     else if (c && c.classList.contains('acs')) acaCamp = 'sol';
     else acaCamp = envDe(l) ? 'n' : 'sol';
     pintaAca(); });
-  $('fAcaD').querySelector('.keys').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b || acaSel < 0) return; var k = b.dataset.k, l = aca[acaSel];
+  $('fAcaK').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b || acaSel < 0) return; var k = b.dataset.k, l = aca[acaSel];
+    if (k === 'amunt' || k === 'avall') { acaSel = Math.max(0, Math.min(aca.length - 1, acaSel + (k === 'amunt' ? -1 : 1))); acaBuf = ''; acaCamp = envDe(aca[acaSel]) ? 'n' : 'sol'; pintaAca(); return; }
+    if (k === 'treu') { l.n = 0; l.sol = 0; acaBuf = ''; pintaAca(); return; }   // la línia a zero (no es fabrica)
     if (/^\d$/.test(k)) { if (acaBuf.length < 7) acaBuf += k; } else if (k === '.') { if (acaBuf.indexOf('.') < 0) acaBuf = (acaBuf || '0') + '.'; } else if (k === 'X') acaBuf = '';
     var camp = acaCamp === 'n' && envDe(l) ? 'n' : 'sol'; l[camp] = num(acaBuf);
     pintaAca(); });
@@ -240,10 +253,32 @@
     post('art', { a: v }).then(function (d) { if (d.error) { avis(d.error, true); return; }
       var envs = (d.envs || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), def: +e.def }; }), def = envs.filter(function (e) { return e.def; })[0] || envs[0] || null;
       aca.push({ a: d.a, d: d.d, envs: envs, env: def ? def.c : 0, n: 0, sol: 0 }); acaSel = aca.length - 1; acaCamp = def ? 'n' : 'sol'; acaBuf = ''; pintaAca(); }); }); });
-  $('fAcaX').addEventListener('click', function () { $('fAcaD').close(); });
+  $('fAcaX').addEventListener('click', function () { vista('inici'); avis(''); });   // TORNAR a la pantalla de fabricació (sense desar)
+  // IMPRIMIR CODI: etiquetes amb codi de barres (Code 39, fet aquí mateix): una per envàs (si en té) o una per a les soltes;
+  // el codi = fabricació-article (p. ej. F1492-1300), per llegir-lo amb el lector a les botigues i a la traçabilitat
+  var C39 = { '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn', '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw', '8': 'wnnwnnwnn', '9': 'nnwwnnwnn',
+    A: 'wnnnnwnnw', B: 'nnwnnwnnw', C: 'wnwnnwnnn', D: 'nnnnwwnnw', E: 'wnnnwwnnn', F: 'nnwnwwnnn', G: 'nnnnnwwnw', H: 'wnnnnwwnn', I: 'nnwnnwwnn', J: 'nnnnwwwnn',
+    K: 'wnnnnnnww', L: 'nnwnnnnww', M: 'wnwnnnnwn', N: 'nnnnwnnww', O: 'wnnnwnnwn', P: 'nnwnwnnwn', Q: 'nnnnnnwww', R: 'wnnnnnwwn', S: 'nnwnnnwwn', T: 'nnnnwnwwn',
+    U: 'wwnnnnnnw', V: 'nwwnnnnnw', W: 'wwwnnnnnn', X: 'nwnnwnnnw', Y: 'wwnnwnnnn', Z: 'nwwnwnnnn', '-': 'nwnnnnwnw', '.': 'wwnnnnwnn', ' ': 'nwwnnnwnn', '*': 'nwnnwnwnn' };
+  function code39(txt) { var s = '*' + String(txt).toUpperCase().replace(/[^0-9A-Z\-. ]/g, '-') + '*', x = 0, h = 50, n = 2, w = 5, r = '';
+    s.split('').forEach(function (ch) { C39[ch].split('').forEach(function (p, i) { var wd = p === 'w' ? w : n; if (i % 2 === 0) r += '<rect x="' + x + '" y="0" width="' + wd + '" height="' + h + '"/>'; x += wd; }); x += n; });
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + x + ' ' + h + '" width="100%" height="' + h + '" preserveAspectRatio="none">' + r + '</svg>'; }
+  $('fAcaImp').addEventListener('click', function () { var x = docs[docSel]; if (!x) return;
+    var et = [], escH = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    aca.forEach(function (l) { var p = pecesAca(l); if (!p) return; var e = envDe(l), codi = x.s + x.n + '-' + l.a;
+      var una = function (txt) { et.push('<div class="et"><b>' + escH(l.d) + '</b><span>' + escH(txt) + '</span>' + code39(codi) + '<small>' + escH(codi) + ' · ' + escH(dma(x.f)) + '</small></div>'); };
+      if (e && l.n > 0) for (var i = 0; i < Math.min(200, Math.ceil(l.n)); i++) una(e.d + ' · ' + q3(e.q) + (es ? ' pzs.' : ' peces'));
+      if (!e || l.sol > 0) una(q3(e ? l.sol : p) + (es ? ' piezas' : ' peces')); });
+    if (!et.length) { avis(es ? 'No hay piezas para imprimir.' : 'No hi ha peces per imprimir.', true); return; }
+    var w = window.open('', '_blank'); if (!w) { avis(es ? 'El navegador ha bloqueado la ventana de impresión.' : "El navegador ha blocat la finestra d'impressió.", true); return; }
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + escH(x.s + x.n) + '</title><style>@page{margin:6mm}body{font:12px system-ui,Arial;margin:0}'
+      + '.et{display:inline-flex;flex-direction:column;gap:2px;width:62mm;height:38mm;padding:3mm;margin:1mm;border:1px dashed #999;box-sizing:border-box;page-break-inside:avoid;vertical-align:top}'
+      + '.et b{font-size:14px}.et svg{fill:#000;flex:1;min-height:12mm}.et small{text-align:center;font:700 12px monospace}@media print{.et{border-color:#ddd}}</style></head><body>'
+      + et.join('') + '<script>window.onload=function(){window.print();}<\/script></body></html>');
+    w.document.close(); });
   $('fAcaOk').addEventListener('click', function () { var x = docs[docSel]; if (!x) return; var b = this; b.disabled = true;
     post('acabar', { dades: JSON.stringify({ k: x.k, ls: aca.filter(function (l) { return pecesAca(l) > 0; }).map(function (l) { var e = envDe(l); return { a: l.a, env: e ? e.c : 0, n: e ? l.n : 0, sol: l.sol, can: pecesAca(l) }; }) }) })
-      .then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } $('fAcaD').close(); tornaLlista(d.msg, x.k); }); });
+      .then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } tornaLlista(d.msg, x.k); }); });
 
   // ============ PRODUCCIÓ: el gastat i el fabricat del dia ============
   function resum() { var f = $('fResFec').value;
