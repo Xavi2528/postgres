@@ -22,7 +22,7 @@ $any = any_actual();
 $N = fn($v) => (float)str_replace(',', '.', (string)$v);
 
 function fab_taula(): void {
-    if (!empty($_SESSION['fab_taula_ok5'])) return;
+    if (!empty($_SESSION['fab_taula_ok6'])) return;
     ex('CREATE TABLE IF NOT EXISTS fabricacio (`any` SMALLINT NOT NULL, fab_clave VARCHAR(12) NOT NULL, cons_clave VARCHAR(12) NULL, ref VARCHAR(40) NULL,
         for_cod DECIMAL(15,2) NULL, for_des VARCHAR(40) NULL, hora VARCHAR(8) NULL, masses DECIMAL(15,4) NULL, acabat DATETIME NULL, creat DATETIME NULL, treb INT NULL,
         PRIMARY KEY (`any`, fab_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
@@ -40,8 +40,10 @@ function fab_taula(): void {
     if (!q1("SHOW COLUMNS FROM fabricacio LIKE 'tancat'")) ex('ALTER TABLE fabricacio ADD COLUMN tancat DATETIME NULL');
     // 2.11 (l'usuari): cada línia porta el TREBALLADOR que l'ha feta (per a estadístiques) i el seu LOT (sèrie+núm · ddmmaa · hhmm)
     if (!q1("SHOW COLUMNS FROM fab_envas LIKE 'lot'")) ex('ALTER TABLE fab_envas ADD COLUMN treb INT NULL, ADD COLUMN lot VARCHAR(25) NULL, ADD KEY k_lot (lot), ADD KEY k_treb (treb)');
+    // 2.14 (l'usuari): VERD = pendent; en tocar-la es posa TARONJA (en curs: s'hi estan posant les peces); ACABADA = VERMELL
+    if (!q1("SHOW COLUMNS FROM fabricacio LIKE 'iniciat'")) ex('ALTER TABLE fabricacio ADD COLUMN iniciat DATETIME NULL');
     env_taules();
-    $_SESSION['fab_taula_ok5'] = 1;
+    $_SESSION['fab_taula_ok6'] = 1;
 }
 /** Treballadors ACTIUS (2.12, l'usuari: «només surt el que ja és actiu»): els que han fitxat l'ENTRADA a Presència (trabajo.g_act = 1), sense baixa. */
 function fab_treballadors(): array {
@@ -104,7 +106,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $tots = !empty($_POST['tots']);
             json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m, (SELECT COALESCE(for_tcan, 0) FROM forcab WHERE for_cod = x.for_cod) t,
                 (SELECT SUM(COALESCE(l.lin_can, 0)) FROM albml l WHERE l.`any` = x.`any` AND l.lin_clave = x.fab_clave AND l.lin_can > 0) pq,
-                x.cons_clave kc, x.acabat ac, x.tancat tc FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
+                x.cons_clave kc, x.acabat ac, x.tancat tc, x.iniciat ini FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
                 WHERE x.`any` = ?' . ($tots ? '' : ' AND x.acabat IS NULL') . ' ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT ' . ($tots ? 500 : 80),
                 [$any]))]);   // (l'usuari, 2.13) les ACABADES ja no surten: només amb TOTS
         }
@@ -215,6 +217,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 WHERE x.`any` = ? AND c.alb_fec = ? AND $w GROUP BY l.lin_art ORDER BY d", [$y, $fec]);
             $nf = (int)(q1('SELECT COUNT(*) n FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave WHERE x.`any` = ? AND c.alb_fec = ?', [$y, $fec])['n'] ?? 0);
             json_out(['ok' => 1, 'fec' => $fec, 'nf' => $nf, 'prod' => $sum('', 'l.lin_can > 0 AND c.alb_clave = x.fab_clave'), 'mat' => $sum('-', 'l.lin_can < 0')]);
+        }
+        if ($f === 'inicia') {           // (l'usuari) s'ha tocat la icona: EN CURS (taronja)
+            ex('UPDATE fabricacio SET iniciat = COALESCE(iniciat, NOW()) WHERE `any` = ? AND fab_clave = ? AND acabat IS NULL', [$any, (string)($_POST['k'] ?? '')]);
+            json_out(['ok' => 1]);
         }
         if ($f === 'tancar') {           // (l'usuari) TANCAR l'albarà: queda blocat, només consulta (cal que estigui acabat: amb les peces posades)
             $k = (string)($_POST['k'] ?? '');
@@ -327,7 +333,7 @@ head('Fabricació');
    <div class="fdet">
     <div class="fdtit" id="fDetT"></div>
     <div class="obllista grans fprod"><table><thead><tr><th><?= h(t('Producte')) ?></th><th class="n"><?= h(t('Peces')) ?></th></tr></thead><tbody id="fDocProd"></tbody></table></div>
-    <div class="obllista fmat"><table><thead><tr><th><?= h(t('Art.')) ?></th><th><?= h(t('Matèria')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th></tr></thead><tbody id="fDocMat"></tbody></table></div>
+    <div class="obllista fmat" hidden><?php // (l'usuari, 2.14) les matèries de la fórmula ja no es veuen aquí: només els articles fabricats ?><table><thead><tr><th><?= h(t('Art.')) ?></th><th><?= h(t('Matèria')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th></tr></thead><tbody id="fDocMat"></tbody></table></div>
    </div>
   </div>
   <div class="obbar">
@@ -437,13 +443,14 @@ head('Fabricació');
 .obfabr .fico .fn{font:800 15px system-ui;color:#2e7d32}.obfabr .fico .fh{font-size:12px;color:#555}
 .obfabr .fico .ff{font:800 16px system-ui;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .obfabr .fico .fk{font-size:13px}.obfabr .fico .fe{margin-top:auto;font:800 13px system-ui;color:#2e7d32}
+.obfabr .fico.in{background:#ffe8d2;border-color:#e65100}.obfabr .fico.in .fn,.obfabr .fico.in .fe{color:#e65100}
 .obfabr .fico.ac{background:#fde3e1;border-color:#c62828}.obfabr .fico.ac .fn,.obfabr .fico.ac .fe{color:#c62828}
 .obfabr .obbar .fx.faca{background:linear-gradient(#fff3e0,#ffd8a8);border-color:#e65100;font-weight:800}
 .obfabr .fico.tc{background:#e8eaee;border-color:#5f6b7a}.obfabr .fico.tc .fn,.obfabr .fico.tc .fe{color:#37474f}
 .obfabr .fico.on{box-shadow:0 0 0 4px #1f6fd0}
 .obfabr .fdet{display:flex;flex-direction:column;gap:6px;min-height:0}
 .obfabr .fdtit{font:800 17px system-ui;color:#a0522d;padding:2px 4px;min-height:1.4em}
-.obfabr .fprod{flex:1.3}.obfabr .fmat{flex:1}
+.obfabr .fprod{flex:1.3}.obfabr .fmat{flex:1}.obfabr .fmat[hidden]{display:none!important}
 .obfabr .fprod td{font-size:18px}.obfabr .fprod td.n{font-weight:800;color:#2e7d32}.obfabr .fprod tr.zero td.n{color:#999}
 .obfabr .fcap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 4px}.obfabr .fcap .fnom{font:700 17px system-ui;color:#a0522d;flex:1;min-width:10em}
 .obfabr .fcap input{font-size:16px;width:12em}.obfabr .fcap .fx{min-width:84px;min-height:46px;font-size:12px}.obfabr .fcap .fx b{font-size:22px;color:#1d56a5}

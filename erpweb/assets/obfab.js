@@ -34,10 +34,10 @@
   // Cada fabricació és una ICONA (com els encàrrecs del display): pendent = VERD, acabada = VERMELL ✔ (i només surt amb TOTS); al costat, els productes i les matèries
   function pintaDocs() { var g = $('fDocs'); g.innerHTML = '';
     docs.forEach(function (x, i) { var kg = +x.t > 0 ? +x.m * +x.t : 0;
-      var b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.className = 'fico' + (x.ac ? ' ac' : '') + (x.tc ? ' tc' : '') + (i === docSel ? ' on' : '');
+      var b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.className = 'fico' + (x.ac ? ' ac' : (x.ini ? ' in' : '')) + (x.tc ? ' tc' : '') + (i === docSel ? ' on' : '');   // verd · taronja (en curs) · vermell (acabada)
       b.title = (x.ref || '') + ' · ' + dma(x.f) + (x.kc ? ' · DOC. ' + x.kc : '');
       [['fn', x.s + x.n], ['fh', dma(x.f).slice(0, 5) + (x.h ? ' · ' + x.h : '')], ['ff', x.fd || x.ref || ''], ['fk', kg ? q3(Math.round(kg * 10) / 10) + ' kg' : (+x.m ? '×' + q3(+x.m) : '')],
-       ['fe', x.ac ? (x.tc ? '🔒 ' : '✔ ') + q3(Math.round(num(x.pq) * 1000) / 1000) + (es ? ' pzs.' : ' peces') : (es ? 'PENDIENTE' : 'PENDENT')]]
+       ['fe', x.ac ? (x.tc ? '🔒 ' : '✔ ') + q3(Math.round(num(x.pq) * 1000) / 1000) + (es ? ' pzs.' : ' peces') : x.ini ? (es ? 'EN CURSO' : 'EN CURS') : (es ? 'PENDIENTE' : 'PENDENT')]]
         .forEach(function (p) { var s = document.createElement('span'); s.className = p[0]; s.textContent = p[1]; b.appendChild(s); });
       g.appendChild(b); });
     if (!docs.length) { var p = document.createElement('p'); p.className = 'mut'; p.style.padding = '8px'; p.textContent = es ? 'Ninguna fabricación.' : 'Cap fabricació.'; g.appendChild(p); }
@@ -51,10 +51,13 @@
         if (l.lot || l.tn) { var s = document.createElement('small'); s.className = 'alot'; s.textContent = (l.lot ? (es ? 'Lote ' : 'Lot ') + l.lot : '') + (l.tn ? ' · 👤 ' + l.tn : ''); c.appendChild(s); }
         td(tr, q3(num(l.can)), 'n'); tp.appendChild(tr); });
       if (!(d.lin || []).length) buit(tp, 2, es ? 'Todavía no se ha fabricado nada: ACABAR para poner las piezas.' : 'Encara no s\'ha fabricat res: ACABAR per posar-hi les peces.'); });
+    if (tm.closest('[hidden]')) return;                               // (l'usuari) les matèries ja no es veuen
     post('linies', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x) return;
       d.mat.forEach(function (l) { var tr = document.createElement('tr'); td(tr, l.a); td(tr, l.d); td(tr, +l.uni ? q3(num(l.uni)) : '', 'n'); td(tr, +l.env ? q3(num(l.env)) : '', 'n'); td(tr, q3(num(l.can)), 'n'); tm.appendChild(tr); }); }); }
   // Tocar la icona: es tria i es demanen les peces de cada producte de la fórmula (ACABAR)
-  $('fDocs').addEventListener('click', function (ev) { var b = ev.target.closest('.fico'); if (!b) return; docSel = +b.dataset.i; pintaDocs(); if (!docs[docSel].tc) obreAcabar(); });   // tancada: només es mira (consulta)
+  $('fDocs').addEventListener('click', function (ev) { var b = ev.target.closest('.fico'); if (!b) return; docSel = +b.dataset.i; var x = docs[docSel];
+    if (x.ac || x.tc) { pintaDocs(); return; }                        // (l'usuari) ACABADA (vermella) o tancada: només es veuen els seus articles
+    pintaDocs(); obreAcabar(); });
   $('fModi').addEventListener('click', function () { modificar(); });
   // (l'usuari) TANCAR l'albarà: queda blocat (només consulta); abans es demana
   function tancat(x) { if (x && x.tc) { avis(es ? 'Albarán cerrado: solo consulta.' : 'Albarà tancat: només consulta.', true); return true; } return false; }
@@ -237,6 +240,7 @@
   function idxProd(a, d, envs) { var i = prods.findIndex(function (p) { return p.a === a; }); if (i < 0) { prods.push({ a: a, d: d, envs: envs || [] }); i = prods.length - 1; } return i; }
   function obreAcabar() { var x = docs[docSel]; if (!x) return;
     if (x.tc) { avis(es ? 'Albarán cerrado: solo consulta.' : 'Albarà tancat: només consulta.', true); return; }
+    if (!x.ac && !x.ini) { x.ini = 1; post('inicia', { k: x.k }); pintaDocs(); }   // (l'usuari) en obrir-la: EN CURS (taronja)
     post('productes', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
       totsEnv = llEnv(d.tots); trebs = (d.trebs || []).map(function (t) { return { c: +t.c, d: t.d }; }); if (!trebUlt) trebUlt = +d.treb || 0;
       prods = (d.ls || []).map(function (p) { return { a: +p.a, d: p.d, envs: llEnv(p.envs) }; });
