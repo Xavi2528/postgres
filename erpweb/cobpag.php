@@ -298,7 +298,7 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 <?php // 1.74 (l'usuari): el rètol i les icones NOMÉS a l'entrada; a la pantalla de treball el nom ja surt a la barra de dalt ?>
 <?php if ($entrada): ?><div class="cprot"><?= h(t('Cobraments i Pagaments')) ?></div><?php endif; ?>
 <?php // 1.72 (l'usuari, igual que el Cobros del tpvweb): les icones; en clicar-ne una, la finestreta demana la botiga (tiquets) i el client / proveïdor ?>
-<div class="cretip gran" id="creTip"<?= $entrada ? '' : ' hidden' ?>><?php foreach (['tiq' => ['🎫', 'TIQUETS'], 'alb' => ['📄', 'ALBARANS'], 'cob' => ['🧾', 'FACTURES']] as $k => [$ic, $tx])   // 1.74 (l'usuari): sense icona de pagaments (s'hi va per Comptabilitat › Gestió Cobrament-Pagament) echo '<button type="button" data-k="' . $k . '"' . ($tipAra === $k ? ' class="on"' : '') . '>' . $ic . '<b>' . h(t($tx)) . '</b></button>'; ?></div>
+<div class="cretip gran" id="creTip"<?= $entrada ? '' : ' hidden' ?>><?php foreach (['tiq' => ['🎫', 'TIQUETS'], 'alb' => ['📄', 'ALBARANS'], 'cob' => ['🧾', 'FACTURES']] as $k => [$ic, $tx])   // 1.74 (l'usuari): sense icona de pagaments · 1.75: s'hi va amb el filtre Pagament / Cobrament de dins de la pantalla general echo '<button type="button" data-k="' . $k . '"' . ($tipAra === $k ? ' class="on"' : '') . '>' . $ic . '<b>' . h(t($tx)) . '</b></button>'; ?></div>
 <dialog id="dcli" class="dacomp"><form method="dialog" onsubmit="return false">
   <h3 id="dctit"></h3>
   <label class="c" id="dcbot"><span><?= h(t('Botiga')) ?></span><select id="dctie"><option value=""></option><?php try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) echo '<option value="' . (int)$r['em_cod'] . '"' . ($tieF === (int)$r['em_cod'] ? ' selected' : '') . '>' . h((int)$r['em_cod'] . ' - ' . trim((string)$r['em_nom'])) . '</option>'; } catch (Throwable $e) {} ?></select></label>
@@ -366,8 +366,11 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 <?php endif; ?>})();
 </script>
 <?php if ($entrada) { finestra_fi(); foot(); exit; }   // 1.72: en entrar, només les icones ?>
-<form method="get" id="fbusca" class="cpfil2" action="cobpag.php"><input type="hidden" name="buscar" value="1"><input type="hidden" name="tip" value="<?= h($tipAra) ?>"><?php if ($tiq): ?><input type="hidden" name="tie" value="<?= $tieF ?: '' ?>"><?php endif; ?>
+<form method="get" id="fbusca" class="cpfil2" action="cobpag.php"><input type="hidden" name="buscar" value="1"><?php if ($tiq): ?><input type="hidden" name="tip" value="tiq"><input type="hidden" name="tie" value="<?= $tieF ?: '' ?>"><?php endif; ?>
   <div class="cpc1">
+    <?php // 1.75 (l'usuari): dins de la pantalla general, el filtre Pagament / Cobrament (com FACWIN) i Albarans; s'hi entra per les icones de cobros ?>
+    <?php if (!$tiq): ?><fieldset class="caixeta cptip"><label class="k"><input type="radio" name="tip" value="pag"<?= $cob ? '' : ' checked' ?>> <?= h(t('Pagament')) ?></label><label class="k"><input type="radio" name="tip" value="cob"<?= $cob && !$alb ? ' checked' : '' ?>> <?= h(t('Cobrament')) ?></label>
+      <label class="k" title="<?= h(t('Cobrament d\'albarans (com FACWIN Cobrament albarà)')) ?>"><input type="radio" name="tip" value="alb"<?= $alb ? ' checked' : '' ?>> <?= h(t('Albarans')) ?></label></fieldset><?php endif; ?>
     <?php if (veu_serie()): ?><fieldset class="caixeta cpser"><span><?= h(t('Sèrie')) ?></span><label class="k"><input type="checkbox" name="totes" value="1"<?= !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? 'A')) ?>" style="width:4ch"></fieldset><?php endif; ?>
   </div>
   <div class="cpcol"><b><?= h(t('Document')) ?></b>
