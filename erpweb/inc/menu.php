@@ -20,8 +20,8 @@ const MENUS = [
                     ['Informació Article', 'fabricacio.php?m=info'], ['Llistat Incidències', 'fabricacio.php?m=inc'], ['Llistat Càrrega Vehicle', 'fabricacio.php?m=car'], ['Imprimir Etiqueta', null], ['Imprimir Fitxa Tècnica', null]],
     'Magatzem' => [['Albarans de Compra', 'compra.php?t=alb'], ['Llistat Albarans', 'llistalb.php?doc=albc'], ['Estadística Compra Anual', 'compranu.php'], ['Generar Factures Compra', null], '-',
                    ['Incidències Articles Compra', null], '-', ['Comandes', 'compra.php?t=com'], ['Llistat Comandes', 'llistalb.php?doc=com'], '-',
-                   ['Llistat Moviments Magatzem', 'estoc.php?m=mov'], ['Inventari', null], ['Llistat Stock Actual', 'estoc.php?m=stock'], '-',
-                   ['Magatzem', 'materia.php'], ['Fitxa Magatzems', 'fitxes_tpv.php?t=galm', 'nova'], ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', null], '-', ['Iniciar Stock', null]],
+                   ['Llistat Moviments Magatzem', 'estoc.php?m=mov'], ['Inventari', 'inventari.php'], ['Llistat Stock Actual', 'estoc.php?m=stock'], '-',
+                   ['Magatzem', 'materia.php'], ['Fitxa Magatzems', 'fitxes_tpv.php?t=galm', 'nova'], ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', 'llistfab.php'], '-', ['Iniciar Stock', 'inventari.php']],
     'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures Rebudes', 'llistalb.php?doc=facc'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat Factures IRPF', null],
                         // 1.75: Gestió Cobrament-Pagament, per l'entrada (icones); els pagaments, amb el filtre Pagament de dins
                        ['Gestió Cobrament-Pagament', 'cobpag.php'], ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',

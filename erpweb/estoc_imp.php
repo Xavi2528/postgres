@@ -3,6 +3,7 @@
 //   entrades = línies d'albarans de compra (albml) · sortides = línies d'albarans de venda (alblin), d'articles amb Control Stock.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
+require __DIR__ . '/inc/estoc.php';   // 2.31: estoc per inventari (Iniciar Stock)
 require __DIR__ . '/inc/envas.php';   // 1.97: l'estoc també en ENVASOS (amb l'envàs per defecte de l'article): «725 = 12 × Safata 3×20 + 5»
 require_login();
 try { env_taules(); } catch (Throwable $e) {}
@@ -33,6 +34,24 @@ try {
         if (!empty($g['min'])) $w[] = 'COALESCE(a.art_min, 0) > (SELECT COALESCE(SUM(x.art_st), 0) FROM artst x WHERE x.art_cod = s.art_cod)';
         $rs = q('SELECT s.art_alm, mg.g_des alm_des, s.art_cod, a.art_des, s.art_lot, s.art_cad, s.art_st, a.art_min FROM artst s JOIN articles a ON a.art_cod = s.art_cod LEFT JOIN almacen mg ON mg.g_cod = s.art_alm'
               . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY ' . ($ord === 'alm' ? 's.art_alm, s.art_cod, s.art_lot' : 's.art_cod, s.art_alm, s.art_lot'), $p);
+        // (2.31) els magatzems amb INVENTARI: estoc = darrer inventari + entrades − sortides (al dia d'avui); la resta, l'estoc de FACWIN (artst)
+        try { inv_taules(); $mInv = inv_magatzems(); } catch (Throwable $e) { $mInv = []; }
+        if ($alm) $mInv = array_values(array_intersect($mInv, [$alm]));
+        if ($mInv) {
+            $rs = array_values(array_filter($rs, fn($r) => !in_array((int)$r['art_alm'], $mInv, true)));
+            foreach ($mInv as $mg) {
+                $st = estoc_magatzem($mg, date('Y-m-d')); if (!$st) continue;
+                $wa2 = $wa; $pa2 = $pa; $wa2[] = 'a.art_cod IN (' . implode(',', array_map('intval', array_keys($st))) . ')';
+                $md = (string)(q1('SELECT g_des FROM almacen WHERE g_cod = ?', [$mg])['g_des'] ?? '');
+                foreach (q('SELECT a.art_cod, a.art_des, a.art_min FROM articles a WHERE ' . implode(' AND ', $wa2), $pa2) as $a) {
+                    $q = $st[(int)$a['art_cod']] ?? 0.0;
+                    if (!empty($g['zero']) && abs($q) < 0.00005) continue;
+                    $rs[] = ['art_alm' => $mg, 'alm_des' => $md, 'art_cod' => (int)$a['art_cod'], 'art_des' => $a['art_des'], 'art_lot' => '', 'art_cad' => null, 'art_st' => $q, 'art_min' => $a['art_min']];
+                }
+            }
+            if (!empty($g['min'])) { $tot = []; foreach ($rs as $r) $tot[(int)$r['art_cod']] = ($tot[(int)$r['art_cod']] ?? 0) + (float)$r['art_st']; $rs = array_values(array_filter($rs, fn($r) => (float)$r['art_min'] > ($tot[(int)$r['art_cod']] ?? 0))); }
+            usort($rs, fn($x, $y) => $ord === 'alm' ? [(int)$x['art_alm'], (int)$x['art_cod']] <=> [(int)$y['art_alm'], (int)$y['art_cod']] : [(int)$x['art_cod'], (int)$x['art_alm']] <=> [(int)$y['art_cod'], (int)$y['art_alm']]);
+        }
         $cols = '<colgroup><col style="width:34mm"><col style="width:18mm"><col><col style="width:28mm"><col style="width:20mm"><col style="width:20mm"><col style="width:18mm"></colgroup><thead><tr><th>' . h(t('Magatzem')) . '</th><th class="n">' . h(t('Article')) . '</th><th>' . h(t('Descripció')) . '</th><th>' . h(t('Lot')) . '</th><th>' . h(t('Caducitat')) . '</th><th class="n">' . h(t('Stock')) . '</th><th class="n">' . h(t('Mínim')) . '</th></tr></thead>';
         $rang = t('Data') . ' ' . date('d/m/Y');
         $ant = null; $sub = 0.0; $tot = 0.0;
