@@ -4,6 +4,12 @@
 return [
     // Comentari memo de l'article i Encàrrecs Botigues (encarrecs.php)
     "tret de l'arxiu" => 'sacado del archivo', 'desa per guardar-lo' => 'guarda para conservarlo', 'Encàrrecs Botigues' => 'Encargos Tiendas', 'Encàrrecs' => 'Encargos',
+    // Display Encàrrecs (encarrecs_display.php)
+    'Display Encàrrecs' => 'Display Encargos', 'Cap encàrrec.' => 'Ningún encargo.', 'pers.' => 'pers.', 'encàrrecs' => 'encargos', 'pendents' => 'pendientes',
+    'Actualitzat' => 'Actualizado', 'Per botiga' => 'Por tienda', 'Per article' => 'Por artículo', 'Amagar servits' => 'Ocultar servidos', 'Lletra més petita' => 'Letra más pequeña',
+    'Lletra més gran' => 'Letra más grande', 'Pantalla completa' => 'Pantalla completa', 'Mode TV' => 'Modo TV', 'Vista' => 'Vista',
+    'Només aquesta pantalla, sense menús, a pantalla completa' => 'Solo esta pantalla, sin menús, a pantalla completa',
+    'diumenge' => 'domingo', 'dilluns' => 'lunes', 'dimarts' => 'martes', 'dimecres' => 'miércoles', 'dijous' => 'jueves', 'divendres' => 'viernes', 'dissabte' => 'sábado',
     'Cap encàrrec aquest dia.' => 'Ningún encargo este día.', 'Tria un encàrrec de la llista.' => 'Elige un encargo de la lista.', 'Servit' => 'Servido', 'Pendent' => 'Pendiente',
     'de plantilla' => 'de plantilla', 'A compte' => 'A cuenta', 'Falta per pagar' => 'Falta por pagar', 'Persones' => 'Personas', 'Caixer/a' => 'Cajero/a', 'Textos' => 'Textos',
     'Anul·lar encàrrec' => 'Anular encargo', "Anul·lar l'encàrrec nº" => 'Anular el encargo nº', 'Encàrrec anul·lat.' => 'Encargo anulado.', 'Estat' => 'Estado',

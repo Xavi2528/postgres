@@ -29,7 +29,7 @@ const MENUS = [
                         ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Llistats Llibre Diari', null],
                         ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',
                         ['Utilitats d\'Apunts', null], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
-    'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-', ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des'], '-', ['Utilitats Botigues', 'fitxes_tpv.php?g=tpv', 'nova']],   // 1.52: fitxes generals de les botigues
+    'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'], ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-', ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des'], '-', ['Utilitats Botigues', 'fitxes_tpv.php?g=tpv', 'nova']],   // 1.52: fitxes generals de les botigues
     'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Formats d\'impressió', 'formats.php']],
     'Formulació' => [['Entrada Fórmula', 'formula.php']],
     'Ventana' => [],
@@ -255,7 +255,7 @@ function marc(string $p): void {
 const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; null = encara no fet; '' = forat)
     ['Presencia', null, 'clients'], ['APPCC', null, ''], ['Fabricació', null, 'article'],
     ['Comanda Compra', 'obcompra.php?t=com', 'proveidors'], ['ETIQUETA', null, 'etiqueta'], ['Albarans de Compra', 'obcompra.php?t=alb', 'compra'],
-    ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', null, 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
+    ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', 'encarrecs_display.php', 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
     ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],
     ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['', '', ''], ['__SORTIR__', '', '']];
 function marc_obrador(string $p): void {

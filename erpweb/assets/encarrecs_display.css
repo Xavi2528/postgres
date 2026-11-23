@@ -1,0 +1,69 @@
+/* Display Encàrrecs (encarrecs_display.php): pantalla gran, fosca i de molt contrast; s'adapta a la mida de la pantalla.
+   --k = mida de lletra triada amb A− / A+ (multiplica la base, que va amb l'amplada de la pantalla). */
+.edisp{--k:1;--bg:#12161c;--pan:#1c232c;--tar:#26303b;--lin:#3a4655;--ink:#f2f4f7;--mut:#9aa7b6;--ac:#ffb74d;--ok:#66bb6a;--nou:#29b6f6;--pl:#ce93d8;--nota:#ffd54f;
+  display:flex;flex-direction:column;gap:.5em;flex:1;min-height:0;background:var(--bg);color:var(--ink);padding:.5em;border-radius:4px;
+  font-size:calc(clamp(13px, 1.05vw + 4px, 30px) * var(--k));line-height:1.25}
+.edisp button,.edisp input,.edisp a.egran{font:inherit;font-size:.85em}
+.edisp .ebar{display:flex;flex-wrap:wrap;align-items:center;gap:.4em .8em}
+.edisp .ebar button,.edisp a.egran{background:var(--tar);color:var(--ink);border:1px solid var(--lin);border-radius:6px;padding:.25em .7em;cursor:pointer;text-decoration:none;white-space:nowrap}
+.edisp .ebar button:hover,.edisp a.egran:hover{border-color:var(--ac)}
+.edisp .ebar button:focus-visible,.edisp a.egran:focus-visible,.edisp input:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.edisp .edata{display:flex;align-items:center;gap:.3em}
+.edisp .edata input{background:var(--tar);color:var(--ink);border:1px solid var(--lin);border-radius:6px;padding:.2em .4em;color-scheme:dark}
+.edisp .etit{font-size:1.25em;color:var(--ac)}
+.edisp .evis{display:flex}.edisp .evis button{border-radius:0}.edisp .evis button:first-child{border-radius:6px 0 0 6px}.edisp .evis button:last-child{border-radius:0 6px 6px 0}
+.edisp .evis button.on{background:var(--ac);color:#1a1200;border-color:var(--ac);font-weight:700}
+.edisp .echk{display:flex;align-items:center;gap:.3em;font-size:.85em;color:var(--mut);cursor:pointer}
+.edisp .emida{display:flex;gap:.2em}
+.edisp .ehora{margin-left:auto;color:var(--mut);font-size:.85em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.edisp .ehora b{color:var(--ink);font-size:1.3em}
+/* botigues (es poden amagar amb un clic) */
+.edisp .ebots{display:flex;flex-wrap:wrap;gap:.3em}
+.edisp .ebots button{font:inherit;font-size:.8em;background:var(--pan);color:var(--mut);border:1px dashed var(--lin);border-radius:99px;padding:.1em .7em;cursor:pointer;text-decoration:line-through}
+.edisp .ebots button.on{color:var(--ink);border-style:solid;text-decoration:none}
+/* columnes: JS posa --c (columnes) i --f (files) segons l'amplada */
+.edisp .ecos{flex:1;min-height:0;display:grid;gap:.5em;grid-template-columns:repeat(var(--c,1),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.edisp .ecos.apilat{grid-auto-rows:auto;align-content:start;overflow:auto}
+.edisp .ecos.apilat .ecol{min-height:auto}
+.edisp .ecol{background:var(--pan);border:1px solid var(--lin);border-radius:8px;display:flex;flex-direction:column;min-height:0}
+.edisp .ecol>h3{margin:0;padding:.35em .6em;font-size:1.15em;display:flex;align-items:baseline;gap:.5em;border-bottom:2px solid var(--ac)}
+.edisp .ecol>h3 span{margin-left:auto;font-size:.7em;font-weight:400;color:var(--mut);white-space:nowrap}
+.edisp .ecol>h3 span b{color:var(--ac);font-size:1.3em}
+.edisp .elist{flex:1;min-height:0;overflow:auto;padding:.4em;display:flex;flex-direction:column;gap:.4em;scrollbar-width:thin}
+.edisp .ecos.apilat .elist{flex:none;max-height:none;overflow:visible}
+.edisp .ebuit{color:var(--mut);padding:.5em}
+/* cada encàrrec */
+.edisp .eenc{background:var(--tar);border-radius:6px;border-left:.35em solid var(--ac);padding:.35em .55em;break-inside:avoid}
+.edisp .eenc.pl{border-left-color:var(--pl)}
+.edisp .eenc.ser{opacity:.45;border-left-color:var(--ok)}
+.edisp .eenc.nou{box-shadow:0 0 0 2px var(--nou);animation:enou 1.2s ease-in-out 4}
+@keyframes enou{50%{box-shadow:0 0 0 5px var(--nou)}}
+.edisp .ecap{display:flex;align-items:baseline;gap:.5em;flex-wrap:wrap}
+.edisp .ecap .eh{font-size:1.25em;font-weight:800;color:var(--ac);font-variant-numeric:tabular-nums}
+.edisp .eenc.ser .ecap .eh{color:var(--ok)}
+.edisp .ecap .en{font-weight:700;font-size:1.05em;flex:1;min-width:6em;overflow-wrap:anywhere}
+.edisp .ecap small{color:var(--mut);font-size:.75em}
+.edisp .etag{font-size:.7em;font-weight:800;padding:.05em .45em;border-radius:4px;letter-spacing:.03em}
+.edisp .etag.nou{background:var(--nou);color:#00202e}.edisp .etag.ser{background:var(--ok);color:#0d1f0e}.edisp .etag.pl{background:var(--pl);color:#2a0f30}
+.edisp .els{list-style:none;margin:.2em 0 0;padding:0}
+.edisp .els li{display:grid;grid-template-columns:3.2em 1fr;gap:.4em;padding:.08em 0;border-top:1px dotted var(--lin)}
+.edisp .els li:first-child{border-top:0}
+.edisp .els .q{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.edisp .els .nota{grid-column:2;color:var(--nota);font-weight:700;font-size:.85em}
+.edisp .etxt{margin-top:.3em;padding:.25em .45em;border-radius:4px;background:#3b3415;color:var(--nota);font-size:.85em;white-space:pre-line}
+/* vista per article */
+.edisp .eart{flex:1;min-height:0;overflow:auto;background:var(--pan);border:1px solid var(--lin);border-radius:8px}
+.edisp .eart table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.edisp .eart th,.edisp .eart td{padding:.25em .55em;border-bottom:1px solid var(--lin);text-align:right}
+.edisp .eart th:first-child,.edisp .eart td:first-child{text-align:left}
+.edisp .eart thead th{position:sticky;top:0;background:var(--pan);color:var(--ac);border-bottom:2px solid var(--ac);font-size:.85em}
+.edisp .eart td.z{color:var(--lin)}
+.edisp .eart td.tot,.edisp .eart th.tot{font-weight:800;color:var(--ac);border-left:2px solid var(--lin)}
+.edisp .eart tbody tr:nth-child(even){background:rgba(255,255,255,.03)}
+.edisp .eerr{margin:0;color:#ef9a9a;min-height:1em;font-size:.85em}
+.edisp .eerr:empty{display:none}
+/* Mode TV: tota la finestra */
+body.edisp-tv{margin:0;height:100vh;display:flex;background:#12161c}
+body.edisp-tv .edisp{border-radius:0}   /* la lletra hi és un 15% més gran: ho posa el JS a --k */
+@media (prefers-reduced-motion:reduce){.edisp .eenc.nou{animation:none}}
+@media print{.edisp{--bg:#fff;--pan:#fff;--tar:#fff;--ink:#000;--mut:#555;--lin:#bbb}.edisp .ebar,.edisp .ebots{display:none}.edisp .elist{overflow:visible}}
