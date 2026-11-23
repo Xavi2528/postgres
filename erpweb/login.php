@@ -120,7 +120,7 @@ if (!$controlAparell || $aparell) {
 <?php // 24/11/2026: a l'Obrador, primer l'OBRADOR (proveïdors amb «Obrador» actiu) com a icones; després, els treballadors
 if ($obs && (!$controlAparell || $aparell)): ?>
 <input type="hidden" name="obr" id="obr" value="<?= $obrTriat ?: '' ?>">
-<div class="entobrs" id="entobrs"><p class="enttit">1. <?= h('Obrador') ?></p><div class="entusus"><?php foreach ($obs as $o) echo '<button type="button" class="entusu entobr' . ($o['c'] === $obrTriat ? ' on' : '') . '" data-c="' . $o['c'] . '"><span class="ic" aria-hidden="true">🏭</span>' . h($o['d'] ?: 'Obrador ' . $o['c']) . '</button>'; ?></div>
+<div class="entobrs" id="entobrs"><p class="enttit">1. <?= h('Obrador') ?></p><div class="entusus"><?php foreach ($obs as $o) echo '<button type="button" class="entusu entobr' . ($o['c'] === $obrTriat ? ' on' : '') . '" data-c="' . $o['c'] . '"><span class="ic" aria-hidden="true">🏭</span>' . h($o['d'] ?: 'Obrador ' . $o['c']) . '<small class="entalm">' . h($o['alm'] ? 'Magatzem ' . $o['alm'] . ($o['almd'] !== '' ? ' · ' . $o['almd'] : '') : 'Sense magatzem') . '</small></button>'; ?></div>
 <p class="enttit enttit2">2. <?= h('Treballador') ?></p></div>
 <script>
 // tocar un obrador: queda triat i es passa als treballadors (sense obrador triat, no es mostren)

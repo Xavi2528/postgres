@@ -265,7 +265,8 @@ function marc_obrador(string $p): void {
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . '</span><span class="sp"></span>'
        . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a></header>';
     // l'obrador triat en entrar (24/11/2026): el seu nom al costat del del terminal
-    $obN = ''; if (!empty($_SESSION['obr'])) { try { $obN = (string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$_SESSION['obr']])['g_des'] ?? ''); } catch (Throwable $e) {} }
+    $obN = ''; if (!empty($_SESSION['obr'])) { try { $r = q1('SELECT p.g_des, p.g_alm, m.g_des almd FROM proveed p LEFT JOIN almacen m ON m.g_cod = p.g_alm WHERE p.g_cod = ?', [(int)$_SESSION['obr']]);
+        if ($r) $obN = trim((string)$r['g_des']) . ((int)$r['g_alm'] ? ' · ' . t('Magatzem') . ' ' . (int)$r['g_alm'] . (trim((string)$r['almd']) !== '' ? ' ' . trim((string)$r['almd']) : '') : ''); } catch (Throwable $e) {} }
     echo '<div class="obbotons"><h2 class="obnom">' . h((string)($tr['em_des'] ?? t('Obrador'))) . ($obN !== '' ? ' · 🏭 ' . h(trim($obN)) : '') . '</h2>';
     foreach (BOTONS_OBRADOR as [$t, $pg, $ic]) {
         if ($t === '') { echo '<span class="obt buit"></span>'; continue; }

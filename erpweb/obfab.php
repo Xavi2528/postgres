@@ -252,7 +252,7 @@ head('Fabricació');
  <!-- Tria de l'obrador amb icones (com els treballadors en entrar): proveïdors amb la casella «Obrador» -->
  <dialog id="fObrD" class="obfres obtria" aria-label="<?= h(t("Tria l'obrador")) ?>">
   <div class="rcap"><b><?= h(t("Tria l'obrador")) ?></b><button type="button" class="rx" id="fObrX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
-  <div class="ricos" id="fObrL"><?php foreach ($obs as $o) echo '<button type="button" class="entusu" data-c="' . $o['c'] . '"><span class="ic" aria-hidden="true">👤</span>' . h($o['d'] ?: t('Proveïdor') . ' ' . $o['c']) . '</button>';
+  <div class="ricos" id="fObrL"><?php foreach ($obs as $o) echo '<button type="button" class="entusu" data-c="' . $o['c'] . '"><span class="ic" aria-hidden="true">👤</span>' . h($o['d'] ?: t('Proveïdor') . ' ' . $o['c']) . '<small>' . h($o['alm'] ? t('Magatzem') . ' ' . $o['alm'] . ($o['almd'] !== '' ? ' · ' . $o['almd'] : '') : t('Sense magatzem')) . '</small></button>';
    if (!$obs) echo '<p class="err">' . h(t("No hi ha cap proveïdor d'obrador: a la fitxa del proveïdor, marca «Obrador» i posa-li el magatzem.")) . '</p>'; ?></div>
  </dialog>
  <!-- ACABAR: peces fabricades de cada producte -->

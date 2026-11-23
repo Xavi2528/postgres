@@ -12,7 +12,8 @@
   var OBS = JSON.parse(D.obs || '[]'), OBSES = D.obses === '1', ob = 0;
   if (OBSES) ob = +D.obdef || 0;
   else { try { ob = +localStorage.getItem('erp_fab_ob') || 0; } catch (e) {} if (!OBS.some(function (o) { return o.c === ob; })) ob = +D.obdef || 0; }
-  function nomOb(c) { var o = OBS.filter(function (x) { return x.c === c; })[0]; return o ? o.d : (c ? '#' + c : ''); }
+  function nomOb(c) { var o = OBS.filter(function (x) { return x.c === c; })[0];
+    return o ? o.d + (o.alm ? ' · ' + (es ? 'Almacén ' : 'Magatzem ') + o.alm + (o.almd ? ' ' + o.almd : '') : '') : (c ? '#' + c : ''); }
   function num(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; }
   function eur(x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); }
   function q3(x) { return x ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '0'; }
