@@ -11,7 +11,7 @@ finestra('Comprovació Albarans', 'llistat', llistat_botons());
 <form id="fitxa" class="fitxa comprova" onsubmit="return false" data-llistat="comprova_imp.php">
 <div class="rs">
  <div class="col">
-<?php if (veu_serie()): ?>  <?= series_caixes() ?><?php endif; ?>
+<?= series_caixes() ?><?php // (2.28) tothom; la B només amb el permís ?>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $avui ?>" autofocus></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Client')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input name="cli_i" class="n" style="width:8ch" data-cerca="clients"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="cli_f" class="n" style="width:8ch" data-cerca="clients"></label></fieldset>
   <fieldset class="caixeta fila"><legend><?= h(t('Tipus LListat')) ?></legend><label class="k"><input type="radio" name="tip" value="tot" checked> <?= h(t('Total')) ?></label><label class="k"><input type="radio" name="tip" value="det"> <?= h(t('Detallat')) ?></label></fieldset>

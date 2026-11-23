@@ -12,7 +12,7 @@ finestra($titol, 'llistat', llistat_botons());
 <form id="fitxa" class="fitxa repart" onsubmit="return false" data-llistat="repart_imp.php">
 <input type="hidden" name="m" value="<?= $com ? 'com' : 'rep' ?>">
 <div class="rs"><div class="col">
-  <?php if (!$com && veu_serie()): ?><?= series_caixes() ?><?php endif; ?>
+  <?php if (!$com): ?><?= series_caixes() ?><?php endif; ?>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= date('Y-m-01') ?>" autofocus></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= date('Y-m-d') ?>"></label></fieldset>
   <?php if ($com): ?>
   <fieldset class="caixeta"><legend><?= h(t('Client')) ?></legend><?= $ii('cli', 8, 'clients') ?></fieldset>

@@ -15,7 +15,7 @@ finestra("Ordre d'Entrega", 'llistat', llistat_botons());
 <form id="fitxa" class="fitxa ordre" onsubmit="return false" data-llistat="ordre_imp.php">
 <div class="rs">
  <div class="col">
-<?php if (veu_serie()): ?>  <?= series_caixes() ?><?php endif; ?>
+<?= series_caixes() ?><?php // (2.28) tothom; la B només amb el permís ?>
   <fieldset class="caixeta"><legend><?= h(t('Per Data')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $avui ?>" autofocus></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
   <div class="fila">
     <fieldset class="caixeta"><legend><?= h(t('Document')) ?></legend><?= $ii('num') ?></fieldset>

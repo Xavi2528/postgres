@@ -56,7 +56,7 @@ finestra($titol, 'llistat', llistat_botons());
 <?php endif; ?>
  </div>
  <div class="col">
-<?php if (veu_serie()): ?>  <?= series_caixes() ?><?php endif; ?>
+<?= series_caixes() ?><?php // (2.28) tothom; la B només amb el permís ?>
   <fieldset class="caixeta"><legend><?= h(t('Viatge')) ?></legend><div class="viatges"><?php for ($i = 1; $i <= 9; $i++) echo '<label class="k"><input type="checkbox" name="via[]" value="' . $i . '"> ' . $i . '</label>'; ?></div></fieldset>
  </div>
  <div class="col">

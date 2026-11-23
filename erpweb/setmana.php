@@ -16,8 +16,7 @@ finestra($titol, 'llistat', llistat_botons());
 <div class="rs prod">
  <div class="col">
   <fieldset class="caixeta fila">
-<?php if (veu_serie()): ?>   <?= series_caixes(false) ?>
-<?php endif; ?>   <label class="k"><input type="checkbox" name="salt" value="1"> <?= h(t('Salt de Pàgina')) ?></label></fieldset>
+<?= series_caixes(false) ?>   <label class="k"><input type="checkbox" name="salt" value="1"> <?= h(t('Salt de Pàgina')) ?></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $dilluns ?>" autofocus></label></fieldset>
   <?= $sel('gcli', 'Grup Client', f_opciones('gclien')) ?>
   <div class="fila"><fieldset class="caixeta"><legend><?= h(t('Client')) ?></legend><?= $ii('cli', 'clients') ?></fieldset><fieldset class="caixeta"><legend><?= h(t('Repartidor')) ?></legend><?= $ii('rep') ?></fieldset></div>

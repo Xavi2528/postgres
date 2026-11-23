@@ -18,7 +18,7 @@ finestra($titol, 'llistat', llistat_botons());
 <div class="rs">
  <div class="col">
   <fieldset class="caixeta fila"><label class="k"><input type="radio" name="doc" value="alb" checked> <?= h(t('Albarà')) ?></label><label class="k"><input type="radio" name="doc" value="fac"> <?= h(t('Factura')) ?></label></fieldset>
-<?php if (veu_serie()): ?>  <?= series_caixes() ?><?php endif; ?>
+<?= series_caixes() ?><?php // (2.28) tothom; la B només amb el permís ?>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= date('Y-m-01') ?>" autofocus></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
   <div class="fila">
     <fieldset class="caixeta"><legend><?= h(t('Client')) ?></legend><?= $ii('cli', 8, 'clients') ?></fieldset>

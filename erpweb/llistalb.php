@@ -13,7 +13,7 @@ finestra($titol, 'llistat', llistat_botons());
 <input type="hidden" name="doc" value="<?= $doc ?>">
 <div class="rs">
  <div class="col">
-<?php if (veu_serie()) echo series_caixes(true, ['alb' => 'albcab', 'fac' => 'faccabc', 'albc' => 'albmc', 'com' => 'albmped', 'facc' => 'facmc'][$doc]); ?><?php // (2.27, l'usuari) a compres igual que a vendes: només amb el permís privat de sèrie ?>   <?php // (2.24/2.25) una o vàries sèries ?>
+<?php echo series_caixes(true, ['alb' => 'albcab', 'fac' => 'faccabc', 'albc' => 'albmc', 'com' => 'albmped', 'facc' => 'facmc'][$doc]); ?><?php // (2.28) tothom (vendes i compres); la B només amb el permís ?>   <?php // (2.24/2.25) una o vàries sèries ?>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $ini ?>" autofocus></label>
     <label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
