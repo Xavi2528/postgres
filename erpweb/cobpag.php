@@ -326,7 +326,9 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
     $('dccli').value = ''; $('dcnom').textContent = ''; $('dcli').showModal();
     if (k === 'tiq' && !$('dctie').value) $('dctie').focus(); else if (k === 'tiq') obreT(); else $('dccli').focus();
   };
-  document.querySelectorAll('#creTip [data-k]').forEach(function (b) { b.addEventListener('click', function () { window.cpObreCli(b.dataset.k); }); });
+  // 1.73 (l'usuari): la finestreta NOMÉS als tiquets; albarans, factures i pagaments van directes a la pantalla amb els filtres
+  document.querySelectorAll('#creTip [data-k]').forEach(function (b) { b.addEventListener('click', function () {
+    if (b.dataset.k === 'tiq') window.cpObreCli('tiq'); else location = 'cobpag.php?tip=' + b.dataset.k; }); });
   // mentre s'escriu el codi: existeix?
   function mira() { var c = $('dccli').value.trim(); OK = null; if (!/^\d+$/.test(c)) { $('dcnom').textContent = ''; return; }
     api('f=nomcli&t=' + tT() + '&c=' + encodeURIComponent(c) + '&tie=' + encodeURIComponent($('dctie').value || 0)).then(function (d) {
@@ -480,7 +482,13 @@ if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t($mostrat ? 'No hi ha Da
   var fb = document.getElementById('fbusca'), fl = document.getElementById('fliq'), info = document.getElementById('cpsel');
   // 1.62: LUPA = cercar el client / proveïdor (F2) i mostrar només els seus venciments
   // 1.72: la lupa obre la mateixa finestreta que les icones (botiga i client / proveïdor) per a aquest tipus
-  document.getElementById('bbusca').addEventListener('click', function () { window.cpObreCli(<?= json_encode($tipAra) ?>); });
+  // 1.73: tiquets, la finestreta (botiga i client); la resta, com abans: la cerca del client / proveïdor i es mostra només el seu
+  var ci = fb.querySelector('[name=cod_i]'), cf = fb.querySelector('[name=cod_f]'), perLupa = false;
+  document.getElementById('bbusca').addEventListener('click', function () {
+    if (<?= $tiq ? 'true' : 'false' ?>) { window.cpObreCli('tiq'); return; }
+    if (window.erpCercaCamp && ci) { perLupa = true; window.erpCercaCamp(ci); } else fb.submit();
+  });
+  if (ci) ci.addEventListener('change', function () { if (!perLupa) return; perLupa = false; if (cf) cf.value = ci.value; fb.submit(); });
   document.getElementById('bmostra').addEventListener('click', function () { fb.submit(); });   // 1.60: mostrar la selecció (els filtres)
   // 1.62: Sumar els marcats (sense cap de marcat: tots els de la pantalla), com FACWIN
   var bs = document.getElementById('bsuma');
