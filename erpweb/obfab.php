@@ -324,7 +324,7 @@ head('Fabricació');
       a sota ACCEPTAR, IMPRIMIR CODI (etiquetes amb codi de barres) i TORNAR a la pantalla de fabricació -->
  <section class="L LA">
   <div class="hdr"><b id="fAcaT"><?= h(t('PECES')) ?></b><span id="fAcaSub"></span></div>
-  <div class="tkt racab"><table><thead><tr><th><?= h(t('PRODUCTE')) ?></th><th><?= h(t('ENVÀS')) ?></th><th class="n"><?= h(t('ENVASOS')) ?></th><th class="n"><?= h(t('SOLTES')) ?></th><th class="n"><?= h(t('PECES')) ?></th></tr></thead><tbody id="fAcaL"></tbody></table></div>
+  <div class="tkt racab"><table><thead><tr><th><?= h(t('PRODUCTE')) ?></th><th><?= h(t('ENVÀS')) ?></th><th class="n"><?= h(t('ENVASOS')) ?></th><th class="n"><?= h(t('SOLTES')) ?></th><th class="n"><?= h(t('PECES')) ?></th><th class="adel" aria-label="<?= h(t('Esborrar')) ?>"></th></tr></thead><tbody id="fAcaL"></tbody></table></div>
   <div class="band"><small id="fAcaTot"><?= h(t('Toca un producte i posa les peces')) ?></small><span id="fAcaBuf">0</span></div>
   <div class="keys k4" id="fAcaK">
    <button class="k fx" type="button" data-k="amunt"><span class="ic">⬆️</span></button><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k fx" type="button" data-k="treu"><span class="ic">🗑️</span></button>
@@ -409,6 +409,8 @@ head('Fabricació');
 .obfabr .rkeys{display:flex;flex-direction:column;gap:6px}.obfabr .rkeys .keys{height:auto;flex:1;grid-template-columns:repeat(3,1fr)}.obfabr .rkeys .fx{min-height:60px}
 .obfabr .obfres.obtria{height:auto;max-height:90vh;width:min(900px,96vw)}
 .obfabr .ricos{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;padding:14px;overflow:auto}
+.obfabr .racab td.adel{width:44px;text-align:center;font-size:22px;cursor:pointer;color:#b3261e}.obfabr .racab td.adel:hover{background:#fde8e6}
+.obfabr .ricos .obsenv{grid-column:1/-1;margin:0;padding:10px;font:600 16px system-ui;color:#b3261e;background:#fdecea;border-radius:8px}
 .obfabr .ricos .entusu{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;font:700 18px system-ui;background:linear-gradient(#fff,#ece6d7);border:2px solid #cfc8b3;border-radius:10px;cursor:pointer}
 .obfabr .ricos .entusu .ic{font-size:44px}.obfabr .ricos .entusu:hover,.obfabr .ricos .entusu.on{border-color:#a0522d;background:linear-gradient(#f3d98a,#e6c15c)}
 .obfabr .fobr{font:700 15px system-ui;padding:6px 12px;border:2px solid #a0522d;border-radius:8px;background:#fff8ec;cursor:pointer;color:#a0522d}

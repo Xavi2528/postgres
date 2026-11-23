@@ -225,8 +225,9 @@
       var ce = td(tr, e ? e.d + (l.envs.length > 1 ? ' ⇄' : '') : (es ? '— piezas —' : '— peces —'), 'aenv'); if (l.envs.length > 1) ce.title = es ? 'Tocar: cambiar el envase' : "Tocar: canviar l'envàs";
       var cn = td(tr, e ? (l.n ? q3(l.n) : '') : '', 'n acn' + (i === acaSel && acaCamp === 'n' && e ? ' camp' : ''));
       var cs = td(tr, l.sol ? q3(l.sol) : '', 'n acs' + (i === acaSel && (acaCamp === 'sol' || !e) ? ' camp' : ''));
-      td(tr, pecesAca(l) ? q3(pecesAca(l)) : '', 'n acp'); tb.appendChild(tr); });
-    if (!aca.some(visAca)) buit(tb, 5, aca.length ? (es ? 'Toca un producto de la derecha: pedirá el envase y pones cuántos.' : "Toca un producte de la dreta: demanarà l'envàs i hi poses quants.")
+      td(tr, pecesAca(l) ? q3(pecesAca(l)) : '', 'n acp');
+      var cd = td(tr, '🗑️', 'adel'); cd.title = es ? 'Borrar la línea' : 'Esborrar la línia'; tb.appendChild(tr); });   // (l'usuari) icona per esborrar cada línia
+    if (!aca.some(visAca)) buit(tb, 6, aca.length ? (es ? 'Toca un producto de la derecha: pedirá el envase y pones cuántos.' : "Toca un producte de la dreta: demanarà l'envàs i hi poses quants.")
       : (es ? 'Esta fórmula no tiene productos: añade uno con «Otro producto».' : 'Aquesta fórmula no té productes: afegeix-ne un amb «Altre producte».'));
     var tot = aca.reduce(function (s, l) { return s + pecesAca(l); }, 0);
     $('fAcaBuf').textContent = acaBuf || '0'; $('fAcaTot').textContent = (es ? 'Total: ' : 'Total: ') + q3(Math.round(tot * 1000) / 1000) + (es ? ' piezas' : ' peces');
@@ -238,12 +239,14 @@
       var p = pecesAca(l); if (p) { var q = document.createElement('span'); q.className = 'qp'; q.textContent = q3(p); b.appendChild(q); }
       g.appendChild(b); }); }
   // botó de producte (l'usuari): es DEMANA L'ENVÀS — que ja sap les peces que porta — i se n'AFEGEIX UN (bandeja 3×20 = 60 peces);
-  // cada toc més del mateix producte, un envàs més (sense tornar a preguntar; per canviar d'envàs, es toca l'envàs de la línia ⇄)
+  // cada toc del producte torna a preguntar (l'envàs que ja porta surt marcat; tocar-lo = un envàs més)
   function triaEnvas(i) { var l = aca[i]; l.vis = true; acaSel = -1; acaBuf = '';
     var fet = function (c) { if (c !== l.env && l.n) l.n = 0; l.env = c; if (c) l.n = (l.n || 0) + 1; else l.sol = (l.sol || 0) + 1; pintaAca(); };   // sense envàs: una peça
-    if (!l.envs.length) { fet(0); return; }                         // sense envasos: peces
-    if (l.envs.length === 1) { fet(l.envs[0].c); return; }          // un sol envàs: directament
+    // (l'usuari) SEMPRE es demana l'envàs, encara que en tingui un de sol; si no en té cap, es diu (s'han de posar a Articles > Envasos)
     var g = $('fEnvL'); g.innerHTML = '';
+    if (!l.envs.length) { var m = document.createElement('p'); m.className = 'obsenv';
+      m.textContent = es ? 'Este producto no tiene envases de fabricación. Ponlos en Artículos › pestaña Envases.' : "Aquest producte no té envasos de fabricació. Posa'ls a Articles › pestanya Envasos.";
+      g.appendChild(m); }
     l.envs.concat([{ c: 0, d: es ? 'Sin envase (piezas)' : 'Sense envàs (peces)', q: 0 }]).forEach(function (e) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'entusu' + (e.c === l.env && (l.n || l.sol) ? ' on' : ''); b.dataset.c = e.c;
       var ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = e.c ? '📦' : '🥐'; b.appendChild(ic); b.appendChild(document.createTextNode(e.d));
@@ -256,9 +259,9 @@
   $('fAcaP').addEventListener('click', function (ev) { var b = ev.target.closest('.bt[data-i]'); if (!b) return; var i = +b.dataset.i, l = aca[i];
     if (acaSel >= 0) { acaSel = -1; acaBuf = ''; }                  // s'estava corregint una línia: el número ja era d'aquella
     if (acaBuf !== '') { l.vis = true; l.sol = Math.round(((l.sol || 0) + num(acaBuf)) * 1000) / 1000; acaBuf = ''; acaSel = -1; pintaAca(); return; }   // número + producte = aquestes PECES (soltes)
-    if (envDe(l) && l.n > 0) { l.n += 1; acaSel = -1; acaBuf = ''; pintaAca(); return; }   // ja té envàs: un més
-    triaEnvas(i); });
+    triaEnvas(i); });   // cada toc demana l'envàs (el que ja porta surt marcat: tocar-lo = un més)
   $('fAcaL').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return; var i = +tr.dataset.i, l = aca[i], c = ev.target.closest('td');
+    if (c && c.classList.contains('adel')) { l.n = 0; l.sol = 0; l.vis = false; acaSel = -1; acaBuf = ''; pintaAca(); return; }   // 🗑 esborrar la línia
     acaSel = i; acaBuf = '';
     if (c && c.classList.contains('aenv') && l.envs.length > 1) { var j = l.envs.findIndex(function (e) { return e.c === l.env; }); l.env = l.envs[(j + 1) % l.envs.length].c; }   // canviar l'envàs
     else if (c && c.classList.contains('acs')) acaCamp = 'sol';
