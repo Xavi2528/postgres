@@ -22,7 +22,8 @@ const MENUS = [
                    ['Llistat Moviments Magatzem', 'estoc.php?m=mov'], ['Inventari', null], ['Llistat Stock Actual', 'estoc.php?m=stock'], '-',
                    ['Magatzem', null], ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', null], '-', ['Iniciar Stock', null]],
     'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat Factures IRPF', null],
-                        ['Gestió Cobrament-Pagament', 'cobpag.php'],   // 1.75: per l'entrada (icones); els pagaments, amb el filtre Pagament de dins ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',
+                        // 1.75: Gestió Cobrament-Pagament, per l'entrada (icones); els pagaments, amb el filtre Pagament de dins
+                       ['Gestió Cobrament-Pagament', 'cobpag.php'], ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',
                         ['Pla General Comptable', 'subcomptes.php'], ['Llistat Subcomptes', 'subcomptes.php'], '-',
                         ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Llistats Llibre Diari', null],
                         ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',

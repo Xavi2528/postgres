@@ -298,7 +298,8 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 <?php // 1.74 (l'usuari): el rètol i les icones NOMÉS a l'entrada; a la pantalla de treball el nom ja surt a la barra de dalt ?>
 <?php if ($entrada): ?><div class="cprot"><?= h(t('Cobraments i Pagaments')) ?></div><?php endif; ?>
 <?php // 1.72 (l'usuari, igual que el Cobros del tpvweb): les icones; en clicar-ne una, la finestreta demana la botiga (tiquets) i el client / proveïdor ?>
-<div class="cretip gran" id="creTip"<?= $entrada ? '' : ' hidden' ?>><?php foreach (['tiq' => ['🎫', 'TIQUETS'], 'alb' => ['📄', 'ALBARANS'], 'cob' => ['🧾', 'FACTURES']] as $k => [$ic, $tx])   // 1.74 (l'usuari): sense icona de pagaments · 1.75: s'hi va amb el filtre Pagament / Cobrament de dins de la pantalla general echo '<button type="button" data-k="' . $k . '"' . ($tipAra === $k ? ' class="on"' : '') . '>' . $ic . '<b>' . h(t($tx)) . '</b></button>'; ?></div>
+<?php // 1.74 (l'usuari): sense icona de pagaments · 1.75: s'hi va amb el filtre Pagament / Cobrament de dins de la pantalla general ?>
+<div class="cretip gran" id="creTip"<?= $entrada ? '' : ' hidden' ?>><?php foreach (['tiq' => ['🎫', 'TIQUETS'], 'alb' => ['📄', 'ALBARANS'], 'cob' => ['🧾', 'FACTURES']] as $k => [$ic, $tx]) echo '<button type="button" data-k="' . $k . '"' . ($tipAra === $k ? ' class="on"' : '') . '>' . $ic . '<b>' . h(t($tx)) . '</b></button>'; ?></div>
 <dialog id="dcli" class="dacomp"><form method="dialog" onsubmit="return false">
   <h3 id="dctit"></h3>
   <label class="c" id="dcbot"><span><?= h(t('Botiga')) ?></span><select id="dctie"><option value=""></option><?php try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) echo '<option value="' . (int)$r['em_cod'] . '"' . ($tieF === (int)$r['em_cod'] ? ' selected' : '') . '>' . h((int)$r['em_cod'] . ' - ' . trim((string)$r['em_nom'])) . '</option>'; } catch (Throwable $e) {} ?></select></label>
