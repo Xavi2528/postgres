@@ -11,6 +11,11 @@ require __DIR__ . '/inc/albara.php';
 $api = isset($_GET['f']);
 require_login($api);
 albpag_taula();   // albcob (fora de cap transacció)
+// 1.69 (l'usuari: «a l'Oficina tot va per subcomptes, per quan es fa l'assentament»): els TIQUETS cobrats a l'Oficina també porten
+// data i subcompta: una fila per cobrament a tiqcob (botiga, Z, tiquet, any, data, import, subcompta), com albcob dels albarans.
+try { ex("CREATE TABLE IF NOT EXISTS tiqcob (id INT NOT NULL AUTO_INCREMENT, tienda SMALLINT NOT NULL, g_numz DOUBLE NULL, g_doc INT NULL, g_any VARCHAR(4) NULL,
+    g_cli INT NULL, cob_fec DATE NOT NULL, cob_imp DECIMAL(15,2) NOT NULL, cob_cta VARCHAR(30) NULL, creat DATETIME NULL, PRIMARY KEY (id), KEY tiq (tienda, g_numz, g_doc))
+    ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"); } catch (Throwable $e) { error_log('erpweb tiqcob: ' . $e->getMessage()); }
 $any = any_actual();
 
 /** Pendents de cobrar: T (tiquets d'una botiga i client), A (albarans) o F (venciments de factura) d'un client. Els més antics primer. */
@@ -56,7 +61,7 @@ if ($api) {
             if (!$sel) throw new RuntimeException('Marca alguna cosa per cobrar.');
             if ($imp <= 0) throw new RuntimeException("Posa l'import.");
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
-            if ($t !== 'T' && ($cta === '' || !q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $cta]))) throw new RuntimeException('Posa una subcompta (caixa / banc) que existeixi.');
+            if ($cta === '' || !q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $cta])) throw new RuntimeException('Posa una subcompta (caixa / banc) que existeixi.');   // 1.69: també els tiquets
             $pend = array_values(array_filter(cobros_pendents($t, $any, $cli, $tie), fn($d) => in_array($d['id'], $sel, true)));
             if (!$pend) throw new RuntimeException('El que has marcat ja no està per cobrar: torna a entrar les dades.');
             $totP = round(array_sum(array_column($pend, 'pen')), 2);
@@ -71,6 +76,7 @@ if ($api) {
                     $nou = round((float)$r['g_sal'] - $p, 2);
                     if ($nou <= 0.004) ex("UPDATE t44cre SET g_sal = 0, g_pag = 'C' WHERE tienda = ? AND g_numz = ? AND g_doc = ? AND g_any = ?", [$tie, (float)$x[1], (int)$x[2], $x[3]]);
                     else ex('UPDATE t44cre SET g_sal = ? WHERE tienda = ? AND g_numz = ? AND g_doc = ? AND g_any = ?', [$nou, $tie, (float)$x[1], (int)$x[2], $x[3]]);
+                    ex('INSERT INTO tiqcob (tienda, g_numz, g_doc, g_any, g_cli, cob_fec, cob_imp, cob_cta, creat) VALUES (?,?,?,?,?,?,?,?,NOW())', [$tie, (float)$x[1], (int)$x[2], $x[3], $cli, $fec, $p, mb_substr($cta, 0, 30)]);   // 1.69: data i subcompta
                 } elseif ($t === 'A') {   // albarà: un cobrament a albcob i albpag al dia (com Gestió Cobrament-Pagament)
                     [, $ay, $k] = $x; $ay = (int)$ay;
                     if (!q1('SELECT 1 x FROM albpag WHERE `any` = ? AND lin_clave = ?', [$ay, $k])) albpag_alta($ay, $k, true);
@@ -92,7 +98,7 @@ if ($api) {
                 $fets[] = $d['ref'];
             }
             db()->commit();
-            registre('cobros', $t . ($t === 'T' ? ' botiga ' . $tie : '') . ' · client ' . $cli . ' · ' . implode(', ', $fets) . ' · ' . number_format($imp, 2, ',', '.') . ($cta !== '' ? ' · ' . $cta : ''));
+            registre('cobros', $t . ($t === 'T' ? ' botiga ' . $tie : '') . ' · client ' . $cli . ' · ' . implode(', ', $fets) . ' · ' . number_format($imp, 2, ',', '.') . ' · ' . $cta);
             json_out(['ok' => 1, 'n' => count($fets), 'imp' => $imp]);
         }
         json_out(['error' => 'f?'], 400);
@@ -140,7 +146,7 @@ finestra('Cobros', 'cobrament', [['ok', 'Entrar dades', 'id:bdades'], ['desar', 
   function posaK(k) {
     K = k; try { localStorage.setItem('erp_cobros_k', k); } catch (e) {}
     document.querySelectorAll('#creTip [data-k]').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
-    var tq = k === 'T'; $('lbot').hidden = !tq; $('btcli').hidden = !tq; $('lcta').hidden = tq;
+    var tq = k === 'T'; $('lbot').hidden = !tq; $('btcli').hidden = !tq;   // 1.69: la subcompta, sempre (també tiquets)
     if (tq) $('cli').removeAttribute('data-cerca'); else $('cli').setAttribute('data-cerca', 'clients'); $('cli').value = '';   // tiquets: F2 = clients de la botiga $('nom').textContent = ''; CLI = 0;
     buida(f.dataset.msgCli); (tq && !$('tie').value ? $('tie') : $('cli')).focus();
   }

@@ -241,6 +241,23 @@ CREATE TABLE IF NOT EXISTS `albcob` (
   KEY `clau` (`any`, `lin_clave`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- TIQCOB (1.69): tiquets fiats (t44cre) cobrats a l'Oficina (Cobros): un cobrament per fila amb la data i la subcompta (per a l'assentament).
+-- També la crea erpweb/cobros.php.
+CREATE TABLE IF NOT EXISTS `tiqcob` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `tienda` SMALLINT NOT NULL,
+  `g_numz` DOUBLE NULL,
+  `g_doc` INT NULL,
+  `g_any` VARCHAR(4) NULL,
+  `g_cli` INT NULL,
+  `cob_fec` DATE NOT NULL,
+  `cob_imp` DECIMAL(15,2) NOT NULL,
+  `cob_cta` VARCHAR(30) NULL,
+  `creat` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  KEY `tiq` (`tienda`, `g_numz`, `g_doc`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- COMCAB / COMLIN (1.60): COMANDES DE VENDA, les mateixes columnes que ALBCAB / ALBLIN; comcab.alb_fact = l'albarà on s'ha passat,
 -- com_tie = botiga que l'ha feta (tpvweb), com_ori: O Oficina · T botiga. També les creen erpweb (comanda_taula) i tpvweb (comt_taula).
 CREATE TABLE IF NOT EXISTS `comcab` LIKE `albcab`;
