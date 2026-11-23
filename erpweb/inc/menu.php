@@ -11,8 +11,8 @@ const MENUS = [
                  ['Llistat Albarans', 'llistalb.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Comprovació Albarans', 'comprova.php'], '-',
                  ['Resum Vendes', 'resum.php'], ['Llistat Costos', 'costos.php?m=ll'], ['Resum Costos', 'costos.php?m=res'], ['Informe anual', 'infanu.php'], '-',
                  ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Cobrament Factura', null], '-',
-                 // 1.68 (l'usuari): Cobros (tiquets, albarans i factures) al lloc de «Cobrament albarà» (mateixa posició: el semàfor de permisos va per posició)
-                 ['Cobros', 'cobros.php'], ['Llistat Cobrament', 'cobrament.php'], '-', ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com']],
+                 // 1.71 (l'usuari): Cobros fora del menú d'albarans: va a la icona «Cobrament Pagament». La posició es manté (el semàfor de permisos va per posició)
+                 ['Cobrament albarà', null], ['Llistat Cobrament', 'cobrament.php'], '-', ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com']],
     'Producció' => [['Llistat de Producció', 'produccio.php?m=prod'], ['Llistat de Producció Setmana', null], ['Estadística Producció', 'fabricacio.php?m=est'], '-',
                     ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Configuració Llistat Repartiment', null], '-',
                     ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], '-',
@@ -36,7 +36,7 @@ const MENUS = [
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
     ['Viatge Plantilla', 'plantilles.php', 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', 'factura.php', 'factura'], ['Articles', 'articles.php', 'article'],
-    ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', 'compra.php?t=fac', 'compra'], ['Cobrament Pagament', 'cobpag.php', 'cobrament'],
+    ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', 'compra.php?t=fac', 'compra'], ['Cobrament Pagament', 'cobros.php', 'cobrament'],   // 1.71: Cobros (tiquets, albarans, factures); d'allà, Gestió Cobrament-Pagament
     ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', 'comptes.php?m=major', 'major'], ['Botigues Tresoreria', 'tresoreria.php', 'tresoreria'], ['Botigues Desquadrament', 'tresoreria.php?m=des', 'euro'],
 ];
 // Iconos sencillos (trazo), para no depender de imágenes

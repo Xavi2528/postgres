@@ -107,54 +107,63 @@ if ($api) {
 
 $bots = []; try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) $bots[(int)$r['em_cod']] = trim((string)$r['em_nom']) ?: t('Botiga') . ' ' . (int)$r['em_cod']; } catch (Throwable $e) {}
 head('Cobros');
-finestra('Cobros', 'cobrament', [['ok', 'Entrar dades', 'id:bdades'], ['desar', 'Cobrar', 'id:bcob'], ['sortir', 'Sortir', 'href:inici.php']]);
+// 1.71: s'obre amb la icona «Cobrament Pagament» de la barra d'accessos; la Gestió Cobrament-Pagament (pagaments, remeses, Norma...) a un clic
+finestra('Cobros', 'cobrament', [['desar', 'Cobrar', 'id:bcob'], '|', ['tresoreria', 'Gestió Cobrament-Pagament', 'href:cobpag.php'], ['sortir', 'Sortir', 'href:inici.php']]);
 ?>
-<div class="cprot"><?= h(t('Cobros')) ?></div>
-<div class="cretip" id="creTip"><button type="button" data-k="T">🎫<b><?= h(t('TIQUETS')) ?></b></button><button type="button" data-k="A" class="on">📄<b><?= h(t('ALBARANS')) ?></b></button><button type="button" data-k="F">🧾<b><?= h(t('FACTURES')) ?></b></button></div>
-<form id="fcob" class="fila filtre" onsubmit="return false" data-csrf="<?= h(csrf()) ?>"
+<div class="cprot"><?= h(t('Cobros')) ?> <span id="titk"></span> <b id="nom" style="font-size:16px;color:#222"></b></div>
+<?php // 1.71 (l'usuari): en entrar NOMÉS les tres icones; en clicar-ne una es demana (finestreta) la botiga i el client (tiquets) o el client
+      // de facturació (albarans i factures), i surt el que té per cobrar. Per canviar de client, tornar a clicar la icona. ?>
+<div class="cretip" id="creTip"><button type="button" data-k="T">🎫<b><?= h(t('TIQUETS')) ?></b></button><button type="button" data-k="A">📄<b><?= h(t('ALBARANS')) ?></b></button><button type="button" data-k="F">🧾<b><?= h(t('FACTURES')) ?></b></button></div>
+<dialog id="ddades" class="dacomp"><form id="fcob" method="dialog" data-csrf="<?= h(csrf()) ?>"
   data-msg-cli="<?= h(t('Posa el client.')) ?>" data-msg-bot="<?= h(t('Tria la botiga.')) ?>" data-msg-marca="<?= h(t('Marca alguna cosa per cobrar.')) ?>" data-msg-res="<?= h(t('No té res per cobrar.')) ?>"
   data-msg-ok="<?= h(t('Cobrat')) ?>" data-msg-seg="<?= h(t('Es cobraran %s. És correcte?')) ?>">
-  <label class="c" id="lbot" hidden><span><?= h(t('Botiga')) ?></span><select id="tie"><option value=""></option><?php foreach ($bots as $c => $n) echo '<option value="' . $c . '">' . h($c . ' - ' . $n) . '</option>'; ?></select></label>
-  <label class="c"><span><?= h(t('Client')) ?></span><input id="cli" class="n" style="width:8ch" data-cerca="clients" title="F2: <?= h(t('Cercar client')) ?>"></label>
-  <button type="button" id="btcli" class="bcopia" hidden><?= icona_f('cercar', 16) ?> <?= h(t('Clients de la botiga')) ?></button>
-  <b id="nom" style="font-size:16px"></b>
-</form>
+  <h3 id="dtit"></h3>
+  <label class="c" id="lbot"><span><?= h(t('Botiga')) ?></span><select id="tie"><option value=""></option><?php foreach ($bots as $c => $n) echo '<option value="' . $c . '">' . h($c . ' - ' . $n) . '</option>'; ?></select></label>
+  <label class="c"><span><?= h(t('Codi client')) ?></span><input id="cli" class="n" style="width:9ch" autocomplete="off" title="F2: <?= h(t('Cercar client')) ?>">
+    <button type="button" id="btcli" class="bcopia"><?= icona_f('cercar', 16) ?> F2</button></label>
+  <p class="fila"><button type="button" id="dok"><?= h(t('Acceptar')) ?></button><button type="button" class="sec" id="dno"><?= h(t('Sortir')) ?></button></p>
+</form></dialog>
+<div id="zona" hidden>
 <div class="rej" style="max-height:52vh"><table><thead><tr><th><input type="checkbox" id="tots" checked></th><th><?= h(t('Document')) ?></th><th><?= h(t('Data')) ?></th><th><?= h(t('Detall')) ?></th><th class="n"><?= h(t('Total')) ?></th><th class="n"><?= h(t('Per cobrar')) ?></th></tr></thead>
-  <tbody id="llista"><tr><td colspan="6" class="mut"><?= h(t('Tria TIQUETS, ALBARANS o FACTURES, posa el client i prem «Entrar dades».')) ?></td></tr></tbody></table></div>
+  <tbody id="llista"></tbody></table></div>
 <p class="fila" style="gap:18px;align-items:center;margin-top:8px">
   <span><?= h(t('Marcat')) ?>: <b id="sel">0,00</b></span>
   <label class="c"><span><?= h(t('Import')) ?></span><input id="imp" class="n" style="width:11ch" inputmode="decimal"></label>
   <label class="c"><span><?= h(t('Data')) ?></span><input type="date" id="fec" value="<?= date('Y-m-d') ?>" autocomplete="off" title="<?= h(t('Sempre surt el dia d\'avui; es pot canviar')) ?>"></label>
   <label class="c" id="lcta"><span><?= h(t('Subcompta (caixa / banc)')) ?></span><input id="cta" style="width:11ch" data-cerca="subctes" title="F2: <?= h(t('Cercar subcompta')) ?>"></label>
 </p>
-<dialog id="dtcli" class="dcerca ample"><div class="ftitol"><b><?= h(t('Clients de la botiga')) ?></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="<?= h(t('Tancar')) ?>">✕</button></form></div>
+</div>
+<dialog id="dtcli" class="dcerca ample"><div class="ftitol"><b id="dtclit"></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="<?= h(t('Tancar')) ?>">✕</button></form></div>
   <div class="dcos"><input type="search" id="tq" placeholder="<?= h(t('Nom, codi o telèfon')) ?>" autocomplete="off"><ul class="resultats cols" id="tres"></ul></div></dialog>
 <style>
 .cprot{font:700 17px Tahoma,Arial,sans-serif;color:#1d3f7a;padding:2px 4px 6px}
-.cretip{display:flex;gap:10px;margin:0 0 10px;max-width:640px}.cretip button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:30px;padding:8px 4px;border:2px solid #bbb;border-radius:8px;background:#f6f6f6;cursor:pointer}
-.cretip button b{font-size:14px}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}
+.cretip{display:flex;gap:12px;margin:0 0 10px;max-width:680px}.cretip button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:40px;padding:12px 4px;border:2px solid #999;border-radius:8px;background:#f6f6f6;cursor:pointer;color:#000}
+.cretip button b{font-size:16px;color:#000;font-weight:700}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}
+.dacomp{border:1px solid #888;padding:14px 18px;font:14px Tahoma,Arial}.dacomp h3{margin:0 0 8px}.dacomp label.c{display:flex;gap:8px;align-items:center;margin:8px 0}.dacomp label.c > span{width:9ch}
 </style>
 <script>
 (function () {
   var f = document.getElementById('fcob'), $ = function (i) { return document.getElementById(i); };
-  var K = 'A', NOM = '', CLI = 0, TIE = 0;
-  try { K = localStorage.getItem('erp_cobros_k') || 'A'; } catch (e) {}
+  var K = '', NOM = '', CLI = 0, TIE = 0, TIT = { T: <?= json_encode(t('Tiquets')) ?>, A: <?= json_encode(t('Albarans')) ?>, F: <?= json_encode(t('Factures')) ?> };
   var eu = function (v) { return (+v || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var api = function (q) { return fetch('cobros.php?' + q, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) { if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json(); }); };
   function buida(txt) { $('llista').innerHTML = '<tr><td colspan="6" class="mut">' + esc(txt) + '</td></tr>'; $('sel').textContent = '0,00'; $('imp').value = ''; }
+  // Clicar una icona: la finestreta demana la botiga (tiquets) i el codi del client
   function posaK(k) {
-    K = k; try { localStorage.setItem('erp_cobros_k', k); } catch (e) {}
+    K = k; CLI = 0; NOM = ''; $('nom').textContent = ''; $('titk').textContent = '· ' + TIT[k]; $('zona').hidden = true;
     document.querySelectorAll('#creTip [data-k]').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
-    var tq = k === 'T'; $('lbot').hidden = !tq; $('btcli').hidden = !tq;   // 1.69: la subcompta, sempre (també tiquets)
-    if (tq) $('cli').removeAttribute('data-cerca'); else $('cli').setAttribute('data-cerca', 'clients'); $('cli').value = '';   // tiquets: F2 = clients de la botiga $('nom').textContent = ''; CLI = 0;
-    buida(f.dataset.msgCli); (tq && !$('tie').value ? $('tie') : $('cli')).focus();
+    var tq = k === 'T'; $('lbot').hidden = !tq; $('cli').value = '';
+    $('dtit').textContent = <?= json_encode(t('Cobros')) ?> + ' · ' + TIT[k];
+    $('ddades').showModal(); (tq && !$('tie').value ? $('tie') : $('cli')).focus();
   }
   $('creTip').addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (b) posaK(b.dataset.k); });
-  // TIQUETS: els clients de la botiga triada (primer els que deuen)
-  function obreTcli() {
-    if (!$('tie').value) { window.erpPregunta(f.dataset.msgBot, true).then(function () { $('tie').focus(); }); return; }
-    $('dtcli').showModal(); $('tq').value = ''; cercaT(); $('tq').focus();
+  $('dno').addEventListener('click', function () { $('ddades').close(); });
+  // F2 / lupa: tiquets = clients de la botiga (primer els que deuen) · albarans i factures = clients de facturació
+  function cerca() {
+    if (K === 'T' && !$('tie').value) { window.erpPregunta(f.dataset.msgBot, true).then(function () { $('tie').focus(); }); return; }
+    if (K !== 'T') { window.erpCercaCamp($('cli'), { tipus: 'clients' }); return; }
+    $('dtclit').textContent = <?= json_encode(t('Clients de la botiga')) ?>; $('dtcli').showModal(); $('tq').value = ''; cercaT(); $('tq').focus();
   }
   var tm = null;
   function cercaT() { var q = $('tq').value.trim();
@@ -163,30 +172,33 @@ finestra('Cobros', 'cobrament', [['ok', 'Entrar dades', 'id:bdades'], ['desar', 
     }).catch(function () {}); }
   $('tq').addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(cercaT, 250); });
   $('tres').addEventListener('click', function (e) { var a = e.target.closest('[data-c]'); if (!a) return; e.preventDefault(); $('cli').value = a.dataset.c; $('dtcli').close(); entra(); });
-  $('btcli').addEventListener('click', obreTcli);
+  $('btcli').addEventListener('click', cerca);
   $('cli').addEventListener('keydown', function (e) {
-    if (e.key === 'F2' && K === 'T') { e.preventDefault(); e.stopPropagation(); obreTcli(); }
+    if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); cerca(); }
     else if (e.key === 'Enter') { e.preventDefault(); entra(); }
   }, true);
-  $('cli').addEventListener('change', function () { if (K !== 'T' && $('cli').value.trim()) entra(); });
-  $('tie').addEventListener('change', function () { $('cli').value = ''; CLI = 0; $('nom').textContent = ''; buida(f.dataset.msgCli); if ($('tie').value) obreTcli(); });
-  // ENTRAR DADES: el que té per cobrar
+  $('cli').addEventListener('change', function () { if (K !== 'T' && $('cli').value.trim() && $('ddades').open) entra(); });   // triat amb la lupa (F2)
+  $('tie').addEventListener('change', function () { $('cli').value = ''; if ($('tie').value) $('cli').focus(); });
+  $('dok').addEventListener('click', entra);
+  // El que té per cobrar
   function entra() {
     var c = parseInt($('cli').value, 10) || 0;
-    if (K === 'T' && !$('tie').value) { window.erpPregunta(f.dataset.msgBot, true); return; }
-    if (!c) { if (K === 'T') obreTcli(); else window.erpPregunta(f.dataset.msgCli, true).then(function () { $('cli').focus(); }); return; }
+    if (K === 'T' && !$('tie').value) { window.erpPregunta(f.dataset.msgBot, true).then(function () { $('tie').focus(); }); return; }
+    if (!c) { window.erpPregunta(f.dataset.msgCli, true).then(function () { $('cli').focus(); }); return; }
     api('f=pend&t=' + K + '&cli=' + c + '&tie=' + encodeURIComponent($('tie').value || 0)).then(function (d) {
-      if (d.error) { $('nom').textContent = ''; buida(d.error); return; }
-      CLI = c; TIE = parseInt($('tie').value, 10) || 0; NOM = d.nom; $('nom').textContent = d.nom;
+      if (d.error) { window.erpPregunta(d.error, true).then(function () { $('cli').focus(); $('cli').select(); }); return; }
+      if ($('ddades').open) $('ddades').close();
+      CLI = c; TIE = parseInt($('tie').value, 10) || 0; NOM = d.nom;
+      $('nom').textContent = ' · ' + d.nom + ' (#' + c + (K === 'T' ? ' · ' + ($('tie').selectedOptions[0] || {}).textContent : '') + ')';
+      $('zona').hidden = false;
       if (!d.docs.length) { buida(f.dataset.msgRes); return; }
-      $('llista').innerHTML = d.docs.map(function (x) { return '<tr><td><input type="checkbox" class="chk" checked value="' + esc(x.id) + '" data-p="' + x.pen + '" data-r="' + esc(x.ref) + '"></td><td><b>' + esc(x.ref) + '</b></td><td>' + esc((x.fec || '').split('-').reverse().join('/')) + '</td><td>' + esc(x.det || '') + '</td><td class="n">' + eu(x.tot) + '</td><td class="n">' + eu(x.pen) + '</td></tr>'; }).join('');
+      $('llista').innerHTML = d.docs.map(function (x) { return '<tr><td><input type="checkbox" class="chk" checked value="' + esc(x.id) + '" data-p="' + x.pen + '"></td><td><b>' + esc(x.ref) + '</b></td><td>' + esc((x.fec || '').split('-').reverse().join('/')) + '</td><td>' + esc(x.det || '') + '</td><td class="n">' + eu(x.tot) + '</td><td class="n">' + eu(x.pen) + '</td></tr>'; }).join('');
       $('tots').checked = true; suma();
     }).catch(function () {});
   }
   function suma() { var s = 0; document.querySelectorAll('#llista .chk:checked').forEach(function (c) { s += +c.dataset.p || 0; }); s = Math.round(s * 100) / 100; $('sel').textContent = eu(s); $('imp').value = s ? String(s).replace('.', ',') : ''; }
   $('llista').addEventListener('change', suma);
   $('tots').addEventListener('change', function () { var v = this.checked; document.querySelectorAll('#llista .chk').forEach(function (c) { c.checked = v; }); suma(); });
-  $('bdades').addEventListener('click', entra);
   $('bcob').addEventListener('click', function () {
     var m = Array.prototype.map.call(document.querySelectorAll('#llista .chk:checked'), function (c) { return c.value; });
     if (!CLI || !m.length) { window.erpPregunta(f.dataset.msgMarca, true); return; }
@@ -197,11 +209,9 @@ finestra('Cobros', 'cobrament', [['ok', 'Entrar dades', 'id:bdades'], ['desar', 
         body: JSON.stringify({ t: K, cli: CLI, tie: TIE, docs: m, imp: imp, fec: $('fec').value, cta: $('cta').value.trim() }) })
         .then(function (r) { return r.json(); }).then(function (d) {
           if (d.error) { window.erpPregunta(d.error, true); return; }
-          window.erpPregunta(f.dataset.msgOk + ': ' + eu(d.imp) + ' € (' + d.n + ')', true).then(entra);
+          window.erpPregunta(f.dataset.msgOk + ': ' + eu(d.imp) + ' € (' + d.n + ')', true).then(function () { $('cli').value = String(CLI); entra(); });
         }).catch(function () {});
     });
   });
-  posaK(K);
 })();
-</script>
-<?php finestra_fi(); foot();
+</script><?php finestra_fi(); foot();

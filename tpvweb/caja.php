@@ -90,14 +90,14 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       // i surt el que té per cobrar; es marca, l'import i la forma de cobrament. ?>
 <div class="modal" id="mCre"><div class="box" style="width:min(640px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cobros</h2>
   <div class="cretip" id="creTip"><button type="button" data-k="T" class="on">🎫<b>TIQUETS</b></button><button type="button" data-k="A">📄<b>ALBARANS</b></button><button type="button" data-k="F">🧾<b>FACTURES</b></button></div>
-  <p style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button type="button" id="creDades" style="font-size:20px;padding:12px 22px">🔍 ENTRAR DADES</button> <b id="creNom" style="font-size:18px"></b></p>
+  <p style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b id="creNom" style="font-size:18px"></b></p>
   <div id="creV2" style="display:none">
     <div id="creItems" style="max-height:38vh;overflow:auto"></div>
     <p>Seleccionado: <b id="creSel">0,00</b> € &nbsp; Importe a cobrar: <input id="creImp" inputmode="decimal" style="width:110px;font-size:20px;text-align:right"> €</p>
     <p id="creTipos"></p></div>
   <p id="creErr" class="err"></p></div></div>
 <style>.cretip{display:flex;gap:8px;margin:4px 0 10px}.cretip button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:30px;padding:8px 4px;border:2px solid #bbb;border-radius:8px;background:#f6f6f6;cursor:pointer}
-.cretip button b{font-size:15px}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}.cretip button:disabled{opacity:.35;cursor:default}</style>
+.cretip button{color:#000}.cretip button b{font-size:16px;color:#000;font-weight:700}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}.cretip button:disabled{opacity:.35;cursor:default}</style>
 <div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Contraseña de <b id="funQui"></b> (4 a 7 cifras):</p><input id="funIn" type="text" class="pwd" maxlength="9" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="none" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
 <!-- CLIENT: teclat numèric per al codi; la lupa obre el teclat sencer per buscar-lo pel nom -->
@@ -1275,21 +1275,20 @@ $('parkList').onclick = async e => {
 // ---------- 2.99 (l'usuari): COBROS (abans Crèdit), com Cobraments i Pagaments de l'Oficina ----------
 // TIQUETS = el que els clients de la botiga tenen fiat (T44CRE, cred_cobrar) · ALBARANS / FACTURES = el que té pendent el client de
 // facturació a l'Oficina (cob_docs / cob_docs_cobrar). ENTRAR DADES demana el client i surt el que té per cobrar.
-let creK = 'T', creCli = null, creTiq = [], creFor = [];
+// 3.00 (l'usuari): en obrir, NOMÉS les tres icones; en clicar-ne una es demana el client (la botiga ja se sap) i surt el que té per cobrar.
+let creK = '', creCli = null, creTiq = [], creFor = [];
 async function abreCredit() {
   if (!cajero) { abreCajeros(true); return; }
-  creCli = null; $('creNom').textContent = ''; $('creErr').textContent = ''; $('creV2').style.display = 'none';
-  $('creTip').querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x.dataset.k === creK));
+  creK = ''; creCli = null; $('creNom').textContent = ''; $('creErr').textContent = ''; $('creV2').style.display = 'none';
+  $('creTip').querySelectorAll('[data-k]').forEach(x => x.classList.remove('on'));
   open('mCre');
 }
 $('btnCre').onclick = abreCredit;
-$('creTip').onclick = e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === creK) return; creK = b.dataset.k;
+$('creTip').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; creK = b.dataset.k;   // tornar a clicar = un altre client
   $('creTip').querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b));
-  creCli = null; $('creNom').textContent = ''; $('creErr').textContent = ''; $('creV2').style.display = 'none'; };
-$('creDades').onclick = () => {   // ENTRAR DADES: el client (tiquets: de la botiga · albarans i factures: de facturació de l'Oficina)
-  cliPerMov = c => { creCli = c; creMostra(); };
-  cliAbre(creK === 'T' ? 'Cobros · tiquets · client' : 'Cobros · ' + (creK === 'A' ? 'albarans' : 'factures') + ' · client de facturació', creK === 'T' ? 'B' : 'F');
-};
+  creCli = null; $('creNom').textContent = ''; $('creErr').textContent = ''; $('creV2').style.display = 'none';
+  cliPerMov = c => { creCli = c; creMostra(); };   // el client (tiquets: d'aquesta botiga · albarans i factures: de facturació de l'Oficina)
+  cliAbre(creK === 'T' ? 'Cobros · tiquets · client' : 'Cobros · ' + (creK === 'A' ? 'albarans' : 'factures') + ' · client de facturació', creK === 'T' ? 'B' : 'F'); };
 async function creMostra() {
   const c = creCli; if (!c) return; $('creErr').textContent = ''; $('creV2').style.display = 'none';
   const cod = creK === 'T' ? c.c : (c.ext ? c.ext.c : 0);
