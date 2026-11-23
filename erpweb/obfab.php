@@ -432,8 +432,8 @@ head('Fabricació');
   <div class="bottom b5">
    <button class="fx" type="button" id="fAcaArt"><span class="ic">➕</span><?= h(t('ALTRE PRODUCTE')) ?></button>
    <button class="fx" type="button" id="fAcaImp"><span class="ic">🖨️</span><?= h(t('IMPRIMIR CODI')) ?></button>
-   <button class="fx" type="button" id="fAcaX"><span class="ic">⬅️</span><?= h(t('TORNAR')) ?></button>
-   <button class="fx total" type="button" id="fAcaOk" style="grid-column:span 2">✔ <?= h(t('ACCEPTAR')) ?></button>
+   <button class="fx" type="button" id="fAcaX" hidden><span class="ic">⬅️</span><?= h(t('TORNAR')) ?></button><?php // (l'usuari, 2.17) sense TORNAR: només ACCEPTAR (desa i torna) ?>
+   <button class="fx total" type="button" id="fAcaOk" style="grid-column:span 3">✔ <?= h(t('ACCEPTAR')) ?></button>
   </div>
  </section>
  <!-- PRODUCCIÓ: el gastat i el fabricat del dia -->

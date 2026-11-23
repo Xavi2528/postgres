@@ -34,7 +34,7 @@
   // Cada fabricació és una ICONA (com els encàrrecs del display): pendent = VERD, acabada = VERMELL ✔ (i només surt amb TOTS); al costat, els productes i les matèries
   function pintaDocs() { var g = $('fDocs'); g.innerHTML = '';
     docs.forEach(function (x, i) { var kg = +x.t > 0 ? +x.m * +x.t : 0;
-      var b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.className = 'fico' + (x.ac ? ' ac' : (x.ini ? ' in' : '')) + (x.tc && !x.ac ? ' tc' : '') + (i === docSel ? ' on' : '');   // verd · taronja (en curs) · vermell (acabada)
+      var b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.className = 'fico' + (x.ac ? ' ac' : '') + (i === docSel ? ' on' : '');   // (l'usuari, 2.17) VERD mentre no està ACABADA; VERMELL acabada (sense taronja)
       b.title = (x.ref || '') + ' · ' + dma(x.f) + (x.kc ? ' · DOC. ' + x.kc : '');
       [['fn', x.s + x.n], ['fh', dma(x.f).slice(0, 5) + (x.h ? ' · ' + x.h : '')], ['ff', x.fd || x.ref || ''], ['fk', kg ? q3(Math.round(kg * 10) / 10) + ' kg' : (+x.m ? '×' + q3(+x.m) : '')],
        ['fe', x.ac ? (x.tc ? '🔒 ' : '✔ ') + q3(Math.round(num(x.pq) * 1000) / 1000) + (es ? ' pzs.' : ' peces') : x.ini ? (es ? 'EN CURSO' : 'EN CURS') + (num(x.pq) > 0 ? ' · ' + q3(Math.round(num(x.pq) * 1000) / 1000) : '') : (es ? 'PENDIENTE' : 'PENDENT')]]
@@ -366,7 +366,10 @@
     w.document.close(); });
   $('fAcaOk').addEventListener('click', function () { var x = docs[docSel]; if (!x) return; var b = this; b.disabled = true;
     post('acabar', { dades: JSON.stringify({ k: x.k, ls: lins.filter(function (l) { return pecesAca(l) > 0; }).map(function (l) { var e = envDe(l); return { a: prods[l.p].a, env: e ? e.c : 0, n: e ? l.n : 0, sol: l.sol, can: pecesAca(l), t: l.t || 0, ts: l.ts || segell() }; }) }) })
-      .then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } tornaLlista(d.msg, x.k); }); });
+      .then(function (d) { b.disabled = false;
+        // (l'usuari, 2.17) només hi ha ACCEPTAR: si no es pot desar, es diu el motiu i es pot tornar sense desar (no es queda encallat)
+        if (d.error) { avis(d.error, true); pregunta(String(d.error).slice(0, 200) + '\n\n' + (es ? '¿Volver a la lista sin guardar?' : 'Tornar a la llista sense desar?')).then(function (si) { if (si) { vista('inici'); carrega(); } }); return; }
+        tornaLlista(d.msg, x.k); }); });
 
   // ============ PRODUCCIÓ: el gastat i el fabricat del dia ============
   function resum() { var f = $('fResFec').value;
