@@ -278,7 +278,7 @@ if (!empty($g['imp'])) {   // 1.62: Llistat (A4, com els altres llistats): la ma
 head('Gestió Cobrament-Pagament');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 $entrada = !isset($_GET['tip']);   // 1.72: en entrar, només les icones
-finestra($alb ? 'Cobrament albarà' : 'Gestió Cobrament-Pagament', 'cobrament', $entrada ? [['sortir', 'Sortir', 'href:inici.php']] : ($tiq
+finestra($entrada ? 'Gestió Cobrament-Pagament' : ($tiq ? 'Cobrament tiquets' : ($alb ? 'Cobrament albarà' : ($cob ? 'Cobrament factures' : 'Pagaments'))) . ($acomp ? ' · A Compte' : ''), 'cobrament',   // 1.74: el nom concret a la barra de dalt $entrada ? [['sortir', 'Sortir', 'href:inici.php']] : ($tiq
     ? [['cercar', 'Cercar client (F2)', 'id:bbusca'], ['euro', 'Sumar els marcats', 'id:bsuma'], ['imprimir', 'Llistat', 'id:bllis'], ['ok', 'Mostrar dades', 'id:bmostra'], '|',
        ['desar', 'Liquidar', 'id:bliq'], ['sortir', 'Sortir', 'href:inici.php']]
     : ($alb
@@ -295,9 +295,10 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
       // amb Inicial/Final un sota l'altre i les caselles a sota; a la dreta el quadre Subcompta. ?>
 <?php // 1.61 (l'usuari): el rètol de la pantalla a la primera línia (dins de l'Oficina la barra de títol de la finestra no surt) ?>
 <?php $tipAra = $entrada ? '' : ($tiq ? 'tiq' : ($alb ? 'alb' : ($cob ? 'cob' : 'pag'))); ?>
-<div class="cprot"><?= h(t('Cobraments i Pagaments')) ?><?= $entrada ? '' : ' · ' . h(t(['tiq' => 'Tiquets', 'alb' => 'Albarans', 'cob' => 'Factures (cobrament)', 'pag' => 'Pagaments (proveïdors)'][$tipAra])) ?><?= $acomp ? ' · ' . h(t('A Compte')) : '' ?></div>
+<?php // 1.74 (l'usuari): el rètol i les icones NOMÉS a l'entrada; a la pantalla de treball el nom ja surt a la barra de dalt ?>
+<?php if ($entrada): ?><div class="cprot"><?= h(t('Cobraments i Pagaments')) ?></div><?php endif; ?>
 <?php // 1.72 (l'usuari, igual que el Cobros del tpvweb): les icones; en clicar-ne una, la finestreta demana la botiga (tiquets) i el client / proveïdor ?>
-<div class="cretip<?= $entrada ? ' gran' : '' ?>" id="creTip"><?php foreach (['tiq' => ['🎫', 'TIQUETS'], 'alb' => ['📄', 'ALBARANS'], 'cob' => ['🧾', 'FACTURES'], 'pag' => ['💸', 'PAGAMENTS']] as $k => [$ic, $tx]) echo '<button type="button" data-k="' . $k . '"' . ($tipAra === $k ? ' class="on"' : '') . '>' . $ic . '<b>' . h(t($tx)) . '</b></button>'; ?></div>
+<div class="cretip gran" id="creTip"<?= $entrada ? '' : ' hidden' ?>><?php foreach (['tiq' => ['🎫', 'TIQUETS'], 'alb' => ['📄', 'ALBARANS'], 'cob' => ['🧾', 'FACTURES']] as $k => [$ic, $tx])   // 1.74 (l'usuari): sense icona de pagaments (s'hi va per Comptabilitat › Gestió Cobrament-Pagament) echo '<button type="button" data-k="' . $k . '"' . ($tipAra === $k ? ' class="on"' : '') . '>' . $ic . '<b>' . h(t($tx)) . '</b></button>'; ?></div>
 <dialog id="dcli" class="dacomp"><form method="dialog" onsubmit="return false">
   <h3 id="dctit"></h3>
   <label class="c" id="dcbot"><span><?= h(t('Botiga')) ?></span><select id="dctie"><option value=""></option><?php try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) echo '<option value="' . (int)$r['em_cod'] . '"' . ($tieF === (int)$r['em_cod'] ? ' selected' : '') . '>' . h((int)$r['em_cod'] . ' - ' . trim((string)$r['em_nom'])) . '</option>'; } catch (Throwable $e) {} ?></select></label>
