@@ -256,7 +256,7 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="accio" value="liq"><input type="hidden" name="tip" value="<?= $cob ? 'cob' : 'pag' ?>">
 <?php // Liquidar (com FACWIN, amb el botó de la barra): finestreta amb la data, la subcompta del banc i l'import ?>
 <dialog id="dliq" class="dacomp"><h3><?= h(t('Liquidar')) ?> <span class="mut" id="cpsel"></span></h3>
-  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="fliq" value="<?= date('Y-m-d') ?>"></label>
+  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="fliq" value="<?= date('Y-m-d') ?>" autocomplete="off"></label>
   <label class="c"><span><?= h(t('Subcompta banc')) ?></span><input name="banc" style="width:11ch" data-cerca="subctes" value="<?= h((string)($_POST['banc'] ?? '')) ?>"></label>
   <label class="c"><span><?= h(t('Import')) ?></span><input name="imp" class="n" style="width:10ch" placeholder="<?= h(t('si en marques un')) ?>"></label>
   <p class="fila"><button type="button" id="liqok"><?= h(t('Liquidar')) ?></button><button type="button" class="sec" id="liqno"><?= h(t('Sortir')) ?></button></p></dialog>
@@ -276,7 +276,7 @@ if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t($mostrat ? 'No hi ha Da
   <div class="aecap"><b id="aealb"></b> <span id="aeraz"></span> · <?= h(t('Total')) ?> <b id="aetot"></b> · <?= h(t('Pendent')) ?> <b id="aepen"></b><span id="aefact" class="err"></span></div>
   <div class="mut aecobs"><?= h(t('Cobraments')) ?>: <span id="aecobs"></span></div>
   <div class="fila aecamps">
-    <label class="c"><span><?= h(t('Dia del cobrament')) ?></span><input type="date" name="fliq" id="aefec" value="<?= date('Y-m-d') ?>" required></label>
+    <label class="c"><span><?= h(t('Dia del cobrament')) ?></span><input type="date" name="fliq" id="aefec" value="<?= date('Y-m-d') ?>" data-avui="<?= date('Y-m-d') ?>" autocomplete="off" required></label>
     <label class="c"><span><?= h(t('Cobrat')) ?></span><input name="imp" id="aeimp" class="n" style="width:11ch" inputmode="decimal" required></label>
     <label class="c"><span><?= h(t('Subcompta (caixa / banc)')) ?></span><input name="banc" id="aecta" style="width:11ch" data-cerca="subctes" required title="F2: <?= h(t('Cercar subcompta')) ?>"></label>
     <button id="aeok"><?= h(t('Desar')) ?></button> <button type="button" class="sec" id="aeno"><?= h(t('Cancel·lar')) ?></button>
@@ -303,6 +303,7 @@ if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t($mostrat ? 'No hi ha Da
     $('aecobs').textContent = tr.dataset.cobs || '—';   // 1.60: cada cobrament de l'albarà (dia, import, subcompta)
     var bloc = !!fact || pen <= 0 || !tr.dataset.sel;
     ['aefec', 'aeimp', 'aecta', 'aeok'].forEach(function (i) { $(i).disabled = bloc; });
+    $('aefec').value = $('aefec').dataset.avui;   // 1.70 (l'usuari): de primer, sempre el dia d'avui (es pot canviar)
     $('aeimp').value = pen > 0 ? es(pen) : ''; $('aecta').value = tr.dataset.cta || ultCta;
     f.hidden = false; document.body.style.paddingBottom = (f.offsetHeight + 10) + 'px';
     if (!bloc) { $('aeimp').focus(); $('aeimp').select(); }
@@ -327,7 +328,7 @@ if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t($mostrat ? 'No hi ha Da
   <h3><?= h(t('Entrega a compte')) ?> · <?= h(t($cob ? 'Client' : 'Proveïdor')) ?></h3>
   <p class="mut"><?= h(t('Quan entri una factura seva, s\'hi descomptarà automàticament.')) ?></p>
   <label class="c"><span><?= h(t('Codi')) ?></span><input name="ac_cli" class="n" style="width:8ch" data-cerca="<?= $cob ? 'clients' : 'proveidors' ?>" required></label>
-  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="ac_fec" value="<?= date('Y-m-d') ?>" required></label>
+  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="ac_fec" value="<?= date('Y-m-d') ?>" autocomplete="off" required></label>
   <label class="c"><span><?= h(t('Import')) ?></span><input name="ac_imp" class="n" style="width:11ch" required></label>
   <label class="c"><span><?= h(t('Subcompta banc')) ?></span><input name="ac_banc" style="width:11ch" data-cerca="subctes" required></label>
   <p class="fila"><button><?= h(t('Desar')) ?></button><button type="button" class="sec" id="acno"><?= h(t('Sortir')) ?></button></p>

@@ -124,7 +124,7 @@ finestra('Cobros', 'cobrament', [['ok', 'Entrar dades', 'id:bdades'], ['desar', 
 <p class="fila" style="gap:18px;align-items:center;margin-top:8px">
   <span><?= h(t('Marcat')) ?>: <b id="sel">0,00</b></span>
   <label class="c"><span><?= h(t('Import')) ?></span><input id="imp" class="n" style="width:11ch" inputmode="decimal"></label>
-  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" id="fec" value="<?= date('Y') == $any ? date('Y-m-d') : "$any-12-31" ?>"></label>
+  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" id="fec" value="<?= date('Y-m-d') ?>" autocomplete="off" title="<?= h(t('Sempre surt el dia d\'avui; es pot canviar')) ?>"></label>
   <label class="c" id="lcta"><span><?= h(t('Subcompta (caixa / banc)')) ?></span><input id="cta" style="width:11ch" data-cerca="subctes" title="F2: <?= h(t('Cercar subcompta')) ?>"></label>
 </p>
 <dialog id="dtcli" class="dcerca ample"><div class="ftitol"><b><?= h(t('Clients de la botiga')) ?></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="<?= h(t('Tancar')) ?>">✕</button></form></div>
