@@ -34,6 +34,19 @@ return [
     "Canviar «%s» per «%n»? (no n'hi ha)" => '¿Cambiar «%s» por «%n»? (no hay)', 'Hi ha matèries sense pesar (no estan en verd). Desar igualment?' => 'Hay materias sin pesar (no están en verde). ¿Guardar igualmente?',
     // Magatzem: matèries en ús (materia.php) i fitxa de magatzems
     'Fitxa Magatzems' => 'Ficha Almacenes', 'Compres' => 'Compras', 'Fabricacions' => 'Fabricaciones',
+    // Envasos (envasos.php, pestanya de l'article, ACABAR per envasos)
+    'Envasos' => 'Envases', 'Envàs' => 'Envase', 'Envàs nou' => 'Envase nuevo', 'Safata' => 'Bandeja', 'Caixa' => 'Caja', 'Sac' => 'Saco', 'Altres' => 'Otros', 'Peces' => 'Piezas', 'peces' => 'piezas',
+    'Es compta en' => 'Se cuenta en', 'Què hi cap' => 'Qué cabe', 'Files' => 'Filas', 'Peces per fila' => 'Piezas por fila', 'Conté altres envasos (p. ex. una caixa de safates)' => 'Contiene otros envases (p. ej. una caja de bandejas)',
+    'Quants' => 'Cuántos', "De quin envàs" => 'De qué envase', 'Estoc' => 'Stock', 'Es compra i porta estoc' => 'Se compra y lleva stock', "Article de l'envàs (codi)" => 'Artículo del envase (código)',
+    "Si no es marca, l'envàs sempre hi és (no porta estoc)." => 'Si no se marca, el envase siempre está (no lleva stock).', 'De compra' => 'De compra', 'Sempre hi és' => 'Siempre está',
+    'Encara no hi ha cap envàs: crea el primer a la dreta.' => 'Todavía no hay ningún envase: crea el primero a la derecha.', "Esborrar l'envàs?" => '¿Borrar el envase?', 'auto' => 'auto',
+    'Safata 3×20, Caixa 100 peces, Sac 10 kg...' => 'Bandeja 3×20, Caja 100 piezas, Saco 10 kg...', "Posa el nom de l'envàs." => 'Pon el nombre del envase.', 'Un envàs no es pot contenir a si mateix.' => 'Un envase no se puede contener a sí mismo.',
+    "Aquest «Conté» fa un cercle (un envàs dins d'ell mateix)." => 'Este «Contiene» hace un círculo (un envase dentro de sí mismo).',
+    "Un envàs de compra necessita l'article amb què es compra i porta l'estoc." => 'Un envase de compra necesita el artículo con el que se compra y lleva el stock.',
+    "No es pot esborrar: un altre envàs el conté. Treu-l'hi primer." => 'No se puede borrar: otro envase lo contiene. Quítaselo primero.', 'No es pot esborrar: el fan servir articles' => 'No se puede borrar: lo usan artículos', 'Dona-li de baixa.' => 'Dale de baja.',
+    'Encara no hi ha cap envàs.' => 'Todavía no hay ningún envase.', "Crea'n a la fitxa d'Envasos" => 'Créalos en la ficha de Envases', "Fitxa d'Envasos" => 'Ficha de Envases', 'Fa servir' => 'Usa', 'Per defecte' => 'Por defecto',
+    "Marca amb quins envasos es prepara aquest article i quin és el per defecte (posa l'«Envàs General»: Caixa × Env. als albarans)." => 'Marca con qué envases se prepara este artículo y cuál es el de por defecto (pone el «Envase General»: Caja × Env. en los albaranes).',
+    'Soltes' => 'Sueltas', 'envasos gastats' => 'envases gastados',
     // Configuració Pantalles (pantalles.php)
     'Configuració Pantalles' => 'Configuración Pantallas', 'Pantalles' => 'Pantallas', 'Grups' => 'Grupos', 'Botons' => 'Botones', 'grups' => 'grupos', 'botons' => 'botones',
     'Nova pantalla: nom' => 'Pantalla nueva: nombre', 'Buit = el següent' => 'Vacío = el siguiente', "Copiar els grups i botons d'una altra pantalla" => 'Copiar los grupos y botones de otra pantalla',

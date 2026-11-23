@@ -3,7 +3,14 @@
 //   entrades = línies d'albarans de compra (albml) · sortides = línies d'albarans de venda (alblin), d'articles amb Control Stock.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
+require __DIR__ . '/inc/envas.php';   // 1.97: l'estoc també en ENVASOS (amb l'envàs per defecte de l'article): «725 = 12 × Safata 3×20 + 5»
 require_login();
+try { env_taules(); } catch (Throwable $e) {}
+$envCache = [];
+$enEnv = function (int $art, float $q) use (&$envCache): string {   // text en envasos (o '' si l'article no en té)
+    if (!array_key_exists($art, $envCache)) { try { $envCache[$art] = art_envas_defecte($art); } catch (Throwable $e) { $envCache[$art] = null; } }
+    $t = env_text($q, $envCache[$art]); return $t !== '' ? '<br><small style="color:#2e7d32">📦 ' . h($t) . '</small>' : '';
+};
 $g = $_GET; $any = any_actual();
 $m = ($g['m'] ?? '') === 'mov' ? 'mov' : 'stock';
 $titol = t($m === 'mov' ? 'Llistat Moviments Magatzem' : 'Llistat Stock Actual');
@@ -33,7 +40,7 @@ try {
             $k = $ord === 'alm' ? (string)$r['art_alm'] : (string)$r['art_cod'];
             if ($ord === 'alm' && $k !== $ant) { if ($ant !== null) $files[] = '<tr class="lsub"><td colspan="5">' . h(t('Total magatzem')) . '</td><td class="n">' . $q3($sub) . '</td><td></td></tr>'; $files[] = '<tr class="lgrup"><td colspan="7">' . h($r['art_alm'] . ' - ' . $r['alm_des']) . '</td></tr>'; $ant = $k; $sub = 0.0; }
             $sota = (float)$r['art_min'] > 0 && (float)$r['art_st'] < (float)$r['art_min'];
-            $files[] = '<tr' . ($sota ? ' style="color:#b3261e"' : '') . '><td>' . ($ord === 'alm' ? '' : h($r['art_alm'] . ' ' . $r['alm_des'])) . '</td><td class="n">' . h((string)$r['art_cod']) . '</td><td>' . h((string)$r['art_des']) . '</td><td>' . h((string)$r['art_lot']) . '</td><td>' . h($dd($r['art_cad'])) . '</td>'
+            $files[] = '<tr' . ($sota ? ' style="color:#b3261e"' : '') . '><td>' . ($ord === 'alm' ? '' : h($r['art_alm'] . ' ' . $r['alm_des'])) . '</td><td class="n">' . h((string)$r['art_cod']) . '</td><td>' . h((string)$r['art_des']) . $enEnv((int)$r['art_cod'], (float)$r['art_st']) . '</td><td>' . h((string)$r['art_lot']) . '</td><td>' . h($dd($r['art_cad'])) . '</td>'
                      . '<td class="n">' . $q3($r['art_st']) . '</td><td class="n">' . ((float)$r['art_min'] ? $q3($r['art_min']) : '') . '</td></tr>';
             $sub += (float)$r['art_st']; $tot += (float)$r['art_st'];
         }
@@ -54,7 +61,7 @@ try {
             foreach ($rs as $r) { $k = $r['art'] . '|' . $r['alm']; $ag[$k] ??= ['art' => $r['art'], 'des' => $r['des'], 'alm' => $r['alm'] . ' ' . $r['alm_des'], 'e' => 0.0, 's' => 0.0]; $ag[$k][$r['tip'] === 'E' ? 'e' : 's'] += (float)$r['can']; }
             $cols = '<colgroup><col style="width:18mm"><col><col style="width:36mm"><col style="width:22mm"><col style="width:22mm"><col style="width:22mm"></colgroup><thead><tr><th class="n">' . h(t('Article')) . '</th><th>' . h(t('Descripció')) . '</th><th>' . h(t('Magatzem')) . '</th><th class="n">' . h(t('Entrades')) . '</th><th class="n">' . h(t('Sortides')) . '</th><th class="n">' . h(t('Diferència')) . '</th></tr></thead>';
             $te = $ts = 0.0;
-            foreach ($ag as $x) { $files[] = '<tr><td class="n">' . h((string)$x['art']) . '</td><td>' . h((string)$x['des']) . '</td><td>' . h($x['alm']) . '</td><td class="n">' . $q3($x['e']) . '</td><td class="n">' . $q3($x['s']) . '</td><td class="n">' . $q3($x['e'] - $x['s']) . '</td></tr>'; $te += $x['e']; $ts += $x['s']; }
+            foreach ($ag as $x) { $files[] = '<tr><td class="n">' . h((string)$x['art']) . '</td><td>' . h((string)$x['des']) . $enEnv((int)$x['art'], (float)$x['e'] - (float)$x['s']) . '</td><td>' . h($x['alm']) . '</td><td class="n">' . $q3($x['e']) . '</td><td class="n">' . $q3($x['s']) . '</td><td class="n">' . $q3($x['e'] - $x['s']) . '</td></tr>'; $te += $x['e']; $ts += $x['s']; }
             if ($ag) $files[] = '<tr class="ltot"><td colspan="3">' . h(t('TOTAL')) . '</td><td class="n">' . $q3($te) . '</td><td class="n">' . $q3($ts) . '</td><td class="n">' . $q3($te - $ts) . '</td></tr>';
         } else {
             $cols = '<colgroup><col style="width:18mm"><col style="width:18mm"><col style="width:13mm"><col><col style="width:16mm"><col style="width:40mm"><col style="width:12mm"><col style="width:18mm"><col style="width:18mm"></colgroup><thead><tr><th>' . h(t('Data')) . '</th><th>' . h(t('Document')) . '</th><th class="n">' . h(t('Codi')) . '</th><th>' . h(t('Client / Proveïdor')) . '</th><th class="n">' . h(t('Article')) . '</th><th>' . h(t('Descripció')) . '</th><th class="n">' . h(t('Mag.')) . '</th><th class="n">' . h(t('Entrada')) . '</th><th class="n">' . h(t('Sortida')) . '</th></tr></thead>';

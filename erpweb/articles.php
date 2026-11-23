@@ -3,7 +3,9 @@
 // Dades TPV, Codi Barres TPV, Compost TPV, Traçabilitat, Alergènics i Inf. Nutricional.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/envas.php';   // 1.97: pestanya Envasos (envasos de l'article i el per defecte)
 require_login();
+try { env_taules(); } catch (Throwable $e) { error_log('erpweb articles envas: ' . $e->getMessage()); }   // abans de cap transacció (CREATE fa commit)
 
 require __DIR__ . '/inc/articles_camps.php';   // CAMPS_ART (també els fa servir l'Excel per modificar)
 require __DIR__ . '/inc/rejilles.php';         // rejilles editables: tarifes, cost, proveïdors, CC botiga, codis de barres, compost
@@ -38,6 +40,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 foreach (array_unique(array_map('intval', (array)($_POST['alergen'] ?? []))) as $a) if ($a > 0 && $a < 100) ex('INSERT INTO cen_t11alerg (art_cod, art_ale) VALUES (?, ?)', [$cod, $a]);
             }
             art_desar_rejilles($cod, $abans);   // les rejilles de les pestanyes (com les DBGrid de FACWIN)
+            // Envasos (1.97): els de l'article i el per defecte; el per defecte posa l'«Envàs General» (Caixa × Env. als albarans)
+            if (isset($_POST['aenv_form'])) {
+                ex('DELETE FROM art_envas WHERE art = ?', [$cod]);
+                $def = (int)($_POST['aenv_def'] ?? 0); $envs = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['aenv'] ?? [])))));
+                if ($envs && !in_array($def, $envs, true)) $def = $envs[0];
+                foreach ($envs as $e) if (q1('SELECT 1 x FROM envas WHERE codi = ?', [$e])) ex('INSERT INTO art_envas (art, envas, defecte) VALUES (?, ?, ?)', [$cod, $e, $e === $def ? 1 : 0]);
+                if ($def) env_sync_articles($def);
+            }
             db()->commit();
             if (!empty($_POST['seguent'])) { header('Location: articles.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
             $msg = $existeix ? 'Article desat.' : 'Article donat d\'alta.';
@@ -143,7 +153,7 @@ $imp = fn($v, $d = 2) => ($v === null || $v === '') ? '' : number_format((float)
 <input type="hidden" name="rej_art" value="1">
 
 <?= f_pestanyes(['g' => 'General', 'tv' => 'Tarifa Venda', 'pr' => 'Proveïdor', 'cc' => 'CC Botiga', 'co' => 'Cost Article', 'tp' => 'Dades TPV',
-                 'cb' => 'Codi Barres TPV', 'cm' => 'Compost TPV', 'tr' => 'Traçabilitat', 'al' => 'Alergènics', 'nu' => 'Inf.Nutricional']) ?>
+                 'cb' => 'Codi Barres TPV', 'cm' => 'Compost TPV', 'tr' => 'Traçabilitat', 'al' => 'Alergènics', 'nu' => 'Inf.Nutricional', 'en' => 'Envasos']) ?>
 
 <section id="g" class="pest" role="tabpanel"><div class="gen"><div class="col">
   <fieldset class="fila caixeta"><?= f_chksn('art_car', 'Càrrec', $f) ?><?= f_chksn('art_enc', 'Encàrrec', $f) ?><?= f_chksn('art_env', 'Envasat', $f) ?></fieldset>
@@ -279,6 +289,23 @@ $imp = fn($v, $d = 2) => ($v === null || $v === '') ? '' : number_format((float)
   <h3>INF. NUTRICIONAL</h3>
   <?php foreach (['art_n1' => 'Valor energètic kJ/kcal', 'art_n2' => 'Greixos (g)', 'art_n3' => 'dels quals saturats (g)', 'art_n4' => 'Hidrats de carboni (g)',
                   'art_n5' => 'dels quals sucres (g)', 'art_n6' => 'Proteïnes (g)', 'art_n7' => 'Sal (g)'] as $c => $t) echo f_txt($c, $t, $f, 40, 20); ?>
+</section>
+
+<section id="en" class="pest" role="tabpanel" hidden>
+  <?php // 1.97 (l'usuari): envasos de l'article (safates, caixes, sacs...) i el PER DEFECTE (és el que posa l'«Envàs General» i el que surt primer en ACABAR)
+  $totsEnv = []; $meus = [];
+  try { $totsEnv = q('SELECT codi, nom, quantitat, unitat, compra FROM envas WHERE baixa IS NULL OR baixa > CURDATE() ORDER BY tipus, nom'); foreach (q('SELECT envas, defecte FROM art_envas WHERE art = ?', [$cod]) as $r) $meus[(int)$r['envas']] = (int)$r['defecte']; } catch (Throwable $e) {}
+  $qq = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ','); ?>
+  <input type="hidden" name="aenv_form" value="1">
+  <?php if (!$totsEnv): ?><p class="mut"><?= h(t('Encara no hi ha cap envàs.')) ?> <a href="envasos.php"><?= h(t('Crea\'n a la fitxa d\'Envasos')) ?></a>.</p>
+  <?php else: ?>
+  <p class="mut"><?= h(t("Marca amb quins envasos es prepara aquest article i quin és el per defecte (posa l'«Envàs General»: Caixa × Env. als albarans).")) ?> <a href="envasos.php"><?= h(t('Fitxa d\'Envasos')) ?></a></p>
+  <table class="rejilla"><thead><tr><th><?= h(t('Fa servir')) ?></th><th><?= h(t('Per defecte')) ?></th><th><?= h(t('Envàs')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th><?= h(t('Estoc')) ?></th></tr></thead><tbody>
+  <?php foreach ($totsEnv as $e) { $c = (int)$e['codi']; echo '<tr><td><input type="checkbox" name="aenv[]" value="' . $c . '"' . (isset($meus[$c]) ? ' checked' : '') . '></td>'
+      . '<td><input type="radio" name="aenv_def" value="' . $c . '"' . (!empty($meus[$c]) ? ' checked' : '') . '></td><td>' . h((string)$e['nom']) . '</td>'
+      . '<td class="n">' . h($qq($e['quantitat'])) . ' ' . h($e['unitat'] === 'K' ? 'kg' : t('peces')) . '</td><td>' . ((int)$e['compra'] ? h(t('De compra')) : '') . '</td></tr>'; } ?>
+  </tbody></table>
+  <?php endif; ?>
 </section>
 <?php endif; ?>
 </form>

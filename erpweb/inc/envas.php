@@ -1,0 +1,51 @@
+<?php
+// ENVASOS (24/11/2026, l'usuari): tipus d'envàs (envas) i envasos de cada article (art_envas). Ho fan servir:
+//   envasos.php (fitxa), articles.php (pestanya Envasos), obfab.php (ACABAR per envasos), estoc_imp.php (estoc en envasos).
+//   - La quantitat d'un envàs = files × peces per fila, o kg; si CONTÉ altres envasos, conte_n × la quantitat d'aquell (p. ex. caixa de 4 safates).
+//   - Envàs de COMPRA: porta un article (es compra a Compres i té estoc); en envasar se'n descompta (també els envasos de compra que conté).
+//   - L'envàs PER DEFECTE d'un article posa el seu «Envàs General» (articles.art_cenv): així els albarans de venta fan Caixa × Env. amb aquest envàs.
+declare(strict_types=1);
+
+/** Taules envas i art_envas. Fora de cap transacció (CREATE fa commit). */
+function env_taules(): void {
+    if (!empty($_SESSION['envas_ok2'])) return;
+    ex("CREATE TABLE IF NOT EXISTS envas (codi INT NOT NULL PRIMARY KEY, nom VARCHAR(40) NOT NULL, tipus CHAR(1) NOT NULL DEFAULT 'S', unitat CHAR(1) NOT NULL DEFAULT 'P',
+        files INT NULL, per_fila DECIMAL(15,4) NULL, kg DECIMAL(15,4) NULL, conte_env INT NULL, conte_n DECIMAL(15,4) NULL, quantitat DECIMAL(15,4) NULL,
+        compra TINYINT(1) NOT NULL DEFAULT 0, art INT NULL, baixa DATE NULL, KEY k_art (art)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    ex('CREATE TABLE IF NOT EXISTS art_envas (art INT NOT NULL, envas INT NOT NULL, defecte TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (art, envas), KEY k_env (envas)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    $_SESSION['envas_ok2'] = 1;
+}
+/** Quantitat total d'un envàs (peces o kg), seguint els envasos que conté (fins a 5 nivells). */
+function env_quantitat(array $e, int $nivell = 0): float {
+    if (!empty($e['conte_env']) && $nivell < 5) {
+        $f = q1('SELECT * FROM envas WHERE codi = ?', [(int)$e['conte_env']]);
+        return $f ? round((float)$e['conte_n'] * env_quantitat($f, $nivell + 1), 4) : 0.0;
+    }
+    return ($e['unitat'] ?? 'P') === 'K' ? (float)($e['kg'] ?? 0) : round((float)(($e['files'] ?? 0) ?: 1) * (float)($e['per_fila'] ?? 0), 4);
+}
+/** Envasos d'un article [{c, d, q, def}] (els donats de baixa, no). */
+function art_envasos(int $art): array {
+    return array_map(fn($r) => ['c' => (int)$r['codi'], 'd' => (string)$r['nom'], 'q' => (float)$r['quantitat'], 'def' => (int)$r['defecte']],
+        q('SELECT e.codi, e.nom, e.quantitat, a.defecte FROM art_envas a JOIN envas e ON e.codi = a.envas WHERE a.art = ? AND (e.baixa IS NULL OR e.baixa > CURDATE()) ORDER BY a.defecte DESC, e.quantitat', [$art]));
+}
+/** Envàs per defecte d'un article (o null). */
+function art_envas_defecte(int $art): ?array { foreach (art_envasos($art) as $e) if ($e['def']) return $e; return null; }
+/** L'«Envàs General» (art_cenv) dels articles que tenen aquest envàs per defecte = la seva quantitat (Caixa × Env. als albarans). */
+function env_sync_articles(int $envas): void {
+    $q = (float)(q1('SELECT quantitat FROM envas WHERE codi = ?', [$envas])['quantitat'] ?? 0);
+    if ($q > 0) ex('UPDATE articles a JOIN art_envas x ON x.art = a.art_cod AND x.envas = ? AND x.defecte = 1 SET a.art_cenv = ?', [$envas, $q]);
+}
+/** Envasos de COMPRA que es gasten en fer N envasos d'aquest tipus (i dels que conté): [art => quantitat]. */
+function env_consum(int $envas, float $n, int $nivell = 0): array {
+    $o = []; if ($n <= 0 || $nivell > 5) return $o;
+    $e = q1('SELECT * FROM envas WHERE codi = ?', [$envas]); if (!$e) return $o;
+    if ((int)$e['compra'] && (int)$e['art']) $o[(int)$e['art']] = $n;
+    if ((int)$e['conte_env']) foreach (env_consum((int)$e['conte_env'], $n * (float)$e['conte_n'], $nivell + 1) as $a => $q) $o[$a] = ($o[$a] ?? 0) + $q;
+    return $o;
+}
+/** «725 = 12 × Safata 3×20 + 5» (quantitat en envasos, amb l'envàs per defecte). */
+function env_text(float $qt, ?array $env): string {
+    if (!$env || $env['q'] <= 0 || $qt <= 0) return '';
+    $n = floor($qt / $env['q'] + 0.00001); $r = round($qt - $n * $env['q'], 3);
+    return ($n ? (int)$n . ' × ' . $env['d'] : '') . ($r > 0 ? ($n ? ' + ' : '') . rtrim(rtrim(number_format($r, 3, ',', ''), '0'), ',') : '');
+}

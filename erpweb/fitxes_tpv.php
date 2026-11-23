@@ -53,7 +53,8 @@ if (!isset(FT[$_GET['t'] ?? ''])) {
     head($tit);
     finestra($tit, 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
     $ics = function (string $g): string { $o = ''; foreach (FT as $k => $x) if ($x['grup'] === $g) $o .= '<a class="botic" href="fitxes_tpv.php?t=' . $k . '" style="text-decoration:none"><span class="ic" aria-hidden="true">' . $x['ic'] . '</span>' . h(t($x['titol'])) . '</a>'; return $o; };
-    if (!$nomesTpv) echo '<h3 style="margin:6px 0">' . h(t('Grups Generals')) . '</h3><div class="boticons" role="toolbar">' . $ics('gen') . '</div>';
+    if (!$nomesTpv) echo '<h3 style="margin:6px 0">' . h(t('Grups Generals')) . '</h3><div class="boticons" role="toolbar">' . $ics('gen')
+       . '<a class="botic" href="envasos.php" style="text-decoration:none"><span class="ic" aria-hidden="true">📦</span>' . h(t('Envasos')) . '</a></div>';   // 1.97: fitxa d'envasos (pantalla pròpia)
     echo '<h3 style="margin:' . ($nomesTpv ? '6' : '14') . 'px 0 6px">' . h(t('Grups Generals TPV')) . ' <small class="mut">(' . h(t('comuns a totes les botigues')) . ')</small></h3><div class="boticons" role="toolbar">' . $ics('tpv')
        . '<a class="botic" href="tipmov.php" style="text-decoration:none"><span class="ic" aria-hidden="true">💳</span>' . h(t('Tipus Moviments')) . '</a></div>';
     finestra_fi(); foot(); exit;

@@ -202,27 +202,47 @@
       else pregunta(D.msgPerd).then(function (ok) { if (ok) tornaLlista(); }); }); });
 
   // ============ ACABAR: peces fabricades de cada producte de la fórmula ============
-  var aca = [], acaSel = -1, acaBuf = '';
+  // PER ENVASOS (1.97): cada producte amb el seu ENVÀS (safata 3×20, caixa...; es canvia tocant-lo), quants ENVASOS i quantes SOLTES: peces = envasos × envàs + soltes.
+  // Es toca la casella (Envasos o Soltes) i es tecleja. Sense envasos, només les peces. Els envasos de compra es descompten de l'estoc en desar.
+  var aca = [], acaSel = -1, acaCamp = 'n', acaBuf = '';
+  function envDe(l) { return (l.envs || []).filter(function (e) { return e.c === l.env; })[0] || null; }
+  function pecesAca(l) { var e = envDe(l); return e ? Math.round((l.n * e.q + l.sol) * 1000) / 1000 : l.sol; }
   function obreAcabar() { var x = docs[docSel]; if (!x) return;
     post('productes', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
-      aca = d.ls.map(function (l) { return { a: +l.a, d: l.d, can: num(l.can) }; }); acaSel = aca.length ? 0 : -1; acaBuf = '';
+      aca = d.ls.map(function (l) { var envs = (l.envs || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), def: +e.def }; });
+        var def = envs.filter(function (e) { return +e.def; })[0] || envs[0] || null, env = +l.env || (def ? def.c : 0);
+        var it = { a: +l.a, d: l.d, envs: envs, env: env, n: num(l.n), sol: num(l.sol) };
+        if (!l.env && num(l.can)) { it.n = 0; it.sol = num(l.can); }        // d'abans (sense envasos): les peces, com a soltes
+        return it; });      acaSel = aca.length ? 0 : -1; acaCamp = aca[0] && aca[0].envs.length ? 'n' : 'sol'; acaBuf = '';
       $('fAcaT').textContent = (es ? 'PIEZAS ' : 'PECES ') + x.s + x.n + ' · ' + (x.fd || x.ref || ''); pintaAca(); $('fAcaD').showModal(); }); }
   $('fAca').addEventListener('click', obreAcabar);
   function pintaAca() { var tb = $('fAcaL'); tb.innerHTML = '';
-    aca.forEach(function (l, i) { var tr = document.createElement('tr'); tr.dataset.i = i; if (i === acaSel) tr.className = 'on'; td(tr, l.d); td(tr, l.can ? q3(l.can) : '', 'n'); tb.appendChild(tr); });
-    if (!aca.length) buit(tb, 2, es ? 'Esta fórmula no tiene productos: añade uno con «Otro producto».' : 'Aquesta fórmula no té productes: afegeix-ne un amb «Altre producte».');
-    $('fAcaBuf').textContent = acaBuf || '0'; }
-  $('fAcaL').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return; acaSel = +tr.dataset.i;
-    if (acaBuf) { aca[acaSel].can = num(acaBuf); acaBuf = ''; } pintaAca(); });
-  $('fAcaD').querySelector('.keys').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
+    aca.forEach(function (l, i) { var tr = document.createElement('tr'); tr.dataset.i = i; if (i === acaSel) tr.className = 'on'; var e = envDe(l);
+      td(tr, l.d);
+      var ce = td(tr, e ? e.d + (l.envs.length > 1 ? ' ⇄' : '') : (es ? '— piezas —' : '— peces —'), 'aenv'); if (l.envs.length > 1) ce.title = es ? 'Tocar: cambiar el envase' : "Tocar: canviar l'envàs";
+      var cn = td(tr, e ? (l.n ? q3(l.n) : '') : '', 'n acn' + (i === acaSel && acaCamp === 'n' && e ? ' camp' : ''));
+      var cs = td(tr, l.sol ? q3(l.sol) : '', 'n acs' + (i === acaSel && (acaCamp === 'sol' || !e) ? ' camp' : ''));
+      td(tr, pecesAca(l) ? q3(pecesAca(l)) : '', 'n acp'); tb.appendChild(tr); });
+    if (!aca.length) buit(tb, 5, es ? 'Esta fórmula no tiene productos: añade uno con «Otro producto».' : 'Aquesta fórmula no té productes: afegeix-ne un amb «Altre producte».');
+    var tot = aca.reduce(function (s, l) { return s + pecesAca(l); }, 0);
+    $('fAcaBuf').textContent = acaBuf || '0'; $('fAcaTot').textContent = (es ? 'Total: ' : 'Total: ') + q3(Math.round(tot * 1000) / 1000) + (es ? ' piezas' : ' peces'); }
+  $('fAcaL').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return; var i = +tr.dataset.i, l = aca[i], c = ev.target.closest('td');
+    acaSel = i; acaBuf = '';
+    if (c && c.classList.contains('aenv') && l.envs.length > 1) { var j = l.envs.findIndex(function (e) { return e.c === l.env; }); l.env = l.envs[(j + 1) % l.envs.length].c; }   // canviar l'envàs
+    else if (c && c.classList.contains('acs')) acaCamp = 'sol';
+    else acaCamp = envDe(l) ? 'n' : 'sol';
+    pintaAca(); });
+  $('fAcaD').querySelector('.keys').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b || acaSel < 0) return; var k = b.dataset.k, l = aca[acaSel];
     if (/^\d$/.test(k)) { if (acaBuf.length < 7) acaBuf += k; } else if (k === '.') { if (acaBuf.indexOf('.') < 0) acaBuf = (acaBuf || '0') + '.'; } else if (k === 'X') acaBuf = '';
-    if (acaSel >= 0 && acaBuf !== '' && k !== 'X') aca[acaSel].can = num(acaBuf); else if (k === 'X' && acaSel >= 0) aca[acaSel].can = 0;
+    var camp = acaCamp === 'n' && envDe(l) ? 'n' : 'sol'; l[camp] = num(acaBuf);
     pintaAca(); });
   $('fAcaArt').addEventListener('click', function () { demana(D.msgCodi, '').then(function (v) { v = parseInt(v, 10); if (!v) return;
-    post('art', { a: v }).then(function (d) { if (d.error) { avis(d.error, true); return; } aca.push({ a: d.a, d: d.d, can: 0 }); acaSel = aca.length - 1; acaBuf = ''; pintaAca(); }); }); });
+    post('art', { a: v }).then(function (d) { if (d.error) { avis(d.error, true); return; }
+      var envs = (d.envs || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), def: +e.def }; }), def = envs.filter(function (e) { return e.def; })[0] || envs[0] || null;
+      aca.push({ a: d.a, d: d.d, envs: envs, env: def ? def.c : 0, n: 0, sol: 0 }); acaSel = aca.length - 1; acaCamp = def ? 'n' : 'sol'; acaBuf = ''; pintaAca(); }); }); });
   $('fAcaX').addEventListener('click', function () { $('fAcaD').close(); });
   $('fAcaOk').addEventListener('click', function () { var x = docs[docSel]; if (!x) return; var b = this; b.disabled = true;
-    post('acabar', { dades: JSON.stringify({ k: x.k, ls: aca.filter(function (l) { return l.can > 0; }).map(function (l) { return { a: l.a, can: l.can }; }) }) })
+    post('acabar', { dades: JSON.stringify({ k: x.k, ls: aca.filter(function (l) { return pecesAca(l) > 0; }).map(function (l) { var e = envDe(l); return { a: l.a, env: e ? e.c : 0, n: e ? l.n : 0, sol: l.sol, can: pecesAca(l) }; }) }) })
       .then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } $('fAcaD').close(); tornaLlista(d.msg, x.k); }); });
 
   // ============ PRODUCCIÓ: el gastat i el fabricat del dia ============
