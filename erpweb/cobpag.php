@@ -373,7 +373,10 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
   <div class="cpc1">
     <?php // 1.75 (l'usuari): dins de la pantalla general, el filtre Pagament / Cobrament (com FACWIN) i Albarans; s'hi entra per les icones de cobros ?>
     <?php // 1.78 (l'usuari): només Pagament / Cobrament (sense Albarans: s'hi entra per la icona); als albarans i tiquets, sense aquest filtre ?>
-    <?php if (!$tiq && !$alb): ?><fieldset class="caixeta cptip"><label class="k"><input type="radio" name="tip" value="pag"<?= $cob ? '' : ' checked' ?>> <?= h(t('Pagament')) ?></label><label class="k"><input type="radio" name="tip" value="cob"<?= $cob ? ' checked' : '' ?>> <?= h(t('Cobrament')) ?></label></fieldset><?php endif; ?>
+    <?php // 1.79 (l'usuari, amb la captura): dos botons, Pagaments i Cobraments (el que està triat, marcat) ?>
+    <?php if (!$tiq && !$alb): ?><div class="cpbot"><button type="submit" name="tip" value="pag"<?= $cob ? '' : ' class="on"' ?>><?= h(t('Pagaments')) ?></button><button type="submit" name="tip" value="cob"<?= $cob ? ' class="on"' : '' ?>><?= h(t('Cobraments')) ?></button></div>
+    <style>.cpbot{display:flex;gap:14px}.cpbot button{min-width:120px;height:56px;font:700 15px Tahoma,Arial,sans-serif;color:#000;background:#f6f6f6;border:2px solid #999;border-radius:6px;cursor:pointer}
+    .cpbot button.on{border:3px solid #000;background:#fff}</style><?php endif; ?>
     <?php if ($alb): ?><input type="hidden" name="tip" value="alb"><?php endif; ?>
     <?php if (veu_serie()): ?><fieldset class="caixeta cpser"><span><?= h(t('Sèrie')) ?></span><label class="k"><input type="checkbox" name="totes" value="1"<?= !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? 'A')) ?>" style="width:4ch"></fieldset><?php endif; ?>
   </div>
