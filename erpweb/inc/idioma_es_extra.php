@@ -47,6 +47,8 @@ return [
     'Encara no hi ha cap envàs.' => 'Todavía no hay ningún envase.', "Crea'n a la fitxa d'Envasos" => 'Créalos en la ficha de Envases', "Fitxa d'Envasos" => 'Ficha de Envases', 'Fa servir' => 'Usa', 'Per defecte' => 'Por defecto',
     "Marca amb quins envasos es prepara aquest article i quin és el per defecte (posa l'«Envàs General»: Caixa × Env. als albarans)." => 'Marca con qué envases se prepara este artículo y cuál es el de por defecto (pone el «Envase General»: Caja × Env. en los albaranes).',
     'Soltes' => 'Sueltas', 'envasos gastats' => 'envases gastados', 'Per files' => 'Por filas', 'Per quantitat' => 'Por cantidad', 'Quantitat (peces)' => 'Cantidad (piezas)',
+    'TANCAR' => 'CERRAR', 'Albarà tancat' => 'Albarán cerrado', 'Aquest albarà de fabricació està tancat: només és consulta.' => 'Este albarán de fabricación está cerrado: solo es consulta.',
+    "Primer s'ha d'ACABAR (posar les peces fabricades)." => 'Primero hay que ACABAR (poner las piezas fabricadas).',
     'Files 1' => 'Filas 1', 'Quantitat 1' => 'Cantidad 1', 'Files 2' => 'Filas 2', 'Quantitat 2' => 'Cantidad 2',
     'Falta la Quantitat 1 (peces de cada fila).' => 'Falta la Cantidad 1 (piezas de cada fila).', 'Falta la Quantitat 2 (peces de cada fila).' => 'Falta la Cantidad 2 (piezas de cada fila).',
     'Posa quantes peces hi caben (Files × Quantitat).' => 'Pon cuántas piezas caben (Filas × Cantidad).', 'Falta la quantitat' => 'Falta la cantidad',

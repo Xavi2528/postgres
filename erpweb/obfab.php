@@ -22,15 +22,28 @@ $any = any_actual();
 $N = fn($v) => (float)str_replace(',', '.', (string)$v);
 
 function fab_taula(): void {
-    if (!empty($_SESSION['fab_taula_ok3'])) return;
+    if (!empty($_SESSION['fab_taula_ok4'])) return;
     ex('CREATE TABLE IF NOT EXISTS fabricacio (`any` SMALLINT NOT NULL, fab_clave VARCHAR(12) NOT NULL, cons_clave VARCHAR(12) NULL, ref VARCHAR(40) NULL,
         for_cod DECIMAL(15,2) NULL, for_des VARCHAR(40) NULL, hora VARCHAR(8) NULL, masses DECIMAL(15,4) NULL, acabat DATETIME NULL, creat DATETIME NULL, treb INT NULL,
         PRIMARY KEY (`any`, fab_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     // 1.97: com s'ha envasat cada producte en ACABAR (envàs, quants envasos i quantes peces soltes)
     ex('CREATE TABLE IF NOT EXISTS fab_envas (`any` SMALLINT NOT NULL, fab_clave VARCHAR(12) NOT NULL, art INT NOT NULL, envas INT NULL, n DECIMAL(15,4) NULL, soltes DECIMAL(15,4) NULL,
         PRIMARY KEY (`any`, fab_clave, art)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    // 2.10 (l'usuari): a fabricació MAI se sumen línies del mateix article (cada línia és un codi de barres de traçabilitat):
+    // fab_envas passa a anar per LÍNIA (lin = lin_num de la fabricació). Les d'abans (una per article) queden amb lin = -article.
+    if (!q1("SHOW COLUMNS FROM fab_envas LIKE 'lin'")) {
+        ex('ALTER TABLE fab_envas ADD COLUMN lin INT NULL');
+        ex('UPDATE fab_envas SET lin = -art');
+        ex('ALTER TABLE fab_envas MODIFY lin INT NOT NULL, DROP PRIMARY KEY, ADD PRIMARY KEY (`any`, fab_clave, lin)');
+    }
+    // 2.10 (l'usuari): TANCAR l'albarà de fabricació = queda BLOCAT (només consulta: no es pot acabar, modificar ni esborrar)
+    if (!q1("SHOW COLUMNS FROM fabricacio LIKE 'tancat'")) ex('ALTER TABLE fabricacio ADD COLUMN tancat DATETIME NULL');
     env_taules();
-    $_SESSION['fab_taula_ok3'] = 1;
+    $_SESSION['fab_taula_ok4'] = 1;
+}
+/** Error si la fabricació està TANCADA (només consulta). */
+function fab_no_tancada(?array $x): void {
+    if ($x && !empty($x['tancat'])) throw new RuntimeException(t('Aquest albarà de fabricació està tancat: només és consulta.'));
 }
 /** Obrador amb què es treballa: el triat en ENTRAR a l'Obrador (sessió); si no (p. ex. des de l'Oficina), el del terminal o l'únic que hi hagi. */
 function fab_obrador_sessio(): int { $s = (int)($_SESSION['obr'] ?? 0); return $s && prov_obrador($s) ? $s : 0; }
@@ -82,7 +95,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $tots = !empty($_POST['tots']);
             json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m, (SELECT COALESCE(for_tcan, 0) FROM forcab WHERE for_cod = x.for_cod) t,
                 (SELECT SUM(COALESCE(l.lin_can, 0)) FROM albml l WHERE l.`any` = x.`any` AND l.lin_clave = x.fab_clave AND l.lin_can > 0) pq,
-                x.cons_clave kc, x.acabat ac FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
+                x.cons_clave kc, x.acabat ac, x.tancat tc FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
                 WHERE x.`any` = ?' . ($tots ? '' : ' AND (x.acabat IS NULL OR c.alb_fec >= ?)') . ' ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT ' . ($tots ? 500 : 80),
                 $tots ? [$any] : [$any, date('Y-m-d', strtotime('-7 days'))]))]);
         }
@@ -122,20 +135,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         if ($f === 'productes') {        // ACABAR: productes de la fórmula, amb el que ja s'hi hagi posat, els seus ENVASOS i com s'havien envasat
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, (string)($_POST['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
-            $ja = []; foreach (q('SELECT lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? AND lin_can > 0', [$any, $x['fab_clave']]) as $l) $ja[(int)$l['a']] = $l;
-            $fe = []; foreach (q('SELECT art, envas, n, soltes FROM fab_envas WHERE `any` = ? AND fab_clave = ?', [$any, $x['fab_clave']]) as $r) $fe[(int)$r['art']] = $r;
-            $fila = function (int $a, string $d) use (&$ja, $fe) {
-                $r = ['a' => $a, 'd' => $d, 'can' => (float)($ja[$a]['can'] ?? 0), 'envs' => art_envasos($a, 'F'), 'env' => (int)($fe[$a]['envas'] ?? 0), 'n' => (float)($fe[$a]['n'] ?? 0), 'sol' => (float)($fe[$a]['soltes'] ?? 0)];
-                unset($ja[$a]); return $r; };
-            $ls = [];
-            foreach ($x['for_cod'] !== null ? fab_productes((float)$x['for_cod']) : [] as $p) $ls[] = $fila((int)$p['a'], (string)$p['d']);
-            foreach (array_keys($ja) as $a) $ls[] = $fila((int)$a, (string)$ja[$a]['d']);   // posats a mà abans
-            json_out(['ok' => 1, 'ls' => $ls, 'tots' => env_fabricacio()]);   // tots: si un producte no té envasos, es tria d'aquests
+            // ls = els PRODUCTES (botons: els de la fórmula i els posats a mà), lin = les LÍNIES fetes (una per codi de barres, mai sumades)
+            $fe = []; foreach (q('SELECT lin, art, envas, n, soltes FROM fab_envas WHERE `any` = ? AND fab_clave = ?', [$any, $x['fab_clave']]) as $r) $fe[(int)$r['lin']] = $r;
+            $nom = []; foreach (q('SELECT codi, nom FROM envas') as $r) $nom[(int)$r['codi']] = (string)$r['nom'];
+            $lin = [];
+            foreach (q('SELECT lin_num, lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? AND lin_can > 0 ORDER BY lin_num', [$any, $x['fab_clave']]) as $l) {
+                $r = $fe[(int)$l['lin_num']] ?? $fe[-(int)$l['a']] ?? null;   // la d'abans (una per article): per l'article
+                $lin[] = ['a' => (int)$l['a'], 'd' => (string)$l['d'], 'can' => (float)$l['can'], 'env' => (int)($r['envas'] ?? 0), 'en' => $nom[(int)($r['envas'] ?? 0)] ?? '',
+                          'n' => (float)($r['n'] ?? 0), 'sol' => (float)($r['soltes'] ?? 0)];
+            }
+            $ls = []; $vist = [];
+            $prod = function (int $a, string $d) use (&$ls, &$vist) { if (isset($vist[$a])) return; $vist[$a] = 1; $ls[] = ['a' => $a, 'd' => $d, 'envs' => art_envasos($a, 'F')]; };
+            foreach ($x['for_cod'] !== null ? fab_productes((float)$x['for_cod']) : [] as $p) $prod((int)$p['a'], (string)$p['d']);
+            foreach ($lin as $l) $prod($l['a'], $l['d']);   // posats a mà abans
+            json_out(['ok' => 1, 'ls' => $ls, 'lin' => $lin, 'tots' => env_fabricacio()]);   // tots: si un producte no té envasos, es tria d'aquests
         }
         if ($f === 'acabar') {           // les peces fabricades: línies de la fabricació (entren a l'estoc)
             $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
             db()->beginTransaction();
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, (string)($d['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            fab_no_tancada($x);
             $c = q1('SELECT alb_serie, alb_num, alb_cli, alb_fec FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']]);
             $almO = prov_alm((int)$c['alb_cli']);                   // el que s'ha fabricat entra al magatzem de l'obrador
             $ls = []; $envs = []; $gasta = [];
@@ -146,12 +165,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $env = (int)($l['env'] ?? 0); $e = $env ? q1('SELECT codi, quantitat FROM envas WHERE codi = ?', [$env]) : null;
                 $nE = $e ? max(0, $N($l['n'] ?? 0)) : 0; $sol = max(0, $N($l['sol'] ?? 0));
                 $can = $e ? round($nE * (float)$e['quantitat'] + $sol, 4) : round($N($l['can'] ?? 0), 4); if ($can <= 0) continue;
+                // cada línia que arriba = una línia del document (MAI se sumen: cada una és un codi de barres); lin_num = la seva posició
                 $ls[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => $can, 'pre' => (float)$a['cos'], 'gru' => $a['art_gru'], 'alm' => $almO ?: (int)($a['art_alm'] ?? 0)];
+                $nl = count($ls);
                 if ($e) {
                     // triat entre tots (el producte no el tenia): queda assignat a l'article per a la propera vegada (per defecte si no en té cap)
                     if (!q1('SELECT 1 x FROM art_envas WHERE art = ? AND envas = ?', [(int)$a['art_cod'], $env]))
                         ex('INSERT INTO art_envas (art, envas, defecte) VALUES (?, ?, ?)', [(int)$a['art_cod'], $env, q1('SELECT 1 x FROM art_envas WHERE art = ? LIMIT 1', [(int)$a['art_cod']]) ? 0 : 1]);
-                    ex('INSERT INTO fab_envas (`any`, fab_clave, art, envas, n, soltes) VALUES (?, ?, ?, ?, ?, ?)', [$any, $x['fab_clave'], (int)$a['art_cod'], $env, $nE, $sol]);
+                    ex('INSERT INTO fab_envas (`any`, fab_clave, lin, art, envas, n, soltes) VALUES (?, ?, ?, ?, ?, ?, ?)', [$any, $x['fab_clave'], $nl, (int)$a['art_cod'], $env, $nE, $sol]);
                     foreach (env_consum($env, $nE) as $ae => $qe) $gasta[$ae] = ($gasta[$ae] ?? 0) + $qe;   // envasos de COMPRA (i els que contenen)
                 }
             }
@@ -176,10 +197,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $nf = (int)(q1('SELECT COUNT(*) n FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave WHERE x.`any` = ? AND c.alb_fec = ?', [$y, $fec])['n'] ?? 0);
             json_out(['ok' => 1, 'fec' => $fec, 'nf' => $nf, 'prod' => $sum('', 'l.lin_can > 0 AND c.alb_clave = x.fab_clave'), 'mat' => $sum('-', 'l.lin_can < 0')]);
         }
+        if ($f === 'tancar') {           // (l'usuari) TANCAR l'albarà: queda blocat, només consulta (cal que estigui acabat: amb les peces posades)
+            $k = (string)($_POST['k'] ?? '');
+            $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            fab_no_tancada($x);
+            if (empty($x['acabat'])) throw new RuntimeException(t("Primer s'ha d'ACABAR (posar les peces fabricades)."));
+            ex('UPDATE fabricacio SET tancat = NOW() WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
+            registre('fab_tancar', "Fabricació $k");
+            json_out(['ok' => 1, 'msg' => t('Albarà tancat') . ': ' . $k]);
+        }
         if ($f === 'esborrar') {
             $k = (string)($_POST['k'] ?? '');
             db()->beginTransaction();
-            $x = q1('SELECT cons_clave FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            $x = q1('SELECT cons_clave, tancat FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            fab_no_tancada($x);
             foreach (array_filter([$k, $x['cons_clave']]) as $kk) {
                 if (botiga_sessio()) botiga_stock(botiga_diferencia(botiga_doc_quant($any, $kk), []));   // des de la caixa: es desfà el que havia mogut al stock
                 ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $kk]); ex('DELETE FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kk]); }
@@ -211,6 +242,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $k = (string)($d['k'] ?? '');
         if ($k !== '') {                 // modificar: es reescriu el consum (no se suma) i les dades de la fabricació
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            fab_no_tancada($x);
             $c = q1('SELECT alb_serie, alb_num, alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
             $kc = (string)$x['cons_clave']; $cc = $kc !== '' ? q1('SELECT alb_serie, alb_num FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kc]) : null;
             if (!$cc) { $numc = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $sc])['n'] ?? 1); $kc = $sc . $numc; $cc = ['alb_serie' => $sc, 'alb_num' => $numc]; }
@@ -267,6 +299,7 @@ head('Fabricació');
    <button type="button" class="fx" id="fTots"><span class="ic">🕒</span><?= h(t('TOTS')) ?></button>
    <button type="button" class="fx" id="fModi"><span class="ic">✏️</span><?= h(t('MODIFICAR')) ?></button>
    <button type="button" class="fx" id="fAca"><span class="ic">📦</span><?= h(t('ACABAR')) ?></button>
+   <button type="button" class="fx" id="fTanc"><span class="ic">🔒</span><?= h(t('TANCAR')) ?></button>
    <button type="button" class="fx verd" id="fNou"><span class="ic">➕</span><?= h(t('NOU')) ?></button>
   </div>
   <!-- com els encàrrecs del display (l'usuari): cada fabricació és una ICONA al lateral; al costat, els seus productes (i les matèries).
@@ -385,6 +418,7 @@ head('Fabricació');
 .obfabr .fico .ff{font:800 16px system-ui;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .obfabr .fico .fk{font-size:13px}.obfabr .fico .fe{margin-top:auto;font:800 13px system-ui;color:#e65100}
 .obfabr .fico.ac{background:#dcf1dd;border-color:#2e7d32}.obfabr .fico.ac .fn,.obfabr .fico.ac .fe{color:#2e7d32}
+.obfabr .fico.tc{background:#e8eaee;border-color:#5f6b7a}.obfabr .fico.tc .fn,.obfabr .fico.tc .fe{color:#37474f}
 .obfabr .fico.on{box-shadow:0 0 0 4px #1f6fd0}
 .obfabr .fdet{display:flex;flex-direction:column;gap:6px;min-height:0}
 .obfabr .fdtit{font:800 17px system-ui;color:#a0522d;padding:2px 4px;min-height:1.4em}
