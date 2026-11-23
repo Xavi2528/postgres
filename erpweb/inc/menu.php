@@ -30,7 +30,7 @@ const MENUS = [
                         ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',
                         ['Utilitats d\'Apunts', null], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
     'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'], ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-', ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des'], '-', ['Utilitats Botigues', 'fitxes_tpv.php?g=tpv', 'nova']],   // 1.52: fitxes generals de les botigues
-    'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Formats d\'impressió', 'formats.php']],
+    'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Formats d\'impressió', 'formats.php'], ['Configuració Pantalles', 'pantalles.php', 'nova']],   // 1.96: pantalles de botons (venda, compra, fabricació)
     'Formulació' => [['Entrada Fórmula', 'formula.php']],
     'Ventana' => [],
     '?' => [],
