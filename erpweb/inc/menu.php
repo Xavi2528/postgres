@@ -253,7 +253,7 @@ function marc(string $p): void {
 }
 // ---- Mode obrador (com FACWIN quan el terminal té Botiga): sense menús, botons grans com un TPV ----
 const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; null = encara no fet; '' = forat)
-    ['Presencia', null, 'clients'], ['APPCC', null, ''], ['Fabricació', 'obfab.php', 'article'],
+    ['Presencia', 'obpres.php', 'clients'], ['APPCC', null, ''], ['Fabricació', 'obfab.php', 'article'],
     ['Comanda Compra', 'obcompra.php?t=com', 'proveidors'], ['ETIQUETA', null, 'etiqueta'], ['Albarans de Compra', 'obcompra.php?t=alb', 'compra'],
     ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', 'encarrecs_display.php', 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
     ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],

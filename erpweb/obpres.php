@@ -1,0 +1,146 @@
+<?php
+// PRESÈNCIA de l'OBRADOR (2.12, l'usuari: «falta la presència a l'obrador, igual que la tenda»).
+//   Com al TPV i com FACWIN (Presencia/PresEnt): cada treballador de l'obrador és una ICONA; es toca, es posa la seva Clau
+//   (la de la fitxa del treballador, la mateixa per a tot arreu; la llau mestra també obre) i fitxa ENTRADA o SORTIDA:
+//     - ENTRADA: trabajo.g_act = 1, g_fec = avui, g_hore = ara (queda «actiu»);
+//     - SORTIDA: la jornada passa a jornadap (any, g_cod, g_fec, g_hore, g_hors) i g_act = 0.
+//   A Fabricació (PECES) només es poden triar els treballadors ACTIUS (els que han fitxat l'entrada).
+//   A sota: qui hi ha ara i les hores del mes (com la Presencia del TPV).
+require __DIR__ . '/inc/app.php';
+require_login();
+$N = fn($v) => trim((string)$v);
+
+function pres_taula(): void {
+    if (!empty($_SESSION['pres_ok'])) return;
+    ex('CREATE TABLE IF NOT EXISTS jornadap (`any` SMALLINT NOT NULL, g_cod INT NOT NULL, g_fec DATE NOT NULL, g_hore TIME NOT NULL, g_hors TIME NULL,
+        g_des VARCHAR(40) NULL, g_dni VARCHAR(10) NULL, g_hor VARCHAR(5) NULL, PRIMARY KEY (`any`, g_cod, g_fec, g_hore)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    $_SESSION['pres_ok'] = 1;
+}
+/** Treballadors de l'obrador (sense baixa): els marcats Obrador; si no n'hi ha cap, els d'Oficina. */
+function pres_treballadors(): array {
+    $w = '(g_baja IS NULL OR g_baja > CURDATE())';
+    $r = q("SELECT g_cod, g_des, g_act, g_fec, g_hore FROM trabajo WHERE $w AND COALESCE(g_ob, 0) = 1 ORDER BY g_des");
+    if (!$r) $r = q("SELECT g_cod, g_des, g_act, g_fec, g_hore FROM trabajo WHERE $w AND COALESCE(g_ofi, 0) = 1 ORDER BY g_des");
+    return $r;
+}
+function pres_hores(?string $a, ?string $b): ?float {
+    if (!$a || !$b) return null;
+    $d = strtotime("1970-01-01 $b") - strtotime("1970-01-01 $a"); if ($d < 0) $d += 86400;   // torn que passa de mitjanit
+    return $d / 3600;
+}
+function pres_hhmm(float $h): string { $m = (int)round($h * 60); return intdiv($m, 60) . ':' . str_pad((string)($m % 60), 2, '0', STR_PAD_LEFT); }
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_check();
+    try {
+        pres_taula();
+        $c = (int)($_POST['c'] ?? 0); $clau = $N($_POST['clau'] ?? '');
+        $t = null; foreach (pres_treballadors() as $x) if ((int)$x['g_cod'] === $c) $t = $x;
+        if (!$t) throw new RuntimeException(t('Treballador no vàlid.'));
+        // fre contra provar claus: 5 errors → 5 minuts (la llau mestra sempre obre)
+        $fre = $_SESSION['pres_fre'] ?? ['n' => 0, 't' => 0];
+        if ($fre['n'] >= 5 && time() - $fre['t'] < 300 && !es_maestra($clau)) throw new RuntimeException(t('Massa intents. Espera 5 minuts.'));
+        $cla = trim((string)(q1('SELECT g_cla FROM trabajo WHERE g_cod = ?', [$c])['g_cla'] ?? ''));
+        if (!es_maestra($clau)) {
+            if ($cla === '') throw new RuntimeException($t['g_des'] . ': ' . t('no té Clau. Posa-la a Treballadors › Dades › Clau.'));
+            if ($clau === '' || !hash_equals($cla, $clau)) { $_SESSION['pres_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException(t('Clau incorrecta.')); }
+        }
+        $_SESSION['pres_fre'] = ['n' => 0, 't' => 0];
+        $nom = trim((string)$t['g_des']);
+        if (empty($t['g_act'])) {                                         // ENTRADA
+            ex('UPDATE trabajo SET g_act = 1, g_fec = ?, g_hore = ? WHERE g_cod = ?', [date('Y-m-d'), date('H:i:s'), $c]);
+            registre('presencia_entrada', "$c $nom");
+            json_out(['ok' => 1, 'msg' => '✔ ' . $nom . ': ' . t('ENTRADA') . ' ' . date('H:i')]);
+        }
+        db()->beginTransaction();                                         // SORTIDA: la jornada passa a jornadap
+        if (!empty($t['g_fec']) && !empty($t['g_hore']))
+            ex('INSERT INTO jornadap (`any`, g_cod, g_fec, g_hore, g_hors, g_des) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE g_hors = VALUES(g_hors)',
+               [(int)substr((string)$t['g_fec'], 0, 4), $c, $t['g_fec'], $t['g_hore'], date('H:i:s'), mb_substr($nom, 0, 40)]);
+        ex('UPDATE trabajo SET g_act = 0 WHERE g_cod = ?', [$c]);
+        db()->commit();
+        registre('presencia_sortida', "$c $nom");
+        $h = pres_hores((string)$t['g_hore'], date('H:i:s'));
+        json_out(['ok' => 1, 'msg' => '👋 ' . $nom . ': ' . t('SORTIDA') . ' ' . date('H:i') . ($h !== null && $t['g_fec'] === date('Y-m-d') ? ' (' . pres_hhmm($h) . ' h)' : '')]);
+    } catch (Throwable $e) {
+        if (db()->inTransaction()) db()->rollBack();
+        error_log('erpweb obpres: ' . $e->getMessage());
+        json_out(['error' => $e instanceof RuntimeException ? $e->getMessage() : motivo_bd($e)]);
+    }
+}
+
+$err = ''; $trebs = []; $rows = [];
+$mes = preg_match('/^\d{4}-\d{2}$/', (string)($_GET['mes'] ?? '')) ? $_GET['mes'] : date('Y-m');
+try {
+    pres_taula(); $trebs = pres_treballadors();
+    $rows = q('SELECT g_cod, g_des, g_fec, g_hore, g_hors FROM jornadap WHERE g_fec BETWEEN ? AND ? ORDER BY g_des, g_fec, g_hore', [$mes . '-01', date('Y-m-t', strtotime($mes . '-01'))]);
+} catch (Throwable $e) { $err = motivo_bd($e); }
+$tot = []; foreach ($rows as $r) { $h = pres_hores($r['g_hore'], $r['g_hors']); if ($h !== null) $tot[trim((string)$r['g_des'])] = ($tot[trim((string)$r['g_des'])] ?? 0) + $h; }
+head('Presència');
+?>
+<style>
+.obpres{display:flex;flex-direction:column;gap:12px;padding:10px;max-width:1200px}
+.obpres h2{margin:4px 0;font:700 18px system-ui;color:#5d3a17}
+.obpres .ptrebs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.obpres .ptreb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;min-height:110px;font:700 18px system-ui;background:linear-gradient(#fff,#ece6d7);border:2px solid #cfc8b3;border-radius:12px;cursor:pointer;color:#333}
+.obpres .ptreb .ic{font-size:34px}.obpres .ptreb small{font:600 13px system-ui;color:#777}
+.obpres .ptreb.dins{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}.obpres .ptreb.dins small{color:#2e7d32}
+.obpres table{border-collapse:collapse;background:#fff;min-width:420px}.obpres th{background:#8a5a2b;color:#fff;text-align:left;padding:5px 8px;font-size:13px}
+.obpres td{padding:5px 8px;border-bottom:1px solid #eee;font-size:14px}.obpres td.n,.obpres th.n{text-align:right}
+.obpres .pmes{display:flex;gap:8px;align-items:center}.obpres .avis{font:700 16px system-ui;min-height:22px}.obpres .avis.ok{color:#2e7d32}.obpres .avis.err{color:#b3261e}
+.obpres .cols{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+#pClauD{border:0;border-radius:14px;padding:0;width:min(360px,94vw)}#pClauD::backdrop{background:rgba(0,0,0,.45)}
+#pClauD .cap{background:#8a5a2b;color:#fff;padding:10px 14px;font:700 18px system-ui}
+#pClauD .vis{font:700 30px ui-monospace,monospace;text-align:center;letter-spacing:.3em;padding:10px;min-height:44px;background:#fffbea;border-bottom:1px solid #e5dcc0}
+#pClauD .tec{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px}
+#pClauD .tec button{font:700 24px system-ui;padding:14px 0;border:1px solid #cfc8b3;border-radius:10px;background:linear-gradient(#fff,#ece6d7);cursor:pointer}
+#pClauD .tec .ok{background:linear-gradient(#e9f7ea,#bfe5c3);border-color:#2e7d32;color:#1b5e20}#pClauD .tec .x{color:#b3261e}
+</style>
+<div class="obpres" id="obpres" data-csrf="<?= h(csrf()) ?>">
+ <h2>🕒 <?= h(t('Presència')) ?> · <?= h(t("Toca el teu nom i posa la teva Clau per fitxar l'entrada o la sortida.")) ?></h2>
+ <?php if ($err) echo '<p class="avis err">' . h($err) . '</p>'; ?>
+ <p class="avis" id="pAvis" role="status"></p>
+ <div class="ptrebs" id="pTrebs">
+ <?php foreach ($trebs as $x) { $dins = !empty($x['g_act']);
+     echo '<button type="button" class="ptreb' . ($dins ? ' dins' : '') . '" data-c="' . (int)$x['g_cod'] . '" data-n="' . h(trim((string)$x['g_des'])) . '" data-dins="' . ($dins ? 1 : 0) . '"><span class="ic">' . ($dins ? '🟢' : '👤') . '</span>' . h(trim((string)$x['g_des']) ?: '#' . (int)$x['g_cod'])
+        . '<small>' . ($dins ? h(t('Dins des de les')) . ' ' . h(substr((string)$x['g_hore'], 0, 5)) . ((string)$x['g_fec'] !== date('Y-m-d') ? ' (' . h(date('d/m', strtotime((string)$x['g_fec']))) . ')' : '') : h(t('Fora'))) . '</small></button>'; }
+   if (!$trebs) echo '<p class="mut">' . h(t("No hi ha treballadors d'obrador: marca'ls a Treballadors (Obrador).")) . '</p>'; ?>
+ </div>
+ <form class="pmes" method="get"><label><?= h(t('Mes')) ?> <input type="month" name="mes" value="<?= h($mes) ?>"></label><button><?= h(t('Veure')) ?></button></form>
+ <div class="cols">
+  <table><thead><tr><th><?= h(t('Treballador')) ?></th><th class="n"><?= h(t('Hores del mes')) ?></th></tr></thead><tbody>
+  <?php foreach ($tot as $n => $hh) echo '<tr><td>' . h($n) . '</td><td class="n">' . pres_hhmm($hh) . '</td></tr>'; if (!$tot) echo '<tr><td colspan="2" class="mut">' . h(t('Cap fitxatge aquest mes.')) . '</td></tr>'; ?>
+  </tbody></table>
+  <table><thead><tr><th><?= h(t('Treballador')) ?></th><th><?= h(t('Data')) ?></th><th><?= h(t('Entrada')) ?></th><th><?= h(t('Sortida')) ?></th><th class="n"><?= h(t('Hores')) ?></th></tr></thead><tbody>
+  <?php foreach ($rows as $r) { $hh = pres_hores($r['g_hore'], $r['g_hors']);
+      echo '<tr><td>' . h(trim((string)$r['g_des'])) . '</td><td>' . h(date('d/m/Y', strtotime((string)$r['g_fec']))) . '</td><td>' . h(substr((string)$r['g_hore'], 0, 5)) . '</td><td>' . h(substr((string)$r['g_hors'], 0, 5)) . '</td><td class="n">' . ($hh === null ? '—' : pres_hhmm($hh)) . '</td></tr>'; }
+    if (!$rows) echo '<tr><td colspan="5" class="mut">' . h(t('Cap fitxatge aquest mes.')) . '</td></tr>'; ?>
+  </tbody></table>
+ </div>
+</div>
+<dialog id="pClauD" aria-label="<?= h(t('Clau')) ?>">
+ <div class="cap" id="pClauT"></div>
+ <div class="vis" id="pClauV"></div>
+ <div class="tec" id="pClauK"><?php foreach ([7, 8, 9, 4, 5, 6, 1, 2, 3] as $k) echo '<button type="button" data-k="' . $k . '">' . $k . '</button>'; ?>
+  <button type="button" class="x" data-k="X">✕</button><button type="button" data-k="0">0</button><button type="button" class="ok" data-k="OK">✔</button></div>
+</dialog>
+<script>
+(function () {
+  var A = document.getElementById('obpres'), D = document.getElementById('pClauD'), V = document.getElementById('pClauV'), av = document.getElementById('pAvis'), es = document.documentElement.lang === 'es', cur = null, clau = '';
+  function avis(t, err) { av.textContent = t || ''; av.className = 'avis' + (t ? (err ? ' err' : ' ok') : ''); }
+  function pinta() { V.textContent = clau.replace(/./g, '●'); }
+  document.getElementById('pTrebs').addEventListener('click', function (ev) { var b = ev.target.closest('.ptreb'); if (!b) return;
+    cur = b; clau = ''; pinta();
+    document.getElementById('pClauT').textContent = b.dataset.n + ' · ' + (b.dataset.dins === '1' ? (es ? 'SALIDA' : 'SORTIDA') : (es ? 'ENTRADA' : 'ENTRADA'));
+    D.showModal(); });
+  function envia() { if (!cur) return; var fd = new FormData(); fd.append('csrf', A.dataset.csrf); fd.append('c', cur.dataset.c); fd.append('clau', clau); D.close();
+    fetch('obpres.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { avis(d.error, true); return; }
+      avis(d.msg); setTimeout(function () { location.reload(); }, 1500); }).catch(function () { avis(es ? 'No se ha podido fichar.' : "No s'ha pogut fitxar.", true); }); }
+  document.getElementById('pClauK').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
+    if (k === 'X') { if (clau) { clau = ''; pinta(); } else D.close(); return; }
+    if (k === 'OK') { envia(); return; }
+    if (clau.length < 40) { clau += k; pinta(); } });
+  document.addEventListener('keydown', function (ev) { if (!D.open) return; if (/^\d$/.test(ev.key)) { clau += ev.key; pinta(); } else if (ev.key === 'Enter') { ev.preventDefault(); envia(); } else if (ev.key === 'Backspace') { clau = clau.slice(0, -1); pinta(); } });
+})();
+</script>
+<?php foot();

@@ -43,11 +43,9 @@ function fab_taula(): void {
     env_taules();
     $_SESSION['fab_taula_ok5'] = 1;
 }
-/** Treballadors ACTIUS de l'obrador (sense baixa): per triar qui fa cada línia de peces. */
+/** Treballadors ACTIUS (2.12, l'usuari: «només surt el que ja és actiu»): els que han fitxat l'ENTRADA a Presència (trabajo.g_act = 1), sense baixa. */
 function fab_treballadors(): array {
-    $w = "(g_baja IS NULL OR g_baja > CURDATE())";
-    $r = q("SELECT g_cod c, g_des d FROM trabajo WHERE $w AND (COALESCE(g_ob, 0) = 1 OR COALESCE(g_ofi, 0) = 1) ORDER BY g_des LIMIT 60");
-    if (!$r) $r = q("SELECT g_cod c, g_des d FROM trabajo WHERE $w ORDER BY g_des LIMIT 60");
+    $r = q("SELECT g_cod c, g_des d FROM trabajo WHERE COALESCE(g_act, 0) = 1 AND (g_baja IS NULL OR g_baja > CURDATE()) ORDER BY g_des LIMIT 60");
     return array_map(fn($x) => ['c' => (int)$x['c'], 'd' => trim((string)$x['d']) ?: 'Treballador ' . (int)$x['c']], $r);
 }
 /** Error si la fabricació està TANCADA (només consulta). */

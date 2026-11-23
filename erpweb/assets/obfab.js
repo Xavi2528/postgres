@@ -223,8 +223,9 @@
   function lotDe(x, l, n) { return x.s + x.n + '.' + n + '.' + (l.ts || segell()); }
   function nomTreb(c) { var t = trebs.filter(function (t) { return t.c === c; })[0]; return t ? t.d : ''; }
   function demanaTreb(titol, fer) {                                  // icones dels treballadors actius (el darrer, marcat)
-    if (!trebs.length) { fer(0); return; }
     var g = $('fEnvL'); g.innerHTML = '';
+    if (!trebs.length) { var m = document.createElement('p'); m.className = 'obsenv';   // (l'usuari) només els ACTIUS: si ningú ha fitxat, es diu
+      m.textContent = es ? 'Nadie ha fichado la entrada: id a PRESENCIA (botones del obrador).' : 'Ningú ha fitxat l\'entrada: aneu a PRESÈNCIA (botons de l\'obrador).'; g.appendChild(m); }
     trebs.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.className = 'entusu' + (t.c === trebUlt ? ' on' : ''); b.dataset.c = t.c;
       var ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = '👤'; b.appendChild(ic); b.appendChild(document.createTextNode(t.d)); g.appendChild(b); });
     $('fEnvT').textContent = titol + ' · ' + (es ? '¿quién lo ha hecho?' : "qui l'ha fet?"); $('fEnvD').showModal();
