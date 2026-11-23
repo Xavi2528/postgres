@@ -71,6 +71,7 @@ $desc = function (array $e) use ($q3): string {       // «3 × 20 = 60 peces»,
     if (($e['unitat'] ?? 'P') === 'K') return $q3($e['kg']) . ' kg';
     if ((float)($e['quantitat'] ?? 0) <= 0) return '⚠ ' . t('Falta la quantitat');   // envasos d'abans desats sense peces
     $b = []; if ((float)$e['per_fila'] > 0) $b[] = ((int)$e['files'] ?: 1) . ' × ' . $q3($e['per_fila']);
+    elseif ((int)$e['files'] > 0) $b[] = (int)$e['files'] . ' × ?';   // files sense quantitat (desat abans de la 2.05): que es vegi que falta
     if ((float)($e['per_fila2'] ?? 0) > 0) $b[] = ((int)($e['files2'] ?? 0) ?: 1) . ' × ' . $q3($e['per_fila2']);
     return ($b && ($b[0] !== '1 × ' . $q3($e['quantitat']) || count($b) > 1) ? implode(' + ', $b) . ' = ' : '') . $q3($e['quantitat']) . ' ' . $u;   // «3 × 20 + 1 × 10 = 70 peces»
 };
