@@ -86,7 +86,7 @@ try {
         }
     }
 } catch (Throwable $e) { error_log('erpweb obcompra: ' . $e->getMessage()); }
-$docs = []; try { $docs = q("SELECT c.alb_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, c.alb_cli p, v.g_des r, c.alb_pts t FROM `$tc` c LEFT JOIN proveed v ON v.g_cod = c.alb_cli WHERE c.`any` = ? ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT 60", [$any]); } catch (Throwable $e) { error_log('erpweb obcompra: ' . $e->getMessage()); }
+$docs = []; try { $docs = q("SELECT c.alb_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, c.alb_cli p, v.g_des r, c.alb_pts t FROM `$tc` c LEFT JOIN proveed v ON v.g_cod = c.alb_cli WHERE c.`any` = ? ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT 300", [$any]); } catch (Throwable $e) { error_log('erpweb obcompra: ' . $e->getMessage()); }
 $series = array_map('strval', array_keys(f_opciones('gserie', 'g_cod', 'g_cod'))) ?: ['A'];
 $avui = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
 head($titol);
@@ -95,7 +95,7 @@ head($titol);
   data-msg-surt="<?= h(t('Hi ha línies sense desar. Sortir igualment?')) ?>" data-msg-ref="<?= h(t('Referència (document del proveïdor):')) ?>" data-msg-prov="<?= h(t('Aquestes línies són d\'un altre proveïdor. Es comença un document nou: és correcte?')) ?>">
  <div class="obinici" id="obinici">
   <div class="obllista"><table><thead><tr><th><?= h(t('Núm.')) ?></th><th><?= h(t('Data')) ?></th><th><?= h(t('Proveïdor')) ?></th><th class="n"><?= h(t('Import')) ?></th></tr></thead><tbody id="obdocs">
-  <?php foreach ($docs as $x) echo '<tr data-k="' . h((string)$x['k']) . '"><td>' . h($x['s'] . '-' . $x['n']) . '</td><td>' . h(date('d/m/Y', strtotime((string)$x['f']))) . '</td><td>' . h((string)$x['r']) . '</td><td class="n">' . number_format((float)$x['t'], 2, ',', '.') . '</td></tr>';
+  <?php foreach ($docs as $x) echo '<tr data-k="' . h((string)$x['k']) . '" data-s="' . h((string)$x['s']) . '"><td>' . h($x['s'] . '-' . $x['n']) . '</td><td>' . h(date('d/m/Y', strtotime((string)$x['f']))) . '</td><td>' . h((string)$x['r']) . '</td><td class="n">' . number_format((float)$x['t'], 2, ',', '.') . '</td></tr>';
   if (!$docs) echo '<tr><td colspan="4" class="mut">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr>'; ?>
   </tbody></table></div>
   <div class="obllista"><table><thead><tr><th><?= h(t('Art.')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th></tr></thead><tbody id="obdoclins"></tbody></table></div>
@@ -113,7 +113,9 @@ head($titol);
   <div class="keys">
    <button class="k fx" type="button" data-k="amunt"><span class="ic">▲</span></button><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k fx" type="button" data-k="ref"><span class="ic">📝</span><?= h(t('REFERÈNCIA')) ?></button>
    <button class="k fx" type="button" data-k="avall"><span class="ic">▼</span></button><button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button><button class="k fx" type="button" data-k="ok"><span class="ic">✏️</span><?= h(t('Canviar')) ?></button>
-   <label class="k fx"><?= h(t('Sèrie')) ?><select id="obserie"><?php foreach ($series as $s) echo '<option' . (($tr['em_ser1'] ?? 'A') === $s ? ' selected' : '') . '>' . h($s) . '</option>'; ?></select></label><button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k fx" type="button" data-k="treu"><span class="ic">🗑️</span></button>
+   <label class="k fx"><?= h(t('Sèrie')) ?><select id="obserie"><?php $serDef = !empty($_SESSION['obr']) && prov_obrador((int)$_SESSION['obr']) ? SERIE_OBRADOR : ($tr['em_ser1'] ?? 'A');   // (2.21) entrant per un obrador: la F
+   if (!in_array($serDef, $series, true)) $series[] = $serDef;
+   foreach ($series as $s) echo '<option' . ($serDef === $s ? ' selected' : '') . '>' . h($s) . '</option>'; ?></select></label><button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k fx" type="button" data-k="treu"><span class="ic">🗑️</span></button>
    <button class="k" data-k="C" style="color:#1d56a5">X</button><button class="k" data-k="0">0</button><button class="k" data-k=".">.</button><button class="k" data-k="-">−</button><button class="k fx" type="button" id="obsortir"><span class="ic">🚪</span><?= h(t('Sortir')) ?></button>
   </div>
  </section>
@@ -128,4 +130,12 @@ head($titol);
 <form id="fob" method="post" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"></form>
 <script>window.OB_GRUPS = <?= json_encode($grups, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>; window.OB_BOTONS = <?= json_encode($botons, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <script src="assets/obcompra.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
+<script>
+// (l'usuari, 2.21) la llista només ensenya els documents de la SÈRIE triada (si és F, només els de F)
+(function () { var s = document.getElementById('obserie'), tb = document.getElementById('obdocs'); if (!s || !tb) return;
+  function filtra() { var n = 0; tb.querySelectorAll('tr[data-k]').forEach(function (tr) { var v = tr.dataset.s === s.value && n < 60; tr.hidden = !v; if (v) n++; });
+    var b = tb.querySelector('tr.buitS'); if (!n && !b) { b = document.createElement('tr'); b.className = 'buitS'; b.innerHTML = '<td colspan="4" class="mut"></td>'; b.firstChild.textContent = (document.documentElement.lang === 'es' ? 'Ningún documento de la serie ' : 'Cap document de la sèrie ') + s.value; tb.appendChild(b); }
+    else if (b) { if (n) b.remove(); else b.firstChild.textContent = (document.documentElement.lang === 'es' ? 'Ningún documento de la serie ' : 'Cap document de la sèrie ') + s.value; } }
+  s.addEventListener('change', filtra); filtra(); })();
+</script>
 <?php foot();

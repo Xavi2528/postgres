@@ -111,7 +111,7 @@ finestra($titol, $t === 'fac' ? 'compra' : 'albara', [
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document PDF', $pdfUrl ? 'pdf:' . $pdfUrl : null], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
-finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t, $url . '&k=', 'Número, document del proveïdor, codi o nom...');
+finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t . '&s=' . rawurlencode((string)($cab['alb_serie'] ?? '')),$url . '&k=', 'Número, document del proveïdor, codi o nom...');
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
 ?>
 <?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="<?= h($url) ?>&amp;k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
