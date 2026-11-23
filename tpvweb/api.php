@@ -375,6 +375,12 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------- 2.99 (l'usuari): COBROS (abans Crèdit) com Cobraments i Pagaments: TIQUETS (el fiat de la botiga, cred_*), ALBARANS i
 // FACTURES del client de facturació de l'Oficina (els pendents de mov_pendents). Es cobren amb les formes dels albarans (albara_formes):
 // EFECTIU → moviment FACTURACIÓ i subcompta de caixa de la botiga; les altres → el seu moviment i la seva subcompta de la fitxa de la botiga.
+// 3.01 (l'usuari): en obrir la cerca de client de Cobros › TIQUETS surten ja els clients de la botiga que DEUEN (amb el saldo), per tocar-los.
+if ($a === 'cob_deutors') {
+    json_out(array_map(fn($r) => ['c' => (int)$r['c'], 'n' => (string)$r['n'], 's' => round((float)$r['s'], 2), 'k' => (int)$r['k']],
+        q('SELECT r.g_cli c, COALESCE(MAX(NULLIF(k.cli_nom, \'\')), MAX(r.g_nomc)) n, SUM(r.g_sal) s, COUNT(*) k FROM ' . tcre() . " r LEFT JOIN t12cli k ON k.cli_cod = r.g_cli
+           WHERE (r.g_pag IS NULL OR r.g_pag <> 'C') AND COALESCE(r.g_sal, 0) > 0 AND COALESCE(r.g_cli, 0) > 0 GROUP BY r.g_cli ORDER BY n LIMIT 300")));
+}
 if ($a === 'cob_tiq') {                                        // TIQUETS fiats pendents d'un client de la botiga (?c=), tots els seus noms
     json_out(q('SELECT g_numz z, g_doc d, g_any y, g_fec f, g_nom t, g_tot tot, g_sal s FROM ' . tcre() . " WHERE (g_pag IS NULL OR g_pag <> 'C') AND g_cli = ? ORDER BY g_fec, g_doc", [(int)($_GET['c'] ?? 0)]));
 }
