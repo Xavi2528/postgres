@@ -1,12 +1,14 @@
 <?php
 // Funcions > PREVISIO FORN (comanda al obrador) y VALORACIO FULLA (?m=val: confirmar el albarán que llega y pasarlo al magatzem).
 // Como TpvPed.pas del tpvwin. Los datos van y vienen por api.php (prev, prev_guardar, prev_copiar, val_guardar).
+// 2.98: ?m=com COMANDA OFICINA: la mateixa pantalla, però la comanda va a l'Oficina com a COMANDA DE VENDA (comcab / comlin) al client
+// equivalent de la botiga; l'Oficina la passa a albarà (llavors ja no es pot tocar). Dades per api.php (com, com_guardar, com_copiar).
 require __DIR__ . '/inc/app.php'; require_login();
-$val = ($_GET['m'] ?? '') === 'val';
+$val = ($_GET['m'] ?? '') === 'val'; $com = ($_GET['m'] ?? '') === 'com';
 if (!puede($val ? 34 : 33)) { header('Location: funciones.php?no=' . ($val ? 34 : 33)); exit; }
 require_once __DIR__ . '/inc/envio.php';
 $emp = trim((string)(tiquet_fila()['em_nom'] ?? ''));
-head($val ? 'Valoració' : 'Previsió forn', 'funciones.php', true, true);
+head($val ? 'Valoració' : ($com ? 'Comanda Oficina' : 'Previsió forn'), 'funciones.php', true, true);
 ?>
 <style>
 body{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#f0f0f0}
@@ -41,10 +43,10 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:6px;display:none;z-index:60;font:600 16px system-ui}
 @media print{.R,.keys,.disp,.bot,.av{display:none}.pv{display:block}.ls{border:0}}
 </style>
-<div class="top"><span><?= $val ? 'VALORACIO' : 'PREVISIO FORN' ?></span><span><?= h(envio_tienda()) ?> - <?= h($emp) ?></span><span id="tit"></span><small><?= date('d/m/Y') ?></small></div>
+<div class="top"><span><?= $val ? 'VALORACIO' : ($com ? 'COMANDA OFICINA' : 'PREVISIO FORN') ?></span><span><?= h(envio_tienda()) ?> - <?= h($emp) ?></span><span id="tit"></span><small><?= date('d/m/Y') ?></small></div>
 <div class="pv">
   <div class="L">
-    <div class="ls"><table><thead><tr><th>DESCRIPCIO</th><th>QUANT</th><th>T.VIATGE</th><th><?= $val ? 'Servit?' : 'VENDA' ?></th></tr></thead><tbody id="lin"></tbody></table></div>
+    <div class="ls"><table><thead><tr><th>DESCRIPCIO</th><th>QUANT</th><th>T.VIATGE</th><th><?= $val ? 'Servit?' : ($com ? '' : 'VENDA') ?></th></tr></thead><tbody id="lin"></tbody></table></div>
     <div class="av" id="av"></div>
     <div class="disp<?= $val ? ' val' : '' ?>"><button type="button" id="barra" title="<?= $val ? 'Confirma la línea y pasa a la siguiente (Intro)' : '' ?>">🧺<?= $val ? ' OK' : '' ?></button><div id="buf"></div></div>
     <div class="keys">
@@ -72,7 +74,8 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 <div class="modal" id="mVia"><div class="box">VIATGE<div class="vb" id="vb"></div><button type="button" onclick="this.closest('.modal').classList.remove('on')">✖</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
-const VAL = <?= $val ? 'true' : 'false' ?>;
+const VAL = <?= $val ? 'true' : 'false' ?>, COM = <?= $com ? 'true' : 'false' ?>;   // COM: comanda a l'Oficina (api com / com_guardar / com_copiar)
+const A_CAR = COM ? 'com' : 'prev', A_DES = COM ? 'com_guardar' : 'prev_guardar', A_COP = COM ? 'com_copiar' : 'prev_copiar';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num = v => v === null || v === undefined || v === '' ? '' : (Number.isInteger(+v) ? String(+v) : (+v).toFixed(2).replace('.', ','));
@@ -86,10 +89,15 @@ async function post(a, d) { const r = await fetch('api.php?a=' + a, {method: 'PO
 
 function titulo() { const d = new Date(fec + 'T12:00'); $('tit').textContent = 'VIATGE ' + via + '  ' + d.toLocaleDateString('es-ES', {day: '2-digit', month: '2-digit', year: 'numeric'}) + '  ' + DIES[d.getDay()]; }
 async function carga() {
-  const j = await get('prev', '&fec=' + fec + '&via=' + via); if (j.error) { toast(j.error); return; }
+  const j = await get(A_CAR, '&fec=' + fec + '&via=' + via); if (j.error) { toast(j.error); return; }
   L = j.lineas; L.vias = j.vias; buf = ''; titulo();
+  if (COM) {   // 2.98: passada a albarà a l'Oficina = ja no es pot tocar
+    bloq = !!j.passat;
+    $('av').textContent = bloq ? 'NO MODIFICABLE !\nPASSADA A L\'ALBARÀ ' + j.passat : (j.num ? 'Comanda ' + j.num + ' · ' + num(j.total) + ' €' : 'Comanda nova');
+  } else {
   bloq = !VAL && (j.enviat || j.magatzem);
   $('av').textContent = bloq ? 'NO MODIFICABLE !\n' + (j.enviat ? 'COMANDA ENVIADA' : 'MAGATZEM') : (j.de ? 'Previsió del ' + j.de.split('-').reverse().join('/') : '');
+  }
   sel = VAL ? L.findIndex(l => !l.alb) : L.length; if (sel < 0) sel = L.length - 1;
   pinta();
 }
@@ -101,7 +109,7 @@ function pinta() {
 }
 const totalViatges = art => { let t = 0; L.forEach(l => { if (l.art === art) t += l.can; }); return t; };
 async function recalcTV() {   // T.VIATGE = lo de este viatge + lo de los otros viatges de ese día
-  const j = await get('prev', '&fec=' + fec + '&via=' + via); if (j.error) return;
+  const j = await get(A_CAR, '&fec=' + fec + '&via=' + via); if (j.error) return;
   const otros = {}; j.lineas.forEach(l => otros[l.art] = (otros[l.art] || 0) + l.can);
   const tot = {}; (j.lineas || []).forEach(l => tot[l.art] = l.tv);
   L.forEach(l => { l.tv = (tot[l.art] || 0) - (otros[l.art] || 0) + totalViatges(l.art); });
@@ -190,8 +198,10 @@ async function guardar() {
     if (j.error) { toast(j.error); return false; } if (j.n) toast(j.n + ' línies passades al magatzem.'); return true;
   }
   if (bloq) return true;
-  const j = await post('prev_guardar', {fec, via, lineas: L.map(l => ({art: l.art, can: l.can, ven: l.ven}))});
-  if (j.error) { toast(j.error); return false; } return true;
+  const j = await post(A_DES, {fec, via, lineas: L.map(l => ({art: l.art, can: l.can, ven: l.ven}))});
+  if (j.error) { toast(j.error); return false; }
+  if (COM && j.num) toast('Comanda ' + j.num + ' enviada a l\'Oficina · ' + num(j.total) + ' €');
+  return true;
 }
 function pideFecha(tit, def, cb, conDe) {
   $('fTit').textContent = tit; $('fIn').value = def; $('fIn').style.display = conDe ? 'none' : '';
@@ -201,9 +211,10 @@ function pideFecha(tit, def, cb, conDe) {
 }
 $('fNo').onclick = () => $('mFec').classList.remove('on');
 function elegirFecha() {
-  pideFecha(VAL ? 'Data del albarà' : 'Data de la comanda (com a aviat demà)', fec, v => {
+  pideFecha(VAL ? 'Data del albarà' : (COM ? 'Data d\'entrega de la comanda' : 'Data de la comanda (com a aviat demà)'), fec, v => {
     if (!v) return;
-    if (!VAL && v <= iso(hoy)) { toast('No es pot fer la comanda per avui: el forn no té temps de fer-la.'); v = iso(manana); }
+    if (COM && v < iso(hoy)) { toast('La comanda no pot ser d\'un dia passat.'); v = iso(hoy); }
+    if (!VAL && !COM && v <= iso(hoy)) { toast('No es pot fer la comanda per avui: el forn no té temps de fer-la.'); v = iso(manana); }
     if (VAL && v > iso(hoy)) { toast('Aquest albarà encara no ha arribat.'); v = iso(hoy); }
     fec = v; via = '1'; carga().then(() => { if (L.vias && L.vias.length && !L.vias.includes(via)) { via = L.vias[0]; carga(); } });
   });
@@ -220,7 +231,7 @@ $('bImp').onclick = () => window.print();
 $('bCop').onclick = () => {
   if (L.length) { toast('Para copiar, la comanda tiene que estar vacía.'); return; }
   pideFecha('COPIAR una comanda d\'un altre dia a ' + fec.split('-').reverse().join('/'), '', async de => {
-    const j = await post('prev_copiar', {fec, de}); if (j.error) { toast(j.error); return; }
+    const j = await post(A_COP, {fec, de}); if (j.error) { toast(j.error); return; }
     toast(j.n + ' línies copiades.'); carga();
   }, true);
 };

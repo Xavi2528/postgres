@@ -1249,6 +1249,24 @@ if ($a === 'plan_generar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No s\'han pogut generar els encàrrecs: ' . err_msg($e)], 500); }
     json_out(['ok' => true, 'r' => $out]);
 }
+// ---------- 2.98: COMANDA OFICINA (previsio.php?m=com): comandes de venda a l'Oficina (comcab / comlin), al client equivalent de la botiga ----------
+if (in_array($a, ['com', 'com_guardar', 'com_copiar'], true)) {
+    if (empty($_SESSION['func']) || !puede(33)) json_out(['error' => 'Sin permiso.'], 403);
+    $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina: no se pueden hacer comandas.'], 400);
+    $tie = (int)($_SESSION['tienda_cod'] ?? 0); if ($tie < 1) json_out(['error' => 'No se sabe qué tienda es esta.'], 400);
+    $in = $_SERVER['REQUEST_METHOD'] === 'POST' ? (csrf_check() ?? (json_decode(file_get_contents('php://input'), true) ?: [])) : [];
+    $fec = (string)($in['fec'] ?? $_GET['fec'] ?? ''); $via = substr(preg_replace('/\D/', '', (string)($in['via'] ?? $_GET['via'] ?? '1')), 0, 1) ?: '1';
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) json_out(['error' => 'Fecha no válida.'], 400);
+    require_once __DIR__ . '/inc/albara_tpv.php';
+    try {
+        $pd = pdo_mysql($B); comt_taula($pd);
+        if ($a === 'com') json_out(comt_cargar($pd, $tie, $fec, $via));
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'POST'], 405);
+        if ($a === 'com_guardar') { $r = comt_guardar($pd, $tie, $fec, $via, (array)($in['lineas'] ?? [])); registre_tpv('comanda_oficina', $fec . ' V' . $via . ' · ' . ($r['num'] ?? 'esborrada') . ' · ' . number_format((float)$r['total'], 2, ',', '.'), (int)($_SESSION['func_caj'] ?? 0)); json_out(['ok' => true] + $r); }
+        if ($a === 'com_copiar') { $de = (string)($in['de'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $de)) json_out(['error' => 'Fecha no válida.'], 400); json_out(['ok' => true, 'n' => comt_copiar($pd, $tie, $fec, $de)]); }
+    } catch (RuntimeException $e) { json_out(['error' => $e->getMessage()], 400); }
+      catch (Throwable $e) { error_log('tpvweb comanda oficina: ' . $e->getMessage()); json_out(['error' => 'No se pudo: ' . err_msg($e)], 500); }
+}
 // ---------- PREVISIO FORN / VALORACIO FULLA / REGULARITZAR MAGATZEM ----------
 if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guardar', 'regul', 'regul_guardar', 'dev', 'dev_guardar'], true)) {
     require_once __DIR__ . '/inc/magatzem.php';

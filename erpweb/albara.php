@@ -1,21 +1,27 @@
 <?php
 // Albarà de Venda (com FACWIN): capçalera (sèrie, número, data, client, viatge), línies i totals per tipus d'IVA.
 // Els albarans ja facturats (alb_fact) només es poden consultar.
+// 1.60: la mateixa pantalla fa les COMANDES DE VENDA (comanda.php: $DOC = 'com'; taules comcab / comlin, inc/comanda.php).
+//   Una comanda passada a albarà (alb_fact = l'albarà) només es pot consultar. A l'albarà, el botó Comandes porta les pendents del client.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/albara.php';
+require __DIR__ . '/inc/comanda.php';
 require_login();
+comanda_taula();   // fora de cap transacció (CREATE fa commit)
+$COM = ($DOC ?? '') === 'com';
+[$TC, $TL, $SELF] = $COM ? ['comcab', 'comlin', 'comanda.php'] : ['albcab', 'alblin', 'albara.php'];
 $any = any_actual();
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 if ($k === '' && isset($_GET['n'])) {   // Albarà: sèrie + número escrits a la capçalera
     $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';
-    $r = q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num = ?', [any_actual(), $sn, (int)$_GET['n']]);
+    $r = q1("SELECT alb_clave k FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num = ?", [any_actual(), $sn, (int)$_GET['n']]);
     $k = $r ? (string)$r['k'] : $sn . (int)$_GET['n'];
 }
 $msg = ''; $err = '';
 // Albarà facturat (21/11/2026): bloquejat per la factura; només es pot modificar entrant-hi DES DE LA SEVA FACTURA (?fac=), si la factura
 // no està comptabilitzada. En desar es torna a la factura, que es refà amb les línies noves i es recalcula.
-$fac = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['fac'] ?? $_POST['fac'] ?? ''));
+$fac = $COM ? '' : preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['fac'] ?? $_POST['fac'] ?? ''));
 function fac_modificable(int $any, string $f): bool {
     if ($f === '') return false;
     $fc = q1('SELECT alb_cont FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $f]); if (!$fc || strtoupper((string)$fc['alb_cont']) === 'S') return false;
@@ -27,29 +33,37 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
     csrf_check();
     try {
         $pdo = db(); $pdo->beginTransaction();
-        $cab = q1('SELECT * FROM albcab WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
-        if (!$cab) throw new RuntimeException('Aquest albarà no existeix.');
+        $cab = q1("SELECT * FROM `$TC` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
+        if (!$cab) throw new RuntimeException($COM ? 'Aquesta comanda no existeix.' : 'Aquest albarà no existeix.');
         if ($_POST['util'] === 'esborrar') {
-            if (!empty($cab['alb_fact'])) throw new RuntimeException('Aquest albarà ja està facturat (' . $cab['alb_fact'] . '): no es pot esborrar.');
-            ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
-            ex('DELETE FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
-            albpag_baixa($any, $k);   // 1.42: i la seva fila de cobrament
+            if (!empty($cab['alb_fact'])) throw new RuntimeException($COM ? 'Aquesta comanda ja està passada a l\'albarà ' . $cab['alb_fact'] . ': no es pot esborrar.' : 'Aquest albarà ja està facturat (' . $cab['alb_fact'] . '): no es pot esborrar.');
+            ex("DELETE FROM `$TL` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
+            ex("DELETE FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $k]);
+            if (!$COM) {
+                albpag_baixa($any, $k);   // 1.42: i la seva fila de cobrament
+                ex("UPDATE comcab SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?", [$any, $k]);   // 1.60: les comandes passades a aquest albarà tornen a quedar pendents
+            }
             $pdo->commit();
-            header('Location: albara.php?nou=1&esborrat=' . rawurlencode($cab['alb_serie'] . '-' . $cab['alb_num'])); exit;
+            header("Location: $SELF?nou=1&esborrat=" . rawurlencode($cab['alb_serie'] . '-' . $cab['alb_num'])); exit;
         }
         if ($_POST['util'] === 'duplicar') {   // còpia amb la data d'avui (o l'1 de gener si l'exercici no és l'actual), sense facturar
-            $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $cab['alb_serie']])['n'] ?? 1);
+            $num = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$TC` WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $cab['alb_serie']])['n'] ?? 1);
             $nk = $cab['alb_serie'] . $num; $fec = date('Y') == $any ? date('Y-m-d') : "$any-01-01";
             $c2 = $cab; $c2['alb_clave'] = $nk; $c2['alb_num'] = $num; $c2['alb_fec'] = $fec; $c2['alb_abo'] = $fec; $c2['alb_fact'] = null;
             unset($c2['id']);
-            ex('INSERT INTO albcab (`' . implode('`,`', array_keys($c2)) . '`) VALUES (' . implode(',', array_fill(0, count($c2), '?')) . ')', array_values($c2));
-            foreach (q('SELECT * FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]) as $l) {
+            ex("INSERT INTO `$TC` (`" . implode('`,`', array_keys($c2)) . '`) VALUES (' . implode(',', array_fill(0, count($c2), '?')) . ')', array_values($c2));
+            foreach (q("SELECT * FROM `$TL` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]) as $l) {
                 $l['lin_clave'] = $nk; $l['lin_doc'] = $num; $l['lin_fec'] = $fec; $l['lin_abo'] = $fec; unset($l['id']);
-                ex('INSERT INTO alblin (`' . implode('`,`', array_keys($l)) . '`) VALUES (' . implode(',', array_fill(0, count($l), '?')) . ')', array_values($l));
+                ex("INSERT INTO `$TL` (`" . implode('`,`', array_keys($l)) . '`) VALUES (' . implode(',', array_fill(0, count($l), '?')) . ')', array_values($l));
             }
-            albpag_alta($any, $nk);   // 1.42: cobrament d'albarà de la còpia (si el client en té)
+            if (!$COM) albpag_alta($any, $nk);   // 1.42: cobrament d'albarà de la còpia (si el client en té)
             $pdo->commit();
-            header('Location: albara.php?k=' . rawurlencode($nk) . '&duplicat=' . rawurlencode($cab['alb_serie'] . '-' . $cab['alb_num'])); exit;
+            header("Location: $SELF?k=" . rawurlencode($nk) . '&duplicat=' . rawurlencode($cab['alb_serie'] . '-' . $cab['alb_num'])); exit;
+        }
+        if ($_POST['util'] === 'passar' && $COM) {   // 1.60: la comanda passa a ALBARÀ (amb els seus preus) i s'obre l'albarà
+            $ka = comanda_a_albara($any, $k);
+            $pdo->commit();
+            header('Location: albara.php?k=' . rawurlencode($ka) . '&decom=' . rawurlencode($cab['alb_serie'] . '-' . $cab['alb_num'])); exit;
         }
         throw new RuntimeException('Utilitat desconeguda.');
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb albara util: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -67,17 +81,18 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($k === '') {                                                         // albarà nou: següent número de la sèrie
             $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['alb_serie'] ?? 'A'))) ?: 'A';
             $num = (int)($_POST['alb_num_nou'] ?? 0);                           // número triat al camp Albarà (com FACWIN)
-            if ($num > 0) { if (q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num = ? FOR UPDATE', [$any, $serie, $num])) throw new RuntimeException("Ja existeix l'albarà $serie-$num."); }
-            else $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
+            if ($num > 0) { if (q1("SELECT 1 x FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num = ? FOR UPDATE", [$any, $serie, $num])) throw new RuntimeException(($COM ? 'Ja existeix la comanda' : "Ja existeix l'albarà") . " $serie-$num."); }
+            else $num = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$TC` WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $serie])['n'] ?? 1);
             $k = $serie . $num;
-            ex("INSERT INTO albcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts) VALUES (?,?,?,?,?,?, 'T', ?, ?, ?, ?, 0)",
+            ex("INSERT INTO `$TC` (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts) VALUES (?,?,?,?,?,?, 'T', ?, ?, ?, ?, 0)",
                [$any, $k, $num, $serie, $cli, $fec, $via, $fec, $c['cli_for'], $dto]);
         }
-        $cab = q1('SELECT * FROM albcab WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
-        if (!$cab) throw new RuntimeException('Aquest albarà no existeix.');
+        $cab = q1("SELECT * FROM `$TC` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
+        if (!$cab) throw new RuntimeException($COM ? 'Aquesta comanda no existeix.' : 'Aquest albarà no existeix.');
+        if ($COM && !empty($cab['alb_fact'])) throw new RuntimeException('Aquesta comanda ja està passada a l\'albarà ' . $cab['alb_fact'] . ': no es pot modificar.');
         if (!empty($cab['alb_fact']) && !($fac === (string)$cab['alb_fact'] && fac_modificable($any, $fac)))
             throw new RuntimeException('Aquest albarà ja està facturat (' . $cab['alb_fact'] . '): només es pot modificar entrant-hi des de la factura (si no està comptabilitzada).');
-        ex('UPDATE albcab SET alb_cli = ?, alb_fec = ?, alb_abo = ?, alb_via = ?, alb_dto = ?, alb_ref = ? WHERE `any` = ? AND alb_clave = ?',
+        ex("UPDATE `$TC` SET alb_cli = ?, alb_fec = ?, alb_abo = ?, alb_via = ?, alb_dto = ?, alb_ref = ? WHERE `any` = ? AND alb_clave = ?",
            [$cli, $fec, $fec, $via, $dto, mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null, $any, $k]);
         // Línies: es tornen a escriure totes en l'ordre de la pantalla
         $linies = []; $n = 0;
@@ -96,91 +111,115 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                          'lin_gru1' => $info['gru'] ?? null, 'lin_alm' => (int)($l['alm'] ?? 0) ?: ($info['alm'] ?? 1), 'lin_artp' => (int)($l['artp'] ?? 0) ?: ($art ?: null),
                          'lin_cfab' => (int)($l['cfab'] ?? 0) ?: null, 'lin_mod' => (int)($l['mod'] ?? 0) ?: 1, 'lin_lot' => mb_substr(trim((string)($l['lot'] ?? '')), 0, 25) ?: null];
         }
-        ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
+        ex("DELETE FROM `$TL` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
         foreach ($linies as $l) {
-            ex("INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_lot, lin_uni, lin_en1, lin_car, lin_env, lin_enc, lin_st)
+            ex("INSERT INTO `$TL` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_lot, lin_uni, lin_en1, lin_car, lin_env, lin_enc, lin_st)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N','N', 1)",
                [$any, $k, $l['lin_num'], $cab['alb_serie'], $cab['alb_num'], $l['lin_art'], $l['lin_des'], $l['lin_can'], $l['lin_can1'], $l['lin_dev'], $l['lin_pre'], $l['lin_iva'], $l['lin_dto'],
                 $l['lin_imp'], $l['lin_imp1'], $fec, $cli, $l['lin_gru1'], $via, $fec, $l['lin_artp'], $l['lin_alm'], $l['lin_cfab'], $l['lin_mod'], $l['lin_lot'], $l['lin_uni'], $l['lin_en1']]);
         }
         $t = alb_totals($linies, (string)($cab['alb_tip'] ?: 'T'), $dto);
         $set = []; $vals = []; foreach ($t as $c2 => $v) { $set[] = "`$c2` = ?"; $vals[] = $v; }
-        ex('UPDATE albcab SET ' . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vals, [$any, $k]));
-        albpag_alta($any, $k);   // 1.42: cobrament d'albarà (com FACWIN CreaAlbC), si el client en té
+        ex("UPDATE `$TC` SET " . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vals, [$any, $k]));
+        if (!$COM) {
+            albpag_alta($any, $k);   // 1.42: cobrament d'albarà (com FACWIN CreaAlbC), si el client en té
+            // 1.60: comandes de venda portades a l'albarà (botó Comandes): queden marcades amb l'albarà, com a les compres
+            foreach (array_filter(explode(',', preg_replace('/[^A-Za-z0-9,]/', '', (string)($_POST['comandes'] ?? '')))) as $kc)
+                ex("UPDATE comcab SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND alb_cli = ? AND COALESCE(alb_fact, '') = ''", [$k, $any, $kc, $cli]);
+        }
         $pdo->commit();
         // Esc (com FACWIN): desa i passa a un albarà nou, amb el cursor al número. Ctrl+S / ✔: desa i s'hi queda.
         $nomAlb = $cab['alb_serie'] . '-' . $cab['alb_num'];
-        if (!empty($cab['alb_fact'])) { header('Location: factura.php?k=' . rawurlencode((string)$cab['alb_fact']) . '&recalc=1'); exit; }   // albarà facturat: torna a la factura, que es recalcula
+        if (!$COM && !empty($cab['alb_fact'])) { header('Location: factura.php?k=' . rawurlencode((string)$cab['alb_fact']) . '&recalc=1'); exit; }   // albarà facturat: torna a la factura, que es recalcula
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
-        if (!empty($_POST['seguent'])) { header('Location: albara.php?nou=1&s=' . rawurlencode($cab['alb_serie']) . '&desat=' . rawurlencode($nomAlb) . '&dk=' . rawurlencode($k)); exit; }
-        header('Location: albara.php?k=' . rawurlencode($k) . '&desat=' . rawurlencode($nomAlb)); exit;
+        if (!empty($_POST['seguent'])) { header("Location: $SELF?nou=1&s=" . rawurlencode($cab['alb_serie']) . '&desat=' . rawurlencode($nomAlb) . '&dk=' . rawurlencode($k)); exit; }
+        header("Location: $SELF?k=" . rawurlencode($k) . '&desat=' . rawurlencode($nomAlb)); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb albara: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
-if (isset($_GET['desat'])) $msg = t('Albarà desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']) . '.';
-if (isset($_GET['duplicat'])) $msg = t('Albarà copiat de') . ' ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['duplicat']) . '.';
-if (isset($_GET['esborrat'])) $msg = t('Albarà esborrat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['esborrat']) . '.';
+if (isset($_GET['desat'])) $msg = t($COM ? 'Comanda desada' : 'Albarà desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']) . '.';
+if (isset($_GET['duplicat'])) $msg = t($COM ? 'Comanda copiada de' : 'Albarà copiat de') . ' ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['duplicat']) . '.';
+if (isset($_GET['esborrat'])) $msg = t($COM ? 'Comanda esborrada' : 'Albarà esborrat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['esborrat']) . '.';
+if (isset($_GET['decom'])) $msg = t('Albarà fet de la comanda') . ' ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['decom']) . '.';
 
-$cab = $k !== '' ? q1('SELECT * FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]) : null;
-if ($k !== '' && !$cab) $err = $err ?: 'Aquest albarà no existeix a l\'exercici ' . $any . '.';
-$lin = $cab ? q('SELECT * FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]) : [];
+$cab = $k !== '' ? q1("SELECT * FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $k]) : null;
+if ($k !== '' && !$cab) $err = $err ?: ($COM ? 'Aquesta comanda no existeix a l\'exercici ' : 'Aquest albarà no existeix a l\'exercici ') . $any . '.';
+$lin = $cab ? q("SELECT * FROM `$TL` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]) : [];
 $nou = !$cab;
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;                   // número triat per donar d'alta (camp Albarà)
 $serieNova = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';
 $cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y-m-d') <= "$any-12-31" && date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_via' => '', 'alb_dto' => 0, 'alb_tip' => 'T'];
-$desDeFac = !empty($cab['alb_fact']) && $fac === (string)$cab['alb_fact'] && fac_modificable($any, $fac);   // entrat des de la seva factura
-$bloquejat = !empty($cab['alb_fact']) && !$desDeFac;
+$desDeFac = !$COM && !empty($cab['alb_fact']) && $fac === (string)$cab['alb_fact'] && fac_modificable($any, $fac);   // entrat des de la seva factura
+$bloquejat = !empty($cab['alb_fact']) && !$desDeFac;   // comanda: passada a albarà
 $client = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
-$ant = !$nou ? q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
-$seg = !$nou ? q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
-head('Albarà de Venda');
+$ant = !$nou ? q1("SELECT alb_clave k FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
+$seg = !$nou ? q1("SELECT alb_clave k FROM `$TC` WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
+$botiga = ($COM && !$nou && (int)($cab['com_tie'] ?? 0)) ? (trim((string)(q1('SELECT em_nom FROM t49ten WHERE em_cod = ?', [(int)$cab['com_tie']])['em_nom'] ?? '')) ?: t('Botiga') . ' ' . (int)$cab['com_tie']) : '';
+head($COM ? 'Comanda de Venda' : 'Albarà de Venda');
 // El document que s'acaba de desar: el missatge és un enllaç per tornar-hi a entrar i modificar-lo (21/11/2026)
 $dk = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['dk'] ?? ''));
-$avis = ($msg ? '<span class="okmsg" role="status">' . ($dk !== '' && $dk !== $k ? '<a href="albara.php?k=' . h(rawurlencode($dk)) . '" title="' . h(t('Tornar a obrir aquest albarà')) . '">' . h(t($msg)) . '</a>' : h(t($msg))) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '')
-      . ($bloquejat ? '<span class="err">' . h(t('Facturat')) . ' (' . h($cab['alb_fact']) . '): ' . h(t('només consulta; es modifica entrant-hi des de la factura')) . '</span>'
+$avis = ($msg ? '<span class="okmsg" role="status">' . ($dk !== '' && $dk !== $k ? '<a href="' . $SELF . '?k=' . h(rawurlencode($dk)) . '" title="' . h(t($COM ? 'Tornar a obrir aquesta comanda' : 'Tornar a obrir aquest albarà')) . '">' . h(t($msg)) . '</a>' : h(t($msg))) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '')
+      . ($botiga !== '' ? '<span class="okmsg">' . h(t('Feta per la botiga') . ': ' . $botiga) . '</span>' : '')
+      . ($bloquejat && $COM ? '<span class="err">' . h(t('Passada a l\'albarà')) . ' ' . h($cab['alb_fact']) . ': ' . h(t('només consulta')) . '</span>'
+                     . ' <a class="bcopia" href="albara.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">' . h(t('Obrir l\'albarà')) . ' ' . h($cab['alb_fact']) . ' →</a>' : '')
+      . ($bloquejat && !$COM ? '<span class="err">' . h(t('Facturat')) . ' (' . h($cab['alb_fact']) . '): ' . h(t('només consulta; es modifica entrant-hi des de la factura')) . '</span>'
                      . ' <a class="bcopia" href="factura.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">← ' . h(t('Tornar a la factura')) . ' ' . h($cab['alb_fact']) . '</a>' : '')
       . ($desDeFac ? '<span class="okmsg">' . h(t('Albarà de la factura') . ' ' . $cab['alb_fact'] . ': ' . t('en desar es torna a la factura i es recalcula')) . '</span>'
                      . ' <a class="bcopia" href="factura.php?k=' . h(rawurlencode((string)$cab['alb_fact'])) . '">← ' . h(t('Tornar sense desar')) . '</a>' : '');
 // Barra d'icones com la de FACWIN
+if ($COM) {   // 1.60: comanda de venda
+    finestra('Comandes de Venda', 'compra', [
+        ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
+        ['albara', 'Passar a albarà', ($nou || $bloquejat) ? null : 'id:bpassar'], ['llistat', 'Comandes pendents', 'href:comandes.php'], ['eines', 'Utilitats', $nou ? null : 'id:butil'], '|',
+        ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar comanda (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ], $avis);
+    finestra_cerca('Cercar comanda', 'api.php?f=albarans&d=com', 'comanda.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
+} else {
 finestra('Albarans de Venda', 'albara', [
     ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
-    ['compra', 'Comandes'], ['etiqueta', 'Etiqueta'], ['calendari', 'Albarans del dia', 'href:albarans.php?des=' . rawurlencode((string)$cab['alb_fec']) . '&fin=' . rawurlencode((string)$cab['alb_fec'])],
+    ['compra', 'Comandes', $bloquejat ? null : 'id:bcom'], ['etiqueta', 'Etiqueta'], ['calendari', 'Albarans del dia', 'href:albarans.php?des=' . rawurlencode((string)$cab['alb_fec']) . '&fin=' . rawurlencode((string)$cab['alb_fec'])],
     ['llistat', 'Llistat Albarans', 'href:albarans.php'], ['eines', 'Utilitats', $nou ? null : 'id:butil'],
     ['imprimir', 'Imprimir', $nou ? null : 'pdf:albara_imp.php?k=' . rawurlencode($k)], '|',
     ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar albarà (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar albarà', 'api.php?f=albarans', 'albara.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
+}
 $m = fn($x) => number_format((float)$x, 2, ',', '.');
 ?>
 <?php if (!$nou): ?>
 <div id="mutil" class="mutil" hidden role="menu">
-  <form method="post" action="albara.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-    <button name="util" value="duplicar" role="menuitem"><?= h(t('Duplicar l\'albarà (data d\'avui)')) ?></button>
-    <?php if (!$bloquejat): ?><button name="util" value="esborrar" role="menuitem" class="perill" data-confirma="<?= h(t('Segur que vols esborrar l\'albarà') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '?') ?>"><?= h(t('Esborrar l\'albarà')) ?></button><?php endif; ?>
+  <form method="post" action="<?= $SELF ?>?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+    <button name="util" value="duplicar" role="menuitem"><?= h(t($COM ? 'Duplicar la comanda (data d\'avui)' : 'Duplicar l\'albarà (data d\'avui)')) ?></button>
+    <?php if (!$bloquejat): ?><button name="util" value="esborrar" role="menuitem" class="perill" data-confirma="<?= h(t($COM ? 'Segur que vols esborrar la comanda' : 'Segur que vols esborrar l\'albarà') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '?') ?>"><?= h(t($COM ? 'Esborrar la comanda' : 'Esborrar l\'albarà')) ?></button><?php endif; ?>
   </form>
 </div>
+<?php if ($COM && !$bloquejat): // 1.60: Passar a albarà (amb els preus de la comanda) ?>
+<form method="post" id="fpassar" action="comanda.php?k=<?= h(rawurlencode($k)) ?>" hidden data-msg="<?= h(t('Passar la comanda') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . ' ' . t('a albarà? (els canvis sense desar no hi aniran)')) ?>">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="passar"></form>
 <?php endif; ?>
-<form method="post" id="fitxa" class="fitxa albara" action="albara.php<?= $nou ? '' : '?k=' . rawurlencode($k) . ($desDeFac ? '&amp;fac=' . rawurlencode($fac) : '') ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
-  data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t('L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
+<?php endif; ?>
+<form method="post" id="fitxa" class="fitxa albara" action="<?= $SELF ?><?= $nou ? '' : '?k=' . rawurlencode($k) . ($desDeFac ? '&amp;fac=' . rawurlencode($fac) : '') ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
+  data-self="<?= $SELF ?>" data-d="<?= $COM ? 'com' : '' ?>" data-msg-com-titol="<?= h(t('Comandes pendents del client')) ?>" data-msg-com-cap="<?= h(t('Aquest client no té cap comanda pendent.')) ?>" data-msg-com="<?= h(t('Portar les línies de la comanda %s a l\'albarà?')) ?>"
+  data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t($COM ? 'La comanda %s no existeix. La vols donar d\'alta?' : 'L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t($COM ? 'És correcte? Es desarà la comanda i es passarà a la següent.' : 'És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-suma="<?= h(t('Suma de línies (abans de desar):')) ?>"
   data-k="<?= h($k) ?>" data-msg-copia-cli="<?= h(t('Primer posa el client.')) ?>" data-msg-copia-titol="<?= h(t('Copiar d\'un albarà del client')) ?>"
   data-msg-copia="<?= h(t('Afegir les línies de l\'albarà %s?')) ?>" data-msg-copia-cap="<?= h(t('Aquest client no té cap altre albarà aquest exercici.')) ?>" data-msg-noart="<?= h(t('Aquest article no existeix.')) ?>"
   data-msg-si="<?= h(t('Envàs SÍ')) ?>" data-msg-no="<?= h(t('Envàs NO')) ?>" data-cxdef="<?= !empty(ficha_empresa()['em_env']) ? 1 : 0 ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<input type="hidden" name="alb_num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" value="">
+<input type="hidden" name="alb_num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" value=""><input type="hidden" name="comandes" id="comandes" value="">
 <div class="albcap">
  <div class="col">
   <div class="fila">
     <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => $serieNova], f_opciones('gserie', 'g_cod', 'g_des'))
              : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
-    <label class="c"><span><?= h(t('Albarà')) ?></span><input id="codi" value="<?= h($cab['alb_num']) ?>" inputmode="numeric" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"
+    <label class="c"><span><?= h(t($COM ? 'Comanda' : 'Albarà')) ?></span><input id="codi" value="<?= h($cab['alb_num']) ?>" inputmode="numeric" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"
       title="<?= h(t('Escriu un número i prem Enter')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h($cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
-    <?= $ant ? '<a class="fl" href="albara.php?k=' . rawurlencode($ant['k']) . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 22) . '</a>' : '<span class="fl off">' . icona_f('ant', 22) . '</span>' ?>
-    <?= $seg ? '<a class="fl" href="albara.php?k=' . rawurlencode($seg['k']) . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 22) . '</a>' : '<span class="fl off">' . icona_f('seg', 22) . '</span>' ?>
+    <?= $ant ? '<a class="fl" href="' . $SELF . '?k=' . rawurlencode($ant['k']) . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 22) . '</a>' : '<span class="fl off">' . icona_f('ant', 22) . '</span>' ?>
+    <?= $seg ? '<a class="fl" href="' . $SELF . '?k=' . rawurlencode($seg['k']) . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 22) . '</a>' : '<span class="fl off">' . icona_f('seg', 22) . '</span>' ?>
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required></label>
-    <?php if (!$bloquejat): ?><?php if ($nou): // copiar: només en un document nou (demanat per l'usuari) ?><button type="button" id="bcopia" class="bcopia" title="<?= h(t('Copiar les línies d\'un albarà anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar albarà')) ?></button><?php endif; ?>
+    <?php if (!$bloquejat): ?><?php if ($nou): // copiar: només en un document nou (demanat per l'usuari) ?><button type="button" id="bcopia" class="bcopia" title="<?= h(t('Copiar les línies d\'un albarà anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t($COM ? 'Copiar comanda' : 'Copiar albarà')) ?></button><?php endif; ?>
     <button type="button" id="bartc" class="bcopia" title="<?= h(t('Articles que ha comprat aquest client')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del client')) ?> (F3)</button>
     <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button><?php endif; ?>    <label class="c off" title="<?= h(t('Encara no està fet')) ?>"><span><?= h(t('Copiar de Plantilla')) ?></span><select disabled style="width:14ch"><option></option></select></label>
     <?= f_sel('alb_via', 'Viatge', $cab, array_combine(range(1, 9), range(1, 9))) ?>

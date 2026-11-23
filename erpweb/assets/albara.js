@@ -3,6 +3,8 @@
 (function () {
   'use strict';
   var form = document.querySelector('form.albara'); if (!form) return;
+  // 1.60: la mateixa fitxa fa les comandes de venda (comanda.php, data-d="com")
+  var SELF = form.dataset.self || 'albara.php', D = form.dataset.d ? '&d=' + encodeURIComponent(form.dataset.d) : '';
   var tbody = document.querySelector('#linies tbody'), plantilla = document.getElementById('nova-linia');
   var cli = document.getElementById('alb_cli'), clidades = document.getElementById('clidades');
   var nfila = tbody ? tbody.rows.length : 0;
@@ -36,10 +38,10 @@
     var v = codi.value.trim();
     if (v === '' || v === String(form.dataset.num || '')) { if (fec) fec.focus(); return; }
     if (!/^\d+$/.test(v)) { codi.select(); return; }
-    api('f=albara_num&s=' + encodeURIComponent(serie()) + '&n=' + encodeURIComponent(v)).then(function (d) {
-      if (d.k) { location = 'albara.php?k=' + encodeURIComponent(d.k); return; }
+    api('f=albara_num&s=' + encodeURIComponent(serie()) + '&n=' + encodeURIComponent(v) + D).then(function (d) {
+      if (d.k) { location = SELF + '?k=' + encodeURIComponent(d.k); return; }
       pregunta((form.dataset.msgAlta || '%s?').replace('%s', serie() + '-' + v)).then(function (si) {
-        if (si) location = 'albara.php?nou=1&s=' + encodeURIComponent(serie()) + '&num=' + encodeURIComponent(v);
+        if (si) location = SELF + '?nou=1&s=' + encodeURIComponent(serie()) + '&num=' + encodeURIComponent(v);
         else { codi.value = form.dataset.num || ''; codi.focus(); codi.select(); }
       });
     }).catch(function () {});
@@ -117,11 +119,11 @@
   var bins = document.getElementById('bins'); if (bins) bins.addEventListener('click', insereixLinia);
 
   // ---- Copiar albarà: tria un albarà anterior del mateix client i n'afegeix les línies (al final) ----
-  function triaAlbara(files) {
+  function triaAlbara(files, titol) {
     return new Promise(function (resol) {
       var d = document.createElement('dialog'); d.className = 'dcerca ample';
       d.innerHTML = '<div class="ftitol"><b></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><div class="dcos"><ul class="resultats cols" role="listbox"></ul></div>';
-      d.querySelector('b').textContent = form.dataset.msgCopiaTitol || '';
+      d.querySelector('b').textContent = titol || form.dataset.msgCopiaTitol || '';
       var ul = d.querySelector('ul'), sel = 0, triat = null;
       files.forEach(function (f, i) {
         var li = document.createElement('li'), a = document.createElement('a'); a.href = '#'; a.dataset.i = i;
@@ -159,18 +161,42 @@
   if (bcopia) bcopia.addEventListener('click', function () {
     var c = cli ? cli.value.trim() : '';
     if (!c) { pregunta(form.dataset.msgCopiaCli || '?', true).then(function () { if (cli) cli.focus(); }); return; }
-    api('f=albarans_client&c=' + encodeURIComponent(c) + '&no=' + encodeURIComponent(form.dataset.k || '')).then(function (d) {
+    api('f=albarans_client&c=' + encodeURIComponent(c) + '&no=' + encodeURIComponent(form.dataset.k || '') + D).then(function (d) {
       var fs = d.files || [];
       if (!fs.length) { pregunta(form.dataset.msgCopiaCap || '—', true); return; }
       triaAlbara(fs).then(function (a) {
         if (!a) return;
         pregunta((form.dataset.msgCopia || '%s?').replace('%s', a.r)).then(function (si) {
           if (!si) return;
-          api('f=albara_linies&k=' + encodeURIComponent(a.c) + '&cli=' + encodeURIComponent(c)).then(function (d2) { posaLinies(d2.linies || []); }).catch(function () {});
+          api('f=albara_linies&k=' + encodeURIComponent(a.c) + '&cli=' + encodeURIComponent(c) + D).then(function (d2) { posaLinies(d2.linies || []); }).catch(function () {});
         });
       });
     }).catch(function () {});
   });
+  // 1.60: ALBARÀ › Comandes: les comandes de venda pendents del client; se'n porten les línies (amb els preus de la comanda)
+  // i, en desar l'albarà, la comanda queda passada a aquest albarà (com a les compres)
+  var bcom = document.getElementById('bcom');
+  if (bcom && !D) bcom.addEventListener('click', function () {
+    var c = cli ? cli.value.trim() : '';
+    if (!c) { pregunta(form.dataset.msgCopiaCli || '?', true).then(function () { if (cli) cli.focus(); }); return; }
+    api('f=comandesv_pend&c=' + encodeURIComponent(c)).then(function (d) {
+      var hi = document.getElementById('comandes'), ja = (hi.value || '').split(',').filter(Boolean);
+      var fs = (d.files || []).filter(function (f) { return ja.indexOf(f.c) < 0; });
+      if (!fs.length) { pregunta(form.dataset.msgComCap || '—', true); return; }
+      triaAlbara(fs, form.dataset.msgComTitol).then(function (a) {
+        if (!a) return;
+        pregunta((form.dataset.msgCom || '%s?').replace('%s', a.r)).then(function (si) {
+          if (!si) return;
+          api('f=albara_linies&d=com&preus=com&k=' + encodeURIComponent(a.c) + '&cli=' + encodeURIComponent(c)).then(function (d2) {
+            posaLinies(d2.linies || []); ja.push(a.c); hi.value = ja.join(',');
+          }).catch(function () {});
+        });
+      });
+    }).catch(function () {});
+  });
+  // 1.60: COMANDA › Passar a albarà
+  var bpassar = document.getElementById('bpassar'), fpassar = document.getElementById('fpassar');
+  if (bpassar && fpassar) bpassar.addEventListener('click', function () { pregunta(fpassar.dataset.msg || '?').then(function (si) { if (si) fpassar.submit(); }); });
 
   // Fletxa avall: es calcula la línia i es passa al codi de la següent (si és l'última, se'n crea una de nova). Fletxa amunt: a l'anterior.
   tbody.addEventListener('keydown', function (ev) {
@@ -188,7 +214,7 @@
 
   // Sortir (icona, X o Esc): sempre Desar o Sortir sense desar (erp.js). Esc + Desar → desa i albarà nou; Sortir → no es desa res.
   document.addEventListener('DOMContentLoaded', function () {   // erp.js es carrega després d'aquest fitxer
-    window.erpSortidaDocument({ form: form, urlNou: 'albara.php?nou=1', potDesar: !!(plantilla && plantilla.innerHTML.trim()),
+    window.erpSortidaDocument({ form: form, urlNou: SELF + '?nou=1', potDesar: !!(plantilla && plantilla.innerHTML.trim()),
       ocupat: function () { return !!(mutil && !mutil.hidden); },
       teContingut: function () { return form.dataset.nou !== '1' || !!(cli && cli.value.trim()) || Array.prototype.some.call(tbody.querySelectorAll('input.art, input.des'), function (i) { return i.value.trim() !== ''; }); } });
   });

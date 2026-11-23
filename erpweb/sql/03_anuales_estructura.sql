@@ -241,6 +241,12 @@ CREATE TABLE IF NOT EXISTS `albcob` (
   KEY `clau` (`any`, `lin_clave`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- COMCAB / COMLIN (1.60): COMANDES DE VENDA, les mateixes columnes que ALBCAB / ALBLIN; comcab.alb_fact = l'albarà on s'ha passat,
+-- com_tie = botiga que l'ha feta (tpvweb), com_ori: O Oficina · T botiga. També les creen erpweb (comanda_taula) i tpvweb (comt_taula).
+CREATE TABLE IF NOT EXISTS `comcab` LIKE `albcab`;
+CREATE TABLE IF NOT EXISTS `comlin` LIKE `alblin`;
+ALTER TABLE `comcab` ADD COLUMN IF NOT EXISTS `com_tie` INT NULL, ADD COLUMN IF NOT EXISTS `com_ori` CHAR(1) NULL DEFAULT 'O';
+
 -- CARGOS (una tabla para todos: any; clave: any + clave de Paradox)
 CREATE TABLE IF NOT EXISTS `cargos` (
   `any` SMALLINT NOT NULL,

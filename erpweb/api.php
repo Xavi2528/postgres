@@ -21,27 +21,35 @@ try {
                     WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_nom LIKE ? OR g_dni LIKE ? OR g_te1 LIKE ? OR g_pob LIKE ?
                     ORDER BY (g_baj IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like, $like, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
-        case 'albara_num':   // albarà: existeix aquest número a la sèrie? (camp Albarà + Enter)
-            $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';
-            $r = q1('SELECT alb_clave k FROM albcab WHERE `any` = ? AND alb_serie = ? AND alb_num = ?', [any_actual(), $sn, (int)($_GET['n'] ?? 0)]);
+        case 'albara_num':   // albarà: existeix aquest número a la sèrie? (camp Albarà + Enter) · 1.60: &d=com, comandes de venda
+            $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $tc = ($_GET['d'] ?? '') === 'com' ? 'comcab' : 'albcab';
+            $r = q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ?", [any_actual(), $sn, (int)($_GET['n'] ?? 0)]);
             json_out(['ok' => 1, 'k' => $r['k'] ?? null]);
-        case 'albarans_client':   // albarà: els últims albarans d'un client (per copiar-ne les línies)
+        case 'albarans_client':   // albarà: els últims albarans d'un client (per copiar-ne les línies) · 1.60: &d=com, les seves comandes
+            [$tc, $tl] = ($_GET['d'] ?? '') === 'com' ? ['comcab', 'comlin'] : ['albcab', 'alblin'];
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y')) r,
-                           CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM alblin l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n
-                    FROM albcab a WHERE a.`any` = ? AND a.alb_cli = ? AND a.alb_clave <> ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 40",
+                           CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM `$tl` l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n
+                    FROM `$tc` a WHERE a.`any` = ? AND a.alb_cli = ? AND a.alb_clave <> ? ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 40",
                    [any_actual(), (int)($_GET['c'] ?? 0), (string)($_GET['no'] ?? '')]);
             json_out(['ok' => 1, 'files' => $r]);
-        case 'albara_linies':     // albarà: línies d'un albarà (per copiar-les)
-            $r = q('SELECT lin_art art, lin_des des, lin_can can, lin_pre pre, lin_iva iva, lin_dto dto, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod`
-                    FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [any_actual(), (string)($_GET['k'] ?? '')]);
+        case 'comandesv_pend':    // 1.60: albarà › Comandes: comandes de venda del client encara no passades a albarà
+            $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), IF(COALESCE(a.alb_via, '') <> '', CONCAT(' · V', a.alb_via), ''), IF(COALESCE(a.alb_ref, '') <> '', CONCAT(' · ', a.alb_ref), '')) r,
+                           CONCAT(FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' € · ', (SELECT COUNT(*) FROM comlin l WHERE l.`any` = a.`any` AND l.lin_clave = a.alb_clave), ' lín.') n
+                    FROM comcab a WHERE a.`any` = ? AND a.alb_cli = ? AND COALESCE(a.alb_fact, '') = '' ORDER BY a.alb_fec, a.alb_serie, a.alb_num LIMIT 100",
+                   [any_actual(), (int)($_GET['c'] ?? 0)]);
+            json_out(['ok' => 1, 'files' => $r]);
+        case 'albara_linies':     // albarà: línies d'un albarà (per copiar-les) · 1.60: &d=com, d'una comanda (&preus=com: amb els preus de la comanda)
+            $tl = ($_GET['d'] ?? '') === 'com' ? 'comlin' : 'alblin';
+            $r = q("SELECT lin_art art, lin_des des, lin_can can, lin_pre pre, lin_iva iva, lin_dto dto, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod`
+                    FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [any_actual(), (string)($_GET['k'] ?? '')]);
             // Preus de la tarifa ACTUAL del client (no els de l'albarà copiat), amb l'IVA i el dte d'ara
             require_once __DIR__ . '/inc/albara.php';
-            $cli = (int)($_GET['cli'] ?? 0);
+            $cli = (int)($_GET['cli'] ?? 0); $preusDoc = ($_GET['preus'] ?? '') === 'com';
             foreach ($r as &$l) {
                 if (!(int)$l['art']) continue;
                 $a = alb_preu_article((int)$l['art'], $cli);
-                if ($a) { $l['pre'] = $a['pre']; $l['iva'] = $a['iva']; $l['dto'] = $a['dto']; $l['des'] = $l['des'] ?: $a['des']; }
-                else $l['noart'] = 1;                                       // l'article ja no existeix: la línia surt en vermell
+                if ($a && !$preusDoc) { $l['pre'] = $a['pre']; $l['iva'] = $a['iva']; $l['dto'] = $a['dto']; $l['des'] = $l['des'] ?: $a['des']; }
+                elseif (!$a) $l['noart'] = 1;                                // l'article ja no existeix: la línia surt en vermell
             }
             unset($l);
             json_out(['ok' => 1, 'linies' => $r]);
@@ -176,10 +184,11 @@ try {
                 $p = [$q, strtoupper($q), $q, $like, $like];
                 if (preg_match('~^(\d{1,2})/(\d{1,2})$~', $q, $mm)) { $w .= ' OR a.alb_fec = ?'; $p[] = sprintf('%04d-%02d-%02d', any_actual(), $mm[2], $mm[1]); }
             }
+            $com = ($_GET['d'] ?? '') === 'com';   // 1.60: comandes de venda (comcab; alb_fact = l'albarà on s'ha passat)
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(c.cli_raz, a.alb_cli)) r,
-                           CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' €', IF(a.alb_fact IS NULL OR a.alb_fact = '', '', CONCAT(' · Fra. ', a.alb_fact))) n
-                    FROM albcab a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60",
-                   array_merge([any_actual()], $p));
+                           CONCAT(FORMAT(a.alb_pts, 2, 'de_DE'), ' €', IF(a.alb_fact IS NULL OR a.alb_fact = '', '', CONCAT(' · ', ?, ' ', a.alb_fact))) n
+                    FROM `" . ($com ? 'comcab' : 'albcab') . "` a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE a.`any` = ? AND ($w) ORDER BY a.alb_fec DESC, a.alb_num DESC LIMIT 60",
+                   array_merge([$com ? 'Alb.' : 'Fra.', any_actual()], $p));
             json_out(['ok' => 1, 'files' => $r]);
         case 'articles':
             // a la línia: la caixa (unitats i pes) i el codi de barres
