@@ -150,7 +150,9 @@ if (($g['sc_i'] ?? '') !== '') { $w[] = ($hist ? 'v.alb_cta' : 'v.alb_ctab') . '
 if (!empty($g['norem'])) $w[] = 'COALESCE(v.alb_rem, 0) = 0';
 if (!empty($g['nonorma'])) $w[] = 'v.alb_fecn IS NULL';
 $rs = [];
-if ($alb) {   // ALBARANS: amb els mateixos noms de columna que els venciments (així la graella és la mateixa)
+$mostrat = isset($g['buscar']);   // 1.63 (l'usuari, com FACWIN): en entrar no surt res fins que es prem «Mostrar dades»
+if (!$mostrat) { /* graella buida */ }
+elseif ($alb) {   // ALBARANS: amb els mateixos noms de columna que els venciments (així la graella és la mateixa)
     // 1.60 (l'usuari: «esta pantalla es igual que el cobros i pagos de facturas»): Previsió = els albarans amb el que falta per cobrar (fila d'albpag);
     // Històric = UNA LÍNIA PER COBRAMENT (albcob: dia, import, subcompta), com els venciments liquidats. Tornar a previsió desfà el cobrament marcat.
     $pen = 'ROUND(COALESCE(p.lin_tot, 0) - COALESCE(p.lin_can, 0), 2)';
@@ -264,7 +266,7 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
   // 1.60: el quadre de baix cobra sempre l'ALBARÀ (fila d'albpag), també des d'una línia de cobrament de l'Històric
   echo '<tr' . ($alb ? ' data-sel="' . h($r['pid'] ? 'ALB|' . $r['alb_any'] . '|' . $r['pid'] : '') . '" data-alb="' . h((string)$r['alb_clave']) . '" data-raz="' . h((string)$r['raz']) . '" data-tot="' . h((string)$r['alb_ptsf']) . '" data-pen="' . h((string)$r['pend']) . '" data-fact="' . h((string)$r['fact']) . '" data-cta="' . h($r['alb_clavef'] === 'COB' && $r['alb_cta'] !== '✔' ? (string)$r['alb_cta'] : '') . '" data-cobs="' . h((string)($r['cobs'] ?? '')) . '"' : '') . (trim((string)$r['alb_cta']) !== '' && $r['alb_clavef'] !== VENC_ACOMPTE ? ' class="pagat"' : '') . ' title="' . h($r['alb_est'] === 'A' ? t('Pagat amb entrega a compte') . ' ' . $r['alb_hor'] : ($r['alb_clavef'] === VENC_ACOMPTE ? t('Entrega a compte: Total = entregat, Import = per aplicar') : '')) . '"><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)($r['alb_serie'] ?? '')) . '</td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td><b>' . h($dd($r['alb_fec'])) . '</b></td><td class="n">' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
      . '<td class="n">' . ($r['alb_ptsf'] !== null ? $m($r['alb_ptsf']) : '') . '</td><td class="n">' . $m($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . (int)$r['alb_rem'] . '</td><td>' . h((string)$r['alb_ctab']) . '</td><td>' . h($dd($r['alb_fecn'])) . '</td></tr>'; }
-if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr>'; ?>
+if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t($mostrat ? 'No hi ha Dades entre aquests valors' : 'Posa els filtres i prem «Mostrar dades».')) . '</td></tr>'; ?>
 </tbody></table></div>
 <p class="cptot"><?= count($rs) ?> <?= h(t($alb ? 'albarans' : 'venciments')) ?> · <?= h(t('Total')) ?> <b><?= $m($tot) ?></b><?= count($rs) >= 1500 ? ' · ' . h(t('(només els 1.500 primers: afina els filtres)')) : '' ?></p>
 </form>
@@ -365,6 +367,16 @@ if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t('No hi ha Dades entre a
   }
   var br = document.getElementById('bremesa'); if (br) br.addEventListener('click', function () { ambMarcats('remesa', fl.dataset.msgr); });
   var be = document.getElementById('besb'); if (be) be.addEventListener('click', function () { ambMarcats('esborrar', fl.dataset.msge, fl.dataset.msge2); });
+  // 1.63 (l'usuari, com FACWIN): en entrar només Mostrar dades i Sortir; amb UN rebut marcat, la paperera i A compte;
+  // amb més d'un, tots. La lupa sempre (cerca el client); Liquidar i Tornar a previsió amb un o més (per liquidar un sol rebut).
+  var MOSTRAT = <?= $mostrat ? 'true' : 'false' ?>;
+  function estat() {
+    var n = MOSTRAT ? fl.querySelectorAll('input[name="sel[]"]:checked').length : 0;
+    var posa = function (id, v) { var b = document.getElementById(id); if (b) { b.disabled = !v; b.classList.toggle('off', !v); } };
+    ['bnorma', 'bremesa', 'bsuma', 'bllis'].forEach(function (id) { posa(id, n > 1); });
+    ['besb', 'bacomp', 'bliq', 'bdesf'].forEach(function (id) { posa(id, n >= 1); });
+  }
+  fl.addEventListener('change', estat); estat();
   var bn = document.getElementById('bnorma'); if (bn) bn.addEventListener('click', function () { window.erpPregunta(<?= json_encode(t('El fitxer de la Norma bancària encara no està fet a la web: de moment, fes-lo des de FACWIN.')) ?>, true); });
   // 1.60: les caselles (Previsió, Històric, A Compte...) i el tipus mostren la selecció de seguida
   fb.addEventListener('change', function (ev) { if (ev.target.name === 'tip' || ev.target.type === 'checkbox') fb.submit(); });
