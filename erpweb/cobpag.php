@@ -79,6 +79,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $msg = t('Entrega a compte desada') . ': A/C ' . $n;
             goto consulta;
         }
+        $accio = (string)($_POST['accio'] ?? '');
+        if ($accio === 'remesa' || $accio === 'esborrar') {                   // 1.62: Crear remesa · Esborrar de l'històric (com FACWIN ActRec)
+            $sel = array_values(array_filter((array)($_POST['sel'] ?? []), fn($x) => preg_match('/^[^|]{1,40}\|\d{4}\|\d+$/', (string)$x)));
+            if (!$sel) throw new RuntimeException('Marca algun venciment.');
+            db()->beginTransaction(); $fets = 0; $tot = 0.0;
+            if ($accio === 'remesa') {   // els venciments marcats (per pagar/cobrar) van a una remesa nova (número següent), tots amb el venciment del primer
+                $nr = (int)(q1("SELECT COALESCE(MAX(alb_rem), 0) + 1 n FROM `$tb` FOR UPDATE")['n'] ?? 1); $fv = null;
+                foreach ($sel as $s) {
+                    [$cf, $ay, $nm] = explode('|', $s);
+                    $v = q1("SELECT * FROM `$tb` WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ? FOR UPDATE", [$cf, (int)$ay, (int)$nm]); if (!$v) continue;
+                    if ($cf === VENC_ACOMPTE) throw new RuntimeException('Una entrega a compte no va a remesa.');
+                    if (trim((string)$v['alb_cta']) !== '') throw new RuntimeException('El venciment ' . trim((string)$v['alb_clave']) . ' ja està liquidat: no va a remesa.');
+                    if ((int)$v['alb_rem'] > 0) throw new RuntimeException('El venciment ' . trim((string)$v['alb_clave']) . ' ja és a la remesa ' . (int)$v['alb_rem'] . '.');
+                    $fv ??= (string)$v['alb_fec'];
+                    ex("UPDATE `$tb` SET alb_rem = ?, alb_fec = ?, alb_anyt = ? WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$nr, $fv, $any, $cf, (int)$ay, (int)$nm]);
+                    $fets++; $tot += (float)$v['alb_pts'];
+                }
+                db()->commit(); $msg = t('Remesa creada') . ': ' . $nr . ' · ' . $fets . ' ' . t('venciments') . ' · ' . number_format($tot, 2, ',', '.');
+            } else {                     // Esborrar de l'històric: només venciments JA liquidats (i entregues a compte sense aplicar)
+                foreach ($sel as $s) {
+                    [$cf, $ay, $nm] = explode('|', $s);
+                    $v = q1("SELECT * FROM `$tb` WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ? FOR UPDATE", [$cf, (int)$ay, (int)$nm]); if (!$v) continue;
+                    if ($cf === VENC_ACOMPTE) { if (abs((float)$v['alb_pts'] - (float)$v['alb_ptsf']) > 0.004) throw new RuntimeException('Aquesta entrega a compte ja s\'ha aplicat a alguna factura: no es pot esborrar.'); }
+                    elseif (trim((string)$v['alb_cta']) === '') throw new RuntimeException('El venciment ' . trim((string)$v['alb_clave']) . ' encara està per pagar/cobrar: només s\'esborren els de l\'històric (liquidats).');
+                    ex("DELETE FROM `$tb` WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); $fets++;
+                }
+                db()->commit(); $msg = t('Esborrats de l\'històric') . ': ' . $fets;
+            }
+            goto consulta;
+        }
         $sel = array_values(array_filter((array)($_POST['sel'] ?? []), fn($x) => preg_match('/^[^|]{1,40}\|\d{4}\|\d+$/', (string)$x)));
         if (!$sel) throw new RuntimeException('Marca algun venciment.');
         db()->beginTransaction();
@@ -159,11 +189,33 @@ if ($alb) {   // ALBARANS: amb els mateixos noms de columna que els venciments (
 } else
 try { $rs = q("SELECT v.*, t.$tr raz FROM `$tb` v LEFT JOIN `$tn` t ON t.$tk = v.alb_cli WHERE " . implode(' AND ', $w) . ' ORDER BY v.alb_fec, v.alb_clave LIMIT 1500', $p); }
 catch (Throwable $e) { error_log('erpweb cobpag: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
+if (!empty($g['imp'])) {   // 1.62: Llistat (A4, com els altres llistats): la mateixa selecció que es veu a la pantalla
+    require __DIR__ . '/inc/llistat.php';
+    $titol = $alb ? t('Cobraments Albarans') : t('Cobraments i Pagaments Factures') . ' · ' . t($cob ? 'Cobrament' : 'Pagament') . ($acomp ? ' · ' . t('A Compte') : '');
+    $titol .= ' · ' . t($hist ? 'Històric' : 'Previsió');
+    $en = fn($x) => number_format((float)$x, 2, ',', '.'); $dl = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
+    $emp = ficha_empresa();
+    $cols = '<colgroup><col style="width:9mm"><col style="width:22mm"><col style="width:17mm"><col style="width:17mm"><col style="width:12mm"><col><col style="width:20mm"><col style="width:20mm"><col style="width:24mm"><col style="width:11mm"></colgroup><thead><tr><th>' . h(t('Sèrie')) . '</th><th>' . h(t($alb ? 'Albarà' : 'Document')) . '</th><th>' . h(t('Data')) . '</th><th>' . h(t($alb ? 'Cobrament' : 'Venciment')) . '</th><th class="n">' . h(t('Codi')) . '</th><th>' . h(t('Raó Social')) . '</th><th class="n">' . h(t('Total')) . '</th><th class="n">' . h(t('Import')) . '</th><th>' . h(t('Subcompta')) . '</th><th class="n">' . h(t('Rem.')) . '</th></tr></thead>';
+    $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h(t('Des de') . ' ' . $dl($des) . ' ' . t('a') . ' ' . $dl($fin)) . '</span></div><div class="lemp"><b>' . h((string)($emp['em_nom'] ?? '')) . '</b></div><div class="lpag">' . h(t('Pag.')) . ' ' . $n . '</div><table class="ll">' . $cols . '<tbody>';
+    $files = []; $tl = 0.0;
+    foreach ($rs as $r) { $tl += (float)$r['alb_pts'];
+        $files[] = '<tr><td>' . h((string)($r['alb_serie'] ?? '')) . '</td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dl($r['alb_fecf'])) . '</td><td>' . h($dl($r['alb_fec'])) . '</td><td class="n">' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
+                 . '<td class="n">' . ($r['alb_ptsf'] !== null ? $en($r['alb_ptsf']) : '') . '</td><td class="n">' . $en($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . ((int)$r['alb_rem'] ?: '') . '</td></tr>'; }
+    if ($rs) $files[] = '<tr class="ltot"><td colspan="7">' . h(t('TOTAL')) . ' · ' . count($rs) . '</td><td class="n">' . $en($tl) . '</td><td colspan="2"></td></tr>';
+    $pagines = llistat_pagines($cap, $files, 52);
+    if ($err) $pagines = ['<div class="lfull"><p>' . h(t($err)) . '</p></div>'];
+    elseif (!$rs) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="10">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
+    llistat_sortida($pagines, $titol); exit;
+}
 head('Gestió Cobrament-Pagament');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 finestra($alb ? 'Cobrament albarà' : 'Gestió Cobrament-Pagament', 'cobrament', $alb
-    ? [['cercar', 'Buscar', 'id:bbusca'], ['llistat', 'Mostrar la selecció', 'id:bmostra'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Afegir albarà', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']]
-    : [['cercar', 'Buscar', 'id:bbusca'], ['llistat', 'Mostrar la selecció', 'id:bmostra'], ['txt', $cob ? 'Norma 19' : 'Norma 34'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Entrega a compte', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']],
+    // 1.62 (l'usuari, amb la captura de FACWIN): lupa, Norma 34/19, Crear remesa, A compte, Sumar, Llistat, paperera, Mostrar dades; Sortir a la dreta
+    ? [['cercar', 'Cercar client (F2)', 'id:bbusca'], ['tresoreria', 'Crear remesa', null], ['nou', 'Afegir albarà', 'id:bacomp'], ['euro', 'Sumar els marcats', 'id:bsuma'], ['imprimir', 'Llistat', 'id:bllis'],
+       ['esborrar', 'Esborrar', null], ['ok', 'Mostrar dades', 'id:bmostra'], '|', ['desar', 'Liquidar', 'id:bliq'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']]
+    : [['cercar', $cob ? 'Cercar client (F2)' : 'Cercar proveïdor (F2)', 'id:bbusca'], ['txt', $cob ? 'Norma 19' : 'Norma 34', 'id:bnorma'], ['tresoreria', 'Crear remesa', $acomp ? null : 'id:bremesa'], ['nou', 'A compte', 'id:bacomp'],
+       ['euro', 'Sumar els marcats', 'id:bsuma'], ['imprimir', 'Llistat', 'id:bllis'], ['esborrar', 'Esborrar de l\'històric', 'id:besb'], ['ok', 'Mostrar dades', 'id:bmostra'], '|',
+       ['desar', 'Liquidar', 'id:bliq'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']],
     $avis);
 $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
 ?>
@@ -197,7 +249,8 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
       <div><b><?= h(t('Subcompta')) ?></b><input name="sc_i" value="<?= h((string)($g['sc_i'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"><input name="sc_f" value="<?= h((string)($g['sc_f'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"></div></fieldset>
   </div>
 </form>
-<form method="post" id="fliq" action="cobpag.php?<?= h(http_build_query(array_diff_key($_GET, ['csrf' => 1]))) ?>" data-msg="<?= h(t('Es liquidaran els venciments marcats. És correcte?')) ?>" data-msgd="<?= h(t('Els venciments marcats tornaran a previsió. És correcte?')) ?>">
+<form method="post" id="fliq" action="cobpag.php?<?= h(http_build_query(array_diff_key($_GET, ['csrf' => 1]))) ?>" data-msg="<?= h(t('Es liquidaran els venciments marcats. És correcte?')) ?>" data-msgd="<?= h(t('Els venciments marcats tornaran a previsió. És correcte?')) ?>"
+  data-msgr="<?= h(t('Crear una remesa nova amb els venciments marcats?')) ?>" data-msge="<?= h(t('S\'esborraran de l\'històric els venciments marcats (només els liquidats). És correcte?')) ?>" data-msge2="<?= h(t('No es podran recuperar. Segur que els vols esborrar?')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="accio" value="liq"><input type="hidden" name="tip" value="<?= $cob ? 'cob' : 'pag' ?>">
 <?php // Liquidar (com FACWIN, amb el botó de la barra): finestreta amb la data, la subcompta del banc i l'import ?>
 <dialog id="dliq" class="dacomp"><h3><?= h(t('Liquidar')) ?> <span class="mut" id="cpsel"></span></h3>
@@ -287,8 +340,32 @@ if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t('No hi ha Dades entre a
 })();
 (function () {
   var fb = document.getElementById('fbusca'), fl = document.getElementById('fliq'), info = document.getElementById('cpsel');
-  document.getElementById('bbusca').addEventListener('click', function () { fb.submit(); });
+  // 1.62: LUPA = cercar el client / proveïdor (F2) i mostrar només els seus venciments
+  var ci = fb.querySelector('[name=cod_i]'), cf = fb.querySelector('[name=cod_f]'), perLupa = false;
+  document.getElementById('bbusca').addEventListener('click', function () {
+    if (window.erpCercaCamp && ci) { perLupa = true; window.erpCercaCamp(ci); } else fb.submit();
+  });
+  if (ci) ci.addEventListener('change', function () { if (!perLupa) return; perLupa = false; if (cf) cf.value = ci.value; fb.submit(); });
   document.getElementById('bmostra').addEventListener('click', function () { fb.submit(); });   // 1.60: mostrar la selecció (els filtres)
+  // 1.62: Sumar els marcats (sense cap de marcat: tots els de la pantalla), com FACWIN
+  var bs = document.getElementById('bsuma');
+  if (bs) bs.addEventListener('click', function () {
+    var cs = fl.querySelectorAll('input[name="sel[]"]:checked'); if (!cs.length) cs = fl.querySelectorAll('input[name="sel[]"]');
+    var s = 0; cs.forEach(function (c) { s += parseFloat(c.dataset.imp) || 0; });
+    window.erpPregunta(<?= json_encode(t('Suma total')) ?> + ': ' + s.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' (' + cs.length + ')', true);
+  });
+  // 1.62: Llistat de la selecció de la pantalla (A4: pantalla, impressora, e-mail, Excel)
+  var bl = document.getElementById('bllis');
+  if (bl) bl.addEventListener('click', function () { var u = new URL(location.href); u.searchParams.set('imp', '1'); window.open(u.toString(), '_blank'); });
+  // 1.62: Crear remesa i Esborrar de l'històric: sobre els marcats
+  function ambMarcats(acc, msg, dos) {
+    if (!fl.querySelector('input[name="sel[]"]:checked')) { window.erpPregunta(<?= json_encode(t('Marca algun venciment.')) ?>, true); return; }
+    document.getElementById('accio').value = acc;
+    window.erpPregunta(msg).then(function (si) { if (!si) return; if (!dos) { fl.submit(); return; } window.erpPregunta(dos).then(function (si2) { if (si2) fl.submit(); }); });
+  }
+  var br = document.getElementById('bremesa'); if (br) br.addEventListener('click', function () { ambMarcats('remesa', fl.dataset.msgr); });
+  var be = document.getElementById('besb'); if (be) be.addEventListener('click', function () { ambMarcats('esborrar', fl.dataset.msge, fl.dataset.msge2); });
+  var bn = document.getElementById('bnorma'); if (bn) bn.addEventListener('click', function () { window.erpPregunta(<?= json_encode(t('El fitxer de la Norma bancària encara no està fet a la web: de moment, fes-lo des de FACWIN.')) ?>, true); });
   // 1.60: les caselles (Previsió, Històric, A Compte...) i el tipus mostren la selecció de seguida
   fb.addEventListener('change', function (ev) { if (ev.target.name === 'tip' || ev.target.type === 'checkbox') fb.submit(); });
   function compte() { var n = 0, s = 0; fl.querySelectorAll('input[name="sel[]"]:checked').forEach(function (c) { n++; s += parseFloat(c.dataset.imp) || 0; }); info.textContent = n ? n + ' · ' + s.toFixed(2) : ''; }
