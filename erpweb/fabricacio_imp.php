@@ -18,7 +18,7 @@ $titol = match ($m) { 'dev' => t('Llistat Devolucions'), 'car' => t('Llistat Cà
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : date('Y-m-d');
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : $des;
 $w = ['l.`any` BETWEEN ? AND ?', 'l.lin_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
-if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $w[] = 'l.lin_serie = ?'; $p[] = $s; }
+series_filtre($g, 'l.lin_serie', $w, $p);   // (2.25) una o vàries sèries
 foreach (['art' => 'l.lin_art', 'cli' => 'l.lin_cli'] as $k => $c) { if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; } }
 foreach (['prod' => 'l.lin_gru1', 'ruta' => 'l.lin_rut'] as $k => $c) if (($g[$k] ?? '') !== '') { $w[] = "$c = ?"; $p[] = (int)$g[$k]; }
 if (($g['veh'] ?? '') !== '') { $w[] = 'l.lin_veh = ?'; $p[] = (string)$g['veh']; }

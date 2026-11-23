@@ -11,7 +11,7 @@ $wc = ['1 = 1']; $pc = [];
 if ((int)($g['cli_i'] ?? 0)) { $wc[] = 'cli_cod >= ?'; $pc[] = (int)$g['cli_i']; } if ((int)($g['cli_f'] ?? 0)) { $wc[] = 'cli_cod <= ?'; $pc[] = (int)$g['cli_f']; }
 if (!empty($g['baixa'])) { $wc[] = '(cli_baj IS NULL OR cli_baj > ?)'; $pc[] = $des; }
 $wa = ['`any` BETWEEN ? AND ?', 'alb_fec BETWEEN ? AND ?']; $pa = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
-if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $wa[] = 'alb_serie = ?'; $pa[] = $s; }
+series_filtre($g, 'alb_serie', $wa, $pa);   // (2.25) una o vàries sèries
 $err = ''; $clis = []; $albs = [];
 try {
     $clis = q('SELECT cli_cod, cli_raz FROM clients WHERE ' . implode(' AND ', $wc) . ' ORDER BY cli_cod', $pc);

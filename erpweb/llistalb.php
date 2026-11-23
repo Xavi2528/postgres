@@ -13,12 +13,7 @@ finestra($titol, 'llistat', llistat_botons());
 <input type="hidden" name="doc" value="<?= $doc ?>">
 <div class="rs">
  <div class="col">
-<?php if (veu_serie()): ?>  <fieldset class="caixeta fila"><legend><?= h(t('Sèrie')) ?></legend><?php // (l'usuari, 2.24) UNA o VÀRIES sèries; cap de marcada (o Totes) = totes ?>
-    <label class="k"><input type="checkbox" name="totes" value="1" id="serTotes"> <?= h(t('Totes')) ?></label>
-    <?php foreach (f_opciones('gserie', 'g_cod', 'g_des') as $k => $v) echo '<label class="k"><input type="checkbox" name="series[]" value="' . h((string)$k) . '" class="serX"> ' . h($k . ' - ' . $v) . '</label>'; ?></fieldset>
-  <script>(function () { var t = document.getElementById('serTotes'), xs = document.querySelectorAll('.serX');   // Totes ⇄ les sèries
-    t.addEventListener('change', function () { if (t.checked) xs.forEach(function (x) { x.checked = false; }); });
-    xs.forEach(function (x) { x.addEventListener('change', function () { if (x.checked) t.checked = false; }); }); })();</script><?php endif; ?>
+<?php if (veu_serie()) echo series_caixes(); ?>   <?php // (2.24/2.25) una o vàries sèries ?>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $ini ?>" autofocus></label>
     <label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>

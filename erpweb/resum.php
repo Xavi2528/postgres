@@ -31,8 +31,7 @@ finestra('Resum Vendes', 'llistat', llistat_botons());
   </fieldset>
  </div>
  <div class="col">
-<?php if (veu_serie()): ?>  <fieldset class="caixeta fila"><label class="k"><input type="checkbox" name="totes" value="1"> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label>
-    <select name="serie"><?php foreach (f_opciones('gserie', 'g_cod', 'g_des') as $k => $v) echo '<option value="' . h((string)$k) . '">' . h($k . ' - ' . $v) . '</option>'; ?></select></fieldset><?php endif; ?>
+<?php if (veu_serie()): ?>  <?= series_caixes() ?><?php endif; ?>
   <fieldset class="caixeta"><legend><?= h(t('Viatge')) ?></legend><div class="viatges"><?php for ($i = 1; $i <= 9; $i++) echo '<label class="k"><input type="checkbox" name="via[]" value="' . $i . '"> ' . $i . '</label>'; ?></div></fieldset>
  </div>
  <div class="col">

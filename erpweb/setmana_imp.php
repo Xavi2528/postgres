@@ -10,7 +10,7 @@ $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'
 $fin = date('Y-m-d', strtotime($des . ' +6 days'));
 $dies = []; for ($i = 0; $i < 7; $i++) $dies[] = date('Y-m-d', strtotime($des . " +$i days"));
 $w = ['l.`any` BETWEEN ? AND ?', 'l.lin_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
-if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $w[] = 'l.lin_serie = ?'; $p[] = $s; }
+series_filtre($g, 'l.lin_serie', $w, $p);   // (2.25) una o vàries sèries
 foreach (['cli' => 'l.lin_cli', 'rep' => 'c.alb_rep', 'ruta' => 'l.lin_rut'] as $k => $c) {
     if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; }
 }

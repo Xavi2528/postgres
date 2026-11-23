@@ -12,7 +12,7 @@ $rng = fn($k, $c) => null;
 foreach (($com ? ['cli' => 'a.alb_cli'] : ['via' => 'CAST(a.alb_via AS UNSIGNED)', 'ruta' => 'a.alb_ruta']) as $k => $c) {
     if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; }
 }
-if (!$com && empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $w[] = 'a.alb_serie = ?'; $p[] = $s; }
+if (!$com) series_filtre($g, 'a.alb_serie', $w, $p);   // (2.25) una o vàries sèries
 $err = ''; $rs = [];
 try {
     if ($com) {

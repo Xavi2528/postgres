@@ -9,7 +9,7 @@ $g = $_GET; $any = any_actual();
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : date('Y-m-d');
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : $des;
 $w = ['a.`any` BETWEEN ? AND ?', 'a.alb_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
-if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $w[] = 'a.alb_serie = ?'; $p[] = $s; }
+series_filtre($g, 'a.alb_serie', $w, $p);   // (2.25) una o vàries sèries
 foreach (['num' => 'a.alb_num', 'cli' => 'a.alb_cli', 'via' => 'CAST(a.alb_via AS UNSIGNED)', 'ruta' => 'a.alb_ruta'] as $k => $c) {
     if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; }
 }

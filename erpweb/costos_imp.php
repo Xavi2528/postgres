@@ -10,7 +10,7 @@ $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : date('Y-m-d');
 [$tc, $tl] = ($g['doc'] ?? 'alb') === 'fac' ? ['faccabc', 'faclin'] : ['albcab', 'alblin'];
 $w = ['c.`any` BETWEEN ? AND ?', 'c.alb_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
-if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $w[] = 'c.alb_serie = ?'; $p[] = $s; }
+series_filtre($g, 'c.alb_serie', $w, $p);   // (2.25) una o vàries sèries
 foreach (['cli' => 'c.alb_cli', 'art' => 'l.lin_art', 'via' => 'CAST(c.alb_via AS UNSIGNED)'] as $k => $c) {
     if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; }
 }

@@ -11,7 +11,7 @@ $fac = ($g['doc'] ?? 'alb') === 'fac';
 [$tc, $tl] = $fac ? ['faccabc', 'faclin'] : ['albcab', 'alblin'];
 $imp = !empty($g['noiva']) ? 'l.lin_imp' : "CASE WHEN c.alb_tip = 'F' THEN l.lin_imp * (1 + COALESCE(l.lin_iva, 0) / 100) ELSE l.lin_imp END";
 $w = ['c.`any` BETWEEN ? AND ?', 'c.alb_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
-if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $w[] = 'c.alb_serie = ?'; $p[] = $s; }
+series_filtre($g, 'c.alb_serie', $w, $p);   // (2.25) una o vàries sèries
 $num = fn($k) => (int)($g[$k] ?? 0);
 foreach (['prod' => 'a.art_prod = ?', 'gfac' => 'cl.cli_gru = ?', 'tip' => 'a.art_mod = ?', 'ruta' => 'COALESCE(c.alb_ruta, cl.cli_rut) = ?'] as $k => $cond) if (($g[$k] ?? '') !== '') { $w[] = $cond; $p[] = $num($k); }
 if (($g['veh'] ?? '') !== '') { $w[] = 'cl.cli_veh = ?'; $p[] = (string)$g['veh']; }
