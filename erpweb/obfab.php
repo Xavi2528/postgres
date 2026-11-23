@@ -105,9 +105,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $m = $N($_POST['m'] ?? 1) ?: 1;
             json_out(['ok' => 1, 'c' => (float)$fc['for_cod'], 'd' => (string)$fc['for_des'], 'ls' => fab_materies((float)$fc['for_cod'], $m)]);
         }
+        if ($f === 'assigna') {          // (l'usuari) envàs triat a PECES per a un producte que no el tenia: queda posat a l'article (per defecte si és el primer)
+            $a = (int)($_POST['a'] ?? 0); $e = (int)($_POST['e'] ?? 0);
+            if (!q1('SELECT 1 x FROM articles WHERE art_cod = ?', [$a]) || !q1('SELECT 1 x FROM envas WHERE codi = ?', [$e])) throw new RuntimeException('Article o envàs incorrecte.');
+            if (!q1('SELECT 1 x FROM art_envas WHERE art = ? AND envas = ?', [$a, $e])) {
+                $pri = !q1('SELECT 1 x FROM art_envas WHERE art = ? LIMIT 1', [$a]);
+                ex('INSERT INTO art_envas (art, envas, defecte) VALUES (?, ?, ?)', [$a, $e, $pri ? 1 : 0]);
+                if ($pri) env_sync_articles($e);   // l'«Envàs General» de l'article
+                registre('art_envas', "$a + envàs $e (des de Fabricació)");
+            }
+            json_out(['ok' => 1]);
+        }
         if ($f === 'art') {              // afegir una matèria (o un producte) a mà pel codi
             $a = q1('SELECT art_cod, art_des FROM articles WHERE art_cod = ?', [(int)($_POST['a'] ?? 0)]); if (!$a) throw new RuntimeException('Aquest article no existeix.');
-            json_out(['ok' => 1, 'a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'env' => fab_env((int)$a['art_cod']), 'envs' => art_envasos((int)$a['art_cod'], 'F')]);   // només els envasos de FABRICACIÓ
+            json_out(['ok' => 1, 'a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'env' => fab_env((int)$a['art_cod']), 'envs' => art_envasos((int)$a['art_cod'], 'F'), 'tots' => env_fabricacio()]);   // només els envasos de FABRICACIÓ
         }
         if ($f === 'productes') {        // ACABAR: productes de la fórmula, amb el que ja s'hi hagi posat, els seus ENVASOS i com s'havien envasat
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, (string)($_POST['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
@@ -119,7 +130,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $ls = [];
             foreach ($x['for_cod'] !== null ? fab_productes((float)$x['for_cod']) : [] as $p) $ls[] = $fila((int)$p['a'], (string)$p['d']);
             foreach (array_keys($ja) as $a) $ls[] = $fila((int)$a, (string)$ja[$a]['d']);   // posats a mà abans
-            json_out(['ok' => 1, 'ls' => $ls]);
+            json_out(['ok' => 1, 'ls' => $ls, 'tots' => env_fabricacio()]);   // tots: si un producte no té envasos, es tria d'aquests
         }
         if ($f === 'acabar') {           // les peces fabricades: línies de la fabricació (entren a l'estoc)
             $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
@@ -137,6 +148,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $can = $e ? round($nE * (float)$e['quantitat'] + $sol, 4) : round($N($l['can'] ?? 0), 4); if ($can <= 0) continue;
                 $ls[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => $can, 'pre' => (float)$a['cos'], 'gru' => $a['art_gru'], 'alm' => $almO ?: (int)($a['art_alm'] ?? 0)];
                 if ($e) {
+                    // triat entre tots (el producte no el tenia): queda assignat a l'article per a la propera vegada (per defecte si no en té cap)
+                    if (!q1('SELECT 1 x FROM art_envas WHERE art = ? AND envas = ?', [(int)$a['art_cod'], $env]))
+                        ex('INSERT INTO art_envas (art, envas, defecte) VALUES (?, ?, ?)', [(int)$a['art_cod'], $env, q1('SELECT 1 x FROM art_envas WHERE art = ? LIMIT 1', [(int)$a['art_cod']]) ? 0 : 1]);
                     ex('INSERT INTO fab_envas (`any`, fab_clave, art, envas, n, soltes) VALUES (?, ?, ?, ?, ?, ?)', [$any, $x['fab_clave'], (int)$a['art_cod'], $env, $nE, $sol]);
                     foreach (env_consum($env, $nE) as $ae => $qe) $gasta[$ae] = ($gasta[$ae] ?? 0) + $qe;   // envasos de COMPRA (i els que contenen)
                 }

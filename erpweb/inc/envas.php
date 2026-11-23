@@ -37,6 +37,11 @@ function art_envasos(int $art, ?string $us = null): array {
     return array_map(fn($r) => ['c' => (int)$r['codi'], 'd' => (string)$r['nom'], 'q' => (float)$r['quantitat'], 'def' => (int)$r['defecte']],
         q('SELECT e.codi, e.nom, e.quantitat, a.defecte FROM art_envas a JOIN envas e ON e.codi = a.envas WHERE a.art = ? AND (e.baixa IS NULL OR e.baixa > CURDATE())' . $w . ' ORDER BY a.defecte DESC, e.quantitat', [$art]));
 }
+/** Tots els envasos de FABRICACIÓ (i de tots dos) [{c, d, q, def:0}]: per triar-ne un si el producte encara no en té cap d'assignat. */
+function env_fabricacio(): array {
+    return array_map(fn($r) => ['c' => (int)$r['codi'], 'd' => (string)$r['nom'], 'q' => (float)$r['quantitat'], 'def' => 0],
+        q("SELECT codi, nom, quantitat FROM envas WHERE us IN ('F', 'A') AND (baixa IS NULL OR baixa > CURDATE()) AND quantitat > 0 ORDER BY nom"));
+}
 /** Envàs per defecte d'un article (o null). */
 function art_envas_defecte(int $art): ?array { foreach (art_envasos($art) as $e) if ($e['def']) return $e; return null; }
 /** L'«Envàs General» (art_cenv) dels articles que tenen aquest envàs per defecte = la seva quantitat (Caixa × Env. als albarans). */

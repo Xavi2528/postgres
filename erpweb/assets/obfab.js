@@ -204,12 +204,15 @@
   // ============ ACABAR: peces fabricades de cada producte de la fórmula ============
   // PER ENVASOS (1.97): cada producte amb el seu ENVÀS (safata 3×20, caixa...; es canvia tocant-lo), quants ENVASOS i quantes SOLTES: peces = envasos × envàs + soltes.
   // Es toca la casella (Envasos o Soltes) i es tecleja. Sense envasos, només les peces. Els envasos de compra es descompten de l'estoc en desar.
-  var aca = [], acaSel = -1, acaCamp = 'n', acaBuf = '';
+  var aca = [], acaSel = -1, acaCamp = 'n', acaBuf = '', totsEnv = [];   // totsEnv: tots els envasos de fabricació (per als productes que no en tenen cap)
+  function llEnv(v) { return (v || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), def: +e.def }; }); }
   function envDe(l) { return (l.envs || []).filter(function (e) { return e.c === l.env; })[0] || null; }
   function pecesAca(l) { var e = envDe(l); return e ? Math.round((l.n * e.q + l.sol) * 1000) / 1000 : l.sol; }
   function obreAcabar() { var x = docs[docSel]; if (!x) return;
     post('productes', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
-      aca = d.ls.map(function (l) { var envs = (l.envs || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), def: +e.def }; });
+      totsEnv = llEnv(d.tots);
+      aca = d.ls.map(function (l) { var envs = llEnv(l.envs);
+        if (+l.env && !envs.some(function (e) { return e.c === +l.env; })) envs = envs.concat(totsEnv.filter(function (e) { return e.c === +l.env; }));   // triat abans entre tots
         var def = envs.filter(function (e) { return +e.def; })[0] || envs[0] || null, env = +l.env || (def ? def.c : 0);
         var it = { a: +l.a, d: l.d, envs: envs, env: +l.env || 0, n: num(l.n), sol: num(l.sol) };
         if (!l.env && num(l.can)) { it.n = 0; it.sol = num(l.can); }        // d'abans (sense envasos): les peces, com a soltes
@@ -241,13 +244,17 @@
   // botó de producte (l'usuari): es DEMANA L'ENVÀS — que ja sap les peces que porta — i se n'AFEGEIX UN (bandeja 3×20 = 60 peces);
   // cada toc del producte torna a preguntar (l'envàs que ja porta surt marcat; tocar-lo = un envàs més)
   function triaEnvas(i) { var l = aca[i]; l.vis = true; acaSel = -1; acaBuf = '';
-    var fet = function (c) { if (c !== l.env && l.n) l.n = 0; l.env = c; if (c) l.n = (l.n || 0) + 1; else l.sol = (l.sol || 0) + 1; pintaAca(); };   // sense envàs: una peça
+    var opc = l.envs.length ? l.envs : totsEnv;                     // (l'usuari) si el producte no té envasos, surten tots els de fabricació com a icones
+    var fet = function (c) { if (c && !l.envs.some(function (e) { return e.c === c; })) {   // (l'usuari) i queda posat a l'ARTICLE (pestanya Envasos)
+        l.envs = l.envs.concat(opc.filter(function (e) { return e.c === c; }));
+        post('assigna', { a: l.a, e: c }).then(function (d) { if (d.error) avis(d.error, true); }); }
+      if (c !== l.env && l.n) l.n = 0; l.env = c; if (c) l.n = (l.n || 0) + 1; else l.sol = (l.sol || 0) + 1; pintaAca(); };   // sense envàs: una peça
     // (l'usuari) SEMPRE es demana l'envàs, encara que en tingui un de sol; si no en té cap, es diu (s'han de posar a Articles > Envasos)
     var g = $('fEnvL'); g.innerHTML = '';
-    if (!l.envs.length) { var m = document.createElement('p'); m.className = 'obsenv';
-      m.textContent = es ? 'Este producto no tiene envases de fabricación. Ponlos en Artículos › pestaña Envases.' : "Aquest producte no té envasos de fabricació. Posa'ls a Articles › pestanya Envasos.";
+    if (!opc.length) { var m = document.createElement('p'); m.className = 'obsenv';
+      m.textContent = es ? 'No hay envases de fabricación. Créalos en Envases (General).' : 'No hi ha envasos de fabricació. Crea-los a Envasos (General).';
       g.appendChild(m); }
-    l.envs.concat([{ c: 0, d: es ? 'Sin envase (piezas)' : 'Sense envàs (peces)', q: 0 }]).forEach(function (e) {
+    opc.concat([{ c: 0, d: es ? 'Sin envase (piezas)' : 'Sense envàs (peces)', q: 0 }]).forEach(function (e) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'entusu' + (e.c === l.env && (l.n || l.sol) ? ' on' : ''); b.dataset.c = e.c;
       var ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = e.c ? '📦' : '🥐'; b.appendChild(ic); b.appendChild(document.createTextNode(e.d));
       if (e.q) { var s = document.createElement('small'); s.textContent = q3(e.q) + (es ? ' piezas' : ' peces'); b.appendChild(s); }
@@ -282,6 +289,7 @@
     pintaAca(); });
   $('fAcaArt').addEventListener('click', function () { demana(D.msgCodi, '').then(function (v) { v = parseInt(v, 10); if (!v) return;
     post('art', { a: v }).then(function (d) { if (d.error) { avis(d.error, true); return; }
+      if (d.tots) totsEnv = llEnv(d.tots);
       var envs = (d.envs || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), def: +e.def }; }), def = envs.filter(function (e) { return e.def; })[0] || envs[0] || null;
       var i = aca.findIndex(function (x) { return x.a === d.a; });
       if (i < 0) { aca.push({ a: d.a, d: d.d, envs: envs, env: def ? def.c : 0, n: 0, sol: 0, vis: true }); i = aca.length - 1; }
