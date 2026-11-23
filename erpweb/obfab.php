@@ -332,6 +332,11 @@ head('Fabricació');
    <button class="k fx" type="button" data-k="avall"><span class="ic">⬇️</span></button><button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k" data-k="X">X</button>
   </div>
  </section>
+ <!-- en tocar un producte: QUIN ENVÀS (safata, caixa... o sense envàs = peces) -->
+ <dialog id="fEnvD" class="obfres obtria" aria-label="<?= h(t('Envàs')) ?>">
+  <div class="rcap"><b id="fEnvT"><?= h(t('Envàs')) ?></b><button type="button" class="rx" id="fEnvX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
+  <div class="ricos" id="fEnvL"></div>
+ </dialog>
  <section class="R RA">
   <div class="hdr"><b><?= h(t('Productes de la fórmula')) ?></b><span id="fAcaDoc"></span></div>
   <div class="grid5" id="fAcaP"></div>
