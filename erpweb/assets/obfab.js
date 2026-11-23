@@ -241,7 +241,12 @@
     $('fEnvD').showModal();
     $('fEnvL').onclick = function (ev) { var b = ev.target.closest('.entusu'); if (!b || fet || id !== triaId) return;
       if (Date.now() - obert < 250) return;                          // el mateix toc que l'ha obert: no compta
-      fet = true; triaId++; $('fEnvD').close(); fer(+b.dataset.c); }; }
+      fet = true; triaId++; tocBloc(); $('fEnvD').close(); fer(+b.dataset.c); }; }
+  // (2.18, l'usuari: «encara repeteix la pulsació») hi ha pantalles tàctils que envien cada toc com DOS clics: el segon cau sobre el que queda
+  //   a sota quan es tanca la finestra i torna a començar. Després de cada toc que fa alguna cosa, durant mig segon NO s'accepta cap altre clic.
+  var blocFins = 0;
+  function tocBloc() { blocFins = Date.now() + 500; }
+  document.addEventListener('click', function (ev) { if (Date.now() < blocFins && ev.target.closest('#fAcaP, #fAcaL, #fAcaK, #fEnvD, #fAcaOk, #fAcaArt')) { ev.stopPropagation(); ev.preventDefault(); } }, true);
   function llEnv(v) { return (v || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), x: e.x || '', def: +e.def }; }); }
   function envDe(l) { var p = prods[l.p]; return p ? (p.envs.filter(function (e) { return e.c === l.env; })[0] || null) : null; }
   function pecesAca(l) { var e = envDe(l); return e ? Math.round((l.n * e.q + l.sol) * 1000) / 1000 : l.sol; }
@@ -313,7 +318,7 @@
   // (l'usuari) com el tiquet: si ABANS s'ha teclejat un número, no es demana l'envàs: és una línia de PECES (sense envàs) d'aquest producte
   var tocP = 0;
   $('fAcaP').addEventListener('click', function (ev) { var b = ev.target.closest('.bt[data-i]'); if (!b) return; var i = +b.dataset.i;
-    if ($('fEnvD').open || Date.now() - tocP < 600) return; tocP = Date.now();   // (2.16) un doble toc no fa dues línies
+    if ($('fEnvD').open || Date.now() - tocP < 600) return; tocP = Date.now(); tocBloc();   // (2.16) un doble toc no fa dues línies
     if (acaSel >= 0) { acaSel = -1; acaBuf = ''; }                  // s'estava corregint una línia: el número ja era d'aquella
     var q = num(acaBuf); acaBuf = ''; $('fAcaBuf').textContent = '0';
     demanaTreb(prods[i].d, function (t) {                            // (l'usuari) primer, QUI ho fa (treballador actiu)
