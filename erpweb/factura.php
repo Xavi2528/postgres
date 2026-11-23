@@ -188,7 +188,7 @@ document.addEventListener('DOMContentLoaded', function () {
     <?php if (!$nou): // Comptabilitat (21/11/2026): vermell = comptabilitzada (amb l'apunt i el botó per esborrar-lo), verd = pendent ?>
     <span class="comptab <?= $bloc ? 'si' : 'no' ?>"><?= $bloc ? h(t('Comptabilitzada')) . ($apunts ? ' · ' . h(t(count($apunts) > 1 ? 'Apunts' : 'Apunt')) : '') : h(t('Pendent de comptabilitzar')) ?>
       <?php foreach ($apunts as $a): $ac = (string)$a['lin_clave']; $mot = fac_apunt_bloqueig($any, $k, $ac); ?>
-      <button type="button" class="apnum" data-ap="<?= h($ac) ?>" data-veure="apunts.php?n=<?= h(rawurlencode(preg_replace('/\D/', '', $ac))) ?>"
+      <button type="button" class="apnum" data-ap="<?= h($ac) ?>" data-veure="apunts.php?s=<?= preg_match('/^B/i', $ac) ? 'B' : 'A' ?>&amp;n=<?= h(rawurlencode(preg_replace('/\D/', '', $ac))) ?>"
         data-tit="<?= h(t('Apunt') . ' ' . $ac . ($a['fec'] ? ' · ' . date('d/m/Y', strtotime((string)$a['fec'])) : '')) ?>" data-motiu="<?= h($mot !== null ? t($mot) : '') ?>"
         data-msg="<?= h(t('Esborrar l\'apunt') . ' ' . $ac . ' ' . t('de comptabilitat? La factura tornarà a quedar pendent de comptabilitzar.')) ?>" title="<?= h(t('Veure o esborrar l\'apunt')) ?>"><?= h($ac) ?></button>
       <?php endforeach; ?></span>

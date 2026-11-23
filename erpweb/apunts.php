@@ -8,13 +8,18 @@ require __DIR__ . '/inc/form.php';
 require_login();
 $any = any_actual();
 $n = (int)($_GET['n'] ?? 0); $nou = isset($_GET['nou']) || !$n; $pred = isset($_GET['pred']);
+// 1.65 (l'usuari): SÈRIE A / B dels apunts (com FACWIN, que la canviava amb F5; a la web F9). lin_clave = sèrie + número, numeració
+// i saldos de cada sèrie a part. Només amb el permís de veure sèries; sense, sempre la A. La sèrie triada es recorda a la sessió.
+$ser = 'A';
+if (veu_serie()) { $sx = strtoupper((string)($_GET['s'] ?? ($_SESSION['apunt_ser'] ?? 'A'))); $ser = $sx === 'B' ? 'B' : 'A'; }
+$_SESSION['apunt_ser'] = $ser;
 $msg = ''; $err = '';
 $NUM = fn($v) => (float)str_replace(',', '.', trim((string)$v));
 
 // ---- Esborrar l'apunt ----
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 'esborrar') {
     csrf_check();
-    try { ex("DELETE FROM diario WHERE `any` = ? AND lin_clave = ?", [$any, 'A' . $n]); header('Location: apunts.php?nou=1&esborrat=' . $n); exit; }
+    try { ex("DELETE FROM diario WHERE `any` = ? AND lin_clave = ?", [$any, $ser . $n]); header("Location: apunts.php?s=$ser&nou=1&esborrat=" . $n); exit; }
     catch (Throwable $e) { error_log('erpweb apunts: ' . $e->getMessage()); $err = motivo_bd($e); }
 }
 // ---- Desar ----
@@ -36,11 +41,11 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $pdo = db(); $pdo->beginTransaction();
         if ($nou) {
             $num = (int)($_POST['num_nou'] ?? 0);
-            if ($num > 0) { if (q1("SELECT 1 x FROM diario WHERE `any` = ? AND lin_clave = ? FOR UPDATE", [$any, 'A' . $num])) throw new RuntimeException("Ja existeix l'apunt $num."); }
-            else $num = (int)(q1("SELECT COALESCE(MAX(lin_doc), 0) + 1 m FROM diario WHERE `any` = ? AND lin_ser = 'A' FOR UPDATE", [$any])['m'] ?? 1);
+            if ($num > 0) { if (q1("SELECT 1 x FROM diario WHERE `any` = ? AND lin_clave = ? FOR UPDATE", [$any, $ser . $num])) throw new RuntimeException("Ja existeix l'apunt $num de la sèrie $ser."); }
+            else $num = (int)(q1("SELECT COALESCE(MAX(lin_doc), 0) + 1 m FROM diario WHERE `any` = ? AND lin_ser = ? FOR UPDATE", [$any, $ser])['m'] ?? 1);
             $n = $num;
         }
-        $k = 'A' . $n;
+        $k = $ser . $n;
         ex('DELETE FROM diario WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
         $i = 0;
         foreach ($ls as $l) {
@@ -49,22 +54,22 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $v = fn($c) => ($t = trim((string)($l[$c] ?? ''))) === '' ? null : $t;
             ex('INSERT INTO diario (`any`, lin_clave, lin_num, lin_doc, lin_ser, lin_fec, lin_cta, lin_des, lin_deb, lin_hab, lin_par, lin_tip, lin_serf, lin_fra, lin_imp, lin_iva, lin_req,
                                     lin_totr, lin_totf, lin_pro, lin_dep, lin_sec, lin_gru, lin_for, lin_cen, lin_tras, lin_sal, lin_fecf, lin_full, lin_pc, lin_fc)
-                VALUES (?,?,?,?,\'A\',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$any, $k, ++$i, $n, $fec, $l['_cta'], mb_substr(trim((string)($l['des'] ?? '')), 0, 30), $l['_d'], $l['_h'], $v('par'), $tip, $serf, $fra,
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               [$any, $k, ++$i, $n, $ser, $fec, $l['_cta'], mb_substr(trim((string)($l['des'] ?? '')), 0, 30), $l['_d'], $l['_h'], $v('par'), $tip, $serf, $fra,
                 $v('imp') !== null ? $NUM($l['imp']) : null, $v('iva') !== null ? $NUM($l['iva']) : null, $v('req') !== null ? $NUM($l['req']) : null,
                 $x['totr'] ?? null, $x['totf'] ?? null, $v('pro'), $v('dep'), $v('sec'), $x['gru'] ?? 1, $v('doc'), $v('cen'), $x['tras'] ?? null, $x['sal'] ?? null,
                 $x['fecf'] ?? null, $x['full'] ?? null, $x['pc'] ?? null, $x['fc'] ?? null]);
         }
         $pdo->commit();
         $_SESSION['apunt_tip'] = $tip;
-        if (!empty($_POST['seguent'])) { header('Location: apunts.php?nou=1&desat=' . $n); exit; }
-        header('Location: apunts.php?n=' . $n . '&desat=' . $n); exit;
+        if (!empty($_POST['seguent'])) { header("Location: apunts.php?s=$ser&nou=1&desat=" . $n); exit; }
+        header("Location: apunts.php?s=$ser&n=" . $n . '&desat=' . $n); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb apunts: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['desat'])) $msg = t('Apunt desat') . ': ' . (int)$_GET['desat'] . '.';
 if (isset($_GET['esborrat'])) $msg = t('Apunt esborrat') . ': ' . (int)$_GET['esborrat'] . '.';
 
-$lin = $nou ? [] : q("SELECT * FROM diario WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, 'A' . $n]);
+$lin = $nou ? [] : q("SELECT * FROM diario WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $ser . $n]);
 if (!$nou && !$lin) { $err = $err ?: t('Aquest apunt no existeix.'); }
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
 $fec = $lin[0]['lin_fec'] ?? ($_SESSION['apunt_fec'] ?? (date('Y') == $any ? date('Y-m-d') : "$any-01-01"));
@@ -74,15 +79,16 @@ $registre = ''; foreach ($lin as $l) if (!empty($l['lin_tras'])) { $registre = (
 
 head("Entrada d'Apunts");
 $avis = ($msg ? '<span class="okmsg" role="status">' . h($msg) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
-finestra("Entrada d'Apunts", 'apunt', [
+finestra("Entrada d'Apunts", 'apunt', array_merge(veu_serie() ? [['txt', 'Sèrie ' . $ser . ' (F9)', 'id:bser'], '|'] : [], [   // 1.65: F9 canvia de sèrie
     ['calendari', 'Ordenar'], ['nou', 'Banc'], ['obrir', 'Copiar'], ['mes', 'Inserir línia (Ins)', 'id:bins'], ['menys', 'Esborrar línia (F8)', 'id:bf8'], '|',
     ['imprimir', 'Imprimir'], ['esborrar', "Esborrar l'apunt", $nou ? null : 'id:besb'], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['cercar', 'Cercar apunt (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
-], $avis);
-finestra_cerca('Cercar apunt', 'api.php?f=apunts', 'apunts.php?n=', 'Número, subcompta o concepte...');
+]), $avis);
+finestra_cerca('Cercar apunt', 'api.php?f=apunts&s=' . $ser, 'apunts.php?s=' . $ser . '&n=', 'Número, subcompta o concepte...');
 $fm = fn($x) => $x === null || $x === '' || (float)$x == 0 ? '' : rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.');
 ?>
-<?php if (!$nou): ?><form method="post" id="fesb" action="apunts.php?n=<?= $n ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
-<form method="post" id="fitxa" class="fitxa apunts" data-tancats="<?= h(implode(',', anys_tancats())) ?>" action="apunts.php<?= $nou ? '?nou=1' : '?n=' . $n ?>" data-num="<?= $nou ? '' : $n ?>" data-pred="<?= $pred ? 1 : 0 ?>"
+<?php if (!$nou): ?><form method="post" id="fesb" action="apunts.php?s=<?= $ser ?>&amp;n=<?= $n ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
+<form method="post" id="fitxa" class="fitxa apunts" data-tancats="<?= h(implode(',', anys_tancats())) ?>" action="apunts.php?s=<?= $ser ?>&amp;<?= $nou ? 'nou=1' : 'n=' . $n ?>" data-num="<?= $nou ? '' : $n ?>" data-pred="<?= $pred ? 1 : 0 ?>"
+  data-ser="<?= $ser ?>" data-veuser="<?= veu_serie() ? 1 : 0 ?>" data-msg-ser="<?= h(t("Passar a la sèrie %s? El que no s'hagi desat es perd.")) ?>"
   data-msg-alta="<?= h(t("L'apunt %s no existeix. El vols donar d'alta?")) ?>" data-msg-esc="<?= h(t("És correcte? Es desarà l'apunt i es passarà al següent.")) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-esb="<?= h(t("Segur que vols esborrar l'apunt") . ' ' . $n . '?') ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
@@ -95,7 +101,7 @@ $fm = fn($x) => $x === null || $x === '' || (float)$x == 0 ? '' : rtrim(rtrim(nu
   <label class="c"><span><?= h(t('Predefinit')) ?></span><input id="pred" class="n" style="width:7ch" data-cerca="predes" data-cerca-titol="<?= h(t('Predefinits')) ?> (F2)" title="F2: <?= h(t('Predefinits')) ?>"></label>
   <span class="cd" id="predes"></span>
 </div>
-<div class="apinfo"><span><?= $nou ? h(t('Alta Apunt')) : h(t('Apunt')) . ' ' . $n ?></span><b class="vermell"><?= h($registre) ?></b><span><?= h(t('Accés Comptable')) ?></span></div>
+<div class="apinfo"><span><?= (veu_serie() ? '<b class="' . ($ser === 'B' ? 'vermell' : '') . '">' . h(t('Sèrie')) . ' ' . $ser . '</b> · ' : '') . ($nou ? h(t('Alta Apunt')) : h(t('Apunt')) . ' ' . $n) ?></span><b class="vermell"><?= h($registre) ?></b><span><?= h(t('Accés Comptable')) ?></span></div>
 <div class="rej linies aplin" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Subcompta')) ?></th><th><?= h(t('Concepte Apunt')) ?></th><th class="n"><?= h(t('DEURE')) ?></th><th class="n"><?= h(t('HAVER')) ?></th>
   <th><?= h(t('Contrapartida')) ?></th><th class="n"><?= h(t('Centre Co.')) ?></th><th><?= h(t('Doc.')) ?></th><th class="n"><?= h(t('Project.')) ?></th><th class="n"><?= h(t('Dep.')) ?></th><th class="n"><?= h(t('Secció')) ?></th>
   <th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Eq.')) ?></th><th><?= h(t('Registre')) ?></th><th class="n"><?= h(t('B.Imp')) ?></th></tr></thead><tbody>

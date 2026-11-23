@@ -5,6 +5,16 @@
   var tbody = document.querySelector('#linies tbody'), plantilla = document.getElementById('nova-linia');
   var codi = document.getElementById('codi'), fec = document.getElementById('fec'), pred = document.getElementById('pred'), panPred = document.getElementById('appred');
   var nfila = tbody.rows.length;
+  // 1.65: sèrie A / B (FACWIN F5, aquí F9). Tot el que es busca i s'obre és de la sèrie de la pantalla.
+  var SER = form.dataset.ser || 'A', S = '&s=' + SER, U = 'apunts.php?s=' + SER + '&';
+  function canviaSerie() {
+    if (form.dataset.veuser !== '1') return;
+    var altra = SER === 'B' ? 'A' : 'B', ves = function () { location = 'apunts.php?s=' + altra + '&nou=1'; };
+    var res = form.dataset.num === '' && Array.prototype.every.call(tbody.rows, function (tr) { return buida(tr); });   // apunt nou buit: sense preguntar
+    if (res) ves(); else pregunta((form.dataset.msgSer || '%s?').replace('%s', altra)).then(function (si) { if (si) ves(); });
+  }
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'F9' && !document.querySelector('dialog[open]')) { ev.preventDefault(); canviaSerie(); } });
+  var bser = document.getElementById('bser'); if (bser) bser.addEventListener('click', canviaSerie);
   function pregunta(t, avis) { return window.erpPregunta(t, avis); }
   function num(v) { var n = parseFloat(String(v || '').replace(',', '.')); return isNaN(n) ? 0 : n; }
   function f2(n) { return (Math.round(n * 100) / 100).toFixed(2); }
@@ -28,7 +38,7 @@
     var pinta = function (s) { document.getElementById('sdeb').textContent = f2(s.deb); document.getElementById('shab').textContent = f2(s.hab); document.getElementById('ssal').textContent = f2(s.deb - s.hab); };
     if (!c) { pinta({ deb: 0, hab: 0 }); return; }
     if (cacheSal[c]) { pinta(cacheSal[c]); nom.textContent = cacheSal[c].des; return; }
-    api('f=subcta&c=' + encodeURIComponent(c)).then(function (d) { if (d.ok) { cacheSal[c] = d; tr.dataset.nom = d.des; nom.textContent = d.des; pinta(d); } }).catch(function () {});
+    api('f=subcta&c=' + encodeURIComponent(c) + S).then(function (d) { if (d.ok) { cacheSal[c] = d; tr.dataset.nom = d.des; nom.textContent = d.des; pinta(d); } }).catch(function () {});
   }
   tbody.addEventListener('focusin', function (ev) { var tr = ev.target.closest('tr'); if (tr) { actual = tr; mostraSaldo(tr); } });
   tbody.addEventListener('input', function (ev) {
@@ -39,7 +49,7 @@
   tbody.addEventListener('change', function (ev) {
     var i = ev.target; if (!i.classList.contains('cta') && !i.classList.contains('par')) return;
     var v = i.value.trim(); if (!v) return;
-    api('f=subcta&c=' + encodeURIComponent(v)).then(function (d) {
+    api('f=subcta&c=' + encodeURIComponent(v) + S).then(function (d) {
       if (d.error) { pregunta(d.error, true).then(function () { i.value = ''; i.focus(); }); return; }
       cacheSal[v] = d; if (i.classList.contains('cta')) { i.closest('tr').dataset.nom = d.des; mostraSaldo(i.closest('tr')); }
     }).catch(function () {});
@@ -50,14 +60,14 @@
     if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation();
     var v = codi.value.trim();
     if (v === '*') {                                                    // apunt nou amb predefinit
-      if (form.dataset.num) { location = 'apunts.php?nou=1&pred=1'; return; }
+      if (form.dataset.num) { location = U + 'nou=1&pred=1'; return; }
       codi.value = ''; panPred.hidden = false; fec.focus(); return;
     }
     if (v === '' || v === String(form.dataset.num || '')) { fec.focus(); return; }
     if (!/^\d+$/.test(v)) { codi.select(); return; }
-    api('f=apunt_num&n=' + encodeURIComponent(v)).then(function (d) {
-      if (d.k) { location = 'apunts.php?n=' + encodeURIComponent(v); return; }
-      pregunta(form.dataset.msgAlta.replace('%s', v)).then(function (si) { if (si) location = 'apunts.php?nou=1&num=' + encodeURIComponent(v); else { codi.value = form.dataset.num || ''; codi.select(); } });
+    api('f=apunt_num&n=' + encodeURIComponent(v) + S).then(function (d) {
+      if (d.k) { location = U + 'n=' + encodeURIComponent(v); return; }
+      pregunta(form.dataset.msgAlta.replace('%s', v)).then(function (si) { if (si) location = U + 'nou=1&num=' + encodeURIComponent(v); else { codi.value = form.dataset.num || ''; codi.select(); } });
     }).catch(function () {});
   });
   fec.addEventListener('keydown', function (ev) {
