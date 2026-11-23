@@ -49,7 +49,7 @@
         // si no ha canviat res, no es torna a pintar (així no salta el que s'està llegint)
         var firma = j.data + JSON.stringify(j.b) + JSON.stringify(j.e) + Object.keys(nous).join();
         dades = j; rellotge();
-        if (firma !== darrera) { darrera = firma; pinta(); }
+        if (firma !== darrera) { darrera = firma; pinta(); if (obert && $('edlg').open) detall(obert); }
       });
   }
 
@@ -71,10 +71,29 @@
     $('ecos').innerHTML = bs.map(function (b) {
       var es = encsDe(b.t), pend = es.filter(function (e) { return !e.ser; }).length;
       return '<section class="ecol" aria-label="' + esc(b.n) + '"><h3>' + esc(b.n) + '<span><b>' + es.length + '</b> ' + esc(TX.enc) + (pend !== es.length ? ' · ' + pend + ' ' + esc(TX.pend) : '') + '</span></h3>'
-        + '<div class="elist" data-t="' + b.t + '">' + (es.map(targeta).join('') || '<p class="ebuit">' + esc(TX.capb) + '</p>') + '</div></section>';
+        + '<div class="elist" data-t="' + b.t + '">' + (es.length ? '<div class="eicos">' + es.map(icona).join('') + '</div>' : '<p class="ebuit">' + esc(TX.capb) + '</p>') + '</div></section>';
     }).join('') || '<p class="ebuit">' + esc(TX.cap) + '</p>';
     reparteix();
     document.querySelectorAll('#ecos .elist').forEach(function (l) { if (sc[l.dataset.t]) l.scrollTop = sc[l.dataset.t]; if (est[l.dataset.t]) est[l.dataset.t].y = l.scrollTop; });
+  }
+  // Cada encàrrec és una icona (hora, client, nombre d'articles); en tocar-la s'obre el detall (24/11/2026, l'usuari)
+  function icona(e) {
+    var nou = !!nous[clau(e)], nota = e.txt.length || e.ls.some(function (l) { return l.nota; });
+    return '<button type="button" class="eico' + (e.ser ? ' ser' : '') + (e.pl ? ' pl' : '') + (nou ? ' nou' : '') + '" data-k="' + esc(clau(e)) + '" title="' + esc((e.h || '') + ' ' + (e.n || '') + (e.ser ? ' · ' + TX.Servit : '')) + '">'
+      + '<span class="ih">' + (e.pl ? '<i class="etag pl">P</i>' : '') + esc(e.h || '--:--') + '</span>'
+      + '<span class="in">' + esc(e.n || 'nº ' + e.doc) + '</span>'
+      + '<span class="ia">' + e.ls.length + ' ' + esc(TX.art) + (nota ? ' <b title="' + esc(TX.Textos) + '">✎</b>' : '') + (e.ser ? ' <b class="iok">✔</b>' : '') + '</span>'
+      + (nou ? '<i class="etag nou">' + esc(TX.Nou) + '</i>' : '') + '</button>';
+  }
+  var obert = '';   // encàrrec obert a la finestra de detall (es torna a pintar en refrescar)
+  function detall(k) {
+    var e = dades && dades.e.filter(function (x) { return clau(x) === k; })[0], d = $('edlg');
+    if (!e) { if (d.open) d.close(); obert = ''; return; }
+    obert = k;
+    var b = dades.b.filter(function (x) { return x.t === e.t; })[0];
+    d.querySelector('.dtit').textContent = (b ? b.n + ' · ' : '') + 'nº ' + e.doc;
+    d.querySelector('.dcos').innerHTML = targeta(e);
+    if (!d.open) d.showModal();
   }
   function targeta(e) {
     var nou = !!nous[clau(e)];
@@ -137,6 +156,15 @@
     requestAnimationFrame(roda);
   }
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(roda);
+
+  // Finestra de detall
+  var dlg = document.createElement('dialog'); dlg.id = 'edlg'; dlg.className = 'edlg';
+  dlg.innerHTML = '<div class="dcap"><b class="dtit"></b><button type="button" class="dx" aria-label="' + esc(TX.Tancar) + '">✕</button></div><div class="dcos"></div>';
+  arrel.appendChild(dlg);
+  dlg.querySelector('.dx').onclick = function () { dlg.close(); };
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });   // clic fora: es tanca
+  dlg.addEventListener('close', function () { obert = ''; });
+  $('ecos').addEventListener('click', function (e) { var b = e.target.closest('.eico'); if (b) detall(b.dataset.k); });
 
   // Controls
   var mouDia = function (d) { var x = new Date($('edia').value + 'T12:00:00'); if (isNaN(x)) x = new Date(); x.setDate(x.getDate() + d); $('edia').value = iso(x); seguirAvui = $('edia').value === iso(); carrega(); };

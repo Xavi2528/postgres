@@ -51,7 +51,7 @@ if ($api) {
 
 $tv = isset($_GET['tv']);
 $TX = ['cap' => t('Cap encàrrec aquest dia.'), 'capb' => t('Cap encàrrec.'), 'Servit' => t('Servit'), 'Pendent' => t('Pendent'), 'Plantilla' => t('de plantilla'), 'Nou' => t('NOU'),
-       'Pers' => t('pers.'), 'Article' => t('Article'), 'Total' => t('Total'), 'enc' => t('encàrrecs'), 'pend' => t('pendents'), 'act' => t('Actualitzat'),
+       'Pers' => t('pers.'), 'Article' => t('Article'), 'Total' => t('Total'), 'enc' => t('encàrrecs'), 'pend' => t('pendents'), 'act' => t('Actualitzat'), 'art' => t('art.'), 'Textos' => t('Notes i textos'), 'Tancar' => t('Tancar'),
        'nocon' => t('Sense connexió amb el servidor.'), 'dies' => [t('diumenge'), t('dilluns'), t('dimarts'), t('dimecres'), t('dijous'), t('divendres'), t('dissabte')]];
 $cos = function () use ($TX, $tv) { ?>
 <div class="edisp<?= $tv ? ' tv' : '' ?>" id="edisp" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">

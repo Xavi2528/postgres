@@ -58,6 +58,30 @@
 .edisp .els .q{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .edisp .els .nota{grid-column:2;color:var(--nota);font-weight:700;font-size:.85em}
 .edisp .etxt{margin-top:.3em;padding:.25em .45em;border-radius:4px;background:var(--txbg);border:1px solid var(--txlin);color:var(--nota);font-size:.85em;white-space:pre-line}
+/* icones: una per encàrrec (en tocar-la, la finestra de detall) */
+.edisp .eicos{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.2em,1fr));gap:.4em}
+.edisp .eico{position:relative;display:flex;flex-direction:column;align-items:center;gap:.1em;padding:.45em .3em .4em;min-height:5.4em;
+  font:inherit;font-size:.9em;color:var(--ink);background:var(--tar);border:1px solid var(--lin);border-top:.3em solid var(--ac);border-radius:8px;cursor:pointer;text-align:center}
+.edisp .eico:hover{border-color:var(--ac);box-shadow:0 2px 6px rgba(29,86,165,.18)}
+.edisp .eico:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.edisp .eico.pl{border-top-color:var(--pl)}
+.edisp .eico.ser{opacity:.5;border-top-color:var(--ok)}
+.edisp .eico.nou{box-shadow:0 0 0 2px var(--nou);animation:enou 1.2s ease-in-out 4}
+.edisp .eico .ih{font-size:1.3em;font-weight:800;color:var(--hora);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:.25em}
+.edisp .eico.ser .ih{color:var(--ok)}
+.edisp .eico .ih .etag{font-size:.55em;font-style:normal}
+.edisp .eico .in{font-weight:700;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.edisp .eico .ia{font-size:.8em;color:var(--mut);margin-top:auto}
+.edisp .eico .ia b{color:var(--nota)}.edisp .eico .ia b.iok{color:var(--ok)}
+.edisp .eico>.etag.nou{position:absolute;top:-.6em;right:-.3em;font-style:normal}
+/* finestra de detall */
+.edisp .edlg{border:0;border-radius:10px;padding:0;width:min(34em,94vw);max-height:88vh;background:var(--pan);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:1.05em}
+.edisp .edlg::backdrop{background:rgba(20,30,45,.45)}
+.edisp .edlg .dcap{display:flex;align-items:center;gap:.5em;padding:.5em .8em;background:var(--ac);color:var(--acink)}
+.edisp .edlg .dcap b{flex:1}
+.edisp .edlg .dx{font:inherit;background:none;border:0;color:var(--acink);font-size:1.2em;cursor:pointer;padding:0 .2em}
+.edisp .edlg .dcos{padding:.6em;overflow:auto;max-height:calc(88vh - 3em)}
+.edisp .edlg .eenc{border-width:1px 1px 1px .35em}
 /* vista per article */
 .edisp .eart{flex:1;min-height:0;overflow:auto;background:var(--pan);border:1px solid var(--lin);border-radius:8px}
 .edisp .eart table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
