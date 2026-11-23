@@ -36,7 +36,7 @@ const MENUS = [
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
     ['Viatge Plantilla', 'plantilles.php', 'viatge'], ['Albarà Venda', 'albara.php?nou=1', 'albara'], ['Factures Emeses', 'factura.php', 'factura'], ['Articles', 'articles.php', 'article'],
-    ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', 'compra.php?t=fac', 'compra'], ['Cobrament Pagament', 'cobros.php', 'cobrament'],   // 1.71: Cobros (tiquets, albarans, factures); d'allà, Gestió Cobrament-Pagament
+    ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', 'compra.php?t=fac', 'compra'], ['Cobrament Pagament', 'cobpag.php', 'cobrament'],   // 1.72: una sola pantalla (icones Tiquets, Albarans, Factures, Pagaments)
     ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', 'comptes.php?m=major', 'major'], ['Botigues Tresoreria', 'tresoreria.php', 'tresoreria'], ['Botigues Desquadrament', 'tresoreria.php?m=des', 'euro'],
 ];
 // Iconos sencillos (trazo), para no depender de imágenes

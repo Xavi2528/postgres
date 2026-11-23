@@ -6,14 +6,41 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/venciments.php';
 require __DIR__ . '/inc/albara.php';
-require_login();
-albpag_taula();   // 1.42: columna lin_ac de Cobrament albarà (fora de cap transacció)
+require_login(isset($_GET['f']));
+albpag_taula();   // 1.42: columna lin_ac de Cobrament albarà (fora de cap transacció) · 1.72: i tiqcob
+// 1.72 (l'usuari, igual que el Cobros del tpvweb): ENTRADA = només les icones; en clicar-ne una, la finestreta demana la botiga (tiquets) i el
+// client (o el proveïdor): mentre s'escriu el codi diu si existeix; si no, F2 / la cerca pel nom. Llavors surt la llista d'aquell client.
+if (isset($_GET['f'])) {
+    $f = (string)$_GET['f'];
+    try {
+        if ($f === 'tcli') {   // clients d'una botiga: primer els que deuen (tiquets fiats)
+            $s = trim((string)($_GET['q'] ?? '')); $tie = (int)($_GET['tie'] ?? 0); $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
+            json_out(['ok' => 1, 'files' => q("SELECT c.cli_cod c, c.cli_nom n, c.cli_te1 tel, COALESCE((SELECT SUM(g_sal) FROM t44cre r WHERE r.tienda = c.tienda AND r.g_cli = c.cli_cod AND (r.g_pag IS NULL OR r.g_pag <> 'C')), 0) deu
+                FROM t12cli c WHERE c.tienda = ? AND (? = '' OR c.cli_nom LIKE ? OR CAST(c.cli_cod AS CHAR) = ? OR REPLACE(COALESCE(c.cli_te1, ''), ' ', '') LIKE ?) ORDER BY (deu > 0) DESC, c.cli_nom LIMIT 80", [$tie, $s, $l, $s, $l])]);
+        }
+        if ($f === 'nomcli') { // existeix? (T: client de la botiga per codi o telèfon · A / F: client de facturació · P: proveïdor)
+            $t = (string)($_GET['t'] ?? ''); $c = trim((string)($_GET['c'] ?? '')); $r = null;
+            if ($c !== '' && ctype_digit($c)) {
+                if ($t === 'T') $r = q1("SELECT cli_cod c, cli_nom n FROM t12cli WHERE tienda = ? AND (cli_cod = ? OR REPLACE(COALESCE(cli_te1, ''), ' ', '') = ?) ORDER BY (cli_cod = ?) DESC LIMIT 1", [(int)($_GET['tie'] ?? 0), (int)$c, $c, (int)$c]);
+                elseif ($t === 'P') $r = q1("SELECT g_cod c, COALESCE(NULLIF(TRIM(g_des), ''), g_nom) n FROM proveed WHERE g_cod = ?", [(int)$c]);
+                else $r = q1("SELECT cli_cod c, COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n FROM clients WHERE cli_cod = ? OR REPLACE(COALESCE(cli_te1, ''), ' ', '') = ? ORDER BY (cli_cod = ?) DESC LIMIT 1", [(int)$c, $c, (int)$c]);
+            }
+            json_out($r ? ['ok' => 1, 'c' => (int)$r['c'], 'n' => (string)$r['n']] : ['ok' => 0]);
+        }
+        json_out(['error' => 'f?'], 400);
+    } catch (Throwable $e) { error_log('erpweb cobpag api: ' . $e->getMessage()); json_out(['error' => motivo_bd($e)]); }
+}
 serie_privada(); $g = $_GET; $g['serie'] ??= 'A'; $any = any_actual();   // per defecte, la sèrie A   // els filtres sempre a l'adreça (també quan es liquida)
 // 1.42 (l'usuari: «podríem fer servir la pantalla de cobraments i pagaments»): tercer tipus ALBARANS = Cobrament albarà de FACWIN (taula albpag,
 // una fila per albarà: total, cobrat, saldo del client). Previsió = per cobrar · Històric = cobrats · Liquidar = cobrar (data, subcompta, import parcial)
 // · Tornar a previsió = desfer el cobrament · Afegir albarà (en lloc d'Entrega a compte). També hi van els que cobren les botigues (tpvweb).
+// 1.72 (l'usuari: «Cobros i Cobros i pagos és el mateix»): UNA sola pantalla. A dalt, icones com el Cobros del tpvweb:
+//   TIQUETS (tip=tiq: el fiat de les botigues, t44cre, filtre de botiga; es liquiden amb data i subcompta a tiqcob) · ALBARANS (alb)
+//   · FACTURES (cob: venciments de clients) · PAGAMENTS (pag: venciments de proveïdors).
+$tiq = ($g['tip'] ?? 'pag') === 'tiq';
+$tieF = (int)($g['tie'] ?? 0);   // tiquets: botiga (0 = totes)
 $alb = ($g['tip'] ?? 'pag') === 'alb';
-$cob = in_array($g['tip'] ?? 'pag', ['cob', 'alb'], true); $tb = $cob ? 'facrec' : 'facrem'; [$tn, $tk, $tr] = $cob ? ['clients', 'cli_cod', 'cli_raz'] : ['proveed', 'g_cod', 'g_des'];
+$cob = in_array($g['tip'] ?? 'pag', ['cob', 'alb', 'tiq'], true); $tb = $cob ? 'facrec' : 'facrem'; [$tn, $tk, $tr] = $cob ? ['clients', 'cli_cod', 'cli_raz'] : ['proveed', 'g_cod', 'g_des'];
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : ($any - 1) . '-01-01';
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : ($any + 1) . '-12-31';
 $prev = !isset($g['buscar']) || !empty($g['prev']); $hist = !empty($g['hist']); $acomp = !empty($g['acompte']);
@@ -22,6 +49,31 @@ $msg = ''; $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     try {
+        if ($tiq) {                                                           // ---- 1.72: TIQUETS fiats de les botigues (t44cre) ----
+            if (($_POST['accio'] ?? '') !== 'liq') throw new RuntimeException('Els tiquets només es poden liquidar (cobrar).');
+            $sel = array_values(array_filter((array)($_POST['sel'] ?? []), fn($x) => preg_match('/^TIQ\|\d+\|[0-9.]+\|\d+\|[0-9A-Za-z]{0,4}$/', (string)$x)));
+            if (!$sel) throw new RuntimeException('Marca algun tiquet.');
+            $fec = (string)($_POST['fliq'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
+            $banc = trim((string)($_POST['banc'] ?? '')); if ($banc === '' || !q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $banc])) throw new RuntimeException('Posa una subcompta (caixa / banc) que existeixi.');
+            $impT = trim((string)($_POST['imp'] ?? '')); $fets = 0;
+            db()->beginTransaction();
+            foreach ($sel as $s) {
+                [, $tie, $nz, $doc, $ay] = explode('|', $s);
+                $r = q1("SELECT g_cli, g_sal FROM t44cre WHERE tienda = ? AND g_numz = ? AND g_doc = ? AND COALESCE(g_any, '') = ? AND (g_pag IS NULL OR g_pag <> 'C') FOR UPDATE", [(int)$tie, (float)$nz, (int)$doc, $ay]);
+                if (!$r) continue;
+                $pen = round((float)$r['g_sal'], 2); if ($pen <= 0) continue;
+                $imp = (count($sel) === 1 && $impT !== '') ? round((float)str_replace(',', '.', $impT), 2) : $pen;   // un de sol: es pot cobrar només una part
+                if ($imp <= 0 || $imp > $pen + 0.001) throw new RuntimeException("L'import no pot ser més gran del que falta per cobrar (" . number_format($pen, 2, ',', '.') . ').');
+                $nou = round($pen - $imp, 2);
+                if ($nou <= 0.004) ex("UPDATE t44cre SET g_sal = 0, g_pag = 'C' WHERE tienda = ? AND g_numz = ? AND g_doc = ? AND COALESCE(g_any, '') = ?", [(int)$tie, (float)$nz, (int)$doc, $ay]);
+                else ex("UPDATE t44cre SET g_sal = ? WHERE tienda = ? AND g_numz = ? AND g_doc = ? AND COALESCE(g_any, '') = ?", [$nou, (int)$tie, (float)$nz, (int)$doc, $ay]);
+                ex('INSERT INTO tiqcob (tienda, g_numz, g_doc, g_any, g_cli, cob_fec, cob_imp, cob_cta, creat) VALUES (?,?,?,?,?,?,?,?,NOW())', [(int)$tie, (float)$nz, (int)$doc, $ay, (int)$r['g_cli'], $fec, $imp, mb_substr($banc, 0, 30)]);
+                $fets++;
+            }
+            db()->commit(); $msg = t('Tiquets cobrats') . ': ' . $fets;
+            registre('cobros', 'tiquets · ' . $fets . ' · ' . $banc);
+            goto consulta;
+        }
         if ($alb) {                                                           // ---- ALBARANS (cobrament d'albarà, taula albpag) ----
             $acc = (string)($_POST['accio'] ?? ''); $clis = [];
             db()->beginTransaction();
@@ -152,6 +204,20 @@ if (!empty($g['nonorma'])) $w[] = 'v.alb_fecn IS NULL';
 $rs = [];
 $mostrat = isset($g['buscar']);   // 1.63 (l'usuari, com FACWIN): en entrar no surt res fins que es prem «Mostrar dades»
 if (!$mostrat) { /* graella buida */ }
+elseif ($tiq) {   // 1.72: TIQUETS fiats (t44cre) amb els mateixos noms de columna. Previsió = per cobrar · Històric = tots (també els cobrats)
+    $wt = ['c.g_fec BETWEEN ? AND ?']; $pt = [$des, $fin];
+    if ($tieF) { $wt[] = 'c.tienda = ?'; $pt[] = $tieF; }
+    if (!$hist) $wt[] = "(c.g_pag IS NULL OR c.g_pag <> 'C') AND COALESCE(c.g_sal, 0) > 0";
+    foreach (['doc' => 'c.g_doc', 'cod' => 'c.g_cli'] as $k => $c) { if ((int)($g[$k . '_i'] ?? 0)) { $wt[] = "$c >= ?"; $pt[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $wt[] = "$c <= ?"; $pt[] = (int)$g[$k . '_f']; } }
+    try { $rs = q("SELECT 'TIQ' alb_clavef, c.tienda alb_any, c.g_doc alb_num, CONCAT('TIQ|', c.tienda, '|', c.g_numz, '|', c.g_doc, '|', COALESCE(c.g_any, '')) xid, '' alb_serie,
+            CONCAT(c.g_doc, ' · Z ', ROUND(c.g_numz)) alb_clave, c.g_fec alb_fecf, COALESCE((SELECT MAX(x.cob_fec) FROM tiqcob x WHERE x.tienda = c.tienda AND x.g_numz = c.g_numz AND x.g_doc = c.g_doc), c.g_fec) alb_fec,
+            c.g_cli alb_cli, COALESCE(NULLIF(c.g_nomc, ''), (SELECT k.cli_nom FROM t12cli k WHERE k.tienda = c.tienda AND k.cli_cod = c.g_cli LIMIT 1)) raz, c.g_tot alb_ptsf,
+            CASE WHEN c.g_pag = 'C' OR COALESCE(c.g_sal, 0) <= 0 THEN c.g_tot ELSE c.g_sal END alb_pts,
+            CASE WHEN c.g_pag = 'C' OR COALESCE(c.g_sal, 0) <= 0 THEN COALESCE((SELECT x.cob_cta FROM tiqcob x WHERE x.tienda = c.tienda AND x.g_numz = c.g_numz AND x.g_doc = c.g_doc ORDER BY x.id DESC LIMIT 1), 'Botiga') ELSE '' END alb_cta,
+            0 alb_rem, CONCAT('Botiga ', c.tienda) alb_ctab, NULL alb_fecn, NULL alb_est, NULL alb_hor, ROUND(COALESCE(c.g_sal, 0), 2) pend
+            FROM t44cre c WHERE " . implode(' AND ', $wt) . ' ORDER BY c.g_fec, c.tienda, c.g_doc LIMIT 1500', $pt); }
+    catch (Throwable $e) { error_log('erpweb cobpag tiquets: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
+}
 elseif ($alb) {   // ALBARANS: amb els mateixos noms de columna que els venciments (així la graella és la mateixa)
     // 1.60 (l'usuari: «esta pantalla es igual que el cobros i pagos de facturas»): Previsió = els albarans amb el que falta per cobrar (fila d'albpag);
     // Històric = UNA LÍNIA PER COBRAMENT (albcob: dia, import, subcompta), com els venciments liquidats. Tornar a previsió desfà el cobrament marcat.
@@ -193,7 +259,7 @@ try { $rs = q("SELECT v.*, t.$tr raz FROM `$tb` v LEFT JOIN `$tn` t ON t.$tk = v
 catch (Throwable $e) { error_log('erpweb cobpag: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 if (!empty($g['imp'])) {   // 1.62: Llistat (A4, com els altres llistats): la mateixa selecció que es veu a la pantalla
     require __DIR__ . '/inc/llistat.php';
-    $titol = $alb ? t('Cobraments Albarans') : t('Cobraments i Pagaments Factures') . ' · ' . t($cob ? 'Cobrament' : 'Pagament') . ($acomp ? ' · ' . t('A Compte') : '');
+    $titol = $tiq ? t('Cobraments Tiquets') . ($tieF ? ' · ' . t('Botiga') . ' ' . $tieF : '') : ($alb ? t('Cobraments Albarans') : t('Cobraments i Pagaments Factures') . ' · ' . t($cob ? 'Cobrament' : 'Pagament')) . ($acomp ? ' · ' . t('A Compte') : '');
     $titol .= ' · ' . t($hist ? 'Històric' : 'Previsió');
     $en = fn($x) => number_format((float)$x, 2, ',', '.'); $dl = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
     $emp = ficha_empresa();
@@ -211,25 +277,94 @@ if (!empty($g['imp'])) {   // 1.62: Llistat (A4, com els altres llistats): la ma
 }
 head('Gestió Cobrament-Pagament');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-finestra($alb ? 'Cobrament albarà' : 'Gestió Cobrament-Pagament', 'cobrament', $alb
+$entrada = !isset($_GET['tip']);   // 1.72: en entrar, només les icones
+finestra($alb ? 'Cobrament albarà' : 'Gestió Cobrament-Pagament', 'cobrament', $entrada ? [['sortir', 'Sortir', 'href:inici.php']] : ($tiq
+    ? [['cercar', 'Cercar client (F2)', 'id:bbusca'], ['euro', 'Sumar els marcats', 'id:bsuma'], ['imprimir', 'Llistat', 'id:bllis'], ['ok', 'Mostrar dades', 'id:bmostra'], '|',
+       ['desar', 'Liquidar', 'id:bliq'], ['sortir', 'Sortir', 'href:inici.php']]
+    : ($alb
     // 1.62 (l'usuari, amb la captura de FACWIN): lupa, Norma 34/19, Crear remesa, A compte, Sumar, Llistat, paperera, Mostrar dades; Sortir a la dreta
     ? [['cercar', 'Cercar client (F2)', 'id:bbusca'], ['tresoreria', 'Crear remesa', null], ['nou', 'Afegir albarà', 'id:bacomp'], ['euro', 'Sumar els marcats', 'id:bsuma'], ['imprimir', 'Llistat', 'id:bllis'],
        ['esborrar', 'Esborrar', null], ['ok', 'Mostrar dades', 'id:bmostra'], '|', ['desar', 'Liquidar', 'id:bliq'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']]
     : [['cercar', $cob ? 'Cercar client (F2)' : 'Cercar proveïdor (F2)', 'id:bbusca'], ['txt', $cob ? 'Norma 19' : 'Norma 34', 'id:bnorma'], ['tresoreria', 'Crear remesa', $acomp ? null : 'id:bremesa'], ['nou', 'A compte', 'id:bacomp'],
        ['euro', 'Sumar els marcats', 'id:bsuma'], ['imprimir', 'Llistat', 'id:bllis'], ['esborrar', 'Esborrar de l\'històric', 'id:besb'], ['ok', 'Mostrar dades', 'id:bmostra'], '|',
-       ['desar', 'Liquidar', 'id:bliq'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']],
+       ['desar', 'Liquidar', 'id:bliq'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']])),
     $avis);
 $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
 ?>
 <?php // Filtres col·locats com la FACWIN (captura de l'usuari, 21/11/2026): a l'esquerra Pagament/Cobrament i Sèrie; Document, Venciment i Codi
       // amb Inicial/Final un sota l'altre i les caselles a sota; a la dreta el quadre Subcompta. ?>
 <?php // 1.61 (l'usuari): el rètol de la pantalla a la primera línia (dins de l'Oficina la barra de títol de la finestra no surt) ?>
-<div class="cprot"><?= h(t($alb ? 'Cobraments Albarans' : ($cob ? 'Cobraments i Pagaments Factures · Cobrament' : 'Cobraments i Pagaments Factures · Pagament'))) ?><?= $acomp ? ' · ' . h(t('A Compte')) : '' ?></div>
-<style>.cprot{font:700 17px Tahoma,Arial,sans-serif;color:#1d3f7a;padding:2px 4px 6px}</style>
-<form method="get" id="fbusca" class="cpfil2" action="cobpag.php"><input type="hidden" name="buscar" value="1">
+<?php $tipAra = $entrada ? '' : ($tiq ? 'tiq' : ($alb ? 'alb' : ($cob ? 'cob' : 'pag'))); ?>
+<div class="cprot"><?= h(t('Cobraments i Pagaments')) ?><?= $entrada ? '' : ' · ' . h(t(['tiq' => 'Tiquets', 'alb' => 'Albarans', 'cob' => 'Factures (cobrament)', 'pag' => 'Pagaments (proveïdors)'][$tipAra])) ?><?= $acomp ? ' · ' . h(t('A Compte')) : '' ?></div>
+<?php // 1.72 (l'usuari, igual que el Cobros del tpvweb): les icones; en clicar-ne una, la finestreta demana la botiga (tiquets) i el client / proveïdor ?>
+<div class="cretip<?= $entrada ? ' gran' : '' ?>" id="creTip"><?php foreach (['tiq' => ['🎫', 'TIQUETS'], 'alb' => ['📄', 'ALBARANS'], 'cob' => ['🧾', 'FACTURES'], 'pag' => ['💸', 'PAGAMENTS']] as $k => [$ic, $tx]) echo '<button type="button" data-k="' . $k . '"' . ($tipAra === $k ? ' class="on"' : '') . '>' . $ic . '<b>' . h(t($tx)) . '</b></button>'; ?></div>
+<dialog id="dcli" class="dacomp"><form method="dialog" onsubmit="return false">
+  <h3 id="dctit"></h3>
+  <label class="c" id="dcbot"><span><?= h(t('Botiga')) ?></span><select id="dctie"><option value=""></option><?php try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) echo '<option value="' . (int)$r['em_cod'] . '"' . ($tieF === (int)$r['em_cod'] ? ' selected' : '') . '>' . h((int)$r['em_cod'] . ' - ' . trim((string)$r['em_nom'])) . '</option>'; } catch (Throwable $e) {} ?></select></label>
+  <label class="c"><span id="dccl"><?= h(t('Codi client')) ?></span><input id="dccli" class="n" style="width:10ch;font-size:18px" autocomplete="off" inputmode="numeric" title="F2: <?= h(t('Cercar pel nom')) ?>"> <button type="button" id="dcf2" class="bcopia"><?= icona_f('cercar', 16) ?> F2</button></label>
+  <p id="dcnom" style="min-height:1.4em;font-size:16px;margin:4px 0"></p>
+  <p class="fila"><button type="button" id="dcok"><?= h(t('Acceptar')) ?></button><button type="button" class="sec" id="dcno"><?= h(t('Sortir')) ?></button></p>
+</form></dialog>
+<dialog id="dtcli" class="dcerca ample"><div class="ftitol"><b><?= h(t('Clients de la botiga')) ?></b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="<?= h(t('Tancar')) ?>">✕</button></form></div>
+  <div class="dcos"><input type="search" id="tq" placeholder="<?= h(t('Nom, codi o telèfon')) ?>" autocomplete="off"><ul class="resultats cols" id="tres"></ul></div></dialog>
+<style>.cprot{font:700 17px Tahoma,Arial,sans-serif;color:#1d3f7a;padding:2px 4px 6px}
+.cretip{display:flex;gap:10px;margin:0 0 8px;max-width:640px}.cretip button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:24px;padding:4px;border:2px solid #999;border-radius:8px;background:#f6f6f6;cursor:pointer;color:#000}
+.cretip button b{font-size:13px;color:#000;font-weight:700}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}
+.cretip.gran{max-width:900px;margin:30px auto}.cretip.gran button{font-size:48px;padding:22px 8px}.cretip.gran button b{font-size:18px}
+.dacomp{border:1px solid #888;padding:14px 18px;font:14px Tahoma,Arial}.dacomp h3{margin:0 0 8px}.dacomp label.c{display:flex;gap:8px;align-items:center;margin:8px 0}.dacomp label.c > span{width:10ch}</style>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, K = '', tm = null, OK = null;
+  var TIT = { tiq: <?= json_encode(t('Tiquets')) ?>, alb: <?= json_encode(t('Albarans')) ?>, cob: <?= json_encode(t('Factures')) ?>, pag: <?= json_encode(t('Pagaments')) ?> };
+  var eu = function (v) { return (+v || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var api = function (q) { return fetch('cobpag.php?' + q, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) { if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json(); }); };
+  var tT = function () { return K === 'tiq' ? 'T' : (K === 'pag' ? 'P' : 'A'); };
+  window.cpObreCli = function (k) {   // la finestreta: botiga (tiquets) i codi del client / proveïdor
+    K = k; OK = null; $('dctit').textContent = <?= json_encode(t('Cobraments i Pagaments')) ?> + ' · ' + TIT[k];
+    $('dcbot').hidden = k !== 'tiq'; $('dccl').textContent = k === 'pag' ? <?= json_encode(t('Codi proveïdor')) ?> : <?= json_encode(t('Codi client')) ?>;
+    $('dccli').value = ''; $('dcnom').textContent = ''; $('dcli').showModal();
+    if (k === 'tiq' && !$('dctie').value) $('dctie').focus(); else if (k === 'tiq') obreT(); else $('dccli').focus();
+  };
+  document.querySelectorAll('#creTip [data-k]').forEach(function (b) { b.addEventListener('click', function () { window.cpObreCli(b.dataset.k); }); });
+  // mentre s'escriu el codi: existeix?
+  function mira() { var c = $('dccli').value.trim(); OK = null; if (!/^\d+$/.test(c)) { $('dcnom').textContent = ''; return; }
+    api('f=nomcli&t=' + tT() + '&c=' + encodeURIComponent(c) + '&tie=' + encodeURIComponent($('dctie').value || 0)).then(function (d) {
+      if ($('dccli').value.trim() !== c) return; OK = d.ok ? d : null;
+      $('dcnom').innerHTML = d.ok ? '<span style="color:#1b7f2a">✔ <b>' + esc(d.n) + '</b> (#' + d.c + ') · Enter</span>' : '<span style="color:#b00020">✖ ' + esc(<?= json_encode(t('No existeix · Enter: cercar pel nom')) ?>) + '</span>';
+    }).catch(function () {}); }
+  $('dccli').addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(mira, 250); });
+  function cerca() {   // pel nom: tiquets = clients de la botiga (primer els que deuen) · la resta, la cerca de clients / proveïdors
+    if (K === 'tiq') { if (!$('dctie').value) { $('dctie').focus(); return; } obreT(); return; }
+    window.erpCercaCamp($('dccli'), { tipus: K === 'pag' ? 'proveidors' : 'clients' });
+  }
+  $('dccli').addEventListener('change', function () { if (K !== 'tiq') { clearTimeout(tm); mira(); } });
+  $('dccli').addEventListener('keydown', function (e) {
+    if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); cerca(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (OK) ves(); else cerca(); }
+  }, true);
+  $('dcf2').addEventListener('click', cerca);
+  $('dctie').addEventListener('change', function () { $('dccli').value = ''; $('dcnom').textContent = ''; OK = null; if ($('dctie').value) obreT(); });
+  function obreT() { $('dtcli').showModal(); $('tq').value = ''; cercaT(); $('tq').focus(); }
+  function cercaT() { var q = $('tq').value.trim();
+    api('f=tcli&tie=' + encodeURIComponent($('dctie').value) + '&q=' + encodeURIComponent(q)).then(function (d) {
+      $('tres').innerHTML = (d.files || []).map(function (c) { return '<li><a href="#" data-c="' + c.c + '" data-n="' + esc(c.n) + '"><span class="rc">' + c.c + '</span><span>' + esc(c.n) + '</span><small>' + (+c.deu ? '<b>' + eu(c.deu) + ' €</b>' : esc(c.tel || '')) + '</small></a></li>'; }).join('') || '<li class="mut">—</li>';
+    }).catch(function () {}); }
+  $('tq').addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(cercaT, 250); });
+  $('tres').addEventListener('click', function (e) { var a = e.target.closest('[data-c]'); if (!a) return; e.preventDefault(); $('dtcli').close(); $('dccli').value = a.dataset.c; OK = { c: +a.dataset.c, n: a.dataset.n }; ves(); });
+  $('dcok').addEventListener('click', function () { if (OK) ves(); else { mira(); if (!$('dccli').value.trim()) cerca(); } });
+  $('dcno').addEventListener('click', function () { $('dcli').close(); });
+  function ves() {   // la llista d'aquell client: Previsió, venciments de tot el període
+    if (!OK) return; var u = new URLSearchParams({ tip: K, buscar: '1', prev: '1', cod_i: String(OK.c), cod_f: String(OK.c) });
+    if (K === 'tiq') u.set('tie', $('dctie').value);
+    location = 'cobpag.php?' + u.toString();
+  }
+<?php if ($entrada): ?>  setTimeout(function () { var b = document.querySelector('#creTip button'); if (b) b.focus(); }, 50);
+<?php endif; ?>})();
+</script>
+<?php if ($entrada) { finestra_fi(); foot(); exit; }   // 1.72: en entrar, només les icones ?>
+<form method="get" id="fbusca" class="cpfil2" action="cobpag.php"><input type="hidden" name="buscar" value="1"><input type="hidden" name="tip" value="<?= h($tipAra) ?>"><?php if ($tiq): ?><input type="hidden" name="tie" value="<?= $tieF ?: '' ?>"><?php endif; ?>
   <div class="cpc1">
-    <fieldset class="caixeta cptip"><label class="k"><input type="radio" name="tip" value="pag"<?= $cob ? '' : ' checked' ?>> <?= h(t('Pagament')) ?></label><label class="k"><input type="radio" name="tip" value="cob"<?= $cob && !$alb ? ' checked' : '' ?>> <?= h(t('Cobrament')) ?></label>
-      <label class="k" title="<?= h(t('Cobrament d\'albarans (com FACWIN Cobrament albarà)')) ?>"><input type="radio" name="tip" value="alb"<?= $alb ? ' checked' : '' ?>> <?= h(t('Albarans')) ?></label></fieldset>
     <?php if (veu_serie()): ?><fieldset class="caixeta cpser"><span><?= h(t('Sèrie')) ?></span><label class="k"><input type="checkbox" name="totes" value="1"<?= !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? 'A')) ?>" style="width:4ch"></fieldset><?php endif; ?>
   </div>
   <div class="cpcol"><b><?= h(t('Document')) ?></b>
@@ -245,8 +380,8 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
     <div class="cpk"><label class="k"><input type="checkbox" name="nonorma" value="1"<?= !empty($g['nonorma']) ? ' checked' : '' ?>> <?= h(t('No Norma Bancària')) ?></label></div>
   </div>
   <div class="cpcol"><b><?= h(t('Codi')) ?></b>
-    <label class="cpl"><span><?= h(t('Inicial')) ?></span><input name="cod_i" value="<?= h((string)($g['cod_i'] ?? '')) ?>" class="n" style="width:9ch" data-cerca="<?= $cob ? 'clients' : 'proveidors' ?>"></label>
-    <label class="cpl"><span><?= h(t('Final')) ?></span><input name="cod_f" value="<?= h((string)($g['cod_f'] ?? '')) ?>" class="n" style="width:9ch" data-cerca="<?= $cob ? 'clients' : 'proveidors' ?>"></label>
+    <label class="cpl"><span><?= h(t('Inicial')) ?></span><input name="cod_i" value="<?= h((string)($g['cod_i'] ?? '')) ?>" class="n" style="width:9ch" data-cerca="<?= $tiq ? '' : ($cob ? 'clients' : 'proveidors') ?>"></label>
+    <label class="cpl"><span><?= h(t('Final')) ?></span><input name="cod_f" value="<?= h((string)($g['cod_f'] ?? '')) ?>" class="n" style="width:9ch" data-cerca="<?= $tiq ? '' : ($cob ? 'clients' : 'proveidors') ?>"></label>
     <fieldset class="caixeta cpsc"><div><span><?= h(t('Inicial')) ?></span><span><?= h(t('Final')) ?></span></div>
       <div><b><?= h(t('Subcompta')) ?></b><input name="sc_i" value="<?= h((string)($g['sc_i'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"><input name="sc_f" value="<?= h((string)($g['sc_f'] ?? '')) ?>" style="width:11ch" data-cerca="subctes"></div></fieldset>
   </div>
@@ -262,7 +397,7 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
   <p class="fila"><button type="button" id="liqok"><?= h(t('Liquidar')) ?></button><button type="button" class="sec" id="liqno"><?= h(t('Sortir')) ?></button></p></dialog>
 <div class="rej cpgrid"><table><thead><tr><th><input type="checkbox" id="cptots" title="<?= h(t('Marcar tots')) ?>"></th><th><?= h(t('Sèrie')) ?></th><th><?= h(t($alb ? 'Albarà' : 'Document')) ?></th><th><?= h(t($alb ? 'Data albarà' : 'Data')) ?></th><th><?= h(t($alb ? 'Data cobrament' : 'Venciment')) ?></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Raó Social')) ?></th>
   <th class="n"><?= h(t($alb ? 'Total Alb.' : 'Total Fra.')) ?></th><th class="n"><?= h(t($alb ? ($hist ? 'Import' : 'Pendent') : 'Import')) ?></th><th><?= h(t('Subcompta')) ?></th><th class="n"><?= h(t($alb ? '' : 'Remesa')) ?></th><th><?= h(t($alb ? '' : 'Previsió')) ?></th><th><?= h(t($alb ? '' : 'Norma')) ?></th></tr></thead><tbody>
-<?php $tot = 0.0; foreach ($rs as $r) { $tot += (float)$r['alb_pts']; $id = $r['alb_clavef'] . '|' . $r['alb_any'] . '|' . $r['alb_num'];
+<?php $tot = 0.0; foreach ($rs as $r) { $tot += (float)$r['alb_pts']; $id = $r['xid'] ?? ($r['alb_clavef'] . '|' . $r['alb_any'] . '|' . $r['alb_num']);   // 1.72: tiquets, xid (botiga|Z|tiquet|any)
   // 1.60: el quadre de baix cobra sempre l'ALBARÀ (fila d'albpag), també des d'una línia de cobrament de l'Històric
   echo '<tr' . ($alb ? ' data-sel="' . h($r['pid'] ? 'ALB|' . $r['alb_any'] . '|' . $r['pid'] : '') . '" data-alb="' . h((string)$r['alb_clave']) . '" data-raz="' . h((string)$r['raz']) . '" data-tot="' . h((string)$r['alb_ptsf']) . '" data-pen="' . h((string)$r['pend']) . '" data-fact="' . h((string)$r['fact']) . '" data-cta="' . h($r['alb_clavef'] === 'COB' && $r['alb_cta'] !== '✔' ? (string)$r['alb_cta'] : '') . '" data-cobs="' . h((string)($r['cobs'] ?? '')) . '"' : '') . (trim((string)$r['alb_cta']) !== '' && $r['alb_clavef'] !== VENC_ACOMPTE ? ' class="pagat"' : '') . ' title="' . h($r['alb_est'] === 'A' ? t('Pagat amb entrega a compte') . ' ' . $r['alb_hor'] : ($r['alb_clavef'] === VENC_ACOMPTE ? t('Entrega a compte: Total = entregat, Import = per aplicar') : '')) . '"><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)($r['alb_serie'] ?? '')) . '</td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td><b>' . h($dd($r['alb_fec'])) . '</b></td><td class="n">' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
      . '<td class="n">' . ($r['alb_ptsf'] !== null ? $m($r['alb_ptsf']) : '') . '</td><td class="n">' . $m($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . (int)$r['alb_rem'] . '</td><td>' . h((string)$r['alb_ctab']) . '</td><td>' . h($dd($r['alb_fecn'])) . '</td></tr>'; }
@@ -338,17 +473,14 @@ if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t($mostrat ? 'No hi ha Da
 <script>
 (function () {
   var dac = document.getElementById('dacomp');
-  document.getElementById('bacomp').addEventListener('click', function () { dac.showModal(); var p = dac.querySelector('[name=ac_cli],[name=af_num]'); if (p) p.focus(); });
+  var bac = document.getElementById('bacomp'); if (bac) bac.addEventListener('click', function () { dac.showModal(); var p = dac.querySelector('[name=ac_cli],[name=af_num]'); if (p) p.focus(); });
   document.getElementById('acno').addEventListener('click', function () { dac.close(); });
 })();
 (function () {
   var fb = document.getElementById('fbusca'), fl = document.getElementById('fliq'), info = document.getElementById('cpsel');
   // 1.62: LUPA = cercar el client / proveïdor (F2) i mostrar només els seus venciments
-  var ci = fb.querySelector('[name=cod_i]'), cf = fb.querySelector('[name=cod_f]'), perLupa = false;
-  document.getElementById('bbusca').addEventListener('click', function () {
-    if (window.erpCercaCamp && ci) { perLupa = true; window.erpCercaCamp(ci); } else fb.submit();
-  });
-  if (ci) ci.addEventListener('change', function () { if (!perLupa) return; perLupa = false; if (cf) cf.value = ci.value; fb.submit(); });
+  // 1.72: la lupa obre la mateixa finestreta que les icones (botiga i client / proveïdor) per a aquest tipus
+  document.getElementById('bbusca').addEventListener('click', function () { window.cpObreCli(<?= json_encode($tipAra) ?>); });
   document.getElementById('bmostra').addEventListener('click', function () { fb.submit(); });   // 1.60: mostrar la selecció (els filtres)
   // 1.62: Sumar els marcats (sense cap de marcat: tots els de la pantalla), com FACWIN
   var bs = document.getElementById('bsuma');
@@ -397,7 +529,7 @@ if (!$rs) echo '<tr><td colspan="13" class="mut">' . h(t($mostrat ? 'No hi ha Da
   var dies = <?= json_encode(array_map('t', ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'])) ?>;
   function posaDia(i) { var s = i.parentNode.querySelector('.diaset'); if (!s) return; var d = i.value ? new Date(i.value + 'T12:00:00') : null; s.textContent = d && !isNaN(d) ? dies[d.getDay()] : ''; }
   document.querySelectorAll('input.ambdia').forEach(function (i) { posaDia(i); i.addEventListener('change', function () { posaDia(i); }); });
-  document.getElementById('bdesf').addEventListener('click', function () { envia('desfer', fl.dataset.msgd); });
+  var bdf = document.getElementById('bdesf'); if (bdf) bdf.addEventListener('click', function () { envia('desfer', fl.dataset.msgd); });   // 1.72: als tiquets no n'hi ha
 })();
 </script>
 <?php finestra_fi(); foot();

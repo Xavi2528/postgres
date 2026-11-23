@@ -97,6 +97,13 @@ function albpag_taula(): void {
     catch (Throwable $e) {
         try { ex(ALBCOB_CREAR); ex(ALBCOB_OMPLIR); } catch (Throwable $e2) { error_log('erpweb albcob: ' . $e2->getMessage()); }
     }
+    // 1.72: tiqcob = tiquets fiats (t44cre) cobrats a l'Oficina, un cobrament per fila amb la data i la subcompta (per a l'assentament)
+    try { q1('SELECT 1 x FROM tiqcob LIMIT 1'); }
+    catch (Throwable $e) {
+        try { ex("CREATE TABLE IF NOT EXISTS tiqcob (id INT NOT NULL AUTO_INCREMENT, tienda SMALLINT NOT NULL, g_numz DOUBLE NULL, g_doc INT NULL, g_any VARCHAR(4) NULL,
+            g_cli INT NULL, cob_fec DATE NOT NULL, cob_imp DECIMAL(15,2) NOT NULL, cob_cta VARCHAR(30) NULL, creat DATETIME NULL, PRIMARY KEY (id), KEY tiq (tienda, g_numz, g_doc))
+            ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"); } catch (Throwable $e2) { error_log('erpweb tiqcob: ' . $e2->getMessage()); }
+    }
 }
 // ---- 1.60 (l'usuari: «una fila por cobro», «esta pantalla es igual que el cobros i pagos de facturas») ----
 // albcob: UN COBRAMENT PER FILA (dia, import, subcompta, d'on ve), com els venciments liquidats de les factures. albpag continua sent
