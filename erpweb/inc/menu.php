@@ -21,7 +21,7 @@ const MENUS = [
     'Magatzem' => [['Albarans de Compra', 'compra.php?t=alb'], ['Llistat Albarans', 'llistalb.php?doc=albc'], ['Estadística Compra Anual', 'compranu.php'], ['Generar Factures Compra', null], '-',
                    ['Incidències Articles Compra', null], '-', ['Comandes', 'compra.php?t=com'], ['Llistat Comandes', 'llistalb.php?doc=com'], '-',
                    ['Llistat Moviments Magatzem', 'estoc.php?m=mov'], ['Inventari', null], ['Llistat Stock Actual', 'estoc.php?m=stock'], '-',
-                   ['Magatzem', null], ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', null], '-', ['Iniciar Stock', null]],
+                   ['Magatzem', 'materia.php'], ['Fitxa Magatzems', 'fitxes_tpv.php?t=galm', 'nova'], ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', null], '-', ['Iniciar Stock', null]],
     'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat Factures IRPF', null],
                         // 1.75: Gestió Cobrament-Pagament, per l'entrada (icones); els pagaments, amb el filtre Pagament de dins
                        ['Gestió Cobrament-Pagament', 'cobpag.php'], ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',
@@ -257,7 +257,7 @@ const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; n
     ['Comanda Compra', 'obcompra.php?t=com', 'proveidors'], ['ETIQUETA', null, 'etiqueta'], ['Albarans de Compra', 'obcompra.php?t=alb', 'compra'],
     ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', 'encarrecs_display.php', 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
     ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],
-    ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['', '', ''], ['__SORTIR__', '', '']];
+    ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['Magatzem', 'materia.php', 'compra'], ['__SORTIR__', '', '']];   // 1.92: Magatzem = matèries en ús (com FACWIN Alm2)
 function marc_obrador(string $p): void {
     $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}
     $tr = terminal_actual();

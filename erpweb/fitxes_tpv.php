@@ -10,7 +10,9 @@
 //   - ✖ d'una fila EN ÚS no l'esborra si no es tria «Passar a» un altre: llavors primer s'hi passa tot i després s'esborra.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/obrador.php';   // proveed.g_alm (magatzem del proveïdor): ha d'existir per a la fitxa de Magatzems
 require_login();
+prov_alm_columna();
 $ivas = []; try { foreach (q('SELECT g_cod, tpci FROM tiva ORDER BY g_cod') as $r) $ivas[(int)$r['g_cod']] = rtrim(rtrim(number_format((float)$r['tpci'], 2, ',', ''), '0'), ',') . ' %'; } catch (Throwable $e) {}
 // camp => [tipus, etiqueta, mida]   tipus: n (número), t (text), h (hora), s (desplegable) · usos: [taula, columna, què és] que fan servir el codi
 // 1.49 (l'usuari): també les fitxes de General > Grups Generals de FACWIN (codi i nom; taules de l'Oficina, no de cada botiga: 'bot' => false)
@@ -28,6 +30,11 @@ const FT = [
     'gfab'  => FG + ['titol' => 'Centre Fabricació', 'taula' => 'gfab', 'ic' => '🏭', 'grup' => 'gen',
                      'usos' => [['articles', 'art_cfab', 'articles'], ['alblin', 'lin_cfab', 'línies d\'albarans'], ['terminal', 'em_fab', 'terminals']]],
     'gtipo' => FG + ['titol' => 'Tipus Article', 'taula' => 'gtipo', 'ic' => '🔖', 'grup' => 'gen', 'usos' => [['articles', 'art_mod', 'articles'], ['alblin', 'lin_mod', 'línies d\'albarans']]],
+    // 1.92 (l'usuari, 24/11/2026): fitxa de MAGATZEMS (com FACWIN Galm); cada proveïdor treballa amb un (proveed.g_alm)
+    'galm'  => ['titol' => 'Magatzem', 'taula' => 'almacen', 'ic' => '🏬', 'grup' => 'gen', 'cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod', 'bot' => false,
+                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 30]],
+                'usos' => [['proveed', 'g_alm', 'proveïdors'], ['articles', 'art_alm', 'articles'], ['t49ten', 'em_alm', 'botigues'], ['artst', 'art_alm', 'estoc'],
+                           ['albml', 'lin_alm', 'línies d\'albarans de compra'], ['alblin', 'lin_alm', 'línies d\'albarans de venda']]],
     'gcai' => ['titol' => 'Grup Caixa', 'ic' => '🧺', 'grup' => 'tpv', 'bot' => true, 'taula' => 't32cai', 'cen' => 'cen_t32cai', 'clau' => ['g_cod'], 'auto' => 'g_cod',
                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_iva' => ['s', 'I.V.A.', 0]],
                'usos' => [['articles', 'art_tpv', 'articles de l\'Oficina'], ['t11art', 'art_cai', 'articles de les botigues'], ['t21lin', 'tpv_gcai', 'línies de tiquets']]],
