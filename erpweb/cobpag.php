@@ -278,7 +278,9 @@ if (!empty($g['imp'])) {   // 1.62: Llistat (A4, com els altres llistats): la ma
 head('Gestió Cobrament-Pagament');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 $entrada = !isset($_GET['tip']);   // 1.72: en entrar, només les icones
-finestra($entrada ? 'Gestió Cobrament-Pagament' : ($tiq ? 'Cobrament tiquets' : ($alb ? 'Cobrament albarà' : ($cob ? 'Cobrament factures' : 'Pagaments'))) . ($acomp ? ' · A Compte' : ''), 'cobrament',   // 1.74: el nom concret a la barra de dalt $entrada ? [['sortir', 'Sortir', 'href:inici.php']] : ($tiq
+// 1.74: el nom concret a la barra de dalt
+finestra($entrada ? 'Gestió Cobrament-Pagament' : ($tiq ? 'Cobrament tiquets' : ($alb ? 'Cobrament albarà' : ($cob ? 'Cobrament factures' : 'Pagaments'))) . ($acomp ? ' · A Compte' : ''), 'cobrament',
+    $entrada ? [['sortir', 'Sortir', 'href:inici.php']] : ($tiq
     ? [['cercar', 'Cercar client (F2)', 'id:bbusca'], ['euro', 'Sumar els marcats', 'id:bsuma'], ['imprimir', 'Llistat', 'id:bllis'], ['ok', 'Mostrar dades', 'id:bmostra'], '|',
        ['desar', 'Liquidar', 'id:bliq'], ['sortir', 'Sortir', 'href:inici.php']]
     : ($alb
