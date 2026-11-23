@@ -21,6 +21,7 @@ finestra($titol, 'compra', llistat_botons());
   </div>
   <label class="c"><span><?= h(t('Article')) ?></span><input name="art" class="n" style="width:9ch" data-cerca="articles"></label>
   <label class="c"><span><?= h(t('Lot')) ?></span><input name="lot" style="width:20ch"></label>
+  <p class="mut"><?= h(t("També surten els lots de FABRICACIÓ dels obradors (el proveïdor és l'obrador).")) ?></p>
   <?php if ($m === 'traz'): ?><p class="mut"><?= h(t('Només els albarans de compra marcats per a traçabilitat.')) ?></p><?php endif; ?>
 </div></div>
 </form>
