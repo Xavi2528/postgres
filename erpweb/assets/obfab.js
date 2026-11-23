@@ -46,8 +46,10 @@
   function detallDoc() { var tp = $('fDocProd'), tm = $('fDocMat'); tp.innerHTML = ''; tm.innerHTML = ''; var x = docs[docSel];
     $('fDetT').textContent = x ? (x.s + x.n + ' · ' + (x.ref || x.fd || '') + (x.kc ? ' · DOC. ' + x.kc : '')) : ''; if (!x) return;
     post('productes', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x) return;
+      // (l'usuari) només els productes FABRICATS: ni els que estan a zero ni la llista de la fórmula
+      d.ls = d.ls.filter(function (l) { return num(l.can) > 0; });
       d.ls.forEach(function (l) { var tr = document.createElement('tr'); if (!num(l.can)) tr.className = 'zero'; td(tr, l.d); td(tr, num(l.can) ? q3(num(l.can)) : '—', 'n'); tp.appendChild(tr); });
-      if (!d.ls.length) buit(tp, 2, es ? 'Esta fórmula no tiene productos.' : 'Aquesta fórmula no té productes.'); });
+      if (!d.ls.length) buit(tp, 2, es ? 'Todavía no se ha fabricado nada: ACABAR para poner las piezas.' : 'Encara no s\'ha fabricat res: ACABAR per posar-hi les peces.'); });
     post('linies', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x) return;
       d.mat.forEach(function (l) { var tr = document.createElement('tr'); td(tr, l.a); td(tr, l.d); td(tr, +l.uni ? q3(num(l.uni)) : '', 'n'); td(tr, +l.env ? q3(num(l.env)) : '', 'n'); td(tr, q3(num(l.can)), 'n'); tm.appendChild(tr); }); }); }
   // Tocar la icona: es tria i es demanen les peces de cada producte de la fórmula (ACABAR)
