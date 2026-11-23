@@ -207,7 +207,7 @@
   // PER ENVASOS (1.97): cada producte amb el seu ENVÀS (safata 3×20, caixa...; es canvia tocant-lo), quants ENVASOS i quantes SOLTES: peces = envasos × envàs + soltes.
   // Es toca la casella (Envasos o Soltes) i es tecleja. Sense envasos, només les peces. Els envasos de compra es descompten de l'estoc en desar.
   var aca = [], acaSel = -1, acaCamp = 'n', acaBuf = '', totsEnv = [];   // totsEnv: tots els envasos de fabricació (per als productes que no en tenen cap)
-  function llEnv(v) { return (v || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), def: +e.def }; }); }
+  function llEnv(v) { return (v || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), x: e.x || '', def: +e.def }; }); }
   function envDe(l) { return (l.envs || []).filter(function (e) { return e.c === l.env; })[0] || null; }
   function pecesAca(l) { var e = envDe(l); return e ? Math.round((l.n * e.q + l.sol) * 1000) / 1000 : l.sol; }
   function obreAcabar() { var x = docs[docSel]; if (!x) return;
@@ -259,7 +259,8 @@
     opc.concat([{ c: 0, d: es ? 'Sin envase (piezas)' : 'Sense envàs (peces)', q: 0 }]).forEach(function (e) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'entusu' + (e.c === l.env && (l.n || l.sol) ? ' on' : ''); b.dataset.c = e.c;
       var ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = e.c ? '📦' : '🥐'; b.appendChild(ic); b.appendChild(document.createTextNode(e.d));
-      if (e.q) { var s = document.createElement('small'); s.textContent = q3(e.q) + (es ? ' piezas' : ' peces'); b.appendChild(s); }
+      // (l'usuari) el nom i la descripció de les línies de l'envàs: «4 × 20 + 1 × 19 = 99 peces»
+      if (e.q || e.x) { var s = document.createElement('small'); s.textContent = e.x || (q3(e.q) + (es ? ' piezas' : ' peces')); b.appendChild(s); }
       g.appendChild(b); });
     $('fEnvT').textContent = l.d + ' · ' + (es ? '¿qué envase?' : 'quin envàs?'); $('fEnvD').showModal();
     $('fEnvL').onclick = function (ev) { var b = ev.target.closest('.entusu'); if (!b) return; $('fEnvD').close(); fet(+b.dataset.c); }; }
@@ -292,7 +293,7 @@
   $('fAcaArt').addEventListener('click', function () { demana(D.msgCodi, '').then(function (v) { v = parseInt(v, 10); if (!v) return;
     post('art', { a: v }).then(function (d) { if (d.error) { avis(d.error, true); return; }
       if (d.tots) totsEnv = llEnv(d.tots);
-      var envs = (d.envs || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), def: +e.def }; }), def = envs.filter(function (e) { return e.def; })[0] || envs[0] || null;
+      var envs = llEnv(d.envs), def = envs.filter(function (e) { return e.def; })[0] || envs[0] || null;
       var i = aca.findIndex(function (x) { return x.a === d.a; });
       if (i < 0) { aca.push({ a: d.a, d: d.d, envs: envs, env: def ? def.c : 0, n: 0, sol: 0, vis: true }); i = aca.length - 1; }
       triaEnvas(i); }); }); });
