@@ -13,7 +13,10 @@ $fac = $doc === 'fac'; $compra = in_array($doc, ['albc', 'com'], true);
 [$tp, $tpk, $tpr] = $compra ? ['proveed', 'g_cod', 'g_des'] : ['clients', 'cli_cod', 'cli_raz'];
 $tip = in_array($g['tip'] ?? '', ['gen', 'tot', 'det'], true) ? $g['tip'] : 'gen';
 $w = ['a.`any` BETWEEN ? AND ?', 'a.alb_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
-if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $w[] = 'a.alb_serie = ?'; $p[] = $s; }
+// (l'usuari, 2.24) UNA o VÀRIES sèries (series[]); cap o «Totes» = totes. (serie = la d'abans, una sola)
+$sers = array_values(array_unique(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9]/', '', (string)$x), (array)($g['series'] ?? [])), 'strlen')));
+if (!$sers && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') $sers = [$s];
+if (empty($g['totes']) && $sers) { $w[] = 'a.alb_serie IN (' . implode(',', array_fill(0, count($sers), '?')) . ')'; $p = array_merge($p, $sers); }
 foreach (['cli_i' => 'a.alb_cli >= ?', 'cli_f' => 'a.alb_cli <= ?', 'num_i' => 'a.alb_num >= ?', 'num_f' => 'a.alb_num <= ?'] as $k => $c) if ((int)($g[$k] ?? 0)) { $w[] = $c; $p[] = (int)$g[$k]; }
 $vies = array_values(array_filter(array_map('intval', (array)($g['via'] ?? [])), fn($v) => $v >= 1 && $v <= 9));
 if ($vies) { $w[] = 'a.alb_via IN (' . implode(',', array_fill(0, count($vies), '?')) . ')'; $p = array_merge($p, array_map('strval', $vies)); }
