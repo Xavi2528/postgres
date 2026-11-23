@@ -393,7 +393,31 @@
         tornaLlista(d.msg, x.k); }); });
 
   // ============ PRODUCCIÓ: el gastat i el fabricat del dia ============
-  function resum() { var f = $('fResFec').value;
+  // (l'usuari, 2.22) PRODUCCIÓ: es demana el TREBALLADOR que prem el botó, es crea l'ALBARÀ de matèries de cada fabricació del dia i se n'ensenya la llista
+  var prodTreb = 0, albs = [];
+  function albarans() { var f = $('fResFec').value, tb = $('fResA'); tb.innerHTML = '';
+    post('produccio', { fec: f, treb: prodTreb || 0 }).then(function (d) { if (d.error) { avis(d.error, true); return; } if ($('fResFec').value !== f) return;
+      albs = d.ls || []; tb.innerHTML = '';
+      albs.forEach(function (a, i) { var tr = document.createElement('tr'); tr.dataset.i = i; if (+a.nou) tr.className = 'nou';
+        td(tr, a.alb); td(tr, a.fab); td(tr, a.for + (+a.m && +a.m !== 1 ? ' × ' + q3(+a.m) : '')); td(tr, String(a.mat.length), 'n'); td(tr, eur(num(a.cost)) + ' €', 'n');
+        td(tr, (+a.nou ? (es ? '✔ ahora · ' : '✔ ara · ') : '') + a.at + (a.tn ? ' · 👤 ' + a.tn : '')); tb.appendChild(tr); });
+      if (!albs.length) buit(tb, 6, es ? 'Ninguna fabricación este día.' : 'Cap fabricació aquest dia.');
+      if (+d.nous) avis((es ? 'Albaranes de materias creados: ' : 'Albarans de matèries creats: ') + d.nous); }); }
+  $('fResA').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return;   // tocar-ne un: les seves matèries a sota (o s'amaguen)
+    var nx = tr.nextElementSibling; if (nx && nx.classList.contains('rdet')) { nx.remove(); return; }
+    var a = albs[+tr.dataset.i], dt = document.createElement('tr'); dt.className = 'rdet'; var c = document.createElement('td'); c.colSpan = 6;
+    c.textContent = a.mat.map(function (m) { return m.a + ' ' + m.d + ': ' + q3(num(m.can)); }).join(' · '); dt.appendChild(c); tr.after(dt); });
+  $('fResImp').addEventListener('click', function () { if (!albs.length) return;   // un ALBARÀ per fabricació, amb les matèries gastades
+    var escH = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var w = window.open('', '_blank'); if (!w) { avis(es ? 'El navegador ha bloqueado la ventana de impresión.' : "El navegador ha blocat la finestra d'impressió.", true); return; }
+    var html = albs.map(function (a) { return '<section><h2>' + escH((es ? 'Albarán de materias ' : 'Albarà de matèries ') + a.alb) + '</h2><p>' + escH((es ? 'Fabricación ' : 'Fabricació ') + a.fab + ' · ' + a.for + ' · ' + dma($('fResFec').value) + (a.tn ? ' · ' + a.tn : '')) + '</p>'
+      + '<table><thead><tr><th>Art.</th><th>' + (es ? 'Materia' : 'Matèria') + '</th><th class="n">' + (es ? 'Cantidad' : 'Quantitat') + '</th><th class="n">' + (es ? 'Coste' : 'Cost') + '</th></tr></thead><tbody>'
+      + a.mat.map(function (m) { return '<tr><td>' + escH(m.a) + '</td><td>' + escH(m.d) + '</td><td class="n">' + escH(q3(num(m.can))) + '</td><td class="n">' + escH(eur(num(m.imp))) + ' €</td></tr>'; }).join('')
+      + '</tbody><tfoot><tr><td></td><td>TOTAL</td><td></td><td class="n">' + escH(eur(num(a.cost))) + ' €</td></tr></tfoot></table></section>'; }).join('');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + escH(es ? 'Producción ' : 'Producció ') + escH(dma($('fResFec').value)) + '</title><style>body{font:13px system-ui,Arial;margin:10mm}section{page-break-inside:avoid;margin-bottom:8mm}h2{margin:0 0 2px;font-size:16px}p{margin:0 0 4px;color:#444}'
+      + 'table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ccc;padding:3px 6px;text-align:left}.n{text-align:right}tfoot td{font-weight:700}</style></head><body>' + html + '<script>window.onload=function(){window.print();}<\/script></body></html>');
+    w.document.close(); });
+  function resum() { var f = $('fResFec').value; albarans();
     post('resum', { fec: f }).then(function (d) {
       if (d.error) { avis(d.error, true); return; }
       [['mat', 'fResM', 'fResMt'], ['prod', 'fResP', 'fResPt']].forEach(function (x) { var tb = $(x[1]), tot = 0; tb.innerHTML = '';
@@ -403,7 +427,10 @@
       $('fResN').textContent = d.nf + (es ? (d.nf === 1 ? ' fabricación' : ' fabricaciones') : (d.nf === 1 ? ' fabricació' : ' fabricacions')); }); }
   function mouRes(n) { var x = new Date($('fResFec').value + 'T12:00:00'); if (isNaN(x)) x = new Date(); x.setDate(x.getDate() + n);
     $('fResFec').value = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); resum(); }
-  $('fRes').addEventListener('click', function () { var x = docs[docSel]; if (x && x.f) $('fResFec').value = x.f; $('fResD').showModal(); resum(); });
+  $('fRes').addEventListener('click', function () { var x = docs[docSel];
+    post('trebs').then(function (d) { if (d.error) { avis(d.error, true); return; }   // (2.22) primer, QUI prem PRODUCCIÓ (treballador actiu)
+      trebs = (d.trebs || []).map(function (t) { return { c: +t.c, d: t.d }; }); if (!trebUlt) trebUlt = +d.treb || 0;
+      demanaTreb(es ? 'PRODUCCIÓN' : 'PRODUCCIÓ', function (t) { prodTreb = t; if (x && x.f) $('fResFec').value = x.f; $('fResD').showModal(); resum(); }); }); });
   $('fResFec').addEventListener('change', resum);
   $('fResAnt').addEventListener('click', function () { mouRes(-1); }); $('fResSeg').addEventListener('click', function () { mouRes(1); });
   $('fResX').addEventListener('click', function () { $('fResD').close(); });

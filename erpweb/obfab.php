@@ -42,6 +42,8 @@ function fab_taula(): void {
     if (!q1("SHOW COLUMNS FROM fab_envas LIKE 'lot'")) ex('ALTER TABLE fab_envas ADD COLUMN treb INT NULL, ADD COLUMN lot VARCHAR(25) NULL, ADD KEY k_lot (lot), ADD KEY k_treb (treb)');
     // 2.14 (l'usuari): VERD = pendent; en tocar-la es posa TARONJA (en curs: s'hi estan posant les peces); ACABADA = VERMELL
     if (!q1("SHOW COLUMNS FROM fabricacio LIKE 'iniciat'")) ex('ALTER TABLE fabricacio ADD COLUMN iniciat DATETIME NULL');
+    // 2.22 (l'usuari): PRODUCCIÓ crea l'albarà de consum de cada fabricació del dia: quan (prod_at) i qui ha premut el botó (prod_treb)
+    if (!q1("SHOW COLUMNS FROM fabricacio LIKE 'prod_at'")) ex('ALTER TABLE fabricacio ADD COLUMN prod_at DATETIME NULL, ADD COLUMN prod_treb INT NULL');
     // 2.20 (l'usuari): QUI ha pesat la fórmula (treb) i el MINUT en què s'ha pesat (pesat)
     if (!q1("SHOW COLUMNS FROM fabricacio LIKE 'pesat'")) ex('ALTER TABLE fabricacio ADD COLUMN pesat DATETIME NULL');
     // i de CADA LÍNIA de matèria: pesada o no, qui i quan (una fórmula oberta es pot pesar en una o dues vegades)
@@ -236,6 +238,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             db()->commit();
             registre('fab_peces', "Fabricació {$x['fab_clave']}: $nP línies" . ($gasta ? ', ' . count($gasta) . ' envasos de compra' : ''));
             json_out(['ok' => 1, 'msg' => t('Peces desades') . ': ' . $c['alb_serie'] . $c['alb_num'] . ' · ' . $nP . ' ' . t('productes') . ($gasta ? ' · ' . t('envasos gastats') . ': ' . count($gasta) : '')]);
+        }
+        if ($f === 'produccio') {        // (l'usuari, 2.22) PRODUCCIÓ: l'ALBARÀ de matèries de cada fabricació del dia (es crea ara amb el treballador que prem el botó) i la llista
+            $fec = (string)($_POST['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Data no vàlida.');
+            $y = (int)substr($fec, 0, 4); $treb = (int)($_POST['treb'] ?? 0) ?: null;
+            $wO = fab_obrador_sessio() ? ' AND c.alb_cli = ' . (int)fab_obrador_sessio() : '';
+            $fs = q("SELECT x.fab_clave, x.cons_clave, x.for_des, x.masses, x.prod_at, x.prod_treb, c.alb_serie s, c.alb_num n FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
+                     WHERE x.`any` = ? AND c.alb_fec = ?$wO ORDER BY c.alb_num", [$y, $fec]);
+            $tn = []; try { foreach (q('SELECT g_cod, g_des FROM trabajo') as $r) $tn[(int)$r['g_cod']] = trim((string)$r['g_des']); } catch (Throwable $e) {}
+            $ls = []; $nous = 0;
+            foreach ($fs as $x) {
+                $kc = (string)$x['cons_clave']; $cc = $kc !== '' ? q1('SELECT alb_serie, alb_num, alb_fec FROM albmc WHERE `any` = ? AND alb_clave = ?', [$y, $kc]) : null; if (!$cc) continue;
+                $nou = empty($x['prod_at']);
+                if ($nou) { ex('UPDATE fabricacio SET prod_at = NOW(), prod_treb = ? WHERE `any` = ? AND fab_clave = ?', [$treb, $y, $x['fab_clave']]); $x['prod_at'] = date('Y-m-d H:i:s'); $x['prod_treb'] = $treb; $nous++; }
+                $mat = q('SELECT lin_art a, lin_des d, -lin_can can, -lin_imp imp FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$y, $kc]);
+                $ls[] = ['alb' => $cc['alb_serie'] . $cc['alb_num'], 'fab' => $x['s'] . $x['n'], 'for' => (string)$x['for_des'], 'm' => (float)$x['masses'], 'nou' => $nou ? 1 : 0,
+                         'at' => date('d/m H:i', strtotime((string)$x['prod_at'])), 'tn' => $tn[(int)$x['prod_treb']] ?? '', 'cost' => round(array_sum(array_map(fn($m) => (float)$m['imp'], $mat)), 2), 'mat' => $mat];
+            }
+            if ($nous) registre('fab_produccio', "$fec: $nous albarans de matèries" . ($treb ? " (treb $treb)" : ''));
+            json_out(['ok' => 1, 'ls' => $ls, 'nous' => $nous]);
         }
         if ($f === 'resum') {            // PRODUCCIÓ: el que s'ha fabricat i el que s'ha gastat de cada matèria, sumant totes les fabricacions del dia
             $fec = (string)($_POST['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Data no vàlida.');
@@ -474,6 +495,9 @@ head('Fabricació');
   <div class="rcap"><b><?= h(t('Producció del dia')) ?></b>
    <button type="button" id="fResAnt" aria-label="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="fResFec" value="<?= $avui ?>"><button type="button" id="fResSeg" aria-label="<?= h(t('Dia següent')) ?>">▶</button>
    <span id="fResN"></span><button type="button" class="rx" id="fResX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
+  <?php // (l'usuari, 2.22) els ALBARANS de consum de cada fabricació del dia (creats en prémer PRODUCCIÓ, amb el treballador) ?>
+  <div class="ralbs"><div class="rhd"><b><?= h(t('Albarans de matèries de cada fabricació')) ?></b><button type="button" class="fx" id="fResImp">🖨️ <?= h(t('IMPRIMIR')) ?></button></div>
+   <div class="obllista"><table><thead><tr><th><?= h(t('Albarà')) ?></th><th><?= h(t('Fabricació')) ?></th><th><?= h(t('Fórmula')) ?></th><th class="n"><?= h(t('Matèries')) ?></th><th class="n"><?= h(t('Cost')) ?></th><th><?= h(t('Creat')) ?></th></tr></thead><tbody id="fResA"></tbody></table></div></div>
   <div class="rcos">
    <div class="obllista"><table><thead><tr><th><?= h(t('Gastat (matèries)')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Cost')) ?></th></tr></thead><tbody id="fResM"></tbody><tfoot id="fResMt"></tfoot></table></div>
    <div class="obllista"><table><thead><tr><th><?= h(t('Fabricat')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Cost')) ?></th></tr></thead><tbody id="fResP"></tbody><tfoot id="fResPt"></tfoot></table></div>
@@ -500,7 +524,9 @@ head('Fabricació');
 .obfabr .fico.on{box-shadow:0 0 0 4px #1f6fd0}
 .obfabr .fdet{display:flex;flex-direction:column;gap:6px;min-height:0}
 .obfabr .fdtit{font:800 17px system-ui;color:#a0522d;padding:2px 4px;min-height:1.4em}
-.obfabr .fprod{flex:1.3}.obfabr .fmat{flex:1}.obfabr .fmat[hidden],.obfabr .fx[hidden]{display:none!important}
+.obfabr .fprod{flex:1.3}.obfabr .fmat{flex:1}.obfres .ralbs{padding:6px 10px}.obfres .ralbs .rhd{display:flex;align-items:center;gap:10px;margin-bottom:4px}.obfres .ralbs .rhd b{flex:1;color:#5d3a17}
+.obfres .ralbs .obllista{max-height:30vh;overflow:auto}.obfres .ralbs tr.nou td{background:#e9f7ea;font-weight:700}.obfres .ralbs tr[data-i]{cursor:pointer}
+.obfabr .fmat[hidden],.obfabr .fx[hidden]{display:none!important}
 .obfabr .fprod td{font-size:18px}.obfabr .fprod td.n{font-weight:800;color:#2e7d32}.obfabr .fprod tr.zero td.n{color:#999}
 .obfabr .fcap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 4px}.obfabr .fcap .fnom{font:700 17px system-ui;color:#a0522d;flex:1;min-width:10em}
 .obfabr .fcap input{font-size:16px;width:12em}.obfabr .fcap .fx{min-width:84px;min-height:46px;font-size:12px}.obfabr .fcap .fx b{font-size:22px;color:#1d56a5}
