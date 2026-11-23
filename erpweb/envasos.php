@@ -39,6 +39,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
         $compra = !empty($_POST['compra']) ? 1 : 0; $art = $compra ? ((int)($_POST['art'] ?? 0) ?: null) : null;
         if ($compra && (!$art || !q1('SELECT 1 x FROM articles WHERE art_cod = ?', [$art]))) throw new RuntimeException(t("Un envàs de compra necessita l'article amb què es compra i porta l'estoc."));
         // (l'usuari) DOS blocs: files 1 × quantitat 1 + files 2 × quantitat 2 = les peces de la safata (el 2n, si cal)
+        if (!$conte && $uni !== 'K') {   // no desar un envàs que no sap quantes peces té (p. ex. files posades i la quantitat buida)
+            if ((int)($_POST['files'] ?? 0) && !$N($_POST['per_fila'] ?? 0)) throw new RuntimeException(t('Falta la Quantitat 1 (peces de cada fila).'));
+            if ((int)($_POST['files2'] ?? 0) && !$N($_POST['per_fila2'] ?? 0)) throw new RuntimeException(t('Falta la Quantitat 2 (peces de cada fila).'));
+            if (!$N($_POST['per_fila'] ?? 0) && !$N($_POST['per_fila2'] ?? 0)) throw new RuntimeException(t("Posa quantes peces hi caben (Files × Quantitat)."));
+        }
         $row = ['codi' => $c, 'nom' => mb_substr($nom, 0, 40), 'tipus' => $tip, 'unitat' => $uni,
                 'files' => (int)($_POST['files'] ?? 0) ?: null, 'per_fila' => $N($_POST['per_fila'] ?? 0) ?: null,
                 'files2' => (int)($_POST['files2'] ?? 0) ?: null, 'per_fila2' => $N($_POST['per_fila2'] ?? 0) ?: null,
@@ -64,6 +69,7 @@ $desc = function (array $e) use ($q3): string {       // «3 × 20 = 60 peces»,
     $u = ($e['unitat'] ?? 'P') === 'K' ? 'kg' : t('peces');
     if (!empty($e['conte_env'])) return $q3($e['conte_n']) . ' × ' . ($e['conte_nom'] ?? '?') . ' = ' . $q3($e['quantitat']) . ' ' . $u;
     if (($e['unitat'] ?? 'P') === 'K') return $q3($e['kg']) . ' kg';
+    if ((float)($e['quantitat'] ?? 0) <= 0) return '⚠ ' . t('Falta la quantitat');   // envasos d'abans desats sense peces
     $b = []; if ((float)$e['per_fila'] > 0) $b[] = ((int)$e['files'] ?: 1) . ' × ' . $q3($e['per_fila']);
     if ((float)($e['per_fila2'] ?? 0) > 0) $b[] = ((int)($e['files2'] ?? 0) ?: 1) . ' × ' . $q3($e['per_fila2']);
     return ($b && ($b[0] !== '1 × ' . $q3($e['quantitat']) || count($b) > 1) ? implode(' + ', $b) . ' = ' : '') . $q3($e['quantitat']) . ' ' . $u;   // «3 × 20 + 1 × 10 = 70 peces»
@@ -103,8 +109,8 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
    <label><?= h(t('Es compta en')) ?><select name="unitat" id="eUni"><?php foreach (ENV_UNI as $k => $v) echo '<option value="' . $k . '"' . ($f['unitat'] === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label></div>
   <fieldset id="eSol"><legend><?= h(t('Què hi cap')) ?></legend>
    <?php // (l'usuari) DOS blocs: files 1 × quantitat 1 + files 2 × quantitat 2 = les peces de la safata (el 2n, si cal) ?>
-   <div class="fila ep"><label><?= h(t('Files 1')) ?><input type="number" name="files" min="1" value="<?= h((string)$f['files']) ?>" style="width:5em" placeholder="3" class="eCalc"></label>
-    <span class="ex">×</span><label><?= h(t('Quantitat 1')) ?><input type="text" inputmode="decimal" name="per_fila" value="<?= h($q3($f['per_fila'])) ?>" style="width:6em" placeholder="20" class="eCalc"></label></div>
+   <div class="fila ep"><label><?= h(t('Files 1')) ?><input type="number" name="files" min="1" value="<?= h((string)$f['files']) ?>" style="width:5em" class="eCalc"></label>
+    <span class="ex">×</span><label><?= h(t('Quantitat 1')) ?><input type="text" inputmode="decimal" name="per_fila" value="<?= h($q3($f['per_fila'])) ?>" style="width:6em" class="eCalc"></label></div>
    <div class="fila ep"><span class="ex">+</span><label><?= h(t('Files 2')) ?><input type="number" name="files2" min="1" value="<?= h((string)($f['files2'] ?? '')) ?>" style="width:5em" class="eCalc"></label>
     <span class="ex">×</span><label><?= h(t('Quantitat 2')) ?><input type="text" inputmode="decimal" name="per_fila2" value="<?= h($q3($f['per_fila2'] ?? '')) ?>" style="width:6em" class="eCalc"></label>
     <span class="ex">=</span><b class="tot" id="eTot"></b></div>
@@ -118,7 +124,7 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
    <?= $f['art_des'] ? '<small class="mut">' . h((string)$f['art_des']) . '</small>' : '' ?></div>
    <small class="mut"><?= h(t("Si no es marca, l'envàs sempre hi és (no porta estoc).")) ?></small></fieldset>
   <div class="fila"><label><?= h(t('Baixa')) ?><input type="date" name="baixa" value="<?= h((string)$f['baixa']) ?>"></label>
-   <?= $f['codi'] ? '<span class="tot">= ' . h($desc($f + ['conte_nom' => ''])) . '</span>' : '' ?></div>
+   <?= $f['codi'] && $f['conte_env'] ? '<span class="tot">= ' . h($desc($f + ['conte_nom' => ''])) . '</span>' : '' ?></div>
   <div class="fila"><button type="submit">✔ <?= h(t('Desar')) ?></button>
    <?php if ($f['codi']): ?><button type="submit" name="esborrar" value="1" formnovalidate onclick="return confirm('<?= h(t("Esborrar l'envàs?")) ?>')">🗑 <?= h(t('Esborrar')) ?></button><?php endif; ?></div>
  </form>
@@ -132,8 +138,11 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
     document.getElementById('eArt').hidden = !cp.checked; calc(); }
   // total de peces a la vista: files 1 × quantitat 1 + files 2 × quantitat 2
   function calc() { var v = function (n) { var x = parseFloat(String((document.querySelector('.envs [name=' + n + ']') || {}).value || '').replace(',', '.')); return isNaN(x) ? 0 : x; };
+    var es = document.documentElement.lang === 'es', o = document.getElementById('eTot');
     var t = (v('files') || 1) * v('per_fila') + (v('per_fila2') ? (v('files2') || 1) * v('per_fila2') : 0);
-    document.getElementById('eTot').textContent = t ? (Math.round(t * 1000) / 1000).toString().replace('.', ',') + ' ' + (document.documentElement.lang === 'es' ? 'piezas' : 'peces') : ''; }
+    var falta = (v('files') && !v('per_fila')) ? 1 : (v('files2') && !v('per_fila2')) ? 2 : 0;   // files posades i quantitat buida: avís, no un total enganyós
+    o.style.color = falta ? '#b3261e' : '';
+    o.textContent = falta ? (es ? 'Falta la Cantidad ' : 'Falta la Quantitat ') + falta : t ? (Math.round(t * 1000) / 1000).toString().replace('.', ',') + ' ' + (es ? 'piezas' : 'peces') : ''; }
   [u, c, cp].forEach(function (e) { e.addEventListener('change', mostra); });
   document.querySelectorAll('.envs .eCalc').forEach(function (e) { e.addEventListener('input', calc); }); mostra();
   var nom = document.querySelector('.envs input[name=nom]'); if (nom && !nom.value) nom.focus();   // fitxa en blanc: a punt per escriure el nom del següent

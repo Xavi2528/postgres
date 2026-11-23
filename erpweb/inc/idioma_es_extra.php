@@ -48,6 +48,8 @@ return [
     "Marca amb quins envasos es prepara aquest article i quin és el per defecte (posa l'«Envàs General»: Caixa × Env. als albarans)." => 'Marca con qué envases se prepara este artículo y cuál es el de por defecto (pone el «Envase General»: Caja × Env. en los albaranes).',
     'Soltes' => 'Sueltas', 'envasos gastats' => 'envases gastados', 'Per files' => 'Por filas', 'Per quantitat' => 'Por cantidad', 'Quantitat (peces)' => 'Cantidad (piezas)',
     'Files 1' => 'Filas 1', 'Quantitat 1' => 'Cantidad 1', 'Files 2' => 'Filas 2', 'Quantitat 2' => 'Cantidad 2',
+    'Falta la Quantitat 1 (peces de cada fila).' => 'Falta la Cantidad 1 (piezas de cada fila).', 'Falta la Quantitat 2 (peces de cada fila).' => 'Falta la Cantidad 2 (piezas de cada fila).',
+    'Posa quantes peces hi caben (Files × Quantitat).' => 'Pon cuántas piezas caben (Filas × Cantidad).', 'Falta la quantitat' => 'Falta la cantidad',
     'Envàs desat' => 'Envase guardado', 'Ja pots crear-ne un altre.' => 'Ya puedes crear otro.',
     'Classificació' => 'Clasificación', 'Magatzem' => 'Almacén', 'Fabricació i magatzem' => 'Fabricación y almacén',
     "A Fabricació només surten els de fabricació (i els de tots dos)." => 'En Fabricación solo salen los de fabricación (y los de los dos).',
