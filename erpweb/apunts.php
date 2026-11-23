@@ -9,10 +9,9 @@ require_login();
 $any = any_actual();
 $n = (int)($_GET['n'] ?? 0); $nou = isset($_GET['nou']) || !$n; $pred = isset($_GET['pred']);
 // 1.65 (l'usuari): SÈRIE A / B dels apunts (com FACWIN, que la canviava amb F5; a la web F9). lin_clave = sèrie + número, numeració
-// i saldos de cada sèrie a part. Només amb el permís de veure sèries; sense, sempre la A. La sèrie triada es recorda a la sessió.
-$ser = 'A';
-if (veu_serie()) { $sx = strtoupper((string)($_GET['s'] ?? ($_SESSION['apunt_ser'] ?? 'A'))); $ser = $sx === 'B' ? 'B' : 'A'; }
-$_SESSION['apunt_ser'] = $ser;
+// i saldos de cada sèrie a part. Només amb el permís de veure sèries; sense, sempre la A.
+// 1.66 (l'usuari): en sortir de la pantalla i tornar-hi a entrar, sempre la A: la sèrie només va a l'adreça (?s=B) mentre s'hi treballa.
+$ser = (veu_serie() && strtoupper((string)($_GET['s'] ?? 'A')) === 'B') ? 'B' : 'A';
 $msg = ''; $err = '';
 $NUM = fn($v) => (float)str_replace(',', '.', trim((string)$v));
 
