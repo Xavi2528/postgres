@@ -77,6 +77,8 @@ if ($a === 'caja') {
         'tarifas' => tarifes_caixa(),
         'arts'    => (object)$arts,
         'precios' => (object)$precios,
+        // 3.05 (l'usuari): amb Control stock, els productes de FABRICACIÓ (fórmula a l'Oficina): si no n'hi ha, la caixa pregunta si es fabriquen
+        'fab'     => (function () { try { require_once __DIR__ . '/inc/fab_auto.php'; return fabauto_arts(); } catch (Throwable $e) { return []; } })(),
         'presencia' => cfg('presencia') !== false,
         'cajeros' => lista_cajeros(),
         'cobros'  => q('SELECT g_cod c, g_des n, g_cli cli, g_val val FROM t41tip WHERE g_cobt = 1 ORDER BY g_cod'),   // en l'ordre del codi, com el tpvwin
@@ -856,6 +858,18 @@ function art_memo_oficina(int $art): string {
         if (!nombre_base_ok($base)) return '';
         return trim((string)(q1("SELECT art_memo FROM `$base`.articles WHERE art_cod = ?", [$art])['art_memo'] ?? ''));
     } catch (Throwable $e) { return ''; }   // encara sense la columna (no s'ha obert cap fitxa d'article a l'Oficina) o sense permís
+}
+// ---------- 3.05: FABRICACIÓ AUTOMÀTICA (Control stock): quant en falta d'un producte de fabricació, i fer-lo (SÍ de la caixa) ----------
+if ($a === 'fab_falta') {
+    require_once __DIR__ . '/inc/fab_auto.php';
+    json_out(['falta' => fabauto_falta((int)($_GET['art'] ?? 0), (float)str_replace(',', '.', (string)($_GET['can'] ?? '0')))]);
+}
+if ($a === 'fab_auto' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); session_write_close();
+    require_once __DIR__ . '/inc/fab_auto.php';
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    try { json_out(['ok' => 1, 'msg' => fabauto_fer((int)($in['art'] ?? 0), round((float)($in['can'] ?? 0), 3))]); }
+    catch (Throwable $e) { error_log('tpvweb fab_auto: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? 'No es pot fabricar ara (base de dades).' : $e->getMessage()]); }
 }
 // ---------- ARTÍCULO: comentario y alérgenos (botones Comentari / Al·lèrgens) ----------
 if ($a === 'art_info') {

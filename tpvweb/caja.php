@@ -610,10 +610,24 @@ function askNum(titulo, cb) {
   $('numOk').onclick = () => { const n = parseFloat($('numIn').value.replace(',', '.')); if (isNaN(n) || n === 0) { $('numErr').textContent = 'Número no válido'; return; } shut('mNum'); cb(n); };
   $('numIn').onkeydown = e => { if (e.key === 'Enter') $('numOk').click(); };
 }
+// 3.05 (l'usuari): amb CONTROL STOCK, si un producte de FABRICACIÓ no té prou estoc, es pregunta si es fabrica automàticament (només SÍ o NO).
+// SÍ = una fabricació a l'Oficina (fórmula de l'article) del que falta; l'estoc de la botiga el suma. NO = es ven igual (com fins ara).
+let fabPreguntant = false;
+async function fabComprova(art) {
+  if (fabPreguntant || !D.fab || !D.fab.includes(+art)) return;
+  const tot = lines.filter(l => +l.art === +art).reduce((s, l) => s + (+l.can || 0), 0); if (tot <= 0) return;
+  const j = await api('fab_falta', '&art=' + art + '&can=' + tot); if (!j || !(+j.falta > 0)) return;
+  const A = D.arts[art], n = +j.falta;
+  fabPreguntant = true;
+  const si = await siNo('No hi ha estoc de ' + (A ? A[0] : art) + '. Vols fabricar-ne ' + String(n).replace('.', ',') + ' automàticament?');
+  fabPreguntant = false; if (!si) return;
+  const r = await apiPost('fab_auto', {art: +art, can: n});
+  toast(r && r.ok ? '🏭 ' + r.msg : ((r && r.error) || 'No s\'ha pogut fabricar.'));
+}
 function addArt(art, btnTar, forcedQty) {
   const A = D.arts[art]; if (!A) return;
   const tar = btnTar || tarifa;
-  const push = (can, pre, man) => { lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0}); sel = lines.length - 1; buf = ''; pintaTicket(); };
+  const push = (can, pre, man) => { lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) fabComprova(art); };
   const precio = precioArt(art, tar) || 0;
   const b = buf === '-' ? '-1' : buf;
   if (A[2]) {                                  // precio libre: el importe se teclea
