@@ -2,15 +2,19 @@
 // Fabricació del mode obrador (24/11/2026, demanat per l'usuari; com la pantalla de Fabricació del FACWIN que fan servir — més nova que les fonts de 2008):
 //   Llista: NUM. (F...) · DATA · REFERÈNCIA · FÓRMULA (nom + HORA) · DOC. (document de consum) i, a sota, les matèries (Art., Descripció, Caixa, Env., Quantitat).
 //   Barra: esborrar · PRODUCCIÓ (el gastat i el fabricat del dia) · FÓRMULA (obre la fórmula) · IMPRIMIR · TOTS (també les acabades) · ACABAR · NOU.
-//   NOU: es tria la FÓRMULA i quantes masses; surten les seves matèries (es poden retocar) i en ACCEPTAR es desa:
-//     - la FABRICACIÓ a les compres (albmc), sèrie «Serie Fabricació» del terminal (em_ser, F si no n'hi ha), proveïdor = el fabricant del terminal (em_prov);
-//     - el DOCUMENT DE CONSUM (albmc/albml): les matèries en NEGATIU (surten de l'estoc), amb el comptador de la primera sèrie (com FACWIN: «DOC. A342»).
+//   NOU: es tria l'OBRADOR amb icones (proveïdors amb la casella «Obrador», com els treballadors en entrar; si només n'hi ha un, sol),
+//     la FÓRMULA i quantes masses; surten les seves matèries (es poden retocar) i en ACCEPTAR es desa:
+//     - la FABRICACIÓ a les compres (albmc), SÈRIE F OBLIGATÒRIA (l'usuari: un proveïdor d'obrador treballa amb la F i no fa factures), proveïdor = l'obrador;
+//     - el DOCUMENT DE CONSUM (albmc/albml), també sèrie F: les matèries en NEGATIU (surten de l'estoc).
+//     Les línies van al MAGATZEM de l'obrador (proveed.g_alm); si no en té, al de cada article.
 //   ACABAR: es posa quantes peces han sortit de cada producte d'aquesta fórmula (articles.art_ctai = la fórmula): són les línies de la fabricació
 //     (en positiu, al cost de l'article) i entren a l'estoc. Es pot tornar a ACABAR per corregir-ho (es reescriu, no se suma).
 //   L'estoc de l'Oficina ja es calcula amb entrades (albml) − sortides (alblin). No fan factura ni comptabilitat. Lots i traçabilitat: Fase 2.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/obrador.php';   // proveïdors d'obrador: sèrie F obligatòria, sense factures, magatzem
 require_login();
+prov_alm_columna();
 $any = any_actual();
 $N = fn($v) => (float)str_replace(',', '.', (string)$v);
 
@@ -21,12 +25,11 @@ function fab_taula(): void {
         PRIMARY KEY (`any`, fab_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     $_SESSION['fab_taula_ok2'] = 1;
 }
-/** Sèrie de fabricació i fabricant del terminal; sèrie del consum = la primera sèrie (com FACWIN). */
-function fab_terminal(): array {
-    $tr = terminal_actual();
-    $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($tr['em_ser'] ?? ''))) ?: 'F';
-    $sc = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)(q1('SELECT g_cod FROM gserie ORDER BY g_cod LIMIT 1')['g_cod'] ?? 'A'))) ?: 'A';
-    return [$serie, (int)($tr['em_prov'] ?? 0), $sc];
+/** Obrador (proveïdor d'obrador) per defecte: el del terminal (em_prov) si és d'obrador; si només n'hi ha un, aquest. */
+function fab_obrador_defecte(array $obs): int {
+    $p = (int)(terminal_actual()['em_prov'] ?? 0);
+    foreach ($obs as $o) if ($o['c'] === $p) return $p;
+    return count($obs) === 1 ? $obs[0]['c'] : 0;
 }
 /** Envàs de compra d'una matèria (artprov): per a les columnes Caixa / Env. */
 function fab_env(int $art): float { return (float)(q1('SELECT MAX(COALESCE(art_cenv, 0)) e FROM artprov WHERE art_cod = ?', [$art])['e'] ?? 0); }
@@ -75,7 +78,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
             $mat = $x['cons_clave'] ? q('SELECT lin_art a, lin_des d, -lin_uni uni, lin_env env, -lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $x['cons_clave']]) : [];
             $prod = q('SELECT lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $x['fab_clave']]);
-            json_out(['ok' => 1, 'mat' => $mat, 'prod' => $prod, 'fec' => q1('SELECT alb_fec FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']])['alb_fec'] ?? null,
+            $cab = q1('SELECT alb_fec, alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']]);
+            json_out(['ok' => 1, 'mat' => $mat, 'prod' => $prod, 'fec' => $cab['alb_fec'] ?? null, 'prov' => (int)($cab['alb_cli'] ?? 0),
                       'ref' => $x['ref'], 'fc' => $x['for_cod'], 'fd' => $x['for_des'], 'm' => $x['masses']]);
         }
         if ($f === 'formules') {         // per als botons de tria: totes les fórmules, amb el seu grup
@@ -104,11 +108,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             db()->beginTransaction();
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, (string)($d['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
             $c = q1('SELECT alb_serie, alb_num, alb_cli, alb_fec FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']]);
+            $almO = prov_alm((int)$c['alb_cli']);                   // el que s'ha fabricat entra al magatzem de l'obrador
             $ls = [];
             foreach ((array)($d['ls'] ?? []) as $l) {
                 $can = round($N($l['can'] ?? 0), 4); if ($can <= 0) continue;
                 $a = q1('SELECT art_cod, art_des, COALESCE(art_cos, 0) cos, art_gru, art_alm FROM articles WHERE art_cod = ?', [(int)($l['a'] ?? 0)]); if (!$a) continue;
-                $ls[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => $can, 'pre' => (float)$a['cos'], 'gru' => $a['art_gru'], 'alm' => (int)($a['art_alm'] ?? 0)];
+                $ls[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => $can, 'pre' => (float)$a['cos'], 'gru' => $a['art_gru'], 'alm' => $almO ?: (int)($a['art_alm'] ?? 0)];
             }
             fab_doc($any, $x['fab_clave'], (string)$c['alb_serie'], (int)$c['alb_num'], (int)$c['alb_cli'], (string)$c['alb_fec'], $ls, (string)$x['cons_clave'], (string)$x['ref']);
             ex('UPDATE fabricacio SET acabat = ? WHERE `any` = ? AND fab_clave = ?', [$ls ? date('Y-m-d H:i:s') : null, $any, $x['fab_clave']]);
@@ -138,15 +143,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
         $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
         $fc = q1('SELECT for_cod, for_des FROM forcab WHERE for_cod = ?', [round($N($d['c'] ?? 0), 2)]); if (!$fc) throw new RuntimeException('Tria una fórmula.');
-        [$serie, $prov, $sc] = fab_terminal();
-        if ($prov < 1 || !q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$prov])) throw new RuntimeException("Aquest terminal no té fabricant: posa'l a Empresa > Terminal (Prov.), com a FACWIN.");
+        // l'obrador (proveïdor d'obrador) triat amb les icones; en modificar, el del document
+        $kAnt = (string)($d['k'] ?? '');
+        $prov = $kAnt !== '' ? (int)(q1('SELECT alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kAnt])['alb_cli'] ?? 0) : (int)($d['prov'] ?? 0);
+        $obr = prov_obrador($prov); if (!$obr) throw new RuntimeException("Tria l'obrador.");
+        $serie = SERIE_OBRADOR; $sc = SERIE_OBRADOR;               // obrador: sèrie F obligatòria (fabricació i consum)
         $masses = $N($d['m'] ?? 1) ?: 1; $ref = trim((string)($d['ref'] ?? '')) ?: (string)$fc['for_des'];
         $mat = [];
         foreach ((array)($d['ls'] ?? []) as $l) {
             $can = round($N($l['can'] ?? 0), 4); if ($can <= 0) continue;
             $a = q1('SELECT art_cod, art_des, COALESCE(art_pcom, 0) pcom, art_gru, art_alm FROM articles WHERE art_cod = ?', [(int)($l['a'] ?? 0)]); if (!$a) continue;
             $env = fab_env((int)$a['art_cod']);
-            $mat[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => -$can, 'pre' => (float)$a['pcom'], 'gru' => $a['art_gru'], 'alm' => (int)($a['art_alm'] ?? 0),
+            $mat[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => -$can, 'pre' => (float)$a['pcom'], 'gru' => $a['art_gru'], 'alm' => $obr['alm'] ?: (int)($a['art_alm'] ?? 0),
                       'env' => $env, 'uni' => $env > 0 ? -round($can / $env, 2) : null];
         }
         if (!$mat) throw new RuntimeException('No hi ha cap matèria.');
@@ -177,11 +185,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         json_out(['ok' => 1, 'k' => $k, 'msg' => t('Fabricació desada') . ': ' . $serieF . $num . ' · ' . t('DOC.') . ' ' . $kc . ' (' . count($mat) . ' ' . t('matèries') . ')']);
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb obfab: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
 }
-[$serieT, $provT] = fab_terminal();
+$obs = []; try { $obs = prov_obradors(); } catch (Throwable $e) { error_log('erpweb obfab: ' . $e->getMessage()); }
+$obDef = fab_obrador_defecte($obs);
 $avui = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
 head('Fabricació');
 ?>
-<div class="obpos obfabr inici" id="obf" data-msg-desar="<?= h(t('Desar la fabricació? És correcte?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
+<div class="obpos obfabr inici" id="obf" data-obs="<?= h(json_encode($obs, JSON_UNESCAPED_UNICODE)) ?>" data-obdef="<?= $obDef ?>"data-msg-desar="<?= h(t('Desar la fabricació? És correcte?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Esborrar la fabricació %s i el seu consum? És correcte?')) ?>" data-msg-perd="<?= h(t('Sortir sense desar? Es perdran els canvis.')) ?>"
   data-msg-tria="<?= h(t('Tria una fórmula.')) ?>" data-msg-codi="<?= h(t('Codi de l\'article:')) ?>" data-msg-busca="<?= h(t('Número de fabricació:')) ?>" data-msg-nohi="<?= h(t('No és a la llista.')) ?>"
   data-msg-acabada="<?= h(t('Acabada')) ?>" data-msg-hora="<?= h(t('HORA')) ?>" data-nou="<?= h(t('Nova')) ?>">
@@ -210,7 +219,8 @@ head('Fabricació');
  </div>
  <!-- 2) NOU / MODIFICAR: fórmula, masses i matèries -->
  <section class="L">
-  <div class="obcapv"><label><?= h(t('Data')) ?> <input type="date" id="fFec" value="<?= $avui ?>"></label><span class="info"><?= h(t('Sèrie')) ?> <b><?= h($serieT) ?></b><?= $provT ? '' : ' · <b style="color:#b3261e">' . h(t('Terminal sense fabricant (Prov.)')) . '</b>' ?></span></div>
+  <div class="obcapv"><label><?= h(t('Data')) ?> <input type="date" id="fFec" value="<?= $avui ?>"></label><span class="info"><?= h(t('Sèrie')) ?> <b><?= SERIE_OBRADOR ?></b></span>
+   <button type="button" class="fobr" id="fObr" title="<?= h(t("Canviar l'obrador")) ?>">👤 <span id="fObrNom"></span></button></div>
   <div class="fcap"><span id="fForNom" class="fnom"><?= h(t('Tria una fórmula.')) ?></span>
    <label><?= h(t('Referència')) ?> <input type="text" id="fRef" maxlength="40" autocomplete="off"></label>
    <button type="button" class="fx" id="fMas"><span><?= h(t('Masses')) ?></span><b id="fMasN">1</b></button></div>
@@ -236,6 +246,12 @@ head('Fabricació');
   </div>
  </section>
  <p class="obavis" id="obavis" role="status"></p>
+ <!-- Tria de l'obrador amb icones (com els treballadors en entrar): proveïdors amb la casella «Obrador» -->
+ <dialog id="fObrD" class="obfres obtria" aria-label="<?= h(t("Tria l'obrador")) ?>">
+  <div class="rcap"><b><?= h(t("Tria l'obrador")) ?></b><button type="button" class="rx" id="fObrX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
+  <div class="ricos" id="fObrL"><?php foreach ($obs as $o) echo '<button type="button" class="entusu" data-c="' . $o['c'] . '"><span class="ic" aria-hidden="true">👤</span>' . h($o['d'] ?: t('Proveïdor') . ' ' . $o['c']) . '</button>';
+   if (!$obs) echo '<p class="err">' . h(t("No hi ha cap proveïdor d'obrador: a la fitxa del proveïdor, marca «Obrador» i posa-li el magatzem.")) . '</p>'; ?></div>
+ </dialog>
  <!-- ACABAR: peces fabricades de cada producte -->
  <dialog id="fAcaD" class="obfres" aria-label="<?= h(t('Acabar')) ?>">
   <div class="rcap"><b id="fAcaT"><?= h(t('ACABAR')) ?></b><button type="button" class="rx" id="fAcaX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
@@ -281,6 +297,11 @@ head('Fabricació');
 .obfabr .obfres .obllista td{font-size:17px}.obfabr .obfres tfoot td{font-weight:700;border-top:2px solid #a0522d;background:#fff3d6;position:sticky;bottom:0}
 .obfabr .racab{grid-template-columns:1.4fr 1fr}.obfabr .racab tr{cursor:pointer}.obfabr .racab tr.on td{background:#1f6fd0;color:#fff}
 .obfabr .rkeys{display:flex;flex-direction:column;gap:6px}.obfabr .rkeys .keys{height:auto;flex:1;grid-template-columns:repeat(3,1fr)}.obfabr .rkeys .fx{min-height:60px}
+.obfabr .obfres.obtria{height:auto;max-height:90vh;width:min(900px,96vw)}
+.obfabr .ricos{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;padding:14px;overflow:auto}
+.obfabr .ricos .entusu{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;font:700 18px system-ui;background:linear-gradient(#fff,#ece6d7);border:2px solid #cfc8b3;border-radius:10px;cursor:pointer}
+.obfabr .ricos .entusu .ic{font-size:44px}.obfabr .ricos .entusu:hover,.obfabr .ricos .entusu.on{border-color:#a0522d;background:linear-gradient(#f3d98a,#e6c15c)}
+.obfabr .fobr{font:700 15px system-ui;padding:6px 12px;border:2px solid #a0522d;border-radius:8px;background:#fff8ec;cursor:pointer;color:#a0522d}
 @media (max-width:700px){.obfabr .obfres .rcos{grid-template-columns:1fr}}
 </style>
 <form id="fob" method="post" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"></form>

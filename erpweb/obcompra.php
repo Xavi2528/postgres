@@ -5,7 +5,9 @@
 //   El teclat posa les caixes (si la matèria té envàs: Quantitat = caixes x envàs) o la quantitat. Preu i dte del proveïdor (artprov).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/obrador.php';   // proveïdors d'obrador (sèrie F) i magatzem de cada proveïdor
 require_login();
+prov_alm_columna();
 $any = any_actual();
 $t = ($_GET['t'] ?? '') === 'com' ? 'com' : 'alb';
 [$tc, $tl, $titol] = $t === 'com' ? ['albmped', 'albmlp', 'Comanda Compra'] : ['albmc', 'albml', 'Albarans de Compra'];
@@ -32,9 +34,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
         $fecf = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($d['fecf'] ?? '')) ? $d['fecf'] : $fec;
         $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($d['serie'] ?? 'A'))) ?: 'A';
+        if (prov_obrador($prov)) $serie = SERIE_OBRADOR;           // proveïdor d'obrador: sèrie F obligatòria
+        $almP = prov_alm($prov);                                   // el magatzem del proveïdor, si en té
         $ls = []; $n = 0; $fab = null;
         foreach ((array)($d['ls'] ?? []) as $l) {
             $m = ob_materia($prov, (int)($l['a'] ?? 0)); if (!$m) continue;
+            if ($almP) $m['alm'] = $almP;
             $can = $N($l['can'] ?? 0); $uni = $N($l['uni'] ?? 0); $fab ??= $m['fab'];
             $ls[] = $m + ['num' => ++$n, 'can' => $can, 'uni' => $uni ?: null, 'imp' => round($can * $m['pre'] * (1 - $m['dto'] / 100), 2)];
         }

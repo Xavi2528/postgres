@@ -4,7 +4,9 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/rejilles.php';   // Agenda Telefònica editable
+require __DIR__ . '/inc/obrador.php';    // proveïdors d'obrador: sèrie F, sense factures, magatzem (g_alm)
 require_login();
+prov_alm_columna();
 
 const CAMPS_PROV = [
     // capçalera
@@ -12,7 +14,7 @@ const CAMPS_PROV = [
     'g_te1' => ['t', 12], 'g_te2' => ['t', 12], 'g_te3' => ['t', 12], 'g_mail' => ['t', 90], 'g_al' => ['d'], 'g_baj' => ['d'],
     'cli_con' => ['t', 9], 'g_dni' => ['t', 12], 'g_per' => ['t', 30],
     // dades factura
-    'g_ob' => ['b'], 'g_req' => ['b'], 'cli_serie' => ['k'], 'cli_dto' => ['m'], 'g_ctd' => ['t', 9], 'cli_reb' => ['b'],
+    'g_ob' => ['b'], 'g_alm' => ['k'], 'g_req' => ['b'], 'cli_serie' => ['k'], 'cli_dto' => ['m'], 'g_ctd' => ['t', 9], 'cli_reb' => ['b'],
     'cli_for' => ['k'], 'cli_pag1' => ['t', 2], 'cli_pag2' => ['t', 2], 'g_ver' => ['b'], 'g_mat' => ['b'], 'g_par' => ['t', 9], 'cli_cen' => ['k'],
     // format documents
     'g_impc' => ['k'], 'g_impa' => ['k'], 'g_impf' => ['k'],
@@ -41,6 +43,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // Proveïdor nou (s'ha escrit un codi que no existia): es dona d'alta en desar, com FACWIN
             if (!$existeix) ex("INSERT INTO proveed (g_cod, g_des, g_nom, g_al, cli_serie) VALUES (?,?,?,?,'A')", [$cod, mb_substr($raz, 0, 40), mb_substr($raz, 0, 40), date('Y-m-d')]);
             f_guardar('proveed', CAMPS_PROV, 'g_cod = ?', [$cod]);
+            if (prov_obrador($cod)) ex('UPDATE proveed SET cli_serie = ? WHERE g_cod = ?', [SERIE_OBRADOR, $cod]);   // d'obrador: sèrie F obligatòria
             if (!empty($_POST['rej_prov'])) agenda_desar(2, $cod, (string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [$cod])['g_des'] ?? ''), null);
             db()->commit();
             if (!empty($_POST['seguent'])) { header('Location: proveidors.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
@@ -120,7 +123,8 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
     echo f_pestanyes(['df' => 'Dades Factura', 'ag' => 'Agenda Telefònica', 'fo' => 'Format Documents', 'fa' => 'Factura', 'gr' => 'Gràfic']);
 ?>
 <section id="df" class="pest" role="tabpanel"><div class="dues"><div>
-  <div class="fila"><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_chk('g_req', 'R.Equivalència', $f) ?></div>
+  <div class="fila"><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_sel('g_alm', 'Magatzem', $f, f_opciones('almacen', 'g_cod', 'g_des'), true) ?><?= f_chk('g_req', 'R.Equivalència', $f) ?></div>
+  <p class="ajuda"><?= h(t("Magatzem: on entra el que es compra a aquest proveïdor (i, si és d'obrador, el de la fabricació). Obrador: sèrie F obligatòria i sense factures.")) ?></p>
   <div class="fila"><?= f_sel('cli_serie', 'Sèrie', $f, f_opciones('gserie', 'g_cod', 'g_des'), true) ?><?= f_num('cli_dto', 'Dte', $f, 6) ?><?= f_txt('g_ctd', 'Subcompta Dte', $f, 9, 10) ?></div>
   <?= f_sel('cli_for', 'Tipus Pagament', $f, f_opciones('fpago')) ?>
   <div class="fila"><?= f_chk('g_ver', 'Veure Previsió', $f) ?><?= f_chk('g_mat', 'Factura per Totals', $f) ?></div>

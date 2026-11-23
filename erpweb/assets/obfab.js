@@ -7,6 +7,11 @@
   var docs = [], docSel = -1, tots = false;
   var fab = null, linies = [], sel = -1, buf = '', canvis = false;      // fab: {k, c (fórmula), d, m (masses)}
   var forms = null, grups = [], grupSel = null, pag = 0, PAG = 25;
+  // Obrador (proveïdor d'obrador) triat amb icones; es recorda en aquest aparell
+  var OBS = JSON.parse(D.obs || '[]'), ob = 0;
+  try { ob = +localStorage.getItem('erp_fab_ob') || 0; } catch (e) {}
+  if (!OBS.some(function (o) { return o.c === ob; })) ob = +D.obdef || 0;
+  function nomOb(c) { var o = OBS.filter(function (x) { return x.c === c; })[0]; return o ? o.d : (c ? '#' + c : ''); }
   function num(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; }
   function eur(x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); }
   function q3(x) { return x ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '0'; }
@@ -46,16 +51,26 @@
   $('fFor').addEventListener('click', function () { var x = docs[docSel]; location = 'formula.php' + (x && x.fc ? '?c=' + encodeURIComponent(x.fc) : ''); });
   $('fImp').addEventListener('click', function () { window.print(); });
   $('fSortir').addEventListener('click', function () { location = 'inici.php'; });
-  $('fNou').addEventListener('click', function () { fab = { k: '', c: 0, d: '', m: 1 }; linies = []; sel = -1; canvis = false; $('fRef').value = ''; $('fDocNom').textContent = D.nou; entrada(); });
+  function nou() { fab = { k: '', c: 0, d: '', m: 1, prov: ob }; linies = []; sel = -1; canvis = false; $('fRef').value = ''; $('fDocNom').textContent = D.nou; entrada(); }
+  // NOU: primer l'obrador (amb icones) si n'hi ha més d'un; si només n'hi ha un, directament
+  $('fNou').addEventListener('click', function () { if (OBS.length === 1) { ob = OBS[0].c; nou(); } else triaOb(nou); });
+  var despresOb = null;
+  function triaOb(fer) { despresOb = fer; document.querySelectorAll('#fObrL .entusu').forEach(function (b) { b.classList.toggle('on', +b.dataset.c === ob); }); $('fObrD').showModal(); }
+  $('fObrL').addEventListener('click', function (ev) { var b = ev.target.closest('.entusu'); if (!b) return; ob = +b.dataset.c;
+    try { localStorage.setItem('erp_fab_ob', ob); } catch (e) {}
+    $('fObrD').close(); if (fab && !fab.k) { fab.prov = ob; pintaFab(); } var f = despresOb; despresOb = null; if (f) f(); });
+  $('fObrX').addEventListener('click', function () { despresOb = null; $('fObrD').close(); });
+  $('fObr').addEventListener('click', function () { if (fab && !fab.k) triaOb(null); });   // una fabricació ja desada es queda amb el seu obrador
   function modificar() { var x = docs[docSel]; if (!x) return;
     post('linies', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
-      fab = { k: x.k, c: +d.fc, d: d.fd || '', m: +d.m || 1 }; $('fRef').value = d.ref || ''; if (d.fec) $('fFec').value = d.fec;
+      fab = { k: x.k, c: +d.fc, d: d.fd || '', m: +d.m || 1, prov: +d.prov || 0 }; $('fRef').value = d.ref || ''; if (d.fec) $('fFec').value = d.fec;
       linies = d.mat.map(function (l) { return { a: +l.a, d: l.d, can: num(l.can), env: num(l.env), ok: 1 }; }); sel = linies.length - 1; canvis = false;
       $('fDocNom').textContent = x.s + x.n; entrada(); }); }
 
   // ============ 2) NOU / MODIFICAR ============
   function entrada() { vista(''); buf = ''; avis(''); pintaFab(); pintaLinies(); mostra(); carregaFormules(); }
-  function pintaFab() { $('fForNom').textContent = fab && fab.c ? fab.d : D.msgTria; $('fMasN').textContent = q3(fab ? fab.m : 1); }
+  function pintaFab() { $('fForNom').textContent = fab && fab.c ? fab.d : D.msgTria; $('fMasN').textContent = q3(fab ? fab.m : 1);
+    $('fObrNom').textContent = fab && fab.prov ? nomOb(fab.prov) : (es ? 'Elige el obrador' : "Tria l'obrador"); $('fObr').disabled = !!(fab && fab.k); }
   function carregaFormules() { if (forms) { pintaGrups(); pintaForms(); return; }
     post('formules').then(function (d) { if (d.error) { avis(d.error, true); return; } forms = d.f || []; grups = (d.g || []).filter(function (g) { return forms.some(function (f) { return +f.g === +g.c; }); }); pintaGrups(); pintaForms(); }); }
   function pintaGrups() { var g = $('fGrups'); g.innerHTML = '';
@@ -106,9 +121,11 @@
     demana(D.msgCodi, '').then(function (v) { v = parseInt(v, 10); if (!v) return;
       post('art', { a: v }).then(function (d) { if (d.error) { avis(d.error, true); return; }
         linies.push({ a: d.a, d: d.d, can: q || 1, env: num(d.env), ok: 1 }); sel = linies.length - 1; buf = ''; canvis = true; mostra(); pintaLinies(); }); }); });
-  function desa() { return post('', { dades: JSON.stringify({ k: fab.k, c: fab.c, m: fab.m, ref: $('fRef').value, fec: $('fFec').value, ls: linies.map(function (l) { return { a: l.a, can: l.can }; }) }) }); }
+  function desa() { return post('', { dades: JSON.stringify({ k: fab.k, prov: fab.prov, c: fab.c, m: fab.m, ref: $('fRef').value, fec: $('fFec').value, ls: linies.map(function (l) { return { a: l.a, can: l.can }; }) }) }); }
   function tornaLlista(msg, k) { vista('inici'); carrega().then(function () { if (k) { var i = docs.findIndex(function (x) { return x.k === k; }); if (i >= 0) { docSel = i; pintaDocs(); } } if (msg) avis(msg); }); }
-  $('fDesar').addEventListener('click', function () { if (!fab || !fab.c) { avis(D.msgTria, true); return; } if (!linies.length) return; var b = this; b.disabled = true;
+  $('fDesar').addEventListener('click', function () { if (!fab || !fab.c) { avis(D.msgTria, true); return; } if (!linies.length) return;
+    if (!fab.k && !fab.prov) { triaOb(function () { $('fDesar').click(); }); return; }   // sense obrador: primer es tria
+    var b = this; b.disabled = true;
     desa().then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } canvis = false; tornaLlista(d.msg, d.k); }); });
   $('fSortirE').addEventListener('click', function () {
     if (!canvis || !linies.length || !fab.c) { tornaLlista(); return; }

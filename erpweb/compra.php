@@ -5,7 +5,9 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/venciments.php';
+require __DIR__ . '/inc/obrador.php';   // proveïdors d'obrador (sèrie F, sense factures) i magatzem de cada proveïdor
 require_login();
+prov_alm_columna();
 $any = any_actual();
 $t = in_array($_GET['t'] ?? '', ['alb', 'com', 'fac'], true) ? $_GET['t'] : 'alb';
 [$tc, $tl, $titol] = ['alb' => ['albmc', 'albml', 'Albarans de Compra'], 'com' => ['albmped', 'albmlp', 'Comandes'], 'fac' => ['facmc', 'facml', 'Factures Rebudes']][$t];
@@ -42,6 +44,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         $prov = (int)($_POST['alb_cli'] ?? 0); $fec = (string)($_POST['alb_fec'] ?? ''); control_any_doc($fec, $t === 'fac');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');   // d'un altre any: es pot, confirmant-ho (control_any_doc)
         if (!q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$prov])) throw new RuntimeException('Aquest proveïdor no existeix.');
+        // 24/11/2026 (l'usuari): un proveïdor d'OBRADOR no pot tenir factures i treballa amb la sèrie F obligatòria
+        $obr = prov_obrador($prov);
+        if ($obr && $t === 'fac') throw new RuntimeException("Aquest proveïdor és d'obrador: no pot tenir factures.");
+        $almP = prov_alm($prov);   // el magatzem del proveïdor (si en té, és el de totes les seves línies; si no, el de cada línia)
         $re = !empty($_POST['alb_re']); $dto = $N($_POST['alb_dto'] ?? 0);
         $ls = []; $n = 0;
         foreach ((array)($_POST['l'] ?? []) as $l) {
@@ -51,10 +57,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             $can = $N($l['can'] ?? 0); $pre = $N($l['pre'] ?? 0); $dl = $N($l['dto'] ?? 0);
             $ls[] = ['num' => ++$n, 'art' => $art ?: null, 'des' => mb_substr(trim((string)($l['des'] ?? '')), 0, 35), 'uni' => $N($l['uni'] ?? 0) ?: null, 'env' => $N($l['env'] ?? 0) ?: null, 'can' => $can, 'pre' => $pre,
                      'dto' => $dl, 'pv' => $N($l['pv'] ?? 0) ?: null, 'imp' => round($can * $pre * (1 - $dl / 100), 2), 'iva' => $N($l['iva'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0),
-                     'alm' => (int)($l['alm'] ?? 0) ?: 1, 'ten' => (int)($l['ten'] ?? 0) ?: null, 'gru' => $a['art_gru'] ?? null];
+                     'alm' => $almP ?: ((int)($l['alm'] ?? 0) ?: 1), 'ten' => (int)($l['ten'] ?? 0) ?: null, 'gru' => $a['art_gru'] ?? null];
         }
         $pdo = db(); $pdo->beginTransaction();
         $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['alb_serie'] ?? 'A'))) ?: 'A';
+        if ($obr) $serie = SERIE_OBRADOR;
         if ($k === '') {
             $num = (int)($_POST['num_nou'] ?? 0);
             if ($num > 0) { if (q1("SELECT 1 x FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ? FOR UPDATE", [$any, $serie, $num])) throw new RuntimeException("Ja existeix el document $serie-$num."); }
