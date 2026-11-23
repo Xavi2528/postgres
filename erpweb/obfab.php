@@ -14,6 +14,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/obrador.php';   // proveïdors d'obrador: sèrie F obligatòria, sense factures, magatzem
+require __DIR__ . '/inc/botiga_pont.php';   // des de la caixa (TPV): magatzem i stock de la botiga
 require_login();
 prov_alm_columna();
 $any = any_actual();
@@ -53,6 +54,8 @@ function fab_productes(float $for): array {
 }
 /** (Re)escriu un document de compra (capçalera + línies), IVA 0 (document intern). $ls: a, d, can, pre, gru, alm, uni, env. Dins d'una transacció. */
 function fab_doc(int $any, string $k, string $serie, int $num, int $prov, string $fec, array $ls, string $veh, string $ref): void {
+    $abans = botiga_sessio() ? botiga_doc_quant($any, $k) : [];   // des de la caixa: per moure el stock del TPV només el que canvia
+    if (botiga_alm()) foreach ($ls as &$l0) $l0['alm'] = botiga_alm(); unset($l0);   // des de la caixa: al magatzem de la botiga
     ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
     ex('DELETE FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
     $tot = 0.0; foreach ($ls as &$l) { $l['imp'] = round($l['can'] * $l['pre'], 2); $tot += $l['imp']; } unset($l); $tot = round($tot, 2);
@@ -62,6 +65,7 @@ function fab_doc(int $any, string $k, string $serie, int $num, int $prov, string
     foreach ($ls as $l)
         ex('INSERT INTO albml (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,?,?,?,?,?)',
            [$any, $k, ++$n, $serie, $num, $l['a'], mb_substr((string)$l['d'], 0, 35), $l['uni'] ?? null, ($l['env'] ?? 0) ?: null, $l['can'], $l['pre'], $l['imp'], $fec, $prov, $l['gru'] ?? null, ($l['alm'] ?? 0) ?: 1]);
+    if (botiga_sessio()) botiga_stock(botiga_diferencia($abans, botiga_doc_quant($any, $k)));   // productes +, matèries −
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -138,7 +142,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $k = (string)($_POST['k'] ?? '');
             db()->beginTransaction();
             $x = q1('SELECT cons_clave FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
-            foreach (array_filter([$k, $x['cons_clave']]) as $kk) { ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $kk]); ex('DELETE FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kk]); }
+            foreach (array_filter([$k, $x['cons_clave']]) as $kk) {
+                if (botiga_sessio()) botiga_stock(botiga_diferencia(botiga_doc_quant($any, $kk), []));   // des de la caixa: es desfà el que havia mogut al stock
+                ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $kk]); ex('DELETE FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kk]); }
             ex('DELETE FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
             db()->commit(); registre('fab_esborrar', "Fabricació $k");
             json_out(['ok' => 1, 'msg' => t('Fabricació esborrada')]);

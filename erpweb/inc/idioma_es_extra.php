@@ -33,7 +33,7 @@ return [
     'Tocar: validar-les totes' => 'Tocar: validarlas todas', 'Aquest terminal no té pantalla de compra (matèries): posa-la a Empresa > Terminal.' => 'Este terminal no tiene pantalla de compra (materias): ponla en Empresa > Terminal.',
     "Canviar «%s» per «%n»? (no n'hi ha)" => '¿Cambiar «%s» por «%n»? (no hay)', 'Hi ha matèries sense pesar (no estan en verd). Desar igualment?' => 'Hay materias sin pesar (no están en verde). ¿Guardar igualmente?',
     // Magatzem: matèries en ús (materia.php) i fitxa de magatzems
-    'Fitxa Magatzems' => 'Ficha Almacenes', 'Matèries en ús' => 'Materias en uso', 'Etiqueta' => 'Etiqueta', 'OBRIR' => 'ABRIR', 'Obert' => 'Abierto', 'Matèria' => 'Materia', 'Lot' => 'Lote',
+    'Fitxa Magatzems' => 'Ficha Almacenes', 'Compres' => 'Compras', 'Matèries en ús' => 'Materias en uso', 'Etiqueta' => 'Etiqueta', 'OBRIR' => 'ABRIR', 'Obert' => 'Abierto', 'Matèria' => 'Materia', 'Lot' => 'Lote',
     'Caducitat' => 'Caducidad', 'Albarà' => 'Albarán', 'Albarans de compra' => 'Albaranes de compra', 'Buscar matèria, proveïdor o albarà...' => 'Buscar materia, proveedor o albarán...',
     'ACABAT' => 'ACABADO', 'REFRESCAR' => 'REFRESCAR', 'Envàs obert' => 'Envase abierto', 'Envàs acabat' => 'Envase acabado',
     'ATENCIÓ: aquest lot està CADUCAT (%s). Obrir-lo igualment?' => 'ATENCIÓN: este lote está CADUCADO (%s). ¿Abrirlo igualmente?', 'Obrir un envàs de «%s»?' => '¿Abrir un envase de «%s»?',

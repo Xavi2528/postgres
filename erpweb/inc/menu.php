@@ -281,6 +281,17 @@ function marc_obrador(string $p): void {
     echo '<script>(function () { var fr = document.getElementById("pantalla"); fr.addEventListener("load", function () { var u = ""; try { u = fr.contentWindow.location.pathname; } catch (e) {} document.body.classList.toggle("obert", !/inici\.php$/.test(u)); }); })();</script>';
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script></body></html>';
 }
+/** Marc de la sessió de BOTIGA (des del TPV, pont.php): el nom de la botiga, ⬅ TPV i la pantalla (Fabricació o Compres) a tota la finestra. */
+function marc_botiga(string $p): void {
+    if (!in_array((string)strtok($p, '?'), ['obfab.php', 'obcompra.php'], true)) $p = 'obfab.php';
+    html_inici('Botiga', 'marc obrador obert');
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h('🏪 ' . ($_SESSION['botiga_nom'] ?? ('Botiga ' . (int)($_SESSION['botiga'] ?? 0)))) . '</b>'
+       . '<span class="term">' . h((string)($_SESSION['usuari'] ?? '')) . '</span><span class="sp"></span>'
+       . '<a href="index.php?p=obfab.php" class="obtorna">🏭 ' . h(t('Fabricació')) . '</a> <a href="index.php?p=' . rawurlencode('obcompra.php?t=alb') . '" class="obtorna">🛒 ' . h(t('Compres')) . '</a> '
+       . '<a href="pont.php?sortir=1" target="_top" class="obtorna">⬅ TPV</a></header>';
+    echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
+    echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script></body></html>';
+}
 /** Inicio de cada pantalla. Dentro del marco solo pinta el contenido; abierta sola, se pasa al marco. */
 function head(string $titulo): void {
     $self = basename($_SERVER['SCRIPT_NAME'] ?? '');

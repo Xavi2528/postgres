@@ -22,7 +22,8 @@ $tiles = [
     ['TIQUETS ANTERIORS', '🎫', 'anteriores.php', 22], ['MISSATGE CENTRAL', '💬', null, 0], ['TASQUES CENTRAL', '📅', null, 0], ['DEVOLUCIONS', '🛒', 'regul.php?m=dev', 35],
     ['TANCAR Torn/Calaix', '🧰', 'torn.php?m=tancar', 17], ['CREAR MISSATGE', '✏️', null, 0], ['REPARAR', '🔧', null, 3], ['MODIFICAR ARTICLES', '🧮', 'articulos.php', 31],
     ['ETIQUETA/MODIFICAR', '🏷️', null, 0], ['E-MAIL', '✉️', null, 0], ['OBRADOR<br>FACWIN', '', null, 0], ['RESUM VENDES', '📊', 'index.php', 18],
-    ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], ['COMANDA OFICINA', '📦', 'previsio.php?m=com', 33], 'SORTIR',   // 2.98: comanda de venda a l'Oficina
+    ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], ['COMANDA OFICINA', '📦', 'previsio.php?m=com', 33],
+    ['FABRICACIÓ', '🏭', 'oficina.php?a=fab', 35], ['COMPRES', '🛒', 'oficina.php?a=com', 35], 'SORTIR',   // 2.98: comanda de venda a l'Oficina · 24/11/2026: Fabricació i Compres (pantalles de l'Obrador)
 ];
 // Terminals (tpvwin TpvFun.FormActivate): si no és el terminal mare no rep ni envia; amb "1 Z" tampoc tanca caixa ni canvia torn/calaix
 foreach ($tiles as &$tl) {

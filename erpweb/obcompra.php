@@ -6,6 +6,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/obrador.php';   // proveïdors d'obrador (sèrie F) i magatzem de cada proveïdor
+require __DIR__ . '/inc/botiga_pont.php';   // des de la caixa (TPV): magatzem i stock de la botiga
 require_login();
 prov_alm_columna();
 $any = any_actual();
@@ -35,7 +36,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $fecf = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($d['fecf'] ?? '')) ? $d['fecf'] : $fec;
         $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($d['serie'] ?? 'A'))) ?: 'A';
         if (prov_obrador($prov)) $serie = SERIE_OBRADOR;           // proveïdor d'obrador: sèrie F obligatòria
-        $almP = prov_alm($prov);                                   // el magatzem del proveïdor, si en té
+        $almP = botiga_alm() ?: prov_alm($prov);                   // des de la caixa: el de la botiga; si no, el del proveïdor (si en té)
         $ls = []; $n = 0; $fab = null;
         foreach ((array)($d['ls'] ?? []) as $l) {
             $m = ob_materia($prov, (int)($l['a'] ?? 0)); if (!$m) continue;
@@ -56,6 +57,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         ex("INSERT INTO `$tc` (`" . implode('`,`', array_keys($cab)) . '`) VALUES (' . implode(',', array_fill(0, count($cab), '?')) . ')', array_values($cab));
         foreach ($ls as $l) ex("INSERT INTO `$tl` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                                [$any, $k, $l['num'], $serie, $num, $l['art'], mb_substr($l['des'], 0, 35), $l['uni'], $l['env'] ?: null, $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm']]);
+        if (botiga_sessio()) {                                     // des de la caixa: de quina botiga és la compra i, si és un albarà, al seu stock
+            try { ex("UPDATE `$tl` SET lin_ten = ? WHERE `any` = ? AND lin_clave = ?", [botiga_sessio(), $any, $k]); } catch (Throwable $e) { error_log('erpweb obcompra lin_ten: ' . $e->getMessage()); }
+            if ($t === 'alb') { $q = []; foreach ($ls as $l) $q[(int)$l['art']] = ($q[(int)$l['art']] ?? 0) + (float)$l['can']; botiga_stock($q); }
+        }
         db()->commit();
         json_out(['ok' => 1, 'msg' => t($t === 'com' ? 'Comanda desada' : 'Albarà desat') . ': ' . $serie . '-' . $num]);
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb obcompra: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
