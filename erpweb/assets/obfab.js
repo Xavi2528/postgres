@@ -237,11 +237,12 @@
       var t = document.createElement('span'); t.className = 't'; (String(l.d).match(/.{1,16}(\s|$)|\S+/g) || [l.d]).slice(0, 2).forEach(function (x) { var s = document.createElement('span'); s.textContent = x.trim(); t.appendChild(s); }); b.appendChild(t);
       var p = pecesAca(l); if (p) { var q = document.createElement('span'); q.className = 'qp'; q.textContent = q3(p); b.appendChild(q); }
       g.appendChild(b); }); }
-  // botó de producte (l'usuari): surt la seva línia i es DEMANA L'ENVÀS; després es tecleja quants envasos i les peces es calculen soles
-  function triaEnvas(i) { var l = aca[i]; l.vis = true; acaSel = i; acaBuf = '';
-    var fet = function (c) { l.env = c; acaCamp = envDe(l) ? 'n' : 'sol'; pintaAca(); };
+  // botó de producte (l'usuari): es DEMANA L'ENVÀS — que ja sap les peces que porta — i se n'AFEGEIX UN (bandeja 3×20 = 60 peces);
+  // cada toc més del mateix producte, un envàs més (sense tornar a preguntar; per canviar d'envàs, es toca l'envàs de la línia ⇄)
+  function triaEnvas(i) { var l = aca[i]; l.vis = true; acaSel = -1; acaBuf = '';
+    var fet = function (c) { if (c !== l.env && l.n) l.n = 0; l.env = c; if (c) l.n = (l.n || 0) + 1; else l.sol = (l.sol || 0) + 1; pintaAca(); };   // sense envàs: una peça
     if (!l.envs.length) { fet(0); return; }                         // sense envasos: peces
-    if (l.envs.length === 1 && !(l.n || l.sol)) { fet(l.envs[0].c); return; }   // un sol envàs: directament
+    if (l.envs.length === 1) { fet(l.envs[0].c); return; }          // un sol envàs: directament
     var g = $('fEnvL'); g.innerHTML = '';
     l.envs.concat([{ c: 0, d: es ? 'Sin envase (piezas)' : 'Sense envàs (peces)', q: 0 }]).forEach(function (e) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'entusu' + (e.c === l.env && (l.n || l.sol) ? ' on' : ''); b.dataset.c = e.c;
@@ -253,7 +254,9 @@
   $('fEnvX').addEventListener('click', function () { $('fEnvD').close(); pintaAca(); });
   // (l'usuari) com el tiquet: si ABANS s'ha teclejat un número, no es demana l'envàs: són PECES (sense envàs) d'aquest producte
   $('fAcaP').addEventListener('click', function (ev) { var b = ev.target.closest('.bt[data-i]'); if (!b) return; var i = +b.dataset.i, l = aca[i];
-    if (acaBuf !== '' && acaSel < 0) { l.vis = true; l.env = 0; l.n = 0; l.sol = num(acaBuf); acaBuf = ''; acaSel = -1; pintaAca(); return; }
+    if (acaSel >= 0) { acaSel = -1; acaBuf = ''; }                  // s'estava corregint una línia: el número ja era d'aquella
+    if (acaBuf !== '') { l.vis = true; l.sol = Math.round(((l.sol || 0) + num(acaBuf)) * 1000) / 1000; acaBuf = ''; acaSel = -1; pintaAca(); return; }   // número + producte = aquestes PECES (soltes)
+    if (envDe(l) && l.n > 0) { l.n += 1; acaSel = -1; acaBuf = ''; pintaAca(); return; }   // ja té envàs: un més
     triaEnvas(i); });
   $('fAcaL').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return; var i = +tr.dataset.i, l = aca[i], c = ev.target.closest('td');
     acaSel = i; acaBuf = '';
