@@ -1,16 +1,13 @@
 <?php
-// Fabricació del mode obrador (24/11/2026, demanat per l'usuari; com FACWIN PedVer tipo=2 / Pedido2): pantalla tàctil com la caixa del tpvweb.
-//   1a pantalla: últimes fabricacions (productes i consum de matèries) → NOU / MODIFICAR / ESBORRAR.
-//   Entrada: grups i botons de la pantalla de venda (com Albarà Venda); el teclat posa la quantitat fabricada.
-//   «CARREGAR PRODUCCIÓ»: el que demanen els albarans del dia (com «Passar full de producció» de FACWIN).
-// En DESAR (com FACWIN, però sense el doble compte que FACWIN feia en modificar):
-//   - document de FABRICACIÓ a les compres (albmc/albml), sèrie «Serie Fabricació» del terminal (em_ser, F si no n'hi ha),
-//     proveïdor = el fabricant del terminal (em_prov): els productes, en positiu (entren a l'estoc), al cost de l'article;
-//   - document de CONSUM enllaçat (alb_veh de tots dos): les matèries de la fórmula de cada producte, en NEGATIU (surten de l'estoc).
-//     Fórmula: articles.art_ctai = forcab.for_cod; consum = quantitat × art_pf (pes per unitat) × forlin.lin_can2 / 100; les línies 'G' (despeses) no consumeixen.
-//   - taula fabricacio: quin document de consum va amb cada fabricació. Modificar reescriu els dos documents (no torna a sumar).
-//   L'estoc de l'Oficina ja es calcula amb entrades (albml) − sortides (alblin): la fabricació hi entra sola. No fan factura ni comptabilitat.
-//   Lots i traçabilitat: Fase 2.
+// Fabricació del mode obrador (24/11/2026, demanat per l'usuari; com la pantalla de Fabricació del FACWIN que fan servir — més nova que les fonts de 2008):
+//   Llista: NUM. (F...) · DATA · REFERÈNCIA · FÓRMULA (nom + HORA) · DOC. (document de consum) i, a sota, les matèries (Art., Descripció, Caixa, Env., Quantitat).
+//   Barra: esborrar · PRODUCCIÓ (el gastat i el fabricat del dia) · FÓRMULA (obre la fórmula) · IMPRIMIR · TOTS (també les acabades) · ACABAR · NOU.
+//   NOU: es tria la FÓRMULA i quantes masses; surten les seves matèries (es poden retocar) i en ACCEPTAR es desa:
+//     - la FABRICACIÓ a les compres (albmc), sèrie «Serie Fabricació» del terminal (em_ser, F si no n'hi ha), proveïdor = el fabricant del terminal (em_prov);
+//     - el DOCUMENT DE CONSUM (albmc/albml): les matèries en NEGATIU (surten de l'estoc), amb el comptador de la primera sèrie (com FACWIN: «DOC. A342»).
+//   ACABAR: es posa quantes peces han sortit de cada producte d'aquesta fórmula (articles.art_ctai = la fórmula): són les línies de la fabricació
+//     (en positiu, al cost de l'article) i entren a l'estoc. Es pot tornar a ACABAR per corregir-ho (es reescriu, no se suma).
+//   L'estoc de l'Oficina ja es calcula amb entrades (albml) − sortides (alblin). No fan factura ni comptabilitat. Lots i traçabilitat: Fase 2.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
@@ -18,54 +15,47 @@ $any = any_actual();
 $N = fn($v) => (float)str_replace(',', '.', (string)$v);
 
 function fab_taula(): void {
-    if (!empty($_SESSION['fab_taula_ok'])) return;
-    ex('CREATE TABLE IF NOT EXISTS fabricacio (`any` SMALLINT NOT NULL, fab_clave VARCHAR(12) NOT NULL, cons_clave VARCHAR(12) NULL, creat DATETIME NULL, treb INT NULL,
-        avis TEXT NULL, PRIMARY KEY (`any`, fab_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    $_SESSION['fab_taula_ok'] = 1;
+    if (!empty($_SESSION['fab_taula_ok2'])) return;
+    ex('CREATE TABLE IF NOT EXISTS fabricacio (`any` SMALLINT NOT NULL, fab_clave VARCHAR(12) NOT NULL, cons_clave VARCHAR(12) NULL, ref VARCHAR(40) NULL,
+        for_cod DECIMAL(15,2) NULL, for_des VARCHAR(40) NULL, hora VARCHAR(8) NULL, masses DECIMAL(15,4) NULL, acabat DATETIME NULL, creat DATETIME NULL, treb INT NULL,
+        PRIMARY KEY (`any`, fab_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    $_SESSION['fab_taula_ok2'] = 1;
 }
-/** Sèrie i fabricant del terminal. */
+/** Sèrie de fabricació i fabricant del terminal; sèrie del consum = la primera sèrie (com FACWIN). */
 function fab_terminal(): array {
     $tr = terminal_actual();
     $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($tr['em_ser'] ?? ''))) ?: 'F';
-    return [$serie, (int)($tr['em_prov'] ?? 0)];
+    $sc = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)(q1('SELECT g_cod FROM gserie ORDER BY g_cod LIMIT 1')['g_cod'] ?? 'A'))) ?: 'A';
+    return [$serie, (int)($tr['em_prov'] ?? 0), $sc];
 }
-/** Producte: descripció, cost, magatzem, i si té fórmula i pes per unitat. */
-function fab_article(int $a): ?array {
-    $r = q1('SELECT art_cod, art_des, COALESCE(art_cos, 0) cos, art_gru, art_alm, TRIM(COALESCE(art_ctai, \'\')) ctai, COALESCE(art_pf, 0) pf FROM articles WHERE art_cod = ?', [$a]);
-    if (!$r) return null;
-    $for = $r['ctai'] !== '' && (float)$r['pf'] > 0 && q1('SELECT 1 x FROM forcab WHERE for_cod = ?', [round((float)str_replace(',', '.', $r['ctai']), 2)]);
-    return ['a' => (int)$r['art_cod'], 'd' => (string)$r['art_des'], 'pre' => (float)$r['cos'], 'gru' => $r['art_gru'], 'alm' => (int)($r['art_alm'] ?? 0) ?: 1, 'for' => $for ? 1 : 0, 'ctai' => $r['ctai'], 'pf' => (float)$r['pf']];
-}
-/** Consum de matèries de les línies fabricades: [matèries sumades per article, avisos]. */
-function fab_consum(array $ls): array {
-    $mat = []; $avis = [];
-    foreach ($ls as $l) {
-        if (!$l['for']) { $avis[] = $l['d'] . ': ' . ($l['ctai'] === '' ? t('sense fórmula') : ($l['pf'] <= 0 ? t('sense pes per unitat') : t('la fórmula no existeix'))); continue; }
-        $pes = $l['can'] * $l['pf'];                                  // kg (o unitats de la fórmula) totals d'aquest producte
-        foreach (q("SELECT lin_art, lin_des, COALESCE(lin_can2, 0) pct FROM forlin WHERE lin_for = ? AND COALESCE(lin_car, '') <> 'G' AND lin_art IS NOT NULL ORDER BY lin_num", [round((float)str_replace(',', '.', $l['ctai']), 2)]) as $f) {
-            $q = $pes * (float)$f['pct'] / 100; if (abs($q) < 0.0000001) continue;
-            $art = (int)$f['lin_art'];
-            $m = q1('SELECT art_cod, art_des, COALESCE(art_pcom, 0) pcom, art_gru, art_alm FROM articles WHERE art_cod = ?', [$art]);
-            if (!$m) { $avis[] = $l['d'] . ': ' . t('la matèria no és als articles') . ' (' . trim((string)$f['lin_des']) . ')'; continue; }
-            $mat[$art] ??= ['a' => $art, 'd' => (string)$m['art_des'], 'can' => 0.0, 'pre' => (float)$m['pcom'], 'gru' => $m['art_gru'], 'alm' => (int)($m['art_alm'] ?? 0) ?: 1];
-            $mat[$art]['can'] += $q;
-        }
+/** Envàs de compra d'una matèria (artprov): per a les columnes Caixa / Env. */
+function fab_env(int $art): float { return (float)(q1('SELECT MAX(COALESCE(art_cenv, 0)) e FROM artprov WHERE art_cod = ?', [$art])['e'] ?? 0); }
+/** Matèries d'una fórmula per a N masses (les línies 'G' són despeses i no consumeixen). */
+function fab_materies(float $for, float $masses): array {
+    $o = [];
+    foreach (q("SELECT l.lin_art, l.lin_des, COALESCE(l.lin_can, 0) can, a.art_cod, a.art_des FROM forlin l LEFT JOIN articles a ON a.art_cod = l.lin_art
+                WHERE l.lin_for = ? AND COALESCE(l.lin_car, '') <> 'G' AND l.lin_art IS NOT NULL ORDER BY l.lin_num", [$for]) as $l) {
+        $can = round((float)$l['can'] * $masses, 4); if (abs($can) < 0.00001) continue;
+        $o[] = ['a' => (int)$l['lin_art'], 'd' => trim((string)($l['art_des'] ?? $l['lin_des'])), 'can' => $can, 'env' => fab_env((int)$l['lin_art']), 'ok' => $l['art_cod'] !== null ? 1 : 0];
     }
-    foreach ($mat as &$m) $m['can'] = round($m['can'], 4); unset($m);
-    return [array_values($mat), array_values(array_unique($avis))];
+    return $o;
 }
-/** (Re)escriu un document de compra (capçalera + línies) amb IVA 0: és un document intern. Dins d'una transacció. */
-function fab_doc(int $any, string $k, string $serie, int $num, int $prov, string $fec, array $ls, string $veh, float $signe): void {
+/** Productes que es fan amb aquesta fórmula (articles.art_ctai = codi de la fórmula). */
+function fab_productes(float $for): array {
+    return q("SELECT art_cod a, art_des d FROM articles WHERE TRIM(COALESCE(art_ctai, '')) <> '' AND art_baj IS NULL
+              AND ROUND(CAST(REPLACE(TRIM(art_ctai), ',', '.') AS DECIMAL(15,2)), 2) = ? ORDER BY art_des", [round($for, 2)]);
+}
+/** (Re)escriu un document de compra (capçalera + línies), IVA 0 (document intern). $ls: a, d, can, pre, gru, alm, uni, env. Dins d'una transacció. */
+function fab_doc(int $any, string $k, string $serie, int $num, int $prov, string $fec, array $ls, string $veh, string $ref): void {
     ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
     ex('DELETE FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
-    $tot = 0.0; $n = 0; $files = [];
-    foreach ($ls as $l) { $can = round($signe * $l['can'], 4); $imp = round($can * $l['pre'], 2); $tot += $imp; $files[] = [$l, $can, $imp]; }
-    $tot = round($tot, 2);
-    ex("INSERT INTO albmc (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_fecf, alb_tip, alb_veh, alb_dto, alb_des, alb_bru1, alb_bim1, alb_iva1, alb_tiva1, alb_pts)
-        VALUES (?,?,?,?,?,?,?, 'F', ?, 0, 0, ?, ?, 0, 0, ?)", [$any, $k, $num, $serie, $prov, $fec, $fec, $veh, $tot, $tot, $tot]);
-    foreach ($files as [$l, $can, $imp])
-        ex('INSERT INTO albml (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm) VALUES (?,?,?,?,?,?,?,?,?,0,0,?,?,?,?,?)',
-           [$any, $k, ++$n, $serie, $num, $l['a'], mb_substr((string)$l['d'], 0, 35), $can, $l['pre'], $imp, $fec, $prov, $l['gru'], $l['alm']]);
+    $tot = 0.0; foreach ($ls as &$l) { $l['imp'] = round($l['can'] * $l['pre'], 2); $tot += $l['imp']; } unset($l); $tot = round($tot, 2);
+    ex("INSERT INTO albmc (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_fecf, alb_tip, alb_veh, alb_ref, alb_dto, alb_des, alb_bru1, alb_bim1, alb_iva1, alb_tiva1, alb_pts)
+        VALUES (?,?,?,?,?,?,?, 'F', ?, ?, 0, 0, ?, ?, 0, 0, ?)", [$any, $k, $num, $serie, $prov, $fec, $fec, $veh ?: null, mb_substr($ref, 0, 30), $tot, $tot, $tot]);
+    $n = 0;
+    foreach ($ls as $l)
+        ex('INSERT INTO albml (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,?,?,?,?,?)',
+           [$any, $k, ++$n, $serie, $num, $l['a'], mb_substr((string)$l['d'], 0, 35), $l['uni'] ?? null, ($l['env'] ?? 0) ?: null, $l['can'], $l['pre'], $l['imp'], $fec, $prov, $l['gru'] ?? null, ($l['alm'] ?? 0) ?: 1]);
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -73,33 +63,67 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
         fab_taula();
         $f = (string)($_GET['f'] ?? '');
-        if ($f === 'llista') {
-            json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT c.alb_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, c.alb_pts t, x.cons_clave kc, x.avis av,
-                (SELECT COUNT(*) FROM albml l WHERE l.`any` = c.`any` AND l.lin_clave = c.alb_clave) nl
-                FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave WHERE x.`any` = ? ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT 60', [$any]))]);
+        if ($f === 'llista') {           // per defecte, les que encara no estan acabades i les dels últims 7 dies; TOTS: totes les de l'exercici
+            $tots = !empty($_POST['tots']);
+            json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m,
+                x.cons_clave kc, x.acabat ac FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
+                WHERE x.`any` = ?' . ($tots ? '' : ' AND (x.acabat IS NULL OR c.alb_fec >= ?)') . ' ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT ' . ($tots ? 500 : 80),
+                $tots ? [$any] : [$any, date('Y-m-d', strtotime('-7 days'))]))]);
         }
-        if ($f === 'linies') {
-            $x = q1('SELECT fab_clave, cons_clave FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, (string)($_POST['k'] ?? '')]);
+        if ($f === 'linies') {           // matèries (document de consum, en positiu) i productes acabats
+            $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, (string)($_POST['k'] ?? '')]);
             if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
-            $c = q1('SELECT alb_fec FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']]);
-            $ls = q('SELECT lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $x['fab_clave']]);
-            $mt = $x['cons_clave'] ? q('SELECT lin_art a, lin_des d, -lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $x['cons_clave']]) : [];
-            foreach ($ls as &$l) { $a = fab_article((int)$l['a']); $l['for'] = $a['for'] ?? 0; } unset($l);
-            json_out(['ok' => 1, 'fec' => $c['alb_fec'] ?? null, 'ls' => $ls, 'mat' => $mt]);
+            $mat = $x['cons_clave'] ? q('SELECT lin_art a, lin_des d, -lin_uni uni, lin_env env, -lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $x['cons_clave']]) : [];
+            $prod = q('SELECT lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $x['fab_clave']]);
+            json_out(['ok' => 1, 'mat' => $mat, 'prod' => $prod, 'fec' => q1('SELECT alb_fec FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']])['alb_fec'] ?? null,
+                      'ref' => $x['ref'], 'fc' => $x['for_cod'], 'fd' => $x['for_des'], 'm' => $x['masses']]);
         }
-        if ($f === 'art') {
-            $a = fab_article((int)($_POST['a'] ?? 0)); if (!$a) throw new RuntimeException('Aquest article no existeix.');
-            json_out(['ok' => 1, 'a' => $a['a'], 'd' => $a['d'], 'for' => $a['for']]);
+        if ($f === 'formules') {         // per als botons de tria: totes les fórmules, amb el seu grup
+            json_out(['ok' => 1, 'g' => q('SELECT g_cod c, g_des d FROM gform ORDER BY g_cod'),
+                      'f' => q('SELECT for_cod c, for_des d, COALESCE(for_gru, 0) g FROM forcab ORDER BY for_des')]);
         }
-        if ($f === 'dia') {          // «Passar full de producció»: el que demanen els albarans del dia (per article de producció, com FACWIN)
+        if ($f === 'formula') {          // les matèries d'una fórmula per a N masses
+            $c = round($N($_POST['c'] ?? 0), 2); $fc = q1('SELECT for_cod, for_des FROM forcab WHERE for_cod = ?', [$c]); if (!$fc) throw new RuntimeException('Aquesta fórmula no existeix.');
+            $m = $N($_POST['m'] ?? 1) ?: 1;
+            json_out(['ok' => 1, 'c' => (float)$fc['for_cod'], 'd' => (string)$fc['for_des'], 'ls' => fab_materies((float)$fc['for_cod'], $m)]);
+        }
+        if ($f === 'art') {              // afegir una matèria (o un producte) a mà pel codi
+            $a = q1('SELECT art_cod, art_des FROM articles WHERE art_cod = ?', [(int)($_POST['a'] ?? 0)]); if (!$a) throw new RuntimeException('Aquest article no existeix.');
+            json_out(['ok' => 1, 'a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'env' => fab_env((int)$a['art_cod'])]);
+        }
+        if ($f === 'productes') {        // ACABAR: productes de la fórmula, amb el que ja s'hi hagi posat
+            $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, (string)($_POST['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            $ja = []; foreach (q('SELECT lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $x['fab_clave']]) as $l) $ja[(int)$l['a']] = $l;
+            $ls = [];
+            foreach ($x['for_cod'] !== null ? fab_productes((float)$x['for_cod']) : [] as $p) { $ls[] = ['a' => (int)$p['a'], 'd' => (string)$p['d'], 'can' => (float)($ja[(int)$p['a']]['can'] ?? 0)]; unset($ja[(int)$p['a']]); }
+            foreach ($ja as $l) $ls[] = ['a' => (int)$l['a'], 'd' => (string)$l['d'], 'can' => (float)$l['can']];   // posats a mà abans
+            json_out(['ok' => 1, 'ls' => $ls]);
+        }
+        if ($f === 'acabar') {           // les peces fabricades: línies de la fabricació (entren a l'estoc)
+            $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
+            db()->beginTransaction();
+            $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, (string)($d['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            $c = q1('SELECT alb_serie, alb_num, alb_cli, alb_fec FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']]);
+            $ls = [];
+            foreach ((array)($d['ls'] ?? []) as $l) {
+                $can = round($N($l['can'] ?? 0), 4); if ($can <= 0) continue;
+                $a = q1('SELECT art_cod, art_des, COALESCE(art_cos, 0) cos, art_gru, art_alm FROM articles WHERE art_cod = ?', [(int)($l['a'] ?? 0)]); if (!$a) continue;
+                $ls[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => $can, 'pre' => (float)$a['cos'], 'gru' => $a['art_gru'], 'alm' => (int)($a['art_alm'] ?? 0)];
+            }
+            fab_doc($any, $x['fab_clave'], (string)$c['alb_serie'], (int)$c['alb_num'], (int)$c['alb_cli'], (string)$c['alb_fec'], $ls, (string)$x['cons_clave'], (string)$x['ref']);
+            ex('UPDATE fabricacio SET acabat = ? WHERE `any` = ? AND fab_clave = ?', [$ls ? date('Y-m-d H:i:s') : null, $any, $x['fab_clave']]);
+            db()->commit();
+            registre('fab_acabar', "Fabricació {$x['fab_clave']}: " . count($ls) . ' productes');
+            json_out(['ok' => 1, 'msg' => t('Fabricació acabada') . ': ' . $c['alb_serie'] . $c['alb_num'] . ' · ' . count($ls) . ' ' . t('productes')]);
+        }
+        if ($f === 'resum') {            // PRODUCCIÓ: el que s'ha fabricat i el que s'ha gastat de cada matèria, sumant totes les fabricacions del dia
             $fec = (string)($_POST['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Data no vàlida.');
-            $r = q("SELECT a.art_cod a, a.art_des d, SUM(COALESCE(l.lin_can, 0) - COALESCE(l.lin_dev, 0)) can
-                    FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave
-                    JOIN articles a ON a.art_cod = COALESCE(NULLIF(l.lin_artp, 0), l.lin_art)
-                    WHERE c.`any` = ? AND c.alb_fec = ? AND COALESCE(l.lin_car, '') <> 'S' AND (a.art_cdia = 1 OR TRIM(COALESCE(a.art_ctai, '')) <> '')
-                    GROUP BY a.art_cod, a.art_des HAVING can > 0 ORDER BY a.art_des", [(int)substr($fec, 0, 4), $fec]);
-            foreach ($r as &$l) { $a = fab_article((int)$l['a']); $l['for'] = $a['for'] ?? 0; $l['can'] = round((float)$l['can'], 3); } unset($l);
-            json_out(['ok' => 1, 'ls' => $r]);
+            $y = (int)substr($fec, 0, 4);
+            $sum = fn(string $col, string $sig) => q("SELECT l.lin_art a, MAX(l.lin_des) d, ROUND($sig SUM(l.lin_can), 4) can, ROUND($sig SUM(l.lin_imp), 2) imp
+                FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.$col JOIN albml l ON l.`any` = c.`any` AND l.lin_clave = c.alb_clave
+                WHERE x.`any` = ? AND c.alb_fec = ? GROUP BY l.lin_art ORDER BY d", [$y, $fec]);
+            $nf = (int)(q1('SELECT COUNT(*) n FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave WHERE x.`any` = ? AND c.alb_fec = ?', [$y, $fec])['n'] ?? 0);
+            json_out(['ok' => 1, 'fec' => $fec, 'nf' => $nf, 'prod' => $sum('fab_clave', ''), 'mat' => $sum('cons_clave', '-')]);
         }
         if ($f === 'esborrar') {
             $k = (string)($_POST['k'] ?? '');
@@ -110,91 +134,87 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             db()->commit(); registre('fab_esborrar', "Fabricació $k");
             json_out(['ok' => 1, 'msg' => t('Fabricació esborrada')]);
         }
-        // DESAR (nova o modificada)
+        // ACCEPTAR (nova o modificada): fórmula, masses, referència i les matèries (retocades)
         $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
         $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
-        [$serie, $prov] = fab_terminal();
+        $fc = q1('SELECT for_cod, for_des FROM forcab WHERE for_cod = ?', [round($N($d['c'] ?? 0), 2)]); if (!$fc) throw new RuntimeException('Tria una fórmula.');
+        [$serie, $prov, $sc] = fab_terminal();
         if ($prov < 1 || !q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$prov])) throw new RuntimeException("Aquest terminal no té fabricant: posa'l a Empresa > Terminal (Prov.), com a FACWIN.");
-        $ls = []; $per = [];
+        $masses = $N($d['m'] ?? 1) ?: 1; $ref = trim((string)($d['ref'] ?? '')) ?: (string)$fc['for_des'];
+        $mat = [];
         foreach ((array)($d['ls'] ?? []) as $l) {
-            $a = fab_article((int)($l['a'] ?? 0)); $can = round($N($l['can'] ?? 0), 4); if (!$a || $can <= 0) continue;
-            if (isset($per[$a['a']])) { $ls[$per[$a['a']]]['can'] += $can; continue; }   // el mateix producte dues vegades: una sola línia
-            $per[$a['a']] = count($ls); $ls[] = $a + ['can' => $can];
+            $can = round($N($l['can'] ?? 0), 4); if ($can <= 0) continue;
+            $a = q1('SELECT art_cod, art_des, COALESCE(art_pcom, 0) pcom, art_gru, art_alm FROM articles WHERE art_cod = ?', [(int)($l['a'] ?? 0)]); if (!$a) continue;
+            $env = fab_env((int)$a['art_cod']);
+            $mat[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => -$can, 'pre' => (float)$a['pcom'], 'gru' => $a['art_gru'], 'alm' => (int)($a['art_alm'] ?? 0),
+                      'env' => $env, 'uni' => $env > 0 ? -round($can / $env, 2) : null];
         }
-        if (!$ls) throw new RuntimeException('No hi ha cap línia.');
-        [$mat, $avis] = fab_consum($ls);
+        if (!$mat) throw new RuntimeException('No hi ha cap matèria.');
         db()->beginTransaction();
         $k = (string)($d['k'] ?? '');
-        if ($k !== '') {                                             // modificar: es reescriuen els dos documents (sense tornar a sumar)
-            $x = q1('SELECT cons_clave FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
-            $c = q1('SELECT alb_serie, alb_num FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $k]); if (!$c) throw new RuntimeException('Aquesta fabricació no existeix.');
-            $serie = (string)$c['alb_serie']; $num = (int)$c['alb_num']; $kc = (string)$x['cons_clave'];
-            $cc = $kc !== '' ? q1('SELECT alb_num FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kc]) : null;
-            $numc = $cc ? (int)$cc['alb_num'] : 0;
+        if ($k !== '') {                 // modificar: es reescriu el consum (no se suma) i les dades de la fabricació
+            $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ? FOR UPDATE', [$any, $k]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
+            $c = q1('SELECT alb_serie, alb_num, alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+            $kc = (string)$x['cons_clave']; $cc = $kc !== '' ? q1('SELECT alb_serie, alb_num FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kc]) : null;
+            if (!$cc) { $numc = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $sc])['n'] ?? 1); $kc = $sc . $numc; $cc = ['alb_serie' => $sc, 'alb_num' => $numc]; }
+            ex('UPDATE albmc SET alb_fec = ?, alb_fecf = ?, alb_ref = ?, alb_veh = ? WHERE `any` = ? AND alb_clave = ?', [$fec, $fec, mb_substr($ref, 0, 30), $kc, $any, $k]);
+            ex('UPDATE albml SET lin_fec = ? WHERE `any` = ? AND lin_clave = ?', [$fec, $any, $k]);
+            fab_doc($any, $kc, (string)$cc['alb_serie'], (int)$cc['alb_num'], (int)$c['alb_cli'], $fec, $mat, $k, $ref);
+            ex('UPDATE fabricacio SET cons_clave = ?, ref = ?, for_cod = ?, for_des = ?, masses = ? WHERE `any` = ? AND fab_clave = ?', [$kc, mb_substr($ref, 0, 40), $fc['for_cod'], $fc['for_des'], $masses, $any, $k]);
+            $num = (int)$c['alb_num']; $serieF = (string)$c['alb_serie'];
         } else {
-            $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
-            $k = $serie . $num; $kc = ''; $numc = 0;
+            $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1); $k = $serie . $num; $serieF = $serie;
+            $numc = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $sc])['n'] ?? 1);
+            if ($sc === $serie) $numc = $num + 1;                      // mateixa sèrie: el consum, just després
+            $kc = $sc . $numc;
+            fab_doc($any, $k, $serie, $num, $prov, $fec, [], $kc, $ref);   // la fabricació: sense línies fins a ACABAR
+            fab_doc($any, $kc, $sc, $numc, $prov, $fec, $mat, $k, $ref);
+            ex('INSERT INTO fabricacio (`any`, fab_clave, cons_clave, ref, for_cod, for_des, hora, masses, creat, treb) VALUES (?,?,?,?,?,?,?,?,NOW(),?)',
+               [$any, $k, $kc, mb_substr($ref, 0, 40), $fc['for_cod'], $fc['for_des'], date('G:i'), $masses, !empty($_SESSION['treb']) ? (int)$_SESSION['treb'] : null]);
         }
-        if ($mat && !$numc) {                                       // document de consum: el número següent de la mateixa sèrie
-            $numc = $kc === '' && ($d['k'] ?? '') === '' ? $num + 1        // nova: just després de la fabricació (encara no desada)
-                  : (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
-            $kc = $serie . $numc;
-        }
-        fab_doc($any, $k, $serie, $num, $prov, $fec, $ls, $kc, 1);
-        if ($mat) fab_doc($any, $kc, $serie, $numc, $prov, $fec, $mat, $k, -1);
-        elseif ($kc !== '') { ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $kc]); ex('DELETE FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kc]); $kc = ''; }
-        ex('REPLACE INTO fabricacio (`any`, fab_clave, cons_clave, creat, treb, avis) VALUES (?, ?, ?, NOW(), ?, ?)', [$any, $k, $kc ?: null, !empty($_SESSION['treb']) ? (int)$_SESSION['treb'] : null, $avis ? implode("\n", $avis) : null]);
         db()->commit();
-        registre('fab_desar', "Fabricació $k" . ($kc ? " (consum $kc)" : '') . ': ' . count($ls) . ' productes, ' . count($mat) . ' matèries');
-        json_out(['ok' => 1, 'k' => $k, 'kc' => $kc, 'mat' => count($mat), 'avis' => $avis,
-                  'msg' => t('Fabricació desada') . ': ' . $serie . '-' . $num . ($kc ? ' · ' . t('consum') . ' ' . $serie . '-' . $numc . ' (' . count($mat) . ' ' . t('matèries') . ')' : '')]);
+        registre('fab_desar', "Fabricació $k (consum $kc): {$fc['for_des']} × $masses, " . count($mat) . ' matèries');
+        json_out(['ok' => 1, 'k' => $k, 'msg' => t('Fabricació desada') . ': ' . $serieF . $num . ' · ' . t('DOC.') . ' ' . $kc . ' (' . count($mat) . ' ' . t('matèries') . ')']);
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb obfab: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
 }
-// ---- Botons: la pantalla de venda de l'obrador (com Albarà Venda) ----
-$tr = terminal_actual(); $pant = 0;
-$color = function (?string $c): string {
-    $c = trim((string)$c); if ($c === '') return '';
-    $noms = ['clred' => '#e00000', 'clblue' => '#0030c0', 'clmaroon' => '#800000', 'clgreen' => '#007a00', 'clnavy' => '#000080', 'clpurple' => '#800080', 'clolive' => '#707000', 'clteal' => '#007070', 'clblack' => '#000', 'clfuchsia' => '#c000c0', 'clgray' => '#606060', 'clwhite' => '#fff', 'cllime' => '#00a000', 'claqua' => '#008b8b', 'clyellow' => '#a08000'];
-    if (isset($noms[strtolower($c)])) return $noms[strtolower($c)];
-    if (preg_match('/^\$?([0-9A-Fa-f]{2})?([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})$/', $c, $m)) return '#' . $m[4] . $m[3] . $m[2];
-    return '';
-};
-$img = fn(?string $b): string => ($b = trim((string)$b)) === '' ? '' : mb_strtolower(preg_replace('/\.bmp$/i', '', basename(str_replace('\\', '/', $b))));
-$grups = []; $botons = [];
-try {
-    if ($tr && (int)$tr['em_pan']) $pant = (int)(q1('SELECT em_pant FROM t49ten WHERE em_cod = ?', [(int)$tr['em_pan']])['em_pant'] ?? 0);
-    if (!$pant) $pant = (int)(q1("SELECT g_cod FROM t15pant WHERE UPPER(g_des) LIKE 'VENTAS%' OR g_tip = 1 ORDER BY (UPPER(g_des) LIKE 'VENTAS%') DESC, g_cod LIMIT 1")['g_cod'] ?? 1);
-    foreach (q('SELECT g_cod, g_des, g_bmp FROM t15gp WHERE num = ? ORDER BY g_pos', [$pant]) as $g) $grups[] = ['g' => (int)$g['g_cod'], 'd' => (string)$g['g_des'], 'i' => $img($g['g_bmp'])];
-    foreach (q('SELECT tpv_tip t, tpv_cai c, tpv_nump p, tpv_pos o, tpv_art a, tpv_pan s, tpv_des d, tpv_des1 d1, tpv_des2 d2, tpv_bmp b, tpv_col col, tpv_bold bo FROM t15cp WHERE num = ? ORDER BY tpv_cai, tpv_nump, tpv_pos', [$pant]) as $b)
-        $botons[] = ['t' => $b['t'], 'c' => (int)$b['c'], 'p' => (int)$b['p'], 'o' => (int)$b['o'], 'a' => (int)$b['a'], 's' => (string)$b['s'], 'd' => (string)$b['d'], 'd1' => (string)$b['d1'], 'd2' => (string)$b['d2'], 'i' => $img($b['b']), 'col' => $color($b['col']), 'bo' => (int)$b['bo']];
-} catch (Throwable $e) { error_log('erpweb obfab: ' . $e->getMessage()); }
 [$serieT, $provT] = fab_terminal();
 $avui = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
 head('Fabricació');
 ?>
 <div class="obpos obfabr inici" id="obf" data-msg-desar="<?= h(t('Desar la fabricació? És correcte?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Esborrar la fabricació %s i el seu consum? És correcte?')) ?>" data-msg-perd="<?= h(t('Sortir sense desar? Es perdran els canvis.')) ?>"
-  data-msg-dia="<?= h(t('Afegir el que demanen els albarans del dia %s?')) ?>" data-msg-dia0="<?= h(t('Aquest dia no hi ha res per fabricar als albarans.')) ?>"
-  data-msg-sensefor="<?= h(t('sense fórmula: no consumirà matèries')) ?>" data-msg-avis="<?= h(t('Atenció:')) ?>" data-nou="<?= h(t('Nova')) ?>">
- <!-- 1) Últimes fabricacions -->
+  data-msg-tria="<?= h(t('Tria una fórmula.')) ?>" data-msg-codi="<?= h(t('Codi de l\'article:')) ?>" data-msg-busca="<?= h(t('Número de fabricació:')) ?>" data-msg-nohi="<?= h(t('No és a la llista.')) ?>"
+  data-msg-acabada="<?= h(t('Acabada')) ?>" data-msg-hora="<?= h(t('HORA')) ?>" data-nou="<?= h(t('Nova')) ?>">
+ <!-- 1) Llista (com la pantalla de Fabricació del FACWIN) -->
  <div class="obinici">
-  <div class="obllista grans"><table><thead><tr><th><?= h(t('DATA')) ?></th><th><?= h(t('FABRICACIÓ')) ?></th><th><?= h(t('CONSUM')) ?></th><th class="n"><?= h(t('PRODUCTES')) ?></th><th class="n"><?= h(t('COST')) ?></th></tr></thead><tbody id="fDocs"></tbody></table></div>
-  <div class="obfdet">
-   <div class="obllista"><table><thead><tr><th><?= h(t('Producte')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th></tr></thead><tbody id="fDocLins"></tbody></table></div>
-   <div class="obllista"><table><thead><tr><th><?= h(t('Matèria consumida')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th></tr></thead><tbody id="fDocMat"></tbody></table></div>
-  </div>
-  <div class="obbar">
-   <button type="button" class="fx" id="fEsb"><span class="ic">🗑️</span><?= h(t('ESBORRAR')) ?></button>
-   <button type="button" class="fx" id="fAmunt"><span class="ic">⬆️</span></button><button type="button" class="fx" id="fAvall"><span class="ic">⬇️</span></button>
-   <button type="button" class="fx" id="fModi"><span class="ic">📖</span><?= h(t('MODIFICAR')) ?></button>
+  <div class="obbar fbar">
+   <button type="button" class="fx" id="fEsb" title="<?= h(t('Esborrar')) ?>"><span class="ic">🗑️</span></button>
+   <button type="button" class="fx vermell" id="fRes"><span class="ic">📋</span><?= h(t('PRODUCCIÓ')) ?></button>
+   <button type="button" class="fx" id="fFor"><span class="ic">📑</span><?= h(t('FÓRMULA')) ?></button>
+   <span class="fsp"></span>
+   <button type="button" class="fx" id="fImp"><span class="ic">🖨️</span><?= h(t('IMPRIMIR')) ?></button>
+   <button type="button" class="fx" id="fTots"><span class="ic">🕒</span><?= h(t('TOTS')) ?></button>
+   <button type="button" class="fx" id="fAca"><span class="ic">📦</span><?= h(t('ACABAR')) ?></button>
    <button type="button" class="fx verd" id="fNou"><span class="ic">➕</span><?= h(t('NOU')) ?></button>
-   <button type="button" class="fx" id="fSortir"><span class="ic">🚪</span><?= h(t('Sortir')) ?></button>
+  </div>
+  <div class="obllista grans fdocs"><table><thead><tr><th><?= h(t('NUM.')) ?></th><th><?= h(t('DATA')) ?></th><th><?= h(t('REFERÈNCIA')) ?></th><th><?= h(t('FÓRMULA')) ?></th><th><?= h(t('DOC.')) ?></th></tr></thead><tbody id="fDocs"></tbody></table></div>
+  <div class="obllista grans fmat"><table><thead><tr><th><?= h(t('Art.')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th></tr></thead><tbody id="fDocMat"></tbody></table></div>
+  <div class="obbar">
+   <button type="button" class="fx off" disabled title="<?= h(t('Fase 2: lots')) ?>"><?= h(t('ETIQUETA Venda Traçabilitat')) ?></button>
+   <button type="button" class="fx off" disabled title="<?= h(t('Fase 2: lots')) ?>"><span class="ic">▥</span><?= h(t('Etiq. OBRADOR')) ?></button>
+   <button type="button" class="fx" id="fBusca"><span class="ic">🔍</span><?= h(t('BUSCAR')) ?></button>
+   <span class="fsp"></span>
+   <button type="button" class="fx" id="fAvall"><span class="ic">⬇️</span></button><button type="button" class="fx" id="fAmunt"><span class="ic">⬆️</span></button>
+   <button type="button" class="fx" id="fSortir"><span class="ic">🚪</span><?= h(t('SORTIR')) ?></button>
   </div>
  </div>
- <!-- 2) Entrada -->
+ <!-- 2) NOU / MODIFICAR: fórmula, masses i matèries -->
  <section class="L">
   <div class="obcapv"><label><?= h(t('Data')) ?> <input type="date" id="fFec" value="<?= $avui ?>"></label><span class="info"><?= h(t('Sèrie')) ?> <b><?= h($serieT) ?></b><?= $provT ? '' : ' · <b style="color:#b3261e">' . h(t('Terminal sense fabricant (Prov.)')) . '</b>' ?></span></div>
-  <div class="tkt"><table><thead><tr><th><?= h(t('PRODUCTE')) ?></th><th class="n"><?= h(t('QUANT.')) ?></th></tr></thead><tbody id="fLins"></tbody></table></div>
+  <div class="fcap"><span id="fForNom" class="fnom"><?= h(t('Tria una fórmula.')) ?></span>
+   <label><?= h(t('Referència')) ?> <input type="text" id="fRef" maxlength="40" autocomplete="off"></label>
+   <button type="button" class="fx" id="fMas"><span><?= h(t('Masses')) ?></span><b id="fMasN">1</b></button></div>
+  <div class="tkt"><table><thead><tr><th><?= h(t('MATÈRIA')) ?></th><th class="n"><?= h(t('CAIXA')) ?></th><th class="n"><?= h(t('QUANT.')) ?></th></tr></thead><tbody id="fLins"></tbody></table></div>
   <div class="band"><small id="fTot"></small><span id="fBuf">0</span></div>
   <div class="keys k4">
    <button class="k fx" type="button" data-k="amunt"><span class="ic">⬆️</span></button><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k fx" type="button" data-k="treu"><span class="ic">🗑️</span></button>
@@ -204,27 +224,65 @@ head('Fabricació');
  </section>
  <section class="R">
   <div class="hdr"><b><?= h(t('Fabricació')) ?></b><span id="fDocNom"></span></div>
-  <div class="groups" id="fGrups"><?php foreach ($grups as $g) echo '<button type="button" class="bt" data-g="' . $g['g'] . '">' . ($g['i'] ? '<img src="../tpvweb/assets/bmp/' . h(rawurlencode($g['i'])) . '.png" alt="" onerror="this.remove()">' : '') . '<span class="t"><span>' . h($g['d']) . '</span></span></button>'; ?></div>
+  <div class="fcerca"><input type="search" id="fQ" placeholder="<?= h(t('Buscar fórmula...')) ?>" autocomplete="off"></div>
+  <div class="groups" id="fGrups"></div>
   <div class="grid5" id="fGraella"></div>
   <div class="bottom b5">
-   <button class="fx" type="button" id="fDia"><span class="ic">📋</span><?= h(t('CARREGAR PRODUCCIÓ')) ?></button>
+   <button class="fx" type="button" id="fMat"><span class="ic">➕</span><?= h(t('MATÈRIA')) ?></button>
    <button class="fx off" type="button" disabled><?= h(t('LOT')) ?></button>
    <button class="fx" type="button" id="fMes"><span class="ic">▶</span><?= h(t('Més')) ?></button>
-   <button class="fx total" type="button" id="fDesar">✔ <?= h(t('DESAR')) ?></button>
+   <button class="fx total" type="button" id="fDesar">✔ <?= h(t('ACCEPTAR')) ?></button>
    <button class="fx" type="button" id="fSortirE"><span class="ic">🚪</span><?= h(t('SORTIR')) ?></button>
   </div>
  </section>
  <p class="obavis" id="obavis" role="status"></p>
+ <!-- ACABAR: peces fabricades de cada producte -->
+ <dialog id="fAcaD" class="obfres" aria-label="<?= h(t('Acabar')) ?>">
+  <div class="rcap"><b id="fAcaT"><?= h(t('ACABAR')) ?></b><button type="button" class="rx" id="fAcaX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
+  <div class="rcos racab">
+   <div class="obllista"><table><thead><tr><th><?= h(t('Producte')) ?></th><th class="n"><?= h(t('Peces')) ?></th></tr></thead><tbody id="fAcaL"></tbody></table></div>
+   <div class="rkeys"><div class="band"><small><?= h(t('Toca un producte i posa les peces')) ?></small><span id="fAcaBuf">0</span></div>
+    <div class="keys k3"><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
+     <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k" data-k=".">.</button><button class="k" data-k="0">0</button><button class="k" data-k="X">X</button></div>
+    <button type="button" class="fx" id="fAcaArt"><span class="ic">➕</span><?= h(t('ALTRE PRODUCTE')) ?></button>
+    <button type="button" class="fx total" id="fAcaOk">✔ <?= h(t('ACABAR')) ?></button></div>
+  </div>
+ </dialog>
+ <!-- PRODUCCIÓ: el gastat i el fabricat del dia -->
+ <dialog id="fResD" class="obfres" aria-label="<?= h(t('Producció del dia')) ?>">
+  <div class="rcap"><b><?= h(t('Producció del dia')) ?></b>
+   <button type="button" id="fResAnt" aria-label="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="fResFec" value="<?= $avui ?>"><button type="button" id="fResSeg" aria-label="<?= h(t('Dia següent')) ?>">▶</button>
+   <span id="fResN"></span><button type="button" class="rx" id="fResX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
+  <div class="rcos">
+   <div class="obllista"><table><thead><tr><th><?= h(t('Gastat (matèries)')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Cost')) ?></th></tr></thead><tbody id="fResM"></tbody><tfoot id="fResMt"></tfoot></table></div>
+   <div class="obllista"><table><thead><tr><th><?= h(t('Fabricat')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Cost')) ?></th></tr></thead><tbody id="fResP"></tbody><tfoot id="fResPt"></tfoot></table></div>
+  </div>
+ </dialog>
 </div>
 <style>
 .obfabr .obinici{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px}
-.obfabr .obfdet{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1;min-height:120px}
-.obfabr .tkt tr.sensefor td:first-child::after{content:" ⚠";color:#b3261e}
-.obfabr .obcapv{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;padding:0 4px}
-.obfabr .obcapv input{font-size:15px}
-.obfabr tr.noconsum td{color:#b3261e}
+.obfabr .fbar{background:#1e7bf0;padding:3px;gap:3px}.obfabr .fbar .fx{flex:0 0 auto;min-width:104px}.obfabr .fbar .fx.vermell{color:#c62828}
+.obfabr .fsp{flex:1}
+.obfabr .fdocs{flex:3}.obfabr .fmat{flex:2}
+.obfabr .fdocs tr.acabat td{color:#2e7d32}
+.obfabr .fcap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 4px}.obfabr .fcap .fnom{font:700 17px system-ui;color:#a0522d;flex:1;min-width:10em}
+.obfabr .fcap input{font-size:16px;width:12em}.obfabr .fcap .fx{min-width:84px;min-height:46px;font-size:12px}.obfabr .fcap .fx b{font-size:22px;color:#1d56a5}
+.obfabr .fcerca input{width:100%;font-size:17px;padding:6px 8px;box-sizing:border-box}
+.obfabr .grid5{grid-auto-rows:78px;align-content:start}.obfabr .grid5 .bt.on{background:linear-gradient(#f3d98a,#e6c15c)}
+.obfabr .fdocs tr.on.acabat td{color:#fff}
+.obfabr .tkt tr.noart td{color:#b3261e}
+.obfabr .obfres{border:2px solid #a0522d;border-radius:8px;padding:0;width:min(1100px,96vw);height:min(720px,92vh);font-family:system-ui,Tahoma,Arial}
+.obfabr .obfres[open]{display:flex;flex-direction:column}
+.obfabr .obfres::backdrop{background:rgba(0,0,0,.35)}
+.obfabr .obfres .rcap{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#a0522d;color:#fff;font-size:18px}
+.obfabr .obfres .rcap b{margin-right:auto}.obfabr .obfres .rcap input{font-size:18px}
+.obfabr .obfres .rcap button{font:700 20px system-ui;min-width:52px;min-height:44px;border:1px solid #fff;background:#fff3;color:#fff;border-radius:6px;cursor:pointer}
+.obfabr .obfres .rcos{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px}
+.obfabr .obfres .obllista td{font-size:17px}.obfabr .obfres tfoot td{font-weight:700;border-top:2px solid #a0522d;background:#fff3d6;position:sticky;bottom:0}
+.obfabr .racab{grid-template-columns:1.4fr 1fr}.obfabr .racab tr{cursor:pointer}.obfabr .racab tr.on td{background:#1f6fd0;color:#fff}
+.obfabr .rkeys{display:flex;flex-direction:column;gap:6px}.obfabr .rkeys .keys{height:auto;flex:1;grid-template-columns:repeat(3,1fr)}.obfabr .rkeys .fx{min-height:60px}
+@media (max-width:700px){.obfabr .obfres .rcos{grid-template-columns:1fr}}
 </style>
 <form id="fob" method="post" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"></form>
-<script>window.OB_BOTONS = <?= json_encode($botons, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <script src="assets/obfab.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <?php foot();
