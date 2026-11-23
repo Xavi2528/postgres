@@ -22,7 +22,7 @@ $any = any_actual();
 $N = fn($v) => (float)str_replace(',', '.', (string)$v);
 
 function fab_taula(): void {
-    if (!empty($_SESSION['fab_taula_ok4'])) return;
+    if (!empty($_SESSION['fab_taula_ok5'])) return;
     ex('CREATE TABLE IF NOT EXISTS fabricacio (`any` SMALLINT NOT NULL, fab_clave VARCHAR(12) NOT NULL, cons_clave VARCHAR(12) NULL, ref VARCHAR(40) NULL,
         for_cod DECIMAL(15,2) NULL, for_des VARCHAR(40) NULL, hora VARCHAR(8) NULL, masses DECIMAL(15,4) NULL, acabat DATETIME NULL, creat DATETIME NULL, treb INT NULL,
         PRIMARY KEY (`any`, fab_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
@@ -38,8 +38,17 @@ function fab_taula(): void {
     }
     // 2.10 (l'usuari): TANCAR l'albarà de fabricació = queda BLOCAT (només consulta: no es pot acabar, modificar ni esborrar)
     if (!q1("SHOW COLUMNS FROM fabricacio LIKE 'tancat'")) ex('ALTER TABLE fabricacio ADD COLUMN tancat DATETIME NULL');
+    // 2.11 (l'usuari): cada línia porta el TREBALLADOR que l'ha feta (per a estadístiques) i el seu LOT (sèrie+núm · ddmmaa · hhmm)
+    if (!q1("SHOW COLUMNS FROM fab_envas LIKE 'lot'")) ex('ALTER TABLE fab_envas ADD COLUMN treb INT NULL, ADD COLUMN lot VARCHAR(25) NULL, ADD KEY k_lot (lot), ADD KEY k_treb (treb)');
     env_taules();
-    $_SESSION['fab_taula_ok4'] = 1;
+    $_SESSION['fab_taula_ok5'] = 1;
+}
+/** Treballadors ACTIUS de l'obrador (sense baixa): per triar qui fa cada línia de peces. */
+function fab_treballadors(): array {
+    $w = "(g_baja IS NULL OR g_baja > CURDATE())";
+    $r = q("SELECT g_cod c, g_des d FROM trabajo WHERE $w AND (COALESCE(g_ob, 0) = 1 OR COALESCE(g_ofi, 0) = 1) ORDER BY g_des LIMIT 60");
+    if (!$r) $r = q("SELECT g_cod c, g_des d FROM trabajo WHERE $w ORDER BY g_des LIMIT 60");
+    return array_map(fn($x) => ['c' => (int)$x['c'], 'd' => trim((string)$x['d']) ?: 'Treballador ' . (int)$x['c']], $r);
 }
 /** Error si la fabricació està TANCADA (només consulta). */
 function fab_no_tancada(?array $x): void {
@@ -80,9 +89,11 @@ function fab_doc(int $any, string $k, string $serie, int $num, int $prov, string
     ex("INSERT INTO albmc (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_fecf, alb_tip, alb_veh, alb_ref, alb_dto, alb_des, alb_bru1, alb_bim1, alb_iva1, alb_tiva1, alb_pts)
         VALUES (?,?,?,?,?,?,?, 'F', ?, ?, 0, 0, ?, ?, 0, 0, ?)", [$any, $k, $num, $serie, $prov, $fec, $fec, $veh ?: null, mb_substr($ref, 0, 30), $tot, $tot, $tot]);
     $n = 0;
+    static $hiHaLot = null; if ($hiHaLot === null) $hiHaLot = (bool)q1("SHOW COLUMNS FROM albml LIKE 'lin_lot'");   // el LOT de cada línia, també a l'albarà (si la taula el té)
     foreach ($ls as $l)
-        ex('INSERT INTO albml (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,?,?,?,?,?)',
-           [$any, $k, ++$n, $serie, $num, $l['a'], mb_substr((string)$l['d'], 0, 35), $l['uni'] ?? null, ($l['env'] ?? 0) ?: null, $l['can'], $l['pre'], $l['imp'], $fec, $prov, $l['gru'] ?? null, ($l['alm'] ?? 0) ?: 1]);
+        ex('INSERT INTO albml (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm' . ($hiHaLot ? ', lin_lot' : '') . ') VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,?,?,?,?,?' . ($hiHaLot ? ',?' : '') . ')',
+           array_merge([$any, $k, ++$n, $serie, $num, $l['a'], mb_substr((string)$l['d'], 0, 35), $l['uni'] ?? null, ($l['env'] ?? 0) ?: null, $l['can'], $l['pre'], $l['imp'], $fec, $prov, $l['gru'] ?? null, ($l['alm'] ?? 0) ?: 1],
+                       $hiHaLot ? [($l['lot'] ?? '') !== '' ? mb_substr((string)$l['lot'], 0, 25) : null] : []));
     if (botiga_sessio()) botiga_stock(botiga_diferencia($abans, botiga_doc_quant($any, $k)));   // productes +, matèries −
 }
 
@@ -136,19 +147,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($f === 'productes') {        // ACABAR: productes de la fórmula, amb el que ja s'hi hagi posat, els seus ENVASOS i com s'havien envasat
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, (string)($_POST['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
             // ls = els PRODUCTES (botons: els de la fórmula i els posats a mà), lin = les LÍNIES fetes (una per codi de barres, mai sumades)
-            $fe = []; foreach (q('SELECT lin, art, envas, n, soltes FROM fab_envas WHERE `any` = ? AND fab_clave = ?', [$any, $x['fab_clave']]) as $r) $fe[(int)$r['lin']] = $r;
+            $fe = []; foreach (q('SELECT lin, art, envas, n, soltes, treb, lot FROM fab_envas WHERE `any` = ? AND fab_clave = ?', [$any, $x['fab_clave']]) as $r) $fe[(int)$r['lin']] = $r;
             $nom = []; foreach (q('SELECT codi, nom FROM envas') as $r) $nom[(int)$r['codi']] = (string)$r['nom'];
+            $tn = []; try { foreach (q('SELECT g_cod, g_des FROM trabajo') as $r) $tn[(int)$r['g_cod']] = trim((string)$r['g_des']); } catch (Throwable $e) {}
             $lin = [];
             foreach (q('SELECT lin_num, lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? AND lin_can > 0 ORDER BY lin_num', [$any, $x['fab_clave']]) as $l) {
                 $r = $fe[(int)$l['lin_num']] ?? $fe[-(int)$l['a']] ?? null;   // la d'abans (una per article): per l'article
                 $lin[] = ['a' => (int)$l['a'], 'd' => (string)$l['d'], 'can' => (float)$l['can'], 'env' => (int)($r['envas'] ?? 0), 'en' => $nom[(int)($r['envas'] ?? 0)] ?? '',
-                          'n' => (float)($r['n'] ?? 0), 'sol' => (float)($r['soltes'] ?? 0)];
+                          'n' => (float)($r['n'] ?? 0), 'sol' => (float)($r['soltes'] ?? 0),
+                          't' => (int)($r['treb'] ?? 0), 'tn' => $tn[(int)($r['treb'] ?? 0)] ?? '', 'lot' => (string)($r['lot'] ?? '')];
             }
             $ls = []; $vist = [];
             $prod = function (int $a, string $d) use (&$ls, &$vist) { if (isset($vist[$a])) return; $vist[$a] = 1; $ls[] = ['a' => $a, 'd' => $d, 'envs' => art_envasos($a, 'F')]; };
             foreach ($x['for_cod'] !== null ? fab_productes((float)$x['for_cod']) : [] as $p) $prod((int)$p['a'], (string)$p['d']);
             foreach ($lin as $l) $prod($l['a'], $l['d']);   // posats a mà abans
-            json_out(['ok' => 1, 'ls' => $ls, 'lin' => $lin, 'tots' => env_fabricacio()]);   // tots: si un producte no té envasos, es tria d'aquests
+            $trebs = []; try { $trebs = fab_treballadors(); } catch (Throwable $e) {}
+            json_out(['ok' => 1, 'ls' => $ls, 'lin' => $lin, 'tots' => env_fabricacio(), 'trebs' => $trebs, 'treb' => (int)($_SESSION['treb'] ?? 0)]);   // tots: si un producte no té envasos, es tria d'aquests
         }
         if ($f === 'acabar') {           // les peces fabricades: línies de la fabricació (entren a l'estoc)
             $d = json_decode((string)($_POST['dades'] ?? ''), true); if (!is_array($d)) throw new RuntimeException('Dades incorrectes.');
@@ -168,13 +182,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 // cada línia que arriba = una línia del document (MAI se sumen: cada una és un codi de barres); lin_num = la seva posició
                 $ls[] = ['a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'can' => $can, 'pre' => (float)$a['cos'], 'gru' => $a['art_gru'], 'alm' => $almO ?: (int)($a['art_alm'] ?? 0)];
                 $nl = count($ls);
+                // (l'usuari) LOT de la línia: sèrie+núm . línia . ddmmaa . hh.mm (quan s'ha fet la línia), p. ex. F480.1.231126.21.41; i el TREBALLADOR (estadístiques)
+                $ts = preg_match('/^\d{6}\.\d{2}\.\d{2}$/', (string)($l['ts'] ?? '')) ? (string)$l['ts'] : date('dmy.H.i');
+                $lot = mb_substr($c['alb_serie'] . $c['alb_num'] . '.' . $nl . '.' . $ts, 0, 25);
+                $treb = (int)($l['t'] ?? 0) ?: null;
                 if ($e) {
                     // triat entre tots (el producte no el tenia): queda assignat a l'article per a la propera vegada (per defecte si no en té cap)
                     if (!q1('SELECT 1 x FROM art_envas WHERE art = ? AND envas = ?', [(int)$a['art_cod'], $env]))
                         ex('INSERT INTO art_envas (art, envas, defecte) VALUES (?, ?, ?)', [(int)$a['art_cod'], $env, q1('SELECT 1 x FROM art_envas WHERE art = ? LIMIT 1', [(int)$a['art_cod']]) ? 0 : 1]);
-                    ex('INSERT INTO fab_envas (`any`, fab_clave, lin, art, envas, n, soltes) VALUES (?, ?, ?, ?, ?, ?, ?)', [$any, $x['fab_clave'], $nl, (int)$a['art_cod'], $env, $nE, $sol]);
                     foreach (env_consum($env, $nE) as $ae => $qe) $gasta[$ae] = ($gasta[$ae] ?? 0) + $qe;   // envasos de COMPRA (i els que contenen)
                 }
+                // totes les línies (amb envàs o sense) queden aquí amb el lot i el treballador
+                ex('INSERT INTO fab_envas (`any`, fab_clave, lin, art, envas, n, soltes, treb, lot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                   [$any, $x['fab_clave'], $nl, (int)$a['art_cod'], $e ? $env : null, $e ? $nE : null, $e ? $sol : $can, $treb, $lot]);
+                $ls[$nl - 1]['lot'] = $lot;
             }
             foreach ($gasta as $ae => $qe) {                         // els envasos de compra gastats: en negatiu a la mateixa fabricació (surten de l'estoc)
                 $ar = q1('SELECT art_cod, art_des, COALESCE(art_pcom, 0) pcom, art_gru, art_alm FROM articles WHERE art_cod = ?', [$ae]); if (!$ar || $qe <= 0) continue;
@@ -457,6 +478,7 @@ head('Fabricació');
 .obfabr .rkeys{display:flex;flex-direction:column;gap:6px}.obfabr .rkeys .keys{height:auto;flex:1;grid-template-columns:repeat(3,1fr)}.obfabr .rkeys .fx{min-height:60px}
 .obfabr .obfres.obtria{height:auto;max-height:90vh;width:min(900px,96vw)}
 .obfabr .ricos{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;padding:14px;overflow:auto}
+.obfabr small.alot{display:block;font:600 12px ui-monospace,monospace;color:#6d4c1f;letter-spacing:.02em}
 .obfabr .racab td.adel{width:44px;text-align:center;font-size:22px;cursor:pointer;color:#b3261e}.obfabr .racab td.adel:hover{background:#fde8e6}
 .obfabr .ricos .obsenv{grid-column:1/-1;margin:0;padding:10px;font:600 16px system-ui;color:#b3261e;background:#fdecea;border-radius:8px}
 .obfabr .ricos .entusu{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;font:700 18px system-ui;background:linear-gradient(#fff,#ece6d7);border:2px solid #cfc8b3;border-radius:10px;cursor:pointer}
