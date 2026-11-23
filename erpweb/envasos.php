@@ -1,6 +1,8 @@
 <?php
 // General > Grups Generals > ENVASOS (24/11/2026, l'usuari): fitxa de tipus d'envàs per controlar el magatzem i les vendes.
 //   Ex.: Safata 3×20 (60 peces), Safata 8×24 (192), Sac 10 kg, Caixa 100 peces, Caixa de 4 safates 8×24 (= 768 peces: un envàs DINS d'un altre).
+//   - CLASSIFICACIÓ (l'usuari): de FABRICACIÓ (les safates que van al congelador en fabricar) o de MAGATZEM (per vendre: soltes o en caixes), o tots dos.
+//     A Fabricació (PECES) només surten els de fabricació i els de tots dos.
 //   - Tipus: safata, caixa, sac o altres; es compta en PECES (files × peces per fila) o en KG.
 //   - «Conté»: l'envàs pot contenir N envasos d'un altre tipus (la caixa conté safates); la quantitat total es calcula sola.
 //   - Alguns envasos SEMPRE hi són (no porten estoc); d'altres ES COMPREN i tenen ESTOC: s'enllacen amb un ARTICLE (es compra a Compres
@@ -41,7 +43,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
         $row = ['codi' => $c, 'nom' => mb_substr($nom, 0, 40), 'tipus' => $tip, 'unitat' => $uni,
                 'files' => $perFiles ? ((int)($_POST['files'] ?? 0) ?: null) : null, 'per_fila' => ($perFiles ? $N($_POST['per_fila'] ?? 0) : $N($_POST['qtat'] ?? 0)) ?: null,
                 'kg' => $N($_POST['kg'] ?? 0) ?: null, 'conte_env' => $conte, 'conte_n' => $conN, 'compra' => $compra, 'art' => $art,
-                'baixa' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['baixa'] ?? '')) ? $_POST['baixa'] : null];
+                'baixa' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['baixa'] ?? '')) ? $_POST['baixa'] : null,
+                'us' => isset(ENV_US[$_POST['us'] ?? '']) ? $_POST['us'] : 'A'];   // classificació: fabricació / magatzem / tots dos
         $row['quantitat'] = env_quantitat($row);
         if ($nou) ex('INSERT INTO envas (' . implode(',', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
         else { $set = implode(', ', array_map(fn($k) => "$k = ?", array_keys($row))); ex("UPDATE envas SET $set WHERE codi = ?", array_merge(array_values($row), [$c])); }
@@ -54,7 +57,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
 }
 $ls = []; try { $ls = q('SELECT e.*, c.nom conte_nom, a.art_des FROM envas e LEFT JOIN envas c ON c.codi = e.conte_env LEFT JOIN articles a ON a.art_cod = e.art ORDER BY e.baixa IS NOT NULL, e.tipus, e.nom'); } catch (Throwable $e) {}
 $f = null; foreach ($ls as $x) if ((int)$x['codi'] === $cod) $f = $x;
-if (!$f) $f = ['codi' => isset($_GET['nou']) ? '' : '', 'nom' => '', 'tipus' => 'S', 'unitat' => 'P', 'files' => '', 'per_fila' => '', 'kg' => '', 'conte_env' => '', 'conte_n' => '', 'compra' => 0, 'art' => '', 'baixa' => '', 'quantitat' => 0, 'art_des' => ''];
+if (!$f) $f = ['codi' => isset($_GET['nou']) ? '' : '', 'nom' => '', 'tipus' => 'S', 'unitat' => 'P', 'files' => '', 'per_fila' => '', 'kg' => '', 'conte_env' => '', 'conte_n' => '', 'compra' => 0, 'art' => '', 'baixa' => '', 'quantitat' => 0, 'art_des' => '', 'us' => 'F'];
 if ($err && $_SERVER['REQUEST_METHOD'] === 'POST') foreach (['codi', 'nom', 'tipus', 'unitat', 'files', 'per_fila', 'kg', 'conte_env', 'conte_n', 'art', 'baixa'] as $k) $f[$k] = $_POST[$k] ?? $f[$k];
 $q3 = fn($v) => (float)$v ? rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ',') : '';
 $desc = function (array $e) use ($q3): string {       // «3 × 20 = 60 peces», «4 × Safata 8×24 = 768 peces», «10 kg»
@@ -72,6 +75,7 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
 .envs td{padding:6px;border-bottom:1px solid #e3e8f0;font-size:14px}.envs tr.on td{background:#dde9fa}.envs tr.baixa td{color:#999;text-decoration:line-through}
 .envs tr[data-c]{cursor:pointer}.envs tr[data-c]:hover td{background:#f2f6fc}
 .envs .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:8px;background:#e8f0fb;color:#1d3f73}.envs .tag.cp{background:#ffe8d2;color:#b45309}
+.envs .tag.usF{background:#e8f5e9;color:#2e7d32}.envs .tag.usM{background:#ede7f6;color:#5e35b1}.envs .tag.usA{background:#f1f1f1;color:#555}
 .envs form{background:#fff;border:1px solid #c5d0e0;border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .envs form .fila{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.envs form label{display:flex;flex-direction:column;font-size:12px;color:#555;gap:2px}
 .envs form input,.envs form select{font-size:15px;padding:4px 6px}.envs .tot{font:700 18px system-ui;color:#2e7d32}
@@ -82,7 +86,7 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
 <?php if ($msg) echo '<p class="ok" role="status">✔ ' . h($msg) . '</p>'; if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <div class="envs">
  <div><table><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Envàs')) ?></th><th><?= h(t('Tipus')) ?></th><th><?= h(t('Quantitat')) ?></th><th><?= h(t('Estoc')) ?></th></tr></thead><tbody>
- <?php foreach ($ls as $x) echo '<tr data-c="' . (int)$x['codi'] . '" class="' . ((int)$x['codi'] === $cod ? 'on ' : '') . ($x['baixa'] ? 'baixa' : '') . '"><td>' . (int)$x['codi'] . '</td><td><b>' . h((string)$x['nom']) . '</b></td><td>' . h(t(ENV_TIPUS[$x['tipus']] ?? '')) . '</td><td>' . h($desc($x)) . '</td><td>'
+ <?php foreach ($ls as $x) echo '<tr data-c="' . (int)$x['codi'] . '" class="' . ((int)$x['codi'] === $cod ? 'on ' : '') . ($x['baixa'] ? 'baixa' : '') . '"><td>' . (int)$x['codi'] . '</td><td><b>' . h((string)$x['nom']) . '</b></td><td>' . h(t(ENV_TIPUS[$x['tipus']] ?? '')) . '<br><small class="tag us' . h((string)($x['us'] ?? 'A')) . '">' . h(t(ENV_US[$x['us'] ?? 'A'] ?? '')) . '</small></td><td>' . h($desc($x)) . '</td><td>'
       . ((int)$x['compra'] ? '<span class="tag cp">' . h(t('De compra')) . ' · ' . (int)$x['art'] . ' ' . h((string)$x['art_des']) . '</span>' : '<span class="tag">' . h(t('Sempre hi és')) . '</span>') . '</td></tr>';
  if (!$ls) echo '<tr><td colspan="5" class="mut">' . h(t('Encara no hi ha cap envàs: crea el primer a la dreta.')) . '</td></tr>'; ?>
  </tbody></table></div>
@@ -90,6 +94,8 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
   <b><?= $f['codi'] ? h(t('Envàs') . ' ' . $f['codi']) : h(t('Envàs nou')) ?></b>
   <div class="fila"><label><?= h(t('Codi')) ?><input type="number" name="codi" min="1" value="<?= h((string)$f['codi']) ?>" style="width:6em" placeholder="<?= h(t('auto')) ?>"<?= $f['codi'] ? ' readonly' : '' ?>></label>
    <label style="flex:1"><?= h(t('Nom')) ?><input type="text" name="nom" maxlength="40" value="<?= h((string)$f['nom']) ?>" required placeholder="<?= h(t('Safata 3×20, Caixa 100 peces, Sac 10 kg...')) ?>"></label></div>
+  <div class="fila"><label><?= h(t('Classificació')) ?><select name="us"><?php foreach (ENV_US as $k => $v) echo '<option value="' . $k . '"' . (($f['us'] ?? 'A') === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
+   <small class="mut" style="align-self:center"><?= h(t("A Fabricació només surten els de fabricació (i els de tots dos).")) ?></small></div>
   <div class="fila"><label><?= h(t('Tipus')) ?><select name="tipus"><?php foreach (ENV_TIPUS as $k => $v) echo '<option value="' . $k . '"' . ($f['tipus'] === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
    <label><?= h(t('Es compta en')) ?><select name="unitat" id="eUni"><?php foreach (ENV_UNI as $k => $v) echo '<option value="' . $k . '"' . ($f['unitat'] === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label></div>
   <?php $mode = (int)$f['files'] > 1 || ($f['codi'] === '' && $f['per_fila'] === '') ? 'F' : 'Q'; ?>

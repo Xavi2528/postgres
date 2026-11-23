@@ -107,14 +107,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         if ($f === 'art') {              // afegir una matèria (o un producte) a mà pel codi
             $a = q1('SELECT art_cod, art_des FROM articles WHERE art_cod = ?', [(int)($_POST['a'] ?? 0)]); if (!$a) throw new RuntimeException('Aquest article no existeix.');
-            json_out(['ok' => 1, 'a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'env' => fab_env((int)$a['art_cod']), 'envs' => art_envasos((int)$a['art_cod'])]);
+            json_out(['ok' => 1, 'a' => (int)$a['art_cod'], 'd' => (string)$a['art_des'], 'env' => fab_env((int)$a['art_cod']), 'envs' => art_envasos((int)$a['art_cod'], 'F')]);   // només els envasos de FABRICACIÓ
         }
         if ($f === 'productes') {        // ACABAR: productes de la fórmula, amb el que ja s'hi hagi posat, els seus ENVASOS i com s'havien envasat
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, (string)($_POST['k'] ?? '')]); if (!$x) throw new RuntimeException('Aquesta fabricació no existeix.');
             $ja = []; foreach (q('SELECT lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? AND lin_can > 0', [$any, $x['fab_clave']]) as $l) $ja[(int)$l['a']] = $l;
             $fe = []; foreach (q('SELECT art, envas, n, soltes FROM fab_envas WHERE `any` = ? AND fab_clave = ?', [$any, $x['fab_clave']]) as $r) $fe[(int)$r['art']] = $r;
             $fila = function (int $a, string $d) use (&$ja, $fe) {
-                $r = ['a' => $a, 'd' => $d, 'can' => (float)($ja[$a]['can'] ?? 0), 'envs' => art_envasos($a), 'env' => (int)($fe[$a]['envas'] ?? 0), 'n' => (float)($fe[$a]['n'] ?? 0), 'sol' => (float)($fe[$a]['soltes'] ?? 0)];
+                $r = ['a' => $a, 'd' => $d, 'can' => (float)($ja[$a]['can'] ?? 0), 'envs' => art_envasos($a, 'F'), 'env' => (int)($fe[$a]['envas'] ?? 0), 'n' => (float)($fe[$a]['n'] ?? 0), 'sol' => (float)($fe[$a]['soltes'] ?? 0)];
                 unset($ja[$a]); return $r; };
             $ls = [];
             foreach ($x['for_cod'] !== null ? fab_productes((float)$x['for_cod']) : [] as $p) $ls[] = $fila((int)$p['a'], (string)$p['d']);

@@ -48,6 +48,8 @@ return [
     "Marca amb quins envasos es prepara aquest article i quin és el per defecte (posa l'«Envàs General»: Caixa × Env. als albarans)." => 'Marca con qué envases se prepara este artículo y cuál es el de por defecto (pone el «Envase General»: Caja × Env. en los albaranes).',
     'Soltes' => 'Sueltas', 'envasos gastats' => 'envases gastados', 'Per files' => 'Por filas', 'Per quantitat' => 'Por cantidad', 'Quantitat (peces)' => 'Cantidad (piezas)',
     'Envàs desat' => 'Envase guardado', 'Ja pots crear-ne un altre.' => 'Ya puedes crear otro.',
+    'Classificació' => 'Clasificación', 'Magatzem' => 'Almacén', 'Fabricació i magatzem' => 'Fabricación y almacén',
+    "A Fabricació només surten els de fabricació (i els de tots dos)." => 'En Fabricación solo salen los de fabricación (y los de los dos).',
     'PECES' => 'PIEZAS', 'ENVÀS' => 'ENVASE', 'ENVASOS' => 'ENVASES', 'SOLTES' => 'SUELTAS', 'Productes de la fórmula' => 'Productos de la fórmula', 'IMPRIMIR CODI' => 'IMPRIMIR CÓDIGO', 'TORNAR' => 'VOLVER',
     // Configuració Pantalles (pantalles.php)
     'Configuració Pantalles' => 'Configuración Pantallas', 'Pantalles' => 'Pantallas', 'Grups' => 'Grupos', 'Botons' => 'Botones', 'grups' => 'grupos', 'botons' => 'botones',

@@ -294,16 +294,16 @@ $imp = fn($v, $d = 2) => ($v === null || $v === '') ? '' : number_format((float)
 <section id="en" class="pest" role="tabpanel" hidden>
   <?php // 1.97 (l'usuari): envasos de l'article (safates, caixes, sacs...) i el PER DEFECTE (és el que posa l'«Envàs General» i el que surt primer en ACABAR)
   $totsEnv = []; $meus = [];
-  try { $totsEnv = q('SELECT codi, nom, quantitat, unitat, compra FROM envas WHERE baixa IS NULL OR baixa > CURDATE() ORDER BY tipus, nom'); foreach (q('SELECT envas, defecte FROM art_envas WHERE art = ?', [$cod]) as $r) $meus[(int)$r['envas']] = (int)$r['defecte']; } catch (Throwable $e) {}
+  try { $totsEnv = q('SELECT codi, nom, quantitat, unitat, compra, us FROM envas WHERE baixa IS NULL OR baixa > CURDATE() ORDER BY us, tipus, nom'); foreach (q('SELECT envas, defecte FROM art_envas WHERE art = ?', [$cod]) as $r) $meus[(int)$r['envas']] = (int)$r['defecte']; } catch (Throwable $e) {}
   $qq = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ','); ?>
   <input type="hidden" name="aenv_form" value="1">
   <?php if (!$totsEnv): ?><p class="mut"><?= h(t('Encara no hi ha cap envàs.')) ?> <a href="envasos.php"><?= h(t('Crea\'n a la fitxa d\'Envasos')) ?></a>.</p>
   <?php else: ?>
   <p class="mut"><?= h(t("Marca amb quins envasos es prepara aquest article i quin és el per defecte (posa l'«Envàs General»: Caixa × Env. als albarans).")) ?> <a href="envasos.php"><?= h(t('Fitxa d\'Envasos')) ?></a></p>
-  <table class="rejilla"><thead><tr><th><?= h(t('Fa servir')) ?></th><th><?= h(t('Per defecte')) ?></th><th><?= h(t('Envàs')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th><?= h(t('Estoc')) ?></th></tr></thead><tbody>
+  <table class="rejilla"><thead><tr><th><?= h(t('Fa servir')) ?></th><th><?= h(t('Per defecte')) ?></th><th><?= h(t('Envàs')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th><?= h(t('Classificació')) ?></th></tr></thead><tbody>
   <?php foreach ($totsEnv as $e) { $c = (int)$e['codi']; echo '<tr><td><input type="checkbox" name="aenv[]" value="' . $c . '"' . (isset($meus[$c]) ? ' checked' : '') . '></td>'
       . '<td><input type="radio" name="aenv_def" value="' . $c . '"' . (!empty($meus[$c]) ? ' checked' : '') . '></td><td>' . h((string)$e['nom']) . '</td>'
-      . '<td class="n">' . h($qq($e['quantitat'])) . ' ' . h($e['unitat'] === 'K' ? 'kg' : t('peces')) . '</td><td>' . ((int)$e['compra'] ? h(t('De compra')) : '') . '</td></tr>'; } ?>
+      . '<td class="n">' . h($qq($e['quantitat'])) . ' ' . h($e['unitat'] === 'K' ? 'kg' : t('peces')) . '</td><td>' . h(t(ENV_US[$e['us'] ?? 'A'] ?? '')) . ((int)$e['compra'] ? ' · ' . h(t('De compra')) : '') . '</td></tr>'; } ?>
   </tbody></table>
   <?php endif; ?>
 </section>

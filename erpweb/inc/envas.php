@@ -7,13 +7,16 @@
 declare(strict_types=1);
 
 /** Taules envas i art_envas. Fora de cap transacció (CREATE fa commit). */
+/** Classificació de l'envàs (l'usuari, 24/11/2026): F = de FABRICACIÓ (safates de l'obrador), M = de MAGATZEM (caixes per guardar i lliurar), A = tots dos. */
+const ENV_US = ['F' => 'Fabricació', 'M' => 'Magatzem', 'A' => 'Fabricació i magatzem'];
 function env_taules(): void {
-    if (!empty($_SESSION['envas_ok2'])) return;
+    if (!empty($_SESSION['envas_ok3'])) return;
     ex("CREATE TABLE IF NOT EXISTS envas (codi INT NOT NULL PRIMARY KEY, nom VARCHAR(40) NOT NULL, tipus CHAR(1) NOT NULL DEFAULT 'S', unitat CHAR(1) NOT NULL DEFAULT 'P',
         files INT NULL, per_fila DECIMAL(15,4) NULL, kg DECIMAL(15,4) NULL, conte_env INT NULL, conte_n DECIMAL(15,4) NULL, quantitat DECIMAL(15,4) NULL,
         compra TINYINT(1) NOT NULL DEFAULT 0, art INT NULL, baixa DATE NULL, KEY k_art (art)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     ex('CREATE TABLE IF NOT EXISTS art_envas (art INT NOT NULL, envas INT NOT NULL, defecte TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (art, envas), KEY k_env (envas)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    $_SESSION['envas_ok2'] = 1;
+    if (!q1("SHOW COLUMNS FROM envas LIKE 'us'")) ex("ALTER TABLE envas ADD COLUMN us CHAR(1) NOT NULL DEFAULT 'A'");   // classificació (els d'abans: tots dos)
+    $_SESSION['envas_ok3'] = 1;
 }
 /** Quantitat total d'un envàs (peces o kg), seguint els envasos que conté (fins a 5 nivells). */
 function env_quantitat(array $e, int $nivell = 0): float {
@@ -23,10 +26,11 @@ function env_quantitat(array $e, int $nivell = 0): float {
     }
     return ($e['unitat'] ?? 'P') === 'K' ? (float)($e['kg'] ?? 0) : round((float)(($e['files'] ?? 0) ?: 1) * (float)($e['per_fila'] ?? 0), 4);
 }
-/** Envasos d'un article [{c, d, q, def}] (els donats de baixa, no). */
-function art_envasos(int $art): array {
+/** Envasos d'un article [{c, d, q, def}] (els donats de baixa, no). $us = 'F' només els de fabricació, 'M' només els de magatzem (amb els de tots dos). */
+function art_envasos(int $art, ?string $us = null): array {
+    $w = $us === 'F' || $us === 'M' ? " AND e.us IN ('$us', 'A')" : '';
     return array_map(fn($r) => ['c' => (int)$r['codi'], 'd' => (string)$r['nom'], 'q' => (float)$r['quantitat'], 'def' => (int)$r['defecte']],
-        q('SELECT e.codi, e.nom, e.quantitat, a.defecte FROM art_envas a JOIN envas e ON e.codi = a.envas WHERE a.art = ? AND (e.baixa IS NULL OR e.baixa > CURDATE()) ORDER BY a.defecte DESC, e.quantitat', [$art]));
+        q('SELECT e.codi, e.nom, e.quantitat, a.defecte FROM art_envas a JOIN envas e ON e.codi = a.envas WHERE a.art = ? AND (e.baixa IS NULL OR e.baixa > CURDATE())' . $w . ' ORDER BY a.defecte DESC, e.quantitat', [$art]));
 }
 /** Envàs per defecte d'un article (o null). */
 function art_envas_defecte(int $art): ?array { foreach (art_envasos($art) as $e) if ($e['def']) return $e; return null; }
