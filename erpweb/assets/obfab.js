@@ -233,8 +233,15 @@
       m.textContent = es ? 'Nadie ha fichado la entrada: id a PRESENCIA (botones del obrador).' : 'Ningú ha fitxat l\'entrada: aneu a PRESÈNCIA (botons de l\'obrador).'; g.appendChild(m); }
     trebs.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.className = 'entusu' + (t.c === trebUlt ? ' on' : ''); b.dataset.c = t.c;
       var ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = '👤'; b.appendChild(ic); b.appendChild(document.createTextNode(t.d)); g.appendChild(b); });
-    $('fEnvT').textContent = titol + ' · ' + (es ? '¿quién lo ha hecho?' : "qui l'ha fet?"); $('fEnvD').showModal();
-    $('fEnvL').onclick = function (ev) { var b = ev.target.closest('.entusu'); if (!b) return; $('fEnvD').close(); trebUlt = +b.dataset.c; fer(trebUlt); }; }
+    $('fEnvT').textContent = titol + ' · ' + (es ? '¿quién lo ha hecho?' : "qui l'ha fet?");
+    obreTria(function (c) { trebUlt = c; fer(c); }); }
+  // (2.16, l'usuari: «1 toc = 2 línies») cada finestra de tria accepta UNA sola tria: els tocs repetits (doble toc, toc fantasma de la pantalla tàctil) no fan res
+  var triaId = 0;
+  function obreTria(fer) { var id = ++triaId, fet = false, obert = Date.now();
+    $('fEnvD').showModal();
+    $('fEnvL').onclick = function (ev) { var b = ev.target.closest('.entusu'); if (!b || fet || id !== triaId) return;
+      if (Date.now() - obert < 250) return;                          // el mateix toc que l'ha obert: no compta
+      fet = true; triaId++; $('fEnvD').close(); fer(+b.dataset.c); }; }
   function llEnv(v) { return (v || []).map(function (e) { return { c: +e.c, d: e.d, q: num(e.q), x: e.x || '', def: +e.def }; }); }
   function envDe(l) { var p = prods[l.p]; return p ? (p.envs.filter(function (e) { return e.c === l.env; })[0] || null) : null; }
   function pecesAca(l) { var e = envDe(l); return e ? Math.round((l.n * e.q + l.sol) * 1000) / 1000 : l.sol; }
@@ -280,13 +287,15 @@
       var t = document.createElement('span'); t.className = 't'; (String(l.d).match(/.{1,16}(\s|$)|\S+/g) || [l.d]).slice(0, 2).forEach(function (x) { var s = document.createElement('span'); s.textContent = x.trim(); t.appendChild(s); }); b.appendChild(t);
       var p = pecesProd(i); if (p) { var q = document.createElement('span'); q.className = 'qp'; q.textContent = q3(p); b.appendChild(q); }
       g.appendChild(b); }); }
-  // botó de producte (l'usuari): es DEMANA L'ENVÀS — que ja sap les peces que porta — i es fa una LÍNIA NOVA d'un envàs
+  // botó de producte (l'usuari): una LÍNIA NOVA d'un envàs. (2.16, l'usuari) Si l'ARTICLE ja té envàs, NO es pregunta: es fa servir el seu
+  //   (el per defecte; per canviar-lo, es toca l'envàs de la línia ⇄). Si no en té, es tria entre tots i QUEDA POSAT A L'ARTICLE per a la propera vegada.
   function triaEnvas(i, t) { var pr = prods[i]; acaSel = -1; acaBuf = '';
-    var opc = pr.envs.length ? pr.envs : totsEnv;                    // (l'usuari) si el producte no té envasos, surten tots els de fabricació com a icones
+    var opc = pr.envs.length ? pr.envs : totsEnv;
     var fet = function (c) { if (c && !pr.envs.some(function (e) { return e.c === c; })) {   // (l'usuari) i queda posat a l'ARTICLE (pestanya Envasos)
-        pr.envs = pr.envs.concat(opc.filter(function (e) { return e.c === c; }));
+        pr.envs = pr.envs.concat(opc.filter(function (e) { return e.c === c; }).map(function (e) { return Object.assign({}, e, { def: pr.envs.length ? 0 : 1 }); }));
         post('assigna', { a: pr.a, e: c }).then(function (d) { if (d.error) avis(d.error, true); }); }
       lins.push({ p: i, env: c, n: c ? 1 : 0, sol: c ? 0 : 1, t: t || 0, tn: nomTreb(t), ts: segell() }); pintaAca(); };   // línia nova: un envàs (o una peça sense envàs)
+    if (pr.envs.length) { var def = pr.envs.filter(function (e) { return e.def; })[0] || pr.envs[0]; fet(def.c); return; }   // ja el sap: directament
     var ult = 0; lins.forEach(function (l) { if (l.p === i) ult = l.env; });   // el darrer envàs que s'ha fet servir, marcat
     var g = $('fEnvL'); g.innerHTML = '';
     if (!opc.length) { var m = document.createElement('p'); m.className = 'obsenv';
@@ -298,11 +307,13 @@
       // (l'usuari) el nom i la descripció de les línies de l'envàs: «4 × 20 + 1 × 19 = 99 peces»
       if (e.q || e.x) { var s = document.createElement('small'); s.textContent = e.x || (q3(e.q) + (es ? ' piezas' : ' peces')); b.appendChild(s); }
       g.appendChild(b); });
-    $('fEnvT').textContent = pr.d + ' · ' + (es ? '¿qué envase?' : 'quin envàs?'); $('fEnvD').showModal();
-    $('fEnvL').onclick = function (ev) { var b = ev.target.closest('.entusu'); if (!b) return; $('fEnvD').close(); fet(+b.dataset.c); }; }
+    $('fEnvT').textContent = pr.d + ' · ' + (es ? '¿qué envase? (quedará puesto en el artículo)' : "quin envàs? (quedarà posat a l'article)");
+    obreTria(fet); }
   $('fEnvX').addEventListener('click', function () { $('fEnvD').close(); pintaAca(); });
   // (l'usuari) com el tiquet: si ABANS s'ha teclejat un número, no es demana l'envàs: és una línia de PECES (sense envàs) d'aquest producte
+  var tocP = 0;
   $('fAcaP').addEventListener('click', function (ev) { var b = ev.target.closest('.bt[data-i]'); if (!b) return; var i = +b.dataset.i;
+    if ($('fEnvD').open || Date.now() - tocP < 600) return; tocP = Date.now();   // (2.16) un doble toc no fa dues línies
     if (acaSel >= 0) { acaSel = -1; acaBuf = ''; }                  // s'estava corregint una línia: el número ja era d'aquella
     var q = num(acaBuf); acaBuf = ''; $('fAcaBuf').textContent = '0';
     demanaTreb(prods[i].d, function (t) {                            // (l'usuari) primer, QUI ho fa (treballador actiu)
