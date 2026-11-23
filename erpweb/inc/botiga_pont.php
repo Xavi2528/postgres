@@ -1,12 +1,12 @@
 <?php
-// Sessió de BOTIGA oberta des del TPV (tpvweb/oficina.php → pont.php), 24/11/2026: la caixa fa servir les pantalles de l'Obrador
-// FABRICACIÓ (obfab.php) i COMPRES (obcompra.php) amb la seva botiga. Normes:
-//   - només pot entrar en aquestes pantalles (BOTIGA_PERMESES);
+// Sessió de BOTIGA oberta des del TPV (tpvweb/oficina.php → pont.php), 24/11/2026: la caixa fa servir la pantalla de l'Obrador
+// COMPRES (obcompra.php) amb la seva botiga. La FABRICACIÓ no és al TPV (l'usuari). Normes:
+//   - només pot entrar en aquesta pantalla (BOTIGA_PERMESES);
 //   - les línies van al MAGATZEM de la botiga (t49ten.em_alm);
 //   - el STOCK del TPV de la botiga (t80alm, base de l'empresa, columna tienda) suma el que es compra i el que es fabrica i resta el que es consumeix.
 declare(strict_types=1);
 
-const BOTIGA_PERMESES = ['obfab.php', 'obcompra.php', 'index.php', 'inici.php', 'pont.php', 'salir.php'];
+const BOTIGA_PERMESES = ['obcompra.php', 'index.php', 'inici.php', 'pont.php', 'salir.php'];
 
 /** Botiga de la sessió (0 = no és una sessió de botiga). */
 function botiga_sessio(): int { return (int)($_SESSION['botiga'] ?? 0); }

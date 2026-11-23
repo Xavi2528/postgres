@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.93 · 24/11/2026';   // 1.85: Display Encàrrecs · 1.86: fons clar, icones, colors · 1.87: PREPARAT (albarà a la botiga lligat a l'encàrrec), botigues pròpies no es facturen · 1.88: Fabricació de l'obrador (obfab.php) · 1.89: proveïdors d'obrador (sèrie F, sense factures, triats amb icones) i magatzem de cada proveïdor · 1.90: l'obrador (casella Obrador + sèrie F) es tria en entrar, abans del treballador, amb el seu magatzem · 1.91: Fabricació NOU = grup → fórmula → quantitat; preparar com un tiquet (verd = pesada) i canvi de matèria · 1.92: Fitxa Magatzems i Magatzem (matèries en ús, com FACWIN Alm2) · 1.93: Fabricació i Compres des de la caixa (pont.php)
+const ERP_VERSION = '1.94 · 24/11/2026';   // 1.85: Display Encàrrecs · 1.86: fons clar, icones, colors · 1.87: PREPARAT (albarà a la botiga lligat a l'encàrrec), botigues pròpies no es facturen · 1.88: Fabricació de l'obrador (obfab.php) · 1.89: proveïdors d'obrador (sèrie F, sense factures, triats amb icones) i magatzem de cada proveïdor · 1.90: l'obrador (casella Obrador + sèrie F) es tria en entrar, abans del treballador, amb el seu magatzem · 1.91: Fabricació NOU = grup → fórmula → quantitat; preparar com un tiquet (verd = pesada) i canvi de matèria · 1.92: Fitxa Magatzems i Magatzem (matèries en ús, com FACWIN Alm2) · 1.93: Compres des de la caixa (pont.php) · 1.94: la Fabricació no és a la caixa
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -160,9 +160,9 @@ function require_login(bool $api = false): void {
             $p = (string)($_POST['p'] ?? '');
             header('Location: index.php' . (pantalla_valida($p) ? '?p=' . rawurlencode($p) : '')); exit;
         }
-        // Sessió de BOTIGA (des del TPV, pont.php): només les pantalles de Fabricació i Compres (inc/botiga_pont.php BOTIGA_PERMESES)
-        if (!empty($_SESSION['botiga']) && !in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['obfab.php', 'obcompra.php', 'index.php', 'inici.php', 'pont.php', 'salir.php'], true)) {
-            if ($api) json_out(['error' => 'Des de la caixa només es pot fer Fabricació i Compres.'], 403);
+        // Sessió de BOTIGA (des del TPV, pont.php): només la pantalla de Compres (inc/botiga_pont.php BOTIGA_PERMESES)
+        if (!empty($_SESSION['botiga']) && !in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['obcompra.php', 'index.php', 'inici.php', 'pont.php', 'salir.php'], true)) {
+            if ($api) json_out(['error' => 'Des de la caixa només es poden fer Compres.'], 403);
             header('Location: pont.php?sortir=1'); exit;
         }
         // Semàfor de permisos del treballador: les pantalles dels menús en vermell no es poden obrir
