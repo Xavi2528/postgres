@@ -100,13 +100,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
         fab_taula();
         $f = (string)($_GET['f'] ?? '');
-        if ($f === 'llista') {           // per defecte, les que encara no estan acabades i les dels últims 7 dies; TOTS: totes les de l'exercici
+        if ($f === 'llista') {           // per defecte, només les que encara no estan acabades (verdes); TOTS: totes les de l'exercici (les acabades, en vermell)
             $tots = !empty($_POST['tots']);
             json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m, (SELECT COALESCE(for_tcan, 0) FROM forcab WHERE for_cod = x.for_cod) t,
                 (SELECT SUM(COALESCE(l.lin_can, 0)) FROM albml l WHERE l.`any` = x.`any` AND l.lin_clave = x.fab_clave AND l.lin_can > 0) pq,
                 x.cons_clave kc, x.acabat ac, x.tancat tc FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
-                WHERE x.`any` = ?' . ($tots ? '' : ' AND (x.acabat IS NULL OR c.alb_fec >= ?)') . ' ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT ' . ($tots ? 500 : 80),
-                $tots ? [$any] : [$any, date('Y-m-d', strtotime('-7 days'))]))]);
+                WHERE x.`any` = ?' . ($tots ? '' : ' AND x.acabat IS NULL') . ' ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT ' . ($tots ? 500 : 80),
+                [$any]))]);   // (l'usuari, 2.13) les ACABADES ja no surten: només amb TOTS
         }
         if ($f === 'linies') {           // matèries (document de consum, en positiu) i productes acabats
             $x = q1('SELECT * FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, (string)($_POST['k'] ?? '')]);
@@ -317,7 +317,6 @@ head('Fabricació');
    <button type="button" class="fx" id="fImp"><span class="ic">🖨️</span><?= h(t('IMPRIMIR')) ?></button>
    <button type="button" class="fx" id="fTots"><span class="ic">🕒</span><?= h(t('TOTS')) ?></button>
    <button type="button" class="fx" id="fModi"><span class="ic">✏️</span><?= h(t('MODIFICAR')) ?></button>
-   <button type="button" class="fx" id="fAca"><span class="ic">📦</span><?= h(t('ACABAR')) ?></button>
    <button type="button" class="fx" id="fTanc"><span class="ic">🔒</span><?= h(t('TANCAR')) ?></button>
    <button type="button" class="fx verd" id="fNou"><span class="ic">➕</span><?= h(t('NOU')) ?></button>
   </div>
@@ -335,6 +334,7 @@ head('Fabricació');
    <button type="button" class="fx off" disabled title="<?= h(t('Fase 2: lots')) ?>"><?= h(t('ETIQUETA Venda Traçabilitat')) ?></button>
    <button type="button" class="fx off" disabled title="<?= h(t('Fase 2: lots')) ?>"><span class="ic">▥</span><?= h(t('Etiq. OBRADOR')) ?></button>
    <button type="button" class="fx" id="fBusca"><span class="ic">🔍</span><?= h(t('BUSCAR')) ?></button>
+   <button type="button" class="fx faca" id="fAca"><span class="ic">📦</span><?= h(t('ACABAR')) ?></button><?php // (l'usuari) ACABAR, a la barra de baix ?>
    <span class="fsp"></span>
    <button type="button" class="fx" id="fAvall"><span class="ic">⬇️</span></button><button type="button" class="fx" id="fAmunt"><span class="ic">⬆️</span></button>
    <button type="button" class="fx" id="fSortir"><span class="ic">🚪</span><?= h(t('SORTIR')) ?></button>
@@ -432,11 +432,13 @@ head('Fabricació');
 .obfabr .fcos{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
 .obfabr .ficos{overflow:auto;align-content:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:6px;background:#fffdf4;border:1px solid #c9c2ad}
 .obfabr .fico{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;min-height:118px;font:600 14px system-ui;color:#222;
-  background:#ffe8d2;border:2px solid #e65100;border-radius:10px;cursor:pointer;text-align:center}
-.obfabr .fico .fn{font:800 15px system-ui;color:#e65100}.obfabr .fico .fh{font-size:12px;color:#555}
+  background:#dcf1dd;border:2px solid #2e7d32;border-radius:10px;cursor:pointer;text-align:center}
+/* (l'usuari, 2.13) PENDENT = VERD; ACABADA = VERMELL (i ja no surt a la llista si no és amb TOTS) */
+.obfabr .fico .fn{font:800 15px system-ui;color:#2e7d32}.obfabr .fico .fh{font-size:12px;color:#555}
 .obfabr .fico .ff{font:800 16px system-ui;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.obfabr .fico .fk{font-size:13px}.obfabr .fico .fe{margin-top:auto;font:800 13px system-ui;color:#e65100}
-.obfabr .fico.ac{background:#dcf1dd;border-color:#2e7d32}.obfabr .fico.ac .fn,.obfabr .fico.ac .fe{color:#2e7d32}
+.obfabr .fico .fk{font-size:13px}.obfabr .fico .fe{margin-top:auto;font:800 13px system-ui;color:#2e7d32}
+.obfabr .fico.ac{background:#fde3e1;border-color:#c62828}.obfabr .fico.ac .fn,.obfabr .fico.ac .fe{color:#c62828}
+.obfabr .obbar .fx.faca{background:linear-gradient(#fff3e0,#ffd8a8);border-color:#e65100;font-weight:800}
 .obfabr .fico.tc{background:#e8eaee;border-color:#5f6b7a}.obfabr .fico.tc .fn,.obfabr .fico.tc .fe{color:#37474f}
 .obfabr .fico.on{box-shadow:0 0 0 4px #1f6fd0}
 .obfabr .fdet{display:flex;flex-direction:column;gap:6px;min-height:0}

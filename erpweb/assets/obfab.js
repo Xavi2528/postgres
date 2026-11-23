@@ -31,7 +31,7 @@
 
   // ============ 1) Llista ============
   function carrega() { return post('llista', { tots: tots ? 1 : '' }).then(function (d) { if (d.error) { avis(d.error, true); return; } docs = d.docs || []; if (docSel < 0 || docSel >= docs.length) docSel = docs.length - 1; pintaDocs(); }); }
-  // Cada fabricació és una ICONA (com els encàrrecs del display): pendent = taronja, acabada = verd ✔; al costat, els productes i les matèries
+  // Cada fabricació és una ICONA (com els encàrrecs del display): pendent = VERD, acabada = VERMELL ✔ (i només surt amb TOTS); al costat, els productes i les matèries
   function pintaDocs() { var g = $('fDocs'); g.innerHTML = '';
     docs.forEach(function (x, i) { var kg = +x.t > 0 ? +x.m * +x.t : 0;
       var b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.className = 'fico' + (x.ac ? ' ac' : '') + (x.tc ? ' tc' : '') + (i === docSel ? ' on' : '');
