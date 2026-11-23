@@ -1,5 +1,5 @@
 <?php
-// PONT des del TPV (tpvweb/oficina.php), 24/11/2026: la caixa obre COMPRES (la pantalla de l'Obrador) amb la seva botiga. La Fabricació no és al TPV.
+// PONT des del TPV (tpvweb/oficina.php), 24/11/2026: la caixa obre FABRICACIÓ o COMPRES (les pantalles de l'Obrador) amb la seva botiga.
 //   Entrada: ?d=dades (base64url JSON: a, t botiga, c caixer, n nom, b base, ts) & s=HMAC-SHA256 amb la clau del TPV (admin_password).
 //   Es comprova la signatura, que no tingui més de 2 minuts, que la base sigui la d'aquesta Oficina i que la botiga existeixi.
 //   Sessió de BOTIGA: només les pantalles BOTIGA_PERMESES (inc/botiga_pont.php); en sortir (?sortir) es tanca i es torna al TPV.
@@ -16,7 +16,7 @@ $d = (string)($_GET['d'] ?? ''); $s = (string)($_GET['s'] ?? '');
 $clau = (string)($TPVCFG['admin_password'] ?? '');
 if ($clau === '' || $d === '' || !preg_match('/^[a-f0-9]{64}$/', $s) || !hash_equals(hash_hmac('sha256', $d, 'fleca360-pont|' . $clau), $s)) $no('Enllaç no vàlid. Torna-ho a obrir des de la caixa.');
 $x = json_decode((string)base64_decode(strtr($d, '-_', '+/')), true);
-if (!is_array($x) || ($x['a'] ?? '') !== 'com') $no('Enllaç no vàlid. Torna-ho a obrir des de la caixa.');   // des de la caixa només Compres (la Fabricació no és al TPV)
+if (!is_array($x) || !in_array($x['a'] ?? '', ['fab', 'com'], true)) $no('Enllaç no vàlid. Torna-ho a obrir des de la caixa.');   // des de la caixa: Fabricació i Compres
 if (abs(time() - (int)($x['ts'] ?? 0)) > 120) $no("L'enllaç ha caducat. Torna-ho a obrir des de la caixa.");
 if ((string)($x['b'] ?? '') !== (string)cfg('base')) $no("Aquesta Oficina és d'una altra empresa.");
 $tie = (int)($x['t'] ?? 0);
@@ -25,5 +25,5 @@ session_regenerate_id(true);
 $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr(trim((string)($x['n'] ?? '')) ?: 'Botiga ' . $tie, 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => [],
              'botiga' => $tie, 'botiga_nom' => trim((string)$bot['em_nom']), 'botiga_caj' => (int)($x['c'] ?? 0), 'obrador' => 1];
 try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {}
-registre('botiga_entrar', 'Botiga ' . $tie . ' · Compres');
-header('Location: index.php?p=' . rawurlencode('obcompra.php?t=alb')); exit;
+registre('botiga_entrar', 'Botiga ' . $tie . ' · ' . ($x['a'] === 'fab' ? 'Fabricació' : 'Compres'));
+header('Location: index.php?p=' . rawurlencode($x['a'] === 'fab' ? 'obfab.php' : 'obcompra.php?t=alb')); exit;

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '3.03 · 24/11/2026';   // 3.02: Funcions > COMPRES (pantalla de l'Obrador de l'Oficina, oficina.php → erpweb/pont.php) · 3.03: sense Fabricació (no és al TPV)   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '3.04 · 24/11/2026';   // 3.02: Funcions > COMPRES (pantalla de l'Obrador de l'Oficina, oficina.php → erpweb/pont.php) · 3.04: i FABRICACIÓ a la botiga   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
