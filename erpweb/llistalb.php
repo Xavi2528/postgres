@@ -4,8 +4,8 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
 $avui = date('Y-m-d'); $ini = date('Y-m-01');
-$doc = in_array($_GET['doc'] ?? '', ['fac', 'albc', 'com'], true) ? $_GET['doc'] : 'alb'; $fac = $doc === 'fac'; $compra = in_array($doc, ['albc', 'com'], true);
-$titol = ['alb' => 'Llistat Albarans', 'fac' => 'Llistat Factures', 'albc' => 'Llistat Albarans de Compra', 'com' => 'Llistat Comandes'][$doc];   // Llistat Factures = el mateix sobre les factures (com FACWIN)
+$doc = in_array($_GET['doc'] ?? '', ['fac', 'albc', 'com', 'facc'], true) ? $_GET['doc'] : 'alb'; $fac = $doc === 'fac'; $compra = in_array($doc, ['albc', 'com', 'facc'], true);
+$titol = ['alb' => 'Llistat Albarans', 'fac' => 'Llistat Factures', 'albc' => 'Llistat Albarans de Compra', 'com' => 'Llistat Comandes', 'facc' => 'Llistat Factures Rebudes'][$doc];   // Llistat Factures = el mateix sobre les factures (com FACWIN)
 head($titol);
 finestra($titol, 'llistat', llistat_botons());
 ?>
@@ -13,7 +13,7 @@ finestra($titol, 'llistat', llistat_botons());
 <input type="hidden" name="doc" value="<?= $doc ?>">
 <div class="rs">
  <div class="col">
-<?php if (veu_serie()) echo series_caixes(); ?>   <?php // (2.24/2.25) una o vàries sèries ?>
+<?php if (veu_serie() || $compra) echo series_caixes(true, ['alb' => 'albcab', 'fac' => 'faccabc', 'albc' => 'albmc', 'com' => 'albmped', 'facc' => 'facmc'][$doc]); ?><?php // (2.26) a compres sempre (la sèrie privada és de vendes) ?>   <?php // (2.24/2.25) una o vàries sèries ?>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $ini ?>" autofocus></label>
     <label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>

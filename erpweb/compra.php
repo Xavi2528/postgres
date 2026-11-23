@@ -125,7 +125,8 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
 <div class="albcap"><div class="col">
   <div class="fila">
-    <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => 'A'], f_opciones('gserie', 'g_cod', 'g_cod')) : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
+    <?php $serOp = f_opciones('gserie', 'g_cod', 'g_cod'); try { foreach (q("SELECT DISTINCT alb_serie s FROM `$tc` WHERE `any` = ? AND COALESCE(alb_serie, '') <> ''", [$any]) as $r) $serOp[(string)$r['s']] ??= (string)$r['s']; } catch (Throwable $e) {} ksort($serOp, SORT_STRING);   // (2.26) també les sèries que ja hi ha (p. ex. F) ?>
+    <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => 'A'], $serOp) : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
     <label class="c"><span><?= h(t('Document')) ?></span><input id="codi" value="<?= h((string)$cab['alb_num']) ?>" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h((string)$cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
     <?php if ($t !== 'com'): ?><label class="c"><span><?= h(t($t === 'fac' ? 'Factura' : 'Albarà')) ?></span><input name="alb_veh" value="<?= h((string)$cab['alb_veh']) ?>" style="width:14ch"></label>

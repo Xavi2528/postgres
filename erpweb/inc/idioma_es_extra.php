@@ -58,6 +58,7 @@ return [
     'Falten matèries per pesar: fins que totes no estan en verd no es comença la fabricació.' => 'Faltan materias por pesar: hasta que todas no están en verde no se empieza la fabricación.',
     'Albarans de matèries de cada fabricació' => 'Albaranes de materias de cada fabricación', 'Albarà' => 'Albarán', 'Matèries' => 'Materias', 'Creat' => 'Creado',
     "També surten els lots de FABRICACIÓ dels obradors (el proveïdor és l'obrador)." => 'También salen los lotes de FABRICACIÓN de los obradores (el proveedor es el obrador).',
+    'Llistat Factures Rebudes' => 'Listado Facturas Recibidas',
     'TANCAR' => 'CERRAR', 'Albarà tancat' => 'Albarán cerrado', 'Aquest albarà de fabricació està tancat: només és consulta.' => 'Este albarán de fabricación está cerrado: solo es consulta.',
     "Primer s'ha d'ACABAR (posar les peces fabricades)." => 'Primero hay que ACABAR (poner las piezas fabricadas).',
     'Files 1' => 'Filas 1', 'Quantitat 1' => 'Cantidad 1', 'Files 2' => 'Filas 2', 'Quantitat 2' => 'Cantidad 2',
