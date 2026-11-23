@@ -372,8 +372,9 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
 <form method="get" id="fbusca" class="cpfil2" action="cobpag.php"><input type="hidden" name="buscar" value="1"><?php if ($tiq): ?><input type="hidden" name="tip" value="tiq"><input type="hidden" name="tie" value="<?= $tieF ?: '' ?>"><?php endif; ?>
   <div class="cpc1">
     <?php // 1.75 (l'usuari): dins de la pantalla general, el filtre Pagament / Cobrament (com FACWIN) i Albarans; s'hi entra per les icones de cobros ?>
-    <?php if (!$tiq): ?><fieldset class="caixeta cptip"><label class="k"><input type="radio" name="tip" value="pag"<?= $cob ? '' : ' checked' ?>> <?= h(t('Pagament')) ?></label><label class="k"><input type="radio" name="tip" value="cob"<?= $cob && !$alb ? ' checked' : '' ?>> <?= h(t('Cobrament')) ?></label>
-      <label class="k" title="<?= h(t('Cobrament d\'albarans (com FACWIN Cobrament albarà)')) ?>"><input type="radio" name="tip" value="alb"<?= $alb ? ' checked' : '' ?>> <?= h(t('Albarans')) ?></label></fieldset><?php endif; ?>
+    <?php // 1.78 (l'usuari): només Pagament / Cobrament (sense Albarans: s'hi entra per la icona); als albarans i tiquets, sense aquest filtre ?>
+    <?php if (!$tiq && !$alb): ?><fieldset class="caixeta cptip"><label class="k"><input type="radio" name="tip" value="pag"<?= $cob ? '' : ' checked' ?>> <?= h(t('Pagament')) ?></label><label class="k"><input type="radio" name="tip" value="cob"<?= $cob ? ' checked' : '' ?>> <?= h(t('Cobrament')) ?></label></fieldset><?php endif; ?>
+    <?php if ($alb): ?><input type="hidden" name="tip" value="alb"><?php endif; ?>
     <?php if (veu_serie()): ?><fieldset class="caixeta cpser"><span><?= h(t('Sèrie')) ?></span><label class="k"><input type="checkbox" name="totes" value="1"<?= !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? 'A')) ?>" style="width:4ch"></fieldset><?php endif; ?>
   </div>
   <div class="cpcol"><b><?= h(t('Document')) ?></b>
