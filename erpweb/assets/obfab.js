@@ -43,16 +43,19 @@
     if (!docs.length) { var p = document.createElement('p'); p.className = 'mut'; p.style.padding = '8px'; p.textContent = es ? 'Ninguna fabricación.' : 'Cap fabricació.'; g.appendChild(p); }
     var on = g.querySelector('.fico.on'); if (on) on.scrollIntoView({ block: 'nearest' }); detallDoc(); }
   // Al costat: els PRODUCTES de la fórmula (amb les peces fetes) i, a sota, les MATÈRIES
-  function detallDoc() { var tp = $('fDocProd'), tm = $('fDocMat'); tp.innerHTML = ''; tm.innerHTML = ''; var x = docs[docSel];
+  // (2.19) si el detall es demana dues vegades seguides (p. ex. en desar), NOMÉS es pinta la darrera resposta (abans se sumaven: tot sortia dues vegades)
+  var detId = 0;
+  function detallDoc() { var tp = $('fDocProd'), tm = $('fDocMat'), id = ++detId; tp.innerHTML = ''; tm.innerHTML = ''; var x = docs[docSel];
     $('fDetT').textContent = x ? (x.s + x.n + ' · ' + (x.ref || x.fd || '') + (x.kc ? ' · DOC. ' + x.kc : '')) : ''; if (!x) return;
-    post('productes', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x) return;
+    post('productes', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x || id !== detId) return;
+      tp.innerHTML = '';
       // (l'usuari) només el FABRICAT, línia a línia (cada una és un codi de barres): ni els productes a zero ni la llista de la fórmula
       (d.lin || []).forEach(function (l) { var tr = document.createElement('tr'); var c = td(tr, l.d + (l.en ? ' · ' + (num(l.n) !== 1 ? q3(num(l.n)) + ' × ' : '') + l.en : ''));
         if (l.lot || l.tn) { var s = document.createElement('small'); s.className = 'alot'; s.textContent = (l.lot ? (es ? 'Lote ' : 'Lot ') + l.lot : '') + (l.tn ? ' · 👤 ' + l.tn : ''); c.appendChild(s); }
         td(tr, q3(num(l.can)), 'n'); tp.appendChild(tr); });
-      if (!(d.lin || []).length) buit(tp, 2, es ? 'Todavía no se ha fabricado nada: ACABAR para poner las piezas.' : 'Encara no s\'ha fabricat res: ACABAR per posar-hi les peces.'); });
+      if (!(d.lin || []).length) buit(tp, 2, es ? 'Todavía no se ha fabricado nada: toca el icono para poner las piezas.' : 'Encara no s\'ha fabricat res: toca la icona per posar-hi les peces.'); });
     if (tm.closest('[hidden]')) return;                               // (l'usuari) les matèries ja no es veuen
-    post('linies', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x) return;
+    post('linies', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x || id !== detId) return; tm.innerHTML = '';
       d.mat.forEach(function (l) { var tr = document.createElement('tr'); td(tr, l.a); td(tr, l.d); td(tr, +l.uni ? q3(num(l.uni)) : '', 'n'); td(tr, +l.env ? q3(num(l.env)) : '', 'n'); td(tr, q3(num(l.can)), 'n'); tm.appendChild(tr); }); }); }
   // Tocar la icona: es tria i es demanen les peces de cada producte de la fórmula (ACABAR)
   $('fDocs').addEventListener('click', function (ev) { var b = ev.target.closest('.fico'); if (!b) return; docSel = +b.dataset.i; var x = docs[docSel];
@@ -252,10 +255,12 @@
   function pecesAca(l) { var e = envDe(l); return e ? Math.round((l.n * e.q + l.sol) * 1000) / 1000 : l.sol; }
   function pecesProd(i) { return Math.round(lins.reduce(function (s, l) { return s + (l.p === i ? pecesAca(l) : 0); }, 0) * 1000) / 1000; }
   function idxProd(a, d, envs) { var i = prods.findIndex(function (p) { return p.a === a; }); if (i < 0) { prods.push({ a: a, d: d, envs: envs || [] }); i = prods.length - 1; } return i; }
+  var acaId = 0;
   function obreAcabar() { var x = docs[docSel]; if (!x) return;
     if (blocada(x)) return;
+    var id = ++acaId;                                                 // (2.19) si s'obre dues vegades seguides, només compta la darrera
     if (!x.ac && !x.ini) { x.ini = 1; post('inicia', { k: x.k }); pintaDocs(); }   // (l'usuari) en obrir-la: EN CURS (taronja)
-    post('productes', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
+    post('productes', { k: x.k }).then(function (d) { if (id !== acaId) return; if (d.error) { avis(d.error, true); return; }
       totsEnv = llEnv(d.tots); trebs = (d.trebs || []).map(function (t) { return { c: +t.c, d: t.d }; }); if (!trebUlt) trebUlt = +d.treb || 0;
       prods = (d.ls || []).map(function (p) { return { a: +p.a, d: p.d, envs: llEnv(p.envs) }; });
       lins = (d.lin || []).map(function (l) { var i = idxProd(+l.a, l.d, []), p = prods[i];
