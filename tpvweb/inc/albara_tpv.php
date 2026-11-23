@@ -37,6 +37,36 @@ function albt_cob_nou(PDO $pd, int $any, string $k, string $fec, float $imp, str
                   [$any, $k, $fec, round($imp, 2), mb_substr(trim($cta), 0, 30) ?: null, $tie ?: null]); }
     catch (PDOException $e) { if (($e->errorInfo[1] ?? 0) !== 1146) throw $e; error_log('tpvweb albcob (no hi és): ' . $e->getMessage()); }   // 1146: la taula no hi és → com abans
 }
+/** 2.99: cobra a l'Oficina els documents marcats d'un client de facturació (de mov_pendents: 'A|any|clau' albarà, 'F|clavef|any|num' venciment),
+ *  $aplic = [[doc, import], ...]: albarà → albpag + albcob (dia, import, subcompta $cta); factura → venciment liquidat a $cta (si se'n paga
+ *  una part, es parteix, com l'Oficina). Ho fan Moviments i Crèdit. Dins d'una transacció de $pdB (albt_cob_taula abans). */
+function albt_aplica_docs(PDO $pdB, array $aplic, string $cta, int $cliF, int $tie): void {
+    $avui = date('Y-m-d');
+    foreach ($aplic as [$d, $p]) {
+        $p = round((float)$p, 2); $pp = explode('|', (string)$d['id']);
+        if ($d['tip'] === 'A') {                              // albarà: Cobrament albarà (albpag, una fila per albarà) + el cobrament a albcob
+            [, $anyA, $kA] = $pp; $anyA = (int)$anyA;
+            $ab = albt_q1($pdB, 'SELECT alb_serie, alb_num, alb_cli, alb_fec, alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$anyA, $kA]); if (!$ab) continue;
+            albt_cob_nou($pdB, $anyA, $kA, $avui, $p, $cta, $tie);
+            $fi = albt_q1($pdB, 'SELECT id, lin_can FROM albpag WHERE `any` = ? AND lin_clave = ? ORDER BY id LIMIT 1 FOR UPDATE', [$anyA, $kA]);
+            if ($fi) { $nou = round((float)$fi['lin_can'] + $p, 2); albt_ex($pdB, 'UPDATE albpag SET lin_can = ?, lin_can1 = ?, lin_tot = ?, lin_fec = ?, lin_con = ? WHERE id = ?', [$nou, $nou, round((float)$ab['alb_pts'], 2), $avui, $cta ?: null, (int)$fi['id']]); }
+            else albt_ex($pdB, 'INSERT INTO albpag (`any`, lin_fec, lin_cli, lin_serie, lin_clave, lin_doc, lin_num, lin_con, lin_can, lin_can1, lin_tot, lin_sal, lin_rep) VALUES (?,?,?,?,?,?,1,?,?,?,?,0,NULL)',
+                [$anyA, $avui, $cliF, (string)$ab['alb_serie'], $kA, (int)$ab['alb_num'], $cta ?: null, $p, $p, round((float)$ab['alb_pts'], 2)]);
+            albt_saldo($pdB, $anyA, $cliF);
+        } else {                                              // factura: el venciment liquidat a $cta (si se'n paga una part, es parteix)
+            [, $cf, $ay, $nm] = $pp; $ay = (int)$ay; $nm = (int)$nm;
+            $v = albt_q1($pdB, 'SELECT * FROM facrec WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ? FOR UPDATE', [$cf, $ay, $nm]); if (!$v) continue;
+            $anyT = (int)date('Y');
+            albt_ex($pdB, 'UPDATE facrec SET alb_fec = ?, alb_cta = ?, alb_ctab = ?, alb_anyt = ?, alb_pts = ? WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?', [$avui, $cta, $cta, $anyT, $p, $cf, $ay, $nm]);
+            $resta = round((float)$v['alb_pts'] - $p, 2);
+            if ($resta > 0.004) {
+                $n2 = (int)(albt_q1($pdB, 'SELECT MAX(alb_num) m FROM facrec WHERE alb_clavef = ? AND alb_any = ?', [$cf, $ay])['m'] ?? 0) + 1;
+                $nou = $v; $nou['alb_num'] = $n2; $nou['alb_clave'] = $v['alb_serie'] . '/' . $v['alb_fact'] . ' ' . $n2; $nou['alb_pts'] = $resta; $nou['alb_cta'] = ''; $nou['alb_rem'] = 0; $nou['alb_anyt'] = $anyT; unset($nou['id']);
+                albt_ex($pdB, 'INSERT INTO facrec (`' . implode('`,`', array_keys($nou)) . '`) VALUES (' . implode(',', array_fill(0, count($nou), '?')) . ')', array_values($nou));
+            }
+        }
+    }
+}
 // ---------- 2.98 (l'usuari: «la tienda podría pedir y la oficina lo pasaría a albarán»): COMANDA OFICINA ----------
 // La botiga fa COMANDES DE VENDA a l'Oficina (comcab / comlin, com erpweb inc/comanda.php) al seu client equivalent (t49ten.em_cli),
 // una per dia i viatge, amb els preus de la tarifa del client. A l'Oficina (Vendes › Comandes pendents) es passen a albarà;

@@ -53,7 +53,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       <button class="fx" type="button" id="btnSor"><span class="ic">🚪</span>Sortir</button>
       <button class="fx" type="button" id="btnPres"><span class="ic">🕘</span>Presència</button>
       <button class="fx" type="button" id="btnFun"><span class="ic">🛠️</span>Funcions</button>
-      <button class="fx" type="button" id="btnCre"><span class="ic">💳</span>Crèdit</button>
+      <button class="fx" type="button" id="btnCre"><span class="ic">💳</span>Cobros</button>
       <button class="fx" type="button" id="btnMov"><span class="ic">👛</span>Moviment</button>
     </div>
   </section>
@@ -86,13 +86,18 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <p id="devErr" class="err"></p>
   <p><button type="button" id="devOk" style="font-size:20px;padding:12px 24px">💶 TORNAR</button> <button type="button" id="devImpB" style="font-size:20px;padding:12px 24px">🖨 TORNAR I IMPRIMIR</button> <button class="sec" type="button" data-close style="font-size:20px;padding:12px 24px">CANCEL·LAR</button></p></div></div>
 <div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
-<div class="modal" id="mCre"><div class="box" style="width:min(560px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Crèdit · cobrar fiado</h2>
-  <div id="creV1"><input id="creQ" placeholder="Buscar cliente…" style="width:100%;font-size:18px"><div id="creClis" style="margin-top:8px"></div></div>
-  <div id="creV2" style="display:none"><p><button class="sec" type="button" id="creAtras">◂ Clientes</button> <b id="creNom"></b></p>
-    <div id="creItems" style="max-height:40vh;overflow:auto"></div>
+<?php // 2.99 (l'usuari): COBROS (abans Crèdit), com Cobraments i Pagaments: TIQUETS fiats, ALBARANS i FACTURES; ENTRAR DADES demana el client
+      // i surt el que té per cobrar; es marca, l'import i la forma de cobrament. ?>
+<div class="modal" id="mCre"><div class="box" style="width:min(640px,96vw)"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cobros</h2>
+  <div class="cretip" id="creTip"><button type="button" data-k="T" class="on">🎫<b>TIQUETS</b></button><button type="button" data-k="A">📄<b>ALBARANS</b></button><button type="button" data-k="F">🧾<b>FACTURES</b></button></div>
+  <p style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button type="button" id="creDades" style="font-size:20px;padding:12px 22px">🔍 ENTRAR DADES</button> <b id="creNom" style="font-size:18px"></b></p>
+  <div id="creV2" style="display:none">
+    <div id="creItems" style="max-height:38vh;overflow:auto"></div>
     <p>Seleccionado: <b id="creSel">0,00</b> € &nbsp; Importe a cobrar: <input id="creImp" inputmode="decimal" style="width:110px;font-size:20px;text-align:right"> €</p>
     <p id="creTipos"></p></div>
   <p id="creErr" class="err"></p></div></div>
+<style>.cretip{display:flex;gap:8px;margin:4px 0 10px}.cretip button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:30px;padding:8px 4px;border:2px solid #bbb;border-radius:8px;background:#f6f6f6;cursor:pointer}
+.cretip button b{font-size:15px}.cretip button.on{border-color:#1d5fd0;background:#e3ecfb}.cretip button:disabled{opacity:.35;cursor:default}</style>
 <div class="modal" id="mFun"><div class="box"><h2 id="funTit">Presència</h2><p>Contraseña de <b id="funQui"></b> (4 a 7 cifras):</p><input id="funIn" type="text" class="pwd" maxlength="9" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="none" style="width:100%;font-size:26px;text-align:center"><p id="funErr" class="err"></p><div class="pin-k" id="funKeys"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div><p><button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
 <!-- CLIENT: teclat numèric per al codi; la lupa obre el teclat sencer per buscar-lo pel nom -->
@@ -1267,44 +1272,65 @@ $('parkList').onclick = async e => {
   pintaTicket(); shut('mPark'); toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
 };
 
-// ---------- Crèdit: cobrar lo que los clientes tienen fiado ----------
-let creD = null, creCli = null;
+// ---------- 2.99 (l'usuari): COBROS (abans Crèdit), com Cobraments i Pagaments de l'Oficina ----------
+// TIQUETS = el que els clients de la botiga tenen fiat (T44CRE, cred_cobrar) · ALBARANS / FACTURES = el que té pendent el client de
+// facturació a l'Oficina (cob_docs / cob_docs_cobrar). ENTRAR DADES demana el client i surt el que té per cobrar.
+let creK = 'T', creCli = null, creTiq = [], creFor = [];
 async function abreCredit() {
   if (!cajero) { abreCajeros(true); return; }
-  $('creErr').textContent = ''; $('creV1').style.display = ''; $('creV2').style.display = 'none'; $('creQ').value = '';
-  creD = await (await fetch('api.php?a=cred_clientes')).json(); pintaCreClis(); open('mCre'); setTimeout(() => $('creQ').focus(), 50);
+  creCli = null; $('creNom').textContent = ''; $('creErr').textContent = ''; $('creV2').style.display = 'none';
+  $('creTip').querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x.dataset.k === creK));
+  open('mCre');
 }
-function pintaCreClis() {
-  const q = $('creQ').value.trim().toLowerCase(), l = creD.clientes.filter(c => !q || String(c.n || '').toLowerCase().includes(q));
-  $('creClis').innerHTML = l.length ? l.map((c, i) => `<button type="button" class="mrow" data-i="${creD.clientes.indexOf(c)}">${esc(c.n || '(sin nombre)')} <small>· ${c.k} ticket${c.k > 1 ? 's' : ''}</small><b style="float:right">${es(c.s)} €</b></button>`).join('') : '<p>Nadie tiene crédito pendiente.</p>';
-}
-$('creQ').oninput = pintaCreClis; $('btnCre').onclick = abreCredit;
-$('creClis').onclick = async e => {
-  const b = e.target.closest('[data-i]'); if (!b) return; creCli = creD.clientes[+b.dataset.i];
-  const l = await (await fetch('api.php?a=cred_lista&c=' + creCli.c + '&n=' + encodeURIComponent(creCli.n || ''))).json();
-  $('creNom').textContent = creCli.n || ''; $('creErr').textContent = '';
-  $('creItems').innerHTML = '<table style="width:100%">' + l.map(x => `<tr><td><input type="checkbox" class="chk" checked data-z="${x.z}" data-d="${x.d}" data-y="${x.y}" data-s="${x.s}"></td><td>${esc(x.f)}<br><small>${esc(x.t || '')}</small></td><td style="text-align:right">${es(x.s)}${x.s != x.tot ? '<br><small>de ' + es(x.tot) + '</small>' : ''}</td></tr>`).join('') + '</table>';
-  $('creTipos').innerHTML = creD.tipos.map(t => `<button type="button" data-t="${t.c}" style="margin:3px">${esc(t.d)}</button>`).join('');
-  creRecalc(true); $('creV1').style.display = 'none'; $('creV2').style.display = '';
+$('btnCre').onclick = abreCredit;
+$('creTip').onclick = e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === creK) return; creK = b.dataset.k;
+  $('creTip').querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b));
+  creCli = null; $('creNom').textContent = ''; $('creErr').textContent = ''; $('creV2').style.display = 'none'; };
+$('creDades').onclick = () => {   // ENTRAR DADES: el client (tiquets: de la botiga · albarans i factures: de facturació de l'Oficina)
+  cliPerMov = c => { creCli = c; creMostra(); };
+  cliAbre(creK === 'T' ? 'Cobros · tiquets · client' : 'Cobros · ' + (creK === 'A' ? 'albarans' : 'factures') + ' · client de facturació', creK === 'T' ? 'B' : 'F');
 };
+async function creMostra() {
+  const c = creCli; if (!c) return; $('creErr').textContent = ''; $('creV2').style.display = 'none';
+  const cod = creK === 'T' ? c.c : (c.ext ? c.ext.c : 0);
+  $('creNom').textContent = c.n + ' (#' + cod + ')';
+  if (!cod) { $('creErr').textContent = 'Client no vàlid.'; return; }
+  let files = [];
+  if (creK === 'T') {
+    const [l, d] = await Promise.all([api('cob_tiq', '&c=' + cod), creFor.T ? Promise.resolve(null) : (await fetch('api.php?a=cred_clientes')).json()]);
+    if (d) creFor.T = d.tipos.map(t => ({c: t.c, d: t.d}));
+    creTiq = l || [];
+    files = creTiq.map(x => ({k: JSON.stringify({z: x.z, d: x.d, y: x.y}), s: x.s, r: esc(x.f) + '<br><small>' + esc(x.t || '') + '</small>', tot: x.tot}));
+  } else {
+    const [r, fo] = await Promise.all([api('cob_docs', '&cli=' + cod + '&t=' + creK), creFor.D ? Promise.resolve(null) : api('albara_formes', '')]);
+    if (fo) creFor.D = fo;
+    if (!r || r.error) { $('creErr').textContent = (r && r.error) || 'No se pudo leer la Oficina.'; return; }
+    files = (r.docs || []).map(x => ({k: x.id, s: x.pen, r: '<b>' + esc(x.ref) + '</b><br><small>' + esc((x.fec || '').split('-').reverse().join('/')) + '</small>'}));
+  }
+  if (!files.length) { $('creErr').textContent = 'No té res per cobrar' + (creK === 'T' ? ' (tiquets fiats).' : (creK === 'A' ? ' (albarans).' : ' (factures).')); return; }
+  $('creItems').innerHTML = '<table style="width:100%">' + files.map(x => `<tr><td><input type="checkbox" class="chk" checked data-k="${esc(x.k)}" data-s="${x.s}" style="width:26px;height:26px"></td><td>${x.r}</td><td style="text-align:right">${es(x.s)}${x.tot !== undefined && x.s != x.tot ? '<br><small>de ' + es(x.tot) + '</small>' : ''}</td></tr>`).join('') + '</table>';
+  const fs = creK === 'T' ? (creFor.T || []) : (creFor.D || []);
+  $('creTipos').innerHTML = fs.map(t => `<button type="button" data-t="${t.c}" style="margin:3px;font-size:18px;padding:10px 16px">${esc(t.d)}</button>`).join('');
+  creRecalc(true); $('creV2').style.display = '';
+}
 function creRecalc(reset) {
   let t = 0; document.querySelectorAll('#creItems .chk:checked').forEach(c => t += parseFloat(c.dataset.s));
   t = Math.round(t * 100) / 100; $('creSel').textContent = es(t); if (reset) $('creImp').value = String(t).replace('.', ',');
 }
 $('creItems').onchange = () => creRecalc(true);
-$('creAtras').onclick = () => { $('creV2').style.display = 'none'; $('creV1').style.display = ''; };
 $('creTipos').onclick = async e => {
-  const b = e.target.closest('[data-t]'); if (!b) return;
-  const items = [...document.querySelectorAll('#creItems .chk:checked')].map(c => ({z: +c.dataset.z, d: +c.dataset.d, y: c.dataset.y}));
+  const b = e.target.closest('[data-t]'); if (!b || !creCli) return;
+  const marc = [...document.querySelectorAll('#creItems .chk:checked')].map(c => c.dataset.k);
   const imp = parseFloat($('creImp').value.replace(',', '.'));
-  if (!items.length) { $('creErr').textContent = 'Marca al menos un ticket.'; return; }
+  if (!marc.length) { $('creErr').textContent = 'Marca alguna cosa per cobrar.'; return; }
   if (!(imp > 0)) { $('creErr').textContent = 'Importe no válido.'; return; }
   if (!await siNo('Cobrar ' + es(imp) + ' € a ' + creCli.n + ' (' + b.textContent + ')?')) return;
-  const j = await apiPost('cred_cobrar', {cajero: cajero.c, tipo: +b.dataset.t, importe: imp, items});
+  const j = creK === 'T'
+    ? await apiPost('cred_cobrar', {cajero: cajero.c, tipo: +b.dataset.t, importe: imp, items: marc.map(k => JSON.parse(k))})
+    : await apiPost('cob_docs_cobrar', {cajero: cajero.c, cli: creCli.ext ? creCli.ext.c : 0, forma: +b.dataset.t, importe: imp, docs: marc});
   if (j.error) { $('creErr').textContent = j.error; return; }
   shut('mCre'); toast('Cobrado ' + es(j.cobrado) + ' €' + (j.cambio > 0 ? ' · devolver ' + es(j.cambio) + ' €' : ''));
-};
-// Moviments: entradas y salidas de efectivo (cambio, pagos a proveedores, retiradas...)
+};// Moviments: entradas y salidas de efectivo (cambio, pagos a proveedores, retiradas...)
 let movTipo = null;
 async function abreMov() {
   if (!cajero) { abreCajeros(true); return; }

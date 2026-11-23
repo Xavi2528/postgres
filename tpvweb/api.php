@@ -266,31 +266,8 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             require_once __DIR__ . '/inc/albara_tpv.php';
             $cta = trim((string)(albt_q1($pdB, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [(int)($_SESSION['tienda_cod'] ?? 0)])['em_cta'] ?? ''));
             albt_cob_taula($pdB);                                     // 2.98: abans de la transacció (CREATE fa commit)
-            $avui = date('Y-m-d'); $pdB->beginTransaction();
-            foreach ($aplic as [$d, $p]) {
-                $pp = explode('|', $d['id']);
-                if ($d['tip'] === 'A') {                              // albarà: Cobrament albarà (albpag, una fila per albarà) + 2.98: el cobrament a albcob
-                    [, $anyA, $kA] = $pp; $anyA = (int)$anyA;
-                    $ab = albt_q1($pdB, 'SELECT alb_serie, alb_num, alb_cli, alb_fec, alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$anyA, $kA]); if (!$ab) continue;
-                    albt_cob_nou($pdB, $anyA, $kA, $avui, (float)$p, $cta, (int)($_SESSION['tienda_cod'] ?? 0));
-                    $fi = albt_q1($pdB, 'SELECT id, lin_can FROM albpag WHERE `any` = ? AND lin_clave = ? ORDER BY id LIMIT 1 FOR UPDATE', [$anyA, $kA]);
-                    if ($fi) { $nou = round((float)$fi['lin_can'] + $p, 2); albt_ex($pdB, 'UPDATE albpag SET lin_can = ?, lin_can1 = ?, lin_tot = ?, lin_fec = ?, lin_con = ? WHERE id = ?', [$nou, $nou, round((float)$ab['alb_pts'], 2), $avui, $cta ?: null, (int)$fi['id']]); }
-                    else albt_ex($pdB, 'INSERT INTO albpag (`any`, lin_fec, lin_cli, lin_serie, lin_clave, lin_doc, lin_num, lin_con, lin_can, lin_can1, lin_tot, lin_sal, lin_rep) VALUES (?,?,?,?,?,?,1,?,?,?,?,0,NULL)',
-                        [$anyA, $avui, $cliF, (string)$ab['alb_serie'], $kA, (int)$ab['alb_num'], $cta ?: null, $p, $p, round((float)$ab['alb_pts'], 2)]);
-                    albt_saldo($pdB, $anyA, $cliF);
-                } else {                                              // factura: el venciment liquidat a la caixa de la botiga (si se'n paga una part, es parteix, com l'Oficina)
-                    [, $cf, $ay, $nm] = $pp; $ay = (int)$ay; $nm = (int)$nm;
-                    $v = albt_q1($pdB, 'SELECT * FROM facrec WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ? FOR UPDATE', [$cf, $ay, $nm]); if (!$v) continue;
-                    $anyT = (int)date('Y');
-                    albt_ex($pdB, 'UPDATE facrec SET alb_fec = ?, alb_cta = ?, alb_ctab = ?, alb_anyt = ?, alb_pts = ? WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?', [$avui, $cta, $cta, $anyT, $p, $cf, $ay, $nm]);
-                    $resta = round((float)$v['alb_pts'] - $p, 2);
-                    if ($resta > 0.004) {
-                        $n2 = (int)(albt_q1($pdB, 'SELECT MAX(alb_num) m FROM facrec WHERE alb_clavef = ? AND alb_any = ?', [$cf, $ay])['m'] ?? 0) + 1;
-                        $nou = $v; $nou['alb_num'] = $n2; $nou['alb_clave'] = $v['alb_serie'] . '/' . $v['alb_fact'] . ' ' . $n2; $nou['alb_pts'] = $resta; $nou['alb_cta'] = ''; $nou['alb_rem'] = 0; $nou['alb_anyt'] = $anyT; unset($nou['id']);
-                        albt_ex($pdB, 'INSERT INTO facrec (`' . implode('`,`', array_keys($nou)) . '`) VALUES (' . implode(',', array_fill(0, count($nou), '?')) . ')', array_values($nou));
-                    }
-                }
-            }
+            $pdB->beginTransaction();
+            albt_aplica_docs($pdB, $aplic, $cta, $cliF, (int)($_SESSION['tienda_cod'] ?? 0));   // 2.99: el mateix que fa Crèdit (inc/albara_tpv.php)
         }
         ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
            [$z, $docM, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($txt, 0, 30), $imp, $cliM, $nomcM, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], $anyM]);
@@ -394,6 +371,62 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => err_msg($e)], 400); }
     if ($cliId) cli_varis_revisa($cliId);                 // un VARIS que ja no deu res deixa de sortir a clients
     json_out(['ok' => true, 'cobrado' => $cobrado, 'cambio' => round($pagar - $cobrado, 2), 'z' => $z]);
+}
+// ---------- 2.99 (l'usuari): COBROS (abans Crèdit) com Cobraments i Pagaments: TIQUETS (el fiat de la botiga, cred_*), ALBARANS i
+// FACTURES del client de facturació de l'Oficina (els pendents de mov_pendents). Es cobren amb les formes dels albarans (albara_formes):
+// EFECTIU → moviment FACTURACIÓ i subcompta de caixa de la botiga; les altres → el seu moviment i la seva subcompta de la fitxa de la botiga.
+if ($a === 'cob_tiq') {                                        // TIQUETS fiats pendents d'un client de la botiga (?c=), tots els seus noms
+    json_out(q('SELECT g_numz z, g_doc d, g_any y, g_fec f, g_nom t, g_tot tot, g_sal s FROM ' . tcre() . " WHERE (g_pag IS NULL OR g_pag <> 'C') AND g_cli = ? ORDER BY g_fec, g_doc", [(int)($_GET['c'] ?? 0)]));
+}
+if ($a === 'cob_docs') {                                       // pendents d'un client de facturació: ?cli=&t=A|F
+    $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina: no hay albaranes ni facturas.'], 400);
+    $t = ($_GET['t'] ?? 'A') === 'F' ? 'F' : 'A';
+    try { json_out(['docs' => array_values(array_filter(mov_pendents(pdo_mysql($B), (int)($_GET['cli'] ?? 0)), fn($d) => $d['tip'] === $t))]); }
+    catch (Throwable $e) { error_log('tpvweb cob_docs: ' . $e->getMessage()); json_out(['error' => 'No se pudo leer la Oficina: ' . err_msg($e)], 500); }
+}
+if ($a === 'cob_docs_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    require_once __DIR__ . '/inc/albara_tpv.php';
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Elige un cajero.'], 400);
+    $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina.'], 400);
+    $tie = (int)($_SESSION['tienda_cod'] ?? 0); $cliF = (int)($in['cli'] ?? 0);
+    $imp = round((float)($in['importe'] ?? 0), 2); if ($imp <= 0 || $imp > 100000) json_out(['error' => 'Importe no válido.'], 400);
+    $docsSel = array_values(array_filter((array)($in['docs'] ?? []), 'is_string')); if (!$docsSel) json_out(['error' => 'Marca qué documentos se cobran.'], 400);
+    $forma = (int)($in['forma'] ?? 0);                         // 0 = efectiu (com albara_cobra)
+    if ($forma) {
+        $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_cobt = 1 AND g_cod <> 1', [$forma]); if (!$tp) json_out(['error' => 'Forma de cobro no válida.'], 400);
+        try { $cta = trim((string)(q1("SELECT g_cta FROM `$B`.t41tip WHERE tienda = ? AND g_cod = ?", [$tie, $forma])['g_cta'] ?? '')); } catch (Throwable $e) { $cta = ''; }
+        if ($cta === '') json_out(['error' => '«' . trim((string)$tp['g_des']) . '» no tiene cuenta contable: ponla en la Oficina (Botigues TPV › Utilitats Botigues › Tipus Moviments).'], 400);
+    } else {
+        $tp = q1("SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_tip = 0 AND UPPER(g_des) LIKE '%FACTUR%' ORDER BY g_sal DESC, g_cod LIMIT 1");
+        if (!$tp) json_out(['error' => 'No hay ningún tipo de movimiento de ENTRADA llamado «FACTURACIÓN»: créalo en la Oficina (tipos de cobro / movimientos).'], 400);
+        $cta = '';
+    }
+    $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
+    $pdB = null; $pdo = db();
+    try {
+        $pdB = pdo_mysql($B);
+        if (!$forma) $cta = trim((string)(albt_q1($pdB, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [$tie])['em_cta'] ?? ''));
+        $nomC = (string)(albt_q1($pdB, "SELECT COALESCE(NULLIF(TRIM(cli_raz), ''), cli_nom) n FROM clients WHERE cli_cod = ?", [$cliF])['n'] ?? '');
+        if ($nomC === '') throw new RuntimeException('Cliente no encontrado.');
+        $sel = array_values(array_filter(mov_pendents($pdB, $cliF), fn($d) => in_array($d['id'], $docsSel, true)));
+        if (!$sel) throw new RuntimeException('Los documentos marcados ya no están pendientes.');
+        $totP = round(array_sum(array_column($sel, 'pen')), 2);
+        if ($imp > $totP + 0.004) throw new RuntimeException('El importe es mayor que lo pendiente de los documentos marcados (' . number_format($totP, 2, ',', '.') . ' €).');
+        $aplic = []; $resta = $imp; foreach ($sel as $d) { if ($resta <= 0.004) break; $p = round(min($d['pen'], $resta), 2); $resta = round($resta - $p, 2); $aplic[] = [$d, $p]; }   // els més antics primer
+        albt_cob_taula($pdB);                                  // abans de la transacció (CREATE fa commit)
+        $pdo->beginTransaction(); $pdB->beginTransaction();
+        albt_aplica_docs($pdB, $aplic, $cta, $cliF, $tie);
+        foreach ($aplic as [$d, $p]) {                         // un moviment de caixa per document: es veu què s'ha cobrat
+            $ref = 'COB. ' . preg_replace(['/^ALB /', '/^FRA /'], ['ALB ', 'F'], (string)$d['ref']);
+            ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               [$z, null, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $p, null, mb_substr($nomC, 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], null]);
+        }
+        $pdo->commit(); $pdB->commit();
+    } catch (RuntimeException $e) { if ($pdo->inTransaction()) $pdo->rollBack(); if ($pdB && $pdB->inTransaction()) $pdB->rollBack(); json_out(['error' => $e->getMessage()], 400); }
+      catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); if ($pdB && $pdB->inTransaction()) $pdB->rollBack(); error_log('tpvweb cob_docs_cobrar: ' . $e->getMessage()); json_out(['error' => 'No se pudo cobrar: ' . err_msg($e)], 500); }
+    registre_tpv('cobros', implode(' ', array_map(fn($x) => $x[0]['ref'], $aplic)) . ' · ' . $nomC . ' · ' . number_format($imp, 2, ',', '.'), (int)$caj['g_cod']);
+    json_out(['ok' => true, 'cobrado' => $imp, 'n' => count($aplic)]);
 }
 // CLIENT VARIS per fiar (19/11/2026): algú sense fitxa a qui es fia. Es crea a t12cli amb cli_rdif = 'VARIS' (camp que el tpvwin no fa servir),
 // nom i telèfon. Quan ja no li queda cap crèdit per cobrar se li posa cli_fecb (baixa) i deixa de sortir a la cerca; si torna a deure, es reactiva.
