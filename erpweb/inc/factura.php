@@ -65,7 +65,9 @@ function fac_comptabilitzada(array $cab): bool { return strtoupper((string)($cab
  * període a la referència i marca els albarans amb la factura. S'ha de cridar dins d'una transacció. Torna la clau.
  */
 function fac_crear(int $any, string $serie, int $cli, string $fec, array $albs, ?int $pago, ?float $dto): string {
-    $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM faccabc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
+    // 24/11/2026 (l'usuari): les BOTIGUES PRÒPIES no es facturen (es controlen pels tiquets); només els clients sense botiga
+    if (q1('SELECT 1 x FROM t49ten WHERE em_cli = ? AND em_cli > 0 LIMIT 1', [$cli])) throw new RuntimeException(t('Aquest client és el d\'una botiga pròpia: els seus albarans no es facturen.'));
+    $num =(int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM faccabc WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
     $k = $serie . $num;
     $per = []; $des = 0.0; $pts = 0.0; $fecs = [];
     foreach ($albs as $a) {

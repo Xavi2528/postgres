@@ -50,9 +50,10 @@ function alb_desa_linies(int $any, string $k, array $c, array $ls): void {
         $dev = (float)($l['dev'] ?? 0); $imp = alb_import_linia((float)$l['can'], $dev, (float)$l['pre'], (float)$l['dto']);
         $linies[] = ['lin_iva' => (float)$l['iva'], 'lin_imp' => $imp];
         ex("INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_car, lin_env, lin_enc, lin_st)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N','N', 1)",
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N', ?, 1)",
            [$any, $k, ++$n, $serie, $num, $l['art'] ?: null, mb_substr((string)$l['des'], 0, 35), (float)$l['can'], (float)$l['can'], $dev, (float)$l['pre'], (float)$l['iva'], (float)$l['dto'], $imp, $imp,
-            $fec, $cli, $l['gru'] ?? null, $via, $fec, ($l['artp'] ?? null) ?: ($l['art'] ?: null), ($l['alm'] ?? null) ?: 1, ($l['cfab'] ?? null) ?: null, ($l['mod'] ?? null) ?: 1]);
+            $fec, $cli, $l['gru'] ?? null, $via, $fec, ($l['artp'] ?? null) ?: ($l['art'] ?: null), ($l['alm'] ?? null) ?: 1, ($l['cfab'] ?? null) ?: null, ($l['mod'] ?? null) ?: 1,
+            ($l['enc'] ?? '') === 'S' ? 'S' : 'N']);   // lin_enc 'S' = línia d'encàrrec (com FACWIN; ve del Display Encàrrecs > PREPARAT)
     }
     $t = alb_totals($linies, 'T', $dtoG);
     $set = []; $vals = []; foreach ($t as $c => $v) { $set[] = "`$c` = ?"; $vals[] = $v; }

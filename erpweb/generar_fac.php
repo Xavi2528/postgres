@@ -22,6 +22,9 @@ $perAlb = !empty($p['peralb']);
 /** Albarans pendents segons els filtres. */
 $pendents = function () use ($any, $serie, $des, $fin, $cli, $grup, $m): array {
     $w = ['a.`any` = ?', 'a.alb_serie = ?', 'a.alb_fec BETWEEN ? AND ?', "(a.alb_fact IS NULL OR a.alb_fact = '')"]; $pp = [$any, $serie, $des, $fin];
+    // 24/11/2026 (l'usuari): els albarans a les BOTIGUES PRÒPIES (client = t49ten.em_cli) no es facturen ni fan comptabilitat (es controlen pels tiquets);
+    // només es facturen els albarans de clients sense botiga
+    $w[] = 'a.alb_cli NOT IN (SELECT em_cli FROM t49ten WHERE em_cli IS NOT NULL AND em_cli > 0)';
     if ($cli) { $w[] = 'a.alb_cli = ?'; $pp[] = $cli; }
     if ($m === 'grup' && $grup !== '') { $w[] = 'c.cli_gru = ?'; $pp[] = (int)$grup; }
     if ($m === 'gcli' && $grup !== '') { $w[] = 'c.cli_ven = ?'; $pp[] = (int)$grup; }

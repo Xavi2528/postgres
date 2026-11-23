@@ -1,5 +1,6 @@
-// Display Encàrrecs (encarrecs_display.php): només per veure. Carrega el dia, pinta per botiga o per article, es refresca cada minut,
+// Display Encàrrecs (encarrecs_display.php): carrega el dia, pinta per botiga o per article, es refresca cada minut,
 // reparteix les columnes segons l'amplada de la pantalla i, si una columna no hi cap, la fa baixar a poc a poc (i torna a dalt).
+// En el detall d'un encàrrec: PREPARAT (kg reals dels articles de pes → albarà a la botiga, lligat a l'encàrrec).
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); };
@@ -11,10 +12,13 @@
              set: function (k, v) { try { localStorage.setItem('erp_encd_' + k, v); } catch (e) {} } };
   var amagades = {}; ls.get('amagades', '').split(',').forEach(function (t) { if (t) amagades[t] = 1; });
   var mida = +ls.get('mida', 1) || 1; vista = ls.get('vista', 'b') === 'a' ? 'a' : 'b'; $('eser').checked = ls.get('vser', '1') === '1';
-  $('epl').checked = ls.get('pl', '1') === '1'; $('ema').checked = ls.get('ma', '1') === '1';
-  // filtres (es veuen o no): de plantilla (e.pl) / manuals / servits (un servit es mostra si la seva casella i la del seu tipus estan marcades)
+  $('epl').checked = ls.get('pl', '1') === '1'; $('ema').checked = ls.get('ma', '1') === '1'; $('epr').checked = ls.get('vpr', '1') === '1';
+  var CSRF = arrel.dataset.csrf || '';
+  // estat: servit (lliurat al client) > preparat (té albarà a la botiga) > pendent
+  var prep = function (e) { return !e.ser && !!e.alb; };
+  // filtres (es veuen o no): de plantilla (e.pl) / manuals; i preparats / servits (un preparat o servit es mostra si la seva casella i la del seu tipus estan marcades)
   var tipusOk = function (e) { return e.pl ? $('epl').checked : $('ema').checked; };
-  var passa = function (e) { return tipusOk(e) && (!e.ser || $('eser').checked); };
+  var passa = function (e) { return tipusOk(e) && (e.ser ? $('eser').checked : (e.alb ? $('epr').checked : true)); };
 
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var iso = function (x) { x = x || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
@@ -35,7 +39,7 @@
   function carrega() {
     var n = ++req, dia = $('edia').value;
     titol();
-    fetch('encarrecs_display.php?f=dia&data=' + encodeURIComponent(dia), {credentials: 'same-origin', cache: 'no-store'})
+    return fetch('encarrecs_display.php?f=dia&data=' + encodeURIComponent(dia), {credentials: 'same-origin', cache: 'no-store'})
       .then(function (r) { return r.json(); }).catch(function () { return {error: TX.nocon}; })
       .then(function (j) {
         if (n !== req) return;
@@ -49,7 +53,7 @@
         // si no ha canviat res, no es torna a pintar (així no salta el que s'està llegint)
         var firma = j.data + JSON.stringify(j.b) + JSON.stringify(j.e) + Object.keys(nous).join();
         dades = j; rellotge();
-        if (firma !== darrera) { darrera = firma; pinta(); if (obert && $('edlg').open) detall(obert); }
+        if (firma !== darrera) { darrera = firma; pinta(); if (obert && $('edlg').open && !preparant) detall(obert); }   // si s'estan posant kg, no es toca
       });
   }
 
@@ -79,29 +83,65 @@
   // Cada encàrrec és una icona (hora, client, nombre d'articles); en tocar-la s'obre el detall (24/11/2026, l'usuari)
   function icona(e) {
     var nou = !!nous[clau(e)], nota = e.txt.length || e.ls.some(function (l) { return l.nota; });
-    return '<button type="button" class="eico' + (e.ser ? ' ser' : '') + (e.pl ? ' pl' : '') + (nou ? ' nou' : '') + '" data-k="' + esc(clau(e)) + '" title="' + esc((e.h || '') + ' ' + (e.n || '') + (e.ser ? ' · ' + TX.Servit : '')) + '">'
+    return '<button type="button" class="eico' + (e.ser ? ' ser' : '') + (prep(e) ? ' pr' : '') + (e.pl ? ' pl' : '') + (nou ? ' nou' : '') + '" data-k="' + esc(clau(e)) + '" title="' + esc((e.h || '') + ' ' + (e.n || '') + (e.ser ? ' · ' + TX.Servit : (e.alb ? ' · ' + TX.Preparat + ' · ' + TX.Alb + ' ' + e.alb : ''))) + '">'
       + '<span class="ih">' + (e.pl ? '<i class="etag pl">P</i>' : '') + esc(e.h || '--:--') + '</span>'
       + '<span class="in">' + esc(e.n || 'nº ' + e.doc) + '</span>'
       + '<span class="ia">' + e.ls.length + ' ' + esc(TX.art) + (nota ? ' <b title="' + esc(TX.Textos) + '">✎</b>' : '') + (e.ser ? ' <b class="iok">✔</b>' : '') + '</span>'
+      + (e.alb ? '<span class="ialb">' + esc(TX.Alb) + ' ' + esc(e.alb) + '</span>' : '')
       + (nou ? '<i class="etag nou">' + esc(TX.Nou) + '</i>' : '') + '</button>';
   }
-  var obert = '';   // encàrrec obert a la finestra de detall (es torna a pintar en refrescar)
-  function detall(k) {
+  var obert = '', preparant = false;   // encàrrec obert a la finestra de detall (es torna a pintar en refrescar, si no s'hi estan posant kg)
+  function detall(k, msg) {
     var e = dades && dades.e.filter(function (x) { return clau(x) === k; })[0], d = $('edlg');
     if (!e) { if (d.open) d.close(); obert = ''; return; }
-    obert = k;
+    obert = k; preparant = false;
     var b = dades.b.filter(function (x) { return x.t === e.t; })[0];
     d.querySelector('.dtit').textContent = (b ? b.n + ' · ' : '') + 'nº ' + e.doc;
-    d.querySelector('.dcos').innerHTML = targeta(e);
+    // traçabilitat: albarà a la botiga i, si n'hi ha, la seva factura; si està pendent, el botó PREPARAT
+    var peu = '';
+    if (e.alb) peu = '<div class="dtra"><span class="etag pr">' + esc(TX.Preparat) + '</span> ' + esc(TX.Alb) + ' <b>' + esc(e.alb) + '</b>' + (e.fac ? ' · ' + esc(TX.Fac) + ' <b>' + esc(e.fac) + '</b>' : '') + '</div>';
+    else if (!e.ser) peu = '<div class="dacc"><button type="button" class="bprep" id="bprep">✔ ' + esc(TX.Prep) + '</button></div>';
+    d.querySelector('.dcos').innerHTML = (msg || '') + targeta(e) + peu;
+    if ($('bprep')) $('bprep').onclick = function () { preparar(e); };
     if (!d.open) d.showModal();
+  }
+  // PREPARAT: si hi ha articles de pes, primer els kg reals; després es confirma i es fa l'albarà a la botiga
+  function preparar(e) {
+    preparant = true;
+    var pes = e.ls.filter(function (l) { return l.pes; }), c = $('edlg').querySelector('.dcos');
+    var h = '<div class="dprep"><p>' + esc(TX.segur) + '</p>';
+    if (pes.length) h += '<p class="dkgtit">⚖ ' + esc(TX.kgTit) + '</p><table class="dkg">' + pes.map(function (l) {
+      return '<tr><td>' + esc(l.d) + '</td><td><input type="text" inputmode="decimal" data-num="' + l.num + '" value="' + esc(String(+l.c || '').replace('.', ',')) + '" aria-label="' + esc(TX.Kg + ' ' + l.d) + '"> kg</td></tr>';
+    }).join('') + '</table>';
+    h += '<p class="eerr" id="dperr"></p><div class="dacc"><button type="button" id="bno">' + esc(TX.Tornar) + '</button><button type="button" class="bprep" id="bfer">' + esc(TX.Fer) + '</button></div></div>';
+    c.innerHTML = h;
+    var i0 = c.querySelector('input'); if (i0) { i0.focus(); i0.select(); }
+    c.querySelectorAll('.dkg input').forEach(function (i, n, tots) { i.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); if (tots[n + 1]) tots[n + 1].focus(); else $('bfer').click(); } }; });
+    $('bno').onclick = function () { detall(clau(e)); };
+    $('bfer').onclick = function () {
+      var kg = {}, mal = false;
+      c.querySelectorAll('.dkg input').forEach(function (i) { var v = parseFloat(i.value.replace(',', '.')); if (!(v > 0)) mal = true; kg[i.dataset.num] = v; });
+      if (mal) { $('dperr').textContent = TX.kgMal; return; }
+      var b = this; b.disabled = true; $('dperr').textContent = '';
+      fetch('encarrecs_display.php?f=preparar', {method: 'POST', credentials: 'same-origin', body: new URLSearchParams({csrf: CSRF, tienda: e.t, any: e.y, doc: e.doc, kg: JSON.stringify(kg)})})
+        .then(function (r) { return r.text(); }).then(function (t) { try { return JSON.parse(t); } catch (x) { return {error: t || TX.nocon}; } }, function () { return {error: TX.nocon}; })
+        .then(function (j) {
+          if (j.error) { b.disabled = false; $('dperr').textContent = j.error; return; }
+          var msg = '<p class="dok">✔ ' + esc(TX.fet) + ' <b>' + esc(j.alb) + '</b></p>' + (j.avis ? '<p class="eerr">' + esc(j.avis) + '</p>' : '')
+            + (j.salt && j.salt.length ? '<p class="eerr">' + esc(TX.salt) + ' ' + j.salt.map(esc).join(', ') + '</p>' : '');
+          preparant = false; darrera = '';
+          var k = clau(e);
+          carrega().then(function () { detall(k, msg); });
+        });
+    };
   }
   function targeta(e) {
     var nou = !!nous[clau(e)];
-    return '<article class="eenc' + (e.ser ? ' ser' : '') + (e.pl ? ' pl' : '') + (nou ? ' nou' : '') + '">'
+    return '<article class="eenc' + (e.ser ? ' ser' : '') + (prep(e) ? ' pr' : '') + (e.pl ? ' pl' : '') + (nou ? ' nou' : '') + '">'
       + '<div class="ecap"><span class="eh">' + esc(e.h || '--:--') + '</span><span class="en">' + esc(e.n || '') + '</span>'
       + (nou ? '<span class="etag nou">' + esc(TX.Nou) + '</span>' : '') + (e.pl ? '<span class="etag pl" title="' + esc(TX.Plantilla) + '">P</span>' : '')
       + (e.ser ? '<span class="etag ser">' + esc(TX.Servit) + '</span>' : '') + (e.per ? '<small>' + e.per + ' ' + esc(TX.Pers) + '</small>' : '') + '<small>nº ' + e.doc + '</small></div>'
-      + (e.ls.length ? '<ul class="els">' + e.ls.map(function (l) { return '<li><span class="q">' + qt(l.c) + '</span><span>' + esc(l.d) + '</span>' + (l.nota ? '<span class="nota">✎ ' + esc(l.nota) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '')
+      + (e.ls.length ? '<ul class="els">' + e.ls.map(function (l) { return '<li><span class="q">' + qt(l.c) + (l.pes ? ' <small>kg</small>' : '') + '</span><span>' + esc(l.d) + (l.pes ? ' <small title="' + esc(TX.Kg) + '">⚖</small>' : '') + '</span>' + (l.nota ? '<span class="nota">✎ ' + esc(l.nota) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '')
       + (e.txt.length ? '<div class="etxt">' + e.txt.map(esc).join('\n') + '</div>' : '') + '</article>';
   }
   function pintaArticles(bs) {
@@ -162,8 +202,8 @@
   dlg.innerHTML = '<div class="dcap"><b class="dtit"></b><button type="button" class="dx" aria-label="' + esc(TX.Tancar) + '">✕</button></div><div class="dcos"></div>';
   arrel.appendChild(dlg);
   dlg.querySelector('.dx').onclick = function () { dlg.close(); };
-  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });   // clic fora: es tanca
-  dlg.addEventListener('close', function () { obert = ''; });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg && !preparant) dlg.close(); });   // clic fora: es tanca (no mentre es posen kg)
+  dlg.addEventListener('close', function () { obert = ''; preparant = false; });
   $('ecos').addEventListener('click', function (e) { var b = e.target.closest('.eico'); if (b) detall(b.dataset.k); });
 
   // Controls
@@ -175,6 +215,7 @@
   $('eser').onchange = function () { ls.set('vser', this.checked ? '1' : '0'); pinta(); };
   $('epl').onchange = function () { ls.set('pl', this.checked ? '1' : '0'); pinta(); };
   $('ema').onchange = function () { ls.set('ma', this.checked ? '1' : '0'); pinta(); };
+  $('epr').onchange = function () { ls.set('vpr', this.checked ? '1' : '0'); pinta(); };
   document.querySelector('.evis').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; vista = b.dataset.v; ls.set('vista', vista); pinta(); };
   $('ebots').onclick = function (e) {
     var b = e.target.closest('[data-t]'); if (!b) return;

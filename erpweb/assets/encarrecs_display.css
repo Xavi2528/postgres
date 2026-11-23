@@ -2,7 +2,7 @@
    Fons clar, com la resta de pantalles, també en Mode TV (24/11/2026, l'usuari: «la pantalla en fosc no, ni a la TV»).
    --k = mida de lletra triada amb A− / A+ (multiplica la base, que va amb l'amplada de la pantalla). */
 .edisp{--k:1;--bg:#eef2f8;--pan:#fff;--tar:#f5f8fc;--lin:#c5d0e0;--ink:#1a2330;--mut:#5f6b7a;--ac:#1d56a5;--acink:#fff;--hora:#1d56a5;--ok:#2e7d32;--nou:#0277bd;--pl:#8e24aa;
-  --nota:#8a5a00;--cma:#1d56a5;--cmabg:#dde9fa;--cpl:#7b1fa2;--cplbg:#f3e0fa;--cse:#2e7d32;--csebg:#dcf1dd;--txbg:#fff6d6;--txlin:#e6d58a;--tag:#fff;--err:#b3261e;--esq:light;
+  --nota:#8a5a00;--cma:#1d56a5;--cmabg:#dde9fa;--cpl:#7b1fa2;--cplbg:#f3e0fa;--cse:#2e7d32;--csebg:#dcf1dd;--cpr:#e65100;--cprbg:#ffe8d2;--txbg:#fff6d6;--txlin:#e6d58a;--tag:#fff;--err:#b3261e;--esq:light;
   display:flex;flex-direction:column;gap:.5em;flex:1;min-height:0;background:var(--bg);color:var(--ink);padding:.5em;border-radius:4px;
   font-size:calc(clamp(13px, 1.05vw + 4px, 30px) * var(--k));line-height:1.25}
 .edisp button,.edisp input,.edisp a.egran{font:inherit;font-size:.85em}
@@ -19,7 +19,7 @@
 .edisp .efil>span{font-size:.8em;color:var(--mut)}
 .edisp .efil .echk{color:var(--ink)}
 .edisp .efil .echk i{display:inline-block;width:1em;height:1em;border-radius:3px;background:var(--cmabg);border:2px solid var(--cma)}
-.edisp .efil .echk i.pl{background:var(--cplbg);border-color:var(--cpl)}.edisp .efil .echk i.se{background:var(--csebg);border-color:var(--cse)}
+.edisp .efil .echk i.pl{background:var(--cplbg);border-color:var(--cpl)}.edisp .efil .echk i.se{background:var(--csebg);border-color:var(--cse)}.edisp .efil .echk i.pr{background:var(--cprbg);border-color:var(--cpr)}
 .edisp .echk{display:flex;align-items:center;gap:.3em;font-size:.85em;color:var(--mut);cursor:pointer}
 .edisp .emida{display:flex;gap:.2em}
 .edisp .ehora{margin-left:auto;color:var(--mut);font-size:.85em;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -43,6 +43,7 @@
 /* TRES COLORS (24/11/2026, l'usuari): manual = blau, de plantilla = lila, servit = verd (mana sobre els altres dos). Tota la icona pintada. */
 .edisp .eenc,.edisp .eico{--c:var(--cma);--cbg:var(--cmabg)}
 .edisp .eenc.pl,.edisp .eico.pl{--c:var(--cpl);--cbg:var(--cplbg)}
+.edisp .eenc.pr,.edisp .eico.pr{--c:var(--cpr);--cbg:var(--cprbg)}   /* preparat (amb albarà a la botiga): taronja */
 .edisp .eenc.ser,.edisp .eico.ser{--c:var(--cse);--cbg:var(--csebg)}
 .edisp .eenc{background:var(--cbg);border:2px solid var(--c);border-left-width:.4em;border-radius:6px;padding:.35em .55em;break-inside:avoid}
 .edisp .eenc.nou{box-shadow:0 0 0 2px var(--nou);animation:enou 1.2s ease-in-out 4}
@@ -80,6 +81,22 @@
 .edisp .edlg .dx{font:inherit;background:none;border:0;color:var(--acink);font-size:1.2em;cursor:pointer;padding:0 .2em}
 .edisp .edlg .dcos{padding:.6em;overflow:auto;max-height:calc(88vh - 3em)}
 .edisp .edlg .eenc{border-left-width:.4em}
+.edisp .eico .ialb{font-size:.72em;font-weight:700;color:var(--c)}
+.edisp .etag.pr{background:var(--cpr);color:var(--tag)}
+.edisp .els .q small,.edisp .els small{font-size:.7em;color:var(--mut);font-weight:400}
+/* traçabilitat i PREPARAT */
+.edisp .dtra{margin-top:.6em;padding:.45em .6em;border:1px solid var(--lin);border-radius:6px;background:var(--tar)}
+.edisp .dacc{margin-top:.7em;display:flex;gap:.6em;justify-content:flex-end}
+.edisp .dacc button{font:inherit;padding:.5em 1.1em;border-radius:8px;border:1px solid var(--lin);background:var(--tar);color:var(--ink);cursor:pointer}
+.edisp .dacc .bprep{background:var(--cpr);border-color:var(--cpr);color:#fff;font-weight:800;font-size:1.1em}
+.edisp .dacc button:disabled{opacity:.5;cursor:wait}
+.edisp .dprep p{margin:.2em 0 .5em}
+.edisp .dkgtit{font-weight:700;color:var(--cpr)}
+.edisp .dkg{width:100%;border-collapse:collapse}
+.edisp .dkg td{padding:.3em .2em;border-bottom:1px dotted var(--lin)}
+.edisp .dkg td:last-child{text-align:right;white-space:nowrap}
+.edisp .dkg input{font:inherit;width:6em;text-align:right;padding:.25em .4em;border:2px solid var(--cpr);border-radius:6px}
+.edisp .dok{margin:0 0 .5em;padding:.4em .6em;border-radius:6px;background:var(--csebg);color:var(--cse);font-weight:700}
 /* vista per article */
 .edisp .eart{flex:1;min-height:0;overflow:auto;background:var(--pan);border:1px solid var(--lin);border-radius:8px}
 .edisp .eart table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
