@@ -31,17 +31,28 @@
 
   // ============ 1) Llista ============
   function carrega() { return post('llista', { tots: tots ? 1 : '' }).then(function (d) { if (d.error) { avis(d.error, true); return; } docs = d.docs || []; if (docSel < 0 || docSel >= docs.length) docSel = docs.length - 1; pintaDocs(); }); }
-  function pintaDocs() { var tb = $('fDocs'); tb.innerHTML = '';
-    docs.forEach(function (x, i) { var tr = document.createElement('tr'); tr.dataset.i = i; tr.className = (i === docSel ? 'on ' : '') + (x.ac ? 'acabat' : '');
-      td(tr, x.s + x.n); td(tr, dma(x.f)); td(tr, x.ref || ''); td(tr, (x.fd || '') + (x.h ? ' ' + D.msgHora + ' ' + x.h + ':' : '') + (+x.m && +x.m !== 1 ? ' ×' + q3(+x.m) : '') + (x.ac ? ' ✔' : '')); td(tr, x.kc || ''); tb.appendChild(tr); });
-    if (!docs.length) buit(tb, 5, es ? 'Ninguna fabricación.' : 'Cap fabricació.');
-    var on = tb.querySelector('tr.on'); if (on) on.scrollIntoView({ block: 'nearest' }); materies(); }
-  function materies() { var tb = $('fDocMat'); tb.innerHTML = ''; var x = docs[docSel]; if (!x) return;
+  // Cada fabricació és una ICONA (com els encàrrecs del display): pendent = taronja, acabada = verd ✔; al costat, els productes i les matèries
+  function pintaDocs() { var g = $('fDocs'); g.innerHTML = '';
+    docs.forEach(function (x, i) { var kg = +x.t > 0 ? +x.m * +x.t : 0;
+      var b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.className = 'fico' + (x.ac ? ' ac' : '') + (i === docSel ? ' on' : '');
+      b.title = (x.ref || '') + ' · ' + dma(x.f) + (x.kc ? ' · DOC. ' + x.kc : '');
+      [['fn', x.s + x.n], ['fh', dma(x.f).slice(0, 5) + (x.h ? ' · ' + x.h : '')], ['ff', x.fd || x.ref || ''], ['fk', kg ? q3(Math.round(kg * 10) / 10) + ' kg' : (+x.m ? '×' + q3(+x.m) : '')],
+       ['fe', x.ac ? '✔ ' + q3(Math.round(num(x.pq) * 1000) / 1000) + (es ? ' pzs.' : ' peces') : (es ? 'PENDIENTE' : 'PENDENT')]]
+        .forEach(function (p) { var s = document.createElement('span'); s.className = p[0]; s.textContent = p[1]; b.appendChild(s); });
+      g.appendChild(b); });
+    if (!docs.length) { var p = document.createElement('p'); p.className = 'mut'; p.style.padding = '8px'; p.textContent = es ? 'Ninguna fabricación.' : 'Cap fabricació.'; g.appendChild(p); }
+    var on = g.querySelector('.fico.on'); if (on) on.scrollIntoView({ block: 'nearest' }); detallDoc(); }
+  // Al costat: els PRODUCTES de la fórmula (amb les peces fetes) i, a sota, les MATÈRIES
+  function detallDoc() { var tp = $('fDocProd'), tm = $('fDocMat'); tp.innerHTML = ''; tm.innerHTML = ''; var x = docs[docSel];
+    $('fDetT').textContent = x ? (x.s + x.n + ' · ' + (x.ref || x.fd || '') + (x.kc ? ' · DOC. ' + x.kc : '')) : ''; if (!x) return;
+    post('productes', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x) return;
+      d.ls.forEach(function (l) { var tr = document.createElement('tr'); if (!num(l.can)) tr.className = 'zero'; td(tr, l.d); td(tr, num(l.can) ? q3(num(l.can)) : '—', 'n'); tp.appendChild(tr); });
+      if (!d.ls.length) buit(tp, 2, es ? 'Esta fórmula no tiene productos.' : 'Aquesta fórmula no té productes.'); });
     post('linies', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x) return;
-      d.mat.forEach(function (l) { var tr = document.createElement('tr'); td(tr, l.a); td(tr, l.d); td(tr, +l.uni ? q3(num(l.uni)) : '', 'n'); td(tr, +l.env ? q3(num(l.env)) : '', 'n'); td(tr, q3(num(l.can)), 'n'); tb.appendChild(tr); });
-      if (d.prod.length) { var tr = document.createElement('tr'); td(tr, '').className = ''; td(tr, (es ? 'FABRICADO: ' : 'FABRICAT: ') + d.prod.map(function (p) { return q3(num(p.can)) + ' ' + p.d; }).join(' · ')).colSpan = 4; tr.className = 'acabat'; tb.appendChild(tr); } }); }
-  $('fDocs').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return; docSel = +tr.dataset.i; pintaDocs(); });
-  $('fDocs').addEventListener('dblclick', function () { modificar(); });
+      d.mat.forEach(function (l) { var tr = document.createElement('tr'); td(tr, l.a); td(tr, l.d); td(tr, +l.uni ? q3(num(l.uni)) : '', 'n'); td(tr, +l.env ? q3(num(l.env)) : '', 'n'); td(tr, q3(num(l.can)), 'n'); tm.appendChild(tr); }); }); }
+  // Tocar la icona: es tria i es demanen les peces de cada producte de la fórmula (ACABAR)
+  $('fDocs').addEventListener('click', function (ev) { var b = ev.target.closest('.fico'); if (!b) return; docSel = +b.dataset.i; pintaDocs(); obreAcabar(); });
+  $('fModi').addEventListener('click', function () { modificar(); });
   $('fAmunt').addEventListener('click', function () { if (docSel > 0) { docSel--; pintaDocs(); } });
   $('fAvall').addEventListener('click', function () { if (docSel < docs.length - 1) { docSel++; pintaDocs(); } });
   $('fTots').addEventListener('click', function () { tots = !tots; this.classList.toggle('on', tots); docSel = -1; carrega(); });
@@ -192,10 +203,11 @@
 
   // ============ ACABAR: peces fabricades de cada producte de la fórmula ============
   var aca = [], acaSel = -1, acaBuf = '';
-  $('fAca').addEventListener('click', function () { var x = docs[docSel]; if (!x) return;
+  function obreAcabar() { var x = docs[docSel]; if (!x) return;
     post('productes', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
       aca = d.ls.map(function (l) { return { a: +l.a, d: l.d, can: num(l.can) }; }); acaSel = aca.length ? 0 : -1; acaBuf = '';
-      $('fAcaT').textContent = (es ? 'ACABAR ' : 'ACABAR ') + x.s + x.n + ' · ' + (x.fd || x.ref || ''); pintaAca(); $('fAcaD').showModal(); }); });
+      $('fAcaT').textContent = (es ? 'PIEZAS ' : 'PECES ') + x.s + x.n + ' · ' + (x.fd || x.ref || ''); pintaAca(); $('fAcaD').showModal(); }); }
+  $('fAca').addEventListener('click', obreAcabar);
   function pintaAca() { var tb = $('fAcaL'); tb.innerHTML = '';
     aca.forEach(function (l, i) { var tr = document.createElement('tr'); tr.dataset.i = i; if (i === acaSel) tr.className = 'on'; td(tr, l.d); td(tr, l.can ? q3(l.can) : '', 'n'); tb.appendChild(tr); });
     if (!aca.length) buit(tb, 2, es ? 'Esta fórmula no tiene productos: añade uno con «Otro producto».' : 'Aquesta fórmula no té productes: afegeix-ne un amb «Altre producte».');

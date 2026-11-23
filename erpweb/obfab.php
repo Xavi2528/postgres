@@ -76,6 +76,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($f === 'llista') {           // per defecte, les que encara no estan acabades i les dels últims 7 dies; TOTS: totes les de l'exercici
             $tots = !empty($_POST['tots']);
             json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m, (SELECT COALESCE(for_tcan, 0) FROM forcab WHERE for_cod = x.for_cod) t,
+                (SELECT SUM(COALESCE(l.lin_can, 0)) FROM albml l WHERE l.`any` = x.`any` AND l.lin_clave = x.fab_clave) pq,
                 x.cons_clave kc, x.acabat ac FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
                 WHERE x.`any` = ?' . ($tots ? '' : ' AND (x.acabat IS NULL OR c.alb_fec >= ?)') . ' ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT ' . ($tots ? 500 : 80),
                 $tots ? [$any] : [$any, date('Y-m-d', strtotime('-7 days'))]))]);
@@ -226,11 +227,20 @@ head('Fabricació');
    <span class="fsp"></span>
    <button type="button" class="fx" id="fImp"><span class="ic">🖨️</span><?= h(t('IMPRIMIR')) ?></button>
    <button type="button" class="fx" id="fTots"><span class="ic">🕒</span><?= h(t('TOTS')) ?></button>
+   <button type="button" class="fx" id="fModi"><span class="ic">✏️</span><?= h(t('MODIFICAR')) ?></button>
    <button type="button" class="fx" id="fAca"><span class="ic">📦</span><?= h(t('ACABAR')) ?></button>
    <button type="button" class="fx verd" id="fNou"><span class="ic">➕</span><?= h(t('NOU')) ?></button>
   </div>
-  <div class="obllista grans fdocs"><table><thead><tr><th><?= h(t('NUM.')) ?></th><th><?= h(t('DATA')) ?></th><th><?= h(t('REFERÈNCIA')) ?></th><th><?= h(t('FÓRMULA')) ?></th><th><?= h(t('DOC.')) ?></th></tr></thead><tbody id="fDocs"></tbody></table></div>
-  <div class="obllista grans fmat"><table><thead><tr><th><?= h(t('Art.')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th></tr></thead><tbody id="fDocMat"></tbody></table></div>
+  <!-- com els encàrrecs del display (l'usuari): cada fabricació és una ICONA al lateral; al costat, els seus productes (i les matèries).
+       Tocar la icona = demana les peces de cada producte de la fórmula (ACABAR) -->
+  <div class="fcos">
+   <div class="ficos" id="fDocs" aria-label="<?= h(t('Fabricacions')) ?>"></div>
+   <div class="fdet">
+    <div class="fdtit" id="fDetT"></div>
+    <div class="obllista grans fprod"><table><thead><tr><th><?= h(t('Producte')) ?></th><th class="n"><?= h(t('Peces')) ?></th></tr></thead><tbody id="fDocProd"></tbody></table></div>
+    <div class="obllista fmat"><table><thead><tr><th><?= h(t('Art.')) ?></th><th><?= h(t('Matèria')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th></tr></thead><tbody id="fDocMat"></tbody></table></div>
+   </div>
+  </div>
   <div class="obbar">
    <button type="button" class="fx off" disabled title="<?= h(t('Fase 2: lots')) ?>"><?= h(t('ETIQUETA Venda Traçabilitat')) ?></button>
    <button type="button" class="fx off" disabled title="<?= h(t('Fase 2: lots')) ?>"><span class="ic">▥</span><?= h(t('Etiq. OBRADOR')) ?></button>
@@ -313,13 +323,24 @@ head('Fabricació');
 .obfabr .obinici{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px}
 .obfabr .fbar{background:#1e7bf0;padding:3px;gap:3px}.obfabr .fbar .fx{flex:0 0 auto;min-width:104px}.obfabr .fbar .fx.vermell{color:#c62828}
 .obfabr .fsp{flex:1}
-.obfabr .fdocs{flex:3}.obfabr .fmat{flex:2}
-.obfabr .fdocs tr.acabat td{color:#2e7d32}
+/* llista com els encàrrecs del display: icones al lateral (pendent = taronja, acabada = verd) i, al costat, productes i matèries */
+.obfabr .fcos{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
+.obfabr .ficos{overflow:auto;align-content:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:6px;background:#fffdf4;border:1px solid #c9c2ad}
+.obfabr .fico{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;min-height:118px;font:600 14px system-ui;color:#222;
+  background:#ffe8d2;border:2px solid #e65100;border-radius:10px;cursor:pointer;text-align:center}
+.obfabr .fico .fn{font:800 15px system-ui;color:#e65100}.obfabr .fico .fh{font-size:12px;color:#555}
+.obfabr .fico .ff{font:800 16px system-ui;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.obfabr .fico .fk{font-size:13px}.obfabr .fico .fe{margin-top:auto;font:800 13px system-ui;color:#e65100}
+.obfabr .fico.ac{background:#dcf1dd;border-color:#2e7d32}.obfabr .fico.ac .fn,.obfabr .fico.ac .fe{color:#2e7d32}
+.obfabr .fico.on{box-shadow:0 0 0 4px #1f6fd0}
+.obfabr .fdet{display:flex;flex-direction:column;gap:6px;min-height:0}
+.obfabr .fdtit{font:800 17px system-ui;color:#a0522d;padding:2px 4px;min-height:1.4em}
+.obfabr .fprod{flex:1.3}.obfabr .fmat{flex:1}
+.obfabr .fprod td{font-size:18px}.obfabr .fprod td.n{font-weight:800;color:#2e7d32}.obfabr .fprod tr.zero td.n{color:#999}
 .obfabr .fcap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 4px}.obfabr .fcap .fnom{font:700 17px system-ui;color:#a0522d;flex:1;min-width:10em}
 .obfabr .fcap input{font-size:16px;width:12em}.obfabr .fcap .fx{min-width:84px;min-height:46px;font-size:12px}.obfabr .fcap .fx b{font-size:22px;color:#1d56a5}
 .obfabr .fcerca input{width:100%;font-size:17px;padding:6px 8px;box-sizing:border-box}
 .obfabr .grid5{grid-auto-rows:78px;align-content:start}.obfabr .grid5 .bt.on{background:linear-gradient(#f3d98a,#e6c15c)}
-.obfabr .fdocs tr.on.acabat td{color:#fff}
 .obfabr .tkt tr.noart td{color:#b3261e}
 /* PREPARAR: línia pesada i validada = verd */
 .obfabr .fprep td{font-size:17px;padding:7px 6px}.obfabr .fprep th.ok,.obfabr .fprep td.ok{width:2.2em;text-align:center}
