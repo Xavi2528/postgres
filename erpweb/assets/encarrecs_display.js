@@ -10,11 +10,11 @@
   var ls = { get: function (k, d) { try { var v = localStorage.getItem('erp_encd_' + k); return v === null ? d : v; } catch (e) { return d; } },
              set: function (k, v) { try { localStorage.setItem('erp_encd_' + k, v); } catch (e) {} } };
   var amagades = {}; ls.get('amagades', '').split(',').forEach(function (t) { if (t) amagades[t] = 1; });
-  var mida = +ls.get('mida', 1) || 1; vista = ls.get('vista', 'b') === 'a' ? 'a' : 'b'; $('eser').checked = ls.get('ser', '0') === '1';
+  var mida = +ls.get('mida', 1) || 1; vista = ls.get('vista', 'b') === 'a' ? 'a' : 'b'; $('eser').checked = ls.get('vser', '1') === '1';
   $('epl').checked = ls.get('pl', '1') === '1'; $('ema').checked = ls.get('ma', '1') === '1';
-  // filtres: de plantilla (e.pl) / manuals; amagar servits (aquest no compta a les píndoles de les botigues)
+  // filtres (es veuen o no): de plantilla (e.pl) / manuals / servits (un servit es mostra si la seva casella i la del seu tipus estan marcades)
   var tipusOk = function (e) { return e.pl ? $('epl').checked : $('ema').checked; };
-  var passa = function (e) { return tipusOk(e) && !($('eser').checked && e.ser); };
+  var passa = function (e) { return tipusOk(e) && (!e.ser || $('eser').checked); };
 
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var iso = function (x) { x = x || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
@@ -172,7 +172,7 @@
   $('eant').onclick = function () { mouDia(-1); }; $('eseg').onclick = function () { mouDia(1); };
   $('eav').onclick = function () { $('edia').value = iso(); seguirAvui = true; carrega(); };
   $('edia').onchange = function () { seguirAvui = $('edia').value === iso(); carrega(); };
-  $('eser').onchange = function () { ls.set('ser', this.checked ? '1' : '0'); pinta(); };
+  $('eser').onchange = function () { ls.set('vser', this.checked ? '1' : '0'); pinta(); };
   $('epl').onchange = function () { ls.set('pl', this.checked ? '1' : '0'); pinta(); };
   $('ema').onchange = function () { ls.set('ma', this.checked ? '1' : '0'); pinta(); };
   document.querySelector('.evis').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; vista = b.dataset.v; ls.set('vista', vista); pinta(); };

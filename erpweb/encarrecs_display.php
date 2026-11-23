@@ -1,7 +1,8 @@
 <?php
 // Botigues TPV > Display Encàrrecs (23/11/2026, demanat per l'usuari): NOMÉS PER VEURE els encàrrecs del dia de TOTES les botigues alhora,
-// per tenir-ho en una pantalla gran a l'Oficina i a l'Obrador (botó «Encarrecs Botigues»). No canvia res: per anul·lar, encarrecs.php.
-//   - Filtres (24/11/2026): encàrrecs DE PLANTILLA (tpv_dia = 'SI', els que surten sols cada dia) i MANUALS (fets a la caixa); i amagar els servits.
+// per tenir-ho en una pantalla gran a l'Oficina i a l'Obrador (botó «Encarrecs Botigues»; funciona igual). No canvia res: per anul·lar, encarrecs.php.
+//   - Tres colors i tres caselles per veure'ls o no (24/11/2026): DE PLANTILLA (tpv_dia = 'SI', els que genera la plantilla; lila),
+//     MANUALS (fets a la caixa; blau) i SERVITS (verd, mana sobre els altres dos).
 //   - Fons clar, també en Mode TV (l'usuari no el vol fosc).
 //   - Vista «Per botiga»: una columna per botiga amb cada encàrrec (hora, client, articles, notes de línia i textos). Els servits, en gris.
 //   - Vista «Per article»: quantitat de cada article per botiga i total (el que ha de fer l'obrador).
@@ -62,7 +63,7 @@ $cos = function () use ($TX, $tv) { ?>
   <div class="efil" role="group" aria-label="<?= h(t('Mostrar')) ?>"><span><?= h(t('Mostrar')) ?>:</span>
    <label class="echk"><input type="checkbox" id="epl" checked> <i class="pl"></i><?= h(t('De plantilla')) ?></label>
    <label class="echk"><input type="checkbox" id="ema" checked> <i></i><?= h(t('Manuals')) ?></label>
-   <label class="echk"><input type="checkbox" id="eser"> <?= h(t('Amagar servits')) ?></label></div>
+   <label class="echk"><input type="checkbox" id="eser" checked> <i class="se"></i><?= h(t('Servits')) ?></label></div>
   <div class="emida"><button type="button" id="emen" title="<?= h(t('Lletra més petita')) ?>">A−</button><button type="button" id="emes" title="<?= h(t('Lletra més gran')) ?>">A+</button></div>
   <?php if ($tv) { ?><button type="button" id="efull" class="egran" title="<?= h(t('Pantalla completa')) ?>">⛶</button><a class="egran" href="index.php?p=encarrecs_display.php" target="_top"><?= h(t('Sortir')) ?></a>
   <?php } else { ?><a class="egran" href="encarrecs_display.php?tv=1" target="_top" title="<?= h(t('Només aquesta pantalla, sense menús, a pantalla completa')) ?>">📺 <?= h(t('Mode TV')) ?></a><?php } ?>
