@@ -7,7 +7,7 @@ return [
     // Display Encàrrecs (encarrecs_display.php)
     'Display Encàrrecs' => 'Display Encargos', 'Cap encàrrec.' => 'Ningún encargo.', 'pers.' => 'pers.', 'encàrrecs' => 'encargos', 'pendents' => 'pendientes',
     'Actualitzat' => 'Actualizado', 'Per botiga' => 'Por tienda', 'Per article' => 'Por artículo', 'Amagar servits' => 'Ocultar servidos', 'Lletra més petita' => 'Letra más pequeña',
-    'Lletra més gran' => 'Letra más grande', 'Pantalla completa' => 'Pantalla completa', 'Mode TV' => 'Modo TV', 'Vista' => 'Vista',
+    'Lletra més gran' => 'Letra más grande', 'Pantalla completa' => 'Pantalla completa', 'Mode TV' => 'Modo TV', 'Vista' => 'Vista', 'Mostrar' => 'Mostrar', 'De plantilla' => 'De plantilla', 'Manuals' => 'Manuales',
     'Només aquesta pantalla, sense menús, a pantalla completa' => 'Solo esta pantalla, sin menús, a pantalla completa',
     'diumenge' => 'domingo', 'dilluns' => 'lunes', 'dimarts' => 'martes', 'dimecres' => 'miércoles', 'dijous' => 'jueves', 'divendres' => 'viernes', 'dissabte' => 'sábado',
     'Cap encàrrec aquest dia.' => 'Ningún encargo este día.', 'Tria un encàrrec de la llista.' => 'Elige un encargo de la lista.', 'Servit' => 'Servido', 'Pendent' => 'Pendiente',

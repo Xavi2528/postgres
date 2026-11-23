@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.85 · 23/11/2026';   // 1.85: Display Encàrrecs (encarrecs_display.php)
+const ERP_VERSION = '1.86 · 24/11/2026';   // 1.85: Display Encàrrecs (encarrecs_display.php) · 1.86: fons clar i filtres plantilla / manuals
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';

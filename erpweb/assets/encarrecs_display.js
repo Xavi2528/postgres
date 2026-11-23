@@ -11,6 +11,10 @@
              set: function (k, v) { try { localStorage.setItem('erp_encd_' + k, v); } catch (e) {} } };
   var amagades = {}; ls.get('amagades', '').split(',').forEach(function (t) { if (t) amagades[t] = 1; });
   var mida = +ls.get('mida', 1) || 1; vista = ls.get('vista', 'b') === 'a' ? 'a' : 'b'; $('eser').checked = ls.get('ser', '0') === '1';
+  $('epl').checked = ls.get('pl', '1') === '1'; $('ema').checked = ls.get('ma', '1') === '1';
+  // filtres: de plantilla (e.pl) / manuals; amagar servits (aquest no compta a les píndoles de les botigues)
+  var tipusOk = function (e) { return e.pl ? $('epl').checked : $('ema').checked; };
+  var passa = function (e) { return tipusOk(e) && !($('eser').checked && e.ser); };
 
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var iso = function (x) { x = x || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
@@ -50,12 +54,12 @@
   }
 
   function botiguesVisibles() { return (dades ? dades.b : []).filter(function (b) { return !amagades[b.t]; }); }
-  function encsDe(t) { var s = $('eser').checked; return dades.e.filter(function (e) { return e.t === t && !(s && e.ser); }); }
+  function encsDe(t) { return dades.e.filter(function (e) { return e.t === t && passa(e); }); }
 
   function pinta() {
     if (!dades) return;
     $('ebots').innerHTML = dades.b.map(function (b) {
-      var nb = dades.e.filter(function (e) { return e.t === b.t; }).length;
+      var nb = dades.e.filter(function (e) { return e.t === b.t && tipusOk(e); }).length;
       return '<button type="button" data-t="' + b.t + '" class="' + (amagades[b.t] ? '' : 'on') + '" aria-pressed="' + (amagades[b.t] ? 'false' : 'true') + '">' + esc(b.n) + ' (' + nb + ')</button>';
     }).join('');
     document.querySelectorAll('.evis button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === vista); });
@@ -141,6 +145,8 @@
   $('eav').onclick = function () { $('edia').value = iso(); seguirAvui = true; carrega(); };
   $('edia').onchange = function () { seguirAvui = $('edia').value === iso(); carrega(); };
   $('eser').onchange = function () { ls.set('ser', this.checked ? '1' : '0'); pinta(); };
+  $('epl').onchange = function () { ls.set('pl', this.checked ? '1' : '0'); pinta(); };
+  $('ema').onchange = function () { ls.set('ma', this.checked ? '1' : '0'); pinta(); };
   document.querySelector('.evis').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; vista = b.dataset.v; ls.set('vista', vista); pinta(); };
   $('ebots').onclick = function (e) {
     var b = e.target.closest('[data-t]'); if (!b) return;
