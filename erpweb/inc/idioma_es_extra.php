@@ -46,7 +46,8 @@ return [
     "No es pot esborrar: un altre envàs el conté. Treu-l'hi primer." => 'No se puede borrar: otro envase lo contiene. Quítaselo primero.', 'No es pot esborrar: el fan servir articles' => 'No se puede borrar: lo usan artículos', 'Dona-li de baixa.' => 'Dale de baja.',
     'Encara no hi ha cap envàs.' => 'Todavía no hay ningún envase.', "Crea'n a la fitxa d'Envasos" => 'Créalos en la ficha de Envases', "Fitxa d'Envasos" => 'Ficha de Envases', 'Fa servir' => 'Usa', 'Per defecte' => 'Por defecto',
     "Marca amb quins envasos es prepara aquest article i quin és el per defecte (posa l'«Envàs General»: Caixa × Env. als albarans)." => 'Marca con qué envases se prepara este artículo y cuál es el de por defecto (pone el «Envase General»: Caja × Env. en los albaranes).',
-    'Soltes' => 'Sueltas', 'envasos gastats' => 'envases gastados',
+    'Soltes' => 'Sueltas', 'envasos gastats' => 'envases gastados', 'Per files' => 'Por filas', 'Per quantitat' => 'Por cantidad', 'Quantitat (peces)' => 'Cantidad (piezas)',
+    'Envàs desat' => 'Envase guardado', 'Ja pots crear-ne un altre.' => 'Ya puedes crear otro.',
     // Configuració Pantalles (pantalles.php)
     'Configuració Pantalles' => 'Configuración Pantallas', 'Pantalles' => 'Pantallas', 'Grups' => 'Grupos', 'Botons' => 'Botones', 'grups' => 'grupos', 'botons' => 'botones',
     'Nova pantalla: nom' => 'Pantalla nueva: nombre', 'Buit = el següent' => 'Vacío = el siguiente', "Copiar els grups i botons d'una altra pantalla" => 'Copiar los grupos y botones de otra pantalla',

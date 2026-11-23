@@ -12,7 +12,9 @@ require_login();
 const ENV_TIPUS = ['S' => 'Safata', 'C' => 'Caixa', 'B' => 'Sac', 'A' => 'Altres'];
 const ENV_UNI = ['P' => 'Peces', 'K' => 'Kg'];
 $N = fn($v) => (float)str_replace(',', '.', trim((string)$v));
-$cod = (int)($_GET['c'] ?? 0); $msg = isset($_GET['ok']) ? t('Desat.') : ''; $err = '';
+$cod = (int)($_GET['c'] ?? 0); $err = '';
+// en desar, la fitxa queda en blanc per crear-ne un altre (l'usuari, 24/11/2026)
+$msg = isset($_GET['ok']) ? ((int)$_GET['ok'] > 1 || isset($_GET['k']) ? t('Envàs desat') . ' (' . (int)($_GET['k'] ?? 0) . '). ' . t('Ja pots crear-ne un altre.') : t('Desat.')) : '';
 try { env_taules(); } catch (Throwable $e) { $err = motivo_bd($e); }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
@@ -34,7 +36,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
         if ($conte) { $x = $conte; for ($i = 0; $i < 6 && $x; $i++) { $r = q1('SELECT conte_env FROM envas WHERE codi = ?', [$x]); $x = (int)($r['conte_env'] ?? 0); if ($x === $c) throw new RuntimeException(t('Aquest «Conté» fa un cercle (un envàs dins d\'ell mateix).')); } }
         $compra = !empty($_POST['compra']) ? 1 : 0; $art = $compra ? ((int)($_POST['art'] ?? 0) ?: null) : null;
         if ($compra && (!$art || !q1('SELECT 1 x FROM articles WHERE art_cod = ?', [$art]))) throw new RuntimeException(t("Un envàs de compra necessita l'article amb què es compra i porta l'estoc."));
-        $row = ['codi' => $c, 'nom' => mb_substr($nom, 0, 40), 'tipus' => $tip, 'unitat' => $uni, 'files' => (int)($_POST['files'] ?? 0) ?: null, 'per_fila' => $N($_POST['per_fila'] ?? 0) ?: null,
+        // dues maneres (l'usuari): per FILES (files × peces per fila: safata 3×20) o per QUANTITAT (caixa de 100 peces: files buit, per_fila = la quantitat)
+        $perFiles = ($_POST['mode'] ?? 'F') === 'F';
+        $row = ['codi' => $c, 'nom' => mb_substr($nom, 0, 40), 'tipus' => $tip, 'unitat' => $uni,
+                'files' => $perFiles ? ((int)($_POST['files'] ?? 0) ?: null) : null, 'per_fila' => ($perFiles ? $N($_POST['per_fila'] ?? 0) : $N($_POST['qtat'] ?? 0)) ?: null,
                 'kg' => $N($_POST['kg'] ?? 0) ?: null, 'conte_env' => $conte, 'conte_n' => $conN, 'compra' => $compra, 'art' => $art,
                 'baixa' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['baixa'] ?? '')) ? $_POST['baixa'] : null];
         $row['quantitat'] = env_quantitat($row);
@@ -44,7 +49,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
         foreach (q('SELECT * FROM envas WHERE conte_env = ?', [$c]) as $p) { ex('UPDATE envas SET quantitat = ? WHERE codi = ?', [env_quantitat($p), (int)$p['codi']]); env_sync_articles((int)$p['codi']); }
         env_sync_articles($c);   // l'«Envàs General» dels articles que el tenen per defecte (Caixa × Env. als albarans)
         registre('envas_desar', "$c $nom");
-        header('Location: envasos.php?c=' . $c . '&ok=1'); exit;
+        header('Location: envasos.php?ok=1&k=' . $c); exit;   // fitxa en blanc, a punt per a un altre envàs
     } catch (Throwable $e) { error_log('erpweb envasos: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); $cod = (int)($_POST['codi'] ?? 0); }
 }
 $ls = []; try { $ls = q('SELECT e.*, c.nom conte_nom, a.art_des FROM envas e LEFT JOIN envas c ON c.codi = e.conte_env LEFT JOIN articles a ON a.art_cod = e.art ORDER BY e.baixa IS NOT NULL, e.tipus, e.nom'); } catch (Throwable $e) {}
@@ -87,9 +92,14 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
    <label style="flex:1"><?= h(t('Nom')) ?><input type="text" name="nom" maxlength="40" value="<?= h((string)$f['nom']) ?>" required placeholder="<?= h(t('Safata 3×20, Caixa 100 peces, Sac 10 kg...')) ?>"></label></div>
   <div class="fila"><label><?= h(t('Tipus')) ?><select name="tipus"><?php foreach (ENV_TIPUS as $k => $v) echo '<option value="' . $k . '"' . ($f['tipus'] === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
    <label><?= h(t('Es compta en')) ?><select name="unitat" id="eUni"><?php foreach (ENV_UNI as $k => $v) echo '<option value="' . $k . '"' . ($f['unitat'] === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label></div>
-  <fieldset id="eSol"><legend><?= h(t('Què hi cap')) ?></legend><div class="fila">
-   <label class="ep"><?= h(t('Files')) ?><input type="number" name="files" min="1" value="<?= h((string)$f['files']) ?>" style="width:5em" placeholder="1"></label>
-   <label class="ep"><?= h(t('Peces per fila')) ?><input type="text" inputmode="decimal" name="per_fila" value="<?= h($q3($f['per_fila'])) ?>" style="width:6em"></label>
+  <?php $mode = (int)$f['files'] > 1 || ($f['codi'] === '' && $f['per_fila'] === '') ? 'F' : 'Q'; ?>
+  <fieldset id="eSol"><legend><?= h(t('Què hi cap')) ?></legend>
+   <div class="fila ep"><label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="mode" value="F"<?= $mode === 'F' ? ' checked' : '' ?>> <?= h(t('Per files')) ?></label>
+    <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="mode" value="Q"<?= $mode === 'Q' ? ' checked' : '' ?>> <?= h(t('Per quantitat')) ?></label></div>
+   <div class="fila">
+   <label class="ep mf"><?= h(t('Files')) ?><input type="number" name="files" min="1" value="<?= h((string)$f['files']) ?>" style="width:5em" placeholder="3"></label>
+   <label class="ep mf"><?= h(t('Peces per fila')) ?><input type="text" inputmode="decimal" name="per_fila" value="<?= h($mode === 'F' ? $q3($f['per_fila']) : '') ?>" style="width:6em" placeholder="20"></label>
+   <label class="ep mq"><?= h(t('Quantitat (peces)')) ?><input type="text" inputmode="decimal" name="qtat" value="<?= h($mode === 'Q' ? $q3($f['per_fila']) : '') ?>" style="width:7em" placeholder="100"></label>
    <label class="ek"><?= h(t('Kg')) ?><input type="text" inputmode="decimal" name="kg" value="<?= h($q3($f['kg'])) ?>" style="width:6em"></label></div></fieldset>
   <fieldset><legend><?= h(t('Conté altres envasos (p. ex. una caixa de safates)')) ?></legend><div class="fila">
    <label><?= h(t('Quants')) ?><input type="text" inputmode="decimal" name="conte_n" value="<?= h($q3($f['conte_n'])) ?>" style="width:5em"></label>
@@ -108,11 +118,14 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
 <script>
 (function () {
   var u = document.getElementById('eUni'), c = document.getElementById('eConte'), cp = document.getElementById('eCompra');
-  function mostra() { var k = u.value === 'K', ct = !!c.value;
+  function mostra() { var k = u.value === 'K', ct = !!c.value, md = (document.querySelector('.envs input[name=mode]:checked') || {}).value || 'F';
     document.getElementById('eSol').hidden = ct;   // si en conté d'altres, la quantitat surt d'aquells
     document.querySelectorAll('.envs .ep').forEach(function (e) { e.hidden = k; }); document.querySelectorAll('.envs .ek').forEach(function (e) { e.hidden = !k; });
+    if (!k) { document.querySelectorAll('.envs .mf').forEach(function (e) { e.hidden = md !== 'F'; }); document.querySelectorAll('.envs .mq').forEach(function (e) { e.hidden = md !== 'Q'; }); }   // per files o per quantitat
     document.getElementById('eArt').hidden = !cp.checked; }
-  [u, c, cp].forEach(function (e) { e.addEventListener('change', mostra); }); mostra();
+  [u, c, cp].forEach(function (e) { e.addEventListener('change', mostra); });
+  document.querySelectorAll('.envs input[name=mode]').forEach(function (e) { e.addEventListener('change', mostra); }); mostra();
+  var nom = document.querySelector('.envs input[name=nom]'); if (nom && !nom.value) nom.focus();   // fitxa en blanc: a punt per escriure el nom del següent
   document.querySelectorAll('.envs tr[data-c]').forEach(function (tr) { tr.addEventListener('click', function () { location = 'envasos.php?c=' + tr.dataset.c; }); });
 })();
 </script>
