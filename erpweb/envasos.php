@@ -38,10 +38,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
         if ($conte) { $x = $conte; for ($i = 0; $i < 6 && $x; $i++) { $r = q1('SELECT conte_env FROM envas WHERE codi = ?', [$x]); $x = (int)($r['conte_env'] ?? 0); if ($x === $c) throw new RuntimeException(t('Aquest «Conté» fa un cercle (un envàs dins d\'ell mateix).')); } }
         $compra = !empty($_POST['compra']) ? 1 : 0; $art = $compra ? ((int)($_POST['art'] ?? 0) ?: null) : null;
         if ($compra && (!$art || !q1('SELECT 1 x FROM articles WHERE art_cod = ?', [$art]))) throw new RuntimeException(t("Un envàs de compra necessita l'article amb què es compra i porta l'estoc."));
-        // dues maneres (l'usuari): per FILES (files × peces per fila: safata 3×20) o per QUANTITAT (caixa de 100 peces: files buit, per_fila = la quantitat)
-        $perFiles = ($_POST['mode'] ?? 'F') === 'F';
+        // (l'usuari) DOS blocs: files 1 × quantitat 1 + files 2 × quantitat 2 = les peces de la safata (el 2n, si cal)
         $row = ['codi' => $c, 'nom' => mb_substr($nom, 0, 40), 'tipus' => $tip, 'unitat' => $uni,
-                'files' => $perFiles ? ((int)($_POST['files'] ?? 0) ?: null) : null, 'per_fila' => ($perFiles ? $N($_POST['per_fila'] ?? 0) : $N($_POST['qtat'] ?? 0)) ?: null,
+                'files' => (int)($_POST['files'] ?? 0) ?: null, 'per_fila' => $N($_POST['per_fila'] ?? 0) ?: null,
+                'files2' => (int)($_POST['files2'] ?? 0) ?: null, 'per_fila2' => $N($_POST['per_fila2'] ?? 0) ?: null,
                 'kg' => $N($_POST['kg'] ?? 0) ?: null, 'conte_env' => $conte, 'conte_n' => $conN, 'compra' => $compra, 'art' => $art,
                 'baixa' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['baixa'] ?? '')) ? $_POST['baixa'] : null,
                 'us' => isset(ENV_US[$_POST['us'] ?? '']) ? $_POST['us'] : 'A'];   // classificació: fabricació / magatzem / tots dos
@@ -57,14 +57,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
 }
 $ls = []; try { $ls = q('SELECT e.*, c.nom conte_nom, a.art_des FROM envas e LEFT JOIN envas c ON c.codi = e.conte_env LEFT JOIN articles a ON a.art_cod = e.art ORDER BY e.baixa IS NOT NULL, e.tipus, e.nom'); } catch (Throwable $e) {}
 $f = null; foreach ($ls as $x) if ((int)$x['codi'] === $cod) $f = $x;
-if (!$f) $f = ['codi' => isset($_GET['nou']) ? '' : '', 'nom' => '', 'tipus' => 'S', 'unitat' => 'P', 'files' => '', 'per_fila' => '', 'kg' => '', 'conte_env' => '', 'conte_n' => '', 'compra' => 0, 'art' => '', 'baixa' => '', 'quantitat' => 0, 'art_des' => '', 'us' => 'F'];
-if ($err && $_SERVER['REQUEST_METHOD'] === 'POST') foreach (['codi', 'nom', 'tipus', 'unitat', 'files', 'per_fila', 'kg', 'conte_env', 'conte_n', 'art', 'baixa'] as $k) $f[$k] = $_POST[$k] ?? $f[$k];
+if (!$f) $f = ['codi' => isset($_GET['nou']) ? '' : '', 'nom' => '', 'tipus' => 'S', 'unitat' => 'P', 'files' => '', 'per_fila' => '', 'files2' => '', 'per_fila2' => '', 'kg' => '', 'conte_env' => '', 'conte_n' => '', 'compra' => 0, 'art' => '', 'baixa' => '', 'quantitat' => 0, 'art_des' => '', 'us' => 'F'];
+if ($err && $_SERVER['REQUEST_METHOD'] === 'POST') foreach (['codi', 'nom', 'tipus', 'unitat', 'files', 'per_fila', 'files2', 'per_fila2', 'kg', 'conte_env', 'conte_n', 'art', 'baixa', 'us'] as $k) $f[$k] = $_POST[$k] ?? ($f[$k] ?? '');
 $q3 = fn($v) => (float)$v ? rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ',') : '';
 $desc = function (array $e) use ($q3): string {       // «3 × 20 = 60 peces», «4 × Safata 8×24 = 768 peces», «10 kg»
     $u = ($e['unitat'] ?? 'P') === 'K' ? 'kg' : t('peces');
     if (!empty($e['conte_env'])) return $q3($e['conte_n']) . ' × ' . ($e['conte_nom'] ?? '?') . ' = ' . $q3($e['quantitat']) . ' ' . $u;
     if (($e['unitat'] ?? 'P') === 'K') return $q3($e['kg']) . ' kg';
-    return ((int)$e['files'] > 1 ? (int)$e['files'] . ' × ' . $q3($e['per_fila']) . ' = ' : '') . $q3($e['quantitat']) . ' ' . $u;
+    $b = []; if ((float)$e['per_fila'] > 0) $b[] = ((int)$e['files'] ?: 1) . ' × ' . $q3($e['per_fila']);
+    if ((float)($e['per_fila2'] ?? 0) > 0) $b[] = ((int)($e['files2'] ?? 0) ?: 1) . ' × ' . $q3($e['per_fila2']);
+    return ($b && ($b[0] !== '1 × ' . $q3($e['quantitat']) || count($b) > 1) ? implode(' + ', $b) . ' = ' : '') . $q3($e['quantitat']) . ' ' . $u;   // «3 × 20 + 1 × 10 = 70 peces»
 };
 head('Envasos');
 finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['sortir', 'Sortir', 'href:fitxes_tpv.php']]);
@@ -79,6 +81,7 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
 .envs form{background:#fff;border:1px solid #c5d0e0;border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .envs form .fila{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.envs form label{display:flex;flex-direction:column;font-size:12px;color:#555;gap:2px}
 .envs form input,.envs form select{font-size:15px;padding:4px 6px}.envs .tot{font:700 18px system-ui;color:#2e7d32}
+.envs form .ex{font:700 18px system-ui;color:#1d3f73;padding-bottom:6px}
 .envs fieldset{border:1px solid #dde4ee;border-radius:6px;padding:6px 8px}.envs legend{font-size:12px;color:#1d3f73;font-weight:700}
 .envs .err{color:#b3261e;font-weight:700}.envs .ok{color:#2e7d32;font-weight:700}
 @media (max-width:900px){.envs{grid-template-columns:1fr}}
@@ -98,15 +101,14 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
    <small class="mut" style="align-self:center"><?= h(t("A Fabricació només surten els de fabricació (i els de tots dos).")) ?></small></div>
   <div class="fila"><label><?= h(t('Tipus')) ?><select name="tipus"><?php foreach (ENV_TIPUS as $k => $v) echo '<option value="' . $k . '"' . ($f['tipus'] === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
    <label><?= h(t('Es compta en')) ?><select name="unitat" id="eUni"><?php foreach (ENV_UNI as $k => $v) echo '<option value="' . $k . '"' . ($f['unitat'] === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label></div>
-  <?php $mode = (int)$f['files'] > 1 || ($f['codi'] === '' && $f['per_fila'] === '') ? 'F' : 'Q'; ?>
   <fieldset id="eSol"><legend><?= h(t('Què hi cap')) ?></legend>
-   <div class="fila ep"><label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="mode" value="F"<?= $mode === 'F' ? ' checked' : '' ?>> <?= h(t('Per files')) ?></label>
-    <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="mode" value="Q"<?= $mode === 'Q' ? ' checked' : '' ?>> <?= h(t('Per quantitat')) ?></label></div>
-   <div class="fila">
-   <label class="ep mf"><?= h(t('Files')) ?><input type="number" name="files" min="1" value="<?= h((string)$f['files']) ?>" style="width:5em" placeholder="3"></label>
-   <label class="ep mf"><?= h(t('Peces per fila')) ?><input type="text" inputmode="decimal" name="per_fila" value="<?= h($mode === 'F' ? $q3($f['per_fila']) : '') ?>" style="width:6em" placeholder="20"></label>
-   <label class="ep mq"><?= h(t('Quantitat (peces)')) ?><input type="text" inputmode="decimal" name="qtat" value="<?= h($mode === 'Q' ? $q3($f['per_fila']) : '') ?>" style="width:7em" placeholder="100"></label>
-   <label class="ek"><?= h(t('Kg')) ?><input type="text" inputmode="decimal" name="kg" value="<?= h($q3($f['kg'])) ?>" style="width:6em"></label></div></fieldset>
+   <?php // (l'usuari) DOS blocs: files 1 × quantitat 1 + files 2 × quantitat 2 = les peces de la safata (el 2n, si cal) ?>
+   <div class="fila ep"><label><?= h(t('Files 1')) ?><input type="number" name="files" min="1" value="<?= h((string)$f['files']) ?>" style="width:5em" placeholder="3" class="eCalc"></label>
+    <span class="ex">×</span><label><?= h(t('Quantitat 1')) ?><input type="text" inputmode="decimal" name="per_fila" value="<?= h($q3($f['per_fila'])) ?>" style="width:6em" placeholder="20" class="eCalc"></label></div>
+   <div class="fila ep"><span class="ex">+</span><label><?= h(t('Files 2')) ?><input type="number" name="files2" min="1" value="<?= h((string)($f['files2'] ?? '')) ?>" style="width:5em" class="eCalc"></label>
+    <span class="ex">×</span><label><?= h(t('Quantitat 2')) ?><input type="text" inputmode="decimal" name="per_fila2" value="<?= h($q3($f['per_fila2'] ?? '')) ?>" style="width:6em" class="eCalc"></label>
+    <span class="ex">=</span><b class="tot" id="eTot"></b></div>
+   <div class="fila"><label class="ek"><?= h(t('Kg')) ?><input type="text" inputmode="decimal" name="kg" value="<?= h($q3($f['kg'])) ?>" style="width:6em"></label></div></fieldset>
   <fieldset><legend><?= h(t('Conté altres envasos (p. ex. una caixa de safates)')) ?></legend><div class="fila">
    <label><?= h(t('Quants')) ?><input type="text" inputmode="decimal" name="conte_n" value="<?= h($q3($f['conte_n'])) ?>" style="width:5em"></label>
    <label style="flex:1"><?= h(t("De quin envàs")) ?><select name="conte_env" id="eConte"><option value="">—</option><?php foreach ($ls as $x) if ((int)$x['codi'] !== (int)$f['codi']) echo '<option value="' . (int)$x['codi'] . '"' . ((int)$f['conte_env'] === (int)$x['codi'] ? ' selected' : '') . '>' . h($x['nom'] . ' (' . $desc($x) . ')') . '</option>'; ?></select></label></div></fieldset>
@@ -124,13 +126,16 @@ finestra('Envasos', 'eines', [['nou', 'Nou', 'href:envasos.php?nou=1'], '|', ['s
 <script>
 (function () {
   var u = document.getElementById('eUni'), c = document.getElementById('eConte'), cp = document.getElementById('eCompra');
-  function mostra() { var k = u.value === 'K', ct = !!c.value, md = (document.querySelector('.envs input[name=mode]:checked') || {}).value || 'F';
+  function mostra() { var k = u.value === 'K', ct = !!c.value;
     document.getElementById('eSol').hidden = ct;   // si en conté d'altres, la quantitat surt d'aquells
     document.querySelectorAll('.envs .ep').forEach(function (e) { e.hidden = k; }); document.querySelectorAll('.envs .ek').forEach(function (e) { e.hidden = !k; });
-    if (!k) { document.querySelectorAll('.envs .mf').forEach(function (e) { e.hidden = md !== 'F'; }); document.querySelectorAll('.envs .mq').forEach(function (e) { e.hidden = md !== 'Q'; }); }   // per files o per quantitat
-    document.getElementById('eArt').hidden = !cp.checked; }
+    document.getElementById('eArt').hidden = !cp.checked; calc(); }
+  // total de peces a la vista: files 1 × quantitat 1 + files 2 × quantitat 2
+  function calc() { var v = function (n) { var x = parseFloat(String((document.querySelector('.envs [name=' + n + ']') || {}).value || '').replace(',', '.')); return isNaN(x) ? 0 : x; };
+    var t = (v('files') || 1) * v('per_fila') + (v('per_fila2') ? (v('files2') || 1) * v('per_fila2') : 0);
+    document.getElementById('eTot').textContent = t ? (Math.round(t * 1000) / 1000).toString().replace('.', ',') + ' ' + (document.documentElement.lang === 'es' ? 'piezas' : 'peces') : ''; }
   [u, c, cp].forEach(function (e) { e.addEventListener('change', mostra); });
-  document.querySelectorAll('.envs input[name=mode]').forEach(function (e) { e.addEventListener('change', mostra); }); mostra();
+  document.querySelectorAll('.envs .eCalc').forEach(function (e) { e.addEventListener('input', calc); }); mostra();
   var nom = document.querySelector('.envs input[name=nom]'); if (nom && !nom.value) nom.focus();   // fitxa en blanc: a punt per escriure el nom del següent
   document.querySelectorAll('.envs tr[data-c]').forEach(function (tr) { tr.addEventListener('click', function () { location = 'envasos.php?c=' + tr.dataset.c; }); });
 })();

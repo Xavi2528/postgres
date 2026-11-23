@@ -10,13 +10,15 @@ declare(strict_types=1);
 /** Classificació de l'envàs (l'usuari, 24/11/2026): F = de FABRICACIÓ (safates de l'obrador), M = de MAGATZEM (caixes per guardar i lliurar), A = tots dos. */
 const ENV_US = ['F' => 'Fabricació', 'M' => 'Magatzem', 'A' => 'Fabricació i magatzem'];
 function env_taules(): void {
-    if (!empty($_SESSION['envas_ok3'])) return;
+    if (!empty($_SESSION['envas_ok4'])) return;
     ex("CREATE TABLE IF NOT EXISTS envas (codi INT NOT NULL PRIMARY KEY, nom VARCHAR(40) NOT NULL, tipus CHAR(1) NOT NULL DEFAULT 'S', unitat CHAR(1) NOT NULL DEFAULT 'P',
         files INT NULL, per_fila DECIMAL(15,4) NULL, kg DECIMAL(15,4) NULL, conte_env INT NULL, conte_n DECIMAL(15,4) NULL, quantitat DECIMAL(15,4) NULL,
         compra TINYINT(1) NOT NULL DEFAULT 0, art INT NULL, baixa DATE NULL, KEY k_art (art)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     ex('CREATE TABLE IF NOT EXISTS art_envas (art INT NOT NULL, envas INT NOT NULL, defecte TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (art, envas), KEY k_env (envas)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     if (!q1("SHOW COLUMNS FROM envas LIKE 'us'")) ex("ALTER TABLE envas ADD COLUMN us CHAR(1) NOT NULL DEFAULT 'A'");   // classificació (els d'abans: tots dos)
-    $_SESSION['envas_ok3'] = 1;
+    // (l'usuari) la safata té DOS blocs: files 1 × quantitat 1 + files 2 × quantitat 2 = les peces de la safata
+    if (!q1("SHOW COLUMNS FROM envas LIKE 'files2'")) ex('ALTER TABLE envas ADD COLUMN files2 INT NULL, ADD COLUMN per_fila2 DECIMAL(15,4) NULL');
+    $_SESSION['envas_ok4'] = 1;
 }
 /** Quantitat total d'un envàs (peces o kg), seguint els envasos que conté (fins a 5 nivells). */
 function env_quantitat(array $e, int $nivell = 0): float {
@@ -24,7 +26,10 @@ function env_quantitat(array $e, int $nivell = 0): float {
         $f = q1('SELECT * FROM envas WHERE codi = ?', [(int)$e['conte_env']]);
         return $f ? round((float)$e['conte_n'] * env_quantitat($f, $nivell + 1), 4) : 0.0;
     }
-    return ($e['unitat'] ?? 'P') === 'K' ? (float)($e['kg'] ?? 0) : round((float)(($e['files'] ?? 0) ?: 1) * (float)($e['per_fila'] ?? 0), 4);
+    if (($e['unitat'] ?? 'P') === 'K') return (float)($e['kg'] ?? 0);
+    $b1 = (float)(($e['files'] ?? 0) ?: 1) * (float)($e['per_fila'] ?? 0);                                   // bloc 1: files × quantitat
+    $b2 = (float)($e['per_fila2'] ?? 0) > 0 ? (float)(($e['files2'] ?? 0) ?: 1) * (float)$e['per_fila2'] : 0.0;   // bloc 2 (si n'hi ha)
+    return round($b1 + $b2, 4);
 }
 /** Envasos d'un article [{c, d, q, def}] (els donats de baixa, no). $us = 'F' només els de fabricació, 'M' només els de magatzem (amb els de tots dos). */
 function art_envasos(int $art, ?string $us = null): array {
