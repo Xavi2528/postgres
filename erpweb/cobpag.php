@@ -376,7 +376,7 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
     <?php // 1.79 (l'usuari, amb la captura): dos botons, Pagaments i Cobraments (el que està triat, marcat) ?>
     <?php if (!$tiq && !$alb): ?><input type="hidden" name="tip" id="cptipv" value="<?= $cob ? 'cob' : 'pag' ?>"><div class="cpbot"><?php foreach (['pag' => 'Pagaments', 'cob' => 'Cobraments'] as $k => $tx) echo '<button type="button" data-tip="' . $k . '"' . (($cob ? 'cob' : 'pag') === $k ? ' class="on"' : '') . ' onclick="document.getElementById(\'cptipv\').value=this.dataset.tip;this.form.submit()">' . h(t($tx)) . '</button>'; ?></div>
     <style>.cpbot{display:flex;gap:14px}.cpbot button{min-width:120px;height:56px;font:700 15px Tahoma,Arial,sans-serif;color:#000;background:#f6f6f6;border:2px solid #999;border-radius:6px;cursor:pointer}
-    .cpbot button.on{border:3px solid #000;background:#fff}</style><?php endif; ?>
+    .cpbot button{border:2px solid #000;background:#fff}.cpbot button.on{background:#2e7d32;border-color:#1b5e20;color:#fff}</style><?php // 1.81 (l'usuari): normals en blanc; el triat, en verd ?><?php endif; ?>
     <?php if ($alb): ?><input type="hidden" name="tip" value="alb"><?php endif; ?>
     <?php if (veu_serie()): ?><fieldset class="caixeta cpser"><span><?= h(t('Sèrie')) ?></span><label class="k"><input type="checkbox" name="totes" value="1"<?= !empty($g['totes']) ? ' checked' : '' ?>> <?= h(t('Totes')) ?></label><input name="serie" value="<?= h((string)($g['serie'] ?? 'A')) ?>" style="width:4ch"></fieldset><?php endif; ?>
   </div>
