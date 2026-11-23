@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '1.90 · 24/11/2026';   // 1.85: Display Encàrrecs · 1.86: fons clar, icones, colors · 1.87: PREPARAT (albarà a la botiga lligat a l'encàrrec), botigues pròpies no es facturen · 1.88: Fabricació de l'obrador (obfab.php) · 1.89: proveïdors d'obrador (sèrie F, sense factures, triats amb icones) i magatzem de cada proveïdor · 1.90: l'obrador (casella Obrador + sèrie F) es tria en entrar, abans del treballador, amb el seu magatzem
+const ERP_VERSION = '1.91 · 24/11/2026';   // 1.85: Display Encàrrecs · 1.86: fons clar, icones, colors · 1.87: PREPARAT (albarà a la botiga lligat a l'encàrrec), botigues pròpies no es facturen · 1.88: Fabricació de l'obrador (obfab.php) · 1.89: proveïdors d'obrador (sèrie F, sense factures, triats amb icones) i magatzem de cada proveïdor · 1.90: l'obrador (casella Obrador + sèrie F) es tria en entrar, abans del treballador, amb el seu magatzem · 1.91: Fabricació NOU = grup → fórmula → quantitat; preparar com un tiquet (verd = pesada) i canvi de matèria
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';

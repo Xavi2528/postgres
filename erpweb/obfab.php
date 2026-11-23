@@ -71,7 +71,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $f = (string)($_GET['f'] ?? '');
         if ($f === 'llista') {           // per defecte, les que encara no estan acabades i les dels últims 7 dies; TOTS: totes les de l'exercici
             $tots = !empty($_POST['tots']);
-            json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m,
+            json_out(['ok' => 1, 'docs' => array_reverse(q('SELECT x.fab_clave k, c.alb_serie s, c.alb_num n, c.alb_fec f, x.ref, x.for_cod fc, x.for_des fd, x.hora h, x.masses m, (SELECT COALESCE(for_tcan, 0) FROM forcab WHERE for_cod = x.for_cod) t,
                 x.cons_clave kc, x.acabat ac FROM fabricacio x JOIN albmc c ON c.`any` = x.`any` AND c.alb_clave = x.fab_clave
                 WHERE x.`any` = ?' . ($tots ? '' : ' AND (x.acabat IS NULL OR c.alb_fec >= ?)') . ' ORDER BY c.alb_fec DESC, c.alb_num DESC LIMIT ' . ($tots ? 500 : 80),
                 $tots ? [$any] : [$any, date('Y-m-d', strtotime('-7 days'))]))]);
@@ -83,11 +83,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $prod = q('SELECT lin_art a, lin_des d, lin_can can FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $x['fab_clave']]);
             $cab = q1('SELECT alb_fec, alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $x['fab_clave']]);
             json_out(['ok' => 1, 'mat' => $mat, 'prod' => $prod, 'fec' => $cab['alb_fec'] ?? null, 'prov' => (int)($cab['alb_cli'] ?? 0),
-                      'ref' => $x['ref'], 'fc' => $x['for_cod'], 'fd' => $x['for_des'], 'm' => $x['masses']]);
+                      'ref' => $x['ref'], 'fc' => $x['for_cod'], 'fd' => $x['for_des'], 'm' => $x['masses'],
+                      't' => $x['for_cod'] !== null ? (float)(q1('SELECT COALESCE(for_tcan, 0) t FROM forcab WHERE for_cod = ?', [$x['for_cod']])['t'] ?? 0) : 0]);
         }
         if ($f === 'formules') {         // per als botons de tria: totes les fórmules, amb el seu grup
             json_out(['ok' => 1, 'g' => q('SELECT g_cod c, g_des d FROM gform ORDER BY g_cod'),
-                      'f' => q('SELECT for_cod c, for_des d, COALESCE(for_gru, 0) g FROM forcab ORDER BY for_des')]);
+                      'f' => q('SELECT for_cod c, for_des d, COALESCE(for_gru, 0) g, COALESCE(for_tcan, 0) t FROM forcab ORDER BY for_des')]);   // t = kg d'una massa (suma de la fórmula)
         }
         if ($f === 'formula') {          // les matèries d'una fórmula per a N masses
             $c = round($N($_POST['c'] ?? 0), 2); $fc = q1('SELECT for_cod, for_des FROM forcab WHERE for_cod = ?', [$c]); if (!$fc) throw new RuntimeException('Aquesta fórmula no existeix.');
@@ -189,6 +190,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb obfab: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
 }
 $obs = []; try { $obs = prov_obradors(); } catch (Throwable $e) { error_log('erpweb obfab: ' . $e->getMessage()); }
+// Botons de MATÈRIES (per canviar-ne una que no hi ha, o afegir-ne): la «Pantalla Compra» del terminal, com Albarans de Compra de l'obrador
+$mgrups = []; $mbotons = [];
+try {
+    $tr = terminal_actual();
+    $mp = (int)($tr['em_pant'] ?? 0) ?: (int)(q1("SELECT g_cod FROM t15pant WHERE UPPER(g_des) LIKE 'COMPRA%' ORDER BY g_cod LIMIT 1")['g_cod'] ?? 0);
+    if ($mp) foreach (q('SELECT g_cod, g_des FROM t15gp WHERE num = ? ORDER BY g_pos', [$mp]) as $g) {
+        $mgrups[] = ['g' => (int)$g['g_cod'], 'd' => trim((string)$g['g_des'])];
+        $mbotons[(int)$g['g_cod']] = array_map(fn($b) => ['p' => (int)$b['p'], 'o' => (int)$b['o'], 'a' => (int)$b['a'], 'd' => (string)$b['d'], 'd1' => (string)$b['d1'], 'd2' => (string)$b['d2']],
+            q('SELECT tpv_nump p, tpv_pos o, tpv_art a, tpv_des d, tpv_des1 d1, tpv_des2 d2 FROM t15cp WHERE num = ? AND tpv_tip = ? AND tpv_cai = ? ORDER BY tpv_nump, tpv_pos', [$mp, 'C', (int)$g['g_cod']]));
+    }
+} catch (Throwable $e) { error_log('erpweb obfab materies: ' . $e->getMessage()); }
 $obDef = fab_obrador_defecte($obs);
 $avui = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
 head('Fabricació');
@@ -196,6 +208,8 @@ head('Fabricació');
 <div class="obpos obfabr inici" id="obf" data-obs="<?= h(json_encode($obs, JSON_UNESCAPED_UNICODE)) ?>" data-obdef="<?= $obDef ?>" data-obses="<?= fab_obrador_sessio() ? 1 : 0 ?>" data-msg-desar="<?= h(t('Desar la fabricació? És correcte?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Esborrar la fabricació %s i el seu consum? És correcte?')) ?>" data-msg-perd="<?= h(t('Sortir sense desar? Es perdran els canvis.')) ?>"
   data-msg-tria="<?= h(t('Tria una fórmula.')) ?>" data-msg-codi="<?= h(t('Codi de l\'article:')) ?>" data-msg-busca="<?= h(t('Número de fabricació:')) ?>" data-msg-nohi="<?= h(t('No és a la llista.')) ?>"
+  data-msg-nomat="<?= h(t('Aquest terminal no té pantalla de compra (matèries): posa-la a Empresa > Terminal.')) ?>"
+  data-msg-canvi="<?= h(t('Canviar «%s» per «%n»? (no n\'hi ha)')) ?>" data-msg-sensepes="<?= h(t('Hi ha matèries sense pesar (no estan en verd). Desar igualment?')) ?>"
   data-msg-acabada="<?= h(t('Acabada')) ?>" data-msg-hora="<?= h(t('HORA')) ?>" data-nou="<?= h(t('Nova')) ?>">
  <!-- 1) Llista (com la pantalla de Fabricació del FACWIN) -->
  <div class="obinici">
@@ -226,9 +240,10 @@ head('Fabricació');
    <button type="button" class="fobr" id="fObr" title="<?= h(t("Canviar l'obrador")) ?>">👤 <span id="fObrNom"></span></button></div>
   <div class="fcap"><span id="fForNom" class="fnom"><?= h(t('Tria una fórmula.')) ?></span>
    <label><?= h(t('Referència')) ?> <input type="text" id="fRef" maxlength="40" autocomplete="off"></label>
-   <button type="button" class="fx" id="fMas"><span><?= h(t('Masses')) ?></span><b id="fMasN">1</b></button></div>
-  <div class="tkt"><table><thead><tr><th><?= h(t('MATÈRIA')) ?></th><th class="n"><?= h(t('CAIXA')) ?></th><th class="n"><?= h(t('QUANT.')) ?></th></tr></thead><tbody id="fLins"></tbody></table></div>
-  <div class="band"><small id="fTot"></small><span id="fBuf">0</span></div>
+   <button type="button" class="fx" id="fMas"><span><?= h(t('A fabricar')) ?></span><b id="fMasN">0</b></button></div>
+  <!-- PREPARAR: com un tiquet; tocar una línia = PESADA i VALIDADA (verd); si una matèria no hi és, es canvia amb els botons de MATÈRIES -->
+  <div class="tkt fprep"><table><thead><tr><th class="ok">✔</th><th><?= h(t('MATÈRIA')) ?></th><th class="n"><?= h(t('CAIXA')) ?></th><th class="n"><?= h(t('QUANT.')) ?></th></tr></thead><tbody id="fLins"></tbody></table></div>
+  <div class="band" id="fBand" title="<?= h(t('Tocar: validar-les totes')) ?>"><small id="fTot"></small><span id="fBuf">0</span></div>
   <div class="keys k4">
    <button class="k fx" type="button" data-k="amunt"><span class="ic">⬆️</span></button><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k fx" type="button" data-k="treu"><span class="ic">🗑️</span></button>
    <button class="k" data-k=".">.</button><button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button><button class="k" data-k="0">0</button>
@@ -236,12 +251,12 @@ head('Fabricació');
   </div>
  </section>
  <section class="R">
-  <div class="hdr"><b><?= h(t('Fabricació')) ?></b><span id="fDocNom"></span></div>
+  <div class="hdr"><b id="fModeT"><?= h(t('FÓRMULES')) ?></b><span id="fDocNom"></span></div>
   <div class="fcerca"><input type="search" id="fQ" placeholder="<?= h(t('Buscar fórmula...')) ?>" autocomplete="off"></div>
   <div class="groups" id="fGrups"></div>
   <div class="grid5" id="fGraella"></div>
   <div class="bottom b5">
-   <button class="fx" type="button" id="fMat"><span class="ic">➕</span><?= h(t('MATÈRIA')) ?></button>
+   <button class="fx" type="button" id="fMode"><span class="ic">🧺</span><span id="fModeB"><?= h(t('MATÈRIES')) ?></span></button>
    <button class="fx off" type="button" disabled><?= h(t('LOT')) ?></button>
    <button class="fx" type="button" id="fMes"><span class="ic">▶</span><?= h(t('Més')) ?></button>
    <button class="fx total" type="button" id="fDesar">✔ <?= h(t('ACCEPTAR')) ?></button>
@@ -254,6 +269,16 @@ head('Fabricació');
   <div class="rcap"><b><?= h(t("Tria l'obrador")) ?></b><button type="button" class="rx" id="fObrX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
   <div class="ricos" id="fObrL"><?php foreach ($obs as $o) echo '<button type="button" class="entusu" data-c="' . $o['c'] . '"><span class="ic" aria-hidden="true">👤</span>' . h($o['d'] ?: t('Proveïdor') . ' ' . $o['c']) . '<small>' . h($o['alm'] ? t('Magatzem') . ' ' . $o['alm'] . ($o['almd'] !== '' ? ' · ' . $o['almd'] : '') : t('Sense magatzem')) . '</small></button>';
    if (!$obs) echo '<p class="err">' . h(t("No hi ha cap proveïdor d'obrador: a la fitxa del proveïdor, marca «Obrador» i posa-li el magatzem.")) . '</p>'; ?></div>
+ </dialog>
+ <!-- QUANTITAT A FABRICAR (en triar la fórmula): kg de massa; ×1 ×2 ×3 = masses senceres de la fórmula -->
+ <dialog id="fQtD" class="obfres obtria" aria-label="<?= h(t('Quantitat a fabricar')) ?>">
+  <div class="rcap"><b id="fQtT"><?= h(t('Quantitat a fabricar')) ?></b><button type="button" class="rx" id="fQtX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
+  <div class="rqt"><p id="fQtInfo"></p>
+   <div class="band"><small>kg</small><span id="fQtBuf">0</span></div>
+   <div class="fqmas"><button type="button" class="fx" data-x="1">×1</button><button type="button" class="fx" data-x="2">×2</button><button type="button" class="fx" data-x="3">×3</button><button type="button" class="fx" data-x="4">×4</button></div>
+   <div class="keys k3"><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
+    <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k" data-k=".">.</button><button class="k" data-k="0">0</button><button class="k" data-k="X">X</button></div>
+   <button type="button" class="fx total" id="fQtOk">✔ <?= h(t('PREPARAR')) ?></button></div>
  </dialog>
  <!-- ACABAR: peces fabricades de cada producte -->
  <dialog id="fAcaD" class="obfres" aria-label="<?= h(t('Acabar')) ?>">
@@ -290,6 +315,16 @@ head('Fabricació');
 .obfabr .grid5{grid-auto-rows:78px;align-content:start}.obfabr .grid5 .bt.on{background:linear-gradient(#f3d98a,#e6c15c)}
 .obfabr .fdocs tr.on.acabat td{color:#fff}
 .obfabr .tkt tr.noart td{color:#b3261e}
+/* PREPARAR: línia pesada i validada = verd */
+.obfabr .fprep td{font-size:17px;padding:7px 6px}.obfabr .fprep th.ok,.obfabr .fprep td.ok{width:2.2em;text-align:center}
+.obfabr .fprep tr.pes td{background:#c8e6c9;color:#1b5e20;font-weight:700}.obfabr .fprep tr.pes td.ok::before{content:"✔"}
+.obfabr .fprep tr.sel td{background:#1f6fd0;color:#fff}.obfabr .fprep tr.sel.pes td{background:#2e7d32;color:#fff}
+.obfabr #fBand{cursor:pointer}.obfabr #fBand.tot{background:linear-gradient(#c8e6c9,#66bb6a);border-color:#2e7d32}
+.obfabr .grid5 .bt.grup{background:linear-gradient(#fff3e6,#f2c79a);border-color:#a0522d}.obfabr .grid5 .bt.grup .t{font-weight:700;font-size:15px}
+.obfabr .grid5 .bt.torna{background:linear-gradient(#eef3fb,#cdd9ee)}
+.obfabr .rqt{display:flex;flex-direction:column;gap:8px;padding:12px}.obfabr .rqt p{margin:0;font-size:17px}
+.obfabr .rqt .keys{height:auto;grid-template-columns:repeat(3,1fr);grid-auto-rows:64px}.obfabr .fqmas{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.obfabr .fqmas .fx{min-height:52px;font-size:20px}
+.obfabr .rqt .fx.total{min-height:64px}
 .obfabr .obfres{border:2px solid #a0522d;border-radius:8px;padding:0;width:min(1100px,96vw);height:min(720px,92vh);font-family:system-ui,Tahoma,Arial}
 .obfabr .obfres[open]{display:flex;flex-direction:column}
 .obfabr .obfres::backdrop{background:rgba(0,0,0,.35)}
@@ -308,5 +343,6 @@ head('Fabricació');
 @media (max-width:700px){.obfabr .obfres .rcos{grid-template-columns:1fr}}
 </style>
 <form id="fob" method="post" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"></form>
+<script>window.FAB_MAT = <?= json_encode(['g' => $mgrups, 'b' => $mbotons], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <script src="assets/obfab.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <?php foot();

@@ -65,70 +65,125 @@
   $('fObr').addEventListener('click', function () { if (fab && !fab.k) triaOb(null); });   // una fabricació ja desada es queda amb el seu obrador
   function modificar() { var x = docs[docSel]; if (!x) return;
     post('linies', { k: x.k }).then(function (d) { if (d.error) { avis(d.error, true); return; }
-      fab = { k: x.k, c: +d.fc, d: d.fd || '', m: +d.m || 1, prov: +d.prov || 0 }; $('fRef').value = d.ref || ''; if (d.fec) $('fFec').value = d.fec;
-      linies = d.mat.map(function (l) { return { a: +l.a, d: l.d, can: num(l.can), env: num(l.env), ok: 1 }; }); sel = linies.length - 1; canvis = false;
-      $('fDocNom').textContent = x.s + x.n; entrada(); }); }
+      fab = { k: x.k, c: +d.fc, d: d.fd || '', m: +d.m || 1, t: num(d.t), prov: +d.prov || 0 }; $('fRef').value = d.ref || ''; if (d.fec) $('fFec').value = d.fec;
+      linies = d.mat.map(function (l) { return { a: +l.a, d: l.d, can: num(l.can), env: num(l.env), ok: 1, pes: 0 }; }); sel = -1; canvis = false;
+      $('fDocNom').textContent = x.s + x.n; mode = 'mat'; pag = 0; entrada(); }); }
 
   // ============ 2) NOU / MODIFICAR ============
-  function entrada() { vista(''); buf = ''; avis(''); pintaFab(); pintaLinies(); mostra(); carregaFormules(); }
-  function pintaFab() { $('fForNom').textContent = fab && fab.c ? fab.d : D.msgTria; $('fMasN').textContent = q3(fab ? fab.m : 1);
+  // Dreta: FÓRMULES (primer el grup i després les fórmules; en triar-ne una es demana la quantitat a fabricar) o MATÈRIES (botons de la pantalla de compra).
+  // Esquerra: PREPARAR, com un tiquet: tocar una línia = pesada i validada (verd); amb una línia triada, un botó de matèria la CANVIA (si no n'hi ha).
+  var mode = 'for', grupMat = null, MAT = window.FAB_MAT || { g: [], b: {} };
+  function kgFab() { return fab && fab.c ? (fab.t > 0 ? fab.m * fab.t : fab.m) : 0; }
+  function entrada() { vista(''); buf = ''; avis(''); if (!fab.c) { mode = 'for'; grupSel = null; $('fQ').value = ''; } pag = 0; pintaFab(); pintaLinies(); mostra(); carregaFormules(); }
+  function pintaFab() { $('fForNom').textContent = fab && fab.c ? fab.d : D.msgTria;
+    $('fMasN').textContent = fab && fab.c ? q3(Math.round(kgFab() * 1000) / 1000) + (fab.t > 0 ? ' kg' : '') : '—';
     $('fObrNom').textContent = fab && fab.prov ? nomOb(fab.prov) : (es ? 'Elige el obrador' : "Tria l'obrador"); $('fObr').disabled = !!(fab && fab.k) || OBSES; }
-  function carregaFormules() { if (forms) { pintaGrups(); pintaForms(); return; }
-    post('formules').then(function (d) { if (d.error) { avis(d.error, true); return; } forms = d.f || []; grups = (d.g || []).filter(function (g) { return forms.some(function (f) { return +f.g === +g.c; }); }); pintaGrups(); pintaForms(); }); }
-  function pintaGrups() { var g = $('fGrups'); g.innerHTML = '';
-    [{ c: null, d: es ? 'TODAS' : 'TOTES' }].concat(grups).forEach(function (x) { var b = document.createElement('button'); b.type = 'button'; b.className = 'bt' + (grupSel === x.c ? ' on' : ''); b.dataset.g = x.c === null ? '' : x.c;
-      var s = document.createElement('span'); s.className = 't'; var s2 = document.createElement('span'); s2.textContent = x.d; s.appendChild(s2); b.appendChild(s); g.appendChild(b); }); }
-  function llistaForms() { var q = $('fQ').value.trim().toLowerCase();
-    return (forms || []).filter(function (f) { return (grupSel === null || +f.g === +grupSel) && (!q || String(f.d).toLowerCase().indexOf(q) >= 0 || String(+f.c) === q); }); }
-  function pintaForms() { var g = $('fGraella'); g.innerHTML = ''; var ls = llistaForms(), np = Math.max(1, Math.ceil(ls.length / PAG)); if (pag >= np) pag = 0;
-    ls.slice(pag * PAG, pag * PAG + PAG).forEach(function (f) { var b = document.createElement('button'); b.type = 'button'; b.className = 'bt' + (fab && +fab.c === +f.c ? ' on' : ''); b.dataset.c = f.c;
-      var s = document.createElement('span'); s.className = 't'; String(f.d).match(/.{1,16}(\s|$)|\S+/g).slice(0, 3).forEach(function (x) { var s2 = document.createElement('span'); s2.textContent = x.trim(); s.appendChild(s2); }); b.appendChild(s); g.appendChild(b); });
+  function carregaFormules() { if (forms) { pintaDreta(); return; }
+    post('formules').then(function (d) { if (d.error) { avis(d.error, true); return; } forms = d.f || []; grups = (d.g || []).filter(function (g) { return forms.some(function (f) { return +f.g === +g.c; }); }); pintaDreta(); }); }
+  function boto(txt, cls, data) { var b = document.createElement('button'); b.type = 'button'; b.className = 'bt' + (cls ? ' ' + cls : '');
+    Object.keys(data || {}).forEach(function (k) { b.dataset[k] = data[k]; });
+    var s = document.createElement('span'); s.className = 't';
+    (Array.isArray(txt) ? txt : (String(txt).match(/.{1,16}(\s|$)|\S+/g) || [String(txt)])).filter(Boolean).slice(0, 3).forEach(function (x) { var s2 = document.createElement('span'); s2.textContent = String(x).trim(); s.appendChild(s2); });
+    b.appendChild(s); return b; }
+  function pintaDreta() {
+    $('fModeT').textContent = mode === 'for' ? (es ? 'FÓRMULAS' : 'FÓRMULES') : (es ? 'MATERIAS' : 'MATÈRIES');
+    $('fModeB').textContent = mode === 'for' ? (es ? 'MATERIAS' : 'MATÈRIES') : (es ? 'FÓRMULAS' : 'FÓRMULES');
+    $('fQ').parentNode.hidden = mode !== 'for';
+    if (mode === 'for') pintaFormules(); else pintaMateries(); }
+  function senseGrup(f) { return !grups.some(function (x) { return +x.c === +f.g; }); }
+  function pintaFormules() { var g = $('fGraella'), q = $('fQ').value.trim().toLowerCase(); g.innerHTML = ''; $('fGrups').hidden = true; if (!forms) return;
+    if (grupSel === null && !q && grups.length) {          // 1r: els GRUPS
+      grups.forEach(function (x) { g.appendChild(boto(x.d, 'grup', { g: x.c })); });
+      if (forms.some(senseGrup)) g.appendChild(boto(es ? 'OTRAS' : 'ALTRES', 'grup', { g: 0 }));
+      $('fMes').disabled = true; return; }
+    var ls = forms.filter(function (f) { return q ? (String(f.d).toLowerCase().indexOf(q) >= 0 || String(+f.c) === q) : (grupSel === null || (grupSel === 0 ? senseGrup(f) : +f.g === +grupSel)); });
+    var per = grups.length ? PAG - 1 : PAG, np = Math.max(1, Math.ceil(ls.length / per)); if (pag >= np) pag = 0;
+    if (grups.length) g.appendChild(boto(es ? '◀ GRUPOS' : '◀ GRUPS', 'torna', { torna: 1 }));
+    ls.slice(pag * per, pag * per + per).forEach(function (f) { g.appendChild(boto(f.d, fab && +fab.c === +f.c ? 'on' : '', { c: f.c })); });   // 2n: les FÓRMULES del grup
     $('fMes').disabled = np <= 1; }
-  $('fGrups').addEventListener('click', function (ev) { var b = ev.target.closest('.bt'); if (!b) return; grupSel = b.dataset.g === '' ? null : +b.dataset.g; pag = 0; pintaGrups(); pintaForms(); });
-  $('fQ').addEventListener('input', function () { pag = 0; pintaForms(); });
-  $('fMes').addEventListener('click', function () { pag++; pintaForms(); });
-  $('fGraella').addEventListener('click', function (ev) { var b = ev.target.closest('.bt'); if (!b) return; triaFormula(+b.dataset.c); });
-  function triaFormula(c) {
-    var fer = function () { post('formula', { c: c, m: fab.m || 1 }).then(function (d) { if (d.error) { avis(d.error, true); return; }
-      fab.c = d.c; fab.d = d.d; if (!$('fRef').value.trim()) $('fRef').value = d.d;
-      linies = d.ls.map(function (l) { return { a: l.a, d: l.d, can: l.can, env: l.env, ok: l.ok }; }); sel = linies.length - 1; canvis = true; pintaFab(); pintaLinies(); pintaForms();
-      var no = d.ls.filter(function (l) { return !l.ok; }).length; avis(no ? '⚠ ' + no + (es ? ' materias no están en los artículos' : ' matèries no són als articles') : '', !!no); }); };
-    if (linies.length && canvis && +fab.c !== c) pregunta(es ? '¿Cambiar de fórmula? Se cambiarán las materias.' : 'Canviar de fórmula? Es canviaran les matèries.').then(function (si) { if (si) fer(); });
-    else fer(); }
-  // Masses: es multiplica la fórmula (amb el número del teclat)
-  $('fMas').addEventListener('click', function () { var m = num(buf); if (!m) { avis(es ? 'Teclea el número de masas y toca «Masas».' : 'Tecleja el nombre de masses i toca «Masses».'); return; }
-    var f = m / (fab.m || 1); fab.m = m; buf = ''; mostra(); linies.forEach(function (l) { l.can = Math.round(l.can * f * 10000) / 10000; }); canvis = true; pintaFab(); pintaLinies(); });
-  function pintaLinies() { var tb = $('fLins'); tb.innerHTML = '';
-    linies.forEach(function (l, i) { var tr = document.createElement('tr'); tr.dataset.i = i; tr.className = (i === sel ? 'sel ' : '') + (l.ok === 0 ? 'noart' : '');
-      td(tr, l.d); td(tr, l.env > 0 ? q3(Math.round(l.can / l.env * 100) / 100) : '', 'n'); td(tr, q3(l.can), 'n can'); tb.appendChild(tr); });
-    if (!linies.length) buit(tb, 3, D.msgTria);
-    $('fTot').textContent = linies.length + (es ? ' materias' : ' matèries');
+  function pintaMateries() { var gr = $('fGrups'), g = $('fGraella'); gr.hidden = false; gr.innerHTML = ''; g.innerHTML = '';
+    if (!MAT.g.length) { var p = document.createElement('p'); p.className = 'mut'; p.style.padding = '10px'; p.textContent = D.msgNomat; g.appendChild(p); $('fMes').disabled = true; return; }
+    if (grupMat === null || !MAT.b[grupMat]) grupMat = MAT.g[0].g;
+    MAT.g.forEach(function (x) { gr.appendChild(boto([x.d], grupMat === x.g ? 'on' : '', { mg: x.g })); });
+    var bs = MAT.b[grupMat] || [], np = bs.reduce(function (m, b) { return Math.max(m, b.p); }, 1); if (pag >= np) pag = 0;
+    var cel = [], maxo = 25; bs.filter(function (b) { return b.p === pag + 1; }).forEach(function (b) { cel[b.o] = b; maxo = Math.max(maxo, b.o); });
+    for (var i = 1; i <= maxo; i++) { var b = cel[i];
+      if (!b || !b.a) { var e = document.createElement('button'); e.type = 'button'; e.className = 'bt flat'; e.disabled = true; g.appendChild(e); continue; }
+      g.appendChild(boto([b.d, b.d1, b.d2].filter(Boolean), '', { a: b.a })); }
+    $('fMes').disabled = np <= 1; }
+  $('fGraella').addEventListener('click', function (ev) { var b = ev.target.closest('.bt'); if (!b || b.disabled) return;
+    if (mode === 'for') {
+      if (b.dataset.torna) { grupSel = null; $('fQ').value = ''; pag = 0; pintaDreta(); return; }
+      if (b.dataset.g !== undefined) { grupSel = +b.dataset.g; pag = 0; pintaDreta(); return; }
+      if (b.dataset.c) triaFormula(+b.dataset.c); return; }
+    if (b.dataset.a) materia(+b.dataset.a); });
+  $('fGrups').addEventListener('click', function (ev) { var b = ev.target.closest('.bt'); if (!b || mode !== 'mat') return; grupMat = +b.dataset.mg; pag = 0; pintaDreta(); });
+  $('fQ').addEventListener('input', function () { pag = 0; pintaDreta(); });
+  $('fMes').addEventListener('click', function () { pag++; pintaDreta(); });
+  $('fMode').addEventListener('click', function () { mode = mode === 'for' ? 'mat' : 'for'; pag = 0; pintaDreta(); });
+
+  // QUANTITAT A FABRICAR: en triar la fórmula (kg de massa; ×1 ×2... = masses senceres). Amb «A fabricar» es pot canviar després.
+  var qtF = null, qtBuf = '';
+  function obreQt(f) { qtF = f; qtBuf = ''; $('fQtT').textContent = f.d + ' · ' + (es ? 'cantidad a fabricar' : 'quantitat a fabricar');
+    $('fQtInfo').textContent = +f.t > 0 ? (es ? '1 masa = ' : '1 massa = ') + q3(+f.t) + ' kg' : (es ? 'Esta fórmula no tiene total: la cantidad son masas.' : 'Aquesta fórmula no té total: la quantitat són masses.');
+    $('fQtBuf').textContent = '0'; $('fQtD').showModal(); }
+  function triaFormula(c) { var f = (forms || []).filter(function (x) { return +x.c === c; })[0]; if (!f) return;
+    if (linies.length && canvis && fab.c && +fab.c !== c) pregunta(es ? '¿Cambiar de fórmula? Se cambiarán las materias.' : 'Canviar de fórmula? Es canviaran les matèries.').then(function (si) { if (si) obreQt(f); });
+    else obreQt(f); }
+  $('fMas').addEventListener('click', function () { if (!fab || !fab.c) { avis(D.msgTria, true); return; } var f = (forms || []).filter(function (x) { return +x.c === +fab.c; })[0] || { c: fab.c, d: fab.d, t: fab.t }; obreQt(f); });
+  $('fQtD').querySelector('.keys').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
+    if (/^\d$/.test(k)) { if (qtBuf.length < 8) qtBuf += k; } else if (k === '.') { if (qtBuf.indexOf('.') < 0) qtBuf = (qtBuf || '0') + '.'; } else if (k === 'X') qtBuf = '';
+    $('fQtBuf').textContent = (qtBuf || '0').replace('.', ','); });
+  $('fQtD').querySelector('.fqmas').addEventListener('click', function (ev) { var b = ev.target.closest('[data-x]'); if (!b || !qtF) return; var x = +b.dataset.x;
+    qtBuf = String(+qtF.t > 0 ? Math.round(x * qtF.t * 1000) / 1000 : x); $('fQtBuf').textContent = qtBuf.replace('.', ','); });
+  $('fQtX').addEventListener('click', function () { $('fQtD').close(); });
+  $('fQtOk').addEventListener('click', function () { var q = num(qtBuf); if (!(q > 0) || !qtF) return; var f = qtF, m = +f.t > 0 ? q / +f.t : q; $('fQtD').close();
+    if (fab.c && +fab.c === +f.c && linies.length) {        // mateixa fórmula: es reescalen les línies (es mantenen els canvis de matèria)
+      var r = m / (fab.m || 1); linies.forEach(function (l) { l.can = Math.round(l.can * r * 10000) / 10000; l.pes = 0; }); fab.m = m; canvis = true; pintaFab(); pintaLinies(); return; }
+    post('formula', { c: f.c, m: m }).then(function (d) { if (d.error) { avis(d.error, true); return; }
+      fab.c = d.c; fab.d = d.d; fab.m = m; fab.t = +f.t || 0; $('fRef').value = d.d;
+      linies = d.ls.map(function (l) { return { a: l.a, d: l.d, can: l.can, env: l.env, ok: l.ok, pes: 0 }; }); sel = -1; canvis = true;
+      mode = 'mat'; pag = 0; pintaFab(); pintaLinies(); pintaDreta();      // al costat, les matèries (pantalla de l'obrador)
+      var no = d.ls.filter(function (l) { return !l.ok; }).length; avis(no ? '⚠ ' + no + (es ? ' materias no están en los artículos' : ' matèries no són als articles') : '', !!no); }); });
+
+  // PREPARAR
+  function pintaLinies() { var tb = $('fLins'), np = 0; tb.innerHTML = '';
+    linies.forEach(function (l, i) { var tr = document.createElement('tr'); tr.dataset.i = i; tr.className = (i === sel ? 'sel ' : '') + (l.pes ? 'pes ' : '') + (l.ok === 0 ? 'noart' : '');
+      td(tr, '', 'ok'); td(tr, l.d); td(tr, l.env > 0 ? q3(Math.round(l.can / l.env * 100) / 100) : '', 'n'); td(tr, q3(Math.round(l.can * 1000) / 1000), 'n can'); tb.appendChild(tr); if (l.pes) np++; });
+    if (!linies.length) buit(tb, 4, D.msgTria);
+    $('fTot').textContent = linies.length ? np + ' / ' + linies.length + (es ? ' pesadas' : ' pesades') : '';
+    $('fBand').classList.toggle('tot', linies.length > 0 && np === linies.length);
     var on = tb.querySelector('tr.sel'); if (on) on.scrollIntoView({ block: 'nearest' }); }
-  // Amb un número teclejat, tocar la quantitat d'una matèria hi posa aquest valor
-  $('fLins').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return; sel = +tr.dataset.i;
-    var c = ev.target.closest('td'); if (buf && c && c.classList.contains('can')) { linies[sel].can = num(buf); buf = ''; canvis = true; mostra(); }
-    pintaLinies(); });
+  // tocar una línia: pesada i validada (verd) — i queda triada per canviar-ne la matèria; amb un número teclejat, tocar la QUANT. la canvia
+  $('fLins').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-i]'); if (!tr) return; var i = +tr.dataset.i, c = ev.target.closest('td');
+    if (buf && c && c.classList.contains('can')) { linies[i].can = num(buf); buf = ''; sel = i; canvis = true; mostra(); pintaLinies(); return; }
+    linies[i].pes = linies[i].pes ? 0 : 1; sel = i; canvis = true; pintaLinies(); });
+  // tocar la línia del total: totes validades (o cap)
+  $('fBand').addEventListener('click', function () { if (!linies.length) return; var tot = linies.every(function (l) { return l.pes; }); linies.forEach(function (l) { l.pes = tot ? 0 : 1; }); canvis = true; pintaLinies(); });
+  // botó de matèria: amb una línia triada, la CANVIA (no n'hi ha); sense, l'AFEGEIX (amb la quantitat del teclat)
+  function materia(a) {
+    post('art', { a: a }).then(function (d) { if (d.error) { avis(d.error, true); return; }
+      if (sel >= 0 && linies[sel]) { var l = linies[sel]; if (l.a === d.a) return;
+        pregunta(D.msgCanvi.replace('%s', l.d).replace('%n', d.d)).then(function (si) { if (!si) return;
+          linies[sel] = { a: d.a, d: d.d, can: l.can, env: num(d.env), ok: 1, pes: 0 }; canvis = true; pintaLinies(); avis((es ? 'Cambiada: ' : 'Canviada: ') + l.d + ' → ' + d.d); }); return; }
+      linies.push({ a: d.a, d: d.d, can: num(buf), env: num(d.env), ok: 1, pes: 0 }); sel = linies.length - 1; buf = ''; canvis = true; mostra(); pintaLinies(); }); }
   function mostra() { $('fBuf').textContent = buf || '0'; }
   arrel.querySelector('section.L .keys').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
     if (/^\d$/.test(k)) { if (buf.length < 8) buf += k; }
     else if (k === '.') { if (buf.indexOf('.') < 0) buf = (buf || '0') + '.'; }
-    else if (k === 'X') buf = '';
+    else if (k === 'X') { buf = ''; if (!buf) { sel = -1; pintaLinies(); } }
     else if (k === 'amunt') { if (sel > 0) { sel--; pintaLinies(); } }
     else if (k === 'avall') { if (sel < linies.length - 1) { sel++; pintaLinies(); } }
     else if (k === 'treu') { if (sel < 0 || !linies[sel]) return;
-      pregunta(D.msgTreu.replace('%s', linies[sel].d)).then(function (si) { if (!si) return; linies.splice(sel, 1); sel = linies.length - 1; canvis = true; pintaLinies(); }); }
+      pregunta(D.msgTreu.replace('%s', linies[sel].d)).then(function (si) { if (!si) return; linies.splice(sel, 1); sel = -1; canvis = true; pintaLinies(); }); }
     mostra(); });
-  // MATÈRIA: afegir-ne una a mà pel codi (amb la quantitat del teclat)
-  $('fMat').addEventListener('click', function () { var q = num(buf);
-    demana(D.msgCodi, '').then(function (v) { v = parseInt(v, 10); if (!v) return;
-      post('art', { a: v }).then(function (d) { if (d.error) { avis(d.error, true); return; }
-        linies.push({ a: d.a, d: d.d, can: q || 1, env: num(d.env), ok: 1 }); sel = linies.length - 1; buf = ''; canvis = true; mostra(); pintaLinies(); }); }); });
   function desa() { return post('', { dades: JSON.stringify({ k: fab.k, prov: fab.prov, c: fab.c, m: fab.m, ref: $('fRef').value, fec: $('fFec').value, ls: linies.map(function (l) { return { a: l.a, can: l.can }; }) }) }); }
   function tornaLlista(msg, k) { vista('inici'); carrega().then(function () { if (k) { var i = docs.findIndex(function (x) { return x.k === k; }); if (i >= 0) { docSel = i; pintaDocs(); } } if (msg) avis(msg); }); }
   $('fDesar').addEventListener('click', function () { if (!fab || !fab.c) { avis(D.msgTria, true); return; } if (!linies.length) return;
     if (!fab.k && !fab.prov) { triaOb(function () { $('fDesar').click(); }); return; }   // sense obrador: primer es tria
-    var b = this; b.disabled = true;
-    desa().then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } canvis = false; tornaLlista(d.msg, d.k); }); });
+    var fer = function () { var b = $('fDesar'); b.disabled = true;
+      desa().then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } canvis = false; tornaLlista(d.msg, d.k); }); };
+    if (linies.some(function (l) { return !l.pes; })) pregunta(D.msgSensepes).then(function (si) { if (si) fer(); }); else fer(); });
   $('fSortirE').addEventListener('click', function () {
     if (!canvis || !linies.length || !fab.c) { tornaLlista(); return; }
     pregunta(D.msgDesar).then(function (si) {
