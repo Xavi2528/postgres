@@ -14,7 +14,7 @@ $fac = $doc === 'fac'; $compra = in_array($doc, ['albc', 'com', 'facc'], true);
 [$tp, $tpk, $tpr] = $compra ? ['proveed', 'g_cod', 'g_des'] : ['clients', 'cli_cod', 'cli_raz'];
 $tip = in_array($g['tip'] ?? '', ['gen', 'tot', 'det'], true) ? $g['tip'] : 'gen';
 $w = ['a.`any` BETWEEN ? AND ?', 'a.alb_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
-series_filtre($g, 'a.alb_serie', $w, $p, !$compra);   // (l'usuari, 2.24) una o vàries sèries (a compres, sempre)
+series_filtre($g, 'a.alb_serie', $w, $p);   // (l'usuari, 2.24) una o vàries sèries; (2.27) a compres també només amb el permís privat
 foreach (['cli_i' => 'a.alb_cli >= ?', 'cli_f' => 'a.alb_cli <= ?', 'num_i' => 'a.alb_num >= ?', 'num_f' => 'a.alb_num <= ?'] as $k => $c) if ((int)($g[$k] ?? 0)) { $w[] = $c; $p[] = (int)$g[$k]; }
 $vies = array_values(array_filter(array_map('intval', (array)($g['via'] ?? [])), fn($v) => $v >= 1 && $v <= 9));
 if ($vies) { $w[] = 'a.alb_via IN (' . implode(',', array_fill(0, count($vies), '?')) . ')'; $p = array_merge($p, array_map('strval', $vies)); }
