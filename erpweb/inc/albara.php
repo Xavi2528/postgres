@@ -88,39 +88,89 @@ function albpag_alta_fer(int $any, string $k, bool $forca): void {
         [$any, $c['alb_fec'], (int)$c['alb_cli'], $c['alb_serie'], $k, (int)$c['alb_num'], round((float)$c['alb_pts'], 2), round((float)$c['alb_pts'], 2), $c['alb_rep'] !== null && $c['alb_rep'] !== '' ? (int)$c['alb_rep'] : null]);
     albpag_saldo($any, (int)$c['alb_cli']);
 }
-/** Columna lin_ac (1.42): número de l'entrega a compte en què s'ha convertit el cobrament en fer la factura. Fora de cap transacció (ALTER fa commit). */
+/** Columna lin_ac (1.42) i taula albcob (1.60). Fora de cap transacció (ALTER / CREATE fan commit). */
 function albpag_taula(): void {
     static $fet = false; if ($fet) return; $fet = true;
     try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'albpag' AND column_name = 'lin_ac'")) ex('ALTER TABLE albpag ADD COLUMN IF NOT EXISTS lin_ac INT NULL'); }
     catch (Throwable $e) { error_log('erpweb albpag lin_ac: ' . $e->getMessage()); }
+    try { q1('SELECT 1 x FROM albcob LIMIT 1'); }
+    catch (Throwable $e) {
+        try { ex(ALBCOB_CREAR); ex(ALBCOB_OMPLIR); } catch (Throwable $e2) { error_log('erpweb albcob: ' . $e2->getMessage()); }
+    }
+}
+// ---- 1.60 (l'usuari: «una fila por cobro», «esta pantalla es igual que el cobros i pagos de facturas») ----
+// albcob: UN COBRAMENT PER FILA (dia, import, subcompta, d'on ve), com els venciments liquidats de les factures. albpag continua sent
+// una fila per albarà (lin_can = suma dels cobraments; lin_fec / lin_con = dia i subcompta de l'últim) per al saldo, la botiga i FACWIN.
+// En fer la factura, CADA cobrament passa a una entrega a compte amb el seu dia i la seva subcompta (abans, tot junt a la de l'últim).
+// La mateixa taula la crea també tpvweb (inc/albara_tpv.php, albt_cob_taula): si es canvia, canviar-la als dos llocs.
+const ALBCOB_CREAR = "CREATE TABLE albcob (
+    id INT NOT NULL AUTO_INCREMENT, `any` SMALLINT NOT NULL, lin_clave VARCHAR(12) NOT NULL,
+    cob_fec DATE NOT NULL, cob_imp DECIMAL(15,2) NOT NULL, cob_cta VARCHAR(30) NULL,
+    cob_ori CHAR(1) NOT NULL DEFAULT 'O', cob_tie INT NULL, cob_ac INT NULL, creat DATETIME NULL,
+    PRIMARY KEY (id), KEY clau (`any`, lin_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci";   // cob_ori: O Oficina · T botiga · M d'abans (albpag)
+// Els cobraments que ja hi havia (un per albarà, amb el dia i la subcompta de l'últim): un cada un, amb la seva entrega a compte si ja en tenia
+const ALBCOB_OMPLIR = "INSERT INTO albcob (`any`, lin_clave, cob_fec, cob_imp, cob_cta, cob_ori, cob_ac, creat)
+    SELECT `any`, lin_clave, COALESCE(lin_fec, CURDATE()), ROUND(lin_can, 2), NULLIF(TRIM(lin_con), ''), 'M', lin_ac, NOW()
+    FROM albpag WHERE COALESCE(lin_can, 0) > 0 AND lin_clave IS NOT NULL";
+/** Un cobrament nou de l'albarà (fila d'albpag $p ja bloquejada amb FOR UPDATE): fila a albcob i albpag al dia. Dins d'una transacció. */
+function albcob_nou(array $p, string $fec, float $imp, string $cta, string $ori = 'O'): void {
+    $imp = round($imp, 2); $cta = mb_substr(trim($cta), 0, 30); $nou = round((float)$p['lin_can'] + $imp, 2);
+    ex('INSERT INTO albcob (`any`, lin_clave, cob_fec, cob_imp, cob_cta, cob_ori, creat) VALUES (?,?,?,?,?,?,NOW())', [(int)$p['any'], (string)$p['lin_clave'], $fec, $imp, $cta !== '' ? $cta : null, $ori]);
+    ex('UPDATE albpag SET lin_can = ?, lin_can1 = ?, lin_fec = ?, lin_con = ? WHERE id = ?', [$nou, $nou, $fec, $cta !== '' ? $cta : null, (int)$p['id']]);
+}
+/** Desfà un cobrament (Tornar a previsió): fora de albcob, i albpag amb el que queda (dia i subcompta de l'anterior). Dins d'una transacció. */
+function albcob_desfer(int $id): void {
+    $c = q1('SELECT b.*, a.alb_fec, a.alb_fact, a.alb_serie, a.alb_num FROM albcob b LEFT JOIN albcab a ON a.`any` = b.`any` AND a.alb_clave = b.lin_clave WHERE b.id = ? FOR UPDATE', [$id]); if (!$c) return;
+    if (trim((string)$c['alb_fact']) !== '') throw new RuntimeException("L'albarà " . $c['alb_serie'] . '-' . $c['alb_num'] . ' ja està facturat (factura ' . trim((string)$c['alb_fact']) . '): el cobrament ja és una entrega a compte.');
+    if ($c['cob_ac'] !== null) throw new RuntimeException("El cobrament de l'albarà " . $c['alb_serie'] . '-' . $c['alb_num'] . " ja és l'entrega a compte A/C " . $c['cob_ac'] . ': es treu des de «A Compte».');
+    ex('DELETE FROM albcob WHERE id = ?', [$id]);
+    $p = q1('SELECT id, lin_can FROM albpag WHERE `any` = ? AND lin_clave = ? ORDER BY id LIMIT 1 FOR UPDATE', [(int)$c['any'], (string)$c['lin_clave']]); if (!$p) return;
+    $u = q1('SELECT cob_fec, cob_cta FROM albcob WHERE `any` = ? AND lin_clave = ? ORDER BY cob_fec DESC, id DESC LIMIT 1', [(int)$c['any'], (string)$c['lin_clave']]);
+    $nou = max(0, round((float)$p['lin_can'] - (float)$c['cob_imp'], 2));
+    ex('UPDATE albpag SET lin_can = ?, lin_can1 = ?, lin_fec = ?, lin_con = ? WHERE id = ?', [$nou, $nou, $u['cob_fec'] ?? $c['alb_fec'] ?? $c['cob_fec'], $u['cob_cta'] ?? null, (int)$p['id']]);
 }
 /** En fer la factura (1.42, l'usuari: «quan féssim la factura aniria en un a compte per a comptabilitat»): el que s'ha cobrat dels seus
- *  albarans passa a ENTREGA A COMPTE del client (facrec 'ACOMPTE', data i subcompta del cobrament) i venc_crear la descompta d'aquesta factura.
- *  Cada cobrament només un cop (lin_ac). Si el cobrament no porta una subcompta vàlida, la primera de caixa (570...). Dins d'una transacció. */
+ *  albarans passa a ENTREGA A COMPTE del client (facrec 'ACOMPTE') i venc_crear la descompta d'aquesta factura.
+ *  1.60: una entrega a compte per COBRAMENT (albcob), amb el seu dia i la seva subcompta. Cada cobrament només un cop (cob_ac; albpag.lin_ac
+ *  queda com a marca). Si el cobrament no porta una subcompta vàlida, la primera de caixa (570...). Dins d'una transacció. */
 function albpag_a_compte(int $any, string $facK): void {
+    $cobs = []; $vells = [];
     try {
-        $rs = q("SELECT p.id, p.lin_cli, p.lin_can, p.lin_fec, p.lin_con FROM albpag p JOIN albcab a ON a.`any` = p.`any` AND a.alb_clave = p.lin_clave
-                 WHERE a.`any` = ? AND a.alb_fact = ? AND COALESCE(p.lin_can, 0) > 0 AND p.lin_ac IS NULL FOR UPDATE", [$any, $facK]);
-    } catch (Throwable $e) { error_log('erpweb albpag_a_compte: ' . $e->getMessage()); return; }
-    if (!$rs) return;
-    $caixa = null;
-    foreach ($rs as $r) {
-        $cta = trim((string)$r['lin_con']);
+        $cobs = q("SELECT b.id, b.cob_imp imp, b.cob_fec fec, b.cob_cta cta, a.alb_cli cli, b.lin_clave FROM albcob b JOIN albcab a ON a.`any` = b.`any` AND a.alb_clave = b.lin_clave
+                   WHERE a.`any` = ? AND a.alb_fact = ? AND b.cob_imp > 0 AND b.cob_ac IS NULL ORDER BY b.cob_fec, b.id FOR UPDATE", [$any, $facK]);
+    } catch (Throwable $e) { error_log('erpweb albpag_a_compte albcob: ' . $e->getMessage()); }
+    try {   // el cobrat d'albpag que no és a albcob (si la taula albcob no es va poder omplir): com abans, tot junt amb el dia i la subcompta de l'últim
+        $vells = q("SELECT p.id, p.lin_cli cli, p.lin_fec fec, p.lin_con cta, p.lin_clave, ROUND(p.lin_can - COALESCE((SELECT SUM(x.cob_imp) FROM albcob x WHERE x.`any` = p.`any` AND x.lin_clave = p.lin_clave), 0), 2) imp
+                    FROM albpag p JOIN albcab a ON a.`any` = p.`any` AND a.alb_clave = p.lin_clave WHERE a.`any` = ? AND a.alb_fact = ? AND COALESCE(p.lin_can, 0) > 0 AND p.lin_ac IS NULL FOR UPDATE", [$any, $facK]);
+    } catch (Throwable $e) {
+        error_log('erpweb albpag_a_compte: ' . $e->getMessage());
+        try { $vells = q("SELECT p.id, p.lin_cli cli, p.lin_fec fec, p.lin_con cta, p.lin_clave, p.lin_can imp FROM albpag p JOIN albcab a ON a.`any` = p.`any` AND a.alb_clave = p.lin_clave
+                          WHERE a.`any` = ? AND a.alb_fact = ? AND COALESCE(p.lin_can, 0) > 0 AND p.lin_ac IS NULL FOR UPDATE", [$any, $facK]); } catch (Throwable $e2) { return; }
+    }
+    $caixa = null; $ultim = [];   // lin_clave => número de la darrera entrega a compte (per marcar albpag.lin_ac)
+    $fer = function (array $r) use ($any, &$caixa): int {
+        $cta = trim((string)$r['cta']);
         if ($cta === '' || !q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $cta])) {
             $caixa ??= (string)(q1("SELECT g_cod FROM subcta WHERE `any` = ? AND g_cod LIKE '570%' ORDER BY g_cod LIMIT 1", [$any])['g_cod'] ?? '570000000');
             $cta = $caixa;
         }
         $n = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM facrec WHERE alb_clavef = 'ACOMPTE' AND alb_any = ? FOR UPDATE", [$any])['n'] ?? 1);
-        $fec = $r['lin_fec'] ?: date('Y-m-d'); $imp = round((float)$r['lin_can'], 2);
+        $fec = $r['fec'] ?: date('Y-m-d'); $imp = round((float)$r['imp'], 2);
         ex("INSERT INTO facrec (alb_clavef, alb_any, alb_num, alb_clave, alb_cli, alb_fec, alb_fecf, alb_pts, alb_fact, alb_serie, alb_rem, alb_ptsf, alb_cta, alb_ctab, alb_anyt)
-            VALUES ('ACOMPTE',?,?,?,?,?,?,?,0,'',0,?,?,?,?)", [$any, $n, 'A/C ' . $n, (int)$r['lin_cli'], $fec, $fec, $imp, $imp, $cta, $cta, $any]);
-        ex('UPDATE albpag SET lin_ac = ? WHERE id = ?', [$n, (int)$r['id']]);
+            VALUES ('ACOMPTE',?,?,?,?,?,?,?,0,'',0,?,?,?,?)", [$any, $n, 'A/C ' . $n, (int)$r['cli'], $fec, $fec, $imp, $imp, $cta, $cta, $any]);
+        return $n;
+    };
+    foreach ($cobs as $r) { $n = $fer($r); ex('UPDATE albcob SET cob_ac = ? WHERE id = ?', [$n, (int)$r['id']]); $ultim[(string)$r['lin_clave']] = $n; }
+    foreach ($vells as $r) {
+        if ((float)$r['imp'] > 0.004) $ultim[(string)$r['lin_clave']] = $fer($r);
+        if (isset($ultim[(string)$r['lin_clave']])) ex('UPDATE albpag SET lin_ac = ? WHERE id = ?', [$ultim[(string)$r['lin_clave']], (int)$r['id']]);
     }
 }
-/** En esborrar un albarà: fora la seva fila de cobrament i el saldo del client al dia. */
+/** En esborrar un albarà: fora la seva fila de cobrament (i els seus cobraments) i el saldo del client al dia. */
 function albpag_baixa(int $any, string $k): void {
     $r = q1('SELECT lin_cli FROM albpag WHERE `any` = ? AND lin_clave = ? LIMIT 1', [$any, $k]); if (!$r) return;
     ex('DELETE FROM albpag WHERE `any` = ? AND lin_clave = ?', [$any, $k]); albpag_saldo($any, (int)$r['lin_cli']);
+    try { ex('DELETE FROM albcob WHERE `any` = ? AND lin_clave = ? AND cob_ac IS NULL', [$any, $k]); } catch (Throwable $e) { error_log('erpweb albcob baixa: ' . $e->getMessage()); }
 }
 /** Preu d'un article per a un client (la tarifa del client; si no, la 1), IVA de l'article i descripció. */
 function alb_preu_article(int $art, int $cli): ?array {

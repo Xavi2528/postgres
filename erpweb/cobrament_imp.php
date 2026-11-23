@@ -3,7 +3,9 @@
 // Pendents = albarans on el cobrat no arriba al total.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
+require __DIR__ . '/inc/albara.php';
 require_login();
+albpag_taula();   // 1.60: taula albcob (un cobrament per fila)
 $g = $_GET; $pen = ($g['tip'] ?? 'cob') === 'pen'; $perData = ($g['ord'] ?? 'data') === 'data' && !$pen;
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : date('Y-m-01');
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : date('Y-m-d');
@@ -14,8 +16,10 @@ try {
     $rs = $pen
         ? q('SELECT p.lin_serie, p.lin_doc, p.lin_clave, p.lin_cli, MAX(c.cli_raz) cli_raz, SUM(COALESCE(p.lin_can, 0)) lin_can, MAX(COALESCE(p.lin_tot, 0)) lin_tot FROM albpag p LEFT JOIN clients c ON c.cli_cod = p.lin_cli WHERE '
             . implode(' AND ', $w) . ' GROUP BY p.lin_serie, p.lin_doc, p.lin_clave, p.lin_cli HAVING ROUND(SUM(COALESCE(p.lin_can, 0)), 2) <> ROUND(MAX(COALESCE(p.lin_tot, 0)), 2) ORDER BY p.lin_serie, p.lin_doc', $pp)
-        : q('SELECT p.lin_fec, p.lin_doc, p.lin_clave, p.lin_con, p.lin_serie, p.lin_cli, p.lin_rep, p.lin_can, p.lin_tot, p.lin_sal, c.cli_raz FROM albpag p LEFT JOIN clients c ON c.cli_cod = p.lin_cli WHERE '
-            . implode(' AND ', $w) . ' ORDER BY ' . ($perData ? 'p.lin_cli, p.lin_fec, p.lin_serie, p.lin_doc' : 'p.lin_serie, p.lin_doc'), $pp);
+        // 1.60: Cobrat = UNA LÍNIA PER COBRAMENT (albcob), amb el seu dia i la seva subcompta; el total i el saldo, els de l'albarà (albpag)
+        : q('SELECT p.*, c.cli_raz FROM (SELECT b.cob_fec lin_fec, p.lin_doc, p.lin_clave, b.cob_cta lin_con, p.lin_serie, p.lin_cli, p.lin_rep, b.cob_imp lin_can, p.lin_tot, p.lin_sal, b.id bid
+                FROM albcob b JOIN albpag p ON p.id = (SELECT MIN(z.id) FROM albpag z WHERE z.`any` = b.`any` AND z.lin_clave = b.lin_clave)) p
+                LEFT JOIN clients c ON c.cli_cod = p.lin_cli WHERE ' . implode(' AND ', $w) . ' ORDER BY ' . ($perData ? 'p.lin_cli, p.lin_fec, p.lin_serie, p.lin_doc, p.bid' : 'p.lin_serie, p.lin_doc, p.lin_fec, p.bid'), $pp);
 } catch (Throwable $e) { error_log('erpweb cobrament: ' . $e->getMessage()); $err = motivo_bd($e); }
 $emp = ficha_empresa(); $en = fn($x) => number_format((float)$x, 2, '.', ',');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);

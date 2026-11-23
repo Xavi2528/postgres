@@ -34,27 +34,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 albpag_alta($any, (string)$a['alb_clave'], true);
                 $msg = t('Albarà afegit') . ": $se-$nu";
             } else {
-                $sel = array_values(array_filter((array)($_POST['sel'] ?? []), fn($x) => preg_match('/^ALB\|\d{4}\|\d+$/', (string)$x)));
+                // 1.60: ALB|any|id d'albpag = albarà per cobrar (Previsió) · COB|any|id d'albcob = un cobrament fet (Històric), com els venciments de factura
+                $sel = array_values(array_filter((array)($_POST['sel'] ?? []), fn($x) => preg_match('/^(ALB|COB)\|\d{4}\|\d+$/', (string)$x)));
                 if (!$sel) throw new RuntimeException('Marca algun albarà.');
                 if ($acc !== 'desfer') {
                     $fec = (string)($_POST['fliq'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
                     $banc = trim((string)($_POST['banc'] ?? '')); if ($banc === '' || !q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $banc])) throw new RuntimeException('Posa una subcompta de banc que existeixi.');
                     $impT = trim((string)($_POST['imp'] ?? ''));
                 }
+                $fets = 0;
                 foreach ($sel as $s) {
-                    $id = (int)explode('|', $s)[2];
+                    [$tipS, , $id] = explode('|', $s); $id = (int)$id;
+                    if ($tipS === 'COB') {                                       // un cobrament ja fet: només es pot desfer (Tornar a previsió)
+                        if ($acc !== 'desfer') continue;
+                        $c = q1('SELECT b.`any`, a.alb_cli FROM albcob b LEFT JOIN albcab a ON a.`any` = b.`any` AND a.alb_clave = b.lin_clave WHERE b.id = ?', [$id]); if (!$c) continue;
+                        albcob_desfer($id); $clis[(int)$c['alb_cli'] . '|' . (int)$c['any']] = true; $fets++; continue;
+                    }
                     $v = q1('SELECT p.*, a.alb_fec, a.alb_fact FROM albpag p LEFT JOIN albcab a ON a.`any` = p.`any` AND a.alb_clave = p.lin_clave WHERE p.id = ? FOR UPDATE', [$id]); if (!$v) continue;
                     // 1.43 (l'usuari): un albarà FACTURAT queda bloquejat: ja no es cobra com a albarà sinó per la factura
                     if (trim((string)$v['alb_fact']) !== '') throw new RuntimeException("L'albarà " . $v['lin_serie'] . '-' . $v['lin_doc'] . ' ja està facturat (factura ' . $v['alb_fact'] . '): es cobra des de la factura (Cobrament).');
                     $clis[(int)$v['lin_cli'] . '|' . (int)$v['any']] = true;
-                    if ($acc === 'desfer') { ex('UPDATE albpag SET lin_can = 0, lin_can1 = 0, lin_fec = COALESCE(?, lin_fec), lin_con = NULL WHERE id = ?', [$v['alb_fec'], $id]); continue; }
+                    if ($acc === 'desfer') {                                     // l'albarà sencer: fora tots els seus cobraments
+                        foreach (q('SELECT id FROM albcob WHERE `any` = ? AND lin_clave = ? AND cob_ac IS NULL', [(int)$v['any'], (string)$v['lin_clave']]) as $c) albcob_desfer((int)$c['id']);
+                        ex('UPDATE albpag SET lin_can = 0, lin_can1 = 0, lin_fec = COALESCE(?, lin_fec), lin_con = NULL WHERE id = ?', [$v['alb_fec'], $id]); $fets++; continue;
+                    }
                     $pen = round((float)$v['lin_tot'] - (float)$v['lin_can'], 2); if ($pen <= 0) continue;
                     $imp = (count($sel) === 1 && $impT !== '') ? round((float)str_replace(',', '.', $impT), 2) : $pen;   // un de sol: es pot cobrar només una part
                     if ($imp <= 0 || $imp > $pen + 0.001) throw new RuntimeException("L'import no pot ser més gran del que falta per cobrar (" . number_format($pen, 2, ',', '.') . ').');
-                    $nou = round((float)$v['lin_can'] + $imp, 2);
-                    ex('UPDATE albpag SET lin_can = ?, lin_can1 = ?, lin_fec = ?, lin_con = ? WHERE id = ?', [$nou, $nou, $fec, mb_substr($banc, 0, 30), $id]);
+                    albcob_nou($v, $fec, $imp, $banc, 'O'); $fets++;
                 }
-                $msg = ($acc === 'desfer' ? t('Cobrament desfet') : t('Albarans cobrats')) . ': ' . count($sel);
+                $msg = ($acc === 'desfer' ? t('Cobrament desfet') : t('Albarans cobrats')) . ': ' . $fets;
             }
             foreach (array_keys($clis) as $ck) { [$c1, $a1] = explode('|', $ck); albpag_saldo((int)$a1, (int)$c1); }
             db()->commit();
@@ -103,35 +112,58 @@ consulta:
 $w = ['v.alb_fec BETWEEN ? AND ?', 'v.alb_anyt <= ?']; $p = [$des, $fin, $any];
 $w[] = $acomp ? 'v.alb_clavef = ?' : 'v.alb_clavef <> ?'; $p[] = VENC_ACOMPTE;
 if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $w[] = 'v.alb_serie = ?'; $p[] = $s; }
-if ($acomp) { if ($prev && !$hist) $w[] = 'v.alb_pts > 0'; elseif ($hist && !$prev) $w[] = 'v.alb_pts = 0'; }   // a compte: per aplicar / ja aplicades
-elseif ($prev && !$hist) $w[] = "COALESCE(v.alb_cta, '') = ''"; elseif ($hist && !$prev) $w[] = "COALESCE(v.alb_cta, '') <> ''";
+// 1.60 (l'usuari): Previsió = només el que està per pagar/cobrar · Històric = TOT (pagat i sense pagar), sempre dins dels filtres
+if ($acomp) { if (!$hist) $w[] = 'v.alb_pts > 0'; }   // a compte: per aplicar / totes
+elseif (!$hist) $w[] = "COALESCE(v.alb_cta, '') = ''";
 foreach (['doc' => 'CAST(v.alb_fact AS UNSIGNED)', 'cod' => 'v.alb_cli'] as $k => $c) { if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; } }
 if (($g['sc_i'] ?? '') !== '') { $w[] = ($hist ? 'v.alb_cta' : 'v.alb_ctab') . ' >= ?'; $p[] = (string)$g['sc_i']; } if (($g['sc_f'] ?? '') !== '') { $w[] = ($hist ? 'v.alb_cta' : 'v.alb_ctab') . ' <= ?'; $p[] = (string)$g['sc_f']; }
 if (!empty($g['norem'])) $w[] = 'COALESCE(v.alb_rem, 0) = 0';
 if (!empty($g['nonorma'])) $w[] = 'v.alb_fecn IS NULL';
 $rs = [];
-if ($alb) {   // ALBARANS: les files d'albpag amb els mateixos noms de columna que els venciments (així la graella és la mateixa)
+if ($alb) {   // ALBARANS: amb els mateixos noms de columna que els venciments (així la graella és la mateixa)
+    // 1.60 (l'usuari: «esta pantalla es igual que el cobros i pagos de facturas»): Previsió = els albarans amb el que falta per cobrar (fila d'albpag);
+    // Històric = UNA LÍNIA PER COBRAMENT (albcob: dia, import, subcompta), com els venciments liquidats. Tornar a previsió desfà el cobrament marcat.
     $pen = 'ROUND(COALESCE(p.lin_tot, 0) - COALESCE(p.lin_can, 0), 2)';
-    $wa = ['p.`any` <= ?', 'COALESCE(a.alb_fec, p.lin_fec) BETWEEN ? AND ?']; $pa = [$any, $des, $fin];
-    if (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') { $wa[] = 'p.lin_serie = ?'; $pa[] = $s; }
-    $noFact = "COALESCE(a.alb_fact, '') = ''";   // 1.43: els facturats ja no es cobren com a albarà (bloquejats): no surten com a pendents
-    if ($prev && !$hist) $wa[] = "$pen > 0 AND $noFact"; elseif ($hist && !$prev) $wa[] = 'COALESCE(p.lin_can, 0) > 0'; else $wa[] = "($noFact OR COALESCE(p.lin_can, 0) > 0)";
-    foreach (['doc' => 'p.lin_doc', 'cod' => 'p.lin_cli'] as $k => $c) { if ((int)($g[$k . '_i'] ?? 0)) { $wa[] = "$c >= ?"; $pa[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $wa[] = "$c <= ?"; $pa[] = (int)$g[$k . '_f']; } }
-    try { $rs = q("SELECT 'ALB' alb_clavef, p.`any` alb_any, p.id alb_num, CONCAT(p.lin_serie, '-', p.lin_doc) alb_clave, p.lin_clave lk, a.alb_fec alb_fecf,
-            CASE WHEN COALESCE(p.lin_can, 0) > 0 THEN p.lin_fec ELSE a.alb_fec END alb_fec, p.lin_cli alb_cli, c.cli_raz raz, p.lin_tot alb_ptsf,
-            CASE WHEN $pen > 0 AND NOT (? AND NOT ?) THEN $pen ELSE p.lin_can END alb_pts, CASE WHEN COALESCE(a.alb_fact, '') <> '' THEN CONCAT('FRA. ', a.alb_fact) WHEN $pen <= 0 THEN COALESCE(NULLIF(p.lin_con, ''), '✔') ELSE '' END alb_cta,
-            0 alb_rem, p.lin_con alb_ctab, NULL alb_fecn, NULL alb_est, NULL alb_hor, $pen pend
-            FROM albpag p LEFT JOIN albcab a ON a.`any` = p.`any` AND a.alb_clave = p.lin_clave LEFT JOIN clients c ON c.cli_cod = p.lin_cli
-            WHERE " . implode(' AND ', $wa) . ' ORDER BY COALESCE(a.alb_fec, p.lin_fec), p.lin_serie, p.lin_doc LIMIT 1500', array_merge([$hist ? 1 : 0, $prev ? 1 : 0], $pa)); }
-    catch (Throwable $e) { error_log('erpweb cobpag albarans: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
+    $serA = (empty($g['totes']) && ($s = preg_replace('/[^A-Za-z0-9]/', '', (string)($g['serie'] ?? ''))) !== '') ? $s : null;
+    $filtres = function (array &$w, array &$p, string $doc, string $cli, string $ser) use ($g, $serA): void {
+        if ($serA !== null) { $w[] = "$ser = ?"; $p[] = $serA; }
+        foreach (['doc' => $doc, 'cod' => $cli] as $k => $c) { if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; } }
+    };
+    // els cobraments de l'albarà, per al quadre de baix
+    $llista = fn(string $t) => "(SELECT GROUP_CONCAT(CONCAT(DATE_FORMAT(x.cob_fec, '%d/%m/%Y'), ' ', FORMAT(x.cob_imp, 2, 'de_DE'), ' ', COALESCE(x.cob_cta, '')) ORDER BY x.cob_fec, x.id SEPARATOR ' · ') FROM albcob x WHERE x.`any` = $t.`any` AND x.lin_clave = $t.lin_clave)";
+    $veuPrev = true; $veuHist = $hist;   // Previsió: els albarans per cobrar · Històric: tot (els per cobrar i cada cobrament fet)
+    if ($veuPrev) {   // 1.43: els facturats ja no es cobren com a albarà (bloquejats): no surten com a pendents
+        $wa = ['p.`any` <= ?', 'COALESCE(a.alb_fec, p.lin_fec) BETWEEN ? AND ?', "$pen > 0", "COALESCE(a.alb_fact, '') = ''"]; $pa = [$any, $des, $fin];
+        $filtres($wa, $pa, 'p.lin_doc', 'p.lin_cli', 'p.lin_serie');
+        try { $rs = q("SELECT 'ALB' alb_clavef, p.`any` alb_any, p.id alb_num, CONCAT(p.lin_serie, '-', p.lin_doc) alb_clave, a.alb_fec alb_fecf, COALESCE(a.alb_fec, p.lin_fec) alb_fec,
+                p.lin_cli alb_cli, c.cli_raz raz, p.lin_tot alb_ptsf, $pen alb_pts, '' alb_cta, 0 alb_rem, CASE WHEN COALESCE(p.lin_can, 0) > 0 THEN CONCAT('Cobrat ', FORMAT(p.lin_can, 2, 'de_DE')) ELSE '' END alb_ctab,
+                NULL alb_fecn, NULL alb_est, NULL alb_hor, $pen pend, '' fact, p.id pid, " . $llista('p') . " cobs
+                FROM albpag p LEFT JOIN albcab a ON a.`any` = p.`any` AND a.alb_clave = p.lin_clave LEFT JOIN clients c ON c.cli_cod = p.lin_cli
+                WHERE " . implode(' AND ', $wa) . ' ORDER BY COALESCE(a.alb_fec, p.lin_fec), p.lin_serie, p.lin_doc LIMIT 1500', $pa); }
+        catch (Throwable $e) { error_log('erpweb cobpag albarans: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
+    }
+    if ($veuHist) {
+        $wb = ['b.`any` <= ?', 'b.cob_fec BETWEEN ? AND ?']; $pb = [$any, $des, $fin];
+        $filtres($wb, $pb, 'a.alb_num', 'a.alb_cli', 'a.alb_serie');
+        $cobP = '(SELECT COALESCE(SUM(y.lin_can), 0) FROM albpag y WHERE y.`any` = b.`any` AND y.lin_clave = b.lin_clave)';
+        try { $rs = array_merge($rs, q("SELECT 'COB' alb_clavef, b.`any` alb_any, b.id alb_num, CONCAT(a.alb_serie, '-', a.alb_num) alb_clave, a.alb_fec alb_fecf, b.cob_fec alb_fec,
+                a.alb_cli alb_cli, c.cli_raz raz, a.alb_pts alb_ptsf, b.cob_imp alb_pts, COALESCE(NULLIF(b.cob_cta, ''), '✔') alb_cta, 0 alb_rem,
+                CONCAT_WS(' · ', CASE b.cob_ori WHEN 'T' THEN 'Botiga' WHEN 'O' THEN 'Oficina' END, CASE WHEN b.cob_ac IS NOT NULL THEN CONCAT('A/C ', b.cob_ac) END) alb_ctab,
+                NULL alb_fecn, NULL alb_est, NULL alb_hor, CASE WHEN COALESCE(a.alb_fact, '') <> '' THEN 0 ELSE ROUND(a.alb_pts - $cobP, 2) END pend, TRIM(COALESCE(a.alb_fact, '')) fact,
+                (SELECT MIN(z.id) FROM albpag z WHERE z.`any` = b.`any` AND z.lin_clave = b.lin_clave) pid, " . $llista('b') . " cobs
+                FROM albcob b JOIN albcab a ON a.`any` = b.`any` AND a.alb_clave = b.lin_clave LEFT JOIN clients c ON c.cli_cod = a.alb_cli
+                WHERE " . implode(' AND ', $wb) . ' ORDER BY b.cob_fec, b.id LIMIT 1500', $pb)); }
+        catch (Throwable $e) { error_log('erpweb cobpag cobraments: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
+    }
+    if ($veuPrev && $veuHist) usort($rs, fn($x, $y) => [(string)$x['alb_fec'], (string)$x['alb_clave']] <=> [(string)$y['alb_fec'], (string)$y['alb_clave']]);
 } else
 try { $rs = q("SELECT v.*, t.$tr raz FROM `$tb` v LEFT JOIN `$tn` t ON t.$tk = v.alb_cli WHERE " . implode(' AND ', $w) . ' ORDER BY v.alb_fec, v.alb_clave LIMIT 1500', $p); }
 catch (Throwable $e) { error_log('erpweb cobpag: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 head('Gestió Cobrament-Pagament');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 finestra($alb ? 'Cobrament albarà' : 'Gestió Cobrament-Pagament', 'cobrament', $alb
-    ? [['cercar', 'Buscar', 'id:bbusca'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Afegir albarà', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']]
-    : [['cercar', 'Buscar', 'id:bbusca'], ['txt', $cob ? 'Norma 19' : 'Norma 34'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Entrega a compte', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']],
+    ? [['cercar', 'Buscar', 'id:bbusca'], ['llistat', 'Mostrar la selecció', 'id:bmostra'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Afegir albarà', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']]
+    : [['cercar', 'Buscar', 'id:bbusca'], ['llistat', 'Mostrar la selecció', 'id:bmostra'], ['txt', $cob ? 'Norma 19' : 'Norma 34'], ['desar', 'Liquidar', 'id:bliq'], ['nou', 'Entrega a compte', 'id:bacomp'], ['refrescar', 'Tornar a previsió', 'id:bdesf'], ['sortir', 'Sortir', 'href:inici.php']],
     $avis);
 $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date('d/m/Y', strtotime((string)$d)) : '';
 ?>
@@ -171,9 +203,10 @@ $m = fn($x) => number_format((float)$x, 2, '.', ','); $dd = fn($d) => $d ? date(
   <label class="c"><span><?= h(t('Import')) ?></span><input name="imp" class="n" style="width:10ch" placeholder="<?= h(t('si en marques un')) ?>"></label>
   <p class="fila"><button type="button" id="liqok"><?= h(t('Liquidar')) ?></button><button type="button" class="sec" id="liqno"><?= h(t('Sortir')) ?></button></p></dialog>
 <div class="rej cpgrid"><table><thead><tr><th><input type="checkbox" id="cptots" title="<?= h(t('Marcar tots')) ?>"></th><th><?= h(t($alb ? 'Albarà' : 'Document')) ?></th><th><?= h(t($alb ? 'Data albarà' : 'Data')) ?></th><th><?= h(t($alb ? 'Data cobrament' : 'Venciment')) ?></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Raó Social')) ?></th>
-  <th class="n"><?= h(t($alb ? 'Total Alb.' : 'Total Fra.')) ?></th><th class="n"><?= h(t($alb ? ($hist && !$prev ? 'Cobrat' : 'Pendent') : 'Import')) ?></th><th><?= h(t('Subcompta')) ?></th><th class="n"><?= h(t($alb ? '' : 'Remesa')) ?></th><th><?= h(t($alb ? '' : 'Previsió')) ?></th><th><?= h(t($alb ? '' : 'Norma')) ?></th></tr></thead><tbody>
+  <th class="n"><?= h(t($alb ? 'Total Alb.' : 'Total Fra.')) ?></th><th class="n"><?= h(t($alb ? ($hist ? 'Import' : 'Pendent') : 'Import')) ?></th><th><?= h(t('Subcompta')) ?></th><th class="n"><?= h(t($alb ? '' : 'Remesa')) ?></th><th><?= h(t($alb ? '' : 'Previsió')) ?></th><th><?= h(t($alb ? '' : 'Norma')) ?></th></tr></thead><tbody>
 <?php $tot = 0.0; foreach ($rs as $r) { $tot += (float)$r['alb_pts']; $id = $r['alb_clavef'] . '|' . $r['alb_any'] . '|' . $r['alb_num'];
-  echo '<tr' . ($alb ? ' data-sel="' . h($id) . '" data-alb="' . h((string)$r['alb_clave']) . '" data-raz="' . h((string)$r['raz']) . '" data-tot="' . h((string)$r['alb_ptsf']) . '" data-pen="' . h((string)$r['pend']) . '" data-fact="' . h(str_starts_with((string)$r['alb_cta'], 'FRA. ') ? substr((string)$r['alb_cta'], 5) : '') . '" data-cta="' . h((string)($r['alb_ctab'] ?? '')) . '"' : '') . (trim((string)$r['alb_cta']) !== '' && $r['alb_clavef'] !== VENC_ACOMPTE ? ' class="pagat"' : '') . ' title="' . h($r['alb_est'] === 'A' ? t('Pagat amb entrega a compte') . ' ' . $r['alb_hor'] : ($r['alb_clavef'] === VENC_ACOMPTE ? t('Entrega a compte: Total = entregat, Import = per aplicar') : '')) . '"><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td><b>' . h($dd($r['alb_fec'])) . '</b></td><td class="n">' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
+  // 1.60: el quadre de baix cobra sempre l'ALBARÀ (fila d'albpag), també des d'una línia de cobrament de l'Històric
+  echo '<tr' . ($alb ? ' data-sel="' . h($r['pid'] ? 'ALB|' . $r['alb_any'] . '|' . $r['pid'] : '') . '" data-alb="' . h((string)$r['alb_clave']) . '" data-raz="' . h((string)$r['raz']) . '" data-tot="' . h((string)$r['alb_ptsf']) . '" data-pen="' . h((string)$r['pend']) . '" data-fact="' . h((string)$r['fact']) . '" data-cta="' . h($r['alb_clavef'] === 'COB' && $r['alb_cta'] !== '✔' ? (string)$r['alb_cta'] : '') . '" data-cobs="' . h((string)($r['cobs'] ?? '')) . '"' : '') . (trim((string)$r['alb_cta']) !== '' && $r['alb_clavef'] !== VENC_ACOMPTE ? ' class="pagat"' : '') . ' title="' . h($r['alb_est'] === 'A' ? t('Pagat amb entrega a compte') . ' ' . $r['alb_hor'] : ($r['alb_clavef'] === VENC_ACOMPTE ? t('Entrega a compte: Total = entregat, Import = per aplicar') : '')) . '"><td><input type="checkbox" name="sel[]" value="' . h($id) . '" data-imp="' . h((string)$r['alb_pts']) . '"></td><td>' . h((string)$r['alb_clave']) . '</td><td>' . h($dd($r['alb_fecf'])) . '</td><td><b>' . h($dd($r['alb_fec'])) . '</b></td><td class="n">' . h((string)$r['alb_cli']) . '</td><td>' . h((string)$r['raz']) . '</td>'
      . '<td class="n">' . ($r['alb_ptsf'] !== null ? $m($r['alb_ptsf']) : '') . '</td><td class="n">' . $m($r['alb_pts']) . '</td><td>' . h((string)$r['alb_cta']) . '</td><td class="n">' . (int)$r['alb_rem'] . '</td><td>' . h((string)$r['alb_ctab']) . '</td><td>' . h($dd($r['alb_fecn'])) . '</td></tr>'; }
 if (!$rs) echo '<tr><td colspan="12" class="mut">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr>'; ?>
 </tbody></table></div>
@@ -183,6 +216,7 @@ if (!$rs) echo '<tr><td colspan="12" class="mut">' . h(t('No hi ha Dades entre a
 <form method="post" id="falb" class="albedit" hidden action="cobpag.php?<?= h(http_build_query(array_diff_key($_GET, ['csrf' => 1]) + ['tip' => 'alb', 'buscar' => 1])) ?>">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="liq"><input type="hidden" name="sel[]" id="aesel">
   <div class="aecap"><b id="aealb"></b> <span id="aeraz"></span> · <?= h(t('Total')) ?> <b id="aetot"></b> · <?= h(t('Pendent')) ?> <b id="aepen"></b><span id="aefact" class="err"></span></div>
+  <div class="mut aecobs"><?= h(t('Cobraments')) ?>: <span id="aecobs"></span></div>
   <div class="fila aecamps">
     <label class="c"><span><?= h(t('Dia del cobrament')) ?></span><input type="date" name="fliq" id="aefec" value="<?= date('Y-m-d') ?>" required></label>
     <label class="c"><span><?= h(t('Cobrat')) ?></span><input name="imp" id="aeimp" class="n" style="width:11ch" inputmode="decimal" required></label>
@@ -208,7 +242,8 @@ if (!$rs) echo '<tr><td colspan="12" class="mut">' . h(t('No hi ha Dades entre a
     $('aetot').textContent = es(tr.dataset.tot); $('aepen').textContent = es(tr.dataset.pen);
     var fact = tr.dataset.fact, pen = parseFloat(tr.dataset.pen) || 0;
     $('aefact').textContent = fact ? ' · ' + <?= json_encode(t('Facturat: es cobra des de la factura')) ?> + ' (' + fact + ')' : (pen <= 0 ? ' · ' + <?= json_encode(t('Ja està cobrat')) ?> : '');
-    var bloc = !!fact || pen <= 0;
+    $('aecobs').textContent = tr.dataset.cobs || '—';   // 1.60: cada cobrament de l'albarà (dia, import, subcompta)
+    var bloc = !!fact || pen <= 0 || !tr.dataset.sel;
     ['aefec', 'aeimp', 'aecta', 'aeok'].forEach(function (i) { $(i).disabled = bloc; });
     $('aeimp').value = pen > 0 ? es(pen) : ''; $('aecta').value = tr.dataset.cta || ultCta;
     f.hidden = false; document.body.style.paddingBottom = (f.offsetHeight + 10) + 'px';
@@ -250,7 +285,9 @@ if (!$rs) echo '<tr><td colspan="12" class="mut">' . h(t('No hi ha Dades entre a
 (function () {
   var fb = document.getElementById('fbusca'), fl = document.getElementById('fliq'), info = document.getElementById('cpsel');
   document.getElementById('bbusca').addEventListener('click', function () { fb.submit(); });
-  fb.addEventListener('change', function (ev) { if (ev.target.name === 'tip') fb.submit(); });
+  document.getElementById('bmostra').addEventListener('click', function () { fb.submit(); });   // 1.60: mostrar la selecció (els filtres)
+  // 1.60: les caselles (Previsió, Històric, A Compte...) i el tipus mostren la selecció de seguida
+  fb.addEventListener('change', function (ev) { if (ev.target.name === 'tip' || ev.target.type === 'checkbox') fb.submit(); });
   function compte() { var n = 0, s = 0; fl.querySelectorAll('input[name="sel[]"]:checked').forEach(function (c) { n++; s += parseFloat(c.dataset.imp) || 0; }); info.textContent = n ? n + ' · ' + s.toFixed(2) : ''; }
   fl.addEventListener('change', compte);
   document.getElementById('cptots').addEventListener('change', function () { var v = this.checked; fl.querySelectorAll('input[name="sel[]"]').forEach(function (c) { c.checked = v; }); compte(); });

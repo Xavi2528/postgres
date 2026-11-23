@@ -224,6 +224,23 @@ CREATE TABLE IF NOT EXISTS `albpag` (
   KEY `extra` (`any`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- ALBCOB (1.60): un cobrament d'albarà per fila (dia, import, subcompta); albpag.lin_can = la suma. cob_ori: O Oficina · T botiga · M d'abans
+-- cob_ac = entrega a compte en què s'ha convertit en fer la factura. També la creen erpweb (albpag_taula) i tpvweb (albt_cob_taula).
+CREATE TABLE IF NOT EXISTS `albcob` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `any` SMALLINT NOT NULL,
+  `lin_clave` VARCHAR(12) NOT NULL,
+  `cob_fec` DATE NOT NULL,
+  `cob_imp` DECIMAL(15,2) NOT NULL,
+  `cob_cta` VARCHAR(30) NULL,
+  `cob_ori` CHAR(1) NOT NULL DEFAULT 'O',
+  `cob_tie` INT NULL,
+  `cob_ac` INT NULL,
+  `creat` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  KEY `clau` (`any`, `lin_clave`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- CARGOS (una tabla para todos: any; clave: any + clave de Paradox)
 CREATE TABLE IF NOT EXISTS `cargos` (
   `any` SMALLINT NOT NULL,

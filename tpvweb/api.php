@@ -265,12 +265,14 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($aplic) {                                                 // 2.93: cobrament dels documents marcats (a l'Oficina)
             require_once __DIR__ . '/inc/albara_tpv.php';
             $cta = trim((string)(albt_q1($pdB, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [(int)($_SESSION['tienda_cod'] ?? 0)])['em_cta'] ?? ''));
+            albt_cob_taula($pdB);                                     // 2.98: abans de la transacció (CREATE fa commit)
             $avui = date('Y-m-d'); $pdB->beginTransaction();
             foreach ($aplic as [$d, $p]) {
                 $pp = explode('|', $d['id']);
-                if ($d['tip'] === 'A') {                              // albarà: Cobrament albarà (albpag, una fila per albarà)
+                if ($d['tip'] === 'A') {                              // albarà: Cobrament albarà (albpag, una fila per albarà) + 2.98: el cobrament a albcob
                     [, $anyA, $kA] = $pp; $anyA = (int)$anyA;
-                    $ab = albt_q1($pdB, 'SELECT alb_serie, alb_num, alb_cli, alb_fec, alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$anyA, $kA]);
+                    $ab = albt_q1($pdB, 'SELECT alb_serie, alb_num, alb_cli, alb_fec, alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$anyA, $kA]); if (!$ab) continue;
+                    albt_cob_nou($pdB, $anyA, $kA, $avui, (float)$p, $cta, (int)($_SESSION['tienda_cod'] ?? 0));
                     $fi = albt_q1($pdB, 'SELECT id, lin_can FROM albpag WHERE `any` = ? AND lin_clave = ? ORDER BY id LIMIT 1 FOR UPDATE', [$anyA, $kA]);
                     if ($fi) { $nou = round((float)$fi['lin_can'] + $p, 2); albt_ex($pdB, 'UPDATE albpag SET lin_can = ?, lin_can1 = ?, lin_tot = ?, lin_fec = ?, lin_con = ? WHERE id = ?', [$nou, $nou, round((float)$ab['alb_pts'], 2), $avui, $cta ?: null, (int)$fi['id']]); }
                     else albt_ex($pdB, 'INSERT INTO albpag (`any`, lin_fec, lin_cli, lin_serie, lin_clave, lin_doc, lin_num, lin_con, lin_can, lin_can1, lin_tot, lin_sal, lin_rep) VALUES (?,?,?,?,?,?,1,?,?,?,?,0,NULL)',
@@ -530,6 +532,7 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         //    la «Subcompta Caixa» de la botiga: quan es faci la factura, passarà a entrega a compte d'aquesta caixa (erpweb albpag_a_compte).
         // 2.84 (l'usuari): l'EFECTIU va a la subcompta de caixa de la botiga; els altres moviments, a la subcompta de la seva fitxa
         $cta = $forma ? $ctaForma : trim((string)(albt_q1($pd, 'SELECT em_cta FROM t49ten WHERE em_cod = ?', [$tie])['em_cta'] ?? ''));
+        albt_cob_taula($pd);                                          // 2.98: abans de la transacció (CREATE fa commit)
         $pd->beginTransaction();
         $tot = round((float)(albt_q1($pd, 'SELECT alb_pts FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k])['alb_pts'] ?? 0), 2);
         $fila = albt_q1($pd, 'SELECT id, lin_can FROM albpag WHERE `any` = ? AND lin_clave = ? ORDER BY id LIMIT 1 FOR UPDATE', [$any, $k]);
@@ -539,6 +542,7 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         if ($fila) albt_ex($pd, 'UPDATE albpag SET lin_can = ?, lin_can1 = ?, lin_tot = ?, lin_fec = ?, lin_con = ? WHERE id = ?', [$nou, $nou, $tot, date('Y-m-d'), mb_substr($cta, 0, 30) ?: null, (int)$fila['id']]);
         else albt_ex($pd, 'INSERT INTO albpag (`any`, lin_fec, lin_cli, lin_serie, lin_clave, lin_doc, lin_num, lin_con, lin_can, lin_can1, lin_tot, lin_sal, lin_rep) VALUES (?,?,?,?,?,?,1,?,?,?,?,0,NULL)',
             [$any, date('Y-m-d'), $cli, (string)$alb['alb_serie'], $k, (int)$alb['alb_num'], mb_substr($cta, 0, 30) ?: null, $nou, $nou, $tot]);
+        albt_cob_nou($pd, $any, $k, date('Y-m-d'), $imp, $cta, $tie);   // 2.98: cada cobrament, la seva fila (dia, import, subcompta)
         albt_saldo($pd, $any, $cli);
         // 2) moviment de FACTURACIÓ a la caixa (entrada d'efectiu): si falla, es desfà el cobrament de l'albarà
         try {

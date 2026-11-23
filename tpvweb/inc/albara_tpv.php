@@ -14,6 +14,29 @@ function albt_saldo(PDO $pd, int $any, int $cli): void {
     $s = 0.0; $st = $pd->prepare('SELECT id, lin_tot, lin_can FROM albpag WHERE `any` = ? AND lin_cli = ? ORDER BY lin_fec, id'); $st->execute([$any, $cli]);
     foreach ($st->fetchAll() as $r) { $s = round($s + (float)$r['lin_tot'] - (float)$r['lin_can'], 2); albt_ex($pd, 'UPDATE albpag SET lin_sal = ? WHERE id = ?', [$s, (int)$r['id']]); }
 }
+/** 2.98: taula albcob de l'Oficina (un cobrament d'albarà per fila), igual que erpweb albpag_taula (inc/albara.php): si no hi és, la crea
+ *  i hi posa els cobraments que ja hi havia a albpag. Ojo: ALTER / CREATE fan commit implícit → cridar-la ABANS d'obrir la transacció. */
+function albt_cob_taula(PDO $pd): void {
+    static $fet = []; $kk = spl_object_id($pd); if (isset($fet[$kk])) return; $fet[$kk] = true;
+    try { $pd->query('SELECT 1 FROM albcob LIMIT 1'); return; } catch (Throwable $e) {}
+    try {
+        if (!albt_q1($pd, "SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'albpag' AND column_name = 'lin_ac'")) $pd->exec('ALTER TABLE albpag ADD COLUMN IF NOT EXISTS lin_ac INT NULL');
+        $pd->exec("CREATE TABLE albcob (
+            id INT NOT NULL AUTO_INCREMENT, `any` SMALLINT NOT NULL, lin_clave VARCHAR(12) NOT NULL,
+            cob_fec DATE NOT NULL, cob_imp DECIMAL(15,2) NOT NULL, cob_cta VARCHAR(30) NULL,
+            cob_ori CHAR(1) NOT NULL DEFAULT 'O', cob_tie INT NULL, cob_ac INT NULL, creat DATETIME NULL,
+            PRIMARY KEY (id), KEY clau (`any`, lin_clave)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+        $pd->exec("INSERT INTO albcob (`any`, lin_clave, cob_fec, cob_imp, cob_cta, cob_ori, cob_ac, creat)
+            SELECT `any`, lin_clave, COALESCE(lin_fec, CURDATE()), ROUND(lin_can, 2), NULLIF(TRIM(lin_con), ''), 'M', lin_ac, NOW()
+            FROM albpag WHERE COALESCE(lin_can, 0) > 0 AND lin_clave IS NOT NULL");
+    } catch (Throwable $e) { error_log('tpvweb albcob: ' . $e->getMessage()); }
+}
+/** 2.98: un cobrament d'albarà fet a la botiga = una fila a albcob (dia, import, subcompta), com l'Oficina (albcob_nou). Dins de la transacció. */
+function albt_cob_nou(PDO $pd, int $any, string $k, string $fec, float $imp, string $cta, int $tie): void {
+    try { albt_ex($pd, "INSERT INTO albcob (`any`, lin_clave, cob_fec, cob_imp, cob_cta, cob_ori, cob_tie, creat) VALUES (?,?,?,?,?,'T',?,NOW())",
+                  [$any, $k, $fec, round($imp, 2), mb_substr(trim($cta), 0, 30) ?: null, $tie ?: null]); }
+    catch (PDOException $e) { if (($e->errorInfo[1] ?? 0) !== 1146) throw $e; error_log('tpvweb albcob (no hi és): ' . $e->getMessage()); }   // 1146: la taula no hi és → com abans
+}
 /** Preu de l'article per al client (com alb_preu_article de l'Oficina). */
 function albt_preu(PDO $pd, int $art, array $cli): ?array {
     $a = albt_q1($pd, 'SELECT a.art_cod, a.art_des, a.art_gru, a.art_alm, t.tpci FROM articles a LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?', [$art]);
