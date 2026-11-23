@@ -38,7 +38,7 @@ finestra('Subcomptes', 'major', [['nou', 'Alta Subcompta', 'href:subcomptes.php?
  <?php if ($f !== null): ?>
  <form method="post" id="fitxa" class="fitxa subfitxa" action="subcomptes.php?c=<?= h($c) ?>" data-msg="<?= h(t('Esborrar la subcompta') . ' ' . $c . '?') ?>">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="accio" value="desar">
-  <label class="c"><span><?= h(t('Subcompta')) ?></span><input name="g_cod" value="<?= h($c !== '0' ? $c : '') ?>" class="n" maxlength="12" style="width:13ch"<?= $c === '0' ? ' autofocus' : ' readonly' ?>></label>
+  <label class="c"><span><?= h(t('Subcompta')) ?></span><input name="g_cod" data-subcta value="<?= h($c !== '0' ? $c : '') ?>" class="n" maxlength="12" style="width:13ch"<?= $c === '0' ? ' autofocus' : ' readonly' ?>></label>
   <?= f_pestanyes(['df' => 'Dades Fiscals']) ?>
   <section id="df" class="pest">
     <?= f_sel('g_var', 'Centre Cost', $f, f_opciones('gcentro')) ?><?= f_txt('g_des', 'Raó Social', $f, 40, 40) ?><?= f_txt('g_nom', 'Nom', $f, 30, 32) ?><?= f_txt('g_dni', 'D.N.I./C.I.F.', $f, 12, 14) ?>

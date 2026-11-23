@@ -473,6 +473,21 @@
     });
   })();
 
+  // ---- 1.64 (l'usuari): NORMA GENERAL dels camps de SUBCOMPTA: l'asterisc s'omple amb zeros fins als dígits de la subcompta
+  //      (57*1 → 570000001 amb 9 dígits). Es fa abans que la pantalla miri el camp (change / Enter / Tab, en captura) i en desar.
+  var SUBL = parseInt(document.body.dataset.subl, 10) || 9;
+  var CAMPS_SUBCTA = 'input[data-cerca="subctes"],input[data-subcta],input[name="art_cta"],input[name="g_ctd"],input[name="g_par"],input[name="em_cta"],input[name="tq_em_cta"]';
+  function ompleSubcta(i) {
+    if (!i || i.readOnly || !i.matches || !i.matches(CAMPS_SUBCTA)) return;
+    var v = i.value.trim(), p = v.indexOf('*'); if (p < 0) return;
+    var a = v.slice(0, p).replace(/\*/g, ''), b = v.slice(p + 1).replace(/\*/g, '');
+    var nou = a + '0'.repeat(Math.max(0, SUBL - a.length - b.length)) + b;
+    if (nou !== i.value) { i.value = nou; i.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
+  document.addEventListener('change', function (ev) { ompleSubcta(ev.target); }, true);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === 'Tab') ompleSubcta(ev.target); }, true);
+  document.addEventListener('submit', function (ev) { if (ev.target.querySelectorAll) ev.target.querySelectorAll('input').forEach(ompleSubcta); }, true);
+
   // ---- Reloj de la barra de estado ----
   var hora = document.getElementById('hora');
   if (hora) setInterval(function () { var d = new Date(); hora.textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'); }, 1000);
