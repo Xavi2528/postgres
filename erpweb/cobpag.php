@@ -279,7 +279,8 @@ head('Gestió Cobrament-Pagament');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 $entrada = !isset($_GET['tip']);   // 1.72: en entrar, només les icones
 // 1.74: el nom concret a la barra de dalt
-finestra($entrada ? 'Gestió Cobrament-Pagament' : ($tiq ? 'Cobrament tiquets' : ($alb ? 'Cobrament albarà' : ($cob ? 'Cobrament factures' : 'Pagaments'))) . ($acomp ? ' · A Compte' : ''), 'cobrament',
+// 1.83 (l'usuari): rètols de la línia 1 = Cobraments / Pagaments + albarans / factures (i tiquets)
+finestra($entrada ? 'Cobraments i Pagaments' : ($tiq ? 'Cobraments tiquets' : ($alb ? 'Cobraments albarans' : ($cob ? 'Cobraments factures' : 'Pagaments factures'))) . ($acomp ? ' · A Compte' : ''), 'cobrament',
     $entrada ? [['sortir', 'Sortir', 'href:inici.php']] : ($tiq
     ? [['cercar', 'Cercar client (F2)', 'id:bbusca'], ['euro', 'Sumar els marcats', 'id:bsuma'], ['imprimir', 'Llistat', 'id:bllis'], ['ok', 'Mostrar dades', 'id:bmostra'], '|',
        ['desar', 'Liquidar', 'id:bliq'], ['sortir', 'Sortir', 'href:inici.php']]
