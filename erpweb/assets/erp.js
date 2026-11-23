@@ -391,7 +391,7 @@
     ev.preventDefault();
     fetch('salir.php', { credentials: 'same-origin', redirect: 'manual' }).catch(function () {}).then(function () {
       try { window.close(); } catch (e) {}
-      setTimeout(function () { location.href = 'login.php'; }, 300);   // el navegador no deixa tancar-la: a l'entrada
+      setTimeout(function () { try { top.location.href = '../'; } catch (e) { location.href = '../'; } }, 300);   // el navegador no deixa tancar-la: 1.67 surt del tot, a la portada
     });
   });
 
