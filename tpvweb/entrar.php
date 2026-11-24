@@ -237,7 +237,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['echar'])) {  
     $anar = ($_POST['adm'] ?? '') === 'otra' ? 'entrar.php?otra=1' : 'entrar.php?e=' . rawurlencode($slug) . '&botiga=1';
     $ok = false;
     if (freno_bloqueado('login')) { usleep(600000); $err = 'Demasiados intentos. Espera 15 minutos.'; }
-    elseif (es_maestra($ak)) $ok = true;
+    elseif (es_maestra($ak) || es_maestra($ac)) $ok = true;   // 25/11/2026 (norma general): la llave maestra també al «Código de administrador»
     else {
         $u = $ac !== '' ? qc1('SELECT id, clave, responsable FROM usuarios WHERE empresa_id = ? AND codigo = ? AND activo = 1', [(int)$emp['id'], $ac]) : null;
         // la contrasenya: la de l'usuari, o la Clau de Treballadors de l'Oficina (botigues directes, com en entrar)
