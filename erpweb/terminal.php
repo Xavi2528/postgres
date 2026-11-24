@@ -114,6 +114,29 @@ $usos = []; try { foreach (q('SELECT * FROM terminal') as $x) {
     $u = []; if ((int)$x['em_tpv'] === 1) $u[] = ((int)$x['em_tie'] === 0 ? 'Totes les botigues' : 'Botiga ' . (int)$x['em_tie']) . ' · T' . (int)$x['em_tnum']; if (term_es_obrador($x)) $u[] = 'Obrador';
     if ((int)$x['em_ofi'] === 1 || (!$u && (int)$x['em_pda'] !== 1)) $u[] = 'Oficina'; if ((int)$x['em_pda'] === 1) $u[] = 'PDA';
     $usos[(int)$x['em_ter']] = implode(', ', $u); } } catch (Throwable $e) {}
+// 25/11/2026 (l'usuari): a cada terminal, qui hi és dins ara i quan hi va entrar (una línia per sessió: un mateix usuari pot ser a
+// l'Oficina i a una botiga alhora). Taula actius: Oficina/Obrador → terminal = em_ter; caixa → botiga + número dins la botiga (em_tie, em_tnum).
+$dinsT = [];
+try {
+    actius_taula();
+    $perTnum = []; foreach (q('SELECT em_ter, em_tie, em_tnum FROM terminal WHERE em_tpv = 1') as $x) $perTnum[(int)$x['em_tie'] . '-' . (int)$x['em_tnum']] = (int)$x['em_ter'];
+    $nomsTr = []; foreach (q('SELECT g_cod, g_des FROM trabajo') as $x) $nomsTr[(int)$x['g_cod']] = trim((string)$x['g_des']);
+    foreach (q("SELECT app, tienda, terminal, treb, usuari, entrada, ult FROM actius WHERE (app = 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR))
+                OR (app <> 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 4 HOUR)) ORDER BY entrada") as $x) {
+        $tn = (int)($x['terminal'] ?? 0); if (!$tn) continue;
+        $et = $x['app'] === 'TPV' ? ($perTnum[(int)$x['tienda'] . '-' . $tn] ?? $perTnum['0-' . $tn] ?? 0) : $tn; if (!$et) continue;
+        $nom = !empty($x['treb']) && isset($nomsTr[(int)$x['treb']]) ? $nomsTr[(int)$x['treb']] : trim((string)($x['usuari'] ?? ''));
+        $dinsT[$et][] = ['nom' => $nom !== '' ? $nom : '?', 'on' => $x['app'] === 'TPV' ? t('Botiga') . ' ' . (int)$x['tienda'] : ($x['app'] === 'OBR' ? t('Obrador') : t('Oficina')),
+                         'ent' => (string)$x['entrada']];
+    }
+} catch (Throwable $e) { error_log('erpweb terminal dins: ' . $e->getMessage()); }
+/** Línies «👤 nom · on · entrada 09:12» d'un terminal. */
+$dinsTxt = function (int $k, string $sep = '<br>') use ($dinsT): string {
+    $o = [];
+    foreach ($dinsT[$k] ?? [] as $d) { $ts = strtotime($d['ent']);
+        $o[] = '👤 <b>' . h($d['nom']) . '</b> · ' . h($d['on']) . ' · ' . h(t('entrada')) . ' ' . h($ts ? (date('Y-m-d', $ts) === date('Y-m-d') ? date('H:i', $ts) : date('d/m H:i', $ts)) : ''); }
+    return implode($sep, $o);
+};
 $botigues = f_opciones('t49ten', 'em_cod', 'em_nom');
 $emps = []; try { foreach (q('SELECT em_cod, MAX(em_nom) em_nom FROM empresa GROUP BY em_cod ORDER BY em_cod') as $x) $emps[(string)$x['em_cod']] = $x['em_cod'] . ' - ' . $x['em_nom']; } catch (Throwable $e) {}
 $balances = [0 => 'ECO o CAMPESA Basic RK10 Prot.'];
@@ -163,7 +186,7 @@ $filtres = ['tots' => 'Tots', 'amb' => 'Amb aparell', 'vells' => 'Fa més de 30 
 <div class="fila aparfil" style="gap:6px;margin:4px 0 8px">
 <?php foreach ($filtres as $k => $tx) echo '<a class="btn' . ($k === $fil ? '' : ' sec') . '" href="terminal.php?llista=1' . ($k === 'tots' ? '' : '&f=' . $k) . '">' . h(t($tx)) . ' (' . $compte[$k] . ')</a>'; ?>
 </div>
-<div class="rej aparells" style="max-height:none"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Pot entrar a')) ?></th><th><?= h(t('Aparell')) ?></th><th>IP</th><th><?= h(t('Darrera entrada')) ?></th><th></th></tr></thead><tbody>
+<div class="rej aparells" style="max-height:none"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Pot entrar a')) ?></th><th><?= h(t('Aparell')) ?></th><th>IP</th><th><?= h(t('Darrera entrada')) ?></th><th><?= h(t('Dins ara')) ?></th><th></th></tr></thead><tbody>
 <?php foreach ($files as $x): $k = (int)$x['em_ter']; $d = $dies($x); $amb = !empty($x['em_disp']); $vell = $esVell($x);
   $quan = empty($x['em_ult']) ? '—' : date('d/m/Y H:i', strtotime((string)$x['em_ult'])) . ' · ' . ($d === 0 ? t('avui') : ($d === 1 ? t('ahir') : sprintf(t('fa %d dies'), $d))); ?>
  <tr class="<?= !$amb ? 'sensap' : ($vell ? 'vell' : '') ?>">
@@ -173,9 +196,10 @@ $filtres = ['tots' => 'Tots', 'amb' => 'Amb aparell', 'vells' => 'Fa més de 30 
   <td><?= $amb ? h(trim((string)($x['em_tipo'] ?? '') . ((string)($x['em_pc'] ?? '') !== '' ? ' · ' . $x['em_pc'] : ''))) : '<span class="mut">' . h(t('Sense aparell')) . '</span>' ?></td>
   <td><?= h((string)($x['em_ip'] ?? '')) ?></td>
   <td><?= h($quan) ?><?= $vell ? ' <b class="vellmsg">⚠</b>' : '' ?></td>
+  <td><?= $dinsTxt($k) ?: '<span class="mut">—</span>' ?></td>
   <td><?php if ($amb): ?><button type="button" class="sec treuap" data-c="<?= $k ?>" data-n="<?= h($k . ' ' . $x['em_des']) ?>"><?= h(t('Treure aparell')) ?></button><?php endif; ?></td>
  </tr>
-<?php endforeach; if (!$files) echo '<tr><td colspan="7" class="mut">' . h(t('Cap terminal.')) . '</td></tr>'; ?>
+<?php endforeach; if (!$files) echo '<tr><td colspan="8" class="mut">' . h(t('Cap terminal.')) . '</td></tr>'; ?>
 </tbody></table></div>
 <p class="mut"><?= h(t('⚠ = fa més de 30 dies que aquest aparell no entra. «Treure aparell»: aquell ordinador o tauleta ja no podrà entrar fins que torni a demanar l\'alta (o amb la llau mestra); el terminal i les seves dades es queden. ✔ = el terminal amb què has entrat.')) ?></p>
 <form method="post" id="ftreu"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="treure_llista"><input type="hidden" name="em_ter" id="ftreuc"></form>
@@ -188,7 +212,8 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
 <div class="subc termc">
  <div class="col">
   <div class="rej subllista"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th></tr></thead><tbody>
-  <?php foreach ($llista as $k => $v) echo '<tr class="clic' . ($k === (int)$f['em_ter'] && !$nou ? ' on' : '') . '" data-url="terminal.php?c=' . $k . '"><td class="n">' . $k . '</td><td>' . h($v) . ($k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '') . '<br><small class="us">' . h(t($usos[$k] ?? '')) . '</small></td></tr>';
+  <?php foreach ($llista as $k => $v) echo '<tr class="clic' . ($k === (int)$f['em_ter'] && !$nou ? ' on' : '') . '" data-url="terminal.php?c=' . $k . '"><td class="n">' . $k . '</td><td>' . h($v) . ($k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '') . '<br><small class="us">' . h(t($usos[$k] ?? '')) . '</small>'
+      . (($dt = $dinsTxt($k)) !== '' ? '<br><small class="dins">' . $dt . '</small>' : '') . '</td></tr>';   // 25/11/2026: qui hi és dins ara
   if (!$llista) echo '<tr><td colspan="2" class="mut">' . h(t('Encara no hi ha cap terminal.')) . '</td></tr>'; ?>
   </tbody></table></div>
   <p class="mut"><?= h(t('✔ = el terminal amb què has entrat. Cada ordinador tria el seu terminal a l\'entrada.')) ?></p>
