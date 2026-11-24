@@ -61,6 +61,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         $pdo->commit();
         $_SESSION['apunt_tip'] = $tip;
+        if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // 25/11/2026: «Desar» a la pregunta de Sortir
         if (!empty($_POST['seguent'])) { header("Location: apunts.php?s=$ser&nou=1&desat=" . $n); exit; }
         header("Location: apunts.php?s=$ser&n=" . $n . '&desat=' . $n); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb apunts: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -90,7 +91,7 @@ $fm = fn($x) => $x === null || $x === '' || (float)$x == 0 ? '' : rtrim(rtrim(nu
   data-ser="<?= $ser ?>" data-veuser="<?= veu_serie() ? 1 : 0 ?>" data-msg-ser="<?= h(t("Passar a la sèrie %s? El que no s'hagi desat es perd.")) ?>"
   data-msg-alta="<?= h(t("L'apunt %s no existeix. El vols donar d'alta?")) ?>" data-msg-esc="<?= h(t("És correcte? Es desarà l'apunt i es passarà al següent.")) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-esb="<?= h(t("Segur que vols esborrar l'apunt") . ' ' . $n . '?') ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value="">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" value="">
 <div class="apcap fila">
   <label class="c"><span><?= h(t('Apunt')) ?></span><input id="codi" value="<?= $nou ? ($numNou ?: '') : $n ?>" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>" title="<?= h(t('Número + Enter: obre l\'apunt · * + Enter: apunt nou amb predefinit')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
   <label class="c"><span><?= h(t('Tipus Apunt')) ?></span><select name="tip" id="tip"><?php foreach (q('SELECT g_cod, g_des FROM bdiario ORDER BY g_cod') as $x) echo '<option value="' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === $tip ? ' selected' : '') . '>' . h($x['g_des']) . '</option>'; ?></select></label>

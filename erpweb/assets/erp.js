@@ -242,6 +242,7 @@
   /** Documents (comandes, albarans, factures): Sortir/X/Esc sempre pregunten. opc: { form, teContingut(), urlNou, potDesar }.
    *  Desar: Esc → desa i document nou (camp seguent); icona → desa i a la pantalla principal (camp sortir). Sortir: no es desa res. */
   window.erpSortidaDocument = function (opc) {
+    window.__sortidaDoc = true;   // aquesta pantalla ja pregunta a la seva manera (la norma general de sota no s'hi aplica)
     var form = opc.form;
     function vesA(desti) { location = desti === 'nou' ? opc.urlNou : desti; }
     function surt(desti) {
@@ -259,6 +260,31 @@
       ev.preventDefault(); surt('nou');
     });
   };
+
+  // ---- 25/11/2026 (l'usuari): NORMA GENERAL: en sortir de qualsevol fitxa (icona Sortir o la X de la finestra) es pregunta sempre
+  //      «Desar» o «Sortir sense desar». Desar = el botó de desar de la barra i, si es desa bé, a la pantalla principal.
+  //      No s'aplica a les pantalles que ja pregunten (erpSortidaDocument) ni als formularis de llistats (data-llistat).
+  var tSortir = +(sessionStorage.getItem('erp_sortir') || 0);
+  if (tSortir && !document.body.classList.contains('marc')) {   // tornada després de desar per sortir (com a molt 30 s): si no hi ha cap error, a la pantalla principal
+    sessionStorage.removeItem('erp_sortir');
+    if (Date.now() - tSortir < 30000 && !document.querySelector('.favis .err, .err[role=alert]') && !/inici\.php$/.test(location.pathname)) { location = 'inici.php'; return; }
+  }
+  window.addEventListener('load', function () {
+    var form = document.querySelector('form#fitxa'); if (!form || window.__sortidaDoc || form.hasAttribute('data-llistat') || form.hasAttribute('data-no-pregunta')) return;
+    var bDesar = document.querySelector('.finestra .feines button.fb[form="fitxa"]');
+    document.querySelectorAll('.finestra .feines a[href="inici.php"], .finestra .ftancar[href="inici.php"]').forEach(function (a) {
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        window.erpSortida().then(function (r) {
+          if (r === 'sortir') { location = 'inici.php'; return; }
+          if (r !== 'desar') return;
+          try { sessionStorage.setItem('erp_sortir', String(Date.now())); } catch (x) {}
+          var s = form.querySelector('input[name="sortir"]'); if (!s) { s = document.createElement('input'); s.type = 'hidden'; s.name = 'sortir'; form.appendChild(s); } s.value = '1';
+          if (bDesar) bDesar.click(); else if (form.requestSubmit) form.requestSubmit(); else form.submit();
+        });
+      }, true);
+    });
+  });
 
   // ---- Demanar un valor al mig de la pantalla (com els predefinits de FACWIN). Retorna el text o null (Esc).
   window.erpDemana = function (text, perDefecte) {
