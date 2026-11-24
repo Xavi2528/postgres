@@ -9,6 +9,17 @@ if (!es_administrador()) {
     echo '<p class="err">' . h(t('Només l\'administrador pot veure els usuaris actius.')) . '</p>'; finestra_fi(); foot(); exit;
 }
 actius_taula();
+// 25/11/2026 (l'usuari): s'hi entra amb la icona de Treballadors o de Terminal; Sortir hi torna. Filtre Botiga / Oficina / Obrador (?app=)
+$de = in_array($_GET['de'] ?? '', ['treballadors', 'terminal'], true) ? (string)$_GET['de'] : 'treballadors';
+$fApp = in_array($_GET['app'] ?? '', ['TPV', 'OFI', 'OBR'], true) ? (string)$_GET['app'] : '';
+$qs = fn(array $p): string => 'actius.php?' . http_build_query(array_filter($p + ['de' => $de], fn($v) => $v !== '' && $v !== null));
+/** Botons Totes · Botiga · Oficina · Obrador. */
+$filtre = function (array $p) use ($fApp, $qs): string {
+    $o = '<span class="mut">' . h(t('Mostrar')) . ':</span> ';
+    foreach (['' => 'Tots', 'TPV' => 'Botiga', 'OFI' => 'Oficina', 'OBR' => 'Obrador'] as $k => $tx)
+        $o .= '<a class="btn' . ($k === $fApp ? '' : ' sec') . '" href="' . h($qs($p + ['app' => $k])) . '">' . h(t($tx)) . '</a> ';
+    return $o;
+};
 // ---- TREBALLADORS ACTIUS (?v=treb, 22/11/2026): qui treballa ara: botiga (presència fitxada a la caixa, t13tra.g_act) i Oficina/Obrador (sessió oberta) ----
 if (($_GET['v'] ?? '') === 'treb') {
     $files = []; $err = '';
@@ -23,9 +34,10 @@ if (($_GET['v'] ?? '') === 'treb') {
     $botigues = f_opciones('t49ten', 'em_cod', 'em_nom');
     $treb = []; try { foreach (q('SELECT g_cod, g_des FROM trabajo') as $x) $treb[(int)$x['g_cod']] = (string)$x['g_des']; } catch (Throwable $e) {}
     $n = ['TPV' => 0, 'OFI' => 0, 'OBR' => 0]; foreach ($files as $x) $n[$x['on']]++;
+    if ($fApp !== '') $files = array_values(array_filter($files, fn($x) => $x['on'] === $fApp));
     head('Treballadors actius');
-    finestra('Treballadors actius', 'clients', [['txt', 'Actualitzar', 'href:actius.php?v=treb'], ['txt', 'Usuaris actius', 'href:actius.php'], ['sortir', 'Sortir', 'href:treballadors.php']], $err ? '<span class="err">' . h($err) . '</span>' : '');
-    echo '<p style="margin:4px 0 8px"><b>' . h(t('Botigues')) . ': ' . $n['TPV'] . ' · ' . h(t('Oficina')) . ': ' . $n['OFI'] . ' · ' . h(t('Obrador')) . ': ' . $n['OBR'] . '</b></p>';
+    finestra('Treballadors actius', 'clients', [['txt', 'Actualitzar', 'href:' . $qs(['v' => 'treb', 'app' => $fApp])], ['clients', 'Usuaris actius', 'href:' . $qs(['app' => $fApp])], ['sortir', 'Sortir', 'href:' . $de . '.php']], $err ? '<span class="err">' . h($err) . '</span>' : '');
+    echo '<div class="fila" style="gap:6px;margin:4px 0 8px;align-items:center"><b>' . h(t('Botigues')) . ': ' . $n['TPV'] . ' · ' . h(t('Oficina')) . ': ' . $n['OFI'] . ' · ' . h(t('Obrador')) . ': ' . $n['OBR'] . '</b><span class="sp" style="flex:1"></span>' . $filtre(['v' => 'treb']) . '</div>';
     echo '<div class="rej" style="max-height:none"><table><thead><tr><th>' . h(t('Botiga')) . ' / ' . h(t('Oficina')) . '</th><th>' . h(t('Nom')) . '</th><th>' . h(t('Hora d\'entrada')) . '</th></tr></thead><tbody>';
     foreach ($files as $x) {
         $on = $x['on'] === 'TPV' ? t('Botiga') . ' ' . $x['tie'] . (isset($botigues[$x['tie']]) ? ' · ' . $botigues[$x['tie']] : '') : ($x['on'] === 'OBR' ? t('Obrador') : t('Oficina'));
@@ -47,14 +59,16 @@ $treb = []; try { foreach (q('SELECT g_cod, g_des FROM trabajo') as $x) $treb[(i
 $nomsTpv = []; try { foreach (q('SELECT em_tie, em_tnum, em_des FROM terminal WHERE em_tpv = 1') as $x) $nomsTpv[(int)$x['em_tie'] . '-' . (int)$x['em_tnum']] = (string)$x['em_des']; } catch (Throwable $e) {}
 $fa = function (string $d): string { $s = max(0, time() - strtotime($d)); return $s < 90 ? t('ara') : sprintf(t('fa %d min'), (int)round($s / 60)); };
 $compte = ['OFI' => 0, 'OBR' => 0, 'TPV' => 0]; foreach ($files as $x) $compte[$x['app']] = ($compte[$x['app']] ?? 0) + 1;
+if ($fApp !== '') $files = array_values(array_filter($files, fn($x) => $x['app'] === $fApp));
 
 head('Usuaris actius');
-finestra('Usuaris actius', 'clients', [['txt', 'Actualitzar', 'href:actius.php?min=' . $minuts], ['txt', 'Treballadors actius', 'href:actius.php?v=treb'], ['sortir', 'Sortir', 'href:treballadors.php']], $err ? '<span class="err">' . h($err) . '</span>' : '');
+finestra('Usuaris actius', 'clients', [['txt', 'Actualitzar', 'href:' . $qs(['min' => $minuts, 'app' => $fApp])], ['txt', 'Treballadors actius', 'href:' . $qs(['v' => 'treb', 'app' => $fApp])], ['sortir', 'Sortir', 'href:' . $de . '.php']], $err ? '<span class="err">' . h($err) . '</span>' : '');
 ?>
-<div class="fila" style="gap:6px;margin:4px 0 8px;align-items:center">
- <b><?= h(t('Oficina')) ?>: <?= $compte['OFI'] ?> · <?= h(t('Obrador')) ?>: <?= $compte['OBR'] ?> · <?= h(t('Botigues')) ?>: <?= $compte['TPV'] ?></b>
- <span class="sp" style="flex:1"></span><span class="mut"><?= h(t('Actius en els darrers')) ?></span>
- <?php foreach ([15 => '15 min', 60 => '1 h', 240 => '4 h'] as $k => $tx) echo '<a class="btn' . ($k === $minuts ? '' : ' sec') . '" href="actius.php?min=' . $k . '">' . $tx . '</a>'; ?>
+<div class="fila" style="gap:6px;margin:4px 0 8px;align-items:center;flex-wrap:wrap">
+ <b><?= h(t('Botigues')) ?>: <?= $compte['TPV'] ?> · <?= h(t('Oficina')) ?>: <?= $compte['OFI'] ?> · <?= h(t('Obrador')) ?>: <?= $compte['OBR'] ?></b>
+ <span class="sp" style="flex:1"></span><?= $filtre(['min' => $minuts]) ?>
+ <span class="mut" style="margin-left:10px"><?= h(t('Actius en els darrers')) ?></span>
+ <?php foreach ([15 => '15 min', 60 => '1 h', 240 => '4 h'] as $k => $tx) echo '<a class="btn' . ($k === $minuts ? '' : ' sec') . '" href="' . h($qs(['min' => $k, 'app' => $fApp])) . '">' . $tx . '</a>'; ?>
 </div>
 <div class="rej" style="max-height:none"><table><thead><tr><th><?= h(t('On')) ?></th><th><?= h(t('Usuari')) ?></th><th><?= h(t('Terminal')) ?></th><th><?= h(t('Aparell')) ?></th><th>IP</th><th><?= h(t('Entrada')) ?></th><th><?= h(t('Darrera activitat')) ?></th></tr></thead><tbody>
 <?php foreach ($files as $x):

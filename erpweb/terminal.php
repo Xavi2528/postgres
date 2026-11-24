@@ -119,8 +119,10 @@ $emps = []; try { foreach (q('SELECT em_cod, MAX(em_nom) em_nom FROM empresa GRO
 $balances = [0 => 'ECO o CAMPESA Basic RK10 Prot.'];
 head('Terminal');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-if ($vLlista) finestra('Terminal', 'eines', [['txt', 'Fitxa', 'href:terminal.php'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
-else finestra('Terminal', 'eines', [['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], '|', ['txt', 'Llista d\'aparells', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
+// 25/11/2026 (l'usuari): icona d'usuaris actius a dalt (com a Treballadors), amb Botiga / Oficina / Obrador; només l'administrador
+$bActius = es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=terminal'] : null;
+if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', 'Fitxa', 'href:terminal.php'], $bActius ? '|' : null, $bActius, ['sortir', 'Sortir', 'href:inici.php']])), $avis);
+else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], '|', ['txt', 'Llista d\'aparells', 'href:terminal.php?llista=1'], $bActius ? '|' : null, $bActius, ['sortir', 'Sortir', 'href:inici.php']])), $avis);
 ?>
 <?php if ($pendents): $totsT = terminals(); ?>
 <fieldset class="caixeta solt"><legend><b>⚠ <?= h(t('Aparells esperant autorització')) ?> (<?= count($pendents) ?>)</b></legend>
