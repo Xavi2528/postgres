@@ -81,7 +81,7 @@ try {
     $clis = q('SELECT cli_cod c, cli_raz r FROM clients WHERE cli_ob = 1 AND cli_baj IS NULL ORDER BY cli_raz');
 } catch (Throwable $e) { error_log('erpweb obalb: ' . $e->getMessage()); }
 $series = array_map('strval', array_keys(f_opciones('gserie', 'g_cod', 'g_cod'))) ?: ['A'];
-$serieT = (string)($tr['em_ser1'] ?? '') ?: $series[0];
+$serieT = in_array('A', $series, true) ? 'A' : $series[0];   // 25/11/2026 (l'usuari): a l'obrador i a la botiga, en principi sempre la A
 $avui = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
 head('Albarà Venda');
 ?>

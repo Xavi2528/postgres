@@ -35,7 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $fec = (string)($d['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec) || (int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data ha de ser de l'exercici $any.");
         $fecf = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($d['fecf'] ?? '')) ? $d['fecf'] : $fec;
         $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($d['serie'] ?? 'A'))) ?: 'A';
-        if (prov_obrador($prov)) $serie = SERIE_OBRADOR;           // proveïdor d'obrador: sèrie F obligatòria
+        // 25/11/2026 (l'usuari): les comandes i albarans de l'obrador o de la botiga en principi sempre són de la sèrie A (ja no es força la F)
         $almP = botiga_alm() ?: prov_alm($prov);                   // des de la caixa: el de la botiga; si no, el del proveïdor (si en té)
         $ls = []; $n = 0; $fab = null;
         foreach ((array)($d['ls'] ?? []) as $l) {
@@ -113,7 +113,7 @@ head($titol);
   <div class="keys">
    <button class="k fx" type="button" data-k="amunt"><span class="ic">▲</span></button><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k fx" type="button" data-k="ref"><span class="ic">📝</span><?= h(t('REFERÈNCIA')) ?></button>
    <button class="k fx" type="button" data-k="avall"><span class="ic">▼</span></button><button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button><button class="k fx" type="button" data-k="ok"><span class="ic">✏️</span><?= h(t('Canviar')) ?></button>
-   <label class="k fx"><?= h(t('Sèrie')) ?><select id="obserie"><?php $serDef = !empty($_SESSION['obr']) && prov_obrador((int)$_SESSION['obr']) ? SERIE_OBRADOR : ($tr['em_ser1'] ?? 'A');   // (2.21) entrant per un obrador: la F
+   <label class="k fx"><?= h(t('Sèrie')) ?><select id="obserie"><?php $serDef = 'A';   // 25/11/2026 (l'usuari): en principi sempre la A (abans, entrant per un obrador, la F)
    if (!in_array($serDef, $series, true)) $series[] = $serDef;
    foreach ($series as $s) echo '<option' . ($serDef === $s ? ' selected' : '') . '>' . h($s) . '</option>'; ?></select></label><button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k fx" type="button" data-k="treu"><span class="ic">🗑️</span></button>
    <button class="k" data-k="C" style="color:#1d56a5">X</button><button class="k" data-k="0">0</button><button class="k" data-k=".">.</button><button class="k" data-k="-">−</button><button class="k fx" type="button" id="obsortir"><span class="ic">🚪</span><?= h(t('Sortir')) ?></button>
