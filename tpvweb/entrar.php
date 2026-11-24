@@ -497,7 +497,7 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <div id="clauBox" hidden style="position:absolute;top:44px;left:10px;right:10px;z-index:5;background:#fff;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2)">
 <?php // 25/11/2026 (l'usuari: «no surt cap avís»): l'avís quedava tapat pel recuadre; ara surt dins del recuadre
 if ($gErr && ($_POST['pas'] ?? '') === 'clau') echo '<p class="aviso" role="alert" style="margin:4px 0 6px;font-size:18px">⚠️ ' . h($gErr) . '</p>'; ?>
-<div class="lrow"><label>🔑 Llave maestra (autoriza este aparato)<input type="text" class="pwd" name="clau" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" data-kb-sistema></label>
+<div class="lrow"><label>🔑 Llave maestra (autoriza este aparato)<input type="text" class="pwd" name="clau" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="text" data-kb-sistema></label>
 <button name="pas" value="clau" formnovalidate>Aceptar</button></div></div><?php // 25/11/2026: formnovalidate: amb el nom buit el navegador no deixava enviar (ara el nom es posa sol) ?>
 <script>document.getElementById('bClau').addEventListener('click', function () { var b = document.getElementById('clauBox'); b.hidden = !b.hidden; if (!b.hidden) b.querySelector('input').focus(); });
 document.querySelector('input[name=clau]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('button[name=pas][value=clau]').click(); } });   // Enter a la clau = Aceptar
@@ -536,7 +536,7 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 <?php // 2.75 (l'usuari): zona INVISIBLE a dalt a l'esquerra; en tocar-la surt a dalt la casella de la llave maestra (va a la Contraseña: cal el codi d'un treballador) ?>
 <button type="button" id="bMestra" class="zclau" aria-label="Llave maestra">🔑</button>
 <div id="mestraBox" hidden style="margin:0 0 8px;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;background:#fff">
- <div class="lrow" style="align-items:flex-end"><label style="margin:0">🔑 Llave maestra<input type="text" class="pwd" id="mestraIn" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
+ <div class="lrow" style="align-items:flex-end"><label style="margin:0">🔑 Llave maestra<input type="text" class="pwd" id="mestraIn" inputmode="text" data-kb-sistema autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
  <button type="button" id="mestraOk">Aceptar</button></div>
  <small class="mut">Con el código de un trabajador, entra como él; sin código, entra como el responsable.</small></div>
 <script>
