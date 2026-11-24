@@ -343,10 +343,20 @@ function fecha_es(?string $d): string { return $d ? date('d/m/Y', strtotime($d))
  *  $propia = la casilla solo pide la llave (Funcions, «Desbloquear»): usa su propio freno (6 fallos = 15 min), aparte del de la entrada.
  *  En la entrada, los códigos o la administración ya los frena su propio freno, y así un bloqueo de la entrada no bloquea la llave. */
 function es_maestra($in, bool $propia = false): bool {
-    $m = (string)cfg('clave_maestra'); $in = trim((string)$in);
-    if ($m === '' || $in === '') return false;
+    // 25/11/2026 (l'usuari: «a l'Oficina funciona i a la caixa no»): també val la llave maestra de l'Oficina (erpweb/config.local.php),
+    // que pot ser diferent de la de la caixa (l'Oficina només agafa la de la caixa si no en té cap)
+    static $claus = null;
+    if ($claus === null) {
+        $claus = [(string)cfg('clave_maestra')];
+        $f = dirname(__DIR__, 2) . '/erpweb/config.local.php';
+        if (is_file($f)) { try { $e = (array)(require $f); if (!empty($e['clave_maestra'])) $claus[] = (string)$e['clave_maestra']; } catch (Throwable $x) {} }
+        $claus = array_values(array_unique(array_filter($claus, 'strlen')));
+    }
+    $in = trim((string)$in);
+    if (!$claus || $in === '') return false;
     if ($propia && freno_bloqueado('maestra')) return false;
-    $ok = str_starts_with($m, '$2y$') || str_starts_with($m, '$argon') ? password_verify($in, $m) : hash_equals($m, $in);
+    $ok = false;
+    foreach ($claus as $m) if (str_starts_with($m, '$2y$') || str_starts_with($m, '$argon') ? password_verify($in, $m) : hash_equals($m, $in)) { $ok = true; break; }
     if ($propia) { if ($ok) freno_ok('maestra'); else freno_fallo('maestra'); }
     return $ok;
 }

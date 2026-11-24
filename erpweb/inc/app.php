@@ -59,8 +59,12 @@ function clave_ok(string $in): bool {
 }
 /** Llave maestra (la del TPV, clave_maestra): entra con cualquier usuario y sin límites. */
 function es_maestra(string $in): bool {
-    $m = (string)cfg('clave_maestra'); $in = trim($in); if ($m === '' || $in === '') return false;
-    return str_starts_with($m, '$2y$') || str_starts_with($m, '$argon') ? password_verify($in, $m) : hash_equals($m, $in);
+    // 25/11/2026: també la de la caixa (tpvweb/config.local.php), si l'Oficina en té una altra: totes dues valen a tot arreu
+    global $TPVCFG;
+    $in = trim($in); if ($in === '') return false;
+    foreach (array_unique(array_filter([(string)cfg('clave_maestra'), (string)($TPVCFG['clave_maestra'] ?? '')], 'strlen')) as $m)
+        if (str_starts_with($m, '$2y$') || str_starts_with($m, '$argon') ? password_verify($in, $m) : hash_equals($m, $in)) return true;
+    return false;
 }
 /**
  * Entrada d'un treballador (com FACWIN): codi o nom + la seva Clau (trabajo.g_cla), amb accés a Oficina i sense baixa.
