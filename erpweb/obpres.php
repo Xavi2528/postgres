@@ -90,9 +90,10 @@ head('Presència');
 .obpres .cols{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
 #pClauD{border:0;border-radius:14px;padding:0;width:min(360px,94vw)}#pClauD::backdrop{background:rgba(0,0,0,.45)}
 #pClauD .cap{background:#8a5a2b;color:#fff;padding:10px 14px;font:700 18px system-ui}
-#pClauD .vis{font:700 30px ui-monospace,monospace;text-align:center;letter-spacing:.3em;padding:10px;min-height:44px;background:#fffbea;border-bottom:1px solid #e5dcc0}
+/* 25/11/2026 (l'usuari): els números sortien en blanc (agafaven el color dels botons generals): en negre */
+#pClauD .vis{font:700 30px ui-monospace,monospace;text-align:center;letter-spacing:.3em;padding:10px;min-height:44px;background:#fffbea;border-bottom:1px solid #e5dcc0;color:#111}
 #pClauD .tec{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px}
-#pClauD .tec button{font:700 24px system-ui;padding:14px 0;border:1px solid #cfc8b3;border-radius:10px;background:linear-gradient(#fff,#ece6d7);cursor:pointer}
+#pClauD .tec button{font:700 24px system-ui;padding:14px 0;border:1px solid #cfc8b3;border-radius:10px;background:linear-gradient(#fff,#ece6d7);cursor:pointer;color:#111}
 #pClauD .tec .ok{background:linear-gradient(#e9f7ea,#bfe5c3);border-color:#2e7d32;color:#1b5e20}#pClauD .tec .x{color:#b3261e}
 </style>
 <div class="obpres" id="obpres" data-csrf="<?= h(csrf()) ?>">
