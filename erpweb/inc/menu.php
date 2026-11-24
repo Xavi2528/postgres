@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 const MENUS = [
     'Empresa' => [['Seleccionar', 'empresa.php'], ['Copiar', null], '-', ['Sense Fons', null], ['Series', 'series.php'], ['Tipus d\'IVA', 'tives.php'], '-',
-                  ['Treballadors', 'treballadors.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', 'terminal.php'], ['Registre d\'activitat', 'registre.php', 'nova'], ['Sortir', 'salir.php']],
+                  ['Treballadors', 'treballadors.php'], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', 'terminal.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], ['Sortir', 'salir.php']],
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Grups Generals', 'fitxes_tpv.php', 'nova'], ['Envasos', 'envasos.php', 'nova']],   // 1.49: fitxes de grups (com FACWIN)   // els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
     // 1.60: comanda → albarà → factura, com les compres · 1.77: 'nova' (fora del semàfor, que va per la posició de les opcions de FACWIN)
     'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], ['Comandes pendents', 'comandes.php', 'nova'], ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',

@@ -7,14 +7,15 @@ require_login();
 // 25/11/2026 (l'usuari: la icona no sortia): «Treballadors actius» (?v=treb) el veu qui pot entrar a Treballadors; «Usuaris actius» (amb aparell i IP), només l'administrador
 $potTreb = es_administrador() || pot_entrar('treballadors.php');
 if (!es_administrador() && !(($_GET['v'] ?? '') === 'treb' && $potTreb)) {
-    http_response_code(403); head('Usuaris actius'); finestra('Usuaris actius', 'clients', [['sortir', 'Sortir', 'href:treballadors.php']]);
+    http_response_code(403); head('Usuaris actius'); finestra('Usuaris actius', 'clients', [['sortir', 'Sortir', 'href:inici.php']]);
     echo '<p class="err">' . h(t('Només l\'administrador pot veure els usuaris actius.')) . '</p>'; finestra_fi(); foot(); exit;
 }
 actius_taula();
 // 25/11/2026 (l'usuari): s'hi entra amb la icona de Treballadors o de Terminal; Sortir hi torna. Filtre Botiga / Oficina / Obrador (?app=)
-$de = in_array($_GET['de'] ?? '', ['treballadors', 'terminal'], true) ? (string)$_GET['de'] : 'treballadors';
+// 25/11/2026 (l'usuari): Sortir torna sempre al menú (inici)
+$de = 'inici';
 $fApp = in_array($_GET['app'] ?? '', ['TPV', 'OFI', 'OBR'], true) ? (string)$_GET['app'] : '';
-$qs = fn(array $p): string => 'actius.php?' . http_build_query(array_filter($p + ['de' => $de], fn($v) => $v !== '' && $v !== null));
+$qs = fn(array $p): string => 'actius.php?' . http_build_query(array_filter($p, fn($v) => $v !== '' && $v !== null));
 /** Botons Totes · Botiga · Oficina · Obrador. */
 $filtre = function (array $p) use ($fApp, $qs): string {
     $o = '<span class="mut">' . h(t('Mostrar')) . ':</span> ';
