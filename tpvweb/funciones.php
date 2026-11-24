@@ -23,7 +23,9 @@ $tiles = [
     ['TANCAR Torn/Calaix', '🧰', 'torn.php?m=tancar', 17], ['CREAR MISSATGE', '✏️', null, 0], ['REPARAR', '🔧', null, 3], ['MODIFICAR ARTICLES', '🧮', 'articulos.php', 31],
     ['ETIQUETA/MODIFICAR', '🏷️', null, 0], ['E-MAIL', '✉️', null, 0], ['OBRADOR<br>FACWIN', '', null, 0], ['RESUM VENDES', '📊', 'index.php', 18],
     ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], ['COMANDA OFICINA', '📦', 'previsio.php?m=com', 33],
-    ['FABRICACIÓ', '🏭', 'oficina.php?a=fab', 35], ['COMPRES', '🛒', 'oficina.php?a=com', 35], 'SORTIR',   // 2.98: comanda de venda a l'Oficina · 24/11/2026: Fabricació i Compres (pantalles de l'Obrador) a la botiga
+    ['FABRICACIÓ', '🏭', 'oficina.php?a=fab', 35], ['COMPRES', '🛒', 'oficina.php?a=com', 35],
+    ['MOVIMENTS', '👛', 'caja.php?mov=1', 0],   // 25/11/2026 (l'usuari): abans era un botó de la pantalla de la caixa
+    'SORTIR',   // 2.98: comanda de venda a l'Oficina · 24/11/2026: Fabricació i Compres (pantalles de l'Obrador) a la botiga
 ];
 // Terminals (tpvwin TpvFun.FormActivate): si no és el terminal mare no rep ni envia; amb "1 Z" tampoc tanca caixa ni canvia torn/calaix
 foreach ($tiles as &$tl) {

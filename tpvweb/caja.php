@@ -54,7 +54,8 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       <button class="fx" type="button" id="btnPres"><span class="ic">🕘</span>Presència</button>
       <button class="fx" type="button" id="btnFun"><span class="ic">🛠️</span>Funcions</button>
       <button class="fx" type="button" id="btnCre"><span class="ic">💳</span>Cobros</button>
-      <button class="fx" type="button" id="btnMov"><span class="ic">👛</span>Moviment</button>
+      <?php // 25/11/2026 (l'usuari): Moviment passa a Funcions (botó MOVIMENTS → caja.php?mov=1); aquí queda amagat ?>
+      <button class="fx" type="button" id="btnMov" hidden style="display:none"><span class="ic">👛</span>Moviment</button>
     </div>
   </section>
 </div>
@@ -1379,6 +1380,11 @@ async function abreMov() {
   open('mMov');
 }
 $('btnMov').onclick = abreMov;
+// 25/11/2026: des de Funcions › MOVIMENTS s'arriba a caja.php?mov=1 → s'obren els Moviments quan la caixa ja està a punt
+if (new URLSearchParams(location.search).has('mov')) {
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  setTimeout(() => { abreMov().catch(() => {}); }, 900);
+}
 // 2.93: client (cobrament) o proveïdor (pagament) del moviment, i els documents marcats
 let movX = {s: null, cli: 0, prov: 0, docs: []};
 $('movTipos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; movTipo = b.dataset.t; $('movTipTxt').textContent = (b.dataset.s == 1 ? 'SALIDA · ' : (b.dataset.s == 0 ? 'ENTRADA · ' : 'NEUTRE (no mou efectiu) · ')) + b.dataset.n; $('movImp').value = ''; $('movTxt').value = ''; $('movEnc').value = ''; $('movEncL').style.display = b.dataset.s == 1 ? '' : 'none'; $('movErr').textContent = ''; $('movTipos').style.display = 'none'; $('movForm').style.display = '';

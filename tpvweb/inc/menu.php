@@ -22,7 +22,7 @@ function menu_tiles(array $tiles, string $sortir): void {
         if ($tl === null) { echo '<div class="t vac"></div>'; continue; }
         if ($tl === 'SORTIR') { echo '<a class="sal" href="' . h($sortir) . '"><span class="ic">🚪</span>SORTIR</a>'; continue; }
         [$t, $ic, $u, $perm] = $tl;
-        $ok = $u !== null && $perm > 0 && puede($perm);
+        $ok = $u !== null && ($perm === 0 || puede($perm));   // 25/11/2026: permís 0 amb pàgina = sense permís especial (MOVIMENTS)
         $tit = $u === null ? ($tl[4] ?? 'Aún no disponible en la web') : (!$ok ? 'Sin permiso: ' . (PERMISOS[$perm - 1] ?? '') : '');
         $in = ($ic !== '' ? '<span class="ic">' . $ic . '</span>' : '') . '<span' . ($ic === '' ? ' class="gr"' : '') . '>' . $t . '</span>';
         if ($ok) echo '<a href="' . h($u) . '">' . $in . '</a>';
