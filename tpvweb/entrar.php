@@ -13,6 +13,14 @@ $slug = strtolower(trim((string)($_GET['e'] ?? $_POST['e'] ?? '')));
 $adminOk = !empty($_SESSION['admin_canvi']) && time() - (int)$_SESSION['admin_canvi'] < 300;
 // L'empresa només es demana la primera vegada (21/11/2026): després, aquest aparell va directe a la darrera (enllaç «Otra empresa» = ?otra=1)
 if ($slug === '' && !($adminOk && isset($_GET['otra']))) { $u0 = (string)($_COOKIE['tpv_ult'] ?? ''); if (preg_match('/^[a-z0-9_-]{2,64}$/', $u0)) $slug = $u0; }
+// 25/11/2026 (l'usuari: «em demana l'empresa»): si l'aparell encara no en recorda cap, l'empresa del domini (cangirabent.es → cangirabent)
+if ($slug === '' && !($adminOk && isset($_GET['otra']))) {
+    $d0 = strtolower((string)preg_replace('/^www\./', '', (string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''))));
+    $d0 = explode('.', $d0)[0];
+    if (preg_match('/^[a-z0-9-]{2,40}$/', $d0) && !in_array($d0, ['localhost', 'fleca360'], true)) {
+        try { require_once __DIR__ . '/inc/central.php'; if (central_empresa($d0)) $slug = $d0; } catch (Throwable $e) {}
+    }
+}
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';   // carpeta del programa (p. ej. /tpvweb/)
 $err = ''; $emp = null; $tiendas = [];
 $fija = null;   // tienda fijada por la dirección
@@ -171,7 +179,13 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
                 elseif ($gSol && $gSol['estat'] === 'R' && strtotime((string)$gSol['resolt']) > time() - 86400) $gErr = 'La Oficina ha rechazado la solicitud de este aparato. Habla con el encargado.';
             }
         }
-    } catch (Throwable $e) { error_log('tpvweb entrar passos: ' . $e->getMessage()); $gate = null; $entTie = null; }   // si falla, l'entrada de sempre
+    } catch (Throwable $e) {
+        error_log('tpvweb entrar passos: ' . $e->getMessage());
+        // 25/11/2026 (l'usuari: «amb la llave maestra no ha entrat»): si falla en autoritzar o demanar l'alta, es diu per què (abans es
+        // passava callant a l'entrada de sempre i semblava que no feia res); si falla en mirar l'aparell, l'entrada de sempre
+        if (in_array($_POST['pas'] ?? '', ['clau', 'demanar'], true)) { $gate = $gate ?: 'nom'; $gErr = 'No se ha podido dar de alta el aparato: ' . err_msg($e); }
+        else { $gate = null; $entTie = null; }
+    }
 }
 $okDesb = '';
 /** Codi de treballador de l'entrada (el de la botiga, o el codi de l'usuari si és un número). */
