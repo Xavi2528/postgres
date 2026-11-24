@@ -353,6 +353,14 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 <script>if (window.top === window) location.replace(<?= json_encode($base . 'tpv.html?p=' . rawurlencode('entrar.php?e=' . $slug)) ?>);
 // Pantalla completa: NO en tocar les caselles ni les tecles (a Android sortia en teclejar la contrasenya, 21/11/2026),
 // sinó en prémer «Entrar» o «Aceptar ⏎» (el navegador exigeix un toc). El marc tpv.html la manté a la caixa.
+// 25/11/2026 (l'usuari: «al teclat numèric, un botó de sortir, que si no hi ha teclat no es pot sortir»): tanca el TPV (mode quiosc).
+// El navegador només deixa tancar la finestra si ho permet; si no, diu com fer-ho.
+window.tpvSortir = function () {
+  if (!confirm('¿Cerrar el TPV?')) return;
+  try { window.top.__deixaSortir(); } catch (x) {}
+  try { window.top.close(); } catch (x) {}
+  setTimeout(function () { alert('El navegador no deja cerrar la ventana desde la página.\n\nPara cerrar: Alt + F4, o en pantalla táctil arrastra desde el borde de arriba hasta abajo del todo.'); }, 600);
+};
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('form.card button:not([type=button]), [data-k="ok"]'); if (!b) return;
   try { var t = window.top.document, w = window.top;
@@ -375,6 +383,10 @@ body.login{justify-content:center;padding:12px 0}
 /* 2.72: al pas del nom del terminal (s'escriu amb el teclat d'Android, que tapa la meitat de baix) la pantalla va a dalt */
 body.login.dalt{justify-content:flex-start;padding-top:6px}
 /* 24/11/2026 (l'usuari): amb el teclat de la tauleta obert, tot a dalt i en horitzontal: codi, contrasenya i Entrar en una sola fila */
+/* 25/11/2026 (l'usuari): la clau d'amagat (dalt a l'esquerra) es veu en passar-hi el ratolí; botó Sortir a sota del teclat numèric */
+.zclau{position:absolute;top:0;left:0;width:64px;height:64px;padding:0;margin:0;opacity:0;background:transparent;border:0;min-height:0;cursor:pointer;font-size:30px;line-height:64px;transition:opacity .2s;z-index:6;color:#8a5a1f}
+.zclau:hover,.zclau:focus-visible{opacity:1}
+.pin-k .ksortir{grid-column:1/-1;color:#b3261e}
 body.login.teclat{justify-content:flex-start;padding-top:0;min-height:0}
 body.login.teclat .card{margin-top:0;padding-top:6px;padding-bottom:6px}
 body.login.teclat h1{font-size:18px!important;margin:0 0 2px!important}
@@ -432,10 +444,9 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
     .then(function (t) { if (t.indexOf('Esperando permiso') < 0) location.replace(u); else mira(); }).catch(mira);
 }, 4000); })();</script><?php endif; ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="width:min(560px,96vw);position:relative"><h1 style="margin:0 0 6px;font-size:22px"><?= h($emp['nombre']) ?></h1>
-<?php if ($gate !== 'botiga'): // 2.66: icona petita «Clau» a dalt a la dreta (l'encarregat autoritza aquí mateix) ?>
-<?php // 2.75 (l'usuari): icona INVISIBLE a dalt a l'esquerra; en tocar-la amb el dit surt a dalt la casella de la clau ?>
-<button type="button" id="bClau" aria-label="Clave" style="position:absolute;top:0;left:0;width:64px;height:64px;padding:0;margin:0;opacity:0;background:transparent;border:0;min-height:0;cursor:default"></button>
-<?php endif; ?>
+<?php // 2.75 (l'usuari): icona INVISIBLE a dalt a l'esquerra; en tocar-la amb el dit surt a dalt la casella de la clau.
+      // 25/11/2026 (l'usuari): en passar-hi el ratolí es veu (🔑), i ara també al pas del codi de botiga ?>
+<button type="button" id="bClau" class="zclau" aria-label="Clave">🔑</button>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
 <?php if ($gErr) echo '<p class="aviso" role="alert">⚠️ ' . h($gErr) . '</p>'; ?>
 <?php if ($gate === 'botiga'): ?>
@@ -463,22 +474,24 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <?php else: ?><button name="pas" value="demanar">Pedir el alta</button><?php endif; ?></div>
 <p class="mut" style="font-size:13px"><?= $esp ? 'Solicitud enviada a la Oficina el ' . h(date('d/m/Y H:i', strtotime((string)$gSol['data']))) . '. Cuando la autoricen, aquí se pedirá tu código y contraseña. · <a href="entrar.php?e=' . h(rawurlencode($slug)) . '&amp;tornar=1">Volver a empezar</a>'
     : 'La solicitud va a la Oficina. Cuando la autoricen, aquí se pedirá tu código y contraseña.' ?></p>
-<div id="clauBox" hidden style="position:absolute;top:44px;left:10px;right:10px;z-index:5;background:#fff;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2)"><div class="lrow"><label>Clave<input type="text" class="pwd" name="clau" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" data-kb-sistema></label>
-<button name="pas" value="clau" formnovalidate>Autorizar</button></div></div><?php // 25/11/2026: formnovalidate: amb el nom buit el navegador no deixava enviar (ara el nom es posa sol) ?>
-<script>document.getElementById('bClau').addEventListener('click', function () { var b = document.getElementById('clauBox'); b.hidden = !b.hidden; if (!b.hidden) b.querySelector('input').focus(); });
-document.querySelector('input[name=clau]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('button[name=pas][value=clau]').click(); } });   // Enter a la clau = Autorizar
-<?= ($_POST['pas'] ?? '') === 'clau' ? "document.getElementById('clauBox').hidden = false;" : '' ?></script>
 <?php endif; ?>
+<div id="clauBox" hidden style="position:absolute;top:44px;left:10px;right:10px;z-index:5;background:#fff;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2)"><div class="lrow"><label>🔑 Llave maestra (autoriza este aparato)<input type="text" class="pwd" name="clau" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" data-kb-sistema></label>
+<button name="pas" value="clau" formnovalidate>Aceptar</button></div></div><?php // 25/11/2026: formnovalidate: amb el nom buit el navegador no deixava enviar (ara el nom es posa sol) ?>
+<script>document.getElementById('bClau').addEventListener('click', function () { var b = document.getElementById('clauBox'); b.hidden = !b.hidden; if (!b.hidden) b.querySelector('input').focus(); });
+document.querySelector('input[name=clau]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('button[name=pas][value=clau]').click(); } });   // Enter a la clau = Aceptar
+<?= ($_POST['pas'] ?? '') === 'clau' ? "document.getElementById('clauBox').hidden = false;" : '' ?></script>
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;visor=1">🖥 Visor</a> · Versión <?= h(VERSION) ?></p></form>
 <?php if ($gate === 'botiga'): ?>
-<div class="pin-k ent-pin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div>
+<div class="pin-k ent-pin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button><button type="button" data-k="salir" class="sec ksortir">⏻ Salir</button></div>
 <script>
 (function () {   // teclat numèric per al codi de botiga (tauletes)
-  const c = document.querySelector('input[name=botiga_cod]');
+  const c0 = document.querySelector('input[name=botiga_cod]'), box = document.getElementById('clauBox');
   document.getElementById('entPin').addEventListener('pointerdown', e => {
-    const b = e.target.closest('button'); if (!b || !c) return; e.preventDefault(); const k = b.dataset.k;
+    const b = e.target.closest('button'); if (!b || !c0) return; e.preventDefault(); const k = b.dataset.k;
+    if (k === 'salir') { window.tpvSortir(); return; }
+    const clau = box && !box.hidden, c = clau ? box.querySelector('input') : c0;   // 25/11/2026: amb la casella de la clau oberta, hi escriu el teclat
     if (k === 'del') c.value = c.value.slice(0, -1);
-    else if (k === 'ok') { if (c.value !== '') { const s = c.form.querySelector('button[name=pas]'); c.form.requestSubmit ? c.form.requestSubmit(s) : s.click(); } }
+    else if (k === 'ok') { if (c.value !== '') { const s = clau ? box.querySelector('button[name=pas]') : c.form.querySelector('button[name=pas]'); c.form.requestSubmit ? c.form.requestSubmit(s) : s.click(); } }
     else c.value += k;
     c.focus({preventScroll: true});
   });
@@ -499,15 +512,21 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 <?php endif; ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"<?= $entTie ? ' style="position:relative"' : '' ?>><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>
 <?php // 2.75 (l'usuari): zona INVISIBLE a dalt a l'esquerra; en tocar-la surt a dalt la casella de la llave maestra (va a la Contraseña: cal el codi d'un treballador) ?>
-<button type="button" id="bMestra" aria-label="Llave maestra" style="position:absolute;top:0;left:0;width:64px;height:64px;padding:0;margin:0;opacity:0;background:transparent;border:0;min-height:0;cursor:default"></button>
+<button type="button" id="bMestra" class="zclau" aria-label="Llave maestra">🔑</button>
 <div id="mestraBox" hidden style="margin:0 0 8px;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;background:#fff">
- <label style="margin:0">🔑 Llave maestra<input type="text" class="pwd" id="mestraIn" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
- <small class="mut">Escribe abajo el código de un trabajador y pulsa Entrar.</small></div>
+ <div class="lrow" style="align-items:flex-end"><label style="margin:0">🔑 Llave maestra<input type="text" class="pwd" id="mestraIn" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
+ <button type="button" id="mestraOk">Aceptar</button></div>
+ <small class="mut">Con el código de un trabajador, entra como él; sin código, entra como el responsable.</small></div>
 <script>
 (function () {
   var b = document.getElementById('bMestra'), x = document.getElementById('mestraBox'), i = document.getElementById('mestraIn');
   b.closest('form').style.position = 'relative';
   b.addEventListener('click', function () { x.hidden = !x.hidden; if (!x.hidden) i.focus(); });
+  // 25/11/2026 (l'usuari): Aceptar a la casella de la llave: sense codi de treballador, la llave va al codi (entra el responsable)
+  function accepta() { if (i.value === '') { i.focus(); return; } var f = b.closest('form'), c = f.querySelector('input[name=codigo]'), p = f.querySelector('input[name=clave]');
+    if (c && c.value.trim() === '') c.value = i.value; if (p) p.value = i.value; var s = f.querySelector('button:not([type])'); f.requestSubmit ? f.requestSubmit(s || undefined) : f.submit(); }
+  document.getElementById('mestraOk').addEventListener('click', accepta);
+  i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); accepta(); } });
   // la llave maestra es copia a la Contraseña (és el que valida el servidor)
   function copia() { var c = document.querySelector('input[name=clave]'); if (c && !x.hidden && i.value !== '') c.value = i.value; }
   i.addEventListener('input', copia); setInterval(copia, 250);   // també quan s'escriu amb el teclat numèric de la pantalla
@@ -649,7 +668,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 <div class="lrow"><label>Llave maestra<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" inputmode="numeric" required autofocus></label>
 <button>🔓 Desbloquear</button></div></form>
 <?php endif; ?>
-<div class="pin-k ent-pin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button></div>
+<div class="pin-k ent-pin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button><button type="button" data-k="salir" class="sec ksortir">⏻ Salir</button></div>
 <script>
 // Teclado numérico del trabajador: escribe en la última casilla tocada (código, contraseña o llave maestra).
 // Aceptar pasa a la casilla siguiente; en la última, entra.
@@ -660,6 +679,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
   document.getElementById('entPin').addEventListener('pointerdown', e => {
     const b = e.target.closest('button'); if (!b || !campo) return; e.preventDefault();
     const k = b.dataset.k;
+    if (k === 'salir') { window.tpvSortir(); return; }
     if (k === 'del') campo.value = campo.value.slice(0, -1);
     else if (k === 'ok') {
       const l = [...campo.form.querySelectorAll(sel)], i = l.indexOf(campo);
