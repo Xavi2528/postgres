@@ -16,7 +16,8 @@
   if (!dins && document.body.classList.contains('marc')) {
     var deixa = false, deixaT = 0;
     window.__deixaSortir = function () { deixa = true; clearTimeout(deixaT); deixaT = setTimeout(function () { deixa = false; }, 5000); };
-    window.addEventListener('beforeunload', function (e) { if (deixa) return; e.preventDefault(); e.returnValue = ''; });
+    // 25/11/2026 (l'usuari: «no surto i es queda tot bloquejat»): fora l'avís en tancar; en mode quiosc ja no hi ha X i l'avís hi feia nosa
+    // window.addEventListener('beforeunload', function (e) { if (deixa) return; e.preventDefault(); e.returnValue = ''; });
     var app = window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches);
     var vigila = function (doc) {
       if (!doc || doc.__vigilat) return; doc.__vigilat = 1;

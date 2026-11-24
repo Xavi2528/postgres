@@ -17,7 +17,8 @@ app.addEventListener('load', () => { try { document.title = app.contentDocument.
 (function () {
   let deixa = false, t = 0;
   window.__deixaSortir = () => { deixa = true; clearTimeout(t); t = setTimeout(() => { deixa = false; }, 5000); };
-  addEventListener('beforeunload', e => { if (deixa) return; e.preventDefault(); e.returnValue = ''; });
+  // 25/11/2026 (l'usuari: «no surto i es queda tot bloquejat»): fora l'avís en tancar; en mode quiosc ja no hi ha X i l'avís hi feia nosa
+  // addEventListener('beforeunload', e => { if (deixa) return; e.preventDefault(); e.returnValue = ''; });
   const vigila = doc => {
     if (!doc || doc.__vigilat) return; doc.__vigilat = 1;
     doc.addEventListener('click', e => { if (e.target.closest && e.target.closest('a[target="_top"]')) window.__deixaSortir(); }, true);

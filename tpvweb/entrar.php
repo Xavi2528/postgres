@@ -367,10 +367,18 @@ $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$
 // 25/11/2026 (l'usuari: «al teclat numèric, un botó de sortir, que si no hi ha teclat no es pot sortir»): tanca el TPV (mode quiosc).
 // El navegador només deixa tancar la finestra si ho permet; si no, diu com fer-ho.
 window.tpvSortir = function () {
-  if (!confirm('¿Cerrar el TPV?')) return;
+  // 25/11/2026: sense confirm()/alert() (en mode quiosc el quadre del navegador pot quedar-se encallat): avís dins la pàgina
   try { window.top.__deixaSortir(); } catch (x) {}
   try { window.top.close(); } catch (x) {}
-  setTimeout(function () { alert('El navegador no deja cerrar la ventana desde la página.\n\nPara cerrar: Alt + F4, o en pantalla táctil arrastra desde el borde de arriba hasta abajo del todo.'); }, 600);
+  setTimeout(function () {
+    var d = document.getElementById('avSortir');
+    if (!d) { d = document.createElement('div'); d.id = 'avSortir';
+      d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center';
+      d.innerHTML = '<div style="background:#fff;border-radius:12px;padding:20px 24px;max-width:480px;font:18px system-ui;text-align:center">'
+        + '<b>El navegador no deja cerrar la ventana desde la página.</b><p>Para cerrar: <b>Alt + F4</b>.<br>Sin teclado: <b>Ctrl + Alt + Supr</b> → Administrador de tareas → Chrome → Finalizar tarea,'
+        + ' o en pantalla táctil arrastra desde el borde de arriba hasta abajo del todo.</p><button type="button" style="font-size:18px;padding:8px 20px">Volver</button></div>';
+      d.querySelector('button').addEventListener('click', function () { d.remove(); }); document.body.appendChild(d); }
+  }, 700);
 };
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('form.card button:not([type=button]), [data-k="ok"]'); if (!b) return;
