@@ -1,0 +1,9 @@
+Carpeta «escriptori» de fleca360 (24/11/2026)
+
+- fleca360.ico ............ icona del logo (Oficina, Obrador)
+- fleca360-tenda.ico/.png . icona de la TENDA (accés directe del TPV)
+- fleca360_transparente.png  logo amb fons transparent
+- ConvertirICO.ps1 ........ converteix imatges a .ico (16 a 256 px)
+- CrearAccessos.ps1 ....... crea a l'escriptori els accessos directes en mode quiosc
+                            (fleca360 TPV / Oficina / Obrador) i «Convertir a ICO».
+                            Botó dret → Executar amb PowerShell.
