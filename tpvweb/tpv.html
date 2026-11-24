@@ -27,6 +27,12 @@ app.addEventListener('load', () => { try { document.title = app.contentDocument.
   app.addEventListener('load', () => { try { vigila(app.contentDocument); } catch (e) {} });
 })();
 
+// 25/11/2026 (l'usuari: «a l'entrada normal, pantalla completa i sense la X»): a pantalla completa el navegador ja no ensenya la X.
+// Perquè no se'n surti sense voler amb l'Esc, es «bloqueja» l'Esc (Chrome i Edge): per sortir de la pantalla completa cal MANTENIR-LO premut.
+document.addEventListener('fullscreenchange', () => {
+  try { if (navigator.keyboard && navigator.keyboard.lock) { if (document.fullscreenElement) navigator.keyboard.lock(['Escape']).catch(() => {}); else navigator.keyboard.unlock(); } } catch (e) {}
+});
+
 // Pantallas entre 600 y 1000 px de ancho (Samsung Z Fold abierto, tablets pequeñas): el TPV se ve
 // IGUAL que en el monitor, solo que reducido. El marco se dibuja a 1000 px de ancho y se escala a la pantalla.
 // Por debajo de 600 (Fold cerrado, móvil) se deja como está.
