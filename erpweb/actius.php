@@ -16,6 +16,38 @@ actius_taula();
 $de = 'inici';
 $fApp = in_array($_GET['app'] ?? '', ['TPV', 'OFI', 'OBR'], true) ? (string)$_GET['app'] : '';
 $qs = fn(array $p): string => 'actius.php?' . http_build_query(array_filter($p, fn($v) => $v !== '' && $v !== null));
+// ---- TANCAR LA SESSIÓ d'un usuari (25/11/2026, l'usuari): s'esborra la seva fila d'actius i aquella caixa, Oficina o Obrador en surt a la
+//      següent cosa que faci (inc/app.php actiu_apuntar, tpvweb actiu_tpv). La pròpia sessió no es tanca des d'aquí.
+$msgT = '';
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['tancar'])) {
+    csrf_check();
+    $tornar = (string)($_POST['tornar'] ?? ''); if (!preg_match('/^actius\.php(\?[A-Za-z0-9=&_%-]*)?$/', $tornar)) $tornar = 'actius.php';
+    if (!$potTreb) { http_response_code(403); exit; }
+    $jo = (string)($_SESSION['act_id'] ?? '');
+    $clau = (string)($_POST['clau'] ?? ''); $app = (string)($_POST['app'] ?? ''); $tr = (int)($_POST['treb'] ?? 0); $tie = (int)($_POST['tie'] ?? 0); $us = mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 40);
+    $n = 0;
+    try {
+        if ($clau !== '' && es_administrador()) $n = ex('DELETE FROM actius WHERE clau = ? AND clau <> ?', [$clau, $jo]);   // una sessió concreta (Usuaris actius)
+        elseif (in_array($app, ['TPV', 'OFI', 'OBR'], true) && ($tr > 0 || $us !== '')) {                               // totes les d'aquell usuari en aquell lloc
+            $w = 'app = ? AND clau <> ?'; $p = [$app, $jo];
+            if ($tr > 0) { $w .= ' AND treb = ?'; $p[] = $tr; } else { $w .= ' AND treb IS NULL AND usuari = ?'; $p[] = $us; }
+            if ($app === 'TPV') { $w .= ' AND tienda = ?'; $p[] = $tie; }
+            $n = ex("DELETE FROM actius WHERE $w", $p);
+        }
+        registre('tancar_sessio', $app . ($tie ? ' botiga ' . $tie : '') . ' · ' . ($tr ?: $us) . ' · ' . $n . ' sessions');
+    } catch (Throwable $e) { error_log('erpweb tancar sessio: ' . $e->getMessage()); }
+    header('Location: ' . $tornar . (str_contains($tornar, '?') ? '&' : '?') . 'tancades=' . $n); exit;
+}
+if (isset($_GET['tancades'])) $msgT = (int)$_GET['tancades'] > 0 ? sprintf(t('Sessió tancada (%d). Aquell aparell en sortirà a la següent cosa que faci.'), (int)$_GET['tancades']) : t('No tenia cap sessió oberta per tancar (potser només havia fitxat).');
+/** Botó «Tancar sessió» d'una fila. $camps: clau, o app + treb/usuari (+ tie). */
+$botoTancar = function (array $camps, string $qui) use ($qs): string {
+    $o = '<form method="post" class="ftanca" data-n="' . h($qui) . '" style="margin:0"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="tancar" value="1">'
+       . '<input type="hidden" name="tornar" value="' . h('actius.php' . (($q = (string)($_SERVER['QUERY_STRING'] ?? '')) !== '' ? '?' . preg_replace('/&?tancades=\d+/', '', $q) : '')) . '">';
+    foreach ($camps as $k => $v) $o .= '<input type="hidden" name="' . h($k) . '" value="' . h((string)$v) . '">';
+    return $o . '<button class="sec" style="padding:3px 10px">' . h(t('Tancar sessió')) . '</button></form>';
+};
+$jsTancar = '<script>document.querySelectorAll("form.ftanca").forEach(function (f) { f.addEventListener("submit", function (e) { e.preventDefault();'
+    . ' (window.erpPregunta ? window.erpPregunta(' . json_encode(t('Tancar la sessió de')) . ' + " " + f.dataset.n + "?") : Promise.resolve(confirm(' . json_encode(t('Tancar la sessió?')) . '))).then(function (si) { if (si) f.submit(); }); }); });</script>';
 /** Botons Totes · Botiga · Oficina · Obrador. */
 $filtre = function (array $p) use ($fApp, $qs): string {
     $o = '<span class="mut">' . h(t('Mostrar')) . ':</span> ';
@@ -30,7 +62,7 @@ if (($_GET['v'] ?? '') === 'treb') {
         try { $pres = q('SELECT tienda, g_cod, g_des, g_fec, g_hore FROM t13tra WHERE g_act = 1 AND g_baja IS NULL ORDER BY tienda, g_hore'); }
         catch (Throwable $e) { $pres = q('SELECT NULL tienda, g_cod, g_des, g_fec, g_hore FROM t13tra WHERE g_act = 1 AND g_baja IS NULL ORDER BY g_hore'); }   // base sense columna tienda
         $ja = [];
-        foreach ($pres as $x) { $files[] = ['on' => 'TPV', 'tie' => (int)($x['tienda'] ?? 0), 'nom' => (int)$x['g_cod'] . ' ' . trim((string)$x['g_des']), 'ent' => trim((string)$x['g_fec']) . ' ' . (string)$x['g_hore']];
+        foreach ($pres as $x) { $files[] = ['on' => 'TPV', 'tie' => (int)($x['tienda'] ?? 0), 'treb' => (int)$x['g_cod'], 'nom' => (int)$x['g_cod'] . ' ' . trim((string)$x['g_des']), 'ent' => trim((string)$x['g_fec']) . ' ' . (string)$x['g_hore']];
             $ja[(int)($x['tienda'] ?? 0) . '-' . (int)$x['g_cod']] = 1; }
         // 25/11/2026 (l'usuari): també qui té la caixa oberta a una botiga (sessió, darreres 16 h) encara que no hagi fitxat
         foreach (q("SELECT tienda, treb, usuari, MIN(entrada) ent FROM actius WHERE app = 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR) GROUP BY tienda, treb, usuari ORDER BY ent") as $x) {
@@ -49,17 +81,18 @@ if (($_GET['v'] ?? '') === 'treb') {
     foreach ($files as &$x) if (!empty($x['treb']) && isset($treb[$x['treb']])) $x['nom'] = $x['treb'] . ' ' . $treb[$x['treb']]; unset($x);
     usort($files, fn($a, $b) => strcasecmp(preg_replace('/^\d+\s*/', '', $a['nom']), preg_replace('/^\d+\s*/', '', $b['nom'])) ?: strcmp(trim($a['ent']), trim($b['ent'])));
     head('Treballadors actius');
-    finestra('Treballadors actius', 'treb_actius', array_values(array_filter([['txt', 'Actualitzar', 'href:' . $qs(['v' => 'treb', 'app' => $fApp])], es_administrador() ? ['clients', 'Usuaris actius', 'href:' . $qs(['app' => $fApp])] : null, ['sortir', 'Sortir', 'href:' . $de . '.php']])), $err ? '<span class="err">' . h($err) . '</span>' : '');
+    finestra('Treballadors actius', 'treb_actius', array_values(array_filter([['txt', 'Actualitzar', 'href:' . $qs(['v' => 'treb', 'app' => $fApp])], es_administrador() ? ['clients', 'Usuaris actius', 'href:' . $qs(['app' => $fApp])] : null, ['sortir', 'Sortir', 'href:' . $de . '.php']])), ($msgT !== '' ? '<span class="okmsg">' . h($msgT) . '</span>' : '') . ($err ? '<span class="err">' . h($err) . '</span>' : ''));
     echo '<div class="fila" style="gap:6px;margin:4px 0 8px;align-items:center"><b>' . h(t('Botigues')) . ': ' . $n['TPV'] . ' · ' . h(t('Oficina')) . ': ' . $n['OFI'] . ' · ' . h(t('Obrador')) . ': ' . $n['OBR'] . '</b><span class="sp" style="flex:1"></span>' . $filtre(['v' => 'treb']) . '</div>';
-    echo '<div class="rej" style="max-height:none"><table><thead><tr><th>' . h(t('Botiga')) . ' / ' . h(t('Oficina')) . '</th><th>' . h(t('Nom')) . '</th><th>' . h(t('Hora d\'entrada')) . '</th></tr></thead><tbody>';
+    echo '<div class="rej" style="max-height:none"><table><thead><tr><th>' . h(t('Botiga')) . ' / ' . h(t('Oficina')) . '</th><th>' . h(t('Nom')) . '</th><th>' . h(t('Hora d\'entrada')) . '</th><th></th></tr></thead><tbody>';
     foreach ($files as $x) {
         $on = $x['on'] === 'TPV' ? t('Botiga') . ' ' . $x['tie'] . (isset($botigues[$x['tie']]) ? ' · ' . $botigues[$x['tie']] : '') : ($x['on'] === 'OBR' ? t('Obrador') : t('Oficina'));
         $nom = $x['nom']; if (!empty($x['treb']) && isset($treb[$x['treb']])) $nom = $x['treb'] . ' ' . $treb[$x['treb']];
         $ts = strtotime(trim($x['ent'])); $hora = $ts ? (date('Y-m-d', $ts) === date('Y-m-d') ? date('H:i', $ts) : date('d/m H:i', $ts)) : '';
-        echo '<tr><td>' . h($on) . '</td><td>' . h($nom !== '' ? $nom : '—') . '</td><td>' . h($hora) . '</td></tr>';
+        $bt = $botoTancar(['app' => $x['on'], 'treb' => (int)($x['treb'] ?? 0), 'usuari' => (int)($x['treb'] ?? 0) ? '' : $x['nom'], 'tie' => (int)$x['tie']], $nom . ' (' . $on . ')');
+        echo '<tr><td>' . h($on) . '</td><td>' . h($nom !== '' ? $nom : '—') . '</td><td>' . h($hora) . '</td><td>' . $bt . '</td></tr>';
     }
-    if (!$files) echo '<tr><td colspan="3" class="mut">' . h(t('Ara no hi ha ningú treballant.')) . '</td></tr>';
-    echo '</tbody></table></div><p class="mut">' . h(t('Botiga: les dependentes que han fitxat l\'entrada a la caixa (Presència) i encara no la sortida, i qui té la caixa oberta. Oficina i Obrador: qui hi ha entrat i encara hi és (darreres 4 h). Si l\'hora d\'entrada no és d\'avui, surt la data: potser es van oblidar de fitxar la sortida.')) . '</p>';
+    if (!$files) echo '<tr><td colspan="4" class="mut">' . h(t('Ara no hi ha ningú treballant.')) . '</td></tr>';
+    echo '</tbody></table></div><p class="mut">' . h(t('Botiga: les dependentes que han fitxat l\'entrada a la caixa (Presència) i encara no la sortida, i qui té la caixa oberta. Oficina i Obrador: qui hi ha entrat i encara hi és (darreres 4 h). Si l\'hora d\'entrada no és d\'avui, surt la data: potser es van oblidar de fitxar la sortida. «Tancar sessió»: aquell aparell surt a la pantalla d\'entrada (el fitxatge de presència no es toca).')) . '</p>' . $jsTancar;
     finestra_fi(); foot(); exit;
 }
 $minuts = in_array((int)($_GET['min'] ?? 15), [15, 60, 240], true) ? (int)($_GET['min'] ?? 15) : 15;   // actiu = s'ha mogut en aquests minuts
@@ -75,7 +108,7 @@ $compte = ['OFI' => 0, 'OBR' => 0, 'TPV' => 0]; foreach ($files as $x) $compte[$
 if ($fApp !== '') $files = array_values(array_filter($files, fn($x) => $x['app'] === $fApp));
 
 head('Usuaris actius');
-finestra('Usuaris actius', 'clients', [['txt', 'Actualitzar', 'href:' . $qs(['min' => $minuts, 'app' => $fApp])], ['txt', 'Treballadors actius', 'href:' . $qs(['v' => 'treb', 'app' => $fApp])], ['sortir', 'Sortir', 'href:' . $de . '.php']], $err ? '<span class="err">' . h($err) . '</span>' : '');
+finestra('Usuaris actius', 'clients', [['txt', 'Actualitzar', 'href:' . $qs(['min' => $minuts, 'app' => $fApp])], ['txt', 'Treballadors actius', 'href:' . $qs(['v' => 'treb', 'app' => $fApp])], ['sortir', 'Sortir', 'href:' . $de . '.php']], ($msgT !== '' ? '<span class="okmsg">' . h($msgT) . '</span>' : '') . ($err ? '<span class="err">' . h($err) . '</span>' : ''));
 ?>
 <div class="fila" style="gap:6px;margin:4px 0 8px;align-items:center;flex-wrap:wrap">
  <b><?= h(t('Botigues')) ?>: <?= $compte['TPV'] ?> · <?= h(t('Oficina')) ?>: <?= $compte['OFI'] ?> · <?= h(t('Obrador')) ?>: <?= $compte['OBR'] ?></b>
@@ -83,7 +116,7 @@ finestra('Usuaris actius', 'clients', [['txt', 'Actualitzar', 'href:' . $qs(['mi
  <span class="mut" style="margin-left:10px"><?= h(t('Actius en els darrers')) ?></span>
  <?php foreach ([15 => '15 min', 60 => '1 h', 240 => '4 h'] as $k => $tx) echo '<a class="btn' . ($k === $minuts ? '' : ' sec') . '" href="' . h($qs(['min' => $k, 'app' => $fApp])) . '">' . $tx . '</a>'; ?>
 </div>
-<div class="rej" style="max-height:none"><table><thead><tr><th><?= h(t('On')) ?></th><th><?= h(t('Usuari')) ?></th><th><?= h(t('Terminal')) ?></th><th><?= h(t('Aparell')) ?></th><th>IP</th><th><?= h(t('Entrada')) ?></th><th><?= h(t('Darrera activitat')) ?></th></tr></thead><tbody>
+<div class="rej" style="max-height:none"><table><thead><tr><th><?= h(t('On')) ?></th><th><?= h(t('Usuari')) ?></th><th><?= h(t('Terminal')) ?></th><th><?= h(t('Aparell')) ?></th><th>IP</th><th><?= h(t('Entrada')) ?></th><th><?= h(t('Darrera activitat')) ?></th><th></th></tr></thead><tbody>
 <?php foreach ($files as $x):
     $app = (string)$x['app']; $tie = (int)($x['tienda'] ?? 0); $ter = (int)($x['terminal'] ?? 0);
     $on = $app === 'TPV' ? t('Botiga') . ' ' . $tie . (isset($botigues[$tie]) ? ' · ' . $botigues[$tie] : '') : ($app === 'OBR' ? t('Obrador') : t('Oficina'));
@@ -97,8 +130,9 @@ finestra('Usuaris actius', 'clients', [['txt', 'Actualitzar', 'href:' . $qs(['mi
   <td><?= h((string)($x['ip'] ?? '')) ?></td>
   <td><?= h(date('d/m H:i', strtotime((string)$x['entrada']))) ?></td>
   <td><?= h($fa((string)$x['ult'])) ?></td>
+  <td><?= isset($_SESSION['act_id']) && $x['clau'] === $_SESSION['act_id'] ? '<span class="mut">' . h(t('ets tu')) . '</span>' : $botoTancar(['clau' => (string)$x['clau']], $us . ' (' . $on . ')') ?></td>
  </tr>
-<?php endforeach; if (!$files) echo '<tr><td colspan="7" class="mut">' . h(t('Ara no hi ha ningú connectat.')) . '</td></tr>'; ?>
+<?php endforeach; if (!$files) echo '<tr><td colspan="8" class="mut">' . h(t('Ara no hi ha ningú connectat.')) . '</td></tr>'; ?>
 </tbody></table></div>
-<p class="mut"><?= h(t('Actiu = ha fet servir l\'Oficina o la caixa en aquest temps (s\'apunta com a molt un cop per minut). Qui tanca el navegador sense Sortir deixa de sortir quan passa el temps triat. La fila marcada ets tu.')) ?></p>
+<p class="mut"><?= h(t('Actiu = ha fet servir l\'Oficina o la caixa en aquest temps (s\'apunta com a molt un cop per minut). Qui tanca el navegador sense Sortir deixa de sortir quan passa el temps triat. La fila marcada ets tu. «Tancar sessió»: aquell aparell surt a la pantalla d\'entrada a la següent cosa que faci.')) ?></p><?= $jsTancar ?>
 <?php finestra_fi(); foot();
