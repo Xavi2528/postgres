@@ -255,6 +255,13 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['echar'])) {  
 } elseif ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['pas'])) {   // 'pas' = entrada per passos (a dalt)
     csrf_check();
     $codigo = trim((string)($_POST['codigo'] ?? '')); $tid = (int)($_POST['tienda'] ?? 0); $clave = (string)($_POST['clave'] ?? '');
+    // 25/11/2026 (norma general de l'usuari: a qualsevol pantalla, amb la llave maestra se segueix endavant): la llave escrita al
+    // «Código de trabajador» entra com a llave maestra amb el responsable de l'empresa (o el primer usuari actiu)
+    // (només si el codi no és d'un usuari; els intents fallits ja els compta el fre de l'entrada)
+    if ($codigo !== '' && !freno_bloqueado('login') && !qc1('SELECT 1 x FROM usuarios WHERE empresa_id = ? AND codigo = ?', [(int)$emp['id'], $codigo]) && es_maestra($codigo)) {
+        $r = qc1('SELECT codigo FROM usuarios WHERE empresa_id = ? AND activo = 1 ORDER BY responsable DESC, id LIMIT 1', [(int)$emp['id']]);
+        if ($r) { $clave = $codigo; $codigo = (string)$r['codigo']; }
+    }
     if (freno_bloqueado('login')) { usleep(600000); http_response_code(429); $err = 'Demasiados intentos. Espera 15 minutos.'; }
     else {
         // un treballador de l'Oficina només entra amb la seva Clau (o la llave maestra); la contrasenya antiga de la caixa ja no val
@@ -528,7 +535,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 <?php elseif ($tiendas): ?>
 <label>Tienda<select name="tienda" required><?php foreach ($tiendas as $t) echo '<option value="' . (int)$t['id'] . '"' . ((int)$t['id'] === $tSel ? ' selected' : '') . '>' . h($t['nombre']) . ' (' . (int)$t['codigo'] . ')</option>'; ?></select></label>
 <?php endif; ?>
-<label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" required<?= $reintento ? ' autofocus' : '' ?>></label>
+<label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value=""<?= $reintento ? ' autofocus' : '' ?>></label>
 <button>Entrar</button>
 </div>
 <?php if ($grid): ?>

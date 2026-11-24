@@ -69,6 +69,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
     else { if (!freno_bloqueado('mestra')) freno_fallo('mestra'); usleep(600000); $err = freno_bloqueado('mestra') ? 'Massa intents amb la llave mestra. Espera 15 minuts.' : 'Llave mestra incorrecta.'; }
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
+    // 25/11/2026 (norma general de l'usuari: a qualsevol pantalla, amb la llave maestra se segueix endavant): la llave escrita a «Usuari»
+    // compta com a llave maestra (si no és el codi d'un treballador; els intents fallits ja els compta el fre de l'entrada)
+    $u0 = trim((string)($_POST['usuari'] ?? ''));
+    if ($u0 !== '' && !freno_bloqueado() && !(ctype_digit($u0) && q1('SELECT 1 x FROM trabajo WHERE g_cod = ?', [(int)$u0])) && es_maestra($u0)) { $_POST['clave'] = $u0; $_POST['usuari'] = ''; }
     if (freno_bloqueado()) { usleep(600000); http_response_code(429); $err = 'Massa intents. Espera 15 minuts.'; }
     elseif ($obs && !$obrTriat && (!$controlAparell || $aparell)) { $err = 'Primer tria l\'obrador.'; }
     elseif (es_maestra((string)($_POST['clave'] ?? ''))) {
@@ -194,7 +198,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (u.value.trim()) mira();
 })();
 </script>
-<label>Clau<input name="clave" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore required<?= $err ? ' autofocus' : '' ?>></label><?php // 1.40: text tapat, sense «Desar la contrasenya?» ?>
+<label>Clau<input name="clave" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore<?= $err ? ' autofocus' : '' ?>></label><?php // 25/11/2026: sense «required» (la llave maestra a Usuari entra sense clau) · 1.40: text tapat, sense «Desar la contrasenya?» ?>
 <?php if ($controlAparell && !$aparell):
     $jaTerm = null; try { $jaTerm = q1('SELECT * FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) {} ?>
 <?php if ($jaTerm): ?>
