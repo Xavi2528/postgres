@@ -34,4 +34,4 @@ if (!is_file(__DIR__ . '/config.local.php') && !is_file(__DIR__ . '/data/instala
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="desbloquear" value="1">
 <div class="lrow"><label>Llave maestra<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" inputmode="numeric" required autofocus></label>
 <button>🔓 Desbloquear</button></div></form>
-<?php endif; ?><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.70"></script></body></html>
+<?php endif; ?><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.71"></script></body></html>

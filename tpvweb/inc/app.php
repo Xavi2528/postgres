@@ -470,5 +470,5 @@ function base_comun(): ?string {
 }
 function tcom(string $t): string { $b = base_comun(); return $b === null ? $t : '`' . $b . '`.`' . $t . '`'; }   // tablas de la base común
 
-function foot(): void { echo '</main><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.70"></script></body></html>'; }
+function foot(): void { echo '</main><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.71"></script></body></html>'; }
 require_once __DIR__ . '/terminal.php';   // terminals, calaix i Z obert de cada calaix

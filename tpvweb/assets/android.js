@@ -13,6 +13,7 @@
   let on = false, ultimo = null;
 
   function prepara(el) {   // guarda el inputmode original (numeric, decimal, tel...) para cuando se saque el teclado
+    if (el.hasAttribute('data-kb-sistema')) return;   // 25/11/2026: casillas sin teclado propio en pantalla (nombre del terminal, clave): el de Android sale siempre
     if (!el.hasAttribute('data-im')) el.setAttribute('data-im', el.getAttribute('inputmode') || '');
     if (on) { const im = el.getAttribute('data-im'); if (im) el.setAttribute('inputmode', im); else el.removeAttribute('inputmode'); }
     else el.setAttribute('inputmode', 'none');

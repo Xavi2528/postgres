@@ -107,18 +107,24 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pas'])) {
                 csrf_check();
                 $gTie = $tiePerCodi((int)($_POST['botiga_cod'] ?? 0));
+                $pas = (string)$_POST['pas']; $clauG = (string)($_POST['clau'] ?? '');
+                // 25/11/2026 (l'usuari: «la clave maestra en el nombre no me deja entrar»): si a «Nombre del terminal» s'escriu la llave maestra
+                // (només xifres), compta com si l'encarregat l'hagués posat a la Clau: s'autoritza aquí mateix, amb un nom per defecte
+                $pcPost = trim((string)($_POST['ter_pc'] ?? ''));
+                if ($gTie && $pas === 'demanar' && preg_match('/^\d{4,}$/', $pcPost) && !freno_bloqueado('maestra') && es_maestra($pcPost, true)) { $pas = 'clau'; $clauG = $pcPost; $_POST['ter_pc'] = ''; }
                 if (!$gTie) { $gErr = 'Esta tienda no existe (escribe el código de la tienda).'; }
                 elseif ($esCaixa($gTie)) { $_SESSION['ent_tie'] = (int)$gTie['id']; header('Location: entrar.php?e=' . rawurlencode($slug)); exit; }   // terminal actiu → codi i contrasenya
-                elseif ($_POST['pas'] === 'clau') {
+                elseif ($pas === 'clau') {
                     // 2.66 (l'usuari): icona petita «Clau» a dalt a la dreta: l'encarregat autoritza aquí mateix → es dona d'alta el terminal
                     // (caixa d'aquesta botiga), la sol·licitud queda resolta (fora l'avís de l'Oficina) i es passa a codi i contrasenya
                     $pc = mb_substr(trim((string)($_POST['ter_pc'] ?? '')), 0, 40);
                     $s = $pdG->prepare("SELECT * FROM `$bdG`.terminal_sol WHERE disp = ? AND tipus = 'TPV' AND estat = 'P' ORDER BY id DESC LIMIT 1"); $s->execute([$dispG]); $gSol = $s->fetch() ?: null;
                     if ($pc === '' && $gSol) $pc = (string)($gSol['pc'] ?: $gSol['nom']);
+                    // 25/11/2026: sense nom, ja no s'atura: «Tauleta B2», «Ordinador B2»... (el nom es pot canviar a l'Oficina, Empresa > Terminal)
+                    if ($pc === '') $pc = mb_substr(explode(' · ', aparell_tipus())[0] . ' B' . (int)$gTie['codigo'], 0, 40);
                     $gate = $gSol ? 'espera' : 'nom';
-                    if ($pc === '') $gErr = 'Escribe el nombre del terminal.';
-                    elseif (freno_bloqueado('maestra')) $gErr = 'Demasiados intentos con la clave. Espera 15 minutos.';
-                    elseif (!es_maestra((string)($_POST['clau'] ?? ''), true)) { usleep(600000); $gErr = 'Clave incorrecta.'; }
+                    if (freno_bloqueado('maestra')) $gErr ='Demasiados intentos con la clave. Espera 15 minutos.';
+                    elseif (!es_maestra($clauG, true)) { usleep(600000); $gErr = 'Clave incorrecta.'; }
                     else {
                         $tie = (int)$gTie['codigo'];
                         $pdG->beginTransaction();
@@ -145,8 +151,8 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
                         header('Location: entrar.php?e=' . rawurlencode($slug)); exit;
                     }
                 }
-                elseif ($_POST['pas'] === 'botiga') { $gate = 'nom'; }
-                elseif ($_POST['pas'] === 'demanar') {
+                elseif ($pas === 'botiga') { $gate = 'nom'; }
+                elseif ($pas === 'demanar') {
                     $pc = mb_substr(trim((string)($_POST['ter_pc'] ?? '')), 0, 40);
                     if ($pc === '') { $gate = 'nom'; $gErr = 'Escribe el nombre del terminal.'; }
                     else {
@@ -426,13 +432,13 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <p style="margin:0 0 8px">Tienda <b><?= $tCod . ($gTie ? ' ' . h($gTie['nombre']) : '') ?></b> · <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">cambiar</a></p>
 <input type="hidden" name="botiga_cod" value="<?= $tCod ?>">
 <p style="margin:0 0 8px">Este aparato no es ningún terminal activo de esta tienda.</p>
-<div class="lrow" style="align-items:flex-end"><label>Nombre del terminal <span class="mut" style="font-size:13px">(p. ej. CAJA 2, TABLETA MOSTRADOR)</span><input name="ter_pc" maxlength="40" autocomplete="off" value="<?= h($pcV) ?>"<?= $esp ? ' readonly' : ' required autofocus' ?>></label>
+<div class="lrow" style="align-items:flex-end"><label>Nombre del terminal <span class="mut" style="font-size:13px">(p. ej. CAJA 2, TABLETA MOSTRADOR)</span><input name="ter_pc" maxlength="40" autocomplete="off" data-kb-sistema value="<?= h($pcV) ?>"<?= $esp ? ' readonly' : ' required autofocus' ?>></label>
 <?php if ($esp): ?><span style="font-size:18px;font-weight:700;color:#3557d6;padding:8px 4px;white-space:nowrap">⏳ Esperando permiso, un momento…</span>
 <?php else: ?><button name="pas" value="demanar">Pedir el alta</button><?php endif; ?></div>
 <p class="mut" style="font-size:13px"><?= $esp ? 'Solicitud enviada a la Oficina el ' . h(date('d/m/Y H:i', strtotime((string)$gSol['data']))) . '. Cuando la autoricen, aquí se pedirá tu código y contraseña. · <a href="entrar.php?e=' . h(rawurlencode($slug)) . '&amp;tornar=1">Volver a empezar</a>'
     : 'La solicitud va a la Oficina. Cuando la autoricen, aquí se pedirá tu código y contraseña.' ?></p>
-<div id="clauBox" hidden style="position:absolute;top:44px;left:10px;right:10px;z-index:5;background:#fff;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2)"><div class="lrow"><label>Clave<input type="text" class="pwd" name="clau" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric"></label>
-<button name="pas" value="clau">Autorizar</button></div></div>
+<div id="clauBox" hidden style="position:absolute;top:44px;left:10px;right:10px;z-index:5;background:#fff;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2)"><div class="lrow"><label>Clave<input type="text" class="pwd" name="clau" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" data-kb-sistema></label>
+<button name="pas" value="clau" formnovalidate>Autorizar</button></div></div><?php // 25/11/2026: formnovalidate: amb el nom buit el navegador no deixava enviar (ara el nom es posa sol) ?>
 <script>document.getElementById('bClau').addEventListener('click', function () { var b = document.getElementById('clauBox'); b.hidden = !b.hidden; if (!b.hidden) b.querySelector('input').focus(); });
 document.querySelector('input[name=clau]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('button[name=pas][value=clau]').click(); } });   // Enter a la clau = Autorizar
 <?= ($_POST['pas'] ?? '') === 'clau' ? "document.getElementById('clauBox').hidden = false;" : '' ?></script>
@@ -640,4 +646,4 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 })();
 </script>
 <?php endif; ?>
-<script src="assets/pwd.js"></script><script src="assets/android.js?v=1.70"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>
+<script src="assets/pwd.js"></script><script src="assets/android.js?v=1.71"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>
