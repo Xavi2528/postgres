@@ -68,6 +68,67 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 }
 
+// ---- EN SORTIR DE L'OBRADOR (25/11/2026, l'usuari: «al salir del obrador, preguntar quién sale») ----
+// Surten els que són dins (han fitxat l'entrada): es toca qui surt, posa la seva Clau, se li fitxa la SORTIDA i se surt de l'Obrador.
+// «Sortir sense fitxar» surt igualment; «Cancel·lar» torna als botons. Si no hi ha ningú dins, se surt directament.
+if (isset($_GET['sortir'])) {
+    $dins = []; try { pres_taula(); $dins = array_values(array_filter(pres_treballadors(), fn($x) => !empty($x['g_act']))); } catch (Throwable $e) {}
+    if (!$dins) { header('Location: salir.php'); exit; }
+    $jo = (int)($_SESSION['treb'] ?? 0);
+    head('Sortir');
+    ?>
+<style>
+.obsor{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px}
+.obsor h2{margin:0;font:700 26px system-ui;color:#5d3a17}
+.obsor .ptrebs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;width:min(900px,96vw)}
+.obsor .ptreb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;min-height:120px;font:700 19px system-ui;background:linear-gradient(#e9f7ea,#c8e9cb);border:2px solid #2e7d32;border-radius:12px;cursor:pointer;color:#222}
+.obsor .ptreb .ic{font-size:36px}.obsor .ptreb small{font:600 13px system-ui;color:#2e7d32}.obsor .ptreb.jo{outline:4px solid #e8650c}
+.obsor .peu{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}.obsor .peu a,.obsor .peu button{font:700 18px system-ui;padding:12px 22px;border-radius:10px;text-decoration:none}
+.obsor .avis{font:700 17px system-ui;min-height:22px}.obsor .avis.ok{color:#2e7d32}.obsor .avis.err{color:#b3261e}
+#pClauD{border:0;border-radius:14px;padding:0;width:min(360px,94vw)}#pClauD::backdrop{background:rgba(0,0,0,.45)}
+#pClauD .cap{background:#8a5a2b;color:#fff;padding:10px 14px;font:700 18px system-ui}
+#pClauD .vis{font:700 30px ui-monospace,monospace;text-align:center;letter-spacing:.3em;padding:10px;min-height:44px;background:#fffbea;border-bottom:1px solid #e5dcc0;color:#111}
+#pClauD .tec{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px}
+#pClauD .tec button{font:700 24px system-ui;padding:14px 0;border:1px solid #cfc8b3;border-radius:10px;background:linear-gradient(#fff,#ece6d7);cursor:pointer;color:#111}
+#pClauD .tec .ok{background:linear-gradient(#e9f7ea,#bfe5c3);border-color:#2e7d32;color:#1b5e20}#pClauD .tec .x{color:#b3261e}
+</style>
+<div class="obsor" id="obpres" data-csrf="<?= h(csrf()) ?>">
+ <h2>👋 <?= h(t('Qui surt?')) ?></h2>
+ <p class="mut" style="margin:0"><?= h(t('Toca el teu nom i posa la teva Clau: se\'t fitxa la sortida i se surt de l\'Obrador.')) ?></p>
+ <p class="avis" id="pAvis" role="status"></p>
+ <div class="ptrebs" id="pTrebs">
+ <?php foreach ($dins as $x) echo '<button type="button" class="ptreb' . ((int)$x['g_cod'] === $jo ? ' jo' : '') . '" data-c="' . (int)$x['g_cod'] . '" data-n="' . h(trim((string)$x['g_des'])) . '"><span class="ic">🟢</span>' . h(trim((string)$x['g_des']) ?: '#' . (int)$x['g_cod'])
+     . '<small>' . h(t('Dins des de les')) . ' ' . h(substr((string)$x['g_hore'], 0, 5)) . ((string)$x['g_fec'] !== date('Y-m-d') ? ' (' . h(date('d/m', strtotime((string)$x['g_fec']))) . ')' : '') . '</small></button>'; ?>
+ </div>
+ <div class="peu"><a class="btn sec" href="salir.php" target="_top"><?= h(t('Sortir sense fitxar')) ?></a> <a class="btn sec" href="index.php" target="_top"><?= h(t('Cancel·lar')) ?></a></div>
+</div>
+<dialog id="pClauD" aria-label="<?= h(t('Clau')) ?>">
+ <div class="cap" id="pClauT"></div>
+ <div class="vis" id="pClauV"></div>
+ <div class="tec" id="pClauK"><?php foreach ([7, 8, 9, 4, 5, 6, 1, 2, 3] as $k) echo '<button type="button" data-k="' . $k . '">' . $k . '</button>'; ?>
+  <button type="button" class="x" data-k="X">✕</button><button type="button" data-k="0">0</button><button type="button" class="ok" data-k="OK">✔</button></div>
+</dialog>
+<script>
+(function () {
+  var A = document.getElementById('obpres'), D = document.getElementById('pClauD'), V = document.getElementById('pClauV'), av = document.getElementById('pAvis'), es = document.documentElement.lang === 'es', cur = null, clau = '';
+  function avis(t, err) { av.textContent = t || ''; av.className = 'avis' + (t ? (err ? ' err' : ' ok') : ''); }
+  function pinta() { V.textContent = clau.replace(/./g, '●'); }
+  document.getElementById('pTrebs').addEventListener('click', function (ev) { var b = ev.target.closest('.ptreb'); if (!b) return;
+    cur = b; clau = ''; pinta(); document.getElementById('pClauT').textContent = b.dataset.n + ' · ' + (es ? 'SALIDA' : 'SORTIDA'); D.showModal(); });
+  function envia() { if (!cur) return; var fd = new FormData(); fd.append('csrf', A.dataset.csrf); fd.append('c', cur.dataset.c); fd.append('clau', clau); D.close();
+    fetch('obpres.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { avis(d.error, true); return; }
+      avis(d.msg); setTimeout(function () { window.top.location.href = 'salir.php'; }, 1500); })   // fitxada la sortida → se surt de l'Obrador
+      .catch(function () { avis(es ? 'No se ha podido fichar.' : "No s'ha pogut fitxar.", true); }); }
+  document.getElementById('pClauK').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
+    if (k === 'X') { if (clau) { clau = ''; pinta(); } else D.close(); return; }
+    if (k === 'OK') { envia(); return; }
+    if (clau.length < 40) { clau += k; pinta(); } });
+  document.addEventListener('keydown', function (ev) { if (!D.open) return; if (/^\d$/.test(ev.key)) { clau += ev.key; pinta(); } else if (ev.key === 'Enter') { ev.preventDefault(); envia(); } else if (ev.key === 'Backspace') { clau = clau.slice(0, -1); pinta(); } });
+})();
+</script>
+<?php foot(); exit;
+}
 $err = ''; $trebs = []; $rows = [];
 $mes = preg_match('/^\d{4}-\d{2}$/', (string)($_GET['mes'] ?? '')) ? $_GET['mes'] : date('Y-m');
 try {

@@ -272,7 +272,8 @@ function marc_obrador(string $p): void {
     echo '<div class="obbotons"><h2 class="obnom">' . h((string)($tr['em_des'] ?? t('Obrador'))) . ($obN !== '' ? ' · 🏭 ' . h(trim($obN)) : '') . '</h2>';
     foreach (BOTONS_OBRADOR as [$t, $pg, $ic]) {
         if ($t === '') { echo '<span class="obt buit"></span>'; continue; }
-        if ($t === '__SORTIR__') { echo '<a class="obt sortir" href="salir.php" target="_top">' . icona_f('sortir', 56) . '<span>' . h(t('SORTIR')) . '</span></a>'; continue; }
+        // 25/11/2026 (l'usuari): en sortir de l'obrador es pregunta qui surt (fitxa la sortida de presència) i després se surt
+        if ($t === '__SORTIR__') { echo '<a class="obt sortir" href="obpres.php?sortir=1" target="_top">' . icona_f('sortir', 56) . '<span>' . h(t('SORTIR')) . '</span></a>'; continue; }
         $in = ($ic ? ($ic === 'etiqueta' || $ic === 'calendari' ? icona_f($ic, 56) : icono($ic, 56)) : '') . '<span>' . h(t($t)) . '</span>';
         if ($pg && !pot_entrar($pg)) { echo '<span class="obt off" title="' . h(t('Sense permís')) . '">' . $in . '</span>'; continue; }
         echo $pg ? '<a class="obt" href="' . h($pg) . '" target="pantalla">' . $in . '</a>' : '<span class="obt off" title="' . h(t('Encara no està fet')) . '">' . $in . '</span>';
