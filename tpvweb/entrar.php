@@ -498,7 +498,11 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <?php // 25/11/2026 (l'usuari: «no surt cap avís»): l'avís quedava tapat pel recuadre; ara surt dins del recuadre
 if ($gErr && ($_POST['pas'] ?? '') === 'clau') echo '<p class="aviso" role="alert" style="margin:4px 0 6px;font-size:18px">⚠️ ' . h($gErr) . '</p>'; ?>
 <div class="lrow"><label>🔑 Llave maestra (autoriza este aparato)<input type="text" class="pwd" name="clau" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="text" data-kb-sistema></label>
-<button name="pas" value="clau" formnovalidate>Aceptar</button></div></div><?php // 25/11/2026: formnovalidate: amb el nom buit el navegador no deixava enviar (ara el nom es posa sol) ?>
+<button type="button" class="sec" id="clauVeure" title="Ver lo que se ha escrito" style="padding:6px 10px">👁</button><button name="pas" value="clau" formnovalidate>Aceptar</button></div></div>
+<script>/* 25/11/2026: per comprovar què s'ha escrit (Bloq Num, Bloq Maj, teclat): l'ull ensenya la llave mentre està premut */
+(function () { var v = document.getElementById('clauVeure'), i = document.querySelector('input[name=clau]'); if (!v || !i) return;
+  var mostra = function (s) { i.classList.toggle('pwd', !s); i.style.webkitTextSecurity = s ? 'none' : ''; };
+  v.addEventListener('pointerdown', function (e) { e.preventDefault(); mostra(true); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { v.addEventListener(ev, function () { mostra(false); }); }); })();</script><?php // 25/11/2026: formnovalidate: amb el nom buit el navegador no deixava enviar (ara el nom es posa sol) ?>
 <script>document.getElementById('bClau').addEventListener('click', function () { var b = document.getElementById('clauBox'); b.hidden = !b.hidden; if (!b.hidden) b.querySelector('input').focus(); });
 document.querySelector('input[name=clau]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('button[name=pas][value=clau]').click(); } });   // Enter a la clau = Aceptar
 <?= ($_POST['pas'] ?? '') === 'clau' ? "document.getElementById('clauBox').hidden = false;" : '' ?></script>
