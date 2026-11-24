@@ -494,7 +494,10 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <p class="mut" style="font-size:13px"><?= $esp ? 'Solicitud enviada a la Oficina el ' . h(date('d/m/Y H:i', strtotime((string)$gSol['data']))) . '. Cuando la autoricen, aquí se pedirá tu código y contraseña. · <a href="entrar.php?e=' . h(rawurlencode($slug)) . '&amp;tornar=1">Volver a empezar</a>'
     : 'La solicitud va a la Oficina. Cuando la autoricen, aquí se pedirá tu código y contraseña.' ?></p>
 <?php endif; ?>
-<div id="clauBox" hidden style="position:absolute;top:44px;left:10px;right:10px;z-index:5;background:#fff;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2)"><div class="lrow"><label>🔑 Llave maestra (autoriza este aparato)<input type="text" class="pwd" name="clau" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" data-kb-sistema></label>
+<div id="clauBox" hidden style="position:absolute;top:44px;left:10px;right:10px;z-index:5;background:#fff;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2)">
+<?php // 25/11/2026 (l'usuari: «no surt cap avís»): l'avís quedava tapat pel recuadre; ara surt dins del recuadre
+if ($gErr && ($_POST['pas'] ?? '') === 'clau') echo '<p class="aviso" role="alert" style="margin:4px 0 6px;font-size:18px">⚠️ ' . h($gErr) . '</p>'; ?>
+<div class="lrow"><label>🔑 Llave maestra (autoriza este aparato)<input type="text" class="pwd" name="clau" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" data-kb-sistema></label>
 <button name="pas" value="clau" formnovalidate>Aceptar</button></div></div><?php // 25/11/2026: formnovalidate: amb el nom buit el navegador no deixava enviar (ara el nom es posa sol) ?>
 <script>document.getElementById('bClau').addEventListener('click', function () { var b = document.getElementById('clauBox'); b.hidden = !b.hidden; if (!b.hidden) b.querySelector('input').focus(); });
 document.querySelector('input[name=clau]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('button[name=pas][value=clau]').click(); } });   // Enter a la clau = Aceptar
