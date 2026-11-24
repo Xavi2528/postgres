@@ -5,6 +5,11 @@
 // (taronja brillant amb el circuit, anell blau i lletra blanca).
 declare(strict_types=1);
 header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
+// 24/11/2026 (l'usuari): a dalt a la dreta, el nom del domini sense www ni l'extensió: fleca360.com → «fleca360», cangirabent.es → «Cangirabent»
+$domini = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
+$domini = (string)preg_replace('/^www\./', '', $domini);
+$domini = preg_match('/^([a-z0-9-]{1,60})(\.[a-z0-9.-]+)?$/', $domini, $m) && !in_array($m[1], ['localhost', '127'], true) ? $m[1] : '';
+if ($domini !== '' && $domini !== 'fleca360') $domini = ucfirst($domini);
 ?><!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>fleca360</title>
@@ -46,9 +51,14 @@ a.ico.off{filter:grayscale(.75) brightness(1.05);opacity:.6;cursor:default}
 a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
 @media (max-width:820px){.cap{flex-direction:column-reverse;gap:22px;text-align:center}.logo{width:170px;height:170px;border-radius:26px}.lemes li{font-size:15px}}
 @media (max-width:520px){a.ico{width:150px;height:160px;border-radius:22px}.anell{width:70px;height:70px}a.ico svg{width:38px;height:38px}a.ico b{font-size:20px}a.ico span{font-size:12px}.opc{gap:14px}}
+.emp{position:fixed;top:14px;right:18px;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;
+      background:#fff;border:2px solid var(--or2);box-shadow:0 3px 10px rgba(166,60,4,.18);font-weight:800;font-size:17px;color:var(--or3);max-width:min(420px,70vw)}
+.emp span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:820px){.emp{position:static;align-self:flex-end;margin:-10px 0 -20px}}
 @media (prefers-reduced-motion:reduce){a.ico{transition:none}a.ico:hover{transform:none}}
 </style></head>
 <body>
+<?php if ($domini !== ''): ?><div class="emp"><span><?=htmlspecialchars($domini, ENT_QUOTES, 'UTF-8') ?></span></div><?php endif; ?>
 <header class="cap">
   <ul class="lemes">
     <li><b>FLECA360</b> — Tecnología práctica al servicio del oficio panadero</li>
