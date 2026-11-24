@@ -222,18 +222,15 @@ $fila = function (int $i, array $l) use ($val, $noms, $ives, $series): string {
 @media (max-width:900px){.prd{grid-template-columns:1fr}.prd .pllista{max-height:30vh}}
 </style>
 <?php if (!$nou): ?><form method="post" id="fesb" action="predefinits.php"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"><input type="hidden" name="orig" value="<?= (int)$f['g_cod'] ?>"></form><?php endif; ?>
-<div class="prd">
- <div class="pllista"><input type="search" id="pfiltre" placeholder="<?= h(t('Filtrar...')) ?>" aria-label="<?= h(t('Filtrar')) ?>"><table><tbody>
- <?php foreach ($llista as $x) { $c = (int)$x['g_cod'];
-     echo '<tr data-c="' . $c . '"' . (!$nou && $c === (int)$f['g_cod'] ? ' class="on"' : '') . '><td class="n">' . $c . '</td><td>' . h((string)$x['g_des']) . '<br><small>' . h((string)($x['tipus'] ?? '')) . ' · ' . ($nlin[(string)$c] ?? 0) . ' ' . h(t('línies')) . '</small></td></tr>'; }
-   if (!$llista) echo '<tr><td class="mut">' . h(t('Encara no hi ha cap predefinit.')) . '</td></tr>'; ?>
- </tbody></table></div>
+<div class="prd" style="grid-template-columns:minmax(0,1fr)">
+ <?php // 25/11/2026 (l'usuari): la llista de l'esquerra fora: els predefinits es busquen a la lupa (F2), com a les altres fitxes ?>
  <form method="post" id="fitxa" class="fitxa" action="predefinits.php" autocomplete="off" data-msg-esb="<?= h(t('Segur que vols esborrar el predefinit') . ' ' . $f['g_cod'] . '?') ?>"
    data-msg-copia="<?= h(t('Copiar les línies del predefinit número:')) ?>">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="orig" value="<?= $nou ? '' : (int)$f['g_cod'] ?>">
   <div class="pcap">
-   <label class="c"><span><?= h(t('Predefinit')) ?></span><input name="g_cod" id="codi" class="n" style="width:8ch" inputmode="numeric" value="<?= h((string)$f['g_cod']) ?>" placeholder="<?= h(t('(nou)')) ?>" title="<?= h(t('Número + Enter: obre el predefinit (si no existeix, en fa l\'alta)')) ?>"<?= $nou ? ' data-anar="predefinits.php?c="' : ' readonly' ?>></label>
-   <label class="c"><span><?= h(t('Descripció')) ?></span><input name="g_des" maxlength="25" style="width:28ch" value="<?= h((string)$f['g_des']) ?>" required<?= $nou ? ' autofocus' : '' ?>></label>
+<?php // 25/11/2026 (l'usuari): com les altres fitxes: s'entra en blanc amb el cursor al Codi; codi + Intro obre el predefinit (o en fa l'alta); la llista, a la lupa ?>
+   <label class="c"><span><?= h(t('Predefinit')) ?></span><input name="g_cod" id="codi" class="n" style="width:8ch" inputmode="numeric" value="<?= h((string)$f['g_cod']) ?>" data-orig="<?= $nou ? '' : (int)$f['g_cod'] ?>" title="<?= h(t('Número + Intro: obre el predefinit (si no existeix, en fa l\'alta). La llista, a la lupa (F2).')) ?>" data-anar="predefinits.php?c="<?= $cod === null ? ' autofocus' : '' ?>></label>
+   <label class="c"><span><?= h(t('Descripció')) ?></span><input name="g_des" maxlength="25" style="width:28ch" value="<?= h((string)$f['g_des']) ?>"<?= $cod === null ? '' : ' required' ?><?= $nou && $cod !== null ? ' autofocus' : '' ?>></label>
    <label class="c"><span><?= h(t('Tipus Apunt')) ?></span><?= rej_sel('g_tip', $tipus, (string)(($f['g_tip'] ?? '') !== '' && $f['g_tip'] !== null ? $f['g_tip'] : (array_key_first($tipus) ?? ''))) ?></label>
    <b><?= $nou ? h(t('Predefinit nou')) : '' ?></b>
   </div>
@@ -255,6 +252,8 @@ $fila = function (int $i, array $l) use ($val, $noms, $ives, $series): string {
   var fl = document.getElementById('pfiltre');
   if (fl) fl.addEventListener('input', function () { var v = fl.value.trim().toLowerCase(); document.querySelectorAll('.pllista tr[data-c]').forEach(function (tr) { tr.hidden = v !== '' && tr.textContent.toLowerCase().indexOf(v) < 0; }); });
   var form = document.getElementById('fitxa');
+  // si a un predefinit obert s'escriu un altre codi i no es prem Intro, en desar es desa el que hi havia (no es canvia de número)
+  form.addEventListener('submit', function () { var c = document.getElementById('codi'); if (c && c.dataset.orig) c.value = c.dataset.orig; }, true);
   // Nom de la subcompta de la línia
   form.addEventListener('change', function (ev) {
     var e = ev.target; if (!e.classList || !e.classList.contains('pcta')) return;
