@@ -11,7 +11,7 @@ $domini = (string)preg_replace('/^www\./', '', $domini);
 $domini = preg_match('/^([a-z0-9-]{1,60})(\.[a-z0-9.-]+)?$/', $domini, $m) && !in_array($m[1], ['localhost', '127'], true) ? $m[1] : '';
 if ($domini !== '' && $domini !== 'fleca360') $domini = ucfirst($domini);
 ?><!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>fleca360</title>
 <meta name="theme-color" content="#e8650c"><link rel="icon" href="tpvweb/assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="tpvweb/assets/icon-192.png?v=2">
 <style>
@@ -61,24 +61,24 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
 <?php if ($domini !== ''): ?><div class="emp"><span><?=htmlspecialchars($domini, ENT_QUOTES, 'UTF-8') ?></span></div><?php endif; ?>
 <header class="cap">
   <ul class="lemes">
-    <li><b>FLECA360</b> — Tecnología práctica al servicio del oficio panadero</li>
-    <li><b>FLECA360</b> — El ritmo del obrador, el orden de una gestión completa</li>
-    <li><b>FLECA360</b> — Hecho con conocimiento de panadería, pensado para trabajar mejor</li>
+    <li><b>FLECA360</b> — Tecnologia pràctica al servei de l'ofici de forner</li>
+    <li><b>FLECA360</b> — El ritme de l'obrador, l'ordre d'una gestió completa</li>
+    <li><b>FLECA360</b> — Fet amb coneixement de fleca, pensat per treballar millor</li>
   </ul>
   <img class="logo" src="tpvweb/assets/icon-512.png?v=2" alt="FLECA360">
 </header>
-<nav class="opc" aria-label="Entradas">
+<nav class="opc" aria-label="Entrades">
   <a class="ico" href="tpvweb/" accesskey="t">
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-5h4v5"/></svg></span>
-    <b>TIENDA</b><span>Caja (TPV)</span></a>
+    <b>BOTIGA</b><span>Caixa (TPV)</span></a>
   <a class="ico" href="erpweb/login.php?m=oficina" accesskey="o">
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 10h4a1 1 0 0 1 1 1v10"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/></svg></span>
-    <b>OFICINA</b><span>Gestión (ERP)</span></a>
+    <b>OFICINA</b><span>Gestió (ERP)</span></a>
   <a class="ico" href="erpweb/login.php?m=obrador" accesskey="b">
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20V10h14v10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9 15h6"/></svg></span>
-    <b>OBRADOR</b><span>Producción y pedidos</span></a>
-  <a class="ico off" aria-disabled="true" title="En preparación">
+    <b>OBRADOR</b><span>Producció i comandes</span></a>
+  <a class="ico off" aria-disabled="true" title="En preparació">
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 6h6M9 10h6"/><path d="M10 18h4"/></svg></span>
-    <b>PDA</b><span>En preparación</span></a>
+    <b>PDA</b><span>En preparació</span></a>
 </nav>
 </body></html>
