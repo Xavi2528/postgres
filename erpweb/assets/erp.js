@@ -502,7 +502,10 @@
   var CAMPS_SUBCTA = 'input[data-cerca="subctes"],input[data-subcta],input[name="art_cta"],input[name="g_ctd"],input[name="g_par"],input[name="em_cta"],input[name="tq_em_cta"]';
   function ompleSubcta(i) {
     if (!i || i.readOnly || !i.matches || !i.matches(CAMPS_SUBCTA)) return;
-    var v = i.value.trim(), p = v.indexOf('*'); if (p < 0) return;
+    // 25/11/2026 (l'usuari): també amb el «+» al mig (57+1 → 570000001), com FACWIN; el «+» només si als dos costats hi ha xifres
+    var v = i.value.trim(), p = v.indexOf('*');
+    if (p < 0 && /^\d+\+\d*$/.test(v)) { p = v.indexOf('+'); v = v.replace('+', '*'); }
+    if (p < 0) return;
     var a = v.slice(0, p).replace(/\*/g, ''), b = v.slice(p + 1).replace(/\*/g, '');
     var nou = a + '0'.repeat(Math.max(0, SUBL - a.length - b.length)) + b;
     if (nou !== i.value) { i.value = nou; i.dispatchEvent(new Event('input', { bubbles: true })); }

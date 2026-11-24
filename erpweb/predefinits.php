@@ -197,7 +197,8 @@ $fila = function (int $i, array $l) use ($val, $noms, $ives, $series): string {
     $tras = $val($l, 'lin_tras'); if ($tras === '0') $tras = '';
     $ser = strtoupper($val($l, 'lin_ser')) === 'H' ? 'H' : 'D';
     return '<tr>'
-        . '<td>' . rej_in($p . '[n]', $l ? ($l['lin_num'] ?? '') : '', 3, ' class="n" inputmode="numeric" title="' . h(t("Ordre de la línia")) . '"') . '</td>'
+        // 25/11/2026 (l'usuari): el número de línia és automàtic (1, 2, 3... per ordre), no s'escriu
+        . '<td>' . rej_in($p . '[n]', (string)($i + 1), 3, ' class="n pnum" readonly tabindex="-1" title="' . h(t("Número de línia (automàtic)")) . '"') . '</td>'
         . '<td>' . rej_in($p . '[cta]', $cta, 15, ' class="pcta" maxlength="10" list="pd-cta" data-cerca="subctes" data-cerca-titol="' . h(t('Cercar subcompta')) . ' (F2)"') . '</td>'
         . '<td class="ro pnom">' . h($noms[$cta] ?? '') . '</td>'
         . '<td>' . rej_in($p . '[des]', $val($l, 'lin_des'), 24, ' maxlength="30" list="pd-des"') . '</td>'
@@ -252,6 +253,9 @@ $fila = function (int $i, array $l) use ($val, $noms, $ives, $series): string {
   var fl = document.getElementById('pfiltre');
   if (fl) fl.addEventListener('input', function () { var v = fl.value.trim().toLowerCase(); document.querySelectorAll('.pllista tr[data-c]').forEach(function (tr) { tr.hidden = v !== '' && tr.textContent.toLowerCase().indexOf(v) < 0; }); });
   var form = document.getElementById('fitxa');
+  // número de línia automàtic: 1, 2, 3... per ordre (també a les files noves que s'afegeixen soles)
+  function renum() { form.querySelectorAll('input.pnum, input[name$="[n]"]').forEach(function (e, k) { e.value = k + 1; e.readOnly = true; e.tabIndex = -1; e.classList.add('pnum'); }); }
+  renum(); form.addEventListener('input', function () { setTimeout(renum, 0); }); form.addEventListener('submit', renum, true);
   // si a un predefinit obert s'escriu un altre codi i no es prem Intro, en desar es desa el que hi havia (no es canvia de número)
   form.addEventListener('submit', function () { var c = document.getElementById('codi'); if (c && c.dataset.orig) c.value = c.dataset.orig; }, true);
   // Nom de la subcompta de la línia
