@@ -10,7 +10,7 @@
   function q3(x) { return x ? String(Math.round(x * 1000) / 1000).replace('.', ',') : ''; }
   function avis(t, err) { var a = $('obavis'); a.textContent = t || ''; a.className = 'obavis' + (err ? ' err' : ''); }
   function post(f, dades) { var fd = new FormData($('fob')); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
-    return fetch('obcompra.php?t=' + arrel.dataset.t + (f ? '&f=' + f : ''), { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { top.location = 'login.php'; throw new Error('sessió'); } return r.json(); }); }
+    return fetch('obcompra.php?t=' + arrel.dataset.t + (f ? '&f=' + f : ''), { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { try { top.__deixaSortir(); } catch (x) {} top.location = 'login.php'; throw new Error('sessió'); } return r.json(); }); }
   // ---- 1a pantalla ----
   $('obdocs').addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-k]'); if (!tr) return;
     document.querySelectorAll('#obdocs tr').forEach(function (x) { x.classList.toggle('on', x === tr); });

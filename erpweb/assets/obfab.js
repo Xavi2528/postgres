@@ -21,7 +21,7 @@
   function vista(v) { arrel.classList.toggle('inici', v === 'inici'); arrel.classList.toggle('acabar', v === 'acabar'); }   // inici = llista · '' = NOU · acabar = PECES
   function post(f, dades) { var fd = new FormData($('fob')); Object.keys(dades || {}).forEach(function (k) { fd.append(k, dades[k]); });
     return fetch('obfab.php' + (f ? '?f=' + f : ''), { method: 'POST', body: fd, credentials: 'same-origin' })
-      .then(function (r) { if (r.status === 401) { top.location = 'login.php'; return '{}'; } return r.text(); })
+      .then(function (r) { if (r.status === 401) { try { top.__deixaSortir(); } catch (x) {} top.location = 'login.php'; return '{}'; } return r.text(); })
       .then(function (t) { try { return JSON.parse(t); } catch (e) { return { error: t || 'Error' }; } }, function () { return { error: es ? 'Sin conexión con el servidor.' : 'Sense connexió amb el servidor.' }; }); }
   function td(tr, v, cls) { var c = document.createElement('td'); c.textContent = v; if (cls) c.className = cls; tr.appendChild(c); return c; }
   function buit(tb, n, txt) { var tr = document.createElement('tr'); td(tr, txt).colSpan = n; tb.appendChild(tr); }

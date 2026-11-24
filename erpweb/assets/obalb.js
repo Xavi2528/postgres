@@ -12,7 +12,7 @@
   function avis(t, err) { var a = $('obavis'); a.textContent = t || ''; a.className = 'obavis' + (err ? ' err' : ''); }
   function vista(v) { arrel.classList.remove('inici', 'triacli'); if (v) arrel.classList.add(v); }
   function post(f, dades) { var fd = new FormData($('fob')); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
-    return fetch('obalb.php' + (f ? '?f=' + f : ''), { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { top.location = 'login.php'; throw new Error('sessió'); } return r.json(); }); }
+    return fetch('obalb.php' + (f ? '?f=' + f : ''), { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { try { top.__deixaSortir(); } catch (x) {} top.location = 'login.php'; throw new Error('sessió'); } return r.json(); }); }
   function td(tr, v, cls) { var c = document.createElement('td'); c.textContent = v; if (cls) c.className = cls; tr.appendChild(c); }
   // ============ 1) Últims albarans ============
   function carrega() { post('llista', filtre).then(function (d) { if (d.error) { avis(d.error, true); return; } docs = d.files; docSel = docs.length - 1; pintaDocs(); }); }

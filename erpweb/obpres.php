@@ -118,7 +118,7 @@ if (isset($_GET['sortir'])) {
   function envia() { if (!cur) return; var fd = new FormData(); fd.append('csrf', A.dataset.csrf); fd.append('c', cur.dataset.c); fd.append('clau', clau); D.close();
     fetch('obpres.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { avis(d.error, true); return; }
-      avis(d.msg); setTimeout(function () { window.top.location.href = 'salir.php'; }, 1500); })   // fitxada la sortida → se surt de l'Obrador
+      avis(d.msg); setTimeout(function () { try { window.top.__deixaSortir(); } catch (x) {} window.top.location.href = 'salir.php'; }, 1500); })   // fitxada la sortida → se surt de l'Obrador
       .catch(function () { avis(es ? 'No se ha podido fichar.' : "No s'ha pogut fitxar.", true); }); }
   document.getElementById('pClauK').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
     if (k === 'X') { if (clau) { clau = ''; pinta(); } else D.close(); return; }

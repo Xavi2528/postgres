@@ -6,8 +6,30 @@
   var dins = false; try { dins = window.top !== window.self; } catch (e) { dins = true; }
   if (dins) {
     // L'entrada (sessió caducada) i el marc sencer sempre a la finestra de dalt, mai dins d'una altra
-    if (document.body.classList.contains('entrar') || document.body.classList.contains('marc')) { top.location.href = location.href; return; }
+    if (document.body.classList.contains('entrar') || document.body.classList.contains('marc')) { try { top.__deixaSortir(); } catch (e) {} top.location.href = location.href; return; }
     document.body.classList.add('dins');   // navegador sense Sec-Fetch-Dest: amaga la capçalera repetida
+  }
+  // ---- 25/11/2026 (l'usuari: «que no es pugui tancar amb la X» i «pantalla completa del tot») ----
+  // El marc (Oficina i Obrador) avisa abans de tancar la finestra o la pestanya («Vols sortir del lloc?»). Les sortides de debò
+  // (Sortir, enllaços i formularis cap a la finestra de dalt, sessió caducada) ho diuen abans amb top.__deixaSortir().
+  // I es posa a pantalla completa al primer toc (el navegador exigeix un toc), si no està instal·lada com a aplicació.
+  if (!dins && document.body.classList.contains('marc')) {
+    var deixa = false, deixaT = 0;
+    window.__deixaSortir = function () { deixa = true; clearTimeout(deixaT); deixaT = setTimeout(function () { deixa = false; }, 5000); };
+    window.addEventListener('beforeunload', function (e) { if (deixa) return; e.preventDefault(); e.returnValue = ''; });
+    var app = window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches);
+    var vigila = function (doc) {
+      if (!doc || doc.__vigilat) return; doc.__vigilat = 1;
+      doc.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[target="_top"]'); if (a) window.__deixaSortir(); }, true);
+      doc.addEventListener('submit', function (e) { if ((e.target.getAttribute('target') || '') === '_top') window.__deixaSortir(); }, true);
+      doc.addEventListener('pointerdown', function (e) {
+        if (app || document.fullscreenElement || !document.documentElement.requestFullscreen || sessionStorage.getItem('erp_nofs')) return;
+        if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;   // tauleta: no amb el teclat obert
+        document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
+      }, true);
+    };
+    vigila(document);
+    document.querySelectorAll('iframe').forEach(function (f) { try { vigila(f.contentDocument); } catch (x) {} f.addEventListener('load', function () { try { vigila(f.contentDocument); } catch (x) {} }); });
   }
   // ---- Document d'un altre any (22/11/2026, l'usuari): si la data no és de l'exercici de treball, dues preguntes i la contrasenya
   //      del treballador (o la llau mestra) abans de gravar. El servidor ho torna a comprovar (control_any_doc).
@@ -374,8 +396,9 @@
     var instalada = window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
     if (instalada || !document.documentElement.requestFullscreen) pc.hidden = true;
     pc.addEventListener('click', function () {
-      if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
-      else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
+      // 25/11/2026: si se'n surt amb el botó, ja no s'hi torna sola al tocar (fins que es torni a prémer)
+      if (document.fullscreenElement) { try { sessionStorage.setItem('erp_nofs', '1'); } catch (e) {} document.exitFullscreen().catch(function () {}); }
+      else { try { sessionStorage.removeItem('erp_nofs'); } catch (e) {} document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {}); }
     });
     // En pantalla completa l'Esc el fan servir les pantalles (com FACWIN: desar/sortir del document), no el navegador per reduir-la.
     // Keyboard Lock (Chrome/Edge): Esc curt arriba a la pàgina; per sortir de la pantalla completa, mantenir Esc premut o el botó.
@@ -390,6 +413,7 @@
   // 25/11/2026 (l'usuari): a l'Oficina, en sortir es pregunta qui surt (salir.php); per això ja no es tanca la sessió d'amagat
   if (tancar) tancar.addEventListener('click', function (ev) {
     ev.preventDefault();
+    try { top.__deixaSortir(); } catch (e) {}
     try { top.location.href = tancar.getAttribute('href') || 'salir.php'; } catch (e) { location.href = 'salir.php'; }
   });
 

@@ -119,7 +119,7 @@ head('Magatzem');
   var us = [], usSel = -1, albs = [], AVUI = D.avui;
   function avis(t, err) { var a = $('obavis'); a.textContent = t || ''; a.className = 'obavis' + (err ? ' err' : ''); }
   function post(f, dades) { var fd = new FormData($('fob')); Object.keys(dades || {}).forEach(function (k) { fd.append(k, dades[k]); });
-    return fetch('materia.php?f=' + f, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { top.location = 'login.php'; return '{}'; } return r.text(); })
+    return fetch('materia.php?f=' + f, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { try { top.__deixaSortir(); } catch (x) {} top.location = 'login.php'; return '{}'; } return r.text(); })
       .then(function (t) { try { return JSON.parse(t); } catch (e) { return { error: t || 'Error' }; } }, function () { return { error: es ? 'Sin conexión con el servidor.' : 'Sense connexió amb el servidor.' }; }); }
   function pregunta(t) { return window.erpPregunta ? window.erpPregunta(t) : Promise.resolve(confirm(t)); }
   function td(tr, v, cls) { var c = document.createElement('td'); c.textContent = v == null ? '' : v; if (cls) c.className = cls; tr.appendChild(c); return c; }

@@ -5,7 +5,7 @@ require __DIR__ . '/inc/app.php';
 require_login();
 if (en_marc()) {   // p. ex. després de canviar d'empresa: es torna a carregar el marc sencer, no un marc dins d'un altre
     header('Content-Type: text/html; charset=utf-8');
-    echo '<!doctype html><meta charset="utf-8"><title>Oficina</title><script>top.location.href = "index.php";</script><a href="index.php" target="_top">Continuar</a>';
+    echo '<!doctype html><meta charset="utf-8"><title>Oficina</title><script>try { top.__deixaSortir(); } catch (e) {} top.location.href = "index.php";</script><a href="index.php" target="_top">Continuar</a>';
     exit;
 }
 $p = (string)($_GET['p'] ?? '');

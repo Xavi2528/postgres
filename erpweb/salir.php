@@ -21,7 +21,7 @@ if (!empty($_SESSION['ok']) && empty($_SESSION['obrador'])) {
             registre('sortir', 'surt: ' . $qui . ((int)$tr['g_cod'] !== (int)($_SESSION['treb'] ?? 0) ? ' (la sessió era de ' . ($_SESSION['usuari'] ?? '?') . ')' : ''));
             actiu_treure(); $_SESSION = []; session_destroy();
             header('Cache-Control: no-store');
-            echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.location.replace("../"); } catch (e) { location.replace("../"); }</script>'
+            echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../"); } catch (e) { location.replace("../"); }</script>'
                . '<noscript><meta http-equiv="refresh" content="0;url=../"></noscript>';
             exit;
         }
@@ -59,7 +59,7 @@ body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4e
     if (k === 'X') c = c.slice(0, -1); else if (k === 'C') c = ''; else if (c.length < 40) c += k; pinta(); });
   document.addEventListener('keydown', function (e) { if (e.target.tagName === 'SELECT') return; if (/^\d$/.test(e.key)) { c += e.key; pinta(); } else if (e.key === 'Backspace') { c = c.slice(0, -1); pinta(); } });
   // dins del marc de l'Oficina: la pantalla de sortir ocupa tota la finestra
-  try { if (window.top !== window) window.top.location.replace(location.href); } catch (e) {}
+  try { if (window.top !== window) { try { window.top.__deixaSortir(); } catch (x) {} window.top.location.replace(location.href); } } catch (e) {}
 })();
 </script>
 </body></html><?php
@@ -68,5 +68,5 @@ body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4e
 if (!empty($_SESSION['ok'])) { registre('sortir'); actiu_treure(); }   // registre d'activitat i usuaris actius
 $_SESSION = []; session_destroy();
 header('Cache-Control: no-store');
-echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.location.replace("../"); } catch (e) { location.replace("../"); }</script>'
+echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../"); } catch (e) { location.replace("../"); }</script>'
    . '<noscript><meta http-equiv="refresh" content="0;url=../"></noscript>';
