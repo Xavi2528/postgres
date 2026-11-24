@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 const MENUS = [
     'Empresa' => [['Seleccionar', 'empresa.php'], ['Copiar', null], '-', ['Sense Fons', null], ['Series', 'series.php'], ['Tipus d\'IVA', 'tives.php'], '-',
-                  ['Treballadors', 'treballadors.php'], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', 'terminal.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], ['Sortir', 'salir.php']],
+                  ['Treballadors', 'treballadors.php'], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', 'terminal.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['APPCC', 'appcc.php?m=conf', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], ['Sortir', 'salir.php']],
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Grups Generals', 'fitxes_tpv.php', 'nova'], ['Envasos', 'envasos.php', 'nova']],   // 1.49: fitxes de grups (com FACWIN)   // els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
     // 1.60: comanda → albarà → factura, com les compres · 1.77: 'nova' (fora del semàfor, que va per la posició de les opcions de FACWIN)
     'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], ['Comandes pendents', 'comandes.php', 'nova'], ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
@@ -255,7 +255,7 @@ function marc(string $p): void {
 }
 // ---- Mode obrador (com FACWIN quan el terminal té Botiga): sense menús, botons grans com un TPV ----
 const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; null = encara no fet; '' = forat)
-    ['Presencia', 'obpres.php', 'clients'], ['APPCC', null, ''], ['Fabricació', 'obfab.php', 'article'],
+    ['Presencia', 'obpres.php', 'clients'], ['APPCC', 'appcc.php', 'apunt'],   // 25/11/2026: APPCC fet ['Fabricació', 'obfab.php', 'article'],
     ['Comanda Compra', 'obcompra.php?t=com', 'proveidors'], ['ETIQUETA', null, 'etiqueta'], ['Albarans de Compra', 'obcompra.php?t=alb', 'compra'],
     ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', 'encarrecs_display.php', 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
     ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],

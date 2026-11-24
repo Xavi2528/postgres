@@ -387,12 +387,10 @@
 
   // ---- X de dalt a la dreta: tanca la sessió i, si el navegador ho deixa, la finestra; si no, torna a l'entrada ----
   var tancar = document.getElementById('tancar');
+  // 25/11/2026 (l'usuari): a l'Oficina, en sortir es pregunta qui surt (salir.php); per això ja no es tanca la sessió d'amagat
   if (tancar) tancar.addEventListener('click', function (ev) {
     ev.preventDefault();
-    fetch('salir.php', { credentials: 'same-origin', redirect: 'manual' }).catch(function () {}).then(function () {
-      try { window.close(); } catch (e) {}
-      setTimeout(function () { try { top.location.href = '../'; } catch (e) { location.href = '../'; } }, 300);   // el navegador no deixa tancar-la: 1.67 surt del tot, a la portada
-    });
+    try { top.location.href = tancar.getAttribute('href') || 'salir.php'; } catch (e) { location.href = 'salir.php'; }
   });
 
   // ---- Claus (1.40): caselles de text amb els caràcters tapats (class="pwd"), perquè el navegador no demani desar la contrasenya.
