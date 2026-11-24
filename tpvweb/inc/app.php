@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '3.06 · 25/11/2026';   // 3.06: Olvidar este aparato, una sessió per programa, llave maestra (🔑 visible, 👁, les dues llaves), teclat de tauleta, Salir al teclat, MOVIMENTS a Funcions, Esc a pantalla completa ·3.02: Funcions > COMPRES (pantalla de l'Obrador de l'Oficina, oficina.php → erpweb/pont.php) · 3.04: i FABRICACIÓ a la botiga · 3.05: fabricació automàtica si no hi ha estoc (SÍ / NO)   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '3.06 · 24/11/2026';   // 3.06: Olvidar este aparato, una sessió per programa, llave maestra (🔑 visible, 👁, les dues llaves), teclat de tauleta, Salir al teclat, MOVIMENTS a Funcions, Esc a pantalla completa ·3.02: Funcions > COMPRES (pantalla de l'Obrador de l'Oficina, oficina.php → erpweb/pont.php) · 3.04: i FABRICACIÓ a la botiga · 3.05: fabricació automàtica si no hi ha estoc (SÍ / NO)   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
