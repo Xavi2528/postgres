@@ -235,17 +235,25 @@ function actius_t(): string {
     catch (Throwable $e) { error_log('tpvweb actius: ' . $e->getMessage()); $t = ''; }
     return $t;
 }
-function actiu_tpv(): void {
-    if (empty($_SESSION['ok']) || (int)($_SESSION['act_vist'] ?? 0) > time() - 60) return;
+/** Torna false si aquesta sessió l'ha tancada una altra entrada del mateix usuari (25/11/2026: un usuari només pot ser dins una vegada,
+ *  a la caixa, l'Oficina o l'Obrador; en entrar en un altre lloc es pot tancar aquesta). Es mira a cada petició (és la clau primària). */
+function actiu_tpv(): bool {
+    if (empty($_SESSION['ok'])) return true;
+    $t = actius_t(); if ($t === '') return true;
+    if (!empty($_SESSION['act_dins']) && !empty($_SESSION['act_id'])) {
+        try { if (!q1("SELECT 1 x FROM $t WHERE clau = ?", [$_SESSION['act_id']])) return false; } catch (Throwable $e) {}
+    }
+    if ((int)($_SESSION['act_vist'] ?? 0) > time() - 60) return true;
     $_SESSION['act_vist'] = time();
-    $t = actius_t(); if ($t === '') return;
     $_SESSION['act_id'] ??= bin2hex(random_bytes(8));
     try {
-        ex("INSERT INTO $t (clau, app, tienda, terminal, usuari, aparell, ip, entrada, ult) VALUES (?, 'TPV', ?, ?, ?, ?, ?, NOW(), NOW())
-            ON DUPLICATE KEY UPDATE tienda = VALUES(tienda), terminal = VALUES(terminal), usuari = VALUES(usuari), aparell = VALUES(aparell), ip = VALUES(ip), ult = NOW()",
-           [$_SESSION['act_id'], (int)($_SESSION['tienda_cod'] ?? 0) ?: null, term_assignat() ?: null, mb_substr((string)($_SESSION['usuario_nom'] ?? ''), 0, 40) ?: null,
-            mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+        ex("INSERT INTO $t (clau, app, tienda, terminal, treb, usuari, aparell, ip, entrada, ult) VALUES (?, 'TPV', ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            ON DUPLICATE KEY UPDATE tienda = VALUES(tienda), terminal = VALUES(terminal), treb = VALUES(treb), usuari = VALUES(usuari), aparell = VALUES(aparell), ip = VALUES(ip), ult = NOW()",
+           [$_SESSION['act_id'], (int)($_SESSION['tienda_cod'] ?? 0) ?: null, term_assignat() ?: null, !empty($_SESSION['treb_cod']) ? (int)$_SESSION['treb_cod'] : null,
+            mb_substr((string)($_SESSION['usuario_nom'] ?? ''), 0, 40) ?: null, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+        $_SESSION['act_dins'] = 1;
     } catch (Throwable $e) { error_log('tpvweb actius: ' . $e->getMessage()); }
+    return true;
 }
 function actiu_tpv_treure(): void {
     if (empty($_SESSION['act_id']) || ($t = actius_t()) === '') return;

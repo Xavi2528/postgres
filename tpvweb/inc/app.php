@@ -388,7 +388,12 @@ function require_login(bool $api = false): void {
     // Cada aparell ha de ser un terminal (fitxa a Gestió > Terminals): si aquest encara no ho és, primer el tria o el dona d'alta
     $pag = basename($_SERVER['SCRIPT_NAME']);
     registre_tpv_post($api);   // registre d'activitat: cada desar i cada acció de la caixa que escriu
-    actiu_tpv();               // usuaris actius (com a molt un cop per minut; la caixa oberta pregunta sovint a l'API)
+    if (!actiu_tpv()) {        // usuaris actius (com a molt un cop per minut; la caixa oberta pregunta sovint a l'API)
+        // 25/11/2026: el mateix usuari ha entrat en un altre lloc i ha tancat aquesta sessió
+        registre_tpv('fora', 'sessió tancada: el mateix usuari ha entrat en un altre lloc'); $_SESSION = []; session_destroy();
+        if ($api) json_out(['error' => 'Se ha cerrado esta sesión: este usuario ha entrado en otro aparato.', 'fora' => 1], 401);
+        header('Location: login.php'); exit;
+    }
     if (!$api && $pag === 'caja.php') {
         if (!term_assignat()) { header('Location: aparell.php'); exit; }
         term_apuntar_entrada();

@@ -87,7 +87,7 @@ function treb_empresa_sync(?array $emp, array $tiendas, string $codigo, string $
 $gate = null; $gErr = ''; $gTie = null; $gSol = null; $entTie = null;
 $bdG = (string)($emp['base_datos'] ?? '');
 if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) => !empty($t['en_empresa'])) && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor'
-    && !isset($_POST['codigo']) && !isset($_POST['adm']) && !isset($_POST['desbloquear'])) {
+    && !isset($_POST['codigo']) && !isset($_POST['adm']) && !isset($_POST['desbloquear']) && !isset($_POST['echar'])) {
     try {
         $pdG = pdo_mysql(''); $dispG = disp_token();
         $pdG->exec("CREATE TABLE IF NOT EXISTS `$bdG`.terminal_sol (id INT NOT NULL AUTO_INCREMENT, data DATETIME NULL, tipus VARCHAR(10) NULL, tienda INT NULL, ter_vol INT NULL,
@@ -168,7 +168,59 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
     } catch (Throwable $e) { error_log('tpvweb entrar passos: ' . $e->getMessage()); $gate = null; $entTie = null; }   // si falla, l'entrada de sempre
 }
 $okDesb = '';
-if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {     // entrada bloqueada: se quita con la llave maestra
+/** Codi de treballador de l'entrada (el de la botiga, o el codi de l'usuari si és un número). */
+$trebDe = fn(array $acc): int => $acc['tienda']['tra_cod'] !== null ? (int)$acc['tienda']['tra_cod'] : (ctype_digit((string)$acc['usuario']['codigo']) ? (int)$acc['usuario']['codigo'] : 0);
+/** Taula d'usuaris actius on mira la caixa d'aquesta botiga: la de la base de l'empresa (botiga directa) o la de la base de la botiga. */
+$actiusDe = function (array $acc) use ($emp): string {
+    $b = !empty($acc['tienda']['en_empresa']) ? (string)($emp['base_datos'] ?? '') : (string)($acc['tienda']['db_nombre'] ?? '');
+    return nombre_base_ok($b) ? "`$b`.actius" : '';
+};
+/** 25/11/2026: sessions obertes d'aquest treballador (caixa fins a 16 h sense moure's, Oficina i Obrador fins a 4 h, com caduquen les sessions). */
+$dinsAltres = function (array $acc) use ($trebDe, $actiusDe): array {
+    $tc = $trebDe($acc); $T = $actiusDe($acc); if ($tc < 1 || $T === '') return [];
+    try { $s = pdo_mysql('')->prepare("SELECT app, tienda, terminal, aparell, entrada, ult FROM $T WHERE treb = ?
+              AND ((app = 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR)) OR (app <> 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 4 HOUR))) ORDER BY ult DESC");
+          $s->execute([$tc]); return $s->fetchAll(); }
+    catch (Throwable $e) { error_log('tpvweb dinsAltres: ' . $e->getMessage()); return []; }   // sense la taula: s'entra com sempre
+};
+/** Entra a la caixa (o al visor) amb l'usuari ja comprovat. */
+$entra = function (array $acc, bool $modeVisor) use ($emp, $slug, $ckTienda, $trebDe): void {
+    $u = $acc['usuario']; $t = $acc['tienda'];
+    // v1.48: la tienda que ya trabaja en la base de la empresa entra por la base de vistas (y db() pone @tienda y @any)
+    $enEmp = !empty($t['en_empresa']) && nombre_base_ok((string)($emp['base_tpv'] ?? ''));
+    $tc = $trebDe($acc);
+    $_SESSION = []; session_regenerate_id(true);
+    $_SESSION += ['ok' => 1, 'emp_id' => (int)$emp['id'], 'emp_slug' => $emp['slug'], 'emp_nom' => $emp['nombre'],
+        'tienda_id' => (int)$t['id'], 'tienda_db' => $enEmp ? $emp['base_tpv'] : $t['db_nombre'], 'en_empresa' => $enEmp ? 1 : 0,
+        'tienda_nom' => $t['nombre'], 'tienda_cod' => (int)$t['codigo'],
+        'usuario_id' => (int)$u['id'], 'usuario_nom' => $u['nombre'], 'tra_cod' => $t['tra_cod'] !== null ? (int)$t['tra_cod'] : null,
+        'responsable' => (int)$u['responsable'], 'central_chk' => time(), 'mestra' => !empty($acc['mestra']) ? 1 : 0,
+        'treb_cod' => $tc > 0 && !$modeVisor ? $tc : null];   // 25/11/2026: qui és dins (taula actius); el visor no compta
+    // 2.49: botó «Visor» de l'entrada → triar el terminal i obrir el visor de client (no entra a la caixa ni fitxa)
+    if ($tc > 0 && !$modeVisor) $_SESSION['fitxar_entrada'] = $tc;   // a la caixa queda fitxada a la presència (api caja)
+    exc('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [(int)$u['id']]);
+    central_log('entrar', $u['codigo'] . ' ' . $u['nombre'] . (!empty($acc['mestra']) ? ' (llave maestra)' : ''), (int)$emp['id'], (int)$u['id'], (int)$t['id']);
+    $ck = ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'];
+    registre_tpv('entrar', (string)$u['codigo'] . (!empty($acc['mestra']) ? ' (llau mestra)' : ''));   // registre d'activitat de l'empresa
+    setcookie('tpv_ult', $slug, $ck);                         // la próxima vez sale escrito en la entrada sin nombre
+    // y la tienda sale ya elegida; un terminal de «Totes les botigues» no la recuerda: cada vez se elige la tienda (21/11/2026)
+    if (term_totes_botigues()) setcookie($ckTienda, '', ['expires' => time() - 3600] + $ck);
+    else setcookie($ckTienda, (string)(int)$t['id'], $ck);
+    header('Location: ' . ($modeVisor ? 'visor_tria.php?e=' . rawurlencode($slug) : 'caja.php')); exit;
+};
+$echar = [];   // sessions obertes de l'usuari que vol entrar (es pregunta si es tanquen)
+if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['echar'])) {   // 25/11/2026: «Cerrar la otra sesión y entrar»
+    csrf_check();
+    $p = $_SESSION['echar_pend'] ?? null; unset($_SESSION['echar_pend']);
+    if (!is_array($p) || (int)($p['until'] ?? 0) < time() || (int)($p['acc']['tienda']['empresa_id'] ?? 0) !== (int)$emp['id']) $err = 'Ha pasado demasiado tiempo. Vuelve a escribir el código y la contraseña.';
+    else {
+        $acc = $p['acc']; $tc = $trebDe($acc); $T = $actiusDe($acc);
+        try { if ($tc > 0 && $T !== '') pdo_mysql('')->prepare("DELETE FROM $T WHERE treb = ?")->execute([$tc]); }   // les altres sessions ho veuen i en surten
+        catch (Throwable $e) { error_log('tpvweb echar: ' . $e->getMessage()); }
+        central_log('echar_sesion', (string)$acc['usuario']['codigo'] . ' ' . $acc['usuario']['nombre'], (int)$emp['id'], (int)$acc['usuario']['id'], (int)$acc['tienda']['id']);
+        $entra($acc, false);
+    }
+} elseif ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {     // entrada bloqueada: se quita con la llave maestra
     csrf_check();
     if (desbloquear_maestra((string)($_POST['maestra'] ?? ''))) { central_log('desbloquear_maestra', '', (int)$emp['id']); $okDesb = 'Entrada desbloqueada. Ya puedes entrar.'; }
     else $err = freno_bloqueado('maestra') ? 'Demasiados intentos con la llave maestra. Espera 15 minutos.' : 'Llave maestra incorrecta.';
@@ -203,33 +255,20 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear']
         $acc = $tr === false ? null : central_entrar((int)$emp['id'], $codigo, $tid, $clave);
         if ($acc) {
             freno_ok('login');
-            $u = $acc['usuario']; $t = $acc['tienda'];
-            // v1.48: la tienda que ya trabaja en la base de la empresa entra por la base de vistas (y db() pone @tienda y @any)
-            $enEmp = !empty($t['en_empresa']) && nombre_base_ok((string)($emp['base_tpv'] ?? ''));
-            $_SESSION = []; session_regenerate_id(true);
-            $_SESSION += ['ok' => 1, 'emp_id' => (int)$emp['id'], 'emp_slug' => $emp['slug'], 'emp_nom' => $emp['nombre'],
-                'tienda_id' => (int)$t['id'], 'tienda_db' => $enEmp ? $emp['base_tpv'] : $t['db_nombre'], 'en_empresa' => $enEmp ? 1 : 0,
-                'tienda_nom' => $t['nombre'], 'tienda_cod' => (int)$t['codigo'],
-                'usuario_id' => (int)$u['id'], 'usuario_nom' => $u['nombre'], 'tra_cod' => $t['tra_cod'] !== null ? (int)$t['tra_cod'] : null,
-                'responsable' => (int)$u['responsable'], 'central_chk' => time(), 'mestra' => !empty($acc['mestra']) ? 1 : 0];
-            $tc = $t['tra_cod'] !== null ? (int)$t['tra_cod'] : (ctype_digit((string)$u['codigo']) ? (int)$u['codigo'] : 0);
-            $modeVisor = ($_POST['modo'] ?? '') === 'visor';   // 2.49: botó «Visor» de l'entrada → triar el terminal i obrir el visor de client (no entra a la caixa ni fitxa)
-            if ($tc > 0 && !$modeVisor) $_SESSION['fitxar_entrada'] = $tc;   // a la caixa queda fitxada a la presència (api caja)
-            exc('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [(int)$u['id']]);
-            central_log('entrar', $u['codigo'] . ' ' . $u['nombre'] . (!empty($acc['mestra']) ? ' (llave maestra)' : ''), (int)$emp['id'], (int)$u['id'], (int)$t['id']);
-            $ck = ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'];
-            registre_tpv('entrar', (string)$u['codigo'] . (!empty($acc['mestra']) ? ' (llau mestra)' : ''));   // registre d'activitat de l'empresa
-            setcookie('tpv_ult', $slug, $ck);                         // la próxima vez sale escrito en la entrada sin nombre
-            // y la tienda sale ya elegida; un terminal de «Totes les botigues» no la recuerda: cada vez se elige la tienda (21/11/2026)
-            if (term_totes_botigues()) setcookie($ckTienda, '', ['expires' => time() - 3600] + $ck);
-            else setcookie($ckTienda, (string)(int)$t['id'], $ck);
-            header('Location: ' . ($modeVisor ? 'visor_tria.php?e=' . rawurlencode($slug) : 'caja.php')); exit;
+            $modeVisor = ($_POST['modo'] ?? '') === 'visor';
+            // 25/11/2026 (l'usuari): un usuari només pot estar dins UNA vegada (caixa, Oficina o Obrador). Si ja hi és, es pregunta si es tanca
+            // l'altra sessió (p. ex. s'hi va quedar per un fallo) i s'entra ara mateix. El visor i la llave maestra no compten.
+            $dins = ($modeVisor || !empty($acc['mestra'])) ? [] : $dinsAltres($acc);
+            if ($dins) { unset($acc['usuario']['clave']); $_SESSION['echar_pend'] = ['acc' => $acc, 'until' => time() + 300]; $echar = $dins; }
+            else $entra($acc, $modeVisor);
+        } else {
+            freno_fallo('login'); usleep(600000);
+            central_log('entrar_fallo', mb_substr($codigo, 0, 20), (int)$emp['id'], null, $tid ?: null);
+            $err = 'Código, tienda o contraseña incorrectos.';
         }
-        freno_fallo('login'); usleep(600000);
-        central_log('entrar_fallo', mb_substr($codigo, 0, 20), (int)$emp['id'], null, $tid ?: null);
-        $err = 'Código, tienda o contraseña incorrectos.';
     }
 }
+$tSel = (int)($_POST['tienda'] ?? ($ckTienda !== '' ? ($_COOKIE[$ckTienda] ?? 0) : 0));
 $tSel = (int)($_POST['tienda'] ?? ($ckTienda !== '' ? ($_COOKIE[$ckTienda] ?? 0) : 0));
 // La botiga del terminal d'aquest aparell (fitxa de terminals de l'Oficina): si és la caixa d'una botiga concreta, surt fixada
 $tFixa = null;
@@ -414,6 +453,17 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 </script>
 <?php endif; ?>
 <?php else: ?>
+<?php if ($echar): // 25/11/2026 (l'usuari): l'usuari ja és dins en un altre lloc → tancar aquella sessió i entrar ara mateix
+    $nomApp = ['TPV' => 'Caja', 'OFI' => 'Oficina', 'OBR' => 'Obrador']; $pa = $_SESSION['echar_pend']['acc'] ?? []; ?>
+<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="width:min(820px,96vw);border:3px solid #b3261e;margin-bottom:12px">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="echar" value="1">
+<h2 style="margin:0 0 6px;color:#b3261e">⚠️ <?= h((string)($pa['usuario']['nombre'] ?? 'Este usuario')) ?> ya está dentro</h2>
+<ul style="margin:0 0 8px;padding-left:20px;font-size:16px"><?php foreach ($echar as $d) echo '<li><b>' . h($nomApp[$d['app']] ?? $d['app']) . '</b>'
+    . ($d['tienda'] ? ' · tienda ' . (int)$d['tienda'] : '') . ($d['terminal'] ? ' · terminal ' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' · ' . h($d['aparell']) : '')
+    . ' · desde ' . h(date('d/m H:i', strtotime((string)$d['entrada']))) . ' <span class="mut">(último movimiento ' . h(date('H:i', strtotime((string)$d['ult']))) . ')</span></li>'; ?></ul>
+<p style="margin:0 0 10px">Un usuario solo puede estar dentro una vez. Si eres tú (por ejemplo, se quedó abierta por un fallo), cierra esa sesión y entra ahora.</p>
+<div class="lrow"><button type="submit" style="background:#b3261e;color:#fff;border-color:#8a1c16">Cerrar la otra sesión y entrar</button> <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>" style="align-self:center;font-size:17px">Cancelar</a></div></form>
+<?php endif; ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"<?= $entTie ? ' style="position:relative"' : '' ?>><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>
 <?php // 2.75 (l'usuari): zona INVISIBLE a dalt a l'esquerra; en tocar-la surt a dalt la casella de la llave maestra (va a la Contraseña: cal el codi d'un treballador) ?>
 <button type="button" id="bMestra" aria-label="Llave maestra" style="position:absolute;top:0;left:0;width:64px;height:64px;padding:0;margin:0;opacity:0;background:transparent;border:0;min-height:0;cursor:default"></button>

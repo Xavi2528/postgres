@@ -184,7 +184,12 @@ function require_login(bool $api = false): void {
             }
         }
         registre_post();   // registre d'activitat: cada desar
-        if (!$api) actiu_apuntar();   // usuaris actius (com a molt un cop per minut)
+        if (!actiu_apuntar($api)) {   // usuaris actius (com a molt un cop per minut)
+            // 25/11/2026: el mateix treballador ha entrat en un altre lloc i ha tancat aquesta sessió
+            registre('fora', 'sessió tancada: el mateix usuari ha entrat en un altre lloc'); $_SESSION = [];
+            if ($api) json_out(['error' => 'S\'ha tancat aquesta sessió: aquest usuari ha entrat en un altre aparell.'], 401);
+            header('Location: login.php'); exit;
+        }
         // Canvi d'exercici (desplegable de la barra): només un any que tingui fitxa a la taula empresa
         if (!$api && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['cambiar_any'])) {
             csrf_check(); $a = (int)$_POST['cambiar_any'];
@@ -384,8 +389,14 @@ function actius_taula(): bool {
               aparell VARCHAR(60) NULL, ip VARCHAR(45) NULL, entrada DATETIME NOT NULL, ult DATETIME NOT NULL, PRIMARY KEY (clau), KEY k_ult (ult)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"); return $ok = true; }
     catch (Throwable $e) { error_log('erpweb actius: ' . $e->getMessage()); return $ok = false; }
 }
-function actiu_apuntar(): void {
-    if (empty($_SESSION['ok']) || (int)($_SESSION['act_vist'] ?? 0) > time() - 60 || !actius_taula()) return;
+/** Torna false si aquesta sessió l'ha tancada una altra entrada del mateix treballador (25/11/2026, l'usuari: un usuari només pot ser
+ *  dins una vegada, a l'Oficina, l'Obrador o la caixa; en entrar en un altre lloc es pot tancar aquesta). Es mira a cada petició. */
+function actiu_apuntar(bool $api = false): bool {
+    if (empty($_SESSION['ok']) || !actius_taula()) return true;
+    if (!empty($_SESSION['act_dins']) && !empty($_SESSION['act_id'])) {
+        try { if (!q1('SELECT 1 x FROM actius WHERE clau = ?', [$_SESSION['act_id']])) return false; } catch (Throwable $e) {}
+    }
+    if ($api || (int)($_SESSION['act_vist'] ?? 0) > time() - 60) return true;
     $_SESSION['act_vist'] = time(); $_SESSION['act_id'] ??= bin2hex(random_bytes(8));
     try {
         ex('INSERT INTO actius (clau, app, terminal, treb, usuari, aparell, ip, entrada, ult) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
@@ -393,7 +404,16 @@ function actiu_apuntar(): void {
            [$_SESSION['act_id'], !empty($_SESSION['obrador']) ? 'OBR' : 'OFI', !empty($_SESSION['term']) ? (int)$_SESSION['term'] : null, !empty($_SESSION['treb']) ? (int)$_SESSION['treb'] : null,
             mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40) ?: null, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
         if (random_int(1, 200) === 1) ex('DELETE FROM actius WHERE ult < DATE_SUB(NOW(), INTERVAL 1 DAY)');
+        $_SESSION['act_dins'] = 1;
     } catch (Throwable $e) { error_log('erpweb actius: ' . $e->getMessage()); }
+    return true;
+}
+/** Sessions obertes del treballador $treb (caixa fins a 16 h sense moure's, Oficina i Obrador fins a 4 h, com caduquen les sessions). */
+function actius_de_treb(int $treb): array {
+    if ($treb < 1 || !actius_taula()) return [];
+    try { return q("SELECT app, tienda, terminal, aparell, entrada, ult FROM actius WHERE treb = ?
+                    AND ((app = 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR)) OR (app <> 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 4 HOUR))) ORDER BY ult DESC", [$treb]); }
+    catch (Throwable $e) { error_log('erpweb actius_de_treb: ' . $e->getMessage()); return []; }
 }
 function actiu_treure(): void {
     if (empty($_SESSION['act_id']) || !actius_taula()) return;
