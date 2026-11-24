@@ -1,46 +1,74 @@
 <?php
 // Portada de fleca360: cuatro entradas (20/11/2026): Tienda (TPV, tpvweb), Oficina y Obrador (erpweb, login.php?m=...), PDA (en preparación).
 // Cada una solo deja entrar a los terminales autorizados para eso (Empresa > Terminal) y a los trabajadores con ese permiso.
+// 24/11/2026 (l'usuari, esbós «pantalla de entrada ideas»): frases a l'esquerra, el logo a la dreta i els botons amb l'estil del logo
+// (taronja brillant amb el circuit, anell blau i lletra blanca).
 declare(strict_types=1);
 header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
 ?><!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>fleca360</title>
-<meta name="theme-color" content="#8a5a1f"><link rel="icon" href="tpvweb/assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="tpvweb/assets/icon-192.png?v=2">
+<meta name="theme-color" content="#e8650c"><link rel="icon" href="tpvweb/assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="tpvweb/assets/icon-192.png?v=2">
 <style>
-:root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mut:#777;--ac:#8a5a1f;--ac2:#f1e3cf;--line:#e2dccf}
+:root{--bg:#f6f4ef;--ink:#2a2118;--or1:#ffb347;--or2:#f47b10;--or3:#c94a05;--bl1:#7cc4ff;--bl2:#1f6fe0;--bl3:#0b3f99}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;
-     font:16px/1.4 system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);padding:24px 16px}
-h1{margin:0;font-size:34px;letter-spacing:.02em;color:var(--ac)}
-.sub{margin:-18px 0 0;color:var(--mut)}
-.opc{display:flex;gap:22px;flex-wrap:wrap;justify-content:center}
-a.ico{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:220px;height:200px;
-      background:var(--card);border:2px solid var(--line);border-radius:18px;text-decoration:none;color:var(--ink);
-      box-shadow:0 2px 6px rgba(0,0,0,.06);transition:border-color .15s,transform .15s}
-a.ico:hover,a.ico:focus-visible{border-color:var(--ac);transform:translateY(-2px);outline:none}
-a.ico svg{width:72px;height:72px;stroke:var(--ac);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-a.ico b{font-size:24px;letter-spacing:.04em}
-a.ico span{color:var(--mut);font-size:14px}
-a.ico.off{opacity:.5;cursor:default}a.ico.off:hover{border-color:var(--line);transform:none}
-@media (max-width:520px){a.ico{width:150px;height:150px}a.ico svg{width:52px;height:52px}a.ico b{font-size:19px}}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px;
+     font:16px/1.4 system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);padding:28px 16px}
+.cap{display:flex;align-items:center;justify-content:center;gap:56px;width:min(1100px,100%)}
+.lemes{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:16px;max-width:520px}
+.lemes li{font-size:17px;font-weight:700;line-height:1.35}
+.lemes b{color:var(--or3);letter-spacing:.02em}
+.logo{width:240px;height:240px;border-radius:44px;box-shadow:0 10px 28px rgba(201,74,5,.35);flex:none}
+.opc{display:flex;gap:26px;flex-wrap:wrap;justify-content:center}
+/* Botons com el logo: taronja brillant amb línies de circuit, vora fosca, reflex de vidre a dalt, anell blau amb la icona blanca */
+a.ico{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:220px;height:210px;
+      border-radius:28px;text-decoration:none;color:#fff;isolation:isolate;
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='110' fill='none' stroke='%23ffd08a' stroke-opacity='.55' stroke-width='1.6'%3E%3Cpath d='M0 30h28l12 12h30M70 42V8M40 110V76l14-14h56M88 62v48M0 88h22'/%3E%3Ccircle cx='70' cy='8' r='3.5'/%3E%3Ccircle cx='28' cy='30' r='3.5'/%3E%3Ccircle cx='54' cy='62' r='3.5'/%3E%3Ccircle cx='22' cy='88' r='3.5'/%3E%3C/svg%3E"),
+        radial-gradient(120% 90% at 30% 20%,var(--or1) 0%,var(--or2) 48%,var(--or3) 100%);
+      border:3px solid #a63c04;
+      box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -6px 14px rgba(120,35,0,.45),0 8px 18px rgba(166,60,4,.35);
+      transition:transform .15s,box-shadow .15s,filter .15s}
+a.ico::before{content:"";position:absolute;inset:0 0 55% 0;border-radius:26px 26px 60% 60%/26px 26px 30px 30px;
+      background:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,0));z-index:-1;pointer-events:none}
+a.ico:hover,a.ico:focus-visible{transform:translateY(-3px);filter:brightness(1.06);outline:none;
+      box-shadow:inset 0 2px 0 rgba(255,255,255,.6),inset 0 -6px 14px rgba(120,35,0,.45),0 14px 26px rgba(166,60,4,.45)}
+a.ico:focus-visible{outline:3px solid var(--bl2);outline-offset:3px}
+a.ico:active{transform:translateY(1px)}
+.anell{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;
+      background:radial-gradient(circle at 35% 30%,#4f9dff,var(--bl2) 55%,var(--bl3));
+      border:4px solid #d9ecff;box-shadow:0 0 0 3px var(--bl3),0 6px 12px rgba(11,63,153,.45),inset 0 3px 6px rgba(255,255,255,.45)}
+a.ico svg{width:54px;height:54px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+a.ico b{font-size:27px;font-weight:900;letter-spacing:.05em;line-height:1;
+      text-shadow:0 2px 0 #7a2c02,0 0 2px #7a2c02,1px 1px 0 #7a2c02,-1px 1px 0 #7a2c02,0 4px 8px rgba(0,0,0,.3)}
+a.ico>span:not(.anell){font-size:14px;font-weight:700;color:#fff3e2;text-shadow:0 1px 2px rgba(90,30,0,.7)}
+a.ico.off{filter:grayscale(.75) brightness(1.05);opacity:.6;cursor:default}
+a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
+@media (max-width:820px){.cap{flex-direction:column-reverse;gap:22px;text-align:center}.logo{width:170px;height:170px;border-radius:26px}.lemes li{font-size:15px}}
+@media (max-width:520px){a.ico{width:150px;height:160px;border-radius:22px}.anell{width:70px;height:70px}a.ico svg{width:38px;height:38px}a.ico b{font-size:20px}a.ico span{font-size:12px}.opc{gap:14px}}
 @media (prefers-reduced-motion:reduce){a.ico{transition:none}a.ico:hover{transform:none}}
 </style></head>
 <body>
-<h1>fleca360</h1>
-<p class="sub">Gestión de la panadería</p>
-<div class="opc">
+<header class="cap">
+  <ul class="lemes">
+    <li><b>FLECA360</b> — Tecnología práctica al servicio del oficio panadero</li>
+    <li><b>FLECA360</b> — El ritmo del obrador, el orden de una gestión completa</li>
+    <li><b>FLECA360</b> — Hecho con conocimiento de panadería, pensado para trabajar mejor</li>
+  </ul>
+  <img class="logo" src="tpvweb/assets/icon-512.png?v=2" alt="FLECA360">
+</header>
+<nav class="opc" aria-label="Entradas">
   <a class="ico" href="tpvweb/" accesskey="t">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-5h4v5"/></svg>
+    <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-5h4v5"/></svg></span>
     <b>TIENDA</b><span>Caja (TPV)</span></a>
   <a class="ico" href="erpweb/login.php?m=oficina" accesskey="o">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 10h4a1 1 0 0 1 1 1v10"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/></svg>
+    <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 10h4a1 1 0 0 1 1 1v10"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/></svg></span>
     <b>OFICINA</b><span>Gestión (ERP)</span></a>
   <a class="ico" href="erpweb/login.php?m=obrador" accesskey="b">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20V10h14v10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9 15h6"/></svg>
+    <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20V10h14v10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9 15h6"/></svg></span>
     <b>OBRADOR</b><span>Producción y pedidos</span></a>
   <a class="ico off" aria-disabled="true" title="En preparación">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 6h6M9 10h6"/><path d="M10 18h4"/></svg>
+    <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 6h6M9 10h6"/><path d="M10 18h4"/></svg></span>
     <b>PDA</b><span>En preparación</span></a>
-</div>
+</nav>
 </body></html>

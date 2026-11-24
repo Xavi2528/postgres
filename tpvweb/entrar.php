@@ -23,6 +23,25 @@ try {
 } catch (Throwable $e) { $err = 'No se puede abrir la base central: ' . err_msg($e); }
 if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni tienda activa con el nombre «' . $slug . '».';
 $ckTienda = $emp ? 'tpv_tienda_' . (int)$emp['id'] : '';
+// «Olvidar este aparato» (24/11/2026, demanat per l'usuari): treu la marca d'aquest aparell (galeta tpv_disp i les del terminal i la botiga)
+// i el deslliga del seu terminal a la fitxa de l'Oficina. La propera vegada l'aparell és nou: torna a demanar permís (sol·licitud o llave maestra).
+if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['oblidar'])) {
+    csrf_check();
+    $dOld = (string)($_COOKIE[DISP_COOKIE] ?? ''); $bdO = (string)($emp['base_datos'] ?? '');
+    if (preg_match('/^[a-f0-9]{32}$/', $dOld) && nombre_base_ok($bdO)) {
+        try {
+            $pdO = pdo_mysql('');
+            $pdO->prepare("UPDATE `$bdO`.terminal SET em_disp = NULL WHERE em_disp = ?")->execute([$dOld]);
+            try { $pdO->prepare("DELETE FROM `$bdO`.terminal_sol WHERE disp = ? AND estat = 'P'")->execute([$dOld]); } catch (Throwable $e) {}
+            try { $pdO->prepare("UPDATE `$bdO`.tpw_termx SET ter_disp = NULL WHERE ter_disp = ?")->execute([$dOld]); } catch (Throwable $e) {}
+        } catch (Throwable $e) { error_log('tpvweb oblidar aparell: ' . $e->getMessage()); }
+    }
+    $ckO = ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true];
+    foreach (array_keys($_COOKIE) as $k) if ($k === DISP_COOKIE || preg_match('/^tpv_(term|tienda)(_\d+)?$/', (string)$k)) setcookie((string)$k, '', $ckO);
+    unset($_SESSION['ent_tie'], $_SESSION['admin_canvi']);
+    central_log('aparell_oblidar', substr($dOld, 0, 12), (int)$emp['id']);
+    header('Location: entrar.php?e=' . rawurlencode($slug)); exit;
+}
 // Nom de l'usuari quan s'escriu el codi (21/11/2026): només si aquest aparell ja és un terminal autoritzat de l'empresa
 if ($emp && isset($_GET['nomusu'])) {
     $n = ''; $cod = trim((string)$_GET['nomusu']);
@@ -283,6 +302,17 @@ body.login .entdreta #entPin button{min-height:0;height:clamp(44px,7vh,80px);pad
 body.login{justify-content:center;padding:12px 0}
 /* 2.72: al pas del nom del terminal (s'escriu amb el teclat d'Android, que tapa la meitat de baix) la pantalla va a dalt */
 body.login.dalt{justify-content:flex-start;padding-top:6px}
+/* 24/11/2026 (l'usuari): amb el teclat de la tauleta obert, tot a dalt i en horitzontal: codi, contrasenya i Entrar en una sola fila */
+body.login.teclat{justify-content:flex-start;padding-top:0;min-height:0}
+body.login.teclat .card{margin-top:0;padding-top:6px;padding-bottom:6px}
+body.login.teclat h1{font-size:18px!important;margin:0 0 2px!important}
+body.login.teclat .deps,body.login.teclat .depsfoot,body.login.teclat #entPin,body.login.teclat #visAv,body.login.teclat form.card>p.mut,body.login.teclat .ent-tq,body.login.teclat .tit-tie{display:none!important}
+body.login.teclat .entgrid{display:block;margin:0}
+body.login.teclat .entdreta{display:flex;border-left:0;padding-left:0}
+body.login.teclat .lrow,body.login.teclat .entdreta .lrow{display:flex!important;flex-wrap:nowrap;align-items:flex-end;gap:10px;width:100%}
+body.login.teclat .lrow label{flex:1 1 0;min-width:0;margin:0}
+body.login.teclat .lrow > button{flex:0 0 auto;margin:0}
+body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input[name=clave]{width:100%!important}
 </style>
 </head><body class="login<?= in_array($gate, ['nom', 'espera'], true) ? ' dalt' : '' ?>">
 <script>
@@ -292,6 +322,22 @@ body.login.dalt{justify-content:flex-start;padding-top:6px}
   addEventListener('resize', mostra); if (window.visualViewport) visualViewport.addEventListener('resize', mostra);
   try { if (window.top !== window) window.top.addEventListener('resize', mostra); } catch (e) {}
   document.addEventListener('focusin', mostra);
+})();
+// 24/11/2026: quan surt el teclat de la tauleta (la part visible es fa molt més baixa), classe «teclat»: tot a dalt i en una fila
+(function () {
+  var w = window; try { if (window.top.document) w = window.top; } catch (e) {}
+  var maxH = 0, ample = 0;
+  function mira() {
+    var v = w.visualViewport, h = v ? v.height : w.innerHeight, a = v ? v.width : w.innerWidth;
+    if (Math.abs(a - ample) > 50) { ample = a; maxH = 0; }   // gir de la pantalla: torna a començar
+    if (h > maxH) maxH = h;
+    var on = h < maxH * 0.75, b = document.body; if (!b || b.classList.contains('teclat') === on) return;
+    b.classList.toggle('teclat', on);
+    if (on) { try { w.scrollTo(0, 0); window.scrollTo(0, 0); } catch (e) {} var x = document.activeElement; if (x && x.focus) setTimeout(function () { x.focus({preventScroll: true}); }, 50); }
+  }
+  w.addEventListener('resize', mira); if (w.visualViewport) w.visualViewport.addEventListener('resize', mira);
+  if (w !== window) window.addEventListener('resize', mira);
+  document.addEventListener('DOMContentLoaded', mira); setInterval(mira, 500);
 })();
 </script>
 <?php if (!$emp): ?>
@@ -391,7 +437,7 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
   <span id="visUlt" hidden><br><a href="#" id="visUltA" class="entvisult"></a></span>
   <br><small>Para elegir el terminal, entra una vez con tu código y contraseña (no se queda abierta la caja).</small></div>
 <?php $tTit = $tFixa ?: (count($tiendas) === 1 ? $tiendas[0] : null);   // 2.70: el nom de la botiga a sobre de les dependentes
-if ($tTit && ($deps || $altresDeps)) echo '<p style="margin:2px 0 6px;font-size:24px;font-weight:700;color:#8a5a1f">🏪 ' . (int)$tTit['codigo'] . ' · ' . h($tTit['nombre']) . '</p>'; ?>
+if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 0 6px;font-size:24px;font-weight:700;color:#8a5a1f">🏪 ' . (int)$tTit['codigo'] . ' · ' . h($tTit['nombre']) . '</p>'; ?>
 <?php $grid = $deps || $altresDeps; if ($grid): // 21/11/2026: dependentes a l'esquerra; a la dreta usuari (3 xifres) i a sota contrasenya (9); abaix a la dreta «Todas» ?>
 <div class="entgrid"><div class="deps" role="group" aria-label="Dependentes">
   <?php foreach ($deps as $c => $n) echo '<button type="button" class="dep" data-c="' . h($c) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . '</button>'; ?>
@@ -469,7 +515,10 @@ if ($tTit && ($deps || $altresDeps)) echo '<p style="margin:2px 0 6px;font-size:
 })();
 </script>
 <?php endif; ?>
-<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if ($entTie): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">← Atrás</a> · <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">Cambiar tienda</a> ·<?php elseif (!empty($tFixa) && count($tiendas) > 1): ?><a href="#" data-adm="botiga">Cambiar tienda</a> · <?php endif; ?><a href="#" data-adm="otra">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · Versión <?= h(VERSION) ?></p></form>
+<p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><?php if ($entTie): ?><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">← Atrás</a> · <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;tornar=1">Cambiar tienda</a> ·<?php elseif (!empty($tFixa) && count($tiendas) > 1): ?><a href="#" data-adm="botiga">Cambiar tienda</a> · <?php endif; ?><a href="#" data-adm="otra">Otra empresa</a> · <?= $visorOk ? '<a href="#" id="visLink">🖥 Visor</a>' : '<span title="Solo con alguna caja abierta en esta tienda">🖥 Visor (ninguna caja abierta)</span>' ?> · <a href="#" id="oblidarLink" title="Quita la marca de este aparato: la próxima vez tendrá que pedir permiso para entrar">Olvidar este aparato</a> · Versión <?= h(VERSION) ?></p></form>
+<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" id="oblidarF" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="oblidar" value="1"></form>
+<script>document.getElementById('oblidarLink').addEventListener('click', function (e) { e.preventDefault();
+  if (confirm('¿Olvidar este aparato?\n\nSe quita la marca de este terminal. Para volver a entrar tendrá que pedir permiso a la Oficina o usar la llave maestra.')) document.getElementById('oblidarF').submit(); });</script>
 <?php // 2.58: «Cambiar tienda» / «Otra empresa» → codi i contrasenya d'un ADMINISTRADOR (responsable de l'empresa) o la llave maestra ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card admbox" id="admBox"<?= isset($_POST['adm']) ? '' : ' hidden' ?> style="width:min(820px,96vw);border:2px solid #b3261e">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="adm" id="admT" value="<?= h((string)($_POST['adm'] ?? 'otra')) ?>">
