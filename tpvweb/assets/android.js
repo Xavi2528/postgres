@@ -2,7 +2,13 @@
 // Se saca y se esconde con el icono ⌨ de abajo a la izquierda. El teclado táctil del TPV,
 // los lectores de código de barras y los teclados físicos siguen escribiendo igual.
 (function () {
-  if (!/Android/i.test(navigator.userAgent)) return;
+  // 25/11/2026 (l'usuari: a la tauleta el teclat sortia sol a les caselles de lletres i no hi havia la icona ⌨): Chrome a les tauletes
+  // Android es presenta com un ordinador Linux («versió per a ordinador»). També compta com a Android: pantalla tàctil sense ratolí amb
+  // Linux (o Mac = iPad). Els ordinadors Windows amb pantalla tàctil no, que tenen teclat de debò.
+  const ua = navigator.userAgent;
+  const tauleta = (navigator.maxTouchPoints || 0) > 1 && /Linux|X11|Macintosh/i.test(ua) && !/Windows/i.test(ua)
+    && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+  if (!/Android/i.test(ua) && !tauleta) return;
   const SEL = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=date]):not([type=time]):not([type=datetime-local]):not([type=month]):not([type=color]):not([type=range]):not([type=file]):not([type=submit]):not([type=button]),textarea';
   let on = false, ultimo = null;
 

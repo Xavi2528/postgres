@@ -30,7 +30,7 @@ if (!admin_ok()) {
     <link rel="stylesheet" href="assets/style.css"></head><body class="login"><form method="post" class="card"><h1>Administración</h1>
     <?php if ($sinClave) echo '<p class="err">Esta página solo se abre desde el propio servidor, o poniendo una clave en admin_central de config.php (10 caracteres o más, o su hash).</p>';
     if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
-    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><label>Clave<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" autofocus></label><button>Entrar</button></form><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.69"></script></body></html><?php
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><label>Clave<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value="" autofocus></label><button>Entrar</button></form><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.70"></script></body></html><?php
     exit;
 }
 
@@ -262,4 +262,4 @@ verModo();
 <div><button>Guardar usuario</button> <a class="btn sec" href="multi.php?emp=<?= $eid ?>">Cancelar</a></div></form>
 <?php endif; ?></div>
 <?php endif; ?>
-</main><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.69"></script></body></html>
+</main><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.70"></script></body></html>

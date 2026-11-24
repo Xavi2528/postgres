@@ -205,4 +205,4 @@ fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0
   <p style="text-align:center"><button class="grande" <?= $reqOk ? '' : 'disabled' ?>>INSTALAR</button></p>
   </form>
 <?php endif; ?>
-</main><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.69"></script></body></html>
+</main><script src="assets/pwd.js"></script><script src="assets/android.js?v=1.70"></script></body></html>

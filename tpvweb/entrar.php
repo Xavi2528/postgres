@@ -331,13 +331,18 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
     var v = w.visualViewport, h = v ? v.height : w.innerHeight, a = v ? v.width : w.innerWidth;
     if (Math.abs(a - ample) > 50) { ample = a; maxH = 0; }   // gir de la pantalla: torna a començar
     if (h > maxH) maxH = h;
-    var on = h < maxH * 0.75, b = document.body; if (!b || b.classList.contains('teclat') === on) return;
+    // 25/11/2026 (l'usuari: a la tauleta el teclat encara ho tapava tot): a més de l'alçada, a les pantalles tàctils compta com a teclat obert
+    // tenir el cursor en una casella que fa sortir el teclat del sistema (a Android, amb ⌨ activat: inputmode diferent de «none»)
+    var x0 = document.activeElement, tactil = w.matchMedia && w.matchMedia('(pointer: coarse)').matches;
+    var casella = !!(x0 && x0.matches && x0.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea') && x0.getAttribute('inputmode') !== 'none' && !x0.readOnly);
+    var on = h < maxH * 0.75 || (tactil && casella), b = document.body; if (!b || b.classList.contains('teclat') === on) return;
     b.classList.toggle('teclat', on);
     if (on) { try { w.scrollTo(0, 0); window.scrollTo(0, 0); } catch (e) {} var x = document.activeElement; if (x && x.focus) setTimeout(function () { x.focus({preventScroll: true}); }, 50); }
   }
   w.addEventListener('resize', mira); if (w.visualViewport) w.visualViewport.addEventListener('resize', mira);
   if (w !== window) window.addEventListener('resize', mira);
   document.addEventListener('DOMContentLoaded', mira); setInterval(mira, 500);
+  document.addEventListener('focusin', function () { setTimeout(mira, 0); }); document.addEventListener('focusout', function () { setTimeout(mira, 250); });
 })();
 </script>
 <?php if (!$emp): ?>
@@ -584,4 +589,4 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 })();
 </script>
 <?php endif; ?>
-<script src="assets/pwd.js"></script><script src="assets/android.js?v=1.69"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>
+<script src="assets/pwd.js"></script><script src="assets/android.js?v=1.70"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>
