@@ -51,13 +51,15 @@ $entraTreb = function (array $tr, string $mode) use ($posaTerm): void {
     $posaTerm($mode); registre('entrar', $mode); header('Location: index.php'); exit;
 };
 $echar = [];   // 25/11/2026: sessions obertes del treballador que vol entrar (es pregunta si es tanquen)
+/** Programa de la taula actius segons on s'entra: Obrador 'OBR', Oficina 'OFI' (la vigilància és per programa). */
+$appDe = fn(string $mode): string => $mode === 'obrador' ? 'OBR' : 'OFI';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {   // «Tancar l'altra sessió i entrar»
     csrf_check();
     $p = $_SESSION['echar_pend'] ?? null; unset($_SESSION['echar_pend']);
     $tr = is_array($p) && (int)($p['until'] ?? 0) >= time() ? q1('SELECT * FROM trabajo WHERE g_cod = ?', [(int)$p['treb']]) : null;
     if (!$tr || !treb_actiu($tr)) $err = 'Ha passat massa estona. Torna a escriure l\'usuari i la clau.';
     else {
-        try { ex('DELETE FROM actius WHERE treb = ?', [(int)$tr['g_cod']]); } catch (Throwable $e) { error_log('erpweb echar: ' . $e->getMessage()); }   // les altres sessions ho veuen i en surten
+        try { ex('DELETE FROM actius WHERE treb = ? AND app = ?', [(int)$tr['g_cod'], $appDe((string)$p['mode'])]); } catch (Throwable $e) { error_log('erpweb echar: ' . $e->getMessage()); }   // les altres sessions ho veuen i en surten
         registre('tancar_sessio', 'altres sessions del mateix usuari', (string)$tr['g_des']);
         $entraTreb($tr, (string)$p['mode']);
     }
@@ -107,8 +109,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
         if ($m === 'oficina') $mode = (!empty($tr['g_ofi']) && (!$tRow || (int)($tRow['em_ofi'] ?? 0) === 1 || (!term_es_obrador($tRow) && (int)($tRow['em_tpv'] ?? 0) === 0))) ? 'oficina' : '';
         if ($demanar()) { registre('sol·licitud', 'aparell sense autoritzar', (string)$tr['g_des']); }
         elseif ($mode === '') { registre('entrar_no', 'sense permís en aquest terminal', (string)$tr['g_des']); $err = $m === 'obrador' ? 'No es pot entrar a l\'Obrador: el terminal ha de tenir marcat Obrador (Empresa > Terminal) i el treballador també (Empresa > Treballadors). Amb la llau mestra a la Clau, aquest ordinador queda marcat per a l\'Obrador ara mateix.' : 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
-        // 25/11/2026 (l'usuari): un usuari només pot ser dins una vegada (Oficina, Obrador o caixa): si ja hi és, es pregunta si es tanca l'altra sessió
-        elseif ($dins = actius_de_treb((int)$tr['g_cod'])) { $echar = $dins; $_SESSION['echar_pend'] = ['treb' => (int)$tr['g_cod'], 'mode' => $mode, 'until' => time() + 300]; }
+        // 25/11/2026 (l'usuari): un usuari només pot ser dins una vegada a cada programa (Oficina o Obrador): si ja hi és, es pregunta si es tanca l'altra sessió
+        elseif ($dins = actius_de_treb((int)$tr['g_cod'], $appDe($mode))) { $echar = $dins; $_SESSION['echar_pend'] = ['treb' => (int)$tr['g_cod'], 'mode' => $mode, 'until' => time() + 300]; }
         else $entraTreb($tr, $mode);
     } elseif (clave_ok((string)($_POST['clave'] ?? '')) && !clau_general_activa()) {
         freno_fallo(); usleep(600000); $err = 'La clau general ja no serveix: entra amb el teu usuari i la teva clau.';
@@ -135,11 +137,11 @@ if (!$controlAparell || $aparell) {
     $nomApp = ['TPV' => 'Caixa', 'OFI' => 'Oficina', 'OBR' => 'Obrador']; ?>
 <form method="post" class="caixa" style="border:3px solid #b3261e;margin-bottom:12px">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="m" value="<?= h($m) ?>"><input type="hidden" name="obr" value="<?= (int)$obrTriat ?>"><input type="hidden" name="echar" value="1">
-<h2 style="margin:0 0 6px;color:#b3261e">⚠️ <?= h((string)($tr['g_des'] ?? 'Aquest usuari')) ?> ja és dins</h2>
+<h2 style="margin:0 0 6px;color:#b3261e">⚠️ <?= h((string)($tr['g_des'] ?? 'Aquest usuari')) ?> ja és dins <?= $m === 'obrador' ? 'de l\'Obrador' : 'de l\'Oficina' ?></h2>
 <ul style="margin:0 0 8px;padding-left:20px"><?php foreach ($echar as $d) echo '<li><b>' . h($nomApp[$d['app']] ?? $d['app']) . '</b>'
     . ($d['tienda'] ? ' · botiga ' . (int)$d['tienda'] : '') . ($d['terminal'] ? ' · terminal ' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' · ' . h($d['aparell']) : '')
     . ' · des de ' . h(date('d/m H:i', strtotime((string)$d['entrada']))) . ' (darrer moviment ' . h(date('H:i', strtotime((string)$d['ult']))) . ')</li>'; ?></ul>
-<p style="margin:0 0 10px">Un usuari només pot ser dins una vegada. Si ets tu (per exemple, s'hi va quedar per un error), tanca aquella sessió i entra ara.</p>
+<p style="margin:0 0 10px">Un usuari només pot ser dins una vegada a cada programa. Si ets tu (per exemple, s'hi va quedar per un error), tanca aquella sessió i entra ara.</p>
 <p style="margin:0"><button type="submit" style="background:#b3261e;color:#fff">Tancar l'altra sessió i entrar</button> &nbsp; <a href="login.php<?= $m !== '' ? '?m=' . h($m) : '' ?>">Cancel·lar</a></p></form>
 <?php endif; ?>
 <form method="post" class="caixa<?= $usus || ($obs && (!$controlAparell || $aparell)) ? ' ambusus' : '' ?>" autocomplete="off">

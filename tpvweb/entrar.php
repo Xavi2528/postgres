@@ -175,11 +175,12 @@ $actiusDe = function (array $acc) use ($emp): string {
     $b = !empty($acc['tienda']['en_empresa']) ? (string)($emp['base_datos'] ?? '') : (string)($acc['tienda']['db_nombre'] ?? '');
     return nombre_base_ok($b) ? "`$b`.actius" : '';
 };
-/** 25/11/2026: sessions obertes d'aquest treballador (caixa fins a 16 h sense moure's, Oficina i Obrador fins a 4 h, com caduquen les sessions). */
+/** 25/11/2026: sessions de CAIXA obertes d'aquest treballador (fins a 16 h sense moure's, com caduca la sessió). La vigilància és per
+ *  programa (l'usuari): pot ser a la caixa i a l'Oficina alhora, però no a dues caixes. */
 $dinsAltres = function (array $acc) use ($trebDe, $actiusDe): array {
     $tc = $trebDe($acc); $T = $actiusDe($acc); if ($tc < 1 || $T === '') return [];
-    try { $s = pdo_mysql('')->prepare("SELECT app, tienda, terminal, aparell, entrada, ult FROM $T WHERE treb = ?
-              AND ((app = 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR)) OR (app <> 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 4 HOUR))) ORDER BY ult DESC");
+    try { $s = pdo_mysql('')->prepare("SELECT app, tienda, terminal, aparell, entrada, ult FROM $T WHERE treb = ? AND app = 'TPV'
+              AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR) ORDER BY ult DESC");
           $s->execute([$tc]); return $s->fetchAll(); }
     catch (Throwable $e) { error_log('tpvweb dinsAltres: ' . $e->getMessage()); return []; }   // sense la taula: s'entra com sempre
 };
@@ -215,7 +216,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['echar'])) {  
     if (!is_array($p) || (int)($p['until'] ?? 0) < time() || (int)($p['acc']['tienda']['empresa_id'] ?? 0) !== (int)$emp['id']) $err = 'Ha pasado demasiado tiempo. Vuelve a escribir el código y la contraseña.';
     else {
         $acc = $p['acc']; $tc = $trebDe($acc); $T = $actiusDe($acc);
-        try { if ($tc > 0 && $T !== '') pdo_mysql('')->prepare("DELETE FROM $T WHERE treb = ?")->execute([$tc]); }   // les altres sessions ho veuen i en surten
+        try { if ($tc > 0 && $T !== '') pdo_mysql('')->prepare("DELETE FROM $T WHERE treb = ? AND app = 'TPV'")->execute([$tc]); }   // les altres sessions ho veuen i en surten
         catch (Throwable $e) { error_log('tpvweb echar: ' . $e->getMessage()); }
         central_log('echar_sesion', (string)$acc['usuario']['codigo'] . ' ' . $acc['usuario']['nombre'], (int)$emp['id'], (int)$acc['usuario']['id'], (int)$acc['tienda']['id']);
         $entra($acc, false);
@@ -256,7 +257,7 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['echar'])) {  
         if ($acc) {
             freno_ok('login');
             $modeVisor = ($_POST['modo'] ?? '') === 'visor';
-            // 25/11/2026 (l'usuari): un usuari només pot estar dins UNA vegada (caixa, Oficina o Obrador). Si ja hi és, es pregunta si es tanca
+            // 25/11/2026 (l'usuari): un usuari només pot estar dins UNA vegada a la caixa (per programa). Si ja hi és, es pregunta si es tanca
             // l'altra sessió (p. ex. s'hi va quedar per un fallo) i s'entra ara mateix. El visor i la llave maestra no compten.
             $dins = ($modeVisor || !empty($acc['mestra'])) ? [] : $dinsAltres($acc);
             if ($dins) { unset($acc['usuario']['clave']); $_SESSION['echar_pend'] = ['acc' => $acc, 'until' => time() + 300]; $echar = $dins; }
@@ -457,11 +458,11 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
     $nomApp = ['TPV' => 'Caja', 'OFI' => 'Oficina', 'OBR' => 'Obrador']; $pa = $_SESSION['echar_pend']['acc'] ?? []; ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="width:min(820px,96vw);border:3px solid #b3261e;margin-bottom:12px">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="echar" value="1">
-<h2 style="margin:0 0 6px;color:#b3261e">⚠️ <?= h((string)($pa['usuario']['nombre'] ?? 'Este usuario')) ?> ya está dentro</h2>
+<h2 style="margin:0 0 6px;color:#b3261e">⚠️ <?= h((string)($pa['usuario']['nombre'] ?? 'Este usuario')) ?> ya está dentro de la caja</h2>
 <ul style="margin:0 0 8px;padding-left:20px;font-size:16px"><?php foreach ($echar as $d) echo '<li><b>' . h($nomApp[$d['app']] ?? $d['app']) . '</b>'
     . ($d['tienda'] ? ' · tienda ' . (int)$d['tienda'] : '') . ($d['terminal'] ? ' · terminal ' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' · ' . h($d['aparell']) : '')
     . ' · desde ' . h(date('d/m H:i', strtotime((string)$d['entrada']))) . ' <span class="mut">(último movimiento ' . h(date('H:i', strtotime((string)$d['ult']))) . ')</span></li>'; ?></ul>
-<p style="margin:0 0 10px">Un usuario solo puede estar dentro una vez. Si eres tú (por ejemplo, se quedó abierta por un fallo), cierra esa sesión y entra ahora.</p>
+<p style="margin:0 0 10px">Un usuario solo puede estar dentro de la caja una vez. Si eres tú (por ejemplo, se quedó abierta por un fallo), cierra esa sesión y entra ahora.</p>
 <div class="lrow"><button type="submit" style="background:#b3261e;color:#fff;border-color:#8a1c16">Cerrar la otra sesión y entrar</button> <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>" style="align-self:center;font-size:17px">Cancelar</a></div></form>
 <?php endif; ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"<?= $entTie ? ' style="position:relative"' : '' ?>><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>

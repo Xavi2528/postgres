@@ -408,11 +408,12 @@ function actiu_apuntar(bool $api = false): bool {
     } catch (Throwable $e) { error_log('erpweb actius: ' . $e->getMessage()); }
     return true;
 }
-/** Sessions obertes del treballador $treb (caixa fins a 16 h sense moure's, Oficina i Obrador fins a 4 h, com caduquen les sessions). */
-function actius_de_treb(int $treb): array {
+/** Sessions obertes del treballador $treb al programa $app ('OFI' Oficina o 'OBR' Obrador), fins a 4 h sense moure's (com caduca la sessió).
+ *  La vigilància és per programa (l'usuari, 25/11/2026): pot ser a l'Oficina i a la caixa alhora, però no a dues Oficines. */
+function actius_de_treb(int $treb, string $app): array {
     if ($treb < 1 || !actius_taula()) return [];
-    try { return q("SELECT app, tienda, terminal, aparell, entrada, ult FROM actius WHERE treb = ?
-                    AND ((app = 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR)) OR (app <> 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 4 HOUR))) ORDER BY ult DESC", [$treb]); }
+    try { return q("SELECT app, tienda, terminal, aparell, entrada, ult FROM actius WHERE treb = ? AND app = ?
+                    AND ult >= DATE_SUB(NOW(), INTERVAL 4 HOUR) ORDER BY ult DESC", [$treb, $app]); }
     catch (Throwable $e) { error_log('erpweb actius_de_treb: ' . $e->getMessage()); return []; }
 }
 function actiu_treure(): void {
