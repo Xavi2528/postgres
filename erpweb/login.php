@@ -59,8 +59,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
     $tr = is_array($p) && (int)($p['until'] ?? 0) >= time() ? q1('SELECT * FROM trabajo WHERE g_cod = ?', [(int)$p['treb']]) : null;
     if (!$tr || !treb_actiu($tr)) $err = 'Ha passat massa estona. Torna a escriure l\'usuari i la clau.';
     else {
-        try { ex('DELETE FROM actius WHERE treb = ? AND app = ?', [(int)$tr['g_cod'], $appDe((string)$p['mode'])]); } catch (Throwable $e) { error_log('erpweb echar: ' . $e->getMessage()); }   // les altres sessions ho veuen i en surten
-        registre('tancar_sessio', 'altres sessions del mateix usuari', (string)$tr['g_des']);
+        // 25/11/2026 (l'usuari: no quedava reflectit): al registre, quina sessió s'ha tret (terminal, aparell i hora d'entrada)
+        $appE = $appDe((string)$p['mode']);
+        $desc = implode('; ', array_map(fn($d) => ($d['terminal'] ? 'terminal ' . (int)$d['terminal'] . ' ' : '') . ($d['aparell'] ? $d['aparell'] . ' ' : '') . 'des de ' . date('d/m H:i', strtotime((string)$d['entrada'])),
+                 actius_de_treb((int)$tr['g_cod'], $appE))) ?: 'cap sessió activa';
+        try { ex('DELETE FROM actius WHERE treb = ? AND app = ?', [(int)$tr['g_cod'], $appE]); } catch (Throwable $e) { error_log('erpweb echar: ' . $e->getMessage()); }   // les altres sessions ho veuen i en surten
+        registre('tancar_sessio', 'en entrar ha tret la seva altra sessió ' . ($appE === 'OBR' ? 'de l\'Obrador' : 'de l\'Oficina') . ': ' . $desc, (string)$tr['g_des']);
         $entraTreb($tr, (string)$p['mode']);
     }
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear'])) {   // entrada bloquejada: es treu amb la llave mestra (fre propi)

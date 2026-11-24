@@ -21,7 +21,8 @@ if ($tie !== null) { $w[] = 'tienda = ?'; $p[] = $tie; }
 if ($ter !== null) { $w[] = 'terminal = ?'; $p[] = $ter; }
 if ($us !== '') { $w[] = '(usuari LIKE ? OR treb = ?)'; $p[] = '%' . $us . '%'; $p[] = ctype_digit($us) ? (int)$us : -1; }
 if ($ac !== '') { $w[] = '(accio LIKE ? OR detall LIKE ?)'; $p[] = '%' . $ac . '%'; $p[] = '%' . $ac . '%'; }
-if ($nomesEntrades) $w[] = "accio IN ('entrar', 'entrar_error', 'entrar_no', 'sortir', 'fora', 'sol·licitud')";
+// 25/11/2026 (l'usuari): també quan en entrar es treu el que era dins (tancar_sessio) i les sessions tancades des de Treballadors actius
+if ($nomesEntrades) $w[] = "accio IN ('entrar', 'entrar_error', 'entrar_no', 'sortir', 'fora', 'sol·licitud', 'tancar_sessio')";
 $where = implode(' AND ', $w);
 $files = []; $total = 0; $err = '';
 try {
@@ -58,7 +59,7 @@ $url = function (array $canvi) use ($g): string { return 'registre.php?' . http_
     elseif ($r['terminal'] !== null) $tTxt = (int)$r['terminal'] . (isset($terms[(int)$r['terminal']]) ? ' ' . $terms[(int)$r['terminal']] : '');
     else $tTxt = t('sense terminal');
     $qui = trim((string)$r['usuari']); if ($r['treb'] !== null && isset($treb[(int)$r['treb']]) && $r['app'] === 'TPV') $qui .= ($qui !== '' ? ' · ' : '') . t('caixer/a') . ' ' . $treb[(int)$r['treb']];
-    $alerta = in_array($r['accio'], ['entrar_error', 'entrar_no', 'fora'], true);
+    $alerta = in_array($r['accio'], ['entrar_error', 'entrar_no', 'fora', 'tancar_sessio'], true);
 ?>
 <tr<?= $alerta ? ' style="color:#b3261e"' : '' ?>><td style="white-space:nowrap"><?= h(date('d/m/Y H:i:s', strtotime((string)$r['data']))) ?></td><td><?= h(['OFI' => 'Oficina', 'OBR' => 'Obrador', 'TPV' => 'Caixa'][$r['app']] ?? (string)$r['app']) ?></td>
  <td><?= h($tTxt) ?></td><td><?= h($qui) ?></td><td><b><?= h((string)$r['accio']) ?></b></td><td><?= h((string)$r['detall']) ?></td><td class="mut"><?= h((string)$r['ip']) ?></td></tr>

@@ -191,7 +191,7 @@ $dinsAltres = function (array $acc) use ($trebDe, $actiusDe): array {
     catch (Throwable $e) { error_log('tpvweb dinsAltres: ' . $e->getMessage()); return []; }   // sense la taula: s'entra com sempre
 };
 /** Entra a la caixa (o al visor) amb l'usuari ja comprovat. */
-$entra = function (array $acc, bool $modeVisor) use ($emp, $slug, $ckTienda, $trebDe): void {
+$entra = function (array $acc, bool $modeVisor, string $echat = '') use ($emp, $slug, $ckTienda, $trebDe): void {
     $u = $acc['usuario']; $t = $acc['tienda'];
     // v1.48: la tienda que ya trabaja en la base de la empresa entra por la base de vistas (y db() pone @tienda y @any)
     $enEmp = !empty($t['en_empresa']) && nombre_base_ok((string)($emp['base_tpv'] ?? ''));
@@ -208,7 +208,9 @@ $entra = function (array $acc, bool $modeVisor) use ($emp, $slug, $ckTienda, $tr
     exc('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [(int)$u['id']]);
     central_log('entrar', $u['codigo'] . ' ' . $u['nombre'] . (!empty($acc['mestra']) ? ' (llave maestra)' : ''), (int)$emp['id'], (int)$u['id'], (int)$t['id']);
     $ck = ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'];
-    registre_tpv('entrar', (string)$u['codigo'] . (!empty($acc['mestra']) ? ' (llau mestra)' : ''));   // registre d'activitat de l'empresa
+    // 25/11/2026 (l'usuari: no quedava reflectit): si en entrar s'ha tret l'altra sessió, també al registre d'activitat de l'empresa
+    if ($echat !== '') registre_tpv('tancar_sessio', 'en entrar ha tret la seva altra sessió de caixa: ' . $echat);
+    registre_tpv('entrar', (string)$u['codigo'] . (!empty($acc['mestra']) ? ' (llau mestra)' : '') . ($echat !== '' ? ' (ha tret l\'altra sessió)' : ''));   // registre d'activitat de l'empresa
     setcookie('tpv_ult', $slug, $ck);                         // la próxima vez sale escrito en la entrada sin nombre
     // y la tienda sale ya elegida; un terminal de «Totes les botigues» no la recuerda: cada vez se elige la tienda (21/11/2026)
     if (term_totes_botigues()) setcookie($ckTienda, '', ['expires' => time() - 3600] + $ck);
@@ -222,10 +224,13 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['echar'])) {  
     if (!is_array($p) || (int)($p['until'] ?? 0) < time() || (int)($p['acc']['tienda']['empresa_id'] ?? 0) !== (int)$emp['id']) $err = 'Ha pasado demasiado tiempo. Vuelve a escribir el código y la contraseña.';
     else {
         $acc = $p['acc']; $tc = $trebDe($acc); $T = $actiusDe($acc);
+        // quina sessió es treu (per al registre): botiga, terminal, aparell i hora d'entrada
+        $desc = implode('; ', array_map(fn($d) => 'botiga ' . (int)$d['tienda'] . ($d['terminal'] ? ' T' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' ' . $d['aparell'] : '')
+                 . ' des de ' . date('d/m H:i', strtotime((string)$d['entrada'])), $dinsAltres($acc))) ?: 'cap sessió activa';
         try { if ($tc > 0 && $T !== '') pdo_mysql('')->prepare("DELETE FROM $T WHERE treb = ? AND app = 'TPV'")->execute([$tc]); }   // les altres sessions ho veuen i en surten
         catch (Throwable $e) { error_log('tpvweb echar: ' . $e->getMessage()); }
         central_log('echar_sesion', (string)$acc['usuario']['codigo'] . ' ' . $acc['usuario']['nombre'], (int)$emp['id'], (int)$acc['usuario']['id'], (int)$acc['tienda']['id']);
-        $entra($acc, false);
+        $entra($acc, false, $desc);
     }
 } elseif ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {     // entrada bloqueada: se quita con la llave maestra
     csrf_check();
