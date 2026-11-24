@@ -81,7 +81,8 @@ finestra('Treballadors', 'clients', array_values(array_filter([
     ['pdf', 'Llistat PDF'], ['llistat', 'Llistat Treballadors'], web_real() ? null : ['obrir', 'Usuaris i claus (proves)', veu_serie() ? 'href:treb_claus.php' : null], ['nou', 'Alta Treballador', 'href:treballadors.php?nou=1'], ['esborrar', 'Esborrar'],
     ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'],
     // 22/11/2026: només l'administrador. 25/11/2026 (l'usuari): icona d'usuaris actius a dalt, amb Botiga / Oficina / Obrador
-    es_administrador() ? '|' : null, es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=treballadors'] : null, es_administrador() ? ['treb_actius', 'Treballadors actius: on són i a quina hora han entrat', 'href:actius.php?v=treb&de=treballadors'] : null,
+    // 25/11/2026: «Treballadors actius» per a tothom qui és aquí (abans només l'administrador i no sortia); «Usuaris actius» (aparell i IP), només l'administrador
+    '|', ['treb_actius', 'Treballadors actius: on són i a quina hora han entrat', 'href:actius.php?v=treb&de=treballadors'], es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=treballadors'] : null,
     ['sortir', 'Sortir', 'href:inici.php'],
 ])), $avis);
 finestra_cerca('Cercar treballador', 'api.php?f=treballadors', 'treballadors.php?c=', 'Codi o nom...');

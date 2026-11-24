@@ -4,7 +4,9 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
-if (!es_administrador()) {
+// 25/11/2026 (l'usuari: la icona no sortia): «Treballadors actius» (?v=treb) el veu qui pot entrar a Treballadors; «Usuaris actius» (amb aparell i IP), només l'administrador
+$potTreb = es_administrador() || pot_entrar('treballadors.php');
+if (!es_administrador() && !(($_GET['v'] ?? '') === 'treb' && $potTreb)) {
     http_response_code(403); head('Usuaris actius'); finestra('Usuaris actius', 'clients', [['sortir', 'Sortir', 'href:treballadors.php']]);
     echo '<p class="err">' . h(t('Només l\'administrador pot veure els usuaris actius.')) . '</p>'; finestra_fi(); foot(); exit;
 }
@@ -46,7 +48,7 @@ if (($_GET['v'] ?? '') === 'treb') {
     foreach ($files as &$x) if (!empty($x['treb']) && isset($treb[$x['treb']])) $x['nom'] = $x['treb'] . ' ' . $treb[$x['treb']]; unset($x);
     usort($files, fn($a, $b) => strcasecmp(preg_replace('/^\d+\s*/', '', $a['nom']), preg_replace('/^\d+\s*/', '', $b['nom'])) ?: strcmp(trim($a['ent']), trim($b['ent'])));
     head('Treballadors actius');
-    finestra('Treballadors actius', 'clients', [['txt', 'Actualitzar', 'href:' . $qs(['v' => 'treb', 'app' => $fApp])], ['clients', 'Usuaris actius', 'href:' . $qs(['app' => $fApp])], ['sortir', 'Sortir', 'href:' . $de . '.php']], $err ? '<span class="err">' . h($err) . '</span>' : '');
+    finestra('Treballadors actius', 'treb_actius', array_values(array_filter([['txt', 'Actualitzar', 'href:' . $qs(['v' => 'treb', 'app' => $fApp])], es_administrador() ? ['clients', 'Usuaris actius', 'href:' . $qs(['app' => $fApp])] : null, ['sortir', 'Sortir', 'href:' . $de . '.php']])), $err ? '<span class="err">' . h($err) . '</span>' : '');
     echo '<div class="fila" style="gap:6px;margin:4px 0 8px;align-items:center"><b>' . h(t('Botigues')) . ': ' . $n['TPV'] . ' · ' . h(t('Oficina')) . ': ' . $n['OFI'] . ' · ' . h(t('Obrador')) . ': ' . $n['OBR'] . '</b><span class="sp" style="flex:1"></span>' . $filtre(['v' => 'treb']) . '</div>';
     echo '<div class="rej" style="max-height:none"><table><thead><tr><th>' . h(t('Botiga')) . ' / ' . h(t('Oficina')) . '</th><th>' . h(t('Nom')) . '</th><th>' . h(t('Hora d\'entrada')) . '</th></tr></thead><tbody>';
     foreach ($files as $x) {
