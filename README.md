@@ -14,6 +14,22 @@ Programas de gestión para panaderías con tiendas, en PHP + MariaDB, en multiem
 - Raíz de documentos de fleca360.com: `fleca360` (la carpeta del repositorio).
 - Tras cada cambio subido a GitHub: Plesk → fleca360.com → Git → **Pull ahora** y **Desplegar ahora**.
 
+## Dos webs en Plesk (25/11/2026)
+- **fleca360.com** y **cangirabent.es** son dos sitios separados en Plesk, cada uno con su `config.local.php`. Tras cada cambio subido a GitHub hay que hacer **Pull ahora** y **Desplegar ahora en los dos**.
+- El navegador guarda la marca del aparato (terminal) **por dirección**: cada aparato tiene que entrar siempre por la misma. Se usa `https://fleca360.com/tpvweb/tpv.html?p=entrar.php%3Fe%3Dcangirabent`.
+- Versiones visibles para comprobar el despliegue: TPV `VERSION` en `tpvweb/inc/app.php` (pantalla de entrada y caja) y Oficina `ERP_VERSION` en `erpweb/inc/app.php` (barra de estado). Se suben en cada cambio.
+- Llave maestra: vale la de `tpvweb/config.local.php` y la de `erpweb/config.local.php` (si son diferentes, las dos sirven en todas partes).
+- Pantalla completa sin barras ni X: acceso directo de **Chrome** con `--kiosk "<dirección>"` (perfil normal, para conservar la marca del terminal). El modo quiosco de Edge funciona como ventana privada y no guarda nada.
+
+## Normas generales de las pantallas
+- Con la llave maestra se sigue adelante en cualquier pantalla y casilla que pida un código.
+- En las subcuentas, un `*` o `+` en medio se rellena con ceros (`57+1` → `570000001`).
+- Al salir de cualquier ficha (Sortir o X) se pregunta siempre Desar / Sortir sense desar.
+- Un usuario solo puede estar dentro una vez en cada programa (caja, Oficina, Obrador); al entrar se puede cerrar la otra sesión.
+
+## Copias de seguridad
+- En `C:\fleca360_copias`: `fleca360_<fecha>_<hora>.zip` (carpeta del proyecto) y `.bundle` (todo el historial de Git; se restaura con `git clone archivo.bundle`).
+
 ## Dónde se trabaja
 Todo el proyecto (TPV y ERP) se trabaja **solo en este repositorio**. Los repositorios `tpwweb` y `Facwin` ya no se usan.
 
