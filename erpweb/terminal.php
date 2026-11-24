@@ -145,7 +145,8 @@ $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<s
 // 25/11/2026 (l'usuari): icona d'usuaris actius a dalt (com a Treballadors), amb Botiga / Oficina / Obrador; només l'administrador
 $bActius = es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=terminal'] : null;
 if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', 'Fitxa', 'href:terminal.php'], $bActius ? '|' : null, $bActius, ['sortir', 'Sortir', 'href:inici.php']])), $avis);
-else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], '|', ['txt', 'Llista d\'aparells', 'href:terminal.php?llista=1'], $bActius ? '|' : null, $bActius, ['sortir', 'Sortir', 'href:inici.php']])), $avis);
+// 25/11/2026 (l'usuari): fora la icona verda de Desar (no feia res: es desa amb el botó de la fitxa) i la darrera icona, «Veure terminals» (la llista d'aparells)
+else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|', $bActius, ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', 'href:inici.php']])), $avis);
 ?>
 <?php if ($pendents): $totsT = terminals(); ?>
 <fieldset class="caixeta solt"><legend><b>⚠ <?= h(t('Aparells esperant autorització')) ?> (<?= count($pendents) ?>)</b></legend>
