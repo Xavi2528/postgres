@@ -110,6 +110,13 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
         };
         if (isset($_GET['tornar'])) unset($_SESSION['ent_tie']);
         if (!empty($_SESSION['ent_tie'])) foreach ($tiendas as $t) if ((int)$t['id'] === (int)$_SESSION['ent_tie'] && $esCaixa($t)) $entTie = $t;
+        // 25/11/2026: s'acaba d'autoritzar amb la llave maestra i no surt com a caixa: es diu per què (abans tornava a començar sense dir res)
+        if (!$entTie && !empty($_SESSION['ent_auth_disp']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+            $gErr = $_SESSION['ent_auth_disp'] !== $dispG
+                ? 'El aparato se ha dado de alta, pero este navegador no guarda su marca (las cookies se borran: ¿ventana privada o modo quiosco de Edge?). Ábrelo con el acceso directo de Chrome.'
+                : 'El aparato se ha dado de alta, pero no sale como caja activa de esta tienda: mira en la Oficina › Empresa › Terminal que tenga marcada «Caixa de botiga» y la tienda.';
+            unset($_SESSION['ent_auth_disp'], $_SESSION['ent_ok']);
+        }
         if (!$entTie) {
             $gate = 'botiga';
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pas'])) {
@@ -156,6 +163,9 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
                         freno_ok('maestra');
                         central_log('aparell_alta_clau', 'botiga ' . $tie . ' · terminal ' . $c . ' · ' . $pc, (int)$emp['id']);
                         $_SESSION['ent_tie'] = (int)$gTie['id'];
+                        // 25/11/2026 (l'usuari: «amb la llave maestra no ha entrat i no surt cap avís»): s'avisa del que ha passat a la pantalla següent
+                        $_SESSION['ent_ok'] = '✔ Este aparato ya es el terminal ' . $tn . ' de la tienda ' . $tie . ' (' . $pc . '). Escribe tu código y contraseña.';
+                        $_SESSION['ent_auth_disp'] = $dispG;
                         header('Location: entrar.php?e=' . rawurlencode($slug)); exit;
                     }
                 }
@@ -188,6 +198,7 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
     }
 }
 $okDesb = '';
+if ($entTie && !empty($_SESSION['ent_ok'])) { $okDesb = (string)$_SESSION['ent_ok']; unset($_SESSION['ent_ok'], $_SESSION['ent_auth_disp']); }   // 25/11/2026: aparell autoritzat ara mateix
 /** Codi de treballador de l'entrada (el de la botiga, o el codi de l'usuari si és un número). */
 $trebDe = fn(array $acc): int => $acc['tienda']['tra_cod'] !== null ? (int)$acc['tienda']['tra_cod'] : (ctype_digit((string)$acc['usuario']['codigo']) ? (int)$acc['usuario']['codigo'] : 0);
 /** Taula d'usuaris actius on mira la caixa d'aquesta botiga: la de la base de l'empresa (botiga directa) o la de la base de la botiga. */
