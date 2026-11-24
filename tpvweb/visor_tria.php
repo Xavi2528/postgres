@@ -38,7 +38,17 @@ location.replace(u);   // dins del marc tpv.html (com la caixa): així es manté
 <div class="ls"><?php $n = 0; foreach ($terms as $t) {
     if ($actiu($t)) { $n++; echo '<a href="visor_tria.php?t=' . (int)$t['ter_cod'] . '">🟢 ' . h($nomT($t)) . '</a>'; }
     else echo '<span style="display:block;font-size:18px;padding:12px 18px;border:2px dashed #ccc;border-radius:8px;color:#999">' . h($nomT($t)) . ' · caja cerrada</span>';
+    // 25/11/2026 (l'usuari): la dirección fija del visor de cada terminal, para copiarla y guardarla en la tableta (no cambia nunca)
+    echo '<div class="vurl"><input type="text" readonly data-k="' . h(visor_clau((int)$t['ter_cod'])) . '" onclick="this.select()"><button type="button" class="sec">Copiar</button></div>';
 } ?></div>
+<script>
+document.querySelectorAll('.vurl').forEach(function (d) {
+  var i = d.querySelector('input'); i.value = new URL('visor.php?k=' + i.dataset.k, location.href).href;
+  d.querySelector('button').addEventListener('click', function () { var b = this; i.select(); try { navigator.clipboard.writeText(i.value).then(function () { b.textContent = '✔ Copiada'; }); } catch (e) { document.execCommand('copy'); b.textContent = '✔ Copiada'; } });
+});
+</script>
+<style>.vt .vurl{display:flex;gap:6px;margin:-4px 0 6px}.vt .vurl input{flex:1;font-size:13px;color:#555;padding:4px 6px}.vt .vurl button{font-size:14px;padding:4px 10px}</style>
+<p class="mut" style="font-size:14px">Debajo de cada terminal, la dirección de su visor: se puede guardar en la tableta y abrirla directamente, sin entrar.</p>
 <?php if (!$terms) echo '<p class="err">Esta tienda aún no tiene terminales.</p>'; elseif (!$n) echo '<p class="err">Ahora no hay ninguna caja abierta en esta tienda: abre la caja en el terminal y vuelve a probar.</p>'; ?>
 <p><a href="visor_tria.php">↻ Actualizar</a></p>
 <p><a href="login.php?salir=1">Cancelar</a></p>
