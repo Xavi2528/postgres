@@ -26,7 +26,14 @@ if (($_GET['v'] ?? '') === 'treb') {
     try {
         try { $pres = q('SELECT tienda, g_cod, g_des, g_fec, g_hore FROM t13tra WHERE g_act = 1 AND g_baja IS NULL ORDER BY tienda, g_hore'); }
         catch (Throwable $e) { $pres = q('SELECT NULL tienda, g_cod, g_des, g_fec, g_hore FROM t13tra WHERE g_act = 1 AND g_baja IS NULL ORDER BY g_hore'); }   // base sense columna tienda
-        foreach ($pres as $x) $files[] = ['on' => 'TPV', 'tie' => (int)($x['tienda'] ?? 0), 'nom' => (int)$x['g_cod'] . ' ' . trim((string)$x['g_des']), 'ent' => trim((string)$x['g_fec']) . ' ' . (string)$x['g_hore']];
+        $ja = [];
+        foreach ($pres as $x) { $files[] = ['on' => 'TPV', 'tie' => (int)($x['tienda'] ?? 0), 'nom' => (int)$x['g_cod'] . ' ' . trim((string)$x['g_des']), 'ent' => trim((string)$x['g_fec']) . ' ' . (string)$x['g_hore']];
+            $ja[(int)($x['tienda'] ?? 0) . '-' . (int)$x['g_cod']] = 1; }
+        // 25/11/2026 (l'usuari): també qui té la caixa oberta a una botiga (sessió, darreres 16 h) encara que no hagi fitxat
+        foreach (q("SELECT tienda, treb, usuari, MIN(entrada) ent FROM actius WHERE app = 'TPV' AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR) GROUP BY tienda, treb, usuari ORDER BY ent") as $x) {
+            if (!empty($x['treb']) && isset($ja[(int)$x['tienda'] . '-' . (int)$x['treb']])) continue;
+            $files[] = ['on' => 'TPV', 'tie' => (int)($x['tienda'] ?? 0), 'treb' => (int)($x['treb'] ?? 0), 'nom' => (string)($x['usuari'] ?? ''), 'ent' => (string)$x['ent']];
+        }
         // Oficina i Obrador: una línia per persona (la primera entrada de les sessions que encara es mouen, darreres 4 h)
         foreach (q("SELECT app, treb, usuari, MIN(entrada) ent FROM actius WHERE app IN ('OFI', 'OBR') AND ult >= DATE_SUB(NOW(), INTERVAL 4 HOUR) GROUP BY app, treb, usuari ORDER BY app, ent") as $x)
             $files[] = ['on' => (string)$x['app'], 'tie' => 0, 'treb' => (int)($x['treb'] ?? 0), 'nom' => (string)($x['usuari'] ?? ''), 'ent' => (string)$x['ent']];
@@ -35,6 +42,9 @@ if (($_GET['v'] ?? '') === 'treb') {
     $treb = []; try { foreach (q('SELECT g_cod, g_des FROM trabajo') as $x) $treb[(int)$x['g_cod']] = (string)$x['g_des']; } catch (Throwable $e) {}
     $n = ['TPV' => 0, 'OFI' => 0, 'OBR' => 0]; foreach ($files as $x) $n[$x['on']]++;
     if ($fApp !== '') $files = array_values(array_filter($files, fn($x) => $x['on'] === $fApp));
+    // per nom: les línies d'una mateixa persona (p. ex. a l'Oficina i a una botiga) surten juntes
+    foreach ($files as &$x) if (!empty($x['treb']) && isset($treb[$x['treb']])) $x['nom'] = $x['treb'] . ' ' . $treb[$x['treb']]; unset($x);
+    usort($files, fn($a, $b) => strcasecmp(preg_replace('/^\d+\s*/', '', $a['nom']), preg_replace('/^\d+\s*/', '', $b['nom'])) ?: strcmp(trim($a['ent']), trim($b['ent'])));
     head('Treballadors actius');
     finestra('Treballadors actius', 'clients', [['txt', 'Actualitzar', 'href:' . $qs(['v' => 'treb', 'app' => $fApp])], ['clients', 'Usuaris actius', 'href:' . $qs(['app' => $fApp])], ['sortir', 'Sortir', 'href:' . $de . '.php']], $err ? '<span class="err">' . h($err) . '</span>' : '');
     echo '<div class="fila" style="gap:6px;margin:4px 0 8px;align-items:center"><b>' . h(t('Botigues')) . ': ' . $n['TPV'] . ' · ' . h(t('Oficina')) . ': ' . $n['OFI'] . ' · ' . h(t('Obrador')) . ': ' . $n['OBR'] . '</b><span class="sp" style="flex:1"></span>' . $filtre(['v' => 'treb']) . '</div>';
@@ -46,7 +56,7 @@ if (($_GET['v'] ?? '') === 'treb') {
         echo '<tr><td>' . h($on) . '</td><td>' . h($nom !== '' ? $nom : '—') . '</td><td>' . h($hora) . '</td></tr>';
     }
     if (!$files) echo '<tr><td colspan="3" class="mut">' . h(t('Ara no hi ha ningú treballant.')) . '</td></tr>';
-    echo '</tbody></table></div><p class="mut">' . h(t('Botiga: les dependentes que han fitxat l\'entrada a la caixa (Presència) i encara no la sortida. Oficina i Obrador: qui hi ha entrat i encara hi és (darreres 4 h). Si l\'hora d\'entrada no és d\'avui, surt la data: potser es van oblidar de fitxar la sortida.')) . '</p>';
+    echo '</tbody></table></div><p class="mut">' . h(t('Botiga: les dependentes que han fitxat l\'entrada a la caixa (Presència) i encara no la sortida, i qui té la caixa oberta. Oficina i Obrador: qui hi ha entrat i encara hi és (darreres 4 h). Si l\'hora d\'entrada no és d\'avui, surt la data: potser es van oblidar de fitxar la sortida.')) . '</p>';
     finestra_fi(); foot(); exit;
 }
 $minuts = in_array((int)($_GET['min'] ?? 15), [15, 60, 240], true) ? (int)($_GET['min'] ?? 15) : 15;   // actiu = s'ha mogut en aquests minuts
