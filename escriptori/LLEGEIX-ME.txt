@@ -1,6 +1,8 @@
 Carpeta «escriptori» de fleca360 (24/11/2026)
 
-- fleca360.ico ............ icona del logo (Oficina, Obrador)
+- fleca360.ico ............ icona del logo
+- fleca360-oficina.ico/.png  icona de l'OFICINA
+- fleca360-obrador.ico/.png  icona de l'OBRADOR
 - fleca360-tenda.ico/.png . icona de la TENDA (accés directe del TPV)
 - fleca360_transparente.png  logo amb fons transparent
 - ConvertirICO.ps1 ........ converteix imatges a .ico (16 a 256 px)

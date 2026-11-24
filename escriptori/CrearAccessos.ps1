@@ -12,8 +12,8 @@ $desk = [Environment]::GetFolderPath('Desktop'); $sh = New-Object -ComObject WSc
 $opc = '--no-first-run --no-default-browser-check --disable-translate --disable-pinch --overscroll-history-navigation=0'
 $accessos = @(
     @('fleca360 TPV',     "$web/tpvweb/tpv.html?p=entrar.php%3Fe%3Dcangirabent", 'fleca360-tenda.ico'),
-    @('fleca360 Oficina', "$web/erpweb/login.php?m=oficina",                     'fleca360.ico'),
-    @('fleca360 Obrador', "$web/erpweb/login.php?m=obrador",                     'fleca360.ico')
+    @('fleca360 Oficina', "$web/erpweb/login.php?m=oficina",                     'fleca360-oficina.ico'),
+    @('fleca360 Obrador', "$web/erpweb/login.php?m=obrador",                     'fleca360-obrador.ico')
 )
 foreach ($a in $accessos) {
     $l = $sh.CreateShortcut((Join-Path $desk ($a[0] + '.lnk')))
