@@ -27,8 +27,8 @@ const MENUS = [
                        ['Gestió Cobrament-Pagament', 'cobpag.php'], ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',
                         ['Pla General Comptable', 'subcomptes.php'], ['Llistat Subcomptes', 'subcomptes.php'], '-',
                         ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Llistats Llibre Diari', null],
-                        ['Llistat General Factures', null], ['Informes Anuals', null], '-', ['Apunts Predefinits', null], '-',
-                        ['Utilitats d\'Apunts', null], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
+                        ['Llistat General Factures', 'llistgen.php'], ['Informes Anuals', 'informes.php?m=tes'], '-', ['Apunts Predefinits', 'predefinits.php'], ['Llistat Apunts Predefinits', 'predefinits.php?llistat=1', 'nova'], '-',
+                        ['Utilitats d\'Apunts', 'utilapunts.php'], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
     'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'], ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-', ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des'], '-', ['Utilitats Botigues', 'fitxes_tpv.php?g=tpv', 'nova'],
                        // 25/11/2026 (l'usuari: «en FACWIN l'APPCC està feta, a l'Oficina»): com el menú Tiendas > APPCC de FACWIN (Configuració, Tasca, Llistat Resposta tasca)
                        '-', ['APPCC · Configuració', 'appcc.php?m=conf', 'nova'], ['APPCC · Tasca', 'appcc.php?m=cat', 'nova'], ['APPCC · Llistat Resposta tasca', 'appcc.php?m=llist', 'nova']],   // 1.52: fitxes generals de les botigues

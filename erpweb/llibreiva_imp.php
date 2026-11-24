@@ -1,9 +1,9 @@
 <?php
 // Llibre Registre Factures (com FACWIN, LisImpos 71/76). Surt dels apunts de factura del diari (lin_serf / lin_fra informats):
-//   Emeses: lÃ­nies de la 477 (IVA repercutit; quota = haver - deure) Â· Rebudes: 472 (IVA suportat; quota = deure - haver)
+//   Emeses: línies de la 477 (IVA repercutit; quota = haver - deure) · Rebudes: 472 (IVA suportat; quota = deure - haver)
 //   i 631 (factures sense IVA: base = total factura, una vegada per assentament).
-//   Una lÃ­nia per tipus d'IVA; les dades de la factura nomÃ©s a la primera. Al final, el resum per tipus d'IVA.
-//   Criteri de caixa: hi afegeix la data de cobrament/pagament (GestiÃ³ Cobrament-Pagament).
+//   Una línia per tipus d'IVA; les dades de la factura només a la primera. Al final, el resum per tipus d'IVA.
+//   Criteri de caixa: hi afegeix la data de cobrament/pagament (Gestió Cobrament-Pagament).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
 require_login();
@@ -52,7 +52,7 @@ try {
     }
 } catch (Throwable $e) { error_log('erpweb llibreiva: ' . $e->getMessage()); $err = motivo_bd($e); }
 $cols = '<colgroup><col style="width:17mm"><col style="width:13mm"><col style="width:16mm"><col style="width:17mm"><col style="width:19mm"><col><col style="width:22mm"><col style="width:21mm"><col style="width:11mm"><col style="width:19mm"><col style="width:9mm"><col style="width:15mm"><col style="width:21mm">' . ($caixa ? '<col style="width:19mm">' : '') . '</colgroup>'
-      . '<thead><tr><th>' . h(t('Data')) . '</th><th class="n">' . h(t('Assent.')) . '</th><th>' . h(t('Factura')) . '</th><th>' . h(t('Data Fra')) . '</th><th>' . h(t('Subcompta')) . '</th><th>' . h(t('RaÃ³ Social')) . '</th><th>' . h(t('NIF')) . '</th>'
+      . '<thead><tr><th>' . h(t('Data')) . '</th><th class="n">' . h(t('Assent.')) . '</th><th>' . h(t('Factura')) . '</th><th>' . h(t('Data Fra')) . '</th><th>' . h(t('Subcompta')) . '</th><th>' . h(t('Raó Social')) . '</th><th>' . h(t('NIF')) . '</th>'
       . '<th class="n">' . h(t('Base')) . '</th><th class="n">% ' . h(t('IVA')) . '</th><th class="n">' . h(t('Quota')) . '</th><th class="n">% ' . h(t('Rec.')) . '</th><th class="n">' . h(t('Rec.')) . '</th><th class="n">' . h(t('Total Fra.')) . '</th>' . ($caixa ? '<th>' . h(t($reb ? 'Pagament' : 'Cobrament')) . '</th>' : '') . '</tr></thead>';
 $rang = t('Del') . ' ' . $dd($des) . ' ' . t('al') . ' ' . $dd($fin);
 $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h($rang) . '</span></div><div class="lemp"><b>' . h((string)($emp['em_nom'] ?? '')) . '</b><span>' . h(t('NIF')) . ' ' . h((string)($emp['em_dni'] ?? '')) . '</span><span>' . h(t('Exercici')) . ' ' . $any . '</span></div>'

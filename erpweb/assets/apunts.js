@@ -93,6 +93,12 @@
       document.getElementById('predes').textContent = d.des;
       var vars = {}, ls = d.linies || [], i = 0, data = fec.value ? fec.value.split('-').reverse().join('/') : '';
       function demana(txt, def) { return window.erpDemana(txt, def); }
+      // 25/11/2026 apunts predefinits: subcompta variable ("CTA 1"...): es demana la primera vegada i es reaprofita a les línies següents
+      function compteVar(nom, tr, camp) {
+        var k = nom.toUpperCase().replace(/\s+/g, ' ').trim();
+        if (vars[k] != null) { q(tr, camp).value = vars[k]; return; }
+        return demana((form.dataset.msgSubcta || 'Subcompta') + ' (' + nom + ')', '').then(function (v) { if (v === null) throw 'stop'; v = String(v).trim(); q(tr, camp).value = v; vars[k] = v; });
+      }
       function seg() {
         if (i >= ls.length) { aplicant = false; descuadre(); var u = filaBuida(); q(u, 'cta').focus(); return; }
         var l = ls[i++], tr = filaBuida(), ant = tr.previousElementSibling;
@@ -101,6 +107,7 @@
         // subcompta
         pas = pas.then(function () {
           if (/^A/i.test(cta)) { q(tr, 'cta').value = ant ? q(ant, 'cta').value : ''; return; }
+          if (/^C/i.test(cta)) return compteVar(cta, tr, 'cta');   // 25/11/2026 apunts predefinits: "CTA 1"... = subcompta variable (com FACWIN BuscarPrede)
           if (cta) { q(tr, 'cta').value = cta; return; }
           return demana(form.dataset.msgSubcta || 'Subcompta', '').then(function (v) { if (v === null) throw 'stop'; q(tr, 'cta').value = v; });
         });
@@ -113,8 +120,9 @@
         });
         // contrapartida i analítica
         pas = pas.then(function () {
-          q(tr, 'par').value = /^A/i.test(par) ? (ant ? q(ant, 'par').value : '') : par;
           ['cen', 'pro', 'dep', 'sec'].forEach(function (c) { if (l[c] != null) q(tr, c).value = l[c]; });
+          if (/^C/i.test(par)) return compteVar(par, tr, 'par');   // 25/11/2026 apunts predefinits: contrapartida variable
+          q(tr, 'par').value = /^A/i.test(par) ? (ant ? q(ant, 'par').value : '') : par;
         });
         // import
         pas = pas.then(function () {
