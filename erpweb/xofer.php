@@ -55,7 +55,8 @@ if ($xof && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '
         if ($lat !== null && $lon !== null && abs($lat) <= 90 && abs($lon) <= 180 && ($lat != 0.0 || $lon != 0.0))
             ex('UPDATE furgo_gasoil SET lat = ?, lon = ?, prec = ? WHERE id = ?', [round($lat, 6), round($lon, 6), (int)($_POST['prec'] ?? 0) ?: null, $id]);
         registre('xofer_gasoil', "$mat km $km, $l l, $imp €", (string)($_SESSION['xofer_nom'] ?? ''));
-        $_SESSION['xofer_mat'] = $mat;
+        // 2.100 (l'usuari): «quan has fet la foto ja pot sortir i tancar»: desada la càrrega, el xòfer surt (la propera vegada torna a entrar)
+        unset($_SESSION['xofer'], $_SESSION['xofer_nom'], $_SESSION['xofer_mat']);
         header('Location: xofer.php?fet=1'); exit;
     } catch (Throwable $e) { error_log('erpweb xofer: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
@@ -83,8 +84,13 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
 </style></head><body>
 <div class="cap"><b><?= h(t('Mòbil')) ?> · ⛽ <?= h(t('Gasoil')) ?></b><?= $xof ? '<span>' . h((string)($_SESSION['xofer_nom'] ?? '')) . ' · <a href="xofer.php?sortir=1">' . h(t('Sortir')) . '</a></span>' : '' ?></div>
 <main>
-<?= $err ? '<div class="err">' . h(t($err)) . '</div>' : '' ?><?= $ok ? '<div class="ok">✔ ' . h(t($ok)) . '</div>' : '' ?>
-<?php if (!$xof): ?>
+<?= $err ? '<div class="err">' . h(t($err)) . '</div>' : '' ?>
+<?php if ($ok && !$xof): // 2.100: càrrega desada i sortida feta: es tanca (si el mòbil ho deixa) ?>
+<div class="ok">✔ <?= h(t($ok)) ?></div>
+<p style="text-align:center;font-size:20px"><?= h(t('Ja pots tancar.')) ?></p>
+<a href="xofer.php" style="display:block;text-align:center;margin-top:30px;font-size:18px"><?= h(t('Una altra càrrega')) ?></a>
+<script>setTimeout(function () { try { window.close(); } catch (e) {} }, 1500);</script>
+<?php elseif (!$xof): ?>
 <form method="post" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="entrar">
   <label><?= h(t('Codi de treballador')) ?></label><input name="usuari" inputmode="numeric" required autofocus>
   <label><?= h(t('Clau')) ?></label><input name="clau" class="pwd" inputmode="numeric" required autocomplete="off" style="-webkit-text-security:disc">
@@ -109,14 +115,23 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
   var inp = document.getElementById('foto'), prev = document.getElementById('prev'), f = document.getElementById('fg'), petita = null;
   // 2.97 (l'usuari): en fer la foto es guarda on és el mòbil (el mòbil demana permís la primera vegada)
   var ubi = document.getElementById('ubi');
+  // 2.100 (l'usuari): «si ja té permís, no ha de preguntar»: amb permís, la ubicació es busca en silenci en obrir la pantalla;
+  // si el mòbil l'ha negada, no es torna a demanar; només la primera vegada (estat «prompt») el mòbil pregunta.
+  var estat = 'cap', esperant = [];   // cap → buscant → fet
   function situa() {
-    if (!navigator.geolocation) return;
-    ubi.textContent = '📍 ' + <?= json_encode(t('Buscant la ubicació...'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+    if (!navigator.geolocation || estat !== 'cap') return; estat = 'buscant';
     navigator.geolocation.getCurrentPosition(function (p) {
+      estat = 'fet';
       document.getElementById('lat').value = p.coords.latitude.toFixed(6); document.getElementById('lon').value = p.coords.longitude.toFixed(6);
       document.getElementById('prec').value = Math.round(p.coords.accuracy || 0); ubi.textContent = '📍 ' + <?= json_encode(t('Ubicació desada'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?> + ' (± ' + Math.round(p.coords.accuracy || 0) + ' m)';
-    }, function () { ubi.textContent = '📍 ' + <?= json_encode(t('Sense ubicació (el mòbil no l\'ha donada)'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>; }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+      esperant.splice(0).forEach(function (fn) { fn(); });
+    }, function () { estat = 'fet'; esperant.splice(0).forEach(function (fn) { fn(); }); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 120000 });
   }
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: 'geolocation' }).then(function (st) { if (st.state === 'granted') situa(); else if (st.state === 'denied') estat = 'fet'; }).catch(function () {});
+  }
+  // espera la ubicació (si s'està buscant) com a molt 8 segons; si no arriba, es desa igual sense
+  function ambUbicacio(fn) { if (estat !== 'buscant') return fn(); var fet = false, una = function () { if (!fet) { fet = true; fn(); } }; esperant.push(una); setTimeout(una, 8000); }
   inp.addEventListener('change', function () {
     var fl = inp.files && inp.files[0]; if (!fl) return; petita = null; situa();
     // 2.98: el moment de fer la foto (hora del mòbil)
@@ -125,15 +140,23 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
     var img = new Image(); img.onload = function () {
       var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob(function (b) { petita = b; prev.src = URL.createObjectURL(b); prev.style.display = 'block'; document.getElementById('ftx').textContent = '✔ <?= h(t('Foto feta (toca per tornar-la a fer)')) ?>'; }, 'image/jpeg', 0.8);
+      c.toBlob(function (b) { petita = b; prev.src = URL.createObjectURL(b); prev.style.display = 'block'; document.getElementById('ftx').textContent = '✔ <?= h(t('Foto feta (toca per tornar-la a fer)')) ?>';
+        // 2.100 (l'usuari): «quan has fet la foto ja pot sortir i tancar»: si les dades hi són, es desa sola
+        if (f.checkValidity()) envia(); else f.reportValidity();
+      }, 'image/jpeg', 0.8);
     }; img.src = URL.createObjectURL(fl);
   });
-  f.addEventListener('submit', function (ev) {
-    if (!petita) return;   // sense foto (o el mòbil no la pot reduir): s'envia tal qual
-    ev.preventDefault(); var fd = new FormData(f); fd.set('foto', petita, 'tiquet.jpg');
-    document.getElementById('bdesar').disabled = true;
-    fetch('xofer.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { location = r.url || 'xofer.php'; }).catch(function () { document.getElementById('bdesar').disabled = false; alert('Error'); });
-  });
+  var enviant = false;
+  function envia() {
+    if (enviant) return; enviant = true; document.getElementById('bdesar').disabled = true;
+    ubi.textContent = '⏳ ' + <?= json_encode(t('Desant...'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+    ambUbicacio(function () {
+      var fd = new FormData(f); if (petita) fd.set('foto', petita, 'tiquet.jpg');
+      fetch('xofer.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { location = r.url || 'xofer.php'; })
+        .catch(function () { enviant = false; document.getElementById('bdesar').disabled = false; alert('Error'); });
+    });
+  }
+  f.addEventListener('submit', function (ev) { ev.preventDefault(); if (f.checkValidity()) envia(); });
 })();
 </script>
 <?php endif; ?>

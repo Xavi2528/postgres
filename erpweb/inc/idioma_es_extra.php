@@ -3,6 +3,7 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     'Transports' => 'Transportes',   // 2.94
+    'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
     "Avui venç l'assegurança de la furgoneta %s (%s). Ja s'ha fet?" => 'Hoy vence el seguro de la furgoneta %s (%s). ¿Ya se ha hecho?', 'venia el' => 'vencía el',
     "Sí, ja està fet (passa a l'any que ve)" => 'Sí, ya está hecho (pasa al año que viene)', 'No, encara no' => 'No, todavía no',
     'Assegurança de %s anotada: el proper venciment és el %s.' => 'Seguro de %s anotado: el próximo vencimiento es el %s.',
