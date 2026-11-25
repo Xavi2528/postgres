@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.56 · 25/11/2026';   // 2.56: entrada de l'Obrador compacta (quadrats més baixos, Usuari i Clau en una línia)
+const ERP_VERSION = '2.57 · 25/11/2026';   // 2.57: entrada Obrador: només l'obrador triat (el del terminal), amb Usuari i Clau a la dreta
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';

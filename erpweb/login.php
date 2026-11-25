@@ -25,6 +25,8 @@ if (isset($_GET['nom'])) {
     }
     json_out(['n' => $n]);
 }
+// 2.57 (l'usuari): l'obrador d'aquest terminal (Empresa > Terminal, «Prov.») ja surt triat
+if (!$obrTriat && $aparell && ($pv = (int)($aparell['em_prov'] ?? 0)) && array_filter($obs, fn($o) => $o['c'] === $pv)) $obrTriat = $pv;
 $terms = $controlAparell ? [] : terminals(true);
 $termTriat = (int)($_POST['term'] ?? ($_COOKIE['erp_term'] ?? 0)); if ($terms && !isset($terms[$termTriat])) $termTriat = (int)array_key_first($terms);
 /** $mode: 'oficina' / 'obrador' segons el treballador i el terminal; null = pel terminal (llau mestra, clau general). */
@@ -169,14 +171,17 @@ if (!$controlAparell || $aparell) {
 <?php // 24/11/2026: a l'Obrador, primer l'OBRADOR (proveïdors amb «Obrador» actiu) com a icones; després, els treballadors
 if ($obs && (!$controlAparell || $aparell)): ?>
 <input type="hidden" name="obr" id="obr" value="<?= $obrTriat ?: '' ?>">
-<div class="entobrs" id="entobrs"><p class="enttit">1. <?= h('Obrador') ?></p><div class="entusus"><?php foreach ($obs as $o) echo '<button type="button" class="entusu entobr' . ($o['c'] === $obrTriat ? ' on' : '') . '" data-c="' . $o['c'] . '"><span class="ic" aria-hidden="true">🏭</span>' . h($o['d'] ?: 'Obrador ' . $o['c']) . '<small class="entalm">' . h($o['alm'] ? 'Magatzem ' . $o['alm'] . ($o['almd'] !== '' ? ' · ' . $o['almd'] : '') : 'Sense magatzem') . '</small></button>'; ?></div>
-<p class="enttit enttit2">2. <?= h('Treballador') ?></p></div>
+<div class="entobrs" id="entobrs"><p class="enttit">1. <?= h('Obrador') ?><?php if (count($obs) > 1): ?> <small class="entcanvi">(toca'l per canviar)</small><?php endif; ?></p><div class="entusus"><?php foreach ($obs as $o) echo '<button type="button" class="entusu entobr' . ($o['c'] === $obrTriat ? ' on' : '') . '" data-c="' . $o['c'] . '"><span class="ic" aria-hidden="true">🏭</span>' . h($o['d'] ?: 'Obrador ' . $o['c']) . '<small class="entalm">' . h($o['alm'] ? 'Magatzem ' . $o['alm'] . ($o['almd'] !== '' ? ' · ' . $o['almd'] : '') : 'Sense magatzem') . '</small></button>'; ?></div></div>
+<?php if ($usus): ?><p class="enttit enttit2">2. <?= h('Treballador') ?></p><?php endif; ?>
 <script>
 // tocar un obrador: queda triat i es passa als treballadors (sense obrador triat, no es mostren)
+// 2.57 (l'usuari): amb l'obrador triat només es veu aquell (Usuari i Clau a la dreta); tocar-lo torna a mostrar tots per canviar
 document.addEventListener('DOMContentLoaded', function () {
   var f = document.getElementById('entobrs').closest('form'), h = document.getElementById('obr');
   function estat() { f.classList.toggle('senseobr', !h.value); }
   document.querySelectorAll('.entobr').forEach(function (b) { b.addEventListener('click', function () {
+    if (h.value === b.dataset.c && !f.classList.contains('canvi') && document.querySelectorAll('.entobr').length > 1) { f.classList.add('canvi'); return; }
+    f.classList.remove('canvi');
     h.value = b.dataset.c; document.querySelectorAll('.entobr').forEach(function (x) { x.classList.toggle('on', x === b); }); estat();
     var u = document.getElementById('usuari'); if (u && !document.querySelector('.entusu:not(.entobr)')) u.focus();
   }); });

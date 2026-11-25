@@ -417,6 +417,20 @@ form.cpfil2 .cpsc div{display:flex;gap:10px;align-items:center}form.cpfil2 .cpsc
 .caixa.entobrador .entusus{margin:0;gap:6px}
 .caixa.entobrador .entusu:not(.entobr){flex-direction:row;justify-content:center;gap:8px;min-height:0;padding:9px 6px}
 .caixa.entobrador .entobr{min-height:0;padding:6px}.caixa.entobrador .entobr .ic{font-size:22px}
+/* 2.57 (l'usuari): obrador triat → només aquell, i a la seva dreta Usuari · nom · Clau · Entrar; els treballadors, a sota */
+.caixa.entobrador>h1,.caixa.entobrador>.err{order:0}
+.caixa.entobrador>#entobrs{order:1}
+.caixa.entobrador>label,.caixa.entobrador>.nomtreb,.caixa.entobrador>button{order:2}
+.caixa.entobrador>button{flex:0 0 auto;padding-left:26px;padding-right:26px}
+.caixa.entobrador>.enttit2,.caixa.entobrador>.entusus{order:3}
+.caixa.entobrador>p.mut{order:4}
+.caixa.entobrador:not(.senseobr):not(.canvi)>#entobrs{flex:0 0 230px;align-self:center}
+.caixa.entobrador:not(.senseobr):not(.canvi)>label{flex:1 1 0;min-width:9em;align-self:center}
+.caixa.entobrador:not(.senseobr):not(.canvi)>.nomtreb{flex:0 1 auto;min-width:5em;align-self:center;margin:14px 0 0}
+.caixa.entobrador:not(.senseobr):not(.canvi)>button{align-self:center;margin-top:16px;min-height:42px}
+.caixa.entobrador:not(.senseobr):not(.canvi) #entobrs .entusus{grid-template-columns:1fr}
+.caixa.entobrador:not(.senseobr):not(.canvi) #entobrs .entobr:not(.on){display:none}
+.caixa .entcanvi{font-weight:400;font-size:12px;color:var(--mut)}.caixa.canvi .entcanvi,.caixa.senseobr .entcanvi{display:none}
 .entusus{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:2px 0 8px;max-height:46vh;overflow:auto}
 .entusu{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;min-height:70px;font:600 15px system-ui,sans-serif;color:var(--ink);background:linear-gradient(#fffbea,#f3e2a6);border:1px solid #b08a22;border-radius:8px;cursor:pointer}
 .entusu .ic{font-size:24px;line-height:1}.entusu.on{background:#2e7d32;color:#fff;border-color:#1b5e20}
