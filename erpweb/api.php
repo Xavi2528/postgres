@@ -71,6 +71,18 @@ try {
             $c = q1('SELECT g_des, g_nom, g_dom, g_pob, g_dni, g_te1, g_req FROM proveed WHERE g_cod = ?', [(int)($_GET['c'] ?? 0)]);
             if (!$c) json_out(['error' => t('Aquest proveïdor no existeix.')]);
             json_out(['ok' => 1, 'raz' => $c['g_des'], 'nom' => $c['g_nom'], 'dom' => trim($c['g_dom'] . ' ' . $c['g_pob']), 'dni' => $c['g_dni'], 'tel' => $c['g_te1'], 'req' => (int)$c['g_req']]);
+        case 'prov_nif':   // 2.81 (l'usuari): «Llegir PDF» a Factures Rebudes busca el proveïdor pels NIF que surten a la factura (llista separada per comes)
+            $nifs = array_values(array_unique(array_filter(array_map(fn($x) => preg_replace('/^ES/', '', strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $x))), explode(',', (string)($_GET['nifs'] ?? ''))), fn($x) => strlen($x) >= 8)));
+            foreach (array_slice($nifs, 0, 20) as $n) {
+                $c = q1("SELECT g_cod, g_des FROM proveed WHERE REPLACE(REPLACE(REPLACE(UPPER(COALESCE(g_dni, '')), '-', ''), ' ', ''), '.', '') IN (?, ?) ORDER BY g_cod LIMIT 1", [$n, 'ES' . $n]);
+                if ($c) json_out(['ok' => 1, 'c' => (int)$c['g_cod'], 'raz' => $c['g_des'], 'nif' => $n]);
+            }
+            json_out(['ok' => 1, 'c' => 0]);
+        case 'pdf_arts':   // 2.81: articles del proveïdor (artprov) per reconèixer les línies del PDF: descripció del proveïdor i de l'article, preu i IVA
+            $r = q("SELECT a.art_cod c, COALESCE(p.art_des, '') dp, a.art_des da, COALESCE(a.art_bar, '') bar, COALESCE(p.art_en, a.art_pcom, 0) + 0 pre, COALESCE(t.tpci, 0) + 0 iva
+                    FROM artprov p JOIN articles a ON a.art_cod = p.art_cod LEFT JOIN tiva t ON t.g_cod = a.art_iva
+                    WHERE p.art_prov = ? GROUP BY a.art_cod LIMIT 3000", [(int)($_GET['prov'] ?? 0)]);
+            json_out(['ok' => 1, 'arts' => $r]);
         case 'compres':   // cerca de documents de compra (t = alb / com / fac)
             $tc = ['alb' => 'albmc', 'com' => 'albmped', 'fac' => 'facmc'][$_GET['t'] ?? 'alb'] ?? 'albmc';
             $w = "? = ''"; $p = [$q];

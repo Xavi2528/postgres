@@ -1,0 +1,225 @@
+// 2.81 (25/11/2026, l'usuari): Factures Rebudes › «Llegir PDF de la factura».
+// Llegeix el text del PDF del proveïdor al navegador (pdf.js, gratuït, a assets/pdfjs), troba el proveïdor pel NIF,
+// el número i la data de la factura i les LÍNIES D'ARTICLES (quantitat × preu − dte = import), i les posa a la pantalla
+// com si s'haguessin entrat a mà. Cada línia es busca entre els articles del proveïdor (artprov) per la descripció;
+// les que no es troben queden en groc per triar-ne l'article. El PDF es desa amb la factura en gravar-la (compra.php).
+// Les regles particulars de cada proveïdor (REGLES, per NIF) s'afegeixen quan es prova amb factures reals.
+(function () {
+  'use strict';
+  var boto = document.getElementById('bllegirpdf'), inp = document.getElementById('pdf_llegit');
+  if (!boto || !inp) return;
+  var M = {}; try { M = JSON.parse(inp.dataset.msg || '{}'); } catch (e) {}
+  var C = function () { return window.erpCompra; };
+  var PDFJS = new URL('assets/pdfjs/pdf.min.js?v=6.5.438', location.href).href, WORKER = new URL('assets/pdfjs/pdf.worker.min.js?v=6.5.438', location.href).href;
+
+  // Regles per proveïdor (clau = NIF sense guions). Camps opcionals: fac, data, total (RegExp amb un grup), inici / fi (RegExp: on comencen i acaben les línies),
+  // ignora (RegExp de línies que no són articles). Exemple: 'B12345678': { fac: /Factura\s+(\S+)/i, inici: /^C[oó]digo\s+Descripci/i, fi: /^Base imponible/i }
+  var REGLES = {};
+
+  // ---------- text del PDF, en línies (per posició: mateixa altura = mateixa línia; espai gran = dos espais) ----------
+  function llegeixText(buf) {
+    return import(PDFJS).then(function (pdfjs) {
+      pdfjs.GlobalWorkerOptions.workerSrc = WORKER;
+      return pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+    }).then(function (doc) {
+      var pags = []; for (var i = 1; i <= doc.numPages; i++) pags.push(i);
+      return Promise.all(pags.map(function (n) { return doc.getPage(n).then(function (p) { return p.getTextContent(); }); }));
+    }).then(function (conts) {
+      var linies = [];
+      conts.forEach(function (tc) {
+        var its = tc.items.filter(function (it) { return it.str && it.str.trim() !== ''; }).map(function (it) {
+          return { s: it.str, x: it.transform[4], y: it.transform[5], w: it.width || 0, h: Math.abs(it.transform[3]) || Math.abs(it.transform[0]) || 8 };
+        });
+        its.sort(function (a, b) { return b.y - a.y || a.x - b.x; });
+        var grups = [];
+        its.forEach(function (it) {
+          var g = grups.length ? grups[grups.length - 1] : null;
+          if (g && Math.abs(g.y - it.y) <= Math.max(2, it.h * 0.35)) g.its.push(it); else grups.push({ y: it.y, its: [it] });
+        });
+        grups.forEach(function (g) {
+          g.its.sort(function (a, b) { return a.x - b.x; });
+          var t = '', fi = null;
+          g.its.forEach(function (it) {
+            if (fi !== null) { var buit = it.x - fi; t += buit > it.h * 1.2 ? '  ' : (buit > it.h * 0.12 ? ' ' : ''); }
+            t += it.s; fi = it.x + it.w;
+          });
+          t = t.replace(/\s+$/, ''); if (t.trim()) linies.push(t);
+        });
+      });
+      return linies;
+    });
+  }
+
+  // ---------- números a l'espanyola (1.234,56) i també 1234.56 ----------
+  var RNUM = /-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d{1,3}(?:,\d{3})+\.\d+|-?\d+[,.]\d+|-?\d+/g;
+  function aNum(s) {
+    s = String(s);
+    if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    else if (/^\-?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replace(/\./g, '');
+    else s = s.replace(',', '.');
+    return parseFloat(s);
+  }
+  function nums(l) {   // números de la línia (sense dates), amb posició i si porten %
+    var sd = l.replace(/\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/g, function (m) { return Array(m.length + 1).join(' '); }), r = [], m;
+    RNUM.lastIndex = 0;
+    while ((m = RNUM.exec(sd))) { var seg = sd.substr(m.index + m[0].length, 2); r.push({ v: aNum(m[0]), i: m.index, t: m[0], pct: /^\s?%/.test(seg) }); }
+    return r;
+  }
+  function data(s) { var m = /(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/.exec(s || ''); if (!m) return '';
+    var a = m[3].length === 2 ? '20' + m[3] : m[3], me = +m[2], d = +m[1]; if (me < 1 || me > 12 || d < 1 || d > 31) return '';
+    return a + '-' + ('0' + me).slice(-2) + '-' + ('0' + d).slice(-2); }
+  function norm(s) { return String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]+/g, ' ').trim(); }
+
+  // ---------- capçalera ----------
+  function nifs(text) {
+    var r = [], m, re = /\b(?:ES[\s-]?)?([ABCDEFGHJKLMNPQRSUVW][\s.-]?\d{7}[\s.-]?[0-9A-J]|\d{8}[\s.-]?[A-Z]|[XYZ][\s.-]?\d{7}[\s.-]?[A-Z])\b/g;
+    var t = text.toUpperCase(); while ((m = re.exec(t))) r.push(m[1].replace(/[\s.-]/g, ''));
+    return r.filter(function (x, i) { return r.indexOf(x) === i; });
+  }
+  function despresDe(ls, re, valor) {   // valor que hi ha després de l'etiqueta (a la mateixa línia o a la següent)
+    for (var i = 0; i < ls.length; i++) {
+      var m = re.exec(ls[i]); if (!m) continue;
+      var resta = ls[i].slice(m.index + m[0].length), v = valor.exec(resta);
+      if (v) return v[1] || v[0];
+      if (i + 1 < ls.length && (v = valor.exec(ls[i + 1]))) return v[1] || v[0];
+    }
+    return '';
+  }
+  function capcalera(ls, regla) {
+    var text = ls.join('\n'), r = {};
+    var vfac = /^\s*[:#.]?\s*([A-Z0-9][A-Z0-9\/\-.]*\d[A-Z0-9\/\-.]*)/i;
+    if (regla.fac) { var m = regla.fac.exec(text); if (m) r.fac = m[1]; }
+    if (!r.fac) r.fac = despresDe(ls, /(n[º°o]\.?\s*(de\s+)?(factura|fra\.?)|factura\s*(n[º°o]\.?|n[úu]m\.?|n[úu]mero)|n[úu]m(ero)?\.?\s*(de\s+)?(factura|fra\.?)|invoice\s*(no\.?|number))/i, vfac)
+                 || despresDe(ls, /\bfactura\b/i, vfac);
+    if (regla.data) { var d = regla.data.exec(text); if (d) r.data = data(d[1]); }
+    if (!r.data) r.data = data(despresDe(ls, /(fecha|data)(\s+(de\s+)?(la\s+)?(factura|emisi[óo]n|expedici[óo]n?|fra\.?))?\s*:?/i, /(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})/));
+    if (!r.data) r.data = data(text);
+    if (regla.total) { var tt = regla.total.exec(text); if (tt) r.total = aNum(tt[1]); }
+    if (r.total == null) {
+      var best = null;
+      ls.forEach(function (l) {
+        if (!/total/i.test(l) || /sub\s*total|total\s+(bruto|brut|base|iva|l[ií]neas|unidades|uds|kg|bultos|peso)/i.test(l)) return;
+        var ns = nums(l).filter(function (n) { return !n.pct; }); if (!ns.length) return;
+        var v = ns[ns.length - 1].v; if (best === null || v > best) best = v;
+      });
+      r.total = best;
+    }
+    return r;
+  }
+
+  // ---------- línies d'articles: quantitat × preu × (1 − dte) = import ----------
+  var NOARTICLE = /total|base\s*imp|subtotal|suma|i\.?v\.?a|recargo|rec\.\s*eq|r\.\s*e\.|vencim|forma\s+de\s+pago|iban|portes\s+debidos|p[aá]gina|albar[aá]n\s+n|pedido\s+n/i;
+  function liniesArticles(ls, regla) {
+    var r = [], dins = !regla.inici;
+    ls.forEach(function (l) {
+      if (regla.inici && regla.inici.test(l)) { dins = true; return; }
+      if (regla.fi && regla.fi.test(l)) { dins = false; return; }
+      if (!dins || NOARTICLE.test(l) || (regla.ignora && regla.ignora.test(l))) return;
+      var ns = nums(l); if (ns.length < 3) return;
+      var trobat = null;
+      for (var k = ns.length - 1; k >= Math.max(2, ns.length - 3) && !trobat; k--) {   // l'import pot anar seguit de l'IVA o d'un altre número
+        var imp = ns[k].v; if (!(imp > 0) || ns[k].pct) continue;
+        var tol = Math.max(0.02, Math.abs(imp) * 0.006);
+        for (var i = 0; i < k && !trobat; i++) for (var j = i + 1; j < k && !trobat; j++) {
+          var a = ns[i].v, b = ns[j].v; if (!(a > 0) || !(b > 0) || ns[i].pct || ns[j].pct) continue;
+          if (Math.abs(a * b - imp) <= tol) trobat = { can: a, pre: b, dto: 0, imp: imp, ini: ns[i].i, k: k };
+          else for (var x = j + 1; x < k && !trobat; x++) {   // amb descompte entre el preu i l'import
+            var dd = ns[x].v; if (dd > 0 && dd < 100 && Math.abs(a * b * (1 - dd / 100) - imp) <= tol) trobat = { can: a, pre: b, dto: dd, imp: imp, ini: ns[i].i, k: k };
+          }
+        }
+      }
+      if (!trobat) return;
+      var des = l.slice(0, trobat.ini).replace(/\s+/g, ' ').trim(), ref = '';
+      var mr = /^([A-Z0-9][A-Z0-9.\/-]{1,14})\s+(.*)$/i.exec(des);
+      if (mr && /\d/.test(mr[1]) && mr[2]) { ref = mr[1]; des = mr[2]; }
+      if (!des) { des = l.replace(RNUM, ' ').replace(/\s+/g, ' ').trim(); }
+      var pc = ns.filter(function (n) { return n.pct && n.v >= 0 && n.v <= 21; }).map(function (n) { return n.v; }).pop();
+      if (pc == null && trobat.k < ns.length - 1) { var dq = ns[ns.length - 1].v; if ([0, 2, 4, 5, 7.5, 10, 21].indexOf(dq) >= 0) pc = dq; }
+      r.push({ ref: ref, des: des, can: trobat.can, pre: trobat.pre, dto: trobat.dto, imp: trobat.imp, iva: pc });
+    });
+    return r;
+  }
+
+  // ---------- cada línia → article del proveïdor (artprov) per la referència (codi de barres) o la descripció ----------
+  function paraules(s) { return norm(s).split(' ').filter(function (w) { return w.length >= 2; }); }
+  function semblanca(a, b) {
+    var pa = paraules(a), pb = paraules(b); if (!pa.length || !pb.length) return 0;
+    var com = pa.filter(function (w) { return pb.indexOf(w) >= 0; }).length;
+    return 2 * com / (pa.length + pb.length);
+  }
+  function busca(l, arts) {
+    var nd = norm(l.des), nr = norm(l.ref), millor = null, punts = 0;
+    arts.forEach(function (a) {
+      var p = 0;
+      if (nr && (norm(a.bar) === nr)) p = 1;
+      else if (nd && (norm(a.dp) === nd || norm(a.da) === nd)) p = 0.99;
+      else p = Math.max(semblanca(l.des, a.dp), semblanca(l.des, a.da));
+      if (p > punts) { punts = p; millor = a; }
+    });
+    return punts >= 0.6 ? millor : null;
+  }
+
+  // ---------- diàleg final ----------
+  function mostra(files, text) {
+    var d = document.createElement('dialog'); d.className = 'dpregunta dpdf';
+    d.innerHTML = '<h3></h3><table></table><details><summary></summary><pre></pre></details><div class="botons"><button type="button" class="si"></button></div>';
+    d.querySelector('h3').textContent = M.titol || 'PDF';
+    var tb = d.querySelector('table');
+    files.forEach(function (f) { var tr = tb.insertRow(), a = tr.insertCell(), b = tr.insertCell(); a.textContent = f[0]; b.textContent = f[1]; if (f[2]) tr.className = f[2]; });
+    d.querySelector('summary').textContent = M.textpdf || 'Text';
+    d.querySelector('pre').textContent = text;
+    d.querySelector('.si').textContent = M.ok || 'OK';
+    d.querySelector('.si').addEventListener('click', function () { d.close(); });
+    d.addEventListener('close', function () { d.remove(); });
+    document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
+  }
+  function f2(v) { return v == null || isNaN(v) ? '—' : v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+  function processa(fitxer) {
+    var c = C(); if (!c) return;
+    var espera = document.createElement('dialog'); espera.className = 'dpregunta'; espera.innerHTML = '<p></p>'; espera.querySelector('p').textContent = M.llegint || '...';
+    document.body.appendChild(espera); espera.showModal();
+    var tanca = function () { if (espera.open) espera.close(); espera.remove(); };
+    fitxer.arrayBuffer().then(llegeixText).then(function (ls) {
+      var text = ls.join('\n');
+      if (!text.replace(/\s/g, '')) { tanca(); c.pregunta(M.sensetext, true); return; }
+      var nf = nifs(text);
+      return c.api('f=prov_nif&nifs=' + encodeURIComponent(nf.join(','))).then(function (pv) {
+        var regla = (pv && pv.nif && REGLES[pv.nif]) || {};
+        var cap = capcalera(ls, regla), lin = liniesArticles(ls, regla);
+        var arts = pv && pv.c ? c.api('f=pdf_arts&prov=' + pv.c).then(function (x) { return x.arts || []; }) : Promise.resolve([]);
+        return arts.then(function (arts) {
+          tanca();
+          if (pv && pv.c) { c.prov.value = pv.c; c.prov.dispatchEvent(new Event('change')); }
+          var fac = document.querySelector('input[name="alb_veh"]'), dfr = document.querySelector('input[name="alb_fecf"]');
+          if (fac && cap.fac) fac.value = String(cap.fac).slice(0, 25);
+          if (dfr && cap.data) dfr.value = cap.data;
+          var ambArt = 0;
+          var ls2 = lin.map(function (l) {
+            var a = busca(l, arts); if (a) ambArt++;
+            return { art: a ? a.c : '', des: (a ? (a.dp || a.da) : l.des).slice(0, 35), can: l.can, pre: l.pre, dto: l.dto, iva: a ? +a.iva : (l.iva == null ? '' : l.iva), _sense: !a };
+          });
+          var trs = ls2.length ? c.posaLinies(ls2) : [];
+          trs.forEach(function (tr, i) { if (ls2[i]._sense) { tr.classList.add('pdfsense'); tr.dataset.pdfpre = (+ls2[i].pre).toFixed(3); tr.dataset.pdfdto = ls2[i].dto ? (+ls2[i].dto).toFixed(2) : ''; } });
+          // total calculat: bases per IVA + quotes (sense R.Equiv. ni dte general)
+          var per = {}; ls2.forEach(function (l) { var k = +l.iva || 0; per[k] = (per[k] || 0) + Math.round(l.can * l.pre * (1 - (l.dto || 0) / 100) * 100) / 100; });
+          var calc = 0; Object.keys(per).forEach(function (k) { var b = Math.round(per[k] * 100) / 100; calc += b + Math.round(b * k) / 100; }); calc = Math.round(calc * 100) / 100;
+          var quadra = cap.total != null && Math.abs(calc - cap.total) <= 0.05;
+          mostra([
+            [M.prov, pv && pv.c ? pv.c + ' · ' + pv.raz : (M.noprov + (nf.length ? ' (' + nf.join(', ') + ')' : '')), pv && pv.c ? '' : 'mal'],
+            [M.fac, cap.fac || M.notrobat, cap.fac ? '' : 'mal'], [M.data, cap.data ? cap.data.split('-').reverse().join('/') : M.notrobat, cap.data ? '' : 'mal'],
+            [M.linies, ls2.length ? ls2.length + ' · ' + ambArt + ' ' + M.ambart + (ls2.length - ambArt ? ' · ' + (ls2.length - ambArt) + ' ' + M.senseart : '') : M.cap, ls2.length && ambArt === ls2.length ? '' : 'mal'],
+            [M.totpdf, f2(cap.total)], [M.totcalc, f2(calc) + ' · ' + (quadra ? M.quadra : M.noquadra), quadra ? 'bo' : 'mal'],
+          ], text);
+        });
+      });
+    }).catch(function (e) { tanca(); if (window.console) console.error(e); c.pregunta(M.nopdf, true); });
+  }
+
+  boto.addEventListener('click', function () {
+    var c = C(); if (!c) return;
+    var te = Array.prototype.some.call(c.tbody.rows, function (tr) { return !c.buida(tr); });
+    (te ? c.pregunta(M.jahiha) : Promise.resolve(true)).then(function (si) { if (si) { inp.value = ''; inp.click(); } });
+  });
+  inp.addEventListener('change', function () { if (inp.files && inp.files[0]) processa(inp.files[0]); });
+})();

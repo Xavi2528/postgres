@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.80 · 25/11/2026';   // 2.80: normes generals: mai desar contrasenyes (cap casella password) i mai oferir traduir la pàgina
+const ERP_VERSION = '2.81 · 25/11/2026';   // 2.81: Factures Rebudes › «Llegir PDF de la factura» (pdf.js: proveïdor pel NIF, número, data i línies d'articles; el PDF es desa amb la factura)
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';

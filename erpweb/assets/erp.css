@@ -489,6 +489,17 @@ dialog.dpregunta{border:1px solid #9fb3d6;border-radius:8px;padding:18px 24px 14
 dialog.dpregunta::backdrop{background:rgba(0,0,0,.3)}
 dialog.dpregunta p{margin:0 0 16px;font-size:15px;white-space:pre-line}
 dialog.dpregunta .botons{display:flex;justify-content:center;gap:14px}
+/* 2.81: Llegir PDF de la factura (Factures Rebudes) */
+dialog.dpdf{max-width:min(720px,94vw);text-align:left}
+dialog.dpdf h3{margin:0 0 10px;font-size:16px}
+dialog.dpdf table{border-collapse:collapse;width:100%;margin:0 0 10px;font-size:14px}
+dialog.dpdf td{padding:4px 8px;border-bottom:1px solid #e3e8f0;vertical-align:top}
+dialog.dpdf td:first-child{font-weight:700;white-space:nowrap;width:1%}
+dialog.dpdf tr.mal td:last-child{color:#c62828;font-weight:700}
+dialog.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
+dialog.dpdf details{margin:0 0 12px;font-size:13px}
+dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
+#linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
 dialog.dpregunta button{min-width:100px;padding:7px 18px;font-size:14px}
 .mutil{position:fixed;z-index:30;background:#fff;border:1px solid #9fb3d6;box-shadow:0 4px 12px rgba(0,0,0,.2);border-radius:4px;padding:3px 0}
 .mutil form{display:flex;flex-direction:column;margin:0}

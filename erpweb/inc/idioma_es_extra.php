@@ -2,6 +2,13 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.81: Llegir PDF de la factura (Factures Rebudes, assets/llegirpdf.js)
+    'Llegir PDF de la factura' => 'Leer PDF de la factura', 'Llegint el PDF...' => 'Leyendo el PDF...', "No s'ha pogut llegir el PDF." => 'No se ha podido leer el PDF.',
+    "Aquest PDF no té text (és una foto o un escaneig): s'ha d'entrar a mà." => 'Este PDF no tiene texto (es una foto o un escaneo): hay que entrarlo a mano.',
+    "No s'ha trobat cap proveïdor amb els NIF de la factura" => 'No se ha encontrado ningún proveedor con los NIF de la factura', 'Línies' => 'Líneas', 'amb article' => 'con artículo',
+    "sense article (en groc: tria'n l'article)" => 'sin artículo (en amarillo: elige el artículo)', "No s'ha trobat cap línia d'articles." => 'No se ha encontrado ninguna línea de artículos.',
+    'Total del PDF' => 'Total del PDF', 'Total calculat' => 'Total calculado', 'Quadra' => 'Cuadra', 'NO QUADRA: revisa les línies' => 'NO CUADRA: revisa las líneas', 'no trobat' => 'no encontrado',
+    'Text del PDF' => 'Texto del PDF', "D'acord" => 'Aceptar', "Ja hi ha línies. Les del PDF s'afegiran al final. Continuar?" => 'Ya hay líneas. Las del PDF se añadirán al final. ¿Continuar?',
     // Comentari memo de l'article i Encàrrecs Botigues (encarrecs.php)
     "tret de l'arxiu" => 'sacado del archivo', 'desa per guardar-lo' => 'guarda para conservarlo', 'Encàrrecs Botigues' => 'Encargos Tiendas', 'Encàrrecs' => 'Encargos',
     // Display Encàrrecs (encarrecs_display.php)

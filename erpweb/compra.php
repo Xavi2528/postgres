@@ -87,6 +87,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
                 ex("UPDATE albmped SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND alb_cli = ? AND COALESCE(alb_fact, '') = ''", [$k, $any, $kc, $prov]);
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
+        // 2.81 (l'usuari): el PDF llegit amb «Llegir PDF» queda desat amb la factura (com si s'hagués pujat a «Document PDF»)
+        $u = $_FILES['pdf_llegit'] ?? null;
+        if ($t === 'fac' && $u && ($u['error'] ?? 1) === UPLOAD_ERR_OK && $u['size'] <= 25 * 1024 * 1024 && file_get_contents($u['tmp_name'], false, null, 0, 5) === '%PDF-') {
+            require_once __DIR__ . '/inc/pdf.php';
+            $dir = pdf_dir();
+            if ((is_dir($dir) || @mkdir($dir, 0750, true)) && !pdf_trobar($dir, pdf_noms_factura_compra($cab)))
+                if (!move_uploaded_file($u['tmp_name'], $dir . '/' . pdf_noms_factura_compra($cab)[0])) error_log('erpweb compra: no s\'ha pogut desar el PDF de ' . $k);
+        }
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
         header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k)); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb compra: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -106,16 +114,16 @@ $pdfUrl = (!$nou && $t === 'fac') ? 'pdf.php?t=fcomp&k=' . rawurlencode($k) : nu
 head($titol);
 $dk = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['dk'] ?? ''));   // document acabat de desar: enllaç per tornar-hi
 $avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="' . h($url) . '&amp;k=' . h(rawurlencode($dk)) . '" title="' . h(t('Tornar a obrir aquest document')) . '">' . h($msg) . '</a>' : h($msg)) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '') . ($bloc ? '<span class="err">' . h(t('Comptabilitzat: només consulta')) . '</span>' : '');
-finestra($titol, $t === 'fac' ? 'compra' : 'albara', [
+finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
-    ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document PDF', $pdfUrl ? 'pdf:' . $pdfUrl : null], ['sortir', 'Sortir', 'href:inici.php'],
-], $avis);
+    ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document PDF', $pdfUrl ? 'pdf:' . $pdfUrl : null],
+], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf']] : [], [['sortir', 'Sortir', 'href:inici.php']]), $avis);
 finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t . '&s=' . rawurlencode((string)($cab['alb_serie'] ?? '')),$url . '&k=', 'Número, document del proveïdor, codi o nom...');
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
 ?>
 <?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="<?= h($url) ?>&amp;k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
-<form method="post" id="fitxa" class="fitxa compra albara"<?= $t === 'fac' ? ' data-tancats="' . h(implode(',', anys_tancats())) . '"' : '' ?> action="<?= h($url) ?><?= $nou ? '' : '&amp;k=' . h(rawurlencode($k)) ?>" data-t="<?= $t ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-url="<?= h($url) ?>"
+<form method="post" id="fitxa" enctype="multipart/form-data" class="fitxa compra albara"<?= $t === 'fac' ? ' data-tancats="' . h(implode(',', anys_tancats())) . '"' : '' ?> action="<?= h($url) ?><?= $nou ? '' : '&amp;k=' . h(rawurlencode($k)) ?>" data-t="<?= $t ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-url="<?= h($url) ?>"
   data-msg-alta="<?= h(t('El document %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà el document i es passarà al següent.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Segur que vols esborrar el document') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '?') ?>"
   data-msg-com-prov="<?= h(t('Primer posa el proveïdor.')) ?>" data-msg-com-cap="<?= h(t('Aquest proveïdor no té comandes pendents.')) ?>"
@@ -123,6 +131,13 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
   data-msg-cop-titol="<?= h(t(['com' => 'Copiar comanda', 'alb' => 'Copiar albarà', 'fac' => 'Copiar factura'][$t])) ?>" data-msg-cop-cap="<?= h(t('Aquest proveïdor no té documents anteriors.')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
+<?php if ($t === 'fac' && $nou): ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf" hidden data-msg="<?= h(json_encode([
+  'llegint' => t('Llegint el PDF...'), 'nopdf' => t('No s\'ha pogut llegir el PDF.'), 'sensetext' => t('Aquest PDF no té text (és una foto o un escaneig): s\'ha d\'entrar a mà.'),
+  'titol' => t('Llegir PDF de la factura'), 'prov' => t('Proveïdor'), 'noprov' => t('No s\'ha trobat cap proveïdor amb els NIF de la factura'), 'fac' => t('Factura'), 'data' => t('Data Fra'),
+  'linies' => t('Línies'), 'ambart' => t('amb article'), 'senseart' => t('sense article (en groc: tria\'n l\'article)'), 'cap' => t('No s\'ha trobat cap línia d\'articles.'),
+  'totpdf' => t('Total del PDF'), 'totcalc' => t('Total calculat'), 'quadra' => t('Quadra'), 'noquadra' => t('NO QUADRA: revisa les línies'), 'notrobat' => t('no trobat'),
+  'textpdf' => t('Text del PDF'), 'ok' => t('D\'acord'), 'jahiha' => t('Ja hi ha línies. Les del PDF s\'afegiran al final. Continuar?'),
+], JSON_UNESCAPED_UNICODE)) ?>"><?php endif; ?>
 <div class="albcap"><div class="col">
   <div class="fila">
     <?php $serOp = f_opciones('gserie', 'g_cod', 'g_cod'); try { foreach (q("SELECT DISTINCT alb_serie s FROM `$tc` WHERE `any` = ? AND COALESCE(alb_serie, '') <> ''", [$any]) as $r) $serOp[(string)$r['s']] ??= (string)$r['s']; } catch (Throwable $e) {} ksort($serOp, SORT_STRING);   // (2.26) també les sèries que ja hi ha (p. ex. F) ?>
@@ -175,4 +190,5 @@ echo '<div class="totals albtot" id="totals">' . $cx('Total Brut', $col['b']) . 
    . '<div class="tcaixa gran"><b>' . h(t('Total')) . '</b><div>' . $m($cab['alb_pts'] ?? 0) . '</div></div></div>'; ?>
 </form>
 <script src="assets/compra.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
+<?php if ($t === 'fac' && $nou): ?><script src="assets/llegirpdf.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script><?php endif; ?>
 <?php finestra_fi(); foot();

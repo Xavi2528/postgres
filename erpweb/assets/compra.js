@@ -46,6 +46,8 @@
       if (d.error) { pregunta(d.error, true).then(function () { i.value = ''; i.focus(); }); return; }
       q(tr, 'des').value = d.des; q(tr, 'pre').value = d.pre.toFixed(3); q(tr, 'iva').value = d.iva; if (!q(tr, 'dto').value) q(tr, 'dto').value = d.dto ? d.dto.toFixed(2) : '';
       if (!q(tr, 'env').value && d.env) q(tr, 'env').value = d.env;
+      // 2.81: línia llegida del PDF sense article: en triar-lo, la quantitat, el preu i el dte són els de la factura, no els de la fitxa
+      if (tr.dataset.pdfpre) { q(tr, 'pre').value = tr.dataset.pdfpre; q(tr, 'dto').value = tr.dataset.pdfdto || ''; tr.classList.remove('pdfsense'); }
       recalcula(tr); var c = q(tr, 'can'); c.focus(); c.select();
     });
   });
@@ -131,14 +133,18 @@
     while (tbody.lastElementChild && buida(tbody.lastElementChild) && tbody.rows.length > 1) tbody.lastElementChild.remove();
     var fixa = function (tr, c, v) { var i = tr.querySelector('input[name$="[' + c + ']"]'); if (i) i.value = v == null ? '' : v; };
     var f = function (v, d) { return v == null || v === '' ? '' : num(v).toFixed(d); };
+    var fetes = [];
     ls.forEach(function (l) {
-      var tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix();
+      var tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix(); fetes.push(tr);
       fixa(tr, 'art', l.art); fixa(tr, 'des', l.des); fixa(tr, 'uni', l.uni == null ? '' : num(l.uni)); fixa(tr, 'env', f(l.env, 2)); fixa(tr, 'can', f(l.can, 3)); fixa(tr, 'pre', f(l.pre, 3));
       fixa(tr, 'dto', num(l.dto) ? f(l.dto, 2) : ''); fixa(tr, 'pv', num(l.pv) ? f(l.pv, 2) : ''); fixa(tr, 'iva', l.iva == null ? '' : num(l.iva)); fixa(tr, 'alm', l.alm); fixa(tr, 'ten', l.ten);
       recalcula(tr);
     });
     enfoca(afegeix());
+    return fetes;
   }
+  // 2.81: per a «Llegir PDF» (llegirpdf.js)
+  window.erpCompra = { posaLinies: posaLinies, api: api, pregunta: pregunta, prov: prov, buida: buida, tbody: tbody };
   // Porta les línies dels documents triats (en ordre); el dte general i la botiga de la comanda si l'albarà no en té
   function portaDocs(t, docs) {
     return docs.reduce(function (p, doc) {
