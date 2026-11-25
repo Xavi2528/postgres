@@ -2,6 +2,7 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    'Transports' => 'Transportes',   // 2.94
     // 2.93: mòbil dels xòfers (xofer.php)
     'Mòbil' => 'Móvil', 'Gasoil' => 'Gasoil', 'Codi de treballador' => 'Código de trabajador', 'Clau' => 'Clave', 'Entrar' => 'Entrar', 'Km del comptaquilòmetres' => 'Km del cuentakilómetros',
     'Núm. tiquet o factura' => 'Nº ticket o factura', 'opcional' => 'opcional', 'Fer foto del tiquet' => 'Hacer foto del ticket', 'Foto feta (toca per tornar-la a fer)' => 'Foto hecha (toca para repetirla)',

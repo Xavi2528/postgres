@@ -25,9 +25,9 @@ const FT = [
     'gfact' => FG + ['titol' => 'Grup Facturació', 'taula' => 'gfact', 'ic' => '🧾', 'grup' => 'gen', 'usos' => [['clients', 'cli_gru', 'clients']]],
     'gprod' => FG + ['titol' => 'Grup Producció', 'taula' => 'gprod', 'ic' => '🥖', 'grup' => 'gen', 'usos' => [['articles', 'art_prod', 'articles']]],
     'gfcli' => FG + ['titol' => 'Grup Factura Client', 'taula' => 'gcliven', 'ic' => '📑', 'grup' => 'gen', 'usos' => [['clients', 'cli_ven', 'clients']]],
-    'ruta'  => FG + ['titol' => 'Ruta', 'taula' => 'gruta', 'ic' => '🚚', 'grup' => 'gen', 'usos' => [['clients', 'cli_rut', 'clients']]],
+    'ruta'  => FG + ['titol' => 'Ruta', 'taula' => 'gruta', 'ic' => '🚚', 'grup' => 'tra', 'usos' => [['clients', 'cli_rut', 'clients']]],   // 2.94: apartat Transports
     'gcli'  => FG + ['titol' => 'Grup Client', 'taula' => 'gclien', 'ic' => '👥', 'grup' => 'gen', 'usos' => [['clients', 'cli_gcli', 'clients']]],
-    'gfab'  => FG + ['titol' => 'Centre Fabricació', 'taula' => 'gfab', 'ic' => '🏭', 'grup' => 'gen',
+    'gfab'  => FG + ['titol' => 'Centre Fabricació', 'taula' => 'gfab', 'ic' => '🏭', 'grup' => 'tra',   // 2.94: apartat Transports
                      'usos' => [['articles', 'art_cfab', 'articles'], ['alblin', 'lin_cfab', 'línies d\'albarans'], ['terminal', 'em_fab', 'terminals']]],
     'gtipo' => FG + ['titol' => 'Tipus Article', 'taula' => 'gtipo', 'ic' => '🔖', 'grup' => 'gen', 'usos' => [['articles', 'art_mod', 'articles'], ['alblin', 'lin_mod', 'línies d\'albarans']]],
     // 1.92 (l'usuari, 24/11/2026): fitxa de MAGATZEMS (com FACWIN Galm); cada proveïdor treballa amb un (proveed.g_alm)
@@ -53,9 +53,11 @@ if (!isset(FT[$_GET['t'] ?? ''])) {
     head($tit);
     finestra($tit, 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
     $ics = function (string $g): string { $o = ''; foreach (FT as $k => $x) if ($x['grup'] === $g) $o .= '<a class="botic" href="fitxes_tpv.php?t=' . $k . '" style="text-decoration:none"><span class="ic" aria-hidden="true">' . $x['ic'] . '</span>' . h(t($x['titol'])) . '</a>'; return $o; };
-    if (!$nomesTpv) echo '<h3 style="margin:6px 0">' . h(t('Arxius Generals')) . '</h3><div class="boticons" role="toolbar">' . $ics('gen')
-       . '<a class="botic" href="envasos.php" style="text-decoration:none"><span class="ic" aria-hidden="true">📦</span>' . h(t('Envasos')) . '</a>'   // 1.97: fitxa d'envasos (pantalla pròpia)
-       . '<a class="botic" href="vehicles.php?t=veh" style="text-decoration:none"><span class="ic" aria-hidden="true">🚐</span>' . h(t('Furgonetes')) . '</a>'   // 2.92 (l'usuari): furgonetes i xòfers
+    if (!$nomesTpv) echo '<h3 style="margin:6px 0">' . h(t('Grups Generals')) . '</h3><div class="boticons" role="toolbar">' . $ics('gen')
+       . '<a class="botic" href="envasos.php" style="text-decoration:none"><span class="ic" aria-hidden="true">📦</span>' . h(t('Envasos')) . '</a></div>'   // 1.97: fitxa d'envasos (pantalla pròpia)
+       // 2.94 (l'usuari): apartat TRANSPORTS (després de Grups Generals): rutes, furgonetes, xòfers i centre de fabricació
+       . '<h3 style="margin:14px 0 6px">' . h(t('Transports')) . '</h3><div class="boticons" role="toolbar">' . $ics('tra')
+       . '<a class="botic" href="vehicles.php?t=veh" style="text-decoration:none"><span class="ic" aria-hidden="true">🚐</span>' . h(t('Furgonetes')) . '</a>'
        . '<a class="botic" href="vehicles.php?t=rep" style="text-decoration:none"><span class="ic" aria-hidden="true">🧑‍✈️</span>' . h(t('Xòfers')) . '</a></div>';
     echo '<h3 style="margin:' . ($nomesTpv ? '6' : '14') . 'px 0 6px">' . h(t('Grups Generals TPV')) . ' <small class="mut">(' . h(t('comuns a totes les botigues')) . ')</small></h3><div class="boticons" role="toolbar">' . $ics('tpv')
        . '<a class="botic" href="tipmov.php" style="text-decoration:none"><span class="ic" aria-hidden="true">💳</span>' . h(t('Tipus Moviments')) . '</a></div>';

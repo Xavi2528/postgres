@@ -203,6 +203,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
         $nofet = h(t('Encara no està fet'));
         foreach ($ops as $o) {
             if ($o === '-') { echo '<hr>'; continue; }
+            if (($o[3] ?? '') === 'amagat') continue;   // 2.94: opció fora del menú (però segueix comptant al semàfor de permisos)
             [$t, $pg] = $o;
             if ($pg && !pot_entrar($pg)) { echo '<span role="menuitem" aria-disabled="true" class="op off nega" title="' . h(t('Sense permís')) . '">' . h(t($t)) . '</span>'; continue; }
             echo $pg ? '<a role="menuitem" class="op' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '"' . (str_ends_with($pg, 'salir.php') ? ' target="_top"' : $tg) . '>' . h(t($t)) . '</a>'
