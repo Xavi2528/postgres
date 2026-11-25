@@ -148,6 +148,23 @@ fieldset.radios{display:grid;grid-template-columns:repeat(2,minmax(0,max-content
 .grafic .bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
 .grafic .bar span{display:block;width:70%;background:var(--ac);border-radius:3px 3px 0 0;min-height:1px}
 .grafic .bar small{color:var(--mut);margin-top:3px}
+/* 25/11/2026: Gràfic per anys (Clients i Proveïdors): Últims 4 anys / Tots */
+.ganys .gsel{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.ganys .gsel .mut{margin-right:auto}
+.ganys .gsel button{padding:4px 12px}
+.ganys .gsel button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.ganys .gley{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 4px}
+.ganys .gley span{display:inline-flex;align-items:center;gap:6px}
+.ganys .gley i{display:inline-block;width:12px;height:12px;border-radius:3px}
+.ganys .gmax{font-size:12px;margin:0 0 2px}
+.grafic.g4{gap:10px}
+.grafic.g4 .mes{display:flex;flex-direction:column;align-items:stretch;height:100%;min-width:0}
+.grafic.g4 .bars{flex:1;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line)}
+.grafic.g4 .bars span{flex:1;min-height:1px;border-radius:4px 4px 0 0}
+.grafic.g4 small{color:var(--mut);text-align:center;margin-top:3px}
+.grafic.gtots .bar em{font-style:normal;font-size:11px;color:var(--mut);margin-bottom:2px;white-space:nowrap}
+.ganys .gtaula{margin-top:10px}
+.ganys .gtaula td,.ganys .gtaula th{padding:3px 6px;font-size:13px}
 /* Albarà */
 .albcap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
 .clidades{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:#fffde7;font-size:13px}

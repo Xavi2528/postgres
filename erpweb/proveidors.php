@@ -171,14 +171,7 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
 </section>
 
 <section id="gr" class="pest" role="tabpanel" hidden>
-  <?php
-  $mes = array_fill(1, 12, 0.0);
-  try { foreach (q('SELECT MONTH(alb_fec) m, SUM(alb_pts) t FROM facmc WHERE `any` = ? AND alb_cli = ? GROUP BY MONTH(alb_fec)', [any_actual(), $cod]) as $x) $mes[(int)$x['m']] = (float)$x['t']; } catch (Throwable $e) {}
-  $max = max($mes) ?: 1; $noms = ['Gen', 'Feb', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Des'];
-  echo '<p class="mut">' . h(t('Compres (factures) per mes')) . ', ' . h(t('exercici')) . ' ' . any_actual() . ' · total ' . number_format(array_sum($mes), 2, ',', '.') . ' €</p><div class="grafic">';
-  foreach ($mes as $i => $v) echo '<div class="bar" title="' . h($noms[$i - 1] . ': ' . number_format($v, 2, ',', '.') . ' €') . '"><span style="height:' . round($v / $max * 100) . '%"></span><small>' . $noms[$i - 1] . '</small></div>';
-  echo '</div>';
-  ?>
+  <?php require_once __DIR__ . '/inc/grafic_anys.php'; echo grafic_anys('facmc', $cod, 'Compres (factures) per mes'); ?>
 </section>
 <?php endif; ?>
 </form>
