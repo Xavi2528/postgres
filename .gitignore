@@ -32,3 +32,6 @@ desktop.ini
 
 # Zips para importar en phpMyAdmin (llevan datos reales)
 importar*/
+
+# Paquets de FACWIN pujats a Utilitats > Actualitzar dades de FACWIN (dades reals)
+erpweb/data/facwin/

@@ -1,0 +1,239 @@
+<?php
+// Utilitats › Actualitzar dades de FACWIN (2.68, 25/11/2026, l'usuari: «una pantalla en Oficina en Utilidades, actualizar datos de facwin:
+// ver los archivos y colocar lo que falta, desde una fecha concreta, y lo que esté repetido que no entre»).
+//   1. Es pugen els paquets .MMM de FACWIN («Enviar datos»: FAC<empresa>-....<any>.MMM; són a Google Drive › Fleca360drive).
+//   2. Mirar: per cada taula del paquet, quantes files hi ha, quantes són des de la data i quantes falten a la base.
+//   3. Acceptar: entren només les que falten (per la clau de cada taula). Res del que ja hi és es toca ni es canvia.
+// Paquets de l'empresa (FAC<n>) i de cada botiga (FAC<n>-TPV<m>: tiquets, Z, encàrrecs... de la botiga m, a les taules amb columna `tienda`).
+// Han de ser de la mateixa empresa que aquesta Oficina.
+// Les taules de documents (les que van per any: albarans, factures, diari...) es filtren per la data; els fitxers (clients, articles...) no.
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/facwin_mmm.php';
+const FW_SALTA = ['empresa', 'terminal', 'aviso', 'avisog', 'avisot'];         // taules que aquí no s'actualitzen
+const FW_DOCS = ['facrec', 'facrem', 'lotes', 'horcab', 'horlin', 'jornada', 't42mov', 't23sal', 't44cre', 't61apc3', 't70encl'];  // documents sense columna `any` que també van per data
+const FW_DATES = ['alb_fec', 'lin_fec', 'cob_fec', 'tpv_fec', 'num_fec', 'g_fec'];
+
+$api = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+require_login($api);
+$dirBase = __DIR__ . '/data/facwin';
+$dir = $dirBase . '/' . substr(hash('sha256', session_id() . '|' . empresa_actual()), 0, 24);
+
+/** Taula de la base on va un fitxer .DB del paquet: [taula, columnes [nom => tipus], clau, autoincrement, és document, columna de data] o [null, motiu]. */
+function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: paquet d'una botiga (FAC-TPV<m>)
+    static $cache = [];
+    $t = strtolower((string)preg_replace('/_\d+$/', '', pathinfo($fitxer, PATHINFO_FILENAME)));
+    $ck = $t . '|' . ($botiga ?? '-'); if (isset($cache[$ck])) return $cache[$ck];
+    if (!preg_match('/^[a-z0-9_]{2,30}$/', $t)) return $cache[$ck] = [null, t('nom no vàlid')];
+    if (in_array($t, FW_SALTA, true)) return $cache[$ck] = [null, t('no s\'actualitza des d\'aquí')];
+    foreach ([$t, 'cen_' . $t] as $q) {
+        try { $cs = q("SHOW COLUMNS FROM `$q`"); } catch (Throwable $e) { continue; }
+        $cols = []; $pk = []; $auto = null;
+        foreach ($cs as $c) { $cols[$c['Field']] = strtolower((string)$c['Type']); if (str_contains((string)$c['Extra'], 'auto_increment')) $auto = $c['Field']; }
+        if ($botiga === null && isset($cols['tienda'])) return $cache[$ck] = [null, t('taula de botiga (va amb els paquets FAC-TPV)')];
+        if ($botiga !== null && !isset($cols['tienda'])) continue;   // al paquet de botiga, només les taules de botiga
+        if (isset($cols['num'])) return $cache[$ck] = [null, t('taula numerada')];
+        foreach (q("SHOW KEYS FROM `$q` WHERE Key_name = 'PRIMARY'") as $k) $pk[(int)$k['Seq_in_index']] = $k['Column_name'];
+        ksort($pk); $pk = array_values(array_filter($pk, fn($c) => $c !== $auto));
+        $doc = isset($cols['any']) || in_array($q, FW_DOCS, true);
+        $dc = null; if ($doc) foreach (FW_DATES as $d) if (isset($cols[$d])) { $dc = $d; break; }
+        return $cache[$ck] = [$q, $cols, $pk, $auto, $doc, $dc];
+    }
+    return $cache[$ck] = [null, $botiga !== null ? t('no és una taula de botiga a la base') : t('no hi és a la base')];
+}
+
+/** Clau d'una fila (per comparar): els valors de la clau en text. */
+function fw_clau(array $f, array $pk): ?string {
+    $v = []; foreach ($pk as $c) { if (!isset($f[$c]) || $f[$c] === '') return null; $x = $f[$c]; $v[] = is_float($x) && floor($x) == $x ? (string)(int)$x : (string)$x; }
+    return implode("\x1f", $v);
+}
+
+/** Les files d'aquest tros que falten a la base (ja filtrades per data i amb l'any posat). */
+function fw_falten(array $d, array $files): array {
+    [$q, $cols, $pk, $auto] = $d;
+    if (!$files) return [];
+    if ($pk) {   // per la clau, a blocs de 300
+        $hi = [];
+        foreach (array_chunk($files, 300) as $bloc) {
+            $ks = []; $pp = [];
+            foreach ($bloc as $f) { if (fw_clau($f, $pk) === null) continue; $ks[] = '(' . implode(',', array_fill(0, count($pk), '?')) . ')'; foreach ($pk as $c) $pp[] = $f[$c]; }
+            if (!$ks) continue;
+            $sel = implode(',', array_map(fn($c) => "`$c`", $pk));
+            foreach (q("SELECT $sel FROM `$q` WHERE ($sel) IN (" . implode(',', $ks) . ')', $pp) as $r) $hi[fw_clau($r, $pk)] = true;
+        }
+        $out = []; $vist = [];
+        foreach ($files as $f) { $k = fw_clau($f, $pk); if ($k === null || isset($hi[$k]) || isset($vist[$k])) continue; $vist[$k] = true; $out[] = $f; }
+        return $out;
+    }
+    // sense clau pròpia (només un comptador): una fila és «la mateixa» si tots els camps de text, data i enters coincideixen
+    $out = [];
+    foreach ($files as $f) {
+        $w = []; $pp = [];
+        foreach ($f as $c => $v) { if ($c === $auto || !isset($cols[$c]) || is_float($v)) continue; $w[] = "`$c` <=> ?"; $pp[] = $v; }
+        if ($w && q1("SELECT 1 x FROM `$q` WHERE " . implode(' AND ', $w) . ' LIMIT 1', $pp)) continue;
+        $out[] = $f;
+    }
+    return $out;
+}
+
+if ($api) {
+    csrf_check();
+    @set_time_limit(300);
+    $a = (string)($_POST['a'] ?? '');
+    $nomP = basename((string)($_POST['nom'] ?? ''));
+    if (!preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $nomP)) json_out(['error' => t('Nom de paquet no vàlid.')], 400);
+    $ruta = $dir . '/' . $nomP; $carp = $dir . '/' . pathinfo($nomP, PATHINFO_FILENAME);
+    $botiga = preg_match('/^FAC\d+-TPV(\d+)-/i', $nomP, $mb) ? (int)$mb[1] : null;   // FAC1-TPV5-....MMM = botiga 5
+    try {
+        if ($a === 'pujar') {   // a trossos d'1 MB (els paquets fan fins a 15 MB)
+            if (!is_dir($dir)) mkdir($dir, 0770, true);
+            if ((int)($_POST['part'] ?? 0) === 0) {   // paquet nou: es netegen els d'abans d'un dia
+                foreach (glob($dirBase . '/*', GLOB_ONLYDIR) ?: [] as $vell) if (filemtime($vell) < time() - 86400) { foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($vell, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $x) $x->isDir() ? @rmdir((string)$x) : @unlink((string)$x); @rmdir($vell); }
+                @unlink($ruta);
+            }
+            $tmp = $_FILES['dades']['tmp_name'] ?? ''; if (!is_uploaded_file($tmp)) throw new RuntimeException(t('No ha arribat el tros del paquet.'));
+            file_put_contents($ruta, (string)file_get_contents($tmp), FILE_APPEND);
+            json_out(['ok' => 1, 'mida' => filesize($ruta)]);
+        }
+        if (!is_file($ruta)) throw new RuntimeException(t('Torna a triar el paquet.'));
+        if ($a === 'obrir') {
+            if (!preg_match('/^FAC(\d+)(-TPV\d+)?-/i', $nomP, $m)) throw new RuntimeException(t('No és un paquet d\'empresa de FACWIN (FAC<empresa>-....MMM).'));
+            if ((string)(int)$m[1] !== (string)(int)empresa_actual()) throw new RuntimeException(sprintf(t('Aquest paquet és de l\'empresa %s i aquesta Oficina és de l\'empresa %s.'), (int)$m[1], empresa_actual()));
+            $fs = fw_mmm_extreure($ruta, $carp);
+            $any = preg_match('/(\d{4})\.MMM$/i', $nomP, $mm) ? (int)$mm[1] : any_actual();
+            $l = [];
+            foreach ($fs as $desat => $orig) {
+                $d = fw_desti($desat, $botiga); $n = 0;
+                $h = (string)@file_get_contents($carp . '/' . $desat, false, null, 0, 0x80); if (strlen($h) >= 10) $n = (int)unpack('V', $h, 6)[1];
+                $l[] = ['f' => $desat, 'nom' => $orig, 'desti' => $d[0], 'motiu' => $d[0] ? '' : $d[1], 'files' => $n, 'doc' => $d[0] ? (bool)$d[4] : false];
+            }
+            usort($l, fn($x, $y) => [!$x['desti'], $x['nom']] <=> [!$y['desti'], $y['nom']]);
+            json_out(['ok' => 1, 'empresa' => (int)$m[1], 'botiga' => $botiga, 'any' => $any, 'taules' => $l]);
+        }
+        if ($a === 'mirar' || $a === 'entrar') {
+            $f = basename((string)($_POST['f'] ?? '')); $rf = $carp . '/' . $f;
+            if (!preg_match('/\.db$/i', $f) || !is_file($rf)) throw new RuntimeException(t('Torna a obrir el paquet.'));
+            $d = fw_desti($f, $botiga); if (!$d[0]) json_out(['ok' => 1, 'fi' => 1, 'llegides' => 0, 'filtrades' => 0, 'falten' => 0, 'entrades' => 0]);
+            [$q, $cols, $pk, $auto, $doc, $dc] = $d;
+            $des = (string)($_POST['des'] ?? ''); if ($des !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $des)) $des = '';
+            $any = (int)($_POST['any'] ?? 0); if ($any < 1990 || $any > 2100) throw new RuntimeException(t('Posa l\'any del paquet.'));
+            $off = max(0, (int)($_POST['off'] ?? 0)); $tros = 4000;
+            [$files, $total] = fw_px_files($rf, $off, $tros);
+            $bons = [];
+            foreach ($files as $fl) {
+                if (isset($cols['any'])) $fl['any'] = $any;                          // taules de cada any: l'any del paquet
+                if ($botiga !== null) $fl['tienda'] = $botiga;                       // paquet de botiga: la botiga del nom (FAC1-TPV5 → 5)
+                if ($doc && $dc && $des !== '' && ($fl[$dc] ?? null) !== null && (string)$fl[$dc] < $des) continue;
+                $bons[] = array_intersect_key($fl, $cols);
+            }
+            $falten = fw_falten($d, $bons); $entrades = 0;
+            if ($a === 'entrar' && $falten) {
+                $cs = array_keys($falten[0]); $llista = implode(',', array_map(fn($c) => "`$c`", $cs)); $un = '(' . implode(',', array_fill(0, count($cs), '?')) . ')';
+                db()->beginTransaction();
+                try {
+                    foreach (array_chunk($falten, 200) as $bloc) {
+                        $pp = []; foreach ($bloc as $r) foreach ($cs as $c) $pp[] = $r[$c] ?? null;
+                        $entrades += ex("INSERT IGNORE INTO `$q` ($llista) VALUES " . implode(',', array_fill(0, count($bloc), $un)), $pp);
+                    }
+                    db()->commit();
+                } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+            }
+            $seg = $off + count($files);
+            json_out(['ok' => 1, 'fi' => (count($files) < $tros || $seg >= $total) ? 1 : 0, 'off' => $seg, 'total' => $total,
+                      'llegides' => count($files), 'filtrades' => count($bons), 'falten' => count($falten), 'entrades' => $entrades]);
+        }
+        if ($a === 'fet') { registre('facwin_actualitzar', $nomP . ' · ' . mb_substr((string)($_POST['resum'] ?? ''), 0, 200)); json_out(['ok' => 1]); }
+        throw new RuntimeException(t('Acció desconeguda.'));
+    } catch (Throwable $e) {
+        error_log('erpweb facwin: ' . $e->getMessage());
+        json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()], 400);
+    }
+}
+
+head('Actualitzar dades de FACWIN');
+finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entrar el que falta', 'id:fwentrar'], ['exit', 'Sortir', 'href:inici.php']]);
+?>
+<form id="fitxa" class="fitxa fwact" onsubmit="return false" data-no-pregunta data-csrf="<?= h(csrf()) ?>">
+<div class="fwfila">
+  <label class="c"><span><b><?= h(t('Paquets de FACWIN')) ?></b></span><input type="file" id="fwfit" accept=".mmm,.MMM" multiple></label>
+  <span class="mut"><?= h(t('Són a Google Drive › Fleca360drive: FAC')) . h(empresa_actual()) ?>-….MMM</span>
+</div>
+<div class="fwfila">
+  <label class="c"><span><?= h(t('Des de la data')) ?></span><input type="date" id="fwdes"></label>
+  <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:7ch" value="<?= any_actual() ?>"></label>
+  <button type="button" id="fwmirar" class="boto"><?= h(t('Mirar què falta')) ?></button>
+  <span id="fwestat" class="fwestat" aria-live="polite"></span>
+</div>
+<p class="nota"><?= h(t('Només entra el que falta: el que ja hi és (mateixa clau) no es toca. Albarans, factures, diari i la resta de documents: només des de la data (buida = tots). Clients, articles i la resta de fitxers: tots els que falten.')) ?></p>
+<div id="fwllista" class="fwllista"></div>
+</form>
+<script>
+(function () {
+  var f = document.getElementById('fitxa'), csrf = f.dataset.csrf, fit = document.getElementById('fwfit'), est = document.getElementById('fwestat'), ll = document.getElementById('fwllista');
+  var paquets = [];   // [{nom, taules:[...]}]
+  var T = <?= json_encode(['puja' => t('Pujant'), 'obre' => t('Obrint'), 'mira' => t('Mirant'), 'entra' => t('Entrant'), 'fet' => t('Fet'), 'cap' => t('Tria primer els paquets.'), 'res' => t('No falta res.'), 'segur' => t('S\'entraran %s files que falten. Continuar?'), 'error' => t('Error')], JSON_UNESCAPED_UNICODE) ?>;
+  var post = function (dades) { var fd = new FormData(); fd.append('csrf', csrf); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
+    return fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); };
+  var avisa = function (m, err) { est.textContent = m; est.className = 'fwestat' + (err ? ' err' : ''); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  function pinta() {
+    var h = '';
+    paquets.forEach(function (p) {
+      h += '<h3>' + esc(p.nom) + '</h3><div class="rej"><table><thead><tr><th>Fitxer</th><th>Taula</th><th class="n">Al paquet</th><th class="n">Des de la data</th><th class="n">Falten</th><th class="n">Entrades</th><th>Estat</th></tr></thead><tbody>';
+      p.taules.forEach(function (t) {
+        h += '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + '"><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + esc(t.desti ? (t.estat || '') : t.motiu) + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+    });
+    ll.innerHTML = h;
+  }
+  // 1. Pujar i obrir cada paquet triat
+  fit.addEventListener('change', async function () {
+    paquets = []; ll.innerHTML = '';
+    try {
+      for (var i = 0; i < fit.files.length; i++) {
+        var fl = fit.files[i], tros = 1024 * 1024, n = Math.max(1, Math.ceil(fl.size / tros));
+        for (var k = 0; k < n; k++) { avisa(T.puja + ' ' + fl.name + ' ' + Math.round((k + 1) * 100 / n) + '%'); await post({ a: 'pujar', nom: fl.name, part: k, total: n, dades: fl.slice(k * tros, (k + 1) * tros) }); }
+        avisa(T.obre + ' ' + fl.name + '…');
+        var j = await post({ a: 'obrir', nom: fl.name });
+        document.getElementById('fwany').value = j.any;
+        paquets.push({ nom: fl.name, taules: j.taules }); pinta();
+      }
+      avisa('');
+    } catch (e) { avisa(T.error + ': ' + e.message, true); }
+  });
+  // 2 i 3. Mirar (no canvia res) o entrar el que falta, taula per taula i a trossos
+  async function recorre(accio) {
+    if (!paquets.length) { avisa(T.cap, true); return 0; }
+    var des = document.getElementById('fwdes').value, any = document.getElementById('fwany').value, suma = 0;
+    for (var p of paquets) for (var t of p.taules) {
+      if (!t.desti) continue;
+      if (accio === 'entrar' && !t.falten) continue;
+      t.filtrades = 0; t.falten = 0; if (accio === 'entrar') t.entrades = 0; t.estat = '…'; pinta();
+      var off = 0, fi = false;
+      while (!fi) {
+        avisa((accio === 'entrar' ? T.entra : T.mira) + ' ' + t.nom + (off ? ' (' + off + ')' : '') + '…');
+        var j = await post({ a: accio, nom: p.nom, f: t.f, des: des, any: any, off: off });
+        t.filtrades += j.filtrades; t.falten += j.falten; if (accio === 'entrar') t.entrades += j.entrades; off = j.off || 0; fi = !!j.fi;
+      }
+      t.estat = accio === 'entrar' ? T.fet : ''; suma += accio === 'entrar' ? t.entrades : t.falten; pinta();
+    }
+    return suma;
+  }
+  document.getElementById('fwmirar').addEventListener('click', async function () {
+    try { var s = await recorre('mirar'); if (paquets.length) avisa(s ? s + ' ' + <?= json_encode(t('files falten')) ?> : T.res); } catch (e) { avisa(T.error + ': ' + e.message, true); }
+  });
+  document.getElementById('fwentrar').addEventListener('click', async function () {
+    try {
+      var s = 0, mirat = paquets.length && paquets.every(function (p) { return p.taules.every(function (t) { return !t.desti || t.falten != null; }); });
+      if (!mirat) s = await recorre('mirar'); else paquets.forEach(function (p) { p.taules.forEach(function (t) { s += t.falten || 0; }); });
+      if (!paquets.length) return;
+      if (!s) { avisa(T.res); return; }
+      var si = window.erpPregunta ? await window.erpPregunta(T.segur.replace('%s', s)) : confirm(T.segur.replace('%s', s)); if (!si) return;
+      var e = await recorre('entrar');
+      for (var p of paquets) await post({ a: 'fet', nom: p.nom, resum: e + ' files · des de ' + (document.getElementById('fwdes').value || 'tot') });
+      avisa(<?= json_encode(t('Entrades')) ?> + ': ' + e);
+    } catch (e) { avisa(T.error + ': ' + e.message, true); }
+  });
+})();
+</script>
+<?php finestra_fi(); foot();

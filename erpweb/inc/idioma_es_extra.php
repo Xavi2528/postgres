@@ -482,4 +482,16 @@ return [
     'Sense cap viatge marcat: tots.' => 'Sin ningún viaje marcado: todos.', 'Totals' => 'Totales', 'Detallats' => 'Detallados',
     // Generar Albarans (2.63)
     'Còpia' => 'Copia', 'Es farà' => 'Se hará', 'Es generaran' => 'Se generarán', 'Acceptar (Ctrl+S)' => 'Aceptar (Ctrl+S)', 'Tria Còpia o Plantilla.' => 'Elige Copia o Plantilla.', 'No s\'ha generat cap albarà' => 'No se ha generado ningún albarán',
+    // Actualitzar dades de FACWIN (facwin.php, 2.68)
+    'Actualitzar dades de FACWIN' => 'Actualizar datos de FACWIN', 'Paquets de FACWIN' => 'Paquetes de FACWIN', 'Des de la data' => 'Desde la fecha', 'Any del paquet' => 'Año del paquete',
+    'Mirar què falta' => 'Mirar qué falta', 'Acceptar: entrar el que falta' => 'Aceptar: entrar lo que falta', 'files falten' => 'filas faltan', 'No falta res.' => 'No falta nada.',
+    'Pujant' => 'Subiendo', 'Obrint' => 'Abriendo', 'Mirant' => 'Mirando', 'Entrant' => 'Entrando', 'Fet' => 'Hecho', 'Entrades' => 'Entradas',
+    'Tria primer els paquets.' => 'Elige primero los paquetes.', 'S\'entraran %s files que falten. Continuar?' => 'Se entrarán %s filas que faltan. ¿Continuar?',
+    'Són a Google Drive › Fleca360drive: FAC' => 'Están en Google Drive › Fleca360drive: FAC',
+    'Només entra el que falta: el que ja hi és (mateixa clau) no es toca. Albarans, factures, diari i la resta de documents: només des de la data (buida = tots). Clients, articles i la resta de fitxers: tots els que falten.' => 'Solo entra lo que falta: lo que ya está (misma clave) no se toca. Albaranes, facturas, diario y demás documentos: solo desde la fecha (vacía = todos). Clientes, artículos y demás fichas: todos los que faltan.',
+    'Aquest paquet és de l\'empresa %s i aquesta Oficina és de l\'empresa %s.' => 'Este paquete es de la empresa %s y esta Oficina es de la empresa %s.',
+    'No és un paquet d\'empresa de FACWIN (FAC<empresa>-....MMM).' => 'No es un paquete de empresa de FACWIN (FAC<empresa>-....MMM).',
+    'taula de botiga (va amb els paquets FAC-TPV)' => 'tabla de tienda (va con los paquetes FAC-TPV)', 'no és una taula de botiga a la base' => 'no es una tabla de tienda en la base',
+    'no hi és a la base' => 'no está en la base', 'taula numerada' => 'tabla numerada', 'no s\'actualitza des d\'aquí' => 'no se actualiza desde aquí',
+    'Torna a triar el paquet.' => 'Vuelve a elegir el paquete.', 'Torna a obrir el paquet.' => 'Vuelve a abrir el paquete.', 'Posa l\'any del paquet.' => 'Pon el año del paquete.',
 ];

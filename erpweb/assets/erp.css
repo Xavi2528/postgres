@@ -668,4 +668,8 @@ body.dins .finestra > .ftitol{display:none}
 .generar.sensetipus .gentria{display:block}
 .generar.sensetipus .gen2,.generar.sensetipus .gen3,.generar.sensetipus .nota,.generar.sensetipus .genveure{display:none}/* 2.66 botó EXIT verd (pantalles on sortir no pregunta, p. ex. Generar Albarans) */
 .feines .fexit{display:inline-flex;align-items:center;justify-content:center;min-width:76px;height:40px;padding:0 12px;border-radius:6px;background:#2e9b3a;color:#fff;font:700 20px Tahoma,Arial;letter-spacing:.04em;box-shadow:inset 0 -3px 0 #1b6a24}
-.feines .fb:hover .fexit{background:#38b046}
+.feines .fb:hover .fexit{background:#38b046}/* 2.68 Utilitats › Actualitzar dades de FACWIN (facwin.php) */
+.fwact .fwfila{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin:4px 0 10px}
+.fwact .fwestat{font-weight:700;color:#1b6a24}.fwact .fwestat.err{color:#b00}
+.fwact .fwllista h3{margin:14px 0 4px}.fwact .fwllista .rej{max-height:52vh;overflow:auto}
+.fwact tr.fwfalta td{background:#fff6d6}.fwact tr.fwfalta td:nth-child(5){color:#b35c00}.fwact tr.fwsalta{color:#999}
