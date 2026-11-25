@@ -479,5 +479,5 @@ return [
     'Num. Z' => 'Núm. Z', 'Nº Tiq.' => 'Nº Tic.', 'Terminal Per Data Tiquets' => 'Terminal Por Fecha Tickets', 'Sense cap botiga marcada: totes.' => 'Sin ninguna tienda marcada: todas.', 'TOTAL GENERAL' => 'TOTAL GENERAL', 'Opcions' => 'Opciones',
     'Aquest proveïdor no té comandes pendents.' => 'Este proveedor no tiene pedidos pendientes.', 'Aquest proveïdor no té documents anteriors.' => 'Este proveedor no tiene documentos anteriores.',
     // Picking de l'Obrador (obpicking.php, 2.61)
-    'Sense cap viatge marcat: tots.' => 'Sin ningún viaje marcado: todos.',
+    'Sense cap viatge marcat: tots.' => 'Sin ningún viaje marcado: todos.', 'Totals' => 'Totales', 'Detallats' => 'Detallados',
 ];
