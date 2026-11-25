@@ -63,7 +63,7 @@ finestra($C['titol'], 'eines', [['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['
 <div class="rej"><table><thead><tr><?php foreach ($C['camps'] as [$et]) echo '<th>' . h(t($et)) . '</th>'; ?><th><?= h(t('Treure')) ?></th><?= $t === 'veh' ? '<th></th>' : '' ?></tr></thead><tbody>
 <?php foreach (array_merge($ls, [[]]) as $i => $r): ?>
   <tr><?php foreach ($C['camps'] as $c => [$et, $mi]) echo '<td>' . ($c === array_key_first($C['camps']) ? '<input type="hidden" name="f[' . $i . '][id]" value="' . h((string)($r['id'] ?? '')) . '">' : '')
-      . '<input name="f[' . $i . '][' . $c . ']" value="' . h((string)($r[$c] ?? '')) . '" style="width:' . min(30, $mi + 2) . 'ch"' . (in_array($c, ['g_cod', 'g_km'], true) ? ' class="n"' : '')
+      . '<input name="f[' . $i . '][' . $c . ']" value="' . h((string)($r[$c] ?? '')) . '" style="width:' . ($c === 'g_seg' ? 17 : min(30, $mi + 2)) . 'ch"'   /* 2.96: la data de l'assegurança es veia tallada */ . (in_array($c, ['g_cod', 'g_km'], true) ? ' class="n"' : '')
       . ($t === 'rep' && $c === 'g_cod' ? ' data-cerca="treballadors" data-cerca-titol="' . h(t('Cercar treballador')) . ' (F2)" title="F2: ' . h(t('Cercar treballador')) . '"' : '')
       . ($t === 'rep' && $c === 'g_des' ? ' readonly tabindex="-1" class="rdtreb"' : '')
       . ($c === 'g_seg' ? ' type="date"' . (!empty($r['g_seg']) && $r['g_seg'] <= date('Y-m-d', strtotime('+30 days')) ? ' class="segavis" title="' . h(t('L\'assegurança venç aviat o ja ha vençut')) . '"' : '') : '') . '></td>'; ?>
