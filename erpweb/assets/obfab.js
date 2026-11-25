@@ -210,10 +210,17 @@
     mostra(); });
   function desa() { return post('', { dades: JSON.stringify({ k: fab.k, prov: fab.prov, c: fab.c, m: fab.m, treb: fab.treb || 0, ref: $('fRef').value, fec: $('fFec').value, ls:linies.map(function (l) { return { a: l.a, can: l.can, pes: l.pes ? 1 : 0, ts: l.pes ? (l.ts || segell()) : '', t: l.pes ? (l.t || fab.treb || 0) : 0 }; }) }) }); }
   function tornaLlista(msg, k) { vista('inici'); carrega().then(function () { if (k) { var i = docs.findIndex(function (x) { return x.k === k; }); if (i >= 0) { docSel = i; pintaDocs(); } } if (msg) avis(msg); }); }
-  $('fDesar').addEventListener('click', function () { if (!fab || !fab.c) { avis(D.msgTria, true); return; } if (!linies.length) return;
-    if (!fab.k && !fab.prov) { triaOb(function () { $('fDesar').click(); }); return; }   // sense obrador: primer es tria
+  // 25/11/2026 (l'usuari): NORMA GENERAL de totes les pantalles. ✔ ACCEPTAR: «Desar» / «No desar» i fabricació NOVA.
+  //   SORTIR: «Desar» / «Sortir sense desar» i torna al menú de l'Obrador. Sense res per desar no es pregunta.
+  function novaFab(msg) { canvis = false; carrega(); $('fNou').click(); if (msg) avis(msg); }
+  $('fDesar').addEventListener('click', function () {
+    if (!fab || !fab.c || !linies.length) { novaFab(); return; }
+    window.erpSortida(true).then(function (r) { if (r === 'desar') acceptar(); else if (r === 'sortir') novaFab(); });
+  });
+  function acceptar() {
+    if (!fab.k && !fab.prov) { triaOb(acceptar); return; }   // sense obrador: primer es tria
     var desaJa = function () { var b = $('fDesar'); b.disabled = true;
-      desa().then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } canvis = false; tornaLlista(d.msg, d.k); }); };
+      desa().then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } novaFab(d.msg); }); };
     // (l'usuari, 2.20) amb les quantitats pesades, també es demana QUI ho ha fet (treballador ACTIU, per a estadístiques)
     var fer = function () { post('trebs').then(function (d) { if (d.error) { avis(d.error, true); return; }
       trebs = (d.trebs || []).map(function (t) { return { c: +t.c, d: t.d }; }); if (!trebUlt) trebUlt = +d.treb || 0;
@@ -221,12 +228,12 @@
         linies.forEach(function (l) { if (l.pes && !l.t) { l.t = t; if (!l.ts) l.ts = segell(); } });   // les pesades ara: d'aquest treballador
         desaJa(); }); }); };
     // (l'usuari, 2.20) es pot desar a mitges (pesar en una o dues vegades): no es pregunta; la fabricació no comença fins que totes estan en verd
-    fer(); });
+    fer(); }
   $('fSortirE').addEventListener('click', function () {
-    if (!canvis || !linies.length || !fab.c) { tornaLlista(); return; }
-    pregunta(D.msgDesar).then(function (si) {
-      if (si) desa().then(function (d) { if (d.error) { avis(d.error, true); return; } canvis = false; tornaLlista(d.msg, d.k); });
-      else pregunta(D.msgPerd).then(function (ok) { if (ok) tornaLlista(); }); }); });
+    if (!fab || !fab.c || !linies.length) { location = 'inici.php'; return; }
+    window.erpSortida().then(function (r) {
+      if (r === 'desar') desa().then(function (d) { if (d.error) { avis(d.error, true); return; } canvis = false; location = 'inici.php'; });
+      else if (r === 'sortir') location = 'inici.php'; }); });
 
   // ============ ACABAR: peces fabricades ============
   // (l'usuari, 2.10) a fabricació MAI se sumen línies del mateix article: cada línia és un CODI DE BARRES de traçabilitat.

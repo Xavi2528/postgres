@@ -76,16 +76,23 @@
       window.erpPregunta(arrel.dataset.msgTreu.replace('%s', linies[sel].d)).then(function (si) { if (!si) return; linies.splice(sel, 1); sel = linies.length - 1; pintaLinies(); }); }
     else if (k === 'ref') { window.erpDemana(arrel.dataset.msgRef, ref).then(function (v) { if (v !== null && v !== undefined) { ref = String(v).trim().slice(0, 12); mostra(); } }); }
     mostra(); });
+  // 25/11/2026 (l'usuari): NORMA GENERAL de totes les pantalles. ✔ ACCEPTAR: «Desar» / «No desar» i document NOU.
+  //   SORTIR: «Desar» / «Sortir sense desar» i torna al menú de l'Obrador. Sense línies no es pregunta res.
+  function desa(despres) {
+    if (!prov) { avis(es ? 'Elige un proveedor (grupo).' : 'Tria un proveïdor (grup).', true); return; }
+    post('', { dades: JSON.stringify({ prov: prov.c, fec: $('obfec').value, fecf: $('obfecf').value, serie: $('obserie').value, ref: ref, ls: linies.map(function (l) { return { a: l.a, uni: l.uni, can: l.can }; }) }) })
+      .then(function (d) { if (d.error) { avis(d.error, true); return; }
+        location = despres === 'menu' ? 'inici.php' : 'obcompra.php?t=' + arrel.dataset.t + '&nou=1&desat=' + encodeURIComponent(d.msg); })
+      .catch(function () { avis(es ? 'No se ha podido grabar.' : 'No s\'ha pogut desar.', true); });
+  }
   $('obdesar').addEventListener('click', function () {
-    if (!prov) { avis(es ? 'Elige un proveedor (grupo).' : 'Tria un proveïdor (grup).', true); return; } if (!linies.length) return;
-    window.erpPregunta(arrel.dataset.msgDesar).then(function (si) { if (!si) return;
-      post('', { dades: JSON.stringify({ prov: prov.c, fec: $('obfec').value, fecf: $('obfecf').value, serie: $('obserie').value, ref: ref, ls: linies.map(function (l) { return { a: l.a, uni: l.uni, can: l.can }; }) }) })
-        .then(function (d) { if (d.error) { avis(d.error, true); return; } location = 'obcompra.php?t=' + arrel.dataset.t + '&desat=' + encodeURIComponent(d.msg); })
-        .catch(function () { avis(es ? 'No se ha podido grabar.' : 'No s\'ha pogut desar.', true); });
-    });
+    if (!linies.length) { $('obnou').click(); return; }
+    window.erpSortida(true).then(function (r) { if (r === 'desar') desa('nou'); else if (r === 'sortir') $('obnou').click(); });
   });
-  $('obsortir').addEventListener('click', function () { var torna = function () { location = 'obcompra.php?t=' + arrel.dataset.t; };
-    if (linies.length) window.erpPregunta(arrel.dataset.msgSurt).then(function (si) { if (si) torna(); }); else torna(); });
-  var u = new URLSearchParams(location.search); if (u.get('desat')) avis(u.get('desat'));
+  $('obsortir').addEventListener('click', function () {
+    if (!linies.length) { location = 'inici.php'; return; }
+    window.erpSortida().then(function (r) { if (r === 'desar') desa('menu'); else if (r === 'sortir') location = 'inici.php'; });
+  });
+  var u = new URLSearchParams(location.search); if (u.get('nou')) $('obnou').click(); if (u.get('desat')) avis(u.get('desat'));
   mostra(); posaInfo();
 })();

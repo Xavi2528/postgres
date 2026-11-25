@@ -108,13 +108,20 @@
           .then(function (ls) { ls.filter(Boolean).forEach(function (l) { linies.push(l); }); sel = linies.length - 1; canvis = true; pintaLinies(); avis((es ? 'Copiado de ' : 'Copiat de ') + x.s + '-' + x.n); }); }); }); }); });
   function desa() { return post('', { dades: JSON.stringify({ k: kMod, cli: cli.c, fec: $('vFec').value, serie: $('vSerieE').value, via: $('vVia').value, ls: linies }) }); }
   function tornaLlista(msg) { vista('inici'); carrega(); if (msg) avis(msg); }
-  $('vDesar').addEventListener('click', function () { if (!cli || !linies.length) return;
-    desa().then(function (d) { if (d.error) { avis(d.error, true); return; } canvis = false; tornaLlista(d.msg); }); });
+  // 25/11/2026 (l'usuari): NORMA GENERAL de totes les pantalles. ✔ DESAR: «Desar» / «No desar» i albarà NOU (tria del client).
+  //   SORTIR: «Desar» / «Sortir sense desar» i torna al menú de l'Obrador. Sense línies no es pregunta res.
+  function nouAlb(msg) { canvis = false; carrega(); $('vNou').click(); if (msg) avis(msg); }
+  $('vDesar').addEventListener('click', function () {
+    if (!cli || !linies.length) { nouAlb(); return; }
+    window.erpSortida(true).then(function (r) {
+      if (r === 'desar') desa().then(function (d) { if (d.error) { avis(d.error, true); return; } nouAlb(d.msg); });
+      else if (r === 'sortir') nouAlb(); });
+  });
   $('vSortirE').addEventListener('click', function () {
-    if (!canvis || !linies.length) { tornaLlista(); return; }
-    window.erpPregunta(arrel.dataset.msgDesar).then(function (si) {
-      if (si) desa().then(function (d) { if (d.error) { avis(d.error, true); return; } canvis = false; tornaLlista(d.msg); });
-      else window.erpPregunta(arrel.dataset.msgPerd).then(function (ok) { if (ok) tornaLlista(); }); });
+    if (!cli || !linies.length) { location = 'inici.php'; return; }
+    window.erpSortida().then(function (r) {
+      if (r === 'desar') desa().then(function (d) { if (d.error) { avis(d.error, true); return; } canvis = false; location = 'inici.php'; });
+      else if (r === 'sortir') location = 'inici.php'; });
   });
   carrega();
 })();
