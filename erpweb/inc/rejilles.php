@@ -107,14 +107,30 @@ function art_desar_rejilles(int $cod, array $abans): void {
         $des = mb_substr((string)($r['des'] ?? ''), 0, 40);
         if ($des === '') $des = mb_substr((string)($art['art_des'] ?? ''), 0, 40);   // com ARTPROVBeforePost: la descripció de l'article
         $vals = [$prov, $des, rej_num($r['env'] ?? '', 'Env.'), rej_num($r['en'] ?? '', 'Preu'), rej_num($r['dto'] ?? '', 'Dte')];
-        if ($r['k'] !== '') ex('UPDATE artprov SET art_prov = ?, art_des = ?, art_cenv = ?, art_en = ?, art_dto = ? WHERE art_cod = ? AND art_num = ?', array_merge($vals, [$cod, (int)$r['k']]));
+        if ($r['k'] !== '') { $num = (int)$r['k']; ex('UPDATE artprov SET art_prov = ?, art_des = ?, art_cenv = ?, art_en = ?, art_dto = ? WHERE art_cod = ? AND art_num = ?', array_merge($vals, [$cod, $num])); }
         else {
             $num = (int)(q1('SELECT COALESCE(MAX(art_num), 0) + 1 n FROM artprov WHERE art_cod = ?', [$cod])['n'] ?? 1);
             ex('INSERT INTO artprov (art_cod, art_num, art_prov, art_des, art_cenv, art_en, art_dto) VALUES (?, ?, ?, ?, ?, ?, ?)', array_merge([$cod, $num], $vals));
         }
+        // 2.84 (l'usuari, com FACWIN): les dues carpetes de la fila (Dades i Comptabilitat)
+        if (!empty($r['carp'])) {
+            $dt = function ($v, $etq) { $v = trim((string)$v); if ($v === '') return null; if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) throw new RuntimeException('«' . t($etq) . '» ' . t('no és una data') . ": $v"); return $v; };
+            $sc = function ($v, $etq) { $v = preg_replace('/\s+/', '', (string)$v); if ($v === '') return null; if (!preg_match('/^\d{1,9}$/', $v)) throw new RuntimeException('«' . t($etq) . '» ' . t('ha de ser una subcompta') . ": $v"); return $v; };
+            $pob = rej_int($r['pob'] ?? '', 'Fabricant');
+            if ($pob && !q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$pob])) throw new RuntimeException(t('Fabricant') . " $pob " . t('no existeix.'));
+            $f1 = $dt($r['fec1'] ?? '', 'Del'); $f2 = $dt($r['fec2'] ?? '', 'Al');
+            if ($f1 && $f2 && $f1 > $f2) throw new RuntimeException(t('Preu Net Pactat') . ': ' . t('la data «Del» és posterior a «Al».'));
+            ex('UPDATE artprov SET art_al = ?, art_baj = ?, art_pob = ?, art_cfab = ?, art_ob = ?, art_uc = ?, art_uv = ?, art_mu = ?, art_med = ?, art_pvf = ?, art_fec1 = ?, art_fec2 = ?,
+                                   art_cta = ?, art_va = ?, art_ir = ?, art_irc = ?, art_cen = ? WHERE art_cod = ? AND art_num = ?',
+               [$dt($r['al'] ?? '', 'Data Alta'), $dt($r['baj'] ?? '', 'Data Baixa'), $pob, mb_substr(trim((string)($r['cfab'] ?? '')), 0, 20) ?: null, !empty($r['ob']) ? 1 : 0,
+                rej_num($r['uc'] ?? '', 'Unitat Compra'), rej_num($r['uv'] ?? '', 'Unitat Venda'), !empty($r['mu']) ? 1 : 0, rej_int($r['med'] ?? '', 'Mesura'),
+                rej_num($r['pvf'] ?? '', 'Preu Net Pactat'), $f1, $f2,
+                $sc($r['cta'] ?? '', 'Subcompta Compra'), $sc($r['va'] ?? '', 'Devol. Compra'), rej_num($r['ir'] ?? '', '% IRPF'), $sc($r['irc'] ?? '', 'Subcompta IRPF'), rej_int($r['cen'] ?? '', 'Centre Cost'), $cod, $num]);
+        }
     }
     // com Grabar de FACWIN: la data de baixa de l'article passa a tots els seus proveïdors
-    ex('UPDATE artprov SET art_baj = ? WHERE art_cod = ?', [$art['art_baj'] ?? null, $cod]);
+    // (2.84: només si l'article es dona de baixa; si no, cada fila conserva la seva Data Baixa de la carpeta Dades)
+    if (!empty($art['art_baj'])) ex('UPDATE artprov SET art_baj = ? WHERE art_cod = ?', [$art['art_baj'], $cod]);
 
     // ---- CC Botiga (ARTCLI, clau art_cod + art_cli = botiga) ----
     $files = rej_filas('cc'); $vistes = [];

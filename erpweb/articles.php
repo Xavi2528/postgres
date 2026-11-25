@@ -187,16 +187,49 @@ $imp = fn($v, $d = 2) => ($v === null || $v === '') ? '' : number_format((float)
 </section>
 
 <section id="pr" class="pest" role="tabpanel" hidden>
-  <?= rej_cap('prv', ['Prov.' => '', 'Raó Social' => '', 'Nom Article' => '', 'Env.' => 'n', 'Preu' => 'n', 'Dte' => 'n', 'P. Verd' => 'n', 'Última Compra' => '', 'Quantitat' => 'n', 'Cost' => 'n']) ?>
-<?php $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !empty($r); ?>
+  <?= rej_cap('prv', ['Prov.' => '', 'Raó Social' => '', 'Nom Article' => '', 'Env.' => 'n', 'Preu' => 'n', 'Dte' => 'n', 'P. Verd' => 'n', 'Última Compra' => '', 'Quantitat' => 'n', 'Cost' => 'n', 'Fila' => '']) ?>
+<?php
+// 2.84 (l'usuari, com FACWIN): cada fila del proveïdor té dues carpetes. Les caselles són dins del formulari (en un <dialog>) i es desen amb l'article.
+//   Dades: data alta/baixa, fabricant, Codi Article Fabricant (el codi del proveïdor), unitat compra/venda, càlcul per caixes, mesura, article d'obrador, preu net pactat del/al
+//   Comptabilitat: subcompta compra, devolució compra, % IRPF i subcompta IRPF, centre de cost
+$mesures = f_opciones('gmed'); $centresP = f_opciones('gcentro');
+$carpetes = function (string $n, array $r) use ($mesures, $centresP): string {
+    $dt = fn($c, $etq) => '<label class="c"><span>' . h(t($etq)) . '</span><input type="date" name="' . h($n . "[$c]") . '" value="' . h((string)($r["art_$c"] ?? '')) . '"></label>';
+    $tx = fn($c, $etq, $w, $max, $x = '') => '<label class="c"><span>' . h(t($etq)) . '</span><input name="' . h($n . "[$c]") . '" value="' . h((string)($r["art_$c"] ?? '')) . '" maxlength="' . $max . '" style="width:' . $w . 'ch"' . $x . '></label>';
+    $nm = fn($c, $etq, $dec, $w) => '<label class="c"><span>' . h(t($etq)) . '</span>' . rej_n($n . "[$c]", $r["art_$c"] ?? null, $dec, $w) . '</label>';
+    $ck = fn($c, $etq) => '<label class="k"><input type="hidden" name="' . h($n . "[$c]") . '" value="0"><input type="checkbox" name="' . h($n . "[$c]") . '" value="1"' . (!empty($r["art_$c"]) ? ' checked' : '') . '> ' . h(t($etq)) . '</label>';
+    $sl = fn($c, $etq, $op) => '<label class="c"><span>' . h(t($etq)) . '</span>' . rej_sel($n . "[$c]", $op, $r["art_$c"] ?? '') . '</label>';
+    $tanca = '<div class="botons"><button type="button" class="bcopia" data-tanca>' . icona_f('ok', 18) . ' ' . h(t('D\'acord')) . '</button></div>';
+    $titol = h(trim((string)($r['art_des'] ?? '') . ((int)($r['art_num'] ?? 0) ? ' · ' . t('fila') . ' ' . (int)$r['art_num'] : '')));
+    return '<button type="button" class="bcopia bcarp" data-carpeta="cdades" title="' . h(t('Dades de la fila del proveïdor')) . '">' . icona_f('obrir', 16) . ' ' . h(t('Dades')) . '</button>'
+         . '<button type="button" class="bcopia bcarp" data-carpeta="ccompt" title="' . h(t('Comptabilitat de la fila del proveïdor')) . '">' . icona_f('llistat', 16) . ' ' . h(t('Compt.')) . '</button>'
+         . '<dialog class="dcarpeta cdades"><h3>' . $titol . '</h3><input type="hidden" name="' . h($n) . '[carp]" value="1">'
+         . '<div class="fila">' . $dt('al', 'Data Alta') . $dt('baj', 'Data Baixa') . '</div>'
+         . '<div class="fila">' . $tx('pob', 'Fabricant', 8, 9, ' inputmode="numeric" class="n" data-cerca="proveidors" data-cerca-titol="' . h(t('Cercar proveïdor')) . ' (F2)"') . $tx('cfab', 'Codi Article Fabricant', 20, 20) . $ck('ob', "Article d'obrador") . '</div>'
+         . '<div class="fila">' . $nm('uc', 'Unitat Compra', 3, 9) . $nm('uv', 'Unitat Venda', 3, 9) . $ck('mu', 'Càlcul per Caixes') . $sl('med', 'Mesura', $mesures) . '</div>'
+         . '<div class="fila">' . $nm('pvf', 'Preu Net Pactat', 4, 10) . $dt('fec1', 'Del') . $dt('fec2', 'Al') . '</div>' . $tanca . '</dialog>'
+         . '<dialog class="dcarpeta ccompt"><h3>' . $titol . '</h3>'
+         . '<div class="fila">' . $tx('cta', 'Subcompta Compra', 11, 9, ' class="n"') . $tx('va', 'Devol. Compra', 11, 9, ' class="n"') . '</div>'
+         . '<div class="fila">' . $nm('ir', '% IRPF', 2, 7) . $tx('irc', 'Subcompta IRPF', 11, 9, ' class="n"') . '</div>'
+         . '<div class="fila">' . $sl('cen', 'Centre Cost', $centresP) . '</div>' . $tanca . '</dialog>';
+};
+$i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !empty($r); ?>
    <tr><td><?= rej_k($n, $r['art_num'] ?? '') . rej_in($n . '[prov]', $r['art_prov'] ?? '', 7, ' inputmode="numeric" class="n" data-cerca="proveidors" data-cerca-titol="' . h(t('Cercar proveïdor')) . ' (F2)" title="F2: ' . h(t('Cercar proveïdor')) . '"') ?></td>
     <td class="nomref"><?= h((string)($r['g_des'] ?? '')) ?></td>
     <td><?= rej_in($n . '[des]', $r['art_des'] ?? '', 26, ' maxlength="40"') ?></td><td><?= rej_n($n . '[env]', $r['art_cenv'] ?? null, 2, 7) ?></td>
     <td><?= rej_n($n . '[en]', $r['art_en'] ?? null, 2, 10) ?></td><td><?= rej_n($n . '[dto]', $r['art_dto'] ?? null, 2, 7) ?></td>
-    <td class="n ro"><?= h($imp($r['art_pvf'] ?? null)) ?></td><td class="ro"><?= h($data($r['art_fec'] ?? null)) ?></td><td class="n ro"><?= h($imp($r['art_can'] ?? null)) ?></td><td class="n ro"><?= h($imp($r['art_cos'] ?? null, 4)) ?></td>
+    <td class="n ro"><?= h($imp($r['art_pp'] ?? null)) ?></td><td class="ro"><?= h($data($r['art_fec'] ?? null)) ?></td><td class="n ro"><?= h($imp($r['art_can'] ?? null)) ?></td><td class="n ro"><?= h($imp($r['art_cos'] ?? null, 4)) ?></td>
+    <td class="carps"><?= $carpetes($n, $r) ?></td>
     <td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
   <?= rej_fi() ?>
+  <script>
+  // 2.84: obrir / tancar les carpetes de cada fila del proveïdor (els canvis es desen amb la ✓ de l'article)
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-carpeta]'); if (b) { ev.preventDefault(); var d = b.parentNode.querySelector('dialog.' + b.dataset.carpeta); if (d) { d.showModal(); var f = d.querySelector('input:not([type=hidden]),select'); if (f) f.focus(); } return; }
+    var t = ev.target.closest('[data-tanca]'); if (t) { ev.preventDefault(); t.closest('dialog').close(); }
+  });
+  </script>
   <p class="mut"><?= h(t('Si el nom de l\'article es deixa buit, s\'hi posa la descripció de l\'article. F2 al codi: cercar proveïdor.')) ?></p>
 </section>
 

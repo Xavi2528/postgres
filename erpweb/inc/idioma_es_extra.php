@@ -2,6 +2,13 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.84: carpetes de cada fila del proveïdor (articles.php, inc/rejilles.php)
+    'Fila' => 'Fila', 'fila' => 'fila', 'Dades' => 'Datos', 'Compt.' => 'Cont.', 'Dades de la fila del proveïdor' => 'Datos de la fila del proveedor',
+    'Comptabilitat de la fila del proveïdor' => 'Contabilidad de la fila del proveedor', 'Data Alta' => 'Fecha Alta', 'Data Baixa' => 'Fecha Baja', 'Fabricant' => 'Fabricante',
+    'Codi Article Fabricant' => 'Código Artículo Fabricante', "Article d'obrador" => 'Artículo de obrador', 'Unitat Compra' => 'Unidad Compra', 'Unitat Venda' => 'Unidad Venta',
+    'Càlcul per Caixes' => 'Cálculo por Cajas', 'Preu Net Pactat' => 'Precio Neto Pactado', 'Del' => 'Del', 'Al' => 'Al', 'Subcompta Compra' => 'Subcuenta Compra',
+    'Devol. Compra' => 'Devol. Compra', '% IRPF' => '% IRPF', 'Subcompta IRPF' => 'Subcuenta IRPF', 'Centre Cost' => 'Centro Coste', 'no és una data' => 'no es una fecha',
+    'ha de ser una subcompta' => 'debe ser una subcuenta', 'la data «Del» és posterior a «Al».' => 'la fecha «Del» es posterior a «Al».',
     // 2.83: article/fila del proveïdor i preu pactat (compra.php, compra.js)
     'Codi prov.' => 'Cód. prov.', "L'article %s no té la fila %s d'aquest proveïdor." => 'El artículo %s no tiene la fila %s de este proveedor.',
     'Pactat %p · Factura %f · Diferència %d' => 'Pactado %p · Factura %f · Diferencia %d',

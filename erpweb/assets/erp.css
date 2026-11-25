@@ -500,6 +500,14 @@ dialog.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
 dialog.dpdf details{margin:0 0 12px;font-size:13px}
 dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
+/* 2.84: carpetes de cada fila del proveïdor (Articles › Proveïdor) */
+td.carps{white-space:nowrap}
+td.carps .bcarp{padding:1px 6px;font-size:12px;margin-right:3px}
+dialog.dcarpeta{border:1px solid #9fb3d6;border-radius:8px;padding:14px 20px;min-width:520px;max-width:94vw;box-shadow:0 10px 34px rgba(0,0,0,.35)}
+dialog.dcarpeta::backdrop{background:rgba(0,0,0,.3)}
+dialog.dcarpeta h3{margin:0 0 10px;font-size:15px}
+dialog.dcarpeta .fila{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;margin:0 0 10px}
+dialog.dcarpeta .botons{display:flex;justify-content:flex-end}
 /* 2.83: preu net pactat de la fila del proveïdor (Factures Rebudes): més car → vermell, més barat → verd */
 #linies tr.pacmes td,#linies tr.pacmes input{background:#ffd9d6;color:#b71c1c}
 #linies tr.pacmenys td,#linies tr.pacmenys input{background:#d8f3dc;color:#1b5e20}
