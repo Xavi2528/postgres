@@ -49,12 +49,14 @@ const FT = [
 // sense ?t=: ÍNDEX amb les icones (com el submenú de FACWIN General > Grups Generals, i a sota Grups Generals TPV)
 if (!isset(FT[$_GET['t'] ?? ''])) {
     $nomesTpv = ($_GET['g'] ?? '') === 'tpv';   // 1.52 (l'usuari): menú Botigues TPV > Utilitats Botigues (només les de les botigues)
-    $tit = $nomesTpv ? 'Utilitats Botigues' : 'Grups Generals';
+    $tit = $nomesTpv ? 'Utilitats Botigues' : 'Arxius Generals';   // 2.92 (l'usuari): «Grups Generals» passa a ser «Arxius Generals»
     head($tit);
     finestra($tit, 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
     $ics = function (string $g): string { $o = ''; foreach (FT as $k => $x) if ($x['grup'] === $g) $o .= '<a class="botic" href="fitxes_tpv.php?t=' . $k . '" style="text-decoration:none"><span class="ic" aria-hidden="true">' . $x['ic'] . '</span>' . h(t($x['titol'])) . '</a>'; return $o; };
-    if (!$nomesTpv) echo '<h3 style="margin:6px 0">' . h(t('Grups Generals')) . '</h3><div class="boticons" role="toolbar">' . $ics('gen')
-       . '<a class="botic" href="envasos.php" style="text-decoration:none"><span class="ic" aria-hidden="true">📦</span>' . h(t('Envasos')) . '</a></div>';   // 1.97: fitxa d'envasos (pantalla pròpia)
+    if (!$nomesTpv) echo '<h3 style="margin:6px 0">' . h(t('Arxius Generals')) . '</h3><div class="boticons" role="toolbar">' . $ics('gen')
+       . '<a class="botic" href="envasos.php" style="text-decoration:none"><span class="ic" aria-hidden="true">📦</span>' . h(t('Envasos')) . '</a>'   // 1.97: fitxa d'envasos (pantalla pròpia)
+       . '<a class="botic" href="vehicles.php?t=veh" style="text-decoration:none"><span class="ic" aria-hidden="true">🚐</span>' . h(t('Furgonetes')) . '</a>'   // 2.92 (l'usuari): furgonetes i xòfers
+       . '<a class="botic" href="vehicles.php?t=rep" style="text-decoration:none"><span class="ic" aria-hidden="true">🧑‍✈️</span>' . h(t('Xòfers')) . '</a></div>';
     echo '<h3 style="margin:' . ($nomesTpv ? '6' : '14') . 'px 0 6px">' . h(t('Grups Generals TPV')) . ' <small class="mut">(' . h(t('comuns a totes les botigues')) . ')</small></h3><div class="boticons" role="toolbar">' . $ics('tpv')
        . '<a class="botic" href="tipmov.php" style="text-decoration:none"><span class="ic" aria-hidden="true">💳</span>' . h(t('Tipus Moviments')) . '</a></div>';
     finestra_fi(); foot(); exit;

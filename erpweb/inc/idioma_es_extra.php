@@ -2,6 +2,18 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.92: Arxius Generals, furgonetes i xòfers (vehicles.php, furgoneta.php)
+    'Arxius Generals' => 'Archivos Generales', 'Furgonetes' => 'Furgonetas', 'Xòfers' => 'Chóferes', 'Treballador' => 'Trabajador', 'Matrícula' => 'Matrícula', 'Marca' => 'Marca', 'Km' => 'Km',
+    'Venciment assegurança' => 'Vencimiento seguro', 'Assegurança' => 'Seguro', 'sense data' => 'sin fecha', 'Gasoil i factures' => 'Gasoil y facturas', 'Càrregues de gasoil' => 'Cargas de gasoil',
+    'Consum' => 'Consumo', 'Cost per km' => 'Coste por km', 'Litres' => 'Litros', 'Tiquet / factura' => 'Ticket / factura', 'Afegir càrrega' => 'Añadir carga', 'Càrrega desada.' => 'Carga guardada.',
+    'Càrrega treta.' => 'Carga quitada.', 'Treure aquesta càrrega?' => '¿Quitar esta carga?', 'Cap càrrega.' => 'Ninguna carga.', 'Factures de manteniment' => 'Facturas de mantenimiento',
+    'Cap factura. A Factures Rebudes, tria la furgoneta a la casella «Furgoneta».' => 'Ninguna factura. En Facturas Recibidas, elige la furgoneta en la casilla «Furgoneta».',
+    '(entre la primera i la darrera càrrega amb km; cal omplir el dipòsit cada vegada)' => '(entre la primera y la última carga con km; hay que llenar el depósito cada vez)',
+    "L'assegurança de la furgoneta %s (%s) venç el %s." => 'El seguro de la furgoneta %s (%s) vence el %s.', "L'assegurança venç aviat o ja ha vençut" => 'El seguro vence pronto o ya ha vencido',
+    'Posa el codi del treballador.' => 'Pon el código del trabajador.', 'El treballador %s no existeix.' => 'El trabajador %s no existe.', 'Cercar treballador' => 'Buscar trabajador',
+    "La darrera fila és per donar d'alta una furgoneta. Si canvies la matrícula, passa als clients i als albarans." => 'La última fila es para dar de alta una furgoneta. Si cambias la matrícula, pasa a los clientes y a los albaranes.',
+    "Els xòfers són treballadors: posa el codi del treballador (F2 per cercar-lo) i el nom surt de la seva fitxa. La darrera fila és per donar-ne d'alta un." => 'Los chóferes son trabajadores: pon el código del trabajador (F2 para buscarlo) y el nombre sale de su ficha. La última fila es para dar uno de alta.',
+    "Posa els litres o l'import." => 'Pon los litros o el importe.', 'factures de manteniment' => 'facturas de mantenimiento', 'rutes del dia' => 'rutas del día',
     // 2.91: ruta del dia (obpacking.php)
     'Ruta del dia' => 'Ruta del día', 'Furgoneta' => 'Furgoneta', 'Repartidor' => 'Repartidor', 'Generar càrrega' => 'Generar carga', 'Full de ruta' => 'Hoja de ruta',
     'Càrrega furgoneta' => 'Carga furgoneta', 'Afegir client' => 'Añadir cliente', 'Va' => 'Va', 'No va' => 'No va', 'afegit' => 'añadido', 'altra ruta' => 'otra ruta',

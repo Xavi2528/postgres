@@ -501,6 +501,14 @@ dialog.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
 dialog.dpdf details{margin:0 0 12px;font-size:13px}
 dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
+/* 2.92: furgonetes (vehicles.php, furgoneta.php) */
+input.segavis,b.segavis{background:#ffd9d6;color:#b71c1c}
+.furgo{padding:4px 2px}.furgo h3{margin:14px 0 6px}
+.furgo .fcap{font-size:15px;margin:2px 0 8px}.furgo .fres{margin:2px 0 8px}
+.furgo .gasnou{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:0 0 8px}
+.furgo table.llista{border-collapse:collapse;width:100%;font-size:14px}
+.furgo table.llista th,.furgo table.llista td{padding:3px 8px;border-bottom:1px solid #e3e8f0;text-align:left}
+.furgo table.llista .n{text-align:right}.furgo table.llista form{margin:0}
 /* 2.91: Packing = ruta del dia (obpacking.php) */
 .obpack a.tb{text-decoration:none}
 .obpack .generada{display:block;font-size:13px;color:#1b5e20;font-weight:400}

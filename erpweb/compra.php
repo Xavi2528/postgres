@@ -12,6 +12,7 @@ $any = any_actual();
 $t = in_array($_GET['t'] ?? '', ['alb', 'com', 'fac'], true) ? $_GET['t'] : 'alb';
 [$tc, $tl, $titol] = ['alb' => ['albmc', 'albml', 'Albarans de Compra'], 'com' => ['albmped', 'albmlp', 'Comandes'], 'fac' => ['facmc', 'facml', 'Factures Rebudes']][$t];
 $url = 'compra.php?t=' . $t;
+if ($t === 'fac') { require_once __DIR__ . '/inc/compres.php'; furgo_columnes(); }   // 2.92: furgoneta de les factures de manteniment (alb_fur)
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 if ($k === '' && isset($_GET['n'])) { $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $r = q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ?", [$any, $sn, (int)$_GET['n']]); $k = $r ? (string)$r['k'] : ''; }
 $msg = ''; $err = '';
@@ -145,6 +146,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         $set = ['alb_cli' => $prov, 'alb_fec' => $fec, 'alb_re' => $re ? 1 : 0, 'alb_dto' => $dto, 'alb_veh' => mb_substr(trim((string)($_POST['alb_veh'] ?? '')), 0, $t === 'fac' ? 25 : 12) ?: null,
                 'alb_fecf' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['alb_fecf'] ?? '')) ? $_POST['alb_fecf'] : null, 'alb_mon' => (int)($_POST['alb_mon'] ?? 0) ?: null,
                 'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null] + $tot;
+        if ($t === 'fac') { $fur = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string)($_POST['alb_fur'] ?? '')));
+            if ($fur !== '' && !q1('SELECT 1 x FROM vehiculo WHERE g_mat = ?', [$fur])) throw new RuntimeException("La furgoneta $fur no existeix.");
+            $set['alb_fur'] = $fur ?: null; }
         if ($t === 'fac') { $set['alb_pag'] = !empty($_POST['alb_pag']) ? 1 : 0; $set['alb_st'] = 'S';
             if (!(int)($cab['alb_pago'] ?? 0) || (int)$cab['alb_cli'] !== $prov) $set['alb_pago'] = (int)(q1('SELECT cli_for FROM proveed WHERE g_cod = ?', [$prov])['cli_for'] ?? 0) ?: null; }
         $ss = []; $vv = []; foreach ($set as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
@@ -282,7 +286,10 @@ if ($difs) {
   <div class="fila"><label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:40ch"></label>
   <?php // 2.90 (l'usuari, com la casella «Total» de FACWIN): factura de serveis només amb totals (bases i IVA), sense línies d'articles
   $nomesTot = $t === 'fac' && !$nou && !$lin && (float)($cab['alb_bim1'] ?? 0) != 0.0;
-  if ($t === 'fac'): ?><label class="k"><input type="checkbox" name="nomes_tot" id="nomes_tot" value="1"<?= $nomesTot ? ' checked' : '' ?><?= $bloc ? ' disabled' : '' ?>> <?= h(t('Només totals')) ?></label><?php endif; ?></div>
+  if ($t === 'fac'): ?><label class="k"><input type="checkbox" name="nomes_tot" id="nomes_tot" value="1"<?= $nomesTot ? ' checked' : '' ?><?= $bloc ? ' disabled' : '' ?>> <?= h(t('Només totals')) ?></label>
+  <?php // 2.92 (l'usuari): factura de manteniment d'una furgoneta (es veu a General › Arxius Generals › Furgonetes)
+  $furs = []; try { foreach (q("SELECT g_mat, g_des FROM vehiculo WHERE COALESCE(g_mat, '') <> '' ORDER BY g_des") as $r) $furs[(string)$r['g_mat']] = (string)$r['g_des']; } catch (Throwable $e) {}
+  if ($furs): ?><label class="c"><span><?= h(t('Furgoneta')) ?></span><select name="alb_fur"<?= $bloc ? ' disabled' : '' ?>><option value=""></option><?php foreach ($furs as $k2 => $d2) echo '<option value="' . h($k2) . '"' . ((string)($cab['alb_fur'] ?? '') === $k2 ? ' selected' : '') . '>' . h($d2 . ' · ' . $k2) . '</option>'; ?></select></label><?php endif; endif; ?></div>
  </div>
  <div class="clidades" id="clidades"><?php $c = $prov ?? [];
    echo '<span class="cd">' . h($c['g_des'] ?? '') . '</span><span class="cd">' . h($c['g_nom'] ?? '') . '</span><span class="cd">' . h(trim(($c['g_dom'] ?? '') . ' ' . ($c['g_pob'] ?? ''))) . '</span><span class="cd2"><span class="cd">' . h($c['g_dni'] ?? '') . '</span><span class="cd">' . h($c['g_te1'] ?? '') . '</span></span>'; ?></div>

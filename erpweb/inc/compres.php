@@ -31,6 +31,18 @@ function compra_actualitzar_costos(string $tc, string $tl, int $any, string $k):
     }
 }
 
+// ---- 2.92 (l'usuari): furgonetes — assegurança (avís), factures de manteniment (facmc.alb_fur = matrícula) i càrregues de gasoil ----
+function furgo_columnes(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    foreach (['ALTER TABLE vehiculo ADD COLUMN IF NOT EXISTS g_seg DATE NULL', 'ALTER TABLE facmc ADD COLUMN IF NOT EXISTS alb_fur VARCHAR(12) NULL',
+              'CREATE TABLE IF NOT EXISTS furgo_gasoil (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, mat VARCHAR(12) NOT NULL, fec DATE NOT NULL, km INT NULL, litres DECIMAL(10,2) NULL, import DECIMAL(10,2) NULL, doc VARCHAR(30) NULL, prov INT NULL, KEY (mat, fec))']
+             as $s) try { ex($s); } catch (Throwable $e) { error_log('erpweb furgo: ' . $e->getMessage()); }
+}
+/** Furgonetes amb l'assegurança vençuda o que venç d'aquí a 30 dies (per l'avís en entrar). */
+function furgo_avisos(): array {
+    try { furgo_columnes(); return q("SELECT g_mat, g_des, g_seg FROM vehiculo WHERE g_seg IS NOT NULL AND g_seg <= DATE_ADD(CURDATE(), INTERVAL 30 DAY) ORDER BY g_seg"); } catch (Throwable $e) { return []; }
+}
+
 // ---- 2.86 (l'usuari): Incidències Articles Compra (com FACWIN, taula ALBMI) ----
 // Quan s'actualitza el cost d'un article que també és de VENDA, es tornen a calcular les seves tarifes de venda (% benefici, preu ideal,
 // diferència) i, si alguna queda per sota del marge (dif < 0) o amb benefici negatiu, s'apunta una incidència. «ALTA» si es ven per sota del cost.
