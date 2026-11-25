@@ -20,7 +20,7 @@ $dir = $dirBase . '/' . substr(hash('sha256', session_id() . '|' . empresa_actua
 
 /** Taula de la base on va un fitxer .DB del paquet: [taula, columnes [nom => tipus], clau, autoincrement, és document, columna de data] o [null, motiu]. */
 function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: paquet d'una botiga (FAC-TPV<m>)
-    static $cache = [];
+    static $cache = []; $motiuB = null;
     $t = strtolower((string)preg_replace('/_\d+$/', '', pathinfo($fitxer, PATHINFO_FILENAME)));
     $ck = $t . '|' . ($botiga ?? '-'); if (isset($cache[$ck])) return $cache[$ck];
     if (!preg_match('/^[a-z0-9_]{2,30}$/', $t)) return $cache[$ck] = [null, t('nom no vàlid')];
@@ -29,7 +29,7 @@ function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: pa
         try { $cs = q("SHOW COLUMNS FROM `$q`"); } catch (Throwable $e) { continue; }
         $cols = []; $pk = []; $auto = null;
         foreach ($cs as $c) { $cols[$c['Field']] = strtolower((string)$c['Type']); if (str_contains((string)$c['Extra'], 'auto_increment')) $auto = $c['Field']; }
-        if ($botiga === null && isset($cols['tienda'])) return $cache[$ck] = [null, t('taula de botiga (va amb els paquets FAC-TPV)')];
+        if ($botiga === null && isset($cols['tienda'])) { $motiuB = t('taula de botiga (va amb els paquets FAC-TPV)'); continue; }   // 2.70: a l'empresa, la còpia de la central (cen_t32cai...)
         if ($botiga !== null && !isset($cols['tienda'])) continue;   // al paquet de botiga, només les taules de botiga
         if (isset($cols['num'])) return $cache[$ck] = [null, t('taula numerada')];
         foreach (q("SHOW KEYS FROM `$q` WHERE Key_name = 'PRIMARY'") as $k) $pk[(int)$k['Seq_in_index']] = $k['Column_name'];
@@ -38,7 +38,7 @@ function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: pa
         $dc = null; if ($doc) foreach (FW_DATES as $d) if (isset($cols[$d])) { $dc = $d; break; }
         return $cache[$ck] = [$q, $cols, $pk, $auto, $doc, $dc];
     }
-    return $cache[$ck] = [null, $botiga !== null ? t('no és una taula de botiga a la base') : t('no hi és a la base')];
+    return $cache[$ck] = [null, $botiga !== null ? t('no és una taula de botiga a la base') : ($motiuB ?? t('no hi és a la base'))];
 }
 
 /** Clau d'una fila (per comparar): els valors de la clau en text. */
@@ -177,12 +177,19 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   function pinta() {
     var h = '';
+    // 2.70 (l'usuari: «no sé si están todas las filas»): a dalt les taules on falta alguna cosa (les que més), després les que ja estan bé
+    // i, plegades al final, les que no es passen
+    var cap = '<thead><tr><th>Fitxer</th><th>Taula</th><th class="n">Al paquet</th><th class="n">Des de la data</th><th class="n">Falten</th><th class="n">Entrades</th><th>Estat</th></tr></thead>';
+    var fila = function (t) { return '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + '"><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + esc(t.desti ? (t.estat || '') : t.motiu) + '</td></tr>'; };
     paquets.forEach(function (p) {
-      h += '<h3>' + esc(p.nom) + '</h3><div class="rej"><table><thead><tr><th>Fitxer</th><th>Taula</th><th class="n">Al paquet</th><th class="n">Des de la data</th><th class="n">Falten</th><th class="n">Entrades</th><th>Estat</th></tr></thead><tbody>';
-      p.taules.forEach(function (t) {
-        h += '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + '"><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + esc(t.desti ? (t.estat || '') : t.motiu) + '</td></tr>';
-      });
-      h += '</tbody></table></div>';
+      var bones = p.taules.filter(function (t) { return t.desti; }), salta = p.taules.filter(function (t) { return !t.desti; });
+      var falta = bones.filter(function (t) { return t.falten; }).sort(function (a, b) { return b.falten - a.falten; });
+      var resta = bones.filter(function (t) { return !t.falten; });
+      var tot = falta.reduce(function (s, t) { return s + t.falten; }, 0), ent = bones.reduce(function (s, t) { return s + (t.entrades || 0); }, 0);
+      h += '<h3>' + esc(p.nom) + (p.botiga != null ? ' · ' + <?= json_encode(t('Botiga')) ?> + ' ' + p.botiga : '') + '<small class="fwresum"> · ' + bones.length + ' ' + <?= json_encode(t('taules')) ?>
+         + (falta.length ? ' · ' + <?= json_encode(t('falten')) ?> + ' ' + tot + ' ' + <?= json_encode(t('files en')) ?> + ' ' + falta.length : '') + (ent ? ' · ' + <?= json_encode(t('entrades')) ?> + ' ' + ent : '') + '</small></h3>';
+      h += '<div class="rej"><table>' + cap + '<tbody>' + falta.map(fila).join('') + resta.map(fila).join('') + '</tbody></table></div>';
+      if (salta.length) h += '<details class="fwsaltades"><summary>' + <?= json_encode(t('No es passen')) ?> + ' (' + salta.length + ')</summary><div class="rej"><table>' + cap + '<tbody>' + salta.map(fila).join('') + '</tbody></table></div></details>';
     });
     ll.innerHTML = h;
   }
@@ -196,7 +203,7 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
         avisa(T.obre + ' ' + fl.name + '…');
         var j = await post({ a: 'obrir', nom: fl.name });
         document.getElementById('fwany').value = j.any;
-        paquets.push({ nom: fl.name, taules: j.taules }); pinta();
+        paquets.push({ nom: fl.name, botiga: j.botiga, taules: j.taules }); pinta();
       }
       avisa('');
     } catch (e) { avisa(T.error + ': ' + e.message, true); }
