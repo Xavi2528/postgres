@@ -663,4 +663,7 @@ body.dins .finestra > .ftitol{display:none}
 .gentipus .gtip:has(input:focus-visible){outline:3px solid #1f6fe0}
 .genveure{margin-top:10px}.genveure h3{margin:6px 0}.genveure .rej{max-height:46vh;overflow:auto}
 .genveure tr.gfa td:last-child{color:#1b6a24;font-weight:700}.genveure tr.gno{color:#888}.genveure tr.gno td:last-child{color:#b00;font-weight:700}
-.genveure td.garts{font-size:12px;max-width:520px}
+.genveure td.garts{font-size:12px;max-width:520px}/* 2.64 Generar Albarans: en entrar, res fins que es tria Còpia o Plantilla */
+.generar .gentria{display:none;font:700 18px Tahoma,Arial;color:#555;margin:8px 2px}
+.generar.sensetipus .gentria{display:block}
+.generar.sensetipus .gen2,.generar.sensetipus .gen3,.generar.sensetipus .nota,.generar.sensetipus .genveure{display:none}

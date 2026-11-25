@@ -11,7 +11,8 @@ require_login();
 $any = any_actual();
 $avui = date('Y-m-d'); $dema = date('Y-m-d', strtotime('+1 day'));
 $p = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : [];
-$tipus = ($p['tipus'] ?? 'data') === 'plantilla' ? 'plantilla' : 'data';
+// 2.64 (l'usuari: «cuando entramos ha de estar vacío, aún no sabe lo que hacer»): cap tipus triat fins que es toca Còpia o Plantilla
+$tipus = in_array($p['tipus'] ?? '', ['data', 'plantilla'], true) ? (string)$p['tipus'] : '';
 $fecOri = (string)($p['fec_ori'] ?? $avui); $fecNova = (string)($p['fec_nova'] ?? $dema);
 $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($p['serie'] ?? ''))); $totes = !isset($p['serie']) || !empty($p['totes']);
 $albI = (int)($p['alb_i'] ?? 0); $albF = (int)($p['alb_f'] ?? 0); $cliI = (int)($p['cli_i'] ?? 0); $cliF = (int)($p['cli_f'] ?? 0);
@@ -57,7 +58,8 @@ $motiu = function (array $o) use ($any, &$fecNova): array {
 
 // 2.63 (25/11/2026, l'usuari: «si es plantilla que ens enseñi lo que sa fer»): abans de generar, la llista del que es farà (sense crear res)
 if (isset($_GET['veure'])) {
-    $tipus = ($_GET['tipus'] ?? 'data') === 'plantilla' ? 'plantilla' : 'data';
+    $tipus = in_array($_GET['tipus'] ?? '', ['data', 'plantilla'], true) ? (string)$_GET['tipus'] : '';
+    if ($tipus === '') exit;
     $plant = (int)($_GET['plantilla'] ?? 0); $fecOri = (string)($_GET['fec_ori'] ?? ''); $fecNova = (string)($_GET['fec_nova'] ?? '');
     $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['serie'] ?? ''))); $totes = !empty($_GET['totes']);
     $albI = (int)($_GET['alb_i'] ?? 0); $albF = (int)($_GET['alb_f'] ?? 0); $cliI = (int)($_GET['cli_i'] ?? 0); $cliF = (int)($_GET['cli_f'] ?? 0);
@@ -71,7 +73,7 @@ if (isset($_GET['veure'])) {
             $files .= '<tr class="' . ($mot === '' ? 'gfa' : 'gno') . '"><td>' . h($o['nom']) . '</td><td>' . h($o['cli'] . ' ' . ($cl['cli_raz'] ?? '')) . '</td><td class="n">' . h((string)($o['via'] ?? '')) . '</td><td class="garts">' . h($arts) . '</td><td>' . ($mot === '' ? '✔ ' . h(t('Es farà')) : '✖ ' . h($mot)) . '</td></tr>';
         }
         if (!$os) { echo '<p class="mut">' . h(t('No hi ha res a copiar amb aquests filtres.')) . '</p>'; exit; }
-        echo '<h3>' . h(t('Es generaran')) . ': ' . $fa . ' ' . h(t('albarans')) . ($fa < count($os) ? ' · ' . h(t('No generats')) . ': ' . (count($os) - $fa) : '') . '</h3>'
+        echo '<h3>' . h(t('Es generaran')) . ': ' . $fa . ' ' . h(t($fa === 1 ? 'albarà' : 'albarans')) . ($fa < count($os) ? ' · ' . h(t('No generats')) . ': ' . (count($os) - $fa) : '') . '</h3>'
            . '<div class="rej"><table><thead><tr><th>' . h(t('Origen')) . '</th><th>' . h(t('Client')) . '</th><th class="n">' . h(t('Viatge')) . '</th><th>' . h(t('Articles')) . '</th><th>' . h(t('Estat')) . '</th></tr></thead><tbody>' . $files . '</tbody></table></div>';
     } catch (Throwable $e) { error_log('erpweb generar veure: ' . $e->getMessage()); echo '<p class="err">' . h($e instanceof PDOException ? motivo_bd($e) : $e->getMessage()) . '</p>'; }
     exit;
@@ -80,6 +82,7 @@ if (isset($_GET['veure'])) {
 if ($p) {
     csrf_check();
     try {
+        if ($tipus === '') throw new RuntimeException('Tria Còpia o Plantilla.');
         foreach (['fec_nova' => $fecNova] + ($tipus === 'data' ? ['fec_ori' => $fecOri] : []) as $c => $v) if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) throw new RuntimeException('Posa les dates.');
         if ((int)substr($fecNova, 0, 4) !== $any) throw new RuntimeException("La data dels albarans nous ha de ser de l'exercici $any.");
         $orig = $origens([]);
@@ -110,13 +113,14 @@ $avis = $err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : ($fe
 // 2.63 (l'usuari): Acceptar (✓ verda) i Sortir com la resta de pantalles (norma general)
 finestra('Generar Albarans', 'albara', [['desar', 'Acceptar (Ctrl+S)', 'submit:desar'], ['cercar', 'Plantilles i Viatges', 'href:plantilles.php'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
 ?>
-<form method="post" id="fitxa" class="fitxa generar" action="generar.php" data-msg="<?= h(t('Es generaran els albarans amb data %s. És correcte?')) ?>">
+<form method="post" id="fitxa" class="fitxa generar<?= $tipus === '' ? ' sensetipus' : '' ?>" action="generar.php" data-msg="<?= h(t('Es generaran els albarans amb data %s. És correcte?')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <?php // 2.63 (l'usuari: «ens demana copia o plantilla, seria millor amb dues icones; al marcar, verda») ?>
 <div class="gentipus" role="radiogroup" aria-label="<?= h(t('Tipus Còpia')) ?>">
   <label class="gtip"><input type="radio" name="tipus" value="data"<?= $tipus === 'data' ? ' checked' : '' ?>><?= icona_f('albara', 44) ?><span><?= h(t('Còpia')) ?><small><?= h(t('Per Data')) ?></small></span></label>
   <label class="gtip"><input type="radio" name="tipus" value="plantilla"<?= $tipus === 'plantilla' ? ' checked' : '' ?>><?= icona_f('llistat', 44) ?><span><?= h(t('Plantilla')) ?><small><?= h(t('Plantilles i Viatges')) ?></small></span></label>
 </div>
+<p class="gentria"><?= h(t('Tria Còpia o Plantilla.')) ?></p>
 <div class="gen2">
   <fieldset class="caixeta"><legend><?= h(t('Client')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input name="cli_i" value="<?= $cliI ?: '' ?>" class="n" style="width:8ch" data-cerca="clients"></label>
@@ -157,11 +161,11 @@ finestra('Generar Albarans', 'albara', [['desar', 'Acceptar (Ctrl+S)', 'submit:d
 <script>
 (function () {
   var f = document.querySelector('form.generar'); if (!f) return;
-  function mostra() { var pl = f.tipus.value === 'plantilla'; f.querySelector('.perdata').classList.toggle('apagat', pl); f.querySelector('.perplant').classList.toggle('apagat', !pl); }
+  function mostra() { var pl = f.tipus.value === 'plantilla'; f.classList.toggle('sensetipus', !f.tipus.value);   // 2.64: res a la vista fins que es tria f.querySelector('.perdata').classList.toggle('apagat', pl); f.querySelector('.perplant').classList.toggle('apagat', !pl); }
   // 2.63: el que es farà, abans d'acceptar (es torna a mirar en canviar qualsevol filtre)
   var vv = document.getElementById('genveure'), tv = 0;
   function veure() {
-    if (!vv) return; clearTimeout(tv);
+    if (!vv) return; clearTimeout(tv); if (!f.tipus.value) { vv.innerHTML = ''; return; }
     tv = setTimeout(function () {
       var q = new URLSearchParams(new FormData(f)); q.delete('csrf'); q.set('veure', '1');
       vv.innerHTML = '<p class="mut">…</p>';
