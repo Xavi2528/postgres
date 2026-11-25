@@ -24,6 +24,24 @@ try {
     $taules = q('SELECT table_name t, table_rows files, data_length + index_length b FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY b DESC LIMIT 15');
 } catch (Throwable $e) { $err = motivo_bd($e); }
 $base = (string)(q1('SELECT DATABASE() d')['d'] ?? '');
+// 2.105 (l'usuari: «les bases de Manlleu, Centelles... serveixen d'alguna cosa o es poden esborrar?»): per a què serveix cada base,
+// segons la central de la caixa (tpvweb_central): base de l'empresa, base de vistes de la caixa, base pròpia d'una botiga
+// (en ús si la botiga hi treballa; si ja treballa a la base de l'empresa, és una còpia antiga que es podria esborrar).
+global $TPVCFG;
+$central = (string)($TPVCFG['db_central'] ?? '') ?: 'tpvweb_central'; if (!preg_match('/^\w+$/', $central)) $central = 'tpvweb_central';
+$us = [$base => [true, t('Oficina d\'aquesta empresa')], $central => [true, t('Central de la caixa (empreses, botigues i usuaris)')]];
+try {
+    foreach (q("SELECT nombre, base_datos, base_tpv FROM `$central`.empresas") as $e) {
+        if ($e['base_datos']) $us[(string)$e['base_datos']] = [true, t('Empresa') . ' ' . $e['nombre'] . ': ' . t('dades (Oficina i botigues)')];
+        if ($e['base_tpv']) $us[(string)$e['base_tpv']] = [true, t('Empresa') . ' ' . $e['nombre'] . ': ' . t('vistes de la caixa')];
+    }
+    foreach (q("SELECT t.codigo, t.nombre, t.db_nombre, t.en_empresa, t.activa FROM `$central`.tiendas t") as $tb) {
+        $nb = (string)$tb['db_nombre']; if ($nb === '' || isset($us[$nb])) continue;
+        $nom = t('Botiga') . ' ' . $tb['codigo'] . ' ' . $tb['nombre'];
+        $us[$nb] = !(int)$tb['activa'] ? [false, $nom . ': ' . t('botiga desactivada')]
+                 : ((int)$tb['en_empresa'] ? [false, $nom . ': ' . t('ja treballa a la base de l\'empresa (aquesta és la base antiga)')] : [true, $nom . ': ' . t('la caixa hi treballa')]);
+    }
+} catch (Throwable $e) { error_log('erpweb espai central: ' . $e->getMessage()); }
 // ---- disc ----
 $web = dirname(__DIR__);                                    // la carpeta del programa (fleca360-web / httpdocs)
 $total = @disk_total_space($web); $lliure = @disk_free_space($web);
@@ -61,15 +79,18 @@ $pb = []; foreach ($bases as $i => $r) { if ($i < 4) $pb[] = [(string)$r['base']
   <section class="ecard ebases">
     <h3>🗄️ <?= h(t('Base de dades')) ?></h3>
     <div class="ecos">
-      <table class="llista"><thead><tr><th><?= h(t('Base')) ?></th><th class="n"><?= h(t('Ocupa')) ?></th><th class="n"><?= h(t('Taules')) ?></th><th class="n"><?= h(t('Espai lliure dins')) ?></th></tr></thead><tbody>
-      <?php foreach ($bases as $i => $r): ?>
+      <table class="llista"><thead><tr><th><?= h(t('Base')) ?></th><th class="n"><?= h(t('Ocupa')) ?></th><th class="n"><?= h(t('Taules')) ?></th><th class="n"><?= h(t('Espai lliure dins')) ?></th><th><?= h(t('Per a què serveix')) ?></th></tr></thead><tbody>
+      <?php foreach ($bases as $i => $r): $u = $us[(string)$r['base']] ?? [null, t('Cap programa de fleca360 no la fa servir')]; ?>
         <tr<?= $r['base'] === $base ? ' class="aquesta"' : '' ?>><td><i class="punt" style="background:<?= $i < 4 ? $COLS[$i] : '#9b9993' ?>"></i><?= h((string)$r['base']) ?><?= $r['base'] === $base ? ' <small>(' . h(t('aquesta empresa')) . ')</small>' : '' ?></td>
-          <td class="n"><b><?= h($mida((float)$r['b'])) ?></b></td><td class="n"><?= (int)$r['n'] ?></td><td class="n"><?= h($mida((float)$r['lliure'])) ?></td></tr>
+          <td class="n"><b><?= h($mida((float)$r['b'])) ?></b></td><td class="n"><?= (int)$r['n'] ?></td><td class="n"><?= h($mida((float)$r['lliure'])) ?></td>
+          <td class="<?= $u[0] === true ? 'enus' : 'noenus' ?>"><?= $u[0] === true ? '✔ ' : '✖ ' ?><?= h($u[1]) ?></td></tr>
       <?php endforeach; ?>
-      <?php if (count($bases) > 1): ?><tr class="tot"><td><?= h(t('Total')) ?></td><td class="n"><b><?= h($mida($sum)) ?></b></td><td></td><td></td></tr><?php endif; ?>
+      <?php if (count($bases) > 1): ?><tr class="tot"><td><?= h(t('Total')) ?></td><td class="n"><b><?= h($mida($sum)) ?></b></td><td></td><td></td><td></td></tr><?php endif; ?>
       </tbody></table>
       <div class="egraf"><?= $anell($pb, $mida($sum), t('bases de dades'), t('Repartiment de les bases de dades')) ?></div>
     </div>
+    <?php if (array_filter($bases, fn($r) => ($us[(string)$r['base']][0] ?? null) !== true)): ?>
+    <p class="mut epeu"><?= h(t('Les marcades amb ✖ no les fa servir cap programa: es poden esborrar des del Plesk (Bases de dades), però abans fes-ne una còpia de seguretat (Plesk › Exportar el bolcat).')) ?></p><?php endif; ?>
   </section>
   <section class="ecard">
     <h3>💽 <?= h(t('Disc del servidor')) ?></h3>

@@ -3,6 +3,12 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     'Transports' => 'Transportes',   // 2.94
+    // 2.105: per a què serveix cada base
+    'Per a què serveix' => 'Para qué sirve', "Oficina d'aquesta empresa" => 'Oficina de esta empresa', 'Central de la caixa (empreses, botigues i usuaris)' => 'Central de la caja (empresas, tiendas y usuarios)',
+    'dades (Oficina i botigues)' => 'datos (Oficina y tiendas)', 'vistes de la caixa' => 'vistas de la caja', 'botiga desactivada' => 'tienda desactivada',
+    "ja treballa a la base de l'empresa (aquesta és la base antiga)" => 'ya trabaja en la base de la empresa (esta es la base antigua)', 'la caixa hi treballa' => 'la caja trabaja en ella',
+    'Cap programa de fleca360 no la fa servir' => 'Ningún programa de fleca360 la usa',
+    'Les marcades amb ✖ no les fa servir cap programa: es poden esborrar des del Plesk (Bases de dades), però abans fes-ne una còpia de seguretat (Plesk › Exportar el bolcat).' => 'Las marcadas con ✖ no las usa ningún programa: se pueden borrar desde Plesk (Bases de datos), pero antes haz una copia de seguridad (Plesk › Exportar volcado).',
     'Altres' => 'Otros', 'bases de dades' => 'bases de datos', 'Repartiment de les bases de dades' => 'Reparto de las bases de datos', 'ocupat' => 'ocupado', 'Ocupació del disc' => 'Ocupación del disco',   // 2.104
     // 2.103: modificar / esborrar una lectura de gasoil
     'Modificar' => 'Modificar', 'Contrasenya' => 'Contraseña', 'Desar el canvi' => 'Guardar el cambio', 'Esborrar aquesta lectura (i les seves fotos)?' => '¿Borrar esta lectura (y sus fotos)?',
