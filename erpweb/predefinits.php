@@ -225,7 +225,7 @@ $fila = function (int $i, array $l) use ($val, $noms, $ives, $series): string {
 <?php if (!$nou): ?><form method="post" id="fesb" action="predefinits.php"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"><input type="hidden" name="orig" value="<?= (int)$f['g_cod'] ?>"></form><?php endif; ?>
 <div class="prd" style="grid-template-columns:minmax(0,1fr)">
  <?php // 25/11/2026 (l'usuari): la llista de l'esquerra fora: els predefinits es busquen a la lupa (F2), com a les altres fitxes ?>
- <form method="post" id="fitxa" class="fitxa" action="predefinits.php" autocomplete="off" data-msg-esb="<?= h(t('Segur que vols esborrar el predefinit') . ' ' . $f['g_cod'] . '?') ?>"
+ <form method="post" id="fitxa" class="fitxa" action="predefinits.php" data-url-nou="predefinits.php"autocomplete="off" data-msg-esb="<?= h(t('Segur que vols esborrar el predefinit') . ' ' . $f['g_cod'] . '?') ?>"
    data-msg-copia="<?= h(t('Copiar les línies del predefinit número:')) ?>">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="orig" value="<?= $nou ? '' : (int)$f['g_cod'] ?>">
   <div class="pcap">

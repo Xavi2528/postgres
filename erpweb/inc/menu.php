@@ -123,7 +123,8 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
         [$tipus, $v] = explode(':', $acc, 2);
         if ($tipus === 'href') echo '<a class="fb" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';
         elseif ($tipus === 'pdf') echo '<button type="button" class="fb" data-pdf="' . h($v) . '" data-titol="' . $tt . '" title="' . $tt . '">' . $in . '</button>';
-        elseif ($tipus === 'submit') echo '<button class="fb" form="fitxa" name="' . h($v) . '" value="1" title="' . $tt . '">' . $in . '</button>';
+        // fdesar: la ✓ verda de desar (norma general 25/11/2026: pregunta Desar / No desar i deixa la pantalla en blanc, erp.js)
+        elseif ($tipus === 'submit') echo '<button class="fb' . ($ic === 'desar' && $v === 'desar' && preg_match('/^(Desar|Gravar)\b/u', $tx) ? ' fdesar' : '') . '" form="fitxa" name="' . h($v) . '" value="1" title="' . $tt . '">' . $in . '</button>';
         else echo '<button type="button" class="fb" id="' . h($v) . '" title="' . $tt . '">' . $in . '</button>';
     }
     echo '</div>';

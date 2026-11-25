@@ -95,7 +95,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <label class="c"><span><?= h(t('Nom')) ?></span><input name="g_des" maxlength="25" required style="width:30ch"<?= $cod ? ' autofocus' : '' ?>></label>
 </div></div></form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="treballadors.php?c=<?= $cod ?>" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<form method="post" id="fitxa" class="fitxa" action="treballadors.php?c=<?= $cod ?>" data-url-nou="treballadors.php"autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <div class="ccap">
  <div class="col">
   <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? (int)$f['g_cod'] : '' ?>" class="n" style="width:8ch" data-anar="treballadors.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>

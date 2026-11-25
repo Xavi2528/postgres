@@ -87,7 +87,7 @@ finestra_cerca('Cercar apunt', 'api.php?f=apunts&s=' . $ser, 'apunts.php?s=' . $
 $fm = fn($x) => $x === null || $x === '' || (float)$x == 0 ? '' : rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.');
 ?>
 <?php if (!$nou): ?><form method="post" id="fesb" action="apunts.php?s=<?= $ser ?>&amp;n=<?= $n ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
-<form method="post" id="fitxa" class="fitxa apunts" data-tancats="<?= h(implode(',', anys_tancats())) ?>" action="apunts.php?s=<?= $ser ?>&amp;<?= $nou ? 'nou=1' : 'n=' . $n ?>" data-num="<?= $nou ? '' : $n ?>" data-pred="<?= $pred ? 1 : 0 ?>"
+<form method="post" id="fitxa" class="fitxa apunts" data-url-nou="apunts.php?s=<?= $ser ?>&amp;nou=1"data-tancats="<?= h(implode(',', anys_tancats())) ?>" action="apunts.php?s=<?= $ser ?>&amp;<?= $nou ? 'nou=1' : 'n=' . $n ?>" data-num="<?= $nou ? '' : $n ?>" data-pred="<?= $pred ? 1 : 0 ?>"
   data-ser="<?= $ser ?>" data-veuser="<?= veu_serie() ? 1 : 0 ?>" data-msg-ser="<?= h(t("Passar a la sèrie %s? El que no s'hagi desat es perd.")) ?>"
   data-msg-alta="<?= h(t("L'apunt %s no existeix. El vols donar d'alta?")) ?>" data-msg-esc="<?= h(t("És correcte? Es desarà l'apunt i es passarà al següent.")) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-esb="<?= h(t("Segur que vols esborrar l'apunt") . ' ' . $n . '?') ?>">

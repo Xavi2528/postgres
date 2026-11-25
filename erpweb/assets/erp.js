@@ -98,7 +98,7 @@
     // Ctrl+S = Desar
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S')) {
       var dp = docPantalla(), b = document.querySelector('button[name="desar"],button[name="alta"]') || (dp && dp.querySelector('button[name="desar"],button[name="alta"]'));
-      if (b) { ev.preventDefault(); b.click(); }
+      if (b) { ev.preventDefault(); b.dataset.directe = '1'; b.click(); }   // Ctrl+S desa sense preguntar (norma de la ✓ verda)
     }
     // Esc cierra el menú abierto
     if (ev.key === 'Escape') cerrarMenus();
@@ -223,13 +223,15 @@
 
   // ---- Sortir d'un document (icona Sortir, X o Esc): Desar o Sortir sense desar. Esc a la pregunta = continuar al document.
   //      Retorna una promesa: 'desar', 'sortir' o null.
-  window.erpSortida = function () {
+  //      acceptar = true: la pregunta de la ✓ verde («Desar» / «No desar»).
+  window.erpSortida = function (acceptar) {
     return new Promise(function (resol) {
       var es = document.documentElement.lang === 'es';
       var d = document.createElement('dialog'); d.className = 'dpregunta';
       d.innerHTML = '<p></p><div class="botons"><button type="button" class="si"></button><button type="button" class="no sec"></button></div>';
-      d.querySelector('p').textContent = es ? '¿Quieres grabar los cambios antes de salir?' : 'Vols desar els canvis abans de sortir?';
-      d.querySelector('.si').textContent = es ? 'Grabar' : 'Desar'; d.querySelector('.no').textContent = es ? 'Salir sin grabar' : 'Sortir sense desar';
+      d.querySelector('p').textContent = acceptar ? (es ? '¿Quieres grabar los cambios?' : 'Vols desar els canvis?') : (es ? '¿Quieres grabar los cambios antes de salir?' : 'Vols desar els canvis abans de sortir?');
+      d.querySelector('.si').textContent = es ? 'Grabar' : 'Desar';
+      d.querySelector('.no').textContent = acceptar ? (es ? 'No grabar' : 'No desar') : (es ? 'Salir sin grabar' : 'Sortir sense desar');
       var fet = false; function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
       d.querySelector('.si').addEventListener('click', function () { fi('desar'); });
       d.querySelector('.no').addEventListener('click', function () { fi('sortir'); });
@@ -243,6 +245,7 @@
    *  Desar: Esc → desa i document nou (camp seguent); icona → desa i a la pantalla principal (camp sortir). Sortir: no es desa res. */
   window.erpSortidaDocument = function (opc) {
     window.__sortidaDoc = true;   // aquesta pantalla ja pregunta a la seva manera (la norma general de sota no s'hi aplica)
+    window.__urlNou = opc.urlNou;  // la ✓ verde amb «No desar» hi va (document nou)
     var form = opc.form;
     function vesA(desti) { location = desti === 'nou' ? opc.urlNou : desti; }
     function surt(desti) {
@@ -269,6 +272,34 @@
     sessionStorage.removeItem('erp_sortir');
     if (Date.now() - tSortir < 30000 && !document.querySelector('.favis .err, .err[role=alert]') && !/inici\.php$/.test(location.pathname)) { location = 'inici.php'; return; }
   }
+  // ---- 25/11/2026 (l'usuari): NORMA GENERAL de la ✓ VERDA (Desar) a totes les pantalles: pregunta «Desar» / «No desar»
+  //      i després la pantalla queda en blanc per fer una entrada nova (Sortir fa el mateix però torna al menú).
+  //      Desar: si la pantalla en sap (camp «seguent») el servidor ja torna en blanc; si no, es fa aquí després de desar sense error.
+  //      Ctrl+S desa directament, sense preguntar. No s'aplica a «Generar» ni a «Alta» (botons sense la classe fdesar).
+  var nouDesat = null; try { nouDesat = JSON.parse(sessionStorage.getItem('erp_nou') || 'null'); } catch (x) {}
+  if (nouDesat && !document.body.classList.contains('marc')) {
+    sessionStorage.removeItem('erp_nou');
+    if (Date.now() - (+nouDesat.t || 0) < 30000 && nouDesat.url && !document.querySelector('.favis .err, .err[role=alert]')) { location = nouDesat.url; return; }
+  }
+  window.addEventListener('load', function () {
+    var form = document.querySelector('form#fitxa'); if (!form || form.hasAttribute('data-llistat') || form.hasAttribute('data-no-pregunta')) return;
+    // on es fa l'entrada nova: el document nou, la fitxa en blanc o, a les pantalles d'un sol registre (Empresa, APPCC...), la mateixa pantalla
+    var urlNou = window.__urlNou || form.dataset.urlNou || form.dataset.blanc || location.href;
+    document.querySelectorAll('.finestra .feines button.fdesar[form="fitxa"]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        if (b.dataset.directe) { delete b.dataset.directe; return; }   // Ctrl+S o la resposta «Desar»: desa com sempre
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        window.erpSortida(true).then(function (r) {
+          if (r === 'sortir') { location = urlNou; return; }   // No desar: entrada nova sense desar res
+          if (r !== 'desar') return;                            // Esc a la pregunta: continua a la pantalla
+          var s = form.querySelector('input[name="seguent"]');
+          if (s) s.value = '1';
+          else try { sessionStorage.setItem('erp_nou', JSON.stringify({ t: Date.now(), url: urlNou })); } catch (x) {}
+          b.dataset.directe = '1'; b.click();
+        });
+      }, true);
+    });
+  });
   window.addEventListener('load', function () {
     var form = document.querySelector('form#fitxa'); if (!form || window.__sortidaDoc || form.hasAttribute('data-llistat') || form.hasAttribute('data-no-pregunta')) return;
     var bDesar = document.querySelector('.finestra .feines button.fb[form="fitxa"]');
@@ -280,7 +311,7 @@
           if (r !== 'desar') return;
           try { sessionStorage.setItem('erp_sortir', String(Date.now())); } catch (x) {}
           var s = form.querySelector('input[name="sortir"]'); if (!s) { s = document.createElement('input'); s.type = 'hidden'; s.name = 'sortir'; form.appendChild(s); } s.value = '1';
-          if (bDesar) bDesar.click(); else if (form.requestSubmit) form.requestSubmit(); else form.submit();
+          if (bDesar) { bDesar.dataset.directe = '1'; bDesar.click(); } else if (form.requestSubmit) form.requestSubmit(); else form.submit();
         });
       }, true);
     });

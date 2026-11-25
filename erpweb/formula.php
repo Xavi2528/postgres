@@ -77,7 +77,7 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : rtrim(rtrim(number_forma
 $m2 = fn($x) => number_format((float)$x, 2, '.', '');
 ?>
 <form method="post" id="futil" hidden action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="uaccio" value=""></form>
-<form method="post" id="fitxa" class="fitxa formula albara" action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>" data-cod="<?= h($existeix ? $fc($cab['for_cod']) : '') ?>"
+<form method="post" id="fitxa" class="fitxa formula albara" data-url-nou="formula.php"action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>" data-cod="<?= h($existeix ? $fc($cab['for_cod']) : '') ?>"
   data-msg-alta="<?= h(t('La fórmula %s no existeix. La vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà la fórmula.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Segur que vols esborrar la fórmula') . ' ' . ($existeix ? $fc($cab['for_cod']) . ' ' . $cab['for_des'] : '') . '?') ?>" data-msg-recalc="<?= h(t('Recalcular totes les fórmules amb els preus actuals i posar el cost de fabricació als articles?')) ?>"
   data-msg-copia="<?= h(t('Copiar les línies de la fórmula número:')) ?>">
