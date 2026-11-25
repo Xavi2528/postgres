@@ -3,6 +3,7 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     'Transports' => 'Transportes',   // 2.94
+    'Altres' => 'Otros', 'bases de dades' => 'bases de datos', 'Repartiment de les bases de dades' => 'Reparto de las bases de datos', 'ocupat' => 'ocupado', 'Ocupació del disc' => 'Ocupación del disco',   // 2.104
     // 2.103: modificar / esborrar una lectura de gasoil
     'Modificar' => 'Modificar', 'Contrasenya' => 'Contraseña', 'Desar el canvi' => 'Guardar el cambio', 'Esborrar aquesta lectura (i les seves fotos)?' => '¿Borrar esta lectura (y sus fotos)?',
     'Sí, esborrar' => 'Sí, borrar', 'Càrrega modificada.' => 'Carga modificada.', "Contrasenya incorrecta: no s'ha fet cap canvi." => 'Contraseña incorrecta: no se ha hecho ningún cambio.',

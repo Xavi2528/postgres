@@ -33,34 +33,65 @@ $carpetes = [['PDF de documents i fotos del gasoil (fora de la web)', $pdfBase],
 $titol = 'Espai al servidor';
 head($titol);
 finestra($titol, 'eines', [['refrescar', 'Tornar a mirar', 'href:espai.php'], ['sortir', 'Sortir', 'href:inici.php']], $err ? '<span class="err">' . h($err) . '</span>' : '');
-$barra = fn(float $part, float $tot) => $tot > 0 ? '<span class="ebar"><span style="width:' . min(100, round($part / $tot * 100, 1)) . '%"></span></span> ' . number_format($part / $tot * 100, 1, ',', '.') . ' %' : '';
+// 2.104 (l'usuari): tot en una sola pantalla: bases de dades amb el gràfic circular a la dreta, gràfic circular del disc,
+// carpetes, i una icona per desplegar les taules que més ocupen. Colors: paleta categòrica validada (ordre fix, mai cíclic).
+$COLS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'];   // 4 primeres bases; la resta, «Altres» en gris
+/** Gràfic circular (anell) en SVG: $parts = [[etiqueta, valor, color], ...]; 2 px de separació entre trams; títol a cada tram (passant el ratolí). */
+$anell = function (array $parts, string $centre, string $sub, string $aria) use ($mida): string {
+    $tot = array_sum(array_column($parts, 1)); $r = 54; $C = 2 * M_PI * $r; $off = 0.0;
+    $o = '<svg viewBox="0 0 140 140" class="anell" role="img" aria-label="' . h($aria) . '"><circle cx="70" cy="70" r="' . $r . '" fill="none" stroke="#ecebe7" stroke-width="20"/>';
+    if ($tot > 0) foreach ($parts as [$et, $v, $col]) {
+        $l = $v / $tot * $C; if ($l <= 0) continue;
+        $vis = max(0.6, $l - (count($parts) > 1 ? 2 : 0));
+        $o .= '<circle cx="70" cy="70" r="' . $r . '" fill="none" stroke="' . $col . '" stroke-width="20" stroke-dasharray="' . round($vis, 2) . ' ' . round($C - $vis, 2) . '" stroke-dashoffset="' . round(-$off, 2) . '" transform="rotate(-90 70 70)"><title>'
+            . h($et . ': ' . $mida((float)$v) . ' (' . number_format($v / $tot * 100, 1, ',', '.') . ' %)') . '</title></circle>';
+        $off += $l;
+    }
+    return $o . '<text x="70" y="68" text-anchor="middle" class="ac1">' . h($centre) . '</text><text x="70" y="86" text-anchor="middle" class="ac2">' . h($sub) . '</text></svg>';
+};
+$llegenda = function (array $parts) use ($mida): string {
+    $tot = array_sum(array_column($parts, 1)) ?: 1; $o = '<ul class="llegenda">';
+    foreach ($parts as [$et, $v, $col]) $o .= '<li><i style="background:' . $col . '"></i>' . h($et) . ' <b>' . h($mida((float)$v)) . '</b> <small>' . number_format($v / $tot * 100, 1, ',', '.') . ' %</small></li>';
+    return $o . '</ul>';
+};
+$sum = array_sum(array_map(fn($r) => (float)$r['b'], $bases));
+$pb = []; foreach ($bases as $i => $r) { if ($i < 4) $pb[] = [(string)$r['base'], (float)$r['b'], $COLS[$i]]; else { $pb[4] ??= [t('Altres'), 0.0, '#9b9993']; $pb[4][1] += (float)$r['b']; } }
 ?>
-<div class="espai">
-<h3><?= h(t('Base de dades')) ?></h3>
-<table class="llista"><thead><tr><th><?= h(t('Base')) ?></th><th class="n"><?= h(t('Ocupa')) ?></th><th class="n"><?= h(t('Taules')) ?></th><th class="n"><?= h(t('Espai lliure dins')) ?></th></tr></thead><tbody>
-<?php $sum = 0.0; foreach ($bases as $r): $sum += (float)$r['b']; ?>
-  <tr<?= $r['base'] === $base ? ' class="aquesta"' : '' ?>><td><?= h((string)$r['base']) ?><?= $r['base'] === $base ? ' <small>(' . h(t('aquesta empresa')) . ')</small>' : '' ?></td><td class="n"><b><?= h($mida((float)$r['b'])) ?></b></td>
-    <td class="n"><?= (int)$r['n'] ?></td><td class="n"><?= h($mida((float)$r['lliure'])) ?></td></tr>
-<?php endforeach; ?>
-<?php if (count($bases) > 1): ?><tr class="tot"><td><?= h(t('Total')) ?></td><td class="n"><b><?= h($mida($sum)) ?></b></td><td></td><td></td></tr><?php endif; ?>
-</tbody></table>
-
-<h3><?= h(t('Taules que més ocupen')) ?> <small>(<?= h($base) ?>)</small></h3>
-<table class="llista"><thead><tr><th><?= h(t('Taula')) ?></th><th class="n"><?= h(t('Files (aprox.)')) ?></th><th class="n"><?= h(t('Ocupa')) ?></th></tr></thead><tbody>
-<?php foreach ($taules as $r): ?><tr><td><?= h((string)$r['t']) ?></td><td class="n"><?= h(number_format((float)$r['files'], 0, ',', '.')) ?></td><td class="n"><?= h($mida((float)$r['b'])) ?></td></tr><?php endforeach; ?>
-</tbody></table>
-
-<h3><?= h(t('Disc del servidor')) ?></h3>
-<?php if ($total && $lliure !== false): $ocup = $total - $lliure; ?>
-<p><?= h(t('Total')) ?> <b><?= h($mida((float)$total)) ?></b> · <?= h(t('Ocupat')) ?> <b><?= h($mida((float)$ocup)) ?></b> · <?= h(t('Lliure')) ?> <b><?= h($mida((float)$lliure)) ?></b><br><?= $barra((float)$ocup, (float)$total) ?></p>
-<?php else: ?><p class="mut"><?= h(t('El servidor no deixa mirar el disc des del programa. Es pot mirar al Plesk (Estadístiques).')) ?></p><?php endif; ?>
-<p class="mut"><?= h(t('Si l\'abonament del Plesk té una quota, l\'espai que es pot fer servir és el de la quota (Plesk › Estadístiques).')) ?></p>
-
-<h3><?= h(t('Carpetes')) ?></h3>
-<table class="llista"><thead><tr><th><?= h(t('Carpeta')) ?></th><th class="n"><?= h(t('Fitxers')) ?></th><th class="n"><?= h(t('Ocupa')) ?></th></tr></thead><tbody>
-<?php foreach ($carpetes as [$nom, $dir]): [$b, $n, $tall] = espai_carpeta($dir); ?>
-  <tr><td><?= h(t($nom)) ?><?= is_dir($dir) ? '' : ' <small class="mut">(' . h(t('encara no hi és')) . ')</small>' ?></td><td class="n"><?= h(number_format($n, 0, ',', '.')) . ($tall ? '+' : '') ?></td><td class="n"><b><?= h($mida((float)$b)) ?></b></td></tr>
-<?php endforeach; ?>
-</tbody></table>
+<div class="espai2">
+  <section class="ecard ebases">
+    <h3>🗄️ <?= h(t('Base de dades')) ?></h3>
+    <div class="ecos">
+      <table class="llista"><thead><tr><th><?= h(t('Base')) ?></th><th class="n"><?= h(t('Ocupa')) ?></th><th class="n"><?= h(t('Taules')) ?></th><th class="n"><?= h(t('Espai lliure dins')) ?></th></tr></thead><tbody>
+      <?php foreach ($bases as $i => $r): ?>
+        <tr<?= $r['base'] === $base ? ' class="aquesta"' : '' ?>><td><i class="punt" style="background:<?= $i < 4 ? $COLS[$i] : '#9b9993' ?>"></i><?= h((string)$r['base']) ?><?= $r['base'] === $base ? ' <small>(' . h(t('aquesta empresa')) . ')</small>' : '' ?></td>
+          <td class="n"><b><?= h($mida((float)$r['b'])) ?></b></td><td class="n"><?= (int)$r['n'] ?></td><td class="n"><?= h($mida((float)$r['lliure'])) ?></td></tr>
+      <?php endforeach; ?>
+      <?php if (count($bases) > 1): ?><tr class="tot"><td><?= h(t('Total')) ?></td><td class="n"><b><?= h($mida($sum)) ?></b></td><td></td><td></td></tr><?php endif; ?>
+      </tbody></table>
+      <div class="egraf"><?= $anell($pb, $mida($sum), t('bases de dades'), t('Repartiment de les bases de dades')) ?></div>
+    </div>
+  </section>
+  <section class="ecard">
+    <h3>💽 <?= h(t('Disc del servidor')) ?></h3>
+    <?php if ($total && $lliure !== false): $ocup = $total - $lliure; $pd = [[t('Ocupat'), (float)$ocup, '#2a78d6'], [t('Lliure'), (float)$lliure, '#d4d2cc']]; ?>
+    <div class="ecos"><div class="egraf"><?= $anell($pd, number_format($ocup / $total * 100, 0, ',', '.') . ' %', t('ocupat'), t('Ocupació del disc')) ?></div>
+      <div><?= $llegenda($pd) ?><p class="etot"><?= h(t('Total')) ?> <b><?= h($mida((float)$total)) ?></b></p></div></div>
+    <?php else: ?><p class="mut"><?= h(t('El servidor no deixa mirar el disc des del programa. Es pot mirar al Plesk (Estadístiques).')) ?></p><?php endif; ?>
+    <p class="mut epeu"><?= h(t('Si l\'abonament del Plesk té una quota, l\'espai que es pot fer servir és el de la quota (Plesk › Estadístiques).')) ?></p>
+  </section>
+  <section class="ecard">
+    <h3>📁 <?= h(t('Carpetes')) ?></h3>
+    <table class="llista"><thead><tr><th><?= h(t('Carpeta')) ?></th><th class="n"><?= h(t('Fitxers')) ?></th><th class="n"><?= h(t('Ocupa')) ?></th></tr></thead><tbody>
+    <?php foreach ($carpetes as [$nom, $dir]): [$b, $n, $tall] = espai_carpeta($dir); ?>
+      <tr><td><?= h(t($nom)) ?><?= is_dir($dir) ? '' : ' <small class="mut">(' . h(t('encara no hi és')) . ')</small>' ?></td><td class="n"><?= h(number_format($n, 0, ',', '.')) . ($tall ? '+' : '') ?></td><td class="n"><b><?= h($mida((float)$b)) ?></b></td></tr>
+    <?php endforeach; ?>
+    </tbody></table>
+  </section>
+  <details class="ecard etaules">
+    <summary>📊 <?= h(t('Taules que més ocupen')) ?> <small>(<?= h($base) ?>)</small></summary>
+    <table class="llista"><thead><tr><th><?= h(t('Taula')) ?></th><th class="n"><?= h(t('Files (aprox.)')) ?></th><th class="n"><?= h(t('Ocupa')) ?></th></tr></thead><tbody>
+    <?php foreach ($taules as $r): ?><tr><td><?= h((string)$r['t']) ?></td><td class="n"><?= h(number_format((float)$r['files'], 0, ',', '.')) ?></td><td class="n"><?= h($mida((float)$r['b'])) ?></td></tr><?php endforeach; ?>
+    </tbody></table>
+  </details>
 </div>
 <?php finestra_fi(); foot();

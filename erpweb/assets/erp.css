@@ -508,6 +508,23 @@ dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px soli
 .espai tr.aquesta td{background:#eef6ff}.espai tr.tot td{font-weight:700;border-top:2px solid #b8c4d6}
 .espai .ebar{display:inline-block;width:260px;height:14px;background:#e3e8f0;border-radius:7px;overflow:hidden;vertical-align:middle}
 .espai .ebar span{display:block;height:100%;background:#1565c0}
+/* 2.104: Espai al servidor en una sola pantalla (bases + anell, disc en anell, carpetes, taules desplegables) */
+.espai2{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 2px;align-items:start}
+.espai2 .ecard{background:#fff;border:1px solid #d6dde8;border-radius:8px;padding:8px 12px}
+.espai2 .ebases,.espai2 .etaules{grid-column:1 / -1}
+.espai2 h3{margin:0 0 6px;font-size:15px}
+.espai2 .ecos{display:flex;gap:18px;align-items:center;justify-content:space-between}
+.espai2 .ecos>table{flex:1}
+.espai2 .egraf svg.anell{width:150px;height:150px;display:block}
+.espai2 svg .ac1{font:700 15px Arial;fill:#0b0b0b}.espai2 svg .ac2{font:11px Arial;fill:#52514e}
+.espai2 table.llista{border-collapse:collapse;width:100%;font-size:13px}
+.espai2 table.llista th,.espai2 table.llista td{padding:2px 8px;border-bottom:1px solid #eef1f5;text-align:left}.espai2 table.llista .n{text-align:right;white-space:nowrap}
+.espai2 tr.aquesta td{background:#eef6ff}.espai2 tr.tot td{font-weight:700;border-top:2px solid #b8c4d6}
+.espai2 i.punt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.espai2 ul.llegenda{list-style:none;margin:0;padding:0;font-size:14px}.espai2 ul.llegenda li{margin:4px 0}
+.espai2 ul.llegenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.espai2 .etot{margin:6px 0 0}.espai2 .epeu{font-size:12px;margin:6px 0 0}
+.espai2 details.etaules summary{cursor:pointer;font-weight:700;font-size:15px}.espai2 details.etaules[open] summary{margin-bottom:6px}
 /* 2.92: furgonetes (vehicles.php, furgoneta.php) */
 input.segavis,b.segavis{background:#ffd9d6;color:#b71c1c}
 .furgo{padding:4px 2px}.furgo h3{margin:14px 0 6px}
