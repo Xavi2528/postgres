@@ -22,10 +22,13 @@ function grafic_anys(string $taula, int $cod, string $titol): string {
 
     $h = '<div class="ganys" data-g="' . h(json_encode($js)) . '" data-ultims="' . h(implode(',', $ultims)) . '"'
        . ' data-tx="' . h(json_encode(['max' => t('màx.'), 'any' => t('Any'), 'tot' => t('Total'), 'cap' => t('Tria algun any.'), 'mes' => ['Gen', 'Feb', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Des']])) . '">';
-    $h .= '<div class="gsel"><span class="mut">' . h(t($titol)) . '</span>'
+    // (l'usuari: sense barres de desplaçament) el gràfic O la taula, que omple tota la pestanya
+    $h .= '<div class="gsel"><div class="gtit"><span class="mut">' . h(t($titol)) . '</span>'
+        . '<button type="button" class="sec on" data-vista="g" aria-pressed="true">📊 ' . h(t('Gràfic')) . '</button>'
+        . '<button type="button" class="sec" data-vista="t" aria-pressed="false">📋 ' . h(t('Taula')) . '</button></div>'
         . '<fieldset class="caixeta fila"><legend>' . h(t('Any')) . '</legend><label class="k"><input type="checkbox" class="gTots"> ' . h(t('Tots')) . '</label>';
     foreach ($tots as $a) $h .= '<label class="k"><input type="checkbox" class="gAny" value="' . $a . '"' . (in_array($a, $ultims, true) ? ' checked' : '') . '> ' . $a . '</label>';
-    $h .= '</fieldset></div><div class="gvista"></div><div class="rej gtaula"></div></div>';
+    $h .= '</fieldset></div><div class="gvista"></div><div class="rej gtaula" hidden></div></div>';
     $h .= '<script src="assets/grafic_anys.js?v=' . h(rawurlencode(ERP_VERSION)) . '"></script>';
     return $h;
 }

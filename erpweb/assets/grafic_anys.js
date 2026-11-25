@@ -29,7 +29,7 @@
         var ley = el('div', 'gley'), max = 0;
         sel.forEach(function (r) { r.m.forEach(function (v) { if (v > max) max = v; });
           var s = el('span'), i = el('i'); i.style.background = color(r.a); s.appendChild(i); s.appendChild(el('b', '', String(r.a))); s.appendChild(document.createTextNode(' ' + eur(tot(r), 2) + ' €')); ley.appendChild(s); });
-        max = max || 1; vista.appendChild(ley); vista.appendChild(el('div', 'gmax mut', TX.max + ' ' + eur(max, 2) + ' €'));
+        max = max || 1; ley.appendChild(el('span', 'gmax mut', TX.max + ' ' + eur(max, 2) + ' €')); vista.appendChild(ley);   // el màxim a la mateixa línia (menys alçada)
         var gr4 = el('div', 'grafic g4');
         for (var m = 0; m < 12; m++) { var c = el('div', 'mes'), bs = el('div', 'bars');
           sel.forEach(function (r) { var v = r.m[m], s = el('span'); s.style.height = (v / max * 100) + '%'; s.style.background = color(r.a); s.title = M[m] + ' ' + r.a + ': ' + eur(v, 2) + ' €'; bs.appendChild(s); });
@@ -42,6 +42,10 @@
         r.m.forEach(function (v) { f.appendChild(el('td', 'n', v ? eur(v, 2) : '')); }); var z = el('td', 'n'); z.appendChild(el('b', '', eur(tot(r), 2))); f.appendChild(z); tb.appendChild(f); });
       t.appendChild(tb); taula.appendChild(t);
     }
+    // Gràfic / Taula: es veu l'un o l'altre (sense barres de desplaçament)
+    g.querySelectorAll('[data-vista]').forEach(function (b) { b.addEventListener('click', function () { var t = b.dataset.vista === 't';
+      g.querySelectorAll('[data-vista]').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      vista.hidden = t; taula.hidden = !t; }); });
     // com les Sèries: «Tots» desmarca els anys; un any desmarca «Tots». No compta com a canvi de la fitxa (stopPropagation).
     [tots].concat(Array.prototype.slice.call(xs)).forEach(function (x) {
       x.addEventListener('input', function (ev) { ev.stopPropagation(); });
