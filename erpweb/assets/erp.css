@@ -675,3 +675,15 @@ body.dins .finestra > .ftitol{display:none}
 .fwact tr.fwfalta td{background:#fff6d6}.fwact tr.fwfalta td:nth-child(5){color:#b35c00}.fwact tr.fwsalta{color:#999}.fwact .fwfila label.c>span{min-width:0;white-space:nowrap;width:auto}
 .fwact .fwresum{font-weight:400;color:#555;font-size:14px}.fwact .fwsaltades{margin:6px 0 10px}.fwact .fwsaltades summary{cursor:pointer;color:#666;padding:4px 0}
 .fwact tr.fwno td{opacity:.45}.fwact .fwtria{width:20px;height:20px;cursor:pointer}
+/* 2.72 Actualitzar dades de FACWIN: passos 1 2 3 (verd quan està fet) i botons inactius mentre treballa */
+.fwpassos{display:flex;gap:14px;list-style:none;margin:0 0 12px;padding:0;flex-wrap:wrap}
+.fwpassos li{display:flex;align-items:center;gap:8px;padding:8px 16px;border:2px solid #c9c2b5;border-radius:8px;background:#f4f1ea;color:#777;font:700 16px Tahoma,Arial}
+.fwpassos .fwn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#c9c2b5;color:#fff}
+.fwpassos .fwic{font-size:20px;color:#bbb}
+.fwpassos li.actiu{border-color:#8a5a1e;background:#fff6e0;color:#111}.fwpassos li.actiu .fwn{background:#8a5a1e}
+.fwpassos li.fet{border-color:#1b6a24;background:#e6f6e8;color:#1b6a24}.fwpassos li.fet .fwn{background:#2e9b3a}.fwpassos li.fet .fwic{color:#2e9b3a}
+.fwact .fwok{color:#1b6a24;font-weight:700}
+.fwact .fwestat.treballa::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:3px solid #8a5a1e;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:fwgira .8s linear infinite}
+@keyframes fwgira{to{transform:rotate(360deg)}}
+.fwact button:disabled,.fwact input:disabled{opacity:.45;cursor:not-allowed}
+.feines button.fb:disabled,.feines a.fb.fwbloc{opacity:.35;cursor:not-allowed;pointer-events:auto}

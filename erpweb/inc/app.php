@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.71 · 25/11/2026';   // 2.71: Actualitzar dades de FACWIN: casella per triar quines taules entren
+const ERP_VERSION = '2.72 · 25/11/2026';   // 2.72: Actualitzar dades de FACWIN: passos 1 2 3 en verd, botons inactius mentre treballa, ⇄ verd a cada taula entrada
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';

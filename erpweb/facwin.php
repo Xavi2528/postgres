@@ -153,6 +153,12 @@ head('Actualitzar dades de FACWIN');
 finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entrar el que falta', 'id:fwentrar'], ['exit', 'Sortir', 'href:inici.php']]);
 ?>
 <form id="fitxa" class="fitxa fwact" onsubmit="return false" data-no-pregunta data-csrf="<?= h(csrf()) ?>">
+<?php // 2.72 (l'usuari: «hacer 1 2 3, cuando esté un icono de traspaso en verde»; botons inactius mentre treballa) ?>
+<ol class="fwpassos" aria-label="<?= h(t('Passos')) ?>">
+  <li id="fwp1" class="actiu"><span class="fwn">1</span><span class="fwic">⇄</span><?= h(t('Triar els paquets')) ?></li>
+  <li id="fwp2"><span class="fwn">2</span><span class="fwic">⇄</span><?= h(t('Mirar què falta')) ?></li>
+  <li id="fwp3"><span class="fwn">3</span><span class="fwic">⇄</span><?= h(t('Entrar amb la ✓')) ?></li>
+</ol>
 <div class="fwfila">
   <label class="c"><span><b><?= h(t('Paquets de FACWIN')) ?></b></span><input type="file" id="fwfit" accept=".mmm,.MMM" multiple></label>
   <span class="mut"><?= h(t('Són a Google Drive › Fleca360drive: FAC')) . h(empresa_actual()) ?>-….MMM</span>
@@ -172,17 +178,27 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
   var paquets = [], nId = 0;   // [{nom, taules:[...]}]
   // 2.71 (l'usuari ha de poder deixar fora taules que ha tocat a fleca360: plantilles, predefinits...): casella per taula
   ll.addEventListener('change', function (ev) { var c = ev.target.closest('.fwtria'); if (!c) return; paquets.forEach(function (p) { p.taules.forEach(function (t) { if (t.id === +c.dataset.id) t.no = !c.checked; }); }); pinta(); });
-  var T = <?= json_encode(['puja' => t('Pujant'), 'obre' => t('Obrint'), 'mira' => t('Mirant'), 'entra' => t('Entrant'), 'fet' => t('Fet'), 'cap' => t('Tria primer els paquets.'), 'res' => t('No falta res.'), 'segur' => t('S\'entraran %s files que falten. Continuar?'), 'error' => t('Error')], JSON_UNESCAPED_UNICODE) ?>;
+  var T = <?= json_encode(['puja' => t('Pujant'), 'obre' => t('Obrint'), 'mira' => t('Mirant'), 'entra' => t('Entrant'), 'fet' => t('Fet'), 'cap' => t('Tria primer els paquets.'), 'aldia' => t('Al dia'), 'res' => t('No falta res.'), 'segur' => t('S\'entraran %s files que falten. Continuar?'), 'error' => t('Error')], JSON_UNESCAPED_UNICODE) ?>;
   var post = function (dades) { var fd = new FormData(); fd.append('csrf', csrf); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
     return fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); };
   var avisa = function (m, err) { est.textContent = m; est.className = 'fwestat' + (err ? ' err' : ''); };
+  // 2.72: passos 1 2 3 (verd quan està fet) i botons inactius mentre treballa
+  var pas = function (n) { for (var i = 1; i <= 3; i++) { var li = document.getElementById('fwp' + i); li.classList.toggle('fet', i < n || n > 3); li.classList.toggle('actiu', i === n); } };
+  var ocupat = function (b) {
+    f.classList.toggle('fwocupat', b); est.classList.toggle('treballa', b);
+    ['fwfit', 'fwdes', 'fwany', 'fwmirar', 'fwentrar'].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = b; });
+    ll.querySelectorAll('.fwtria').forEach(function (c) { c.disabled = b; });
+    document.querySelectorAll('.feines a.fb').forEach(function (a) { a.classList.toggle('fwbloc', b); });
+  };
+  document.querySelectorAll('.feines a.fb').forEach(function (a) { a.addEventListener('click', function (ev) { if (a.classList.contains('fwbloc')) ev.preventDefault(); }); });
+  ['fwdes', 'fwany'].forEach(function (id) { document.getElementById(id).addEventListener('change', function () { if (paquets.length) pas(2); }); });
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   function pinta() {
     var h = '';
     // 2.70 (l'usuari: «no sé si están todas las filas»): a dalt les taules on falta alguna cosa (les que més), després les que ja estan bé
     // i, plegades al final, les que no es passen
     var cap = '<thead><tr><th title="' + <?= json_encode(t('Entrar')) ?> + '">✓</th><th>Fitxer</th><th>Taula</th><th class="n">Al paquet</th><th class="n">Des de la data</th><th class="n">Falten</th><th class="n">Entrades</th><th>Estat</th></tr></thead>';
-    var fila = function (t) { return '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + (t.no ? ' fwno' : '') + '"><td>' + (t.desti && t.falten ? '<input type="checkbox" class="fwtria" data-id="' + t.id + '"' + (t.no ? '' : ' checked') + ' title="' + <?= json_encode(t('Entrar aquesta taula')) ?> + '">' : '') + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + esc(t.desti ? (t.estat || '') : t.motiu) + '</td></tr>'; };
+    var fila = function (t) { return '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + (t.no ? ' fwno' : '') + '"><td>' + (t.desti && t.falten ? '<input type="checkbox" class="fwtria" data-id="' + t.id + '"' + (t.no ? '' : ' checked') + ' title="' + <?= json_encode(t('Entrar aquesta taula')) ?> + '">' : '') + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + (!t.desti ? esc(t.motiu) : t.estat === 'fet' ? '<span class="fwok">⇄ ' + esc(T.fet) + '</span>' : t.estat === 'aldia' ? '<span class="fwok">✔ ' + esc(T.aldia) + '</span>' : esc(t.estat || '')) + '</td></tr>'; };
     paquets.forEach(function (p) {
       var bones = p.taules.filter(function (t) { return t.desti; }), salta = p.taules.filter(function (t) { return !t.desti; });
       var falta = bones.filter(function (t) { return t.falten; }).sort(function (a, b) { return b.falten - a.falten; });
@@ -197,7 +213,7 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
   }
   // 1. Pujar i obrir cada paquet triat
   fit.addEventListener('change', async function () {
-    paquets = []; ll.innerHTML = '';
+    paquets = []; ll.innerHTML = ''; pas(1); if (!fit.files.length) return; ocupat(true);
     try {
       for (var i = 0; i < fit.files.length; i++) {
         var fl = fit.files[i], tros = 1024 * 1024, n = Math.max(1, Math.ceil(fl.size / tros));
@@ -207,8 +223,9 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
         document.getElementById('fwany').value = j.any;
         j.taules.forEach(function (t) { t.id = ++nId; }); paquets.push({ nom: fl.name, botiga: j.botiga, taules: j.taules }); pinta();
       }
-      avisa('');
+      avisa(''); pas(2);
     } catch (e) { avisa(T.error + ': ' + e.message, true); }
+    ocupat(false);
   });
   // 2 i 3. Mirar (no canvia res) o entrar el que falta, taula per taula i a trossos
   async function recorre(accio) {
@@ -224,24 +241,27 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
         var j = await post({ a: accio, nom: p.nom, f: t.f, des: des, any: any, off: off });
         t.filtrades += j.filtrades; t.falten += j.falten; if (accio === 'entrar') t.entrades += j.entrades; off = j.off || 0; fi = !!j.fi;
       }
-      t.estat = accio === 'entrar' ? T.fet : ''; suma += accio === 'entrar' ? t.entrades : t.falten; pinta();
+      t.estat = accio === 'entrar' ? 'fet' : (t.falten ? '' : 'aldia'); suma += accio === 'entrar' ? t.entrades : t.falten; pinta();
     }
     return suma;
   }
   document.getElementById('fwmirar').addEventListener('click', async function () {
-    try { var s = await recorre('mirar'); if (paquets.length) avisa(s ? s + ' ' + <?= json_encode(t('files falten')) ?> : T.res); } catch (e) { avisa(T.error + ': ' + e.message, true); }
+    if (!paquets.length) { avisa(T.cap, true); return; } ocupat(true);
+    try { var s = await recorre('mirar'); avisa(s ? s + ' ' + <?= json_encode(t('files falten')) ?> : T.res); pas(s ? 3 : 4); } catch (e) { avisa(T.error + ': ' + e.message, true); }
+    ocupat(false);
   });
   document.getElementById('fwentrar').addEventListener('click', async function () {
+    if (!paquets.length) { avisa(T.cap, true); return; } ocupat(true);
     try {
       var s = 0, mirat = paquets.length && paquets.every(function (p) { return p.taules.every(function (t) { return !t.desti || t.falten != null; }); });
-      if (!mirat) s = await recorre('mirar'); else paquets.forEach(function (p) { p.taules.forEach(function (t) { if (!t.no) s += t.falten || 0; }); });
-      if (!paquets.length) return;
-      if (!s) { avisa(T.res); return; }
-      var si = window.erpPregunta ? await window.erpPregunta(T.segur.replace('%s', s)) : confirm(T.segur.replace('%s', s)); if (!si) return;
+      if (!mirat) { s = await recorre('mirar'); pas(3); } else paquets.forEach(function (p) { p.taules.forEach(function (t) { if (!t.no) s += t.falten || 0; }); });
+      if (!s) { avisa(T.res); pas(4); ocupat(false); return; }
+      ocupat(false); var si = window.erpPregunta ? await window.erpPregunta(T.segur.replace('%s', s)) : confirm(T.segur.replace('%s', s)); if (!si) return; ocupat(true);
       var e = await recorre('entrar');
       for (var p of paquets) await post({ a: 'fet', nom: p.nom, resum: e + ' files · des de ' + (document.getElementById('fwdes').value || 'tot') });
-      avisa(<?= json_encode(t('Entrades')) ?> + ': ' + e);
+      avisa(<?= json_encode(t('Entrades')) ?> + ': ' + e); pas(4);
     } catch (e) { avisa(T.error + ': ' + e.message, true); }
+    ocupat(false);
   });
 })();
 </script>
