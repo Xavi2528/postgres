@@ -11,5 +11,10 @@ try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->
 <?php // Com a FACWIN, la zona de treball buida; només s'hi posa un avís si la base no respon ?>
 <?php if ($err): ?><div class="benvinguda"><p class="err"><?= h($err) ?></p></div>
 <?php elseif (!$f): ?><div class="benvinguda"><p class="err">La base «<?= h(cfg('base')) ?>» no té la fitxa de l'empresa <?= h(empresa_actual()) ?> per a l'any <?= any_actual() ?> (taula <code>empresa</code>). Importa els fitxers de les taules globals.</p></div>
+<?php else:
+    // 2.86 (l'usuari, com FACWIN en entrar): avís de tarifes de venda fora del marge comercial (una vegada per sessió)
+    if (empty($_SESSION['avis_incid'])) { $_SESSION['avis_incid'] = 1; require_once __DIR__ . '/inc/compres.php';
+        if (($ni = compra_incid_compte()) > 0): ?><div class="benvinguda avisincid"><p class="err"><?= h(t('Tens TARIFES DE VENDA fora de marge comercial, ves a Magatzem,Incidències !!')) ?></p>
+        <p><a class="bcopia" href="incidencies.php"><?= icona_f('compra', 16) ?> <?= h(t('Incidències Articles Compra')) ?> (<?= $ni ?>)</a></p></div><?php endif; } ?>
 <?php endif; ?>
 <?php foot();

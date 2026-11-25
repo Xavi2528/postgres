@@ -27,7 +27,45 @@ function compra_actualitzar_costos(string $tc, string $tl, int $any, string $k):
         ex('UPDATE artprov SET art_en = ?, art_fec = ?, art_can = ?, art_pp = ?, art_cos = ? WHERE art_cod = ? AND art_num = ?',
            [(float)$l['lin_pre'], $fec, $can, $pv, $unic, $art, (int)$fila['art_num']]);
         ex('UPDATE articles SET art_pcom1 = art_pcom, art_cos1 = art_cos, art_req = ?, art_pcom = ?, art_cos = ? WHERE art_cod = ?', [$re ? 1 : 0, $unic, $univ, $art]);
+        try { compra_revisar_marges($art, $univ, $re, $tc === 'facmc' ? 'F' : 'A', $k); } catch (Throwable $e) { error_log('erpweb compra marges: ' . $e->getMessage()); }
     }
+}
+
+// ---- 2.86 (l'usuari): Incidències Articles Compra (com FACWIN, taula ALBMI) ----
+// Quan s'actualitza el cost d'un article que també és de VENDA, es tornen a calcular les seves tarifes de venda (% benefici, preu ideal,
+// diferència) i, si alguna queda per sota del marge (dif < 0) o amb benefici negatiu, s'apunta una incidència. «ALTA» si es ven per sota del cost.
+// Si una tarifa no té preu i sí % de benefici, s'hi posa el preu ideal (com FACWIN).
+function compra_incid_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    ex("CREATE TABLE IF NOT EXISTS compra_incid (art INT NOT NULL PRIMARY KEY, doc VARCHAR(16) NULL, fec DATE NULL, n INT NOT NULL DEFAULT 0, nivell VARCHAR(10) NULL, cost DECIMAL(15,6) NULL)");
+}
+function compra_revisar_marges(int $art, float $cost, bool $re, string $tipus, string $k): void {
+    $a = q1('SELECT art_tip, art_iva FROM articles WHERE art_cod = ?', [$art]);
+    if (!$a || empty($a['art_tip'])) return;                                        // només articles de venda
+    require_once __DIR__ . '/rejilles.php';
+    $per = art_periode(); $pvd = art_pvd(); $iva = art_iva_pct($a['art_iva'] ?? null);
+    $PV = "pv$per"; $PVS = "pv{$per}s";
+    $n = 0; $nivell = 'NORMAL';
+    foreach (q('SELECT * FROM artpreu WHERE art_cod = ?', [$art]) as $p) {
+        $b = art_calc_benefici($p, $cost, $iva, $re, $per, $pvd);
+        $extra = ''; $vals = [$b['ben'], $b['pvis'], $b['pvi'], $b['dif'], $b['bent']];
+        if ((float)($p[$PV] ?? 0) == 0.0 && (float)$b['ben'] != 0.0) {              // tarifa sense preu: el preu ideal
+            $extra = ", `$PV` = ?, `$PVS` = ?"; $vals[] = $b['pvi']; $vals[] = $b['pvis'];
+            $b['dif'] = 0.0;
+        }
+        ex("UPDATE artpreu SET ben = ?, pvis = ?, pvi = ?, dif = ?, bent = ?$extra WHERE art_cod = ? AND art_tar = ?", array_merge($vals, [$art, (int)$p['art_tar']]));
+        if ((float)$b['dif'] < 0 || (float)$b['ben'] < 0) $n++;
+        $pv = (float)($p[$PV] ?? 0); $pvSense = $re ? $pv : ($iva > -100 ? $pv / (1 + $iva / 100) : $pv);
+        if ($pv != 0.0 && $pvSense < $cost) $nivell = 'ALTA';
+    }
+    compra_incid_taula();
+    if ($n > 0) ex('INSERT INTO compra_incid (art, doc, fec, n, nivell, cost) VALUES (?,?,CURDATE(),?,?,?) ON DUPLICATE KEY UPDATE doc = VALUES(doc), fec = VALUES(fec), n = VALUES(n), nivell = VALUES(nivell), cost = VALUES(cost)',
+                 [$art, mb_substr("$tipus $k", 0, 16), $n, $nivell, $cost]);
+    else ex('DELETE FROM compra_incid WHERE art = ?', [$art]);                       // ja torna a quadrar
+}
+/** Quantes incidències de marge hi ha (per l'avís en entrar). */
+function compra_incid_compte(): int {
+    try { compra_incid_taula(); return (int)(q1('SELECT COUNT(*) n FROM compra_incid')['n'] ?? 0); } catch (Throwable $e) { return 0; }
 }
 
 /** Albarà de compra contra les comandes que s'hi han passat: [art => ['dem' => demanat, 'arr' => arribat, 'des' => descripció]] només dels que no quadren. */

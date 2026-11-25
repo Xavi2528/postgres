@@ -2,6 +2,13 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.86: Incidències Articles Compra (incidencies.php)
+    'Tornar a revisar' => 'Volver a revisar', 'Incidència treta.' => 'Incidencia quitada.', 'Revisades %d incidències.' => 'Revisadas %d incidencias.',
+    'No hi ha cap tarifa de venda fora del marge comercial.' => 'No hay ninguna tarifa de venta fuera del margen comercial.',
+    'Articles de venda que, amb el cost de la darrera compra, tenen tarifes per sota del marge que hi teniu posat. Corregiu el preu a la fitxa (pestanya Tarifa Venda) i torneu a revisar.'
+        => 'Artículos de venta que, con el coste de la última compra, tienen tarifas por debajo del margen que tenéis puesto. Corregid el precio en la ficha (pestaña Tarifa Venta) y volved a revisar.',
+    'ES VEN PER SOTA DEL COST' => 'SE VENDE POR DEBAJO DEL COSTE', "Treure-la de la llista (no canvia res de l'article)" => 'Quitarla de la lista (no cambia nada del artículo)', 'Treure' => 'Quitar',
+    'P.V.P actual' => 'P.V.P actual', 'P.V.P ideal' => 'P.V.P ideal', 'Diferència' => 'Diferencia', 'Benefici' => 'Beneficio',
     // 2.85: albarà de compra contra comandes (compra.php, inc/compres.php)
     'Diferències amb la comanda' => 'Diferencias con el pedido', 'No demanat' => 'No pedido', 'Falten' => 'Faltan', 'Sobren' => 'Sobran', 'Demanat' => 'Pedido', 'Arribat' => 'Llegado',
     'Deixar pendent el que falta (comanda nova)' => 'Dejar pendiente lo que falta (pedido nuevo)', 'Comanda creada amb el que falta' => 'Pedido creado con lo que falta',

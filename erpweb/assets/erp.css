@@ -500,6 +500,17 @@ dialog.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
 dialog.dpdf details{margin:0 0 12px;font-size:13px}
 dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
+/* 2.86: Incidències Articles Compra */
+.incid section.incart{border:1px solid #d6dde8;border-radius:6px;margin:0 0 12px;padding:6px 10px;background:#fff}
+.incid section.incart.alta{border-color:#e57373;background:#fff5f5}
+.incid section.incart header{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:0 0 6px}
+.incid section.incart header .alta{color:#b71c1c;font-weight:700}
+.incid section.incart header form.treure{margin-left:auto}
+.incid table.llista{border-collapse:collapse;width:100%;font-size:14px}
+.incid table.llista th,.incid table.llista td{padding:3px 8px;border-bottom:1px solid #eef1f5;text-align:left}
+.incid table.llista .n{text-align:right}
+.incid table.llista tr.mal td{color:#b71c1c;background:#ffecea}
+.avisincid p{margin:6px 0}
 /* 2.85: albarà de compra contra les comandes */
 #avisdemanat{margin:4px 0 8px;padding:6px 10px;border:1px solid #e0b252;background:#fff6dd;border-radius:6px;font-size:14px}
 #avisdemanat ul{margin:4px 0 6px 18px;padding:0}
