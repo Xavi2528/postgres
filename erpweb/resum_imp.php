@@ -25,11 +25,11 @@ $val = !empty($g['val']); $perGrup = !empty($g['grup']);
 $ord = ['alfa' => 'des, art', 'quant' => 'q DESC, art', 'imp' => 'i DESC, art'][$g['ord'] ?? ''] ?? 'art';
 $err = ''; $files = [];
 $tiq = ($g['doc'] ?? '') === 'tiq';   // (2.107, l'usuari) Tiquets de les botigues: t21lin, preu amb IVA; devolució = línies en negatiu
-$tda = (int)($g['tda'] ?? 0);
+$tdas = array_values(array_unique(array_filter(array_map('intval', (array)($g['tda'] ?? [])), fn($x) => $x > 0)));   // (2.108) una o vàries botigues; cap = totes
 try {
     if ($tiq) {
         $w = ['l.`any` BETWEEN ? AND ?', 'l.tpv_fec BETWEEN ? AND ?', 'l.tienda > 0']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
-        if ($tda) { $w[] = 'l.tienda = ?'; $p[] = $tda; }
+        if ($tdas) { $w[] = 'l.tienda IN (' . implode(',', array_fill(0, count($tdas), '?')) . ')'; $p = array_merge($p, $tdas); }
         foreach (['prod' => 'a.art_prod = ?', 'tip' => 'a.art_mod = ?'] as $k => $cond) if (($g[$k] ?? '') !== '') { $w[] = $cond; $p[] = $num($k); }
         if ($num('art_i')) { $w[] = 'l.tpv_art >= ?'; $p[] = $num('art_i'); } if ($num('art_f')) { $w[] = 'l.tpv_art <= ?'; $p[] = $num('art_f'); }
         $files = q("SELECT l.tpv_art art, MAX(COALESCE(a.art_des, l.tpv_des)) des, MAX(a.art_gru) gru,
@@ -53,8 +53,8 @@ $en = fn($x, $d = 0) => number_format((float)$x, $d, '.', ',');      // com la v
 $pc = fn($x) => number_format((float)$x, 1, '.', '');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
 $emp = ficha_empresa();
-$cap = function (int $pag) use ($des, $fin, $dia, $emp, $vies, $val, $tiq, $tda) {
-    $sub = $tiq ? t('TIQUETS') . ' · ' . ($tda ? t('Botiga') . ' ' . $tda : t('Totes les botigues')) : t('VIATGE') . ' ' . implode(',', $vies);
+$cap = function (int $pag) use ($des, $fin, $dia, $emp, $vies, $val, $tiq, $tdas) {
+    $sub = $tiq ? t('TIQUETS') . ' · ' . ($tdas ? (count($tdas) > 1 ? t('Botigues') : t('Botiga')) . ' ' . implode(',', $tdas) : t('Totes les botigues')) : t('VIATGE') . ' ' . implode(',', $vies);
     return '<div class="lcap"><h1>' . h(t('Resum Vendes')) . '</h1><span class="rang">' . h($dia($des) . ' ' . t('a') . ' ' . $dia($fin)) . '</span></div>'
          . '<div class="lsub">' . date('d/m/Y') . '<br>' . date('H:i') . '</div>'
          . '<div class="lemp"><b>' . h(mb_substr((string)($emp['em_nom'] ?? ''), 0, 22)) . '</b><span>' . h($sub) . '</span></div>'
