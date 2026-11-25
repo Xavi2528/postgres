@@ -6,8 +6,17 @@
   var codi = document.getElementById('codi');
   // Client triat amb F2 (cerca del camp): s'obre directament
   if (codi) codi.addEventListener('change', function () { var v = codi.value.trim(); if (v && v !== codi.defaultValue) location = codi.dataset.anar + encodeURIComponent(v); });
-  var tbody = document.querySelector('#plgraella tbody'), plantilla = document.getElementById('plnova'); if (!tbody) return;
   function pregunta(t, avis) { return window.erpPregunta ? window.erpPregunta(t, avis) : Promise.resolve(avis ? true : confirm(t)); }
+  // 25/11/2026 (l'usuari): desmarcar «Plantilla» = esborrar la plantilla sencera (pregunta al mig; si es diu que no, torna a quedar marcada)
+  var marca = document.getElementById('plmarca');
+  if (marca) marca.addEventListener('change', function (ev) {
+    ev.stopPropagation(); if (marca.checked) return;
+    pregunta(marca.dataset.msg).then(function (si) {
+      if (!si) { marca.checked = true; return; }
+      var h = document.createElement('input'); h.type = 'hidden'; h.name = 'esborrar_tot'; h.value = '1'; form.appendChild(h); form.submit();
+    });
+  });
+  var tbody = document.querySelector('#plgraella tbody'), plantilla = document.getElementById('plnova'); if (!tbody) return;
   function num(v) { var n = parseFloat(String(v || '').replace(',', '.')); return isNaN(n) ? 0 : n; }
   var actual = null;
   function resum(tr) {

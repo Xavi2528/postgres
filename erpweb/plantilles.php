@@ -29,6 +29,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$cli || !q1('SELECT 1 x FROM clients WHERE cli_cod = ?', [$cli])) throw new RuntimeException('Aquest client no existeix.');
         $pdo = db(); $pdo->beginTransaction();
         $pl = plantilles_de($cli, $via);
+        // 25/11/2026 (l'usuari): treure la marca «Plantilla» = esborrar la plantilla SENCERA d'aquest client i viatge (els 7 dies)
+        if (!empty($_POST['esborrar_tot'])) {
+            foreach (q('SELECT alb_clave FROM albplanc WHERE alb_cli = ? AND alb_via = ?', [$cli, (string)$via]) as $c) {
+                ex('DELETE FROM albplanl WHERE lin_clave = ?', [$c['alb_clave']]);
+                ex('DELETE FROM albplanc WHERE alb_clave = ?', [$c['alb_clave']]);
+            }
+            $pdo->commit();
+            registre('esborrar_plantilla', "client $cli viatge $via");
+            header('Location: plantilles.php?cli=' . $cli . '&via=' . $via . '&esborrada=1'); exit;
+        }
         $any0 = (int)(q1('SELECT MAX(YEAR(alb_fec)) a FROM albplanc')['a'] ?? 0) ?: 2022;
         $treure = array_flip(array_map('intval', (array)($_POST['treure'] ?? [])));      // articles esborrats de la graella
         foreach ($dies as $d => $nomDia) {
@@ -70,6 +80,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb plantilles: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['desat'])) $msg = 'Plantilla desada.';
+if (isset($_GET['esborrada'])) $msg = 'Plantilla esborrada.';
 
 // ---- Graella: articles de les 7 plantilles ----
 $client = $cli ? q1('SELECT * FROM clients WHERE cli_cod = ?', [$cli]) : null;
@@ -102,7 +113,9 @@ finestra_cerca('Cercar client', 'api.php?f=clients', 'plantilles.php?via=' . $vi
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="cli" value="<?= $cli ?>"><input type="hidden" name="via" value="<?= $via ?>">
 <div class="plcap">
   <div class="fila">
-    <label class="k"><input type="checkbox" checked disabled> <b><?= h(t('Plantilla')) ?></b></label>
+    <?php // 25/11/2026 (l'usuari): marcada = aquest client i viatge té plantilla; desmarcar-la (amb pregunta) l'esborra sencera ?>
+    <label class="k" title="<?= h(t('Desmarca-la per esborrar tota la plantilla d\'aquest client i viatge')) ?>"><input type="checkbox" id="plmarca"<?= $files ? ' checked' : ' disabled' ?>
+      data-msg="<?= h(t('Esborrar TOTA la plantilla del client') . ' ' . $cli . ' (' . t('viatge') . ' ' . $via . '), ' . t('els 7 dies') . '? ' . t('No es pot desfer.')) ?>"> <b><?= h(t('Plantilla')) ?></b></label>
     <label class="c"><span><?= h(t('Client')) ?></span><input id="codi" value="<?= $cli ?: '' ?>" inputmode="numeric" class="n" style="width:8ch" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)"
       data-anar="plantilles.php?via=<?= $via ?>&amp;cli=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $cli ? '' : ' autofocus' ?>></label>
     <label class="c"><span><?= h(t('Viatge')) ?></span><select id="pvia" onchange="location='plantilles.php?cli=<?= $cli ?>&via='+this.value"><?php for ($i = 1; $i <= 9; $i++) echo '<option' . ($i === $via ? ' selected' : '') . '>' . $i . '</option>'; ?></select></label>
