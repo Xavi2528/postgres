@@ -408,6 +408,7 @@ form.cpfil2 .cpsc div{display:flex;gap:10px;align-items:center}form.cpfil2 .cpsc
 .finestra .rej.subllista{flex:1;max-height:none;min-height:200px}
 /* 1.54: usuaris com a icones a l'entrada de l'Oficina (fins a 20) */
 .caixa.ambusus{width:min(780px,96vw)}
+.caixa.ambusus.entobrador{width:min(1110px,96vw)}   /* 2.55 (l'usuari): a l'Obrador, dos quadrats més d'ample perquè no quedi retallada per baix */
 .entusus{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:2px 0 8px;max-height:46vh;overflow:auto}
 .entusu{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;min-height:70px;font:600 15px system-ui,sans-serif;color:var(--ink);background:linear-gradient(#fffbea,#f3e2a6);border:1px solid #b08a22;border-radius:8px;cursor:pointer}
 .entusu .ic{font-size:24px;line-height:1}.entusu.on{background:#2e7d32;color:#fff;border-color:#1b5e20}

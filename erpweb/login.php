@@ -162,7 +162,7 @@ if (!$controlAparell || $aparell) {
 <?php // 25/11/2026 (l'usuari): si s'ha tancat amb la X, el programa no sap que ha sortit i la sessió queda oberta ?>
 <p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px">⚠️ <b>No sortiu del programa amb la X de la pantalla.</b> Així el programa no sap que heu sortit i la sessió queda oberta. Sortiu sempre amb el botó <b>SORTIR</b>.</p></form></div>
 <?php endif; ?>
-<form method="post" class="caixa<?= $usus || ($obs && (!$controlAparell || $aparell)) ? ' ambusus' : '' ?>" autocomplete="off">
+<form method="post" class="caixa<?= $usus || ($obs && (!$controlAparell || $aparell)) ? ' ambusus' : '' ?><?= $m === 'obrador' ? ' entobrador' : '' ?>" autocomplete="off">
 <h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?></h1><input type="hidden" name="m" value="<?= h($m) ?>">
 <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
