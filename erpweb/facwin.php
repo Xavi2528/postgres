@@ -174,6 +174,7 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
   <label class="c"><span><?= h(t('Des de la data')) ?></span><input type="date" id="fwdes"></label>
   <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:9ch" value="<?= any_actual() ?>"></label>
   <button type="button" id="fwmirar" class="boto"><?= h(t('Mirar què falta')) ?></button>
+  <button type="button" id="fwtraspas" class="boto fwtraspas" disabled title="<?= h(t('Primer cal mirar què falta')) ?>">⇄ <?= h(t('Traspassar')) ?></button><?php // 2.75 (l'usuari: «no tendría de poner letrero de traspasar») ?>
   <span id="fwestat" class="fwestat" aria-live="polite"></span>
 </div>
 <p class="nota"><?= h(t('Només entra el que falta: el que ja hi és (mateixa clau) no es toca. Albarans, factures, diari i la resta de documents: només des de la data (buida = tots). Clients, articles i la resta de fitxers: tots els que falten.')) ?></p>
@@ -190,11 +191,13 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
     return fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); };
   var avisa = function (m, err) { est.textContent = m; est.className = 'fwestat' + (err ? ' err' : ''); };
   // 2.72: passos 1 2 3 (verd quan està fet) i botons inactius mentre treballa
-  var pas = function (n) { for (var i = 1; i <= 3; i++) { var li = document.getElementById('fwp' + i); li.classList.toggle('fet', i < n || n > 3); li.classList.toggle('actiu', i === n); } };
+  var pasAra = 1;
+  var pas = function (n) { pasAra = n; for (var i = 1; i <= 3; i++) { var li = document.getElementById('fwp' + i); li.classList.toggle('fet', i < n || n > 3); li.classList.toggle('actiu', i === n); } var bt = document.getElementById('fwtraspas'); if (bt) bt.disabled = n !== 3; };
   var ocupat = function (b) {
     f.classList.toggle('fwocupat', b); est.classList.toggle('treballa', b);
-    ['fwfit', 'fwdes', 'fwany', 'fwmirar', 'fwentrar'].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = b; });
+    ['fwfit', 'fwdes', 'fwany', 'fwmirar', 'fwentrar', 'fwtraspas'].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = b; });
     ll.querySelectorAll('.fwtria').forEach(function (c) { c.disabled = b; });
+    document.getElementById('fwtraspas').disabled = b || pasAra !== 3;   // només quan ja s'ha comprovat i falta alguna cosa
     document.querySelectorAll('.feines a.fb').forEach(function (a) { a.classList.toggle('fwbloc', b); });
   };
   document.querySelectorAll('.feines a.fb').forEach(function (a) { a.addEventListener('click', function (ev) { if (a.classList.contains('fwbloc')) ev.preventDefault(); }); });
@@ -257,6 +260,7 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
     try { var s = await recorre('mirar'); avisa(s ? s + ' ' + <?= json_encode(t('files falten')) ?> : T.res); pas(s ? 3 : 4); } catch (e) { avisa(T.error + ': ' + e.message, true); }
     ocupat(false);
   });
+  document.getElementById('fwtraspas').addEventListener('click', function () { document.getElementById('fwentrar').click(); });
   document.getElementById('fwentrar').addEventListener('click', async function () {
     if (!paquets.length) { avisa(T.cap, true); return; } ocupat(true);
     try {

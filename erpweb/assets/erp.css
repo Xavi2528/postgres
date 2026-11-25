@@ -690,3 +690,4 @@ body.dins .finestra > .ftitol{display:none}
 .fwpassos li{border-color:#c62828;background:#fdecea;color:#b71c1c}.fwpassos .fwn{background:#c62828}.fwpassos .fwic{color:#c62828}
 .fwpassos li.actiu{border-color:#c62828;background:#fdecea;color:#b71c1c;box-shadow:0 0 0 3px rgba(198,40,40,.25)}.fwpassos li.actiu .fwn{background:#c62828}
 .fwpassos li.fet{border-color:#1b6a24;background:#e6f6e8;color:#1b6a24;box-shadow:none}.fwpassos li.fet .fwn{background:#2e9b3a}.fwpassos li.fet .fwic{color:#2e9b3a}
+.fwact .boto.fwtraspas{background:#2e9b3a;border-color:#1b6a24;color:#fff;font-size:17px;padding:8px 22px}.fwact .boto.fwtraspas:not(:disabled):hover{background:#38b046}.fwact .boto.fwtraspas:disabled{background:#9e9e9e;border-color:#888}
