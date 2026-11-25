@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.62 · 25/11/2026';   // 2.62: Picking de l'Obrador per a pantalla tàctil (botons grans)
+const ERP_VERSION = '2.63 · 25/11/2026';   // 2.63: Generar Albarans: icones Còpia/Plantilla, llista del que es farà, Acceptar/Sortir
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';

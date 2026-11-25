@@ -19,43 +19,75 @@ $dow = (int)date('N', strtotime($fecNova ?: $dema));                     // 1 = 
 $plant = (int)($p['plantilla'] ?? $dow);
 $fets = []; $saltats = []; $err = '';
 
+// Orígens: [client, viatge, sèrie, línies, nom] de la plantilla o del dia triat
+$origens = function (array $g) use (&$tipus, &$plant, &$fecOri, &$totes, &$serie, &$albI, &$albF, &$cliI, &$cliF): array {   // per referència: la vista prèvia els canvia
+    $orig = [];
+    if ($tipus === 'plantilla') {
+        $w = 'MONTH(c.alb_fec) = ?'; $pp = [$plant];
+        if ($cliI) { $w .= ' AND c.alb_cli >= ?'; $pp[] = $cliI; } if ($cliF) { $w .= ' AND c.alb_cli <= ?'; $pp[] = $cliF; }
+        foreach (q("SELECT c.* FROM albplanc c WHERE $w ORDER BY c.alb_cli, c.alb_via, c.alb_num", $pp) as $c) {
+            $ls = q('SELECT lin_art art, lin_des des, lin_can can, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod` FROM albplanl WHERE lin_clave = ? AND lin_can <> 0 ORDER BY lin_num', [$c['alb_clave']]);
+            $orig[] = ['cli' => (int)$c['alb_cli'], 'via' => $c['alb_via'], 'serie' => 'A', 'ls' => $ls, 'nom' => t('plantilla') . ' ' . $c['alb_clave']];
+        }
+    } else {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecOri)) return [];
+        $w = '`any` = ? AND alb_fec = ?'; $pp = [(int)substr($fecOri, 0, 4), $fecOri];
+        if (!$totes && $serie !== '') { $w .= ' AND alb_serie = ?'; $pp[] = $serie; }
+        if ($albI) { $w .= ' AND alb_num >= ?'; $pp[] = $albI; } if ($albF) { $w .= ' AND alb_num <= ?'; $pp[] = $albF; }
+        if ($cliI) { $w .= ' AND alb_cli >= ?'; $pp[] = $cliI; } if ($cliF) { $w .= ' AND alb_cli <= ?'; $pp[] = $cliF; }
+        foreach (q("SELECT * FROM albcab WHERE $w ORDER BY alb_serie, alb_num", $pp) as $c) {
+            $ls = q('SELECT lin_art art, lin_des des, lin_can - COALESCE(lin_dev, 0) can, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod` FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$c['any'], $c['alb_clave']]);
+            $ls = array_values(array_filter($ls, fn($l) => (float)$l['can'] != 0));
+            $orig[] = ['cli' => (int)$c['alb_cli'], 'via' => $c['alb_via'], 'serie' => $c['alb_serie'], 'ls' => $ls, 'nom' => $c['alb_serie'] . '-' . $c['alb_num']];
+        }
+    }
+    return $orig;
+};
+// Per què NO es farà (o '' si es farà) i la fitxa del client
+$motiu = function (array $o) use ($any, &$fecNova): array {
+    $diaNou = (string)date('N', strtotime($fecNova));
+    $cl = q1('SELECT cli_cod, cli_raz, cli_baj, cli_fes, cli_for, cli_dto FROM clients WHERE cli_cod = ?', [$o['cli']]);
+    if (!$cl) return [t('el client no existeix'), null];
+    if (!empty($cl['cli_baj']) && $cl['cli_baj'] <= $fecNova) return [t('client de baixa'), $cl];
+    if ((string)$cl['cli_fes'] === $diaNou) return [t('festa del client'), $cl];
+    if (!$o['ls']) return [t('sense quantitats'), $cl];
+    if (q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND COALESCE(alb_via, \'\') = COALESCE(?, \'\')', [$any, $o['cli'], $fecNova, $o['via']])) return [t('ja té albarà aquest dia i viatge'), $cl];
+    return ['', $cl];
+};
+
+// 2.63 (25/11/2026, l'usuari: «si es plantilla que ens enseñi lo que sa fer»): abans de generar, la llista del que es farà (sense crear res)
+if (isset($_GET['veure'])) {
+    $tipus = ($_GET['tipus'] ?? 'data') === 'plantilla' ? 'plantilla' : 'data';
+    $plant = (int)($_GET['plantilla'] ?? 0); $fecOri = (string)($_GET['fec_ori'] ?? ''); $fecNova = (string)($_GET['fec_nova'] ?? '');
+    $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['serie'] ?? ''))); $totes = !empty($_GET['totes']);
+    $albI = (int)($_GET['alb_i'] ?? 0); $albF = (int)($_GET['alb_f'] ?? 0); $cliI = (int)($_GET['cli_i'] ?? 0); $cliF = (int)($_GET['cli_f'] ?? 0);
+    header('Content-Type: text/html; charset=utf-8');
+    try {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecNova)) { echo '<p class="mut">' . h(t('Posa les dates.')) . '</p>'; exit; }
+        $os = $origens([]); $fa = 0; $files = '';
+        foreach ($os as $o) {
+            [$mot, $cl] = $motiu($o); if ($mot === '') $fa++;
+            $arts = implode(' · ', array_map(fn($l) => trim(($l['art'] ? $l['art'] . ' ' : '') . mb_substr(trim((string)$l['des']), 0, 22)) . ' × ' . rtrim(rtrim(number_format((float)$l['can'], 3, ',', ''), '0'), ','), $o['ls']));
+            $files .= '<tr class="' . ($mot === '' ? 'gfa' : 'gno') . '"><td>' . h($o['nom']) . '</td><td>' . h($o['cli'] . ' ' . ($cl['cli_raz'] ?? '')) . '</td><td class="n">' . h((string)($o['via'] ?? '')) . '</td><td class="garts">' . h($arts) . '</td><td>' . ($mot === '' ? '✔ ' . h(t('Es farà')) : '✖ ' . h($mot)) . '</td></tr>';
+        }
+        if (!$os) { echo '<p class="mut">' . h(t('No hi ha res a copiar amb aquests filtres.')) . '</p>'; exit; }
+        echo '<h3>' . h(t('Es generaran')) . ': ' . $fa . ' ' . h(t('albarans')) . ($fa < count($os) ? ' · ' . h(t('No generats')) . ': ' . (count($os) - $fa) : '') . '</h3>'
+           . '<div class="rej"><table><thead><tr><th>' . h(t('Origen')) . '</th><th>' . h(t('Client')) . '</th><th class="n">' . h(t('Viatge')) . '</th><th>' . h(t('Articles')) . '</th><th>' . h(t('Estat')) . '</th></tr></thead><tbody>' . $files . '</tbody></table></div>';
+    } catch (Throwable $e) { error_log('erpweb generar veure: ' . $e->getMessage()); echo '<p class="err">' . h($e instanceof PDOException ? motivo_bd($e) : $e->getMessage()) . '</p>'; }
+    exit;
+}
+
 if ($p) {
     csrf_check();
     try {
         foreach (['fec_nova' => $fecNova] + ($tipus === 'data' ? ['fec_ori' => $fecOri] : []) as $c => $v) if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) throw new RuntimeException('Posa les dates.');
         if ((int)substr($fecNova, 0, 4) !== $any) throw new RuntimeException("La data dels albarans nous ha de ser de l'exercici $any.");
-        $diaNou = (string)date('N', strtotime($fecNova));
-        // Orígens: [client, viatge, sèrie, línies]
-        $orig = [];
-        if ($tipus === 'plantilla') {
-            $w = 'MONTH(c.alb_fec) = ?'; $pp = [$plant];
-            if ($cliI) { $w .= ' AND c.alb_cli >= ?'; $pp[] = $cliI; } if ($cliF) { $w .= ' AND c.alb_cli <= ?'; $pp[] = $cliF; }
-            foreach (q("SELECT c.* FROM albplanc c WHERE $w ORDER BY c.alb_cli, c.alb_via, c.alb_num", $pp) as $c) {
-                $ls = q('SELECT lin_art art, lin_des des, lin_can can, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod` FROM albplanl WHERE lin_clave = ? AND lin_can <> 0 ORDER BY lin_num', [$c['alb_clave']]);
-                $orig[] = ['cli' => (int)$c['alb_cli'], 'via' => $c['alb_via'], 'serie' => 'A', 'ls' => $ls, 'nom' => t('plantilla') . ' ' . $c['alb_clave']];
-            }
-        } else {
-            $w = '`any` = ? AND alb_fec = ?'; $pp = [(int)substr($fecOri, 0, 4), $fecOri];
-            if (!$totes && $serie !== '') { $w .= ' AND alb_serie = ?'; $pp[] = $serie; }
-            if ($albI) { $w .= ' AND alb_num >= ?'; $pp[] = $albI; } if ($albF) { $w .= ' AND alb_num <= ?'; $pp[] = $albF; }
-            if ($cliI) { $w .= ' AND alb_cli >= ?'; $pp[] = $cliI; } if ($cliF) { $w .= ' AND alb_cli <= ?'; $pp[] = $cliF; }
-            foreach (q("SELECT * FROM albcab WHERE $w ORDER BY alb_serie, alb_num", $pp) as $c) {
-                $ls = q('SELECT lin_art art, lin_des des, lin_can - COALESCE(lin_dev, 0) can, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod` FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$c['any'], $c['alb_clave']]);
-                $ls = array_values(array_filter($ls, fn($l) => (float)$l['can'] != 0));
-                $orig[] = ['cli' => (int)$c['alb_cli'], 'via' => $c['alb_via'], 'serie' => $c['alb_serie'], 'ls' => $ls, 'nom' => $c['alb_serie'] . '-' . $c['alb_num']];
-            }
-        }
+        $orig = $origens([]);
         if (!$orig) throw new RuntimeException('No hi ha res a copiar amb aquests filtres.');
         $pdo = db(); $pdo->beginTransaction();
         foreach ($orig as $o) {
-            $cl = q1('SELECT cli_cod, cli_raz, cli_baj, cli_fes, cli_for, cli_dto FROM clients WHERE cli_cod = ?', [$o['cli']]);
-            if (!$cl) { $saltats[] = [$o['nom'], $o['cli'], t('el client no existeix')]; continue; }
-            if (!empty($cl['cli_baj']) && $cl['cli_baj'] <= $fecNova) { $saltats[] = [$o['nom'], $cl['cli_raz'], t('client de baixa')]; continue; }
-            if ((string)$cl['cli_fes'] === $diaNou) { $saltats[] = [$o['nom'], $cl['cli_raz'], t('festa del client')]; continue; }
-            if (!$o['ls']) { $saltats[] = [$o['nom'], $cl['cli_raz'], t('sense quantitats')]; continue; }
-            if (q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_cli = ? AND alb_fec = ? AND COALESCE(alb_via, \'\') = COALESCE(?, \'\')', [$any, $o['cli'], $fecNova, $o['via']])) {
-                $saltats[] = [$o['nom'], $cl['cli_raz'], t('ja té albarà aquest dia i viatge')]; continue;
-            }
+            [$mot, $cl] = $motiu($o);
+            if ($mot !== '') { $saltats[] = [$o['nom'], $cl['cli_raz'] ?? $o['cli'], $mot]; continue; }
             $ls = [];
             foreach ($o['ls'] as $l) {
                 $a = (int)$l['art'] ? alb_preu_article((int)$l['art'], $o['cli']) : null;
@@ -75,15 +107,17 @@ $series = f_opciones('gserie', 'g_cod', 'g_des');
 $emp = ficha_empresa();
 head('Generar Albarans');
 $avis = $err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : ($fets ? '<span class="okmsg" role="status">' . h(t('Albarans generats')) . ': ' . count($fets) . '</span>' : '');
-finestra('Generar Albarans', 'albara', [['desar', 'Generar (Ctrl+S)', 'submit:desar'], ['cercar', 'Plantilles i Viatges', 'href:plantilles.php'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
+// 2.63 (l'usuari): Acceptar (✓ verda) i Sortir com la resta de pantalles (norma general)
+finestra('Generar Albarans', 'albara', [['desar', 'Acceptar (Ctrl+S)', 'submit:desar'], ['cercar', 'Plantilles i Viatges', 'href:plantilles.php'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
 ?>
 <form method="post" id="fitxa" class="fitxa generar" action="generar.php" data-msg="<?= h(t('Es generaran els albarans amb data %s. És correcte?')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<?php // 2.63 (l'usuari: «ens demana copia o plantilla, seria millor amb dues icones; al marcar, verda») ?>
+<div class="gentipus" role="radiogroup" aria-label="<?= h(t('Tipus Còpia')) ?>">
+  <label class="gtip"><input type="radio" name="tipus" value="data"<?= $tipus === 'data' ? ' checked' : '' ?>><?= icona_f('albara', 44) ?><span><?= h(t('Còpia')) ?><small><?= h(t('Per Data')) ?></small></span></label>
+  <label class="gtip"><input type="radio" name="tipus" value="plantilla"<?= $tipus === 'plantilla' ? ' checked' : '' ?>><?= icona_f('llistat', 44) ?><span><?= h(t('Plantilla')) ?><small><?= h(t('Plantilles i Viatges')) ?></small></span></label>
+</div>
 <div class="gen2">
-  <fieldset class="caixeta"><legend><?= h(t('Tipus Còpia')) ?></legend>
-    <label class="k"><input type="radio" name="tipus" value="data"<?= $tipus === 'data' ? ' checked' : '' ?>> <?= h(t('Per Data')) ?></label>
-    <label class="k"><input type="radio" name="tipus" value="plantilla"<?= $tipus === 'plantilla' ? ' checked' : '' ?>> <?= h(t('Per Plantilla')) ?></label>
-  </fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Client')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input name="cli_i" value="<?= $cliI ?: '' ?>" class="n" style="width:8ch" data-cerca="clients"></label>
     <label class="c"><span><?= h(t('Final')) ?></span><input name="cli_f" value="<?= $cliF ?: '' ?>" class="n" style="width:8ch" data-cerca="clients"></label>
@@ -106,6 +140,7 @@ finestra('Generar Albarans', 'albara', [['desar', 'Generar (Ctrl+S)', 'submit:de
   <label class="c"><span><?= h(t('Any')) ?></span><select disabled><option><?= $any ?></option></select></label>
 </div>
 <p class="nota"><?= h(t('Es copiaran els albarans amb els preus de la tarifa actual de cada client (empresa')) ?> <?= h(empresa_actual() . ' - ' . $any) ?>). <?= h(t('Si són diferents dels de l\'original, revisa\'ls.')) ?></p>
+<?php if (!$fets && !$saltats): ?><div id="genveure" class="genveure" aria-live="polite"></div><?php endif; ?>
 <?php if ($fets || $saltats): ?>
 <div class="dues">
   <div><h3><?= h(t('Albarans generats')) ?> (<?= count($fets) ?>)</h3>
@@ -123,11 +158,22 @@ finestra('Generar Albarans', 'albara', [['desar', 'Generar (Ctrl+S)', 'submit:de
 (function () {
   var f = document.querySelector('form.generar'); if (!f) return;
   function mostra() { var pl = f.tipus.value === 'plantilla'; f.querySelector('.perdata').classList.toggle('apagat', pl); f.querySelector('.perplant').classList.toggle('apagat', !pl); }
+  // 2.63: el que es farà, abans d'acceptar (es torna a mirar en canviar qualsevol filtre)
+  var vv = document.getElementById('genveure'), tv = 0;
+  function veure() {
+    if (!vv) return; clearTimeout(tv);
+    tv = setTimeout(function () {
+      var q = new URLSearchParams(new FormData(f)); q.delete('csrf'); q.set('veure', '1');
+      vv.innerHTML = '<p class="mut">…</p>';
+      fetch('generar.php?' + q.toString(), { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (t) { vv.innerHTML = t; }).catch(function () { vv.innerHTML = ''; });
+    }, 300);
+  }
   f.addEventListener('change', function (ev) {
     if (ev.target.name === 'tipus') mostra();
     if (ev.target.name === 'fec_nova' && ev.target.value) { var d = new Date(ev.target.value + 'T12:00:00').getDay(); f.plantilla.value = String(d === 0 ? 7 : d); }   // la plantilla del dia de la setmana
+    veure();
   });
-  mostra();
+  mostra(); veure();
   var enviant = false;
   f.addEventListener('submit', function (ev) {
     if (enviant) return; ev.preventDefault();

@@ -480,4 +480,6 @@ return [
     'Aquest proveïdor no té comandes pendents.' => 'Este proveedor no tiene pedidos pendientes.', 'Aquest proveïdor no té documents anteriors.' => 'Este proveedor no tiene documentos anteriores.',
     // Picking de l'Obrador (obpicking.php, 2.61)
     'Sense cap viatge marcat: tots.' => 'Sin ningún viaje marcado: todos.', 'Totals' => 'Totales', 'Detallats' => 'Detallados',
+    // Generar Albarans (2.63)
+    'Còpia' => 'Copia', 'Es farà' => 'Se hará', 'Es generaran' => 'Se generarán', 'Acceptar (Ctrl+S)' => 'Aceptar (Ctrl+S)',
 ];
