@@ -38,7 +38,8 @@ function cont_factura_rebuda(int $any, string $k): string {
         unset($r);
         $rows[] = ['cta' => $cta, 'costat' => $costat, 'imp' => $imp, 'des' => $des, 'cen' => $cen, 'extra' => $extra];
     };
-    $posa($ctaProv, 'H', (float)$f['alb_pts'], "Factura $factu  - $k", $centre0);
+    // 2.89: amb IRPF, el proveïdor és el líquid a pagar (total − retenció) i la retenció va a la subcompta d'IRPF de cada fila (art_irc)
+    $posa($ctaProv, 'H', (float)$f['alb_pts'] - (float)($f['alb_des2'] ?? 0), "Factura $factu  - $k", $centre0);
     if ((float)($f['alb_des'] ?? 0) != 0.0) {
         $ctd = trim((string)($p['g_ctd'] ?? ''));
         if ($ctd === '') return t('Hi ha descompte i el proveïdor no té subcompta de descomptes: la factura no s\'ha comptabilitzat.');
@@ -53,7 +54,8 @@ function cont_factura_rebuda(int $any, string $k): string {
         $posa($cta, 'D', $re ? $iva + $req : $iva, 'IVA al ' . ($tv + 0) . "% Factura $factu", $centre0,
               ['iva' => $tv, 'imp' => $bim, 'req' => $req ? (float)($f["alb_treq$n"] ?? 0) : null, 'serf' => $f['alb_serie'], 'fra' => (int)$f['alb_num'], 'fecf' => $f['alb_fecf'] ?: $fec, 'totf' => (float)$f['alb_pts']], false);
     }
-    $ls = q('SELECT lin_art, lin_numc, lin_ten, lin_imp FROM facml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]);
+    $ls = q('SELECT lin_art, lin_numc, lin_ten, lin_imp, lin_imp2 FROM facml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]);
+    $dtoG = (float)($f['alb_dto'] ?? 0);
     $emCta = trim((string)($e['em_cta'] ?? ''));
     $contra = '';
     if (!$ls) {                                                                         // factura només amb totals
@@ -64,17 +66,24 @@ function cont_factura_rebuda(int $any, string $k): string {
     }
     foreach ($ls as $l) {
         $imp = (float)$l['lin_imp']; if ($imp == 0.0) continue;
-        $art = (int)($l['lin_art'] ?? 0); $cta = ''; $cen = $centre0;
+        $art = (int)($l['lin_art'] ?? 0); $cta = ''; $cen = $centre0; $irc = '';
         if (!$art) $cta = $emCta;
         else {
-            $r = (int)($l['lin_ten'] ?? 0) ? q1('SELECT art_cta, art_va, art_cen FROM artcli WHERE art_cod = ? AND art_cli = ?', [$art, (int)$l['lin_ten']]) : null;
-            if (!$r && (int)($l['lin_numc'] ?? 0)) $r = q1('SELECT art_cta, art_va, art_cen FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, (int)$l['lin_numc']]);
-            if (!$r) $r = q1('SELECT art_cta, art_va, art_cen FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, (int)$f['alb_cli']]);
+            $r = (int)($l['lin_ten'] ?? 0) ? q1('SELECT art_cta, art_va, art_cen, NULL art_irc FROM artcli WHERE art_cod = ? AND art_cli = ?', [$art, (int)$l['lin_ten']]) : null;
+            if (!$r && (int)($l['lin_numc'] ?? 0)) $r = q1('SELECT art_cta, art_va, art_cen, art_irc FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, (int)$l['lin_numc']]);
+            if (!$r) $r = q1('SELECT art_cta, art_va, art_cen, art_irc FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, (int)$f['alb_cli']]);
+            $irc = trim((string)($r['art_irc'] ?? ''));
+            if ($irc === '' && (int)($l['lin_numc'] ?? 0)) $irc = trim((string)(q1('SELECT art_irc FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, (int)$l['lin_numc']])['art_irc'] ?? ''));
             if ($r) { $cta = trim((string)($imp < 0 && trim((string)($r['art_va'] ?? '')) !== '' ? $r['art_va'] : $r['art_cta'])); if ((int)($r['art_cen'] ?? 0)) $cen = (int)$r['art_cen']; }
             if ($cta === '') $cta = trim((string)($p['g_par'] ?? '')) ?: $emCta;
         }
         if ($cta === '') return sprintf(t('La línia de l\'article %s no té subcompta de compra (fila del proveïdor, carpeta Comptabilitat): la factura no s\'ha comptabilitzat.'), $art ?: '-');
         $posa($cta, 'D', $imp, $nom, $cen); $contra = $cta;
+        $pIr = (float)($l['lin_imp2'] ?? 0);
+        if ($pIr != 0.0) {
+            if ($irc === '') return t('La línia té IRPF i la fila del proveïdor no té subcompta d\'IRPF (carpeta Comptabilitat): la factura no s\'ha comptabilitzat.');
+            $posa($irc, 'H', $imp * (1 - $dtoG / 100) * $pIr / 100, "IRPF Factura $factu", null);
+        }
     }
     // ---- quadrar (arrodoniments): la diferència a la darrera línia, com FACWIN ----
     $deb = 0.0; $hab = 0.0; foreach ($rows as $r) { if ($r['costat'] === 'D') $deb += $r['imp']; else $hab += $r['imp']; }

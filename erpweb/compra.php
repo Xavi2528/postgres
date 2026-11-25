@@ -91,11 +91,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             // 2.83 (l'usuari): article/fila del proveïdor (lin_numc = artprov.art_num, com FACWIN «706501/12»)
             $numc = $art ? ((int)($l['numc'] ?? 0) ?: null) : null;
             if ($numc && !q1('SELECT 1 x FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, $numc])) throw new RuntimeException("L'article $art no té la fila $numc.");
+            // 2.89 (l'usuari, com FACWIN): % d'IRPF de la fila del proveïdor (carpeta Comptabilitat) → lin_imp2; la retenció es resta del total a pagar
+            $irpf = 0.0;
+            if ($art && $t !== 'com') { $ri = $numc ? q1('SELECT art_ir FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, $numc])
+                                               : q1('SELECT art_ir FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, (int)($_POST['alb_cli'] ?? 0)]);
+                $irpf = (float)($ri['art_ir'] ?? 0); }
             $can = $N($l['can'] ?? 0); $pre = $N($l['pre'] ?? 0); $dl = $N($l['dto'] ?? 0);
             $ls[] = ['num' => ++$n, 'art' => $art ?: null, 'numc' => $numc,'des' => mb_substr(trim((string)($l['des'] ?? '')), 0, 35), 'uni' => $N($l['uni'] ?? 0) ?: null, 'env' => $N($l['env'] ?? 0) ?: null, 'can' => $can, 'pre' => $pre,
                      'dto' => $dl, 'pv' => $N($l['pv'] ?? 0) ?: null, 'imp' => round($can * $pre * (1 - $dl / 100), 2), 'iva' => $N($l['iva'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0),
                      'alm' => $almP ?: ((int)($l['alm'] ?? 0) ?: 1), 'ten' => (int)($l['ten'] ?? 0) ?: null, 'gru' => $a['art_gru'] ?? null,
-                     'pdfk' => (string)($l['pdfk'] ?? ''), 'pdfref' => mb_substr(trim((string)($l['pdfref'] ?? '')), 0, 20)];   // 2.83: concepte del PDF d'on ve la línia (per aprendre'n l'article)
+                     'irpf' => $irpf, 'pdfk' => (string)($l['pdfk'] ?? ''), 'pdfref' => mb_substr(trim((string)($l['pdfref'] ?? '')), 0, 20)];   // 2.83: concepte del PDF d'on ve la línia (per aprendre'n l'article)
         }
         $pdo = db(); $pdo->beginTransaction();
         $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['alb_serie'] ?? 'A'))) ?: 'A';
@@ -109,6 +114,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         $cab = q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
         if (strtoupper((string)($cab['alb_cont'] ?? '')) === 'S') throw new RuntimeException('Ja està comptabilitzat: no es pot modificar.');
         $tot = compra_totals($ls, $dto, $re);
+        // 2.89: IRPF (com FACWIN: alb_des2 = retenció, alb_pts2 = total a pagar; els venciments ja van pel líquid)
+        $ret = 0.0; foreach ($ls as $l) if ($l['irpf'] != 0.0) $ret += $l['imp'] * (1 - $dto / 100) * $l['irpf'] / 100;
+        $ret = round($ret, 2);
+        $tot['alb_des2'] = $ret; $tot['alb_pts2'] = $ret != 0.0 ? round($tot['alb_pts'] - $ret, 2) : 0;
         $set = ['alb_cli' => $prov, 'alb_fec' => $fec, 'alb_re' => $re ? 1 : 0, 'alb_dto' => $dto, 'alb_veh' => mb_substr(trim((string)($_POST['alb_veh'] ?? '')), 0, $t === 'fac' ? 25 : 12) ?: null,
                 'alb_fecf' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['alb_fecf'] ?? '')) ? $_POST['alb_fecf'] : null, 'alb_mon' => (int)($_POST['alb_mon'] ?? 0) ?: null,
                 'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null] + $tot;
@@ -117,8 +126,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         $ss = []; $vv = []; foreach ($set as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
         ex("UPDATE `$tc` SET " . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
         ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
-        foreach ($ls as $l) ex("INSERT INTO `$tl` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_numc, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv)
-                               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$any, $k, $l['num'], $cab['alb_serie'], $cab['alb_num'], $l['art'], $l['numc'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'], $l['ten'], $l['pv']]);
+        foreach ($ls as $l) ex("INSERT INTO `$tl` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_numc, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv, lin_imp2)
+                               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$any, $k, $l['num'], $cab['alb_serie'], $cab['alb_num'], $l['art'], $l['numc'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'], $l['ten'], $l['pv'], $l['irpf'] ?: null]);
         if ($t === 'fac') venc_crear($any, q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]), true);   // venciments (Gestió Pagament) i entregues a compte
         if ($t === 'alb')   // comandes passades a l'albarà: queden marcades amb l'albarà (alb_fact), com FACWIN, i ja no surten com a pendents
             foreach (array_filter(explode(',', preg_replace('/[^A-Za-z0-9,]/', '', (string)($_POST['comandes'] ?? '')))) as $kc)
@@ -280,7 +289,14 @@ if (!$bloc) echo $fila(count($lin), []);
 for ($j = 1; $j <= 3; $j++) if ((float)($cab["alb_bim$j"] ?? 0) != 0) { $col['b'][] = $m($cab["alb_bru$j"]); $col['bi'][] = $m($cab["alb_bim$j"]); $col['iv'][] = '<small>' . (float)$cab["alb_tiva$j"] . '</small> ' . $m($cab["alb_iva$j"]); $col['rq'][] = '<small>' . (float)$cab["alb_treq$j"] . '</small> ' . $m($cab["alb_req$j"]); }
 $cx = fn($tt, $v) => '<div class="tcaixa"><b>' . h(t($tt)) . '</b><div>' . ($v ? implode('<br>', $v) : '0.00') . '</div></div>';
 echo '<div class="totals albtot" id="totals">' . $cx('Total Brut', $col['b']) . $cx('Base Imp.', $col['bi']) . '<div class="tcaixa"><b>' . h(t('Descompte')) . '</b><div>' . $m($cab['alb_des'] ?? 0) . '</div></div>' . $cx('I.V.A.', $col['iv']) . $cx('R. Equiv.', $col['rq'])
-   . '<div class="tcaixa gran"><b>' . h(t('Total')) . '</b><div>' . $m($cab['alb_pts'] ?? 0) . '</div></div></div>'; ?>
+   . '<div class="tcaixa gran"><b>' . h(t('Total')) . '</b><div>' . $m($cab['alb_pts'] ?? 0) . '</div></div>';
+// 2.89 (com FACWIN): factura amb IRPF → la retenció i el total a pagar
+if ((float)($cab['alb_des2'] ?? 0) != 0.0) {
+    $pcs = array_values(array_unique(array_filter(array_map(fn($l) => (float)($l['lin_imp2'] ?? 0), $lin))));
+    echo '<div class="tcaixa irpf"><b>' . h(t('IRPF')) . (count($pcs) === 1 ? ' ' . h((string)($pcs[0] + 0)) . '%' : '') . '</b><div>' . $m($cab['alb_des2']) . '</div></div>'
+       . '<div class="tcaixa gran irpf"><b>' . h(t('Total a pagar')) . '</b><div>' . $m($cab['alb_pts2']) . '</div></div>';
+}
+echo '</div>'; ?>
 </form>
 <script src="assets/compra.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <?php if ($t === 'fac' && $nou): ?><script src="assets/llegirpdf.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script><?php endif; ?>

@@ -2,6 +2,9 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.89: IRPF a les compres
+    'IRPF' => 'IRPF', 'Total a pagar' => 'Total a pagar',
+    "La línia té IRPF i la fila del proveïdor no té subcompta d'IRPF (carpeta Comptabilitat): la factura no s'ha comptabilitzat." => 'La línea tiene IRPF y la fila del proveedor no tiene subcuenta de IRPF (carpeta Contabilidad): la factura no se ha contabilizado.',
     // 2.88: assentament automàtic de les factures (inc/comptabilitat.php)
     'Comptabilitzada automàticament' => 'Contabilizada automáticamente', "No s'ha pogut fer l'assentament de la factura." => 'No se ha podido hacer el asiento de la factura.',
     "Període tancat: la factura no s'ha comptabilitzat." => 'Periodo cerrado: la factura no se ha contabilizado.',

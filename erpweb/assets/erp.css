@@ -501,6 +501,8 @@ dialog.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
 dialog.dpdf details{margin:0 0 12px;font-size:13px}
 dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
+/* 2.89: factura rebuda amb IRPF */
+.totals .tcaixa.irpf b{color:#8a1c1c}
 /* 2.86: Incidències Articles Compra */
 .incid section.incart{border:1px solid #d6dde8;border-radius:6px;margin:0 0 12px;padding:6px 10px;background:#fff}
 .incid section.incart.alta{border-color:#e57373;background:#fff5f5}
