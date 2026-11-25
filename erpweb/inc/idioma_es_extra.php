@@ -3,6 +3,7 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     'Transports' => 'Transportes',   // 2.94
+    'Primera pàgina' => 'Primera página', 'Pàgina anterior' => 'Página anterior', 'Pàgina següent' => 'Página siguiente', 'Darrera pàgina' => 'Última página',   // 2.106
     // 2.105: per a què serveix cada base
     'Per a què serveix' => 'Para qué sirve', "Oficina d'aquesta empresa" => 'Oficina de esta empresa', 'Central de la caixa (empreses, botigues i usuaris)' => 'Central de la caja (empresas, tiendas y usuarios)',
     'dades (Oficina i botigues)' => 'datos (Oficina y tiendas)', 'vistes de la caixa' => 'vistas de la caja', 'botiga desactivada' => 'tienda desactivada',

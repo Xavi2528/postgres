@@ -343,10 +343,22 @@ function qr2_pagina(array $r, string $titol): string {
          . 'body{background:#525659;font-family:Arial,sans-serif;color:#000}.pag{position:relative;width:' . $r['ample'] . 'mm;height:' . $r['alt'] . 'mm;overflow:hidden;background:#fff;margin:10px auto;box-shadow:0 2px 10px rgba(0,0,0,.4);page-break-after:always;break-after:page}'
          . '.pag:last-child{page-break-after:auto;break-after:auto}.e{position:absolute}.t{overflow:hidden;line-height:1.15}'
          . '.eines{position:sticky;top:0;z-index:5;text-align:center;padding:6px;background:#3c3f43}.eines button{font:14px Arial;padding:6px 18px;cursor:pointer}'
+         . '.eines .lnav{display:inline-flex;gap:4px;align-items:center;margin-right:18px}.eines .lnav button{padding:6px 12px}.eines .lnav span{color:#fff;font:14px Arial;min-width:12ch;display:inline-block}'
          . '@media print{body{background:#fff}.pag{margin:0;box-shadow:none}.eines{display:none}}';
+    // 2.106 (l'usuari): «a tots els llistats, quan surten per pantalla, falta pàgina primera, final, següent i anterior»
+    $np = count($r['pagines']);
+    $nav = $np > 1 ? '<span class="lnav"><button type="button" data-pg="first" title="' . h(t('Primera pàgina')) . ' (Inici)">⏮</button><button type="button" data-pg="prev" title="' . h(t('Pàgina anterior')) . ' (RePàg)">◀</button>'
+         . '<span id="lpgn">' . h(t('Pàg')) . ' 1 / ' . $np . '</span><button type="button" data-pg="next" title="' . h(t('Pàgina següent')) . ' (AvPàg)">▶</button><button type="button" data-pg="last" title="' . h(t('Darrera pàgina')) . ' (Fi)">⏭</button></span>' : '';
     $h = '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>' . h($titol) . '</title><style>' . $css . '</style></head><body>'
-       . '<div class="eines"><button type="button" onclick="window.print()">' . h(t('Imprimir')) . '</button></div>';
+       . '<div class="eines">' . $nav . '<button type="button" onclick="window.print()">' . h(t('Imprimir')) . '</button></div>';
     foreach ($r['pagines'] as $p) $h .= '<div class="pag">' . $p . '</div>';
+    if ($np > 1) $h .= '<script>(function(){var ps=[].slice.call(document.querySelectorAll(".pag")),txt=document.getElementById("lpgn"),cur=0,eines=document.querySelector(".eines");'
+        . 'function actual(){var top=(eines?eines.offsetHeight:0)+20,best=0;ps.forEach(function(p,i){if(p.getBoundingClientRect().top<=top+5)best=i;});cur=best;txt.textContent=' . json_encode(t('Pàg')) . '+" "+(cur+1)+" / "+ps.length;}'
+        . 'function va(i){i=Math.max(0,Math.min(ps.length-1,i));var y=ps[i].getBoundingClientRect().top+window.pageYOffset-(eines?eines.offsetHeight:0)-10;window.scrollTo(0,y);actual();}'
+        . 'document.querySelectorAll(".lnav [data-pg]").forEach(function(b){b.addEventListener("click",function(){actual();var a=b.dataset.pg;va(a==="first"?0:a==="last"?ps.length-1:a==="prev"?cur-1:cur+1);});});'
+        . 'window.addEventListener("scroll",actual,{passive:true});'
+        . 'document.addEventListener("keydown",function(e){if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;actual();var k=e.key;'
+        . 'if(k==="PageDown"){e.preventDefault();va(cur+1);}else if(k==="PageUp"){e.preventDefault();va(cur-1);}else if(k==="Home"){e.preventDefault();va(0);}else if(k==="End"){e.preventDefault();va(ps.length-1);}});actual();})();</script>';
     if (!empty($_GET['imprimir'])) $h .= '<script>window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });</script>';   // botó Impressora: obre la impressió directament
     return $h . '</body></html>';
 }
