@@ -501,6 +501,13 @@ dialog.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
 dialog.dpdf details{margin:0 0 12px;font-size:13px}
 dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
+/* 2.102: Utilitats › Espai al servidor */
+.espai{padding:4px 2px}.espai h3{margin:14px 0 6px}
+.espai table.llista{border-collapse:collapse;min-width:520px;font-size:14px}
+.espai table.llista th,.espai table.llista td{padding:3px 10px;border-bottom:1px solid #e3e8f0;text-align:left}.espai table.llista .n{text-align:right}
+.espai tr.aquesta td{background:#eef6ff}.espai tr.tot td{font-weight:700;border-top:2px solid #b8c4d6}
+.espai .ebar{display:inline-block;width:260px;height:14px;background:#e3e8f0;border-radius:7px;overflow:hidden;vertical-align:middle}
+.espai .ebar span{display:block;height:100%;background:#1565c0}
 /* 2.92: furgonetes (vehicles.php, furgoneta.php) */
 input.segavis,b.segavis{background:#ffd9d6;color:#b71c1c}
 .furgo{padding:4px 2px}.furgo h3{margin:14px 0 6px}

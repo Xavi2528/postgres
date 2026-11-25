@@ -3,6 +3,13 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     'Transports' => 'Transportes',   // 2.94
+    // 2.102: Espai al servidor (espai.php)
+    'Espai al servidor' => 'Espacio en el servidor', 'Tornar a mirar' => 'Volver a mirar', 'Base de dades' => 'Base de datos', 'Ocupa' => 'Ocupa', 'Taules' => 'Tablas',
+    'Espai lliure dins' => 'Espacio libre dentro', 'aquesta empresa' => 'esta empresa', 'Taules que més ocupen' => 'Tablas que más ocupan', 'Taula' => 'Tabla', 'Files (aprox.)' => 'Filas (aprox.)',
+    'Disc del servidor' => 'Disco del servidor', 'Ocupat' => 'Ocupado', 'Lliure' => 'Libre', 'Carpetes' => 'Carpetas', 'Carpeta' => 'Carpeta', 'Fitxers' => 'Archivos', 'encara no hi és' => 'todavía no está',
+    'El servidor no deixa mirar el disc des del programa. Es pot mirar al Plesk (Estadístiques).' => 'El servidor no deja mirar el disco desde el programa. Se puede mirar en Plesk (Estadísticas).',
+    "Si l'abonament del Plesk té una quota, l'espai que es pot fer servir és el de la quota (Plesk › Estadístiques)." => 'Si la suscripción de Plesk tiene una cuota, el espacio que se puede usar es el de la cuota (Plesk › Estadísticas).',
+    'PDF de documents i fotos del gasoil (fora de la web)' => 'PDF de documentos y fotos del gasoil (fuera de la web)', 'Programa (la web)' => 'Programa (la web)',
     // 2.101: fotos del comptaquilòmetres i del sortidor (IA)
     'Foto del comptaquilòmetres' => 'Foto del cuentakilómetros', 'Foto del sortidor (quan has omplert)' => 'Foto del surtidor (cuando has llenado)', 'Foto del tiquet' => 'Foto del ticket',
     'Preu per litre' => 'Precio por litro', 'La IA està llegint les fotos...' => 'La IA está leyendo las fotos...', 'Falta alguna dada: escriu-la a mà i toca Desar.' => 'Falta algún dato: escríbelo a mano y toca Guardar.',
