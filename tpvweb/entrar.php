@@ -534,7 +534,9 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
     . ($d['tienda'] ? ' · tienda ' . (int)$d['tienda'] : '') . ($d['terminal'] ? ' · terminal ' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' · ' . h($d['aparell']) : '')
     . ' · desde ' . h(date('d/m H:i', strtotime((string)$d['entrada']))) . ' <span class="mut">(último movimiento ' . h(date('H:i', strtotime((string)$d['ult']))) . ')</span></li>'; ?></ul>
 <p style="margin:0 0 10px">Un usuario solo puede estar dentro de la caja una vez. Si eres tú (por ejemplo, se quedó abierta por un fallo), cierra esa sesión y entra ahora.</p>
-<div class="lrow"><button type="submit" style="background:#b3261e;color:#fff;border-color:#8a1c16">Cerrar la otra sesión y entrar</button> <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>" style="align-self:center;font-size:17px">Cancelar</a></div></form>
+<div class="lrow"><button type="submit" style="background:#b3261e;color:#fff;border-color:#8a1c16">Cerrar la otra sesión y entrar</button> <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>" style="align-self:center;font-size:17px">Cancelar</a></div>
+<?php // 25/11/2026 (l'usuari): si se ha cerrado con la X, el programa no sabe que ha salido y la sesión queda abierta ?>
+<p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px;font-size:16px">⚠️ <b>No salgáis del programa con la X de la pantalla.</b> Así el programa no sabe que habéis salido y la sesión queda abierta. Salid siempre con el botón <b>SALIR</b>.</p></form>
 <?php endif; ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"<?= $entTie ? ' style="position:relative"' : '' ?>><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>
 <?php // 2.75 (l'usuari): zona INVISIBLE a dalt a l'esquerra; en tocar-la surt a dalt la casella de la llave maestra (va a la Contraseña: cal el codi d'un treballador) ?>

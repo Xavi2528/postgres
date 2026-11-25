@@ -150,7 +150,9 @@ if (!$controlAparell || $aparell) {
     . ($d['tienda'] ? ' · botiga ' . (int)$d['tienda'] : '') . ($d['terminal'] ? ' · terminal ' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' · ' . h($d['aparell']) : '')
     . ' · des de ' . h(date('d/m H:i', strtotime((string)$d['entrada']))) . ' (darrer moviment ' . h(date('H:i', strtotime((string)$d['ult']))) . ')</li>'; ?></ul>
 <p style="margin:0 0 10px">Un usuari només pot ser dins una vegada a cada programa. Si ets tu (per exemple, s'hi va quedar per un error), tanca aquella sessió i entra ara.</p>
-<p style="margin:0"><button type="submit" style="background:#b3261e;color:#fff">Tancar l'altra sessió i entrar</button> &nbsp; <a href="login.php<?= $m !== '' ? '?m=' . h($m) : '' ?>">Cancel·lar</a></p></form>
+<p style="margin:0"><button type="submit" style="background:#b3261e;color:#fff">Tancar l'altra sessió i entrar</button> &nbsp; <a href="login.php<?= $m !== '' ? '?m=' . h($m) : '' ?>">Cancel·lar</a></p>
+<?php // 25/11/2026 (l'usuari): si s'ha tancat amb la X, el programa no sap que ha sortit i la sessió queda oberta ?>
+<p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px">⚠️ <b>No sortiu del programa amb la X de la pantalla.</b> Així el programa no sap que heu sortit i la sessió queda oberta. Sortiu sempre amb el botó <b>SORTIR</b>.</p></form>
 <?php endif; ?>
 <form method="post" class="caixa<?= $usus || ($obs && (!$controlAparell || $aparell)) ? ' ambusus' : '' ?>" autocomplete="off">
 <h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?></h1><input type="hidden" name="m" value="<?= h($m) ?>">
