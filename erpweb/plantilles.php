@@ -108,7 +108,8 @@ finestra('Plantilles i Viatges', 'viatge', [
 ], $avis);
 finestra_cerca('Cercar client', 'api.php?f=clients', 'plantilles.php?via=' . $via . '&cli=', 'Codi, nom, NIF, telèfon...');
 ?>
-<form method="post" id="fitxa" class="fitxa plantilla" action="plantilles.php?cli=<?= $cli ?>&amp;via=<?= $via ?>"
+<?php // 25/11/2026 (l'usuari): la ✓ (Acceptar) deixa la pantalla en blanc per fer una altra plantilla (norma general) ?>
+<form method="post" id="fitxa" class="fitxa plantilla" action="plantilles.php?cli=<?= $cli ?>&amp;via=<?= $via ?>" data-url-nou="plantilles.php?via=<?= $via ?>"
   data-msg-treu="<?= h(t('Treure l\'article «%s» de la plantilla. És correcte?')) ?>" data-msg-noart="<?= h(t('Aquest article no existeix.')) ?>" data-msg-ja="<?= h(t('Aquest article ja és a la plantilla.')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="cli" value="<?= $cli ?>"><input type="hidden" name="via" value="<?= $via ?>">
 <div class="plcap">
