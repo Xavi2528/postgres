@@ -159,7 +159,7 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
 </div>
 <div class="fwfila">
   <label class="c"><span><?= h(t('Des de la data')) ?></span><input type="date" id="fwdes"></label>
-  <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:7ch" value="<?= any_actual() ?>"></label>
+  <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:9ch" value="<?= any_actual() ?>"></label>
   <button type="button" id="fwmirar" class="boto"><?= h(t('Mirar què falta')) ?></button>
   <span id="fwestat" class="fwestat" aria-live="polite"></span>
 </div>
