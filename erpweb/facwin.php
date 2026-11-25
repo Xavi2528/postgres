@@ -64,14 +64,21 @@ function fw_falten(array $d, array $files): array {
         foreach ($files as $f) { $k = fw_clau($f, $pk); if ($k === null || isset($hi[$k]) || isset($vist[$k])) continue; $vist[$k] = true; $out[] = $f; }
         return $out;
     }
-    // sense clau pròpia (només un comptador): una fila és «la mateixa» si tots els camps de text, data i enters coincideixen
+    // sense clau pròpia (només un comptador): una fila és «la mateixa» si tots els camps de text, data i enters coincideixen.
+    // 2.74 (T42MOV anava molt lent fila per fila): es llegeix d'un cop el que ja hi ha (de la mateixa botiga/any i des de la data més antiga del tros)
+    // i es compara a la memòria
+    $cs = []; foreach ($files[0] as $c => $v) if ($c !== $auto && isset($cols[$c]) && !str_starts_with((string)$cols[$c], 'double') && !str_starts_with((string)$cols[$c], 'decimal') && !str_starts_with((string)$cols[$c], 'float')) $cs[] = $c;
+    if (!$cs) return $files;
+    $sig = fn(array $f) => implode("\x1f", array_map(fn($c) => ($f[$c] ?? null) === null ? "\0" : (is_float($f[$c]) && floor($f[$c]) == $f[$c] ? (string)(int)$f[$c] : (string)$f[$c]), $cs));
+    $w = []; $pp = [];
+    foreach (['tienda', 'any'] as $c) if (isset($cols[$c]) && isset($files[0][$c])) { $w[] = "`$c` = ?"; $pp[] = $files[0][$c]; }
+    $dc = null; foreach (FW_DATES as $d) if (isset($cols[$d]) && in_array($d, $cs, true)) { $dc = $d; break; }
+    if ($dc) { $min = null; foreach ($files as $f) if (($f[$dc] ?? null) !== null && ($min === null || $f[$dc] < $min)) $min = $f[$dc]; if ($min !== null) { $w[] = "(`$dc` >= ? OR `$dc` IS NULL)"; $pp[] = $min; } }
+    $hi = [];
+    $st = db()->prepare('SELECT ' . implode(',', array_map(fn($c) => "`$c`", $cs)) . " FROM `$q`" . ($w ? ' WHERE ' . implode(' AND ', $w) : '')); $st->execute($pp);
+    while ($r = $st->fetch(PDO::FETCH_ASSOC)) $hi[$sig($r)] = true;
     $out = [];
-    foreach ($files as $f) {
-        $w = []; $pp = [];
-        foreach ($f as $c => $v) { if ($c === $auto || !isset($cols[$c]) || is_float($v)) continue; $w[] = "`$c` <=> ?"; $pp[] = $v; }
-        if ($w && q1("SELECT 1 x FROM `$q` WHERE " . implode(' AND ', $w) . ' LIMIT 1', $pp)) continue;
-        $out[] = $f;
-    }
+    foreach ($files as $f) if (!isset($hi[$sig($f)])) $out[] = $f;   // dues files iguals del paquet (dos cobraments idèntics) entren totes dues
     return $out;
 }
 
