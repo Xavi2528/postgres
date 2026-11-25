@@ -10,7 +10,29 @@
   function api(p) { return fetch('api.php?' + p, { credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json(); }); }
   function q(tr, c) { return tr.querySelector('.' + c); }
   function buida(tr) { return !q(tr, 'art').value.trim() && !q(tr, 'des').value.trim(); }
-  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var i = num(q(tr, 'can').value) * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); }
+  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var i = num(q(tr, 'can').value) * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); pacte(tr); avisPactes(); }
+  // ---- 2.83 (l'usuari): preu net pactat de la fila del proveïdor. A les FACTURES: més car que el pactat → vermell (reclamar); més barat → verd ----
+  function dataFra() { var f = form.querySelector('input[name="alb_fecf"]') || fec; return (f && f.value) || ''; }
+  function pacte(tr) {
+    tr.classList.remove('pacmes', 'pacmenys'); tr.removeAttribute('title'); tr.dataset.pacdif = '';
+    if (form.dataset.t !== 'fac' || !tr.dataset.pac || buida(tr)) return;
+    var d = dataFra(); if (tr.dataset.pacd && d && d < tr.dataset.pacd) return; if (tr.dataset.paca && d && d > tr.dataset.paca) return;   // fora del període DEL–AL
+    var pac = num(tr.dataset.pac), net = num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100), dif = Math.round((net - pac) * 10000) / 10000;
+    if (Math.abs(dif) < 0.0005) return;
+    tr.classList.add(dif > 0 ? 'pacmes' : 'pacmenys'); tr.dataset.pacdif = (dif * num(q(tr, 'can').value)).toFixed(2);
+    tr.title = (form.dataset.msgPacte || 'Pactat %p · Factura %f · Diferència %d').replace('%p', pac.toFixed(4)).replace('%f', net.toFixed(4)).replace('%d', (dif > 0 ? '+' : '') + dif.toFixed(4));
+  }
+  function avisPactes() {
+    if (form.dataset.t !== 'fac') return;
+    var av = document.getElementById('avispactes');
+    if (!av) { av = document.createElement('div'); av.id = 'avispactes'; var rj = form.querySelector('.rej.linies'); if (!rj) return; rj.parentNode.insertBefore(av, rj); }
+    var mes = 0, nm = 0, menys = 0, nn = 0;
+    Array.prototype.forEach.call(tbody.rows, function (tr) { var v = num(tr.dataset.pacdif); if (tr.classList.contains('pacmes')) { nm++; mes += v; } else if (tr.classList.contains('pacmenys')) { nn++; menys += v; } });
+    var t = [];
+    if (nm) t.push('<span class="pacmes">' + (form.dataset.msgPacmes || '%n línies més cares que el pactat: %i € de més. Cal reclamar-ho al proveïdor.').replace('%n', nm).replace('%i', mes.toFixed(2)) + '</span>');
+    if (nn) t.push('<span class="pacmenys">' + (form.dataset.msgPacmenys || '%n línies més barates que el pactat: %i €.').replace('%n', nn).replace('%i', Math.abs(menys).toFixed(2)) + '</span>');
+    av.innerHTML = t.join(' '); av.hidden = !t.length;
+  }
   function afegeix() { if (plantilla && plantilla.innerHTML.trim()) tbody.insertAdjacentHTML('beforeend', plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']')); return tbody.lastElementChild; }
   function enfoca(tr) { var a = tr && q(tr, 'art'); if (a) { a.focus(); a.select(); } }
   function serie() { var s = document.getElementById('alb_serie') || document.getElementById('serie'); return (s && s.value) || 'A'; }
@@ -42,8 +64,11 @@
   tbody.addEventListener('change', function (ev) {
     var i = ev.target; if (!i.classList.contains('art')) return;
     var tr = i.closest('tr'), v = i.value.trim(); if (!v) return;
-    api('f=preucompra&art=' + encodeURIComponent(v) + '&prov=' + encodeURIComponent(prov.value)).then(function (d) {
+    var mm = /^(\d+)\s*\/\s*(\d+)$/.exec(v), art = mm ? mm[1] : v, nfila = mm ? mm[2] : '';   // 2.83: article/fila (706501/12)
+    api('f=preucompra&art=' + encodeURIComponent(art) + '&prov=' + encodeURIComponent(prov.value) + (nfila ? '&num=' + nfila : '')).then(function (d) {
       if (d.error) { pregunta(d.error, true).then(function () { i.value = ''; i.focus(); }); return; }
+      i.value = art + (d.num ? '/' + d.num : '');
+      if (d.pac) { tr.dataset.pac = d.pac.p; tr.dataset.pacd = d.pac.d || ''; tr.dataset.paca = d.pac.a || ''; } else { delete tr.dataset.pac; delete tr.dataset.pacd; delete tr.dataset.paca; }
       q(tr, 'des').value = d.des; q(tr, 'pre').value = d.pre.toFixed(3); q(tr, 'iva').value = d.iva; if (!q(tr, 'dto').value) q(tr, 'dto').value = d.dto ? d.dto.toFixed(2) : '';
       if (!q(tr, 'env').value && d.env) q(tr, 'env').value = d.env;
       // 2.81: línia llegida del PDF sense article: en triar-lo, la quantitat, el preu i el dte són els de la factura, no els de la fitxa
@@ -136,15 +161,19 @@
     var fetes = [];
     ls.forEach(function (l) {
       var tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix(); fetes.push(tr);
-      fixa(tr, 'art', l.art); fixa(tr, 'des', l.des); fixa(tr, 'uni', l.uni == null ? '' : num(l.uni)); fixa(tr, 'env', f(l.env, 2)); fixa(tr, 'can', f(l.can, 3)); fixa(tr, 'pre', f(l.pre, 3));
+      fixa(tr, 'art', l.art != null && l.art !== '' && l.numc ? l.art + '/' + l.numc : l.art); fixa(tr, 'des', l.des); fixa(tr, 'uni', l.uni == null ? '' : num(l.uni)); fixa(tr, 'env', f(l.env, 2)); fixa(tr, 'can', f(l.can, 3)); fixa(tr, 'pre', f(l.pre, 3));
       fixa(tr, 'dto', num(l.dto) ? f(l.dto, 2) : ''); fixa(tr, 'pv', num(l.pv) ? f(l.pv, 2) : ''); fixa(tr, 'iva', l.iva == null ? '' : num(l.iva)); fixa(tr, 'alm', l.alm); fixa(tr, 'ten', l.ten);
       recalcula(tr);
     });
     enfoca(afegeix());
     return fetes;
   }
+  // 2.83: avís del pactat en obrir la factura i quan canvia la Data Fra (el pactat va per períodes)
+  Array.prototype.forEach.call(tbody.rows, pacte); avisPactes();
+  var dff = form.querySelector('input[name="alb_fecf"]'); if (dff) dff.addEventListener('change', function () { Array.prototype.forEach.call(tbody.rows, pacte); avisPactes(); });
   // 2.81: per a «Llegir PDF» (llegirpdf.js)
-  window.erpCompra = { posaLinies: posaLinies, api: api, pregunta: pregunta, prov: prov, buida: buida, tbody: tbody };
+  window.erpCompra = { posaLinies: posaLinies, api: api, pregunta: pregunta, prov: prov, buida: buida, tbody: tbody,
+                       repassa: function () { Array.prototype.forEach.call(tbody.rows, pacte); avisPactes(); } };
   // Porta les línies dels documents triats (en ordre); el dte general i la botiga de la comanda si l'albarà no en té
   function portaDocs(t, docs) {
     return docs.reduce(function (p, doc) {

@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.82 · 25/11/2026';   // 2.82: Factures Rebudes › «Llegir la factura amb IA» (API de Claude, inc/ia.php; clau anthropic_api_key a config.local.php) · 2.81: Factures Rebudes › «Llegir PDF de la factura» (pdf.js: proveïdor pel NIF, número, data i línies d'articles; el PDF es desa amb la factura)
+const ERP_VERSION = '2.83 · 25/11/2026';   // 2.83: compres amb article/fila del proveïdor (lin_numc, «706501/12»), avís del preu net pactat (vermell/verd), Llegir PDF/IA per fila i aprèn · 2.82: Factures Rebudes › «Llegir la factura amb IA» (API de Claude, inc/ia.php; clau anthropic_api_key a config.local.php) · 2.81: Factures Rebudes › «Llegir PDF de la factura» (pdf.js: proveïdor pel NIF, número, data i línies d'articles; el PDF es desa amb la factura)
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';

@@ -151,13 +151,36 @@
     var nd = norm(l.des), nr = norm(l.ref), millor = null, punts = 0;
     arts.forEach(function (a) {
       var p = 0;
-      if (nr && (norm(a.bar) === nr)) p = 1;
+      if (nr && (norm(a.cf) === nr || norm(a.bar) === nr)) p = 1;   // 2.83: codi del proveïdor (Codi Article Fabricant de la fila)
       else if (nd && (norm(a.dp) === nd || norm(a.da) === nd)) p = 0.99;
       else p = Math.max(semblanca(l.des, a.dp), semblanca(l.des, a.da));
       if (p > punts) { punts = p; millor = a; }
     });
     return punts >= 0.6 ? millor : null;
   }
+  // 2.83: clau del concepte per aprendre'n l'article: paraules sense números (fora dates, períodes i imports)
+  function clauDe(des) { return norm(des).split(' ').filter(function (w) { return w.length >= 2 && !/\d/.test(w); }).join(' ').slice(0, 80); }
+  // Article de cada línia, per ordre: 1) el que s'ha après (mateix concepte); 2) la línia de l'última factura amb el mateix import;
+  // 3) els articles del proveïdor per la referència o la descripció. Torna { art, des, iva, com } o null.
+  function articleDe(l, x, usades) {
+    var k = clauDe(l.des), millor = null, punts = 0;
+    (x.apres || []).forEach(function (a) {
+      var p = a.clau === k ? 1 : semblanca(k, a.clau);
+      if (p > punts) { punts = p; millor = a; }
+    });
+    // 2.83: primer el codi del proveïdor (segur), després el que s'ha après, la factura anterior i la descripció
+    var nr = norm(l.ref);
+    if (nr) { var cf = (x.arts || []).filter(function (a) { return norm(a.cf) === nr; })[0]; if (cf) return { art: cf.c, num: cf.n, des: cf.dp || cf.da, iva: +cf.iva, com: 'codi' }; }
+    if (millor && punts >= 0.75) return { art: millor.art, num: millor.num, des: millor.des, iva: +millor.iva, com: 'apres' };
+    var imp = Math.round(l.imp * 100) / 100;
+    for (var i = 0; i < (x.ultima || []).length; i++) {
+      var u = x.ultima[i]; if (usades[i]) continue;
+      if (Math.abs(Math.round(+u.imp * 100) / 100 - imp) < 0.005) { usades[i] = true; return { art: u.art, num: u.numc, des: u.des, iva: +u.iva, com: 'ultima' }; }
+    }
+    var a = busca(l, x.arts || []);
+    return a ? { art: a.c, num: a.n, des: a.dp || a.da, iva: +a.iva, com: 'art' } : null;
+  }
+  function filaDe(x, art, num) { return (x.arts || []).filter(function (a) { return String(a.c) === String(art) && String(a.n) === String(num); })[0] || null; }
 
   // ---------- diàleg final ----------
   function mostra(files, text, ia) {
@@ -212,20 +235,35 @@
       return c.api('f=prov_nif&nifs=' + encodeURIComponent(nf.join(','))).then(function (pv) {
         var cap = r.cap, lin = r.lin;
         if (!ambIA) { var regla = (pv && pv.nif && REGLES[pv.nif]) || {}; cap = capcalera(r.ls, regla); lin = liniesArticles(r.ls, regla); }
-        var arts = pv && pv.c ? c.api('f=pdf_arts&prov=' + pv.c).then(function (x) { return x.arts || []; }) : Promise.resolve([]);
-        return arts.then(function (arts) {
+        var arts = pv && pv.c ? c.api('f=pdf_arts&prov=' + pv.c) : Promise.resolve({});
+        return arts.then(function (x) {
+          // 2.83: fora les línies a 0,00; els descomptes com a FACWIN (quantitat negativa, preu positiu)
+          lin = lin.filter(function (l) { return Math.abs(l.imp != null ? l.imp : l.can * l.pre) >= 0.005; }).map(function (l) {
+            if (l.pre < 0 && l.can > 0) { l.can = -l.can; l.pre = -l.pre; } return l; });
           tanca();
           if (pv && pv.c) { c.prov.value = pv.c; c.prov.dispatchEvent(new Event('change')); }
           var fac = document.querySelector('input[name="alb_veh"]'), dfr = document.querySelector('input[name="alb_fecf"]');
           if (fac && cap.fac) fac.value = String(cap.fac).slice(0, 25);
           if (dfr && cap.data) dfr.value = cap.data;
-          var ambArt = 0;
+          var ambArt = 0, usades = {};
           var ls2 = lin.map(function (l) {
-            var a = busca(l, arts); if (a) ambArt++;
-            return { art: a ? a.c : '', des: (a ? (a.dp || a.da) : l.des).slice(0, 35), can: l.can, pre: l.pre, dto: l.dto, iva: a ? +a.iva : (l.iva == null ? '' : l.iva), _sense: !a };
+            var a = articleDe(l, x, usades); if (a) ambArt++;
+            var iva = l.iva != null && l.iva !== '' ? l.iva : (a ? a.iva : '');   // l'IVA de la factura mana; si no en diu, el de l'article
+            return { art: a ? a.art : '', numc: a && a.num ? a.num : '', des: String(a ? a.des : l.des).slice(0, 35), can: l.can, pre: l.pre, dto: l.dto, iva: iva, _sense: !a, _clau: clauDe(l.des), _ref: l.ref || '',
+                     _fila: a && a.num ? filaDe(x, a.art, a.num) : null };
           });
           var trs = ls2.length ? c.posaLinies(ls2) : [];
-          trs.forEach(function (tr, i) { if (ls2[i]._sense) { tr.classList.add('pdfsense'); tr.dataset.pdfpre = (+ls2[i].pre).toFixed(3); tr.dataset.pdfdto = ls2[i].dto ? (+ls2[i].dto).toFixed(2) : ''; } });
+          trs.forEach(function (tr, i) {
+            var L = ls2[i];
+            if (L._sense) { tr.classList.add('pdfsense'); tr.dataset.pdfpre = (+L.pre).toFixed(3); tr.dataset.pdfdto = L.dto ? (+L.dto).toFixed(2) : ''; }
+            if (L._fila && +L._fila.pac > 0) { tr.dataset.pac = L._fila.pac; tr.dataset.pacd = L._fila.pacd || ''; tr.dataset.paca = L._fila.paca || ''; }   // avís del preu pactat
+            // concepte i codi del proveïdor amagats a la línia: en desar, la Oficina aprèn l'article/fila i guarda el codi a la fila (compra.php)
+            var ia = tr.querySelector('input[name$="[art]"]');
+            [['pdfk', L._clau], ['pdfref', L._ref]].forEach(function (p) {
+              if (ia && p[1]) { var h = document.createElement('input'); h.type = 'hidden'; h.name = ia.name.replace(/\[art\]$/, '[' + p[0] + ']'); h.value = p[1]; ia.parentNode.appendChild(h); }
+            });
+          });
+          if (c.repassa) c.repassa();
           // total calculat: bases per IVA + quotes (sense R.Equiv. ni dte general)
           var per = {}; ls2.forEach(function (l) { var k = +l.iva || 0; per[k] = (per[k] || 0) + Math.round(l.can * l.pre * (1 - (l.dto || 0) / 100) * 100) / 100; });
           var calc = 0; Object.keys(per).forEach(function (k) { var b = Math.round(per[k] * 100) / 100; calc += b + Math.round(b * k) / 100; }); calc = Math.round(calc * 100) / 100;

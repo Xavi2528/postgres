@@ -2,6 +2,11 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.83: article/fila del proveïdor i preu pactat (compra.php, compra.js)
+    'Codi prov.' => 'Cód. prov.', "L'article %s no té la fila %s d'aquest proveïdor." => 'El artículo %s no tiene la fila %s de este proveedor.',
+    'Pactat %p · Factura %f · Diferència %d' => 'Pactado %p · Factura %f · Diferencia %d',
+    '%n línies més cares que el pactat: %i € de més. Cal reclamar-ho al proveïdor.' => '%n líneas más caras que lo pactado: %i € de más. Hay que reclamarlo al proveedor.',
+    '%n línies més barates que el pactat: %i €.' => '%n líneas más baratas que lo pactado: %i €.',
     // 2.82: Llegir la factura amb IA (inc/ia.php, llegirpdf_ia.php)
     'Llegir la factura amb IA' => 'Leer la factura con IA', 'La IA està llegint la factura... (pot trigar fins a un minut)' => 'La IA está leyendo la factura... (puede tardar hasta un minuto)',
     'Falta la clau de la IA al servidor (anthropic_api_key a config.local.php).' => 'Falta la clave de la IA en el servidor (anthropic_api_key en config.local.php).',

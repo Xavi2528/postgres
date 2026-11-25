@@ -500,6 +500,12 @@ dialog.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
 dialog.dpdf details{margin:0 0 12px;font-size:13px}
 dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
+/* 2.83: preu net pactat de la fila del proveïdor (Factures Rebudes): més car → vermell, més barat → verd */
+#linies tr.pacmes td,#linies tr.pacmes input{background:#ffd9d6;color:#b71c1c}
+#linies tr.pacmenys td,#linies tr.pacmenys input{background:#d8f3dc;color:#1b5e20}
+#avispactes{margin:4px 0;font-weight:700;display:flex;gap:16px;flex-wrap:wrap}
+#avispactes .pacmes{color:#b71c1c;background:#ffd9d6;padding:3px 8px;border-radius:4px}
+#avispactes .pacmenys{color:#1b5e20;background:#d8f3dc;padding:3px 8px;border-radius:4px}
 dialog.dpregunta button{min-width:100px;padding:7px 18px;font-size:14px}
 .mutil{position:fixed;z-index:30;background:#fff;border:1px solid #9fb3d6;box-shadow:0 4px 12px rgba(0,0,0,.2);border-radius:4px;padding:3px 0}
 .mutil form{display:flex;flex-direction:column;margin:0}

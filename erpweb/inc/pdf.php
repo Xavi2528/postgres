@@ -27,3 +27,22 @@ function pdf_noms_factura_compra(array $fac): array {
     if ($v !== '') $n[] = 'Factura ' . $v . '.PDF';
     return $n;
 }
+
+// ---- 2.83 (25/11/2026, l'usuari): «Llegir PDF / amb IA» aprèn quin article és cada concepte de la factura de cada proveïdor ----
+// clau = text del concepte al PDF, normalitzat (sense números ni dates: «CUOTA MENSUAL IONOS VPS LINUX XL»); art i des = els que s'hi han posat en desar.
+function pdf_apres_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    ex('CREATE TABLE IF NOT EXISTS pdf_apres (prov INT NOT NULL, clau VARCHAR(80) NOT NULL, art INT NOT NULL, num INT NULL, des VARCHAR(35) NULL, fec DATETIME NULL, PRIMARY KEY (prov, clau))');
+}
+/** Desa el que s'ha après de les línies d'una factura rebuda: [[clau, art, fila, des], ...]. Mai fa fallar el desat de la factura. */
+function pdf_apres_desar(int $prov, array $linies): void {
+    try {
+        pdf_apres_taula();
+        foreach ($linies as [$clau, $art, $num, $des]) {
+            $clau = mb_substr(trim(preg_replace('/\s+/', ' ', (string)$clau)), 0, 80);
+            if ($clau === '' || (int)$art <= 0) continue;
+            ex('INSERT INTO pdf_apres (prov, clau, art, num, des, fec) VALUES (?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE art = VALUES(art), num = VALUES(num), des = VALUES(des), fec = NOW()',
+               [$prov, $clau, (int)$art, $num ? (int)$num : null, mb_substr((string)$des, 0, 35)]);
+        }
+    } catch (Throwable $e) { error_log('erpweb pdf_apres: ' . $e->getMessage()); }
+}

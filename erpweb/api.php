@@ -64,9 +64,14 @@ try {
             $art = (int)($_GET['art'] ?? 0); $prov = (int)($_GET['prov'] ?? 0);
             $a = q1('SELECT a.art_cod, a.art_des, a.art_pcom, a.art_alm, t.tpci, t.tpcr FROM articles a LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?', [$art]);
             if (!$a) json_out(['error' => t('Aquest article no existeix.')]);
-            $ap = $prov ? q1('SELECT art_en, art_dto, art_des, art_cenv FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, $prov]) : null;
+            // 2.83: la fila del proveïdor (art_num = lin_numc, com FACWIN): la triada; si no se'n diu cap, la primera d'aquest proveïdor
+            $num = (int)($_GET['num'] ?? 0);
+            $ap = $prov ? q1('SELECT art_num, art_en, art_dto, art_des, art_cenv, art_pvf, art_fec1, art_fec2 FROM artprov WHERE art_cod = ? AND art_prov = ?' . ($num ? ' AND art_num = ?' : '') . ' ORDER BY (art_baj IS NOT NULL AND art_baj <= CURDATE()), art_num LIMIT 1',
+                          $num ? [$art, $prov, $num] : [$art, $prov]) : null;
+            if ($num && !$ap) json_out(['error' => sprintf(t("L'article %s no té la fila %s d'aquest proveïdor."), $art, $num)]);
             json_out(['ok' => 1, 'des' => (string)(($ap['art_des'] ?? '') ?: $a['art_des']), 'pre' => (float)($ap['art_en'] ?? $a['art_pcom'] ?? 0), 'dto' => (float)($ap['art_dto'] ?? 0),
-                      'env' => (float)($ap['art_cenv'] ?? 0), 'iva' => (float)($a['tpci'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0), 'alm' => $a['art_alm']]);
+                      'env' => (float)($ap['art_cenv'] ?? 0), 'iva' => (float)($a['tpci'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0), 'alm' => $a['art_alm'],
+                      'num' => $ap ? (int)$ap['art_num'] : null, 'pac' => $ap && (float)$ap['art_pvf'] > 0 ? ['p' => (float)$ap['art_pvf'], 'd' => $ap['art_fec1'], 'a' => $ap['art_fec2']] : null]);
         case 'proveidor':
             $c = q1('SELECT g_des, g_nom, g_dom, g_pob, g_dni, g_te1, g_req FROM proveed WHERE g_cod = ?', [(int)($_GET['c'] ?? 0)]);
             if (!$c) json_out(['error' => t('Aquest proveïdor no existeix.')]);
@@ -79,10 +84,22 @@ try {
             }
             json_out(['ok' => 1, 'c' => 0]);
         case 'pdf_arts':   // 2.81: articles del proveïdor (artprov) per reconèixer les línies del PDF: descripció del proveïdor i de l'article, preu i IVA
-            $r = q("SELECT a.art_cod c, COALESCE(p.art_des, '') dp, a.art_des da, COALESCE(a.art_bar, '') bar, COALESCE(p.art_en, a.art_pcom, 0) + 0 pre, COALESCE(t.tpci, 0) + 0 iva
+            // 2.83: una entrada per FILA del proveïdor (article/fila), amb el codi del proveïdor (Codi Article Fabricant, art_cfab) i el preu pactat
+            $r = q("SELECT a.art_cod c, p.art_num n, COALESCE(p.art_cfab, '') cf, COALESCE(p.art_des, '') dp, a.art_des da, COALESCE(a.art_bar, '') bar, COALESCE(p.art_en, a.art_pcom, 0) + 0 pre, COALESCE(t.tpci, 0) + 0 iva,
+                           p.art_pvf + 0 pac, p.art_fec1 pacd, p.art_fec2 paca
                     FROM artprov p JOIN articles a ON a.art_cod = p.art_cod LEFT JOIN tiva t ON t.g_cod = a.art_iva
-                    WHERE p.art_prov = ? GROUP BY a.art_cod LIMIT 3000", [(int)($_GET['prov'] ?? 0)]);
-            json_out(['ok' => 1, 'arts' => $r]);
+                    WHERE p.art_prov = ? AND (p.art_baj IS NULL OR p.art_baj > CURDATE()) LIMIT 3000", [(int)($_GET['prov'] ?? 0)]);
+            // 2.83: el que s'ha après d'aquest proveïdor (concepte del PDF → article) i les línies de la seva última factura (mateix import → mateix article)
+            require_once __DIR__ . '/inc/pdf.php';
+            $pv = (int)($_GET['prov'] ?? 0); $apres = []; $ultima = [];
+            try { pdf_apres_taula();
+                $apres = q("SELECT p.clau, p.art, p.num, COALESCE(NULLIF(p.des, ''), a.art_des) des, COALESCE(t.tpci, 0) + 0 iva FROM pdf_apres p JOIN articles a ON a.art_cod = p.art
+                            LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE p.prov = ?", [$pv]);
+            } catch (Throwable $e) { error_log('erpweb pdf_arts apres: ' . $e->getMessage()); }
+            $uf = q1("SELECT `any`, alb_clave FROM facmc WHERE alb_cli = ? ORDER BY alb_fec DESC, alb_num DESC LIMIT 1", [$pv]);
+            if ($uf) $ultima = q("SELECT lin_art art, lin_numc numc, lin_des des, lin_can + 0 can, lin_pre + 0 pre, lin_imp + 0 imp, lin_iva + 0 iva FROM facml WHERE `any` = ? AND lin_clave = ? AND lin_art IS NOT NULL ORDER BY lin_num",
+                                 [$uf['any'], $uf['alb_clave']]);
+            json_out(['ok' => 1, 'arts' => $r, 'apres' => $apres, 'ultima' => $ultima]);
         case 'compres':   // cerca de documents de compra (t = alb / com / fac)
             $tc = ['alb' => 'albmc', 'com' => 'albmped', 'fac' => 'facmc'][$_GET['t'] ?? 'alb'] ?? 'albmc';
             $w = "? = ''"; $p = [$q];
@@ -110,15 +127,18 @@ try {
             $k = (string)($_GET['k'] ?? '');
             $c = q1("SELECT alb_dto FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [any_actual(), $k]);
             if (!$c) json_out(['error' => t('Aquest document no existeix.')]);
-            $r = q("SELECT lin_art art, lin_des des, lin_uni uni, lin_env env, lin_can can, lin_pre pre, lin_dto dto, lin_pv pv, lin_iva iva, lin_alm alm, lin_ten ten
+            $r = q("SELECT lin_art art, lin_numc numc, lin_des des, lin_uni uni, lin_env env, lin_can can, lin_pre pre, lin_dto dto, lin_pv pv, lin_iva iva, lin_alm alm, lin_ten ten
                     FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [any_actual(), $k]);
             json_out(['ok' => 1, 'dto' => (float)$c['alb_dto'], 'linies' => $r]);
-        case 'artprov':         // lupa d'articles DEL PROVEÏDOR (artprov): codi, descripció del proveïdor o de l'article, preu
-            $r = q("SELECT a.art_cod c, COALESCE(NULLIF(p.art_des, ''), a.art_des) r,
-                           CONCAT_WS(' · ', IF(COALESCE(p.art_cenv, 0) > 0, CONCAT('" . t('Env.') . " ', 0 + p.art_cenv), NULL), " . art_caixa_sql('a.') . ", CONCAT(FORMAT(COALESCE(p.art_en, a.art_pcom, 0), 3, 'de_DE'), ' €')) n
+        case 'artprov':         // lupa d'articles DEL PROVEÏDOR (artprov): una fila per cada fila del proveïdor (article/fila, com FACWIN: 706501/12)
+            // 2.83 (l'usuari): cada fila és un concepte del proveïdor (línia de telèfon, sac de farina...) amb la seva descripció, preu i subcompta
+            $r = q("SELECT CONCAT(a.art_cod, '/', p.art_num) c, COALESCE(NULLIF(p.art_des, ''), a.art_des) r,
+                           CONCAT_WS(' · ', CONCAT(a.art_cod, '/', p.art_num), IF(COALESCE(p.art_cfab, '') <> '', CONCAT('" . t('Codi prov.') . " ', p.art_cfab), NULL),
+                                     IF(COALESCE(p.art_cenv, 0) > 0, CONCAT('" . t('Env.') . " ', 0 + p.art_cenv), NULL), " . art_caixa_sql('a.') . ", CONCAT(FORMAT(COALESCE(p.art_en, a.art_pcom, 0), 3, 'de_DE'), ' €')) n
                     FROM artprov p JOIN articles a ON a.art_cod = p.art_cod
-                    WHERE p.art_prov = ? AND (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR p.art_des LIKE ? OR a.art_bar LIKE ?)
-                    GROUP BY a.art_cod ORDER BY r LIMIT 200", [(int)($_GET['prov'] ?? 0), $q, $q, $like, $like, $like]);
+                    WHERE p.art_prov = ? AND (p.art_baj IS NULL OR p.art_baj > CURDATE())
+                      AND (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR p.art_des LIKE ? OR a.art_bar LIKE ? OR p.art_cfab = ?)
+                    ORDER BY r LIMIT 300", [(int)($_GET['prov'] ?? 0), $q, $q, $like, $like, $like, $q]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'artclient':       // lupa d'articles DEL CLIENT: el que ha comprat aquest exercici (els més comprats primer)
             $r = q("SELECT a.art_cod c, a.art_des r, CONCAT_WS(' · ', " . art_caixa_sql('a.') . ", CONCAT(COUNT(*), ' " . t('cops') . "'), CONCAT('" . t('últim') . " ', DATE_FORMAT(MAX(l.lin_fec), '%d/%m'))) n
