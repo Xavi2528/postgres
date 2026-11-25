@@ -153,11 +153,11 @@ head('Actualitzar dades de FACWIN');
 finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entrar el que falta', 'id:fwentrar'], ['exit', 'Sortir', 'href:inici.php']]);
 ?>
 <form id="fitxa" class="fitxa fwact" onsubmit="return false" data-no-pregunta data-csrf="<?= h(csrf()) ?>">
-<?php // 2.72 (l'usuari: «hacer 1 2 3, cuando esté un icono de traspaso en verde»; botons inactius mentre treballa) ?>
+<?php // 2.73 (l'usuari: «de rojo a verde los tres iconos: 1 copiar, 2 comprobar, 3 entrar») · 2.72 (l'usuari: «hacer 1 2 3, cuando esté un icono de traspaso en verde»; botons inactius mentre treballa) ?>
 <ol class="fwpassos" aria-label="<?= h(t('Passos')) ?>">
-  <li id="fwp1" class="actiu"><span class="fwn">1</span><span class="fwic">⇄</span><?= h(t('Triar els paquets')) ?></li>
-  <li id="fwp2"><span class="fwn">2</span><span class="fwic">⇄</span><?= h(t('Mirar què falta')) ?></li>
-  <li id="fwp3"><span class="fwn">3</span><span class="fwic">⇄</span><?= h(t('Entrar amb la ✓')) ?></li>
+  <li id="fwp1" class="actiu"><span class="fwn">1</span><span class="fwic">⇄</span><?= h(t('Copiar')) ?></li>
+  <li id="fwp2"><span class="fwn">2</span><span class="fwic">⇄</span><?= h(t('Comprovar')) ?></li>
+  <li id="fwp3"><span class="fwn">3</span><span class="fwic">⇄</span><?= h(t('Entrar')) ?></li>
 </ol>
 <div class="fwfila">
   <label class="c"><span><b><?= h(t('Paquets de FACWIN')) ?></b></span><input type="file" id="fwfit" accept=".mmm,.MMM" multiple></label>

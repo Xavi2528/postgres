@@ -686,4 +686,7 @@ body.dins .finestra > .ftitol{display:none}
 .fwact .fwestat.treballa::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:3px solid #8a5a1e;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:fwgira .8s linear infinite}
 @keyframes fwgira{to{transform:rotate(360deg)}}
 .fwact button:disabled,.fwact input:disabled{opacity:.45;cursor:not-allowed}
-.feines button.fb:disabled,.feines a.fb.fwbloc{opacity:.35;cursor:not-allowed;pointer-events:auto}
+.feines button.fb:disabled,.feines a.fb.fwbloc{opacity:.35;cursor:not-allowed;pointer-events:auto}/* 2.73: els tres passos en vermell fins que estan fets (llavors verds); el que toca ara, vora més gruixuda */
+.fwpassos li{border-color:#c62828;background:#fdecea;color:#b71c1c}.fwpassos .fwn{background:#c62828}.fwpassos .fwic{color:#c62828}
+.fwpassos li.actiu{border-color:#c62828;background:#fdecea;color:#b71c1c;box-shadow:0 0 0 3px rgba(198,40,40,.25)}.fwpassos li.actiu .fwn{background:#c62828}
+.fwpassos li.fet{border-color:#1b6a24;background:#e6f6e8;color:#1b6a24;box-shadow:none}.fwpassos li.fet .fwn{background:#2e9b3a}.fwpassos li.fet .fwic{color:#2e9b3a}
