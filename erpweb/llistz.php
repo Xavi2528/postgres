@@ -11,7 +11,9 @@ try {
     ksort($bots);
 } catch (Throwable $e) { error_log('erpweb llistz: ' . $e->getMessage()); }
 head('Informe Z');
-finestra('Informe Z', 'llistat', llistat_botons());
+// 2.76 (l'usuari: «posa un botó a llistat de Z»): Esborrar Z, abans de Sortir
+$bz = llistat_botons(); array_splice($bz, count($bz) - 1, 0, [['esborrar', 'Esborrar Z', 'href:esborrarz.php']]);
+finestra('Informe Z', 'llistat', $bz);
 ?>
 <form id="fitxa" class="fitxa llistz" onsubmit="return false" data-llistat="llistz_imp.php">
 <div class="rs">
