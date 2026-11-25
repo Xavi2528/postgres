@@ -332,6 +332,15 @@
     });
   });
 
+  // ---- 25/11/2026 (l'usuari): en entrar a un camp de NÚMERO amb el ratolí (o el dit), el valor queda seleccionat sencer,
+  //      com amb Intro: el que s'escriu substitueix l'anterior. Un segon clic, ja dins, posa el cursor on es vol.
+  document.addEventListener('pointerdown', function (e) {
+    var i = e.target; if (i && i.matches && i.matches('input.n:not([readonly]):not([disabled])') && document.activeElement !== i) i.__selClic = true;
+  }, true);
+  document.addEventListener('click', function (e) {
+    var i = e.target; if (i && i.__selClic) { i.__selClic = false; try { i.select(); } catch (x) {} }
+  }, true);
+
   // ---- Demanar un valor al mig de la pantalla (com els predefinits de FACWIN). Retorna el text o null (Esc).
   window.erpDemana = function (text, perDefecte) {
     return new Promise(function (resol) {
