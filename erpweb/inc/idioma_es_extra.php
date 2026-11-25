@@ -3,6 +3,10 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     'Transports' => 'Transportes',   // 2.94
+    // 2.103: modificar / esborrar una lectura de gasoil
+    'Modificar' => 'Modificar', 'Contrasenya' => 'Contraseña', 'Desar el canvi' => 'Guardar el cambio', 'Esborrar aquesta lectura (i les seves fotos)?' => '¿Borrar esta lectura (y sus fotos)?',
+    'Sí, esborrar' => 'Sí, borrar', 'Càrrega modificada.' => 'Carga modificada.', "Contrasenya incorrecta: no s'ha fet cap canvi." => 'Contraseña incorrecta: no se ha hecho ningún cambio.',
+    'Aquesta lectura ja no hi és.' => 'Esta lectura ya no está.',
     // 2.102: Espai al servidor (espai.php)
     'Espai al servidor' => 'Espacio en el servidor', 'Tornar a mirar' => 'Volver a mirar', 'Base de dades' => 'Base de datos', 'Ocupa' => 'Ocupa', 'Taules' => 'Tablas',
     'Espai lliure dins' => 'Espacio libre dentro', 'aquesta empresa' => 'esta empresa', 'Taules que més ocupen' => 'Tablas que más ocupan', 'Taula' => 'Tabla', 'Files (aprox.)' => 'Filas (aprox.)',

@@ -24,7 +24,33 @@ $N = fn($x) => ($x = str_replace(',', '.', trim((string)$x))) === '' ? null : (f
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
-        if (($_POST['acc'] ?? '') === 'treure') { ex('DELETE FROM furgo_gasoil WHERE id = ? AND mat = ?', [(int)($_POST['id'] ?? 0), $mat]); $msg = t('Càrrega treta.'); }
+        $acc = (string)($_POST['acc'] ?? '');
+        if ($acc === 'treure' || $acc === 'modificar') {
+            // 2.103 (l'usuari): una lectura es pot esborrar o modificar (per errors), SEMPRE confirmant amb la contrasenya
+            // (la Clau del treballador que ha entrat, o la llave maestra), com els documents d'un altre any
+            $cl = trim((string)($_POST['clau'] ?? ''));
+            if (freno_bloqueado('gasoil') && !es_maestra($cl)) throw new RuntimeException('Massa intents. Espera 15 minuts.');
+            if ($cl === '' || !(es_maestra($cl) || (!empty($_SESSION['treb']) && treballador_ok((string)$_SESSION['treb'], $cl)))) { freno_fallo('gasoil'); usleep(600000); throw new RuntimeException('Contrasenya incorrecta: no s\'ha fet cap canvi.'); }
+            freno_ok('gasoil');
+            $id = (int)($_POST['id'] ?? 0); $vell = q1('SELECT * FROM furgo_gasoil WHERE id = ? AND mat = ?', [$id, $mat]);
+            if (!$vell) throw new RuntimeException('Aquesta lectura ja no hi és.');
+            $desc = fn($g) => $g['fec'] . ' km ' . $g['km'] . ', ' . $g['litres'] . ' l, ' . $g['import'] . ' €';
+            if ($acc === 'treure') {
+                ex('DELETE FROM furgo_gasoil WHERE id = ?', [$id]);
+                foreach (['foto', 'foto_km', 'foto_sur'] as $c) if (!empty($vell[$c]) && !str_contains((string)$vell[$c], '..')) @unlink(furgo_dir_fotos() . '/' . $vell[$c]);
+                registre('gasoil_esborrat', "$mat: " . $desc($vell)); $msg = t('Càrrega treta.');
+            } else {
+                $fec = (string)($_POST['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
+                $km = (int)($_POST['km'] ?? 0) ?: null; $l = $N($_POST['litres'] ?? ''); $imp = $N($_POST['import'] ?? ''); $preu = $N($_POST['preu'] ?? '');
+                if (!$l && !$imp) throw new RuntimeException('Posa els litres o l\'import.');
+                ex('UPDATE furgo_gasoil SET fec = ?, km = ?, litres = ?, preu = ?, import = ?, doc = ? WHERE id = ?',
+                   [$fec, $km, $l, $preu ?: ($l && $imp ? round($imp / $l, 3) : null), $imp, mb_substr(trim((string)($_POST['doc'] ?? '')), 0, 30) ?: null, $id]);
+                $nou = q1('SELECT * FROM furgo_gasoil WHERE id = ?', [$id]);
+                registre('gasoil_modificat', "$mat: " . $desc($vell) . ' → ' . $desc($nou)); $msg = t('Càrrega modificada.');
+            }
+            // els km de la furgoneta: els de la darrera lectura que quedi
+            ex('UPDATE vehiculo SET g_km = (SELECT MAX(km) FROM furgo_gasoil WHERE mat = ?) WHERE g_mat = ?', [$mat, $mat]);
+        }
         else {
             $fec = (string)($_POST['fec'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
             $km = (int)($_POST['km'] ?? 0) ?: null; $l = $N($_POST['litres'] ?? ''); $imp = $N($_POST['import'] ?? '');
@@ -81,7 +107,21 @@ $seg = (string)($v['g_seg'] ?? '');
           if (!empty($g[$col])) $fl .= '<a href="' . h($url) . '&amp;foto=' . (int)$g['id'] . '&amp;q=' . $q . '" target="_blank" title="' . h(t($tt)) . '">' . $ic . '</a> ';
         echo $fl . (!empty($g['foto_hora']) && $fl !== '' ? '<small>' . h(date('d/m H:i', strtotime((string)$g['foto_hora']))) . '</small>' : '') . (!empty($g['llegit_ia']) ? ' <small title="' . h(t('Dades llegides per la IA')) . '">IA</small>' : ''); ?></td>
     <td><?= $g['lat'] !== null && $g['lon'] !== null ? '<a href="https://www.google.com/maps?q=' . h((string)(float)$g['lat']) . ',' . h((string)(float)$g['lon']) . '" target="_blank" rel="noopener" title="' . h(t('On s\'ha fet la foto')) . ($g['prec'] ? ' (± ' . (int)$g['prec'] . ' m)' : '') . '">📍</a>' : '' ?></td>
-    <td><form method="post" action="<?= h($url) ?>" onsubmit="return confirm(<?= h(json_encode(t('Treure aquesta càrrega?'))) ?>)"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="treure"><input type="hidden" name="id" value="<?= (int)$g['id'] ?>"><button class="bcopia" title="<?= h(t('Treure')) ?>"><?= icona_f('esborrar', 14) ?></button></form></td></tr>
+    <td class="gacc"><button type="button" class="bcopia" data-obre="ed<?= (int)$g['id'] ?>" title="<?= h(t('Modificar')) ?>">✏️</button><button type="button" class="bcopia" data-obre="es<?= (int)$g['id'] ?>" title="<?= h(t('Treure')) ?>"><?= icona_f('esborrar', 14) ?></button></td></tr>
+  <?php // 2.103 (l'usuari): modificar o esborrar una lectura, sempre amb la contrasenya ?>
+  <tr class="gedita" id="ed<?= (int)$g['id'] ?>" hidden><td colspan="11"><form method="post" action="<?= h($url) ?>" class="fila gasnou"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="modificar"><input type="hidden" name="id" value="<?= (int)$g['id'] ?>">
+    <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="fec" value="<?= h((string)$g['fec']) ?>" required></label>
+    <label class="c"><span><?= h(t('Km')) ?></span><input name="km" class="n" style="width:9ch" value="<?= h((string)$g['km']) ?>"></label>
+    <label class="c"><span><?= h(t('Litres')) ?></span><input name="litres" class="n" style="width:8ch" value="<?= h((string)(float)$g['litres']) ?>"></label>
+    <label class="c"><span><?= h(t('Preu per litre')) ?></span><input name="preu" class="n" style="width:8ch" value="<?= $g['preu'] !== null ? h((string)(float)$g['preu']) : '' ?>"></label>
+    <label class="c"><span><?= h(t('Import')) ?> €</span><input name="import" class="n" style="width:9ch" value="<?= h((string)(float)$g['import']) ?>"></label>
+    <label class="c"><span><?= h(t('Tiquet / factura')) ?></span><input name="doc" style="width:14ch" maxlength="30" value="<?= h((string)$g['doc']) ?>"></label>
+    <label class="c"><span><?= h(t('Contrasenya')) ?></span><input name="clau" class="pwd" style="width:10ch" required autocomplete="off"></label>
+    <button class="bcopia"><?= icona_f('ok', 16) ?> <?= h(t('Desar el canvi')) ?></button></form></td></tr>
+  <tr class="gedita" id="es<?= (int)$g['id'] ?>" hidden><td colspan="11"><form method="post" action="<?= h($url) ?>" class="fila gasnou"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="treure"><input type="hidden" name="id" value="<?= (int)$g['id'] ?>">
+    <span class="err"><?= h(t('Esborrar aquesta lectura (i les seves fotos)?')) ?></span>
+    <label class="c"><span><?= h(t('Contrasenya')) ?></span><input name="clau" class="pwd" style="width:10ch" required autocomplete="off"></label>
+    <button class="bcopia"><?= icona_f('esborrar', 16) ?> <?= h(t('Sí, esborrar')) ?></button></form></td></tr>
 <?php endforeach; if (!$gs): ?><tr><td colspan="11" class="mut"><?= h(t('Cap càrrega.')) ?></td></tr><?php endif; ?>
 </tbody></table>
 
@@ -93,4 +133,13 @@ $seg = (string)($v['g_seg'] ?? '');
     <td><?= h((string)$f['g_des']) ?></td><td><?= h((string)$f['alb_veh']) ?></td><td><?= h((string)$f['alb_ref']) ?></td><td class="n"><?= h($m2($f['alb_pts'])) ?></td></tr>
 <?php endforeach; ?></tbody></table><?php endif; ?>
 </div>
+<script>
+// 2.103: obrir la fila de modificar / esborrar una lectura (una sola oberta)
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-obre]'); if (!b) return;
+  var tr = document.getElementById(b.dataset.obre), obert = tr && !tr.hidden;
+  document.querySelectorAll('tr.gedita').forEach(function (x) { x.hidden = true; });
+  if (tr && !obert) { tr.hidden = false; var c = tr.querySelector('input[name=clau]'); var p = tr.querySelector('input:not([type=hidden])'); (p || c).focus(); }
+});
+</script>
 <?php finestra_fi(); foot();

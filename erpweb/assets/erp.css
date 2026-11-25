@@ -516,6 +516,8 @@ input.segavis,b.segavis{background:#ffd9d6;color:#b71c1c}
 .furgo table.llista{border-collapse:collapse;width:100%;font-size:14px}
 .furgo table.llista th,.furgo table.llista td{padding:3px 8px;border-bottom:1px solid #e3e8f0;text-align:left}
 .furgo table.llista .n{text-align:right}.furgo table.llista form{margin:0}
+.furgo td.gacc{white-space:nowrap}.furgo td.gacc .bcopia{padding:1px 6px;margin-right:3px}
+.furgo tr.gedita td{background:#fff8e6;padding:8px 10px}.furgo tr.gedita .err{padding:3px 8px;border-radius:4px}
 /* 2.91: Packing = ruta del dia (obpacking.php) */
 .obpack a.tb{text-decoration:none}
 .obpack .generada{display:block;font-size:13px;color:#1b5e20;font-weight:400}
