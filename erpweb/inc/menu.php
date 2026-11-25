@@ -262,7 +262,8 @@ const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; n
     ['Comanda Compra', 'obcompra.php?t=com', 'proveidors'], ['ETIQUETA', null, 'etiqueta'], ['Albarans de Compra', 'obcompra.php?t=alb', 'compra'],
     ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', 'encarrecs_display.php', 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
     ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],
-    ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['Magatzem', 'materia.php', 'compra'], ['__SORTIR__', '', '']];   // 1.92: Magatzem = matèries en ús (com FACWIN Alm2)
+    ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['Magatzem', 'materia.php', 'compra'], ['Repartiment', null, 'viatge'],   // 1.92: Magatzem = matèries en ús (com FACWIN Alm2)
+    ['', '', ''], ['', '', ''], ['__SORTIR__', '', '']];   // 2.59 (25/11/2026, l'usuari): botó Repartiment buit (encara no fet); SORTIR a baix a la dreta
 function marc_obrador(string $p): void {
     $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}
     $tr = terminal_actual();
