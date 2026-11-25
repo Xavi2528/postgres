@@ -2,6 +2,20 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.88: assentament automàtic de les factures (inc/comptabilitat.php)
+    'Comptabilitzada automàticament' => 'Contabilizada automáticamente', "No s'ha pogut fer l'assentament de la factura." => 'No se ha podido hacer el asiento de la factura.',
+    "Període tancat: la factura no s'ha comptabilitzat." => 'Periodo cerrado: la factura no se ha contabilizado.',
+    "La data és fora de l'exercici: la factura no s'ha comptabilitzat." => 'La fecha está fuera del ejercicio: la factura no se ha contabilizado.',
+    "El proveïdor no té subcompta comptable: la factura no s'ha comptabilitzat." => 'El proveedor no tiene subcuenta contable: la factura no se ha contabilizado.',
+    "El client no té subcompta comptable: la factura no s'ha comptabilitzat." => 'El cliente no tiene subcuenta contable: la factura no se ha contabilizado.',
+    "Hi ha descompte i el proveïdor no té subcompta de descomptes: la factura no s'ha comptabilitzat." => 'Hay descuento y el proveedor no tiene subcuenta de descuentos: la factura no se ha contabilizado.',
+    "Hi ha descompte i el client no té subcompta de descomptes: la factura no s'ha comptabilitzat." => 'Hay descuento y el cliente no tiene subcuenta de descuentos: la factura no se ha contabilizado.',
+    "L'IVA del %s%% no té subcompta (taula d'IVA): la factura no s'ha comptabilitzat." => 'El IVA del %s%% no tiene subcuenta (tabla de IVA): la factura no se ha contabilizado.',
+    "El recàrrec d'equivalència no té subcompta (taula d'IVA): la factura no s'ha comptabilitzat." => 'El recargo de equivalencia no tiene subcuenta (tabla de IVA): la factura no se ha contabilizado.',
+    "Factura sense línies i el proveïdor no té subcompta de despesa: la factura no s'ha comptabilitzat." => 'Factura sin líneas y el proveedor no tiene subcuenta de gasto: la factura no se ha contabilizado.',
+    "La línia de l'article %s no té subcompta de compra (fila del proveïdor, carpeta Comptabilitat): la factura no s'ha comptabilitzat." => 'La línea del artículo %s no tiene subcuenta de compra (fila del proveedor, carpeta Contabilidad): la factura no se ha contabilizado.',
+    "L'article %s no té subcompta de venda: la factura no s'ha comptabilitzat." => 'El artículo %s no tiene subcuenta de venta: la factura no se ha contabilizado.',
+    "L'assentament no quadra (%s €): revisa les línies. La factura no s'ha comptabilitzat." => 'El asiento no cuadra (%s €): revisa las líneas. La factura no se ha contabilizado.',
     // 2.87: altes des de la línia de compra (compra_alta.php, compra.js)
     'Alta article' => 'Alta artículo', "Donar d'alta l'article de la línia on ets (la que no en té, en groc)" => 'Dar de alta el artículo de la línea donde estás (la que no tiene, en amarillo)',
     "Aquest proveïdor no té l'article %s. Li afegeixo (fila nova)?" => 'Este proveedor no tiene el artículo %s. ¿Se lo añado (fila nueva)?',

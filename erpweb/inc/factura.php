@@ -59,6 +59,15 @@ function fac_apunt_bloqueig(int $any, string $k, string $apunt): ?string {
 }
 /** La factura està passada a comptabilitat? (no es pot tocar) */
 function fac_comptabilitzada(array $cab): bool { return strtoupper((string)($cab['alb_cont'] ?? '')) === 'S'; }
+/** 2.88: la factura no es pot tocar? Comptabilitzada per FACWIN (alb_cont 'S'), o amb apunts fets a mà / de FACWIN.
+ *  L'assentament AUTOMÀTIC (alb_cont 'A', lin_tras exacte '3/clau') no la bloqueja: es refà en desar-la. */
+function fac_bloquejada(int $any, string $k, ?array $cab = null): bool {
+    $cab = $cab ?? q1('SELECT alb_cont FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) ?? [];
+    $c = strtoupper((string)($cab['alb_cont'] ?? ''));
+    if ($c === 'S') return true;
+    if ($c === 'A') return (bool)q1('SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1', [$any, '3/' . $k . '-%']);
+    return (bool)q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, '3/' . $k, '3/' . $k . '-%']);
+}
 
 /**
  * Crea una factura amb uns albarans pendents (del mateix client). Suma els totals per tipus d'IVA dels albarans, posa el
@@ -90,6 +99,7 @@ function fac_crear(int $any, string $serie, int $cli, string $fec, array $albs, 
     fac_refer_albarans($any, $k);   // com FACWIN: les línies dels albarans es copien a la factura, sumades per article i preu
     if (function_exists('albpag_a_compte')) albpag_a_compte($any, $k);           // 1.42: el que ja s'ha cobrat dels albarans → entrega a compte
     venc_crear($any, $c, false);                                                 // venciments (Gestió Cobrament) i entregues a compte
+    fac_comptabilitzar($any, $k);                                                // 2.88: assentament automàtic
     return $k;
 }
 /**
@@ -121,6 +131,14 @@ function fac_recalcular(int $any, string $k): void {
     $ss = []; $vv = []; foreach ($set as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
     ex('UPDATE faccabc SET ' . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
     venc_crear($any, q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]), false);   // si ja hi ha cobraments, no es toquen
+    fac_comptabilitzar($any, $k);
+}
+/** 2.88 (l'usuari): la factura de venda es comptabilitza sola cada cop que es desa o es recalcula. Si no es pot, l'avís queda a cont_avis()
+ *  i la factura es desa igualment (mai fa fallar el desat). */
+function fac_comptabilitzar(int $any, string $k): void {
+    require_once __DIR__ . '/comptabilitat.php';
+    try { cont_avis(cont_factura_emesa($any, $k)); }
+    catch (Throwable $e) { error_log('erpweb factura comptabilitat: ' . $e->getMessage()); cont_avis(t('No s\'ha pogut fer l\'assentament de la factura.')); }
 }
 /** Desa les línies fetes a mà d'una factura (faclin, lin_dalb = 0). Les que vénen dels albarans no es toquen (es canvien a
  *  l'albarà, entrant-hi des de la factura). $ls: art, des, uni, en1, can, dev, pre, iva, dto. Dins d'una transacció. */
@@ -146,6 +164,7 @@ function fac_esborrar(int $any, string $k): void {
     if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
     if (fac_comptabilitzada($cab)) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot esborrar.');
     venc_esborrar($any, $k, false);
+    require_once __DIR__ . '/comptabilitat.php'; cont_esborrar($any, '3/' . $k);   // 2.88: i el seu assentament automàtic
     ex('UPDATE albcab SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?', [$any, $k]);
     ex('DELETE FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
     ex('DELETE FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);

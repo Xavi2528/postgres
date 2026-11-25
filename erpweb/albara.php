@@ -25,6 +25,8 @@ $fac = $COM ? '' : preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['fac'] ?? $
 function fac_modificable(int $any, string $f): bool {
     if ($f === '') return false;
     $fc = q1('SELECT alb_cont FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $f]); if (!$fc || strtoupper((string)$fc['alb_cont']) === 'S') return false;
+    // 2.88: l'assentament automàtic (alb_cont 'A', lin_tras exacte '3/clau') no bloqueja: es refà en desar la factura
+    if (strtoupper((string)$fc['alb_cont']) === 'A') return !q1('SELECT 1 x FROM diario WHERE `any` = ? AND lin_tras LIKE ? LIMIT 1', [$any, '3/' . $f . '-%']);
     return !q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, '3/' . $f, '3/' . $f . '-%']);   // 3/ = factura de venda (TrasCon.pas)
 }
 

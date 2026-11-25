@@ -33,7 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
     csrf_check();
     try { db()->beginTransaction(); $c = q1("SELECT alb_cont FROM `$tc` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
         if (!$c) throw new RuntimeException('Aquest document no existeix.'); if (strtoupper((string)$c['alb_cont']) === 'S') throw new RuntimeException('Ja està comptabilitzat: no es pot esborrar.');
-        if ($t === 'fac') venc_esborrar($any, $k, true);
+        if ($t === 'fac') { venc_esborrar($any, $k, true); require_once __DIR__ . '/inc/comptabilitat.php'; cont_esborrar($any, '0/' . $k); }   // 2.88: i el seu assentament automàtic
         if ($t === 'alb') ex("UPDATE albmped SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?", [$any, $k]);   // les comandes passades a aquest albarà tornen a quedar pendents
         ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]); ex("DELETE FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); db()->commit();
         header("Location: $url&esborrat=" . rawurlencode($k)); exit; }
@@ -128,6 +128,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         // 2.85 (l'usuari): l'albarà (i la factura) actualitzen el cost de la darrera compra de l'article i de la fila del proveïdor
         if ($t !== 'com') { require_once __DIR__ . '/inc/compres.php';
             try { compra_actualitzar_costos($tc, $tl, $any, $k); } catch (Throwable $e) { error_log('erpweb compra costos: ' . $e->getMessage()); } }
+        // 2.88 (l'usuari): la factura rebuda es comptabilitza sola en desar-la (si no es pot, s'avisa i la factura queda desada igualment)
+        $avisCont = '';
+        if ($t === 'fac') { require_once __DIR__ . '/inc/comptabilitat.php';
+            try { $avisCont = cont_factura_rebuda($any, $k); } catch (Throwable $e) { error_log('erpweb compra comptabilitat: ' . $e->getMessage()); $avisCont = t('No s\'ha pogut fer l\'assentament de la factura.'); } }
         // 2.81 (l'usuari): el PDF llegit amb «Llegir PDF» queda desat amb la factura (com si s'hagués pujat a «Document PDF»)
         // 2.83: aprèn l'article i la descripció de cada concepte del PDF (la propera factura d'aquest proveïdor ja sortirà amb els articles)
         if ($t === 'fac' && array_filter(array_column($ls, 'pdfk'))) {
@@ -146,11 +150,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
                 if (!move_uploaded_file($u['tmp_name'], $dir . '/' . pdf_noms_factura_compra($cab)[0])) error_log('erpweb compra: no s\'ha pogut desar el PDF de ' . $k);
         }
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
-        header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k)); exit;
+        header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k) . ($avisCont !== '' ? '&avisc=' . rawurlencode($avisCont) : '')); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb compra: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['desat'])) $msg = t('Document desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']);
 if (isset($_GET['esborrat'])) $msg = t('Document esborrat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['esborrat']);
+if (isset($_GET['avisc'])) $err = mb_substr((string)$_GET['avisc'], 0, 250);   // 2.88: la factura s'ha desat però no s'ha pogut comptabilitzar
 if (isset($_GET['pendent'])) $msg = t('Comanda creada amb el que falta') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['pendent']);
 $cab = $k !== '' ? q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]) : null;
 $nou = !$cab; $lin = $cab ? q("SELECT * FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]) : [];
@@ -164,7 +169,9 @@ $pdfUrl = (!$nou && $t === 'fac') ? 'pdf.php?t=fcomp&k=' . rawurlencode($k) : nu
 
 head($titol);
 $dk = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['dk'] ?? ''));   // document acabat de desar: enllaç per tornar-hi
-$avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="' . h($url) . '&amp;k=' . h(rawurlencode($dk)) . '" title="' . h(t('Tornar a obrir aquest document')) . '">' . h($msg) . '</a>' : h($msg)) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '') . ($bloc ? '<span class="err">' . h(t('Comptabilitzat: només consulta')) . '</span>' : '');
+$avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="' . h($url) . '&amp;k=' . h(rawurlencode($dk)) . '" title="' . h(t('Tornar a obrir aquest document')) . '">' . h($msg) . '</a>' : h($msg)) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '') . ($bloc ? '<span class="err">' . h(t('Comptabilitzat: només consulta')) . '</span>' : '')
+       . (!$nou && $t === 'fac' && strtoupper((string)($cab['alb_cont'] ?? '')) === 'A'   // 2.88: assentament automàtic (es refà en desar)
+          ? '<span class="okmsg cauto">' . h(t('Comptabilitzada automàticament')) . (($ap = q1('SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras = ? LIMIT 1', [$any, '0/' . $k])) ? ' · ' . h(t('Apunt')) . ' ' . h((string)$ap['lin_clave']) : '') . '</span>' : '');
 finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],

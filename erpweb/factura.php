@@ -64,7 +64,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         }
         $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
         if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
-        if (fac_comptabilitzada($cab) || q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, '3/' . $k, '3/' . $k . '-%'])) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot modificar.');
+        if (fac_bloquejada($any, $k, $cab)) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot modificar.');
         $teAlb = (bool)q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_fact = ? LIMIT 1', [$any, $k]);
         $set = ['alb_fec' => $fec, 'alb_dto' => $N($_POST['alb_dto'] ?? 0), 'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null];
         if (!$teAlb && (int)($_POST['alb_cli'] ?? 0)) {                       // sense albarans, el client es pot canviar
@@ -76,11 +76,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }
-        header('Location: factura.php?' . (!empty($_POST['seguent']) ? 'nou=1&desat=' : 'k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k)); exit;
+        $avc = function_exists('cont_avis') ? cont_avis() : '';   // 2.88: s'ha desat però no s'ha pogut comptabilitzar
+        header('Location: factura.php?' . (!empty($_POST['seguent']) ? 'nou=1&desat=' : 'k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k) . ($avc !== '' ? '&avisc=' . rawurlencode($avc) : '')); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb factura: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['esborrada'])) $msg = t('Factura esborrada') . ': ' . preg_replace('/[^A-Za-z0-9]/', '', (string)$_GET['esborrada']) . ' (' . t('els seus albarans tornen a estar pendents') . ')';
 if (isset($_GET['desat'])) $msg = t('Document desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']);
+if (isset($_GET['avisc'])) $err = mb_substr((string)$_GET['avisc'], 0, 250);
 if (isset($_GET['apunt_esb'])) $msg = t('Apunt esborrat') . ': ' . preg_replace('/[^A-Za-z0-9]/', '', (string)$_GET['apunt_esb']) . '. ' . t('La factura es pot tornar a passar a comptabilitat.');
 // Com els albarans (21/11/2026): s'entra amb una factura NOVA en blanc i el cursor al número. Enter = factura nova;
 // un número (o F2 cercar) obre aquella factura per modificar-la (si està comptabilitzada, només consulta).
@@ -94,7 +96,7 @@ fac_taula();
 $linAlb = []; $linMa = [];
 if ($cab) {
     // Tornant d'un albarà modificat des de la factura: es refan les seves línies i es recalcula (si no és comptabilitzada)
-    if (isset($_GET['recalc']) && !fac_comptabilitzada($cab) && !q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, '3/' . $k, '3/' . $k . '-%'])) {
+    if (isset($_GET['recalc']) && !fac_bloquejada($any, $k, $cab)) {
         try { db()->beginTransaction(); fac_refer_albarans($any, $k); fac_recalcular($any, $k); db()->commit();
               $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) ?? $cab; $msg = t('Factura recalculada amb els albarans') . ': ' . number_format((float)$cab['alb_pts'], 2, ',', '.'); }
         catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb factura recalc: ' . $e->getMessage()); $err = $e->getMessage(); }
@@ -122,7 +124,7 @@ if (!$nou) {
     }
 }
 // Comptabilitzada (marcada, o ja té l'apunt de comptabilitat): només consulta, i als albarans no s'hi pot anar
-$bloc = !$nou && (fac_comptabilitzada($cab) || $apunt);
+$bloc = !$nou && fac_bloquejada($any, $k, $cab);   // 2.88: l'assentament automàtic no bloqueja (es refà en desar)
 $albs = !$nou ? q('SELECT alb_clave, alb_serie, alb_num, alb_fec, alb_pts FROM albcab WHERE `any` = ? AND alb_fact = ? ORDER BY alb_fec, alb_num', [$any, $k]) : [];
 $ant = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 $seg = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
@@ -186,7 +188,8 @@ document.addEventListener('DOMContentLoaded', function () {
     <button type="button" id="bcopc" class="bcopia" title="<?= h(t('Copiar les línies d\'una factura anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar factura')) ?></button><?php endif; // F3 articles del client i F2 tots els articles: només amb el teclat (sense botons, demanat per l'usuari) ?>    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:32ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <?php if (!$nou): // Comptabilitat (21/11/2026): vermell = comptabilitzada (amb l'apunt i el botó per esborrar-lo), verd = pendent ?>
-    <span class="comptab <?= $bloc ? 'si' : 'no' ?>"><?= $bloc ? h(t('Comptabilitzada')) . ($apunts ? ' · ' . h(t(count($apunts) > 1 ? 'Apunts' : 'Apunt')) : '') : h(t('Pendent de comptabilitzar')) ?>
+    <span class="comptab <?= $bloc ? 'si' : ($apunts ? 'auto' : 'no') ?>"><?= $bloc ? h(t('Comptabilitzada')) . ($apunts ? ' · ' . h(t(count($apunts) > 1 ? 'Apunts' : 'Apunt')) : '')
+        : ($apunts ? h(t('Comptabilitzada automàticament')) . ' · ' . h(t('Apunt')) : h(t('Pendent de comptabilitzar'))) ?>
       <?php foreach ($apunts as $a): $ac = (string)$a['lin_clave']; $mot = fac_apunt_bloqueig($any, $k, $ac); ?>
       <button type="button" class="apnum" data-ap="<?= h($ac) ?>" data-veure="apunts.php?s=<?= preg_match('/^B/i', $ac) ? 'B' : 'A' ?>&amp;n=<?= h(rawurlencode(preg_replace('/\D/', '', $ac))) ?>"
         data-tit="<?= h(t('Apunt') . ' ' . $ac . ($a['fec'] ? ' · ' . date('d/m/Y', strtotime((string)$a['fec'])) : '')) ?>" data-motiu="<?= h($mot !== null ? t($mot) : '') ?>"
