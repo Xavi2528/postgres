@@ -4,7 +4,7 @@
 require __DIR__ . '/inc/app.php';
 require_login();
 head('Repartiment');
-$botons = [['Picking', null, 'llistat'], ['Packing', null, 'compra']];
+$botons = [['Picking', 'obpicking.php', 'llistat'], ['Packing', null, 'compra']];
 ?>
 <div class="obbotons obrepart">
   <h2 class="obnom"><?= h(t('Repartiment')) ?></h2>

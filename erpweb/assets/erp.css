@@ -642,3 +642,10 @@ body.dins .finestra > .ftitol{display:none}
 .feines .fdreta{flex:1 0 0;min-width:8px}
 /* Barra d'accessos: Sortir a la dreta de tot, despres de l'Exercici (22/11/2026) */
 .barra .bsortir{flex:none;margin-left:6px;border-left:1px solid var(--line)}
+
+/* 2.61 Picking de l'Obrador (obpicking.php): filtres grans per a pantalla tàctil */
+.fitxa.obpicking{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:14px 18px;font-size:20px}
+.fitxa.obpicking label.c{display:flex;align-items:center;gap:12px}.fitxa.obpicking label.c>span{min-width:6em;font-weight:700}
+.fitxa.obpicking input[type=date],.fitxa.obpicking select{font-size:20px;padding:6px 8px;min-width:280px}
+.fitxa.obpicking fieldset{display:flex;flex-wrap:wrap;gap:10px 22px;padding:8px 14px}.fitxa.obpicking .viatges{display:flex;flex-wrap:wrap;gap:10px 18px}
+.fitxa.obpicking input[type=radio],.fitxa.obpicking input[type=checkbox]{width:24px;height:24px;vertical-align:middle}

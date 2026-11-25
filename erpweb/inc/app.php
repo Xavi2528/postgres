@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.60 · 25/11/2026';   // 2.60: Obrador › Repartiment amb Picking i Packing (buits)
+const ERP_VERSION = '2.61 · 25/11/2026';   // 2.61: Obrador › Repartiment › Picking (Llistat de Repartiment: data, totals/detallats, ruta, viatge, vehicle)
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';

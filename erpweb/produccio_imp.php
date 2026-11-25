@@ -34,7 +34,16 @@ $capBase = fn(int $n, string $cols) => '<div class="lcap"><h1>' . h($titol) . '<
 $pagines = [];
 if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
 elseif (!$rs) $pagines = ['<div class="lfull">' . $capBase(1, '') . '<tr><td>' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
-elseif ($rep) {
+elseif ($rep && ($g['tipus'] ?? '') === 'tot') {
+    // ---- 2.61 (25/11/2026, l'usuari: Picking de l'Obrador «totals o detallats»): Totals = cada article amb la quantitat total, sense columnes de clients ----
+    $arts = []; foreach ($rs as $r) { $a = (int)$r['art']; $arts[$a] ??= ['des' => $r['des'], 'q' => 0.0]; $arts[$a]['q'] += (float)$r['q']; }
+    if (($g['ord'] ?? '') === 'alfa') uasort($arts, fn($x, $y) => strcmp((string)$x['des'], (string)$y['des'])); else ksort($arts);
+    $cols = '<colgroup><col style="width:16mm"><col><col style="width:28mm"></colgroup><thead><tr><th>' . h(t('Art.')) . '</th><th>' . h(t('Descripció')) . '</th><th class="n">' . h(t('Total')) . '</th></tr></thead>';
+    $files = []; $tot = 0.0;
+    foreach ($arts as $a => $x) { if (!$x['q']) continue; $tot += $x['q']; $files[] = '<tr><td>' . $a . '</td><td>' . h((string)$x['des']) . '</td><td class="n"><b>' . $q0($x['q']) . '</b></td></tr>'; }
+    $files[] = '<tr class="ltot"><td></td><td>' . h(t('TOTAL')) . '</td><td class="n">' . $q0($tot) . '</td></tr>';
+    $pagines = llistat_pagines(fn($n) => $capBase($n, $cols), $files, 46);
+} elseif ($rep) {
     // ---- Repartiment: articles (files) × clients (columnes), 8 clients per full ----
     $arts = []; $clis = []; $q = [];
     foreach ($rs as $r) { $arts[(int)$r['art']] = $r['des']; $clis[(int)$r['cli']] = !empty($g['nomcli']) ? mb_substr((string)($r['nom'] ?: $r['raz']), 0, 10) : (string)$r['cli']; $q[(int)$r['art']][(int)$r['cli']] = (float)$r['q']; }
