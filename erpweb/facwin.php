@@ -169,7 +169,9 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
 <script>
 (function () {
   var f = document.getElementById('fitxa'), csrf = f.dataset.csrf, fit = document.getElementById('fwfit'), est = document.getElementById('fwestat'), ll = document.getElementById('fwllista');
-  var paquets = [];   // [{nom, taules:[...]}]
+  var paquets = [], nId = 0;   // [{nom, taules:[...]}]
+  // 2.71 (l'usuari ha de poder deixar fora taules que ha tocat a fleca360: plantilles, predefinits...): casella per taula
+  ll.addEventListener('change', function (ev) { var c = ev.target.closest('.fwtria'); if (!c) return; paquets.forEach(function (p) { p.taules.forEach(function (t) { if (t.id === +c.dataset.id) t.no = !c.checked; }); }); pinta(); });
   var T = <?= json_encode(['puja' => t('Pujant'), 'obre' => t('Obrint'), 'mira' => t('Mirant'), 'entra' => t('Entrant'), 'fet' => t('Fet'), 'cap' => t('Tria primer els paquets.'), 'res' => t('No falta res.'), 'segur' => t('S\'entraran %s files que falten. Continuar?'), 'error' => t('Error')], JSON_UNESCAPED_UNICODE) ?>;
   var post = function (dades) { var fd = new FormData(); fd.append('csrf', csrf); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
     return fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); };
@@ -179,8 +181,8 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
     var h = '';
     // 2.70 (l'usuari: «no sé si están todas las filas»): a dalt les taules on falta alguna cosa (les que més), després les que ja estan bé
     // i, plegades al final, les que no es passen
-    var cap = '<thead><tr><th>Fitxer</th><th>Taula</th><th class="n">Al paquet</th><th class="n">Des de la data</th><th class="n">Falten</th><th class="n">Entrades</th><th>Estat</th></tr></thead>';
-    var fila = function (t) { return '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + '"><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + esc(t.desti ? (t.estat || '') : t.motiu) + '</td></tr>'; };
+    var cap = '<thead><tr><th title="' + <?= json_encode(t('Entrar')) ?> + '">✓</th><th>Fitxer</th><th>Taula</th><th class="n">Al paquet</th><th class="n">Des de la data</th><th class="n">Falten</th><th class="n">Entrades</th><th>Estat</th></tr></thead>';
+    var fila = function (t) { return '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + (t.no ? ' fwno' : '') + '"><td>' + (t.desti && t.falten ? '<input type="checkbox" class="fwtria" data-id="' + t.id + '"' + (t.no ? '' : ' checked') + ' title="' + <?= json_encode(t('Entrar aquesta taula')) ?> + '">' : '') + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + esc(t.desti ? (t.estat || '') : t.motiu) + '</td></tr>'; };
     paquets.forEach(function (p) {
       var bones = p.taules.filter(function (t) { return t.desti; }), salta = p.taules.filter(function (t) { return !t.desti; });
       var falta = bones.filter(function (t) { return t.falten; }).sort(function (a, b) { return b.falten - a.falten; });
@@ -203,7 +205,7 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
         avisa(T.obre + ' ' + fl.name + '…');
         var j = await post({ a: 'obrir', nom: fl.name });
         document.getElementById('fwany').value = j.any;
-        paquets.push({ nom: fl.name, botiga: j.botiga, taules: j.taules }); pinta();
+        j.taules.forEach(function (t) { t.id = ++nId; }); paquets.push({ nom: fl.name, botiga: j.botiga, taules: j.taules }); pinta();
       }
       avisa('');
     } catch (e) { avisa(T.error + ': ' + e.message, true); }
@@ -214,7 +216,7 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
     var des = document.getElementById('fwdes').value, any = document.getElementById('fwany').value, suma = 0;
     for (var p of paquets) for (var t of p.taules) {
       if (!t.desti) continue;
-      if (accio === 'entrar' && !t.falten) continue;
+      if (accio === 'entrar' && (!t.falten || t.no)) continue;   // 2.71: les taules desmarcades no entren
       t.filtrades = 0; t.falten = 0; if (accio === 'entrar') t.entrades = 0; t.estat = '…'; pinta();
       var off = 0, fi = false;
       while (!fi) {
@@ -232,7 +234,7 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
   document.getElementById('fwentrar').addEventListener('click', async function () {
     try {
       var s = 0, mirat = paquets.length && paquets.every(function (p) { return p.taules.every(function (t) { return !t.desti || t.falten != null; }); });
-      if (!mirat) s = await recorre('mirar'); else paquets.forEach(function (p) { p.taules.forEach(function (t) { s += t.falten || 0; }); });
+      if (!mirat) s = await recorre('mirar'); else paquets.forEach(function (p) { p.taules.forEach(function (t) { if (!t.no) s += t.falten || 0; }); });
       if (!paquets.length) return;
       if (!s) { avisa(T.res); return; }
       var si = window.erpPregunta ? await window.erpPregunta(T.segur.replace('%s', s)) : confirm(T.segur.replace('%s', s)); if (!si) return;
