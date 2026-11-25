@@ -2,6 +2,13 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.87: altes des de la línia de compra (compra_alta.php, compra.js)
+    'Alta article' => 'Alta artículo', "Donar d'alta l'article de la línia on ets (la que no en té, en groc)" => 'Dar de alta el artículo de la línea donde estás (la que no tiene, en amarillo)',
+    "Aquest proveïdor no té l'article %s. Li afegeixo (fila nova)?" => 'Este proveedor no tiene el artículo %s. ¿Se lo añado (fila nueva)?',
+    "Posa't a la línia sense article (en groc) que vols donar d'alta." => 'Ponte en la línea sin artículo (en amarillo) que quieres dar de alta.',
+    "Donar d'alta l'article «%s» (de compra) per a aquest proveïdor?" => '¿Dar de alta el artículo «%s» (de compra) para este proveedor?',
+    "Article %s donat d'alta. Quan puguis, completa'n la fitxa (grup, subcomptes...)." => 'Artículo %s dado de alta. Cuando puedas, completa su ficha (grupo, subcuentas...).',
+    'La línia no té descripció.' => 'La línea no tiene descripción.', 'Acció no vàlida.' => 'Acción no válida.', "No s'ha pogut fer l'alta." => 'No se ha podido hacer el alta.',
     // 2.86: Incidències Articles Compra (incidencies.php)
     'Tornar a revisar' => 'Volver a revisar', 'Incidència treta.' => 'Incidencia quitada.', 'Revisades %d incidències.' => 'Revisadas %d incidencias.',
     'No hi ha cap tarifa de venda fora del marge comercial.' => 'No hay ninguna tarifa de venta fuera del margen comercial.',

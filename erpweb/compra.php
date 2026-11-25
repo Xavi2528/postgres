@@ -199,6 +199,8 @@ if ($difs) {
   data-msg-com-prov="<?= h(t('Primer posa el proveïdor.')) ?>" data-msg-com-cap="<?= h(t('Aquest proveïdor no té comandes pendents.')) ?>"
   data-msg-com-titol="<?= h(t('Comandes pendents')) ?>" data-msg-com-ok="<?= h(t('Passar a l\'albarà')) ?>" data-k="<?= h($nou ? '' : $k) ?>"
   data-msg-cop-titol="<?= h(t(['com' => 'Copiar comanda', 'alb' => 'Copiar albarà', 'fac' => 'Copiar factura'][$t])) ?>" data-msg-cop-cap="<?= h(t('Aquest proveïdor no té documents anteriors.')) ?>"
+  data-msg-altafila="<?= h(t('Aquest proveïdor no té l\'article %s. Li afegeixo (fila nova)?')) ?>" data-msg-altaqual="<?= h(t('Posa\'t a la línia sense article (en groc) que vols donar d\'alta.')) ?>"
+  data-msg-altaart="<?= h(t('Donar d\'alta l\'article «%s» (de compra) per a aquest proveïdor?')) ?>" data-msg-altafet="<?= h(t('Article %s donat d\'alta. Quan puguis, completa\'n la fitxa (grup, subcomptes...).')) ?>"
   data-msg-pacte="<?= h(t('Pactat %p · Factura %f · Diferència %d')) ?>" data-msg-pacmes="<?= h(t('%n línies més cares que el pactat: %i € de més. Cal reclamar-ho al proveïdor.')) ?>"
   data-msg-pacmenys="<?= h(t('%n línies més barates que el pactat: %i €.')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
@@ -233,6 +235,7 @@ if ($difs) {
     <button type="button" id="bartp" class="bcopia" title="<?= h(t('Articles que serveix aquest proveïdor')) ?> (F3)"><?= icona_f('cercar', 16) ?> <?= h(t('Articles del proveïdor')) ?> (F3)</button>
     <button type="button" id="barts" class="bcopia" title="<?= h(t('Tots els articles, amb els proveïdors que els serveixen')) ?> (F2)"><?= icona_f('cercar', 16) ?> <?= h(t('Tots els articles')) ?> (F2)</button>
     <?php if ($nou): // copiar: només en un document nou (demanat per l'usuari) ?><button type="button" id="bcopc" class="bcopia" title="<?= h(t(['com' => 'Copiar les línies d\'una comanda anterior d\'aquest proveïdor', 'alb' => 'Copiar les línies d\'un albarà anterior d\'aquest proveïdor', 'fac' => 'Copiar les línies d\'una factura anterior d\'aquest proveïdor'][$t])) ?>"><?= icona_f('albara', 16) ?> <?= h(t(['com' => 'Copiar comanda', 'alb' => 'Copiar albarà', 'fac' => 'Copiar factura'][$t])) ?></button><?php endif; ?>
+    <button type="button" id="baltaart" class="bcopia" title="<?= h(t('Donar d\'alta l\'article de la línia on ets (la que no en té, en groc)')) ?>"><?= icona_f('nou', 16) ?> <?= h(t('Alta article')) ?></button>
     <button type="button" id="bcxenv" class="bcopia" aria-pressed="true" title="<?= h(t('Veure o amagar les columnes Caixa i Env.')) ?>"><?= h(t('Caixa i envàs')) ?>: <b class="sino"><?= h(t('Sí')) ?></b></button>
     <?php if ($t === 'alb'): ?><button type="button" id="bcom" class="bcopia" title="<?= h(t('Passar les comandes pendents d\'aquest proveïdor a l\'albarà')) ?>"><?= icona_f('compra', 16) ?> <?= h(t('Passar comandes')) ?></button><?php endif; ?>
   </div><?php endif; ?>

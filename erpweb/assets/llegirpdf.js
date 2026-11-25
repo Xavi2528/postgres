@@ -255,7 +255,7 @@
           var trs = ls2.length ? c.posaLinies(ls2) : [];
           trs.forEach(function (tr, i) {
             var L = ls2[i];
-            if (L._sense) { tr.classList.add('pdfsense'); tr.dataset.pdfpre = (+L.pre).toFixed(3); tr.dataset.pdfdto = L.dto ? (+L.dto).toFixed(2) : ''; }
+            if (L._sense) { tr.classList.add('pdfsense'); tr.dataset.pdfpre = (+L.pre).toFixed(3); tr.dataset.pdfdto = L.dto ? (+L.dto).toFixed(2) : ''; tr.dataset.pdfdes = String(L.des || '').slice(0, 40); }
             if (L._fila && +L._fila.pac > 0) { tr.dataset.pac = L._fila.pac; tr.dataset.pacd = L._fila.pacd || ''; tr.dataset.paca = L._fila.paca || ''; }   // avís del preu pactat
             // concepte i codi del proveïdor amagats a la línia: en desar, la Oficina aprèn l'article/fila i guarda el codi a la fila (compra.php)
             var ia = tr.querySelector('input[name$="[art]"]');

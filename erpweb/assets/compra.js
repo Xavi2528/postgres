@@ -68,6 +68,15 @@
     api('f=preucompra&art=' + encodeURIComponent(art) + '&prov=' + encodeURIComponent(prov.value) + (nfila ? '&num=' + nfila : '')).then(function (d) {
       if (d.error) { pregunta(d.error, true).then(function () { i.value = ''; i.focus(); }); return; }
       i.value = art + (d.num ? '/' + d.num : '');
+      // 2.87 (l'usuari): el proveïdor no té fila per a aquest article → preguntar si se li crea (amb la descripció, el preu i el codi de la línia)
+      if (!d.num && prov.value.trim()) {
+        var desPdf = tr.dataset.pdfdes || '', prePdf = tr.dataset.pdfpre || '';
+        pregunta((form.dataset.msgAltafila || 'Aquest proveïdor no té l\'article %s. Li afegeixo (fila nova)?').replace('%s', art + ' ' + d.des)).then(function (si) {
+          if (!si) return;
+          altaCompra({ acc: 'fila', art: art, des: desPdf || val(tr, 'des'), pre: prePdf || val(tr, 'pre'), env: val(tr, 'env'), dto: tr.dataset.pdfdto || val(tr, 'dto'), cfab: refDe(tr) })
+            .then(function (x) { if (x) { i.value = x.art + '/' + x.num; if (desPdf) q(tr, 'des').value = desPdf.slice(0, 35); } });
+        });
+      }
       if (d.pac) { tr.dataset.pac = d.pac.p; tr.dataset.pacd = d.pac.d || ''; tr.dataset.paca = d.pac.a || ''; } else { delete tr.dataset.pac; delete tr.dataset.pacd; delete tr.dataset.paca; }
       q(tr, 'des').value = d.des; q(tr, 'pre').value = d.pre.toFixed(3); q(tr, 'iva').value = d.iva; if (!q(tr, 'dto').value) q(tr, 'dto').value = d.dto ? d.dto.toFixed(2) : '';
       if (!q(tr, 'env').value && d.env) q(tr, 'env').value = d.env;
@@ -168,6 +177,32 @@
     enfoca(afegeix());
     return fetes;
   }
+  // ---- 2.87 (l'usuari): altes des de la línia, sempre preguntant (compra_alta.php) ----
+  function val(tr, c) { var x = q(tr, c); return x ? x.value : ''; }
+  function refDe(tr) { var h = tr.querySelector('input[name$="[pdfref]"]'); return h ? h.value : ''; }
+  function altaCompra(dades) {
+    var fd = new FormData(); var cs = form.querySelector('input[name="csrf"]'); fd.append('csrf', cs ? cs.value : ''); fd.append('prov', prov.value.trim());
+    Object.keys(dades).forEach(function (k) { fd.append(k, dades[k] == null ? '' : dades[k]); });
+    return fetch('compra_alta.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json(); })
+      .then(function (x) { if (x.error) { pregunta(x.error, true); return null; } return x; }).catch(function () { return null; });
+  }
+  // Botó «Alta article»: la línia on s'és té descripció però no article → es dona d'alta l'article (de compra) i la fila del proveïdor
+  var balta = document.getElementById('baltaart');
+  if (balta) balta.addEventListener('click', function () {
+    if (senseProv()) return;
+    var tr = actual && tbody.contains(actual) ? actual : null;
+    if (!tr || q(tr, 'art').value.trim() || !q(tr, 'des').value.trim()) { pregunta(form.dataset.msgAltaqual || 'Posa\'t a la línia sense article (en groc) que vols donar d\'alta.', true); return; }
+    var des = tr.dataset.pdfdes || q(tr, 'des').value.trim();
+    pregunta((form.dataset.msgAltaart || 'Donar d\'alta l\'article «%s» (de compra) per a aquest proveïdor?').replace('%s', des)).then(function (si) {
+      if (!si) return;
+      altaCompra({ acc: 'article', des: des, pre: val(tr, 'pre'), env: val(tr, 'env'), dto: val(tr, 'dto'), iva: val(tr, 'iva'), cfab: refDe(tr) }).then(function (x) {
+        if (!x) return;
+        q(tr, 'art').value = x.art + '/' + x.num; tr.classList.remove('pdfsense');
+        pregunta((form.dataset.msgAltafet || 'Article %s donat d\'alta. Quan puguis, completa\'n la fitxa (grup, subcomptes...).').replace('%s', x.art), true)
+          .then(function () { window.open('articles.php?c=' + x.art, '_blank'); });
+      });
+    });
+  });
   // 2.83: avís del pactat en obrir la factura i quan canvia la Data Fra (el pactat va per períodes)
   Array.prototype.forEach.call(tbody.rows, pacte); avisPactes();
   var dff = form.querySelector('input[name="alb_fecf"]'); if (dff) dff.addEventListener('change', function () { Array.prototype.forEach.call(tbody.rows, pacte); avisPactes(); });
