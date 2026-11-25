@@ -91,4 +91,7 @@
   var bi = document.getElementById('bins'), bf = document.getElementById('bf8');
   if (bi) bi.addEventListener('click', afegeix); if (bf) bf.addEventListener('click', treu);
   var primer = tbody.querySelector('input.q'); if (primer) { resum(primer.closest('tr')); }
+  // 25/11/2026 (l'usuari): després d'esborrar la plantilla (o si el client encara no en té) es queda a la plantilla del client,
+  //   amb una línia nova a punt per escriure el primer article: així es fa la plantilla nova
+  else afegeix();
 })();
