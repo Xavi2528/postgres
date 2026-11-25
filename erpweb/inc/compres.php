@@ -51,9 +51,9 @@ function furgo_dir_fotos(): string {
     $base = (string)(cfg('pdf_dir') ?: dirname(__DIR__, 3) . '/fleca360-pdf');
     return rtrim($base, '/\\') . '/' . (preg_replace('/[^A-Za-z0-9_-]/', '', empresa_actual()) ?: '1') . '/gasoil';
 }
-/** Furgonetes amb l'assegurança vençuda o que venç d'aquí a 30 dies (per l'avís en entrar). */
+/** 2.99 (l'usuari): furgonetes amb l'assegurança que VENÇ AVUI (o ja ha vençut i encara no s'ha dit que s'ha renovat). */
 function furgo_avisos(): array {
-    try { furgo_columnes(); return q("SELECT g_mat, g_des, g_seg FROM vehiculo WHERE g_seg IS NOT NULL AND g_seg <= DATE_ADD(CURDATE(), INTERVAL 30 DAY) ORDER BY g_seg"); } catch (Throwable $e) { return []; }
+    try { furgo_columnes(); return q("SELECT g_mat, g_des, g_seg FROM vehiculo WHERE g_seg IS NOT NULL AND g_seg <= CURDATE() ORDER BY g_seg"); } catch (Throwable $e) { return []; }
 }
 
 // ---- 2.86 (l'usuari): Incidències Articles Compra (com FACWIN, taula ALBMI) ----

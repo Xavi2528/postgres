@@ -5,8 +5,18 @@ require_login();
 // Sessió de BOTIGA (des del TPV): «Sortir» de Fabricació / Compres torna a la caixa (Funcions)
 if (!empty($_SESSION['botiga'])) { header('Cache-Control: no-store'); echo '<!doctype html><meta charset="utf-8"><title>fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} top.location.replace("pont.php?sortir=1");</script><a href="pont.php?sortir=1" target="_top">TPV</a>'; exit; }
 head('Inici');
-$f = null; $err = '';
+$f = null; $err = ''; $msgSeg = '';
 try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->getMessage()); $err = motivo_bd($e); }
+// 2.99 (l'usuari): assegurança de la furgoneta: el dia que venç es pregunta si ja s'ha fet; Sí → passa a l'any següent
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') === 'seg_fet') {
+    csrf_check(); require_once __DIR__ . '/inc/compres.php';
+    $mt = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string)($_POST['mat'] ?? '')));
+    try { ex('UPDATE vehiculo SET g_seg = DATE_ADD(g_seg, INTERVAL 1 YEAR) WHERE g_mat = ? AND g_seg IS NOT NULL', [$mt]);
+          $nv = q1('SELECT g_des, g_seg FROM vehiculo WHERE g_mat = ?', [$mt]);
+          registre('furgo_assegurança', "$mt renovada fins " . ($nv['g_seg'] ?? ''));
+          if ($nv) $msgSeg = sprintf(t('Assegurança de %s anotada: el proper venciment és el %s.'), (string)$nv['g_des'], date('d/m/Y', strtotime((string)$nv['g_seg']))); }
+    catch (Throwable $e) { error_log('erpweb seg: ' . $e->getMessage()); }
+}
 ?>
 <?php // Com a FACWIN, la zona de treball buida; només s'hi posa un avís si la base no respon ?>
 <?php if ($err): ?><div class="benvinguda"><p class="err"><?= h($err) ?></p></div>
@@ -15,9 +25,15 @@ try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->
     // 2.86 (l'usuari, com FACWIN en entrar): avís de tarifes de venda fora del marge comercial (una vegada per sessió)
     if (empty($_SESSION['avis_incid'])) { $_SESSION['avis_incid'] = 1; require_once __DIR__ . '/inc/compres.php';
         if (($ni = compra_incid_compte()) > 0): ?><div class="benvinguda avisincid"><p class="err"><?= h(t('Tens TARIFES DE VENDA fora de marge comercial, ves a Magatzem,Incidències !!')) ?></p>
-        <p><a class="bcopia" href="incidencies.php"><?= icona_f('compra', 16) ?> <?= h(t('Incidències Articles Compra')) ?> (<?= $ni ?>)</a></p></div><?php endif;
-        // 2.92 (l'usuari): avís de l'assegurança de les furgonetes (vençuda o d'aquí a 30 dies)
-        foreach (furgo_avisos() as $fa): ?><div class="benvinguda avisincid"><p class="err"><?= h(sprintf(t('L\'assegurança de la furgoneta %s (%s) venç el %s.'), (string)$fa['g_des'], (string)$fa['g_mat'], date('d/m/Y', strtotime((string)$fa['g_seg'])))) ?>
-        <a class="bcopia" href="vehicles.php?t=veh"><?= h(t('Furgonetes')) ?></a></p></div><?php endforeach; } ?>
+        <p><a class="bcopia" href="incidencies.php"><?= icona_f('compra', 16) ?> <?= h(t('Incidències Articles Compra')) ?> (<?= $ni ?>)</a></p></div><?php endif; }
+    // 2.99 (l'usuari): «només ha d'avisar el dia que compleix i preguntar si ja s'ha fet, sí o no, i passa al següent any»
+    // (una vegada per sessió; amb «No» es tornarà a preguntar la propera vegada que s'entri)
+    if ($msgSeg !== '') echo '<div class="benvinguda"><p class="okmsg">' . h($msgSeg) . '</p></div>';
+    if (empty($_SESSION['avis_seg']) || $msgSeg !== '') { $_SESSION['avis_seg'] = 1; require_once __DIR__ . '/inc/compres.php';
+        foreach (furgo_avisos() as $fa): ?><div class="benvinguda avisincid avisseg"><p class="err"><?= h(sprintf(t('Avui venç l\'assegurança de la furgoneta %s (%s). Ja s\'ha fet?'), (string)$fa['g_des'], (string)$fa['g_mat'])) ?>
+          <?= $fa['g_seg'] < date('Y-m-d') ? '<small>(' . h(t('venia el')) . ' ' . h(date('d/m/Y', strtotime((string)$fa['g_seg']))) . ')</small>' : '' ?></p>
+        <form method="post" class="fila"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="seg_fet"><input type="hidden" name="mat" value="<?= h((string)$fa['g_mat']) ?>">
+          <button class="bcopia"><?= icona_f('ok', 16) ?> <?= h(t('Sí, ja està fet (passa a l\'any que ve)')) ?></button>
+          <button type="button" class="bcopia" onclick="this.closest('.avisseg').remove()"><?= icona_f('esborrar', 16) ?> <?= h(t('No, encara no')) ?></button></form></div><?php endforeach; } ?>
 <?php endif; ?>
 <?php foot();

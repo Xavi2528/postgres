@@ -57,7 +57,7 @@ $seg = (string)($v['g_seg'] ?? '');
 ?>
 <div class="furgo">
 <p class="fcap"><b><?= h((string)$v['g_des']) ?></b> · <?= h($mat) ?> · <?= h((string)($v['g_mar'] ?? '')) ?> · <?= h(t('Km')) ?> <b><?= h($m2($v['g_km'] ?? null, 0)) ?></b>
-  · <?= h(t('Assegurança')) ?>: <?= $seg ? '<b class="' . ($seg <= date('Y-m-d', strtotime('+30 days')) ? 'segavis' : '') . '">' . h($dt($seg)) . '</b>' : h(t('sense data')) ?></p>
+  · <?= h(t('Assegurança')) ?>: <?= $seg ? '<b class="' . ($seg <= date('Y-m-d') ? 'segavis' : '') . '">' . h($dt($seg)) . '</b>' : h(t('sense data')) ?></p>
 
 <h3><?= h(t('Càrregues de gasoil')) ?></h3>
 <p class="fres"><?= h(t('Consum')) ?>: <b><?= $cons !== null ? h($m2($cons) . ' l/100 km') : '—' ?></b> · <?= h(t('Cost per km')) ?>: <b><?= $costKm !== null ? h($m2($costKm, 3) . ' €') : '—' ?></b>

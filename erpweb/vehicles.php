@@ -66,7 +66,7 @@ finestra($C['titol'], 'eines', [['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['
       . '<input name="f[' . $i . '][' . $c . ']" value="' . h((string)($r[$c] ?? '')) . '" style="width:' . ($c === 'g_seg' ? 17 : min(30, $mi + 2)) . 'ch"'   /* 2.96: la data de l'assegurança es veia tallada */ . (in_array($c, ['g_cod', 'g_km'], true) ? ' class="n"' : '')
       . ($t === 'rep' && $c === 'g_cod' ? ' data-cerca="treballadors" data-cerca-titol="' . h(t('Cercar treballador')) . ' (F2)" title="F2: ' . h(t('Cercar treballador')) . '"' : '')
       . ($t === 'rep' && $c === 'g_des' ? ' readonly tabindex="-1" class="rdtreb"' : '')
-      . ($c === 'g_seg' ? ' type="date"' . (!empty($r['g_seg']) && $r['g_seg'] <= date('Y-m-d', strtotime('+30 days')) ? ' class="segavis" title="' . h(t('L\'assegurança venç aviat o ja ha vençut')) . '"' : '') : '') . '></td>'; ?>
+      . ($c === 'g_seg' ? ' type="date"' . (!empty($r['g_seg']) && $r['g_seg'] <= date('Y-m-d') ? ' class="segavis" title="' . h(t('L\'assegurança ha vençut (cal dir a l\'avís si ja s\'ha fet)')) . '"' : '') : '') . '></td>'; ?>
     <td><?= $r ? '<label class="k"><input type="checkbox" name="f[' . $i . '][x]" value="1"> ' . icona_f('esborrar', 16) . '</label>' : '' ?></td>
     <?php if ($t === 'veh'): ?><td><?= $r && !empty($r['g_mat']) ? '<a class="bcopia" href="furgoneta.php?m=' . h(rawurlencode((string)$r['g_mat'])) . '">' . icona_f('llistat', 16) . ' ' . h(t('Gasoil i factures')) . '</a>' : '' ?></td><?php endif; ?></tr>
 <?php endforeach; ?>

@@ -3,6 +3,10 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     'Transports' => 'Transportes',   // 2.94
+    "Avui venç l'assegurança de la furgoneta %s (%s). Ja s'ha fet?" => 'Hoy vence el seguro de la furgoneta %s (%s). ¿Ya se ha hecho?', 'venia el' => 'vencía el',
+    "Sí, ja està fet (passa a l'any que ve)" => 'Sí, ya está hecho (pasa al año que viene)', 'No, encara no' => 'No, todavía no',
+    'Assegurança de %s anotada: el proper venciment és el %s.' => 'Seguro de %s anotado: el próximo vencimiento es el %s.',
+    "L'assegurança ha vençut (cal dir a l'avís si ja s'ha fet)" => 'El seguro ha vencido (hay que decir en el aviso si ya se ha hecho)',   // 2.99
     'Buscant la ubicació...' => 'Buscando la ubicación...', 'Ubicació desada' => 'Ubicación guardada', "Sense ubicació (el mòbil no l'ha donada)" => 'Sin ubicación (el móvil no la ha dado)',
     'Lloc' => 'Lugar', "On s'ha fet la foto" => 'Dónde se hizo la foto',   // 2.97
     // 2.93: mòbil dels xòfers (xofer.php)
