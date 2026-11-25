@@ -44,7 +44,11 @@ $demanar = function () use ($controlAparell, &$aparell, &$okDesb, $m, $faltaMarc
     if (!$controlAparell || ($aparell && !$faltaMarcaAp())) return false;
     $pc = trim((string)($_POST['pc'] ?? '')); $us = trim((string)($_POST['usuari'] ?? ''));
     if ($pc === '' && $aparell) $pc = trim((string)($aparell['em_pc'] ?? ''));
-    terminal_demanar($m === 'obrador' ? 'OBR' : 'OFI', null, $aparell ? (int)$aparell['em_ter'] : null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, $us);
+    // 2.58 (l'usuari): on entrarà l'aparell (caselles Botiga / Oficina / Obrador); la botiga, si es marca Botiga
+    $usos = array_values(array_intersect(['TPV', 'OFI', 'OBR'], array_map('strval', (array)($_POST['usos'] ?? []))));
+    $tieS = trim((string)($_POST['us_tie'] ?? '')); $tieN = in_array('TPV', $usos, true) && $tieS !== '' ? (int)$tieS : null;
+    if (in_array('TPV', $usos, true) && $tieN === null) $usos = array_values(array_diff($usos, ['TPV']));   // sense botiga triada no es pot fer caixa
+    terminal_demanar($m === 'obrador' ? 'OBR' : 'OFI', $tieN, $aparell ? (int)$aparell['em_ter'] : null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, $us, $usos);
     $on = $m === 'obrador' ? 'l\'Obrador' : 'l\'Oficina';
     $okDesb = 'Aquest ordinador encara no està autoritzat per entrar a ' . $on . '. S\'ha enviat la sol·licitud: quan l\'autoritzin (Empresa > Terminal) podràs entrar.';
     return true;
@@ -229,6 +233,18 @@ document.addEventListener('DOMContentLoaded', function () {
 <?php elseif ($aparell && $faltaMarcaAp()): ?>
 <p class="err" style="max-width:36ch">⚠ <?= h('Aquest ordinador és el terminal ' . (int)$aparell['em_ter'] . ' (' . $aparell['em_des'] . '), però no té marcat «' . ($m === 'obrador' ? 'Obrador' : 'Oficina') . '». En entrar amb el teu usuari i la teva clau s\'enviarà la sol·licitud a l\'Oficina; amb la llau mestra a la Clau s\'hi afegeix ara mateix.') ?></p>
 <?php elseif ($aparell): ?><p class="mut">Terminal <?= (int)$aparell['em_ter'] ?> · <?= h($aparell['em_des']) ?></p><?php endif; ?>
+<?php if ($controlAparell && (!$aparell || $faltaMarcaAp())):   // 2.58 (l'usuari): en demanar l'alta, on entrarà aquest aparell
+    $usPost = isset($_POST['usos']) ? (array)$_POST['usos'] : [$m === 'obrador' ? 'OBR' : 'OFI'];
+    $botsL = []; try { $botsL = q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod'); } catch (Throwable $e) {} ?>
+<fieldset class="entusos"><legend>Aquest aparell entrarà a</legend>
+<label class="k"><input type="checkbox" name="usos[]" value="TPV"<?= in_array('TPV', $usPost, true) ? ' checked' : '' ?>> Botiga (caixa)</label>
+<label class="k"><input type="checkbox" name="usos[]" value="OFI"<?= in_array('OFI', $usPost, true) ? ' checked' : '' ?><?= $m !== 'obrador' ? ' checked onclick="return false"' : '' ?>> Oficina</label>
+<label class="k"><input type="checkbox" name="usos[]" value="OBR"<?= in_array('OBR', $usPost, true) ? ' checked' : '' ?><?= $m === 'obrador' ? ' checked onclick="return false"' : '' ?>> Obrador</label>
+<label class="entustie">Botiga<select name="us_tie"><option value=""></option><option value="0">0 - Totes les botigues</option><?php foreach ($botsL as $b) echo '<option value="' . (int)$b['em_cod'] . '"' . ((string)($_POST['us_tie'] ?? '') === (string)(int)$b['em_cod'] ? ' selected' : '') . '>' . (int)$b['em_cod'] . ' - ' . h(trim((string)$b['em_nom'])) . '</option>'; ?></select></label>
+</fieldset>
+<script>(function () { var c = document.querySelector('.entusos input[value=TPV]'), t = document.querySelector('.entustie');
+  function v() { t.hidden = !c.checked; } c.addEventListener('change', v); v(); })();</script>
+<?php endif; ?>
 <?php if ($terms): ?><label>Terminal<select name="term"><?php foreach ($terms as $k => $v) echo '<option value="' . $k . '"' . ($k === $termTriat ? ' selected' : '') . '>' . $k . ' - ' . h($v) . '</option>'; ?></select></label><?php endif; ?>
 <button>Entrar</button>
 <p class="mut"><a href="../">← Portada</a> · v<?= h(ERP_VERSION) ?></p>

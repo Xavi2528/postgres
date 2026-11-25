@@ -17,8 +17,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 $n = terminals_pendents();
 $l = [];
-foreach (q("SELECT s.id, s.tipus, s.tienda, s.nom, s.pc, s.tipo, s.ip, s.data, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' ORDER BY s.data") as $s) {
-    $on = $s['tipus'] === 'TPV' ? t('Caixa de botiga') . ' ' . (int)$s['tienda'] . ($s['em_nom'] ? ' ' . trim((string)$s['em_nom']) : '') : ($s['tipus'] === 'OBR' ? t('Obrador') : t('Oficina'));
+foreach (q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' ORDER BY s.data") as $s) {
+    $on = sol_usos_txt($s);   // 2.58: tots els usos marcats (Caixa de botiga 2, Oficina, Obrador)
     $l[] = ['id' => (int)$s['id'], 'txt' => sprintf(t('Autoritzar l\'aparell «%s» com a %s? (%s · IP %s · %s)'), trim((string)($s['pc'] ?: $s['nom'])) ?: '?', $on, (string)$s['tipo'], (string)$s['ip'], date('d/m H:i', strtotime((string)$s['data'])))];
 }
 json_out(['n' => $n, 'l' => $l]);

@@ -154,7 +154,7 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Term
       $jaT = (int)(q1('SELECT em_ter FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [$s['disp']])['em_ter'] ?? 0);   // l'aparell ja és un terminal
       $s['ter_vol'] = (int)$s['ter_vol'] ?: $jaT; ?>
  <form method="post" class="fila sol" id="<?= $fid ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>">
-  <span><b><?= h($s['tipus'] === 'TPV' ? t('Caixa de botiga') . ' ' . (int)$s['tienda'] . ($s['em_nom'] ? ' ' . $s['em_nom'] : '') : ($s['tipus'] === 'OBR' ? t('Obrador') : t('Oficina'))) ?></b><br>
+  <span><b><?= h(sol_usos_txt($s)) ?></b><br>
    <?php if ($jaT): ?><small class="okmsg"><?= h(t('Aquest aparell ja és el terminal') . ' ' . $jaT . ': ' . t('s\'hi afegirà l\'ús.')) ?></small><br><?php endif; ?>
    <small><?= h(date('d/m/Y H:i', strtotime((string)$s['data']))) ?> · <?= h((string)$s['tipo']) ?> · IP <?= h((string)$s['ip']) ?><?= $s['usuari'] ? ' · ' . h($s['usuari']) : '' ?><?= $s['pc'] ? ' · ' . h($s['pc']) : '' ?></small></span>
   <label class="c"><span><?= h(t('Terminal')) ?></span><select name="desti"><option value="nou"><?= h(t('Terminal nou')) ?></option>
@@ -162,11 +162,12 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Term
   <label class="c"><span><?= h(t('Número')) ?></span><input name="num" inputmode="numeric" class="n" style="width:7ch" placeholder="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>" title="<?= h(t('Terminal nou: el número que vulguis (buit = el següent lliure)')) ?>"></label>
   <label class="c"><span><?= h(t('Nom')) ?></span><input name="nom" maxlength="20" value="<?= h((string)$s['nom']) ?>" style="width:16ch"></label>
   <label class="c"><span><?= h(t('Núm. a la botiga')) ?></span><input name="tnum" inputmode="numeric" class="n" style="width:5ch" title="<?= h(t('Caixa de botiga: el número que surt a cada línia de tiquet (buit = el següent lliure)')) ?>"></label>
-  <span><?= h(t('Pot entrar a')) ?>:<br><label class="k"><input type="checkbox" name="ofi" value="1"<?= $s['tipus'] === 'OFI' ? ' checked' : '' ?>> <?= h(t('Oficina')) ?></label>
-   <label class="k"><input type="checkbox" name="tpv" value="1"<?= $s['tipus'] === 'TPV' ? ' checked' : '' ?>> <?= h(t('Caixa de botiga')) ?></label>
-   <label class="k"><input type="checkbox" name="obr" value="1"<?= $s['tipus'] === 'OBR' ? ' checked' : '' ?>> <?= h(t('Obrador')) ?></label>
+  <?php $sU = sol_usos($s);   // 2.58: el que s'ha marcat en demanar l'alta ?>
+  <span><?= h(t('Pot entrar a')) ?>:<br><label class="k"><input type="checkbox" name="ofi" value="1"<?= in_array('OFI', $sU, true) ? ' checked' : '' ?>> <?= h(t('Oficina')) ?></label>
+   <label class="k"><input type="checkbox" name="tpv" value="1"<?= in_array('TPV', $sU, true) ? ' checked' : '' ?>> <?= h(t('Caixa de botiga')) ?></label>
+   <label class="k"><input type="checkbox" name="obr" value="1"<?= in_array('OBR', $sU, true) ? ' checked' : '' ?>> <?= h(t('Obrador')) ?></label>
    <label class="k"><input type="checkbox" name="pda" value="1"> PDA</label></span>
-  <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tie"><option value=""></option><option value="0"><?= h('0 - ' . t('Totes les botigues')) ?></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
+  <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tie"><option value=""></option><option value="0"<?= $s['tienda'] !== null && (int)$s['tienda'] === 0 ? ' selected' : '' ?>><?= h('0 - ' . t('Totes les botigues')) ?></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
   <button name="accio" value="autoritzar">✔ <?= h(t('Autoritzar')) ?></button> <button name="accio" value="rebutjar" class="sec">✖ <?= h(t('Rebutjar')) ?></button>
  </form>
 <?php endforeach; ?>

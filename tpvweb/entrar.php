@@ -101,6 +101,9 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
         $pdG->exec("CREATE TABLE IF NOT EXISTS `$bdG`.terminal_sol (id INT NOT NULL AUTO_INCREMENT, data DATETIME NULL, tipus VARCHAR(10) NULL, tienda INT NULL, ter_vol INT NULL,
             nom VARCHAR(20) NULL, pc VARCHAR(40) NULL, tipo VARCHAR(60) NULL, ip VARCHAR(45) NULL, disp VARCHAR(32) NULL, usuari VARCHAR(40) NULL,
             estat CHAR(1) NULL, resolt DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+        // 3.09 (l'usuari): en demanar l'alta es marca on entrarà l'aparell: Botiga (sempre), Oficina, Obrador → «TPV,OFI,OBR»
+        try { $pdG->exec("ALTER TABLE `$bdG`.terminal_sol ADD COLUMN IF NOT EXISTS usos VARCHAR(20) NULL"); } catch (Throwable $e) { error_log('tpvweb terminal_sol usos: ' . $e->getMessage()); }
+        $usosG = array_values(array_unique(array_merge(['TPV'], array_intersect(['OFI', 'OBR'], array_map('strval', (array)($_POST['usos'] ?? []))))));
         $tiePerCodi = function (int $c) use ($tiendas) { foreach ($tiendas as $t) if ((int)$t['codigo'] === $c) return $t; return null; };
         // l'aparell és un terminal de caixa actiu d'aquesta botiga (o de «totes les botigues»)? Botiga amb base pròpia: ho mira la caixa (aparell.php)
         $esCaixa = function (array $t) use ($pdG, $bdG, $dispG): bool {
@@ -157,6 +160,9 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
                                 ->execute(array_merge([$c, mb_substr($pc, 0, 20), $tie, $tn, $cal, $tser, $rcie, $pc], $ap));
                             else $pdG->prepare("UPDATE `$bdG`.terminal SET em_tpv = 1, em_tie = ?, em_tnum = ?, em_cal = ?, em_tser = ?, em_rcie = ?, em_pc = COALESCE(em_pc, ?), em_tipo = ?, em_ip = ?, em_ult = ?, em_disp = ? WHERE em_ter = ?")
                                 ->execute(array_merge([$tie, $tn, $cal, $tser, $rcie, $pc], $ap, [$c]));
+                            // 3.09: també Oficina / Obrador, si s'han marcat
+                            if (in_array('OFI', $usosG, true)) $pdG->prepare("UPDATE `$bdG`.terminal SET em_ofi = 1 WHERE em_ter = ?")->execute([$c]);
+                            if (in_array('OBR', $usosG, true)) $pdG->prepare("UPDATE `$bdG`.terminal SET em_obr = 1 WHERE em_ter = ?")->execute([$c]);
                             $pdG->prepare("UPDATE `$bdG`.terminal_sol SET estat = 'A', resolt = NOW(), per = 'clau a la botiga' WHERE disp = ? AND estat = 'P' AND tipus = 'TPV'")->execute([$dispG]);
                             $pdG->commit();
                         } catch (Throwable $e) { if ($pdG->inTransaction()) $pdG->rollBack(); throw $e; }
@@ -175,8 +181,8 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
                     if ($pc === '') { $gate = 'nom'; $gErr = 'Escribe el nombre del terminal.'; }
                     else {
                         $pdG->prepare("DELETE FROM `$bdG`.terminal_sol WHERE disp = ? AND estat = 'P' AND tipus = 'TPV'")->execute([$dispG]);
-                        $pdG->prepare("INSERT INTO `$bdG`.terminal_sol (data, tipus, tienda, nom, pc, tipo, ip, disp, estat) VALUES (?, 'TPV', ?, ?, ?, ?, ?, ?, 'P')")
-                            ->execute([date('Y-m-d H:i:s'), (int)$gTie['codigo'], mb_substr($pc, 0, 20), $pc, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), $dispG]);
+                        $pdG->prepare("INSERT INTO `$bdG`.terminal_sol (data, tipus, tienda, nom, pc, tipo, ip, disp, estat, usos) VALUES (?, 'TPV', ?, ?, ?, ?, ?, ?, 'P', ?)")
+                            ->execute([date('Y-m-d H:i:s'), (int)$gTie['codigo'], mb_substr($pc, 0, 20), $pc, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), $dispG, implode(',', $usosG)]);
                         central_log('aparell_demanar', 'botiga ' . (int)$gTie['codigo'] . ' · ' . $pc, (int)$emp['id']);
                         $_SESSION['ent_tie'] = (int)$gTie['id'];   // quan l'autoritzin, aquesta pantalla passa sola a codi i contrasenya
                         header('Location: entrar.php?e=' . rawurlencode($slug)); exit;
@@ -491,6 +497,14 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 <div class="lrow" style="align-items:flex-end"><label>Nombre del terminal <span class="mut" style="font-size:13px">(p. ej. CAJA 2, TABLETA MOSTRADOR)</span><input name="ter_pc" maxlength="40" autocomplete="off" data-kb-sistema value="<?= h($pcV) ?>"<?= $esp ? ' readonly' : ' required autofocus' ?>></label>
 <?php if ($esp): ?><span style="font-size:18px;font-weight:700;color:#3557d6;padding:8px 4px;white-space:nowrap">⏳ Esperando permiso, un momento…</span>
 <?php else: ?><button name="pas" value="demanar">Pedir el alta</button><?php endif; ?></div>
+<?php // 3.09 (l'usuari): on entrarà aquest aparell (la Botiga sempre; Oficina i Obrador, si es marquen)
+$usV = $esp ? explode(',', (string)($gSol['usos'] ?? 'TPV')) : (array)($_POST['usos'] ?? []); ?>
+<p style="margin:10px 0 4px;font-weight:700">Este aparato entrará en:</p>
+<div class="lrow" style="gap:22px;align-items:center;font-size:18px">
+ <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" checked disabled style="width:24px;height:24px"> Tienda (caja)</label>
+ <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="usos[]" value="OFI" style="width:24px;height:24px"<?= in_array('OFI', $usV, true) ? ' checked' : '' ?><?= $esp ? ' disabled' : '' ?>> Oficina</label>
+ <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="usos[]" value="OBR" style="width:24px;height:24px"<?= in_array('OBR', $usV, true) ? ' checked' : '' ?><?= $esp ? ' disabled' : '' ?>> Obrador</label>
+</div>
 <p class="mut" style="font-size:13px"><?= $esp ? 'Solicitud enviada a la Oficina el ' . h(date('d/m/Y H:i', strtotime((string)$gSol['data']))) . '. Cuando la autoricen, aquí se pedirá tu código y contraseña. · <a href="entrar.php?e=' . h(rawurlencode($slug)) . '&amp;tornar=1">Volver a empezar</a>'
     : 'La solicitud va a la Oficina. Cuando la autoricen, aquí se pedirá tu código y contraseña.' ?></p>
 <?php endif; ?>

@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.57 · 25/11/2026';   // 2.57: entrada Obrador: només l'obrador triat (el del terminal), amb Usuari i Clau a la dreta
+const ERP_VERSION = '2.58 · 25/11/2026';   // 2.58: en demanar l'alta d'un aparell, caselles Botiga / Oficina / Obrador; s'autoritza amb tots els usos
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -276,6 +276,18 @@ function terminal_sol_taula(): void {
               nom VARCHAR(20) NULL, pc VARCHAR(40) NULL, tipo VARCHAR(60) NULL, ip VARCHAR(45) NULL, disp VARCHAR(32) NULL, usuari VARCHAR(40) NULL,
               estat CHAR(1) NULL, resolt DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"); }
     catch (Throwable $e) { error_log('erpweb terminal_sol: ' . $e->getMessage()); }
+    // 2.58 (l'usuari): en demanar l'alta es marca on entrarà l'aparell (Botiga, Oficina, Obrador): «TPV,OFI,OBR»
+    try { ex('ALTER TABLE terminal_sol ADD COLUMN IF NOT EXISTS usos VARCHAR(20) NULL'); } catch (Throwable $e) { error_log('erpweb terminal_sol usos: ' . $e->getMessage()); }
+}
+/** On vol entrar l'aparell d'una sol·licitud: ['TPV', 'OFI', 'OBR'] (les d'abans, només el seu tipus). */
+function sol_usos(array $s): array {
+    $u = array_values(array_intersect(['TPV', 'OFI', 'OBR'], explode(',', strtoupper((string)($s['usos'] ?? '')))));
+    return $u ?: [(string)$s['tipus']];
+}
+/** Noms dels usos: «Caixa de botiga 2, Oficina, Obrador». */
+function sol_usos_txt(array $s): string {
+    $n = []; foreach (sol_usos($s) as $u) $n[] = $u === 'TPV' ? t('Caixa de botiga') . ' ' . (int)$s['tienda'] . (!empty($s['em_nom']) ? ' ' . trim((string)$s['em_nom']) : '') : ($u === 'OBR' ? t('Obrador') : t('Oficina'));
+    return implode(', ', $n);
 }
 /** Identificador d'aquest aparell (galeta tpv_disp, 10 anys; si no en té, se li'n dona un). */
 function disp_token(): string {
@@ -313,7 +325,7 @@ function terminals_pendents(): int {
     try {
         // Es resolen soles (21/11/2026): les d'un aparell que ja té aquest permís (p. ex. després va entrar amb la llau mestra) i les de fa més de 7 dies
         if (terminal_te_us()) ex("UPDATE terminal_sol s JOIN terminal t ON t.em_disp = s.disp SET s.estat = 'A', s.resolt = NOW(), s.per = 'automàtic'
-            WHERE s.estat = 'P' AND ((s.tipus = 'OFI' AND t.em_ofi = 1) OR (s.tipus = 'OBR' AND (COALESCE(t.em_obr, 0) = 1 OR COALESCE(t.em_pan, 0) > 0))
+            WHERE s.estat = 'P' AND (s.usos IS NULL OR s.usos = s.tipus) AND ((s.tipus = 'OFI' AND t.em_ofi = 1) OR (s.tipus = 'OBR' AND (COALESCE(t.em_obr, 0) = 1 OR COALESCE(t.em_pan, 0) > 0))
                                     OR (s.tipus = 'TPV' AND t.em_tpv = 1 AND (t.em_tie = s.tienda OR t.em_tie = 0)))");
         ex("UPDATE terminal_sol SET estat = 'C', resolt = NOW(), per = 'caducada' WHERE estat = 'P' AND data < DATE_SUB(NOW(), INTERVAL 7 DAY)");
         return (int)(q1("SELECT COUNT(*) n FROM terminal_sol WHERE estat = 'P'")['n'] ?? 0);
@@ -346,10 +358,12 @@ function terminal_autoritzar_sol(array $s): int {
             ex('INSERT INTO terminal (em_ter, em_des, em_emp, em_any, em_pc) VALUES (?, ?, ?, ?, ?)', [$c, $nom, empresa_actual(), (string)any_actual(), $s['pc'] ?: null]);
         }
         if ($s['pc']) ex('UPDATE terminal SET em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?', [$s['pc'], $c]);
-        if ($tip === 'OBR') ex('UPDATE terminal SET em_obr = 1 WHERE em_ter = ?', [$c]);
-        elseif ($tip === 'TPV') { $r = q1('SELECT em_tpv, em_tie FROM terminal WHERE em_ter = ?', [$c]);
-            if (!((int)($r['em_tpv'] ?? 0) === 1 && ((int)$r['em_tie'] === $tie || (int)$r['em_tie'] === 0))) term_posar_caixa($c, $tie, 0); }
-        else ex('UPDATE terminal SET em_ofi = 1 WHERE em_ter = ?', [$c]);
+        foreach (sol_usos($s) as $tip) {   // 2.58: tots els usos marcats en demanar l'alta
+            if ($tip === 'OBR') ex('UPDATE terminal SET em_obr = 1 WHERE em_ter = ?', [$c]);
+            elseif ($tip === 'TPV') { $r = q1('SELECT em_tpv, em_tie FROM terminal WHERE em_ter = ?', [$c]);
+                if (!((int)($r['em_tpv'] ?? 0) === 1 && ((int)$r['em_tie'] === $tie || (int)$r['em_tie'] === 0))) term_posar_caixa($c, $s['tienda'] === null ? -1 : $tie, 0); }
+            else ex('UPDATE terminal SET em_ofi = 1 WHERE em_ter = ?', [$c]);
+        }
         ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$s['disp'], $c]);   // un aparell = un terminal
         ex('UPDATE terminal SET em_disp = ?, em_tipo = ?, em_ip = ?, em_ult = ? WHERE em_ter = ?', [$s['disp'], $s['tipo'], $s['ip'], $s['data'], $c]);
         ex("UPDATE terminal_sol SET estat = 'A', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), $per, (int)$s['id']]);
@@ -358,11 +372,12 @@ function terminal_autoritzar_sol(array $s): int {
     return $c;
 }
 /** Demana l'alta d'aquest aparell (una sola sol·licitud pendent per aparell). */
-function terminal_demanar(string $tipus, ?int $tienda, ?int $terVol, string $nom, string $pc, string $usuari = ''): void {
+function terminal_demanar(string $tipus, ?int $tienda, ?int $terVol, string $nom, string $pc, string $usuari = '', array $usos = []): void {
     terminal_sol_taula();
     ex("DELETE FROM terminal_sol WHERE disp = ? AND estat = 'P' AND tipus = ?", [disp_token(), $tipus]);   // 22/11/2026: només la del mateix tipus (la de caixa es quedava esborrada)
-    ex("INSERT INTO terminal_sol (data, tipus, tienda, ter_vol, nom, pc, tipo, ip, disp, usuari, estat) VALUES (?,?,?,?,?,?,?,?,?,?,'P')",
-       [date('Y-m-d H:i:s'), $tipus, $tienda, $terVol, mb_substr($nom, 0, 20), mb_substr($pc, 0, 40) ?: null, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), disp_token(), mb_substr($usuari, 0, 40) ?: null]);
+    $usos = array_values(array_intersect(['TPV', 'OFI', 'OBR'], array_unique(array_merge([$tipus], $usos))));
+    ex("INSERT INTO terminal_sol (data, tipus, tienda, ter_vol, nom, pc, tipo, ip, disp, usuari, estat, usos) VALUES (?,?,?,?,?,?,?,?,?,?,'P',?)",
+       [date('Y-m-d H:i:s'), $tipus, $tienda, $terVol, mb_substr($nom, 0, 20), mb_substr($pc, 0, 40) ?: null, mb_substr(aparell_tipus(), 0, 60), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), disp_token(), mb_substr($usuari, 0, 40) ?: null, implode(',', $usos)]);
 }
 // ---- Registre d'activitat (20/11/2026): qui, des de quin terminal i aparell, quan i què. Taula `registre` de la base de l'empresa,
 //      la comparteixen l'Oficina (app OFI) i les caixes de les botigues directes (app TPV). Es guarden 3 anys.
