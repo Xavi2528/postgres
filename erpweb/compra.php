@@ -118,7 +118,7 @@ finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document PDF', $pdfUrl ? 'pdf:' . $pdfUrl : null],
-], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf']] : [], [['sortir', 'Sortir', 'href:inici.php']]), $avis);
+], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA', 'id:bllegiria']] : [], [['sortir', 'Sortir', 'href:inici.php']]), $avis);
 finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t . '&s=' . rawurlencode((string)($cab['alb_serie'] ?? '')),$url . '&k=', 'Número, document del proveïdor, codi o nom...');
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
 ?>
@@ -131,7 +131,9 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x,
   data-msg-cop-titol="<?= h(t(['com' => 'Copiar comanda', 'alb' => 'Copiar albarà', 'fac' => 'Copiar factura'][$t])) ?>" data-msg-cop-cap="<?= h(t('Aquest proveïdor no té documents anteriors.')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
-<?php if ($t === 'fac' && $nou): ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf" hidden data-msg="<?= h(json_encode([
+<?php if ($t === 'fac' && $nou): require_once __DIR__ . '/inc/ia.php'; ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf" hidden data-ia="<?= ia_disponible() ? '1' : '' ?>" data-csrf="<?= h(csrf()) ?>" data-msg="<?= h(json_encode([
+  'iallegint' => t('La IA està llegint la factura... (pot trigar fins a un minut)'), 'iasenseclau' => t("Falta la clau de la IA al servidor (anthropic_api_key a config.local.php)."),
+  'iacost' => t('Cost de la IA'), 'titolia' => t('Llegir la factura amb IA'), 'dadesia' => t('Dades llegides per la IA'),
   'llegint' => t('Llegint el PDF...'), 'nopdf' => t('No s\'ha pogut llegir el PDF.'), 'sensetext' => t('Aquest PDF no té text (és una foto o un escaneig): s\'ha d\'entrar a mà.'),
   'titol' => t('Llegir PDF de la factura'), 'prov' => t('Proveïdor'), 'noprov' => t('No s\'ha trobat cap proveïdor amb els NIF de la factura'), 'fac' => t('Factura'), 'data' => t('Data Fra'),
   'linies' => t('Línies'), 'ambart' => t('amb article'), 'senseart' => t('sense article (en groc: tria\'n l\'article)'), 'cap' => t('No s\'ha trobat cap línia d\'articles.'),

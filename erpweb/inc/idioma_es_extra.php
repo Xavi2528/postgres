@@ -2,6 +2,14 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.82: Llegir la factura amb IA (inc/ia.php, llegirpdf_ia.php)
+    'Llegir la factura amb IA' => 'Leer la factura con IA', 'La IA està llegint la factura... (pot trigar fins a un minut)' => 'La IA está leyendo la factura... (puede tardar hasta un minuto)',
+    'Falta la clau de la IA al servidor (anthropic_api_key a config.local.php).' => 'Falta la clave de la IA en el servidor (anthropic_api_key en config.local.php).',
+    'Cost de la IA' => 'Coste de la IA', 'Dades llegides per la IA' => 'Datos leídos por la IA', 'La clau de la IA no és correcta.' => 'La clave de la IA no es correcta.',
+    'No queda saldo al compte de la IA.' => 'No queda saldo en la cuenta de la IA.', "La IA està molt ocupada. Torna-ho a provar d'aquí a un moment." => 'La IA está muy ocupada. Vuelve a probarlo en un momento.',
+    'La IA no ha pogut llegir la factura.' => 'La IA no ha podido leer la factura.', 'La IA no ha volgut llegir aquest document.' => 'La IA no ha querido leer este documento.',
+    'La factura és massa llarga per a la IA.' => 'La factura es demasiado larga para la IA.', 'La IA no ha tornat dades vàlides.' => 'La IA no ha devuelto datos válidos.',
+    "No s'ha pogut pujar el fitxer." => 'No se ha podido subir el archivo.', 'El fitxer no és un PDF.' => 'El archivo no es un PDF.', 'El fitxer és massa gran (màxim 20 MB).' => 'El archivo es demasiado grande (máximo 20 MB).',
     // 2.81: Llegir PDF de la factura (Factures Rebudes, assets/llegirpdf.js)
     'Llegir PDF de la factura' => 'Leer PDF de la factura', 'Llegint el PDF...' => 'Leyendo el PDF...', "No s'ha pogut llegir el PDF." => 'No se ha podido leer el PDF.',
     "Aquest PDF no té text (és una foto o un escaneig): s'ha d'entrar a mà." => 'Este PDF no tiene texto (es una foto o un escaneo): hay que entrarlo a mano.',

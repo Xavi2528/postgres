@@ -160,13 +160,13 @@
   }
 
   // ---------- diàleg final ----------
-  function mostra(files, text) {
+  function mostra(files, text, ia) {
     var d = document.createElement('dialog'); d.className = 'dpregunta dpdf';
     d.innerHTML = '<h3></h3><table></table><details><summary></summary><pre></pre></details><div class="botons"><button type="button" class="si"></button></div>';
-    d.querySelector('h3').textContent = M.titol || 'PDF';
+    d.querySelector('h3').textContent = (ia ? M.titolia : M.titol) || 'PDF';
     var tb = d.querySelector('table');
     files.forEach(function (f) { var tr = tb.insertRow(), a = tr.insertCell(), b = tr.insertCell(); a.textContent = f[0]; b.textContent = f[1]; if (f[2]) tr.className = f[2]; });
-    d.querySelector('summary').textContent = M.textpdf || 'Text';
+    d.querySelector('summary').textContent = (ia ? M.dadesia : M.textpdf) || 'Text';
     d.querySelector('pre').textContent = text;
     d.querySelector('.si').textContent = M.ok || 'OK';
     d.querySelector('.si').addEventListener('click', function () { d.close(); });
@@ -175,18 +175,43 @@
   }
   function f2(v) { return v == null || isNaN(v) ? '—' : v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
-  function processa(fitxer) {
+  // ---------- 2.82: lectura amb IA (llegirpdf_ia.php → API de Claude): mateixes dades que la lectura gratuïta ----------
+  function llegeixIA(fitxer) {
+    var fd = new FormData(); fd.append('csrf', inp.dataset.csrf || ''); fd.append('pdf', fitxer, fitxer.name || 'factura.pdf');
+    return fetch('llegirpdf_ia.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) {
+      if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json();
+    }).then(function (x) {
+      if (x.error) { var e = new Error(x.error); e.perUsuari = true; throw e; }
+      var d = x.dades || {}, n = function (v) { var f = parseFloat(v); return isNaN(f) ? 0 : f; };
+      var lin = (d.linies || []).map(function (l) {
+        var can = n(l.quantitat), pre = n(l.preu), imp = n(l.import), dto = n(l.dte);
+        if (!(can > 0) || !(pre > 0)) { can = 1; pre = imp; dto = 0; }
+        return { ref: String(l.referencia || ''), des: String(l.descripcio || '').replace(/\s+/g, ' ').trim(), can: can, pre: pre, dto: dto, imp: imp, iva: n(l.iva) };
+      });
+      var dt = /^\d{4}-\d{2}-\d{2}$/.test(d.data_factura || '') ? d.data_factura : data(d.data_factura || '');
+      var text = JSON.stringify({ nif_proveidor: d.nif_proveidor, nom_proveidor: d.nom_proveidor, numero_factura: d.numero_factura, data_factura: d.data_factura, total: d.total, linies: d.linies, model: d._model, tokens: d._tokens }, null, 2);
+      return { nifs: nifs(String(d.nif_proveidor || '')).concat(String(d.nif_proveidor || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().replace(/^ES/, '')).filter(Boolean),
+               cap: { fac: String(d.numero_factura || ''), data: dt, total: d.total == null ? null : n(d.total) }, lin: lin, text: text, cost: d._cost, regla: null };
+    });
+  }
+  function llegeixGratis(fitxer) {
+    return fitxer.arrayBuffer().then(llegeixText).then(function (ls) {
+      var text = ls.join('\n');
+      if (!text.replace(/\s/g, '')) { var e = new Error(M.sensetext); e.perUsuari = true; throw e; }
+      return { nifs: nifs(text), ls: ls, text: text };
+    });
+  }
+
+  function processa(fitxer, ambIA) {
     var c = C(); if (!c) return;
-    var espera = document.createElement('dialog'); espera.className = 'dpregunta'; espera.innerHTML = '<p></p>'; espera.querySelector('p').textContent = M.llegint || '...';
+    var espera = document.createElement('dialog'); espera.className = 'dpregunta'; espera.innerHTML = '<p></p>'; espera.querySelector('p').textContent = (ambIA ? M.iallegint : M.llegint) || '...';
     document.body.appendChild(espera); espera.showModal();
     var tanca = function () { if (espera.open) espera.close(); espera.remove(); };
-    fitxer.arrayBuffer().then(llegeixText).then(function (ls) {
-      var text = ls.join('\n');
-      if (!text.replace(/\s/g, '')) { tanca(); c.pregunta(M.sensetext, true); return; }
-      var nf = nifs(text);
+    (ambIA ? llegeixIA(fitxer) : llegeixGratis(fitxer)).then(function (r) {
+      var text = r.text, nf = r.nifs;
       return c.api('f=prov_nif&nifs=' + encodeURIComponent(nf.join(','))).then(function (pv) {
-        var regla = (pv && pv.nif && REGLES[pv.nif]) || {};
-        var cap = capcalera(ls, regla), lin = liniesArticles(ls, regla);
+        var cap = r.cap, lin = r.lin;
+        if (!ambIA) { var regla = (pv && pv.nif && REGLES[pv.nif]) || {}; cap = capcalera(r.ls, regla); lin = liniesArticles(r.ls, regla); }
         var arts = pv && pv.c ? c.api('f=pdf_arts&prov=' + pv.c).then(function (x) { return x.arts || []; }) : Promise.resolve([]);
         return arts.then(function (arts) {
           tanca();
@@ -205,21 +230,27 @@
           var per = {}; ls2.forEach(function (l) { var k = +l.iva || 0; per[k] = (per[k] || 0) + Math.round(l.can * l.pre * (1 - (l.dto || 0) / 100) * 100) / 100; });
           var calc = 0; Object.keys(per).forEach(function (k) { var b = Math.round(per[k] * 100) / 100; calc += b + Math.round(b * k) / 100; }); calc = Math.round(calc * 100) / 100;
           var quadra = cap.total != null && Math.abs(calc - cap.total) <= 0.05;
-          mostra([
+          var files = [
             [M.prov, pv && pv.c ? pv.c + ' · ' + pv.raz : (M.noprov + (nf.length ? ' (' + nf.join(', ') + ')' : '')), pv && pv.c ? '' : 'mal'],
             [M.fac, cap.fac || M.notrobat, cap.fac ? '' : 'mal'], [M.data, cap.data ? cap.data.split('-').reverse().join('/') : M.notrobat, cap.data ? '' : 'mal'],
             [M.linies, ls2.length ? ls2.length + ' · ' + ambArt + ' ' + M.ambart + (ls2.length - ambArt ? ' · ' + (ls2.length - ambArt) + ' ' + M.senseart : '') : M.cap, ls2.length && ambArt === ls2.length ? '' : 'mal'],
             [M.totpdf, f2(cap.total)], [M.totcalc, f2(calc) + ' · ' + (quadra ? M.quadra : M.noquadra), quadra ? 'bo' : 'mal'],
-          ], text);
+          ];
+          if (ambIA && r.cost != null) files.push([M.iacost, r.cost.toLocaleString('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 4 }) + ' $']);
+          mostra(files, text, ambIA);
         });
       });
-    }).catch(function (e) { tanca(); if (window.console) console.error(e); c.pregunta(M.nopdf, true); });
+    }).catch(function (e) { tanca(); if (window.console) console.error(e); c.pregunta(e && e.perUsuari ? e.message : M.nopdf, true); });
   }
 
-  boto.addEventListener('click', function () {
+  var ambIA = false;
+  function obre(ia) {
     var c = C(); if (!c) return;
+    if (ia && !inp.dataset.ia) { c.pregunta(M.iasenseclau, true); return; }
     var te = Array.prototype.some.call(c.tbody.rows, function (tr) { return !c.buida(tr); });
-    (te ? c.pregunta(M.jahiha) : Promise.resolve(true)).then(function (si) { if (si) { inp.value = ''; inp.click(); } });
-  });
-  inp.addEventListener('change', function () { if (inp.files && inp.files[0]) processa(inp.files[0]); });
+    (te ? c.pregunta(M.jahiha) : Promise.resolve(true)).then(function (si) { if (si) { ambIA = ia; inp.value = ''; inp.click(); } });
+  }
+  boto.addEventListener('click', function () { obre(false); });
+  var botoIA = document.getElementById('bllegiria'); if (botoIA) botoIA.addEventListener('click', function () { obre(true); });
+  inp.addEventListener('change', function () { if (inp.files && inp.files[0]) processa(inp.files[0], ambIA); });
 })();
