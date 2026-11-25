@@ -102,6 +102,11 @@ if ($p) {
             $fets[] = [$k, $o['nom'], $cl['cli_raz']];
         }
         $pdo->commit();
+        // 2.65 (l'usuari: «si le damos al aceptar lo graba y vuelve al inicio»): sense preguntar; es torna a la pantalla buida amb el resultat
+        if (!$fets) throw new RuntimeException(t('No s\'ha generat cap albarà') . ': ' . implode(' · ', array_unique(array_map(fn($s) => $s[2], $saltats))));
+        $_SESSION['gen_msg'] = t('Albarans generats') . ': ' . count($fets) . ($saltats ? ' · ' . t('No generats') . ': ' . count($saltats) : '');
+        registre('generar_albarans', $tipus . ' · ' . $fecNova . ' · ' . count($fets));
+        header('Location: generar.php', true, 303); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb generar: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); $fets = []; }
 }
 
@@ -109,11 +114,12 @@ $plantilles = []; foreach (q('SELECT g_cod, g_des FROM planalb ORDER BY g_cod') 
 $series = f_opciones('gserie', 'g_cod', 'g_des');
 $emp = ficha_empresa();
 head('Generar Albarans');
-$avis = $err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : ($fets ? '<span class="okmsg" role="status">' . h(t('Albarans generats')) . ': ' . count($fets) . '</span>' : '');
+$gm = (string)($_SESSION['gen_msg'] ?? ''); unset($_SESSION['gen_msg']);
+$avis = $err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : ($gm !== '' ? '<span class="okmsg" role="status">' . h($gm) . '</span>' : '');
 // 2.63 (l'usuari): Acceptar (✓ verda) i Sortir com la resta de pantalles (norma general)
 finestra('Generar Albarans', 'albara', [['desar', 'Acceptar (Ctrl+S)', 'submit:desar'], ['cercar', 'Plantilles i Viatges', 'href:plantilles.php'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
 ?>
-<form method="post" id="fitxa" class="fitxa generar<?= $tipus === '' ? ' sensetipus' : '' ?>" action="generar.php" data-msg="<?= h(t('Es generaran els albarans amb data %s. És correcte?')) ?>">
+<form method="post" id="fitxa" class="fitxa generar<?= $tipus === '' ? ' sensetipus' : '' ?>" action="generar.php" data-no-pregunta><?php // 2.65 (l'usuari): Sortir només surt, sense preguntar ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <?php // 2.63 (l'usuari: «ens demana copia o plantilla, seria millor amb dues icones; al marcar, verda») ?>
 <div class="gentipus" role="radiogroup" aria-label="<?= h(t('Tipus Còpia')) ?>">
@@ -180,9 +186,10 @@ finestra('Generar Albarans', 'albara', [['desar', 'Acceptar (Ctrl+S)', 'submit:d
   mostra(); veure();
   var enviant = false;
   f.addEventListener('submit', function (ev) {
-    if (enviant) return; ev.preventDefault();
-    var d = f.fec_nova.value.split('-').reverse().join('/');
-    (window.erpPregunta ? window.erpPregunta(f.dataset.msg.replace('%s', d)) : Promise.resolve(confirm(f.dataset.msg.replace('%s', d)))).then(function (si) { if (si) { enviant = true; f.submit(); } });
+    // 2.65 (l'usuari): Acceptar grava sense preguntar (la llista ja ensenya el que es farà); només s'evita enviar-ho dues vegades
+    if (enviant) { ev.preventDefault(); return; }
+    if (!f.tipus.value) { ev.preventDefault(); if (window.erpPregunta) window.erpPregunta(<?= json_encode(t('Tria Còpia o Plantilla.')) ?>, true); return; }
+    enviant = true;
   });
 })();
 </script>

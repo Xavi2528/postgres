@@ -481,5 +481,5 @@ return [
     // Picking de l'Obrador (obpicking.php, 2.61)
     'Sense cap viatge marcat: tots.' => 'Sin ningún viaje marcado: todos.', 'Totals' => 'Totales', 'Detallats' => 'Detallados',
     // Generar Albarans (2.63)
-    'Còpia' => 'Copia', 'Es farà' => 'Se hará', 'Es generaran' => 'Se generarán', 'Acceptar (Ctrl+S)' => 'Aceptar (Ctrl+S)', 'Tria Còpia o Plantilla.' => 'Elige Copia o Plantilla.',
+    'Còpia' => 'Copia', 'Es farà' => 'Se hará', 'Es generaran' => 'Se generarán', 'Acceptar (Ctrl+S)' => 'Aceptar (Ctrl+S)', 'Tria Còpia o Plantilla.' => 'Elige Copia o Plantilla.', 'No s\'ha generat cap albarà' => 'No se ha generado ningún albarán',
 ];
