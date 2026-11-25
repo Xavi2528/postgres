@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.76 · 25/11/2026';   // 2.76: Botigues TPV › Esborrar Z (també botó a l'Informe Z), amb la llave maestra
+const ERP_VERSION = '2.77 · 25/11/2026';   // 2.77: Esborrar Z només des del botó de l'Informe Z (fora del menú)
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
