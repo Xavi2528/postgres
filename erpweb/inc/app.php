@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.66 · 25/11/2026';   // 2.66: botó EXIT verd (Generar Albarans: surt sense preguntar)
+const ERP_VERSION = '2.67 · 25/11/2026';   // 2.67: prova del desplegament automàtic de Plesk (webhook de GitHub)
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
