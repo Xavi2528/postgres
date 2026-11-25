@@ -46,7 +46,9 @@ if ($xof && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '
             $dir = furgo_dir_fotos(); if (!is_dir($dir)) @mkdir($dir, 0750, true);
             $nom = date('Y') . '/' . $mat . '_' . $id . '.' . $ext; if (!is_dir($dir . '/' . date('Y'))) @mkdir($dir . '/' . date('Y'), 0750, true);
             if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $nom)) throw new RuntimeException("No s'ha pogut desar la foto (la càrrega sí que està desada).");
-            ex('UPDATE furgo_gasoil SET foto = ? WHERE id = ?', [$nom, $id]);
+            // 2.98 (l'usuari): el moment de fer la foto (rellotge del mòbil; si no és creïble, l'hora d'arribada)
+            $fh = (string)($_POST['foto_hora'] ?? ''); $ts = preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $fh) ? strtotime($fh) : false;
+            ex('UPDATE furgo_gasoil SET foto = ?, foto_hora = ? WHERE id = ?', [$nom, $ts && abs($ts - time()) < 2 * 86400 ? $fh : date('Y-m-d H:i:s'), $id]);
         }
         // 2.97 (l'usuari): la ubicació on s'ha fet la foto (si el mòbil l'ha donada)
         $lat = $N($_POST['lat'] ?? ''); $lon = $N($_POST['lon'] ?? '');
@@ -97,7 +99,7 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
   <label><?= h(t('Núm. tiquet o factura')) ?> <small>(<?= h(t('opcional')) ?>)</small></label><input name="doc" maxlength="30">
   <label class="foto">📷 <span id="ftx"><?= h(t('Fer foto del tiquet')) ?></span><input type="file" name="foto" id="foto" accept="image/*" capture="environment"></label>
   <img id="prev" alt="">
-  <input type="hidden" name="lat" id="lat"><input type="hidden" name="lon" id="lon"><input type="hidden" name="prec" id="prec">
+  <input type="hidden" name="lat" id="lat"><input type="hidden" name="lon" id="lon"><input type="hidden" name="prec" id="prec"><input type="hidden" name="foto_hora" id="foto_hora">
   <p id="ubi" class="ubi"></p>
   <button id="bdesar"><?= h(t('Desar')) ?></button>
 </form>
@@ -117,6 +119,9 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
   }
   inp.addEventListener('change', function () {
     var fl = inp.files && inp.files[0]; if (!fl) return; petita = null; situa();
+    // 2.98: el moment de fer la foto (hora del mòbil)
+    var d = new Date(), z = function (n) { return ('0' + n).slice(-2); };
+    document.getElementById('foto_hora').value = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds());
     var img = new Image(); img.onload = function () {
       var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
