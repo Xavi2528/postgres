@@ -38,6 +38,36 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]); ex("DELETE FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); db()->commit();
         header("Location: $url&esborrat=" . rawurlencode($k)); exit; }
     catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+} elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 'pendent' && $t === 'alb') {
+    // 2.85 (l'usuari): el que falta d'un albarà respecte de les comandes passades queda en una comanda nova pendent (mateix proveïdor i preus)
+    csrf_check();
+    require_once __DIR__ . '/inc/compres.php';
+    try {
+        $alb = q1('SELECT alb_serie, alb_num, alb_cli FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+        if (!$alb) throw new RuntimeException('Aquest document no existeix.');
+        $ref = mb_substr(t('Pendent albarà') . ' ' . $alb['alb_serie'] . '-' . $alb['alb_num'], 0, 40);
+        if (q1('SELECT 1 x FROM albmped WHERE `any` = ? AND alb_cli = ? AND alb_ref = ?', [$any, (int)$alb['alb_cli'], $ref])) throw new RuntimeException('Ja hi ha la comanda del que falta d\'aquest albarà.');
+        $falta = array_filter(compra_diferencies_comanda($any, $k), fn($d) => $d['dem'] - $d['arr'] > 0.0005);
+        if (!$falta) throw new RuntimeException('No falta res de les comandes.');
+        $ls = []; $n = 0;
+        foreach ($falta as $art => $d) {
+            $o = q1("SELECT l.lin_numc, l.lin_des, l.lin_pre, l.lin_dto, l.lin_iva, l.lin_alm, l.lin_ten, l.lin_uni, l.lin_env, l.lin_gru1, t.tpcr FROM albmped c JOIN albmlp l ON l.`any` = c.`any` AND l.lin_clave = c.alb_clave
+                     LEFT JOIN articles a ON a.art_cod = l.lin_art LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE c.`any` = ? AND c.alb_fact = ? AND l.lin_art = ? ORDER BY c.alb_fec DESC LIMIT 1", [$any, $k, $art]);
+            $can = round($d['dem'] - $d['arr'], 4); $pre = (float)($o['lin_pre'] ?? 0); $dl = (float)($o['lin_dto'] ?? 0);
+            $ls[] = ['num' => ++$n, 'art' => $art, 'numc' => $o['lin_numc'] ?? null, 'des' => (string)($o['lin_des'] ?? $d['des']), 'uni' => $o['lin_uni'] ?? null, 'env' => $o['lin_env'] ?? null, 'can' => $can, 'pre' => $pre,
+                     'dto' => $dl, 'pv' => null, 'imp' => round($can * $pre * (1 - $dl / 100), 2), 'iva' => (float)($o['lin_iva'] ?? 0), 'req' => (float)($o['tpcr'] ?? 0), 'alm' => $o['lin_alm'] ?? 1, 'ten' => $o['lin_ten'] ?? null, 'gru' => $o['lin_gru1'] ?? null];
+        }
+        $pdo = db(); $pdo->beginTransaction();
+        $serie = 'A'; $num = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmped WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $serie])['n'] ?? 1);
+        $kc = $serie . $num; $fec = date('Y') == $any ? date('Y-m-d') : "$any-12-31";
+        ex("INSERT INTO albmped (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_pts) VALUES (?,?,?,?,?,?,'F',0)", [$any, $kc, $num, $serie, (int)$alb['alb_cli'], $fec]);
+        $set = ['alb_ref' => $ref] + compra_totals($ls, 0.0, false); $ss = []; $vv = []; foreach ($set as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
+        ex('UPDATE albmped SET ' . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $kc]));
+        foreach ($ls as $l) ex("INSERT INTO albmlp (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_numc, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv)
+                               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$any, $kc, $l['num'], $serie, $num, $l['art'], $l['numc'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, (int)$alb['alb_cli'], $l['gru'], $l['alm'], $l['ten'], $l['pv']]);
+        $pdo->commit();
+        header("Location: $url&k=" . rawurlencode($k) . '&pendent=' . rawurlencode("$serie-$num")); exit;
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
@@ -95,6 +125,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
                 ex("UPDATE albmped SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND alb_cli = ? AND COALESCE(alb_fact, '') = ''", [$k, $any, $kc, $prov]);
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
+        // 2.85 (l'usuari): l'albarà (i la factura) actualitzen el cost de la darrera compra de l'article i de la fila del proveïdor
+        if ($t !== 'com') { require_once __DIR__ . '/inc/compres.php';
+            try { compra_actualitzar_costos($tc, $tl, $any, $k); } catch (Throwable $e) { error_log('erpweb compra costos: ' . $e->getMessage()); } }
         // 2.81 (l'usuari): el PDF llegit amb «Llegir PDF» queda desat amb la factura (com si s'hagués pujat a «Document PDF»)
         // 2.83: aprèn l'article i la descripció de cada concepte del PDF (la propera factura d'aquest proveïdor ja sortirà amb els articles)
         if ($t === 'fac' && array_filter(array_column($ls, 'pdfk'))) {
@@ -118,6 +151,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
 }
 if (isset($_GET['desat'])) $msg = t('Document desat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['desat']);
 if (isset($_GET['esborrat'])) $msg = t('Document esborrat') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['esborrat']);
+if (isset($_GET['pendent'])) $msg = t('Comanda creada amb el que falta') . ': ' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$_GET['pendent']);
 $cab = $k !== '' ? q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]) : null;
 $nou = !$cab; $lin = $cab ? q("SELECT * FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]) : [];
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
@@ -138,6 +172,25 @@ finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
 ], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA', 'id:bllegiria']] : [], [['sortir', 'Sortir', 'href:inici.php']]), $avis);
 finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t . '&s=' . rawurlencode((string)($cab['alb_serie'] ?? '')),$url . '&k=', 'Número, document del proveïdor, codi o nom...');
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
+?>
+<?php
+// 2.85 (l'usuari): ALBARÀ contra les COMANDES que s'hi han passat: el que falta, el que sobra i el que no s'havia demanat (fora del formulari #fitxa)
+$difs = [];
+if ($t === 'alb' && !$nou) { require_once __DIR__ . '/inc/compres.php'; try { $difs = compra_diferencies_comanda($any, $k); } catch (Throwable $e) { error_log('erpweb compra difs: ' . $e->getMessage()); } }
+if ($difs) {
+    $q3 = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', '.'), '0'), ',');
+    echo '<div id="avisdemanat"><b>' . h(t('Diferències amb la comanda')) . '</b><ul>';
+    $falta = false;
+    foreach ($difs as $a => $d) {
+        $dif = $d['arr'] - $d['dem']; if ($dif < 0) $falta = true;
+        $txt = $d['dem'] == 0.0 ? t('No demanat') : ($dif < 0 ? t('Falten') . ' ' . $q3(-$dif) : t('Sobren') . ' ' . $q3($dif));
+        echo '<li class="' . ($dif < 0 ? 'falta' : 'sobra') . '">' . h("$a " . $d['des']) . ' · ' . h(t('Demanat')) . ' ' . h($q3($d['dem'])) . ' · ' . h(t('Arribat')) . ' ' . h($q3($d['arr'])) . ' → <b>' . h($txt) . '</b></li>';
+    }
+    echo '</ul>';
+    if ($falta && !$bloc) echo '<form method="post" action="' . h($url) . '&amp;k=' . h(rawurlencode($k)) . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="util" value="pendent">'
+                            . '<button class="bcopia">' . icona_f('compra', 16) . ' ' . h(t('Deixar pendent el que falta (comanda nova)')) . '</button></form>';
+    echo '</div>';
+}
 ?>
 <?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="<?= h($url) ?>&amp;k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
 <form method="post" id="fitxa" enctype="multipart/form-data" class="fitxa compra albara"<?= $t === 'fac' ? ' data-tancats="' . h(implode(',', anys_tancats())) . '"' : '' ?> action="<?= h($url) ?><?= $nou ? '' : '&amp;k=' . h(rawurlencode($k)) ?>" data-t="<?= $t ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-url="<?= h($url) ?>"

@@ -2,6 +2,10 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.85: albarà de compra contra comandes (compra.php, inc/compres.php)
+    'Diferències amb la comanda' => 'Diferencias con el pedido', 'No demanat' => 'No pedido', 'Falten' => 'Faltan', 'Sobren' => 'Sobran', 'Demanat' => 'Pedido', 'Arribat' => 'Llegado',
+    'Deixar pendent el que falta (comanda nova)' => 'Dejar pendiente lo que falta (pedido nuevo)', 'Comanda creada amb el que falta' => 'Pedido creado con lo que falta',
+    'Pendent albarà' => 'Pendiente albarán', "Ja hi ha la comanda del que falta d'aquest albarà." => 'Ya existe el pedido de lo que falta de este albarán.', 'No falta res de les comandes.' => 'No falta nada de los pedidos.',
     // 2.84: carpetes de cada fila del proveïdor (articles.php, inc/rejilles.php)
     'Fila' => 'Fila', 'fila' => 'fila', 'Dades' => 'Datos', 'Compt.' => 'Cont.', 'Dades de la fila del proveïdor' => 'Datos de la fila del proveedor',
     'Comptabilitat de la fila del proveïdor' => 'Contabilidad de la fila del proveedor', 'Data Alta' => 'Fecha Alta', 'Data Baixa' => 'Fecha Baja', 'Fabricant' => 'Fabricante',

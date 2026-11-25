@@ -500,6 +500,11 @@ dialog.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
 dialog.dpdf details{margin:0 0 12px;font-size:13px}
 dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
+/* 2.85: albarà de compra contra les comandes */
+#avisdemanat{margin:4px 0 8px;padding:6px 10px;border:1px solid #e0b252;background:#fff6dd;border-radius:6px;font-size:14px}
+#avisdemanat ul{margin:4px 0 6px 18px;padding:0}
+#avisdemanat li.falta b{color:#b71c1c}
+#avisdemanat li.sobra b{color:#8a5a1f}
 /* 2.84: carpetes de cada fila del proveïdor (Articles › Proveïdor) */
 td.carps{white-space:nowrap}
 td.carps .bcarp{padding:1px 6px;font-size:12px;margin-right:3px}
