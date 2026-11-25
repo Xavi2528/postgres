@@ -11,7 +11,7 @@ $domini = (string)preg_replace('/^www\./', '', $domini);
 $domini = preg_match('/^([a-z0-9-]{1,60})(\.[a-z0-9.-]+)?$/', $domini, $m) && !in_array($m[1], ['localhost', '127'], true) ? $m[1] : '';
 if ($domini !== '' && $domini !== 'fleca360') $domini = ucfirst($domini);
 ?><!doctype html>
-<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>fleca360</title>
 <meta name="theme-color" content="#e8650c"><link rel="icon" href="tpvweb/assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="tpvweb/assets/icon-192.png?v=2">
 <style>

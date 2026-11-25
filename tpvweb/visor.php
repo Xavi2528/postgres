@@ -24,7 +24,7 @@ if (isset($_GET['j'])) {
 header('Cache-Control: no-store');
 $n = mb_substr(trim((string)($_GET['n'] ?? '')), 0, 60);   // nom (botiga · terminal) quan s'obre des de l'entrada: només per ensenyar-lo petit
 ?><!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor</title><meta name="theme-color" content="#1b1410">
 <style>
 /* 2.50: com el tiquet de la caixa (style.css .tkt / .fx.total), demanat per l'usuari amb una captura */

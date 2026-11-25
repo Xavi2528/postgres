@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.79 · 25/11/2026';   // 2.79: «Pantalla completa» només surt la primera vegada que s'entra a l'Oficina
+const ERP_VERSION = '2.80 · 25/11/2026';   // 2.80: normes generals: mai desar contrasenyes (cap casella password) i mai oferir traduir la pàgina
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -209,7 +209,7 @@ function require_login(bool $api = false): void {
         // Semàfor de permisos del treballador: les pantalles dels menús en vermell no es poden obrir
         if (!$api && in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), (array)($_SESSION['nega'] ?? []), true)) {
             http_response_code(403);
-            echo '<!doctype html><html lang="ca"><meta charset="utf-8"><title>' . h(t('Sense permís')) . '</title><link rel="stylesheet" href="assets/erp.css"><body class="dins" style="display:grid;place-items:center">'
+            echo '<!doctype html><html lang="ca" translate="no" class="notranslate"><meta charset="utf-8"><meta name="google" content="notranslate"><title>' . h(t('Sense permís')) . '</title><link rel="stylesheet" href="assets/erp.css"><body class="dins" style="display:grid;place-items:center">'
                . '<div class="benvinguda"><h2>' . h(t('Sense permís')) . '</h2><p>' . h(t('No tens permís per entrar en aquesta opció. Ho pot canviar el responsable a Empresa > Treballadors (pestanya Oficina).')) . '</p>'
                . '<p><a href="inici.php">' . h(t('Tornar')) . '</a></p></div></body></html>';
             exit;

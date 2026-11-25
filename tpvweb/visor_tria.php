@@ -27,7 +27,7 @@ location.replace(u);   // dins del marc tpv.html (com la caixa): així es manté
         exit;
     }
 }
-?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor · <?= h($botiga) ?></title><link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>">
 <style>
 .vt{max-width:640px;margin:4vh auto;padding:0 16px}.vt h1{font-size:24px;margin:0 0 4px}

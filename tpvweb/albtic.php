@@ -17,7 +17,7 @@ $n = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ',');
 $e2 = fn($v) => number_format((float)$v, 2, ',', '');
 $nomCli = trim((string)($cl['cli_raz'] ?? '')) ?: trim((string)($cl['cli_nom'] ?? ''));
 $tot = round((float)$c['alb_pts'], 2);
-?><!doctype html><html lang="es"><head><meta charset="utf-8"><title>Albarán <?= h($c['alb_serie'] . '-' . $c['alb_num']) ?></title>
+?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>Albarán <?= h($c['alb_serie'] . '-' . $c['alb_num']) ?></title>
 <style>body{font:13px/1.35 "Courier New",monospace;width:72mm;margin:6px auto;color:#000}h1{font-size:16px;text-align:center;margin:0 0 4px}h2{font-size:15px;text-align:center;margin:4px 0}
 .c{text-align:center}hr{border:0;border-top:1px dashed #000}table{width:100%;border-collapse:collapse}td{padding:1px 0;vertical-align:top}.r{text-align:right;white-space:nowrap}
 .t{font-size:17px;font-weight:bold}.cli{border:1px solid #000;padding:3px 4px;margin:4px 0}@media print{.np{display:none}}</style></head>

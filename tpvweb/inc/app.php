@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const VERSION = '3.09 · 25/11/2026';   // 3.08: l'avís de sessió oberta surt al mig de la pantalla. 3.07: avís de no sortir amb la X a la pantalla de sessió oberta. 3.06: Olvidar este aparato, una sessió per programa, llave maestra (🔑 visible, 👁, les dues llaves), teclat de tauleta, Salir al teclat, MOVIMENTS a Funcions, Esc a pantalla completa ·3.02: Funcions > COMPRES (pantalla de l'Obrador de l'Oficina, oficina.php → erpweb/pont.php) · 3.04: i FABRICACIÓ a la botiga · 3.05: fabricació automàtica si no hi ha estoc (SÍ / NO)   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
+const VERSION = '3.10 · 25/11/2026';   // 3.08: l'avís de sessió oberta surt al mig de la pantalla. 3.07: avís de no sortir amb la X a la pantalla de sessió oberta. 3.06: Olvidar este aparato, una sessió per programa, llave maestra (🔑 visible, 👁, les dues llaves), teclat de tauleta, Salir al teclat, MOVIMENTS a Funcions, Esc a pantalla completa ·3.02: Funcions > COMPRES (pantalla de l'Obrador de l'Oficina, oficina.php → erpweb/pont.php) · 3.04: i FABRICACIÓ a la botiga · 3.05: fabricació automàtica si no hi ha estoc (SÍ / NO)   // súbela en cada entrega: sale en la pantalla de entrada y en la caja
 $CFG = require __DIR__ . '/../config.php';
 if (is_file(__DIR__ . '/../config.local.php')) $CFG = array_replace($CFG, (array)require __DIR__ . '/../config.local.php');   // claves de esta tienda
 date_default_timezone_set($CFG['timezone'] ?? 'Europe/Madrid');
@@ -443,7 +443,7 @@ const APP_HEAD = '<link rel="manifest" href="manifest.webmanifest"><meta name="t
 
 function head(string $title, string $active = '', bool $wide = false, bool $sinMenu = false): void {
     $sinNav = ($active === 'caja.php') || $sinMenu;   // pantallas como las del tpvwin, con sus propios botones de salir; la caja no lleva barra
-    echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
+    echo '<!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">';
     echo '<meta name="viewport" content="width=device-width,initial-scale=1">';
     echo '<title>' . h($title) . ' - ' . h(es_multi() ? ($_SESSION['tienda_nom'] ?? cfg('nombre')) : cfg('nombre')) . '</title><link rel="stylesheet" href="assets/style.css?v=' . rawurlencode(VERSION) . '">' . APP_HEAD . '<script src="assets/luz.js?v=' . rawurlencode(VERSION) . '" defer></script></head><body>';
     if ($sinNav) { echo '<main' . ($wide ? ' class="wide"' : '') . '>'; return; }

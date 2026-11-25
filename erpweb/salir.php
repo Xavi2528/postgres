@@ -29,7 +29,7 @@ if (!empty($_SESSION['ok']) && empty($_SESSION['obrador'])) {
     $jo = (int)($_SESSION['treb'] ?? 0); $trebs = [];
     try { $trebs = q("SELECT g_cod, g_des FROM trabajo WHERE (g_baja IS NULL OR g_baja > CURDATE()) AND (COALESCE(g_ofi, 0) = 1 OR g_cod = ?) ORDER BY g_des", [$jo]); } catch (Throwable $e) {}
     header('Cache-Control: no-store');
-    ?><!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h(t('Sortir de l\'Oficina')) ?></title>
+    ?><!doctype html><html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h(t('Sortir de l\'Oficina')) ?></title>
 <link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>">
 <style>
 body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4ef;font:16px system-ui,sans-serif;color:#111}

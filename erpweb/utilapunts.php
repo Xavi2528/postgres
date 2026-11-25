@@ -352,7 +352,7 @@ elseif ($m === 'sub'):
     <div class="alerta"><?= h(t('IMPORTANT, abans de continuar fes COPIA de SEGURETAT')) ?>. <?= h(t('Aquest canvi no es pot desfer des d\'aquí.')) ?></div>
     <label><input type="checkbox" name="entenc" value="1" required> <?= h(t('Entenc què es canviarà i ho vull fer.')) ?></label>
     <div class="fila">
-      <label class="c"><span><?= h(t('Contrasenya (la teva clau o la llave mestra)')) ?></span><input type="password" name="clau" autocomplete="new-password" required style="width:18ch"></label>
+      <label class="c"><span><?= h(t('Contrasenya (la teva clau o la llave mestra)')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clau" required style="width:18ch"></label>
       <button type="submit"<?= $tancat ? ' disabled' : '' ?>>✔ <?= h(t('Canviar')) ?></button>
     </div>
   </form>
@@ -387,7 +387,7 @@ else:
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="ordenar"><input type="hidden" name="sig" value="<?= h($pla['sig']) ?>">
   <label><input type="checkbox" name="entenc" value="1" required> <?= h(sprintf(t('Entenc que es renumeraran %d apunts i ho vull fer.'), count($pla['map']))) ?></label>
   <div class="fila">
-    <label class="c"><span><?= h(t('Contrasenya (la teva clau o la llave mestra)')) ?></span><input type="password" name="clau" autocomplete="new-password" required style="width:18ch"></label>
+    <label class="c"><span><?= h(t('Contrasenya (la teva clau o la llave mestra)')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clau" required style="width:18ch"></label>
     <button type="submit"<?= $tancat ? ' disabled' : '' ?>>⇅ <?= h(t('Ordenar Apunts')) ?></button>
   </div>
 </form>

@@ -26,7 +26,7 @@ if (!admin_ok()) {
         } else { freno_fallo('admin'); usleep(600000); $err = 'Clave incorrecta.'; }
     }
     $sinClave = (string)cfg('admin_central') === '';
-    ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración</title>
+    ?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración</title>
     <link rel="stylesheet" href="assets/style.css"></head><body class="login"><form method="post" class="card"><h1>Administración</h1>
     <?php if ($sinClave) echo '<p class="err">Esta página solo se abre desde el propio servidor, o poniendo una clave en admin_central de config.php (10 caracteres o más, o su hash).</p>';
     if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
@@ -158,7 +158,7 @@ $msg = (string)($_SESSION['multi_msg'] ?? ''); unset($_SESSION['multi_msg']);
 $eid = (int)($_GET['emp'] ?? $_POST['emp'] ?? 0);
 $emp = $hay && $eid ? qc1('SELECT * FROM empresas WHERE id = ?', [$eid]) : null;
 $ESTADOS = [0 => 'Pendiente de confirmar', 1 => 'Activa', 2 => 'Bloqueada'];
-?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración multiempresa</title>
+?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración multiempresa</title>
 <link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>"><style>.chk{display:flex;gap:12px;flex-wrap:wrap}.chk label{flex-direction:row;align-items:center;color:var(--ink);font-size:15px}</style></head><body>
 <header class="top"><strong>ADMINISTRACIÓN MULTIEMPRESA</strong><span class="sp"></span><span class="yr">v<?= h(VERSION) ?></span>
 <?= $emp ? '<a href="multi.php">◂ Empresas</a>' : '' ?><a class="salir" href="multi.php?salir=1">🚪 SORTIR</a></header><main>

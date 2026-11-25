@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {    
     $err = str_starts_with($pw, 'CAMBIA_') ? 'Primero cambia admin_password en config.php.' : 'Clave incorrecta.';
 }
 vista:
-?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entrar</title><link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>"><?= APP_HEAD ?></head><body class="login">
 <form method="post" class="card"><h1><?= h(cfg('nombre')) ?></h1>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>';

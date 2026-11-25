@@ -146,7 +146,7 @@ if (!$ya && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
 $base = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\');
-?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Instalar TPV web</title><link rel="stylesheet" href="assets/style.css">
 <style>main{max-width:860px}.req li{margin:3px 0}.si{color:var(--ok)}.no{color:var(--bad)}.av{color:#9a6a00}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 14px;background:#fff}legend{font-weight:700;padding:0 6px}

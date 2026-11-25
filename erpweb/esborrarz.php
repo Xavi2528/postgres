@@ -106,7 +106,7 @@ if (!$zs) echo '<tr><td colspan="9" class="mut">' . h(t('No hi ha cap Z entre aq
 <dialog id="ezdlg" class="ezdlg"><form method="dialog" id="ezf">
   <h3 id="eztit"></h3>
   <div id="ezdet" class="ezdet"></div>
-  <label class="c"><span><?= h(t('Llave maestra')) ?></span><input type="password" id="ezclau" autocomplete="off"></label>
+  <label class="c"><span><?= h(t('Llave maestra')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore id="ezclau"></label>
   <p id="ezerr" class="err" role="alert"></p>
   <div class="fila"><button type="button" class="boto ezsi" id="ezsi"><?= h(t('Esborrar la Z')) ?></button><button type="button" class="boto" id="ezno"><?= h(t('Cancel·lar')) ?></button></div>
 </form></dialog>

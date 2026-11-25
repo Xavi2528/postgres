@@ -26,6 +26,9 @@ Programas de gestión para panaderías con tiendas, en PHP + MariaDB, en multiem
 - En las subcuentas, un `*` o `+` en medio se rellena con ceros (`57+1` → `570000001`).
 - Al salir de cualquier ficha (Sortir o X) se pregunta siempre Desar / Sortir sense desar.
 - Un usuario solo puede estar dentro una vez en cada programa (caja, Oficina, Obrador); al entrar se puede cerrar la otra sesión.
+- **Nunca guardar contraseñas**: ninguna casilla es de tipo contraseña; las claves son casillas de texto con los caracteres tapados (clase `pwd`), así el navegador no ofrece guardarlas.
+- **Nunca ofrecer traducir la página**: todas las páginas llevan `translate="no"`, `class="notranslate"` y `<meta name="google" content="notranslate">`.
+- La pantalla completa de la Oficina solo se ofrece la primera vez que se entra.
 
 ## Copias de seguridad
 - En `C:\fleca360_copias`: `fleca360_<fecha>_<hora>.zip` (carpeta del proyecto) y `.bundle` (todo el historial de Git; se restaura con `git clone archivo.bundle`).
