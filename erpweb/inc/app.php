@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.108 · 26/11/2026';   // 2.108: Resum Vendes, amb Tiquets s'obre la finestra de botigues i s'amaguen els filtres d'albarans · 2.107: Resum Vendes amb l'opció Tiquets (vendes de les botigues, per botiga) · 2.106: llistats per pantalla amb pàgina primera, anterior, següent i darrera · 2.105: Espai al servidor, per a què serveix cada base (en ús o no) · 2.104: Espai al servidor en una sola pantalla amb gràfics circulars · 2.103: furgoneta, modificar o esborrar una lectura de gasoil amb contrasenya · 2.102: Utilitats › Espai al servidor (disc i base de dades) · 2.101: mòbil dels xòfers, foto del comptaquilòmetres i del sortidor (les llegeix la IA), foto del tiquet segons la furgoneta · 2.100: mòbil dels xòfers, amb la foto es desa sol i surt; la ubicació no es torna a preguntar si ja hi ha permís · 2.99: assegurança de la furgoneta: avís el dia que venç, «Ja s'ha fet?» Sí → l'any següent · 2.98: mòbil dels xòfers, també el moment de fer la foto · 2.97: mòbil dels xòfers, en fer la foto del tiquet es guarda la ubicació (📍 a la fitxa de la furgoneta) · 2.96: Furgonetes, la data de l'assegurança sencera · 2.95: norma general, TOTS els Sortir pregunten (Desar / Sortir sense desar), l'EXIT no; Envasos fora del menú · 2.94: Arxius Generals, apartat Transports (rutes, furgonetes, xòfers, centre de fabricació) · 2.93: MÒBIL dels xòfers (portada; xofer.php): càrrega de gasoil amb km, litres, total i foto del tiquet · 2.92: General › Arxius Generals (abans Grups Generals) amb Envasos, Furgonetes (assegurança, gasoil, manteniment) i Xòfers (treballadors) · 2.91: Obrador › Repartiment › Packing = ruta del dia (clients, furgoneta, repartidor, gravat als albarans, full de ruta i càrrega) · 2.90: Factures Rebudes «Només totals» (com la casella Total de FACWIN), automàtica si el proveïdor és «Factura per Totals», amb IRPF · 2.89: compres amb IRPF (% de la fila del proveïdor, retenció, total a pagar, venciment i assentament) · 2.88: les factures rebudes i emeses es comptabilitzen soles en desar-les (inc/comptabilitat.php, com TrasCon.pas de FACWIN) · 2.87: compres, alta de la fila del proveïdor o de l'article des de la línia, preguntant (compra_alta.php) · 2.86: Magatzem › Incidències Articles Compra (tarifes de venda fora de marge en comprar, avís en entrar) · 2.85: albarans/factures de compra actualitzen el cost de la darrera compra (com FACWIN, inc/compres.php); albarà contra comandes i comanda del que falta · 2.84: Articles › Proveïdor, carpetes Dades i Comptabilitat de cada fila (com FACWIN); P. Verd = art_pp · 2.83: compres amb article/fila del proveïdor (lin_numc, «706501/12»), avís del preu net pactat (vermell/verd), Llegir PDF/IA per fila i aprèn · 2.82: Factures Rebudes › «Llegir la factura amb IA» (API de Claude, inc/ia.php; clau anthropic_api_key a config.local.php) · 2.81: Factures Rebudes › «Llegir PDF de la factura» (pdf.js: proveïdor pel NIF, número, data i línies d'articles; el PDF es desa amb la factura)
+const ERP_VERSION = '2.109 · 26/11/2026';   // 2.109: Treballadors > Oficina > Empreses: el treballador només entra a les seves empreses · 2.108: Resum Vendes, amb Tiquets s'obre la finestra de botigues i s'amaguen els filtres d'albarans · 2.107: Resum Vendes amb l'opció Tiquets (vendes de les botigues, per botiga) · 2.106: llistats per pantalla amb pàgina primera, anterior, següent i darrera · 2.105: Espai al servidor, per a què serveix cada base (en ús o no) · 2.104: Espai al servidor en una sola pantalla amb gràfics circulars · 2.103: furgoneta, modificar o esborrar una lectura de gasoil amb contrasenya · 2.102: Utilitats › Espai al servidor (disc i base de dades) · 2.101: mòbil dels xòfers, foto del comptaquilòmetres i del sortidor (les llegeix la IA), foto del tiquet segons la furgoneta · 2.100: mòbil dels xòfers, amb la foto es desa sol i surt; la ubicació no es torna a preguntar si ja hi ha permís · 2.99: assegurança de la furgoneta: avís el dia que venç, «Ja s'ha fet?» Sí → l'any següent · 2.98: mòbil dels xòfers, també el moment de fer la foto · 2.97: mòbil dels xòfers, en fer la foto del tiquet es guarda la ubicació (📍 a la fitxa de la furgoneta) · 2.96: Furgonetes, la data de l'assegurança sencera · 2.95: norma general, TOTS els Sortir pregunten (Desar / Sortir sense desar), l'EXIT no; Envasos fora del menú · 2.94: Arxius Generals, apartat Transports (rutes, furgonetes, xòfers, centre de fabricació) · 2.93: MÒBIL dels xòfers (portada; xofer.php): càrrega de gasoil amb km, litres, total i foto del tiquet · 2.92: General › Arxius Generals (abans Grups Generals) amb Envasos, Furgonetes (assegurança, gasoil, manteniment) i Xòfers (treballadors) · 2.91: Obrador › Repartiment › Packing = ruta del dia (clients, furgoneta, repartidor, gravat als albarans, full de ruta i càrrega) · 2.90: Factures Rebudes «Només totals» (com la casella Total de FACWIN), automàtica si el proveïdor és «Factura per Totals», amb IRPF · 2.89: compres amb IRPF (% de la fila del proveïdor, retenció, total a pagar, venciment i assentament) · 2.88: les factures rebudes i emeses es comptabilitzen soles en desar-les (inc/comptabilitat.php, com TrasCon.pas de FACWIN) · 2.87: compres, alta de la fila del proveïdor o de l'article des de la línia, preguntant (compra_alta.php) · 2.86: Magatzem › Incidències Articles Compra (tarifes de venda fora de marge en comprar, avís en entrar) · 2.85: albarans/factures de compra actualitzen el cost de la darrera compra (com FACWIN, inc/compres.php); albarà contra comandes i comanda del que falta · 2.84: Articles › Proveïdor, carpetes Dades i Comptabilitat de cada fila (com FACWIN); P. Verd = art_pp · 2.83: compres amb article/fila del proveïdor (lin_numc, «706501/12»), avís del preu net pactat (vermell/verd), Llegir PDF/IA per fila i aprèn · 2.82: Factures Rebudes › «Llegir la factura amb IA» (API de Claude, inc/ia.php; clau anthropic_api_key a config.local.php) · 2.81: Factures Rebudes › «Llegir PDF de la factura» (pdf.js: proveïdor pel NIF, número, data i línies d'articles; el PDF es desa amb la factura)
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';
@@ -90,7 +90,25 @@ function treb_taula(): void {
     static $fet = false; if ($fet) return; $fet = true;
     try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'trabajo' AND column_name = 'g_clw'")) ex('ALTER TABLE trabajo ADD COLUMN IF NOT EXISTS g_clw VARCHAR(255) NULL'); }
     catch (Throwable $e) { error_log('erpweb treb_taula: ' . $e->getMessage()); }
+    // 2.109 (l'usuari): «que un treballador només pugui entrar en una empresa»: g_emps = codis d'empresa separats per comes; buit = totes
+    try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'trabajo' AND column_name = 'g_emps'")) ex('ALTER TABLE trabajo ADD COLUMN IF NOT EXISTS g_emps VARCHAR(60) NULL'); }
+    catch (Throwable $e) { error_log('erpweb g_emps: ' . $e->getMessage()); }
 }
+/** Empreses on pot entrar el treballador de la sessió (2.109): null = totes (camp buit, llave maestra o sense treballador).
+ *  Es torna a llegir de la fitxa cada 2 minuts, així un canvi a Treballadors val de seguida. */
+function treb_empreses(): ?array {
+    if (!empty($_SESSION['mestra']) || empty($_SESSION['treb'])) return null;
+    if (!isset($_SESSION['emps']) || (int)($_SESSION['emps_vist'] ?? 0) < time() - 120) {
+        $l = [];
+        try { treb_taula(); $l = emps_llista((string)(q1('SELECT g_emps FROM trabajo WHERE g_cod = ?', [(int)$_SESSION['treb']])['g_emps'] ?? '')); }
+        catch (Throwable $e) { error_log('erpweb treb_empreses: ' . $e->getMessage()); $l = (array)($_SESSION['emps'] ?? []); }
+        $_SESSION['emps'] = $l; $_SESSION['emps_vist'] = time();
+    }
+    return $_SESSION['emps'] ?: null;
+}
+/** «1, 3» -> ['1', '3'] (només números, sense repetir). */
+function emps_llista(string $s): array { return array_values(array_unique(array_filter(array_map(fn($x) => preg_replace('/\D/', '', $x), explode(',', $s)), fn($x) => $x !== ''))); }
+function emp_permesa(string $e): bool { $l = treb_empreses(); return $l === null || in_array((string)$e, $l, true); }
 /** On pot entrar aquest treballador amb aquest terminal: 'oficina', 'obrador' o '' (no hi pot entrar). Sense terminal (abans): Oficina. */
 function treb_mode(array $t, ?array $term): string {
     if (!$term) return !empty($t['g_ofi']) ? 'oficina' : '';
@@ -213,6 +231,17 @@ function require_login(bool $api = false): void {
                . '<div class="benvinguda"><h2>' . h(t('Sense permís')) . '</h2><p>' . h(t('No tens permís per entrar en aquesta opció. Ho pot canviar el responsable a Empresa > Treballadors (pestanya Oficina).')) . '</p>'
                . '<p><a href="inici.php">' . h(t('Tornar')) . '</a></p></div></body></html>';
             exit;
+        }
+        // 2.109: el treballador només treballa a les seves empreses (Treballadors > Oficina > Empreses). Si és en una altra, es passa a la primera seva.
+        if (empty($_SESSION['botiga']) && !emp_permesa(empresa_actual())) {
+            foreach ((array)treb_empreses() as $e) {
+                try { $anys = anys_empresa($e); } catch (Throwable $ex) { $anys = []; }
+                if (!$anys) continue;
+                registre('empresa', 'canvi a la seva empresa ' . $e . ' (no podia ser a la ' . empresa_actual() . ')');
+                $_SESSION['emp'] = $e; $_SESSION['any'] = in_array((int)($_SESSION['any'] ?? 0), $anys, true) ? (int)$_SESSION['any'] : $anys[0];
+                if (!$api) { header('Location: index.php'); exit; }
+                break;
+            }
         }
         return;
     }

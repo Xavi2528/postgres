@@ -6,6 +6,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
+treb_taula();   // columnes g_clw i g_emps (2.109)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_vser'")) ex('ALTER TABLE trabajo ADD COLUMN g_vser TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb g_vser: ' . $e->getMessage()); }
 
 const CAMPS_TRAB = [
@@ -43,6 +44,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $priv = veu_serie();                                                 // permís de privacitat (filtre de sèrie i claus)
             $campsT = CAMPS_TRAB; if (!$priv) unset($campsT['g_vser']);          // sense permís no es pot donar ni treure
             f_guardar('trabajo', $campsT, 'g_cod = ?', [$cod]);
+            // 2.109 (l'usuari): empreses on pot entrar (codis separats per comes; buit = totes). Han d'existir.
+            if (array_key_exists('g_emps', $_POST)) {
+                $le = emps_llista((string)$_POST['g_emps']);
+                foreach ($le as $e) if (!q1('SELECT 1 x FROM empresa WHERE em_cod = ? LIMIT 1', [$e])) throw new RuntimeException("No hi ha cap empresa amb el codi $e.");
+                treb_taula(); ex('UPDATE trabajo SET g_emps = ? WHERE g_cod = ?', [$le ? mb_substr(implode(',', $le), 0, 60) : null, $cod]);
+                if ((int)($_SESSION['treb'] ?? 0) === $cod) unset($_SESSION['emps']);   // si és ell mateix, val ara
+            }
             // Clau d'entrada: només es desa si se n'escriu una; sense el permís no es pot canviar la d'un treballador que el tingui
             $cla = trim((string)($_POST['g_cla'] ?? ''));
             if ($cla !== '' && $cla !== trim((string)(q1('SELECT g_cla FROM trabajo WHERE g_cod = ?', [$cod])['g_cla'] ?? ''))) {   // només si canvia
@@ -176,6 +184,10 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <section id="to" class="pest" role="tabpanel" hidden><div class="dues"><div>
   <p class="mut"><?= h(t('Per entrar a l\'Oficina, l\'obrador, la caixa i la presència es fa servir la Clau de la pestanya Dades (4 a 7 xifres).')) ?></p>
   <?= f_sel('g_ser', 'Sèrie', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?>
+  <?php // 2.109 (l'usuari): empreses on pot entrar; buit = totes
+  $nomsE = []; try { foreach (q('SELECT e.em_cod, e.em_nom FROM empresa e JOIN (SELECT em_cod, MAX(em_any) a FROM empresa GROUP BY em_cod) u ON u.em_cod = e.em_cod AND u.a = e.em_any ORDER BY CAST(e.em_cod AS UNSIGNED)') as $r) $nomsE[] = $r['em_cod'] . ' = ' . trim((string)$r['em_nom']); } catch (Throwable $e) {} ?>
+  <label class="c"><span><?= h(t('Empreses')) ?></span><input name="g_emps" value="<?= h((string)($f['g_emps'] ?? '')) ?>" maxlength="60" style="width:14ch" placeholder="<?= h(t('totes')) ?>" title="<?= h(implode("\n", $nomsE)) ?>"></label>
+  <p class="mut" style="margin:0 0 6px"><?= h(t('Codis de les empreses on pot entrar, separats per comes (p. ex. 1 o 1,3). Buit = totes.')) ?><?= $nomsE ? '<br>' . h(implode(' · ', $nomsE)) : '' ?></p>
   <?= f_txt('g_mail', 'E-Mail', $f, 50, 40) ?><div class="fila"><?= f_txt('g_smtp', 'SMTP', $f, 50, 30) ?><?= f_num('g_port', 'Port', $f, 6) ?></div>
   <?= f_txt('g_cta', 'Compta', $f, 50, 40) ?>
   <label class="c"><span><?= h(t('Password')) ?></span><input type="text" class="<?= veu_serie() ? '' : 'pwd' ?>" name="g_pw" value="<?= veu_serie() ? h((string)($f['g_pw'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw']) ? '••••••••' : '' ?>" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:18ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label>

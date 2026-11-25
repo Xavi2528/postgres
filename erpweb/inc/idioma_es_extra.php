@@ -630,4 +630,6 @@ return [
     'Esborrar una Z en treu el tancament, tots els seus tiquets, cobraments, moviments de caixa i de crèdit. No es pot desfer. Cal la llave maestra.' => 'Borrar una Z quita el cierre, todos sus tickets, cobros, movimientos de caja y de crédito. No se puede deshacer. Hace falta la llave maestra.',
     'Botiga (Tiquets)' => 'Tienda (Tickets)', 'Totes les botigues' => 'Todas las tiendas',   // 2.107
     'Botigues…' => 'Tiendas…', 'Tria les botigues dels tiquets' => 'Elige las tiendas de los tickets', 'No hi ha tiquets de cap botiga.' => 'No hay tickets de ninguna tienda.', "D'acord" => 'Aceptar',   // 2.108
+    'Empreses' => 'Empresas', 'Codis de les empreses on pot entrar, separats per comes (p. ex. 1 o 1,3). Buit = totes.' => 'Códigos de las empresas donde puede entrar, separados por comas (p. ej. 1 o 1,3). Vacío = todas.',
+    'No tens permís per esborrar empreses.' => 'No tienes permiso para borrar empresas.',   // 2.109
 ];

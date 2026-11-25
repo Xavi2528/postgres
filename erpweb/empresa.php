@@ -26,6 +26,7 @@ const CAMPS = [
 try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = 'em_verif'")) ex('ALTER TABLE empresa ADD COLUMN IF NOT EXISTS em_verif TINYINT(1) NULL DEFAULT 0'); }
 catch (Throwable $e) { error_log('erpweb empresa em_verif: ' . $e->getMessage()); }
 $emp = preg_replace('/\D/', '', (string)($_GET['e'] ?? empresa_actual())) ?: empresa_actual();
+if (!emp_permesa($emp)) $emp = empresa_actual();   // 2.109: un treballador limitat només veu i tria les seves empreses
 $any = (int)($_GET['a'] ?? any_actual());
 $msg = ''; $err = '';
 
@@ -59,6 +60,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['esborrar'])) 
     try {
         $del = preg_replace('/\D/', '', (string)$_POST['esborrar']);
         if ($del === '' || !anys_empresa($del)) throw new RuntimeException('Aquesta empresa no existeix.');
+        if (treb_empreses() !== null) throw new RuntimeException('No tens permís per esborrar empreses.');   // 2.109
         if ($del === (string)empresa_actual() || $del === (string)cfg('empresa')) throw new RuntimeException('No es pot esborrar l\'empresa amb què estàs treballant.');
         $cb = trim((string)(ficha_empresa(empresa_actual(), any_actual())['em_cb'] ?? '')); $cl = trim((string)($_POST['clau'] ?? ''));
         if ($cb !== '' && $cl !== $cb && !es_maestra($cl)) throw new RuntimeException('Contrasenya per esborrar incorrecta.');
@@ -75,6 +77,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['triar'])) {  
 }
 
 $llista = q('SELECT e.em_cod, e.em_nom FROM empresa e JOIN (SELECT em_cod, MAX(em_any) a FROM empresa GROUP BY em_cod) u ON u.em_cod = e.em_cod AND u.a = e.em_any ORDER BY CAST(e.em_cod AS UNSIGNED)');
+$llista = array_values(array_filter($llista, fn($r) => emp_permesa((string)$r['em_cod'])));   // 2.109
 $anys = anys_empresa($emp);
 $cbDemana = trim((string)(ficha_empresa(empresa_actual(), any_actual())['em_cb'] ?? '')) !== '';
 if (!in_array($any, $anys, true) && $anys) $any = $anys[0];
