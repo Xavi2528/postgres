@@ -8,7 +8,7 @@ require_login();
 $t = ($_GET['t'] ?? '') === 'rep' ? 'rep' : 'veh';
 $C = $t === 'veh'
     // (l'usuari) furgoneta: nom, matrícula, data de l'assegurança (avís) i control de les factures de manteniment (Factures Rebudes › Furgoneta)
-    ? ['titol' => 'Furgonetes', 'taula' => 'vehiculo', 'clau' => 'g_mat', 'camps' => ['g_des' => ['Nom', 25], 'g_mat' => ['Matrícula', 12], 'g_mar' => ['Marca', 15], 'g_km' => ['Km', 9], 'g_seg' => ['Venciment assegurança', 10]],
+    ? ['titol' => 'Furgonetes', 'taula' => 'vehiculo', 'clau' => 'g_mat', 'camps' => ['g_des' => ['Nom', 25], 'g_mat' => ['Matrícula', 12], 'g_mar' => ['Marca', 15], 'g_km' => ['Km', 9], 'g_seg' => ['Venciment assegurança', 10], 'g_tiq' => ['Foto tiquet', 1]],   // 2.101: amb targeta, sense foto del tiquet
        'usos' => [['clients', 'cli_veh', 'clients'], ['albcab', 'alb_veh', 'albarans'], ['alblin', 'lin_veh', 'línies d\'albarans'], ['ruta_dia', 'veh', 'rutes del dia'], ['facmc', 'alb_fur', 'factures de manteniment']]]
     // (l'usuari) els xòfers són TREBALLADORS: es posa el codi del treballador i el nom surt de la seva fitxa (trabajo)
     : ['titol' => 'Xòfers', 'taula' => 'reparte', 'clau' => 'g_cod', 'camps' => ['g_cod' => ['Treballador', 6], 'g_des' => ['Nom', 30], 'g_per' => ['Telèfon', 30]],
@@ -25,6 +25,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $id = (int)($r['id'] ?? 0);
             $v = []; foreach ($C['camps'] as $c => [$et, $mi]) { $x = trim((string)($r[$c] ?? ''));
                 if ($c === 'g_seg') { if ($x !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $x)) throw new RuntimeException('Data no vàlida: ' . $x); $v[$c] = $x ?: null; continue; }
+                if ($c === 'g_tiq') { $v[$c] = $x === '1' ? 1 : 0; continue; }
                 $v[$c] = in_array($c, ['g_cod', 'g_km'], true) ? ($x === '' ? null : (int)$x) : (mb_substr($x, 0, $mi) ?: null); }
             if ($t === 'veh' && $v['g_mat'] !== null) $v['g_mat'] = strtoupper(str_replace(' ', '', $v['g_mat']));
             $vell = $id ? q1("SELECT * FROM `$tb` WHERE id = ?", [$id]) : null;
@@ -62,7 +63,7 @@ finestra($C['titol'], 'eines', [['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['
 <form method="post" id="fitxa" class="fitxa" action="vehicles.php?t=<?= $t ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <div class="rej"><table><thead><tr><?php foreach ($C['camps'] as [$et]) echo '<th>' . h(t($et)) . '</th>'; ?><th><?= h(t('Treure')) ?></th><?= $t === 'veh' ? '<th></th>' : '' ?></tr></thead><tbody>
 <?php foreach (array_merge($ls, [[]]) as $i => $r): ?>
-  <tr><?php foreach ($C['camps'] as $c => [$et, $mi]) echo '<td>' . ($c === array_key_first($C['camps']) ? '<input type="hidden" name="f[' . $i . '][id]" value="' . h((string)($r['id'] ?? '')) . '">' : '')
+  <tr><?php foreach ($C['camps'] as $c => [$et, $mi]) if ($c === 'g_tiq') echo '<td style="text-align:center"><input type="hidden" name="f[' . $i . '][g_tiq]" value="0"><input type="checkbox" name="f[' . $i . '][g_tiq]" value="1" title="' . h(t('El mòbil demana la foto del tiquet (treu-la si va amb targeta)')) . '"' . (!$r || !empty($r['g_tiq']) ? ' checked' : '') . '></td>'; else echo '<td>' . ($c === array_key_first($C['camps']) ? '<input type="hidden" name="f[' . $i . '][id]" value="' . h((string)($r['id'] ?? '')) . '">' : '')
       . '<input name="f[' . $i . '][' . $c . ']" value="' . h((string)($r[$c] ?? '')) . '" style="width:' . ($c === 'g_seg' ? 17 : min(30, $mi + 2)) . 'ch"'   /* 2.96: la data de l'assegurança es veia tallada */ . (in_array($c, ['g_cod', 'g_km'], true) ? ' class="n"' : '')
       . ($t === 'rep' && $c === 'g_cod' ? ' data-cerca="treballadors" data-cerca-titol="' . h(t('Cercar treballador')) . ' (F2)" title="F2: ' . h(t('Cercar treballador')) . '"' : '')
       . ($t === 'rep' && $c === 'g_des' ? ' readonly tabindex="-1" class="rdtreb"' : '')

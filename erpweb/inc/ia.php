@@ -33,6 +33,39 @@ function ia_post(array $cos, array $capcaleres, int $temps = 150): array {
     return [$codi, json_decode((string)$r, true)];
 }
 
+/**
+ * 2.101 (l'usuari): mòbil dels xòfers. Llegeix la foto del COMPTAQUILÒMETRES i la del SORTIDOR (després d'omplir) i en torna
+ * km, litres, preu per litre i total. 0 = no s'ha pogut llegir (el mòbil el demana a mà). $fotos = ['km' => bytes, 'sur' => bytes] (JPEG).
+ */
+function ia_llegir_carrega(array $fotos): array {
+    $clau = ia_clau(); if ($clau === '') throw new RuntimeException('Falta la clau de la IA al servidor.');
+    @set_time_limit(90);
+    $n = ['type' => 'number'];
+    $esquema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['km', 'litres', 'preu_litre', 'total'],
+        'properties' => ['km' => $n + ['description' => 'Quilòmetres totals del comptaquilòmetres (odòmetre), sense decimals. 0 si no es llegeix bé.'],
+                         'litres' => $n + ['description' => 'Litres servits que marca el sortidor. 0 si no es llegeix.'],
+                         'preu_litre' => $n + ['description' => 'Preu per litre en euros que marca el sortidor. 0 si no es llegeix.'],
+                         'total' => $n + ['description' => 'Import total en euros que marca el sortidor. 0 si no es llegeix.']]];
+    $cont = [];
+    foreach (['km' => 'Foto 1: el COMPTAQUILÒMETRES de la furgoneta.', 'sur' => 'Foto 2: la pantalla del SORTIDOR de gasoil després d\'omplir.'] as $k => $txt) {
+        if (empty($fotos[$k])) continue;
+        $cont[] = ['type' => 'text', 'text' => $txt];
+        $cont[] = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => base64_encode($fotos[$k])]];
+    }
+    if (!$cont) throw new RuntimeException('No hi ha cap foto.');
+    $cont[] = ['type' => 'text', 'text' => 'Llegeix els números exactament com surten. Si un número no es veu clar, posa 0: és millor demanar-lo a mà que equivocar-se. '
+                                         . 'El comptaquilòmetres pot tenir també el parcial (trip): vull el TOTAL. Al sortidor, no confonguis litres, preu i import.'];
+    [$codi, $r] = ia_post(['model' => IA_MODEL, 'max_tokens' => 4000, 'fallbacks' => 'default',
+                           'output_config' => ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => $esquema]],
+                           'messages' => [['role' => 'user', 'content' => $cont]]],
+                          ['Content-Type: application/json', 'x-api-key: ' . $clau, 'anthropic-version: 2026-10-21', 'anthropic-beta: server-side-fallback-2026-07-01'], 60);
+    if ($codi !== 200 || !is_array($r)) { error_log('erpweb ia carrega: HTTP ' . $codi . ' ' . (string)($r['error']['message'] ?? '')); throw new RuntimeException('La IA no ha pogut llegir les fotos.'); }
+    if (($r['stop_reason'] ?? '') === 'refusal') throw new RuntimeException('La IA no ha pogut llegir les fotos.');
+    $text = ''; foreach ((array)($r['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $text .= (string)$b['text'];
+    $d = json_decode($text, true); if (!is_array($d)) throw new RuntimeException('La IA no ha pogut llegir les fotos.');
+    return ['km' => (int)round((float)($d['km'] ?? 0)), 'litres' => round((float)($d['litres'] ?? 0), 2), 'preu' => round((float)($d['preu_litre'] ?? 0), 3), 'total' => round((float)($d['total'] ?? 0), 2)];
+}
+
 /** Llegeix una factura de proveïdor (PDF) i en torna les dades. Llença RuntimeException amb un text per a l'usuari. */
 function ia_llegir_factura(string $pdf): array {
     $clau = ia_clau(); if ($clau === '') throw new RuntimeException("Falta la clau de la IA al servidor (anthropic_api_key a config.local.php).");

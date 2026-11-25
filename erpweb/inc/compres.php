@@ -43,7 +43,11 @@ function furgo_columnes(): void {
               // 2.97 (l'usuari): on s'ha fet la foto (ubicació del mòbil)
               'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS lat DECIMAL(9,6) NULL', 'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS lon DECIMAL(9,6) NULL',
               'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS prec INT NULL',
-              'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS foto_hora DATETIME NULL']   // 2.98 (l'usuari): el moment de fer la foto
+              'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS foto_hora DATETIME NULL',   // 2.98 (l'usuari): el moment de fer la foto
+              // 2.101 (l'usuari): foto del comptaquilòmetres i del sortidor (les llegeix la IA), preu per litre; foto del tiquet sí/no per furgoneta
+              'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS foto_km VARCHAR(80) NULL', 'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS foto_sur VARCHAR(80) NULL',
+              'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS preu DECIMAL(8,3) NULL', 'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS llegit_ia TINYINT(1) NULL',
+              'ALTER TABLE vehiculo ADD COLUMN IF NOT EXISTS g_tiq TINYINT(1) NOT NULL DEFAULT 1']
              as $s) try { ex($s); } catch (Throwable $e) { error_log('erpweb furgo: ' . $e->getMessage()); }
 }
 /** Carpeta privada (fora de la web) de les fotos dels tiquets de gasoil: la mateixa base que els PDF (inc/pdf.php). */

@@ -3,6 +3,13 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     'Transports' => 'Transportes',   // 2.94
+    // 2.101: fotos del comptaquilòmetres i del sortidor (IA)
+    'Foto del comptaquilòmetres' => 'Foto del cuentakilómetros', 'Foto del sortidor (quan has omplert)' => 'Foto del surtidor (cuando has llenado)', 'Foto del tiquet' => 'Foto del ticket',
+    'Preu per litre' => 'Precio por litro', 'La IA està llegint les fotos...' => 'La IA está leyendo las fotos...', 'Falta alguna dada: escriu-la a mà i toca Desar.' => 'Falta algún dato: escríbelo a mano y toca Guardar.',
+    'Llegit: tot correcte. Desant...' => 'Leído: todo correcto. Guardando...', "No s'han pogut llegir les fotos: escriu les dades a mà." => 'No se han podido leer las fotos: escribe los datos a mano.',
+    'Sense IA: escriu les dades a mà.' => 'Sin IA: escribe los datos a mano.', 'La IA no ha pogut llegir les fotos.' => 'La IA no ha podido leer las fotos.', 'No hi ha cap foto.' => 'No hay ninguna foto.',
+    'Foto tiquet' => 'Foto ticket', 'El mòbil demana la foto del tiquet (treu-la si va amb targeta)' => 'El móvil pide la foto del ticket (quítala si va con tarjeta)',
+    'Comptaquilòmetres' => 'Cuentakilómetros', 'Sortidor' => 'Surtidor', 'Tiquet' => 'Ticket',
     'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
     "Avui venç l'assegurança de la furgoneta %s (%s). Ja s'ha fet?" => 'Hoy vence el seguro de la furgoneta %s (%s). ¿Ya se ha hecho?', 'venia el' => 'vencía el',
     "Sí, ja està fet (passa a l'any que ve)" => 'Sí, ya está hecho (pasa al año que viene)', 'No, encara no' => 'No, todavía no',

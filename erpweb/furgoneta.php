@@ -13,8 +13,9 @@ if (!$v) { header('Location: vehicles.php?t=veh'); exit; }
 $url = 'furgoneta.php?m=' . rawurlencode($mat); $msg = ''; $err = '';
 // 2.93: la foto del tiquet feta des del mòbil del xòfer (carpeta privada)
 if (isset($_GET['foto'])) {
-    $g = q1('SELECT foto FROM furgo_gasoil WHERE id = ? AND mat = ?', [(int)$_GET['foto'], $mat]);
-    $fit = $g && $g['foto'] && !str_contains((string)$g['foto'], '..') ? furgo_dir_fotos() . '/' . $g['foto'] : '';
+    $col = ['km' => 'foto_km', 'sur' => 'foto_sur'][$_GET['q'] ?? ''] ?? 'foto';   // 2.101: comptaquilòmetres, sortidor o tiquet
+    $g = q1("SELECT `$col` f FROM furgo_gasoil WHERE id = ? AND mat = ?", [(int)$_GET['foto'], $mat]);
+    $fit = $g && $g['f'] && !str_contains((string)$g['f'], '..') ? furgo_dir_fotos() . '/' . $g['f'] : '';
     if ($fit === '' || !is_file($fit)) { http_response_code(404); exit(t('No hi ha la foto.')); }
     header('Content-Type: ' . (['png' => 'image/png', 'webp' => 'image/webp'][strtolower(pathinfo($fit, PATHINFO_EXTENSION))] ?? 'image/jpeg'));
     header('Content-Length: ' . filesize($fit)); readfile($fit); exit;
@@ -76,8 +77,9 @@ $seg = (string)($v['g_seg'] ?? '');
   <tr><td><?= h($dt($g['fec'])) ?></td><td class="n"><?= h($m2($g['km'], 0)) ?></td><td class="n"><?= h($m2($g['litres'])) ?></td><td class="n"><?= h($m2($g['import'])) ?></td>
     <td class="n"><?= (float)$g['litres'] > 0 && (float)$g['import'] > 0 ? h($m2((float)$g['import'] / (float)$g['litres'], 3)) : '' ?></td><td><?= h((string)$g['doc']) ?></td><td><?= h((string)($g['prov_nom'] ?? '')) ?></td>
     <td><?= h((string)($g['treb_nom'] ?? '')) ?><?= !empty($g['hora']) ? ' <small class="mut">' . h(date('H:i', strtotime((string)$g['hora']))) . '</small>' : '' ?></td>
-    <td><?= !empty($g['foto']) ? '<a href="' . h($url) . '&amp;foto=' . (int)$g['id'] . '" target="_blank" title="' . h(t('Veure la foto del tiquet')) . '">📷</a>'
-          . (!empty($g['foto_hora']) ? ' <small>' . h(date('d/m H:i', strtotime((string)$g['foto_hora']))) . '</small>' : '') : '' ?></td>
+    <td class="fotos"><?php $fl = ''; foreach (['km' => ['foto_km', '🔢', 'Comptaquilòmetres'], 'sur' => ['foto_sur', '⛽', 'Sortidor'], 'tiq' => ['foto', '🧾', 'Tiquet']] as $q => [$col, $ic, $tt])
+          if (!empty($g[$col])) $fl .= '<a href="' . h($url) . '&amp;foto=' . (int)$g['id'] . '&amp;q=' . $q . '" target="_blank" title="' . h(t($tt)) . '">' . $ic . '</a> ';
+        echo $fl . (!empty($g['foto_hora']) && $fl !== '' ? '<small>' . h(date('d/m H:i', strtotime((string)$g['foto_hora']))) . '</small>' : '') . (!empty($g['llegit_ia']) ? ' <small title="' . h(t('Dades llegides per la IA')) . '">IA</small>' : ''); ?></td>
     <td><?= $g['lat'] !== null && $g['lon'] !== null ? '<a href="https://www.google.com/maps?q=' . h((string)(float)$g['lat']) . ',' . h((string)(float)$g['lon']) . '" target="_blank" rel="noopener" title="' . h(t('On s\'ha fet la foto')) . ($g['prec'] ? ' (± ' . (int)$g['prec'] . ' m)' : '') . '">📍</a>' : '' ?></td>
     <td><form method="post" action="<?= h($url) ?>" onsubmit="return confirm(<?= h(json_encode(t('Treure aquesta càrrega?'))) ?>)"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="treure"><input type="hidden" name="id" value="<?= (int)$g['id'] ?>"><button class="bcopia" title="<?= h(t('Treure')) ?>"><?= icona_f('esborrar', 14) ?></button></form></td></tr>
 <?php endforeach; if (!$gs): ?><tr><td colspan="11" class="mut"><?= h(t('Cap càrrega.')) ?></td></tr><?php endif; ?>
