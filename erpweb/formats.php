@@ -1,5 +1,6 @@
 <?php
-// Formats d'impressió de FACWIN (.QR2): es pugen de C:\facwin i C:\facwin\etiquetas a una carpeta privada del servidor.
+// Formats d'impressió de FACWIN (.QR2): es desen a la base de dades de l'empresa (taula formats_qr2, 25/11/2026);
+// els de C:\facwin i C:\facwin\etiquetas ja hi van sols (erpweb/data/formats) i se'n poden pujar de nous o canviats.
 // La llista diu quins impresos (taula d'impresos de FACWIN) ja tenen el seu format i permet provar-los amb l'últim albarà.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/qr2.php';
@@ -14,18 +15,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {           // pujada d'un fi
     if ($u['size'] > 8 * 1024 * 1024) json_out(['error' => t('El fitxer és massa gran.')]);
     $ini = ltrim((string)file_get_contents($u['tmp_name'], false, null, 0, 64), "\xEF\xBB\xBF \r\n\t");
     if (stripos($ini, 'object') !== 0) json_out(['error' => t('No és un format de FACWIN (.QR2).')]);
-    $dir = qr2_dir();
-    if (!is_dir($dir) && !@mkdir($dir, 0750, true)) json_out(['error' => t('No es pot crear la carpeta dels formats al servidor.')], 500);
-    $ja = qr2_fitxer($nom);
-    if ($ja && hash_file('sha256', $ja) === hash_file('sha256', $u['tmp_name'])) json_out(['ok' => 1, 'estat' => 'igual']);
-    if ($ja && basename($ja) !== $nom) @unlink($ja);
-    if (!move_uploaded_file($u['tmp_name'], $dir . '/' . $nom)) json_out(['error' => t('No s\'ha pogut desar el fitxer al servidor.')], 500);
-    json_out(['ok' => 1, 'estat' => $ja ? 'substituit' : 'nou']);
+    try { $estat = qr2_desar($nom, (string)file_get_contents($u['tmp_name'])); }
+    catch (Throwable $e) { error_log('erpweb formats: ' . $e->getMessage()); json_out(['error' => t('No s\'ha pogut desar el fitxer al servidor.')], 500); }
+    json_out(['ok' => 1, 'estat' => $estat]);
+}
+
+qr2_taula();   // la primera vegada hi copia els formats de FACWIN que venen amb el programa
+$mides = [];   // paper de cada format (Page.Values en dècimes de mm: marge sup., alt, marge inf., ample, ...)
+foreach (q('SELECT nom, SUBSTRING(contingut, 1, 65536) ini FROM formats_qr2') as $r) {   // la mida és al principi del fitxer
+    $txt = (string)$r['ini']; $m = '';
+    if (preg_match('/Page\.Values\s*=\s*\(([^)]*)\)/i', $txt, $pv)) {
+        $v = array_map('floatval', preg_split('/\s+/', trim($pv[1])));
+        if (count($v) >= 4 && $v[1] > 0 && $v[3] > 0) { $a = round($v[3] / 10); $l = round($v[1] / 10);
+            $m = ($a == 210 && $l == 297) ? 'A4' : (($a == 297 && $l == 210) ? 'A4 ' . t('horitzontal') : "$a × $l mm"); }
+    }
+    $mides[mb_strtolower((string)$r['nom'])] = $m;
 }
 
 $ultim = q1('SELECT alb_clave k FROM albcab WHERE `any` = ? ORDER BY alb_fec DESC, alb_num DESC LIMIT 1', [any_actual()]);
 $impresos = q('SELECT g_cod, g_des, g_dbf, g_alb, g_fac, g_eti FROM gimpres ORDER BY g_cod');
-$n = is_dir(qr2_dir()) ? count(array_filter((array)scandir(qr2_dir()), fn($f) => preg_match('/\.qr2$/i', (string)$f))) : 0;
+$n = count($mides);
 head("Formats d'impressió");
 finestra("Formats d'impressió", 'imprimir', [['sortir', 'Sortir', 'href:inici.php']]);
 ?>
@@ -38,9 +47,10 @@ finestra("Formats d'impressió", 'imprimir', [['sortir', 'Sortir', 'href:inici.p
   <div id="pestat" class="pestat" hidden><progress id="pbarra" max="1" value="0"></progress><span id="ptext"></span></div>
   <ul id="perrors" class="perrors"></ul>
   <h3><?= h(t('Impresos de FACWIN')) ?></h3>
-  <div class="rej"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th><?= h(t('Format')) ?></th><th><?= h(t('Al servidor')) ?></th><th></th></tr></thead><tbody>
-  <?php foreach ($impresos as $g): $hi = qr2_fitxer((string)$g['g_dbf']); ?>
-    <tr><td class="n"><?= (int)$g['g_cod'] ?></td><td><?= h($g['g_des']) ?></td><td><?= h(basename(str_replace('\\', '/', (string)$g['g_dbf']))) ?></td>
+  <div class="rej"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th><?= h(t('Format')) ?></th><th><?= h(t('Paper')) ?></th><th><?= h(t('Al servidor')) ?></th><th></th></tr></thead><tbody>
+  <?php foreach ($impresos as $g): $k = mb_strtolower(qr2_nom((string)$g['g_dbf'])); $hi = array_key_exists($k, $mides); ?>
+    <tr><td class="n"><?= (int)$g['g_cod'] ?></td><td><?= h($g['g_des']) ?></td><td><?= h(qr2_nom((string)$g['g_dbf'])) ?></td>
+      <td><?= h($hi ? $mides[$k] : '') ?></td>
       <td><?= $hi ? '✔' : '<span class="err">' . h(t('falta')) . '</span>' ?></td>
       <td><?php if ($hi && $ultim && $g['g_alb']): ?><a href="#" data-pdf="albara_imp.php?k=<?= h(rawurlencode($ultim['k'])) ?>&amp;f=<?= h(rawurlencode(basename(str_replace('\\', '/', (string)$g['g_dbf'])))) ?>" data-titol="<?= h($g['g_des']) ?>"><?= h(t('Provar')) ?></a><?php endif; ?></td></tr>
   <?php endforeach; ?>

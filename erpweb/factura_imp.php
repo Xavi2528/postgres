@@ -16,10 +16,10 @@ foreach ($claus as $k) {
     $lin = fac_linies($any, $k); $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? [];
     $pago = $cab['alb_pago'] ? (q1('SELECT * FROM fpago WHERE g_cod = ?', [(int)$cab['alb_pago']]) ?? []) : [];
     // 1) amb el format del client
-    $f = imp_format_client((int)$cab['alb_cli'], 'fac'); $fitxer = $f['g'] ? qr2_fitxer((string)$f['g']['g_dbf']) : null;
-    if ($fitxer) {
+    $f = imp_format_client((int)$cab['alb_cli'], 'fac'); $fitxer = $f['g'] ? (string)$f['g']['g_dbf'] : null;
+    if ($fitxer && qr2_format($fitxer) !== null) {   // format guardat a la base (formats_qr2)
         try {
-            $cache[$fitxer] ??= qr2_llegir((string)file_get_contents($fitxer));
+            $cache[$fitxer] ??= qr2_llegir((string)qr2_format($fitxer));
             $c = $baix($cab);
             $doc = ['ds' => ['faccabc' => $c, 'factura' => $c, 'albcab' => $c, 'albaran' => $c, 'clients' => $baix($cli), 'clientes' => $baix($cli), 'empresa' => $baix($emp), 'fpago' => $baix($pago)],
                     'linies' => array_map($baix, $lin), 'cli' => (int)$cab['alb_cli']];

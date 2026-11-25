@@ -383,7 +383,7 @@ return [
     'CSV' => 'CSV',
     // Impressió
     'Formats d\'impressió' => 'Formatos de impresión', 'Tria les carpetes de FACWIN on hi ha els formats .QR2:' => 'Elige las carpetas de FACWIN donde están los formatos .QR2:',
-    'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar',
+    'Al servidor ja n\'hi ha' => 'En el servidor ya hay', 'Impresos de FACWIN' => 'Impresos de FACWIN', 'Format' => 'Formato', 'Al servidor' => 'En el servidor', 'falta' => 'falta', 'Provar' => 'Probar', 'Paper' => 'Papel', 'horitzontal' => 'horizontal',
     'No és un format de FACWIN (.QR2).' => 'No es un formato de FACWIN (.QR2).', 'Falta pujar el format' => 'Falta subir el formato', 'Utilitats > Pujar formats d\'impressió' => 'Utilidades > Formatos de impresión',
     'Error del motor d\'impressió' => 'Error del motor de impresión', 'i' => 'y',
     'Utilitat 1' => 'Utilidad 1', 'Utilitat 2' => 'Utilidad 2', 'En preparació' => 'En preparación',

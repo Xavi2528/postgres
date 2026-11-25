@@ -1,0 +1,1763 @@
+object Header: TComponentFileHeader
+  ReportTitle = 'Listado registro jornada'
+  UserData = {}
+end
+object RuntimeDatamodule: TRuntimeDatamodule
+  OldCreateOrder = False
+  Height = 0
+  Width = 0
+  object JORNADA: TQuery
+    SQL.Strings = (
+      'select * from TMPHOR1.db')
+  end
+  object PRODUCCIONDatasource: TDataSource
+    DataSet = JORNADA
+  end
+  object EMPRESA: TQuery
+    Active = True
+    DatabaseName = 'C:\FACWIN'
+    SQL.Strings = (
+      
+        'select EM_COD,EM_NOM,EM_TIT,EM_DIR,EM_DNI,EM_FAX,EM_POS,EM_POB,E' +
+        'M_MAIL,EM_TE1,EM_TE2,EM_PRO from empresa.db')
+  end
+  object EMPRESADatasource: TDataSource
+    DataSet = EMPRESA
+  end
+end
+object QuickReport: TDesignQuickReport
+  Frame.Color = clBlack
+  Frame.DrawTop = False
+  Frame.DrawBottom = False
+  Frame.DrawLeft = False
+  Frame.DrawRight = False
+  DataSet = RuntimeDatamodule.JORNADA
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -13
+  Font.Name = 'Arial'
+  Font.Style = []
+  Functions.Strings = (
+    'PAGENUMBER'
+    'COLUMNNUMBER'
+    'REPORTTITLE')
+  Functions.DATA = (
+    '0'
+    '0'
+    #39#39)
+  Options = [FirstPageHeader, LastPageFooter]
+  Page.Columns = 1
+  Page.Orientation = poPortrait
+  Page.PaperSize = A4
+  Page.Ruler = False
+  Page.Values = (
+    100
+    2970
+    100
+    2100
+    100
+    100
+    0)
+  PrinterSettings.Copies = 1
+  PrinterSettings.OutputBin = First
+  PrinterSettings.Duplex = False
+  PrinterSettings.FirstPage = 0
+  PrinterSettings.LastPage = 0
+  PrinterSettings.UseStandardprinter = False
+  PrinterSettings.UseCustomBinCode = False
+  PrinterSettings.CustomBinCode = 0
+  PrinterSettings.ExtendedDuplex = 0
+  PrinterSettings.UseCustomPaperCode = False
+  PrinterSettings.CustomPaperCode = 0
+  PrinterSettings.PrintMetaFile = False
+  PrinterSettings.PrintQuality = 0
+  PrinterSettings.Collate = 0
+  PrinterSettings.ColorOption = 0
+  PrintIfEmpty = True
+  ReportTitle = 'Listado registro jornada'
+  SnapToGrid = True
+  Units = MM
+  Zoom = 100
+  PrevFormStyle = fsNormal
+  PreviewInitialState = wsMaximized
+  PrevInitialZoom = qrZoomToFit
+  PreviewDefaultSaveType = stQRP
+  LabelSettings.FirstLabel = 0
+  LabelSettings.LabelCount = 0
+  PrepareAutomatically = True
+  DesignBackgroundDX = 0
+  DesignBackgroundDY = 0
+  RulerPanel = ReportDesignerForm.RulerPanel1
+  Script.Strings = (
+    '[Columnheader.BeforePrint]'
+    '')
+  object Columnheader: TQRDesignBand
+    Left = 38
+    Top = 138
+    Width = 718
+    Height = 60
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = False
+    Color = clWhite
+    TransparentBand = True
+    ForceNewColumn = False
+    ForceNewPage = False
+    Size.Values = (
+      158.75
+      1899.70833333333)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbColumnHeader
+    EditorEnabled = True
+    BandNum = 0
+    object Shape10: TQRDesignShape
+      Left = 0
+      Top = 52
+      Width = 718
+      Height = 15
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        39.7
+        0
+        137.6
+        1900)
+      Brush.Style = bsClear
+      Shape = qrsHorLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Reportlabel15: TQRDesignLabel
+      Left = 234
+      Top = 39
+      Width = 47
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        619.125
+        103.1875
+        124.354166666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'Ma'#241'ana'
+      Color = clWhite
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel18: TQRDesignLabel
+      Left = 328
+      Top = 39
+      Width = 33
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        867.833333333333
+        103.1875
+        87.3125)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'Tarde'
+      Color = clWhite
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel19: TQRDesignLabel
+      Left = 533
+      Top = 38
+      Width = 63
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        1410.22916666667
+        100.541666666667
+        166.6875)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'PACTADAS'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -12
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 9
+    end
+    object Reportlabel20: TQRDesignLabel
+      Left = 623
+      Top = 38
+      Width = 83
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        1648.35416666667
+        100.541666666667
+        219.604166666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'VOLUNTARIAS'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -12
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 9
+    end
+    object Shape15: TQRDesignShape
+      Left = 607
+      Top = 38
+      Width = 8
+      Height = 21
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        55.5625
+        1606.02083333333
+        100.541666666667
+        21.1666666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape19: TQRDesignShape
+      Left = 0
+      Top = 13
+      Width = 718
+      Height = 8
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        21.2
+        0
+        34.4
+        1900)
+      Brush.Style = bsClear
+      Shape = qrsHorLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Reportlabel5: TQRDesignLabel
+      Left = 4
+      Top = -1
+      Width = 41
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        10.5833333333333
+        -2.64583333333333
+        108.479166666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'Fecha:'
+      Color = clWhite
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText14: TQRDesignDBText
+      Left = 48
+      Top = -1
+      Width = 92
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        127
+        -2.64583333333333
+        243.416666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.JORNADA
+      DataField = 'TPV_FEC'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Shape14: TQRDesignShape
+      Left = 514
+      Top = 17
+      Width = 8
+      Height = 42
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        111.125
+        1359.95833333333
+        44.9791666666667
+        21.1666666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape12: TQRDesignShape
+      Left = 389
+      Top = 17
+      Width = 8
+      Height = 42
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        111.125
+        1029.22916666667
+        44.9791666666667
+        21.1666666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape11: TQRDesignShape
+      Left = 206
+      Top = 17
+      Width = 23
+      Height = 42
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        111.125
+        545.041666666667
+        44.9791666666667
+        60.8541666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape3: TQRDesignShape
+      Left = 56
+      Top = 17
+      Width = 8
+      Height = 42
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        111.125
+        148.166666666667
+        44.9791666666667
+        21.1666666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape23: TQRDesignShape
+      Left = -4
+      Top = 17
+      Width = 8
+      Height = 42
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        111.125
+        -10.5833333333333
+        44.9791666666667
+        21.1666666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape25: TQRDesignShape
+      Left = 295
+      Top = 39
+      Width = 11
+      Height = 21
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        55.5625
+        780.520833333333
+        103.1875
+        29.1041666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape26: TQRDesignShape
+      Left = 129
+      Top = 38
+      Width = 8
+      Height = 21
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        55.6
+        341.3
+        100.5
+        20)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+  end
+  object Pageheader: TQRDesignBand
+    Left = 38
+    Top = 38
+    Width = 718
+    Height = 100
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = False
+    Color = clWhite
+    TransparentBand = False
+    ForceNewColumn = False
+    ForceNewPage = False
+    Size.Values = (
+      264.583333333333
+      1899.70833333333)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbPageHeader
+    EditorEnabled = True
+    BandNum = 0
+    object Shape18: TQRDesignShape
+      Left = -7
+      Top = 28
+      Width = 14
+      Height = 68
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        179.916666666667
+        -18.5208333333333
+        74.0833333333333
+        37.0416666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape16: TQRDesignShape
+      Left = 0
+      Top = 90
+      Width = 718
+      Height = 12
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        31.75
+        0
+        238.125
+        1899.70833333333)
+      Brush.Style = bsClear
+      Shape = qrsHorLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape2: TQRDesignShape
+      Left = 0
+      Top = 20
+      Width = 718
+      Height = 16
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        42.3333333333333
+        0
+        52.9166666666667
+        1899.70833333333)
+      Brush.Style = bsClear
+      Shape = qrsHorLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Reportlabel1: TQRDesignLabel
+      Left = 8
+      Top = 4
+      Width = 457
+      Height = 19
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        50.2708333333333
+        21.1666666666667
+        10.5833333333333
+        1209.14583333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'REGISTRO DIARIO DE JORNADA A TIEMPO COMPLETO'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -15
+      Font.Name = 'Verdana'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 11
+    end
+    object DBText8: TQRDesignDBText
+      Left = 12
+      Top = 52
+      Width = 80
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        31.75
+        137.583333333333
+        211.666666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_NOM'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Verdana'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 12
+    end
+    object DBText6: TQRDesignDBText
+      Left = 366
+      Top = 52
+      Width = 71
+      Height = 21
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        55.5625
+        968.375
+        137.583333333333
+        187.854166666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.JORNADA
+      DataField = 'G_NOMC'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 12
+    end
+    object DBText9: TQRDesignDBText
+      Left = 39
+      Top = 75
+      Width = 49
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        103.1875
+        198.4375
+        129.645833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_DNI'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel12: TQRDesignLabel
+      Left = 12
+      Top = 75
+      Width = 25
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        31.75
+        198.4375
+        66.1458333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'CIF.'
+      Color = clWhite
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel13: TQRDesignLabel
+      Left = 366
+      Top = 75
+      Width = 22
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        968.375
+        198.4375
+        58.2083333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'DNI'
+      Color = clWhite
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText10: TQRDesignDBText
+      Left = 169
+      Top = 75
+      Width = 51
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        447.145833333333
+        198.4375
+        134.9375)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_TE1'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText11: TQRDesignDBText
+      Left = 258
+      Top = 76
+      Width = 58
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        682.625
+        201.083333333333
+        153.458333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_MAIL'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel14: TQRDesignLabel
+      Left = 143
+      Top = 75
+      Width = 22
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        378.354166666667
+        198.4375
+        58.2083333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'Tel.'
+      Color = clWhite
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText7: TQRDesignDBText
+      Left = 492
+      Top = 75
+      Width = 45
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        1301.75
+        198.4375
+        119.0625)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.JORNADA
+      DataField = 'G_DES'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel10: TQRDesignLabel
+      Left = 12
+      Top = 33
+      Width = 57
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        31.75
+        87.3125
+        150.8125)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'EMPRESA'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -12
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 9
+    end
+    object Reportlabel11: TQRDesignLabel
+      Left = 366
+      Top = 33
+      Width = 91
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        968.375
+        87.3125
+        240.770833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'TRABAJADOR/A'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -12
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 9
+    end
+    object Shape4: TQRDesignShape
+      Left = 337
+      Top = 28
+      Width = 28
+      Height = 68
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        179.916666666667
+        891.645833333333
+        74.0833333333333
+        74.0833333333333)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape17: TQRDesignShape
+      Left = 711
+      Top = 28
+      Width = 12
+      Height = 68
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        179.916666666667
+        1881.1875
+        74.0833333333333
+        31.75)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+  end
+  object BAND3: TQRDesignBand
+    Left = 38
+    Top = 198
+    Width = 718
+    Height = 23
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = False
+    Color = clWhite
+    TransparentBand = False
+    ForceNewColumn = False
+    ForceNewPage = False
+    Size.Values = (
+      60.8541666666667
+      1899.70833333333)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbDetail
+    EditorEnabled = True
+    BandNum = 0
+    object DBText2: TQRDesignDBText
+      Left = 74
+      Top = 2
+      Width = 55
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        195.791666666667
+        5.29166666666667
+        145.520833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.JORNADA
+      DataField = 'G_HORE'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Arial'
+      Font.Style = []
+      Mask = 'hh:mm'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText1: TQRDesignDBText
+      Left = 22
+      Top = 2
+      Width = 32
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        58.2083333333333
+        5.29166666666667
+        84.6666666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.JORNADA
+      DataField = 'G_TIP'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText3: TQRDesignDBText
+      Left = 145
+      Top = 2
+      Width = 61
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        383.645833333333
+        5.29166666666667
+        161.395833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.JORNADA
+      DataField = 'TPV_HOR'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText15: TQRDesignDBText
+      Left = 236
+      Top = 2
+      Width = 55
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        624.416666666667
+        5.29166666666667
+        145.520833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.JORNADA
+      DataField = 'G_HORS'
+      Mask = 'hh:mm'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText16: TQRDesignDBText
+      Left = 312
+      Top = 2
+      Width = 69
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        825.5
+        5.29166666666667
+        182.5625)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.JORNADA
+      DataField = 'TPV_HORF'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Shape1: TQRDesignShape
+      Left = 0
+      Top = 19
+      Width = 718
+      Height = 5
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        13.2291666666667
+        0
+        50.2708333333333
+        1899.70833333333)
+      Shape = qrsHorLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object DBText4: TQRDesignDBText
+      Left = 433
+      Top = 2
+      Width = 46
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        1145.64583333333
+        5.29166666666667
+        121.708333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.JORNADA
+      DataField = 'G_HOR'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Shape13: TQRDesignShape
+      Left = -4
+      Top = -1
+      Width = 8
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.8541666666667
+        -10.5833333333333
+        -2.64583333333333
+        21.1666666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape7: TQRDesignShape
+      Left = 56
+      Top = -1
+      Width = 8
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.9
+        148.2
+        -2.6
+        20)
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape6: TQRDesignShape
+      Left = 129
+      Top = -1
+      Width = 8
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.8541666666667
+        341.3125
+        -2.64583333333333
+        21.1666666666667)
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape5: TQRDesignShape
+      Left = 210
+      Top = -1
+      Width = 15
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.8541666666667
+        555.625
+        -2.64583333333333
+        39.6875)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape8: TQRDesignShape
+      Left = 295
+      Top = -1
+      Width = 11
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60
+        780.5
+        -2.6
+        29.1)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape9: TQRDesignShape
+      Left = 389
+      Top = -1
+      Width = 8
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60
+        1029.2
+        -2.6
+        20)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape20: TQRDesignShape
+      Left = 713
+      Top = -1
+      Width = 8
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.8541666666667
+        1886.47916666667
+        -2.64583333333333
+        21.1666666666667)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape21: TQRDesignShape
+      Left = 607
+      Top = -1
+      Width = 8
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60
+        1606
+        -2.6
+        20)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object Shape22: TQRDesignShape
+      Left = 514
+      Top = -1
+      Width = 8
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60
+        1360
+        -2.6
+        21.2)
+      Brush.Style = bsClear
+      Shape = qrsVertLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+  end
+  object BAND2: TQRDesignBand
+    Left = 38
+    Top = 221
+    Width = 718
+    Height = 66
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = False
+    Color = clWhite
+    TransparentBand = False
+    ForceNewColumn = False
+    ForceNewPage = False
+    Size.Values = (
+      174.625
+      1899.70833333333)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbSummary
+    EditorEnabled = True
+    BandNum = 0
+    object Reportlabel8: TQRDesignLabel
+      Left = 12
+      Top = 7
+      Width = 140
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        31.75
+        18.5208333333333
+        370.416666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Caption = 'Firma de la Empresa:'
+      Color = clWhite
+      Transparent = True
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel9: TQRDesignLabel
+      Left = 366
+      Top = 7
+      Width = 123
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        968.375
+        18.5208333333333
+        325.4375)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'Firma del Trabajador:'
+      Color = clWhite
+      Transparent = True
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+  end
+  object Reportlabel16: TQRDesignLabel
+    Left = 111
+    Top = 176
+    Width = 47
+    Height = 17
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    Size.Values = (
+      44.9791666666667
+      293.6875
+      465.666666666667
+      124.354166666667)
+    Alignment = taLeftJustify
+    AlignToBand = False
+    AutoSize = True
+    AutoStretch = False
+    Caption = 'Ma'#241'ana'
+    Color = clWhite
+    Transparent = False
+    WordWrap = True
+    ExportAs = exptText
+    FixBottomPosition = False
+    StretchHeightWithBand = False
+    FontSize = 10
+  end
+  object Reportlabel17: TQRDesignLabel
+    Left = 196
+    Top = 176
+    Width = 33
+    Height = 17
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    Size.Values = (
+      44.9791666666667
+      518.583333333333
+      465.666666666667
+      87.3125)
+    Alignment = taLeftJustify
+    AlignToBand = False
+    AutoSize = True
+    AutoStretch = False
+    Caption = 'Tarde'
+    Color = clWhite
+    Transparent = False
+    WordWrap = True
+    ExportAs = exptText
+    FixBottomPosition = False
+    StretchHeightWithBand = False
+    FontSize = 10
+  end
+  object Reportlabel3: TQRDesignLabel
+    Left = 58
+    Top = 165
+    Width = 20
+    Height = 17
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    Size.Values = (
+      44.9791666666667
+      153.458333333333
+      436.5625
+      52.9166666666667)
+    Alignment = taLeftJustify
+    AlignToBand = False
+    AutoSize = True
+    AutoStretch = False
+    Caption = 'DIA'
+    Color = clWhite
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -12
+    Font.Name = 'Arial'
+    Font.Style = [fsBold]
+    ParentFont = False
+    Transparent = True
+    WordWrap = True
+    ExportAs = exptText
+    FixBottomPosition = True
+    StretchHeightWithBand = False
+    FontSize = 9
+  end
+  object Reportlabel2: TQRDesignLabel
+    Left = 296
+    Top = 158
+    Width = 79
+    Height = 17
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    Size.Values = (
+      44.9791666666667
+      783.166666666667
+      418.041666666667
+      209.020833333333)
+    Alignment = taLeftJustify
+    AlignToBand = False
+    AutoSize = True
+    AutoStretch = False
+    Caption = 'HORA SALIDA'
+    Color = clWhite
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -12
+    Font.Name = 'Arial'
+    Font.Style = [fsBold]
+    ParentFont = False
+    Transparent = True
+    WordWrap = True
+    ExportAs = exptText
+    FixBottomPosition = True
+    StretchHeightWithBand = False
+    FontSize = 9
+  end
+  object Reportlabel4: TQRDesignLabel
+    Left = 126
+    Top = 157
+    Width = 91
+    Height = 17
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    Size.Values = (
+      44.9791666666667
+      333.375
+      415.395833333333
+      240.770833333333)
+    Alignment = taLeftJustify
+    AlignToBand = False
+    AutoSize = True
+    AutoStretch = False
+    Caption = 'HORA ENTRADA'
+    Color = clWhite
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -12
+    Font.Name = 'Arial'
+    Font.Style = [fsBold]
+    ParentFont = False
+    Transparent = True
+    WordWrap = True
+    ExportAs = exptText
+    FixBottomPosition = True
+    StretchHeightWithBand = False
+    FontSize = 9
+  end
+  object Reportlabel6: TQRDesignLabel
+    Left = 439
+    Top = 159
+    Width = 104
+    Height = 32
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    Size.Values = (
+      84.6666666666667
+      1161.52083333333
+      420.6875
+      275.166666666667)
+    Alignment = taCenter
+    AlignToBand = False
+    AutoSize = False
+    AutoStretch = False
+    Caption = 'TOTAL HORAS JORNADA'
+    Color = clWhite
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -12
+    Font.Name = 'Arial'
+    Font.Style = [fsBold]
+    ParentFont = False
+    Transparent = True
+    WordWrap = True
+    ExportAs = exptText
+    FixBottomPosition = True
+    StretchHeightWithBand = False
+    FontSize = 9
+  end
+  object Reportlabel7: TQRDesignLabel
+    Left = 578
+    Top = 158
+    Width = 161
+    Height = 17
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    Size.Values = (
+      44.9791666666667
+      1529.29166666667
+      418.041666666667
+      425.979166666667)
+    Alignment = taLeftJustify
+    AlignToBand = False
+    AutoSize = True
+    AutoStretch = False
+    Caption = 'HORAS COMPLEMENTARIAS'
+    Color = clWhite
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -12
+    Font.Name = 'Arial'
+    Font.Style = [fsBold]
+    ParentFont = False
+    Transparent = True
+    WordWrap = True
+    ExportAs = exptText
+    FixBottomPosition = True
+    StretchHeightWithBand = False
+    FontSize = 9
+  end
+  object Shape24: TQRDesignShape
+    Left = 751
+    Top = 155
+    Width = 8
+    Height = 42
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    Size.Values = (
+      111.1
+      1987
+      410.1
+      20)
+    Brush.Style = bsClear
+    Shape = qrsVertLine
+    VertAdjust = 0
+    FixBottomPosition = False
+    StretchHeightWithBand = False
+  end
+end
+object _1: TPropertyAddons
+end

@@ -1,0 +1,518 @@
+object Header: TComponentFileHeader
+  ReportTitle = 'LISTADO CLIENTES'
+  UserData = {}
+end
+object RuntimeDatamodule: TRuntimeDatamodule
+  OldCreateOrder = False
+  Height = 0
+  Width = 0
+  object CLIENTE: TQuery
+    Active = True
+    SQL.Strings = (
+      'select * from TPVTEMP1.db')
+    object TIntegerField
+      FieldName = 'TPV_Z'
+    end
+    object TIntegerField
+      FieldName = 'TPV_DOC'
+    end
+    object TIntegerField
+      FieldName = 'TPV_NUM'
+    end
+    object TStringField
+      FieldName = 'TPV_SER'
+      Size = 10
+    end
+    object TDateField
+      FieldName = 'TPV_FEC'
+    end
+    object TIntegerField
+      FieldName = 'TPV_ART'
+    end
+    object TStringField
+      FieldName = 'TPV_DES'
+      Size = 30
+    end
+    object TFloatField
+      FieldName = 'TPV_CAN'
+    end
+    object TFloatField
+      FieldName = 'TPV_PRE'
+    end
+    object TFloatField
+      FieldName = 'TPV_IMP'
+    end
+    object TIntegerField
+      FieldName = 'TPV_CAI'
+    end
+    object TIntegerField
+      FieldName = 'TPV_CLI'
+    end
+    object TStringField
+      FieldName = 'TPV_HOR'
+      Size = 5
+    end
+    object TIntegerField
+      FieldName = 'TPV_GRU'
+    end
+    object TIntegerField
+      FieldName = 'TPV_GCAI'
+    end
+    object TStringField
+      FieldName = 'TPV_TEN'
+      Size = 1
+    end
+    object TIntegerField
+      FieldName = 'TPV_TERM'
+    end
+    object TIntegerField
+      FieldName = 'TPV_MES'
+    end
+    object TIntegerField
+      FieldName = 'TPV_TUR'
+    end
+    object TStringField
+      FieldName = 'TPV_TRA'
+      Size = 1
+    end
+    object TStringField
+      FieldName = 'TPV_ANY'
+      Size = 5
+    end
+    object TStringField
+      FieldName = 'TPV_DES1'
+      Size = 15
+    end
+    object TStringField
+      FieldName = 'TPV_TAR'
+      Size = 10
+    end
+    object TFloatField
+      FieldName = 'TPV_CAN1'
+    end
+    object TFloatField
+      FieldName = 'TPV_PRE1'
+    end
+    object TFloatField
+      FieldName = 'TPV_IMP1'
+    end
+    object TStringField
+      FieldName = 'TPV_REG'
+      Size = 1
+    end
+    object TTimeField
+      FieldName = 'TPV_HOR1'
+    end
+    object TStringField
+      FieldName = 'TPV_NOM'
+      Size = 30
+    end
+    object TStringField
+      FieldName = 'TPV_DES2'
+      Size = 80
+    end
+    object TStringField
+      FieldName = 'TPV_DES3'
+      Size = 80
+    end
+    object TStringField
+      FieldName = 'TPV_DES4'
+      Size = 80
+    end
+    object TStringField
+      FieldName = 'TPV_DES5'
+      Size = 80
+    end
+    object TStringField
+      FieldName = 'TPV_DES6'
+      Size = 80
+    end
+    object TStringField
+      FieldName = 'TPV_DES7'
+      Size = 80
+    end
+    object TStringField
+      FieldName = 'TPV_DES8'
+      Size = 80
+    end
+    object TStringField
+      FieldName = 'TPV_DES9'
+      Size = 80
+    end
+    object TDateField
+      FieldName = 'TPV_FECC'
+    end
+    object TStringField
+      FieldName = 'TPV_HORC'
+      Size = 5
+    end
+    object TDateField
+      FieldName = 'TPV_FECM'
+    end
+    object TStringField
+      FieldName = 'TPV_HORM'
+      Size = 5
+    end
+  end
+  object PRODUCCIONDatasource: TDataSource
+    DataSet = CLIENTE
+  end
+end
+object QuickReport: TDesignQuickReport
+  Frame.Color = clBlack
+  Frame.DrawTop = False
+  Frame.DrawBottom = False
+  Frame.DrawLeft = False
+  Frame.DrawRight = False
+  DataSet = RuntimeDatamodule.CLIENTE
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -13
+  Font.Name = 'Arial'
+  Font.Style = []
+  Functions.Strings = (
+    'PAGENUMBER'
+    'COLUMNNUMBER'
+    'REPORTTITLE')
+  Functions.DATA = (
+    '0'
+    '0'
+    #39#39)
+  Options = [FirstPageHeader, LastPageFooter]
+  Page.Columns = 1
+  Page.Orientation = poLandscape
+  Page.PaperSize = A4
+  Page.Ruler = False
+  Page.Values = (
+    100
+    2100
+    100
+    2970
+    100
+    100
+    0)
+  PrinterSettings.Copies = 1
+  PrinterSettings.OutputBin = First
+  PrinterSettings.Duplex = False
+  PrinterSettings.FirstPage = 0
+  PrinterSettings.LastPage = 0
+  PrinterSettings.UseStandardprinter = False
+  PrinterSettings.UseCustomBinCode = False
+  PrinterSettings.CustomBinCode = 0
+  PrinterSettings.ExtendedDuplex = 0
+  PrinterSettings.UseCustomPaperCode = False
+  PrinterSettings.CustomPaperCode = 0
+  PrinterSettings.PrintMetaFile = False
+  PrinterSettings.PrintQuality = 0
+  PrinterSettings.Collate = 0
+  PrinterSettings.ColorOption = 0
+  PrintIfEmpty = True
+  ReportTitle = 'LISTADO CLIENTES'
+  SnapToGrid = True
+  Units = MM
+  Zoom = 100
+  PrevFormStyle = fsNormal
+  PreviewInitialState = wsMaximized
+  PrevInitialZoom = qrZoomToFit
+  PreviewDefaultSaveType = stQRP
+  LabelSettings.FirstLabel = 0
+  LabelSettings.LabelCount = 0
+  PrepareAutomatically = True
+  DesignBackgroundDX = 0
+  DesignBackgroundDY = 0
+  RulerPanel = ReportDesignerForm.RulerPanel1
+  Script.Strings = (
+    '[Columnheader.BeforePrint]'
+    '')
+  object Pageheader: TQRDesignBand
+    Left = 38
+    Top = 38
+    Width = 1047
+    Height = 708
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = False
+    Color = clWhite
+    TransparentBand = False
+    ForceNewColumn = False
+    ForceNewPage = False
+    Size.Values = (
+      1873.25
+      2770.1875)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbDetail
+    EditorEnabled = True
+    BandNum = 0
+    object Shape2: TQRDesignShape
+      Left = 32
+      Top = 184
+      Width = 912
+      Height = 5
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        13.2291666666667
+        84.6666666666667
+        486.833333333333
+        2413)
+      Shape = qrsHorLine
+      VertAdjust = 0
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+    end
+    object DBText2: TQRDesignDBText
+      Left = 35
+      Top = 248
+      Width = 248
+      Height = 57
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        150.8125
+        92.6041666666667
+        656.166666666667
+        656.166666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTE
+      DataField = 'TPV_DES2'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -48
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 36
+    end
+    object DBText3: TQRDesignDBText
+      Left = 35
+      Top = 376
+      Width = 248
+      Height = 57
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        150.8125
+        92.6041666666667
+        994.833333333333
+        656.166666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTE
+      DataField = 'TPV_DES3'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -48
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 36
+    end
+    object DBText4: TQRDesignDBText
+      Left = 181
+      Top = 313
+      Width = 248
+      Height = 57
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        150.8125
+        478.895833333333
+        828.145833333333
+        656.166666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTE
+      DataField = 'TPV_DES4'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -48
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 36
+    end
+    object DBText5: TQRDesignDBText
+      Left = 32
+      Top = 60
+      Width = 248
+      Height = 57
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        150.8125
+        84.6666666666667
+        158.75
+        656.166666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTE
+      DataField = 'TPV_DES5'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -48
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 36
+    end
+    object DBText6: TQRDesignDBText
+      Left = 35
+      Top = 313
+      Width = 136
+      Height = 57
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        150.8125
+        92.6041666666667
+        828.145833333333
+        359.833333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTE
+      DataField = 'TPV_SER'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -48
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 36
+    end
+    object DBText7: TQRDesignDBText
+      Left = 20
+      Top = 619
+      Width = 262
+      Height = 76
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        201.083333333333
+        52.9166666666667
+        1637.77083333333
+        693.208333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTE
+      DataField = 'TPV_DES6'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -51
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 38
+    end
+    object DBText8: TQRDesignDBText
+      Left = 32
+      Top = 123
+      Width = 248
+      Height = 57
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        150.8125
+        84.6666666666667
+        325.4375
+        656.166666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTE
+      DataField = 'TPV_DES7'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -48
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 36
+    end
+  end
+end
+object _1: TPropertyAddons
+end

@@ -1,0 +1,2597 @@
+object Header: TComponentFileHeader
+  ReportTitle = 'IMPRESION DE FACTURAS'
+  UserData = {}
+end
+object RuntimeDatamodule: TRuntimeDatamodule
+  OldCreateOrder = False
+  Height = 0
+  Width = 0
+  object FACTURA: TQuery
+    Active = True
+    DatabaseName = 'FACWIN'
+    SQL.Strings = (
+      'SELECT * from FACCABC WHERE ALB_clave="A1"')
+    object TStringField
+      DisplayLabel = 'Documento'
+      FieldName = 'ALB_CLAVE'
+      Size = 12
+    end
+    object TIntegerField
+      DisplayLabel = 'N'#186' Documento'
+      FieldName = 'alb_num'
+    end
+    object TStringField
+      DisplayLabel = 'Serie'
+      FieldName = 'alb_Serie'
+      Size = 1
+    end
+    object TFloatField
+      DisplayLabel = 'Total'
+      FieldName = 'alb_pts'
+    end
+    object TStringField
+      DisplayLabel = 'Viaje'
+      FieldName = 'ALB_VIA'
+      Size = 1
+    end
+    object TStringField
+      DisplayLabel = 'Referencia'
+      FieldName = 'alb_ref'
+      Size = 40
+    end
+    object TIntegerField
+      DisplayLabel = 'Repartidor'
+      FieldName = 'alb_rep'
+    end
+    object TIntegerField
+      FieldName = 'ALB_MON'
+      Visible = False
+    end
+    object TIntegerField
+      DisplayLabel = 'Ruta'
+      FieldName = 'alb_RUTA'
+    end
+    object TStringField
+      DisplayLabel = 'Vehiculo'
+      FieldName = 'alb_VEH'
+      Size = 12
+    end
+    object TIntegerField
+      DisplayLabel = 'F.pago'
+      FieldName = 'alb_PAGO'
+    end
+    object TFloatField
+      DisplayLabel = '% Dto'
+      FieldName = 'alb_dto'
+    end
+    object TIntegerField
+      DisplayLabel = 'Cliente/Prov.'
+      FieldName = 'alb_cli'
+      Visible = False
+    end
+    object TStringField
+      DisplayLabel = 'Factura'
+      FieldName = 'alb_fact'
+      Size = 12
+    end
+    object TFloatField
+      DisplayLabel = 'Bruto 1'
+      FieldName = 'alb_bru1'
+    end
+    object TFloatField
+      DisplayLabel = 'Bruto 2'
+      FieldName = 'alb_bru2'
+    end
+    object TFloatField
+      DisplayLabel = 'Bruto 3'
+      FieldName = 'alb_bru3'
+    end
+    object TFloatField
+      DisplayLabel = 'Base imp1'
+      FieldName = 'alb_bim1'
+    end
+    object TIntegerField
+      FieldName = 'alb_com'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Base Imp2'
+      FieldName = 'alb_bim2'
+    end
+    object TFloatField
+      DisplayLabel = 'Base Imp3'
+      FieldName = 'alb_bim3'
+    end
+    object TFloatField
+      DisplayLabel = 'Total iva 1'
+      FieldName = 'alb_iva1'
+    end
+    object TFloatField
+      FieldName = 'alb_cdt'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Total iva 2'
+      FieldName = 'alb_iva2'
+    end
+    object TFloatField
+      DisplayLabel = 'Total iva 3'
+      FieldName = 'alb_iva3'
+    end
+    object TFloatField
+      DisplayLabel = 'Total eq. 1'
+      FieldName = 'alb_req1'
+    end
+    object TFloatField
+      DisplayLabel = 'Total eq. 2'
+      FieldName = 'alb_req2'
+    end
+    object TFloatField
+      DisplayLabel = 'Total eq. 3'
+      FieldName = 'alb_req3'
+    end
+    object TFloatField
+      DisplayLabel = 'Descuento'
+      FieldName = 'alb_des'
+    end
+    object TDateField
+      FieldName = 'ALB_ABO'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Tipo iva 1'
+      FieldName = 'alb_tiva1'
+    end
+    object TFloatField
+      DisplayLabel = 'Tipo iva 2'
+      FieldName = 'alb_tiva2'
+    end
+    object TFloatField
+      DisplayLabel = 'Tipo iva 3'
+      FieldName = 'alb_tiva3'
+    end
+    object TFloatField
+      DisplayLabel = 'Tipo eq. 1'
+      FieldName = 'alb_treq1'
+    end
+    object TFloatField
+      DisplayLabel = 'Tipo eq. 2'
+      FieldName = 'alb_treq2'
+    end
+    object TFloatField
+      DisplayLabel = 'Tipo eq. 3'
+      FieldName = 'alb_treq3'
+    end
+    object TStringField
+      FieldName = 'alb_tip'
+      Visible = False
+      Size = 1
+    end
+    object TDateField
+      DisplayLabel = 'Fecha'
+      FieldName = 'ALB_FEC'
+    end
+    object TIntegerField
+      FieldName = 'alb_blan'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Total 2'
+      FieldName = 'alb_pts2'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Dto 2/Irpf'
+      FieldName = 'alb_des2'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Bruto'
+      FieldName = 'alb_bru12'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'ALB_CONT'
+      Visible = False
+      Size = 1
+    end
+    object TBooleanField
+      FieldName = 'ALB_Pag'
+      Visible = False
+    end
+    object TBooleanField
+      FieldName = 'ALB_Re'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'ALB_CTA'
+      Visible = False
+      Size = 10
+    end
+    object TStringField
+      FieldName = 'ALB_ST'
+      Visible = False
+      Size = 1
+    end
+    object TDateField
+      FieldName = 'ALB_FECF'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'alb_cen'
+    end
+  end
+  object Datasource1: TDataSource
+    Tag = 1
+    DataSet = FACTURA
+  end
+  object PAGO: TQuery
+    Active = True
+    DatabaseName = 'FACWIN'
+    DataSource = Datasource1
+    SQL.Strings = (
+      'select * from '#39'FPAGO.DB'#39
+      'where G_COD=:ALB_PAGO'
+      '')
+    ParamData = <
+      item
+        DataType = ftInteger
+        Name = 'alb_PAGO'
+        ParamType = ptUnknown
+        Size = 4
+      end>
+    object TIntegerField
+      DisplayLabel = 'C'#243'digo Forma Pago'
+      FieldName = 'G_COD'
+    end
+    object TStringField
+      DisplayLabel = 'Nombre Forma Pago'
+      FieldName = 'G_DES'
+      Size = 25
+    end
+    object TStringField
+      FieldName = 'G_V1'
+      Visible = False
+      Size = 3
+    end
+    object TStringField
+      FieldName = 'G_V2'
+      Visible = False
+      Size = 3
+    end
+    object TStringField
+      FieldName = 'G_V3'
+      Visible = False
+      Size = 3
+    end
+    object TStringField
+      FieldName = 'G_V4'
+      Visible = False
+      Size = 3
+    end
+    object TStringField
+      FieldName = 'G_P1'
+      Visible = False
+      Size = 3
+    end
+    object TStringField
+      FieldName = 'G_P2'
+      Visible = False
+      Size = 3
+    end
+    object TStringField
+      FieldName = 'G_P3'
+      Visible = False
+      Size = 3
+    end
+    object TStringField
+      FieldName = 'G_P4'
+      Visible = False
+      Size = 3
+    end
+    object TStringField
+      FieldName = 'G_BAN'
+      Visible = False
+      Size = 9
+    end
+  end
+  object PAGODatasource: TDataSource
+    DataSet = PAGO
+  end
+  object EMPRESA: TQuery
+    Active = True
+    DatabaseName = 'C:\facwin'
+    SQL.Strings = (
+      
+        'select EM_COD,EM_NOM,EM_TIT,EM_DIR,EM_DNI,EM_FAX,EM_POS,EM_POB,E' +
+        'M_MAIL,EM_TE1,EM_TE2,EM_PRO from empresa.db')
+    object TStringField
+      DisplayLabel = 'C'#243'digo'
+      FieldName = 'EM_COD'
+      Size = 3
+    end
+    object TStringField
+      DisplayLabel = 'Nombre'
+      FieldName = 'EM_NOM'
+      Size = 30
+    end
+    object TStringField
+      DisplayLabel = 'Titular'
+      FieldName = 'EM_TIT'
+      Size = 30
+    end
+    object TStringField
+      DisplayLabel = 'Direcci'#243'n'
+      FieldName = 'EM_DIR'
+      Size = 30
+    end
+    object TStringField
+      DisplayLabel = 'CIF'
+      FieldName = 'EM_DNI'
+      Size = 12
+    end
+    object TStringField
+      DisplayLabel = 'Fax'
+      FieldName = 'EM_FAX'
+      Size = 12
+    end
+    object TStringField
+      DisplayLabel = 'C.Postal'
+      FieldName = 'EM_POS'
+      Size = 5
+    end
+    object TStringField
+      DisplayLabel = 'Poblaci'#243'n'
+      FieldName = 'EM_POB'
+      Size = 30
+    end
+    object TStringField
+      DisplayLabel = 'Mail'
+      FieldName = 'EM_MAIL'
+      Size = 50
+    end
+    object TStringField
+      DisplayLabel = 'Tel. 1'
+      FieldName = 'EM_TE1'
+      Size = 12
+    end
+    object TStringField
+      DisplayLabel = 'Tel. 2'
+      FieldName = 'EM_TE2'
+      Size = 12
+    end
+    object TStringField
+      DisplayLabel = 'Provincia'
+      FieldName = 'EM_PRO'
+      Size = 25
+    end
+  end
+  object Dataset1Datasource1: TDataSource
+    DataSet = EMPRESA
+  end
+  object CLIENTES: TTable
+    Active = True
+    DatabaseName = 'FACWIN'
+    MasterFields = 'alb_cli'
+    MasterSource = Datasource1
+    TableName = 'CLIENTS.DB'
+    object TIntegerField
+      DisplayLabel = 'C'#243'digo Cliente'
+      FieldName = 'cli_cod'
+    end
+    object TStringField
+      DisplayLabel = 'Raz'#243'n Social'
+      FieldName = 'cli_raz'
+      Size = 30
+    end
+    object TStringField
+      DisplayLabel = 'Nombre'
+      FieldName = 'cli_nom'
+      Size = 30
+    end
+    object TStringField
+      DisplayLabel = 'Direcci'#243'n'
+      FieldName = 'cli_dom'
+      Size = 30
+    end
+    object TStringField
+      DisplayLabel = 'C.Postal'
+      FieldName = 'cli_cpo'
+      Size = 5
+    end
+    object TStringField
+      DisplayLabel = 'Poblaci'#243'n'
+      FieldName = 'cli_pob'
+      Size = 30
+    end
+    object TStringField
+      DisplayLabel = 'Provincia'
+      FieldName = 'cli_pro'
+    end
+    object TStringField
+      DisplayLabel = 'CIF'
+      FieldName = 'cli_dni'
+      Size = 12
+    end
+    object TStringField
+      DisplayLabel = 'Tel. 1'
+      FieldName = 'cli_te1'
+      Size = 12
+    end
+    object TStringField
+      DisplayLabel = 'Tel. 2'
+      FieldName = 'cli_te2'
+      Size = 12
+    end
+    object TStringField
+      DisplayLabel = 'FAX'
+      FieldName = 'cli_te3'
+      Size = 12
+    end
+    object TStringField
+      DisplayLabel = 'Cta Banco'
+      FieldName = 'cli_cta'
+      Size = 12
+    end
+    object TIntegerField
+      DisplayLabel = 'Banco'
+      FieldName = 'cli_Ban'
+    end
+    object TIntegerField
+      FieldName = 'cli_gru'
+      Visible = False
+    end
+    object TIntegerField
+      DisplayLabel = 'F.PAGO'
+      FieldName = 'cli_for'
+    end
+    object TStringField
+      DisplayLabel = 'Mail'
+      FieldName = 'cli_mail'
+      Size = 50
+    end
+    object TStringField
+      DisplayLabel = 'Contacto'
+      FieldName = 'cli_per'
+      Size = 25
+    end
+    object TStringField
+      FieldName = 'cli_nce'
+      Visible = False
+      Size = 1
+    end
+    object TStringField
+      DisplayLabel = 'D'#237'gito CONTROL'
+      FieldName = 'cli_dc'
+      Size = 2
+    end
+    object TStringField
+      DisplayLabel = 'Oficina Banco'
+      FieldName = 'CLI_OFI'
+      Size = 5
+    end
+    object TFloatField
+      FieldName = 'cli_dto'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_mon'
+      Visible = False
+    end
+    object TBooleanField
+      FieldName = 'cli_req'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'cli_con'
+      Visible = False
+      Size = 9
+    end
+    object TIntegerField
+      FieldName = 'cli_tar'
+      Visible = False
+    end
+    object TBooleanField
+      FieldName = 'cli_alb'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'cli_vai'
+      Visible = False
+      Size = 5
+    end
+    object TStringField
+      FieldName = 'cli_vaf'
+      Visible = False
+      Size = 5
+    end
+    object TStringField
+      FieldName = 'cli_fes'
+      Visible = False
+      Size = 1
+    end
+    object TStringField
+      FieldName = 'cli_web'
+      Visible = False
+      Size = 25
+    end
+    object TIntegerField
+      FieldName = 'cli_gcli'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_IMP'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_IMPA'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_IMPF'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_IMPE'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'cli_ncop'
+      Visible = False
+      Size = 1
+    end
+    object TStringField
+      FieldName = 'cli_ncop1'
+      Visible = False
+      Size = 1
+    end
+    object TIntegerField
+      FieldName = 'cli_Ia2'
+      Visible = False
+    end
+    object TBooleanField
+      FieldName = 'cli_IALB'
+      Visible = False
+    end
+    object TBooleanField
+      FieldName = 'cli_inc'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'CLI_VEN'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'CLI_IMPR'
+      Visible = False
+    end
+    object TSmallintField
+      FieldName = 'cli_cop'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'CLI_NCOPR'
+      Visible = False
+      Size = 1
+    end
+    object TIntegerField
+      FieldName = 'cli_rut'
+      Visible = False
+    end
+    object TBooleanField
+      FieldName = 'cli_albc'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_blan'
+      Visible = False
+    end
+    object TDateField
+      FieldName = 'cli_al'
+      Visible = False
+    end
+    object TDateField
+      FieldName = 'cli_baj'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_esp'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_any'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_any1'
+      Visible = False
+    end
+    object TBooleanField
+      FieldName = 'CLI_OB'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'cli_Serie'
+      Visible = False
+      Size = 1
+    end
+    object TBooleanField
+      FieldName = 'cli_dtot'
+      Visible = False
+    end
+    object TBooleanField
+      FieldName = 'cli_dtog'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'cli_Rep'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'Cli_VEH'
+      Visible = False
+      Size = 12
+    end
+    object TIntegerField
+      FieldName = 'cli_repr'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'cli_pag1'
+      Visible = False
+      Size = 2
+    end
+    object TStringField
+      FieldName = 'cli_pag2'
+      Visible = False
+      Size = 2
+    end
+    object TBooleanField
+      FieldName = 'cli_reb'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'G_Ctd'
+      Visible = False
+      Size = 9
+    end
+    object TIntegerField
+      FieldName = 'cli_cen'
+      Visible = False
+    end
+  end
+  object CLIENTESDatasource: TDataSource
+    DataSet = CLIENTES
+  end
+  object LINEAS: TTable
+    Active = True
+    DatabaseName = 'FACWIN'
+    MasterFields = 'ALB_CLAVE'
+    MasterSource = Datasource1
+    TableName = 'FACLIN.db'
+    object TStringField
+      DisplayLabel = 'Documento'
+      FieldName = 'LIN_CLAVE'
+      Size = 12
+    end
+    object TIntegerField
+      DisplayLabel = 'Art'#237'culo'
+      FieldName = 'lin_art'
+    end
+    object TStringField
+      DisplayLabel = 'Descripci'#243'n'
+      FieldName = 'lin_des'
+      Size = 35
+    end
+    object TFloatField
+      DisplayLabel = 'Servido'
+      FieldName = 'lin_can'
+    end
+    object TFloatField
+      DisplayLabel = 'Devoluci'#243'n'
+      FieldName = 'lin_dev'
+    end
+    object TFloatField
+      DisplayLabel = 'Precio'
+      FieldName = 'lin_pre'
+    end
+    object TFloatField
+      DisplayLabel = 'Iva %'
+      FieldName = 'lin_iva'
+    end
+    object TIntegerField
+      FieldName = 'lin_num'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Descuento'
+      FieldName = 'lin_dto'
+    end
+    object TFloatField
+      DisplayLabel = 'Importe'
+      FieldName = 'lin_imp'
+    end
+    object TIntegerField
+      DisplayLabel = 'Eq.Art'#237'culo'
+      FieldName = 'lin_artp'
+    end
+    object TIntegerField
+      DisplayLabel = 'Almac'#233'n'
+      FieldName = 'LIN_ALM'
+    end
+    object TStringField
+      DisplayLabel = 'Envase'
+      FieldName = 'LIN_ENV'
+      Size = 1
+    end
+    object TFloatField
+      DisplayLabel = 'Unidad'
+      FieldName = 'LIN_UNI'
+    end
+    object TStringField
+      FieldName = 'LIN_SERIE'
+      Visible = False
+      Size = 1
+    end
+    object TStringField
+      DisplayLabel = 'Lote'
+      FieldName = 'LIN_LOT'
+      Size = 25
+    end
+    object TIntegerField
+      FieldName = 'lin_doc'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'LIN_MOD'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'LIN_CAR'
+      Visible = False
+      Size = 1
+    end
+    object TFloatField
+      FieldName = 'lin_can1'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Servido 2'
+      FieldName = 'lin_can2'
+      Visible = False
+    end
+    object TFloatField
+      FieldName = 'lin_dev1'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Devoluci'#243'n 2'
+      FieldName = 'lin_dev2'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'LIN_ENC'
+      Visible = False
+      Size = 1
+    end
+    object TFloatField
+      FieldName = 'LIN_IMP1'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Importe 2'
+      FieldName = 'LIN_IMP2'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'LIN_VEH'
+      Visible = False
+      Size = 12
+    end
+    object TIntegerField
+      FieldName = 'lin_tex'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'LIN_FAB'
+      Visible = False
+      Size = 1
+    end
+    object TDateField
+      FieldName = 'lin_fec'
+      Visible = False
+    end
+    object TBooleanField
+      FieldName = 'LIN_ST'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'lin_cli'
+      Visible = False
+    end
+    object TFloatField
+      FieldName = 'lin_en1'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'lin_gru1'
+      Visible = False
+    end
+    object TStringField
+      FieldName = 'LIN_VIA'
+      Visible = False
+      Size = 1
+    end
+    object TFloatField
+      FieldName = 'LIN_UNI1'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'LIN_RUT'
+      Visible = False
+    end
+    object TFloatField
+      DisplayLabel = 'Unidad'
+      FieldName = 'LIN_UNI2'
+      Visible = False
+    end
+    object TDateField
+      FieldName = 'lin_Abo'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'LIN_NUMC'
+      Visible = False
+    end
+    object TIntegerField
+      FieldName = 'LIN_CFAB'
+      Visible = False
+    end
+  end
+  object LINEASDatasource: TDataSource
+    DataSet = LINEAS
+  end
+end
+object QuickReport: TDesignQuickReport
+  Frame.Color = clBlack
+  Frame.DrawTop = False
+  Frame.DrawBottom = False
+  Frame.DrawLeft = False
+  Frame.DrawRight = False
+  DataSet = RuntimeDatamodule.LINEAS
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -13
+  Font.Name = 'Arial'
+  Font.Style = []
+  Functions.Strings = (
+    'PAGENUMBER'
+    'COLUMNNUMBER'
+    'REPORTTITLE')
+  Functions.DATA = (
+    '0'
+    '0'
+    #39#39)
+  Options = [FirstPageHeader, LastPageFooter]
+  Page.Columns = 1
+  Page.Orientation = poPortrait
+  Page.PaperSize = Custom
+  Page.Ruler = False
+  Page.Values = (
+    100
+    2032
+    0
+    2000
+    50
+    50
+    0)
+  PrinterSettings.Copies = 1
+  PrinterSettings.OutputBin = First
+  PrinterSettings.Duplex = False
+  PrinterSettings.FirstPage = 0
+  PrinterSettings.LastPage = 0
+  PrinterSettings.UseStandardprinter = False
+  PrinterSettings.UseCustomBinCode = False
+  PrinterSettings.CustomBinCode = 0
+  PrinterSettings.ExtendedDuplex = 0
+  PrinterSettings.UseCustomPaperCode = False
+  PrinterSettings.CustomPaperCode = 0
+  PrinterSettings.PrintMetaFile = False
+  PrinterSettings.PrintQuality = 0
+  PrinterSettings.Collate = 0
+  PrinterSettings.ColorOption = 0
+  PrintIfEmpty = True
+  ReportTitle = 'IMPRESION DE FACTURAS'
+  SnapToGrid = True
+  Units = MM
+  Zoom = 100
+  PrevFormStyle = fsNormal
+  PreviewInitialState = wsMaximized
+  PrevInitialZoom = qrZoomToFit
+  PreviewDefaultSaveType = stQRP
+  LabelSettings.FirstLabel = 0
+  LabelSettings.LabelCount = 0
+  PrepareAutomatically = False
+  DesignBackgroundDX = 0
+  DesignBackgroundDY = 0
+  RulerPanel = ReportDesignerForm.RulerPanel1
+  Script.Strings = (
+    '[BAND3.BeforePrint]'
+    'IF ( FRAC(DETAILNO/28)=0)'
+    '   NEWPAGE'
+    'ENDIF')
+  object Pageheader: TQRDesignBand
+    Left = 19
+    Top = 171
+    Width = 718
+    Height = 76
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = True
+    Color = clWhite
+    TransparentBand = False
+    ForceNewColumn = False
+    ForceNewPage = False
+    Size.Values = (
+      201.083333333333
+      1899.70833333333)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbSummary
+    EditorEnabled = True
+    BandNum = 0
+    object DBText2: TQRDesignDBText
+      Left = 506
+      Top = 42
+      Width = 29
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        1338.79166666667
+        111.125
+        76.7291666666667)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_pts'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object TQRDesignDBText
+      Left = 33
+      Top = 29
+      Width = 43
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        87.3125
+        76.7291666666667
+        113.770833333333)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_bru1'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object TQRDesignDBText
+      Left = 33
+      Top = 43
+      Width = 43
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        87.3125
+        113.770833333333
+        113.770833333333)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_bru2'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText8: TQRDesignDBText
+      Left = 33
+      Top = 59
+      Width = 43
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        87.3125
+        156.104166666667
+        113.770833333333)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_bru3'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText17: TQRDesignDBText
+      Left = 126
+      Top = 29
+      Width = 37
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        333.375
+        76.7291666666667
+        97.8958333333333)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_dto'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##########0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText18: TQRDesignDBText
+      Left = 107
+      Top = 43
+      Width = 63
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        283.104166666667
+        113.770833333333
+        166.6875)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_des'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText19: TQRDesignDBText
+      Left = 201
+      Top = 29
+      Width = 63
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        531.8125
+        76.7291666666667
+        166.6875)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_bim1'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText20: TQRDesignDBText
+      Left = 201
+      Top = 43
+      Width = 63
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        531.8125
+        113.770833333333
+        166.6875)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_bim2'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object TQRDesignDBText
+      Left = 201
+      Top = 59
+      Width = 63
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        531.8125
+        156.104166666667
+        166.6875)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_bim3'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText22: TQRDesignDBText
+      Left = 279
+      Top = 29
+      Width = 32
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        738.1875
+        76.7291666666667
+        84.6666666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_tiva1'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText23: TQRDesignDBText
+      Left = 279
+      Top = 43
+      Width = 32
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        738.1875
+        113.770833333333
+        84.6666666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_tiva2'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object TQRDesignDBText
+      Left = 279
+      Top = 59
+      Width = 32
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        738.1875
+        156.104166666667
+        84.6666666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_tiva3'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object TQRDesignDBText
+      Left = 304
+      Top = 29
+      Width = 59
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        804.333333333333
+        76.7291666666667
+        156.104166666667)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_iva1'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText26: TQRDesignDBText
+      Left = 304
+      Top = 43
+      Width = 59
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        804.333333333333
+        113.770833333333
+        156.104166666667)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_iva2'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object TQRDesignDBText
+      Left = 303
+      Top = 59
+      Width = 59
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        801.6875
+        156.104166666667
+        156.104166666667)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_iva3'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText43: TQRDesignDBText
+      Left = 354
+      Top = 29
+      Width = 62
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        936.625
+        76.7291666666667
+        164.041666666667)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_req1'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText44: TQRDesignDBText
+      Left = 354
+      Top = 43
+      Width = 62
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        936.625
+        113.770833333333
+        164.041666666667)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_req2'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object TQRDesignDBText
+      Left = 354
+      Top = 59
+      Width = 62
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        936.625
+        156.104166666667
+        164.041666666667)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'alb_req3'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##,###,###,##0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel16: TQRDesignLabel
+      Left = 166
+      Top = 29
+      Width = 13
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        439.208333333333
+        76.7291666666667
+        34.3958333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = '%'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+  end
+  object BAND4: TQRDesignBand
+    Left = 19
+    Top = 0
+    Width = 718
+    Height = 152
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = False
+    Color = clWhite
+    TransparentBand = False
+    ForceNewColumn = False
+    ForceNewPage = False
+    Size.Values = (
+      402.166666666667
+      1899.70833333333)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbPageHeader
+    EditorEnabled = True
+    BandNum = 0
+    object TQRDesignLabel
+      Left = 4
+      Top = 103
+      Width = 72
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        10.5833333333333
+        272.520833333333
+        190.5)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Caption = 'FACTURA:'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText7: TQRDesignDBText
+      Left = 86
+      Top = 103
+      Width = 67
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        227.541666666667
+        272.520833333333
+        177.270833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'ALB_CLAVE'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText14: TQRDesignDBText
+      Left = 4
+      Top = 39
+      Width = 55
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        10.5833333333333
+        103.1875
+        145.520833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_DIR'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText16: TQRDesignDBText
+      Left = 4
+      Top = 58
+      Width = 51
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        10.5833333333333
+        153.458333333333
+        134.9375)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_POS'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object TQRDesignDBText
+      Left = 67
+      Top = 58
+      Width = 58
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        177.270833333333
+        153.458333333333
+        153.458333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_POB'
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText21: TQRDesignDBText
+      Left = 4
+      Top = 1
+      Width = 46
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        10.5833333333333
+        2.64583333333333
+        121.708333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_NOM'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText24: TQRDesignDBText
+      Left = 4
+      Top = 20
+      Width = 36
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        10.5833333333333
+        52.9166666666667
+        95.25)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_TIT'
+      Font.Charset = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText25: TQRDesignDBText
+      Left = 4
+      Top = 76
+      Width = 21
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        10.5833333333333
+        201.083333333333
+        55.5625)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_DNI'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText27: TQRDesignDBText
+      Left = 151
+      Top = 76
+      Width = 33
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        399.520833333333
+        201.083333333333
+        87.3125)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.EMPRESA
+      DataField = 'EM_TE1'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel11: TQRDesignLabel
+      Left = 119
+      Top = 76
+      Width = 24
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        314.854166666667
+        201.083333333333
+        63.5)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'TEL'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText29: TQRDesignDBText
+      Left = 182
+      Top = 103
+      Width = 37
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        481.541666666667
+        272.520833333333
+        97.8958333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.FACTURA
+      DataField = 'ALB_FEC'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText9: TQRDesignDBText
+      Left = 276
+      Top = 1
+      Width = 78
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        730.25
+        2.64583333333333
+        206.375)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTES
+      DataField = 'cli_raz'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText34: TQRDesignDBText
+      Left = 276
+      Top = 39
+      Width = 55
+      Height = 19
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        50.2708333333333
+        730.25
+        103.1875
+        145.520833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTES
+      DataField = 'cli_dom'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText15: TQRDesignDBText
+      Left = 276
+      Top = 20
+      Width = 46
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        730.25
+        52.9166666666667
+        121.708333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTES
+      DataField = 'cli_nom'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText35: TQRDesignDBText
+      Left = 276
+      Top = 58
+      Width = 51
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        730.25
+        153.458333333333
+        134.9375)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTES
+      DataField = 'cli_cpo'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText36: TQRDesignDBText
+      Left = 338
+      Top = 58
+      Width = 58
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        894.291666666667
+        153.458333333333
+        153.458333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTES
+      DataField = 'cli_pob'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText38: TQRDesignDBText
+      Left = 276
+      Top = 76
+      Width = 21
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        730.25
+        201.083333333333
+        55.5625)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTES
+      DataField = 'cli_dni'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText39: TQRDesignDBText
+      Left = 501
+      Top = 103
+      Width = 48
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        1325.5625
+        272.520833333333
+        127)
+      Alignment = taCenter
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTES
+      DataField = 'cli_cod'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText46: TQRDesignDBText
+      Left = 430
+      Top = 76
+      Width = 33
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        1137.70833333333
+        201.083333333333
+        87.3125)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.CLIENTES
+      DataField = 'cli_te1'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel22: TQRDesignLabel
+      Left = 398
+      Top = 76
+      Width = 24
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        1053.04166666667
+        201.083333333333
+        63.5)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'TEL'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel1: TQRDesignLabel
+      Left = 477
+      Top = 103
+      Width = 20
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        1262.0625
+        272.520833333333
+        52.9166666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'Cli.'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+  end
+  object BAND3: TQRDesignBand
+    Left = 19
+    Top = 152
+    Width = 718
+    Height = 19
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = False
+    Color = clWhite
+    TransparentBand = False
+    ForceNewColumn = False
+    ForceNewPage = False
+    Size.Values = (
+      50.2708333333333
+      1899.70833333333)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbDetail
+    EditorEnabled = True
+    BandNum = 0
+    object DBText48: TQRDesignDBText
+      Left = 64
+      Top = 0
+      Width = 69
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        169.333333333333
+        0
+        182.5625)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.LINEAS
+      DataField = 'lin_des'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText3: TQRDesignDBText
+      Left = 11
+      Top = 0
+      Width = 43
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        29.1041666666667
+        0
+        113.770833333333)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.LINEAS
+      DataField = 'lin_can'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText4: TQRDesignDBText
+      Left = 433
+      Top = 0
+      Width = 38
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        1145.64583333333
+        0
+        100.541666666667)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.LINEAS
+      DataField = 'lin_pre'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##########0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText6: TQRDesignDBText
+      Left = 502
+      Top = 0
+      Width = 44
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        1328.20833333333
+        0
+        116.416666666667)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.LINEAS
+      DataField = 'lin_imp'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      Mask = '##########0.00'
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText10: TQRDesignDBText
+      Left = 344
+      Top = 0
+      Width = 63
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        910.166666666667
+        0
+        166.6875)
+      Alignment = taRightJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.LINEAS
+      DataField = 'lin_dev'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Draft 10cpi'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      BlankIfZero = True
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+  end
+end
+object _1: TPropertyAddons
+end

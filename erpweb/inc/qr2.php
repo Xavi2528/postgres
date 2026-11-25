@@ -1,17 +1,49 @@
 <?php
 // Motor d'impressió amb els formats de FACWIN (.QR2 de QuickReport): llegeix el format (text de formulari Delphi),
 // hi posa les dades i el dibuixa en HTML amb les posicions exactes en mil·límetres (@page amb la mida del paper).
-// Els formats es pugen a una carpeta privada del servidor (Utilitats > Pujar formats d'impressió); no van a GitHub.
+// 25/11/2026 (l'usuari): els formats es desen a la BASE DE DADES de cada empresa (taula formats_qr2), no en una carpeta.
+// Els de FACWIN (C:\facwin\etiquetas i C:\facwin) venen amb el programa a erpweb/data/formats (carpeta tancada per .htaccess)
+// i s'hi copien sols la primera vegada que falten; també es poden pujar a Utilitats > Formats d'impressió.
 declare(strict_types=1);
 
 // ======================= 1. Lector del format (text de formulari Delphi) =======================
-function qr2_dir(): string { return rtrim((string)(cfg('formats_dir') ?: dirname(__DIR__, 3) . '/fleca360-formats'), '/\\'); }
-/** Camí del fitxer d'un format pel nom que diu la taula d'impresos (p. ex. "etiquetas\ALB.24x11.QR2"), sense distingir majúscules. */
-function qr2_fitxer(string $nom): ?string {
-    $base = mb_strtolower(basename(str_replace('\\', '/', $nom))); $dir = qr2_dir();
-    if ($base === '' || !is_dir($dir)) return null;
-    foreach ((array)scandir($dir) as $f) if (mb_strtolower((string)$f) === $base && is_file("$dir/$f")) return "$dir/$f";
-    return null;
+/** Carpetes d'on es copien els formats que encara no són a la base: els del programa i la carpeta antiga del servidor. */
+function qr2_carpetes(): array { return [dirname(__DIR__) . '/data/formats', rtrim((string)(cfg('formats_dir') ?: dirname(__DIR__, 3) . '/fleca360-formats'), '/\\')]; }
+/** Nom curt d'un format pel que diu la taula d'impresos (p. ex. "etiquetas\ALB.24x11.QR2" → "ALB.24x11.QR2"). */
+function qr2_nom(string $nom): string { return basename(str_replace('\\', '/', trim($nom))); }
+/** Taula dels formats (una per empresa) i còpia dels formats de les carpetes que encara no hi són. */
+function qr2_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    ex('CREATE TABLE IF NOT EXISTS `formats_qr2` (`nom` VARCHAR(120) NOT NULL, `contingut` MEDIUMBLOB NOT NULL, `actualitzat` DATETIME NOT NULL, PRIMARY KEY (`nom`))
+        ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
+    $ja = []; foreach (q('SELECT nom FROM formats_qr2') as $r) $ja[mb_strtolower((string)$r['nom'])] = 1;
+    foreach (qr2_carpetes() as $dir) {
+        if (!is_dir($dir)) continue;
+        foreach ((array)scandir($dir) as $f) {
+            $f = (string)$f; if (!preg_match('/\.qr2$/i', $f) || isset($ja[mb_strtolower($f)]) || !is_file("$dir/$f")) continue;
+            $txt = (string)file_get_contents("$dir/$f"); if ($txt === '') continue;
+            try { ex('INSERT IGNORE INTO formats_qr2 (nom, contingut, actualitzat) VALUES (?, ?, NOW())', [$f, $txt]); $ja[mb_strtolower($f)] = 1; }
+            catch (Throwable $e) { error_log("erpweb qr2_taula $f: " . $e->getMessage()); }
+        }
+    }
+}
+/** Text d'un format guardat a la base (sense distingir majúscules), o null si no hi és. */
+function qr2_format(string $nom): ?string {
+    static $mem = [];
+    $n = qr2_nom($nom); if ($n === '') return null;
+    $k = mb_strtolower($n); if (array_key_exists($k, $mem)) return $mem[$k];
+    qr2_taula();
+    $r = q1('SELECT contingut FROM formats_qr2 WHERE nom = ?', [$n]);
+    return $mem[$k] = $r ? (string)$r['contingut'] : null;
+}
+/** Desa (o substitueix) un format a la base. Torna 'nou', 'igual' o 'substituit'. */
+function qr2_desar(string $nom, string $txt): string {
+    qr2_taula(); $n = qr2_nom($nom);
+    $ja = q1('SELECT nom, contingut FROM formats_qr2 WHERE nom = ?', [$n]);
+    if ($ja && hash('sha256', (string)$ja['contingut']) === hash('sha256', $txt)) return 'igual';
+    if ($ja) ex('UPDATE formats_qr2 SET nom = ?, contingut = ?, actualitzat = NOW() WHERE nom = ?', [$n, $txt, $ja['nom']]);
+    else ex('INSERT INTO formats_qr2 (nom, contingut, actualitzat) VALUES (?, ?, NOW())', [$n, $txt]);
+    return $ja ? 'substituit' : 'nou';
 }
 /** Converteix un valor de text Delphi ('abc'#39'def' + ...) a UTF-8. */
 function qr2_str(string $v): string {

@@ -2,7 +2,7 @@
 # Las herramientas de conversión (herramientas/), los SQL (sql/), la configuración (config*.php) y inc/ quedan cerrados.
 Options -Indexes
 DirectoryIndex index.php
-<FilesMatch "(^config(\.local)?\.php$|^\.|\.(sql|ps1|txt|md|zip|bak|log|ini|db)$)">
+<FilesMatch "(^config(\.local)?\.php$|^\.|\.(sql|ps1|txt|md|zip|bak|log|ini|db|qr2|QR2)$)">
     Require all denied
 </FilesMatch>
 <IfModule mod_rewrite.c>

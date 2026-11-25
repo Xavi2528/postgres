@@ -1,0 +1,766 @@
+object Header: TComponentFileHeader
+  ReportTitle = 'ETIQUETA 2.5x5.5'
+  UserData = {}
+end
+object RuntimeDatamodule: TRuntimeDatamodule
+  OldCreateOrder = False
+  Height = 0
+  Width = 0
+  object ARTICULOS: TQuery
+    Active = True
+    DatabaseName = 'FACWIN'
+    SQL.Strings = (
+      'SELECT * FROM ARTICLES '
+      'WHERE ART_COD=:clave')
+    ParamData = <
+      item
+        DataType = ftInteger
+        Name = 'clave'
+        ParamType = ptUnknown
+        Value = '92'
+      end>
+    object TIntegerField
+      FieldName = 'art_cod'
+    end
+    object TIntegerField
+      FieldName = 'art_codp'
+    end
+    object TStringField
+      FieldName = 'art_des'
+      Size = 27
+    end
+    object TIntegerField
+      FieldName = 'ART_gru'
+    end
+    object TSmallintField
+      FieldName = 'art_iva'
+    end
+    object TIntegerField
+      FieldName = 'art_alm'
+    end
+    object TIntegerField
+      FieldName = 'art_prod'
+    end
+    object TStringField
+      FieldName = 'art_env'
+      Size = 1
+    end
+    object TStringField
+      FieldName = 'art_car'
+      Size = 1
+    end
+    object TStringField
+      FieldName = 'art_enc'
+      Size = 1
+    end
+    object TFloatField
+      FieldName = 'art_cos'
+    end
+    object TStringField
+      FieldName = 'art_bar'
+    end
+    object TStringField
+      FieldName = 'art_cta'
+      Size = 9
+    end
+    object TIntegerField
+      FieldName = 'art_tpv'
+    end
+    object TBooleanField
+      FieldName = 'art_St'
+    end
+    object TBooleanField
+      FieldName = 'art_Std'
+    end
+    object TIntegerField
+      FieldName = 'art_min'
+    end
+    object TIntegerField
+      FieldName = 'art_minp'
+    end
+    object TFloatField
+      FieldName = 'art_pcom'
+    end
+    object TIntegerField
+      FieldName = 'art_enva'
+    end
+    object TStringField
+      FieldName = 'art_imag'
+      Size = 25
+    end
+    object TFloatField
+      FieldName = 'art_cenv'
+    end
+    object TBooleanField
+      FieldName = 'art_fab'
+    end
+    object TStringField
+      FieldName = 'art_ctac'
+      Size = 9
+    end
+    object TFloatField
+      FieldName = 'Art_pf'
+    end
+    object TStringField
+      FieldName = 'art_ctai'
+      Size = 9
+    end
+    object TBooleanField
+      FieldName = 'ART_tip'
+    end
+    object TBooleanField
+      FieldName = 'art_TIPC'
+    end
+    object TStringField
+      FieldName = 'art_CA'
+      Size = 9
+    end
+    object TStringField
+      FieldName = 'art_VA'
+      Size = 9
+    end
+    object TFloatField
+      FieldName = 'art_cos1'
+    end
+    object TFloatField
+      FieldName = 'art_pcom1'
+    end
+    object TBooleanField
+      FieldName = 'art_req'
+    end
+    object TBooleanField
+      FieldName = 'ART_CDIA'
+    end
+    object TIntegerField
+      FieldName = 'art_imp'
+    end
+    object TIntegerField
+      FieldName = 'art_codf'
+    end
+    object TStringField
+      FieldName = 'art_col'
+      Size = 15
+    end
+    object TStringField
+      FieldName = 'ART_Tex'
+      Size = 50
+    end
+    object TStringField
+      FieldName = 'art_bmp'
+      Size = 50
+    end
+    object TBooleanField
+      FieldName = 'art_TexE'
+    end
+    object TBooleanField
+      FieldName = 'art_tie'
+    end
+    object TBooleanField
+      FieldName = 'ART_pes'
+    end
+    object TBooleanField
+      FieldName = 'ART_pts'
+    end
+    object TBooleanField
+      FieldName = 'ART_unid'
+    end
+    object TIntegerField
+      DisplayLabel = 'C.Fabricante'
+      FieldName = 'art_cfab'
+    end
+    object TIntegerField
+      FieldName = 'art_mod'
+    end
+    object TDateField
+      FieldName = 'ART_BAJ'
+    end
+    object TStringField
+      FieldName = 'ART_REG'
+      Size = 50
+    end
+    object TStringField
+      FieldName = 'ART_DES1'
+      Size = 50
+    end
+    object TStringField
+      FieldName = 'ART_DES2'
+      Size = 50
+    end
+    object TStringField
+      FieldName = 'ART_DES3'
+      Size = 50
+    end
+    object TStringField
+      FieldName = 'ART_DES4'
+      Size = 50
+    end
+    object TFloatField
+      FieldName = 'ART_PESN'
+    end
+    object TIntegerField
+      FieldName = 'ART_CAD'
+    end
+    object TIntegerField
+      FieldName = 'ART_BL'
+    end
+    object TIntegerField
+      FieldName = 'ART_BLC'
+    end
+    object TBooleanField
+      FieldName = 'ART_SUM'
+    end
+  end
+  object ARTICULOSDatasource: TDataSource
+    DataSet = ARTICULOS
+  end
+  object PRECIO: TQuery
+    Active = True
+    DatabaseName = 'FACWIN'
+    SQL.Strings = (
+      'SELECT * FROM ARTPREU'
+      'WHERE ART_COD=:clave and ART_TAR=:tarifa'
+      '')
+    ParamData = <
+      item
+        DataType = ftInteger
+        Name = 'clave'
+        ParamType = ptUnknown
+        Value = '92'
+      end
+      item
+        DataType = ftInteger
+        Name = 'tarifa'
+        ParamType = ptUnknown
+        Value = '1'
+      end>
+    object TIntegerField
+      FieldName = 'ART_COD'
+    end
+    object TIntegerField
+      FieldName = 'ART_TAR'
+    end
+    object TFloatField
+      FieldName = 'pv1'
+    end
+    object TFloatField
+      FieldName = 'pv1s'
+    end
+    object TFloatField
+      FieldName = 'dto1'
+    end
+    object TFloatField
+      FieldName = 'ben'
+    end
+    object TFloatField
+      FieldName = 'pvi'
+    end
+    object TFloatField
+      FieldName = 'pvis'
+    end
+    object TFloatField
+      FieldName = 'dif'
+    end
+    object TFloatField
+      FieldName = 'BENT'
+    end
+    object TFloatField
+      FieldName = 'pv2'
+    end
+    object TFloatField
+      FieldName = 'pv2s'
+    end
+    object TFloatField
+      FieldName = 'dto2'
+    end
+    object TFloatField
+      FieldName = 'pv3'
+    end
+    object TFloatField
+      FieldName = 'pv3s'
+    end
+    object TFloatField
+      FieldName = 'dto3'
+    end
+    object TFloatField
+      FieldName = 'pv4'
+    end
+    object TFloatField
+      FieldName = 'pv4s'
+    end
+    object TFloatField
+      FieldName = 'dto4'
+    end
+    object TFloatField
+      FieldName = 'pv5'
+    end
+    object TFloatField
+      FieldName = 'pv5s'
+    end
+    object TFloatField
+      FieldName = 'dto5'
+    end
+    object TFloatField
+      FieldName = 'pv6'
+    end
+    object TFloatField
+      FieldName = 'pv6s'
+    end
+    object TFloatField
+      FieldName = 'dto6'
+    end
+    object TFloatField
+      FieldName = 'pv7'
+    end
+    object TFloatField
+      FieldName = 'pv7s'
+    end
+    object TFloatField
+      FieldName = 'dto7'
+    end
+    object TIntegerField
+      FieldName = 'ART_GRU'
+    end
+    object TIntegerField
+      FieldName = 'ART_CAI'
+    end
+    object TDateField
+      FieldName = 'ART_FEC'
+    end
+    object TFloatField
+      FieldName = 'ART_ANT'
+    end
+  end
+  object PRECIODatasource: TDataSource
+    DataSet = PRECIO
+  end
+end
+object QuickReport: TDesignQuickReport
+  Frame.Color = clBlack
+  Frame.DrawTop = False
+  Frame.DrawBottom = False
+  Frame.DrawLeft = False
+  Frame.DrawRight = False
+  DataSet = RuntimeDatamodule.ARTICULOS
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -13
+  Font.Name = 'Arial'
+  Font.Style = []
+  Functions.Strings = (
+    'PAGENUMBER'
+    'COLUMNNUMBER'
+    'REPORTTITLE')
+  Functions.DATA = (
+    '0'
+    '0'
+    #39#39)
+  Options = [FirstPageHeader, LastPageFooter]
+  Page.Columns = 1
+  Page.Orientation = poPortrait
+  Page.PaperSize = Custom
+  Page.Ruler = False
+  Page.Values = (
+    0
+    250
+    10
+    400
+    10
+    0
+    0)
+  PrinterSettings.Copies = 1
+  PrinterSettings.OutputBin = First
+  PrinterSettings.Duplex = False
+  PrinterSettings.FirstPage = 0
+  PrinterSettings.LastPage = 0
+  PrinterSettings.UseStandardprinter = False
+  PrinterSettings.UseCustomBinCode = False
+  PrinterSettings.CustomBinCode = 0
+  PrinterSettings.ExtendedDuplex = 0
+  PrinterSettings.UseCustomPaperCode = False
+  PrinterSettings.CustomPaperCode = 0
+  PrinterSettings.PrintMetaFile = False
+  PrinterSettings.PrintQuality = 0
+  PrinterSettings.Collate = 0
+  PrinterSettings.ColorOption = 0
+  PrintIfEmpty = True
+  ReportTitle = 'ETIQUETA 2.5x5.5'
+  SnapToGrid = True
+  Units = MM
+  Zoom = 100
+  PrevFormStyle = fsNormal
+  PreviewInitialState = wsMaximized
+  PrevInitialZoom = qrZoomToFit
+  PreviewDefaultSaveType = stQRP
+  LabelSettings.FirstLabel = 0
+  LabelSettings.LabelCount = 0
+  PrepareAutomatically = True
+  DesignBackgroundDX = 0
+  DesignBackgroundDY = 0
+  RulerPanel = ReportDesignerForm.RulerPanel1
+  object Titleband: TQRDesignBand
+    Left = 4
+    Top = 4
+    Width = 147
+    Height = 1056
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = False
+    Color = clWhite
+    TransparentBand = False
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -19
+    Font.Name = 'Arial'
+    Font.Style = []
+    ForceNewColumn = False
+    ForceNewPage = False
+    ParentFont = False
+    Size.Values = (
+      2794
+      388.9375)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbTitle
+    EditorEnabled = True
+    BandNum = 0
+    object QRDBText2: TQRDesignDBText
+      Left = 2
+      Top = 4
+      Width = 47
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        5.29166666666667
+        10.5833333333333
+        124.354166666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.ARTICULOS
+      DataField = 'art_des'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText2: TQRDesignDBText
+      Left = 48
+      Top = 64
+      Width = 44
+      Height = 20
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        52.9166666666667
+        127
+        169.333333333333
+        116.416666666667)
+      Alignment = taCenter
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = True
+      Color = clWhite
+      DataSet = RuntimeDatamodule.PRECIO
+      DataField = 'pv3'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 12
+    end
+    object pvp: TQRDesignLabel
+      Left = 19
+      Top = 68
+      Width = 28
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        50.2708333333333
+        179.916666666667
+        74.0833333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Caption = 'PVP'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel8: TQRDesignLabel
+      Left = 20
+      Top = 134
+      Width = 48
+      Height = 12
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        31.75
+        52.9166666666667
+        353.21875
+        127)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Caption = ''
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -8
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 6
+    end
+    object Reportlabel2: TQRDesignLabel
+      Left = 1
+      Top = 134
+      Width = 20
+      Height = 12
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        31.75
+        2.64583333333333
+        353.21875
+        52.9166666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Caption = ' R.S.:'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -8
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 6
+    end
+    object ode1: TQRDFBarcode
+      Left = 48
+      Top = 24
+      Width = 64
+      Height = 36
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        95.25
+        127
+        63.5
+        169.333333333333)
+      BarcodeHeight = 36
+      BarcodeWidth = 63
+      CheckSumMethod = csmNone
+      Modul = 1
+      Ratio = 3
+      Text = '92'
+      Typ = bcCode39
+      Expression = 'ARTICULOS.ART_BAR'
+      FixBottomPosition = False
+    end
+    object moneda: TQRDesignLabel
+      Left = 225
+      Top = 32
+      Width = 10
+      Height = 17
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        44.9791666666667
+        595.3125
+        84.6666666666667
+        26.4583333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Caption = #8364
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object DBText1: TQRDesignDBText
+      Left = 4
+      Top = 34
+      Width = 41
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.8541666666667
+        10.5833333333333
+        89.9583333333333
+        108.479166666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.ARTICULOS
+      DataField = 'art_bar'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel1: TQRDesignLabel
+      Left = 97
+      Top = 69
+      Width = 29
+      Height = 26
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        68.7916666666667
+        256.645833333333
+        182.5625
+        76.7291666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Caption = 'Eur'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 10
+    end
+    object Reportlabel10: TQRDesignLabel
+      Left = -1
+      Top = 157
+      Width = 236
+      Height = 15
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        39.6875
+        -2.64583333333333
+        415.395833333333
+        624.416666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = False
+      AutoStretch = False
+      Caption = '23/12/2025'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = True
+      StretchHeightWithBand = False
+      FontSize = 8
+    end
+  end
+end
+object _1: TPropertyAddons
+end

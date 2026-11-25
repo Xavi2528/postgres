@@ -39,14 +39,14 @@ function imp_albarans(int $any, array $claus, ?string $forçaFormat = null, stri
         $d = imp_doc_albara($any, $k); if (!$d) continue;
         if ($filtre) { $d['linies'] = array_values(array_filter($d['linies'], $filtre)); if (!$d['linies']) continue; }   // p. ex. Ordre d'Entrega: només les línies del grup
         $f = imp_format_client($d['cli'], $tipus);
-        $fitxer = $forçaFormat !== null ? qr2_fitxer($forçaFormat) : ($f['g'] ? qr2_fitxer((string)$f['g']['g_dbf']) : null);
-        if (!$fitxer) { $falten[] = $f['g']['g_dbf'] ?? '?'; continue; }
+        $fitxer = $forçaFormat !== null ? $forçaFormat : ($f['g'] ? (string)$f['g']['g_dbf'] : null);   // format guardat a la base (formats_qr2)
+        if (!$fitxer || qr2_format($fitxer) === null) { $falten[] = $f['g']['g_dbf'] ?? '?'; continue; }
         $grups[] = [$fitxer, $d, $forçaFormat !== null ? 1 : $f['copies']];
     }
     if (!$grups) return ['pagines' => [], 'falten' => array_values(array_unique($falten))];
     $pagines = []; $ample = 0; $alt = 0; $cache = [];
     foreach ($grups as [$fitxer, $d, $copies]) {
-        $cache[$fitxer] ??= qr2_llegir((string)file_get_contents($fitxer));
+        $cache[$fitxer] ??= qr2_llegir((string)qr2_format($fitxer));
         $r = qr2_html($cache[$fitxer], [$d], $copies);
         $pagines = array_merge($pagines, $r['pagines']); $ample = max($ample, $r['ample']); $alt = max($alt, $r['alt']);
     }

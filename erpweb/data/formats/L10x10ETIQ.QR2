@@ -1,0 +1,504 @@
+object Header: TComponentFileHeader
+  ReportTitle = 'ETIQUETA 10x10'
+  UserData = {}
+end
+object RuntimeDatamodule: TRuntimeDatamodule
+  OldCreateOrder = False
+  Height = 0
+  Width = 0
+  object PRODUCCION: TQuery
+    Active = True
+    SQL.Strings = (
+      'select * from ALBTMP6.db')
+    object TIntegerField
+      FieldName = 'lin_doc'
+    end
+    object TFloatField
+      FieldName = 'lin_tot4'
+    end
+    object TIntegerField
+      DisplayLabel = 'Art'#237'culo'
+      FieldName = 'lin_art'
+    end
+    object TStringField
+      DisplayLabel = 'Descripci'#243'n'
+      FieldName = 'lin_des'
+      Size = 40
+    end
+    object TStringField
+      FieldName = 'lin_des1'
+      Size = 30
+    end
+    object TFloatField
+      DisplayLabel = 'Servido'
+      FieldName = 'lin_can'
+    end
+    object TFloatField
+      DisplayLabel = 'Devoluci'#243'n'
+      FieldName = 'lin_dev'
+    end
+    object TFloatField
+      DisplayLabel = 'Servido 2'
+      FieldName = 'lin_can2'
+    end
+    object TFloatField
+      DisplayLabel = 'Devoluci'#243'n 2'
+      FieldName = 'lin_dev2'
+    end
+    object TFloatField
+      DisplayLabel = 'Precio'
+      FieldName = 'lin_pre'
+    end
+    object TFloatField
+      DisplayLabel = 'Iva %'
+      FieldName = 'lin_iva'
+    end
+    object TFloatField
+      DisplayLabel = 'Descuento'
+      FieldName = 'lin_dto'
+    end
+    object TFloatField
+      DisplayLabel = 'Importe'
+      FieldName = 'lin_imp'
+    end
+    object TFloatField
+      FieldName = 'lin_tot1'
+    end
+    object TDateField
+      FieldName = 'lin_fec'
+    end
+    object TIntegerField
+      FieldName = 'lin_cli'
+    end
+    object TFloatField
+      FieldName = 'lin_tot2'
+    end
+    object TIntegerField
+      DisplayLabel = 'Grupo Prod.'
+      FieldName = 'lin_gru1'
+    end
+    object TFloatField
+      FieldName = 'lin_tot3'
+    end
+    object TIntegerField
+      DisplayLabel = 'Eq.Art'#237'culo'
+      FieldName = 'lin_artp'
+    end
+    object TStringField
+      DisplayLabel = 'Documento'
+      FieldName = 'LIN_CLAVE'
+      Size = 12
+    end
+    object TStringField
+      DisplayLabel = 'Nombre Prod.'
+      FieldName = 'lin_des2'
+      Size = 25
+    end
+    object TStringField
+      FieldName = 'lin_raz'
+      Size = 35
+    end
+    object TStringField
+      DisplayLabel = 'Viaje'
+      FieldName = 'ALB_VIA'
+      Size = 1
+    end
+    object TIntegerField
+      FieldName = 'lin_numc'
+    end
+    object TFloatField
+      DisplayLabel = 'Unidad'
+      FieldName = 'LIN_UNI'
+    end
+    object TFloatField
+      FieldName = 'LIN_UNI1'
+    end
+    object TFloatField
+      DisplayLabel = 'Unidad'
+      FieldName = 'LIN_UNI2'
+    end
+    object TFloatField
+      FieldName = 'LIN_EN1'
+    end
+    object TStringField
+      FieldName = 'LIN_CAR'
+      Size = 1
+    end
+    object TStringField
+      DisplayLabel = 'T'#237'tulo 1'
+      FieldName = 'LIN_TIT1'
+      Size = 80
+    end
+    object TStringField
+      DisplayLabel = 'T'#237'tulo 2'
+      FieldName = 'LIN_TIT2'
+      Size = 80
+    end
+    object TStringField
+      FieldName = 'LIN_TIT3'
+      Size = 80
+    end
+    object TStringField
+      FieldName = 'LIN_TIT4'
+      Size = 80
+    end
+    object TStringField
+      DisplayLabel = 'Lote'
+      FieldName = 'LIN_LOT'
+      Size = 25
+    end
+    object TFloatField
+      FieldName = 'lin_tot5'
+    end
+    object TFloatField
+      FieldName = 'lin_tot6'
+    end
+    object TFloatField
+      FieldName = 'lin_tot7'
+    end
+    object TFloatField
+      FieldName = 'lin_tot8'
+    end
+    object TFloatField
+      FieldName = 'lin_tot9'
+    end
+  end
+  object PRODUCCIONDatasource: TDataSource
+    DataSet = PRODUCCION
+  end
+end
+object QuickReport: TDesignQuickReport
+  Frame.Color = clBlack
+  Frame.DrawTop = False
+  Frame.DrawBottom = False
+  Frame.DrawLeft = False
+  Frame.DrawRight = False
+  DataSet = RuntimeDatamodule.PRODUCCION
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -13
+  Font.Name = 'Arial'
+  Font.Style = []
+  Functions.Strings = (
+    'PAGENUMBER'
+    'COLUMNNUMBER'
+    'REPORTTITLE')
+  Functions.DATA = (
+    '0'
+    '0'
+    #39#39)
+  Options = [FirstPageHeader, LastPageFooter]
+  Page.Columns = 1
+  Page.Orientation = poPortrait
+  Page.PaperSize = Custom
+  Page.Ruler = False
+  Page.Values = (
+    0
+    1000
+    20
+    1000
+    20
+    0
+    0)
+  PrinterSettings.Copies = 1
+  PrinterSettings.OutputBin = First
+  PrinterSettings.Duplex = False
+  PrinterSettings.FirstPage = 0
+  PrinterSettings.LastPage = 0
+  PrinterSettings.UseStandardprinter = False
+  PrinterSettings.UseCustomBinCode = False
+  PrinterSettings.CustomBinCode = 0
+  PrinterSettings.ExtendedDuplex = 0
+  PrinterSettings.UseCustomPaperCode = False
+  PrinterSettings.CustomPaperCode = 0
+  PrinterSettings.PrintMetaFile = False
+  PrinterSettings.PrintQuality = 0
+  PrinterSettings.Collate = 0
+  PrinterSettings.ColorOption = 0
+  PrintIfEmpty = True
+  ReportTitle = 'ETIQUETA 10x10'
+  SnapToGrid = True
+  Units = MM
+  Zoom = 100
+  PrevFormStyle = fsNormal
+  PreviewInitialState = wsMaximized
+  PrevInitialZoom = qrZoomToFit
+  PreviewDefaultSaveType = stQRP
+  LabelSettings.FirstLabel = 0
+  LabelSettings.LabelCount = 0
+  PrepareAutomatically = True
+  DesignBackgroundDX = 0
+  DesignBackgroundDY = 0
+  RulerPanel = ReportDesignerForm.RulerPanel1
+  Script.Strings = (
+    '[Columnheader.BeforePrint]'
+    '')
+  object Pageheader: TQRDesignBand
+    Left = 8
+    Top = 8
+    Width = 370
+    Height = 332
+    Frame.Color = clBlack
+    Frame.DrawTop = False
+    Frame.DrawBottom = False
+    Frame.DrawLeft = False
+    Frame.DrawRight = False
+    AlignToBottom = False
+    Color = clWhite
+    TransparentBand = False
+    ForceNewColumn = False
+    ForceNewPage = False
+    Size.Values = (
+      878.416666666667
+      978.958333333333)
+    PreCaluculateBandHeight = False
+    KeepOnOnePage = False
+    BandType = rbDetail
+    EditorEnabled = True
+    BandNum = 0
+    object DBText7: TQRDesignDBText
+      Left = 308
+      Top = 88
+      Width = 46
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.8541666666667
+        814.916666666667
+        232.833333333333
+        121.708333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.PRODUCCION
+      DataField = 'ALB_VIA'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -19
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 14
+    end
+    object Reportlabel1: TQRDesignLabel
+      Left = 220
+      Top = 88
+      Width = 80
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.8541666666667
+        582.083333333333
+        232.833333333333
+        211.666666666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'VIATGE:'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -19
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 14
+    end
+    object DBText1: TQRDesignDBText
+      Left = 116
+      Top = 88
+      Width = 73
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.8541666666667
+        306.916666666667
+        232.833333333333
+        193.145833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.PRODUCCION
+      DataField = 'lin_can'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -19
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 14
+    end
+    object DBText2: TQRDesignDBText
+      Left = 12
+      Top = 32
+      Width = 111
+      Height = 33
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        87.3125
+        31.75
+        84.6666666666667
+        293.6875)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.PRODUCCION
+      DataField = 'lin_des1'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -27
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 20
+    end
+    object Reportlabel2: TQRDesignLabel
+      Left = 12
+      Top = 88
+      Width = 91
+      Height = 23
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        60.8541666666667
+        31.75
+        232.833333333333
+        240.770833333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'UNITATS:'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -19
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 14
+    end
+    object Reportlabel3: TQRDesignLabel
+      Left = 10
+      Top = 145
+      Width = 94
+      Height = 30
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        79.375
+        26.4583333333333
+        383.645833333333
+        248.708333333333)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Caption = 'BOTIGA'
+      Color = clWhite
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -24
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 18
+    end
+    object DBText3: TQRDesignDBText
+      Left = 10
+      Top = 179
+      Width = 77
+      Height = 30
+      Frame.Color = clBlack
+      Frame.DrawTop = False
+      Frame.DrawBottom = False
+      Frame.DrawLeft = False
+      Frame.DrawRight = False
+      Size.Values = (
+        79.375
+        26.4583333333333
+        473.604166666667
+        203.729166666667)
+      Alignment = taLeftJustify
+      AlignToBand = False
+      AutoSize = True
+      AutoStretch = False
+      Color = clWhite
+      DataSet = RuntimeDatamodule.PRODUCCION
+      DataField = 'lin_raz'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -24
+      Font.Name = 'Arial'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Transparent = False
+      WordWrap = True
+      ExportAs = exptText
+      FixBottomPosition = False
+      StretchHeightWithBand = False
+      FontSize = 18
+    end
+  end
+end
+object _1: TPropertyAddons
+end
