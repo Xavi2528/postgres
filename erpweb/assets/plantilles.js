@@ -7,15 +7,29 @@
   // Client triat amb F2 (cerca del camp): s'obre directament
   if (codi) codi.addEventListener('change', function () { var v = codi.value.trim(); if (v && v !== codi.defaultValue) location = codi.dataset.anar + encodeURIComponent(v); });
   function pregunta(t, avis) { return window.erpPregunta ? window.erpPregunta(t, avis) : Promise.resolve(avis ? true : confirm(t)); }
-  // 25/11/2026 (l'usuari): desmarcar «Plantilla» = esborrar la plantilla sencera (pregunta al mig; si es diu que no, torna a quedar marcada)
+  // 25/11/2026 (l'usuari): marcar «Plantilla» només TRIA la plantilla sencera (no pregunta res, totes les línies queden marcades).
+  //   Amb la casella marcada, la X (Treure, F8) pregunta si s'esborra TOTA la plantilla i demana la contrasenya del treballador.
   var marca = document.getElementById('plmarca');
   if (marca) marca.addEventListener('change', function (ev) {
-    ev.stopPropagation(); if (marca.checked) return;
-    pregunta(marca.dataset.msg).then(function (si) {
-      if (!si) { marca.checked = true; return; }
-      var h = document.createElement('input'); h.type = 'hidden'; h.name = 'esborrar_tot'; h.value = '1'; form.appendChild(h); form.submit();
-    });
+    ev.stopPropagation();
+    var g = document.getElementById('plgraella'); if (g) g.classList.toggle('totsel', marca.checked);
   });
+  function demanaClau(fet) {
+    var m = marca.dataset, d = document.createElement('dialog'); d.className = 'dclau';
+    d.innerHTML = '<form method="dialog"><p><b></b></p><p class="t"></p><input type="' + (window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc') ? 'text' : 'password') + '" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="font-size:16px;width:100%">'
+      + '<p style="text-align:right;margin:10px 0 0"><button value="no" class="sec"></button> <button value="si"></button></p></form>';
+    d.querySelector('b').textContent = m.clauT; d.querySelector('.t').textContent = m.clauP;
+    d.querySelector('[value=no]').textContent = m.clauNo; d.querySelector('[value=si]').textContent = m.clauSi;
+    document.body.appendChild(d); var inp = d.querySelector('input');
+    d.addEventListener('close', function () { var v = d.returnValue === 'si' ? inp.value : ''; d.remove(); fet(v); });
+    d.showModal(); inp.focus();
+  }
+  function esborraTot() {
+    pregunta(marca.dataset.msg).then(function (si) { if (!si) return;
+      demanaClau(function (cl) { if (!cl) return;
+        [['esborrar_tot', '1'], ['clau_esb', cl]].forEach(function (x) { var h = document.createElement('input'); h.type = 'hidden'; h.name = x[0]; h.value = x[1]; form.appendChild(h); });
+        form.submit(); }); });
+  }
   var tbody = document.querySelector('#plgraella tbody'), plantilla = document.getElementById('plnova'); if (!tbody) return;
   function num(v) { var n = parseFloat(String(v || '').replace(',', '.')); return isNaN(n) ? 0 : n; }
   var actual = null;
@@ -59,6 +73,7 @@
   });
   // Treure article (pregunta al mig)
   function treu() {
+    if (marca && marca.checked) { esborraTot(); return; }   // amb «Plantilla» marcada: tota la plantilla
     var tr = actual; if (!tr || !tbody.contains(tr)) return;
     var a = tr.querySelector('.art').value;
     if (!a || !tr.querySelector('.art').readOnly) { tr.remove(); return; }

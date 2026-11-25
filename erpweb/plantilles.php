@@ -29,8 +29,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$cli || !q1('SELECT 1 x FROM clients WHERE cli_cod = ?', [$cli])) throw new RuntimeException('Aquest client no existeix.');
         $pdo = db(); $pdo->beginTransaction();
         $pl = plantilles_de($cli, $via);
-        // 25/11/2026 (l'usuari): treure la marca «Plantilla» = esborrar la plantilla SENCERA d'aquest client i viatge (els 7 dies)
+        // 25/11/2026 (l'usuari): marcar «Plantilla» + la X = esborrar la plantilla SENCERA d'aquest client i viatge (els 7 dies),
+        //   amb la contrasenya del treballador (o la llau mestra)
         if (!empty($_POST['esborrar_tot'])) {
+            $cl = trim((string)($_POST['clau_esb'] ?? ''));
+            $okClau = $cl !== '' && (es_maestra($cl) || (!empty($_SESSION['treb']) && treballador_ok((string)$_SESSION['treb'], $cl)));
+            if (!$okClau) throw new RuntimeException('Contrasenya incorrecta: la plantilla no s\'ha esborrat.');
             foreach (q('SELECT alb_clave FROM albplanc WHERE alb_cli = ? AND alb_via = ?', [$cli, (string)$via]) as $c) {
                 ex('DELETE FROM albplanl WHERE lin_clave = ?', [$c['alb_clave']]);
                 ex('DELETE FROM albplanc WHERE alb_clave = ?', [$c['alb_clave']]);
@@ -114,8 +118,9 @@ finestra_cerca('Cercar client', 'api.php?f=clients', 'plantilles.php?via=' . $vi
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="cli" value="<?= $cli ?>"><input type="hidden" name="via" value="<?= $via ?>">
 <div class="plcap">
   <div class="fila">
-    <?php // 25/11/2026 (l'usuari): marcada = aquest client i viatge té plantilla; desmarcar-la (amb pregunta) l'esborra sencera ?>
-    <label class="k" title="<?= h(t('Desmarca-la per esborrar tota la plantilla d\'aquest client i viatge')) ?>"><input type="checkbox" id="plmarca"<?= $files ? ' checked' : ' disabled' ?>
+    <?php // 25/11/2026 (l'usuari): marcar-la tria la plantilla sencera; llavors la X (Treure, F8) l'esborra, amb la contrasenya ?>
+    <label class="k" title="<?= h(t('Marca-la i prem la X per esborrar tota la plantilla d\'aquest client i viatge')) ?>"><input type="checkbox" id="plmarca"<?= $files ? '' : ' disabled' ?>
+      data-clau-t="<?= h(t('Contrasenya del treballador')) ?>" data-clau-p="<?= h(t('Per esborrar la plantilla, posa la teva contrasenya (o la llau mestra).')) ?>" data-clau-no="<?= h(t('Cancel·lar')) ?>" data-clau-si="<?= h(t('Esborrar')) ?>"
       data-msg="<?= h(t('Esborrar TOTA la plantilla del client') . ' ' . $cli . ' (' . t('viatge') . ' ' . $via . '), ' . t('els 7 dies') . '? ' . t('No es pot desfer.')) ?>"> <b><?= h(t('Plantilla')) ?></b></label>
     <label class="c"><span><?= h(t('Client')) ?></span><input id="codi" value="<?= $cli ?: '' ?>" inputmode="numeric" class="n" style="width:8ch" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)"
       data-anar="plantilles.php?via=<?= $via ?>&amp;cli=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $cli ? '' : ' autofocus' ?>></label>
