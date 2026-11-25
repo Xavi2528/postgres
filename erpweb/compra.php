@@ -113,10 +113,34 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         }
         $cab = q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
         if (strtoupper((string)($cab['alb_cont'] ?? '')) === 'S') throw new RuntimeException('Ja està comptabilitzat: no es pot modificar.');
+        $nomesTotP = $t === 'fac' && !empty($_POST['nomes_tot']);
+        if ($nomesTotP) $ls = [];   // 2.90: només totals → sense línies
         $tot = compra_totals($ls, $dto, $re);
+        if ($nomesTotP) {
+            // 2.90 (l'usuari): factura de serveis només amb totals: base i % d'IVA de cada tipus (fins a 3), sense descompte
+            $per = [];
+            for ($n = 1; $n <= 3; $n++) {
+                $b = round($N($_POST['tb'][$n] ?? 0), 2); if ($b == 0.0) continue;
+                $p = $N($_POST['tiva'][$n] ?? 0); $key = (string)$p;
+                if (isset($per[$key])) { $per[$key]['b'] += $b; continue; }
+                $rq = $re ? (float)(q1('SELECT tpcr FROM tiva WHERE tpci = ? LIMIT 1', [$p])['tpcr'] ?? 0) : 0.0;
+                $per[$key] = ['p' => $p, 'b' => $b, 'rq' => $rq];
+            }
+            if (!$per) throw new RuntimeException('Posa la base (o el total) de la factura.');
+            $tot = ['alb_pts' => 0.0, 'alb_des' => 0.0]; $i = 0;
+            foreach ($per as $x) { $i++;
+                $q = round($x['b'] * $x['p'] / 100, 2); $r = $re ? round($x['b'] * $x['rq'] / 100, 2) : 0.0;
+                $tot["alb_bru$i"] = $x['b']; $tot["alb_bim$i"] = $x['b']; $tot["alb_iva$i"] = $q; $tot["alb_tiva$i"] = $x['p']; $tot["alb_req$i"] = $r; $tot["alb_treq$i"] = $re ? $x['rq'] : 0;
+                $tot['alb_pts'] += $x['b'] + $q + $r; }
+            for ($j = $i + 1; $j <= 3; $j++) foreach (['bru', 'bim', 'iva', 'tiva', 'req', 'treq'] as $c) $tot["alb_$c$j"] = 0;
+            $tot['alb_pts'] = round($tot['alb_pts'], 2);
+            $tot['alb_cta'] = preg_replace('/\D/', '', (string)($_POST['alb_cta'] ?? '')) ?: null;
+            $irT = $N($_POST['irpf_tot'] ?? 0); $baseT = array_sum(array_column($per, 'b'));
+            $retT = round($baseT * $irT / 100, 2);
+        }
         // 2.89: IRPF (com FACWIN: alb_des2 = retenció, alb_pts2 = total a pagar; els venciments ja van pel líquid)
         $ret = 0.0; foreach ($ls as $l) if ($l['irpf'] != 0.0) $ret += $l['imp'] * (1 - $dto / 100) * $l['irpf'] / 100;
-        $ret = round($ret, 2);
+        $ret = round($ret, 2); if ($nomesTotP) $ret = $retT;
         $tot['alb_des2'] = $ret; $tot['alb_pts2'] = $ret != 0.0 ? round($tot['alb_pts'] - $ret, 2) : 0;
         $set = ['alb_cli' => $prov, 'alb_fec' => $fec, 'alb_re' => $re ? 1 : 0, 'alb_dto' => $dto, 'alb_veh' => mb_substr(trim((string)($_POST['alb_veh'] ?? '')), 0, $t === 'fac' ? 25 : 12) ?: null,
                 'alb_fecf' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['alb_fecf'] ?? '')) ? $_POST['alb_fecf'] : null, 'alb_mon' => (int)($_POST['alb_mon'] ?? 0) ?: null,
@@ -255,11 +279,35 @@ if ($difs) {
     <button type="button" id="bcxenv" class="bcopia" aria-pressed="true" title="<?= h(t('Veure o amagar les columnes Caixa i Env.')) ?>"><?= h(t('Caixa i envàs')) ?>: <b class="sino"><?= h(t('Sí')) ?></b></button>
     <?php if ($t === 'alb'): ?><button type="button" id="bcom" class="bcopia" title="<?= h(t('Passar les comandes pendents d\'aquest proveïdor a l\'albarà')) ?>"><?= icona_f('compra', 16) ?> <?= h(t('Passar comandes')) ?></button><?php endif; ?>
   </div><?php endif; ?>
-  <div class="fila"><label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:40ch"></label></div>
+  <div class="fila"><label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:40ch"></label>
+  <?php // 2.90 (l'usuari, com la casella «Total» de FACWIN): factura de serveis només amb totals (bases i IVA), sense línies d'articles
+  $nomesTot = $t === 'fac' && !$nou && !$lin && (float)($cab['alb_bim1'] ?? 0) != 0.0;
+  if ($t === 'fac'): ?><label class="k"><input type="checkbox" name="nomes_tot" id="nomes_tot" value="1"<?= $nomesTot ? ' checked' : '' ?><?= $bloc ? ' disabled' : '' ?>> <?= h(t('Només totals')) ?></label><?php endif; ?></div>
  </div>
  <div class="clidades" id="clidades"><?php $c = $prov ?? [];
    echo '<span class="cd">' . h($c['g_des'] ?? '') . '</span><span class="cd">' . h($c['g_nom'] ?? '') . '</span><span class="cd">' . h(trim(($c['g_dom'] ?? '') . ' ' . ($c['g_pob'] ?? ''))) . '</span><span class="cd2"><span class="cd">' . h($c['g_dni'] ?? '') . '</span><span class="cd">' . h($c['g_te1'] ?? '') . '</span></span>'; ?></div>
 </div>
+<?php if ($t === 'fac'):
+    $tivas = []; try { foreach (q('SELECT DISTINCT tpci FROM tiva WHERE tpci IS NOT NULL ORDER BY tpci') as $r) $tivas[] = (float)$r['tpci']; } catch (Throwable $e) {}
+    $ctaDef = (string)($cab['alb_cta'] ?? '') ?: (string)($prov['g_par'] ?? '');
+    $irTot = ((float)($cab['alb_des2'] ?? 0) != 0.0 && (float)($cab['alb_bim1'] ?? 0) + (float)($cab['alb_bim2'] ?? 0) + (float)($cab['alb_bim3'] ?? 0) != 0.0)
+        ? round((float)$cab['alb_des2'] / ((float)$cab['alb_bim1'] + (float)$cab['alb_bim2'] + (float)$cab['alb_bim3']) * 100, 2) : '';
+    $ro = $bloc ? ' readonly' : ''; ?>
+<div id="paneltot" class="paneltot"<?= $nomesTot ? '' : ' hidden' ?>>
+  <table><thead><tr><th class="n"><?= h(t('Base Imp.')) ?></th><th class="n"><?= h(t('% IVA')) ?></th><th class="n"><?= h(t('I.V.A.')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody>
+  <?php for ($n = 1; $n <= 3; $n++): $tv = $nomesTot ? (float)($cab["alb_tiva$n"] ?? 0) : ($n === 1 ? 21.0 : 0.0); $bs = $nomesTot && (float)($cab["alb_bim$n"] ?? 0) != 0.0 ? (float)$cab["alb_bim$n"] : null; ?>
+    <tr><td><input name="tb[<?= $n ?>]" class="n tb" value="<?= $bs !== null ? h(number_format($bs, 2, '.', '')) : '' ?>" style="width:11ch"<?= $ro ?>></td>
+      <td><select name="tiva[<?= $n ?>]" class="tiva"<?= $bloc ? ' disabled' : '' ?>><?php foreach ($tivas as $p) echo '<option value="' . h((string)$p) . '"' . (abs($p - $tv) < 0.001 ? ' selected' : '') . '>' . h((string)($p + 0)) . '</option>'; ?></select></td>
+      <td class="n tiv"></td><td><input class="n ttot" style="width:11ch" title="<?= h(t('Escriu el total (IVA inclòs) i es calcula la base')) ?>"<?= $ro ?>></td></tr>
+  <?php endfor; ?>
+  </tbody></table>
+  <div class="fila">
+    <label class="c"><span><?= h(t('Subcompta despesa')) ?></span><input name="alb_cta" value="<?= h($ctaDef) ?>" class="n" style="width:11ch" data-cerca="subctes"<?= $ro ?>></label>
+    <label class="c"><span><?= h(t('% IRPF')) ?></span><input name="irpf_tot" value="<?= h((string)$irTot) ?>" class="n" style="width:6ch"<?= $ro ?>></label>
+    <span class="totpag"><?= h(t('Total a pagar')) ?>: <b id="totpag"></b></span>
+  </div>
+</div>
+<?php endif; ?>
 <div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Art. Compra')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th>
   <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('P. Verd')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Alm')) ?></th><th class="n"><?= h(t('Botiga')) ?></th></tr></thead><tbody>
 <?php

@@ -2,6 +2,10 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.90: factura rebuda només amb totals
+    'Només totals' => 'Solo totales', '% IVA' => '% IVA', 'Subcompta despesa' => 'Subcuenta gasto', 'Escriu el total (IVA inclòs) i es calcula la base' => 'Escribe el total (IVA incluido) y se calcula la base',
+    'Posa la base (o el total) de la factura.' => 'Pon la base (o el total) de la factura.',
+    "La factura té IRPF i cap fila d'aquest proveïdor no té subcompta d'IRPF (carpeta Comptabilitat): la factura no s'ha comptabilitzat." => 'La factura tiene IRPF y ninguna fila de este proveedor tiene subcuenta de IRPF (carpeta Contabilidad): la factura no se ha contabilizado.',
     // 2.89: IRPF a les compres
     'IRPF' => 'IRPF', 'Total a pagar' => 'Total a pagar',
     "La línia té IRPF i la fila del proveïdor no té subcompta d'IRPF (carpeta Comptabilitat): la factura no s'ha comptabilitzat." => 'La línea tiene IRPF y la fila del proveedor no tiene subcuenta de IRPF (carpeta Contabilidad): la factura no se ha contabilizado.',

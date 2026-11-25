@@ -57,6 +57,7 @@
       if (d.error) { pregunta(d.error, true).then(function () { prov.value = ''; prov.focus(); }); return; }
       [d.raz, d.nom, d.dom, d.dni, d.tel].forEach(function (t, i) { if (cd[i]) cd[i].textContent = t || ''; });
       var re = document.getElementById('alb_re'); if (re && !form.dataset.num) re.checked = !!d.req;
+      if (!form.dataset.num && aplicaProvTot) aplicaProvTot(d);   // 2.90: condicions del proveïdor (factura per totals, IRPF)
     });
   });
   prov.addEventListener('keydown', function (ev) { if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); prov.dispatchEvent(new Event('change')); enfoca(tbody.firstElementChild); });
@@ -176,6 +177,38 @@
     });
     enfoca(afegeix());
     return fetes;
+  }
+  // ---- 2.90 (l'usuari, com la casella «Total» de FACWIN): factura només amb totals (bases i IVA, sense línies) ----
+  var aplicaProvTot = null, nt =document.getElementById('nomes_tot'), pt = document.getElementById('paneltot');
+  if (nt && pt) {
+    var mostraNt = function () { form.classList.toggle('nomestot', nt.checked); pt.hidden = !nt.checked; calcTot(); };
+    var calcTot = function () {
+      var tot = 0, base = 0;
+      Array.prototype.forEach.call(pt.querySelectorAll('tbody tr'), function (tr) {
+        var b = num(tr.querySelector('.tb').value), p = num(tr.querySelector('.tiva').value), iv = Math.round(b * p) / 100;
+        tr.querySelector('.tiv').textContent = b ? iv.toFixed(2) : '';
+        var tt = tr.querySelector('.ttot'); if (document.activeElement !== tt) tt.value = b ? (b + iv).toFixed(2) : '';
+        tot += b + iv; base += b;
+      });
+      var ir = num((pt.querySelector('input[name="irpf_tot"]') || {}).value), ret = Math.round(base * ir) / 100;
+      document.getElementById('totpag').textContent = (tot - ret).toFixed(2) + (ret ? ' (IRPF ' + ret.toFixed(2) + ')' : '');
+    };
+    pt.addEventListener('input', function (ev) {
+      if (ev.target.classList.contains('ttot')) {   // s'escriu el total (IVA inclòs): es calcula la base
+        var tr = ev.target.closest('tr'), p = num(tr.querySelector('.tiva').value), t = num(ev.target.value);
+        tr.querySelector('.tb').value = t ? (Math.round(t / (1 + p / 100) * 100) / 100).toFixed(2) : '';
+      }
+      calcTot();
+    });
+    pt.addEventListener('change', calcTot);
+    nt.addEventListener('change', mostraNt); mostraNt();
+    aplicaProvTot = function (d) {
+      var nolin = !Array.prototype.some.call(tbody.rows, function (tr) { return !buida(tr); });
+      if (d.tot && nolin) nt.checked = true;
+      var ir = pt.querySelector('input[name="irpf_tot"]'); if (ir && !ir.value && d.irpf) ir.value = d.irpf;
+      var ct = pt.querySelector('input[name="alb_cta"]'); if (ct && !ct.value && d.cta) ct.value = d.cta;
+      mostraNt();
+    };
   }
   // ---- 2.87 (l'usuari): altes des de la línia, sempre preguntant (compra_alta.php) ----
   function val(tr, c) { var x = q(tr, c); return x ? x.value : ''; }

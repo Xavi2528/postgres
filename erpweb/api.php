@@ -73,9 +73,12 @@ try {
                       'env' => (float)($ap['art_cenv'] ?? 0), 'iva' => (float)($a['tpci'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0), 'alm' => $a['art_alm'],
                       'num' => $ap ? (int)$ap['art_num'] : null, 'pac' => $ap && (float)$ap['art_pvf'] > 0 ? ['p' => (float)$ap['art_pvf'], 'd' => $ap['art_fec1'], 'a' => $ap['art_fec2']] : null]);
         case 'proveidor':
-            $c = q1('SELECT g_des, g_nom, g_dom, g_pob, g_dni, g_te1, g_req FROM proveed WHERE g_cod = ?', [(int)($_GET['c'] ?? 0)]);
+            $c = q1('SELECT g_des, g_nom, g_dom, g_pob, g_dni, g_te1, g_req, g_mat, g_par FROM proveed WHERE g_cod = ?', [(int)($_GET['c'] ?? 0)]);
             if (!$c) json_out(['error' => t('Aquest proveïdor no existeix.')]);
-            json_out(['ok' => 1, 'raz' => $c['g_des'], 'nom' => $c['g_nom'], 'dom' => trim($c['g_dom'] . ' ' . $c['g_pob']), 'dni' => $c['g_dni'], 'tel' => $c['g_te1'], 'req' => (int)$c['g_req']]);
+            // 2.90 (l'usuari): «Factura per Totals» (g_mat) i l'IRPF són condicions del proveïdor → la factura nova ja surt així
+            $ir = (float)(q1('SELECT MAX(COALESCE(art_ir, 0)) m FROM artprov WHERE art_prov = ?', [(int)($_GET['c'] ?? 0)])['m'] ?? 0);
+            json_out(['ok' => 1, 'raz' => $c['g_des'], 'nom' => $c['g_nom'], 'dom' => trim($c['g_dom'] . ' ' . $c['g_pob']), 'dni' => $c['g_dni'], 'tel' => $c['g_te1'], 'req' => (int)$c['g_req'],
+                      'tot' => (int)($c['g_mat'] ?? 0), 'irpf' => $ir, 'cta' => (string)($c['g_par'] ?? '')]);
         case 'prov_nif':   // 2.81 (l'usuari): «Llegir PDF» a Factures Rebudes busca el proveïdor pels NIF que surten a la factura (llista separada per comes)
             $nifs = array_values(array_unique(array_filter(array_map(fn($x) => preg_replace('/^ES/', '', strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $x))), explode(',', (string)($_GET['nifs'] ?? ''))), fn($x) => strlen($x) >= 8)));
             foreach (array_slice($nifs, 0, 20) as $n) {

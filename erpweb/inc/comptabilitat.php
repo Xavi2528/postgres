@@ -63,6 +63,12 @@ function cont_factura_rebuda(int $any, string $k): string {
         if ($cta === '') return t('Factura sense línies i el proveïdor no té subcompta de despesa: la factura no s\'ha comptabilitzat.');
         for ($n = 1; $n <= 3; $n++) $posa($cta, 'D', (float)($f["alb_bru$n"] ?? 0), $nom, $centre0);
         $contra = $cta;
+        // 2.90: només totals amb IRPF (gestoria, lloguer...): la subcompta d'IRPF de les files d'aquest proveïdor
+        if ((float)($f['alb_des2'] ?? 0) != 0.0) {
+            $irc = trim((string)(q1("SELECT art_irc FROM artprov WHERE art_prov = ? AND COALESCE(art_irc, '') <> '' ORDER BY COALESCE(art_ir, 0) DESC, art_num DESC LIMIT 1", [(int)$f['alb_cli']])['art_irc'] ?? ''));
+            if ($irc === '') return t('La factura té IRPF i cap fila d\'aquest proveïdor no té subcompta d\'IRPF (carpeta Comptabilitat): la factura no s\'ha comptabilitzat.');
+            $posa($irc, 'H', (float)$f['alb_des2'], "IRPF Factura $factu", null);
+        }
     }
     foreach ($ls as $l) {
         $imp = (float)$l['lin_imp']; if ($imp == 0.0) continue;
