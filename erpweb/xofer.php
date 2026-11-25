@@ -48,6 +48,10 @@ if ($xof && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '
             if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $nom)) throw new RuntimeException("No s'ha pogut desar la foto (la càrrega sí que està desada).");
             ex('UPDATE furgo_gasoil SET foto = ? WHERE id = ?', [$nom, $id]);
         }
+        // 2.97 (l'usuari): la ubicació on s'ha fet la foto (si el mòbil l'ha donada)
+        $lat = $N($_POST['lat'] ?? ''); $lon = $N($_POST['lon'] ?? '');
+        if ($lat !== null && $lon !== null && abs($lat) <= 90 && abs($lon) <= 180 && ($lat != 0.0 || $lon != 0.0))
+            ex('UPDATE furgo_gasoil SET lat = ?, lon = ?, prec = ? WHERE id = ?', [round($lat, 6), round($lon, 6), (int)($_POST['prec'] ?? 0) ?: null, $id]);
         registre('xofer_gasoil', "$mat km $km, $l l, $imp €", (string)($_SESSION['xofer_nom'] ?? ''));
         $_SESSION['xofer_mat'] = $mat;
         header('Location: xofer.php?fet=1'); exit;
@@ -72,6 +76,7 @@ input,select{width:100%;box-sizing:border-box;font-size:24px;padding:12px;border
 button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;border:0;border-radius:12px;background:#2e7d32;color:#fff}
 .foto{display:flex;align-items:center;justify-content:center;gap:10px;padding:16px;border:2px dashed #8a5a1f;border-radius:12px;background:#fff;font-weight:700;cursor:pointer;margin-top:12px}
 .foto input{display:none}#prev{max-width:100%;margin-top:10px;border-radius:8px;display:none}
+.ubi{margin:8px 0 0;color:#555;font-size:15px}
 .err{background:#ffd9d6;color:#b71c1c;padding:10px;border-radius:8px;margin:10px 0}.ok{background:#d8f3dc;color:#1b5e20;padding:14px;border-radius:8px;margin:10px 0;font-size:22px;text-align:center}
 </style></head><body>
 <div class="cap"><b><?= h(t('Mòbil')) ?> · ⛽ <?= h(t('Gasoil')) ?></b><?= $xof ? '<span>' . h((string)($_SESSION['xofer_nom'] ?? '')) . ' · <a href="xofer.php?sortir=1">' . h(t('Sortir')) . '</a></span>' : '' ?></div>
@@ -92,14 +97,26 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
   <label><?= h(t('Núm. tiquet o factura')) ?> <small>(<?= h(t('opcional')) ?>)</small></label><input name="doc" maxlength="30">
   <label class="foto">📷 <span id="ftx"><?= h(t('Fer foto del tiquet')) ?></span><input type="file" name="foto" id="foto" accept="image/*" capture="environment"></label>
   <img id="prev" alt="">
+  <input type="hidden" name="lat" id="lat"><input type="hidden" name="lon" id="lon"><input type="hidden" name="prec" id="prec">
+  <p id="ubi" class="ubi"></p>
   <button id="bdesar"><?= h(t('Desar')) ?></button>
 </form>
 <script>
 // la foto es redueix al mòbil (màx. 1600 px, JPEG) abans d'enviar-la: més ràpid i menys dades
 (function () {
   var inp = document.getElementById('foto'), prev = document.getElementById('prev'), f = document.getElementById('fg'), petita = null;
+  // 2.97 (l'usuari): en fer la foto es guarda on és el mòbil (el mòbil demana permís la primera vegada)
+  var ubi = document.getElementById('ubi');
+  function situa() {
+    if (!navigator.geolocation) return;
+    ubi.textContent = '📍 ' + <?= json_encode(t('Buscant la ubicació...'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+    navigator.geolocation.getCurrentPosition(function (p) {
+      document.getElementById('lat').value = p.coords.latitude.toFixed(6); document.getElementById('lon').value = p.coords.longitude.toFixed(6);
+      document.getElementById('prec').value = Math.round(p.coords.accuracy || 0); ubi.textContent = '📍 ' + <?= json_encode(t('Ubicació desada'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?> + ' (± ' + Math.round(p.coords.accuracy || 0) + ' m)';
+    }, function () { ubi.textContent = '📍 ' + <?= json_encode(t('Sense ubicació (el mòbil no l\'ha donada)'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>; }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+  }
   inp.addEventListener('change', function () {
-    var fl = inp.files && inp.files[0]; if (!fl) return; petita = null;
+    var fl = inp.files && inp.files[0]; if (!fl) return; petita = null; situa();
     var img = new Image(); img.onload = function () {
       var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);

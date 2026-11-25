@@ -71,14 +71,15 @@ $seg = (string)($v['g_seg'] ?? '');
   <label class="c"><span><?= h(t('Proveïdor')) ?></span><input name="prov" class="n" style="width:8ch" data-cerca="proveidors" data-cerca-titol="<?= h(t('Cercar proveïdor')) ?> (F2)"></label>
   <button class="bcopia"><?= icona_f('ok', 16) ?> <?= h(t('Afegir càrrega')) ?></button>
 </form>
-<table class="llista"><thead><tr><th><?= h(t('Data')) ?></th><th class="n"><?= h(t('Km')) ?></th><th class="n"><?= h(t('Litres')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n">€/l</th><th><?= h(t('Tiquet / factura')) ?></th><th><?= h(t('Proveïdor')) ?></th><th><?= h(t('Xòfer')) ?></th><th><?= h(t('Foto')) ?></th><th></th></tr></thead><tbody>
+<table class="llista"><thead><tr><th><?= h(t('Data')) ?></th><th class="n"><?= h(t('Km')) ?></th><th class="n"><?= h(t('Litres')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n">€/l</th><th><?= h(t('Tiquet / factura')) ?></th><th><?= h(t('Proveïdor')) ?></th><th><?= h(t('Xòfer')) ?></th><th><?= h(t('Foto')) ?></th><th><?= h(t('Lloc')) ?></th><th></th></tr></thead><tbody>
 <?php foreach ($gs as $g): ?>
   <tr><td><?= h($dt($g['fec'])) ?></td><td class="n"><?= h($m2($g['km'], 0)) ?></td><td class="n"><?= h($m2($g['litres'])) ?></td><td class="n"><?= h($m2($g['import'])) ?></td>
     <td class="n"><?= (float)$g['litres'] > 0 && (float)$g['import'] > 0 ? h($m2((float)$g['import'] / (float)$g['litres'], 3)) : '' ?></td><td><?= h((string)$g['doc']) ?></td><td><?= h((string)($g['prov_nom'] ?? '')) ?></td>
     <td><?= h((string)($g['treb_nom'] ?? '')) ?><?= !empty($g['hora']) ? ' <small class="mut">' . h(date('H:i', strtotime((string)$g['hora']))) . '</small>' : '' ?></td>
     <td><?= !empty($g['foto']) ? '<a href="' . h($url) . '&amp;foto=' . (int)$g['id'] . '" target="_blank" title="' . h(t('Veure la foto del tiquet')) . '">📷</a>' : '' ?></td>
+    <td><?= $g['lat'] !== null && $g['lon'] !== null ? '<a href="https://www.google.com/maps?q=' . h((string)(float)$g['lat']) . ',' . h((string)(float)$g['lon']) . '" target="_blank" rel="noopener" title="' . h(t('On s\'ha fet la foto')) . ($g['prec'] ? ' (± ' . (int)$g['prec'] . ' m)' : '') . '">📍</a>' : '' ?></td>
     <td><form method="post" action="<?= h($url) ?>" onsubmit="return confirm(<?= h(json_encode(t('Treure aquesta càrrega?'))) ?>)"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="treure"><input type="hidden" name="id" value="<?= (int)$g['id'] ?>"><button class="bcopia" title="<?= h(t('Treure')) ?>"><?= icona_f('esborrar', 14) ?></button></form></td></tr>
-<?php endforeach; if (!$gs): ?><tr><td colspan="10" class="mut"><?= h(t('Cap càrrega.')) ?></td></tr><?php endif; ?>
+<?php endforeach; if (!$gs): ?><tr><td colspan="11" class="mut"><?= h(t('Cap càrrega.')) ?></td></tr><?php endif; ?>
 </tbody></table>
 
 <h3><?= h(t('Factures de manteniment')) ?></h3>

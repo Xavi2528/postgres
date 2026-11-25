@@ -39,7 +39,10 @@ function furgo_columnes(): void {
              as $s) try { ex($s); } catch (Throwable $e) { error_log('erpweb furgo: ' . $e->getMessage()); }
     // 2.93: des del mòbil del xòfer (xofer.php): qui la fa, a quina hora i la foto del tiquet
     foreach (['ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS treb INT NULL', 'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS hora DATETIME NULL',
-              'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS foto VARCHAR(80) NULL'] as $s) try { ex($s); } catch (Throwable $e) { error_log('erpweb furgo: ' . $e->getMessage()); }
+              'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS foto VARCHAR(80) NULL',
+              // 2.97 (l'usuari): on s'ha fet la foto (ubicació del mòbil)
+              'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS lat DECIMAL(9,6) NULL', 'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS lon DECIMAL(9,6) NULL',
+              'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS prec INT NULL'] as $s) try { ex($s); } catch (Throwable $e) { error_log('erpweb furgo: ' . $e->getMessage()); }
 }
 /** Carpeta privada (fora de la web) de les fotos dels tiquets de gasoil: la mateixa base que els PDF (inc/pdf.php). */
 function furgo_dir_fotos(): string {

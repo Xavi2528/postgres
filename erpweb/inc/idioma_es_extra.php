@@ -3,6 +3,8 @@
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
     'Transports' => 'Transportes',   // 2.94
+    'Buscant la ubicació...' => 'Buscando la ubicación...', 'Ubicació desada' => 'Ubicación guardada', "Sense ubicació (el mòbil no l'ha donada)" => 'Sin ubicación (el móvil no la ha dado)',
+    'Lloc' => 'Lugar', "On s'ha fet la foto" => 'Dónde se hizo la foto',   // 2.97
     // 2.93: mòbil dels xòfers (xofer.php)
     'Mòbil' => 'Móvil', 'Gasoil' => 'Gasoil', 'Codi de treballador' => 'Código de trabajador', 'Clau' => 'Clave', 'Entrar' => 'Entrar', 'Km del comptaquilòmetres' => 'Km del cuentakilómetros',
     'Núm. tiquet o factura' => 'Nº ticket o factura', 'opcional' => 'opcional', 'Fer foto del tiquet' => 'Hacer foto del ticket', 'Foto feta (toca per tornar-la a fer)' => 'Foto hecha (toca para repetirla)',
