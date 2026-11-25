@@ -46,8 +46,19 @@
   tbody.addEventListener('input', function (ev) { if (ev.target.classList.contains('q')) resum(ev.target.closest('tr')); });
   // Fletxes: mateixa columna, fila de dalt / de baix
   tbody.addEventListener('keydown', function (ev) {
+    var inp = ev.target;
+    // 25/11/2026 (l'usuari: «m'he quedat parat a la primera línia»): Intro a l'últim dia de l'última línia (o fletxa avall a l'última
+    //   línia) obre una línia nova a sota per al següent article, com FACWIN. Si l'última línia encara no té article, no se n'obre cap altra.
+    if ((ev.key === 'Enter' || ev.key === 'ArrowDown') && inp.classList.contains('q')) {
+      var fila = inp.closest('tr'), qs = fila.querySelectorAll('input.q');
+      if (!fila.nextElementSibling && (ev.key === 'ArrowDown' || inp === qs[qs.length - 1])) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (fila.querySelector('.art').readOnly) afegeix();
+        return;
+      }
+    }
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
-    var inp = ev.target; if (!inp.classList.contains('q')) return;
+    if (!inp.classList.contains('q')) return;
     var tr = ev.key === 'ArrowDown' ? inp.closest('tr').nextElementSibling : inp.closest('tr').previousElementSibling;
     if (!tr) return; ev.preventDefault();
     var dst = tr.querySelector('input.q[data-d="' + inp.dataset.d + '"]'); if (dst) { dst.focus(); dst.select(); }
