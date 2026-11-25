@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.78 · 25/11/2026';   // 2.78: Esborrar Z també esborra les Z obertes (t23sal) amb tot el que tenen
+const ERP_VERSION = '2.79 · 25/11/2026';   // 2.79: «Pantalla completa» només surt la primera vegada que s'entra a l'Oficina
 
 // ---- Configuración: la del ERP, y lo que falte, de la instalación del TPV ----
 $ERP = require __DIR__ . '/../config.php';

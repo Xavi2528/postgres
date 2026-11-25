@@ -31,7 +31,7 @@
     //   «Continuar sense pantalla completa» = no es torna a oferir en aquesta sessió (com el botó de la barra de títol).
     var ofereixPC = function () {
       if (app || document.fullscreenElement || !document.documentElement.requestFullscreen || document.getElementById('pcOferta')) return;
-      try { if (sessionStorage.getItem('erp_nofs')) return; } catch (x) {}
+      try { if (sessionStorage.getItem('erp_nofs') || sessionStorage.getItem('erp_pc_vist')) return; sessionStorage.setItem('erp_pc_vist', '1'); } catch (x) {}   // 2.79 (l'usuari): només la primera vegada que s'entra; dins (llistats, menús) ja no torna a sortir
       if (window.innerWidth >= screen.width - 2 && window.innerHeight >= screen.height - 2) return;   // ja ocupa tota la pantalla (mode quiosc)
       var es = document.documentElement.lang === 'es', d = document.createElement('div'); d.id = 'pcOferta';
       d.style.cssText = 'position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(0,0,0,.55)';
@@ -88,7 +88,7 @@
     var pt = parent.document.getElementById('ptitol'), tb = document.querySelector('.finestra > .ftitol b');
     if (pt) { pt.textContent = tb ? tb.textContent : ''; pt.hidden = !tb; }
   } catch (e) {}
-  if (document.body.classList.contains('entrar')) { try { sessionStorage.removeItem('nofs'); } catch (e) {} }   // en entrar, torna la pantalla completa
+  if (document.body.classList.contains('entrar')) { try { sessionStorage.removeItem('nofs'); sessionStorage.removeItem('erp_nofs'); sessionStorage.removeItem('erp_pc_vist'); } catch (e) {} }   // en entrar, torna la pantalla completa
   var fr = document.getElementById('pantalla');
   function docPantalla() { try { return fr && fr.contentDocument; } catch (e) { return null; } }
 
