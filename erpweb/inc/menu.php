@@ -6,7 +6,7 @@ declare(strict_types=1);
 const MENUS = [
     'Empresa' => [['Seleccionar', 'empresa.php'], ['Copiar', null], '-', ['Sense Fons', null], ['Series', 'series.php'], ['Tipus d\'IVA', 'tives.php'], '-',
                   ['Treballadors', 'treballadors.php'], ['Llistat registre jornada', null], ['Concepte Jornada', null], '-', ['Configurar TPV', null], ['Terminal', 'terminal.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], ['Sortir', 'salir.php']],
-    'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova'], ['Envasos', 'envasos.php', 'nova']],   // 1.49: fitxes de grups (com FACWIN)   // els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
+    'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],   // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals)   // 1.49: fitxes de grups (com FACWIN)   // els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
     // 1.60: comanda → albarà → factura, com les compres · 1.77: 'nova' (fora del semàfor, que va per la posició de les opcions de FACWIN)
     'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], ['Comandes pendents', 'comandes.php', 'nova'], ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Llistat Plantilles', 'llistplan.php', 'nova'],['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
                  ['Llistat Albarans', 'llistalb.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Comprovació Albarans', 'comprova.php'], '-',
@@ -127,7 +127,8 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
         if ($ic === 'exit') $in = '<b class="fexit">EXIT</b>';
         if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t('Encara no està fet')) . '">' . $in . '</span>'; continue; }
         [$tipus, $v] = explode(':', $acc, 2);
-        if ($tipus === 'href') echo '<a class="fb" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';
+        // 2.94 (l'usuari, NORMA GENERAL): l'icona Sortir pregunta sempre (Desar / Sortir sense desar), vagi on vagi; EXIT no pregunta (erp.js)
+        if ($tipus === 'href') echo '<a class="fb' . ($ic === 'sortir' ? ' fsortir' : '') . '" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';
         elseif ($tipus === 'pdf') echo '<button type="button" class="fb" data-pdf="' . h($v) . '" data-titol="' . $tt . '" title="' . $tt . '">' . $in . '</button>';
         // fdesar: la ✓ verda de desar (norma general 25/11/2026: pregunta Desar / No desar i deixa la pantalla en blanc, erp.js)
         elseif ($tipus === 'submit') echo '<button class="fb' . ($ic === 'desar' && $v === 'desar' && preg_match('/^(Desar|Gravar)\b/u', $tx) ? ' fdesar' : '') . '" form="fitxa" name="' . h($v) . '" value="1" title="' . $tt . '">' . $in . '</button>';

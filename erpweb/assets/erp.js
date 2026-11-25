@@ -285,7 +285,8 @@
   var tSortir = +(sessionStorage.getItem('erp_sortir') || 0);
   if (tSortir && !document.body.classList.contains('marc')) {   // tornada després de desar per sortir (com a molt 30 s): si no hi ha cap error, a la pantalla principal
     sessionStorage.removeItem('erp_sortir');
-    if (Date.now() - tSortir < 30000 && !document.querySelector('.favis .err, .err[role=alert]') && !/inici\.php$/.test(location.pathname)) { location = 'inici.php'; return; }
+    var dSortir = sessionStorage.getItem('erp_sortir_url') || 'inici.php'; sessionStorage.removeItem('erp_sortir_url');   // 2.94: on anava el Sortir
+    if (Date.now() - tSortir < 30000 && !document.querySelector('.favis .err, .err[role=alert]') && location.href.indexOf(dSortir) < 0) { location = dSortir; return; }
   }
   // ---- 25/11/2026 (l'usuari): NORMA GENERAL de la ✓ VERDA (Desar) a totes les pantalles: pregunta «Desar» / «No desar»
   //      i després la pantalla queda en blanc per fer una entrada nova (Sortir fa el mateix però torna al menú).
@@ -318,13 +319,16 @@
   window.addEventListener('load', function () {
     var form = document.querySelector('form#fitxa'); if (!form || window.__sortidaDoc || form.hasAttribute('data-llistat') || form.hasAttribute('data-no-pregunta')) return;
     var bDesar = document.querySelector('.finestra .feines button.fb[form="fitxa"]');
-    document.querySelectorAll('.finestra .feines a[href="inici.php"], .finestra .ftancar[href="inici.php"]').forEach(function (a) {
+    // 2.94 (l'usuari, NORMA GENERAL): «el Sortir fa la pregunta, l'EXIT no»: tots els Sortir (a.fsortir), vagin on vagin, i la X
+    document.querySelectorAll('.finestra .feines a[href="inici.php"]:not(.fexit), .finestra .feines a.fsortir, .finestra .ftancar[href="inici.php"]').forEach(function (a) {
+      if (a.querySelector('.fexit')) return;
       a.addEventListener('click', function (ev) {
         ev.preventDefault(); ev.stopImmediatePropagation();
+        var desti = a.getAttribute('href') || 'inici.php';
         window.erpSortida().then(function (r) {
-          if (r === 'sortir') { location = 'inici.php'; return; }
+          if (r === 'sortir') { location = desti; return; }
           if (r !== 'desar') return;
-          try { sessionStorage.setItem('erp_sortir', String(Date.now())); } catch (x) {}
+          try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', desti); } catch (x) {}
           var s = form.querySelector('input[name="sortir"]'); if (!s) { s = document.createElement('input'); s.type = 'hidden'; s.name = 'sortir'; form.appendChild(s); } s.value = '1';
           if (bDesar) { bDesar.dataset.directe = '1'; bDesar.click(); } else if (form.requestSubmit) form.requestSubmit(); else form.submit();
         });
