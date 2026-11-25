@@ -495,7 +495,7 @@ return [
     'no hi és a la base' => 'no está en la base', 'taula numerada' => 'tabla numerada', 'no s\'actualitza des d\'aquí' => 'no se actualiza desde aquí',
     'Torna a triar el paquet.' => 'Vuelve a elegir el paquete.', 'Torna a obrir el paquet.' => 'Vuelve a abrir el paquete.', 'Posa l\'any del paquet.' => 'Pon el año del paquete.', 'taules' => 'tablas', 'falten' => 'faltan', 'files en' => 'filas en', 'entrades' => 'entradas', 'No es passen' => 'No se pasan', 'Entrar aquesta taula' => 'Entrar esta tabla', 'Passos' => 'Pasos', 'Triar els paquets' => 'Elegir los paquetes', 'Entrar amb la ✓' => 'Entrar con la ✓', 'Al dia' => 'Al día', 'Traspassar' => 'Traspasar', 'Primer cal mirar què falta' => 'Primero hay que mirar qué falta', 'Comprovar' => 'Comprobar',
     // Esborrar Z (esborrarz.php, 2.76)
-    'Esborrar Z' => 'Borrar Z', 'Esborrar la Z' => 'Borrar la Z', 'Tancada' => 'Cerrada', 'Tiquets' => 'Tickets', 'Es treuran' => 'Se quitarán',
+    'Esborrar Z' => 'Borrar Z', 'Esborrar la Z' => 'Borrar la Z', 'Oberta' => 'Abierta', 'Aquesta Z és oberta a la caixa: també es treurà, i la caixa n\'obrirà una de nova.' => 'Esta Z está abierta en la caja: también se quitará, y la caja abrirá una nueva.', 'Tancada' => 'Cerrada', 'Tiquets' => 'Tickets', 'Es treuran' => 'Se quitarán',
     'No hi ha res a esborrar.' => 'No hay nada que borrar.', 'Cal la llave maestra.' => 'Hace falta la llave maestra.', 'Aquesta Z ja no hi és.' => 'Esta Z ya no está.',
     'Aquesta Z encara és oberta a la caixa: primer s\'ha de tancar.' => 'Esta Z todavía está abierta en la caja: primero hay que cerrarla.',
     'No hi ha cap Z entre aquestes dates.' => 'No hay ninguna Z entre estas fechas.', 'Falta la botiga, l\'any o la Z.' => 'Falta la tienda, el año o la Z.',

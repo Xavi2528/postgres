@@ -2,10 +2,11 @@
 // Botigues TPV › Esborrar Z (2.76, 25/11/2026, l'usuari: «opció esborrar Z», «o podries posar un botó a llistat de Z»).
 // Llista les Z de les botigues (tancades i amb tiquets) i en treu una del tot: el tancament (t24cie), els tiquets i línies (t21cab/t21lin),
 // els cobraments (t22...), els moviments de caixa (t42mov), els de crèdit (t44cre) i el que estigui pendent d'enviar (…tras).
-// Només amb la llave maestra. Una Z que encara és oberta a la caixa (t23sal) no es pot esborrar.
+// Només amb la llave maestra. 2.78 (l'usuari: «al borrar Z tendría que arrastrar toda la Z aunque no esté cerrada»): també les Z obertes;
+// es treu la Z oberta de la caixa (t23sal) i la caixa n'obrirà una de nova amb el número següent.
 require __DIR__ . '/inc/app.php';
 const EZ_TAULES = [   // taula => columna del número de Z
-    't24cie' => 'num_z', 't21cab' => 'tpv_z', 't21lin' => 'tpv_z', 't22cob' => 'tpv_z', 't22pcab' => 'tpv_z', 't22plin' => 'tpv_z',
+    't24cie' => 'num_z', 't23sal' => 'num_z', 't21cab' => 'tpv_z', 't21lin' => 'tpv_z', 't22cob' => 'tpv_z', 't22pcab' => 'tpv_z', 't22plin' => 'tpv_z',
     't42mov' => 'g_numz', 't44cre' => 'g_numz', 'tpvtemp' => 'tpv_z',
     't21tras' => 'tpv_z', 't21trasl' => 'tpv_z', 't24tras' => 'num_z', 't42tras' => 'g_numz', 't44tras' => 'g_numz',
 ];
@@ -19,7 +20,7 @@ function ez_taules(): array {
     foreach (EZ_TAULES as $tb => $cz) {
         try { $cs = array_column(q("SHOW COLUMNS FROM `$tb`"), 'Field'); } catch (Throwable $e) { continue; }
         if (!in_array($cz, $cs, true) || !in_array('tienda', $cs, true)) continue;
-        $t[$tb] = ['z' => $cz, 'any' => in_array('any', $cs, true)];
+        $t[$tb] = ['z' => $cz, 'any' => $tb !== 't23sal' && in_array('any', $cs, true)];   // la Z oberta pot tenir l'any a 0
     }
     return $t;
 }
@@ -44,7 +45,6 @@ if ($api) {
         if (($_POST['a'] ?? '') === 'veure') json_out(['ok' => 1, 'files' => ez_compte($tie, $any, $z), 'oberta' => ez_oberta($tie, $z)]);
         if (($_POST['a'] ?? '') === 'esborrar') {
             if (!es_maestra((string)($_POST['clau'] ?? ''))) { usleep(600000); throw new RuntimeException(t('Cal la llave maestra.')); }
-            if (ez_oberta($tie, $z)) throw new RuntimeException(t('Aquesta Z encara és oberta a la caixa: primer s\'ha de tancar.'));
             $abans = ez_compte($tie, $any, $z); if (!$abans) throw new RuntimeException(t('Aquesta Z ja no hi és.'));
             db()->beginTransaction();
             try {
@@ -79,6 +79,10 @@ try {
         $zs[$k] = ($zs[$k] ?? ['tie' => (int)$r['tienda'], 'any' => (int)$r['any'], 'z' => (int)$r['z'], 'tic' => 0, 'tot' => (float)$r['tot']]) + [];
         $zs[$k]['fec'] = $r['fec']; $zs[$k]['hor'] = (string)$r['hor']; $zs[$k]['cie'] = true;
     }
+    // 2.78: també les Z obertes a la caixa (t23sal), encara que no tinguin tiquets
+    try { foreach (q('SELECT tienda, num_z z FROM t23sal' . ($tieF ? ' WHERE tienda = ' . $tieF : '')) as $r) { $k0 = null; foreach ($zs as $k => $x) if ($x['tie'] === (int)$r['tienda'] && $x['z'] === (int)$r['z']) $k0 = $k;
+        if ($k0 === null) { $k0 = $r['tienda'] . '|' . any_actual() . '|' . (int)$r['z']; $zs[$k0] = ['tie' => (int)$r['tienda'], 'any' => any_actual(), 'z' => (int)$r['z'], 'fec' => date('Y-m-d'), 'hor' => '', 'tic' => 0, 'tot' => 0.0, 'cie' => false]; }
+        $zs[$k0]['obe'] = true; } } catch (Throwable $e) {}
     uasort($zs, fn($a, $b) => [$b['fec'], $a['tie'], $b['z']] <=> [$a['fec'], $b['tie'], $a['z']]);
 } catch (Throwable $e) { error_log('erpweb esborrarz: ' . $e->getMessage()); $err = motivo_bd($e); }
 
@@ -94,7 +98,7 @@ finestra('Esborrar Z', 'esborrar', [['llistat', 'Informe Z', 'href:llistz.php'],
 </div>
 <p class="nota"><?= h(t('Esborrar una Z en treu el tancament, tots els seus tiquets, cobraments, moviments de caixa i de crèdit. No es pot desfer. Cal la llave maestra.')) ?></p>
 <div class="rej ezllista"><table><thead><tr><th><?= h(t('Botiga')) ?></th><th class="n"><?= h(t('Any')) ?></th><th class="n">Z</th><th><?= h(t('Data')) ?></th><th><?= h(t('Hora')) ?></th><th class="n"><?= h(t('Tiquets')) ?></th><th class="n"><?= h(t('Total')) ?></th><th><?= h(t('Tancada')) ?></th><th></th></tr></thead><tbody>
-<?php foreach ($zs as $x) echo '<tr><td>' . h($x['tie'] . ' ' . ($bots[$x['tie']] ?? '')) . '</td><td class="n">' . $x['any'] . '</td><td class="n"><b>' . $x['z'] . '</b></td><td>' . h($x['fec'] ? date('d/m/Y', strtotime((string)$x['fec'])) : '') . '</td><td>' . h($x['hor']) . '</td><td class="n">' . $x['tic'] . '</td><td class="n">' . number_format($x['tot'], 2, ',', '.') . '</td><td>' . ($x['cie'] ? '✔' : '') . '</td>'
+<?php foreach ($zs as $x) echo '<tr><td>' . h($x['tie'] . ' ' . ($bots[$x['tie']] ?? '')) . '</td><td class="n">' . $x['any'] . '</td><td class="n"><b>' . $x['z'] . '</b></td><td>' . h($x['fec'] ? date('d/m/Y', strtotime((string)$x['fec'])) : '') . '</td><td>' . h($x['hor']) . '</td><td class="n">' . $x['tic'] . '</td><td class="n">' . number_format($x['tot'], 2, ',', '.') . '</td><td>' . ($x['cie'] ? '✔' : '') . (!empty($x['obe']) ? ' <b class="ezobe">' . h(t('Oberta')) . '</b>' : '') . '</td>'
     . '<td><button type="button" class="boto ezbot" data-tie="' . $x['tie'] . '" data-any="' . $x['any'] . '" data-z="' . $x['z'] . '" data-txt="' . h(t('Botiga') . ' ' . $x['tie'] . ' · Z ' . $x['z'] . ' · ' . ($x['fec'] ? date('d/m/Y', strtotime((string)$x['fec'])) : '')) . '">' . h(t('Esborrar')) . '</button></td></tr>';
 if (!$zs) echo '<tr><td colspan="9" class="mut">' . h(t('No hi ha cap Z entre aquestes dates.')) . '</td></tr>'; ?>
 </tbody></table></div>
@@ -120,8 +124,8 @@ if (!$zs) echo '<tr><td colspan="9" class="mut">' . h(t('No hi ha cap Z entre aq
         var j = await post({ a: 'veure', tie: act.tie, any: act.any, z: act.z });
         var l = Object.keys(j.files).map(function (k) { return k + ': ' + j.files[k]; });
         document.getElementById('ezdet').textContent = (l.length ? <?= json_encode(t('Es treuran')) ?> + ' → ' + l.join(' · ') : <?= json_encode(t('No hi ha res a esborrar.')) ?>);
-        if (j.oberta) document.getElementById('ezerr').textContent = <?= json_encode(t('Aquesta Z encara és oberta a la caixa: primer s\'ha de tancar.')) ?>;
-        document.getElementById('ezsi').disabled = !l.length || j.oberta; document.getElementById('ezclau').focus();
+        if (j.oberta) document.getElementById('ezerr').textContent = <?= json_encode(t('Aquesta Z és oberta a la caixa: també es treurà, i la caixa n\'obrirà una de nova.')) ?>;
+        document.getElementById('ezsi').disabled = !l.length; document.getElementById('ezclau').focus();
       } catch (e) { document.getElementById('ezerr').textContent = e.message; }
     });
   });
