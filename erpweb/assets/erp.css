@@ -153,6 +153,8 @@ fieldset.radios{display:grid;grid-template-columns:repeat(2,minmax(0,max-content
 .ganys .gsel .mut{margin-right:auto}
 .ganys .gsel button{padding:4px 12px}
 .ganys .gsel button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.ganys .gsel .gany{display:inline-flex;align-items:center;gap:6px;margin-left:8px}
+.ganys .gsel .gany select{padding:3px 6px}
 .ganys .gley{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 4px}
 .ganys .gley span{display:inline-flex;align-items:center;gap:6px}
 .ganys .gley i{display:inline-block;width:12px;height:12px;border-radius:3px}
