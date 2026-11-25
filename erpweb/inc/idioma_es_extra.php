@@ -628,4 +628,5 @@ return [
     'Aquesta Z encara és oberta a la caixa: primer s\'ha de tancar.' => 'Esta Z todavía está abierta en la caja: primero hay que cerrarla.',
     'No hi ha cap Z entre aquestes dates.' => 'No hay ninguna Z entre estas fechas.', 'Falta la botiga, l\'any o la Z.' => 'Falta la tienda, el año o la Z.',
     'Esborrar una Z en treu el tancament, tots els seus tiquets, cobraments, moviments de caixa i de crèdit. No es pot desfer. Cal la llave maestra.' => 'Borrar una Z quita el cierre, todos sus tickets, cobros, movimientos de caja y de crédito. No se puede deshacer. Hace falta la llave maestra.',
+    'Botiga (Tiquets)' => 'Tienda (Tickets)', 'Totes les botigues' => 'Todas las tiendas',   // 2.107
 ];

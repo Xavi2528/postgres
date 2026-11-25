@@ -13,7 +13,11 @@ finestra('Resum Vendes', 'llistat', llistat_botons());
 <form id="fitxa" class="fitxa resum" onsubmit="return false" data-llistat="resum_imp.php">
 <div class="rs">
  <div class="col">
-  <fieldset class="caixeta fila"><label class="k"><input type="radio" name="doc" value="alb" checked> <?= h(t('Albarà')) ?></label><label class="k"><input type="radio" name="doc" value="fac"> <?= h(t('Factura')) ?></label></fieldset>
+  <fieldset class="caixeta fila"><label class="k"><input type="radio" name="doc" value="alb" checked> <?= h(t('Albarà')) ?></label><label class="k"><input type="radio" name="doc" value="fac"> <?= h(t('Factura')) ?></label><label class="k"><input type="radio" name="doc" value="tiq"> <?= h(t('Tiquets')) ?></label></fieldset>
+  <?php // (2.107, l'usuari) Tiquets = vendes de les botigues (t21lin); la botiga només compta amb Tiquets
+  $bots = []; try { $nb = []; foreach (q('SELECT em_cod, em_nom FROM t49ten') as $r) $nb[(int)$r['em_cod']] = trim((string)$r['em_nom']);
+      foreach (q('SELECT DISTINCT tienda FROM t21cab WHERE tienda > 0 ORDER BY 1') as $r) $bots[(int)$r['tienda']] = (int)$r['tienda'] . ' - ' . ($nb[(int)$r['tienda']] ?? t('Botiga')); } catch (Throwable $e) {}
+  echo $sel('tda', 'Botiga (Tiquets)', $bots); ?>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $avui ?>" autofocus></label>
     <label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>

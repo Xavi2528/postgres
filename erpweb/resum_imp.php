@@ -24,7 +24,20 @@ if ($gcli) { $w[] = 'cl.cli_gcli IN (' . implode(',', array_fill(0, count($gcli)
 $val = !empty($g['val']); $perGrup = !empty($g['grup']);
 $ord = ['alfa' => 'des, art', 'quant' => 'q DESC, art', 'imp' => 'i DESC, art'][$g['ord'] ?? ''] ?? 'art';
 $err = ''; $files = [];
+$tiq = ($g['doc'] ?? '') === 'tiq';   // (2.107, l'usuari) Tiquets de les botigues: t21lin, preu amb IVA; devolució = línies en negatiu
+$tda = (int)($g['tda'] ?? 0);
 try {
+    if ($tiq) {
+        $w = ['l.`any` BETWEEN ? AND ?', 'l.tpv_fec BETWEEN ? AND ?', 'l.tienda > 0']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
+        if ($tda) { $w[] = 'l.tienda = ?'; $p[] = $tda; }
+        foreach (['prod' => 'a.art_prod = ?', 'tip' => 'a.art_mod = ?'] as $k => $cond) if (($g[$k] ?? '') !== '') { $w[] = $cond; $p[] = $num($k); }
+        if ($num('art_i')) { $w[] = 'l.tpv_art >= ?'; $p[] = $num('art_i'); } if ($num('art_f')) { $w[] = 'l.tpv_art <= ?'; $p[] = $num('art_f'); }
+        $files = q("SELECT l.tpv_art art, MAX(COALESCE(a.art_des, l.tpv_des)) des, MAX(a.art_gru) gru,
+                           SUM(CASE WHEN COALESCE(l.tpv_can, 0) > 0 THEN l.tpv_can ELSE 0 END) q, SUM(CASE WHEN COALESCE(l.tpv_can, 0) < 0 THEN -l.tpv_can ELSE 0 END) d,
+                           SUM(COALESCE(l.tpv_imp, 0)) i, SUM(COALESCE(l.tpv_can, 0) * COALESCE(a.art_cos, 0)) cost
+                    FROM t21lin l LEFT JOIN articles a ON a.art_cod = l.tpv_art
+                    WHERE " . implode(' AND ', $w) . " GROUP BY l.tpv_art ORDER BY " . ($perGrup ? 'gru, ' : '') . $ord, $p);
+    } else
     $files = q("SELECT l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, MAX(a.art_gru) gru, SUM(COALESCE(l.lin_can, 0)) q, SUM(COALESCE(l.lin_dev, 0)) d, SUM($imp) i,
                        SUM((COALESCE(l.lin_can, 0) - COALESCE(l.lin_dev, 0)) * COALESCE(a.art_cos, 0)) cost
                 FROM `$tl` l JOIN `$tc` c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave
@@ -40,10 +53,11 @@ $en = fn($x, $d = 0) => number_format((float)$x, $d, '.', ',');      // com la v
 $pc = fn($x) => number_format((float)$x, 1, '.', '');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
 $emp = ficha_empresa();
-$cap = function (int $pag) use ($des, $fin, $dia, $emp, $vies, $val) {
+$cap = function (int $pag) use ($des, $fin, $dia, $emp, $vies, $val, $tiq, $tda) {
+    $sub = $tiq ? t('TIQUETS') . ' · ' . ($tda ? t('Botiga') . ' ' . $tda : t('Totes les botigues')) : t('VIATGE') . ' ' . implode(',', $vies);
     return '<div class="lcap"><h1>' . h(t('Resum Vendes')) . '</h1><span class="rang">' . h($dia($des) . ' ' . t('a') . ' ' . $dia($fin)) . '</span></div>'
          . '<div class="lsub">' . date('d/m/Y') . '<br>' . date('H:i') . '</div>'
-         . '<div class="lemp"><b>' . h(mb_substr((string)($emp['em_nom'] ?? ''), 0, 22)) . '</b><span>' . h(t('VIATGE')) . ' ' . h(implode(',', $vies)) . '</span></div>'
+         . '<div class="lemp"><b>' . h(mb_substr((string)($emp['em_nom'] ?? ''), 0, 22)) . '</b><span>' . h($sub) . '</span></div>'
          . '<div class="lpag">' . h(t('Pag.')) . ' ' . $pag . '</div>'
          . '<table class="ll"><colgroup><col style="width:16mm"><col><col style="width:20mm"><col style="width:11mm"><col style="width:18mm"><col style="width:11mm"><col style="width:22mm"><col style="width:11mm">'
          . ($val ? '<col style="width:20mm"><col style="width:20mm">' : '') . '</colgroup><thead><tr><th>' . h(t('Art.')) . '</th><th>' . h(t('Descripció')) . '</th><th class="n">' . h(t('Quant.')) . '</th><th class="n">%</th>'
