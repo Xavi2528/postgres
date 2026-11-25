@@ -37,6 +37,14 @@ function furgo_columnes(): void {
     foreach (['ALTER TABLE vehiculo ADD COLUMN IF NOT EXISTS g_seg DATE NULL', 'ALTER TABLE facmc ADD COLUMN IF NOT EXISTS alb_fur VARCHAR(12) NULL',
               'CREATE TABLE IF NOT EXISTS furgo_gasoil (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, mat VARCHAR(12) NOT NULL, fec DATE NOT NULL, km INT NULL, litres DECIMAL(10,2) NULL, import DECIMAL(10,2) NULL, doc VARCHAR(30) NULL, prov INT NULL, KEY (mat, fec))']
              as $s) try { ex($s); } catch (Throwable $e) { error_log('erpweb furgo: ' . $e->getMessage()); }
+    // 2.93: des del mòbil del xòfer (xofer.php): qui la fa, a quina hora i la foto del tiquet
+    foreach (['ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS treb INT NULL', 'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS hora DATETIME NULL',
+              'ALTER TABLE furgo_gasoil ADD COLUMN IF NOT EXISTS foto VARCHAR(80) NULL'] as $s) try { ex($s); } catch (Throwable $e) { error_log('erpweb furgo: ' . $e->getMessage()); }
+}
+/** Carpeta privada (fora de la web) de les fotos dels tiquets de gasoil: la mateixa base que els PDF (inc/pdf.php). */
+function furgo_dir_fotos(): string {
+    $base = (string)(cfg('pdf_dir') ?: dirname(__DIR__, 3) . '/fleca360-pdf');
+    return rtrim($base, '/\\') . '/' . (preg_replace('/[^A-Za-z0-9_-]/', '', empresa_actual()) ?: '1') . '/gasoil';
 }
 /** Furgonetes amb l'assegurança vençuda o que venç d'aquí a 30 dies (per l'avís en entrar). */
 function furgo_avisos(): array {

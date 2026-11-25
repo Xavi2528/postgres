@@ -2,6 +2,16 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.93: mòbil dels xòfers (xofer.php)
+    'Mòbil' => 'Móvil', 'Gasoil' => 'Gasoil', 'Codi de treballador' => 'Código de trabajador', 'Clau' => 'Clave', 'Entrar' => 'Entrar', 'Km del comptaquilòmetres' => 'Km del cuentakilómetros',
+    'Núm. tiquet o factura' => 'Nº ticket o factura', 'opcional' => 'opcional', 'Fer foto del tiquet' => 'Hacer foto del ticket', 'Foto feta (toca per tornar-la a fer)' => 'Foto hecha (toca para repetirla)',
+    'Desar' => 'Guardar', 'Càrrega desada. Gràcies!' => 'Carga guardada. ¡Gracias!', 'Massa intents. Espera 15 minuts.' => 'Demasiados intentos. Espera 15 minutos.',
+    'Aquest treballador no és xòfer (Arxius Generals › Xòfers).' => 'Este trabajador no es chófer (Archivos Generales › Chóferes).', 'Codi o clau incorrectes.' => 'Código o clave incorrectos.',
+    'Tria la furgoneta.' => 'Elige la furgoneta.', 'Posa els km.' => 'Pon los km.', 'Posa els litres.' => 'Pon los litros.', 'Posa el total.' => 'Pon el total.',
+    'Els km (%s) són menys que els de la darrera càrrega (%s). Revisa-ho.' => 'Los km (%s) son menos que los de la última carga (%s). Revísalo.',
+    'La foto és massa gran.' => 'La foto es demasiado grande.', 'La foto no és una imatge.' => 'La foto no es una imagen.',
+    "No s'ha pogut desar la foto (la càrrega sí que està desada)." => 'No se ha podido guardar la foto (la carga sí está guardada).',
+    'Xòfer' => 'Chófer', 'Foto' => 'Foto', 'Veure la foto del tiquet' => 'Ver la foto del ticket', 'No hi ha la foto.' => 'No está la foto.',
     // 2.92: Arxius Generals, furgonetes i xòfers (vehicles.php, furgoneta.php)
     'Arxius Generals' => 'Archivos Generales', 'Furgonetes' => 'Furgonetas', 'Xòfers' => 'Chóferes', 'Treballador' => 'Trabajador', 'Matrícula' => 'Matrícula', 'Marca' => 'Marca', 'Km' => 'Km',
     'Venciment assegurança' => 'Vencimiento seguro', 'Assegurança' => 'Seguro', 'sense data' => 'sin fecha', 'Gasoil i factures' => 'Gasoil y facturas', 'Càrregues de gasoil' => 'Cargas de gasoil',

@@ -1,5 +1,5 @@
 <?php
-// Portada de fleca360: cuatro entradas (20/11/2026): Tienda (TPV, tpvweb), Oficina y Obrador (erpweb, login.php?m=...), PDA (en preparación).
+// Portada de fleca360: cuatro entradas (20/11/2026): Tienda (TPV, tpvweb), Oficina y Obrador (erpweb, login.php?m=...), PDA (en preparación) · 2.93: MÒBIL (erpweb/xofer.php, mòbil dels xòfers).
 // Cada una solo deja entrar a los terminales autorizados para eso (Empresa > Terminal) y a los trabajadores con ese permiso.
 // 24/11/2026 (l'usuari, esbós «pantalla de entrada ideas»): frases a l'esquerra, el logo a la dreta i els botons amb l'estil del logo
 // (taronja brillant amb el circuit, anell blau i lletra blanca).
@@ -80,5 +80,8 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
   <a class="ico off" aria-disabled="true" title="En preparació">
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 6h6M9 10h6"/><path d="M10 18h4"/></svg></span>
     <b>PDA</b><span>En preparació</span></a>
+  <a class="ico" href="erpweb/xofer.php" accesskey="m"><!-- 2.93 (l'usuari): una entrada MÒBIL a part de la PDA: mòbil dels xòfers (càrregues de gasoil amb foto) -->
+    <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/><path d="M10 9h4v5h-4z"/><path d="M12 6v3"/></svg></span>
+    <b>MÒBIL</b><span>Xòfers: gasoil</span></a>
 </nav>
 </body></html>

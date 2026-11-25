@@ -11,6 +11,14 @@ $mat = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string)($_GET['m'] ?? '')
 $v = $mat !== '' ? q1('SELECT * FROM vehiculo WHERE g_mat = ?', [$mat]) : null;
 if (!$v) { header('Location: vehicles.php?t=veh'); exit; }
 $url = 'furgoneta.php?m=' . rawurlencode($mat); $msg = ''; $err = '';
+// 2.93: la foto del tiquet feta des del mòbil del xòfer (carpeta privada)
+if (isset($_GET['foto'])) {
+    $g = q1('SELECT foto FROM furgo_gasoil WHERE id = ? AND mat = ?', [(int)$_GET['foto'], $mat]);
+    $fit = $g && $g['foto'] && !str_contains((string)$g['foto'], '..') ? furgo_dir_fotos() . '/' . $g['foto'] : '';
+    if ($fit === '' || !is_file($fit)) { http_response_code(404); exit(t('No hi ha la foto.')); }
+    header('Content-Type: ' . (['png' => 'image/png', 'webp' => 'image/webp'][strtolower(pathinfo($fit, PATHINFO_EXTENSION))] ?? 'image/jpeg'));
+    header('Content-Length: ' . filesize($fit)); readfile($fit); exit;
+}
 $N = fn($x) => ($x = str_replace(',', '.', trim((string)$x))) === '' ? null : (float)$x;
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
@@ -29,7 +37,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 if (isset($_GET['desat'])) $msg = t('Càrrega desada.');
 $v = q1('SELECT * FROM vehiculo WHERE g_mat = ?', [$mat]);
-$gs = q('SELECT g.*, p.g_des prov_nom FROM furgo_gasoil g LEFT JOIN proveed p ON p.g_cod = g.prov WHERE g.mat = ? ORDER BY g.fec DESC, g.id DESC LIMIT 200', [$mat]);
+$gs = q('SELECT g.*, p.g_des prov_nom, tr.g_des treb_nom FROM furgo_gasoil g LEFT JOIN proveed p ON p.g_cod = g.prov LEFT JOIN trabajo tr ON tr.g_cod = g.treb WHERE g.mat = ? ORDER BY g.fec DESC, g.id DESC LIMIT 200', [$mat]);
 // consum: entre la primera i la darrera càrrega amb km, els litres de totes menys la primera (el dipòsit s'omple cada vegada)
 $ambKm = array_values(array_filter(array_reverse($gs), fn($g) => (int)$g['km'] > 0));
 $cons = null; $costKm = null;
@@ -63,12 +71,14 @@ $seg = (string)($v['g_seg'] ?? '');
   <label class="c"><span><?= h(t('Proveïdor')) ?></span><input name="prov" class="n" style="width:8ch" data-cerca="proveidors" data-cerca-titol="<?= h(t('Cercar proveïdor')) ?> (F2)"></label>
   <button class="bcopia"><?= icona_f('ok', 16) ?> <?= h(t('Afegir càrrega')) ?></button>
 </form>
-<table class="llista"><thead><tr><th><?= h(t('Data')) ?></th><th class="n"><?= h(t('Km')) ?></th><th class="n"><?= h(t('Litres')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n">€/l</th><th><?= h(t('Tiquet / factura')) ?></th><th><?= h(t('Proveïdor')) ?></th><th></th></tr></thead><tbody>
+<table class="llista"><thead><tr><th><?= h(t('Data')) ?></th><th class="n"><?= h(t('Km')) ?></th><th class="n"><?= h(t('Litres')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n">€/l</th><th><?= h(t('Tiquet / factura')) ?></th><th><?= h(t('Proveïdor')) ?></th><th><?= h(t('Xòfer')) ?></th><th><?= h(t('Foto')) ?></th><th></th></tr></thead><tbody>
 <?php foreach ($gs as $g): ?>
   <tr><td><?= h($dt($g['fec'])) ?></td><td class="n"><?= h($m2($g['km'], 0)) ?></td><td class="n"><?= h($m2($g['litres'])) ?></td><td class="n"><?= h($m2($g['import'])) ?></td>
     <td class="n"><?= (float)$g['litres'] > 0 && (float)$g['import'] > 0 ? h($m2((float)$g['import'] / (float)$g['litres'], 3)) : '' ?></td><td><?= h((string)$g['doc']) ?></td><td><?= h((string)($g['prov_nom'] ?? '')) ?></td>
+    <td><?= h((string)($g['treb_nom'] ?? '')) ?><?= !empty($g['hora']) ? ' <small class="mut">' . h(date('H:i', strtotime((string)$g['hora']))) . '</small>' : '' ?></td>
+    <td><?= !empty($g['foto']) ? '<a href="' . h($url) . '&amp;foto=' . (int)$g['id'] . '" target="_blank" title="' . h(t('Veure la foto del tiquet')) . '">📷</a>' : '' ?></td>
     <td><form method="post" action="<?= h($url) ?>" onsubmit="return confirm(<?= h(json_encode(t('Treure aquesta càrrega?'))) ?>)"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="treure"><input type="hidden" name="id" value="<?= (int)$g['id'] ?>"><button class="bcopia" title="<?= h(t('Treure')) ?>"><?= icona_f('esborrar', 14) ?></button></form></td></tr>
-<?php endforeach; if (!$gs): ?><tr><td colspan="8" class="mut"><?= h(t('Cap càrrega.')) ?></td></tr><?php endif; ?>
+<?php endforeach; if (!$gs): ?><tr><td colspan="10" class="mut"><?= h(t('Cap càrrega.')) ?></td></tr><?php endif; ?>
 </tbody></table>
 
 <h3><?= h(t('Factures de manteniment')) ?></h3>
