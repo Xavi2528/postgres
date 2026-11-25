@@ -527,16 +527,18 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 <?php else: ?>
 <?php if ($echar): // 25/11/2026 (l'usuari): l'usuari ja és dins en un altre lloc → tancar aquella sessió i entrar ara mateix
     $nomApp = ['TPV' => 'Caja', 'OFI' => 'Oficina', 'OBR' => 'Obrador']; $pa = $_SESSION['echar_pend']['acc'] ?? []; ?>
-<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="width:min(820px,96vw);border:3px solid #b3261e;margin-bottom:12px">
+<?php // 25/11/2026 (l'usuari): el aviso sale EN MEDIO de la pantalla, por encima de todo (antes quedaba escondido arriba) ?>
+<div style="position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:12px;overflow:auto">
+<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card" style="width:min(820px,96vw);border:3px solid #b3261e;margin:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="echar" value="1">
 <h2 style="margin:0 0 6px;color:#b3261e">⚠️ <?= h((string)($pa['usuario']['nombre'] ?? 'Este usuario')) ?> ya está dentro de la caja</h2>
 <ul style="margin:0 0 8px;padding-left:20px;font-size:16px"><?php foreach ($echar as $d) echo '<li><b>' . h($nomApp[$d['app']] ?? $d['app']) . '</b>'
     . ($d['tienda'] ? ' · tienda ' . (int)$d['tienda'] : '') . ($d['terminal'] ? ' · terminal ' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' · ' . h($d['aparell']) : '')
     . ' · desde ' . h(date('d/m H:i', strtotime((string)$d['entrada']))) . ' <span class="mut">(último movimiento ' . h(date('H:i', strtotime((string)$d['ult']))) . ')</span></li>'; ?></ul>
 <p style="margin:0 0 10px">Un usuario solo puede estar dentro de la caja una vez. Si eres tú (por ejemplo, se quedó abierta por un fallo), cierra esa sesión y entra ahora.</p>
-<div class="lrow"><button type="submit" style="background:#b3261e;color:#fff;border-color:#8a1c16">Cerrar la otra sesión y entrar</button> <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>" style="align-self:center;font-size:17px">Cancelar</a></div>
+<div class="lrow"><button type="submit" autofocus style="background:#b3261e;color:#fff;border-color:#8a1c16">Cerrar la otra sesión y entrar</button> <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>" style="align-self:center;font-size:17px">Cancelar</a></div>
 <?php // 25/11/2026 (l'usuari): si se ha cerrado con la X, el programa no sabe que ha salido y la sesión queda abierta ?>
-<p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px;font-size:16px">⚠️ <b>No salgáis del programa con la X de la pantalla.</b> Así el programa no sabe que habéis salido y la sesión queda abierta. Salid siempre con el botón <b>SALIR</b>.</p></form>
+<p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px;font-size:16px">⚠️ <b>No salgáis del programa con la X de la pantalla.</b> Así el programa no sabe que habéis salido y la sesión queda abierta. Salid siempre con el botón <b>SALIR</b>.</p></form></div>
 <?php endif; ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"<?= $entTie ? ' style="position:relative"' : '' ?>><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>
 <?php // 2.75 (l'usuari): zona INVISIBLE a dalt a l'esquerra; en tocar-la surt a dalt la casella de la llave maestra (va a la Contraseña: cal el codi d'un treballador) ?>
@@ -702,7 +704,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 // Aceptar pasa a la casilla siguiente; en la última, entra.
 (function () {
   const sel = '#mestraIn,input[name=codigo],input[name=clave],input[name=maestra],input[name=adm_codigo],input[name=adm_clave]';
-  let campo = document.querySelector('[autofocus]') || document.querySelector(sel);
+  let campo = document.querySelector('input[autofocus]') || document.querySelector(sel);   // (no el botó de l'avís de sessió oberta)
   document.addEventListener('focusin', e => { if (e.target.matches(sel)) campo = e.target; });
   document.getElementById('entPin').addEventListener('pointerdown', e => {
     const b = e.target.closest('button'); if (!b || !campo) return; e.preventDefault();

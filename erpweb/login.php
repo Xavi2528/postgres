@@ -143,16 +143,18 @@ if (!$controlAparell || $aparell) {
 <body class="entrar">
 <?php if ($echar): // 25/11/2026 (l'usuari): el treballador ja és dins en un altre lloc → tancar aquella sessió i entrar ara mateix
     $nomApp = ['TPV' => 'Caixa', 'OFI' => 'Oficina', 'OBR' => 'Obrador']; ?>
-<form method="post" class="caixa" style="border:3px solid #b3261e;margin-bottom:12px">
+<?php // 25/11/2026 (l'usuari): l'avís surt AL MIG de la pantalla, per sobre de tot (abans quedava amagat a dalt) ?>
+<div style="position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:12px;overflow:auto">
+<form method="post" class="caixa" style="border:3px solid #b3261e;margin:auto;width:min(760px,96vw);max-width:none;box-shadow:0 10px 40px rgba(0,0,0,.4)">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="m" value="<?= h($m) ?>"><input type="hidden" name="obr" value="<?= (int)$obrTriat ?>"><input type="hidden" name="echar" value="1">
 <h2 style="margin:0 0 6px;color:#b3261e">⚠️ <?= h((string)($tr['g_des'] ?? 'Aquest usuari')) ?> ja és dins <?= $m === 'obrador' ? 'de l\'Obrador' : 'de l\'Oficina' ?></h2>
 <ul style="margin:0 0 8px;padding-left:20px"><?php foreach ($echar as $d) echo '<li><b>' . h($nomApp[$d['app']] ?? $d['app']) . '</b>'
     . ($d['tienda'] ? ' · botiga ' . (int)$d['tienda'] : '') . ($d['terminal'] ? ' · terminal ' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' · ' . h($d['aparell']) : '')
     . ' · des de ' . h(date('d/m H:i', strtotime((string)$d['entrada']))) . ' (darrer moviment ' . h(date('H:i', strtotime((string)$d['ult']))) . ')</li>'; ?></ul>
 <p style="margin:0 0 10px">Un usuari només pot ser dins una vegada a cada programa. Si ets tu (per exemple, s'hi va quedar per un error), tanca aquella sessió i entra ara.</p>
-<p style="margin:0"><button type="submit" style="background:#b3261e;color:#fff">Tancar l'altra sessió i entrar</button> &nbsp; <a href="login.php<?= $m !== '' ? '?m=' . h($m) : '' ?>">Cancel·lar</a></p>
+<p style="margin:0"><button type="submit" autofocus style="background:#b3261e;color:#fff">Tancar l'altra sessió i entrar</button> &nbsp; <a href="login.php<?= $m !== '' ? '?m=' . h($m) : '' ?>">Cancel·lar</a></p>
 <?php // 25/11/2026 (l'usuari): si s'ha tancat amb la X, el programa no sap que ha sortit i la sessió queda oberta ?>
-<p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px">⚠️ <b>No sortiu del programa amb la X de la pantalla.</b> Així el programa no sap que heu sortit i la sessió queda oberta. Sortiu sempre amb el botó <b>SORTIR</b>.</p></form>
+<p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px">⚠️ <b>No sortiu del programa amb la X de la pantalla.</b> Així el programa no sap que heu sortit i la sessió queda oberta. Sortiu sempre amb el botó <b>SORTIR</b>.</p></form></div>
 <?php endif; ?>
 <form method="post" class="caixa<?= $usus || ($obs && (!$controlAparell || $aparell)) ? ' ambusus' : '' ?>" autocomplete="off">
 <h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?></h1><input type="hidden" name="m" value="<?= h($m) ?>">
