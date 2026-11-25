@@ -2,6 +2,12 @@
 // Textos de la Oficina que no són a la taula Ms(n) de FACWIN (o que FACWIN munta a trossos). Català => castellà.
 // Té prioritat sobre idioma_es.php. Si una traducció no és com a FACWIN, es corregeix aquí.
 return [
+    // 2.91: ruta del dia (obpacking.php)
+    'Ruta del dia' => 'Ruta del día', 'Furgoneta' => 'Furgoneta', 'Repartidor' => 'Repartidor', 'Generar càrrega' => 'Generar carga', 'Full de ruta' => 'Hoja de ruta',
+    'Càrrega furgoneta' => 'Carga furgoneta', 'Afegir client' => 'Añadir cliente', 'Va' => 'Va', 'No va' => 'No va', 'afegit' => 'añadido', 'altra ruta' => 'otra ruta',
+    'sense albarà' => 'sin albarán', 'Generada' => 'Generada', 'Tria la ruta.' => 'Elige la ruta.', 'Tria la furgoneta.' => 'Elige la furgoneta.', 'Tria el repartidor.' => 'Elige el repartidor.',
+    'La ruta no té cap client.' => 'La ruta no tiene ningún cliente.', 'Càrrega generada: %d clients, %d albarans.' => 'Carga generada: %d clientes, %d albaranes.',
+    'Aquest client ja és a la ruta.' => 'Este cliente ya está en la ruta.', 'Amunt' => 'Arriba', 'Avall' => 'Abajo', 'Signatura' => 'Firma', 'Adreça' => 'Dirección', 'Tornar' => 'Volver',
     // 2.90: factura rebuda només amb totals
     'Només totals' => 'Solo totales', '% IVA' => '% IVA', 'Subcompta despesa' => 'Subcuenta gasto', 'Escriu el total (IVA inclòs) i es calcula la base' => 'Escribe el total (IVA incluido) y se calcula la base',
     'Posa la base (o el total) de la factura.' => 'Pon la base (o el total) de la factura.',
