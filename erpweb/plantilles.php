@@ -108,7 +108,7 @@ head('Plantilles i Viatges');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Plantilles i Viatges', 'viatge', [
     ['mes', 'Afegir article (Ins)', $client ? 'id:bins' : null], ['esborrar', 'Treure l\'article (F8)', $client ? 'id:bf8' : null],
-    ['albara', 'Generar Albarans', 'href:generar.php'], ['desar', 'Desar (Ctrl+S)', $client ? 'submit:desar' : null], ['cercar', 'Cercar client (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['llistat', 'Llistat Plantilles', 'href:llistplan.php'], ['albara', 'Generar Albarans', 'href:generar.php'], ['desar', 'Desar (Ctrl+S)', $client ? 'submit:desar' : null], ['cercar', 'Cercar client (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar client', 'api.php?f=clients', 'plantilles.php?via=' . $via . '&cli=', 'Codi, nom, NIF, telèfon...');
 ?>
@@ -149,7 +149,20 @@ foreach ($files as $art => $f) echo $fila($art, $f);
 <?php foreach ($dies as $d => $_) echo '<td><input class="n q" data-d="' . $d . '" inputmode="decimal" style="width:9ch"></td>'; ?></tr></template>
 <div class="pltot"><b id="plart"></b><span><?= h(t('Total Quantitat')) ?> <b id="pltq">0.000</b></span><span><?= h(t('Total Dev.')) ?> <b id="pltd" class="vermell">0.000</b></span></div>
 <?php else: ?>
-<p class="mut" style="margin:14px 4px"><?= h(t('Escriu el codi del client i prem Enter (F2 per cercar-lo).')) ?></p>
+<p class="mut" style="margin:14px 4px 6px"><?= h(t('Escriu el codi del client i prem Enter (F2 per cercar-lo), o tria una plantilla de la llista.')) ?></p>
+<?php // 25/11/2026 (l'usuari): en entrar, la llista de les plantilles fetes (client + viatge): un clic l'obre
+$creades = [];
+try { $creades = q('SELECT c.alb_cli cli, cl.cli_raz raz, CAST(c.alb_via AS UNSIGNED) via, COUNT(DISTINCT l.lin_art) narts, COUNT(DISTINCT c.alb_clave) ndies
+                    FROM albplanc c JOIN albplanl l ON l.lin_clave = c.alb_clave AND l.lin_art > 0 LEFT JOIN clients cl ON cl.cli_cod = c.alb_cli
+                    GROUP BY c.alb_cli, cl.cli_raz, CAST(c.alb_via AS UNSIGNED) ORDER BY c.alb_cli, via'); } catch (Throwable $e) { error_log('erpweb plantilles llista: ' . $e->getMessage()); }
+if ($creades): ?>
+<div class="rej plllista"><table><thead><tr><th class="n"><?= h(t('Client')) ?></th><th><?= h(t('Nom')) ?></th><th class="n"><?= h(t('Viatge')) ?></th><th class="n"><?= h(t('Articles')) ?></th><th class="n"><?= h(t('Dies')) ?></th></tr></thead><tbody>
+<?php foreach ($creades as $x) echo '<tr data-href="plantilles.php?cli=' . (int)$x['cli'] . '&amp;via=' . (int)$x['via'] . '" tabindex="0"><td class="n">' . (int)$x['cli'] . '</td><td>' . h((string)$x['raz']) . '</td><td class="n">' . (int)$x['via'] . '</td><td class="n">' . (int)$x['narts'] . '</td><td class="n">' . (int)$x['ndies'] . '</td></tr>'; ?>
+</tbody></table></div>
+<script>document.querySelectorAll('.plllista tr[data-href]').forEach(function (tr) {
+  tr.addEventListener('click', function () { location = tr.dataset.href; });
+  tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); location = tr.dataset.href; } }); });</script>
+<?php else: ?><p class="mut" style="margin:6px 4px"><?= h(t('Encara no hi ha cap plantilla.')) ?></p><?php endif; ?>
 <?php endif; ?>
 </form>
 <script src="assets/plantilles.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>

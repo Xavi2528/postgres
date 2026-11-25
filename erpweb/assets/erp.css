@@ -150,6 +150,9 @@ fieldset.radios{display:grid;grid-template-columns:repeat(2,minmax(0,max-content
 .grafic .bar small{color:var(--mut);margin-top:3px}
 /* 25/11/2026: Plantilles: casella «Plantilla» marcada = tota la plantilla triada (la X l'esborra) */
 #plgraella.totsel tbody tr td{background:#fde2e1}
+.plllista{max-width:760px;margin:0 4px}
+.plllista tbody tr{cursor:pointer}
+.plllista tbody tr:hover td,.plllista tbody tr:focus td{background:#fff3c4}
 /* 25/11/2026: Gràfic per anys (Clients i Proveïdors): Últims 4 anys / Tots */
 .ganys .gsel{display:flex;align-items:center;gap:8px;margin:0 0 8px}
 .ganys .gsel .mut{margin-right:auto}
