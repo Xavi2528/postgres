@@ -117,7 +117,7 @@ head('Generar Albarans');
 $gm = (string)($_SESSION['gen_msg'] ?? ''); unset($_SESSION['gen_msg']);
 $avis = $err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : ($gm !== '' ? '<span class="okmsg" role="status">' . h($gm) . '</span>' : '');
 // 2.63 (l'usuari): Acceptar (✓ verda) i Sortir com la resta de pantalles (norma general)
-finestra('Generar Albarans', 'albara', [['desar', 'Acceptar (Ctrl+S)', 'submit:desar'], ['cercar', 'Plantilles i Viatges', 'href:plantilles.php'], ['sortir', 'Sortir', 'href:inici.php']], $avis);
+finestra('Generar Albarans', 'albara', [['desar', 'Acceptar (Ctrl+S)', 'submit:desar'], ['cercar', 'Plantilles i Viatges', 'href:plantilles.php'], ['exit', 'Sortir', 'href:inici.php']], $avis);   // 2.66: EXIT verd (surt sense preguntar)
 ?>
 <form method="post" id="fitxa" class="fitxa generar<?= $tipus === '' ? ' sensetipus' : '' ?>" action="generar.php" data-no-pregunta><?php // 2.65 (l'usuari): Sortir només surt, sense preguntar ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">

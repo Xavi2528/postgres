@@ -107,8 +107,8 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
        . '<a class="ftancar" href="inici.php" title="' . h(t('Tancar')) . '" aria-label="' . h(t('Tancar')) . '"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></div>';
     // Norma general (22/11/2026, l'usuari): la lupa sempre el primer botó, a l'esquerra; Sortir sempre l'últim, a la dreta de tot.
     $lupa = array_values(array_filter($botons, fn($b) => is_array($b) && $b[0] === 'cercar'));
-    $sortir = array_values(array_filter($botons, fn($b) => is_array($b) && $b[0] === 'sortir'));
-    $resta = array_values(array_filter($botons, fn($b) => !is_array($b) || !in_array($b[0], ['cercar', 'sortir'], true)));
+    $sortir = array_values(array_filter($botons, fn($b) => is_array($b) && in_array($b[0], ['sortir', 'exit'], true)));
+    $resta = array_values(array_filter($botons, fn($b) => !is_array($b) || !in_array($b[0], ['cercar', 'sortir', 'exit'], true)));
     while ($resta && $resta[0] === '|') array_shift($resta);
     while ($resta && end($resta) === '|') array_pop($resta);
     $botons = array_merge($lupa, $lupa && $resta ? ['|'] : [], $resta, $sortir ? [['__sortir__']] : [], $sortir);
@@ -119,6 +119,8 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
         [$ic, $tx, $acc] = $b + [2 => null];
         $tt = h(t($tx)); $in = icona_f($ic, 36) . '<span class="vh">' . $tt . '</span>';
         if ($ic === 'txt') $in = '<b class="ftxt">' . $tt . '</b>';   // botó de text (com «Norma 34» a FACWIN)
+        // 2.66 (l'usuari): «EXIT» verd en lloc de Sortir a les pantalles on sortir NO pregunta (no treballen com les altres)
+        if ($ic === 'exit') $in = '<b class="fexit">EXIT</b>';
         if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t('Encara no està fet')) . '">' . $in . '</span>'; continue; }
         [$tipus, $v] = explode(':', $acc, 2);
         if ($tipus === 'href') echo '<a class="fb" href="' . h($v) . '" title="' . $tt . '">' . $in . '</a>';
