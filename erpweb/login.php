@@ -34,12 +34,17 @@ $posaTerm = function (?string $mode = null) use (&$aparell, $terms, $termTriat, 
     $tr = terminal_actual(); if ($tr && ($mode === 'obrador' || ($mode === null && term_es_obrador($tr)))) { $_SESSION['obrador'] = 1; try { if (in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) $_SESSION['any'] = (int)date('Y'); } catch (Throwable $e) {}
         if ($obrTriat) $_SESSION['obr'] = $obrTriat; }   // l'obrador triat en entrar (Fabricació treballa amb aquest)
     setcookie('erp_term', (string)$t, ['expires' => time() + 3 * 365 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); };
-/** Aparell sense autoritzar i clau bona: s'envia la sol·licitud (no s'entra). */
-$demanar = function () use ($controlAparell, $aparell, &$okDesb, $m): bool {
-    if (!$controlAparell || $aparell) return false;
+// 2.53 (l'usuari: a l'Obrador, sense terminal, no s'enviava l'alta): l'aparell ja és un terminal (p. ex. el PC de l'Oficina) però no té
+// la marca de l'entrada triada → també s'envia la sol·licitud (abans només sortia l'error i no s'enviava res)
+$faltaMarcaAp = fn(): bool => $controlAparell && $aparell && (($m === 'obrador' && !term_es_obrador($aparell)) || ($m === 'oficina' && (int)($aparell['em_ofi'] ?? 0) !== 1));
+/** Aparell sense autoritzar (o sense la marca d'Obrador / Oficina) i clau bona: s'envia la sol·licitud (no s'entra). */
+$demanar = function () use ($controlAparell, &$aparell, &$okDesb, $m, $faltaMarcaAp): bool {
+    if (!$controlAparell || ($aparell && !$faltaMarcaAp())) return false;
     $pc = trim((string)($_POST['pc'] ?? '')); $us = trim((string)($_POST['usuari'] ?? ''));
-    terminal_demanar($m === 'obrador' ? 'OBR' : 'OFI', null, null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, $us);
-    $okDesb = 'Aquest ordinador encara no està autoritzat per entrar a l\'Oficina. S\'ha enviat la sol·licitud: quan l\'autoritzin (Empresa > Terminal) podràs entrar.';
+    if ($pc === '' && $aparell) $pc = trim((string)($aparell['em_pc'] ?? ''));
+    terminal_demanar($m === 'obrador' ? 'OBR' : 'OFI', null, $aparell ? (int)$aparell['em_ter'] : null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, $us);
+    $on = $m === 'obrador' ? 'l\'Obrador' : 'l\'Oficina';
+    $okDesb = 'Aquest ordinador encara no està autoritzat per entrar a ' . $on . '. S\'ha enviat la sol·licitud: quan l\'autoritzin (Empresa > Terminal) podràs entrar.';
     return true;
 };
 $okDesb = isset($_GET['autoritzat']) && $aparell ? 'Aquest ordinador ja està autoritzat. Ara entra amb el teu usuari i la teva clau.' : '';
@@ -115,7 +120,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
         $mode = treb_mode($tr, $tRow);
         if ($m === 'obrador') $mode = (term_es_obrador($tRow) && (!empty($tr['g_ob']) || !empty($tr['g_ofi']))) ? 'obrador' : '';
         if ($m === 'oficina') $mode = (!empty($tr['g_ofi']) && (!$tRow || (int)($tRow['em_ofi'] ?? 0) === 1 || (!term_es_obrador($tRow) && (int)($tRow['em_tpv'] ?? 0) === 0))) ? 'oficina' : '';
-        if ($demanar()) { registre('sol·licitud', 'aparell sense autoritzar', (string)$tr['g_des']); }
+        $potTreb = $m === 'obrador' ? (!empty($tr['g_ob']) || !empty($tr['g_ofi'])) : ($m === 'oficina' ? !empty($tr['g_ofi']) : true);
+        if ((!$aparell || $potTreb) && $demanar()) { registre('sol·licitud', 'aparell sense autoritzar', (string)$tr['g_des']); }
         elseif ($mode === '') { registre('entrar_no', 'sense permís en aquest terminal', (string)$tr['g_des']); $err = $m === 'obrador' ? 'No es pot entrar a l\'Obrador: el terminal ha de tenir marcat Obrador (Empresa > Terminal) i el treballador també (Empresa > Treballadors). Amb la llau mestra a la Clau, aquest ordinador queda marcat per a l\'Obrador ara mateix.' : 'Aquest treballador no té permís per entrar en aquest terminal (Empresa > Treballadors: Oficina / Obrador).'; }
         // 25/11/2026 (l'usuari): un usuari només pot ser dins una vegada a cada programa (Oficina o Obrador): si ja hi és, es pregunta si es tanca l'altra sessió
         elseif ($dins = actius_de_treb((int)$tr['g_cod'], $appDe($mode))) { $echar = $dins; $_SESSION['echar_pend'] = ['treb' => (int)$tr['g_cod'], 'mode' => $mode, 'until' => time() + 300]; }
@@ -215,6 +221,8 @@ document.addEventListener('DOMContentLoaded', function () {
 <p class="mut" style="max-width:34ch">⚠ <?= h('Aquest ordinador (' . aparell_tipus() . ') encara no és cap terminal autoritzat. En entrar s\'enviarà la sol·licitud a l\'Oficina; amb la llau mestra queda autoritzat ara mateix.') ?></p>
 <?php endif; ?>
 <label>Nom d'aquest ordinador<input name="pc" maxlength="40" value="<?= h($_POST['pc'] ?? '') ?>" placeholder="p. ex. OFICINA-PC1"></label>
+<?php elseif ($aparell && $faltaMarcaAp()): ?>
+<p class="err" style="max-width:36ch">⚠ <?= h('Aquest ordinador és el terminal ' . (int)$aparell['em_ter'] . ' (' . $aparell['em_des'] . '), però no té marcat «' . ($m === 'obrador' ? 'Obrador' : 'Oficina') . '». En entrar amb el teu usuari i la teva clau s\'enviarà la sol·licitud a l\'Oficina; amb la llau mestra a la Clau s\'hi afegeix ara mateix.') ?></p>
 <?php elseif ($aparell): ?><p class="mut">Terminal <?= (int)$aparell['em_ter'] ?> · <?= h($aparell['em_des']) ?></p><?php endif; ?>
 <?php if ($terms): ?><label>Terminal<select name="term"><?php foreach ($terms as $k => $v) echo '<option value="' . $k . '"' . ($k === $termTriat ? ' selected' : '') . '>' . $k . ' - ' . h($v) . '</option>'; ?></select></label><?php endif; ?>
 <button>Entrar</button>
