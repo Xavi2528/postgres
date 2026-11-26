@@ -138,12 +138,18 @@ function central_nom_oficina(array $emp): array {
     } catch (Throwable $e) { error_log('tpvweb central_nom_oficina: ' . $e->getMessage()); }
     return $emp;
 }
-/** 3.29 (l'usuari: «i de la botiga també ha de sortir el nom de la botiga, només aquests»): el nom de cada botiga que treballa a la base
- *  de l'empresa és el de la seva FITXA BOTIGA de l'Oficina (t49ten.em_nom); si és diferent, la central s'hi posa. Torna les botigues al dia. */
+/** 3.29 (l'usuari: «i de la botiga també ha de sortir el nom de la botiga, només aquests» · «a la botiga surt del nom del tiquet»):
+ *  el nom de cada botiga que treballa a la base de l'empresa és el de la seva CONFIGURACIÓ TIQUET a l'Oficina (o, buit, el de la fitxa
+ *  Botiga); si és diferent, la central s'hi posa. Torna les botigues al dia. */
 function central_tiendas_nom_oficina(array $emp, array $tiendas): array {
     $bd = (string)($emp['base_datos'] ?? ''); if (!nombre_base_ok($bd) || !$tiendas) return $tiendas;
     try {
-        $noms = []; foreach (pdo_mysql('')->query("SELECT em_cod, em_nom FROM `$bd`.t49ten")->fetchAll() as $r) if (trim((string)$r['em_nom']) !== '') $noms[(int)$r['em_cod']] = trim((string)$r['em_nom']);
+        // l'usuari: «a la botiga surt del nom del tiquet» → el nom de la Configuració Tiquet (t49emp.em_nom, clau = codi de botiga);
+        // si està buit, el de la fitxa Botiga (t49ten.em_nom)
+        $noms = []; $pd = pdo_mysql('');
+        foreach ($pd->query("SELECT em_cod, em_nom FROM `$bd`.t49ten")->fetchAll() as $r) if (trim((string)$r['em_nom']) !== '') $noms[(int)$r['em_cod']] = trim((string)$r['em_nom']);
+        try { foreach ($pd->query("SELECT em_cod, em_nom FROM `$bd`.t49emp")->fetchAll() as $r) if (trim((string)$r['em_nom']) !== '' && ctype_digit(trim((string)$r['em_cod']))) $noms[(int)$r['em_cod']] = trim((string)$r['em_nom']); }
+        catch (Throwable $e) {}   // sense Configuració Tiquet: el de la fitxa
         foreach ($tiendas as &$t) {
             $n = $noms[(int)$t['codigo']] ?? ''; if ($n === '' || empty($t['en_empresa'])) continue;
             $n = mb_substr($n, 0, 100);
