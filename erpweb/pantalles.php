@@ -168,12 +168,33 @@ finestra('Configuració Pantalles', 'eines', $pr ? [] : [['sortir', 'Sortir', 'h
 <form method="get" class="cbot">
  <label><b><?= h(t('Botiga')) ?></b> <select name="b" onchange="this.form.submit()"><option value="0">— <?= h(t('totes les pantalles')) ?> —</option>
   <?php foreach ($bots as $k => $x) echo '<option value="' . $k . '"' . ($k === $b ? ' selected' : '') . '>' . $k . ' · ' . h(trim((string)$x['em_nom'])) . '</option>'; ?></select></label>
+ <button type="button" class="binf" onclick="document.getElementById('pInf').hidden=false" title="<?= h(t('Com funciona aquesta pantalla')) ?>">INF</button>
  <?php if ($b): ?><span><?= h(t('Pantalla de la botiga')) ?>: <b><?php $pn = ''; foreach ($pants as $x) if ((int)$x['g_cod'] === $bp) $pn = $x['g_cod'] . ' · ' . $x['g_des']; echo h($pn ?: t('cap')); ?></b></span><?php endif; ?>
 </form>
 <?php if ($b && $pr && $p !== $bp): ?>
 <form method="post" class="cbot"><?= $hid(['a' => 'bot_pant']) ?><span class="mut"><?= h(t('Estàs veient la pantalla')) ?> <?= $p ?> · <?= h((string)$pr['g_des']) ?>.</span>
  <button type="submit" onclick="return confirm('<?= h(t('Posar aquesta pantalla a la botiga?')) ?>')">✔ <?= h(t('Posar-la a la botiga')) ?> <?= $b ?></button></form>
 <?php endif; ?>
+<?php // 2.142 (l'usuari: «el que m'ha agradat és posar un botó INF a les pantalles: posa'n un aquí explicant com va la pantalla, com un manual») ?>
+<div class="pmod" id="pInf" hidden onclick="if (event.target === this) this.hidden = true"><div class="pinf">
+ <div class="fbcap"><b><?= h(t('Configuració Pantalla · com funciona')) ?></b><a href="#" class="fbx" onclick="document.getElementById('pInf').hidden=true;return false">✕</a></div>
+ <?php foreach ([
+   ['1. Botiga', "A la primera línia tria la botiga (codi · nom): s'obre la pantalla de botons que fa servir la seva caixa. Al costat surt quina és. Si mires una altra pantalla de la llista, surt el botó «Posar-la a la botiga» per canviar-la."],
+   ['2. Articles (esquerra)', "La llista de tots els articles, de dalt a baix, amb la barra i el total. Amb el cercador de dalt es troben pel codi o pel nom. En VERMELL, els que ja són en algun botó d'aquesta pantalla (es poden tornar a posar: la caixa avisa «ja existent. Continuar?»)."],
+   ['3. Grups (a dalt a la dreta)', "Els grups de la caixa (PANADERIA, BOLLERIA...). Toca'n un per veure els seus botons."],
+   ['4. Posar un article en un botó', "Clic a l'article (es posa blau) i clic a una casella buida; també es pot arrossegar. El botó agafa el codi i el nom de l'article (repartit a les 3 línies) i s'obre la seva fitxa per canviar-lo o deixar-lo com està. Si la casella ja tenia botó, pregunta abans."],
+   ['5. Fitxa del botó (doble clic)', "Descripció (3 línies), Color, Tarifa (en blanc = la tarifa general de la botiga), Submenú (el botó obre el submenú amb el codi del seu article; «Obrir el submenú» per posar-hi els botons), Icona Transparent, Lletra Negreta i Imatge. La paperera treu el botó; la ✓ verda desa; la ✕ o clicar fora tanca sense desar."],
+   ['6. Pàgines i submenús', "Cada grup pot tenir més d'una pàgina de 25 botons (◀ ▶, «Pàgina nova»). Dins d'un submenú, «Tornar al grup» torna enrere."],
+   ['7. A la caixa', "El botó ensenya la seva descripció; al tiquet surt el nom de l'article. Amb tarifa al botó, agafa aquell preu; sense, la tarifa de la caixa."],
+   ['8. Icones de baix', "Impressora: llistat de tots els botons de la pantalla (Art. · Descripció · Menú · Art.Sub. · Tarifa). Llista: cerca un article i diu en quin menú és (agafa el triat a la llista o demana el codi). Porta: sortir."],
+   ['9. Modificar Menú/Submenú', "La casella de baix a l'esquerra ensenya les pantalles i els grups: pantalla nova (buida o còpia d'una altra), canviar el nom, esborrar; grup nou, nom, ordre (amunt / avall) i esborrar."],
+ ] as [$tt, $tx]) echo '<p><b>' . h(t($tt)) . '</b><br>' . h(t($tx)) . '</p>'; ?>
+</div></div>
+<style>.pmod{position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:50}.pmod[hidden]{display:none}
+ .pinf{background:#fffde8;border-radius:6px;padding:12px 18px;max-width:760px;width:calc(100% - 40px);max-height:calc(100vh - 60px);overflow:auto;font-size:14px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+ .pinf p{margin:0 0 10px}.pinf p b{color:#1d3f73}
+ .binf{font:700 12px/1 system-ui,sans-serif;padding:5px 8px;border:1px solid #1d56a5;border-radius:3px;background:#fff;color:#1d56a5;cursor:pointer}.binf:hover{background:#1d56a5;color:#fff}
+ .fbcap{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.fbx{text-decoration:none;font-size:18px;color:#333}</style>
 <style>.feines:empty{display:none}
  /* 2.140: erp.css estira els formularis fills de .fcos (flex:1, en columna): la línia de la botiga no */
  .finestra > .fcos > form.cbot{flex:none;flex-direction:row}.finestra > .fcos > .cpv{flex:1;min-height:0}
