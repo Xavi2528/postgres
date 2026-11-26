@@ -26,10 +26,10 @@ function ofer_grups(string $f): array {
     try {
         foreach (q("SELECT c.art_cod id, c.tipus, c.maxim, c.fec1, c.fec2, a.art_des nom, m.art_codm, m.art_can, m.art_pre
                     FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod LEFT JOIN `$B`.articles a ON a.art_cod = c.art_cod
-                    WHERE c.tipus IN ('D', 'O') AND ? BETWEEN c.fec1 AND c.fec2", [$f]) as $r) {
+                    WHERE c.tipus IN ('D', 'O') AND c.fec1 <= ? AND (c.fec2 IS NULL OR c.fec2 >= ?)", [$f, $f]) as $r) {   // 3.15: sense «Al dia» = sense final
             $id = (int)$r['id'];
             $g[$id] ??= ['nom' => trim((string)($r['nom'] ?? '')) ?: ('Article ' . $id), 'tipus' => (string)$r['tipus'], 'maxim' => $r['maxim'] === null ? null : (float)$r['maxim'],
-                         'f1' => (string)$r['fec1'], 'f2' => (string)$r['fec2'], 'arts' => []];
+                         'f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'arts' => []];
             $g[$id]['arts'][(int)$r['art_codm']] = ['m' => (float)$r['art_can'] > 0 ? (float)$r['art_can'] : 1.0, 'p' => $r['art_pre'] === null || (float)$r['art_pre'] <= 0 ? null : (float)$r['art_pre']];
         }
     } catch (Throwable $e) { error_log('tpvweb ofertes: ' . $e->getMessage()); }
@@ -47,8 +47,8 @@ function ofer_preus_caixa(): array {
     $o = [];
     try {
         foreach (q("SELECT c.art_cod id, c.fec1, c.fec2, m.art_codm, m.art_pre FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod
-                    WHERE c.tipus IN ('D', 'O') AND c.fec2 >= ? AND m.art_pre > 0", [date('Y-m-d')]) as $r) {
-            $id = (int)$r['id']; $o[$id] ??= ['f1' => (string)$r['fec1'], 'f2' => (string)$r['fec2'], 'p' => []];
+                    WHERE c.tipus IN ('D', 'O') AND (c.fec2 IS NULL OR c.fec2 >= ?) AND m.art_pre > 0", [date('Y-m-d')]) as $r) {
+            $id = (int)$r['id']; $o[$id] ??= ['f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'p' => []];
             $o[$id]['p'][(int)$r['art_codm']] = (float)$r['art_pre'];
         }
     } catch (Throwable $e) { error_log('tpvweb ofertes: ' . $e->getMessage()); }
@@ -84,7 +84,7 @@ function ofer_comprova(array $lin, string $f, string $clau = '', ?int $noEnc = n
         if ($ja + $n > $g['maxim'] + 0.0005) {
             $q = max(0.0, $g['maxim'] - $ja);
             $falta[] = mb_strtoupper($g['nom']) . ': ' . ($q > 0 ? 'només en queden ' . ofer_num($q) : 'ja no en queda cap') . ' (demanes ' . ofer_num($n) . ')'
-                . ' · ' . ($g['tipus'] === 'D' ? 'Diada' : 'Oferta') . ' del ' . date('d/m', strtotime($g['f1'])) . ' al ' . date('d/m', strtotime($g['f2'])) . ', màxim ' . ofer_num($g['maxim']);
+                . ' · ' . ($g['tipus'] === 'D' ? 'Diada' : 'Oferta') . ' del ' . date('d/m', strtotime($g['f1'])) . ($g['f2'] === '9999-12-31' ? ' (sense final)' : ' al ' . date('d/m', strtotime($g['f2']))) . ', màxim ' . ofer_num($g['maxim']);
         }
     }
     if (!$falta) return;

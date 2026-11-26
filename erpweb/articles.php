@@ -299,13 +299,13 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
   <fieldset class="actl"><legend><?= h(t('Control de quantitat')) ?></legend><input type="hidden" name="actl_form" value="1">
    <label class="c"><span><?= h(t('Marca')) ?></span><select name="actl_tip" id="actl_tip"><?php foreach (ACTL_TIPUS as $k => $v) echo '<option value="' . $k . '"' . ($k === $acT ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
    <label class="c"><span><?= h(t('Del dia')) ?></span><input type="date" name="actl_f1" value="<?= h((string)($ac['fec1'] ?? '')) ?>"></label>
-   <label class="c"><span><?= h(t('Al dia')) ?></span><input type="date" name="actl_f2" value="<?= h((string)($ac['fec2'] ?? '')) ?>"></label>
+   <label class="c"><span><?= h(t('Al dia')) ?></span><input type="date" name="actl_f2" value="<?= h((string)($ac['fec2'] ?? '')) ?>" title="<?= h(t('Buit = sense final: dura fins que s\'arriba a la quantitat màxima o es treu la marca')) ?>"></label>
    <label class="c"><span><?= h(t('Quantitat màxima')) ?></span><input name="actl_max" value="<?= h($ac && $ac['maxim'] !== null ? rtrim(rtrim(number_format((float)$ac['maxim'], 3, '.', ''), '0'), '.') : '') ?>" inputmode="decimal" class="n" style="width:9ch"></label>
-<?php if ($ac && $acT !== 'C' && $ac['fec1'] && $ac['fec2']): $po = actl_portat($cod, (string)$ac['fec1'], (string)$ac['fec2']); $fn = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ','); ?>
+<?php if ($ac && $acT !== 'C' && $ac['fec1']): $po = actl_portat($cod, (string)$ac['fec1'], (string)($ac['fec2'] ?: '9999-12-31'));   // 2.121: sense «Al dia» = sense final $fn = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ','); ?>
    <p class="actlp"><b><?= h(t('Portats')) ?>: <?= $fn($po['tot']) ?><?= $ac['maxim'] !== null ? ' ' . h(t('de')) . ' ' . $fn($ac['maxim']) . ' · ' . h(t('queden')) . ' ' . $fn(max(0, (float)$ac['maxim'] - $po['tot'])) : '' ?></b>
     <span class="mut">(<?= h(t('encàrrecs')) ?> <?= $fn($po['enc']) ?> · <?= h(t('vendes')) ?> <?= $fn($po['ven']) ?> · <?= h(t('totes les botigues')) ?>)</span></p>
 <?php endif; ?>
-   <p class="mut"><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1). Preu oferta = preu a la caixa durant les dates.')) ?></p>
+   <p class="mut"><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1). Preu oferta = preu a la caixa durant les dates.')) ?> <?= h(t('«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.')) ?></p>
   </fieldset>
   <style>.actl{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end;border:1px solid #9fb3d6;border-radius:4px;padding:6px 10px}.actl legend{font-weight:700;color:#1d3f73}.actl p{flex-basis:100%;margin:4px 0 0}.actl .actlp b{color:#1d56a5}</style>
 </section>

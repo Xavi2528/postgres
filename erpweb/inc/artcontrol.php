@@ -36,8 +36,9 @@ function actl_desar(int $cod): void {
     $mx = $mx === '' ? null : round((float)$mx, 3);
     if ($tip !== 'C') {
         $nom = ACTL_TIPUS[$tip];
-        if (!$f1 || !$f2) throw new RuntimeException(t('Compost TPV') . ': ' . t($nom) . ' — ' . t('posa les dates (del dia i al dia).'));
-        if ($f1 > $f2) throw new RuntimeException(t('Compost TPV') . ': ' . t('la data «al dia» és abans de «del dia».'));
+        // 2.121 (l'usuari: «l'oferta durarà mentre no s'arribi al total, o esborrem l'oferta»): «Al dia» buit = sense final
+        if (!$f1) throw new RuntimeException(t('Compost TPV') . ': ' . t($nom) . ' — ' . t('posa el dia que comença («Del dia»).'));
+        if ($f2 && $f1 > $f2) throw new RuntimeException(t('Compost TPV') . ': ' . t('la data «al dia» és abans de «del dia».'));
         if ($tip === 'D' && ($mx === null || $mx <= 0)) throw new RuntimeException(t('Compost TPV') . ': ' . t('a la Diada cal posar la quantitat màxima.'));
         if ($mx !== null && $mx <= 0) throw new RuntimeException(t('Compost TPV') . ': ' . t('la quantitat màxima ha de ser més gran que 0.'));
         if (!q1('SELECT 1 x FROM cen_t11artm WHERE art_cod = ? LIMIT 1', [$cod])) throw new RuntimeException(t('Compost TPV') . ': ' . t('posa a la llista els articles que compten.'));

@@ -30,6 +30,8 @@ return [
     'Foto tiquet' => 'Foto ticket', 'El mòbil demana la foto del tiquet (treu-la si va amb targeta)' => 'El móvil pide la foto del ticket (quítala si va con tarjeta)',
     'Comptaquilòmetres' => 'Cuentakilómetros', 'Sortidor' => 'Surtidor', 'Tiquet' => 'Ticket',
     'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
+    'posa el dia que comença («Del dia»).' => 'pon el día que empieza («Del día»).', 'Buit = sense final: dura fins que s\'arriba a la quantitat màxima o es treu la marca' => 'Vacío = sin final: dura hasta que se llega a la cantidad máxima o se quita la marca',   // 2.121
+    '«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.' => '«Al día» vacío = sin final: dura hasta que se llega a la cantidad máxima. Para quitar la oferta, pon la marca Compuesto.',
     'Control de quantitat' => 'Control de cantidad', 'Marca' => 'Marca', 'Diada' => 'Diada', 'Oferta' => 'Oferta', 'Del dia' => 'Del día', 'Al dia' => 'Al día',   // 2.119
     'Quantitat màxima' => 'Cantidad máxima', 'Preu oferta' => 'Precio oferta', 'Portats' => 'Llevados', 'de' => 'de', 'queden' => 'quedan', 'encàrrecs' => 'encargos', 'vendes' => 'ventas', 'totes les botigues' => 'todas las tiendas',
     'Preu a la caixa durant les dates (buit = el de la tarifa)' => 'Precio en caja durante las fechas (vacío = el de la tarifa)',
