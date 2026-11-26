@@ -26,6 +26,15 @@ if (in_array($tipus, ['tar', 'eti'], true)) {
 }
 if ($tipus === 'ben') $w[] = 'COALESCE(p.ben, 0) <> 0';
 if (($g['fab'] ?? 'tots') === 'si') $w[] = 'a.art_fab = 1'; elseif (($g['fab'] ?? 'tots') === 'no') $w[] = 'COALESCE(a.art_fab, 0) = 0';
+// 2.125: filtre Compost TPV (Compost = té llista i no és Diada/Oferta; Diada / Oferta = la marca de la pestanya)
+$comp = $g['comp'] ?? 'tots';
+if (in_array($comp, ['C', 'D', 'O'], true)) {
+    require_once __DIR__ . '/inc/artcontrol.php'; try { actl_taules(); } catch (Throwable $e) { error_log('erpweb llistart control: ' . $e->getMessage()); }
+    $w[] = 'EXISTS (SELECT 1 FROM cen_t11artm m WHERE m.art_cod = a.art_cod)';
+    $w[] = $comp === 'C' ? "NOT EXISTS (SELECT 1 FROM art_control c WHERE c.art_cod = a.art_cod AND c.tipus IN ('D', 'O'))"
+                         : 'EXISTS (SELECT 1 FROM art_control c WHERE c.art_cod = a.art_cod AND c.tipus = ?)';
+    if ($comp !== 'C') $pp[] = $comp;
+}
 if ((int)($g['art_i'] ?? 0)) { $w[] = 'a.art_cod >= ?'; $pp[] = (int)$g['art_i']; }
 if ((int)($g['art_f'] ?? 0)) { $w[] = 'a.art_cod <= ?'; $pp[] = (int)$g['art_f']; }
 foreach (['gart' => 'a.art_gru', 'gprod' => 'a.art_prod', 'gcai' => 'a.art_tpv', 'tip' => 'a.art_mod', 'cfab' => 'a.art_cfab'] as $k => $c) if (($g[$k] ?? '') !== '') { $w[] = "$c = ?"; $pp[] = (int)$g[$k]; }

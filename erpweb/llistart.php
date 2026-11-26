@@ -39,6 +39,8 @@ finestra($titol, 'llistat', llistat_botons());
    <div class="fila"><label class="k"><input type="checkbox" name="alta" value="1" checked> <?= h(t('Alta')) ?></label><label class="k"><input type="checkbox" name="baixa" value="1"> <?= h(t('Baixa')) ?></label></div>
   </fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Tipus Article')) ?></legend><?= $radio('fab', ['si' => 'De Fabricació', 'no' => 'No Fabricació', 'tots' => 'Tots'], 'tots') ?></fieldset>
+  <?php // 2.125 (l'usuari: «posa el filtre de compost, que no sé com trobar-los»): la marca de la pestanya Compost TPV ?>
+  <fieldset class="caixeta"><legend><?= h(t('Compost TPV')) ?></legend><?= $radio('comp', ['tots' => 'Tots', 'C' => 'Compost', 'D' => 'Diada', 'O' => 'Oferta'], 'tots') ?></fieldset>
  </div>
  <div class="col">
   <fieldset class="caixeta"><legend><?= h(t('Grups')) ?></legend>
