@@ -116,7 +116,12 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
         // 3.23 (l'usuari: «a la botiga, si ja ha entrat no hauria de demanar la botiga, igual que no la demana a l'empresa; ja hi ha el botó per
         // canviar de botiga i d'empresa»): l'aparell ja és la CAIXA d'una botiga concreta → aquesta botiga, sense demanar-la.
         // Es demana igual: terminal de «Totes les botigues» (em_tie 0), aparell nou, «Tornar» o el botó de canviar botiga (?botiga=1).
-        if (!$entTie && !isset($_GET['tornar']) && !isset($_GET['botiga']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+        // 3.27 (l'usuari: «de la botiga 1 a la 2 em demana donar d'alta el terminal i en acceptar m'envia a l'entrada de la botiga 1»): no si
+        // s'ha triat una altra botiga en aquesta entrada (ent_tie) ni si l'aparell té una sol·licitud d'alta pendent (s'espera l'autorització)
+        $altraTria = !empty($_SESSION['ent_tie']);
+        $solPend = false;
+        if (!$entTie && !$altraTria) { $s = $pdG->prepare("SELECT 1 FROM `$bdG`.terminal_sol WHERE disp = ? AND tipus = 'TPV' AND estat = 'P' LIMIT 1"); $s->execute([$dispG]); $solPend = (bool)$s->fetch(); }
+        if (!$entTie && !$altraTria && !$solPend && !isset($_GET['tornar']) && !isset($_GET['botiga']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
             $s = $pdG->prepare("SELECT em_tie FROM `$bdG`.terminal WHERE em_disp = ? AND em_tpv = 1 AND em_tie > 0 ORDER BY em_ter LIMIT 1"); $s->execute([$dispG]);
             if ($r = $s->fetch()) { $t = $tiePerCodi((int)$r['em_tie']); if ($t && !empty($t['en_empresa'])) { $entTie = $t; $_SESSION['ent_tie'] = (int)$t['id']; } }
         }
