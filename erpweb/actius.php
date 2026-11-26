@@ -89,7 +89,7 @@ if (($_GET['v'] ?? '') === 'treb') {
         $nom = $x['nom']; if (!empty($x['treb']) && isset($treb[$x['treb']])) $nom = $x['treb'] . ' ' . $treb[$x['treb']];
         $ts = strtotime(trim($x['ent'])); $hora = $ts ? (date('Y-m-d', $ts) === date('Y-m-d') ? date('H:i', $ts) : date('d/m H:i', $ts)) : '';
         $bt = $botoTancar(['app' => $x['on'], 'treb' => (int)($x['treb'] ?? 0), 'usuari' => (int)($x['treb'] ?? 0) ? '' : $x['nom'], 'tie' => (int)$x['tie']], $nom . ' (' . $on . ')');
-        echo '<tr><td>' . h($on) . '</td><td>' . h($nom !== '' ? $nom : '—') . '</td><td>' . h($hora) . '</td><td>' . $bt . '</td></tr>';
+        echo '<tr><td>' . h($on) . '</td><td>' . treb_foto_img((int)($x['treb'] ?? 0)) . h($nom !== '' ? $nom : '—') . '</td><td>' . h($hora) . '</td><td>' . $bt . '</td></tr>';   // 2.117: amb la foto
     }
     if (!$files) echo '<tr><td colspan="4" class="mut">' . h(t('Ara no hi ha ningú treballant.')) . '</td></tr>';
     echo '</tbody></table></div><p class="mut">' . h(t('Botiga: les dependentes que han fitxat l\'entrada a la caixa (Presència) i encara no la sortida, i qui té la caixa oberta. Oficina i Obrador: qui hi ha entrat i encara hi és (darreres 4 h). Si l\'hora d\'entrada no és d\'avui, surt la data: potser es van oblidar de fitxar la sortida. «Tancar sessió»: aquell aparell surt a la pantalla d\'entrada (el fitxatge de presència no es toca).')) . '</p>' . $jsTancar;
@@ -124,7 +124,7 @@ finestra('Usuaris actius', 'clients', [['txt', 'Actualitzar', 'href:' . $qs(['mi
     $us = (string)($x['usuari'] ?? ''); if (!empty($x['treb']) && isset($treb[(int)$x['treb']])) $us = (int)$x['treb'] . ' ' . $treb[(int)$x['treb']]; ?>
  <tr<?= isset($_SESSION['act_id']) && $x['clau'] === $_SESSION['act_id'] ? ' class="on"' : '' ?>>
   <td><?= h($on) ?></td>
-  <td><?= h($us !== '' ? $us : '—') ?></td>
+  <td><?= treb_foto_img((int)($x['treb'] ?? 0)) . h($us !== '' ? $us : '—') ?></td>
   <td><?= $ter ? h($ter . ($nomT !== '' ? ' · ' . $nomT : '')) : '—' ?></td>
   <td><?= h((string)($x['aparell'] ?? '')) ?></td>
   <td><?= h((string)($x['ip'] ?? '')) ?></td>

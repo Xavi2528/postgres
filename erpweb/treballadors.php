@@ -26,6 +26,26 @@ const CAMPS_TRAB = [
 ];
 
 $cod = (int)($_GET['c'] ?? 0); $nou = isset($_GET['nou']); $msg = ''; $err = '';
+
+// ---- 2.117 (l'usuari: «poner una foto en los trabajadores»): foto de cada treballador, en una carpeta privada (fora de la web, com els PDF) ----
+// (treb_dir_fotos() i treb_foto() són a inc/app.php: també les fa servir Treballadors / Usuaris actius)
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (isset($_POST['foto_pujar']) || isset($_POST['foto_treure']))) {
+    csrf_check();
+    try {
+        if (!$cod || !q1('SELECT 1 x FROM trabajo WHERE g_cod = ?', [$cod])) throw new RuntimeException(t('Aquest treballador no existeix.'));
+        if (isset($_POST['foto_treure'])) { @unlink(treb_foto($cod)); registre('treb_foto', "treure $cod"); json_out(['ok' => 1]); }
+        $fl = $_FILES['foto'] ?? null;
+        if (!$fl || ($fl['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$fl['tmp_name'])) throw new RuntimeException(t('No ha arribat la foto.'));
+        if ((int)$fl['size'] > 8 * 1024 * 1024) throw new RuntimeException(t('La foto és massa gran.'));
+        $info = @getimagesize((string)$fl['tmp_name']);
+        if (($info['mime'] ?? '') !== 'image/jpeg') throw new RuntimeException(t('El fitxer no és una foto.'));   // el navegador ja l'envia en JPEG i reduïda
+        $dir = treb_dir_fotos(); if (!is_dir($dir) && !@mkdir($dir, 0750, true)) throw new RuntimeException(t('No s\'ha pogut crear la carpeta de les fotos.'));
+        if (!move_uploaded_file((string)$fl['tmp_name'], treb_foto($cod))) throw new RuntimeException(t('No s\'ha pogut desar la foto.'));
+        registre('treb_foto', "posar $cod");
+        json_out(['ok' => 1, 'url' => 'foto_treb.php?c=' . $cod . '&t=' . time()]);
+    } catch (Throwable $e) { error_log('erpweb treb foto: ' . $e->getMessage()); json_out(['error' => $e->getMessage()], 400); }
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
@@ -115,6 +135,12 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
  <div class="col">
   <div class="fila"><?= f_chk('g_tpv', 'Es de TPV', $f) ?><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_chk('g_ofi', 'Oficina', $f) ?></div>
   <?= f_dat('g_alta', 'Data Alta', $f) ?><?= f_dat('g_baja', 'Data Baixa', $f) ?>
+ </div>
+ <?php $teFoto = is_file(treb_foto($cod)); // 2.117: foto del treballador ?>
+ <div class="col tfoto" data-cod="<?= (int)$cod ?>">
+  <div class="tfmarc" id="tfmarc"><?= $teFoto ? '<img id="tfimg" src="foto_treb.php?c=' . (int)$cod . '&amp;t=' . filemtime(treb_foto($cod)) . '" alt="' . h(t('Foto')) . '">' : '<span class="mut">' . h(t('Sense foto')) . '</span>' ?></div>
+  <div class="tfbot"><label class="boto sec" title="<?= h(t('Posar o canviar la foto')) ?>">📷 <?= h(t('Foto')) ?><input type="file" id="tffit" accept="image/*" hidden></label>
+   <button type="button" class="sec" id="tftreu" title="<?= h(t('Treure la foto')) ?>"<?= $teFoto ? '' : ' hidden' ?>>✖</button></div>
  </div>
  <div class="navega">
   <?= $ant !== null ? '<a href="treballadors.php?c=' . (int)$ant . '">' . icona_f('ant', 34) . '</a>' : '<span class="off">' . icona_f('ant', 34) . '</span>' ?>
@@ -211,6 +237,42 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </div></div></section>
 <?php endif; ?>
 </form>
+<style>
+.tfoto{display:flex;flex-direction:column;align-items:center;gap:6px}
+.tfmarc{width:110px;height:140px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
+.tfmarc img{width:100%;height:100%;object-fit:cover}
+.tfbot{display:flex;gap:6px}.tfbot .boto{cursor:pointer;padding:3px 10px}
+</style>
+<script>
+// 2.117: foto del treballador. Es redueix al navegador (màx. 600 px, JPEG) i es desa de seguida, sense haver de Desar la fitxa.
+(function () {
+  var box = document.querySelector('.tfoto'); if (!box) return;
+  var cod = box.dataset.cod, fit = document.getElementById('tffit'), treu = document.getElementById('tftreu'), marc = document.getElementById('tfmarc');
+  var csrf = document.querySelector('#fitxa input[name="csrf"]').value;
+  var envia = function (fd) { fd.append('csrf', csrf); return fetch('treballadors.php?c=' + cod, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); };
+  var avis = function (m) { (window.erpPregunta ? window.erpPregunta(m, true) : Promise.resolve(alert(m))); };
+  fit.addEventListener('change', function () {
+    var fl = fit.files[0]; if (!fl) return;
+    var img = new Image(), u = URL.createObjectURL(fl);
+    img.onload = function () {
+      var k = Math.min(1, 600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      c.toBlob(function (b) {
+        var fd = new FormData(); fd.append('foto_pujar', '1'); fd.append('foto', b, 'foto.jpg');
+        envia(fd).then(function (j) { marc.innerHTML = '<img id="tfimg" alt="">'; marc.querySelector('img').src = j.url; treu.hidden = false; }).catch(function (e) { avis(e.message); });
+        fit.value = '';
+      }, 'image/jpeg', 0.85);
+    };
+    img.onerror = function () { avis(<?= json_encode(t('El fitxer no és una foto.')) ?>); fit.value = ''; };
+    img.src = u;
+  });
+  treu.addEventListener('click', function () {
+    var p = window.erpPregunta ? window.erpPregunta(<?= json_encode(t('Treure la foto d\'aquest treballador?')) ?>) : Promise.resolve(confirm(<?= json_encode(t('Treure la foto d\'aquest treballador?')) ?>));
+    p.then(function (si) { if (!si) return; var fd = new FormData(); fd.append('foto_treure', '1');
+      envia(fd).then(function () { marc.innerHTML = '<span class="mut">' + <?= json_encode(t('Sense foto')) ?> + '</span>'; treu.hidden = true; }).catch(function (e) { avis(e.message); }); });
+  });
+})();
+</script>
 <script>
 (function () {
   var ul = document.getElementById('semafor'), ac = document.getElementById('g_ac'); if (!ul) return;
