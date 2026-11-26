@@ -632,4 +632,17 @@ return [
     'Botigues…' => 'Tiendas…', 'Tria les botigues dels tiquets' => 'Elige las tiendas de los tickets', 'No hi ha tiquets de cap botiga.' => 'No hay tickets de ninguna tienda.', "D'acord" => 'Aceptar',   // 2.108
     'Empreses' => 'Empresas', 'Codis de les empreses on pot entrar, separats per comes (p. ex. 1 o 1,3). Buit = totes.' => 'Códigos de las empresas donde puede entrar, separados por comas (p. ej. 1 o 1,3). Vacío = todas.',
     'No tens permís per esborrar empreses.' => 'No tienes permiso para borrar empresas.',   // 2.109
+    'Exportar estructura (servidor nou)' => 'Exportar estructura (servidor nuevo)', 'Exportar estructura' => 'Exportar estructura', 'Exportar estructura per a un servidor nou' => 'Exportar estructura para un servidor nuevo',
+    'Fa un fitxer per instal·lar l\'Oficina en un servidor nou, sense dades: totes les taules buides i la configuració que marquis.' => 'Hace un archivo para instalar la Oficina en un servidor nuevo, sin datos: todas las tablas vacías y la configuración que marques.',
+    'No hi van clients, proveïdors, articles, documents, comptabilitat ni treballadors.' => 'No van clientes, proveedores, artículos, documentos, contabilidad ni trabajadores.',
+    'Configuració que es copia' => 'Configuración que se copia', 'Baixar el fitxer' => 'Descargar el archivo', 'Taules' => 'Tablas',
+    'Al servidor nou: obre erpweb/instalar.php, puja aquest fitxer i posa el nom de l\'empresa.' => 'En el servidor nuevo: abre erpweb/instalar.php, sube este archivo y pon el nombre de la empresa.',
+    'Només l\'administrador o amb la llave maestra.' => 'Solo el administrador o con la llave maestra.',
+    'Tipus d\'IVA' => 'Tipos de IVA', 'Sèries' => 'Series', 'Formes de pagament' => 'Formas de pago', 'Tipus d\'impost' => 'Tipos de impuesto', 'Grups d\'article' => 'Grupos de artículo',
+    'Grups de producció' => 'Grupos de producción', 'Tipus d\'article' => 'Tipos de artículo', 'Grups de fabricació' => 'Grupos de fabricación', 'Mesures' => 'Medidas', 'Grups de fórmula' => 'Grupos de fórmula',
+    'Grups de client' => 'Grupos de cliente', 'Grups de venda' => 'Grupos de venta', 'Grups de facturació' => 'Grupos de facturación', 'Rutes' => 'Rutas', 'Centres de cost' => 'Centros de coste',
+    'Departaments' => 'Departamentos', 'Projectes' => 'Proyectos', 'Seccions' => 'Secciones', 'Conceptes' => 'Conceptos', 'Divises' => 'Divisas', 'Jornada' => 'Jornada', 'Magatzems' => 'Almacenes',
+    'Impressores' => 'Impresoras', 'Avisos' => 'Avisos', 'Avisos (grups)' => 'Avisos (grupos)', 'Balanç (informe)' => 'Balance (informe)', 'Balanç (títols)' => 'Balance (títulos)', 'Diari (informe)' => 'Diario (informe)',
+    'Pantalles TPV' => 'Pantallas TPV', 'Grups pantalla TPV' => 'Grupos pantalla TPV', 'Apunts predefinits' => 'Asientos predefinidos', 'Apunts predefinits (línies)' => 'Asientos predefinidos (líneas)',
+    'Grups de caixa' => 'Grupos de caja', 'Al·lèrgens' => 'Alérgenos', 'Al·lèrgens (textos)' => 'Alérgenos (textos)', 'Formats d\'impressió' => 'Formatos de impresión',   // 2.110
 ];
