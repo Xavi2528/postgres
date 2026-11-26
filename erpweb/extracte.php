@@ -159,7 +159,7 @@ head('Extracte bancari → Diari');
 finestra('Extracte bancari → Diari', 'apunt', [['sortir', 'Sortir', 'href:inici.php']]);
 ?>
 <style>
-.ext .barra{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:6px 8px;background:#fff;border:1px solid #c5d0e0;border-radius:6px;margin-bottom:8px}
+.ext .ebarra{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:6px 8px;background:#fff;border:1px solid #c5d0e0;border-radius:6px;margin-bottom:8px}
 .ext select{font-size:15px;padding:3px 6px}.ext .res{font-size:13px;color:#333;margin:4px 0}
 .ext table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}.ext th{position:sticky;top:0;background:#e3e9f3;text-align:left;padding:4px;border-bottom:1px solid #9fb3d6}
 .ext td{padding:3px 4px;border-bottom:1px solid #eee;vertical-align:top}.ext td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -172,7 +172,7 @@ finestra('Extracte bancari → Diari', 'apunt', [['sortir', 'Sortir', 'href:inic
 .pinf{background:#fffde8;border-radius:6px;padding:12px 18px;max-width:720px;width:calc(100% - 40px);max-height:calc(100vh - 60px);overflow:auto;font-size:14px;line-height:1.45}.pinf p b{color:#1d3f73}
 </style>
 <div class="ext" id="ext" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>" data-csrf="<?= h(csrf()) ?>">
- <div class="barra">
+ <div class="ebarra">
   <label><b><?= h(t('Banc')) ?></b> <select id="banc"><?php foreach ($bancs as $k => $v) echo '<option value="' . h($k) . '">' . h($k . ' · ' . $v) . '</option>'; ?></select></label>
   <label><b><?= h(t('Extractes (PDF)')) ?></b> <input type="file" id="fit" accept=".pdf,application/pdf" multiple></label>
   <span class="mut"><?= h(t('Exercici')) ?> <?= $any ?></span>
