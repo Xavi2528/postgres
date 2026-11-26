@@ -122,8 +122,14 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
         $solPend = false;
         if (!$entTie && !$altraTria) { $s = $pdG->prepare("SELECT 1 FROM `$bdG`.terminal_sol WHERE disp = ? AND tipus = 'TPV' AND estat = 'P' LIMIT 1"); $s->execute([$dispG]); $solPend = (bool)$s->fetch(); }
         if (!$entTie && !$altraTria && !$solPend && !isset($_GET['tornar']) && !isset($_GET['botiga']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
-            $s = $pdG->prepare("SELECT em_tie FROM `$bdG`.terminal WHERE em_disp = ? AND em_tpv = 1 AND em_tie > 0 ORDER BY em_ter LIMIT 1"); $s->execute([$dispG]);
-            if ($r = $s->fetch()) { $t = $tiePerCodi((int)$r['em_tie']); if ($t && !empty($t['en_empresa'])) { $entTie = $t; $_SESSION['ent_tie'] = (int)$t['id']; } }
+            $s = $pdG->prepare("SELECT em_tie FROM `$bdG`.terminal WHERE em_disp = ? AND em_tpv = 1 ORDER BY em_tie = 0, em_ter LIMIT 1"); $s->execute([$dispG]);
+            if ($r = $s->fetch()) {
+                $t = null;
+                if ((int)$r['em_tie'] > 0) $t = $tiePerCodi((int)$r['em_tie']);
+                // 3.28: «Totes les botigues» → la darrera botiga on ha entrat aquest aparell (galeta tpv_tienda_<empresa>); la primera vegada, es demana
+                else { $u = (int)($_COOKIE[$ckTienda] ?? 0); foreach ($tiendas as $x) if ((int)$x['id'] === $u) $t = $x; }
+                if ($t && !empty($t['en_empresa'])) { $entTie = $t; $_SESSION['ent_tie'] = (int)$t['id']; }
+            }
         }
         // 25/11/2026: s'acaba d'autoritzar amb la llave maestra i no surt com a caixa: es diu per què (abans tornava a començar sense dir res)
         if (!$entTie && !empty($_SESSION['ent_auth_disp']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
@@ -255,9 +261,9 @@ $entra = function (array $acc, bool $modeVisor, string $echat = '') use ($emp, $
     if ($echat !== '') registre_tpv('tancar_sessio', 'en entrar ha tret la seva altra sessió de caixa: ' . $echat);
     registre_tpv('entrar', (string)$u['codigo'] . (!empty($acc['mestra']) ? ' (llau mestra)' : '') . ($echat !== '' ? ' (ha tret l\'altra sessió)' : ''));   // registre d'activitat de l'empresa
     setcookie('tpv_ult', $slug, $ck);                         // la próxima vez sale escrito en la entrada sin nombre
-    // y la tienda sale ya elegida; un terminal de «Totes les botigues» no la recuerda: cada vez se elige la tienda (21/11/2026)
-    if (term_totes_botigues()) setcookie($ckTienda, '', ['expires' => time() - 3600] + $ck);
-    else setcookie($ckTienda, (string)(int)$t['id'], $ck);
+    // y la tienda sale ya elegida. 3.28 (l'usuari: «no cal que agafi el codi de la botiga; quan vulgui canviar ho farà per Canviar tenda; és rar,
+    // només quan hi ha problemes»): un terminal de «Totes les botigues» també recorda la darrera botiga (abans la demanava cada vegada)
+    setcookie($ckTienda, (string)(int)$t['id'], $ck);
     header('Location: ' . ($modeVisor ? 'visor_tria.php?e=' . rawurlencode($slug) : 'caja.php')); exit;
 };
 $echar = [];   // sessions obertes de l'usuari que vol entrar (es pregunta si es tanquen)
