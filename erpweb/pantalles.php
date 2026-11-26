@@ -362,8 +362,10 @@ $modMenu = !$pr || $mm;
 </script>
 <?php endif; ?>
 <?php if ($modMenu): ?>
-<h3 style="margin:14px 0 6px;color:#1d3f73"><?= h(t('Modificar Menú/Submenú')) ?>: <?= h(t('pantalles i grups')) ?></h3>
-<div class="cpant" style="grid-template-columns:300px 300px">
+<?php // 2.143: amb la pantalla oberta, «Modificar Menú/Submenú» en una finestra a sobre (abans es pintava damunt de la llista i dels botons) ?>
+<?php if ($pr): ?><div class="pmod" onclick="if (event.target === this) location = <?= h(json_encode($url(['mm' => 0]))) ?>"><div class="pinf" style="max-width:700px"><div class="fbcap"><b><?= h(t('Modificar Menú/Submenú')) ?>: <?= h(t('pantalles i grups')) ?></b><a href="<?= h($url(['mm' => 0])) ?>" class="fbx" title="<?= h(t('Tancar')) ?>">✕</a></div>
+<?php else: ?><h3 style="margin:14px 0 6px;color:#1d3f73"><?= h(t('Modificar Menú/Submenú')) ?>: <?= h(t('pantalles i grups')) ?></h3><?php endif; ?>
+<div class="cpant" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
  <section><h3>1. <?= h(t('Pantalles')) ?></h3>
   <div class="ll"><?php foreach ($pants as $x) echo '<a href="pantalles.php?b=' . $b . '&amp;mm=1&amp;p=' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === $p ? ' class="on"' : '') . '><span>' . (int)$x['g_cod'] . ' · ' . h((string)$x['g_des']) . '</span><small>' . (int)$x['ng'] . ' ' . h(t('grups')) . ' · ' . (int)$x['nb'] . ' ' . h(t('botons')) . '</small></a>'; ?></div>
   <form method="post" class="inl"><?= $hid(['a' => 'pant_nova']) ?><input type="text" name="des" maxlength="30" placeholder="<?= h(t('Nova pantalla: nom')) ?>" required>
@@ -388,5 +390,6 @@ $modMenu = !$pr || $mm;
   <?php endif; endif; ?>
  </section>
 </div>
+<?php if ($pr): ?></div></div><?php endif; ?>
 <?php endif; ?>
 <?php finestra_fi(); foot();
