@@ -299,7 +299,10 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
   <?= rej_fi() ?></div>
   <div class="cmbot"><button type="button" id="cmIns" title="<?= h(t('Inserir article')) ?>"><?= icona_f('cercar', 30) ?><span><?= h(t('Inserir article')) ?></span></button>
    <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><?= icona_f('esborrar', 30) ?><span><?= h(t('Esborrar línia')) ?></span></button></div></div>
-  <style>.cmbox{display:flex;gap:12px;align-items:flex-start}.cmbot{display:flex;flex-direction:column;gap:8px}.cmbot button{display:flex;align-items:center;gap:6px;padding:4px 10px;cursor:pointer;background:#fff;border:1px solid #9fb3d6;border-radius:4px;font-weight:600}
+  <style>.cmbox{display:flex;gap:12px;align-items:flex-start}.cmbox>div:first-child{flex:0 1 600px;min-width:440px}.cmbox .rej.rejed{max-width:none;width:100%}.cmbox .rej.rejed table{width:100%}
+   .cmbox th:nth-child(1),.cmbox td:nth-child(1){width:11ch}.cmbox th:nth-child(3),.cmbox td:nth-child(3){width:11ch}.cmbox th:last-child,.cmbox td:last-child{width:4ch}
+   .cmbot{display:flex;flex-direction:column;gap:8px}.cmbot button{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;background:#fff;border:1px solid #9fb3d6;border-radius:4px;font-weight:600;white-space:nowrap}
+   .cmbot button span{display:inline!important;position:static!important;width:auto!important;height:auto!important;clip:auto!important;color:#1d3f73;font-size:14px}
    #cm tr.cmsel td{background:#dbe7fb}</style>
   <script>
   (function () {   // Inserir: cerca d'article a la primera línia buida (després es posa la quantitat); Esborrar: la línia triada (es treu en desar)
@@ -319,7 +322,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
     };
   })();
   </script>
-  <?= f_num('art_bl', 'Compost Nº Articles lliures', $f) ?><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small>
+  <div class="fila" style="margin-top:6px"><?= f_num('art_bl', 'Compost Nº Articles lliures', $f, 5) ?></div><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small>
 <?php   // 2.119: marca Compost / Diada / Oferta entre dates, amb la quantitat màxima (vendes + encàrrecs de totes les botigues)
   $ac = null; try { $ac = !$buida && !$altaNova ? actl_llegir($cod) : null; } catch (Throwable $e) {}
   $acT = (string)($ac['tipus'] ?? 'C'); ?>
