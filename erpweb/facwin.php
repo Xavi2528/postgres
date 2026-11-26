@@ -82,6 +82,29 @@ function fw_falten(array $d, array $files): array {
     return $out;
 }
 
+/** 2.114 (l'usuari: «al hacer el traspaso parece que no entran todos los asientos»): els apunts que fa fleca360 (Entrada d'Apunts i els
+ *  automàtics de les factures, 2.88) prenen el número següent (MAX + 1), i FACWIN segueix la seva numeració: un apunt de FACWIN amb el
+ *  mateix número (lin_clave = sèrie + número) que un de fleca360 es prenia per «ja hi és» i no entrava.
+ *  Ara: un apunt és «el mateix» només si les línies amb la mateixa clau tenen la mateixa data, subcompta, deure i haver.
+ *  Si no, és un apunt DIFERENT amb el número repetit: torna les claus (lin_clave) d'aquests apunts. */
+function fw_diari_diferents(array $bons): array {
+    $dif = [];
+    foreach (array_chunk($bons, 300) as $bloc) {
+        $ks = []; $pp = [];
+        foreach ($bloc as $f) { if (($f['lin_clave'] ?? '') === '' || !isset($f['lin_num'])) continue; $ks[] = '(?,?,?)'; array_push($pp, $f['any'], $f['lin_clave'], $f['lin_num']); }
+        if (!$ks) continue;
+        $hi = [];
+        foreach (q('SELECT `any`, lin_clave, lin_num, lin_fec, lin_cta, lin_deb, lin_hab FROM diario WHERE (`any`, lin_clave, lin_num) IN (' . implode(',', $ks) . ')', $pp) as $r) $hi[$r['any'] . '|' . $r['lin_clave'] . '|' . (int)$r['lin_num']] = $r;
+        foreach ($bloc as $f) {
+            $r = $hi[($f['any'] ?? '') . '|' . ($f['lin_clave'] ?? '') . '|' . (int)($f['lin_num'] ?? 0)] ?? null; if (!$r) continue;
+            $igual = substr((string)$r['lin_fec'], 0, 10) === substr((string)($f['lin_fec'] ?? ''), 0, 10) && trim((string)$r['lin_cta']) === trim((string)($f['lin_cta'] ?? ''))
+                  && abs((float)$r['lin_deb'] - (float)($f['lin_deb'] ?? 0)) < 0.005 && abs((float)$r['lin_hab'] - (float)($f['lin_hab'] ?? 0)) < 0.005;
+            if (!$igual) $dif[(string)$f['lin_clave']] = true;
+        }
+    }
+    return $dif;
+}
+
 if ($api) {
     csrf_check();
     @set_time_limit(300);
@@ -135,7 +158,39 @@ if ($api) {
                 if ($doc && $dc && $des !== '' && ($fl[$dc] ?? null) !== null && (string)$fl[$dc] < $des) continue;
                 $bons[] = array_intersect_key($fl, $cols);
             }
-            $falten = fw_falten($d, $bons); $entrades = 0;
+            $entrades = 0; $nDif = 0; $nDifAp = 0;
+            if ($q !== 'diario') $falten = fw_falten($d, $bons);
+            else {
+                // 2.114: apunts de FACWIN amb un número que fleca360 ja ha fet servir per a un altre apunt.
+                // Els que ja s'han entrat amb número nou (taula fw_renum: número de FACWIN → número a fleca360) van al seu número nou.
+                ex('CREATE TABLE IF NOT EXISTS fw_renum (`any` SMALLINT NOT NULL, orig VARCHAR(12) NOT NULL, nova VARCHAR(12) NOT NULL, creat DATETIME NULL, PRIMARY KEY (`any`, orig))');
+                $claus = array_values(array_unique(array_map(fn($f) => (string)($f['lin_clave'] ?? ''), $bons)));
+                $map = []; foreach (array_chunk($claus, 500) as $cb) foreach (q('SELECT orig, nova FROM fw_renum WHERE `any` = ? AND orig IN (' . implode(',', array_fill(0, count($cb), '?')) . ')', array_merge([$any], $cb)) as $r) $map[(string)$r['orig']] = (string)$r['nova'];
+                $ren = []; $resta = [];
+                foreach ($bons as $f) { $k = (string)($f['lin_clave'] ?? ''); if (isset($map[$k])) { $f['lin_clave'] = $map[$k]; $f['lin_doc'] = (int)preg_replace('/\D/', '', $map[$k]); $ren[] = $f; } else $resta[] = $f; }
+                $dif = fw_diari_diferents($resta);
+                $falten = array_merge(array_values(array_filter(fw_falten($d, $resta), fn($f) => !isset($dif[(string)($f['lin_clave'] ?? '')]))), fw_falten($d, $ren));
+                if ($dif) {
+                    $difFiles = array_values(array_filter($resta, fn($f) => isset($dif[(string)($f['lin_clave'] ?? '')])));
+                    $nDif = count($difFiles); $nDifAp = count($dif);
+                    if ($a === 'entrar' && !empty($_POST['renum'])) {
+                        // entren amb un número nou (el següent de la seva sèrie); totes les línies del mateix apunt, el mateix número
+                        $seg = [];
+                        foreach ($difFiles as $f) {
+                            $k = (string)$f['lin_clave'];
+                            if (!isset($map[$k])) {
+                                $ser = (string)($f['lin_ser'] ?? '') !== '' ? (string)$f['lin_ser'] : (preg_match('/^[A-Za-z]/', $k) ? $k[0] : 'A');
+                                $seg[$ser] ??= (int)(q1('SELECT COALESCE(MAX(lin_doc), 0) m FROM diario WHERE `any` = ? AND lin_ser = ?', [$any, $ser])['m'] ?? 0);
+                                $map[$k] = $ser . (++$seg[$ser]);
+                                ex('INSERT IGNORE INTO fw_renum (`any`, orig, nova, creat) VALUES (?,?,?,NOW())', [$any, $k, $map[$k]]);
+                            }
+                            $f['lin_clave'] = $map[$k]; $f['lin_doc'] = (int)preg_replace('/\D/', '', $map[$k]);
+                            $falten[] = $f;
+                        }
+                        registre('facwin_renum', $nomP . ': ' . count($dif) . ' apunts amb número nou');
+                    }
+                }
+            }
             if ($a === 'entrar' && $falten) {
                 $cs = array_keys($falten[0]); $llista = implode(',', array_map(fn($c) => "`$c`", $cs)); $un = '(' . implode(',', array_fill(0, count($cs), '?')) . ')';
                 db()->beginTransaction();
@@ -149,7 +204,7 @@ if ($api) {
             }
             $seg = $off + count($files);
             json_out(['ok' => 1, 'fi' => (count($files) < $tros || $seg >= $total) ? 1 : 0, 'off' => $seg, 'total' => $total,
-                      'llegides' => count($files), 'filtrades' => count($bons), 'falten' => count($falten), 'entrades' => $entrades]);
+                      'llegides' => count($files), 'filtrades' => count($bons), 'falten' => count($falten), 'entrades' => $entrades, 'dif' => $nDif, 'difap' => $nDifAp]);
         }
         if ($a === 'fet') { registre('facwin_actualitzar', $nomP . ' · ' . mb_substr((string)($_POST['resum'] ?? ''), 0, 200)); json_out(['ok' => 1]); }
         throw new RuntimeException(t('Acció desconeguda.'));
@@ -189,7 +244,8 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
   var paquets = [], nId = 0;   // [{nom, taules:[...]}]
   // 2.71 (l'usuari ha de poder deixar fora taules que ha tocat a fleca360: plantilles, predefinits...): casella per taula
   ll.addEventListener('change', function (ev) { var c = ev.target.closest('.fwtria'); if (!c) return; paquets.forEach(function (p) { p.taules.forEach(function (t) { if (t.id === +c.dataset.id) t.no = !c.checked; }); }); pinta(); });
-  var T = <?= json_encode(['puja' => t('Pujant'), 'obre' => t('Obrint'), 'mira' => t('Mirant'), 'entra' => t('Entrant'), 'fet' => t('Fet'), 'cap' => t('Tria primer els paquets.'), 'aldia' => t('Al dia'), 'res' => t('No falta res.'), 'segur' => t('S\'entraran %s files que falten. Continuar?'), 'error' => t('Error')], JSON_UNESCAPED_UNICODE) ?>;
+  var T = <?= json_encode(['puja' => t('Pujant'), 'obre' => t('Obrint'), 'mira' => t('Mirant'), 'entra' => t('Entrant'), 'fet' => t('Fet'), 'cap' => t('Tria primer els paquets.'), 'aldia' => t('Al dia'), 'res' => t('No falta res.'), 'segur' => t('S\'entraran %s files que falten. Continuar?'), 'error' => t('Error'),
+            'renum' => t('Hi ha %s apunts de FACWIN amb un número que a fleca360 ja és d\'un altre apunt (fet aquí). Entrar-los amb un número nou?'), 'difap' => t('apunts amb el número ocupat')], JSON_UNESCAPED_UNICODE) ?>;
   var post = function (dades) { var fd = new FormData(); fd.append('csrf', csrf); Object.keys(dades).forEach(function (k) { fd.append(k, dades[k]); });
     return fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); };
   var avisa = function (m, err) { est.textContent = m; est.className = 'fwestat' + (err ? ' err' : ''); };
@@ -211,7 +267,7 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
     // 2.70 (l'usuari: «no sé si están todas las filas»): a dalt les taules on falta alguna cosa (les que més), després les que ja estan bé
     // i, plegades al final, les que no es passen
     var cap = '<thead><tr><th title="' + <?= json_encode(t('Entrar')) ?> + '">✓</th><th>Fitxer</th><th>Taula</th><th class="n">Al paquet</th><th class="n">Des de la data</th><th class="n">Falten</th><th class="n">Entrades</th><th>Estat</th></tr></thead>';
-    var fila = function (t) { return '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + (t.no ? ' fwno' : '') + '"><td>' + (t.desti && t.falten ? '<input type="checkbox" class="fwtria" data-id="' + t.id + '"' + (t.no ? '' : ' checked') + ' title="' + <?= json_encode(t('Entrar aquesta taula')) ?> + '">' : '') + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + (!t.desti ? esc(t.motiu) : t.estat === 'fet' ? '<span class="fwok">⇄ ' + esc(T.fet) + '</span>' : t.estat === 'aldia' ? '<span class="fwok">✔ ' + esc(T.aldia) + '</span>' : esc(t.estat || '')) + '</td></tr>'; };
+    var fila = function (t) { return '<tr class="' + (t.desti ? (t.falten ? 'fwfalta' : '') : 'fwsalta') + (t.no ? ' fwno' : '') + '"><td>' + (t.desti && (t.falten || t.difap) ? '<input type="checkbox" class="fwtria" data-id="' + t.id + '"' + (t.no ? '' : ' checked') + ' title="' + <?= json_encode(t('Entrar aquesta taula')) ?> + '">' : '') + '</td><td>' + esc(t.nom) + '</td><td>' + esc(t.desti || '') + (t.doc ? ' <small>(doc.)</small>' : '') + '</td><td class="n">' + t.files + '</td><td class="n">' + (t.filtrades == null ? '' : t.filtrades) + '</td><td class="n"><b>' + (t.falten == null ? '' : t.falten) + '</b></td><td class="n">' + (t.entrades == null ? '' : t.entrades) + '</td><td>' + (!t.desti ? esc(t.motiu) : t.estat === 'fet' ? '<span class="fwok">⇄ ' + esc(T.fet) + '</span>' : t.estat === 'aldia' ? '<span class="fwok">✔ ' + esc(T.aldia) + '</span>' : esc(t.estat || '')) + (t.difap ? ' <b style="color:#b45309">⚠ ' + t.difap + ' ' + esc(T.difap) + '</b>' : '') + '</td></tr>'; };
     paquets.forEach(function (p) {
       var bones = p.taules.filter(function (t) { return t.desti; }), salta = p.taules.filter(function (t) { return !t.desti; });
       var falta = bones.filter(function (t) { return t.falten; }).sort(function (a, b) { return b.falten - a.falten; });
@@ -246,20 +302,21 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
     ocupat(false);
   });
   // 2 i 3. Mirar (no canvia res) o entrar el que falta, taula per taula i a trossos
-  async function recorre(accio) {
+  // 2.114: t.dif / t.difap = línies / apunts de FACWIN amb un número que a fleca360 ja és d'un altre apunt (renum = entrar-los amb número nou)
+  async function recorre(accio, renum) {
     if (!paquets.length) { avisa(T.cap, true); return 0; }
     var des = document.getElementById('fwdes').value, any = document.getElementById('fwany').value, suma = 0;
     for (var p of paquets) for (var t of p.taules) {
       if (!t.desti) continue;
-      if (accio === 'entrar' && (!t.falten || t.no)) continue;   // 2.71: les taules desmarcades no entren
-      t.filtrades = 0; t.falten = 0; if (accio === 'entrar') t.entrades = 0; t.estat = '…'; pinta();
+      if (accio === 'entrar' && ((!t.falten && !(renum && t.dif)) || t.no)) continue;   // 2.71: les taules desmarcades no entren
+      t.filtrades = 0; t.falten = 0; t.dif = 0; t.difap = 0; if (accio === 'entrar') t.entrades = 0; t.estat = '…'; pinta();
       var off = 0, fi = false;
       while (!fi) {
         avisa((accio === 'entrar' ? T.entra : T.mira) + ' ' + t.nom + (off ? ' (' + off + ')' : '') + '…');
-        var j = await post({ a: accio, nom: p.nom, f: t.f, des: des, any: any, off: off });
-        t.filtrades += j.filtrades; t.falten += j.falten; if (accio === 'entrar') t.entrades += j.entrades; off = j.off || 0; fi = !!j.fi;
+        var j = await post({ a: accio, nom: p.nom, f: t.f, des: des, any: any, off: off, renum: renum ? 1 : 0 });
+        t.filtrades += j.filtrades; t.falten += j.falten; t.dif += j.dif || 0; t.difap += j.difap || 0; if (accio === 'entrar') t.entrades += j.entrades; off = j.off || 0; fi = !!j.fi;
       }
-      t.estat = accio === 'entrar' ? 'fet' : (t.falten ? '' : 'aldia'); suma += accio === 'entrar' ? t.entrades : t.falten; pinta();
+      t.estat = accio === 'entrar' ? 'fet' : (t.falten || t.dif ? '' : 'aldia'); suma += accio === 'entrar' ? t.entrades : t.falten + (t.dif || 0); pinta();
     }
     return suma;
   }
@@ -273,10 +330,17 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
     if (!paquets.length) { avisa(T.cap, true); return; } ocupat(true);
     try {
       var s = 0, mirat = paquets.length && paquets.every(function (p) { return p.taules.every(function (t) { return !t.desti || t.falten != null; }); });
-      if (!mirat) { s = await recorre('mirar'); pas(3); } else paquets.forEach(function (p) { p.taules.forEach(function (t) { if (!t.no) s += t.falten || 0; }); });
-      if (!s) { avisa(T.res); pas(4); ocupat(false); return; }
-      ocupat(false); var si = window.erpPregunta ? await window.erpPregunta(T.segur.replace('%s', s)) : confirm(T.segur.replace('%s', s)); if (!si) return; ocupat(true);
-      var e = await recorre('entrar');
+      if (!mirat) { await recorre('mirar'); pas(3); }
+      var difAp = 0, difL = 0; paquets.forEach(function (p) { p.taules.forEach(function (t) { if (!t.no) { s += t.falten || 0; difAp += t.difap || 0; difL += t.dif || 0; } }); });
+      if (!s && !difAp) { avisa(T.res); pas(4); ocupat(false); return; }
+      var pregunta = window.erpPregunta || function (x) { return Promise.resolve(confirm(x)); };
+      ocupat(false);
+      var renum = false;
+      if (difAp) renum = await pregunta(T.renum.replace('%s', difAp));   // 2.114
+      if (renum) s += difL;
+      if (!s) { avisa(T.res); pas(4); return; }
+      var si = await pregunta(T.segur.replace('%s', s)); if (!si) return; ocupat(true);
+      var e = await recorre('entrar', renum);
       for (var p of paquets) await post({ a: 'fet', nom: p.nom, resum: e + ' files · des de ' + (document.getElementById('fwdes').value || 'tot') });
       avisa(<?= json_encode(t('Entrades')) ?> + ': ' + e); pas(4);
     } catch (e) { avisa(T.error + ': ' + e.message, true); }

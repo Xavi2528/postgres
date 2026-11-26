@@ -647,6 +647,8 @@ return [
     'Grups de caixa' => 'Grupos de caja', 'Al·lèrgens' => 'Alérgenos', 'Al·lèrgens (textos)' => 'Alérgenos (textos)', 'Formats d\'impressió' => 'Formatos de impresión',   // 2.110
     'Llistat Llibre Diari' => 'Listado Libro Diario', 'Total apunt' => 'Total asiento', 'NO QUADRA' => 'NO CUADRA', 'apunts' => 'asientos', 'per apunt' => 'por asiento',
     'Cada apunt amb les seves línies, per data i número. Amb subcompta, només les línies d\'aquelles subcomptes.' => 'Cada asiento con sus líneas, por fecha y número. Con subcuenta, solo las líneas de esas subcuentas.',   // 2.113
+    'Llistat d\'Apunts entre dates' => 'Listado de Asientos entre fechas', 'apunts amb el número ocupat' => 'asientos con el número ocupado',
+    'Hi ha %s apunts de FACWIN amb un número que a fleca360 ja és d\'un altre apunt (fet aquí). Entrar-los amb un número nou?' => 'Hay %s asientos de FACWIN con un número que en fleca360 ya es de otro asiento (hecho aquí). ¿Entrarlos con un número nuevo?',   // 2.114
     'Continuar?' => '¿Continuar?', 'no s\'entra (és d\'una altra empresa).' => 'no se entra (es de otra empresa).',   // 2.112
     'Llave maestra' => 'Llave maestra', 'La llave maestra no és correcta.' => 'La llave maestra no es correcta.', 'Massa intents. Torna-ho a provar d\'aquí a 15 minuts.' => 'Demasiados intentos. Vuelve a probar dentro de 15 minutos.',   // 2.111
 ];

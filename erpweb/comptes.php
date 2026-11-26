@@ -5,7 +5,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
 $m = in_array($_GET['m'] ?? '', ['major', 'sumes', 'pig', 'sit', 'dif', 'diari'], true) ? $_GET['m'] : 'sumes';
-$titol = ['diari' => 'Llistat Llibre Diari', 'major' => 'Llistat Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'dif' => 'Diferències Sumes Saldos i Previsió'][$m];
+$titol = ['diari' => 'Llistat d\'Apunts entre dates', 'major' => 'Llistat Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'dif' => 'Diferències Sumes Saldos i Previsió'][$m];
 $any = any_actual(); $f = ficha_empresa();
 $ini = (string)($f['g_fei'] ?? "$any-01-01"); $fi = (string)($f['g_fef'] ?? "$any-12-31");
 head($titol);
@@ -13,7 +13,7 @@ finestra($titol, 'major', llistat_botons());
 ?>
 <form id="fitxa" class="fitxa comptes" onsubmit="return false" data-llistat="comptes_imp.php">
 <input type="hidden" name="m" value="<?= $m ?>">
-<nav class="gfmodes"><?php foreach (['sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'major' => 'Llistat Llibre Major', 'diari' => 'Llistat Llibre Diari', 'dif' => 'Diferències Sumes Saldos i Previsió'] as $mk => $mt) echo '<a href="comptes.php?m=' . $mk . '"' . ($mk === $m ? ' class="on"' : '') . '>' . h(t($mt)) . '</a>'; ?></nav>
+<nav class="gfmodes"><?php foreach (['sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'major' => 'Llistat Llibre Major', 'diari' => 'Llistat d\'Apunts entre dates', 'dif' => 'Diferències Sumes Saldos i Previsió'] as $mk => $mt) echo '<a href="' . ($mk === 'diari' ? 'diari.php' : 'comptes.php?m=' . $mk) . '"' . ($mk === $m ? ' class="on"' : '') . '>' . h(t($mt)) . '</a>'; ?></nav>
 <div class="rs"><div class="col">
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
     <?php $dosDates = in_array($m, ['major', 'sumes', 'pig', 'diari'], true); ?>
