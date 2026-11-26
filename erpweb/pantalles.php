@@ -89,18 +89,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($a === 'boto_esb') ex("DELETE FROM t15cp WHERE $wh", $wp);
             else {
                 $art = (int)($_POST['art'] ?? 0); $ar = $art ? q1('SELECT art_cod, art_des FROM articles WHERE art_cod = ?', [$art]) : null;
-                // 2.138: SUBMENÚ (tpv_pan): «nou» = el número següent dels que hi ha a la pantalla; amb submenú l'article pot quedar buit
-                $pan = (string)($_POST['pan'] ?? '');
-                if ($pan === 'nou') $pan = (string)((int)(q1("SELECT GREATEST(COALESCE(MAX(tpv_cai), 0), COALESCE(MAX(CAST(NULLIF(tpv_pan, '') AS UNSIGNED)), 0)) m FROM t15cp WHERE num = ? AND (tpv_tip = 'A' OR tpv_pan IS NOT NULL)", [$p])['m'] ?? 0) + 1);
-                $pan = ctype_digit($pan) && (int)$pan > 0 ? (string)(int)$pan : '';
-                if ($art && !$ar) throw new RuntimeException(t("L'article no existeix.") . " ($art)");
-                if (!$ar && $pan === '') throw new RuntimeException(t('Posa l\'article, o tria un submenú.'));
+                // 2.139: SUBMENÚ com FACWIN: casella «Submenú» → el botó obre el submenú amb el CODI DEL SEU ARTICLE (Submenú 2101 = CROISSANTS SUB MENU)
+                if (!$ar) throw new RuntimeException(t("L'article no existeix.") . ($art ? " ($art)" : ''));
+                $pan = !empty($_POST['sub']) ? (string)$art : '';
                 $tar = (int)($_POST['tar'] ?? 0) ?: null;   // tarifa del botó (buit = la de la caixa)
-                $d = trim((string)($_POST['d'] ?? '')); if ($d === '') $d = $ar ? mb_substr((string)$ar['art_des'], 0, 15) : t('Submenú') . ' ' . $pan;   // sense text: el nom de l'article
+                $d = trim((string)($_POST['d'] ?? '')); if ($d === '') $d = mb_substr((string)$ar['art_des'], 0, 15);   // sense text: el nom de l'article
                 $col = (string)($_POST['col'] ?? ''); if (!isset(PANT_COLORS[$col])) $col = '';
-                $v = [$ar ? $art : null, mb_substr($d, 0, 15), mb_substr(trim((string)($_POST['d1'] ?? '')), 0, 15) ?: null, mb_substr(trim((string)($_POST['d2'] ?? '')), 0, 15) ?: null, $col ?: null, !empty($_POST['bold']) ? 1 : 0, $pan !== '' ? $pan : null, $tar];
-                if (q1("SELECT 1 x FROM t15cp WHERE $wh", $wp)) ex("UPDATE t15cp SET tpv_art = ?, tpv_des = ?, tpv_des1 = ?, tpv_des2 = ?, tpv_col = ?, tpv_bold = ?, tpv_pan = ?, tpv_tar = ? WHERE $wh", array_merge($v, $wp));
+                $v = [$art, mb_substr($d, 0, 15), mb_substr(trim((string)($_POST['d1'] ?? '')), 0, 15) ?: null, mb_substr(trim((string)($_POST['d2'] ?? '')), 0, 15) ?: null, $col ?: null, !empty($_POST['bold']) ? 1 : 0, $pan !== '' ? $pan : null, $tar];
+                // 2.139: Icona Transparent (tpv_flat) i Imatge (tpv_bmp); el botó que ve d'arrossegar un article no els porta: es deixen com estaven
+                $ext = isset($_POST['bmp']) ? [', tpv_flat = ?, tpv_bmp = ?', [!empty($_POST['flat']) ? 1 : 0, mb_substr(trim((string)$_POST['bmp']), 0, 50) ?: null]] : ['', []];
+                if (q1("SELECT 1 x FROM t15cp WHERE $wh", $wp)) ex("UPDATE t15cp SET tpv_art = ?, tpv_des = ?, tpv_des1 = ?, tpv_des2 = ?, tpv_col = ?, tpv_bold = ?, tpv_pan = ?, tpv_tar = ?{$ext[0]} WHERE $wh", array_merge($v, $ext[1], $wp));
                 else ex("INSERT INTO t15cp (tpv_art, tpv_des, tpv_des1, tpv_des2, tpv_col, tpv_bold, tpv_pan, tpv_tar, num, tpv_tip, tpv_cai, tpv_nump, tpv_pos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", array_merge($v, $wp));
+                if ($ext[0] !== '') ex("UPDATE t15cp SET tpv_flat = ?, tpv_bmp = ? WHERE $wh", array_merge($ext[1], $wp));
             }
             db()->commit(); header('Location: ' . $url(['pos' => $a === 'boto_esb' ? 0 : $pos, 'ok' => 1])); exit;
         }
@@ -183,8 +183,15 @@ if ($pr) {
 $modMenu = !$pr || $mm;
 ?>
 <style>
-.cpv{display:grid;grid-template-columns:minmax(300px,360px) 1fr;gap:10px;align-items:start}
-.cpv .larts{background:#fff;border:1px solid #9fb3d6;border-radius:4px;display:flex;flex-direction:column;height:calc(100vh - 200px);min-height:380px}
+.cpv{display:grid;grid-template-columns:minmax(300px,360px) 1fr;gap:10px;align-items:stretch}
+/* 2.139: la llista fa la mateixa alçada que la dreta (grups + botons) i té la seva barra: la pàgina no ha de baixar */
+.cpv .lwrap{position:relative;min-height:380px}
+.cpv .larts{position:absolute;inset:0;background:#fff;border:1px solid #9fb3d6;border-radius:4px;display:flex;flex-direction:column}
+.cpv .larts .cos{min-height:0}
+.cpv .tbotons a.buit{font-size:0}
+.pmod{position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:50}
+.pmod>form{max-width:760px;width:calc(100% - 40px);box-shadow:0 8px 30px rgba(0,0,0,.35);border-radius:6px}
+.pmod .edb{background:#fffaf0!important}
 .cpv .larts input[type=search]{margin:4px;padding:4px 6px;font-size:14px}
 .cpv .larts .cap,.cpv .larts .fil{display:grid;grid-template-columns:5em 1fr;gap:0}
 .cpv .larts .cap{background:#e3e3e3;font-weight:700;border-bottom:1px solid #999}.cpv .larts .cap span,.cpv .larts .fil span{padding:2px 4px;border-right:1px solid #ddd}
@@ -206,16 +213,16 @@ $modMenu = !$pr || $mm;
 .cpv .peub{display:flex;gap:6px;justify-content:flex-end;background:#fff3d6;padding:4px;border-radius:4px}
 .cpv .peub a,.cpv .peub button{display:flex;align-items:center;justify-content:center;width:70px;height:44px;background:#fff;border:1px solid #bbb;border-radius:4px;cursor:pointer;font-size:22px;text-decoration:none}
 .cpv .avis{font-size:12px;color:#555}
-@media (max-width:1000px){.cpv{grid-template-columns:1fr}.cpv .larts{height:320px}}
+@media (max-width:1000px){.cpv{grid-template-columns:1fr}.cpv .lwrap{height:320px}}
 </style>
 <?php if ($pr): ?>
 <div class="cpv">
- <div class="larts">
+ <div class="lwrap"><div class="larts">
   <input type="search" id="aCerca" placeholder="<?= h(t('Cercar article (codi o nom)')) ?>" autocomplete="off">
   <div class="cap"><span><?= h(t('Codi')) ?></span><span><?= h(t('Descripció')) ?></span></div>
   <div class="cos" id="aLlista"><?php foreach ($arts as $a) echo '<div class="fil' . (isset($enPant[(int)$a['art_cod']]) ? ' en' : '') . '" draggable="true" data-a="' . (int)$a['art_cod'] . '"><span>' . (int)$a['art_cod'] . '</span><span>' . h((string)$a['art_des']) . '</span></div>'; ?></div>
   <div class="peu"><label><input type="checkbox" id="modMenu"<?= $modMenu ? ' checked' : '' ?>> <?= h(t('Modificar Menú/Submenú')) ?></label><span><?= h(t('Total reg.')) ?> <?= count($arts) ?></span></div>
- </div>
+ </div></div>
  <div class="dreta">
   <div class="tgrups"><?php foreach ($grups as $x) { $im = $bmpUrl($x['g_bmp'] ?? '');
     echo '<a href="' . h($url(['g' => (int)$x['g_cod'], 'n' => 1, 'pos' => 0, 'sm' => 0])) . '"' . ((int)$x['g_cod'] === $g && !$sm ? ' class="on"' : '') . '>' . ($im ? '<img src="' . h($im) . '" alt="" onerror="this.remove()">' : '<span></span>') . '<span>' . h((string)$x['g_des']) . '</span></a>'; }
@@ -231,26 +238,43 @@ $modMenu = !$pr || $mm;
        . ($c ? ($im ? '<img src="' . h($im) . '" alt="" onerror="this.remove()">' : '') . '<span>' . h(implode(' ', array_filter([(string)$c['tpv_des'], (string)$c['tpv_des1'], (string)$c['tpv_des2']]))) . '</span>' . ($c['tpv_pan'] ? '<small>▸ ' . h(t('Submenú') . ' ' . $c['tpv_pan']) . '</small>' : '') : '+') . '</a>'; } ?></div>
   <p class="avis"><?= h(t('Clic a l\'article i clic a una casella buida: s\'hi posa (o arrossega\'l). Doble clic a un botó: la seva fitxa (submenú, colors, tarifa).')) ?></p>
   <?php if ($ed !== null): ?>
-  <form method="post" class="cpant" style="display:block"><div class="edb" style="margin:0"><?= $hid(['pos' => $pos]) ?>
-   <b><?= h(t('Botó')) ?> <?= $pos ?><?= $ed['art_des'] ? ' · ' . h((string)$ed['art_des']) : '' ?></b>
-   <div class="fila"><label><?= h(t('Article (codi)')) ?><input type="number" name="art" value="<?= h((string)$ed['tpv_art']) ?>" min="1" style="width:7em" title="<?= h(t('Buit si el botó només obre un submenú')) ?>"></label>
-    <?php $ep = (int)($ed['tpv_pan'] ?? 0); // 2.138: submenú i tarifa del botó ?>
-    <label><?= h(t('Submenú')) ?><select name="pan"><option value="">— <?= h(t('cap')) ?> —</option>
-     <?php foreach ($subms as $k => $v) echo '<option value="' . $k . '"' . ($k === $ep ? ' selected' : '') . '>' . $k . ($v !== '' ? ' · ' . h($v) : '') . '</option>'; if ($ep && !isset($subms[$ep])) echo '<option value="' . $ep . '" selected>' . $ep . '</option>'; ?>
-     <option value="nou">➕ <?= h(t('Submenú nou')) ?></option></select></label>
-    <label><?= h(t('Tarifa')) ?><select name="tar"><option value=""><?= h(t('la de la caixa')) ?></option>
-     <?php foreach ($tarifes as $k => $v) echo '<option value="' . $k . '"' . ($k === (int)($ed['tpv_tar'] ?? 0) ? ' selected' : '') . '>' . $k . ' · ' . h($v) . '</option>'; ?></select></label>
-    <?php if ($ep): ?><a href="<?= h($url(['sm' => $ep, 'n' => 1, 'pos' => 0])) ?>" style="align-self:center">▸ <?= h(t('Obrir el submenú')) ?> <?= $ep ?></a><?php endif; ?></div>
-   <div class="fila">
-    <label><?= h(t('Text 1')) ?><input type="text" name="d" maxlength="15" value="<?= h((string)$ed['tpv_des']) ?>" placeholder="<?= h(t('el nom de l\'article')) ?>"></label>
-    <label><?= h(t('Text 2')) ?><input type="text" name="d1" maxlength="15" value="<?= h((string)$ed['tpv_des1']) ?>"></label>
-    <label><?= h(t('Text 3')) ?><input type="text" name="d2" maxlength="15" value="<?= h((string)$ed['tpv_des2']) ?>"></label></div>
-   <div class="fila"><label><?= h(t('Color')) ?><select name="col"><?php foreach (PANT_COLORS as $k => $v) echo '<option value="' . h($k) . '"' . ((string)$ed['tpv_col'] === $k ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
-    <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" name="bold" value="1"<?= (int)$ed['tpv_bold'] ? ' checked' : '' ?>> <?= h(t('Negreta')) ?></label>
-    <button type="submit" name="a" value="boto">✔ <?= h(t('Desar el botó')) ?></button>
-    <?php if (isset($cel[$pos])): ?><button type="submit" name="a" value="boto_esb" formnovalidate onclick="return confirm('<?= h(t('Treure aquest botó?')) ?>')">🗑 <?= h(t('Treure')) ?></button><?php endif; ?>
-    <a href="<?= h($url(['pos' => 0])) ?>"><?= h(t('Tancar')) ?></a></div></div>
+  <div class="pmod" onclick="if (event.target === this) location = <?= h(json_encode($url(['pos' => 0]))) ?>"><?php // 2.139: la fitxa del botó en una finestra a sobre ?>
+  <?php // 2.139 (l'usuari, foto de la FITXA DE LA ICONA de FACWIN): codi de l'article + imatge; Descripció (3 línies); paperera; Color; Tarifa
+        // («en blanc per operar amb totes les tarifes»); Submenú (el botó obre el submenú amb el codi del seu article, com FACWIN: Submenú 2101);
+        // Icona Transparent (tpv_flat); Lletra Negreta; Imatge (tpv_bmp); ✓ desar.
+        $ep = (string)($ed['tpv_pan'] ?? ''); $eim = $bmpUrl($ed['tpv_bmp'] ?? ''); ?>
+  <form method="post" class="fbot"><?= $hid(['pos' => $pos, 'a' => 'boto']) ?>
+   <div class="fbcap"><b><?= h(t('Botó')) ?> <?= $pos ?></b><a href="<?= h($url(['pos' => 0])) ?>" class="fbx" title="<?= h(t('Tancar')) ?>">✕</a></div>
+   <div class="fbdal"><input type="number" name="art" value="<?= h((string)$ed['tpv_art']) ?>" min="1" required class="n" style="width:8em" placeholder="<?= h(t('Article')) ?>" title="<?= h(t('Codi de l\'article')) ?>">
+    <span class="mut"><?= h((string)($ed['art_des'] ?? '')) ?></span>
+    <div class="fbimg"><?= $eim ? '<img src="' . h($eim) . '" alt="" onerror="this.remove()">' : '' ?></div></div>
+   <fieldset class="fbcos">
+    <div class="fbfila"><div><label><?= h(t('Descripció')) ?></label>
+      <input type="text" name="d" maxlength="15" value="<?= h((string)$ed['tpv_des']) ?>" placeholder="<?= h(t('el nom de l\'article')) ?>">
+      <input type="text" name="d1" maxlength="15" value="<?= h((string)$ed['tpv_des1']) ?>">
+      <input type="text" name="d2" maxlength="15" value="<?= h((string)$ed['tpv_des2']) ?>"></div>
+     <?php if (isset($cel[$pos])): ?><button type="submit" name="a" value="boto_esb" formnovalidate class="fbesb" title="<?= h(t('Treure aquest botó')) ?>" onclick="return confirm('<?= h(t('Treure aquest botó?')) ?>')"><?= icona_f('esborrar', 34) ?></button><?php endif; ?></div>
+    <div class="fbfila"><label><?= h(t('Color')) ?> <select name="col"><?php foreach (PANT_COLORS as $k => $v) echo '<option value="' . h($k) . '"' . ((string)$ed['tpv_col'] === $k ? ' selected' : '') . (isset(PANT_CSS[$k]) ? ' style="color:' . PANT_CSS[$k] . '"' : '') . '>' . h(t($v)) . '</option>'; ?></select></label></div>
+    <div class="fbtar"><label><?= h(t('Tarifa')) ?> <select name="tar"><option value=""></option>
+      <?php foreach ($tarifes as $k => $v) echo '<option value="' . $k . '"' . ($k === (int)($ed['tpv_tar'] ?? 0) ? ' selected' : '') . '>' . $k . ' · ' . h($v) . '</option>'; ?></select></label>
+     <label class="k"><input type="checkbox" name="sub" value="1"<?= $ep !== '' ? ' checked' : '' ?>> <b><?= h(t('Submenú')) ?></b></label>
+     <small><?= h(t('(En blanc per operar amb totes les tarifes)')) ?></small>
+     <?php if ($ep !== ''): ?><a href="<?= h($url(['sm' => (int)$ep, 'n' => 1, 'pos' => 0])) ?>">▸ <?= h(t('Obrir el submenú')) ?> <?= h($ep) ?></a><?php endif; ?></div>
+    <label class="k"><input type="checkbox" name="flat" value="1"<?= (int)($ed['tpv_flat'] ?? 0) ? ' checked' : '' ?>> <?= h(t('Icona Transparent')) ?></label>
+    <label class="k"><input type="checkbox" name="bold" value="1"<?= (int)$ed['tpv_bold'] ? ' checked' : '' ?>> <?= h(t('Lletra Negreta')) ?></label>
+    <label style="display:block;margin-top:6px"><?= h(t('Imatge')) ?><br><input type="text" name="bmp" maxlength="50" value="<?= h((string)($ed['tpv_bmp'] ?? '')) ?>" style="width:24em" placeholder="<?= h(t('nom de la imatge (p. ex. croissant.bmp)')) ?>"></label>
+   </fieldset>
+   <div class="fbpeu"><button type="submit" title="<?= h(t('Desar el botó')) ?>"><?= icona_f('desar', 40) ?></button></div>
   </form>
+  <style>.fbot{background:#fffde8;border-radius:6px;padding:10px 16px;max-width:720px;width:calc(100% - 40px);font-size:14px}
+   .fbcap{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.fbx{text-decoration:none;font-size:18px;color:#333}
+   .fbdal{display:flex;align-items:center;gap:12px;margin-bottom:8px}.fbimg{width:88px;height:68px;border:1px solid #aaa;background:#fff;display:flex;align-items:center;justify-content:center;margin-left:auto}.fbimg img{max-width:84px;max-height:64px}
+   .fbcos{border:1px solid #aaa;padding:8px 12px;margin:0}.fbfila{display:flex;gap:30px;align-items:flex-start;margin-bottom:8px}.fbfila input[type=text]{display:block;width:14em;margin-top:2px}
+   .fbesb{width:76px;height:50px;background:#f3f3f3;border:1px solid #aaa;cursor:pointer}
+   .fbtar{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;border:1px solid #ccc;padding:6px 8px;margin:6px 0;max-width:420px}.fbtar small{flex-basis:100%;color:#1d56a5}
+   .fbcos label.k{display:flex;align-items:center;gap:4px;margin:4px 0}
+   .fbpeu{text-align:center;margin-top:10px}.fbpeu button{width:110px;height:50px;background:#f3f3f3;border:1px solid #aaa;cursor:pointer}</style>
+  </div>
   <?php endif; endif; ?>
   <div class="peub"><button type="button" id="bImp" title="<?= h(t('Imprimir tots els botons de la pantalla')) ?>"><?= icona_f('imprimir', 32) ?></button><button type="button" id="bOn" title="<?= h(t('Cercar un article: en quin menú és')) ?>"><?= icona_f('llistat', 32) ?></button><a href="inici.php" class="fsortir" title="<?= h(t('Sortir')) ?>"><?= icona_f('sortir', 32) ?></a></div>
  </div>
@@ -271,6 +295,9 @@ $modMenu = !$pr || $mm;
   function posa(pos, art) {
     var ocupada = T && T.querySelector('[data-pos="' + pos + '"]:not(.buit)');
     if (ocupada && !confirm(<?= json_encode(t('Aquesta casella ja té un botó. Canviar-lo per l\'article'), JSON_UNESCAPED_UNICODE) ?> + ' ' + art + '?')) return;
+    // 2.139 (com FACWIN, foto de l'usuari): l'article ja és a la pantalla (en vermell) → «601 ja existent. Continuar?»
+    var fl = L.querySelector('.fil[data-a="' + art + '"]');
+    if (fl && fl.classList.contains('en') && !confirm(art + ' ' + <?= json_encode(t('ja existent. Continuar?'), JSON_UNESCAPED_UNICODE) ?>)) return;
     F.pos.value = pos; F.art.value = art; F.submit();
   }
   if (T) {

@@ -34,6 +34,8 @@ return [
     'Inserir article' => 'Insertar artículo', 'Esborrar línia' => 'Borrar línea', 'Esborrar la línia triada' => 'Borrar la línea escogida', 'Cercar article de venda' => 'Buscar artículo de venta',   // 2.128
     'Informació: Compost, Diada i Oferta' => 'Información: Compuesto, Diada y Oferta',
     'Configuració Pantalla' => 'Configuración Pantalla',   // 2.135
+    'ja existent. Continuar?' => 'ya existente. ¿Continuar?', 'Icona Transparent' => 'Icono Transparente', 'Lletra Negreta' => 'Letra Negrita', 'Imatge' => 'Imagen', 'Treure aquest botó' => 'Quitar este botón',   // 2.139
+    '(En blanc per operar amb totes les tarifes)' => '(En blanco para operar con todas las tarifas)', 'Codi de l\'article' => 'Código del artículo', 'nom de la imatge (p. ex. croissant.bmp)' => 'nombre de la imagen (p. ej. croissant.bmp)',
     'Submenú' => 'Submenú', 'Submenú nou' => 'Submenú nuevo', 'Obrir el submenú' => 'Abrir el submenú', 'Tornar al grup' => 'Volver al grupo', 'la de la caixa' => 'la de la caja',   // 2.138
     'Buit si el botó només obre un submenú' => 'Vacío si el botón solo abre un submenú', 'Posa l\'article, o tria un submenú.' => 'Pon el artículo, o escoge un submenú.',
     'Clic a l\'article i clic a una casella buida: s\'hi posa (o arrossega\'l). Doble clic a un botó: la seva fitxa (submenú, colors, tarifa).' => 'Clic en el artículo y clic en una casilla vacía: se pone ahí (o arrástralo). Doble clic en un botón: su ficha (submenú, colores, tarifa).',
