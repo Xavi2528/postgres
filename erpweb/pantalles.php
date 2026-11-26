@@ -15,10 +15,14 @@ $p = (int)($_GET['p'] ?? $_POST['p'] ?? 0); $g = (int)($_GET['g'] ?? $_POST['g']
 // 2.136 (l'usuari, com FACWIN: «a la primera línia tenim les botigues, codi i nom, és un desplegable, seleccionem botiga»):
 // $b = la botiga triada; si no es diu quina pantalla, s'obre la seva (t49ten.em_pant, la «Pantalla Venta» de la fitxa Botiga)
 $b = (int)($_GET['b'] ?? $_POST['b'] ?? 0); $mm = (int)!empty($_GET['mm'] ?? $_POST['mm'] ?? 0);   // 2.137: mm = «Modificar Menú/Submenú» obert
+// 2.138 (l'usuari: «doble clic obre la fitxa del botó i l'omplim com ens interessi: com a submenú, colors o quin preu ha d'agafar»):
+// $sm = SUBMENÚ que s'està veient (botons tpv_tip 'A' amb tpv_cai = sm, com la caixa); 0 = els botons del grup (tpv_tip 'C', tpv_cai = grup)
+$sm = (int)($_GET['sm'] ?? $_POST['sm'] ?? 0);
+$TIP = $sm ? 'A' : 'C';
 $bots = []; try { foreach (q('SELECT em_cod, em_nom, em_pant FROM t49ten ORDER BY em_cod') as $r) $bots[(int)$r['em_cod']] = $r; } catch (Throwable $e) {}
 if ($b && !isset($bots[$b])) $b = 0;
 if ($b && !$p && !isset($_POST['a'])) $p = (int)($bots[$b]['em_pant'] ?? 0);
-$url = function (array $x = []) use (&$p, &$g, &$n, &$b, $mm): string { return 'pantalles.php?' . http_build_query(array_filter(array_merge(['b' => $b, 'p' => $p, 'g' => $g, 'n' => $n, 'mm' => $mm], $x), fn($v, $k) => $k !== 'mm' || $v, ARRAY_FILTER_USE_BOTH)); };   // amb el grup actual (es tria més avall)
+$url = function (array $x = []) use (&$p, &$g, &$n, &$b, $mm, $sm): string { return 'pantalles.php?' . http_build_query(array_filter(array_merge(['b' => $b, 'p' => $p, 'g' => $g, 'n' => $n, 'mm' => $mm, 'sm' => $sm], $x), fn($v, $k) => !in_array($k, ['mm', 'sm'], true) || $v, ARRAY_FILTER_USE_BOTH)); };   // amb el grup actual (es tria més avall)
 $msg = isset($_GET['ok']) ? t('Desat.') : ''; $err = '';
 /** Qui fa servir la pantalla (botigues i terminals): no es pot esborrar. */
 function pant_usos(int $p): array {
@@ -79,17 +83,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             db()->commit(); header('Location: pantalles.php?mm=' . $mm . '&b=' . $b . '&p=' . $p . '&ok=1'); exit;
         }
         elseif ($a === 'boto' || $a === 'boto_esb') {   // BOTÓ d'una casella del grup (pàgina n, posició pos)
-            $pos = (int)($_POST['pos'] ?? 0); if (!$g || $pos < 1 || $pos > 25) throw new RuntimeException(t('Posició no vàlida.'));
-            $wh = "num = ? AND tpv_tip = 'C' AND tpv_cai = ? AND tpv_nump = ? AND tpv_pos = ?"; $wp = [$p, $g, $n, $pos];
+            $cai = $sm ?: $g;
+            $pos = (int)($_POST['pos'] ?? 0); if (!$cai || $pos < 1 || $pos > 25) throw new RuntimeException(t('Posició no vàlida.'));
+            $wh = "num = ? AND tpv_tip = ? AND tpv_cai = ? AND tpv_nump = ? AND tpv_pos = ?"; $wp = [$p, $TIP, $cai, $n, $pos];
             if ($a === 'boto_esb') ex("DELETE FROM t15cp WHERE $wh", $wp);
             else {
                 $art = (int)($_POST['art'] ?? 0); $ar = $art ? q1('SELECT art_cod, art_des FROM articles WHERE art_cod = ?', [$art]) : null;
-                if (!$ar) throw new RuntimeException(t("L'article no existeix.") . ($art ? " ($art)" : ''));
-                $d = trim((string)($_POST['d'] ?? '')); if ($d === '') $d = mb_substr((string)$ar['art_des'], 0, 15);   // sense text: el nom de l'article
+                // 2.138: SUBMENÚ (tpv_pan): «nou» = el número següent dels que hi ha a la pantalla; amb submenú l'article pot quedar buit
+                $pan = (string)($_POST['pan'] ?? '');
+                if ($pan === 'nou') $pan = (string)((int)(q1("SELECT GREATEST(COALESCE(MAX(tpv_cai), 0), COALESCE(MAX(CAST(NULLIF(tpv_pan, '') AS UNSIGNED)), 0)) m FROM t15cp WHERE num = ? AND (tpv_tip = 'A' OR tpv_pan IS NOT NULL)", [$p])['m'] ?? 0) + 1);
+                $pan = ctype_digit($pan) && (int)$pan > 0 ? (string)(int)$pan : '';
+                if ($art && !$ar) throw new RuntimeException(t("L'article no existeix.") . " ($art)");
+                if (!$ar && $pan === '') throw new RuntimeException(t('Posa l\'article, o tria un submenú.'));
+                $tar = (int)($_POST['tar'] ?? 0) ?: null;   // tarifa del botó (buit = la de la caixa)
+                $d = trim((string)($_POST['d'] ?? '')); if ($d === '') $d = $ar ? mb_substr((string)$ar['art_des'], 0, 15) : t('Submenú') . ' ' . $pan;   // sense text: el nom de l'article
                 $col = (string)($_POST['col'] ?? ''); if (!isset(PANT_COLORS[$col])) $col = '';
-                $v = [$art, mb_substr($d, 0, 15), mb_substr(trim((string)($_POST['d1'] ?? '')), 0, 15) ?: null, mb_substr(trim((string)($_POST['d2'] ?? '')), 0, 15) ?: null, $col ?: null, !empty($_POST['bold']) ? 1 : 0];
-                if (q1("SELECT 1 x FROM t15cp WHERE $wh", $wp)) ex("UPDATE t15cp SET tpv_art = ?, tpv_des = ?, tpv_des1 = ?, tpv_des2 = ?, tpv_col = ?, tpv_bold = ? WHERE $wh", array_merge($v, $wp));
-                else ex("INSERT INTO t15cp (tpv_art, tpv_des, tpv_des1, tpv_des2, tpv_col, tpv_bold, num, tpv_tip, tpv_cai, tpv_nump, tpv_pos) VALUES (?,?,?,?,?,?,?, 'C', ?, ?, ?)", array_merge($v, $wp));
+                $v = [$ar ? $art : null, mb_substr($d, 0, 15), mb_substr(trim((string)($_POST['d1'] ?? '')), 0, 15) ?: null, mb_substr(trim((string)($_POST['d2'] ?? '')), 0, 15) ?: null, $col ?: null, !empty($_POST['bold']) ? 1 : 0, $pan !== '' ? $pan : null, $tar];
+                if (q1("SELECT 1 x FROM t15cp WHERE $wh", $wp)) ex("UPDATE t15cp SET tpv_art = ?, tpv_des = ?, tpv_des1 = ?, tpv_des2 = ?, tpv_col = ?, tpv_bold = ?, tpv_pan = ?, tpv_tar = ? WHERE $wh", array_merge($v, $wp));
+                else ex("INSERT INTO t15cp (tpv_art, tpv_des, tpv_des1, tpv_des2, tpv_col, tpv_bold, tpv_pan, tpv_tar, num, tpv_tip, tpv_cai, tpv_nump, tpv_pos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", array_merge($v, $wp));
             }
             db()->commit(); header('Location: ' . $url(['pos' => $a === 'boto_esb' ? 0 : $pos, 'ok' => 1])); exit;
         }
@@ -103,14 +114,22 @@ $grups = $pr ? q('SELECT g_cod, g_des, g_pos, g_bmp FROM t15gp WHERE num = ? ORD
 if ($pr && !$g && $grups) $g = (int)$grups[0]['g_cod'];
 $gr = null; foreach ($grups as $x) if ((int)$x['g_cod'] === $g) $gr = $x;
 $cel = []; $maxN = 1;
-if ($gr) {
-    foreach (q("SELECT c.*, a.art_des FROM t15cp c LEFT JOIN articles a ON a.art_cod = c.tpv_art WHERE c.num = ? AND c.tpv_tip = 'C' AND c.tpv_cai = ? AND c.tpv_nump = ?", [$p, $g, $n]) as $r) $cel[(int)$r['tpv_pos']] = $r;
-    $maxN = max($n, (int)(q1("SELECT MAX(tpv_nump) m FROM t15cp WHERE num = ? AND tpv_tip = 'C' AND tpv_cai = ?", [$p, $g])['m'] ?? 1));
+if ($gr || ($pr && $sm)) {   // 2.138: o els botons d'un submenú (tpv_tip 'A')
+    foreach (q("SELECT c.*, a.art_des FROM t15cp c LEFT JOIN articles a ON a.art_cod = c.tpv_art WHERE c.num = ? AND c.tpv_tip = ? AND c.tpv_cai = ? AND c.tpv_nump = ?", [$p, $TIP, $sm ?: $g, $n]) as $r) $cel[(int)$r['tpv_pos']] = $r;
+    $maxN = max($n, (int)(q1('SELECT MAX(tpv_nump) m FROM t15cp WHERE num = ? AND tpv_tip = ? AND tpv_cai = ?', [$p, $TIP, $sm ?: $g])['m'] ?? 1));
 }
-$ed = $pos ? ($cel[$pos] ?? ['tpv_art' => '', 'tpv_des' => '', 'tpv_des1' => '', 'tpv_des2' => '', 'tpv_col' => '', 'tpv_bold' => 0, 'art_des' => '']) : null;
+$ed = $pos ? ($cel[$pos] ?? ['tpv_art' => '', 'tpv_des' => '', 'tpv_des1' => '', 'tpv_des2' => '', 'tpv_col' => '', 'tpv_bold' => 0, 'tpv_pan' => '', 'tpv_tar' => '', 'art_des' => '']) : null;
+// 2.138: submenús que ja hi ha a la pantalla [nº => nom del botó que hi porta] i tarifes (per a la fitxa del botó)
+$subms = []; $tarifes = [];
+if ($pr) {
+    try { foreach (q("SELECT DISTINCT tpv_cai c FROM t15cp WHERE num = ? AND tpv_tip = 'A' ORDER BY 1", [$p]) as $r) $subms[(int)$r['c']] = ''; } catch (Throwable $e) {}
+    try { foreach (q("SELECT tpv_pan, MAX(tpv_des) d FROM t15cp WHERE num = ? AND COALESCE(tpv_pan, '') <> '' GROUP BY tpv_pan", [$p]) as $r) $subms[(int)$r['tpv_pan']] = trim((string)$r['d']); } catch (Throwable $e) {}
+    ksort($subms);
+    try { foreach (q('SELECT g_cod, g_des FROM artnomt ORDER BY g_cod') as $r) $tarifes[(int)$r['g_cod']] = (string)$r['g_des']; } catch (Throwable $e) {}
+}
 $csrf = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">';
-$hid = function (array $x = []) use ($csrf, &$p, &$g, &$n, &$b, $mm): string {
-    $o = $csrf; foreach (array_merge(['b' => $b, 'p' => $p, 'g' => $g, 'n' => $n, 'mm' => $mm], $x) as $k => $v) $o .= '<input type="hidden" name="' . h((string)$k) . '" value="' . h((string)$v) . '">'; return $o; };
+$hid = function (array $x = []) use ($csrf, &$p, &$g, &$n, &$b, $mm, $sm): string {
+    $o = $csrf; foreach (array_merge(['b' => $b, 'p' => $p, 'g' => $g, 'n' => $n, 'mm' => $mm, 'sm' => $sm], $x) as $k => $v) $o .= '<input type="hidden" name="' . h((string)$k) . '" value="' . h((string)$v) . '">'; return $o; };
 head('Configuració Pantalles');
 finestra('Configuració Pantalles', 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
 ?>
@@ -199,21 +218,30 @@ $modMenu = !$pr || $mm;
  </div>
  <div class="dreta">
   <div class="tgrups"><?php foreach ($grups as $x) { $im = $bmpUrl($x['g_bmp'] ?? '');
-    echo '<a href="' . h($url(['g' => (int)$x['g_cod'], 'n' => 1, 'pos' => 0])) . '"' . ((int)$x['g_cod'] === $g ? ' class="on"' : '') . '>' . ($im ? '<img src="' . h($im) . '" alt="" onerror="this.remove()">' : '<span></span>') . '<span>' . h((string)$x['g_des']) . '</span></a>'; }
+    echo '<a href="' . h($url(['g' => (int)$x['g_cod'], 'n' => 1, 'pos' => 0, 'sm' => 0])) . '"' . ((int)$x['g_cod'] === $g && !$sm ? ' class="on"' : '') . '>' . ($im ? '<img src="' . h($im) . '" alt="" onerror="this.remove()">' : '<span></span>') . '<span>' . h((string)$x['g_des']) . '</span></a>'; }
     if (!$grups) echo '<p class="mut" style="grid-column:1/-1;padding:8px">' . h(t('Encara no té grups: marca «Modificar Menú/Submenú».')) . '</p>'; ?></div>
-  <?php if ($gr): ?>
-  <div class="pags"><?php if ($n > 1) echo '<a href="' . h($url(['n' => $n - 1, 'pos' => 0])) . '">◀</a>'; ?><b><?= h((string)$gr['g_des']) ?> · <?= h(t('Pàgina')) ?> <?= $n ?> / <?= $maxN ?></b>
+  <?php if ($gr || $sm): ?>
+  <div class="pags"><?php if ($sm) echo '<a href="' . h($url(['sm' => 0, 'n' => 1, 'pos' => 0])) . '">⤴ ' . h(t('Tornar al grup')) . '</a>'; if ($n > 1) echo '<a href="' . h($url(['n' => $n - 1, 'pos' => 0])) . '">◀</a>'; ?>
+   <b><?= $sm ? h(t('Submenú') . ' ' . $sm . (($subms[$sm] ?? '') !== '' ? ' · ' . $subms[$sm] : '')) : h((string)$gr['g_des']) ?> · <?= h(t('Pàgina')) ?> <?= $n ?> / <?= $maxN ?></b>
    <a href="<?= h($url(['n' => $n + 1, 'pos' => 0])) ?>"><?= $n < $maxN ? '▶' : '➕ ' . h(t('Pàgina nova')) ?></a></div>
   <div class="tbotons" id="tBotons"><?php for ($i = 1; $i <= 25; $i++) { $c = $cel[$i] ?? null;
     $st = $c && !empty($c['tpv_col']) && isset(PANT_CSS[$c['tpv_col']]) ? 'color:' . PANT_CSS[$c['tpv_col']] . ';' : ''; if ($c && !(int)$c['tpv_bold']) $st .= 'font-weight:500;';
     $im = $c ? $bmpUrl($c['tpv_bmp'] ?? '') : '';
     echo '<a href="' . h($url(['pos' => $i])) . '" data-pos="' . $i . '" class="' . ($c ? '' : 'buit') . ($i === $pos ? ' sel' : '') . '"' . ($st ? ' style="' . $st . '"' : '') . ' title="' . h($c ? trim(($c['tpv_art'] ? $c['tpv_art'] . ' · ' : '') . (string)($c['art_des'] ?? '')) : t('Buit')) . '">'
-       . ($c ? ($im ? '<img src="' . h($im) . '" alt="" onerror="this.remove()">' : '') . '<span>' . h(implode(' ', array_filter([(string)$c['tpv_des'], (string)$c['tpv_des1'], (string)$c['tpv_des2']]))) . '</span>' . ($c['tpv_pan'] && !$c['tpv_art'] ? '<small>' . h(t('subpantalla')) . '</small>' : '') : '+') . '</a>'; } ?></div>
-  <p class="avis"><?= h(t('Per posar un article: arrossega\'l de la llista a la casella, o toca l\'article i després la casella. Tocar una casella = canviar el botó.')) ?></p>
+       . ($c ? ($im ? '<img src="' . h($im) . '" alt="" onerror="this.remove()">' : '') . '<span>' . h(implode(' ', array_filter([(string)$c['tpv_des'], (string)$c['tpv_des1'], (string)$c['tpv_des2']]))) . '</span>' . ($c['tpv_pan'] ? '<small>▸ ' . h(t('Submenú') . ' ' . $c['tpv_pan']) . '</small>' : '') : '+') . '</a>'; } ?></div>
+  <p class="avis"><?= h(t('Clic a l\'article i clic a una casella buida: s\'hi posa (o arrossega\'l). Doble clic a un botó: la seva fitxa (submenú, colors, tarifa).')) ?></p>
   <?php if ($ed !== null): ?>
   <form method="post" class="cpant" style="display:block"><div class="edb" style="margin:0"><?= $hid(['pos' => $pos]) ?>
    <b><?= h(t('Botó')) ?> <?= $pos ?><?= $ed['art_des'] ? ' · ' . h((string)$ed['art_des']) : '' ?></b>
-   <div class="fila"><label><?= h(t('Article (codi)')) ?><input type="number" name="art" value="<?= h((string)$ed['tpv_art']) ?>" required min="1" style="width:7em"></label>
+   <div class="fila"><label><?= h(t('Article (codi)')) ?><input type="number" name="art" value="<?= h((string)$ed['tpv_art']) ?>" min="1" style="width:7em" title="<?= h(t('Buit si el botó només obre un submenú')) ?>"></label>
+    <?php $ep = (int)($ed['tpv_pan'] ?? 0); // 2.138: submenú i tarifa del botó ?>
+    <label><?= h(t('Submenú')) ?><select name="pan"><option value="">— <?= h(t('cap')) ?> —</option>
+     <?php foreach ($subms as $k => $v) echo '<option value="' . $k . '"' . ($k === $ep ? ' selected' : '') . '>' . $k . ($v !== '' ? ' · ' . h($v) : '') . '</option>'; if ($ep && !isset($subms[$ep])) echo '<option value="' . $ep . '" selected>' . $ep . '</option>'; ?>
+     <option value="nou">➕ <?= h(t('Submenú nou')) ?></option></select></label>
+    <label><?= h(t('Tarifa')) ?><select name="tar"><option value=""><?= h(t('la de la caixa')) ?></option>
+     <?php foreach ($tarifes as $k => $v) echo '<option value="' . $k . '"' . ($k === (int)($ed['tpv_tar'] ?? 0) ? ' selected' : '') . '>' . $k . ' · ' . h($v) . '</option>'; ?></select></label>
+    <?php if ($ep): ?><a href="<?= h($url(['sm' => $ep, 'n' => 1, 'pos' => 0])) ?>" style="align-self:center">▸ <?= h(t('Obrir el submenú')) ?> <?= $ep ?></a><?php endif; ?></div>
+   <div class="fila">
     <label><?= h(t('Text 1')) ?><input type="text" name="d" maxlength="15" value="<?= h((string)$ed['tpv_des']) ?>" placeholder="<?= h(t('el nom de l\'article')) ?>"></label>
     <label><?= h(t('Text 2')) ?><input type="text" name="d1" maxlength="15" value="<?= h((string)$ed['tpv_des1']) ?>"></label>
     <label><?= h(t('Text 3')) ?><input type="text" name="d2" maxlength="15" value="<?= h((string)$ed['tpv_des2']) ?>"></label></div>
@@ -246,7 +274,13 @@ $modMenu = !$pr || $mm;
     F.pos.value = pos; F.art.value = art; F.submit();
   }
   if (T) {
-    T.addEventListener('click', function (e) { var a = e.target.closest('[data-pos]'); if (a && triat) { e.preventDefault(); posa(a.dataset.pos, triat.dataset.a); } });
+    // 2.138 (l'usuari): clic = posar-hi l'article triat (o només marcar la casella); doble clic = la fitxa del botó
+    T.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-pos]'); if (!a) return; e.preventDefault();
+      if (triat) { posa(a.dataset.pos, triat.dataset.a); return; }
+      T.querySelectorAll('.sel').forEach(function (x) { x.classList.remove('sel'); }); a.classList.add('sel');
+    });
+    T.addEventListener('dblclick', function (e) { var a = e.target.closest('[data-pos]'); if (a && !triat) location = a.href; });
     T.addEventListener('dragover', function (e) { var a = e.target.closest('[data-pos]'); if (!a) return; e.preventDefault(); T.querySelectorAll('.over').forEach(function (x) { x.classList.remove('over'); }); a.classList.add('over'); });
     T.addEventListener('dragleave', function (e) { var a = e.target.closest('[data-pos]'); if (a) a.classList.remove('over'); });
     T.addEventListener('drop', function (e) { var a = e.target.closest('[data-pos]'); if (!a) return; e.preventDefault(); var art = e.dataTransfer.getData('text/plain'); if (art) posa(a.dataset.pos, art); });

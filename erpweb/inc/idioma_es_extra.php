@@ -34,6 +34,9 @@ return [
     'Inserir article' => 'Insertar artículo', 'Esborrar línia' => 'Borrar línea', 'Esborrar la línia triada' => 'Borrar la línea escogida', 'Cercar article de venda' => 'Buscar artículo de venta',   // 2.128
     'Informació: Compost, Diada i Oferta' => 'Información: Compuesto, Diada y Oferta',
     'Configuració Pantalla' => 'Configuración Pantalla',   // 2.135
+    'Submenú' => 'Submenú', 'Submenú nou' => 'Submenú nuevo', 'Obrir el submenú' => 'Abrir el submenú', 'Tornar al grup' => 'Volver al grupo', 'la de la caixa' => 'la de la caja',   // 2.138
+    'Buit si el botó només obre un submenú' => 'Vacío si el botón solo abre un submenú', 'Posa l\'article, o tria un submenú.' => 'Pon el artículo, o escoge un submenú.',
+    'Clic a l\'article i clic a una casella buida: s\'hi posa (o arrossega\'l). Doble clic a un botó: la seva fitxa (submenú, colors, tarifa).' => 'Clic en el artículo y clic en una casilla vacía: se pone ahí (o arrástralo). Doble clic en un botón: su ficha (submenú, colores, tarifa).',
     'Cercar article (codi o nom)' => 'Buscar artículo (código o nombre)', 'Modificar Menú/Submenú' => 'Modificar Menú/Submenú', 'Total reg.' => 'Total reg.', 'pantalles i grups' => 'pantallas y grupos',   // 2.137
     'Encara no té grups: marca «Modificar Menú/Submenú».' => 'Todavía no tiene grupos: marca «Modificar Menú/Submenú».', 'Buit' => 'Vacío',
     'Per posar un article: arrossega\'l de la llista a la casella, o toca l\'article i després la casella. Tocar una casella = canviar el botó.' => 'Para poner un artículo: arrástralo de la lista a la casilla, o toca el artículo y después la casilla. Tocar una casilla = cambiar el botón.',
