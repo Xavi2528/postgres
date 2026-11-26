@@ -34,6 +34,26 @@ return [
     'Inserir article' => 'Insertar artículo', 'Esborrar línia' => 'Borrar línea', 'Esborrar la línia triada' => 'Borrar la línea escogida', 'Cercar article de venda' => 'Buscar artículo de venta',   // 2.128
     'Informació: Compost, Diada i Oferta' => 'Información: Compuesto, Diada y Oferta',
     'Configuració Pantalla' => 'Configuración Pantalla',   // 2.135
+    'Extracte bancari → Diari' => 'Extracto bancario → Diario', 'Banc' => 'Banco', 'Extractes (PDF)' => 'Extractos (PDF)', 'Exercici' => 'Ejercicio', 'Passar al diari' => 'Pasar al diario',   // 2.145
+    'Contrapartida' => 'Contrapartida', 'Estat' => 'Estado', 'Al diari' => 'En el diario', 'Falta' => 'Falta', 'Anul·lat (no es passa)' => 'Anulado (no se pasa)', 'après' => 'aprendido', 'regla' => 'regla',
+    'Llegint els PDF...' => 'Leyendo los PDF...', 'Creuant amb el diari...' => 'Cruzando con el diario...', 'Els saldos quadren' => 'Los saldos cuadran', 'ATENCIÓ: el saldo no quadra a la línia' => 'ATENCIÓN: el saldo no cuadra en la línea',
+    'No s\'ha trobat cap moviment en aquests PDF (de moment només extractes de BBVA).' => 'No se ha encontrado ningún movimiento en estos PDF (de momento solo extractos de BBVA).', 'no és un PDF' => 'no es un PDF',
+    'Passar al diari els moviments marcats?' => '¿Pasar al diario los movimientos marcados?', 'Assentaments creats' => 'Asientos creados', 'No hi ha res marcat.' => 'No hay nada marcado.',
+    'Apunts del banc al diari que no surten a l\'extracte' => 'Apuntes del banco en el diario que no salen en el extracto', 'moviments d\'un altre any no es miren' => 'movimientos de otro año no se miran',
+    'Tria la subcompta del banc.' => 'Escoge la subcuenta del banco.', 'No s\'ha trobat cap moviment.' => 'No se ha encontrado ningún movimiento.', 'Cap moviment és de l\'exercici %d.' => 'Ningún movimiento es del ejercicio %d.',
+    'falta la subcompta.' => 'falta la subcuenta.', 'la subcompta %s no existeix.' => 'la subcuenta %s no existe.', 'període tancat.' => 'periodo cerrado.', 'ja és al diari.' => 'ya está en el diario.',
+    'Extracte bancari → Diari · com funciona' => 'Extracto bancario → Diario · cómo funciona',
+    '1. Banc i PDF' => '1. Banco y PDF', '2. Lectura' => '2. Lectura', '3. Creuament' => '3. Cruce', '4. Els que falten' => '4. Los que faltan', '5. Passar al diari' => '5. Pasar al diario', '6. A sota' => '6. Debajo',
+    "Tria la subcompta del banc (572...) i obre els PDF de l'extracte tal com els baixes del banc (en pots triar molts a la vegada: tota la carpeta). De moment, extractes de BBVA."
+        => 'Escoge la subcuenta del banco (572...) y abre los PDF del extracto tal como los bajas del banco (puedes escoger muchos a la vez: toda la carpeta). De momento, extractos de BBVA.',
+    "Es llegeixen els moviments (data, concepte, detall, import i saldo) i es comprova que el saldo de cada línia quadri." => 'Se leen los movimientos (fecha, concepto, detalle, importe y saldo) y se comprueba que el saldo de cada línea cuadre.',
+    "Cada moviment es busca al diari, a la subcompta del banc, pel mateix import (mateixa data, o uns dies abans o després). En VERD, els que ja hi són (amb el número d'assentament)."
+        => 'Cada movimiento se busca en el diario, en la subcuenta del banco, por el mismo importe (misma fecha, o unos días antes o después). En VERDE, los que ya están (con el número de asiento).',
+    "En GROC. Es proposa la contrapartida i la descripció que vas fer servir altres vegades per al mateix concepte («après» del diari o «regla» d'aquesta pantalla). Es poden canviar (F2 per cercar la subcompta). Els càrrecs que el banc va tornar (ANUL·LACIÓ) surten en gris i no es passen."
+        => 'En AMARILLO. Se propone la contrapartida y la descripción que usaste otras veces para el mismo concepto («aprendido» del diario o «regla» de esta pantalla). Se pueden cambiar (F2 para buscar la subcuenta). Los cargos que el banco devolvió (ANULACIÓN) salen en gris y no se pasan.',
+    "Marca els que vols i toca «Passar al diari»: un assentament per moviment (sèrie A, número següent), banc ↔ contrapartida. Queda après per a la propera vegada. Només de l'exercici en què treballes."
+        => 'Marca los que quieres y toca «Pasar al diario»: un asiento por movimiento (serie A, número siguiente), banco ↔ contrapartida. Queda aprendido para la próxima vez. Solo del ejercicio en que trabajas.',
+    "Els apunts del banc al diari que no surten a l'extracte (potser amb una data equivocada)." => 'Los apuntes del banco en el diario que no salen en el extracto (quizá con una fecha equivocada).',
     'Ja hi ha un terminal amb aquest nom' => 'Ya hay un terminal con este nombre', 'Per continuar amb aquest nom, posa la contrasenya del treballador.' => 'Para continuar con este nombre, pon la contraseña del trabajador.',   // 2.144
     'Nom repetit' => 'Nombre repetido', 'Contrasenya del treballador' => 'Contraseña del trabajador', 'Continuar' => 'Continuar', 'Canviar el nom' => 'Cambiar el nombre', 'Contrasenya incorrecta.' => 'Contraseña incorrecta.', 'botiga' => 'tienda',
     'Com funciona aquesta pantalla' => 'Cómo funciona esta pantalla', 'Configuració Pantalla · com funciona' => 'Configuración Pantalla · cómo funciona',   // 2.142 manual INF
