@@ -5,7 +5,7 @@
 //   2. Mirar: per cada taula del paquet, quantes files hi ha, quantes són des de la data i quantes falten a la base.
 //   3. Acceptar: entren només les que falten (per la clau de cada taula). Res del que ja hi és es toca ni es canvia.
 // Paquets de l'empresa (FAC<n>) i de cada botiga (FAC<n>-TPV<m>: tiquets, Z, encàrrecs... de la botiga m, a les taules amb columna `tienda`).
-// Han de ser de la mateixa empresa que aquesta Oficina.
+// Si el paquet és d'una altra empresa, ho diu i pregunta si es continua (2.112).
 // Les taules de documents (les que van per any: albarans, factures, diari...) es filtren per la data; els fitxers (clients, articles...) no.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/facwin_mmm.php';
@@ -104,7 +104,10 @@ if ($api) {
         if (!is_file($ruta)) throw new RuntimeException(t('Torna a triar el paquet.'));
         if ($a === 'obrir') {
             if (!preg_match('/^FAC(\d+)(-TPV\d+)?-/i', $nomP, $m)) throw new RuntimeException(t('No és un paquet d\'empresa de FACWIN (FAC<empresa>-....MMM).'));
-            if ((string)(int)$m[1] !== (string)(int)empresa_actual()) throw new RuntimeException(sprintf(t('Aquest paquet és de l\'empresa %s i aquesta Oficina és de l\'empresa %s.'), (int)$m[1], empresa_actual()));
+            // 2.112 (l'usuari: «si es una empresa diferente solo que lo diga, pregunta continuar sí o no»): ja no s'atura; avisa i, amb Sí, segueix
+            if ((string)(int)$m[1] !== (string)(int)empresa_actual() && empty($_POST['forcar']))
+                json_out(['ok' => 1, 'pregunta' => sprintf(t('Aquest paquet és de l\'empresa %s i aquesta Oficina és de l\'empresa %s.'), (int)$m[1], empresa_actual()) . "\n" . t('Continuar?')]);
+            if ((string)(int)$m[1] !== (string)(int)empresa_actual()) registre('facwin_altra_empresa', $nomP . ' (empresa ' . (int)$m[1] . ') a l\'empresa ' . empresa_actual());
             $fs = fw_mmm_extreure($ruta, $carp);
             $any = preg_match('/(\d{4})\.MMM$/i', $nomP, $mm) ? (int)$mm[1] : any_actual();
             $l = [];
@@ -230,10 +233,15 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
         for (var k = 0; k < n; k++) { avisa(T.puja + ' ' + fl.name + ' ' + Math.round((k + 1) * 100 / n) + '%'); await post({ a: 'pujar', nom: fl.name, part: k, total: n, dades: fl.slice(k * tros, (k + 1) * tros) }); }
         avisa(T.obre + ' ' + fl.name + '…');
         var j = await post({ a: 'obrir', nom: fl.name });
+        if (j.pregunta) {   // 2.112: paquet d'una altra empresa: ho diu i pregunta (No = aquest paquet es deixa)
+          ocupat(false); var si = window.erpPregunta ? await window.erpPregunta(j.pregunta) : confirm(j.pregunta); ocupat(true);
+          if (!si) { avisa(fl.name + ': ' + <?= json_encode(t('no s\'entra (és d\'una altra empresa).')) ?>); continue; }
+          j = await post({ a: 'obrir', nom: fl.name, forcar: 1 });
+        }
         document.getElementById('fwany').value = j.any;
         j.taules.forEach(function (t) { t.id = ++nId; }); paquets.push({ nom: fl.name, botiga: j.botiga, taules: j.taules }); pinta();
       }
-      avisa(''); pas(2);
+      if (paquets.length) { avisa(''); pas(2); }
     } catch (e) { avisa(T.error + ': ' + e.message, true); }
     ocupat(false);
   });
