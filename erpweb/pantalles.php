@@ -93,9 +93,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if (!$ar) throw new RuntimeException(t("L'article no existeix.") . ($art ? " ($art)" : ''));
                 $pan = !empty($_POST['sub']) ? (string)$art : '';
                 $tar = (int)($_POST['tar'] ?? 0) ?: null;   // tarifa del botó (buit = la de la caixa)
-                $d = trim((string)($_POST['d'] ?? '')); if ($d === '') $d = mb_substr((string)$ar['art_des'], 0, 15);   // sense text: el nom de l'article
+                $d = trim((string)($_POST['d'] ?? '')); $d1 = trim((string)($_POST['d1'] ?? '')); $d2 = trim((string)($_POST['d2'] ?? ''));
+                // 2.141 (l'usuari: «en fer clic a la icona ha d'agafar el codi de l'article i el nom; després el podem canviar o deixar»):
+                // sense text, el NOM de l'article repartit a les 3 línies de 15 (sense tallar paraules)
+                if ($d === '' && $d1 === '' && $d2 === '') {
+                    $ls = ['', '', '']; $k = 0;
+                    foreach (preg_split('/\s+/u', trim((string)$ar['art_des'])) as $par) {
+                        while ($k < 3 && $ls[$k] !== '' && mb_strlen($ls[$k] . ' ' . $par) > 15) $k++;
+                        if ($k >= 3) break;
+                        $ls[$k] = $ls[$k] === '' ? mb_substr($par, 0, 15) : $ls[$k] . ' ' . $par;
+                    }
+                    [$d, $d1, $d2] = $ls;
+                } elseif ($d === '') $d = mb_substr((string)$ar['art_des'], 0, 15);
                 $col = (string)($_POST['col'] ?? ''); if (!isset(PANT_COLORS[$col])) $col = '';
-                $v = [$art, mb_substr($d, 0, 15), mb_substr(trim((string)($_POST['d1'] ?? '')), 0, 15) ?: null, mb_substr(trim((string)($_POST['d2'] ?? '')), 0, 15) ?: null, $col ?: null, !empty($_POST['bold']) ? 1 : 0, $pan !== '' ? $pan : null, $tar];
+                $v = [$art, mb_substr($d, 0, 15), mb_substr($d1, 0, 15) ?: null, mb_substr($d2, 0, 15) ?: null, $col ?: null, !empty($_POST['bold']) ? 1 : 0, $pan !== '' ? $pan : null, $tar];
                 // 2.139: Icona Transparent (tpv_flat) i Imatge (tpv_bmp); el botó que ve d'arrossegar un article no els porta: es deixen com estaven
                 $ext = isset($_POST['bmp']) ? [', tpv_flat = ?, tpv_bmp = ?', [!empty($_POST['flat']) ? 1 : 0, mb_substr(trim((string)$_POST['bmp']), 0, 50) ?: null]] : ['', []];
                 if (q1("SELECT 1 x FROM t15cp WHERE $wh", $wp)) ex("UPDATE t15cp SET tpv_art = ?, tpv_des = ?, tpv_des1 = ?, tpv_des2 = ?, tpv_col = ?, tpv_bold = ?, tpv_pan = ?, tpv_tar = ?{$ext[0]} WHERE $wh", array_merge($v, $ext[1], $wp));
