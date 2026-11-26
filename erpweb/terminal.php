@@ -56,6 +56,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if ($c > 0 && q1('SELECT 1 x FROM terminal WHERE em_ter = ?', [$c])) throw new RuntimeException("Ja hi ha un terminal $c: tria un altre número o «terminal existent».");
                 if ($c === 0) $c = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
                 $nom = mb_substr(trim((string)($_POST['nom'] ?? '')) ?: ((string)$s['nom'] ?: 'Terminal ' . $c), 0, 20);
+                terminal_nom_comprovar($nom, $c);   // 2.144 (l'usuari): nom repetit → contrasenya del treballador per seguir
                 ex('INSERT INTO terminal (em_ter, em_des, em_emp, em_any, em_ofi, em_pda, em_obr, em_pc, em_pan) VALUES (?,?,?,?,?,?,?,?,?)',
                    [$c, $nom, empresa_actual(), (string)any_actual(), $ofi, $pda, $obr, $s['pc'] ?: null, $obr && $tie > 0 ? $tie : null]);
                 if ($tpv) term_posar_caixa($c, $tie, (int)($_POST['tnum'] ?? 0));
@@ -86,6 +87,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: terminal.php?esborrat=' . $c); exit;
         }
         if (trim((string)($_POST['em_des'] ?? '')) === '') throw new RuntimeException('Posa el nom.');
+        terminal_nom_comprovar((string)$_POST['em_des'], $c);   // 2.144 (l'usuari): nom repetit → contrasenya del treballador per seguir
         term_validar_tpv($c);
         db()->beginTransaction();
         if (!q1('SELECT 1 x FROM terminal WHERE em_ter = ?', [$c])) ex('INSERT INTO terminal (em_ter) VALUES (?)', [$c]);
@@ -148,6 +150,39 @@ if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', '
 // 25/11/2026 (l'usuari): fora la icona verda de Desar (no feia res: es desa amb el botó de la fitxa) i la darrera icona, «Veure terminals» (la llista d'aparells)
 else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|', $bActius, ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', 'href:inici.php']])), $avis);
 ?>
+<?php // 2.144 (l'usuari: «quan donem un terminal d'alta, vigilar si el nom ja existeix; si ja existeix, que demani la contrasenya del treballador i pot seguir»)
+      // en desar la fitxa o autoritzar un aparell com a terminal nou: si el nom ja el té un altre terminal, finestra amb la contrasenya (el servidor la comprova) ?>
+<div id="nrep" class="nrep" hidden><form><b><?= h(t('Nom repetit')) ?></b><p id="nrepTx"></p>
+ <label><?= h(t('Contrasenya del treballador')) ?><br><input type="text" class="pwd" id="nrepCl" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:14em;font-size:16px"></label>
+ <p><button type="submit">✔ <?= h(t('Continuar')) ?></button> <button type="button" class="sec" id="nrepNo"><?= h(t('Canviar el nom')) ?></button></p></form></div>
+<style>.nrep{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:60}.nrep[hidden]{display:none}
+ .nrep form{background:#fffde8;padding:16px 22px;border-radius:6px;max-width:440px;box-shadow:0 8px 30px rgba(0,0,0,.35)}.nrep b{color:#b3261e;font-size:16px}</style>
+<script>
+(function () {
+  var NOMS = <?= json_encode(array_map('strval', terminals()), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>, M = document.getElementById('nrep'), pend = null;
+  var TX = <?= json_encode(t('Ja hi ha un terminal amb aquest nom'), JSON_UNESCAPED_UNICODE) ?>, TX2 = <?= json_encode(t('Per continuar amb aquest nom, posa la contrasenya del treballador.'), JSON_UNESCAPED_UNICODE) ?>;
+  var repetit = function (nom, propi) { nom = nom.trim().toUpperCase(); if (!nom) return null;
+    for (var k in NOMS) if (+k !== +propi && String(NOMS[k]).trim().toUpperCase() === nom) return k + ' ' + NOMS[k]; return null; };
+  document.addEventListener('submit', function (e) {
+    var f = e.target; if (!f || f.closest('#nrep') || (f.querySelector('[name=clau_rep]') && f.querySelector('[name=clau_rep]').value)) return;
+    var sub = e.submitter, nomI = null, propi = 0;
+    if (f.id === 'fitxa' && f.querySelector('[name=em_des]') && (f.querySelector('#accio') || {}).value !== 'esborrar') { nomI = f.querySelector('[name=em_des]'); propi = +(f.querySelector('[name=em_ter]') || {}).value || 0; }
+    else if (f.classList.contains('sol') && sub && sub.value === 'autoritzar' && f.desti && f.desti.value === 'nou') { nomI = f.querySelector('[name=nom]'); propi = +(f.num && f.num.value) || -1; }
+    if (!nomI) return;
+    var r = repetit(nomI.value, propi); if (!r) return;
+    e.preventDefault(); pend = {f: f, sub: sub};
+    document.getElementById('nrepTx').textContent = TX + ': ' + r + '. ' + TX2;
+    M.hidden = false; document.getElementById('nrepCl').value = ''; setTimeout(function () { document.getElementById('nrepCl').focus(); }, 30);
+  }, true);
+  M.querySelector('form').addEventListener('submit', function (e) {
+    e.preventDefault(); var c = document.getElementById('nrepCl').value.trim(); if (!c || !pend) return;
+    var h = pend.f.querySelector('[name=clau_rep]'); if (!h) { h = document.createElement('input'); h.type = 'hidden'; h.name = 'clau_rep'; pend.f.appendChild(h); }
+    h.value = c; M.hidden = true;
+    if (pend.sub && pend.f.requestSubmit) pend.f.requestSubmit(pend.sub); else pend.f.submit();
+  });
+  document.getElementById('nrepNo').onclick = function () { M.hidden = true; pend = null; };
+})();
+</script>
 <?php if ($pendents): $totsT = terminals(); ?>
 <fieldset class="caixeta solt"><legend><b>⚠ <?= h(t('Aparells esperant autorització')) ?> (<?= count($pendents) ?>)</b></legend>
 <?php foreach ($pendents as $s): $fid = 'sol' . (int)$s['id'];

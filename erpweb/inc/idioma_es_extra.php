@@ -34,6 +34,8 @@ return [
     'Inserir article' => 'Insertar artículo', 'Esborrar línia' => 'Borrar línea', 'Esborrar la línia triada' => 'Borrar la línea escogida', 'Cercar article de venda' => 'Buscar artículo de venta',   // 2.128
     'Informació: Compost, Diada i Oferta' => 'Información: Compuesto, Diada y Oferta',
     'Configuració Pantalla' => 'Configuración Pantalla',   // 2.135
+    'Ja hi ha un terminal amb aquest nom' => 'Ya hay un terminal con este nombre', 'Per continuar amb aquest nom, posa la contrasenya del treballador.' => 'Para continuar con este nombre, pon la contraseña del trabajador.',   // 2.144
+    'Nom repetit' => 'Nombre repetido', 'Contrasenya del treballador' => 'Contraseña del trabajador', 'Continuar' => 'Continuar', 'Canviar el nom' => 'Cambiar el nombre', 'Contrasenya incorrecta.' => 'Contraseña incorrecta.', 'botiga' => 'tienda',
     'Com funciona aquesta pantalla' => 'Cómo funciona esta pantalla', 'Configuració Pantalla · com funciona' => 'Configuración Pantalla · cómo funciona',   // 2.142 manual INF
     '1. Botiga' => '1. Tienda', '2. Articles (esquerra)' => '2. Artículos (izquierda)', '3. Grups (a dalt a la dreta)' => '3. Grupos (arriba a la derecha)', '4. Posar un article en un botó' => '4. Poner un artículo en un botón',
     '5. Fitxa del botó (doble clic)' => '5. Ficha del botón (doble clic)', '6. Pàgines i submenús' => '6. Páginas y submenús', '7. A la caixa' => '7. En la caja', '8. Icones de baix' => '8. Iconos de abajo', '9. Modificar Menú/Submenú' => '9. Modificar Menú/Submenú',

@@ -102,6 +102,9 @@ function term_alta(string $nom, string $pc = ''): int {
             term_lista(true);
             return $tn;
         }
+        // 3.22 (l'usuari: «vigilar si el nom ja existeix, per no confondre»): alta automàtica amb un nom que no tingui cap altre terminal (« 2», « 3»...)
+        $nom = mb_substr(trim($nom), 0, 20) ?: 'Terminal ' . $n;
+        for ($i = 2, $base = $nom; $i < 100 && q1("SELECT 1 x FROM $T WHERE UPPER(TRIM(em_des)) = UPPER(?)", [$nom]); $i++) $nom = mb_substr($base, 0, 20 - strlen(' ' . $i)) . ' ' . $i;
         ex("INSERT INTO $T (em_ter, em_des, em_tpv, em_tie, em_tnum, em_cal, em_tser, em_rcie, em_pc) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)", [$n, mb_substr($nom, 0, 20), $tie, $tn, $primer ? 1 : $cal, $primer ? 1 : 0, $primer ? 0 : 1, $pc !== '' ? mb_substr($pc, 0, 40) : null]);
         term_lista(true);
         return $tn;
