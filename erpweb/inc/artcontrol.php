@@ -7,8 +7,8 @@
 //   - L'article «pare» (p. ex. Roscó petit) porta a Compost TPV els articles que compten (sucre, crema, nata). La Quantitat de cada
 //     línia és quant compta cada unitat (buit = 1). «Preu oferta» = preu a la caixa durant les dates (buit = el de la tarifa).
 //   - art_control: art_cod (el pare), tipus C = Compost (sense control) / D = Diada / O = Oferta, fec1..fec2, maxim (totes les botigues).
-//   - Compta: encàrrecs amb data d'entrega dins les dates + vendes de la caixa dins les dates que no siguin recollida d'un encàrrec
-//     (ofertes_ticenc, la omple el TPV). La caixa (tpvweb/inc/ofertes.php) no deixa passar-se'n sense codi d'administrador.
+//   - Compta (2.120): totes les vendes de la caixa dins les dates + encàrrecs amb data d'entrega dins les dates encara no recollits
+//     (ofertes_ticenc.enc, la omple el TPV en cobrar la recollida). La caixa (tpvweb/inc/ofertes.php) no deixa passar-se'n sense codi d'administrador.
 declare(strict_types=1);
 
 const ACTL_TIPUS = ['C' => 'Compost', 'D' => 'Diada', 'O' => 'Oferta'];
@@ -47,14 +47,16 @@ function actl_desar(int $cod): void {
        [$cod, $tip, $f1, $f2, $mx]);
 }
 
-/** El que ja porta (totes les botigues): ['enc' => encàrrecs, 'ven' => vendes, 'tot' => suma]. */
+/** El que ja porta (totes les botigues): ['enc' => encàrrecs encara no recollits, 'ven' => totes les vendes, 'tot' => suma].
+ *  2.120 (l'usuari: «s'han de comptar tots els roscons venuts, els d'encàrrec i els manuals sense passar per encàrrec»): un encàrrec
+ *  recollit compta pel seu tiquet (amb els que s'hi afegeixin), no per l'encàrrec. Igual que tpvweb/inc/ofertes.php. */
 function actl_portat(int $cod, string $f1, string $f2): array {
     $mul = 'IF(COALESCE(m.art_can, 0) > 0, m.art_can, 1)';
     $e = 0.0; $v = 0.0;
-    try { $e = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM t71encl l JOIN cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art WHERE l.tpv_fec BETWEEN ? AND ?", [$cod, $f1, $f2])['n'] ?? 0); }
+    try { $e = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM t71encl l JOIN cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art WHERE l.tpv_fec BETWEEN ? AND ?
+                           AND NOT EXISTS (SELECT 1 FROM ofertes_ticenc x WHERE x.tienda = l.tienda AND x.`any` = l.`any` AND x.enc = l.tpv_doc)", [$cod, $f1, $f2])['n'] ?? 0); }
     catch (Throwable $x) { error_log('erpweb artcontrol enc: ' . $x->getMessage()); }
-    try { $v = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM t21lin l JOIN cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art
-                           WHERE l.tpv_fec BETWEEN ? AND ? AND NOT EXISTS (SELECT 1 FROM ofertes_ticenc x WHERE x.tienda = l.tienda AND x.`any` = l.`any` AND x.tpv_z = l.tpv_z AND x.tpv_doc = l.tpv_doc)", [$cod, $f1, $f2])['n'] ?? 0); }
+    try { $v = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM t21lin l JOIN cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art WHERE l.tpv_fec BETWEEN ? AND ?", [$cod, $f1, $f2])['n'] ?? 0); }
     catch (Throwable $x) { error_log('erpweb artcontrol ven: ' . $x->getMessage()); }
     return ['enc' => round($e, 3), 'ven' => round($v, 3), 'tot' => round($e + $v, 3)];
 }

@@ -737,12 +737,12 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$enc || trim((string)$enc['tpv_tic']) !== '') json_out(['error' => 'Este encargo ya se recogió o se anuló.'], 409);
         $efeEnc = round((float)$enc['tpv_efe'], 2);
     }
-    // 3.13: OFERTES. La venda d'avui no pot passar de la quantitat de l'oferta (la recollida d'un encàrrec ja es va comptar en fer-lo;
-    // sense connexió ja està venut: es compta però no es para).
+    // 3.13-3.14: OFERTES. La venda d'avui no pot passar de la quantitat. A la recollida d'un encàrrec, l'encàrrec deixa de comptar i compta
+    // el tiquet (així també els que s'hi afegeixin); sense connexió ja està venut: es compta però no es para.
     $ticEnc = false;
     if (!$off) {
         if ($enc) $ticEnc = ofer_ticenc_tabla();
-        else ofer_comprova(array_map(fn($x) => [(int)$x[0]['art_cod'], $x[1]], $lineas), date('Y-m-d'), (string)($in['clave_ofer'] ?? ''));
+        ofer_comprova(array_map(fn($x) => [(int)$x[0]['art_cod'], $x[1]], $lineas), date('Y-m-d'), (string)($in['clave_ofer'] ?? ''), $enc ? (int)$enc['tpv_doc'] : null);
     }
     // DEVOLUCIÓ (tiquet en negatiu, decidit 19/11/2026): el tiquet NO toca l'efectiu (tpv_efe 0, tpv_cob = el tipus de sortida)
     // i els diners que es tornen surten amb un MOVIMENT de sortida (t42mov g_tip 1, g_doc = nº tiquet). Només si a la caixa hi ha prou efectiu.

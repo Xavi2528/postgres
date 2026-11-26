@@ -5,8 +5,8 @@
 // vendes i encàrrecs, no pot superar la quantitat estipulada» · «hi ha 600 roscons de mida petita... i després la mida gran».
 // Taules a la base de l'EMPRESA (totes les botigues juntes): art_control, cen_t11artm (art_can = quant compta, art_pre = preu oferta),
 // ofertes_ticenc (tiquets que són la RECOLLIDA d'un encàrrec: no es compten dos cops).
-// Compta: encàrrecs amb DATA D'ENTREGA dins les dates (pendents i servits; els anul·lats s'esborren) + VENDES dins les dates que no
-// siguin recollida d'encàrrec. En passar-se'n, la caixa no deixa desar si no és amb el codi d'un administrador (permís nº 30, com
+// Compta (3.14): TOTES les VENDES dins les dates (manuals i recollides d'encàrrec) + els encàrrecs amb DATA D'ENTREGA dins les dates
+// que encara no s'han recollit amb un tiquet (els anul·lats s'esborren). En passar-se'n, la caixa no deixa desar si no és amb el codi d'un administrador (permís nº 30, com
 // anul·lar encàrrecs) o la llave mestra. Només les botigues que treballen a la base de l'empresa (les altres, sense control).
 declare(strict_types=1);
 
@@ -54,20 +54,18 @@ function ofer_preus_caixa(): array {
     } catch (Throwable $e) { error_log('tpvweb ofertes: ' . $e->getMessage()); }
     return array_map(fn($x) => ['f1' => $x['f1'], 'f2' => $x['f2'], 'p' => (object)$x['p']], array_values($o));
 }
-/** El que ja porta el grup (totes les botigues). $noEnc = encàrrec d'aquesta botiga que es modifica (no es compta: es torna a comptar amb les línies noves). */
+/** El que ja porta el grup (totes les botigues). 3.14 (l'usuari: «s'han de comptar tots els roscons venuts, els d'encàrrec i els
+ *  manuals sense passar per encàrrec»): VENDES = tots els tiquets (també la recollida d'un encàrrec, amb els que s'hi afegeixin);
+ *  ENCÀRRECS = els que encara no s'han recollit amb un tiquet (ofertes_ticenc.enc); un cop recollit, compta el tiquet.
+ *  $noEnc = encàrrec d'aquesta botiga que es modifica o que s'està recollint (no es compta: es compten les línies noves). */
 function ofer_portat(int $pare, string $f1, string $f2, ?int $noEnc = null): float {
     $B = ofer_base(); if ($B === '') return 0.0;
     $mul = 'IF(COALESCE(m.art_can, 0) > 0, m.art_can, 1)';
     $wEnc = $noEnc ? ' AND NOT (l.tienda = COALESCE(@tienda, 0) AND l.`any` = COALESCE(@any, 0) AND l.tpv_doc = ' . (int)$noEnc . ')' : '';
-    $e = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM `$B`.t71encl l JOIN `$B`.cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art
-                     WHERE l.tpv_fec BETWEEN ? AND ?$wEnc", [$pare, $f1, $f2])['n'] ?? 0);
-    $v = 0.0;
-    try { $v = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM `$B`.t21lin l JOIN `$B`.cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art
-                           WHERE l.tpv_fec BETWEEN ? AND ? AND NOT EXISTS (SELECT 1 FROM `$B`.ofertes_ticenc x WHERE x.tienda = l.tienda AND x.`any` = l.`any` AND x.tpv_z = l.tpv_z AND x.tpv_doc = l.tpv_doc)",
-                          [$pare, $f1, $f2])['n'] ?? 0); }
-    catch (Throwable $x) {   // sense taula de recollides (cap encara): totes les vendes
-        $v = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM `$B`.t21lin l JOIN `$B`.cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art WHERE l.tpv_fec BETWEEN ? AND ?", [$pare, $f1, $f2])['n'] ?? 0);
-    }
+    $sqlE = "SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM `$B`.t71encl l JOIN `$B`.cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art WHERE l.tpv_fec BETWEEN ? AND ?$wEnc";
+    try { $e = (float)(q1($sqlE . " AND NOT EXISTS (SELECT 1 FROM `$B`.ofertes_ticenc x WHERE x.tienda = l.tienda AND x.`any` = l.`any` AND x.enc = l.tpv_doc)", [$pare, $f1, $f2])['n'] ?? 0); }
+    catch (Throwable $x) { $e = (float)(q1($sqlE, [$pare, $f1, $f2])['n'] ?? 0); }   // sense taula de recollides (cap encara)
+    $v = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM `$B`.t21lin l JOIN `$B`.cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art WHERE l.tpv_fec BETWEEN ? AND ?", [$pare, $f1, $f2])['n'] ?? 0);
     return round($e + $v, 3);
 }
 function ofer_num(float $x): string { return rtrim(rtrim(number_format($x, 3, ',', '.'), '0'), ','); }
