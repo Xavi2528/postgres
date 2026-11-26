@@ -34,6 +34,12 @@ return [
     'Inserir article' => 'Insertar artículo', 'Esborrar línia' => 'Borrar línea', 'Esborrar la línia triada' => 'Borrar la línea escogida', 'Cercar article de venda' => 'Buscar artículo de venta',   // 2.128
     'Informació: Compost, Diada i Oferta' => 'Información: Compuesto, Diada y Oferta',
     'Configuració Pantalla' => 'Configuración Pantalla',   // 2.135
+    'Cercar article (codi o nom)' => 'Buscar artículo (código o nombre)', 'Modificar Menú/Submenú' => 'Modificar Menú/Submenú', 'Total reg.' => 'Total reg.', 'pantalles i grups' => 'pantallas y grupos',   // 2.137
+    'Encara no té grups: marca «Modificar Menú/Submenú».' => 'Todavía no tiene grupos: marca «Modificar Menú/Submenú».', 'Buit' => 'Vacío',
+    'Per posar un article: arrossega\'l de la llista a la casella, o toca l\'article i després la casella. Tocar una casella = canviar el botó.' => 'Para poner un artículo: arrástralo de la lista a la casilla, o toca el artículo y después la casilla. Tocar una casilla = cambiar el botón.',
+    'Aquesta casella ja té un botó. Canviar-lo per l\'article' => 'Esta casilla ya tiene un botón. ¿Cambiarlo por el artículo', 'Imprimir tots els botons de la pantalla' => 'Imprimir todos los botones de la pantalla',
+    'Cercar un article: en quin menú és' => 'Buscar un artículo: en qué menú está', 'Codi de l\'article (o tria\'l a la llista):' => 'Código del artículo (o escógelo en la lista):',
+    'Menú' => 'Menú', 'Art.Sub.' => 'Art.Sub.', 'Pag.' => 'Pág.', 'Subpantalla' => 'Subpantalla', 'Aquest article no és a cap botó d\'aquesta pantalla.' => 'Este artículo no está en ningún botón de esta pantalla.', 'Cap botó.' => 'Ningún botón.',
     'totes les pantalles' => 'todas las pantallas', 'Pantalla de la botiga' => 'Pantalla de la tienda', 'cap' => 'ninguna', 'Estàs veient la pantalla' => 'Estás viendo la pantalla',   // 2.136
     'Posar aquesta pantalla a la botiga?' => '¿Poner esta pantalla en la tienda?', 'Posar-la a la botiga' => 'Ponerla en la tienda', 'Tria una botiga.' => 'Escoge una tienda.',
     'Cercar l\'article de la línia triada (F2)' => 'Buscar el artículo de la línea escogida (F2)',   // 2.131
