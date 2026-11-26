@@ -30,6 +30,12 @@ return [
     'Foto tiquet' => 'Foto ticket', 'El mòbil demana la foto del tiquet (treu-la si va amb targeta)' => 'El móvil pide la foto del ticket (quítala si va con tarjeta)',
     'Comptaquilòmetres' => 'Cuentakilómetros', 'Sortidor' => 'Surtidor', 'Tiquet' => 'Ticket',
     'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
+    'Copiar Article' => 'Copiar Artículo', 'Copiar' => 'Copiar', 'Copiar de' => 'Copiar de', 'Article nou' => 'Artículo nuevo', 'ALTA' => 'ALTA', 'MODIFICAR' => 'MODIFICAR', 'no existeix' => 'no existe',   // 2.126
+    'Article copiat de' => 'Artículo copiado de', '«Copiar de»: aquest article no existeix.' => '«Copiar de»: este artículo no existe.', 'Posa el codi de l\'article nou.' => 'Pon el código del artículo nuevo.',
+    'El codi nou és el mateix que el de l\'article que es copia.' => 'El código nuevo es el mismo que el del artículo que se copia.', 'ja existeix: confirma que el vols modificar.' => 'ya existe: confirma que lo quieres modificar.',
+    'ja existeix. Modificar?' => 'ya existe. ¿Modificar?', 'L\'article' => 'El artículo',
+    'Com FACWIN: es copien la fitxa (sense cost, codi de barres ni envàs), les tarifes, el primer proveïdor i el CC botiga. Si el codi ja existeix, es modifica aquell article.'
+        => 'Como FACWIN: se copian la ficha (sin coste, código de barras ni envase), las tarifas, el primer proveedor y el CC tienda. Si el código ya existe, se modifica ese artículo.',
     'Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen' => 'Cantidad 0 = para escoger en caja; libres = cuántos se escogen',   // 2.124
     'Compost (com el tpvwin): a la caixa l\'article surt al seu preu; els de la llista amb Quantitat entren sols a 0 €, i dels de Quantitat 0 se n\'escullen tants com «Compost Nº Articles lliures». L\'estoc es descompta dels de la llista i el seu cost passa a l\'article compost.'
         => 'Compuesto (como el tpvwin): en caja el artículo sale a su precio; los de la lista con Cantidad entran solos a 0 €, y de los de Cantidad 0 se escogen tantos como «Compuesto Nº Artículos libres». El stock se descuenta de los de la lista y su coste pasa al artículo compuesto.',

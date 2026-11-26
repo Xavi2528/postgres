@@ -77,6 +77,7 @@ const ICONES_F = [
     'refrescar' => '<path d="M19.5 13A7.5 7.5 0 1 1 16 6.2" fill="none" stroke="#1e66c8" stroke-width="2.8" stroke-linecap="round"/><path d="M17 1.5v5.5h-5.5" fill="none" stroke="#1e66c8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
     'llistat' => '<path d="M4 4h16M4 8h16M4 12h16M4 16h16M4 20h16" stroke="#3b5998" stroke-width="2"/>',
     'nou' => '<path d="M5 2h10l4 4v16H5z" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/><path d="M12 9v8M8 13h8" stroke="#2e7d32" stroke-width="2.6" stroke-linecap="round"/>',
+    'copiar' => '<path d="M3 2h10l3 3v12H3z" fill="#fff" stroke="#8a5a1f" stroke-width="1.4"/><path d="M8 7h10l3 3v12H8z" fill="#fff" stroke="#1d56a5" stroke-width="1.5"/><path d="M11 13h7M11 16h7M11 19h5" stroke="#1d56a5" stroke-width="1.3" stroke-linecap="round"/>',   // 2.126: Copiar Article
     'esborrar' => '<path d="M5 5l14 14M19 5L5 19" stroke="#d32f2f" stroke-width="3.6" stroke-linecap="round"/>',
     'desar' => '<path d="M3 13l6 6L21 6" fill="none" stroke="#43a047" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>',
     'cercar' => '<circle cx="10" cy="10" r="6.5" fill="#d6ecff" stroke="#1e66c8" stroke-width="2"/><path d="M15 15l6 6" stroke="#a0522d" stroke-width="3.6" stroke-linecap="round"/>',

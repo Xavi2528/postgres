@@ -60,6 +60,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 if (isset($_GET['alta'])) $msg = 'Article donat d\'alta: completa la fitxa i desa.';
 
 if (isset($_GET['desat'])) $msg = 'Article ' . (int)$_GET['desat'] . ' desat.';
+if (isset($_GET['copiat'])) $msg = t('Article copiat de') . ' ' . (int)$_GET['copiat'] . '.';   // 2.126: Copiar Article
 
 // Com FACWIN: s'entra amb la pantalla en blanc; s'escriu un codi: si existeix es modifica, si no, és un article nou (s'afegeix en desar)
 $f = []; $altaNova = false;
@@ -84,6 +85,7 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : 
 finestra('Articles', 'article', [
     ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:articles.php' : 'href:articles.php?c=' . $cod], ['llistat', 'Llistat Articles', 'href:llistart.php'], ['excel', 'Modificació Excel', 'href:art_importar.php'],
     ['proveidors', 'Proveïdors'], ['compra', 'Compra'], ['nou', 'Alta Article', 'href:articles.php?nou=1'],
+    ['copiar', 'Copiar Article', 'href:artcopi.php' . ($cod > 0 && !$buida ? '?de=' . $cod : '')],   // 2.126: com FACWIN (ArtCopi)
     ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi, descripció o codi de barres...');
