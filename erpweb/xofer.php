@@ -99,6 +99,21 @@ if ($xof) {
 $J = fn($s) => json_encode(t($s), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h(t('Gasoil')) ?> · fleca360</title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2">
+<?php // 2.127: APP per al mòbil (Android), privada, sense Play Store: Chrome › «Instal·lar aplicació» (o el botó d'aquesta pantalla) ?>
+<link rel="manifest" href="xofer.webmanifest"><meta name="theme-color" content="#8a5a1f"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="../tpvweb/assets/apple-touch-icon.png?v=2">
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('xofer-sw.js', {scope: 'xofer.php'}).catch(function () {});
+// botó «Instal·lar l'app» quan Chrome ho permet (no surt si ja està instal·lada i s'obre des de la icona)
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault(); var ev = e;
+  var b = document.createElement('button'); b.type = 'button'; b.dataset.ins = '1'; b.textContent = '📲 ' + <?= $J('Instal·lar l\'app al mòbil') ?>;
+  b.style.cssText = 'display:block;width:calc(100% - 28px);margin:10px 14px 0;font:700 18px system-ui;padding:12px;border:0;border-radius:8px;background:#2e7d32;color:#fff;cursor:pointer';
+  b.onclick = function () { ev.prompt(); ev.userChoice.then(function () { b.remove(); }); };
+  var ins = function () { var c = document.querySelector('.cap'); if (c && c.parentNode) c.parentNode.insertBefore(b, c.nextSibling); else document.body.prepend(b); };
+  if (document.body) ins(); else document.addEventListener('DOMContentLoaded', ins);
+});
+window.addEventListener('appinstalled', function () { var b = document.querySelector('button[data-ins]'); if (b) b.remove(); });
+</script>
 <style>
 body{margin:0;font:18px/1.35 system-ui,Arial;background:#f3efe8;color:#222}
 .cap{background:#8a5a1f;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}.cap a{color:#fff}

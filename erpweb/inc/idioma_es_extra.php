@@ -30,6 +30,7 @@ return [
     'Foto tiquet' => 'Foto ticket', 'El mòbil demana la foto del tiquet (treu-la si va amb targeta)' => 'El móvil pide la foto del ticket (quítala si va con tarjeta)',
     'Comptaquilòmetres' => 'Cuentakilómetros', 'Sortidor' => 'Surtidor', 'Tiquet' => 'Ticket',
     'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
+    'Instal·lar l\'app al mòbil' => 'Instalar la app en el móvil',   // 2.127
     'Copiar Article' => 'Copiar Artículo', 'Copiar' => 'Copiar', 'Copiar de' => 'Copiar de', 'Article nou' => 'Artículo nuevo', 'ALTA' => 'ALTA', 'MODIFICAR' => 'MODIFICAR', 'no existeix' => 'no existe',   // 2.126
     'Article copiat de' => 'Artículo copiado de', '«Copiar de»: aquest article no existeix.' => '«Copiar de»: este artículo no existe.', 'Posa el codi de l\'article nou.' => 'Pon el código del artículo nuevo.',
     'El codi nou és el mateix que el de l\'article que es copia.' => 'El código nuevo es el mismo que el del artículo que se copia.', 'ja existeix: confirma que el vols modificar.' => 'ya existe: confirma que lo quieres modificar.',
