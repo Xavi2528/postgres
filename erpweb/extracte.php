@@ -205,8 +205,10 @@ finestra('Extracte bancari → Diari', 'apunt', [['sortir', 'Sortir', 'href:inic
               ENERO: 1, FEBRERO: 2, MARZO: 3, MAYO: 5, JUNIO: 6, JULIO: 7, AGOSTO: 8, SEPTIEMBRE: 9, OCTUBRE_: 10, NOVIEMBRE: 11, DICIEMBRE: 12};
   // el PDF de dins (BBVA el dona embolicat en MIME: «--uuid... Content-Type: application/pdf ... %PDF-»)
   function pdfDe(buf) {
-    var u = new Uint8Array(buf), cap = ''; for (var i = 0; i < Math.min(u.length, 4096); i++) cap += String.fromCharCode(u[i]);
-    var p = cap.indexOf('%PDF-'); if (p < 0) return null;
+    // 2.146: es busca a tot el fitxer (abans només als primers 4 KB)
+    var u = new Uint8Array(buf), p = -1;
+    for (var i = 0; i + 4 < u.length; i++) if (u[i] === 37 && u[i + 1] === 80 && u[i + 2] === 68 && u[i + 3] === 70 && u[i + 4] === 45) { p = i; break; }   // «%PDF-»
+    if (p < 0) return null;
     var fi = u.length; var tail = ''; var t0 = Math.max(0, u.length - 4096); for (var j = t0; j < u.length; j++) tail += String.fromCharCode(u[j]);
     var e = tail.lastIndexOf('%%EOF'); if (e >= 0) fi = t0 + e + 5;
     return u.slice(p, fi);
@@ -273,7 +275,11 @@ finestra('Extracte bancari → Diari', 'apunt', [['sortir', 'Sortir', 'href:inic
     fs.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     fs.reduce(function (p, f) {
       return p.then(function () { return f.arrayBuffer(); }).then(function (buf) {
-        var b = pdfDe(buf); if (!b) { avisos.push(f.name + ': ' + TX.nopdf); return; }
+        var b = pdfDe(buf);
+        if (!b) {   // 2.146: per saber què arriba (mida i com comença)
+          var u0 = new Uint8Array(buf), c0 = ''; for (var q = 0; q < Math.min(40, u0.length); q++) c0 += u0[q] >= 32 && u0[q] < 127 ? String.fromCharCode(u0[q]) : '.';
+          avisos.push(f.name + ': ' + TX.nopdf + ' (' + u0.length + ' bytes · «' + c0 + '»)'); return;
+        }
         return linies(b).then(function (ls) { var r = bbva(ls, f.name); if (!r.movs.length) r = bbvaWeb(ls, f.name); tots = tots.concat(r.movs); if (r.avis) avisos.push(r.avis); });
       }).catch(function (e) { avisos.push(f.name + ': ' + (e && e.message || e)); });
     }, Promise.resolve()).then(function () {
