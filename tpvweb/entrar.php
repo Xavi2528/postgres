@@ -113,6 +113,13 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
         };
         if (isset($_GET['tornar'])) unset($_SESSION['ent_tie']);
         if (!empty($_SESSION['ent_tie'])) foreach ($tiendas as $t) if ((int)$t['id'] === (int)$_SESSION['ent_tie'] && $esCaixa($t)) $entTie = $t;
+        // 3.23 (l'usuari: «a la botiga, si ja ha entrat no hauria de demanar la botiga, igual que no la demana a l'empresa; ja hi ha el botó per
+        // canviar de botiga i d'empresa»): l'aparell ja és la CAIXA d'una botiga concreta → aquesta botiga, sense demanar-la.
+        // Es demana igual: terminal de «Totes les botigues» (em_tie 0), aparell nou, «Tornar» o el botó de canviar botiga (?botiga=1).
+        if (!$entTie && !isset($_GET['tornar']) && !isset($_GET['botiga']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+            $s = $pdG->prepare("SELECT em_tie FROM `$bdG`.terminal WHERE em_disp = ? AND em_tpv = 1 AND em_tie > 0 ORDER BY em_ter LIMIT 1"); $s->execute([$dispG]);
+            if ($r = $s->fetch()) { $t = $tiePerCodi((int)$r['em_tie']); if ($t && !empty($t['en_empresa'])) { $entTie = $t; $_SESSION['ent_tie'] = (int)$t['id']; } }
+        }
         // 25/11/2026: s'acaba d'autoritzar amb la llave maestra i no surt com a caixa: es diu per què (abans tornava a començar sense dir res)
         if (!$entTie && !empty($_SESSION['ent_auth_disp']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
             $gErr = $_SESSION['ent_auth_disp'] !== $dispG
