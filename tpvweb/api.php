@@ -726,7 +726,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $pv = q1('SELECT pv1 FROM t11tar WHERE art_cod = ? AND art_tar = ?', [$art['art_cod'], $tar]) ?: q1('SELECT pv1 FROM t11tar WHERE art_cod = ? AND art_tar = 1', [$art['art_cod']]);
             $pre = round((float)($pv['pv1'] ?? 0), 4);
             if ($pre <= 0) $pre = round(max(0.0, (float)($l['pre'] ?? 0)), 2);   // sin precio en tarifa: usa el tecleado
-            $po = ofer_preu((int)$art['art_cod'], date('Y-m-d')); if ($po !== null) $pre = round($po, 4);   // 3.13: preu de l'oferta d'avui
+            $po = ofer_preu((int)$art['art_cod'], date('Y-m-d'), $tar); if ($po !== null) $pre = round($po, 4);   // 3.13/3.18: preu de l'oferta d'avui (el de l'article mare)
         }
         $imp = round($can * $pre, 2); $tot += $imp;
         $lineas[] = [$art, $can, $pre, $imp, $tar];
@@ -1020,7 +1020,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $art = q1('SELECT art_cod, art_des, art_ven FROM t11art WHERE art_cod = ?', [(int)($l['art'] ?? 0)]);
         $can = round((float)($l['can'] ?? 0), 3); $pre = round((float)($l['pre'] ?? 0), 4);
         if (!$art || $can <= 0 || $can > 9999 || $pre < 0) json_out(['error' => 'Línea ' . ($i + 1) . ' no válida.'], 400);
-        $po = ofer_preu((int)$art['art_cod'], $fecha); if ($po !== null) $pre = round($po, 4);   // 3.13: preu de l'oferta del dia d'entrega
+        $po = ofer_preu((int)$art['art_cod'], $fecha, max(1, (int)($l['tar'] ?? 1))); if ($po !== null) $pre = round($po, 4);   // 3.13/3.18: preu de l'oferta del dia d'entrega (el de l'article mare)
         $imp = round($can * $pre, 2); $tot += $imp; $ls[] = [$art, $can, $pre, $imp, (string)max(1, (int)($l['tar'] ?? 1))];
     }
     // 3.13: DIADES / OFERTES: encàrrecs (pel dia d'entrega) + vendes no poden passar de la quantitat màxima

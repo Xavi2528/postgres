@@ -5,7 +5,7 @@
 // mida gran» · «de l'1 al 8 de gener només aquesta quantitat» · «a l'oferta podem posar el preu i els dies que dura, i tot el que
 // hi estigui, vendes i encàrrecs, no pot superar la quantitat estipulada».
 //   - L'article «pare» (p. ex. Roscó petit) porta a Compost TPV els articles que compten (sucre, crema, nata). La Quantitat de cada
-//     línia és quant compta cada unitat (buit = 1). «Preu oferta» = preu a la caixa durant les dates (buit = el de la tarifa).
+//     línia és quant compta cada unitat (buit = 1). 2.128: sense preu per línia; a l'Oferta es cobren al preu de l'article mare.
 //   - art_control: art_cod (el pare), tipus C = Compost (sense control) / D = Diada / O = Oferta, fec1..fec2, maxim (totes les botigues).
 //   - Compta (2.120): totes les vendes de la caixa dins les dates + encàrrecs amb data d'entrega dins les dates encara no recollits
 //     (ofertes_ticenc.enc, la omple el TPV en cobrar la recollida). La caixa (tpvweb/inc/ofertes.php) no deixa passar-se'n sense codi d'administrador.

@@ -31,6 +31,11 @@ return [
     'Comptaquilòmetres' => 'Cuentakilómetros', 'Sortidor' => 'Surtidor', 'Tiquet' => 'Ticket',
     'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
     'Instal·lar l\'app al mòbil' => 'Instalar la app en el móvil',   // 2.127
+    'Inserir article' => 'Insertar artículo', 'Esborrar línia' => 'Borrar línea', 'Esborrar la línia triada' => 'Borrar la línea escogida', 'Cercar article de venda' => 'Buscar artículo de venta',   // 2.128
+    'Toca primer la línia que vols esborrar.' => 'Toca primero la línea que quieres borrar.',
+    'Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1).'
+        => 'Diada / Oferta: entre las fechas, las ventas y los encargos (por la fecha de entrega) de los artículos de la lista no pueden pasar de la cantidad máxima; la caja pide el código de un administrador para pasarse. Cantidad de cada línea = cuánto cuenta cada unidad (vacío = 1).',
+    'Oferta: durant les dates, els articles de la llista es cobren al preu d\'aquest article (el mare); Diada: al seu preu.' => 'Oferta: durante las fechas, los artículos de la lista se cobran al precio de este artículo (el madre); Diada: a su precio.',
     'Copiar Article' => 'Copiar Artículo', 'Copiar' => 'Copiar', 'Copiar de' => 'Copiar de', 'Article nou' => 'Artículo nuevo', 'ALTA' => 'ALTA', 'MODIFICAR' => 'MODIFICAR', 'no existeix' => 'no existe',   // 2.126
     'Article copiat de' => 'Artículo copiado de', '«Copiar de»: aquest article no existeix.' => '«Copiar de»: este artículo no existe.', 'Posa el codi de l\'article nou.' => 'Pon el código del artículo nuevo.',
     'El codi nou és el mateix que el de l\'article que es copia.' => 'El código nuevo es el mismo que el del artículo que se copia.', 'ja existeix: confirma que el vols modificar.' => 'ya existe: confirma que lo quieres modificar.',

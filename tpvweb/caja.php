@@ -520,13 +520,14 @@ function pintaGrupos() {
 $('groups').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; scr = {tip: 'C', cai: b.dataset.g, n: 1}; pintaGrupos(); pintaGrid(); };
 
 // 3.13: preu d'OFERTA (Oficina › article › Compost TPV) del dia: el d'avui, o el dia d'entrega si s'està fent / modificant un encàrrec
-function preuOferta(art) {
+// 3.18: el preu és el de l'article MARE de l'Oferta, per tarifa (o.p[art] = {tarifa: preu})
+function preuOferta(art, tar) {
   const f = encNou && encNou.fec ? encNou.fec : (encRef && encRef.mod && encRef.fec ? encRef.fec : isoD(new Date()));
-  for (const o of (D.ofer || [])) if (f >= o.f1 && f <= o.f2 && o.p[art] !== undefined) return +o.p[art];
+  for (const o of (D.ofer || [])) { const pm = o.p[art]; if (f >= o.f1 && f <= o.f2 && pm) { const v = pm[tar] ?? pm[1]; if (v !== undefined) return +v; } }
   return null;
 }
 function precioArt(art, tar) {
-  const po = preuOferta(art); if (po !== null) return po;
+  const po = preuOferta(art, tar); if (po !== null) return po;
   const p = D.precios[art]; if (!p) return null;
   const v = p[tar] ?? p[1]; return v === undefined ? null : v;
 }

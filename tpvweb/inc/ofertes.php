@@ -15,41 +15,63 @@ function ofer_base(): string {
     static $b = null; if ($b !== null) return $b;
     $b = directa_oficina() ? base_empresa() : '';
     if ($b === '') return $b;
-    try { q("SELECT art_pre FROM `$b`.cen_t11artm LIMIT 1"); q("SELECT 1 FROM `$b`.art_control LIMIT 1"); } catch (Throwable $e) { $b = ''; }
+    try { q("SELECT 1 FROM `$b`.art_control LIMIT 1"); } catch (Throwable $e) { $b = ''; }
     return $b;
 }
-/** Grups (article pare) vigents el dia $f: [pare => ['nom', 'tipus', 'maxim', 'f1', 'f2', 'arts' => [art => ['m' => quant compta, 'p' => preu|null]]]]. */
+/** Període de tarifa d'avui (1..7) de l'Oficina (artconf), com articles_oficina(). */
+function ofer_periode(): int {
+    static $per = null; if ($per !== null) return $per;
+    $per = 1; $B = ofer_base(); if ($B === '') return $per; $avui = date('Y-m-d');
+    try { $c = q1("SELECT * FROM `$B`.artconf LIMIT 1") ?? [];
+          for ($i = 1; $i <= 7; $i++) if (!empty($c['art_fec' . $i]) && $c['art_fec' . $i] <= $avui && (empty($c['art_fec' . $i . 'f']) || $c['art_fec' . $i . 'f'] >= $avui)) $per = $i; } catch (Throwable $e) {}
+    return $per;
+}
+/** 3.18 (l'usuari: «només va codi i quantitat, no preu: el preu és el de l'article mare»): preus de l'article MARE per tarifa [tar => preu]. */
+function ofer_preus_mare(int $mare): array {
+    static $c = []; if (isset($c[$mare])) return $c[$mare];
+    $B = ofer_base(); if ($B === '') return $c[$mare] = [];
+    $o = []; $per = ofer_periode();
+    try { foreach (q("SELECT art_tar, pv$per p FROM `$B`.artpreu WHERE art_cod = ?", [$mare]) as $r) if ((float)$r['p'] > 0) $o[(int)$r['art_tar']] = (float)$r['p']; }
+    catch (Throwable $e) { error_log('tpvweb ofertes preu mare: ' . $e->getMessage()); }
+    return $c[$mare] = $o;
+}
+/** Grups (article mare) vigents el dia $f: [mare => ['nom', 'tipus', 'maxim', 'f1', 'f2', 'arts' => [art => ['m' => quant compta]]]]. */
 function ofer_grups(string $f): array {
     static $c = []; if (isset($c[$f])) return $c[$f];
     $B = ofer_base(); if ($B === '') return $c[$f] = [];
     $g = [];
     try {
-        foreach (q("SELECT c.art_cod id, c.tipus, c.maxim, c.fec1, c.fec2, a.art_des nom, m.art_codm, m.art_can, m.art_pre
+        foreach (q("SELECT c.art_cod id, c.tipus, c.maxim, c.fec1, c.fec2, a.art_des nom, m.art_codm, m.art_can
                     FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod LEFT JOIN `$B`.articles a ON a.art_cod = c.art_cod
                     WHERE c.tipus IN ('D', 'O') AND c.fec1 <= ? AND (c.fec2 IS NULL OR c.fec2 >= ?)", [$f, $f]) as $r) {   // 3.15: sense «Al dia» = sense final
             $id = (int)$r['id'];
             $g[$id] ??= ['nom' => trim((string)($r['nom'] ?? '')) ?: ('Article ' . $id), 'tipus' => (string)$r['tipus'], 'maxim' => $r['maxim'] === null ? null : (float)$r['maxim'],
                          'f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'arts' => []];
-            $g[$id]['arts'][(int)$r['art_codm']] = ['m' => (float)$r['art_can'] > 0 ? (float)$r['art_can'] : 1.0, 'p' => $r['art_pre'] === null || (float)$r['art_pre'] <= 0 ? null : (float)$r['art_pre']];
+            $g[$id]['arts'][(int)$r['art_codm']] = ['m' => (float)$r['art_can'] > 0 ? (float)$r['art_can'] : 1.0];
         }
     } catch (Throwable $e) { error_log('tpvweb ofertes: ' . $e->getMessage()); }
     return $c[$f] = $g;
 }
-/** Preu d'oferta d'un article el dia $f (null = no n'hi ha: el de la tarifa). */
-function ofer_preu(int $art, string $f): ?float {
-    foreach (ofer_grups($f) as $g) if (isset($g['arts'][$art]) && $g['arts'][$art]['p'] !== null) return $g['arts'][$art]['p'];
+/** Preu d'oferta d'un article el dia $f amb la tarifa $tar (null = no n'hi ha: el de la tarifa): el de l'article MARE d'una Oferta. */
+function ofer_preu(int $art, string $f, int $tar = 1): ?float {
+    foreach (ofer_grups($f) as $mare => $g) {
+        if ($g['tipus'] !== 'O' || !isset($g['arts'][$art])) continue;
+        $p = ofer_preus_mare((int)$mare); $v = $p[$tar] ?? $p[1] ?? null;
+        if ($v !== null) return $v;
+    }
     return null;
 }
 /** Preus d'oferta per a la caixa, de les dates d'avui en endavant (un encàrrec per a més endavant agafa el del dia d'entrega):
- *  [['f1', 'f2', 'p' => {art: preu}]]. */
+ *  [['f1', 'f2', 'p' => {art: {tarifa: preu}}]] — el preu de l'article MARE de cada Oferta. */
 function ofer_preus_caixa(): array {
     $B = ofer_base(); if ($B === '') return [];
     $o = [];
     try {
-        foreach (q("SELECT c.art_cod id, c.fec1, c.fec2, m.art_codm, m.art_pre FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod
-                    WHERE c.tipus IN ('D', 'O') AND (c.fec2 IS NULL OR c.fec2 >= ?) AND m.art_pre > 0", [date('Y-m-d')]) as $r) {
-            $id = (int)$r['id']; $o[$id] ??= ['f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'p' => []];
-            $o[$id]['p'][(int)$r['art_codm']] = (float)$r['art_pre'];
+        foreach (q("SELECT c.art_cod id, c.fec1, c.fec2, m.art_codm FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod
+                    WHERE c.tipus = 'O' AND (c.fec2 IS NULL OR c.fec2 >= ?)", [date('Y-m-d')]) as $r) {
+            $id = (int)$r['id']; $pm = ofer_preus_mare($id); if (!$pm) continue;
+            $o[$id] ??= ['f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'p' => []];
+            $o[$id]['p'][(int)$r['art_codm']] = (object)$pm;
         }
     } catch (Throwable $e) { error_log('tpvweb ofertes: ' . $e->getMessage()); }
     return array_map(fn($x) => ['f1' => $x['f1'], 'f2' => $x['f2'], 'p' => (object)$x['p']], array_values($o));

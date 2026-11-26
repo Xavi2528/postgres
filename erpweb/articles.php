@@ -288,12 +288,37 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 </section>
 
 <section id="cm" class="pest" role="tabpanel" hidden>
-  <?= rej_cap('cm', ['Art.' => '', 'Nom' => '', 'Quantitat' => 'n', 'Preu oferta' => 'n'], 'estret') ?>
+<?php // 2.128 (l'usuari): «en donar d'alta un compost hi ha d'haver un inserir article i esborrar de les línies del compost; només va codi i
+      // quantitat, no preu: el preu és el de l'article mare» → fora la columna «Preu oferta»; botons Inserir / Esborrar com FACWIN ?>
+  <div class="cmbox"><div>
+  <?= rej_cap('cm', ['Art.' => '', 'Nom' => '', 'Quantitat' => 'n'], 'estret') ?>
 <?php $i = 0; foreach (array_merge($filCM, $blanques) as $r): $n = "cm[$i]"; $e = !empty($r); ?>
-   <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_in($n . '[art]', $r['art_codm'] ?? '', 8, ' inputmode="numeric" class="n" data-cerca="articles" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '"') ?></td>
-    <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_n($n . '[pre]', $r['art_pre'] ?? null, 2, 9, ' title="' . h(t('Preu a la caixa durant les dates (buit = el de la tarifa)')) . '"') ?></td><td><?= rej_x($n, $e) ?></td></tr>
+   <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_in($n . '[art]', $r['art_codm'] ?? '', 8, ' inputmode="numeric" class="n" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="' . h(t('Cercar article de venda')) . ' (F2)" title="F2: ' . h(t('Cercar article de venda')) . '"') ?></td>
+    <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
-  <?= rej_fi() ?>
+  <?= rej_fi() ?></div>
+  <div class="cmbot"><button type="button" id="cmIns" title="<?= h(t('Inserir article')) ?>"><?= icona_f('cercar', 30) ?><span><?= h(t('Inserir article')) ?></span></button>
+   <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><?= icona_f('esborrar', 30) ?><span><?= h(t('Esborrar línia')) ?></span></button></div></div>
+  <style>.cmbox{display:flex;gap:12px;align-items:flex-start}.cmbot{display:flex;flex-direction:column;gap:8px}.cmbot button{display:flex;align-items:center;gap:6px;padding:4px 10px;cursor:pointer;background:#fff;border:1px solid #9fb3d6;border-radius:4px;font-weight:600}
+   #cm tr.cmsel td{background:#dbe7fb}</style>
+  <script>
+  (function () {   // Inserir: cerca d'article a la primera línia buida (després es posa la quantitat); Esborrar: la línia triada (es treu en desar)
+    var t = document.querySelector('#cm table.rej-ed'); if (!t) return; var tb = t.tBodies[0], sel = null;
+    tb.addEventListener('focusin', function (e) { var tr = e.target.closest('tr'); if (!tr) return; if (sel) sel.classList.remove('cmsel'); sel = tr; tr.classList.add('cmsel'); });
+    document.getElementById('cmIns').onclick = function () {
+      var buida = [].filter.call(tb.rows, function (r) { var a = r.querySelector('input[name$="[art]"]'); return a && !a.value.trim() && !r.classList.contains('esb'); })[0];
+      if (!buida) return; var a = buida.querySelector('input[name$="[art]"]'), q = buida.querySelector('input[name$="[can]"]');
+      var fi = function () { a.removeEventListener('change', fi); if (a.value.trim() && q) { q.focus(); q.select(); } };
+      a.addEventListener('change', fi); a.focus(); if (window.erpCercaCamp) window.erpCercaCamp(a);
+    };
+    document.getElementById('cmEsb').onclick = function () {
+      if (!sel || sel.parentNode !== tb) { alert(<?= json_encode(t('Toca primer la línia que vols esborrar.'), JSON_UNESCAPED_UNICODE) ?>); return; }
+      var x = sel.querySelector('input[name$="[x]"]');
+      if (x) { x.checked = true; sel.classList.add('esb'); x.dispatchEvent(new Event('change', {bubbles: true})); }   // línia desada: s'esborra en desar
+      else { sel.querySelectorAll('input:not([type=hidden])').forEach(function (i) { i.value = ''; }); var nr = sel.querySelector('td.nomref'); if (nr) nr.textContent = ''; }
+    };
+  })();
+  </script>
   <?= f_num('art_bl', 'Compost Nº Articles lliures', $f) ?><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small>
 <?php   // 2.119: marca Compost / Diada / Oferta entre dates, amb la quantitat màxima (vendes + encàrrecs de totes les botigues)
   $ac = null; try { $ac = !$buida && !$altaNova ? actl_llegir($cod) : null; } catch (Throwable $e) {}
@@ -307,7 +332,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
    <p class="actlp"><b><?= h(t('Portats')) ?>: <?= $fn($po['tot']) ?><?= $ac['maxim'] !== null ? ' ' . h(t('de')) . ' ' . $fn($ac['maxim']) . ' · ' . h(t('queden')) . ' ' . $fn(max(0, (float)$ac['maxim'] - $po['tot'])) : '' ?></b>
     <span class="mut">(<?= h(t('encàrrecs')) ?> <?= $fn($po['enc']) ?> · <?= h(t('vendes')) ?> <?= $fn($po['ven']) ?> · <?= h(t('totes les botigues')) ?>)</span></p>
 <?php endif; ?>
-   <p class="mut"><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1). Preu oferta = preu a la caixa durant les dates.')) ?> <?= h(t('«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.')) ?>
+   <p class="mut"><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1).')) ?> <?= h(t('Oferta: durant les dates, els articles de la llista es cobren al preu d\'aquest article (el mare); Diada: al seu preu.')) ?> <?= h(t('«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.')) ?>
     <?= h(t('Compost (com el tpvwin): a la caixa l\'article surt al seu preu; els de la llista amb Quantitat entren sols a 0 €, i dels de Quantitat 0 se n\'escullen tants com «Compost Nº Articles lliures». L\'estoc es descompta dels de la llista i el seu cost passa a l\'article compost.')) ?></p>
   </fieldset>
   <style>.actl{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end;border:1px solid #9fb3d6;border-radius:4px;padding:6px 10px}.actl legend{font-weight:700;color:#1d3f73}.actl p{flex-basis:100%;margin:4px 0 0}.actl .actlp b{color:#1d56a5}</style>
