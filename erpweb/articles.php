@@ -293,7 +293,8 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
   <div class="cmbox"><div class="cmesq">
   <?= rej_cap('cm', ['Art.' => '', 'Nom' => '', 'Quantitat' => 'n'], 'estret') ?>
 <?php // 2.132 (l'usuari): «necessitem almenys 5 o 6 línies i després desplaçament» → com a mínim 6 files (les que falten, en blanc) i barra
-      $i = 0; foreach (array_merge($filCM, array_fill(0, max(2, 6 - count($filCM)), [])) as $r): $n = "cm[$i]"; $e = !empty($r); ?>
+      // 2.134 (l'usuari: «hi caben més línies fins arribar a baix»): la llista baixa fins al final de la pantalla
+      $i = 0; foreach (array_merge($filCM, array_fill(0, max(2, 14 - count($filCM)), [])) as $r): $n = "cm[$i]"; $e = !empty($r); ?>
    <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_in($n . '[art]', $r['art_codm'] ?? '', 8, ' inputmode="numeric" class="n" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="' . h(t('Cercar article de venda')) . ' (F2)" title="F2: ' . h(t('Cercar article de venda')) . '"') ?></td>
     <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
@@ -304,7 +305,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
    <button type="button" id="cmCer" title="<?= h(t('Cercar l\'article de la línia triada (F2)')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="#1d56a5" stroke-width="2.6"/><path d="M14.6 14.6L21 21" stroke="#1d56a5" stroke-width="3.2" stroke-linecap="round"/></svg><span><?= h(t('Cercar')) ?></span></button>
    <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 12h16" stroke="#c62828" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Esborrar línia')) ?></span></button>
    <div class="cmll"><?= f_num('art_bl', 'Compost Nº Articles lliures', $f, 5) ?><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small></div></div>
-  <style>.cmbox{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.cmbox>.cmesq{flex:0 1 560px;min-width:420px}.cmbox .rej.rejed{max-width:none;width:100%;height:190px;overflow-y:auto}.cmbox .rej.rejed thead th{position:sticky;top:0;z-index:1}.cmbox .rej.rejed table{width:100%}
+  <style>.cmbox{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.cmbox>.cmesq{flex:0 1 560px;min-width:420px}.cmbox .rej.rejed{max-width:none;width:100%;height:max(190px,calc(100vh - 310px));overflow-y:auto}.cmbox .rej.rejed thead th{position:sticky;top:0;z-index:1}.cmbox .rej.rejed table{width:100%}
    .cmbox th:nth-child(1),.cmbox td:nth-child(1){width:11ch}.cmbox th:nth-child(3),.cmbox td:nth-child(3){width:11ch}.cmbox th:last-child,.cmbox td:last-child{width:4ch}
    .cmbot{display:flex;flex-direction:column;gap:8px}.cmbot button{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;background:#fff;border:1px solid #9fb3d6;border-radius:4px;font-weight:600;white-space:nowrap}
    .cmbot button span{display:inline!important;position:static!important;width:auto!important;height:auto!important;clip:auto!important;color:#1d3f73;font-size:14px}
