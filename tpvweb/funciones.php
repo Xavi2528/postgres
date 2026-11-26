@@ -31,7 +31,7 @@ $tiles = [
 foreach ($tiles as &$tl) {
     if (!is_array($tl)) continue;
     if (!term_es_mare() && in_array($tl[2], ['rebre.php', 'central.php'], true)) { $tl[2] = null; $tl[4] = 'Només des del terminal mare'; }
-    if (!term_pot_tancar() && in_array($tl[2], ['cerrar.php', 'torn.php', 'torn.php?m=tancar'], true)) { $tl[2] = null; $tl[4] = 'Aquest terminal fa servir el Z del terminal mare'; }
+    if (!term_pot_tancar() && in_array($tl[2], ['cerrar.php', 'torn.php', 'torn.php?m=tancar'], true)) { $tl[2] = null; $tl[4] = "Aquest terminal fa servir el Z del terminal mare (Sense Tancament de Caixa, 1 Z): la caixa es tanca des del terminal mare.\nPer tancar-la des d'aquí: Funcions › GESTIO › Terminals, treure la marca «Sense Tancament de Caixa (1 Z)» d'aquest terminal."; }
 }
 unset($tl);
 ?>

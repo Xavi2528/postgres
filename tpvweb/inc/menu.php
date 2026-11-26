@@ -27,7 +27,8 @@ function menu_tiles(array $tiles, string $sortir): void {
         $in = ($ic !== '' ? '<span class="ic">' . $ic . '</span>' : '') . '<span' . ($ic === '' ? ' class="gr"' : '') . '>' . $t . '</span>';
         if ($ok) echo '<a href="' . h($u) . '">' . $in . '</a>';
         elseif ($u !== null && $perm > 0) echo '<a class="np" href="funciones.php?clau=' . $perm . '" title="' . h($tit) . '">' . $in . '</a>';   // sin permiso: pide la llave maestra
-        else echo '<div class="t off" title="' . h($tit) . '">' . $in . '</div>';
+        // 3.20 (l'usuari: «no em deixa tancar caixa i no surt cap missatge»): en tocar un botó en gris, surt el motiu (abans només passant-hi el ratolí)
+        else echo '<div class="t off" title="' . h($tit) . '" onclick="alert(this.title)" style="cursor:pointer">' . $in . '</div>';
     }
     echo '</div>';
 }
