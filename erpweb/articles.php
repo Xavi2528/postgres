@@ -292,7 +292,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
     <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_n($n . '[pre]', $r['art_pre'] ?? null, 2, 9, ' title="' . h(t('Preu a la caixa durant les dates (buit = el de la tarifa)')) . '"') ?></td><td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
   <?= rej_fi() ?>
-  <?= f_num('art_bl', 'Compost Nº Articles lliures', $f) ?>
+<?php // 2.123 (l'usuari): fora «Compost Nº Articles lliures» (art_bl): no es fa servir, el nombre per triar és «Se n'escullen» ?>
 <?php   // 2.119: marca Compost / Diada / Oferta entre dates, amb la quantitat màxima (vendes + encàrrecs de totes les botigues)
   $ac = null; try { $ac = !$buida && !$altaNova ? actl_llegir($cod) : null; } catch (Throwable $e) {}
   $acT = (string)($ac['tipus'] ?? 'C'); ?>
