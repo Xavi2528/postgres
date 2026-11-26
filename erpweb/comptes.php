@@ -4,8 +4,8 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
-$m = in_array($_GET['m'] ?? '', ['major', 'sumes', 'pig', 'sit', 'dif'], true) ? $_GET['m'] : 'sumes';
-$titol = ['major' => 'Llistat Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'dif' => 'Diferències Sumes Saldos i Previsió'][$m];
+$m = in_array($_GET['m'] ?? '', ['major', 'sumes', 'pig', 'sit', 'dif', 'diari'], true) ? $_GET['m'] : 'sumes';
+$titol = ['diari' => 'Llistat Llibre Diari', 'major' => 'Llistat Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'dif' => 'Diferències Sumes Saldos i Previsió'][$m];
 $any = any_actual(); $f = ficha_empresa();
 $ini = (string)($f['g_fei'] ?? "$any-01-01"); $fi = (string)($f['g_fef'] ?? "$any-12-31");
 head($titol);
@@ -13,12 +13,17 @@ finestra($titol, 'major', llistat_botons());
 ?>
 <form id="fitxa" class="fitxa comptes" onsubmit="return false" data-llistat="comptes_imp.php">
 <input type="hidden" name="m" value="<?= $m ?>">
-<nav class="gfmodes"><?php foreach (['sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'major' => 'Llistat Llibre Major', 'dif' => 'Diferències Sumes Saldos i Previsió'] as $mk => $mt) echo '<a href="comptes.php?m=' . $mk . '"' . ($mk === $m ? ' class="on"' : '') . '>' . h(t($mt)) . '</a>'; ?></nav>
+<nav class="gfmodes"><?php foreach (['sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'major' => 'Llistat Llibre Major', 'diari' => 'Llistat Llibre Diari', 'dif' => 'Diferències Sumes Saldos i Previsió'] as $mk => $mt) echo '<a href="comptes.php?m=' . $mk . '"' . ($mk === $m ? ' class="on"' : '') . '>' . h(t($mt)) . '</a>'; ?></nav>
 <div class="rs"><div class="col">
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
-    <?php if ($m === 'major' || $m === 'sumes' || $m === 'pig'): ?><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= h(substr($ini, 0, 10)) ?>" autofocus></label><?php endif; ?>
-    <label class="c"><span><?= h(t($m === 'major' || $m === 'sumes' || $m === 'pig' ? 'Final' : 'Fins a')) ?></span><input type="date" name="fin" value="<?= h(substr($fi, 0, 10)) ?>"></label></fieldset>
-  <?php if ($m === 'major' || $m === 'sumes'): ?>
+    <?php $dosDates = in_array($m, ['major', 'sumes', 'pig', 'diari'], true); ?>
+    <?php if ($dosDates): ?><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= h(substr($ini, 0, 10)) ?>" autofocus></label><?php endif; ?>
+    <label class="c"><span><?= h(t($dosDates ? 'Final' : 'Fins a')) ?></span><input type="date" name="fin" value="<?= h(substr($fi, 0, 10)) ?>"></label></fieldset>
+  <?php if ($m === 'diari'): // 2.113 (l'usuari): llistat d'apunts entre dates ?>
+  <fieldset class="caixeta"><legend><?= h(t('Apunt')) ?></legend>
+    <label class="c"><span><?= h(t('Inicial')) ?></span><input name="ap_i" class="n" inputmode="numeric" style="width:9ch"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="ap_f" class="n" inputmode="numeric" style="width:9ch"></label></fieldset>
+  <?php endif; ?>
+  <?php if ($m === 'major' || $m === 'sumes' || $m === 'diari'): ?>
   <fieldset class="caixeta"><legend><?= h(t('Subcompta')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input name="cta_i" style="width:11ch" data-cerca="subctes"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="cta_f" style="width:11ch" data-cerca="subctes"></label></fieldset>
   <?php endif; ?>
@@ -28,6 +33,9 @@ finestra($titol, 'major', llistat_botons());
   <?php elseif ($m === 'major'): ?>
   <label class="k"><input type="checkbox" name="salt" value="1"> <?= h(t('Salt de Pàgina')) ?> (<?= h(t('per subcompta')) ?>)</label>
   <label class="k"><input type="checkbox" name="buides" value="1"> <?= h(t('També les subcomptes sense moviments')) ?></label>
+  <?php elseif ($m === 'diari'): ?>
+  <label class="k"><input type="checkbox" name="salt" value="1"> <?= h(t('Salt de Pàgina')) ?> (<?= h(t('per apunt')) ?>)</label>
+  <p class="mut"><?= h(t('Cada apunt amb les seves línies, per data i número. Amb subcompta, només les línies d\'aquelles subcomptes.')) ?></p>
   <?php elseif ($m === 'dif'): ?>
   <fieldset class="caixeta fila"><legend><?= h(t('Tipus LListat')) ?></legend><label class="k"><input type="radio" name="qui" value="cli" checked> <?= h(t('Clients')) ?></label><label class="k"><input type="radio" name="qui" value="prov"> <?= h(t('Proveïdors')) ?></label></fieldset>
   <?php if (veu_serie()): ?><fieldset class="caixeta fila"><label class="k"><input type="checkbox" name="totes" value="1"> <?= h(t('Sèrie')) ?>: <?= h(t('Totes')) ?></label><select name="serie"><option>A</option><option>B</option></select></fieldset><?php endif; ?>

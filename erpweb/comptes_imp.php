@@ -6,8 +6,8 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
 require_login();
-$g = $_GET; $any = any_actual(); $m = in_array($g['m'] ?? '', ['major', 'sumes', 'pig', 'sit', 'dif'], true) ? $g['m'] : 'sumes';
-$titol = t(['major' => 'Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'dif' => 'Diferències Sumes Saldos i Previsió'][$m]);
+$g = $_GET; $any = any_actual(); $m = in_array($g['m'] ?? '', ['major', 'sumes', 'pig', 'sit', 'dif', 'diari'], true) ? $g['m'] : 'sumes';
+$titol = t(['diari' => 'Llibre Diari', 'major' => 'Llibre Major', 'sumes' => 'Sumes i Saldos', 'pig' => 'Compte de Pèrdues i Guanys', 'sit' => 'Balanç de Situació', 'dif' => 'Diferències Sumes Saldos i Previsió'][$m]);
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : "$any-01-01";
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : "$any-12-31";
 $tips = empty($g['regul']) ? ' AND COALESCE(lin_tip, 0) NOT IN (10, 11)' : '';
@@ -46,6 +46,28 @@ try {
             $files[] = '<tr><td>' . h((string)$c) . '</td><td>' . h($noms[$c] ?? '') . '</td><td class="n">' . $en($s1) . '</td><td class="n">' . $en($p1) . '</td><td class="n"><b>' . $en($s1 - $p1) . '</b></td></tr>'; }
         if ($files) $files[] = '<tr class="ltot"><td></td><td>' . h(t('TOTAL')) . '</td><td class="n">' . $en($tS) . '</td><td class="n">' . $en($tP) . '</td><td class="n">' . $en($tS - $tP) . '</td></tr>';
         else $files[] = '<tr><td colspan="5">' . h(t('Totes les subcomptes quadren amb la previsió.')) . '</td></tr>';
+    } elseif ($m === 'diari') {
+        // ---- Llibre Diari (2.113, l'usuari: «falta en contabilidad un listado de asientos entre fechas»): cada apunt amb les seves línies,
+        //      per data i número d'apunt, amb el total de cada apunt i el total general
+        $cols = '<colgroup><col style="width:24mm"><col style="width:46mm"><col><col style="width:24mm"><col style="width:24mm"></colgroup><thead><tr><th>' . h(t('Subcompta')) . '</th><th>' . h(t('Descripció')) . '</th><th>' . h(t('Concepte')) . '</th><th class="n">' . h(t('Deure')) . '</th><th class="n">' . h(t('Haver')) . '</th></tr></thead>';
+        $cap = fn($n) => $capBase($n, $dd($des) . ' ' . t('a') . ' ' . $dd($fin), $cols);
+        $wa = ''; $pa = [];
+        if (ctype_digit($cta('ap_i'))) { $wa .= ' AND lin_doc >= ?'; $pa[] = (int)$cta('ap_i'); } if (ctype_digit($cta('ap_f'))) { $wa .= ' AND lin_doc <= ?'; $pa[] = (int)$cta('ap_f'); }
+        $rs = q("SELECT lin_doc, lin_fec, lin_num, lin_cta, lin_des, lin_deb, lin_hab FROM diario WHERE `any` = ? AND lin_fec BETWEEN ? AND ? $tips $wc $wa ORDER BY lin_fec, lin_doc, lin_num", array_merge([$any, $des, $fin], $pc, $pa));
+        $tD = $tH = 0.0; $sd = $sh = 0.0; $n = 0; $ap = null; $clau = null;
+        $total = fn(string $ap, float $d, float $h) => '<tr class="lsub"><td colspan="3">' . h(t('Total apunt')) . ' ' . h($ap) . (abs($d - $h) >= 0.005 ? ' · ' . h(t('NO QUADRA')) : '') . '</td><td class="n">' . $en($d) . '</td><td class="n">' . $en($h) . '</td></tr>';
+        foreach ($rs as $x) {
+            $k = (string)$x['lin_doc'] . '|' . (string)$x['lin_fec'];
+            if ($k !== $clau) {
+                if ($clau !== null) { $files[] = $total($ap, $sd, $sh); if (!empty($g['salt'])) $files[] = '__SALT__'; }
+                $clau = $k; $ap = (string)$x['lin_doc']; $sd = $sh = 0.0; $n++;
+                $files[] = '<tr class="lgrup"><td colspan="5">' . h(t('Apunt')) . ' ' . h($ap) . ' · ' . $dd((string)$x['lin_fec']) . '</td></tr>';
+            }
+            $sd += (float)$x['lin_deb']; $sh += (float)$x['lin_hab']; $tD += (float)$x['lin_deb']; $tH += (float)$x['lin_hab'];
+            $c = (string)$x['lin_cta'];
+            $files[] = '<tr><td>' . h($c) . '</td><td>' . h(mb_substr($noms[$c] ?? '', 0, 28)) . '</td><td>' . h((string)$x['lin_des']) . '</td><td class="n">' . $e0($x['lin_deb']) . '</td><td class="n">' . $e0($x['lin_hab']) . '</td></tr>';
+        }
+        if ($rs) { $files[] = $total($ap, $sd, $sh); $files[] = '<tr class="ltot"><td colspan="3">' . h(t('TOTAL')) . ' · ' . $n . ' ' . h(t('apunts')) . '</td><td class="n">' . $en($tD) . '</td><td class="n">' . $en($tH) . '</td></tr>'; }
     } elseif ($m === 'major') {
         // ---- Llibre Major ----
         $cols = '<colgroup><col style="width:18mm"><col style="width:14mm"><col><col style="width:24mm"><col style="width:24mm"><col style="width:26mm"></colgroup><thead><tr><th>' . h(t('Data')) . '</th><th>' . h(t('Apunt')) . '</th><th>' . h(t('Concepte')) . '</th><th class="n">' . h(t('Deure')) . '</th><th class="n">' . h(t('Haver')) . '</th><th class="n">' . h(t('Saldo')) . '</th></tr></thead>';
