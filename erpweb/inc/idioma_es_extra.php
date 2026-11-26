@@ -34,6 +34,7 @@ return [
     'Inserir article' => 'Insertar artículo', 'Esborrar línia' => 'Borrar línea', 'Esborrar la línia triada' => 'Borrar la línea escogida', 'Cercar article de venda' => 'Buscar artículo de venta',   // 2.128
     'Informació: Compost, Diada i Oferta' => 'Información: Compuesto, Diada y Oferta',
     'Configuració Pantalla' => 'Configuración Pantalla',   // 2.135
+    'Primer apunt' => 'Primer apunte', 'Apunt anterior' => 'Apunte anterior', 'Apunt següent' => 'Apunte siguiente', 'Darrer apunt' => 'Último apunte',   // 2.148
     'Extracte bancari → Diari' => 'Extracto bancario → Diario', 'Banc' => 'Banco', 'Extractes (PDF)' => 'Extractos (PDF)', 'Exercici' => 'Ejercicio', 'Passar al diari' => 'Pasar al diario',   // 2.145
     'Contrapartida' => 'Contrapartida', 'Estat' => 'Estado', 'Al diari' => 'En el diario', 'Falta' => 'Falta', 'Anul·lat (no es passa)' => 'Anulado (no se pasa)', 'après' => 'aprendido', 'regla' => 'regla',
     'Llegint els PDF...' => 'Leyendo los PDF...', 'Creuant amb el diari...' => 'Cruzando con el diario...', 'Els saldos quadren' => 'Los saldos cuadran', 'ATENCIÓ: el saldo no quadra a la línia' => 'ATENCIÓN: el saldo no cuadra en la línea',

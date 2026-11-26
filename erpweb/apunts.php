@@ -77,11 +77,17 @@ $tip = (int)($lin[0]['lin_tip'] ?? ($_SESSION['apunt_tip'] ?? 1));
 $noms = []; if ($lin) foreach (q('SELECT g_cod, g_des FROM subcta WHERE `any` = ? AND g_cod IN (' . implode(',', array_fill(0, count($lin), '?')) . ')', array_merge([$any], array_column($lin, 'lin_cta'))) as $x) $noms[$x['g_cod']] = $x['g_des'];
 $registre = ''; foreach ($lin as $l) if (!empty($l['lin_tras'])) { $registre = (string)substr((string)$l['lin_tras'], 2); break; }
 
+// 2.148 (l'usuari: «als apunts pots posar un inici, final, endavant, enrere»): primer, anterior, següent i darrer apunt de la sèrie
+$nav = q1("SELECT MIN(lin_doc) pri, MAX(lin_doc) dar, MAX(CASE WHEN lin_doc < ? THEN lin_doc END) ant, MIN(CASE WHEN lin_doc > ? THEN lin_doc END) seg FROM diario WHERE `any` = ? AND lin_ser = ?",
+          [$nou ? PHP_INT_MAX : $n, $nou ? PHP_INT_MAX : $n, $any, $ser]) ?? [];
+$navUrl = fn($x) => $x !== null && $x !== '' && (!$nou ? (int)$x !== (int)$n : true) ? 'href:apunts.php?s=' . $ser . '&n=' . (int)$x : null;
 head("Entrada d'Apunts");
 $avis = ($msg ? '<span class="okmsg" role="status">' . h($msg) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra("Entrada d'Apunts", 'apunt', array_merge(veu_serie() ? [['txt', 'Sèrie ' . $ser . ' (F9)', 'id:bser'], '|'] : [], [   // 1.65: F9 canvia de sèrie
     ['calendari', 'Ordenar'], ['nou', 'Banc'], ['obrir', 'Copiar'], ['mes', 'Inserir línia (Ins)', 'id:bins'], ['menys', 'Esborrar línia (F8)', 'id:bf8'], '|',
-    ['imprimir', 'Imprimir'], ['esborrar', "Esborrar l'apunt", $nou ? null : 'id:besb'], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['cercar', 'Cercar apunt (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['imprimir', 'Imprimir'], ['esborrar', "Esborrar l'apunt", $nou ? null : 'id:besb'], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], '|',
+    ['primer', 'Primer apunt', $navUrl($nav['pri'] ?? null)], ['ant', 'Apunt anterior', $navUrl($nav['ant'] ?? null)], ['seg', 'Apunt següent', $navUrl($nav['seg'] ?? null)], ['darrer', 'Darrer apunt', $navUrl($nav['dar'] ?? null)],
+    ['cercar', 'Cercar apunt (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ]), $avis);
 finestra_cerca('Cercar apunt', 'api.php?f=apunts&s=' . $ser, 'apunts.php?s=' . $ser . '&n=', 'Número, subcompta o concepte...');
 $fm = fn($x) => $x === null || $x === '' || (float)$x == 0 ? '' : rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.');
