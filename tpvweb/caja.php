@@ -635,28 +635,30 @@ async function fabComprova(art) {
   const r = await apiPost('fab_auto', {art: +art, can: n});
   toast(r && r.ok ? '🏭 ' + r.msg : ((r && r.error) || 'No s\'ha pogut fabricar.'));
 }
-// 3.16: PACK (Oficina › article › Compost TPV, «Pack a la caixa»): el pack entra al seu preu i els seus articles a 0 € (per l'estoc),
-// a sota del pack. Amb «Se n'escullen» surten les icones dels de la llista i se'n trien tants com diu (p. ex. 1 pasta de 3).
+// 3.17: COMPOST (Oficina › article › Compost TPV), com el tpvwin: el compost entra al seu preu; a sota, a 0 €, els de la llista amb
+// Quantitat (sols) i, dels de Quantitat 0, se n'escullen tants com «Compost Nº Articles lliures» (icones). Estoc i cost: els de la
+// llista (als llistats, l'article compost va a cost 0: el seu cost és la suma dels que el componen). pk = surt amb «└» sota el compost.
 const packBmp = art => { const r = (D.conf || []).find(x => +x[4] === +art && x[9]); return r ? r[9] : ''; };
-function packLinia(art, can, tar) {
+let packSeq = 0;
+function packLinia(art, can, tar, pid) {
   const A = D.arts[art]; if (!A) return;
-  lines.push({art, d: A[0], can: Math.round(can * 1000) / 1000, pre: 0, tar, man: 1, pk: 1}); sel = lines.length - 1; pintaTicket(); fabComprova(art);
+  lines.push({art, d: A[0], can: Math.round(can * 1000) / 1000, pre: 0, tar, man: 1, pk: pid}); sel = lines.length - 1; pintaTicket(); fabComprova(art);
 }
 function packOmple(pare, can, tar) {
-  const P = D.packs && D.packs[pare]; if (!P || !P.l || !P.l.length || can <= 0) return;
-  if (!(+P.n > 0)) { P.l.forEach(([a, m]) => packLinia(a, can * m, tar)); return; }
-  let falten = +P.n;
+  const P = D.packs && D.packs[pare]; if (!P || can <= 0 || (!(P.f || []).length && !(P.t || []).length)) return;
+  const pl = lines[lines.length - 1]; const pid = 'p' + (++packSeq); if (pl) pl.pid = pid;
+  (P.f || []).forEach(([a, m]) => packLinia(a, can * m, tar, pid));
+  let falten = +P.n || 0; if (!falten || !(P.t || []).length) return;
   const pinta = () => {
-    $('packTit').textContent = (D.arts[pare] ? D.arts[pare][0] : 'PACK') + (falten > 1 ? ' · tria\'n ' + falten : ' · tria\'n 1');
-    $('packL').innerHTML = P.l.map(([a]) => D.arts[a] ? `<button type="button" class="bt" data-pa="${a}">${img(packBmp(a))}<div class="t"><span>${esc(D.arts[a][0])}</span></div></button>` : '').join('');
+    $('packTit').textContent = (D.arts[pare] ? D.arts[pare][0] : 'COMPOST') + ' · TRIA\'N ' + falten;
+    $('packL').innerHTML = P.t.map(a => D.arts[a] ? `<button type="button" class="bt" data-pa="${a}">${img(packBmp(a))}<div class="t"><span>${esc(D.arts[a][0])}</span></div></button>` : '').join('');
   };
   $('packL').onclick = e => {
     const b = e.target.closest('[data-pa]'); if (!b) return;
-    const it = P.l.find(x => +x[0] === +b.dataset.pa); if (!it) return;
-    packLinia(it[0], can * it[1], tar);
+    packLinia(+b.dataset.pa, can, tar, pid);
     if (--falten <= 0) shut('mPack'); else pinta();
   };
-  $('packNo').onclick = () => shut('mPack');   // sense triar: el pack queda sol al tiquet (es pot esborrar)
+  $('packNo').onclick = () => shut('mPack');   // sense triar: el compost queda sense pasta (es pot esborrar)
   pinta(); open('mPack');
 }
 function addArt(art, btnTar, forcedQty) {

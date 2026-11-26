@@ -97,23 +97,26 @@ function ofer_comprova(array $lin, string $f, string $clau = '', ?int $noEnc = n
     }
     json_out(['error' => implode("\n", $falta), 'oferta' => 1, 'falta' => $falta], 409);
 }
-/** PACKS (3.16, marca Compost amb «Pack a la caixa»): [pare => ['n' => quants se n'escullen (0 = tots), 'l' => [[art, quant compta], ...]]].
- *  L'usuari: «compost de cafè amb llet, 2,50, i després afegim tres pastes però només en pot triar una: en agafar el cafè amb llet surten
- *  tres icones amb les diferents pastes i només en pots triar una, que no tindrà preu» · «s'ha de veure el pack». Només els articles que
- *  té aquesta botiga. */
+/** COMPOST a la caixa (3.17, com el tpvwin): [pare => ['n' => quants se n'escullen, 'f' => [[art, quantitat], ...], 't' => [art, ...]]].
+ *  L'usuari: «crearem un article Oferta esmorzar: un cafè i a escollir tres pastes; al compost posarem el cafè quantitat 1 i 4 pastes
+ *  amb el 0; Compost Nº Articles lliures 1 = només deixarà escollir una pasta. En teclejar l'oferta: Oferta esmorzar 1 pel preu, a
+ *  sota 1 cafè a 0 i ensenyarà les icones de les pastes a zero; se n'escull una i s'acaba la línia. Descompta d'estoc el cafè i la
+ *  pasta.» Cost (l'usuari): l'article compost va a cost 0 als llistats; el seu cost és la suma dels que el componen (erpweb/resum_imp.php).
+ *  f = els de Quantitat > 0 (entren sols); t = els de Quantitat 0 (per triar); n = articles.art_bl («Compost Nº Articles lliures»).
+ *  Els articles marcats Diada / Oferta (control de quantitat) no són compost. Només els articles que té aquesta botiga. */
 function ofer_packs(array $artsBotiga): array {
     $B = ofer_base(); if ($B === '') return [];
     $o = [];
     try {
-        foreach (q("SELECT c.art_cod, c.lliures, m.art_codm, m.art_can FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod
-                    WHERE c.tipus = 'C' AND c.pack = 1 ORDER BY c.art_cod, m.id") as $r) {
+        foreach (q("SELECT m.art_cod, a.art_bl, m.art_codm, m.art_can FROM `$B`.cen_t11artm m LEFT JOIN `$B`.articles a ON a.art_cod = m.art_cod
+                    LEFT JOIN `$B`.art_control c ON c.art_cod = m.art_cod WHERE COALESCE(c.tipus, 'C') = 'C' ORDER BY m.art_cod, m.id") as $r) {
             $p = (int)$r['art_cod']; $a = (int)$r['art_codm'];
             if (!isset($artsBotiga[$p]) || !isset($artsBotiga[$a])) continue;
-            $o[$p] ??= ['n' => max(0, (int)$r['lliures']), 'l' => []];
-            $o[$p]['l'][] = [$a, (float)$r['art_can'] > 0 ? (float)$r['art_can'] : 1.0];
+            $o[$p] ??= ['n' => max(0, (int)$r['art_bl']), 'f' => [], 't' => []];
+            if ((float)$r['art_can'] > 0) $o[$p]['f'][] = [$a, (float)$r['art_can']]; else $o[$p]['t'][] = $a;
         }
-    } catch (Throwable $e) { error_log('tpvweb packs: ' . $e->getMessage()); }   // l'Oficina encara no té la columna pack
-    foreach ($o as $p => $x) if ($x['n'] > count($x['l'])) $o[$p]['n'] = count($x['l']);
+    } catch (Throwable $e) { error_log('tpvweb compost: ' . $e->getMessage()); }
+    foreach ($o as $p => $x) $o[$p]['n'] = min($x['n'], count($x['t']));
     return $o;
 }
 /** Administrador: llave mestra o treballador amb el permís nº 30 («CRÈDIT / COMANDA FORN - ESBORRAR LÍNIES»), com anul·lar encàrrecs. */

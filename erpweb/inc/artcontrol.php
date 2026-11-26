@@ -21,13 +21,9 @@ function actl_taules(): void {
     ex('CREATE TABLE IF NOT EXISTS ofertes_ticenc (tienda SMALLINT NOT NULL, `any` SMALLINT NOT NULL, tpv_z INT NOT NULL, tpv_doc INT NOT NULL, enc INT NULL, PRIMARY KEY (tienda, `any`, tpv_z, tpv_doc)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'cen_t11artm' AND column_name = 'art_pre'"))
         ex('ALTER TABLE cen_t11artm ADD COLUMN art_pre DECIMAL(12,4) NULL');
-    // 2.122: PACK a la caixa (marca Compost): pack = 1 → en tocar l'article, el pack al seu preu i els seus articles a 0 €;
-    // lliures = quants se n'escullen de la llista (p. ex. 1 pasta de 3; buit = hi van tots)
-    if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'art_control' AND column_name = 'pack'"))
-        ex('ALTER TABLE art_control ADD COLUMN pack TINYINT NOT NULL DEFAULT 0, ADD COLUMN lliures INT NULL');
 }
 /** Control de l'article (o null). */
-function actl_llegir(int $cod): ?array { return q1('SELECT tipus, fec1, fec2, maxim, pack, lliures FROM art_control WHERE art_cod = ?', [$cod]); }
+function actl_llegir(int $cod): ?array { return q1('SELECT tipus, fec1, fec2, maxim FROM art_control WHERE art_cod = ?', [$cod]); }
 
 /** Desa la marca, les dates i el màxim de la pestanya (dins la transacció de l'article). */
 function actl_desar(int $cod): void {
@@ -47,20 +43,10 @@ function actl_desar(int $cod): void {
         if ($mx !== null && $mx <= 0) throw new RuntimeException(t('Compost TPV') . ': ' . t('la quantitat màxima ha de ser més gran que 0.'));
         if (!q1('SELECT 1 x FROM cen_t11artm WHERE art_cod = ? LIMIT 1', [$cod])) throw new RuntimeException(t('Compost TPV') . ': ' . t('posa a la llista els articles que compten.'));
     }
-    // 2.122: pack a la caixa (només marca Compost). L'usuari: «compost de cafè amb llet, 2,50, i després afegim tres pastes però
-    // només en pot triar una: en agafar el cafè amb llet surten tres icones amb les pastes i només en pots triar una, que no tindrà preu»
-    $pack = $tip === 'C' && !empty($_POST['actl_pack']) ? 1 : 0;
-    $ll = trim((string)($_POST['actl_ll'] ?? ''));
-    if ($ll !== '' && (!ctype_digit($ll) || (int)$ll < 1)) throw new RuntimeException(t('Compost TPV') . ': ' . t('«Se n\'escullen» ha de ser un número (1, 2...) o buit.'));
-    $ll = $pack && $ll !== '' ? (int)$ll : null;
-    if ($pack) {
-        $nl = (int)(q1('SELECT COUNT(*) n FROM cen_t11artm WHERE art_cod = ?', [$cod])['n'] ?? 0);
-        if (!$nl) throw new RuntimeException(t('Compost TPV') . ': ' . t('posa a la llista els articles del pack.'));
-        if ($ll !== null && $ll > $nl) throw new RuntimeException(t('Compost TPV') . ': ' . t('se n\'escullen més dels que hi ha a la llista.'));
-    }
-    if ($tip === 'C' && !$f1 && !$f2 && $mx === null && !$pack) { ex('DELETE FROM art_control WHERE art_cod = ?', [$cod]); return; }
-    ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim, pack, lliures) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim), pack = VALUES(pack), lliures = VALUES(lliures)',
-       [$cod, $tip, $f1, $f2, $mx, $pack, $ll]);
+    // 2.124: el Compost a la caixa va sol (com el tpvwin) amb «Compost Nº Articles lliures» (art_bl); les columnes pack / lliures de la 2.122 ja no es fan servir
+    if ($tip === 'C' && !$f1 && !$f2 && $mx === null) { ex('DELETE FROM art_control WHERE art_cod = ?', [$cod]); return; }
+    ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim)',
+       [$cod, $tip, $f1, $f2, $mx]);
 }
 
 /** El que ja porta (totes les botigues): ['enc' => encàrrecs encara no recollits, 'ven' => totes les vendes, 'tot' => suma].

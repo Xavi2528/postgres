@@ -30,6 +30,9 @@ return [
     'Foto tiquet' => 'Foto ticket', 'El mòbil demana la foto del tiquet (treu-la si va amb targeta)' => 'El móvil pide la foto del ticket (quítala si va con tarjeta)',
     'Comptaquilòmetres' => 'Cuentakilómetros', 'Sortidor' => 'Surtidor', 'Tiquet' => 'Ticket',
     'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
+    'Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen' => 'Cantidad 0 = para escoger en caja; libres = cuántos se escogen',   // 2.124
+    'Compost (com el tpvwin): a la caixa l\'article surt al seu preu; els de la llista amb Quantitat entren sols a 0 €, i dels de Quantitat 0 se n\'escullen tants com «Compost Nº Articles lliures». L\'estoc es descompta dels de la llista i el seu cost passa a l\'article compost.'
+        => 'Compuesto (como el tpvwin): en caja el artículo sale a su precio; los de la lista con Cantidad entran solos a 0 €, y de los de Cantidad 0 se escogen tantos como «Compuesto Nº Artículos libres». El stock se descuenta de los de la lista y su coste pasa al artículo compuesto.',
     'Pack a la caixa' => 'Pack en caja', 'Se n\'escullen' => 'Se escogen', 'Només amb la marca Compost' => 'Solo con la marca Compuesto',   // 2.122
     'Quants articles de la llista es poden triar (buit = hi van tots)' => 'Cuántos artículos de la lista se pueden escoger (vacío = van todos)',
     '«Se n\'escullen» ha de ser un número (1, 2...) o buit.' => '«Se escogen» tiene que ser un número (1, 2...) o vacío.', 'posa a la llista els articles del pack.' => 'pon en la lista los artículos del pack.',

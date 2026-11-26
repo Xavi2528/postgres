@@ -32,11 +32,15 @@ try {
         if ($tdas) { $w[] = 'l.tienda IN (' . implode(',', array_fill(0, count($tdas), '?')) . ')'; $p = array_merge($p, $tdas); }
         foreach (['prod' => 'a.art_prod = ?', 'tip' => 'a.art_mod = ?'] as $k => $cond) if (($g[$k] ?? '') !== '') { $w[] = $cond; $p[] = $num($k); }
         if ($num('art_i')) { $w[] = 'l.tpv_art >= ?'; $p[] = $num('art_i'); } if ($num('art_f')) { $w[] = 'l.tpv_art <= ?'; $p[] = $num('art_f'); }
-        $files = q("SELECT l.tpv_art art, MAX(COALESCE(a.art_des, l.tpv_des)) des, MAX(a.art_gru) gru,
+        $sqlT = fn(string $cost, string $join) => "SELECT l.tpv_art art, MAX(COALESCE(a.art_des, l.tpv_des)) des, MAX(a.art_gru) gru,
                            SUM(CASE WHEN COALESCE(l.tpv_can, 0) > 0 THEN l.tpv_can ELSE 0 END) q, SUM(CASE WHEN COALESCE(l.tpv_can, 0) < 0 THEN -l.tpv_can ELSE 0 END) d,
-                           SUM(COALESCE(l.tpv_imp, 0)) i, SUM(COALESCE(l.tpv_can, 0) * COALESCE(a.art_cos, 0)) cost
-                    FROM t21lin l LEFT JOIN articles a ON a.art_cod = l.tpv_art
-                    WHERE " . implode(' AND ', $w) . " GROUP BY l.tpv_art ORDER BY " . ($perGrup ? 'gru, ' : '') . $ord, $p);
+                           SUM(COALESCE(l.tpv_imp, 0)) i, SUM($cost) cost
+                    FROM t21lin l LEFT JOIN articles a ON a.art_cod = l.tpv_art$join
+                    WHERE " . implode(' AND ', $w) . " GROUP BY l.tpv_art ORDER BY " . ($perGrup ? 'gru, ' : '') . $ord;
+        // 2.124: COMPOST (l'usuari: «als llistats de cost, el cost de l'article de venda és la suma dels articles que el componen; quan un
+        // article tingui compost no mirarem el cost, hauria de ser zero»): l'article amb Compost TPV va a cost 0; els seus articles surten
+        // al tiquet (a 0 €) amb el seu cost, i així el cost de l'oferta és la suma del que la compon, sense comptar-lo dos cops.
+        $files = q($sqlT('CASE WHEN EXISTS (SELECT 1 FROM cen_t11artm m WHERE m.art_cod = l.tpv_art) THEN 0 ELSE COALESCE(l.tpv_can, 0) * COALESCE(a.art_cos, 0) END', ''), $p);
     } else
     $files = q("SELECT l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, MAX(a.art_gru) gru, SUM(COALESCE(l.lin_can, 0)) q, SUM(COALESCE(l.lin_dev, 0)) d, SUM($imp) i,
                        SUM((COALESCE(l.lin_can, 0) - COALESCE(l.lin_dev, 0)) * COALESCE(a.art_cos, 0)) cost

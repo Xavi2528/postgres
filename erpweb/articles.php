@@ -292,7 +292,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
     <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_n($n . '[pre]', $r['art_pre'] ?? null, 2, 9, ' title="' . h(t('Preu a la caixa durant les dates (buit = el de la tarifa)')) . '"') ?></td><td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
   <?= rej_fi() ?>
-<?php // 2.123 (l'usuari): fora «Compost Nº Articles lliures» (art_bl): no es fa servir, el nombre per triar és «Se n'escullen» ?>
+  <?= f_num('art_bl', 'Compost Nº Articles lliures', $f) ?><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small>
 <?php   // 2.119: marca Compost / Diada / Oferta entre dates, amb la quantitat màxima (vendes + encàrrecs de totes les botigues)
   $ac = null; try { $ac = !$buida && !$altaNova ? actl_llegir($cod) : null; } catch (Throwable $e) {}
   $acT = (string)($ac['tipus'] ?? 'C'); ?>
@@ -300,15 +300,13 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
    <label class="c"><span><?= h(t('Marca')) ?></span><select name="actl_tip" id="actl_tip"><?php foreach (ACTL_TIPUS as $k => $v) echo '<option value="' . $k . '"' . ($k === $acT ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
    <label class="c"><span><?= h(t('Del dia')) ?></span><input type="date" name="actl_f1" value="<?= h((string)($ac['fec1'] ?? '')) ?>"></label>
    <label class="c"><span><?= h(t('Al dia')) ?></span><input type="date" name="actl_f2" value="<?= h((string)($ac['fec2'] ?? '')) ?>" title="<?= h(t('Buit = sense final: dura fins que s\'arriba a la quantitat màxima o es treu la marca')) ?>"></label>
-   <label class="k" title="<?= h(t('Només amb la marca Compost')) ?>"><input type="checkbox" name="actl_pack" value="1"<?= !empty($ac['pack']) ? ' checked' : '' ?>> <?= h(t('Pack a la caixa')) ?></label>
-   <label class="c"><span><?= h(t('Se n\'escullen')) ?></span><input name="actl_ll" value="<?= h((string)($ac['lliures'] ?? '')) ?>" inputmode="numeric" class="n" style="width:5ch" title="<?= h(t('Quants articles de la llista es poden triar (buit = hi van tots)')) ?>"></label>
    <label class="c"><span><?= h(t('Quantitat màxima')) ?></span><input name="actl_max" value="<?= h($ac && $ac['maxim'] !== null ? rtrim(rtrim(number_format((float)$ac['maxim'], 3, '.', ''), '0'), '.') : '') ?>" inputmode="decimal" class="n" style="width:9ch"></label>
 <?php if ($ac && $acT !== 'C' && $ac['fec1']): $po = actl_portat($cod, (string)$ac['fec1'], (string)($ac['fec2'] ?: '9999-12-31'));   // 2.121: sense «Al dia» = sense final $fn = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ','); ?>
    <p class="actlp"><b><?= h(t('Portats')) ?>: <?= $fn($po['tot']) ?><?= $ac['maxim'] !== null ? ' ' . h(t('de')) . ' ' . $fn($ac['maxim']) . ' · ' . h(t('queden')) . ' ' . $fn(max(0, (float)$ac['maxim'] - $po['tot'])) : '' ?></b>
     <span class="mut">(<?= h(t('encàrrecs')) ?> <?= $fn($po['enc']) ?> · <?= h(t('vendes')) ?> <?= $fn($po['ven']) ?> · <?= h(t('totes les botigues')) ?>)</span></p>
 <?php endif; ?>
    <p class="mut"><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1). Preu oferta = preu a la caixa durant les dates.')) ?> <?= h(t('«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.')) ?>
-    <?= h(t('Pack a la caixa (marca Compost): en tocar aquest article, surt al seu preu i els articles de la llista entren a 0 € (per l\'estoc); amb «Se n\'escullen», la caixa ensenya els de la llista i se\'n trien tants com diu.')) ?></p>
+    <?= h(t('Compost (com el tpvwin): a la caixa l\'article surt al seu preu; els de la llista amb Quantitat entren sols a 0 €, i dels de Quantitat 0 se n\'escullen tants com «Compost Nº Articles lliures». L\'estoc es descompta dels de la llista i el seu cost passa a l\'article compost.')) ?></p>
   </fieldset>
   <style>.actl{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end;border:1px solid #9fb3d6;border-radius:4px;padding:6px 10px}.actl legend{font-weight:700;color:#1d3f73}.actl p{flex-basis:100%;margin:4px 0 0}.actl .actlp b{color:#1d56a5}</style>
 </section>
