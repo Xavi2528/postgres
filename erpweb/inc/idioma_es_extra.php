@@ -645,4 +645,5 @@ return [
     'Impressores' => 'Impresoras', 'Avisos' => 'Avisos', 'Avisos (grups)' => 'Avisos (grupos)', 'Balanç (informe)' => 'Balance (informe)', 'Balanç (títols)' => 'Balance (títulos)', 'Diari (informe)' => 'Diario (informe)',
     'Pantalles TPV' => 'Pantallas TPV', 'Grups pantalla TPV' => 'Grupos pantalla TPV', 'Apunts predefinits' => 'Asientos predefinidos', 'Apunts predefinits (línies)' => 'Asientos predefinidos (líneas)',
     'Grups de caixa' => 'Grupos de caja', 'Al·lèrgens' => 'Alérgenos', 'Al·lèrgens (textos)' => 'Alérgenos (textos)', 'Formats d\'impressió' => 'Formatos de impresión',   // 2.110
+    'Llave maestra' => 'Llave maestra', 'La llave maestra no és correcta.' => 'La llave maestra no es correcta.', 'Massa intents. Torna-ho a provar d\'aquí a 15 minuts.' => 'Demasiados intentos. Vuelve a probar dentro de 15 minutos.',   // 2.111
 ];

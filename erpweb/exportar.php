@@ -9,7 +9,23 @@
 require __DIR__ . '/inc/app.php';
 require_login();
 @set_time_limit(120);
-if (!es_administrador() && empty($_SESSION['mestra'])) { http_response_code(403); exit(h(t('Només l\'administrador o amb la llave maestra.'))); }
+// 2.111 (l'usuari, captura «Només l'administrador...»): si no és l'administrador, es demana la llave maestra aquí mateix (val 30 minuts)
+$permes = es_administrador() || !empty($_SESSION['mestra']) || (int)($_SESSION['exp_ok'] ?? 0) > time() - 1800;
+$errClau = '';
+if (!$permes && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['clau_mestra'])) {
+    csrf_check();
+    if (freno_bloqueado('mestra')) $errClau = t('Massa intents. Torna-ho a provar d\'aquí a 15 minuts.');
+    elseif (es_maestra((string)$_POST['clau_mestra'])) { freno_ok('mestra'); $_SESSION['exp_ok'] = time(); header('Location: exportar.php'); exit; }
+    else { freno_fallo('mestra'); $errClau = t('La llave maestra no és correcta.'); }
+}
+if (!$permes) {
+    head('Exportar estructura');
+    finestra('Exportar estructura per a un servidor nou', 'pdf', [['sortir', 'Sortir', 'href:inici.php']], $errClau ? '<span class="err" role="alert">' . h($errClau) . '</span>' : '');
+    echo '<form method="post" id="fitxa" class="fitxa" data-no-pregunta><input type="hidden" name="csrf" value="' . h(csrf()) . '"><p>' . h(t('Només l\'administrador o amb la llave maestra.')) . '</p>'
+       . '<label class="c"><span>' . h(t('Llave maestra')) . '</span><input type="text" class="pwd" name="clau_mestra" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore autofocus style="width:20ch"></label>'
+       . '<p><button type="submit">' . h(t('Entrar')) . '</button></p></form>';
+    finestra_fi(); foot(); exit;
+}
 
 /** Taules de configuració que es copien amb les dades (la resta, buides). */
 const EXP_CONFIG = [
