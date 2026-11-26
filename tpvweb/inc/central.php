@@ -126,6 +126,33 @@ function central_empresa(string $slug): ?array {
 function central_tienda_por_base(string $db): ?array {
     return qc1('SELECT t.* FROM tiendas t JOIN empresas e ON e.id = t.empresa_id WHERE t.db_nombre = ? AND t.activa = 1 AND e.estado = 1', [$db]);
 }
+/** 3.29 (l'usuari: «els noms de l'empresa han de sortir del nom empresa»): el nom de la FITXA DE L'EMPRESA de l'Oficina (base de l'empresa,
+ *  taula empresa: la de l'empresa 1, la fitxa de l'any més nou; si no, la primera que hi hagi). Si és diferent del de la central, la central
+ *  s'hi posa, perquè surti igual a tot arreu (entrada de la caixa, capçalera, multiempresa). Sense base o sense fitxa, el de la central. */
+function central_nom_oficina(array $emp): array {
+    $bd = (string)($emp['base_datos'] ?? ''); if (!nombre_base_ok($bd)) return $emp;
+    try {
+        $s = pdo_mysql('')->prepare("SELECT em_nom FROM `$bd`.empresa WHERE TRIM(COALESCE(em_nom, '')) <> '' ORDER BY (TRIM(em_cod) = '1') DESC, em_cod, em_any DESC LIMIT 1");
+        $s->execute(); $n = trim((string)($s->fetchColumn() ?: ''));
+        if ($n !== '' && $n !== trim((string)$emp['nombre'])) { exc('UPDATE empresas SET nombre = ? WHERE id = ?', [mb_substr($n, 0, 100), (int)$emp['id']]); $emp['nombre'] = mb_substr($n, 0, 100); }
+    } catch (Throwable $e) { error_log('tpvweb central_nom_oficina: ' . $e->getMessage()); }
+    return $emp;
+}
+/** 3.29 (l'usuari: «i de la botiga també ha de sortir el nom de la botiga, només aquests»): el nom de cada botiga que treballa a la base
+ *  de l'empresa és el de la seva FITXA BOTIGA de l'Oficina (t49ten.em_nom); si és diferent, la central s'hi posa. Torna les botigues al dia. */
+function central_tiendas_nom_oficina(array $emp, array $tiendas): array {
+    $bd = (string)($emp['base_datos'] ?? ''); if (!nombre_base_ok($bd) || !$tiendas) return $tiendas;
+    try {
+        $noms = []; foreach (pdo_mysql('')->query("SELECT em_cod, em_nom FROM `$bd`.t49ten")->fetchAll() as $r) if (trim((string)$r['em_nom']) !== '') $noms[(int)$r['em_cod']] = trim((string)$r['em_nom']);
+        foreach ($tiendas as &$t) {
+            $n = $noms[(int)$t['codigo']] ?? ''; if ($n === '' || empty($t['en_empresa'])) continue;
+            $n = mb_substr($n, 0, 100);
+            if ($n !== trim((string)$t['nombre'])) { exc('UPDATE tiendas SET nombre = ? WHERE id = ?', [$n, (int)$t['id']]); $t['nombre'] = $n; }
+        }
+        unset($t);
+    } catch (Throwable $e) { error_log('tpvweb central_tiendas_nom_oficina: ' . $e->getMessage()); }
+    return $tiendas;
+}
 function central_tiendas(int $emp): array { return qc('SELECT * FROM tiendas WHERE empresa_id = ? AND activa = 1 ORDER BY codigo', [$emp]); }
 
 /** Comprueba usuario, tienda y contraseña. Devuelve la fila de acceso (usuario + tienda) o null. */

@@ -28,6 +28,7 @@ try {
     if ($slug !== '' && nombre_base_ok($slug) && ($fija = central_tienda_por_base($slug))) {
         $emp = qc1('SELECT * FROM empresas WHERE id = ?', [(int)$fija['empresa_id']]); $tiendas = [$fija];
     } else { $emp = central_empresa($slug); if ($emp) $tiendas = central_tiendas((int)$emp['id']); }
+    if ($emp) { $emp = central_nom_oficina($emp); $tiendas = central_tiendas_nom_oficina($emp, $tiendas); }   // 3.29: noms de l'empresa i de les botigues = els de les seves fitxes a l'Oficina
 } catch (Throwable $e) { $err = 'No se puede abrir la base central: ' . err_msg($e); }
 if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni tienda activa con el nombre «' . $slug . '».';
 $ckTienda = $emp ? 'tpv_tienda_' . (int)$emp['id'] : '';
