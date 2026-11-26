@@ -34,6 +34,8 @@ return [
     'Inserir article' => 'Insertar artículo', 'Esborrar línia' => 'Borrar línea', 'Esborrar la línia triada' => 'Borrar la línea escogida', 'Cercar article de venda' => 'Buscar artículo de venta',   // 2.128
     'Informació: Compost, Diada i Oferta' => 'Información: Compuesto, Diada y Oferta',
     'Configuració Pantalla' => 'Configuración Pantalla',   // 2.135
+    'totes les pantalles' => 'todas las pantallas', 'Pantalla de la botiga' => 'Pantalla de la tienda', 'cap' => 'ninguna', 'Estàs veient la pantalla' => 'Estás viendo la pantalla',   // 2.136
+    'Posar aquesta pantalla a la botiga?' => '¿Poner esta pantalla en la tienda?', 'Posar-la a la botiga' => 'Ponerla en la tienda', 'Tria una botiga.' => 'Escoge una tienda.',
     'Cercar l\'article de la línia triada (F2)' => 'Buscar el artículo de la línea escogida (F2)',   // 2.131
     'Toca primer la línia que vols esborrar.' => 'Toca primero la línea que quieres borrar.',
     'Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1).'

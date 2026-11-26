@@ -12,7 +12,13 @@ require_login();
 const PANT_COLORS = ['' => '—', 'clBlack' => 'Negre', 'clRed' => 'Vermell', 'clGreen' => 'Verd', 'clBlue' => 'Blau', 'clPurple' => 'Morat', 'clMaroon' => 'Granat', 'clTeal' => 'Turquesa', 'clOlive' => 'Oliva', 'clNavy' => 'Marí', 'clGray' => 'Gris'];
 const PANT_CSS = ['clBlack' => '#000', 'clRed' => '#e00000', 'clGreen' => '#007a00', 'clBlue' => '#0030c0', 'clPurple' => '#800080', 'clMaroon' => '#800000', 'clTeal' => '#007070', 'clOlive' => '#707000', 'clNavy' => '#000080', 'clGray' => '#606060'];
 $p = (int)($_GET['p'] ?? $_POST['p'] ?? 0); $g = (int)($_GET['g'] ?? $_POST['g'] ?? 0); $n = max(1, (int)($_GET['n'] ?? $_POST['n'] ?? 1)); $pos = (int)($_GET['pos'] ?? 0);
-$url = function (array $x = []) use (&$p, &$g, &$n): string { return 'pantalles.php?' . http_build_query(array_merge(['p' => $p, 'g' => $g, 'n' => $n], $x)); };   // amb el grup actual (es tria més avall)
+// 2.136 (l'usuari, com FACWIN: «a la primera línia tenim les botigues, codi i nom, és un desplegable, seleccionem botiga»):
+// $b = la botiga triada; si no es diu quina pantalla, s'obre la seva (t49ten.em_pant, la «Pantalla Venta» de la fitxa Botiga)
+$b = (int)($_GET['b'] ?? $_POST['b'] ?? 0);
+$bots = []; try { foreach (q('SELECT em_cod, em_nom, em_pant FROM t49ten ORDER BY em_cod') as $r) $bots[(int)$r['em_cod']] = $r; } catch (Throwable $e) {}
+if ($b && !isset($bots[$b])) $b = 0;
+if ($b && !$p && !isset($_POST['a'])) $p = (int)($bots[$b]['em_pant'] ?? 0);
+$url = function (array $x = []) use (&$p, &$g, &$n, &$b): string { return 'pantalles.php?' . http_build_query(array_merge(['b' => $b, 'p' => $p, 'g' => $g, 'n' => $n], $x)); };   // amb el grup actual (es tria més avall)
 $msg = isset($_GET['ok']) ? t('Desat.') : ''; $err = '';
 /** Qui fa servir la pantalla (botigues i terminals): no es pot esborrar. */
 function pant_usos(int $p): array {
@@ -40,14 +46,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     SELECT ?, tpv_tip, tpv_cai, tpv_nump, tpv_pos, tpv_art, tpv_pan, tpv_des, tpv_des1, tpv_des2, tpv_bmp, tpv_col, tpv_bold, tpv_flat, tpv_tar, tpv_pda, tpv_pda1, tpv_pda2 FROM t15cp WHERE num = ?', [$c, $de]);
             }
             registre('pantalla_nova', "$c $des" . ($de ? " (còpia de $de)" : ''));
-            db()->commit(); header('Location: pantalles.php?p=' . $c . '&ok=1'); exit;
+            db()->commit(); header('Location: pantalles.php?b=' . $b . '&p=' . $c . '&ok=1'); exit;
         }
         if (!$p || !q1('SELECT 1 x FROM t15pant WHERE g_cod = ?', [$p])) throw new RuntimeException(t('Tria una pantalla.'));
+        if ($a === 'bot_pant') {            // 2.136: aquesta pantalla passa a ser la de la botiga triada
+            if (!$b) throw new RuntimeException(t('Tria una botiga.'));
+            ex('UPDATE t49ten SET em_pant = ? WHERE em_cod = ?', [$p, $b]);
+            registre('pantalla_botiga', "botiga $b → pantalla $p");
+            db()->commit(); header('Location: ' . $url(['ok' => 1])); exit;
+        }
         if ($a === 'pant_nom') { ex('UPDATE t15pant SET g_des = ? WHERE g_cod = ?', [mb_substr(trim((string)$_POST['des']), 0, 30), $p]); }
         elseif ($a === 'pant_esb') {
             if ($u = pant_usos($p)) throw new RuntimeException(t('No es pot esborrar: la fan servir') . ' ' . implode(', ', $u) . '.');
             ex('DELETE FROM t15cp WHERE num = ?', [$p]); ex('DELETE FROM t15gp WHERE num = ?', [$p]); ex('DELETE FROM t15pant WHERE g_cod = ?', [$p]);
-            registre('pantalla_esborrar', (string)$p); db()->commit(); header('Location: pantalles.php?ok=1'); exit;
+            registre('pantalla_esborrar', (string)$p); db()->commit(); header('Location: pantalles.php?b=' . $b . '&ok=1'); exit;
         }
         elseif ($a === 'grup_nou') {        // GRUP nou: el codi i la posició següents
             $des = trim((string)($_POST['des'] ?? '')); if ($des === '') throw new RuntimeException(t('Posa el nom del grup.'));
@@ -64,7 +76,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         elseif ($a === 'grup_esb') {
             ex("DELETE FROM t15cp WHERE num = ? AND tpv_tip = 'C' AND tpv_cai = ?", [$p, $g]); ex('DELETE FROM t15gp WHERE num = ? AND g_cod = ?', [$p, $g]);
-            db()->commit(); header('Location: pantalles.php?p=' . $p . '&ok=1'); exit;
+            db()->commit(); header('Location: pantalles.php?b=' . $b . '&p=' . $p . '&ok=1'); exit;
         }
         elseif ($a === 'boto' || $a === 'boto_esb') {   // BOTÓ d'una casella del grup (pàgina n, posició pos)
             $pos = (int)($_POST['pos'] ?? 0); if (!$g || $pos < 1 || $pos > 25) throw new RuntimeException(t('Posició no vàlida.'));
@@ -97,8 +109,8 @@ if ($gr) {
 }
 $ed = $pos ? ($cel[$pos] ?? ['tpv_art' => '', 'tpv_des' => '', 'tpv_des1' => '', 'tpv_des2' => '', 'tpv_col' => '', 'tpv_bold' => 0, 'art_des' => '']) : null;
 $csrf = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">';
-$hid = function (array $x = []) use ($csrf, &$p, &$g, &$n): string {
-    $o = $csrf; foreach (array_merge(['p' => $p, 'g' => $g, 'n' => $n], $x) as $k => $v) $o .= '<input type="hidden" name="' . h((string)$k) . '" value="' . h((string)$v) . '">'; return $o; };
+$hid = function (array $x = []) use ($csrf, &$p, &$g, &$n, &$b): string {
+    $o = $csrf; foreach (array_merge(['b' => $b, 'p' => $p, 'g' => $g, 'n' => $n], $x) as $k => $v) $o .= '<input type="hidden" name="' . h((string)$k) . '" value="' . h((string)$v) . '">'; return $o; };
 head('Configuració Pantalles');
 finestra('Configuració Pantalles', 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
 ?>
@@ -120,10 +132,22 @@ finestra('Configuració Pantalles', 'eines', [['sortir', 'Sortir', 'href:inici.p
 .cpant .err{color:#b3261e;font-weight:700}.cpant .ok{color:#2e7d32;font-weight:700}
 @media (max-width:1000px){.cpant{grid-template-columns:1fr}}
 </style>
+<?php // 2.136: PRIMERA LÍNIA, la botiga (codi · nom) en un desplegable; triada, s'obre la seva pantalla i es pot canviar quina fa servir
+  $bp = $b ? (int)($bots[$b]['em_pant'] ?? 0) : 0; ?>
+<form method="get" class="cbot">
+ <label><b><?= h(t('Botiga')) ?></b> <select name="b" onchange="this.form.submit()"><option value="0">— <?= h(t('totes les pantalles')) ?> —</option>
+  <?php foreach ($bots as $k => $x) echo '<option value="' . $k . '"' . ($k === $b ? ' selected' : '') . '>' . $k . ' · ' . h(trim((string)$x['em_nom'])) . '</option>'; ?></select></label>
+ <?php if ($b): ?><span><?= h(t('Pantalla de la botiga')) ?>: <b><?php $pn = ''; foreach ($pants as $x) if ((int)$x['g_cod'] === $bp) $pn = $x['g_cod'] . ' · ' . $x['g_des']; echo h($pn ?: t('cap')); ?></b></span><?php endif; ?>
+</form>
+<?php if ($b && $pr && $p !== $bp): ?>
+<form method="post" class="cbot"><?= $hid(['a' => 'bot_pant']) ?><span class="mut"><?= h(t('Estàs veient la pantalla')) ?> <?= $p ?> · <?= h((string)$pr['g_des']) ?>.</span>
+ <button type="submit" onclick="return confirm('<?= h(t('Posar aquesta pantalla a la botiga?')) ?>')">✔ <?= h(t('Posar-la a la botiga')) ?> <?= $b ?></button></form>
+<?php endif; ?>
+<style>.cbot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 8px;padding:6px 8px;background:#fff;border:1px solid var(--line,#c5d0e0);border-radius:6px}.cbot select{font-size:15px;padding:3px 6px;min-width:22em}</style>
 <?php if ($msg) echo '<p class="ok" role="status">✔ ' . h($msg) . '</p>'; if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <div class="cpant">
  <section><h3>1. <?= h(t('Pantalles')) ?></h3>
-  <div class="ll"><?php foreach ($pants as $x) echo '<a href="pantalles.php?p=' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === $p ? ' class="on"' : '') . '><span>' . (int)$x['g_cod'] . ' · ' . h((string)$x['g_des']) . '</span><small>' . (int)$x['ng'] . ' ' . h(t('grups')) . ' · ' . (int)$x['nb'] . ' ' . h(t('botons')) . '</small></a>'; ?></div>
+  <div class="ll"><?php foreach ($pants as $x) echo '<a href="pantalles.php?b=' . $b . '&amp;p=' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === $p ? ' class="on"' : '') . '><span>' . (int)$x['g_cod'] . ' · ' . h((string)$x['g_des']) . '</span><small>' . (int)$x['ng'] . ' ' . h(t('grups')) . ' · ' . (int)$x['nb'] . ' ' . h(t('botons')) . '</small></a>'; ?></div>
   <form method="post" class="inl"><?= $hid(['a' => 'pant_nova']) ?><input type="text" name="des" maxlength="30" placeholder="<?= h(t('Nova pantalla: nom')) ?>" required>
    <input type="number" name="cod" min="1" style="width:5em" placeholder="<?= h(t('Codi')) ?>" title="<?= h(t('Buit = el següent')) ?>">
    <select name="copia" title="<?= h(t('Copiar els grups i botons d\'una altra pantalla')) ?>"><option value=""><?= h(t('buida')) ?></option><?php foreach ($pants as $x) echo '<option value="' . (int)$x['g_cod'] . '">' . h(t('còpia de') . ' ' . $x['g_cod'] . ' ' . $x['g_des']) . '</option>'; ?></select>
