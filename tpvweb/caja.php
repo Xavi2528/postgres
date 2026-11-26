@@ -516,7 +516,14 @@ function pintaGrupos() {
 }
 $('groups').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; scr = {tip: 'C', cai: b.dataset.g, n: 1}; pintaGrupos(); pintaGrid(); };
 
+// 3.13: preu d'OFERTA (Oficina › article › Compost TPV) del dia: el d'avui, o el dia d'entrega si s'està fent / modificant un encàrrec
+function preuOferta(art) {
+  const f = encNou && encNou.fec ? encNou.fec : (encRef && encRef.mod && encRef.fec ? encRef.fec : isoD(new Date()));
+  for (const o of (D.ofer || [])) if (f >= o.f1 && f <= o.f2 && o.p[art] !== undefined) return +o.p[art];
+  return null;
+}
 function precioArt(art, tar) {
+  const po = preuOferta(art); if (po !== null) return po;
   const p = D.precios[art]; if (!p) return null;
   const v = p[tar] ?? p[1]; return v === undefined ? null : v;
 }
@@ -595,7 +602,7 @@ function pintaTarifa() {
 function dlg(txt, o = {}) {
   return new Promise(res => {
     const i = $('dlgIn'), amb = o.input !== undefined;
-    $('dlgTxt').textContent = txt; i.style.display = amb ? '' : 'none'; i.type = o.tipus === 'password' ? 'password' : 'text';
+    $('dlgTxt').textContent = txt; i.style.display = amb ? '' : 'none'; i.type = 'text'; i.classList.toggle('pwd', o.tipus === 'password'); i.autocomplete = 'off';   // 3.13: norma, mai type=password (el navegador no guarda claus)
     i.inputMode = o.tipus === 'password' || o.tipus === 'num' ? 'numeric' : 'text'; i.value = amb ? (o.input || '') : ''; i.maxLength = o.max || 524288;
     $('dlgOk').textContent = o.ok || (amb ? 'ACCEPTAR' : 'SÍ'); $('dlgNo').textContent = o.no === '' ? '' : (o.no || (amb ? "CANCEL·LAR" : 'NO')); $('dlgNo').style.display = o.no === '' ? 'none' : '';
     const fi = v => { shut('mDlg'); $('dlgOk').onclick = $('dlgNo').onclick = i.onkeydown = null; res(v); };
@@ -910,11 +917,17 @@ $('encPagL').onclick = async e => {
   shut('mEncPag'); encPagD = null;
 };
 $('encPagNo').onclick = () => { shut('mEncPag'); encPagD = null; };
-async function encGuarda(cobro, efectivo, impCob, acuTot) {
+// 3.13: DIADA / OFERTA plena: el servidor diu què en queda; només un administrador (codi) o la llave mestra la deixa passar
+async function clauOferta(j) {
+  const t = (j.falta && j.falta.length ? j.falta.join('\n') : j.error) + "\n\nNomés un ADMINISTRADOR pot passar-se de la quantitat.\nCodi de l'administrador:";
+  return ((await demana(t, '', 'password')) || '').trim();
+}
+async function encGuarda(cobro, efectivo, impCob, acuTot, claveOfer) {
   const r = encRef && encRef.mod ? encRef : null;
   const lin = [...document.querySelectorAll('#encTx [data-l]')].map(i => i.value);
   if (impCob) $('encImpC').checked = true;                    // CAIXA/IMPRIMIR = imprimir el del client
-  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
+  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, clave_ofer: claveOfer || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
+  if (j.error && j.oferta) { const c = await clauOferta(j); if (!c) return j.error; return encGuarda(cobro, efectivo, impCob, acuTot, c); }
   if (j.error) return j.error;
   shut('mPay'); shut('mForma');
   const imp = [$('encImpC').checked, $('encImpO').checked];
@@ -1711,8 +1724,8 @@ function nouUuid() {
   const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
   return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
 }
-async function cobraTicket(cobro, efectivo, imp, extra) {
-  const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
+async function cobraTicket(cobro, efectivo, imp, extra, w0) {
+  const w = w0 || (imp ? window.open('', '_blank') : null);   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
   const body = Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
   const sig = JSON.stringify([body.cliente, body.tarifa, body.cobro, body.parking, body.enc, body.lineas, body.devol || null]);   // l'efectiu entregat no compta: és el mateix tiquet
   if (!ticUuid || ticUuid.sig !== sig) ticUuid = {sig, id: nouUuid()};
@@ -1727,6 +1740,10 @@ async function cobraTicket(cobro, efectivo, imp, extra) {
   }
   let r; try { r = await resp.clone().json(); }
   catch (e) { if (w) w.close(); let t = ''; try { t = (await resp.text()).slice(0, 160); } catch (x) {} return 'Error del servidor (' + resp.status + ')' + (t ? ': ' + t : ''); }
+  if (!r.ok && r.oferta) {   // 3.13: diada / oferta plena → codi d'administrador i es torna a enviar el mateix tiquet
+    const c = await clauOferta(r); if (!c) { if (w) w.close(); return r.error || 'Error'; }
+    return cobraTicket(cobro, efectivo, imp, Object.assign({}, extra || {}, {clave_ofer: c}), w);   // la mateixa finestra d'imprimir
+  }
   if (!r.ok) { if (w) w.close(); return r.error || 'Error'; }
   ticUuid = null;
   if (senseXarxa) avisXarxa(false);

@@ -30,6 +30,14 @@ return [
     'Foto tiquet' => 'Foto ticket', 'El mòbil demana la foto del tiquet (treu-la si va amb targeta)' => 'El móvil pide la foto del ticket (quítala si va con tarjeta)',
     'Comptaquilòmetres' => 'Cuentakilómetros', 'Sortidor' => 'Surtidor', 'Tiquet' => 'Ticket',
     'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
+    'Control de quantitat' => 'Control de cantidad', 'Marca' => 'Marca', 'Diada' => 'Diada', 'Oferta' => 'Oferta', 'Del dia' => 'Del día', 'Al dia' => 'Al día',   // 2.119
+    'Quantitat màxima' => 'Cantidad máxima', 'Preu oferta' => 'Precio oferta', 'Portats' => 'Llevados', 'de' => 'de', 'queden' => 'quedan', 'encàrrecs' => 'encargos', 'vendes' => 'ventas', 'totes les botigues' => 'todas las tiendas',
+    'Preu a la caixa durant les dates (buit = el de la tarifa)' => 'Precio en caja durante las fechas (vacío = el de la tarifa)',
+    'Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1). Preu oferta = preu a la caixa durant les dates.'
+        => 'Diada / Oferta: entre las fechas, las ventas y los encargos (por la fecha de entrega) de los artículos de la lista no pueden pasar de la cantidad máxima; la caja pide el código de un administrador para pasarse. Cantidad de cada línea = cuánto cuenta cada unidad (vacío = 1). Precio oferta = precio en caja durante las fechas.',
+    'la quantitat màxima no és un número.' => 'la cantidad máxima no es un número.', 'posa les dates (del dia i al dia).' => 'pon las fechas (del día y al día).',
+    'la data «al dia» és abans de «del dia».' => 'la fecha «al día» es anterior a «del día».', 'a la Diada cal posar la quantitat màxima.' => 'en la Diada hay que poner la cantidad máxima.',
+    'la quantitat màxima ha de ser més gran que 0.' => 'la cantidad máxima tiene que ser mayor que 0.', 'posa a la llista els articles que compten.' => 'pon en la lista los artículos que cuentan.', 'surt dues vegades.' => 'sale dos veces.',
     'Sense foto: a mà' => 'Sin foto: a mano', 'Escriu les dades a mà i toca Desar.' => 'Escribe los datos a mano y toca Guardar.',   // 2.118
     'Sessió tancada: 30 minuts sense fer res. Torna a entrar.' => 'Sesión cerrada: 30 minutos sin hacer nada. Vuelve a entrar.',
     "Avui venç l'assegurança de la furgoneta %s (%s). Ja s'ha fet?" => 'Hoy vence el seguro de la furgoneta %s (%s). ¿Ya se ha hecho?', 'venia el' => 'vencía el',

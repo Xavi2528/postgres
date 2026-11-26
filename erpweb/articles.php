@@ -6,6 +6,8 @@ require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/envas.php';   // 1.97: pestanya Envasos (envasos de l'article i el per defecte)
 require_login();
 try { env_taules(); } catch (Throwable $e) { error_log('erpweb articles envas: ' . $e->getMessage()); }   // abans de cap transacció (CREATE fa commit)
+require __DIR__ . '/inc/artcontrol.php';   // 2.119: Compost TPV amb marca Compost / Diada / Oferta, dates i quantitat màxima
+try { actl_taules(); } catch (Throwable $e) { error_log('erpweb articles control: ' . $e->getMessage()); }
 
 require __DIR__ . '/inc/articles_camps.php';   // CAMPS_ART (també els fa servir l'Excel per modificar)
 require __DIR__ . '/inc/rejilles.php';         // rejilles editables: tarifes, cost, proveïdors, CC botiga, codis de barres, compost
@@ -40,6 +42,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 foreach (array_unique(array_map('intval', (array)($_POST['alergen'] ?? []))) as $a) if ($a > 0 && $a < 100) ex('INSERT INTO cen_t11alerg (art_cod, art_ale) VALUES (?, ?)', [$cod, $a]);
             }
             art_desar_rejilles($cod, $abans);   // les rejilles de les pestanyes (com les DBGrid de FACWIN)
+            actl_desar($cod);                   // 2.119: marca Compost / Diada / Oferta (després de la rejilla: mira que hi hagi articles)
             // Envasos (1.97): els de l'article i el per defecte; el per defecte posa l'«Envàs General» (Caixa × Env. als albarans)
             if (isset($_POST['aenv_form'])) {
                 ex('DELETE FROM art_envas WHERE art = ?', [$cod]);
@@ -142,7 +145,7 @@ if (!$buida && !$altaNova) {
         $filProv = q('SELECT p.*, v.g_des FROM artprov p LEFT JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = ? ORDER BY p.art_num', [$cod]);
         $filCC = q('SELECT art_cli, art_cen FROM artcli WHERE art_cod = ? ORDER BY art_cli', [$cod]);
         $filCB = q('SELECT id, art_des FROM cen_t11artb WHERE art_cod = ? ORDER BY art_des', [$cod]);
-        $filCM = q('SELECT id, art_codm, art_des, art_can FROM cen_t11artm WHERE art_cod = ? ORDER BY art_codm', [$cod]);
+        $filCM = q('SELECT id, art_codm, art_des, art_can, art_pre FROM cen_t11artm WHERE art_cod = ? ORDER BY art_codm', [$cod]);
     } catch (Throwable $e) { error_log('erpweb articles rejilles: ' . $e->getMessage()); echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
 }
 $ivasPct = []; try { foreach (q('SELECT g_cod, tpci FROM tiva') as $x) $ivasPct[(string)$x['g_cod']] = (float)$x['tpci']; } catch (Throwable $e) {}
@@ -283,13 +286,28 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 </section>
 
 <section id="cm" class="pest" role="tabpanel" hidden>
-  <?= rej_cap('cm', ['Art.' => '', 'Nom' => '', 'Quantitat' => 'n'], 'estret') ?>
+  <?= rej_cap('cm', ['Art.' => '', 'Nom' => '', 'Quantitat' => 'n', 'Preu oferta' => 'n'], 'estret') ?>
 <?php $i = 0; foreach (array_merge($filCM, $blanques) as $r): $n = "cm[$i]"; $e = !empty($r); ?>
    <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_in($n . '[art]', $r['art_codm'] ?? '', 8, ' inputmode="numeric" class="n" data-cerca="articles" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '"') ?></td>
-    <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_x($n, $e) ?></td></tr>
+    <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_n($n . '[pre]', $r['art_pre'] ?? null, 2, 9, ' title="' . h(t('Preu a la caixa durant les dates (buit = el de la tarifa)')) . '"') ?></td><td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
   <?= rej_fi() ?>
   <?= f_num('art_bl', 'Compost Nº Articles lliures', $f) ?>
+<?php   // 2.119: marca Compost / Diada / Oferta entre dates, amb la quantitat màxima (vendes + encàrrecs de totes les botigues)
+  $ac = null; try { $ac = !$buida && !$altaNova ? actl_llegir($cod) : null; } catch (Throwable $e) {}
+  $acT = (string)($ac['tipus'] ?? 'C'); ?>
+  <fieldset class="actl"><legend><?= h(t('Control de quantitat')) ?></legend><input type="hidden" name="actl_form" value="1">
+   <label class="c"><span><?= h(t('Marca')) ?></span><select name="actl_tip" id="actl_tip"><?php foreach (ACTL_TIPUS as $k => $v) echo '<option value="' . $k . '"' . ($k === $acT ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
+   <label class="c"><span><?= h(t('Del dia')) ?></span><input type="date" name="actl_f1" value="<?= h((string)($ac['fec1'] ?? '')) ?>"></label>
+   <label class="c"><span><?= h(t('Al dia')) ?></span><input type="date" name="actl_f2" value="<?= h((string)($ac['fec2'] ?? '')) ?>"></label>
+   <label class="c"><span><?= h(t('Quantitat màxima')) ?></span><input name="actl_max" value="<?= h($ac && $ac['maxim'] !== null ? rtrim(rtrim(number_format((float)$ac['maxim'], 3, '.', ''), '0'), '.') : '') ?>" inputmode="decimal" class="n" style="width:9ch"></label>
+<?php if ($ac && $acT !== 'C' && $ac['fec1'] && $ac['fec2']): $po = actl_portat($cod, (string)$ac['fec1'], (string)$ac['fec2']); $fn = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ','); ?>
+   <p class="actlp"><b><?= h(t('Portats')) ?>: <?= $fn($po['tot']) ?><?= $ac['maxim'] !== null ? ' ' . h(t('de')) . ' ' . $fn($ac['maxim']) . ' · ' . h(t('queden')) . ' ' . $fn(max(0, (float)$ac['maxim'] - $po['tot'])) : '' ?></b>
+    <span class="mut">(<?= h(t('encàrrecs')) ?> <?= $fn($po['enc']) ?> · <?= h(t('vendes')) ?> <?= $fn($po['ven']) ?> · <?= h(t('totes les botigues')) ?>)</span></p>
+<?php endif; ?>
+   <p class="mut"><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1). Preu oferta = preu a la caixa durant les dates.')) ?></p>
+  </fieldset>
+  <style>.actl{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end;border:1px solid #9fb3d6;border-radius:4px;padding:6px 10px}.actl legend{font-weight:700;color:#1d3f73}.actl p{flex-basis:100%;margin:4px 0 0}.actl .actlp b{color:#1d56a5}</style>
 </section>
 
 <section id="tr" class="pest" role="tabpanel" hidden><div class="dues"><div>

@@ -160,20 +160,24 @@ function art_desar_rejilles(int $cod, array $abans): void {
     }
 
     // ---- Compost TPV (cen_t11artm, clau id): articles que formen aquest article ----
-    $files = rej_filas('cm');
+    $files = rej_filas('cm'); $vistesM = [];
     foreach ($files as $r) if ($r['x'] && $r['k'] !== '') ex('DELETE FROM cen_t11artm WHERE id = ? AND art_cod = ?', [(int)$r['k'], $cod]);
+    // 2.119: «Preu oferta» (art_pre) per a la marca Diada / Oferta (inc/artcontrol.php crea la columna)
+    $ambPre = (bool)q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'cen_t11artm' AND column_name = 'art_pre'");
     foreach ($files as $r) {
         if ($r['x']) continue;
-        if ($r['k'] === '' && rej_buida($r, ['art', 'can'])) continue;
+        if ($r['k'] === '' && rej_buida($r, ['art', 'can', 'pre'])) continue;
         $a = rej_int($r['art'] ?? '', 'Art.'); if (!$a) throw new RuntimeException(t('Compost TPV') . ': ' . t('posa el codi d\'article de cada línia.'));
         if ($a === $cod) throw new RuntimeException(t('Compost TPV') . ': ' . t('un article no pot ser compost de si mateix.'));
         $x = q1('SELECT art_des FROM articles WHERE art_cod = ?', [$a]);
         // 25/11/2026: una línia que ja hi era amb un article que ja no existeix no impedeix desar (es deixa com estava)
         if (!$x && $r['k'] !== '') $x = q1('SELECT art_des FROM cen_t11artm WHERE id = ? AND art_cod = ? AND art_codm = ?', [(int)$r['k'], $cod, $a]);
         if (!$x) throw new RuntimeException(t('Compost TPV') . ': ' . t('Article') . " $a " . t('no existeix.'));
+        if (isset($vistesM[$a])) throw new RuntimeException(t('Compost TPV') . ': ' . t('Article') . " $a " . t('surt dues vegades.')); $vistesM[$a] = 1;   // 2.119: es comptaria dos cops
         $vals = [$a, mb_substr((string)$x['art_des'], 0, 25), rej_num($r['can'] ?? '', 'Quantitat')];
-        if ($r['k'] !== '') ex('UPDATE cen_t11artm SET art_codm = ?, art_des = ?, art_can = ? WHERE id = ? AND art_cod = ?', array_merge($vals, [(int)$r['k'], $cod]));
-        else ex('INSERT INTO cen_t11artm (art_cod, art_codm, art_des, art_can) VALUES (?, ?, ?, ?)', array_merge([$cod], $vals));
+        $pc = $ambPre ? ', art_pre = ?' : ''; if ($ambPre) $vals[] = rej_num($r['pre'] ?? '', 'Preu oferta');
+        if ($r['k'] !== '') ex("UPDATE cen_t11artm SET art_codm = ?, art_des = ?, art_can = ?$pc WHERE id = ? AND art_cod = ?", array_merge($vals, [(int)$r['k'], $cod]));
+        else ex('INSERT INTO cen_t11artm (art_cod, art_codm, art_des, art_can' . ($ambPre ? ', art_pre' : '') . ') VALUES (?, ?, ?, ?' . ($ambPre ? ', ?' : '') . ')', array_merge([$cod], $vals));
     }
 }
 

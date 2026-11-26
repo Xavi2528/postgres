@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . '/inc/app.php'; require_login(true); require_once __DIR__ . '/inc/magatzem.php';
+require __DIR__ . '/inc/app.php'; require_login(true); require_once __DIR__ . '/inc/magatzem.php'; require_once __DIR__ . '/inc/ofertes.php';   // 3.13: ofertes (preu i quantitat màxima)
 $a = $_GET['a'] ?? '';
 
 /** Gestió → CAIXER/A → «PROVES: sense codi de treballador»: es fitxa sense demanar el codi. */
@@ -77,6 +77,7 @@ if ($a === 'caja') {
         'tarifas' => tarifes_caixa(),
         'arts'    => (object)$arts,
         'precios' => (object)$precios,
+        'ofer'    => ofer_preus_caixa(),   // 3.13: preus d'oferta per dates (els encàrrecs, pel dia d'entrega)
         // 3.05 (l'usuari): amb Control stock, els productes de FABRICACIÓ (fórmula a l'Oficina): si no n'hi ha, la caixa pregunta si es fabriquen
         'fab'     => (function () { try { require_once __DIR__ . '/inc/fab_auto.php'; return fabauto_arts(); } catch (Throwable $e) { return []; } })(),
         'presencia' => cfg('presencia') !== false,
@@ -724,6 +725,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $pv = q1('SELECT pv1 FROM t11tar WHERE art_cod = ? AND art_tar = ?', [$art['art_cod'], $tar]) ?: q1('SELECT pv1 FROM t11tar WHERE art_cod = ? AND art_tar = 1', [$art['art_cod']]);
             $pre = round((float)($pv['pv1'] ?? 0), 4);
             if ($pre <= 0) $pre = round(max(0.0, (float)($l['pre'] ?? 0)), 2);   // sin precio en tarifa: usa el tecleado
+            $po = ofer_preu((int)$art['art_cod'], date('Y-m-d')); if ($po !== null) $pre = round($po, 4);   // 3.13: preu de l'oferta d'avui
         }
         $imp = round($can * $pre, 2); $tot += $imp;
         $lineas[] = [$art, $can, $pre, $imp, $tar];
@@ -734,6 +736,13 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $enc = q1('SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?', [(int)$in['enc']]);
         if (!$enc || trim((string)$enc['tpv_tic']) !== '') json_out(['error' => 'Este encargo ya se recogió o se anuló.'], 409);
         $efeEnc = round((float)$enc['tpv_efe'], 2);
+    }
+    // 3.13: OFERTES. La venda d'avui no pot passar de la quantitat de l'oferta (la recollida d'un encàrrec ja es va comptar en fer-lo;
+    // sense connexió ja està venut: es compta però no es para).
+    $ticEnc = false;
+    if (!$off) {
+        if ($enc) $ticEnc = ofer_ticenc_tabla();
+        else ofer_comprova(array_map(fn($x) => [(int)$x[0]['art_cod'], $x[1]], $lineas), date('Y-m-d'), (string)($in['clave_ofer'] ?? ''));
     }
     // DEVOLUCIÓ (tiquet en negatiu, decidit 19/11/2026): el tiquet NO toca l'efectiu (tpv_efe 0, tpv_cob = el tipus de sortida)
     // i els diners que es tornen surten amb un MOVIMENT de sortida (t42mov g_tip 1, g_doc = nº tiquet). Només si a la caixa hi ha prou efectiu.
@@ -817,6 +826,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                    [$z, $doc, $fec, $ahora, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), $descT, $resto, $cli ? (int)$cli['cli_cod'] : null, $nomCliT !== '' ? mb_substr($nomCliT, 0, 30) : null, (int)$caj['g_cod'], $nom, (int)$cob['g_tip'], 'T']);
             }
             if ($enc) ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [(int)$enc['tpv_doc']]);
+            if ($ticEnc) ex('INSERT IGNORE INTO `' . ofer_base() . '`.ofertes_ticenc (tienda, `any`, tpv_z, tpv_doc, enc) VALUES (COALESCE(@tienda, 0), COALESCE(@any, 0), ?, ?, ?)', [$z, $doc, (int)$enc['tpv_doc']]);   // 3.13: no es compta dos cops a les ofertes
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
             $pdo->commit();
             json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev ? round(-$tot, 2) : 0]);
@@ -1009,8 +1019,11 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $art = q1('SELECT art_cod, art_des, art_ven FROM t11art WHERE art_cod = ?', [(int)($l['art'] ?? 0)]);
         $can = round((float)($l['can'] ?? 0), 3); $pre = round((float)($l['pre'] ?? 0), 4);
         if (!$art || $can <= 0 || $can > 9999 || $pre < 0) json_out(['error' => 'Línea ' . ($i + 1) . ' no válida.'], 400);
+        $po = ofer_preu((int)$art['art_cod'], $fecha); if ($po !== null) $pre = round($po, 4);   // 3.13: preu de l'oferta del dia d'entrega
         $imp = round($can * $pre, 2); $tot += $imp; $ls[] = [$art, $can, $pre, $imp, (string)max(1, (int)($l['tar'] ?? 1))];
     }
+    // 3.13: DIADES / OFERTES: encàrrecs (pel dia d'entrega) + vendes no poden passar de la quantitat màxima
+    ofer_comprova(array_map(fn($x) => [(int)$x[0]['art_cod'], $x[1]], $ls), $fecha, (string)($in['clave_ofer'] ?? ''), $mod ? (int)$mod['tpv_doc'] : null);
     $tot = round($tot, 2);
     if ($acu > $tot) json_out(['error' => 'Lo entregado a cuenta no puede superar el total (' . number_format($tot, 2, ',', '.') . ' €).'], 400);
     if ($mod) {
