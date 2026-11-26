@@ -490,16 +490,16 @@ dialog.dpregunta{border:1px solid #9fb3d6;border-radius:8px;padding:18px 24px 14
 dialog.dpregunta::backdrop{background:rgba(0,0,0,.3)}
 dialog.dpregunta p{margin:0 0 16px;font-size:15px;white-space:pre-line}
 dialog.dpregunta .botons{display:flex;justify-content:center;gap:14px}
-/* 2.81: Llegir PDF de la factura (Factures Rebudes) */
-dialog.dpdf{max-width:min(720px,94vw);text-align:left}
-dialog.dpdf h3{margin:0 0 10px;font-size:16px}
-dialog.dpdf table{border-collapse:collapse;width:100%;margin:0 0 10px;font-size:14px}
-dialog.dpdf td{padding:4px 8px;border-bottom:1px solid #e3e8f0;vertical-align:top}
-dialog.dpdf td:first-child{font-weight:700;white-space:nowrap;width:1%}
-dialog.dpdf tr.mal td:last-child{color:#c62828;font-weight:700}
-dialog.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
-dialog.dpdf details{margin:0 0 12px;font-size:13px}
-dialog.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
+/* 2.81: Llegir PDF de la factura (Factures Rebudes) · 2.115: només aquesta finestra (dpregunta dpdf); abans també estrenyia el visor dels llistats a 720 px */
+dialog.dpregunta.dpdf{max-width:min(720px,94vw);text-align:left}
+dialog.dpregunta.dpdf h3{margin:0 0 10px;font-size:16px}
+dialog.dpregunta.dpdf table{border-collapse:collapse;width:100%;margin:0 0 10px;font-size:14px}
+dialog.dpregunta.dpdf td{padding:4px 8px;border-bottom:1px solid #e3e8f0;vertical-align:top}
+dialog.dpregunta.dpdf td:first-child{font-weight:700;white-space:nowrap;width:1%}
+dialog.dpregunta.dpdf tr.mal td:last-child{color:#c62828;font-weight:700}
+dialog.dpregunta.dpdf tr.bo td:last-child{color:#2e7d32;font-weight:700}
+dialog.dpregunta.dpdf details{margin:0 0 12px;font-size:13px}
+dialog.dpregunta.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;border:1px solid #dde3ec;padding:8px;font-size:12px;white-space:pre}
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
 /* 2.102: Utilitats › Espai al servidor */
 .espai{padding:4px 2px}.espai h3{margin:14px 0 6px}
