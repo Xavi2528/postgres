@@ -297,17 +297,19 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
    <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_in($n . '[art]', $r['art_codm'] ?? '', 8, ' inputmode="numeric" class="n" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="' . h(t('Cercar article de venda')) . ' (F2)" title="F2: ' . h(t('Cercar article de venda')) . '"') ?></td>
     <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
-  <?= rej_fi() ?>
-  <div class="fila" style="margin-top:6px"><?= f_num('art_bl', 'Compost Nº Articles lliures', $f, 5) ?></div><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small></div>
+  <?= rej_fi() ?></div>
 <?php // 2.131 (l'usuari): «el control de quantitat pot estar al costat dret d'inserir i esborrar, i falta la lupa» ?>
-  <div class="cmbot"><button type="button" id="cmIns" title="<?= h(t('Inserir article')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#2e7d32" stroke-width="3.2" stroke-linecap="round"/></svg><span><?= h(t('Inserir article')) ?></span></button>
-   <button type="button" id="cmCer" title="<?= h(t('Cercar l\'article de la línia triada (F2)')) ?>"><?= icona_f('cercar', 30) ?><span><?= h(t('Cercar')) ?></span></button>
-   <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><?= icona_f('esborrar', 30) ?><span><?= h(t('Esborrar línia')) ?></span></button></div>
+  <div class="cmbot"><?php // 2.133 (l'usuari): icones + lupa − en verd, blau i vermell; «Compost Nº Articles lliures» a sota d'Esborrar ?>
+<button type="button" id="cmIns" title="<?= h(t('Inserir article')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#2e7d32" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Inserir article')) ?></span></button>
+   <button type="button" id="cmCer" title="<?= h(t('Cercar l\'article de la línia triada (F2)')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="#1d56a5" stroke-width="2.6"/><path d="M14.6 14.6L21 21" stroke="#1d56a5" stroke-width="3.2" stroke-linecap="round"/></svg><span><?= h(t('Cercar')) ?></span></button>
+   <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 12h16" stroke="#c62828" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Esborrar línia')) ?></span></button>
+   <div class="cmll"><?= f_num('art_bl', 'Compost Nº Articles lliures', $f, 5) ?><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small></div></div>
   <style>.cmbox{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.cmbox>.cmesq{flex:0 1 560px;min-width:420px}.cmbox .rej.rejed{max-width:none;width:100%;height:190px;overflow-y:auto}.cmbox .rej.rejed thead th{position:sticky;top:0;z-index:1}.cmbox .rej.rejed table{width:100%}
    .cmbox th:nth-child(1),.cmbox td:nth-child(1){width:11ch}.cmbox th:nth-child(3),.cmbox td:nth-child(3){width:11ch}.cmbox th:last-child,.cmbox td:last-child{width:4ch}
    .cmbot{display:flex;flex-direction:column;gap:8px}.cmbot button{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;background:#fff;border:1px solid #9fb3d6;border-radius:4px;font-weight:600;white-space:nowrap}
    .cmbot button span{display:inline!important;position:static!important;width:auto!important;height:auto!important;clip:auto!important;color:#1d3f73;font-size:14px}
-   #cm tr.cmsel td{background:#dbe7fb}</style>
+   #cm tr.cmsel td{background:#dbe7fb}
+   .cmll{margin-top:6px;max-width:220px}.cmll label.c{display:flex;flex-direction:column;align-items:flex-start;gap:2px}.cmll label.c span{white-space:normal;font-weight:600}.cmll small{display:block;margin:2px 0 0!important;padding:0!important;text-align:left}</style>
   <script>
   (function () {   // Inserir: cerca d'article a la primera línia buida (després es posa la quantitat); Esborrar: la línia triada (es treu en desar)
     var t = document.querySelector('#cm table.rej-ed'); if (!t) return; var tb = t.tBodies[0], sel = null;
