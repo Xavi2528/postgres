@@ -30,6 +30,8 @@ return [
     'Foto tiquet' => 'Foto ticket', 'El mòbil demana la foto del tiquet (treu-la si va amb targeta)' => 'El móvil pide la foto del ticket (quítala si va con tarjeta)',
     'Comptaquilòmetres' => 'Cuentakilómetros', 'Sortidor' => 'Surtidor', 'Tiquet' => 'Ticket',
     'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
+    'Sense foto: a mà' => 'Sin foto: a mano', 'Escriu les dades a mà i toca Desar.' => 'Escribe los datos a mano y toca Guardar.',   // 2.118
+    'Sessió tancada: 30 minuts sense fer res. Torna a entrar.' => 'Sesión cerrada: 30 minutos sin hacer nada. Vuelve a entrar.',
     "Avui venç l'assegurança de la furgoneta %s (%s). Ja s'ha fet?" => 'Hoy vence el seguro de la furgoneta %s (%s). ¿Ya se ha hecho?', 'venia el' => 'vencía el',
     "Sí, ja està fet (passa a l'any que ve)" => 'Sí, ya está hecho (pasa al año que viene)', 'No, encara no' => 'No, todavía no',
     'Assegurança de %s anotada: el proper venciment és el %s.' => 'Seguro de %s anotado: el próximo vencimiento es el %s.',

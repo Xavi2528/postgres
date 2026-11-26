@@ -11,7 +11,16 @@ require __DIR__ . '/inc/compres.php';
 furgo_columnes();
 $err = ''; $ok = '';
 $xof = (int)($_SESSION['xofer'] ?? 0);
-if (isset($_GET['sortir'])) { unset($_SESSION['xofer'], $_SESSION['xofer_nom']); header('Location: xofer.php'); exit; }
+// 2.118 (l'usuari): «si el treballador deixa la pantalla 30 min inactiva, el treus de la sessió»
+const XOF_INACTIU = 1800;
+if ($xof && time() - (int)($_SESSION['xofer_ult'] ?? 0) > XOF_INACTIU) {
+    registre('xofer_inactiu', (string)($_SESSION['xofer_nom'] ?? ''));
+    unset($_SESSION['xofer'], $_SESSION['xofer_nom'], $_SESSION['xofer_mat'], $_SESSION['xofer_ult']);
+    header('Location: xofer.php?inactiu=1'); exit;
+}
+if ($xof) $_SESSION['xofer_ult'] = time();
+if (isset($_GET['sortir'])) { unset($_SESSION['xofer'], $_SESSION['xofer_nom'], $_SESSION['xofer_ult']); header('Location: xofer.php' . (isset($_GET['inactiu']) ? '?inactiu=1' : '')); exit; }
+if (isset($_GET['inactiu'])) $err = 'Sessió tancada: 30 minuts sense fer res. Torna a entrar.';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') === 'entrar') {
     csrf_check();
     $u = trim((string)($_POST['usuari'] ?? '')); $c = trim((string)($_POST['clau'] ?? ''));
@@ -20,7 +29,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') === '
         $t = ctype_digit($u) ? q1('SELECT g_cod, g_des, g_cla, g_baja FROM trabajo WHERE g_cod = ?', [(int)$u]) : null;
         $okC = $t && trim((string)$t['g_cla']) !== '' && hash_equals(trim((string)$t['g_cla']), $c) && treb_actiu($t);
         $esX = $okC && q1('SELECT 1 x FROM reparte WHERE g_cod = ?', [(int)$t['g_cod']]);
-        if ($esX) { freno_ok('xofer'); session_regenerate_id(true); $_SESSION['xofer'] = (int)$t['g_cod']; $_SESSION['xofer_nom'] = (string)$t['g_des']; registre('xofer_entrar', (string)$t['g_des']); header('Location: xofer.php'); exit; }
+        if ($esX) { freno_ok('xofer'); session_regenerate_id(true); $_SESSION['xofer'] = (int)$t['g_cod']; $_SESSION['xofer_nom'] = (string)$t['g_des']; $_SESSION['xofer_ult'] = time(); registre('xofer_entrar', (string)$t['g_des']); header('Location: xofer.php'); exit; }
         freno_fallo('xofer'); usleep(600000);
         $err = $okC ? 'Aquest treballador no és xòfer (Arxius Generals › Xòfers).' : 'Codi o clau incorrectes.';
     }
@@ -101,6 +110,9 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
 .pas{display:flex;align-items:center;gap:12px;padding:16px;border:2px dashed #8a5a1f;border-radius:12px;background:#fff;font-weight:700;cursor:pointer;margin-top:12px;font-size:20px}
 .pas input{display:none}.pas.fet{border-style:solid;border-color:#2e7d32;background:#eef8ef}.pas.off{opacity:.45;pointer-events:none}
 .pas img{width:64px;height:64px;object-fit:cover;border-radius:8px;margin-left:auto;display:none}.pas.fet img{display:block}
+.fila{display:flex;gap:8px;align-items:stretch}.fila .pas{flex:1}
+button.salta{width:64px;flex:0 0 64px;margin-top:12px;padding:0;font-size:30px;background:#fff;color:#c62828;border:2px solid #c62828}
+.pas.off+.salta{opacity:.45;pointer-events:none}.pas.fet+.salta,.pas.salt+.salta{display:none}.pas.salt{border-style:solid;border-color:#999;background:#eee;opacity:.6;pointer-events:none}
 .num{width:34px;height:34px;border-radius:50%;background:#8a5a1f;color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 34px}.pas.fet .num{background:#2e7d32}
 #dades[hidden]{display:none}.info{margin:10px 0 0;color:#555;font-size:16px}
 .err{background:#ffd9d6;color:#b71c1c;padding:10px;border-radius:8px;margin:10px 0}.ok{background:#d8f3dc;color:#1b5e20;padding:14px;border-radius:8px;margin:10px 0;font-size:22px;text-align:center}
@@ -122,8 +134,8 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
 <?php else: ?>
 <form method="post" enctype="multipart/form-data" id="fg" novalidate><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="acc" value="carrega">
   <label><?= h(t('Furgoneta')) ?></label><select name="mat" id="mat" required><option value=""></option><?php foreach ($furs as $k => $r) echo '<option value="' . h($k) . '" data-tiq="' . (int)$r['g_tiq'] . '" data-km="' . (int)$r['g_km'] . '"' . ($k === $def ? ' selected' : '') . '>' . h($r['g_des'] . ' · ' . $k) . '</option>'; ?></select>
-  <label class="pas" id="p1"><span class="num">1</span><span><?= h(t('Foto del comptaquilòmetres')) ?></span><img alt=""><input type="file" name="foto_km" accept="image/*" capture="environment"></label>
-  <label class="pas off" id="p2"><span class="num">2</span><span><?= h(t('Foto del sortidor (quan has omplert)')) ?></span><img alt=""><input type="file" name="foto_sur" accept="image/*" capture="environment"></label>
+  <div class="fila"><label class="pas" id="p1"><span class="num">1</span><span><?= h(t('Foto del comptaquilòmetres')) ?></span><img alt=""><input type="file" name="foto_km" accept="image/*" capture="environment"></label><button type="button" class="salta" data-i="0" title="<?= h(t('Sense foto: a mà')) ?>">✕</button></div>
+  <div class="fila"><label class="pas off" id="p2"><span class="num">2</span><span><?= h(t('Foto del sortidor (quan has omplert)')) ?></span><img alt=""><input type="file" name="foto_sur" accept="image/*" capture="environment"></label><button type="button" class="salta" data-i="1" title="<?= h(t('Sense foto: a mà')) ?>">✕</button></div>
   <label class="pas off" id="p3"><span class="num">3</span><span><?= h(t('Foto del tiquet')) ?></span><img alt=""><input type="file" name="foto" accept="image/*" capture="environment"></label>
   <p class="info" id="info"></p>
   <div id="dades" hidden>
@@ -138,7 +150,12 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
 <script>
 (function () {
   var T = { llegint: <?= $J('La IA està llegint les fotos...') ?>, falta: <?= $J('Falta alguna dada: escriu-la a mà i toca Desar.') ?>, totbe: <?= $J('Llegit: tot correcte. Desant...') ?>,
-            noia: <?= $J('No s\'han pogut llegir les fotos: escriu les dades a mà.') ?>, mat: <?= $J('Tria la furgoneta.') ?>, desant: <?= $J('Desant...') ?> };
+            noia: <?= $J('No s\'han pogut llegir les fotos: escriu les dades a mà.') ?>, mat: <?= $J('Tria la furgoneta.') ?>, desant: <?= $J('Desant...') ?>, ama: <?= $J('Escriu les dades a mà i toca Desar.') ?> };
+  // 2.118: 30 minuts sense tocar res → fora de la sessió (es mira l'hora, perquè el mòbil atura els rellotges en segon pla)
+  var ult = Date.now(), MAX = <?= XOF_INACTIU ?> * 1000;
+  ['touchstart', 'mousedown', 'keydown', 'input', 'change', 'scroll'].forEach(function (e) { document.addEventListener(e, function () { ult = Date.now(); }, true); });
+  function mira() { if (Date.now() - ult > MAX) location = 'xofer.php?sortir=1&inactiu=1'; }
+  setInterval(mira, 30000); document.addEventListener('visibilitychange', function () { if (!document.hidden) mira(); });
   var f = document.getElementById('fg'), mat = document.getElementById('mat'), info = document.getElementById('info'), dades = document.getElementById('dades');
   var blobs = {}, z = function (n) { return ('0' + n).slice(-2); };
   function demanaTiq() { var o = mat.options[mat.selectedIndex]; return !o || o.dataset.tiq !== '0'; }
@@ -178,6 +195,18 @@ button{width:100%;font-size:24px;font-weight:700;padding:16px;margin-top:18px;bo
         if (i === 1) { document.getElementById('p3').classList.remove('off'); llegeix(); }
         if (i === 2) comprova();
       });
+    });
+  });
+  // 2.118 (l'usuari): la X del costat salta la foto i es passa a entrar les dades a mà
+  Array.prototype.forEach.call(document.querySelectorAll('.salta'), function (b) {
+    b.addEventListener('click', function () {
+      if (!mat.value) { alert(T.mat); return; }
+      var i = +b.dataset.i; document.getElementById(i ? 'p2' : 'p1').classList.add('salt');
+      dades.hidden = false;
+      if (i === 0) { document.getElementById('p2').classList.remove('off'); document.getElementById('km').focus(); return; }
+      document.getElementById('p3').classList.remove('off');
+      if (blobs.foto_km) llegeix();   // la IA llegeix només el comptaquilòmetres
+      else { llegit = true; info.textContent = T.ama; document.getElementById(num('km') ? 'litres' : 'km').focus(); }
     });
   });
   // la IA llegeix el comptaquilòmetres i el sortidor
