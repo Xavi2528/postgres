@@ -207,7 +207,7 @@ try {
             $sA = (($_GET['s'] ?? '') === 'B' && veu_serie()) ? 'B' : 'A';
             $r = q("SELECT lin_doc c, CONCAT(DATE_FORMAT(MIN(lin_fec), '%d/%m/%Y'), ' · ', MIN(lin_des)) r, CONCAT(FORMAT(SUM(lin_deb), 2, 'de_DE'), ' €') n
                     FROM diario WHERE `any` = ? AND lin_ser = ? AND (? = '' OR CAST(lin_doc AS CHAR) = ? OR lin_cta LIKE ? OR lin_des LIKE ?)
-                    GROUP BY lin_doc ORDER BY lin_doc DESC LIMIT 60", [any_actual(), $sA, $q, $q, $q . '%', $like]);
+                    GROUP BY lin_doc ORDER BY lin_doc DESC LIMIT 5000", [any_actual(), $sA, $q, $q, $q . '%', $like]);   // 2.116 (l'usuari: «solo llega al 250»): abans 60 (del 309 al 250); ara tots els de l'any
             json_out(['ok' => 1, 'files' => $r]);
         case 'predes':    // predefinits (plantilles d'assentament)
             $r = q("SELECT g_cod c, g_des r FROM prede WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? ORDER BY g_cod LIMIT 80", [$q, $q, $like]);
