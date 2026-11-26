@@ -297,7 +297,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
     <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
   <?= rej_fi() ?></div>
-  <div class="cmbot"><button type="button" id="cmIns" title="<?= h(t('Inserir article')) ?>"><?= icona_f('cercar', 30) ?><span><?= h(t('Inserir article')) ?></span></button>
+  <div class="cmbot"><button type="button" id="cmIns" title="<?= h(t('Inserir article')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#2e7d32" stroke-width="3.2" stroke-linecap="round"/></svg><span><?= h(t('Inserir article')) ?></span></button>
    <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><?= icona_f('esborrar', 30) ?><span><?= h(t('Esborrar línia')) ?></span></button></div></div>
   <style>.cmbox{display:flex;gap:12px;align-items:flex-start}.cmbox>div:first-child{flex:0 1 600px;min-width:440px}.cmbox .rej.rejed{max-width:none;width:100%}.cmbox .rej.rejed table{width:100%}
    .cmbox th:nth-child(1),.cmbox td:nth-child(1){width:11ch}.cmbox th:nth-child(3),.cmbox td:nth-child(3){width:11ch}.cmbox th:last-child,.cmbox td:last-child{width:4ch}
