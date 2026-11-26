@@ -133,6 +133,9 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <div id="treTec" class="tecw" style="display:none"><div data-teclado></div></div></div></div>
 <!-- Preguntes pròpies en lloc de confirm()/prompt()/alert() del navegador: a Android aquests treuen la pantalla completa i, en tornar-hi, surt el rètol del navegador -->
 <div class="modal" id="mDlg" style="z-index:9999"><div class="box"><h2 id="dlgTxt" style="white-space:pre-line;font-size:22px"></h2><input id="dlgIn" autocomplete="off" style="width:100%;font-size:26px"><p><button type="button" id="dlgOk" style="font-size:22px;padding:14px 30px">SÍ</button> <button class="sec" type="button" id="dlgNo" style="font-size:22px;padding:14px 30px">NO</button></p></div></div>
+<!-- 3.16: PACK (Compost): tria dels articles del pack (entren a 0 €) -->
+<div class="modal" id="mPack" style="z-index:9000"><div class="box"><h2 id="packTit"></h2><div id="packL" class="packl"></div><p><button class="sec" type="button" id="packNo" style="font-size:20px;padding:10px 24px">TANCAR</button></p></div></div>
+<style>.packl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}.packl .bt{min-height:110px}.packl .bt img{max-height:70px}.packl .bt .t{font-size:16px;font-weight:600}</style>
 <div class="modal" id="mNum"><div class="box"><h2 id="numTit"></h2><input id="numIn" inputmode="decimal" style="width:100%;font-size:26px"><p id="numErr" class="err"></p><p><button type="button" id="numOk">Aceptar</button> <button class="sec" type="button" data-close>Cancelar</button></p></div></div>
 <!-- COBRAMENT com el tpvwin: TOTAL TICKET, teclat, EFECTIU / TOTAL ENTREGAT / CANVI A TORNAR, CAIXA · CAIXA/IMPRIMIR · CANCEL.LAR -->
 <div class="modal" id="mPay"><div class="box cobbox">
@@ -562,7 +565,7 @@ let selCampo = null, selCampoI = -1;
 function pintaTicket() {
   if (selCampo && selCampoI !== sel) selCampo = null;           // s'ha canviat de línia per un altre camí (article nou, esborrar...)
   const sc = (i, c) => i === sel && selCampo === c ? ' selc' : '';
-  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel && !selCampo ? 'sel' : ''}"><td>${esc(l.d)}${l.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(l.nota) + '</small>' : ''}</td><td class="n${sc(i, 'can')}" data-c="can">${l.can}</td><td class="n${sc(i, 'pre')}" data-c="pre">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
+  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel && !selCampo ? 'sel' : ''}"><td>${l.pk ? '<span style="color:#888">&nbsp;&nbsp;└ </span>' : ''}${esc(l.d)}${l.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(l.nota) + '</small>' : ''}</td><td class="n${sc(i, 'can')}" data-c="can">${l.can}</td><td class="n${sc(i, 'pre')}" data-c="pre">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
     + (encRef && encRef.efe > 0 && lines.length ? `<tr style="color:#0a0;font-weight:700" title="Encàrrec nº ${encRef.doc}"><td>DINERS A COMPTE</td><td></td><td></td><td class="n">-${es(encRef.efe)}</td></tr>` : '')   // com la línia 'E' del tpvwin
     + (encRef && encRef.mod && encRef.efe > 0 && lines.length ? `<tr style="font-weight:700;color:${total() < encRef.efe - 0.004 ? '#c00' : '#00c'}"><td>${total() < encRef.efe - 0.004 ? 'SALDO NEGATIU: TORNA A POSAR ARTICLES' : 'SALDO (falta per pagar)'}</td><td></td><td></td><td class="n">${es(total() - encRef.efe)}</td></tr>` : '')
     + '<tr class="vacia"><td colspan="4"></td></tr>';
@@ -632,10 +635,34 @@ async function fabComprova(art) {
   const r = await apiPost('fab_auto', {art: +art, can: n});
   toast(r && r.ok ? '🏭 ' + r.msg : ((r && r.error) || 'No s\'ha pogut fabricar.'));
 }
+// 3.16: PACK (Oficina › article › Compost TPV, «Pack a la caixa»): el pack entra al seu preu i els seus articles a 0 € (per l'estoc),
+// a sota del pack. Amb «Se n'escullen» surten les icones dels de la llista i se'n trien tants com diu (p. ex. 1 pasta de 3).
+const packBmp = art => { const r = (D.conf || []).find(x => +x[4] === +art && x[9]); return r ? r[9] : ''; };
+function packLinia(art, can, tar) {
+  const A = D.arts[art]; if (!A) return;
+  lines.push({art, d: A[0], can: Math.round(can * 1000) / 1000, pre: 0, tar, man: 1, pk: 1}); sel = lines.length - 1; pintaTicket(); fabComprova(art);
+}
+function packOmple(pare, can, tar) {
+  const P = D.packs && D.packs[pare]; if (!P || !P.l || !P.l.length || can <= 0) return;
+  if (!(+P.n > 0)) { P.l.forEach(([a, m]) => packLinia(a, can * m, tar)); return; }
+  let falten = +P.n;
+  const pinta = () => {
+    $('packTit').textContent = (D.arts[pare] ? D.arts[pare][0] : 'PACK') + (falten > 1 ? ' · tria\'n ' + falten : ' · tria\'n 1');
+    $('packL').innerHTML = P.l.map(([a]) => D.arts[a] ? `<button type="button" class="bt" data-pa="${a}">${img(packBmp(a))}<div class="t"><span>${esc(D.arts[a][0])}</span></div></button>` : '').join('');
+  };
+  $('packL').onclick = e => {
+    const b = e.target.closest('[data-pa]'); if (!b) return;
+    const it = P.l.find(x => +x[0] === +b.dataset.pa); if (!it) return;
+    packLinia(it[0], can * it[1], tar);
+    if (--falten <= 0) shut('mPack'); else pinta();
+  };
+  $('packNo').onclick = () => shut('mPack');   // sense triar: el pack queda sol al tiquet (es pot esborrar)
+  pinta(); open('mPack');
+}
 function addArt(art, btnTar, forcedQty) {
   const A = D.arts[art]; if (!A) return;
   const tar = btnTar || tarifa;
-  const push = (can, pre, man) => { lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) fabComprova(art); };
+  const push = (can, pre, man) => { lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
   const precio = precioArt(art, tar) || 0;
   const b = buf === '-' ? '-1' : buf;
   if (A[2]) {                                  // precio libre: el importe se teclea

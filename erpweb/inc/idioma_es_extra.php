@@ -30,6 +30,12 @@ return [
     'Foto tiquet' => 'Foto ticket', 'El mòbil demana la foto del tiquet (treu-la si va amb targeta)' => 'El móvil pide la foto del ticket (quítala si va con tarjeta)',
     'Comptaquilòmetres' => 'Cuentakilómetros', 'Sortidor' => 'Surtidor', 'Tiquet' => 'Ticket',
     'Ja pots tancar.' => 'Ya puedes cerrar.', 'Una altra càrrega' => 'Otra carga', 'Desant...' => 'Guardando...',   // 2.100
+    'Pack a la caixa' => 'Pack en caja', 'Se n\'escullen' => 'Se escogen', 'Només amb la marca Compost' => 'Solo con la marca Compuesto',   // 2.122
+    'Quants articles de la llista es poden triar (buit = hi van tots)' => 'Cuántos artículos de la lista se pueden escoger (vacío = van todos)',
+    '«Se n\'escullen» ha de ser un número (1, 2...) o buit.' => '«Se escogen» tiene que ser un número (1, 2...) o vacío.', 'posa a la llista els articles del pack.' => 'pon en la lista los artículos del pack.',
+    'se n\'escullen més dels que hi ha a la llista.' => 'se escogen más de los que hay en la lista.',
+    'Pack a la caixa (marca Compost): en tocar aquest article, surt al seu preu i els articles de la llista entren a 0 € (per l\'estoc); amb «Se n\'escullen», la caixa ensenya els de la llista i se\'n trien tants com diu.'
+        => 'Pack en caja (marca Compuesto): al tocar este artículo, sale a su precio y los artículos de la lista entran a 0 € (para el stock); con «Se escogen», la caja enseña los de la lista y se escogen tantos como dice.',
     'posa el dia que comença («Del dia»).' => 'pon el día que empieza («Del día»).', 'Buit = sense final: dura fins que s\'arriba a la quantitat màxima o es treu la marca' => 'Vacío = sin final: dura hasta que se llega a la cantidad máxima o se quita la marca',   // 2.121
     '«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.' => '«Al día» vacío = sin final: dura hasta que se llega a la cantidad máxima. Para quitar la oferta, pon la marca Compuesto.',
     'Control de quantitat' => 'Control de cantidad', 'Marca' => 'Marca', 'Diada' => 'Diada', 'Oferta' => 'Oferta', 'Del dia' => 'Del día', 'Al dia' => 'Al día',   // 2.119

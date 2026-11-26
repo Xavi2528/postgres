@@ -78,6 +78,7 @@ if ($a === 'caja') {
         'arts'    => (object)$arts,
         'precios' => (object)$precios,
         'ofer'    => ofer_preus_caixa(),   // 3.13: preus d'oferta per dates (els encàrrecs, pel dia d'entrega)
+        'packs'   => (object)ofer_packs($arts),   // 3.16: packs (Compost): el pack al seu preu + els seus articles a 0 €
         // 3.05 (l'usuari): amb Control stock, els productes de FABRICACIÓ (fórmula a l'Oficina): si no n'hi ha, la caixa pregunta si es fabriquen
         'fab'     => (function () { try { require_once __DIR__ . '/inc/fab_auto.php'; return fabauto_arts(); } catch (Throwable $e) { return []; } })(),
         'presencia' => cfg('presencia') !== false,

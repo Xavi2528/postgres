@@ -97,6 +97,25 @@ function ofer_comprova(array $lin, string $f, string $clau = '', ?int $noEnc = n
     }
     json_out(['error' => implode("\n", $falta), 'oferta' => 1, 'falta' => $falta], 409);
 }
+/** PACKS (3.16, marca Compost amb «Pack a la caixa»): [pare => ['n' => quants se n'escullen (0 = tots), 'l' => [[art, quant compta], ...]]].
+ *  L'usuari: «compost de cafè amb llet, 2,50, i després afegim tres pastes però només en pot triar una: en agafar el cafè amb llet surten
+ *  tres icones amb les diferents pastes i només en pots triar una, que no tindrà preu» · «s'ha de veure el pack». Només els articles que
+ *  té aquesta botiga. */
+function ofer_packs(array $artsBotiga): array {
+    $B = ofer_base(); if ($B === '') return [];
+    $o = [];
+    try {
+        foreach (q("SELECT c.art_cod, c.lliures, m.art_codm, m.art_can FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod
+                    WHERE c.tipus = 'C' AND c.pack = 1 ORDER BY c.art_cod, m.id") as $r) {
+            $p = (int)$r['art_cod']; $a = (int)$r['art_codm'];
+            if (!isset($artsBotiga[$p]) || !isset($artsBotiga[$a])) continue;
+            $o[$p] ??= ['n' => max(0, (int)$r['lliures']), 'l' => []];
+            $o[$p]['l'][] = [$a, (float)$r['art_can'] > 0 ? (float)$r['art_can'] : 1.0];
+        }
+    } catch (Throwable $e) { error_log('tpvweb packs: ' . $e->getMessage()); }   // l'Oficina encara no té la columna pack
+    foreach ($o as $p => $x) if ($x['n'] > count($x['l'])) $o[$p]['n'] = count($x['l']);
+    return $o;
+}
 /** Administrador: llave mestra o treballador amb el permís nº 30 («CRÈDIT / COMANDA FORN - ESBORRAR LÍNIES»), com anul·lar encàrrecs. */
 function ofer_admin(string $cla): bool {
     if (es_maestra($cla)) return true;
