@@ -109,6 +109,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exc('UPDATE tiendas SET activa = ? WHERE id = ? AND empresa_id = ?', [(int)$_POST['activa'] ? 1 : 0, (int)$_POST['tienda'], $eid]);
             central_log('tienda_activa', (string)(int)$_POST['activa'], $eid, null, (int)$_POST['tienda']); volver('emp=' . $eid, 'Tienda actualizada.');
         }
+        // 3.11 (26/11/2026, l'usuari: «me he equivocado», tienda unida a una base que no tocaba): treure la tienda de la llista.
+        // Només treu l'enllaç de la central (i els permisos dels usuaris a aquesta tienda); cap base de dades es toca.
+        if ($a === 'tienda_quitar') {
+            $tid = (int)($_POST['tienda'] ?? 0);
+            $t = qc1('SELECT * FROM tiendas WHERE id = ? AND empresa_id = ?', [$tid, $eid]); if (!$t) throw new RuntimeException('Tienda no encontrada.');
+            if (!empty($t['en_empresa'])) throw new RuntimeException('Esta tienda ya trabaja en la base de la empresa: primero «Volver a su base».');
+            exc('DELETE FROM usuario_tienda WHERE tienda_id = ?', [$tid]); exc('DELETE FROM tiendas WHERE id = ? AND empresa_id = ?', [$tid, $eid]);
+            central_log('tienda_quitar', (string)$t['db_nombre'], $eid);
+            volver('emp=' . $eid, 'Tienda quitada de la lista. Su base «' . $t['db_nombre'] . '» no se ha tocado.');
+        }
         if ($a === 'base_empresa') {
             $bd = trim((string)($_POST['base_datos'] ?? '')); $bv = trim((string)($_POST['base_tpv'] ?? ''));
             $n = central_preparar_empresa($eid, $bd, $bv); central_log('empresa_base', "$bd / $bv", $eid);
@@ -219,7 +229,9 @@ if (!$hay): ?>
         : ($bd !== '' ? '<form method="post" style="display:inline" onsubmit="return confirm(\'Se copia la configuración de la tienda a la base de la empresa (su base propia no se toca) y a partir de ahora entrará por la base de la empresa. Las ventas que ya haya en la base de la empresa (p. ej. las de FACWIN) se conservan y la numeración sigue detrás. Hazlo con la tienda cerrada. ¿Seguir?\')">' . $hid . '<input type="hidden" name="a" value="pasar_tienda"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec">Pasar a la base de la empresa</button></form>' : ''))
     . '</td><td>' . ((int)$t['activa'] ? 'Activa' : 'Desactivada') . '</td><td>'
     . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="importar"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="sec" title="Crea un usuario por cada trabajador de la tienda (T13TRA), con su misma clave">Pasar trabajadores</button></form> '
-    . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="tienda_activa"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><input type="hidden" name="activa" value="' . ((int)$t['activa'] ? 0 : 1) . '"><button class="sec">' . ((int)$t['activa'] ? 'Desactivar' : 'Activar') . '</button></form></td></tr>'; ?>
+    . '<form method="post" style="display:inline">' . $hid . '<input type="hidden" name="a" value="tienda_activa"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><input type="hidden" name="activa" value="' . ((int)$t['activa'] ? 0 : 1) . '"><button class="sec">' . ((int)$t['activa'] ? 'Desactivar' : 'Activar') . '</button></form>'
+    . (empty($t['en_empresa']) ? ' <form method="post" style="display:inline" onsubmit="return confirm(\'Se quita la tienda de esta lista. Su base de datos NO se borra ni se toca. ¿Seguir?\')">' . $hid . '<input type="hidden" name="a" value="tienda_quitar"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="bad">Quitar</button></form>' : '')
+    . '</td></tr>'; ?>
 </table></div><?php endif; ?>
 <?php $libres = array_values(array_diff(central_bases_tpv(), array_column(qc('SELECT db_nombre FROM tiendas'), 'db_nombre'),
                                         array_column(qc('SELECT base_datos FROM empresas WHERE base_datos IS NOT NULL'), 'base_datos'))); ?>
