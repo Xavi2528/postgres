@@ -290,16 +290,19 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 <section id="cm" class="pest" role="tabpanel" hidden>
 <?php // 2.128 (l'usuari): «en donar d'alta un compost hi ha d'haver un inserir article i esborrar de les línies del compost; només va codi i
       // quantitat, no preu: el preu és el de l'article mare» → fora la columna «Preu oferta»; botons Inserir / Esborrar com FACWIN ?>
-  <div class="cmbox"><div>
+  <div class="cmbox"><div class="cmesq">
   <?= rej_cap('cm', ['Art.' => '', 'Nom' => '', 'Quantitat' => 'n'], 'estret') ?>
 <?php $i = 0; foreach (array_merge($filCM, $blanques) as $r): $n = "cm[$i]"; $e = !empty($r); ?>
    <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_in($n . '[art]', $r['art_codm'] ?? '', 8, ' inputmode="numeric" class="n" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="' . h(t('Cercar article de venda')) . ' (F2)" title="F2: ' . h(t('Cercar article de venda')) . '"') ?></td>
     <td class="nomref"><?= h((string)($r['art_des'] ?? '')) ?></td><td><?= rej_n($n . '[can]', $r['art_can'] ?? null, 2, 8) ?></td><td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
-  <?= rej_fi() ?></div>
+  <?= rej_fi() ?>
+  <div class="fila" style="margin-top:6px"><?= f_num('art_bl', 'Compost Nº Articles lliures', $f, 5) ?></div><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small></div>
+<?php // 2.131 (l'usuari): «el control de quantitat pot estar al costat dret d'inserir i esborrar, i falta la lupa» ?>
   <div class="cmbot"><button type="button" id="cmIns" title="<?= h(t('Inserir article')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#2e7d32" stroke-width="3.2" stroke-linecap="round"/></svg><span><?= h(t('Inserir article')) ?></span></button>
-   <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><?= icona_f('esborrar', 30) ?><span><?= h(t('Esborrar línia')) ?></span></button></div></div>
-  <style>.cmbox{display:flex;gap:12px;align-items:flex-start}.cmbox>div:first-child{flex:0 1 600px;min-width:440px}.cmbox .rej.rejed{max-width:none;width:100%}.cmbox .rej.rejed table{width:100%}
+   <button type="button" id="cmCer" title="<?= h(t('Cercar l\'article de la línia triada (F2)')) ?>"><?= icona_f('cercar', 30) ?><span><?= h(t('Cercar')) ?></span></button>
+   <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><?= icona_f('esborrar', 30) ?><span><?= h(t('Esborrar línia')) ?></span></button></div>
+  <style>.cmbox{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.cmbox>.cmesq{flex:0 1 560px;min-width:420px}.cmbox .rej.rejed{max-width:none;width:100%}.cmbox .rej.rejed table{width:100%}
    .cmbox th:nth-child(1),.cmbox td:nth-child(1){width:11ch}.cmbox th:nth-child(3),.cmbox td:nth-child(3){width:11ch}.cmbox th:last-child,.cmbox td:last-child{width:4ch}
    .cmbot{display:flex;flex-direction:column;gap:8px}.cmbot button{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;background:#fff;border:1px solid #9fb3d6;border-radius:4px;font-weight:600;white-space:nowrap}
    .cmbot button span{display:inline!important;position:static!important;width:auto!important;height:auto!important;clip:auto!important;color:#1d3f73;font-size:14px}
@@ -314,6 +317,13 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
       var fi = function () { a.removeEventListener('change', fi); if (a.value.trim() && q) { q.focus(); q.select(); } };
       a.addEventListener('change', fi); a.focus(); if (window.erpCercaCamp) window.erpCercaCamp(a);
     };
+    document.getElementById('cmCer').onclick = function () {   // la lupa: canvia l'article de la línia triada (o en posa un a la primera buida)
+      var tr = sel && sel.parentNode === tb && !sel.classList.contains('esb') ? sel : null;
+      if (!tr) { document.getElementById('cmIns').click(); return; }
+      var a = tr.querySelector('input[name$="[art]"]'), q = tr.querySelector('input[name$="[can]"]'); if (!a) return;
+      var fi = function () { a.removeEventListener('change', fi); if (q) { q.focus(); q.select(); } };
+      a.addEventListener('change', fi); a.focus(); if (window.erpCercaCamp) window.erpCercaCamp(a);
+    };
     document.getElementById('cmEsb').onclick = function () {
       if (!sel || sel.parentNode !== tb) { alert(<?= json_encode(t('Toca primer la línia que vols esborrar.'), JSON_UNESCAPED_UNICODE) ?>); return; }
       var x = sel.querySelector('input[name$="[x]"]');
@@ -322,23 +332,27 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
     };
   })();
   </script>
-  <div class="fila" style="margin-top:6px"><?= f_num('art_bl', 'Compost Nº Articles lliures', $f, 5) ?></div><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small>
 <?php   // 2.119: marca Compost / Diada / Oferta entre dates, amb la quantitat màxima (vendes + encàrrecs de totes les botigues)
   $ac = null; try { $ac = !$buida && !$altaNova ? actl_llegir($cod) : null; } catch (Throwable $e) {}
   $acT = (string)($ac['tipus'] ?? 'C'); ?>
-  <fieldset class="actl"><legend><?= h(t('Control de quantitat')) ?></legend><input type="hidden" name="actl_form" value="1">
+  <fieldset class="actl"><legend><?= h(t('Control de quantitat')) ?> <button type="button" class="binf" title="<?= h(t('Informació: Compost, Diada i Oferta')) ?>" onclick="var p=document.getElementById('actlInf');p.hidden=!p.hidden;this.classList.toggle('on',!p.hidden)">INF</button></legend><input type="hidden" name="actl_form" value="1">
    <label class="c"><span><?= h(t('Marca')) ?></span><select name="actl_tip" id="actl_tip"><?php foreach (ACTL_TIPUS as $k => $v) echo '<option value="' . $k . '"' . ($k === $acT ? ' selected' : '') . '>' . h(t($v)) . '</option>'; ?></select></label>
    <label class="c"><span><?= h(t('Del dia')) ?></span><input type="date" name="actl_f1" value="<?= h((string)($ac['fec1'] ?? '')) ?>"></label>
    <label class="c"><span><?= h(t('Al dia')) ?></span><input type="date" name="actl_f2" value="<?= h((string)($ac['fec2'] ?? '')) ?>" title="<?= h(t('Buit = sense final: dura fins que s\'arriba a la quantitat màxima o es treu la marca')) ?>"></label>
    <label class="c"><span><?= h(t('Quantitat màxima')) ?></span><input name="actl_max" value="<?= h($ac && $ac['maxim'] !== null ? rtrim(rtrim(number_format((float)$ac['maxim'], 3, '.', ''), '0'), '.') : '') ?>" inputmode="decimal" class="n" style="width:9ch"></label>
-<?php if ($ac && $acT !== 'C' && $ac['fec1']): $po = actl_portat($cod, (string)$ac['fec1'], (string)($ac['fec2'] ?: '9999-12-31'));   // 2.121: sense «Al dia» = sense final $fn = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ','); ?>
+<?php if ($ac && $acT !== 'C' && $ac['fec1']):   // 2.121: sense «Al dia» = sense final
+    $po = actl_portat($cod, (string)$ac['fec1'], (string)($ac['fec2'] ?: '9999-12-31')); $fn = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ','); ?>
    <p class="actlp"><b><?= h(t('Portats')) ?>: <?= $fn($po['tot']) ?><?= $ac['maxim'] !== null ? ' ' . h(t('de')) . ' ' . $fn($ac['maxim']) . ' · ' . h(t('queden')) . ' ' . $fn(max(0, (float)$ac['maxim'] - $po['tot'])) : '' ?></b>
     <span class="mut">(<?= h(t('encàrrecs')) ?> <?= $fn($po['enc']) ?> · <?= h(t('vendes')) ?> <?= $fn($po['ven']) ?> · <?= h(t('totes les botigues')) ?>)</span></p>
 <?php endif; ?>
-   <p class="mut"><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1).')) ?> <?= h(t('Oferta: durant les dates, els articles de la llista es cobren al preu d\'aquest article (el mare); Diada: al seu preu.')) ?> <?= h(t('«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.')) ?>
+   <?php // 2.131 (l'usuari): «l'explicació de l'oferta, compost i diada hauria de tenir una icona amb INF (informació)» ?>
+   <p class="mut actlinf" id="actlInf" hidden><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1).')) ?> <?= h(t('Oferta: durant les dates, els articles de la llista es cobren al preu d\'aquest article (el mare); Diada: al seu preu.')) ?> <?= h(t('«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.')) ?>
     <?= h(t('Compost (com el tpvwin): a la caixa l\'article surt al seu preu; els de la llista amb Quantitat entren sols a 0 €, i dels de Quantitat 0 se n\'escullen tants com «Compost Nº Articles lliures». L\'estoc es descompta dels de la llista i el seu cost passa a l\'article compost.')) ?></p>
-  </fieldset>
-  <style>.actl{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end;border:1px solid #9fb3d6;border-radius:4px;padding:6px 10px}.actl legend{font-weight:700;color:#1d3f73}.actl p{flex-basis:100%;margin:4px 0 0}.actl .actlp b{color:#1d56a5}</style>
+  </fieldset></div>
+  <style>.actl{flex:1 1 360px;max-width:560px;margin:0;display:flex;flex-direction:column;gap:4px;border:1px solid #9fb3d6;border-radius:4px;padding:6px 10px}.actl legend{font-weight:700;color:#1d3f73}
+   .actl label.c{grid-template-columns:9em auto}.actl p{margin:4px 0 0}.actl p.mut{font-size:12px}
+   .binf{margin-left:8px;font:700 11px/1 system-ui,sans-serif;padding:3px 6px;border:1px solid #1d56a5;border-radius:3px;background:#fff;color:#1d56a5;cursor:pointer;vertical-align:middle}.binf.on,.binf:hover{background:#1d56a5;color:#fff}
+   .actl p.actlinf{background:#fffbe6;border:1px solid #e6d58a;border-radius:4px;padding:6px 8px;color:#333;line-height:1.4}.actl .actlp b{color:#1d56a5}</style>
 </section>
 
 <section id="tr" class="pest" role="tabpanel" hidden><div class="dues"><div>
