@@ -617,6 +617,11 @@ function dlg(txt, o = {}) {
   });
 }
 const siNo = t => dlg(t), demana = (t, v = '', tipus = 'text', max) => dlg(t, {input: v, tipus, max}), avis = t => dlg(t, {ok: "D'ACORD", no: ''});
+// 3.25 (l'usuari: «si no posen bé el telèfon, rètol gran al mig»): avís en lletra grossa i vermella
+async function avisGran(t) {
+  const e = $('dlgTxt'), s = e.style.cssText; e.style.cssText = 'white-space:pre-line;font-size:38px;line-height:1.2;color:#c00;text-align:center;margin:10px 0 20px';
+  await avis(t); e.style.cssText = s;
+}
 function askNum(titulo, cb) {
   $('numTit').textContent = titulo; $('numIn').value = ''; $('numErr').textContent = ''; open('mNum'); setTimeout(() => $('numIn').focus(), 50);
   $('numOk').onclick = () => { const n = parseFloat($('numIn').value.replace(',', '.')); if (isNaN(n) || n === 0) { $('numErr').textContent = 'Número no válido'; return; } shut('mNum'); cb(n); };
@@ -754,6 +759,11 @@ const aPagar = () => encRef ? r2(Math.max(0, total() - encRef.efe)) : total();  
 const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const DIES = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'];
 let encF = isoD(new Date()), encTots = true, encOrd = 'n', encSel = null, encL = [];
+// 3.25 (l'usuari: «la data dels encàrrecs, quan sortim d'un, sempre torna a la data del dia»): es recorda el dia del darrer encàrrec
+// en aquest aparell (també si se surt de la caixa); el següent encàrrec surt amb aquell dia, si encara no ha passat
+const encUlt = {get: () => { try { const v = localStorage.getItem('tpv_enc_fec') || ''; return /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= isoD(new Date()) ? v : ''; } catch (e) { return ''; } },
+                set: v => { try { if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) localStorage.setItem('tpv_enc_fec', v); } catch (e) {} }};
+if (encUlt.get()) encF = encUlt.get();
 const encE = () => encL.find(x => +x.doc === encSel);
 const encV = n => { [1, 2, 4, 5].forEach(i => $('encV' + i).style.display = n === i ? 'flex' : 'none'); [3, 6].forEach(i => $('encV' + i).style.display = n === i ? '' : 'none'); $('encTxL').style.display = 'none'; $('encKb').style.display = 'none'; $('plRes').style.display = 'none'; $('plCli').style.display = 'none'; $('encErr').textContent = ''; };
 let encNou = null;                       // ENTRAR ENCARREC: data triada; el tiquet que es fa és l'encàrrec i el TOTAL obre la fitxa
@@ -824,10 +834,11 @@ async function encATiquet(mod) {
 }
 $('encTiq').onclick = () => encATiquet(false); $('encMod').onclick = () => encATiquet(true);
 // ENTRAR ENCARREC (com el tpvwin): demana la data, torna a la caixa amb el rètol ** ENCARREC ** i el TOTAL obre la fitxa
-$('encNou').onclick = () => { const hoy = isoD(new Date()); $('encFecN').value = encF >= hoy ? encF : hoy; encV(3); };
+$('encNou').onclick = () => { const hoy = isoD(new Date()), u = encUlt.get(); $('encFecN').value = u || (encF >= hoy ? encF : hoy); encV(3); };
 $('encV3no').onclick = () => encV(1);
 $('encV3ok').onclick = () => {
   if (!$('encFecN').value) return;
+  encUlt.set($('encFecN').value);   // 3.25: el dia triat queda per al següent encàrrec
   encRef = null; encNou = {fec: $('encFecN').value, t: lines.length > 0}; shut('mEnc'); pintaTicket(); pintaTarifa();
   toast('ENCÀRREC del ' + encNou.fec.split('-').reverse().join('/') + ': posa els articles (toca 2 cops una línia per posar-hi una NOTA) i prem el TOTAL');
 };
@@ -859,7 +870,7 @@ $('encNum').onclick = e => {
   const i = encNumC && !encNumC.disabled ? encNumC : ord[0]; if (!i) return; $('encErr').textContent = '';
   if (k === 'ok') {
     if (i.id === 'encHor') { const n = horaNorm(i.value); if (n === null) { $('encErr').textContent = 'Hora no vàlida (p. ex. 1030 = 10:30).'; return; } i.value = n; }
-    if (i.id === 'encTel' && telNorm(i.value).length !== 9) { $('encErr').textContent = 'El telèfon ha de tenir 9 xifres.'; return; }
+    if (i.id === 'encTel' && telNorm(i.value).length !== 9) { avisGran('EL TELÈFON HA DE TENIR\n9 XIFRES').then(() => encNumTria($('encTel'))); return; }
     encNumTria(ord[(ord.indexOf(i) + 1) % ord.length]); return;
   }
   if (k === 'cl') i.value = '';
@@ -937,7 +948,7 @@ $('encOk').onclick = async () => {
   $('encErr').textContent = '';
   if (!$('encNom').value.trim()) { encKbAbre('nom'); return; }
   const hn = horaNorm($('encHor').value); if (hn === null) { $('encErr').textContent = 'Hora no vàlida (p. ex. 1030 = 10:30).'; encNumTria($('encHor')); return; } $('encHor').value = hn;
-  if (telNorm($('encTel').value).length !== 9) { $('encErr').textContent = 'Cal el TELÈFON del client (9 xifres).'; encNumTria($('encTel')); return; }
+  if (telNorm($('encTel').value).length !== 9) { await avisGran('FALTA EL TELÈFON\nDEL CLIENT\n(9 xifres)'); encNumTria($('encTel')); return; }
   $('encTel').value = telNorm($('encTel').value);
   // el a compte es dona sempre en EFECTIU: no es demana la forma de pagament (decidit 19/11/2026)
   if (!r && acu > total()) { $('encErr').textContent = 'El a compte no pot superar el total (' + es(total()) + ' €).'; return; }
@@ -980,7 +991,7 @@ async function encGuarda(cobro, efectivo, impCob, acuTot, claveOfer) {
   if (j.error) return j.error;
   shut('mPay'); shut('mForma');
   const imp = [$('encImpC').checked, $('encImpO').checked];
-  encF = $('encFec').value || encF; encSel = +j.doc; $('encQ').value = '';
+  encF = $('encFec').value || encF; encUlt.set(encF); encSel = +j.doc; $('encQ').value = '';
   lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; encNou = null; ofertaClau = ''; setCli(null); pintaTicket(); pintaTarifa();
   encV(1); pintaEncLista();                                    // com el tpvwin: torna a la pantalla d'encàrrecs per fer-ne un altre o llistar
   toast('Encàrrec nº ' + j.doc + (r ? ' modificat' : ' guardat') + (j.acuenta > 0 ? ' · a compte ' + es(j.acuenta) + ' €' : ''));
