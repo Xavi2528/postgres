@@ -79,6 +79,7 @@ if ($a === 'caja') {
         'precios' => (object)$precios,
         'ofer'    => ofer_preus_caixa(),   // 3.13: preus d'oferta per dates (els encàrrecs, pel dia d'entrega)
         'packs'   => (object)ofer_packs($arts),   // 3.16: packs (Compost): el pack al seu preu + els seus articles a 0 €
+        'oferc'   => ofer_controls_caixa(),       // 3.24: articles de diades / ofertes amb màxim: es mira en tocar-los
         // 3.05 (l'usuari): amb Control stock, els productes de FABRICACIÓ (fórmula a l'Oficina): si no n'hi ha, la caixa pregunta si es fabriquen
         'fab'     => (function () { try { require_once __DIR__ . '/inc/fab_auto.php'; return fabauto_arts(); } catch (Throwable $e) { return []; } })(),
         'presencia' => cfg('presencia') !== false,
@@ -839,6 +840,26 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// 3.24 (l'usuari: «la pregunta de seguretat i que no es pot vendre és en el moment que cliquem l'article per fer un encàrrec; ja no ha d'arribar
+// al tiquet»): en TOCAR un article de diada / oferta, la caixa pregunta si hi cap (amb el que ja porta el tiquet). Amb el codi d'un administrador, sí.
+if ($a === 'ofer_mira' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['fecha'] ?? '')) ? (string)$in['fecha'] : date('Y-m-d');
+    $lin = [];
+    foreach ((array)($in['lineas'] ?? []) as $l) if (is_array($l)) $lin[] = [(int)($l['art'] ?? 0), (float)($l['can'] ?? 0)];
+    $noEnc = !empty($in['enc']) ? (int)$in['enc'] : null;   // encàrrec que es modifica o es recull: no es compta (ja hi és a les línies)
+    $falta = ofer_mira($lin, $f, $noEnc);
+    if (!$falta) json_out(['ok' => 1]);
+    $cla = trim((string)($in['clave'] ?? ''));
+    if ($cla !== '') {
+        if (freno_bloqueado('cod') && !desbloquear_maestra($cla)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+        if (ofer_admin($cla)) { freno_ok('cod'); json_out(['ok' => 1, 'clau' => 1]); }
+        freno_fallo('cod'); usleep(700000);
+        json_out(['error' => 'Codi incorrecte o sense permís per passar-se de la quantitat.', 'oferta' => 1, 'falta' => $falta]);
+    }
+    json_out(['error' => implode("\n", $falta), 'oferta' => 1, 'falta' => $falta]);
+}
 if ($a === 'art_buscar') {
     $qs = trim((string)($_GET['q'] ?? '')); if ($qs === '') json_out([]);
     if (ctype_digit($qs)) json_out(q('SELECT art_cod c, art_des d FROM t11art WHERE art_cod = ? OR art_des LIKE ? ORDER BY art_des LIMIT 20', [(int)$qs, '%' . $qs . '%']));

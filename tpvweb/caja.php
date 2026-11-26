@@ -662,10 +662,29 @@ function packOmple(pare, can, tar) {
   $('packNo').onclick = () => shut('mPack');   // sense triar: el compost queda sense pasta (es pot esborrar)
   pinta(); open('mPack');
 }
+// 3.24 (l'usuari: «la pregunta de seguretat i que no es pot vendre és en el moment que cliquem l'article per fer un encàrrec; ja no ha
+// d'arribar al tiquet»): en tocar un article d'una DIADA / OFERTA amb màxim, es mira al servidor si hi cap (amb el que ja porta el tiquet).
+// Si no hi cap: avís i codi d'administrador; sense codi, l'article NO entra. Amb codi, entra i en desar ja no es torna a demanar (ofertaClau).
+let ofertaClau = '';
+const oferData = () => encNou && encNou.fec ? encNou.fec : (encRef && encRef.mod && encRef.fec ? encRef.fec : isoD(new Date()));
+const oferControlat = (art, f) => (D.oferc || []).some(o => f >= o.f1 && f <= o.f2 && o.a.includes(+art));
+async function oferOk(art, can) {
+  if (!(can > 0)) return true;
+  const f = oferData(); if (!oferControlat(art, f)) return true;
+  const body = {fecha: f, enc: encRef ? encRef.doc : null, clave: ofertaClau, lineas: lines.map(l => ({art: l.art, can: l.can})).concat([{art: +art, can}])};
+  let j = await apiPost('ofer_mira', body);
+  while (j && !j.ok && j.oferta) {
+    const c = await clauOferta(j);
+    if (!c) { toast('No s\'ha posat: ' + ((j.falta && j.falta[0]) || 'no en queden'), 5000); return false; }
+    j = await apiPost('ofer_mira', Object.assign(body, {clave: c}));
+    if (j && j.ok) { ofertaClau = c; return true; }
+  }
+  return !(j && j.oferta);   // sense connexió o un altre error: es deixa posar (en desar es torna a mirar)
+}
 function addArt(art, btnTar, forcedQty) {
   const A = D.arts[art]; if (!A) return;
   const tar = btnTar || tarifa;
-  const push = (can, pre, man) => { lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
+  const push = async (can, pre, man) => { if (!(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
   const precio = precioArt(art, tar) || 0;
   const b = buf === '-' ? '-1' : buf;
   if (A[2]) {                                  // precio libre: el importe se teclea
@@ -956,13 +975,13 @@ async function encGuarda(cobro, efectivo, impCob, acuTot, claveOfer) {
   const r = encRef && encRef.mod ? encRef : null;
   const lin = [...document.querySelectorAll('#encTx [data-l]')].map(i => i.value);
   if (impCob) $('encImpC').checked = true;                    // CAIXA/IMPRIMIR = imprimir el del client
-  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, clave_ofer: claveOfer || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
+  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, clave_ofer: claveOfer || ofertaClau || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
   if (j.error && j.oferta) { const c = await clauOferta(j); if (!c) return j.error; return encGuarda(cobro, efectivo, impCob, acuTot, c); }
   if (j.error) return j.error;
   shut('mPay'); shut('mForma');
   const imp = [$('encImpC').checked, $('encImpO').checked];
   encF = $('encFec').value || encF; encSel = +j.doc; $('encQ').value = '';
-  lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; encNou = null; setCli(null); pintaTicket(); pintaTarifa();
+  lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; encNou = null; ofertaClau = ''; setCli(null); pintaTicket(); pintaTarifa();
   encV(1); pintaEncLista();                                    // com el tpvwin: torna a la pantalla d'encàrrecs per fer-ne un altre o llistar
   toast('Encàrrec nº ' + j.doc + (r ? ' modificat' : ' guardat') + (j.acuenta > 0 ? ' · a compte ' + es(j.acuenta) + ' €' : ''));
   if (imp[0]) encImprimir([j.doc]); if (imp[1]) encImprimir([j.doc], 'OBRADOR');
@@ -1756,7 +1775,7 @@ function nouUuid() {
 }
 async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   const w = w0 || (imp ? window.open('', '_blank') : null);   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
-  const body = Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
+  const body = Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, clave_ofer: ofertaClau || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
   const sig = JSON.stringify([body.cliente, body.tarifa, body.cobro, body.parking, body.enc, body.lineas, body.devol || null]);   // l'efectiu entregat no compta: és el mateix tiquet
   if (!ticUuid || ticUuid.sig !== sig) ticUuid = {sig, id: nouUuid()};
   body.uuid = ticUuid.id;
@@ -1786,7 +1805,7 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   if (cuaLlegeix().length) enviaCua();   // si n'hi ha de guardats sense connexió, ara que hi ha connexió
   return '';
 }
-function netejaTicket() { lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; setCli(null); pintaTicket(); refrescaParking(); }
+function netejaTicket() { lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; ofertaClau = ''; setCli(null); pintaTicket(); refrescaParking(); }
 // ---------- 2.80: CLIENT DE FACTURACIÓ → ALBARÀ DE VENDA a l'Oficina (no compta a les vendes de la caixa) ----------
 // En acabar, l'albarà amb les condicions del client (preus de la seva tarifa). Després: «¿Cobra ahora?» → moviment de FACTURACIÓ a la caixa
 // (entrada d'efectiu) + ENTREGA A COMPTE a l'Oficina, que es descomptarà quan se li faci la factura.

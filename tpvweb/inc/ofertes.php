@@ -96,7 +96,20 @@ function ofer_num(float $x): string { return rtrim(rtrim(number_format($x, 3, ',
  * administrador, respon 409 amb 'oferta' => 1 (la caixa demana el codi i torna a enviar amb clave_ofer).
  */
 function ofer_comprova(array $lin, string $f, string $clau = '', ?int $noEnc = null): void {
-    $gs = ofer_grups($f); if (!$gs) return;
+    $falta = ofer_mira($lin, $f, $noEnc);
+    if (!$falta) return;
+    $clau = trim($clau);
+    if ($clau !== '') {
+        if (freno_bloqueado('cod') && !desbloquear_maestra($clau)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
+        if (ofer_admin($clau)) { freno_ok('cod'); registre_tpv('oferta_passada', mb_substr(implode(' · ', $falta), 0, 255)); return; }
+        freno_fallo('cod'); usleep(700000);
+        json_out(['error' => "Codi incorrecte o sense permís per passar-se de la quantitat.", 'oferta' => 1, 'falta' => $falta], 409);
+    }
+    json_out(['error' => implode("\n", $falta), 'oferta' => 1, 'falta' => $falta], 409);
+}
+/** 3.24: el que es passa de les diades / ofertes amb aquestes línies (textos per a l'avís); [] = hi cap. */
+function ofer_mira(array $lin, string $f, ?int $noEnc = null): array {
+    $gs = ofer_grups($f); if (!$gs) return [];
     $falta = [];
     foreach ($gs as $id => $g) {
         if ($g['maxim'] === null) continue;
@@ -109,15 +122,21 @@ function ofer_comprova(array $lin, string $f, string $clau = '', ?int $noEnc = n
                 . ' · ' . ($g['tipus'] === 'D' ? 'Diada' : 'Oferta') . ' del ' . date('d/m', strtotime($g['f1'])) . ($g['f2'] === '9999-12-31' ? ' (sense final)' : ' al ' . date('d/m', strtotime($g['f2']))) . ', màxim ' . ofer_num($g['maxim']);
         }
     }
-    if (!$falta) return;
-    $clau = trim($clau);
-    if ($clau !== '') {
-        if (freno_bloqueado('cod') && !desbloquear_maestra($clau)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
-        if (ofer_admin($clau)) { freno_ok('cod'); registre_tpv('oferta_passada', mb_substr(implode(' · ', $falta), 0, 255)); return; }
-        freno_fallo('cod'); usleep(700000);
-        json_out(['error' => "Codi incorrecte o sense permís per passar-se de la quantitat.", 'oferta' => 1, 'falta' => $falta], 409);
-    }
-    json_out(['error' => implode("\n", $falta), 'oferta' => 1, 'falta' => $falta], 409);
+    return $falta;
+}
+/** 3.24: articles amb control de quantitat per a la caixa (de les dates d'avui en endavant): [['f1', 'f2', 'a' => [art, ...]]].
+ *  La caixa només pregunta al servidor en tocar un d'aquests articles. */
+function ofer_controls_caixa(): array {
+    $B = ofer_base(); if ($B === '') return [];
+    $o = [];
+    try {
+        foreach (q("SELECT c.art_cod id, c.fec1, c.fec2, m.art_codm FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod
+                    WHERE c.tipus IN ('D', 'O') AND c.maxim IS NOT NULL AND (c.fec2 IS NULL OR c.fec2 >= ?)", [date('Y-m-d')]) as $r) {
+            $id = (int)$r['id']; $o[$id] ??= ['f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'a' => []];
+            $o[$id]['a'][] = (int)$r['art_codm'];
+        }
+    } catch (Throwable $e) { error_log('tpvweb ofertes controls: ' . $e->getMessage()); }
+    return array_values($o);
 }
 /** COMPOST a la caixa (3.17, com el tpvwin): [pare => ['n' => quants se n'escullen, 'f' => [[art, quantitat], ...], 't' => [art, ...]]].
  *  L'usuari: «crearem un article Oferta esmorzar: un cafè i a escollir tres pastes; al compost posarem el cafè quantitat 1 i 4 pastes
