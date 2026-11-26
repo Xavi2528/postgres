@@ -187,6 +187,7 @@ if (!$hay): ?>
 <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="crear_central"><button>Crear la base central</button></form></div>
 <?php elseif (!$emp): ?>
 <h1>Empresas</h1>
+<p><a class="btn" href="nueva_empresa.php" style="display:inline-block;padding:10px 18px;background:#8b5a1f;color:#fff;border-radius:6px;text-decoration:none;font-weight:700">➕ Empresa nueva (nombre, bases y estructura de una vez)</a></p>
 <div class="scroll"><table><tr><th>Empresa</th><th>Dirección</th><th>Estado</th><th class="n">Tiendas</th><th class="n">Usuarios</th><th>Último acceso</th></tr>
 <?php foreach (qc('SELECT e.*, (SELECT COUNT(*) FROM tiendas t WHERE t.empresa_id = e.id) nt, (SELECT COUNT(*) FROM usuarios u WHERE u.empresa_id = e.id) nu,
                     (SELECT MAX(ultimo_acceso) FROM usuarios u WHERE u.empresa_id = e.id) ua FROM empresas e ORDER BY e.nombre') as $e)
