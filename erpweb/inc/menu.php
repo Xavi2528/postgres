@@ -35,7 +35,8 @@ const MENUS = [
                        '-', ['APPCC · Configuració', 'appcc.php?m=conf', 'nova'], ['APPCC · Tasca', 'appcc.php?m=cat', 'nova'], ['APPCC · Llistat Resposta tasca', 'appcc.php?m=llist', 'nova'],
                        // 2.135 (l'usuari: «falta configuració pantalla botigues»): com FACWIN, Tiendas › Conf.Pantalla / Pantalla (la mateixa pàgina que Utilitats)
                        '-', ['Configuració Pantalla', 'pantalles.php', 'nova']],   // 1.52: fitxes generals de les botigues
-    'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'],   // 2.145 (l'usuari): passar l'extracte del banc al diari ['Formats d\'impressió', 'formats.php'], ['Configuració Pantalles', 'pantalles.php', 'nova'], ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova'], ['Exportar estructura (servidor nou)', 'exportar.php', 'nova']],   // 2.110 (l'usuari): servidor nou seva.fleca360.com, buit   // 2.102 (l'usuari): ocupació del disc i de la base   // 2.68: paquets .MMM de FACWIN   // 1.96: pantalles de botons (venda, compra, fabricació)
+    // 2.145 (l'usuari): Extracte bancari → Diari, passar l'extracte del banc al diari
+    'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'], ['Formats d\'impressió', 'formats.php'], ['Configuració Pantalles', 'pantalles.php', 'nova'], ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova'], ['Exportar estructura (servidor nou)', 'exportar.php', 'nova']],   // 2.110 (l'usuari): servidor nou seva.fleca360.com, buit   // 2.102 (l'usuari): ocupació del disc i de la base   // 2.68: paquets .MMM de FACWIN   // 1.96: pantalles de botons (venda, compra, fabricació)
     'Formulació' => [['Entrada Fórmula', 'formula.php']],
     'Ventana' => [],
     '?' => [],
