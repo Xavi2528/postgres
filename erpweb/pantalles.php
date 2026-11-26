@@ -131,7 +131,8 @@ $csrf = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">';
 $hid = function (array $x = []) use ($csrf, &$p, &$g, &$n, &$b, $mm, $sm): string {
     $o = $csrf; foreach (array_merge(['b' => $b, 'p' => $p, 'g' => $g, 'n' => $n, 'mm' => $mm, 'sm' => $sm], $x) as $k => $v) $o .= '<input type="hidden" name="' . h((string)$k) . '" value="' . h((string)$v) . '">'; return $o; };
 head('Configuració Pantalles');
-finestra('Configuració Pantalles', 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
+// 2.140: amb la pantalla oberta, sense barra d'icones a dalt (Sortir és a baix, com FACWIN): així hi cap tot
+finestra('Configuració Pantalles', 'eines', $pr ? [] : [['sortir', 'Sortir', 'href:inici.php']]);
 ?>
 <style>
 .cpant{display:grid;grid-template-columns:260px 230px 1fr;gap:10px;align-items:start}
@@ -162,7 +163,10 @@ finestra('Configuració Pantalles', 'eines', [['sortir', 'Sortir', 'href:inici.p
 <form method="post" class="cbot"><?= $hid(['a' => 'bot_pant']) ?><span class="mut"><?= h(t('Estàs veient la pantalla')) ?> <?= $p ?> · <?= h((string)$pr['g_des']) ?>.</span>
  <button type="submit" onclick="return confirm('<?= h(t('Posar aquesta pantalla a la botiga?')) ?>')">✔ <?= h(t('Posar-la a la botiga')) ?> <?= $b ?></button></form>
 <?php endif; ?>
-<style>.cbot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 8px;padding:6px 8px;background:#fff;border:1px solid var(--line,#c5d0e0);border-radius:6px}.cbot select{font-size:15px;padding:3px 6px;min-width:22em}</style>
+<style>.feines:empty{display:none}
+ /* 2.140: erp.css estira els formularis fills de .fcos (flex:1, en columna): la línia de la botiga no */
+ .finestra > .fcos > form.cbot{flex:none;flex-direction:row}.finestra > .fcos > .cpv{flex:1;min-height:0}
+ .cbot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 8px;padding:6px 8px;background:#fff;border:1px solid var(--line,#c5d0e0);border-radius:6px}.cbot select{font-size:15px;padding:3px 6px;min-width:22em}</style>
 <?php if ($msg) echo '<p class="ok" role="status">✔ ' . h($msg) . '</p>'; if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <?php
 // 2.137 (l'usuari, amb la foto de FACWIN «Configuració Pantalla CAN GIRABENT»): a l'ESQUERRA la llista d'articles (Codi · Descripció) de dalt a baix,
@@ -202,7 +206,7 @@ $modMenu = !$pr || $mm;
 .cpv .dreta{display:flex;flex-direction:column;gap:8px;max-width:640px}
 .cpv .tgrups,.cpv .tbotons{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:2px solid #e07020;background:#fff}
 .cpv .tbotons{border-color:#999}
-.cpv .tgrups a,.cpv .tbotons a{min-height:70px;border:1px solid #bbb;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:3px 2px;text-decoration:none;color:#111;
+.cpv .tgrups a,.cpv .tbotons a{min-height:60px;border:1px solid #bbb;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:3px 2px;text-decoration:none;color:#111;
   font:700 12px/1.15 system-ui,sans-serif;text-transform:uppercase;text-align:center;overflow:hidden;background:#fff}
 .cpv .tgrups a{justify-content:space-between}.cpv .tgrups a.on{background:#ffe3b0;outline:3px solid #e07020;outline-offset:-3px}
 .cpv .tgrups img,.cpv .tbotons img{max-height:40px;max-width:90%;object-fit:contain}
@@ -212,7 +216,8 @@ $modMenu = !$pr || $mm;
 .cpv .pags{display:flex;gap:10px;align-items:center}
 .cpv .peub{display:flex;gap:6px;justify-content:flex-end;background:#fff3d6;padding:4px;border-radius:4px}
 .cpv .peub a,.cpv .peub button{display:flex;align-items:center;justify-content:center;width:70px;height:44px;background:#fff;border:1px solid #bbb;border-radius:4px;cursor:pointer;font-size:22px;text-decoration:none}
-.cpv .avis{font-size:12px;color:#555}
+.cpv .avis{font-size:12px;color:#555;margin:0}.cpv .dreta{gap:4px!important}.cpv .peub a,.cpv .peub button{height:38px!important}
+.finestra > .fcos > form.cbot{margin-bottom:4px;padding:3px 8px}
 @media (max-width:1000px){.cpv{grid-template-columns:1fr}.cpv .lwrap{height:320px}}
 </style>
 <?php if ($pr): ?>
