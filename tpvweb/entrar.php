@@ -279,20 +279,13 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['echar'])) {  
     $ac = trim((string)($_POST['adm_codigo'] ?? '')); $ak = trim((string)($_POST['adm_clave'] ?? ''));
     $anar = ($_POST['adm'] ?? '') === 'otra' ? 'entrar.php?otra=1' : 'entrar.php?e=' . rawurlencode($slug) . '&botiga=1';
     $ok = false;
-    if (freno_bloqueado('login')) { usleep(600000); $err = 'Demasiados intentos. Espera 15 minutos.'; }
-    elseif (es_maestra($ak) || es_maestra($ac)) $ok = true;   // 25/11/2026 (norma general): la llave maestra també al «Código de administrador»
-    else {
-        $u = $ac !== '' ? qc1('SELECT id, clave, responsable FROM usuarios WHERE empresa_id = ? AND codigo = ? AND activo = 1', [(int)$emp['id'], $ac]) : null;
-        // la contrasenya: la de l'usuari, o la Clau de Treballadors de l'Oficina (botigues directes, com en entrar)
-        $claveOk = $u && ((string)$u['clave'] !== '' && password_verify($ak, (string)$u['clave']));
-        if ($u && !$claveOk && treb_empresa_sync($emp, $tiendas, $ac, $ak) === true) $claveOk = true;
-        if ($claveOk && !empty($u['responsable'])) $ok = true;
-        elseif ($claveOk) $err = 'Solo un administrador de la empresa puede cambiar de tienda o de empresa.';
-        else { freno_fallo('login'); usleep(600000); $err = 'Código o contraseña incorrectos.'; }
-    }
+    // 3.26 (l'usuari): canviar de botiga / d'empresa = NOMÉS la llave maestra (abans, codi i contrasenya d'un administrador)
+    if (freno_bloqueado('maestra')) { usleep(600000); $err = 'Demasiados intentos con la llave maestra. Espera 15 minutos.'; }
+    elseif (es_maestra($ak)) $ok = true;
+    else { freno_fallo('maestra'); usleep(600000); $err = 'Llave maestra incorrecta.'; }
     if ($ok) {
-        freno_ok('login'); $_SESSION['admin_canvi'] = time();
-        central_log('admin_canvi', mb_substr($ac, 0, 20) . ' ' . ($_POST['adm'] ?? ''), (int)$emp['id']);
+        freno_ok('maestra'); $_SESSION['admin_canvi'] = time();
+        central_log('admin_canvi', 'llave maestra · ' . ($_POST['adm'] ?? ''), (int)$emp['id']);
         header('Location: ' . $anar); exit;
     }
 } elseif ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['pas'])) {   // 'pas' = entrada per passos (a dalt)
@@ -680,16 +673,16 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 <?php // 2.58: «Cambiar tienda» / «Otra empresa» → codi i contrasenya d'un ADMINISTRADOR (responsable de l'empresa) o la llave maestra ?>
 <form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card admbox" id="admBox"<?= isset($_POST['adm']) ? '' : ' hidden' ?> style="width:min(820px,96vw);border:2px solid #b3261e">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>"><input type="hidden" name="adm" id="admT" value="<?= h((string)($_POST['adm'] ?? 'otra')) ?>">
-<p style="margin:0 0 4px"><b>🔒 Solo un administrador</b> · <span id="admTit"><?= ($_POST['adm'] ?? '') === 'botiga' ? 'Cambiar tienda' : 'Otra empresa' ?></span></p>
-<div class="lrow"><label>Código de administrador<input name="adm_codigo" inputmode="numeric" autocomplete="off"></label>
-<label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="adm_clave"></label>
+<?php // 3.26 (l'usuari: «canviar d'empresa em demana usuari i contrasenya; hauria de ser només la contrasenya mestra») ?>
+<p style="margin:0 0 4px"><b>🔒 Llave maestra</b> · <span id="admTit"><?= ($_POST['adm'] ?? '') === 'botiga' ? 'Cambiar tienda' : 'Otra empresa' ?></span></p>
+<div class="lrow"><label>Llave maestra<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="adm_clave"></label>
 <button>Aceptar</button> <button type="button" class="sec" id="admNo">Cancelar</button></div></form>
 <script>
 (function () {
   var b = document.getElementById('admBox'); if (!b) return;
   document.querySelectorAll('[data-adm]').forEach(function (a) { a.addEventListener('click', function (e) {
     e.preventDefault(); document.getElementById('admT').value = a.dataset.adm; document.getElementById('admTit').textContent = a.textContent;
-    b.hidden = false; b.scrollIntoView({block: 'nearest'}); var c = b.querySelector('[name=adm_codigo]'); c.value = ''; b.querySelector('[name=adm_clave]').value = ''; c.focus();
+    b.hidden = false; b.scrollIntoView({block: 'nearest'}); var c = b.querySelector('[name=adm_clave]'); c.value = ''; c.focus();
   }); });
   document.getElementById('admNo').addEventListener('click', function () { b.hidden = true; });
 })();
