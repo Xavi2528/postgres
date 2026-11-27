@@ -1,0 +1,390 @@
+﻿// fleca360 Impressió (27/11/2026, l'usuari: «hem de tenir una pantalla d'impressores, per assignar la impressora al document, a oficina, tpv i obrador»).
+// Programa petit de Windows que treballa amagat (icona a la safata del rellotge) i imprimeix a la impressora que toca els documents de fleca360:
+//   la web (Oficina, TPV, Obrador, també des de les tauletes) deixa el document a la cua del servidor (erpweb/imp_envia.php) i aquest programa
+//   el va a buscar cada 2 segons (erpweb/impagent.php), l'imprimeix i diu com ha anat.
+//   Mode G (normal): l'HTML es passa a PDF amb l'Edge del Windows (--headless --print-to-pdf) i el PDF s'imprimeix amb el lector de PDF del Windows.
+//   Mode T (tiquet de text): el text va directe a la impressora de tiquets (ESC/POS, sense controlador gràfic) i talla el paper.
+// Alta: a l'Oficina, Utilitats › Impressores › «Afegir ordinador» dona un codi de 6 xifres que es posa aquí la primera vegada.
+// Es compila amb compilar.ps1 (el csc del .NET Framework 4.8 que porta el Windows; no cal instal·lar res).
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Printing;
+using System.IO;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Win32;
+using Windows.Data.Pdf;
+using Windows.Storage;
+using Windows.Storage.Streams;
+
+[assembly: System.Reflection.AssemblyTitle("fleca360 Impressió")]
+[assembly: System.Reflection.AssemblyProduct("fleca360")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+
+namespace Fleca360
+{
+    static class Programa
+    {
+        public const string VERSIO = "1.0";
+        public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
+        public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
+        public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
+        static Mutex mutex;
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            // Prova sense servidor ni instal·lar: fleca360-impressio.exe --pdf document.html sortida.pdf (imprimeix a «Microsoft Print to PDF»)
+            if (args.Length == 3 && args[0] == "--pdf")
+            {
+                try { Safata.FitxerSortida = Path.GetFullPath(args[2]); Safata.ProvaHtml("Microsoft Print to PDF", File.ReadAllText(args[1], Encoding.UTF8)); Console.WriteLine("OK"); Environment.Exit(0); }
+                catch (Exception e) { File.WriteAllText(Path.GetFullPath(args[2]) + ".error.txt", e.ToString()); Environment.Exit(1); }
+            }
+            bool nou;
+            mutex = new Mutex(true, "fleca360-impressio-un-sol-cop", out nou);
+            if (!nou) { MessageBox.Show("fleca360 Impressió ja està engegat (icona al costat del rellotge).", "fleca360 Impressió"); return; }
+            Directory.CreateDirectory(Dir);
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            if (Instalar()) return;   // s'ha copiat a la seva carpeta i s'ha tornat a engegar des d'allà
+            Config cfg = Config.Llegir();
+            if (cfg == null || string.IsNullOrEmpty(cfg.token))
+            {
+                using (FormAlta f = new FormAlta()) { if (f.ShowDialog() != DialogResult.OK) return; cfg = f.Resultat; }
+            }
+            Application.Run(new Safata(cfg));
+        }
+
+        /// <summary>La primera vegada (des de Baixades) es copia a %LOCALAPPDATA%\fleca360-impressio i s'engega sol amb el Windows.</summary>
+        static bool Instalar()
+        {
+            string desti = Path.Combine(Dir, "fleca360-impressio.exe");
+            string jo = Application.ExecutablePath;
+            try
+            {
+                if (!string.Equals(Path.GetFullPath(jo), Path.GetFullPath(desti), StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Copy(jo, desti, true);
+                    using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { k.SetValue("fleca360 Impressio", "\"" + desti + "\""); }
+                    mutex.ReleaseMutex(); mutex.Dispose();
+                    Process.Start(desti);
+                    return true;
+                }
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { k.SetValue("fleca360 Impressio", "\"" + desti + "\""); }
+            }
+            catch (Exception e) { Registre("No s'ha pogut instal·lar: " + e.Message); }
+            return false;
+        }
+
+        public static void Registre(string s)
+        {
+            try
+            {
+                string l = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + s + Environment.NewLine;
+                if (File.Exists(FitxerReg) && new FileInfo(FitxerReg).Length > 2 * 1024 * 1024) File.Delete(FitxerReg);
+                File.AppendAllText(FitxerReg, l, Encoding.UTF8);
+            }
+            catch { }
+        }
+    }
+
+    class Config
+    {
+        public string web;     // https://fleca360.com
+        public string token;
+        public string nom;     // nom de l'ordinador a l'Oficina
+        public static Config Llegir()
+        {
+            try { if (!File.Exists(Programa.FitxerCfg)) return null; return new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(Programa.FitxerCfg, Encoding.UTF8)); }
+            catch { return null; }
+        }
+        public void Desar() { File.WriteAllText(Programa.FitxerCfg, new JavaScriptSerializer().Serialize(this), Encoding.UTF8); }
+        public string Url(string a) { return web.TrimEnd('/') + "/erpweb/impagent.php?a=" + a; }
+    }
+
+    static class Http
+    {
+        public static Dictionary<string, object> Post(string url, string token, object dades)
+        {
+            using (WebClient w = new WebClient())
+            {
+                w.Encoding = Encoding.UTF8;
+                w.Headers[HttpRequestHeader.ContentType] = "application/json; charset=utf-8";
+                w.Headers[HttpRequestHeader.UserAgent] = "fleca360-impressio/" + Programa.VERSIO;
+                if (token != null) w.Headers["X-Imp-Token"] = token;
+                string r;
+                try { r = w.UploadString(url, "POST", new JavaScriptSerializer().Serialize(dades)); }
+                catch (WebException e)
+                {
+                    if (e.Response != null) using (StreamReader sr = new StreamReader(e.Response.GetResponseStream(), Encoding.UTF8)) r = sr.ReadToEnd();
+                    else throw;
+                }
+                JavaScriptSerializer js = new JavaScriptSerializer(); js.MaxJsonLength = 64 * 1024 * 1024;
+                return js.Deserialize<Dictionary<string, object>>(r);
+            }
+        }
+        public static string Txt(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : ""; }
+    }
+
+    /// <summary>Primera vegada: adreça de la web i codi d'alta de l'Oficina.</summary>
+    class FormAlta : Form
+    {
+        TextBox tWeb = new TextBox(), tCodi = new TextBox();
+        Label lErr = new Label();
+        public Config Resultat;
+        public FormAlta()
+        {
+            Text = "fleca360 Impressió · alta d'aquest ordinador"; Width = 520; Height = 300; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+            Font = new Font("Segoe UI", 10f);
+            Label l1 = new Label { Text = "A l'Oficina: Utilitats › Impressores › «Afegir ordinador». Posa aquí la web i el codi que surt.", Left = 16, Top = 12, Width = 480, Height = 40 };
+            Label l2 = new Label { Text = "Web", Left = 16, Top = 62, Width = 120 };
+            tWeb.SetBounds(140, 58, 340, 26); tWeb.Text = "https://fleca360.com";
+            Label l3 = new Label { Text = "Codi d'alta", Left = 16, Top = 100, Width = 120 };
+            tCodi.SetBounds(140, 96, 120, 26); tCodi.MaxLength = 6;
+            lErr.SetBounds(16, 136, 480, 44); lErr.ForeColor = Color.Firebrick;
+            Button b = new Button { Text = "Connectar", Left = 360, Top = 196, Width = 120, Height = 34 };
+            b.Click += delegate { Connectar(); };
+            AcceptButton = b;
+            Controls.AddRange(new Control[] { l1, l2, tWeb, l3, tCodi, lErr, b });
+        }
+        void Connectar()
+        {
+            lErr.Text = "";
+            string web = tWeb.Text.Trim(); if (!web.StartsWith("http")) web = "https://" + web;
+            string codi = tCodi.Text.Trim();
+            if (codi.Length != 6) { lErr.Text = "El codi té 6 xifres."; return; }
+            try
+            {
+                Config c = new Config { web = web.TrimEnd('/') };
+                Dictionary<string, object> r = Http.Post(c.Url("alta"), null, new Dictionary<string, object> { { "codi", codi }, { "pc", Environment.MachineName }, { "versio", Programa.VERSIO } });
+                if (Http.Txt(r, "error") != "") { lErr.Text = Http.Txt(r, "error"); return; }
+                c.token = Http.Txt(r, "token"); c.nom = Http.Txt(r, "nom");
+                if (c.token == "") { lErr.Text = "La web no ha tornat cap clau."; return; }
+                c.Desar(); Resultat = c; DialogResult = DialogResult.OK; Close();
+            }
+            catch (Exception e) { lErr.Text = "No es pot connectar amb la web: " + e.Message; }
+        }
+    }
+
+    /// <summary>Icona a la safata i el bucle que va a buscar la feina.</summary>
+    class Safata : ApplicationContext
+    {
+        NotifyIcon ni = new NotifyIcon();
+        Config cfg;
+        Thread fil;
+        volatile bool viu = true;
+        ToolStripMenuItem mEstat = new ToolStripMenuItem("Connectant...") { Enabled = false };
+        public Safata(Config c)
+        {
+            cfg = c;
+            ni.Icon = Icona(); ni.Text = "fleca360 Impressió"; ni.Visible = true;
+            ContextMenuStrip m = new ContextMenuStrip();
+            m.Items.Add(mEstat);
+            m.Items.Add(new ToolStripMenuItem("Ordinador: " + (cfg.nom ?? Environment.MachineName) + " · " + cfg.web) { Enabled = false });
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("Veure el registre", null, delegate { try { Process.Start("notepad.exe", "\"" + Programa.FitxerReg + "\""); } catch { } });
+            m.Items.Add("Tornar a donar d'alta (codi nou)", null, delegate {
+                if (MessageBox.Show("Aquest ordinador deixarà de rebre feina fins que hi posis un codi nou. Continuar?", "fleca360 Impressió", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                try { File.Delete(Programa.FitxerCfg); } catch { }
+                viu = false; ni.Visible = false; Application.Restart(); Environment.Exit(0); });
+            m.Items.Add("Sortir", null, delegate { viu = false; ni.Visible = false; ExitThread(); });
+            ni.ContextMenuStrip = m;
+            fil = new Thread(Bucle) { IsBackground = true }; fil.Start();
+            Programa.Registre("Engegat v" + Programa.VERSIO + " · " + cfg.web);
+        }
+        static Icon Icona()
+        {
+            Bitmap b = new Bitmap(32, 32);
+            using (Graphics g = Graphics.FromImage(b))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.Clear(Color.Transparent);
+                g.FillEllipse(new SolidBrush(Color.FromArgb(230, 120, 20)), 1, 1, 30, 30);
+                g.FillRectangle(Brushes.White, 8, 13, 16, 9); g.FillRectangle(Brushes.White, 11, 7, 10, 6); g.FillRectangle(Brushes.White, 11, 20, 10, 6);
+                g.FillRectangle(new SolidBrush(Color.FromArgb(230, 120, 20)), 12, 21, 8, 1); g.FillRectangle(new SolidBrush(Color.FromArgb(230, 120, 20)), 12, 23, 8, 1);
+            }
+            return Icon.FromHandle(b.GetHicon());
+        }
+        void Estat(string s) { try { mEstat.GetCurrentParent().BeginInvoke((MethodInvoker)delegate { mEstat.Text = s; }); } catch { mEstat.Text = s; } ni.Text = s.Length > 60 ? s.Substring(0, 60) : s; }
+
+        void Bucle()
+        {
+            DateTime envImps = DateTime.MinValue; int errors = 0;
+            while (viu)
+            {
+                try
+                {
+                    Dictionary<string, object> d = new Dictionary<string, object> { { "versio", Programa.VERSIO }, { "pc", Environment.MachineName } };
+                    if ((DateTime.Now - envImps).TotalSeconds > 60) { d["imps"] = Impressores(); envImps = DateTime.Now; }
+                    Dictionary<string, object> r = Http.Post(cfg.Url("cua"), cfg.token, d);
+                    string err = Http.Txt(r, "error");
+                    if (err != "")
+                    {
+                        Estat("✗ " + err); Programa.Registre("Servidor: " + err);
+                        if (Http.Txt(r, "baixa") == "1") { Thread.Sleep(60000); continue; }
+                        Thread.Sleep(10000); continue;
+                    }
+                    if (errors > 0) Programa.Registre("Torna a haver-hi connexió.");
+                    errors = 0;
+                    Estat("● Connectat · " + DateTime.Now.ToString("HH:mm:ss"));
+                    object feines; if (r.TryGetValue("feines", out feines) && feines is System.Collections.ArrayList)
+                        foreach (object o in (System.Collections.ArrayList)feines) Fer((Dictionary<string, object>)o);
+                    if (Http.Txt(r, "imps") == "1") envImps = DateTime.MinValue;   // l'Oficina demana la llista d'impressores ara
+                    Thread.Sleep(2000);
+                }
+                catch (Exception e)
+                {
+                    errors++; if (errors == 1) Programa.Registre("Sense connexió: " + e.Message);
+                    Estat("✗ Sense connexió amb la web"); Thread.Sleep(Math.Min(30000, 3000 * errors));
+                }
+            }
+        }
+        static List<string> Impressores() { List<string> l = new List<string>(); foreach (string s in PrinterSettings.InstalledPrinters) l.Add(s); return l; }
+
+        void Fer(Dictionary<string, object> f)
+        {
+            string id = Http.Txt(f, "id"), imp = Http.Txt(f, "imp"), mode = Http.Txt(f, "mode"), doc = Http.Txt(f, "doc");
+            int copies = 1; int.TryParse(Http.Txt(f, "copies"), out copies); if (copies < 1) copies = 1; if (copies > 20) copies = 20;
+            string error = "";
+            try
+            {
+                bool hi = false; foreach (string s in PrinterSettings.InstalledPrinters) if (s == imp) hi = true;
+                if (!hi) throw new Exception("La impressora «" + imp + "» no és en aquest ordinador.");
+                if (mode == "T") ImprimirText(imp, Http.Txt(f, "text"), copies, Http.Txt(f, "calaix") == "1");
+                else ImprimirHtml(imp, Http.Txt(f, "html"), copies);
+                Programa.Registre("Imprès " + doc + " #" + id + " → " + imp + (copies > 1 ? " ×" + copies : ""));
+            }
+            catch (Exception e) { error = e.Message; Programa.Registre("ERROR " + doc + " #" + id + " → " + imp + ": " + e.Message); }
+            try { Http.Post(cfg.Url("fet"), cfg.token, new Dictionary<string, object> { { "id", id }, { "error", error } }); } catch (Exception e) { Programa.Registre("No s'ha pogut dir com ha anat #" + id + ": " + e.Message); }
+        }
+
+        // ---------- Mode G: HTML → PDF (Edge) → imatge de cada pàgina (lector de PDF del Windows) → impressora ----------
+        static string Edge()
+        {
+            foreach (string p in new[] { @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", @"C:\Program Files\Microsoft\Edge\Application\msedge.exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe", @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" })
+                if (File.Exists(p)) return p;
+            throw new Exception("No es troba l'Edge ni el Chrome per preparar el document.");
+        }
+        public static string FitxerSortida;   // només per a la prova --pdf
+        public static void ProvaHtml(string imp, string html) { ImprimirHtml(imp, html, 1); }
+        static void ImprimirHtml(string imp, string html, int copies)
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "fleca360-imp"); Directory.CreateDirectory(tmp);
+            string nom = Guid.NewGuid().ToString("N"), fh = Path.Combine(tmp, nom + ".html"), fp = Path.Combine(tmp, nom + ".pdf");
+            File.WriteAllText(fh, html, new UTF8Encoding(true));
+            try
+            {
+                ProcessStartInfo si = new ProcessStartInfo(Edge(), "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --no-pdf-header-footer --run-all-compositor-stages-before-draw --virtual-time-budget=8000"
+                    + " --user-data-dir=\"" + Path.Combine(tmp, "perfil") + "\" --print-to-pdf=\"" + fp + "\" \"" + new Uri(fh).AbsoluteUri + "\"") { UseShellExecute = false, CreateNoWindow = true };
+                using (Process p = Process.Start(si)) { if (!p.WaitForExit(60000)) { try { p.Kill(); } catch { } throw new Exception("L'Edge no ha acabat de preparar el document."); } }
+                if (!File.Exists(fp) || new FileInfo(fp).Length < 100) throw new Exception("L'Edge no ha fet el PDF del document.");
+                ImprimirPdf(imp, fp, copies);
+            }
+            finally { try { File.Delete(fh); } catch { } try { File.Delete(fp); } catch { } }
+        }
+        // Les crides del Windows (WinRT) s'esperen mirant-ne l'estat (sense les ajudes del SDK, que aquest Windows no porta)
+        static T Espera<T>(Windows.Foundation.IAsyncOperation<T> op)
+        {
+            DateTime fi = DateTime.Now.AddSeconds(60);
+            while (op.Status == Windows.Foundation.AsyncStatus.Started) { if (DateTime.Now > fi) throw new Exception("El Windows tarda massa a llegir el PDF."); Thread.Sleep(5); }
+            if (op.Status != Windows.Foundation.AsyncStatus.Completed) throw new Exception("El Windows no pot llegir el PDF (" + op.ErrorCode.Message + ").");
+            return op.GetResults();
+        }
+        static void Espera(Windows.Foundation.IAsyncAction op)
+        {
+            DateTime fi = DateTime.Now.AddSeconds(60);
+            while (op.Status == Windows.Foundation.AsyncStatus.Started) { if (DateTime.Now > fi) throw new Exception("El Windows tarda massa a llegir el PDF."); Thread.Sleep(5); }
+            if (op.Status != Windows.Foundation.AsyncStatus.Completed) throw new Exception("El Windows no pot llegir el PDF (" + op.ErrorCode.Message + ").");
+        }
+        static void ImprimirPdf(string imp, string fp, int copies)
+        {
+            List<Bitmap> pags = new List<Bitmap>(); List<SizeF> mides = new List<SizeF>();   // mida en centèsimes de polzada
+            try
+            {
+                StorageFile sf = Espera(StorageFile.GetFileFromPathAsync(fp));
+                PdfDocument pdf = Espera(PdfDocument.LoadFromFileAsync(sf));
+                for (uint i = 0; i < pdf.PageCount; i++)
+                {
+                    using (PdfPage pg = pdf.GetPage(i))
+                    {
+                        double w = pg.Size.Width, h = pg.Size.Height;   // DIP (1/96 de polzada)
+                        PdfPageRenderOptions o = new PdfPageRenderOptions(); o.DestinationWidth = (uint)Math.Round(w / 96.0 * 300); o.DestinationHeight = (uint)Math.Round(h / 96.0 * 300);
+                        o.BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255);
+                        InMemoryRandomAccessStream ms = new InMemoryRandomAccessStream();
+                        Espera(pg.RenderToStreamAsync(ms, o));
+                        uint mida = (uint)ms.Size; byte[] bytes = new byte[mida];
+                        DataReader dr = new DataReader(ms.GetInputStreamAt(0)); Espera(dr.LoadAsync(mida)); dr.ReadBytes(bytes);
+                        Bitmap b = new Bitmap(new MemoryStream(bytes)); b.SetResolution(300, 300); pags.Add(b);
+                        mides.Add(new SizeF((float)(w / 96.0 * 100), (float)(h / 96.0 * 100)));
+                    }
+                }
+                if (pags.Count == 0) throw new Exception("El document no té cap pàgina.");
+                int n = 0;
+                PrintDocument pd = new PrintDocument();
+                pd.PrinterSettings.PrinterName = imp;
+                if (!pd.PrinterSettings.IsValid) throw new Exception("La impressora «" + imp + "» no respon.");
+                pd.DocumentName = "fleca360";
+                pd.PrintController = new StandardPrintController();   // sense la finestreta «S'està imprimint la pàgina...»
+                pd.PrinterSettings.Copies = (short)copies;
+                if (FitxerSortida != null) { pd.PrinterSettings.PrintToFile = true; pd.PrinterSettings.PrintFileName = FitxerSortida; }
+                pd.OriginAtMargins = false;
+                pd.QueryPageSettings += delegate (object s, QueryPageSettingsEventArgs e) {
+                    SizeF m = mides[n]; e.PageSettings.Margins = new Margins(0, 0, 0, 0);
+                    bool apaisat = m.Width > m.Height; e.PageSettings.Landscape = apaisat;
+                    float pw = apaisat ? m.Height : m.Width, ph = apaisat ? m.Width : m.Height;
+                    PaperSize triat = null;
+                    foreach (PaperSize p in pd.PrinterSettings.PaperSizes) if (Math.Abs(p.Width - pw) < 8 && Math.Abs(p.Height - ph) < 8) { triat = p; break; }
+                    if (triat == null) foreach (PaperSize p in pd.PrinterSettings.PaperSizes) if (Math.Abs(p.Width - pw) < 8) { triat = p; break; }   // rotllo de tiquets: el mateix ample
+                    e.PageSettings.PaperSize = triat ?? new PaperSize("fleca360", (int)Math.Round(pw), (int)Math.Round(ph));
+                };
+                pd.PrintPage += delegate (object s, PrintPageEventArgs e) {
+                    SizeF m = mides[n];
+                    e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    e.Graphics.DrawImage(pags[n], new RectangleF(-e.PageSettings.HardMarginX, -e.PageSettings.HardMarginY, m.Width, m.Height));
+                    n++; e.HasMorePages = n < pags.Count;
+                };
+                pd.EndPrint += delegate { n = 0; };
+                pd.Print();
+            }
+            finally { foreach (Bitmap b in pags) b.Dispose(); }
+        }
+
+        // ---------- Mode T: text directe a la impressora de tiquets (ESC/POS) ----------
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        class DOCINFO { [MarshalAs(UnmanagedType.LPWStr)] public string pDocName; [MarshalAs(UnmanagedType.LPWStr)] public string pOutputFile; [MarshalAs(UnmanagedType.LPWStr)] public string pDataType; }
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);
+        [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool StartDocPrinter(IntPtr h, int level, [In, MarshalAs(UnmanagedType.LPStruct)] DOCINFO di);
+        [DllImport("winspool.drv", SetLastError = true)] static extern bool EndDocPrinter(IntPtr h);
+        [DllImport("winspool.drv", SetLastError = true)] static extern bool StartPagePrinter(IntPtr h);
+        [DllImport("winspool.drv", SetLastError = true)] static extern bool EndPagePrinter(IntPtr h);
+        [DllImport("winspool.drv", SetLastError = true)] static extern bool WritePrinter(IntPtr h, byte[] b, int n, out int escrit);
+        static void ImprimirText(string imp, string text, int copies, bool calaix)
+        {
+            List<byte> b = new List<byte>();
+            Encoding cp = Encoding.GetEncoding(850);
+            for (int c = 0; c < copies; c++)
+            {
+                b.AddRange(new byte[] { 0x1B, 0x40, 0x1B, 0x74, 0x02 });                       // inici, taula de caràcters 850
+                if (calaix && c == 0) b.AddRange(new byte[] { 0x1B, 0x70, 0x00, 0x19, 0xFA });   // obrir el calaix
+                b.AddRange(cp.GetBytes(text.Replace("\r\n", "\n").Replace("€", "EUR").Replace("\n", "\r\n")));
+                b.AddRange(new byte[] { 0x0D, 0x0A, 0x0D, 0x0A, 0x0D, 0x0A, 0x0D, 0x0A, 0x1D, 0x56, 0x42, 0x00 });   // avançar i tallar
+            }
+            IntPtr h;
+            if (!OpenPrinter(imp, out h, IntPtr.Zero)) throw new Exception("No s'obre la impressora «" + imp + "».");
+            try
+            {
+                if (!StartDocPrinter(h, 1, new DOCINFO { pDocName = "fleca360 tiquet", pDataType = "RAW" })) throw new Exception("La impressora no accepta el tiquet.");
+                StartPagePrinter(h); int e; byte[] a = b.ToArray(); bool ok = WritePrinter(h, a, a.Length, out e); EndPagePrinter(h); EndDocPrinter(h);
+                if (!ok) throw new Exception("No s'ha pogut enviar el tiquet a la impressora.");
+            }
+            finally { ClosePrinter(h); }
+        }
+    }
+}

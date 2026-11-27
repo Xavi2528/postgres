@@ -1,0 +1,87 @@
+<?php
+// IMPRESSORES (2.149, 27/11/2026; l'usuari: «hem de tenir una pantalla d'impressores, per assignar la impressora al document, a oficina, tpv i obrador»).
+// Una pàgina web no pot triar la impressora: cada ordinador amb impressores hi té el programa «fleca360 Impressió» (impressio/Impressio.cs),
+// que va a buscar la feina a la cua del servidor (impagent.php). Les pàgines que imprimeixen (assets/impressio.js) miren si el seu document
+// té impressora per a aquest aparell (imp_envia.php); si en té, l'envien a la cua, i si no, surt la finestra d'imprimir del navegador com sempre.
+// Així també imprimeixen les tauletes i els mòbils: a la impressora d'un ordinador que tingui el programa.
+// Taules a la base de l'empresa: imp_agent (ordinadors amb el programa), imp_assign (document → impressora, per aparell; 0 = tots), imp_cua (feina).
+declare(strict_types=1);
+
+/** Documents que es poden assignar: clau => [programa, nom]. La clau la posa assets/impressio.js segons la pàgina. */
+const IMP_DOCS = [
+    'tpv_tiquet'   => ['TPV', 'Tiquet de venda'],
+    'tpv_albtic'   => ['TPV', 'Albarà del tiquet'],
+    'tpv_z'        => ['TPV', 'Tancament de caixa (Z)'],
+    'tpv_parcial'  => ['TPV', 'Caixa parcial'],
+    'tpv_previsio' => ['TPV', 'Previsió / Comanda Oficina'],
+    'tpv_regul'    => ['TPV', 'Regularització / Devolucions'],
+    'tpv_altres'   => ['TPV', 'Altres documents de la caixa'],
+    'ofi_albara'   => ['OFI', 'Albarans'],
+    'ofi_factura'  => ['OFI', 'Factures'],
+    'ofi_etiqueta' => ['OFI', "Etiquetes d'articles"],
+    'ofi_llistat'  => ['OFI', 'Llistats'],
+    'obr_fab'      => ['OBR', 'Fabricació i producció'],
+    'obr_etiqueta' => ['OBR', 'Etiquetes de lot (fabricació)'],
+    'obr_repart'   => ['OBR', 'Repartiment / Packing'],
+    'obr_appcc'    => ['OBR', 'APPCC'],
+];
+const IMP_PROGRAMES = ['TPV' => 'Botiga (TPV)', 'OFI' => 'Oficina', 'OBR' => 'Obrador'];
+
+function imp_taules(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    $e = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci';
+    ex("CREATE TABLE IF NOT EXISTS imp_agent (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, nom VARCHAR(40) NOT NULL, pc VARCHAR(60) NULL, token_h CHAR(64) NULL,
+        codi CHAR(6) NULL, codi_fins DATETIME NULL, imps TEXT NULL, versio VARCHAR(10) NULL, vist DATETIME NULL, ip VARCHAR(45) NULL, creat DATETIME NULL,
+        demana_imps TINYINT(1) NOT NULL DEFAULT 0, KEY k_tok (token_h))$e");
+    ex("CREATE TABLE IF NOT EXISTS imp_assign (ter INT NOT NULL, doc VARCHAR(20) NOT NULL, agent INT NOT NULL, imp VARCHAR(120) NOT NULL, mode CHAR(1) NOT NULL DEFAULT 'G',
+        copies TINYINT NOT NULL DEFAULT 1, calaix TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (ter, doc))$e");
+    ex("CREATE TABLE IF NOT EXISTS imp_cua (id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, creat DATETIME NOT NULL, agent INT NOT NULL, imp VARCHAR(120) NOT NULL, mode CHAR(1) NOT NULL DEFAULT 'G',
+        copies TINYINT NOT NULL DEFAULT 1, calaix TINYINT(1) NOT NULL DEFAULT 0, doc VARCHAR(20) NULL, ter INT NULL, usuari VARCHAR(40) NULL, titol VARCHAR(120) NULL,
+        html MEDIUMTEXT NULL, text MEDIUMTEXT NULL, estat CHAR(1) NOT NULL DEFAULT 'P', enviat DATETIME NULL, fet DATETIME NULL, error VARCHAR(250) NULL, KEY k_ag (agent, estat))$e");
+}
+
+/** El programa està connectat si ha preguntat fa menys d'un minut. */
+function imp_connectat(?string $vist): bool { return $vist && strtotime($vist) > time() - 60; }
+
+/** Impressores de cada ordinador: [id => ['nom' =>, 'imps' => [...], 'vist' =>, ...]]. */
+function imp_agents(): array {
+    imp_taules(); $l = [];
+    foreach (q('SELECT * FROM imp_agent WHERE token_h IS NOT NULL ORDER BY nom, id') as $a) { $a['llista'] = json_decode((string)$a['imps'], true) ?: []; $l[(int)$a['id']] = $a; }
+    return $l;
+}
+
+/** El terminal d'aquest aparell (la galeta tpv_disp), o 0. */
+function imp_terminal_aparell(): int {
+    $k = (string)($_COOKIE['tpv_disp'] ?? ''); if (!preg_match('/^[a-f0-9]{32}$/', $k)) return 0;
+    try { $r = q1('SELECT em_ter FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [$k]); } catch (Throwable $e) { return 0; }
+    return $r ? (int)$r['em_ter'] : 0;
+}
+
+/** La impressora d'un document per a un terminal: la del terminal o, si no en té, la de «Tots els aparells». */
+function imp_de(int $ter, string $doc): ?array {
+    imp_taules();
+    // agent 0 = aquest aparell fa servir la finestra del navegador encara que «Tots els aparells» tingui impressora
+    $r = q('SELECT s.*, a.nom agent_nom, a.vist agent_vist FROM imp_assign s LEFT JOIN imp_agent a ON a.id = s.agent AND a.token_h IS NOT NULL
+            WHERE s.doc = ? AND s.ter IN (?, 0) AND (s.agent = 0 OR a.id IS NOT NULL) ORDER BY s.ter DESC LIMIT 1', [$doc, $ter]);
+    return isset($r[0]) && (int)$r[0]['agent'] > 0 ? $r[0] : null;
+}
+
+/** Posa un document a la cua. */
+function imp_a_la_cua(array $as, string $doc, int $ter, string $html, string $text, string $titol, string $usuari = ''): int {
+    ex('INSERT INTO imp_cua (creat, agent, imp, mode, copies, calaix, doc, ter, usuari, titol, html, text) VALUES (NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+       [(int)$as['agent'], (string)$as['imp'], (string)$as['mode'], max(1, (int)$as['copies']), (int)$as['calaix'], $doc, $ter, mb_substr($usuari, 0, 40), mb_substr($titol, 0, 120), $html, $text]);
+    $id = (int)db()->lastInsertId();
+    // neteja: la feina acabada de fa més de 7 dies (i el contingut de la de fa més d'1 dia)
+    if ($id % 50 === 0) { try { ex('DELETE FROM imp_cua WHERE creat < NOW() - INTERVAL 7 DAY'); ex("UPDATE imp_cua SET html = NULL, text = NULL WHERE estat IN ('F', 'E') AND creat < NOW() - INTERVAL 1 DAY"); } catch (Throwable $e) {} }
+    return $id;
+}
+
+/** Pàgina de prova per a una impressora. */
+function imp_pagina_prova(string $agent, string $imp, string $mode): array {
+    $ara = date('d/m/Y H:i:s');
+    $html = '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:15mm}body{font:16px Arial}h1{color:#c46a10}</style></head><body>'
+          . '<h1>fleca360 · ' . h(t('Prova d\'impressió')) . '</h1><p>' . h(t('Ordinador')) . ': <b>' . h($agent) . '</b><br>' . h(t('Impressora')) . ': <b>' . h($imp) . '</b><br>' . h($ara) . '</p>'
+          . '<p>' . h(t('Si llegeixes això, aquesta impressora ja rep els documents de fleca360.')) . '</p></body></html>';
+    $text = "fleca360 - PROVA D'IMPRESSIO\n" . str_repeat('-', 32) . "\nOrdinador: $agent\nImpressora: $imp\n$ara\n" . str_repeat('-', 32) . "\nAquesta impressora ja rep\nels tiquets de fleca360.\n";
+    return [$html, $text];
+}

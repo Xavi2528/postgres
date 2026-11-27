@@ -386,6 +386,7 @@
       var txt = e ? (l.n !== 1 ? q3(l.n) + ' × ' : '') + e.d + (l.sol ? ' + ' + q3(l.sol) : '') + ' = ' + q3(p) + (es ? ' pzs.' : ' peces') : q3(p) + (es ? ' piezas' : ' peces');
       et.push('<div class="et"><b>' + escH(prods[l.p].d) + '</b><span>' + escH(txt) + '</span>' + code39(codi) + '<small>' + escH(es ? 'Lote ' : 'Lot ') + escH(codi) + '</small></div>'); });
     if (!et.length) { avis(es ? 'No hay piezas para imprimir.' : 'No hi ha peces per imprimir.', true); return; }
+    window.__f360docFinestra = 'obr_etiqueta';   // 2.149: va a la impressora de les etiquetes de lot (Utilitats › Impressores)
     var w = window.open('', '_blank'); if (!w) { avis(es ? 'El navegador ha bloqueado la ventana de impresión.' : "El navegador ha blocat la finestra d'impressió.", true); return; }
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + escH(x.s + x.n) + '</title><style>@page{margin:6mm}body{font:12px system-ui,Arial;margin:0}'
       + '.et{display:inline-flex;flex-direction:column;gap:2px;width:62mm;height:38mm;padding:3mm;margin:1mm;border:1px dashed #999;box-sizing:border-box;page-break-inside:avoid;vertical-align:top}'

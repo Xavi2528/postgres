@@ -9,7 +9,7 @@ if (empty($c['cli_nom'])) { try { $x = q1('SELECT origen, cli_cod, cli_tie, cli_
 $lin = q('SELECT * FROM t21lin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $doc]);
 $emp = tiquet_fila();   // botiga directa: la Configuració Tiquet de la fitxa Botiga de l'Oficina (t49emp)
 $n = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', ''), '0'), ',');
-?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>Ticket <?= $doc ?></title>
+?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>Ticket <?= $doc ?></title><?= IMP_SCRIPT ?>
 <style>body{font:13px/1.35 "Courier New",monospace;width:72mm;margin:6px auto;color:#000}h1{font-size:16px;text-align:center;margin:0 0 4px}
 .c{text-align:center}hr{border:0;border-top:1px dashed #000}table{width:100%;border-collapse:collapse}td{padding:1px 0;vertical-align:top}.r{text-align:right;white-space:nowrap}
 .t{font-size:17px;font-weight:bold}@media print{.np{display:none}}</style></head>

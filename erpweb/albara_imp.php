@@ -29,7 +29,7 @@ try {
 $m = fn($x, $d = 2) => number_format((float)$x, $d, ',', '.');
 $q = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ',');
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
-<title><?= h(t('Albarà') . ' ' . ($cab ? $cab['alb_serie'] . '-' . $cab['alb_num'] : '')) ?></title>
+<title><?= h(t('Albarà') . ' ' . ($cab ? $cab['alb_serie'] . '-' . $cab['alb_num'] : '')) ?></title><?= imp_script() ?>
 <style>
   @page{size:A4;margin:12mm}
   body{font:12px/1.35 Arial,Helvetica,sans-serif;color:#000;margin:0;background:#525659}

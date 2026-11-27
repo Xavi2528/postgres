@@ -349,7 +349,7 @@ function qr2_pagina(array $r, string $titol): string {
     $np = count($r['pagines']);
     $nav = $np > 1 ? '<span class="lnav"><button type="button" data-pg="first" title="' . h(t('Primera pàgina')) . ' (Inici)">⏮</button><button type="button" data-pg="prev" title="' . h(t('Pàgina anterior')) . ' (RePàg)">◀</button>'
          . '<span id="lpgn">' . h(t('Pàg')) . ' 1 / ' . $np . '</span><button type="button" data-pg="next" title="' . h(t('Pàgina següent')) . ' (AvPàg)">▶</button><button type="button" data-pg="last" title="' . h(t('Darrera pàgina')) . ' (Fi)">⏭</button></span>' : '';
-    $h = '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>' . h($titol) . '</title><style>' . $css . '</style></head><body>'
+    $h = '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>' . h($titol) . '</title><style>' . $css . '</style>' . imp_script() . '</head><body>'
        . '<div class="eines">' . $nav . '<button type="button" onclick="window.print()">' . h(t('Imprimir')) . '</button></div>';
     foreach ($r['pagines'] as $p) $h .= '<div class="pag">' . $p . '</div>';
     if ($np > 1) $h .= '<script>(function(){var ps=[].slice.call(document.querySelectorAll(".pag")),txt=document.getElementById("lpgn"),cur=0,eines=document.querySelector(".eines");'

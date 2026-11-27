@@ -36,7 +36,7 @@ const MENUS = [
                        // 2.135 (l'usuari: «falta configuració pantalla botigues»): com FACWIN, Tiendas › Conf.Pantalla / Pantalla (la mateixa pàgina que Utilitats)
                        '-', ['Configuració Pantalla', 'pantalles.php', 'nova']],   // 1.52: fitxes generals de les botigues
     // 2.145 (l'usuari): Extracte bancari → Diari, passar l'extracte del banc al diari
-    'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'], ['Formats d\'impressió', 'formats.php'], ['Configuració Pantalles', 'pantalles.php', 'nova'], ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova'], ['Exportar estructura (servidor nou)', 'exportar.php', 'nova']],   // 2.110 (l'usuari): servidor nou seva.fleca360.com, buit   // 2.102 (l'usuari): ocupació del disc i de la base   // 2.68: paquets .MMM de FACWIN   // 1.96: pantalles de botons (venda, compra, fabricació)
+    'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'], ['Formats d\'impressió', 'formats.php'], ['Impressores', 'impressores.php', 'nova'],['Configuració Pantalles', 'pantalles.php', 'nova'], ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova'], ['Exportar estructura (servidor nou)', 'exportar.php', 'nova']],   // 2.110 (l'usuari): servidor nou seva.fleca360.com, buit   // 2.102 (l'usuari): ocupació del disc i de la base   // 2.68: paquets .MMM de FACWIN   // 1.96: pantalles de botons (venda, compra, fabricació)
     'Formulació' => [['Entrada Fórmula', 'formula.php']],
     'Ventana' => [],
     '?' => [],
@@ -189,7 +189,7 @@ function html_inici(string $titulo, string $classe = ''): void {
     echo '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">';
     $anyT = 0; if (!empty($_SESSION['ok'])) { try { $anyT = any_actual(); } catch (Throwable $e) {} }   // exercici de treball: erp.js avisa si un document és d'un altre any
     $subl = $anyT ? subcta_llargada($anyT) : 0;   // 1.64: dígits de les subcomptes (erp.js: 57*1 → 570000001)
-    echo '<title>' . h(t($titulo)) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . '</head><body' . ($classe ? ' class="' . $classe . '"' : '') . ($anyT ? ' data-any="' . $anyT . '"' : '') . ($subl ? ' data-subl="' . $subl . '"' : '') . '>';
+    echo '<title>' . h(t($titulo)) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . imp_script() . '</head><body' . ($classe ? ' class="' . $classe . '"' : '') . ($anyT ? ' data-any="' . $anyT . '"' : '') . ($subl ? ' data-subl="' . $subl . '"' : '') . '>';
 }
 /** Título (empresa - año), menús, barra de iconos y ejercicio. $target: dónde se abren las opciones ('pantalla' en el marco). */
 function capcalera(string $actual, string $target = '', string $p = ''): void {
