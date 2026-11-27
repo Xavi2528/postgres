@@ -29,6 +29,8 @@ const IMP_PROGRAMES = ['TPV' => 'Botiga (TPV)', 'OFI' => 'Oficina', 'OBR' => 'Ob
 
 function imp_taules(): void {
     static $fet = false; if ($fet) return; $fet = true;
+    // 2.150: el MySQL del servidor no té l'hora d'aquí (NOW() anava endarrerit i l'ordinador sortia «no connectat»): la mateixa hora que el PHP
+    try { ex('SET time_zone = ?', [date('P')]); } catch (Throwable $e) { error_log('erpweb imp time_zone: ' . $e->getMessage()); }
     $e = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci';
     ex("CREATE TABLE IF NOT EXISTS imp_agent (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, nom VARCHAR(40) NOT NULL, pc VARCHAR(60) NULL, token_h CHAR(64) NULL,
         codi CHAR(6) NULL, codi_fins DATETIME NULL, imps TEXT NULL, versio VARCHAR(10) NULL, vist DATETIME NULL, ip VARCHAR(45) NULL, creat DATETIME NULL,
