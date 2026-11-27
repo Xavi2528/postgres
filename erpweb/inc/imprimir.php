@@ -12,9 +12,9 @@ function imp_format_client(int $cli, string $tipus = 'alb'): array {
     return ['g' => $g, 'copies' => max(1, (int)($c['n'] ?? 1))];
 }
 /** Un albarà de venda preparat per al motor: datasets per nom de taula de FACWIN i línies. */
-function imp_doc_albara(int $any, string $k): ?array {
-    $cab = q1('SELECT * FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]); if (!$cab) return null;
-    $lin = q('SELECT * FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]);
+function imp_doc_albara(int $any, string $k, string $tc = 'albcab', string $tl = 'alblin'): ?array {   // 2.151: també comandes (comcab/comlin)
+    $cab = q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); if (!$cab) return null;
+    $lin = q("SELECT * FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]);
     $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? [];
     $emp = ficha_empresa() ?? [];
     $pago = $cab['alb_pago'] ? (q1('SELECT * FROM fpago WHERE g_cod = ?', [(int)$cab['alb_pago']]) ?? []) : [];
@@ -33,10 +33,10 @@ function imp_doc_albara(int $any, string $k): ?array {
  * HTML d'impressió d'uns quants albarans (tots en un sol treball, cada un amb el format i les còpies del seu client).
  * Torna null si cap client té format disponible (aleshores es fa servir la impressió senzilla).
  */
-function imp_albarans(int $any, array $claus, ?string $forçaFormat = null, string $tipus = 'alb', ?callable $filtre = null): ?array {
+function imp_albarans(int $any, array $claus, ?string $forçaFormat = null, string $tipus = 'alb', ?callable $filtre = null, string $tc = 'albcab', string $tl = 'alblin'): ?array {
     $grups = []; $falten = [];
     foreach ($claus as $k) {
-        $d = imp_doc_albara($any, $k); if (!$d) continue;
+        $d = imp_doc_albara($any, $k, $tc, $tl); if (!$d) continue;
         if ($filtre) { $d['linies'] = array_values(array_filter($d['linies'], $filtre)); if (!$d['linies']) continue; }   // p. ex. Ordre d'Entrega: només les línies del grup
         $f = imp_format_client($d['cli'], $tipus);
         $fitxer = $forçaFormat !== null ? $forçaFormat : ($f['g'] ? (string)$f['g']['g_dbf'] : null);   // format guardat a la base (formats_qr2)

@@ -211,9 +211,10 @@ $avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="'
           ? '<span class="okmsg cauto">' . h(t('Comptabilitzada automàticament')) . (($ap = q1('SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras = ? LIMIT 1', [$any, '0/' . $k])) ? ' · ' . h(t('Apunt')) . ' ' . h((string)$ap['lin_clave']) : '') . '</span>' : '');
 finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
-    ['llistat', 'Llistat'], ['imprimir', 'Imprimir'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
+    ['llistat', 'Llistat'], ['imprimir', 'Imprimir', 'id:bimprang'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document PDF', $pdfUrl ? 'pdf:' . $pdfUrl : null],
 ], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA', 'id:bllegiria']] : [], [['sortir', 'Sortir', 'href:inici.php']]), $avis);
+echo imp_rang_dades('c' . $t, $nou ? null : $cab);   // 2.151: Imprimir amb filtres (compra_imp.php)
 finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t . '&s=' . rawurlencode((string)($cab['alb_serie'] ?? '')),$url . '&k=', 'Número, document del proveïdor, codi o nom...');
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
 ?>

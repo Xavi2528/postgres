@@ -18,6 +18,7 @@ const IMP_DOCS = [
     'tpv_altres'   => ['TPV', 'Altres documents de la caixa'],
     'ofi_albara'   => ['OFI', 'Albarans'],
     'ofi_factura'  => ['OFI', 'Factures'],
+    'ofi_compra'   => ['OFI', 'Documents de compra'],
     'ofi_etiqueta' => ['OFI', "Etiquetes d'articles"],
     'ofi_llistat'  => ['OFI', 'Llistats'],
     'obr_fab'      => ['OBR', 'Fabricació i producció'],

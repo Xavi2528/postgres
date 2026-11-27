@@ -146,6 +146,11 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
     echo '<div class="fcos">';
 }
 function finestra_fi(): void { echo '</div></section>'; }
+/** 2.151: dades del document actual per als filtres de la icona Imprimir (['imprimir', 'Imprimir', 'id:bimprang']; erp.js i docs_imp.php). */
+function imp_rang_dades(string $doc, ?array $cab): string {
+    $c = $cab ?? [];
+    return '<div id="imprang" hidden data-doc="' . h($doc) . '" data-ser="' . h((string)($c['alb_serie'] ?? '')) . '" data-num="' . h((string)($c['alb_num'] ?? '')) . '" data-fec="' . h(substr((string)($c['alb_fec'] ?? ''), 0, 10)) . '"></div>';
+}
 /** Nodes del semàfor de permisos, en l'ordre de FACWIN: cada menú i les seves opcions (sense separadors ni Ventana / ?). */
 function menu_nodes(): array {
     $n = [];

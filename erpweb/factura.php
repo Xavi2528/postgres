@@ -134,9 +134,10 @@ $avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="f
 finestra('Factures Emeses', 'factura', [
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
     ['albara', 'Generar Factures', 'href:generar_fac.php?m=pend'], ['llistat', 'Llistat Factures', 'href:llistalb.php?doc=fac'], '|',
-    ['imprimir', 'Imprimir', !$nou ? 'pdf:factura_imp.php?k=' . rawurlencode($k) : null], ['esborrar', 'Esborrar la factura', !$nou && !$bloc ? 'id:besb' : null],
+    ['imprimir', 'Imprimir', 'id:bimprang'], ['esborrar', 'Esborrar la factura', !$nou && !$bloc ? 'id:besb' : null],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar factura (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
+echo imp_rang_dades('fac', $nou ? null : ($cab ?? null));   // 2.151: filtres de document a document i de data a data
 finestra_cerca('Cercar factura', 'api.php?f=factures', 'factura.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
 $m = fn($x) => number_format((float)$x, 2, '.', ',');
 $q3 = fn($x) => number_format((float)$x, 3, '.', ',');

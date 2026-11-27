@@ -10,7 +10,7 @@
   var PAG = {
     'ticket.php': 'tpv_tiquet', 'caja.php': 'tpv_tiquet', 'albtic.php': 'tpv_albtic', 'cerrar.php': 'tpv_z', 'parcial.php': 'tpv_parcial',
     'previsio.php': 'tpv_previsio', 'regul.php': 'tpv_regul',
-    'albara_imp.php': 'ofi_albara', 'factura_imp.php': 'ofi_factura',
+    'albara_imp.php': 'ofi_albara', 'factura_imp.php': 'ofi_factura', 'compra_imp.php': 'ofi_compra',
     'obfab.php': 'obr_fab', 'produccio_imp.php': 'obr_repart', 'obpicking.php': 'obr_repart', 'appcc.php': 'obr_appcc'
   };
   function docDe(w) {

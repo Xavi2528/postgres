@@ -361,6 +361,40 @@
     });
   };
 
+  // ---- 2.151 (l'usuari: «la impressora a tot arreu ha d'estar activa i demana de document a document i de data a data com a filtres»):
+  //      la icona Imprimir dels documents (id bimprang) obre els filtres; les dades del document actual són a #imprang (docs_imp.php fa la resta)
+  (function () {
+    var bir = document.getElementById('bimprang'), dir = document.getElementById('imprang'); if (!bir || !dir) return;
+    var es = document.documentElement.lang === 'es', T = function (ca, e) { return es ? e : ca; };
+    bir.addEventListener('click', function () {
+      var d = document.getElementById('dimprang'), avui = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      if (!d) {
+        d = document.createElement('dialog'); d.id = 'dimprang'; d.className = 'dcerca';
+        d.innerHTML = '<div class="ftitol"><b>' + T('Imprimir documents', 'Imprimir documentos') + '</b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div>'
+          + '<form class="dcos" id="fimprang" style="display:grid;grid-template-columns:auto auto auto auto;gap:8px 10px;align-items:center;padding:14px 18px">'
+          + '<span>' + T('Sèrie', 'Serie') + '</span><input name="ser" maxlength="2" style="width:5ch;text-transform:uppercase"><span></span><span></span>'
+          + '<span>' + T('Del document', 'Del documento') + '</span><input name="n1" type="number" min="0" style="width:10ch"><span>' + T('al', 'al') + '</span><input name="n2" type="number" min="0" style="width:10ch">'
+          + '<span>' + T('De data', 'De fecha') + '</span><input name="f1" type="date"><span>' + T('a', 'a') + '</span><input name="f2" type="date">'
+          + '<span style="grid-column:1/-1;color:#666;font-size:12px">' + T('En blanc = sense límit. Impressora = surt per la impressora assignada (Utilitats › Impressores).', 'En blanco = sin límite. Impresora = sale por la impresora asignada (Utilitats › Impressores).') + '</span>'
+          + '<span style="grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn sec" data-m="pant">' + T('Pantalla', 'Pantalla') + '</button><button type="button" class="btn" data-m="imp">🖨️ ' + T('Impressora', 'Impresora') + '</button></span></form>';
+        document.body.appendChild(d);
+        d.querySelector('form.dcos').addEventListener('submit', function (ev) { ev.preventDefault(); d.querySelector('button[data-m="pant"]').click(); });   // Intro = Pantalla
+        d.addEventListener('click', function (ev) {
+          var b = ev.target.closest('button[data-m]'); if (!b) return;
+          var f = new FormData(d.querySelector('form.dcos')), q = new URLSearchParams(); q.set('doc', dir.dataset.doc);
+          f.forEach(function (v, k) { if (String(v).trim() !== '') q.set(k, String(v).trim()); });
+          if (b.dataset.m === 'imp') q.set('imprimir', '1');
+          d.close();
+          var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = 'docs_imp.php?' + q.toString(); a.dataset.titol = T('Imprimir documents', 'Imprimir documentos'); document.body.appendChild(a); a.click(); a.remove();
+        });
+      }
+      var fm = d.querySelector('form.dcos');
+      fm.ser.value = dir.dataset.ser || ''; fm.n1.value = dir.dataset.num || ''; fm.n2.value = dir.dataset.num || '';
+      fm.f1.value = dir.dataset.fec || (dir.dataset.num ? '' : avui); fm.f2.value = dir.dataset.fec || (dir.dataset.num ? '' : avui);
+      d.showModal(); fm.n1.focus(); fm.n1.select();
+    });
+  })();
+
   // ---- Visor de PDF: qualsevol element amb data-pdf obre el document en una finestra damunt de la pantalla ----
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-pdf]');

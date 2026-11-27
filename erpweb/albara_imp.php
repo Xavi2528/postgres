@@ -7,21 +7,24 @@ $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 // Amb els formats de FACWIN (.QR2): el de cada client i les seves còpies. ?ks=A1,A2,... = uns quants albarans en un sol treball;
 // ?f=NOM.QR2 = provar un format concret. Si el format no s'ha pujat, es fa servir la impressió senzilla de sota.
 $avisMotor = '';
+// 2.151: ?t=com = comandes de venda (comcab/comlin, amb el format d'albarà del client)
+[$TC, $TL, $NOMDOC] = ($_GET['t'] ?? '') === 'com' ? ['comcab', 'comlin', t('Comanda')] : ['albcab', 'alblin', t('Albarà')];
 if (empty($_GET['senzill'])) {
     try {
         require_once __DIR__ . '/inc/imprimir.php';
         $claus = array_values(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9]/', '', $x), explode(',', (string)($_GET['ks'] ?? $k)))));
         $f = isset($_GET['f']) ? basename(str_replace('\\', '/', (string)$_GET['f'])) : null;
-        $r = $claus ? imp_albarans($any, $claus, $f) : null;
-        if ($r && $r['pagines']) { echo qr2_pagina($r, t('Albarà') . ' ' . implode(', ', $claus)); exit; }
+        $r = $claus ? imp_albarans($any, $claus, $f, 'alb', null, $TC, $TL) : null;
+        if ($r && $r['pagines']) { echo qr2_pagina($r, $NOMDOC . ' ' . implode(', ', $claus)); exit; }
         if ($r && $r['falten']) $avisMotor = t('Falta pujar el format') . ': ' . implode(', ', $r['falten']) . ' (' . t('Utilitats > Pujar formats d\'impressió') . ')';
     } catch (Throwable $e) { error_log('erpweb motor impressio: ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine()); $avisMotor = t('Error del motor d\'impressió') . ': ' . $e->getMessage(); }
 }
 $cab = null; $lin = []; $cli = null; $emp = null; $err = '';
 try {
-    $cab = q1('SELECT * FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+    if ($k === '' && !empty($_GET['ks'])) $k = (string)preg_replace('/[^A-Za-z0-9]/', '', explode(',', (string)$_GET['ks'])[0]);   // sense format: el primer
+    $cab = q1("SELECT * FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $k]);
     if ($cab) {
-        $lin = q('SELECT * FROM alblin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]);
+        $lin = q("SELECT * FROM `$TL` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]);
         $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]);
         $emp = ficha_empresa();
     } else $err = t('Aquest albarà no existeix.');

@@ -171,18 +171,21 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . ($dk !== '' && $dk !== $k
 if ($COM) {   // 1.60: comanda de venda
     finestra('Comandes de Venda', 'compra', [
         ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
-        ['albara', 'Passar a albarà', ($nou || $bloquejat) ? null : 'id:bpassar'], ['llistat', 'Comandes pendents', 'href:comandes.php'], ['eines', 'Utilitats', $nou ? null : 'id:butil'], '|',
+        ['albara', 'Passar a albarà', ($nou || $bloquejat) ? null : 'id:bpassar'], ['llistat', 'Comandes pendents', 'href:comandes.php'], ['eines', 'Utilitats', $nou ? null : 'id:butil'],
+        ['imprimir', 'Imprimir', 'id:bimprang'], '|',
         ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar comanda (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
     ], $avis);
+    echo imp_rang_dades('com', $nou ? null : $cab);
     finestra_cerca('Cercar comanda', 'api.php?f=albarans&d=com', 'comanda.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
 } else {
 finestra('Albarans de Venda', 'albara', [
     ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
     ['compra', 'Comandes', $bloquejat ? null : 'id:bcom'], ['etiqueta', 'Etiqueta'], ['calendari', 'Albarans del dia', 'href:albarans.php?des=' . rawurlencode((string)$cab['alb_fec']) . '&fin=' . rawurlencode((string)$cab['alb_fec'])],
     ['llistat', 'Llistat Albarans', 'href:albarans.php'], ['eines', 'Utilitats', $nou ? null : 'id:butil'],
-    ['imprimir', 'Imprimir', $nou ? null : 'pdf:albara_imp.php?k=' . rawurlencode($k)], '|',
+    ['imprimir', 'Imprimir', 'id:bimprang'], '|',   // 2.151: filtres de document a document i de data a data
     ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar albarà (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
+echo imp_rang_dades('alb', $nou ? null : $cab);
 finestra_cerca('Cercar albarà', 'api.php?f=albarans', 'albara.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
 }
 $m = fn($x) => number_format((float)$x, 2, ',', '.');
