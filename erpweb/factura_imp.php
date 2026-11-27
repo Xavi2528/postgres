@@ -7,11 +7,13 @@ require __DIR__ . '/inc/imprimir.php';
 require __DIR__ . '/inc/factura.php';
 require_login();
 $any = any_actual();
-$claus = array_values(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9]/', '', $x), explode(',', (string)($_GET['ks'] ?? $_GET['k'] ?? '')))));
+$claus = array_values(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9.]/', '', $x), explode(',', (string)($_GET['ks'] ?? $_GET['k'] ?? '')))));   // 2.152: «2025.A5» = d'un altre exercici
+$anyTreball = $any;
 $emp = ficha_empresa() ?? []; $baix = fn(array $r) => array_change_key_case($r, CASE_LOWER);
 $m = fn($x) => number_format((float)$x, 2, ',', '.'); $q3 = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ',');
 $pagines = []; $ample = 210; $alt = 297; $cache = [];
 foreach ($claus as $k) {
+    [$any, $k] = imp_any_clau($anyTreball, $k);
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]); if (!$cab) continue;
     $lin = fac_linies($any, $k); $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? [];
     $pago = $cab['alb_pago'] ? (q1('SELECT * FROM fpago WHERE g_cod = ?', [(int)$cab['alb_pago']]) ?? []) : [];

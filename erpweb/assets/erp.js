@@ -372,7 +372,9 @@
         d = document.createElement('dialog'); d.id = 'dimprang'; d.className = 'dcerca';
         d.innerHTML = '<div class="ftitol"><b>' + T('Imprimir documents', 'Imprimir documentos') + '</b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div>'
           + '<form class="dcos" id="fimprang" style="display:grid;grid-template-columns:auto auto auto auto;gap:8px 10px;align-items:center;padding:14px 18px">'
-          + '<span>' + T('Sèrie', 'Serie') + '</span><input name="ser" maxlength="2" style="width:5ch;text-transform:uppercase"><span></span><span></span>'
+          + '<span>' + T('Sèrie', 'Serie') + '</span><select name="ser" style="grid-column:2/-1;max-width:260px"><option value="">' + T('Totes les sèries', 'Todas las series') + '</option>'
+          + (function () { var o = ''; try { JSON.parse(dir.dataset.series || '[]').forEach(function (s) { var e = function (x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+              o += '<option value="' + e(s[0]) + '">' + e(s[1] || s[0]) + '</option>'; });   // (l'usuari) el nom de la sèrie, com al document } catch (x) {} return o; })() + '</select>'
           + '<span>' + T('Del document', 'Del documento') + '</span><input name="n1" type="number" min="0" style="width:10ch"><span>' + T('al', 'al') + '</span><input name="n2" type="number" min="0" style="width:10ch">'
           + '<span>' + T('De data', 'De fecha') + '</span><input name="f1" type="date"><span>' + T('a', 'a') + '</span><input name="f2" type="date">'
           + '<span style="grid-column:1/-1;color:#666;font-size:12px">' + T('En blanc = sense límit. Impressora = surt per la impressora assignada (Utilitats › Impressores).', 'En blanco = sin límite. Impresora = sale por la impresora asignada (Utilitats › Impressores).') + '</span>'

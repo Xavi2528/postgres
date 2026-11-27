@@ -7,11 +7,13 @@ require_login();
 $any = any_actual();
 $t = in_array($_GET['t'] ?? '', ['alb', 'com', 'fac'], true) ? $_GET['t'] : 'alb';
 [$tc, $tl, $nomDoc] = ['alb' => ['albmc', 'albml', 'Albarà de compra'], 'com' => ['albmped', 'albmlp', 'Comanda'], 'fac' => ['facmc', 'facml', 'Factura rebuda']][$t];
-$claus = array_values(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9]/', '', $x), explode(',', (string)($_GET['ks'] ?? $_GET['k'] ?? '')))));
+$claus = array_values(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9.]/', '', $x), explode(',', (string)($_GET['ks'] ?? $_GET['k'] ?? '')))));
+$anyTreball = $any;
 $emp = ficha_empresa() ?? [];
 $m = fn($x) => number_format((float)$x, 2, ',', '.'); $q3 = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ',');
 $pagines = [];
 foreach ($claus as $k) {
+    [$any, $k] = preg_match('/^(\d{4})\.([A-Za-z0-9]+)$/', $k, $mk) ? [(int)$mk[1], $mk[2]] : [$anyTreball, $k];   // «2025.A123» = d'un altre exercici
     $cab = q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); if (!$cab) continue;
     if (strtoupper((string)$cab['alb_serie']) === SERIE_PRIVADA && !veu_serie()) continue;
     $lin = q("SELECT * FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]);

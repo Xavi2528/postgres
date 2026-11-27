@@ -12,7 +12,7 @@ $avisMotor = '';
 if (empty($_GET['senzill'])) {
     try {
         require_once __DIR__ . '/inc/imprimir.php';
-        $claus = array_values(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9]/', '', $x), explode(',', (string)($_GET['ks'] ?? $k)))));
+        $claus = array_values(array_filter(array_map(fn($x) => preg_replace('/[^A-Za-z0-9.]/', '', $x), explode(',', (string)($_GET['ks'] ?? $k)))));   // 2.152: «2025.A123»
         $f = isset($_GET['f']) ? basename(str_replace('\\', '/', (string)$_GET['f'])) : null;
         $r = $claus ? imp_albarans($any, $claus, $f, 'alb', null, $TC, $TL) : null;
         if ($r && $r['pagines']) { echo qr2_pagina($r, $NOMDOC . ' ' . implode(', ', $claus)); exit; }
@@ -21,7 +21,10 @@ if (empty($_GET['senzill'])) {
 }
 $cab = null; $lin = []; $cli = null; $emp = null; $err = '';
 try {
-    if ($k === '' && !empty($_GET['ks'])) $k = (string)preg_replace('/[^A-Za-z0-9]/', '', explode(',', (string)$_GET['ks'])[0]);   // sense format: el primer
+    if ($k === '' && !empty($_GET['ks'])) {   // sense format: el primer
+        $k0 = explode(',', (string)$_GET['ks'])[0];
+        if (preg_match('/^(\d{4})\.([A-Za-z0-9]+)$/', $k0, $mk)) { $any = (int)$mk[1]; $k = $mk[2]; } else $k = (string)preg_replace('/[^A-Za-z0-9]/', '', $k0);
+    }
     $cab = q1("SELECT * FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $k]);
     if ($cab) {
         $lin = q("SELECT * FROM `$TL` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]);

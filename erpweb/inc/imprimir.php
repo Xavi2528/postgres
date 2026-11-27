@@ -11,6 +11,11 @@ function imp_format_client(int $cli, string $tipus = 'alb'): array {
     if (!$g) $g = q1("SELECT g_cod, g_des, g_dbf FROM gimpres WHERE `$marca` = 1 ORDER BY g_cod LIMIT 1");   // el primer impres d'aquest tipus
     return ['g' => $g, 'copies' => max(1, (int)($c['n'] ?? 1))];
 }
+/** 2.152: clau de document amb el seu exercici («2025.A123») o sola («A123» = l'exercici de treball) → [any, clau]. */
+function imp_any_clau(int $any, string $k): array {
+    if (preg_match('/^(\d{4})\.([A-Za-z0-9]+)$/', $k, $m)) return [(int)$m[1], $m[2]];
+    return [$any, (string)preg_replace('/[^A-Za-z0-9]/', '', $k)];
+}
 /** Un albarà de venda preparat per al motor: datasets per nom de taula de FACWIN i línies. */
 function imp_doc_albara(int $any, string $k, string $tc = 'albcab', string $tl = 'alblin'): ?array {   // 2.151: també comandes (comcab/comlin)
     $cab = q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); if (!$cab) return null;
@@ -36,7 +41,8 @@ function imp_doc_albara(int $any, string $k, string $tc = 'albcab', string $tl =
 function imp_albarans(int $any, array $claus, ?string $forçaFormat = null, string $tipus = 'alb', ?callable $filtre = null, string $tc = 'albcab', string $tl = 'alblin'): ?array {
     $grups = []; $falten = [];
     foreach ($claus as $k) {
-        $d = imp_doc_albara($any, $k, $tc, $tl); if (!$d) continue;
+        [$anyK, $k] = imp_any_clau($any, (string)$k);   // 2.152: «2025.A123» = document d'un altre exercici
+        $d = imp_doc_albara($anyK, $k, $tc, $tl); if (!$d) continue;
         if ($filtre) { $d['linies'] = array_values(array_filter($d['linies'], $filtre)); if (!$d['linies']) continue; }   // p. ex. Ordre d'Entrega: només les línies del grup
         $f = imp_format_client($d['cli'], $tipus);
         $fitxer = $forçaFormat !== null ? $forçaFormat : ($f['g'] ? (string)$f['g']['g_dbf'] : null);   // format guardat a la base (formats_qr2)

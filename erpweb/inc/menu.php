@@ -149,7 +149,19 @@ function finestra_fi(): void { echo '</div></section>'; }
 /** 2.151: dades del document actual per als filtres de la icona Imprimir (['imprimir', 'Imprimir', 'id:bimprang']; erp.js i docs_imp.php). */
 function imp_rang_dades(string $doc, ?array $cab): string {
     $c = $cab ?? [];
-    return '<div id="imprang" hidden data-doc="' . h($doc) . '" data-ser="' . h((string)($c['alb_serie'] ?? '')) . '" data-num="' . h((string)($c['alb_num'] ?? '')) . '" data-fec="' . h(substr((string)($c['alb_fec'] ?? ''), 0, 10)) . '"></div>';
+    // document nou (en blanc): es proposa l'últim que s'ha fet (abans sortia la data d'avui i sovint no n'hi havia cap)
+    $tc = ['alb' => 'albcab', 'com' => 'comcab', 'fac' => 'faccabc', 'calb' => 'albmc', 'ccom' => 'albmped', 'cfac' => 'facmc'][$doc] ?? '';
+    if (!$cab && $tc !== '') {
+        try { $c = q1("SELECT alb_serie, alb_num, alb_fec FROM `$tc` WHERE `any` = ?" . (veu_serie() ? '' : " AND COALESCE(alb_serie, '') <> '" . SERIE_PRIVADA . "'") . ' ORDER BY alb_fec DESC, alb_num DESC LIMIT 1', [any_actual()]) ?? []; }
+        catch (Throwable $e) { $c = []; }
+    }
+    // les sèries per triar (com el desplegable del document): les de la fitxa de sèries + les que hi ha als documents; la B només amb permís
+    $ss = [];
+    try { foreach (q('SELECT g_cod, g_des FROM gserie ORDER BY g_cod') as $r) $ss[strtoupper(trim((string)$r['g_cod']))] = trim((string)$r['g_des']); } catch (Throwable $e) {}
+    if ($tc !== '') { try { foreach (q("SELECT DISTINCT alb_serie s FROM `$tc` WHERE COALESCE(alb_serie, '') <> ''") as $r) $ss[strtoupper(trim((string)$r['s']))] ??= ''; } catch (Throwable $e) {} }
+    unset($ss['']); if (!veu_serie()) unset($ss[SERIE_PRIVADA]); ksort($ss, SORT_STRING);
+    $ops = []; foreach ($ss as $k => $v) $ops[] = [$k, $v];
+    return '<div id="imprang" hidden data-series="' . h(json_encode($ops, JSON_UNESCAPED_UNICODE)) . '" data-doc="' . h($doc) . '" data-ser="' . h((string)($c['alb_serie'] ?? '')) . '" data-num="' . h((string)($c['alb_num'] ?? '')) . '" data-fec="' . h(substr((string)($c['alb_fec'] ?? ''), 0, 10)) . '"></div>';
 }
 /** Nodes del semàfor de permisos, en l'ordre de FACWIN: cada menú i les seves opcions (sense separadors ni Ventana / ?). */
 function menu_nodes(): array {
