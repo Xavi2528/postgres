@@ -332,8 +332,8 @@ if ($tImp):
    <?php foreach ($iPg as $pg): ?>
     <section><h4><?= h(t(IMP_PROGRAMES[$pg])) ?></h4>
     <?php foreach (IMP_DOCS as $k => [$p, $nom]): if ($p !== $pg) continue; $sel = $iAs[$tImp][$k] ?? null; $mostra = $sel && (int)$sel['agent'] ? $sel : null; ?>
-     <div class="dimdoc" data-doc="<?= $k ?>"><div class="dimnom"><?= h(t($nom)) ?> <span class="iok"></span></div>
-      <select class="simp"><?= imp_opcions($iAg, $sel, true, $iAs[0][$k] ?? null) ?></select>
+     <div class="dimdoc<?= str_ends_with($k, '_gen') ? ' dimgen' : '' ?>" data-doc="<?= $k ?>"><div class="dimnom"><?= h(t($nom)) ?><?= str_ends_with($k, '_gen') ? ' <span class="mut">' . h(t('(els que no en tenen)')) . '</span>' : '' ?> <span class="iok"></span></div>
+      <select class="simp"><?= imp_opcions($iAg, $sel, true, imp_heretat($iAs, $tImp, $k)) ?></select>
       <div class="dimfila"><select class="smode"><option value="G"<?= ($mostra['mode'] ?? 'G') === 'G' ? ' selected' : '' ?>><?= h(t('Normal')) ?></option><option value="T"<?= ($mostra['mode'] ?? '') === 'T' ? ' selected' : '' ?>><?= h(t('Tiquet de text')) ?></option></select>
        <label class="lcal"<?= ($mostra['mode'] ?? '') === 'T' ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('calaix')) ?></label>
        <label><?= h(t('Còpies')) ?> <input type="number" class="cop" min="1" max="20" value="<?= (int)($mostra['copies'] ?? 1) ?>"></label></div></div>
@@ -348,7 +348,7 @@ if ($tImp):
    .dimpter[open]{display:flex;flex-direction:column}.dimpter .dimcap{display:flex;align-items:center;gap:10px;border-bottom:1px solid #e0c9a8;padding-bottom:5px;margin-bottom:6px}.dimpter .sp{flex:1}
    .dimpter .dimx{border:0;background:#b3261e;color:#fff;font-size:16px;width:30px;height:30px;border-radius:4px;cursor:pointer}
    .dimcols{display:grid;gap:10px;min-height:0;overflow:hidden}.dimcols section{min-width:0}.dimcols h4{margin:0 0 4px;padding:3px 6px;background:#fbf5ea;color:#7a4a12;font-size:13px}
-   .dimdoc{border-bottom:1px solid #eee5d6;padding:3px 2px 4px;font-size:12px}.dimnom{font-weight:600;margin-bottom:2px}.dimdoc select{font-size:12px;width:100%;box-sizing:border-box}
+   .dimdoc{border-bottom:1px solid #eee5d6;padding:3px 2px 4px;font-size:12px}.dimdoc.dimgen{background:#fff8ea;border:1px solid #e6c98e;border-radius:4px;padding:4px}.dimnom{font-weight:600;margin-bottom:2px}.dimdoc select{font-size:12px;width:100%;box-sizing:border-box}
    .dimfila{display:flex;gap:8px;align-items:center;margin-top:2px;flex-wrap:wrap}.dimfila .smode{width:auto;flex:1}.dimfila input.cop{width:42px;font-size:12px}
    .dimpter .iok{color:#2e7d32;font-weight:400}.dimpter .iok.ko{color:#b3261e}.dimpeu{margin:6px 0 0;font-size:11px}
    .dimcarp{display:flex;gap:2px;border-bottom:2px solid #c9a46b;margin-bottom:6px}.dimcarp button{border:1px solid #c9a46b;border-bottom:0;background:#efe6d6;padding:4px 12px;border-radius:5px 5px 0 0;cursor:pointer;font:inherit;display:inline-flex;align-items:center;gap:4px}
@@ -376,7 +376,7 @@ if ($tImp):
       desaT(tr);
       // 2.163 (l'usuari): el primer document de cada programa passa impressora i format als altres que encara no en tenen
       var sec = tr.closest('section'), docs = sec ? [].slice.call(sec.querySelectorAll('[data-doc]')) : [];
-      if (docs[0] !== tr || (!e.target.classList.contains('simp') && !e.target.classList.contains('smode'))) return;
+      if (docs[0] !== tr || /_gen$/.test(tr.dataset.doc) || (!e.target.classList.contains('simp') && !e.target.classList.contains('smode'))) return;   // 2.164: amb la General no cal copiar
       var v0 = tr.querySelector('.simp').value, m0 = tr.querySelector('.smode').value; if (v0.indexOf('|') < 0) return;
       docs.slice(1).forEach(function (r) { var s = r.querySelector('.simp'); if (s.value.indexOf('|') > 0) return; s.value = v0; r.querySelector('.smode').value = m0; desaT(r); });
     });

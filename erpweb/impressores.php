@@ -38,7 +38,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($ag <= 0 || $imp === '') {
                 ex('DELETE FROM imp_assign WHERE ter = ? AND doc = ?', [$ter, $doc]);
                 registre('impressio_doc', IMP_DOCS[$doc][1] . ' · ' . ($ter ? "terminal $ter" : 'tots') . ' → ' . ($ag < 0 ? 'finestra del navegador' : 'com tots'));
-                if ($ag < 0 && $ter > 0) ex("INSERT INTO imp_assign (ter, doc, agent, imp, mode) VALUES (?, ?, 0, '', 'N')", [$ter, $doc]);   // -1 = aquest aparell, finestra del navegador
+                if ($ag < 0 && ($ter > 0 || !str_ends_with($doc, '_gen'))) ex("INSERT INTO imp_assign (ter, doc, agent, imp, mode) VALUES (?, ?, 0, '', 'N')", [$ter, $doc]);   // -1 = aquest aparell, finestra del navegador
                 json_out(['ok' => 1]);
             }
             if (!q1('SELECT 1 x FROM imp_agent WHERE id = ? AND token_h IS NOT NULL', [$ag])) json_out(['error' => t('Aquest ordinador ja no hi és.')]);
@@ -136,9 +136,9 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
  <?php foreach (IMP_PROGRAMES as $pg => $pgNom): ?>
   <tr class="grup"><td colspan="5"><?= h(t($pgNom)) ?></td></tr>
   <?php foreach (IMP_DOCS as $k => [$p, $nom]): if ($p !== $pg) continue;
-     $sel = $assig[$ter][$k] ?? null; $her = $ter ? ($assig[0][$k] ?? null) : null; $mostra = $sel && (int)$sel['agent'] ? $sel : null; ?>
-  <tr data-doc="<?= $k ?>"<?= $mostra ? ' class="sel"' : '' ?>><td><?= h(t($nom)) ?></td>
-   <td><select class="simp"><?= $opImps($sel, $ter > 0, $her) ?></select></td>
+     $sel = $assig[$ter][$k] ?? null; $her = imp_heretat($assig, $ter, $k); $esGen = str_ends_with($k, '_gen'); $mostra = $sel && (int)$sel['agent'] ? $sel : null; ?>
+  <tr data-doc="<?= $k ?>"<?= $mostra ? ' class="sel"' : '' ?>><td><?= $esGen ? '<b>' . h(t($nom)) . '</b> <span class="mut">' . h(t('(els documents que no en tenen)')) . '</span>' : h(t($nom)) ?></td>
+   <td><select class="simp"><?= $opImps($sel, $ter > 0 || !$esGen, $her) ?></select></td>
    <td><select class="smode"><option value="G"<?= ($mostra['mode'] ?? 'G') === 'G' ? ' selected' : '' ?>><?= h(t('Normal (com a la pantalla)')) ?></option><option value="T"<?= ($mostra['mode'] ?? '') === 'T' ? ' selected' : '' ?>><?= h(t('Tiquet de text (impressora de tiquets)')) ?></option></select>
      <label class="lcal"<?= ($mostra['mode'] ?? '') === 'T' ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('obrir calaix')) ?></label></td>
    <td><input type="number" class="cop" min="1" max="20" value="<?= (int)($mostra['copies'] ?? 1) ?>"></td>
@@ -198,7 +198,7 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
     desa(tr);
     // 2.163 (l'usuari: «cuando elegimos la primera impresora con el tipo de impresión de cada grupo, que lo copie en las demás, en cada programa;
     // después se modifica si algo no es igual»): el primer document del grup passa impressora i format als del grup que encara no en tenen
-    var ant = tr.previousElementSibling; if (!ant || !ant.classList.contains('grup')) return;
+    var ant = tr.previousElementSibling; if (!ant || !ant.classList.contains('grup') || /_gen$/.test(tr.dataset.doc)) return;   // 2.164: amb la General, els buits ja la fan servir
     if (!e.target.classList.contains('simp') && !e.target.classList.contains('smode')) return;
     var v = tr.querySelector('.simp').value, m = tr.querySelector('.smode').value; if (v.indexOf('|') < 0) return;
     for (var r = tr.nextElementSibling; r && !r.classList.contains('grup'); r = r.nextElementSibling) {

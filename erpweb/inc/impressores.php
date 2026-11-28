@@ -8,7 +8,10 @@
 declare(strict_types=1);
 
 /** Documents que es poden assignar: clau => [programa, nom]. La clau la posa assets/impressio.js segons la pàgina. */
+// 2.164 (l'usuari: «los documentos también tendrían de tener impresora, y si están vacíos coge los generales del terminal»):
+// cada programa té una impressora GENERAL (xxx_gen, la primera línia del grup); el document sense impressora fa servir la general
 const IMP_DOCS = [
+    'tpv_gen'      => ['TPV', 'General de la Botiga'],
     'tpv_tiquet'   => ['TPV', 'Tiquet de venda'],
     'tpv_albtic'   => ['TPV', 'Albarà del tiquet'],
     'tpv_z'        => ['TPV', 'Tancament de caixa (Z)'],
@@ -16,11 +19,13 @@ const IMP_DOCS = [
     'tpv_previsio' => ['TPV', 'Previsió / Comanda Oficina'],
     'tpv_regul'    => ['TPV', 'Regularització / Devolucions'],
     'tpv_altres'   => ['TPV', 'Altres documents de la caixa'],
+    'ofi_gen'      => ['OFI', 'General de l\'Oficina'],
     'ofi_albara'   => ['OFI', 'Albarans'],
     'ofi_factura'  => ['OFI', 'Factures'],
     'ofi_compra'   => ['OFI', 'Documents de compra'],
     'ofi_etiqueta' => ['OFI', "Etiquetes d'articles"],
     'ofi_llistat'  => ['OFI', 'Llistats'],
+    'obr_gen'      => ['OBR', 'General de l\'Obrador'],
     'obr_fab'      => ['OBR', 'Fabricació i producció'],
     'obr_etiqueta' => ['OBR', 'Etiquetes de lot (fabricació)'],
     'obr_repart'   => ['OBR', 'Repartiment / Packing'],
@@ -47,7 +52,8 @@ function imp_taules(): void {
 /** Opcions del desplegable d'impressora d'un document (Utilitats › Impressores i la carpeta Impressores del Terminal). */
 function imp_opcions(array $agents, ?array $sel, bool $herencia, ?array $heretat): string {
     $o = '';
-    if ($herencia) $o .= '<option value="">— ' . h(t('com Tots els aparells')) . ($heretat ? ': ' . h($heretat['agent'] ? $heretat['imp'] : t('finestra del navegador')) : ': ' . h(t('finestra del navegador'))) . ' —</option>'
+    // 2.164: el buit fa servir la General (o la de «Tots els aparells»); $heretat['de'] diu quina
+    if ($herencia) $o .= '<option value="">— ' . h(t($heretat['de'] ?? 'com Tots els aparells')) . ($heretat ? ': ' . h($heretat['agent'] ? $heretat['imp'] : t('finestra del navegador')) : ': ' . h(t('finestra del navegador'))) . ' —</option>'
                       . '<option value="-1"' . ($sel && !(int)$sel['agent'] ? ' selected' : '') . '>' . h(t('Finestra del navegador (triar a mà)')) . '</option>';
     else $o .= '<option value="">' . h(t('Finestra del navegador (triar a mà)')) . '</option>';
     $trobat = false;
@@ -75,13 +81,30 @@ function imp_terminal_aparell(): int {
     return $r ? (int)$r['em_ter'] : 0;
 }
 
-/** La impressora d'un document per a un terminal: la del terminal o, si no en té, la de «Tots els aparells». */
+/** 2.164: el que fa servir un document que es deixa buit (per al text del desplegable). $as = [ter => [doc => fila]] amb els terminals 0 i $ter. */
+function imp_heretat(array $as, int $ter, string $doc): ?array {
+    $gen = imp_gen_de($doc); $cands = [];
+    if ($ter > 0 && $doc !== $gen) $cands[] = [$ter, $gen, 'com la General del terminal'];
+    if ($ter > 0) $cands[] = [0, $doc, 'com Tots els aparells'];
+    if ($doc !== $gen) $cands[] = [0, $gen, 'com la General'];
+    foreach ($cands as [$t, $d, $txt]) if (isset($as[$t][$d])) return $as[$t][$d] + ['de' => $txt];
+    return null;
+}
+/** La impressora general del programa d'un document (tpv_tiquet → tpv_gen). */
+function imp_gen_de(string $doc): ?string { $p = IMP_DOCS[$doc][0] ?? null; return $p ? strtolower($p) . '_gen' : null; }
+
+/** La impressora d'un document per a un terminal. Per ordre (2.164): la del document al terminal, la General del terminal,
+ *  la del document a «Tots els aparells», la General de «Tots els aparells». La primera que hi sigui mana; si és «finestra del navegador» (agent 0), res. */
 function imp_de(int $ter, string $doc): ?array {
     imp_taules();
-    // agent 0 = aquest aparell fa servir la finestra del navegador encara que «Tots els aparells» tingui impressora
-    $r = q('SELECT s.*, a.nom agent_nom, a.vist agent_vist FROM imp_assign s LEFT JOIN imp_agent a ON a.id = s.agent AND a.token_h IS NOT NULL
-            WHERE s.doc = ? AND s.ter IN (?, 0) AND (s.agent = 0 OR a.id IS NOT NULL) ORDER BY s.ter DESC LIMIT 1', [$doc, $ter]);
-    return isset($r[0]) && (int)$r[0]['agent'] > 0 ? $r[0] : null;
+    $gen = imp_gen_de($doc);
+    $docs = array_values(array_unique(array_filter([$doc, $gen])));
+    $in = implode(',', array_fill(0, count($docs), '?'));
+    $rs = q("SELECT s.*, a.nom agent_nom, a.vist agent_vist FROM imp_assign s LEFT JOIN imp_agent a ON a.id = s.agent AND a.token_h IS NOT NULL
+             WHERE s.doc IN ($in) AND s.ter IN (?, 0) AND (s.agent = 0 OR a.id IS NOT NULL)", array_merge($docs, [$ter]));
+    $pes = function (array $r) use ($doc, $ter): int { return ((int)$r['ter'] === $ter && $ter > 0 ? 0 : 2) + ($r['doc'] === $doc ? 0 : 1); };
+    usort($rs, fn($x, $y) => $pes($x) <=> $pes($y));
+    return isset($rs[0]) && (int)$rs[0]['agent'] > 0 ? $rs[0] : null;
 }
 
 /** Posa un document a la cua. */
@@ -90,7 +113,8 @@ function imp_a_la_cua(array $as, string $doc, int $ter, string $html, string $te
        [(int)$as['agent'], (string)$as['imp'], (string)$as['mode'], max(1, (int)$as['copies']), (int)$as['calaix'], $doc, $ter, mb_substr($usuari, 0, 40), mb_substr($titol, 0, 120), $html, $text]);
     $id = (int)db()->lastInsertId();
     // neteja: la feina acabada de fa més de 7 dies (i el contingut de la de fa més d'1 dia)
-    if ($id % 50 === 0) { try { ex('DELETE FROM imp_cua WHERE creat < NOW() - INTERVAL 7 DAY'); ex("UPDATE imp_cua SET html = NULL, text = NULL WHERE estat IN ('F', 'E') AND creat < NOW() - INTERVAL 1 DAY"); } catch (Throwable $e) {} }
+    // 2.162 (l'usuari: «el detalle de las impresiones… un mes»): les línies es guarden 40 dies; el contingut dels que han fallat, 7 dies
+    if ($id % 50 === 0) { try { ex('DELETE FROM imp_cua WHERE creat < NOW() - INTERVAL 40 DAY'); ex("UPDATE imp_cua SET html = NULL, text = NULL WHERE estat IN ('F', 'E') AND creat < NOW() - INTERVAL 7 DAY"); } catch (Throwable $e) {} }
     return $id;
 }
 
