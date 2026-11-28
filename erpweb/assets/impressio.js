@@ -69,7 +69,7 @@
   // Còpia del document per imprimir: sense scripts, sense les barres de la pantalla (.eines, .np) i amb l'adreça base per a imatges i estils
   function html(w) {
     var d = w.document, c = d.documentElement.cloneNode(true);
-    c.querySelectorAll('script,.eines,.np,#f360imp,dialog').forEach(function (n) { n.remove(); });
+    c.querySelectorAll('script,.eines,.np,#f360imp,#f360text,dialog').forEach(function (n) { n.remove(); });
     var head = c.querySelector('head'); if (!head) { head = d.createElement('head'); c.insertBefore(head, c.firstChild); }
     var b = d.createElement('base'); b.href = d.baseURI; head.insertBefore(b, head.firstChild);
     var st = d.createElement('style'); st.textContent = 'body{background:#fff!important}'; head.appendChild(st);
@@ -85,6 +85,7 @@
   }
   function text(w) {
     var b = w.document.body; if (!b) return '';
+    var ja = w.document.getElementById('f360text'); if (ja) return ja.textContent;   // TPV 3.33: la pàgina ja dona el text fet per a la impressora de tiquets
     var ocults = [].slice.call(b.querySelectorAll('.eines,.np,#f360imp,script,dialog')).filter(function (n) { return n.style.display !== 'none'; });
     ocults.forEach(function (n) { n.__d = n.style.display; n.style.display = 'none'; });
     var t = b.innerText;

@@ -27,4 +27,32 @@ if ($conEnc): ?><tr><td>A cuenta</td><td class="r"><?= number_format((float)$c['
 if (!$c['tpv_cob']): ?><tr><td>Entregado</td><td class="r"><?= number_format((float)$c['tpv_efe'] + ($conEnc ? (float)$c['tpv_can'] : 0), 2, ',', '') ?></td></tr><tr><td>Cambio</td><td class="r"><?= number_format((float)$c['tpv_can'], 2, ',', '') ?></td></tr>
 <?php else: ?><tr><td>Cobro</td><td class="r"><?= h($c['cobro']) ?></td></tr><?php endif; ?></table><hr>
 <div class="c"><?php $pie = array_filter(array_map(fn($f) => trim((string)($emp[$f] ?? '')), ['em_lin1', 'em_lin2', 'em_lin3'])); echo $pie ? implode('<br>', array_map('h', $pie)) : 'IVA incluido · Gracias por su visita'; ?></div>
-<p class="np c"><button onclick="window.print()">Imprimir</button></p></body></html>
+<p class="np c"><button onclick="window.print()">Imprimir</button></p>
+<?php
+// TPV 3.33 (28/11/2026, l'usuari: «la cabecera tendría de estar centrada i las líneas del ticket el nombre i precio en la misma línea»):
+// el text per a la impressora de tiquets (mode Text, 48 lletres): capçalera i peu centrats, cada línia «quant. article preu import».
+// El programa d'impressió alinea les línies amb tabulador (esquerra ... dreta) i fa el TOTAL a doble.
+$A = 48;
+$ml = fn($s) => mb_strlen($s, 'UTF-8');
+$tall = fn($s, $w) => mb_substr($s, 0, $w, 'UTF-8');
+$cen = function ($s) use ($A, $ml, $tall) { $s = $tall(trim($s), $A); return str_repeat(' ', intdiv($A - $ml($s), 2)) . $s; };
+$esq = fn($s, $w) => $tall($s, $w) . str_repeat(' ', max(0, $w - $ml($tall($s, $w))));
+$dre = fn($s, $w) => str_repeat(' ', max(0, $w - $ml($s))) . $s;
+$eu = fn($v) => number_format((float)$v, 2, ',', '');
+$tx = [$cen(trim((string)($emp['em_cab1'] ?? '')) ?: cfg('nombre'))];
+foreach (['em_cab2', 'em_cab3', 'em_cab4'] as $f) if (trim((string)($emp[$f] ?? '')) !== '') $tx[] = $cen($emp[$f]);
+if (trim((string)($emp['em_dni'] ?? '')) !== '') $tx[] = $cen('NIF: ' . trim($emp['em_dni']));
+$tx[] = $cen(fecha_es($c['tpv_fec']) . ' ' . $c['tpv_hor'] . ' · Ticket ' . $z . '/' . $doc);
+$tx[] = $cen('Le atendió: ' . $c['tpv_nom']);
+if ($c['cli_nom']) $tx[] = $cen('Cliente: ' . $c['cli_nom']);
+$tx[] = str_repeat('-', $A);
+foreach ($lin as $l) $tx[] = $esq($n($l['tpv_can']), 5) . $esq((string)$l['tpv_des'], 25) . $dre($eu($l['tpv_pre']), 8) . $dre($eu($l['tpv_imp']), 10);
+$tx[] = str_repeat('-', $A);
+$tx[] = "TOTAL\t" . $eu($c['tpv_tot']) . ' €';
+if ($conEnc) $tx[] = "A cuenta\t" . $eu((float)$c['tpv_tot'] - (float)$c['tpv_efe']);
+if (!$c['tpv_cob']) { $tx[] = "Entregado\t" . $eu((float)$c['tpv_efe'] + ($conEnc ? (float)$c['tpv_can'] : 0)); $tx[] = "Cambio\t" . $eu($c['tpv_can']); }
+else $tx[] = "Cobro\t" . $c['cobro'];
+$tx[] = '';
+foreach ($pie ?: ['IVA incluido · Gracias por su visita'] as $p) $tx[] = $cen($p);
+?>
+<pre id="f360text" hidden><?= h(implode("\n", $tx)) ?></pre></body></html>
