@@ -110,6 +110,9 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 <div class="modal" id="mTar"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tarifa</h2><div id="tarList"></div></div></div>
 <!-- CLIENT: teclat numèric per al codi; la lupa obre el teclat sencer per buscar-lo pel nom -->
 <div class="modal kbm" id="mCli"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cliente</h2>
+  <?php // 3.46 (l'usuari): buscar el client de tres maneres: per llista, per icones o per teclat ?>
+  <div class="clivis" id="cliVis"><button type="button" data-v="L">📋 Per llista</button><button type="button" data-v="I">🔲 Per icones</button><button type="button" data-v="T" class="on">⌨ Per teclat</button></div>
+  <div id="cliTot" class="clitot"><div class="clilet" id="cliLet"></div><div id="cliTotRes"></div></div>
   <form class="clibus" id="cliF" data-enter-envia><input id="cliQ" placeholder="Telèfon o codi del client" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="cliLupa" title="Buscar pel nom (teclat sencer)">🔍</button></form>
   <?php // 2.79 (l'usuari): on es busca: aquesta botiga, les altres botigues o facturació (clients de l'Oficina); els de fora van al tiquet però no al fitxer de la botiga ?>
   <div class="cliorig" id="cliOrig" style="display:flex;gap:6px;margin-top:6px"><button type="button" data-o="B" class="on">Esta tienda</button><button type="button" data-o="A">Otras tiendas</button><button type="button" data-o="F">Facturación</button></div>
@@ -180,6 +183,18 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mCaj .box{width:min(980px,96vw)}
 #mBus .cami{color:#1d2fd0;font-weight:700;font-size:15px}   /* on és el botó: PANADERIA / BARRES / BARRA 200 */
 .kbm .clibox{width:min(900px,98vw)}
+/* 3.46: per llista / per icones / per teclat */
+.kbm .clivis{display:flex;gap:8px;margin:0 0 8px}.kbm .clivis button{flex:1;font:700 20px system-ui,sans-serif;padding:14px 8px;border:2px solid #9db6dc;border-radius:8px;background:#f3f8ff;cursor:pointer}
+.kbm .clivis button.on{background:#1d56a5;color:#fff;border-color:#1d56a5}
+.kbm .clitot{display:none}.kbm.vis .clitot{display:block}
+.kbm.vis .clibus,.kbm.vis .cliorig,.kbm.vis .climid,.kbm.vis #cliTec,.kbm.vis #cliTecB{display:none!important}
+.kbm .clilet{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.kbm .clilet button{min-width:44px;min-height:44px;font:800 18px system-ui,sans-serif;border:1px solid #9db6dc;border-radius:6px;background:#fff;cursor:pointer}
+.kbm .clilet button.on{background:#ffe3b0;border-color:#e09a00}
+#cliTotRes{max-height:58vh;overflow:auto}
+#cliTotRes.ico{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
+#cliTotRes.ico button{min-height:84px;font:700 16px/1.2 system-ui,sans-serif;text-transform:uppercase;border:2px solid #bbb;border-radius:8px;background:linear-gradient(#fff,#eef2f8);cursor:pointer;padding:6px}
+#cliTotRes.ico button small{display:block;font-weight:400;color:#666;font-size:12px;text-transform:none}
+#cliTotRes .mrow{font-size:19px;padding:12px;width:100%;text-align:left}
 .kbm .clibus{display:flex;gap:8px}.kbm .clibus input{flex:1;font-size:26px;padding:6px 10px}
 .kbm .clibus button{font-size:30px;padding:2px 18px;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
 .kbm .clibus button.on{background:linear-gradient(#e3f0ff,#b9d4f5);border-color:#0a6fd6}
@@ -1621,6 +1636,7 @@ function cliAbre(tit, forca, num) {   // forca (2.93): 'F' clients de facturaci�
   $('cliOrig').style.display = cliCobro || forca ? 'none' : 'flex';   // per fiar només serveixen els d'aquesta botiga
   $('cliRes').innerHTML = '<p class="mut">Escriu el telèfon o el codi i prem ENTER, o toca 🔍 per buscar pel nom.</p>';
   $('cliVar').style.display = cliCobro ? '' : 'none';            // només per fiar: client VARIS (nom + telèfon), si no el tenim fitxat
+  cliTots = null; cliVista('T'); $('cliVis').style.display = forca ? 'none' : 'flex';   // 3.46: sempre comença per teclat
   open('mCli'); setTimeout(() => cliModo(!!forca && !num), 50);   // 2.97 (l'usuari): des de Moviments s'obre ja amb el TECLAT sencer (per escriure el nom) · 3.01: Cobros, el numèric
 }
 // FIAR a algú que no és client: es demanen el nom i el telèfon (9 xifres) i es crea un client VARIS.
@@ -1637,6 +1653,32 @@ $('cliVar').onclick = async () => {
 $('cliRes').onclick = e => {
   const b = e.target.closest('[data-c]'); if (b) cliTria(JSON.parse(b.dataset.c));
 };
+// 3.46 (l'usuari: «una pantalla de búsqueda, con tres iconos: por lista, por iconos o por teclado»): tots els clients d'aquesta botiga,
+// amb les lletres A-Z a dalt per anar de pressa; un toc tria el client (com la cerca)
+let cliTots = null, cliVis = 'T', cliLletra = '';
+function cliVista(v) {
+  cliVis = v; $('mCli').classList.toggle('vis', v !== 'T');
+  $('cliVis').querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+  if (v === 'T') { setTimeout(() => $('cliQ').focus(), 30); return; }
+  if (cliTots) { cliPintaTots(); return; }
+  $('cliTotRes').className = ''; $('cliTotRes').innerHTML = '<p class="mut">Carregant els clients…</p>';
+  api('clientes', '&o=B&tots=1').then(r => { cliTots = r || []; if (cliVis !== 'T') cliPintaTots(); });
+}
+function cliPintaTots() {
+  const l0 = c => (c.n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').charAt(0).toUpperCase();
+  const lls = [...new Set(cliTots.map(l0).filter(x => /[A-Z0-9]/.test(x)))].sort();
+  if (cliLletra && !lls.includes(cliLletra)) cliLletra = '';
+  $('cliLet').innerHTML = `<button type="button" data-l=""${cliLletra ? '' : ' class="on"'}>Tots</button>` + lls.map(x => `<button type="button" data-l="${x}"${x === cliLletra ? ' class="on"' : ''}>${x}</button>`).join('');
+  const l = cliLletra ? cliTots.filter(c => l0(c) === cliLletra) : cliTots, R = $('cliTotRes');
+  if (!l.length) { R.className = ''; R.innerHTML = '<p class="mut">Aquesta botiga no té clients.</p>'; return; }
+  R.className = cliVis === 'I' ? 'ico' : '';
+  R.innerHTML = cliVis === 'I'
+    ? l.map(c => `<button type="button" data-c="${esc(JSON.stringify(c))}">${esc(c.n)}<small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('')
+    : l.map(c => `<button type="button" class="mrow" data-c="${esc(JSON.stringify(c))}"><b style="display:inline-block;min-width:4.5em">#${c.c}</b> ${esc(c.n)}<small style="float:right">${esc(c.tel || '')}${c.pob ? ' · ' + esc(c.pob) : ''}</small></button>`).join('');
+}
+$('cliVis').onclick = e => { const b = e.target.closest('[data-v]'); if (b) cliVista(b.dataset.v); };
+$('cliLet').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; cliLletra = b.dataset.l; cliPintaTots(); $('cliTotRes').scrollTop = 0; };
+$('cliTotRes').onclick = e => { const b = e.target.closest('[data-c]'); if (b) cliTria(JSON.parse(b.dataset.c)); };
 function cliTria(c) {
   if (cliPerMov) { const cb = cliPerMov; cliPerMov = null; shut('mCli'); cb(c); return; }   // 2.93: era per a un moviment
   if (c.ext && cliCobro) { avis('Para fiar hace falta un cliente de ESTA tienda (los de otras tiendas o de facturación solo van en el ticket).'); return; }

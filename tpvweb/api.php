@@ -71,6 +71,15 @@ if ($a === 'caja') {
     try {
         if (!q1('SELECT 1 x FROM t41tip LIMIT 1'))
             ex("INSERT INTO t41tip (g_cod, g_des, g_tip, g_cob, g_sal, g_cobt, g_cli, g_val, g_enc) VALUES (1,'CREDIT',0,0,0,1,1,0,0),(2,'TARGETA',0,0,0,1,0,0,0),(3,'ENTRADA',0,1,1,0,0,0,1),(4,'SORTIDA',1,0,1,0,0,0,0)");
+        // 3.46 (l'usuari: «ponemos 0 y no pide movimiento»): té tipus però cap «Forma de cobro en caja» → el CRÈDIT (demana client) i la TARGETA ho són;
+        // si no n'hi ha, es creen amb el codi següent
+        elseif (!q1('SELECT 1 x FROM t41tip WHERE g_cobt = 1')) {
+            ex("UPDATE t41tip SET g_cobt = 1, g_cli = 1 WHERE UPPER(g_des) REGEXP '^CR[EÈÉ]DIT'");
+            ex("UPDATE t41tip SET g_cobt = 1 WHERE UPPER(g_des) REGEXP '^TAR(G|J)ETA'");
+            $nou = fn() => (int)(q1('SELECT COALESCE(MAX(g_cod), 0) + 1 m FROM t41tip')['m'] ?? 1);
+            if (!q1("SELECT 1 x FROM t41tip WHERE g_cobt = 1 AND g_cli = 1")) ex("INSERT INTO t41tip (g_cod, g_des, g_tip, g_cob, g_sal, g_cobt, g_cli, g_val, g_enc) VALUES (?, 'CREDIT', 0, 0, 0, 1, 1, 0, 0)", [$nou()]);
+            if (!q1("SELECT 1 x FROM t41tip WHERE g_cobt = 1 AND COALESCE(g_cli, 0) = 0")) ex("INSERT INTO t41tip (g_cod, g_des, g_tip, g_cob, g_sal, g_cobt, g_cli, g_val, g_enc) VALUES (?, 'TARGETA', 0, 0, 0, 1, 0, 0, 0)", [$nou()]);
+        }
     } catch (Throwable $e) { error_log('tpvweb t41tip minims: ' . $e->getMessage()); }
     $out = ([
         'entra'   => $entra,
@@ -485,6 +494,12 @@ if ($a === 'cli_varis' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 if ($a === 'clientes') {
     $s = trim((string)($_GET['q'] ?? ''));
+    // 3.46 (l'usuari: «pantalla de búsqueda con tres iconos: por lista, por iconos o por teclado»): tots els clients de la botiga
+    if (!empty($_GET['tots'])) {
+        try { $rows = q("SELECT cli_cod c, cli_nom n, cli_tarf t, cli_te1 tel, cli_pob pob FROM t12cli WHERE NOT (COALESCE(cli_rdif, '') = '" . CLI_VARIS . "' AND cli_fecb IS NOT NULL) ORDER BY cli_nom LIMIT 3000"); }
+        catch (Throwable $e) { error_log('tpvweb clientes tots: ' . $e->getMessage()); json_out([]); }
+        json_out(array_map(fn($r) => ['c' => (int)$r['c'], 'n' => trim((string)$r['n']), 't' => (int)$r['t'], 'tel' => $r['tel'], 'pob' => $r['pob'], 'pl' => 0], $rows));
+    }
     if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
     // 2.79 (l'usuari): la lupa també busca a ALTRES BOTIGUES (o=A) i a FACTURACIÓ (o=F, clients de l'Oficina). Aquests van al tiquet
     // però NO es copien al fitxer de la botiga: tornen c = 0 (cap client de la botiga) i ext = {o, c, tie} (es desa a tpw_tic_cliext).
