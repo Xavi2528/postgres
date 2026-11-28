@@ -7,7 +7,7 @@ const CAMPS_ART = [
     'art_gru' => ['k'], 'art_prod' => ['k'], 'art_cta' => ['t', 9], 'art_va' => ['t', 9], 'art_bar' => ['t', 20],
     // general
     'art_car' => ['s'], 'art_enc' => ['s'], 'art_env' => ['s'], 'art_sum' => ['b'], 'art_cfab' => ['k'], 'art_mod' => ['k'], 'art_rt' => ['n'],
-    'art_minp' => ['n'], 'art_cenv' => ['m'], 'art_st' => ['b'], 'art_min' => ['n'], 'art_eti' => ['k'],
+    'art_minp' => ['n'], 'art_cenv' => ['m'], 'art_st' => ['b'], 'art_min' => ['n'], 'art_eti' => ['k'], 'art_etif' => ['k'],
     'art_ctai' => ['t', 9], 'art_blc' => ['n'], 'art_pf' => ['m'], 'art_med' => ['k'], 'art_fab' => ['b'], 'art_std' => ['b'], 'art_alm' => ['k'],
     // cost
     'art_pcom' => ['m'], 'art_pcom1' => ['m'], 'art_cos' => ['m'], 'art_cos1' => ['m'], 'art_req' => ['b'],
@@ -28,11 +28,19 @@ const CAMPS_ART = [
  */
 function art_memo_columna(): void {
     static $fet = false; if ($fet) return; $fet = true;
+    art_etif_columna();
     try {
         if (q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'articles' AND column_name = 'art_memo'")) return;
         db()->exec('ALTER TABLE articles ADD COLUMN art_memo MEDIUMTEXT NULL');
     } catch (Throwable $e) { error_log('erpweb art_memo: ' . $e->getMessage()); return; }
     art_memo_passar();
+}
+/** 2.188 (l'usuari: «falta campo de etiqueta de fabricación» a la fitxa Article): art_etif = format (gimpres) de l'etiqueta que
+ *  s'imprimeix en FABRICAR a l'Obrador (IMPRIMIR ETIQUETA de la fabricació acabada). La primera vegada es crea la columna. */
+function art_etif_columna(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'articles' AND column_name = 'art_etif'")) db()->exec('ALTER TABLE articles ADD COLUMN art_etif INT NULL'); }
+    catch (Throwable $e) { error_log('erpweb art_etif: ' . $e->getMessage()); }
 }
 /** Copia a art_memo els textos dels .RTF (tpv_textos) dels articles que encara no en tenen. Torna quants. */
 function art_memo_passar(): int {
@@ -52,4 +60,4 @@ function art_memo_antic(string $artTex): string {
 // ("codi - nom") i en tornar-lo a entrar es comprova que el codi existeix.
 const ART_TAULES = ['art_iva' => ['tiva', 'IVA'], 'art_gru' => ['gart', 'Grup Article'], 'art_prod' => ['gprod', 'Grup Producció'], 'art_cfab' => ['gfab', 'Centre Fabricació'],
                     'art_mod' => ['gtipo', 'Tipus Article'], 'art_med' => ['gmed', 'Mesura'], 'art_alm' => ['almacen', 'Magatzem'], 'art_tpv' => ['cen_t32cai', 'Grup Caixa'],
-                    'art_eti' => ['gimpres', 'Etiqueta Venda'], 'art_eti1' => ['gimpres', 'Etiqueta']];
+                    'art_eti' => ['gimpres', 'Etiqueta Venda'], 'art_etif' => ['gimpres', 'Etiqueta Fabricació'], 'art_eti1' => ['gimpres', 'Etiqueta']];

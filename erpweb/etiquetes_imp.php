@@ -35,8 +35,10 @@ try {
         if (!$tasques) throw new RuntimeException(t('No hi ha cap article entre aquests codis.'));
     }
     if ($empresa === '') $empresa = (string)(ficha_empresa()['em_nom'] ?? '');
-    $fmtNom = function (array $a) use ($fForcat, $tipus): string {   // el fitxer .QR2: el triat o el de l'article (gimpres.g_dbf)
-        $cod = $fForcat !== '' ? (int)$fForcat : (int)($a[$tipus === 'T' ? 'art_eti1' : 'art_eti'] ?? 0);
+    $obr = ($g['doc'] ?? '') === 'obr';
+    $fmtNom = function (array $a) use ($fForcat, $tipus, $obr): string {   // el fitxer .QR2: el triat o el de l'article (gimpres.g_dbf)
+        // 2.188: des de l'Obrador, primer l'«Etiqueta Fabricació» de la fitxa (art_etif); si no en té, la de venda
+        $cod = $fForcat !== '' ? (int)$fForcat : (($obr ? (int)($a['art_etif'] ?? 0) : 0) ?: (int)($a[$tipus === 'T' ? 'art_eti1' : 'art_eti'] ?? 0));
         if (!$cod && $fForcat === '') $cod = (int)($a[$tipus === 'T' ? 'art_eti' : 'art_eti1'] ?? 0);   // 2.187: si no en té d'aquest tipus, l'altra
         if (!$cod) return '';
         return (string)(q1('SELECT g_dbf FROM gimpres WHERE g_cod = ?', [$cod])['g_dbf'] ?? '');

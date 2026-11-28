@@ -201,6 +201,7 @@ $imp = fn($v, $d = 2) => ($v === null || $v === '') ? '' : number_format((float)
   <?= f_num('art_rt', 'G.Obrador', $f, 6) ?><?= f_num('art_minp', 'Quantitat Mínima Producció', $f, 6) ?><?= f_num('art_cenv', 'Envàs General', $f, 6) ?>
   <div class="fila"><?= f_chk('art_st', 'Control Stock', $f) ?><?= f_num('art_min', 'Stock Mínim', $f, 6) ?></div>
   <?= f_sel('art_eti', 'Etiqueta Venda', $f, $impresos) ?>
+  <?= f_sel('art_etif', 'Etiqueta Fabricació', $f, $impresos) ?><?php // 2.188: l'etiqueta que s'imprimeix en fabricar a l'Obrador ?>
 </div><div class="col">
   <fieldset class="caixeta formula">
     <?= f_txt('art_ctai', 'Fórmula Base', $f, 9, 10) ?><?= f_num('art_blc', 'Fórmula Article', $f, 8) ?><?= f_chk('art_fab', 'Article de Fabricació', $f) ?>
