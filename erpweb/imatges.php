@@ -57,7 +57,7 @@ finestra($titol, 'eines', $triar ? [] : [['sortir', 'Sortir', 'href:inici.php']]
 <style>
 .imgs .barra2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
 .imgs .barra2 button,.imgs .barra2 label.bt{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #9fb3d6;border-radius:6px;background:#fff;cursor:pointer;font-weight:600;font-size:14px}
-.imgs .barra2 .gran{background:#e3f4e1;border-color:#2e9d3a;color:#1b5e20;font-size:15px}
+.imgs .barra2 .gran{background:#e3f4e1;border-color:#2e9d3a;color:#000;font-size:15px}
 .imgs .barra2 input[type=search]{padding:7px 10px;font-size:14px;min-width:240px}
 .imgs .prog{font-weight:600;color:#1d56a5}.imgs .prog .err{color:#b3261e}
 .imgs .galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;max-height:calc(100vh - 230px);overflow:auto;padding:2px}

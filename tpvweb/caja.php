@@ -185,7 +185,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 .kbm .clibox{width:min(900px,98vw)}
 /* 3.46: per llista / per icones / per teclat */
 .kbm .clivis{display:flex;gap:8px;margin:0 0 8px}.kbm .clivis button{flex:1;font:700 20px system-ui,sans-serif;padding:14px 8px;border:2px solid #9db6dc;border-radius:8px;background:#f3f8ff;cursor:pointer}
-.kbm .clivis button.on{background:#1d56a5;color:#fff;border-color:#1d56a5}
+.kbm .clivis button.on{background:#ffe3b0;color:#000;border-color:#e09a00}
 .kbm .clitot{display:none}.kbm.vis .clitot{display:block}
 .kbm.vis .clibus,.kbm.vis .cliorig,.kbm.vis .climid,.kbm.vis #cliTec,.kbm.vis #cliTecB{display:none!important}
 .kbm .clilet{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.kbm .clilet button{min-width:44px;min-height:44px;font:800 18px system-ui,sans-serif;border:1px solid #9db6dc;border-radius:6px;background:#fff;cursor:pointer}
@@ -204,7 +204,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 .kbm .clires{flex:1;max-height:46vh;overflow:auto;min-height:120px}.kbm .clires .mrow{font-size:19px;padding:12px}
 .kbm .clinum{display:grid;grid-template-columns:repeat(3,76px);gap:5px;user-select:none;-webkit-user-select:none}
 .kbm .clinum button{min-height:66px;font:800 32px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:3px;cursor:pointer;padding:0}
-.kbm .clinum .okk{font-size:16px;color:#fff;background:var(--ok,#2a2)}
+.kbm .clinum .okk{font-size:16px;color:#000;background:#9fe09f}
 /* 2.96: teclat numèric de l'import de Moviments, igual que el de la cerca de clients (blau) i al costat de les caselles */
 .movnum{display:grid;grid-template-columns:repeat(3,76px);gap:5px;flex:none;user-select:none;-webkit-user-select:none}
 .movnum button{min-height:66px;font:800 32px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:3px;cursor:pointer;padding:0}
@@ -244,7 +244,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mForma .formgrid{display:grid;grid-template-columns:repeat(5,minmax(0,218px));gap:8px;margin:24px 54px}
 #mForma .formgrid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:84px;font:600 17px system-ui,sans-serif;color:#222;background:linear-gradient(#fffbea,#f3e2a6);border:1px solid #b08a22;border-radius:8px;cursor:pointer;padding:10px 6px;overflow:hidden}
 #mForma .formgrid button .ic{font-size:24px;line-height:1}
-#mForma .formgrid button.on{background:#2e7d32;color:#fff;border-color:#1b5e20}
+#mForma .formgrid button.on{background:#b9f0bc;color:#000;border-color:#1b5e20}
 #mForma .formbot{display:flex;gap:6px;justify-content:center;margin:30px 0 20px}#mForma .formbot button{width:174px;min-height:80px}
 #mForma .formconf{position:absolute;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center}
 #mForma .formconf>div{background:#fff;border:3px solid #f5a95b;padding:18px 26px;text-align:center;font:700 22px system-ui,sans-serif}
@@ -267,7 +267,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mEnc .n{text-align:right}
 #mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.plan td{color:#7b1fa2}
 #mEnc .enlleg{display:flex;gap:14px;font:600 13px system-ui,sans-serif;margin:4px 2px 0}#mEnc .enlleg span::before{content:'■ '}
-#mEnc #encLista tr.on td{background:#0a6fd6;color:#fff}
+#mEnc #encLista tr.on td{background:#cfe3ff;color:#000}
 #mEnc .encesq{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 /* botons de la dreta: tota l'alçada de la pantalla, repartits i grans */
 #mEnc .encbtn{width:clamp(170px,17vw,230px);display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto}
@@ -378,7 +378,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mEnc .encv2l{flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto}
 #mEnc .encnum{width:clamp(200px,24vw,280px);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(54px,1fr);gap:5px;align-content:start;user-select:none;-webkit-user-select:none}
 #mEnc .encnum button{font:800 30px system-ui,sans-serif;color:#1d56a5;background:linear-gradient(#f3f8ff,#c9d9f2);border:2px outset #9db6dc;border-radius:4px;padding:0;cursor:pointer}
-#mEnc .encnum .encnok{grid-column:span 2;font-size:17px;color:#fff;background:#2a2}#mEnc .encnum .encnc{font-size:22px;color:#b00020}
+#mEnc .encnum .encnok{grid-column:span 2;font-size:17px;color:#000;background:#9fe09f}#mEnc .encnum .encnc{font-size:22px;color:#b00020}
 #mEnc .encnumq{grid-column:1/-1;text-align:center;font:700 15px system-ui,sans-serif;color:#1d2fd0;background:#fde3a7;border:1px solid #c9a;padding:4px}
 #mEnc input.encn.on,#mEnc .enctx input.on{outline:3px solid #0a6fd6}
 #mEnc .enckb{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:7;display:flex;align-items:center;justify-content:center;padding:8px}
@@ -401,7 +401,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #bandLbl.plband{font-size:17px;font-weight:700;color:#7a3c00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mEnc .plmid{flex:1;display:flex;gap:8px;min-height:0}
 #mEnc .pllst{width:260px;overflow:auto;background:#fff;border:1px solid #999}
-#mEnc #plClis tr{cursor:pointer}#mEnc #plClis tr.on td{background:#0a6fd6;color:#fff}
+#mEnc #plClis tr{cursor:pointer}#mEnc #plClis tr.on td{background:#cfe3ff;color:#000}
 #mEnc .plsem{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;align-content:start}
 #mEnc .pldia{background:#fff;border:1px solid #999;display:flex;flex-direction:column;min-height:120px}
 #mEnc .pldia>button{font:700 16px system-ui,sans-serif;color:#1d2fd0;background:linear-gradient(#fff,#e6e6e6);border:0;border-bottom:1px solid #999;padding:6px;text-align:left;display:flex;justify-content:space-between}
@@ -421,15 +421,15 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mEnc #plCq{font-size:26px;padding:8px;width:100%}
 #mEnc .plcres{min-height:120px;max-height:34vh;overflow:auto;background:#fff;border:1px solid #999}
 #mEnc .plcres button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;font-size:18px;padding:9px 10px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#111}
-#mEnc .plcres button.on,#mEnc .plcres button:hover{background:#0a6fd6;color:#fff}
+#mEnc .plcres button.on,#mEnc .plcres button:hover{background:#cfe3ff;color:#000}
 #mEnc .plcres small{color:inherit;opacity:.75}#mEnc .plcres .tepl{margin-left:auto;font-size:14px;font-weight:700;color:#080;white-space:nowrap}
-#mEnc .plcres button.on .tepl,#mEnc .plcres button:hover .tepl{color:#fff}
+#mEnc .plcres button.on .tepl,#mEnc .plcres button:hover .tepl{color:#000}
 #mEnc .plcres p{padding:10px;margin:0}
 #mEnc .pfcopc{flex:1;min-width:280px}
 #mEnc .pfrap,#mEnc .pfcop{display:flex;flex-wrap:wrap;gap:6px}
 #mEnc .pfrap button{font:700 14px system-ui,sans-serif;color:#1d2fd0;background:#fff;border:1px solid #1d2fd0;padding:6px 10px}
 #mEnc .pfcop button{font:700 15px system-ui,sans-serif;min-width:96px;padding:12px 8px;border:2px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#555}
-#mEnc .pfcop button.on{background:#0a6fd6;border-color:#0a6fd6;color:#fff}
+#mEnc .pfcop button.on{background:#cfe3ff;border-color:#0a6fd6;color:#000}
 #mEnc .pfcop button.on::before{content:'✔ '}
 </style>
 <script src="assets/teclado.js"></script>
