@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.5";   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.6";   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -417,6 +417,8 @@ namespace Fleca360
             {
                 string tmp = Path.Combine(Path.GetTempPath(), "fleca360-imp"); Directory.CreateDirectory(tmp);
                 string nom = Guid.NewGuid().ToString("N"), fh = Path.Combine(tmp, nom + ".html"), fp = Path.Combine(tmp, nom + ".pdf"), perfil = Path.Combine(tmp, "perfil-" + nom);
+                // 1.6: fora onload/onclick… (<body onload="window.print()"> feia que l'Edge no fes el PDF)
+                html = System.Text.RegularExpressions.Regex.Replace(html, "\\son[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*')", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 File.WriteAllText(fh, html, new UTF8Encoding(true));
                 try
                 {

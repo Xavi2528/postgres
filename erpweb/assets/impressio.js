@@ -71,6 +71,11 @@
   function html(w) {
     var d = w.document, c = d.documentElement.cloneNode(true);
     c.querySelectorAll('script,.eines,.np,#f360imp,#f360text,dialog').forEach(function (n) { n.remove(); });
+    // 2.167: fora els onload/onclick… (p. ex. <body onload="window.print()"> de l'albarà senzill): al programa d'impressió, l'Edge que fa
+    // el PDF obria la finestra d'imprimir i no feia el PDF («L'Edge no ha fet el PDF del document»)
+    [c].concat([].slice.call(c.querySelectorAll('*'))).forEach(function (n) {
+      for (var i = n.attributes.length - 1; i >= 0; i--) if (/^on/i.test(n.attributes[i].name)) n.removeAttribute(n.attributes[i].name);
+    });
     var head = c.querySelector('head'); if (!head) { head = d.createElement('head'); c.insertBefore(head, c.firstChild); }
     var b = d.createElement('base'); b.href = d.baseURI; head.insertBefore(b, head.firstChild);
     var st = d.createElement('style'); st.textContent = 'body{background:#fff!important}'; head.appendChild(st);

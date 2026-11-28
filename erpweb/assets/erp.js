@@ -386,7 +386,13 @@
         d.querySelector('form.dcos').addEventListener('submit', function (ev) { ev.preventDefault(); d.querySelector('button[data-m="pant"]').click(); });   // Intro = Pantalla
         d.addEventListener('click', function (ev) {
           var b = ev.target.closest('button[data-m]'); if (!b) return;
-          var f = new FormData(d.querySelector('form.dcos')), q = new URLSearchParams(); q.set('doc', dir.dataset.doc);
+          var fmx = d.querySelector('form.dcos');
+          if (!b.dataset.ok && !['n1', 'n2', 'f1', 'f2'].some(function (k) { return String(fmx[k].value).trim() !== ''; })) {   // 2.167: tot en blanc → es pregunta
+            var pr = window.erpPregunta ? window.erpPregunta(T('No has posat cap número ni data: s\'imprimiran tots els documents de l\'exercici (fins a 500). Continuar?', 'No has puesto ningún número ni fecha: se imprimirán todos los documentos del ejercicio (hasta 500). ¿Continuar?')) : Promise.resolve(confirm('?'));
+            pr.then(function (si) { if (si) { b.dataset.ok = '1'; b.click(); delete b.dataset.ok; } else fmx.n1.focus(); });
+            return;
+          }
+          var f = new FormData(fmx), q = new URLSearchParams(); q.set('doc', dir.dataset.doc);
           f.forEach(function (v, k) { if (String(v).trim() !== '') q.set(k, String(v).trim()); });
           if (b.dataset.m === 'imp') q.set('imprimir', '1');
           d.close();
@@ -395,9 +401,9 @@
         });
       }
       var fm = d.querySelector('form.dcos');
-      fm.ser.value = dir.dataset.ser || ''; fm.n1.value = dir.dataset.num || ''; fm.n2.value = dir.dataset.num || '';
-      fm.f1.value = dir.dataset.fec || (dir.dataset.num ? '' : avui); fm.f2.value = dir.dataset.fec || (dir.dataset.num ? '' : avui);
-      d.showModal(); fm.n1.focus(); fm.n1.select();
+      // 2.167 (l'usuari: «tampoco borra los números de albarán cuando salimos de impresora»): els números i les dates sempre en blanc; només la sèrie
+      fm.ser.value = dir.dataset.ser || ''; fm.n1.value = ''; fm.n2.value = ''; fm.f1.value = ''; fm.f2.value = '';
+      d.showModal(); fm.n1.focus();
     });
   })();
 
