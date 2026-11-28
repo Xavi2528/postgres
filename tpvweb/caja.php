@@ -1623,7 +1623,7 @@ $('cliNum').onclick = e => {
 // Lupa: teclat sencer per buscar pel nom (i torna al numèric)
 function cliModo(tec) {
   $('mCli').classList.toggle('tec', tec); $('cliTec').style.display = tec ? '' : 'none'; $('cliLupa').classList.toggle('on', tec);
-  $('cliQ').placeholder = tec ? 'Nom o telèfon del client' : 'Telèfon o codi del client';
+  $('cliQ').placeholder = tec ? 'Nom, telèfon o DNI del client' : 'Telèfon, codi o DNI del client';   // 3.47: també DNI
   $('cliQ').focus();
 }
 $('cliLupa').onclick = () => cliModo(!$('mCli').classList.contains('tec'));

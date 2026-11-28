@@ -527,7 +527,10 @@ if ($a === 'clientes') {
             'ext' => ['o' => $o, 'c' => (int)$r['c'], 'tie' => (int)$r['tie']]], $rows));
     }
     $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
-    $w = 'cli_nom LIKE ? OR cli_nom1 LIKE ?'; $p = [$l, $l];
+    // 3.47 (l'usuari: «por teclado buscar por teléfono, nombre o DNI»): també pel NIF/DNI (sense espais, punts ni guions)
+    $dn = strtoupper(preg_replace('/[\s.\-]/', '', $s));
+    $w = "cli_nom LIKE ? OR cli_nom1 LIKE ? OR (? <> '' AND UPPER(REPLACE(REPLACE(REPLACE(COALESCE(cli_dni, ''), ' ', ''), '.', ''), '-', '')) LIKE ?)";
+    $p = [$l, $l, strlen($dn) >= 3 ? 'x' : '', '%' . str_replace(['%', '_'], ['\\%', '\\_'], $dn) . '%'];
     if (ctype_digit($s)) { $w .= ' OR cli_cod = ?'; $p[] = (int)$s; }
     $dig = preg_replace('/\D/', '', $s);                                       // telèfon: només les xifres (encara que estigui desat amb espais o punts)
     if (strlen($dig) >= 3 && strlen($dig) >= strlen(preg_replace('/[\s.\-\/+]/', '', $s))) {
