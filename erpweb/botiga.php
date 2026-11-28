@@ -91,8 +91,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($realAra !== $realAbans) registre('botiga_funcionament', 'Botiga ' . $cod . ': ' . ($realAbans ? 'REAL' : 'PROVES') . ' → ' . ($realAra ? 'REAL' : 'PROVES'));
             bot_desar_pestanyes($cod);
             $pdo->commit();
-            if (!empty($_POST['seguent'])) { header('Location: botiga.php?desat=' . $cod); exit; }   // Esc → desar: torna a la fitxa en blanc
-            header('Location: botiga.php?c=' . $cod . '&ok=' . ($existeix ? 1 : 2)); exit;
+            // 2.172 (l'usuari: «cuando sales de la tienda se queda con el número de la tienda, error»): desar → la fitxa en blanc (norma de les fitxes)
+            header('Location: botiga.php?desat=' . $cod . ($existeix ? '' : '&nova=1')); exit;
         }
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -100,7 +100,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 }
 if (isset($_GET['ok'])) $msg = (int)$_GET['ok'] === 2 ? 'Botiga donada d\'alta.' : 'Botiga desada.';
-if (isset($_GET['desat'])) $msg = t('Botiga desada') . ': ' . (int)$_GET['desat'];
+if (isset($_GET['desat'])) $msg = (isset($_GET['nova']) ? t('Botiga donada d\'alta') : t('Botiga desada')) . ': ' . (int)$_GET['desat'];
 if (isset($_GET['esborrat'])) $msg = t('Botiga esborrada') . ': ' . (int)$_GET['esborrat'];
 
 // Com FACWIN: s'entra en blanc; amb codi existent es modifica; amb codi nou, alta
