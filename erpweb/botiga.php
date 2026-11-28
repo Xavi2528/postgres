@@ -259,12 +259,14 @@ $nTre = max(8, count($filTre) + 3); ?>
 <?php endfor; ?>
   </tbody></table></div>
   <p style="margin:6px 0 0;display:flex;gap:10px;align-items:center"><button type="button" id="treMes" class="trmes" title="<?= h(t('Inserir dependenta')) ?>">➕ <?= h(t('Inserir dependenta')) ?></button>
+   <button name="desar" value="1" class="trdesar" title="<?= h(t('Desar la botiga amb les dependentes')) ?>">✔ <?= h(t('Desar')) ?></button><?php // 2.172 (l'usuari): el Desar al costat d'Inserir ?>
    <span class="mut"><?= h(t('Tria al desplegable o amb la lupa; la paperera treu la línia. Es desa amb Desar.')) ?></span></p>
   <dialog id="trcerca" class="trcerca"><div class="bptit"><b>🔍 <?= h(t('Cercar treballador')) ?></b><button type="button" id="trcx"><?= h(t('Tancar')) ?></button></div>
    <input id="trcq" placeholder="<?= h(t('Codi o nom')) ?>" autocomplete="off" style="width:100%;font-size:16px;margin:6px 0">
    <div id="trcl" class="trcl"><?php foreach ($treballadors as $k => $v) echo '<button type="button" data-c="' . h((string)$k) . '" data-n="' . h(mb_strtolower($k . ' ' . $v)) . '">' . h($k . ' - ' . $v) . '</button>'; ?></div></dialog>
 </div></dialog>
 <style>.trerej{max-width:60ch;max-height:none}.trerej select{min-width:32ch;font-size:14px}.trerej td{padding:2px 6px}.trlupa{border:1px solid #c9a46b;background:#fff;border-radius:4px;cursor:pointer;padding:2px 6px}
+ .trdesar{border:1px solid #2e7d32;color:#fff;background:#2e7d32;border-radius:4px;padding:4px 14px;cursor:pointer;font-weight:700}
  .trmes{border:1px solid #2e7d32;color:#2e7d32;background:#fff;border-radius:4px;padding:4px 10px;cursor:pointer;font-weight:700}
  .trcerca{width:min(460px,92vw);border:1px solid #c9a46b;border-radius:8px;padding:10px 14px}.trcl{display:flex;flex-direction:column;gap:2px;max-height:50vh;overflow:auto}
  .trcl button{text-align:left;border:0;border-bottom:1px solid #eee5d6;background:#fff;padding:6px 8px;cursor:pointer;font:inherit}.trcl button:hover{background:#fff4df}.trcl button[hidden]{display:none}</style>
