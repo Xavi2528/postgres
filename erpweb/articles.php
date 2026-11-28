@@ -18,6 +18,35 @@ $cod = (int)($_GET['c'] ?? 0); $nou = isset($_GET['nou']); $msg = ''; $err = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
+        // 2.158 (28/11/2026, l'usuari: «en artículos has de poner la basura para borrar, y si está activo pedir contraseña administrador»):
+        // esborrar l'article i la seva configuració (tarifes, proveïdors, CC botiga, codis de barres, compost, alergènics, envasos, control).
+        // Els albarans, factures i tiquets on ha sortit no es toquen. Actiu = sense Data Baixa (o encara no ha arribat): cal la contrasenya
+        // d'un administrador (treballador amb el permís de privacitat) o la llau mestra.
+        if (($_POST['accio'] ?? '') === 'esborrar') {
+            $a = q1('SELECT art_cod, art_des, art_baj FROM articles WHERE art_cod = ?', [$cod]);
+            if (!$a) throw new RuntimeException('Aquest article no existeix.');
+            $actiu = empty($a['art_baj']) || (string)$a['art_baj'] > date('Y-m-d');
+            $qui = 'baixa';
+            if ($actiu) {
+                $cla = trim((string)($_POST['clau_adm'] ?? ''));
+                if ($cla === '') throw new RuntimeException('L\'article està actiu: cal la contrasenya d\'un administrador.');
+                if (freno_bloqueado('cod') && !es_maestra($cla)) throw new RuntimeException('Massa intents. Espera 15 minuts o escriu la llave mestra.');
+                $qui = es_maestra($cla) ? 'llau mestra' : '';
+                if ($qui === '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE COALESCE(g_vser, 0) = 1 AND (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> ''") as $w)
+                    if (hash_equals(trim((string)$w['g_cla']), $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
+                if ($qui === '') { freno_fallo('cod'); usleep(600000); throw new RuntimeException('Contrasenya incorrecta o sense permís d\'administrador.'); }
+                freno_ok('cod');
+            }
+            db()->beginTransaction();
+            foreach (['artpreu' => 'art_cod', 'artprov' => 'art_cod', 'artcli' => 'art_cod', 'artcoste' => 'art_cod', 'artesp' => 'art_cod', 'artgana' => 'art_cod',
+                      'cen_t11alerg' => 'art_cod', 'cen_t11artb' => 'art_cod', 'cen_t11artm' => 'art_cod', 'art_envas' => 'art', 'art_control' => 'art_cod'] as $tb => $col) {
+                try { ex("DELETE FROM `$tb` WHERE `$col` = ?", [$cod]); } catch (Throwable $x) {}   // taula o columna que no hi és: res
+            }
+            ex('DELETE FROM articles WHERE art_cod = ?', [$cod]);
+            db()->commit();
+            registre('article_esborrar', $cod . ' ' . trim((string)$a['art_des']) . ($actiu ? ' (actiu) · ' . $qui : ' (de baixa)'));
+            header('Location: articles.php?esborrat=' . $cod); exit;
+        }
         if (isset($_POST['alta'])) {
             $nc = trim((string)($_POST['nou_cod'] ?? ''));
             $nc = $nc === '' ? (int)(q1('SELECT COALESCE(MAX(art_cod), 0) + 1 m FROM articles')['m'] ?? 1) : (int)$nc;
@@ -61,6 +90,7 @@ if (isset($_GET['alta'])) $msg = 'Article donat d\'alta: completa la fitxa i des
 
 if (isset($_GET['desat'])) $msg = 'Article ' . (int)$_GET['desat'] . ' desat.';
 if (isset($_GET['copiat'])) $msg = t('Article copiat de') . ' ' . (int)$_GET['copiat'] . '.';   // 2.126: Copiar Article
+if (isset($_GET['esborrat'])) $msg = t('Article esborrat') . ': ' . (int)$_GET['esborrat'];   // 2.158
 
 // Com FACWIN: s'entra amb la pantalla en blanc; s'escriu un codi: si existeix es modifica, si no, és un article nou (s'afegeix en desar)
 $f = []; $altaNova = false;
@@ -86,7 +116,7 @@ finestra('Articles', 'article', [
     ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:articles.php' : 'href:articles.php?c=' . $cod], ['llistat', 'Llistat Articles', 'href:llistart.php'], ['excel', 'Modificació Excel', 'href:art_importar.php'],
     ['proveidors', 'Proveïdors'], ['compra', 'Compra'], ['nou', 'Alta Article', 'href:articles.php?nou=1'],
     ['copiar', 'Copiar Article', 'href:artcopi.php' . ($cod > 0 && !$buida ? '?de=' . $cod : '')],   // 2.126: com FACWIN (ArtCopi)
-    ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['esborrar', 'Esborrar', ($nou || $buida || $altaNova) ? null : 'id:besb'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi, descripció o codi de barres...');
 ?>
@@ -423,6 +453,35 @@ document.addEventListener('DOMContentLoaded', function () {
     altre.value = (m[1] === 'pv' ? v / (100 + iva) * 100 : v + v * iva / 100).toFixed(dec);
   });
 });
+</script>
+<?php endif; ?>
+<?php if (!$nou && !$buida && !$altaNova && $cod > 0):   // 2.158: paperera (Esborrar): pregunta i, si l'article està actiu, contrasenya d'administrador
+    $actiuE = empty($f['art_baj']) || (string)$f['art_baj'] > date('Y-m-d'); ?>
+<form method="post" id="fesb" action="articles.php?c=<?= $cod ?>" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="esborrar"><input type="hidden" name="clau_adm" id="fesbc"></form>
+<script>
+(function () {
+  var b = document.getElementById('besb'); if (!b) return;
+  var es = document.documentElement.lang === 'es', ACTIU = <?= $actiuE ? 'true' : 'false' ?>;
+  var nom = <?= json_encode($cod . ' - ' . trim((string)($f['art_des'] ?? '')), JSON_UNESCAPED_UNICODE) ?>;
+  function clau(fet) {
+    var d = document.createElement('dialog'); d.className = 'dclau';
+    d.innerHTML = '<form method="dialog"><p><b>' + (es ? 'Contraseña del administrador' : 'Contrasenya de l\'administrador') + '</b></p><p>'
+      + (es ? 'El artículo está activo (sin fecha de baja). Para borrarlo, contraseña de un administrador o la llave maestra.' : 'L\'article està actiu (sense data de baixa). Per esborrar-lo, contrasenya d\'un administrador o la llau mestra.')
+      + '</p><input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="font-size:16px;width:100%"><p style="text-align:right;margin:10px 0 0"><button value="no">' + (es ? 'Cancelar' : 'Cancel·lar') + '</button> <button value="si">' + (es ? 'Borrar' : 'Esborrar') + '</button></p></form>';
+    document.body.appendChild(d); var inp = d.querySelector('input');
+    d.addEventListener('close', function () { var v = d.returnValue === 'si' ? inp.value : ''; d.remove(); fet(v); });
+    d.showModal(); inp.focus();
+  }
+  b.addEventListener('click', function () {
+    var preg = (es ? '¿Borrar el artículo ' : 'Esborrar l\'article ') + nom + '?\n' + (es ? 'Se borran también sus tarifas, proveedores, códigos de barras y compuesto. Los albaranes, facturas y tiquets no se tocan.' : 'També s\'esborren les seves tarifes, proveïdors, codis de barres i compost. Els albarans, factures i tiquets no es toquen.');
+    (window.erpPregunta ? window.erpPregunta(preg) : Promise.resolve(confirm(preg))).then(function (si) {
+      if (!si) return;
+      var envia = function (c) { document.getElementById('fesbc').value = c || ''; document.getElementById('fesb').submit(); };
+      if (!ACTIU) { envia(''); return; }
+      clau(function (c) { if (c) envia(c); });
+    });
+  });
+})();
 </script>
 <?php endif; ?>
 <?php finestra_fi(); foot();
