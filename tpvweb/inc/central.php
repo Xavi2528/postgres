@@ -160,6 +160,28 @@ function central_tiendas_nom_oficina(array $emp, array $tiendas): array {
     return $tiendas;
 }
 function central_tiendas(int $emp): array { return qc('SELECT * FROM tiendas WHERE empresa_id = ? AND activa = 1 ORDER BY codigo', [$emp]); }
+/** 3.38 (28/11/2026, l'usuari: «he creado una tienda en oficina y me dice que no existe»): les botigues de la fitxa Botigues de l'Oficina
+ *  (t49ten, sense data de baixa) que la central encara no té s'hi afegeixen soles, treballant a la base de l'empresa (en_empresa = 1),
+ *  com les que ja hi són. Només si l'empresa té base i base del TPV. Torna la llista de botigues al dia. */
+function central_tiendas_alta_oficina(array $emp, array $tiendas): array {
+    $bd = (string)($emp['base_datos'] ?? ''); $bt = (string)($emp['base_tpv'] ?? '');
+    if (!nombre_base_ok($bd) || !nombre_base_ok($bt)) return $tiendas;
+    try {
+        $hi = []; foreach (qc('SELECT codigo FROM tiendas WHERE empresa_id = ?', [(int)$emp['id']]) as $r) $hi[(int)$r['codigo']] = true;   // també les desactivades: no es tornen a crear
+        $nou = false;
+        foreach (pdo_mysql('')->query("SELECT em_cod, em_nom, em_baja FROM `$bd`.t49ten")->fetchAll() as $r) {
+            $c = (int)$r['em_cod']; if ($c <= 0 || isset($hi[$c]) || !empty($r['em_baja'])) continue;
+            $db = mb_substr($bd . '_tie' . $c, 0, 64);                                     // no es fa servir (treballa a la base de l'empresa), però ha de ser únic
+            if (qc1('SELECT 1 x FROM tiendas WHERE db_nombre = ?', [$db])) $db = mb_substr($bd . '_tie' . $c . '_' . (int)$emp['id'], 0, 64);
+            exc('INSERT INTO tiendas (empresa_id, codigo, nombre, db_nombre, activa, creada, en_empresa) VALUES (?,?,?,?,1,NOW(),1)',
+                [(int)$emp['id'], $c, mb_substr(trim((string)$r['em_nom']) ?: 'Botiga ' . $c, 0, 100), $db]);
+            central_log('tienda_alta_oficina', "$c (fitxa Botiga de l'Oficina)", (int)$emp['id'], null, (int)dbc()->lastInsertId());
+            $nou = true;
+        }
+        if ($nou) $tiendas = central_tiendas((int)$emp['id']);
+    } catch (Throwable $e) { error_log('tpvweb central_tiendas_alta_oficina: ' . $e->getMessage()); }
+    return $tiendas;
+}
 
 /** Comprueba usuario, tienda y contraseña. Devuelve la fila de acceso (usuario + tienda) o null. */
 function central_entrar(int $emp, string $codigo, int $tienda, string $clave): ?array {
