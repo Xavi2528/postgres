@@ -366,6 +366,11 @@
   (function () {
     var bir = document.getElementById('bimprang'), dir = document.getElementById('imprang'); if (!bir || !dir) return;
     var es = document.documentElement.lang === 'es', T = function (ca, e) { return es ? e : ca; };
+    // 2.169 (l'usuari: «estando en un albarán o saliendo de él, en la ficha de impresión ha de estar el último que hemos visualizado; si no hemos
+    // abierto ningún albarán nos pedirá el número y si hacemos Intro se rellena la fecha del día»): l'últim document vist, per tipus i pestanya
+    var clauVist = 'imprang_vist_' + dir.dataset.doc;
+    if (dir.dataset.vist === '1' && dir.dataset.num) { try { sessionStorage.setItem(clauVist, JSON.stringify({ ser: dir.dataset.ser || '', num: dir.dataset.num, fec: dir.dataset.fec || '' })); } catch (e) {} }
+    var vist = function () { try { return JSON.parse(sessionStorage.getItem(clauVist) || 'null'); } catch (e) { return null; } };
     bir.addEventListener('click', function () {
       var d = document.getElementById('dimprang'), avui = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       if (!d) {
@@ -383,6 +388,15 @@
         // 2.165 (l'usuari: «cuando salimos de impresora se han de dejar los números inicializados para la próxima, que no queden en memoria»):
         // en tancar-se (Imprimir, Pantalla, X o Esc) la finestra s'esborra; la propera vegada es torna a fer amb els valors del document actual
         d.addEventListener('close', function () { d.remove(); });
+        // 2.169: Intro al número del document sense escriure res → la data d'avui a «De data» i «a» (es pot canviar o deixar)
+        var fm0 = d.querySelector('form.dcos');
+        fm0.n1.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Enter' || fm0.n1.value.trim() !== '') return;
+          ev.preventDefault(); fm0.n2.value = '';
+          if (!fm0.f1.value) fm0.f1.value = avui; if (!fm0.f2.value) fm0.f2.value = avui;
+          fm0.f1.focus();
+        });
+        fm0.n1.addEventListener('change', function () { if (fm0.n1.value.trim() !== '' && fm0.n2.value.trim() === '') fm0.n2.value = fm0.n1.value; });   // un sol document: «al» = el mateix
         d.querySelector('form.dcos').addEventListener('submit', function (ev) { ev.preventDefault(); d.querySelector('button[data-m="pant"]').click(); });   // Intro = Pantalla
         d.addEventListener('click', function (ev) {
           var b = ev.target.closest('button[data-m]'); if (!b) return;
@@ -401,9 +415,10 @@
         });
       }
       var fm = d.querySelector('form.dcos');
-      // 2.167 (l'usuari: «tampoco borra los números de albarán cuando salimos de impresora»): els números i les dates sempre en blanc; només la sèrie
-      fm.ser.value = dir.dataset.ser || ''; fm.n1.value = ''; fm.n2.value = ''; fm.f1.value = ''; fm.f2.value = '';
-      d.showModal(); fm.n1.focus();
+      // 2.169: el document que es veu o l'últim que s'ha vist (només el número; les dates en blanc); si no se n'ha vist cap, tot en blanc
+      var v = vist();
+      fm.ser.value = v ? v.ser : (dir.dataset.ser || ''); fm.n1.value = v ? v.num : ''; fm.n2.value = v ? v.num : ''; fm.f1.value = ''; fm.f2.value = '';
+      d.showModal(); fm.n1.focus(); if (fm.n1.value) fm.n1.select();
     });
   })();
 

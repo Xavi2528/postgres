@@ -163,7 +163,8 @@ function imp_rang_dades(string $doc, ?array $cab): string {
     if ($tc !== '') { try { foreach (q("SELECT DISTINCT alb_serie s FROM `$tc` WHERE COALESCE(alb_serie, '') <> ''") as $r) $ss[strtoupper(trim((string)$r['s']))] ??= ''; } catch (Throwable $e) {} }
     unset($ss['']); if (!veu_serie()) unset($ss[SERIE_PRIVADA]); ksort($ss, SORT_STRING);
     $ops = []; foreach ($ss as $k => $v) $ops[] = [$k, $v];
-    return '<div id="imprang" hidden data-series="' . h(json_encode($ops, JSON_UNESCAPED_UNICODE)) . '" data-doc="' . h($doc) . '" data-ser="' . h((string)($c['alb_serie'] ?? '')) . '" data-num="' . h((string)($c['alb_num'] ?? '')) . '" data-fec="' . h(substr((string)($c['alb_fec'] ?? ''), 0, 10)) . '"></div>';
+    // 2.169: data-vist = 1 si és el document que es veu a la pantalla (erp.js el recorda com a «l'últim visualitzat»)
+    return '<div id="imprang" hidden data-vist="' . ($cab ? 1 : 0) . '" data-series="' . h(json_encode($ops, JSON_UNESCAPED_UNICODE)) . '" data-doc="' . h($doc) . '" data-ser="' . h((string)($c['alb_serie'] ?? '')) . '" data-num="' . h((string)($c['alb_num'] ?? '')) . '" data-fec="' . h(substr((string)($c['alb_fec'] ?? ''), 0, 10)) . '"></div>';
 }
 /** Nodes del semàfor de permisos, en l'ordre de FACWIN: cada menú i les seves opcions (sense separadors ni Ventana / ?). */
 function menu_nodes(): array {
