@@ -104,6 +104,8 @@ const ICONES_F = [
     'darrer' => '<path d="M19 4v16" stroke="#1e66c8" stroke-width="3.4" stroke-linecap="round"/><path d="M5.5 4l8 8-8 8" fill="none" stroke="#1e66c8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>',
     // 25/11/2026: treballadors actius (persona + rellotge: on és i a quina hora ha entrat)
     'treb_actius' => '<circle cx="8" cy="7" r="3.2" fill="#f1e3cf" stroke="#8a5a1f" stroke-width="1.5"/><path d="M2 20c0-3.6 2.7-6.2 6-6.2 1.4 0 2.6.4 3.6 1.2" fill="none" stroke="#8a5a1f" stroke-width="1.6" stroke-linecap="round"/><circle cx="17" cy="16" r="5.2" fill="#fff" stroke="#2e7d32" stroke-width="1.7"/><path d="M17 13.2V16l2 1.4" fill="none" stroke="#2e7d32" stroke-width="1.7" stroke-linecap="round"/>',
+    // 2.155: connexió TPV de FACWIN (FTP): un globus amb un endoll
+    'ftp' => '<circle cx="10" cy="10" r="7.5" fill="#d9ecfb" stroke="#1e66c8" stroke-width="1.5"/><path d="M2.5 10h15M10 2.5c-2.6 2.2-2.6 12.8 0 15M10 2.5c2.6 2.2 2.6 12.8 0 15" fill="none" stroke="#1e66c8" stroke-width="1.2"/><rect x="14" y="14" width="7" height="6" rx="1.2" fill="#f0a020" stroke="#8a5a1f" stroke-width="1.2"/><path d="M16 14v-2M19 14v-2M17.5 20v2.5" stroke="#8a5a1f" stroke-width="1.4" stroke-linecap="round"/>',
 ];
 function icona_f(string $n, int $px = 30): string {
     $c = ICONES_F[$n] ?? (isset(ICONOS[$n]) ? '<g fill="none" stroke="#8a5a1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' . ICONOS[$n] . '</g>' : '');

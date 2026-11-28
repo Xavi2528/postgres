@@ -105,6 +105,59 @@ function fw_diari_diferents(array $bons): array {
     return $dif;
 }
 
+// ---- 2.155 (28/11/2026, l'usuari: «tendríamos de poner una carpeta que sea conectar con facwin, un icono para poner la conexión TPV del FACWIN,
+//      que es la ficha de FTP»; «solo la ficha FTP»; «los mismos datos que el TPV»): la mateixa fitxa que la caixa
+//      (Funcions › Gestió › Comunicacions › Configuració FTP, tpvweb/internet.php), guardada al mateix fitxer tpvweb/data/ftp.php.
+const FW_FTP_DEF = ['tienda' => '', 'host' => '', 'puerto' => 21, 'usuario' => '', 'clave' => '', 'carpeta' => '/CENTRAL', 'pasivo' => true, 'ftps' => false, 'auto' => true, 'proxy' => false, 'proxy_host' => '', 'carpeta_rebre' => '/TPVWIN'];
+function fw_ftp_ruta(): string { return dirname(__DIR__) . '/tpvweb/data/ftp.php'; }
+function fw_ftp_cfg(): array { $c = is_file(fw_ftp_ruta()) ? (array)(include fw_ftp_ruta()) : []; return array_replace(FW_FTP_DEF, array_intersect_key($c, FW_FTP_DEF)); }
+function fw_ftp_desar(array $c): void {
+    $c = array_replace(FW_FTP_DEF, array_intersect_key($c, FW_FTP_DEF)); $d = dirname(fw_ftp_ruta()); if (!is_dir($d)) @mkdir($d, 0770, true);
+    $php = "<?php\n// Datos del FTP de la central (se cambian en Funcions > Gestió > Comunicacions > Configuració FTP o en la Oficina > Actualitzar dades de FACWIN).\nreturn " . var_export($c, true) . ";\n";
+    if (@file_put_contents(fw_ftp_ruta(), $php, LOCK_EX) === false) throw new RuntimeException(t('No es pot desar la connexió.'));
+    if (function_exists('opcache_invalidate')) @opcache_invalidate(fw_ftp_ruta(), true);
+}
+/** Prova la connexió i les dues carpetes. Torna el text per a la pantalla o llança l'error. */
+function fw_ftp_provar(array $c): string {
+    if ($c['host'] === '') throw new RuntimeException(t('Falta el servidor FTP.'));
+    if (!function_exists('ftp_connect')) throw new RuntimeException(t('El PHP del servidor no té l\'extensió FTP.'));
+    $out = [];
+    foreach (['Enviar' => $c['carpeta'], 'Rebre' => $c['carpeta_rebre'] ?: '/TPVWIN'] as $q => $dir) {
+        $con = $c['ftps'] ? @ftp_ssl_connect($c['host'], (int)$c['puerto'], 15) : @ftp_connect($c['host'], (int)$c['puerto'], 15);
+        if (!$con) throw new RuntimeException(t('No es pot connectar amb') . ' ' . $c['host'] . ':' . $c['puerto'] . '.');
+        if (!@ftp_login($con, $c['usuario'], $c['clave'])) { @ftp_close($con); throw new RuntimeException(t('El servidor FTP no accepta l\'usuari o la clau.')); }
+        if (defined('FTP_USEPASVADDRESS')) @ftp_set_option($con, FTP_USEPASVADDRESS, false);
+        @ftp_pasv($con, (bool)$c['pasivo']);
+        $rel = trim(str_replace('\\', '/', (string)$dir), '/ '); $ok = $rel === '';
+        foreach ([$dir, $rel, '/' . $rel] as $dd) if (!$ok && $dd !== '' && @ftp_chdir($con, $dd)) $ok = true;
+        if (!$ok) { $l = @ftp_nlist($con, '.') ?: []; @ftp_close($con); throw new RuntimeException(t('No es troba la carpeta') . ' ' . $dir . '.' . ($l ? ' ' . t('Hi ha') . ': ' . implode(', ', array_map('basename', array_slice($l, 0, 15))) : '')); }
+        $n = count(array_filter(@ftp_nlist($con, '.') ?: [], fn($x) => !in_array(basename((string)$x), ['.', '..'], true)));
+        $out[] = $q . ': ' . (@ftp_pwd($con) ?: '/') . ' (' . $n . ' ' . t('fitxers') . ')';
+        @ftp_close($con);
+    }
+    return t('Connexió correcta.') . ' ' . implode(' · ', $out) . '.';
+}
+
+if ($api && in_array((string)($_POST['a'] ?? ''), ['ftp_desar', 'ftp_provar'], true)) {
+    csrf_check();
+    try {
+        $c = fw_ftp_cfg();
+        $c = array_replace($c, [
+            'host' => (string)preg_replace('#^s?ftp://#i', '', rtrim(trim((string)($_POST['host'] ?? '')), '/')),
+            'usuario' => trim((string)($_POST['usuario'] ?? '')),
+            'clave' => (string)($_POST['clave'] ?? '') !== '' ? (string)$_POST['clave'] : $c['clave'],   // en blanc = la que hi havia
+            'puerto' => max(1, min(65535, (int)($_POST['puerto'] ?? 21) ?: 21)),
+            'pasivo' => !empty($_POST['pasivo']), 'ftps' => !empty($_POST['ftps']),
+            'proxy' => !empty($_POST['proxy']), 'proxy_host' => trim((string)($_POST['proxy_host'] ?? '')),
+            'carpeta' => trim((string)($_POST['carpeta'] ?? '')) ?: '/CENTRAL', 'carpeta_rebre' => trim((string)($_POST['carpeta_rebre'] ?? '')) ?: '/TPVWIN',
+        ]);
+        fw_ftp_desar($c);
+        registre('facwin_ftp', 'Connexió FACWIN: ' . $c['usuario'] . '@' . $c['host'] . ':' . $c['puerto']);
+        if ($_POST['a'] === 'ftp_provar') json_out(['ok' => 1, 'msg' => fw_ftp_provar($c)]);
+        json_out(['ok' => 1, 'msg' => t('Desat.')]);
+    } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 400); }
+}
+
 if ($api) {
     csrf_check();
     @set_time_limit(300);
@@ -215,8 +268,41 @@ if ($api) {
 }
 
 head('Actualitzar dades de FACWIN');
-finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entrar el que falta', 'id:fwentrar'], ['exit', 'Sortir', 'href:inici.php']]);
+finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entrar el que falta', 'id:fwentrar'], '|', ['ftp', 'Connexió TPV de FACWIN (FTP)', 'id:fwftpb'], ['exit', 'Sortir', 'href:inici.php']]);
+$fc = fw_ftp_cfg();
 ?>
+<?php // 2.155: carpetes «Paquets» i «Connexió FACWIN» (la fitxa FTP) ?>
+<div class="fwcarp" role="tablist"><button type="button" class="on" data-c="paq"><?= h(t('Paquets')) ?></button><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FACWIN')) ?></button></div>
+<form id="fwftp" class="fitxa fwftp" hidden onsubmit="return false" autocomplete="off">
+ <p class="nota"><?= h(t('La connexió TPV de FACWIN: el FTP on FACWIN i les caixes deixen i recullen els paquets. És la mateixa fitxa que la caixa (Funcions › Gestió › Comunicacions › Configuració FTP): el que canviïs aquí també val per a la caixa.')) ?></p>
+ <div class="fwgrid">
+  <span>FTP</span><input name="host" value="<?= h($fc['host']) ?>" style="width:360px">
+  <span><?= h(t('Usuari')) ?></span><input name="usuario" value="<?= h($fc['usuario']) ?>" style="width:260px">
+  <span><?= h(t('Clau')) ?></span><input type="text" class="pwd" name="clave" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore value="" placeholder="<?= $fc['clave'] !== '' ? h('•••••• ' . t('(en blanc = no canviar-la)')) : '' ?>" style="width:260px">
+  <span><?= h(t('Port')) ?></span><div><input name="puerto" value="<?= (int)$fc['puerto'] ?>" inputmode="numeric" style="width:7ch"> <label class="k"><input type="checkbox" name="pasivo" value="1"<?= $fc['pasivo'] ? ' checked' : '' ?>> <?= h(t('Mode passiu')) ?></label> <label class="k"><input type="checkbox" name="ftps" value="1"<?= $fc['ftps'] ? ' checked' : '' ?>> FTPS</label></div>
+  <span>Proxy</span><div><label class="k"><input type="checkbox" name="proxy" value="1"<?= $fc['proxy'] ? ' checked' : '' ?>> Proxy Server</label> <input name="proxy_host" value="<?= h($fc['proxy_host']) ?>" style="width:240px"></div>
+  <span><?= h(t('Carpetes')) ?></span><div><?= h(t('Enviar')) ?> <input name="carpeta" value="<?= h($fc['carpeta']) ?>" style="width:12ch"> <?= h(t('Rebre')) ?> <input name="carpeta_rebre" value="<?= h($fc['carpeta_rebre']) ?>" style="width:12ch"></div>
+ </div>
+ <p class="fwfila"><button type="button" class="boto" data-f="ftp_desar">✔ <?= h(t('Desar')) ?></button><button type="button" class="boto" data-f="ftp_provar"><?= h(t('Provar connexió')) ?></button><span id="fwftpest" class="fwestat"></span></p>
+ <?php if (!function_exists('ftp_connect')) echo '<p class="fwestat err">' . h(t('El PHP del servidor no té l\'extensió FTP.')) . '</p>'; ?>
+</form>
+<style>.fwcarp{display:flex;gap:2px;margin:4px 8px 0;border-bottom:2px solid #c9a46b}.fwcarp button{border:1px solid #c9a46b;border-bottom:0;background:#efe6d6;padding:5px 14px;border-radius:5px 5px 0 0;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:inherit}
+ .fwcarp button.on{background:#fff;font-weight:700;margin-bottom:-2px;border-bottom:2px solid #fff}.fwgrid{display:grid;grid-template-columns:110px 1fr;gap:8px 10px;align-items:center;max-width:760px;margin:10px 0}</style>
+<script>
+(function () {
+  var cs = <?= json_encode(csrf()) ?>, fp = document.getElementById('fwftp'), est = document.getElementById('fwftpest');
+  function carpeta(c) { document.querySelectorAll('.fwcarp button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); });
+    fp.hidden = c !== 'ftp'; document.getElementById('fitxa').hidden = c === 'ftp'; }
+  document.querySelector('.fwcarp').addEventListener('click', function (e) { var b = e.target.closest('button[data-c]'); if (b) carpeta(b.dataset.c); });
+  document.getElementById('fwftpb').addEventListener('click', function () { carpeta('ftp'); });
+  fp.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-f]'); if (!b) return;
+    var fd = new FormData(fp); fd.append('csrf', cs); fd.append('a', b.dataset.f); est.textContent = '…'; est.className = 'fwestat treballa';
+    fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'Sense connexió' }; })
+      .then(function (j) { est.textContent = j.error ? '✗ ' + j.error : '✔ ' + j.msg; est.className = 'fwestat' + (j.error ? ' err' : ''); if (!j.error) fp.clave.value = ''; });
+  });
+})();
+</script>
 <form id="fitxa" class="fitxa fwact" onsubmit="return false" data-no-pregunta data-csrf="<?= h(csrf()) ?>">
 <?php // 2.73 (l'usuari: «de rojo a verde los tres iconos: 1 copiar, 2 comprobar, 3 entrar») · 2.72 (l'usuari: «hacer 1 2 3, cuando esté un icono de traspaso en verde»; botons inactius mentre treballa) ?>
 <ol class="fwpassos" aria-label="<?= h(t('Passos')) ?>">
