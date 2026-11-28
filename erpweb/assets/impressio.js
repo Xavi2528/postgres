@@ -19,14 +19,44 @@
     if (f === 'llistart_imp.php' && /[?&]tipus=eti\b/.test(w.location.search)) return 'ofi_etiqueta';
     return PAG[f] || (app === 'tpvweb' ? 'tpv_altres' : 'ofi_llistat');
   }
-  var cache = {};
+  var cache = {}, sabut = {};
   function mira(doc) {
     if (!cache[doc]) cache[doc] = fetch(API + '?a=mira&doc=' + encodeURIComponent(doc), { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); }).catch(function () { return { cap: 1 }; });
+      .then(function (r) { return r.json(); }).catch(function () { return { cap: 1 }; })
+      .then(function (m) { sabut[doc] = m; return m; });
     return cache[doc];
+  }
+  // ---- 2.153 / TPV 3.32 (l'usuari: «la impresión pasa por pantalla, ha de ir directo a la impresora»): el que s'obre NOMÉS per imprimir
+  // (finestra en blanc que s'omple, o una pàgina amb ?print=1 / ?imprimir=1) es fa en un marc amagat: no surt a la pantalla i va a la
+  // impressora assignada (o, si no n'hi ha, a la del navegador; amb Chrome --kiosk-printing, sense preguntar). Si la pàgina no
+  // s'imprimeix (un error, «cap document»...), s'ensenya damunt la pantalla per veure què passa.
+  // Tauletes i mòbils sense programa d'impressió: com abans (finestra nova), perquè el navegador del mòbil no imprimeix bé un marc.
+  var UA = navigator.userAgent || '', MOBIL = /Android|iPhone|iPad|iPod|Mobile/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  function potMarc(doc) { var m = sabut[doc]; return (m && m.imp && +m.connectat) || !MOBIL; }
+  function ensenya(f) {
+    f.style.cssText = 'position:fixed;left:3vw;top:3vh;width:94vw;height:94vh;border:2px solid #555;background:#fff;z-index:99998;box-shadow:0 6px 30px rgba(0,0,0,.5)';
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = 'Tancar';
+    x.style.cssText = 'position:fixed;right:3vw;top:3vh;z-index:99999;font:22px Arial;width:44px;height:44px;border:0;background:#b3261e;color:#fff;cursor:pointer';
+    x.onclick = function () { f.remove(); x.remove(); }; document.body.appendChild(x);
+  }
+  function marc(url, doc) {
+    if (!document.body || !potMarc(doc || docDe(window))) return null;
+    var f = document.createElement('iframe'); f.dataset.f360ocult = '1'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:fixed;left:-10000px;top:0;width:820px;height:1160px;border:0;opacity:0;pointer-events:none';
+    document.body.appendChild(f);
+    var w = f.contentWindow;
+    try { w.__f360doc = doc || docDe(window); enganxa(w); w.close = function () { f.remove(); }; } catch (e) {}
+    f.addEventListener('load', function () {   // una pàgina del servidor: si als 2,5 s no s'ha imprès, s'ensenya
+      var cw = f.contentWindow; try { if (!cw || cw.location.href === 'about:blank') return; } catch (e) { return; }
+      setTimeout(function () { try { if (f.isConnected && !cw.__f360imprimit && f.dataset.f360ocult) { delete f.dataset.f360ocult; ensenya(f); } } catch (e) {} }, 2500);
+    });
+    setTimeout(function () { if (f.dataset.f360ocult) f.remove(); }, 180000);   // ja ha tingut temps d'imprimir
+    if (url) f.src = url;
+    return w;
   }
   // Avís petit a baix (no fa servir res de la pàgina)
   function avis(w, txt, err, ms) {
+    try { if (w.frameElement && w.frameElement.dataset.f360ocult) w = w.parent; } catch (e) {}   // marc amagat: l'avís, a la pàgina de sota
     try {
       var d = w.document, el = d.getElementById('f360imp');
       if (!el) { el = d.createElement('div'); el.id = 'f360imp'; d.body.appendChild(el); }
@@ -76,6 +106,7 @@
   }
   function imprimir(w, original) {
     var doc = docDe(w);
+    w.__f360imprimit = true;   // el marc amagat sap que la pàgina s'ha imprès (si no, s'ensenya)
     return mira(doc).then(function (m) {
       if (!m || m.cap || !m.imp) { original(); return; }
       var on = m.imp + (m.pc ? ' (' + m.pc + ')' : '');
@@ -103,12 +134,17 @@
   // agafen el document de la pàgina que les obre, o window.__f360docFinestra si la pàgina en diu un altre.
   var obre = window.open;
   window.open = function (url) {
-    var w = obre.apply(window, arguments);
+    var u = url == null ? '' : String(url), nomesImp = !u || u === 'about:blank' || /[?&](print|imprimir)=1(&|#|$)/.test(u), w;
+    if (nomesImp) {   // 2.153: el que s'obre només per imprimir no surt a la pantalla
+      w = marc(u && u !== 'about:blank' ? u : '', window.__f360docFinestra || null);
+      if (w) { window.__f360docFinestra = null; return w; }
+    }
+    w = obre.apply(window, arguments);
     if (w && (!url || url === 'about:blank')) {
       try { w.__f360doc = window.__f360docFinestra || docDe(window); enganxa(w); } catch (e) {}
       window.__f360docFinestra = null;
     }
     return w;
   };
-  window.F360imp = { docDe: docDe, mira: mira };
+  window.F360imp = { docDe: docDe, mira: mira, marc: marc };
 })();

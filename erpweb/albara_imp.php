@@ -56,7 +56,7 @@ $q = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ',');
   .tot table{width:auto}.tot th,.tot td{border:1px solid #000;padding:3px 8px}
   .gran{font-size:16px;font-weight:700}
   @media print{body{background:#fff}.full{box-shadow:none;margin:0;width:auto;min-height:0;padding:0}.eines{display:none}}
-</style></head><body>
+</style></head><body<?= !empty($_GET['imprimir']) && !$err ? ' onload="setTimeout(function(){window.print()},300)"' : '' ?>>
 <?php if ($err): ?><div class="full"><p><?= h($err) ?></p></div>
 <?php else: ?>
 <div class="eines"><button type="button" onclick="window.print()"><?= h(t('Imprimir')) ?></button><?php if ($avisMotor): ?><span style="color:#ffd27a;margin-left:14px;font:13px Arial"><?= h($avisMotor) ?></span><?php endif; ?></div>

@@ -387,6 +387,7 @@
           f.forEach(function (v, k) { if (String(v).trim() !== '') q.set(k, String(v).trim()); });
           if (b.dataset.m === 'imp') q.set('imprimir', '1');
           d.close();
+          if (b.dataset.m === 'imp' && window.F360imp && F360imp.marc && F360imp.marc('docs_imp.php?' + q.toString())) return;   // 2.153: directe, sense passar per la pantalla
           var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = 'docs_imp.php?' + q.toString(); a.dataset.titol = T('Imprimir documents', 'Imprimir documentos'); document.body.appendChild(a); a.click(); a.remove();
         });
       }
@@ -426,6 +427,7 @@
   if (fl) {
     var obreLl = function (extra) {
       var url = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString() + (extra || '');
+      if (extra === '&imprimir=1' && window.F360imp && F360imp.marc && F360imp.marc(url)) return;   // 2.153: Impressora = directe, sense passar per la pantalla
       var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = url; a.dataset.titol = document.title; document.body.appendChild(a); a.click(); a.remove();
     };
     var bb;
