@@ -403,6 +403,8 @@ head('Fabricació');
    <div class="ficos" id="fDocs" aria-label="<?= h(t('Fabricacions')) ?>"></div>
    <div class="fdet">
     <div class="fdtit" id="fDetT"></div>
+    <?php // 2.187 (l'usuari: «en obrador, cuando estamos en fórmula acabada, encima de artículo tendría que estar imprimir etiqueta») ?>
+    <button type="button" class="fx" id="fEtiq" hidden style="margin:4px 0;width:100%;justify-content:center;color:#000"><span class="ic">🏷️</span><?= h(t('IMPRIMIR ETIQUETA')) ?></button>
     <div class="obllista grans fprod"><table><thead><tr><th><?= h(t('Producte')) ?></th><th class="n"><?= h(t('Peces')) ?></th></tr></thead><tbody id="fDocProd"></tbody></table></div>
     <div class="obllista fmat" hidden><?php // (l'usuari, 2.14) les matèries de la fórmula ja no es veuen aquí: només els articles fabricats ?><table><thead><tr><th><?= h(t('Art.')) ?></th><th><?= h(t('Matèria')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th></tr></thead><tbody id="fDocMat"></tbody></table></div>
    </div>
@@ -447,6 +449,14 @@ head('Fabricació');
   </div>
  </section>
  <p class="obavis" id="obavis" role="status"></p>
+ <!-- 2.187: IMPRIMIR ETIQUETA d'una fabricació acabada: cada línia fabricada (article + lot) amb les seves còpies -->
+ <dialog id="fEtiqD" class="obfres obtria" aria-label="<?= h(t('Imprimir Etiqueta')) ?>" style="max-width:760px;width:96vw">
+  <div class="rcap"><b><?= h(t('Imprimir Etiqueta')) ?></b><button type="button" class="rx" id="fEtiqX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
+  <div style="max-height:60vh;overflow:auto"><table class="fetiq" style="width:100%;border-collapse:collapse;font-size:17px"><thead><tr><th style="text-align:left"><?= h(t('Producte')) ?></th><th><?= h(t('Còpies')) ?></th></tr></thead><tbody id="fEtiqL"></tbody></table></div>
+  <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">
+   <button type="button" class="fx" id="fEtiqVeu" style="color:#000"><span class="ic">🔍</span><?= h(t('VEURE')) ?></button>
+   <button type="button" class="fx total" id="fEtiqOk" style="color:#000"><span class="ic">🖨️</span><?= h(t('IMPRIMIR')) ?></button></div>
+ </dialog>
  <!-- Tria de l'obrador amb icones (com els treballadors en entrar): proveïdors amb la casella «Obrador» -->
  <dialog id="fObrD" class="obfres obtria" aria-label="<?= h(t("Tria l'obrador")) ?>">
   <div class="rcap"><b><?= h(t("Tria l'obrador")) ?></b><button type="button" class="rx" id="fObrX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>

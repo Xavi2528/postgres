@@ -19,18 +19,31 @@ $empresa = mb_substr(trim((string)($g['emp'] ?? '')), 0, 60);
 $fForcat = trim((string)($g['eti'] ?? ''));
 $err = '';
 try {
-    if (!$ai) throw new RuntimeException(t('Posa el codi de l\'article.'));
     if (!$tar) $tar = (int)(q1('SELECT g_cod FROM artnomt ORDER BY g_cod LIMIT 1')['g_cod'] ?? 1);
-    $arts = q('SELECT * FROM articles WHERE art_cod BETWEEN ? AND ? ORDER BY art_cod', [$ai, $af]);
-    if (!$arts) throw new RuntimeException(t('No hi ha cap article entre aquests codis.'));
+    // 2.187 (Obrador, fabricació acabada): ?items=art:còpies:lot,... = una llista d'articles, cadascun amb les seves còpies i el seu lot
+    $tasques = [];
+    if (trim((string)($g['items'] ?? '')) !== '') {
+        foreach (explode(',', (string)$g['items']) as $it) {
+            $p = explode(':', $it, 3); $ac = (int)($p[0] ?? 0); if (!$ac) continue;
+            $a = q1('SELECT * FROM articles WHERE art_cod = ?', [$ac]); if (!$a) continue;
+            $tasques[] = [$a, max(1, min(500, (int)($p[1] ?? 1))), mb_substr(trim(rawurldecode((string)($p[2] ?? ''))), 0, 40)];
+        }
+        if (!$tasques) throw new RuntimeException(t('No hi ha cap article per imprimir.'));
+    } else {
+        if (!$ai) throw new RuntimeException(t('Posa el codi de l\'article.'));
+        foreach (q('SELECT * FROM articles WHERE art_cod BETWEEN ? AND ? ORDER BY art_cod', [$ai, $af]) as $a) $tasques[] = [$a, $copies, $lot];
+        if (!$tasques) throw new RuntimeException(t('No hi ha cap article entre aquests codis.'));
+    }
+    if ($empresa === '') $empresa = (string)(ficha_empresa()['em_nom'] ?? '');
     $fmtNom = function (array $a) use ($fForcat, $tipus): string {   // el fitxer .QR2: el triat o el de l'article (gimpres.g_dbf)
         $cod = $fForcat !== '' ? (int)$fForcat : (int)($a[$tipus === 'T' ? 'art_eti1' : 'art_eti'] ?? 0);
+        if (!$cod && $fForcat === '') $cod = (int)($a[$tipus === 'T' ? 'art_eti' : 'art_eti1'] ?? 0);   // 2.187: si no en té d'aquest tipus, l'altra
         if (!$cod) return '';
         return (string)(q1('SELECT g_dbf FROM gimpres WHERE g_cod = ?', [$cod])['g_dbf'] ?? '');
     };
     $dm = fn(string $d) => substr($d, 8, 2) . '/' . substr($d, 5, 2) . '/' . substr($d, 0, 4);
     $pagines = []; $ample = 0; $alt = 0; $sense = []; $cache = [];
-    foreach ($arts as $a) {
+    foreach ($tasques as [$a, $copies, $lot]) {
         $a = array_change_key_case($a, CASE_LOWER);
         $fitxer = $fmtNom($a);
         if ($fitxer === '' || qr2_format($fitxer) === null) { $sense[] = $a['art_cod'] . ($fitxer !== '' ? " ($fitxer)" : ''); continue; }
@@ -66,10 +79,12 @@ try {
         $pagines = array_merge($pagines, $r['pagines']); $ample = max($ample, $r['ample']); $alt = max($alt, $r['alt']);
     }
     if (!$pagines) throw new RuntimeException(t('Cap d\'aquests articles no té format d\'etiqueta') . ($sense ? ': ' . implode(', ', array_slice($sense, 0, 20)) : '') . '. ' . t('Tria l\'etiqueta a dalt o posa-la a la fitxa de l\'article.'));
-    $html = qr2_pagina(['pagines' => $pagines, 'ample' => $ample, 'alt' => $alt], t('Etiquetes') . ' ' . $ai . ($af !== $ai ? '-' . $af : ''));
+    $html = qr2_pagina(['pagines' => $pagines, 'ample' => $ample, 'alt' => $alt], t('Etiquetes') . ($ai ? ' ' . $ai . ($af !== $ai ? '-' . $af : '') : ''));
     // 2.186: amb ?imprimir=1 (botó Imprimir de la pantalla) s'imprimeix tot sol (impressio.js l'envia a la impressora d'«Etiquetes d'articles»)
-    if (!empty($g['imprimir'])) $html = str_replace('</body>', '<script>window.__f360doc = "ofi_etiqueta"; addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });</script></body>', $html);
-    else $html = str_replace('</body>', '<script>window.__f360doc = "ofi_etiqueta";</script></body>', $html);
+    // 2.187: des de l'Obrador (?doc=obr) va a la impressora de les etiquetes de l'Obrador
+    $docImp = ($g['doc'] ?? '') === 'obr' ? 'obr_etiqueta' : 'ofi_etiqueta';
+    if (!empty($g['imprimir'])) $html = str_replace('</body>', '<script>window.__f360doc = "' . $docImp . '"; addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });</script></body>', $html);
+    else $html = str_replace('</body>', '<script>window.__f360doc = "' . $docImp . '";</script></body>', $html);
     echo $html;
 } catch (Throwable $e) {
     error_log('erpweb etiquetes_imp: ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine());
