@@ -315,8 +315,20 @@ function qr2_banda(array $b, float $x0, float $y0, callable $ctx, callable $sum,
             $txt = (string)($p['Text'] ?? '') . match ($d) { 'qrsDateTime' => date('d/m/Y H:i'), 'qrsDate' => date('d/m/Y'), 'qrsTime' => date('H:i'),
                 'qrsPageNumber' => (string)(int)$ctx('PAGENUMBER'), 'qrsReportTitle' => '', default => '' };
         } elseif (stripos($c, 'Memo') !== false) { $txt = implode("\n", (array)($p['Lines.Strings'] ?? []));
-        } elseif (stripos($c, 'Barcode') !== false) { $txt = (string)$ctx((string)($p['Text'] ?? $p['DataField'] ?? '')) ?: (string)($p['Text'] ?? '');
-        } else { $txt = (string)($p['Caption'] ?? ''); }
+        } elseif (stripos($c, 'Barcode') !== false) {
+            // 2.186 (etiquetes, l'usuari): el codi de barres es DIBUIXA (EAN-13 / EAN-8 / Code 128) amb l'expressió o el camp del format
+            $v = '';
+            if (!empty($p['Expression'])) $v = (string)qr2_expr((string)$p['Expression'], $ctx, $sum);
+            if ($v === '' && !empty($p['DataField'])) { $ds = strtoupper(preg_replace('/^.*\./', '', (string)($p['DataSet'] ?? ''))); $v = (string)$ctx(($ds !== '' ? $ds . '.' : '') . (string)$p['DataField']); }
+            $v = trim($v); if ($v === '') continue;
+            $svg = qr2_barres($v); if ($svg === null) continue;
+            $h .= '<div class="e" style="' . $st . '">' . $svg . '</div>';
+            continue;
+        } else {
+            $txt = (string)($p['Caption'] ?? '');
+            // 2.186: etiquetes com FACWIN (el programa omple els Reportlabel pel seu nom: ingredients, empresa, R.S., dates, lot, pes)
+            if (($f = qr2_etiq()) !== null) { $r = $f((string)($e['n'] ?? ''), $txt, $ctx); if ($r !== null) $txt = $r; }
+        }
         if ($txt === '') continue;
         $fs = isset($p['Font.Height']) ? abs((float)$p['Font.Height']) * 0.75 : (float)($p['FontSize'] ?? 10);
         $estil = (string)($p['Font.Style'] ?? '');
@@ -333,6 +345,41 @@ function qr2_banda(array $b, float $x0, float $y0, callable $ctx, callable $sum,
         $h .= '<div class="e t" style="' . $css . '">' . h($txt) . '</div>';
     }
     return $h;
+}
+/** 2.186: funció que omple els textos de les etiquetes (nom del component, text del format, context) → text nou o null (es deixa). */
+function qr2_etiq(?callable $f = null, bool $posa = false): ?callable { static $fn = null; if ($posa) $fn = $f; return $fn; }
+/** 2.186: codi de barres en SVG: 12/13 xifres = EAN-13, 7/8 xifres = EAN-8, la resta Code 128-B. Amb les xifres a sota. */
+function qr2_barres(string $codi): ?string {
+    $codi = trim($codi); $mods = ''; $txt = $codi;
+    $L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+    $G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
+    $R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
+    $ctrl = function (string $d): int { $s = 0; $n = strlen($d); for ($i = 0; $i < $n; $i++) $s += (int)$d[$n - 1 - $i] * ($i % 2 === 0 ? 3 : 1); return (10 - $s % 10) % 10; };
+    if (preg_match('/^\d{12,13}$/', $codi)) {
+        if (strlen($codi) === 12) $codi .= $ctrl($codi); $txt = $codi;
+        $par = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'][(int)$codi[0]];
+        $mods = '101'; for ($i = 1; $i <= 6; $i++) $mods .= ($par[$i - 1] === 'L' ? $L : $G)[(int)$codi[$i]];
+        $mods .= '01010'; for ($i = 7; $i <= 12; $i++) $mods .= $R[(int)$codi[$i]]; $mods .= '101';
+    } elseif (preg_match('/^\d{7,8}$/', $codi)) {
+        if (strlen($codi) === 7) $codi .= $ctrl($codi); $txt = $codi;
+        $mods = '101'; for ($i = 0; $i < 4; $i++) $mods .= $L[(int)$codi[$i]]; $mods .= '01010'; for ($i = 4; $i < 8; $i++) $mods .= $R[(int)$codi[$i]]; $mods .= '101';
+    } else {
+        $P = ['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132',
+              '221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313',
+              '231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111',
+              '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111',
+              '111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141',
+              '114131','311141','411141','211412','211214','211232'];
+        $vals = [104]; $s = 104; $k = 1;
+        foreach (str_split($codi) as $ch) { $v = ord($ch) - 32; if ($v < 0 || $v > 95) return null; $vals[] = $v; $s += $v * $k++; }
+        $vals[] = $s % 103;
+        foreach ($vals as $v) { $w = $P[$v]; for ($i = 0; $i < 6; $i++) $mods .= str_repeat($i % 2 ? '0' : '1', (int)$w[$i]); }
+        foreach (str_split('2331112') as $i => $x) $mods .= str_repeat($i % 2 ? '0' : '1', (int)$x);
+    }
+    $n = strlen($mods); $q = 10; $W = $n + 2 * $q; $rects = '';
+    for ($i = 0; $i < $n; ) { if ($mods[$i] === '1') { $j = $i; while ($j < $n && $mods[$j] === '1') $j++; $rects .= '<rect x="' . ($q + $i) . '" y="0" width="' . ($j - $i) . '" height="78"/>'; $i = $j; } else $i++; }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $W . ' 100" preserveAspectRatio="none" style="width:100%;height:100%;display:block">'
+         . $rects . '<text x="' . ($W / 2) . '" y="96" text-anchor="middle" font-family="Arial" font-size="17">' . h($txt) . '</text></svg>';
 }
 function qr2_valor($v, string $mask, bool $buitSiZero): string {
     if (is_float($v) || is_int($v)) { if ($buitSiZero && (float)$v == 0) return ''; return $mask !== '' && !preg_match('/[hnsdmy]/i', $mask) ? qr2_num((float)$v, $mask) : qr2_def($v); }
