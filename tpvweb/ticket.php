@@ -54,6 +54,6 @@ if ($conEnc) $tx[] = "A cuenta\t" . $eu((float)$c['tpv_tot'] - (float)$c['tpv_ef
 if (!$c['tpv_cob']) { $tx[] = "Entregado\t" . $eu((float)$c['tpv_efe'] + ($conEnc ? (float)$c['tpv_can'] : 0)); $tx[] = "Cambio\t" . $eu($c['tpv_can']); }
 else $tx[] = "Cobro\t" . $c['cobro'];
 $tx[] = '';
-foreach ($pie ?: ['IVA incluido · Gracias por su visita'] as $p) $tx[] = $cen($p);
+foreach ($pie ?: ['IVA incluido · Gracias por su visita'] as $p) $tx[] = '@@N ' . $cen($p);   // 3.36 (l'usuari): el peu també en LLETRA NORMAL
 ?>
 <pre id="f360text" hidden><?= h(implode("\n", $tx)) ?></pre></body></html>
