@@ -1,4 +1,4 @@
-﻿// fleca360 Impressió (27/11/2026, l'usuari: «hem de tenir una pantalla d'impressores, per assignar la impressora al document, a oficina, tpv i obrador»).
+// fleca360 Impressió (27/11/2026, l'usuari: «hem de tenir una pantalla d'impressores, per assignar la impressora al document, a oficina, tpv i obrador»).
 // Programa petit de Windows que treballa amagat (icona a la safata del rellotge) i imprimeix a la impressora que toca els documents de fleca360:
 //   la web (Oficina, TPV, Obrador, també des de les tauletes) deixa el document a la cua del servidor (erpweb/imp_envia.php) i aquest programa
 //   el va a buscar cada 2 segons (erpweb/impagent.php), l'imprimeix i diu com ha anat.
@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.6";   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.7";   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -526,6 +526,13 @@ namespace Fleca360
                     PaperSize triat = null;
                     foreach (PaperSize p in pd.PrinterSettings.PaperSizes) if (Math.Abs(p.Width - pw) < 8 && Math.Abs(p.Height - ph) < 8) { triat = p; break; }
                     if (triat == null) foreach (PaperSize p in pd.PrinterSettings.PaperSizes) if (Math.Abs(p.Width - pw) < 8) { triat = p; break; }   // rotllo de tiquets: el mateix ample
+                    // 1.7 (l'usuari: «en la Brother la etiqueta no se imprime»): una impressora de fulls (A4) sense paper de la mida de l'etiqueta es
+                    // quedava en ERROR esperant aquest paper. Ara, si la pàgina és més petita que el paper de la impressora, va al seu paper (A4)
+                    // a la mida real, a dalt a l'esquerra (pàgina dreta)
+                    PaperSize def = pd.PrinterSettings.DefaultPageSettings.PaperSize;
+                    if (triat == null && def != null && def.Width > 0 && Math.Max(pw, ph) < Math.Max(def.Width, def.Height) - 8 && Math.Min(pw, ph) < Math.Min(def.Width, def.Height) - 8) {
+                        e.PageSettings.Landscape = false; e.PageSettings.PaperSize = def; return;
+                    }
                     e.PageSettings.PaperSize = triat ?? new PaperSize("fleca360", (int)Math.Round(pw), (int)Math.Round(ph));
                 };
                 pd.PrintPage += delegate (object s, PrintPageEventArgs e) {
