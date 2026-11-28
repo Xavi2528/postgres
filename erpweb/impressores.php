@@ -193,7 +193,19 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
            copies: tr.querySelector('.cop').value, calaix: tr.querySelector('.ccal').checked ? 1 : '' }).then(function (d) { marca(tr.querySelector('.ok'), d); });
   }
   var tDoc = document.getElementById('tDoc');
-  tDoc.addEventListener('change', function (e) { var tr = e.target.closest('tr[data-doc]'); if (tr) desa(tr); });
+  tDoc.addEventListener('change', function (e) {
+    var tr = e.target.closest('tr[data-doc]'); if (!tr) return;
+    desa(tr);
+    // 2.163 (l'usuari: «cuando elegimos la primera impresora con el tipo de impresión de cada grupo, que lo copie en las demás, en cada programa;
+    // después se modifica si algo no es igual»): el primer document del grup passa impressora i format als del grup que encara no en tenen
+    var ant = tr.previousElementSibling; if (!ant || !ant.classList.contains('grup')) return;
+    if (!e.target.classList.contains('simp') && !e.target.classList.contains('smode')) return;
+    var v = tr.querySelector('.simp').value, m = tr.querySelector('.smode').value; if (v.indexOf('|') < 0) return;
+    for (var r = tr.nextElementSibling; r && !r.classList.contains('grup'); r = r.nextElementSibling) {
+      var s = r.querySelector('.simp'); if (!s || s.value.indexOf('|') > 0) continue;   // el que ja en té una no es toca
+      s.value = v; r.querySelector('.smode').value = m; desa(r);
+    }
+  });
   tDoc.addEventListener('click', function (e) { if (!e.target.closest('.bprova')) return; var tr = e.target.closest('tr[data-doc]'), v = tr.querySelector('.simp').value, p = v.indexOf('|');
     if (p < 0) { marca(tr.querySelector('.ok'), { error: <?= json_encode(t('Tria primer la impressora.')) ?> }); return; }
     post({ a: 'prova', id: v.slice(0, p), imp: v.slice(p + 1), mode: tr.querySelector('.smode').value }).then(function (d) { marca(tr.querySelector('.ok'), d); if (d.ok) setTimeout(refresca, 1500); }); });

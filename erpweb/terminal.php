@@ -373,6 +373,14 @@ if ($tImp):
     var csrf = <?= json_encode(csrf()) ?>, TER = <?= $tImp ?>;
     tb.addEventListener('change', function (e) {
       var tr = e.target.closest('[data-doc]'); if (!tr) return;
+      desaT(tr);
+      // 2.163 (l'usuari): el primer document de cada programa passa impressora i format als altres que encara no en tenen
+      var sec = tr.closest('section'), docs = sec ? [].slice.call(sec.querySelectorAll('[data-doc]')) : [];
+      if (docs[0] !== tr || (!e.target.classList.contains('simp') && !e.target.classList.contains('smode'))) return;
+      var v0 = tr.querySelector('.simp').value, m0 = tr.querySelector('.smode').value; if (v0.indexOf('|') < 0) return;
+      docs.slice(1).forEach(function (r) { var s = r.querySelector('.simp'); if (s.value.indexOf('|') > 0) return; s.value = v0; r.querySelector('.smode').value = m0; desaT(r); });
+    });
+    function desaT(tr) {
       var v = tr.querySelector('.simp').value, p = v.indexOf('|'), mode = tr.querySelector('.smode').value, ok = tr.querySelector('.iok');
       tr.querySelector('.lcal').hidden = mode !== 'T';
       var fd = new FormData(), d = { csrf: csrf, a: 'desar', ter: TER, doc: tr.dataset.doc, agent: p > 0 ? v.slice(0, p) : (v === '-1' ? -1 : 0), imp: p > 0 ? v.slice(p + 1) : '',
@@ -380,7 +388,7 @@ if ($tImp):
       for (var k in d) fd.append(k, d[k]);
       fetch('impressores.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'Sense connexió' }; })
         .then(function (r) { ok.textContent = r.error ? '✗ ' + r.error : '✔'; ok.className = r.error ? 'iok ko' : 'iok'; if (!r.error) setTimeout(function () { ok.textContent = ''; }, 2500); });
-    });
+    }
   })();
   </script>
 <?php endif; ?>
