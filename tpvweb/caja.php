@@ -488,6 +488,25 @@ async function provaXarxa() {
   enviaCua();   // els tiquets guardats sense connexió
 }
 
+// 3.45 (l'usuari: «que cada minuto o un poco más las tiendas miren si ha cambiado alguna condición, precios, artículos, pantalla, sin salir de la máquina»):
+// cada 75 s, amb la caixa lliure (sense tiquet a mig fer ni cap finestra oberta), es pregunta amb la firma; si ha canviat, es repinta
+async function miraCanvis() {
+  if (senseXarxa || !D || lines.length || document.querySelector('.modal.on')) return;
+  let r; try { r = await fetchT('api.php?a=caja&f=' + encodeURIComponent(D.f || ''), {}, 15000); } catch (e) { return; }
+  if (!r.ok) return;
+  let d; try { d = await r.json(); } catch (e) { return; }
+  if (!d || d.igual || !d.conf) return;
+  if (lines.length || document.querySelector('.modal.on')) return;   // mentrestant han començat un tiquet: a la propera
+  try { localStorage.setItem(COPIA_D, JSON.stringify({t: Date.now(), d})); } catch (e) {}
+  d.entra = null; Object.assign(D, d); CSRF = D.csrf;
+  for (const k in confBy) delete confBy[k];
+  D.conf.forEach(x => { const k = x[0] + '|' + x[1] + '|' + x[2]; (confBy[k] = confBy[k] || []).push(x); });
+  if (D.grupos.length && !D.grupos.some(g => String(g.c) === scr.cai) && scr.tip === 'C') scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
+  pintaGrupos(); pintaGrid(); pintaTarifa();
+  toast('Caja actualizada desde la Oficina (precios, artículos, pantalla)', 3000);
+}
+setInterval(miraCanvis, 75000);
+
 // ---------- carga ----------
 async function init() {
   D = await carregaD();

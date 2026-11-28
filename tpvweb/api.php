@@ -72,7 +72,7 @@ if ($a === 'caja') {
         if (!q1('SELECT 1 x FROM t41tip LIMIT 1'))
             ex("INSERT INTO t41tip (g_cod, g_des, g_tip, g_cob, g_sal, g_cobt, g_cli, g_val, g_enc) VALUES (1,'CREDIT',0,0,0,1,1,0,0),(2,'TARGETA',0,0,0,1,0,0,0),(3,'ENTRADA',0,1,1,0,0,0,1),(4,'SORTIDA',1,0,1,0,0,0,0)");
     } catch (Throwable $e) { error_log('tpvweb t41tip minims: ' . $e->getMessage()); }
-    json_out([
+    $out = ([
         'entra'   => $entra,
         'jo'      => !empty($_SESSION['tra_cod']) ? (int)$_SESSION['tra_cod'] : null,   // qui ha entrat al TPV: en sortir se li tanca la fitxa sola
         'imgs'    => is_dir(__DIR__ . '/assets/bmp') && count(glob(__DIR__ . '/assets/bmp/*.png')) > 0,
@@ -103,6 +103,11 @@ if ($a === 'caja') {
                                  'pie' => array_values(array_filter([$t('em_lin1'), $t('em_lin2'), $t('em_lin3')]))]; })(),
         'csrf'    => csrf(),
     ]);
+    // 3.45 (l'usuari: «que cada minuto las tiendas miren si ha cambiado alguna condición, precios, artículos, pantalla, sin salir de la máquina»):
+    // firma de les dades; la caixa pregunta amb ?f=<firma> i, si no ha canviat res, només rep {igual:1} (gairebé res per la xarxa)
+    $out['f'] = md5(json_encode(array_diff_key($out, ['entra' => 1, 'jo' => 1, 'csrf' => 1, 'visor' => 1])));
+    if (($_GET['f'] ?? '') === $out['f']) json_out(['igual' => 1, 'f' => $out['f']]);
+    json_out($out);
 }
 if ($a === 'funciones' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
