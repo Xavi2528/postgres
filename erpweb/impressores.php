@@ -224,7 +224,17 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
     (window.erpPregunta ? window.erpPregunta(<?= json_encode(t('Aquest ordinador no té el programa «fleca360 Impressió» per imprimir directe a les seves impressores. El vols descarregar ara? (Després obre\'l des de Baixades.)')) ?>) : Promise.resolve(confirm('?')))
       .then(function (si) { if (si) { var a = document.createElement('a'); a.href = DESC; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); } });
   }
-  var ctl = window.AbortController ? new AbortController() : null; setTimeout(function () { if (ctl) ctl.abort(); }, 2500);
+  // Chrome demana permís («accés a la xarxa local») la primera vegada que la web parla amb el programa de l'ordinador:
+  // mentre surt la pregunta s'espera; si s'ha dit que no, s'explica com permetre-ho (no es diu que no hi és)
+  var permQ = (navigator.permissions && navigator.permissions.query) ? navigator.permissions.query({ name: 'local-network-access' }).then(function (p) { return p.state; }).catch(function () { return 'unknown'; }) : Promise.resolve('unknown');
+  permQ.then(function (st) {
+  if (st === 'denied') {
+    lb.className = 'locbox no';
+    lb.innerHTML = <?= json_encode(t('El navegador no deixa que aquesta pàgina miri el programa d\'impressió de l\'ordinador. Clica el cadenat de l\'esquerra de l\'adreça › «Accés a la xarxa local» › Permetre, i torna a obrir Impressores.')) ?>;
+    return;
+  }
+  var ctl = window.AbortController ? new AbortController() : null; setTimeout(function () { if (ctl) ctl.abort(); }, st === 'prompt' ? 60000 : 3000);
+  if (st === 'prompt') lb.textContent = <?= json_encode(t('El navegador pregunta si aquesta pàgina pot parlar amb els aparells de la xarxa local: digues «Permetre» per veure el programa d\'impressió.')) ?>;
   fetch('http://127.0.0.1:47360/estat', ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.json(); }).then(function (e) {
     if (!e || e.app !== 'fleca360-impressio') { senseProg(); return; }
     var aqui = PCS.indexOf(String(e.pc || '').toUpperCase()) >= 0;
@@ -244,6 +254,7 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
       }).catch(function (er) { b.disabled = false; b.textContent = '＋ ' + <?= json_encode(t('Connectar-lo a aquesta empresa')) ?>; lb.insertAdjacentHTML('beforeend', ' <span class="ko">✗ ' + esc2(er.message) + '</span>'); });
     });
   }).catch(senseProg);
+  });
 })();
 </script>
 <?php finestra_fi(); foot();
