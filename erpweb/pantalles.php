@@ -113,7 +113,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 else ex("INSERT INTO t15cp (tpv_art, tpv_des, tpv_des1, tpv_des2, tpv_col, tpv_bold, tpv_pan, tpv_tar, num, tpv_tip, tpv_cai, tpv_nump, tpv_pos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", array_merge($v, $wp));
                 if ($ext[0] !== '') ex("UPDATE t15cp SET tpv_flat = ?, tpv_bmp = ? WHERE $wh", array_merge($ext[1], $wp));
             }
-            db()->commit(); header('Location: ' . $url(['pos' => $a === 'boto_esb' ? 0 : $pos, 'ok' => 1])); exit;
+            // 2.177 (l'usuari: «con aceptar vuelve al menú de pantalla»): des d'✔ Acceptar no s'obre la fitxa del botó
+            db()->commit(); header('Location: ' . $url(['pos' => $a === 'boto_esb' || !empty($_POST['tornar']) ? 0 : $pos, 'ok' => 1])); exit;
         }
         db()->commit(); header('Location: ' . $url(['ok' => 1])); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb pantalles: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -171,6 +172,10 @@ finestra('Configuració Pantalles', 'eines', $pr ? [] : [['sortir', 'Sortir', 'h
  <button type="button" class="binf" onclick="document.getElementById('pInf').hidden=false" title="<?= h(t('Com funciona aquesta pantalla')) ?>">INF</button>
  <?php if ($b): ?><span><?= h(t('Pantalla de la botiga')) ?>: <b><?php $pn = ''; foreach ($pants as $x) if ((int)$x['g_cod'] === $bp) $pn = $x['g_cod'] . ' · ' . $x['g_des']; echo h($pn ?: t('cap')); ?></b></span><?php endif; ?>
 </form>
+<?php if (!$pr && !$mm): ?>
+<div class="cbot" style="padding:14px 10px"><span><?= h(t('Tria la botiga a la primera línia: s\'obre la pantalla de botons de la seva caixa.')) ?></span>
+ <a href="pantalles.php?b=<?= $b ?>&amp;mm=1" style="margin-left:auto"><?= h(t('Modificar Menú/Submenú')) ?> (<?= h(t('pantalles i grups')) ?>)</a></div>
+<?php endif; ?>
 <?php if ($b && $pr && $p !== $bp): ?>
 <form method="post" class="cbot"><?= $hid(['a' => 'bot_pant']) ?><span class="mut"><?= h(t('Estàs veient la pantalla')) ?> <?= $p ?> · <?= h((string)$pr['g_des']) ?>.</span>
  <button type="submit" onclick="return confirm('<?= h(t('Posar aquesta pantalla a la botiga?')) ?>')">✔ <?= h(t('Posar-la a la botiga')) ?> <?= $b ?></button></form>
@@ -216,7 +221,8 @@ if ($pr) {
     try { $arts = q('SELECT art_cod, art_des FROM articles WHERE art_baj IS NULL ORDER BY art_cod'); } catch (Throwable $e) {}
     try { foreach (q('SELECT DISTINCT tpv_art FROM t15cp WHERE num = ? AND tpv_art IS NOT NULL', [$p]) as $r) $enPant[(int)$r['tpv_art']] = 1; } catch (Throwable $e) {}
 }
-$modMenu = !$pr || $mm;
+// 2.177 (l'usuari: «cuando entramos no ha de abrir la pantalla de grupos»): pantalles i grups només amb «Modificar Menú/Submenú»
+$modMenu = (bool)$mm;
 ?>
 <style>
 .cpv{display:grid;grid-template-columns:minmax(300px,360px) 1fr;gap:10px;align-items:stretch}
@@ -326,7 +332,7 @@ $modMenu = !$pr || $mm;
   <div class="peub"><button type="button" id="bAcc" disabled title="<?= h(t('Acceptar: posar l\'article a la casella marcada')) ?>"><?= icona_f('ok', 30) ?> <?= h(t('Acceptar')) ?></button><button type="button" id="bImp" title="<?= h(t('Imprimir tots els botons de la pantalla')) ?>"><?= icona_f('imprimir', 32) ?></button><button type="button" id="bOn" title="<?= h(t('Cercar un article: en quin menú és')) ?>"><?= icona_f('llistat', 32) ?></button><a href="inici.php" class="fsortir" title="<?= h(t('Sortir')) ?>"><?= icona_f('sortir', 32) ?></a></div>
  </div>
 </div>
-<form method="post" id="fDrop" hidden><?= $hid(['a' => 'boto', 'd' => '', 'd1' => '', 'd2' => '', 'col' => '']) ?><input type="hidden" name="pos"><input type="hidden" name="art"></form>
+<form method="post" id="fDrop" hidden><?= $hid(['a' => 'boto', 'd' => '', 'd1' => '', 'd2' => '', 'col' => '', 'tornar' => 1]) ?><input type="hidden" name="pos"><input type="hidden" name="art"></form>
 <script>
 (function () {
   var L = document.getElementById('aLlista'), Q = document.getElementById('aCerca'), T = document.getElementById('tBotons'), F = document.getElementById('fDrop'), triat = null;
