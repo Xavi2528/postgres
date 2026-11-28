@@ -325,15 +325,29 @@ document.addEventListener('DOMContentLoaded', function () {
   // Icones de sota: obren el quadre al centre (dialog dins el form: el que s'hi escriu es desa amb Desar)
   document.querySelectorAll('.botic[data-pop]').forEach(function (bt) { bt.addEventListener('click', function () {
     var d = document.getElementById(bt.dataset.pop); if (!d) return; d.showModal(); var p = d.querySelector('.bpcos input:not([type=hidden]), .bpcos select'); if (p) p.focus(); }); });
+  // 2.173 (l'usuari: «al poner dependientas en la tienda, el desar no funciona al salir por Tancar; tendría que avisar guardar o salir sin guardar»):
+  // si al quadre s'ha canviat alguna cosa, en tancar-lo (Tancar, clic fora o Esc) es pregunta Desar / Sortir sense desar
+  var fx = document.getElementById('fitxa');
+  function tanca(d) {
+    if (!d.dataset.canvi || d.id === 'tv') { d.close(); return; }
+    var preg = window.erpSortida ? window.erpSortida(false) : Promise.resolve(confirm(<?= json_encode(t('Vols desar els canvis?')) ?>) ? 'desar' : 'sortir');
+    preg.then(function (r) {
+      if (r === 'desar') { var b = d.querySelector('button[name=desar]') || document.createElement('button'); if (!b.parentNode) { b.name = 'desar'; b.value = '1'; b.hidden = true; fx.appendChild(b); } fx.requestSubmit ? fx.requestSubmit(b) : b.click(); }
+      else if (r === 'sortir') { location = 'botiga.php?c=<?= (int)$cod ?>'; }   // es tornen a llegir les dades desades (sense els canvis)
+    });
+  }
+  window.botTanca = tanca;
   document.querySelectorAll('dialog.botpop').forEach(function (d) {
-    d.querySelector('.bptanca').addEventListener('click', function () { d.close(); });
-    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });   // clicar fora del quadre el tanca
+    d.addEventListener('input', function () { d.dataset.canvi = '1'; }); d.addEventListener('change', function () { d.dataset.canvi = '1'; });
+    d.querySelector('.bptanca').addEventListener('click', function () { tanca(d); });
+    d.addEventListener('click', function (e) { if (e.target === d) tanca(d); });   // clicar fora del quadre
+    d.addEventListener('cancel', function (e) { if (d.dataset.canvi) { e.preventDefault(); tanca(d); } });
   });
   // La X d'una línia (dependenta, tarifa, subcompta) la treu de la llista al moment; es desa amb Desar
   document.querySelectorAll('dialog.botpop label.k input[type=checkbox]').forEach(function (x) { x.addEventListener('change', function () {
     var tr = x.closest('tr'); if (tr && x.checked) tr.classList.add('treta'); }); });
   // Esc amb un quadre obert: només el tanca (no pregunta si desar la fitxa)
-  window.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; var d = document.querySelector('dialog.botpop[open]'); if (d) { e.preventDefault(); e.stopImmediatePropagation(); d.close(); } }, true);
+  window.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (document.querySelector('dialog.dpregunta[open], dialog#trcerca[open]')) return; var d = document.querySelector('dialog.botpop[open]'); if (d) { e.preventDefault(); e.stopImmediatePropagation(); tanca(d); } }, true);
   // ---- VISOR: llista, ús (desplegable), ordre, treure i pujar a trossos d'1 MB ----
   (function () {
     var L = document.getElementById('tvL'); if (!L) return;
