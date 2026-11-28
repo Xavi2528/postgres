@@ -264,6 +264,8 @@ $modMenu = (bool)$mm;
 /* 2.178 (l'usuari: «los códigos de los artículos un poco más anchos y la pantalla un poco más cuadrada») */
 .cpv{grid-template-columns:minmax(330px,400px) minmax(0,1000px)}
 .cpv .larts .cap,.cpv .larts .fil{grid-template-columns:7em 1fr}
+/* 2.179 (l'usuari: «lo que sea submenú que esté rodeado de una línea verde») */
+.cpv .tbotons a.subm{outline:3px solid #2e9d3a;outline-offset:-4px}
 .cpv .tbotons{flex:1;min-height:300px;grid-template-rows:repeat(5,1fr)}
 .cpv .tgrups a{min-height:56px}
 .cpv .tbotons a{min-height:0;font-size:clamp(12px,1.05vw,17px)}.cpv .tbotons small{font-size:clamp(10px,.75vw,13px)}
@@ -290,7 +292,7 @@ $modMenu = (bool)$mm;
     $st = $c && !empty($c['tpv_col']) && isset(PANT_CSS[$c['tpv_col']]) ? 'color:' . PANT_CSS[$c['tpv_col']] . ';' : ''; if ($c && !(int)$c['tpv_bold']) $st .= 'font-weight:500;';
     $im = $c ? $bmpUrl($c['tpv_bmp'] ?? '') : '';
     // 2.174: el botó de submenú porta data-sm (l'adreça del submenú) per obrir-lo amb un clic
-    echo '<a href="' . h($url(['pos' => $i])) . '" data-pos="' . $i . '"' . ($c && $c['tpv_pan'] ? ' data-sm="' . h($url(['sm' => (int)$c['tpv_pan'], 'n' => 1, 'pos' => 0])) . '"' : '') . ' class="' . ($c ? '' : 'buit') . ($i === $pos ? ' sel' : '') . '"' . ($st ? ' style="' . $st . '"' : '') . ' title="' . h($c ? trim(($c['tpv_art'] ? $c['tpv_art'] . ' · ' : '') . (string)($c['art_des'] ?? '')) : t('Buit')) . '">'
+    echo '<a href="' . h($url(['pos' => $i])) . '" data-pos="' . $i . '"' . ($c && $c['tpv_pan'] ? ' data-sm="' . h($url(['sm' => (int)$c['tpv_pan'], 'n' => 1, 'pos' => 0])) . '"' : '') . ' class="' . ($c ? ($c['tpv_pan'] ? 'subm' : '') : 'buit') . ($i === $pos ? ' sel' : '') . '"' . ($st ? ' style="' . $st . '"' : '') . ' title="' . h($c ? trim(($c['tpv_art'] ? $c['tpv_art'] . ' · ' : '') . (string)($c['art_des'] ?? '')) : t('Buit')) . '">'
        . ($c ? ($im ? '<img src="' . h($im) . '" alt="" onerror="this.remove()">' : '') . '<span>' . h(implode(' ', array_filter([(string)$c['tpv_des'], (string)$c['tpv_des1'], (string)$c['tpv_des2']]))) . '</span>' . ($c['tpv_pan'] ? '<small>▸ ' . h(t('Submenú') . ' ' . $c['tpv_pan']) . '</small>' : '') : '+') . '</a>'; } ?></div>
   <p class="avis"><?= h(t('Clic a l\'article, clic a una casella buida (del grup o d\'un submenú) i ✔ Acceptar a baix: s\'hi posa (o arrossega\'l). Clic a un botó ▸ Submenú: s\'obre (l\'article triat es manté). Doble clic a un botó: la seva fitxa (submenú, colors, tarifa).')) ?></p>
   <?php if ($ed !== null): ?>
