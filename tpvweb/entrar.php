@@ -351,11 +351,18 @@ if ($entTie) $tFixa = $entTie;   // 2.64: la botiga triada al primer pas (entrad
 $deps = []; $altresDeps = [];
 $tieDeps = $tFixa ?: (count($tiendas) === 1 ? $tiendas[0] : null);
 $bdE = (string)($emp['base_datos'] ?? '');
+// 3.43 (l'usuari: «en la tienda 7 aún no me salen los iconos de las dependientas»): per què no surten (es veu a sota, petit)
+$depsMotiu = !$tieDeps ? 'sense botiga triada' : (!nombre_base_ok($bdE) ? 'l\'empresa no té base' : (!preg_match('/^[a-f0-9]{32}$/', (string)($_COOKIE['tpv_disp'] ?? '')) ? 'aquest aparell no té marca' : ''));
 if ($emp && $tieDeps && nombre_base_ok($bdE) && preg_match('/^[a-f0-9]{32}$/', (string)($_COOKIE['tpv_disp'] ?? ''))) {
     try {
         $pd = pdo_mysql('');
         $s = $pd->prepare("SELECT 1 FROM `$bdE`.terminal WHERE em_disp = ? LIMIT 1"); $s->execute([(string)$_COOKIE['tpv_disp']]);
-        if ($s->fetch()) {
+        if (!($jaTermD = (bool)$s->fetch())) $depsMotiu = 'aquest aparell encara no és un terminal de ' . $bdE;
+        else {
+            $s = $pd->prepare("SELECT COUNT(*) FROM `$bdE`.t13ten WHERE g_tie = ?"); $s->execute([(int)$tieDeps['codigo']]); $nT = (int)$s->fetchColumn();
+            $depsMotiu = 'botiga ' . (int)$tieDeps['codigo'] . ' · base ' . $bdE . ' · ' . $nT . ' a la fitxa (Caixer/a)';
+        }
+        if ($jaTermD) {
             // directament dels Treballadors de l'Oficina (trabajo): les de la fitxa de la botiga i, a «Todas», les altres dependentes (g_caj)
             $s = $pd->prepare("SELECT DISTINCT t.g_cod, t.g_des FROM `$bdE`.t13ten c JOIN `$bdE`.trabajo t ON t.g_cod = c.g_cod WHERE c.g_tie = ? AND (t.g_baja IS NULL OR t.g_baja > CURDATE()) ORDER BY t.g_des");
             $s->execute([(int)$tieDeps['codigo']]);
@@ -363,8 +370,9 @@ if ($emp && $tieDeps && nombre_base_ok($bdE) && preg_match('/^[a-f0-9]{32}$/', (
             foreach ($pd->query("SELECT g_cod, g_des FROM `$bdE`.trabajo WHERE g_caj = 1 AND (g_baja IS NULL OR g_baja > CURDATE())")->fetchAll() as $r)
                 if (!isset($deps[(string)(int)$r['g_cod']])) $altresDeps[(string)(int)$r['g_cod']] = trim((string)$r['g_des']) ?: 'Treballador ' . (int)$r['g_cod'];
             asort($altresDeps, SORT_NATURAL | SORT_FLAG_CASE);
+            if ($nT > 0 && !$deps) $depsMotiu .= ', però cap no és a Treballadors o estan de baixa';
         }
-    } catch (Throwable $e) { error_log('tpvweb entrar deps: ' . $e->getMessage()); }
+    } catch (Throwable $e) { error_log('tpvweb entrar deps: ' . $e->getMessage()); $depsMotiu = 'error: ' . $e->getMessage(); }
 }
 // 2.49: el botó «Visor» només està actiu si alguna caixa de la botiga (la fixada, o qualsevol de les que es poden triar) està oberta ara
 $visorOk = false;
@@ -633,6 +641,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 <label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value=""<?= $reintento ? ' autofocus' : '' ?>></label>
 <button>Entrar</button>
 </div>
+<?php if (!$deps && $depsMotiu !== '') echo '<p class="mut" style="font-size:12px;margin:4px 0">Dependientas: ' . h($depsMotiu) . '</p>'; ?>
 <?php if ($grid): ?>
 <?php $totesDeps = $deps + $altresDeps; asort($totesDeps, SORT_NATURAL | SORT_FLAG_CASE); ?>
 <div class="depsfoot"><button type="button" id="btotes" class="sec">🔍 Buscar</button></div>
