@@ -261,6 +261,9 @@ $modMenu = (bool)$mm;
 /* 2.176 (l'usuari: «la pantalla iconos ha de ser grande como el sitio que hay»): la dreta ocupa tot l'ample i, amb JS, l'alçada fins a baix;
    els 25 botons s'estiren per omplir-ho (5 files iguals) i la lletra creix amb ells */
 .cpv .dreta{max-width:none;min-height:0}
+/* 2.178 (l'usuari: «los códigos de los artículos un poco más anchos y la pantalla un poco más cuadrada») */
+.cpv{grid-template-columns:minmax(330px,400px) minmax(0,1000px)}
+.cpv .larts .cap,.cpv .larts .fil{grid-template-columns:7em 1fr}
 .cpv .tbotons{flex:1;min-height:300px;grid-template-rows:repeat(5,1fr)}
 .cpv .tgrups a{min-height:56px}
 .cpv .tbotons a{min-height:0;font-size:clamp(12px,1.05vw,17px)}.cpv .tbotons small{font-size:clamp(10px,.75vw,13px)}
