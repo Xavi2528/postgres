@@ -282,6 +282,57 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
     <div class="fila"><?= f_sel('em_pant', 'Pantalla Compra', $f, f_opciones('t15pant')) ?><?= f_sel('em_alm', 'Magatzem', $f, f_opciones('almacen')) ?></div>
     <div class="fila"><?= f_sel('em_pantf', 'Pantalla Fab.', $f, f_opciones('t15pant')) ?><?= f_sel('em_fab', 'C.Fab.', $f, f_opciones('gfab')) ?></div>
   </fieldset>
+<?php
+// 2.154 (28/11/2026, l'usuari: «podríamos poner las impresoras en una carpeta en el terminal»; «las impresoras van por terminal»):
+// la impressora de cada document d'AQUEST terminal, la mateixa dada que Utilitats › Impressores (imp_assign, ter = aquest). Es desa en canviar-ho.
+$tImp = (!$nou && isset($llista[(int)$f['em_ter']])) ? (int)$f['em_ter'] : 0;
+if ($tImp):
+    try {
+        require_once __DIR__ . '/inc/impressores.php'; imp_taules();
+        $iAg = imp_agents(); $iAs = [];
+        foreach (q('SELECT * FROM imp_assign WHERE ter IN (0, ?)', [$tImp]) as $r) $iAs[(int)$r['ter']][$r['doc']] = $r;
+        $iPg = []; if (!empty($f['em_tpv'])) $iPg[] = 'TPV'; if (!empty($f['em_ofi'])) $iPg[] = 'OFI'; if (!empty($f['em_obr']) || (int)($f['em_pan'] ?? 0) > 0) $iPg[] = 'OBR';
+        if (!$iPg) $iPg = array_keys(IMP_PROGRAMES);
+    } catch (Throwable $e) { error_log('erpweb terminal impressores: ' . $e->getMessage()); $iAg = null; }
+?>
+  <fieldset class="caixeta timp"><legend><b><u><?= h(t('Impressores')) ?></u></b></legend>
+  <?php if ($iAg === null): ?><p class="mut"><?= h(t('No s\'han pogut llegir les impressores.')) ?></p>
+  <?php else: ?>
+    <table><thead><tr><th><?= h(t('Document')) ?></th><th><?= h(t('Impressora')) ?></th><th><?= h(t('Format')) ?></th><th><?= h(t('Còpies')) ?></th><th></th></tr></thead><tbody id="tImp">
+    <?php foreach ($iPg as $pg): ?>
+     <tr class="grup"><td colspan="5"><?= h(t(IMP_PROGRAMES[$pg])) ?></td></tr>
+     <?php foreach (IMP_DOCS as $k => [$p, $nom]): if ($p !== $pg) continue; $sel = $iAs[$tImp][$k] ?? null; $mostra = $sel && (int)$sel['agent'] ? $sel : null; ?>
+     <tr data-doc="<?= $k ?>"><td><?= h(t($nom)) ?></td>
+      <td><select class="simp"><?= imp_opcions($iAg, $sel, true, $iAs[0][$k] ?? null) ?></select></td>
+      <td><select class="smode"><option value="G"<?= ($mostra['mode'] ?? 'G') === 'G' ? ' selected' : '' ?>><?= h(t('Normal')) ?></option><option value="T"<?= ($mostra['mode'] ?? '') === 'T' ? ' selected' : '' ?>><?= h(t('Tiquet de text')) ?></option></select>
+       <label class="lcal"<?= ($mostra['mode'] ?? '') === 'T' ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('calaix')) ?></label></td>
+      <td><input type="number" class="cop" min="1" max="20" value="<?= (int)($mostra['copies'] ?? 1) ?>" style="width:46px"></td>
+      <td><span class="iok"></span></td></tr>
+     <?php endforeach; ?>
+    <?php endforeach; ?>
+    </tbody></table>
+    <p class="mut"><?= h(t('Només val per a aquest terminal; «com Tots els aparells» fa servir la de Utilitats › Impressores. Es desa en canviar-ho.')) ?> <a href="impressores.php?ter=<?= $tImp ?>"><?= h(t('Obrir Impressores')) ?></a></p>
+  <?php endif; ?>
+  </fieldset>
+  <style>.timp table{border-collapse:collapse;width:100%;background:#fff}.timp th,.timp td{border-bottom:1px solid #e6e1d8;padding:3px 6px;text-align:left;font-size:13px}
+   .timp th{background:#f4ede2}.timp .grup td{background:#fbf5ea;font-weight:700;color:#7a4a12}.timp select{max-width:300px;font-size:13px}.timp .iok{color:#2e7d32}.timp .iok.ko{color:#b3261e}</style>
+  <script>
+  (function () {
+    var tb = document.getElementById('tImp'); if (!tb) return;
+    var csrf = <?= json_encode(csrf()) ?>, TER = <?= $tImp ?>;
+    tb.addEventListener('change', function (e) {
+      var tr = e.target.closest('tr[data-doc]'); if (!tr) return;
+      var v = tr.querySelector('.simp').value, p = v.indexOf('|'), mode = tr.querySelector('.smode').value, ok = tr.querySelector('.iok');
+      tr.querySelector('.lcal').hidden = mode !== 'T';
+      var fd = new FormData(), d = { csrf: csrf, a: 'desar', ter: TER, doc: tr.dataset.doc, agent: p > 0 ? v.slice(0, p) : (v === '-1' ? -1 : 0), imp: p > 0 ? v.slice(p + 1) : '',
+        mode: mode, copies: tr.querySelector('.cop').value, calaix: tr.querySelector('.ccal').checked ? 1 : '' };
+      for (var k in d) fd.append(k, d[k]);
+      fetch('impressores.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'Sense connexió' }; })
+        .then(function (r) { ok.textContent = r.error ? ' ✗ ' + r.error : ' ✔'; ok.className = r.error ? 'iok ko' : 'iok'; if (!r.error) setTimeout(function () { ok.textContent = ''; }, 2500); });
+    });
+  })();
+  </script>
+<?php endif; ?>
   <p class="fila"><button name="desar" value="1"><?= h(t('Desar (Ctrl+S)')) ?></button></p>
  </form>
 </div>

@@ -44,6 +44,21 @@ function imp_taules(): void {
 }
 
 /** El programa està connectat si ha preguntat fa menys d'un minut. */
+/** Opcions del desplegable d'impressora d'un document (Utilitats › Impressores i la carpeta Impressores del Terminal). */
+function imp_opcions(array $agents, ?array $sel, bool $herencia, ?array $heretat): string {
+    $o = '';
+    if ($herencia) $o .= '<option value="">— ' . h(t('com Tots els aparells')) . ($heretat ? ': ' . h($heretat['agent'] ? $heretat['imp'] : t('finestra del navegador')) : ': ' . h(t('finestra del navegador'))) . ' —</option>'
+                      . '<option value="-1"' . ($sel && !(int)$sel['agent'] ? ' selected' : '') . '>' . h(t('Finestra del navegador (triar a mà)')) . '</option>';
+    else $o .= '<option value="">' . h(t('Finestra del navegador (triar a mà)')) . '</option>';
+    $trobat = false;
+    foreach ($agents as $id => $a) {
+        $o .= '<optgroup label="' . h($a['nom'] . (imp_connectat($a['vist']) ? '' : ' · ' . t('no connectat'))) . '">';
+        foreach ($a['llista'] as $imp) { $s = $sel && (int)$sel['agent'] === $id && $sel['imp'] === $imp; $trobat = $trobat || $s; $o .= '<option value="' . $id . '|' . h($imp) . '"' . ($s ? ' selected' : '') . '>' . h($imp) . '</option>'; }
+        if ($sel && (int)$sel['agent'] === $id && !$trobat && $sel['imp'] !== '') { $trobat = true; $o .= '<option value="' . $id . '|' . h($sel['imp']) . '" selected>' . h($sel['imp']) . ' (' . h(t('ja no hi és')) . ')</option>'; }
+        $o .= '</optgroup>';
+    }
+    return $o;
+}
 function imp_connectat(?string $vist): bool { return $vist && strtotime($vist) > time() - 60; }
 
 /** Impressores de cada ordinador: [id => ['nom' =>, 'imps' => [...], 'vist' =>, ...]]. */

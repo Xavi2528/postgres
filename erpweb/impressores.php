@@ -79,20 +79,7 @@ $tNom = function (int $n) use ($terms): string {
     $us = []; if (!empty($x['em_tpv'])) $us[] = t('Botiga') . ' ' . (int)$x['em_tie']; if (!empty($x['em_ofi'])) $us[] = t('Oficina'); if (!empty($x['em_obr']) || (int)($x['em_pan'] ?? 0) > 0) $us[] = t('Obrador');
     return $n . ' · ' . trim((string)$x['em_des']) . ($us ? ' (' . implode(', ', $us) . ')' : '');
 };
-$opImps = function (?array $sel, bool $herencia, ?array $heretat) use ($agents): string {
-    $o = '';
-    if ($herencia) $o .= '<option value="">— ' . h(t('com Tots els aparells')) . ($heretat ? ': ' . h($heretat['agent'] ? $heretat['imp'] : t('finestra del navegador')) : ': ' . h(t('finestra del navegador'))) . ' —</option>'
-                      . '<option value="-1"' . ($sel && !(int)$sel['agent'] ? ' selected' : '') . '>' . h(t('Finestra del navegador (triar a mà)')) . '</option>';
-    else $o .= '<option value="">' . h(t('Finestra del navegador (triar a mà)')) . '</option>';
-    $trobat = false;
-    foreach ($agents as $id => $a) {
-        $o .= '<optgroup label="' . h($a['nom'] . (imp_connectat($a['vist']) ? '' : ' · ' . t('no connectat'))) . '">';
-        foreach ($a['llista'] as $imp) { $s = $sel && (int)$sel['agent'] === $id && $sel['imp'] === $imp; $trobat = $trobat || $s; $o .= '<option value="' . $id . '|' . h($imp) . '"' . ($s ? ' selected' : '') . '>' . h($imp) . '</option>'; }
-        if ($sel && (int)$sel['agent'] === $id && !$trobat && $sel['imp'] !== '') { $trobat = true; $o .= '<option value="' . $id . '|' . h($sel['imp']) . '" selected>' . h($sel['imp']) . ' (' . h(t('ja no hi és')) . ')</option>'; }
-        $o .= '</optgroup>';
-    }
-    return $o;
-};
+$opImps = fn(?array $sel, bool $herencia, ?array $heretat): string => imp_opcions($agents, $sel, $herencia, $heretat);   // 2.154: a inc/impressores.php (també la fa servir terminal.php)
 $estats = ['P' => ['⏳', t('A la cua')], 'I' => ['🖨️', t('Imprimint')], 'F' => ['✔', t('Imprès')], 'E' => ['✗', t('Error')]];
 
 head('Impressores');
