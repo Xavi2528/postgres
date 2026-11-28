@@ -247,13 +247,47 @@ foreach ([['🛠️', 'Utilitat 1'], ['🧰', 'Utilitat 2']] as [$ic, $tx]) echo
   <?= f_txt('tq_em_bl', 'C.Blats', $tqf, 6, 8) ?>
  </div></div></div></dialog>
 
-<dialog id="tr" class="botpop"><div class="bptit"><b><?= h(t('Caixer/a')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos">
-  <div class="rej" style="max-width:46ch"><table><thead><tr><th><?= h(t('Treballadors')) ?></th><th></th></tr></thead><tbody>
-<?php $i = 0; foreach (array_merge($filTre, [[], [], []]) as $r): ?>
-   <tr><td><?= bot_sel("tre[$i][cod]", $treballadors, $r['g_cod'] ?? '') ?></td><td><?= bot_x("tre[$i][x]") ?></td></tr>
-<?php $i++; endforeach; ?>
+<?php // 2.171 (l'usuari: «en la opción dependientas de la tienda falta el desplegable para ver todas las dependientas, al menos 8, y en cada una
+// una basura y una lupa»): com a mínim 8 línies (i 3 de buides a sota de les que hi ha), desplegable amb codi i nom, 🔍 per cercar i 🗑 per treure
+$trebOps = []; foreach ($treballadors as $k => $v) $trebOps[$k] = $k . ' - ' . $v;
+$nTre = max(8, count($filTre) + 3); ?>
+<dialog id="tr" class="botpop"><div class="bptit"><b><?= h(t('Caixer/a')) ?> · <?= h(t('dependentes de la botiga')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos">
+  <div class="rej trerej"><table><thead><tr><th>#</th><th><?= h(t('Treballador/a')) ?></th><th></th><th></th></tr></thead><tbody id="treL">
+<?php for ($i = 0; $i < $nTre; $i++): $r = $filTre[$i] ?? []; ?>
+   <tr><td class="n mut"><?= $i + 1 ?></td><td><?= bot_sel("tre[$i][cod]", $trebOps, $r['g_cod'] ?? '') ?></td>
+    <td><button type="button" class="trlupa" title="<?= h(t('Cercar treballador')) ?>">🔍</button></td><td><?= bot_x("tre[$i][x]") ?></td></tr>
+<?php endfor; ?>
   </tbody></table></div>
+  <p style="margin:6px 0 0;display:flex;gap:10px;align-items:center"><button type="button" id="treMes" class="trmes" title="<?= h(t('Inserir dependenta')) ?>">➕ <?= h(t('Inserir dependenta')) ?></button>
+   <span class="mut"><?= h(t('Tria al desplegable o amb la lupa; la paperera treu la línia. Es desa amb Desar.')) ?></span></p>
+  <dialog id="trcerca" class="trcerca"><div class="bptit"><b>🔍 <?= h(t('Cercar treballador')) ?></b><button type="button" id="trcx"><?= h(t('Tancar')) ?></button></div>
+   <input id="trcq" placeholder="<?= h(t('Codi o nom')) ?>" autocomplete="off" style="width:100%;font-size:16px;margin:6px 0">
+   <div id="trcl" class="trcl"><?php foreach ($treballadors as $k => $v) echo '<button type="button" data-c="' . h((string)$k) . '" data-n="' . h(mb_strtolower($k . ' ' . $v)) . '">' . h($k . ' - ' . $v) . '</button>'; ?></div></dialog>
 </div></dialog>
+<style>.trerej{max-width:60ch;max-height:none}.trerej select{min-width:32ch;font-size:14px}.trerej td{padding:2px 6px}.trlupa{border:1px solid #c9a46b;background:#fff;border-radius:4px;cursor:pointer;padding:2px 6px}
+ .trmes{border:1px solid #2e7d32;color:#2e7d32;background:#fff;border-radius:4px;padding:4px 10px;cursor:pointer;font-weight:700}
+ .trcerca{width:min(460px,92vw);border:1px solid #c9a46b;border-radius:8px;padding:10px 14px}.trcl{display:flex;flex-direction:column;gap:2px;max-height:50vh;overflow:auto}
+ .trcl button{text-align:left;border:0;border-bottom:1px solid #eee5d6;background:#fff;padding:6px 8px;cursor:pointer;font:inherit}.trcl button:hover{background:#fff4df}.trcl button[hidden]{display:none}</style>
+<script>
+(function () {
+  var L = document.getElementById('treL'), dc = document.getElementById('trcerca'), q = document.getElementById('trcq'), fila = null; if (!L || !dc) return;
+  function filtra() { var v = q.value.trim().toLowerCase(); dc.querySelectorAll('#trcl button').forEach(function (b) { b.hidden = v !== '' && b.dataset.n.indexOf(v) < 0 && b.dataset.c !== v; }); }
+  L.addEventListener('click', function (e) { var b = e.target.closest('.trlupa'); if (!b) return; fila = b.closest('tr'); q.value = ''; filtra(); dc.showModal(); q.focus(); });
+  q.addEventListener('input', filtra);
+  q.addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); var l = [].slice.call(dc.querySelectorAll('#trcl button:not([hidden])')); var x = l.filter(function (b) { return b.dataset.c === q.value.trim(); })[0] || (l.length === 1 ? l[0] : null); if (x) x.click(); });
+  dc.querySelector('#trcl').addEventListener('click', function (e) { var b = e.target.closest('button[data-c]'); if (!b || !fila) return; var s = fila.querySelector('select'); s.value = b.dataset.c; s.dispatchEvent(new Event('change', { bubbles: true })); fila.classList.remove('treta'); var x = fila.querySelector('label.k input'); if (x) x.checked = false; dc.close(); });
+  document.getElementById('trcx').addEventListener('click', function () { dc.close(); });
+  // ➕ (l'usuari: «un más es para insertar dependientas»): línia nova al final i s'obre la lupa per triar-la
+  document.getElementById('treMes').addEventListener('click', function () {
+    var n = L.rows.length, tr = L.rows[0].cloneNode(true);
+    tr.classList.remove('treta'); tr.cells[0].textContent = n + 1;
+    tr.querySelectorAll('[name]').forEach(function (el) { el.name = el.name.replace(/tre\[\d+\]/, 'tre[' + n + ']'); if (el.tagName === 'SELECT') el.value = ''; else el.checked = false; });
+    var x = tr.querySelector('label.k input'); if (x) x.addEventListener('change', function () { if (x.checked) tr.classList.add('treta'); });
+    L.appendChild(tr); tr.scrollIntoView({ block: 'nearest' }); tr.querySelector('.trlupa').click();
+  });
+  dc.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dc.close(); } });
+})();
+</script>
 
 <dialog id="td" class="botpop"><div class="bptit"><b><?= h(t('Despesses')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos">
   <table class="jornada"><thead><tr><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Import Diari')) ?></th></tr></thead><tbody>
