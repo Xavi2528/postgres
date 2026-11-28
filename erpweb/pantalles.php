@@ -301,7 +301,7 @@ $modMenu = (bool)$mm;
         // («en blanc per operar amb totes les tarifes»); Submenú (el botó obre el submenú amb el codi del seu article, com FACWIN: Submenú 2101);
         // Icona Transparent (tpv_flat); Lletra Negreta; Imatge (tpv_bmp); ✓ desar.
         $ep = (string)($ed['tpv_pan'] ?? ''); $eim = $bmpUrl($ed['tpv_bmp'] ?? ''); ?>
-  <form method="post" class="fbot"><?= $hid(['pos' => $pos, 'a' => 'boto']) ?>
+  <form method="post" class="fbot"><?= $hid(['pos' => $pos, 'a' => 'boto', 'tornar' => 1]) ?>
    <div class="fbcap"><b><?= h(t('Botó')) ?> <?= $pos ?></b><a href="<?= h($url(['pos' => 0])) ?>" class="fbx" title="<?= h(t('Tancar')) ?>">✕</a></div>
    <div class="fbdal"><input type="number" name="art" value="<?= h((string)$ed['tpv_art']) ?>" min="1" required class="n" style="width:8em" placeholder="<?= h(t('Article')) ?>" title="<?= h(t('Codi de l\'article')) ?>">
     <span class="mut"><?= h((string)($ed['art_des'] ?? '')) ?></span>
@@ -311,7 +311,7 @@ $modMenu = (bool)$mm;
       <input type="text" name="d" maxlength="15" value="<?= h((string)$ed['tpv_des']) ?>" placeholder="<?= h(t('el nom de l\'article')) ?>">
       <input type="text" name="d1" maxlength="15" value="<?= h((string)$ed['tpv_des1']) ?>">
       <input type="text" name="d2" maxlength="15" value="<?= h((string)$ed['tpv_des2']) ?>"></div>
-     <?php if (isset($cel[$pos])): ?><button type="submit" name="a" value="boto_esb" formnovalidate class="fbesb" title="<?= h(t('Treure aquest botó')) ?>" onclick="return confirm('<?= h(t('Treure aquest botó?')) ?>')"><?= icona_f('esborrar', 34) ?></button><?php endif; ?></div>
+     </div>
     <div class="fbfila"><label><?= h(t('Color')) ?> <select name="col"><?php foreach (PANT_COLORS as $k => $v) echo '<option value="' . h($k) . '"' . ((string)$ed['tpv_col'] === $k ? ' selected' : '') . (isset(PANT_CSS[$k]) ? ' style="color:' . PANT_CSS[$k] . '"' : '') . '>' . h(t($v)) . '</option>'; ?></select></label></div>
     <div class="fbtar"><label><?= h(t('Tarifa')) ?> <select name="tar"><option value=""></option>
       <?php foreach ($tarifes as $k => $v) echo '<option value="' . $k . '"' . ($k === (int)($ed['tpv_tar'] ?? 0) ? ' selected' : '') . '>' . $k . ' · ' . h($v) . '</option>'; ?></select></label>
@@ -322,7 +322,9 @@ $modMenu = (bool)$mm;
     <label class="k"><input type="checkbox" name="bold" value="1"<?= (int)$ed['tpv_bold'] ? ' checked' : '' ?>> <?= h(t('Lletra Negreta')) ?></label>
     <label style="display:block;margin-top:6px"><?= h(t('Imatge')) ?><br><input type="text" name="bmp" maxlength="50" value="<?= h((string)($ed['tpv_bmp'] ?? '')) ?>" style="width:24em" placeholder="<?= h(t('nom de la imatge (p. ex. croissant.bmp)')) ?>"></label>
    </fieldset>
-   <div class="fbpeu"><button type="submit" title="<?= h(t('Desar el botó')) ?>"><?= icona_f('desar', 40) ?></button></div>
+   <?php // 2.180 (l'usuari: «cuando abrimos el icono del artículo, el aceptar y el borrar, abajo») ?>
+   <div class="fbpeu"><button type="submit" title="<?= h(t('Desar el botó')) ?>"><?= icona_f('desar', 40) ?> <?= h(t('Acceptar')) ?></button>
+    <?php if (isset($cel[$pos])): ?><button type="submit" name="a" value="boto_esb" formnovalidate title="<?= h(t('Treure aquest botó')) ?>" onclick="return confirm('<?= h(t('Treure aquest botó?')) ?>')"><?= icona_f('esborrar', 34) ?> <?= h(t('Esborrar')) ?></button><?php endif; ?></div>
   </form>
   <style>.fbot{background:#fffde8;border-radius:6px;padding:10px 16px;max-width:720px;width:calc(100% - 40px);font-size:14px}
    .fbcap{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.fbx{text-decoration:none;font-size:18px;color:#333}
@@ -331,7 +333,7 @@ $modMenu = (bool)$mm;
    .fbesb{width:76px;height:50px;background:#f3f3f3;border:1px solid #aaa;cursor:pointer}
    .fbtar{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;border:1px solid #ccc;padding:6px 8px;margin:6px 0;max-width:420px}.fbtar small{flex-basis:100%;color:#1d56a5}
    .fbcos label.k{display:flex;align-items:center;gap:4px;margin:4px 0}
-   .fbpeu{text-align:center;margin-top:10px}.fbpeu button{width:110px;height:50px;background:#f3f3f3;border:1px solid #aaa;cursor:pointer}</style>
+   .fbpeu{display:flex;justify-content:center;gap:16px;margin-top:10px}.fbpeu button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:150px;height:50px;padding:0 14px;background:#f3f3f3;border:1px solid #aaa;cursor:pointer;font-size:16px;font-weight:600}</style>
   </div>
   <?php endif; endif; ?>
   <div class="peub"><button type="button" id="bAcc" disabled title="<?= h(t('Acceptar: posar l\'article a la casella marcada')) ?>"><?= icona_f('ok', 30) ?> <?= h(t('Acceptar')) ?></button><button type="button" id="bImp" title="<?= h(t('Imprimir tots els botons de la pantalla')) ?>"><?= icona_f('imprimir', 32) ?></button><button type="button" id="bOn" title="<?= h(t('Cercar un article: en quin menú és')) ?>"><?= icona_f('llistat', 32) ?></button><a href="inici.php" class="fsortir" title="<?= h(t('Sortir')) ?>"><?= icona_f('sortir', 32) ?></a></div>
