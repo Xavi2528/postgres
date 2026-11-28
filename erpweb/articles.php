@@ -130,7 +130,7 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>" <?= $buida ? 'data-buida="1"' : ($f ? 'data-blanc="articles.php" data-oblig="art_des"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
+<form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>" <?= $buida ? 'data-buida="1"' : ($f ? 'data-blanc="articles.php" data-oblig="art_des"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>" data-desar-directe="1"<?php /* 2.181 (l'usuari): la ✓ verda grava sense preguntar */ ?>
       data-msg-esc="<?= h(t('Vols desar els canvis de l\'article? (Sí = desar, No = sortir sense desar)')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" id="seguent" value="">
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>

@@ -305,7 +305,9 @@
       b.addEventListener('click', function (ev) {
         if (b.dataset.directe) { delete b.dataset.directe; return; }   // Ctrl+S o la resposta «Desar»: desa com sempre
         ev.preventDefault(); ev.stopImmediatePropagation();
-        window.erpSortida(true).then(function (r) {
+        // 2.181 (l'usuari, Articles: «grabar sin preguntar»): data-desar-directe = la ✓ desa directament i després entrada nova
+        var pregunta = form.hasAttribute('data-desar-directe') ? Promise.resolve('desar') : window.erpSortida(true);
+        pregunta.then(function (r) {
           if (r === 'sortir') { location = urlNou; return; }   // No desar: entrada nova sense desar res
           if (r !== 'desar') return;                            // Esc a la pregunta: continua a la pantalla
           var s = form.querySelector('input[name="seguent"]');
