@@ -46,7 +46,8 @@ $tx[] = $cen(fecha_es($c['tpv_fec']) . ' ' . $c['tpv_hor'] . ' · Ticket ' . $z 
 $tx[] = $cen('Le atendió: ' . $c['tpv_nom']);
 if ($c['cli_nom']) $tx[] = $cen('Cliente: ' . $c['cli_nom']);
 $tx[] = str_repeat('-', $A);
-foreach ($lin as $l) $tx[] = $esq($n($l['tpv_can']), 5) . $esq((string)$l['tpv_des'], 25) . $dre($eu($l['tpv_pre']), 8) . $dre($eu($l['tpv_imp']), 10);
+foreach ($lin as $l) $tx[] = '@@N ' . $esq(   // «@@N » = línia a mida normal (l'usuari: les línies d'article, més petites; Impressió 1.2)
+$n($l['tpv_can']), 5) . $esq((string)$l['tpv_des'], 25) . $dre($eu($l['tpv_pre']), 8) . $dre($eu($l['tpv_imp']), 10);
 $tx[] = str_repeat('-', $A);
 $tx[] = "TOTAL\t" . $eu($c['tpv_tot']) . ' €';
 if ($conEnc) $tx[] = "A cuenta\t" . $eu((float)$c['tpv_tot'] - (float)$c['tpv_efe']);

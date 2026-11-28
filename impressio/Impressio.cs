@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.1";   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.2";   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -378,7 +378,10 @@ namespace Fleca360
                 foreach (string l0 in text.Replace("\r\n", "\n").Replace("€", "EUR").Split('\n'))
                 {
                     string l = l0.TrimEnd();
-                    bool total = l.TrimStart().StartsWith("TOTAL", StringComparison.OrdinalIgnoreCase);
+                    // 1.2 (28/11/2026, l'usuari: les línies d'article «un poco grandes» → normal): la línia que comença amb «@@N » va a mida normal
+                    bool normal = l.StartsWith("@@N ");
+                    if (normal) l = l.Substring(4);
+                    bool total = !normal && l.TrimStart().StartsWith("TOTAL", StringComparison.OrdinalIgnoreCase);
                     int ample = total ? 24 : 48;
                     int t = l.LastIndexOf('\t');
                     if (t >= 0)
@@ -387,7 +390,7 @@ namespace Fleca360
                         int buit = ample - esq.Length - dre.Length;
                         l = buit >= 1 ? esq + new string(' ', buit) + dre : esq + "\n" + new string(' ', Math.Max(0, ample - dre.Length)) + dre;
                     }
-                    b.AddRange(new byte[] { 0x1B, 0x21, (byte)(total ? 0x30 : 0x10) });
+                    b.AddRange(new byte[] { 0x1B, 0x21, (byte)(total ? 0x30 : normal ? 0x00 : 0x10) });
                     b.AddRange(cp.GetBytes(l.Replace("\n", "\r\n") + "\r\n"));
                 }
                 b.AddRange(new byte[] { 0x1B, 0x21, 0x00 });
