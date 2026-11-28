@@ -184,15 +184,15 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mBus .cami{color:#1d2fd0;font-weight:700;font-size:15px}   /* on és el botó: PANADERIA / BARRES / BARRA 200 */
 .kbm .clibox{width:min(900px,98vw)}
 /* 3.46: per llista / per icones / per teclat */
-.kbm .clivis{display:flex;gap:8px;margin:0 0 8px}.kbm .clivis button{flex:1;font:700 20px system-ui,sans-serif;padding:14px 8px;border:2px solid #9db6dc;border-radius:8px;background:#fff;color:#000;cursor:pointer}
+.kbm .clivis{display:flex;gap:8px;margin:0 0 8px}.kbm .clivis button{flex:1;font:700 20px system-ui,sans-serif;padding:14px 8px;border:2px solid #9db6dc;border-radius:8px;background:#f3f8ff;cursor:pointer}
 .kbm .clivis button.on{background:#fff;color:#000;border:3px solid #e09a00}
 .kbm .clitot{display:none}.kbm.vis .clitot{display:block}
 .kbm.vis .clibus,.kbm.vis .cliorig,.kbm.vis .climid,.kbm.vis #cliTec,.kbm.vis #cliTecB{display:none!important}
 .kbm .clilet{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.kbm .clilet button{min-width:44px;min-height:44px;font:800 18px system-ui,sans-serif;border:1px solid #9db6dc;border-radius:6px;background:#fff;cursor:pointer}
-.kbm .clilet button.on{background:#fff;color:#000;border:3px solid #e09a00}
+.kbm .clilet button.on{background:#ffe3b0;border-color:#e09a00}
 #cliTotRes{max-height:58vh;overflow:auto}
 #cliTotRes.ico{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
-#cliTotRes.ico button{min-height:84px;font:700 16px/1.2 system-ui,sans-serif;text-transform:uppercase;border:2px solid #bbb;border-radius:8px;background:#fff;color:#000;cursor:pointer;padding:6px}
+#cliTotRes.ico button{min-height:84px;font:700 16px/1.2 system-ui,sans-serif;text-transform:uppercase;border:2px solid #bbb;border-radius:8px;background:linear-gradient(#fff,#eef2f8);cursor:pointer;padding:6px}
 #cliTotRes.ico button small{display:block;font-weight:400;color:#666;font-size:12px;text-transform:none}
 #cliTotRes .mrow{font-size:19px;padding:12px;width:100%;text-align:left}
 .kbm .clibus{display:flex;gap:8px}.kbm .clibus input{flex:1;font-size:26px;padding:6px 10px}

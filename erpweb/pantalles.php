@@ -254,8 +254,8 @@ $modMenu = (bool)$mm;
 .cpv .pags{display:flex;gap:10px;align-items:center}
 .cpv .peub{display:flex;gap:6px;justify-content:flex-end;background:#fff3d6;padding:4px;border-radius:4px}
 .cpv .peub a,.cpv .peub button{display:flex;align-items:center;justify-content:center;width:70px;height:44px;background:#fff;border:1px solid #bbb;border-radius:4px;cursor:pointer;font-size:22px;text-decoration:none}
-.cpv .tbotons a.pend{outline:3px solid #2e9d3a;outline-offset:-3px;background:#e3f4e1!important;color:#000!important;font-size:12px!important}
-.cpv .peub button#bAcc{margin-right:auto;width:auto;padding:0 12px;gap:6px;font-size:15px;font-weight:600;color:#000}.cpv .peub button#bAcc:disabled{opacity:.35;cursor:default}
+.cpv .tbotons a.pend{outline:3px solid #2e9d3a;outline-offset:-3px;background:#e3f4e1!important;color:#1b5e20!important;font-size:12px!important}
+.cpv .peub button#bAcc{margin-right:auto;width:auto;padding:0 12px;gap:6px;font-size:15px;font-weight:600;color:#1b5e20}.cpv .peub button#bAcc:disabled{opacity:.35;cursor:default}
 .cpv .avis{font-size:12px;color:#555;margin:0}.cpv .dreta{gap:4px!important}.cpv .peub a,.cpv .peub button{height:38px!important}
 .finestra > .fcos > form.cbot{margin-bottom:4px;padding:3px 8px}
 /* 2.176 (l'usuari: «la pantalla iconos ha de ser grande como el sitio que hay»): la dreta ocupa tot l'ample i, amb JS, l'alçada fins a baix;
