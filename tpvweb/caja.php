@@ -1286,6 +1286,14 @@ function finSortir() {            // se cierra la sesión, se quita la pantalla 
 // El lector escriu el codi i ENTER com un teclat. A la pantalla de venda (sense cap finestra oberta ni camp de text actiu) es recull
 // i, amb l'ENTER, l'article d'aquest codi de barres (Oficina › Articles, «Codi de barres») entra com si s'hagués tocat el seu botó.
 let lecBuf = '', lecT = 0;
+// 3.52 (l'usuari: «si apuntamos un código manualmente con menos dígitos que un código de barras, buscaremos en el código de artículo»):
+// primer el codi de barres; si no, amb menys de 8 xifres, el CODI de l'article. Torna el codi de l'article o 0.
+function artDeCodi(c) {
+  c = String(c).trim(); const B = D.bars || {};
+  const b = B[c] ?? B[c.replace(/^0+/, '')]; if (b && D.arts[b]) return +b;
+  if (/^\d{1,7}$/.test(c) && D.arts[+c]) return +c;
+  return 0;
+}
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.modal.on')) return;
   const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
@@ -1293,9 +1301,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     const c = lecBuf.trim(); lecBuf = ''; if (c.length < 3) return;
     e.preventDefault();
-    const art = (D.bars || {})[c] ?? (D.bars || {})[c.replace(/^0+/, '')];
-    if (art && D.arts[art]) { if (!cajero) { abreCajeros(true); return; } tocaArt(+art, 0); }
-    else toast('Codi de barres ' + c + ': cap article el té (Oficina › Articles)', 4000);
+    const art = artDeCodi(c);
+    if (art) { if (!cajero) { abreCajeros(true); return; } tocaArt(art, 0); }
+    else toast('Codi ' + c + ': cap article el té (Oficina › Articles)', 4000);
     return;
   }
   if (e.key.length === 1 && /[0-9A-Za-z\-.]/.test(e.key)) lecBuf += e.key;
@@ -1316,6 +1324,9 @@ $('btnX').onclick = () => {                    // X: pone la cantidad escrita en
   lines[sel].can = n; buf = ''; pintaTicket();
 };
 $('buf').parentElement.onclick = () => {       // tocar la banda con un importe escrito: cambia el precio de la línea
+  // 3.52 (l'usuari: «con pulsar en la línea debajo del ticket nos entra el código»): un número sencer que és un article
+  // (codi d'article o codi de barres) entra l'article; si no ho és, com abans (preu de la línia)
+  if (/^\d+$/.test(buf)) { const a = artDeCodi(buf); if (a) { buf = ''; pintaTicket(); if (!cajero) { abreCajeros(true); return; } tocaArt(a, 0); return; } }
   const n = parseFloat(buf); if (isNaN(n) || n < 0 || sel < 0 || !lines[sel]) return;
   lines[sel].pre = n; lines[sel].man = 1; buf = ''; pintaTicket();
 };
