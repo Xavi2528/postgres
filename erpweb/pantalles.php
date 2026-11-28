@@ -182,7 +182,7 @@ finestra('Configuració Pantalles', 'eines', $pr ? [] : [['sortir', 'Sortir', 'h
    ['1. Botiga', "A la primera línia tria la botiga (codi · nom): s'obre la pantalla de botons que fa servir la seva caixa. Al costat surt quina és. Si mires una altra pantalla de la llista, surt el botó «Posar-la a la botiga» per canviar-la."],
    ['2. Articles (esquerra)', "La llista de tots els articles, de dalt a baix, amb la barra i el total. Amb el cercador de dalt es troben pel codi o pel nom. En VERMELL, els que ja són en algun botó d'aquesta pantalla (es poden tornar a posar: la caixa avisa «ja existent. Continuar?»)."],
    ['3. Grups (a dalt a la dreta)', "Els grups de la caixa (PANADERIA, BOLLERIA...). Toca'n un per veure els seus botons."],
-   ['4. Posar un article en un botó', "Clic a l'article (es posa blau) i clic a una casella buida; també es pot arrossegar. El botó agafa el codi i el nom de l'article (repartit a les 3 línies) i s'obre la seva fitxa per canviar-lo o deixar-lo com està. Si la casella ja tenia botó, pregunta abans."],
+   ['4. Posar un article en un botó', "Clic a l'article (es posa blau), ves al grup o submenú on el vols (l'article continua triat), clic a una casella buida (es posa verda amb el codi) i ✔ Acceptar a baix. Un altre clic a la casella verda la desmarca. També es pot arrossegar. El botó agafa el codi i el nom de l'article (repartit a les 3 línies) i s'obre la seva fitxa per canviar-lo o deixar-lo com està. Si la casella ja tenia botó, pregunta abans."],
    ['5. Fitxa del botó (doble clic)', "Descripció (3 línies), Color, Tarifa (en blanc = la tarifa general de la botiga), Submenú (el botó obre el submenú amb el codi del seu article; «Obrir el submenú» per posar-hi els botons), Icona Transparent, Lletra Negreta i Imatge. La paperera treu el botó; la ✓ verda desa; la ✕ o clicar fora tanca sense desar."],
    ['6. Pàgines i submenús', "Cada grup pot tenir més d'una pàgina de 25 botons (◀ ▶, «Pàgina nova»). Un clic a un botó ▸ Submenú l'obre, encara que hi hagi un article triat (l'article es manté triat per deixar-lo dins del submenú). Dins d'un submenú, «Tornar al grup» torna enrere."],
    ['7. A la caixa', "El botó ensenya la seva descripció; al tiquet surt el nom de l'article. Amb tarifa al botó, agafa aquell preu; sense, la tarifa de la caixa."],
@@ -248,6 +248,8 @@ $modMenu = !$pr || $mm;
 .cpv .pags{display:flex;gap:10px;align-items:center}
 .cpv .peub{display:flex;gap:6px;justify-content:flex-end;background:#fff3d6;padding:4px;border-radius:4px}
 .cpv .peub a,.cpv .peub button{display:flex;align-items:center;justify-content:center;width:70px;height:44px;background:#fff;border:1px solid #bbb;border-radius:4px;cursor:pointer;font-size:22px;text-decoration:none}
+.cpv .tbotons a.pend{outline:3px solid #2e9d3a;outline-offset:-3px;background:#e3f4e1!important;color:#1b5e20!important;font-size:12px!important}
+.cpv .peub button#bAcc{margin-right:auto;width:auto;padding:0 12px;gap:6px;font-size:15px;font-weight:600;color:#1b5e20}.cpv .peub button#bAcc:disabled{opacity:.35;cursor:default}
 .cpv .avis{font-size:12px;color:#555;margin:0}.cpv .dreta{gap:4px!important}.cpv .peub a,.cpv .peub button{height:38px!important}
 .finestra > .fcos > form.cbot{margin-bottom:4px;padding:3px 8px}
 @media (max-width:1000px){.cpv{grid-template-columns:1fr}.cpv .lwrap{height:320px}}
@@ -274,7 +276,7 @@ $modMenu = !$pr || $mm;
     // 2.174: el botó de submenú porta data-sm (l'adreça del submenú) per obrir-lo amb un clic
     echo '<a href="' . h($url(['pos' => $i])) . '" data-pos="' . $i . '"' . ($c && $c['tpv_pan'] ? ' data-sm="' . h($url(['sm' => (int)$c['tpv_pan'], 'n' => 1, 'pos' => 0])) . '"' : '') . ' class="' . ($c ? '' : 'buit') . ($i === $pos ? ' sel' : '') . '"' . ($st ? ' style="' . $st . '"' : '') . ' title="' . h($c ? trim(($c['tpv_art'] ? $c['tpv_art'] . ' · ' : '') . (string)($c['art_des'] ?? '')) : t('Buit')) . '">'
        . ($c ? ($im ? '<img src="' . h($im) . '" alt="" onerror="this.remove()">' : '') . '<span>' . h(implode(' ', array_filter([(string)$c['tpv_des'], (string)$c['tpv_des1'], (string)$c['tpv_des2']]))) . '</span>' . ($c['tpv_pan'] ? '<small>▸ ' . h(t('Submenú') . ' ' . $c['tpv_pan']) . '</small>' : '') : '+') . '</a>'; } ?></div>
-  <p class="avis"><?= h(t('Clic a l\'article i clic a una casella buida: s\'hi posa (o arrossega\'l). Clic a un botó ▸ Submenú: s\'obre (l\'article triat es manté). Doble clic a un botó: la seva fitxa (submenú, colors, tarifa).')) ?></p>
+  <p class="avis"><?= h(t('Clic a l\'article, clic a una casella buida (del grup o d\'un submenú) i ✔ Acceptar a baix: s\'hi posa (o arrossega\'l). Clic a un botó ▸ Submenú: s\'obre (l\'article triat es manté). Doble clic a un botó: la seva fitxa (submenú, colors, tarifa).')) ?></p>
   <?php if ($ed !== null): ?>
   <div class="pmod" onclick="if (event.target === this) location = <?= h(json_encode($url(['pos' => 0]))) ?>"><?php // 2.139: la fitxa del botó en una finestra a sobre ?>
   <?php // 2.139 (l'usuari, foto de la FITXA DE LA ICONA de FACWIN): codi de l'article + imatge; Descripció (3 línies); paperera; Color; Tarifa
@@ -314,7 +316,7 @@ $modMenu = !$pr || $mm;
    .fbpeu{text-align:center;margin-top:10px}.fbpeu button{width:110px;height:50px;background:#f3f3f3;border:1px solid #aaa;cursor:pointer}</style>
   </div>
   <?php endif; endif; ?>
-  <div class="peub"><button type="button" id="bImp" title="<?= h(t('Imprimir tots els botons de la pantalla')) ?>"><?= icona_f('imprimir', 32) ?></button><button type="button" id="bOn" title="<?= h(t('Cercar un article: en quin menú és')) ?>"><?= icona_f('llistat', 32) ?></button><a href="inici.php" class="fsortir" title="<?= h(t('Sortir')) ?>"><?= icona_f('sortir', 32) ?></a></div>
+  <div class="peub"><button type="button" id="bAcc" disabled title="<?= h(t('Acceptar: posar l\'article a la casella marcada')) ?>"><?= icona_f('ok', 30) ?> <?= h(t('Acceptar')) ?></button><button type="button" id="bImp" title="<?= h(t('Imprimir tots els botons de la pantalla')) ?>"><?= icona_f('imprimir', 32) ?></button><button type="button" id="bOn" title="<?= h(t('Cercar un article: en quin menú és')) ?>"><?= icona_f('llistat', 32) ?></button><a href="inici.php" class="fsortir" title="<?= h(t('Sortir')) ?>"><?= icona_f('sortir', 32) ?></a></div>
  </div>
 </div>
 <form method="post" id="fDrop" hidden><?= $hid(['a' => 'boto', 'd' => '', 'd1' => '', 'd2' => '', 'col' => '']) ?><input type="hidden" name="pos"><input type="hidden" name="art"></form>
@@ -354,7 +356,9 @@ $modMenu = !$pr || $mm;
     T.addEventListener('click', function (e) {
       var a = e.target.closest('[data-pos]'); if (!a) return; e.preventDefault();
       if (a.dataset.sm) { if (espera) return; espera = setTimeout(function () { espera = null; location = a.dataset.sm; }, 300); return; }
-      if (triat) { posa(a.dataset.pos, triat.dataset.a); return; }
+      // 2.175 (l'usuari: «clicar artículo, ir a buscar un espacio libre, menú o submenú, clicamos un icono vacío y lo validamos con el aceptar icono verde abajo»):
+      // amb article triat, el clic NOMÉS marca la casella (verda, amb el codi); es desa amb ✔ Acceptar
+      if (triat) { pendent(a); return; }
       T.querySelectorAll('.sel').forEach(function (x) { x.classList.remove('sel'); }); a.classList.add('sel');
     });
     T.addEventListener('dblclick', function (e) {
@@ -366,6 +370,17 @@ $modMenu = !$pr || $mm;
     T.addEventListener('dragleave', function (e) { var a = e.target.closest('[data-pos]'); if (a) a.classList.remove('over'); });
     T.addEventListener('drop', function (e) { var a = e.target.closest('[data-pos]'); if (!a) return; e.preventDefault(); var art = e.dataTransfer.getData('text/plain'); if (art) posa(a.dataset.pos, art); });
   }
+  // 2.175: casella marcada pendent d'Acceptar
+  var B = document.getElementById('bAcc'), pend = null, pendHtml = '';
+  function treuPendent() { if (pend) { pend.classList.remove('pend'); pend.innerHTML = pendHtml; } pend = null; B.disabled = true; }
+  function pendent(a) {
+    if (pend === a) { treuPendent(); return; }   // un altre clic a la mateixa casella la desmarca
+    treuPendent(); pend = a; pendHtml = a.innerHTML; a.classList.add('pend');
+    var nom = triat.querySelector('span:last-child'); a.innerHTML = '<span>' + triat.dataset.a + ' ' + (nom ? nom.textContent : '') + '</span>';
+    B.disabled = false; B.focus();
+  }
+  B.onclick = function () { if (pend && triat) posa(pend.dataset.pos, triat.dataset.a); };
+  L.addEventListener('click', function () { if (!triat) treuPendent(); else if (pend) { var p = pend; treuPendent(); pendent(p); } });
   var obre = function (art) { window.open('pantalles_imp.php?p=<?= $p ?>' + (art ? '&art=' + art : ''), '_blank', 'width=900,height=900'); };
   document.getElementById('bImp').onclick = function () { obre(0); };   // tots els botons de la pantalla
   document.getElementById('bOn').onclick = function () {                // l'usuari: «la icona de cercar un article ens dirà en quin menú és»
