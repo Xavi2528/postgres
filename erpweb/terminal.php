@@ -6,6 +6,26 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
 terminal_taula();
+/** 2.160 (l'usuari: «icono impresoras, y en impresoras icono impresiones y quién lo manda»; «si hay problema con los documentos, en una carpeta sola»):
+ *  els darrers documents enviats a imprimir des d'un terminal: hora, document, impressora, estat (o el motiu de l'error) i qui l'ha enviat. */
+function term_imp_cua(int $t, bool $nomesErrors): string {
+    $est = ['P' => '⏳ ' . t('A la cua'), 'I' => '🖨️ ' . t('Imprimint'), 'F' => '✔ ' . t('Imprès'), 'E' => '✗ ' . t('Error')];
+    $ls = q('SELECT c.id, c.creat, c.doc, c.imp, c.titol, c.estat, c.error, c.usuari, a.nom agent FROM imp_cua c LEFT JOIN imp_agent a ON a.id = c.agent WHERE c.ter = ?'
+          . ($nomesErrors ? " AND c.estat = 'E'" : '') . ' ORDER BY c.id DESC LIMIT 60', [$t]);
+    if (!$ls) return '<p class="mut">' . h($nomesErrors ? t('Cap document amb problemes.') : t('Encara no s\'ha enviat res des d\'aquest terminal.')) . '</p>';
+    $h = '<table class="dimtau"><thead><tr><th>' . h(t('Hora')) . '</th><th>' . h(t('Document')) . '</th><th>' . h(t('Impressora')) . '</th><th>' . h(t('Estat')) . '</th><th>' . h(t('Qui l\'envia')) . '</th></tr></thead><tbody>';
+    foreach ($ls as $c) {
+        $doc = isset(IMP_DOCS[$c['doc']]) ? t(IMP_DOCS[$c['doc']][1]) : ($c['doc'] === 'prova' ? t('Prova d\'impressió') : (string)$c['doc']);
+        $h .= '<tr' . ($c['estat'] === 'E' ? ' class="ko"' : '') . '><td>' . date('d/m H:i:s', strtotime((string)$c['creat'])) . '</td><td>' . h($doc) . ($c['titol'] ? ' <span class="mut">' . h((string)$c['titol']) . '</span>' : '') . '</td>'
+            . '<td>' . h((string)$c['imp']) . ($c['agent'] ? ' <span class="mut">(' . h((string)$c['agent']) . ')</span>' : '') . '</td><td>' . h($est[$c['estat']] ?? (string)$c['estat']) . ($c['error'] ? ': ' . h((string)$c['error']) : '') . '</td>'
+            . '<td>' . h((string)$c['usuari']) . '</td></tr>';
+    }
+    return $h . '</tbody></table>';
+}
+if (isset($_GET['impcua'])) {   // per refrescar les carpetes Impressions / Problemes de la finestra d'impressores
+    require_once __DIR__ . '/inc/impressores.php'; imp_taules();
+    echo term_imp_cua((int)$_GET['impcua'], !empty($_GET['err'])); exit;
+}
 const CAMPS_TERM = ['em_des' => ['t', 20], 'em_usu' => ['t', 40], 'em_emp' => ['t', 4], 'em_any' => ['t', 5], 'em_pre' => ['b'], 'em_pan' => ['n'], 'em_prov' => ['n'], 'em_ser' => ['t', 1], 'em_ser1' => ['t', 1],
                     'em_bal' => ['n'], 'em_port' => ['n'], 'em_pant' => ['n'], 'em_pantf' => ['n'], 'em_alm' => ['n'], 'em_fab' => ['n'],
                     // fitxa única de l'empresa (20/11/2026): ús del terminal, caixa de botiga i aparell
@@ -301,6 +321,11 @@ if ($tImp):
   <dialog id="dimpter" class="dimpter">
    <div class="dimcap"><b><?= icona_f('imprimir', 18) ?> <?= h(t('Impressores del terminal')) ?> <?= $tImp ?> · <?= h(trim((string)($f['em_des'] ?? ''))) ?></b><span class="sp"></span>
     <a href="impressores.php?ter=<?= $tImp ?>"><?= h(t('Obrir Impressores')) ?></a><button type="button" class="dimx" onclick="this.closest('dialog').close()" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
+  <?php $nErrI = 0; try { $nErrI = (int)(q1("SELECT COUNT(*) n FROM imp_cua WHERE ter = ? AND estat = 'E' AND creat > NOW() - INTERVAL 7 DAY", [$tImp])['n'] ?? 0); } catch (Throwable $e) {} ?>
+  <div class="dimcarp"><button type="button" class="on" data-p="tImp"><?= icona_f('imprimir', 16) ?> <?= h(t('Impressores')) ?></button>
+   <button type="button" data-p="dimImp" data-u="">🧾 <?= h(t('Impressions')) ?></button>
+   <button type="button" data-p="dimErr" data-u="&amp;err=1"<?= $nErrI ? ' class="hiha"' : '' ?>>⚠ <?= h(t('Problemes')) ?><?= $nErrI ? ' (' . $nErrI . ')' : '' ?></button></div>
+  <div class="dimllista" id="dimImp" hidden></div><div class="dimllista" id="dimErr" hidden></div>
   <?php if ($iAg === null): ?><p class="mut"><?= h(t('No s\'han pogut llegir les impressores.')) ?></p>
   <?php else: ?>
    <div class="dimcols" id="tImp" style="grid-template-columns:repeat(<?= count($iPg) ?>,minmax(0,1fr))">
@@ -325,11 +350,25 @@ if ($tImp):
    .dimcols{display:grid;gap:10px;min-height:0;overflow:hidden}.dimcols section{min-width:0}.dimcols h4{margin:0 0 4px;padding:3px 6px;background:#fbf5ea;color:#7a4a12;font-size:13px}
    .dimdoc{border-bottom:1px solid #eee5d6;padding:3px 2px 4px;font-size:12px}.dimnom{font-weight:600;margin-bottom:2px}.dimdoc select{font-size:12px;width:100%;box-sizing:border-box}
    .dimfila{display:flex;gap:8px;align-items:center;margin-top:2px;flex-wrap:wrap}.dimfila .smode{width:auto;flex:1}.dimfila input.cop{width:42px;font-size:12px}
-   .dimpter .iok{color:#2e7d32;font-weight:400}.dimpter .iok.ko{color:#b3261e}.dimpeu{margin:6px 0 0;font-size:11px}</style>
+   .dimpter .iok{color:#2e7d32;font-weight:400}.dimpter .iok.ko{color:#b3261e}.dimpeu{margin:6px 0 0;font-size:11px}
+   .dimcarp{display:flex;gap:2px;border-bottom:2px solid #c9a46b;margin-bottom:6px}.dimcarp button{border:1px solid #c9a46b;border-bottom:0;background:#efe6d6;padding:4px 12px;border-radius:5px 5px 0 0;cursor:pointer;font:inherit;display:inline-flex;align-items:center;gap:4px}
+   .dimcarp button.on{background:#fff;font-weight:700;margin-bottom:-2px;border-bottom:2px solid #fff}.dimcarp button.hiha{color:#b3261e;font-weight:700}
+   .dimllista{overflow:auto;min-height:0;flex:1}.dimtau{border-collapse:collapse;width:100%;font-size:12px}.dimtau th,.dimtau td{border-bottom:1px solid #eee5d6;padding:3px 6px;text-align:left;vertical-align:top}
+   .dimtau th{background:#f4ede2;position:sticky;top:0}.dimtau tr.ko td{color:#b3261e}</style>
   <script>
   (function () {
     var tb = document.getElementById('tImp'), dlg = document.getElementById('dimpter'), bi = document.getElementById('bimpter');
     if (bi && dlg) bi.addEventListener('click', function () { dlg.showModal(); });
+    // 2.160: carpetes Impressores / Impressions / Problemes (les dues últimes es llegeixen en obrir-les)
+    var cp = dlg && dlg.querySelector('.dimcarp');
+    if (cp) cp.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-p]'); if (!b) return;
+      cp.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      ['tImp', 'dimImp', 'dimErr'].forEach(function (id) { var el = document.getElementById(id); if (el) el.hidden = id !== b.dataset.p; });
+      var pe = dlg.querySelector('.dimpeu'); if (pe) pe.hidden = b.dataset.p !== 'tImp';
+      if (b.dataset.u !== undefined) { var el = document.getElementById(b.dataset.p); el.innerHTML = '<p class="mut">…</p>';
+        fetch('terminal.php?impcua=<?= $tImp ?>' + b.dataset.u.replace('&amp;', '&'), { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (h) { el.innerHTML = h; }).catch(function () { el.innerHTML = '<p class="mut">Sense connexió</p>'; }); }
+    });
     if (!tb) return;
     var csrf = <?= json_encode(csrf()) ?>, TER = <?= $tImp ?>;
     tb.addEventListener('change', function (e) {
