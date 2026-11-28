@@ -417,7 +417,8 @@
       var fm = d.querySelector('form.dcos');
       // 2.169: el document que es veu o l'últim que s'ha vist (només el número; les dates en blanc); si no se n'ha vist cap, tot en blanc
       var v = vist();
-      fm.ser.value = v ? v.ser : (dir.dataset.ser || ''); fm.n1.value = v ? v.num : ''; fm.n2.value = v ? v.num : ''; fm.f1.value = ''; fm.f2.value = '';
+      // 2.170 (l'usuari: «cuando estamos en un albarán y mandamos imprimir, se rellena tanto el número como las fechas»)
+      fm.ser.value = v ? v.ser : (dir.dataset.ser || ''); fm.n1.value = v ? v.num : ''; fm.n2.value = v ? v.num : ''; fm.f1.value = v ? (v.fec || '') : ''; fm.f2.value = v ? (v.fec || '') : '';
       d.showModal(); fm.n1.focus(); if (fm.n1.value) fm.n1.select();
     });
   })();
