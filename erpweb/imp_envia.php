@@ -27,6 +27,10 @@ try {
         if (strlen($html) > 12 * 1024 * 1024) json_out(['error' => t('El document és massa gran.')]);
         if ($html === '' && $text === '') json_out(['error' => t('El document és buit.')]);
         $usu = (string)($_SESSION['usuari'] ?? $_SESSION['treb_nom'] ?? '');
+        // 2.161 (l'usuari: «también la dependienta»): a la caixa, la dependienta que hi ha posada (la diu la pàgina)
+        $dep = mb_substr(trim(preg_replace('/\s+/', ' ', (string)($_POST['qui'] ?? ''))), 0, 30);
+        if ($dep !== '' && $dep !== '—') $usu = $dep . ($usu !== '' && $usu !== $dep ? ' · ' . $usu : '');
+        $usu = mb_substr($usu, 0, 40);
         $id = imp_a_la_cua($as, $doc, $ter, $html, $text, (string)($_POST['titol'] ?? ''), $usu);
         json_out(['ok' => 1, 'id' => $id, 'imp' => $as['imp'], 'pc' => $as['agent_nom']]);
     }

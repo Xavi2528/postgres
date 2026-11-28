@@ -42,6 +42,7 @@
   function marc(url, doc) {
     if (!document.body || !potMarc(doc || docDe(window))) return null;
     var f = document.createElement('iframe'); f.dataset.f360ocult = '1'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    var q = dependenta(window); if (q) f.dataset.qui = q;
     f.style.cssText = 'position:fixed;left:-10000px;top:0;width:820px;height:1160px;border:0;opacity:0;pointer-events:none';
     document.body.appendChild(f);
     var w = f.contentWindow;
@@ -105,6 +106,13 @@
       }, 1000);
     })();
   }
+  // 2.161 (l'usuari: «también la dependienta»): el nom de la dependienta de la caixa (#cajNom), a la pàgina o a la que l'ha obert (marc amagat)
+  function dependenta(w) {
+    try { if (w.frameElement && w.frameElement.dataset.qui) return w.frameElement.dataset.qui; } catch (e) {}   // la que hi havia en obrir-lo (després la caixa ja passa a la següent)
+    var ws = [w]; try { if (w.parent && w.parent !== w) ws.push(w.parent); } catch (e) {} try { if (w.opener) ws.push(w.opener); } catch (e) {}
+    for (var i = 0; i < ws.length; i++) { try { var el = ws[i].document.getElementById('cajNom'); if (el && el.textContent.trim() && el.textContent.trim() !== '—') return el.textContent.trim(); } catch (e) {} }
+    return '';
+  }
   function imprimir(w, original) {
     var doc = docDe(w);
     w.__f360imprimit = true;   // el marc amagat sap que la pàgina s'ha imprès (si no, s'ensenya)
@@ -115,6 +123,7 @@
       avis(w, '🖨️ Enviant a ' + on + '...');
       var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || '');
       fd.append('html', html(w)); fd.append('text', text(w));
+      fd.append('qui', dependenta(w));   // 2.161: a la caixa, la dependienta que hi ha posada
       return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
         if (r.ok) { avis(w, '🖨️ Enviat a ' + on); seguiment(w, r.id, on); return; }
         if (r.cap) { original(); return; }
