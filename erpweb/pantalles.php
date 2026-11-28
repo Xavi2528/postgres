@@ -305,6 +305,8 @@ $modMenu = (bool)$mm;
    <div class="fbcap"><b><?= h(t('Botó')) ?> <?= $pos ?></b><a href="<?= h($url(['pos' => 0])) ?>" class="fbx" title="<?= h(t('Tancar')) ?>">✕</a></div>
    <div class="fbdal"><input type="number" name="art" value="<?= h((string)$ed['tpv_art']) ?>" min="1" required class="n" style="width:8em" placeholder="<?= h(t('Article')) ?>" title="<?= h(t('Codi de l\'article')) ?>">
     <span class="mut"><?= h((string)($ed['art_des'] ?? '')) ?></span>
+    <?php // 2.182: la fitxa de l'article; en desar (o sortir) torna aquí, a la pantalla
+    if (!empty($ed['tpv_art'])): ?><a href="articles.php?c=<?= (int)$ed['tpv_art'] ?>&amp;torna=<?= h(rawurlencode($url(['pos' => 0]))) ?>" title="<?= h(t('Obrir la fitxa de l\'article; en desar torna a la pantalla')) ?>">✎ <?= h(t('Fitxa de l\'article')) ?></a><?php endif; ?>
     <div class="fbimg"><?= $eim ? '<img src="' . h($eim) . '" alt="" onerror="this.remove()">' : '' ?></div></div>
    <fieldset class="fbcos">
     <div class="fbfila"><div><label><?= h(t('Descripció')) ?></label>

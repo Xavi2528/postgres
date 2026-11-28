@@ -81,6 +81,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if ($def) env_sync_articles($def);
             }
             db()->commit();
+            // 2.182 (l'usuari: «estamos modificando un artículo de la pantalla, se ha de ir otra vez a la pantalla»): obert des de Configuració Pantalla → hi torna
+            $torna = (string)($_POST['torna'] ?? '');
+            if ($torna !== '' && preg_match('/^pantalles\.php\?[\w=&%.-]*$/', $torna)) { header('Location: ' . $torna); exit; }
             if (!empty($_POST['seguent'])) { header('Location: articles.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
             $msg = $existeix ? 'Article desat.' : 'Article donat d\'alta.';
         }
@@ -132,7 +135,8 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 <?php else: ?>
 <form method="post" id="fitxa" class="fitxa" action="articles.php?c=<?= $cod ?>" <?= $buida ? 'data-buida="1"' : ($f ? 'data-blanc="articles.php" data-oblig="art_des"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>" data-desar-directe="1"<?php /* 2.181 (l'usuari): la ✓ verda grava sense preguntar */ ?>
       data-msg-esc="<?= h(t('Vols desar els canvis de l\'article? (Sí = desar, No = sortir sense desar)')) ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" id="seguent" value="">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" id="seguent" value=""><?php $tornaP = (string)($_GET['torna'] ?? $_POST['torna'] ?? ''); if ($tornaP !== '' && preg_match('/^pantalles\.php\?[\w=&%.-]*$/', $tornaP)): ?><input type="hidden" name="torna" value="<?= h($tornaP) ?>">
+<script>document.addEventListener('DOMContentLoaded', function () { document.querySelectorAll('.finestra .feines a.fsortir, .finestra .ftancar').forEach(function (a) { a.setAttribute('href', <?= json_encode($tornaP) ?>); }); });</script><?php endif; ?>
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
 <?php
     $ivas = []; try { foreach (q('SELECT g_cod, tpci, g_des FROM tiva ORDER BY g_cod') as $x) $ivas[(string)$x['g_cod']] = rtrim(rtrim(number_format((float)$x['tpci'], 2, '.', ''), '0'), '.') . ' %'; } catch (Throwable $e) {}
