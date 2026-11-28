@@ -19,23 +19,29 @@ if (empty($_GET['senzill'])) {
         if ($r && $r['falten']) $avisMotor = t('Falta pujar el format') . ': ' . implode(', ', $r['falten']) . ' (' . t('Utilitats > Pujar formats d\'impressió') . ')';
     } catch (Throwable $e) { error_log('erpweb motor impressio: ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine()); $avisMotor = t('Error del motor d\'impressió') . ': ' . $e->getMessage(); }
 }
-$cab = null; $lin = []; $cli = null; $emp = null; $err = '';
+// 2.168 (l'usuari: «he enviado tres albaranes y solo ha hecho el primero»; «el salto de página no»): l'albarà senzill (sense format) fa
+// TOTS els albarans demanats (?ks=), cadascun a pàgina nova; si les línies no caben en un full, «Suma i segueix» a baix, i al full següent
+// la capçalera de l'albarà i «Suma anterior».
+$docs = []; $err = '';
 try {
-    if ($k === '' && !empty($_GET['ks'])) {   // sense format: el primer
-        $k0 = explode(',', (string)$_GET['ks'])[0];
-        if (preg_match('/^(\d{4})\.([A-Za-z0-9]+)$/', $k0, $mk)) { $any = (int)$mk[1]; $k = $mk[2]; } else $k = (string)preg_replace('/[^A-Za-z0-9]/', '', $k0);
+    $claus = $k !== '' ? [$k] : array_values(array_filter(array_map('trim', explode(',', (string)($_GET['ks'] ?? '')))));
+    $emp = ficha_empresa();
+    foreach ($claus as $k0) {
+        $anyD = $any; $kd = $k0;
+        if (preg_match('/^(\d{4})\.([A-Za-z0-9]+)$/', $k0, $mk)) { $anyD = (int)$mk[1]; $kd = $mk[2]; } else $kd = (string)preg_replace('/[^A-Za-z0-9]/', '', $k0);
+        $cab = q1("SELECT * FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$anyD, $kd]);
+        if (!$cab) continue;
+        $docs[] = ['cab' => $cab, 'lin' => q("SELECT * FROM `$TL` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$anyD, $kd]),
+                   'cli' => q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']])];
     }
-    $cab = q1("SELECT * FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $k]);
-    if ($cab) {
-        $lin = q("SELECT * FROM `$TL` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]);
-        $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]);
-        $emp = ficha_empresa();
-    } else $err = t('Aquest albarà no existeix.');
+    if (!$docs) $err = t('Aquest albarà no existeix.');
 } catch (Throwable $e) { error_log('erpweb albara_imp: ' . $e->getMessage()); $err = motivo_bd($e); }
 $m = fn($x, $d = 2) => number_format((float)$x, $d, ',', '.');
 $q = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ',');
+const ALB_PER_FULL = 34;    // línies en un full que continua
+const ALB_AL_DARRER = 28;   // línies al darrer full (hi van els totals)
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
-<title><?= h(t('Albarà') . ' ' . ($cab ? $cab['alb_serie'] . '-' . $cab['alb_num'] : '')) ?></title><?= imp_script() ?>
+<title><?= h($NOMDOC . ' ' . implode(', ', array_map(fn($d) => $d['cab']['alb_serie'] . '-' . $d['cab']['alb_num'], $docs))) ?></title><?= imp_script() ?>
 <style>
   @page{size:A4;margin:12mm}
   body{font:12px/1.35 Arial,Helvetica,sans-serif;color:#000;margin:0;background:#525659}
@@ -55,18 +61,27 @@ $q = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ',');
   .tot{display:flex;justify-content:flex-end;gap:0;margin-top:10px}
   .tot table{width:auto}.tot th,.tot td{border:1px solid #000;padding:3px 8px}
   .gran{font-size:16px;font-weight:700}
-  @media print{body{background:#fff}.full{box-shadow:none;margin:0;width:auto;min-height:0;padding:0}.eines{display:none}}
+  tr.seg td{border-top:1px solid #000;border-bottom:0;font-style:italic;font-weight:700;padding-top:4px}
+  tr.ant td{font-style:italic;font-weight:700;border-bottom:1px solid #000}
+  .pag{text-align:right;font-size:10px;color:#444;margin-top:4px}
+  @media print{body{background:#fff}.full{box-shadow:none;margin:0;width:auto;min-height:0;padding:0;break-after:page}.full:last-of-type{break-after:auto}.eines{display:none}}
 </style></head><body<?= !empty($_GET['imprimir']) && !$err ? ' onload="setTimeout(function(){window.print()},300)"' : '' ?>>
 <?php if ($err): ?><div class="full"><p><?= h($err) ?></p></div>
 <?php else: ?>
 <div class="eines"><button type="button" onclick="window.print()"><?= h(t('Imprimir')) ?></button><?php if ($avisMotor): ?><span style="color:#ffd27a;margin-left:14px;font:13px Arial"><?= h($avisMotor) ?></span><?php endif; ?></div>
+<?php foreach ($docs as $D): $cab = $D['cab']; $cli = $D['cli'];
+    // fulls: els que continuen porten ALB_PER_FULL línies; el darrer, com a molt ALB_AL_DARRER (hi van els totals)
+    $fulls = []; $resta = $D['lin'];
+    while (count($resta) > ALB_AL_DARRER) { $n = min(ALB_PER_FULL, count($resta)); if ($n === count($resta)) $n = count($resta) - 1; $fulls[] = array_splice($resta, 0, $n); }
+    $fulls[] = $resta; $nf = count($fulls); $suma = 0.0;
+    foreach ($fulls as $ix => $ls): ?>
 <div class="full">
   <div class="cap">
     <div class="emp"><b><?= h($emp['em_nom'] ?? '') ?></b><br><?= h($emp['em_dir'] ?? '') ?><br><?= h($emp['em_pob'] ?? '') ?><br>NIF <?= h($emp['em_dni'] ?? '') ?><?= !empty($emp['em_te1']) ? '<br>Tel. ' . h($emp['em_te1']) : '' ?></div>
     <div class="cli"><b><?= h($cli['cli_raz'] ?? '') ?></b><br><?= h($cli['cli_nom'] ?? '') ?><br><?= h($cli['cli_dom'] ?? '') ?><br><?= h(trim(($cli['cli_cpo'] ?? '') . ' ' . ($cli['cli_pob'] ?? ''))) ?><?= !empty($cli['cli_dni']) ? '<br>NIF ' . h($cli['cli_dni']) : '' ?></div>
   </div>
   <div class="doc">
-    <div><small><?= h(t('Albarà')) ?></small><b><?= h($cab['alb_serie'] . '-' . $cab['alb_num']) ?></b></div>
+    <div><small><?= h($NOMDOC) ?></small><b><?= h($cab['alb_serie'] . '-' . $cab['alb_num']) ?></b></div>
     <div><small><?= h(t('Data')) ?></small><?= h(date('d/m/Y', strtotime((string)$cab['alb_fec']))) ?></div>
     <div><small><?= h(t('Client')) ?></small><?= h($cab['alb_cli']) ?></div>
     <div><small><?= h(t('Viatge')) ?></small><?= h($cab['alb_via'] ?? '') ?></div>
@@ -74,17 +89,23 @@ $q = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ',');
   </div>
   <table><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th>
     <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Import')) ?></th></tr></thead><tbody>
-  <?php foreach ($lin as $l): ?>
+  <?php if ($ix > 0): ?><tr class="ant"><td colspan="7"><?= h(t('Suma anterior')) ?></td><td class="n"><?= h($m($suma)) ?></td></tr><?php endif; ?>
+  <?php foreach ($ls as $l): $suma += (float)$l['lin_imp']; ?>
     <tr><td><?= h($l['lin_art']) ?></td><td><?= h($l['lin_des']) ?></td><td class="n"><?= h($q($l['lin_can'])) ?></td><td class="n"><?= (float)$l['lin_dev'] ? h($q($l['lin_dev'])) : '' ?></td>
       <td class="n"><?= h($m($l['lin_pre'])) ?></td><td class="n"><?= (float)$l['lin_dto'] ? h($m($l['lin_dto'])) : '' ?></td><td class="n"><?= h((float)$l['lin_iva']) ?>%</td><td class="n"><?= h($m($l['lin_imp'])) ?></td></tr>
   <?php endforeach; ?>
+  <?php if ($ix < $nf - 1): ?><tr class="seg"><td colspan="7"><?= h(t('Suma i segueix')) ?> ...</td><td class="n"><?= h($m($suma)) ?></td></tr><?php endif; ?>
   </tbody></table>
+  <?php if ($ix === $nf - 1): ?>
   <div class="tot"><table><tr><th><?= h(t('Base Imp.')) ?></th><th><?= h(t('I.V.A.')) ?></th><th><?= h(t('Quota')) ?></th></tr>
   <?php for ($j = 1; $j <= 3; $j++) if ((float)($cab["alb_bru$j"] ?? 0) != 0): ?>
     <tr><td class="n"><?= h($m($cab["alb_bim$j"])) ?></td><td class="n"><?= h((float)$cab["alb_tiva$j"]) ?>%</td><td class="n"><?= h($m($cab["alb_iva$j"])) ?></td></tr>
   <?php endif; ?>
     <?php if ((float)($cab['alb_des'] ?? 0)): ?><tr><td colspan="2"><?= h(t('Descompte')) ?></td><td class="n">-<?= h($m($cab['alb_des'])) ?></td></tr><?php endif; ?>
     <tr><td colspan="2" class="gran"><?= h(t('Total')) ?></td><td class="n gran"><?= h($m($cab['alb_pts'])) ?> €</td></tr></table></div>
+  <?php endif; ?>
+  <?php if ($nf > 1): ?><p class="pag"><?= h(t('Full')) ?> <?= $ix + 1 ?> / <?= $nf ?></p><?php endif; ?>
 </div>
+<?php endforeach; endforeach; ?>
 <?php endif; ?>
 </body></html>

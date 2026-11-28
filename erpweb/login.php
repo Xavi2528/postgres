@@ -54,6 +54,18 @@ $demanar = function () use ($controlAparell, &$aparell, &$okDesb, $m, $faltaMarc
     return true;
 };
 $okDesb = isset($_GET['autoritzat']) && $aparell ? 'Aquest ordinador ja està autoritzat. Ara entra amb el teu usuari i la teva clau.' : '';
+/** Llau mestra: aquest ordinador queda autoritzat ara mateix com a terminal d'Oficina (o d'Obrador). Torna el número de terminal. */
+$altaMestra = function () use ($m, &$aparell): int {
+    $pc = mb_substr(trim((string)($_POST['pc'] ?? '')), 0, 40);
+    $us = $m === 'obrador' ? 'em_obr' : 'em_ofi';
+    // un aparell = UN terminal amb diversos usos: si ja és un terminal (p. ex. una caixa de botiga), s'hi afegeix l'ús
+    $meu = q1('SELECT em_ter FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [disp_token()]);
+    if ($meu) { $n = (int)$meu['em_ter']; ex("UPDATE terminal SET $us = 1, em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?", [$pc !== '' ? $pc : null, $n]); }
+    else { $n = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
+        ex("INSERT INTO terminal (em_ter, em_des, $us, em_pc, em_emp, em_any) VALUES (?, ?, 1, ?, ?, ?)", [$n, mb_substr($pc !== '' ? $pc : ($m === 'obrador' ? 'Obrador ' : 'Oficina ') . $n, 0, 20), $pc !== '' ? $pc : null, (string)cfg('empresa'), (string)date('Y')]); }
+    terminal_apuntar($n); $aparell = terminal_aparell_oficina();
+    return $n;
+};
 /** Entra el treballador ja comprovat (usuari i clau bons, aparell autoritzat i amb permís en aquest terminal). */
 $entraTreb = function (array $tr, string $mode) use ($posaTerm): void {
     session_regenerate_id(true);
@@ -78,6 +90,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
         registre('tancar_sessio', 'en entrar ha tret la seva altra sessió ' . ($appE === 'OBR' ? 'de l\'Obrador' : 'de l\'Oficina') . ': ' . $desc, (string)$tr['g_des']);
         $entraTreb($tr, (string)$p['mode']);
     }
+} elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['clau_alta'])) {
+    // 2.168 (l'usuari: «al entrar en cangirabent.es no me da de alta los terminales con la llave maestra»; «tendría de tener la clau en las tres
+    // entradas»): icona 🔑 Clau, com a la caixa: amb la llau mestra aquest ordinador queda donat d'alta com a terminal d'Oficina / Obrador
+    csrf_check();
+    if (freno_bloqueado('mestra')) $err = 'Massa intents amb la llave mestra. Espera 15 minuts.';
+    elseif (!es_maestra((string)($_POST['maestra'] ?? ''))) { freno_fallo('mestra'); usleep(600000); $err = 'Llave mestra incorrecta.'; }
+    else {
+        freno_ok('mestra');
+        if (!$controlAparell) $okDesb = 'En aquesta instal·lació no cal donar d\'alta l\'ordinador: entra amb el teu usuari i la teva clau.';
+        elseif ($aparell && !$faltaMarcaAp()) $okDesb = 'Aquest ordinador ja és el terminal ' . (int)$aparell['em_ter'] . ' (' . trim((string)$aparell['em_des']) . '). Entra amb el teu usuari i la teva clau.';
+        else { $n = $altaMestra(); registre('terminal_autoritzat', 'llau mestra (icona Clau) · terminal ' . $n . ' · ' . ($m === 'obrador' ? 'Obrador' : 'Oficina')); header('Location: login.php?autoritzat=1' . ($m !== '' ? '&m=' . $m : '')); exit; }
+    }
 } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desbloquear'])) {   // entrada bloquejada: es treu amb la llave mestra (fre propi)
     csrf_check();
     if (!freno_bloqueado('mestra') && es_maestra((string)($_POST['maestra'] ?? ''))) { freno_ok('mestra'); freno_ok(); $okDesb = 'Entrada desbloquejada. Ja pots entrar.'; }
@@ -98,14 +122,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
         // 1.58 (l'usuari): també si l'aparell ja és terminal però li falta la marca de l'entrada triada (p. ex. el PC de l'Oficina, a l'Obrador)
         $faltaMarca = $aparell && (($m === 'obrador' && !term_es_obrador($aparell)) || ($m === 'oficina' && (int)($aparell['em_ofi'] ?? 0) !== 1));
         if ($controlAparell && (!$aparell || $faltaMarca)) {   // llau mestra: aquest ordinador queda autoritzat ara mateix com a terminal d'Oficina (o d'Obrador)
-            $pc = mb_substr(trim((string)($_POST['pc'] ?? '')), 0, 40);
-            $us = $m === 'obrador' ? 'em_obr' : 'em_ofi';
-            // un aparell = UN terminal amb diversos usos: si ja és un terminal (p. ex. una caixa de botiga), s'hi afegeix l'ús
-            $meu = q1('SELECT em_ter FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [disp_token()]);
-            if ($meu) { $n = (int)$meu['em_ter']; ex("UPDATE terminal SET $us = 1, em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?", [$pc !== '' ? $pc : null, $n]); }
-            else { $n = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
-                ex("INSERT INTO terminal (em_ter, em_des, $us, em_pc, em_emp, em_any) VALUES (?, ?, 1, ?, ?, ?)", [$n, mb_substr($pc !== '' ? $pc : ($m === 'obrador' ? 'Obrador ' : 'Oficina ') . $n, 0, 20), $pc !== '' ? $pc : null, (string)cfg('empresa'), (string)date('Y')]); }
-            terminal_apuntar($n); $aparell = terminal_aparell_oficina();
+            $n = $altaMestra();
             // 22/11/2026 (l'usuari): la llau mestra només autoritza l'aparell; per entrar cal el teu usuari i la teva clau
             // (si encara cap treballador no pot entrar amb la seva clau, es continua entrant com abans perquè ningú no quedi fora)
             if (!clau_general_activa()) {
@@ -250,6 +267,24 @@ document.addEventListener('DOMContentLoaded', function () {
 <p class="mut"><a href="../">← Portada</a> · v<?= h(ERP_VERSION) ?></p>
 </form>
 <?php if ($okDesb) echo '<p class="okmsg" role="status" style="text-align:center"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
+<?php // 2.168: icona 🔑 Clau (com a l'entrada de la caixa): donar d'alta aquest ordinador amb la llau mestra ?>
+<button type="button" id="bclau" class="bclau" title="Clau: donar d'alta aquest ordinador amb la llau mestra" aria-label="Clau">🔑</button>
+<dialog id="dclau" class="dclauent"><form method="post" autocomplete="off">
+ <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="clau_alta" value="1"><input type="hidden" name="m" value="<?= h($m) ?>">
+ <h3>🔑 Clau</h3>
+ <p class="mut"><?= h($aparell && !$faltaMarcaAp() ? 'Aquest ordinador ja és el terminal ' . (int)$aparell['em_ter'] . '.' : 'Amb la llau mestra, aquest ordinador queda donat d\'alta ara mateix com a terminal ' . ($m === 'obrador' ? 'de l\'Obrador' : 'de l\'Oficina') . '.') ?></p>
+ <?php if (!$aparell): ?><label>Nom d'aquest ordinador<input name="pc" maxlength="40" placeholder="p. ex. OFICINA-PC1"></label><?php endif; ?>
+ <label>Llau mestra<span class="clauf"><input name="maestra" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore required><button type="button" class="ull" title="Veure">👁</button></span></label>
+ <p class="botons"><button type="button" class="sec" onclick="this.closest('dialog').close()">Cancel·lar</button> <button>Acceptar</button></p>
+</form></dialog>
+<style>.bclau{position:fixed;left:8px;top:8px;border:0;background:transparent;font-size:22px;opacity:.3;cursor:pointer;z-index:50}.bclau:hover,.bclau:focus{opacity:1}
+ .dclauent{border:1px solid #c9a46b;border-radius:8px;padding:14px 18px;max-width:360px}.dclauent h3{margin:0 0 6px}.dclauent label{display:flex;flex-direction:column;gap:3px;margin:8px 0}
+ .dclauent .clauf{display:flex;gap:4px}.dclauent .clauf input{flex:1;font-size:16px}.dclauent .botons{text-align:right;margin:10px 0 0}</style>
+<script>(function () {
+  var d = document.getElementById('dclau'), b = document.getElementById('bclau'); if (!d || !b) return;
+  b.addEventListener('click', function () { d.showModal(); var i = d.querySelector('input[name=pc]') || d.querySelector('input[name=maestra]'); i.focus(); });
+  d.querySelector('.ull').addEventListener('click', function () { var i = d.querySelector('input[name=maestra]'); i.classList.toggle('pwd'); i.focus(); });
+})();</script>
 <?php if (freno_bloqueado()): ?>
 <form method="post" class="caixa" autocomplete="off" style="margin-top:12px"><h2>🔒 Entrada bloquejada</h2>
 <p>Massa intents fallits. Es desbloqueja sola 15 minuts després de l'últim error, o ara amb la llave mestra:</p>
