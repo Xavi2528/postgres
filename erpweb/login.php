@@ -266,6 +266,51 @@ document.addEventListener('DOMContentLoaded', function () {
 <button>Entrar</button>
 <p class="mut"><a href="../">← Portada</a> · v<?= h(ERP_VERSION) ?></p>
 </form>
+<?php if ($m === 'obrador'): // 2.192 (l'usuari: «la entrada del obrador tiene que ser igual que la de la tienda: usuarios y teclado numérico, es un táctil») ?>
+<div class="pin-k obpin" id="obPin" hidden><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Esborrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Acceptar ⏎</button></div>
+<style>
+/* com l'entrada de la botiga: a l'esquerra obradors i treballadors (icones); a la dreta Usuari, Clau, Entrar i el teclat numèric */
+form.entobrador.obgrid{width:min(1100px,98vw);max-width:none}
+.obgrid .obcols{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+.obgrid .obesq{min-width:0}.obgrid .obdre{border-left:2px solid #e3d3b8;padding-left:16px;display:flex;flex-direction:column;gap:6px}
+.obgrid .obdre input{font-size:24px;padding:6px 10px}.obgrid .obdre button:not([data-k]){font-size:20px;padding:10px}
+.obgrid .entusu{font-size:18px}
+.obpin{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;user-select:none;-webkit-user-select:none}
+.obpin button{min-height:66px;font:800 30px system-ui,sans-serif;color:#000;background:#fff;border:2px solid #9db6dc;border-radius:8px;cursor:pointer;padding:0;touch-action:manipulation}
+.obpin button.sec{font-size:17px;font-weight:700}.obpin button.okk{font-size:17px;font-weight:800;background:#c8efc9;border-color:#2e9d3a;color:#000}
+.obpin button:active{background:#ffe3b0}
+.obgrid .obdre input.actiu{outline:3px solid #e09a00}
+@media (max-width:760px){.obgrid .obcols{grid-template-columns:1fr}.obgrid .obdre{border-left:0;padding-left:0}}
+</style>
+<script>
+(function () {
+  var f = document.querySelector('form.entobrador'), k = document.getElementById('obPin'); if (!f || !k) return;
+  var u = f.querySelector('input[name=usuari]'), c = f.querySelector('input[name=clave]'); if (!u || !c) return;
+  // dues columnes: esquerra = obradors i treballadors; dreta = la resta (Usuari, Clau, Entrar...) + teclat
+  var cols = document.createElement('div'); cols.className = 'obcols';
+  var esq = document.createElement('div'), dre = document.createElement('div'); esq.className = 'obesq'; dre.className = 'obdre';
+  var hiEsq = [].slice.call(f.querySelectorAll(':scope > .entobrs, :scope > .enttit2, :scope > .entusus'));
+  if (!hiEsq.length) return;
+  var primer = hiEsq[0]; f.insertBefore(cols, primer); cols.appendChild(esq); cols.appendChild(dre);
+  hiEsq.forEach(function (x) { esq.appendChild(x); });
+  [].slice.call(f.children).forEach(function (x) { if (x === cols || x.tagName === 'H1' || x.tagName === 'SCRIPT' || (x.tagName === 'INPUT' && x.type === 'hidden') || x.classList.contains('err')) return;
+    if (x.classList.contains('mut') && x.querySelector('a[href="../"]')) return; dre.appendChild(x); });
+  dre.appendChild(k); k.hidden = false; f.classList.add('obgrid');
+  // a la pantalla tàctil, sense el teclat del sistema (es fa servir el numèric)
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches) { u.setAttribute('inputmode', 'none'); c.setAttribute('inputmode', 'none'); }
+  var camp = document.activeElement === c ? c : u;
+  function marca(i) { camp = i; [u, c].forEach(function (x) { x.classList.toggle('actiu', x === i); }); }
+  [u, c].forEach(function (i) { i.addEventListener('focus', function () { marca(i); }); });
+  // tocar un treballador posa el seu codi i passa a la Clau
+  esq.addEventListener('click', function (e) { if (e.target.closest('.entusu:not(.entobr)')) setTimeout(function () { marca(c); }, 0); });
+  k.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); var v = b.dataset.k;
+    if (v === 'ok') { if (camp === u) { u.dispatchEvent(new Event('input', {bubbles: true})); marca(c); c.focus({preventScroll: true}); return; }
+      var s = f.querySelector('button:not([type])'); if (f.requestSubmit) f.requestSubmit(s || undefined); else f.submit(); return; }
+    camp.value = v === 'del' ? camp.value.slice(0, -1) : camp.value + v; camp.dispatchEvent(new Event('input', {bubbles: true})); camp.focus({preventScroll: true}); });
+  marca(camp);
+})();
+</script>
+<?php endif; ?>
 <?php if ($okDesb) echo '<p class="okmsg" role="status" style="text-align:center"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
 <?php // 2.168: icona 🔑 Clau (com a l'entrada de la caixa): donar d'alta aquest ordinador amb la llau mestra ?>
 <button type="button" id="bclau" class="bclau" title="Clau: donar d'alta aquest ordinador amb la llau mestra" aria-label="Clau">🔑</button>
