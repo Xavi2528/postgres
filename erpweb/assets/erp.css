@@ -33,6 +33,13 @@ nav.menus{display:flex;flex-wrap:wrap;background:#fff;border-bottom:1px solid va
 .drop .op.on{font-weight:700}
 .drop .op.off{color:var(--off);cursor:default}
 .drop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+/* 2.193: submenús (com FACWIN: fletxa › i s'obre al costat) */
+.drop .sub{position:relative}
+.drop .opsub{cursor:default;padding-right:30px;position:relative}
+.drop .opsub::after{content:'›';position:absolute;right:10px;top:50%;transform:translateY(-55%);font-size:18px}
+.drop .sub:hover>.opsub,.drop .sub.obert>.opsub,.drop .sub:focus-within>.opsub{background:var(--ac2)}
+.menu .drop .drop2{display:none;left:100%;top:-5px}
+.menu.abierto .drop .sub:hover>.drop2,.menu.abierto .drop .sub.obert>.drop2,.menu.abierto .drop .sub:focus-within>.drop2{display:block}
 .barra{display:flex;flex-wrap:nowrap;align-items:stretch;gap:2px;background:#fbfaf7;border-bottom:1px solid var(--line);padding:4px 6px;overflow:hidden}
 /* Els botons s'estrenyen si la finestra és petita: sempre en una sola fila, com FACWIN */
 .bt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:0 1 92px;min-width:54px;overflow:hidden;padding:4px 2px;border-radius:6px;text-align:center;font-size:12px;color:#22427a;text-decoration:none}

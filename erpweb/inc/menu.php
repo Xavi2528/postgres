@@ -30,12 +30,26 @@ const MENUS = [
 
                         ['Llistat General Factures', 'llistgen.php'], ['Informes Anuals', 'informes.php?m=tes'], '-', ['Apunts Predefinits', 'predefinits.php'], ['Llistat Apunts Predefinits', 'predefinits.php?llistat=1', 'nova'], '-',
                         ['Utilitats d\'Apunts', 'utilapunts.php'], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
-    'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'], ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-', ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des'], '-', ['Utilitats Botigues', 'fitxes_tpv.php?g=tpv', 'nova'],
-                       // 25/11/2026 (l'usuari: «en FACWIN l'APPCC està feta, a l'Oficina»): com el menú Tiendas > APPCC de FACWIN (Configuració, Tasca, Llistat Resposta tasca)
-                       '-', ['APPCC · Configuració', 'appcc.php?m=conf', 'nova'], ['APPCC · Tasca', 'appcc.php?m=cat', 'nova'], ['APPCC · Llistat Resposta tasca', 'appcc.php?m=llist', 'nova'],
-                       // 2.135 (l'usuari: «falta configuració pantalla botigues»): com FACWIN, Tiendas › Conf.Pantalla / Pantalla (la mateixa pàgina que Utilitats)
-                       '-', ['Configuració Pantalla', 'pantalles.php', 'nova']],   // 1.52: fitxes generals de les botigues
-    // 2.145 (l'usuari): Extracte bancari → Diari, passar l'extracte del banc al diari
+    // 2.193 (l'usuari, captura del menú de FACWIN): Botigues TPV com FACWIN, amb submenús (›). Les opcions noves van amb 'nova' (fora del semàfor
+    // de permisos, que va per la posició de les opcions); Informe Z, Venda-Devolucions, Tresoreria i Desquadrament mantenen el seu ordre al semàfor.
+    // Les que encara no estan fetes surten en gris.
+    'Botigues TPV' => [['Recollir dades', 'facwin.php', 'nova'], ['Localitzar Z i Comanda forn', null, 'nova'], '-',
+                       ['Informe Presència', null, 'nova'], ['Modificar Presència', null, 'nova'], '-',
+                       ['Enviar dades a les botigues', 'facwin.php', 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'], '-',
+                       ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], ['Llistat Albarans Magatzem', null, 'nova'],
+                       ['Llistat Devolucions', 'fabricacio.php?m=dev', 'nova'], ['Informe Stock Actual', null, 'nova'],
+                       ['Informes Vendes', [['Informe Articles', null, 'nova'], ['Informe Articles per dia', null, 'nova'], ['Informe Horari', null, 'nova'], ['Informe Horari Setmanal', null, 'nova'],
+                                            ['Informe Caixa', null, 'nova'], ['Llistat d\'IVA', null, 'nova'], ['Informe Moviments Caixa', null, 'nova'], ['Informe Benefici', null, 'nova'], ['Informe Anual Venda', null, 'nova'], '-',
+                                            ['Imprimir Tiquets', null, 'nova'], ['Estadística Tiquets', null, 'nova'], ['Informe Caixer/a', null, 'nova']], 'nova'],
+                       ['Llistat Encàrrecs', 'encarrecs.php', 'nova'], '-',
+                       ['Promocions TPV', null, 'nova'], ['Llistat Missatge TPV', null, 'nova'], ['Missatge Caixer/a', null, 'nova'], ['Llistat Respostes missatges', null, 'nova'],
+                       // 25/11/2026 (l'usuari: «en FACWIN l'APPCC està feta, a l'Oficina»): com el menú Tiendas > APPCC de FACWIN
+                       ['APPCC', [['Configuració', 'appcc.php?m=conf', 'nova'], ['Tasca', 'appcc.php?m=cat', 'nova'], ['Llistat Resposta tasca', 'appcc.php?m=llist', 'nova']], 'nova'], '-',
+                       ['Pantalla', [['Configuració Pantalla', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova']], 'nova'],
+                       ['Clients', null, 'nova'], ['Taules', 'fitxes_tpv.php?g=tpv', 'nova'], ['Botigues', 'botiga.php', 'nova'],
+                       ['Utilitats', [['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'],
+                                      ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-',
+                                      ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova']],    // 2.145 (l'usuari): Extracte bancari → Diari, passar l'extracte del banc al diari
     'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'], ['Formats d\'impressió', 'formats.php'], ['Impressores', 'impressores.php', 'nova'],['Configuració Pantalles', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova'], ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova'], ['Exportar estructura (servidor nou)', 'exportar.php', 'nova']],   // 2.110 (l'usuari): servidor nou seva.fleca360.com, buit   // 2.102 (l'usuari): ocupació del disc i de la base   // 2.68: paquets .MMM de FACWIN   // 1.96: pantalles de botons (venda, compra, fabricació)
     'Formulació' => [['Entrada Fórmula', 'formula.php']],
     'Ventana' => [],
@@ -173,7 +187,12 @@ function menu_nodes(): array {
         if (in_array($menu, ['Ventana', '?'], true)) continue;
         $n[] = ['t' => $menu, 'nivell' => 0, 'p' => null];
         // 'nova' = opció que FACWIN no tenia: fora del semàfor, perquè les xifres de g_ac van per la posició de cada opció de FACWIN
-        foreach ($ops as $o) if ($o !== '-' && ($o[2] ?? '') !== 'nova') $n[] =['t' => $o[0], 'nivell' => 1, 'p' => $o[1]];
+        // 2.193: els submenús (opció amb una llista) es recorren dins, en el mateix ordre (el submenú mateix no compta)
+        $recorre = function (array $ops) use (&$recorre, &$n) {
+            foreach ($ops as $o) { if ($o === '-') continue; if (is_array($o[1] ?? null)) { $recorre($o[1]); continue; }
+                if (($o[2] ?? '') !== 'nova') $n[] = ['t' => $o[0], 'nivell' => 1, 'p' => $o[1]]; }
+        };
+        $recorre($ops);
     }
     return $n;
 }
@@ -229,14 +248,19 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h(t($nom)) . '</button><div class="drop" role="menu">';
         if (!$ops) echo '<span class="op off">' . h(t('(pendent)')) . '</span>';
         $nofet = h(t('Encara no està fet'));
-        foreach ($ops as $o) {
-            if ($o === '-') { echo '<hr>'; continue; }
-            if (($o[3] ?? '') === 'amagat') continue;   // 2.94: opció fora del menú (però segueix comptant al semàfor de permisos)
-            [$t, $pg] = $o;
-            if ($pg && !pot_entrar($pg)) { echo '<span role="menuitem" aria-disabled="true" class="op off nega" title="' . h(t('Sense permís')) . '">' . h(t($t)) . '</span>'; continue; }
-            echo $pg ? '<a role="menuitem" class="op' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '"' . (str_ends_with($pg, 'salir.php') ? ' target="_top"' : $tg) . '>' . h(t($t)) . '</a>'
-                     : '<span role="menuitem" aria-disabled="true" class="op off" title="' . $nofet . '">' . h(t($t)) . '</span>';
-        }
+        $pinta = function (array $ops) use (&$pinta, $nofet, $actual, $tg) {
+            foreach ($ops as $o) {
+                if ($o === '-') { echo '<hr>'; continue; }
+                if (($o[3] ?? '') === 'amagat') continue;   // 2.94: opció fora del menú (però segueix comptant al semàfor de permisos)
+                [$t, $pg] = $o;
+                // 2.193: SUBMENÚ (com FACWIN, amb la fletxa ›): s'obre al costat en passar-hi el ratolí o tocar-lo
+                if (is_array($pg)) { echo '<div class="sub" role="none"><span role="menuitem" aria-haspopup="true" class="op opsub" tabindex="-1">' . h(t($t)) . '</span><div class="drop drop2" role="menu">'; $pinta($pg); echo '</div></div>'; continue; }
+                if ($pg && !pot_entrar($pg)) { echo '<span role="menuitem" aria-disabled="true" class="op off nega" title="' . h(t('Sense permís')) . '">' . h(t($t)) . '</span>'; continue; }
+                echo $pg ? '<a role="menuitem" class="op' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '"' . (str_ends_with($pg, 'salir.php') ? ' target="_top"' : $tg) . '>' . h(t($t)) . '</a>'
+                         : '<span role="menuitem" aria-disabled="true" class="op off" title="' . $nofet . '">' . h(t($t)) . '</span>';
+            }
+        };
+        $pinta($ops);
         echo '</div></div>';
     }
     echo '</nav><div class="barra">';

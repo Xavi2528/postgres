@@ -131,12 +131,17 @@
     m.addEventListener('mouseenter', function () { if (document.querySelector('.menu.abierto') && !m.classList.contains('abierto')) { cerrarMenus(); m.classList.add('abierto'); b.setAttribute('aria-expanded', 'true'); } });
     m.addEventListener('keydown', function (ev) {
       if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
-      var ops = Array.from(m.querySelectorAll('a.op')); if (!ops.length) return;
+      var ops = Array.from(m.querySelectorAll('a.op')).filter(function (a) { return a.offsetParent !== null; }); if (!ops.length) return;   // 2.193: només les que es veuen (submenús tancats, no)
       ev.preventDefault(); var i = ops.indexOf(document.activeElement);
       (ops[(i + (ev.key === 'ArrowDown' ? 1 : -1) + ops.length) % ops.length] || ops[0]).focus();
     });
   });
   document.addEventListener('click', function (ev) { if (!ev.target.closest('.menu')) cerrarMenus(); });
+  // 2.193: submenú: tocar-lo l'obre (pantalles tàctils, sense ratolí); tocar-ne un altre tanca l'anterior
+  document.querySelectorAll('.drop .opsub').forEach(function (s) { s.addEventListener('click', function (ev) { ev.stopPropagation();
+    var sub = s.parentNode, obert = sub.classList.contains('obert');
+    sub.parentNode.querySelectorAll(':scope > .sub.obert').forEach(function (x) { x.classList.remove('obert'); });
+    if (!obert) { sub.classList.add('obert'); var p = sub.querySelector('.drop2 a.op'); if (p) p.focus(); } }); });
   window.addEventListener('blur', function () { cerrarMenus(); });   // clic dins de la pantalla: es tanca el menú
 
   // ---- Oberta com a aplicació (accés directe amb --app): la finestra ocupa tota la pantalla. En una pestanya normal el navegador ho ignora.
