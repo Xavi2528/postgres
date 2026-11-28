@@ -458,7 +458,7 @@ form.regfil label.c span{font-size:12px;color:var(--mut);text-align:left}
 form.regfil label.k{margin:0 0 6px}
 form.regfil button{margin-bottom:2px}
 /* Empresa > Terminal: llista estreta a l'esquerra i la fitxa a la dreta amb barra de desplaçament (que es vegi tota) */
-.subc.termc{grid-template-columns:minmax(0,260px) minmax(0,1fr)}
+.subc.termc{grid-template-columns:minmax(0,360px) minmax(0,1fr)}/* 2.159 (l'usuari): la llista de terminals, més ampla (abans 260px) */
 .subc.termc #fitxa{overflow:auto;min-height:0;padding-right:6px}
 .subc.termc .fila{flex-wrap:wrap}
 .subc.termc small.us{color:var(--mut);font-size:11px}
