@@ -75,7 +75,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exc('UPDATE empresas SET estado = ? WHERE id = ?', [$st, $eid]); central_log('empresa_estado', (string)$st, $eid);
             volver('emp=' . $eid, $st === 1 ? 'Empresa activada.' : 'Empresa bloqueada: sus usuarios no pueden entrar.');
         }
-        if ($a === 'tienda') {
+        // 3.39 (28/11/2026, l'usuari: «en tiendas central ya no tendría de existir las tiendas, las abre oficina»): ja no es creen botigues aquí
+        if ($a === 'tienda') throw new RuntimeException('Las tiendas se dan de alta en la Oficina › Botigues TPV › Botigues.');
+        if ($a === 'tienda_vella_no') {
             $nueva = ($_POST['modo'] ?? 'nueva') === 'nueva';
             $cod = (int)$_POST['codigo']; $nom = trim((string)$_POST['nombre']);
             $slugE = (string)(qc1('SELECT slug FROM empresas WHERE id = ?', [$eid])['slug'] ?? '');
@@ -236,25 +238,8 @@ foreach (qc('SELECT * FROM empresas WHERE base_datos IS NOT NULL') as $eN) centr
     . (empty($t['en_empresa']) ? ' <form method="post" style="display:inline" onsubmit="return confirm(\'Se quita la tienda de esta lista. Su base de datos NO se borra ni se toca. ¿Seguir?\')">' . $hid . '<input type="hidden" name="a" value="tienda_quitar"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="bad">Quitar</button></form>' : '')
     . '</td></tr>'; ?>
 </table></div><?php endif; ?>
-<?php $libres = array_values(array_diff(central_bases_tpv(), array_column(qc('SELECT db_nombre FROM tiendas'), 'db_nombre'),
-                                        array_column(qc('SELECT base_datos FROM empresas WHERE base_datos IS NOT NULL'), 'base_datos'))); ?>
-<h2>Añadir tienda</h2>
-<form method="post" class="form" id="ftienda"><?= $hid ?><input type="hidden" name="a" value="tienda">
-<label>Código de tienda<input name="codigo" type="number" min="1" required></label><label>Nombre (el pueblo, p. ej.)<input name="nombre" required maxlength="35"></label>
-<div class="chk" style="grid-column:1/-1"><label><input type="radio" name="modo" value="nueva" checked onchange="verModo()"> Crear una base nueva (tienda nueva, vacía)</label>
-<label><input type="radio" name="modo" value="existente" onchange="verModo()"<?= $libres ? '' : ' disabled' ?>> Usar una base que ya existe<?= $libres ? '' : ' (no hay ninguna libre)' ?></label></div>
-<label class="mnueva">Nombre de la base (p. ej. el del pueblo; puede estar ya creada vacía en Plesk)<input name="db_nova" value="<?= h(central_nombre_base_tienda($emp['slug'])) ?>" pattern="[A-Za-z0-9_]{1,64}" title="Letras sin acento, números y _" autocapitalize="off" spellcheck="false"></label>
-<p class="mnueva mut" style="grid-column:1/-1;margin:0">Si la base no existe, el programa la intenta crear; si ya existe y está vacía, le pone las tablas. Una base con tablas no se toca.</p>
-<label class="mnueva">Contraseña del encargado (código 1) — opcional: los trabajadores salen de la Oficina<input name="clave_enc" type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore minlength="4" maxlength="10"></label>
-<label class="mexist" style="display:none">Base que ya existe<select name="db"><?php foreach ($libres as $b) echo '<option>' . h($b) . '</option>'; ?></select></label>
-<div><button>Añadir tienda</button></div></form>
-<script>
-function verModo() { const n = document.getElementById('ftienda').modo.value === 'nueva';
-  document.querySelectorAll('#ftienda .mnueva').forEach(e => e.style.display = n ? '' : 'none');
-  document.querySelectorAll('#ftienda .mexist').forEach(e => e.style.display = n ? 'none' : '');
-  document.getElementById('ftienda').clave_enc.required = false; }
-verModo();
-</script></div>
+<p class="mut">Las tiendas se dan de alta, de baja y se cambian en la <b>Oficina › Botigues TPV › Botigues</b> (ficha de cada tienda). La caja las coge de allí sola: una tienda nueva de la Oficina ya entra por la base de la empresa (28/11/2026).</p>
+</div>
 
 <div class="card"><h2>Usuarios</h2>
 <div class="scroll"><table><tr><th>Código</th><th>Nombre</th><th>Tiendas</th><th>Contraseña</th><th>Estado</th><th>Último acceso</th></tr>
