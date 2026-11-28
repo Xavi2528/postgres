@@ -10,7 +10,8 @@ try { $tarifes = q('SELECT g_cod, g_des FROM artnomt ORDER BY g_cod'); } catch (
 $emp = (string)(ficha_empresa()['em_nom'] ?? '');
 $titol = 'Imprimir Etiqueta';
 head($titol);
-finestra($titol, 'imprimir', [['txt', 'REPARTIMENT', null], ['imprimir', 'Imprimir', 'id:bEtImp'], ['cercar', 'Vista prèvia', 'id:bEtVeu'], ['exit', 'Sortir', 'href:inici.php']]);
+// 2.189 (l'usuari: «impresión de etiquetas por pantalla o impresora»): com els llistats, icones Impressora i Pantalla (erp.js, form data-llistat)
+finestra($titol, 'imprimir', [['txt', 'REPARTIMENT', null], ['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['exit', 'Sortir', 'href:inici.php']]);
 ?>
 <style>
 .feti{max-width:760px;font-size:14px}
@@ -22,7 +23,7 @@ finestra($titol, 'imprimir', [['txt', 'REPARTIMENT', null], ['imprimir', 'Imprim
 .feti .art{color:#1d3f73;font-weight:600;min-height:1.2em}
 .feti .err{color:#b3261e;font-weight:700}
 </style>
-<form class="feti" id="fEti" onsubmit="return false" autocomplete="off">
+<form class="feti" id="fitxa" data-llistat="etiquetes_imp.php" onsubmit="return false" autocomplete="off">
  <div class="fila">
   <fieldset><legend><?= h(t('Etiqueta Venda')) ?></legend>
    <label class="c" style="display:inline-flex"><input type="radio" name="tipus" value="V" checked> <?= h(t('Etiqueta Venda')) ?></label>
@@ -38,20 +39,15 @@ finestra($titol, 'imprimir', [['txt', 'REPARTIMENT', null], ['imprimir', 'Imprim
  <div class="fila"><span class="et"><?= h(t('Lot')) ?></span><input type="text" name="lot" maxlength="40" style="width:14em"></div>
  <div class="fila"><span class="et"><?= h(t('Empresa')) ?></span><input type="text" name="emp" maxlength="60" style="width:30em" value="<?= h($emp) ?>"></div>
  <p class="err" id="etErr"></p>
- <p class="mut"><?= h(t('Imprimir: va a la impressora d\'«Etiquetes d\'articles» (Utilitats › Impressores). Vista prèvia: les etiquetes a la pantalla. Article final en blanc = només l\'inicial.')) ?></p>
+ <p class="mut"><?= h(t('Impressora: va directe a la impressora d\'«Etiquetes d\'articles» (Utilitats › Impressores). Pantalla: les etiquetes a la pantalla (des d\'allà també es poden imprimir). Article final en blanc = només l\'inicial.')) ?></p>
 </form>
 <script>
 (function () {
-  var F = document.getElementById('fEti'), E = document.getElementById('etErr');
-  function url(imp) {
-    var d = new FormData(F), q = new URLSearchParams();
-    d.forEach(function (v, k) { if (String(v).trim() !== '') q.append(k, v); });
-    if (imp) q.append('imprimir', '1');
-    return 'etiquetes_imp.php?' + q.toString();
-  }
-  function ok() { if (!F.ai.value) { E.textContent = <?= json_encode(t('Posa el codi de l\'article.'), JSON_UNESCAPED_UNICODE) ?>; F.ai.focus(); return false; } E.textContent = ''; return true; }
-  document.getElementById('bEtImp').onclick = function () { if (ok()) window.open(url(true), '_blank'); };
-  document.getElementById('bEtVeu').onclick = function () { if (ok()) window.open(url(false), '_blank', 'width=900,height=800'); };
+  var F = document.getElementById('fitxa'), E = document.getElementById('etErr');
+  // sense article no s'obre res (Impressora i Pantalla, erp.js): es diu aquí
+  ['bimp', 'bpant'].forEach(function (id) { var b = document.getElementById(id); if (b) b.addEventListener('click', function (ev) {
+    if (!F.ai.value) { ev.stopImmediatePropagation(); ev.preventDefault(); E.textContent = <?= json_encode(t('Posa el codi de l\'article.'), JSON_UNESCAPED_UNICODE) ?>; F.ai.focus(); } else E.textContent = '';
+  }, true); });
   // el nom de l'article inicial (i, si el final és buit, el mateix)
   var tm; F.ai.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(function () {
     var c = F.ai.value.trim(); if (!c) { document.getElementById('artNom').textContent = ''; return; }
