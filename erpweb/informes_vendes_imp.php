@@ -1,0 +1,276 @@
+<?php
+// 2.194 (28/11/2026, l'usuari: «ves haciéndolos todos»): els 12 llistats de Botigues TPV › Informes Vendes (com el menú de FACWIN).
+// Dades: tiquets de les botigues a la base de l'empresa (t21cab capçalera: tpv_tot total, tpv_efe entregat, tpv_can canvi, tpv_cob forma
+// de cobrament t41tip (buit = efectiu), tpv_cai/tpv_nom caixer/a, tpv_hor hora · t21lin línies: tpv_art, tpv_can, tpv_imp amb IVA),
+// moviments de caixa (t42mov, g_tip 0 entrada / 1 sortida) i els articles de l'Oficina (IVA tiva.tpci, cost art_cos / art_pcom).
+// Sortida com tots els llistats (inc/llistat.php): Pantalla, Impressora, E-mail, Excel, CSV.
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/llistat.php';
+require_login();
+@set_time_limit(120);
+$TIT = ['art' => 'Informe Articles', 'artdia' => 'Informe Articles per dia', 'hor' => 'Informe Horari', 'horset' => 'Informe Horari Setmanal', 'caixa' => 'Informe Caixa',
+        'iva' => 'Llistat d\'IVA', 'mov' => 'Informe Moviments Caixa', 'ben' => 'Informe Benefici', 'anual' => 'Informe Anual Venda', 'tiq' => 'Imprimir Tiquets',
+        'esttiq' => 'Estadística Tiquets', 'caixer' => 'Informe Caixer/a'];
+$g = $_GET;
+$inf = isset($TIT[$g['inf'] ?? '']) ? (string)$g['inf'] : 'art';
+$titol = t($TIT[$inf]);
+$re = '/^\d{4}-\d{2}-\d{2}$/';
+$des = preg_match($re, (string)($g['des'] ?? '')) ? (string)$g['des'] : date('Y-m-d');
+$fin = preg_match($re, (string)($g['fin'] ?? '')) ? (string)$g['fin'] : $des;
+if ($fin < $des) [$des, $fin] = [$fin, $des];
+$any = max(2000, min(2100, (int)($g['any'] ?? date('Y')))); $any2 = (int)($g['any2'] ?? 0); if ($any2 && ($any2 < 2000 || $any2 > 2100 || $any2 === $any)) $any2 = 0;
+if ($inf === 'anual') { $des = $any2 && $any2 < $any ? "$any2-01-01" : "$any-01-01"; $fin = $any2 && $any2 > $any ? "$any2-12-31" : "$any-12-31"; }
+$sep = !empty($g['sep']);
+$err = ''; $files = []; $hd = []; $land = false; $sub = '';
+// ---- format ----
+$e2 = fn($x) => number_format((float)$x, 2, ',', '.');
+$q3 = fn($x) => abs((float)$x - round((float)$x)) < 0.0005 ? number_format((float)$x, 0, ',', '.') : rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ',');
+$pc = fn($x, $t) => (float)$t != 0.0 ? number_format((float)$x / (float)$t * 100, 1, ',', '.') . ' %' : '';
+$dm = fn(string $d) => substr($d, 8, 2) . '/' . substr($d, 5, 2) . '/' . substr($d, 0, 4);
+$DIES = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'];
+$diaNom = fn(string $d) => t($DIES[(int)date('w', strtotime($d))]);
+$td = fn($v, bool $n = false) => '<td' . ($n ? ' class="n"' : '') . '>' . h((string)$v) . '</td>';
+$fila = fn(array $cels, string $cls = '') => '<tr' . ($cls ? ' class="' . $cls . '"' : '') . '>' . implode('', $cels) . '</tr>';
+try {
+    $noms = []; foreach (q('SELECT em_cod, em_nom FROM t49ten') as $r) $noms[(int)$r['em_cod']] = trim((string)$r['em_nom']);
+    $nomB = fn(int $t) => $t . ' - ' . ($noms[$t] ?? t('Botiga') . ' ' . $t);
+    $tdas = array_values(array_filter(array_map('intval', (array)($g['tda'] ?? [])), fn($x) => $x > 0));
+    // botigues: les marcades o totes les que tenen tiquets
+    $bw = $tdas ? 'tienda IN (' . implode(',', $tdas) . ')' : 'tienda > 0';
+    $bwl = $tdas ? 'l.tienda IN (' . implode(',', $tdas) . ')' : 'l.tienda > 0';
+    // filtre d'articles (per als informes d'articles)
+    $aw = ''; $ap = [];
+    foreach (['art_i' => 'l.tpv_art >= ?', 'art_f' => 'l.tpv_art <= ?'] as $k => $c) if (ctype_digit(trim((string)($g[$k] ?? '')))) { $aw .= " AND $c"; $ap[] = (int)$g[$k]; }
+    foreach (['gru' => 'a.art_gru', 'cai' => 'a.art_tpv'] as $k => $c) if (trim((string)($g[$k] ?? '')) !== '') { $aw .= " AND $c = ?"; $ap[] = trim((string)$g[$k]); }
+    $sub = t('Del') . ' ' . $dm($des) . ' ' . t('al') . ' ' . $dm($fin) . ($tdas ? ' · ' . t('Botigues') . ' ' . implode(', ', $tdas) : ' · ' . t('Totes les botigues'));
+
+    switch ($inf) {
+    // ============ ARTICLES / BENEFICI ============
+    case 'art': case 'ben':
+        $ben = $inf === 'ben';
+        $rs = q('SELECT ' . ($sep ? 'l.tienda' : '0') . ' tie, l.tpv_art a, MAX(l.tpv_des) d, SUM(COALESCE(l.tpv_can,0)) q, SUM(COALESCE(l.tpv_imp,0)) i,
+                 MAX(COALESCE(a.art_des, \'\')) da, MAX(COALESCE(NULLIF(a.art_cos, 0), a.art_pcom, 0)) cos, MAX(COALESCE(iv.tpci, 0)) iva
+                 FROM t21lin l LEFT JOIN articles a ON a.art_cod = l.tpv_art LEFT JOIN tiva iv ON iv.g_cod = a.art_iva
+                 WHERE ' . $bwl . ' AND l.tpv_fec BETWEEN ? AND ?' . $aw . ' GROUP BY tie, l.tpv_art', array_merge([$des, $fin], $ap));
+        $ord = (string)($g['ord'] ?? 'cod');
+        usort($rs, fn($x, $y) => ((int)$x['tie'] <=> (int)$y['tie']) ?: match ($ord) {
+            'des' => strcasecmp((string)($x['da'] ?: $x['d']), (string)($y['da'] ?: $y['d'])), 'imp' => (float)$y['i'] <=> (float)$x['i'], 'can' => (float)$y['q'] <=> (float)$x['q'], default => (int)$x['a'] <=> (int)$y['a'] });
+        $hd = $ben ? ['ART.' => 14, 'DESCRIPCIÓ' => 0, 'QUANTITAT' => 20, 'VENDA S/IVA' => 24, 'COST' => 22, 'BENEFICI' => 22, '% BEN.' => 16]
+                   : ['ART.' => 14, 'DESCRIPCIÓ' => 0, 'QUANTITAT' => 22, 'IMPORT' => 24, 'PREU MITJÀ' => 22, '%' => 16];
+        $totG = array_sum(array_map(fn($r) => (float)$r['i'], $rs));
+        $acc = ['q' => 0.0, 'i' => 0.0, 'b' => 0.0, 'c' => 0.0]; $tot = $acc; $tieAra = null;
+        $tanca = function () use (&$files, &$acc, $td, $fila, $e2, $q3, $pc, $ben, $totG) {
+            $files[] = $ben ? $fila([$td(''), $td(t('Subtotal')), $td($q3($acc['q']), true), $td($e2($acc['b']), true), $td($e2($acc['c']), true), $td($e2($acc['b'] - $acc['c']), true), $td($pc($acc['b'] - $acc['c'], $acc['b']), true)], 'lsub')
+                            : $fila([$td(''), $td(t('Subtotal')), $td($q3($acc['q']), true), $td($e2($acc['i']), true), $td(''), $td($pc($acc['i'], $totG), true)], 'lsub');
+        };
+        foreach ($rs as $r) {
+            if ($sep && $tieAra !== (int)$r['tie']) { if ($tieAra !== null) $tanca(); $tieAra = (int)$r['tie']; $acc = ['q' => 0.0, 'i' => 0.0, 'b' => 0.0, 'c' => 0.0];
+                $files[] = $fila(['<td colspan="' . count($hd) . '">' . h($nomB($tieAra)) . '</td>'], 'lgrup'); }
+            $q = (float)$r['q']; $i = (float)$r['i']; $base = $i / (1 + (float)$r['iva'] / 100); $cost = $q * (float)$r['cos'];
+            foreach (['q' => $q, 'i' => $i, 'b' => $base, 'c' => $cost] as $k => $v) { $acc[$k] += $v; $tot[$k] += $v; }
+            $nom = trim((string)($r['da'] ?: $r['d']));
+            $files[] = $ben ? $fila([$td($r['a']), $td($nom), $td($q3($q), true), $td($e2($base), true), $td($e2($cost), true), $td($e2($base - $cost), true), $td($pc($base - $cost, $base), true)])
+                            : $fila([$td($r['a']), $td($nom), $td($q3($q), true), $td($e2($i), true), $td($q != 0.0 ? $e2($i / $q) : '', true), $td($pc($i, $totG), true)]);
+        }
+        if ($sep && $tieAra !== null) $tanca();
+        if ($rs) $files[] = $ben ? $fila([$td(''), $td(t('TOTAL')), $td($q3($tot['q']), true), $td($e2($tot['b']), true), $td($e2($tot['c']), true), $td($e2($tot['b'] - $tot['c']), true), $td($pc($tot['b'] - $tot['c'], $tot['b']), true)], 'ltot')
+                                 : $fila([$td(''), $td(t('TOTAL')), $td($q3($tot['q']), true), $td($e2($tot['i']), true), $td(''), $td('100,0 %', true)], 'ltot');
+        if ($ben) $sub .= ' · ' . t('Cost = quantitat × cost de la fitxa de l\'article');
+        break;
+
+    // ============ ARTICLES PER DIA ============
+    case 'artdia':
+        $rs = q('SELECT l.tpv_fec f, ' . ($sep ? 'l.tienda' : '0') . ' tie, l.tpv_art a, MAX(l.tpv_des) d, MAX(COALESCE(a.art_des, \'\')) da, SUM(COALESCE(l.tpv_can,0)) q, SUM(COALESCE(l.tpv_imp,0)) i
+                 FROM t21lin l LEFT JOIN articles a ON a.art_cod = l.tpv_art WHERE ' . $bwl . ' AND l.tpv_fec BETWEEN ? AND ?' . $aw . ' GROUP BY f, tie, l.tpv_art ORDER BY f, tie, l.tpv_art', array_merge([$des, $fin], $ap));
+        $hd = ['ART.' => 14, 'DESCRIPCIÓ' => 0, 'QUANTITAT' => 24, 'IMPORT' => 26];
+        $clau = null; $acc = [0.0, 0.0]; $tot = [0.0, 0.0];
+        foreach ($rs as $r) {
+            $k = $r['f'] . '|' . $r['tie'];
+            if ($k !== $clau) { if ($clau !== null) $files[] = $fila([$td(''), $td(t('Subtotal')), $td($q3($acc[0]), true), $td($e2($acc[1]), true)], 'lsub');
+                $clau = $k; $acc = [0.0, 0.0]; $files[] = $fila(['<td colspan="4">' . h($dm((string)$r['f']) . ' ' . $diaNom((string)$r['f']) . ($sep ? ' · ' . $nomB((int)$r['tie']) : '')) . '</td>'], 'lgrup'); }
+            $acc[0] += (float)$r['q']; $acc[1] += (float)$r['i']; $tot[0] += (float)$r['q']; $tot[1] += (float)$r['i'];
+            $files[] = $fila([$td($r['a']), $td(trim((string)($r['da'] ?: $r['d']))), $td($q3($r['q']), true), $td($e2($r['i']), true)]);
+        }
+        if ($clau !== null) { $files[] = $fila([$td(''), $td(t('Subtotal')), $td($q3($acc[0]), true), $td($e2($acc[1]), true)], 'lsub');
+            $files[] = $fila([$td(''), $td(t('TOTAL')), $td($q3($tot[0]), true), $td($e2($tot[1]), true)], 'ltot'); }
+        break;
+
+    // ============ HORARI ============
+    case 'hor': case 'horset':
+        $int = in_array((int)($g['int'] ?? 60), [15, 30, 60], true) ? (int)$g['int'] : 60;
+        $rs = q('SELECT tpv_fec f, tpv_hor h, COALESCE(tpv_tot,0) t FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ?', [$des, $fin]);
+        $franja = function (string $h) use ($int): ?int { if (!preg_match('/^(\d{1,2}):(\d{2})/', $h, $m)) return null; $mi = (int)$m[1] * 60 + (int)$m[2]; return intdiv($mi, $int) * $int; };
+        $hm = fn(int $m) => sprintf('%02d:%02d', intdiv($m, 60) % 24, $m % 60);
+        $sub .= ' · ' . t('Interval') . ' ' . $int . ' min';
+        if ($inf === 'hor') {
+            $b = []; $tt = 0.0; $tn = 0;
+            foreach ($rs as $r) { $f = $franja((string)$r['h']); if ($f === null) continue; $b[$f] ??= [0, 0.0]; $b[$f][0]++; $b[$f][1] += (float)$r['t']; $tt += (float)$r['t']; $tn++; }
+            ksort($b);
+            $hd = ['FRANJA' => 34, 'TIQUETS' => 22, 'IMPORT' => 28, 'MITJANA TIQUET' => 30, '%' => 18, '' => 0];
+            $max = $b ? max(array_map(fn($x) => $x[1], $b)) : 0;
+            foreach ($b as $f => [$n, $t]) $files[] = $fila([$td($hm($f) . ' - ' . $hm($f + $int)), $td($n, true), $td($e2($t), true), $td($n ? $e2($t / $n) : '', true), $td($pc($t, $tt), true),
+                '<td><span style="display:inline-block;height:3mm;background:#888;width:' . ($max > 0 ? round($t / $max * 100) : 0) . '%"></span></td>']);
+            if ($b) $files[] = $fila([$td(t('TOTAL')), $td($tn, true), $td($e2($tt), true), $td($tn ? $e2($tt / $tn) : '', true), $td('100,0 %', true), $td('')], 'ltot');
+        } else {
+            $m = []; $tc = array_fill(1, 7, 0.0); $tg = 0.0;
+            foreach ($rs as $r) { $f = $franja((string)$r['h']); if ($f === null) continue; $d = (int)date('N', strtotime((string)$r['f'])); $m[$f] ??= array_fill(1, 7, 0.0); $m[$f][$d] += (float)$r['t']; $tc[$d] += (float)$r['t']; $tg += (float)$r['t']; }
+            ksort($m); $land = true;
+            $hd = ['FRANJA' => 30, 'DILLUNS' => 0, 'DIMARTS' => 0, 'DIMECRES' => 0, 'DIJOUS' => 0, 'DIVENDRES' => 0, 'DISSABTE' => 0, 'DIUMENGE' => 0, 'TOTAL' => 0];
+            foreach ($m as $f => $ds) { $c = [$td($hm($f) . ' - ' . $hm($f + $int))]; foreach ($ds as $v) $c[] = $td($v != 0.0 ? $e2($v) : '', true); $c[] = $td($e2(array_sum($ds)), true); $files[] = $fila($c); }
+            if ($m) { $c = [$td(t('TOTAL'))]; foreach ($tc as $v) $c[] = $td($e2($v), true); $c[] = $td($e2($tg), true); $files[] = $fila($c, 'ltot'); }
+        }
+        break;
+
+    // ============ CAIXA ============
+    case 'caixa':
+        $formes = []; foreach (q('SELECT tienda, g_cod, g_des FROM t41tip') as $r) $formes[(int)$r['tienda'] . '|' . (int)$r['g_cod']] = trim((string)$r['g_des']);
+        $d = [];
+        foreach (q('SELECT tienda tie, tpv_fec f, tpv_cob cob, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t,
+                    SUM(GREATEST(LEAST(COALESCE(tpv_efe,0) - COALESCE(tpv_can,0), COALESCE(tpv_tot,0)), 0)) e
+                    FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY tie, f, cob', [$des, $fin]) as $r) {
+            $k = $r['f'] . '|' . (int)$r['tie']; $d[$k] ??= ['f' => (string)$r['f'], 'tie' => (int)$r['tie'], 'n' => 0, 'v' => 0.0, 'efe' => 0.0, 'alt' => 0.0, 'ent' => 0.0, 'sor' => 0.0];
+            $d[$k]['n'] += (int)$r['n']; $d[$k]['v'] += (float)$r['t'];
+            if ($r['cob'] === null || (int)$r['cob'] === 0) $d[$k]['efe'] += (float)$r['t'];
+            else { $d[$k]['efe'] += (float)$r['e']; $d[$k]['alt'] += (float)$r['t'] - (float)$r['e'];
+                $fn = $formes[(int)$r['tie'] . '|' . (int)$r['cob']] ?? (t('Forma') . ' ' . (int)$r['cob']); $perForma[$fn] = ($perForma[$fn] ?? 0.0) + (float)$r['t'] - (float)$r['e']; }
+        }
+        // moviments del botó Moviment (tipus amb «Sale en el botón Moviment»): entrades i sortides d'efectiu
+        foreach (q('SELECT m.tienda tie, m.g_fec f, m.g_tip tip, SUM(COALESCE(m.g_imp,0)) i FROM t42mov m WHERE m.' . $bw . ' AND m.g_fec BETWEEN ? AND ? AND m.g_tip IN (0, 1)
+                    AND EXISTS (SELECT 1 FROM t41tip p WHERE p.tienda = m.tienda AND p.g_cod = m.g_cod AND p.g_sal = 1) GROUP BY tie, f, tip', [$des, $fin]) as $r) {
+            $k = $r['f'] . '|' . (int)$r['tie']; $d[$k] ??= ['f' => (string)$r['f'], 'tie' => (int)$r['tie'], 'n' => 0, 'v' => 0.0, 'efe' => 0.0, 'alt' => 0.0, 'ent' => 0.0, 'sor' => 0.0];
+            $d[$k][(int)$r['tip'] === 1 ? 'sor' : 'ent'] += abs((float)$r['i']);
+        }
+        ksort($d);
+        $hd = ['DATA' => 22, 'BOTIGA' => 0, 'TIQUETS' => 16, 'VENDA' => 22, 'EFECTIU' => 22, 'ALTRES FORMES' => 24, 'ENTRADES' => 20, 'SORTIDES' => 20, 'EFECTIU NET' => 24];
+        $land = true; $t = ['n' => 0, 'v' => 0.0, 'efe' => 0.0, 'alt' => 0.0, 'ent' => 0.0, 'sor' => 0.0];
+        foreach ($d as $x) {
+            foreach ($t as $k => $_) $t[$k] += $x[$k];
+            $files[] = $fila([$td($dm($x['f'])), $td($nomB($x['tie'])), $td($x['n'], true), $td($e2($x['v']), true), $td($e2($x['efe']), true), $td($e2($x['alt']), true), $td($e2($x['ent']), true), $td($e2($x['sor']), true), $td($e2($x['efe'] + $x['ent'] - $x['sor']), true)]);
+        }
+        if ($d) {
+            $files[] = $fila([$td(t('TOTAL')), $td(''), $td($t['n'], true), $td($e2($t['v']), true), $td($e2($t['efe']), true), $td($e2($t['alt']), true), $td($e2($t['ent']), true), $td($e2($t['sor']), true), $td($e2($t['efe'] + $t['ent'] - $t['sor']), true)], 'ltot');
+            if (!empty($perForma)) { $files[] = $fila(['<td colspan="9">' . h(t('Altres formes de cobrament')) . '</td>'], 'lgrup');
+                ksort($perForma); foreach ($perForma as $fn => $v) $files[] = $fila([$td(''), $td($fn), $td(''), $td(''), $td(''), $td($e2($v), true), $td(''), $td(''), $td('')]); }
+        }
+        break;
+
+    // ============ IVA ============
+    case 'iva':
+        $perDia = !empty($g['dia']);
+        $rs = q('SELECT ' . ($perDia ? 'l.tpv_fec' : '\'\'') . ' f, COALESCE(iv.tpci, 0) p, SUM(COALESCE(l.tpv_imp,0)) i FROM t21lin l LEFT JOIN articles a ON a.art_cod = l.tpv_art LEFT JOIN tiva iv ON iv.g_cod = a.art_iva
+                 WHERE ' . $bwl . ' AND l.tpv_fec BETWEEN ? AND ? GROUP BY f, p ORDER BY f, p', [$des, $fin]);
+        $hd = $perDia ? ['DATA' => 30, 'IVA %' => 20, 'BASE' => 0, 'QUOTA' => 0, 'TOTAL' => 0] : ['IVA %' => 30, 'BASE' => 0, 'QUOTA' => 0, 'TOTAL' => 0];
+        $tp = []; $tg = [0.0, 0.0, 0.0]; $fAra = null; $acc = [0.0, 0.0, 0.0];
+        foreach ($rs as $r) {
+            $i = (float)$r['i']; $p = (float)$r['p']; $b = $i / (1 + $p / 100); $qv = $i - $b;
+            if ($perDia && $fAra !== $r['f']) { if ($fAra !== null) $files[] = $fila([$td(''), $td(t('Subtotal')), $td($e2($acc[0]), true), $td($e2($acc[1]), true), $td($e2($acc[2]), true)], 'lsub'); $fAra = $r['f']; $acc = [0.0, 0.0, 0.0]; }
+            $acc[0] += $b; $acc[1] += $qv; $acc[2] += $i; $tg[0] += $b; $tg[1] += $qv; $tg[2] += $i;
+            $k = number_format($p, 2, ',', ''); $tp[$k] ??= [0.0, 0.0, 0.0]; $tp[$k][0] += $b; $tp[$k][1] += $qv; $tp[$k][2] += $i;
+            if ($perDia) $files[] = $fila([$td($dm((string)$r['f'])), $td(number_format($p, 2, ',', '') . ' %', true), $td($e2($b), true), $td($e2($qv), true), $td($e2($i), true)]);
+        }
+        if ($perDia && $fAra !== null) { $files[] = $fila([$td(''), $td(t('Subtotal')), $td($e2($acc[0]), true), $td($e2($acc[1]), true), $td($e2($acc[2]), true)], 'lsub');
+            $files[] = $fila(['<td colspan="5">' . h(t('Resum per tipus d\'IVA')) . '</td>'], 'lgrup'); }
+        foreach ($tp as $k => [$b, $qv, $i]) $files[] = $fila(array_merge($perDia ? [$td('')] : [], [$td($k . ' %', $perDia), $td($e2($b), true), $td($e2($qv), true), $td($e2($i), true)]));
+        if ($tp) $files[] = $fila(array_merge($perDia ? [$td('')] : [], [$td(t('TOTAL')), $td($e2($tg[0]), true), $td($e2($tg[1]), true), $td($e2($tg[2]), true)]), 'ltot');
+        $sub .= ' · ' . t('Les línies dels tiquets porten l\'IVA inclòs; el tipus és el de la fitxa de l\'article');
+        break;
+
+    // ============ MOVIMENTS CAIXA ============
+    case 'mov':
+        $tm = (string)($g['tm'] ?? ''); $wt = in_array($tm, ['0', '1'], true) ? ' AND g_tip = ' . (int)$tm : ' AND g_tip IN (0, 1)';
+        $rs = q('SELECT * FROM t42mov WHERE ' . $bw . ' AND g_fec BETWEEN ? AND ?' . $wt . ' ORDER BY g_fec, g_hor, tienda', [$des, $fin]);
+        $hd = ['DATA' => 20, 'HORA' => 12, 'BOTIGA' => 34, 'TIPUS' => 30, 'CONCEPTE' => 0, 'CAIXER/A' => 26, 'ENTRADA' => 20, 'SORTIDA' => 20];
+        $land = true; $te = 0.0; $ts = 0.0;
+        foreach ($rs as $r) {
+            $i = abs((float)$r['g_imp']); $s = (int)$r['g_tip'] === 1; if ($s) $ts += $i; else $te += $i;
+            $conc = trim((string)$r['g_nom'] . ((string)($r['g_nomc'] ?? '') !== '' ? ' · ' . $r['g_nomc'] : ''));
+            $files[] = $fila([$td($dm((string)$r['g_fec'])), $td((string)$r['g_hor']), $td($nomB((int)$r['tienda'])), $td(trim((string)$r['g_des'])), $td($conc), $td(trim((string)($r['g_nomj'] ?? ''))), $td($s ? '' : $e2($i), true), $td($s ? $e2($i) : '', true)]);
+        }
+        if ($rs) $files[] = $fila([$td(t('TOTAL')), $td(''), $td(''), $td(''), $td(count($rs) . ' ' . t('moviments')), $td(t('Diferència') . ' ' . $e2($te - $ts)), $td($e2($te), true), $td($e2($ts), true)], 'ltot');
+        break;
+
+    // ============ ANUAL ============
+    case 'anual':
+        $quant = !empty($g['tiq']); $anys = array_values(array_filter([$any, $any2]));
+        $d = [];
+        foreach (q('SELECT tienda tie, YEAR(tpv_fec) y, MONTH(tpv_fec) m, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t FROM t21cab WHERE ' . $bw . ' AND YEAR(tpv_fec) IN (' . implode(',', $anys) . ') GROUP BY tie, y, m') as $r)
+            $d[(int)$r['tie']][(int)$r['y']][(int)$r['m']] = $quant ? (float)$r['n'] : (float)$r['t'];
+        ksort($d); $land = true;
+        $hd = ['BOTIGA' => 40, 'ANY' => 12]; foreach (['GEN', 'FEB', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OCT', 'NOV', 'DES'] as $mn) $hd[$mn] = 0; $hd['TOTAL'] = 22;
+        $fmt = fn($v) => $quant ? $q3($v) : $e2($v);
+        $tg = [];
+        foreach ($d as $tie => $ys) {
+            foreach ($anys as $k => $y) {
+                $c = [$td($k === 0 ? $nomB($tie) : ''), $td($y)]; $s = 0.0;
+                for ($mm = 1; $mm <= 12; $mm++) { $v = (float)($ys[$y][$mm] ?? 0); $s += $v; $tg[$y][$mm] = ($tg[$y][$mm] ?? 0) + $v; $c[] = $td($v != 0.0 ? $fmt($v) : '', true); }
+                $c[] = $td($fmt($s), true); $files[] = $fila($c, $k === 0 ? '' : '');
+            }
+            if (count($anys) === 2) { $c = [$td(''), $td('%')]; $s0 = 0.0; $s1 = 0.0;
+                for ($mm = 1; $mm <= 12; $mm++) { $a0 = (float)($ys[$anys[0]][$mm] ?? 0); $a1 = (float)($ys[$anys[1]][$mm] ?? 0); $s0 += $a0; $s1 += $a1; $c[] = $td($a1 != 0.0 ? number_format(($a0 - $a1) / $a1 * 100, 1, ',', '.') : '', true); }
+                $c[] = $td($s1 != 0.0 ? number_format(($s0 - $s1) / $s1 * 100, 1, ',', '.') . ' %' : '', true); $files[] = $fila($c, 'lsub'); }
+        }
+        if ($d) foreach ($anys as $k => $y) { $c = [$td($k === 0 ? t('TOTAL') : ''), $td($y)]; $s = 0.0; for ($mm = 1; $mm <= 12; $mm++) { $v = (float)($tg[$y][$mm] ?? 0); $s += $v; $c[] = $td($v != 0.0 ? $fmt($v) : '', true); } $c[] = $td($fmt($s), true); $files[] = $fila($c, 'ltot'); }
+        $sub = t('Any') . ' ' . $any . ($any2 ? ' · ' . t('comparat amb') . ' ' . $any2 . ' (% = diferència)' : '') . ($tdas ? ' · ' . t('Botigues') . ' ' . implode(', ', $tdas) : '') . ' · ' . ($quant ? t('Nombre de tiquets') : t('Import'));
+        break;
+
+    // ============ IMPRIMIR TIQUETS ============
+    case 'tiq':
+        $w = $bw . ' AND tpv_fec BETWEEN ? AND ?'; $p = [$des, $fin];
+        if (ctype_digit(trim((string)($g['t_i'] ?? '')))) { $w .= ' AND tpv_doc >= ?'; $p[] = (int)$g['t_i']; }
+        if (ctype_digit(trim((string)($g['t_f'] ?? '')))) { $w .= ' AND tpv_doc <= ?'; $p[] = (int)$g['t_f']; }
+        if (ctype_digit(trim((string)($g['caj'] ?? '')))) { $w .= ' AND tpv_cai = ?'; $p[] = (int)$g['caj']; }
+        $cabs = q("SELECT * FROM t21cab WHERE $w ORDER BY tienda, tpv_fec, tpv_hor, tpv_doc LIMIT 1500", $p);
+        $lins = [];
+        if ($cabs) foreach (q('SELECT tienda, tpv_z, tpv_doc, tpv_des, tpv_can, tpv_pre, tpv_imp FROM t21lin WHERE ' . str_replace('tpv_doc', 'tpv_doc', $w) . ' ORDER BY tienda, tpv_z, tpv_doc, tpv_num', $p) as $l) $lins[$l['tienda'] . '|' . $l['tpv_z'] . '|' . $l['tpv_doc']][] = $l;
+        $hd = ['QUANT.' => 18, 'DESCRIPCIÓ' => 0, 'PREU' => 22, 'IMPORT' => 24];
+        $tt = 0.0;
+        foreach ($cabs as $c) {
+            $tt += (float)$c['tpv_tot'];
+            $files[] = $fila(['<td colspan="4">' . h($nomB((int)$c['tienda']) . ' · ' . t('Tiquet') . ' ' . $c['tpv_doc'] . ' (Z ' . $c['tpv_z'] . ') · ' . $dm((string)$c['tpv_fec']) . ' ' . $c['tpv_hor'] . ' · ' . trim((string)$c['tpv_nom'])) . '</td>'], 'lgrup');
+            foreach ($lins[$c['tienda'] . '|' . $c['tpv_z'] . '|' . $c['tpv_doc']] ?? [] as $l) $files[] = $fila([$td($q3($l['tpv_can']), true), $td(trim((string)$l['tpv_des'])), $td($e2($l['tpv_pre']), true), $td($e2($l['tpv_imp']), true)]);
+            $files[] = $fila([$td(''), $td(t('Total tiquet')), $td(''), $td($e2($c['tpv_tot']), true)], 'lsub');
+        }
+        if ($cabs) $files[] = $fila([$td(''), $td(count($cabs) . ' ' . t('tiquets') . (count($cabs) >= 1500 ? ' (' . t('màxim 1500: estreny les dates') . ')' : '')), $td(''), $td($e2($tt), true)], 'ltot');
+        break;
+
+    // ============ ESTADÍSTICA TIQUETS ============
+    case 'esttiq':
+        $cs = q('SELECT tpv_fec f, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t, MAX(tpv_tot) mx, MIN(tpv_tot) mn FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY f ORDER BY f', [$des, $fin]);
+        $ls = []; foreach (q('SELECT tpv_fec f, COUNT(*) n, SUM(COALESCE(tpv_can,0)) q FROM t21lin WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY f', [$des, $fin]) as $r) $ls[(string)$r['f']] = $r;
+        $hd = ['DATA' => 34, 'TIQUETS' => 18, 'IMPORT' => 24, 'MITJANA' => 20, 'MÀXIM' => 20, 'MÍNIM' => 20, 'LÍNIES/TIQ.' => 20, 'UNITATS/TIQ.' => 22];
+        $land = true; $T = ['n' => 0, 't' => 0.0, 'mx' => null, 'mn' => null, 'l' => 0, 'q' => 0.0];
+        foreach ($cs as $r) {
+            $n = (int)$r['n']; $l = $ls[(string)$r['f']] ?? ['n' => 0, 'q' => 0];
+            $T['n'] += $n; $T['t'] += (float)$r['t']; $T['l'] += (int)$l['n']; $T['q'] += (float)$l['q'];
+            $T['mx'] = $T['mx'] === null ? (float)$r['mx'] : max($T['mx'], (float)$r['mx']); $T['mn'] = $T['mn'] === null ? (float)$r['mn'] : min($T['mn'], (float)$r['mn']);
+            $files[] = $fila([$td($dm((string)$r['f']) . ' ' . $diaNom((string)$r['f'])), $td($n, true), $td($e2($r['t']), true), $td($n ? $e2((float)$r['t'] / $n) : '', true), $td($e2($r['mx']), true), $td($e2($r['mn']), true),
+                $td($n ? number_format((int)$l['n'] / $n, 1, ',', '.') : '', true), $td($n ? number_format((float)$l['q'] / $n, 1, ',', '.') : '', true)]);
+        }
+        if ($cs) $files[] = $fila([$td(t('TOTAL')), $td($T['n'], true), $td($e2($T['t']), true), $td($T['n'] ? $e2($T['t'] / $T['n']) : '', true), $td($e2($T['mx']), true), $td($e2($T['mn']), true),
+            $td($T['n'] ? number_format($T['l'] / $T['n'], 1, ',', '.') : '', true), $td($T['n'] ? number_format($T['q'] / $T['n'], 1, ',', '.') : '', true)], 'ltot');
+        break;
+
+    // ============ CAIXER/A ============
+    case 'caixer':
+        $rs = q('SELECT tienda tie, tpv_cai c, MAX(tpv_nom) nom, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t, MIN(tpv_fec) f1, MAX(tpv_fec) f2 FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY tie, c ORDER BY tie, t DESC', [$des, $fin]);
+        $tg = array_sum(array_map(fn($r) => (float)$r['t'], $rs)); $tn = 0;
+        $hd = ['BOTIGA' => 40, 'CODI' => 14, 'CAIXER/A' => 0, 'TIQUETS' => 18, 'IMPORT' => 24, 'MITJANA' => 20, '%' => 16];
+        foreach ($rs as $r) { $tn += (int)$r['n'];
+            $files[] = $fila([$td($nomB((int)$r['tie'])), $td($r['c'], true), $td(trim((string)$r['nom'])), $td($r['n'], true), $td($e2($r['t']), true), $td((int)$r['n'] ? $e2((float)$r['t'] / (int)$r['n']) : '', true), $td($pc($r['t'], $tg), true)]); }
+        if ($rs) $files[] = $fila([$td(t('TOTAL')), $td(''), $td(''), $td($tn, true), $td($e2($tg), true), $td($tn ? $e2($tg / $tn) : '', true), $td('100,0 %', true)], 'ltot');
+        break;
+    }
+} catch (Throwable $e) { error_log('erpweb informes_vendes ' . $inf . ': ' . $e->getMessage() . ' @' . $e->getLine()); $err = motivo_bd($e); }
+
+// ---- pàgines (com els altres llistats de FACWIN) ----
+$ncol = count($hd); $i0 = 0;
+$cols = '<colgroup>' . implode('', array_map(fn($w) => $w ? '<col style="width:' . $w . 'mm">' : '<col>', $hd)) . '</colgroup><thead><tr>'
+      . implode('', array_map(function ($x) use (&$i0) { $c = $i0++; return '<th' . ($c >= 1 && $x !== 'DESCRIPCIÓ' && $x !== 'BOTIGA' && $x !== 'CAIXER/A' && $x !== 'CONCEPTE' && $x !== 'TIPUS' && $x !== 'HORA' && $x !== '' ? ' class="n"' : '') . '>' . h(t($x)) . '</th>'; }, array_keys($hd))) . '</tr></thead>';
+$ara = date('d/m/Y') . '   ' . date('H:i');
+$empN = (string)(ficha_empresa()['em_nom'] ?? '');
+$cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1></div><div class="lemp"><span>' . h($empN) . '</span><span>' . h($ara) . '</span></div><div class="lsub">' . h($sub) . '</div>'
+    . '<div class="lpag">' . h(t('Pag.')) . ' ' . $n . '</div><table class="ll">' . $cols . '<tbody>';
+$pagines = llistat_pagines($cap, $files, $land ? 34 : 52);
+if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
+elseif (!$files) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="' . max(1, $ncol) . '">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
+llistat_sortida($pagines, $titol, '.ll td,.ll th{font-size:8pt}', $land ? 297 : 210, $land ? 210 : 297);

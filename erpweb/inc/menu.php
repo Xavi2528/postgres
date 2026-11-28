@@ -38,9 +38,9 @@ const MENUS = [
                        ['Enviar dades a les botigues', 'facwin.php', 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'], '-',
                        ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], ['Llistat Albarans Magatzem', null, 'nova'],
                        ['Llistat Devolucions', 'fabricacio.php?m=dev', 'nova'], ['Informe Stock Actual', null, 'nova'],
-                       ['Informes Vendes', [['Informe Articles', null, 'nova'], ['Informe Articles per dia', null, 'nova'], ['Informe Horari', null, 'nova'], ['Informe Horari Setmanal', null, 'nova'],
-                                            ['Informe Caixa', null, 'nova'], ['Llistat d\'IVA', null, 'nova'], ['Informe Moviments Caixa', null, 'nova'], ['Informe Benefici', null, 'nova'], ['Informe Anual Venda', null, 'nova'], '-',
-                                            ['Imprimir Tiquets', null, 'nova'], ['Estadística Tiquets', null, 'nova'], ['Informe Caixer/a', null, 'nova']], 'nova'],
+                       ['Informes Vendes', [['Informe Articles', 'informes_vendes.php?inf=art', 'nova'], ['Informe Articles per dia', 'informes_vendes.php?inf=artdia', 'nova'], ['Informe Horari', 'informes_vendes.php?inf=hor', 'nova'], ['Informe Horari Setmanal', 'informes_vendes.php?inf=horset', 'nova'],
+                                            ['Informe Caixa', 'informes_vendes.php?inf=caixa', 'nova'], ['Llistat d\'IVA', 'informes_vendes.php?inf=iva', 'nova'], ['Informe Moviments Caixa', 'informes_vendes.php?inf=mov', 'nova'], ['Informe Benefici', 'informes_vendes.php?inf=ben', 'nova'], ['Informe Anual Venda', 'informes_vendes.php?inf=anual', 'nova'], '-',
+                                            ['Imprimir Tiquets', 'informes_vendes.php?inf=tiq', 'nova'], ['Estadística Tiquets', 'informes_vendes.php?inf=esttiq', 'nova'], ['Informe Caixer/a', 'informes_vendes.php?inf=caixer', 'nova']], 'nova'],
                        ['Llistat Encàrrecs', 'encarrecs.php', 'nova'], '-',
                        ['Promocions TPV', null, 'nova'], ['Llistat Missatge TPV', null, 'nova'], ['Missatge Caixer/a', null, 'nova'], ['Llistat Respostes missatges', null, 'nova'],
                        // 25/11/2026 (l'usuari: «en FACWIN l'APPCC està feta, a l'Oficina»): com el menú Tiendas > APPCC de FACWIN

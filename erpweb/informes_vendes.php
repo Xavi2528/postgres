@@ -1,0 +1,91 @@
+<?php
+// 2.194 (28/11/2026, l'usuari: menú Botigues TPV › Informes Vendes de FACWIN, «ves haciéndolos todos»): una sola pantalla de filtres
+// per als 12 informes (?inf=...); cada informe ensenya només els filtres que fa servir. El llistat el fa informes_vendes_imp.php
+// amb els tiquets de les botigues (t21cab / t21lin), els moviments (t42mov) i els articles de l'Oficina.
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/form.php';
+require_login();
+const INF_VENDES = [
+    'art' => ['Informe Articles', ['art', 'ord', 'sep']],
+    'artdia' => ['Informe Articles per dia', ['art', 'sep']],
+    'hor' => ['Informe Horari', ['interval']],
+    'horset' => ['Informe Horari Setmanal', ['interval']],
+    'caixa' => ['Informe Caixa', []],
+    'iva' => ['Llistat d\'IVA', ['perdia']],
+    'mov' => ['Informe Moviments Caixa', ['tipmov']],
+    'ben' => ['Informe Benefici', ['art', 'ord', 'sep']],
+    'anual' => ['Informe Anual Venda', ['any', 'quant']],
+    'tiq' => ['Imprimir Tiquets', ['tiq']],
+    'esttiq' => ['Estadística Tiquets', []],
+    'caixer' => ['Informe Caixer/a', []],
+];
+$inf = isset(INF_VENDES[$_GET['inf'] ?? '']) ? (string)$_GET['inf'] : 'art';
+[$titol, $camps] = INF_VENDES[$inf];
+$te = fn(string $c) => in_array($c, $camps, true);
+$avui = date('Y-m-d');
+$bots = [];
+try {
+    foreach (q('SELECT DISTINCT tienda FROM t21cab WHERE tienda > 0 ORDER BY 1') as $r) $bots[(int)$r['tienda']] = t('Botiga') . ' ' . (int)$r['tienda'];
+    foreach (q('SELECT em_cod, em_nom FROM t49ten') as $r) if (trim((string)$r['em_nom']) !== '') $bots[(int)$r['em_cod']] = trim((string)$r['em_nom']);
+    ksort($bots);
+} catch (Throwable $e) { error_log('erpweb informes_vendes: ' . $e->getMessage()); }
+$opt = fn(array $o) => '<option value=""></option>' . implode('', array_map(fn($k, $v) => '<option value="' . h((string)$k) . '">' . h($k . ' - ' . $v) . '</option>', array_keys($o), $o));
+head($titol);
+finestra($titol, 'llistat', llistat_botons());
+?>
+<form id="fitxa" class="fitxa llistz" onsubmit="return false" data-llistat="informes_vendes_imp.php">
+<input type="hidden" name="inf" value="<?= h($inf) ?>">
+<div class="rs">
+ <div class="col">
+  <?php if ($te('any')): ?>
+  <fieldset class="caixeta"><legend><?= h(t('Any')) ?></legend>
+    <label class="c"><span><?= h(t('Any')) ?></span><input type="number" name="any" value="<?= date('Y') ?>" min="2000" max="2100" style="width:8ch" autofocus></label>
+    <label class="c"><span><?= h(t('Comparar amb')) ?></span><input type="number" name="any2" value="<?= date('Y') - 1 ?>" min="2000" max="2100" style="width:8ch"></label></fieldset>
+  <?php else: ?>
+  <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
+    <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $avui ?>" autofocus></label>
+    <label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
+  <?php endif; ?>
+  <?php if ($te('art')): ?>
+  <fieldset class="caixeta"><legend><?= h(t('Article')) ?></legend>
+    <label class="c"><span><?= h(t('Inicial')) ?></span><input name="art_i" class="n" style="width:8ch" data-cerca="articles"></label>
+    <label class="c"><span><?= h(t('Final')) ?></span><input name="art_f" class="n" style="width:8ch" data-cerca="articles"></label>
+    <label class="c"><span><?= h(t('Grup Article')) ?></span><select name="gru"><?= $opt(f_opciones('gart')) ?></select></label>
+    <label class="c"><span><?= h(t('Grup Caixa')) ?></span><select name="cai"><?= $opt(f_opciones('cen_t32cai')) ?></select></label></fieldset>
+  <?php endif; ?>
+  <?php if ($te('ord')): ?>
+  <fieldset class="caixeta"><legend><?= h(t('Ordre')) ?></legend>
+    <label class="k"><input type="radio" name="ord" value="cod" checked> <?= h(t('Codi')) ?></label>
+    <label class="k"><input type="radio" name="ord" value="des"> <?= h(t('Descripció')) ?></label>
+    <label class="k"><input type="radio" name="ord" value="imp"> <?= h(t('Import')) ?></label>
+    <label class="k"><input type="radio" name="ord" value="can"> <?= h(t('Quantitat')) ?></label></fieldset>
+  <?php endif; ?>
+  <fieldset class="caixeta"><legend><?= h(t('Opcions')) ?></legend>
+    <?php if ($te('sep')): ?><label class="k"><input type="checkbox" name="sep" value="1"> <?= h(t('Cada botiga per separat')) ?></label><br><?php endif; ?>
+    <?php if ($te('interval')): ?><label class="c"><span><?= h(t('Interval')) ?></span><select name="int"><option value="60">1 <?= h(t('hora')) ?></option><option value="30">30 <?= h(t('minuts')) ?></option><option value="15">15 <?= h(t('minuts')) ?></option></select></label><br><?php endif; ?>
+    <?php if ($te('perdia')): ?><label class="k"><input type="checkbox" name="dia" value="1"> <?= h(t('Detall per dia')) ?></label><br><?php endif; ?>
+    <?php if ($te('quant')): ?><label class="k"><input type="checkbox" name="tiq" value="1"> <?= h(t('Nombre de tiquets en lloc de l\'import')) ?></label><br><?php endif; ?>
+    <?php if ($te('tipmov')): ?><label class="c"><span><?= h(t('Moviments')) ?></span><select name="tm"><option value=""><?= h(t('Tots')) ?></option><option value="0"><?= h(t('Entrades')) ?></option><option value="1"><?= h(t('Sortides')) ?></option></select></label><br><?php endif; ?>
+    <?php if ($te('tiq')): ?><label class="c"><span><?= h(t('Tiquet del')) ?></span><input name="t_i" class="n" style="width:9ch"></label><label class="c"><span><?= h(t('al')) ?></span><input name="t_f" class="n" style="width:9ch"></label>
+      <label class="c"><span><?= h(t('Caixer/a (codi)')) ?></span><input name="caj" class="n" style="width:6ch"></label><?php endif; ?>
+    <?php if (!$te('sep') && !$te('interval') && !$te('perdia') && !$te('quant') && !$te('tipmov') && !$te('tiq')) echo '<span class="mut">' . h(t('Cap opció')) . '</span>'; ?>
+  </fieldset>
+ </div>
+ <div class="col">
+  <div class="rej grups"><table><thead><tr><th><input type="checkbox" id="ztotes" title="<?= h(t('Totes')) ?>"></th><th class="n"><?= h(t('Cod.')) ?></th><th><?= h(t('Botiga')) ?></th></tr></thead><tbody>
+  <?php foreach ($bots as $k => $v) echo '<tr><td><input type="checkbox" name="tda[]" value="' . $k . '"></td><td class="n">' . $k . '</td><td>' . h($v) . '</td></tr>'; ?>
+  </tbody></table></div>
+  <p class="mut"><?= h(t('Sense cap botiga marcada: totes.')) ?></p>
+ </div>
+</div>
+</form>
+<script>
+(function () {   // les botigues marcades es recorden (les mateixes per a tots els informes de vendes)
+  var a = document.getElementById('ztotes'), bs = document.querySelectorAll('input[name="tda[]"]'), k = 'erp_infvend_t';
+  try { var s = JSON.parse(localStorage.getItem(k) || '[]'); bs.forEach(function (b) { b.checked = s.indexOf(b.value) >= 0; }); } catch (e) {}
+  var desa = function () { try { localStorage.setItem(k, JSON.stringify([].filter.call(bs, function (b) { return b.checked; }).map(function (b) { return b.value; }))); } catch (e) {} };
+  bs.forEach(function (b) { b.addEventListener('change', desa); });
+  a.addEventListener('change', function () { bs.forEach(function (b) { b.checked = a.checked; }); desa(); });
+})();
+</script>
+<?php finestra_fi(); foot();
