@@ -148,7 +148,9 @@ $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<s
 $bActius = es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=terminal'] : null;
 if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', 'Fitxa', 'href:terminal.php'], $bActius ? '|' : null, $bActius, ['sortir', 'Sortir', 'href:inici.php']])), $avis);
 // 25/11/2026 (l'usuari): fora la icona verda de Desar (no feia res: es desa amb el botó de la fitxa) i la darrera icona, «Veure terminals» (la llista d'aparells)
-else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|', $bActius, ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', 'href:inici.php']])), $avis);
+else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
+    ['imprimir', 'Impressores del terminal', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:bimpter' : null],   // 2.159 (l'usuari): una pantalla on hi càpiga tot
+    $bActius, ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', 'href:inici.php']])), $avis);
 ?>
 <?php // 2.144 (l'usuari: «quan donem un terminal d'alta, vigilar si el nom ja existeix; si ja existeix, que demani la contrasenya del treballador i pot seguir»)
       // en desar la fitxa o autoritzar un aparell com a terminal nou: si el nom ja el té un altre terminal, finestra amb la contrasenya (el servidor la comprova) ?>
@@ -295,40 +297,50 @@ if ($tImp):
         if (!$iPg) $iPg = array_keys(IMP_PROGRAMES);
     } catch (Throwable $e) { error_log('erpweb terminal impressores: ' . $e->getMessage()); $iAg = null; }
 ?>
-  <fieldset class="caixeta timp"><legend><b><u><?= h(t('Impressores')) ?></u></b></legend>
+  <?php // 2.159 (l'usuari: «las impresoras un icono que nos abra una pantalla que quepa todo sin desplazamientos»): icona Impressores del terminal → finestra a sobre, una columna per programa ?>
+  <dialog id="dimpter" class="dimpter">
+   <div class="dimcap"><b><?= icona_f('imprimir', 18) ?> <?= h(t('Impressores del terminal')) ?> <?= $tImp ?> · <?= h(trim((string)($f['em_des'] ?? ''))) ?></b><span class="sp"></span>
+    <a href="impressores.php?ter=<?= $tImp ?>"><?= h(t('Obrir Impressores')) ?></a><button type="button" class="dimx" onclick="this.closest('dialog').close()" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
   <?php if ($iAg === null): ?><p class="mut"><?= h(t('No s\'han pogut llegir les impressores.')) ?></p>
   <?php else: ?>
-    <table><thead><tr><th><?= h(t('Document')) ?></th><th><?= h(t('Impressora')) ?></th><th><?= h(t('Format')) ?></th><th><?= h(t('Còpies')) ?></th><th></th></tr></thead><tbody id="tImp">
-    <?php foreach ($iPg as $pg): ?>
-     <tr class="grup"><td colspan="5"><?= h(t(IMP_PROGRAMES[$pg])) ?></td></tr>
-     <?php foreach (IMP_DOCS as $k => [$p, $nom]): if ($p !== $pg) continue; $sel = $iAs[$tImp][$k] ?? null; $mostra = $sel && (int)$sel['agent'] ? $sel : null; ?>
-     <tr data-doc="<?= $k ?>"><td><?= h(t($nom)) ?></td>
-      <td><select class="simp"><?= imp_opcions($iAg, $sel, true, $iAs[0][$k] ?? null) ?></select></td>
-      <td><select class="smode"><option value="G"<?= ($mostra['mode'] ?? 'G') === 'G' ? ' selected' : '' ?>><?= h(t('Normal')) ?></option><option value="T"<?= ($mostra['mode'] ?? '') === 'T' ? ' selected' : '' ?>><?= h(t('Tiquet de text')) ?></option></select>
-       <label class="lcal"<?= ($mostra['mode'] ?? '') === 'T' ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('calaix')) ?></label></td>
-      <td><input type="number" class="cop" min="1" max="20" value="<?= (int)($mostra['copies'] ?? 1) ?>" style="width:46px"></td>
-      <td><span class="iok"></span></td></tr>
-     <?php endforeach; ?>
+   <div class="dimcols" id="tImp" style="grid-template-columns:repeat(<?= count($iPg) ?>,minmax(0,1fr))">
+   <?php foreach ($iPg as $pg): ?>
+    <section><h4><?= h(t(IMP_PROGRAMES[$pg])) ?></h4>
+    <?php foreach (IMP_DOCS as $k => [$p, $nom]): if ($p !== $pg) continue; $sel = $iAs[$tImp][$k] ?? null; $mostra = $sel && (int)$sel['agent'] ? $sel : null; ?>
+     <div class="dimdoc" data-doc="<?= $k ?>"><div class="dimnom"><?= h(t($nom)) ?> <span class="iok"></span></div>
+      <select class="simp"><?= imp_opcions($iAg, $sel, true, $iAs[0][$k] ?? null) ?></select>
+      <div class="dimfila"><select class="smode"><option value="G"<?= ($mostra['mode'] ?? 'G') === 'G' ? ' selected' : '' ?>><?= h(t('Normal')) ?></option><option value="T"<?= ($mostra['mode'] ?? '') === 'T' ? ' selected' : '' ?>><?= h(t('Tiquet de text')) ?></option></select>
+       <label class="lcal"<?= ($mostra['mode'] ?? '') === 'T' ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('calaix')) ?></label>
+       <label><?= h(t('Còpies')) ?> <input type="number" class="cop" min="1" max="20" value="<?= (int)($mostra['copies'] ?? 1) ?>"></label></div></div>
     <?php endforeach; ?>
-    </tbody></table>
-    <p class="mut"><?= h(t('Només val per a aquest terminal; «com Tots els aparells» fa servir la de Utilitats › Impressores. Es desa en canviar-ho.')) ?> <a href="impressores.php?ter=<?= $tImp ?>"><?= h(t('Obrir Impressores')) ?></a></p>
+    </section>
+   <?php endforeach; ?>
+   </div>
+   <p class="mut dimpeu"><?= h(t('Només val per a aquest terminal; «com Tots els aparells» fa servir la de Utilitats › Impressores. Es desa en canviar-ho (✔).')) ?></p>
   <?php endif; ?>
-  </fieldset>
-  <style>.timp table{border-collapse:collapse;width:100%;background:#fff}.timp th,.timp td{border-bottom:1px solid #e6e1d8;padding:3px 6px;text-align:left;font-size:13px}
-   .timp th{background:#f4ede2}.timp .grup td{background:#fbf5ea;font-weight:700;color:#7a4a12}.timp select{max-width:300px;font-size:13px}.timp .iok{color:#2e7d32}.timp .iok.ko{color:#b3261e}</style>
+  </dialog>
+  <style>.dimpter{width:min(1400px,96vw);max-height:94vh;padding:8px 12px;border:1px solid #c9a46b;border-radius:6px;overflow:hidden;box-sizing:border-box}
+   .dimpter[open]{display:flex;flex-direction:column}.dimpter .dimcap{display:flex;align-items:center;gap:10px;border-bottom:1px solid #e0c9a8;padding-bottom:5px;margin-bottom:6px}.dimpter .sp{flex:1}
+   .dimpter .dimx{border:0;background:#b3261e;color:#fff;font-size:16px;width:30px;height:30px;border-radius:4px;cursor:pointer}
+   .dimcols{display:grid;gap:10px;min-height:0;overflow:hidden}.dimcols section{min-width:0}.dimcols h4{margin:0 0 4px;padding:3px 6px;background:#fbf5ea;color:#7a4a12;font-size:13px}
+   .dimdoc{border-bottom:1px solid #eee5d6;padding:3px 2px 4px;font-size:12px}.dimnom{font-weight:600;margin-bottom:2px}.dimdoc select{font-size:12px;width:100%;box-sizing:border-box}
+   .dimfila{display:flex;gap:8px;align-items:center;margin-top:2px;flex-wrap:wrap}.dimfila .smode{width:auto;flex:1}.dimfila input.cop{width:42px;font-size:12px}
+   .dimpter .iok{color:#2e7d32;font-weight:400}.dimpter .iok.ko{color:#b3261e}.dimpeu{margin:6px 0 0;font-size:11px}</style>
   <script>
   (function () {
-    var tb = document.getElementById('tImp'); if (!tb) return;
+    var tb = document.getElementById('tImp'), dlg = document.getElementById('dimpter'), bi = document.getElementById('bimpter');
+    if (bi && dlg) bi.addEventListener('click', function () { dlg.showModal(); });
+    if (!tb) return;
     var csrf = <?= json_encode(csrf()) ?>, TER = <?= $tImp ?>;
     tb.addEventListener('change', function (e) {
-      var tr = e.target.closest('tr[data-doc]'); if (!tr) return;
+      var tr = e.target.closest('[data-doc]'); if (!tr) return;
       var v = tr.querySelector('.simp').value, p = v.indexOf('|'), mode = tr.querySelector('.smode').value, ok = tr.querySelector('.iok');
       tr.querySelector('.lcal').hidden = mode !== 'T';
       var fd = new FormData(), d = { csrf: csrf, a: 'desar', ter: TER, doc: tr.dataset.doc, agent: p > 0 ? v.slice(0, p) : (v === '-1' ? -1 : 0), imp: p > 0 ? v.slice(p + 1) : '',
         mode: mode, copies: tr.querySelector('.cop').value, calaix: tr.querySelector('.ccal').checked ? 1 : '' };
       for (var k in d) fd.append(k, d[k]);
       fetch('impressores.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'Sense connexió' }; })
-        .then(function (r) { ok.textContent = r.error ? ' ✗ ' + r.error : ' ✔'; ok.className = r.error ? 'iok ko' : 'iok'; if (!r.error) setTimeout(function () { ok.textContent = ''; }, 2500); });
+        .then(function (r) { ok.textContent = r.error ? '✗ ' + r.error : '✔'; ok.className = r.error ? 'iok ko' : 'iok'; if (!r.error) setTimeout(function () { ok.textContent = ''; }, 2500); });
     });
   })();
   </script>
