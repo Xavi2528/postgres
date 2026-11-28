@@ -1282,6 +1282,25 @@ function finSortir() {            // se cierra la sesión, se quita la pantalla 
   });
 }
 
+// ---------- 3.51 LECTOR DE CODIS DE BARRES (l'usuari: «cuando leemos un código de barras en el TPV es como clicar el artículo») ----------
+// El lector escriu el codi i ENTER com un teclat. A la pantalla de venda (sense cap finestra oberta ni camp de text actiu) es recull
+// i, amb l'ENTER, l'article d'aquest codi de barres (Oficina › Articles, «Codi de barres») entra com si s'hagués tocat el seu botó.
+let lecBuf = '', lecT = 0;
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.modal.on')) return;
+  const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  const ara = Date.now(); if (ara - lecT > 1500) lecBuf = ''; lecT = ara;
+  if (e.key === 'Enter') {
+    const c = lecBuf.trim(); lecBuf = ''; if (c.length < 3) return;
+    e.preventDefault();
+    const art = (D.bars || {})[c] ?? (D.bars || {})[c.replace(/^0+/, '')];
+    if (art && D.arts[art]) { if (!cajero) { abreCajeros(true); return; } tocaArt(+art, 0); }
+    else toast('Codi de barres ' + c + ': cap article el té (Oficina › Articles)', 4000);
+    return;
+  }
+  if (e.key.length === 1 && /[0-9A-Za-z\-.]/.test(e.key)) lecBuf += e.key;
+});
+
 // ---------- teclado ----------
 $('keys').onclick = e => {
   const k = e.target.closest('[data-k]'); if (!k) return;

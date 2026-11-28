@@ -51,6 +51,9 @@ if ($a === 'caja') {
                    (string)($r['tpv_bmp'] ?? ''), (string)($r['tpv_col'] ?? ''), (int)$r['tpv_bold'], $r['tpv_flat'] === null ? null : (int)$r['tpv_flat'], $r['tpv_tar'] === null ? 0 : (int)$r['tpv_tar']];
     $arts = [];
     foreach (q('SELECT art_cod, art_des, art_pes, art_pts FROM t11art') as $r) $arts[(int)$r['art_cod']] = [(string)$r['art_des'], (int)$r['art_pes'], (int)$r['art_pts']];
+    // 3.51 (l'usuari: «cuando leemos un código de barras en el TPV es como clicar el artículo»): codi de barres → article
+    $bars = [];
+    try { foreach (q("SELECT art_cod, TRIM(art_bar) b FROM t11art WHERE TRIM(COALESCE(art_bar, '')) <> ''") as $r) $bars[(string)$r['b']] = (int)$r['art_cod']; } catch (Throwable $e) { error_log('tpvweb bars: ' . $e->getMessage()); }
     $precios = [];
     foreach (q('SELECT art_cod, art_tar, pv1 FROM t11tar') as $r) $precios[(int)$r['art_cod']][(int)$r['art_tar']] = (float)$r['pv1'];
     // Qui entra al TPV queda fitxat a la presència (entrada) i és qui atén (21/11/2026); les altres dependentes fitxen pel botó Presència.
@@ -91,6 +94,7 @@ if ($a === 'caja') {
         'conf'    => $conf,
         'tarifas' => tarifes_caixa(),
         'arts'    => (object)$arts,
+        'bars'    => (object)$bars,
         'precios' => (object)$precios,
         'ofer'    => ofer_preus_caixa(),   // 3.13: preus d'oferta per dates (els encàrrecs, pel dia d'entrega)
         'packs'   => (object)ofer_packs($arts),   // 3.16: packs (Compost): el pack al seu preu + els seus articles a 0 €
