@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.2";   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.3";   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -46,6 +46,15 @@ namespace Fleca360
                 try { Safata.FitxerSortida = Path.GetFullPath(args[2]); Safata.ProvaHtml("Microsoft Print to PDF", File.ReadAllText(args[1], Encoding.UTF8)); Console.WriteLine("OK"); Environment.Exit(0); }
                 catch (Exception e) { File.WriteAllText(Path.GetFullPath(args[2]) + ".error.txt", e.ToString()); Environment.Exit(1); }
             }
+            // 1.3: si s'obre un programa nou (descarregat) i el vell està engegat, es tanca el vell perquè el nou el substitueixi
+            try
+            {
+                string instal = Path.Combine(Dir, "fleca360-impressio.exe");
+                if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(instal), StringComparison.OrdinalIgnoreCase))
+                    foreach (Process pr in Process.GetProcessesByName("fleca360-impressio"))
+                        if (pr.Id != Process.GetCurrentProcess().Id) { try { pr.Kill(); pr.WaitForExit(5000); } catch { } }
+            }
+            catch { }
             bool nou;
             mutex = new Mutex(true, "fleca360-impressio-un-sol-cop", out nou);
             if (!nou) { MessageBox.Show("fleca360 Impressió ja està engegat (icona al costat del rellotge).", "fleca360 Impressió"); return; }
@@ -55,9 +64,9 @@ namespace Fleca360
             Application.SetCompatibleTextRenderingDefault(false);
             if (Instalar()) return;   // s'ha copiat a la seva carpeta i s'ha tornat a engegar des d'allà
             Config cfg = Config.Llegir();
-            if (cfg == null || string.IsNullOrEmpty(cfg.token))
+            if (cfg == null || cfg.conns.Count == 0)
             {
-                using (FormAlta f = new FormAlta()) { if (f.ShowDialog() != DialogResult.OK) return; cfg = f.Resultat; }
+                using (FormAlta f = new FormAlta()) { if (f.ShowDialog() != DialogResult.OK) return; cfg = new Config { conns = new List<Conn> { f.Resultat } }; cfg.Desar(); }
             }
             Application.Run(new Safata(cfg));
         }
@@ -95,18 +104,36 @@ namespace Fleca360
         }
     }
 
-    class Config
+    /// <summary>Una connexió: una web (una empresa) amb la seva clau.</summary>
+    class Conn
     {
         public string web;     // https://fleca360.com
         public string token;
-        public string nom;     // nom de l'ordinador a l'Oficina
+        public string nom;     // nom de l'ordinador a l'Oficina d'aquella web
+        public string Url(string a) { return web.TrimEnd('/') + "/erpweb/impagent.php?a=" + a; }
+    }
+
+    /// <summary>1.3 (28/11/2026, l'usuari: «estoy entrando en otra empresa con el mismo ordenador»): unes quantes connexions, una per web/empresa.
+    /// Els config.json d'abans (web, token, nom) es llegeixen com una sola connexió.</summary>
+    class Config
+    {
+        public List<Conn> conns;
+        public string web, token, nom;   // format d'abans (1.0 - 1.2)
         public static Config Llegir()
         {
-            try { if (!File.Exists(Programa.FitxerCfg)) return null; return new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(Programa.FitxerCfg, Encoding.UTF8)); }
+            try
+            {
+                if (!File.Exists(Programa.FitxerCfg)) return null;
+                Config c = new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(Programa.FitxerCfg, Encoding.UTF8));
+                if (c == null) return null;
+                if (c.conns == null) c.conns = new List<Conn>();
+                if (!string.IsNullOrEmpty(c.token) && !string.IsNullOrEmpty(c.web)) { c.conns.Add(new Conn { web = c.web, token = c.token, nom = c.nom }); c.web = c.token = c.nom = null; c.Desar(); }
+                c.conns.RemoveAll(delegate (Conn x) { return x == null || string.IsNullOrEmpty(x.token) || string.IsNullOrEmpty(x.web); });
+                return c;
+            }
             catch { return null; }
         }
-        public void Desar() { File.WriteAllText(Programa.FitxerCfg, new JavaScriptSerializer().Serialize(this), Encoding.UTF8); }
-        public string Url(string a) { return web.TrimEnd('/') + "/erpweb/impagent.php?a=" + a; }
+        public void Desar() { lock (this) { File.WriteAllText(Programa.FitxerCfg, new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "conns", conns } }), Encoding.UTF8); } }
     }
 
     static class Http
@@ -138,7 +165,7 @@ namespace Fleca360
     {
         TextBox tWeb = new TextBox(), tCodi = new TextBox();
         Label lErr = new Label();
-        public Config Resultat;
+        public Conn Resultat;
         public FormAlta()
         {
             Text = "fleca360 Impressió · alta d'aquest ordinador"; Width = 520; Height = 300; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
@@ -162,14 +189,77 @@ namespace Fleca360
             if (codi.Length != 6) { lErr.Text = "El codi té 6 xifres."; return; }
             try
             {
-                Config c = new Config { web = web.TrimEnd('/') };
-                Dictionary<string, object> r = Http.Post(c.Url("alta"), null, new Dictionary<string, object> { { "codi", codi }, { "pc", Environment.MachineName }, { "versio", Programa.VERSIO } });
-                if (Http.Txt(r, "error") != "") { lErr.Text = Http.Txt(r, "error"); return; }
-                c.token = Http.Txt(r, "token"); c.nom = Http.Txt(r, "nom");
-                if (c.token == "") { lErr.Text = "La web no ha tornat cap clau."; return; }
-                c.Desar(); Resultat = c; DialogResult = DialogResult.OK; Close();
+                string err; Conn c = Alta(web, codi, out err);
+                if (c == null) { lErr.Text = err; return; }
+                Resultat = c; DialogResult = DialogResult.OK; Close();
             }
             catch (Exception e) { lErr.Text = "No es pot connectar amb la web: " + e.Message; }
+        }
+        /// <summary>Dona d'alta aquest ordinador a una web amb el codi de 6 xifres. Torna la connexió o null (amb el motiu).</summary>
+        public static Conn Alta(string web, string codi, out string err)
+        {
+            err = "";
+            Conn c = new Conn { web = web.TrimEnd('/') };
+            Dictionary<string, object> r = Http.Post(c.Url("alta"), null, new Dictionary<string, object> { { "codi", codi }, { "pc", Environment.MachineName }, { "versio", Programa.VERSIO } });
+            if (Http.Txt(r, "error") != "") { err = Http.Txt(r, "error"); return null; }
+            c.token = Http.Txt(r, "token"); c.nom = Http.Txt(r, "nom");
+            if (c.token == "") { err = "La web no ha tornat cap clau."; return null; }
+            return c;
+        }
+    }
+
+    /// <summary>1.3: la web (Oficina › Impressores) pregunta a l'ordinador si té el programa, per 127.0.0.1:47360 (només des d'aquest ordinador).
+    ///   GET /estat        → {app, versio, pc, imps, webs}
+    ///   GET /alta?codi=N  → dona d'alta l'ordinador a la web que ho demana (la de la capçalera Origin) i comença a treballar-hi.</summary>
+    class Local
+    {
+        public const int PORT = 47360;
+        Safata s;
+        public Local(Safata sa) { s = sa; Thread t = new Thread(Escolta) { IsBackground = true }; t.Start(); }
+        void Escolta()
+        {
+            System.Net.Sockets.TcpListener l;
+            try { l = new System.Net.Sockets.TcpListener(IPAddress.Loopback, PORT); l.Start(); }
+            catch (Exception e) { Programa.Registre("No s'ha pogut obrir el port " + PORT + ": " + e.Message); return; }
+            while (true)
+            {
+                try { System.Net.Sockets.TcpClient c = l.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(delegate { Atendre(c); }); }
+                catch { Thread.Sleep(500); }
+            }
+        }
+        void Atendre(System.Net.Sockets.TcpClient c)
+        {
+            try
+            {
+                using (c)
+                using (System.Net.Sockets.NetworkStream ns = c.GetStream())
+                {
+                    ns.ReadTimeout = 5000;
+                    StreamReader sr = new StreamReader(ns, Encoding.ASCII);
+                    string linia = sr.ReadLine(); if (linia == null) return;
+                    string[] p = linia.Split(' '); if (p.Length < 2) return;
+                    string metode = p[0], ruta = p[1], origen = "";
+                    string h;
+                    while (!string.IsNullOrEmpty(h = sr.ReadLine())) { int i = h.IndexOf(':'); if (i > 0 && h.Substring(0, i).Trim().ToLowerInvariant() == "origin") origen = h.Substring(i + 1).Trim(); }
+                    string cos; int codi = 200;
+                    if (metode == "OPTIONS") cos = "";
+                    else if (ruta.StartsWith("/estat")) cos = s.EstatJson();
+                    else if (ruta.StartsWith("/alta"))
+                    {
+                        string q = ruta.IndexOf('?') >= 0 ? ruta.Substring(ruta.IndexOf('?') + 1) : "", cd = "";
+                        foreach (string kv in q.Split('&')) if (kv.StartsWith("codi=")) cd = Uri.UnescapeDataString(kv.Substring(5));
+                        cos = s.AltaWeb(origen, cd);
+                    }
+                    else { codi = 404; cos = "{\"error\":\"?\"}"; }
+                    byte[] b = Encoding.UTF8.GetBytes(cos);
+                    string cap = "HTTP/1.1 " + codi + (codi == 200 ? " OK" : " Not Found") + "\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: " + b.Length
+                        + "\r\nAccess-Control-Allow-Origin: " + (origen != "" ? origen : "*") + "\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: *"
+                        + "\r\nAccess-Control-Allow-Private-Network: true\r\nVary: Origin\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+                    byte[] cb = Encoding.ASCII.GetBytes(cap);
+                    ns.Write(cb, 0, cb.Length); ns.Write(b, 0, b.Length); ns.Flush();
+                }
+            }
+            catch { }
         }
     }
 
@@ -178,16 +268,17 @@ namespace Fleca360
     {
         NotifyIcon ni = new NotifyIcon();
         Config cfg;
-        Thread fil;
         volatile bool viu = true;
         ToolStripMenuItem mEstat = new ToolStripMenuItem("Connectant...") { Enabled = false };
+        ToolStripMenuItem mWebs = new ToolStripMenuItem("Webs") { Enabled = false };
+        Dictionary<string, string> estats = new Dictionary<string, string>();
         public Safata(Config c)
         {
             cfg = c;
             ni.Icon = Icona(); ni.Text = "fleca360 Impressió"; ni.Visible = true;
             ContextMenuStrip m = new ContextMenuStrip();
             m.Items.Add(mEstat);
-            m.Items.Add(new ToolStripMenuItem("Ordinador: " + (cfg.nom ?? Environment.MachineName) + " · " + cfg.web) { Enabled = false });
+            m.Items.Add(mWebs); PintaWebs();
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add("Veure el registre", null, delegate { try { Process.Start("notepad.exe", "\"" + Programa.FitxerReg + "\""); } catch { } });
             m.Items.Add("Tornar a donar d'alta (codi nou)", null, delegate {
@@ -196,8 +287,38 @@ namespace Fleca360
                 viu = false; ni.Visible = false; Application.Restart(); Environment.Exit(0); });
             m.Items.Add("Sortir", null, delegate { viu = false; ni.Visible = false; ExitThread(); });
             ni.ContextMenuStrip = m;
-            fil = new Thread(Bucle) { IsBackground = true }; fil.Start();
-            Programa.Registre("Engegat v" + Programa.VERSIO + " · " + cfg.web);
+            foreach (Conn x in cfg.conns.ToArray()) Engega(x);
+            new Local(this);
+            Programa.Registre("Engegat v" + Programa.VERSIO + " · " + string.Join(", ", cfg.conns.ConvertAll(delegate (Conn x) { return x.web; }).ToArray()));
+        }
+        void Engega(Conn x) { Thread t = new Thread(delegate () { Bucle(x); }) { IsBackground = true }; t.Start(); }
+        void PintaWebs()
+        {
+            string s; lock (cfg) s = string.Join(" · ", cfg.conns.ConvertAll(delegate (Conn x) { return (x.nom ?? Environment.MachineName) + " @ " + x.web; }).ToArray());
+            try { if (ni.ContextMenuStrip != null && ni.ContextMenuStrip.IsHandleCreated) ni.ContextMenuStrip.BeginInvoke((MethodInvoker)delegate { mWebs.Text = s; }); else mWebs.Text = s; } catch { mWebs.Text = s; }
+        }
+        /// <summary>Per a la web (Local /estat): que hi és, la versió, les impressores i les webs on treballa.</summary>
+        public string EstatJson()
+        {
+            List<string> webs; lock (cfg) webs = cfg.conns.ConvertAll(delegate (Conn x) { return x.web; });
+            return new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "app", "fleca360-impressio" }, { "versio", Programa.VERSIO }, { "pc", Environment.MachineName }, { "imps", Impressores() }, { "webs", webs } });
+        }
+        /// <summary>Per a la web (Local /alta): alta a la web que ho demana (capçalera Origin) amb el codi de 6 xifres que ella mateixa ha demanat.</summary>
+        public string AltaWeb(string origen, string codi)
+        {
+            JavaScriptSerializer js = new JavaScriptSerializer();
+            try
+            {
+                if (!(origen.StartsWith("https://") || origen.StartsWith("http://localhost"))) return js.Serialize(new Dictionary<string, object> { { "error", "Només des d'una web https." } });
+                if (codi.Length != 6) return js.Serialize(new Dictionary<string, object> { { "error", "Codi no vàlid." } });
+                string err; Conn c = FormAlta.Alta(origen, codi, out err);
+                if (c == null) return js.Serialize(new Dictionary<string, object> { { "error", err } });
+                lock (cfg) { cfg.conns.RemoveAll(delegate (Conn x) { return string.Equals(x.web.TrimEnd('/'), c.web, StringComparison.OrdinalIgnoreCase); }); cfg.conns.Add(c); }
+                cfg.Desar(); Engega(c); PintaWebs();
+                Programa.Registre("Alta a " + c.web + " com «" + c.nom + "»");
+                return js.Serialize(new Dictionary<string, object> { { "ok", 1 }, { "nom", c.nom } });
+            }
+            catch (Exception e) { return js.Serialize(new Dictionary<string, object> { { "error", e.Message } }); }
         }
         static Icon Icona()
         {
@@ -211,43 +332,51 @@ namespace Fleca360
             }
             return Icon.FromHandle(b.GetHicon());
         }
-        void Estat(string s) { try { mEstat.GetCurrentParent().BeginInvoke((MethodInvoker)delegate { mEstat.Text = s; }); } catch { mEstat.Text = s; } ni.Text = s.Length > 60 ? s.Substring(0, 60) : s; }
+        void Estat(Conn cn, string s0)
+        {
+            string s; lock (estats) { estats[cn.web] = s0; s = estats.Count > 1 ? string.Join(" | ", new List<string>(estats.Values).ToArray()) : s0; }
+            try { mEstat.GetCurrentParent().BeginInvoke((MethodInvoker)delegate { mEstat.Text = s; }); } catch { mEstat.Text = s; }
+            ni.Text = s.Length > 60 ? s.Substring(0, 60) : s;
+        }
 
-        void Bucle()
+        void Bucle(Conn cn)
         {
             DateTime envImps = DateTime.MinValue; int errors = 0;
+            string curt = cn.web.Replace("https://", "").Replace("http://", "");
             while (viu)
             {
+                bool encara; lock (cfg) encara = cfg.conns.Contains(cn);
+                if (!encara) return;   // s'ha substituït per una alta nova a la mateixa web
                 try
                 {
                     Dictionary<string, object> d = new Dictionary<string, object> { { "versio", Programa.VERSIO }, { "pc", Environment.MachineName } };
                     if ((DateTime.Now - envImps).TotalSeconds > 60) { d["imps"] = Impressores(); envImps = DateTime.Now; }
-                    Dictionary<string, object> r = Http.Post(cfg.Url("cua"), cfg.token, d);
+                    Dictionary<string, object> r = Http.Post(cn.Url("cua"), cn.token, d);
                     string err = Http.Txt(r, "error");
                     if (err != "")
                     {
-                        Estat("✗ " + err); Programa.Registre("Servidor: " + err);
+                        Estat(cn, curt + " ✗ " + err); Programa.Registre(curt + " · servidor: " + err);
                         if (Http.Txt(r, "baixa") == "1") { Thread.Sleep(60000); continue; }
                         Thread.Sleep(10000); continue;
                     }
-                    if (errors > 0) Programa.Registre("Torna a haver-hi connexió.");
+                    if (errors > 0) Programa.Registre(curt + " · torna a haver-hi connexió.");
                     errors = 0;
-                    Estat("● Connectat · " + DateTime.Now.ToString("HH:mm:ss"));
+                    Estat(cn, "● " + curt + " · " + DateTime.Now.ToString("HH:mm:ss"));
                     object feines; if (r.TryGetValue("feines", out feines) && feines is System.Collections.ArrayList)
-                        foreach (object o in (System.Collections.ArrayList)feines) Fer((Dictionary<string, object>)o);
+                        foreach (object o in (System.Collections.ArrayList)feines) Fer(cn, (Dictionary<string, object>)o);
                     if (Http.Txt(r, "imps") == "1") envImps = DateTime.MinValue;   // l'Oficina demana la llista d'impressores ara
                     Thread.Sleep(2000);
                 }
                 catch (Exception e)
                 {
-                    errors++; if (errors == 1) Programa.Registre("Sense connexió: " + e.Message);
-                    Estat("✗ Sense connexió amb la web"); Thread.Sleep(Math.Min(30000, 3000 * errors));
+                    errors++; if (errors == 1) Programa.Registre(curt + " · sense connexió: " + e.Message);
+                    Estat(cn, curt + " ✗ sense connexió"); Thread.Sleep(Math.Min(30000, 3000 * errors));
                 }
             }
         }
         static List<string> Impressores() { List<string> l = new List<string>(); foreach (string s in PrinterSettings.InstalledPrinters) l.Add(s); return l; }
 
-        void Fer(Dictionary<string, object> f)
+        void Fer(Conn cn, Dictionary<string, object> f)
         {
             string id = Http.Txt(f, "id"), imp = Http.Txt(f, "imp"), mode = Http.Txt(f, "mode"), doc = Http.Txt(f, "doc");
             int copies = 1; int.TryParse(Http.Txt(f, "copies"), out copies); if (copies < 1) copies = 1; if (copies > 20) copies = 20;
@@ -261,7 +390,7 @@ namespace Fleca360
                 Programa.Registre("Imprès " + doc + " #" + id + " → " + imp + (copies > 1 ? " ×" + copies : ""));
             }
             catch (Exception e) { error = e.Message; Programa.Registre("ERROR " + doc + " #" + id + " → " + imp + ": " + e.Message); }
-            try { Http.Post(cfg.Url("fet"), cfg.token, new Dictionary<string, object> { { "id", id }, { "error", error } }); } catch (Exception e) { Programa.Registre("No s'ha pogut dir com ha anat #" + id + ": " + e.Message); }
+            try { Http.Post(cn.Url("fet"), cn.token, new Dictionary<string, object> { { "id", id }, { "error", error } }); } catch (Exception e) { Programa.Registre("No s'ha pogut dir com ha anat #" + id + ": " + e.Message); }
         }
 
         // ---------- Mode G: HTML → PDF (Edge) → imatge de cada pàgina (lector de PDF del Windows) → impressora ----------

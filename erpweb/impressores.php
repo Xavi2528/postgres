@@ -96,10 +96,14 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
  .pmod{position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:50}.pmod[hidden]{display:none}
  .pinf{background:#fffde8;border-radius:6px;padding:12px 18px;max-width:780px;width:calc(100% - 40px);max-height:calc(100vh - 60px);overflow:auto;font-size:14px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.35)}
  .pinf .fbcap{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e0c9a8;padding-bottom:6px;margin-bottom:6px}
+ .locbox{margin:6px 0 4px;padding:8px 12px;border-radius:6px;background:#f4f1ea;border:1px solid #ddd2bf;font-size:13px}.locbox.si{background:#e8f5e9;border-color:#2e7d32}.locbox.no{background:#fff4e5;border-color:#e09a2b}
+ .locbox button,.locbox a.btn{margin-left:8px}
 </style>
 <div class="imp">
  <div class="fila"><b><?= h(t('Cada document surt per la seva impressora, sense preguntar.')) ?></b>
   <button type="button" class="binf" onclick="document.getElementById('pInf').hidden=false" title="<?= h(t('Com funciona aquesta pantalla')) ?>">INF</button></div>
+ <?php // 2.162 (l'usuari: «al entrar en impresoras ya tendría de detectar qué impresoras tengo: detectar el archivo si existe y si no existe preguntar si lo quiero descargar») ?>
+ <div id="locbox" class="locbox"><?= h(t('Mirant si aquest ordinador té el programa «fleca360 Impressió»…')) ?></div>
 
  <h3>1. <?= h(t('Ordinadors amb el programa «fleca360 Impressió»')) ?></h3>
  <table><thead><tr><th><?= h(t('Ordinador')) ?></th><th><?= h(t('Estat')) ?></th><th><?= h(t('Impressores')) ?></th><th><?= h(t('Versió')) ?></th><th></th></tr></thead><tbody id="tAg">
@@ -205,6 +209,41 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
     }).catch(function () {});
   }
   setInterval(refresca, 5000);
+
+  // ---- 2.162: el programa d'aquest ordinador (respon a 127.0.0.1:47360 des de la versió 1.3) ----
+  var lb = document.getElementById('locbox'), PCS = <?= json_encode(array_values(array_map(fn($a) => strtoupper((string)$a['pc']), $agents))) ?>;
+  var esc2 = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var WIN = /Windows/i.test(navigator.userAgent) && !/Android|Mobile/i.test(navigator.userAgent);
+  var DESC = 'descarregues/fleca360-impressio.exe';
+  function senseProg() {
+    if (!WIN) { lb.className = 'locbox'; lb.textContent = <?= json_encode(t('Aquest aparell no és un ordinador Windows: imprimeix a través de l\'ordinador de la impressora.')) ?>; return; }
+    lb.className = 'locbox no';
+    lb.innerHTML = <?= json_encode(t('Aquest ordinador no té el programa «fleca360 Impressió» (o en té una versió antiga).')) ?> + ' <a class="btn" href="' + DESC + '" download>⬇ ' + <?= json_encode(t('Descarregar')) ?> + '</a>';
+    var ja = false; try { ja = sessionStorage.getItem('imp_preg') === '1'; sessionStorage.setItem('imp_preg', '1'); } catch (e) {}
+    if (ja) return;   // es pregunta una vegada per sessió
+    (window.erpPregunta ? window.erpPregunta(<?= json_encode(t('Aquest ordinador no té el programa «fleca360 Impressió» per imprimir directe a les seves impressores. El vols descarregar ara? (Després obre\'l des de Baixades.)')) ?>) : Promise.resolve(confirm('?')))
+      .then(function (si) { if (si) { var a = document.createElement('a'); a.href = DESC; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); } });
+  }
+  var ctl = window.AbortController ? new AbortController() : null; setTimeout(function () { if (ctl) ctl.abort(); }, 2500);
+  fetch('http://127.0.0.1:47360/estat', ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.json(); }).then(function (e) {
+    if (!e || e.app !== 'fleca360-impressio') { senseProg(); return; }
+    var aqui = PCS.indexOf(String(e.pc || '').toUpperCase()) >= 0;
+    lb.className = 'locbox si';
+    lb.innerHTML = '✔ ' + <?= json_encode(t('Aquest ordinador')) ?> + ' (<b>' + esc2(e.pc) + '</b>) ' + <?= json_encode(t('té el programa')) ?> + ' v' + esc2(e.versio) + ' · ' + <?= json_encode(t('impressores')) ?> + ': ' + esc2((e.imps || []).join(' · '))
+      + (aqui ? ' · <b>' + <?= json_encode(t('ja treballa per a aquesta empresa')) ?> + '</b>' : ' <button type="button" class="btn" id="localta">＋ ' + <?= json_encode(t('Connectar-lo a aquesta empresa')) ?> + '</button>');
+    var b = document.getElementById('localta');
+    if (b) b.addEventListener('click', function () {
+      b.disabled = true; b.textContent = '…';
+      post({ a: 'nou', nom: e.pc || '' }).then(function (d) {
+        if (d.error) throw new Error(d.error);
+        return fetch('http://127.0.0.1:47360/alta?codi=' + encodeURIComponent(d.codi)).then(function (r) { return r.json(); });
+      }).then(function (r) {
+        if (r.error) throw new Error(r.error);
+        lb.innerHTML = '✔ ' + <?= json_encode(t('Connectat a aquesta empresa com')) ?> + ' «' + esc2(r.nom) + '». ' + <?= json_encode(t('Ara tria la impressora de cada document a sota.')) ?>;
+        setTimeout(function () { location.reload(); }, 3000);
+      }).catch(function (er) { b.disabled = false; b.textContent = '＋ ' + <?= json_encode(t('Connectar-lo a aquesta empresa')) ?>; lb.insertAdjacentHTML('beforeend', ' <span class="ko">✗ ' + esc2(er.message) + '</span>'); });
+    });
+  }).catch(senseProg);
 })();
 </script>
 <?php finestra_fi(); foot();

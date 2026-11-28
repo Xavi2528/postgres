@@ -45,7 +45,14 @@ try {
     }
     if ($a === 'fet') {
         $err = mb_substr(trim((string)($d['error'] ?? '')), 0, 250);
-        ex("UPDATE imp_cua SET estat = ?, fet = NOW(), error = ?, html = IF(? = 'F', NULL, html) WHERE id = ? AND agent = ?", [$err === '' ? 'F' : 'E', $err === '' ? null : $err, $err === '' ? 'F' : 'E', (int)($d['id'] ?? 0), $id]);
+        // 2.162 (l'usuari: «el detalle de las impresiones, si se guardan un mes, pueden ocupar mucho disco; pueden ser 5000 líneas»):
+        // del que s'ha imprès bé només en queda la línia (hora, document, impressora, qui); el contingut (html i text) s'esborra
+        ex("UPDATE imp_cua SET estat = ?, fet = NOW(), error = ?, html = IF(? = 'F', NULL, html), text = IF(? = 'F', NULL, text) WHERE id = ? AND agent = ?",
+           [$err === '' ? 'F' : 'E', $err === '' ? null : $err, $err === '' ? 'F' : 'E', $err === '' ? 'F' : 'E', (int)($d['id'] ?? 0), $id]);
+        if (random_int(1, 50) === 1) {   // de tant en tant: fora el contingut dels que van fallar fa més de 7 dies i les línies de més de 40 dies
+            ex("UPDATE imp_cua SET html = NULL, text = NULL WHERE estat = 'E' AND creat < NOW() - INTERVAL 7 DAY AND (html IS NOT NULL OR text IS NOT NULL) LIMIT 500");
+            ex('DELETE FROM imp_cua WHERE creat < NOW() - INTERVAL 40 DAY LIMIT 2000');
+        }
         json_out(['ok' => 1]);
     }
     json_out(['error' => 'a?'], 400);
