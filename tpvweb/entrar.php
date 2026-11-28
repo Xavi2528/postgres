@@ -639,8 +639,9 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 </div></div>
 <?php // 2.78 (l'usuari): en lloc de «Todas», la LUPA com la de clients: codi o nom, teclat numèric (🔍 = teclat sencer per al nom), ENTER → contrasenya ?>
 <div class="totespop" id="totespop" hidden><div class="tpbox"><div class="tptit"><b>Buscar trabajador</b><button type="button" id="tptanca" class="sec">✕ Cerrar</button></div>
-  <form id="tpF" data-enter-envia style="display:flex;gap:8px;padding:10px 14px 0"><input id="tpQ" placeholder="Código o nombre del trabajador" autocomplete="off" inputmode="none" spellcheck="false" style="flex:1;font-size:24px;padding:6px 10px">
-    <button type="button" id="tpLupa" title="Buscar por el nombre (teclado entero)" style="font-size:26px;padding:2px 16px">🔍</button></form>
+  <?php // 3.42: era un <form> dins del formulari de l'entrada (el navegador el treia i la lupa no funcionava): ara un <div> i Intro amb el teclat ?>
+  <div id="tpF" style="display:flex;gap:8px;padding:10px 14px 0"><input id="tpQ" placeholder="Código o nombre del trabajador" autocomplete="off" inputmode="none" spellcheck="false" style="flex:1;font-size:24px;padding:6px 10px">
+    <button type="button" id="tpLupa" title="Buscar por el nombre (teclado entero)" style="font-size:26px;padding:2px 16px">🔍</button></div>
   <div style="display:flex;gap:12px;padding:8px 14px;align-items:flex-start;min-height:0">
     <div class="tplist" id="tpList" style="flex:1;max-height:46vh;overflow:auto"><?php foreach ($totesDeps as $c => $n) echo '<button type="button" class="dep" hidden data-c="' . h($c) . '" data-n="' . h(mb_strtolower($n)) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . ' <small class="mut">#' . h($c) . (isset($deps[$c]) ? '' : ' · otra tienda') . '</small></button>'; ?>
       <p class="mut" id="tpAj">Escribe el código y pulsa ENTER, o toca 🔍 para buscar por el nombre.</p></div>
@@ -668,7 +669,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
   function modo(tec) { document.getElementById('tpTec').style.display = tec ? '' : 'none'; document.getElementById('tpNum').style.display = tec ? 'none' : '';
     document.getElementById('tpLupa').classList.toggle('on', tec); q.placeholder = tec ? 'Nombre del trabajador' : 'Código o nombre del trabajador'; q.focus(); }
   q.addEventListener('input', filtra);
-  document.getElementById('tpF').addEventListener('submit', function (e) { e.preventDefault(); enter(); });
+  q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); enter(); } });   // Intro: no envia l'entrada
   document.getElementById('tpNum').addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); var k = b.dataset.k;
     if (k === 'ok') { enter(); return; } q.value = k === 'bs' ? q.value.slice(0, -1) : q.value + k; filtra(); q.focus({preventScroll: true}); });
   document.getElementById('tpLupa').addEventListener('click', function () { modo(document.getElementById('tpTec').style.display === 'none'); });

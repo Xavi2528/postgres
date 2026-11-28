@@ -28,7 +28,8 @@
       const ini = campo.selectionStart ?? campo.value.length, fin = campo.selectionEnd ?? campo.value.length;
       try { campo.setRangeText('', ini === fin ? Math.max(0, ini - 1) : ini, fin, 'end'); } catch (e) { campo.value = campo.value.slice(0, -1); }
       campo.dispatchEvent(new Event('input', {bubbles: true}));
-    } else if (cod === 'ent' && campo && campo.form && campo.form.hasAttribute('data-enter-envia')) { campo.form.requestSubmit ? campo.form.requestSubmit() : campo.form.submit(); return; }   // formulario de una casilla (entrada): ENTER envía
+    } else if (cod === 'ent' && campo && !campo.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}))) { campo.focus({preventScroll: true}); return; }   // 3.42: la casilla ja fa alguna cosa amb l'Intro (p. ex. la lupa de treballadors)
+    else if (cod === 'ent' && campo && campo.form && campo.form.hasAttribute('data-enter-envia')) { campo.form.requestSubmit ? campo.form.requestSubmit() : campo.form.submit(); return; }   // formulario de una casilla (entrada): ENTER envía
     else if (cod === 'tab' || cod === 'ent') siguiente();
     else if (cod === 'may') { mayus = !mayus; document.querySelectorAll('.tq [data-c=may]').forEach(b => b.classList.toggle('on', mayus)); }
     else if (cod === 'esp') escribe(' ');
