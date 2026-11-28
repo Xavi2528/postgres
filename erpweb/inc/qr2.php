@@ -209,18 +209,26 @@ function qr2_html(array $arbre, array $docs, int $copies = 1): array {
     foreach ($docs as $doc) for ($cp = 0; $cp < max(1, $copies); $cp++) {
         // ---- maquetació: llista de pàgines amb les bandes i la seva fila ----
         $pags = []; $pg = []; $y = $mT; $limit = $alt - $mB - $hT('pagefooter');
-        $nova = function () use (&$pags, &$pg, &$y, $mT, $de) { if ($pg) $pags[] = $pg; $pg = []; $y = $mT; foreach (array_merge($de('pageheader'), $de('columnheader')) as $b) { $pg[] = [$b, null, $y]; $y += $b['h']; } };
+        // 2.166 (l'usuari: «cuando no cabe en una hoja, la última línea dice suma y sigue, y se vuelve a poner la cabecera en la siguiente hoja»):
+        // a la pàgina següent ($cont) es torna a posar la capçalera del document (bandes title, detail i grup), no només la de pàgina
+        $nova = function (bool $cont = false) use (&$pags, &$pg, &$y, $mT, $de) {
+            if ($pg) $pags[] = $pg; $pg = []; $y = $mT;
+            foreach (array_merge($de('pageheader'), $de('columnheader')) as $b) { $pg[] = [$b, null, $y]; $y += $b['h']; }
+            if ($cont) foreach (array_merge($de('title'), $de('detail'), $de('grup')) as $b) { $pg[] = [$b, null, $y]; $y += $b['h']; }
+        };
         $nova(); foreach ($de('title') as $b) { $pg[] = [$b, null, $y]; $y += $b['h']; }
         foreach (array_merge($de('detail'), $de('grup')) as $b) { $pg[] = [$b, null, $y]; $y += $b['h']; }
         $resum = $de('summary'); $hRes = array_sum(array_map(fn($b) => $b['h'], $resum));
+        $hSeg = 6.0; $acum = 0.0; $ambImp = false;   // «Suma i segueix» (6 mm) amb la suma dels imports fins aquí
         foreach ($de('sub') as $b) foreach ($doc['linies'] as $fila) {
             if ($b['expr'] !== '' && !qr2_expr($b['expr'], qr2_ctx($doc, $fila, $taules, 0, 0), fn() => 0)) continue;
-            if ($y + $b['h'] > $limit + 0.01) $nova();
+            if ($y + $b['h'] > $limit - $hSeg + 0.01) { $pg[] = ['__seg', $ambImp ? $acum : null, $y]; $nova(true); }
             $pg[] = [$b, $fila, $y]; $y += $b['h'];
+            if (is_array($fila) && array_key_exists('lin_imp', $fila)) { $acum += (float)$fila['lin_imp']; $ambImp = true; }
         }
         foreach ($resum as $b) {
-            if ($b['baix']) { if ($y > $limit - $hRes + 0.01) $nova(); $pg[] = [$b, null, $limit - $hRes]; }
-            else { if ($y + $b['h'] > $limit + 0.01) $nova(); $pg[] = [$b, null, $y]; $y += $b['h']; }
+            if ($b['baix']) { if ($y > $limit - $hRes + 0.01) { $pg[] = ['__seg', $ambImp ? $acum : null, $y]; $nova(true); } $pg[] = [$b, null, $limit - $hRes]; }
+            else { if ($y + $b['h'] > $limit + 0.01) { $pg[] = ['__seg', $ambImp ? $acum : null, $y]; $nova(true); } $pg[] = [$b, null, $y]; $y += $b['h']; }
         }
         $pags[] = $pg;
         // ---- dibuix ----
@@ -228,6 +236,12 @@ function qr2_html(array $arbre, array $docs, int $copies = 1): array {
         foreach ($pags as $np => $pg) {
             $h = '';
             foreach (array_merge($pg, array_map(fn($b) => [$b, null, $alt - $mB - $hT('pagefooter')], $de('pagefooter'))) as [$b, $fila, $yb]) {
+                if ($b === '__seg') {   // 2.166: «Suma i segueix» a la darrera línia de la pàgina
+                    $h .= '<div class="e" style="' . sprintf('left:%.2fmm;top:%.2fmm;width:%.2fmm;height:5mm;', $mL, $yb + 0.8, max(20, $ample - 2 * $mL))
+                        . 'border-top:0.2mm solid #000;text-align:right;font:italic 700 3.3mm Arial,sans-serif;padding-top:0.8mm">'
+                        . h(t('Suma i segueix')) . ($fila !== null ? ' ... ' . number_format((float)$fila, 2, ',', '.') : ' ...') . '</div>';
+                    continue;
+                }
                 $ctx = qr2_ctx($doc, $fila, $taules, $np + 1, $nPags);
                 $sum = function (string $ex) use ($doc, $taules, $np, $nPags) { $s = 0.0; foreach ($doc['linies'] as $f) $s += (float)qr2_expr($ex, qr2_ctx($doc, $f, $taules, $np + 1, $nPags), fn() => 0); return $s; };
                 if (in_array($b['t'], ['summary', 'pagefooter'], true) && $b['expr'] !== '' && !qr2_expr($b['expr'], $ctx, $sum)) continue;
