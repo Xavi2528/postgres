@@ -12,6 +12,9 @@ require __DIR__ . '/inc/facwin_mmm.php';
 const FW_SALTA = ['empresa', 'terminal', 'aviso', 'avisog', 'avisot'];         // taules que aquí no s'actualitzen
 const FW_DOCS = ['facrec', 'facrem', 'lotes', 'horcab', 'horlin', 'jornada', 't42mov', 't23sal', 't44cre', 't61apc3', 't70encl'];  // documents sense columna `any` que també van per data
 const FW_DATES = ['alb_fec', 'lin_fec', 'cob_fec', 'tpv_fec', 'num_fec', 'g_fec'];
+// 2.156: paquets de les caixes (R....MMM, tpvweb/inc/envio.php i tpvwin): taula del paquet → taula de la base (com FACWIN Recibe1)
+const FW_TRAS = ['t21tras' => 't21cab', 't21trasl' => 't21lin', 't24tras' => 't24cie', 't42tras' => 't42mov', 't44tras' => 't44cre',
+                 't71tras' => 't71enc', 't71trasl' => 't71encl', 't73tras' => 't73alb', 't73trasl' => 't73albl', 't72tras' => 't72ped'];
 
 $api = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 require_login($api);
@@ -22,6 +25,7 @@ $dir = $dirBase . '/' . substr(hash('sha256', session_id() . '|' . empresa_actua
 function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: paquet d'una botiga (FAC-TPV<m>)
     static $cache = []; $motiuB = null;
     $t = strtolower((string)preg_replace('/_\d+$/', '', pathinfo($fitxer, PATHINFO_FILENAME)));
+    if ($botiga !== null) $t = FW_TRAS[$t] ?? $t;   // 2.156: paquet de caixa, les taules de traspàs van a les de veritat (T21TRAS → t21cab...)
     $ck = $t . '|' . ($botiga ?? '-'); if (isset($cache[$ck])) return $cache[$ck];
     if (!preg_match('/^[a-z0-9_]{2,30}$/', $t)) return $cache[$ck] = [null, t('nom no vàlid')];
     if (in_array($t, FW_SALTA, true)) return $cache[$ck] = [null, t('no s\'actualitza des d\'aquí')];
@@ -158,6 +162,72 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['ftp_desar', 'ftp_provar'], t
     } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 400); }
 }
 
+// ---- 2.156 (l'usuari: «enviar o recibir archivos como tiene el facwin, con recoger i recoger e instalar»; «borrarlos como FACWIN»).
+//      Com FACWIN Recibe.pas: RECOLLIR = connectar a l'FTP, carpeta \CENTRAL (on les caixes deixen els seus paquets), baixar tots els .MMM
+//      a la carpeta RECIBIR de l'empresa (aquí data/facwin/rebre/<empresa>) i esborrar-los de l'FTP. RECOLLIR/INSTAL·LAR = el mateix i
+//      després s'instal·len (Mirar + Traspassar d'aquesta pantalla). Paquet de caixa: R<botiga 2><dia><mes><hora><minut><any>.MMM.
+$dirRebre = $dirBase . '/rebre/' . preg_replace('/\D/', '', (string)empresa_actual());
+function fw_rebre_llista(string $d): array {
+    $l = [];
+    foreach (glob($d . '/*.[Mm][Mm][Mm]') ?: [] as $f) {
+        $n = basename($f); $b = preg_match('/^[RB](\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{4})\.MMM$/i', $n, $m);
+        $l[] = ['nom' => $n, 'mida' => filesize($f), 'botiga' => $b ? (int)$m[1] : null, 'data' => $b ? $m[2] . '/' . $m[3] . '/' . $m[6] . ' ' . $m[4] . ':' . $m[5] : date('d/m/Y H:i', filemtime($f))];
+    }
+    usort($l, fn($x, $y) => strcmp($x['nom'], $y['nom']));
+    return $l;
+}
+if ($api && in_array((string)($_POST['a'] ?? ''), ['rec_llista', 'rec_ftp', 'rec_agafar', 'rec_anul', 'rec_fet'], true)) {
+    csrf_check();
+    @set_time_limit(600);
+    $a = (string)$_POST['a'];
+    try {
+        if (!is_dir($dirRebre)) mkdir($dirRebre, 0770, true);
+        $nom = basename((string)($_POST['nom'] ?? ''));
+        if ($a !== 'rec_llista' && $a !== 'rec_ftp' && !preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $nom)) throw new RuntimeException(t('Nom de paquet no vàlid.'));
+        if ($a === 'rec_ftp') {
+            $c = fw_ftp_cfg(); $dirF = $c['carpeta'] ?: '/CENTRAL';
+            if ($c['host'] === '') throw new RuntimeException(t('Falta la connexió FACWIN (carpeta Connexió FACWIN).'));
+            if (!function_exists('ftp_connect')) throw new RuntimeException(t('El PHP del servidor no té l\'extensió FTP.'));
+            $con = $c['ftps'] ? @ftp_ssl_connect($c['host'], (int)$c['puerto'], 20) : @ftp_connect($c['host'], (int)$c['puerto'], 20);
+            if (!$con) throw new RuntimeException(t('No es pot connectar amb') . ' ' . $c['host'] . ':' . $c['puerto'] . '.');
+            $fets = []; $errs = [];
+            try {
+                if (!@ftp_login($con, $c['usuario'], $c['clave'])) throw new RuntimeException(t('El servidor FTP no accepta l\'usuari o la clau.'));
+                if (defined('FTP_USEPASVADDRESS')) @ftp_set_option($con, FTP_USEPASVADDRESS, false);
+                @ftp_pasv($con, (bool)$c['pasivo']);
+                $rel = trim(str_replace('\\', '/', $dirF), '/ '); $ok = $rel === '';
+                foreach ([$dirF, $rel, '/' . $rel] as $dd) if (!$ok && $dd !== '' && @ftp_chdir($con, $dd)) $ok = true;
+                if (!$ok) throw new RuntimeException(t('No es troba la carpeta') . ' ' . $dirF . '.');
+                foreach (@ftp_nlist($con, '.') ?: [] as $x) {
+                    $n = basename(str_replace('\\', '/', (string)$x));
+                    if (!preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $n)) continue;
+                    $desti = $dirRebre . '/' . $n; $tmp = $desti . '.part';
+                    $mida = @ftp_size($con, $n);
+                    if (!@ftp_get($con, $tmp, $n, FTP_BINARY) || ($mida > 0 && filesize($tmp) !== $mida)) { @unlink($tmp); $errs[] = $n; continue; }
+                    rename($tmp, $desti);
+                    if (!@ftp_delete($con, $n)) $errs[] = $n . ' (' . t('no s\'ha pogut esborrar de l\'FTP') . ')';   // com FACWIN: esborra l'arxiu de l'FTP
+                    $fets[] = $n;
+                }
+            } finally { @ftp_close($con); }
+            registre('facwin_recollir', count($fets) . ' paquets de ' . $dirF . ($errs ? ' · errors: ' . implode(', ', $errs) : ''));
+            json_out(['ok' => 1, 'fets' => $fets, 'errs' => $errs, 'llista' => fw_rebre_llista($dirRebre)]);
+        }
+        if ($a === 'rec_llista') json_out(['ok' => 1, 'llista' => fw_rebre_llista($dirRebre)]);
+        $font = $dirRebre . '/' . $nom; if (!is_file($font)) throw new RuntimeException(t('Aquest paquet ja no hi és.'));
+        if ($a === 'rec_agafar') {   // el passa a la carpeta de treball d'aquesta pantalla (com si s'hagués pujat)
+            if (!is_dir($dir)) mkdir($dir, 0770, true);
+            if (!copy($font, $dir . '/' . $nom)) throw new RuntimeException(t('No s\'ha pogut copiar el paquet.'));
+            json_out(['ok' => 1]);
+        }
+        if ($a === 'rec_anul') { unlink($font); registre('facwin_anular', $nom); json_out(['ok' => 1, 'llista' => fw_rebre_llista($dirRebre)]); }
+        if ($a === 'rec_fet') {   // instal·lat: es guarda a «instal·lats» (no torna a sortir a la llista)
+            if (!is_dir($dirRebre . '/installats')) mkdir($dirRebre . '/installats', 0770, true);
+            rename($font, $dirRebre . '/installats/' . $nom);
+            json_out(['ok' => 1, 'llista' => fw_rebre_llista($dirRebre)]);
+        }
+    } catch (Throwable $e) { error_log('erpweb facwin rebre: ' . $e->getMessage()); json_out(['error' => $e->getMessage()], 400); }
+}
+
 if ($api) {
     csrf_check();
     @set_time_limit(300);
@@ -166,6 +236,8 @@ if ($api) {
     if (!preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $nomP)) json_out(['error' => t('Nom de paquet no vàlid.')], 400);
     $ruta = $dir . '/' . $nomP; $carp = $dir . '/' . pathinfo($nomP, PATHINFO_FILENAME);
     $botiga = preg_match('/^FAC\d+-TPV(\d+)-/i', $nomP, $mb) ? (int)$mb[1] : null;   // FAC1-TPV5-....MMM = botiga 5
+    $esCaixa = (bool)preg_match('/^[RB](\d{2})\d{8}\d{4}\.MMM$/i', $nomP, $mr);       // 2.156: paquet d'una caixa (R05....MMM = botiga 5)
+    if ($esCaixa) $botiga = (int)$mr[1];
     try {
         if ($a === 'pujar') {   // a trossos d'1 MB (els paquets fan fins a 15 MB)
             if (!is_dir($dir)) mkdir($dir, 0770, true);
@@ -179,7 +251,8 @@ if ($api) {
         }
         if (!is_file($ruta)) throw new RuntimeException(t('Torna a triar el paquet.'));
         if ($a === 'obrir') {
-            if (!preg_match('/^FAC(\d+)(-TPV\d+)?-/i', $nomP, $m)) throw new RuntimeException(t('No és un paquet d\'empresa de FACWIN (FAC<empresa>-....MMM).'));
+            if ($esCaixa) $m = [1 => (int)empresa_actual()];   // 2.156: paquet de caixa (de la botiga del nom)
+            elseif (!preg_match('/^FAC(\d+)(-TPV\d+)?-/i', $nomP, $m)) throw new RuntimeException(t('No és un paquet d\'empresa de FACWIN (FAC<empresa>-....MMM).'));
             // 2.112 (l'usuari: «si es una empresa diferente solo que lo diga, pregunta continuar sí o no»): ja no s'atura; avisa i, amb Sí, segueix
             if ((string)(int)$m[1] !== (string)(int)empresa_actual() && empty($_POST['forcar']))
                 json_out(['ok' => 1, 'pregunta' => sprintf(t('Aquest paquet és de l\'empresa %s i aquesta Oficina és de l\'empresa %s.'), (int)$m[1], empresa_actual()) . "\n" . t('Continuar?')]);
@@ -310,6 +383,12 @@ $fc = fw_ftp_cfg();
   <li id="fwp2"><span class="fwn">2</span><span class="fwic">⇄</span><?= h(t('Comprovar')) ?></li>
   <li id="fwp3"><span class="fwn">3</span><span class="fwic">⇄</span><?= h(t('Entrar')) ?></li>
 </ol>
+<?php // 2.156: RECOLLIR de l'FTP (com FACWIN «Recollir dades FTP») ?>
+<fieldset class="caixeta fwrebre"><legend><b><?= icona_f('ftp', 16) ?> <?= h(t('Rebre de les botigues (FTP)')) ?></b></legend>
+  <div class="fwfila"><button type="button" class="boto" id="fwrec">⬇ <?= h(t('Recollir')) ?></button><button type="button" class="boto" id="fwrecins">⬇⇄ <?= h(t('Recollir i instal·lar')) ?></button>
+   <span class="mut"><?= h(t('Es baixen els paquets que les caixes han deixat a l\'FTP')) ?> (<?= h(fw_ftp_cfg()['carpeta'] ?: '/CENTRAL') ?>) <?= h(t('i s\'esborren de l\'FTP, com FACWIN.')) ?></span></div>
+  <div id="fwrebuts"></div>
+</fieldset>
 <div class="fwfila">
   <label class="c"><span><b><?= h(t('Paquets de FACWIN')) ?></b></span><input type="file" id="fwfit" accept=".mmm,.MMM" multiple></label>
   <span class="mut"><?= h(t('Són a Google Drive › Fleca360drive: FAC')) . h(empresa_actual()) ?>-….MMM</span>
@@ -387,6 +466,53 @@ $fc = fw_ftp_cfg();
     } catch (e) { avisa(T.error + ': ' + e.message, true); }
     ocupat(false);
   });
+  // ---- 2.156: paquets recollits de l'FTP (carpeta RECIBIR de l'empresa): llista, instal·lar els marcats, anul·lar ----
+  var rb = document.getElementById('fwrebuts');
+  function pintaRebuts(l) {
+    if (!l || !l.length) { rb.innerHTML = '<p class="mut">' + <?= json_encode(t('No hi ha cap paquet recollit per instal·lar.')) ?> + '</p>'; return; }
+    rb.innerHTML = '<div class="rej"><table><thead><tr><th><input type="checkbox" id="fwrball" checked></th><th>' + <?= json_encode(t('Paquet')) ?> + '</th><th>' + <?= json_encode(t('Botiga')) ?> + '</th><th>' + <?= json_encode(t('Data')) ?> + '</th><th class="n">KB</th></tr></thead><tbody>'
+      + l.map(function (x) { return '<tr><td><input type="checkbox" class="fwrb" value="' + esc(x.nom) + '" checked></td><td>' + esc(x.nom) + '</td><td>' + (x.botiga == null ? '' : x.botiga) + '</td><td>' + esc(x.data) + '</td><td class="n">' + Math.ceil(x.mida / 1024) + '</td></tr>'; }).join('')
+      + '</tbody></table></div><div class="fwfila"><button type="button" class="boto" id="fwrbins">⇄ ' + <?= json_encode(t('Instal·lar els marcats')) ?> + '</button><button type="button" class="boto sec" id="fwrbanul">✖ ' + <?= json_encode(t('Anul·lar els marcats')) ?> + '</button></div>';
+  }
+  var marcats = function () { return [].map.call(rb.querySelectorAll('.fwrb:checked'), function (c) { return c.value; }); };
+  async function instalaRebuts(noms) {
+    if (!noms.length) { avisa(T.cap, true); return; }
+    paquets = []; ll.innerHTML = ''; pas(1); ocupat(true);
+    try {
+      for (var nom of noms) {
+        avisa(T.obre + ' ' + nom + '…');
+        await post({ a: 'rec_agafar', nom: nom });
+        var j = await post({ a: 'obrir', nom: nom });
+        document.getElementById('fwany').value = j.any;
+        j.taules.forEach(function (t) { t.id = ++nId; }); paquets.push({ nom: nom, botiga: j.botiga, taules: j.taules, rebut: true }); pinta();
+      }
+      document.getElementById('fwdes').value = '';   // paquet de caixa: tot el que porta
+      avisa(''); pas(2);
+    } catch (e) { avisa(T.error + ': ' + e.message, true); ocupat(false); return; }
+    ocupat(false);
+    document.getElementById('fwentrar').click();   // Mirar + pregunta + Traspassar
+  }
+  rb.addEventListener('change', function (e) { if (e.target.id === 'fwrball') rb.querySelectorAll('.fwrb').forEach(function (c) { c.checked = e.target.checked; }); });
+  rb.addEventListener('click', async function (e) {
+    if (e.target.closest('#fwrbins')) instalaRebuts(marcats());
+    if (e.target.closest('#fwrbanul')) {
+      var n = marcats(); if (!n.length) return;
+      var si = window.erpPregunta ? await window.erpPregunta(<?= json_encode(t('Anul·lar (esborrar) els paquets marcats? No s\'instal·laran.')) ?>) : confirm('?'); if (!si) return;
+      try { var j; for (var x of n) j = await post({ a: 'rec_anul', nom: x }); pintaRebuts(j.llista); } catch (er) { avisa(T.error + ': ' + er.message, true); }
+    }
+  });
+  async function recollir(instal) {
+    ocupat(true); avisa(<?= json_encode(t('Connectant amb l\'FTP…')) ?>);
+    try {
+      var j = await post({ a: 'rec_ftp' }); pintaRebuts(j.llista);
+      avisa((j.fets.length ? <?= json_encode(t('Recollits')) ?> + ': ' + j.fets.length : <?= json_encode(t('No hi ha cap paquet nou a l\'FTP.')) ?>) + (j.errs.length ? ' · ✗ ' + j.errs.join(', ') : ''), !!j.errs.length);
+      ocupat(false);
+      if (instal && j.fets.length) await instalaRebuts(j.fets);
+    } catch (e) { avisa(T.error + ': ' + e.message, true); ocupat(false); }
+  }
+  document.getElementById('fwrec').addEventListener('click', function () { recollir(false); });
+  document.getElementById('fwrecins').addEventListener('click', function () { recollir(true); });
+  post({ a: 'rec_llista' }).then(function (j) { pintaRebuts(j.llista); }).catch(function () {});
   // 2 i 3. Mirar (no canvia res) o entrar el que falta, taula per taula i a trossos
   // 2.114: t.dif / t.difap = línies / apunts de FACWIN amb un número que a fleca360 ja és d'un altre apunt (renum = entrar-los amb número nou)
   async function recorre(accio, renum) {
@@ -428,6 +554,8 @@ $fc = fw_ftp_cfg();
       var si = await pregunta(T.segur.replace('%s', s)); if (!si) return; ocupat(true);
       var e = await recorre('entrar', renum);
       for (var p of paquets) await post({ a: 'fet', nom: p.nom, resum: e + ' files · des de ' + (document.getElementById('fwdes').value || 'tot') });
+      var rl = null; for (var p2 of paquets) if (p2.rebut) rl = (await post({ a: 'rec_fet', nom: p2.nom })).llista;   // 2.156: instal·lat → fora de la llista
+      if (rl) pintaRebuts(rl);
       avisa(<?= json_encode(t('Entrades')) ?> + ': ' + e); pas(4);
     } catch (e) { avisa(T.error + ': ' + e.message, true); }
     ocupat(false);
