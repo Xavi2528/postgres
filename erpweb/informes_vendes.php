@@ -18,6 +18,11 @@ const INF_VENDES = [
     'tiq' => ['Imprimir Tiquets', ['tiq']],
     'esttiq' => ['Estadística Tiquets', []],
     'caixer' => ['Informe Caixer/a', []],
+    // 2.195 (l'usuari: «Sí, sigue», la resta d'opcions del menú Botigues TPV)
+    'pres' => ['Informe Presència', ['treb']],
+    'stock' => ['Informe Stock Actual', ['nodata', 'artr', 'zero']],
+    'albmag' => ['Llistat Albarans Magatzem', ['artr', 'tipalb']],
+    'locz' => ['Localitzar Z i Comanda forn', ['detall']],
 ];
 $inf = isset(INF_VENDES[$_GET['inf'] ?? '']) ? (string)$_GET['inf'] : 'art';
 [$titol, $camps] = INF_VENDES[$inf];
@@ -41,6 +46,8 @@ finestra($titol, 'llistat', llistat_botons());
   <fieldset class="caixeta"><legend><?= h(t('Any')) ?></legend>
     <label class="c"><span><?= h(t('Any')) ?></span><input type="number" name="any" value="<?= date('Y') ?>" min="2000" max="2100" style="width:8ch" autofocus></label>
     <label class="c"><span><?= h(t('Comparar amb')) ?></span><input type="number" name="any2" value="<?= date('Y') - 1 ?>" min="2000" max="2100" style="width:8ch"></label></fieldset>
+  <?php elseif ($te('nodata')): ?>
+  <p class="mut"><?= h(t('El stock que té ara cada botiga (el que envien les botigues).')) ?></p>
   <?php else: ?>
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $avui ?>" autofocus></label>
@@ -52,6 +59,11 @@ finestra($titol, 'llistat', llistat_botons());
     <label class="c"><span><?= h(t('Final')) ?></span><input name="art_f" class="n" style="width:8ch" data-cerca="articles"></label>
     <label class="c"><span><?= h(t('Grup Article')) ?></span><select name="gru"><?= $opt(f_opciones('gart')) ?></select></label>
     <label class="c"><span><?= h(t('Grup Caixa')) ?></span><select name="cai"><?= $opt(f_opciones('cen_t32cai')) ?></select></label></fieldset>
+  <?php endif; ?>
+  <?php if ($te('artr')): ?>
+  <fieldset class="caixeta"><legend><?= h(t('Article')) ?></legend>
+    <label class="c"><span><?= h(t('Inicial')) ?></span><input name="art_i" class="n" style="width:8ch" data-cerca="articles"></label>
+    <label class="c"><span><?= h(t('Final')) ?></span><input name="art_f" class="n" style="width:8ch" data-cerca="articles"></label></fieldset>
   <?php endif; ?>
   <?php if ($te('ord')): ?>
   <fieldset class="caixeta"><legend><?= h(t('Ordre')) ?></legend>
@@ -68,7 +80,13 @@ finestra($titol, 'llistat', llistat_botons());
     <?php if ($te('tipmov')): ?><label class="c"><span><?= h(t('Moviments')) ?></span><select name="tm"><option value=""><?= h(t('Tots')) ?></option><option value="0"><?= h(t('Entrades')) ?></option><option value="1"><?= h(t('Sortides')) ?></option></select></label><br><?php endif; ?>
     <?php if ($te('tiq')): ?><label class="c"><span><?= h(t('Tiquet del')) ?></span><input name="t_i" class="n" style="width:9ch"></label><label class="c"><span><?= h(t('al')) ?></span><input name="t_f" class="n" style="width:9ch"></label>
       <label class="c"><span><?= h(t('Caixer/a (codi)')) ?></span><input name="caj" class="n" style="width:6ch"></label><?php endif; ?>
-    <?php if (!$te('sep') && !$te('interval') && !$te('perdia') && !$te('quant') && !$te('tipmov') && !$te('tiq')) echo '<span class="mut">' . h(t('Cap opció')) . '</span>'; ?>
+    <?php if ($te('treb')): ?><label class="c"><span><?= h(t('Treballador/a (codi)')) ?></span><input name="treb" class="n" style="width:6ch"></label><br>
+      <label class="k"><input type="checkbox" name="nomtot" value="1"> <?= h(t('Només el total d\'hores')) ?></label><br><?php endif; ?>
+    <?php if ($te('zero')): ?><label class="k"><input type="checkbox" name="zero" value="1"> <?= h(t('Treure també els que tenen stock 0')) ?></label><br><?php endif; ?>
+    <?php if ($te('tipalb')): ?><label class="c"><span><?= h(t('Tipus')) ?></span><select name="ta"><option value=""><?= h(t('Tots')) ?></option><option value="E"><?= h(t('Entrades')) ?></option><option value="S"><?= h(t('Regularització')) ?></option><option value="D"><?= h(t('Devolucions')) ?></option></select></label><br>
+      <label class="k"><input type="checkbox" name="det" value="1" checked> <?= h(t('Amb les línies')) ?></label><br><?php endif; ?>
+    <?php if ($te('detall')): ?><label class="k"><input type="checkbox" name="det" value="1"> <?= h(t('Amb el detall de la comanda del forn')) ?></label><br><?php endif; ?>
+    <?php if (!$te('sep') && !$te('interval') && !$te('perdia') && !$te('quant') && !$te('tipmov') && !$te('tiq') && !$te('treb') && !$te('zero') && !$te('tipalb') && !$te('detall')) echo '<span class="mut">' . h(t('Cap opció')) . '</span>'; ?>
   </fieldset>
  </div>
  <div class="col">

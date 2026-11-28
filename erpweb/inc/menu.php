@@ -33,11 +33,11 @@ const MENUS = [
     // 2.193 (l'usuari, captura del menú de FACWIN): Botigues TPV com FACWIN, amb submenús (›). Les opcions noves van amb 'nova' (fora del semàfor
     // de permisos, que va per la posició de les opcions); Informe Z, Venda-Devolucions, Tresoreria i Desquadrament mantenen el seu ordre al semàfor.
     // Les que encara no estan fetes surten en gris.
-    'Botigues TPV' => [['Recollir dades', 'facwin.php', 'nova'], ['Localitzar Z i Comanda forn', null, 'nova'], '-',
-                       ['Informe Presència', null, 'nova'], ['Modificar Presència', null, 'nova'], '-',
+    'Botigues TPV' => [['Recollir dades', 'facwin.php', 'nova'], ['Localitzar Z i Comanda forn', 'informes_vendes.php?inf=locz', 'nova'], '-',
+                       ['Informe Presència', 'informes_vendes.php?inf=pres', 'nova'], ['Modificar Presència', 'presencia.php', 'nova'], '-',
                        ['Enviar dades a les botigues', 'facwin.php', 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'], '-',
-                       ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], ['Llistat Albarans Magatzem', null, 'nova'],
-                       ['Llistat Devolucions', 'fabricacio.php?m=dev', 'nova'], ['Informe Stock Actual', null, 'nova'],
+                       ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], ['Llistat Albarans Magatzem', 'informes_vendes.php?inf=albmag', 'nova'],
+                       ['Llistat Devolucions', 'fabricacio.php?m=dev', 'nova'], ['Informe Stock Actual', 'informes_vendes.php?inf=stock', 'nova'],
                        ['Informes Vendes', [['Informe Articles', 'informes_vendes.php?inf=art', 'nova'], ['Informe Articles per dia', 'informes_vendes.php?inf=artdia', 'nova'], ['Informe Horari', 'informes_vendes.php?inf=hor', 'nova'], ['Informe Horari Setmanal', 'informes_vendes.php?inf=horset', 'nova'],
                                             ['Informe Caixa', 'informes_vendes.php?inf=caixa', 'nova'], ['Llistat d\'IVA', 'informes_vendes.php?inf=iva', 'nova'], ['Informe Moviments Caixa', 'informes_vendes.php?inf=mov', 'nova'], ['Informe Benefici', 'informes_vendes.php?inf=ben', 'nova'], ['Informe Anual Venda', 'informes_vendes.php?inf=anual', 'nova'], '-',
                                             ['Imprimir Tiquets', 'informes_vendes.php?inf=tiq', 'nova'], ['Estadística Tiquets', 'informes_vendes.php?inf=esttiq', 'nova'], ['Informe Caixer/a', 'informes_vendes.php?inf=caixer', 'nova']], 'nova'],
