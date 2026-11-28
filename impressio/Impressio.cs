@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.0";
+        public const string VERSIO = "1.1";   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -373,7 +373,24 @@ namespace Fleca360
             {
                 b.AddRange(new byte[] { 0x1B, 0x40, 0x1B, 0x74, 0x02 });                       // inici, taula de caràcters 850
                 if (calaix && c == 0) b.AddRange(new byte[] { 0x1B, 0x70, 0x00, 0x19, 0xFA });   // obrir el calaix
-                b.AddRange(cp.GetBytes(text.Replace("\r\n", "\n").Replace("€", "EUR").Replace("\n", "\r\n")));
+                // 1.1 (28/11/2026, l'usuari: «pequeño pero bien» → tria el 2): tot a DOBLE ALT (les mateixes 48 lletres per línia, 80 mm);
+                // la línia del TOTAL a doble (24 lletres). Les columnes (tabulador del text de la pàgina) s'alineen: esquerra ... dreta.
+                foreach (string l0 in text.Replace("\r\n", "\n").Replace("€", "EUR").Split('\n'))
+                {
+                    string l = l0.TrimEnd();
+                    bool total = l.TrimStart().StartsWith("TOTAL", StringComparison.OrdinalIgnoreCase);
+                    int ample = total ? 24 : 48;
+                    int t = l.LastIndexOf('\t');
+                    if (t >= 0)
+                    {
+                        string esq = l.Substring(0, t).Replace('\t', ' ').Trim(), dre = l.Substring(t + 1).Trim();
+                        int buit = ample - esq.Length - dre.Length;
+                        l = buit >= 1 ? esq + new string(' ', buit) + dre : esq + "\n" + new string(' ', Math.Max(0, ample - dre.Length)) + dre;
+                    }
+                    b.AddRange(new byte[] { 0x1B, 0x21, (byte)(total ? 0x30 : 0x10) });
+                    b.AddRange(cp.GetBytes(l.Replace("\n", "\r\n") + "\r\n"));
+                }
+                b.AddRange(new byte[] { 0x1B, 0x21, 0x00 });
                 b.AddRange(new byte[] { 0x0D, 0x0A, 0x0D, 0x0A, 0x0D, 0x0A, 0x0D, 0x0A, 0x1D, 0x56, 0x42, 0x00 });   // avançar i tallar
             }
             IntPtr h;
