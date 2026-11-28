@@ -322,7 +322,21 @@ $modMenu = (bool)$mm;
      <?php if ($ep !== ''): ?><a href="<?= h($url(['sm' => (int)$ep, 'n' => 1, 'pos' => 0])) ?>">▸ <?= h(t('Obrir el submenú')) ?> <?= h($ep) ?></a><?php endif; ?></div>
     <label class="k"><input type="checkbox" name="flat" value="1"<?= (int)($ed['tpv_flat'] ?? 0) ? ' checked' : '' ?>> <?= h(t('Icona Transparent')) ?></label>
     <label class="k"><input type="checkbox" name="bold" value="1"<?= (int)$ed['tpv_bold'] ? ' checked' : '' ?>> <?= h(t('Lletra Negreta')) ?></label>
-    <label style="display:block;margin-top:6px"><?= h(t('Imatge')) ?><br><input type="text" name="bmp" maxlength="50" value="<?= h((string)($ed['tpv_bmp'] ?? '')) ?>" style="width:24em" placeholder="<?= h(t('nom de la imatge (p. ex. croissant.bmp)')) ?>"></label>
+    <label style="display:block;margin-top:6px"><?= h(t('Imatge')) ?><br><input type="text" name="bmp" maxlength="50" value="<?= h((string)($ed['tpv_bmp'] ?? '')) ?>" style="width:24em" placeholder="<?= h(t('nom de la imatge (p. ex. croissant.bmp)')) ?>" id="fbBmp">
+     <?php // 2.183: triar la imatge a la galeria (Utilitats › Imatges dels botons) ?>
+     <button type="button" id="fbTriaImg" style="margin-left:6px;padding:4px 10px;cursor:pointer">🖼 <?= h(t('Triar imatge')) ?></button></label>
+    <div class="pmod" id="pImgs" hidden style="z-index:60" onclick="if (event.target === this) this.hidden = true"><div class="pinf" style="max-width:1000px;width:calc(100% - 40px);height:80vh;display:flex;flex-direction:column">
+     <div class="fbcap"><b><?= h(t('Imatges dels botons')) ?></b><a href="#" class="fbx" onclick="document.getElementById('pImgs').hidden=true;return false">✕</a></div>
+     <iframe id="fImgs" title="<?= h(t('Imatges dels botons')) ?>" style="flex:1;border:0;width:100%"></iframe></div></div>
+    <script>
+    (function () {
+      var I = document.getElementById('fbBmp'), V = document.querySelector('.fbimg');
+      function mostra() { var n = I.value.trim().split(/[\\/]/).pop().replace(/\.bmp$/i, '').normalize('NFC').toLowerCase(); V.innerHTML = n ? '<img src="../tpvweb/assets/bmp/' + encodeURIComponent(n) + '.png" alt="" onerror="this.remove()">' : ''; }
+      I.addEventListener('input', mostra);
+      document.getElementById('fbTriaImg').onclick = function () { var f = document.getElementById('fImgs'); if (!f.src) f.src = 'imatges.php?triar=1'; document.getElementById('pImgs').hidden = false; };
+      window.f360TriaImatge = function (n) { I.value = n; mostra(); document.getElementById('pImgs').hidden = true; };
+    })();
+    </script>
    </fieldset>
    <?php // 2.180 (l'usuari: «cuando abrimos el icono del artículo, el aceptar y el borrar, abajo») ?>
    <div class="fbpeu"><button type="submit" title="<?= h(t('Desar el botó')) ?>"><?= icona_f('desar', 40) ?> <?= h(t('Acceptar')) ?></button>
