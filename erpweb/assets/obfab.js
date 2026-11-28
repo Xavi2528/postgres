@@ -46,7 +46,10 @@
   // Al costat: els PRODUCTES de la fórmula (amb les peces fetes) i, a sota, les MATÈRIES
   // (2.19) si el detall es demana dues vegades seguides (p. ex. en desar), NOMÉS es pinta la darrera resposta (abans se sumaven: tot sortia dues vegades)
   var detId = 0;
-  var detLin = [];   // 2.187: les línies fabricades del document triat (per a IMPRIMIR ETIQUETA)
+  var detLin = [], etSel = -1;   // 2.187: les línies fabricades del document triat (per a IMPRIMIR ETIQUETA) · 2.190: la línia tocada
+  // 2.190 (l'usuari: «solo el artículo seleccionado»): es toca l'article de la llista (fabricació acabada) i IMPRIMIR ETIQUETA fa només aquest
+  document.addEventListener('click', function (ev) { var tr = ev.target.closest && ev.target.closest('#fDocProd tr[data-li]'); if (!tr || $('fEtiq').hidden) return;
+    etSel = +tr.dataset.li; $('fDocProd').querySelectorAll('tr').forEach(function (r) { r.style.background = r === tr ? '#ffe3b0' : ''; r.style.outline = r === tr ? '3px solid #e09a00' : ''; }); });
   function detallDoc() { var tp = $('fDocProd'), tm = $('fDocMat'), id = ++detId; tp.innerHTML = ''; tm.innerHTML = ''; var x = docs[docSel];
     detLin = []; $('fEtiq').hidden = true;
     $('fDetT').textContent = x ? (x.s + x.n + ' · ' + (x.ref || x.fd || '') + (x.kc ? ' · DOC. ' + x.kc : '')) : ''; if (!x) return;
@@ -54,7 +57,8 @@
       tp.innerHTML = '';
       detLin = d.lin || []; $('fEtiq').hidden = !((x.ac || x.tc) && detLin.length);   // 2.187: només amb la fabricació ACABADA
       // (l'usuari) només el FABRICAT, línia a línia (cada una és un codi de barres): ni els productes a zero ni la llista de la fórmula
-      (d.lin || []).forEach(function (l) { var tr = document.createElement('tr'); var c = td(tr, l.d + (l.en ? ' · ' + (num(l.n) !== 1 ? q3(num(l.n)) + ' × ' : '') + l.en : ''));
+      etSel = -1;
+      (d.lin || []).forEach(function (l, li) { var tr = document.createElement('tr'); tr.dataset.li = li; if (x.ac || x.tc) tr.style.cursor = 'pointer'; var c = td(tr, l.d + (l.en ? ' · ' + (num(l.n) !== 1 ? q3(num(l.n)) + ' × ' : '') + l.en : ''));
         if (l.lot || l.tn) { var s = document.createElement('small'); s.className = 'alot'; s.textContent = (l.lot ? (es ? 'Lote ' : 'Lot ') + l.lot : '') + (l.tn ? ' · 👤 ' + l.tn : ''); c.appendChild(s); }
         td(tr, q3(num(l.can)), 'n'); tp.appendChild(tr); });
       if (!(d.lin || []).length) buit(tp, 2, es ? 'Todavía no se ha fabricado nada: toca el icono para poner las piezas.' : 'Encara no s\'ha fabricat res: toca la icona per posar-hi les peces.'); });
@@ -378,7 +382,9 @@
   // (com FACWIN des de les línies: còpies = els envasos de la línia, o 1); el format és el de la fitxa de l'article (Etiqueta Venda)
   var etC = [];
   $('fEtiq').addEventListener('click', function () { var tb = $('fEtiqL'); tb.innerHTML = ''; etC = [];
-    detLin.forEach(function (l, i) { etC[i] = Math.max(1, Math.round(num(l.n)) || 1);
+    if (etSel < 0 || !detLin[etSel]) { avis(es ? 'Toca primero el artículo de la lista.' : 'Toca primer l\'article de la llista.', true); return; }
+    avis('');
+    detLin.forEach(function (l, i) { etC[i] = i === etSel ? Math.max(1, Math.round(num(l.n)) || 1) : 0; if (i !== etSel) return;   // només l'article tocat
       var tr = document.createElement('tr'); tr.style.borderBottom = '1px solid #ddd';
       var c = td(tr, l.d); if (l.lot) { var s = document.createElement('small'); s.style.cssText = 'display:block;color:#555'; s.textContent = (es ? 'Lote ' : 'Lot ') + l.lot; c.appendChild(s); }
       var q = document.createElement('td'); q.style.cssText = 'white-space:nowrap;text-align:center';
@@ -392,8 +398,11 @@
     var its = detLin.map(function (l, i) { return etC[i] > 0 ? l.a + ':' + etC[i] + ':' + encodeURIComponent(l.lot || '') : ''; }).filter(Boolean);
     if (!its.length) { avis(es ? 'No hay ninguna etiqueta para imprimir.' : 'No hi ha cap etiqueta per imprimir.', true); return ''; }
     return 'etiquetes_imp.php?doc=obr&fab=' + encodeURIComponent(x.f || '') + '&items=' + encodeURIComponent(its.join(',')) + (imp ? '&imprimir=1' : ''); }
-  $('fEtiqOk').addEventListener('click', function () { var u = etiqUrl(true); if (!u) return; $('fEtiqD').close(); window.open(u, '_blank'); });
-  $('fEtiqVeu').addEventListener('click', function () { var u = etiqUrl(false); if (u) window.open(u, '_blank', 'width=900,height=800'); });   // TORNAR a la pantalla de fabricació (sense desar)
+  $('fEtiqOk').addEventListener('click', function () { var u = etiqUrl(true); if (!u) return; $('fEtiqD').close();
+    if (window.F360imp && F360imp.marc && F360imp.marc(u)) return; window.open(u, '_blank'); });
+  // 2.190: PANTALLA = al visor (com els llistats de l'Oficina); IMPRESSORA = directe
+  $('fEtiqVeu').addEventListener('click', function () { var u = etiqUrl(false); if (!u) return; $('fEtiqD').close();
+    var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = u; a.dataset.titol = es ? 'Etiquetas' : 'Etiquetes'; document.body.appendChild(a); a.click(); a.remove(); });   // TORNAR a la pantalla de fabricació (sense desar)
   var C39 = { '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn', '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw', '8': 'wnnwnnwnn', '9': 'nnwwnnwnn',
     A: 'wnnnnwnnw', B: 'nnwnnwnnw', C: 'wnwnnwnnn', D: 'nnnnwwnnw', E: 'wnnnwwnnn', F: 'nnwnwwnnn', G: 'nnnnnwwnw', H: 'wnnnnwwnn', I: 'nnwnnwwnn', J: 'nnnnwwwnn',
     K: 'wnnnnnnww', L: 'nnwnnnnww', M: 'wnwnnnnwn', N: 'nnnnwnnww', O: 'wnnnwnnwn', P: 'nnwnwnnwn', Q: 'nnnnnnwww', R: 'wnnnnnwwn', S: 'nnwnnnwwn', T: 'nnnnwnwwn',

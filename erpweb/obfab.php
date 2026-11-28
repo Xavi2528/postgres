@@ -454,8 +454,8 @@ head('Fabricació');
   <div class="rcap"><b><?= h(t('Imprimir Etiqueta')) ?></b><button type="button" class="rx" id="fEtiqX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
   <div style="max-height:60vh;overflow:auto"><table class="fetiq" style="width:100%;border-collapse:collapse;font-size:17px"><thead><tr><th style="text-align:left"><?= h(t('Producte')) ?></th><th><?= h(t('Còpies')) ?></th></tr></thead><tbody id="fEtiqL"></tbody></table></div>
   <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">
-   <button type="button" class="fx" id="fEtiqVeu" style="color:#000"><span class="ic">🔍</span><?= h(t('VEURE')) ?></button>
-   <button type="button" class="fx total" id="fEtiqOk" style="color:#000"><span class="ic">🖨️</span><?= h(t('IMPRIMIR')) ?></button></div>
+   <button type="button" class="fx" id="fEtiqVeu" style="color:#000"><span class="ic">🖥️</span><?= h(t('PANTALLA')) ?></button>
+   <button type="button" class="fx total" id="fEtiqOk" style="color:#000"><span class="ic">🖨️</span><?= h(t('IMPRESSORA')) ?></button></div>
  </dialog>
  <!-- Tria de l'obrador amb icones (com els treballadors en entrar): proveïdors amb la casella «Obrador» -->
  <dialog id="fObrD" class="obfres obtria" aria-label="<?= h(t("Tria l'obrador")) ?>">
