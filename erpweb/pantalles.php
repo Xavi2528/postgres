@@ -252,7 +252,14 @@ $modMenu = !$pr || $mm;
 .cpv .peub button#bAcc{margin-right:auto;width:auto;padding:0 12px;gap:6px;font-size:15px;font-weight:600;color:#1b5e20}.cpv .peub button#bAcc:disabled{opacity:.35;cursor:default}
 .cpv .avis{font-size:12px;color:#555;margin:0}.cpv .dreta{gap:4px!important}.cpv .peub a,.cpv .peub button{height:38px!important}
 .finestra > .fcos > form.cbot{margin-bottom:4px;padding:3px 8px}
-@media (max-width:1000px){.cpv{grid-template-columns:1fr}.cpv .lwrap{height:320px}}
+/* 2.176 (l'usuari: «la pantalla iconos ha de ser grande como el sitio que hay»): la dreta ocupa tot l'ample i, amb JS, l'alçada fins a baix;
+   els 25 botons s'estiren per omplir-ho (5 files iguals) i la lletra creix amb ells */
+.cpv .dreta{max-width:none;min-height:0}
+.cpv .tbotons{flex:1;min-height:300px;grid-template-rows:repeat(5,1fr)}
+.cpv .tgrups a{min-height:56px}
+.cpv .tbotons a{min-height:0;font-size:clamp(12px,1.05vw,17px)}.cpv .tbotons small{font-size:clamp(10px,.75vw,13px)}
+.cpv .tbotons img{max-height:60%}
+@media (max-width:1000px){.cpv{grid-template-columns:1fr;height:auto!important}.cpv .lwrap{height:320px}.cpv .tbotons{min-height:340px}}
 </style>
 <?php if ($pr): ?>
 <div class="cpv">
@@ -381,6 +388,14 @@ $modMenu = !$pr || $mm;
   }
   B.onclick = function () { if (pend && triat) posa(pend.dataset.pos, triat.dataset.a); };
   L.addEventListener('click', function () { if (!triat) treuPendent(); else if (pend) { var p = pend; treuPendent(); pendent(p); } });
+  // 2.176: la pantalla de botons arriba fins a baix de la finestra (es recalcula en canviar-ne la mida)
+  var CPV = document.querySelector('.cpv');
+  function alcada() {
+    if (!CPV || innerWidth <= 1000) return;
+    var peu = document.querySelector('.barraestat, .estat, footer'), baix = peu ? peu.getBoundingClientRect().height : 28;
+    CPV.style.height = Math.max(460, innerHeight - CPV.getBoundingClientRect().top - baix - 22) + 'px';
+  }
+  alcada(); addEventListener('resize', alcada);
   var obre = function (art) { window.open('pantalles_imp.php?p=<?= $p ?>' + (art ? '&art=' + art : ''), '_blank', 'width=900,height=900'); };
   document.getElementById('bImp').onclick = function () { obre(0); };   // tots els botons de la pantalla
   document.getElementById('bOn').onclick = function () {                // l'usuari: «la icona de cercar un article ens dirà en quin menú és»
