@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.3";   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.4";   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -335,8 +335,14 @@ namespace Fleca360
         void Estat(Conn cn, string s0)
         {
             string s; lock (estats) { estats[cn.web] = s0; s = estats.Count > 1 ? string.Join(" | ", new List<string>(estats.Values).ToArray()) : s0; }
-            try { mEstat.GetCurrentParent().BeginInvoke((MethodInvoker)delegate { mEstat.Text = s; }); } catch { mEstat.Text = s; }
-            ni.Text = s.Length > 60 ? s.Substring(0, 60) : s;
+            try   // 1.4: el text de l'icona mai atura la feina (en engegar, dues connexions alhora)
+            {
+                ToolStrip ts = mEstat.GetCurrentParent();
+                if (ts != null && ts.IsHandleCreated) ts.BeginInvoke((MethodInvoker)delegate { mEstat.Text = s; });
+                else if (ni.ContextMenuStrip != null && ni.ContextMenuStrip.IsHandleCreated) ni.ContextMenuStrip.BeginInvoke((MethodInvoker)delegate { mEstat.Text = s; });
+                ni.Text = s.Length > 60 ? s.Substring(0, 60) : s;
+            }
+            catch { }
         }
 
         void Bucle(Conn cn)
@@ -402,20 +408,37 @@ namespace Fleca360
         }
         public static string FitxerSortida;   // només per a la prova --pdf
         public static void ProvaHtml(string imp, string html) { ImprimirHtml(imp, html, 1); }
+        // 1.4 (28/11/2026, «L'Edge no ha fet el PDF del document» de tant en tant): amb dues webs alhora, dos documents feien servir el mateix
+        // perfil de l'Edge i el segon no el podia obrir. Ara: un document cada vegada (cadenat) i un perfil per document; si falla, es torna a provar.
+        static readonly object cadenat = new object();
         static void ImprimirHtml(string imp, string html, int copies)
         {
-            string tmp = Path.Combine(Path.GetTempPath(), "fleca360-imp"); Directory.CreateDirectory(tmp);
-            string nom = Guid.NewGuid().ToString("N"), fh = Path.Combine(tmp, nom + ".html"), fp = Path.Combine(tmp, nom + ".pdf");
-            File.WriteAllText(fh, html, new UTF8Encoding(true));
-            try
+            lock (cadenat)
             {
-                ProcessStartInfo si = new ProcessStartInfo(Edge(), "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --no-pdf-header-footer --run-all-compositor-stages-before-draw --virtual-time-budget=8000"
-                    + " --user-data-dir=\"" + Path.Combine(tmp, "perfil") + "\" --print-to-pdf=\"" + fp + "\" \"" + new Uri(fh).AbsoluteUri + "\"") { UseShellExecute = false, CreateNoWindow = true };
-                using (Process p = Process.Start(si)) { if (!p.WaitForExit(60000)) { try { p.Kill(); } catch { } throw new Exception("L'Edge no ha acabat de preparar el document."); } }
-                if (!File.Exists(fp) || new FileInfo(fp).Length < 100) throw new Exception("L'Edge no ha fet el PDF del document.");
-                ImprimirPdf(imp, fp, copies);
+                string tmp = Path.Combine(Path.GetTempPath(), "fleca360-imp"); Directory.CreateDirectory(tmp);
+                string nom = Guid.NewGuid().ToString("N"), fh = Path.Combine(tmp, nom + ".html"), fp = Path.Combine(tmp, nom + ".pdf"), perfil = Path.Combine(tmp, "perfil-" + nom);
+                File.WriteAllText(fh, html, new UTF8Encoding(true));
+                try
+                {
+                    for (int intent = 1; intent <= 2; intent++)
+                    {
+                        ProcessStartInfo si = new ProcessStartInfo(Edge(), "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --no-pdf-header-footer --run-all-compositor-stages-before-draw --virtual-time-budget=8000"
+                            + " --user-data-dir=\"" + perfil + "\" --print-to-pdf=\"" + fp + "\" \"" + new Uri(fh).AbsoluteUri + "\"") { UseShellExecute = false, CreateNoWindow = true };
+                        using (Process p = Process.Start(si)) { if (!p.WaitForExit(60000)) { try { p.Kill(); } catch { } throw new Exception("L'Edge no ha acabat de preparar el document."); } }
+                        if (File.Exists(fp) && new FileInfo(fp).Length >= 100) break;
+                        if (intent == 2) throw new Exception("L'Edge no ha fet el PDF del document.");
+                        Programa.Registre("L'Edge no ha fet el PDF a la primera: es torna a provar.");
+                        Thread.Sleep(1500);
+                    }
+                    ImprimirPdf(imp, fp, copies);
+                }
+                finally
+                {
+                    try { File.Delete(fh); } catch { } try { File.Delete(fp); } catch { }
+                    try { Directory.Delete(perfil, true); } catch { }
+                    try { foreach (string d in Directory.GetDirectories(tmp, "perfil*")) if (Directory.GetCreationTime(d) < DateTime.Now.AddHours(-1)) Directory.Delete(d, true); } catch { }   // perfils vells
+                }
             }
-            finally { try { File.Delete(fh); } catch { } try { File.Delete(fp); } catch { } }
         }
         // Les crides del Windows (WinRT) s'esperen mirant-ne l'estat (sense les ajudes del SDK, que aquest Windows no porta)
         static T Espera<T>(Windows.Foundation.IAsyncOperation<T> op)
