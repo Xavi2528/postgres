@@ -1727,7 +1727,8 @@ async function caixa(imp) {
   if (e >= cob.t && !cobMarcat) { cobMarcat = true; pintaCobro(); $('payErr').textContent = ''; $('efe').focus(); return; }   // 1r CAIXA: surt el canvi
   if (e >= cob.t) { cobrant = true; const err = await cob.paga(null, e, imp); cobrant = false; if (err) $('payErr').textContent = err; return; }   // 2n CAIXA: s'acaba
   const fs = D.cobros.filter(c => !cob.acompte || +c.val !== 1);   // un a compte no pot anar a «tiquet a 0» (invitació...)
-  if (!fs.length) { $('payErr').textContent = "L'efectiu no arriba i no hi ha modes de cobrament activats."; return; }
+  // 3.44: diu on es posen (Gestió › TIPUS MOVIMENTS, casella «Forma de cobro en caja»: Targeta, Crèdit...)
+  if (!fs.length) { $('payErr').textContent = "L'efectiu no arriba i aquesta botiga no té cap forma de cobrament: Gestió › TIPUS MOVIMENTS, marca «Forma de cobro en caja» (Targeta, Crèdit...)."; return; }
   formSel = null; $('formFalta').textContent = es(r2(cob.t - e)); $('formErr').textContent = ''; $('formConf').style.display = 'none';
   $('payOtros').innerHTML = fs.map(c => `<button type="button" data-o="${c.c}"><span class="ic" aria-hidden="true">💳</span>${esc(c.n)}</button>`).join('');   // 2.89: icona com les dependentes
   shut('mPay'); open('mForma');

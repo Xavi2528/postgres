@@ -66,6 +66,12 @@ if ($a === 'caja') {
             }
         } catch (Throwable $e) { error_log('tpvweb fitxar_entrada: ' . $e->getMessage()); }
     }
+    // 3.44 (l'usuari: «si marcamos efectivo cero o menos que la cantidad, nos ha de pedir el movimiento de caja»; sortia «no hi ha modes»):
+    // una botiga sense cap TIPUS MOVIMENT (botiga nova des de l'Oficina) rep els mínims com install.php: CREDIT, TARGETA (forma de cobrament), ENTRADA, SORTIDA
+    try {
+        if (!q1('SELECT 1 x FROM t41tip LIMIT 1'))
+            ex("INSERT INTO t41tip (g_cod, g_des, g_tip, g_cob, g_sal, g_cobt, g_cli, g_val, g_enc) VALUES (1,'CREDIT',0,0,0,1,1,0,0),(2,'TARGETA',0,0,0,1,0,0,0),(3,'ENTRADA',0,1,1,0,0,0,1),(4,'SORTIDA',1,0,1,0,0,0,0)");
+    } catch (Throwable $e) { error_log('tpvweb t41tip minims: ' . $e->getMessage()); }
     json_out([
         'entra'   => $entra,
         'jo'      => !empty($_SESSION['tra_cod']) ? (int)$_SESSION['tra_cod'] : null,   // qui ha entrat al TPV: en sortir se li tanca la fitxa sola
