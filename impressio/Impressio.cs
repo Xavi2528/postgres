@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.7";   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.8";   // 1.8: pont amb el CashDro (el TPV cobra l'efectiu amb la màquina)   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -45,6 +45,11 @@ namespace Fleca360
             {
                 try { Safata.FitxerSortida = Path.GetFullPath(args[2]); Safata.ProvaHtml("Microsoft Print to PDF", File.ReadAllText(args[1], Encoding.UTF8)); Console.WriteLine("OK"); Environment.Exit(0); }
                 catch (Exception e) { File.WriteAllText(Path.GetFullPath(args[2]) + ".error.txt", e.ToString()); Environment.Exit(1); }
+            }
+            // Prova del pont CashDro sense engegar el programa: fleca360-impressio.exe --cashdro "/cashdro/mira?id=1" sortida.txt (fa servir cashdro.json)
+            if (args.Length == 3 && args[0] == "--cashdro")
+            {
+                File.WriteAllText(Path.GetFullPath(args[2]), CashDro.Atendre(args[1], "local", new List<string> { "local" }), Encoding.UTF8); Environment.Exit(0);
             }
             // 1.3: si s'obre un programa nou (descarregat) i el vell està engegat, es tanca el vell perquè el nou el substitueixi
             try
@@ -244,6 +249,7 @@ namespace Fleca360
                     string cos; int codi = 200;
                     if (metode == "OPTIONS") cos = "";
                     else if (ruta.StartsWith("/estat")) cos = s.EstatJson();
+                    else if (ruta.StartsWith("/cashdro")) cos = CashDro.Atendre(ruta, origen, s.Webs());   // 1.8: pont amb el CashDro (CashDro.cs)
                     else if (ruta.StartsWith("/alta"))
                     {
                         string q = ruta.IndexOf('?') >= 0 ? ruta.Substring(ruta.IndexOf('?') + 1) : "", cd = "";
@@ -280,6 +286,7 @@ namespace Fleca360
             m.Items.Add(mEstat);
             m.Items.Add(mWebs); PintaWebs();
             m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("CashDro...", null, delegate { using (FormCashDro f = new FormCashDro()) f.ShowDialog(); });   // 1.8
             m.Items.Add("Veure el registre", null, delegate { try { Process.Start("notepad.exe", "\"" + Programa.FitxerReg + "\""); } catch { } });
             m.Items.Add("Tornar a donar d'alta (codi nou)", null, delegate {
                 if (MessageBox.Show("Aquest ordinador deixarà de rebre feina fins que hi posis un codi nou. Continuar?", "fleca360 Impressió", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
@@ -303,6 +310,7 @@ namespace Fleca360
             List<string> webs; lock (cfg) webs = cfg.conns.ConvertAll(delegate (Conn x) { return x.web; });
             return new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "app", "fleca360-impressio" }, { "versio", Programa.VERSIO }, { "pc", Environment.MachineName }, { "imps", Impressores() }, { "webs", webs } });
         }
+        public List<string> Webs() { lock (cfg) return cfg.conns.ConvertAll(delegate (Conn x) { return x.web; }); }
         /// <summary>Per a la web (Local /alta): alta a la web que ho demana (capçalera Origin) amb el codi de 6 xifres que ella mateixa ha demanat.</summary>
         public string AltaWeb(string origen, string codi)
         {

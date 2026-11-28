@@ -433,6 +433,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mEnc .pfcop button.on::before{content:'✔ '}
 </style>
 <script src="assets/teclado.js"></script>
+<script src="assets/cashdro.js?v=3.54"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
 <div class="toast" id="toast"></div>
 
@@ -540,6 +541,8 @@ async function init() {
   }
   $('cajNom').textContent = cajero ? cajero.n : '—';
   if (!cajero) abreCajeros(true);
+  // 3.54: CASHDRO, si el programa fleca360 Impressió (1.8) d'aquest ordinador en té un de configurat; un cobrament a mitges es recupera
+  if (window.CashDro) CashDro.detecta().then(a => { if (a) CashDro.recupera(t => dlg(t, {ok: 'EL TIQUET JA HI ÉS', no: 'EL TORNARÉ A FER'})); });
   refrescaParking();
   if (D.grupos.length) scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
   pintaGrupos(); pintaGrid(); pintaTicket(); pintaTarifa();
@@ -1776,7 +1779,8 @@ $('btnTotal').onclick = () => {
 let cob = null, cobImp = false, formSel = null, cobrant = false, cliCobro = null;
 const efeVal = () => { const s = $('efe').value.trim(); if (s === '') return null; const v = parseFloat(s.replace(',', '.')); return isNaN(v) ? NaN : r2(v); };
 function abreCobro(o) {
-  cob = o; $('payLbl').textContent = o.lbl; $('payTot').textContent = es(o.t); $('paySub').textContent = o.sub || '';
+  cob = o; cdJa = null; $('payLbl').textContent = o.lbl; $('payTot').textContent = es(o.t);
+  $('paySub').textContent = (o.sub || '') + (cdUsa() ? (o.sub ? ' · ' : '') + "💶 L'efectiu es cobra amb el CashDro" : '');
   // com el tpvwin: l'EFECTIU surt ple amb el total (CAIXA = acabar); la primera tecla el substitueix (p. ex. 0 + CAIXA = modes de cobrament)
   $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); open('mPay');
   visorTotal(o.t);
@@ -1808,15 +1812,27 @@ $('payKeys').onclick = e => {
 };
 $('efe').oninput = () => { efeNou = false; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); };
 $('efe').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('payEfe').click(); } else if (e.key === 'Escape') shut('mPay'); };   // ENTER = CAIXA
-$('payNo').onclick = () => shut('mPay');
+$('payNo').onclick = () => { if (cdJa) toast('CASHDRO: els ' + es(cdJa.net) + ' € que ja han entrat es faran servir quan tornis a cobrar aquest tiquet.', 6000); shut('mPay'); };
 $('payEfe').onclick = () => caixa(false);
 $('payImp').onclick = () => caixa(true);
 async function caixa(imp) {
   if (cobrant) return;
   const v = efeVal(); if (Number.isNaN(v)) { $('payErr').textContent = "L'efectiu no és un import vàlid."; return; }
-  cobImp = imp; const e = v === null ? cob.t : v;
-  if (e >= cob.t && !cobMarcat) { cobMarcat = true; pintaCobro(); $('payErr').textContent = ''; $('efe').focus(); return; }   // 1r CAIXA: surt el canvi
-  if (e >= cob.t) { cobrant = true; const err = await cob.paga(null, e, imp); cobrant = false; if (err) $('payErr').textContent = err; return; }   // 2n CAIXA: s'acaba
+  cobImp = imp; let e = v === null ? cob.t : v;
+  if (cdUsa() && e > 0) {
+    // 3.54 CASHDRO: la màquina cobra l'efectiu (el total, o la part teclejada si és menys) i torna el canvi; no hi ha 1r/2n CAIXA
+    $('payErr').textContent = '';
+    cobrant = true; const r = await cdCobra(Math.min(e, cob.t), $('payErr')); cobrant = false; if (!r) return;
+    if (r.net >= cob.t - 0.025) {   // pagat (el CashDro pot arrodonir uns cèntims a favor del client, si no té monedes petites)
+      cobrant = true; const err = await cob.paga(null, r2(cob.t + r.tornat), imp); cobrant = false;   // CANVI del tiquet = el que ha tornat la màquina
+      cdFi(err, $('payErr')); return;
+    }
+    e = r.net; $('efe').value = String(e.toFixed(2)).replace('.', ','); efeNou = false; cobMarcat = false; pintaCobro();   // ha entrat menys: la resta, amb una altra forma
+    if (e > 0) toast('CASHDRO: han entrat ' + es(e) + ' €. Falten ' + es(r2(cob.t - e)) + ' €: tria com es paga la resta.', 5000);
+  } else {
+    if (e >= cob.t && !cobMarcat) { cobMarcat = true; pintaCobro(); $('payErr').textContent = ''; $('efe').focus(); return; }   // 1r CAIXA: surt el canvi
+    if (e >= cob.t) { cobrant = true; const err = await cob.paga(null, e, imp); cobrant = false; if (err) $('payErr').textContent = err; return; }   // 2n CAIXA: s'acaba
+  }
   const fs = D.cobros.filter(c => !cob.acompte || +c.val !== 1);   // un a compte no pot anar a «tiquet a 0» (invitació...)
   // 3.44: diu on es posen (Gestió › TIPUS MOVIMENTS, casella «Forma de cobro en caja»: Targeta, Crèdit...)
   if (!fs.length) { $('payErr').textContent = "L'efectiu no arriba i aquesta botiga no té cap forma de cobrament: Gestió › TIPUS MOVIMENTS, marca «Forma de cobro en caja» (Targeta, Crèdit...)."; return; }
@@ -1843,9 +1859,31 @@ function pregunta() {
 $('formNoC').onclick = () => { $('formConf').style.display = 'none'; };
 $('formSi').onclick = async () => {
   if (cobrant || formSel === null) return; $('formConf').style.display = 'none';
-  const v = efeVal(); cobrant = true; const err = await cob.paga(formSel, v === null || isNaN(v) ? 0 : v, cobImp); cobrant = false;   // l'efectiu teclejat va a caixa; la resta, a aquest mode
+  const v = efeVal(); const efe = cdJa ? cdJa.net : (v === null || isNaN(v) ? 0 : v);   // 3.54: amb el CashDro, el que ha entrat a la màquina
+  cobrant = true; const err = await cob.paga(formSel, efe, cobImp); cobrant = false;   // l'efectiu teclejat va a caixa; la resta, a aquest mode
   if (err) $('formErr').textContent = err;
+  if (cdJa) cdFi(err, $('formErr'));
 };
+// ---- 3.54 CASHDRO (l'usuari: «al pulsar efectivo la venta irá por la máquina»): assets/cashdro.js + programa fleca360 Impressió 1.8 ----
+// Només als tiquets (no als a compte dels encàrrecs ni als albarans) i amb connexió amb el servidor.
+let cdJa = null;   // cobrament del CashDro ja fet per al tiquet que s'està cobrant (fins que es grava)
+function cdUsa() { return !!(window.CashDro && CashDro.actiu && cob && cob.paga === cobraTicket && !senseXarxa); }
+async function cdCobra(imp, errEl) {
+  let r = null; const p = CashDro.pend;
+  if (p && p === cdJa) r = p;   // ja cobrat per a aquest tiquet (el servidor ha fallat o s'ha tornat enrere): no es tornen a demanar els diners
+  else if (p && Math.abs(p.imp - imp) < 0.005 && await siNo('Hi ha un cobrament del CashDro de ' + es(p.imp) + ' € sense tiquet (entrat ' + es(p.entrat) + ' €, tornat ' + es(p.tornat) + ' €).\n\nEl fas servir per a aquest tiquet?')) r = p;
+  if (!r) r = await CashDro.cobra(imp, {qui: cajero ? cajero.n : ''});
+  if (r.error) { errEl.textContent = 'CASHDRO: ' + r.error; return null; }
+  if (r.cancel) { errEl.textContent = "Cobrament cancel·lat al CashDro (no s'ha quedat res)."; return null; }
+  CashDro.pend = r; cdJa = r;
+  if (r.nodisp > 0) await avisGran('EL CASHDRO NO HA POGUT TORNAR\n' + es(r.nodisp) + ' €\nCal donar-los al client');
+  return r;
+}
+function cdFi(err, errEl) {   // el tiquet s'ha gravat → el CashDro la dona per importada; si no, els diners queden per al pròxim intent
+  const p = cdJa; if (!p) return;
+  if (err) { errEl.textContent = err + ' · Els diners ja són al CashDro: torna a tocar CAIXA (no es tornaran a demanar).'; return; }
+  cdJa = null; CashDro.importa(p.id);
+}
 // DEVOLUCIÓ (tiquet en negatiu): es tria el tipus de moviment de sortida (els del botó Moviment) i el motiu
 let devTipo = null;
 async function abreDev() {
