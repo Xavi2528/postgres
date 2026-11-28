@@ -54,6 +54,12 @@ if ($a === 'caja') {
     // 3.51 (l'usuari: «cuando leemos un código de barras en el TPV es como clicar el artículo»): codi de barres → article
     $bars = [];
     try { foreach (q("SELECT art_cod, TRIM(art_bar) b FROM t11art WHERE TRIM(COALESCE(art_bar, '')) <> ''") as $r) $bars[(string)$r['b']] = (int)$r['art_cod']; } catch (Throwable $e) { error_log('tpvweb bars: ' . $e->getMessage()); }
+    // 3.53 (l'usuari: «cuando es un código de barras has de ir a buscar en la ficha de código de barras»): Oficina › Articles › pestanya
+    // «Codi Barres TPV» (cen_t11artb: art_cod = article, art_des = el codi de barres); mana sobre el camp Codi Barres de la fitxa
+    try {
+        $B = base_empresa();
+        if ($B !== '' && nombre_base_ok($B)) foreach (q("SELECT art_cod, TRIM(art_des) b FROM `$B`.cen_t11artb WHERE TRIM(COALESCE(art_des, '')) <> ''") as $r) $bars[(string)$r['b']] = (int)$r['art_cod'];
+    } catch (Throwable $e) { error_log('tpvweb bars cen_t11artb: ' . $e->getMessage()); }
     $precios = [];
     foreach (q('SELECT art_cod, art_tar, pv1 FROM t11tar') as $r) $precios[(int)$r['art_cod']][(int)$r['art_tar']] = (float)$r['pv1'];
     // Qui entra al TPV queda fitxat a la presència (entrada) i és qui atén (21/11/2026); les altres dependentes fitxen pel botó Presència.
