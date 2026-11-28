@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.4";   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.5";   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -420,15 +420,46 @@ namespace Fleca360
                 File.WriteAllText(fh, html, new UTF8Encoding(true));
                 try
                 {
-                    for (int intent = 1; intent <= 2; intent++)
+                    // 1.5: primer l'Edge; si no fa el PDF, el Chrome (si hi és); si tampoc, el document i el que han dit es guarden a «fallits»
+                    List<string> navs = new List<string>();
+                    foreach (string pth in new[] { @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", @"C:\Program Files\Microsoft\Edge\Application\msedge.exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe", @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Google\Chrome\Application\chrome.exe") })
+                        if (File.Exists(pth) && !navs.Exists(delegate (string x) { return Path.GetFileName(x) == Path.GetFileName(pth); })) navs.Add(pth);
+                    if (navs.Count == 0) throw new Exception("No es troba l'Edge ni el Chrome per preparar el document.");
+                    string diag = ""; bool fet = false;
+                    foreach (string nav in navs)
                     {
-                        ProcessStartInfo si = new ProcessStartInfo(Edge(), "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --no-pdf-header-footer --run-all-compositor-stages-before-draw --virtual-time-budget=8000"
-                            + " --user-data-dir=\"" + perfil + "\" --print-to-pdf=\"" + fp + "\" \"" + new Uri(fh).AbsoluteUri + "\"") { UseShellExecute = false, CreateNoWindow = true };
-                        using (Process p = Process.Start(si)) { if (!p.WaitForExit(60000)) { try { p.Kill(); } catch { } throw new Exception("L'Edge no ha acabat de preparar el document."); } }
-                        if (File.Exists(fp) && new FileInfo(fp).Length >= 100) break;
-                        if (intent == 2) throw new Exception("L'Edge no ha fet el PDF del document.");
-                        Programa.Registre("L'Edge no ha fet el PDF a la primera: es torna a provar.");
-                        Thread.Sleep(1500);
+                        for (int intent = 1; intent <= 2 && !fet; intent++)
+                        {
+                            string perf = perfil + "-" + Path.GetFileNameWithoutExtension(nav) + intent;
+                            ProcessStartInfo si = new ProcessStartInfo(nav, "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --no-pdf-header-footer --run-all-compositor-stages-before-draw --virtual-time-budget=8000"
+                                + " --user-data-dir=\"" + perf + "\" --print-to-pdf=\"" + fp + "\" \"" + new Uri(fh).AbsoluteUri + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+                            StringBuilder se = new StringBuilder();
+                            using (Process p = new Process { StartInfo = si })
+                            {
+                                p.ErrorDataReceived += delegate (object o, DataReceivedEventArgs ev) { if (ev.Data != null) lock (se) se.AppendLine(ev.Data); };
+                                p.Start(); p.BeginErrorReadLine();
+                                if (!p.WaitForExit(60000)) { try { p.Kill(); } catch { } }
+                                else p.WaitForExit();
+                                diag = Path.GetFileName(nav) + " (sortida " + (p.HasExited ? p.ExitCode.ToString() : "?") + "): " + se.ToString().Trim();
+                            }
+                            try { Directory.Delete(perf, true); } catch { }
+                            fet = File.Exists(fp) && new FileInfo(fp).Length >= 100;
+                            if (!fet) { Programa.Registre(Path.GetFileName(nav) + " no ha fet el PDF (intent " + intent + ")"); Thread.Sleep(1000); }
+                        }
+                        if (fet) break;
+                    }
+                    if (!fet)
+                    {
+                        try
+                        {
+                            string fd = Path.Combine(Programa.Dir, "fallits"); Directory.CreateDirectory(fd);
+                            string b = Path.Combine(fd, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+                            File.Copy(fh, b + ".html", true); File.WriteAllText(b + ".txt", diag, Encoding.UTF8);
+                            foreach (string v in Directory.GetFiles(fd)) if (File.GetCreationTime(v) < DateTime.Now.AddDays(-7)) File.Delete(v);
+                        }
+                        catch { }
+                        Programa.Registre("PDF fallit · " + (diag.Length > 400 ? diag.Substring(diag.Length - 400) : diag).Replace("\r", " ").Replace("\n", " "));
+                        throw new Exception("L'Edge no ha fet el PDF del document.");
                     }
                     ImprimirPdf(imp, fp, copies);
                 }
