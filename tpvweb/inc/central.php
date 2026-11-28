@@ -167,10 +167,19 @@ function central_tiendas_alta_oficina(array $emp, array $tiendas): array {
     $bd = (string)($emp['base_datos'] ?? ''); $bt = (string)($emp['base_tpv'] ?? '');
     if (!nombre_base_ok($bd) || !nombre_base_ok($bt)) return $tiendas;
     try {
-        $hi = []; foreach (qc('SELECT codigo FROM tiendas WHERE empresa_id = ?', [(int)$emp['id']]) as $r) $hi[(int)$r['codigo']] = true;   // també les desactivades: no es tornen a crear
-        $nou = false;
-        foreach (pdo_mysql('')->query("SELECT em_cod, em_nom, em_baja FROM `$bd`.t49ten")->fetchAll() as $r) {
-            $c = (int)$r['em_cod']; if ($c <= 0 || isset($hi[$c]) || !empty($r['em_baja'])) continue;
+        // (l'usuari: «en tiendas central ya no tendría de existir las tiendas, las abre oficina»): l'Oficina mana. Les botigues de la base
+        // de l'empresa (en_empresa = 1) estan actives si són a la fitxa Botigues sense baixa, i desactivades si no; les que tenen base pròpia no es toquen.
+        $hi = []; foreach (qc('SELECT id, codigo, activa, en_empresa FROM tiendas WHERE empresa_id = ?', [(int)$emp['id']]) as $r) $hi[(int)$r['codigo']] = $r;
+        $nou = false; $ofi = [];
+        foreach (pdo_mysql('')->query("SELECT em_cod, em_nom, em_baja FROM `$bd`.t49ten")->fetchAll() as $r) if ((int)$r['em_cod'] > 0 && empty($r['em_baja'])) $ofi[(int)$r['em_cod']] = $r;
+        if (!$ofi) return $tiendas;   // fitxa Botigues buida o il·legible: no es toca res (no es desactiven totes)
+        foreach ($hi as $c => $t) {
+            if (empty($t['en_empresa'])) continue;
+            $act = isset($ofi[$c]) ? 1 : 0;
+            if ($act !== (int)$t['activa']) { exc('UPDATE tiendas SET activa = ? WHERE id = ?', [$act, (int)$t['id']]); central_log($act ? 'tienda_activa_oficina' : 'tienda_baja_oficina', (string)$c, (int)$emp['id'], null, (int)$t['id']); $nou = true; }
+        }
+        foreach ($ofi as $c => $r) {
+            if (isset($hi[$c])) continue;
             $db = mb_substr($bd . '_tie' . $c, 0, 64);                                     // no es fa servir (treballa a la base de l'empresa), però ha de ser únic
             if (qc1('SELECT 1 x FROM tiendas WHERE db_nombre = ?', [$db])) $db = mb_substr($bd . '_tie' . $c . '_' . (int)$emp['id'], 0, 64);
             exc('INSERT INTO tiendas (empresa_id, codigo, nombre, db_nombre, activa, creada, en_empresa) VALUES (?,?,?,?,1,NOW(),1)',
