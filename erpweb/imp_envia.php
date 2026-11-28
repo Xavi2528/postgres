@@ -18,6 +18,21 @@ try {
     }
     if (!isset(IMP_DOCS[$doc])) json_out(['cap' => 1, 'motiu' => 'doc']);
     $as = imp_de($ter, $doc);
+    // 2.191 (l'usuari: «en pantalla elegir impresora: en todos los listados coge la predeterminada o la del documento, pero se puede elegir otra»):
+    //   GET ?a=llista&doc=X → totes les impressores dels ordinadors (connectats o no) i la del document (per defecte)
+    //   POST envia amb ag + impr → a aquesta impressora en lloc de l'assignada
+    if ($a === 'llista') {
+        $l = [];
+        foreach (imp_agents() as $id => $ag) $l[] = ['ag' => $id, 'pc' => (string)$ag['nom'], 'con' => imp_connectat($ag['vist']) ? 1 : 0, 'imps' => array_values(array_map('strval', $ag['llista']))];
+        json_out(['agents' => $l, 'def' => $as ? ['ag' => (int)$as['agent'], 'imp' => (string)$as['imp']] : null]);
+    }
+    if ($a === 'envia' && (int)($_POST['ag'] ?? 0) > 0) {
+        $ags = imp_agents(); $ag = $ags[(int)$_POST['ag']] ?? null; $impT = (string)($_POST['impr'] ?? '');
+        if (!$ag || !in_array($impT, array_map('strval', $ag['llista']), true)) json_out(['error' => t('Aquesta impressora ja no hi és.')]);
+        $igual = $as && (int)$as['agent'] === (int)$ag['id'] && (string)$as['imp'] === $impT;
+        $as = ['agent' => (int)$ag['id'], 'imp' => $impT, 'mode' => $igual ? $as['mode'] : 'G', 'copies' => $igual ? $as['copies'] : 1, 'calaix' => $igual ? $as['calaix'] : 0,
+               'agent_nom' => (string)$ag['nom'], 'agent_vist' => $ag['vist']];
+    }
     if (!$as) json_out(['cap' => 1]);
     $con = imp_connectat($as['agent_vist']);
     if ($a === 'mira') json_out(['imp' => $as['imp'], 'pc' => $as['agent_nom'], 'connectat' => $con ? 1 : 0, 'mode' => $as['mode']]);

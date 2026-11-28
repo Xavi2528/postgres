@@ -122,12 +122,16 @@
   function imprimir(w, original) {
     var doc = docDe(w);
     w.__f360imprimit = true;   // el marc amagat sap que la pàgina s'ha imprès (si no, s'ensenya)
+    // 2.191: la impressora triada al desplegable de la pantalla (si no se'n tria cap, la del document)
+    var tria = null; try { tria = w.__f360tria || null; } catch (e) {}
+    if (tria === 'nav') { original(); return Promise.resolve(); }
     return mira(doc).then(function (m) {
-      if (!m || m.cap || !m.imp) { original(); return; }
-      var on = m.imp + (m.pc ? ' (' + m.pc + ')' : '');
-      if (!+m.connectat) { avis(w, '✗ L\'ordinador ' + (m.pc || '') + ' de la impressora no està connectat: surt la finestra del navegador.', true, 7000); setTimeout(original, 400); return; }
+      if (!tria && (!m || m.cap || !m.imp)) { original(); return; }
+      var on = tria ? tria.imp + (tria.pc ? ' (' + tria.pc + ')' : '') : m.imp + (m.pc ? ' (' + m.pc + ')' : '');
+      if (!(tria ? +tria.con : +m.connectat)) { avis(w, '✗ L\'ordinador ' + ((tria ? tria.pc : m.pc) || '') + ' de la impressora no està connectat: surt la finestra del navegador.', true, 7000); setTimeout(original, 400); return; }
       avis(w, '🖨️ Enviant a ' + on + '...');
       var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || '');
+      if (tria) { fd.append('ag', tria.ag); fd.append('impr', tria.imp); }
       fd.append('html', html(w)); fd.append('text', text(w));
       fd.append('qui', dependenta(w));   // 2.161: a la caixa, la dependienta que hi ha posada
       return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
@@ -146,6 +150,33 @@
   }
   enganxa(window);
   mira(docDe(window));   // es pregunta ja, perquè en prémer Imprimir vagi de pressa
+  // ---- 2.191 (l'usuari: «en pantalla elegir impresora; en todos los listados coge la predeterminada o la del documento, pero se puede elegir otra»):
+  // a les pàgines que es veuen a la PANTALLA amb la barra d'imprimir (.eines: llistats, albarans, factures, etiquetes...), un desplegable
+  // amb totes les impressores; ve triada la del document (Utilitats › Impressores) o, si no en té, la finestra del navegador
+  function triador() {
+    try { if (window.frameElement && window.frameElement.dataset.f360ocult) return; } catch (e) {}
+    if (/\/tpvweb\//.test(location.pathname)) return;
+    var bar = document.querySelector('.eines'); if (!bar || bar.querySelector('#f360sel')) return;
+    var doc = docDe(window);
+    fetch(API + '?a=llista&doc=' + encodeURIComponent(doc), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.agents || !d.agents.some(function (a) { return a.imps.length; })) return;
+      var s = document.createElement('select'); s.id = 'f360sel'; s.title = 'Impressora';
+      s.style.cssText = 'font:14px Arial;padding:5px 6px;margin-right:8px;max-width:42vw;color:#000;background:#fff';
+      var o = document.createElement('option'); o.value = 'nav'; o.textContent = 'Finestra del navegador (triar a mà)'; s.appendChild(o);
+      var mapa = {};
+      d.agents.forEach(function (a) { if (!a.imps.length) return;
+        var g = document.createElement('optgroup'); g.label = a.pc + (+a.con ? '' : ' · no connectat');
+        a.imps.forEach(function (imp) { var k = a.ag + '|' + imp; mapa[k] = { ag: a.ag, imp: imp, pc: a.pc, con: a.con };
+          var op = document.createElement('option'); op.value = k; op.textContent = '🖨️ ' + imp + (d.def && +d.def.ag === +a.ag && d.def.imp === imp ? ' ★' : ''); g.appendChild(op); });
+        s.appendChild(g); });
+      var def = d.def ? d.def.ag + '|' + d.def.imp : 'nav'; s.value = mapa[def] ? def : 'nav';
+      var posa = function () { window.__f360tria = s.value === 'nav' ? 'nav' : (s.value === def && d.def ? null : mapa[s.value]); };
+      s.addEventListener('change', posa); posa();
+      var b = bar.querySelector('button[onclick*="print"]') || bar.querySelector('button');
+      if (b) bar.insertBefore(s, b); else bar.appendChild(s);
+    }).catch(function () {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', triador); else triador();
   // Finestres noves en blanc que s'omplen amb document.write i s'imprimeixen (tiquet sense connexió, etiquetes, producció):
   // agafen el document de la pàgina que les obre, o window.__f360docFinestra si la pàgina en diu un altre.
   var obre = window.open;
