@@ -42,9 +42,10 @@ $eu = fn($v) => number_format((float)$v, 2, ',', '');
 $tx = [$cen(trim((string)($emp['em_cab1'] ?? '')) ?: cfg('nombre'))];
 foreach (['em_cab2', 'em_cab3', 'em_cab4'] as $f) if (trim((string)($emp[$f] ?? '')) !== '') $tx[] = $cen($emp[$f]);
 if (trim((string)($emp['em_dni'] ?? '')) !== '') $tx[] = $cen('NIF: ' . trim($emp['em_dni']));
-$tx[] = $cen(fecha_es($c['tpv_fec']) . ' ' . $c['tpv_hor'] . ' · Ticket ' . $z . '/' . $doc);
-$tx[] = $cen('Le atendió: ' . $c['tpv_nom']);
-if ($c['cli_nom']) $tx[] = $cen('Cliente: ' . $c['cli_nom']);
+// 3.37 (l'usuari): data, tiquet, qui l'ha atès (i el client) també en LLETRA NORMAL
+$tx[] = '@@N ' . $cen(fecha_es($c['tpv_fec']) . ' ' . $c['tpv_hor'] . ' · Ticket ' . $z . '/' . $doc);
+$tx[] = '@@N ' . $cen('Le atendió: ' . $c['tpv_nom']);
+if ($c['cli_nom']) $tx[] = '@@N ' . $cen('Cliente: ' . $c['cli_nom']);
 $tx[] = str_repeat('-', $A);
 foreach ($lin as $l) $tx[] = '@@N ' . $esq(   // «@@N » = línia a mida normal (l'usuari: les línies d'article, més petites; Impressió 1.2)
 $n($l['tpv_can']), 5) . $esq((string)$l['tpv_des'], 25) . $dre($eu($l['tpv_pre']), 8) . $dre($eu($l['tpv_imp']), 10);
