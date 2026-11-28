@@ -371,7 +371,7 @@
       if (!d) {
         d = document.createElement('dialog'); d.id = 'dimprang'; d.className = 'dcerca';
         d.innerHTML = '<div class="ftitol"><b>' + T('Imprimir documents', 'Imprimir documentos') + '</b><span class="sp"></span><form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div>'
-          + '<form class="dcos" id="fimprang" style="display:grid;grid-template-columns:auto auto auto auto;gap:8px 10px;align-items:center;padding:14px 18px">'
+          + '<form class="dcos" id="fimprang" autocomplete="off" style="display:grid;grid-template-columns:auto auto auto auto;gap:8px 10px;align-items:center;padding:14px 18px">'
           + '<span>' + T('Sèrie', 'Serie') + '</span><select name="ser" style="grid-column:2/-1;max-width:260px"><option value="">' + T('Totes les sèries', 'Todas las series') + '</option>'
           + (function () { var o = ''; try { JSON.parse(dir.dataset.series || '[]').forEach(function (s) { var e = function (x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
               o += '<option value="' + e(s[0]) + '">' + e(s[1] || s[0]) + '</option>'; /* (l'usuari) el nom de la sèrie, com al document */ }); } catch (x) {} return o; })() + '</select>'
@@ -380,6 +380,9 @@
           + '<span style="grid-column:1/-1;color:#666;font-size:12px">' + T('En blanc = sense límit. Impressora = surt per la impressora assignada (Utilitats › Impressores).', 'En blanco = sin límite. Impresora = sale por la impresora asignada (Utilitats › Impressores).') + '</span>'
           + '<span style="grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn sec" data-m="pant">' + T('Pantalla', 'Pantalla') + '</button><button type="button" class="btn" data-m="imp">🖨️ ' + T('Impressora', 'Impresora') + '</button></span></form>';
         document.body.appendChild(d);
+        // 2.165 (l'usuari: «cuando salimos de impresora se han de dejar los números inicializados para la próxima, que no queden en memoria»):
+        // en tancar-se (Imprimir, Pantalla, X o Esc) la finestra s'esborra; la propera vegada es torna a fer amb els valors del document actual
+        d.addEventListener('close', function () { d.remove(); });
         d.querySelector('form.dcos').addEventListener('submit', function (ev) { ev.preventDefault(); d.querySelector('button[data-m="pant"]').click(); });   // Intro = Pantalla
         d.addEventListener('click', function (ev) {
           var b = ev.target.closest('button[data-m]'); if (!b) return;
