@@ -141,11 +141,50 @@
       });
     }).catch(function () { original(); });
   }
+  // ---- 2.201 (l'usuari): VIGILÀNCIA: si s'envien més de 10 fulls a imprimir, es diu quants són i es pregunta si és correcte (Sí / No) ----
+  var MAX_FULLS = 10;
+  function fulls(w) {
+    try {
+      var d = w.document, n = d.querySelectorAll('.lfull').length || d.querySelectorAll('.full').length || d.querySelectorAll('div.pag').length;
+      if (!n) n = Math.max(1, Math.round((d.documentElement.scrollHeight || 0) / 1123));   // sense fulls marcats: l'alçada en fulls A4
+      return n;
+    } catch (e) { return 1; }
+  }
+  /** La pregunta surt a la finestra de dalt (la impressió directa es fa en un marc amagat, on no es veuria). */
+  function preguntaFulls(w, n) {
+    return new Promise(function (resol) {
+      var tw = w; try { if (w.top && w.top.document && w.top.document.body) tw = w.top; } catch (e) { tw = w; }
+      var d = tw.document, es = (d.documentElement.lang || '') === 'es';
+      var dl = d.createElement('dialog');
+      dl.setAttribute('style', 'border:2px solid #b3261e;border-radius:10px;padding:18px 22px;max-width:460px;font:16px system-ui,Arial,sans-serif;color:#000;background:#fff');
+      dl.innerHTML = '<p style="margin:0 0 6px;font-size:20px;font-weight:700">⚠ ' + (es ? 'Vas a imprimir ' : 'Vas a imprimir ') + n + (es ? ' hojas' : ' fulls') + '</p>'
+        + '<p style="margin:0 0 16px">' + (es ? '¿Es correcto?' : 'És correcte?') + '</p>'
+        + '<div style="display:flex;gap:12px;justify-content:flex-end"><button type="button" data-r="1" style="font:700 16px Arial;padding:8px 26px;background:#cfe8cf;color:#000;border:1px solid #2e7d32;border-radius:6px;cursor:pointer">Sí</button>'
+        + '<button type="button" data-r="0" style="font:700 16px Arial;padding:8px 26px;background:#f6d5d2;color:#000;border:1px solid #b3261e;border-radius:6px;cursor:pointer">No</button></div>';
+      var fet = false; function fi(v) { if (fet) return; fet = true; try { dl.close(); } catch (e) {} dl.remove(); resol(v); }
+      dl.querySelector('[data-r="1"]').addEventListener('click', function () { fi(true); });
+      dl.querySelector('[data-r="0"]').addEventListener('click', function () { fi(false); });
+      dl.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(false); });
+      dl.addEventListener('keydown', function (ev) { if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { var bs = dl.querySelectorAll('button'), i = [].indexOf.call(bs, d.activeElement); bs[(i + 1) % bs.length].focus(); } });
+      d.body.appendChild(dl);
+      try { dl.showModal(); } catch (e) { fi(tw.confirm(n + (es ? ' hojas. ¿Es correcto?' : ' fulls. És correcte?'))); return; }
+      dl.querySelector('[data-r="0"]').focus();   // per defecte No: un Intro sense mirar no envia 40 fulls
+    });
+  }
   function enganxa(w) {
     try {
       if (!w || w.__f360print) return; var orig = w.print;
       w.__f360print = true;
-      w.print = function () { imprimir(w, function () { orig.call(w); }); };
+      w.print = function () {
+        var fes = function () { imprimir(w, function () { orig.call(w); }); };
+        var n = fulls(w);
+        if (n <= MAX_FULLS) { fes(); return; }
+        w.__f360imprimit = true;   // el marc amagat no s'ha d'ensenyar mentre es pregunta
+        preguntaFulls(w, n).then(function (si) {
+          if (si) { fes(); return; }
+          avis(w, '✗ ' + ((w.document.documentElement.lang || '') === 'es' ? 'Impresión cancelada' : 'Impressió cancel·lada') + ' (' + n + ')', true, 4000);
+        });
+      };
     } catch (e) {}
   }
   enganxa(window);
