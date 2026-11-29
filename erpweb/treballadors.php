@@ -282,7 +282,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </form>
 <style>
 /* 2.209: llista de treballadors a la meitat dreta (pantalla en blanc) */
-.tllista{position:absolute;top:8px;right:8px;width:calc(50% - 16px);height:calc(100vh - 150px);min-height:300px;display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px}
+.tllista{position:absolute;top:8px;right:8px;left:190px;height:calc(100vh - 150px);min-height:300px;display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px}
 .fcos{position:relative}
 .tllista .tlcap{display:flex;gap:10px;align-items:center}
 .tllista .tlcap input{flex:1;font-size:15px;padding:6px 10px}
@@ -293,7 +293,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tlfiltres button.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
 /* 2.212 (l'usuari, captura de Configuració Pantalles): caselles com els botons de pantalla, 6 columnes x 12 files */
 .tllista .tltrebs{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(12,minmax(30px,1fr));grid-auto-rows:minmax(30px,1fr);gap:0;border:1px solid #bdb6a3}
-.tllista .tltreb,.tllista .tlbuit{display:flex;align-items:center;justify-content:center;padding:0 4px;text-align:center;background:#ece9e1;border:1px solid #c9c3b2;color:#000;text-decoration:none;font:700 13px system-ui;text-transform:uppercase;line-height:1.1;overflow:hidden;word-break:break-word}
+.tllista .tltreb,.tllista .tlbuit{display:flex;align-items:center;justify-content:center;padding:0 4px;text-align:center;background:#ece9e1;border:1px solid #c9c3b2;color:#000;text-decoration:none;font:700 15px system-ui;text-transform:uppercase;line-height:1.1;overflow:hidden;word-break:break-word}
 .tllista .tlbuit{background:#ece9e1}
 .tllista .tltreb:hover,.tllista .tltreb:focus{border-color:#2e7d32;background:linear-gradient(#f4fbf4,#dcefdc);outline:none}
 .tllista .tltreb.tlbaixa{opacity:.55}
