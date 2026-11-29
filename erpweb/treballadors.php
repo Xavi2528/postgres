@@ -255,8 +255,10 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
  <div class="tlcap"><input type="search" id="tlfil" placeholder="<?= h(t('Buscar per nom o codi...')) ?>" autocomplete="off" aria-label="<?= h(t('Buscar treballador')) ?>">
   <a class="tlnou" href="treballadors.php?nou=1">➕ <?= h(t('Nou treballador')) ?></a></div>
  <div class="tlfiltres" id="tlfiltres" role="group" aria-label="<?= h(t('Quins treballadors')) ?>">
-  <?php foreach (['tots' => ['👥', 'Tots'], 'tpv' => ['🏪', 'Botiga'], 'ofi' => ['🏢', 'Oficina'], 'ob' => ['🏭', 'Obrador'], 'ext' => ['🧑‍🔧', 'Externs']] as $k => [$ic, $nm])
-      echo '<button type="button" data-f="' . $k . '"' . ($k === 'tots' ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?>
+  <?php // 2.215 (l'usuari): 1 Actius, 2 Botiga, 3 Oficina, 4 Obrador, 5 Externs, 6 Baixes, 7 Tots, 8 Impressió
+    foreach (['act' => ['✅', 'Actius'], 'tpv' => ['🏪', 'Botiga'], 'ofi' => ['🏢', 'Oficina'], 'ob' => ['🏭', 'Obrador'], 'ext' => ['🧑‍🔧', 'Externs'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']] as $k => [$ic, $nm])
+      echo '<button type="button" data-f="' . $k . '"' . ($k === 'act' ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?>
+  <button type="button" id="tlimp"><span class="ic">🖨️</span><?= h(t('Impressió')) ?></button>
  </div>
  <div class="tltrebs" id="tlcos">
  <?php foreach ($llT as $r) { $bx = !empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d');
@@ -270,12 +272,27 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </div>
 <script>
 (function () {
-  var f = document.getElementById('tlfil'), cos = document.getElementById('tlcos'), fil = 'tots';
+  var f = document.getElementById('tlfil'), cos = document.getElementById('tlcos'), fil = 'act';
+  // 2.215: Actius = no de baixa; Botiga/Oficina/Obrador/Externs = només els actius; Baixes = només de baixa; Tots = tothom
+  function passa(a) { var bx = a.classList.contains('tlbaixa');
+    if (fil === 'tots') return true; if (fil === 'baixa') return bx; if (bx) return false;
+    return fil === 'act' || a.classList.contains('f-' + fil); }
   function aplica() { var q = f.value.trim().toLowerCase();
-    cos.querySelectorAll('.tltreb').forEach(function (a) { a.hidden = (fil !== 'tots' && !a.classList.contains('f-' + fil)) || (q !== '' && a.textContent.toLowerCase().indexOf(q) < 0 && a.dataset.c.indexOf(q) !== 0); }); }
+    cos.querySelectorAll('.tltreb').forEach(function (a) { a.hidden = !passa(a) || (q !== '' && a.textContent.toLowerCase().indexOf(q) < 0 && a.dataset.c.indexOf(q) !== 0); }); }
+  aplica();
+  // 2.215: Impressió = llistat (codi i nom) dels que es veuen ara
+  document.getElementById('tlimp').addEventListener('click', function () {
+    var b = document.querySelector('#tlfiltres button.on'), tit = 'Treballadors · ' + (b ? b.textContent.replace(/^\S+\s*/, '').trim() : '');
+    var w = window.open('', '_blank'); if (!w) return;
+    var d = w.document; d.open(); d.write('<!doctype html><meta charset="utf-8"><title></title><style>body{font:14px system-ui;color:#000;margin:15mm}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #999;padding:4px 6px;text-align:left}td:first-child,th:first-child{width:70px;text-align:right}</style><h1></h1><table><thead><tr><th>Codi</th><th>Nom</th></tr></thead><tbody></tbody></table>'); d.close();
+    d.title = tit; d.querySelector('h1').textContent = tit + ' (' + new Date().toLocaleDateString() + ')';
+    var tb = d.querySelector('tbody');
+    cos.querySelectorAll('.tltreb:not([hidden])').forEach(function (a) { var tr = d.createElement('tr'), c1 = d.createElement('td'), c2 = d.createElement('td');
+      c1.textContent = a.dataset.c; c2.textContent = a.textContent + (a.classList.contains('tlbaixa') ? ' (Baixa)' : ''); tr.appendChild(c1); tr.appendChild(c2); tb.appendChild(tr); });
+    w.focus(); w.print(); });
   f.addEventListener('input', aplica);
   document.getElementById('tlfiltres').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; fil = b.dataset.f;
-    this.querySelectorAll('button').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); aplica(); });
+    this.querySelectorAll('button[data-f]').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); aplica(); });
   f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var a = cos.querySelector('.tltreb:not([hidden])'); if (a) { ev.preventDefault(); location = a.href; } } });
 })();
 </script><?php endif; ?>
