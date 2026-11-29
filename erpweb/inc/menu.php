@@ -126,6 +126,8 @@ const ICONES_F = [
     'incid_treb' => '<path d="M12 2.5L22.5 21h-21z" fill="#ffd54f" stroke="#b8860b" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v6" stroke="#000" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="18" r="1.4" fill="#000"/>',
     // 2.155: connexió TPV de FACWIN (FTP): un globus amb un endoll
     'ftp' => '<circle cx="10" cy="10" r="7.5" fill="#d9ecfb" stroke="#1e66c8" stroke-width="1.5"/><path d="M2.5 10h15M10 2.5c-2.6 2.2-2.6 12.8 0 15M10 2.5c2.6 2.2 2.6 12.8 0 15" fill="none" stroke="#1e66c8" stroke-width="1.2"/><rect x="14" y="14" width="7" height="6" rx="1.2" fill="#f0a020" stroke="#8a5a1f" stroke-width="1.2"/><path d="M16 14v-2M19 14v-2M17.5 20v2.5" stroke="#8a5a1f" stroke-width="1.4" stroke-linecap="round"/>',
+    // 2.235: contrasenya mestra dels terminals (Empresa › Terminal)
+    'clau_term' => '<circle cx="7.5" cy="12" r="4.8" fill="#f6c343" stroke="#8a5a1f" stroke-width="1.5"/><circle cx="7.5" cy="12" r="1.6" fill="#fff" stroke="#8a5a1f"/><path d="M12.2 12H21.5M18 12v3.5M20.8 12v2.6" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"/>',
 ];
 function icona_f(string $n, int $px = 30): string {
     $c = ICONES_F[$n] ?? (isset(ICONOS[$n]) ? '<g fill="none" stroke="#8a5a1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' . ICONOS[$n] . '</g>' : '');

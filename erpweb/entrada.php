@@ -1,0 +1,236 @@
+<?php
+// ENTRADA PER NÚMERO DE TERMINAL (2.235, 29/11/2026, l'usuari): la primera pantalla del programa. Vegeu inc/entrada.php.
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/entrada.php';
+ent_taules();
+$err = ''; $msg = '';
+$disp = disp_token();
+$numPre = (int)($_COOKIE['f360_term'] ?? 0);   // tauletes i mòbils: el número ja surt escrit, només es demana la contrasenya
+$teMestra = !empty($_SESSION['ent_mestra']) && time() - (int)$_SESSION['ent_mestra'] < 900;   // llau mestra: 15 minuts per omplir la fitxa
+$agentPc = mb_substr(trim((string)($_POST['agpc'] ?? '')), 0, 40);
+
+/** La darrera sol·licitud «Demanar terminal» d'aquest aparell. */
+$solMeva = function () use ($disp): ?array {
+    try { return q1("SELECT * FROM terminal_sol WHERE disp = ? AND tipus = 'ENT' ORDER BY id DESC LIMIT 1", [$disp]); } catch (Throwable $e) { return null; }
+};
+$terDe = fn(int $n): ?array => $n > 0 ? q1('SELECT * FROM terminal WHERE em_ter = ?', [$n]) : null;
+
+// L'aparell que espera pregunta cada pocs segons si l'Oficina ja l'ha acceptat: llavors rep el número i la contrasenya (l'usuari: «le puede abrir
+// una ventana al terminal con el código de terminal y la contraseña para que entren»)
+if (isset($_GET['mira'])) {
+    $s = $solMeva();
+    if (!$s) json_out(['estat' => '']);
+    if ($s['estat'] === 'A') {
+        $t = q1('SELECT em_ter, em_des, em_clau FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [$disp]);
+        if ($t && (string)$t['em_clau'] !== '' && strtotime((string)$s['resolt']) > time() - 86400) json_out(['estat' => 'A', 'ter' => (int)$t['em_ter'], 'nom' => trim((string)$t['em_des']), 'clau' => (string)$t['em_clau']]);
+        json_out(['estat' => 'A0']);
+    }
+    json_out(['estat' => (string)$s['estat']]);
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_check();
+    $a = (string)($_POST['a'] ?? '');
+    try {
+        if ($a === 'agent') {
+            // PC amb «fleca360 Impressió»: si és el mateix aparell i el mateix ordinador d'aquest terminal, entra sense contrasenya
+            $t = $terDe((int)($_POST['ter'] ?? 0));
+            $ok = $t && $agentPc !== '' && !empty($t['em_disp']) && hash_equals((string)$t['em_disp'], $disp) && strcasecmp(trim((string)($t['em_agpc'] ?? '')), $agentPc) === 0 && ent_tipus($t) !== '';
+            if (!$ok) json_out(['ok' => 0]);
+            $tip = ent_marcar($t, $agentPc); registre('entrada_terminal', 'terminal ' . (int)$t['em_ter'] . ' · ordinador ' . $agentPc . ' (sense contrasenya)');
+            json_out(['ok' => 1, 'desti' => ent_desti($tip)]);
+        }
+        if ($a === 'entrar') {
+            $n = (int)($_POST['ter'] ?? 0); $clau = trim((string)($_POST['clau'] ?? ''));
+            if (freno_bloqueado('term')) throw new RuntimeException('Massa intents fallits. Espera 15 minuts.');
+            if ($clau !== '' && es_maestra($clau)) {   // només la llau mestra obre la fitxa del terminal
+                freno_ok('term'); $_SESSION['ent_mestra'] = time(); $_SESSION['ent_num'] = $n;
+                header('Location: entrada.php?fitxa=1'); exit;
+            }
+            if ($n < 1) throw new RuntimeException('Escriu el número del terminal.');
+            $t = $terDe($n);
+            if (!$t) { freno_fallo('term'); throw new RuntimeException('El terminal ' . $n . ' no existeix. Si no saps el número, toca «Demanar terminal».'); }
+            $mt = ent_mestra_term();
+            $bona = $clau !== '' && ((trim((string)($t['em_clau'] ?? '')) !== '' && hash_equals(trim((string)$t['em_clau']), $clau)) || ($mt !== '' && hash_equals($mt, $clau)));
+            if (!$bona) { freno_fallo('term'); usleep(500000); registre('entrada_terminal_error', 'terminal ' . $n . ' · contrasenya incorrecta'); throw new RuntimeException('Contrasenya incorrecta.'); }
+            if (ent_tipus($t) === '') throw new RuntimeException('El terminal ' . $n . ' no té dit on entra (Botiga, Obrador, Oficina o Administrador). Amb la llau mestra pots omplir-ne la fitxa.');
+            freno_ok('term');
+            $tip = ent_marcar($t, $agentPc);
+            registre('entrada_terminal', 'terminal ' . $n . ($mt !== '' && hash_equals($mt, $clau) ? ' · contrasenya mestra dels terminals' : ''));
+            header('Location: ' . ent_desti($tip)); exit;
+        }
+        if ($a === 'demanar') {
+            $nom = mb_substr(trim((string)($_POST['nom'] ?? '')), 0, 20); $pc = $agentPc !== '' ? $agentPc : $nom;
+            terminal_demanar('ENT', null, null, $nom !== '' ? $nom : mb_substr(aparell_tipus(), 0, 20), $pc, '', []);
+            registre('terminal_demanat', 'entrada · ' . ($nom !== '' ? $nom : aparell_tipus()));
+            header('Location: entrada.php'); exit;
+        }
+        if ($a === 'cancel') { ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'ENT' AND estat = 'P'", [$disp]); header('Location: entrada.php'); exit; }
+        if ($a === 'fitxa') {
+            if (!$teMestra) throw new RuntimeException('Ha passat massa estona: torna a escriure la llau mestra.');
+            $c = ent_desar_fitxa($_POST, $agentPc);
+            unset($_SESSION['ent_mestra'], $_SESSION['ent_num']);
+            $tip = ent_marcar($terDe($c), $agentPc);
+            header('Location: ' . ent_desti($tip)); exit;
+        }
+    } catch (Throwable $e) { error_log('erpweb entrada: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+}
+
+$fitxa = $teMestra && (isset($_GET['fitxa']) || ($_POST['a'] ?? '') === 'fitxa');
+$sol = $fitxa ? null : $solMeva();
+$espera = $sol && $sol['estat'] === 'P';
+$botigues = []; try { $botigues = q('SELECT em_cod, em_nom FROM t49ten WHERE em_baja IS NULL OR em_baja > CURDATE() ORDER BY em_cod'); } catch (Throwable $e) { try { $botigues = q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod'); } catch (Throwable $e2) {} }
+if ($fitxa) {
+    $fn = (int)($_POST['num'] ?? ($_SESSION['ent_num'] ?? 0));
+    if ($fn < 1) $fn = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
+    $fv = $terDe($fn);
+    $F = ['num' => $fn, 'nom' => (string)($_POST['nom'] ?? ($fv['em_des'] ?? '')), 'tip' => (string)($_POST['tip'] ?? ($fv ? ent_tipus($fv) : '')),
+          'tie' => (string)($_POST['tie'] ?? ($fv && (int)($fv['em_tpv'] ?? 0) === 1 ? (string)(int)$fv['em_tie'] : '')),
+          'clau' => (string)($_POST['clau'] ?? (trim((string)($fv['em_clau'] ?? '')) ?: ent_atzar(4)))];
+    $totsT = []; try { foreach (q('SELECT em_ter, em_des FROM terminal ORDER BY em_ter') as $x) $totsT[(int)$x['em_ter']] = trim((string)$x['em_des']); } catch (Throwable $e) {}
+}
+$esWin = stripos((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'Windows') !== false;
+?><!doctype html><html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrada - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?>
+<style>
+body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;background:#f6f4ef;padding:14px;box-sizing:border-box}
+.entbox{background:#fff;border:2px solid #e3d3b8;border-radius:12px;box-shadow:0 8px 26px rgba(120,70,10,.15);padding:18px 22px;width:min(760px,98vw);box-sizing:border-box}
+.entbox h1{margin:0 0 10px;font-size:26px;color:#c94a05;display:flex;align-items:center;gap:10px}
+.entcols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.entcols label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:17px;margin-bottom:10px;color:#000}
+.entcols input{font-size:30px;padding:8px 12px;border:2px solid #9db6dc;border-radius:8px;width:100%;box-sizing:border-box}
+.entcols input.actiu{outline:3px solid #e09a00}
+.entbtn{font-size:22px;font-weight:800;padding:12px 18px;border-radius:8px;border:2px solid #2e9d3a;background:#c8efc9;color:#000;cursor:pointer;width:100%}
+.entsec{font-size:17px;font-weight:700;padding:10px 14px;border-radius:8px;border:2px solid #c9a46b;background:#fff8ea;color:#000;cursor:pointer;width:100%;margin-top:10px}
+.entpin{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;user-select:none;-webkit-user-select:none}
+.entpin button{min-height:64px;font:800 30px system-ui,sans-serif;color:#000;background:#fff;border:2px solid #9db6dc;border-radius:8px;cursor:pointer;padding:0;touch-action:manipulation}
+.entpin button.sec{font-size:16px;font-weight:700}.entpin button.okk{font-size:17px;background:#c8efc9;border-color:#2e9d3a}.entpin button:active{background:#ffe3b0}
+.enterr{background:#fde7e5;border:1px solid #b3261e;color:#7a120b;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-weight:700}
+.entok{background:#e8f6e8;border:1px solid #2e9d3a;color:#000;border-radius:6px;padding:8px 10px;margin:0 0 10px}
+.entmut{color:#555;font-size:13px;margin:8px 0 0}
+.entesp{text-align:center;padding:10px}.entesp .gran{font-size:20px;font-weight:800;margin:8px 0}
+.entfx label{display:flex;flex-direction:column;gap:3px;font-weight:700;margin:0 0 10px;color:#000}
+.entfx input,.entfx select{font-size:20px;padding:6px 10px;border:2px solid #9db6dc;border-radius:6px}
+.enttips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px}
+.enttips label{flex-direction:row;align-items:center;justify-content:center;gap:6px;border:2px solid #c9a46b;border-radius:8px;padding:12px 6px;background:#fff8ea;cursor:pointer;font-size:17px;margin:0}
+.enttips label:has(input:checked){background:#ffe3b0;border-color:#c94a05}
+.entfin{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:12px}
+.entfin[hidden]{display:none}.entfin>div{background:#fff;border:3px solid #2e9d3a;border-radius:12px;padding:18px 24px;text-align:center;max-width:420px}
+.entfin .xif{font-size:44px;font-weight:900;letter-spacing:.12em;margin:4px 0 12px;color:#000}
+.entteclat{border:0;background:transparent;font-size:13px;color:#555;cursor:pointer;text-decoration:underline;padding:0;margin-top:6px}
+@media (max-width:700px){.entcols{grid-template-columns:1fr}.enttips{grid-template-columns:repeat(2,1fr)}}
+</style></head>
+<body class="entter">
+<div class="entbox">
+<?php if ($fitxa): // ---- FITXA DEL TERMINAL (llau mestra) ---- ?>
+ <h1>🔑 Fitxa del terminal</h1>
+ <?php if ($err) echo '<p class="enterr" role="alert">' . h($err) . '</p>'; ?>
+ <form method="post" class="entfx" autocomplete="off" id="entFx">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="fitxa"><input type="hidden" name="agpc" class="agpc">
+  <div style="display:flex;gap:12px;flex-wrap:wrap">
+   <label>Número<input name="num" value="<?= (int)$F['num'] ?>" inputmode="numeric" style="width:7ch" required></label>
+   <label style="flex:1">Nom del terminal<input name="nom" maxlength="20" value="<?= h($F['nom']) ?>" placeholder="p. ex. CAIXA 1 AIGUAFREDA"></label>
+  </div>
+  <p style="margin:0 0 6px;font-weight:700">On entra aquest terminal</p>
+  <div class="enttips">
+   <?php foreach (['tpv' => '🏪 Botiga', 'obr' => '🏭 Obrador', 'ofi' => '🏢 Oficina', 'adm' => '⭐ Administrador'] as $k => $tx) echo '<label><input type="radio" name="tip" value="' . $k . '"' . ($F['tip'] === $k ? ' checked' : '') . ' required> ' . h($tx) . '</label>'; ?>
+  </div>
+  <label id="entTie"<?= $F['tip'] === 'tpv' ? '' : ' hidden' ?>>Quina botiga<select name="tie"><option value=""></option><option value="0"<?= $F['tie'] === '0' ? ' selected' : '' ?>>0 - Totes les botigues</option>
+   <?php foreach ($botigues as $b) echo '<option value="' . (int)$b['em_cod'] . '"' . ($F['tie'] === (string)(int)$b['em_cod'] ? ' selected' : '') . '>' . (int)$b['em_cod'] . ' - ' . h(trim((string)$b['em_nom'])) . '</option>'; ?></select></label>
+  <label>Contrasenya del terminal (4 xifres)<span style="display:flex;gap:6px"><input name="clau" value="<?= h($F['clau']) ?>" inputmode="numeric" maxlength="9" style="width:9ch;letter-spacing:.15em" required>
+   <button type="button" class="entsec" style="width:auto;margin:0" id="entAtz">🎲 Una altra a l'atzar</button></span></label>
+  <p class="entmut">⭐ Administrador: sempre entra al menú general (Botiga, Oficina, Obrador). Apunta't la contrasenya: la necessitaràs per entrar amb aquest terminal en un altre aparell.</p>
+  <?php if (!empty($totsT)): ?><p class="entmut">Terminals que ja hi ha: <?= h(implode(' · ', array_map(fn($k, $v) => $k . ' ' . $v, array_keys($totsT), $totsT))) ?></p><?php endif; ?>
+  <button class="entbtn" style="margin-top:12px">✔ Desar i entrar</button>
+  <a class="entsec" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="entrada.php">Cancel·lar</a>
+ </form>
+ <script>(function () {
+   var f = document.getElementById('entFx'), t = document.getElementById('entTie');
+   f.addEventListener('change', function () { var r = f.querySelector('input[name=tip]:checked'); t.hidden = !r || r.value !== 'tpv'; });
+   document.getElementById('entAtz').onclick = function () { f.clau.value = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); };
+ })();</script>
+<?php elseif ($espera): // ---- ESPERANT QUE L'OFICINA ACCEPTI ---- ?>
+ <h1>⏳ Terminal demanat</h1>
+ <div class="entesp">
+  <p class="gran">S'ha enviat l'avís a l'Oficina.</p>
+  <p>Quan l'acceptin (Empresa › Terminal), aquí sortirà el número del terminal i la contrasenya per entrar.<br>També te'ls poden dir: escriu-los a sota.</p>
+  <p class="entmut">Demanat el <?= h(date('d/m/Y H:i', strtotime((string)$sol['data']))) ?> · <?= h((string)$sol['tipo']) ?></p>
+  <form method="post" style="margin-top:10px"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="cancel"><button class="entsec" style="width:auto">✖ Anul·lar la petició</button></form>
+ </div>
+<?php endif; ?>
+<?php if (!$fitxa): // ---- PANTALLA D'ENTRADA ---- ?>
+ <?php if (!$espera): ?><h1><img src="../tpvweb/assets/icon-192.png?v=2" alt="" width="40" height="40" style="border-radius:8px"> Entrada</h1><?php endif; ?>
+ <?php if ($err) echo '<p class="enterr" role="alert">' . h($err) . '</p>'; ?>
+ <?php if ($sol && $sol['estat'] === 'R') echo '<p class="enterr">L\'Oficina no ha acceptat la petició de terminal.</p>'; ?>
+ <form method="post" autocomplete="off" id="entF">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="entrar"><input type="hidden" name="agpc" class="agpc">
+  <div class="entcols">
+   <div>
+    <label>Terminal número<input name="ter" id="entTer" inputmode="numeric" maxlength="4" value="<?= $numPre ?: '' ?>"<?= $numPre ? '' : ' autofocus' ?> autocomplete="off" data-lpignore="true" data-1p-ignore></label>
+    <label>Contrasenya<input name="clau" id="entClau" type="text" class="pwd" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore<?= $numPre ? ' autofocus' : '' ?>></label>
+    <button class="entbtn">Entrar ⏎</button>
+    <p class="entmut" id="entAg" hidden></p>
+    <?php if (!$espera): ?><button type="button" class="entsec" id="entDem">📨 Demanar terminal</button><?php endif; ?>
+    <button type="button" class="entteclat" id="entKb">⌨ Teclat de l'aparell (per a lletres)</button>
+   </div>
+   <div class="entpin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Esborrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Acceptar ⏎</button></div>
+  </div>
+ </form>
+ <p class="entmut">Si no saps el número del terminal, toca «Demanar terminal»: l'Oficina rebrà l'avís. · v<?= h(ERP_VERSION) ?></p>
+ <dialog id="entDemD" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:420px"><form method="post" autocomplete="off">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="demanar"><input type="hidden" name="agpc" class="agpc">
+  <h3 style="margin:0 0 8px">📨 Demanar terminal</h3>
+  <label style="display:flex;flex-direction:column;gap:4px;font-weight:700">Nom d'aquest aparell (per saber qui és)<input name="nom" maxlength="20" placeholder="p. ex. TAULETA MOSTRADOR" style="font-size:18px;padding:6px 8px"></label>
+  <p style="text-align:right;margin:12px 0 0"><button type="button" class="entsec" style="width:auto;margin:0" onclick="this.closest('dialog').close()">Cancel·lar</button> <button class="entbtn" style="width:auto">Enviar</button></p>
+ </form></dialog>
+ <div class="entfin" id="entFin" hidden><div><p style="font-size:20px;font-weight:800;margin:0 0 6px">✔ L'Oficina ha acceptat el terminal</p>
+  <p style="margin:0">Terminal</p><p class="xif" id="entFinT"></p><p style="margin:0">Contrasenya</p><p class="xif" id="entFinC"></p>
+  <p class="entmut" style="margin:0 0 10px">Apunta-te-la: la demanarà cada dia.</p><button type="button" class="entbtn" id="entFinB">Entrar ⏎</button></div></div>
+ <script>
+ (function () {
+   var f = document.getElementById('entF'), ter = document.getElementById('entTer'), cl = document.getElementById('entClau'), pin = document.getElementById('entPin');
+   var tactil = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+   if (tactil) { ter.setAttribute('inputmode', 'none'); cl.setAttribute('inputmode', 'none'); }
+   document.getElementById('entKb').onclick = function () { [ter, cl].forEach(function (i) { i.setAttribute('inputmode', 'text'); }); camp.blur(); setTimeout(function () { camp.focus(); }, 30); };
+   var camp = document.activeElement === ter ? ter : (ter.value ? cl : ter);
+   function marca(i) { camp = i; [ter, cl].forEach(function (x) { x.classList.toggle('actiu', x === i); }); }
+   [ter, cl].forEach(function (i) { i.addEventListener('focus', function () { marca(i); }); });
+   ter.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); marca(cl); cl.focus(); } });
+   pin.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); var v = b.dataset.k;
+     if (v === 'ok') { if (camp === ter) { marca(cl); cl.focus({preventScroll: true}); return; } f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
+     camp.value = v === 'del' ? camp.value.slice(0, -1) : camp.value + v; camp.focus({preventScroll: true}); });
+   marca(camp);
+   var dem = document.getElementById('entDem'); if (dem) dem.onclick = function () { var d = document.getElementById('entDemD'); d.showModal(); d.querySelector('input[name=nom]').focus(); };
+   <?php if ($espera): ?>
+   // esperant: es pregunta cada 5 s si l'Oficina ja ha acceptat
+   var fin = document.getElementById('entFin');
+   (function mira() {
+     fetch('entrada.php?mira=1', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+       if (d.estat === 'A' && d.ter) { document.getElementById('entFinT').textContent = d.ter + (d.nom ? ' · ' + d.nom : ''); document.getElementById('entFinC').textContent = d.clau; fin.hidden = false;
+         document.getElementById('entFinB').onclick = function () { ter.value = d.ter; cl.value = d.clau; f.requestSubmit ? f.requestSubmit() : f.submit(); }; return; }
+       if (d.estat === 'R' || d.estat === 'C' || d.estat === 'A0') { location.reload(); return; }
+       setTimeout(mira, 5000);
+     }).catch(function () { setTimeout(mira, 10000); });
+   })();
+   <?php endif; ?>
+ })();
+ </script>
+<?php endif; ?>
+</div>
+<?php if ($esWin): // PC amb «fleca360 Impressió»: el nom de l'ordinador; si ja era aquest terminal en aquest mateix aparell, entra sense contrasenya ?>
+<script>
+(function () {
+  var ctl = window.AbortController ? new AbortController() : null; if (ctl) setTimeout(function () { ctl.abort(); }, 2500);
+  fetch('http://127.0.0.1:47360/estat', { cache: 'no-store', signal: ctl ? ctl.signal : undefined, targetAddressSpace: 'local' }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d || d.app !== 'fleca360-impressio' || !d.pc) return;
+    document.querySelectorAll('.agpc').forEach(function (i) { i.value = d.pc; });
+    var ter = document.getElementById('entTer'), ag = document.getElementById('entAg'); if (ag) { ag.hidden = false; ag.textContent = '🖨 Ordinador ' + d.pc + ' (fleca360 Impressió)'; }
+    if (!ter || !ter.value || <?= $fitxa || $err !== '' || isset($_GET['canvi']) ? 'true' : 'false' ?>) return;
+    var fd = new FormData(); fd.append('csrf', <?= json_encode(csrf()) ?>); fd.append('a', 'agent'); fd.append('ter', ter.value); fd.append('agpc', d.pc);
+    fetch('entrada.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (x) {
+      if (x && x.ok && x.desti) { if (ag) ag.textContent = '✔ Ordinador ' + d.pc + ': entrant…'; location.href = x.desti; } });
+  }).catch(function () {});
+})();
+</script>
+<?php endif; ?>
+<script src="assets/erp.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script></body></html>

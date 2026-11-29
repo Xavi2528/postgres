@@ -5,6 +5,12 @@
 // (taronja brillant amb el circuit, anell blau i lletra blanca).
 declare(strict_types=1);
 header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
+// 2.235 (29/11/2026, l'usuari: «vamos a modificar toda la forma de entrar al programa»): primer el NÚMERO DE TERMINAL i la seva contrasenya
+// (erpweb/entrada.php). Un cop entrat, el terminal va sol on toca; només el terminal Administrador veu aquest menú general. Cada dia es torna a demanar.
+$ent = (string)($_COOKIE['f360_ent'] ?? '');
+if (!preg_match('/^(adm|tpv|obr|ofi)\.\d{1,4}$/', $ent)) { header('Location: erpweb/entrada.php'); exit; }
+$entTip = explode('.', $ent)[0];
+if ($entTip !== 'adm') { header('Location: ' . ['tpv' => 'tpvweb/entrar.php', 'obr' => 'erpweb/login.php?m=obrador', 'ofi' => 'erpweb/login.php?m=oficina'][$entTip]); exit; }
 // 24/11/2026 (l'usuari): el nom del domini (29/11/2026: al mig, gran i verd) sense www ni l'extensió: fleca360.com → «fleca360», cangirabent.es → «Cangirabent»
 $domini = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
 $domini = (string)preg_replace('/^www\./', '', $domini);
@@ -84,4 +90,5 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/><path d="M10 9h4v5h-4z"/><path d="M12 6v3"/></svg></span>
     <b>MÒBIL</b><span>Xòfers: gasoil</span></a>
 </nav>
+<p style="margin:-20px 0 0;font-size:14px"><a href="erpweb/entrada.php?canvi=1" style="color:#555">⭐ Terminal <?= (int)explode('.', $ent)[1] ?> (administrador) · canviar de terminal</a></p>
 </body></html>

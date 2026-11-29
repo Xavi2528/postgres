@@ -4,8 +4,10 @@
 //   balança i port, pantalles de compra i de fabricació (t15pant), magatzem i centre de fabricació.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/entrada.php';
 require_login();
 terminal_taula();
+ent_taules();   // 2.235: contrasenya del terminal (em_clau), Administrador (em_adm) i contrasenya mestra dels terminals
 /** 2.160 (l'usuari: «icono impresoras, y en impresoras icono impresiones y quién lo manda»; «si hay problema con los documentos, en una carpeta sola»):
  *  els darrers documents enviats a imprimir des d'un terminal: hora, document, impressora, estat (o el motiu de l'error) i qui l'ha enviat. */
 function term_imp_cua(int $t, bool $nomesErrors): string {
@@ -29,7 +31,9 @@ if (isset($_GET['impcua'])) {   // per refrescar les carpetes Impressions / Prob
 const CAMPS_TERM = ['em_des' => ['t', 20], 'em_usu' => ['t', 40], 'em_emp' => ['t', 4], 'em_any' => ['t', 5], 'em_pre' => ['b'], 'em_pan' => ['n'], 'em_prov' => ['n'], 'em_ser' => ['t', 1], 'em_ser1' => ['t', 1],
                     'em_bal' => ['n'], 'em_port' => ['n'], 'em_pant' => ['n'], 'em_pantf' => ['n'], 'em_alm' => ['n'], 'em_fab' => ['n'],
                     // fitxa única de l'empresa (20/11/2026): ús del terminal, caixa de botiga i aparell
-                    'em_ofi' => ['b'], 'em_tpv' => ['b'], 'em_pda' => ['b'], 'em_obr' => ['b'], 'em_tie' => ['n'], 'em_tnum' => ['n'], 'em_cal' => ['n'], 'em_tser' => ['b'], 'em_rcie' => ['b'], 'em_pc' => ['t', 40]];
+                    'em_ofi' => ['b'], 'em_tpv' => ['b'], 'em_pda' => ['b'], 'em_obr' => ['b'], 'em_tie' => ['n'], 'em_tnum' => ['n'], 'em_cal' => ['n'], 'em_tser' => ['b'], 'em_rcie' => ['b'], 'em_pc' => ['t', 40],
+                    // 2.235 (l'usuari): entrada per número de terminal: la seva contrasenya (4 xifres) i Administrador (sempre al menú general)
+                    'em_clau' => ['t', 10], 'em_adm' => ['b']];
 /** Comprova la part de caixa de botiga i deixa un sol terminal mare per botiga. */
 function term_validar_tpv(int $c): void {
     if (empty($_POST['em_tpv'])) return;
@@ -70,7 +74,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($desti === 'nou' && $ja) $desti = (string)$ja['em_ter'];
             db()->beginTransaction();
             if ($desti === 'nou') {
-                if (!$ofi && !$tpv && !$pda && !$obr) throw new RuntimeException('Marca on pot entrar aquest aparell.');
+                if (!$ofi && !$tpv && !$pda && !$obr && empty($_POST['adm'])) throw new RuntimeException('Marca on pot entrar aquest aparell.');
                 // Número del terminal: el que s'hi escriu (21/11/2026), o el següent lliure
                 $c = (int)($_POST['num'] ?? 0); if ($c < 0 || $c > 9999) throw new RuntimeException('El número de terminal ha de ser de 1 a 9999.');
                 if ($c > 0 && q1('SELECT 1 x FROM terminal WHERE em_ter = ?', [$c])) throw new RuntimeException("Ja hi ha un terminal $c: tria un altre número o «terminal existent».");
@@ -89,9 +93,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$s['disp'], $c]);   // un aparell = un terminal
             ex('UPDATE terminal SET em_disp = ?, em_tipo = ?, em_ip = ?, em_ult = ? WHERE em_ter = ?', [$s['disp'], $s['tipo'], $s['ip'], $s['data'], $c]);
+            // 2.235: contrasenya del terminal (la que s'hi ha escrit; buida = la que ja tenia o una a l'atzar) i Administrador → a l'aparell surten número i contrasenya
+            $clS = trim((string)($_POST['clau'] ?? '')); if ($clS !== '' && !preg_match('/^\d{4,9}$/', $clS)) throw new RuntimeException('La contrasenya del terminal ha de ser de 4 xifres (de 4 a 9).');
+            ex("UPDATE terminal SET em_clau = COALESCE(NULLIF(?, ''), NULLIF(TRIM(em_clau), ''), ?) WHERE em_ter = ?", [$clS, ent_atzar(4), $c]);
+            if (!empty($_POST['adm'])) { ex('UPDATE terminal SET em_adm = 1, em_ofi = 1, em_obr = 1 WHERE em_ter = ?', [$c]);
+                $rw = q1('SELECT em_tpv FROM terminal WHERE em_ter = ?', [$c]); if ((int)($rw['em_tpv'] ?? 0) !== 1) term_posar_caixa($c, 0, 0); }
             ex("UPDATE terminal_sol SET estat = 'A', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), $per, (int)$s['id']]);
             db()->commit();
             header('Location: terminal.php?c=' . $c . '&autoritzat=1'); exit;
+        }
+        // 2.235 (l'usuari: «una contraseña maestra de los terminales por si acaso… temporal, la cambiaremos cuando queramos… en un icono en el menú de terminales»)
+        if (($_POST['accio'] ?? '') === 'mestra_term') {
+            if (!es_administrador()) throw new RuntimeException('Només l\'administrador pot canviar la contrasenya mestra dels terminals.');
+            $v = !empty($_POST['atzar']) ? ent_atzar(6) : trim((string)($_POST['mestra_term'] ?? ''));
+            if (!preg_match('/^\d{4,12}$/', $v)) throw new RuntimeException('La contrasenya mestra dels terminals ha de ser de 4 a 12 xifres.');
+            ent_mestra_term_posar($v, (string)($_SESSION['usuari'] ?? ''));
+            registre('terminal_mestra_canviada', 'contrasenya mestra dels terminals');
+            header('Location: terminal.php?mestra=1' . ($c ? '&c=' . $c : '')); exit;
         }
         $c = (int)($_POST['em_ter'] ?? 0); if ($c < 1) throw new RuntimeException('Codi no vàlid.');
         // Llista d'aparells (22/11/2026): treure l'aparell d'un terminal des de la llista (haurà de tornar a demanar l'alta o la llau mestra)
@@ -109,6 +127,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (trim((string)($_POST['em_des'] ?? '')) === '') throw new RuntimeException('Posa el nom.');
         terminal_nom_comprovar((string)$_POST['em_des'], $c);   // 2.144 (l'usuari): nom repetit → contrasenya del treballador per seguir
         term_validar_tpv($c);
+        $_POST['em_clau'] = trim((string)($_POST['em_clau'] ?? ''));
+        if ($_POST['em_clau'] !== '' && !preg_match('/^\d{4,9}$/', $_POST['em_clau'])) throw new RuntimeException('La contrasenya del terminal ha de ser de 4 xifres (de 4 a 9).');
         db()->beginTransaction();
         if (!q1('SELECT 1 x FROM terminal WHERE em_ter = ?', [$c])) ex('INSERT INTO terminal (em_ter) VALUES (?)', [$c]);
         f_guardar('terminal', CAMPS_TERM, 'em_ter = ?', [$c]);
@@ -122,6 +142,7 @@ if (isset($_GET['autoritzat'])) $msg = t('Aparell autoritzat: ja pot entrar.'); 
 terminals_pendents();   // resol les que ja no cal (aparell que ja té el permís) i les caducades
 $pendents = []; try { $pendents = q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' ORDER BY s.data"); } catch (Throwable $e) {}
 if (isset($_GET['desat'])) $msg = t('Terminal desat.'); if (isset($_GET['esborrat'])) $msg = t('Terminal esborrat') . ': ' . (int)$_GET['esborrat'];
+if (isset($_GET['mestra'])) $msg = t('Contrasenya mestra dels terminals canviada.');
 if (isset($_GET['tret'])) $msg = t('Aparell tret del terminal') . ' ' . (int)$_GET['tret'] . '.';
 $vLlista = isset($_GET['llista']) || ($_POST['accio'] ?? '') === 'treure_llista';   // vista «Llista d'aparells»
 $llista = terminals();
@@ -129,7 +150,7 @@ $nou = isset($_GET['nou']);
 if ($nou) $c = (int)(max(array_keys($llista) ?: [0]) + 1);
 $f = (!$nou && $c) ? (q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]) ?? null) : null;
 if (!$f && !$nou && $llista) { $c = (int)array_key_first($llista); $f = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]); }
-$f = $f ?? ['em_ter' => $c ?: 1, 'em_emp' => empresa_actual(), 'em_any' => (string)any_actual(), 'em_ser' => 'A', 'em_ser1' => 'A', 'em_bal' => 0, 'em_ofi' => 1, 'em_cal' => 1, 'em_rcie' => 1];
+$f = $f ?? ['em_ter' => $c ?: 1, 'em_emp' => empresa_actual(), 'em_any' => (string)any_actual(), 'em_ser' => 'A', 'em_ser1' => 'A', 'em_bal' => 0, 'em_ofi' => 1, 'em_cal' => 1, 'em_rcie' => 1, 'em_clau' => ent_atzar(4)];
 // si s'ha tornat amb error, que no es perdi el que s'havia escrit
 if ($err && ($_POST['accio'] ?? '') !== 'esborrar') foreach (CAMPS_TERM as $k => $d) $f[$k] = $_POST[$k] ?? (in_array($d[0], ['b'], true) ? 0 : ($f[$k] ?? null));
 $usos = []; try { foreach (q('SELECT * FROM terminal') as $x) {
@@ -170,8 +191,22 @@ if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', '
 // 25/11/2026 (l'usuari): fora la icona verda de Desar (no feia res: es desa amb el botó de la fitxa) i la darrera icona, «Veure terminals» (la llista d'aparells)
 else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
     ['imprimir', 'Impressores del terminal', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:bimpter' : null],   // 2.159 (l'usuari): una pantalla on hi càpiga tot
-    $bActius, ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', 'href:inici.php']])), $avis);
+    $bActius, es_administrador() ? ['clau_term', 'Contrasenya mestra dels terminals', 'id:bmestraT'] : null,
+    ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', 'href:inici.php']])), $avis);
 ?>
+<?php if (es_administrador()): $mtV = ent_mestra_term(); $mtR = null; try { $mtR = q1("SELECT canviat, per FROM terminal_cfg WHERE k = 'mestra_term'"); } catch (Throwable $e) {} ?>
+<dialog id="dmestraT" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:440px"><form method="post" autocomplete="off">
+ <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="mestra_term">
+ <h3 style="margin:0 0 6px">🔑 <?= h(t('Contrasenya mestra dels terminals')) ?></h3>
+ <p class="mut" style="margin:0 0 8px"><?= h(t('Per si hi ha algun problema: a l\'entrada, amb qualsevol número de terminal, aquesta contrasenya deixa passar el terminal a treballar (no obre la fitxa; això només ho fa la llau mestra). És temporal: canvia-la quan vulguis.')) ?></p>
+ <p style="font-size:30px;font-weight:900;letter-spacing:.12em;margin:4px 0"><?= h($mtV) ?></p>
+ <?php if ($mtR && $mtR['canviat']): ?><p class="mut" style="margin:0 0 8px"><?= h(t('Canviada el') . ' ' . date('d/m/Y H:i', strtotime((string)$mtR['canviat'])) . ($mtR['per'] ? ' · ' . $mtR['per'] : '')) ?></p><?php endif; ?>
+ <label><?= h(t('Nova contrasenya')) ?> <input name="mestra_term" inputmode="numeric" maxlength="12" style="width:12ch;font-size:18px"></label>
+ <p style="text-align:right;margin:12px 0 0"><button type="button" class="sec" onclick="this.closest('dialog').close()"><?= h(t('Tancar')) ?></button>
+  <button name="atzar" value="1" class="sec">🎲 <?= h(t('Una altra a l\'atzar')) ?></button> <button>✔ <?= h(t('Desar')) ?></button></p>
+</form></dialog>
+<script>(function () { var b = document.getElementById('bmestraT'), d = document.getElementById('dmestraT'); if (b && d) b.addEventListener('click', function () { d.showModal(); }); })();</script>
+<?php endif; ?>
 <?php // 2.144 (l'usuari: «quan donem un terminal d'alta, vigilar si el nom ja existeix; si ja existeix, que demani la contrasenya del treballador i pot seguir»)
       // en desar la fitxa o autoritzar un aparell com a terminal nou: si el nom ja el té un altre terminal, finestra amb la contrasenya (el servidor la comprova) ?>
 <div id="nrep" class="nrep" hidden><form><b><?= h(t('Nom repetit')) ?></b><p id="nrepTx"></p>
@@ -223,7 +258,9 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Term
   <span><?= h(t('Pot entrar a')) ?>:<br><label class="k"><input type="checkbox" name="ofi" value="1"<?= in_array('OFI', $sU, true) ? ' checked' : '' ?>> <?= h(t('Oficina')) ?></label>
    <label class="k"><input type="checkbox" name="tpv" value="1"<?= in_array('TPV', $sU, true) ? ' checked' : '' ?>> <?= h(t('Caixa de botiga')) ?></label>
    <label class="k"><input type="checkbox" name="obr" value="1"<?= in_array('OBR', $sU, true) ? ' checked' : '' ?>> <?= h(t('Obrador')) ?></label>
-   <label class="k"><input type="checkbox" name="pda" value="1"> PDA</label></span>
+   <label class="k"><input type="checkbox" name="pda" value="1"> PDA</label>
+   <label class="k" title="<?= h(t('Sempre entra al menú general (Botiga, Oficina, Obrador)')) ?>"><input type="checkbox" name="adm" value="1"> ⭐ <?= h(t('Administrador')) ?></label></span>
+  <label class="c"><span><?= h(t('Contrasenya')) ?></span><input name="clau" inputmode="numeric" maxlength="9" class="n" style="width:7ch" value="<?= h(ent_atzar(4)) ?>" title="<?= h(t('Contrasenya del terminal (4 xifres): surt a l\'aparell que l\'ha demanat')) ?>"></label>
   <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tie"><option value=""></option><option value="0"<?= $s['tienda'] !== null && (int)$s['tienda'] === 0 ? ' selected' : '' ?>><?= h('0 - ' . t('Totes les botigues')) ?></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
   <button name="accio" value="autoritzar">✔ <?= h(t('Autoritzar')) ?></button> <button name="accio" value="rebutjar" class="sec">✖ <?= h(t('Rebutjar')) ?></button>
  </form>
@@ -286,7 +323,9 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
   <?= f_txt('em_usu', 'Usuari', $f, 40, 40) ?>
   <div class="fila"><?= f_sel('em_emp', 'Empresa', $f, $emps) ?><?= f_txt('em_any', 'Any', $f, 5, 6) ?></div>
   <fieldset class="caixeta"><legend><b><u><?= h(t('Ús del terminal')) ?></u></b></legend>
-    <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga (TPV)', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?></div>
+    <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga (TPV)', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?>
+     <?= f_chk('em_adm', '⭐ Administrador (menú general)', $f) ?><?= f_txt('em_clau', 'Contrasenya del terminal', $f, 9, 8, ' inputmode="numeric"') ?></div>
+    <p class="mut"><?= h(t('Entrada: a la primera pantalla s\'escriu el número del terminal i la seva contrasenya (4 xifres). El terminal va sol on toca: Botiga → caixa, Obrador → Obrador, Oficina → usuari i clau; Administrador → menú general.')) ?></p>
     <div class="fila"><?= f_sel('em_tie', 'Botiga', $f, ['0' => t('Totes les botigues')] + $botigues, true) ?><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>
      <?= f_chk('em_tser', 'Terminal mare (servidor)', $f) ?><?= f_chk('em_rcie', 'Sense tancament de caixa (1 Z)', $f) ?></div>
     <p class="mut"><?= h(t('Caixa de botiga: el «Terminal a la botiga» és el número que queda a cada línia de tiquet. Els terminals amb el mateix calaix comparteixen la Z. Cada botiga té un sol terminal mare. «Totes les botigues»: entra a la caixa de qualsevol botiga amb aquest número (que cap botiga no pot tenir), sense ser mai el mare.')) ?></p>
