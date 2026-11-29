@@ -82,7 +82,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['doc_accio']))
         $fl = $_FILES['paper'] ?? null;
         if (!$fl || ($fl['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$fl['tmp_name']))
             throw new RuntimeException(in_array((int)($fl['error'] ?? 0), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? t('El document és massa gran per al servidor.') : t('No ha arribat el document.'));
-        if ((int)$fl['size'] > 20 * 1024 * 1024) throw new RuntimeException(t('El document és massa gran (màx. 20 MB).'));
+        if ((int)$fl['size'] > 5 * 1024 * 1024) throw new RuntimeException(t('El document és massa gran: com a molt 5 MB.'));   // 2.234 (l'usuari): màx. 5 MB
         $cap = (string)file_get_contents((string)$fl['tmp_name'], false, null, 0, 8);
         $ext = str_starts_with($cap, '%PDF') ? 'pdf' : (str_starts_with($cap, "\xFF\xD8\xFF") ? 'jpg' : (str_starts_with($cap, "\x89PNG") ? 'png' : ''));
         if ($ext === '') throw new RuntimeException(t('Només PDF o fotos (JPG, PNG).'));
@@ -369,7 +369,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    <label class="c"><span><?= h(t('Data')) ?></span><input type="date" id="thDat" value="<?= date('Y-m-d') ?>" form="thcap"></label>
    <label class="boto thpuja" style="cursor:pointer">📎 <?= h(t('Pujar el document')) ?><input type="file" id="thFit" accept="application/pdf,image/jpeg,image/png" hidden form="thcap"></label>
    <span class="mut" id="thEst"></span></div>
-  <p class="mut" style="margin:4px 0 0"><?= h(t('PDF o fotos. Després de cada paper pregunta si en falta algun; es desa de seguida, sense Desar.')) ?></p>
+  <p class="mut" style="margin:4px 0 0"><?= h(t('PDF o fotos, de 5 MB com a molt. Després de cada paper pregunta si en falta algun; es desa de seguida, sense Desar.')) ?></p>
  </fieldset>
  <div class="rej" style="max-height:none;margin-top:8px"><table><thead><tr><th><?= h(t('Data')) ?></th><th><?= h(t('Títol')) ?></th><th><?= h(t('Papers')) ?></th><th></th></tr></thead><tbody id="thLl">
  <?php foreach ($docs as $x) { $fs = treb_doc_fitxers((int)$f['g_cod'], (int)$x['id']); $ps = '';
@@ -392,6 +392,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   fit.addEventListener('click', function (ev) { if (!docId && tit.value.trim() === '') { ev.preventDefault(); preg(<?= json_encode(t('Posa primer el títol del document.')) ?>, true).then(function () { tit.focus(); }); } });
   fit.addEventListener('cancel', function () { if (docId) acaba(); });   // ha dit que faltava un paper però no n'ha triat cap: queda com està
   fit.addEventListener('change', function () { var fl = fit.files[0]; if (!fl) { if (docId) acaba(); return; }
+    if (fl.size > 5 * 1024 * 1024) { fit.value = ''; preg(<?= json_encode(t('El document és massa gran: com a molt 5 MB.')) ?> + ' (' + (fl.size / 1048576).toFixed(1) + ' MB)', true).then(function () { if (docId) demana(); }); return; }   // 2.234: màx. 5 MB
     var fd = new FormData(); fd.append('csrf', csrf); fd.append('doc_accio', 'pujar'); fd.append('doc_id', docId || ''); fd.append('titol', tit.value.trim()); fd.append('data', dat.value); fd.append('paper', fl);
     est.textContent = <?= json_encode(t('Pujant...')) ?>; fit.value = '';
     fetch('treballadors.php?c=' + cod, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
