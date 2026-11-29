@@ -249,6 +249,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <?php else:
   // 2.209 (l'usuari): en entrar (codi en blanc), a la meitat dreta la llista dels treballadors per triar-ne un, i el botó Nou
   $llT = []; try { $llT = q('SELECT g_cod, g_des, g_tpv, g_ob, g_ofi, g_tra, g_baja FROM trabajo ORDER BY g_des, g_cod'); } catch (Throwable $e) {}
+  require_once __DIR__ . '/inc/trebpres.php'; $onEs = treb_on_es();   // 2.216: «Actius» = els que treballen ara
   // 2.210 (l'usuari: «com a l'obrador»): icones grans com la Presència de l'Obrador, i a sota del buscador: Tots / Botiga / Oficina / Obrador / Externs
 ?>
 <div class="tllista">
@@ -258,11 +259,12 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?php // 2.215 (l'usuari): 1 Actius, 2 Botiga, 3 Oficina, 4 Obrador, 5 Externs, 6 Baixes, 7 Tots, 8 Impressió
     foreach (['act' => ['✅', 'Actius'], 'tpv' => ['🏪', 'Botiga'], 'ofi' => ['🏢', 'Oficina'], 'ob' => ['🏭', 'Obrador'], 'ext' => ['🧑‍🔧', 'Externs'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']] as $k => [$ic, $nm])
       echo '<button type="button" data-f="' . $k . '"' . ($k === 'act' ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?>
-  <button type="button" id="tlimp"><span class="ic">🖨️</span><?= h(t('Impressió')) ?></button>
+  <span class="tlimpw"><button type="button" id="tlimp"><span class="ic">🖨️</span><?= h(t('Impressió')) ?></button>
+   <span class="tlimpm" id="tlimpm" hidden><button type="button" data-m="pan">🖥️ <?= h(t('Pantalla')) ?></button><button type="button" data-m="imp">🖨️ <?= h(t('Impressora')) ?></button></span></span>
  </div>
  <div class="tltrebs" id="tlcos">
  <?php foreach ($llT as $r) { $bx = !empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d');
-     $cls = (!empty($r['g_tpv']) ? ' f-tpv' : '') . (!empty($r['g_ofi']) ? ' f-ofi' : '') . (!empty($r['g_ob']) ? ' f-ob' : '') . ((int)($r['g_tra'] ?? 0) === 4 ? ' f-ext' : '');
+     $cls = (!empty($r['g_tpv']) ? ' f-tpv' : '') . (!empty($r['g_ofi']) ? ' f-ofi' : '') . (!empty($r['g_ob']) ? ' f-ob' : '') . ((int)($r['g_tra'] ?? 0) === 4 ? ' f-ext' : '') . (!empty($onEs[(int)$r['g_cod']]) ? ' f-act' : '');
      // 2.211 (l'usuari): rectangles només amb el nom (sense codi ni foto), que en càpiguen 40-60
      echo '<a class="tltreb' . $cls . ($bx ? ' tlbaixa' : '') . '" data-c="' . (int)$r['g_cod'] . '" href="treballadors.php?c=' . (int)$r['g_cod'] . '"' . ($bx ? ' title="' . h(t('Baixa')) . '"' : '') . '>'
         . h(trim((string)$r['g_des']) ?: '#' . (int)$r['g_cod']) . '</a>'; }
@@ -273,23 +275,19 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <script>
 (function () {
   var f = document.getElementById('tlfil'), cos = document.getElementById('tlcos'), fil = 'act';
-  // 2.215: Actius = no de baixa; Botiga/Oficina/Obrador/Externs = només els actius; Baixes = només de baixa; Tots = tothom
+  // 2.216 (l'usuari): Actius = els que treballen ara; Tots = tots els de l'empresa sense els de baixa; Baixes = només els de baixa
   function passa(a) { var bx = a.classList.contains('tlbaixa');
-    if (fil === 'tots') return true; if (fil === 'baixa') return bx; if (bx) return false;
-    return fil === 'act' || a.classList.contains('f-' + fil); }
+    if (fil === 'baixa') return bx; if (bx) return false;
+    return fil === 'tots' || a.classList.contains('f-' + fil); }
   function aplica() { var q = f.value.trim().toLowerCase();
     cos.querySelectorAll('.tltreb').forEach(function (a) { a.hidden = !passa(a) || (q !== '' && a.textContent.toLowerCase().indexOf(q) < 0 && a.dataset.c.indexOf(q) !== 0); }); }
   aplica();
-  // 2.215: Impressió = llistat (codi i nom) dels que es veuen ara
-  document.getElementById('tlimp').addEventListener('click', function () {
-    var b = document.querySelector('#tlfiltres button.on'), tit = 'Treballadors · ' + (b ? b.textContent.replace(/^\S+\s*/, '').trim() : '');
-    var w = window.open('', '_blank'); if (!w) return;
-    var d = w.document; d.open(); d.write('<!doctype html><meta charset="utf-8"><title></title><style>body{font:14px system-ui;color:#000;margin:15mm}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #999;padding:4px 6px;text-align:left}td:first-child,th:first-child{width:70px;text-align:right}</style><h1></h1><table><thead><tr><th>Codi</th><th>Nom</th></tr></thead><tbody></tbody></table>'); d.close();
-    d.title = tit; d.querySelector('h1').textContent = tit + ' (' + new Date().toLocaleDateString() + ')';
-    var tb = d.querySelector('tbody');
-    cos.querySelectorAll('.tltreb:not([hidden])').forEach(function (a) { var tr = d.createElement('tr'), c1 = d.createElement('td'), c2 = d.createElement('td');
-      c1.textContent = a.dataset.c; c2.textContent = a.textContent + (a.classList.contains('tlbaixa') ? ' (Baixa)' : ''); tr.appendChild(c1); tr.appendChild(c2); tb.appendChild(tr); });
-    w.focus(); w.print(); });
+  // 2.216 (l'usuari): Impressió → Pantalla o Impressora: llistat amb la presència (on són i horari) dels que es veuen ara
+  var bi = document.getElementById('tlimp'), mi = document.getElementById('tlimpm');
+  bi.addEventListener('click', function (ev) { ev.stopPropagation(); mi.hidden = !mi.hidden; });
+  document.addEventListener('click', function () { mi.hidden = true; });
+  mi.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-m]'); if (!b) return;
+    location = 'treb_llistat.php?f=' + encodeURIComponent(fil) + '&q=' + encodeURIComponent(f.value.trim()) + (b.dataset.m === 'imp' ? '&imprimir=1' : ''); });
   f.addEventListener('input', aplica);
   document.getElementById('tlfiltres').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; fil = b.dataset.f;
     this.querySelectorAll('button[data-f]').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); aplica(); });
@@ -307,6 +305,10 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tlfiltres{display:flex;gap:8px;flex-wrap:wrap}
 .tllista .tlfiltres button{display:flex;align-items:center;gap:6px;padding:5px 12px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:12px;font:700 15px system-ui;cursor:pointer}
 .tllista .tlfiltres button .ic{font-size:22px}
+.tllista .tlimpw{position:relative}
+.tllista .tlimpm{position:absolute;top:100%;right:0;z-index:5;display:flex;flex-direction:column;gap:6px;margin-top:4px;padding:8px;background:#fff;border:2px solid #cfc8b3;border-radius:10px;box-shadow:0 3px 10px #0003}
+.tllista .tlimpm[hidden]{display:none}
+.tllista .tlimpm button{white-space:nowrap}
 .tllista .tlfiltres button.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
 /* 2.212 (l'usuari, captura de Configuració Pantalles): caselles com els botons de pantalla, 6 columnes x 12 files */
 .tllista .tltrebs{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(12,minmax(0,1fr));grid-auto-rows:0;gap:0;border:1px solid #bdb6a3}
