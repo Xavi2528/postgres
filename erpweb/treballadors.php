@@ -9,6 +9,8 @@ require_login();
 treb_taula();   // columnes g_clw i g_emps (2.109)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_vser'")) ex('ALTER TABLE trabajo ADD COLUMN g_vser TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb g_vser: ' . $e->getMessage()); }
 // 2.208 (l'usuari): targeta RFID del treballador (el lector la «escriu» com un teclat): fitxa sense posar la clau
+// 2.221 (l'usuari): l'extern és d'un proveïdor (codi de proveed)
+try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_prov'")) ex('ALTER TABLE trabajo ADD COLUMN g_prov INT NULL'); } catch (Throwable $e) { error_log('erpweb g_prov: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_rfid'")) ex('ALTER TABLE trabajo ADD COLUMN g_rfid VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb g_rfid: ' . $e->getMessage()); }
 
 const CAMPS_TRAB = [
@@ -16,6 +18,7 @@ const CAMPS_TRAB = [
     // Dades
     'g_des1' => ['t', 40], 'g_dom' => ['t', 35], 'g_pob' => ['t', 25], 'g_cpo' => ['t', 5], 'g_cat' => ['t', 35], 'g_dni' => ['t', 12],
     'g_rfid' => ['t', 40],   // 2.208
+    'g_prov' => ['k'],       // 2.221: proveïdor de l'extern
     'g_te1' => ['t', 12], 'g_te2' => ['t', 12], 'g_avis' => ['b'], 'g_iban' => ['t', 24], 'g_cenc' => ['k'], 'g_cen' => ['k'], 'g_com1' => ['t', 75], 'g_com2' => ['t', 75],
     // TPV
     'g_caj' => ['b'], 'g_tra' => ['l', [1, 2, 3, 4]], 'g_preu' => ['m'],
@@ -70,6 +73,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $_POST['g_rfid'] = strtoupper(trim(preg_replace('/\s+/', '', (string)($_POST['g_rfid'] ?? ''))));
             if ($_POST['g_rfid'] !== '' && ($alt = q1('SELECT g_cod, g_des FROM trabajo WHERE UPPER(g_rfid) = ? AND g_cod <> ? LIMIT 1', [$_POST['g_rfid'], $cod])))
                 throw new RuntimeException('Aquesta targeta RFID ja és del treballador ' . $alt['g_cod'] . ' ' . trim((string)$alt['g_des']) . '.');
+            // 2.221 (l'usuari): «si no tiene proveedor el extern no se puede grabar»
+            if ((string)($_POST['g_tra'] ?? '') === '4') {
+                $pv = (int)trim((string)($_POST['g_prov'] ?? ''));
+                if ($pv <= 0) throw new RuntimeException('És Extern: posa el proveïdor (F2 o la lupa per cercar-lo).');
+                if (!q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [$pv])) throw new RuntimeException("No hi ha cap proveïdor amb el codi $pv.");
+            }
             f_guardar('trabajo', $campsT, 'g_cod = ?', [$cod]);
             // 2.109 (l'usuari): empreses on pot entrar (codis separats per comes; buit = totes). Han d'existir.
             if (array_key_exists('g_emps', $_POST)) {
@@ -146,6 +155,10 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <div class="fila"><?= f_dat('g_baja', 'Data Baixa', $f) ?></div>
   <div class="fila tcats"><?= f_chk('g_tpv', 'Tenda', $f) ?><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_chk('g_ofi', 'Oficina', $f) ?>
    <label class="k"><input type="checkbox" id="tExtern"<?= (int)($f['g_tra'] ?? 0) === 4 ? ' checked' : '' ?>> <?= h(t('Extern')) ?></label></div>
+  <?php // 2.221 (l'usuari): amb Extern marcat, a sota el proveïdor (codi, nom i el buscador al costat); sense Extern no es veu
+    $provNom = ''; if (!empty($f['g_prov'])) { try { $provNom = trim((string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$f['g_prov']])['g_des'] ?? '')); } catch (Throwable $e) {} } ?>
+  <div class="fila tprov" id="tprov"<?= (int)($f['g_tra'] ?? 0) === 4 ? '' : ' hidden' ?>><label class="c"><span><?= h(t('Proveïdor')) ?></span><input name="g_prov" id="g_prov" class="n" style="width:8ch" value="<?= !empty($f['g_prov']) ? (int)$f['g_prov'] : '' ?>" data-cerca="proveidors" data-cerca-titol="<?= h(t('Cercar proveïdor')) ?>" autocomplete="off"></label>
+   <span class="tprovnom" id="tprovnom"><?= h($provNom) ?></span><button type="button" class="sec tprovb" id="tprovb" title="<?= h(t('Cercar proveïdor')) ?> (F2)">🔍</button></div>
  </div>
  <?php $teFoto = is_file(treb_foto($cod)); // 2.117: foto del treballador ?>
  <div class="col tfoto" data-cod="<?= (int)$cod ?>">
@@ -324,6 +337,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 /* 2.218 (l'usuari): les dates quadrades sota el Nom i del mateix ample plenes o buides */
 .ccap > .col > .fila > label.c{display:grid;grid-template-columns:6.5em auto;align-items:center}
 .ccap input[type="date"]{width:11em;min-width:11em;max-width:11em;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.ccap .tprov{align-items:center;gap:8px;margin-top:4px}.ccap .tprov[hidden]{display:none}
+.ccap .tprovnom{font-weight:700;min-width:16ch}.ccap .tprovb{padding:2px 8px;font-size:15px}
 .ccap .tcats{margin-top:6px;gap:4px 18px}.ccap .tcats label.k{font-weight:700}
 .dextern p{margin:0 0 12px;font-size:16px}.dextern .botons{display:flex;gap:10px;flex-wrap:wrap}
 .tfmarc{width:145px;height:185px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
@@ -337,9 +352,23 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   var radios = function () { return document.querySelectorAll('input[type="radio"][name="g_tra"]'); };
   var posa = function (v) { radios().forEach(function (r) { var on = r.value === String(v); if (r.checked !== on) { r.checked = on; if (on) r.dispatchEvent(new Event('change', { bubbles: true })); } }); };
   var canvi = function (el) { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
-  radios().forEach(function (r) { r.addEventListener('change', function () { if (r.checked) x.checked = r.value === '4'; }); });
+  // 2.221: el proveïdor només es veu amb Extern marcat
+  var pv = document.getElementById('tprov'), pc = document.getElementById('g_prov'), pn = document.getElementById('tprovnom');
+  var mostra = function () { if (pv) pv.hidden = !x.checked; };
+  if (pc) {
+    document.getElementById('tprovb').addEventListener('click', function () { if (window.erpCercaCamp) window.erpCercaCamp(pc); });
+    pc.addEventListener('change', function () { var v = pc.value.trim(); if (v === '') { pn.textContent = ''; return; }
+      fetch('api.php?f=proveidors&q=' + encodeURIComponent(v), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); })
+        .then(function (d) { var p = (d.files || []).filter(function (z) { return String(z.c) === v; })[0]; pn.textContent = p ? (p.r || p.n || '') : <?= json_encode(t('No existeix aquest proveïdor')) ?>; }).catch(function () {}); });
+  }
+  radios().forEach(function (r) { r.addEventListener('change', function () { if (r.checked) { x.checked = r.value === '4'; mostra(); } }); });
+  // sense proveïdor, l'extern no es desa (també ho mira el servidor)
+  var fm = document.getElementById('fitxa');
+  if (fm && pc) fm.addEventListener('submit', function (ev) { if (x.checked && pc.value.trim() === '') { ev.preventDefault(); ev.stopImmediatePropagation(); pv.hidden = false;
+    (window.erpPregunta ? window.erpPregunta(<?= json_encode(t('És Extern: posa el proveïdor (F2 o la lupa per cercar-lo).')) ?>, true) : Promise.resolve(alert('Proveïdor'))).then(function () { pc.focus(); }); } }, true);
   x.addEventListener('change', function () {
-    if (x.checked) { posa(4); return; }
+    mostra();
+    if (x.checked) { posa(4); if (pc) pc.focus(); return; }
     var d = document.createElement('dialog'); d.className = 'dpregunta dextern';
     d.innerHTML = '<p></p><div class="botons"><button type="button" data-r="baixa">⛔ </button><button type="button" data-r="cat">🔁 </button><button type="button" class="sec" data-r="no"></button></div>';
     d.querySelector('p').textContent = <?= json_encode(t('Deixa de ser Extern: és una baixa o un canvi de categoria?')) ?>;
@@ -347,7 +376,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
     d.querySelector('[data-r="cat"]').append(<?= json_encode(t('Canvi de categoria')) ?>);
     d.querySelector('[data-r="no"]').textContent = <?= json_encode(t('Cancel·lar')) ?>;
     var fi = function (r) { d.close(); d.remove();
-      if (r === 'no') { x.checked = true; return; }
+      if (r === 'no') { x.checked = true; mostra(); return; }
       if (r === 'baixa') { var b = document.querySelector('#fitxa [name="g_baja"]'); if (b) { if (!b.value) { var a = new Date(); b.value = a.getFullYear() + '-' + String(a.getMonth() + 1).padStart(2, '0') + '-' + String(a.getDate()).padStart(2, '0'); } canvi(b); b.focus(); } }
       else { posa(1); var p = document.querySelector('.pestanyes [data-p="tt"]'); if (p) p.click(); var r1 = document.querySelector('input[name="g_tra"]:checked'); if (r1) r1.focus(); } };
     d.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-r]'); if (b) fi(b.dataset.r); });
