@@ -147,6 +147,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <div class="ccap">
  <div class="col">
   <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? (int)$f['g_cod'] : '' ?>" class="n" style="width:8ch" data-anar="treballadors.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
+   <button type="button" class="binf" onclick="document.getElementById('tInf').hidden=false" title="<?= h(t('Com funciona aquesta pantalla')) ?>">INF</button>
 <?php if ($f): ?>
    <span class="blau"><?= h(t('Treballadors')) . ' ' . (int)$f['g_cod'] ?></span></div>
   <?php // 2.217 (l'usuari, dibuix): Codi, Nom, Data alta, Data baixa i a sota ☐ Tenda ☐ Obrador ☐ Oficina ☐ Extern; la foto gran a la dreta ?>
@@ -311,7 +312,25 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 })();
 </script><?php endif; ?>
 </form>
+<?php // 2.223 (l'usuari): botó INF amb el manual de la pantalla ?>
+<div class="pmod" id="tInf" hidden onclick="if (event.target === this) this.hidden = true"><div class="pinf">
+ <div class="fbcap"><b><?= h(t('Treballadors · com funciona')) ?></b><a href="#" class="fbx" onclick="document.getElementById('tInf').hidden=true;return false">✕</a></div>
+ <?php foreach ([
+   ['1. Entrar', "En entrar, el Codi és buit i a la dreta surt la llista dels treballadors en caselles (6 columnes x 12 files). Clica un nom per obrir la seva fitxa, o escriu el codi i prem Enter. Amb el buscador es troben pel nom o pel codi."],
+   ['2. Botons de la llista', "Actius: els que treballen ara (amb presència a una botiga, a l'Obrador o a l'Oficina). Botiga, Oficina, Obrador, Externs: els d'aquell tipus. Baixes: només els de baixa. Tots: tots els de l'empresa, sense els de baixa. Impressió: Pantalla o Impressora, el llistat dels que es veuen amb on són ara, l'hora d'entrada i l'horari d'avui."],
+   ['3. Nou treballador', "«Nou treballador» (o la icona del full amb el +) proposa el número següent; el pots canviar per un altre que no existeixi. Posa el nom i desa."],
+   ['4. Capçalera de la fitxa', "Codi, Nom, Data alta, Data baixa i les caselles Tenda, Obrador, Oficina i Extern (on treballa). A la dreta, la foto: «Foto» per posar-la o canviar-la (es desa de seguida) i ✖ per treure-la. Les fletxes passen a l'anterior i al següent."],
+   ['5. Extern', "Marcant Extern surt el Proveïdor: escriu el codi (surt el nom) o clica la casella buida (o F2) per cercar-lo. Sense proveïdor l'extern no es pot desar. Si treus Extern, pregunta si és una Baixa (posa la data d'avui) o un Canvi de categoria (tria el Tipus a la pestanya TPV)."],
+   ['6. Pestanyes', "Dades: nom complet, clau (de 4 a 7 xifres; per canviar-la s'escriu la nova), targeta RFID, adreça, DNI, telèfons, IBAN, botiga, centre de cost i comentaris. TPV: què pot fer a la botiga (verd = pot, vermell = no; clica per canviar), Tipus, preu de l'hora extra i l'horari de cada dia. Oficina: els permisos de l'Oficina. TPV E-Mail: el correu."],
+   ['7. Icones de dalt', "Lupa: cercar un treballador. Full amb +: alta. X: esborrar. ✓: desar (Ctrl+S). Persona amb rellotge: Treballadors actius (on són i a quina hora han entrat). Llibre amb rellotge: Llibre registre de jornada (un full per treballador i mes, amb les entrades, sortides, hores i les signatures; s'ha de guardar 4 anys). Franges de colors: Conceptes de jornada (general, diumenge, vacances...). Porta: sortir (pregunta si vols desar)."],
+ ] as [$tt, $tx]) echo '<p><b>' . h(t($tt)) . '</b><br>' . h(t($tx)) . '</p>'; ?>
+</div></div>
 <style>
+.pmod{position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:50}.pmod[hidden]{display:none}
+.pinf{background:#fffde8;border-radius:6px;padding:12px 18px;max-width:760px;width:calc(100% - 40px);max-height:calc(100vh - 60px);overflow:auto;font-size:14px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.pinf p{margin:0 0 10px}.pinf p b{color:#000}
+.binf{font:700 12px/1 system-ui,sans-serif;padding:5px 8px;border:1px solid #1d56a5;border-radius:3px;background:#fff;color:#000;cursor:pointer;margin-left:8px}.binf:hover{background:#dbe8f8}
+.fbcap{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.fbx{text-decoration:none;font-size:18px;color:#333}
 /* 2.209: llista de treballadors a la meitat dreta (pantalla en blanc) */
 .tllista{position:absolute;top:8px;right:8px;left:190px;height:calc(100vh - 150px);min-height:300px;display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px}
 .fcos{position:relative}
