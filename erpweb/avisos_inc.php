@@ -16,6 +16,7 @@ function inc_foto(int $id): string { return inc_dir() . '/' . $id . '.jpg'; }
 try { ex('CREATE TABLE IF NOT EXISTS incid_treb (id INT NOT NULL AUTO_INCREMENT, tip VARCHAR(4) NOT NULL, cod INT NULL, nom VARCHAR(80) NULL,
         data_ini DATE NULL, data_fi DATE NULL, descr TEXT NULL, creat DATETIME NULL, usuari VARCHAR(40) NULL, PRIMARY KEY (id), KEY (data_fi)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
 catch (Throwable $e) { error_log('erpweb incidencies taula: ' . $e->getMessage()); }
+try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'cjor'")) ex('ALTER TABLE incid_treb ADD COLUMN cjor INT NULL'); } catch (Throwable $e) { error_log('erpweb incid_treb cjor: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'conc'")) ex('ALTER TABLE incid_treb ADD COLUMN conc VARCHAR(4) NULL AFTER id'); } catch (Throwable $e) { error_log('erpweb incid_treb conc: ' . $e->getMessage()); }
 
 // la foto (carpeta privada)
@@ -41,8 +42,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$di) throw new RuntimeException('Posa la data d\'inici.');
         if ($df && $df < $di) throw new RuntimeException('La data final no pot ser abans de la d\'inici.');
         $descr = trim((string)($_POST['descr'] ?? '')); if ($descr === '') throw new RuntimeException('Escriu la descripció del problema.');
-        if ($id) ex('UPDATE incid_treb SET conc = ?, tip = ?, cod = ?, nom = ?, data_ini = ?, data_fi = ?, descr = ? WHERE id = ?', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $descr, $id]);
-        else { ex('INSERT INTO incid_treb (conc, tip, cod, nom, data_ini, data_fi, descr, creat, usuari) VALUES (?,?,?,?,?,?,?,NOW(),?)', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $descr, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40)]);
+        $cjor = (int)($_POST['cjor'] ?? 0) ?: null;
+        if ($id) ex('UPDATE incid_treb SET conc = ?, tip = ?, cod = ?, nom = ?, data_ini = ?, data_fi = ?, cjor = ?, descr = ? WHERE id = ?', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $cjor, $descr, $id]);
+        else { ex('INSERT INTO incid_treb (conc, tip, cod, nom, data_ini, data_fi, cjor, descr, creat, usuari) VALUES (?,?,?,?,?,?,?,?,NOW(),?)', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $cjor, $descr, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40)]);
                $id = (int)db()->lastInsertId(); }
         // la foto: ve reduïda del navegador en JPEG (base64)
         $b64 = (string)($_POST['foto'] ?? '');
@@ -101,6 +103,11 @@ if (!$fitxa):
    <?php $dfv = (string)($_POST['data_fi'] ?? $f['data_fi'] ?? ''); // (l'usuari) data final en blanc = «Sense final»: un problema del moment ?>
    <label class="c"><span><?= h(t('Data final')) ?></span><input type="date" name="data_fi" id="idfi" value="<?= h($dfv) ?>"></label>
    <button type="button" class="isf<?= $dfv === '' ? ' on' : '' ?>" id="isf" title="<?= h(t('Sense data final: un problema del moment')) ?>">⏱️ <?= h(t('Sense final')) ?></button></div>
+  <?php // 2.226 (l'usuari): el concepte de jornada (Conceptes de jornada, gjornada) sota les dates
+    $cjs = []; try { foreach (q('SELECT g_cod, g_des FROM gjornada ORDER BY g_cod') as $x) $cjs[(int)$x['g_cod']] = trim((string)$x['g_des']); } catch (Throwable $e) {}
+    $cjv = (int)($_POST['cjor'] ?? $f['cjor'] ?? 0); ?>
+  <label class="icjor"><span><?= h(t('Concepte de jornada')) ?></span><select name="cjor"><option value="">—</option>
+   <?php foreach ($cjs as $k => $v) echo '<option value="' . $k . '"' . ($k === $cjv ? ' selected' : '') . '>' . $k . ' · ' . h($v) . '</option>'; ?></select></label>
   <label class="c ides"><span><?= h(t('Descripció del problema')) ?></span><textarea name="descr" rows="9" required><?= h((string)($_POST['descr'] ?? $f['descr'] ?? '')) ?></textarea></label>
  </div>
  <div class="icol ifotoc">
@@ -154,10 +161,11 @@ if (!$fitxa):
 </script>
 <?php endif; ?>
 <style>
-/* (l'usuari) l'ordre, de dalt a baix: concepte, de qui, dates, la descripció del problema (memo) i al final la foto */
-.ifitxa{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
-.ifitxa .ifotoc{align-items:flex-start}
-.ifitxa .ifotoc .fila{justify-content:flex-start !important}
+/* 2.226 (l'usuari, captura dibuixada): a l'esquerra concepte, de qui, dates, concepte de jornada i la descripció del problema; la foto a la dreta, a dalt */
+.ifitxa{display:flex;gap:40px;align-items:flex-start;flex-wrap:wrap}
+.ifitxa .icol:first-child{width:660px;max-width:100%}
+.ifitxa .icjor select{width:100%;font:14px system-ui;padding:4px}
+.ifitxa .icjor{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}
 .ifitxa .icol{display:flex;flex-direction:column;gap:8px}
 .iqui{display:flex;gap:8px;flex-wrap:wrap}
 .iqui button{display:flex;align-items:center;gap:6px;padding:7px 14px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:10px;font:700 15px system-ui;cursor:pointer}
@@ -167,8 +175,8 @@ if (!$fitxa):
 .isf.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
 .iqsel{margin-top:8px;align-items:center;gap:8px}.iqsel[hidden]{display:none}
 .inomv{font-weight:700;width:34ch;box-sizing:border-box;padding:3px 6px;border:1px solid #c9c3b2;border-radius:3px;background:#f6f3ec;min-height:1.9em}
-.ides{display:grid;grid-template-columns:1fr}.ides textarea{width:80ch;max-width:100%;font:14px system-ui}
-.ifmarc{width:260px;height:260px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden}
+.ides{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:8px}.ides textarea{width:100%;box-sizing:border-box;font:14px system-ui}
+.ifmarc{width:340px;height:270px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden}
 .ifmarc img{width:100%;height:100%;object-fit:contain}
 </style>
 <?php finestra_fi(); foot();
