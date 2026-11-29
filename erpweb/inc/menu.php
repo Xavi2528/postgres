@@ -130,15 +130,24 @@ function icona_f(string $n, int $px = 30): string {
  *   'href:pagina.php' (enllaç), 'pdf:pdf.php?...' (obre el visor de PDF), 'submit:nom' (desa el formulari #fitxa), 'id:element' (botó amb id per a JS) o null (encara no fet, en gris).
  */
 function finestra(string $titol, string $icona, array $botons, string $avis = ''): void {
-    echo '<section class="finestra" aria-label="' . h(t($titol)) . '"><div class="ftitol">' . icona_f($icona, 18) . '<b>' . h(t($titol)) . '</b><span class="sp"></span>'
-       . '<a class="ftancar" href="inici.php" title="' . h(t('Tancar')) . '" aria-label="' . h(t('Tancar')) . '"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></div>';
-    // Norma general (22/11/2026, l'usuari): la lupa sempre el primer botó, a l'esquerra; Sortir sempre l'últim, a la dreta de tot.
-    $lupa = array_values(array_filter($botons, fn($b) => is_array($b) && $b[0] === 'cercar'));
+    $botons = array_values(array_filter($botons, fn($b) => $b !== null));
+    // 2.203 (l'usuari): FORA l'icona Sortir / EXIT de la barra de cada pantalla: se surt amb la X de la finestra, que fa el mateix
+    // (va on anava el Sortir i fa la seva pregunta Desar / Sortir sense desar; amb EXIT, sense preguntar).
     $sortir = array_values(array_filter($botons, fn($b) => is_array($b) && in_array($b[0], ['sortir', 'exit'], true)));
+    $xHref = 'inici.php'; $xClasse = 'fsortir';
+    if ($sortir) {
+        $acc = (string)($sortir[0][2] ?? '');
+        if (str_starts_with($acc, 'href:')) $xHref = substr($acc, 5);
+        if ($sortir[0][0] === 'exit') $xClasse = 'fsensepreg';
+    }
+    echo '<section class="finestra" aria-label="' . h(t($titol)) . '"><div class="ftitol">' . icona_f($icona, 18) . '<b>' . h(t($titol)) . '</b><span class="sp"></span>'
+       . '<a class="ftancar ' . $xClasse . '" href="' . h($xHref) . '" title="' . h(t('Sortir')) . '" aria-label="' . h(t('Sortir')) . '"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></a></div>';
+    // Norma general (22/11/2026, l'usuari): la lupa sempre el primer botó, a l'esquerra.
+    $lupa = array_values(array_filter($botons, fn($b) => is_array($b) && $b[0] === 'cercar'));
     $resta = array_values(array_filter($botons, fn($b) => !is_array($b) || !in_array($b[0], ['cercar', 'sortir', 'exit'], true)));
     while ($resta && $resta[0] === '|') array_shift($resta);
     while ($resta && end($resta) === '|') array_pop($resta);
-    $botons = array_merge($lupa, $lupa && $resta ? ['|'] : [], $resta, $sortir ? [['__sortir__']] : [], $sortir);
+    $botons = array_merge($lupa, $lupa && $resta ? ['|'] : [], $resta);
     echo '<div class="feines" role="toolbar">';
     foreach ($botons as $b) {
         if (is_array($b) && $b[0] === '__sortir__') { echo '<span class="fdreta"></span>'; continue; }
