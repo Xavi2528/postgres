@@ -178,20 +178,32 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   echo f_pestanyes(['td' => 'Dades', 'tt' => 'TPV', 'to' => 'Oficina', 'te' => 'TPV E-Mail']);
   $dies = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
 ?>
-<section id="td" class="pest" role="tabpanel"><div class="dues"><div>
-  <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 7, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="g_cla" value="" maxlength="7" inputmode="numeric" pattern="\d{4,7}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?php
+<?php // 2.229 (l'usuari): Dades tot a la mateixa pantalla, en horitzontal i en quadres: Persona · Adreça i contacte · Empresa; a sota, els comentaris ?>
+<section id="td" class="pest" role="tabpanel"><div class="tdades">
+ <fieldset class="caixeta"><legend><b><?= h(t('Persona')) ?></b></legend>
+  <?= f_txt('g_des1', 'Nom 1', $f, 40, 30) ?><?= f_txt('g_dni', 'DNI', $f, 12, 12) ?><?= f_txt('g_cat', 'Categoria', $f, 35, 30) ?>
+ </fieldset>
+ <fieldset class="caixeta"><legend><b><?= h(t('Accés')) ?></b></legend>
+  <?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 7, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="g_cla" value="" maxlength="7" inputmode="numeric" pattern="\d{4,7}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?php
   // 1.41 (l'usuari): claus de 4 a 7 xifres (la llave maestra en té 8 o més i no hi pot coincidir); les d'abans més llargues encara entren però s'han de canviar
   if (strlen(trim((string)($f['g_cla'] ?? ''))) > 7) echo '<p class="err" style="margin:2px 0">' . h(t('Aquesta clau té més de 7 xifres: canvia-la per una de 4 a 7.')) . '</p>'; ?>
-  <?= f_txt('g_rfid', 'Targeta RFID', $f, 40, 24, ' data-rfid="1" autocomplete="off" title="' . h(t('Clica aquí i passa la targeta pel lector')) . '"') ?><small class="ajuda"><?= h(t('Clica a la casella i passa la targeta pel lector. Amb la targeta es fitxa sense posar la clau.')) ?></small>
-  <script>document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target && ev.target.dataset && ev.target.dataset.rfid) ev.preventDefault(); }, true);</script><?php ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
-  <div class="fila"><?= f_txt('g_pob', 'Població', $f, 25, 30) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>
-  <?= f_txt('g_cat', 'Categoria', $f, 35, 36) ?><?= f_txt('g_dni', 'DNI', $f, 12, 12) ?>
-  <div class="fila"><?= f_txt('g_te1', 'Telèfon', $f, 12, 13) ?><?= f_txt('g_te2', '', $f, 12, 13) ?></div>
-  <?= f_chk('g_avis', 'Veure avisos', $f) ?><?= f_txt('g_iban', 'IBAN', $f, 24, 26) ?>
-  <div class="fila"><?= f_sel('g_cenc', 'Botiga', $f, f_opciones('t49ten', 'em_cod', 'em_nom')) ?><?= f_sel('g_cen', 'Centre Cost', $f, f_opciones('gcentro')) ?></div>
-  <?= f_txt('g_com1', 'Comentari', $f, 75, 70) ?><?= f_txt('g_com2', '', $f, 75, 70) ?>
-  <?= f_txt('g_bmp', 'Imatge', $f, 50, 44) ?><?php // 2.217: abans a dalt; ara a dalt només Codi, Nom, dates, categories i la foto ?>
-</div></div></section>
+  <?= f_txt('g_rfid', 'Targeta RFID', $f, 40, 20, ' data-rfid="1" autocomplete="off" title="' . h(t('Clica aquí i passa la targeta pel lector. Amb la targeta es fitxa sense posar la clau.')) . '"') ?>
+  <script>document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target && ev.target.dataset && ev.target.dataset.rfid) ev.preventDefault(); }, true);</script>
+  <?= f_chk('g_avis', 'Veure avisos', $f) ?>
+ </fieldset>
+ <fieldset class="caixeta"><legend><b><?= h(t('Adreça i contacte')) ?></b></legend>
+  <?= f_txt('g_dom', 'Domicili', $f, 35, 30) ?>
+  <div class="fila"><?= f_txt('g_pob', 'Població', $f, 25, 18) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>
+  <div class="fila"><?= f_txt('g_te1', 'Telèfon', $f, 12, 12) ?><?= f_txt('g_te2', '', $f, 12, 12) ?></div>
+ </fieldset>
+ <fieldset class="caixeta"><legend><b><?= h(t('Empresa')) ?></b></legend>
+  <?= f_sel('g_cenc', 'Botiga', $f, f_opciones('t49ten', 'em_cod', 'em_nom')) ?><?= f_sel('g_cen', 'Centre Cost', $f, f_opciones('gcentro')) ?>
+  <?= f_txt('g_iban', 'IBAN', $f, 24, 26) ?>
+ </fieldset>
+ <fieldset class="caixeta tdcom"><legend><b><?= h(t('Comentaris')) ?></b></legend>
+  <?= f_txt('g_com1', '', $f, 75, 70) ?><?= f_txt('g_com2', '', $f, 75, 70) ?><?= f_txt('g_bmp', 'Imatge', $f, 50, 40) ?><?php // 2.217: Imatge abans a dalt ?>
+ </fieldset>
+</div></section>
 
 <section id="tt" class="pest" role="tabpanel" hidden>
   <?php // Mapa del que pot fer a la botiga (21/11/2026): les icones de les pantalles Funcions i Gestió del TPV, verd = pot, vermell = no.
@@ -357,6 +369,11 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 /* 2.218 (l'usuari): les dates quadrades sota el Nom i del mateix ample plenes o buides */
 .ccap > .col > .fila > label.c{display:grid;grid-template-columns:6.5em auto;align-items:center}
 .ccap input[type="date"]{width:11em;min-width:11em;max-width:11em;box-sizing:border-box;font-variant-numeric:tabular-nums}
+/* 2.229: pestanya Dades en quadres horitzontals */
+.tdades{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:stretch}
+.tdades > fieldset{margin:0;display:flex;flex-direction:column;gap:3px}
+.tdades > fieldset label.c{display:grid;grid-template-columns:6.5em auto;align-items:center}
+.tdades .tdcom{flex-basis:100%}.tdades .tdcom label.c{display:flex;gap:8px;align-items:center}.tdades .tdcom label.c > span:empty{display:none}
 .ccap .tprov{align-items:center;gap:8px;margin-top:4px}.ccap .tprov[hidden]{display:none}
 .ccap .tprovnom{font-weight:700;width:34ch;box-sizing:border-box;padding:3px 6px;border:1px solid #c9c3b2;border-radius:3px;background:#f6f3ec;min-height:1.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ccap .tcats{margin-top:6px;gap:4px 18px}.ccap .tcats label.k{font-weight:700}
