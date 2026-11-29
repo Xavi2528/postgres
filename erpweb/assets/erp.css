@@ -850,3 +850,5 @@ button.busuari .ico{stroke:#000}
 button.busuari img{margin-right:0 !important;border-radius:50% !important;width:24px !important;height:24px !important}
 nav.dmenus button.busuari{background:#fff;border-color:#8aa6c8}
 nav.dmenus button.busuari:hover{background:#e8eff8}
+/* 2.200: amb una pantalla oberta no es pot sortir del programa: l'usuari i Sortir surten apagats */
+body.marc.obert #busuari,body.marc.obert #tancar{opacity:.45;cursor:not-allowed}

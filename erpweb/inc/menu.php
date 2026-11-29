@@ -417,8 +417,12 @@ function marc(string $p): void {
 function marc_fi(): void {
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
     // 2.199 (l'usuari): l'usuari actiu, a la dreta del menú; en clicar-hi pregunta si es vol sortir del programa (Sí = Sortir de sempre)
-    echo '<script>(function () { var b = document.getElementById("busuari"), s = document.getElementById("tancar"); if (!b || !s) return;
-  b.addEventListener("click", function () { window.erpPregunta(b.dataset.preg).then(function (si) { if (si) s.click(); }); }); })();</script>';
+    // 2.200 (l'usuari): amb una pantalla oberta (Articles, Albarans...) NO es pot sortir del programa (usuari, Sortir, Empresa › Sortir): primer s'ha de tancar la pantalla
+    echo '<script>(function () { var b = document.getElementById("busuari"), s = document.getElementById("tancar"), msg = ' . json_encode(t('Primer tanca la pantalla oberta (Sortir o la X de la finestra) i després podràs sortir del programa.')) . ';
+  document.addEventListener("click", function (ev) { var a = ev.target.closest("#busuari, #tancar, a[href=\"salir.php\"]");
+    if (!a || !document.body.classList.contains("obert") || a.dataset.forca) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); window.erpPregunta(msg, true); }, true);
+  if (b && s) b.addEventListener("click", function () { window.erpPregunta(b.dataset.preg).then(function (si) { if (si) { s.dataset.forca = "1"; s.click(); } }); }); })();</script>';
     // Avís de la primera fila: es mira cada 5 s; clic → una pregunta Sí / No per cada aparell que espera (Sí = autoritzar, No = rebutjar)
     if (pot_entrar('terminal.php')) echo '<script>(function () {
   var b = document.getElementById("avisTerm"), n = document.getElementById("avisTermN"), CS = ' . json_encode(csrf()) . ', ocupat = false, llista = [];
