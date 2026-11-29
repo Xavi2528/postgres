@@ -467,10 +467,10 @@ function obrador_usuaris(): void {
     $T = fn($s) => json_encode(t($s), JSON_UNESCAPED_UNICODE);
     echo '<style>
 header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;background:#c8e9cb;color:#000;border:2px solid #2e7d32;border-radius:18px;padding:4px 14px;font:700 16px system-ui;cursor:pointer}
-#obTriaD{border:0;border-radius:14px;padding:0;width:min(520px,94vw)}#obTriaD::backdrop{background:rgba(0,0,0,.45)}
+#obTriaD{border:0;border-radius:14px;padding:0;width:auto;min-width:min(520px,94vw);max-width:96vw}#obTriaD::backdrop{background:rgba(0,0,0,.45)}
 #obTriaD .cap{display:flex;align-items:center;background:#c8e9cb;color:#000;padding:10px 14px;font:700 20px system-ui}#obTriaD .cap span{flex:1}
 #obTriaD .cap button{background:#fff;color:#000;border:1px solid #2e7d32;border-radius:8px;font:700 16px system-ui;padding:2px 10px;cursor:pointer}
-#obTriaD .llista{display:flex;flex-direction:column;gap:8px;padding:12px}
+#obTriaD .llista{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,1fr);gap:8px 14px;padding:12px;overflow-x:auto}   /* 2.207: 5 files per columna; si n\'hi ha més, una altra columna */
 #obTriaD .fila{display:flex;gap:8px}
 #obTriaD .fila .nom{flex:1;display:flex;align-items:center;gap:10px;text-align:left;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:12px;padding:12px 14px;font:700 19px system-ui;cursor:pointer}
 #obTriaD .fila .nom.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
@@ -503,6 +503,7 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
   function pintaTria() {
     TL.innerHTML = ""; document.getElementById("obTriaT").textContent = obligat ? TXT.qui : TXT.actius;
     document.getElementById("obTriaX").hidden = obligat;
+    TL.style.gridTemplateRows = "repeat(" + Math.max(1, Math.min(5, llista.length)) + ", auto)";   // com a molt 5 files; després, columna nova
     if (!llista.length) { var p = document.createElement("p"); p.className = "buit"; p.textContent = TXT.ningu; TL.appendChild(p); }
     llista.forEach(function (x) { var f = document.createElement("div"); f.className = "fila";
       var n = document.createElement("button"); n.type = "button"; n.className = "nom" + (x.c === cur ? " on" : ""); n.dataset.c = x.c; n.innerHTML = "🟢 <span></span><small></small>";
