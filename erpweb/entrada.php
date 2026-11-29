@@ -166,7 +166,7 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="entrar"><input type="hidden" name="agpc" class="agpc">
   <div class="entcols">
    <div>
-    <label>Terminal número<input name="ter" id="entTer" inputmode="numeric" maxlength="4" value="<?= $numPre ?: '' ?>"<?= $numPre ? '' : ' autofocus' ?> autocomplete="off" data-lpignore="true" data-1p-ignore></label>
+    <label>Terminal número<input name="ter" id="entTer" inputmode="numeric" maxlength="4" value="<?= (int)($_POST['ter'] ?? $numPre) ?: '' ?>"<?= $numPre ? '' : ' autofocus' ?> autocomplete="off" data-lpignore="true" data-1p-ignore></label>
     <label>Contrasenya<input name="clau" id="entClau" type="text" class="pwd" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore<?= $numPre ? ' autofocus' : '' ?>></label>
     <button class="entbtn">Entrar ⏎</button>
     <p class="entmut" id="entAg" hidden></p>
@@ -195,7 +195,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
    var camp = document.activeElement === ter ? ter : (ter.value ? cl : ter);
    function marca(i) { camp = i; [ter, cl].forEach(function (x) { x.classList.toggle('actiu', x === i); }); }
    [ter, cl].forEach(function (i) { i.addEventListener('focus', function () { marca(i); }); });
-   ter.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); marca(cl); cl.focus(); } });
+   ter.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); marca(cl); cl.focus(); } }, true);
+   cl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); f.requestSubmit ? f.requestSubmit() : f.submit(); } }, true);
    pin.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); var v = b.dataset.k;
      if (v === 'ok') { if (camp === ter) { marca(cl); cl.focus({preventScroll: true}); return; } f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
      camp.value = v === 'del' ? camp.value.slice(0, -1) : camp.value + v; camp.focus({preventScroll: true}); });
