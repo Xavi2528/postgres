@@ -154,7 +154,10 @@ if (!$fitxa):
 </script>
 <?php endif; ?>
 <style>
-.ifitxa{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+/* (l'usuari) l'ordre, de dalt a baix: concepte, de qui, dates, la descripció del problema (memo) i al final la foto */
+.ifitxa{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.ifitxa .ifotoc{align-items:flex-start}
+.ifitxa .ifotoc .fila{justify-content:flex-start !important}
 .ifitxa .icol{display:flex;flex-direction:column;gap:8px}
 .iqui{display:flex;gap:8px;flex-wrap:wrap}
 .iqui button{display:flex;align-items:center;gap:6px;padding:7px 14px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:10px;font:700 15px system-ui;cursor:pointer}
@@ -164,7 +167,7 @@ if (!$fitxa):
 .isf.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
 .iqsel{margin-top:8px;align-items:center;gap:8px}.iqsel[hidden]{display:none}
 .inomv{font-weight:700;width:34ch;box-sizing:border-box;padding:3px 6px;border:1px solid #c9c3b2;border-radius:3px;background:#f6f3ec;min-height:1.9em}
-.ides{display:grid;grid-template-columns:1fr}.ides textarea{width:62ch;max-width:100%;font:14px system-ui}
+.ides{display:grid;grid-template-columns:1fr}.ides textarea{width:80ch;max-width:100%;font:14px system-ui}
 .ifmarc{width:260px;height:260px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden}
 .ifmarc img{width:100%;height:100%;object-fit:contain}
 </style>
