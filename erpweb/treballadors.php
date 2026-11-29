@@ -138,12 +138,12 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? (int)$f['g_cod'] : '' ?>" class="n" style="width:8ch" data-anar="treballadors.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
    <span class="blau"><?= h(t('Treballadors')) . ' ' . (int)$f['g_cod'] ?></span></div>
-  <div class="fila"><?= f_txt('g_des', 'Nom', $f, 25, 28) ?></div>
-  <div class="fila"><?= f_txt('g_bmp', 'Imatge', $f, 50, 44) ?></div>
- </div>
- <div class="col">
-  <div class="fila"><?= f_chk('g_tpv', 'Es de TPV', $f) ?><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_chk('g_ofi', 'Oficina', $f) ?></div>
-  <?= f_dat('g_alta', 'Data Alta', $f) ?><?= f_dat('g_baja', 'Data Baixa', $f) ?>
+  <?php // 2.217 (l'usuari, dibuix): Codi, Nom, Data alta, Data baixa i a sota ☐ Tenda ☐ Obrador ☐ Oficina ☐ Extern; la foto gran a la dreta ?>
+  <div class="fila"><?= f_txt('g_des', 'Nom', $f, 25, 34) ?></div>
+  <div class="fila"><?= f_dat('g_alta', 'Data Alta', $f) ?></div>
+  <div class="fila"><?= f_dat('g_baja', 'Data Baixa', $f) ?></div>
+  <div class="fila tcats"><?= f_chk('g_tpv', 'Tenda', $f) ?><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_chk('g_ofi', 'Oficina', $f) ?>
+   <label class="k"><input type="checkbox" id="tExtern"<?= (int)($f['g_tra'] ?? 0) === 4 ? ' checked' : '' ?>> <?= h(t('Extern')) ?></label></div>
  </div>
  <?php $teFoto = is_file(treb_foto($cod)); // 2.117: foto del treballador ?>
  <div class="col tfoto" data-cod="<?= (int)$cod ?>">
@@ -173,6 +173,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_chk('g_avis', 'Veure avisos', $f) ?><?= f_txt('g_iban', 'IBAN', $f, 24, 26) ?>
   <div class="fila"><?= f_sel('g_cenc', 'Botiga', $f, f_opciones('t49ten', 'em_cod', 'em_nom')) ?><?= f_sel('g_cen', 'Centre Cost', $f, f_opciones('gcentro')) ?></div>
   <?= f_txt('g_com1', 'Comentari', $f, 75, 70) ?><?= f_txt('g_com2', '', $f, 75, 70) ?>
+  <?= f_txt('g_bmp', 'Imatge', $f, 50, 44) ?><?php // 2.217: abans a dalt; ara a dalt només Codi, Nom, dates, categories i la foto ?>
 </div></div></section>
 
 <section id="tt" class="pest" role="tabpanel" hidden>
@@ -318,10 +319,38 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tltreb.tlbaixa{opacity:.55}
 .tllista .tltreb[hidden]{display:none}
 .tfoto{display:flex;flex-direction:column;align-items:center;gap:6px}
-.tfmarc{width:110px;height:140px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
+.ccap .tcats{margin-top:6px;gap:4px 18px}.ccap .tcats label.k{font-weight:700}
+.dextern p{margin:0 0 12px;font-size:16px}.dextern .botons{display:flex;gap:10px;flex-wrap:wrap}
+.tfmarc{width:145px;height:185px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
 .tfmarc img{width:100%;height:100%;object-fit:cover}
 .tfbot{display:flex;gap:6px}.tfbot .boto{cursor:pointer;padding:3px 10px}
 </style>
+<script>
+// 2.217 (l'usuari): casella Extern a dalt = Tipus «Extern» (pestanya TPV). En treure-la: «lo normal es baixa, o cambio de categoria».
+(function () {
+  var x = document.getElementById('tExtern'); if (!x) return;
+  var radios = function () { return document.querySelectorAll('input[type="radio"][name="g_tra"]'); };
+  var posa = function (v) { radios().forEach(function (r) { var on = r.value === String(v); if (r.checked !== on) { r.checked = on; if (on) r.dispatchEvent(new Event('change', { bubbles: true })); } }); };
+  var canvi = function (el) { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  radios().forEach(function (r) { r.addEventListener('change', function () { if (r.checked) x.checked = r.value === '4'; }); });
+  x.addEventListener('change', function () {
+    if (x.checked) { posa(4); return; }
+    var d = document.createElement('dialog'); d.className = 'dpregunta dextern';
+    d.innerHTML = '<p></p><div class="botons"><button type="button" data-r="baixa">⛔ </button><button type="button" data-r="cat">🔁 </button><button type="button" class="sec" data-r="no"></button></div>';
+    d.querySelector('p').textContent = <?= json_encode(t('Deixa de ser Extern: és una baixa o un canvi de categoria?')) ?>;
+    d.querySelector('[data-r="baixa"]').append(<?= json_encode(t('Baixa')) ?>);
+    d.querySelector('[data-r="cat"]').append(<?= json_encode(t('Canvi de categoria')) ?>);
+    d.querySelector('[data-r="no"]').textContent = <?= json_encode(t('Cancel·lar')) ?>;
+    var fi = function (r) { d.close(); d.remove();
+      if (r === 'no') { x.checked = true; return; }
+      if (r === 'baixa') { var b = document.querySelector('#fitxa [name="g_baja"]'); if (b) { if (!b.value) { var a = new Date(); b.value = a.getFullYear() + '-' + String(a.getMonth() + 1).padStart(2, '0') + '-' + String(a.getDate()).padStart(2, '0'); } canvi(b); b.focus(); } }
+      else { posa(1); var p = document.querySelector('.pestanyes [data-p="tt"]'); if (p) p.click(); var r1 = document.querySelector('input[name="g_tra"]:checked'); if (r1) r1.focus(); } };
+    d.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-r]'); if (b) fi(b.dataset.r); });
+    d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi('no'); });
+    document.body.appendChild(d); d.showModal();
+  });
+})();
+</script>
 <script>
 // 2.117: foto del treballador. Es redueix al navegador (màx. 600 px, JPEG) i es desa de seguida, sense haver de Desar la fitxa.
 (function () {
