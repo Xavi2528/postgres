@@ -241,7 +241,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     // Avís parpellejant a la primera fila (22/11/2026, l'usuari): aparells que esperen autorització; clic → Sí / No (avis_term.php). Només a qui pot obrir Empresa > Terminal.
     $pend = $target && pot_entrar('terminal.php') ? terminals_pendents() : 0;
     $avis = $target && pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>' . ($target ? boto_disseny() : '')
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina')) . '">' . h(t('Base') . ' ' . (string)cfg('base')) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
@@ -283,12 +283,121 @@ function peu(): void {
     // (l'avís d'aparells esperant autorització ara és a la primera fila, parpellejant: capcalera())
     echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span>' . (!empty($_SESSION['term']) ? '<span>' . h(t('Terminal')) . ' ' . (int)$_SESSION['term'] . '</span>' : '') . '<span>' . treb_foto_img((int)($_SESSION['treb'] ?? 0), 14) . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>' . h(t('Base') . ' ' . (string)cfg('base')) . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
 }
+// ---- 2.196 (29/11/2026, l'usuari, captura de Dolibarr): DISSENY NOU en proves ----
+// A dalt, els menús com a icona + text; a l'esquerra, un buscador i les opcions del menú triat; la pantalla a la dreta.
+// Es tria amb el botó de la capçalera (galeta erp_disseny = nou) i es torna al d'abans amb el mateix botó: el disseny antic no es toca.
+const ICONES_MENU = [
+    'Inici' => '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+    'Empresa' => '<path d="M4 21V5l8-2v18"/><path d="M12 8h8v13"/><path d="M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2M2 21h20"/>',
+    'General' => '<path d="M3 6h7l2 2h9v11H3z"/><path d="M3 10h18"/>',
+    'Vendes' => '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+    'Producció' => '<path d="M3 21V10l5 3V10l5 3V10l5 3V4h3v17z"/><path d="M7 17h2M12 17h2"/>',
+    'Magatzem' => '<path d="M3 9l9-5 9 5v12H3z"/><path d="M7 21v-8h10v8M7 17h10"/>',
+    'Comptabilitat' => '<path d="M3 9l9-5 9 5z"/><path d="M5 9v9M10 9v9M14 9v9M19 9v9M3 21h18"/>',
+    'Botigues TPV' => '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 11v10h14V11M10 21v-5h4v5"/>',
+    'Utilitats' => '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
+    'Formulació' => '<path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2l-5-10V3"/><path d="M7 15h10"/>',
+];
+function disseny_nou(): bool { return ($_COOKIE['erp_disseny'] ?? '') === 'nou'; }
+/** Botó de la capçalera per passar d'un disseny a l'altre (index.php?disseny=nou|vell). */
+function boto_disseny(): string {
+    $nou = disseny_nou();
+    return '<a class="bdisseny" href="index.php?disseny=' . ($nou ? 'vell' : 'nou') . '" target="_top" title="' . h(t($nou ? 'Tornar al disseny d\'abans' : 'Provar el disseny nou')) . '">' . h(t($nou ? 'Disseny antic' : 'Provar disseny nou')) . '</a>';
+}
+/** Les opcions d'un menú a la columna esquerra (els submenús, com a títol amb les seves opcions a sota). */
+function columna_ops(array $ops, string $actual): void {
+    foreach ($ops as $o) {
+        if ($o === '-') { echo '<hr>'; continue; }
+        if (($o[3] ?? '') === 'amagat') continue;
+        [$t, $pg] = $o;
+        if (is_array($pg)) { echo '<div class="dsub"><span class="dsubt">' . h(t($t)) . '</span>'; columna_ops($pg, $actual); echo '</div>'; continue; }
+        if ($pg && !pot_entrar($pg)) { echo '<span class="op off nega" title="' . h(t('Sense permís')) . '">' . h(t($t)) . '</span>'; continue; }
+        echo $pg ? '<a class="op' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '"' . (str_ends_with($pg, 'salir.php') ? ' target="_top"' : ' target="pantalla"') . '>' . h(t($t)) . '</a>'
+                 : '<span class="op off" title="' . h(t('Encara no està fet')) . '">' . h(t($t)) . '</span>';
+    }
+}
+function marc_nou(string $p): void {
+    $actual = (string)strtok($p, '?');
+    html_inici('Oficina', 'marc nou');
+    $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}
+    $pend = pot_entrar('terminal.php') ? terminals_pendents() : 0;
+    $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
+       . boto_disseny() . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina')) . '">' . h(t('Base') . ' ' . (string)cfg('base')) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
+    $menus = ['Inici' => null] + array_filter(MENUS, fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
+    // barra de dalt: icona + text de cada menú; a la dreta, l'exercici i Sortir
+    echo '<nav class="dmenus" aria-label="Menú">';
+    $i = 0;
+    foreach ($menus as $nom => $ops) {
+        echo '<button type="button" class="dm" data-m="' . $i++ . '"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="ico">' . (ICONES_MENU[$nom] ?? '') . '</svg><span>' . h(t($nom)) . '</span></button>';
+    }
+    echo '<span class="sp"></span><form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
+       . '<input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>' . h(t('Exercici')) . '<select name="cambiar_any" onchange="this.form.submit()">';
+    $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}
+    if (!in_array(any_actual(), $anys, true)) array_unshift($anys, any_actual());
+    foreach ($anys as $a) echo '<option' . ($a === any_actual() ? ' selected' : '') . '>' . $a . '</option>';
+    echo '</select></label></form><a class="dm dsortir" href="salir.php" target="_top" id="tancar" title="' . h(t('Sortir de l\'Oficina')) . '">' . icona_f('sortir', 24) . '<span>' . h(t('Sortir')) . '</span></a></nav>';
+    // columna esquerra: buscador + les opcions de cada menú (només se'n veu una)
+    echo '<div class="dmarc"><aside class="dlat" id="dlat"><div class="dbusc"><input type="search" id="dbuscar" placeholder="' . h(t('Buscar opció...')) . '" autocomplete="off" aria-label="' . h(t('Buscar opció')) . '">'
+       . '<button type="button" class="dplega" id="dplega" title="' . h(t('Amagar la columna')) . '" aria-label="' . h(t('Amagar la columna')) . '">«</button></div>';
+    $i = 0;
+    foreach ($menus as $nom => $ops) {
+        echo '<div class="drop dpanel" data-m="' . $i++ . '" hidden><h3>' . h(t($nom)) . '</h3>';
+        if ($ops === null) {   // Inici: la pantalla principal i els accessos de la barra d'icones de sempre
+            echo '<a class="op dacc' . ($actual === 'inici.php' ? ' on' : '') . '" href="inici.php" target="pantalla">' . '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="ico">' . ICONES_MENU['Inici'] . '</svg>' . h(t('Pantalla principal')) . '</a><hr>';
+            foreach (BARRA as [$t, $pg, $ic]) {
+                if ($pg && !pot_entrar($pg)) { echo '<span class="op off dacc" title="' . h(t('Sense permís')) . '">' . icono($ic, 20) . h(t($t)) . '</span>'; continue; }
+                echo '<a class="op dacc' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '" target="pantalla">' . icono($ic, 20) . h(t($t)) . '</a>';
+            }
+        } else columna_ops($ops, $actual);
+        echo '</div>';
+    }
+    echo '<p class="dres" id="dres" hidden>' . h(t('No s\'ha trobat cap opció')) . '</p></aside>';
+    echo '<button type="button" class="dobre" id="dobre" hidden title="' . h(t('Mostrar la columna')) . '" aria-label="' . h(t('Mostrar la columna')) . '">»</button>';
+    echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe></div>';
+    peu();
+    echo '<script>(function () {
+  var bs = document.querySelectorAll(".dm[data-m]"), ps = document.querySelectorAll(".dpanel"), q = document.getElementById("dbuscar"), res = document.getElementById("dres");
+  function tria(m) { bs.forEach(function (b) { b.classList.toggle("on", b.dataset.m === String(m)); }); ps.forEach(function (p) { p.hidden = p.dataset.m !== String(m); }); try { localStorage.setItem("erp_dmenu", m); } catch (e) {} }
+  bs.forEach(function (b) { b.addEventListener("click", function () { q.value = ""; filtra(); tria(b.dataset.m); document.body.classList.remove("dtancat"); }); });
+  // buscador: busca a TOTS els menús
+  function filtra() {
+    var t = q.value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""), n = 0;
+    document.body.classList.toggle("dbusca", t !== "");
+    document.querySelectorAll(".dpanel .op").forEach(function (a) { var ok = !t || a.textContent.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").indexOf(t) >= 0; a.classList.toggle("dno", !ok); if (t && ok) n++; });
+    ps.forEach(function (p) { if (t) p.hidden = !p.querySelector(".op:not(.dno)"); });
+    if (!t) tria(localStorage.getItem("erp_dmenu") || 0);
+    res.hidden = !t || n > 0;
+  }
+  q.addEventListener("input", filtra);
+  q.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { var a = document.querySelector(".dpanel:not([hidden]) a.op:not(.dno)"); if (a) a.click(); } if (ev.key === "Escape") { q.value = ""; filtra(); } });
+  // el menú de la pantalla oberta; si no, l\'últim triat
+  var on = document.querySelector(".dpanel a.op.on:not(.dacc)"), m = on ? on.closest(".dpanel").dataset.m : null;
+  try { if (m === null) m = localStorage.getItem("erp_dmenu"); } catch (e) {}
+  tria(m || 0);
+  // amagar / mostrar la columna
+  var ob = document.getElementById("dobre");
+  function plega(s) { document.body.classList.toggle("dtancat", s); ob.hidden = !s; try { localStorage.setItem("erp_dtancat", s ? "1" : ""); } catch (e) {} }
+  document.getElementById("dplega").addEventListener("click", function () { plega(true); });
+  ob.addEventListener("click", function () { plega(false); });
+  try { if (localStorage.getItem("erp_dtancat")) plega(true); } catch (e) {}
+  // en obrir una pantalla, marca la seva opció
+  document.getElementById("pantalla").addEventListener("load", function () { var u = ""; try { u = this.contentWindow.location.pathname.split("/").pop(); } catch (e) {}
+    document.querySelectorAll(".dpanel a.op").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href").split("?")[0] === u); }); });
+})();</script>';
+    marc_fi();
+}
 /** El marco (index.php) con la pantalla $p dentro. */
 function marc(string $p): void {
+    if (disseny_nou()) { marc_nou($p); return; }
     html_inici('Oficina', 'marc');
     capcalera((string)strtok($p, '?'), 'pantalla', $p);
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
+    marc_fi();
+}
+/** Scripts del final del marc (els dos dissenys): erp.js i l'avís d'aparells que esperen autorització. */
+function marc_fi(): void {
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
     // Avís de la primera fila: es mira cada 5 s; clic → una pregunta Sí / No per cada aparell que espera (Sí = autoritzar, No = rebutjar)
     if (pot_entrar('terminal.php')) echo '<script>(function () {
