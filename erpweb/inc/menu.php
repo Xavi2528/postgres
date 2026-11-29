@@ -293,7 +293,8 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     foreach ($anys as $a) echo '<option' . ($a === any_actual() ? ' selected' : '') . '>' . $a . '</option>';
     echo '</select></label></form>';
     // Sortir de l'Oficina, a la dreta de tot de la barra d'accessos (22/11/2026, l'usuari); erp.js (#tancar) tanca la sessió i la finestra
-    echo '<a class="bt bsortir" href="salir.php" target="_top" id="tancar" title="' . h(t('Sortir de l\'Oficina')) . '">' . icona_f('sortir', 34) . '<span>' . h(t('Sortir')) . '</span></a>';
+    // 2.202 (l'usuari): al marc ja no hi ha el botó Sortir: se surt clicant l'usuari actiu (a la dreta del menú). Només a la pantalla solta (sense marc).
+    if (!$target) echo '<a class="bt bsortir" href="salir.php" target="_top" id="tancar" title="' . h(t('Sortir de l\'Oficina')) . '">' . icona_f('sortir', 34) . '<span>' . h(t('Sortir')) . '</span></a>';
     echo '</div>';
 }
 function peu(): void {
@@ -353,7 +354,7 @@ function marc_nou(string $p): void {
     $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}
     if (!in_array(any_actual(), $anys, true)) array_unshift($anys, any_actual());
     foreach ($anys as $a) echo '<option' . ($a === any_actual() ? ' selected' : '') . '>' . $a . '</option>';
-    echo '</select></label></form><a class="dm dsortir" href="salir.php" target="_top" id="tancar" title="' . h(t('Sortir de l\'Oficina')) . '">' . icona_f('sortir', 24) . '<span>' . h(t('Sortir')) . '</span></a></nav>';
+    echo '</select></label></form></nav>';   // 2.202: sense botó Sortir (es fa amb l'usuari actiu)
     // columna esquerra: buscador + les opcions de cada menú (només se'n veu una)
     echo '<div class="dmarc"><aside class="dlat" id="dlat"><div class="dbusc"><input type="search" id="dbuscar" placeholder="' . h(t('Buscar opció...')) . '" autocomplete="off" aria-label="' . h(t('Buscar opció')) . '">'
        . '<button type="button" class="dplega" id="dplega" title="' . h(t('Amagar la columna')) . '" aria-label="' . h(t('Amagar la columna')) . '">«</button></div>';
@@ -422,7 +423,8 @@ function marc_fi(): void {
   document.addEventListener("click", function (ev) { var a = ev.target.closest("#busuari, #tancar, a[href=\"salir.php\"]");
     if (!a || !document.body.classList.contains("obert") || a.dataset.forca) return;
     ev.preventDefault(); ev.stopImmediatePropagation(); window.erpPregunta(msg, true); }, true);
-  if (b && s) b.addEventListener("click", function () { window.erpPregunta(b.dataset.preg).then(function (si) { if (si) { s.dataset.forca = "1"; s.click(); } }); }); })();</script>';
+  if (b) b.addEventListener("click", function () { if (document.body.classList.contains("obert")) return;
+    window.erpPregunta(b.dataset.preg).then(function (si) { if (!si) return; try { top.__deixaSortir(); } catch (e) {} top.location.href = "salir.php"; }); }); })();</script>';
     // Avís de la primera fila: es mira cada 5 s; clic → una pregunta Sí / No per cada aparell que espera (Sí = autoritzar, No = rebutjar)
     if (pot_entrar('terminal.php')) echo '<script>(function () {
   var b = document.getElementById("avisTerm"), n = document.getElementById("avisTermN"), CS = ' . json_encode(csrf()) . ', ocupat = false, llista = [];
