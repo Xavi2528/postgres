@@ -4,8 +4,9 @@
 declare(strict_types=1);
 
 const MENUS = [
-    'Empresa' => [['Seleccionar', 'empresa.php'], ['Copiar', null], '-', ['Sense Fons', null], ['Series', 'series.php'], ['Tipus d\'IVA', 'tives.php'], '-',
-                  ['Treballadors', 'treballadors.php'], '-', ['Configurar TPV', null], ['Terminal', 'terminal.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], ['Sortir', 'salir.php']],
+    // 2.228 (l'usuari): fora Copiar, Sense Fons i Configurar TPV (no fets)
+    'Empresa' => [['Seleccionar', 'empresa.php'], '-', ['Series', 'series.php'], ['Tipus d\'IVA', 'tives.php'], '-',
+                  ['Treballadors', 'treballadors.php'], '-', ['Terminal', 'terminal.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], ['Sortir', 'salir.php']],
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],   // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals)   // 1.49: fitxes de grups (com FACWIN)   // els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
     // 1.60: comanda → albarà → factura, com les compres · 1.77: 'nova' (fora del semàfor, que va per la posició de les opcions de FACWIN)
     'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], ['Comandes pendents', 'comandes.php', 'nova'], ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Llistat Plantilles', 'llistplan.php', 'nova'],['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
