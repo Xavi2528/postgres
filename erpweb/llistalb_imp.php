@@ -8,7 +8,13 @@ $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : date('Y-m-d');
 // doc: alb (albarans de venda) · fac (factures emeses) · albc (albarans de compra) · com (comandes a proveïdor), com FACWIN (ListAlb, ListAlbc, ListAlbP)
 $DOCS = ['alb' => ['albcab', 'Llistat Albarans'], 'fac' => ['faccabc', 'Llistat Factures'], 'albc' => ['albmc', 'Llistat Albarans de Compra'], 'com' => ['albmped', 'Llistat Comandes'],
-         'facc' => ['facmc', 'Llistat Factures Rebudes']];   // 2.26: factures de compra
+         'facc' => ['facmc', 'Llistat Factures Rebudes'],   // 2.26: factures de compra
+         'comv' => ['comcab', 'Llistat Comandes de Venda']];   // 2.199: comandes de venda (Impressora / Pantalla de comandes.php)
+// 2.199: els filtres de comandes.php (cli, via, est, tie) com els d'aquest llistat
+if (($g['doc'] ?? '') === 'comv') {
+    if ((int)($g['cli'] ?? 0)) $g['cli_i'] = $g['cli_f'] = (int)$g['cli'];
+    if (preg_match('/^[1-9]$/', (string)($g['via'] ?? ''))) $g['via'] = [(string)$g['via']];
+}
 $doc = isset($DOCS[$g['doc'] ?? '']) ? $g['doc'] : 'alb'; [$tc, $titol] = $DOCS[$doc]; $titol = t($titol);
 $fac = $doc === 'fac'; $compra = in_array($doc, ['albc', 'com', 'facc'], true);
 [$tp, $tpk, $tpr] = $compra ? ['proveed', 'g_cod', 'g_des'] : ['clients', 'cli_cod', 'cli_raz'];
@@ -19,6 +25,12 @@ foreach (['cli_i' => 'a.alb_cli >= ?', 'cli_f' => 'a.alb_cli <= ?', 'num_i' => '
 $vies = array_values(array_filter(array_map('intval', (array)($g['via'] ?? [])), fn($v) => $v >= 1 && $v <= 9));
 if ($vies) { $w[] = 'a.alb_via IN (' . implode(',', array_fill(0, count($vies), '?')) . ')'; $p = array_merge($p, array_map('strval', $vies)); }
 $gcli = array_values(array_filter(array_map('intval', (array)($g['gcli'] ?? []))));
+if ($doc === 'comv') {
+    $est = $g['est'] ?? 'tot'; $tie = (int)($g['tie'] ?? 0);
+    if ($est === 'pen') $w[] = "COALESCE(a.alb_fact, '') = ''"; elseif ($est === 'pas') $w[] = "COALESCE(a.alb_fact, '') <> ''";
+    if ($tie === -1) $w[] = 'a.com_tie IS NULL'; elseif ($tie > 0) { $w[] = 'a.com_tie = ?'; $p[] = $tie; }
+    $titol .= ' · ' . t(['pen' => 'Pendents', 'pas' => 'Passades a albarà'][$est] ?? 'Totes');
+}
 if ($gcli && !$compra) { $w[] = 'c.cli_gcli IN (' . implode(',', array_fill(0, count($gcli), '?')) . ')'; $p = array_merge($p, $gcli); }
 $ordN = ['data' => 'Data', 'num' => 'Número', 'codi' => 'Codi', 'alfa' => 'Alfabètic'];
 $ord = isset($ordN[$g['ord'] ?? '']) ? $g['ord'] : 'data';
@@ -39,7 +51,7 @@ $en = fn($x) => number_format((float)$x, 2, '.', ',');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
 $cols = $tip === 'tot'
     ? '<colgroup><col style="width:20mm"><col><col style="width:22mm"><col style="width:28mm"></colgroup><thead><tr><th>' . h(t('Codi')) . '</th><th>' . h(t('Raó Social')) . '</th><th class="n">' . h(t('Albarans')) . '</th><th class="n">' . h(t('Import')) . '</th></tr></thead>'
-    : '<colgroup><col style="width:19mm"><col style="width:20mm"><col style="width:18mm"><col style="width:14mm"><col><col style="width:12mm"><col style="width:13mm"><col style="width:24mm"></colgroup><thead><tr><th>' . h(t('Data')) . '</th><th>' . h(t($compra ? 'Document' : ($fac ? 'Factura' : 'Albarà'))) . '</th><th>' . h(t($compra ? 'Doc. Prov.' : ($fac ? 'Referència' : 'Factura'))) . '</th><th>' . h(t('Codi')) . '</th><th>' . h(t('Raó Social')) . '</th><th class="n">' . h(t('Viatge')) . '</th><th class="n">' . h(t('Dte')) . '</th><th class="n">' . h(t('Import')) . '</th></tr></thead>';
+    : '<colgroup><col style="width:19mm"><col style="width:20mm"><col style="width:18mm"><col style="width:14mm"><col><col style="width:12mm"><col style="width:13mm"><col style="width:24mm"></colgroup><thead><tr><th>' . h(t('Data')) . '</th><th>' . h(t($compra ? 'Document' : ($fac ? 'Factura' : ($doc === 'comv' ? 'Comanda' : 'Albarà')))) . '</th><th>' . h(t($compra ? 'Doc. Prov.' : ($fac ? 'Referència' : ($doc === 'comv' ? 'Albarà' : 'Factura')))) . '</th><th>' . h(t('Codi')) . '</th><th>' . h(t('Raó Social')) . '</th><th class="n">' . h(t('Viatge')) . '</th><th class="n">' . h(t('Dte')) . '</th><th class="n">' . h(t('Import')) . '</th></tr></thead>';
 $cap = function (int $pag) use ($emp, $des, $fin, $dia, $ordN, $ord, $cols, $titol) {
     return '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h(t('Des de') . ' ' . $dia($des) . ' ' . t('a') . ' ' . $dia($fin)) . '</span></div>'
          . '<div class="lemp"><b>' . h((string)($emp['em_nom'] ?? '')) . '</b><span>' . h(t('Per') . ' ' . t($ordN[$ord])) . '</span></div><div class="lpag">' . h(t('Pag.')) . ' ' . $pag . '</div>'
@@ -62,7 +74,7 @@ if ($tip === 'tot') {
         $files[] = $fila($r); $sub += (float)$r['alb_pts']; $nSub++; $total += (float)$r['alb_pts']; $nAlb++;
     }
     if ($tip === 'det' && $antCli !== null) $tancaSub();
-    if ($rs) $files[] = '<tr class="ltot"><td colspan="5">' . h(t('TOTAL')) . ' (' . $nAlb . ' ' . h(t($compra ? 'documents' : 'albarans')) . ')</td><td></td><td></td><td class="n">' . $en($total) . '</td></tr>';
+    if ($rs) $files[] = '<tr class="ltot"><td colspan="5">' . h(t('TOTAL')) . ' (' . $nAlb . ' ' . h(t($compra ? 'documents' : ($doc === 'comv' ? 'comandes' : 'albarans'))) . ')</td><td></td><td></td><td class="n">' . $en($total) . '</td></tr>';
 }
 // Salt de pàgina per client: cada bloc comença pàgina nova
 $blocs = [[]]; foreach ($files as $f) { if ($f === '__SALT__') { $blocs[] = []; continue; } $blocs[count($blocs) - 1][] = $f; }

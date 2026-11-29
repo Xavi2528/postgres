@@ -133,7 +133,7 @@ $dk = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['dk'] ?? ''));   // docu
 $avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="factura.php?k=' . h(rawurlencode($dk)) . '" title="' . h(t('Tornar a obrir aquesta factura')) . '">' . h($msg) . '</a>' : h($msg)) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 finestra('Factures Emeses', 'factura', [
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
-    ['albara', 'Generar Factures', 'href:generar_fac.php?m=pend'], ['llistat', 'Llistat Factures', 'href:llistalb.php?doc=fac'], '|',
+    ['albara', 'Generar Factures', 'href:generar_fac.php?m=pend'], ['llistat', 'Llistat Factures', 'href:llistalb.php?doc=fac&torna=' . rawurlencode('factura.php' . ($nou ? '' : '?k=' . $k))], '|',
     ['imprimir', 'Imprimir', 'id:bimprang'], ['esborrar', 'Esborrar la factura', !$nou && !$bloc ? 'id:besb' : null],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar factura (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);

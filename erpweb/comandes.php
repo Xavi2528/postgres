@@ -40,11 +40,13 @@ try {
 $bots = []; try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) $bots[(int)$r['em_cod']] = trim((string)$r['em_nom']) ?: t('Botiga') . ' ' . (int)$r['em_cod']; } catch (Throwable $e) {}
 head('Comandes de Venda');
 finestra('Comandes de Venda', 'compra', [
-    ['cercar', 'Mostrar', 'id:bmostra'], ['nou', 'Comanda nova', 'href:comanda.php?nou=1'], ['albara', 'Passar a albarà', 'id:bpassar'], ['sortir', 'Sortir', 'href:inici.php'],
-], ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : ''));
+    // 2.199 (l'usuari): Impressora i Pantalla (el llistat amb els filtres de dalt) i, obert des de la comanda, Tornar
+    ['cercar', 'Mostrar', 'id:bmostra'], ['nou', 'Comanda nova', 'href:comanda.php?nou=1'], ['albara', 'Passar a albarà', 'id:bpassar'], '|',
+    ['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ...(boto_tornar() ? ['|', boto_tornar()] : []), ['sortir', 'Sortir', 'href:inici.php'],
+],($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : ''));
 $m = fn($x) => number_format((float)$x, 2, ',', '.');
 ?>
-<form method="get" id="ffil" class="fila filtre" action="comandes.php">
+<form method="get" id="ffil" class="fila filtre" action="comandes.php" data-llistat="llistalb_imp.php"><input type="hidden" name="doc" value="comv"><?= boto_tornar() ? '<input type="hidden" name="torna" value="' . h((string)$_GET['torna']) . '">' : '' ?>
   <fieldset class="caixeta fila"><?php foreach (['pen' => 'Pendents', 'pas' => 'Passades a albarà', 'tot' => 'Totes'] as $k => $v) echo '<label class="k"><input type="radio" name="est" value="' . $k . '"' . ($est === $k ? ' checked' : '') . '> ' . h(t($v)) . '</label>'; ?></fieldset>
   <label class="c"><span><?= h(t('Des de')) ?></span><input type="date" name="des" value="<?= h($des) ?>"></label>
   <label class="c"><span><?= h(t('Fins a')) ?></span><input type="date" name="fin" value="<?= h($fin) ?>"></label>

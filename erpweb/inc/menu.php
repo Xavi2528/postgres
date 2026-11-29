@@ -202,6 +202,23 @@ function pot_entrar(?string $pagina): bool { return !$pagina || !in_array((strin
 function llistat_botons(): array {
     return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['excel', 'Excel', 'id:bxls'], ['csv', 'CSV', 'id:bcsv'], ['sortir', 'Sortir', 'href:inici.php']];
 }
+/** 2.199 (l'usuari): l'usuari actiu (foto i nom) a la dreta del menú; en clicar-hi, «Vols sortir del programa?» (marc_fi). */
+function boto_usuari(): string {
+    $u = (string)($_SESSION['usuari'] ?? '');
+    return '<button type="button" class="busuari" id="busuari" data-preg="' . h(t('Vols sortir del programa?') . ($u !== '' ? ' (' . $u . ')' : '')) . '" title="' . h(t('Usuari actiu') . ' · ' . t('Sortir del programa')) . '">'
+         . (treb_foto_img((int)($_SESSION['treb'] ?? 0), 22) ?: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" class="ico"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>')
+         . '<span>' . h($u !== '' ? $u : t('Usuari')) . '</span></button>';
+}
+/** 2.199 (l'usuari): botó Tornar dels llistats oberts des d'un document (Comandes, Albarans, Factures): ?torna=pagina.php?k=... */
+function boto_tornar(): ?array {
+    $t = (string)($_GET['torna'] ?? '');
+    return $t !== '' && pantalla_valida($t) ? ['ant', 'Tornar', 'href:' . $t] : null;
+}
+/** Botons d'un llistat obert des d'un document: Impressora, Pantalla i Tornar. */
+function llistat_botons_tornar(): array {
+    $t = boto_tornar();
+    return $t ? [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], '|', $t] : llistat_botons();
+}
 /** Finestra de cerca (s'obre amb la lupa o F2): escrivint surt la llista al moment; fletxes i Enter per obrir. */
 function finestra_cerca(string $titol, string $api, string $url, string $placeholder): void {
     echo '<dialog id="dcerca" class="dcerca ample" aria-label="' . h(t($titol)) . '"><div class="ftitol"><b>' . h(t($titol)) . '</b><span class="sp"></span>'
@@ -263,7 +280,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
         $pinta($ops);
         echo '</div></div>';
     }
-    echo '</nav><div class="barra">';
+    echo ($target ? '<span class="sp"></span>' . boto_usuari() : '') . '</nav><div class="barra">';
     foreach (BARRA as [$t, $pg, $ic]) {
         $in = icono($ic) . '<span>' . h(t($t)) . '</span>';
         if ($pg && !pot_entrar($pg)) { echo '<span class="bt off" title="' . h(t('Sense permís')) . '">' . $in . '</span>'; continue; }
@@ -331,7 +348,7 @@ function marc_nou(string $p): void {
     foreach ($menus as $nom => $ops) {
         echo '<button type="button" class="dm" data-m="' . $i++ . '"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="ico">' . (ICONES_MENU[$nom] ?? '') . '</svg><span>' . h(t($nom)) . '</span></button>';
     }
-    echo '<span class="sp"></span><form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
+    echo '<span class="sp"></span>' . boto_usuari() . '<form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
        . '<input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>' . h(t('Exercici')) . '<select name="cambiar_any" onchange="this.form.submit()">';
     $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}
     if (!in_array(any_actual(), $anys, true)) array_unshift($anys, any_actual());
@@ -399,6 +416,9 @@ function marc(string $p): void {
 /** Scripts del final del marc (els dos dissenys): erp.js i l'avís d'aparells que esperen autorització. */
 function marc_fi(): void {
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
+    // 2.199 (l'usuari): l'usuari actiu, a la dreta del menú; en clicar-hi pregunta si es vol sortir del programa (Sí = Sortir de sempre)
+    echo '<script>(function () { var b = document.getElementById("busuari"), s = document.getElementById("tancar"); if (!b || !s) return;
+  b.addEventListener("click", function () { window.erpPregunta(b.dataset.preg).then(function (si) { if (si) s.click(); }); }); })();</script>';
     // Avís de la primera fila: es mira cada 5 s; clic → una pregunta Sí / No per cada aparell que espera (Sí = autoritzar, No = rebutjar)
     if (pot_entrar('terminal.php')) echo '<script>(function () {
   var b = document.getElementById("avisTerm"), n = document.getElementById("avisTermN"), CS = ' . json_encode(csrf()) . ', ocupat = false, llista = [];

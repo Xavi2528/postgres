@@ -7,7 +7,7 @@ $avui = date('Y-m-d'); $ini = date('Y-m-01');
 $doc = in_array($_GET['doc'] ?? '', ['fac', 'albc', 'com', 'facc'], true) ? $_GET['doc'] : 'alb'; $fac = $doc === 'fac'; $compra = in_array($doc, ['albc', 'com', 'facc'], true);
 $titol = ['alb' => 'Llistat Albarans', 'fac' => 'Llistat Factures', 'albc' => 'Llistat Albarans de Compra', 'com' => 'Llistat Comandes', 'facc' => 'Llistat Factures Rebudes'][$doc];   // Llistat Factures = el mateix sobre les factures (com FACWIN)
 head($titol);
-finestra($titol, 'llistat', llistat_botons());
+finestra($titol, 'llistat', llistat_botons_tornar());   // 2.199: obert des del document (?torna=): Impressora, Pantalla i Tornar
 ?>
 <form id="fitxa" class="fitxa llistalb" onsubmit="return false" data-llistat="llistalb_imp.php">
 <input type="hidden" name="doc" value="<?= $doc ?>">

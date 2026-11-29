@@ -842,3 +842,11 @@ body.dbusca .dpanel .dsub:not(:has(.op:not(.dno))){display:none}
 .dres{color:var(--mut);padding:8px}
 body.marc.nou #pantalla{width:auto;min-width:0}
 .dpanel .ico{stroke:#000;flex:none}
+
+/* 2.199: usuari actiu a la dreta del menú (clic = sortir del programa) */
+button.busuari{display:flex;align-items:center;gap:6px;align-self:center;background:var(--ac2);color:#000;border:1px solid #c9b89a;border-radius:16px;padding:3px 12px 3px 6px;margin:2px 6px;font-weight:700;font-size:14px;white-space:nowrap}
+button.busuari:hover{background:#ffe0b3}
+button.busuari .ico{stroke:#000}
+button.busuari img{margin-right:0 !important;border-radius:50% !important;width:24px !important;height:24px !important}
+nav.dmenus button.busuari{background:#fff;border-color:#8aa6c8}
+nav.dmenus button.busuari:hover{background:#e8eff8}
