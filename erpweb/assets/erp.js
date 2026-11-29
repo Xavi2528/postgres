@@ -275,7 +275,7 @@
         else if (r === 'sortir') vesA(desti);
       });
     }
-    document.querySelectorAll('.finestra .feines a[href="inici.php"], .finestra .ftancar.fsortir').forEach(function (a) {   // 2.203: la X fa el Sortir
+    document.querySelectorAll('.finestra .feines a[href="inici.php"], .finestra .ftancar[href="inici.php"]').forEach(function (a) {
       a.addEventListener('click', function (ev) { ev.preventDefault(); surt(a.getAttribute('href')); });
     });
     document.addEventListener('keydown', function (ev) {
@@ -327,7 +327,7 @@
     var form = document.querySelector('form#fitxa'); if (!form || window.__sortidaDoc || form.hasAttribute('data-llistat') || form.hasAttribute('data-no-pregunta')) return;
     var bDesar = document.querySelector('.finestra .feines button.fb[form="fitxa"]');
     // 2.94 (l'usuari, NORMA GENERAL): «el Sortir fa la pregunta, l'EXIT no»: tots els Sortir (a.fsortir), vagin on vagin, i la X
-    document.querySelectorAll('.finestra .feines a[href="inici.php"]:not(.fexit), .finestra .feines a.fsortir, .finestra .ftancar.fsortir').forEach(function (a) {   // 2.203: la X (fsortir) pregunta; amb EXIT (fsensepreg), no
+    document.querySelectorAll('.finestra .feines a[href="inici.php"]:not(.fexit), .finestra .feines a.fsortir, .finestra .ftancar[href="inici.php"]').forEach(function (a) {
       if (a.querySelector('.fexit')) return;
       a.addEventListener('click', function (ev) {
         ev.preventDefault(); ev.stopImmediatePropagation();
