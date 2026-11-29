@@ -55,6 +55,51 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (isset($_POST['foto_pujar']
     } catch (Throwable $e) { error_log('erpweb treb foto: ' . $e->getMessage()); json_out(['error' => $e->getMessage()], 400); }
 }
 
+// ---- 2.233 (l'usuari): HISTORIAL de la persona (pestanya Historial): documents (contracte, baixes laborals...) amb títol, data i 1 o més papers (PDF o foto).
+//      Es desen de seguida (sense Desar), a la carpeta privada: <carpeta dels treballadors>/docs/<codi>/<id>_<n>.<ext>
+function treb_docs_dir(int $c): string { return treb_dir_fotos() . '/docs/' . $c; }
+function treb_doc_fitxers(int $c, int $id): array { $l = glob(treb_docs_dir($c) . '/' . $id . '_*.*') ?: []; natsort($l); return array_values($l); }
+try { ex('CREATE TABLE IF NOT EXISTS treb_docs (id INT NOT NULL AUTO_INCREMENT, g_cod INT NOT NULL, titol VARCHAR(80) NOT NULL, data DATE NULL, creat DATETIME NULL, usuari VARCHAR(40) NULL, PRIMARY KEY (id), KEY (g_cod)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); } catch (Throwable $e) { error_log('erpweb treb_docs: ' . $e->getMessage()); }
+// veure un paper
+if (isset($_GET['doc'])) {
+    $r = q1('SELECT * FROM treb_docs WHERE id = ?', [(int)$_GET['doc']]); $l = $r ? treb_doc_fitxers((int)$r['g_cod'], (int)$r['id']) : [];
+    $fit = $l[max(0, (int)($_GET['n'] ?? 1) - 1)] ?? null; if (!$fit || !is_file($fit)) { http_response_code(404); exit; }
+    $ext = strtolower(pathinfo($fit, PATHINFO_EXTENSION)); $ct = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'][$ext] ?? 'application/octet-stream';
+    header('Content-Type: ' . $ct); header('Content-Length: ' . filesize($fit)); header('Content-Disposition: inline; filename="' . preg_replace('/[^A-Za-z0-9_.-]/', '_', (string)$r['titol']) . '_' . basename($fit) . '"'); header('Cache-Control: private, max-age=600');
+    readfile($fit); exit;
+}
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['doc_accio'])) {
+    csrf_check();
+    try {
+        if (!$cod || !q1('SELECT 1 x FROM trabajo WHERE g_cod = ?', [$cod])) throw new RuntimeException(t('Aquest treballador no existeix.'));
+        $acc = (string)$_POST['doc_accio']; $id = (int)($_POST['doc_id'] ?? 0);
+        if ($acc === 'esborrar') {
+            if (!$id || !q1('SELECT 1 x FROM treb_docs WHERE id = ? AND g_cod = ?', [$id, $cod])) throw new RuntimeException(t('Aquest document no existeix.'));
+            foreach (treb_doc_fitxers($cod, $id) as $x) @unlink($x);
+            ex('DELETE FROM treb_docs WHERE id = ?', [$id]); registre('treb_doc', "esborrar $cod/$id"); json_out(['ok' => 1]);
+        }
+        // pujar un paper: el primer crea el document (títol i data); els següents s'hi afegeixen
+        $fl = $_FILES['paper'] ?? null;
+        if (!$fl || ($fl['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$fl['tmp_name']))
+            throw new RuntimeException(in_array((int)($fl['error'] ?? 0), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? t('El document és massa gran per al servidor.') : t('No ha arribat el document.'));
+        if ((int)$fl['size'] > 20 * 1024 * 1024) throw new RuntimeException(t('El document és massa gran (màx. 20 MB).'));
+        $cap = (string)file_get_contents((string)$fl['tmp_name'], false, null, 0, 8);
+        $ext = str_starts_with($cap, '%PDF') ? 'pdf' : (str_starts_with($cap, "\xFF\xD8\xFF") ? 'jpg' : (str_starts_with($cap, "\x89PNG") ? 'png' : ''));
+        if ($ext === '') throw new RuntimeException(t('Només PDF o fotos (JPG, PNG).'));
+        if (!$id) {
+            $tit = trim((string)($_POST['titol'] ?? '')); if ($tit === '') throw new RuntimeException(t('Posa el títol del document.'));
+            $dat = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['data'] ?? '')) ? $_POST['data'] : date('Y-m-d');
+            ex('INSERT INTO treb_docs (g_cod, titol, data, creat, usuari) VALUES (?,?,?,NOW(),?)', [$cod, mb_substr($tit, 0, 80), $dat, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40)]);
+            $id = (int)db()->lastInsertId();
+        } elseif (!q1('SELECT 1 x FROM treb_docs WHERE id = ? AND g_cod = ?', [$id, $cod])) throw new RuntimeException(t('Aquest document no existeix.'));
+        $dir = treb_docs_dir($cod); if (!is_dir($dir) && !@mkdir($dir, 0750, true)) throw new RuntimeException(t('No s\'ha pogut crear la carpeta dels documents.'));
+        $n = 1; foreach (treb_doc_fitxers($cod, $id) as $x) $n = max($n, (int)preg_replace('/^\d+_(\d+)\..*$/', '$1', basename($x)) + 1);
+        if (!move_uploaded_file((string)$fl['tmp_name'], $dir . '/' . $id . '_' . $n . '.' . $ext)) throw new RuntimeException(t('No s\'ha pogut desar el document.'));
+        registre('treb_doc', "pujar $cod/$id/$n");
+        json_out(['ok' => 1, 'id' => $id, 'n' => $n]);
+    } catch (Throwable $e) { error_log('erpweb treb doc: ' . $e->getMessage()); json_out(['error' => $e->getMessage()], 400); }
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
@@ -201,7 +246,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </div>
 <?php if ($f):
   // 2.230 (l'usuari): Dades · Accés TPV · Accés Oficina · Accés Obrador (nova) · TPV E-Mail
-  echo f_pestanyes(['td' => 'Dades', 'tt' => 'Accés TPV', 'to' => 'Accés Oficina', 'tob' => 'Accés Obrador', 'te' => 'E-mail']);
+  echo f_pestanyes(['td' => 'Dades', 'tt' => 'Accés TPV', 'to' => 'Accés Oficina', 'tob' => 'Accés Obrador', 'te' => 'E-mail', 'th' => 'Historial']);   // 2.233: Historial
   $dies = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
 ?>
 <?php // 2.229 (l'usuari): Dades tot a la mateixa pantalla, en horitzontal i en quadres: Persona · Adreça i contacte · Empresa; a sota, els comentaris ?>
@@ -315,6 +360,55 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   })();
   </script>
 </section>
+
+<?php // 2.233 (l'usuari): HISTORIAL: contracte, baixes laborals... Títol, data i un o més papers; en pujar-ne un, pregunta «Falta algun paper?»
+  $docs = []; try { $docs = q('SELECT * FROM treb_docs WHERE g_cod = ? ORDER BY data DESC, id DESC', [(int)$f['g_cod']]); } catch (Throwable $e) {} ?>
+<section id="th" class="pest" role="tabpanel" hidden>
+ <fieldset class="caixeta thnou"><legend><b><?= h(t('Document nou')) ?></b></legend>
+  <div class="fila" style="gap:12px;align-items:center"><label class="c"><span><?= h(t('Títol')) ?></span><input id="thTit" maxlength="80" style="width:34ch" placeholder="<?= h(t('p. ex. Contracte, Baixa laboral...')) ?>" form="thcap"></label>
+   <label class="c"><span><?= h(t('Data')) ?></span><input type="date" id="thDat" value="<?= date('Y-m-d') ?>" form="thcap"></label>
+   <label class="boto thpuja" style="cursor:pointer">📎 <?= h(t('Pujar el document')) ?><input type="file" id="thFit" accept="application/pdf,image/jpeg,image/png" hidden form="thcap"></label>
+   <span class="mut" id="thEst"></span></div>
+  <p class="mut" style="margin:4px 0 0"><?= h(t('PDF o fotos. Després de cada paper pregunta si en falta algun; es desa de seguida, sense Desar.')) ?></p>
+ </fieldset>
+ <div class="rej" style="max-height:none;margin-top:8px"><table><thead><tr><th><?= h(t('Data')) ?></th><th><?= h(t('Títol')) ?></th><th><?= h(t('Papers')) ?></th><th></th></tr></thead><tbody id="thLl">
+ <?php foreach ($docs as $x) { $fs = treb_doc_fitxers((int)$f['g_cod'], (int)$x['id']); $ps = '';
+     foreach ($fs as $k => $fp) $ps .= '<a class="thpap" href="treballadors.php?doc=' . (int)$x['id'] . '&amp;n=' . ($k + 1) . '" target="_blank" rel="noopener">' . (str_ends_with($fp, '.pdf') ? '📄' : '🖼️') . ' ' . ($k + 1) . '</a> ';
+     echo '<tr><td>' . h($x['data'] ? date('d/m/Y', strtotime((string)$x['data'])) : '') . '</td><td><b>' . h((string)$x['titol']) . '</b>' . (!empty($x['usuari']) ? ' <small class="mut">· ' . h((string)$x['usuari']) . '</small>' : '') . '</td><td>' . ($ps ?: '<span class="mut">—</span>')
+        . '</td><td><button type="button" class="sec thmes" data-id="' . (int)$x['id'] . '" title="' . h(t('Afegir un paper')) . '">📎+</button> <button type="button" class="sec thesb" data-id="' . (int)$x['id'] . '" data-t="' . h((string)$x['titol']) . '" title="' . h(t('Esborrar el document')) . '">✖</button></td></tr>'; }
+   if (!$docs) echo '<tr><td colspan="4" class="mut">' . h(t('Encara no hi ha cap document.')) . '</td></tr>'; ?>
+ </tbody></table></div>
+</section>
+<form id="thcap" hidden onsubmit="return false"></form>
+<script>
+(function () {
+  var fit = document.getElementById('thFit'); if (!fit) return;
+  var tit = document.getElementById('thTit'), dat = document.getElementById('thDat'), est = document.getElementById('thEst');
+  var csrf = document.querySelector('#fitxa input[name="csrf"]').value, cod = <?= (int)$f['g_cod'] ?>, docId = 0;
+  var preg = function (m, avis) { return window.erpPregunta ? window.erpPregunta(m, avis) : Promise.resolve(avis ? alert(m) : confirm(m)); };
+  var acaba = function () { location.href = 'treballadors.php?c=' + cod + '&pest=th'; };
+  var demana = function () {   // «Falta algun paper?»: Sí = un altre; No = queda desat amb el títol i la data
+    preg(<?= json_encode(t('Desat. Falta algun paper d\'aquest document?')) ?>).then(function (si) { if (si) fit.click(); else acaba(); }); };
+  fit.addEventListener('click', function (ev) { if (!docId && tit.value.trim() === '') { ev.preventDefault(); preg(<?= json_encode(t('Posa primer el títol del document.')) ?>, true).then(function () { tit.focus(); }); } });
+  fit.addEventListener('cancel', function () { if (docId) acaba(); });   // ha dit que faltava un paper però no n'ha triat cap: queda com està
+  fit.addEventListener('change', function () { var fl = fit.files[0]; if (!fl) { if (docId) acaba(); return; }
+    var fd = new FormData(); fd.append('csrf', csrf); fd.append('doc_accio', 'pujar'); fd.append('doc_id', docId || ''); fd.append('titol', tit.value.trim()); fd.append('data', dat.value); fd.append('paper', fl);
+    est.textContent = <?= json_encode(t('Pujant...')) ?>; fit.value = '';
+    fetch('treballadors.php?c=' + cod, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+      .then(function (j) { if (j.error) throw new Error(j.error); docId = j.id; est.textContent = <?= json_encode(t('Papers pujats:')) ?> + ' ' + j.n; demana(); })
+      .catch(function (e) { est.textContent = ''; preg(e.message || 'Error', true).then(function () { if (docId) demana(); }); }); });
+  document.getElementById('thLl').addEventListener('click', function (ev) {
+    var m = ev.target.closest('.thmes'); if (m) { docId = +m.dataset.id; fit.click(); return; }
+    var b = ev.target.closest('.thesb'); if (!b) return;
+    preg(<?= json_encode(t('Esborrar el document')) ?> + ' «' + b.dataset.t + '» ' + <?= json_encode(t('i tots els seus papers?')) ?>).then(function (si) { if (!si) return;
+      var fd = new FormData(); fd.append('csrf', csrf); fd.append('doc_accio', 'esborrar'); fd.append('doc_id', b.dataset.id);
+      fetch('treballadors.php?c=' + cod, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+        .then(function (j) { if (j.error) throw new Error(j.error); acaba(); }).catch(function (e) { preg(e.message, true); }); }); });
+  // en tornar després de pujar, obre la pestanya Historial
+  if (/[?&]pest=th\b/.test(location.search)) { var p = document.querySelector('.pestanyes [data-p="th"]'); if (p) p.click(); }
+})();
+</script>
+<style>.thpuja{padding:6px 14px;background:linear-gradient(#e9f7ea,#c8e9cb);color:#000;border:2px solid #2e7d32;border-radius:8px;font:700 14px system-ui}.thpap{margin-right:6px;text-decoration:none;color:#000;font-weight:700}</style>
 
 <?php // 2.230 (l'usuari): pestanya «E-mail»: el correu de l'Oficina (llistats) i el del TPV, un quadre al costat de l'altre ?>
 <section id="te" class="pest" role="tabpanel" hidden><div class="tdades">
