@@ -545,6 +545,18 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
     carrega().then(function (l) { if (!menu || eraPrimer) return;
       if (l.length === 1) { if (l[0].c !== cur) tria(l[0].c); return; }
       if (l.length > 1) obreTria(true); }); });
+  // 2.208: TARGETA RFID (el lector escriu el número de pressa i un Intro): si és dins, passa a treballar ell; si no, se li fitxa l\'entrada i treballa ell
+  (function () { var buf = "", t0 = 0;
+    document.addEventListener("keydown", function (ev) { var ara = Date.now();
+      if (ev.key === "Enter") { if (buf.length >= 4 && ara - t0 < 150) { ev.preventDefault(); ev.stopImmediatePropagation(); var codi = buf; buf = ""; if (D.open) { D.close(); clau = ""; }
+          var fd = new FormData(); fd.append("csrf", B.dataset.csrf); fd.append("rfid", codi); fd.append("nomes", "entrar");
+          fetch("obpres.php", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d.error) { window.erpPregunta(d.error, true); return; }
+            carrega().then(function () { posaCur(d.cur); if (TD.open) TD.close(); if (/ENTRADA/.test(d.msg)) window.erpPregunta(d.msg, true); }); }).catch(function () {});
+          return; }
+        buf = ""; return; }
+      if (ev.key.length !== 1) return;
+      if (ara - t0 > 80) buf = ""; buf += ev.key; t0 = ara; }, true); })();
   carrega(); setInterval(function () { if (!TD.open && !D.open) carrega(); }, 30000);
 })();</script>';
 }function marc_obrador(string $p): void {

@@ -41,13 +41,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') !== 'tr
     try {
         pres_taula();
         $c = (int)($_POST['c'] ?? 0); $clau = $N($_POST['clau'] ?? '');
+        // 2.208 (l'usuari): TARGETA RFID: el lector l'«escriu» com un teclat; la targeta identifica el treballador i no cal la clau
+        $rfid = strtoupper((string)preg_replace('/\s+/', '', (string)($_POST['rfid'] ?? '')));
+        if ($rfid !== '') {
+            try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_rfid'")) ex('ALTER TABLE trabajo ADD COLUMN g_rfid VARCHAR(40) NULL'); } catch (Throwable $e) {}
+            $rr = q1('SELECT g_cod FROM trabajo WHERE UPPER(g_rfid) = ? AND (g_baja IS NULL OR g_baja > CURDATE()) LIMIT 1', [$rfid]);
+            if (!$rr) { usleep(400000); throw new RuntimeException(t('Targeta no coneguda. Posa-la a la fitxa del treballador (Targeta RFID).')); }
+            $c = (int)$rr['g_cod'];
+        }
         $t = null; foreach (pres_treballadors() as $x) if ((int)$x['g_cod'] === $c) $t = $x; if (!$t) foreach (pres_actius() as $x) if ((int)$x['g_cod'] === $c) $t = $x;   // 2.205: també el que ha entrat al programa
+        if (!$t && $rfid !== '') $t = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore FROM trabajo WHERE g_cod = ?', [$c]);   // amb targeta, qualsevol treballador d'alta
         if (!$t) throw new RuntimeException(t('Treballador no vàlid.'));
+        // amb la targeta a dalt (marc), només ENTRAR o fer-lo treballar: la sortida es fitxa a Presència o amb 🚪
+        if ($rfid !== '' && ($_POST['nomes'] ?? '') === 'entrar' && !empty($t['g_act'])) {
+            $_SESSION['ob_jo'] ??= (int)($_SESSION['treb'] ?? 0); $_SESSION['treb'] = $c; $_SESSION['usuari'] = trim((string)$t['g_des']);
+            json_out(['ok' => 1, 'cur' => $c, 'msg' => '👤 ' . trim((string)$t['g_des'])]);
+        }
         // fre contra provar claus: 5 errors → 5 minuts (la llau mestra sempre obre)
         $fre = $_SESSION['pres_fre'] ?? ['n' => 0, 't' => 0];
-        if ($fre['n'] >= 5 && time() - $fre['t'] < 300 && !es_maestra($clau)) throw new RuntimeException(t('Massa intents. Espera 5 minuts.'));
+        if ($rfid === '' && $fre['n'] >= 5 && time() - $fre['t'] < 300 && !es_maestra($clau)) throw new RuntimeException(t('Massa intents. Espera 5 minuts.'));
         $cla = trim((string)(q1('SELECT g_cla FROM trabajo WHERE g_cod = ?', [$c])['g_cla'] ?? ''));
-        if (!es_maestra($clau)) {
+        if ($rfid === '' && !es_maestra($clau)) {
             if ($cla === '') throw new RuntimeException($t['g_des'] . ': ' . t('no té Clau. Posa-la a Treballadors › Dades › Clau.'));
             if ($clau === '' || !hash_equals($cla, $clau)) { $_SESSION['pres_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException(t('Clau incorrecta.')); }
         }
@@ -55,8 +69,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') !== 'tr
         $nom = trim((string)$t['g_des']);
         if (empty($t['g_act'])) {                                         // ENTRADA
             ex('UPDATE trabajo SET g_act = 1, g_fec = ?, g_hore = ? WHERE g_cod = ?', [date('Y-m-d'), date('H:i:s'), $c]);
-            registre('presencia_entrada', "$c $nom");
-            json_out(['ok' => 1, 'msg' => '✔ ' . $nom . ': ' . t('ENTRADA') . ' ' . date('H:i')]);
+            registre('presencia_entrada', "$c $nom" . ($rfid !== '' ? ' (RFID)' : ''));
+            if ($rfid !== '' && ($_POST['nomes'] ?? '') === 'entrar') { $_SESSION['ob_jo'] ??= (int)($_SESSION['treb'] ?? 0); $_SESSION['treb'] = $c; $_SESSION['usuari'] = $nom; }   // a dalt: entra i treballa ell
+            json_out(['ok' => 1, 'cur' => $c, 'msg' => '✔ ' . $nom . ': ' . t('ENTRADA') . ' ' . date('H:i')]);
         }
         db()->beginTransaction();                                         // SORTIDA: la jornada passa a jornadap
         if (!empty($t['g_fec']) && !empty($t['g_hore']))
@@ -211,6 +226,17 @@ head('Presència');
     fetch('obpres.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { avis(d.error, true); return; }
       avis(d.msg); setTimeout(function () { location.reload(); }, 1500); }).catch(function () { avis(es ? 'No se ha podido fichar.' : "No s'ha pogut fitxar.", true); }); }
+  // 2.208: TARGETA RFID: el lector escriu el número de pressa i un Intro → es fitxa l'entrada o la sortida d'aquell treballador, sense clau
+  (function () { var buf = '', t0 = 0;
+    document.addEventListener('keydown', function (ev) { var ara = Date.now();
+      if (ev.key === 'Enter') { if (buf.length >= 4 && ara - t0 < 150) { ev.preventDefault(); ev.stopImmediatePropagation(); var codi = buf; buf = ''; if (D.open) D.close(); clau = ''; pinta();
+          var fd = new FormData(); fd.append('csrf', A.dataset.csrf); fd.append('rfid', codi);
+          fetch('obpres.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d.error) { avis(d.error, true); return; } avis(d.msg); setTimeout(function () { location.reload(); }, 1500); }).catch(function () { avis(es ? 'No se ha podido fichar.' : "No s'ha pogut fitxar.", true); });
+          return; }
+        buf = ''; return; }
+      if (ev.key.length !== 1) return;
+      if (ara - t0 > 80) buf = ''; buf += ev.key; t0 = ara; }, true); })();
   document.getElementById('pClauK').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
     if (k === 'X') { if (clau) { clau = ''; pinta(); } else D.close(); return; }
     if (k === 'OK') { envia(); return; }

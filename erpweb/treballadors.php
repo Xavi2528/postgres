@@ -8,11 +8,14 @@ require __DIR__ . '/inc/form.php';
 require_login();
 treb_taula();   // columnes g_clw i g_emps (2.109)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_vser'")) ex('ALTER TABLE trabajo ADD COLUMN g_vser TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb g_vser: ' . $e->getMessage()); }
+// 2.208 (l'usuari): targeta RFID del treballador (el lector la «escriu» com un teclat): fitxa sense posar la clau
+try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_rfid'")) ex('ALTER TABLE trabajo ADD COLUMN g_rfid VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb g_rfid: ' . $e->getMessage()); }
 
 const CAMPS_TRAB = [
     'g_des' => ['t', 25], 'g_bmp' => ['t', 50], 'g_tpv' => ['b'], 'g_ob' => ['b'], 'g_ofi' => ['b'], 'g_alta' => ['d'], 'g_baja' => ['d'],
     // Dades
     'g_des1' => ['t', 40], 'g_dom' => ['t', 35], 'g_pob' => ['t', 25], 'g_cpo' => ['t', 5], 'g_cat' => ['t', 35], 'g_dni' => ['t', 12],
+    'g_rfid' => ['t', 40],   // 2.208
     'g_te1' => ['t', 12], 'g_te2' => ['t', 12], 'g_avis' => ['b'], 'g_iban' => ['t', 24], 'g_cenc' => ['k'], 'g_cen' => ['k'], 'g_com1' => ['t', 75], 'g_com2' => ['t', 75],
     // TPV
     'g_caj' => ['b'], 'g_tra' => ['l', [1, 2, 3, 4]], 'g_preu' => ['m'],
@@ -63,6 +66,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             db()->beginTransaction();
             $priv = veu_serie();                                                 // permís de privacitat (filtre de sèrie i claus)
             $campsT = CAMPS_TRAB; if (!$priv) unset($campsT['g_vser']);          // sense permís no es pot donar ni treure
+            // 2.208: la targeta RFID no pot ser de dos treballadors
+            $_POST['g_rfid'] = strtoupper(trim(preg_replace('/\s+/', '', (string)($_POST['g_rfid'] ?? ''))));
+            if ($_POST['g_rfid'] !== '' && ($alt = q1('SELECT g_cod, g_des FROM trabajo WHERE UPPER(g_rfid) = ? AND g_cod <> ? LIMIT 1', [$_POST['g_rfid'], $cod])))
+                throw new RuntimeException('Aquesta targeta RFID ja és del treballador ' . $alt['g_cod'] . ' ' . trim((string)$alt['g_des']) . '.');
             f_guardar('trabajo', $campsT, 'g_cod = ?', [$cod]);
             // 2.109 (l'usuari): empreses on pot entrar (codis separats per comes; buit = totes). Han d'existir.
             if (array_key_exists('g_emps', $_POST)) {
@@ -155,7 +162,9 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <section id="td" class="pest" role="tabpanel"><div class="dues"><div>
   <?= f_txt('g_des1', 'Nom 1', $f, 40, 36) ?><?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 7, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="g_cla" value="" maxlength="7" inputmode="numeric" pattern="\d{4,7}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?php
   // 1.41 (l'usuari): claus de 4 a 7 xifres (la llave maestra en té 8 o més i no hi pot coincidir); les d'abans més llargues encara entren però s'han de canviar
-  if (strlen(trim((string)($f['g_cla'] ?? ''))) > 7) echo '<p class="err" style="margin:2px 0">' . h(t('Aquesta clau té més de 7 xifres: canvia-la per una de 4 a 7.')) . '</p>'; ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
+  if (strlen(trim((string)($f['g_cla'] ?? ''))) > 7) echo '<p class="err" style="margin:2px 0">' . h(t('Aquesta clau té més de 7 xifres: canvia-la per una de 4 a 7.')) . '</p>'; ?>
+  <?= f_txt('g_rfid', 'Targeta RFID', $f, 40, 24, ' data-rfid="1" autocomplete="off" title="' . h(t('Clica aquí i passa la targeta pel lector')) . '"') ?><small class="ajuda"><?= h(t('Clica a la casella i passa la targeta pel lector. Amb la targeta es fitxa sense posar la clau.')) ?></small>
+  <script>document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target && ev.target.dataset && ev.target.dataset.rfid) ev.preventDefault(); }, true);</script><?php ?><?= f_txt('g_dom', 'Domicili', $f, 35, 36) ?>
   <div class="fila"><?= f_txt('g_pob', 'Població', $f, 25, 30) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>
   <?= f_txt('g_cat', 'Categoria', $f, 35, 36) ?><?= f_txt('g_dni', 'DNI', $f, 12, 12) ?>
   <div class="fila"><?= f_txt('g_te1', 'Telèfon', $f, 12, 13) ?><?= f_txt('g_te2', '', $f, 12, 13) ?></div>
