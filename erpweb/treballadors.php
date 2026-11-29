@@ -261,16 +261,18 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
  <div class="tltrebs" id="tlcos">
  <?php foreach ($llT as $r) { $bx = !empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d');
      $cls = (!empty($r['g_tpv']) ? ' f-tpv' : '') . (!empty($r['g_ofi']) ? ' f-ofi' : '') . (!empty($r['g_ob']) ? ' f-ob' : '') . ((int)($r['g_tra'] ?? 0) === 4 ? ' f-ext' : '');
-     echo '<a class="tltreb' . $cls . ($bx ? ' tlbaixa' : '') . '" href="treballadors.php?c=' . (int)$r['g_cod'] . '">' . (treb_foto_img((int)$r['g_cod'], 40) ?: '<span class="ic">👤</span>')
-        . '<b>' . h(trim((string)$r['g_des']) ?: '#' . (int)$r['g_cod']) . '</b><small>' . (int)$r['g_cod'] . ($bx ? ' · ' . h(t('Baixa')) : '') . '</small></a>'; }
-   if (!$llT) echo '<p class="mut">' . h(t('Encara no hi ha cap treballador.')) . '</p>'; ?>
+     // 2.211 (l'usuari): rectangles només amb el nom (sense codi ni foto), que en càpiguen 40-60
+     echo '<a class="tltreb' . $cls . ($bx ? ' tlbaixa' : '') . '" data-c="' . (int)$r['g_cod'] . '" href="treballadors.php?c=' . (int)$r['g_cod'] . '"' . ($bx ? ' title="' . h(t('Baixa')) . '"' : '') . '>'
+        . h(trim((string)$r['g_des']) ?: '#' . (int)$r['g_cod']) . '</a>'; }
+   // 2.211 (l'usuari: «mira si caben aunque estén vacíos»): rectangles buits fins a 60 per veure com queda
+   for ($i = count($llT); $i < 60; $i++) echo '<span class="tlbuit"></span>'; ?>
  </div>
 </div>
 <script>
 (function () {
   var f = document.getElementById('tlfil'), cos = document.getElementById('tlcos'), fil = 'tots';
   function aplica() { var q = f.value.trim().toLowerCase();
-    cos.querySelectorAll('.tltreb').forEach(function (a) { a.hidden = (fil !== 'tots' && !a.classList.contains('f-' + fil)) || (q !== '' && a.textContent.toLowerCase().indexOf(q) < 0); }); }
+    cos.querySelectorAll('.tltreb').forEach(function (a) { a.hidden = (fil !== 'tots' && !a.classList.contains('f-' + fil)) || (q !== '' && a.textContent.toLowerCase().indexOf(q) < 0 && a.dataset.c.indexOf(q) !== 0); }); }
   f.addEventListener('input', aplica);
   document.getElementById('tlfiltres').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; fil = b.dataset.f;
     this.querySelectorAll('button').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); aplica(); });
@@ -286,14 +288,13 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tlcap input{flex:1;font-size:15px;padding:6px 10px}
 .tllista .tlnou{background:#c8e9cb;color:#000;border:1px solid #2e7d32;border-radius:8px;padding:6px 14px;font-weight:700;text-decoration:none;white-space:nowrap}
 .tllista .tlfiltres{display:flex;gap:8px;flex-wrap:wrap}
-.tllista .tlfiltres button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:96px;padding:8px 12px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:12px;font:700 15px system-ui;cursor:pointer}
-.tllista .tlfiltres button .ic{font-size:26px}
+.tllista .tlfiltres button{display:flex;align-items:center;gap:6px;padding:5px 12px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:12px;font:700 15px system-ui;cursor:pointer}
+.tllista .tlfiltres button .ic{font-size:22px}
 .tllista .tlfiltres button.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
-.tllista .tltrebs{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start;padding:2px}
-.tllista .tltreb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 6px;min-height:118px;text-align:center;background:linear-gradient(#fff,#ece6d7);border:2px solid #cfc8b3;border-radius:12px;color:#000;text-decoration:none}
+.tllista .tltrebs{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));grid-auto-rows:30px;gap:5px;align-content:start;padding:2px}
+.tllista .tltreb,.tllista .tlbuit{display:flex;align-items:center;justify-content:center;padding:0 8px;text-align:center;background:linear-gradient(#fff,#ece6d7);border:2px solid #cfc8b3;border-radius:8px;color:#000;text-decoration:none;font:700 14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tllista .tlbuit{background:#faf8f2;border-style:dashed;border-color:#e0dacb}
 .tllista .tltreb:hover,.tllista .tltreb:focus{border-color:#2e7d32;background:linear-gradient(#f4fbf4,#dcefdc);outline:none}
-.tllista .tltreb .ic{font-size:34px}.tllista .tltreb b{font:700 17px system-ui}.tllista .tltreb small{font:600 13px system-ui;color:#555}
-.tllista .tltreb img{width:40px !important;height:51px !important;margin:0 !important}
 .tllista .tltreb.tlbaixa{opacity:.55}
 .tllista .tltreb[hidden]{display:none}
 .tfoto{display:flex;flex-direction:column;align-items:center;gap:6px}
