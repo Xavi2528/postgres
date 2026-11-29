@@ -58,6 +58,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (isset($_POST['foto_pujar']
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
+        // 2.231 (l'usuari): la X de dalt esborra el treballador, amb contrasenya (d'un administrador o la llau mestra)
+        if (($_POST['accio'] ?? '') === 'esborrar' && $cod > 0) {
+            $cla = trim((string)($_POST['clau_adm'] ?? ''));
+            if ($cla === '') throw new RuntimeException('Per esborrar un treballador cal la contrasenya d\'un administrador.');
+            if (freno_bloqueado('cod') && !es_maestra($cla)) throw new RuntimeException('Massa intents. Espera 15 minuts o escriu la llave mestra.');
+            $qui = es_maestra($cla) ? 'llau mestra' : '';
+            if ($qui === '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE COALESCE(g_vser, 0) = 1 AND (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> ''") as $w)
+                if (hash_equals(trim((string)$w['g_cla']), $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
+            if ($qui === '') { freno_fallo('cod'); usleep(600000); throw new RuntimeException('Contrasenya incorrecta o sense permís d\'administrador.'); }
+            freno_ok('cod');
+            // el registre de jornada s'ha de guardar 4 anys: si té fitxatges d'aquests anys, no s'esborra (posa-li la data de baixa)
+            $des4 = date('Y-m-d', strtotime('-4 years')); $te = false;
+            foreach (['t60pres', 'jornadap', 'jornada'] as $tb) { try { if (q1("SELECT 1 x FROM $tb WHERE g_cod = ? AND g_fec >= ? LIMIT 1", [$cod, $des4])) { $te = true; break; } } catch (Throwable $e) {} }
+            if ($te) throw new RuntimeException('Aquest treballador té fitxatges dels últims 4 anys i el registre de jornada s\'ha de guardar: no es pot esborrar. Posa-li la Data Baixa.');
+            ex('DELETE FROM trabajo WHERE g_cod = ?', [$cod]);
+            if (is_file(treb_foto($cod))) @unlink(treb_foto($cod));
+            registre('treballador', "esborrar $cod ($qui)");
+            header('Location: treballadors.php?esb=' . $cod); exit;
+        }
         if (isset($_POST['alta'])) {
             $nc = trim((string)($_POST['nou_cod'] ?? ''));
             $nc = $nc === '' ? (int)(q1('SELECT COALESCE(MAX(g_cod), 0) + 1 m FROM trabajo')['m'] ?? 1) : (int)$nc;
@@ -113,6 +132,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb treballadors: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['alta'])) $msg = 'Treballador donat d\'alta: completa la fitxa i desa.';
+if (isset($_GET['esb'])) $msg = 'Treballador esborrat.';
 $f = [];
 // Com els albarans i les altres fitxes (21/11/2026): s'entra en blanc amb el cursor al Codi; codi existent = modificar, codi nou = alta
 if (!$nou && $cod) {
@@ -125,8 +145,9 @@ $seg = q1('SELECT MIN(g_cod) c FROM trabajo WHERE g_cod > ?', [$f ? $cod : 0])['
 head('Treballadors');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Treballadors', 'clients', array_values(array_filter([
-    ['pdf', 'Llistat PDF'], ['llistat', 'Llistat Treballadors'], web_real() ? null : ['obrir', 'Usuaris i claus (proves)', veu_serie() ? 'href:treb_claus.php' : null], ['nou', 'Alta Treballador', 'href:treballadors.php?nou=1'], ['esborrar', 'Esborrar'],
-    ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'],
+    // 2.231 (l'usuari): fora el PDF, la lupa, el llistat i el +; la X esborra (amb contrasenya)
+    web_real() ? null : ['obrir', 'Usuaris i claus (proves)', veu_serie() ? 'href:treb_claus.php' : null], ['esborrar', 'Esborrar el treballador (amb contrasenya)', (!$nou && $f) ? 'id:besb' : null],
+    ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'],
     // 22/11/2026: només l'administrador. 25/11/2026 (l'usuari): icona d'usuaris actius a dalt, amb Botiga / Oficina / Obrador
     // 25/11/2026: «Treballadors actius» per a tothom qui és aquí (abans només l'administrador i no sortia); «Usuaris actius» (aparell i IP), només l'administrador
     '|', ['treb_actius', 'Treballadors actius: on són i a quina hora han entrat', 'href:actius.php?v=treb&de=treballadors'],
@@ -366,11 +387,11 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
  <?php foreach ([
    ['1. Entrar', "En entrar, el Codi és buit i a la dreta surt la llista dels treballadors en caselles (6 columnes x 12 files). Clica un nom per obrir la seva fitxa, o escriu el codi i prem Enter. Amb el buscador es troben pel nom o pel codi."],
    ['2. Botons de la llista', "Actius: els que treballen ara (amb presència a una botiga, a l'Obrador o a l'Oficina). Botiga, Oficina, Obrador, Externs: els d'aquell tipus. Baixes: només els de baixa. Tots: tots els de l'empresa, sense els de baixa. Impressió: Pantalla o Impressora, el llistat dels que es veuen amb on són ara, l'hora d'entrada i l'horari d'avui."],
-   ['3. Nou treballador', "«Nou treballador» (o la icona del full amb el +) proposa el número següent; el pots canviar per un altre que no existeixi. Posa el nom i desa."],
+   ['3. Nou treballador', "«Nou treballador» (a la llista, al costat del buscador) proposa el número següent; el pots canviar per un altre que no existeixi. Posa el nom i desa."],
    ['4. Capçalera de la fitxa', "Codi, Nom, Data alta, Data baixa i les caselles Tenda, Obrador, Oficina i Extern (on treballa). A la dreta, la foto: «Foto» per posar-la o canviar-la (es desa de seguida) i ✖ per treure-la. Les fletxes passen a l'anterior i al següent."],
    ['5. Extern', "Marcant Extern surt el Proveïdor: escriu el codi (surt el nom) o clica la casella buida (o F2) per cercar-lo. Sense proveïdor l'extern no es pot desar. Si treus Extern, pregunta si és una Baixa (posa la data d'avui) o un Canvi de categoria (tria el Tipus a la pestanya TPV)."],
    ['6. Pestanyes', "Dades: nom complet, clau (de 4 a 7 xifres; per canviar-la s'escriu la nova), targeta RFID, adreça, DNI, telèfons, IBAN, botiga, centre de cost i comentaris. TPV: què pot fer a la botiga (verd = pot, vermell = no; clica per canviar), Tipus, preu de l'hora extra i l'horari de cada dia. Oficina: els permisos de l'Oficina. TPV E-Mail: el correu."],
-   ['7. Icones de dalt', "Lupa: cercar un treballador. Full amb +: alta. X: esborrar. ✓: desar (Ctrl+S). Persona amb rellotge: Treballadors actius (on són i a quina hora han entrat). Llibre amb rellotge: Llibre registre de jornada (un full per treballador i mes, amb les entrades, sortides, hores i les signatures; s'ha de guardar 4 anys). Franges de colors: Conceptes de jornada (general, diumenge, vacances...). Triangle groc: Incidències (concepte Urgent / Important / Avís / Informe; de qui és: treballador, client, proveïdor, tenda o oficina, amb el seu buscador; data inicial, data final o «Sense final» si és un problema del moment, la descripció i una foto). Porta: sortir (pregunta si vols desar)."],
+   ['7. Icones de dalt', "X: esborrar el treballador (pregunta i demana la contrasenya d'un administrador o la llau mestra; si té fitxatges dels últims 4 anys no es pot esborrar, posa-li la Data Baixa). ✓: desar (Ctrl+S). Persona amb rellotge: Treballadors actius (on són i a quina hora han entrat). Llibre amb rellotge: Llibre registre de jornada (un full per treballador i mes, amb les entrades, sortides, hores i les signatures; s'ha de guardar 4 anys). Franges de colors: Conceptes de jornada (general, diumenge, vacances...). Triangle groc: Incidències (concepte Urgent / Important / Avís / Informe; de qui és: treballador, client, proveïdor, tenda o oficina, amb el seu buscador; data inicial, data final o «Sense final» si és un problema del moment, la descripció i una foto). Porta: sortir (pregunta si vols desar)."],
  ] as [$tt, $tx]) echo '<p><b>' . h(t($tt)) . '</b><br>' . h(t($tx)) . '</p>'; ?>
 </div></div>
 <style>
@@ -417,6 +438,27 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tfmarc img{width:100%;height:100%;object-fit:cover}
 .tfbot{display:flex;gap:6px}.tfbot .boto{cursor:pointer;padding:3px 10px}
 </style>
+<?php if (!$nou && $f): ?>
+<form method="post" id="fesbT" action="treballadors.php?c=<?= (int)$cod ?>" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="esborrar"><input type="hidden" name="clau_adm" id="fesbTc"></form>
+<script>
+// 2.231 (l'usuari): la X esborra el treballador: pregunta i demana la contrasenya d'un administrador (o la llau mestra)
+(function () {
+  var b = document.getElementById('besb'); if (!b) return;
+  var nom = <?= json_encode((int)$cod . ' - ' . trim((string)($f['g_des'] ?? '')), JSON_UNESCAPED_UNICODE) ?>;
+  b.addEventListener('click', function () {
+    (window.erpPregunta ? window.erpPregunta(<?= json_encode(t('Esborrar el treballador')) ?> + ' ' + nom + '?') : Promise.resolve(confirm(nom))).then(function (si) { if (!si) return;
+      var d = document.createElement('dialog'); d.className = 'dclau';
+      d.innerHTML = '<form method="dialog"><p><b></b></p><p class="mut"></p><input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="font-size:16px;width:100%"><p style="text-align:right;margin:10px 0 0"><button value="no"></button> <button value="si"></button></p></form>';
+      d.querySelector('b').textContent = <?= json_encode(t('Contrasenya de l\'administrador')) ?>;
+      d.querySelector('p.mut').textContent = <?= json_encode(t('Per esborrar un treballador, contrasenya d\'un administrador o la llau mestra.')) ?>;
+      d.querySelector('button[value=no]').textContent = <?= json_encode(t('Cancel·lar')) ?>; d.querySelector('button[value=si]').textContent = <?= json_encode(t('Esborrar')) ?>;
+      document.body.appendChild(d); var inp = d.querySelector('input');
+      d.addEventListener('close', function () { var v = d.returnValue === 'si' ? inp.value : ''; d.remove(); if (!v) return;
+        document.getElementById('fesbTc').value = v; try { window.__deixaSortir && window.__deixaSortir(); } catch (e) {} document.getElementById('fesbT').submit(); });
+      d.showModal(); inp.focus(); }); });
+})();
+</script>
+<?php endif; ?>
 <script>
 // 2.217 (l'usuari): casella Extern a dalt = Tipus «Extern» (pestanya TPV). En treure-la: «lo normal es baixa, o cambio de categoria».
 (function () {
