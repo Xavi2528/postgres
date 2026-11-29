@@ -248,29 +248,35 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </div></div></section>
 <?php else:
   // 2.209 (l'usuari): en entrar (codi en blanc), a la meitat dreta la llista dels treballadors per triar-ne un, i el botó Nou
-  $llT = []; try { $llT = q('SELECT g_cod, g_des, g_tpv, g_ob, g_ofi, g_baja FROM trabajo ORDER BY g_cod'); } catch (Throwable $e) {}
+  $llT = []; try { $llT = q('SELECT g_cod, g_des, g_tpv, g_ob, g_ofi, g_tra, g_baja FROM trabajo ORDER BY g_des, g_cod'); } catch (Throwable $e) {}
+  // 2.210 (l'usuari: «com a l'obrador»): icones grans com la Presència de l'Obrador, i a sota del buscador: Tots / Botiga / Oficina / Obrador / Externs
 ?>
 <div class="tllista">
  <div class="tlcap"><input type="search" id="tlfil" placeholder="<?= h(t('Buscar per nom o codi...')) ?>" autocomplete="off" aria-label="<?= h(t('Buscar treballador')) ?>">
   <a class="tlnou" href="treballadors.php?nou=1">➕ <?= h(t('Nou treballador')) ?></a></div>
- <div class="rej"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('TPV')) ?></th><th><?= h(t('Obrador')) ?></th><th><?= h(t('Oficina')) ?></th><th><?= h(t('Baixa')) ?></th></tr></thead><tbody id="tlcos">
+ <div class="tlfiltres" id="tlfiltres" role="group" aria-label="<?= h(t('Quins treballadors')) ?>">
+  <?php foreach (['tots' => ['👥', 'Tots'], 'tpv' => ['🏪', 'Botiga'], 'ofi' => ['🏢', 'Oficina'], 'ob' => ['🏭', 'Obrador'], 'ext' => ['🧑‍🔧', 'Externs']] as $k => [$ic, $nm])
+      echo '<button type="button" data-f="' . $k . '"' . ($k === 'tots' ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?>
+ </div>
+ <div class="tltrebs" id="tlcos">
  <?php foreach ($llT as $r) { $bx = !empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d');
-     echo '<tr class="tlfila' . ($bx ? ' tlbaixa' : '') . '" data-url="treballadors.php?c=' . (int)$r['g_cod'] . '" tabindex="0"><td class="n">' . (int)$r['g_cod'] . '</td><td>' . h(trim((string)$r['g_des'])) . '</td>'
-        . '<td>' . (!empty($r['g_tpv']) ? '✔' : '') . '</td><td>' . (!empty($r['g_ob']) ? '✔' : '') . '</td><td>' . (!empty($r['g_ofi']) ? '✔' : '') . '</td><td>' . ($bx ? h(date('d/m/Y', strtotime((string)$r['g_baja']))) : '') . '</td></tr>'; }
-   if (!$llT) echo '<tr><td colspan="6" class="mut">' . h(t('Encara no hi ha cap treballador.')) . '</td></tr>'; ?>
- </tbody></table></div>
+     $cls = (!empty($r['g_tpv']) ? ' f-tpv' : '') . (!empty($r['g_ofi']) ? ' f-ofi' : '') . (!empty($r['g_ob']) ? ' f-ob' : '') . ((int)($r['g_tra'] ?? 0) === 4 ? ' f-ext' : '');
+     echo '<a class="tltreb' . $cls . ($bx ? ' tlbaixa' : '') . '" href="treballadors.php?c=' . (int)$r['g_cod'] . '">' . (treb_foto_img((int)$r['g_cod'], 40) ?: '<span class="ic">👤</span>')
+        . '<b>' . h(trim((string)$r['g_des']) ?: '#' . (int)$r['g_cod']) . '</b><small>' . (int)$r['g_cod'] . ($bx ? ' · ' . h(t('Baixa')) : '') . '</small></a>'; }
+   if (!$llT) echo '<p class="mut">' . h(t('Encara no hi ha cap treballador.')) . '</p>'; ?>
+ </div>
 </div>
 <script>
 (function () {
-  var f = document.getElementById('tlfil'), cos = document.getElementById('tlcos');
-  f.addEventListener('input', function () { var q = f.value.trim().toLowerCase();
-    cos.querySelectorAll('tr.tlfila').forEach(function (tr) { tr.hidden = q !== '' && tr.textContent.toLowerCase().indexOf(q) < 0; }); });
-  cos.addEventListener('click', function (ev) { var tr = ev.target.closest('tr.tlfila'); if (tr) location = tr.dataset.url; });
-  cos.addEventListener('keydown', function (ev) { var tr = ev.target.closest('tr.tlfila'); if (tr && ev.key === 'Enter') location = tr.dataset.url; });
-  f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var tr = cos.querySelector('tr.tlfila:not([hidden])'); if (tr) { ev.preventDefault(); location = tr.dataset.url; } } });
+  var f = document.getElementById('tlfil'), cos = document.getElementById('tlcos'), fil = 'tots';
+  function aplica() { var q = f.value.trim().toLowerCase();
+    cos.querySelectorAll('.tltreb').forEach(function (a) { a.hidden = (fil !== 'tots' && !a.classList.contains('f-' + fil)) || (q !== '' && a.textContent.toLowerCase().indexOf(q) < 0); }); }
+  f.addEventListener('input', aplica);
+  document.getElementById('tlfiltres').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; fil = b.dataset.f;
+    this.querySelectorAll('button').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); aplica(); });
+  f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var a = cos.querySelector('.tltreb:not([hidden])'); if (a) { ev.preventDefault(); location = a.href; } } });
 })();
-</script>
-<?php endif; ?>
+</script><?php endif; ?>
 </form>
 <style>
 /* 2.209: llista de treballadors a la meitat dreta (pantalla en blanc) */
@@ -279,9 +285,17 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tlcap{display:flex;gap:10px;align-items:center}
 .tllista .tlcap input{flex:1;font-size:15px;padding:6px 10px}
 .tllista .tlnou{background:#c8e9cb;color:#000;border:1px solid #2e7d32;border-radius:8px;padding:6px 14px;font-weight:700;text-decoration:none;white-space:nowrap}
-.tllista .rej{flex:1;overflow:auto}
-.tllista tr.tlfila{cursor:pointer}.tllista tr.tlfila:hover,.tllista tr.tlfila:focus{background:var(--ac2);outline:none}
-.tllista tr.tlbaixa td{color:#8a8378}
+.tllista .tlfiltres{display:flex;gap:8px;flex-wrap:wrap}
+.tllista .tlfiltres button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:96px;padding:8px 12px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:12px;font:700 15px system-ui;cursor:pointer}
+.tllista .tlfiltres button .ic{font-size:26px}
+.tllista .tlfiltres button.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
+.tllista .tltrebs{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start;padding:2px}
+.tllista .tltreb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 6px;min-height:118px;text-align:center;background:linear-gradient(#fff,#ece6d7);border:2px solid #cfc8b3;border-radius:12px;color:#000;text-decoration:none}
+.tllista .tltreb:hover,.tllista .tltreb:focus{border-color:#2e7d32;background:linear-gradient(#f4fbf4,#dcefdc);outline:none}
+.tllista .tltreb .ic{font-size:34px}.tllista .tltreb b{font:700 17px system-ui}.tllista .tltreb small{font:600 13px system-ui;color:#555}
+.tllista .tltreb img{width:40px !important;height:51px !important;margin:0 !important}
+.tllista .tltreb.tlbaixa{opacity:.55}
+.tllista .tltreb[hidden]{display:none}
 .tfoto{display:flex;flex-direction:column;align-items:center;gap:6px}
 .tfmarc{width:110px;height:140px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
 .tfmarc img{width:100%;height:100%;object-fit:cover}
