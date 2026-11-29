@@ -60,7 +60,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         db()->commit();
         registre('presencia_sortida', "$c $nom");
         $h = pres_hores((string)$t['g_hore'], date('H:i:s'));
-        json_out(['ok' => 1, 'msg' => '👋 ' . $nom . ': ' . t('SORTIDA') . ' ' . date('H:i') . ($h !== null && $t['g_fec'] === date('Y-m-d') ? ' (' . pres_hhmm($h) . ' h)' : '')]);
+        $queden = count(array_filter(pres_treballadors(), fn($x) => !empty($x['g_act'])));   // 2.204: el marc de l'Obrador surt del programa quan ja no en queda cap
+        json_out(['ok' => 1, 'sortida' => 1, 'queden' => $queden, 'msg' => '👋 ' . $nom . ': ' . t('SORTIDA') . ' ' . date('H:i') . ($h !== null && $t['g_fec'] === date('Y-m-d') ? ' (' . pres_hhmm($h) . ' h)' : '')]);
     } catch (Throwable $e) {
         if (db()->inTransaction()) db()->rollBack();
         error_log('erpweb obpres: ' . $e->getMessage());
@@ -68,6 +69,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 }
 
+// 2.204: els que són dins (per als usuaris actius de la capçalera de l'Obrador, menu.php marc_obrador)
+if (isset($_GET['dins'])) {
+    try { pres_taula(); $l = []; foreach (pres_treballadors() as $x) if (!empty($x['g_act'])) $l[] = ['c' => (int)$x['g_cod'], 'n' => trim((string)$x['g_des']) ?: '#' . (int)$x['g_cod'], 'h' => substr((string)$x['g_hore'], 0, 5)];
+        json_out(['l' => $l]); }
+    catch (Throwable $e) { json_out(['error' => motivo_bd($e)]); }
+}
 // ---- EN SORTIR DE L'OBRADOR (25/11/2026, l'usuari: «al salir del obrador, preguntar quién sale») ----
 // Surten els que són dins (han fitxat l'entrada): es toca qui surt, posa la seva Clau, se li fitxa la SORTIDA i se surt de l'Obrador.
 // «Sortir sense fitxar» surt igualment; «Cancel·lar» torna als botons. Si no hi ha ningú dins, se surt directament.

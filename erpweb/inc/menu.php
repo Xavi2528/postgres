@@ -457,13 +457,65 @@ const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; n
     ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', 'encarrecs_display.php', 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
     ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],
     ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['Magatzem', 'materia.php', 'compra'], ['Repartiment', 'obrepart.php', 'viatge'],   // 1.92: Magatzem = matèries en ús (com FACWIN Alm2)
-    ['', '', ''], ['', '', ''], ['__SORTIR__', '', '']];   // 2.59 (25/11/2026, l'usuari): botó Repartiment (obrepart.php: Picking i Packing, encara no fets); SORTIR a baix a la dreta
+    ['', '', ''], ['', '', ''], ['', '', '']];   // 2.204 (l'usuari): fora el botó SORTIR: cadascú surt tocant el seu nom a dalt a la dreta (usuaris actius)   // 2.59 (25/11/2026, l'usuari): botó Repartiment (obrepart.php: Picking i Packing, encara no fets); SORTIR a baix a la dreta
+/** 2.204 (l'usuari): USUARIS ACTIUS de l'Obrador, a dalt a la dreta (els que han fitxat l'entrada). Tocant el seu nom: «Vols sortir?» → Clau
+ *  → se li fitxa la SORTIDA (obpres.php). Només surt ell: el programa es tanca quan ja no queda ningú dins. Si no hi ha ningú dins: «Sortir». */
+function obrador_usuaris(): void {
+    $T = fn($s) => json_encode(t($s), JSON_UNESCAPED_UNICODE);
+    echo '<style>
+header.titol .obdins{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:10px}
+header.titol .obdins button{display:flex;align-items:center;gap:6px;background:#c8e9cb;color:#000;border:2px solid #2e7d32;border-radius:18px;padding:4px 12px;font:700 15px system-ui;cursor:pointer}
+header.titol .obdins button small{font:600 12px system-ui;color:#1b5e20}
+header.titol .obdins button.obsurt{background:#f6d5d2;border-color:#b3261e}
+#obClauD{border:0;border-radius:14px;padding:0;width:min(360px,94vw)}#obClauD::backdrop{background:rgba(0,0,0,.45)}
+#obClauD .cap{background:#c8e9cb;color:#000;padding:10px 14px;font:700 18px system-ui}
+#obClauD .vis{font:700 30px ui-monospace,monospace;text-align:center;letter-spacing:.3em;padding:10px;min-height:44px;background:#fffbea;border-bottom:1px solid #e5dcc0;color:#111}
+#obClauD .tec{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px}
+#obClauD .tec button{font:700 24px system-ui;padding:14px 0;border:1px solid #cfc8b3;border-radius:10px;background:linear-gradient(#fff,#ece6d7);cursor:pointer;color:#111}
+#obClauD .tec .ok{background:linear-gradient(#e9f7ea,#bfe5c3);border-color:#2e7d32;color:#1b5e20}#obClauD .tec .x{color:#b3261e}
+#obClauD .avis{min-height:20px;padding:0 12px 10px;font:700 15px system-ui;color:#b3261e}
+</style>
+<dialog id="obClauD"><div class="cap" id="obClauT"></div><div class="vis" id="obClauV"></div><div class="tec" id="obClauK">';
+    foreach ([7, 8, 9, 4, 5, 6, 1, 2, 3] as $k) echo '<button type="button" data-k="' . $k . '">' . $k . '</button>';
+    echo '<button type="button" class="x" data-k="X">✕</button><button type="button" data-k="0">0</button><button type="button" class="ok" data-k="OK">✔</button></div><p class="avis" id="obClauA" role="status"></p></dialog>
+<script>(function () {
+  var B = document.getElementById("obdins"), D = document.getElementById("obClauD"), V = document.getElementById("obClauV"), A = document.getElementById("obClauA"), cur = null, clau = "";
+  var TXT = { preg: ' . $T('Vols sortir?') . ', sortida: ' . $T('SORTIDA') . ', sortir: ' . $T('Sortir') . ', dins: ' . $T('Dins des de les') . ', obert: ' . $T('Primer tanca la pantalla oberta (botó ⌂ Botons) i després podràs sortir.') . ', err: ' . $T('No s\'ha pogut fitxar.') . ' };
+  function surtPrograma() { try { top.__deixaSortir(); } catch (e) {} top.location.href = "salir.php"; }
+  function pinta(l) {
+    B.innerHTML = "";
+    if (!l.length) { var s = document.createElement("button"); s.type = "button"; s.className = "obsurt"; s.textContent = "🚪 " + TXT.sortir; s.dataset.c = "0"; B.appendChild(s); return; }
+    l.forEach(function (x) { var b = document.createElement("button"); b.type = "button"; b.dataset.c = x.c; b.dataset.n = x.n; b.title = TXT.dins + " " + x.h;
+      b.innerHTML = "🟢 <span></span> <small></small>"; b.querySelector("span").textContent = x.n; b.querySelector("small").textContent = x.h; B.appendChild(b); });
+  }
+  function carrega() { fetch("obpres.php?dins=1", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.l) pinta(d.l); }).catch(function () {}); }
+  function mostra() { V.textContent = clau.replace(/./g, "●"); }
+  B.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return;
+    if (document.body.classList.contains("obert")) { window.erpPregunta(TXT.obert, true); return; }
+    if (b.dataset.c === "0") { window.erpPregunta(TXT.sortir + "?").then(function (si) { if (si) surtPrograma(); }); return; }
+    window.erpPregunta(b.dataset.n + ": " + TXT.preg).then(function (si) { if (!si) return;
+      cur = b; clau = ""; mostra(); A.textContent = ""; document.getElementById("obClauT").textContent = b.dataset.n + " · " + TXT.sortida; D.showModal(); }); });
+  function envia() { if (!cur) return; var fd = new FormData(); fd.append("csrf", B.dataset.csrf); fd.append("c", cur.dataset.c); fd.append("clau", clau);
+    fetch("obpres.php", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { A.textContent = d.error; clau = ""; mostra(); return; }
+      D.close(); window.erpPregunta(d.msg, true).then(function () { if (d.sortida && !d.queden) surtPrograma(); else carrega(); });
+    }).catch(function () { A.textContent = TXT.err; }); }
+  document.getElementById("obClauK").addEventListener("click", function (ev) { var b = ev.target.closest("button[data-k]"); if (!b) return; var k = b.dataset.k;
+    if (k === "X") { if (clau) { clau = ""; mostra(); } else D.close(); return; }
+    if (k === "OK") { envia(); return; }
+    if (clau.length < 40) { clau += k; mostra(); } });
+  document.addEventListener("keydown", function (ev) { if (!D.open) return; if (/^\d$/.test(ev.key)) { clau += ev.key; mostra(); } else if (ev.key === "Enter") { ev.preventDefault(); envia(); } else if (ev.key === "Backspace") { clau = clau.slice(0, -1); mostra(); } });
+  var fr = document.getElementById("pantalla"); if (fr) fr.addEventListener("load", carrega);   // qui fitxa a Presència surt a dalt en tornar
+  carrega(); setInterval(carrega, 30000);
+})();</script>';
+}
 function marc_obrador(string $p): void {
     $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}
     $tr = terminal_actual();
     html_inici('Obrador', 'marc obrador' . ($p !== 'inici.php' ? ' obert' : ''));
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . '</span><span class="sp"></span>'
-       . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a></header>';
+       . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a>'
+       . '<span class="obdins" id="obdins" data-csrf="' . h(csrf()) . '" aria-label="' . h(t('Treballadors actius')) . '"></span></header>';
     // l'obrador triat en entrar (24/11/2026): el seu nom al costat del del terminal
     $obN = ''; if (!empty($_SESSION['obr'])) { try { $r = q1('SELECT p.g_des, p.g_alm, m.g_des almd FROM proveed p LEFT JOIN almacen m ON m.g_cod = p.g_alm WHERE p.g_cod = ?', [(int)$_SESSION['obr']]);
         if ($r) $obN = trim((string)$r['g_des']) . ((int)$r['g_alm'] ? ' · ' . t('Magatzem') . ' ' . (int)$r['g_alm'] . (trim((string)$r['almd']) !== '' ? ' ' . trim((string)$r['almd']) : '') : ''); } catch (Throwable $e) {} }
@@ -480,6 +532,7 @@ function marc_obrador(string $p): void {
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
     echo '<script>(function () { var fr = document.getElementById("pantalla"); fr.addEventListener("load", function () { var u = ""; try { u = fr.contentWindow.location.pathname; } catch (e) {} document.body.classList.toggle("obert", !/inici\.php$/.test(u)); }); })();</script>';
+    obrador_usuaris();   // 2.204: després del marc (#pantalla), perquè s'actualitzi en carregar cada pantalla
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script></body></html>';
 }
 /** Marc de la sessió de BOTIGA (des del TPV, pont.php): el nom de la botiga, Fabricació / Compres, ⬅ TPV i la pantalla a tota la finestra. */
