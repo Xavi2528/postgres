@@ -292,7 +292,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tlfiltres button .ic{font-size:22px}
 .tllista .tlfiltres button.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
 /* 2.212 (l'usuari, captura de Configuració Pantalles): caselles com els botons de pantalla, 6 columnes x 12 files */
-.tllista .tltrebs{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(12,minmax(30px,1fr));grid-auto-rows:minmax(30px,1fr);gap:0;border:1px solid #bdb6a3}
+.tllista .tltrebs{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(12,minmax(0,1fr));grid-auto-rows:0;gap:0;border:1px solid #bdb6a3}
 .tllista .tltreb,.tllista .tlbuit{display:flex;align-items:center;justify-content:center;padding:0 4px;text-align:center;background:#ece9e1;border:1px solid #c9c3b2;color:#000;text-decoration:none;font:700 15px system-ui;text-transform:uppercase;line-height:1.1;overflow:hidden;word-break:break-word}
 .tllista .tlbuit{background:#ece9e1}
 .tllista .tltreb:hover,.tllista .tltreb:focus{border-color:#2e7d32;background:linear-gradient(#f4fbf4,#dcefdc);outline:none}
