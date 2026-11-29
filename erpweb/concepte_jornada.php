@@ -40,7 +40,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 $files = []; try { $files = q('SELECT g_cod, g_des, g_col, g_extra FROM gjornada ORDER BY g_cod'); } catch (Throwable $e) { $err = $err ?: motivo_bd($e); }
 head('Concepte Jornada');
-finestra('Concepte Jornada', 'clients', [['nou', 'Nou concepte', 'id:bnou'], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:inici.php']],
+finestra('Concepte Jornada', 'clients', [['nou', 'Nou concepte', 'id:bnou'], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:treballadors.php']],   // 2.220: s'obre des de Treballadors i hi torna
     ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h($err) . '</span>' : ''));
 $fila = function ($i, $r) {
     $c = $r ? (int)$r['g_cod'] : 0;

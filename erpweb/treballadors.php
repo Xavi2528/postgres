@@ -117,7 +117,9 @@ finestra('Treballadors', 'clients', array_values(array_filter([
     ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'],
     // 22/11/2026: només l'administrador. 25/11/2026 (l'usuari): icona d'usuaris actius a dalt, amb Botiga / Oficina / Obrador
     // 25/11/2026: «Treballadors actius» per a tothom qui és aquí (abans només l'administrador i no sortia); «Usuaris actius» (aparell i IP), només l'administrador
-    '|', ['treb_actius', 'Treballadors actius: on són i a quina hora han entrat', 'href:actius.php?v=treb&de=treballadors'], es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=treballadors'] : null,
+    '|', ['treb_actius', 'Treballadors actius: on són i a quina hora han entrat', 'href:actius.php?v=treb&de=treballadors'],
+    // 2.220 (l'usuari): el Llibre registre de jornada i els Conceptes de jornada, aquí (abans al menú Empresa)
+    ['llibre_jornada', 'Llibre registre de jornada', 'href:registre_jornada.php'], ['concepte_jornada', 'Conceptes de jornada', 'href:concepte_jornada.php'], es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=treballadors'] : null,
     ['sortir', 'Sortir', 'href:inici.php'],
 ])), $avis);
 finestra_cerca('Cercar treballador', 'api.php?f=treballadors', 'treballadors.php?c=', 'Codi o nom...');

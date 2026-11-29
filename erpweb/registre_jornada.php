@@ -7,7 +7,7 @@ require __DIR__ . '/inc/form.php';
 require_login();
 $titol = 'Llibre registre de jornada';
 head($titol);
-finestra($titol, 'llistat', [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['sortir', 'Sortir', 'href:inici.php']]);
+finestra($titol, 'llistat', [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['sortir', 'Sortir', 'href:treballadors.php']]);   // 2.220: s'obre des de Treballadors i hi torna
 $trebs = []; try { foreach (q('SELECT g_cod, g_des, g_baja FROM trabajo ORDER BY g_des, g_cod') as $r) $trebs[(int)$r['g_cod']] = trim((string)$r['g_des']) . (!empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d') ? ' (' . t('baixa') . ')' : ''); } catch (Throwable $e) {}
 ?>
 <form id="fitxa" class="fitxa" onsubmit="return false" data-llistat="registre_jornada_imp.php">
