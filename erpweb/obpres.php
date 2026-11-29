@@ -190,17 +190,7 @@ head('Presència');
         . '<small>' . ($dins ? h(t('Dins des de les')) . ' ' . h(substr((string)$x['g_hore'], 0, 5)) . ((string)$x['g_fec'] !== date('Y-m-d') ? ' (' . h(date('d/m', strtotime((string)$x['g_fec']))) . ')' : '') : h(t('Fora'))) . '</small></button>'; }
    if (!$trebs) echo '<p class="mut">' . h(t("No hi ha treballadors d'obrador: marca'ls a Treballadors (Obrador).")) . '</p>'; ?>
  </div>
- <form class="pmes" method="get"><label><?= h(t('Mes')) ?> <input type="month" name="mes" value="<?= h($mes) ?>"></label><button><?= h(t('Veure')) ?></button></form>
- <div class="cols">
-  <table><thead><tr><th><?= h(t('Treballador')) ?></th><th class="n"><?= h(t('Hores del mes')) ?></th></tr></thead><tbody>
-  <?php foreach ($tot as $n => $hh) echo '<tr><td>' . h($n) . '</td><td class="n">' . pres_hhmm($hh) . '</td></tr>'; if (!$tot) echo '<tr><td colspan="2" class="mut">' . h(t('Cap fitxatge aquest mes.')) . '</td></tr>'; ?>
-  </tbody></table>
-  <table><thead><tr><th><?= h(t('Treballador')) ?></th><th><?= h(t('Data')) ?></th><th><?= h(t('Entrada')) ?></th><th><?= h(t('Sortida')) ?></th><th class="n"><?= h(t('Hores')) ?></th></tr></thead><tbody>
-  <?php foreach ($rows as $r) { $hh = pres_hores($r['g_hore'], $r['g_hors']);
-      echo '<tr><td>' . h(trim((string)$r['g_des'])) . '</td><td>' . h(date('d/m/Y', strtotime((string)$r['g_fec']))) . '</td><td>' . h(substr((string)$r['g_hore'], 0, 5)) . '</td><td>' . h(substr((string)$r['g_hors'], 0, 5)) . '</td><td class="n">' . ($hh === null ? '—' : pres_hhmm($hh)) . '</td></tr>'; }
-    if (!$rows) echo '<tr><td colspan="5" class="mut">' . h(t('Cap fitxatge aquest mes.')) . '</td></tr>'; ?>
-  </tbody></table>
- </div>
+ <?php // 2.206 (l'usuari): a la Presència de l'Obrador, sense el mes ni les taules d'hores de sota (només les icones per fitxar) ?>
 </div>
 <dialog id="pClauD" aria-label="<?= h(t('Clau')) ?>">
  <div class="cap" id="pClauT"></div>
