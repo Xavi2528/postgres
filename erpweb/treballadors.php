@@ -126,8 +126,10 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <?php if ($nou): ?>
 <form method="post" id="fitxa" class="fitxa" action="treballadors.php?nou=1"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <div class="ccap"><div class="col">
-  <label class="c"><span><?= h(t('Codi')) ?></span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" value="<?= $cod ? (int)$cod : '' ?>"<?= $cod ? '' : ' autofocus' ?>></label>
-  <label class="c"><span><?= h(t('Nom')) ?></span><input name="g_des" maxlength="25" required style="width:30ch"<?= $cod ? ' autofocus' : '' ?>></label>
+  <?php // 2.209 (l'usuari): el codi ja surt amb el número següent (consecutiu); es pot canviar per un altre que no existeixi
+        $seguent = $cod ?: (int)(q1('SELECT COALESCE(MAX(g_cod), 0) + 1 m FROM trabajo')['m'] ?? 1); ?>
+  <label class="c"><span><?= h(t('Codi')) ?></span><input name="nou_cod" inputmode="numeric" class="n" style="width:9ch" value="<?= (int)$seguent ?>" title="<?= h(t('Número consecutiu: el pots canviar per un altre')) ?>"></label>
+  <label class="c"><span><?= h(t('Nom')) ?></span><input name="g_des" maxlength="25" required style="width:30ch" autofocus></label>
 </div></div></form>
 <?php else: ?>
 <form method="post" id="fitxa" class="fitxa" action="treballadors.php?c=<?= $cod ?>" data-url-nou="treballadors.php"autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
@@ -244,9 +246,42 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_chk('g_au1', 'Servidor amb Autentificació', $f) ?><?= f_num('g_ten', 'Tienda', $f, 5) ?>
   <?= f_txt('g_cc1', 'C.C', $f, 50, 40) ?><?= f_txt('g_tmail', 'E-mail Encàrrecs', $f, 80, 40) ?>
 </div></div></section>
+<?php else:
+  // 2.209 (l'usuari): en entrar (codi en blanc), a la meitat dreta la llista dels treballadors per triar-ne un, i el botó Nou
+  $llT = []; try { $llT = q('SELECT g_cod, g_des, g_tpv, g_ob, g_ofi, g_baja FROM trabajo ORDER BY g_cod'); } catch (Throwable $e) {}
+?>
+<div class="tllista">
+ <div class="tlcap"><input type="search" id="tlfil" placeholder="<?= h(t('Buscar per nom o codi...')) ?>" autocomplete="off" aria-label="<?= h(t('Buscar treballador')) ?>">
+  <a class="tlnou" href="treballadors.php?nou=1">➕ <?= h(t('Nou treballador')) ?></a></div>
+ <div class="rej"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('TPV')) ?></th><th><?= h(t('Obrador')) ?></th><th><?= h(t('Oficina')) ?></th><th><?= h(t('Baixa')) ?></th></tr></thead><tbody id="tlcos">
+ <?php foreach ($llT as $r) { $bx = !empty($r['g_baja']) && (string)$r['g_baja'] <= date('Y-m-d');
+     echo '<tr class="tlfila' . ($bx ? ' tlbaixa' : '') . '" data-url="treballadors.php?c=' . (int)$r['g_cod'] . '" tabindex="0"><td class="n">' . (int)$r['g_cod'] . '</td><td>' . h(trim((string)$r['g_des'])) . '</td>'
+        . '<td>' . (!empty($r['g_tpv']) ? '✔' : '') . '</td><td>' . (!empty($r['g_ob']) ? '✔' : '') . '</td><td>' . (!empty($r['g_ofi']) ? '✔' : '') . '</td><td>' . ($bx ? h(date('d/m/Y', strtotime((string)$r['g_baja']))) : '') . '</td></tr>'; }
+   if (!$llT) echo '<tr><td colspan="6" class="mut">' . h(t('Encara no hi ha cap treballador.')) . '</td></tr>'; ?>
+ </tbody></table></div>
+</div>
+<script>
+(function () {
+  var f = document.getElementById('tlfil'), cos = document.getElementById('tlcos');
+  f.addEventListener('input', function () { var q = f.value.trim().toLowerCase();
+    cos.querySelectorAll('tr.tlfila').forEach(function (tr) { tr.hidden = q !== '' && tr.textContent.toLowerCase().indexOf(q) < 0; }); });
+  cos.addEventListener('click', function (ev) { var tr = ev.target.closest('tr.tlfila'); if (tr) location = tr.dataset.url; });
+  cos.addEventListener('keydown', function (ev) { var tr = ev.target.closest('tr.tlfila'); if (tr && ev.key === 'Enter') location = tr.dataset.url; });
+  f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var tr = cos.querySelector('tr.tlfila:not([hidden])'); if (tr) { ev.preventDefault(); location = tr.dataset.url; } } });
+})();
+</script>
 <?php endif; ?>
 </form>
 <style>
+/* 2.209: llista de treballadors a la meitat dreta (pantalla en blanc) */
+.tllista{position:absolute;top:8px;right:8px;width:calc(50% - 16px);height:calc(100vh - 150px);min-height:300px;display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px}
+.fcos{position:relative}
+.tllista .tlcap{display:flex;gap:10px;align-items:center}
+.tllista .tlcap input{flex:1;font-size:15px;padding:6px 10px}
+.tllista .tlnou{background:#c8e9cb;color:#000;border:1px solid #2e7d32;border-radius:8px;padding:6px 14px;font-weight:700;text-decoration:none;white-space:nowrap}
+.tllista .rej{flex:1;overflow:auto}
+.tllista tr.tlfila{cursor:pointer}.tllista tr.tlfila:hover,.tllista tr.tlfila:focus{background:var(--ac2);outline:none}
+.tllista tr.tlbaixa td{color:#8a8378}
 .tfoto{display:flex;flex-direction:column;align-items:center;gap:6px}
 .tfmarc{width:110px;height:140px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
 .tfmarc img{width:100%;height:100%;object-fit:cover}
