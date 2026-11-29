@@ -319,6 +319,9 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tltreb.tlbaixa{opacity:.55}
 .tllista .tltreb[hidden]{display:none}
 .tfoto{display:flex;flex-direction:column;align-items:center;gap:6px}
+/* 2.218 (l'usuari): les dates quadrades sota el Nom i del mateix ample plenes o buides */
+.ccap > .col > .fila > label.c{display:grid;grid-template-columns:6.5em auto;align-items:center}
+.ccap input[type="date"]{width:11em;min-width:11em;max-width:11em;box-sizing:border-box;font-variant-numeric:tabular-nums}
 .ccap .tcats{margin-top:6px;gap:4px 18px}.ccap .tcats label.k{font-weight:700}
 .dextern p{margin:0 0 12px;font-size:16px}.dextern .botons{display:flex;gap:10px;flex-wrap:wrap}
 .tfmarc{width:145px;height:185px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
