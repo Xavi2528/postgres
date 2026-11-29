@@ -5,7 +5,7 @@
 // (taronja brillant amb el circuit, anell blau i lletra blanca).
 declare(strict_types=1);
 header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
-// 24/11/2026 (l'usuari): a dalt a la dreta, el nom del domini sense www ni l'extensió: fleca360.com → «fleca360», cangirabent.es → «Cangirabent»
+// 24/11/2026 (l'usuari): el nom del domini (29/11/2026: al mig, gran i verd) sense www ni l'extensió: fleca360.com → «fleca360», cangirabent.es → «Cangirabent»
 $domini = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
 $domini = (string)preg_replace('/^www\./', '', $domini);
 $domini = preg_match('/^([a-z0-9-]{1,60})(\.[a-z0-9.-]+)?$/', $domini, $m) && !in_array($m[1], ['localhost', '127'], true) ? $m[1] : '';
@@ -51,14 +51,13 @@ a.ico.off{filter:grayscale(.75) brightness(1.05);opacity:.6;cursor:default}
 a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
 @media (max-width:820px){.cap{flex-direction:column-reverse;gap:22px;text-align:center}.logo{width:170px;height:170px;border-radius:26px}.lemes li{font-size:15px}}
 @media (max-width:520px){a.ico{width:150px;height:160px;border-radius:22px}.anell{width:70px;height:70px}a.ico svg{width:38px;height:38px}a.ico b{font-size:20px}a.ico span{font-size:12px}.opc{gap:14px}}
-.emp{position:fixed;top:14px;right:18px;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;
-      background:#fff;border:2px solid var(--or2);box-shadow:0 3px 10px rgba(166,60,4,.18);font-weight:800;font-size:17px;color:var(--or3);max-width:min(420px,70vw)}
-.emp span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:820px){.emp{position:static;align-self:flex-end;margin:-10px 0 -20px}}
+/* 29/11/2026 (l'usuari): el nom del domini al MIG, gran i en verd (abans, petit a dalt a la dreta) */
+.emp{margin:-16px 0;max-width:100%;text-align:center;font-weight:900;font-size:clamp(34px,6vw,58px);line-height:1.1;letter-spacing:.03em;color:#2e7d32;
+      text-shadow:0 2px 0 #c8e6c9}
+.emp span{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){a.ico{transition:none}a.ico:hover{transform:none}}
 </style></head>
 <body>
-<?php if ($domini !== ''): ?><div class="emp"><span><?=htmlspecialchars($domini, ENT_QUOTES, 'UTF-8') ?></span></div><?php endif; ?>
 <header class="cap">
   <ul class="lemes">
     <li><b>FLECA360</b> — Tecnologia pràctica al servei de l'ofici de forner</li>
@@ -67,6 +66,7 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
   </ul>
   <img class="logo" src="tpvweb/assets/icon-512.png?v=2" alt="FLECA360">
 </header>
+<?php if ($domini !== ''): ?><div class="emp"><span><?=htmlspecialchars($domini, ENT_QUOTES, 'UTF-8') ?></span></div><?php endif; ?>
 <nav class="opc" aria-label="Entrades">
   <a class="ico" href="tpvweb/" accesskey="t">
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-5h4v5"/></svg></span>
