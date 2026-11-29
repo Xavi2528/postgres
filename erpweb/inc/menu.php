@@ -458,64 +458,108 @@ const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; n
     ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],
     ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['Magatzem', 'materia.php', 'compra'], ['Repartiment', 'obrepart.php', 'viatge'],   // 1.92: Magatzem = matèries en ús (com FACWIN Alm2)
     ['', '', ''], ['', '', ''], ['', '', '']];   // 2.204 (l'usuari): fora el botó SORTIR: cadascú surt tocant el seu nom a dalt a la dreta (usuaris actius)   // 2.59 (25/11/2026, l'usuari): botó Repartiment (obrepart.php: Picking i Packing, encara no fets); SORTIR a baix a la dreta
-/** 2.204 (l'usuari): USUARIS ACTIUS de l'Obrador, a dalt a la dreta (els que han fitxat l'entrada). Tocant el seu nom: «Vols sortir?» → Clau
- *  → se li fitxa la SORTIDA (obpres.php). Només surt ell: el programa es tanca quan ja no queda ningú dins. Si no hi ha ningú dins: «Sortir». */
+/** 2.205 (l'usuari: «igual que al TPV»): TREBALLADORS ACTIUS de l'Obrador.
+ *  - En entrar al programa, al treballador que entra se li fitxa l'entrada (marc_obrador). Els altres fitxen a Presència.
+ *  - A dalt a la dreta, «👤 qui treballa ara» (com la dependienta del TPV); tocant-lo, la llista dels actius: el nom = treballar ell (sense clau),
+ *    🚪 = fitxar la seva sortida (amb la seva clau). Quan surt l'últim, es tanca el programa. Sense botó SORTIR.
+ *  - En tornar al menú (botons) amb més d'un actiu: «Qui treballa ara?». Amb un de sol, no cal. */
 function obrador_usuaris(): void {
     $T = fn($s) => json_encode(t($s), JSON_UNESCAPED_UNICODE);
     echo '<style>
-header.titol .obdins{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:10px}
-header.titol .obdins button{display:flex;align-items:center;gap:6px;background:#c8e9cb;color:#000;border:2px solid #2e7d32;border-radius:18px;padding:4px 12px;font:700 15px system-ui;cursor:pointer}
-header.titol .obdins button small{font:600 12px system-ui;color:#1b5e20}
-header.titol .obdins button.obsurt{background:#f6d5d2;border-color:#b3261e}
+header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;background:#c8e9cb;color:#000;border:2px solid #2e7d32;border-radius:18px;padding:4px 14px;font:700 16px system-ui;cursor:pointer}
+#obTriaD{border:0;border-radius:14px;padding:0;width:min(520px,94vw)}#obTriaD::backdrop{background:rgba(0,0,0,.45)}
+#obTriaD .cap{display:flex;align-items:center;background:#c8e9cb;color:#000;padding:10px 14px;font:700 20px system-ui}#obTriaD .cap span{flex:1}
+#obTriaD .cap button{background:#fff;color:#000;border:1px solid #2e7d32;border-radius:8px;font:700 16px system-ui;padding:2px 10px;cursor:pointer}
+#obTriaD .llista{display:flex;flex-direction:column;gap:8px;padding:12px}
+#obTriaD .fila{display:flex;gap:8px}
+#obTriaD .fila .nom{flex:1;display:flex;align-items:center;gap:10px;text-align:left;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:12px;padding:12px 14px;font:700 19px system-ui;cursor:pointer}
+#obTriaD .fila .nom.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
+#obTriaD .fila .nom small{margin-left:auto;font:600 13px system-ui;color:#555}
+#obTriaD .fila .sor{background:#f6d5d2;color:#000;border:2px solid #b3261e;border-radius:12px;padding:0 14px;font:700 15px system-ui;cursor:pointer;white-space:nowrap}
+#obTriaD .buit{padding:6px 4px;font:600 16px system-ui;color:#000}
+#obTriaD .peu{display:flex;justify-content:flex-end;padding:0 12px 12px}#obTriaD .peu button{background:#f6d5d2;color:#000;border:2px solid #b3261e;border-radius:10px;padding:8px 16px;font:700 16px system-ui;cursor:pointer}
 #obClauD{border:0;border-radius:14px;padding:0;width:min(360px,94vw)}#obClauD::backdrop{background:rgba(0,0,0,.45)}
-#obClauD .cap{background:#c8e9cb;color:#000;padding:10px 14px;font:700 18px system-ui}
+#obClauD .cap{background:#f6d5d2;color:#000;padding:10px 14px;font:700 18px system-ui}
 #obClauD .vis{font:700 30px ui-monospace,monospace;text-align:center;letter-spacing:.3em;padding:10px;min-height:44px;background:#fffbea;border-bottom:1px solid #e5dcc0;color:#111}
 #obClauD .tec{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px}
 #obClauD .tec button{font:700 24px system-ui;padding:14px 0;border:1px solid #cfc8b3;border-radius:10px;background:linear-gradient(#fff,#ece6d7);cursor:pointer;color:#111}
 #obClauD .tec .ok{background:linear-gradient(#e9f7ea,#bfe5c3);border-color:#2e7d32;color:#1b5e20}#obClauD .tec .x{color:#b3261e}
 #obClauD .avis{min-height:20px;padding:0 12px 10px;font:700 15px system-ui;color:#b3261e}
 </style>
+<dialog id="obTriaD"><div class="cap"><span id="obTriaT"></span><button type="button" id="obTriaX" aria-label="Tancar">✕</button></div><div class="llista" id="obTriaL"></div><div class="peu" id="obTriaP" hidden><button type="button" id="obSurtP"></button></div></dialog>
 <dialog id="obClauD"><div class="cap" id="obClauT"></div><div class="vis" id="obClauV"></div><div class="tec" id="obClauK">';
     foreach ([7, 8, 9, 4, 5, 6, 1, 2, 3] as $k) echo '<button type="button" data-k="' . $k . '">' . $k . '</button>';
     echo '<button type="button" class="x" data-k="X">✕</button><button type="button" data-k="0">0</button><button type="button" class="ok" data-k="OK">✔</button></div><p class="avis" id="obClauA" role="status"></p></dialog>
 <script>(function () {
-  var B = document.getElementById("obdins"), D = document.getElementById("obClauD"), V = document.getElementById("obClauV"), A = document.getElementById("obClauA"), cur = null, clau = "";
-  var TXT = { preg: ' . $T('Vols sortir?') . ', sortida: ' . $T('SORTIDA') . ', sortir: ' . $T('Sortir') . ', dins: ' . $T('Dins des de les') . ', obert: ' . $T('Primer tanca la pantalla oberta (botó ⌂ Botons) i després podràs sortir.') . ', err: ' . $T('No s\'ha pogut fitxar.') . ' };
+  var B = document.getElementById("obCur"), TD = document.getElementById("obTriaD"), TL = document.getElementById("obTriaL"), D = document.getElementById("obClauD"), V = document.getElementById("obClauV"), A = document.getElementById("obClauA");
+  var TXT = { qui: ' . $T('Qui treballa ara?') . ', actius: ' . $T('Treballadors actius') . ', sortir: ' . $T('Sortir') . ', sortida: ' . $T('SORTIDA') . ', des: ' . $T('des de les') . ',
+    ningu: ' . $T('No hi ha ningú dins. Fitxa l\'entrada a Presència.') . ', surtP: ' . $T('Sortir del programa') . ', obert: ' . $T('Primer tanca la pantalla oberta (botó ⌂ Botons).') . ', err: ' . $T('No s\'ha pogut fitxar.') . ' };
+  var llista = [], cur = 0, obligat = false, qui = null, clau = "";
   function surtPrograma() { try { top.__deixaSortir(); } catch (e) {} top.location.href = "salir.php"; }
-  function pinta(l) {
-    B.innerHTML = "";
-    if (!l.length) { var s = document.createElement("button"); s.type = "button"; s.className = "obsurt"; s.textContent = "🚪 " + TXT.sortir; s.dataset.c = "0"; B.appendChild(s); return; }
-    l.forEach(function (x) { var b = document.createElement("button"); b.type = "button"; b.dataset.c = x.c; b.dataset.n = x.n; b.title = TXT.dins + " " + x.h;
-      b.innerHTML = "🟢 <span></span> <small></small>"; b.querySelector("span").textContent = x.n; b.querySelector("small").textContent = x.h; B.appendChild(b); });
+  function posaCur(c) { cur = c; var x = llista.filter(function (y) { return y.c === c; })[0]; B.textContent = "👤 " + (x ? x.n : "—"); }
+  function carrega() { return fetch("obpres.php?dins=1", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.l) { llista = d.l; posaCur(d.cur); } return llista; }).catch(function () { return llista; }); }
+  function tria(c) { var fd = new FormData(); fd.append("a", "tria"); fd.append("csrf", B.dataset.csrf); fd.append("c", c);
+    return fetch("obpres.php", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) posaCur(d.cur); else if (d.error) window.erpPregunta(d.error, true); return d; }); }
+  function pintaTria() {
+    TL.innerHTML = ""; document.getElementById("obTriaT").textContent = obligat ? TXT.qui : TXT.actius;
+    document.getElementById("obTriaX").hidden = obligat;
+    if (!llista.length) { var p = document.createElement("p"); p.className = "buit"; p.textContent = TXT.ningu; TL.appendChild(p); }
+    llista.forEach(function (x) { var f = document.createElement("div"); f.className = "fila";
+      var n = document.createElement("button"); n.type = "button"; n.className = "nom" + (x.c === cur ? " on" : ""); n.dataset.c = x.c; n.innerHTML = "🟢 <span></span><small></small>";
+      n.querySelector("span").textContent = x.n; n.querySelector("small").textContent = TXT.des + " " + x.h;
+      var s = document.createElement("button"); s.type = "button"; s.className = "sor"; s.dataset.c = x.c; s.dataset.n = x.n; s.textContent = "🚪 " + TXT.sortir;
+      f.appendChild(n); f.appendChild(s); TL.appendChild(f); });
+    var p2 = document.getElementById("obTriaP"); p2.hidden = llista.length > 0; document.getElementById("obSurtP").textContent = "🚪 " + TXT.surtP;
   }
-  function carrega() { fetch("obpres.php?dins=1", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.l) pinta(d.l); }).catch(function () {}); }
+  function obreTria(ob) { obligat = !!ob; carrega().then(function () { pintaTria(); if (!TD.open) TD.showModal(); }); }
+  TD.addEventListener("cancel", function (ev) { if (obligat) ev.preventDefault(); });
+  document.getElementById("obTriaX").addEventListener("click", function () { TD.close(); });
+  document.getElementById("obSurtP").addEventListener("click", surtPrograma);
+  B.addEventListener("click", function () { if (document.body.classList.contains("obert")) { window.erpPregunta(TXT.obert, true); return; } obreTria(false); });
+  TL.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return; var c = +b.dataset.c;
+    if (b.classList.contains("nom")) { tria(c).then(function (d) { if (d.ok) TD.close(); }); return; }
+    qui = b; clau = ""; mostra(); A.textContent = ""; document.getElementById("obClauT").textContent = b.dataset.n + " · " + TXT.sortida; D.showModal(); });
   function mostra() { V.textContent = clau.replace(/./g, "●"); }
-  B.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (!b) return;
-    if (document.body.classList.contains("obert")) { window.erpPregunta(TXT.obert, true); return; }
-    if (b.dataset.c === "0") { window.erpPregunta(TXT.sortir + "?").then(function (si) { if (si) surtPrograma(); }); return; }
-    window.erpPregunta(b.dataset.n + ": " + TXT.preg).then(function (si) { if (!si) return;
-      cur = b; clau = ""; mostra(); A.textContent = ""; document.getElementById("obClauT").textContent = b.dataset.n + " · " + TXT.sortida; D.showModal(); }); });
-  function envia() { if (!cur) return; var fd = new FormData(); fd.append("csrf", B.dataset.csrf); fd.append("c", cur.dataset.c); fd.append("clau", clau);
+  function envia() { if (!qui) return; var fd = new FormData(); fd.append("csrf", B.dataset.csrf); fd.append("c", qui.dataset.c); fd.append("clau", clau);
     fetch("obpres.php", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { A.textContent = d.error; clau = ""; mostra(); return; }
-      D.close(); window.erpPregunta(d.msg, true).then(function () { if (d.sortida && !d.queden) surtPrograma(); else carrega(); });
+      D.close(); window.erpPregunta(d.msg, true).then(function () {
+        if (d.sortida && !d.queden) { surtPrograma(); return; }   // ha sortit l\'últim: es tanca el programa
+        carrega().then(function (l) {
+          if (l.length === 1) { tria(l[0].c); if (TD.open) TD.close(); return; }
+          if (!l.some(function (y) { return y.c === cur; })) obligat = true;   // ha sortit qui treballava: cal triar
+          pintaTria(); if (!TD.open) TD.showModal();
+        });
+      });
     }).catch(function () { A.textContent = TXT.err; }); }
   document.getElementById("obClauK").addEventListener("click", function (ev) { var b = ev.target.closest("button[data-k]"); if (!b) return; var k = b.dataset.k;
     if (k === "X") { if (clau) { clau = ""; mostra(); } else D.close(); return; }
     if (k === "OK") { envia(); return; }
     if (clau.length < 40) { clau += k; mostra(); } });
   document.addEventListener("keydown", function (ev) { if (!D.open) return; if (/^\d$/.test(ev.key)) { clau += ev.key; mostra(); } else if (ev.key === "Enter") { ev.preventDefault(); envia(); } else if (ev.key === "Backspace") { clau = clau.slice(0, -1); mostra(); } });
-  var fr = document.getElementById("pantalla"); if (fr) fr.addEventListener("load", carrega);   // qui fitxa a Presència surt a dalt en tornar
-  carrega(); setInterval(carrega, 30000);
+  // en tornar al menú (els botons): amb més d\'un actiu, «Qui treballa ara?»; amb un de sol, ja és ell
+  var fr = document.getElementById("pantalla"), primer = true;
+  if (fr) fr.addEventListener("load", function () { var u = ""; try { u = fr.contentWindow.location.pathname; } catch (e) {}
+    var menu = /inici\.php$/.test(u), eraPrimer = primer; primer = false;
+    carrega().then(function (l) { if (!menu || eraPrimer) return;
+      if (l.length === 1) { if (l[0].c !== cur) tria(l[0].c); return; }
+      if (l.length > 1) obreTria(true); }); });
+  carrega(); setInterval(function () { if (!TD.open && !D.open) carrega(); }, 30000);
 })();</script>';
-}
-function marc_obrador(string $p): void {
+}function marc_obrador(string $p): void {
     $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}
     $tr = terminal_actual();
+    // 2.205 (l'usuari: «el treballador que entra activa la seva presència», com al TPV): en entrar al programa se li fitxa l'entrada (una vegada)
+    if (empty($_SESSION['ob_entrada']) && ($c = (int)($_SESSION['treb'] ?? 0)) > 0) {
+        $_SESSION['ob_entrada'] = 1;
+        try { if (ex('UPDATE trabajo SET g_act = 1, g_fec = ?, g_hore = ? WHERE g_cod = ? AND COALESCE(g_act, 0) = 0', [date('Y-m-d'), date('H:i:s'), $c]))
+                  registre('presencia_entrada', $c . ' ' . ($_SESSION['usuari'] ?? '') . ' (en entrar a l\'Obrador)'); }
+        catch (Throwable $e) { error_log('erpweb obrador entrada: ' . $e->getMessage()); }
+    }
     html_inici('Obrador', 'marc obrador' . ($p !== 'inici.php' ? ' obert' : ''));
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . '</span><span class="sp"></span>'
        . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a>'
-       . '<span class="obdins" id="obdins" data-csrf="' . h(csrf()) . '" aria-label="' . h(t('Treballadors actius')) . '"></span></header>';
+       . '<button type="button" class="obcur" id="obCur" data-csrf="' . h(csrf()) . '" title="' . h(t('Treballadors actius')) . '">👤 ' . h((string)($_SESSION['usuari'] ?? '—')) . '</button></header>';
     // l'obrador triat en entrar (24/11/2026): el seu nom al costat del del terminal
     $obN = ''; if (!empty($_SESSION['obr'])) { try { $r = q1('SELECT p.g_des, p.g_alm, m.g_des almd FROM proveed p LEFT JOIN almacen m ON m.g_cod = p.g_alm WHERE p.g_cod = ?', [(int)$_SESSION['obr']]);
         if ($r) $obN = trim((string)$r['g_des']) . ((int)$r['g_alm'] ? ' · ' . t('Magatzem') . ' ' . (int)$r['g_alm'] . (trim((string)$r['almd']) !== '' ? ' ' . trim((string)$r['almd']) : '') : ''); } catch (Throwable $e) {} }

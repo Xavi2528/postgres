@@ -23,19 +23,25 @@ function pres_treballadors(): array {
     if (!$r) $r = q("SELECT g_cod, g_des, g_act, g_fec, g_hore FROM trabajo WHERE $w AND COALESCE(g_ofi, 0) = 1 ORDER BY g_des");
     return $r;
 }
-function pres_hores(?string $a, ?string $b): ?float {
+/** 2.205: els que són DINS (han fitxat l'entrada): els de l'obrador i, si no hi és, el que ha entrat al programa (se li fitxa en entrar). */
+function pres_actius(): array {
+    $l = array_values(array_filter(pres_treballadors(), fn($x) => !empty($x['g_act'])));
+    $jo = (int)($_SESSION['ob_jo'] ?? ($_SESSION['treb'] ?? 0));
+    if ($jo > 0 && !array_filter($l, fn($x) => (int)$x['g_cod'] === $jo)) { $r = q1('SELECT g_cod, g_des, g_act, g_fec, g_hore FROM trabajo WHERE g_cod = ? AND g_act = 1', [$jo]); if ($r) $l[] = $r; }
+    return $l;
+}function pres_hores(?string $a, ?string $b): ?float {
     if (!$a || !$b) return null;
     $d = strtotime("1970-01-01 $b") - strtotime("1970-01-01 $a"); if ($d < 0) $d += 86400;   // torn que passa de mitjanit
     return $d / 3600;
 }
 function pres_hhmm(float $h): string { $m = (int)round($h * 60); return intdiv($m, 60) . ':' . str_pad((string)($m % 60), 2, '0', STR_PAD_LEFT); }
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') !== 'tria') {   // 'tria' (qui treballa ara) es fa més avall
     csrf_check();
     try {
         pres_taula();
         $c = (int)($_POST['c'] ?? 0); $clau = $N($_POST['clau'] ?? '');
-        $t = null; foreach (pres_treballadors() as $x) if ((int)$x['g_cod'] === $c) $t = $x;
+        $t = null; foreach (pres_treballadors() as $x) if ((int)$x['g_cod'] === $c) $t = $x; if (!$t) foreach (pres_actius() as $x) if ((int)$x['g_cod'] === $c) $t = $x;   // 2.205: també el que ha entrat al programa
         if (!$t) throw new RuntimeException(t('Treballador no vàlid.'));
         // fre contra provar claus: 5 errors → 5 minuts (la llau mestra sempre obre)
         $fre = $_SESSION['pres_fre'] ?? ['n' => 0, 't' => 0];
@@ -60,7 +66,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         db()->commit();
         registre('presencia_sortida', "$c $nom");
         $h = pres_hores((string)$t['g_hore'], date('H:i:s'));
-        $queden = count(array_filter(pres_treballadors(), fn($x) => !empty($x['g_act'])));   // 2.204: el marc de l'Obrador surt del programa quan ja no en queda cap
+        $queden = count(pres_actius());   // 2.204: el marc de l'Obrador surt del programa quan ja no en queda cap
         json_out(['ok' => 1, 'sortida' => 1, 'queden' => $queden, 'msg' => '👋 ' . $nom . ': ' . t('SORTIDA') . ' ' . date('H:i') . ($h !== null && $t['g_fec'] === date('Y-m-d') ? ' (' . pres_hhmm($h) . ' h)' : '')]);
     } catch (Throwable $e) {
         if (db()->inTransaction()) db()->rollBack();
@@ -71,9 +77,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 // 2.204: els que són dins (per als usuaris actius de la capçalera de l'Obrador, menu.php marc_obrador)
 if (isset($_GET['dins'])) {
-    try { pres_taula(); $l = []; foreach (pres_treballadors() as $x) if (!empty($x['g_act'])) $l[] = ['c' => (int)$x['g_cod'], 'n' => trim((string)$x['g_des']) ?: '#' . (int)$x['g_cod'], 'h' => substr((string)$x['g_hore'], 0, 5)];
-        json_out(['l' => $l]); }
+    try { pres_taula(); $l = []; foreach (pres_actius() as $x) $l[] = ['c' => (int)$x['g_cod'], 'n' => trim((string)$x['g_des']) ?: '#' . (int)$x['g_cod'], 'h' => substr((string)$x['g_hore'], 0, 5)];
+        json_out(['l' => $l, 'cur' => (int)($_SESSION['treb'] ?? 0)]); }
     catch (Throwable $e) { json_out(['error' => motivo_bd($e)]); }
+}
+// 2.205 (l'usuari: «igual que al TPV»): QUI TREBALLA ARA: es toca el nom d'un treballador actiu (sense clau) i el que es fa queda al seu nom
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') === 'tria') {
+    csrf_check();
+    $c = (int)($_POST['c'] ?? 0); $t = null;
+    try { foreach (pres_actius() as $x) if ((int)$x['g_cod'] === $c) $t = $x; } catch (Throwable $e) {}
+    if (!$t) json_out(['error' => t('Aquest treballador no ha fitxat l\'entrada.')]);
+    $_SESSION['ob_jo'] ??= (int)($_SESSION['treb'] ?? 0);   // qui va entrar al programa
+    $_SESSION['treb'] = $c; $_SESSION['usuari'] = trim((string)$t['g_des']);
+    json_out(['ok' => 1, 'cur' => $c, 'n' => trim((string)$t['g_des'])]);
 }
 // ---- EN SORTIR DE L'OBRADOR (25/11/2026, l'usuari: «al salir del obrador, preguntar quién sale») ----
 // Surten els que són dins (han fitxat l'entrada): es toca qui surt, posa la seva Clau, se li fitxa la SORTIDA i se surt de l'Obrador.
