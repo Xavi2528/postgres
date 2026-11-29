@@ -148,6 +148,7 @@ finestra('Treballadors', 'clients', array_values(array_filter([
     // 2.231 (l'usuari): fora el PDF, la lupa, el llistat i el +; la X esborra (amb contrasenya)
     web_real() ? null : ['obrir', 'Usuaris i claus (proves)', veu_serie() ? 'href:treb_claus.php' : null], ['esborrar', 'Esborrar el treballador (amb contrasenya)', (!$nou && $f) ? 'id:besb' : null],
     ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : 'submit:desar'],
+    ['imprimir', 'Imprimir: fitxa o llistat, de treballador a treballador (pantalla o impressora)', 'id:btimp'],   // 2.232 (l'usuari)
     // 22/11/2026: només l'administrador. 25/11/2026 (l'usuari): icona d'usuaris actius a dalt, amb Botiga / Oficina / Obrador
     // 25/11/2026: «Treballadors actius» per a tothom qui és aquí (abans només l'administrador i no sortia); «Usuaris actius» (aparell i IP), només l'administrador
     '|', ['treb_actius', 'Treballadors actius: on són i a quina hora han entrat', 'href:actius.php?v=treb&de=treballadors'],
@@ -381,6 +382,27 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 })();
 </script><?php endif; ?>
 </form>
+<?php // 2.232 (l'usuari): impressora: de treballador a treballador, Fitxa o Llistat, per Pantalla o per Impressora
+  $maxT = 0; try { $maxT = (int)(q1('SELECT MAX(g_cod) m FROM trabajo')['m'] ?? 0); } catch (Throwable $e) {} ?>
+<dialog id="dtimp" class="dpregunta dtimp"><form method="dialog">
+ <p><b><?= h(t('Imprimir treballadors')) ?></b></p>
+ <div class="fila" style="gap:12px"><label class="c"><span><?= h(t('Del treballador')) ?></span><input id="tiDes" class="n" style="width:7ch" inputmode="numeric" value="<?= !empty($f['g_cod']) ? (int)$f['g_cod'] : 1 ?>"></label>
+  <label class="c"><span><?= h(t('al treballador')) ?></span><input id="tiFin" class="n" style="width:7ch" inputmode="numeric" value="<?= !empty($f['g_cod']) ? (int)$f['g_cod'] : $maxT ?>"></label></div>
+ <div class="fila" style="gap:14px;margin:8px 0"><label class="k"><input type="radio" name="tiTip" value="fitxa"<?= !empty($f['g_cod']) ? ' checked' : '' ?>> <?= h(t('Fitxa')) ?></label><label class="k"><input type="radio" name="tiTip" value="llistat"<?= empty($f['g_cod']) ? ' checked' : '' ?>> <?= h(t('Llistat')) ?></label>
+  <label class="k"><input type="checkbox" id="tiAlta" checked> <?= h(t('Sense els de baixa')) ?></label></div>
+ <div class="botons"><button type="button" data-m="pan">🖥️ <?= h(t('Pantalla')) ?></button><button type="button" data-m="imp">🖨️ <?= h(t('Impressora')) ?></button><button value="no" class="sec"><?= h(t('Cancel·lar')) ?></button></div>
+</form></dialog>
+<script>
+(function () { var b = document.getElementById('btimp'), d = document.getElementById('dtimp'); if (!b || !d) return;
+  b.addEventListener('click', function (ev) { ev.preventDefault(); d.showModal(); });
+  d.addEventListener('click', function (ev) { var x = ev.target.closest('button[data-m]'); if (!x) return;
+    var tip = (d.querySelector('input[name=tiTip]:checked') || {}).value || 'llistat';
+    var url = 'treb_imp.php?des=' + encodeURIComponent(document.getElementById('tiDes').value.trim()) + '&fin=' + encodeURIComponent(document.getElementById('tiFin').value.trim()) + '&tip=' + tip + (document.getElementById('tiAlta').checked ? '&alta=1' : '');
+    d.close();
+    if (x.dataset.m === 'imp') { url += '&imprimir=1'; if (window.F360imp && F360imp.marc && F360imp.marc(url)) return; }
+    var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = url; a.dataset.titol = document.title; document.body.appendChild(a); a.click(); a.remove(); });
+})();
+</script>
 <?php // 2.223 (l'usuari): botó INF amb el manual de la pantalla ?>
 <div class="pmod" id="tInf" hidden onclick="if (event.target === this) this.hidden = true"><div class="pinf">
  <div class="fbcap"><b><?= h(t('Treballadors · com funciona')) ?></b><a href="#" class="fbx" onclick="document.getElementById('tInf').hidden=true;return false">✕</a></div>
