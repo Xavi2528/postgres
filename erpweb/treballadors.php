@@ -9,6 +9,8 @@ require_login();
 treb_taula();   // columnes g_clw i g_emps (2.109)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_vser'")) ex('ALTER TABLE trabajo ADD COLUMN g_vser TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb g_vser: ' . $e->getMessage()); }
 // 2.208 (l'usuari): targeta RFID del treballador (el lector la «escriu» com un teclat): fitxa sense posar la clau
+// 2.230 (l'usuari): pestanya Accés Obrador
+try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_acob'")) ex('ALTER TABLE trabajo ADD COLUMN g_acob VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb g_acob: ' . $e->getMessage()); }
 // 2.221 (l'usuari): l'extern és d'un proveïdor (codi de proveed)
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_prov'")) ex('ALTER TABLE trabajo ADD COLUMN g_prov INT NULL'); } catch (Throwable $e) { error_log('erpweb g_prov: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_rfid'")) ex('ALTER TABLE trabajo ADD COLUMN g_rfid VARCHAR(40) NULL'); } catch (Throwable $e) { error_log('erpweb g_rfid: ' . $e->getMessage()); }
@@ -19,6 +21,7 @@ const CAMPS_TRAB = [
     'g_des1' => ['t', 40], 'g_dom' => ['t', 35], 'g_pob' => ['t', 25], 'g_cpo' => ['t', 5], 'g_cat' => ['t', 35], 'g_dni' => ['t', 12],
     'g_rfid' => ['t', 40],   // 2.208
     'g_prov' => ['k'],       // 2.221: proveïdor de l'extern
+    'g_acob' => ['t', 40],   // 2.230: Accés Obrador ('1' = no, per botó)
     'g_te1' => ['t', 12], 'g_te2' => ['t', 12], 'g_avis' => ['b'], 'g_iban' => ['t', 24], 'g_cenc' => ['k'], 'g_cen' => ['k'], 'g_com1' => ['t', 75], 'g_com2' => ['t', 75],
     // TPV
     'g_caj' => ['b'], 'g_tra' => ['l', [1, 2, 3, 4]], 'g_preu' => ['m'],
@@ -175,7 +178,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <?php else: ?></div></div><?php endif; ?>
 </div>
 <?php if ($f):
-  echo f_pestanyes(['td' => 'Dades', 'tt' => 'TPV', 'to' => 'Oficina', 'te' => 'TPV E-Mail']);
+  // 2.230 (l'usuari): Dades · Accés TPV · Accés Oficina · Accés Obrador (nova) · TPV E-Mail
+  echo f_pestanyes(['td' => 'Dades', 'tt' => 'Accés TPV', 'to' => 'Accés Oficina', 'tob' => 'Accés Obrador', 'te' => 'E-mail']);
   $dies = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
 ?>
 <?php // 2.229 (l'usuari): Dades tot a la mateixa pantalla, en horitzontal i en quadres: Persona · Adreça i contacte · Empresa; a sota, els comentaris ?>
@@ -255,12 +259,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   $nomsE = []; try { foreach (q('SELECT e.em_cod, e.em_nom FROM empresa e JOIN (SELECT em_cod, MAX(em_any) a FROM empresa GROUP BY em_cod) u ON u.em_cod = e.em_cod AND u.a = e.em_any ORDER BY CAST(e.em_cod AS UNSIGNED)') as $r) $nomsE[] = $r['em_cod'] . ' = ' . trim((string)$r['em_nom']); } catch (Throwable $e) {} ?>
   <label class="c"><span><?= h(t('Empreses')) ?></span><input name="g_emps" value="<?= h((string)($f['g_emps'] ?? '')) ?>" maxlength="60" style="width:14ch" placeholder="<?= h(t('totes')) ?>" title="<?= h(implode("\n", $nomsE)) ?>"></label>
   <p class="mut" style="margin:0 0 6px"><?= h(t('Codis de les empreses on pot entrar, separats per comes (p. ex. 1 o 1,3). Buit = totes.')) ?><?= $nomsE ? '<br>' . h(implode(' · ', $nomsE)) : '' ?></p>
-  <?= f_txt('g_mail', 'E-Mail', $f, 50, 40) ?><div class="fila"><?= f_txt('g_smtp', 'SMTP', $f, 50, 30) ?><?= f_num('g_port', 'Port', $f, 6) ?></div>
-  <?= f_txt('g_cta', 'Compta', $f, 50, 40) ?>
-  <label class="c"><span><?= h(t('Password')) ?></span><input type="text" class="<?= veu_serie() ? '' : 'pwd' ?>" name="g_pw" value="<?= veu_serie() ? h((string)($f['g_pw'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw']) ? '••••••••' : '' ?>" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:18ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label>
-  <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?><?php if (veu_serie()) echo f_chk('g_vser', 'Veu el filtre de sèrie als llistats (privat)', $f); ?>
-  <?= f_txt('g_cco', 'C.C', $f, 50, 40) ?>
-  <p class="mut"><?= h(t('Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.')) ?></p>
+  <?php if (veu_serie()) echo f_chk('g_vser', 'Veu el filtre de sèrie als llistats (privat)', $f); ?>
+  <?php // 2.230 (l'usuari): el correu de l'Oficina passa a la pestanya E-mail ?>
 </div><div>
   <div class="semafor-eines"><button type="button" class="sec" id="psi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec" id="pno">⛔ <?= h(t('No')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
   <input type="hidden" name="g_ac" id="g_ac" value="<?= h((string)($f['g_ac'] ?? '')) ?>">
@@ -270,12 +270,47 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   </ul>
 </div></div></section>
 
-<section id="te" class="pest" role="tabpanel" hidden><div class="dues"><div>
-  <?= f_txt('g_mail1', 'E-Mail', $f, 50, 40) ?><?= f_txt('g_smtp1', 'SMTP', $f, 50, 30) ?><?= f_txt('g_pop', 'POP', $f, 50, 30) ?><?= f_txt('g_cta1', 'Compta', $f, 50, 40) ?>
+<?php // 2.230 (l'usuari): Accés Obrador: els botons de la pantalla de l'Obrador, verd = hi pot entrar, vermell = no (g_acob: un '1' = no, per posició de BOTONS_OBRADOR)
+  $acob = (string)($f['g_acob'] ?? ''); ?>
+<section id="tob" class="pest" role="tabpanel" hidden>
+  <fieldset class="caixeta mapatpv"><legend><b><?= h(t('Què pot fer a l\'Obrador')) ?></b> <span class="mut"><?= h(t('(verd = pot, vermell = no; clica per canviar; es desa amb Desar)')) ?></span></legend>
+   <input type="hidden" name="g_acob" id="g_acob" value="<?= h($acob) ?>">
+   <div class="mapbot"><button type="button" id="obtot"><?= h(t('Tot verd')) ?></button><button type="button" id="obres"><?= h(t('Tot vermell')) ?></button></div>
+   <div class="mapgrid">
+   <?php foreach (BOTONS_OBRADOR as $i => [$tx, $pg, $ic]) { if ($tx === '' || $tx === '__SORTIR__') continue;
+       echo '<button type="button" class="mapic obic ' . (($acob[$i] ?? '0') === '1' ? 'no' : 'si') . '" data-i="' . $i . '"' . ($pg ? '' : ' title="' . h(t('Encara no està fet')) . '"') . '><span class="ic">' . ($ic === 'etiqueta' || $ic === 'calendari' ? icona_f($ic, 26) : icono($ic, 26)) . '</span>' . h(t($tx)) . '</button>'; } ?>
+   </div>
+   <p class="mut"><?= h(t('Per entrar a l\'Obrador s\'ha de tenir marcat «Obrador» a dalt. Els botons en vermell li surten apagats («Sense permís»).')) ?></p>
+  </fieldset>
+  <script>
+  (function () { var i = document.getElementById('g_acob'); if (!i) return; var N = <?= count(BOTONS_OBRADOR) ?>;
+    var v = function () { var s = i.value.split(''); while (s.length < N) s.push('0'); return s; };
+    var pinta = function () { var s = v(); document.querySelectorAll('.obic').forEach(function (b) { var no = s[+b.dataset.i] === '1'; b.classList.toggle('no', no); b.classList.toggle('si', !no); }); };
+    var canvi = function (s) { i.value = s.join('').replace(/0+$/, ''); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); pinta(); };
+    document.querySelectorAll('.obic').forEach(function (b) { b.addEventListener('click', function () { var s = v(), k = +b.dataset.i; s[k] = s[k] === '1' ? '0' : '1'; canvi(s); }); });
+    document.getElementById('obtot').addEventListener('click', function () { canvi([]); });
+    document.getElementById('obres').addEventListener('click', function () { var s = v(); document.querySelectorAll('.obic').forEach(function (b) { s[+b.dataset.i] = '1'; }); canvi(s); });
+  })();
+  </script>
+</section>
+
+<?php // 2.230 (l'usuari): pestanya «E-mail»: el correu de l'Oficina (llistats) i el del TPV, un quadre al costat de l'altre ?>
+<section id="te" class="pest" role="tabpanel" hidden><div class="tdades">
+ <fieldset class="caixeta"><legend><b><?= h(t('Correu de l\'Oficina')) ?></b></legend>
+  <?= f_txt('g_mail', 'E-Mail', $f, 50, 34) ?><div class="fila"><?= f_txt('g_smtp', 'SMTP', $f, 50, 24) ?><?= f_num('g_port', 'Port', $f, 6) ?></div>
+  <?= f_txt('g_cta', 'Compta', $f, 50, 34) ?>
+  <label class="c"><span><?= h(t('Password')) ?></span><input type="text" class="<?= veu_serie() ? '' : 'pwd' ?>" name="g_pw" value="<?= veu_serie() ? h((string)($f['g_pw'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw']) ? '••••••••' : '' ?>" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:18ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label>
+  <?= f_txt('g_cco', 'C.C', $f, 50, 34) ?>
+  <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?>
+  <p class="mut" style="max-width:44ch"><?= h(t('Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.')) ?></p>
+ </fieldset>
+ <fieldset class="caixeta"><legend><b><?= h(t('Correu del TPV')) ?></b></legend>
+  <?= f_txt('g_mail1', 'E-Mail', $f, 50, 34) ?><?= f_txt('g_smtp1', 'SMTP', $f, 50, 30) ?><?= f_txt('g_pop', 'POP', $f, 50, 30) ?><?= f_txt('g_cta1', 'Compta', $f, 50, 40) ?>
   <label class="c"><span><?= h(t('Password')) ?></span><input type="text" class="<?= veu_serie() ? '' : 'pwd' ?>" name="g_pw1" value="<?= veu_serie() ? h((string)($f['g_pw1'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw1']) ? '••••••••' : '' ?>" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:18ch"></label>
   <?= f_chk('g_au1', 'Servidor amb Autentificació', $f) ?><?= f_num('g_ten', 'Tienda', $f, 5) ?>
-  <?= f_txt('g_cc1', 'C.C', $f, 50, 40) ?><?= f_txt('g_tmail', 'E-mail Encàrrecs', $f, 80, 40) ?>
-</div></div></section>
+  <?= f_txt('g_cc1', 'C.C', $f, 50, 34) ?><?= f_txt('g_tmail', 'E-mail Encàrrecs', $f, 80, 34) ?>
+ </fieldset>
+</div></section>
 <?php else:
   // 2.209 (l'usuari): en entrar (codi en blanc), a la meitat dreta la llista dels treballadors per triar-ne un, i el botó Nou
   $llT = []; try { $llT = q('SELECT g_cod, g_des, g_tpv, g_ob, g_ofi, g_tra, g_baja FROM trabajo ORDER BY g_des, g_cod'); } catch (Throwable $e) {}

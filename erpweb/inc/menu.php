@@ -505,7 +505,7 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
   function posaCur(c) { cur = c; var x = llista.filter(function (y) { return y.c === c; })[0]; B.textContent = "👤 " + (x ? x.n : "—"); }
   function carrega() { return fetch("obpres.php?dins=1", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.l) { llista = d.l; posaCur(d.cur); } return llista; }).catch(function () { return llista; }); }
   function tria(c) { var fd = new FormData(); fd.append("a", "tria"); fd.append("csrf", B.dataset.csrf); fd.append("c", c);
-    return fetch("obpres.php", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) posaCur(d.cur); else if (d.error) window.erpPregunta(d.error, true); return d; }); }
+    return fetch("obpres.php", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) { posaCur(d.cur); if (typeof d.acob === "string") document.querySelectorAll(".obbotons .obt[data-i]").forEach(function (b) { b.classList.toggle("nop", d.acob.charAt(+b.dataset.i) === "1"); }); } else if (d.error) window.erpPregunta(d.error, true); return d; }); }
   function pintaTria() {
     TL.innerHTML = ""; document.getElementById("obTriaT").textContent = obligat ? TXT.qui : TXT.actius;
     document.getElementById("obTriaX").hidden = obligat;
@@ -583,15 +583,18 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
     $obN = ''; if (!empty($_SESSION['obr'])) { try { $r = q1('SELECT p.g_des, p.g_alm, m.g_des almd FROM proveed p LEFT JOIN almacen m ON m.g_cod = p.g_alm WHERE p.g_cod = ?', [(int)$_SESSION['obr']]);
         if ($r) $obN = trim((string)$r['g_des']) . ((int)$r['g_alm'] ? ' · ' . t('Magatzem') . ' ' . (int)$r['g_alm'] . (trim((string)$r['almd']) !== '' ? ' ' . trim((string)$r['almd']) : '') : ''); } catch (Throwable $e) {} }
     echo '<div class="obbotons"><h2 class="obnom">' . h((string)($tr['em_des'] ?? t('Obrador'))) . ($obN !== '' ? ' · 🏭 ' . h(trim($obN)) : '') . '</h2>';
-    foreach (BOTONS_OBRADOR as [$t, $pg, $ic]) {
+    // 2.230 (l'usuari): Accés Obrador de la fitxa del treballador (trabajo.g_acob: '1' = no, per posició)
+    $acob = ''; try { $acob = (string)(q1('SELECT g_acob FROM trabajo WHERE g_cod = ?', [(int)($_SESSION['treb'] ?? 0)])['g_acob'] ?? ''); } catch (Throwable $e) {}
+    foreach (BOTONS_OBRADOR as $bi => [$t, $pg, $ic]) {
         if ($t === '') { echo '<span class="obt buit"></span>'; continue; }
+        $nop = $t !== '__SORTIR__' && ($acob[$bi] ?? '0') === '1';   // en canviar de treballador («Qui treballa ara?») es tornen a mirar (obpres.php a=tria → acob)
         // 25/11/2026 (l'usuari): en sortir de l'obrador es pregunta qui surt (fitxa la sortida de presència) i després se surt
         if ($t === '__SORTIR__') { echo '<a class="obt sortir" href="obpres.php?sortir=1" target="_top">' . icona_f('sortir', 56) . '<span>' . h(t('SORTIR')) . '</span></a>'; continue; }
         $in = ($ic ? ($ic === 'etiqueta' || $ic === 'calendari' ? icona_f($ic, 56) : icono($ic, 56)) : '') . '<span>' . h(t($t)) . '</span>';
         if ($pg && !pot_entrar($pg)) { echo '<span class="obt off" title="' . h(t('Sense permís')) . '">' . $in . '</span>'; continue; }
-        echo $pg ? '<a class="obt" href="' . h($pg) . '" target="pantalla">' . $in . '</a>' : '<span class="obt off" title="' . h(t('Encara no està fet')) . '">' . $in . '</span>';
+        echo $pg ? '<a class="obt' . ($nop ? ' nop' : '') . '" data-i="' . $bi . '" href="' . h($pg) . '" target="pantalla">' . $in . '</a>' : '<span class="obt off" title="' . h(t('Encara no està fet')) . '">' . $in . '</span>';
     }
-    echo '</div>';
+    echo '</div><style>.obbotons .obt.nop{opacity:.4;pointer-events:none;filter:grayscale(1)}</style>';
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
     echo '<script>(function () { var fr = document.getElementById("pantalla"); fr.addEventListener("load", function () { var u = ""; try { u = fr.contentWindow.location.pathname; } catch (e) {} document.body.classList.toggle("obert", !/inici\.php$/.test(u)); }); })();</script>';

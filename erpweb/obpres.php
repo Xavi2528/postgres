@@ -104,7 +104,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') === 'tr
     if (!$t) json_out(['error' => t('Aquest treballador no ha fitxat l\'entrada.')]);
     $_SESSION['ob_jo'] ??= (int)($_SESSION['treb'] ?? 0);   // qui va entrar al programa
     $_SESSION['treb'] = $c; $_SESSION['usuari'] = trim((string)$t['g_des']);
-    json_out(['ok' => 1, 'cur' => $c, 'n' => trim((string)$t['g_des'])]);
+    $acob = ''; try { $acob = (string)(q1('SELECT g_acob FROM trabajo WHERE g_cod = ?', [$c])['g_acob'] ?? ''); } catch (Throwable $e) {}   // 2.230: Accés Obrador d'aquest treballador
+    json_out(['ok' => 1, 'cur' => $c, 'n' => trim((string)$t['g_des']), 'acob' => $acob]);
 }
 // ---- EN SORTIR DE L'OBRADOR (25/11/2026, l'usuari: «al salir del obrador, preguntar quién sale») ----
 // Surten els que són dins (han fitxat l'entrada): es toca qui surt, posa la seva Clau, se li fitxa la SORTIDA i se surt de l'Obrador.
