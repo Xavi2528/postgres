@@ -22,11 +22,19 @@ const DOLI_USER = ['u.login', 'u.lastname', 'u.firstname', 'u.employee', 'u.job'
     'u.address', 'u.zip', 'u.town', 'u.fk_state', 'u.fk_country', 'u.office_phone', 'u.user_mobile', 'u.office_fax', 'u.email', 'u.note_public', 'u.note_private',
     'u.signature', 'u.fk_user', 'u.thm', 'u.tjm', 'u.weeklyhours', 'u.dateemployment', 'u.dateemploymentend', 'u.salary', 'u.color', 'u.api_key', 'u.birth',
     'u.datec', 'u.statut'];
+const DOLI_COM = ['c.ref', 'c.ref_client', 'c.fk_soc', 'c.fk_projet', 'c.date_creation', 'c.date_valid', 'c.date_commande', 'c.fk_user_modif', 'c.fk_user_valid',
+    'c.total_tva', 'c.total_ht', 'c.total_ttc', 'c.note_private', 'c.note_public', 'c.facture', 'c.date_livraison', 'c.fk_cond_reglement', 'c.fk_mode_reglement',
+    'c.model_pdf', 'c.fk_statut'];
+const DOLI_COMLIN = ['cd.fk_commande', 'cd.fk_parent_line', 'cd.fk_product', 'cd.description', 'cd.tva_tx', 'cd.qty', 'cd.remise_percent', 'cd.price', 'cd.subprice',
+    'cd.total_ht', 'cd.total_tva', 'cd.total_ttc', 'cd.product_type', 'cd.date_start', 'cd.date_end', 'cd.buy_price_ht', 'cd.rang'];
 const DOLI_FITXERS = [
     'cli' => ['Clients', 'dolibarr_clients', DOLI_SOC, 'Tercers'],
     'pro' => ['Proveïdors', 'dolibarr_proveidors', DOLI_SOC, 'Tercers'],
     'art' => ['Articles', 'dolibarr_productes', DOLI_PROD, 'Productes'],
     'tre' => ['Treballadors', 'dolibarr_usuaris', DOLI_USER, 'Usuaris'],
+    // albarans de venda → comandes de Dolibarr: primer les capçaleres, després les línies
+    'alb' => ['1. Albarans (capçaleres)', 'dolibarr_comandes', DOLI_COM, 'Comandes'],
+    'albl' => ['2. Albarans (línies)', 'dolibarr_comandes_linies', DOLI_COMLIN, 'Línies de comanda'],
 ];
 
 /** Text net (sense espais de més). */
@@ -44,14 +52,57 @@ function dlogin(string $nom, string $cognom): string {
     return trim(preg_replace('/[^a-z0-9.]+/', '', $s), '.');
 }
 
+/** Nom de cada client a Dolibarr (codi => nom). Les comandes troben el client PEL NOM: si dos clients tenen el mateix nom, s'hi afegeix el codi (CL00012). */
+function doli_noms_clients(): array {
+    static $n = null; if ($n !== null) return $n;
+    $n = []; $vist = [];
+    $rs = q('SELECT cli_cod, cli_raz, cli_nom FROM clients ORDER BY cli_cod');
+    foreach ($rs as $r) { $raz = dt($r['cli_raz'] ?? ''); $nom = dt($r['cli_nom'] ?? ''); $n[(int)$r['cli_cod']] = $raz !== '' ? $raz : ($nom !== '' ? $nom : 'Client ' . $r['cli_cod']); }
+    foreach ($n as $nm) { $k = mb_strtolower($nm, 'UTF-8'); $vist[$k] = ($vist[$k] ?? 0) + 1; }
+    foreach ($n as $c => $nm) if ($vist[mb_strtolower($nm, 'UTF-8')] > 1) $n[$c] = $nm . ' (CL' . str_pad((string)$c, 5, '0', STR_PAD_LEFT) . ')';
+    return $n;
+}
+/** Albarans de venda com a COMANDES de Dolibarr: capçaleres (commande_1) o línies (commande_lines_2), entre dues dates.
+ *  La sèrie privada només si l'usuari la pot veure. Les línies van sense producte enllaçat (Dolibarr hi demana el seu número intern):
+ *  la descripció porta «codi - descripció» de l'article. */
+function doli_comandes(bool $linies, string $d1, string $d2): array {
+    $noms = doli_noms_clients();
+    $priv = veu_serie() ? '' : " AND COALESCE(alb_serie, '') <> '" . SERIE_PRIVADA . "'";
+    $ref = fn($c) => 'ALB-' . (trim((string)$c['alb_serie']) !== '' ? trim((string)$c['alb_serie']) . '-' : '') . (int)$c['any'] . '-' . str_pad((string)(int)$c['alb_num'], 5, '0', STR_PAD_LEFT);
+    $rows = [];
+    if (!$linies) {
+        $cabs = q("SELECT * FROM albcab WHERE alb_fec >= ? AND alb_fec < ? + INTERVAL 1 DAY$priv ORDER BY alb_fec, alb_serie, alb_num", [$d1, $d2]);
+        foreach ($cabs as $c) {
+            $bim = 0.0; $iva = 0.0; for ($j = 1; $j <= 3; $j++) { $bim += (float)($c["alb_bim$j"] ?? 0); $iva += (float)($c["alb_iva$j"] ?? 0); }
+            $f = dd($c['alb_fec'] ?? '');
+            $rows[] = ['c.ref' => $ref($c), 'c.ref_client' => dt($c['alb_ref'] ?? ''), 'c.fk_soc' => $noms[(int)$c['alb_cli']] ?? ('Client ' . (int)$c['alb_cli']),
+                'c.date_creation' => $f, 'c.date_valid' => $f, 'c.date_commande' => $f, 'c.total_tva' => dn($iva, 2), 'c.total_ht' => dn($bim, 2), 'c.total_ttc' => dn($c['alb_pts'] ?? 0, 2),
+                'c.note_private' => 'Albarà fleca360 ' . trim((string)$c['alb_serie']) . '-' . (int)$c['alb_num'] . ((float)($c['alb_des'] ?? 0) ? '. Descompte: ' . dn($c['alb_des'], 2) . ' €' : ''),
+                'c.facture' => !empty($c['alb_fact']) ? 1 : 0, 'c.date_livraison' => $f, 'c.fk_statut' => 3];
+        }
+        return $rows;
+    }
+    $lins = q("SELECT l.*, c.alb_serie, c.alb_num FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave
+               WHERE c.alb_fec >= ? AND c.alb_fec < ? + INTERVAL 1 DAY" . str_replace('alb_serie', 'c.alb_serie', $priv) . ' ORDER BY c.alb_fec, c.alb_serie, c.alb_num, l.lin_num', [$d1, $d2]);
+    foreach ($lins as $l) {
+        $c = $l;
+        $qty = (float)($l['lin_can'] ?? 0) - (float)($l['lin_dev'] ?? 0); $ht = (float)($l['lin_imp'] ?? 0); $tx = (float)($l['lin_iva'] ?? 0);
+        $art = (int)($l['lin_art'] ?? 0); $des = dt($l['lin_des'] ?? '');
+        $rows[] = ['cd.fk_commande' => $ref($c), 'cd.description' => ($art ? $art . ' - ' : '') . ($des !== '' ? $des : '-'), 'cd.tva_tx' => dn($tx, 2), 'cd.qty' => dn($qty, 3),
+            'cd.remise_percent' => dn($l['lin_dto'] ?? 0, 2), 'cd.price' => dn($l['lin_pre'] ?? 0), 'cd.subprice' => dn($l['lin_pre'] ?? 0),
+            'cd.total_ht' => dn($ht, 2), 'cd.total_tva' => dn($ht * $tx / 100, 2), 'cd.total_ttc' => dn($ht * (1 + $tx / 100), 2), 'cd.product_type' => 0, 'cd.rang' => (int)$l['lin_num']];
+    }
+    return $rows;
+}
 /** Files de Tercers (clients o proveïdors) */
 function doli_tercers(bool $cli, bool $baixes): array {
     $rows = [];
     if ($cli) {
+        $noms = doli_noms_clients();
         foreach (q('SELECT * FROM clients ORDER BY cli_cod') as $r) {
             $baixa = dbaixa($r['cli_baj'] ?? ''); if ($baixa && !$baixes) continue;
             $raz = dt($r['cli_raz'] ?? ''); $nom = dt($r['cli_nom'] ?? '');
-            $rows[] = ['s.nom' => $raz !== '' ? $raz : ($nom !== '' ? $nom : 'Client ' . $r['cli_cod']), 's.name_alias' => $nom !== $raz ? $nom : '', 's.status' => $baixa ? 0 : 1,
+            $rows[] = ['s.nom' => $noms[(int)$r['cli_cod']], 's.name_alias' => $nom !== $raz ? $nom : '', 's.status' => $baixa ? 0 : 1,
                 's.code_client' => 'CL' . str_pad((string)(int)$r['cli_cod'], 5, '0', STR_PAD_LEFT), 's.code_compta' => dt($r['cli_con'] ?? ''),
                 's.address' => dt($r['cli_dom'] ?? ''), 's.zip' => dt($r['cli_cpo'] ?? ''), 's.town' => dt($r['cli_pob'] ?? ''), 's.fk_pays' => 'ES',
                 's.phone' => dt($r['cli_te1'] ?? ''), 's.phone_mobile' => dt($r['cli_te2'] ?? ''), 's.url' => dt($r['cli_web'] ?? ''), 's.email' => dt($r['cli_mail'] ?? ''),
@@ -118,8 +169,9 @@ function doli_usuaris(bool $baixes): array {
 $f = (string)($_GET['f'] ?? '');
 if (isset(DOLI_FITXERS[$f])) {
     $baixes = !empty($_GET['baixes']);
+    $d1 = dd($_GET['d1'] ?? '') ?: date('Y') . '-01-01'; $d2 = dd($_GET['d2'] ?? '') ?: date('Y-m-d');
     try {
-        $rows = match ($f) { 'cli' => doli_tercers(true, $baixes), 'pro' => doli_tercers(false, $baixes), 'art' => doli_productes($baixes), 'tre' => doli_usuaris($baixes) };
+        $rows = match ($f) { 'cli' => doli_tercers(true, $baixes), 'pro' => doli_tercers(false, $baixes), 'art' => doli_productes($baixes), 'tre' => doli_usuaris($baixes), 'alb' => doli_comandes(false, $d1, $d2), 'albl' => doli_comandes(true, $d1, $d2) };
     } catch (Throwable $e) {
         error_log('erpweb dolibarr: ' . $e->getMessage());
         head('Exportar a Dolibarr'); echo '<p class="err" style="margin:20px">' . h(motivo_bd($e)) . '</p><p style="margin:20px"><a href="dolibarr.php">' . h(t('Tornar')) . '</a></p>'; foot(); exit;
@@ -156,14 +208,22 @@ finestra($titol, 'xlsbaixar', [['sortir', 'Sortir', 'href:inici.php']]);
   <p><?= h(t('Fitxers CSV per carregar les dades de fleca360 a Dolibarr. Cada botó descarrega un fitxer.')) ?></p>
   <label><input type="checkbox" name="baixes" value="1"> <?= h(t('Incloure també els donats de baixa (a Dolibarr sortiran desactivats)')) ?></label>
   <div class="dfit">
-  <?php foreach (DOLI_FITXERS as $k => [$nom, , , $dest]): ?>
+  <?php foreach (DOLI_FITXERS as $k => [$nom, , , $dest]): if (str_starts_with($k, 'alb')) continue; ?>
     <button type="submit" name="f" value="<?= $k ?>"><span>⬇ <?= h(t($nom)) ?></span><small><?= $compte[$k] !== null ? h($compte[$k] . ' ' . t('a fleca360')) . ' · ' : '' ?>→ <?= h(t($dest)) ?></small></button>
   <?php endforeach; ?>
   </div>
+  <h3><?= h(t('Albarans de venda → Comandes de Dolibarr')) ?></h3>
+  <p><label><?= h(t('Des de')) ?> <input type="date" name="d1" value="<?= h(date('Y') . '-01-01') ?>"></label> &nbsp; <label><?= h(t('Fins a')) ?> <input type="date" name="d2" value="<?= h(date('Y-m-d')) ?>"></label></p>
+  <div class="dfit">
+  <?php foreach (['alb', 'albl'] as $k): [$nom, , , $dest] = DOLI_FITXERS[$k]; ?>
+    <button type="submit" name="f" value="<?= $k ?>"><span>⬇ <?= h(t($nom)) ?></span><small>→ <?= h(t($dest)) ?></small></button>
+  <?php endforeach; ?>
+  </div>
+  <p class="mut"><?= h(t('A Dolibarr: primer Comandes de clients amb el fitxer 1 i després Línies de comandes amb el fitxer 2. Abans han d\'estar importats els Clients (la comanda troba el client pel nom). Cada albarà serà la comanda ALB-sèrie-any-número, en estat Lliurada. Les línies porten «codi - descripció» de l\'article, quantitat (menys devolucions), preu sense IVA, descompte i IVA, però sense enllaçar el producte.')) ?></p>
   <h3><?= h(t('Com es carrega a Dolibarr')) ?></h3>
   <ol>
     <li><?= h(t('A Dolibarr: Eines › Assistent d\'importació (Herramientas › Asistente de importación).')) ?></li>
-    <li><?= h(t('Tria què importes: Tercers (per a Clients i Proveïdors), Productes o Usuaris.')) ?></li>
+    <li><?= h(t('Tria què importes: Tercers (per a Clients i Proveïdors), Productes, Usuaris o Comandes de clients.')) ?></li>
     <li><?= h(t('Format CSV; puja el fitxer descarregat d\'aquí.')) ?></li>
     <li><?= h(t('Comprova que el separador sigui la coma (,) i les cometes dobles (").')) ?></li>
     <li><?= h(t('Al pas dels camps, les columnes ja surten aparellades (la primera fila porta el codi de cada camp de Dolibarr). Fes la simulació i, si no hi ha errors, importa.')) ?></li>
