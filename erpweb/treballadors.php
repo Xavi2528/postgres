@@ -157,8 +157,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    <label class="k"><input type="checkbox" id="tExtern"<?= (int)($f['g_tra'] ?? 0) === 4 ? ' checked' : '' ?>> <?= h(t('Extern')) ?></label></div>
   <?php // 2.221 (l'usuari): amb Extern marcat, a sota el proveïdor (codi, nom i el buscador al costat); sense Extern no es veu
     $provNom = ''; if (!empty($f['g_prov'])) { try { $provNom = trim((string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$f['g_prov']])['g_des'] ?? '')); } catch (Throwable $e) {} } ?>
-  <div class="fila tprov" id="tprov"<?= (int)($f['g_tra'] ?? 0) === 4 ? '' : ' hidden' ?>><label class="c"><span><?= h(t('Proveïdor')) ?></span><input name="g_prov" id="g_prov" class="n" style="width:8ch" value="<?= !empty($f['g_prov']) ? (int)$f['g_prov'] : '' ?>" data-cerca="proveidors" data-cerca-titol="<?= h(t('Cercar proveïdor')) ?>" autocomplete="off"></label>
-   <span class="tprovnom" id="tprovnom"><?= h($provNom) ?></span><button type="button" class="sec tprovb" id="tprovb" title="<?= h(t('Cercar proveïdor')) ?> (F2)">🔍</button></div>
+  <div class="fila tprov" id="tprov"<?= (int)($f['g_tra'] ?? 0) === 4 ? '' : ' hidden' ?>><label class="c"><span><?= h(t('Proveïdor')) ?></span><input name="g_prov" id="g_prov" class="n" style="width:5.5ch" value="<?= !empty($f['g_prov']) ? (int)$f['g_prov'] : '' ?>" data-cerca="proveidors" data-cerca-titol="<?= h(t('Cercar proveïdor')) ?>" autocomplete="off" title="<?= h(t('Clica-hi buit (o F2) per cercar el proveïdor')) ?>"></label>
+   <span class="tprovnom" id="tprovnom"><?= h($provNom) ?></span></div><?php // 2.222 (l'usuari): codi de 4 xifres, el nom tan llarg com el del treballador i sense lupa: clicant el codi buit s'obre la cerca ?>
  </div>
  <?php $teFoto = is_file(treb_foto($cod)); // 2.117: foto del treballador ?>
  <div class="col tfoto" data-cod="<?= (int)$cod ?>">
@@ -338,7 +338,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .ccap > .col > .fila > label.c{display:grid;grid-template-columns:6.5em auto;align-items:center}
 .ccap input[type="date"]{width:11em;min-width:11em;max-width:11em;box-sizing:border-box;font-variant-numeric:tabular-nums}
 .ccap .tprov{align-items:center;gap:8px;margin-top:4px}.ccap .tprov[hidden]{display:none}
-.ccap .tprovnom{font-weight:700;min-width:16ch}.ccap .tprovb{padding:2px 8px;font-size:15px}
+.ccap .tprovnom{font-weight:700;width:34ch;box-sizing:border-box;padding:3px 6px;border:1px solid #c9c3b2;border-radius:3px;background:#f6f3ec;min-height:1.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ccap .tcats{margin-top:6px;gap:4px 18px}.ccap .tcats label.k{font-weight:700}
 .dextern p{margin:0 0 12px;font-size:16px}.dextern .botons{display:flex;gap:10px;flex-wrap:wrap}
 .tfmarc{width:145px;height:185px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:13px}
@@ -356,7 +356,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   var pv = document.getElementById('tprov'), pc = document.getElementById('g_prov'), pn = document.getElementById('tprovnom');
   var mostra = function () { if (pv) pv.hidden = !x.checked; };
   if (pc) {
-    document.getElementById('tprovb').addEventListener('click', function () { if (window.erpCercaCamp) window.erpCercaCamp(pc); });
+    pc.addEventListener('click', function () { if (pc.value.trim() === '' && window.erpCercaCamp) window.erpCercaCamp(pc); });
     pc.addEventListener('change', function () { var v = pc.value.trim(); if (v === '') { pn.textContent = ''; return; }
       fetch('api.php?f=proveidors&q=' + encodeURIComponent(v), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); })
         .then(function (d) { var p = (d.files || []).filter(function (z) { return String(z.c) === v; })[0]; pn.textContent = p ? (p.r || p.n || '') : <?= json_encode(t('No existeix aquest proveïdor')) ?>; }).catch(function () {}); });
