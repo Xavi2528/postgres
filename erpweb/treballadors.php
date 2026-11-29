@@ -265,7 +265,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
      echo '<a class="tltreb' . $cls . ($bx ? ' tlbaixa' : '') . '" data-c="' . (int)$r['g_cod'] . '" href="treballadors.php?c=' . (int)$r['g_cod'] . '"' . ($bx ? ' title="' . h(t('Baixa')) . '"' : '') . '>'
         . h(trim((string)$r['g_des']) ?: '#' . (int)$r['g_cod']) . '</a>'; }
    // 2.211 (l'usuari: «mira si caben aunque estén vacíos»): rectangles buits fins a 60 per veure com queda
-   for ($i = count($llT); $i < 60; $i++) echo '<span class="tlbuit"></span>'; ?>
+   for ($i = count($llT); $i < 72; $i++) echo '<span class="tlbuit"></span>'; ?>
  </div>
 </div>
 <script>
@@ -291,9 +291,10 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 .tllista .tlfiltres button{display:flex;align-items:center;gap:6px;padding:5px 12px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:12px;font:700 15px system-ui;cursor:pointer}
 .tllista .tlfiltres button .ic{font-size:22px}
 .tllista .tlfiltres button.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
-.tllista .tltrebs{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));grid-auto-rows:30px;gap:5px;align-content:start;padding:2px}
-.tllista .tltreb,.tllista .tlbuit{display:flex;align-items:center;justify-content:center;padding:0 8px;text-align:center;background:linear-gradient(#fff,#ece6d7);border:2px solid #cfc8b3;border-radius:8px;color:#000;text-decoration:none;font:700 14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tllista .tlbuit{background:#faf8f2;border-style:dashed;border-color:#e0dacb}
+/* 2.212 (l'usuari, captura de Configuració Pantalles): caselles com els botons de pantalla, 6 columnes x 12 files */
+.tllista .tltrebs{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(12,minmax(30px,1fr));grid-auto-rows:minmax(30px,1fr);gap:0;border:1px solid #bdb6a3}
+.tllista .tltreb,.tllista .tlbuit{display:flex;align-items:center;justify-content:center;padding:0 4px;text-align:center;background:#ece9e1;border:1px solid #c9c3b2;color:#000;text-decoration:none;font:700 13px system-ui;text-transform:uppercase;line-height:1.1;overflow:hidden;word-break:break-word}
+.tllista .tlbuit{background:#ece9e1}
 .tllista .tltreb:hover,.tllista .tltreb:focus{border-color:#2e7d32;background:linear-gradient(#f4fbf4,#dcefdc);outline:none}
 .tllista .tltreb.tlbaixa{opacity:.55}
 .tllista .tltreb[hidden]{display:none}
