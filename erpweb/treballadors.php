@@ -128,7 +128,8 @@ finestra('Treballadors', 'clients', array_values(array_filter([
     // 25/11/2026: «Treballadors actius» per a tothom qui és aquí (abans només l'administrador i no sortia); «Usuaris actius» (aparell i IP), només l'administrador
     '|', ['treb_actius', 'Treballadors actius: on són i a quina hora han entrat', 'href:actius.php?v=treb&de=treballadors'],
     // 2.220 (l'usuari): el Llibre registre de jornada i els Conceptes de jornada, aquí (abans al menú Empresa)
-    ['llibre_jornada', 'Llibre registre de jornada', 'href:registre_jornada.php'], ['concepte_jornada', 'Conceptes de jornada', 'href:concepte_jornada.php'], es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=treballadors'] : null,
+    ['llibre_jornada', 'Llibre registre de jornada', 'href:registre_jornada.php'], ['concepte_jornada', 'Conceptes de jornada', 'href:concepte_jornada.php'],
+    ['incid_treb', 'Incidències (treballador, client, proveïdor, tenda, oficina)', 'href:avisos_inc.php'],   // 2.224 es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=treballadors'] : null,
     ['sortir', 'Sortir', 'href:inici.php'],
 ])), $avis);
 finestra_cerca('Cercar treballador', 'api.php?f=treballadors', 'treballadors.php?c=', 'Codi o nom...');
@@ -322,7 +323,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    ['4. Capçalera de la fitxa', "Codi, Nom, Data alta, Data baixa i les caselles Tenda, Obrador, Oficina i Extern (on treballa). A la dreta, la foto: «Foto» per posar-la o canviar-la (es desa de seguida) i ✖ per treure-la. Les fletxes passen a l'anterior i al següent."],
    ['5. Extern', "Marcant Extern surt el Proveïdor: escriu el codi (surt el nom) o clica la casella buida (o F2) per cercar-lo. Sense proveïdor l'extern no es pot desar. Si treus Extern, pregunta si és una Baixa (posa la data d'avui) o un Canvi de categoria (tria el Tipus a la pestanya TPV)."],
    ['6. Pestanyes', "Dades: nom complet, clau (de 4 a 7 xifres; per canviar-la s'escriu la nova), targeta RFID, adreça, DNI, telèfons, IBAN, botiga, centre de cost i comentaris. TPV: què pot fer a la botiga (verd = pot, vermell = no; clica per canviar), Tipus, preu de l'hora extra i l'horari de cada dia. Oficina: els permisos de l'Oficina. TPV E-Mail: el correu."],
-   ['7. Icones de dalt', "Lupa: cercar un treballador. Full amb +: alta. X: esborrar. ✓: desar (Ctrl+S). Persona amb rellotge: Treballadors actius (on són i a quina hora han entrat). Llibre amb rellotge: Llibre registre de jornada (un full per treballador i mes, amb les entrades, sortides, hores i les signatures; s'ha de guardar 4 anys). Franges de colors: Conceptes de jornada (general, diumenge, vacances...). Porta: sortir (pregunta si vols desar)."],
+   ['7. Icones de dalt', "Lupa: cercar un treballador. Full amb +: alta. X: esborrar. ✓: desar (Ctrl+S). Persona amb rellotge: Treballadors actius (on són i a quina hora han entrat). Llibre amb rellotge: Llibre registre de jornada (un full per treballador i mes, amb les entrades, sortides, hores i les signatures; s'ha de guardar 4 anys). Franges de colors: Conceptes de jornada (general, diumenge, vacances...). Triangle groc: Incidències (concepte Urgent / Important / Avís / Informe; de qui és: treballador, client, proveïdor, tenda o oficina, amb el seu buscador; data inicial, data final o «Sense final» si és un problema del moment, la descripció i una foto). Porta: sortir (pregunta si vols desar)."],
  ] as [$tt, $tx]) echo '<p><b>' . h(t($tt)) . '</b><br>' . h(t($tx)) . '</p>'; ?>
 </div></div>
 <style>

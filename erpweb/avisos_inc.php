@@ -1,0 +1,171 @@
+<?php
+// 2.224 (l'usuari): Incidències (icona a la barra de Treballadors, després de Conceptes de jornada).
+// En obrir-ne una es tria DE QUI és: Treballador, Client, Proveïdor, Tenda o Oficina (cada un obre el seu buscador),
+// i es posa la data d'inici, la data final, la descripció del problema i una foto. Oberta = sense data final o amb la data final encara per arribar.
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/form.php';
+require_login();
+const INC_TIPUS = ['treb' => ['👤', 'Treballador', 'treballadors'], 'cli' => ['🧑‍🤝‍🧑', 'Client', 'clients'], 'prov' => ['🚚', 'Proveïdor', 'proveidors'], 'tie' => ['🏪', 'Tenda', 'botigues'], 'ofi' => ['🏢', 'Oficina', '']];
+// (l'usuari) el concepte de la incidència: urgent, important, avís o informe (color de fons a la llista)
+const INC_CONC = ['urg' => ['🔴', 'Urgent', '#ffd6d6'], 'imp' => ['🟠', 'Important', '#ffe4c4'], 'avis' => ['🟡', 'Avís', '#fff6c2'], 'inf' => ['🔵', 'Informe', '#dcebfb']];
+function inc_dir(): string {
+    $base = (string)(cfg('pdf_dir') ?: dirname(__DIR__, 2) . '/fleca360-pdf');
+    return rtrim($base, '/\\') . '/' . (preg_replace('/[^A-Za-z0-9_-]/', '', empresa_actual()) ?: '1') . '/incidencies_treb';
+}
+function inc_foto(int $id): string { return inc_dir() . '/' . $id . '.jpg'; }
+try { ex('CREATE TABLE IF NOT EXISTS incid_treb (id INT NOT NULL AUTO_INCREMENT, tip VARCHAR(4) NOT NULL, cod INT NULL, nom VARCHAR(80) NULL,
+        data_ini DATE NULL, data_fi DATE NULL, descr TEXT NULL, creat DATETIME NULL, usuari VARCHAR(40) NULL, PRIMARY KEY (id), KEY (data_fi)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
+catch (Throwable $e) { error_log('erpweb incidencies taula: ' . $e->getMessage()); }
+try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'conc'")) ex('ALTER TABLE incid_treb ADD COLUMN conc VARCHAR(4) NULL AFTER id'); } catch (Throwable $e) { error_log('erpweb incid_treb conc: ' . $e->getMessage()); }
+
+// la foto (carpeta privada)
+if (isset($_GET['foto'])) { $fit = inc_foto((int)$_GET['foto']); if (!is_file($fit)) { http_response_code(404); exit; }
+    header('Content-Type: image/jpeg'); header('Content-Length: ' . filesize($fit)); header('Cache-Control: private, max-age=3600'); readfile($fit); exit; }
+
+$msg = ''; $err = ''; $id = (int)($_GET['id'] ?? 0); $nou = isset($_GET['nou']);
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_check();
+    try {
+        $id = (int)($_POST['id'] ?? 0);
+        if (isset($_POST['esborrar']) && $id) {
+            ex('DELETE FROM incid_treb WHERE id = ?', [$id]); if (is_file(inc_foto($id))) @unlink(inc_foto($id));
+            registre('incidencia', "esborrar $id"); header('Location: avisos_inc.php?esb=1'); exit;
+        }
+        $conc = (string)($_POST['conc'] ?? ''); if (!isset(INC_CONC[$conc])) throw new RuntimeException('Tria el concepte: Urgent, Important, Avís o Informe.');
+        $tip = (string)($_POST['tip'] ?? ''); if (!isset(INC_TIPUS[$tip])) throw new RuntimeException('Tria de qui és la incidència: Treballador, Client, Proveïdor, Tenda o Oficina.');
+        $cod = (int)($_POST['cod'] ?? 0); $nom = trim((string)($_POST['nom'] ?? ''));
+        if ($tip !== 'ofi' && $cod <= 0) throw new RuntimeException('Tria el ' . mb_strtolower(INC_TIPUS[$tip][1]) . ' (clica el botó per cercar-lo).');
+        if ($tip === 'ofi') { $cod = null; $nom = t('Oficina'); }
+        $di = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['data_ini'] ?? '')) ? $_POST['data_ini'] : null;
+        $df = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['data_fi'] ?? '')) ? $_POST['data_fi'] : null;
+        if (!$di) throw new RuntimeException('Posa la data d\'inici.');
+        if ($df && $df < $di) throw new RuntimeException('La data final no pot ser abans de la d\'inici.');
+        $descr = trim((string)($_POST['descr'] ?? '')); if ($descr === '') throw new RuntimeException('Escriu la descripció del problema.');
+        if ($id) ex('UPDATE incid_treb SET conc = ?, tip = ?, cod = ?, nom = ?, data_ini = ?, data_fi = ?, descr = ? WHERE id = ?', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $descr, $id]);
+        else { ex('INSERT INTO incid_treb (conc, tip, cod, nom, data_ini, data_fi, descr, creat, usuari) VALUES (?,?,?,?,?,?,?,NOW(),?)', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $descr, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40)]);
+               $id = (int)db()->lastInsertId(); }
+        // la foto: ve reduïda del navegador en JPEG (base64)
+        $b64 = (string)($_POST['foto'] ?? '');
+        if ($b64 !== '' && preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $b64, $m)) {
+            $bin = base64_decode($m[1], true); if ($bin === false || strlen($bin) > 6 * 1024 * 1024 || substr($bin, 0, 3) !== "\xFF\xD8\xFF") throw new RuntimeException('La foto no és vàlida.');
+            $dir = inc_dir(); if (!is_dir($dir) && !@mkdir($dir, 0750, true)) throw new RuntimeException('No s\'ha pogut crear la carpeta de les fotos.');
+            if (file_put_contents(inc_foto($id), $bin) === false) throw new RuntimeException('No s\'ha pogut desar la foto.');
+        } elseif (!empty($_POST['treu_foto']) && is_file(inc_foto($id))) @unlink(inc_foto($id));
+        registre('incidencia', "desar $id"); header('Location: avisos_inc.php?id=' . $id . '&ok=1'); exit;
+    } catch (Throwable $e) { error_log('erpweb incidencies: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage()); $nou = !$id; }
+}
+if (isset($_GET['ok'])) $msg = 'Desat.'; if (isset($_GET['esb'])) $msg = 'Incidència esborrada.';
+$f = []; if ($id) { $f = q1('SELECT * FROM incid_treb WHERE id = ?', [$id]) ?? []; if (!$f) { $id = 0; $err = $err ?: t('Aquesta incidència no existeix.'); } }
+$fitxa = $id || $nou;
+head('Incidències');
+$avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h($err) . '</span>' : '');
+finestra('Incidències', 'clients', array_values(array_filter([
+    ['nou', 'Nova incidència', 'href:avisos_inc.php?nou=1'],
+    $fitxa ? ['desar', 'Desar (Ctrl+S)', 'submit:desar'] : null,
+    $id ? ['esborrar', 'Esborrar', 'id:besb'] : null,
+    $fitxa ? ['llistat', 'Llista d\'incidències', 'href:avisos_inc.php'] : null,
+    ['sortir', 'Sortir', 'href:treballadors.php'],
+])), $avis);
+$avui = date('Y-m-d');
+if (!$fitxa):
+    $totes = !empty($_GET['totes']);
+    $ll = []; try { $ll = q('SELECT * FROM incid_treb' . ($totes ? '' : ' WHERE data_fi IS NULL OR data_fi >= CURDATE()') . " ORDER BY (data_fi IS NOT NULL AND data_fi < CURDATE()), FIELD(COALESCE(conc, ''), 'urg', 'imp', 'avis', 'inf', ''), data_ini DESC, id DESC LIMIT 500"); } catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; } ?>
+<div class="fila" style="gap:10px;margin:4px 0 8px;align-items:center">
+ <a class="btn<?= $totes ? ' sec' : '' ?>" href="avisos_inc.php"><?= h(t('Obertes')) ?></a><a class="btn<?= $totes ? '' : ' sec' ?>" href="avisos_inc.php?totes=1"><?= h(t('Totes')) ?></a>
+ <a class="btn" href="avisos_inc.php?nou=1">➕ <?= h(t('Nova incidència')) ?></a></div>
+<div class="rej" style="max-height:none"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Concepte')) ?></th><th><?= h(t('Data inicial')) ?></th><th><?= h(t('Data final')) ?></th><th><?= h(t('De qui')) ?></th><th><?= h(t('Problema')) ?></th><th><?= h(t('Foto')) ?></th></tr></thead><tbody>
+<?php foreach ($ll as $r) { $tp = INC_TIPUS[$r['tip']] ?? ['', $r['tip']]; $tanc = !empty($r['data_fi']) && $r['data_fi'] < $avui;
+    echo '<tr data-url="avisos_inc.php?id=' . (int)$r['id'] . '" style="cursor:pointer' . ($tanc ? ';opacity:.6' : '') . '"><td class="n">' . (int)$r['id'] . '</td>'
+       . (isset(INC_CONC[(string)($r['conc'] ?? '')]) ? '<td style="background:' . INC_CONC[$r['conc']][2] . ';font-weight:700">' . INC_CONC[$r['conc']][0] . ' ' . h(t(INC_CONC[$r['conc']][1])) . '</td>' : '<td></td>') . '<td>' . h($r['data_ini'] ? date('d/m/Y', strtotime($r['data_ini'])) : '') . '</td><td>' . h($r['data_fi'] ? date('d/m/Y', strtotime($r['data_fi'])) : t('Sense final')) . '</td>'
+       . '<td>' . $tp[0] . ' ' . h(t($tp[1])) . ($r['tip'] !== 'ofi' ? ': ' . ($r['cod'] ? (int)$r['cod'] . ' · ' : '') . h((string)$r['nom']) : '') . '</td><td>' . h(mb_strimwidth((string)$r['descr'], 0, 90, '…')) . '</td><td>' . (is_file(inc_foto((int)$r['id'])) ? '📷' : '') . '</td></tr>'; }
+  if (!$ll) echo '<tr><td colspan="7" class="mut">' . h(t($totes ? 'No hi ha cap incidència.' : 'No hi ha cap incidència oberta.')) . '</td></tr>'; ?>
+</tbody></table></div>
+<?php else:
+    $tip = (string)($_POST['tip'] ?? $f['tip'] ?? ''); $teFoto = $id && is_file(inc_foto($id)); ?>
+<form method="post" id="fitxa" class="fitxa" action="avisos_inc.php<?= $id ? '?id=' . $id : '?nou=1' ?>" autocomplete="off">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="id" value="<?= $id ?>">
+<input type="hidden" name="tip" id="itip" value="<?= h($tip) ?>"><input type="hidden" name="nom" id="inom" value="<?= h((string)($_POST['nom'] ?? $f['nom'] ?? '')) ?>">
+<input type="hidden" name="foto" id="ifoto" value=""><input type="hidden" name="treu_foto" id="itreu" value="">
+<div class="ifitxa">
+ <div class="icol">
+  <?php if ($id): ?><p class="blau" style="margin:0 0 6px"><?= h(t('Incidència')) ?> <?= $id ?><?= !empty($f['usuari']) ? ' · ' . h(t('oberta per')) . ' ' . h((string)$f['usuari']) : '' ?><?= !empty($f['creat']) ? ' · ' . h(date('d/m/Y H:i', strtotime((string)$f['creat']))) : '' ?></p><?php endif; ?>
+  <?php $conc = (string)($_POST['conc'] ?? $f['conc'] ?? ''); ?>
+  <fieldset class="caixeta"><legend><b><?= h(t('Concepte')) ?></b></legend><input type="hidden" name="conc" id="iconc" value="<?= h($conc) ?>">
+   <div class="iqui iconc" id="iconcs"><?php foreach (INC_CONC as $k => [$ic, $nm, $col]) echo '<button type="button" data-c="' . $k . '" style="--cc:' . $col . '"' . ($k === $conc ? ' class="on"' : '') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?></div></fieldset>
+  <fieldset class="caixeta"><legend><b><?= h(t('De qui és?')) ?></b></legend>
+   <div class="iqui" id="iqui"><?php foreach (INC_TIPUS as $k => [$ic, $nm, $api]) echo '<button type="button" data-t="' . $k . '" data-api="' . $api . '"' . ($k === $tip ? ' class="on"' : '') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?></div>
+   <div class="fila iqsel" id="iqsel"<?= $tip === '' || $tip === 'ofi' ? ' hidden' : '' ?>><label class="c"><span id="iqetq"><?= h(t(INC_TIPUS[$tip][1] ?? 'Codi')) ?></span><input name="cod" id="icod" class="n" style="width:7ch" value="<?= !empty($_POST['cod'] ?? $f['cod'] ?? '') ? (int)($_POST['cod'] ?? $f['cod']) : '' ?>"<?= isset(INC_TIPUS[$tip]) && INC_TIPUS[$tip][2] ? ' data-cerca="' . INC_TIPUS[$tip][2] . '"' : '' ?> title="<?= h(t('Clica-hi buit (o F2) per cercar')) ?>"></label>
+    <span class="inomv" id="inomv"><?= h((string)($_POST['nom'] ?? $f['nom'] ?? '')) ?></span></div>
+  </fieldset>
+  <div class="fila"><label class="c"><span><?= h(t('Data inicial')) ?></span><input type="date" name="data_ini" value="<?= h((string)($_POST['data_ini'] ?? $f['data_ini'] ?? $avui)) ?>"></label>
+   <?php $dfv = (string)($_POST['data_fi'] ?? $f['data_fi'] ?? ''); // (l'usuari) data final en blanc = «Sense final»: un problema del moment ?>
+   <label class="c"><span><?= h(t('Data final')) ?></span><input type="date" name="data_fi" id="idfi" value="<?= h($dfv) ?>"></label>
+   <button type="button" class="isf<?= $dfv === '' ? ' on' : '' ?>" id="isf" title="<?= h(t('Sense data final: un problema del moment')) ?>">⏱️ <?= h(t('Sense final')) ?></button></div>
+  <label class="c ides"><span><?= h(t('Descripció del problema')) ?></span><textarea name="descr" rows="9" required><?= h((string)($_POST['descr'] ?? $f['descr'] ?? '')) ?></textarea></label>
+ </div>
+ <div class="icol ifotoc">
+  <div class="ifmarc" id="ifmarc"><?= $teFoto ? '<img src="avisos_inc.php?foto=' . $id . '&amp;t=' . filemtime(inc_foto($id)) . '" alt="' . h(t('Foto')) . '">' : '<span class="mut">' . h(t('Sense foto')) . '</span>' ?></div>
+  <div class="fila" style="gap:6px;justify-content:center"><label class="boto sec" style="cursor:pointer">📷 <?= h(t('Foto')) ?><input type="file" id="iffit" accept="image/*" hidden></label>
+   <button type="button" class="sec" id="iftreu"<?= $teFoto ? '' : ' hidden' ?>>✖</button></div>
+  <small class="mut"><?= h(t('La foto es desa amb Desar.')) ?></small>
+ </div>
+</div>
+</form>
+<?php if ($id): ?><form method="post" id="fesb" action="avisos_inc.php?id=<?= $id ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="esborrar" value="1"></form><?php endif; ?>
+<script>
+(function () {
+  var tip = document.getElementById('itip'), cod = document.getElementById('icod'), nom = document.getElementById('inom'), nomv = document.getElementById('inomv'),
+      sel = document.getElementById('iqsel'), etq = document.getElementById('iqetq'), qui = document.getElementById('iqui');
+  var posaNom = function (n) { nom.value = n; nomv.textContent = n; };
+  // concepte: Urgent / Important / Avís / Informe
+  var cs = document.getElementById('iconcs'), ci = document.getElementById('iconc');
+  cs.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-c]'); if (!b) return; ci.value = b.dataset.c;
+    cs.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); ci.dispatchEvent(new Event('input', { bubbles: true })); });
+  // data final en blanc = «Sense final» (un problema del moment)
+  var dfi = document.getElementById('idfi'), sf = document.getElementById('isf');
+  var marcaSf = function () { sf.classList.toggle('on', dfi.value === ''); };
+  dfi.addEventListener('input', marcaSf); dfi.addEventListener('change', marcaSf);
+  sf.addEventListener('click', function () { dfi.value = ''; marcaSf(); dfi.dispatchEvent(new Event('input', { bubbles: true })); });
+  qui.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-t]'); if (!b) return;
+    qui.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    if (tip.value !== b.dataset.t) { cod.value = ''; posaNom(''); }
+    tip.value = b.dataset.t;
+    if (!b.dataset.api) { sel.hidden = true; cod.value = ''; posaNom(<?= json_encode(t('Oficina')) ?>); return; }
+    sel.hidden = false; etq.textContent = b.textContent.replace(/^\S+\s*/, '').trim() || b.textContent; cod.dataset.cerca = b.dataset.api;
+    if (window.erpCercaCamp) window.erpCercaCamp(cod); });   // (l'usuari) en clicar, s'obre el buscador del que sigui
+  cod.addEventListener('click', function () { if (cod.value.trim() === '' && cod.dataset.cerca && window.erpCercaCamp) window.erpCercaCamp(cod); });
+  cod.addEventListener('change', function () { var v = cod.value.trim(); if (v === '' || !cod.dataset.cerca) { posaNom(''); return; }
+    fetch('api.php?f=' + encodeURIComponent(cod.dataset.cerca) + '&q=' + encodeURIComponent(v), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); })
+      .then(function (d) { var p = (d.files || []).filter(function (z) { return String(z.c) === v; })[0]; posaNom(p ? String(p.r || p.n || '') : ''); if (!p) nomv.textContent = <?= json_encode(t('No existeix aquest codi')) ?>; }).catch(function () {}); });
+  // la foto: es redueix al navegador (màx. 1200 px, JPEG) i s'envia amb Desar
+  var fit = document.getElementById('iffit'), marc = document.getElementById('ifmarc'), treu = document.getElementById('iftreu');
+  fit.addEventListener('change', function () { var fl = fit.files[0]; if (!fl) return; var img = new Image(), u = URL.createObjectURL(fl);
+    img.onload = function () { var k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      var d = c.toDataURL('image/jpeg', 0.82); document.getElementById('ifoto').value = d; document.getElementById('itreu').value = '';
+      marc.innerHTML = '<img alt="">'; marc.querySelector('img').src = d; treu.hidden = false; fit.value = '';
+      document.getElementById('fitxa').dispatchEvent(new Event('input', { bubbles: true })); };
+    img.onerror = function () { fit.value = ''; }; img.src = u; });
+  treu.addEventListener('click', function () { document.getElementById('ifoto').value = ''; document.getElementById('itreu').value = '1'; marc.innerHTML = '<span class="mut">' + <?= json_encode(t('Sense foto')) ?> + '</span>'; treu.hidden = true;
+    document.getElementById('fitxa').dispatchEvent(new Event('input', { bubbles: true })); });
+  var be = document.getElementById('besb');
+  if (be) be.addEventListener('click', function () { (window.erpPregunta ? window.erpPregunta(<?= json_encode(t('Esborrar aquesta incidència?')) ?>) : Promise.resolve(confirm('?'))).then(function (s) { if (s) document.getElementById('fesb').submit(); }); });
+})();
+</script>
+<?php endif; ?>
+<style>
+.ifitxa{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.ifitxa .icol{display:flex;flex-direction:column;gap:8px}
+.iqui{display:flex;gap:8px;flex-wrap:wrap}
+.iqui button{display:flex;align-items:center;gap:6px;padding:7px 14px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:10px;font:700 15px system-ui;cursor:pointer}
+.iqui button .ic{font-size:22px}.iqui button.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
+.iconc button{background:var(--cc)}.iconc button.on{background:var(--cc);border-color:#000;box-shadow:0 0 0 2px #000 inset}
+.isf{align-self:flex-end;padding:5px 12px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:8px;font:700 14px system-ui;cursor:pointer}
+.isf.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
+.iqsel{margin-top:8px;align-items:center;gap:8px}.iqsel[hidden]{display:none}
+.inomv{font-weight:700;width:34ch;box-sizing:border-box;padding:3px 6px;border:1px solid #c9c3b2;border-radius:3px;background:#f6f3ec;min-height:1.9em}
+.ides{display:grid;grid-template-columns:1fr}.ides textarea{width:62ch;max-width:100%;font:14px system-ui}
+.ifmarc{width:260px;height:260px;border:1px solid #c9b79c;border-radius:6px;background:#faf7f2;display:grid;place-items:center;overflow:hidden}
+.ifmarc img{width:100%;height:100%;object-fit:contain}
+</style>
+<?php finestra_fi(); foot();
