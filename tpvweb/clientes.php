@@ -45,10 +45,14 @@ if (isset($_GET['id']) || isset($_GET['nuevo'])) {
     }
     foot(); exit;
 }
-$qs = trim((string)($_GET['q'] ?? '')); $w = ''; $p = [];
-if ($qs !== '') { $w = ' WHERE cli_nom LIKE ? OR cli_nom1 LIKE ? OR cli_dni LIKE ?' . (ctype_digit($qs) ? ' OR cli_cod = ?' : ''); $l = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $qs) . '%'; $p = [$l, $l, $l]; if (ctype_digit($qs)) $p[] = (int)$qs; }
-$rows = q('SELECT cli_cod, cli_nom, cli_pob, cli_te1, cli_tarf FROM t12cli' . $w . ' ORDER BY cli_nom LIMIT 300', $p);
-echo '<h1>Clientes <span class="mut">(' . count($rows) . ')</span></h1><form class="bar" method="get"><input name="q" placeholder="Nombre, NIF o código" value="' . h($qs) . '"><button>Buscar</button><a class="btn sec" href="?nuevo=1">+ Nuevo</a></form><div class="scroll"><table><tr><th>Cód.</th><th>Nombre</th><th>Población</th><th>Teléfono</th><th>Tarifa</th></tr>';
-foreach ($rows as $r) echo '<tr><td><a href="?id=' . (int)$r['cli_cod'] . '">' . (int)$r['cli_cod'] . '</a></td><td>' . h($r['cli_nom']) . '</td><td>' . h($r['cli_pob']) . '</td><td>' . h($r['cli_te1']) . '</td><td>' . h($r['cli_tarf']) . '</td></tr>';
-echo '</table></div>';
+// 3.70 (30/11/2026, l'usuari: «en clientes en TPV el buscador igual que en la oficina»): NORMA GENERAL, el quadre de noms per ordre alfabètic
+// amb el buscador a dalt (nom, nom comercial, NIF, telèfon, població o codi), com Oficina › Clients
+require_once __DIR__ . '/inc/llista_quadre.php';
+$items = [];
+foreach (q("SELECT cli_cod, cli_nom, cli_nom1, cli_dni, cli_pob, cli_te1, cli_te2 FROM t12cli ORDER BY TRIM(cli_nom), cli_cod") as $r)
+    $items[] = ['c' => (int)$r['cli_cod'], 'n' => (string)$r['cli_nom'], 'sub' => trim((string)$r['cli_pob']),
+                'x' => trim($r['cli_nom1'] . ' ' . $r['cli_dni'] . ' ' . $r['cli_te1'] . ' ' . $r['cli_te2'] . ' ' . $r['cli_pob']), 'f' => ['act']];
+echo '<h1>Clientes</h1>';
+llista_quadre(['items' => $items, 'href' => 'clientes.php?id=', 'nou' => ['?nuevo=1', 'Nuevo cliente'], 'buscar' => 'Buscar por nombre, NIF, teléfono, población o código...',
+               'filtres' => ['tots' => ['👥', 'Todos']]]);
 foot();

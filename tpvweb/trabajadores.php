@@ -37,8 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                        array_merge($v, [$id, str_repeat('0', 200), date('Y-m-d')]));
             } catch (Throwable $e) { error_log('tpvweb trabajadores oficina: ' . $e->getMessage()); $err = 'Guardado en la tienda, pero no en la ficha de la Oficina: ' . $e->getMessage(); }
         }
-        if ($err === '')
-        header('Location: trabajadores.php?ok=1'); exit;
+        if ($err === '') { header('Location: trabajadores.php?c=' . $id . '&ok=1'); exit; }   // 3.70: torna a la fitxa (es veu el que s'ha desat); amb error, surt el missatge
     }
 }
 head('Treballadors', 'trabajadores.php');
@@ -47,7 +46,10 @@ if (isset($_GET['ok'])) echo '<p style="background:#e5f4e5;padding:8px;border-ra
 if ($err) echo '<p style="color:#b00020;font-weight:bold">' . h($err) . '</p>';
 
 if (isset($_GET['c']) || isset($_GET['nuevo']) || $err) {
-    $id = $err ? (int)$_POST['g_cod'] : (isset($_GET['nuevo']) ? (int)(q1('SELECT MAX(g_cod) m FROM t13tra')['m'] ?? 0) + 1 : (int)$_GET['c']);
+    // 3.70: el codi nou, el següent lliure també a la fitxa de l'Oficina (TRABAJO), perquè no trepitgi un treballador d'una altra botiga o de l'Oficina
+    $maxNou = (int)(q1('SELECT MAX(g_cod) m FROM t13tra')['m'] ?? 0);
+    if (isset($_GET['nuevo']) && directa_oficina() && ($B = base_empresa()) !== '') { try { $maxNou = max($maxNou, (int)(q1("SELECT MAX(g_cod) m FROM `$B`.trabajo")['m'] ?? 0), (int)(q1("SELECT MAX(g_cod) m FROM `$B`.t13tra")['m'] ?? 0)); } catch (Throwable $e) {} }
+    $id = $err ? (int)$_POST['g_cod'] : (isset($_GET['nuevo']) ? $maxNou + 1 : (int)$_GET['c']);
     $r = q1('SELECT * FROM t13tra WHERE g_cod = ?', [$id]) ?: ['g_cod' => $id, 'g_des' => '', 'g_cla' => '', 'g_tra' => 1, 'g_acc' => $PRE_CAIXERA];
     if ($err) $r = array_merge($r, ['g_des' => $_POST['g_des'], 'g_cla' => $_POST['g_cla'], 'g_tra' => (int)$_POST['g_tra']]);
     $acc = str_pad((string)($r['g_acc'] ?? ''), 38, 'N');
@@ -69,8 +71,16 @@ function aplica(s){document.querySelectorAll("input[name^=\"p[\"]").forEach((c,i
 function preset(k){ if (PRE[k]) aplica(PRE[k]); } function todos(v){document.querySelectorAll("input[name^=\"p[\"]").forEach(c=>c.checked=v);}</script>';
     foot(); exit;
 }
-echo '<p><a class="btn" href="trabajadores.php?nuevo=1">+ Nuevo</a></p><div class="scroll"><table><tr><th>Codi</th><th>Nom</th><th>Tipus</th><th>Estado</th></tr>';
-foreach (q('SELECT g_cod, g_des, g_tra, g_act, g_baja FROM t13tra ORDER BY g_baja IS NOT NULL, g_des') as $t)
-    echo '<tr><td>' . (int)$t['g_cod'] . '</td><td><a href="?c=' . (int)$t['g_cod'] . '">' . h($t['g_des']) . '</a></td><td>' . h($TIPUS[(int)$t['g_tra']] ?? '') . '</td><td>' . ($t['g_baja'] ? 'baja' : (!empty($t['g_act']) ? '🟢 en activo' : '')) . '</td></tr>';
-echo '</table></div>';
+// 3.70 (30/11/2026, l'usuari: «en Funcions Treballadors no sale como en la presencia»): NORMA GENERAL, el quadre de noms per ordre alfabètic
+// amb el buscador; en verd les que són en actiu
+require_once __DIR__ . '/inc/llista_quadre.php';
+$items = [];
+foreach (q('SELECT g_cod, g_des, g_tra, g_caj, g_act, g_hore, g_baja, g_dni, g_te1 FROM t13tra ORDER BY TRIM(g_des), g_cod') as $t) {
+    $bx = !empty($t['g_baja']) && (string)$t['g_baja'] <= date('Y-m-d');
+    $fl = $bx ? ['baixa'] : []; if (!$bx && !empty($t['g_act'])) $fl[] = 'act'; if (!empty($t['g_caj'])) $fl[] = 'caj';
+    $items[] = ['c' => (int)$t['g_cod'], 'n' => (string)$t['g_des'], 'on' => !$bx && !empty($t['g_act']), 'f' => $fl, 'x' => trim($t['g_dni'] . ' ' . $t['g_te1']),
+                'sub' => $bx ? 'baja' : (!empty($t['g_act']) ? '🟢 desde ' . substr((string)$t['g_hore'], 0, 5) : ($TIPUS[(int)$t['g_tra']] ?? ''))];
+}
+llista_quadre(['items' => $items, 'href' => 'trabajadores.php?c=', 'nou' => ['trabajadores.php?nuevo=1', 'Nuevo trabajador'], 'buscar' => 'Buscar por nombre o código...',
+               'filtres' => ['tots' => ['👥', 'Todos'], 'act' => ['🟢', 'En activo'], 'caj' => ['💰', 'Cajeros/as'], 'baixa' => ['⛔', 'Bajas']]]);
 foot();
