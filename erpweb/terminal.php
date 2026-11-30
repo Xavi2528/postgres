@@ -106,6 +106,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: terminal.php?c=' . $c . '&autoritzat=1'); exit;
         }
         // 2.235 (l'usuari: «una contraseña maestra de los terminales por si acaso… temporal, la cambiaremos cuando queramos… en un icono en el menú de terminales»)
+        if (($_POST['accio'] ?? '') === 'entrada_oblig') {   // 30/11/2026: entrada per número de terminal obligatòria (sí / no)
+            if (!es_administrador()) throw new RuntimeException('Només l\'administrador ho pot canviar.');
+            $vO = !empty($_POST['oblig']) ? '1' : '0';
+            ex("INSERT INTO terminal_cfg (k, v, canviat, per) VALUES ('entrada_oblig', ?, NOW(), ?) ON DUPLICATE KEY UPDATE v = VALUES(v), canviat = NOW(), per = VALUES(per)", [$vO, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40)]);
+            registre('entrada_oblig', $vO === '1' ? 'entrada per número de terminal: obligatòria' : 'entrada per número de terminal: no obligatòria');
+            header('Location: terminal.php?mestra=1' . ($c ? '&c=' . $c : '')); exit;
+        }
         if (($_POST['accio'] ?? '') === 'mestra_term') {
             if (!es_administrador()) throw new RuntimeException('Només l\'administrador pot canviar la contrasenya mestra dels terminals.');
             $v = !empty($_POST['atzar']) ? ent_atzar(6) : trim((string)($_POST['mestra_term'] ?? ''));
@@ -230,6 +237,10 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Term
  <label><?= h(t('Nova contrasenya')) ?> <input name="mestra_term" inputmode="numeric" maxlength="12" style="width:12ch;font-size:18px"></label>
  <p style="text-align:right;margin:12px 0 0"><button type="button" class="sec" onclick="this.closest('dialog').close()"><?= h(t('Tancar')) ?></button>
   <button name="atzar" value="1" class="sec">🎲 <?= h(t('Una altra a l\'atzar')) ?></button> <button>✔ <?= h(t('Desar')) ?></button></p>
+</form>
+<form method="post" style="margin-top:12px;border-top:1px solid #ccc;padding-top:10px"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="entrada_oblig">
+ <label style="font-weight:700"><input type="checkbox" name="oblig" value="1"<?= ent_obligatoria() ? ' checked' : '' ?> onchange="this.form.submit()"> <?= h(t('Entrada per número de terminal obligatòria')) ?></label>
+ <p class="mut" style="margin:4px 0 0"><?= h(t('Marcat: la caixa, l\'Oficina i l\'Obrador demanen primer el número de terminal i la seva contrasenya (cada dia). Abans de marcar-ho, cada terminal ha de tenir contrasenya.')) ?></p>
 </form></dialog>
 <script>(function () { var b = document.getElementById('bmestraT'), d = document.getElementById('dmestraT'); if (b && d) b.addEventListener('click', function () { d.showModal(); }); })();</script>
 <?php endif; ?>

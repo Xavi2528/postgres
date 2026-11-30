@@ -5,6 +5,10 @@ require __DIR__ . '/inc/obrador.php';   // 24/11/2026 (l'usuari): a l'Obrador, p
 $err = '';
 // Entrada triada a la portada (20/11/2026): Oficina o Obrador (sense res = segons el terminal i el treballador)
 $m = in_array($_REQUEST['m'] ?? '', ['oficina', 'obrador'], true) ? (string)$_REQUEST['m'] : '';
+// 2.239 (30/11/2026, l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): primer l'entrada per número de terminal (entrada.php),
+// quan està activada (Empresa › Terminal › icona de la clau: «Entrada per número de terminal obligatòria»)
+require_once __DIR__ . '/inc/entrada.php';
+if (!preg_match('/^(obr|ofi|adm)\.\d{1,4}$/', (string)($_COOKIE['f360_ent'] ?? '')) && ent_obligatoria()) { header('Location: entrada.php'); exit; }
 $obs = []; if ($m === 'obrador') { try { $obs = prov_obradors(); } catch (Throwable $e) { $obs = []; } }
 $obrTriat = (int)($_POST['obr'] ?? 0); if (!array_filter($obs, fn($o) => $o['c'] === $obrTriat)) $obrTriat = count($obs) === 1 ? $obs[0]['c'] : 0;
 // Terminal = AQUEST aparell (20/11/2026): només entra un aparell autoritzat a la fitxa de terminals (Oficina o obrador).

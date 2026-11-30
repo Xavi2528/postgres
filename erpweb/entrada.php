@@ -3,7 +3,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/entrada.php';
 ent_taules();
-$err = ''; $msg = '';
+$err = ''; $msg = ''; $confT = null;   // $confT: terminal que és un altre ordinador (es pregunta si aquest el substitueix)
 $disp = disp_token();
 $numPre = (int)($_COOKIE['f360_term'] ?? 0);   // tauletes i mòbils: el número ja surt escrit, només es demana la contrasenya
 $teMestra = !empty($_SESSION['ent_mestra']) && time() - (int)$_SESSION['ent_mestra'] < 900;   // llau mestra: 15 minuts per omplir la fitxa
@@ -72,8 +72,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$bona) { freno_fallo('term'); usleep(500000); registre('entrada_terminal_error', 'terminal ' . $n . ' · contrasenya incorrecta'); throw new RuntimeException('Contrasenya incorrecta.'); }
             if (ent_tipus($t) === '') throw new RuntimeException('El terminal ' . $n . ' no té dit on entra (Botiga, Obrador, Oficina o Administrador). Amb la llau mestra pots omplir-ne la fitxa.');
             freno_ok('term');
+            // 30/11/2026 (l'usuari: «después comprobar que es el ordenador que está con el nombre en terminal»): si el terminal ja és un altre
+            // aparell, es diu quin ordinador és i es pregunta si aquest el substitueix (l'altre ja no hi podrà entrar)
+            if (!empty($t['em_disp']) && !hash_equals((string)$t['em_disp'], $disp)) {
+                $_SESSION['ent_conf'] = ['n' => $n, 't' => time(), 'agpc' => $agentPc, 'mt' => $mt !== '' && hash_equals($mt, $clau)];
+                $confT = $t; throw new RuntimeException('');
+            }
             $tip = ent_marcar($t, $agentPc, $emp, $cen);
             registre('entrada_terminal', 'terminal ' . $n . ($mt !== '' && hash_equals($mt, $clau) ? ' · contrasenya mestra dels terminals' : ''));
+            header('Location: ' . ent_desti($tip)); exit;
+        }
+        if ($a === 'confirmar') {   // «Sí»: aquest aparell passa a ser el terminal (l'altre ordinador en surt)
+            $cf = $_SESSION['ent_conf'] ?? null; unset($_SESSION['ent_conf']);
+            if (!is_array($cf) || time() - (int)$cf['t'] > 180 || !($t = $terDe((int)$cf['n']))) throw new RuntimeException('Ha passat massa estona: torna a escriure el número i la contrasenya.');
+            $anterior = trim((string)($t['em_agpc'] ?: ($t['em_pc'] ?: $t['em_tipo'])));
+            $tip = ent_marcar($t, (string)($cf['agpc'] ?? ''), '', '');
+            registre('entrada_terminal', 'terminal ' . (int)$t['em_ter'] . ' · canvi d\'aparell (abans: ' . $anterior . ')' . (!empty($cf['mt']) ? ' · contrasenya mestra dels terminals' : ''));
             header('Location: ' . ent_desti($tip)); exit;
         }
         if ($a === 'demanar') {
@@ -156,6 +170,16 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
 @media (max-width:700px){.entcols{grid-template-columns:1fr}.enttips{grid-template-columns:repeat(2,1fr)}}
 </style></head>
 <body class="entter">
+<?php if ($confT): $nomPc = trim((string)($confT['em_agpc'] ?: ($confT['em_pc'] ?: ($confT['em_tipo'] ?: 'un altre aparell')))); ?>
+<div class="entfin"><div style="border-color:#b3261e;max-width:520px">
+ <p style="font-size:21px;font-weight:800;margin:0 0 8px">⚠️ El terminal <?= (int)$confT['em_ter'] ?> <?= h(trim((string)$confT['em_des'])) ?> és un altre ordinador</p>
+ <p style="font-size:18px;margin:0 0 4px">Ordinador del terminal: <b><?= h($nomPc) ?></b></p>
+ <?php if (!empty($confT['em_ult'])): ?><p class="entmut" style="margin:0 0 8px">Darrera entrada: <?= h(date('d/m/Y H:i', strtotime((string)$confT['em_ult']))) ?></p><?php endif; ?>
+ <p style="font-size:18px;font-weight:700;margin:10px 0 14px">Aquest aparell passa a ser el terminal <?= (int)$confT['em_ter'] ?>? L'altre ordinador ja no hi podrà entrar.</p>
+ <form method="post" style="display:flex;gap:10px;justify-content:center"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="confirmar">
+  <button class="entbtn" style="width:auto">✔ Sí</button><a class="entsec" href="entrada.php" style="width:auto;margin:0;text-decoration:none;display:flex;align-items:center">✖ No</a></form>
+</div></div>
+<?php endif; ?>
 <div class="entbox">
 <?php if ($fitxa): // ---- FITXA DEL TERMINAL (llau mestra) ---- ?>
  <h1>🔑 Fitxa del terminal</h1>

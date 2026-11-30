@@ -35,6 +35,14 @@ function ent_mestra_term_posar(string $v, string $per): void {
     ent_taules();
     ex("INSERT INTO terminal_cfg (k, v, canviat, per) VALUES ('mestra_term', ?, NOW(), ?) ON DUPLICATE KEY UPDATE v = VALUES(v), canviat = NOW(), per = VALUES(per)", [$v, mb_substr($per, 0, 40)]);
 }
+/** 30/11/2026 (l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): la caixa i l'Oficina/Obrador passen primer per
+ *  l'entrada per número de terminal? terminal_cfg 'entrada_oblig' = '1'/'0'; si no s'ha dit mai: sí a fleca360.com (proves), no a la resta
+ *  (cangirabent.es: les botigues reals encara no tenen contrasenyes de terminal). Es canvia a la icona de la clau d'Empresa › Terminal. */
+function ent_host_defecte(): string { return str_starts_with((string)preg_replace('/^www\./', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? ''))), 'fleca360.') ? '1' : '0'; }
+function ent_obligatoria(): bool {
+    try { ent_taules(); $v = q1("SELECT v FROM terminal_cfg WHERE k = 'entrada_oblig'"); return ($v ? (string)$v['v'] : ent_host_defecte()) === '1'; }
+    catch (Throwable $e) { return false; }
+}
 /** On va el terminal: 'adm' (menú general), 'tpv' (caixa), 'obr' (Obrador), 'ofi' (Oficina), '' (no té res marcat). */
 function ent_tipus(array $t): string {
     if ((int)($t['em_adm'] ?? 0) === 1) return 'adm';

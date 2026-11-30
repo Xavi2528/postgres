@@ -43,6 +43,15 @@ try {
     if ($emp) { $emp = central_nom_oficina($emp); $tiendas = central_tiendas_nom_oficina($emp, $tiendas); }   // 3.29: noms de l'empresa i de les botigues = els de les seves fitxes a l'Oficina
 } catch (Throwable $e) { $err = 'No se puede abrir la base central: ' . err_msg($e); }
 if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni tienda activa con el nombre «' . $slug . '».';
+// 3.58 (30/11/2026, l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): primer la pantalla de l'entrada per número de terminal
+// (erpweb/entrada.php; galeta f360_ent fins a mitjanit), quan està activada a l'Oficina (terminal_cfg 'entrada_oblig', com erpweb/inc/entrada.php
+// ent_obligatoria: si no s'ha dit mai, sí a fleca360.com i no a la resta, perquè les botigues reals encara no tenen contrasenyes). El visor no.
+if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !preg_match('/^(tpv|adm)\.\d{1,4}$/', (string)($_COOKIE['f360_ent'] ?? ''))) {
+    $bG = (string)($emp['base_datos'] ?? '');
+    $gate = str_starts_with((string)preg_replace('/^www\./', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? ''))), 'fleca360.');
+    try { if (nombre_base_ok($bG)) { $vG = pdo_mysql('')->query("SELECT v FROM `$bG`.terminal_cfg WHERE k = 'entrada_oblig'")->fetchColumn(); if ($vG !== false && $vG !== null) $gate = (string)$vG === '1'; } } catch (Throwable $e) {}
+    if ($gate) { echo '<!doctype html><meta charset="utf-8"><script>(window.top || window).location.href = "../erpweb/entrada.php";</script><a href="../erpweb/entrada.php">Entrada</a>'; exit; }
+}
 $ckTienda = $emp ? 'tpv_tienda_' . (int)$emp['id'] : '';
 // «Olvidar este aparato» (24/11/2026, demanat per l'usuari): treu la marca d'aquest aparell (galeta tpv_disp i les del terminal i la botiga)
 // i el deslliga del seu terminal a la fitxa de l'Oficina. La propera vegada l'aparell és nou: torna a demanar permís (sol·licitud o llave maestra).
