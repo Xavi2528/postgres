@@ -4,6 +4,15 @@ require __DIR__ . '/inc/app.php';
 // 1.67 (l'usuari: «la oficina al salir se queda en pantalla trabajadores, ha de salir del todo»): l'Oficina també surt del tot, a la portada.
 //   Es fa amb top.location perquè Empresa > Sortir s'obre dins del marc de l'Oficina i la portada no ha de quedar a dins.
 if (!empty($_SESSION['botiga'])) { header('Location: pont.php?sortir=1'); exit; }   // sessió de botiga (des del TPV): torna a la caixa
+// 2.248 (30/11/2026, l'usuari: «al salir del programa nos vamos a pantalla terminales, error» → ha d'anar a la PORTADA): si aquest aparell és
+// el terminal de la sessió, se li torna a donar el pas d'entrada (30 minuts) i la portada no demana el terminal
+require_once __DIR__ . '/inc/entrada.php';
+$termSortir = (int)($_SESSION['term'] ?? 0);
+$passPortada = function () use ($termSortir): void {
+    if ($termSortir < 1) return;
+    try { $t = q1('SELECT * FROM terminal WHERE em_ter = ? AND em_disp = ?', [$termSortir, disp_token()]); if ($t && ent_tipus($t) !== '') ent_marcar($t); }
+    catch (Throwable $e) { error_log('erpweb salir pas: ' . $e->getMessage()); }
+};
 // 25/11/2026 (l'usuari: «en la sortida d'Oficina també hem de demanar el treballador que surt, per controlar les sessions»):
 // a l'Oficina (no a l'Obrador, que ja pregunta qui surt a Presència) es tria qui surt i posa la seva Clau; queda al registre.
 if (!empty($_SESSION['ok']) && empty($_SESSION['obrador'])) {
@@ -19,7 +28,7 @@ if (!empty($_SESSION['ok']) && empty($_SESSION['obrador'])) {
         else {
             $qui = (int)$tr['g_cod'] . ' ' . trim((string)$tr['g_des']);
             registre('sortir', 'surt: ' . $qui . ((int)$tr['g_cod'] !== (int)($_SESSION['treb'] ?? 0) ? ' (la sessió era de ' . ($_SESSION['usuari'] ?? '?') . ')' : ''));
-            actiu_treure(); $_SESSION = []; session_destroy();
+            actiu_treure(); $_SESSION = []; session_destroy(); $passPortada();
             header('Cache-Control: no-store');
             echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../index.php"); } catch (e) { location.replace("../index.php"); }</script>'
                . '<noscript><meta http-equiv="refresh" content="0;url=../index.php"></noscript>';
@@ -66,7 +75,7 @@ body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4e
     exit;
 }
 if (!empty($_SESSION['ok'])) { registre('sortir'); actiu_treure(); }   // registre d'activitat i usuaris actius
-$_SESSION = []; session_destroy();
+$_SESSION = []; session_destroy(); $passPortada();
 header('Cache-Control: no-store');
 echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../index.php"); } catch (e) { location.replace("../index.php"); }</script>'
    . '<noscript><meta http-equiv="refresh" content="0;url=../index.php"></noscript>';
