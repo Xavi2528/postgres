@@ -222,7 +222,9 @@ $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<s
 $bActius = es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=terminal'] : null;
 if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', 'Fitxa', 'href:terminal.php'], $bActius ? '|' : null, $bActius, ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
 // 25/11/2026 (l'usuari): fora la icona verda de Desar (no feia res: es desa amb el botó de la fitxa) i la darrera icona, «Veure terminals» (la llista d'aparells)
-else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
+// 2.266 (30/11/2026, l'usuari: «en cangirabent no me deja grabar el terminal: se ha de sacar el más y poner el aceptar»): fora el + (Alta Terminal;
+// l'alta es fa escrivint un número nou o des de l'entrada) i, al seu lloc, ✔ Acceptar que desa la fitxa
+else finestra('Terminal', 'eines', array_values(array_filter([['desar', 'Acceptar (desar el terminal)', 'submit:desar'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
     ['imprimir', 'Impressores del terminal', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:bimpter' : null],   // 2.159 (l'usuari): una pantalla on hi càpiga tot
     $bActius, es_administrador() ? ['clau_term', 'Contrasenya mestra dels terminals', 'id:bmestraT'] : null,
     ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
