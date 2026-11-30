@@ -26,6 +26,7 @@ body.login .entgrid .deps{flex:1 1 52%;min-width:0;display:grid;grid-template-co
 body.login .dep{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 17px system-ui,sans-serif;padding:10px 6px;border:1px solid #b08a22;border-radius:8px;background:linear-gradient(#fffbea,#f3e2a6);color:#222;cursor:pointer;min-height:74px;min-width:0;overflow:hidden}
 body.login .dep .ic{font-size:24px;line-height:1}
 body.login .dep.on{background:#2e7d32;color:#fff;border-color:#1b5e20}
+body.login .dep.dins{background:#ffb4ab;border:3px solid #b3261e;color:#000}body.login .dep.dins small{font-size:13px;font-weight:800;color:#000}
 /* a la dreta (esbós de l'usuari): Codi | Contrasenya, a sota Todas | Entrar, i a sota el teclat */
 body.login .entdreta{flex:1 1 48%;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-content:start;border-left:1px solid #ddd;padding-left:16px}
 body.login .entdreta .lrow{display:contents}

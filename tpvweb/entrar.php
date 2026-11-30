@@ -333,6 +333,14 @@ if ($emp && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['echar'])) {  
             // 25/11/2026 (l'usuari): un usuari només pot estar dins UNA vegada a la caixa (per programa). Si ja hi és, es pregunta si es tanca
             // l'altra sessió (p. ex. s'hi va quedar per un fallo) i s'entra ara mateix. El visor i la llave maestra no compten.
             $dins = ($modeVisor || !empty($acc['mestra'])) ? [] : $dinsAltres($acc);
+            // 3.57: ja s'ha dit «Sí» a «¿Eliminar la sesión anterior?» (dependenta en vermell) i la contrasenya és bona → es tanca i s'entra
+            if ($dins && !empty($_POST['echar_ant'])) {
+                $tcA = $trebDe($acc); $TA = $actiusDe($acc);
+                $descA = implode('; ', array_map(fn($d) => 'botiga ' . (int)$d['tienda'] . ($d['terminal'] ? ' T' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' ' . $d['aparell'] : '') . ' des de ' . date('d/m H:i', strtotime((string)$d['entrada'])), $dins));
+                try { if ($tcA > 0 && $TA !== '') pdo_mysql('')->prepare("DELETE FROM $TA WHERE treb = ? AND app = 'TPV'")->execute([$tcA]); } catch (Throwable $e) { error_log('tpvweb echar_ant: ' . $e->getMessage()); }
+                central_log('echar_sesion', (string)$acc['usuario']['codigo'] . ' ' . $acc['usuario']['nombre'], (int)$emp['id'], (int)$acc['usuario']['id'], (int)$acc['tienda']['id']);
+                $entra($acc, false, $descA);
+            }
             if ($dins) { unset($acc['usuario']['clave']); $_SESSION['echar_pend'] = ['acc' => $acc, 'until' => time() + 300]; $echar = $dins; }
             else $entra($acc, $modeVisor);
         } else {
@@ -384,6 +392,15 @@ if ($emp && $tieDeps && nombre_base_ok($bdE) && preg_match('/^[a-f0-9]{32}$/', (
             if ($nT > 0 && !$deps) $depsMotiu .= ', però cap no és a Treballadors o estan de baixa';
         }
     } catch (Throwable $e) { error_log('tpvweb entrar deps: ' . $e->getMessage()); $depsMotiu = 'error: ' . $e->getMessage(); }
+}
+// 3.57 (30/11/2026, l'usuari: «el usuario activo tenía de estar en rojo para no equivocarnos»): les dependentes que ja són dins la caixa
+// (sessió oberta, taula actius, com $dinsAltres) surten en vermell; en tocar-les es pregunta si s'elimina la sessió anterior
+$dinsCods = [];
+if ($deps || $altresDeps) {
+    try {
+        $bA = !empty($tieDeps['en_empresa']) ? $bdE : (string)($tieDeps['db_nombre'] ?? '');
+        if (nombre_base_ok($bA)) foreach (pdo_mysql('')->query("SELECT DISTINCT treb FROM `$bA`.actius WHERE app = 'TPV' AND treb IS NOT NULL AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR)")->fetchAll() as $r) $dinsCods[(string)(int)$r['treb']] = true;
+    } catch (Throwable $e) { error_log('tpvweb entrar dinsCods: ' . $e->getMessage()); }
 }
 // 2.49: el botó «Visor» només està actiu si alguna caixa de la botiga (la fixada, o qualsevol de les que es poden triar) està oberta ara
 $visorOk = false;
@@ -626,7 +643,7 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 0 6px;font-size:24px;font-weight:700;color:#8a5a1f">🏪 ' . (int)$tTit['codigo'] . ' · ' . h($tTit['nombre']) . '</p>'; ?>
 <?php $grid = $deps || $altresDeps; if ($grid): // 21/11/2026: dependentes a l'esquerra; a la dreta usuari (3 xifres) i a sota contrasenya (9); abaix a la dreta «Todas» ?>
 <div class="entgrid"><div class="deps" role="group" aria-label="Dependentes">
-  <?php foreach ($deps as $c => $n) echo '<button type="button" class="dep" data-c="' . h($c) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . '</button>'; ?>
+  <?php foreach ($deps as $c => $n) echo '<button type="button" class="dep' . (isset($dinsCods[$c]) ? ' dins' : '') . '" data-c="' . h($c) . '" data-nom="' . h($n) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . (isset($dinsCods[$c]) ? '<small>ya está dentro</small>' : '') . '</button>'; ?>
   <?php if (!$deps) echo '<p class="mut">Esta tienda no tiene dependientas en su ficha (Oficina › Botigues › Caixer/a).</p>'; ?>
 </div><div class="entdreta">
 <?php endif; ?>
@@ -666,7 +683,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
   <div id="tpF" style="display:flex;gap:8px;padding:10px 14px 0"><input id="tpQ" placeholder="Código o nombre del trabajador" autocomplete="off" inputmode="none" spellcheck="false" style="flex:1;font-size:24px;padding:6px 10px">
     <button type="button" id="tpLupa" title="Buscar por el nombre (teclado entero)" style="font-size:26px;padding:2px 16px">🔍</button></div>
   <div style="display:flex;gap:12px;padding:8px 14px;align-items:flex-start;min-height:0">
-    <div class="tplist" id="tpList" style="flex:1;max-height:46vh;overflow:auto"><?php foreach ($totesDeps as $c => $n) echo '<button type="button" class="dep" hidden data-c="' . h($c) . '" data-n="' . h(mb_strtolower($n)) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . ' <small class="mut">#' . h($c) . (isset($deps[$c]) ? '' : ' · otra tienda') . '</small></button>'; ?>
+    <div class="tplist" id="tpList" style="flex:1;max-height:46vh;overflow:auto"><?php foreach ($totesDeps as $c => $n) echo '<button type="button" class="dep' . (isset($dinsCods[$c]) ? ' dins' : '') . '" hidden data-c="' . h($c) . '" data-nom="' . h($n) . '" data-n="' . h(mb_strtolower($n)) . '"><span class="ic" aria-hidden="true">👤</span>' . h($n) . ' <small class="mut">#' . h($c) . (isset($deps[$c]) ? '' : ' · otra tienda') . '</small></button>'; ?>
       <p class="mut" id="tpAj">Escribe el código y pulsa ENTER, o toca 🔍 para buscar por el nombre.</p></div>
     <div class="pin-k" id="tpNum" style="width:240px;flex:none"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs" class="sec">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
   <div id="tpTec" style="display:none;padding:0 10px 10px"><div class="tq ent-tq" data-teclado style="width:100%"></div></div>
@@ -680,7 +697,24 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
   document.addEventListener('DOMContentLoaded', function () { var k = document.getElementById('entPin'), d = document.querySelector('.entdreta'); if (k && d) d.appendChild(k); });
   function tria(c) { var i = document.getElementById('codigo'), p = document.querySelector('input[name=clave]'); if (!i) return; i.value = c; i.dispatchEvent(new Event('input', { bubbles: true }));
     document.querySelectorAll('.dep').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); }); if (pop) pop.hidden = true; if (p) { p.value = ''; p.focus(); } }
-  document.querySelectorAll('.dep').forEach(function (b) { b.addEventListener('click', function () { tria(b.dataset.c); }); });
+  // 3.57 (l'usuari): dependenta en vermell (ja és dins) → «¿Eliminar la sesión anterior para poder entrar?» Sí → es demana la contrasenya i,
+  // en entrar, es tanca l'altra sessió; No → es pot triar una altra dependenta. Avís dins la pàgina (sense confirm(), pel mode quiosc).
+  var fE = document.getElementById('codigo') ? document.getElementById('codigo').form : null, eA = null;
+  if (fE) { eA = document.createElement('input'); eA.type = 'hidden'; eA.name = 'echar_ant'; eA.value = ''; fE.appendChild(eA); }
+  var caixa = document.createElement('div');
+  caixa.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:200';
+  caixa.innerHTML = '<div style="background:#fff;border:3px solid #b3261e;border-radius:10px;padding:18px 24px;max-width:520px;text-align:center;color:#000">'
+    + '<p style="font-size:22px;font-weight:800;margin:0 0 6px" id="dinsNom"></p><p style="font-size:19px;margin:0 0 16px">¿Eliminar la sesión anterior para poder entrar?</p>'
+    + '<div style="display:flex;gap:12px;justify-content:center"><button type="button" id="dinsSi" style="font-size:20px;font-weight:800;padding:12px 24px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:6px">✔ Sí</button>'
+    + '<button type="button" id="dinsNo" style="font-size:20px;font-weight:800;padding:12px 24px;background:#fde7e5;color:#000;border:2px solid #b3261e;border-radius:6px">✖ No</button></div></div>';
+  document.body.appendChild(caixa);
+  var pendC = null;
+  document.getElementById('dinsSi').addEventListener('click', function () { caixa.style.display = 'none'; if (eA) eA.value = '1'; if (pendC) tria(pendC); });
+  document.getElementById('dinsNo').addEventListener('click', function () { caixa.style.display = 'none'; pendC = null; });
+  document.querySelectorAll('.dep').forEach(function (b) { b.addEventListener('click', function () {
+    if (eA) eA.value = '';
+    if (b.classList.contains('dins')) { pendC = b.dataset.c; document.getElementById('dinsNom').textContent = '⚠️ ' + (b.dataset.nom || '') + ' ya está dentro de la caja'; caixa.style.display = 'flex'; return; }
+    tria(b.dataset.c); }); });
   // 2.78: lupa de treballadors (codi o nom; ENTER tria el del codi exacte o l'únic que surt)
   var q = document.getElementById('tpQ'), aj = document.getElementById('tpAj');
   var sa = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
