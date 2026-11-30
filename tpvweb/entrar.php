@@ -26,7 +26,10 @@ if ($slug === '' && !($adminOk && isset($_GET['otra']))) {
 if ($slug === '' && !($adminOk && isset($_GET['otra']))) {
     try {
         $fc = dirname(__DIR__) . '/erpweb/config.local.php'; $bOfi = is_file($fc) ? (string)(((array)(include $fc))['base'] ?? '') : '';
-        if ($bOfi !== '') { require_once __DIR__ . '/inc/central.php'; $eO = qc('SELECT slug FROM empresas WHERE base_datos = ? AND estado = 1 ORDER BY id', [$bOfi]); if (count($eO) === 1) $slug = (string)$eO[0]['slug']; }
+        require_once __DIR__ . '/inc/central.php';
+        $eO = $bOfi !== '' ? qc('SELECT slug FROM empresas WHERE (base_datos = ? OR base_tpv = ?) AND estado = 1 ORDER BY id', [$bOfi, $bOfi]) : [];
+        if (!$eO) { $eA = qc('SELECT slug FROM empresas WHERE estado = 1 ORDER BY id'); if (count($eA) === 1) $eO = $eA; }   // una sola empresa al servidor: aquesta
+        if (count($eO) === 1) $slug = (string)$eO[0]['slug'];
     } catch (Throwable $e) { error_log('tpvweb entrar empresa oficina: ' . $e->getMessage()); }
 }
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';   // carpeta del programa (p. ej. /tpvweb/)
