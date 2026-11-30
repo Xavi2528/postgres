@@ -157,8 +157,10 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['ftp_desar', 'ftp_provar'], t
         ]);
         fw_ftp_desar($c);
         registre('facwin_ftp', 'Connexió FACWIN: ' . $c['usuario'] . '@' . $c['host'] . ':' . $c['puerto']);
-        if ($_POST['a'] === 'ftp_provar') json_out(['ok' => 1, 'msg' => fw_ftp_provar($c)]);
-        json_out(['ok' => 1, 'msg' => t('Desat.')]);
+        // 2.259: es torna a llegir del fitxer per dir si la clau ha quedat desada de veritat
+        $clauDesada = fw_ftp_cfg()['clave'] !== '';
+        if ($_POST['a'] === 'ftp_provar') json_out(['ok' => 1, 'clau' => $clauDesada, 'msg' => fw_ftp_provar($c)]);
+        json_out(['ok' => 1, 'clau' => $clauDesada, 'msg' => t('Desat.') . ($clauDesada ? ' ' . t('Clau desada.') : ' ' . t('Sense clau.'))]);
     } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 400); }
 }
 
@@ -462,7 +464,10 @@ $dema = date('Y-m-d', strtotime('+1 day'));
  <div class="fwgrid">
   <span>FTP</span><input name="host" value="<?= h($fc['host']) ?>" style="width:360px">
   <span><?= h(t('Usuari')) ?></span><input name="usuario" value="<?= h($fc['usuario']) ?>" style="width:260px">
-  <span><?= h(t('Clau')) ?></span><input type="text" class="pwd" name="clave" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore value="" placeholder="<?= $fc['clave'] !== '' ? h('•••••• ' . t('(en blanc = no canviar-la)')) : '' ?>" style="width:260px">
+  <?php // 2.259 (30/11/2026, l'usuari: «en la actualización FACWIN la contraseña de FTP no se guarda»): sí que es desava, però la casella es buida
+        // (no s'ensenya) i no ho deia: ara al costat surt «🔒 Clau desada» (o «Sense clau») i canvia en desar ?>
+  <span><?= h(t('Clau')) ?></span><div><input type="text" class="pwd" name="clave" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore value="" placeholder="<?= $fc['clave'] !== '' ? h('•••••• ' . t('(en blanc = no canviar-la)')) : '' ?>" style="width:260px">
+   <b id="fwclauest" style="margin-left:8px;color:<?= $fc['clave'] !== '' ? '#1a7f37' : '#b3261e' ?>"><?= $fc['clave'] !== '' ? '🔒 ' . h(t('Clau desada')) : '⚠ ' . h(t('Sense clau')) ?></b></div>
   <span><?= h(t('Port')) ?></span><div><input name="puerto" value="<?= (int)$fc['puerto'] ?>" inputmode="numeric" style="width:7ch"> <label class="k"><input type="checkbox" name="pasivo" value="1"<?= $fc['pasivo'] ? ' checked' : '' ?>> <?= h(t('Mode passiu')) ?></label> <label class="k"><input type="checkbox" name="ftps" value="1"<?= $fc['ftps'] ? ' checked' : '' ?>> FTPS</label></div>
   <span>Proxy</span><div><label class="k"><input type="checkbox" name="proxy" value="1"<?= $fc['proxy'] ? ' checked' : '' ?>> Proxy Server</label> <input name="proxy_host" value="<?= h($fc['proxy_host']) ?>" style="width:240px"></div>
   <span><?= h(t('Carpetes')) ?></span><div><?= h(t('Enviar')) ?> <input name="carpeta" value="<?= h($fc['carpeta']) ?>" style="width:12ch"> <?= h(t('Rebre')) ?> <input name="carpeta_rebre" value="<?= h($fc['carpeta_rebre']) ?>" style="width:12ch"></div>
@@ -483,7 +488,9 @@ $dema = date('Y-m-d', strtotime('+1 day'));
     var b = e.target.closest('button[data-f]'); if (!b) return;
     var fd = new FormData(fp); fd.append('csrf', cs); fd.append('a', b.dataset.f); est.textContent = '…'; est.className = 'fwestat treballa';
     fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'Sense connexió' }; })
-      .then(function (j) { est.textContent = j.error ? '✗ ' + j.error : '✔ ' + j.msg; est.className = 'fwestat' + (j.error ? ' err' : ''); if (!j.error) fp.clave.value = ''; });
+      .then(function (j) { est.textContent = j.error ? '✗ ' + j.error : '✔ ' + j.msg; est.className = 'fwestat' + (j.error ? ' err' : '');
+        if (!j.error && j.clau) { fp.clave.value = ''; fp.clave.placeholder = '•••••• ' + <?= json_encode(t('(en blanc = no canviar-la)'), JSON_UNESCAPED_UNICODE) ?>;
+          var ce = document.getElementById('fwclauest'); ce.textContent = '🔒 ' + <?= json_encode(t('Clau desada'), JSON_UNESCAPED_UNICODE) ?>; ce.style.color = '#1a7f37'; } });
   });
 })();
 </script>
