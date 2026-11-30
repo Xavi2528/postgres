@@ -59,6 +59,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 // 2.236 (30/11/2026, l'usuari: «ha de salir la misma ficha de la oficina cuando lo hagamos por llave maestra»): s'obre la fitxa
                 // d'Empresa › Terminal (com si s'entrés a l'Oficina amb la llau mestra); en desar-la, aquest aparell entra com aquell terminal.
                 freno_ok('term');
+                // 2.268 (30/11/2026, l'usuari: «con llave maestra se ha de forzar la entrada»): si el terminal ja existeix i té dit on entra,
+                // s'hi entra directament (sense contrasenya del terminal ni preguntar si és un altre ordinador: aquest aparell passa a ser-ho)
+                if ($tR && ent_tipus($tR) !== '') {
+                    $tip = ent_marcar($tR, $agentPc, $emp, $cen);
+                    registre('entrada_terminal', 'terminal ' . $n . ' · llau mestra (entrada forçada)');
+                    header('Location: ' . ent_desti($tip)); exit;
+                }
                 if ($emp === '') $emp = (string)cfg('empresa');
                 session_regenerate_id(true);
                 $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => 'Mestra', 'emp' => $emp, 'nega' => [], 'mestra' => 1,
