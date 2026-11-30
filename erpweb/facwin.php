@@ -476,7 +476,8 @@ $dema = date('Y-m-d', strtotime('+1 day'));
  <p class="fwfila"><button type="button" class="boto" data-f="ftp_desar">✔ <?= h(t('Desar')) ?></button><button type="button" class="boto" data-f="ftp_provar"><?= h(t('Provar connexió')) ?></button><span id="fwftpest" class="fwestat"></span></p>
  <?php if (!function_exists('ftp_connect')) echo '<p class="fwestat err">' . h(t('El PHP del servidor no té l\'extensió FTP.')) . '</p>'; ?>
 </form>
-<style>.fwcarp{display:flex;gap:2px;margin:4px 8px 0;border-bottom:2px solid #c9a46b}.fwcarp button{border:1px solid #c9a46b;border-bottom:0;background:#efe6d6;padding:5px 14px;border-radius:5px 5px 0 0;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:inherit}
+<style>/* 2.261: lletra negra a les pestanyes (sortia en blanc i «Paquets» no es veia) */
+ .fwcarp{display:flex;gap:2px;margin:4px 8px 0;border-bottom:2px solid #c9a46b}.fwcarp button{color:#000;font-weight:600;border:1px solid #c9a46b;border-bottom:0;background:#efe6d6;padding:5px 14px;border-radius:5px 5px 0 0;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:inherit}
  .fwcarp button.on{background:#fff;font-weight:700;margin-bottom:-2px;border-bottom:2px solid #fff}.fwgrid{display:grid;grid-template-columns:110px 1fr;gap:8px 10px;align-items:center;max-width:760px;margin:10px 0}</style>
 <script>
 (function () {
