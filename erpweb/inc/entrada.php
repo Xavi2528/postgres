@@ -47,7 +47,8 @@ function ent_sense_terminals(): bool {
     try { return !q1('SELECT 1 x FROM terminal LIMIT 1'); } catch (Throwable $e) { return true; }
 }
 function ent_arrencada(): bool {
-    if (!ent_sense_terminals()) return false;
+    // 2.244: n'hi ha prou que no hi hagi cap treballador (a Riera ja s'havia fet el terminal 1 i continuava en bucle); amb terminals,
+    // abans ja s'ha passat per l'entrada de terminal i la seva contrasenya
     try { treb_taula(); return !q1('SELECT 1 x FROM trabajo LIMIT 1'); } catch (Throwable $e) { return false; }
 }
 function ent_obligatoria(): bool {
