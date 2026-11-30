@@ -466,7 +466,8 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   <span><?= h(t('Usuari')) ?></span><input name="usuario" value="<?= h($fc['usuario']) ?>" style="width:260px">
   <?php // 2.259 (30/11/2026, l'usuari: «en la actualización FACWIN la contraseña de FTP no se guarda»): sí que es desava, però la casella es buida
         // (no s'ensenya) i no ho deia: ara al costat surt «🔒 Clau desada» (o «Sense clau») i canvia en desar ?>
-  <span><?= h(t('Clau')) ?></span><div><input type="text" class="pwd" name="clave" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore value="" placeholder="<?= $fc['clave'] !== '' ? h('•••••• ' . t('(en blanc = no canviar-la)')) : '' ?>" style="width:260px">
+  <span><?= h(t('Clau')) ?></span><div><input type="text" class="pwd" name="clave" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore value="" placeholder="<?= $fc['clave'] !== '' ? h('•••••• ' . t('(en blanc = no canviar-la)')) : '' ?>" style="width:260px<?= $fc['clave'] !== '' ? ';background:#e3f4e4;border:2px solid #2e7d32' : '' ?>">
+   <?php // 2.260 (l'usuari: «la clave, si está, tendría que estar en verde»): la casella en verd quan hi ha clau desada ?>
    <b id="fwclauest" style="margin-left:8px;color:<?= $fc['clave'] !== '' ? '#1a7f37' : '#b3261e' ?>"><?= $fc['clave'] !== '' ? '🔒 ' . h(t('Clau desada')) : '⚠ ' . h(t('Sense clau')) ?></b></div>
   <span><?= h(t('Port')) ?></span><div><input name="puerto" value="<?= (int)$fc['puerto'] ?>" inputmode="numeric" style="width:7ch"> <label class="k"><input type="checkbox" name="pasivo" value="1"<?= $fc['pasivo'] ? ' checked' : '' ?>> <?= h(t('Mode passiu')) ?></label> <label class="k"><input type="checkbox" name="ftps" value="1"<?= $fc['ftps'] ? ' checked' : '' ?>> FTPS</label></div>
   <span>Proxy</span><div><label class="k"><input type="checkbox" name="proxy" value="1"<?= $fc['proxy'] ? ' checked' : '' ?>> Proxy Server</label> <input name="proxy_host" value="<?= h($fc['proxy_host']) ?>" style="width:240px"></div>
@@ -490,6 +491,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
     fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'Sense connexió' }; })
       .then(function (j) { est.textContent = j.error ? '✗ ' + j.error : '✔ ' + j.msg; est.className = 'fwestat' + (j.error ? ' err' : '');
         if (!j.error && j.clau) { fp.clave.value = ''; fp.clave.placeholder = '•••••• ' + <?= json_encode(t('(en blanc = no canviar-la)'), JSON_UNESCAPED_UNICODE) ?>;
+          fp.clave.style.background = '#e3f4e4'; fp.clave.style.border = '2px solid #2e7d32';
           var ce = document.getElementById('fwclauest'); ce.textContent = '🔒 ' + <?= json_encode(t('Clau desada'), JSON_UNESCAPED_UNICODE) ?>; ce.style.color = '#1a7f37'; } });
   });
 })();
