@@ -128,6 +128,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: terminal.php?esborrat=' . $c); exit;
         }
         if (trim((string)($_POST['em_des'] ?? '')) === '') throw new RuntimeException('Posa el nom.');
+        $_POST['em_emp'] = (string)preg_replace('/\D/', '', (string)($_POST['em_emp'] ?? ''));   // 2.238: l'empresa és obligatòria
+        if ($_POST['em_emp'] === '' || !q1('SELECT 1 x FROM empresa WHERE em_cod = ? LIMIT 1', [$_POST['em_emp']])) throw new RuntimeException('Tria l\'empresa del terminal.');
         terminal_nom_comprovar((string)$_POST['em_des'], $c);   // 2.144 (l'usuari): nom repetit → contrasenya del treballador per seguir
         term_validar_tpv($c);
         $_POST['em_clau'] = trim((string)($_POST['em_clau'] ?? ''));
@@ -343,10 +345,13 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
       ? t('És el terminal amb què has entrat: si l\'esborres, sortiràs de l\'Oficina i per tornar a entrar des d\'aquest ordinador caldrà la llau mestra o demanar l\'alta. Esborrar el terminal') . ' ' . (int)$f['em_ter'] . '?'
       : t('Esborrar el terminal') . ' ' . (int)$f['em_ter'] . '?') ?>">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="accio" value="desar">
-  <label class="c"><span><?= h(t('Codi')) ?></span><input name="em_ter" value="<?= (int)$f['em_ter'] ?>" class="n" style="width:6ch"<?= $nou ? ' autofocus' : ' readonly' ?>></label>
+  <?php // 2.238 (30/11/2026, l'usuari: «en la ficha del terminal tiene que haber la empresa»): l'Empresa a dalt de tot, obligatòria
+        $f['em_emp'] = trim((string)($f['em_emp'] ?? '')) ?: empresa_actual(); ?>
+  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input name="em_ter" value="<?= (int)$f['em_ter'] ?>" class="n" style="width:6ch"<?= $nou ? ' autofocus' : ' readonly' ?>></label>
+   <label class="c"><span><b><?= h(t('Empresa')) ?></b></span><select name="em_emp" id="em_emp" required style="font-weight:700"><?php foreach ($emps as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((string)$k === $f['em_emp'] ? ' selected' : '') . '>' . h($v) . '</option>'; ?></select></label></div>
   <?= f_txt('em_des', 'Nom', $f, 20, 30, $nou ? '' : ' autofocus') ?>
   <?= f_txt('em_usu', 'Usuari', $f, 40, 40) ?>
-  <div class="fila"><?= f_sel('em_emp', 'Empresa', $f, $emps) ?><?= f_txt('em_any', 'Any', $f, 5, 6) ?></div>
+  <div class="fila"><?= f_txt('em_any', 'Any', $f, 5, 6) ?></div>
   <fieldset class="caixeta"><legend><b><u><?= h(t('Ús del terminal')) ?></u></b></legend>
     <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga (TPV)', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?>
      <?= f_chk('em_adm', '⭐ Administrador (menú general)', $f) ?><?= f_txt('em_clau', 'Contrasenya del terminal', $f, 9, 8, ' inputmode="numeric"') ?></div>
