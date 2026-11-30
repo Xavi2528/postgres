@@ -286,6 +286,8 @@ $entra = function (array $acc, bool $modeVisor, string $echat = '') use ($emp, $
     // y la tienda sale ya elegida. 3.28 (l'usuari: «no cal que agafi el codi de la botiga; quan vulgui canviar ho farà per Canviar tenda; és rar,
     // només quan hi ha problemes»): un terminal de «Totes les botigues» també recorda la darrera botiga (abans la demanava cada vegada)
     setcookie($ckTienda, (string)(int)$t['id'], $ck);
+    // 3.59 (30/11/2026, l'usuari: «no me pide terminal, entra directamente a la tienda»): el pas per l'entrada de terminal val per una entrada
+    if (!$modeVisor) setcookie('f360_ent', '', ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $ck['secure']]);
     header('Location: ' . ($modeVisor ? 'visor_tria.php?e=' . rawurlencode($slug) : 'caja.php')); exit;
 };
 $echar = [];   // sessions obertes de l'usuari que vol entrar (es pregunta si es tanquen)

@@ -75,7 +75,7 @@ $entraTreb = function (array $tr, string $mode) use ($posaTerm): void {
     session_regenerate_id(true);
     $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => (string)$tr['g_des'], 'treb' => (int)$tr['g_cod'], 'emp' => empresa_entrada(),
                  'nega' => pagines_negades((string)($tr['g_ac'] ?? ''))];
-    $posaTerm($mode); registre('entrar', $mode); header('Location: index.php'); exit;
+    $posaTerm($mode); registre('entrar', $mode); ent_consumir(); header('Location: index.php'); exit;
 };
 $echar = [];   // 25/11/2026: sessions obertes del treballador que vol entrar (es pregunta si es tanquen)
 /** Programa de la taula actius segons on s'entra: Obrador 'OBR', Oficina 'OFI' (la vigilància és per programa). */
@@ -138,7 +138,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr($tm ? (string)$tm['g_des'] : ($us !== '' ? $us : 'Mestra'), 0, 20), 'emp' => empresa_entrada(), 'nega' => [], 'mestra' => 1] + ($tm ? ['treb' => (int)$tm['g_cod']] : []);
         $tm2 = $aparell ?: terminal_per_codi($termTriat);
         $mm = $m === 'obrador' ? (term_es_obrador($tm2) ? 'obrador' : 'oficina') : ($m === 'oficina' ? 'oficina' : null);
-        $posaTerm($mm); registre('entrar', 'llau mestra' . ($mm ? ' · ' . $mm : '')); header('Location: index.php'); exit;
+        $posaTerm($mm); registre('entrar', 'llau mestra' . ($mm ? ' · ' . $mm : '')); ent_consumir(); header('Location: index.php'); exit;
     } elseif ($tr = treballador_ok((string)($_POST['usuari'] ?? ''), (string)($_POST['clave'] ?? ''))) {
         // Treballador (com FACWIN): el seu nom, el seu semàfor de permisos i el seu correu
         freno_ok();
@@ -160,7 +160,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
         freno_ok();
         if (!$demanar()) { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 20), 'emp' => empresa_entrada(), 'nega' => []];
-        $posaTerm($m === 'oficina' ? 'oficina' : null); registre('entrar', 'clau general'); header('Location: index.php'); exit; }
+        $posaTerm($m === 'oficina' ? 'oficina' : null); registre('entrar', 'clau general'); ent_consumir(); header('Location: index.php'); exit; }
     } else { freno_fallo(); registre('entrar_error', 'usuari o clau incorrectes', mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 40)); usleep(600000); $err = 'Usuari o clau incorrectes.'; }
 }
 // 1.54 (l'usuari): els usuaris de l'Oficina (o de l'Obrador) com a ICONES a la pantalla; en tocar-ne un es demana la contrasenya.

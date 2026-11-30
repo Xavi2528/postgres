@@ -43,6 +43,12 @@ function ent_obligatoria(): bool {
     try { ent_taules(); $v = q1("SELECT v FROM terminal_cfg WHERE k = 'entrada_oblig'"); return ($v ? (string)$v['v'] : ent_host_defecte()) === '1'; }
     catch (Throwable $e) { return false; }
 }
+/** 30/11/2026 (l'usuari: «no me pide terminal, entra directamente a la tienda»): el pas per l'entrada de terminal val per UNA entrada;
+ *  quan el treballador ja és dins, es treu (en sortir, es torna a demanar el terminal i la contrasenya). */
+function ent_consumir(): void {
+    setcookie('f360_ent', '', ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
+    unset($_COOKIE['f360_ent']);
+}
 /** On va el terminal: 'adm' (menú general), 'tpv' (caixa), 'obr' (Obrador), 'ofi' (Oficina), '' (no té res marcat). */
 function ent_tipus(array $t): string {
     if ((int)($t['em_adm'] ?? 0) === 1) return 'adm';
