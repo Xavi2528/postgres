@@ -581,8 +581,11 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 <ul style="margin:0 0 8px;padding-left:20px;font-size:16px"><?php foreach ($echar as $d) echo '<li><b>' . h($nomApp[$d['app']] ?? $d['app']) . '</b>'
     . ($d['tienda'] ? ' · tienda ' . (int)$d['tienda'] : '') . ($d['terminal'] ? ' · terminal ' . (int)$d['terminal'] : '') . ($d['aparell'] ? ' · ' . h($d['aparell']) : '')
     . ' · desde ' . h(date('d/m H:i', strtotime((string)$d['entrada']))) . ' <span class="mut">(último movimiento ' . h(date('H:i', strtotime((string)$d['ult']))) . ')</span></li>'; ?></ul>
-<p style="margin:0 0 10px">Un usuario solo puede estar dentro de la caja una vez. Si eres tú (por ejemplo, se quedó abierta por un fallo), cierra esa sesión y entra ahora.</p>
-<div class="lrow"><button type="submit" autofocus style="background:#b3261e;color:#fff;border-color:#8a1c16">Cerrar la otra sesión y entrar</button> <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>" style="align-self:center;font-size:17px">Cancelar</a></div>
+<?php // 3.56 (30/11/2026, l'usuari: «el usuario activo estaba en rojo, al clicarlo: ¿estás dentro? sí o no; si dice sí entras como ahora y si no buscas otro trabajador») ?>
+<p style="margin:0 0 10px;font-size:22px;font-weight:800;color:#000">¿Eres tú, <?= h((string)($pa['usuario']['nombre'] ?? '')) ?>?</p>
+<div class="lrow" style="gap:12px"><button type="submit" autofocus style="font-size:20px;font-weight:800;padding:12px 22px;background:#c8efc9;color:#000;border:2px solid #2e9d3a">✔ Sí, soy yo: entrar</button>
+ <a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>" style="font-size:20px;font-weight:800;padding:12px 22px;background:#fde7e5;color:#000;border:2px solid #b3261e;border-radius:6px;text-decoration:none">✖ No: buscar otro trabajador</a></div>
+<p class="mut" style="margin:8px 0 0">Sí: se cierra la otra sesión y entras. No: vuelves a la entrada para poner el código de otro trabajador.</p>
 <?php // 25/11/2026 (l'usuari): si se ha cerrado con la X, el programa no sabe que ha salido y la sesión queda abierta ?>
 <p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px;font-size:16px">⚠️ <b>No salgáis del programa con la X de la pantalla.</b> Así el programa no sabe que habéis salido y la sesión queda abierta. Salid siempre con el botón <b>SALIR</b>.</p></form></div>
 <?php endif; ?>
