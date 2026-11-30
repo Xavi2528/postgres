@@ -130,9 +130,11 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 <!-- BUSCAR TREBALLADOR (2.78, l'usuari: «com la lupa dels clients», en lloc de «Todas»): codi amb el teclat numèric, o 🔍 per buscar pel nom;
      ENTER tria (o tocar-lo a la llista) i es demana la contrasenya com sempre -->
 <div class="modal kbm" id="mTre"><div class="box clibox"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Buscar trabajador</h2>
-  <form class="clibus" id="treF" data-enter-envia><input id="treQ" placeholder="Código o nombre del trabajador" autocomplete="off" inputmode="none" spellcheck="false"><button type="button" id="treLupa" title="Buscar por el nombre (teclado entero)">🔍</button></form>
-  <div class="climid"><div id="treRes" class="clires"></div>
-    <div class="clinum" id="treNum"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
+  <?php // 3.71 (30/11/2026, l'usuari: «en presencia la primera pantalla bien, pero la búsqueda de trabajadores está la antigua»): NORMA GENERAL,
+        // tots els treballadors en el quadre de noms per ordre alfabètic i el buscador amb el teclat de lletres (sense el teclat numèric d'abans) ?>
+  <form class="clibus" id="treF" data-enter-envia><input type="search" id="treQ" placeholder="Buscar por nombre o código..." autocomplete="off" inputmode="search" enterkeyhint="search" spellcheck="false" style="flex:1;font-size:18px"><button type="button" id="treLupa" hidden>🔍</button></form>
+  <div class="climid"><div id="treRes" class="clires" style="max-height:62vh"></div>
+    <div class="clinum" id="treNum" style="display:none"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="bs">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">ENTER</button></div></div>
   <div id="treTec" class="tecw" style="display:none"><div data-teclado></div></div></div></div>
 <!-- Preguntes pròpies en lloc de confirm()/prompt()/alert() del navegador: a Android aquests treuen la pantalla completa i, en tornar-hi, surt el rètol del navegador -->
 <div class="modal" id="mDlg" style="z-index:9999"><div class="box"><h2 id="dlgTxt" style="white-space:pre-line;font-size:22px"></h2><input id="dlgIn" autocomplete="off" style="width:100%;font-size:26px"><p><button type="button" id="dlgOk" style="font-size:22px;padding:14px 30px">SÍ</button> <button class="sec" type="button" id="dlgNo" style="font-size:22px;padding:14px 30px">NO</button></p></div></div>
@@ -1370,15 +1372,17 @@ function selTotes(vistes, llista) {
 let treDesti = '';
 const TRE_AJ = '<p class="mut">Escribe el código y pulsa ENTER, o toca 🔍 para buscar por el nombre.</p>';
 function treLlista() {
-  const q = $('treQ').value.trim().toLowerCase(); if (!q) return [];
+  const q = $('treQ').value.trim().toLowerCase();
   const nq = q.normalize('NFD').replace(/[̀-ͯ]/g, '');
-  return D.cajeros.filter(c => String(c.c) === q || String(c.c).startsWith(q) || String(c.n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(nq)).slice(0, 40);
+  const l = !q ? D.cajeros.slice() : D.cajeros.filter(c => String(c.c) === q || String(c.c).startsWith(q) || String(c.n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(nq));
+  return l.sort((x, y) => String(x.n).localeCompare(String(y.n), 'es', {sensitivity: 'base'}));   // 3.71: per ordre alfabètic
 }
 function trePinta() {
-  const q = $('treQ').value.trim(), l = treLlista();
-  $('treRes').innerHTML = !q ? TRE_AJ : (l.map(c => `<button type="button" class="mrow" data-c="${c.c}">${c.a ? '🟢 ' : ''}${esc(c.n)} <small>(#${c.c})</small></button>`).join('') || '<p class="mut">Sin resultados</p>');
+  const l = treLlista();
+  $('treRes').innerHTML = l.length ? '<div class="presGrid" style="max-height:none;border:0">' + l.map(c => `<button type="button" class="presT ${c.a ? 'on' : ''}" data-c="${c.c}">${esc(c.n)}<small>${c.a ? '🟢 desde ' + esc(c.h) : '#' + c.c}</small></button>`).join('') + '</div>'
+    : '<p class="mut">Sin resultados</p>';
 }
-function treAbre(desti) { treDesti = desti; $('treQ').value = ''; trePinta(); open('mTre'); setTimeout(() => treModo(false), 50); }
+function treAbre(desti) { treDesti = desti; $('treQ').value = ''; trePinta(); open('mTre'); }
 function treModo(tec) {
   $('mTre').classList.toggle('tec', tec); $('treTec').style.display = tec ? '' : 'none'; $('treLupa').classList.toggle('on', tec);
   $('treQ').placeholder = tec ? 'Nombre del trabajador' : 'Código o nombre del trabajador'; $('treQ').focus();
