@@ -82,6 +82,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') !== 'tr
         registre('presencia_sortida', "$c $nom");
         $h = pres_hores((string)$t['g_hore'], date('H:i:s'));
         $queden = count(pres_actius());   // 2.204: el marc de l'Obrador surt del programa quan ja no en queda cap
+        // 2.249 (30/11/2026, l'usuari: «si sales de obrador, sales del programa si eres la última persona activa»): si encara n'hi ha de dins,
+        // l'Obrador continua obert i treballa un dels que queden (amb més d'un, surt «Qui treballa ara?»)
+        if ($queden > 0 && (int)($_SESSION['treb'] ?? 0) === $c) { $r = pres_actius()[0]; $_SESSION['treb'] = (int)$r['g_cod']; $_SESSION['usuari'] = trim((string)$r['g_des']); }
         json_out(['ok' => 1, 'sortida' => 1, 'queden' => $queden, 'msg' => '👋 ' . $nom . ': ' . t('SORTIDA') . ' ' . date('H:i') . ($h !== null && $t['g_fec'] === date('Y-m-d') ? ' (' . pres_hhmm($h) . ' h)' : '')]);
     } catch (Throwable $e) {
         if (db()->inTransaction()) db()->rollBack();
@@ -157,7 +160,8 @@ if (isset($_GET['sortir'])) {
   function envia() { if (!cur) return; var fd = new FormData(); fd.append('csrf', A.dataset.csrf); fd.append('c', cur.dataset.c); fd.append('clau', clau); D.close();
     fetch('obpres.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { avis(d.error, true); return; }
-      avis(d.msg); setTimeout(function () { try { window.top.__deixaSortir(); } catch (x) {} window.top.location.href = 'salir.php'; }, 1500); })   // fitxada la sortida → se surt de l'Obrador
+      // 2.249: fitxada la sortida → si encara hi ha algú dins, es torna a l'Obrador; si era l'últim, se surt del programa (a la portada)
+      avis(d.msg); setTimeout(function () { try { window.top.__deixaSortir(); } catch (x) {} window.top.location.href = (d.queden > 0 ? 'index.php' : 'salir.php'); }, 1500); })
       .catch(function () { avis(es ? 'No se ha podido fichar.' : "No s'ha pogut fitxar.", true); }); }
   document.getElementById('pClauK').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
     if (k === 'X') { if (clau) { clau = ''; pinta(); } else D.close(); return; }
