@@ -79,7 +79,7 @@ if (!$nou && $cod > 0) {
 } elseif (!$nou) $cod = 0;
 // Sense codi: la fitxa sencera amb tots els camps en blanc (només s'hi pot escriure el codi; erp.js bloqueja la resta amb data-buida)
 $buida = false;
-if (!$nou && !$f) { $buida = true; try { foreach (q('SHOW COLUMNS FROM clients') as $c) $f[$c['Field']] = null; } catch (Throwable $e) { $buida = false; } }
+if (!$nou && !$f) $buida = true;   // 2.251 (l'usuari, norma general): sense codi, el quadre de noms (inc/llista_quadre.php) en comptes de la fitxa en blanc
 $ant = $f && !$buida ? q1('SELECT MAX(cli_cod) c FROM clients WHERE cli_cod < ?', [$cod])['c'] ?? null : null;
 $seg = $f ? q1('SELECT MIN(cli_cod) c FROM clients WHERE cli_cod > ?', [$cod])['c'] ?? null : null;
 
@@ -102,7 +102,7 @@ finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, no
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="clients.php?c=<?= $cod ?>" <?= $buida ? 'data-buida="1"' : ($f ? 'data-blanc="clients.php" data-oblig="cli_raz"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
+<form method="post" id="fitxa" class="fitxa" action="clients.php?c=<?= $cod ?>" <?= $buida ? '' : ($f ? 'data-blanc="clients.php" data-oblig="cli_raz"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
       data-msg-esc="<?= h(t('Vols desar els canvis del client? (Sí = desar, No = sortir sense desar)')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" value="">
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
@@ -228,7 +228,17 @@ $blanques = [[], [], []];
 <?php $i++; endforeach; ?>
   <?= rej_fi() ?>
 </section>
-<?php endif; ?>
+<?php elseif ($buida):
+  // 2.251 (l'usuari, norma general): sense codi, el quadre dels clients per ordre alfabètic amb el buscador (com Treballadors)
+  require_once __DIR__ . '/inc/llista_quadre.php';
+  $llC = []; try { $avui = date('Y-m-d');
+      foreach (q("SELECT cli_cod, cli_raz, cli_nom, cli_dni, cli_te1, cli_baj FROM clients ORDER BY TRIM(COALESCE(NULLIF(cli_raz, ''), cli_nom)), cli_cod") as $r)
+          $llC[] = ['c' => (int)$r['cli_cod'], 'n' => trim((string)($r['cli_raz'] ?: $r['cli_nom'])), 'x' => trim($r['cli_nom'] . ' ' . $r['cli_dni'] . ' ' . $r['cli_te1']),
+                    'f' => !empty($r['cli_baj']) && (string)$r['cli_baj'] <= $avui ? ['baixa'] : ['act']]; }
+  catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
+  llista_quadre(['items' => $llC, 'href' => 'clients.php?c=', 'nou' => ['clients.php?nou=1', 'Nou client'], 'buscar' => 'Buscar per nom, codi, NIF o telèfon...',
+                 'filtres' => ['act' => ['✅', 'Actius'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']]]);
+endif; ?>
 </form>
 <?php endif; ?>
 <?php finestra_fi(); foot();

@@ -435,7 +435,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   // 2.210 (l'usuari: «com a l'obrador»): icones grans com la Presència de l'Obrador, i a sota del buscador: Tots / Botiga / Oficina / Obrador / Externs
 ?>
 <div class="tllista">
- <div class="tlcap"><input type="search" id="tlfil" placeholder="<?= h(t('Buscar per nom o codi...')) ?>" autocomplete="off" aria-label="<?= h(t('Buscar treballador')) ?>">
+ <div class="tlcap"><input type="search" id="tlfil" inputmode="search" enterkeyhint="search" placeholder="<?= h(t('Buscar per nom o codi...')) ?>" autocomplete="off" aria-label="<?= h(t('Buscar treballador')) ?>">
   <a class="tlnou" href="treballadors.php?nou=1">➕ <?= h(t('Nou treballador')) ?></a></div>
  <div class="tlfiltres" id="tlfiltres" role="group" aria-label="<?= h(t('Quins treballadors')) ?>">
   <?php // 2.215 (l'usuari): 1 Actius, 2 Botiga, 3 Oficina, 4 Obrador, 5 Externs, 6 Baixes, 7 Tots, 8 Impressió

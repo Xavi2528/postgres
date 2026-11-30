@@ -68,7 +68,7 @@ try {
 } catch (Throwable $e) { error_log('erpweb proveidors: ' . $e->getMessage()); $err = motivo_bd($e); }
 // Sense codi: la fitxa sencera amb tots els camps en blanc (només s'hi pot escriure el codi; erp.js bloqueja la resta amb data-buida)
 $buida = false;
-if (!$nou && !$f) { $buida = true; try { foreach (q('SHOW COLUMNS FROM proveed') as $c) $f[$c['Field']] = null; } catch (Throwable $e) { $buida = false; } }
+if (!$nou && !$f) $buida = true;   // 2.251 (l'usuari, norma general): sense codi, el quadre de noms (inc/llista_quadre.php) en comptes de la fitxa en blanc
 $ant = $f && !$buida ? (q1('SELECT MAX(g_cod) c FROM proveed WHERE g_cod < ?', [$cod])['c'] ?? null) : null;
 $seg = $f ? (q1('SELECT MIN(g_cod) c FROM proveed WHERE g_cod > ?', [$cod])['c'] ?? null) : null;
 
@@ -91,7 +91,7 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
 </div></div>
 </form>
 <?php else: ?>
-<form method="post" id="fitxa" class="fitxa" action="proveidors.php?c=<?= $cod ?>" <?= $buida ? 'data-buida="1"' : ($f ? 'data-blanc="proveidors.php" data-oblig="g_des"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
+<form method="post" id="fitxa" class="fitxa" action="proveidors.php?c=<?= $cod ?>" <?= $buida ? '' : ($f ? 'data-blanc="proveidors.php" data-oblig="g_des"' : '') ?> data-nou="<?= $altaNova ? 1 : 0 ?>"
       data-msg-esc="<?= h(t('Vols desar els canvis del proveïdor? (Sí = desar, No = sortir sense desar)')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="seguent" value="">
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
@@ -173,7 +173,17 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
 <section id="gr" class="pest" role="tabpanel" hidden>
   <?php require_once __DIR__ . '/inc/grafic_anys.php'; echo grafic_anys('facmc', $cod, 'Compres (factures) per mes'); ?>
 </section>
-<?php endif; ?>
+<?php elseif ($buida):
+  // 2.251 (l'usuari, norma general): sense codi, el quadre dels proveïdors per ordre alfabètic amb el buscador (com Treballadors)
+  require_once __DIR__ . '/inc/llista_quadre.php';
+  $llP = []; try { $avui = date('Y-m-d');
+      foreach (q("SELECT g_cod, g_des, g_nom, g_dni, g_te1, g_baj, g_ob FROM proveed ORDER BY TRIM(COALESCE(NULLIF(g_des, ''), g_nom)), g_cod") as $r) {
+          $fl = !empty($r['g_baj']) && (string)$r['g_baj'] <= $avui ? ['baixa'] : ['act']; if (!empty($r['g_ob'])) $fl[] = 'ob';
+          $llP[] = ['c' => (int)$r['g_cod'], 'n' => trim((string)($r['g_des'] ?: $r['g_nom'])), 'x' => trim($r['g_nom'] . ' ' . $r['g_dni'] . ' ' . $r['g_te1']), 'f' => $fl]; } }
+  catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
+  llista_quadre(['items' => $llP, 'href' => 'proveidors.php?c=', 'nou' => ['proveidors.php?nou=1', 'Nou proveïdor'], 'buscar' => 'Buscar per nom, codi, CIF o telèfon...',
+                 'filtres' => ['act' => ['✅', 'Actius'], 'ob' => ['🏭', 'Obradors'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']]]);
+endif; ?>
 </form>
 <?php endif; ?>
 <?php finestra_fi(); foot();
