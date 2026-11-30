@@ -38,7 +38,8 @@ function ent_mestra_term_posar(string $v, string $per): void {
 /** 30/11/2026 (l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): la caixa i l'Oficina/Obrador passen primer per
  *  l'entrada per número de terminal? terminal_cfg 'entrada_oblig' = '1'/'0'; si no s'ha dit mai: sí a fleca360.com (proves), no a la resta
  *  (cangirabent.es: les botigues reals encara no tenen contrasenyes de terminal). Es canvia a la icona de la clau d'Empresa › Terminal. */
-function ent_host_defecte(): string { return str_starts_with((string)preg_replace('/^www\./', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? ''))), 'fleca360.') ? '1' : '0'; }
+// 2.242 (30/11/2026, l'usuari: «piensa que Can Girabent también está en pruebas»): activada per defecte a tots els dominis
+function ent_host_defecte(): string { return '1'; }
 function ent_obligatoria(): bool {
     try { ent_taules(); $v = q1("SELECT v FROM terminal_cfg WHERE k = 'entrada_oblig'"); return ($v ? (string)$v['v'] : ent_host_defecte()) === '1'; }
     catch (Throwable $e) { return false; }

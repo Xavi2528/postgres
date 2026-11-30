@@ -48,7 +48,7 @@ if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni 
 // ent_obligatoria: si no s'ha dit mai, sí a fleca360.com i no a la resta, perquè les botigues reals encara no tenen contrasenyes). El visor no.
 if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !(preg_match('/^(tpv|adm)\.\d{1,4}\.(\d{9,11})$/', (string)($_COOKIE['f360_ent'] ?? ''), $mEnt) && abs(time() - (int)$mEnt[2]) <= 1800)) {   // 3.60: el pas porta l'hora i val 30 minuts
     $bG = (string)($emp['base_datos'] ?? '');
-    $gate = str_starts_with((string)preg_replace('/^www\./', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? ''))), 'fleca360.');
+    $gate = true;   // 3.61 (30/11/2026, l'usuari: Can Girabent també està en proves): per defecte a tots els dominis
     try { if (nombre_base_ok($bG)) { $vG = pdo_mysql('')->query("SELECT v FROM `$bG`.terminal_cfg WHERE k = 'entrada_oblig'")->fetchColumn(); if ($vG !== false && $vG !== null) $gate = (string)$vG === '1'; } } catch (Throwable $e) {}
     if ($gate) { echo '<!doctype html><meta charset="utf-8"><script>(window.top || window).location.href = "../erpweb/entrada.php";</script><a href="../erpweb/entrada.php">Entrada</a>'; exit; }
 }
