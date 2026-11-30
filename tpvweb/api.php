@@ -147,6 +147,20 @@ if ($a === 'progreso') {                // barra de Enviar/Rebre dades
     json_out(($p['ts'] ?? 0) > time() - 60 ? $p : ['t' => '', 'h' => 0, 'n' => 0]);
 }
 if ($a === 'presencia') json_out(lista_cajeros());
+// 3.69 (30/11/2026, l'usuari: «si el terminal es administrador, cuando sales de TPV u obrador se queda en el menú general; solo si el terminal es
+// tienda u obrador sale el último»): on va la caixa en sortir. Terminal Administrador (Oficina › Terminal, em_adm) → portada, amb el pas de
+// l'entrada de terminal (30 minuts, com erpweb/inc/entrada.php ent_marcar); si no → la pantalla gran de sortida (adeu.php).
+if ($a === 'sortida_desti') {
+    $adm = 0;
+    try {
+        $tk = (string)($_COOKIE['tpv_disp'] ?? ''); $B = base_empresa();
+        if (preg_match('/^[a-f0-9]{32}$/', $tk) && $B !== '') {
+            $t = q1("SELECT em_ter FROM `$B`.terminal WHERE em_disp = ? AND COALESCE(em_adm, 0) = 1 LIMIT 1", [$tk]);
+            if ($t) { $adm = 1; setcookie('f360_ent', 'adm.' . (int)$t['em_ter'] . '.' . time(), ['expires' => time() + 1800, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); }
+        }
+    } catch (Throwable $e) { error_log('tpvweb sortida_desti: ' . $e->getMessage()); }
+    json_out(['adm' => $adm]);
+}
 if ($a === 'ficha_cerrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {       // al salir del programa: la dependienta ya no está → se cierra su ficha sin pedir código
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];

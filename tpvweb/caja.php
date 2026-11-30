@@ -195,6 +195,13 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #cliTotRes.ico button{min-height:84px;font:700 16px/1.2 system-ui,sans-serif;text-transform:uppercase;border:2px solid #bbb;border-radius:8px;background:linear-gradient(#fff,#eef2f8);cursor:pointer;padding:6px}
 #cliTotRes.ico button small{display:block;font-weight:400;color:#666;font-size:12px;text-transform:none}
 #cliTotRes .mrow{font-size:19px;padding:12px;width:100%;text-align:left}
+/* 3.69 (l'usuari, norma general): Presència amb el quadre de noms per ordre alfabètic (com Clients / Treballadors), lletra negra */
+#mPres .box{width:min(1100px,96vw);max-width:none}
+.presGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0;max-height:58vh;overflow-y:auto;border:1px solid #bdb6a3}
+.presT{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:64px;padding:4px;text-align:center;background:#ece9e1;border:1px solid #c9c3b2;color:#000;font:700 16px system-ui;text-transform:uppercase;line-height:1.1;cursor:pointer;border-radius:0}
+.presT small{font:600 12px system-ui;text-transform:none;color:#333;margin-top:3px}
+.presT.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
+.presT[hidden]{display:none}
 .kbm .clibus{display:flex;gap:8px}.kbm .clibus input{flex:1;font-size:26px;padding:6px 10px}
 .kbm .clibus button{font-size:30px;padding:2px 18px;background:linear-gradient(#fff,#e6e6e6);border:2px outset #ccc;border-radius:6px;cursor:pointer}
 .kbm .clibus button.on{background:linear-gradient(#e3f0ff,#b9d4f5);border-color:#0a6fd6}
@@ -1274,12 +1281,17 @@ $('sorBody').onclick = async e => {
 };
 function finSortir() {            // se cierra la sesión, se quita la pantalla completa y se intenta cerrar la ventana
   const cerrar = () => { try { window.top.close(); } catch (e) {} try { window.close(); } catch (e) {} };
-  visorTanca().then(() => fetch('login.php?salir=1')).finally(async () => {
-    try { const d = window.top.document; if (d.fullscreenElement) await d.exitFullscreen(); } catch (e) {}
-    cerrar();
+  // 3.69 (l'usuari): terminal Administrador → torna al menú general (portada); botiga → la pantalla gran de sortida
+  let desti = '../adeu.php?l=es';
+  visorTanca().then(() => fetch('api.php?a=sortida_desti').then(r => r.json()).then(j => { if (j && j.adm) desti = '../index.php'; }).catch(() => {}))
+   .then(() => fetch('login.php?salir=1')).finally(async () => {
+    if (desti === '../adeu.php?l=es') {
+      try { const d = window.top.document; if (d.fullscreenElement) await d.exitFullscreen(); } catch (e) {}
+      cerrar();
+    }
     // 3.67 (30/11/2026, l'usuari: «si sales de la tienda siendo el último, un buen cuadro»): la pantalla gran de sortida (tanca amb la ✖)
     try { window.top.__deixaSortir(); } catch (e) {}
-    try { window.top.location.replace('../adeu.php?l=es'); } catch (e) { location.replace('../adeu.php?l=es'); }
+    try { window.top.location.replace(desti); } catch (e) { location.replace(desti); }
   });
 }
 
@@ -1389,9 +1401,17 @@ async function abrePres(msg) {
   $('presMsg').textContent = msg || '';
   const bas = D.cajeros.filter(c => c.b || c.a);   // les de la fitxa de la botiga (i les que ja són en actiu); les altres amb «Todas»
   const jo = D.jo || (cajero ? cajero.c : 0), altresAct = D.cajeros.filter(c => c.a && c.c !== jo), joN = (D.cajeros.find(c => c.c === jo) || {}).n || '';
-  $('presList').innerHTML = bas.map(c => `<button type="button" class="mrow ${c.a ? 'on' : ''}" data-c="${c.c}" style="font-size:18px;padding:12px">${c.a ? '🟢' : '⚪'} ${esc(c.n)} <small style="float:right">${c.a ? 'en activo desde ' + c.h : 'fuera'}</small></button>`).join('')
+  // 3.69 (30/11/2026, l'usuari: «en la pantalla presencia en TPV no salen los trabajadores como los clientes»): NORMA GENERAL, el quadre de noms
+  // per ordre alfabètic amb el buscador a dalt (teclat de lletres als tàctils); en verd les que són en actiu
+  const ord = bas.slice().sort((x, y) => String(x.n).localeCompare(String(y.n), 'es', {sensitivity: 'base'}));
+  $('presList').innerHTML = `<input type="search" id="presQ" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Buscar por nombre o código..." style="width:100%;font-size:18px;padding:8px 12px;margin:0 0 8px">`
+    + `<div class="presGrid">` + ord.map(c => `<button type="button" class="presT ${c.a ? 'on' : ''}" data-c="${c.c}">${esc(c.n)}<small>${c.a ? '🟢 desde ' + esc(c.h) : 'fuera'}</small></button>`).join('') + `</div>`
     + selTotes(bas, 'presList')
     + (jo && altresAct.length ? `<p style="margin-top:12px"><button type="button" id="presTreu" class="bad" style="font-size:17px;padding:10px 16px">Cerrar a todas menos ${esc(joN || 'yo')} (${altresAct.length})</button></p>` : '');
+  $('presQ').oninput = () => { const q = $('presQ').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    $('presList').querySelectorAll('.presT').forEach(b => { const n = b.firstChild.textContent.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+      b.hidden = q !== '' && !n.includes(q) && !b.dataset.c.startsWith(q); }); };
+  $('presQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = $('presList').querySelector('.presT:not([hidden])'); if (b) b.click(); } };
   const bt = $('presTreu');
   if (bt) bt.onclick = async ev => { ev.stopPropagation();
     if (!await siNo('¿Cerrar la ficha de ' + altresAct.map(c => c.n).join(', ') + '? Quedarán anotadas como «no se ha despedido».')) return;

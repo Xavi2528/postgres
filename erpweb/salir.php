@@ -77,6 +77,9 @@ body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4e
 if (!empty($_SESSION['ok'])) { registre('sortir'); actiu_treure(); }   // registre d'activitat i usuaris actius
 // 2.250 (l'usuari: «si sales del obrador siendo el último, un buen cuadro»): de l'Obrador → pantalla gran de sortida (tanca amb la ✖)
 $eraObr = !empty($_SESSION['obrador']);
+// 2.252 (l'usuari: «si el terminal es administrador, cuando sales de TPV u obrador se queda en el menú general; solo si el terminal es tienda
+// u obrador sale el último»): terminal Administrador → portada
+if ($eraObr && $termSortir > 0) { try { if (q1('SELECT 1 x FROM terminal WHERE em_ter = ? AND em_disp = ? AND COALESCE(em_adm, 0) = 1', [$termSortir, disp_token()])) $eraObr = false; } catch (Throwable $e) {} }
 $_SESSION = []; session_destroy(); if (!$eraObr) $passPortada();
 $desti = $eraObr ? '../adeu.php' : '../index.php';
 header('Cache-Control: no-store');
