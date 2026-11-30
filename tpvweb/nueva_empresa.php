@@ -154,9 +154,13 @@ $estat = function (string $b, string $tipus) use ($bases, $usadas, $candDatos, $
 <link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>">
 <style>.paso{display:grid;grid-template-columns:42px 1fr;gap:12px;align-items:start}.num{width:34px;height:34px;border-radius:50%;background:#8b5a1f;color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px}
 .paso label{display:flex;flex-direction:column;gap:4px;max-width:460px;margin:6px 0}.paso select,.paso input{font-size:16px;padding:6px 8px}.mut{color:#666;font-size:14px}.ok li{margin:4px 0}.ok li::before{content:'✔ ';color:#1a7f37}.etq{display:inline-block;min-width:58px;text-align:center;background:#fde9c8;border:1px solid #8b5a1f;border-radius:6px;padding:1px 6px;margin-right:6px;font-weight:700;color:#000}
-.fb{display:grid;grid-template-columns:72px minmax(180px,300px) 200px 1fr;gap:8px;align-items:center;margin:8px 0}.fb .bnom{font-size:16px;padding:6px 8px}.fb input[readonly]{background:#f3efe6;border:1px solid #ccc}
+.flux{display:grid;grid-template-columns:1fr 70px 1.3fr;gap:10px;align-items:center;margin:10px 0}
+.caixab{border:2px solid #ccc;border-radius:10px;padding:10px 14px;align-self:stretch}.caixab h3{margin:2px 0}.caixab .mut{margin:2px 0 6px}
+.caixab.orig{background:#eef3fb;border-color:#5b7fb5}.caixab.nova{background:#eef8ee;border-color:#2e7d32}
+.fletxa{font-size:54px;font-weight:700;color:#000;text-align:center;line-height:1}
+.fb{display:flex;flex-direction:column;gap:4px;margin:10px 0}.fb .bnom{font-size:16px;padding:6px 8px;max-width:280px}.fb input[readonly],.bfix{background:#fff;border:1px solid #bbb;border-radius:4px;display:block}
 .bok{color:#1a7f37;font-size:14px}.bko{color:#b3261e;font-size:14px;font-weight:700}.bmod{background:#fde9c8;color:#000;border:1px solid #8b5a1f}
-@media (max-width:800px){.fb{grid-template-columns:72px 1fr}.fb .bok,.fb .bko{grid-column:2}}</style></head><body>
+@media (max-width:800px){.flux{grid-template-columns:1fr}.fletxa{transform:rotate(90deg)}}</style></head><body>
 <header class="top"><strong>EMPRESA NUEVA</strong><span class="sp"></span><span class="yr">v<?= h(VERSION) ?></span><a href="multi.php">Administración</a><a class="salir" href="multi.php?salir=1">🚪 SORTIR</a></header><main>
 <?php if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>'; ?>
 <?php if ($ok): ?>
@@ -175,14 +179,20 @@ $estat = function (string $b, string $tipus) use ($bases, $usadas, $candDatos, $
  if (!$srv) echo '<p class="err">No se puede entrar en MariaDB: revisa <code>\'user\'</code> y <code>\'password\'</code> en <code>tpvweb/config.local.php</code> (los del usuario de Plesk › Bases de datos).</p>';
  $fila = function (string $etq, string $txt, string $name, string $val, string $tipus) use ($estat, $srv): string {
      [$ok, $msg] = $srv ? $estat($val, $tipus) : [false, 'sin conexión'];
-     return '<div class="fb"><span class="etq">' . h($etq) . '</span><span class="fbt">' . h($txt) . '</span><input name="' . h($name) . '" value="' . h($val) . '" readonly required class="bnom" list="ne_bases">'
-          . '<span class="' . ($ok ? 'bok' : 'bko') . '">' . ($ok ? '✔ ' : '✖ ') . h($msg) . '</span></div>';
+     return '<div class="fb"><div><span class="etq">' . h($etq) . '</span> ' . h($txt) . '</div><input name="' . h($name) . '" value="' . h($val) . '" readonly required class="bnom" list="ne_bases">'
+          . '<div class="' . ($ok ? 'bok' : 'bko') . '">' . ($ok ? '✔ ' : '✖ ') . h($msg) . '</div></div>';
  }; ?>
  <datalist id="ne_bases"><?php foreach (array_keys($bases) as $b) echo '<option value="' . h($b) . '">'; ?></datalist>
- <div class="fb"><span class="etq">central</span><span class="fbt">Base central</span><b class="bnom"><?= h(central_nombre()) ?></b><span class="mut">(de config.local.php)</span></div>
- <?= $fila('001', 'Base de datos de la empresa (Oficina y tiendas)', 'bd', (string)$selBd, 'bd') ?>
- <?= $fila('tpv', 'Base de vistas (la que usa la caja)', 'bv', (string)$selBv, 'bv') ?>
- <?= $fila('copiar', 'Copiar la estructura y la configuración de', 'src', (string)$selSrc, 'src') ?>
+ <?php // 3.64 (30/11/2026, l'usuari: «las bases que se crean a la derecha y de las que se copian a la izquierda, con una flecha, para no confundir») ?>
+ <div class="flux">
+  <div class="caixab orig"><h3>📄 Se copia de</h3><p class="mut">Solo se lee, no se toca.</p>
+   <?= $fila('copiar', 'Empresa de origen', 'src', (string)$selSrc, 'src') ?></div>
+  <div class="fletxa" aria-hidden="true">➜</div>
+  <div class="caixab nova"><h3>🆕 Se crean para «<?= h($pref) ?>»</h3><p class="mut">Vacías en Plesk, con el mismo usuario.</p>
+   <div class="fb"><div><span class="etq">central</span> Base central</div><b class="bnom bfix"><?= h(central_nombre()) ?></b><div class="mut">de config.local.php</div></div>
+   <?= $fila('001', 'Base de datos de la empresa (Oficina y tiendas)', 'bd', (string)$selBd, 'bd') ?>
+   <?= $fila('tpv', 'Base de vistas (la que usa la caja)', 'bv', (string)$selBv, 'bv') ?></div>
+ </div>
  <p><button type="button" class="bmod" onclick="document.querySelectorAll('.bnom[readonly]').forEach(i=>i.removeAttribute('readonly'));this.remove();document.querySelector('input[name=bd]').focus()">✏ Modificar las bases</button></p>
  <p class="mut">Se crean vacías en Plesk (Bases de datos) con el mismo usuario: <b><?= h($pref) ?>_central</b>, <b><?= h($pref) ?>001</b> y <b><?= h($pref) ?>_tpv</b>. De la base de origen solo se copian las tablas vacías y la configuración básica (IVA, series, formas de pago, grupos, formatos de impresión). Ni clientes, ni artículos, ni documentos.</p></div></div>
 <div class="paso"><span class="num">3</span><div><button>Crear la empresa</button></div></div>
