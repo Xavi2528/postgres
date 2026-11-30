@@ -8,6 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int)($_POST['g_cod'] ?? 0);
     if (isset($_POST['borrar']) && $id) {                       // se da de baja (no se pierde el histórico)
         ex('UPDATE t13tra SET g_baja = ?, g_act = 0 WHERE g_cod = ?', [date('Y-m-d'), $id]);
+        if (directa_oficina() && ($B = base_empresa()) !== '') { try { ex("UPDATE `$B`.trabajo SET g_baja = ? WHERE g_cod = ?", [date('Y-m-d'), $id]); } catch (Throwable $e) { error_log('tpvweb trabajadores baixa oficina: ' . $e->getMessage()); } }
         header('Location: trabajadores.php'); exit;
     }
     $nom = trim((string)($_POST['g_des'] ?? ''));
@@ -25,6 +26,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ex('UPDATE t13tra SET g_des=?, g_cla=?, g_tra=?, g_caj=?, g_acc=?, g_dom=?, g_pob=?, g_te1=?, g_te2=?, g_dni=?, g_cat=?, g_bmp=? WHERE g_cod=?', array_merge($v, [$id]));
         else
             ex('INSERT INTO t13tra (g_des, g_cla, g_tra, g_caj, g_acc, g_dom, g_pob, g_te1, g_te2, g_dni, g_cat, g_bmp, g_cod, g_tpv, g_tie, g_alta) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,0,?)', array_merge($v, [$id, date('Y-m-d')]));
+        // 3.68 (30/11/2026, l'usuari: «en tienda, si eres administrador, en los trabajadores al modificar no se queda grabado»): a la botiga directa
+        // la fitxa de l'Oficina (TRABAJO) mana i en cada entrada es copia sobre t13tra (caixers_oficina): el canvi es desa també a TRABAJO
+        if (directa_oficina() && ($B = base_empresa()) !== '') {
+            try {
+                if (q1("SELECT 1 x FROM `$B`.trabajo WHERE g_cod = ?", [$id]))
+                    ex("UPDATE `$B`.trabajo SET g_des=?, g_cla=?, g_tra=?, g_caj=?, g_acc=?, g_dom=?, g_pob=?, g_te1=?, g_te2=?, g_dni=?, g_cat=?, g_bmp=? WHERE g_cod=?", array_merge($v, [$id]));
+                else
+                    ex("INSERT INTO `$B`.trabajo (g_des, g_cla, g_tra, g_caj, g_acc, g_dom, g_pob, g_te1, g_te2, g_dni, g_cat, g_bmp, g_cod, g_tpv, g_ofi, g_ac, g_ser, g_alta) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,0,?,'A',?)",
+                       array_merge($v, [$id, str_repeat('0', 200), date('Y-m-d')]));
+            } catch (Throwable $e) { error_log('tpvweb trabajadores oficina: ' . $e->getMessage()); $err = 'Guardado en la tienda, pero no en la ficha de la Oficina: ' . $e->getMessage(); }
+        }
+        if ($err === '')
         header('Location: trabajadores.php?ok=1'); exit;
     }
 }
