@@ -4,8 +4,9 @@
 // Es tanca amb ✖, amb ENTER o en tocar fora. Lletra negra, tecles clares (norma de l'usuari). També el fa servir l'Oficina (../tpvweb/assets/tecflot.js).
 (function () {
   if (window.__tecflot) return; window.__tecflot = 1;
-  var tactil = false;                 // el darrer toc ha estat amb el dit
-  document.addEventListener('pointerdown', function (e) { tactil = e.pointerType === 'touch' || e.pointerType === 'pen'; }, true);
+  // 3.75 (l'usuari: «en la entrada, en presencia, en funciones trabajadores, clientes» no sortia): moltes pantalles tàctils de caixa diuen que
+  // el toc és un ratolí. Amb ?s=1 (la caixa i l'Obrador) surt SEMPRE en tocar el buscador; sense, només amb el dit (Oficina amb ratolí).
+  var sempre = /[?&]s=1\b/.test((document.currentScript && document.currentScript.src) || '');
   var files = [
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ['⌫', 'bs', 1.6]],
     ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', ['·', '·', 1]],
@@ -68,17 +69,23 @@
   }
   document.addEventListener('focusin', function (e) {
     var el = e.target;
-    if (!esBuscador(el)) { if (T && !T.hidden && !(T.contains(el))) amaga(); return; }
-    if (!tactil) return;
+    if (!esBuscador(el) && T && !T.hidden && !T.contains(el)) amaga();
+  });
+  // en TOCAR el buscador (encara que ja tingués el cursor): surt el teclat
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest ? e.target.closest('input') : null;
+    if (!esBuscador(el)) return;
+    if (!sempre && e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+    if (T && !T.hidden && camp === el) return;
     // si el sistema obre el seu teclat (la pantalla visible s'encongeix), no cal el nostre
     var h0 = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     setTimeout(function () {
       var h1 = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-      if (document.activeElement !== el) return;
-      if (h1 < h0 * 0.8 || h1 < window.innerHeight * 0.75) return;
+      if (h1 < h0 * 0.8) return;
+      try { el.focus({ preventScroll: true }); } catch (x) {}
       mostra(el);
     }, 350);
-  });
+  }, true);
   // tocar fora del teclat i de la casella: es tanca
   document.addEventListener('pointerdown', function (e) { if (!T || T.hidden) return; if (T.contains(e.target) || e.target === camp) return; amaga(); });
   // una finestra que es tanca o canvia: si la casella ja no es veu, fora el teclat

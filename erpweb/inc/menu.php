@@ -602,7 +602,7 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
     echo '<script>(function () { var fr = document.getElementById("pantalla"); fr.addEventListener("load", function () { var u = ""; try { u = fr.contentWindow.location.pathname; } catch (e) {} document.body.classList.toggle("obert", !/inici\.php$/.test(u)); }); })();</script>';
     obrador_usuaris();   // 2.204: després del marc (#pantalla), perquè s'actualitzi en carregar cada pantalla
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>'
-       . '<script src="../tpvweb/assets/tecflot.js?v=' . rawurlencode(ERP_VERSION) . '" defer></script></body></html>';   // 2.253: teclat flotant als buscadors de lletres (Obrador / tàctils)
+       . '<script src="../tpvweb/assets/tecflot.js?v=' . rawurlencode(ERP_VERSION) . (!empty($_SESSION['obrador']) ? '&amp;s=1' : '') . '" defer></script></body></html>';   // 2.255: a l'Obrador, sempre   // 2.253: teclat flotant als buscadors de lletres (Obrador / tàctils)
 }
 /** Marc de la sessió de BOTIGA (des del TPV, pont.php): el nom de la botiga, Fabricació / Compres, ⬅ TPV i la pantalla a tota la finestra. */
 function marc_botiga(string $p): void {
@@ -614,7 +614,7 @@ function marc_botiga(string $p): void {
        . '<a href="pont.php?sortir=1" target="_top" class="obtorna">⬅ TPV</a></header>';
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>'
-       . '<script src="../tpvweb/assets/tecflot.js?v=' . rawurlencode(ERP_VERSION) . '" defer></script></body></html>';   // 2.253: teclat flotant als buscadors de lletres (Obrador / tàctils)
+       . '<script src="../tpvweb/assets/tecflot.js?v=' . rawurlencode(ERP_VERSION) . (!empty($_SESSION['obrador']) ? '&amp;s=1' : '') . '" defer></script></body></html>';   // 2.255: a l'Obrador, sempre   // 2.253: teclat flotant als buscadors de lletres (Obrador / tàctils)
 }
 /** Inicio de cada pantalla. Dentro del marco solo pinta el contenido; abierta sola, se pasa al marco. */
 function head(string $titulo): void {
@@ -632,5 +632,5 @@ function foot(): void {
     echo '</main>';
     if (!en_marc()) peu();
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>'
-       . '<script src="../tpvweb/assets/tecflot.js?v=' . rawurlencode(ERP_VERSION) . '" defer></script></body></html>';   // 2.253: teclat flotant als buscadors de lletres (Obrador / tàctils)
+       . '<script src="../tpvweb/assets/tecflot.js?v=' . rawurlencode(ERP_VERSION) . (!empty($_SESSION['obrador']) ? '&amp;s=1' : '') . '" defer></script></body></html>';   // 2.255: a l'Obrador, sempre   // 2.253: teclat flotant als buscadors de lletres (Obrador / tàctils)
 }
