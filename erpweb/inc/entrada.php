@@ -14,6 +14,9 @@ function ent_taules(): void {
     terminal_taula(); terminal_sol_taula();
     try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_clau VARCHAR(10) NULL, ADD COLUMN IF NOT EXISTS em_adm TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_agpc VARCHAR(40) NULL'); }
     catch (Throwable $e) { error_log('erpweb ent_taules terminal: ' . $e->getMessage()); }
+    // 2.236: «Demanar terminal» diu l'empresa i si és per a Administració
+    try { ex('ALTER TABLE terminal_sol ADD COLUMN IF NOT EXISTS emp VARCHAR(6) NULL, ADD COLUMN IF NOT EXISTS adm TINYINT(1) NULL'); }
+    catch (Throwable $e) { error_log('erpweb ent_taules sol: ' . $e->getMessage()); }
     try { ex('CREATE TABLE IF NOT EXISTS terminal_cfg (k VARCHAR(30) NOT NULL, v VARCHAR(100) NULL, canviat DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (k)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci'); }
     catch (Throwable $e) { error_log('erpweb ent_taules cfg: ' . $e->getMessage()); }
 }
@@ -62,6 +65,15 @@ function ent_centre_ok(array $t, string $cen): bool {
     $tip = ent_tipus($t);
     if (preg_match('/^tpv:(\d+)$/', $cen, $m)) return $tip === 'tpv' && ((int)($t['em_tie'] ?? 0) === 0 || (int)$t['em_tie'] === (int)$m[1]);
     return $tip !== '' && $tip === $cen;
+}
+/** El centre de treball d'un terminal («tpv:N», 'obr', 'ofi', 'adm' o ''). */
+function ent_cen_de(array $t): string { $tip = ent_tipus($t); return $tip === 'tpv' ? 'tpv:' . (int)($t['em_tie'] ?? 0) : $tip; }
+/** 2.236: fitxa d'Empresa › Terminal oberta des de l'entrada amb la llau mestra (15 minuts). Torna les dades o null. */
+function ent_fitxa_mestra(): ?array {
+    $f = $_SESSION['ent_fitxa'] ?? null;
+    if (!is_array($f)) return null;
+    if (time() - (int)($f['t'] ?? 0) > 900) { $_SESSION = []; header('Location: entrada.php'); exit; }
+    return $f;
 }
 /** Aquest aparell passa a ser el terminal $t: s'hi apunta l'aparell (els altres aparells en surten) i avui ja no es torna a demanar.
  *  2.236: es recorden l'empresa i el centre triats (surten ja escrits l'endemà; l'Oficina entra a aquesta empresa). */

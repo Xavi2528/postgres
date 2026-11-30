@@ -8,6 +8,9 @@ require __DIR__ . '/inc/entrada.php';
 require_login();
 terminal_taula();
 ent_taules();   // 2.235: contrasenya del terminal (em_clau), Administrador (em_adm) i contrasenya mestra dels terminals
+// 2.236 (30/11/2026, l'usuari: «ha de salir la misma ficha de la oficina cuando lo hagamos por llave maestra»): fitxa oberta des de
+// l'entrada amb la llau mestra; en desar-la, l'aparell entra com aquest terminal on toqui
+$entF = ent_fitxa_mestra();
 /** 2.160 (l'usuari: «icono impresoras, y en impresoras icono impresiones y quién lo manda»; «si hay problema con los documentos, en una carpeta sola»):
  *  els darrers documents enviats a imprimir des d'un terminal: hora, document, impressora, estat (o el motiu de l'error) i qui l'ha enviat. */
 function term_imp_cua(int $t, bool $nomesErrors): string {
@@ -82,7 +85,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $nom = mb_substr(trim((string)($_POST['nom'] ?? '')) ?: ((string)$s['nom'] ?: 'Terminal ' . $c), 0, 20);
                 terminal_nom_comprovar($nom, $c);   // 2.144 (l'usuari): nom repetit → contrasenya del treballador per seguir
                 ex('INSERT INTO terminal (em_ter, em_des, em_emp, em_any, em_ofi, em_pda, em_obr, em_pc, em_pan) VALUES (?,?,?,?,?,?,?,?,?)',
-                   [$c, $nom, empresa_actual(), (string)any_actual(), $ofi, $pda, $obr, $s['pc'] ?: null, $obr && $tie > 0 ? $tie : null]);
+                   [$c, $nom, (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? '')) ?: empresa_actual(), (string)any_actual(), $ofi, $pda, $obr, $s['pc'] ?: null, $obr && $tie > 0 ? $tie : null]);   // 2.236: l'empresa de la petició
                 if ($tpv) term_posar_caixa($c, $tie, (int)($_POST['tnum'] ?? 0));
             } else {
                 $c = (int)$desti; $row = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]); if (!$row) throw new RuntimeException('Aquest terminal no existeix.');
@@ -134,7 +137,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         f_guardar('terminal', CAMPS_TERM, 'em_ter = ?', [$c]);
         if (!empty($_POST['treure_aparell'])) ex('UPDATE terminal SET em_disp = NULL WHERE em_ter = ?', [$c]);   // l'aparell haurà de tornar a triar terminal
         term_un_mare($c);
+        ex("UPDATE terminal SET em_clau = ? WHERE em_ter = ? AND TRIM(COALESCE(em_clau, '')) = ''", [ent_atzar(4), $c]);   // 2.236: sempre amb contrasenya
         db()->commit();
+        if ($entF) {   // 2.236: des de l'entrada (llau mestra): aquest aparell entra ara com aquest terminal
+            $tE = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]);
+            if (!$tE || ent_tipus($tE) === '') throw new RuntimeException('Desat. Ara marca on entra aquest terminal (Caixa de botiga, Obrador, Oficina o ⭐ Administrador) i torna a desar.');
+            $tipE = ent_marcar($tE, (string)($entF['agpc'] ?? ''), trim((string)($tE['em_emp'] ?? '')), ent_cen_de($tE));
+            registre('terminal_fitxa_entrada', 'llau mestra · terminal ' . $c . ' · ' . $tipE);
+            $_SESSION = [];
+            header('Location: ' . ent_desti($tipE)); exit;
+        }
         header('Location: terminal.php?c=' . $c . '&desat=1'); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb terminal: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
@@ -148,9 +160,20 @@ $vLlista = isset($_GET['llista']) || ($_POST['accio'] ?? '') === 'treure_llista'
 $llista = terminals();
 $nou = isset($_GET['nou']);
 if ($nou) $c = (int)(max(array_keys($llista) ?: [0]) + 1);
+if ($nou && ($nN = (int)($_GET['num'] ?? 0)) > 0 && $nN <= 9999 && !isset($llista[$nN])) $c = $nN;   // 2.236: el número escrit a l'entrada
 $f = (!$nou && $c) ? (q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]) ?? null) : null;
 if (!$f && !$nou && $llista) { $c = (int)array_key_first($llista); $f = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]); }
 $f = $f ?? ['em_ter' => $c ?: 1, 'em_emp' => empresa_actual(), 'em_any' => (string)any_actual(), 'em_ser' => 'A', 'em_ser1' => 'A', 'em_bal' => 0, 'em_ofi' => 1, 'em_cal' => 1, 'em_rcie' => 1, 'em_clau' => ent_atzar(4)];
+// 2.236: des de l'entrada amb la llau mestra, la fitxa surt amb l'empresa i el centre de treball triats
+if ($entF && !$err) {
+    if (($entF['emp'] ?? '') !== '') $f['em_emp'] = (string)$entF['emp'];
+    $cenF = (string)($entF['cen'] ?? '');
+    if ($nou && $cenF !== '') {
+        if (str_starts_with($cenF, 'tpv:')) $f = array_merge($f, ['em_tpv' => 1, 'em_tie' => (int)substr($cenF, 4), 'em_ofi' => 0]);
+        elseif ($cenF === 'obr') $f = array_merge($f, ['em_obr' => 1, 'em_ofi' => 0]);
+        elseif ($cenF === 'adm') $f = array_merge($f, ['em_adm' => 1, 'em_obr' => 1, 'em_ofi' => 1]);
+    }
+}
 // si s'ha tornat amb error, que no es perdi el que s'havia escrit
 if ($err && ($_POST['accio'] ?? '') !== 'esborrar') foreach (CAMPS_TERM as $k => $d) $f[$k] = $_POST[$k] ?? (in_array($d[0], ['b'], true) ? 0 : ($f[$k] ?? null));
 $usos = []; try { foreach (q('SELECT * FROM terminal') as $x) {
@@ -184,15 +207,16 @@ $botigues = f_opciones('t49ten', 'em_cod', 'em_nom');
 $emps = []; try { foreach (q('SELECT em_cod, MAX(em_nom) em_nom FROM empresa GROUP BY em_cod ORDER BY em_cod') as $x) $emps[(string)$x['em_cod']] = $x['em_cod'] . ' - ' . $x['em_nom']; } catch (Throwable $e) {}
 $balances = [0 => 'ECO o CAMPESA Basic RK10 Prot.'];
 head('Terminal');
-$avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
+$avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '')
+     . ($entF ? '<span class="okmsg">🔑 ' . h(t('Llau mestra: omple la fitxa i desa; aquest aparell entrarà com aquest terminal.')) . '</span>' : '');
 // 25/11/2026 (l'usuari): icona d'usuaris actius a dalt (com a Treballadors), amb Botiga / Oficina / Obrador; només l'administrador
 $bActius = es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=terminal'] : null;
-if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', 'Fitxa', 'href:terminal.php'], $bActius ? '|' : null, $bActius, ['sortir', 'Sortir', 'href:inici.php']])), $avis);
+if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', 'Fitxa', 'href:terminal.php'], $bActius ? '|' : null, $bActius, ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
 // 25/11/2026 (l'usuari): fora la icona verda de Desar (no feia res: es desa amb el botó de la fitxa) i la darrera icona, «Veure terminals» (la llista d'aparells)
 else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Terminal', 'href:terminal.php?nou=1'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
     ['imprimir', 'Impressores del terminal', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:bimpter' : null],   // 2.159 (l'usuari): una pantalla on hi càpiga tot
     $bActius, es_administrador() ? ['clau_term', 'Contrasenya mestra dels terminals', 'id:bmestraT'] : null,
-    ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', 'href:inici.php']])), $avis);
+    ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
 ?>
 <?php if (es_administrador()): $mtV = ent_mestra_term(); $mtR = null; try { $mtR = q1("SELECT canviat, per FROM terminal_cfg WHERE k = 'mestra_term'"); } catch (Throwable $e) {} ?>
 <dialog id="dmestraT" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:440px"><form method="post" autocomplete="off">
@@ -259,7 +283,8 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Alta Term
    <label class="k"><input type="checkbox" name="tpv" value="1"<?= in_array('TPV', $sU, true) ? ' checked' : '' ?>> <?= h(t('Caixa de botiga')) ?></label>
    <label class="k"><input type="checkbox" name="obr" value="1"<?= in_array('OBR', $sU, true) ? ' checked' : '' ?>> <?= h(t('Obrador')) ?></label>
    <label class="k"><input type="checkbox" name="pda" value="1"> PDA</label>
-   <label class="k" title="<?= h(t('Sempre entra al menú general (Botiga, Oficina, Obrador)')) ?>"><input type="checkbox" name="adm" value="1"> ⭐ <?= h(t('Administrador')) ?></label></span>
+   <label class="k" title="<?= h(t('Sempre entra al menú general (Botiga, Oficina, Obrador)')) ?>"><input type="checkbox" name="adm" value="1"<?= !empty($s['adm']) ? ' checked' : '' ?>> ⭐ <?= h(t('Administrador')) ?></label></span>
+  <label class="c"><span><?= h(t('Empresa')) ?></span><select name="emp"><?php $sE = trim((string)($s['emp'] ?? '')) ?: empresa_actual(); foreach ($emps as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((string)$k === $sE ? ' selected' : '') . '>' . h($v) . '</option>'; ?></select></label>
   <label class="c"><span><?= h(t('Contrasenya')) ?></span><input name="clau" inputmode="numeric" maxlength="9" class="n" style="width:7ch" value="<?= h(ent_atzar(4)) ?>" title="<?= h(t('Contrasenya del terminal (4 xifres): surt a l\'aparell que l\'ha demanat')) ?>"></label>
   <label class="c"><span><?= h(t('Botiga')) ?></span><select name="tie"><option value=""></option><option value="0"<?= $s['tienda'] !== null && (int)$s['tienda'] === 0 ? ' selected' : '' ?>><?= h('0 - ' . t('Totes les botigues')) ?></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
   <button name="accio" value="autoritzar">✔ <?= h(t('Autoritzar')) ?></button> <button name="accio" value="rebutjar" class="sec">✖ <?= h(t('Rebutjar')) ?></button>

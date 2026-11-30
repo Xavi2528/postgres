@@ -17,12 +17,16 @@ $terDe = fn(int $n): ?array => $n > 0 ? q1('SELECT * FROM terminal WHERE em_ter 
 
 // L'aparell que espera pregunta cada pocs segons si l'Oficina ja l'ha acceptat: llavors rep el número i la contrasenya (l'usuari: «le puede abrir
 // una ventana al terminal con el código de terminal y la contraseña para que entren»)
+// 2.236: «Sortir» de la fitxa oberta amb la llau mestra → torna a l'entrada (es tanca aquella sessió)
+if (isset($_GET['sortir_fitxa'])) { if (!empty($_SESSION['ent_fitxa'])) $_SESSION = []; header('Location: entrada.php'); exit; }
 if (isset($_GET['mira'])) {
     $s = $solMeva();
     if (!$s) json_out(['estat' => '']);
     if ($s['estat'] === 'A') {
-        $t = q1('SELECT em_ter, em_des, em_clau FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [$disp]);
-        if ($t && (string)$t['em_clau'] !== '' && strtotime((string)$s['resolt']) > time() - 86400) json_out(['estat' => 'A', 'ter' => (int)$t['em_ter'], 'nom' => trim((string)$t['em_des']), 'clau' => (string)$t['em_clau']]);
+        $t = q1('SELECT * FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [$disp]);
+        // 2.236: també l'empresa i el centre, perquè l'aparell entri sol (Botiga → caixa, Obrador → «Qui treballa ara?» per fitxar)
+        if ($t && (string)$t['em_clau'] !== '' && strtotime((string)$s['resolt']) > time() - 86400)
+            json_out(['estat' => 'A', 'ter' => (int)$t['em_ter'], 'nom' => trim((string)$t['em_des']), 'clau' => (string)$t['em_clau'], 'emp' => trim((string)($t['em_emp'] ?? '')), 'cen' => ent_cen_de($t)]);
         json_out(['estat' => 'A0']);
     }
     json_out(['estat' => (string)$s['estat']]);
@@ -47,8 +51,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!preg_match('/^(tpv:\d+|obr|ofi|adm)$/', $cen)) $cen = '';
             if (freno_bloqueado('term')) throw new RuntimeException('Massa intents fallits. Espera 15 minuts.');
             if ($clau !== '' && es_maestra($clau)) {   // només la llau mestra obre la fitxa del terminal
-                freno_ok('term'); $_SESSION['ent_mestra'] = time(); $_SESSION['ent_num'] = $n; $_SESSION['ent_emp'] = $emp; $_SESSION['ent_cen'] = $cen;
-                header('Location: entrada.php?fitxa=1'); exit;
+                // 2.236 (30/11/2026, l'usuari: «ha de salir la misma ficha de la oficina cuando lo hagamos por llave maestra»): s'obre la fitxa
+                // d'Empresa › Terminal (com si s'entrés a l'Oficina amb la llau mestra); en desar-la, aquest aparell entra com aquell terminal.
+                freno_ok('term');
+                if ($emp === '') $emp = (string)cfg('empresa');
+                session_regenerate_id(true);
+                $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => 'Mestra', 'emp' => $emp, 'nega' => [], 'mestra' => 1,
+                             'ent_fitxa' => ['t' => time(), 'num' => $n, 'emp' => $emp, 'cen' => $cen, 'agpc' => $agentPc]];
+                registre('entrada_terminal', 'llau mestra · fitxa del terminal ' . ($n ?: 'nou'));
+                header('Location: terminal.php?' . ($n > 0 && $terDe($n) ? 'c=' . $n : 'nou=1' . ($n > 0 ? '&num=' . $n : ''))); exit;
             }
             if ($emp === '') throw new RuntimeException('Tria l\'empresa.');
             if ($cen === '') throw new RuntimeException('Tria el centre de treball.');
@@ -73,7 +84,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         if ($a === 'demanar') {
             $nom = mb_substr(trim((string)($_POST['nom'] ?? '')), 0, 20); $pc = $agentPc !== '' ? $agentPc : $nom;
-            terminal_demanar('ENT', null, null, $nom !== '' ? $nom : mb_substr(aparell_tipus(), 0, 20), $pc, '', []);
+            // 2.236 (30/11/2026, l'usuari: «al pedir terminal nuevo nos ha de hacer rellenar la empresa»): empresa i centre de treball
+            $emp = (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? '')); $cen = (string)($_POST['cen'] ?? '');
+            if ($emp === '') throw new RuntimeException('Per demanar el terminal, tria l\'empresa.');
+            if (!preg_match('/^(tpv:\d+|obr|ofi|adm)$/', $cen)) throw new RuntimeException('Per demanar el terminal, tria el centre de treball.');
+            $tieS = str_starts_with($cen, 'tpv:') ? (int)substr($cen, 4) : null;
+            $usosS = $tieS !== null ? ['TPV'] : ($cen === 'obr' ? ['OBR'] : ($cen === 'ofi' ? ['OFI'] : []));
+            terminal_demanar('ENT', $tieS, null, $nom !== '' ? $nom : mb_substr(aparell_tipus(), 0, 20), $pc, '', $usosS);
+            ex("UPDATE terminal_sol SET emp = ?, adm = ? WHERE disp = ? AND tipus = 'ENT' AND estat = 'P'", [$emp, $cen === 'adm' ? 1 : 0, $disp]);
+            setcookie('f360_emp', $emp, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
+            setcookie('f360_cen', $cen, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
             registre('terminal_demanat', 'entrada · ' . ($nom !== '' ? $nom : aparell_tipus()));
             header('Location: entrada.php'); exit;
         }
@@ -204,6 +224,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
  <dialog id="entDemD" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:420px"><form method="post" autocomplete="off">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="demanar"><input type="hidden" name="agpc" class="agpc">
   <h3 style="margin:0 0 8px">📨 Demanar terminal</h3>
+  <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;margin-bottom:8px">Empresa<select name="emp" id="entDemEmp" required style="font-size:18px;padding:6px 8px"><?php foreach ($empreses as $k => $tx) echo '<option value="' . h($k) . '"' . ((string)$k === $empPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
+  <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;margin-bottom:8px">Centre de treball<select name="cen" id="entDemCen" required style="font-size:18px;padding:6px 8px"><option value="">— tria —</option><?php foreach ($centres as $k => $tx) echo '<option value="' . h($k) . '"' . ($k === $cenPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
   <label style="display:flex;flex-direction:column;gap:4px;font-weight:700">Nom d'aquest aparell (per saber qui és)<input name="nom" maxlength="20" placeholder="p. ex. TAULETA MOSTRADOR" style="font-size:18px;padding:6px 8px"></label>
   <p style="text-align:right;margin:12px 0 0"><button type="button" class="entsec" style="width:auto;margin:0" onclick="this.closest('dialog').close()">Cancel·lar</button> <button class="entbtn" style="width:auto">Enviar</button></p>
  </form></dialog>
@@ -225,14 +247,21 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
      if (v === 'ok') { if (camp === ter) { marca(cl); cl.focus({preventScroll: true}); return; } f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
      camp.value = v === 'del' ? camp.value.slice(0, -1) : camp.value + v; camp.focus({preventScroll: true}); });
    marca(camp);
-   var dem = document.getElementById('entDem'); if (dem) dem.onclick = function () { var d = document.getElementById('entDemD'); d.showModal(); d.querySelector('input[name=nom]').focus(); };
+   var dem = document.getElementById('entDem'); if (dem) dem.onclick = function () { var d = document.getElementById('entDemD');
+     document.getElementById('entDemEmp').value = document.getElementById('entEmp').value; document.getElementById('entDemCen').value = document.getElementById('entCen').value;   // el que ja s'ha triat a dalt
+     d.showModal(); d.querySelector('input[name=nom]').focus(); };
    <?php if ($espera): ?>
    // esperant: es pregunta cada 5 s si l'Oficina ja ha acceptat
    var fin = document.getElementById('entFin');
    (function mira() {
      fetch('entrada.php?mira=1', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
        if (d.estat === 'A' && d.ter) { document.getElementById('entFinT').textContent = d.ter + (d.nom ? ' · ' + d.nom : ''); document.getElementById('entFinC').textContent = d.clau; fin.hidden = false;
-         document.getElementById('entFinB').onclick = function () { ter.value = d.ter; cl.value = d.clau; f.requestSubmit ? f.requestSubmit() : f.submit(); }; return; }
+         var entra = function () { ter.value = d.ter; cl.value = d.clau; var e = document.getElementById('entEmp'), c = document.getElementById('entCen');
+           if (d.emp) e.value = d.emp; if (d.cen) { if (!c.querySelector('option[value="' + d.cen + '"]')) { var o = document.createElement('option'); o.value = d.cen; o.textContent = d.cen; c.appendChild(o); } c.value = d.cen; }
+           f.submit(); };
+         document.getElementById('entFinB').onclick = entra;
+         // 2.236 (l'usuari: «si está abierto el programa entraremos directamente»): entra sol al cap de 8 segons (temps per apuntar-se la contrasenya)
+         var seg = 8, bt = document.getElementById('entFinB'), tic = function () { if (seg <= 0) { entra(); return; } bt.textContent = 'Entrar ⏎ (' + seg + ')'; seg--; setTimeout(tic, 1000); }; tic(); return; }
        if (d.estat === 'R' || d.estat === 'C' || d.estat === 'A0') { location.reload(); return; }
        setTimeout(mira, 5000);
      }).catch(function () { setTimeout(mira, 10000); });
