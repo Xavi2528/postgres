@@ -21,8 +21,8 @@ if (!empty($_SESSION['ok']) && empty($_SESSION['obrador'])) {
             registre('sortir', 'surt: ' . $qui . ((int)$tr['g_cod'] !== (int)($_SESSION['treb'] ?? 0) ? ' (la sessió era de ' . ($_SESSION['usuari'] ?? '?') . ')' : ''));
             actiu_treure(); $_SESSION = []; session_destroy();
             header('Cache-Control: no-store');
-            echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../"); } catch (e) { location.replace("../"); }</script>'
-               . '<noscript><meta http-equiv="refresh" content="0;url=../"></noscript>';
+            echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../index.php"); } catch (e) { location.replace("../index.php"); }</script>'
+               . '<noscript><meta http-equiv="refresh" content="0;url=../index.php"></noscript>';
             exit;
         }
     }
@@ -68,5 +68,5 @@ body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4e
 if (!empty($_SESSION['ok'])) { registre('sortir'); actiu_treure(); }   // registre d'activitat i usuaris actius
 $_SESSION = []; session_destroy();
 header('Cache-Control: no-store');
-echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../"); } catch (e) { location.replace("../"); }</script>'
-   . '<noscript><meta http-equiv="refresh" content="0;url=../"></noscript>';
+echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../index.php"); } catch (e) { location.replace("../index.php"); }</script>'
+   . '<noscript><meta http-equiv="refresh" content="0;url=../index.php"></noscript>';

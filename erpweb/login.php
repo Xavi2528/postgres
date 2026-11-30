@@ -288,7 +288,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <?php endif; ?>
 <?php if ($terms): ?><label>Terminal<select name="term"><?php foreach ($terms as $k => $v) echo '<option value="' . $k . '"' . ($k === $termTriat ? ' selected' : '') . '>' . $k . ' - ' . h($v) . '</option>'; ?></select></label><?php endif; ?>
 <button>Entrar</button>
-<p class="mut"><a href="../">← Portada</a> · v<?= h(ERP_VERSION) ?></p>
+<p class="mut"><a href="../index.php">← Portada</a> · v<?= h(ERP_VERSION) ?></p>
 </form>
 <?php if ($m === 'obrador'): // 2.192 (l'usuari: «la entrada del obrador tiene que ser igual que la de la tienda: usuarios y teclado numérico, es un táctil») ?>
 <div class="pin-k obpin" id="obPin" hidden><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Esborrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Acceptar ⏎</button></div>
@@ -318,7 +318,7 @@ form.entobrador.obgrid{width:min(1100px,98vw);max-width:none}
   var primer = hiEsq[0]; f.insertBefore(cols, primer); cols.appendChild(esq); cols.appendChild(dre);
   hiEsq.forEach(function (x) { esq.appendChild(x); });
   [].slice.call(f.children).forEach(function (x) { if (x === cols || x.tagName === 'H1' || x.tagName === 'SCRIPT' || (x.tagName === 'INPUT' && x.type === 'hidden') || x.classList.contains('err')) return;
-    if (x.classList.contains('mut') && x.querySelector('a[href="../"]')) return; dre.appendChild(x); });
+    if (x.classList.contains('mut') && x.querySelector('a[href="../index.php"]')) return; dre.appendChild(x); });
   dre.appendChild(k); k.hidden = false; f.classList.add('obgrid');
   // a la pantalla tàctil, sense el teclat del sistema (es fa servir el numèric)
   if (window.matchMedia && matchMedia('(pointer: coarse)').matches) { u.setAttribute('inputmode', 'none'); c.setAttribute('inputmode', 'none'); }
