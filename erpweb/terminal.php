@@ -40,6 +40,15 @@ const CAMPS_TERM = ['em_des' => ['t', 20], 'em_usu' => ['t', 40], 'em_emp' => ['
 /** Comprova la part de caixa de botiga i deixa un sol terminal mare per botiga. */
 function term_validar_tpv(int $c): void {
     if (empty($_POST['em_tpv'])) return;
+    // 2.267 (30/11/2026, l'usuari, a cangirabent: «no me deja grabar el terminal» → «Caixa de botiga: tria la botiga»): un terminal ⭐ Administrador
+    // amb Caixa de botiga i sense botiga triada és de «Totes les botigues", i si no té número a la botiga se li dona el primer lliure (des del 99 cap avall)
+    if (!empty($_POST['em_adm'])) {
+        if (trim((string)($_POST['em_tie'] ?? '')) === '') $_POST['em_tie'] = '0';
+        if ((int)($_POST['em_tnum'] ?? 0) < 1) {
+            $usats = array_map('intval', array_column(q('SELECT em_tnum FROM terminal WHERE em_tpv = 1 AND em_ter <> ?', [$c]), 'em_tnum'));
+            for ($n = 99; $n >= 1; $n--) if (!in_array($n, $usats, true)) { $_POST['em_tnum'] = (string)$n; break; }
+        }
+    }
     $tieTxt = trim((string)($_POST['em_tie'] ?? '')); $tie = (int)$tieTxt; $tn = (int)($_POST['em_tnum'] ?? 0);
     // Botiga 0 = TOTES LES BOTIGUES (21/11/2026): entra a la caixa de qualsevol botiga, sempre amb el mateix número
     if ($tieTxt === '' || ($tie !== 0 && !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie]))) throw new RuntimeException('Caixa de botiga: tria la botiga (o «Totes les botigues»).');
