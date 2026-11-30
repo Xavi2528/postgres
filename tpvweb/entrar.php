@@ -21,6 +21,14 @@ if ($slug === '' && !($adminOk && isset($_GET['otra']))) {
         try { require_once __DIR__ . '/inc/central.php'; if (central_empresa($d0)) $slug = $d0; } catch (Throwable $e) {}
     }
 }
+// 3.55 (30/11/2026, l'usuari: «ya no has de preguntar la empresa»): amb l'entrada per número de terminal (galeta f360_ent) l'empresa ja se sap:
+// la de la central que fa servir la mateixa base que l'Oficina d'aquest servidor (erpweb/config.local.php 'base')
+if ($slug === '' && !($adminOk && isset($_GET['otra']))) {
+    try {
+        $fc = dirname(__DIR__) . '/erpweb/config.local.php'; $bOfi = is_file($fc) ? (string)(((array)(include $fc))['base'] ?? '') : '';
+        if ($bOfi !== '') { require_once __DIR__ . '/inc/central.php'; $eO = qc('SELECT slug FROM empresas WHERE base_datos = ? AND estado = 1 ORDER BY id', [$bOfi]); if (count($eO) === 1) $slug = (string)$eO[0]['slug']; }
+    } catch (Throwable $e) { error_log('tpvweb entrar empresa oficina: ' . $e->getMessage()); }
+}
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';   // carpeta del programa (p. ej. /tpvweb/)
 $err = ''; $emp = null; $tiendas = [];
 $fija = null;   // tienda fijada por la dirección
