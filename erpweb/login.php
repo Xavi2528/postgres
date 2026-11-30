@@ -14,6 +14,15 @@ $obrTriat = (int)($_POST['obr'] ?? 0); if (!array_filter($obs, fn($o) => $o['c']
 // Terminal = AQUEST aparell (20/11/2026): només entra un aparell autoritzat a la fitxa de terminals (Oficina o obrador).
 // Si no ho està, amb una clau bona s'envia la sol·licitud d'alta i a l'Oficina surt l'avís; amb la llau mestra s'autoritza a l'instant.
 $controlAparell = terminal_te_us();                                     // sense les columnes noves (no s'han pogut crear) es fa com abans
+// 2.243 (l'usuari: empresa nova en bucle): sense cap terminal encara no es controla l'aparell; sense terminals ni treballadors, s'entra sense contrasenya
+if ($controlAparell && ent_sense_terminals()) $controlAparell = false;
+$arrencada = ent_arrencada();
+if ($arrencada && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['primer'])) {
+    csrf_check(); session_regenerate_id(true);
+    $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => 'Inicial', 'emp' => empresa_entrada(), 'nega' => [], 'mestra' => 1];
+    registre('entrar', 'empresa nova sense treballadors: entrada inicial sense contrasenya'); ent_consumir();
+    header('Location: treballadors.php'); exit;
+}
 $aparell = $controlAparell ? terminal_aparell_oficina() : null;
 if ($controlAparell && !$aparell && ($ct = (int)($_COOKIE['erp_term'] ?? 0)) > 0) {
     // ordinador que ja entrava amb un terminal de l'Oficina (galeta d'abans) i el terminal encara no té aparell: s'hi lliga
@@ -199,6 +208,11 @@ if (!$controlAparell || $aparell) {
 <h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?></h1><input type="hidden" name="m" value="<?= h($m) ?>">
 <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<?php if ($arrencada): // 2.243: empresa nova, sense cap treballador ni terminal ?>
+<div style="border:2px solid #2e7d32;background:#eef8ee;border-radius:10px;padding:10px 14px;margin:6px 0 12px;color:#000">
+ <b>🆕 Empresa nova: encara no hi ha cap treballador.</b><br>Entra sense contrasenya per crear el primer (posa-li una clau i marca «Oficina»). Després, a Empresa › Terminal, dona d'alta els terminals.
+ <button name="primer" value="1" formnovalidate style="display:block;margin-top:8px;background:#c8e6c9;color:#000;border:2px solid #2e7d32;font-weight:700;padding:8px 14px">➜ Entrar per crear el primer treballador</button></div>
+<?php endif; ?>
 <?php // 24/11/2026: a l'Obrador, primer l'OBRADOR (proveïdors amb «Obrador» actiu) com a icones; després, els treballadors
 if ($obs && (!$controlAparell || $aparell)): ?>
 <input type="hidden" name="obr" id="obr" value="<?= $obrTriat ?: '' ?>">

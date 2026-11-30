@@ -50,6 +50,8 @@ if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !(pr
     $bG = (string)($emp['base_datos'] ?? '');
     $gate = true;   // 3.61 (30/11/2026, l'usuari: Can Girabent també està en proves): per defecte a tots els dominis
     try { if (nombre_base_ok($bG)) { $vG = pdo_mysql('')->query("SELECT v FROM `$bG`.terminal_cfg WHERE k = 'entrada_oblig'")->fetchColumn(); if ($vG !== false && $vG !== null) $gate = (string)$vG === '1'; } } catch (Throwable $e) {}
+    // 3.65 (l'usuari: empresa nova en bucle): sense cap terminal encara, no es demana l'entrada per terminal
+    try { if ($gate && nombre_base_ok($bG) && pdo_mysql('')->query("SELECT 1 FROM `$bG`.terminal LIMIT 1")->fetchColumn() === false) $gate = false; } catch (Throwable $e) { $gate = false; }
     if ($gate) { echo '<!doctype html><meta charset="utf-8"><script>(window.top || window).location.href = "../erpweb/entrada.php";</script><a href="../erpweb/entrada.php">Entrada</a>'; exit; }
 }
 $ckTienda = $emp ? 'tpv_tienda_' . (int)$emp['id'] : '';

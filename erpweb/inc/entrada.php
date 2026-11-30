@@ -40,7 +40,18 @@ function ent_mestra_term_posar(string $v, string $per): void {
  *  (cangirabent.es: les botigues reals encara no tenen contrasenyes de terminal). Es canvia a la icona de la clau d'Empresa › Terminal. */
 // 2.242 (30/11/2026, l'usuari: «piensa que Can Girabent también está en pruebas»): activada per defecte a tots els dominis
 function ent_host_defecte(): string { return '1'; }
+/** 2.243 (30/11/2026, l'usuari: «en la empresa Riera no se ha creado ningún usuario y no deja entrar, se ha quedado en un bucle; cuando no hay
+ *  ningún usuario se tendría de dejar entrar sin contraseña para crear el primero»): empresa acabada de crear. Sense cap terminal no es demana
+ *  l'entrada per terminal; sense terminals NI treballadors, a l'Oficina s'entra sense contrasenya per crear el primer treballador. */
+function ent_sense_terminals(): bool {
+    try { return !q1('SELECT 1 x FROM terminal LIMIT 1'); } catch (Throwable $e) { return true; }
+}
+function ent_arrencada(): bool {
+    if (!ent_sense_terminals()) return false;
+    try { treb_taula(); return !q1('SELECT 1 x FROM trabajo LIMIT 1'); } catch (Throwable $e) { return false; }
+}
 function ent_obligatoria(): bool {
+    if (ent_sense_terminals()) return false;   // 2.243: empresa nova, encara sense terminals
     try { ent_taules(); $v = q1("SELECT v FROM terminal_cfg WHERE k = 'entrada_oblig'"); return ($v ? (string)$v['v'] : ent_host_defecte()) === '1'; }
     catch (Throwable $e) { return false; }
 }

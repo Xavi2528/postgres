@@ -18,6 +18,8 @@ $terDe = fn(int $n): ?array => $n > 0 ? q1('SELECT * FROM terminal WHERE em_ter 
 // L'aparell que espera pregunta cada pocs segons si l'Oficina ja l'ha acceptat: llavors rep el número i la contrasenya (l'usuari: «le puede abrir
 // una ventana al terminal con el código de terminal y la contraseña para que entren»)
 // 2.236: «Sortir» de la fitxa oberta amb la llau mestra → torna a l'entrada (es tanca aquella sessió)
+// 2.243: empresa nova sense cap terminal → directament a l'Oficina (allà es crea el primer treballador i després els terminals)
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !$_GET && ent_sense_terminals()) { header('Location: login.php?m=oficina'); exit; }
 if (isset($_GET['sortir_fitxa'])) { if (!empty($_SESSION['ent_fitxa'])) $_SESSION = []; header('Location: entrada.php'); exit; }
 if (isset($_GET['mira'])) {
     $s = $solMeva();
