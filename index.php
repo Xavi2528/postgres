@@ -8,6 +8,7 @@ header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff')
 // 2.235 (29/11/2026, l'usuari: «vamos a modificar toda la forma de entrar al programa»): primer el NÚMERO DE TERMINAL i la seva contrasenya
 // (erpweb/entrada.php). Un cop entrat, el terminal va sol on toca; només el terminal Administrador veu aquest menú general. Cada dia es torna a demanar.
 $ent = (string)($_COOKIE['f360_ent'] ?? '');
+// (30/11/2026: es torna a pujar perquè a cancoll.fleca360.com s'havia esborrat per error)
 // 2.241 (30/11/2026): el pas porta l'hora («tip.num.hora») i val 30 minuts
 if (!preg_match('/^(adm|tpv|obr|ofi)\.\d{1,4}\.(\d{9,11})$/', $ent, $em) || abs(time() - (int)$em[2]) > 1800) { header('Location: erpweb/entrada.php'); exit; }
 $entTip = explode('.', $ent)[0];
