@@ -61,11 +61,10 @@ function ent_obligatoria(): bool {
 /** 2.241: el tipus del pas d'entrada vàlid ('adm','tpv','obr','ofi') o '' (sense pas, format antic o més vell de 30 minuts). */
 function ent_pas(): string {
     if (!preg_match('/^(adm|tpv|obr|ofi)\.\d{1,4}\.(\d{9,11})$/', (string)($_COOKIE['f360_ent'] ?? ''), $m)) return '';
-    return abs(time() - (int)$m[2]) <= 1800 ? $m[1] : '';
+    return date('Y-m-d', (int)$m[2]) === date('Y-m-d') ? $m[1] : '';   // 2.254 (l'usuari: «mejor que la contraseña del terminal se desactive a las 12 como lo habías hecho»): fins a mitjanit
 }
 function ent_consumir(): void {
-    setcookie('f360_ent', '', ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
-    unset($_COOKIE['f360_ent']);
+    // 2.254 (l'usuari: «mejor que la contraseña del terminal se desactive a las 12 como lo habías hecho»): ja no es gasta en entrar; val fins a mitjanit
 }
 /** On va el terminal: 'adm' (menú general), 'tpv' (caixa), 'obr' (Obrador), 'ofi' (Oficina), '' (no té res marcat). */
 function ent_tipus(array $t): string {
@@ -116,7 +115,7 @@ function ent_marcar(array $t, string $agentPc = '', string $emp = '', string $ce
     $sec = !empty($_SERVER['HTTPS']);
     // 2.241 (30/11/2026, l'usuari: «aun me sale esta pantalla»): el pas val 30 minuts i porta l'hora («tip.num.hora»); les galetes
     // d'abans («tip.num», fins a mitjanit) ja no valen i es torna a demanar el terminal i la contrasenya
-    setcookie('f360_ent', $tip . '.' . $n . '.' . time(), ['expires' => time() + 1800,'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]);
+    setcookie('f360_ent', $tip . '.' . $n . '.' . time(), ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]);
     setcookie('f360_term', (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]);
     if ($emp === '') $emp = trim((string)($t['em_emp'] ?? ''));
     if ($emp !== '' && ctype_digit($emp)) { setcookie('f360_emp', $emp, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]); $_COOKIE['f360_emp'] = $emp; }

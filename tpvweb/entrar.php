@@ -46,7 +46,7 @@ if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni 
 // 3.58 (30/11/2026, l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): primer la pantalla de l'entrada per número de terminal
 // (erpweb/entrada.php; galeta f360_ent fins a mitjanit), quan està activada a l'Oficina (terminal_cfg 'entrada_oblig', com erpweb/inc/entrada.php
 // ent_obligatoria: si no s'ha dit mai, sí a fleca360.com i no a la resta, perquè les botigues reals encara no tenen contrasenyes). El visor no.
-if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !(preg_match('/^(tpv|adm)\.\d{1,4}\.(\d{9,11})$/', (string)($_COOKIE['f360_ent'] ?? ''), $mEnt) && abs(time() - (int)$mEnt[2]) <= 1800)) {   // 3.60: el pas porta l'hora i val 30 minuts
+if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !(preg_match('/^(tpv|adm)\.\d{1,4}\.(\d{9,11})$/', (string)($_COOKIE['f360_ent'] ?? ''), $mEnt) && date('Y-m-d', (int)$mEnt[2]) === date('Y-m-d'))) {   // 3.73 (l'usuari): el pas val fins a mitjanit
     $bG = (string)($emp['base_datos'] ?? '');
     $gate = true;   // 3.61 (30/11/2026, l'usuari: Can Girabent també està en proves): per defecte a tots els dominis
     try { if (nombre_base_ok($bG)) { $vG = pdo_mysql('')->query("SELECT v FROM `$bG`.terminal_cfg WHERE k = 'entrada_oblig'")->fetchColumn(); if ($vG !== false && $vG !== null) $gate = (string)$vG === '1'; } } catch (Throwable $e) {}
@@ -289,7 +289,7 @@ $entra = function (array $acc, bool $modeVisor, string $echat = '') use ($emp, $
     // només quan hi ha problemes»): un terminal de «Totes les botigues» també recorda la darrera botiga (abans la demanava cada vegada)
     setcookie($ckTienda, (string)(int)$t['id'], $ck);
     // 3.59 (30/11/2026, l'usuari: «no me pide terminal, entra directamente a la tienda»): el pas per l'entrada de terminal val per una entrada
-    if (!$modeVisor) setcookie('f360_ent', '', ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $ck['secure']]);
+    // 3.73 (l'usuari: «mejor que se desactive a las 12 como lo habías hecho»): el pas de l'entrada de terminal ja no es gasta; val fins a mitjanit
     header('Location: ' . ($modeVisor ? 'visor_tria.php?e=' . rawurlencode($slug) : 'caja.php')); exit;
 };
 $echar = [];   // sessions obertes de l'usuari que vol entrar (es pregunta si es tanquen)

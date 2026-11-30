@@ -156,7 +156,7 @@ if ($a === 'sortida_desti') {
         $tk = (string)($_COOKIE['tpv_disp'] ?? ''); $B = base_empresa();
         if (preg_match('/^[a-f0-9]{32}$/', $tk) && $B !== '') {
             $t = q1("SELECT em_ter FROM `$B`.terminal WHERE em_disp = ? AND COALESCE(em_adm, 0) = 1 LIMIT 1", [$tk]);
-            if ($t) { $adm = 1; setcookie('f360_ent', 'adm.' . (int)$t['em_ter'] . '.' . time(), ['expires' => time() + 1800, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); }
+            if ($t) { $adm = 1; setcookie('f360_ent', 'adm.' . (int)$t['em_ter'] . '.' . time(), ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); }
         }
     } catch (Throwable $e) { error_log('tpvweb sortida_desti: ' . $e->getMessage()); }
     json_out(['adm' => $adm]);

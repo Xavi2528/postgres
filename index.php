@@ -10,7 +10,7 @@ header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff')
 $ent = (string)($_COOKIE['f360_ent'] ?? '');
 // (30/11/2026: es torna a pujar perquè a cancoll.fleca360.com s'havia esborrat per error)
 // 2.241 (30/11/2026): el pas porta l'hora («tip.num.hora») i val 30 minuts
-if (!preg_match('/^(adm|tpv|obr|ofi)\.\d{1,4}\.(\d{9,11})$/', $ent, $em) || abs(time() - (int)$em[2]) > 1800) { header('Location: erpweb/entrada.php'); exit; }
+if (!preg_match('/^(adm|tpv|obr|ofi)\.\d{1,4}\.(\d{9,11})$/', $ent, $em) || date('Y-m-d', (int)$em[2]) !== date('Y-m-d')) { header('Location: erpweb/entrada.php'); exit; }
 $entTip = explode('.', $ent)[0];
 if ($entTip !== 'adm') { header('Location: ' . ['tpv' => 'tpvweb/entrar.php', 'obr' => 'erpweb/login.php?m=obrador', 'ofi' => 'erpweb/login.php?m=oficina'][$entTip]); exit; }
 // 24/11/2026 (l'usuari): el nom del domini (29/11/2026: al mig, gran i verd) sense www ni l'extensió: fleca360.com → «fleca360», cangirabent.es → «Cangirabent»
