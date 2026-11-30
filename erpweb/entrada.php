@@ -9,7 +9,7 @@ $numPre = (int)($_COOKIE['f360_term'] ?? 0);   // tauletes i mòbils: el número
 $teMestra = !empty($_SESSION['ent_mestra']) && time() - (int)$_SESSION['ent_mestra'] < 900;   // llau mestra: 15 minuts per omplir la fitxa
 $agentPc = mb_substr(trim((string)($_POST['agpc'] ?? '')), 0, 40);
 
-/** La darrera sol·licitud «Demanar terminal» d'aquest aparell. */
+/** La darrera sol·licitud «Demanar entrada» d'aquest aparell. */
 $solMeva = function () use ($disp): ?array {
     try { return q1("SELECT * FROM terminal_sol WHERE disp = ? AND tipus = 'ENT' ORDER BY id DESC LIMIT 1", [$disp]); } catch (Throwable $e) { return null; }
 };
@@ -46,8 +46,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         if ($a === 'entrar') {
             $n = (int)($_POST['ter'] ?? 0); $clau = trim((string)($_POST['clau'] ?? ''));
-            // 2.236 (30/11/2026, l'usuari): també es demanen l'empresa i el centre de treball
-            $emp = (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? '')); $cen = (string)($_POST['cen'] ?? '');
+            // 2.237 (30/11/2026, l'usuari: «en la entrada solo ha de salir terminal y contraseña, teclado numérico y pedir entrada»):
+            // l'empresa i el centre de treball surten de la fitxa del terminal (només es demanen a «Demanar entrada»)
+            $tR = $n > 0 ? $terDe($n) : null;
+            $emp = trim((string)($tR['em_emp'] ?? '')) ?: (string)preg_replace('/\D/', '', (string)($_COOKIE['f360_emp'] ?? ''));
+            $cen = $tR ? ent_cen_de($tR) : (string)($_COOKIE['f360_cen'] ?? '');
             if (!preg_match('/^(tpv:\d+|obr|ofi|adm)$/', $cen)) $cen = '';
             if (freno_bloqueado('term')) throw new RuntimeException('Massa intents fallits. Espera 15 minuts.');
             if ($clau !== '' && es_maestra($clau)) {   // només la llau mestra obre la fitxa del terminal
@@ -61,23 +64,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 registre('entrada_terminal', 'llau mestra · fitxa del terminal ' . ($n ?: 'nou'));
                 header('Location: terminal.php?' . ($n > 0 && $terDe($n) ? 'c=' . $n : 'nou=1' . ($n > 0 ? '&num=' . $n : ''))); exit;
             }
-            if ($emp === '') throw new RuntimeException('Tria l\'empresa.');
-            if ($cen === '') throw new RuntimeException('Tria el centre de treball.');
             if ($n < 1) throw new RuntimeException('Escriu el número del terminal.');
             $t = $terDe($n);
-            if (!$t) { freno_fallo('term'); throw new RuntimeException('El terminal ' . $n . ' no existeix. Si no saps el número, toca «Demanar terminal».'); }
+            if (!$t) { freno_fallo('term'); throw new RuntimeException('El terminal ' . $n . ' no existeix. Si no saps el número, toca «Demanar entrada».'); }
             $mt = ent_mestra_term();
             $bona = $clau !== '' && ((trim((string)($t['em_clau'] ?? '')) !== '' && hash_equals(trim((string)$t['em_clau']), $clau)) || ($mt !== '' && hash_equals($mt, $clau)));
             if (!$bona) { freno_fallo('term'); usleep(500000); registre('entrada_terminal_error', 'terminal ' . $n . ' · contrasenya incorrecta'); throw new RuntimeException('Contrasenya incorrecta.'); }
             if (ent_tipus($t) === '') throw new RuntimeException('El terminal ' . $n . ' no té dit on entra (Botiga, Obrador, Oficina o Administrador). Amb la llau mestra pots omplir-ne la fitxa.');
             freno_ok('term');
-            $tEmp = trim((string)($t['em_emp'] ?? ''));
-            if ($tEmp !== '' && $tEmp !== $emp) throw new RuntimeException('El terminal ' . $n . ' és de l\'empresa ' . $tEmp . ', no de la ' . $emp . '.');
-            if (!ent_centre_ok($t, $cen)) {
-                $tt = ent_tipus($t);
-                $on = $tt === 'tpv' ? 'la botiga ' . ((int)($t['em_tie'] ?? 0) ?: 'totes') : ['obr' => 'l\'Obrador', 'ofi' => 'l\'Oficina', 'adm' => 'Administració'][$tt];
-                throw new RuntimeException('El terminal ' . $n . ' no és d\'aquest centre de treball: és de ' . $on . '.');
-            }
             $tip = ent_marcar($t, $agentPc, $emp, $cen);
             registre('entrada_terminal', 'terminal ' . $n . ($mt !== '' && hash_equals($mt, $clau) ? ' · contrasenya mestra dels terminals' : ''));
             header('Location: ' . ent_desti($tip)); exit;
@@ -208,22 +202,20 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="entrar"><input type="hidden" name="agpc" class="agpc">
   <div class="entcols">
    <div>
-    <label>Empresa<select name="emp" id="entEmp" required><?php foreach ($empreses as $k => $tx) echo '<option value="' . h($k) . '"' . ((string)$k === $empPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
-    <label>Centre de treball<select name="cen" id="entCen"><option value="">— tria —</option><?php foreach ($centres as $k => $tx) echo '<option value="' . h($k) . '"' . ($k === $cenPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
     <label>Terminal número<input name="ter" id="entTer" inputmode="numeric" maxlength="4" value="<?= (int)($_POST['ter'] ?? $numPre) ?: '' ?>"<?= $numPre ? '' : ' autofocus' ?> autocomplete="off" data-lpignore="true" data-1p-ignore></label>
     <label>Contrasenya<input name="clau" id="entClau" type="text" class="pwd" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore<?= $numPre ? ' autofocus' : '' ?>></label>
     <button class="entbtn">Entrar ⏎</button>
     <p class="entmut" id="entAg" hidden></p>
-    <?php if (!$espera): ?><button type="button" class="entsec" id="entDem">📨 Demanar terminal</button><?php endif; ?>
+    <?php if (!$espera): ?><button type="button" class="entsec" id="entDem">📨 Demanar entrada</button><?php endif; ?>
     <button type="button" class="entteclat" id="entKb">⌨ Teclat de l'aparell (per a lletres)</button>
    </div>
    <div class="entpin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Esborrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Acceptar ⏎</button></div>
   </div>
  </form>
- <p class="entmut">Si no saps el número del terminal, toca «Demanar terminal»: l'Oficina rebrà l'avís. · v<?= h(ERP_VERSION) ?></p>
+ <p class="entmut">Si no saps el número del terminal, toca «Demanar entrada»: l'Oficina rebrà l'avís. · v<?= h(ERP_VERSION) ?></p>
  <dialog id="entDemD" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:420px"><form method="post" autocomplete="off">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="demanar"><input type="hidden" name="agpc" class="agpc">
-  <h3 style="margin:0 0 8px">📨 Demanar terminal</h3>
+  <h3 style="margin:0 0 8px">📨 Demanar entrada</h3>
   <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;margin-bottom:8px">Empresa<select name="emp" id="entDemEmp" required style="font-size:18px;padding:6px 8px"><?php foreach ($empreses as $k => $tx) echo '<option value="' . h($k) . '"' . ((string)$k === $empPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
   <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;margin-bottom:8px">Centre de treball<select name="cen" id="entDemCen" required style="font-size:18px;padding:6px 8px"><option value="">— tria —</option><?php foreach ($centres as $k => $tx) echo '<option value="' . h($k) . '"' . ($k === $cenPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
   <label style="display:flex;flex-direction:column;gap:4px;font-weight:700">Nom d'aquest aparell (per saber qui és)<input name="nom" maxlength="20" placeholder="p. ex. TAULETA MOSTRADOR" style="font-size:18px;padding:6px 8px"></label>
@@ -248,7 +240,6 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
      camp.value = v === 'del' ? camp.value.slice(0, -1) : camp.value + v; camp.focus({preventScroll: true}); });
    marca(camp);
    var dem = document.getElementById('entDem'); if (dem) dem.onclick = function () { var d = document.getElementById('entDemD');
-     document.getElementById('entDemEmp').value = document.getElementById('entEmp').value; document.getElementById('entDemCen').value = document.getElementById('entCen').value;   // el que ja s'ha triat a dalt
      d.showModal(); d.querySelector('input[name=nom]').focus(); };
    <?php if ($espera): ?>
    // esperant: es pregunta cada 5 s si l'Oficina ja ha acceptat
@@ -256,9 +247,7 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
    (function mira() {
      fetch('entrada.php?mira=1', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
        if (d.estat === 'A' && d.ter) { document.getElementById('entFinT').textContent = d.ter + (d.nom ? ' · ' + d.nom : ''); document.getElementById('entFinC').textContent = d.clau; fin.hidden = false;
-         var entra = function () { ter.value = d.ter; cl.value = d.clau; var e = document.getElementById('entEmp'), c = document.getElementById('entCen');
-           if (d.emp) e.value = d.emp; if (d.cen) { if (!c.querySelector('option[value="' + d.cen + '"]')) { var o = document.createElement('option'); o.value = d.cen; o.textContent = d.cen; c.appendChild(o); } c.value = d.cen; }
-           f.submit(); };
+         var entra = function () { ter.value = d.ter; cl.value = d.clau; f.submit(); };
          document.getElementById('entFinB').onclick = entra;
          // 2.236 (l'usuari: «si está abierto el programa entraremos directamente»): entra sol al cap de 8 segons (temps per apuntar-se la contrasenya)
          var seg = 8, bt = document.getElementById('entFinB'), tic = function () { if (seg <= 0) { entra(); return; } bt.textContent = 'Entrar ⏎ (' + seg + ')'; seg--; setTimeout(tic, 1000); }; tic(); return; }
