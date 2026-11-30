@@ -511,10 +511,23 @@ $dema = date('Y-m-d', strtotime('+1 day'));
    <span class="mut"><?= h(t('Es baixen els paquets que les caixes han deixat a l\'FTP')) ?> (<?= h(fw_ftp_cfg()['carpeta'] ?: '/CENTRAL') ?>) <?= h(t('i s\'esborren de l\'FTP, com FACWIN.')) ?></span></div>
   <div id="fwrebuts"></div>
 </fieldset>
-<div class="fwfila">
-  <label class="c"><span><b><?= h(t('Paquets de FACWIN')) ?></b></span><input type="file" id="fwfit" accept=".mmm,.MMM" multiple></label>
+<?php // 2.263 (30/11/2026, l'usuari, marcat en vermell: «tradueix en català i deixa espai per als noms»): el botó del navegador sortia en castellà
+      // («Elegir archivos / No se ha seleccionado ningún archivo») i el títol tallat: ara botó propi en català i els noms dels fitxers triats a sota ?>
+<div class="fwtria">
+  <b style="white-space:nowrap"><?= h(t('Paquets de FACWIN')) ?></b>
+  <input type="file" id="fwfit" accept=".mmm,.MMM" multiple hidden>
+  <button type="button" class="fwtriab" onclick="document.getElementById('fwfit').click()">📂 <?= h(t('Triar fitxers')) ?></button>
   <span class="mut"><?= h(t('Són a Google Drive › Fleca360drive: FAC')) . h(empresa_actual()) ?>-….MMM</span>
+  <div id="fwfitnoms" class="fwfitnoms"><?= h(t('Cap fitxer triat')) ?></div>
 </div>
+<style>.fwtria{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}.fwtriab{background:linear-gradient(#fff,#ece6d7);color:#000;border:1px solid #9c9583;border-radius:8px;padding:5px 14px;font-weight:700;cursor:pointer}
+ .fwfitnoms{flex-basis:100%;min-height:24px;padding:4px 8px;border:1px dashed #c9a46b;border-radius:6px;color:#000;font-family:ui-monospace,monospace;font-size:14px;word-break:break-all}</style>
+<script>
+document.getElementById('fwfit').addEventListener('change', function () {
+  var n = Array.prototype.map.call(this.files || [], function (f) { return f.name; });
+  document.getElementById('fwfitnoms').textContent = n.length ? n.length + ' · ' + n.join('  ·  ') : <?= json_encode(t('Cap fitxer triat'), JSON_UNESCAPED_UNICODE) ?>;
+});
+</script>
 <div class="fwfila">
   <label class="c"><span><?= h(t('Des de la data')) ?></span><input type="date" id="fwdes"></label>
   <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:9ch" value="<?= any_actual() ?>"></label>
