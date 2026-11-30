@@ -505,7 +505,8 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   <li id="fwp3"><span class="fwn">3</span><span class="fwic">⇄</span><?= h(t('Entrar')) ?></li>
 </ol>
 <?php // 2.156: RECOLLIR de l'FTP (com FACWIN «Recollir dades FTP») ?>
-<fieldset class="caixeta fwrebre"><legend><b><?= icona_f('ftp', 16) ?> <?= h(t('Rebre de les botigues (FTP)')) ?></b></legend>
+<?php // 2.262 (30/11/2026, l'usuari, marcat en negre a la captura: «la casilla negra no se ha de ver»): s'amaga (el codi hi queda) ?>
+<fieldset class="caixeta fwrebre" hidden style="display:none"><legend><b><?= icona_f('ftp', 16) ?> <?= h(t('Rebre de les botigues (FTP)')) ?></b></legend>
   <div class="fwfila"><button type="button" class="boto" id="fwrec">⬇ <?= h(t('Recollir')) ?></button><button type="button" class="boto" id="fwrecins">⬇⇄ <?= h(t('Recollir i instal·lar')) ?></button>
    <span class="mut"><?= h(t('Es baixen els paquets que les caixes han deixat a l\'FTP')) ?> (<?= h(fw_ftp_cfg()['carpeta'] ?: '/CENTRAL') ?>) <?= h(t('i s\'esborren de l\'FTP, com FACWIN.')) ?></span></div>
   <div id="fwrebuts"></div>
