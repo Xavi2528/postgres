@@ -743,6 +743,8 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
   document.getElementById('tpNum').addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); var k = b.dataset.k;
     if (k === 'ok') { enter(); return; } q.value = k === 'bs' ? q.value.slice(0, -1) : q.value + k; filtra(); q.focus({preventScroll: true}); });
   document.getElementById('tpLupa').addEventListener('click', function () { modo(document.getElementById('tpTec').style.display === 'none'); });
+  // 3.74 (l'usuari: «si te pones en el código no sale el teclado para buscar»): tocar la casella obre el teclat sencer
+  q.addEventListener('pointerdown', function () { if (document.getElementById('tpTec').style.display === 'none') setTimeout(function () { modo(true); }, 0); });
   document.getElementById('btotes').addEventListener('click', function () { pop.hidden = false; q.value = ''; filtra(); modo(false); });
   document.getElementById('tptanca').addEventListener('click', function () { pop.hidden = true; });
   pop.addEventListener('click', function (e) { if (e.target === pop) pop.hidden = true; });

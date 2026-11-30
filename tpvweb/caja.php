@@ -1682,6 +1682,9 @@ function cliModo(tec) {
   $('cliQ').focus();
 }
 $('cliLupa').onclick = () => cliModo(!$('mCli').classList.contains('tec'));
+// 3.74 (30/11/2026, l'usuari: «en TPV, en todas las pantallas de búsqueda, si te pones en el código no sale el teclado para buscar»):
+// tocar la casella de buscar obre el teclat sencer (com la lupa); també a articles (busQ)
+$('cliQ').addEventListener('pointerdown', () => { if (!$('mCli').classList.contains('tec')) setTimeout(() => cliModo(true), 0); });
 $('cliTecB').onclick = () => cliModo(true);   // 3.01: «Teclado Activar»
 let cliNumPrimer = false;   // 3.01: Cobros: primer el teclat numèric; diu si existeix; si no, teclat sencer
 function cliAbre(tit, forca, num) {   // forca (2.93): 'F' clients de facturació o 'P' proveïdors, sense les pestanyes (des de Moviments) · num (3.01): primer el numèric
@@ -1772,6 +1775,7 @@ function busModo(tec) {
 $('btnBuscar').onclick = () => { $('busQ').value = ''; $('busRes').innerHTML = BUS_AJ; open('mBus'); setTimeout(() => busModo(false), 50); };
 $('busQ').oninput = busBusca;
 $('busLupa').onclick = () => busModo(!$('mBus').classList.contains('tec'));
+$('busQ').addEventListener('pointerdown', () => { if (!$('mBus').classList.contains('tec')) setTimeout(() => busModo(true), 0); });   // 3.74: tocar la casella = teclat sencer
 $('busNum').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('busQ');
   if (k === 'ok') { $('busF').requestSubmit(); return; }

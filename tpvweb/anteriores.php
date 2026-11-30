@@ -103,7 +103,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
  <div id="creDades" style="display:none;margin-bottom:8px;font-size:17px">Total del tiquet: <b id="creTot"></b><br>
   <label>Paga ara en efectiu: <input id="creEfe" inputmode="decimal" style="width:120px;font-size:20px;text-align:right" value="0"> €</label><br>
   <span id="creCli"></span></div>
- <input id="cliQ" placeholder="Nom, codi o telèfon" autocomplete="off"><div id="cliRes"></div>
+ <input id="cliQ" placeholder="Nom, codi o telèfon" autocomplete="off" data-tecflot><div id="cliRes"></div><?php // 3.74: teclat flotant en tocar-la (tàctils) ?>
  <p><button type="button" id="creOk" style="display:none">✔ PASSAR A CRÈDIT</button> <button type="button" class="sec" id="cliNo">Sense client</button> <button type="button" class="sec" id="cliX">Cancel·lar</button></p></div></div>
 <script>
 (function () {
