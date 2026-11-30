@@ -133,11 +133,12 @@ $raiz = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . rtri
 $opt = function (array $l, string $sel, callable $etq) { $h = '<option value=""></option>'; foreach ($l as $b) $h .= '<option value="' . h($b) . '"' . ($b === $sel ? ' selected' : '') . '>' . h($etq($b)) . '</option>'; return $h; };
 $desc = fn($b) => $b . (($bases[$b]['n'] ?? 0) ? ' (' . $bases[$b]['n'] . ' tablas, sin empresa)' : ' (vacía)');
 $selBd = in_array($baseOfi, $candDatos, true) ? $baseOfi : ''; $selBv = '';
+if ($selBd === '') foreach ($candDatos as $b) if (preg_match('/001$/', $b)) { $selBd = $b; break; }   // 3.62: la que acaba en 001
 foreach ($candVistas as $b) if ($b !== $selBd && preg_match('/_tpv$|tpv/i', $b)) { $selBv = $b; break; }
 ?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Empresa nueva</title>
 <link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>">
 <style>.paso{display:grid;grid-template-columns:42px 1fr;gap:12px;align-items:start}.num{width:34px;height:34px;border-radius:50%;background:#8b5a1f;color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px}
-.paso label{display:flex;flex-direction:column;gap:4px;max-width:460px;margin:6px 0}.paso select,.paso input{font-size:16px;padding:6px 8px}.mut{color:#666;font-size:14px}.ok li{margin:4px 0}.ok li::before{content:'✔ ';color:#1a7f37}</style></head><body>
+.paso label{display:flex;flex-direction:column;gap:4px;max-width:460px;margin:6px 0}.paso select,.paso input{font-size:16px;padding:6px 8px}.mut{color:#666;font-size:14px}.ok li{margin:4px 0}.ok li::before{content:'✔ ';color:#1a7f37}.etq{display:inline-block;min-width:58px;text-align:center;background:#fde9c8;border:1px solid #8b5a1f;border-radius:6px;padding:1px 6px;margin-right:6px;font-weight:700;color:#000}</style></head><body>
 <header class="top"><strong>EMPRESA NUEVA</strong><span class="sp"></span><span class="yr">v<?= h(VERSION) ?></span><a href="multi.php">Administración</a><a class="salir" href="multi.php?salir=1">🚪 SORTIR</a></header><main>
 <?php if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>'; ?>
 <?php if ($ok): ?>
@@ -152,10 +153,12 @@ foreach ($candVistas as $b) if ($b !== $selBd && preg_match('/_tpv$|tpv/i', $b))
  <label><input name="nombre" required maxlength="100" autofocus placeholder="p. ej. Forn Riera"></label></div></div>
 <div class="paso"><span class="num">2</span><div><h2 style="margin:4px 0">Bases de datos</h2>
  <p class="mut">Las dos se crean vacías en Plesk (Bases de datos), con el mismo usuario. Aquí solo salen las que están libres: nunca una base con datos.</p>
- <label>Base de datos de la empresa (Oficina y tiendas)<select name="bd" required><?= $opt($candDatos, $selBd, $desc) ?></select></label>
- <label>Base de vistas (la que usa la caja)<select name="bv" required><?= $opt($candVistas, $selBv, fn($b) => $b . ' (vacía)') ?></select></label>
+ <?php // 3.62 (30/11/2026, l'usuari: «al lado me pones "central", 001 y tpv»): quina base va a cada lloc, amb la terminació ?>
+ <p style="margin:6px 0"><span class="etq">central</span> Base central: <b><?= h(central_nombre()) ?></b> <span class="mut">(ya puesta en config.local.php)</span></p>
+ <label><span><span class="etq">001</span> Base de datos de la empresa (Oficina y tiendas) <span class="mut">— la que acaba en <b>001</b></span></span><select name="bd" required><?= $opt($candDatos, $selBd, $desc) ?></select></label>
+ <label><span><span class="etq">tpv</span> Base de vistas (la que usa la caja) <span class="mut">— la que acaba en <b>_tpv</b></span></span><select name="bv" required><?= $opt($candVistas, $selBv, fn($b) => $b . ' (vacía)') ?></select></label>
  <?php if (!$candDatos || count($candVistas) < 2) echo '<p class="err">Faltan bases vacías: créalas en Plesk › Bases de datos y vuelve a cargar esta página.</p>'; ?>
- <label>Copiar la estructura (sin datos) de<select name="src" required><?php $i = 0; foreach ($origens as $b => $x) echo '<option value="' . h($b) . '"' . ($i++ ? '' : ' selected') . '>' . h($b . ' (' . $x['n'] . ' tablas)') . '</option>'; ?></select></label>
+ <label><span>Copiar la estructura (sin datos) de <span class="mut">— una empresa que ya funciona, p. ej. <b>seva001</b></span></span><select name="src" required><?php $i = 0; foreach ($origens as $b => $x) echo '<option value="' . h($b) . '"' . ($i++ ? '' : ' selected') . '>' . h($b . ' (' . $x['n'] . ' tablas)') . '</option>'; ?></select></label>
  <p class="mut">Solo se lee: de esa base se copian las tablas vacías y la configuración básica (IVA, series, formas de pago, grupos, formatos de impresión). Ni clientes, ni artículos, ni documentos.</p></div></div>
 <div class="paso"><span class="num">3</span><div><button>Crear la empresa</button></div></div>
 </form>
