@@ -1,0 +1,824 @@
+unit Cliente;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,utils, Dbnum, FileCtrl, DBEdate, DBGrids, buscar1,
+  ExtDlgs, DBEditConta;
+
+type
+  TFrmcliente = class(TForm)
+    Panel2: TPanel;
+    Alta: TDBEdit;
+    Edit1: TEdit;
+    Label1: TLabel;
+    DBEdit1: TDBEdit;
+    DBEdit2: TDBEdit;
+    DBEdit3: TDBEdit;
+    DBEdit4: TDBEdit;
+    DBEdit5: TDBEdit;
+    DBEdit6: TDBEdit;
+    DBEdit7: TDBEdit;
+    DBEdit8: TDBEdit;
+    DBEdit9: TDBEdit;
+    PageControl1: TPageControl;
+    vendes: TTabSheet;
+    grups: TTabSheet;
+    Label2: TLabel;
+    Label3: TLabel;
+    Label4: TLabel;
+    Label5: TLabel;
+    Label6: TLabel;
+    Label7: TLabel;
+    plantilla: TTabSheet;
+    DBEdit31: TDBEdit;
+    Label10: TLabel;
+    Label11: TLabel;
+    Label8: TLabel;
+    Label15: TLabel;
+    DBNum1: TDBNum;
+    Moneda: TTabSheet;
+    Label29: TLabel;
+    Label30: TLabel;
+    Panel3: TPanel;
+    BtnAnular: TSpeedButton;
+    btnOk: TSpeedButton;
+    btnSalir: TSpeedButton;
+    Label16: TLabel;
+    DBEdit10: TDBEdit;
+    DBEdit11: TDBEdit;
+    Label17: TLabel;
+    Label20: TLabel;
+    Label25: TLabel;
+    DBLookupComboBox1: TDBLookupComboBox;
+    Label26: TLabel;
+    Checkreq: TDBCheckBox;
+    checkinc: TDBCheckBox;
+    Label27: TLabel;
+    DBLookupComboBox2: TDBLookupComboBox;
+    Label28: TLabel;
+    Tarifas: TDBRadioGroup;
+    banco: TTabSheet;
+    Festiu: TDBRadioGroup;
+    ComboGfact: TDBLookupComboBox;
+    Label18: TLabel;
+    Label32: TLabel;
+    Label33: TLabel;
+    DBNum4: TDBNum;
+    DBNum5: TDBNum;
+    GDes: TTabSheet;
+    Panel1: TPanel;
+    DBGrid1: TDBGrid;
+    Label13: TLabel;
+    btnBuscar: Tbuscar1;
+    dBSERIE: TDBLookupComboBox;
+    Partida: TDBLookupComboBox;
+    DBEdit13: TDBEdit;
+    Panelp: TPanel;
+    DBNum15: TDBNum;
+    Label38: TLabel;
+    DBNum16: TDBNum;
+    DBNum17: TDBNum;
+    Label39: TLabel;
+    Label40: TLabel;
+    DBNum18: TDBNum;
+    DBNum19: TDBNum;
+    Label41: TLabel;
+    Label42: TLabel;
+    DBNum20: TDBNum;
+    DBNum21: TDBNum;
+    Label43: TLabel;
+    Label44: TLabel;
+    DBNum22: TDBNum;
+    DBNum23: TDBNum;
+    Label45: TLabel;
+    Label37: TLabel;
+    BtnCancel: TSpeedButton;
+    DBLookupComboBox4: TDBLookupComboBox;
+    DBEdit14: TDBEdit;
+    Label12: TLabel;
+    Label14: TLabel;
+    dbcombocli: TDBLookupComboBox;
+    Label21: TLabel;
+    Label22: TLabel;
+    Label23: TLabel;
+    Label31: TLabel;
+    DBCheckBox1: TDBCheckBox;
+    DBCheckBox2: TDBCheckBox;
+    Bevel1: TBevel;
+    Bevel2: TBevel;
+    Label34: TLabel;
+    Label35: TLabel;
+    DBCopAlb: TDBComboBox;
+    DBCopFac: TDBComboBox;
+    btnborraGrup: TSpeedButton;
+    DBcliImp: TDBRadioGroup;
+    DBFact: TDBLookupComboBox;
+    DBalb: TDBLookupComboBox;
+    DBLookupComboBox6: TDBLookupComboBox;
+    Label36: TLabel;
+    DBLookupComboBox7: TDBLookupComboBox;
+    Label46: TLabel;
+    DBLookupComboBox8: TDBLookupComboBox;
+    Label47: TLabel;
+    DBLookupComboBox9: TDBLookupComboBox;
+    Label48: TLabel;
+    CheckFes: TDBCheckBox;
+    DBEdit16: TDBEdit;
+    Label49: TLabel;
+    Label9: TLabel;
+    Label50: TLabel;
+    DBEdit17: TDBEdit;
+    DBEdit18: TDBEdit;
+    DBEdit19: TDBEdit;
+    Label51: TLabel;
+    DBOrden: TDBLookupComboBox;
+    DBCopOrd: TDBComboBox;
+    Label52: TLabel;
+    Label53: TLabel;
+    Label54: TLabel;
+    DBNum2: TDBNum;
+    DBNum6: TDBNum;
+    DbRebut: TDBCheckBox;
+    btnBuscar1: Tbuscar1;
+    DBEditConta1: TDBEditConta;
+    DBEditConta3: TDBEditConta;
+    Btnbuscar2: Tbuscar1;
+    Label56: TLabel;
+    Label57: TLabel;
+    DBcentro: TDBLookupComboBox;
+    CheckImp: TDBCheckBox;
+    Panel4: TPanel;
+    Label55: TLabel;
+    DBNum3: TDBNum;
+    DBimp2: TDBLookupComboBox;
+    procedure control(Sender: TObject);
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure BtnSalirClick(Sender: TObject);
+    procedure BtnAnularClick(Sender: TObject);
+    procedure CheckvalExit(Sender: TObject);
+    procedure Edit1KeyPress(Sender: TObject; var Key: Char);
+    procedure BtnTarEspClick(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure Edit1Enter(Sender: TObject);
+    procedure DBNum2Exit(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure DBGrid1KeyPress(Sender: TObject; var Key: Char);
+    procedure DBGrid1Enter(Sender: TObject);
+    procedure DBGrid1Exit(Sender: TObject);
+    procedure BtnGrupoClick(Sender: TObject);
+    procedure BtnCancelClick(Sender: TObject);
+    procedure btnOkClick(Sender: TObject);
+    procedure PartidaExit(Sender: TObject);
+    procedure DBHojaKeyPress(Sender: TObject; var Key: Char);
+    procedure btnborraGrupClick(Sender: TObject);
+    procedure DBNum23Exit(Sender: TObject);
+    procedure DBNum3Exit(Sender: TObject);
+    procedure DBLookupComboBox6KeyPress(Sender: TObject; var Key: Char);
+    procedure btnBuscarClick(Sender: TObject);
+    procedure DBEditConta2Enter(Sender: TObject);
+    procedure DBEditConta2Exit(Sender: TObject);
+    procedure btnBuscar1Click(Sender: TObject);
+    procedure DBEditConta3Enter(Sender: TObject);
+    procedure DBEditConta3Exit(Sender: TObject);
+    procedure PartidaKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure dBSERIEKeyPress(Sender: TObject; var Key: Char);
+    procedure Moneda2Pts;
+    procedure DBLookupComboBox2KeyPress(Sender: TObject; var Key: Char);
+  private
+    { Private declarations }
+    anterior,NomDSource: string;
+    DSource: TDatasource;
+    Camp: string;
+    Taula: TTable;
+    TarIli,Inter:Boolean;
+    procedure Grabar;
+    function CreaEspecial:Boolean;
+  public
+    { Public declarations }
+  end;
+
+var
+   Frmcliente: TFrmcliente;
+   Ctrl,buscar,lock:boolean;	{ var. que hem diu si El client està bloquejat }
+
+implementation
+
+{$R *.DFM}
+uses  Idiomas, DataBases,Ucrear, DmCliente, DmGeneral,DMcontab;
+
+
+procedure TFrmcliente.control(Sender: TObject);
+begin
+if Ctrl then
+Exit;
+anterior:='0';
+   Ctrl:=true;
+   lock:=false;
+   btnBuscar.enabled:=False;
+   buscar:=false;
+   Plantilla.enabled:=False;
+
+   Taula.refresh;
+   if trim(edit1.text)<>'' then
+   buscar:= Taula.locate(camp,edit1.text,[]);
+
+   if buscar then
+   begin
+   Label13.Caption := Ms(125)+' '+ EDit1.text;
+    { alb.Plantilla }
+    Plantilla.enabled:=True;
+    dGeneral.planalb.First;
+    partida.KeyValue:=dGeneral.Planalb.fieldbyname('G_cod').asstring;
+    PartidaExit(Sender);
+        try
+        Taula.edit;
+             if Taula.fieldbyname('CLI_BLAN').asstring<>'' then
+             anterior:=Taula.fieldbyname('CLI_BLAN').asstring;
+  	  { Grupos Cliente }
+	 Dcliente.CliGru.open;
+	 Dcliente.CliGru.filter:=Dcliente.CliGru.fieldbyname('G_cli').FieldName+'='+Edit1.Text;
+	 Panel1.enabled:=True;
+         except
+         begin
+  	 Missatge(Ms(125)+' '+Ms(157),Ms(105),Application, mb_ok+mb_iconstop);
+         lock:=True;
+         end;
+    end;
+end
+else
+begin
+ Label13.Caption := 'Alta '+Ms(125);
+Taula.append;
+dGeneral.FPago.first;
+dGeneral.GFact.first;
+   Taula.fieldbyname('cli_gru').asstring:=dGeneral.GFact.fieldbyname('g_cod').asstring;
+   Taula.fieldbyname('cli_For').asstring:=dGeneral.FPago.fieldbyname('g_cod').asstring;
+   Taula.fieldbyname('cli_cop').asstring:='1';
+   Taula.fieldbyname('cli_ncop').asstring:='1';
+   Taula.fieldbyname('cli_ncop1').asstring:='1';
+   Taula.fieldbyname('cli_nce').asstring:='1';
+   Taula.fieldbyname('cli_impe').asstring:='5';
+   Taula.fieldbyname('cli_impa').asstring:='1';
+   Taula.fieldbyname('cli_impf').asstring:='3';
+   Taula.fieldbyname('cli_dtot').asBoolean:=True;
+   Taula.fieldbyname('cli_dtog').asBoolean:=False;
+   Taula.fieldbyname('cli_alb').asBoolean:=True;
+   Taula.fieldbyname('cli_inc').asBoolean:=True;
+   Taula.fieldbyname('cli_req').asBoolean:=False;
+   Taula.fieldbyname('cli_REB').asBoolean:=True;
+   Taula.fieldbyname('cli_IALB').asBoolean:=True;
+   Taula.fieldbyname('cli_mon').asString:='1';
+   Tarifas.Itemindex:=0;
+   Festiu.Itemindex:=0;
+   Plantilla.enabled:=False;
+   end;
+if DbCliImp.itemIndex=-1 then
+dbcliImp.Itemindex:=0;
+end;
+
+
+
+procedure TFrmcliente.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+
+if (key = #13) then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+	if (key = #27) then
+	begin
+	   IF not Ctrl then
+   	   close
+	   else
+   	  Grabar;
+	end;
+end;
+
+
+procedure TFrmcliente.Grabar;
+var
+button:integer;
+num:string;
+begin
+   button:=0;
+	if (Ctrl=true) and not(lock) and (trim(dbedit31.Text)<>'') then
+	begin
+       if Inter then
+   	   button:=6
+       else
+	   button:=missatge(Ms(107),Ms(105),application,mb_yesno +mb_iconexclamation);
+   	end;
+
+ if Button = 6 then
+ begin
+        if buscar =false then
+        begin
+        dGeneral.clientes.refresh;
+        dGeneral.clientes.last;
+        num:=inttostr(dGeneral.clientes.FieldByName('cli_cod').asinteger+1);
+ 	       	if trim(edit1.text)='' then      //No hi ha Codi
+                begin
+        	edit1.text:=num;
+	           	if length(num)>6 then
+        	        begin
+                	missatge('Error '+Ms(0)+' >6',Ms(105),application,mb_ok +mb_iconHand);
+		        button:=0;
+        	        end;
+                 end;
+        end;
+
+	 if Button = 6 then
+         begin
+          alta.text:=edit1.text;
+                   if (DbeditConta1.Text='') or (length(trim(DbeditConta1.Text))<9) then
+		   DbeditConta1.Text:=DbeditConta1.NumeroConta('430+'+Edit1.text);
+		   if (DbeditConta3.Text='')or (length(trim(DbeditConta1.Text))<9) then
+		   DbeditConta3.text:='709000001';
+	      Taula.post;
+
+	        if (tarifas.ItemIndex+1=11) and not (TarIli) then  {Tarifa Especial}
+                begin
+                    if not CreaEspecial then
+		    begin      //La deja en tarifa 1 porque no se ha podido crear
+        	    Missatge(Ms(118),Ms(231)+' Tarifa Especial',Application, mb_ok+mb_iconstop);
+                       if Taula.locate(camp,edit1.text,[]) then
+                       begin
+		         Taula.edit;
+		         Taula.fieldbyname('CLI_TAR').asInteger:=1;
+		         Taula.Post;
+                       end;
+		    end;
+                end;
+	  Label13.Caption := Ms(125)+' '+ Edit1.text;
+        end;
+  end;
+       if button<>6 then
+       Taula.cancel;
+  Taula.append;
+  Ctrl:=false;
+  btnBuscar.enabled:=True;
+  Edit1.text:='';
+  Edit1.setfocus;
+end;
+
+
+procedure TFrmcliente.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+if (ord(key)=118) then  {Tecla F7 moneda 2 a Pts}
+Moneda2Pts;
+
+ if (ord(key)=116) then
+ Panel4.visible:=not(Panel4.visible);
+
+ if (ORD(key)=113) then
+ begin
+ 	if (btnBuscar.enabled=True) then
+	 btnBuscarClick(Sender)
+        else
+        begin
+	 if (btnBuscar1.enabled=True) or (btnBuscar2.enabled=True) then
+	 btnBuscar1Click(Sender);
+        end;
+ end;
+   if ((Ord(key) = 40)) and  not ((activeControl is TDBLookupComboBox)) then
+   perform(wm_nextdlgctl,0, 0);
+   if (Ord(key) = 38) and  not ((activeControl is TDBLookupComboBox)) then
+   perform(wm_nextdlgctl,1,0);
+end;
+
+
+
+procedure TFrmcliente.Moneda2Pts;
+begin
+if edit1.text<>'' then
+Exit;
+     if missatge('Moneda 2 a PTS ?',Ms(105),application,mb_yesno +mb_iconQuestion+mb_defbutton2)=6 then
+     begin
+	Taula.First;
+         while not(Taula.EOF) do
+         begin
+             Taula.edit;
+             Taula.fieldbyname('CLI_MON').asstring:='1';
+             Taula.Post;
+         Taula.next;
+         end;
+	Taula.APPEND;
+     end;
+end;
+
+
+procedure TFrmcliente.BtnSalirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+function TFrmcliente.CreaEspecial:Boolean;
+var
+especial,especial1,especial2:string;
+begin
+  especial:='PVE' +trim(edit1.text);
+  especial1:='PVE'+trim(edit1.text)+'s';
+  especial2:='DTOE'+trim(edit1.text);
+  Result :=True;
+
+  if Dgeneral.articulo.findfield(especial)=nil then
+  begin
+   Try
+   Dgeneral.articulo.close;
+    Bases.QueryCli.Close;
+    Bases.querycli.sql.clear;
+    Bases.queryCli.sql.add('alter table "articles.db" ADD '+especial+' float(20,4),ADD '+especial1+' float(20,4),ADD '+especial2+' SMALLINT ');
+    Bases.querycli.execsql;
+   Dgeneral.articulo.open;
+  except
+   Result :=False;
+  end;
+end;
+end;
+
+
+procedure TFrmcliente.BtnAnularClick(Sender: TObject);
+begin
+	if (TRIM(Edit1.text)<>'') and  (Ctrl=true)  and (buscar) then
+    begin
+	 if missatge(Ms(125)+' '+edit1.text+Ms(217),Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2)=6 then
+         begin
+              { Ver saldos }
+              AbreData( TDMConta,DMConta);
+	           if (DMconta.Saldos.locate('G_COD',DBeditConta1.Text,[]))
+                      or (Dgeneral.cligru.locate('G_CLI',Edit1.text,[])) then
+                   Missatge(Ms(113),Ms(105),Application, mb_ok+mb_iconstop)
+                   else
+	           Taula.Delete;
+              CierraData(DMConta);
+                TAULA.append;
+       	        Ctrl:=False;
+                Edit1.text:='';
+	      	btnBuscar.enabled:=True;
+	 Edit1.setfocus;
+         end;
+      end;
+end;
+
+
+
+procedure TFrmcliente.CheckvalExit(Sender: TObject);
+begin
+pagecontrol1.activepage :=pagecontrol1.pages[pagecontrol1.activepage.pageindex+1];
+pagecontrol1.setfocus;
+end;
+
+
+procedure TFrmcliente.Edit1KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9', #8]) then
+key:=#0;
+end;
+
+
+
+procedure TFrmcliente.BtnTarEspClick(Sender: TObject);
+begin
+if (trim(edit1.text)<>'') and (tarifas.ItemIndex+1=11) and not (tarIli) then
+   CreaEspecial;
+end;
+
+procedure TFrmcliente.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+grabar;
+CierraData(DCliente);
+Action:=CaFree;
+end;
+
+
+procedure TFrmcliente.Edit1Enter(Sender: TObject);
+begin
+ if Ctrl then   //ha passat per la funció Control
+  dbedit31.setfocus
+ else
+  begin
+  Inter:=False;
+  panel4.visible:=False;
+  dCliente.CliPlan.append;
+  dcliente.cligru.close;
+  Panel1.enabled:=False;
+  pagecontrol1.activepage := pagecontrol1.pages[0];
+  end;
+end;
+
+
+
+procedure TFrmcliente.DBNum2Exit(Sender: TObject);
+begin
+grabar;
+end;
+
+
+
+procedure TFrmcliente.FormCreate(Sender: TObject);
+var
+n:integer;
+NomSpeed:TLabel;
+begin
+ AbreData( TDcliente,DCliente) ;
+Festiu.Items.Add(Ms(111));
+ for n:=0 to 5 do
+Festiu.Items.Add(Ms(26+n));
+Festiu.Items.Add(Ms(25));
+for n:=0 to 8 do
+begin
+NomSpeed := (FindComponent(('Label'+inttostr(37+n))) as TLabel);
+NomSpeed.Caption:=Ms(324)+' '+inttostr(n+1);
+end;
+    checkImp.caption:=Ms(240)+Ms(198);
+    checkFes.caption:=Ms(199);
+Ctrl:=false;
+     Label13.Caption := '';
+     Label14.caption:=Ms(54);
+     Label21.caption:=Ms(187);
+     Label25.caption:=Ms(380);
+     Label26.caption:=Ms(43);
+     Label32.caption:=Ms(299);
+     Label34.caption:=Ms(286);
+     Label35.caption:=Ms(286);
+     Label52.caption:=Ms(286);
+     Label56.caption:=Ms(380);
+     Label53.caption:=Ms(121)+Ms(347);
+     Label54.caption:=Ms(186)+Ms(43);
+     Label36.caption:='Moneda 2';
+     Label28.caption:=Ms(335);
+     Label47.caption:=Ms(337);
+     Label49.caption:=Ms(145);
+     Label57.caption:=Ms(417);
+
+     dbcliImp.caption:=Ms(161)+' '+Ms(241);
+     dbcliImp.items.Strings[2]:=Ms(185);
+     DBcheckBox2.caption:=Ms(64);
+     DBrebut.caption:='Crear '+Ms(413);
+     festiu.caption:=Ms(232);
+     dbgrid1.Columns[0].title.Caption:=Ms(64);
+     dbgrid1.Columns[1].title.caption:=Ms(49);
+
+        vendes.caption:=Ms(12)+Ms(294);
+        grups.caption:=Ms(12)+Ms(198);
+        plantilla.caption:=Ms(47);
+        moneda.caption:=Ms(288);
+        Gdes.caption:=Ms(254);
+        Banco.caption:=Ms(12)+Ms(54);
+        checkinc.caption:= Ms(50);
+        checkreq.caption:= Ms(51);
+        Label9.Caption :='Nº '+ Ms(54);
+        Label1.Caption := Ms(0);
+        Label2.Caption := Ms(2);
+        Label3.Caption := Ms(37);
+        Label4.Caption := Ms(39);
+        Label5.Caption := Ms(40);
+        Label6.Caption := Ms(41);
+        Label7.Caption := Ms(42);
+        Label10.Caption := Ms(36);
+        Label11.Caption := Ms(38);
+        Label15.Caption := Ms(49)+' '+ Ms(125);
+       	Label31.Caption := Ms(342);
+        Label18.Caption := Ms(59);
+        Label29.Caption := Ms(121)+Ms(198);
+        Label30.Caption := Ms(121)+Ms(241);
+
+ 	    BtnOk.Hint:=Ms(179)+' Alt-A';
+	    BtnAnular.Hint:= Ms(177)+Ms(125)+' Alt-B';
+   	BtnCancel.Hint :=Ms(287)+' Alt-C';
+   	BtnBorraGrup.Hint:= Ms(177)+Ms(64);
+   	NomDSource:='DataCli';
+    DSource := (dCliente.FindComponent(NomDSource) as TDataSource);
+	Taula := (DSource.DataSet as TTable);
+	Camp := (DSource.Dataset as TTable).Fields[0].fieldname;
+	BtnBuscar.Datasource:= DSource;
+	BtnBuscar.Camps.Add('+0 '+Ms(0));
+    BtnBuscar.Camps.Add('+1 '+Ms(36));
+    BtnBuscar.Camps.Add('+2 '+Ms(2));
+    BtnBuscar.Field := Taula.Fields[1];
+
+BtnBuscar1.Datasource:= DGeneral.Datacuenta;
+BtnBuscar1.Camps.Add('+0 '+Ms(380));
+BtnBuscar1.Camps.Add('+1 '+Ms(36));
+BtnBuscar1.Camps.Add('+2 '+Ms(2));
+BtnBuscar1.Field := DGeneral.cuenta.Fields[1];
+Taula.append;
+edit1.text:='';
+caption:=Ms(102);
+
+Bases.Gserie.First;   { PARA SABER SI HAY TARIFA ILIM. LO MIRA DEL PRIMER REGISTRO }
+TarIli:=Bases.Gserie.Fieldbyname('G_TAR').asboolean;
+end;
+
+
+procedure TFrmcliente.DBGrid1KeyPress(Sender: TObject; var Key: Char);
+begin
+if (key=#13) then
+begin
+	if (Dcliente.Cligru.state=dsInsert) or (Dcliente.Cligru.state=DsEdit) then
+	Dcliente.Cligru.Post;
+      	if dbgrid1.SelectedIndex=dbgrid1.FieldCount-1 then
+	    begin
+		dbgrid1.SelectedIndex:=1;
+		dbgrid1.Perform(wm_KeyDown,vk_down,0)
+	    end
+		else
+		dbgrid1.SelectedIndex:=dbgrid1.SelectedIndex+1;
+end;
+  if (key = #27) then
+  grabar;
+end;
+
+
+procedure TFrmcliente.DBGrid1Enter(Sender: TObject);
+begin
+keypreview:=False;
+end;
+
+procedure TFrmcliente.DBGrid1Exit(Sender: TObject);
+begin
+keypreview:=True;
+dbgrid1.refresh;
+end;
+
+
+procedure TFrmcliente.BtnGrupoClick(Sender: TObject);
+begin
+If Edit1.Text='' then
+Exit;
+ dCliente.gart.First;
+ DCliente.CliGru.filter:=DCliente.CliGru.fieldbyname('G_cli').FieldName+'='''+Edit1.Text+'''';
+ Dbgrid1.Datasource:=DCliente.DatacliGru;
+      with dCliente do
+      begin
+         while not dCliente.Gart.eof do
+         begin
+ 		    if not CliGru.locate('g_gru',Gart.fields[0].asstring,[]) then
+            begin
+	        CliGru.append;
+         	CliGru.fieldbyname('g_cli').asstring:=Edit1.text;
+         	CliGru.fieldbyname('g_gru').asstring:=Gart.fields[0].asstring;
+            CliGru.Post;
+            end;
+           	 Gart.Next;
+		 end;
+      end;
+DCliente.CliGru.First;
+dbgrid1.setfocus;
+end;
+
+
+procedure TFrmcliente.BtnCancelClick(Sender: TObject);
+begin
+Lock:=true;
+grabar;
+end;
+
+
+procedure TFrmcliente.btnOkClick(Sender: TObject);
+begin
+Inter:=true;
+grabar;
+end;
+
+
+procedure TFrmcliente.PartidaExit(Sender: TObject);
+var
+hay_ser:String;
+begin
+if (partida.text<>'') and (Edit1.Text<>'') then
+begin
+  { si no existe la plantilla escogida }
+ if not dCliente.CliPlan.locate('Cliente'+';'+'Plantilla',vararrayof([Edit1.text,Partida.KeyValue]),[]) then
+ begin
+    If dCliente.CliPlan.locate('Cliente',Edit1.text,[]) then
+     hay_ser:=dCliente.CliPlan.fieldbyname('serie').asstring
+    else
+       begin
+       Bases.Gserie.First;
+        hay_ser:= Bases.Gserie.Fieldbyname('G_cod').asstring;
+       end;
+          dCliente.CliPlan.append;
+    dCliente.CliPlan.fieldbyname('serie').asstring:=hay_ser;
+    dCliente.CliPlan.fieldbyname('cliente').asstring:=Edit1.Text;
+    dCliente.CliPlan.fieldbyname('plantilla').asstring:=partida.Text;
+          dCliente.CliPlan.post;
+    end;
+  end;
+end;
+
+
+procedure TFrmcliente.DBHojaKeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['1'..'2', #8]) then
+key:=#0;
+end;
+
+
+procedure TFrmcliente.btnborraGrupClick(Sender: TObject);
+begin
+If Edit1.Text='' then
+Exit;
+   	If (dCliente.cliGru.recordcount>0) and (dbgrid1.focused)  then
+    begin
+	 if missatge(MS(64)+' '+dbgrid1.fields[0].asstring+Ms(217),Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2)=6 then
+         dCliente.cliGru.Delete;
+    end;
+end;
+
+procedure TFrmcliente.DBNum23Exit(Sender: TObject);
+begin
+partida.setfocus;
+end;
+
+procedure TFrmcliente.DBNum3Exit(Sender: TObject);
+begin
+{Busca que no tenga Albaranes}
+if (DbNum3.text<>anterior) and (Ctrl) then
+Missatge(Ms(384),Ms(105),Application, mb_ok+mb_iconstop);
+ dbimp2.setfocus;
+end;
+
+
+procedure TFrmcliente.DBLookupComboBox6KeyPress(Sender: TObject;
+  var Key: Char);
+begin
+ if ord(key)=32 then
+ Taula.fieldbyname('cli_mon').asstring:='';
+end;
+
+procedure TFrmcliente.btnBuscarClick(Sender: TObject);
+begin
+	 Taula.refresh;
+	 Taula.append;
+     btnbuscar.SearchBtnClick(Self);
+end;
+
+
+
+procedure TFrmcliente.DBEditConta2Enter(Sender: TObject);
+begin
+   btnBuscar1.enabled:=True;
+end;
+
+
+procedure TFrmcliente.DBEditConta2Exit(Sender: TObject);
+begin
+   btnBuscar1.enabled:=False;
+end;
+
+procedure TFrmcliente.btnBuscar1Click(Sender: TObject);
+begin
+     dgeneral.cuenta.refresh;
+     btnbuscar1.SearchBtnClick(Self);
+end;
+
+
+procedure TFrmcliente.DBEditConta3Enter(Sender: TObject);
+begin
+   btnBuscar2.enabled:=True;
+end;
+
+
+procedure TFrmcliente.DBEditConta3Exit(Sender: TObject);
+begin
+   btnBuscar2.enabled:=False;
+end;
+
+
+procedure TFrmcliente.PartidaKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+if (Ord(key) <> 40) and (Ord(key) <> 38)  then
+key:=0;
+end;
+
+procedure TFrmcliente.dBSERIEKeyPress(Sender: TObject; var Key: Char);
+begin
+key:=#0;
+end;
+
+procedure TFrmcliente.DBLookupComboBox2KeyPress(Sender: TObject;
+  var Key: Char);
+begin
+// Suprimir con tecla Espacio
+ if ord(key)=32 then
+ begin
+ (Sender as TDBLookupComboBox).KeyValue:=NULL;
+ Taula.FieldByName((Sender as TDBLookupComboBox).Datafield).asstring:='';
+ end;
+   key:=#0;
+end;
+
+
+
+end.

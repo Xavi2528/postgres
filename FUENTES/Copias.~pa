@@ -1,0 +1,458 @@
+unit Copias;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,utils,  Archiver, ArchiverRoot, CustExtractor,
+  CustArchiver, FileCtrl;
+
+type
+  TFrmCopias = class(TForm)
+    Panel2: TPanel;
+    Panel1: TPanel;
+    BtnSAlir: TSpeedButton;
+    btnOk: TSpeedButton;
+    ProgressBar1: TProgressBar;
+    Archiver1: TArchiver;
+    edPath: TEdit;
+    OpenDialog1: TOpenDialog;
+    Panel4: TPanel;
+    DriveComboBox2: TDriveComboBox;
+    DirectoryListBox1: TDirectoryListBox;
+    BtnVer: TSpeedButton;
+    FileListBox1: TFileListBox;
+    Label1: TLabel;
+    Label2: TLabel;
+    DBDAT4: TCheckBox;
+    DBDAT5: TCheckBox;
+    DBDAT9: TCheckBox;
+    DBDAT6: TCheckBox;
+    DBDAT7: TCheckBox;
+    DBDAT8: TCheckBox;
+    DBDAT1: TCheckBox;
+    DBDAT15: TCheckBox;
+    DBDAT14: TCheckBox;
+    DBDAT12: TCheckBox;
+    DBDAT11: TCheckBox;
+    DBDAT10: TCheckBox;
+    DBDAT2: TCheckBox;
+    DBDAT3: TCheckBox;
+
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure BtnSAlirClick(Sender: TObject);
+    procedure btnOkClick(Sender: TObject);
+    procedure Button1Click(Sender: TObject);
+    procedure Archiver1ExtractFile(Sender: TObject;
+      const FileEntry: TFileEntry; var DestPath: String;
+      var Accept: Boolean);
+    procedure Archiver1FileProgress(Sender: TObject; Percent: Integer);
+    procedure DirectoryListBox1Change(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+
+  private
+    { Private declarations }
+    Tipo:integer;
+    nom,nom1:String;
+   public
+    { Public declarations }
+ end;
+
+var
+   FrmCopias: TFrmCopias;
+
+implementation
+
+{$R *.DFM}
+uses DataBases,Idiomas, General, DmGeneral,Ucrear;
+
+
+
+procedure TFrmCopias.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+	if (key = #13) then
+	begin
+	perform(wm_nextdlgctl,0, 0);
+	key:= #0;
+	end;
+if (key = #27) then
+close;
+end;
+
+
+
+procedure TFrmCopias.FormCreate(Sender: TObject);
+begin
+DBDAT3.Caption:=mS(386);
+DBDAT2.Caption:='Empresa/'+mS(180);
+DBDAT1.Caption:=mS(298);
+DBDAT4.Caption:=mS(101);
+DBDAT5.Caption:=mS(102);
+DBDAT6.Caption:=mS(237);
+DBDAT7.Caption:=mS(407)+Ms(395);
+DBDAT8.Caption:=mS(412)+'/'+mS(43);
+DBDAT9.Caption:=mS(284);
+DBDAT10.Caption:=mS(362);
+DBDAT11.Caption:=mS(407)+Ms(396);
+DBDAT12.Caption:=mS(372);
+DBDAT14.Caption:=Ms(401);
+DBDAT15.Caption:=mS(392);
+
+fileListBox1.directory:=path_treball;
+Label1.caption:=Ms(433);
+
+     tipo:=frm_general.Produc;
+   if tipo=1 then
+   begin
+    Caption:=Ms(175);
+    Label1.caption:=Ms(302);
+    BtnVer.hint := Ms(302);
+   end;
+end;
+
+
+procedure TFrmCopias.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+if BtnVer.Tag=2 then
+begin
+  try
+    chdir(unitat+'\facwin');
+    Bases.BasesCreate(Sender);   { Abre Base de Datos }
+    except
+    end;
+end;
+Action:=cafree;
+end;
+
+
+
+procedure TFrmCopias.BtnSAlirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+procedure TFrmCopias.btnOkClick(Sender: TObject);
+Var
+button,I:integer;
+hora:string;
+begin
+   if tipo=1 then
+   begin
+     button:= missatge('Crear '+caption+' '+', '+uppercase(label1.caption)+' '+edpath.Text+' ?',Ms(105),application,mb_yesno +mb_iconquestion);
+     if button<>6 then
+     Exit;
+      Label2.caption:='Copia de :'+ frm_general.caption+ ' a '+edPath.Text;
+      edpath.text:= trim(edpath.Text);
+          if (edpath.text<>'A:\')
+	   and (edpath.text<>'B:\') then
+           Archiver1.options:=[oCompress,oConfirmFileDeletion,oRestorePath];
+
+      	 {Nom de l'axiu de Copia}
+       if copy(edpath.Text,length(edPath.Text),1)<>'\' then
+       edpath.Text:= edPath.Text+'\';
+
+    Archiver1.FileName:=trim(edpath.text)+emp_act+copy(datetostr(date),1,2)+copy(datetostr(date),4,2);
+
+    hora:= timetostr(time);
+         if copy(hora,2,1)=':' then
+	 hora:= '0'+copy(hora,1,1)+copy(hora,3,2)
+         else
+	 hora:= copy(hora,1,2)+copy(hora,4,2);
+
+    Archiver1.FileName:=Archiver1.FileName+hora+any_act+'.MMM';
+
+     try
+     Archiver1.open;
+
+           if DBDAT1.Checked then     {format documents}
+           begin
+           fileListBox1.directory:=unitat+'\facwin';
+           fileListBox1.mask:='G*.DB';
+              for i:=0 to FilelistBox1.Items.Count -1 do
+              Archiver1.AddFile(unitat+'\facwin\'+filelistbox1.Items[i]);
+
+           fileListBox1.directory:=path_treball;
+           end;
+
+           if DBDAT2.Checked then     {usuari}
+           begin
+           Archiver1.AddFile(unitat+'\facwin\USUARIO.DB');
+           Archiver1.AddFile(unitat+'\facwin\EMPRESA.DB');
+           end;
+
+           if DBDAT3.Checked then     {GRUPOS}
+           begin
+           fileListBox1.mask:='G*.*';
+              for i:=0 to FilelistBox1.Items.Count -1 do
+              Archiver1.AddFile(path_treball+'\'+filelistbox1.Items[i]);
+           Archiver1.AddFile(path_treball+'\TIVA.DB');
+           end;
+
+           if DBDAT4.Checked then     {articles}
+           begin
+           fileListBox1.mask:='ART*.*';
+              for i:=0 to FilelistBox1.Items.Count -1 do
+              Archiver1.AddFile(path_treball+'\'+filelistbox1.Items[i]);
+           Archiver1.AddFile(path_treball+'\ENVASE.DB');
+           Archiver1.AddFile(path_treball+'\ALMACEN.DB');
+           Archiver1.AddFile(path_treball+'\CONFREP.DB');
+           end;
+
+           if DBDAT5.Checked then     {CLIENT}
+           begin
+           fileListBox1.mask:='CLI*.*';
+              for i:=0 to FilelistBox1.Items.Count -1 do
+              Archiver1.AddFile(path_treball+'\'+filelistbox1.Items[i]);
+           Archiver1.AddFile(path_treball+'\VEHICULO.DB');
+           Archiver1.AddFile(path_treball+'\REPARTE.DB');
+           Archiver1.AddFile(path_treball+'\REPRES.DB');
+           Archiver1.AddFile(path_treball+'\FPAGO.DB');
+           Archiver1.AddFile(path_treball+'\BANCO.DB');
+           Archiver1.AddFile(path_treball+'\PLANALB.DB');
+           end;
+
+           if DBDAT6.Checked then     {ALB. VENDA}
+           begin
+           fileListBox1.mask:='ALB*.*';
+              for i:=0 to FilelistBox1.Items.Count -1 do
+                if UPPERCASE(copy(filelistbox1.Items[i],1,4))<>'ALBM' then
+                Archiver1.AddFile(path_treball+'\'+filelistbox1.Items[i]);
+
+           fileListBox1.mask:='ELA*.*';		{ full elaboració }
+              for i:=0 to FilelistBox1.Items.Count -1 do
+              Archiver1.AddFile(path_treball+'\'+filelistbox1.Items[i]);
+
+              Archiver1.AddFile(path_treball+'\CARGOS.DB');
+	      Archiver1.AddFile(path_treball+'\CARGOS.PX');
+           end;
+
+           if DBDAT7.Checked then     { FRA.VENDA }
+           begin
+           fileListBox1.mask:='FAC*.*';
+              for i:=0 to FilelistBox1.Items.Count -1 do
+                if UPPERCASE(copy(filelistbox1.Items[i],1,4))<>'FACM' then
+                Archiver1.AddFile(path_treball+'\'+filelistbox1.Items[i]);
+           end;
+
+
+           if DBDAT8.Checked then     {COBROS/PAGOS}
+           begin
+           fileListBox1.directory:=unitat+'\facwin\'+emp_act;
+           fileListBox1.mask:='FAC*.*';
+               for i:=0 to FilelistBox1.Items.Count -1 do
+               Archiver1.AddFile(unitat+'\facwin\'+emp_act+'\'+filelistbox1.Items[i]);
+           fileListBox1.directory:=path_treball;
+           end;
+
+           if DBDAT9.Checked then     {PROVEED}
+           begin
+           Archiver1.AddFile(path_treball+'\PROVEED.DB');
+           Archiver1.AddFile(path_treball+'\PROVEED.PX');
+           end;
+
+           if (DBDAT10.Checked)  then  {ALB. COMPRA}
+           begin
+           fileListBox1.mask:='ALBM*.*';
+              for i:=0 to FilelistBox1.Items.Count -1 do
+              Archiver1.AddFile(path_treball+'\'+filelistbox1.Items[i]);
+           end;
+
+           if (DBDAT11.Checked) then 	 {FRA. RECIBIDA}
+           begin
+           fileListBox1.mask:='FACM*.*';
+              for i:=0 to FilelistBox1.Items.Count -1 do
+              Archiver1.AddFile(path_treball+'\'+filelistbox1.Items[i]);
+           end;
+
+           if DBDAT12.Checked then     {P.G.C}
+           begin
+           Archiver1.AddFile(path_treball+'\SUBCTA.DB');
+           Archiver1.AddFile(path_treball+'\SUBCTA.PX');
+           Archiver1.AddFile(unitat+'\facwin\BALANCE.DB');
+           Archiver1.AddFile(unitat+'\facwin\BTITULO.DB');
+           Archiver1.AddFile(unitat+'\facwin\BDIARIO.DB');
+           end;
+
+           if DBDAT14.Checked then     {Apuntes}
+           begin
+           Archiver1.AddFile(path_treball+'\DIARIO.DB');
+           Archiver1.AddFile(path_treball+'\DIARIO.PX');
+           Archiver1.AddFile(path_treball+'\SALDOS.DB');
+           Archiver1.AddFile(path_treball+'\SALDOS.PX');
+           end;
+
+           if DBDAT15.Checked then     {PREDE}
+           begin
+           fileListBox1.mask:='PREDE*.*';
+              for i:=0 to FilelistBox1.Items.Count -1 do
+              Archiver1.AddFile(path_treball+'\'+filelistbox1.Items[i]);
+           end;
+
+     finally
+     Archiver1.Close;
+     end;
+  	Missatge(Ms(115),Ms(105),Application, mb_ok+mb_iconInformation);
+	close;
+   end    {fin copia}
+   else         {Restaurar}
+   begin
+   Label2.caption:='';
+   button:= missatge(caption+' a '+frm_general.caption +'?',Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2);
+     if button<>6 then
+     Exit;
+          if pos('.MMM',UPPERCASE(edPath.Text))=0 then
+          Missatge(Ms(433)+' '+Ms(156),Ms(105),Application, mb_ok+mb_iconInformation)
+          else
+          begin
+            BtnVer.Tag:=2;
+	    CierraData(DGeneral);
+            Bases.Database1.close;
+            Bases.Usuario.close;
+            Bases.BALANCE.close;
+            Bases.BDIARIO.close;
+            Bases.BTITULO.close;
+
+	 	    with Archiver1 do
+		    begin
+		    FileName := edPath.Text;
+		    ExtractPath := trim(path_treball);
+		    Open;
+		        try
+		        ExtractFiles;
+		        finally
+	        	Close;
+		        end;
+		    end;
+             Missatge(Ms(115),Ms(105),Application, mb_ok+mb_iconInformation);
+             close;
+          end;
+  end;	  {Restaura}
+end;
+
+
+procedure TFrmCopias.Button1Click(Sender: TObject);
+begin
+if tipo=2  then
+begin
+   with OpenDialog1 do
+   begin
+        if Execute then
+        edPath.Text := FileName;
+    end;
+end
+else
+  panel4.visible:=true;
+end;
+
+
+
+procedure TFrmCopias.Archiver1ExtractFile(Sender: TObject;
+  const FileEntry: TFileEntry; var DestPath: String; var Accept: Boolean);
+begin
+DestPath:=path_treball;
+Nom:= uppercase( copy(Archiver1.CurrentFileEntry.Name,1,3));
+Nom1:= uppercase( copy(Archiver1.CurrentFileEntry.Name,1,4));
+
+if (copy(Nom,1,2)='G_') or (Nom='GIM') then  {format documents}
+begin
+if not DBDAT1.Checked then
+Accept:=False
+else
+DestPath:=unitat+'\facwin';
+end;
+
+if (Nom='USU') or (Nom='EMP') then  {usuario/emp.}
+begin
+if not DBDAT2.Checked then
+Accept:=False
+else
+DestPath:=unitat+'\facwin';
+end;
+
+if (Nom='TIV') or (Copy(Nom,1,1)='G') and (Copy(Nom,1,2)<>'G_')	 and (Nom1<>'GIMP') then
+  if not DBDAT3.Checked then       	{grups/IVA}
+  Accept:=False;
+
+if (Nom='ART') or (Nom='ENV') or (Nom='ALM') or (Nom='CON') then  {ARTICLES}
+ if not DBDAT4.Checked then
+ Accept:=False;
+
+if (Nom='CLI') or (Nom='REP') or (Nom='VEH') or (Nom='FPA')
+     or (Nom='BAN') or (Nom='PLA') then  			{CLIENTS}
+ if not DBDAT5.Checked then
+ Accept:=False;
+
+if (Nom='ALB') and (Nom1<>'ALBM') or (Nom='ELA') or (Nom='CAR') then
+  if not DBDAT6.Checked then     		       	       {ALB.VENDA}
+  Accept:=False;
+
+if (Nom='FAC') and (Nom1<>'FACM') and (Nom1<>'FACR') then
+  if not DBDAT7.Checked then        			      {FACTURA VENDA}
+  Accept:=False;
+
+if (Nom1='FACR') then
+begin
+  if not DBDAT8.Checked then        			      {Cobros/Pagos}
+  Accept:=False
+  else
+  DestPath:=unitat+'\facwin\'+emp_act;
+end;
+
+if (Nom='PRO') and not (DBDAT9.Checked)	then {Proveed}
+Accept:=False;
+
+if (Nom1='ALBM') and not (DBDAT10.Checked)  then	 {alb.compra}
+Accept:=False;
+
+if (Nom='FAC') and (Nom1<>'FACM') and not (DBDAT11.Checked) then	 {FRA. RECIBIDA}
+Accept:=False;
+
+if (Nom='SUB') and not (DBDAT12.Checked) then 	{P.G.C}
+Accept:=False;
+
+if (Nom='BAL') or (Nom='BTI') or (Nom='BDI')  then  {P.G.C}
+begin
+if not DBDAT12.Checked then
+Accept:=False
+else
+DestPath:=unitat+'\facwin';
+end;
+
+if (Nom='DIA') and not (DBDAT14.Checked) then 	{APUNTE}
+Accept:=False;
+
+if (Nom='PRE') and not (DBDAT15.Checked) then 	{PREDE}
+Accept:=False;
+end;
+
+
+
+procedure TFrmCopias.Archiver1FileProgress(Sender: TObject;
+  Percent: Integer);
+begin
+ProgressBar1.Position:=Percent;
+Application.ProcessMessages;
+end;
+
+
+procedure TFrmCopias.DirectoryListBox1Change(Sender: TObject);
+begin
+  with Sender as TDirectoryListBox do
+    edPath.Text := Directory;
+end;
+
+procedure TFrmCopias.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+if (Ord(key) = 40) then
+perform(wm_nextdlgctl,0, 0);
+if (Ord(key) = 38) then
+perform(wm_nextdlgctl,1,0);
+end;
+
+end.

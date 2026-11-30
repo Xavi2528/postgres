@@ -1,0 +1,225 @@
+unit LisEnc;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,utils, Editdate, buscar1, DBGrids;
+
+type
+  TFrmLisEnc = class(TForm)
+    Panel2: TPanel;
+    Label10: TLabel;
+    Edit2: TEdit;
+    Edit3: TEdit;
+    Label4: TLabel;
+    Label5: TLabel;
+    Label6: TLabel;
+    checkdato: TRadioGroup;
+    Label3: TLabel;
+    Label7: TLabel;
+    Label12: TLabel;
+    Label13: TLabel;
+    Animate1: TAnimate;
+    Edit1: TEditDate;
+    Edit4: TEditDate;
+    Panel3: TPanel;
+    Salir: TSpeedButton;
+    BtnPant: TSpeedButton;
+    BtnBuscar: Tbuscar1;
+    BtnImp: TSpeedButton;
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure BtnImpClick(Sender: TObject);
+    procedure btnSalirClick(Sender: TObject);
+    procedure Edit1Exit(Sender: TObject);
+    procedure Edit2KeyPress(Sender: TObject; var Key: Char);
+    procedure edit4Exit(Sender: TObject);
+    procedure btnPantClick(Sender: TObject);
+    procedure Edit1Error(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+
+  private
+    { Private declarations }
+    procedure ExecQuery(printar:bool);
+  public
+    { Public declarations }
+ end;
+
+var
+     FrmLisEnc: TFrmLisEnc;
+
+implementation
+
+{$R *.DFM}
+uses Idiomas, RepCargo,Ucrear, DmAlbara, DmGeneral, DataBases;
+
+
+procedure TFrmLisEnc.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13)  then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+    if (key = #27) then
+    close;
+end;
+
+
+procedure TFrmLisEnc.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (ord(key)=113) then
+  btnbuscar.SearchBtnClick(Self);
+  if (Ord(key) = 40) then
+  perform(wm_nextdlgctl,0, 0);
+  if (Ord(key) = 38)  then
+  perform(wm_nextdlgctl,1,0);
+end;
+
+
+procedure TFrmLisEnc.BtnImpClick(Sender: TObject);
+begin
+   ExecQuery(True);
+end;
+
+
+procedure TFrmLisEnc.btnSalirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+procedure TFrmLisEnc.Edit1Exit(Sender: TObject);
+begin
+ label12.caption:=Ms(24+DayofWeek(strTodate(edit1.text)));
+end;
+
+
+procedure TFrmLisEnc.Edit2KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9', #8]) then
+key:=#0;
+end;
+
+
+procedure TFrmLisEnc.edit4Exit(Sender: TObject);
+begin
+ label13.caption:=Ms(24+DayofWeek(strTodate(edit4.text)));
+end;
+
+
+procedure TFrmLisEnc.ExecQuery(printar:bool);
+var
+ aQRepCargo: TQRepLisCar;
+begin
+    Animate1.active:=true;
+    Bases.queryCli.sql.clear;
+    Bases.QueryCli.sql.add('SELECT LIN_FEC,LIN_CLAVE,LIN_SERIE,LIN_DOC,LIN_NUM,LIN_ART');
+    Bases.QueryCli.sql.add(',LIN_CLI,LIN_CAN,LIN_DES,LIN_TIT,LIN_DES1,LIN_DES2,LIN_DES3,CLI_RAZ');
+    Bases.QueryCli.sql.add('FROM cargos left outer join Clients ON LIN_CLI=cli_cod');
+    Bases.QueryCli.sql.add('WHERE ( LIN_FEC >= "'+FormatDateTime('mm/dd/yyyy',strtodate(edit1.text))+'")');
+    Bases.QueryCli.sql.add('AND ( LIN_FEC <= "'+FormatDateTime('mm/dd/yyyy',strtodate(edit4.text))+'")');
+
+    if (edit2.text<>'') and (edit3.text<>'') then   //ENTRE CLIENTS
+    begin
+    Bases.QueryCli.sql.add('AND (LIN_CLI>= '''+edit2.text+''')');
+    Bases.QueryCli.sql.add('AND (LIN_CLI<= '''+edit3.text+''')');
+    end;
+  	case CheckDato.itemindex of
+    	0: Bases.QueryCli.SQL.Add('Order by LIN_FEC,LIN_ART');
+        1: Bases.QueryCli.SQL.Add('Order by LIN_DES');
+        2: Bases.QueryCli.SQL.Add('Order by cli_raz,LIN_ART');
+	end;
+    Bases.QueryCli.open;
+    animate1.active:=false;
+
+    if Bases.QueryCli.eof then // no hay datos
+    begin
+    Missatge(Ms(229),Ms(105),Application, mb_ok+mb_iconExclamation);
+    animate1.active:=false;
+    end
+    else
+	begin
+   	aQRepCargo:=TQReplisCar.Create(nil);
+	aQRepCargo.QRLabel5.Caption:=nom_act;
+	aQRepCargo.qrlabeldes.caption:=Ms(172)+edit1.text+' a '+edit4.text;
+	aQRepCargo.ReportTitle:=caption;
+	    aQRepCargo.qrlabel1.caption:=caption;
+	    aQRepCargo.qrlabel9.caption:=Ms(197);
+	  aQRepCargo.qrlabel7.caption:=Ms(125);
+	    aQRepCargo.qrlabel12.caption:=copy(Ms(200),1,5)+'.';
+	    aQRepCargo.qrlabel4.caption:=Ms(34);
+      	    aQRepCargo.qrlabel2.caption:=Ms(79);
+
+	if printar then    //por impresora
+    	begin
+   	aQRepCargo.Print;
+        aQRepCargo.free;
+   	end
+       	else
+        begin
+       	aQRepCargo.preview; //por Pantalla
+	aQRepCargo.Free;
+        application.ProcessMessages;
+   	end;
+    end;
+end;
+
+
+procedure TFrmLisEnc.btnPantClick(Sender: TObject);
+begin
+ExecQuery(False);
+end;
+
+
+procedure TFrmLisEnc.Edit1Error(Sender: TObject);
+begin
+missatge(Ms(204),Ms(105),application,mb_ok+ mb_iconexclamation);
+end;
+
+
+procedure TFrmLisEnc.FormCreate(Sender: TObject);
+begin
+AbreData( TDMalbaran,DMAlbaran);
+    btnPAnt.Hint := Ms(221)+' Alt-P';
+    BtnImp.Hint := Ms(220)+' Alt-I';
+    BtnBuscar.Hint := Ms(8)+' '+Ms(125);
+    edit1.text:=DateToStr(date);
+    edit4.text:=DateToStr(date);
+    	    { Busqueda F2 Clientes }
+	    BtnBuscar.Datasource:=DGeneral.DataCli;
+	    BtnBuscar.Camps.Clear;
+	    BtnBuscar.Camps.Add('+0 '+Ms(0));
+	    BtnBuscar.Camps.Add('+1 '+Ms(36));
+	    BtnBuscar.Camps.Add('+2 '+Ms(2));
+	    BtnBuscar.Field := DGeneral.ClienteS.Fields[1];
+    label3.caption:=Ms(197);
+    Label6.Caption := Ms(173);
+    Label7.Caption := Ms(125);
+    Label10.Caption := Ms(172);
+    Label4.Caption := Ms(172);
+    Label5.Caption := Ms(173);
+    Label12.Caption := '';
+    Label13.Caption := '';
+  caption:=Ms(436);
+    checkDato.items.Add(Ms(197));
+    checkDato.items.Add(Ms(34));
+    checkdato.items.Add(Ms(125));
+    checkDato.ItemIndex:=0;
+    checkDato.caption:=Ms(138);
+end;
+
+
+procedure TFrmLisEnc.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+CierraData(DmAlbaran);
+Action:=caFree;
+end;
+
+end.
+

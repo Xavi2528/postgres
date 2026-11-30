@@ -1,0 +1,514 @@
+unit ListArt;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,utils,Printers,QuickRPT, buscar1, DBGrids, Barcode;
+
+type
+  TFrmListaArt = class(TForm)
+    Panel2: TPanel;
+    CheckPor: TRadioGroup;
+    checkdato: TRadioGroup;
+    Panel1: TPanel;
+    CheckBox1: TCheckBox;
+    Panel3: TPanel;
+    btnSalir: TSpeedButton;
+    BtnImp: TSpeedButton;
+    BtnPantalla: TSpeedButton;
+    ComboGrup: TDBLookupComboBox;
+    Label2: TLabel;
+    ComboProd: TDBLookupComboBox;
+    Label8: TLabel;
+    CheckInc: TCheckBox;
+    Edit1: TEdit;
+    Label1: TLabel;
+    tarifas: TRadioGroup;
+    ListBox1: TListBox;
+    Fabrica: TRadioGroup;
+    Bevel1: TBevel;
+    FieldsList: TListBox;
+    BtnTecla: TSpeedButton;
+    BtnBarras: TSpeedButton;
+    Barcode1: TAsBarcode;
+    RTarifa: TRadioGroup;
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure BtnImpClick(Sender: TObject);
+    procedure btnSalirClick(Sender: TObject);
+    procedure Edit1KeyPress(Sender: TObject; var Key: Char);
+    procedure btnPantallaClick(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure ComboGrupKeyPress(Sender: TObject; var Key: Char);
+    procedure checkdatoClick(Sender: TObject);
+    procedure BtnTeclaClick(Sender: TObject);
+    procedure BtnBarrasClick(Sender: TObject);
+    procedure ComboGrupKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+  private
+    { Private declarations }
+    Taula: TTable;
+    hay_bar:boolean;
+    num1,num2,num3:string;
+	procedure ExecQuery(printar:bool);
+	procedure ImpriEti;
+  public
+    { Public declarations }
+ end;
+
+var
+     FrmListaArt: TFrmListaArt;
+
+implementation
+
+{$R *.DFM}
+uses DataBases, Idiomas, RepArt3, DmGeneral, Barras;
+
+
+procedure TFRmListaArt.ExecQuery(printar:bool);
+var
+I,Control:Integer;
+   cero:string;
+   num:string;
+     aQRepArtPag:TQRepArtPag;
+begin
+num:=inttostr(tarifas.itemindex+1);
+    cero:='0';
+    if trim(edit1.text)<>'' then
+    begin
+    num:=edit1.text;
+	if (Taula.findfield('PVE'+trim(edit1.text))=nil) then
+        begin
+     	Missatge(Ms(84)+' '+ edit1.text+' '+ Ms(156), Ms(105), Application, mb_ok+mb_iconHand);
+         exit;
+        end;
+    end;
+        Bases.Query3.close;
+	Bases.Query3.sql.clear;
+
+    if (checkdato.itemindex=1) or  (checkdato.itemindex=2) then
+    begin    { Llistat Tarifes }
+ 	if edit1.text<>'' then
+        begin
+        num1:='PVE'+trim(edit1.text);
+	num2:='PVE'+trim(edit1.text)+'s';
+	num3:='DTOE'+trim(edit1.text);
+        end
+    	else
+        begin
+        num1:='pv'+num;
+        num2:='pv'+num+'s';
+        num3:='dto'+num;
+        end;
+    	Bases.Query3.sql.add('SELECT art_cod,art_codp,art_des,'+num1+','+num2+','+num3+',g_des,art_gru,art_prod,art_minp,art_cenv');
+    end
+    else    {  Llistat General }
+    Bases.Query3.sql.add('SELECT art_cod,art_codp,art_des,tpci,art_cos,g_des,art_gru,art_prod,art_cta,art_va');
+
+    	Bases.Query3.sql.add('FROM Gart,Articles left outer join Tiva');
+      	Bases.Query3.sql.add('ON art_iva=tiva.g_cod');
+        Bases.Query3.sql.add('WHERE art_gru=gart.g_COD');
+
+       	if Fabrica.itemindex<>2 then
+        begin
+	   if Fabrica.itemindex=0 then
+	   Bases.Query3.sql.add('AND art_fab="S"')
+           else
+	   Bases.Query3.sql.add('AND art_fab<>"S"');
+        end;
+              control:=0;
+     for I:=0 to FieldsList.Items.Count-1 do
+     begin
+      if FieldsList.Selected [I] then
+        begin
+          if control = 1 then
+          Bases.Query3.sql.add(','+copy(FieldsList.items[i],1,pos('-',FieldsList.items[i])-1))
+          else
+          begin
+            Bases.Query3.sql.add('AND (ART_COD in(' +copy(FieldsList.items[i],1,pos('-',FieldsList.items[i])-1));
+            control:=1;
+          end;
+        end;
+     end;
+      if control>0 then
+      Bases.Query3.sql.add('))');
+
+   	if ComboGrup.Text<>'' then
+    	Bases.Query3.sql.add('AND (art_gru='''+inttostr(ComboGrup.keyvalue)+''')');
+
+   	if ComboProd.Text<>'' then
+    	Bases.Query3.sql.add('AND (art_prod='''+inttostr(ComboProd.keyvalue)+''')');
+
+    	if (checkdato.itemindex=1) and (CheckBox1.checked=false) then
+	   	  {  Tarifa a 0 no }
+	Bases.Query3.sql.add('AND '+num1+'<>0 ');
+
+    Bases.Query3.sql.add('AND ART_TIP=True');    {Venda}
+
+    if Checkpor.ItemIndex>1 then
+    Bases.Query3.sql.add('ORDER BY '+ListBox1.Items[checkpor.itemindex]+',ART_COD')
+    else
+    Bases.Query3.sql.add('ORDER BY '+ListBox1.Items[checkpor.itemindex]);
+ Bases.Query3.open;
+
+    if hay_bar then
+    Exit;
+        if checkdato.itemindex=2 then
+        begin
+         ImpriEti;
+         Exit;
+        end;
+            aQRepArtPag:=TQRepArtPag.Create(nil);
+            aQRepArtPag.QRLabel5.Caption:=nom_act;
+            aQRepArtPag.Qrgroup1.ForceNewPage:=true;
+ 	    aQRepArtPAg.qrExpr1.enabled:=true;
+            if Checkpor.itemIndex=3 then {por g.prod}
+            begin
+ 	    aQRepArtPAg.qrExpr1.Expression:='';
+            aQRepArtPag.Qrgroup1.Expression:='art_prod';
+            end;
+ 	    if (Checkpor.itemIndex<2) or (CheckInc.Checked=false) then
+    	    begin
+           { ******* Pagina Entera ********}
+	        aQRepArtPag.QRGroup1.enabled:=false;
+                aQRepArtPag.Qrgroup1.ForceNewPage:=false;
+ 	       	aQRepArtPAg.qrExpr1.enabled:=false;
+            end;
+           	aQRepArtPAg.qrlabel2.Caption:=Ms(79);
+           	aQRepArtPAg.qrlabel4.Caption:=Ms(34);
+           	aQRepArtPAg.qrlabel7.Caption:=Ms(61);
+
+	    if checkdato.itemindex=1 then
+            begin
+            aQRepArtPAg.qrExpr3.Expression:=num3;
+            aQRepArtPAg.qrExpr4.Expression:='';
+            aQRepArtPAg.qrlabel9.caption:=Ms(49);
+            aQRepArtPAg.qrLabel10.Caption:='';
+            aQRepArtPAg.qrlabel13.Caption:='';
+            aQRepArtPAg.qrlabel12.Caption:='';
+
+           if (Rtarifa.itemindex=0)  then
+           begin
+            aQRepArtPAg.qrlabel12.Caption:='PVP';
+            aQRepArtPAg.lb_dto.Caption:='S.IVA';
+           end
+           else
+            aQRepArtPAg.lb_dto.Caption:='   PVP';
+
+           	aQRepArtPAg.lb_dto.left:=500;
+		aQRepArtPAg.Qrlabel12.left:=390;
+           	aQRepArtPAg.qrlabel7.Caption:=' ';
+        	aQRepArtPAg.qrdbtext4.datafield:='';
+        	aQRepArtPAg.qrdb_dto.left:=500;
+
+                if (Rtarifa.itemindex=0)  then
+    		aQRepArtPag.qrdbtext5.datafield:=num1;
+
+                if (Rtarifa.itemindex=1) then
+    		aQRepArtPag.qrdb_dto.datafield:=num1;
+
+                if (Rtarifa.itemindex=0) or (Rtarifa.itemindex=2) then
+		aQRepArtPag.qrdb_dto.datafield:=num2;
+
+		aQRepArtPag.qrdbText6.enabled:=false;
+            if edit1.text='' then
+            aQRepArtPAg.qrlabel1.Caption:=Ms(95)+' Tarifa '+num
+            else
+            aQRepArtPAg.qrlabel1.Caption:=Ms(95)+' Tarifa Especial '+num;
+            end
+	        else
+	        begin
+           	aQRepArtPAg.qrlabel13.Caption:='IVA';
+           	aQRepArtPAg.qrlabel12.Caption:=Ms(62);
+        	aQRepArtPag.qrdbtext4.datafield:='tpci';
+    		aQRepArtPag.qrdbtext5.datafield:='art_cos';
+		aQRepArtPag.qrdb_dto.datafield:='art_prod';
+                aQRepArtPAg.qrlabel1.Caption:=Ms(95)+' General';
+                end;
+	        if printar then
+                begin
+                aQRepArtPag.Print;   //per Impresora
+                aQRepArtPag.free;
+                end
+  	            else
+                   begin
+                   aQRepArtPag.Preview; //per Pantalla
+	 	   aQRepArtPag.free;
+                   application.ProcessMessages;
+                   end;
+end;
+
+
+procedure TFrmListaArt.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13)  then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+    if (key = #27) then
+    close;
+end;
+
+
+procedure TFrmListaArt.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+if (Ord(key) = 40) then
+perform(wm_nextdlgctl,0, 0);
+if (Ord(key) = 38) then
+perform(wm_nextdlgctl,1,0);
+end;
+
+
+procedure TFrmListaArt.BtnImpClick(Sender: TObject);
+begin
+ExecQuery(True);
+end;
+
+
+procedure TFrmListaArt.btnSalirClick(Sender: TObject);
+begin
+ close;
+end;
+
+
+procedure TFrmListaArt.Edit1KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9', #8]) then
+key:=#0;
+end;
+
+
+
+procedure TFrmListaArt.btnPantallaClick(Sender: TObject);
+begin
+ ExecQuery(False);
+end;
+
+
+procedure TFrmListaArt.FormCreate(Sender: TObject);
+begin
+          label1.caption:=Ms(84)+' Especial '+Ms(125);
+          Label2.Caption := Ms(64);
+	  Label8.Caption := Ms(65);
+
+    caption:=Ms(95);
+    checkInc.caption:=Ms(137)+' '+Ms(154)+Ms(61);
+    checkbox1.caption:=Ms(281);
+    btnbarras.hint:=Ms(48)+' Alt-B';
+
+    tarifas.caption:=Ms(140);
+    tarifas.Itemindex:=0;
+
+    Rtarifa.items.Add('Total');
+    Rtarifa.items.Add('Iva Inc.');
+    rtarifa.items.Add('No Iva Incl.');
+    rtarifa.itemindex:=0;
+
+    checkPor.caption:=Ms(138);
+    checkPor.items.Add(Ms(135));
+    checkPor.items.Add(Ms(136));
+    checkPor.items.Add(Ms(64));
+    checkPor.items.Add(Ms(65));
+    checkPor.itemindex:=0;
+      checkDato.caption:=Ms(134);
+      checkDato.items.Add('General');
+      checkDato.items.Add(Ms(140));
+      checkDato.items.Add('Etiqueta Impresora');
+      checkDato.itemindex:=0;
+     Fabrica.caption:=Ms(227)+' '+Ms(94);
+     Fabrica.items.Add('De '+Ms(343));
+     Fabrica.items.Add('No '+Ms(343));
+     Fabrica.items.Add(Ms(228));
+     Fabrica.itemindex:=2;
+    Taula:=dGeneral.Articulo;
+
+	dGeneral.articulo.first;
+     while not(dgeneral.articulo.EOF) do
+     begin
+       if dgeneral.articulo.fieldbyname('ART_TIP').asboolean=True then
+       begin
+     	FieldsList.Items.Add(dgeneral.articulo.Fieldbyname('art_cod').asstring+' - '+
+        dgeneral.articulo.fieldbyname('art_des').asstring);
+       end;
+	dgeneral.articulo.Next;
+     end;
+end;
+
+
+procedure TFrmListaArt.FormClose(Sender: TObject;
+  var Action: TCloseAction);
+begin
+Action:=Cafree;
+end;
+
+
+procedure TFrmListaArt.ComboGrupKeyPress(Sender: TObject; var Key: Char);
+begin
+ if ord(key)=32 then
+(Sender as TDBLookupComboBox).KeyValue:=0;
+ key:=#0;
+end;
+
+
+procedure TFrmListaArt.checkdatoClick(Sender: TObject);
+begin
+if checkdato.itemindex=1 then
+Fabrica.setfocus;
+end;
+
+
+procedure TFrmListaArt.BtnTeclaClick(Sender: TObject);
+var
+I:integer;
+begin
+IF fieldsList.visible then
+begin
+   for I:=0 to FieldsList.Items.Count -1 do
+     begin
+      if FieldsList.Selected [I] then
+	FieldsList.Selected [I]:=not FieldsList.Selected [I]
+     end;
+end;
+     FieldsList.Visible:=not(FieldsList.Visible);
+end;
+
+
+
+procedure TFrmListaArt.BtnBarrasClick(Sender: TObject);
+var
+mensa:string;
+n,canti,ini:Integer;
+begin
+FrmBarras:=TFrmBarras.create(self);
+   with FrmBarras do
+   try			{Imprime Código de Barras}
+   Showmodal;
+     case  checkb.itemindex of
+       0:  mensa:= uppercase(Ms(328))+':  '+Editdate1.Text;
+       1:  mensa:= uppercase(Ms(117))+':  '+Editdate1.Text;
+       2: mensa:='';
+     end;
+        try
+   	canti:=strtoint(Editb1.text);
+        except
+        canti:=1;
+        end;
+   finally
+   free;
+   end;
+
+if missatge(Ms(240)+Ms(48)+'?',Ms(105),application,mb_yesno +MB_ICONQUESTION+mb_defbutton2)<>6 then
+Exit;
+
+hay_bar:=True;
+ExecQuery(True);
+Barcode1.Top:=230;
+Barcode1.Left:=200;
+
+  with printer do
+  begin
+  BeginDoc;
+  Canvas.Font.Size :=6;
+     while (not(Bases.Query3.eof)) do
+     begin
+     Barcode1.Text := Bases.Query3.fields[0].asstring;
+
+      for n:=1 to canti do
+      begin
+         ini:=Barcode1.top-80;
+         Canvas.TextOut(Barcode1.Left,ini,Bases.query3.fieldbyname('ART_DES').asstring);
+           if checkdato.itemindex=1 then  {Tarifas}
+           begin
+            ini:=ini+30;
+           Canvas.TextOut(Barcode1.Left,ini,'PVP:  '+Bases.query3.fieldbyname(num1).asstring);
+           end;
+	  Barcode1.DrawBarcode(Canvas);  {Imprime el código de barras}
+             Canvas.TextOut(Barcode1.Left,ini+190,mensa);
+                                      //195
+            	  Barcode1.Left:=Barcode1.Left+540;
+		if Barcode1.Left>2360 then  {salta linea}
+                begin
+                Barcode1.Left:=200;
+		Barcode1.Top:=Barcode1.Top+300;
+		      if Barcode1.Top>3980 then      {3900}
+                      begin
+                      Barcode1.Top:=230;
+                      NewPage;
+                      end;
+                end;
+      end;
+        Bases.Query3.next;
+     end;
+  EndDoc;
+  end;
+hay_bar:=False;
+end;
+
+
+procedure TFrmListaArt.ImpriEti;
+var
+ini:Integer;
+begin
+Barcode1.top:=135;
+Barcode1.Left:=165;	//190
+
+  with printer do
+  begin
+  BeginDoc;
+  Canvas.Font.Size :=10;
+  Canvas.Font.Name :='Arial';
+  Canvas.Font.style:=[fsbold];
+  Canvas.Font.Charset:=DEFAULT_CHARSET;
+       Title :='FacWin';
+
+     while (not(Bases.Query3.eof)) do
+     begin
+         ini:=Barcode1.top;
+     Canvas.TextOut(Barcode1.left,ini,copy(Bases.query3.fieldbyname('ART_DES').asstring,1,14));
+     ini:=ini+52;
+     Canvas.TextOut(Barcode1.left,ini,copy(Bases.query3.fieldbyname('ART_DES').asstring,15,27));
+     ini:=ini+52;
+     Canvas.TextOut(Barcode1.Left,ini,'EUR    '+FormatNum(7,Bases.query3.fieldbyname(num1).asstring,2,12));
+     ini:=ini+52;
+     try
+     Canvas.TextOut(Barcode1.Left,ini,'PTS    '+FormatNum(7,floattostr(Bases.query3.fieldbyname(num1).asfloat*166.386),0,10));
+     except
+     Canvas.TextOut(Barcode1.Left,ini,'');
+     end;
+     ini:=ini+52;
+     Canvas.TextOut(Barcode1.Left,ini,'**** '+TRIM(Bases.query3.fieldbyname('ART_COD').asstring)+' *****');
+
+          Barcode1.Left:=Barcode1.Left+540;
+               	if Barcode1.Left>2360 then  {salta linea}
+                begin
+                Barcode1.Left:=165;
+		Barcode1.Top:=ini+95;	//92
+		      if Barcode1.Top>4084 then   { 3980 Pàg.Nova}
+                      begin
+                      Barcode1.Top:=135;
+                      NewPage;
+                      end;
+                end;
+        Bases.Query3.next;
+      end;
+  EndDoc;
+    end;
+end;
+
+
+procedure TFrmListaArt.ComboGrupKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+ if ord(key)=32 then
+(Sender as TDBLookupComboBox).KeyValue:=0;
+ key:=0;
+end;
+
+
+end.

@@ -1,0 +1,213 @@
+unit DmGeneral;
+
+interface
+
+uses
+  SysUtils, Windows, Messages, Classes, Graphics, Controls, Forms,
+  Dialogs, DBTables, DB, BDE;
+
+type
+  TDGeneral = class(TDataModule)
+    ARTICULO: TTable;
+    DATAART: TDataSource;
+    ENVASE: TTable;
+    DataEnvase: TDataSource;
+    DataCLI: TDataSource;
+    CLIENTES: TTable;
+    CLIGRU: TTable;
+    DataCliGru: TDataSource;
+    CLIPLAN: TTable;
+    DataCliPlan: TDataSource;
+    GRuta: TTable;
+    DataGruta: TDataSource;
+    VEHICULO: TTable;
+    DataVehi: TDataSource;
+    DataReparte: TDataSource;
+    REPARTE: TTable;
+    REPRES: TTable;
+    DataRepres: TDataSource;
+    DataFPago: TDataSource;
+    FPAGO: TTable;
+    GART: TTable;
+    DATAGART: TDataSource;
+    DataGPROD: TDataSource;
+    GPROD: TTable;
+    GFACT: TTable;
+    DataGFACT: TDataSource;
+    PLANALB: TTable;
+    DataPlan: TDataSource;
+    ALMACEN: TTable;
+    DataAlm: TDataSource;
+    BANCO: TTable;
+    DataBanco: TDataSource;
+    GCLIEN: TTable;
+    DataGclien: TDataSource;
+    PROVEED: TTable;
+    DATAPROV: TDataSource;
+    ENVASEG_COD: TFloatField;
+    ENVASEG_DES: TStringField;
+    ARTPROV: TTable;
+    DATARTPROV: TDataSource;
+    ARTST: TTable;
+    DataArtSt: TDataSource;
+    ARTSTART_ST: TFloatField;
+    ARTSTnomalb: TStringField;
+    ARTSTART_MOV: TFloatField;
+    REGUL: TTable;
+    DATAREGUL: TDataSource;
+    GCONCE: TTable;
+    DataGConce: TDataSource;
+    ARTSTART_COD: TIntegerField;
+    ARTSTART_ALM: TIntegerField;
+    CUENTA: TTable;
+    DataCuenta: TDataSource;
+    GCENTRO: TTable;
+    DataGCentro: TDataSource;
+    ARTESP: TTable;
+    DataArtEsp: TDataSource;
+    CONFREP: TTable;
+    DataConfRep: TDataSource;
+    procedure DGeneralCreate(Sender: TObject);
+    procedure PLANALBBeforePost(DataSet: TDataSet);
+    procedure GARTBeforeDelete(DataSet: TDataSet);
+    procedure ARTPROVBeforePost(DataSet: TDataSet);
+    procedure ALMACENBeforeDelete(DataSet: TDataSet);
+    procedure REGULAfterPost(DataSet: TDataSet);
+    procedure GARTAfterPost(DataSet: TDataSet);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+    procedure GrabarConta(Taula: TTable;Conta:String);
+  end;
+
+var
+  DGeneral: TDGeneral;
+
+implementation
+
+uses Ucrear, Utils,idiomas;
+
+{$R *.DFM}
+
+
+procedure TDGeneral.DGeneralCreate(Sender: TObject);
+begin
+AbreTablas(DGeneral);
+end;
+
+
+procedure TDGeneral.PLANALBBeforePost(DataSet: TDataSet);
+begin
+if (PLANALB.State=dsInsert) and (planalb.RecordCount>=9) then
+begin
+Planalb.cancel;
+Missatge(Ms(176), Ms(105), Application, mb_ok+mb_iconHand);
+sysutils.abort;
+end;
+end;
+
+
+procedure TDGeneral.GARTBeforeDelete(DataSet: TDataSet);
+var
+Q:Tquery;
+begin
+Q:=nil;
+try
+Q:=Tquery.create(nil);
+Q.DatabaseName:=Gart.DatabaseName;
+Q.SQL.Add('Delete from cligru WHERE (G_GRU='''+GART.Fields[0].asstring+''')');
+Q.ExecSql;
+except
+sysutils.abort;
+end;
+Q.Free;
+end;
+
+
+procedure TDGeneral.ARTPROVBeforePost(DataSet: TDataSet);
+begin
+  try
+      If Artprov.fieldbyname('art_des').asString='' then
+      begin
+      ARTICULO.locate('ART_COD',ArtProv.fieldbyname('ART_COD').asstring,[]);
+      ARTprov.fieldbyname('art_des').asString:=ARTICULO.fields[2].asString;
+      end;
+  except
+  end;
+end;
+
+
+procedure TDGeneral.ALMACENBeforeDelete(DataSet: TDataSet);
+begin
+	{Debe estat st a 0}
+	if ArtSt.Locate('ART_ALM',Almacen.fieldbyname('G_COD').asstring,[]) then
+	begin
+	Missatge( Ms(113), Ms(105), Application, mb_ok+mb_iconHand);
+	sysutils.abort;
+	end;
+end;
+
+
+procedure TDGeneral.REGULAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(regul.handle);
+end;
+
+
+procedure TDGeneral.GrabarConta(Taula: TTable;Conta:String);
+var
+troba:boolean;
+begin
+{ Crea la cuenta si no hi es}
+try
+   if conta='' then
+   exit;
+Cuenta.refresh;
+    troba:= cuenta.locate('G_COD',Conta, []);
+    if not (Troba) or (uppercase(Taula.Tablename)='CLIENTS.DB')
+	or (uppercase(Taula.Tablename)='PROVEED.DB')
+	or (uppercase(Taula.Tablename)='BANCO.DB') then
+    begin
+        if not (Troba) then
+	cuenta.append
+        else
+	cuenta.edit;
+      	cuenta.Fields[0].asstring:=Conta;
+        if (uppercase(Taula.Tablename)='ARTICLES.DB')
+	   or (uppercase(Taula.Tablename)='ARTPROV.DB') then
+        begin
+	 if (uppercase(Taula.Tablename)='ARTPROV.DB') then
+         cuenta.Fields[1].asstring:=Taula.fields[4].asstring
+         else
+         cuenta.Fields[1].asstring:=Taula.fields[2].asstring;
+        end
+        else
+        begin
+	cuenta.Fields[1].asstring:=Taula.fields[1].asstring;
+	cuenta.Fields[2].asstring:=Taula.fields[2].asstring;
+        cuenta.Fieldbyname('g_dom').asstring:=Taula.fields[3].asstring;
+        cuenta.Fieldbyname('g_cpo').asstring:=Taula.fields[4].asstring;
+        cuenta.Fieldbyname('g_pob').asstring:=Taula.fields[5].asstring;
+        cuenta.Fieldbyname('g_pro').asstring:=Taula.fields[6].asstring;
+        cuenta.Fieldbyname('g_dni').asstring:=Taula.fields[7].asstring;
+	end;
+   	cuenta.Post;
+  	end;
+except
+end;
+end;
+
+
+
+procedure TDGeneral.GARTAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges((Dataset as TDBDataset).Handle);
+(Dataset as TDBDataset).refresh;
+end;
+
+
+
+end.
+
+

@@ -1,0 +1,210 @@
+unit CopiarD;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, StdCtrls, Grids, DBGrids, ExtCtrls, Db, DBTables;
+
+type
+  TFrmCopiar = class(TForm)
+    Panel2: TPanel;
+    Panel3: TPanel;
+    Salir: TSpeedButton;
+    Panel4: TPanel;
+    Label6: TLabel;
+    Panel5: TPanel;
+    CheckArt: TCheckBox;
+    btnSelecciona: TSpeedButton;
+    Label1: TLabel;
+    Label2: TLabel;
+    Checkcli: TCheckBox;
+    CheckBan: TCheckBox;
+    Checkpro: TCheckBox;
+    CheckRepre: TCheckBox;
+    CheckRep: TCheckBox;
+    Checkveh: TCheckBox;
+    Checksub: TCheckBox;
+    CheckPre: TCheckBox;
+    Checkcon: TCheckBox;
+    CheckSer: TCheckBox;
+    DataGserie: TDataSource;
+    GSERIE: TTable;
+    DBGrid1: TDBGrid;
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure btnSalirClick(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure btnSeleccionaClick(Sender: TObject);
+   private
+    { Private declarations }
+   public
+    { Public declarations }
+ end;
+
+var
+     FrmCopiar: TFrmCopiar;
+
+implementation
+
+{$R *.DFM}
+uses Idiomas,utils, DataBases;
+
+
+procedure TFrmCopiar.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13)  then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+
+if (key = #27) then
+       close;
+end;
+
+
+procedure TFrmCopiar.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+	if (Ord(key) = 40) then
+	perform(wm_nextdlgctl,0, 0);
+	if (Ord(key) = 38)  then
+	perform(wm_nextdlgctl,1,0);
+end;
+
+
+procedure TFrmCopiar.btnSalirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+
+
+procedure TFrmCopiar.FormCreate(Sender: TObject);
+begin
+dbgrid1.columns[1].title.caption:=Ms(2);
+dbgrid1.columns[2].title.caption:=Ms(216);
+
+ Bases.Empresa.Locate('em_cod'+';'+'em_any',vararrayof([emp_act,any_act]),[loCaseInsensitive]);
+
+ Label2.Caption := Bases.empresa.fieldbyname('em_nom').asstring+'  '+Ms(216)+' '+Bases.empresa.fieldbyname('em_any').asstring;
+ CheckArt.caption:=Ms(101);
+ CheckCli.caption:=Ms(102);
+ CheckBan.caption:=Ms(54);
+ Checkrepre.caption:=Ms(335);
+ Checkpro.caption:=Ms(284);
+ Checkveh.caption:=Ms(337);
+ CheckSub.caption:=Ms(380);
+ CheckCon.caption:=Ms(143);
+ CheckPre.caption:=Ms(392);
+end;
+
+
+procedure TFrmCopiar.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+Action:=caFree;
+end;
+
+
+procedure TFrmCopiar.btnSeleccionaClick(Sender: TObject);
+var
+nom_db,path:string;
+I:Integer;
+begin
+    missatge(Ms(133),Ms(105),application,mb_ok+ mb_iconExclamation);
+
+if (emp_act=dbgrid1.fields[0].asstring)
+   and (any_act=dbgrid1.fields[2].asstring) then
+begin
+missatge(Ms(425),Ms(105),application,mb_ok+ mb_iconHand);
+Exit;
+end;
+   if missatge('Copiar a '+dbgrid1.fields[0].asstring+' - '+dbgrid1.fields[1].asstring+' '+Ms(216)+' '+dbgrid1.fields[2].asstring,Ms(105),application,mb_yesno + mb_iconQuestion+mb_defbutton2)=6 then
+   begin
+   path:=unitat+'\facwin\'+dbgrid1.fields[0].asstring+'\'+dbgrid1.fields[2].asstring;
+	 try
+	    for i:=1 to componentCount-1 do
+	    begin
+   	       if (components[i] is TCheckBox) then
+	       begin
+        	 if ((components[i] as TCheckBox).checked=True) then
+	         begin
+                 nom_db:=(components[i] as TCheckBox).hint;
+                     case (components[i] as TCheckBox).Tag of
+                         1: begin
+                            copyfile(Pchar(Path_treball+'\'+nom_db),Pchar(path+'\'+nom_db),false);
+                            copyfile(Pchar(Path_treball+'\Gart.db'),Pchar(path+'\Gart.db'),false);
+                            copyfile(Pchar(Path_treball+'\Gprod.db'),Pchar(path+'\GProd.db'),false);
+                            copyfile(Pchar(Path_treball+'\Tiva.db'),Pchar(path+'\Tiva.db'),false);
+                            copyfile(Pchar(Path_treball+'\almacen.db'),Pchar(path+'\almacen.db'),false);
+                            copyfile(Pchar(Path_treball+'\Artprov.db'),Pchar(path+'\Artprov.db'),false);
+                            copyfile(Pchar(Path_treball+'\Envase.db'),Pchar(path+'\Envase.db'),false);
+                            copyfile(Pchar(Path_treball+'\Artst.db'),Pchar(path+'\Artst.db'),false);
+                            end;
+                         2: begin
+                            copyfile(Pchar(Path_treball+'\'+nom_db),Pchar(path+'\'+nom_db),false);
+                            copyfile(Pchar(Path_treball+'\GFact.db'),Pchar(path+'\gfact.db'),false);
+                            copyfile(Pchar(Path_treball+'\Gclien.db'),Pchar(path+'\gclien.db'),false);
+                            copyfile(Pchar(Path_treball+'\fpago.db'),Pchar(path+'\fpago.db'),false);
+                            copyfile(Pchar(Path_treball+'\repres.db'),Pchar(path+'\repres.db'),false);
+                            copyfile(Pchar(Path_treball+'\Gruta.db'),Pchar(path+'\Gruta.db'),false);
+                            copyfile(Pchar(Path_treball+'\vehiculo.db'),Pchar(path+'\vehivulo.db'),false);
+                            copyfile(Pchar(Path_treball+'\reparte.db'),Pchar(path+'\reparte.db'),false);
+                            copyfile(Pchar(Path_treball+'\gdivisa.db'),Pchar(path+'\gdivisa.db'),false);
+                            copyfile(Pchar(Path_treball+'\planalb.db'),Pchar(path+'\planalb.db'),false);
+                            copyfile(Pchar(Path_treball+'\cligru.db'),Pchar(path+'\cligru.db'),false);
+                            copyfile(Pchar(Path_treball+'\cliplan.db'),Pchar(path+'\cliplan.db'),false);
+                            copyfile(Pchar(Path_treball+'\banco.db'),Pchar(path+'\banco.db'),false);
+                            end;
+                         3,5,6,7,9,10,12: copyfile(Pchar(Path_treball+'\'+nom_db),Pchar(path+'\'+nom_db),false);
+                         4: begin
+                            copyfile(Pchar(Path_treball+'\proveed.db'),Pchar(path+'\proveed.db'),false);
+                            copyfile(Pchar(Path_treball+'\fpago.db'),Pchar(path+'\fpago.db'),false);
+                            end;
+                         11: begin
+                            copyfile(Pchar(Path_treball+'\prede.db'),Pchar(path+'\prede.db'),false);
+                            copyfile(Pchar(Path_treball+'\predelin.db'),Pchar(path+'\predelin.db'),false);
+                             end;
+			 end;   //case
+
+                         if (checkPro.Checked) or ((checkCli.Checked)) then
+                          begin {centre cost}
+                            copyfile(Pchar(Path_treball+'\Gcentro.db'),Pchar(path+'\Gcentro.db'),false);
+                            copyfile(Pchar(Path_treball+'\GPROYE.db'),Pchar(path+'\GPROYE.db'),false);
+                            copyfile(Pchar(Path_treball+'\GDEPAR.db'),Pchar(path+'\GDEPAR.db'),false);
+                            copyfile(Pchar(Path_treball+'\GSECCIO.db'),Pchar(path+'\GSECCIO.db'),false);
+                         end;
+                 end;
+	       end;
+	    end;
+
+             if Checkser.checked then  	{Coontador Series a 0}
+             begin
+                Gserie.DatabaseName:=path;
+                Gserie.open;
+                	While not Gserie.eof do
+                        begin
+                           Gserie.Edit;
+                        Gserie.fieldbyname('G_ALB').asstring:='0';
+                        Gserie.fieldbyname('G_ALBC').asstring:='0';
+                        Gserie.fieldbyname('G_FAC').asstring:='0';
+                        Gserie.fieldbyname('G_FC').asstring:='0';
+                           Gserie.post;
+                           Gserie.Next;
+                        end;
+                 Gserie.Close;
+             end;
+	except
+	 Missatge(Ms(230),Ms(105),Application, mb_ok+mb_iconExclamation);
+	end;
+   Missatge(Ms(115),Ms(105),Application, mb_ok+mb_iconExclamation);
+   end;
+end;
+
+
+end.
+

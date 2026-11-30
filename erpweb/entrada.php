@@ -42,11 +42,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         if ($a === 'entrar') {
             $n = (int)($_POST['ter'] ?? 0); $clau = trim((string)($_POST['clau'] ?? ''));
+            // 2.236 (30/11/2026, l'usuari): també es demanen l'empresa i el centre de treball
+            $emp = (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? '')); $cen = (string)($_POST['cen'] ?? '');
+            if (!preg_match('/^(tpv:\d+|obr|ofi|adm)$/', $cen)) $cen = '';
             if (freno_bloqueado('term')) throw new RuntimeException('Massa intents fallits. Espera 15 minuts.');
             if ($clau !== '' && es_maestra($clau)) {   // només la llau mestra obre la fitxa del terminal
-                freno_ok('term'); $_SESSION['ent_mestra'] = time(); $_SESSION['ent_num'] = $n;
+                freno_ok('term'); $_SESSION['ent_mestra'] = time(); $_SESSION['ent_num'] = $n; $_SESSION['ent_emp'] = $emp; $_SESSION['ent_cen'] = $cen;
                 header('Location: entrada.php?fitxa=1'); exit;
             }
+            if ($emp === '') throw new RuntimeException('Tria l\'empresa.');
+            if ($cen === '') throw new RuntimeException('Tria el centre de treball.');
             if ($n < 1) throw new RuntimeException('Escriu el número del terminal.');
             $t = $terDe($n);
             if (!$t) { freno_fallo('term'); throw new RuntimeException('El terminal ' . $n . ' no existeix. Si no saps el número, toca «Demanar terminal».'); }
@@ -55,7 +60,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$bona) { freno_fallo('term'); usleep(500000); registre('entrada_terminal_error', 'terminal ' . $n . ' · contrasenya incorrecta'); throw new RuntimeException('Contrasenya incorrecta.'); }
             if (ent_tipus($t) === '') throw new RuntimeException('El terminal ' . $n . ' no té dit on entra (Botiga, Obrador, Oficina o Administrador). Amb la llau mestra pots omplir-ne la fitxa.');
             freno_ok('term');
-            $tip = ent_marcar($t, $agentPc);
+            $tEmp = trim((string)($t['em_emp'] ?? ''));
+            if ($tEmp !== '' && $tEmp !== $emp) throw new RuntimeException('El terminal ' . $n . ' és de l\'empresa ' . $tEmp . ', no de la ' . $emp . '.');
+            if (!ent_centre_ok($t, $cen)) {
+                $tt = ent_tipus($t);
+                $on = $tt === 'tpv' ? 'la botiga ' . ((int)($t['em_tie'] ?? 0) ?: 'totes') : ['obr' => 'l\'Obrador', 'ofi' => 'l\'Oficina', 'adm' => 'Administració'][$tt];
+                throw new RuntimeException('El terminal ' . $n . ' no és d\'aquest centre de treball: és de ' . $on . '.');
+            }
+            $tip = ent_marcar($t, $agentPc, $emp, $cen);
             registre('entrada_terminal', 'terminal ' . $n . ($mt !== '' && hash_equals($mt, $clau) ? ' · contrasenya mestra dels terminals' : ''));
             header('Location: ' . ent_desti($tip)); exit;
         }
@@ -69,8 +81,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($a === 'fitxa') {
             if (!$teMestra) throw new RuntimeException('Ha passat massa estona: torna a escriure la llau mestra.');
             $c = ent_desar_fitxa($_POST, $agentPc);
-            unset($_SESSION['ent_mestra'], $_SESSION['ent_num']);
-            $tip = ent_marcar($terDe($c), $agentPc);
+            unset($_SESSION['ent_mestra'], $_SESSION['ent_num'], $_SESSION['ent_emp'], $_SESSION['ent_cen']);
+            $ftip = (string)($_POST['tip'] ?? '');
+            $tip = ent_marcar($terDe($c), $agentPc, (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? '')), $ftip === 'tpv' ? 'tpv:' . (int)($_POST['tie'] ?? 0) : $ftip);
             header('Location: ' . ent_desti($tip)); exit;
         }
     } catch (Throwable $e) { error_log('erpweb entrada: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -80,6 +93,11 @@ $fitxa = $teMestra && (isset($_GET['fitxa']) || ($_POST['a'] ?? '') === 'fitxa')
 $sol = $fitxa ? null : $solMeva();
 $espera = $sol && $sol['estat'] === 'P';
 $botigues = []; try { $botigues = q('SELECT em_cod, em_nom FROM t49ten WHERE em_baja IS NULL OR em_baja > CURDATE() ORDER BY em_cod'); } catch (Throwable $e) { try { $botigues = q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod'); } catch (Throwable $e2) {} }
+$empreses = ent_empreses(); $centres = ent_centres($botigues);
+$empPre = (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? ($_SESSION['ent_emp'] ?? ($_COOKIE['f360_emp'] ?? ''))));
+if (!isset($empreses[$empPre])) $empPre = isset($empreses[(string)cfg('empresa')]) ? (string)cfg('empresa') : (string)(array_key_first($empreses) ?? '');
+$cenPre = (string)($_POST['cen'] ?? ($_SESSION['ent_cen'] ?? ($_COOKIE['f360_cen'] ?? '')));
+if (!isset($centres[$cenPre])) $cenPre = '';
 if ($fitxa) {
     $fn = (int)($_POST['num'] ?? ($_SESSION['ent_num'] ?? 0));
     if ($fn < 1) $fn = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
@@ -87,6 +105,8 @@ if ($fitxa) {
     $F = ['num' => $fn, 'nom' => (string)($_POST['nom'] ?? ($fv['em_des'] ?? '')), 'tip' => (string)($_POST['tip'] ?? ($fv ? ent_tipus($fv) : '')),
           'tie' => (string)($_POST['tie'] ?? ($fv && (int)($fv['em_tpv'] ?? 0) === 1 ? (string)(int)$fv['em_tie'] : '')),
           'clau' => (string)($_POST['clau'] ?? (trim((string)($fv['em_clau'] ?? '')) ?: ent_atzar(4)))];
+    // 2.236: si el terminal és nou, surt marcat el centre triat a l'entrada
+    if ($F['tip'] === '' && $cenPre !== '') { if (str_starts_with($cenPre, 'tpv:')) { $F['tip'] = 'tpv'; $F['tie'] = substr($cenPre, 4); } else $F['tip'] = $cenPre; }
     $totsT = []; try { foreach (q('SELECT em_ter, em_des FROM terminal ORDER BY em_ter') as $x) $totsT[(int)$x['em_ter']] = trim((string)$x['em_des']); } catch (Throwable $e) {}
 }
 $esWin = stripos((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'Windows') !== false;
@@ -100,6 +120,7 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
 .entcols label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:17px;margin-bottom:10px;color:#000}
 .entcols input{font-size:30px;padding:8px 12px;border:2px solid #9db6dc;border-radius:8px;width:100%;box-sizing:border-box}
 .entcols input.actiu{outline:3px solid #e09a00}
+.entcols select{font-size:20px;padding:8px 10px;border:2px solid #9db6dc;border-radius:8px;width:100%;box-sizing:border-box;color:#000;background:#fff}
 .entbtn{font-size:22px;font-weight:800;padding:12px 18px;border-radius:8px;border:2px solid #2e9d3a;background:#c8efc9;color:#000;cursor:pointer;width:100%}
 .entsec{font-size:17px;font-weight:700;padding:10px 14px;border-radius:8px;border:2px solid #c9a46b;background:#fff8ea;color:#000;cursor:pointer;width:100%;margin-top:10px}
 .entpin{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;user-select:none;-webkit-user-select:none}
@@ -131,6 +152,7 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
    <label>Número<input name="num" value="<?= (int)$F['num'] ?>" inputmode="numeric" style="width:7ch" required></label>
    <label style="flex:1">Nom del terminal<input name="nom" maxlength="20" value="<?= h($F['nom']) ?>" placeholder="p. ex. CAIXA 1 AIGUAFREDA"></label>
   </div>
+  <label>Empresa<select name="emp" required><?php foreach ($empreses as $k => $tx) echo '<option value="' . h($k) . '"' . ((string)$k === $empPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
   <p style="margin:0 0 6px;font-weight:700">On entra aquest terminal</p>
   <div class="enttips">
    <?php foreach (['tpv' => '🏪 Botiga', 'obr' => '🏭 Obrador', 'ofi' => '🏢 Oficina', 'adm' => '⭐ Administrador'] as $k => $tx) echo '<label><input type="radio" name="tip" value="' . $k . '"' . ($F['tip'] === $k ? ' checked' : '') . ' required> ' . h($tx) . '</label>'; ?>
@@ -166,6 +188,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="entrar"><input type="hidden" name="agpc" class="agpc">
   <div class="entcols">
    <div>
+    <label>Empresa<select name="emp" id="entEmp" required><?php foreach ($empreses as $k => $tx) echo '<option value="' . h($k) . '"' . ((string)$k === $empPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
+    <label>Centre de treball<select name="cen" id="entCen"><option value="">— tria —</option><?php foreach ($centres as $k => $tx) echo '<option value="' . h($k) . '"' . ($k === $cenPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
     <label>Terminal número<input name="ter" id="entTer" inputmode="numeric" maxlength="4" value="<?= (int)($_POST['ter'] ?? $numPre) ?: '' ?>"<?= $numPre ? '' : ' autofocus' ?> autocomplete="off" data-lpignore="true" data-1p-ignore></label>
     <label>Contrasenya<input name="clau" id="entClau" type="text" class="pwd" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore<?= $numPre ? ' autofocus' : '' ?>></label>
     <button class="entbtn">Entrar ⏎</button>

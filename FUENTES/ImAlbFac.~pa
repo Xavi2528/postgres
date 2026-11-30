@@ -1,0 +1,303 @@
+unit ImAlbFac;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,FileCtrl, DBGrids, buscar1, Editdate;
+
+type
+  TImpAlbFac = class(TForm)
+    Panel2: TPanel;
+    Panel3: TPanel;
+    btnSalir: TSpeedButton;
+    Panel1: TPanel;
+    Label12: TLabel;
+    Label4: TLabel;
+    EditDate1: TEditDate;
+    BtnBuscar: Tbuscar1;
+    Animate1: TAnimate;
+    Label7: TLabel;
+    Edit2: TEdit;
+    Edit3: TEdit;
+    Label11: TLabel;
+    Label13: TLabel;
+    Label14: TLabel;
+    BtnaAcepta: TSpeedButton;
+    Panel6: TPanel;
+    Label17: TLabel;
+    DBserie: TDBLookupComboBox;
+    ALBCAB: TTable;
+    DATACAB: TDataSource;
+    EditDate2: TEditDate;
+    Label1: TLabel;
+    Label2: TLabel;
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure BtnSalirClick(Sender: TObject);
+    procedure BtnaAceptaClick(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure Edit1KeyPress(Sender: TObject; var Key: Char);
+    procedure EditDate1Exit(Sender: TObject);
+    procedure FormActivate(Sender: TObject);
+    procedure DBSerieKeyPress(Sender: TObject; var Key: Char);
+    procedure EditDate2Exit(Sender: TObject);
+  private
+    { Private declarations }
+      Taulal: TTable;
+  public
+    { Public declarations }
+  end;
+
+var
+    ImpAlbFac: TImpAlbFac;
+
+implementation
+
+{$R *.DFM}
+uses DataBases,Utils, Ucrear , Idiomas, DmAlbara, DmGeneral;
+
+
+procedure TImpAlbFac.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13) then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+    if (key = #27) then
+    close;
+end;
+
+
+procedure TImpAlbFac.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+ if (ord(key)=113) then
+ btnbuscar.SearchBtnClick(Self);
+   	if (Ord(key) = 40)  then
+	perform(wm_nextdlgctl,0, 0);
+	if (Ord(key) = 38)  then
+	perform(wm_nextdlgctl,1,0);
+end;
+
+
+procedure TImpAlbFac.BtnSalirClick(Sender: TObject);
+begin
+  close;
+end;
+
+
+
+procedure TImpAlbFac.BtnaAceptaClick(Sender: TObject);
+var
+Clave:String;
+num_alb:integer;
+ref,clie,des_alb,iva_alb,dto_lin,art_alb:string;
+pre_alb,calcul,dte,can_alb,dev_alb:real;
+Req,Buscar,iva_inc:Boolean;
+begin
+animate1.active:=True;
+   Bases.queryCli.sql.clear;
+   Bases.QueryCli.sql.add('SELECT alb_clave,alb_serie,alb_num,ALB_CLI FROM albcab');
+   Bases.QueryCli.sql.add('WHERE (ALB_SERIE='''+Dbserie.keyvalue+''')');
+   Bases.QueryCli.sql.add('AND (ALB_FEC >= "'+FormatDateTime('mm/dd/yyyy',strtodate(EditDate1.text))+'")');
+   Bases.QueryCli.sql.add('AND (ALB_FEC <= "'+FormatDateTime('mm/dd/yyyy',strtodate(EditDate2.text))+'")');
+
+    	if (edit2.text<>'') or (edit3.text<>'') then   //ENTRE CLIENTS
+	begin
+       	Bases.QueryCli.sql.add('AND ( ALB_CLI >= '''+edit2.text+''')');
+    	Bases.QueryCli.sql.add('AND ( ALB_CLI <= '''+edit3.text+''')');
+        end;
+    Bases.QueryCli.sql.add('ORDER BY ALB_CLI,ALB_CLAVE');
+    Bases.QueryCli.open;
+animate1.active:=False;
+
+          if Bases.QueryCli.Eof then
+	  begin
+          Missatge(Ms(229),Ms(105),Application, mb_ok+mb_iconHand);
+          exit;
+          end;
+
+   while not(Bases.QueryCli.EOF) do
+   begin
+	try
+        Bases.ALBTMP.close;
+        Bases.ALBTMP.EmptyTable;
+        Bases.ALBTMP.Open;
+	except
+	Missatge(Ms(231),Ms(105), Application, mb_ok+mb_iconhand);
+	exit;
+	end;
+        ref:='';
+        	Bases.Gserie.locate( 'G_cod', Dbserie.Text,[]);
+  	   	num_alb:=Bases.Gserie.Fieldbyname('G_ALB').asInteger+1;
+
+            Dmalbaran.MaxIvas.clear;
+         	    clie:=Bases.QueryCli.fieldbyname('ALB_CLI').asstring;
+	    DGENERAL.clientes.Locate('cli_cod',clie,[]);
+
+           iva_inc:=DGENERAL.clientes.fieldbyname('cli_inc').asBoolean;
+	   req:=DGENERAL.clientes.FieldByName('CLI_REQ').asboolean;
+           try
+   	   dte:=strtofloat(DGENERAL.clientes.fieldbyname('cli_dto').asString);
+       	   except
+       	   dte:=0;
+           end;
+     	       { Factura cada cliente }
+     	while not(Bases.QueryCli.EOF)
+          and (clie=Bases.QueryCli.fieldbyname('ALB_CLI').asstring) do
+        begin
+            Clave:=Bases.QueryCli.fieldbyname('ALB_CLAVE').asString;
+    	    ref:=ref+'/'+clave;
+            Taulal.Locate('Lin_clave', Clave,[]);
+
+             while not (Taulal.eof)
+       		  and (Taulal.FieldByName('LIN_CLAVE').AsString = Clave) do
+    	     begin                 {Suma las Lineas del albarán}
+                 Buscar:=True;
+	        can_alb:=Taulal.fieldbyname('LIN_CAN').asFloat;
+                dev_alb:=Taulal.fieldbyname('LIN_DEV').asFloat;
+                pre_alb:=0;
+                iva_alb:='0';
+                dto_lin:='0';
+           	art_alb:=Taulal.fieldbyname('LIN_ART').asstring;
+           	des_alb:=Taulal.fieldbyname('LIN_DES').asstring;
+
+                if Taulal.fieldbyname('LIN_PRE').asString<>'' then
+	        pre_alb:=Taulal.fieldbyname('LIN_PRE').asFloat;
+                if Taulal.fieldbyname('LIN_IVA').asString<>'' then
+	        iva_alb:=Taulal.fieldbyname('LIN_IVA').asString;
+                if Taulal.fieldbyname('LIN_DTO').asString<>'' then
+      		dto_lin:=Taulal.fieldbyname('LIN_DTO').asString;
+
+                if (art_alb<>'') then
+                  if (bases.albtmp.locate('LIN_ART'+';'+'LIN_DES'+';'+'LIN_PRE'+';'+'LIN_IVA'+';'+'LIN_DTO',vararrayof([art_alb,des_alb,pre_alb,iva_alb,dto_lin]),[])) then
+                  Buscar:=false;
+
+             if buscar then
+    	     begin
+             Bases.Albtmp.append;
+	     Bases.Albtmp.FieldByName('lin_art').asstring:=art_alb;
+             Bases.Albtmp.FieldByName('LIN_DES').AsString :=des_alb;
+             Bases.Albtmp.FieldByName('LIN_clave').asstring:=dbSerie.Text+trim(inttostr(num_alb));
+             end
+             else
+             Bases.Albtmp.Edit;
+
+	     	 Bases.Albtmp.FieldByName('LIN_CAN').ASFloat := Bases.Albtmp.FieldByName('LIN_CAN').ASFloat+can_alb;
+	         Bases.Albtmp.FieldByName('LIN_DEV').asFloat := Bases.Albtmp.FieldByName('LIN_DEV').asFloat+dev_alb;
+                 Bases.Albtmp.FieldByName('LIN_PRE').asFloat:= pre_alb;
+                 Bases.Albtmp.FieldByName('LIN_IVA').AsString := iva_alb;
+	     	 Bases.Albtmp.FieldByName('LIN_DTO').Asstring := dto_lin;
+             Bases.Albtmp.Post;
+             Taulal.Next;
+	    end;
+		Bases.QueryCli.Next;
+          end;
+       	{ Realiza los calculos }
+                Bases.albtmp.First;
+           	while not (Bases.albtmp.Eof) do
+		begin
+	        can_alb:=Bases.Albtmp.fieldbyname('LIN_CAN').asFloat;
+                dev_alb:=Bases.Albtmp.fieldbyname('LIN_DEV').asFloat;
+                       calcul :=(can_alb-dev_alb)*(Bases.Albtmp.FieldByName('LIN_PRE').AsFloat);
+	  	       calcul := calcul - (calcul * (Bases.Albtmp.FieldByName('LIN_DTO').AsFloat)/100);
+		Bases.Albtmp.Edit;
+                Bases.Albtmp.FieldByName('LIN_IMP').AsString:= FormatNum(7,Floattostr(calcul),totDec,12);
+                Bases.Albtmp.post;
+                    Dmalbaran.calcularTotal(Bases.Albtmp);
+                Bases.Albtmp.next;
+                end;
+
+             ALBCAB.append;
+             ALBCAB.FieldByName('ALB_NUM').asInteger:=num_alb;
+             ALBCAB.FieldByName('ALB_SERIE').asstring:=dbSerie.Text;
+             ALBCAB.FieldByName('alb_clave').asstring:=dbSerie.Text+trim(inttostr(num_alb));
+             ALBCAB.FieldByName('alb_cli').asstring:=clie;
+             ALBCAB.FieldByName('alb_REF').asstring:=ref;
+	     ALBCAB.FieldByName('alb_fec').asstring:=EditDate1.text;
+             ALBCAB.FieldByName('ALB_DTO').Value := dte;
+	     ALBCAB.FieldByName('ALB_PAGO').AssTring:= dGeneral.CLIENTES.FieldByName('CLI_FOR').asstring;
+	     ALBCAB.Post;
+                	Dmalbaran.GrabarCabecera(dte,ALBCAB,Iva_Inc,Req);
+            { Imprime }
+            try
+            Dmalbaran.ImprimeAlb(Clave,DATACAB,'AS');
+            except
+	    Missatge('Imprimir '+Ms(231),Ms(105), Application, mb_ok+mb_iconhand);
+            end;
+       if ALBCAB.locate( 'Alb_clave', trim(Dbserie.text) + trim(inttostr(num_alb)),[]) then
+       ALBCAB.Delete;
+   end;
+end;
+
+
+
+
+
+
+procedure TImpAlbFac.FormCreate(Sender: TObject);
+begin
+caption:=MS(449);
+Label11.caption:=Ms(125);
+label13.caption:=Ms(172);
+DbSerie.KeyValue := Bases.Gserie.Fields[0].asString;
+AbreData( TDMalbaran,DMAlbaran);
+    Taulal:=Dmalbaran.Alblin;
+ALBcab.open;
+end;
+
+
+procedure TImpAlbFac.FormClose(Sender: TObject;
+  var Action: TCloseAction);
+begin
+CierraData(DmAlbaran);
+Albcab.close;
+end;
+
+
+procedure TImpAlbFac.Edit1KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9', #8]) then
+key:=#0;
+end;
+
+
+procedure TImpAlbFac.EditDate1Exit(Sender: TObject);
+begin
+label12.caption:=Ms(24+DayofWeek(strTodate(editDate1.text)));
+end;
+
+
+procedure TImpAlbFac.FormActivate(Sender: TObject);
+begin
+BtnBuscar.Datasource:= dgeneral.DataCli;
+BtnBuscar.Camps.Add('+0 '+Ms(0));
+BtnBuscar.Camps.Add('+1 '+Ms(36));
+BtnBuscar.Camps.Add('+2 '+Ms(2));
+BtnBuscar.Field := Dgeneral.clientes.Fields[1];
+  Label4.caption:=Ms(197);
+  Label7.caption:=Ms(172);
+  Label12.caption:='';
+  EditDate1.text:=datetostr(date);
+  EditDate2.text:=datetostr(date);
+end;
+
+
+procedure TImpAlbFac.DBSerieKeyPress(Sender: TObject; var Key: Char);
+begin
+key:=#0;
+end;
+
+
+procedure TImpAlbFac.EditDate2Exit(Sender: TObject);
+begin
+label2.caption:=Ms(24+DayofWeek(strTodate(editDate2.text)));
+end;
+
+end.
+

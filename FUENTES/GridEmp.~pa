@@ -1,0 +1,224 @@
+unit GridEmp;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  StdCtrls, FileCtrl, Buttons, ExtCtrls, Grids, DBGrids, DB,
+  utils, Ucrear;
+
+  //  , StdCtrls, Mask, DBCtrls, DBTables, DB,
+  //ComCtrls, Grids,DBGrids, DBCGrids,utils, FileCtrl,Ucrear;
+
+   var
+   EmpNueva:string;
+
+type
+    TFrmGridEmp = class(TForm)
+    DBGrid1: TDBGrid;
+    Panel2: TPanel;
+    Salir: TSpeedButton;
+    Zoom: TSpeedButton;
+    btnAnular: TSpeedButton;
+    Nueva: TSpeedButton;
+    btnSelecciona: TSpeedButton;
+    FileListBox1: TFileListBox;
+    FileListBox2: TFileListBox;
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+     procedure SalirClick(Sender: TObject);
+    procedure nuevaClick(Sender: TObject);
+    procedure zoomClick(Sender: TObject);
+    procedure BtnAnularClick(Sender: TObject);
+    procedure DBGrid1DblClick(Sender: TObject);
+    procedure FormPaint(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure btnseleccionaClick(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+  private
+    { Private declarations }
+  procedure VerEmpAct;
+  public
+    { Public declarations }
+  end;
+
+var
+    FrmGridEmp: TFrmGridEmp;
+
+implementation
+
+{$R *.DFM}
+uses DataBases, Idiomas, Empresas, DmAlbara, DmGeneral, General;
+
+
+procedure TFrmGridEmp.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13)  then
+DBGrid1DblClick(Sender);
+	if (key = #27) then
+	close;
+end;
+
+
+
+procedure TFrmGridEmp.SalirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+
+procedure TFrmGridEmp.nuevaClick(Sender: TObject);
+begin
+  empNueva:='';
+  MostrarPAnt(TfrmEmpresa);
+  VerEmpAct;
+end;
+
+
+
+procedure TFrmGridEmp.zoomClick(Sender: TObject);
+begin
+   EmpNueva:=bases.query1.Fields[0].AsString;
+   MostrarPAnt(TfrmEmpresa);
+  VerEmpAct;
+end;
+
+
+
+procedure TFrmGridEmp.VerEmpAct;
+begin
+   bases.query1.close;
+   bases.query1.open;
+   bases.query1.Locate('em_cod'+';'+'em_any',vararrayof([emp_act,any_act]),[]);
+end;
+
+
+procedure TFrmGridEmp.BtnAnularClick(Sender: TObject);
+var
+i,boton:integer;
+any,codi:string;
+begin
+	if Bases.Acceso.fieldbyname('Em_ser').asBoolean<>True then
+	{ Sólo Puede Borrar las Emnpresas El servidor }
+	begin
+	missatge(Ms(71),Ms(105),application,mb_ok+mb_iconexclamation);
+        exit;
+	end;
+	missatge(Ms(67),Ms(105),application,mb_ok+mb_iconHand);
+
+	codi:=bases.query1.Fields[0].asstring;
+	any:=bases.query1.Fieldbyname('em_any').asstring;
+
+if (any=any_act) and (codi=emp_act) then
+  missatge(Ms(210),Ms(105),application,mb_ok+mb_iconexclamation)
+else
+    begin
+    boton:=missatge(Ms(119)+' '+codi+' '+Ms(216)+' '+any+' '+Ms(106),Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2);
+  if boton=6  then
+	if missatge(Ms(119)+' '+codi+Ms(217),Ms(106)+' '+Ms(216)+' '+any,application,mb_yesno +mb_iconexclamation)=mryes then
+        begin
+       Screen.Cursor := crHourGlass;
+        try   {*Si el directorio del año ha sido creado*}
+    	   filelistbox1.directory:=unitat+'\facwin\'+codi+'\'+any;
+               for I:=0 to filelistbox1.Items.count-1 do
+	       deletefile(unitat+'\facwin\'+codi+'\'+any+'\'+filelistbox1.Items[i]);
+
+	   filelistbox1.directory:=unitat+'\facwin\'+codi; {datos}
+           filelistbox2.directory:=unitat+'\facwin\'+codi; {directori}
+
+		   if filelistbox2.Items.count=3 then { No Hi ha mes anys }
+		   begin
+    	    	   chdir(unitat+'\facwin\'+codi);
+		       rmdir(unitat+'\facwin\'+codi+'\'+any);
+        	         for I:=0 to filelistbox1.Items.count-1 do
+		         deletefile(unitat+'\facwin\'+codi+'\'+filelistbox1.Items[I]);
+        	   chdir(unitat+'\facwin\');
+                   rmdir(unitat+'\facwin\'+codi);
+	           end
+	           else
+       		   begin     {  Hi ha mes anys }
+       		    chdir(unitat+'\facwin\'+codi);
+	       	    rmdir(unitat+'\facwin\'+codi+'\'+any);
+        	    end;
+
+      	 if bases.empresa.locate('em_cod'+';'+'em_any',vararrayof([codi,any]),[locaseInsensitive]) then
+         bases.empresa.delete;
+         except
+         missatge(Ms(218),Ms(105),application,mb_ok + mb_iconexclamation);
+         end;
+     Screen.Cursor := crDefault;
+     VerEmpAct;
+     end;
+end;
+end;
+
+
+
+procedure TFrmGridEmp.DBGrid1DblClick(Sender: TObject);
+begin
+	if frm_general.mdiChildcount>1 then
+	begin
+	Showmessage(Ms(371));
+	Exit;
+	end;
+
+if  missatge('Seleccionar Empresa '+ Bases.Query1.Fields[0].asstring+' - '+
+	Bases.Query1.Fieldbyname('em_nom').asstring+' - '+
+	Bases.Query1.Fieldbyname('em_any').asstring+' ?',Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2)=6 then
+begin
+	 { Canvi d'any i Empresa }
+	 With Bases do
+	 begin
+    	Acceso.Edit;
+		Acceso.fieldbyname('em_emp').asstring:=Query1.fields[0].asstring;
+ 		Acceso.fieldbyname('em_any').asstring:=Query1.Fieldbyname('em_any').asstring;
+	Acceso.Post;
+        CierraData(DGeneral) ;
+    	BasesCreate(Sender);
+	  end;
+Close;
+end;
+end;
+
+
+
+procedure TFrmGridEmp.FormPaint(Sender: TObject);
+begin
+ dbgrid1.Columns[0].title.caption:='Emp.';
+ dbgrid1.Columns[1].title.Caption:=MS(2);
+ dbgrid1.Columns[2].title.Caption:=MS(41);
+ dbgrid1.Columns[3].title.Caption:=MS(216);
+end;
+
+
+
+procedure TFrmGridEmp.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+Bases.CanviIdi;
+Action:=CaFree;
+end;
+
+procedure TFrmGridEmp.btnseleccionaClick(Sender: TObject);
+begin
+DBGrid1DblClick(Sender);
+end;
+
+
+procedure TFrmGridEmp.FormCreate(Sender: TObject);
+begin
+    bases.query1.active:=false;
+    bases.query1.sql.clear;
+    bases.query1.sql.add('select * FROM "'+unitat+'\facwin\EMPRESA.db" order by EM_COD,em_any');
+    bases.query1.active:=true;
+    bases.query1.Locate('em_cod'+';'+'em_any',vararrayof([emp_act,any_act]),[]);
+
+    btnAnular.hint:=Ms(177)+'Empresa Alt-B';
+    Zoom.Hint:=Ms(12)+'Empresa  Alt-D';
+    btnSelecciona.hint:=Ms(305)+' Alt-A';
+    nueva.hint:=Ms(126)+' Alt-N';
+caption:=Ms(119);
+end;
+
+
+end.
+

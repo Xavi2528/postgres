@@ -1,0 +1,220 @@
+unit utilart;
+
+interface
+
+uses Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Db,
+  DBTables, Buttons, DBCtrls, Grids, DBGrids, StdCtrls, ExtCtrls;
+//, Dialogs,
+
+
+  //Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  //Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  //ComCtrls, Grids, DBGrids;
+
+type
+  TFrmUtilart = class(TForm)
+    a: TPanel;
+    DBGrid1: TDBGrid;
+    Panel3: TPanel;
+    Btnsalir: TSpeedButton;
+    btnOk: TSpeedButton;
+    ComboGrup: TDBLookupComboBox;
+    Label10: TLabel;
+    BtnTecla: TSpeedButton;
+    BtnAnular: TSpeedButton;
+    ARTICULO: TTable;
+    DATAART: TDataSource;
+    procedure BtnSalirClick(Sender: TObject);
+    procedure BtnAnularClick(Sender: TObject);
+    procedure BtnInfClick(Sender: TObject);
+    procedure DBGrid1KeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure DBGrid1KeyPress(Sender: TObject; var Key: Char);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure FormCreate(Sender: TObject);
+    procedure Edit2KeyPress(Sender: TObject; var Key: Char);
+    procedure ComboGrupKeyPress(Sender: TObject; var Key: Char);
+    procedure btnOkClick(Sender: TObject);
+  private
+    { Private declarations }
+    Taula: TTable;
+   public
+    { Public declarations }
+   Max,Dec:integer;
+  end;
+
+var
+      FrmUtilart: TFrmUtilart;
+
+
+implementation
+
+{$R *.DFM}
+uses DataBases, Idiomas, Gridcamp, utils, DmGeneral;
+
+
+procedure TFrmUtilart.BtnSalirClick(Sender: TObject);
+begin
+ close;
+end;
+
+
+procedure TFrmUtilart.BtnAnularClick(Sender: TObject);
+begin
+   if missatge(Ms(106),Ms(0)+' '+Taula.fields[0].asString,application,mb_yesno + mb_iconQuestion+mb_defbutton2)=6 then
+   begin
+    Taula.delete;
+    Taula.Refresh;
+   end;
+end;
+
+
+
+procedure TFrmUtilart.BtnInfClick(Sender: TObject);
+var
+ I: Integer;
+ col:tcolumn;
+begin
+     if FrmGridCamp.ShowModal = mrOk then
+     begin
+		     i:=0;
+      while not (dbgrid1.columns.count=2) do
+      begin
+            if (UPPERCASE(dbgrid1.Columns[i].fieldname)<>'ART_COD') and
+	        (UPPERCASE(dbgrid1.Columns[i].fieldname)<>'ART_DES') then
+	        dbgrid1.columns[i].Free
+            else
+		       i:=i+1;
+      end;
+         for I := 0 to frmgridCamp.fieldslist.Items.count -1 do
+         begin
+               if FrmGridCamp.FieldsList.Selected [I] then
+               begin
+                col:=dbgrid1.columns.add;
+                col.fieldname:=FrmGridCamp.FieldsCamp.Items[I];
+                col.title.caption:= FrmGridCamp.FieldsList.Items[i];
+                end;
+         end;
+     end;
+end;
+
+
+
+procedure TFrmUtilart.DBGrid1KeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+ IF key=27 then
+ BtnSalirClick(frmUtilart);
+      if (key=45) then
+      { ******* Tecla Ins *******}
+	   key:=0;
+{ No poder afegir articles }
+Dbgrid1.ReadOnly:=true;
+end;
+
+
+
+procedure TFrmUtilart.DBGrid1KeyPress(Sender: TObject; var Key: Char);
+begin
+{ ****** no poder afegir articles *******}
+Dbgrid1.ReadOnly:=False;
+
+if key=#13 then
+begin
+  	if dbgrid1.SelectedIndex=dbgrid1.FieldCount-1 then
+	dbgrid1.Perform(wm_KeyDown,vk_down,0)
+	else
+	dbgrid1.SelectedIndex:=dbgrid1.SelectedIndex+1;
+end;
+if key=#27 then
+comboGrup.setfocus;
+end;
+
+
+
+procedure TFrmUtilart.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+Taula.close;
+Action := CaFree;
+FrmUtilArt:=nil;
+end;
+
+
+procedure TFrmUtilart.FormCreate(Sender: TObject);
+var
+i:Integer;
+nom:string;
+begin
+  caption:=Ms(80)+' '+Ms(351);
+Taula:=Articulo;
+Taula.open;
+    FrmGridCamp.FieldsList.Items.clear;
+    FrmGridCamp.FieldsCamp.Items.clear;
+	FrmGridCamp.Caption:='';
+	{ camps }
+    FrmGridCamp.FieldsList.Items.Add (Ms(62));
+	FrmGridCamp.FieldsCamp.Items.Add ('art_cos');
+	FrmGridCamp.FieldsList.Items.Add ('Eq.Prod');
+	FrmGridCamp.FieldsCamp.Items.Add ('art_codp');
+ 	FrmGridCamp.FieldsList.Items.Add (Ms(48));
+	FrmGridCamp.FieldsCamp.Items.Add ('art_bar');
+
+       for i:=0 to Taula.FieldCount-1 do
+ 	   begin
+       nom:=uppercase(Taula.Fields[i].Fieldname);
+       if (pos('s',nom)=0) and (pos('S',nom)=0) then
+       begin
+      	 if (copy(nom,1,2)='PV') or (copy(nom,1,2)='DT') then
+         begin
+           if (Copy(Nom,1,3)='PVE') OR (Copy(Nom,1,4)='DTOE') then
+           begin
+          	 if (Copy(Nom,1,3)='PVE') then
+		  	 FrmGridCamp.FieldsList.Items.Add ('Especial '+Copy(Nom,1,2)+' '+Copy(nom,4,10))
+             else
+		  	 FrmGridCamp.FieldsList.Items.Add ('Especial '+Copy(Nom,1,2)+' '+Copy(nom,5,10));
+           end
+           else
+       	   FrmGridCamp.FieldsList.Items.Add ('Tarifa '+nom);
+    	   FrmGridCamp.FieldsCamp.Items.Add (Taula.Fields[i].fieldname);
+	   end;
+       end;
+   	   end;
+    Label10.Caption := Ms(64);
+   	dbgrid1.columns[0].readonly:=true;
+	dbgrid1.columns[0].title.caption:=Ms(0);
+	dbgrid1.columns[1].title.caption:=Ms(2);
+   	dbgrid1.color:=clinfobk;
+ 	Taula.First;
+
+   BtnAnular.Hint := Ms(177)+Ms(0)+' Alt-B';
+end;
+
+
+procedure TFrmUtilart.Edit2KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9', #8]) then
+key:=#0;
+end;
+
+
+procedure TFrmUtilart.ComboGrupKeyPress(Sender: TObject; var Key: Char);
+begin
+ if ord(key)=32 then
+(Sender as TDBLookupComboBox).KeyValue:=0;
+ key:=#0;
+end;
+
+
+procedure TFrmUtilart.btnOkClick(Sender: TObject);
+begin
+   if ComboGrup.text<>'' then
+   Taula.filter:='ART_TIP=True and '+Taula.fields[33].fieldName+'='+inttostr(Combogrup.Keyvalue)
+   else
+   Taula.filter:='ART_TIP=True';
+end;
+
+
+end.
+
+
+

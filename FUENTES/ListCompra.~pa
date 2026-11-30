@@ -1,0 +1,618 @@
+unit ListCompra;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,utils,Printers,QuickRPT, buscar1, DBGrids, Editdate;
+
+type
+  TFrmListCompra = class(TForm)
+    Panel2: TPanel;
+    CheckPor: TRadioGroup;
+    checkdato: TRadioGroup;
+    Panel3: TPanel;
+    btnSalir: TSpeedButton;
+    BtnImp: TSpeedButton;
+    BtnPantalla: TSpeedButton;
+    BtnBuscar: Tbuscar1;
+    CheckInc: TCheckBox;
+    ListBox1: TListBox;
+    Bevel1: TBevel;
+    ListGru: TListBox;
+    FieldsList: TListBox;
+    BtnTecla: TSpeedButton;
+    Panel1: TPanel;
+    Label7: TLabel;
+    Edit1: TEdit;
+    Label4: TLabel;
+    Label5: TLabel;
+    Edit4: TEdit;
+    btnBuscar1: Tbuscar1;
+    Panel4: TPanel;
+    Label6: TLabel;
+    Label8: TLabel;
+    Label9: TLabel;
+    EditDate4: TEditDate;
+    EditDate1: TEditDate;
+    Edit3: TEdit;
+    Label2: TLabel;
+    Edit2: TEdit;
+    Label1: TLabel;
+    Label3: TLabel;
+    Panel5: TPanel;
+    Label20: TLabel;
+    BoxSerie: TCheckBox;
+    DBSerie: TDBLookupComboBox;
+    ListBox2: TListBox;
+    ListBox3: TListBox;
+    Checkalb: TRadioGroup;
+    Bevel2: TBevel;
+    Panel6: TPanel;
+    Label10: TLabel;
+    Cart: TComboBox;
+    ARTPROV: TTable;
+    DATARTPROV: TDataSource;
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure BtnImpClick(Sender: TObject);
+    procedure btnSalirClick(Sender: TObject);
+    procedure Edit1KeyPress(Sender: TObject; var Key: Char);
+    procedure btnPantallaClick(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure BtnBuscarClick(Sender: TObject);
+    procedure BtnTeclaClick(Sender: TObject);
+    procedure Edit1Enter(Sender: TObject);
+    procedure Edit2Enter(Sender: TObject);
+    procedure BoxSerieClick(Sender: TObject);
+    procedure DBSerieKeyPress(Sender: TObject; var Key: Char);
+    procedure Edit3Exit(Sender: TObject);
+    procedure CartKeyPress(Sender: TObject; var Key: Char);
+  private
+    { Private declarations }
+       tipo:Integer;
+	procedure ExecQuery(printar:bool);
+   public
+    { Public declarations }
+ end;
+
+var
+     FrmListCompra: TFrmListCompra;
+
+implementation
+
+{$R *.DFM}
+uses DataBases, Idiomas, RepArtcompra,Repcta, DmGeneral,
+     DmCompra, General,Ucrear,RepFraCompra;
+
+
+procedure TFrmListCompra.ExecQuery(printar:bool);
+var
+control,I:Integer;
+Taula:Ttable;
+grup,camp:string;
+   aQRepFraCompra:TQRepfraCompra;
+   aQRepArtCompra:TQRepArtCompra;
+   aQRepCta:TQRepCta;
+begin
+control:=0;
+camp:='ART_PROV';
+  Bases.queryCli.sql.clear;
+  if tipo=20 then    {Listado articulos}
+  begin
+    If checkdato.itemindex>0 then
+    begin
+    Bases.QueryCli.sql.add('SELECT ART_COD,ART_DES,ART_EN,ART_CTA,ART_VA,art_gru,ART_CEN,articles.ART_DES as art_des_1,ART_IVA,g_des,ART_prov FROM proveed,artprov left outer join articles');
+    Bases.Querycli.sql.add('ON art_prov=G_COD');
+    Bases.Querycli.sql.add('WHERE art_cod=articles.Art_cod');
+    end
+    else
+        begin
+           Bases.QueryCli.sql.add('SELECT ART_COD as G_cod,ART_DES as g_des,Art_gru,tpci,gart.g_des AS G_des1 FROM gart,articles left outer join Tiva');
+      	   Bases.Querycli.sql.add('ON art_iva=tiva.g_cod');
+           Bases.Querycli.sql.add('WHERE art_gru=gart.g_COD AND ART_TIPC=True');
+  	end;
+   end
+   else     {Estadística Compra}
+      begin
+	camp:='LIN_CLI';
+             if checkAlb.itemindex=0 then
+              Taula:=DmCompras.Albml
+             else
+              Taula:=DmCompras.Facml;
+  	   case checkdato.itemindex of
+            0: Bases.QueryCli.sql.add('SELECT lin_doc,lin_clave,lin_fec,lin_cli,lin_num,lin_serie,LIN_CAN,LIN_UNI,lin_env,LIN_ART,lin_des,lin_pre,lin_dto,lin_iva,lin_imp,art_cod,art_gru FROM articles,'+Taula.Tablename);
+            1: Bases.QueryCli.sql.add('SELECT SUM(LIN_CAN) as lin_can,SUM(LIN_UNI) as lin_uni,SUM(LIN_IMP) as lin_imp,LIN_ENV,LIN_ART,LIN_DES,art_cod,art_gru FROM articles,'+Taula.Tablename);
+            2: begin
+               Bases.QueryCli.sql.add('SELECT SUM(LIN_CAN) as lin_can,SUM(LIN_UNI) as lin_uni,SUM(LIN_IMP) as lin_imp,LIN_ENV,LIN_DES,LIN_PRE,LIN_CLI,ART_COD,art_gru,g_des FROM articles,'+Taula.Tablename+' left outer join proveed');
+	       Bases.Querycli.sql.add('ON lin_cli=G_COD');
+               end;
+            3: Bases.QueryCli.sql.add('SELECT SUM(LIN_CAN) as lin_can,SUM(LIN_IMP) as lin_imp,art_cod,art_gru FROM articles,'+Taula.Tablename);
+           end;
+                if (cart.text<>'')and (Edit2.Text<>'') and (Edit2.Text=Edit3.Text) then
+	        Bases.Querycli.sql.add('where LIN_DES='+'"'+cart.Text+'"')
+                else
+	        Bases.Querycli.sql.add('WHERE articles.art_cod=LIN_ART');
+
+	  Bases.QueryCli.sql.add('AND (LIN_FEC >= "'+FormatDateTime('mm/dd/yyyy',strtodate(editDate1.text))+'")');
+	  Bases.QueryCli.sql.add('AND (LIN_FEC <= "'+FormatDateTime('mm/dd/yyyy',strtodate(editDate4.text))+'")');
+       end;
+
+     for I:=0 to ListGru.Items.Count-1 do
+     begin
+      if ListGru.Selected [I] then
+        begin
+          if control = 1 then
+          Bases.QueryCli.sql.add(','+copy(ListGru.items[i],1,pos('-',ListGru.items[i])-1))
+          else
+          begin
+            Bases.QueryCli.sql.add('AND (art_gru in (' +copy(ListGru.items[i],1,pos('-',ListGru.items[i])-1));
+            control:=1;
+          end;
+        end;
+     end;
+	if control>0 then
+	Bases.QueryCli.sql.add('))');
+
+        if (edit2.text<>'') and (edit3.text<>'') then
+        begin
+	Bases.QueryCli.sql.add('AND (ART_COD>='''+edit2.text+''')');
+      	Bases.QueryCli.sql.add('AND (ART_COD<='''+edit3.text+''')');
+        end;
+
+        if (checkdato.itemindex>0) or (tipo=21) then
+        begin
+        if (edit1.text<>'') and (edit4.text<>'') then
+        begin
+	Bases.QueryCli.sql.add('AND '+camp+'>='+edit1.text);
+	Bases.QueryCli.sql.add('AND '+camp+'<='+edit4.text);
+        end
+        else
+            begin
+		control:=0;
+	     for I:=0 to FieldsList.Items.Count-1 do
+	     begin
+	      if FieldsList.Selected [I] then
+	        begin
+	          if control = 1 then
+        	  Bases.QueryCli.sql.add(','+copy(FieldsList.items[i],1,pos('-',FieldsList.items[i])-1))
+	          else
+        	  begin
+	            Bases.QueryCli.sql.add('AND ('+camp+' in (' +copy(FieldsList.items[i],1,pos('-',FieldsList.items[i])-1));
+        	    control:=1;
+	          end;
+        	end;
+	     end;
+		if control>0 then
+		Bases.QueryCli.sql.add('))');
+            end;
+       end;
+
+  if tipo=20 then    {Listado articulos}
+  begin
+       aQRepArtCompra:=TQRepArtCompra.Create(nil);
+      case checkdato.itemindex of
+      0: begin
+           if checkPor.itemindex=0 then
+       	    Bases.Querycli.sql.add('ORDER BY ART_COD')
+           else
+       	    Bases.Querycli.sql.add('ORDER BY ART_DES');
+      	 end;
+      1: begin
+       Bases.Querycli.sql.add('ORDER BY '+ListBox1.Items[checkpor.itemindex]+',ART_PROV');
+   	 // aQRepArtCompra.QRExpr2.Expression:='ART_COD+'' - ''+ART_DES_1';
+          aQRepArtCompra.QRExpr1.Expression:='ART_PROV';
+          aQRepArtCompra.QRExpr14.Expression:='G_DES';
+ 	  aQRepArtCompra.QRGroup1.Expression:=ListBox1.Items[checkpor.itemindex];
+       end;
+      2: begin
+      	  aQRepArtCompra.QRExpr2.Expression:='ART_PROV+'' - ''+G_DES';
+	  if checkPor.itemindex=0 then
+          begin
+          Bases.Querycli.sql.add('ORDER BY ART_PROV,ART_COD');
+          aQRepArtCompra.QRGroup1.Expression:='ART_PROV';
+          end
+          else
+          begin
+          Bases.Querycli.sql.add('ORDER BY G_DES,ART_COD');
+           aQRepArtCompra.QRGroup1.Expression:='G_DES';
+          end;
+         end;
+   end;
+    Bases.QueryCli.open;
+	      if checkdato.itemindex=0 then
+              begin
+                 aQRepArtCompra.free;
+           	       aQRepCta:=TQRepCta.Create(nil);
+		       aQRepCta.ReportTitle:=caption;
+		       aQRepCta.QrLabel1.caption:=caption;
+		       aQRepCta.QRLabel5.Caption:=nom_act;
+                       aQRepCta.QRLabel9.Caption:= Ms(0);
+                       aQRepCta.QRLabel13.Caption:= Ms(34);
+                       aQRepCta.QRLabel12.Caption:= Ms(64);
+                       aQRepCta.QRLabel4.Caption:= '';
+                       aQRepCta.QRLabel3.Caption:= 'IVA';
+		       aQRepCta.QRexpr2.Expression:='G_DES1';
+		       aQRepCta.QRexpr3.Expression:='tpci';
+
+                       aQRepCta.QRexpr5.left:=720;
+                       
+        	           if printar then    //por impresora
+	                   begin
+ 		      	       aQRepCta.Print;
+	      		       aQRepCta.free;
+	                   end
+		           else
+                	   begin
+	                   aQRepCta.Preview; //per Pantalla
+			   aQRepCta.free;
+		           application.ProcessMessages;
+        	           end;
+              Exit;
+              end;
+
+           if CheckInc.Checked=True then
+	   aQRepArtCompra.QRGroup1.ForceNewPAge:=True;
+
+            aQRepArtCompra.QRLabel5.Caption:=nom_act;
+            aQRepArtCompra.QRLabel1.Caption:=caption;
+	    aQRepArtCompra.QRLabel2.Caption:=MS(0);
+	    aQRepArtCompra.QRLabel4.Caption:=MS(34);
+	    aQRepArtCompra.QRLabel3.Caption:=MS(202);
+	    aQRepArtCompra.QRLabel8.Caption:=copy(MS(417),1,6);
+       	        if printar then
+                begin
+                aQRepArtCompra.Print;   //per Impresora
+                aQRepArtCompra.free;
+                end
+  	            else
+                   begin
+                   aQRepArtCompra.Preview; //per Pantalla
+		   aQRepArtCompra.free;
+                   application.ProcessMessages;
+                   end;
+   end
+   else
+   begin       {Estadística Compra}
+   aQRepFraCompra:=TQRepFraCompra.Create(nil);
+
+      if not (BoxSerie.Checked) and (Dbserie.KeyValue<>null) then
+      Bases.QueryCli.sql.add('AND (LIN_SERIE='''+Dbserie.keyvalue+''')');
+
+    aQRepFraCompra.QrExpr18.Expression:='';
+    if (checkinc.checked) OR (checkdato.itemindex=3) then  {Total}
+    begin
+    aQRepFraCompra.QrBand6.Enabled:=False;
+    aQRepFraCompra.QrGroup1.Enabled:=False;
+    aQRepFraCompra.QrBand5.height:=19;
+    aQRepFraCompra.Qrshape1.Enabled:=False;
+         if CheckDato.itemindex=2 then
+         aQRepFraCompra.QrExpr18.Expression:='lin_cli+'' - ''+g_des'
+         else
+         aQRepFraCompra.QrExpr18.Expression:='lin_art+'' - ''+LIN_des';
+    aQRepFraCompra.QRLabel9.Caption:='';
+    end;
+
+     case CheckDato.itemindex of
+     0 : begin
+         Bases.Querycli.sql.add('ORDER BY LIN_FEC,LIN_SERIE,LIN_DOC');
+   	    	aQRepFraCompra.QrGroup1.Enabled:=False;
+       		aQRepFraCompra.QrBand5.Enabled:=False;
+	 end;
+     1: begin
+        Bases.Querycli.sql.add('GROUP BY LIN_ENV,LIN_ART,LIN_DES,art_cod,art_gru');
+        Bases.Querycli.sql.add('ORDER BY '+ListBox2.Items[checkpor.itemindex]);
+	       	aQRepFraCompra.QrExpr7.Enabled:=False;
+        end;
+     2: begin
+        Bases.Querycli.sql.add('GROUP BY LIN_ENV,LIN_DES,LIN_PRE,LIN_CLI,art_cod,art_gru,g_des');
+        Bases.Querycli.sql.add('ORDER BY '+ListBox3.Items[checkpor.itemindex]+',ART_COD');
+         	aQRepFraCompra.QrGroup1.Expression:='lin_cli';
+         	aQRepFraCompra.Qrexpr2.Expression:='lin_cli+'' - ''+g_des';
+        end;
+     3: Bases.Querycli.sql.add('GROUP BY art_cod,art_gru');
+     end;
+	Bases.Querycli.open;
+
+      if (Bases.QueryCli.eof) or
+         (Bases.QueryCli.fieldbyname('ART_COD').asstring='') then
+      begin       { No hay datos }
+      Missatge(Ms(229),Ms(105),Application, mb_ok+mb_iconExclamation);
+      exit;
+      end;
+
+	if CheckDato.itemindex= 3 then
+        begin 			{Por Grupo}
+      	   { Fichero Temporal }
+ 	   Bases.ALBTMP.close;
+	   Bases.ALBTMP.EmptyTable;
+  	   Bases.ALBTMP.Open;
+             while not (Bases.QueryCli.eof) do
+	     begin
+                grup:=Bases.QueryCli.fieldbyname('ART_GRU').asstring;
+                     if (grup<>'') and (Bases.Albtmp.locate( 'LIN_ART',grup,[])) then
+	        Bases.Albtmp.Edit
+                else
+                begin
+                Dgeneral.Gart.locate( 'G_COD',grup,[]);
+	        Bases.Albtmp.append;
+		  Bases.Albtmp.fieldbyname('LIN_ART').asstring:=grup;
+		  Bases.Albtmp.fieldbyname('LIN_DES').asstring:=Dgeneral.gart.fields[1].asString;
+                end;
+		  Bases.Albtmp.fieldbyname('LIN_can').asfloat:=Bases.Albtmp.fieldbyname('LIN_can').asfloat+Bases.QueryCli.fieldbyname('LIN_CAN').asfloat;
+		  Bases.Albtmp.fieldbyname('LIN_IMP').asfloat:=Bases.Albtmp.fieldbyname('LIN_IMP').asfloat+Bases.QueryCli.fieldbyname('LIN_IMP').asfloat;
+   	          Bases.Albtmp.Post;
+              Bases.QueryCli.next;
+      	     end;
+                  Bases.queryCli.close;
+		  Bases.querycli.sql.clear;
+	          Bases.Querycli.sql.add('SELECT LIN_ART,LIN_DES,LIN_CAN,LIN_IMP FROM "'+Unitat1+'\albtmp.db"');
+		  Bases.QueryCli.sql.add('ORDER BY LIN_ART');
+		  Bases.querycli.open;
+         end;
+
+	   if CheckDato.itemindex>0 then
+           begin
+           aQRepFraCompra.QRExpr4.Expression:='';
+           aQRepFraCompra.QRExpr5.Expression:='';
+           aQRepFraCompra.QRExpr11.Expression:='';
+           aQRepFraCompra.QRExpr6.Expression:='';
+           aQRepFraCompra.QRExpr12.Expression:='';
+           end;
+           aQRepFraCompra.QRlabel2.Caption:=Ms(197);
+           aQRepFraCompra.QRLabel14.caption:=Ms(0);
+           aQRepFraCompra.QRLabel16.caption:=Ms(34);
+	     aQRepFraCompra.QRLabel19.caption:=Ms(200);
+           aQRepFraCompra.QRLabel17.caption:=Ms(202);
+           aQRepFraCompra.QRLabel5.Caption:=nom_act;
+           aQRepFraCompra.QRLabel1.Caption:=caption;
+           aQRepFraCompra.qrlabeldes.caption:=Ms(172)+editDate1.text+' a '+editdate4.text;
+
+      	        if printar then
+                begin
+                aQRepFraCompra.Print;   //per Impresora
+                aQRepFraCompra.free;
+                end
+  	            else
+                   begin
+                   aQRepFraCompra.Preview; //per Pantalla
+		   aQRepFraCompra.free;
+                   application.ProcessMessages;
+                   end;
+   Bases.querycli.open;
+   end;
+end;
+
+
+procedure TFrmListCompra.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13) then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+if (key = #27) then
+    close;
+end;
+
+
+procedure TFrmListCompra.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+	if (ord(key)=113) then
+        BtnBuscarClick(Sender);
+
+if (Ord(key) = 40) and  not ((activeControl is TComboBox)) then
+perform(wm_nextdlgctl,0, 0);
+if (Ord(key) = 38) and  not ((activeControl is TComboBox)) then
+perform(wm_nextdlgctl,1,0);
+end;
+
+
+procedure TFrmListCompra.BtnImpClick(Sender: TObject);
+begin
+ExecQuery(True);
+end;
+
+
+procedure TFrmListCompra.btnSalirClick(Sender: TObject);
+begin
+  close;
+end;
+
+
+procedure TFrmListCompra.Edit1KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9', #8]) then
+key:=#0;
+end;
+
+
+
+procedure TFrmListCompra.btnPantallaClick(Sender: TObject);
+begin
+ ExecQuery(False);
+end;
+
+
+procedure TFrmListCompra.FormCreate(Sender: TObject);
+begin
+ Label6.caption:=Ms(197);
+ Label8.Caption := Ms(172);
+	 Bases.Gserie.First;
+	 DbSerie.KeyValue := Bases.Gserie.Fields[0].asString;
+
+  	dGeneral.Proveed.first;
+	while not(dgeneral.Proveed.EOF) do
+	begin
+	FieldsList.Items.Add(dgeneral.Proveed.Fieldbyname('g_cod').asstring+' - '+
+	 dgeneral.Proveed.fieldbyname('g_des').asstring);
+	 dGeneral.Proveed.Next;
+	 end;
+	dGeneral.Gart.first;
+        while not(dgeneral.Gart.EOF) do
+       	begin
+	ListGru.Items.Add(dgeneral.Gart.Fields[0].asstring+' - '+
+	dgeneral.Gart.fields[1].asstring);
+	dGeneral.Gart.Next;
+	end;
+ editDate1.text:='01/01/'+copy(DateToStr(date),7,4);
+ editDate4.text:='31/12/'+copy(DateToStr(date),7,4);
+ Tipo:=frm_general.Produc;
+
+ if Tipo=20 then
+ begin
+ checkInc.caption:=Ms(137);
+ caption:=Ms(95)+' Compra';
+ HelpContext:=305;
+ Panel1.Top:=125;
+ end
+ else
+ begin
+ caption:=Ms(315);
+ Panel4.visible:=True;
+ Panel5.visible:=True;
+    checkAlb.items.Add(Ms(198));
+    checkAlb.items.Add(Ms(241));
+    checkAlb.itemindex:=1;
+ AbreData( TDMcompras,DMCompras);
+ end;
+    Label4.Caption := Ms(172);
+    Label7.Caption := Ms(284);
+    Label1.Caption := Ms(172);
+    Label3.Caption := Ms(94);
+    checkPor.caption:=Ms(138);
+    checkPor.items.Add(Ms(135));
+    checkPor.items.Add(Ms(136));
+    checkPor.itemindex:=0;
+      checkDato.caption:=Ms(134);
+      checkDato.items.Add('General');
+      checkDato.items.Add(Ms(94));
+      checkDato.items.Add(Ms(284));
+	      if tipo<>20 then    {Listado articulos}
+	      checkDato.items.Add(Ms(61));
+      checkDato.itemindex:=0;
+  label10.caption:=Ms(94);
+BtnBuscar1.Datasource:=dGeneral.DataProv;
+BtnBuscar1.Camps.Clear;
+BtnBuscar1.Camps.Add('+0 '+Ms(0));
+BtnBuscar1.Camps.Add('+1 '+Ms(36));
+BtnBuscar1.Camps.Add('+2 '+Ms(2));
+BtnBuscar1.Field := Dgeneral.Proveed.Fields[1];
+
+BtnBuscar.Datasource:= DGeneral.DataArt;
+BtnBuscar.Camps.Add('+0 '+Ms(0));
+BtnBuscar.Camps.Add('+2 '+Ms(34));
+BtnBuscar.Field := Dgeneral.Articulo.Fields[2];
+end;
+
+
+procedure TFrmListCompra.FormClose(Sender: TObject;
+  var Action: TCloseAction);
+begin
+if Tipo=21 then
+CierraData(DmCompras);
+Action:=Cafree;
+end;
+
+
+procedure TFrmListCompra.BtnBuscarClick(Sender: TObject);
+begin
+     if Btnbuscar1.visible then
+      	 Btnbuscar1.SearchBtnClick(Self)
+     else
+     	 Btnbuscar.SearchBtnClick(Self)
+end;
+
+
+procedure TFrmListCompra.BtnTeclaClick(Sender: TObject);
+var
+I:integer;
+begin
+IF fieldsList.visible then
+begin
+   for I:=0 to FieldsList.Items.Count -1 do
+     begin
+      if FieldsList.Selected [I] then
+        begin
+	FieldsList.Selected [I]:=not FieldsList.Selected [I]
+        end;
+     end;
+end;
+     FieldsList.Visible:=not(FieldsList.Visible);
+
+IF listGru.visible then
+begin
+   for I:=0 to ListGru.Items.Count -1 do
+     begin
+      if ListGru.Selected [I] then
+        begin
+	ListGru.Selected [I]:=not ListGru.Selected [I]
+        end;
+     end;
+end;
+     ListGru.Visible:=not(ListGru.Visible);
+end;
+
+
+procedure TFrmListCompra.Edit1Enter(Sender: TObject);
+begin
+btnBuscar1.Visible:=True;
+end;
+
+procedure TFrmListCompra.Edit2Enter(Sender: TObject);
+begin
+btnBuscar1.Visible:=False;
+end;
+
+
+procedure TFrmListCompra.BoxSerieClick(Sender: TObject);
+begin
+dbserie.visible :=not Boxserie.Checked;
+end;
+
+procedure TFrmListCompra.DBSerieKeyPress(Sender: TObject; var Key: Char);
+begin
+key:=#0;
+end;
+
+procedure TFrmListCompra.Edit3Exit(Sender: TObject);
+begin
+if (tipo<>20) and (Edit2.text=Edit3.text) and (Edit2.text<>'')
+		 and (Edit3.text<>'') then
+begin
+Cart.Items.clear;
+try
+ artProv.close;
+ artProv.filter:='art_cod='+Edit2.Text;
+ artProv.open;
+     while not artprov.eof do
+     begin
+     Cart.items.Add(Artprov.fieldbyname('art_des').asstring);
+      artProv.next;
+     end;
+        if Cart.Items.count>0 then
+        begin
+        panel6.visible:=true;
+	Cart.Itemindex:=0;
+        end;
+ except
+ end;
+end
+else
+panel6.visible:=False;
+end;
+
+
+procedure TFrmListCompra.CartKeyPress(Sender: TObject; var Key: Char);
+begin
+// Suprimir con tecla Espacio
+	 if ord(key)=32 then
+	 CArt.Text:='';
+ key:=#0;
+end;
+
+end.

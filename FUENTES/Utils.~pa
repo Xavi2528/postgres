@@ -1,0 +1,271 @@
+unit Utils;
+
+
+interface
+
+uses Windows, DB, DBTables, BDE, Forms, SysUtils,Dialogs ,
+	idiomas;
+
+//procedure EliminarMDX(const FicheroDBF: string);
+procedure PackDbf(const ADatabase, ATable: string);
+procedure RegenIndex(const ADatabase, ATable: string);
+function Missatge(men1,men2:string;apl:TApplication;flags:Longint):integer;
+function CheckcapsLock:string;
+function CheckInsert:string;
+function ValidaNum(Tecla:Char;desCol:string;Fdecimals,Maxlength:integer):Char;
+function MensError( nError : Integer ) : pChar ;
+procedure MensajesDeError( e : Exception )  ;
+function FormatNum(nCol:Integer;colDes:string;Fdecimals,Maxlength:integer):string;
+Function Encript(mystring,pasword:string):string;
+Function Decript(mystring,pasword:string):string;
+function ValidaConta(Codi,Cuenta:string;tipo:Integer):String;
+function Rellenar(Texto: Variant):String;
+procedure MostrarPAnt(Aclass: TFormClass);
+
+implementation
+
+
+function ValidaConta(Codi,Cuenta:string;tipo:Integer):String;
+begin
+case tipo of
+	1:  if (copy(Cuenta,1,3)<>'570') and (copy(Cuenta,1,3)<>'430') then
+	 Result:=Rellenar('430+'+Codi);
+     end;
+if Result='' then
+Result:=Cuenta;     
+end;
+
+
+function Rellenar(Texto: Variant):String;
+var
+nCero,Cero:Integer;
+Trashtex:string;
+begin
+  Cero:=9-length(Texto);
+  Trashtex:=copy(Texto,1,3);
+	        for nCero:=1 to Cero do
+    	    Trashtex:=Trashtex+'0';
+ Result:=TrashTex+copy(Texto,pos('+',Texto)+1,length(Texto));
+end;
+
+
+procedure MostrarPAnt(Aclass: TFormClass);
+begin
+//with Aclass.Create(Self) do
+with Aclass.Create(Application) do
+try
+showmodal;
+finally
+free;
+end;
+end;
+
+
+
+Function Encript(mystring,pasword:string):string;
+var
+i,j :integer;
+begin
+j:=1;
+   for i:=1 to length(mystring) do
+   begin
+   mystring[i]:=chr(ord(mystring[i])+ ord(pasword[j]));
+   inc(j);
+   if j>length(pasword) then
+   j:=1;
+   end;
+   Result:=mystring;
+end;
+
+
+Function Decript(mystring,pasword:string):string;
+var
+i,j :integer;
+begin
+j:=1;
+   for i:=1 to length(mystring) do
+   begin
+   mystring[i]:=chr(ord(mystring[i])- ord(pasword[j]));
+   inc(j);
+   if j>length(pasword) then
+   j:=1;
+   end;
+   Result:=mystring;
+end;
+
+
+function FormatNum(nCol:Integer;colDes:string;Fdecimals,Maxlength:integer):string;
+begin
+	 {formateja les Dades al sortir de la Celda}
+  if coldes='' then
+  colDes:='0';
+  Result:=FloatToStrF(StrToFloat(colDes),ffFixed, MaxLength, FDecimals);
+end;
+
+
+
+function Missatge(men1,men2:string;apl:TApplication;flags:Longint):integer;
+var
+    buffer1:array[0..255] of char;
+    buffer2:array[0..255] of char;
+    mens1,mens2:PChar;
+begin
+      mens1:=strPcopy(buffer1,Men1);
+      mens2:=strPcopy(buffer2,Men2);
+      Beep;
+      Result:=apl.MessageBox( mens1, mens2, flags);
+end;
+
+
+function ValidaNum(Tecla:Char;desCol:string;Fdecimals,Maxlength:integer):Char;
+begin
+	Result:=Tecla;
+
+	 {Controla el Decimal si es correcte i si ja existeix}
+	if  (Tecla = DecimalSeparator) and (Fdecimals = 0)
+		     or  (pos(DecimalSeparator,desCol)>0)
+		     and (Tecla =DecimalSeparator) then
+    begin
+        Beep;
+        Result:=#0;
+        Exit;
+    end;
+
+       { Controla el negatiu, nomes a la primera posició}
+   if (Tecla='-') and (desCol<>'') or
+       (Tecla='-') and (pos('-',desCol)>0) then
+	begin
+		beep;
+        Result:=#0;
+		Exit;
+    end;
+
+ 		{Controla el màxim numero de caracters ABANS del decimal}
+    if  (Tecla<>#8) and (pos(DecimalSeparator,desCol) >0)
+	     and (pos(DecimalSeparator,desCol) >= MaxLength-FDecimals)
+    	 or  (Tecla in ['0'..'9'])  and (FDecimals <>0)
+	     and (Length(desCol)>=MaxLength-FDecimals-1)
+    	 and (pos(DecimalSeparator,desCol) = 0) then
+     begin
+
+    {Afegeix Decimals automaticament, si es max carac abans del Decimal}
+        if (Tecla in ['0'..'9']) and (FDecimals <>0)
+	        and (pos(DecimalSeparator,desCol) = 0) then
+        begin
+        Result:=DecimalSeparator;
+        exit
+        end;
+    end;
+
+	{Controla numero max caracters DESPRES del decimal}
+     if  (Tecla<>#8)
+     and (pos(DecimalSeparator,desCol) >0)
+     and (Length(desCol)-pos(DecimalSeparator,desCol)>=FDecimals) then
+     begin
+          Beep;
+          Result:=#0;
+     end;
+  			{Controla el  maxlength abans de posar el decimal}
+         if  (Tecla<>#8) and (pos(DecimalSeparator,desCol)=0)
+         	 and (Length(desCol) >= MaxLength) then
+         Result:=#0;
+end;
+
+
+
+function CheckcapsLock:string;
+begin
+if odd(getKeyState(VK_CAPITAL)) then
+    Result:=' MAYUS'
+else
+    Result:='';
+End;
+
+function CheckInsert:string;
+begin
+if odd(getKeyState(VK_INSERT)) then
+    Result:=' INS'
+else
+    Result:='';
+End;
+
+
+
+procedure PackDbf(const ADatabase, ATable: string);
+Var
+ADB:Tdatabase;
+SaveKc:Boolean;
+PdxStruct:Crtbldesc;
+begin
+with TTable.Create(nil) do
+    try
+    DataBaseName := ADataBase;
+    TableName := ATable;
+    Exclusive := True;
+    Open;
+    ADB:=Database;
+    SaveKc:=ADB.KeepConnection;
+	ADB.KeepConnection:=True;
+    try
+    close;
+    fillChar(PdxStruct,Sizeof(PdxStruct),0);
+    strPcopy(PdxStruct.sztblName,Atable);
+    PdxStruct.bPack:=True;
+    check(DbiDoRestructure(ADB.handle,1,@PdxStruct,nil,nil,nil,False));
+	finally
+    ADB.KeepConnection:=SaveKC;
+    end;
+    finally
+    	Free;
+    end;
+end;
+
+
+procedure RegenIndex(const ADatabase, ATable: string);
+begin
+//if Fileexists(copy(ATable,1,pos('.',ATable)-1)+'.PX') then
+//begin
+	with TTable.Create(nil) do
+    try
+    	DataBaseName := '';
+        TableName := ATable;
+        Exclusive := True;
+        Open;
+		Check(DbiRegenIndexes(Handle));
+    finally
+    	Free;
+    end;
+//end;
+end;
+
+
+procedure MensajesDeError( e : Exception ) ;
+  var eCodigo : Integer ;
+      Mensaje : pChar   ;
+begin
+  if ( e.ClassName = 'EDBEngineError' ) then
+    begin
+      eCodigo := EDBEngineError( e ).errors[0].ErrorCode ;
+      Mensaje := MensError( eCodigo ) ;
+    end
+   else Mensaje := pChar( e.Message ) ;
+   missatge(Mensaje,Ms(231),application,mb_ok+ mb_iconHand);
+	//  Application.MessageBox( Mensaje , 'Se ha producido un Error' , MB_OKCANCEL ) ;
+end;
+
+
+function MensError( nError : Integer ) : pChar ;
+begin
+  case nError of
+     9729 : Result := 'Clave primaria duplicada' ;
+     9732 : Result := 'Longitud de clave inadecuada' ;
+    11972 : Result := 'No se cumplen las reglas de validación' ;
+    13059 : Result := 'Inconsistencia en los datos' ;
+  else
+    Result := pChar(nError) ;
+  end ;
+end ;
+
+
+
+end.

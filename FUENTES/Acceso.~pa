@@ -1,0 +1,98 @@
+unit Acceso;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  StdCtrls, Buttons,utils;
+
+//  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+//  ComCtrls, Grids,DBGrids, DBCGrids,utils;
+
+   var
+   EmpNueva:string;
+
+type
+    TFrmAcceso = class(TForm)
+    Label1: TLabel;
+    ListBox1: TListBox;
+    Salir: TBitBtn;
+    procedure FormActivate(Sender: TObject);
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure SalirClick(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+    FrmAcceso: TFrmAcceso;
+
+implementation
+
+{$R *.DFM}
+uses DataBases, Idiomas,General;
+
+
+procedure TFrmAcceso.FormActivate(Sender: TObject);
+begin
+    label1.Caption:= Ms(211);
+    caption:='Servidor/Client';
+    listbox1.ItemIndex:=0;
+end;
+
+
+
+procedure TFrmAcceso.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13) then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+if (key = #27) then
+   close;
+end;
+
+
+
+procedure TFrmAcceso.SalirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+
+procedure TFrmAcceso.FormClose(Sender: TObject; var Action: TCloseAction);
+var
+button:integer;
+titol:string;
+begin
+    if (listbox1.ItemIndex=0) then
+     titol:='Servidor '+Ms(211)+' C:'
+    else
+    titol:=Ms(125)+' '+Ms(211)+' '+listbox1.Items[Listbox1.ItemIndex];
+
+    button:=missatge(Ms(99),titol,application,mb_yesno +mb_iconquestion);
+    if button<>6 then
+      action:=caNone
+    else
+      begin
+      bases.acceso.edit;
+      bases.acceso.fieldbyname('em_dir').value:=listbox1.Items[Listbox1.ItemIndex];
+      if listbox1.ItemIndex=0 then
+      bases.acceso.fieldbyname('em_ser').value:=true
+      else
+      bases.acceso.fieldbyname('em_ser').value:=false;
+      bases.acceso.post;
+     end;
+end;
+
+
+
+
+
+end.
+

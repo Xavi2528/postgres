@@ -1,0 +1,33 @@
+unit Gimpreso;
+
+interface
+
+uses  GFact, Buttons, Grids, DBGrids, Mask, DBCtrls, StdCtrls, Controls,
+  Classes, ExtCtrls,idiomas, Db, DBTables;
+
+type
+  TFrmGImpres = class(TFrmGFact)
+    procedure FormCreate(Sender: TObject);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  FrmGImpres: TFrmGImpres;
+
+implementation
+
+uses DataBases;
+
+{$R *.DFM}
+
+procedure TFrmGImpres.FormCreate(Sender: TObject);
+begin
+  inherited;
+caption:=Ms(298);
+Taula1.DatabaseName:= bases.Gimpres.DataBasename;
+end;
+
+end.

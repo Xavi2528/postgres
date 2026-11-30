@@ -1,0 +1,2047 @@
+unit AlbCompra;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,  DBGrids, DBCGrids, IniFiles, Utils,
+  Editdate, Menus,  buscar1, EditGrid, ImgList, Dbnum, EditConta;
+
+type
+  TFrmAlbCompra = class(TForm)
+    BtnSalir: TSpeedButton;
+    BtnInf: TSpeedButton;
+    BtnAnular: TSpeedButton;
+    Panel1: TPanel;
+    Panel2: TPanel;
+    Label5: TLabel;
+    Panel4: TPanel;
+    Bevel1: TBevel;
+    Bevel2: TBevel;
+    Bevel3: TBevel;
+    Bevel4: TBevel;
+    Label7: TLabel;
+    Label9: TLabel;
+    Label10: TLabel;
+    Bevel6: TBevel;
+    lb_total1: TLabel;
+    lb_total2: TLabel;
+    lb_iva1: TLabel;
+    lb_iva2: TLabel;
+    lb_req2: TLabel;
+    lb_total_req1: TLabel;
+    lb_total_req2: TLabel;
+    lb_total: TLabel;
+    lb_tiva1: TLabel;
+    lb_tiva2: TLabel;
+    lb_des: TLabel;
+    Edt_dto: TEdit;
+    Image1: TImage;
+    Label14: TLabel;
+    Label8: TLabel;
+    Label16: TLabel;
+    BtnHelp: TSpeedButton;
+    MenuLinea: TPopupMenu;
+    btnBuscar: Tbuscar1;
+    BtnOk: TSpeedButton;
+    Panel3: TPanel;
+    DBSerie: TDBLookupComboBox;
+    Label1: TLabel;
+    Label13: TLabel;
+    DbEdit1: TEditDate;
+    Label2: TLabel;
+    Label11: TLabel;
+    BtnAnulaLin: TSpeedButton;
+    BtnInsert: TSpeedButton;
+    Edit1: TEdit;
+    Gridlin: TEditGrid;
+    Label4: TLabel;
+    Bevel5: TBevel;
+    Label18: TLabel;
+    Label19: TLabel;
+    Label20: TLabel;
+    Label21: TLabel;
+    Lb_tiva3: TLabel;
+    Lb_req3: TLabel;
+    lb_req1: TLabel;
+    Lb_total_req3: TLabel;
+    Lb_iva3: TLabel;
+    Label22: TLabel;
+    Dbedit3: TEdit;
+    Label3: TLabel;
+    Panel8: TPanel;
+    Label17: TLabel;
+    BtnStock: TSpeedButton;
+    BtnDst: TSpeedButton;
+    FabricaM: TMenuItem;
+    cli_req: TDBCheckBox;
+    Edit3: TEdit;
+    BtnTools: TSpeedButton;
+    Panel6: TPanel;
+    Label6: TLabel;
+    EditDate1: TEditDate;
+    Label12: TLabel;
+    Edit2: TEdit;
+    BtnRebut: TSpeedButton;
+    Panel5: TPanel;
+    Label15: TLabel;
+    Label23: TLabel;
+    Label24: TLabel;
+    Label25: TLabel;
+    DBtotal: TDBCheckBox;
+    QueryCli: TQuery;
+    DSCli: TDataSource;
+    Panel7: TPanel;
+    Edit4: TEdit;
+    UpDown2: TUpDown;
+    Checkcont: TCheckBox;
+    Panel9: TPanel;
+    Label26: TLabel;
+    EditDate2: TEditDate;
+    EditConta1: TEditConta;
+    Label27: TLabel;
+    BtnBuscar2: Tbuscar1;
+    Label28: TLabel;
+    Label29: TLabel;
+    DbEntra: TDBCheckBox;
+    btnimp: TSpeedButton;
+
+    procedure MostrarLinAlbara(num,Nserie:string;partida:boolean);
+    procedure control(Sender: TObject);
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure BtnSalirClick(Sender: TObject);
+    procedure BtnAnularClick(Sender: TObject);
+    procedure GridLinEnter(Sender: TObject);
+    procedure GridLinKeyPress(Sender: TObject; var Key: Char);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure DBEdit3Enter(Sender: TObject);
+    procedure DBEdit3Exit(Sender: TObject);
+    procedure GridLinKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure Edit1Enter(Sender: TObject);
+    procedure Edit1KeyPress(Sender: TObject; var Key: Char);
+    procedure dbedit1Exit(Sender: TObject);
+    procedure Edt_dtoExit(Sender: TObject);
+    procedure Edt_dtoKeyPress(Sender: TObject; var Key: Char);
+    procedure Edit1KeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure DBEdit3KeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure DBEdit1Error(Sender: TObject);
+    procedure BtnHelpClick(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure BtnAnulaLinClick(Sender: TObject);
+    procedure BtnInsertClick(Sender: TObject);
+    procedure DBSerieEnter(Sender: TObject);
+    procedure GridlinGetCellAlignment(Sender: TObject; ARow, ACol: Integer;
+      var HorAlignment: TAlignment; var VerAlignment: TVerticalAlignment);
+    procedure GridlinGetCellColor(Sender: TObject; ARow, Acol: Integer;
+      AState: TGridDrawState; ABrush: TBrush; AFont: TFont);
+    procedure GridlinBeforeEdit(Sender: TObject; col, row: Integer);
+    procedure GridlinAfterEdit(Sender: TObject; col, row: Integer);
+    procedure GridlinSelectCell(Sender: TObject; ACol, ARow: Integer;
+      var CanSelect: Boolean);
+    procedure btnBuscarClick(Sender: TObject);
+    procedure BtnOkClick(Sender: TObject);
+    procedure BtnStockClick(Sender: TObject);
+    procedure BtnDstClick(Sender: TObject);
+    procedure BtnInfClick(Sender: TObject);
+    procedure MenuLineaChange(Sender: TObject; Source: TMenuItem;
+      Rebuild: Boolean);
+    procedure FabricaMClick(Sender: TObject);
+    procedure BtnToolsClick(Sender: TObject);
+    procedure BtnRebutClick(Sender: TObject);
+    procedure DBtotalExit(Sender: TObject);
+    procedure DBtotalEnter(Sender: TObject);
+    procedure Edit4KeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure Edit4KeyPress(Sender: TObject; var Key: Char);
+    procedure Edit4Change(Sender: TObject);
+    procedure BtnCuadreClick(Sender: TObject);
+    procedure DBSerieExit(Sender: TObject);
+    procedure EditDate1Enter(Sender: TObject);
+    procedure EditConta1Enter(Sender: TObject);
+    procedure EditConta1Exit(Sender: TObject);
+    procedure Edit2Exit(Sender: TObject);
+    procedure Panel9Enter(Sender: TObject);
+    procedure DBSerieKeyPress(Sender: TObject; var Key: Char);
+    procedure btnimpClick(Sender: TObject);
+    private
+    { Private declarations }
+    dto_irpf,suma_bru1,suma_bru2,suma_bru3,cli_dto:real;
+    factura:string;
+    centro,verFac,art_ant:string;
+    Maxives:TStringList;  	{ s´hi guarda el tipus d'iva }
+    Ver_Reb,Ini_editar,cap_correcte,Ctrl : boolean;
+    buscar1,lock,tancant:boolean;
+    DSource: TDatasource;
+    NomDSource: TDatasource;
+    Tlineas,Taula1,Taula: TTable;
+   canDec,canMax,pvDec,pvMax:integer;
+
+    procedure Grabar(buttong:Integer);
+    procedure GrabarLinies;
+    procedure SourceCapcalera;
+    procedure CalcularTotal;
+    procedure BusquedaArt;
+    procedure MostrarClient;
+    procedure BorrarCalculs;
+    procedure CapcaleraCorrecte;
+    procedure Inicializar;
+    procedure MostrarDescripcioArticle(Posg:integer;AlbPartida:Boolean);
+    procedure PonBmp(Grabo:Boolean);
+    procedure PorTotales;
+    procedure VerTotal;
+    procedure VerContado;
+    procedure VerTitul(Posg:Integer);
+    procedure ImpreTinta;
+   public
+    { Public declarations }
+ end;
+
+var
+  FrmAlbCompra: TFrmAlbCompra;
+
+implementation
+
+{$R *.DFM}
+uses DataBases, Idiomas, General,BorraAlb,Imprialb,
+  UCrear, DmGeneral, DmCompra, ActAlm, ConFacm, FacTotal,
+  GridProv, DmContab, RepAlbara, ActRec;
+
+
+{ Activa la taula de les capcaleres i col·loca els camps de busqueda }
+procedure TFrmAlbCompra.SourceCapcalera;
+begin
+{ Canvia Taula i camps del F2 Albara/fra }
+BtnBuscar.Datasource:=NomDSource;
+    BtnBuscar.Camps.Clear;
+    BtnBuscar.Camps.Add('+1 Docum.');
+    BtnBuscar.Camps.Add('+2 Serie');
+    BtnBuscar.Camps.Add('+4 '+Ms(197));
+        if (factura <>'G_ALBC') Then
+        BtnBuscar.Camps.Add('+15 '+Ms(241));
+    BtnBuscar.Camps.Add('+3 '+Ms(284));
+    BtnBuscar.Camps.Add('+5 '+Ms(203));
+    BtnBuscar.Camps.Add('+9 '+Ms(330));
+        if (factura ='G_ALBC') Then
+	BtnBuscar.Camps.Add('+18 '+Ms(241));
+BtnBuscar.Field := Taula.Fields[1];
+end;
+
+
+  { Hem diu si la capçalera és correcte o no.
+    Actualitza la var. cap_correcte }
+
+procedure tFrmAlbCompra.CapcaleraCorrecte;
+begin
+ cap_correcte:=True;
+        if (DBEdit3.Text='') or (not(dGeneral.Proveed.Locate('g_cod',DBEdit3.Text,[]))) then
+        begin
+        cap_correcte:=False;
+        Missatge(Ms(284)+' '+ dbedit3.text+' '+ Ms(156), Ms(105), Application, mb_ok+mb_iconHand);
+          if dbedit3.enabled then
+          dbedit3.SetFocus;
+        end
+        else
+        begin
+            try
+            strtodate(DBEdit1.Text);
+               if factura<>'G_ALBC' then     { fecha Acceso contable }
+	         if (Bases.Empresa.fieldbyname('G_FEI').asstring<>'') and (strtodate(Dbedit1.text)<strtodate(Bases.Empresa.fieldbyname('G_FEI').asstring))
+       		    or (Bases.Empresa.fieldbyname('G_FEF').asstring<>'')
+                    and (strtodate(Dbedit1.text)>strtodate(Bases.Empresa.fieldbyname('G_FEF').asstring)) then
+                cap_correcte:=False;
+            except
+            cap_correcte:=False;
+            end;
+                If not cap_correcte then
+                begin
+                Missatge(Ms(204)+'/'+Ms(158),Ms(105), Application, mb_ok+ MB_ICONHAND);
+   	        dbedit1.SetFocus;
+                end;
+         end;
+end;
+
+
+procedure TFrmAlbCompra.MostrarDescripcioArticle(Posg:integer;AlbPartida:Boolean);
+var
+grab,bus_iva: boolean;
+tiva,iva_art:string;
+i:integer;
+begin
+ grab:=True;
+ Taula1.refresh;
+
+  if pos('/',Gridlin.Cells[0,posg])>0 then
+  Gridlin.Cells[0,posg]:=copy(Gridlin.Cells[0,posg],1,pos('/',Gridlin.Cells[0,posg])-1);
+
+      if length(trim(Gridlin.Cells[0,posg]))>6 then  {Cod.Bar.}
+      grab:=Taula1.Locate('ART_BAR',GridLin.Cells[0,posg],[])
+      else
+	if (GridLin.Cells[0,posg]='') or not (Taula1.Locate('ART_COD',copy(GridLin.Cells[0,posg],1,6),[])) then
+        grab:=False;
+
+          if not grab then
+     	  begin
+          Missatge(GridLin.cells[0,posg]+' '+Ms(156),Ms(105), Application, mb_ok+mb_iconexclamation);
+             GridLin.Cells[0,posg]:=art_ant;
+  	     Gridlin.Col:=0;
+	     Gridlin.Row:=posg;
+             Exit;
+          end;
+     Gridlin.Col:=2;
+           Gridlin.Cells[0,posg]:=Taula1.FieldByName('art_cod').asString;
+
+	   tiva:=Taula1.FieldByName('art_iva').asString;
+           if (tiva<>'') and (Bases.TIVA.Locate('G_Cod',tiva,[]) ) and (Bases.Gserie.fieldbyname('G_Iva').asBoolean) then
+       	   iva_Art:= Bases.TIVA.FieldByName('tpci').asstring
+           else
+           iva_Art:= '0';
+           bus_iva:=False;
+               if MaxIves.Count=0 then
+               MaxIves.add(iva_art)
+               else
+               begin
+               	  for i:=0 to MaxIves.count-1 do
+	          begin
+                    if MaxIves.strings[i]=iva_art then
+                    Bus_iva:=true;
+                    end;
+                    if (not bus_iva) and (MaxIves.count=3) then
+                    begin
+		    Missatge(Ms(123),Ms(105), Application, mb_ok+mb_iconHand);
+        	    Gridlin.Cells[0,posg]:=art_ant;
+                    exit;
+                    end
+                    else
+	            if (not bus_iva) and (MaxIves.count<3) then
+        	    MaxIves.add(iva_art);
+               end;
+           	Gridlin.Cells[8,posg]:= iva_art;
+		Gridlin.Cells[10,posg]:=Taula1.Fieldbyname('ART_ALM').Asstring;
+ 	        Gridlin.Cells[3,posg]:=Taula1.FieldByName('ART_CENV').AsString;
+
+                if not btnRebut.visible then
+		Gridlin.Cells[9,posg]:=Taula1.Fieldbyname('ART_FAB').Asstring;
+                { Busca la Tarifa }
+	        DGeneral.Artprov.refresh;
+                if (dGeneral.Artprov.locate('art_cod'+';'+'art_prov',vararrayof([GridLin.Cells[0,posg],DBEdit3.Text]),[])) then
+                begin
+                Querycli.Close;
+                Querycli.ParamByName('CQArt').asInteger:=strtoint(GridLin.Cells[0,posg]);
+		Querycli.ParamByName('CQProv').asInteger:=Strtoint(Dbedit3.text);
+                Querycli.open;
+                   if QueryCli.recordcount>1 then
+                   begin
+		   FrmGridProv.dbgrid1.datasource:=DSCli;
+		   FrmGridProv.caption:=Taula1.FieldByName('ART_DES').AsString;
+                   FrmGridProv.ShowModal;
+                   end;
+                Gridlin.Cells[5,posg]:=Querycli.Fieldbyname('ART_EN').asstring;
+	        Gridlin.Cells[1,posg]:=Querycli.FieldByName('ART_DES').AsString;
+		Gridlin.Cells[0,posg]:=Gridlin.Cells[0,posg]+'/'+QueryCli.fieldbyname('art_num').asstring;
+		if Querycli.FieldByName('ART_CENV').AsString<>'' then
+ 	        Gridlin.Cells[3,posg]:=Querycli.FieldByName('ART_CENV').AsString;
+
+ 	           if (btnRebut.visible) and (Querycli.Fieldbyname('ART_IR').Asfloat<>0) then
+                   begin 		{IRPF}
+                     if (dto_irpf<>0) then
+		     Gridlin.Cells[9,posg]:=floattostr(dto_irpf)
+                     else
+		     Gridlin.Cells[9,posg]:=Querycli.Fieldbyname('ART_IR').Asstring;
+		   end;
+                end
+                else
+                Gridlin.Cells[1,posg]:=Taula1.FieldByName('ART_DES').AsString;
+
+		for i:=2 to 7 do
+               	begin
+                if Gridlin.Cells[i,posg]='' then
+   	        Gridlin.Cells[i,posg]:='0';
+       	        end;
+Gridlin.Cells[4,posg]:=floattostr(strtofloat(Gridlin.Cells[2,posg])*strtofloat(Gridlin.Cells[3,posg]));
+     VerTitul(posg);
+end;
+
+
+
+procedure TFrmAlbCompra.GrabarLinies;
+var
+num_lin,i : integer;
+CodArt,CodProv,clave,cta1,cta2,cta3:string;
+begin
+   cta1:='600000000';
+   cta2:='608000000';
+   cta3:='475000000';
+
+    with Gridlin do
+    begin
+    Clave:= dbSerie.Text + Trim(Edit1.Text);
+ 	Tlineas.Locate('Lin_clave',Clave,[]);
+           	i:=1;
+    	        num_lin:=1;
+            while i <= RowCount-1 do
+            begin
+              if Cells[0,i] <> '' then
+              begin
+              CodArt:=Trim(Cells[0,i]);
+                  if pos('/',Gridlin.Cells[0,i])>0 then
+		  begin
+	          CodArt:=Trim(copy(Cells[0,i],1,pos('/',Gridlin.Cells[0,i])-1));
+        	  CodProv:=Trim(copy(Cells[0,i],pos('/',Gridlin.Cells[0,i])+1,length(Cells[0,i])));
+                  end
+	          else
+		  CodProv:='';
+                    if (Tlineas.FieldByName('LIN_CLAVE').ASString<>Clave)
+	                    or (Tlineas.EOF) or (Buscar1=False) then
+                    begin
+		    Tlineas.append;
+                    Tlineas.FieldByName('LIN_DOC').AsString := Edit1.Text;
+                    Tlineas.FieldByName('LIN_SERIE').AsString := dbserie.Text;
+	            Tlineas.FieldByName('LIN_CLAVE').AsString := clave;
+                    end
+                    else
+          	    Tlineas.Edit;
+    	            Tlineas.FieldByName('LIN_NUM').AsInteger := num_lin;
+		       if CodArt<>'' then
+                       Tlineas.FieldByName('LIN_ART').AsString :=CodArt
+                       else
+                       Tlineas.FieldByName('LIN_ART').AsString := Cells[0,i];
+            	    Tlineas.FieldByName('LIN_DES').AsString := Cells[1,i];
+                    Tlineas.FieldByName('LIN_CAN').AsString := Cells[4,i];
+		    Tlineas.FieldByName('LIN_UNI').AsString := Cells[2,i];
+      		    Tlineas.FieldByName('LIN_ENV').AsString := Cells[3,i];
+    	            Tlineas.FieldByName('LIN_PRE').AsString := Cells[5,i];
+       		    Tlineas.FieldByName('LIN_IVA').AsString := Cells[8,i];
+            	    Tlineas.FieldByName('LIN_DTO').AsString := Cells[6,i];
+                    Tlineas.FieldByName('LIN_IMP').AsString := Cells[7,i];
+		    Tlineas.FieldByName('LIN_FEC').AsString := DBEDit1.Text;
+                    Tlineas.FieldByName('LIN_CLI').AsString := dbedit3.Text;
+                    Tlineas.Fieldbyname('lin_ALM').Asstring:=Cells[10,i];
+        	            Try
+			    if (CodProv='') or not (dGeneral.Artprov.locate('art_cod'+';'+'art_num',vararrayof([CodArt,CodProv]),[])) then
+                            begin        {Alta Artículo de Compra}
+                                if dGeneral.Artprov.locate('art_cod',CodArt,[]) then
+                                begin
+			     	 cta1:=dgeneral.ARTprov.fieldbyname('art_cta').asString;
+	                         cta2:=dgeneral.ARTprov.fieldbyname('art_va').asString;
+                                 cta3:=dgeneral.ARTprov.fieldbyname('art_IRC').asString;
+                                end;
+				    dGeneral.Artprov.append;
+                     	 	 GrabaArtProv(CodArt,Dgeneral.Artprov);
+				 dgeneral.ARTprov.fieldbyname('art_prov').asString:=dbedit3.text;
+				 dgeneral.ARTprov.fieldbyname('art_DES').asString:=Cells[1,i];;
+                        	 dgeneral.ARTprov.fieldbyname('art_cen').asString:=centro;
+			     	 dgeneral.ARTprov.fieldbyname('art_cta').asString:=cta1;
+	                         dgeneral.ARTprov.fieldbyname('art_va').asString:=cta2;
+                                 dgeneral.ARTprov.fieldbyname('art_IRC').asString:=cta3;
+                            end
+                            else
+		            dGeneral.Artprov.edit;
+	  	   	    dGeneral.Artprov.Fieldbyname('ART_EN').asstring:=Gridlin.Cells[5,i];
+			    dGeneral.Artprov.Post;
+        	            except
+	                    end;
+		      Tlineas.Fieldbyname('LIN_NUMC').AsString:=dGeneral.Artprov.Fieldbyname('ART_NUM').asstring;
+	              if not btnRebut.visible then
+               	      Tlineas.Fieldbyname('LIN_FAB').Asstring:=Cells[9,i]
+                      else
+		      Tlineas.Fieldbyname('LIN_IMP2').AsString:=Cells[9,i];
+ 	                try
+		        Tlineas.post;
+        	        except
+                       	Missatge(Ms(53), Ms(105), Application, mb_ok+mb_iconHand);
+		     	Tlineas.post;
+            	        end;
+        	        num_lin:=num_lin+1;
+	                Tlineas.Next;
+            	end;
+	      		i:=i+1;
+         	end;
+		      (* Si hi han més linies al fitxer dels que s'han grabat eliminen *)
+               if buscar1 = True then
+               begin
+		   while ( Tlineas.FieldByName('LIN_CLAVE').AsString = Clave)
+              	     and ( Tlineas.FieldByName('LIN_NUM').asinteger>=num_lin) do
+	    	   begin
+            	   Tlineas.Delete;
+  	           end;
+               end;
+          if (Bases.Acceso.fieldbyname('Em_st').asBoolean=True)
+          	  and (btnDSt.visible) then
+          begin
+            if DbEntra.Checked then
+            FrmActAlm.StLinea(Clave,'',Tlineas)
+            else
+            FrmActAlm.StLinea(Clave,'S',Tlineas);    {Realiza el Stock}
+          end;
+        end;
+end;
+
+
+
+procedure TFrmAlbCompra.Grabar(buttong:Integer);
+var
+  nl,num_alb:integer;
+b_fac,hay_alb,hay_lineas:boolean;
+begin
+
+if (DbTotal.Checked=False)
+      or (factura='G_ALBC') then
+begin
+hay_lineas:=false;
+    for  nl:=1 to Gridlin.RowCount-1 do
+    begin
+    if Gridlin.Cells[0,nl]<>'' then
+    hay_lineas:=true;
+    end;
+end
+else
+hay_lineas:=True;
+hay_alb:=False;
+       {Busca  fra con los mismos datos}
+    b_fac:=False;
+  if not (buscar1) and (lb_total.caption<>'') then
+  begin
+   try
+    Dmcompras.Busfac.refresh;
+     Bases.queryCli.sql.clear;
+     Bases.Querycli.SQL.Add('SELECT ALB_CLAVE,ALB_PTS from '+Dmcompras.Busfac.Tablename);
+     Bases.QueryCli.sql.add('WHERE (ALB_SERIE'+'='''+Dbserie.text+''')');
+     Bases.Querycli.sql.add('AND (ALB_FECF= "'+FormatDateTime('mm/dd/yyyy',strtodate(EditDate1.text))+'")');
+     Bases.Querycli.open;
+     while not(Bases.Querycli.eof) and (B_fac=False) do
+     begin
+      	if Bases.Querycli.fieldbyname('ALB_PTS').asstring=lb_total.caption then
+	b_Fac:=True
+        else
+        Bases.Querycli.Next;
+     end;
+      except
+      end;
+        if b_Fac then
+        missatge(Ms(150)+' '+Bases.Querycli.fieldbyname('ALB_CLAVE').asstring+' '+Ms(306),Ms(105),application,mb_OK+MB_ICONEXCLAMATION);
+  end;
+
+  { Si no está bloqueado o Ctrl=true o hay lineas, realiza la pregunta}
+      if not(lock) and (ctrl=True) and (hay_lineas) and (buttong=0)
+		and (btnOk.Enabled) then
+      buttong:=missatge(Ms(107),Ms(105),application,mb_yesno +MB_ICONQUESTION);
+
+      num_alb:=0;
+        if (buttong = 6) then
+        begin
+	     if not buscar1 then
+             begin
+                if edit1.text='' then
+                begin
+		Bases.Gserie.Refresh;
+                Bases.Gserie.locate( 'G_cod', Dbserie.Text,[]);
+	        num_alb:=Bases.Gserie.Fieldbyname(factura).asInteger+1;
+	        Edit1.Text:= trim( inttostr(num_alb));
+                end
+                else
+                hay_alb:=True;	//que no grabe el nº en la serie
+
+	        Label4.Caption := Ms(288)+' '+ EDit1.text;
+             Taula.FieldByName('ALB_NUM').asString:= Edit1.Text;
+             Taula.FieldByName('alb_SERIE').asstring:=dbSerie.Text;
+             Taula.FieldByName('alb_clave').asstring:=dbSerie.Text+Edit1.Text;
+             end;
+		    Taula.FieldByName('alb_cli').AsString := dbedit3.Text;
+		    Taula.FieldByName('alb_fec').AsString := DBEdit1.text;
+	                    if Edit2.text='' then
+        	            Edit2.text:=Edit1.text;
+               	    Taula.FieldByName('ALB_VEH').AsString := Edit2.text;
+               	    Taula.FieldByName('ALB_BLAN').AsString := Edit4.text;
+               	    Taula.FieldByName('ALB_FECF').AsString :=EditDate1.Text;
+		    if (DbTotal.Checked=False) or (factura='G_ALBC') then
+                    begin
+           	    Taula.FieldByName('ALB_PTS').AsString := lb_total.caption;
+	            Taula.FieldByName('ALB_DTO').asstring := edt_dto.text;
+           	    Taula.FieldByName('ALB_BIM1').AsString := lb_total1.Caption ;
+           	    Taula.FieldByName('ALB_BIM2').AsString := label21.caption;
+           	    Taula.FieldByName('ALB_BIM3').AsString := lb_total2.caption;
+        	    Taula.FieldByName('ALB_BRU1').AsFloat := suma_bru1;
+           	    Taula.FieldByName('ALB_BRU2').AsFloat := suma_bru2;
+           	    Taula.FieldByName('ALB_BRU3').AsFloat := suma_bru3;
+           	    Taula.FieldByName('ALB_IVA1').AsString := lb_iva1.caption;
+           	    Taula.FieldByName('ALB_IVA2').AsString := lb_iva2.caption;
+                    Taula.FieldByName('ALB_IVA3').AsString := lb_iva3.caption;
+	            Taula.FieldByName('ALB_TIVA1').AsString := lb_tiva1.caption;
+           	    Taula.FieldByName('ALB_TIVA2').AsString := lb_tiva2.caption;
+           	    Taula.FieldByName('ALB_TIVA3').AsString := lb_tiva3.caption;
+           	    Taula.FieldByName('ALB_REQ1').AsString := lb_total_req1.caption;
+           	    Taula.FieldByName('ALB_REQ2').AsString := lb_total_req2.caption;
+           	    Taula.FieldByName('ALB_REQ3').AsString := lb_total_req3.caption;
+                    Taula.FieldByName('ALB_TREQ1').AsString := lb_req1.caption;
+        	    Taula.FieldByName('ALB_TREQ2').AsString := lb_req2.caption;
+           	    Taula.FieldByName('ALB_TREQ3').AsString := lb_req3.caption;
+           	    Taula.FieldByName('ALB_DES').AsString := lb_des.caption;
+                    end;
+		    if (Bases.Acceso.fieldbyname('Em_st').asBoolean)
+                    	and (btnDst.visible) then  	{ Alb.compra Stock si}
+	            Taula.FieldByName('ALB_ST').AsString := 'S';
+
+	            if (btnRebut.Visible) then
+        	    begin
+           	    Taula.FieldByName('ALB_DES2').AsString := label23.caption;
+           	    Taula.FieldByName('ALB_PTS2').AsString := label25.caption;
+           	    Taula.FieldByName('ALB_CEN').AsString := centro;
+                    end;
+		    Taula.Post;
+	                    if not (buscar1) and not(hay_alb) then
+        	            begin
+    	        	    Bases.Gserie.locate( 'G_cod', Dbserie.Text,[]);
+			    Bases.Gserie.Edit;
+    			    Bases.Gserie.Fieldbyname(factura).asInteger:=num_alb;
+	        	    Bases.Gserie.Post;
+	                    end;
+
+         if (btnRebut.Visible) then
+         CreaPAgo(Taula,Dmcompras.Facrem,EditDate2.Text,Editconta1.text);
+
+         if (DbTotal.Checked=False) or (factura='G_ALBC') then
+         GrabarLinies;
+
+	 if (factura='G_ALBC') and (btnImp.caption<>'') then
+         ImpreTinta;
+
+         if (btnRebut.Visible) and (ver_Reb) and  not (CheckCont.Checked) then
+         begin { Ensenya la previsió quan se li diu al proveïdor i no es pagada al comptat }
+          frm_general.TipPrev:=dbSerie.Text+Edit1.Text;
+          MostrarPAnt(TFrmActRec);
+         end;
+
+     end;
+	    if buttong<>6 then
+	    Taula.Cancel;
+    DBEdit3.OnExit:=nil;
+    DBEdit1.OnExit:=nil;
+    Btninf.enabled:=True;
+    Panel3.enabled:=true;
+    Dbserie.Enabled:=True;
+    Dbserie.setfocus;
+end;
+
+
+procedure TFrmAlbCompra.MostrarLinAlbara(num,Nserie:string;partida:boolean);
+var
+i:integer;
+clave:string;
+begin
+    Clave:= Nserie + Trim(num);
+    Tlineas.refresh;
+    Tlineas.Locate('Lin_clave',Clave,[]);
+    i:=1;
+    while (not(Tlineas.eof))and (Tlineas.FieldByName('LIN_CLAVE').AsString = Clave) do
+    begin
+           with GridLin do
+           begin
+                  if (Tlineas.FieldByName('LIN_ART').AsString<>'') then
+		  begin
+		  Cells[0,i]:=Tlineas.FieldByName('LIN_ART').AsString+'/'+Tlineas.FieldByname('LIN_NUMC').asstring;
+		  Cells[1,i]:=Tlineas.FieldByname('LIN_DES').asstring;
+              	  Cells[4,i]:=Tlineas.FieldByName('LIN_CAN').AsString;
+         	  Cells[2,i]:=Tlineas.FieldByName('LIN_UNI').AsString;
+               	  Cells[3,i]:=Tlineas.FieldByName('LIN_ENV').AsString;
+                  Cells[5,i]:=Tlineas.FieldByName('LIN_pre').AsString;
+                  Cells[6,i]:=Tlineas.FieldByName('LIN_DTO').AsString;
+                  Cells[8,i]:=Tlineas.FieldByName('LIN_IVA').AsString;
+	   	      if not btnRebut.visible then
+                      Cells[9,i]:=Tlineas.Fieldbyname('LIN_FAB').Asstring
+                      else
+                      Cells[9,i]:=Tlineas.FieldByName('LIN_IMP2').AsString;
+                  Cells[7,i]:=Tlineas.FieldByName('LIN_imp').AsString;
+		  Cells[10,i]:=Tlineas.Fieldbyname('lin_ALM').Asstring;
+               	  end;
+                    i:=i+1;
+  	            RowCount := RowCount +1;
+              end;
+         Tlineas.Next;
+         end;
+ CalcularTotal;
+    if GridLin.RowCount>2 then
+    GridLin.RowCount := GridLin.RowCount - 1;
+end;
+
+
+
+procedure TFrmAlbCompra.PorTotales;
+begin
+FrmFacTotal:=TFrmFacTotal.create(self);
+   with FrmFacTotal do
+   try
+   PorFra:=Buscar1;
+   hay_req:=cli_req.Checked;
+   bloquea:=lock;
+  	 if not buscar1 then
+         Dbcentro.keyvalue:=centro;
+   Showmodal;
+	 if Dbcentro.keyvalue<>null then
+	 centro:=Dbcentro.keyvalue;
+    Edit4.text:=Edit_Rec.text;
+
+    lb_total.caption:=Taula.FieldByName('ALB_PTS').AsString;
+
+    	 if (lb_total.caption='') or (lb_total.caption='0') then
+         lock:=True
+         else
+         lb_total.caption:=FloattostrF( Taula.FieldByName('ALB_PTS').Asfloat,ffFixed, 12, totDec);
+
+   VerContado;
+   finally
+   free;
+   end;
+end;
+
+
+procedure TFrmAlbCompra.VerTotal;
+var
+NomLab:Tlabel;
+n:Integer;
+begin
+lb_total.caption:=FloattostrF( Taula.FieldByName('ALB_PTS').Asfloat,ffFixed, 12, totDec);
+lb_des.caption:= Taula.FieldByName('ALB_DES').AsString;
+lb_total1.caption:= Taula.FieldByName('ALB_BIM1').AsString;
+label21.caption:=Taula.FieldByName('ALB_BIM2').AsString;
+lb_total2.caption:=Taula.FieldByName('ALB_BIM3').AsString;
+label19.caption:=Taula.FieldByName('ALB_BRU1').AsSTring;
+label18.caption:=Taula.FieldByName('ALB_BRU2').AsString;
+label20.caption:=Taula.FieldByName('ALB_BRU3').AsString;
+for n:=1 to 3 do
+begin
+	NomLab := (FindComponent('lb_tiva'+inttostr(n)) as TLabel);
+NomLab.caption:= Taula.FieldByName('ALB_TIVA'+inttostr(n)).AsString;
+	NomLab := (FindComponent('lb_req'+inttostr(n)) as TLabel);
+NomLab.caption:= Taula.FieldByName('ALB_TREQ'+inttostr(n)).AsString;
+	NomLab := (FindComponent('lb_total_req'+inttostr(n)) as TLabel);
+NomLab.caption:= Taula.FieldByName('ALB_REQ'+inttostr(n)).AsString;
+	NomLab := (FindComponent('lb_iva'+inttostr(n)) as TLabel);
+NomLab.caption:= Taula.FieldByName('ALB_IVA'+inttostr(n)).AsString;
+end;
+end;
+
+
+
+{ Posa tots els càlculs del albrà a 0 }
+procedure TFrmAlbCompra.BorrarCalculs;
+begin
+	Panel5.visible:=False;
+        dto_irpf:=0;
+        label23.caption:='0';
+        label25.caption:='0';
+        label19.caption:='0';
+        label18.caption:='0';
+        label20.caption:='0';
+        label21.caption:='0';
+    	lb_total1.caption:='0';
+        lb_total2.caption:='0';
+        lb_iva1.caption:='0';
+        lb_iva2.caption:='0';
+        lb_iva3.caption:='0';
+    	lb_req1.caption:='0';
+	lb_req2.caption:='0';
+	lb_req3.caption:='0';
+    	lb_total_req1.caption:='0';
+	lb_total_req2.caption:='0';
+   	Lb_des.Caption:='0';
+      	lb_total.Caption := '0';
+end;
+
+
+{ Fa i mostra tots els càlculs del albarà. (Iva, Dto, Total ) }
+procedure TFrmAlbCompra.CalcularTotal;
+var
+ I,lm:integer;
+ calcul,des:real;
+ redondeo,imp_irpf,total_bru1,total_bru2,total_bru3:real;
+    total_pts1,total_pts2,total_pts3:real;
+    total_req1,total_req2,total_req3,total_iva1,total_iva2,total_iva3:real;
+    encon:boolean;
+begin
+redondeo:=0;
+imp_irpf:=0;
+    suma_bru1:=0;
+    suma_bru2:=0;
+    suma_bru3:=0;
+    total_req1:=0;
+    total_req2:=0;
+    total_req3:=0;
+    total_iva1:=0;
+    total_iva2:=0;
+    total_iva3:=0;
+
+    with GridLin do
+   	begin
+	  for i:=1 to RowCount-1 do
+	  begin
+          if Cells[7,i]<>'' then
+          begin
+            Cells[4,i]:= FormatNum(4,Cells[4,i],canDec,CanMax);
+            Cells[5,i]:= FormatNum(4,Cells[5,i],pvDec,pvMax);
+            Cells[6,i]:= FormatNum(6,Cells[6,i],0,2);
+            calcul := strtofloat(Cells[4,i]) * strtofloat(Cells[5,i]);
+            calcul := calcul - (calcul * ((strtofloat(Cells[6,i]) / 100)));
+ 	    Cells[7,i]:= FormatNum(7,Floattostr(calcul),totDec,12);
+
+             if (btnRebut.visible) and (Cells[9,i]<>'')
+            		 and (copy(Cells[9,i],1,1)<>'0') then
+             begin
+             dto_irpf:=strtofloat(Cells[9,i]);
+             Panel5.visible:=True;
+	     imp_irpf:=imp_irpf+strtofloat(Cells[7,i]);
+             end;
+	             encon:=false;
+		     Lm:=0;
+		     while (Lm<=MaxIves.Count-1) and not (encon)  do
+		     begin
+	   	  	   if (Gridlin.Cells[8,i]=MaxIves.strings[Lm]) then
+			   encon:=true
+			   else
+			   INC(Lm);
+		     end;
+            	   	if (not encon) and  (MaxIves.Count<3)  then
+			        begin
+			        MaxIves.Add(Gridlin.Cells[8,i]);
+			        Lm:=MaxIves.Count-1;
+		                end;
+		       		  case Lm of
+	    	       	   	  0:	suma_bru1:= suma_bru1 + strtofloat(Cells[7,i]);
+		              	  1:	suma_bru2:= suma_bru2 + strtofloat(Cells[7,i]);
+			     	  2:	suma_bru3:= suma_bru3 + strtofloat(Cells[7,i]);
+        		        end;
+                  end;
+ 	     end;					//For
+		        total_bru1 :=Suma_bru1;
+		        total_bru2 :=suma_bru2;
+        		total_bru3 :=suma_bru3;
+
+      	if edt_dto.text <> '0.0' then
+        begin
+        	if edt_dto.text='' then
+           	cli_dto:=0.0
+            else
+         	cli_dto := strtofloat(edt_dto.text);
+        end;
+        edt_dto.text:= floattostr(cli_dto);
+        total_pts1 := total_bru1 - ( total_bru1 * (cli_dto / 100));
+        total_pts2 := total_bru2 - ( total_bru2 * (cli_dto / 100));
+        total_pts3 := total_bru3 - ( total_bru3 * (cli_dto / 100));
+
+        if (MaxIves.Count >= 1) then
+        begin
+   	Total_iva1 := (total_pts1 * (strtofloat(MaxIves.strings[0]) /100));
+	lb_tiva1.Caption:= MaxIves.strings[0];
+	if Bases.TIVA.Locate('TPCI',MaxIves.strings[0],[]) then
+	lb_req1.Caption:=Bases.TIVA.fieldByName('TPCR').asString;
+        end;
+        if (MaxIves.Count >= 2) then
+        begin
+   	Total_iva2 := (total_pts2 * (strtofloat(MaxIves.strings[1]) /100));
+	lb_tiva2.Caption:= MaxIves.strings[1];
+	if Bases.TIVA.Locate('TPCI',MaxIves.strings[1],[]) then
+	lb_req2.Caption:=Bases.TIVA.fieldByName('TPCR').asString;
+        end;
+        if (MaxIves.Count = 3) then
+        begin
+   	Total_iva3 := (total_pts3 * (strtofloat(MaxIves.strings[2]) /100));
+	lb_tiva3.Caption:= MaxIves.strings[2];
+	if Bases.TIVA.Locate('TPCI',MaxIves.strings[2] ,[]) then
+	lb_req3.Caption:=Bases.TIVA.fieldByName('TPCR').asString;
+        end;
+    if cli_req.checked  then
+    begin
+  	total_req1 := total_pts1 * ( strtofloat(lb_req1.Caption)/100);
+    total_req1:=strtofloat( FormatNum(7,floattostr(total_req1),totDec,12));
+   	total_req2 := total_pts2 * ( strtofloat( lb_req2.Caption)/ 100);
+    total_req2:=strtofloat( FormatNum(7,floattostr(total_req2),totDec,12));
+   	total_req3 := total_pts3 * ( strtofloat( lb_req3.Caption)/ 100);
+    total_req3:=strtofloat( FormatNum(7,floattostr(total_req3),totDec,12));
+    end;
+        total_pts1:=strtofloat( FormatNum(7,floattostr(total_pts1),totDec,12));
+	    total_pts2:=strtofloat( FormatNum(7,floattostr(total_pts2),totDec,12));
+    	total_pts3:=strtofloat( FormatNum(7,floattostr(total_pts3),totDec,12));
+        total_iva1:=strtofloat( FormatNum(7,floattostr(total_iva1),totDec,12));
+	    total_iva2:=strtofloat( FormatNum(7,floattostr(total_iva2),totDec,12));
+    	total_iva3:=strtofloat( FormatNum(7,floattostr(total_iva3),totDec,12));
+
+ 		    { Displaya los Calculos }
+    Label19.Caption:= FloattostrF( Suma_bru1,ffFixed, 12, totDec);
+    Label18.Caption:= FloattostrF( suma_bru2,ffFixed, 12, totDec);
+    Label20.Caption:= FloattostrF( suma_bru3,ffFixed, 12, totDec);
+  des := ((total_bru1 + total_bru2 + total_bru3 ) * cli_dto) / 100;
+    lb_des.Caption := FloattostrF(des,ffFixed, 12, totDec);
+    lb_total1.caption:=FloattostrF(total_pts1,ffFixed, 12, totDec);
+    Label21.caption:=FloattostrF(total_pts2,ffFixed, 12, totDec);
+    lb_total2.caption:=FloattostrF(total_pts3,ffFixed, 12, totDec);
+    lb_des.caption:=FormatNum(7,Floattostr(des),totDec,12);
+    lb_iva1.caption:= FloattostrF(total_iva1,ffFixed, 12, totDec);
+    lb_iva2.caption:=FloattostrF(total_iva2,ffFixed, 12, totDec);
+    lb_iva3.caption:=FloattostrF(total_iva3,ffFixed, 12, totDec);
+    lb_total_req1.caption:= FloattostrF(total_req1,ffFixed, 12, totDec);
+    lb_total_req2.caption:=FloattostrF(total_req2,ffFixed, 12, totDec);
+    lb_total_req3.caption:=FloattostrF(total_req3,ffFixed, 12, totDec);
+
+    if Edit4.text<>'0' then
+    try
+      if strtofloat(Edit4.Text)<0 then
+      redondeo:=strtofloat('-0'+Decimalseparator+'0'+floattostr(-1*strtofloat(Edit4.Text)) )
+      else
+      redondeo:=strtofloat('0'+Decimalseparator+'0'+Edit4.Text);
+    except
+    redondeo:=0;
+    end;
+
+  lb_total.Caption:=FloattostrF( total_pts1 + total_pts2 + total_pts3 + total_iva1 + total_iva2 + total_iva3 +
+		      total_req1 + total_req2 + total_req3 +redondeo ,ffFixed, 12, totDec );
+
+        if (dto_irpf>0) then         { Calculo irpf }
+        begin
+	calcul := ((imp_irpf*dto_irpf)/100);
+         Label15.caption:='IRPF '+floattostr(dto_irpf)+'%';
+         Label23.caption:=FloattostrF(calcul,ffFixed, 12, totDec);
+	 Label25.caption:=FloattostrF(strtofloat(lb_total.caption)-Strtofloat(label23.caption),ffFixed, 12, totDec);
+     	end;	{Irpf}
+
+    end;
+end;
+
+
+procedure TFrmAlbCompra.MostrarClient;
+begin
+  if (DBEdit3.Text<>'') and dGeneral.proveed.Locate('G_COD',DBEdit3.text,[]) then
+  begin
+  centro:=dGeneral.proveed.Fieldbyname('CLI_CEN').asstring;
+  ver_reb:= dGeneral.proveed.fieldbyname('G_VER').asBoolean;
+  edit3.Text:=dGeneral.proveed.FieldByName('G_DES').asstring;
+
+          if not buscar1 then
+          begin
+            edt_dto.text := dGeneral.Proveed.FieldByName('CLI_DTO').asString;
+              if BtnRebut.visible then
+              Taula.fieldbyname('ALB_PAG').asboolean:=dGeneral.proveed.FieldByName('G_mat').asboolean;
+          end;
+
+               if not (btnRebut.visible) and not (buscar1) then
+               begin                {Alb.compra}
+       	       Taula.FieldByName('ALB_PAGO').AssTring:= dGeneral.proveed.FieldByName('CLI_FOR').asstring;
+       	       Taula.FieldByName('ALB_PAG').Asboolean:= True;
+               end
+               else
+               begin   	{ Factura Compra}
+                   if (dGeneral.proveed.fieldbyname('cli_reb').asBoolean=True)
+                      	 and (BtnRebut.visible) then
+                   begin
+        	        if not (buscar1) then
+                        begin
+	       	        Taula.FieldByName('ALB_PAGO').AssTring:= dGeneral.proveed.FieldByName('CLI_FOR').asstring;
+                          if Taula.FieldByName('ALB_PAGO').Asstring='1' then
+                          CheckCont.checked:=True;
+                        end;
+		   Taula.fieldbyname('ALB_ST').asstring:='S';
+                   end;
+               end;
+
+          if (lock) then
+          Exit;
+
+    if not Buscar1 then
+    Taula.FieldByName('ALB_RE').AssTring:= dGeneral.proveed.FieldByName('G_REQ').asstring;
+    end
+    else
+    begin
+      	Missatge(Ms(284)+' '+ dbedit3.text+' '+ Ms(156), Ms(105), Application, mb_ok+mb_iconHand);
+          if dbedit3.enabled then
+          dbedit3.setfocus;
+    end;
+end;
+
+
+
+procedure TFrmAlbCompra.control(Sender: TObject);
+begin
+Edit1.Enabled:=False;
+Dbserie.enabled:=False;
+Ctrl:=True;
+Lock:=false;
+
+MaxIves.clear;
+buscar1:=False;
+Label4.Caption := 'Alta '+ Ms(288);
+panel8.visible:=False;
+VerFac:='';
+    if Edit1.text<>'' then
+    begin
+    btnbuscar.retorna:='';
+    Taula.refresh;
+    buscar1:= Taula.locate( 'Alb_clave', trim(Dbserie.text) + trim(Edit1.text),[]);
+      if buscar1=True then
+      begin
+      checkcont.visible:=False;
+           try
+           Taula.edit;
+           except
+           lock:=True;
+           end;
+	      if lock then
+       	      Missatge(Ms(150)+' '+Ms(157),Ms(105), Application, mb_ok+mb_iconHand);
+		label17.caption:='No Modificable';
+                if (Taula.fieldbyname('ALB_ST').asString='S')
+                  and (BtnDst.visible) {albara a stock}
+                  or (Taula.fieldbyname('ALB_FACT').asstring<>''){facturat}
+                  or (Taula.fieldbyname('ALB_cont').asstring<>'') then
+      	        begin
+	          lock:=True;
+                  panel8.visible:=True;
+                       if (BtnDst.visible) then {albara}
+                       begin
+                           if Taula.fieldbyname('ALB_FACT').asstring<>'' then
+                           begin
+                           label17.caption:=Ms(300)+' No Modificable';
+                           btnDst.visible:=False;
+                           end
+                           else
+                          label17.caption:=Ms(198)+Ms(72)+' No Modificable'
+                       end
+                       else		{Factura}
+                       begin
+                       if (Taula.fieldbyname('ALB_FACT').asstring<>'') then
+                       label17.caption:=Ms(207)+' No Modificable'
+                       else
+                	 begin
+               		 AbreData( TDMConta,DMConta);
+                          if not DmConta.Diario.Locate('Lin_tras','0/'+Dbserie.text+trim(Edit1.text),[]) then
+                          begin
+                             try
+			     Taula.fieldbyname('ALB_CONT').asString:='';
+                             Taula.post;
+                             Taula.edit;
+                             lock:=False;
+		             panel8.visible:=False;
+                	     except
+                             end;
+                          end
+                          else
+                          label17.caption:=Ms(147)+' '+Ms(401)+' '+DmConta.Diario.fields[0].asstring;
+                         CierraData(DMConta);
+                         end;
+                       end;
+	       end;
+
+                if (not lock) and (BtnRebut.visible) then
+		   if ComprovaPAgo(Dmcompras.Facrem,trim(Dbserie.text) + trim(Edit1.text)) then
+		   begin
+                   lock:=True;
+                   panel8.visible:=True;
+                   end;
+                  DBtotal.ReadOnly:=True;
+	            Label4.Caption := Ms(288)+' '+ EDit1.text;
+        	    Dbedit1.text:=taula.fieldbyname('ALB_FEC').asstring;
+		    Dbedit3.text:=taula.fieldbyname('ALB_CLI').asstring;
+        	    editDate1.text:=taula.fieldbyname('ALB_FECF').asstring;
+	            Edit2.text:=Taula.FieldByName('ALB_VEH').AsString;
+      		    Edt_dto.text:=Taula.fieldbyname('ALB_DTO').asstring;
+                    If Taula.FieldByName('ALB_BLAN').AsString<>'' then
+		    Edit4.text:=Taula.FieldByName('ALB_BLAN').AsString;
+    	     MostrarClient;
+                 if (DBtotal.Checked=True) and (factura<>'G_ALBC') then
+	         VerTotal	              {Factura por totales}
+                 else
+                 begin
+	         MostrarLinAlbara(Edit1.Text,Dbserie.Text,False);
+		 Dbedit3.enabled:=False;
+                 end;
+	    end;
+	end;
+
+        if buscar1=False then
+        begin
+        Taula.Append;
+        end;
+end;
+
+
+
+procedure TFrmAlbCompra.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+   	if (key = #13) then
+        begin
+      	GridLin.Enabled := True;
+        perform(wm_nextdlgctl,0, 0);
+        key:= #0;
+	end;
+
+   	if (key = #27) and  not(Dbtotal.focused) then
+	begin
+        { No ha passat per la funció Control }
+           if not(ctrl) then
+        	close
+ 	    else
+                begin
+        	if buscar1=True then
+      		   { ESC a la Capcalera , abans de grabar comprova si es correcta }
+                begin
+            	CapcaleraCorrecte;
+    	           if cap_correcte then
+                   Grabar(0);
+               end
+               else
+               begin
+               { ESC a la Capcalera i com que es una alta Ctrl:=false }
+                ctrl:=false;
+       		Grabar(0);
+               end;
+           end;
+     end;
+end;
+
+
+
+procedure TFrmAlbCompra.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if DBserie.Focused then
+  Exit;
+ 	if (Ord(key) = 40)  then
+	perform(wm_nextdlgctl,0, 0);
+	if (Ord(key) = 38)  then
+	perform(wm_nextdlgctl,1,0);
+	if (ord(Key)=113) and (EditConta1.focused) then
+        BtnBuscar2.SearchBtnClick(Self);
+end;
+
+
+
+procedure TFrmAlbCompra.FormClose(Sender: TObject; var Action: TCloseAction);
+var
+car:Char;
+begin
+tancant:=True;
+    if ctrl then
+    begin
+   CapcaleraCorrecte;
+            if cap_correcte then
+            begin
+   	    car:=#27;
+            GridLinKeyPress(Self,car);
+            end
+            else
+            begin
+            tancant:=False;
+            action:=CaNone;
+            exit;
+            end;
+    end;
+ Maxives.Free;
+ CierraData(DmCompras);
+ Action := caFree;
+end;
+
+
+
+
+procedure TFrmAlbCompra.BtnSalirClick(Sender: TObject);
+begin
+	close;
+end;
+
+
+procedure TFrmAlbCompra.BtnAnularClick(Sender: TObject);
+begin
+if not panel3.enabled then
+Exit;
+   if (edit1.text='') and (ctrl=false) and (factura<>'G_FC') then
+   Begin
+	FrmBorraAlb:=TFrmBorraAlb.create(self);
+	FrmBorraAlb.factura:=factura;
+	  with FrmBorraAlb do
+          try
+	  showmodal;
+    	  finally
+          free;
+	  end;
+   end
+   else
+   begin
+     if (buscar1) then
+     begin
+        if (lock) and  not (btnRebut.visible)
+           or (btnrebut.visible) and (Taula.fieldbyname('ALB_CONT').ASstring='S') then
+        Exit;
+	if missatge(Ms(239)+' '+edit1.text+Ms(217),Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2)=6 then
+   	begin
+    	DBEdit1.OnExit:=nil;
+	Taula.delete;
+        dbserie.Enabled:=True;
+        dbserie.setfocus;
+	end;
+     end;
+end;
+end;
+
+
+
+procedure TFrmAlbCompra.GridLinEnter(Sender: TObject);
+begin
+If (not Ctrl) then
+begin
+Edit1.setfocus;
+Exit;
+end;
+   if Panel9.visible=True then
+   begin
+   EditDate2.setfocus;
+   Exit;
+   end;
+	  CapcaleraCorrecte;
+    if cap_correcte then
+    begin
+            if not lock then
+            Btninf.enabled:=False;
+
+        Panel3.Enabled:=False;
+    	GridLin.Col:=0;
+        GridLin.Row:=1;
+     	KeyPreview:=False;
+	BusquedaArt;
+    end;
+end;
+
+
+procedure TFrmAlbCompra.GridLinKeyPress(Sender: TObject; var Key: Char);
+begin
+        if (key = #27) then
+	begin
+        Key := #0;
+        GridLin.Col:=0;
+        GridLin.Row:=1;
+            	if  not(tancant)  then
+                begin
+               	edt_dto.enabled:=True;
+            	edt_dto.SetFocus;
+                end
+                else
+    	   	Grabar(0);
+       	end;
+
+        if (Gridlin.Col=1) then
+        begin
+        if (key = #9) Then
+   		Gridlin.Col:=2;
+      	key:=#0;
+        Exit;
+        end;
+
+        if (Gridlin.Col=7) then
+        begin
+   	    Gridlin.Col:=10;
+       	key:=#0;
+        Exit;
+        end;
+
+        if (Gridlin.Col=3) then  //envase
+        begin
+   		Gridlin.Col:=4;
+      	key:=#0;
+        Exit;
+        end;
+
+
+        if (key<>#9) and (Gridlin.Cells[0,Gridlin.Row]='') and (Gridlin.Col>0) then
+        begin
+        key:=#0;
+        Gridlin.Col:=0;
+        Exit;
+        End;
+              { Controla que s´entrin numeros,decimal,Supr o el - }
+      	if (not (key in ['0'..'9', DecimalSeparator, #8,'-']))
+              or (GridLin.Col=0) and (key in [ DecimalSeparator,'-']) then
+	 begin
+	 key:=#0;
+	 Exit;
+	 end;
+
+       if Ini_editar=true then
+        { Inicio de la Edición }
+         begin
+         Ini_editar:=false;
+         Gridlin.Cells[Gridlin.Col,Gridlin.Row]:=key;
+         end
+       else
+       begin
+           case Gridlin.Col of
+      	   2 : key:= ValidaNum(key,Gridlin.Cells[Gridlin.Col,Gridlin.Row],0,3);
+           3 : key:= #0;
+	   4: key:= ValidaNum(key,Gridlin.Cells[Gridlin.Col,Gridlin.Row],canDec,canMax);
+           5 : key:= ValidaNum(key,Gridlin.Cells[Gridlin.Col,Gridlin.Row],pvDec,pvMax);
+      	   6: key:= ValidaNum(key,Gridlin.Cells[Gridlin.Col,Gridlin.Row],0,2);
+      	   10: key:= ValidaNum(key,Gridlin.Cells[Gridlin.Col,Gridlin.Row],0,6);
+           end;
+       end;
+end;
+
+
+
+procedure TFrmAlbCompra.GridLinKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+    case key of
+    119: BtnAnulaLinClick(Self);
+     45: BtnInsertClick(Self);
+113,114: begin
+	 if (Gridlin.Col=0)  or (Gridlin.col=10) then
+         begin
+	 if (Gridlin.Col=0) then
+         begin
+             if (key=114) then
+             begin
+             Tag:=strtoint(Dbedit3.text);
+               BtnBuscar.Datasource:= Dgeneral.DATARTPROV;
+     	       BtnBuscar.Camps.Clear;
+   	       BtnBuscar.Camps.Add('+0 '+Ms(0));
+	       BtnBuscar.Camps.Add('+4 '+Ms(34));
+	       BtnBuscar.Field := Dgeneral.ArtProv.fields[4];
+             end
+             else
+             BusquedaArt;
+          end;
+	      key:=0;
+              (Dsource.Dataset).refresh;
+	      BtnBuscar.SearchBtnClick(Self);
+            if btnBuscar.retorna <> '' then
+            begin
+            btnbuscar.retorna:='';
+                if Gridlin.Col=0 then
+                MostrarDescripcioArticle(GridLin.Row,False)
+                else
+                key:=9;
+            end;
+    	end;
+    end;
+
+    end;
+end;
+
+
+procedure TFrmAlbCompra.DBEdit3Enter(Sender: TObject);
+begin
+   BtnBuscar.Datasource:=dGeneral.DataProv;
+   BtnBuscar.Camps.Clear;
+   BtnBuscar.Camps.Add('+0 '+Ms(0));
+   BtnBuscar.Camps.Add('+1 '+Ms(34));
+   BtnBuscar.Camps.Add('+2 '+Ms(2));
+   BtnBuscar.Camps.Add('+7 '+Ms(41));
+   BtnBuscar.Field := dGeneral.Proveed.Fields[1];
+end;
+
+
+procedure TFrmAlbCompra.DBEdit3Exit(Sender: TObject);
+begin
+MostrarClient;
+end;
+
+
+procedure TFrmAlbCompra.Edit1Enter(Sender: TObject);
+begin
+SourceCapcalera;
+end;
+
+
+procedure TFrmAlbCompra.Edit1KeyPress(Sender: TObject; var Key: Char);
+begin
+	if not(key in ['0'..'9',#8]) then
+	key:=#0;
+end;
+
+
+procedure TFrmAlbCompra.Edt_dtoExit(Sender: TObject);
+begin
+try
+strtoFloat(edt_dto.Text);
+except
+Edt_dto.text:='0';
+end;
+ CalcularTotal;
+ VerContado;
+end;
+
+
+procedure TFrmAlbCompra.VerContado;
+begin
+	if (checkCont.Checked=True) and not (lock) then
+        begin            { pago al contado}
+	Panel9.visible:=True;
+	EditDate2.text:= DbEdit1.Text;
+	EditDate2.setfocus;
+        end
+        else
+        Grabar(0);
+end;
+
+
+procedure TFrmAlbCompra.Edt_dtoKeyPress(Sender: TObject; var Key: Char);
+begin
+ 	if (key=#13) then
+    perform(wm_nextdlgctl,0, 0);
+end;
+
+
+procedure TFrmAlbCompra.Edit1KeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+   	if key=113 then
+    btnbuscar.SearchBtnClick(Self);
+end;
+
+
+procedure TFrmAlbCompra.DBEdit3KeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+// Se pulsó la tecla F2 *****
+if key=113 then
+   btnbuscar.SearchBtnClick(Self);
+end;
+
+
+
+procedure TFrmAlbCompra.DBEdit1Error(Sender: TObject);
+begin
+missatge(Ms(204),Ms(105),application,mb_ok+ mb_iconhand);
+cap_correcte:=False;
+end;
+
+
+procedure TFrmAlbCompra.DBEdit1Exit(Sender: TObject);
+begin
+DBedit1.color:=clwhite;
+label11.caption:=Ms(24+DayofWeek(strTodate(dbedit1.text)));
+end;
+
+
+procedure TFrmAlbCompra.BtnHelpClick(Sender: TObject);
+begin
+Application.HelpCommand(help_context,HelpContext);
+end;
+
+
+procedure TFrmAlbCompra.FormCreate(Sender: TObject);
+Begin
+AbreData( TDMcompras,DMCompras);
+  {**** Nº decimals i enter per la Quantitat****}
+  canDec:=bases.empresa.fieldbyname('em_cand').AsInteger;
+  canMax:=canDec+bases.empresa.fieldbyname('em_cane').asinteger;
+  if (canDec>0) then
+  canMax:=canMax+1;
+   {**** Nº decimals i enter per al Preu Compra ****}
+  pvDec:=Bases.empresa.fieldbyname('EM_FCD').AsInteger;
+  pvMax:=pvDec+bases.empresa.fieldbyname('EM_FCE').asinteger;
+    if (pvDec>0) then
+    pvMax:=pvMax+1;
+
+
+if frm_General.Actual then
+begin
+ caption:=Ms(362);
+factura:='G_ALBC';
+Tlineas:= Dmcompras.Albml;
+NomDSource:=Dmcompras.DATALBMC;
+BtnRebut.visible:=False;
+dbTotal.visible:=False;
+fabricaM.Caption:='Stock de '+Ms(343);
+Helpcontext:=801;
+end
+else
+begin
+     if frm_General.Label1.caption<>'' then  {Ejercicio Cerrado}
+     Btnok.Enabled:=False;
+
+caption:=Ms(407)+Ms(396);
+factura:='G_FC';
+Btnimp.visible:=False;
+BtnStock.visible:=False;
+Dbentra.visible:=False;
+panel3.color:=$0089B6F8;
+Tlineas:= Dmcompras.Facml;
+NomDSource:=Dmcompras.DATAFACMC;
+panel6.visible:=True;
+end;
+Inicializar;
+Label1.Caption := MS(150);
+   BtnTools.Hint:=Ms(333)+' Alt-D';
+       Taula:=NomDsource.Dataset as Ttable;
+  cli_req.DataSource:=NomDSource;
+  DBtotal.DataSource:=NomDSource;
+  checkcont.caption:=Ms(75);
+    tancant:=false;
+    Maxives:=TStringList.Create;
+    cap_correcte:=True;
+    Label4.Caption:=Ms(288);
+    GridLin.Cells[0,0]:='Art. Compra';
+    GridLin.Cells[1,0]:=Ms(34);
+    GridLin.Cells[2,0]:='Uni.';
+    GridLin.Cells[3,0]:=Ms(344);
+    GridLin.Cells[4,0]:=Ms(200);
+    GridLin.Cells[5,0]:=Ms(202);
+    GridLin.Cells[6,0]:=Ms(49);
+    GridLin.Cells[7,0]:=Ms(203);
+    GridLin.Cells[8,0]:='Iva';
+    Gridlin.ColWidths[9]:=0;
+    GridLin.Cells[10,0]:='Alm.';
+     DBedit1.Text:=datetostr(date);
+     EditDate1.Text:=datetostr(date);
+
+ if usu_ser<>'' then
+ Bases.Gserie.locate('g_cod',usu_ser,[])
+ else
+ Bases.Gserie.First;
+
+    DbSerie.KeyValue := Bases.Gserie.Fields[0].asString;
+    label14.Caption:=Ms(49);
+    label16.Caption:=Ms(254);
+    Label2.Caption := Ms(197);
+    Label12.Caption := Ms(197)+' Fra';
+    Label3.Caption := Ms(284);
+    label22.caption := MS(253);
+    label26.caption := MS(197);
+    label27.caption := MS(380);
+
+    BtnRebut.Hint := 'Regenerar '+Ms(43);
+    BtnSalir.Hint := Ms(7);
+    BtnInf.Hint := Ms(240)+' Alt-I';
+    BtnOk.Hint:=Ms(179)+' Alt-A';
+    BtnAnular.Hint:= Ms(177)+Ms(288)+' Alt-B';
+    BtnAnulaLin.Hint:= Ms(205)+' F8';
+    BtnInsert.Hint:= Ms(206)+' INS';
+    BtnDst.Hint:=Ms(319);
+Taula1:=dGeneral.DataArt.dataset as ttable;
+end;
+
+
+
+procedure TFrmAlbCompra.BtnAnulaLinClick(Sender: TObject);
+var
+l,i:integer;
+Bus_iva:boolean;
+begin
+If not gridlin.enabled then
+Exit;
+	if Missatge(Ms(205),Ms(105), Application,mb_yesno +mb_iconquestion+ mb_DefButton2)=6 then
+	begin
+    MaxIves.clear;
+  	Gridlin.RemoveRow;
+       	  for i:=1 to gridlin.RowCount-1 do
+          begin
+          Bus_iva:=False;
+          if gridlin.Cells[0,i]<>'' then
+          begin
+       		for l:=0 to MaxIves.count-1 do
+       		begin
+                if MaxIves.strings[l]=gridlin.cells[8,i] then
+       		 Bus_iva:=true;
+                end;
+                if (not bus_iva) and (MaxIves.count<3) then
+	         MaxIves.add(gridlin.cells[8,i]);
+            end;
+            end;
+   	CalcularTotal;
+    end;
+end;
+
+
+
+procedure TFrmAlbCompra.BtnInsertClick(Sender: TObject);
+begin
+If gridlin.enabled=true then
+    if Missatge(Ms(206)+' ?',Ms(105), Application,mb_yesno + mb_iconquestion)=6 then
+    begin
+    Gridlin.InsertRow;
+    end;
+end;
+
+
+
+procedure TFrmAlbCompra.DBSerieEnter(Sender: TObject);
+begin
+Inicializar;
+end;
+
+procedure TFrmAlbCompra.Inicializar;
+begin
+btnDst.visible:=False;
+checkcont.visible:=True;
+Label29.caption:='';
+   	if factura='G_ALBC' then
+	begin
+	btnDst.visible:=True;
+	PonBmp(False);
+	end;
+Panel9.visible:=False;
+CheckCont.Checked:=False;
+DBtotal.ReadOnly:=False;
+EditConta1.Text:='';
+Edit3.Text:='';
+Edit4.Text:='0';
+panel8.visible:=False;
+DBEdit3.OnExit:=DBEdit3Exit;
+DBEdit1.OnExit:=DBEdit1Exit;
+ keypreview:=true;
+edit1.text:='';
+edit2.text:='';
+Edit1.Enabled:=True;
+label11.caption:='';
+   ctrl:=False;
+   buscar1:=false;
+   DBEdit3.text:='';
+   DBEdit3.enabled:=True;
+   GridLin.Enabled := False;
+   edt_dto.enabled := False;
+   edt_dto.Text:='';
+    BorrarCalculs;
+    Gridlin.EmptyAll;
+    GridLin.RowCount := 2;
+end;
+
+
+
+procedure TFrmAlbCompra.GridlinGetCellAlignment(Sender: TObject; ARow,
+  ACol: Integer; var HorAlignment: TAlignment;
+  var VerAlignment: TVerticalAlignment);
+begin
+if Arow=0 then
+HorAlignment:=taCenter
+else
+  begin
+	 if Acol<=1 then
+	 HorAlignment:=taLeftJustify
+	 else
+	 HorAlignment:=taRightJustify;
+  end;
+end;
+
+
+procedure TFrmAlbCompra.GridlinGetCellColor(Sender: TObject; ARow,
+  Acol: Integer; AState: TGridDrawState; ABrush: TBrush; AFont: TFont);
+begin
+    if (Arow=0) then
+    Afont.Color:=CLwhite
+    else
+    begin
+    	    if (Acol=7) then
+	        Begin
+		Afont.Color:=$00000095;
+	        Afont.Style:=[fsbold];
+   	        End
+        	else
+	      	Afont.Color:=ClBlack;
+    if (Acol=3) then
+    Afont.Color:=$000000E8;
+    end;
+
+    if (Arow>0) and (gdFocused in AState)   then
+	begin
+	ABrush.color:=$00D96C00;
+	Afont.Color:=Clwhite;
+    end;
+end;
+
+
+procedure TFrmAlbCompra.GridlinBeforeEdit(Sender: TObject; col, row: Integer);
+begin
+art_ant:=Gridlin.Cells[Col,Row];
+Ini_Editar:=true;
+end;
+
+
+
+procedure TFrmAlbCompra.GridlinAfterEdit(Sender: TObject; col, row: Integer);
+var
+quant:real;
+begin
+Ini_Editar:=false;
+    Case Col of
+       0 :MostrarDescripcioArticle(Row,False);
+       2 :begin
+          Gridlin.Cells[Col,Row]:= FormatNum(2,Gridlin.Cells[Col,Row],0,3);
+          Gridlin.Cells[3,Row]:= FormatNum(2,Gridlin.Cells[3,Row],2,5);
+          quant:= strtofloat(Gridlin.Cells[Col,Row])*strtofloat(Gridlin.Cells[3,Row]);
+          Gridlin.Cells[4,Row]:= FormatNum(2,floattostr(quant),3,9);
+          end;
+       3 : Gridlin.Cells[Col,Row]:= FormatNum(2,Gridlin.Cells[Col,Row],2,5);
+       4 : Gridlin.Cells[Col,Row]:= FormatNum(2,Gridlin.Cells[Col,Row],3,9);
+       7 : Gridlin.Cells[7,Row]:= art_ant;  { tecla supr.}
+       8 : Gridlin.Cells[Col,Row]:= art_ant;  { Iva  }
+       10 : begin
+           Gridlin.Cells[Col,Row]:= copy(Gridlin.Cells[Col,Row],1,6);
+             if ( Gridlin.Cells[Col,Row]<>'') then
+             begin
+	         if (not(dGeneral.Almacen.Locate('G_cod', Gridlin.Cells[Col,Row],[]))) then
+    	         begin
+        	 Missatge( Gridlin.Cells[Col,Row]+'  '+Ms(156), Ms(105), Application, mb_ok+mb_iconHand);
+            	 Gridlin.Cells[Col,Row]:= art_ant;  { almacecén }
+	         end;
+             end;
+           end;
+   end;
+CalcularTotal;
+end;
+
+
+
+procedure TFrmAlbCompra.GridlinSelectCell(Sender: TObject; ACol,
+  ARow: Integer; var CanSelect: Boolean);
+begin
+   if (ACol=0)  or (Acol=10) then
+   begin
+      Case ACol of
+        0 : BusquedaArt;
+       10 : begin
+       	    Dsource := dGeneral.DataAlm;
+	    BtnBuscar.Datasource:= Dsource;
+    	    BtnBuscar.Camps.Clear;
+   	    BtnBuscar.Camps.Add('+0 '+Ms(0));
+	    BtnBuscar.Camps.Add('+1 '+Ms(34));
+	    BtnBuscar.Field := (BtnBuscar.DataSource.DataSet as TTable).Fields[1];
+            end;
+        end;
+   end;
+	if ACol<3 then
+        begin
+              Label29.caption:='';
+ 	        if (Gridlin.Cells[0,Arow]<>'')
+	          and (pos('/',Gridlin.Cells[0,Arow])<>0) then
+                VerTitul(Arow);
+         end;
+end;
+
+
+
+procedure TFrmAlbCompra.VerTitul(Posg:Integer);
+begin
+try	{mostrar el titul de la subcompta}
+    if (dGeneral.Artprov.locate('art_cod'+';'+'art_num',vararrayof([Trim(copy(Gridlin.Cells[0,Posg],1,pos('/',Gridlin.Cells[0,Posg])-1)),Trim(copy(Gridlin.Cells[0,Posg],pos('/',Gridlin.Cells[0,Posg])+1,6))]),[])) then
+    begin
+    DGeneral.Cuenta.locate('G_COD',dGeneral.Artprov.fieldbyname('art_cta').asstring, []);
+           Label29.caption:=dGeneral.Artprov.fieldbyname('art_cta').asstring+' - '+DGeneral.Cuenta.fields[1].asstring;
+    DGeneral.Gcentro.locate('G_COD',dGeneral.Artprov.fieldbyname('art_cen').asstring, []);
+            Label29.caption:=Label29.caption+'       '+dGeneral.Gcentro.fields[0].asstring+' - '+dGeneral.Gcentro.fields[1].asstring;
+    end;
+except
+end;    
+end;
+
+
+procedure TFrmAlbCompra.BusquedaArt;
+begin
+Tag:=2;
+      	Dsource := dGeneral.DataArt;
+     	BtnBuscar.Datasource:= Dsource;
+        BtnBuscar.Camps.Clear;
+     	BtnBuscar.Camps.Add('+0 '+Ms(0));
+        BtnBuscar.Camps.Add('+2 '+Ms(34));
+        BtnBuscar.Field := dGeneral.Articulo.Fields[2];
+end;
+
+
+
+procedure TFrmAlbCompra.btnBuscarClick(Sender: TObject);
+var
+car:Word;
+begin
+    if Gridlin.Focused then
+    begin
+    car:=113;
+    GridLinKeyDown(Self,car,[]);
+    end
+    else
+     if not dbserie.Focused then
+     begin
+          if Edit1.Focused then  {F2 de las fras.}
+          Taula.refresh;
+     btnbuscar.SearchBtnClick(Self);
+     end;
+end;
+
+
+
+
+procedure TFrmAlbCompra.BtnOkClick(Sender: TObject);
+begin
+if not (Edt_dto.focused) and not (Panel9.visible) then
+begin
+CapcaleraCorrecte;
+      if cap_correcte then
+      Grabar(6);
+end;      
+end;
+
+
+
+procedure TFrmAlbCompra.BtnStockClick(Sender: TObject);
+begin
+PonBmp(True);
+end;
+
+
+procedure TFrmAlbCompra.PonBmp(Grabo:Boolean);
+begin
+   BtnStock.caption:='Control Stock NO';
+ if grabo then
+ begin
+ Bases.Acceso.Edit;
+ Bases.Acceso.fieldbyname('Em_st').asBoolean:=not(Bases.Acceso.fieldbyname('Em_st').asBoolean);
+ Bases.acceso.Post;
+ end;
+   if Bases.Acceso.fieldbyname('Em_st').asBoolean then
+   BtnStock.caption:='CREAR Stock';
+end;
+
+
+procedure TFrmAlbCompra.BtnDstClick(Sender: TObject);
+var
+clave:string;
+begin
+if missatge(Ms(319)+'?',Ms(105),application,mb_yesno +MB_ICONQUESTION)=mrNo then
+Exit;
+	try
+	Taula.Edit;
+  	Clave:= dbSerie.Text + Trim(Edit1.Text);
+	FrmActAlm.StLinea(Clave,'S',Tlineas);    {Realiza el Stock}
+	Taula.fieldbyname('Alb_st').asstring:='';
+	Taula.post;
+	Missatge(Ms(144), Ms(105), Application, mb_ok+mb_iconInformation);
+	Grabar(0);
+	except
+	Missatge(Ms(231), Ms(105), Application, mb_ok+mb_iconInformation);
+	end;
+end;
+
+
+procedure TFrmAlbCompra.BtnInfClick(Sender: TObject);
+begin
+if (Edit1.text<>'') and not (lock) then
+Exit;
+
+FrmImpriAlb:=TfrmImpriAlb.create(self);
+FrmImpriAlb.factura:=factura;
+if (Edit1.text<>'')  then
+begin
+FrmImpriAlb.Boxserie.checked:=False;
+FrmImpriAlb.DBSerie.KeyValue:=DBserie.KeyValue;
+FrmImpriAlb.Edit1.text:=Edit1.text;
+FrmImpriAlb.Edit2.text:=Edit1.text;
+end;
+   with FrmImpriAlb do
+        try
+        showmodal;
+        finally
+        free;
+        end;
+end;
+
+
+procedure TFrmAlbCompra.MenuLineaChange(Sender: TObject; Source: TMenuItem;
+  Rebuild: Boolean);
+begin
+   if btnRebut.visible then
+   begin
+   MenuLinea.Items[0].caption:=Gridlin.Cells[9,Gridlin.Row];
+   Exit;
+   end;
+	MenuLinea.Items[0].Checked := True;
+        if Gridlin.Cells[9,Gridlin.Row]='' then
+	MenuLinea.Items[0].Checked := False;
+end;
+
+
+procedure TFrmAlbCompra.FabricaMClick(Sender: TObject);
+begin
+   if btnRebut.visible then
+   Exit;
+MenuLinea.Items[((Sender As TMenuItem).Tag)-1].Checked:=not(MenuLinea.Items[((Sender As TMenuItem).Tag)-1].Checked);
+     if MenuLinea.Items[((Sender As TMenuItem).Tag)-1].Checked then
+     Gridlin.Cells[9,Gridlin.Row]:='S'
+     else
+     Gridlin.Cells[9,Gridlin.Row]:='';
+end;
+
+
+procedure TFrmAlbCompra.BtnToolsClick(Sender: TObject);
+begin
+if (ctrl) then
+begin
+FrmConFacm:=TFrmconFacm.create(self);
+   with FrmConFacm do
+   try
+      If factura='G_ALBC' then
+      begin
+      Dbedit9.DataSource:=DmCompras.DATALBMC;
+      DbPago.DataSource:=DmCompras.DATALBMC;
+      panel1.visible:=True;
+      end;
+   Showmodal;
+   finally
+   free;
+   end;
+end;
+end;
+
+
+procedure TFrmAlbCompra.BtnRebutClick(Sender: TObject);
+begin
+if (Ctrl) and (buscar1=True) then
+begin
+if missatge(BtnRebut.Hint+' ?',Ms(105),application,mb_yesno +mb_iconquestion)<>6 then
+Exit;
+   if ComprovaPAgo(Dmcompras.Facrem,trim(Dbserie.text) + trim(Edit1.text)) then
+   Exit;
+      CreaPAgo(Taula,Dmcompras.Facrem,'','');
+      Missatge(Ms(115),Ms(105), Application, mb_ok+mb_iconInformation);
+      Lock:=True;
+      Grabar(0);
+end;
+end;
+
+
+procedure TFrmAlbCompra.DBtotalExit(Sender: TObject);
+begin
+ if (DbTotal.Checked=True) and (Ctrl) then
+ PorTotales;
+end;
+
+
+procedure TFrmAlbCompra.DBtotalEnter(Sender: TObject);
+begin
+if not Ctrl then
+Edit1.setfocus
+else
+CapcaleraCorrecte;
+end;
+
+
+procedure TFrmAlbCompra.Edit4KeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+Key:=0;
+end;
+
+procedure TFrmAlbCompra.Edit4KeyPress(Sender: TObject; var Key: Char);
+begin
+key:=#0;
+end;
+
+
+procedure TFrmAlbCompra.Edit4Change(Sender: TObject);
+begin
+CalcularTotal;
+end;
+
+
+procedure TFrmAlbCompra.BtnCuadreClick(Sender: TObject);
+begin
+if not dbtotal.Checked then
+panel7.visible:=True;
+end;
+
+
+
+procedure TFrmAlbCompra.DBSerieExit(Sender: TObject);
+begin
+edit1.setfocus;
+end;
+
+procedure TFrmAlbCompra.EditDate1Enter(Sender: TObject);
+begin
+KeyPreview:=True;
+end;
+
+procedure TFrmAlbCompra.EditConta1Enter(Sender: TObject);
+begin
+    BtnBuscar2.Camps.clear;
+    BtnBuscar2.Datasource:= DGeneral.DataCuenta;
+    BtnBuscar2.Camps.Add('+0 '+Ms(0));
+    BtnBuscar2.Camps.Add('+1 '+Ms(36));
+    BtnBuscar2.Camps.Add('+2 '+Ms(2));
+    BtnBuscar2.Field := DGeneral.Cuenta.Fields[1];
+end;
+
+
+procedure TFrmAlbCompra.EditConta1Exit(Sender: TObject);
+begin
+ if (EditConta1.text='') then
+ begin
+ EditDate2.setfocus;
+ Exit;
+ end;
+   if not(DGeneral.Cuenta.locate('G_COD',editConta1.text, [])) then
+   begin
+   Missatge(editconta1.text+' '+Ms(156),Ms(105),Application, mb_ok+mb_iconstop);
+   editConta1.setfocus;
+   end
+   else
+	begin
+   	label28.caption:=DGeneral.Cuenta.fields[1].asstring;
+	Grabar(0);
+	end;
+end;
+
+
+procedure TFrmAlbCompra.Edit2Exit(Sender: TObject);
+begin
+if not buscar1 then
+Editdate1.text:=Dbedit1.text;
+end;
+
+
+procedure TFrmAlbCompra.Panel9Enter(Sender: TObject);
+begin
+Label28.caption:='';
+end;
+
+
+procedure TFrmAlbCompra.DBSerieKeyPress(Sender: TObject; var Key: Char);
+begin
+key:=#0;
+end;
+
+procedure TFrmAlbCompra.btnimpClick(Sender: TObject);
+begin
+if BtnImp.caption='IMP' then
+BtnImp.caption:=''
+else
+BtnImp.caption:='IMP';
+end;
+
+
+procedure TFrmAlbCompra.ImpreTinta;
+var
+aQRepAlbara:TQRAlbara;
+begin
+aQRepAlbara:=TQRAlbara.Create(Self);
+    with aQRepAlbara do
+    begin
+    QRLabel8.Caption:='F.'+UPPERCASE(Ms(43));
+    QRLabel10.Caption:=uppercase(Ms(197));
+    QRLabel17.Caption:=uppercase(Ms(198));
+    QRLabel21.Caption:=dbedit1.text+' '+Ms(24+DayofWeek(strtodate(dbedit1.text)));
+    QRLabel3.Caption:=COPY(UPPERCASE(Ms(200)),1,5)+'.';
+    QRLabel2.Caption:=UPPERCASE(Ms(284));
+    QRLabel1.Caption:=UPPERCASE(Ms(34));
+     QRLabel11.Caption:=UPPERCASE(Ms(182));
+     QRLabel12.Caption:=Ms(214);
+   Bases.queryCli.sql.clear;
+   Bases.Querycli.SQL.Add('SELECT * from albml WHERE LIN_clave="'+dbserie.Text+edit1.text+'"');
+   Bases.Querycli.open;
+   Preview;
+   Bases.QueryCli.Close;
+   Free;
+   end;
+end;
+
+
+end.
+

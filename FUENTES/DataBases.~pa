@@ -1,0 +1,1770 @@
+unit DataBases;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids, BDE;
+
+
+type
+  TBases = class(TDataModule)
+    DATADIV: TDataSource;
+    GDIVISA: TTable;
+    DataIVA: TDataSource;
+    TIVA: TTable;
+    EMPRESA: TTable;
+    DATAEMP: TDataSource;
+    Query1: TQuery;
+    DataSource1: TDataSource;
+    DATAACCESO: TDataSource;
+    acceso: TTable;
+    Database1: TDatabase;
+    BatchMove1: TBatchMove;
+    TaulaOrigen: TTable;
+    TaulaDesti: TTable;
+    QueryCli: TQuery;
+    DSCli: TDataSource;
+    Query3: TQuery;
+    DataSource3: TDataSource;
+    ALBTMP: TTable;
+    DataTmp: TDataSource;
+    FORMATO: TTable;
+    DATFORMA: TDataSource;
+    Code: TTable;
+    DataCode: TDataSource;
+    GSERIE: TTable;
+    DataGSerie: TDataSource;
+    GIMPRES: TTable;
+    DataGimpres: TDataSource;
+    Usuario: TTable;
+    DataUsuario: TDataSource;
+    BALANCE: TTable;
+    DataBal: TDataSource;
+    BALANCENOM: TStringField;
+    BALANCEBAL_TIP: TStringField;
+    BALANCEBAL_COD: TStringField;
+    BALANCEBAL_NOM: TStringField;
+    BALANCEBAL_CTA: TStringField;
+    BALANCEBAL_LIS: TStringField;
+    BALANCEBAL_MOD: TSmallintField;
+    BALANCEBAL_FOR: TStringField;
+    BALANCEBAL_NIV: TSmallintField;
+    BALANCEBAL_DES: TSmallintField;
+    BALANCEBAL_AC: TStringField;
+    BALANCESITUACIO: TStringField;
+    BDIARIO: TTable;
+    DataBdiario: TDataSource;
+    BALANCEBAL_IMP1: TFloatField;
+    BALANCEBAL_IMP2: TFloatField;
+    Database2: TDatabase;
+    BTITULO: TTable;
+    DataBTitulo: TDataSource;
+    TRASAPUN: TTable;
+    DataTrasapun: TDataSource;
+    Monitor: TTable;
+    DataMonitor: TDataSource;
+    TMPELAB: TTable;
+    DataTmpElab: TDataSource;
+    GSERIEG_COD: TStringField;
+    GSERIEG_DES: TStringField;
+    GSERIEG_IVA: TBooleanField;
+    GSERIEG_ALB: TIntegerField;
+    GSERIEG_FAC: TIntegerField;
+    GSERIEG_ALBC: TIntegerField;
+    GSERIEG_FACC: TIntegerField;
+    GSERIEG_FC: TIntegerField;
+    GSERIEG_TAR: TBooleanField;
+    EMPRESAEM_COD: TStringField;
+    EMPRESAEM_ANY: TStringField;
+    EMPRESAEM_NOM: TStringField;
+    EMPRESAEM_TIT: TStringField;
+    EMPRESAEM_DIR: TStringField;
+    EMPRESAEM_POB: TStringField;
+    EMPRESAEM_PRO: TStringField;
+    EMPRESAEM_POS: TStringField;
+    EMPRESAEM_TE1: TStringField;
+    EMPRESAEM_TE2: TStringField;
+    EMPRESAEM_FAX: TStringField;
+    EMPRESAEM_DNI: TStringField;
+    EMPRESAEM_IDI: TSmallintField;
+    EMPRESAEM_IMP: TIntegerField;
+    EMPRESAEM_DEC: TSmallintField;
+    EMPRESAEM_CANE: TSmallintField;
+    EMPRESAEM_CAND: TSmallintField;
+    EMPRESAEM_PVE: TSmallintField;
+    EMPRESAEM_PVD: TSmallintField;
+    EMPRESAEM_ACOP: TIntegerField;
+    EMPRESAEM_FCOP: TIntegerField;
+    EMPRESAEM_FC: TIntegerField;
+    EMPRESAEM_MAIL: TStringField;
+    EMPRESAG_IMAG: TStringField;
+    EMPRESAG_ASIA: TIntegerField;
+    EMPRESAG_ASIB: TIntegerField;
+    EMPRESAG_APUA: TIntegerField;
+    EMPRESAG_APUB: TIntegerField;
+    EMPRESAG_FEI: TDateField;
+    EMPRESAG_FEF: TDateField;
+    EMPRESAG_FEC: TDateField;
+    EMPRESAEM_CTA: TStringField;
+    EMPRESAEM_CEN: TBooleanField;
+    EMPRESAEM_ENV: TBooleanField;
+    EMPRESAEM_FCE: TIntegerField;
+    EMPRESAEM_FCD: TIntegerField;
+    GSERIEG_NOMF: TStringField;
+    AVISO: TTable;
+    DataAviso: TDataSource;
+
+   procedure BasesCreate(Sender: TObject);
+   procedure Establecerconfi(Param: string; Value: string);
+    procedure TIVABeforePost(DataSet: TDataSet);
+    procedure GIMPRESBeforePost(DataSet: TDataSet);
+    procedure GIMPRESBeforeDelete(DataSet: TDataSet);
+    procedure UsuarioBeforePost(DataSet: TDataSet);
+    procedure BALANCECalcFields(DataSet: TDataSet);
+    procedure GDIVISAAfterPost(DataSet: TDataSet);
+    procedure GSERIEAfterPost(DataSet: TDataSet);
+    procedure GIMPRESAfterPost(DataSet: TDataSet);
+    procedure AVISOAfterPost(DataSet: TDataSet);
+
+  private
+    { Private declarations }
+	OldNetDir,Codip:string;
+  public
+    { Public declarations }
+	entrat:boolean;
+ 	Function  CrearDbfs(emp_act:string;any_Act:string):boolean;
+	Procedure CanviAlias(path_treball:string);
+	Procedure CanviIdi;
+        Procedure CreaStruc(var Table:TTable; nom:string;crea:boolean;Table1:string);
+	procedure Revisar(var Table:TTable);
+        function ComprovarCodi:boolean;
+  end;
+
+var
+ Bases: TBases;
+ TotDec:integer;
+ Siac_cli,usu_ser,unitat,unitat1,any_act,path_treball,emp_act,nom_act:string;
+    mon_act:String;
+    servidor:boolean;
+
+implementation
+
+uses General,Gformato,Empresas,Acceso,Utils,Idiomas,Ucrear,
+DmGeneral, DmContab, DmAlbara, DmCompra;
+
+{$R *.DFM}
+
+
+
+function TBases.ComprovarCodi:boolean;
+var
+Total,Codi2,dni:string;
+dni_per:integer;
+Codi,formu:real;
+begin
+Result:=True;
+Total:='';
+try
+dni:=Trim(Code.fieldbyname('Em_dni').asstring);
+{ Desencripta el código de seguridad o cliente }
+Codip:=Trim(Code.fieldbyname('EM_COD').asstring);
+Codip:= Decript( Codip,Clave);
+dni_per:=strtoint(copy(dni,4,4));
+ siac_cli:=Copy(Codip,15,3);
+codi2:=Copy(Codip,7,3);
+Codi:=strToint(Copy(Codip,1,3)+codi2);
+Formu:=(Codi*(dni_per+25)/15)/1000;
+Total:=FloatToStrF(Formu,ffFixed, 10, 0);
+except
+end;
+	if Total<>'1000' then
+	Result:=False;
+end;
+
+
+
+procedure TBases.BasesCreate(Sender: TObject);
+begin
+    { ******** Creación c:\facwin\Acceso.db ********
+   Configuración RED }
+
+   idioma:='Castella';   //sirve para la pantalla Acceso
+   if unitat1='' then
+   GetDir(0,unitat1);     { Unidad donde esta el cliente }
+
+    { BORRA LOS LCK DEL directorio Facwin del CLIENTE }
+    deletefile(unitat1+'\PARADOX.LCK');
+    deletefile(unitat1+'\PDOXUSRS.LCK');
+
+
+    if not fileexists( unitat1+'\acceso.db') then
+    begin
+    Establecerconfi('\SYSTEM\INIT\;LOCAL SHARE','TRUE');
+    Establecerconfi('\SYSTEM\INIT\;MAXFILEHANDLES','110');
+    Establecerconfi('\SYSTEM\INIT\;DEFAULT DRIVER','PARADOX');
+    Establecerconfi('\DRIVERS\PARADOX\INIT\;NET DIR','C:\FACWIN');
+    Establecerconfi('\DRIVERS\PARADOX\TABLE CREATE\;BLOCK SIZE','32768');
+
+       	with acceso do
+        begin
+	Close;
+        TableName :=unitat1+'\acceso';
+        TableType := ttParadox;
+       		with FieldDefs do
+           	begin
+           	Clear;
+        	Add('EM_DIR',ftString,3,false);
+   	        Add('EM_SER',ftBoolean,0,false);
+   	        Add('EM_ANY',ftString,5,false);
+   	        Add('EM_EMP',ftString,4,false);
+   	        Add('EM_LET',ftString,40,false);
+   	        Add('EM_SIZE',ftString,2,false);
+	        Add('EM_IMP',ftboolean,0,false);
+                Add('EM_ST',ftboolean,0,false);
+        	end;
+               CreateTable;
+               Open;
+               Insert;
+               Post;
+          end;
+    end
+    else
+    begin
+    Acceso.TableName :=unitat1+'\acceso.db';
+    acceso.open;
+    end;
+
+
+   {  CREA ARxiu Temporal al Directori \facwin}
+   if (not(FileExists(Unitat1+'\ALBTMP.db'))) then
+   begin
+       	with Albtmp do
+        begin
+        close;
+        Albtmp.Tablename:=Unitat1+'\Albtmp.db';
+       		with FieldDefs do
+           	begin
+       	   	Clear;
+                Add('lin_doc',ftInteger,0,false);
+    	        Add('lin_tot4',ftFloat,0,false);
+                Add('lin_art',ftInteger,0,false);
+                Add('lin_des',ftString,27,false);
+                Add('lin_des1',ftString,30,false);
+               	Add('lin_can',ftFloat,0,false);
+                Add('lin_dev',ftFloat,0,false);
+               	Add('lin_can2',ftFloat,0,false);
+                Add('lin_dev2',ftFloat,0,false);
+                Add('lin_pre',ftFloat,0,false);
+                Add('lin_iva',ftFloat,0,false);
+                Add('lin_dto',ftInteger,0,false);
+              	Add('lin_imp',ftFloat,0,false);
+	        Add('lin_tot1',ftFloat,0,false);
+                Add('lin_fec',ftDate,0,false);
+       	        Add('lin_cli',ftInteger,0,false);
+               	Add('lin_tot2',ftFloat,0,false);
+                Add('lin_gru1',ftInteger,0,false);
+                Add('lin_tot3',ftFloat,0,false);
+                Add('lin_artp',ftInteger,0,false);
+       	        Add('LIN_CLAVE',ftString,12,false);
+	        Add('lin_des2',ftString,25,false);
+                Add('lin_raz',ftString,35,false);
+       	        Add('ALB_VIA',ftString,1,false);
+                Add('lin_numc',ftInteger,0,false);
+               	Add('LIN_UNI',ftFloat,0,false);
+               	Add('LIN_UNI1',ftFloat,0,false);
+               	Add('LIN_UNI2',ftFloat,0,false);
+		Add('LIN_EN1',ftFloat,0,false);
+                Add('LIN_CAR',ftString,1,false);
+       	        IndexDefs.Clear;
+        	end;
+              CreateTable;
+          end;
+    end;
+
+
+ { Si no Existe Acceso, pide dirección/Servidor o unitat es nil }
+ Acceso.first;
+  if (acceso.Fields[0].AsString='') then
+  MostrarPAnt(TfrmAcceso);
+
+ { Sempre col.loca el BDE NET DIR }
+ Establecerconfi('\DRIVERS\PARADOX\INIT\;NET DIR',Acceso.fieldbyname('em_dir').asstring+'\FACWIN');
+
+ if pos( 'FACWIN', OldNetDir) = 0 then	 {net dir diferent el fa sortir i aixi tornar a obrir el BDE al entrar }
+ begin
+ showmessage('Creando Archivo de Configuración, Reintente');
+ Acceso.close;
+ halt;
+ end;
+
+      if (FileExists(Acceso.fieldbyname('em_dir').asstring+'\siac\Code.db'))
+	    and (Trim(acceso.fieldbyname('em_dir').asstring)<>'C:') then
+        begin
+        Code.TableName := acceso.fieldbyname('em_dir').asstring+'\siac\Code.db';
+
+        try
+        Code.open;
+        except
+        on E:Exception do
+        showmessage(E.Message);
+        end;
+
+	   if (ComprovarCodi) and (strtoint(Copy(codip,13,1))>5) then
+           begin
+           Showmessage('Este Usuario no es un Puesto de red');
+	   halt;
+           end;
+        Code.close;
+       end;
+
+     unitat:=acceso.fieldbyname('em_dir').asstring;
+     servidor:=acceso.fieldbyname('em_ser').value;
+
+     { Borra los archivos LCK del directorio SIAC }
+     deletefile(unitat+'\siac\PARADOX.LCK');
+     deletefile(unitat+'\siac\PDOXUSRS.LCK');
+
+    try
+    chdir(unitat+'\facwin');
+    entrat:=true;
+    except
+    missatge(unitat+'\facwin No Preparada',Ms(105),application,mb_ok+mb_iconexclamation);
+    entrat:=false;
+    end;
+
+  if entrat then
+  begin
+  Code.TableName := unitat+'\siac\Code.db';
+    if not fileexists(unitat+'\siac\Code.db') then
+    begin                   { Crea Archivo Code.db }
+        try
+     	mkdir(unitat+'\siac');
+        except
+        end;
+
+        with Code do
+        begin
+        close;
+         	with FieldDefs do
+           	begin
+            	Clear;
+	        Add('EM_DNI',ftString,12,false);
+                Add('EM_COD',ftString,20,false);
+                Add('EM_CON',ftString,6,false);
+        	end;
+               CreateTable;
+               Open;
+               Insert;
+               Post;
+         end;
+     end
+     else
+     Code.open;
+
+         Monitor.TableName := unitat+'\facwin\Monitor.db';
+      if not fileexists(unitat+'\facwin\Monitor.db') then
+      begin
+	  with Monitor do
+          begin
+	      close;
+               	with FieldDefs do
+           	begin
+            	Clear;
+    	        Add('M_NU',ftString,30,false);
+                Add('M_CE',ftString,20,false);
+                Add('M_CO',ftString,6,false);
+        	end;
+               CreateTable;
+               Open;
+               Append;
+		fields[0].value:=1;
+	        fields[1].value:=4;
+               Post;
+          end;
+    end
+    else
+    Monitor.Open;
+
+
+  GImpres.DatabaseName :=unitat+'\facwin';
+  try
+  GImpres.Open;
+  except
+  Missatge('Gimpres '+Ms(156),Ms(105),application,mb_ok+ mb_iconexclamation);
+  end;
+
+  { ¿ Balance/BDIARIO/BTITULO en el directorio Central ?}
+  Balance.DatabaseName :=unitat1;
+  Bdiario.DatabaseName :=unitat+'\facwin';
+  Btitulo.DatabaseName :=unitat+'\facwin';
+  try
+  Balance.Open;
+  Bdiario.Open;
+  Btitulo.Open;
+  except
+  Missatge('Balance/Títulos/Tipo Apunte '+Ms(156),Ms(105),application,mb_ok+ mb_iconexclamation);
+  end;
+        TrasApun.Tablename:=Unitat1+'\Trasapun.db';      {Contabilidad}
+     if not FileExists(Unitat1+'\trasapun.db') then
+     CreaStruc(Bases.Trasapun,'trasapun.db',False,'trasapun');
+	  try
+          Trasapun.open;
+          except
+          end;
+
+
+	        { Empresas  }
+	    Empresa.TableName := unitat+'\facwin\empresa.db';
+    if not fileexists(unitat+'\facwin\empresa.db') then
+    begin
+    CreaStruc(Bases.Empresa,empresa.Tablename,False,'empresa');
+         empresa.Open;
+         MostrarPAnt(TfrmEmpresa);
+    end
+    else
+    try
+    empresa.Open;
+    except
+    Revisar(empresa);
+    end;
+
+	        { Usuario   }
+           Usuario.DatabaseName :=unitat+'\facwin';
+	        if (not(FileExists
+                (unitat+'\facwin\Usuario.db'))) then
+		begin
+       		     with Usuario do
+	    	     begin
+      			with FieldDefs do
+		        begin
+        	       	 Clear;
+		         Add('G_COD',ftSmallInt,0,false);
+  	    	         Add('G_DES',ftString,25,false);
+  	    	         Add('G_CLAU',ftString,10,false);
+  	    	         Add('G_AC',ftString,254,false);
+  	    	         Add('G_EN',ftBoolean,0,false);
+			 Add('G_SER',ftString,1,false);
+		       	end;
+        	        CreateTable;
+        	     end;
+		  end;
+		  usuario.Open;
+
+
+		    { Avisos  }
+	    Aviso.TableName := unitat+'\facwin\aviso.db';
+    if not fileexists(unitat+'\facwin\aviso.db') then
+    begin
+    CreaStruc(Bases.Aviso,Aviso.Tablename,False,'aviso');
+    Aviso.Open;
+    end
+    else
+    Aviso.Open;
+
+
+    {  Busca l'empresa Activa AL Acceso }
+    if  ( trim(Acceso.fieldbyname('em_any').asstring)='')
+    	or ( trim(Acceso.fieldbyname('em_emp').asstring)='') then
+    begin
+        if Empresa.Recordcount=0 then
+    	MostrarPAnt(TfrmEmpresa);
+    Acceso.Edit;
+    Acceso.fieldbyname('em_any').asstring:=Empresa.fieldbyname('em_any').asstring;
+    Acceso.fieldbyname('em_emp').asstring:=Empresa.fieldbyname('em_cod').asstring;
+    Acceso.Post;
+    end;
+      any_act:=Acceso.fieldbyname('em_any').asstring;
+      emp_act:=Acceso.fieldbyname('em_emp').asstring;
+	FORMATO.DatabaseName := unitat+'\facwin';
+
+    path_treball:=unitat+'\facwin\'+emp_act+'\'+any_act;
+
+      {Borra los archivos LCK }
+     deletefile(unitat+'\facwin\'+emp_act+'\PARADOX.LCK');
+     deletefile(unitat+'\facwin\'+emp_act+'\PDOXUSRS.LCK');
+
+     deletefile(Path_treball+'\PARADOX.LCK');
+     deletefile(Path_treball+'\PDOXUSRS.LCK');
+
+      CanviAlias(path_treball);
+      CanviIdi;
+     Creardbfs(emp_act,any_act);
+     chdir(unitat+'\facwin');
+end;
+end;
+
+
+
+
+Procedure Tbases.CanviAlias(path_treball:string);
+begin
+      Database1.Close;
+      Database1.Params.Values['path']:=path_treball;
+      Database1.Open;
+      Database2.Close;
+      Database2.Params.Values['path']:=unitat+'\facwin\'+emp_act;
+      Database2.Open;
+end;
+
+
+
+Procedure Tbases.CanviIdi;
+begin
+ {  Busca l'empresa actual i defineix l'idioma  }
+ if empresa.Locate('em_cod'+';'+'em_any',vararrayof([emp_act,any_act]),[loCaseInsensitive]) then
+ begin
+ {  Busca l'empresa actual i defineix l'idioma  }
+	nom_act:=bases.empresa.fieldbyname('em_nom').asstring;
+	mon_act:=bases.empresa.fieldbyname('em_imp').asstring;
+         TotDec:=bases.empresa.fieldbyname('em_dec').asInteger;
+	frm_general.caption:=' '+emp_act+' - '+bases.empresa.fieldbyname('em_nom').asstring+' - '+any_Act;
+
+	If empresa.fieldbyname('g_imag').asstring<>'' then
+        try
+       	frm_general.imMDIBkg1.Bitmap.LoadFromFile(empresa.fieldbyname('g_imag').asstring);
+        except
+        end;
+	frm_general.BarraHint.Panels[7].Text:=unitat;
+
+     	if (Empresa.fieldbyname('G_ASIB').AsInteger>0) then
+	Frm_general.label1.caption:=Ms(116)+' '+Ms(222)+' '+Acceso.fieldbyname('EM_ANY').asstring
+	else
+  	Frm_general.label1.caption:='';
+
+     if Empresa.fieldbyname('em_idi').asinteger=2 then
+     idioma :='Catala'
+     else
+     idioma :='Castella';
+ end;
+end;
+
+
+
+
+Function Tbases.Creardbfs(emp_act:string;any_Act:string):boolean;
+var
+path:string;
+iva:Integer;
+begin
+ result:=true;
+	{ si no existe el directorio path lo crea }
+  	try
+        chdir(unitat+'\facwin\'+emp_act);
+        except
+	mkdir(unitat+'\facwin\'+emp_act);
+	end;
+    path:=unitat+'\facwin\'+emp_act+'\'+any_act;
+    try
+    chdir(path);
+    except
+    mkdir(path);
+    end;
+
+
+    if not(FileExists(path+'\tiva.db')) then
+    begin
+    CreaStruc(Bases.TIVA,'tiva.db',False,'tiva');
+        with Bases.TIVA do
+        begin
+    	Open;
+            for iva:=1 to 4 do
+            begin
+       	    append;
+            fields[0].value:=iva;
+                  case iva of
+                  1:begin
+	            fields[1].AsString:='I.V.A al 4';
+    		    fields[2].value:=4;
+	            Fields[3].value:=0.50;
+                    end;
+                 2: begin
+        	    fields[0].value:=2;
+	            fields[1].AsString:='I.V.A al 7';
+		    fields[2].value:=7;
+	            fields[3].value:=1;
+                    end;
+                 3: begin
+	            fields[1].AsString:='I.V.A al 16';
+		    fields[2].value:=16;
+	            fields[3].value:=4;
+        	    fields[4].asString:='477000016';
+       		    fields[5].asString:='477000016';
+        	    fields[6].asString:='472000016';
+                    end;
+                4: begin
+        	    fields[0].value:=4;
+	            fields[1].AsString:='I.V.A. al 0';
+      		    fields[2].assTring:='0';
+                   end;
+              end;
+                     if iva<>3 then
+                     begin
+	       	     fields[4].asString:='47700000'+Fields[2].asstring;
+       		     fields[5].asString:='47700000'+Fields[2].asstring;
+        	     fields[6].asString:='47200000'+Fields[2].asstring;
+                     end;
+            fields[7].asString:='631000001';
+            Post;
+           end;
+        end;
+    end
+    else
+        try
+        TIVA.Open;
+        except
+	Revisar(Tiva);
+    end;
+
+
+            if not(FileExists(path+'\Gdivisa.db')) then
+	begin
+    	CreaStruc(Bases.gDivisa,'GDivisa.db',False,'gdivisa');
+            with Bases.gDivisa do
+    	    begin
+       		Open;
+	        Append;
+	        Fields[0].AsInteger:=1;
+		Fields[1].Asstring:='PESETA';
+           	Fields[2].Asstring:='PTS';
+           	Fields[3].Asstring:='1';
+	        Post;
+	        Append;
+	        Fields[0].asInteger:=2;
+		Fields[1].asstring:='EURO';
+           	Fields[2].asstring:='EUROS';
+		Fields[3].asfloat:=strtofloat('166'+DecimaSeparator+'386');
+		Fields[4].ASstring:='2';
+	        Post;
+      	    end;
+        end
+        else
+        try
+        Gdivisa.Open;
+        except
+		Revisar(Gdivisa);
+        end;
+
+
+  if not(FileExists(path+'\TMPELAB.db')) then
+  CreaStruc(Bases.TmpElab,'TmpElab.db',False,'TmpElab');
+
+
+ { Creación de los Datamodules y apertura Tablas }
+   AbreData( TDGeneral,DGeneral) ;
+ { Creación de los Datamodules y apertura Tablas }
+    AbreData( TDmConta,DmConta) ;
+    CierraData( DmConta);
+ { Creación de los Datamodules y apertura Tablas }
+    AbreData(TDMalbaran,DMAlbaran);
+    CierraData(DmAlbaran);
+ { Creación de los Datamodules y apertura Tablas }
+    AbreData( TDMcompras,DMCompras);
+    CierraData(DmCompras);
+
+        if not(FileExists(path+'\GSERIE.db')) then
+        begin
+        CreaStruc(Gserie,'Gserie.db',False,'Gserie');
+	gserie.Open;
+        gserie.append;
+        gserie.fields[0].value:='A';
+    	gserie.fields[1].value:='NORMAL';
+    	gserie.fieldByname('G_iva').asboolean:=True;
+        gserie.Post;
+        gserie.append;
+        gserie.fields[0].value:='B';
+    	gserie.fields[1].value:='ESPECIAL';
+    	gserie.fieldByname('G_iva').asboolean:=False;
+        gserie.Post;
+        end
+        else
+       	 try
+         Gserie.Open;
+         except
+         Revisar(Gserie);
+         end;
+end;
+
+
+
+Procedure TBases.CreaStruc(var Table:TTable; nom:string;crea:boolean;Table1:string);
+var
+l:Integer;
+path:string;
+nom_buscar:string;
+begin
+nom_buscar:=nom;
+
+   if Table.DatabaseName<>'' then
+   begin
+      if uppercase(Table.DatabaseName)='FACEMP' then
+      path:=unitat+'\facwin\'+emp_act
+      else
+      path:=path_treball;
+   nom_buscar:=path+'\'+nom;
+   end;
+      if (uppercase(nom)='TRASAPUN.DB') or (uppercase(nom)='EMPRESA.DB') then
+      nom_buscar:=unitat1+'\'+nom;
+
+   Table1:=uppercase(Table1);
+
+    if (not(FileExists(nom_buscar))) or crea then
+    begin
+       	with table do
+        begin
+            Close;
+       	        if Table.DatabaseName='' then
+	        TableName :=nom_buscar
+    	        else
+                TableName :=nom;
+
+            DataBaseName:=Table.DatabaseName;
+            TableType := ttParadox;
+
+       	with FieldDefs do
+    	begin
+        Clear;
+
+                if table1='EMPRESA' then
+                begin
+                Add('EM_COD',ftString,3,false);
+	   	Add('EM_ANY',ftString,5,false);
+      	        Add('EM_NOM',ftString,30,false);
+                Add('EM_TIT',ftString,30,false);
+           	Add('EM_DIR',ftString,30,false);
+               	Add('EM_POB',ftString,30,false);
+                Add('EM_PRO',ftString,25,false);
+                Add('EM_POS',ftString,5,false);
+               	Add('EM_TE1',ftString,12,false);
+               	Add('EM_TE2',ftString,12,false);
+               	Add('EM_FAX',ftString,12,false);
+	        Add('EM_DNI',ftString,12,false);
+                Add('EM_IDI',ftSmallInt,0,false);
+       	        Add('EM_IMP',ftInteger,0,false);
+       	        Add('EM_DEC',ftSmallInt,0,false);
+                Add('EM_CANE',ftSmallInt,0,false);
+       	        Add('EM_CAND',ftSmallInt,0,false);
+                Add('EM_PVE',ftSmallInt,0,false);
+       	        Add('EM_PVD',ftSmallInt,0,false);
+                Add('EM_ACOP',ftInteger,0,false);
+      	        Add('EM_FCOP',ftInteger,0,false);
+       	        Add('EM_FC',ftInteger,0,false);
+		Add('EM_MAIL',ftString,30,false);
+            	Add('G_IMAG',ftString,25,false);
+                Add('G_ASIA',ftInteger,0,false);
+                Add('G_ASIB',ftInteger,0,false);
+                Add('G_APUA',ftInteger,0,false);
+                Add('G_APUB',ftInteger,0,false);
+                Add('G_FEI',ftDate,0,false);
+                Add('G_FEF',ftDate,0,false);
+                Add('G_FEC',ftDate,0,false);
+               	Add('EM_CTA',ftString,10,false);
+	 	Add('EM_CEN',ftBoolean,0,false);
+ 	 	Add('EM_ENV',ftBoolean,0,false);
+                Add('EM_FCE',ftInteger,0,false);
+                Add('EM_FCD',ftInteger,0,false);
+                IndexDefs.Clear;
+         	end;
+
+
+                if table1='TIVA' then
+                begin
+                Add('G_Cod',ftSmallInt,0,false);
+                Add('G_DES',ftString,25,false);
+                Add('tpci',ftFloat,0,false);
+                Add('tpcr',ftFloat,0,false);
+		Add('G_CV',ftString,9,false);
+		Add('G_CR',ftString,9,false);
+		Add('G_CV1',ftString,9,false);
+		Add('G_CR1',ftString,9,false);
+                IndexDefs.Clear;
+                end;
+
+            if (table1='GART') or (table1='GPROD')
+                 or (table1='GFACT')  or (table1='GRUTA')
+		 or (table1='GCLIEN') or (table1='GPROYE')
+                 or (table1='GDEPAR') or (table1='GSECCIO')
+                 or (table1='GCENTRO') then
+                begin
+                Add('G_COD',ftInteger,0,false);
+    	        Add('G_DES',ftString,25,false);
+	            if (table1='GCENTRO') then
+                    begin
+	            Add('G_PRO',ftInteger,0,false);
+        	    Add('G_DEP',ftInteger,0,false);
+	            Add('G_SEC',ftInteger,0,false);
+        	    end;
+                IndexDefs.Clear;
+                end;
+
+	        if (table1='ALMACEN') or (table1='GCONCE') then
+                begin
+                Add('G_COD',ftInteger,0,false);
+    	        Add('G_DES',ftString,30,false);
+                IndexDefs.Clear;
+                end;
+
+                if table1='CLIGRU' then
+                begin
+                Add('G_GRU',ftInteger,0,false);
+                Add('G_CLI',ftInteger,0,false);
+       	        Add('G_DTO',ftString,2,false);
+                IndexDefs.Clear;
+                end;
+
+                if table1='VEHICULO' then
+                begin
+                Add('G_COD',ftInteger,0,false);
+                Add('G_MAT',ftString,12,false);
+                Add('G_DES',ftString,25,false);
+       	        Add('G_MAR',ftString,15,false);
+       	        Add('G_KM',ftInteger,0,false);
+                IndexDefs.Clear;
+                end;
+
+                if (table1='REPRES') OR (table1='REPARTE')
+  	   	   or (table1='PROVEED') or (table1='BANCO') then
+                begin
+                Add('G_Cod',ftInteger,0,false);
+                Add('G_DES',ftString,30,false);
+                Add('G_NOM',ftString,30,false);
+               	Add('G_dom',ftString,30,false);
+                Add('G_cpo',ftString,5,false);
+                Add('G_pob',ftString,30,false);
+                Add('G_pro',ftString,20,false);
+                Add('G_dni',ftString,12,false);
+                Add('G_PER',ftString,30,false);
+               	Add('G_te1',ftString,12,false);
+               	Add('G_te2',ftString,12,false);
+               	Add('G_te3',ftString,12,false);
+                Add('G_mail',ftString,25,false);
+                Add('G_COM',ftFloat,0,false);
+                Add('CLI_con',ftString,9,false);
+                Add('G_REQ',ftBoolean,0,false);
+    	        Add('cli_for',ftInteger,0,false);
+	        Add('cli_pag1',ftString,2,false);
+	        Add('cli_pag2',ftString,2,false);
+                Add('cli_reb',ftBoolean,0,false);
+	        Add('cli_dto',ftFloat,0,false);
+		Add('G_par',ftString,9,false);
+                Add('G_Ctd',ftString,9,false);
+                Add('CLI_CEN',ftInteger,0,false);
+                Add('G_MAT',ftBoolean,0,false);
+		Add('G_VER',ftBoolean,0,false);
+	       	if table1='BANCO' then
+	        begin
+        	Add('G_Ban',ftString,5,false);
+	        Add('G_TALO',ftInteger,0,false);
+	        end;
+                IndexDefs.Clear;
+	  	    if (table1='PROVEED') then
+		    IndexDefs.Add('G_COD','G_COD',[IxPrimary,ixUnique]);
+                end;
+
+
+                if table1='FPAGO' then
+                begin
+                Add('G_Cod',ftInteger,0,false);
+                Add('G_DES',ftString,25,false);
+                Add('G_V1',ftString,3,false);
+                Add('G_V2',ftString,3,false);
+       	        Add('G_V3',ftString,3,false);
+       	        Add('G_V4',ftString,3,false);
+                Add('G_P1',ftString,3,false);
+                Add('G_P2',ftString,3,false);
+       	        Add('G_P3',ftString,3,false);
+       	        Add('G_P4',ftString,3,false);
+                IndexDefs.Clear;
+                end;
+
+   	        if table1='GSERIE' then
+                begin
+                Add('G_COD',ftstring,1,false);
+    	        Add('G_DES',ftString,15,false);
+    	        Add('G_IVA',ftBoolean,0,false);
+                Add('G_ALB',ftInteger,0,false);
+                Add('G_FAC',ftInteger,0,false);
+                Add('G_ALBC',ftInteger,0,false);
+                Add('G_FACC',ftInteger,0,false);
+                Add('G_FC',ftInteger,0,false);
+                Add('G_TAR',ftboolean,0,false);
+                Add('G_NOMF',ftString,10,false);
+                IndexDefs.Clear;
+                end;
+
+
+   	        if table1='PLANALB' then
+                begin
+                Add('G_COD',ftInteger,0,false);
+    	        Add('G_DES',ftString,16,false);
+                IndexDefs.Clear;
+                end;
+
+	        if table1='GDIVISA' then
+                begin
+                Add('G_COD',ftInteger,0,false);
+    	        Add('G_DES',ftString,25,false);
+    	        Add('G_CLAVE',ftString,5,false);
+    	        Add('G_CANVI',ftfloat,0,false);
+    	        Add('G_DECV',ftString,1,false);
+                IndexDefs.Clear;
+               end;
+
+                if (table1='ARTPROV') then
+                begin
+                Add('art_cod',ftInteger,0,false);
+                Add('ART_NUM',ftInteger,0,false);
+                Add('art_prov',ftInteger,0,false);
+                Add('art_en',ftFloat,0,false);
+    	        Add('ART_DES',ftString,25,false);
+                Add('art_cen',ftInteger,0,false);
+            	Add('ART_CTA',ftString,9,false);
+            	Add('ART_VA',ftString,9,false);
+                Add('ART_IR',ftfloat,0,false);
+                Add('ART_IRC',ftString,9,false);
+                Add('art_cenv',ftFloat,0,false);
+    	        Add('ART_FAB',ftString,20,false);
+                Add('ART_CFAB',ftString,12,false);
+	        IndexDefs.Clear;
+		end;
+
+                if (table1='ARTST') then
+                begin
+                Add('art_cod',ftInteger,0,false);
+                Add('art_alm',ftInteger,0,false);
+                Add('art_st',ftFloat,0,false);
+                Add('art_mov',ftFloat,0,false);
+                IndexDefs.Clear;
+	 	end;
+
+
+                if (table1='CONFREP') then
+                begin
+           	Add('G_DIA',ftInteger,0,false);
+                Add('G_RUT',ftInteger,0,false);
+       	        Add('G_VIA',ftString,1,false);
+                Add('G_CLI',ftInteger,0,false);
+                Add('G_DES',ftString,8,false);
+                Add('G_NOM',ftString,15,false);
+		 IndexDefs.Clear;
+	 	end;
+
+
+
+                if table1='ARTICLES' then
+                begin
+                Add('art_cod',ftInteger,0,false);
+                Add('art_codp',ftInteger,0,false);
+                Add('art_des',ftString,27,false);
+        	Add('pv1',ftFloat,0,false);
+                Add('pv2',ftfloat,0,false);
+                Add('pv3',ftfloat,0,false);
+                Add('pv4',ftfloat,0,false);
+                Add('pv5',ftfloat,0,false);
+                Add('pv6',ftfloat,0,false);
+                Add('pv7',ftfloat,0,false);
+                Add('pv8',ftfloat,0,false);
+                Add('pv9',ftfloat,0,false);
+                Add('pv10',ftfloat,0,false);
+                Add('pv1s',ftfloat,0,false);
+               	Add('pv2s',ftfloat,0,false);
+		Add('pv3s',ftfloat,0,false);
+                Add('pv4s',ftfloat,0,false);
+                Add('pv5s',ftfloat,0,false);
+                Add('pv6s',ftfloat,0,false);
+              	Add('pv7s',ftfloat,0,false);
+		Add('pv8s',ftfloat,0,false);
+                Add('pv9s',ftfloat,0,false);
+                Add('pv10s',ftfloat,0,false);
+                Add('dto1',ftSmallInt,0,false);
+                Add('dto2',ftSmallInt,0,false);
+                Add('dto3',ftSmallInt,0,false);
+                Add('dto4',ftSmallInt,0,false);
+                Add('dto5',ftSmallInt,0,false);
+                Add('dto6',ftSmallInt,0,false);
+                Add('dto7',ftSmallInt,0,false);
+                Add('dto8',ftSmallInt,0,false);
+                Add('dto9',ftSmallInt,0,false);
+                Add('dto10',ftSmallInt,0,false);
+                Add('ART_gru',ftInteger,0,false);
+               	Add('art_iva',ftSmallInt,0,false);
+	        Add('art_alm',ftInteger,0,false);
+       	        Add('art_prod',ftInteger,0,false);
+	        Add('art_env',ftString,1,false);
+	        Add('art_car',ftString,1,false);
+	        Add('art_enc',ftString,1,false);
+                Add('art_cos',ftFloat,0,false);
+            	Add('art_bar',ftString,20,false);
+            	Add('art_cta',ftString,9,false);
+            	Add('art_tpv',ftInteger,0,false);
+              	Add('art_St',ftBoolean,0,false);
+	        Add('art_Std',ftBoolean,0,false);
+              	Add('art_min',ftInteger,0,false);
+               	Add('art_minp',ftInteger,0,false);
+                Add('art_pcom',ftFloat,0,false);
+              	Add('art_enva',ftInteger,0,false);
+            	Add('art_imag',ftString,25,false);
+            	Add('art_Dia',ftString,1,false);
+            	Add('art_uni',ftString,1,false);
+                Add('art_cenv',ftFloat,0,false);
+              	Add('art_fab',ftString,1,false);
+            	Add('art_ctac',ftString,9,false);
+                Add('Art_pf',ftfloat,0,false);
+            	Add('art_ctai',ftString,9,false);
+                Add('ART_tip',ftBoolean,0,false);
+                Add('art_TIPC',ftBoolean,0,false);
+            	Add('art_CA',ftString,9,false);
+            	Add('art_VA',ftString,9,false);
+		IndexDefs.Clear;
+                IndexDefs.Add('','ART_COD',[ixPrimary,ixUnique]);
+               end;
+
+
+                if table1='ARTESP' then
+                begin
+                Add('ART_CLI',ftInteger,0,false);
+                Add('ART_COD',ftInteger,0,false);
+                Add('art_des',ftString,27,false);
+        	Add('pv1',ftFloat,0,false);
+                Add('pv1s',ftfloat,0,false);
+                Add('dto1',ftSmallInt,0,false);
+		IndexDefs.Clear;
+                IndexDefs.Add('ART_CLI','ART_CLI;ART_COD',[ixPrimary,ixUnique]);
+		end;
+
+
+	      	if table1='CLIENTS' then
+                begin
+                Add('cli_cod',ftInteger,0,false);
+    	        Add('cli_raz',ftString,30,false);
+                Add('cli_nom',ftString,30,false);
+               	Add('cli_dom',ftString,30,false);
+                Add('cli_cpo',ftString,5,false);
+                Add('cli_pob',ftString,30,false);
+                Add('cli_pro',ftString,20,false);
+                Add('cli_dni',ftString,12,false);
+               	Add('cli_te1',ftString,12,false);
+               	Add('cli_te2',ftString,12,false);
+               	Add('cli_te3',ftString,12,false);
+	        Add('cli_dto',ftFloat,0,false);
+                Add('cli_req',ftBoolean,0,false);
+       	        Add('cli_tar',ftSmallInt,0,false);
+                Add('cli_cta',ftString,12,false);
+               	Add('cli_fes',ftString,1,false);
+    	        Add('cli_gru',ftInteger,0,false);
+    	        Add('cli_gcli',ftInteger,0,false);
+                Add('cli_Ban',ftInteger,0,false);
+            	Add('cli_mon',ftInteger,0,false);
+            	Add('cli_IMP',ftInteger,0,false);
+            	Add('cli_IMPA',ftInteger,0,false);
+            	Add('cli_IMPF',ftInteger,0,false);
+            	Add('cli_IMPE',ftInteger,0,false);
+                Add('cli_ncop',ftString,1,false);
+	        Add('cli_ncop1',ftString,1,false);
+	      	Add('cli_nce',ftString,1,false);
+                Add('cli_inc',ftBoolean,0,false);
+    	        Add('cli_for',ftInteger,0,false);
+                Add('cli_cop',ftSmallInt,0,false);
+                Add('cli_rut',ftInteger,0,false);
+            	Add('cli_blan',ftInteger,0,false);
+                Add('cli_alb',ftBoolean,0,false);
+            	Add('cli_vai',ftString,5,false);
+            	Add('cli_vaf',ftString,5,false);
+                Add('cli_mail',ftString,25,false);
+                Add('cli_web',ftString,25,false);
+                Add('cli_con',ftString,9,false);
+            	Add('cli_per',ftString,25,false);
+                Add('cli_dtot',ftBoolean,0,false);
+                Add('cli_dtog',ftBoolean,0,false);
+                Add('cli_Rep',ftInteger,0,false);
+	        Add('Cli_VEH',ftString,12,false);
+                Add('cli_repr',ftInteger,0,false);
+	        Add('cli_dc',ftString,2,false);
+                Add('CLI_OFI',ftString,5,false);
+            	Add('cli_Ia2',ftInteger,0,false);
+	        Add('cli_pag1',ftString,2,false);
+	        Add('cli_pag2',ftString,2,false);
+                Add('cli_reb',ftBoolean,0,false);
+                Add('G_Ctd',ftString,9,false);
+                Add('cli_cen',ftInteger,0,false);
+                Add('cli_IALB',ftBoolean,0,false);
+                IndexDefs.Clear;
+	        IndexDefs.Add('CLI_COD','CLI_COD',[IxPrimary,ixUnique]);
+                end;
+
+        	      if table1='CLIPLAN' then
+ 	               begin
+ 	                   Add('Plantilla',ftString,1,false);
+        	            Add('Serie',ftString,1,false);
+   			    Add('ALB1',ftInteger,0,False);
+   			    Add('ALB2',ftInteger,0,false);
+   			    Add('ALB3',ftInteger,0,false);
+   			    Add('ALB4',ftInteger,0,false);
+   			    Add('ALB5',ftInteger,0,false);
+   			    Add('ALB6',ftInteger,0,false);
+   			    Add('ALB7',ftInteger,0,false);
+   			    Add('ALB8',ftInteger,0,false);
+   			    Add('ALB9',ftInteger,0,false);
+   		            Add('Cliente',ftInteger,0,false);
+			    IndexDefs.Clear;
+	                end;
+
+   	      	if (table1='ALBCAB')  or (table1='FACCABC')
+            	   or (table1='ALBMC') or (table1='FACMC') Then
+                begin
+                Add('ALB_CLAVE',ftString,12,false);
+	        Add('alb_num',ftInteger,0,false);
+	        Add('alb_Serie',ftString,1,false);
+                Add('alb_cli',ftInteger,0,false);
+                Add('ALB_FEC',ftDate,0,false);
+                Add('alb_pts',ftFloat,0,false);
+                Add('ALB_MON',ftInteger,0,false);
+                Add('alb_tip',ftString,1,false);
+       	        Add('ALB_VIA',ftString,1,false);
+       	        Add('alb_ref',ftString,40,false);
+                Add('ALB_ABO',ftDate,0,false);
+                Add('alb_rep',ftInteger,0,false);
+               	Add('alb_com',ftInteger,0,false);
+              	Add('alb_cdt',ftFloat,0,false);
+                Add('alb_RUTA',ftInteger,0,false);
+	        Add('alb_VEH',ftString,12,false);
+	        Add('alb_PAGO',ftInteger,0,false);
+                Add('alb_dto',ftFloat,0,false);
+                Add('alb_fact',ftSTring,12,false);
+                Add('alb_bru1',ftFloat,0,false);
+	        Add('alb_bru2',ftFloat,0,false);
+                Add('alb_bru3',ftFloat,0,false);
+                Add('alb_bim1',ftFloat,0,false);
+	        Add('alb_bim2',ftFloat,0,false);
+	        Add('alb_bim3',ftFloat,0,false);
+	       	Add('alb_iva1',ftFloat,0,false);
+	        Add('alb_iva2',ftFloat,0,false);
+	        Add('alb_iva3',ftFloat,0,false);
+	        Add('alb_req1',ftFloat,0,false);
+	       	Add('alb_req2',ftFloat,0,false);
+	       	Add('alb_req3',ftFloat,0,false);
+                Add('alb_des',ftFloat,0,false);
+                Add('alb_tiva1',ftFloat,0,false);
+	        Add('alb_tiva2',ftFloat,0,false);
+		Add('alb_tiva3',ftFloat,0,false);
+		Add('alb_treq1',ftFloat,0,false);
+	    	Add('alb_treq2',ftFloat,0,false);
+		Add('alb_treq3',ftFloat,0,false);
+                Add('alb_blan',ftInteger,0,false);
+              	Add('alb_pts2',ftFloat,0,false);
+                Add('ALB_ST',ftString,1,false);
+	        Add('alb_des2',ftFloat,0,false);
+                Add('alb_bru12',ftFloat,0,false);
+                Add('ALB_CONT',ftString,1,false);
+	        Add('ALB_Pag',ftBoolean,0,false);
+	        Add('ALB_Re',ftBoolean,0,false);
+                Add('ALB_CTA',ftString,10,false);
+                Add('ALB_FECF',ftDate,0,false);
+                Add('alb_cen',ftInteger,0,false);
+	   	      	if (table1='ALBMC') then
+			Add('ALB_EN',ftString,40,false);
+               IndexDefs.Clear;
+              IndexDefs.Add('ALB_CLAVE','ALB_CLAVE',[ixPrimary,ixUnique]);
+             end;
+
+       	      	if (table1='FACREC') OR (table1='FACREM') then
+                begin
+	        Add('ALB_CLAVEF',ftString,12,false);
+                Add('ALB_ANY',ftInteger,0,false);
+    		Add('alb_num',ftInteger,0,false);
+                Add('ALB_CLAVE',ftString,12,false);
+                Add('alb_cli',ftInteger,0,false);
+                Add('ALB_FEC',ftDate,0,false);
+                Add('ALB_FECF',ftDate,0,false);
+                Add('alb_pts',ftFloat,0,false);
+		Add('alb_FACT',ftInteger,0,false);
+	        Add('ALB_SERIE',ftString,1,false);
+                Add('alb_rem',ftInteger,0,false);
+	        Add('ALB_PTSF',ftFloat,0,false);
+                Add('ALB_EST',ftString,1,false);
+                Add('ALB_CONT',ftString,1,false);
+                Add('ALB_CTA',ftString,10,false);
+                Add('ALB_CTAB',ftString,10,false);
+                Add('ALB_FACP',ftString,12,false);
+	        Add('ALB_ANYT',ftInteger,0,false);
+                IndexDefs.Clear;
+                IndexDefs.Add('ALB_CLAVEF','ALB_CLAVEF;ALB_ANY;ALB_NUM',[ixPrimary,ixUnique]);
+	        end;
+
+   	      	if  (table1='ALBLIN') or (table1='FACLIN') then
+                begin
+                Add('LIN_CLAVE',ftString,12,false);
+    	        Add('lin_num',ftInteger,0,false);
+                Add('LIN_SERIE',ftString,1,false);
+                Add('lin_doc',ftInteger,0,false);
+                Add('lin_art',ftInteger,0,false);
+           	Add('lin_des',ftString,27,false);
+               	Add('lin_can',ftFloat,0,false);
+               	Add('lin_can1',ftFloat,0,false);
+               	Add('lin_can2',ftFloat,0,false);
+                Add('lin_dev',ftFloat,0,false);
+                Add('lin_dev1',ftFloat,0,false);
+                Add('lin_dev2',ftFloat,0,false);
+                Add('lin_pre',ftFloat,0,false);
+        	Add('lin_iva',ftFloat,0,false);
+           	Add('lin_dto',ftFloat,0,false);
+               	Add('lin_imp',ftFloat,0,false);
+                Add('lin_tex',ftInteger,0,false);
+                Add('lin_fec',ftDate,0,false);
+       	        Add('lin_cli',ftInteger,0,false);
+                Add('lin_gru1',ftInteger,0,false);
+    	        Add('LIN_VIA',ftString,1,false);
+    	        Add('LIN_RUT',ftInteger,0,false);
+                Add('lin_Abo',ftDate,0,false);
+           	Add('lin_artp',ftInteger,0,false);
+           	Add('LIN_ALM',ftInteger,0,false);
+                Add('LIN_CAR',ftString,1,false);
+                Add('LIN_ENV',ftString,1,false);
+                Add('LIN_ENC',ftString,1,false);
+               	Add('LIN_IMP1',ftFloat,0,false);
+               	Add('LIN_IMP2',ftFloat,0,false);
+		Add('LIN_VEH',ftString,12,false);
+                Add('LIN_FAB',ftString,1,false);
+                Add('LIN_ST',ftBoolean,0,false);
+                Add('lin_en1',ftFloat,0,false);
+               	Add('LIN_UNI',ftFloat,0,false);
+               	Add('LIN_UNI1',ftFloat,0,false);
+               	Add('LIN_UNI2',ftFloat,0,false);
+    	        Add('LIN_NUMC',ftInteger,0,false);
+                IndexDefs.Clear;
+                IndexDefs.Add('LIN_CLAVE','LIN_CLAVE;LIN_NUM',[ixPrimary]);
+                end;
+
+
+                if  (table1='AVISO') then
+                begin
+    	        Add('lin_num',ftInteger,0,false);
+           	Add('lin_des',ftString,60,false);
+                Add('lin_fec',ftDate,0,false);
+		Add('lin_fecA',ftDate,0,false);
+           	Add('lin_COM1',ftString,60,false);
+           	Add('lin_COM2',ftString,60,false);
+                Add('lin_fok',ftDate,0,false);
+               	Add('LIN_FIN',ftBoolean,0,false);
+		Add('lin_usu',ftboolean,0,false);
+                IndexDefs.Clear;
+                end;
+
+
+             	if  (table1='ALBPLANL') or (table1='ELABORA')
+                   or (table1='TMPELAB')  then
+                begin			{ Plantilla Elab./ Hoja Elab./Temporal }
+                Add('LIN_DOC',ftInteger,0,false);
+    	        Add('LIN_NUM',ftInteger,0,false);
+                Add('LIN_CLI',ftInteger,0,false);
+    	        Add('LIN_SERIE',ftString,1,false);
+    	        Add('LIN_VIA',ftString,1,false);
+    	        Add('LIN_ALB',ftInteger,0,false);
+                Add('LIN_FEC',ftDate,0,false);
+              	    for l:=1 to 36 do
+	       	    Add('LIN_C'+Inttostr(l),ftFloat,0,false);
+                IndexDefs.Clear;
+                    if (table1<>'TMPELAB') then
+                    IndexDefs.Add('LIN_DOC','LIN_DOC;LIN_NUM',[ixPrimary]);
+                end;
+
+
+                if  table1='CARGOS' then
+                begin
+                Add('LIN_CLAVE',ftString,12,false);
+    	        Add('lin_num',ftInteger,0,false);
+                Add('LIN_SERIE',ftString,1,false);
+                Add('lin_doc',ftInteger,0,false);
+                Add('lin_art',ftInteger,0,false);
+                Add('lin_fec',ftDate,0,false);
+       	        Add('lin_cli',ftInteger,0,false);
+               	Add('lin_can',ftFloat,0,false);
+                Add('lin_pre',ftFloat,0,false);
+               	Add('lin_imp',ftFloat,0,false);
+           	Add('lin_des',ftString,27,false);
+           	Add('lin_tit',ftString,70,false);
+           	Add('lin_des1',ftString,70,false);
+           	Add('lin_des2',ftString,70,false);
+           	Add('lin_des3',ftString,70,false);
+                IndexDefs.Clear;
+                IndexDefs.Add('LIN_CLAVE','LIN_CLAVE;LIN_NUM',[ixPrimary]);
+                end;
+
+
+       	      	if  (table1='ALBML') OR  (table1='FACML') then
+                begin
+                Add('LIN_CLAVE',ftString,12,false);
+                Add('lin_num',ftSmallInt,0,false);
+                Add('LIN_SERIE',ftString,1,false);
+                Add('lin_doc',ftInteger,0,false);
+                Add('lin_art',ftInteger,0,false);
+           	Add('lin_des',ftString,27,false);
+                Add('lin_uni',ftInteger,0,false);
+                Add('lin_env',ftFloat,0,false);
+               	Add('lin_can',ftFloat,0,false);
+              	 {lin dev no quitarla ni usarla}
+               	Add('lin_dev',ftFloat,0,false);
+                Add('lin_pre',ftFloat,0,false);
+        	Add('lin_iva',ftFloat,0,false);
+           	Add('lin_dto',ftSmallInt,0,false);
+               	Add('lin_imp',ftFloat,0,false);
+                Add('lin_fec',ftDate,0,false);
+       	        Add('lin_cli',ftInteger,0,false);
+                Add('lin_gru1',ftInteger,0,false);
+                Add('lin_artp',ftInteger,0,false);
+                Add('LIN_ALM',ftInteger,0,false);
+                Add('LIN_FAB',ftString,1,false);
+               	Add('LIN_IMP2',ftFloat,0,false);
+                Add('LIN_CEN',ftInteger,0,false);
+                Add('LIN_NUMC',ftInteger,0,false);
+		   IndexDefs.Clear;
+	       IndexDefs.Add('LIN_CLAVE','LIN_CLAVE;LIN_NUM',[ixPrimary]);
+                end;
+
+       	      	if  (table1='REGUL') then
+                begin
+                Add('LIN_CLAVE',ftString,12,false);
+                Add('lin_art',ftInteger,0,false);
+           	Add('lin_des',ftString,27,false);
+               	Add('lin_can',ftFloat,0,false);
+               	Add('lin_en',ftFloat,0,false);
+               	Add('lin_sal',ftFloat,0,false);
+                Add('lin_fec',ftDate,0,false);
+       	        Add('lin_cli',ftInteger,0,false);
+           	Add('LIN_ALM',ftInteger,0,false);
+                Add('LIN_mov',ftFloat,0,false);
+                Add('LIN_por',ftFloat,0,false);
+                IndexDefs.Clear;
+                end;
+
+                if  (table1='ALBPAG') then
+                begin
+                Add('lin_fec',ftDate,0,false);
+       	        Add('lin_cli',ftInteger,0,false);
+                Add('LIN_SERIE',ftString,1,false);
+                Add('LIN_CLAVE',ftString,12,false);
+                Add('lin_doc',ftInteger,0,false);
+    	        Add('lin_num',ftSmallInt,0,false);
+           	Add('lin_con',ftString,30,false);
+               	Add('lin_can',ftFloat,0,false);
+               	Add('lin_can1',ftFloat,0,false);
+               	Add('lin_tot',ftFloat,0,false);
+                Add('lin_sal',ftFloat,0,false);
+                Add('lin_rep',ftInteger,0,false);
+                IndexDefs.Clear;
+                end;
+
+                if (table1='ALBPLAN') or (table1='ELABCAB')  then
+                begin
+	        Add('LIN_DOC',ftInteger,0,false);
+	        Add('ALB_TIT',ftString,20,false);
+                Add('ALB_FEC',ftDate,0,false);
+                Add('ALB_PLAN',ftInteger,0,false);
+                Add('ALB_ALB',ftBoolean,0,false);
+       		      if (table1='ALBPLAN') then
+	              begin                     { Plantilla }
+		         for l:=1 to 36 do
+	       	         Add('ALB_A'+Inttostr(l),ftInteger,0,false);
+		         for l:=1 to 36 do
+		         Add('ALB_D'+Inttostr(l),ftString,4,false);
+                      end
+	              else			 { Hoja }
+        	      Add('ALB_TALB',ftString,1,false);
+               IndexDefs.Clear;
+               IndexDefs.Add('LIN_DOC','LIN_DOC',[ixPrimary,ixUnique]);
+               end;
+
+
+                if (table1='SALDOS') then
+                begin
+                Add('G_CLAVE',ftString,10,false);
+                Add('G_Cod',ftString,12,false);
+                Add('G_SERIE',ftString,1,false);
+                Add('lin_DEB',ftFloat,0,false);
+     	        Add('lin_HAB',ftFloat,0,false);
+     	        Add('lin_SAL',ftFloat,0,false);
+    	        Add('lin_deb1',ftFloat,0,false);
+    	        Add('lin_deb2',ftFloat,0,false);
+    	        Add('lin_deb3',ftFloat,0,false);
+    	        Add('lin_deb4',ftFloat,0,false);
+    	        Add('lin_deb5',ftFloat,0,false);
+    	        Add('lin_deb6',ftFloat,0,false);
+    	        Add('lin_deb7',ftFloat,0,false);
+    	        Add('lin_deb8',ftFloat,0,false);
+    	        Add('lin_deb9',ftFloat,0,false);
+    	        Add('lin_deb10',ftFloat,0,false);
+    	        Add('lin_deb11',ftFloat,0,false);
+    	        Add('lin_deb12',ftFloat,0,false);
+    	        Add('lin_hab1',ftFloat,0,false);
+    	        Add('lin_hab2',ftFloat,0,false);
+    	        Add('lin_hab3',ftFloat,0,false);
+    	        Add('lin_hab4',ftFloat,0,false);
+    	        Add('lin_hab5',ftFloat,0,false);
+    	        Add('lin_hab6',ftFloat,0,false);
+    	        Add('lin_hab7',ftFloat,0,false);
+    	        Add('lin_hab8',ftFloat,0,false);
+    	        Add('lin_hab9',ftFloat,0,false);
+    	        Add('lin_hab10',ftFloat,0,false);
+    	        Add('lin_hab11',ftFloat,0,false);
+    	        Add('lin_hab12',ftFloat,0,false);
+    	        Add('lin_pre1',ftFloat,0,false);
+    	        Add('lin_pre2',ftFloat,0,false);
+    	        Add('lin_pre3',ftFloat,0,false);
+    	        Add('lin_pre4',ftFloat,0,false);
+    	        Add('lin_pre5',ftFloat,0,false);
+    	        Add('lin_pre6',ftFloat,0,false);
+    	        Add('lin_pre7',ftFloat,0,false);
+    	        Add('lin_pre8',ftFloat,0,false);
+    	        Add('lin_pre9',ftFloat,0,false);
+    	        Add('lin_pre10',ftFloat,0,false);
+    	        Add('lin_pre11',ftFloat,0,false);
+    	        Add('lin_pre12',ftFloat,0,false);
+                IndexDefs.Clear;
+                IndexDefs.Add('','G_CLAVE',[ixPrimary,ixUnique]);
+                end;
+
+                if (table1='PREDE') then
+                begin
+	        Add('G_COD',ftInteger,0,false);
+  	        Add('G_DES',ftString,25,false);
+		Add('G_TIP',ftInteger,0,false);
+                IndexDefs.Clear;
+                IndexDefs.Add('','G_COD',[ixPrimary,ixUnique]);
+                end;
+
+                if (table1='DIARIO') or (table1='PREDELIN')
+                     or	(table1='TRASAPUN') then
+                begin   {OJO NO tocar el orden de los campos}
+                Add('LIN_CLAVE',ftString,12,false);
+	        Add('LIN_NUM',ftInteger,0,false);
+	        Add('LIN_DOC',ftInteger,0,false);
+	        Add('LIN_SER',ftString,1,false);
+                Add('LIN_FEC',ftDate,0,false);
+                Add('LIN_CTA',ftString,10,false);
+     	        Add('LIN_DES',ftString,30,false);
+                Add('LIN_DEB',ftFloat,0,false);
+     	        Add('LIN_HAB',ftFloat,0,false);
+                Add('LIN_PAR',ftString,10,false);
+	        Add('LIN_TIP',ftInteger,0,false);
+       	        Add('LIN_SERF',ftString,1,false);
+	        Add('LIN_FRA',ftInteger,0,false);
+     	        Add('LIN_IMP',ftFloat,0,false);
+     	        Add('LIN_IVA',ftFloat,0,false);
+     	        Add('LIN_REQ',ftFloat,0,false);
+		Add('LIN_TOTR',ftFloat,0,false);
+     	        Add('LIN_TOTF',ftFloat,0,false);
+	        Add('LIN_PRO',ftInteger,0,false);
+	        Add('LIN_DEP',ftInteger,0,false);
+	        Add('LIN_SEC',ftInteger,0,false);
+	        Add('LIN_GRU',ftInteger,0,false);
+     	        Add('LIN_FOR',ftString,25,false);
+                Add('LIN_CEN',ftInteger,0,false);
+                Add('LIN_TRAS',ftString,20,false);
+               	Add('LIN_SAL',ftFloat,0,false);
+                Add('LIN_FECF',ftDate,0,false);
+	        Add('LIN_FULL',ftInteger,0,false);
+                IndexDefs.Clear;
+                   if (table1<>'TRASAPUN') then
+                   IndexDefs.Add('LIN_CLAVE','LIN_CLAVE;LIN_NUM',[ixPrimary])
+                end;
+
+                if (table1='SUBCTA') Then
+                begin
+                Add('G_Cod',ftString,12,false);
+                Add('G_DES',ftString,30,false);
+                Add('G_nom',ftString,27,false);
+           	Add('G_dni',ftString,12,false);
+               	Add('G_dom',ftString,30,false);
+                Add('G_pob',ftString,20,false);
+        	Add('G_pro',ftString,20,false);
+                Add('G_cpo',ftString,6,false);
+                IndexDefs.Clear;
+                IndexDefs.Add('','G_COD',[ixPrimary,ixUnique]);
+                end;
+            end;
+	        CreateTable;
+                    if (table1='FPAGO') or (table1='PLANALB') then
+                    begin
+      			Open;
+		        insert;
+		        fields[0].value:=1;
+		 	if table1='FPAGO' then
+                        {crea forma pago contado}
+                        begin
+		 	fields[1].value:='AL CONTADO';
+		 	fieldbyname('G_P1').AsString:='100';
+		 	fieldbyname('G_V1').AsString:='0';
+                        end
+        	        else
+		 	fields[1].value:='LUNES';
+                        Post;
+                        end;
+   	           end;
+        end;
+    end;
+
+
+
+procedure Tbases.Revisar(var Table:TTable);
+var
+  i:integer;
+  ListArt:TStringList;
+  path,nom_db:string;
+  camp:tfield;
+begin
+     if uppercase(Table.name)='EMPRESA' then
+     nom_db:=Table.name
+     else
+     nom_db:=copy(Table.Tablename,1,pos('.',Table.Tablename)-1);
+
+     path:=path_treball;
+        if uppercase(Table.DatabaseName)='FACEMP' then
+        path:=unitat+'\facwin\'+emp_act;
+
+       	deletefile(path+'\'+nom_db+'.PX');
+ try
+       if uppercase(nom_db)='ARTICLES' then
+       begin
+       { Caso Articulos , no mira campos, sólo el Indice (Tar.Esp)}
+       Table.AddIndex('','ART_COD',[ixPrimary,ixUnique]);
+       end
+       else
+       begin
+       Bases.CreaStruc(Table,Table.Tablename,False,nom_db);
+
+            with TaulaOrigen do
+            begin
+          	Close;
+                DataBaseName:=Table.DatabaseName;
+	        TableName :=Table.tablename;
+    	        TableType := ttParadox;
+                IndexFieldNames:='';
+                Open;
+           end;
+        	ListArt:=TStringlist.Create;
+
+	    for i:=0 to Table.FieldCount-1 do
+    	    begin
+            camp:=TaulaOrigen.findfield(table.fields[i].fieldname);
+            begin
+	            if (camp<>nil) then
+    	        	if not((camp.DataType=ftString) and (table.fields[i].DataType<>ftString)) then
+		        listart.add(table.fields[i].fieldname);
+                    end;
+	    end;
+            TaulaDesti.DataBaseName:=Table.DatabaseName;
+            CreaStruc(TaulaDesti,'copia.db',True,nom_db);
+
+               TaulaOrigen.IndexFieldNames:='';
+               TaulaDesti.IndexFieldNames:='';
+
+          	    with batchmove1 do
+         	    begin
+       			Mappings.Clear;
+	        	Mappings.Assign(ListArt);
+		        Execute;
+    		    end;
+   	    Tauladesti.close;
+   	    Taulaorigen.close;
+
+	       if uppercase(Table.name)='EMPRESA' then
+               begin
+               deletefile(Table.Tablename);
+               Tauladesti.renametable(Table.Tablename);
+               end
+               else
+               begin
+               deletefile(path+'\'+Table.Tablename);
+               Tauladesti.renametable(path+'\'+Table.Tablename);
+               end;
+       	    Listart.free;
+            end;
+               if uppercase(Table.name)<>'EMPRESA' then
+               RegenIndex('',path+'\'+Table.Tablename);
+       Table.Open;
+except
+   on E:Exception do
+   Missatge(E.Message+ ' '+Ms(231)+' '+uppercase(nom_db),Ms(105),application,mb_ok+ mb_iconexclamation);
+end;
+end;
+
+
+
+
+procedure TBases.Establecerconfi(Param: string; Value: string);
+var
+   hCfg: hDBICfg;
+   Config: SYSConfig;
+   Path, Option: string;
+   ParamCount, I: word;
+   pFields, pFld: pFLDDesc;
+   pRecBuf, pRec, pTmpRec: pBYTE;
+   Found, SelfInitialized: boolean;
+   rslt: DBIResult;
+ begin
+   {$Ifdef WIN32}
+   hCfg := nil; pFld := nil; pRec := nil; Found := False; SelfInitialized :=
+False;
+   try
+     if Pos(';', Param) = 0 then
+       raise EDatabaseError.Create('parámetro invalido');
+     Path := Copy(Param, 0, Pos(';', Param) - 1);
+     Option := Copy(Param, Pos(';', Param) + 1, Length(Param) - Pos(';',
+Param));
+     rslt := DbiGetSysConfig(Config);
+     if rslt <> DBIERR_NONE then
+     begin
+       if rslt = DBIERR_NOTINITIALIZED  then
+       begin
+         SelfInitialized := True;
+         DbiInit(nil);
+         Check(DbiGetSysConfig(Config));
+       end
+       else
+         Check(rslt);
+     end;
+     Check(DbiOpenConfigFile(Config.szIniFile, FALSE, hCfg));
+     Check(DbiCfgGetRecord(hCfg, PChar(Path), ParamCount, nil, nil));
+     pFields := AllocMem(ParamCount * sizeof(FLDDesc));
+     pFld := pFields;
+     pRecBuf := AllocMem(10000);
+     pRec := pRecBuf;
+     Check(DbiCfgGetRecord(hCfg, PChar(Path), ParamCount, pFields, pRecBuf));
+     for I := 0 to ParamCount - 1 do
+     begin
+       if pFields^.szName = Option then
+       begin
+        pTmpRec:= pRecBuf;
+        OldNetDir:= StrPas(PChar(pTmpRec));
+             StrPCopy(PChar(pRecBuf), Value);
+        Check(DbiCfgModifyRecord(hCfg,  PChar(Path), ParamCount, pFld, pRec));
+        Found := True;
+       end;
+       Inc(pFields);
+       Inc(pRecBuf, 128);
+     end;
+     if Found = False then
+       raise EDatabaseError.Create(Param + ' entrada no encontrada en fichero de configuración');
+   finally
+     if pFld <> nil then
+       FreeMem(pFld);
+     if pRec <> nil then
+       FreeMem(pRec);
+     if hCfg <> nil then
+     Check(DbiCloseConfigFile(hCfg, TRUE, TRUE, FALSE));
+     if SelfInitialized = True then
+       DbiExit;
+   end;
+   {$Else}
+      raise EDatabaseError.Create('Función no soportada en 16 in 16 bit');
+   {$EndIf}
+ end;
+
+
+procedure TBases.TIVABeforePost(DataSet: TDataSet);
+begin
+if Tiva.fieldbyname('TPCI').Asstring='' then
+Tiva.fieldbyname('TPCI').Asstring:='0';
+if Tiva.fieldbyname('TPCR').Asstring='' then
+Tiva.fieldbyname('TPCR').Asstring:='0';
+end;
+
+
+procedure TBases.GIMPRESBeforePost(DataSet: TDataSet);
+var
+desti,format:string;
+buffer1:array[0..255] of char;
+buffer2:array[0..255] of char;
+begin
+if not (GIMPRES.State=dsInsert) then
+Exit;
+	FrmGFormato:=TFrmGFormato.create(self);
+	FrmGFormato.caption:=Ms(298);
+	FrmGFormato.gimpres.DatabaseName:=Gimpres.DatabaseName;
+	FrmGFormato.Label1.Caption:=Ms(122);
+  	FrmGFormato.showmodal;
+    format:=FrmGFormato.format;
+    Desti:=FrmGformato.dbserie.text;
+	FrmGFormato.free;
+      if (Format<>'') and (missatge(Ms(122)+Desti,Ms(105),application,mb_yesno +MB_ICONQUESTION)=6) then
+      begin
+      Desti:='G_C'+gimpres.fields[0].asstring+'.db';
+   	  try
+      CopyFile( strPcopy(buffer2,Format),strPcopy(buffer1,Desti),true);
+      Gimpres.fieldbyname('G_dbf').asstring:=Desti;
+      except
+	  Missatge(Ms(231),Ms(105), Application, mb_ok+mb_iconhand);
+	  end;
+	  end
+       else
+	       begin
+	        Gimpres.Cancel;
+	       sysutils.abort;
+    	   end;
+end;
+
+
+procedure TBases.GIMPRESBeforeDelete(DataSet: TDataSet);
+begin
+If (gimpres.fields[0].asString='1') or (gimpres.fields[0].asString='2') then
+   begin
+   Missatge(Ms(345),Ms(105), Application, mb_ok+mb_iconhand);
+   sysutils.abort;
+   end    { borra l´arxiu }
+   else
+   deletefile(unitat+'\facwin\'+Gimpres.fieldbyname('G_DBF').asString);
+end;
+
+
+procedure TBases.UsuarioBeforePost(DataSet: TDataSet);
+Var
+n:Integer;
+begin
+if trim(usuario.fieldbyname('G_AC').asstring)='' then
+begin
+	for n:=0 to 200 do
+    usuario.fieldbyname('G_AC').asstring:=usuario.fieldbyname('G_AC').asstring+'0';
+end;
+end;
+
+
+procedure TBases.BALANCECalcFields(DataSet: TDataSet);
+begin
+if copy(Balance.fieldbyname('BAL_TIP').asstring,1,1)='1' then
+Balance.fieldbyname('SITUACIO').asstring:='Situación'
+else
+Balance.fieldbyname('SITUACIO').asstring:='Perdidas y Gan';
+If Balance.fieldbyname('bal_CTA').asstring='' then
+Balance.fieldbyname('NOM').asstring:=Balance.fieldbyname('bal_NOM').asstring
+else
+Balance.fieldbyname('NOM').asstring:='   '+Balance.fieldbyname('bal_CTA').asstring+' - '+Balance.fieldbyname('bal_NOM').asstring;
+end;
+
+
+
+procedure TBases.GDIVISAAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Gdivisa.handle);
+end;
+
+
+procedure TBases.GSERIEAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(GSERIE.handle);
+end;
+
+
+procedure TBases.GIMPRESAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Gimpres.handle);
+end;
+
+
+
+procedure TBases.AVISOAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(AVISO.handle);
+end;
+
+end.

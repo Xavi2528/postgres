@@ -1,0 +1,261 @@
+unit Remesa;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Db, DBTables, Editdate, StdCtrls, EditConta, Buttons, buscar1, Grids,
+  DBGrids, Mask, DBCtrls, ExtCtrls, Utils;
+
+type
+  TFrmRemesa = class(TForm)
+    Panel4: TPanel;
+    Label15: TLabel;
+    DataSource1: TDataSource;
+    Query1: TQuery;
+    DBGrid2: TDBGrid;
+    Edit5: TEdit;
+    Panel3: TPanel;
+    Btnok: TBitBtn;
+    BtnCancel: TBitBtn;
+    DBEdit2: TDBEdit;
+    Label1: TLabel;
+    DBEdit1: TDBEdit;
+    Label3: TLabel;
+    Panel1: TPanel;
+    Label2: TLabel;
+    Label11: TLabel;
+    Edit9: TEdit;
+    EditConta4: TEditConta;
+    BtnBuscar1: Tbuscar1;
+    Panel2: TPanel;
+    Label10: TLabel;
+    Label12: TLabel;
+    Label5: TLabel;
+    Label7: TLabel;
+    Label17: TLabel;
+    Label4: TLabel;
+    Label6: TLabel;
+    Checkli: TCheckBox;
+    Edit4: TEditDate;
+    Label8: TLabel;
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure Edit2KeyPress(Sender: TObject; var Key: Char);
+    procedure Edit1Error(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure DBGrid2Enter(Sender: TObject);
+    procedure DBGrid2Exit(Sender: TObject);
+    procedure DBGrid2KeyPress(Sender: TObject; var Key: Char);
+    procedure EditConta4Exit(Sender: TObject);
+    procedure Edit9KeyPress(Sender: TObject; var Key: Char);
+    procedure FormActivate(Sender: TObject);
+    procedure Query1AfterPost(DataSet: TDataSet);
+    procedure Query1AfterInsert(DataSet: TDataSet);
+    procedure btnbuscar1Click(Sender: TObject);
+    procedure Edit4Error(Sender: TObject);
+  private
+    { Private declarations }
+    procedure CalcSaldo;
+ public
+    { Public declarations }
+ end;
+
+var
+     FrmRemesa: TFrmRemesa;
+
+implementation
+
+{$R *.DFM}
+uses Idiomas, Ucrear, ActRec, DmGeneral,databases;
+
+
+procedure TFrmRemesa.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13)  then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+     if (key = #27) then
+     close;
+end;
+
+
+procedure TFrmRemesa.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (ord(key)=113) then
+    Btnbuscar1.SearchBtnClick(Self);
+	if (Ord(key) = 40) then
+	perform(wm_nextdlgctl,0, 0);
+	if (Ord(key) = 38)  then
+	perform(wm_nextdlgctl,1,0);
+end;
+
+
+procedure TFrmRemesa.Edit2KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9','+', #8]) then
+key:=#0;
+end;
+
+
+
+procedure TFrmRemesa.Edit1Error(Sender: TObject);
+begin
+missatge(Ms(204),Ms(105),application,mb_ok+ mb_iconexclamation);
+end;
+
+
+procedure TFrmRemesa.FormCreate(Sender: TObject);
+begin
+checkli.caption:=Ms(96);
+  label1.caption:=Ms(0);
+  label10.caption:=Ms(203);
+  label11.caption:=Ms(380)+' '+Ms(54);
+dbgrid2.Columns[0].title.Caption:=Ms(239);
+dbgrid2.Columns[1].title.caption:=Ms(340);
+dbgrid2.Columns[2].title.caption:=Ms(203);
+dbgrid2.Columns[3].title.caption:=Ms(380);
+    btnCancel.Hint := Ms(287);
+BtnBuscar1.Datasource:= DGeneral.Datacuenta;
+	BtnBuscar1.Camps.Add('+0 '+Ms(0));
+   	BtnBuscar1.Camps.Add('+1 '+Ms(36));
+   	BtnBuscar1.Camps.Add('+2 '+Ms(2));
+BtnBuscar1.Field := DGeneral.Cuenta.Fields[1];
+end;
+
+
+procedure TFrmRemesa.DBGrid2Enter(Sender: TObject);
+begin
+keypreview:=False;
+dbgrid2.SelectedIndex:=2;
+end;
+
+
+procedure TFrmRemesa.DBGrid2Exit(Sender: TObject);
+begin
+CalcSaldo;
+keypreview:=True;
+end;
+
+
+
+
+procedure TFrmRemesa.DBGrid2KeyPress(Sender: TObject; var Key: Char);
+begin
+if key=#27 then
+Close;
+
+if key=#13 then
+begin
+  if dbgrid2.SelectedIndex=2 then
+  dbgrid2.Perform(wm_KeyDown,vk_down,0)
+  else
+  dbgrid2.SelectedIndex:=dbgrid2.SelectedIndex+1;
+end;
+end;
+
+
+procedure TFrmRemesa.CalcSaldo;
+var
+total1,total:real;
+Bookm: TBookmarkStr;
+begin
+Query1.DisableControls;
+Bookm:=Query1.Bookmark;
+Query1.First;
+total:=0;
+total1:=0;
+            while not (Query1.Eof) do
+	    begin
+	    total:=total+strtofloat(FloattostrF(Query1.fieldbyname('ALB_PTS').asFloat,ffFixed,12,totDec));
+            total:= strtofloat(FloattostrF(total,ffFixed,12,totDec));
+   	  	    if Query1.FieldByName('ALB_CTA').AsString<>'' Then
+                    begin
+		    total1:=total1+strtofloat(FloattostrF(Query1.fieldbyname('ALB_PTS').asFloat,fFixed,12,totDec));
+	            total1:= strtofloat(FloattostrF(total1,ffFixed,12,totDec));
+                    end;
+	    Query1.Next;
+            end;
+ Label7.caption:=FloattostrF(total,fffixed, 10, totDec);
+ Label4.caption:=FloattostrF(total-total1,fffixed, 10, totDec);
+ Query1.EnableControls;
+ Query1.Bookmark:=Bookm;
+end;
+
+
+procedure TFrmRemesa.EditConta4Exit(Sender: TObject);
+begin
+    if ((Sender as TeditConta).text<>'') then
+    begin
+        if not (DGeneral.Cuenta.locate('G_COD',(Sender as TeditConta).text, [])) then
+	begin
+	Missatge(editconta4.text+' '+Ms(156),Ms(105),Application, mb_ok+mb_iconstop);
+	(Sender as TeditConta).setfocus;
+        end;
+   end;
+end;
+
+
+procedure TFrmRemesa.Edit9KeyPress(Sender: TObject; var Key: Char);
+begin
+if Key<>#8 then	{Supr}
+key:=#0
+else
+Edit9.text:='0';
+end;
+
+
+procedure TFrmRemesa.FormActivate(Sender: TObject);
+begin
+if (dbgrid2.ReadOnly) then
+Label17.caption:='No Modificable'
+else
+Label17.caption:='';
+Label5.caption:=FloattostrF(Query1.fieldbyname('ALB_PTSF').asfloat,fffixed, 10, totDec);
+CalcSaldo;
+	if Panel1.visible then
+        begin
+        label12.Visible:=False;
+        label5.Visible:=False;
+        edit5.visible:=False;
+        if Query1.fieldbyname('ALB_CTA').asstring<>'' then
+        Checkli.Checked:=True;
+        Edit4.text:=Query1.fieldbyname('ALB_FEC').asstring;
+       	EditConta4.text:=Query1.fieldbyname('ALB_CTAB').asstring;
+       	Checkli.setfocus;
+        end
+        else
+        caption:=Ms(333);
+end;
+
+
+procedure TFrmRemesa.Query1AfterPost(DataSet: TDataSet);
+begin
+CalcSaldo;
+end;
+
+
+procedure TFrmRemesa.Query1AfterInsert(DataSet: TDataSet);
+begin
+query1.cancel;
+end;
+
+
+procedure TFrmRemesa.btnbuscar1Click(Sender: TObject);
+begin
+     btnbuscar1.SearchBtnClick(Self);
+end;
+
+
+procedure TFrmRemesa.Edit4Error(Sender: TObject);
+begin
+missatge(Ms(204),Ms(105),application,mb_ok+ mb_iconexclamation);
+end;
+
+
+end.
+

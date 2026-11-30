@@ -1,0 +1,367 @@
+program FacWin;
+
+
+uses
+  Forms,
+  Windows,
+  Dialogs,
+  dbTABLES,
+  SysUtils,
+  General in 'General.pas' {Frm_General},
+  DataBases in 'DataBases.pas' {Bases: TDataModule},
+  Idiomas in 'Idiomas.pas',
+  Articulo in 'Articulo.pas' {Frm_articulo},
+  Cliente in 'Cliente.pas' {Frmcliente},
+  utilart in 'utilart.pas' {FrmUtilart},
+  Gridcamp in 'Gridcamp.pas' {FrmGridCamp},
+  ArtPreu in 'ArtPreu.pas' {FrmPreus},
+  Dialog in 'Dialog.pas' {Frmdialog},
+  Utils in 'Utils.pas',
+  Empresas in 'Empresas.pas' {FrmEmpresa},
+  GridEmp in 'GridEmp.pas' {FrmGridEmp},
+  ListArt in 'ListArt.pas' {FrmListaArt},
+  ListaCli in 'ListaCli.pas' {FrmListaCli},
+  Fabricacio in 'Fabricacio.pas' {FrmFabricacio},
+  ALBARAN in 'ALBARAN.pas' {FRMALBARA},
+  Acceso in 'Acceso.pas' {FrmAcceso},
+  Revisa in 'Revisa.pas' {FRMREVISA},
+  RepetirDia in 'RepetirDia.pas' {FrmRepetirDia},
+  BorraAlb in 'BorraAlb.pas' {FrmBorraAlb},
+  ImpriAlb in 'ImpriAlb.pas' {FrmImpriAlb},
+  FactAlb in 'FactAlb.pas' {FrmFactAlb},
+  Repcli1 in 'Repcli1.pas' {QRepCliGeneral: TQuickRep},
+  ListAlb in 'ListAlb.pas' {FrmListAlb},
+  Repcli3 in 'Repcli3.pas' {QRepCliDatos: TQuickRep},
+  RepListAlb in 'RepListAlb.pas' {QRepListAlb: TQuickRep},
+  QrPantalla in 'QrPantalla.pas' {FrmQrPant},
+  RepArt3 in 'Repart3.pas' {QRepArtPag: TQuickRep},
+  RepGrup in 'RepGrup.pas' {QRepGrup: TQuickRep},
+  RepCoste in 'RepCoste.pas' {aQRepCostes: TQuickRep},
+  DmAlbara in 'DmAlbara.pas' {Dmalbaran: TDataModule},
+  FORMATO in 'FORMATO.pas' {FrmFormato},
+  RepMayor in 'RepMayor.pas' {QRepMayor: TQuickRep},
+  Rep300d in 'Rep300d.pas' {QRep300D: TQuickRep},
+  Reparto in 'Reparto.pas' {QReparto: TQuickRep},
+  Instalacio in 'Instalacio.pas' {FrmInstalar},
+  Malbaran in 'Malbaran.pas' {MFALBARAN},
+  PlanAlb in 'PlanAlb.pas' {FPlanAlb},
+  ConAlb in 'ConAlb.pas' {FConAlb},
+  UCrear in 'UCrear.pas',
+  DmGeneral in 'DmGeneral.pas' {DGeneral: TDataModule},
+  DmCliente in 'DmCliente.pas' {DCliente: TDataModule},
+  DmArticulo in 'DmArticulo.pas' {DArticulo: TDataModule},
+  GFact in 'GFact.pas' {FrmGFact},
+  Gprod in 'Gprod.pas' {FrmGProd},
+  Gart in 'Gart.pas' {FrmGArt},
+  Gplan in 'Gplan.pas' {FrmGplan},
+  Gclien in 'Gclien.pas' {FrmGClien},
+  Gserie in 'Gserie.pas' {FrmGSerie},
+  Gruta in 'Gruta.pas' {FrmGRuta},
+  Galm in 'Galm.pas' {FrmGalm},
+  UtilAlba in 'UtilAlba.pas' {FrmOpcion},
+  Vehiculo in 'Vehiculo.pas' {FrmGVehi},
+  Gimpreso in 'Gimpreso.pas' {FrmGImpres},
+  Gformato in 'Gformato.pas' {FrmGformato},
+  ListFacv in 'ListFacv.pas' {FrmListFacV},
+  GReparte in 'GReparte.pas' {FrmGReparte},
+  Grepres in 'Grepres.pas' {FrmGrepres},
+  Gbanco in 'Gbanco.pas' {FrmGBanco},
+  FPago in 'FPago.pas' {FrmFPago},
+  Orden in 'Orden.pas' {FrmOrden},
+  RepCobro in 'RepCobro.pas' {QRepCobro: TQuickRep},
+  ListComi in 'ListComi.pas' {FrmListComi},
+  ListVeh in 'ListVeh.pas' {FrmListveh},
+  DmCompra in 'DmCompra.pas' {DmCompras: TDataModule},
+  AlbCompra in 'AlbCompra.pas' {FrmAlbCompra},
+  ListAlbc in 'ListAlbc.pas' {FrmListAlbc},
+  ListAlm in 'ListAlm.pas' {FrmListAlm},
+  Repalm in 'Repalm.pas' {QRepAlm: TQuickRep},
+  ActRec in 'ActRec.pas' {FrmActRec},
+  DmContab in 'DmContab.pas' {DmConta: TDataModule},
+  VerPgc in 'VerPgc.pas' {FrmVerPgc},
+  PlanGc in 'PlanGc.pas' {FrmPgc},
+  Subctas in 'Subctas.pas' {FrmSubctas},
+  Saldos in 'Saldos.pas' {FrmSaldos},
+  Gconce in 'Gconce.pas' {FrmGConce},
+  ListCta in 'ListCta.pas' {FrmListCta},
+  RepCta in 'RepCta.pas' {QRepCta: TQuickRep},
+  Apuntes in 'Apuntes.pas' {FrmApuntes},
+  Gproy in 'Gproy.pas' {FrmGProy},
+  Prede in 'Prede.pas' {FrmPrede},
+  ApPrede in 'ApPrede.pas' {FRMApPrede},
+  UtilAlb in 'UtilAlb.pas' {FrmUtilAlb},
+  RepInfAr in 'RepInfAr.pas' {QRepInfAr: TQuickRep},
+  ListFacC in 'ListFacC.pas' {FrmListFacC},
+  ConFacm in 'ConFacm.pas' {FrmconFacm},
+  Remesa in 'Remesa.pas' {FrmRemesa},
+  FacTotal in 'FacTotal.pas' {FrmFacTotal},
+  TrasCon in 'TrasCon.pas' {FrmTrasCon},
+  GridProv in 'GridProv.pas' {FrmGridProv},
+  CtaCon in 'CtaCon.pas' {FrmCtaCon},
+  Mayor in 'Mayor.pas' {FrmMayor},
+  ListPago in 'ListPago.pas' {FrmListPago},
+  RepPago in 'RepPago.pas' {QRepPago: TQuickRep},
+  LisImpos in 'LisImpos.pas' {FrmLisImpos},
+  BorraApunt in 'BorraApunt.pas' {FrmBorApun},
+  ListCompra in 'ListCompra.pas' {FrmListCompra},
+  RepArtCompra in 'RepArtCompra.pas' {QRepArtCompra: TQuickRep},
+  Rep300 in 'Rep300.pas' {QRep300: TQuickRep},
+  Balance in 'Balance.pas' {FrmBalance},
+  RepBal in 'RepBal.pas' {QRepBal: TQuickRep},
+  RepFraCompra in 'RepFraCompra.pas' {QRepFraCompra: TQuickRep},
+  CanviaSub in 'CanviaSub.pas' {FrmCanviaSub},
+  CopiarD in 'CopiarD.pas' {FrmCopiar},
+  titulos in 'titulos.pas' {FrmBtitulo},
+  RepCuenta in 'RepCuenta.pas' {QRepCuenta: TQuickRep},
+  Copias in 'Copias.pas' {FrmCopias},
+  InfAnu in 'InfAnu.pas' {FrmInfAnu},
+  EmpSiac in 'EmpSiac.pas' {FrmEmpSiac},
+  CtaFab in 'CtaFab.pas' {FrmCtaFab},
+  RepAlbara in 'RepAlbara.pas' {QRAlbara: TQuickRep},
+  RepViaje in 'RepViaje.pas' {QRRepViaje: TQuickRep},
+  RepOrdre1 in 'RepOrdre1.pas' {QRepOrdre1: TQuickRep},
+  EncTexto in 'EncTexto.pas' {FenTexto},
+  LisEnc in 'LisEnc.pas' {FrmLisEnc},
+  RepCargo in 'RepCargo.pas' {QReplisCar: TQuickRep},
+  LibResum in 'LibResum.pas' {FrmLibRes},
+  RepResum in 'RepResum.pas' {QRepResum: TQuickRep},
+  ImAlbFac in 'ImAlbFac.pas' {ImpAlbFac},
+  ListProv in 'ListProv.pas' {FrmLisProv},
+  RepLProv in 'RepLProv.pas' {QRepLprov: TQuickRep},
+  TarEsp1 in 'TarEsp1.pas' {FrmTarEsp1},
+  ConfRep in 'ConfRep.pas' {FrmConfRep},
+  RepTRep in 'RepTRep.pas' {QrTotRep: TQuickRep},
+  RepOrdre2 in 'RepOrdre2.pas' {QRepOrdre2: TQuickRep},
+  EstFabricacio in 'EstFabricacio.pas' {FrmEstFab},
+  RepEst in 'RepEst.pas' {QRepEst: TQuickRep},
+  Avisos in 'Avisos.pas' {FrmAviso},
+  TipDiario in 'TipDiario.pas' {FrmTDiario},
+  TipoIva in 'TipoIva.pas' {FrmTivas},
+  AlbInci in 'AlbInci.pas' {FrmAlbIn},
+  RepEti in 'RepEti.pas' {QRepEti: TQuickRep},
+  RepBarra in 'RepBarra.pas' {QRepBar: TQuickRep},
+  RepStock in 'RepStock.pas' {QRepSt: TQuickRep},
+  Impres in 'Impres.pas' {FrmImpres},
+  GCliVen in 'GCliVen.pas' {FrmGCliVen},
+  ForGasto in 'ForGasto.pas' {FrmGasto},
+  formula in 'formula.pas' {FrmForAlb},
+  LISTFOR in 'LISTFOR.pas' {FrmLisFor},
+  RepFor in 'RepFor.pas' {QRepfor: TQuickRep},
+  RepBaseF in 'RepBaseF.pas' {QRepBase: TQuickRep},
+  Pedido in 'Pedido.pas' {FrmPedido},
+  RepCliTel in 'RepCliTel.pas' {QRepCliTel: TQuickRep},
+  ListAlbP in 'ListAlbP.pas' {FrmListAlbP},
+  AlbPag in 'AlbPag.pas' {FrmAlbPag},
+  ListCobro in 'ListCobro.pas' {FrmListCobro},
+  ConfPlan in 'ConfPlan.pas' {FrmConfPlan},
+  RepArtVen in 'RepArtVen.pas' {QRepArtBen: TQuickRep},
+  RepArtFicha in 'RepArtFicha.pas' {QRArtFicha: TQuickRep},
+  Telefono in 'Telefono.pas' {FrmTel},
+  Gtel in 'Gtel.pas' {FrmGTel},
+  Telefono2 in 'Telefono2.pas' {FrmTel2},
+  RepTel in 'RepTel.pas' {QRepTel: TQuickRep},
+  GProveed in 'GProveed.pas' {FrmGprov},
+  GTarN in 'GTarN.pas' {FrmGtarN},
+  Rep347 in 'Rep347.pas' {QRep347: TQuickRep},
+  GTerm in 'GTerm.pas' {FrmGTerm},
+  ValTerm in 'ValTerm.pas' {FValTerm},
+  RepAlb1 in 'RepAlb1.pas' {QRAlb1: TQuickRep},
+  RepRebut in 'RepRebut.pas' {QRepRebut: TQuickRep},
+  Rep347c in 'Rep347c.pas' {QRep347c: TQuickRep},
+  ApunteC in 'ApunteC.pas' {FrmApunteC},
+  SubArt in 'SubArt.pas' {FrmSubArt},
+  ArtCopi in 'ArtCopi.pas' {FrmArtCopi},
+  SelProv in 'SelProv.pas' {FrmSelProv},
+  AlbCop in 'AlbCop.pas' {FrmAlbCop},
+  AlbCopV in 'AlbCopV.pas' {FrmAlbCopV},
+  GCaixa in 'GCaixa.pas' {FrmGCai},
+  ArtTexte in 'ArtTexte.pas' {FrmMensa},
+  VerTexto in 'VerTexto.pas' {FrmVerM},
+  Mesas in 'Mesas.pas' {FrmMesa},
+  TipoMov in 'TipoMov.pas' {FrmTipoM},
+  Tienda in 'Tienda.pas' {FrmTienda},
+  DGenCen in 'DGenCen.pas' {DGeneraC: TDataModule},
+  TienSel in 'TienSel.pas' {FrmTiendaSel},
+  Gfab in 'Gfab.pas' {FrmGFab},
+  Gtipo in 'Gtipo.pas' {FrmGTipo},
+  TexSel in 'TexSel.pas' {FrmTexSel},
+  Textes in 'Textes.pas' {FrmText},
+  ArtConfPant in 'ArtConfPant.pas' {FrmConfArt},
+  ArtSel in 'ArtSel.pas' {ConfSel},
+  ArtConf1 in 'ArtConf1.pas' {FrmConf1},
+  RepCPant in 'RepCPant.pas' {QRepPant: TQuickRep},
+  ConFtp in 'ConFtp.pas' {FrmConfInt},
+  ClieCen in 'ClieCen.pas' {Frmclie},
+  Enviar in 'Enviar.pas' {FrmEnvia},
+  SelMensa in 'SelMensa.pas' {FrmMSel},
+  RasApi in 'RasApi.pas',
+  Trabajador in 'Trabajador.pas' {FrmTrab},
+  Mensaje in 'Mensaje.pas' {FrmMenC},
+  InformeZ in 'InformeZ.pas' {FrmListZ},
+  RepZ in 'RepZ.pas' {QRepZ: TQuickRep},
+  RepCaja in 'RepCaja.pas' {QRepCaja: TQuickRep},
+  RepCua in 'RepCua.pas' {QRepCua: TQuickRep},
+  RepTicEst in 'RepTicEst.pas' {QRepEstTic: TQuickRep},
+  RepCaixer in 'RepCaixer.pas' {QRepCaixer: TQuickRep},
+  MesSel in 'MesSel.pas' {FrmMes},
+  LMes in 'LMes.pas' {FrmLMes},
+  RepIva in 'RepIva.pas' {QRepIva: TQuickRep},
+  PresModi in 'PresModi.pas' {FrmPresModi},
+  Tesoreria in 'Tesoreria.pas' {FrmLTes},
+  RepTes in 'RepTes.pas' {QRepTes: TQuickRep},
+  ImpTic in 'ImpTic.pas' {FrmVertic},
+  Repltic in 'Repltic.pas' {QRepLtic: TQuickRep},
+  Reptic in 'Reptic.pas' {QRepTic: TQuickRep},
+  Mtic in 'Mtic.pas' {FrmMTic},
+  ListVenta in 'ListVenta.pas' {FrmListVenta},
+  ArtAny in 'ArtAny.pas' {FrmArtAny},
+  RepArtC in 'RepArtC.pas' {QRepArt: TQuickRep},
+  RepHor in 'RepHor.pas' {QRepHor: TQuickRep},
+  RepHors in 'RepHors.pas' {QRepHorS: TQuickRep},
+  ListMov in 'ListMov.pas' {FrmListMov},
+  RepMov in 'RepMov.pas' {QRepMov: TQuickRep},
+  DmTraspas in 'DmTraspas.pas' {DmTras: TDataModule},
+  Recibe in 'Recibe.pas' {FrmRecibe},
+  Recibe1 in 'Recibe1.pas' {FrmRecibe1},
+  BorraZ in 'BorraZ.pas' {FrmBorra},
+  BorraTar in 'BorraTar.pas' {FrmBorraTar},
+  Repfacl in 'Repfacl.pas' {QRepFacl: TQuickRep},
+  RepPres in 'RepPres.pas' {QRepPres: TQuickRep},
+  RepAlbC in 'RepAlbC.pas' {QRepAlbc: TQuickRep},
+  Gpant in 'Gpant.pas' {FrmGPant},
+  TextN in 'TextN.pas' {FrmTextN},
+  RepMen1 in 'RepMen1.pas' {QRepMen1: TQuickRep},
+  PanTsel in 'PanTsel.pas' {FrmPantSel},
+  CajaDto in 'CajaDto.pas' {FrmCajaDto},
+  Accp1 in 'Accp1.pas' {FrmAPPCC1},
+  ConsCli in 'ConsCli.pas' {FrmConsCli},
+  RepECli in 'RepECli.pas' {QRepEstCli: TQuickRep},
+  LisTrab in 'LisTrab.pas' {FrmLisTrab},
+  RepTrab in 'RepTrab.pas' {QRepTrab: TQuickRep},
+  RepCom in 'RepCom.pas' {QRepComp: TQuickRep},
+  RepArtc1 in 'RepArtc1.pas' {QRepArtC1: TQuickRep},
+  RepCre in 'RepCre.pas' {QRepCre: TQuickRep},
+  Accp2 in 'Accp2.pas' {FrmApc2},
+  BorraDev in 'BorraDev.pas' {FrmBorraDev},
+  RepApc in 'RepApc.pas' {QRepAppcc: TQuickRep},
+  ListAbc in 'ListAbc.pas' {FrmLABC},
+  RepAbc in 'RepAbc.pas' {QRepAbc: TQuickRep},
+  Baja in 'Baja.pas' {FrmBaja},
+  RepPEx in 'RepPEx.pas' {QRepPEx: TQuickRep},
+  RepMen in 'RepMen.pas' {QRepMen: TQuickRep},
+  RepEnc in 'RepEnc.pas' {QRepEnc: TQuickRep},
+  RepEnc2 in 'RepEnc2.pas' {QRepEnc2: TQuickRep},
+  RepAnual in 'RepAnual.pas' {QRepAnual: TQuickRep},
+  Turno in 'Turno.pas' {FrmTurno},
+  ModiDes in 'ModiDes.pas' {FrmModiDes},
+  ConfTar in 'ConfTar.pas' {FrmConfTar},
+  RepApcN in 'RepApcN.pas' {QRepApcN: TQuickRep},
+  RepApc1 in 'RepApc1.pas' {QRepAPC1: TQuickRep},
+  ListEti in 'ListEti.pas' {FrmLEti},
+  RepEti1 in 'RepEti1.pas' {QRepEti1: TQuickRep},
+  RepEti2 in 'RepEti2.pas' {QRepEti2: TQuickRep},
+  RepEti3 in 'RepEti3.pas' {QRepEti3: TQuickRep},
+  RepATie in 'RepATie.pas' {QRepAtie: TQuickRep},
+  EntFac1 in 'EntFac1.pas' {FrmEntFac1},
+  CodiCen in 'CodiCen.pas' {FrmCodiCen},
+  Repinci in 'Repinci.pas' {QRepInInci: TQuickRep},
+  RepPgc in 'RepPgc.pas' {QRepPgc: TQuickRep},
+  Pedido2 in 'Pedido2.pas' {FrmPedido2},
+  PedVer in 'PedVer.pas' {FrmPedVer},
+  Presencia in 'Presencia.pas' {FrmPresencia},
+  Clave in 'Clave.pas' {FClave},
+  PresEnt in 'PresEnt.pas' {FrmPres},
+  ValUsuari in 'ValUsuari.pas' {FValUsuari},
+  RepCaja1 in 'RepCaja1.pas' {QRepCaja1: TQuickRep},
+  BlatsCli in 'BlatsCli.pas' {FrmBlatsCli},
+  BlatsCodi in 'BlatsCodi.pas' {FrmBlatsCodi},
+  AlbOb in 'AlbOb.pas' {FrmAlbOb},
+  CliSel in 'CliSel.pas' {FrmCliSel},
+  AlbOb1 in 'AlbOb1.pas' {FrmAlbOb1},
+  Ped2En in 'Ped2En.pas' {FrmPedEn},
+  ImpAlb1 in 'ImpAlb1.pas' {FrmImpAlb1},
+  AccpOb in 'AccpOb.pas' {FrmAppcc},
+  LisLote in 'LisLote.pas' {FrmLisLote},
+  RepLote in 'RepLote.pas' {QRepLote: TQuickRep},
+  AlbLote in 'AlbLote.pas' {FrmAlbLote},
+  LisAlmV in 'LisAlmV.pas' {FrmLAlmv},
+  ImpEti1 in 'ImpEti1.pas' {FrmImpEti1},
+  Alm2 in 'Alm2.pas' {FrmAlm2},
+  AccpOb1 in 'AccpOb1.pas' {FrmApcOb1},
+  ListIrpf in 'ListIrpf.pas' {FrmLisIrpf},
+  RepIrpf in 'RepIrpf.pas' {QRepIRPF: TQuickRep},
+  LisTraz in 'LisTraz.pas' {FrmLisTraz},
+  AlbFecha in 'AlbFecha.pas' {FrmFecha},
+  LoteVenta in 'LoteVenta.pas' {FrmLoteV},
+  RepPresu in 'RepPresu.pas' {QRepPresu: TQuickRep};
+
+//    EntFac in 'EntFac.pas' {FrmEntFac},
+
+{$R *.RES}
+
+const NombreMutex='Facwin';
+Var Mimutex:Thandle;
+
+begin
+mimutex:= createmutex(nil,true,nombremutex);
+
+if getlasterror=ERROR_ALREADY_EXISTS then
+begin
+Showmessage('FACWIN ya se está Ejecutando');
+halt;
+end;
+
+if DirectoryExists('C:\FACWIN\PRIV') then   //no tocar
+Session.PrivateDir := 'C:\FACWIN\PRIV';
+
+frmdialog:=Tfrmdialog.create(NIL);
+frmdialog.show;
+frmdialog.update;
+
+ ShortDateFormat:='dd/mm/yyyy';
+
+  deletefile('C:\FACWIN\PARADOX.LCK');
+  deletefile('C:\FACWIN\PDOXUSRS.LCK');
+
+    //Crea directori per al NET-DIR    no tocar
+        try
+        chdir('C:\SIAC');
+        except
+        mkdir('C:\SIAC');
+        end;
+
+   chdir('C:\facwin');  //no tocar
+   
+  Application.Initialize;
+
+  Application.Title := 'Facwin';
+  Application.HelpFile := 'C:\Facwin\Facwin.hlp';
+
+  Application.CreateForm(TFrm_General, Frm_General);
+  Application.CreateForm(TFrmGridCamp, FrmGridCamp);
+
+  frmdialog.label1.caption:='Espere por favor, abriendo tablas';
+  frmdialog.update;
+  Application.CreateForm(TBases, Bases);
+  frmdialog.label1.caption:='Espere por favor, cargando datos';
+  frmdialog.update;
+
+  Application.CreateForm(TFPlanAlb, FPlanAlb);
+  Application.CreateForm(TFrmGridProv, FrmGridProv);
+  Application.CreateForm(TFrmTiendaSel, FrmTiendaSel);
+  Application.CreateForm(TConfSel, ConfSel);
+  Application.CreateForm(TFrmMSel, FrmMSel);
+  Application.CreateForm(TFrmMes, FrmMes);
+  Application.CreateForm(TFrmArtAny, FrmArtAny);
+  Application.CreateForm(TFrmCodiCen, FrmCodiCen);
+  Application.CreateForm(TFClave, FClave);
+  Application.CreateForm(TFrmPres, FrmPres);
+  Application.CreateForm(TFrmBlatsCodi, FrmBlatsCodi);
+  Application.CreateForm(TFrmFecha, FrmFecha);
+  frmdialog.Hide;
+  frmdialog.free;
+  if bases.entrat then
+  Application.Run;
+
+  closehandle(mimutex);
+end.

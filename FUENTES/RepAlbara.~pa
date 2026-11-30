@@ -1,0 +1,111 @@
+unit RepAlbara;
+
+interface
+
+uses Qrctrls,QuickRpt, Classes, Controls, ExtCtrls,
+	SysUtils,DataBases,DmCompra;
+
+
+type
+  TQRAlbara = class(TQuickRep)
+    QRBand1: TQRBand;
+    QRDBText4: TQRDBText;
+    QRBand3: TQRBand;
+    QRLabel17: TQRLabel;
+    QRBand4: TQRBand;
+    QRSysData2: TQRSysData;
+    QRLabel16: TQRLabel;
+    QRLabel21: TQRLabel;
+    QRDBText8: TQRDBText;
+    QRLabelFax: TQRLabel;
+    QRDBText14: TQRDBText;
+    QRDBText15: TQRDBText;
+    QRDBText16: TQRDBText;
+    QRDBText17: TQRDBText;
+    QRDBText18: TQRDBText;
+    QRExpr1: TQRExpr;
+    QRLabel2: TQRLabel;
+    QRLabel1: TQRLabel;
+    QRLabel4: TQRLabel;
+    QRLabel5: TQRLabel;
+    QRLabel3: TQRLabel;
+    QRLabel6: TQRLabel;
+    QRShape5: TQRShape;
+    QRShape6: TQRShape;
+    QRExpr3: TQRExpr;
+    QRExpr5: TQRExpr;
+    QRDBText1: TQRDBText;
+    QRDBText2: TQRDBText;
+    QRDBText3: TQRDBText;
+    QRDBText6: TQRDBText;
+    QRLabel8: TQRLabel;
+    QRDBText12: TQRDBText;
+    QRExpr7: TQRExpr;
+    QRDBText13: TQRDBText;
+    QRDBText19: TQRDBText;
+    QRDBText20: TQRDBText;
+    QRDBText21: TQRDBText;
+    QRLabel9: TQRLabel;
+    QRDBText5: TQRDBText;
+    QRLabel10: TQRLabel;
+    QRLabel7: TQRLabel;
+    QRLabel11: TQRLabel;
+    QRLabel12: TQRLabel;
+    QRShape1: TQRShape;
+    QRLabel13: TQRLabel;
+    QRLabel14: TQRLabel;
+    QRLabel15: TQRLabel;
+    procedure QRDBText6Print(sender: TObject; var Value: String);
+    procedure QRDBText8Print(sender: TObject; var Value: String);
+    procedure QRLabel9Print(sender: TObject; var Value: String);
+  private
+  public
+
+  end;
+
+var
+  QRAlbara: TQRAlbara;
+
+implementation
+
+uses DmGeneral;
+
+{$R *.DFM}
+
+
+
+
+procedure TQRAlbara.QRDBText6Print(sender: TObject; var Value: String);
+begin
+  try
+   if (DGENERAL.Fpago.Locate('G_cod',Value,[])) then
+   Value:=DGENERAL.fpago.fields[1].asstring;
+  except
+  end;
+end;
+
+procedure TQRAlbara.QRDBText8Print(sender: TObject; var Value: String);
+begin
+
+  If (sender as TqrDbtext).Tag=1 then
+  Begin
+  DGENERAL.proveed.Locate('g_cod',Value,[]);
+  Value:=DGENERAL.proveed.fieldbyname('G_DES').asstring;
+  end
+  else
+  Value:=DGENERAL.proveed.fieldbyname('G_nom').asstring;
+end;
+
+
+procedure TQRAlbara.QRLabel9Print(sender: TObject; var Value: String);
+begin
+Qrlabel13.caption:='';
+  try
+  dGeneral.Artprov.locate('art_cod'+';'+'art_num',vararrayof([Bases.querycli.fieldbyname('lin_art').asstring,Bases.querycli.fieldbyname('lin_numc').asstring]),[]);
+  Value:=DGENERAL.Artprov.fieldbyname('art_fab').asstring;
+  Qrlabel13.caption:=Dgeneral.ArtProv.fieldbyname('art_cfab').asstring;
+ except
+  end;
+end;
+
+end.

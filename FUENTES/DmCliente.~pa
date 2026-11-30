@@ -1,0 +1,134 @@
+unit DmCliente;
+
+interface
+
+uses
+  SysUtils, Windows, Messages, Classes, Graphics, Controls, Forms,
+  Dialogs, DBTables, DB, BDE;
+
+type
+  TDCliente = class(TDataModule)
+    DataCLI: TDataSource;
+    CLIENTES: TTable;
+    CLIGRU: TTable;
+    DataCliGru: TDataSource;
+    CLIPLAN: TTable;
+    DataCliPlan: TDataSource;
+    GART: TTable;
+    DATAGART: TDataSource;
+    CLIGRUG_DTO: TStringField;
+    CLIGRUG_DES: TStringField;
+    CLIGRUG_CLI: TIntegerField;
+    CLIGRUG_GRU: TIntegerField;
+    CLIENTEScli_cod: TIntegerField;
+    CLIENTEScli_raz: TStringField;
+    CLIENTEScli_nom: TStringField;
+    CLIENTEScli_dom: TStringField;
+    CLIENTEScli_cpo: TStringField;
+    CLIENTEScli_pob: TStringField;
+    CLIENTEScli_pro: TStringField;
+    CLIENTEScli_dni: TStringField;
+    CLIENTEScli_te1: TStringField;
+    CLIENTEScli_te2: TStringField;
+    CLIENTEScli_te3: TStringField;
+    CLIENTEScli_dto: TFloatField;
+    CLIENTEScli_req: TBooleanField;
+    CLIENTEScli_tar: TSmallintField;
+    CLIENTEScli_cta: TStringField;
+    CLIENTEScli_fes: TStringField;
+    CLIENTEScli_gru: TIntegerField;
+    CLIENTEScli_gcli: TIntegerField;
+    CLIENTEScli_Ban: TIntegerField;
+    CLIENTEScli_mon: TIntegerField;
+    CLIENTEScli_IMP: TIntegerField;
+    CLIENTEScli_IMPA: TIntegerField;
+    CLIENTEScli_IMPF: TIntegerField;
+    CLIENTEScli_IMPE: TIntegerField;
+    CLIENTEScli_ncop: TStringField;
+    CLIENTEScli_ncop1: TStringField;
+    CLIENTEScli_nce: TStringField;
+    CLIENTEScli_inc: TBooleanField;
+    CLIENTEScli_for: TIntegerField;
+    CLIENTEScli_cop: TSmallintField;
+    CLIENTEScli_rut: TIntegerField;
+    CLIENTEScli_blan: TIntegerField;
+    CLIENTEScli_alb: TBooleanField;
+    CLIENTEScli_vai: TStringField;
+    CLIENTEScli_vaf: TStringField;
+    CLIENTEScli_mail: TStringField;
+    CLIENTEScli_web: TStringField;
+    CLIENTEScli_con: TStringField;
+    CLIENTEScli_per: TStringField;
+    CLIENTEScli_dtot: TBooleanField;
+    CLIENTEScli_dtog: TBooleanField;
+    CLIENTEScli_Rep: TIntegerField;
+    CLIENTESCli_VEH: TStringField;
+    CLIENTEScli_repr: TIntegerField;
+    CLIENTEScli_dc: TStringField;
+    CLIENTEScli_Ia2: TIntegerField;
+    CLIENTEScli_pag1: TStringField;
+    CLIENTEScli_pag2: TStringField;
+    CLIENTEScli_reb: TBooleanField;
+    CLIENTESG_Ctd: TStringField;
+    CLIENTEScli_cen: TIntegerField;
+    CLIENTEScli_IALB: TBooleanField;
+    CLIENTESCLI_OFI2: TStringField;
+    procedure CLIENTESAfterPost(DataSet: TDataSet);
+    procedure DClienteCreate(Sender: TObject);
+    procedure CLIGRUAfterPost(DataSet: TDataSet);
+    procedure CLIPLANAfterPost(DataSet: TDataSet);
+    procedure CLIGRUBeforePost(DataSet: TDataSet);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  DCliente: TDCliente;
+
+implementation
+
+uses Ucrear, DmGeneral;
+
+{$R *.DFM}
+
+procedure TDCliente.CLIENTESAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Clientes.handle);
+Clientes.refresh;
+Dgeneral.GrabarConta(Clientes,Clientes.fieldbyname('cli_Con').asString);
+end;
+
+
+procedure TDCliente.DClienteCreate(Sender: TObject);
+begin
+AbreTablas(Dcliente);
+end;
+
+procedure TDCliente.CLIGRUAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Cligru.handle);
+end;
+
+
+procedure TDCliente.CLIPLANAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Cliplan.handle);
+end;
+
+
+
+procedure TDCliente.CLIGRUBeforePost(DataSet: TDataSet);
+begin
+		if Cligru.state=dsInsert then
+		try
+  	    strtoint(CliGru.fieldbyname('g_gru').asString);
+		CliGru.fieldbyname('g_cli').asString:=copy(CliGru.Filter,pos('=',CliGru.Filter)+1,6);
+		except
+		CliGru.cancel;
+		sysutils.abort;
+		end;
+end;
+
+end.

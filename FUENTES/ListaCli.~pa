@@ -1,0 +1,315 @@
+unit ListaCli;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,utils,Printers,QuickRPT, DBGrids, buscar1;
+
+type
+  TFrmListaCli = class(TForm)
+    Panel2: TPanel;
+    Label10: TLabel;
+    CheckPor: TRadioGroup;
+    Al: TLabel;
+    Edit1: TEdit;
+    Edit5: TEdit;
+    checkdato: TRadioGroup;
+    Label7: TLabel;
+    Panel3: TPanel;
+    btnSalir: TSpeedButton;
+    BtnImp: TSpeedButton;
+    BtnPantalla: TSpeedButton;
+    BtnBuscar: Tbuscar1;
+    ListBox1: TListBox;
+    ComboGFact: TDBLookupComboBox;
+    Label2: TLabel;
+    ComboGpag: TDBLookupComboBox;
+    Label8: TLabel;
+    ComboRepre: TDBLookupComboBox;
+    Label1: TLabel;
+    ComboGRuta: TDBLookupComboBox;
+    Label3: TLabel;
+    Panel1: TPanel;
+    condi: TRadioGroup;
+    ListBox2: TListBox;
+    ListBox3: TListBox;
+    CheckInc: TCheckBox;
+    ListBox4: TListBox;
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure BtnImpClick(Sender: TObject);
+    procedure btnSalirClick(Sender: TObject);
+    procedure Edit1KeyPress(Sender: TObject; var Key: Char);
+    procedure btnPantallaClick(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure BtnBuscarClick(Sender: TObject);
+    procedure ComboGFactKeyPress(Sender: TObject; var Key: Char);
+    procedure ComboGFactKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+
+  private
+    { Private declarations }
+    Taula: TTable;
+ 	procedure ExecQuery(printar:bool);
+  public
+    { Public declarations }
+ end;
+
+var
+     FrmListaCli: TFrmListaCli;
+
+implementation
+
+{$R *.DFM}
+uses DataBases, Idiomas, RepCli1, Repcli3, DmGeneral;
+
+
+procedure TFrmListaCli.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13) then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+      if (key = #27) then
+      close;
+end;
+
+
+procedure TFrmListaCli.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+	if (ord(key)=113) then
+	BtnBuscarClick(Sender);
+	if (Ord(key) = 40)  then
+       	perform(wm_nextdlgctl,0, 0);
+	if (Ord(key) = 38)  then
+    	perform(wm_nextdlgctl,1,0);
+end;
+
+
+
+
+procedure TFrmListaCli.BtnImpClick(Sender: TObject);
+begin
+ExecQuery(True);
+end;
+
+
+procedure TFrmListaCli.btnSalirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+procedure TFrmListaCli.Edit1KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9', #8]) then
+key:=#0;
+end;
+
+procedure TFrmListaCli.btnPantallaClick(Sender: TObject);
+begin
+ExecQuery(False);
+end;
+
+
+
+procedure TFRmListaCli.ExecQuery(printar:bool);
+var
+aQRepCliGeneral:TQRepCliGeneral;
+aQRepCliDatos:TQRepCliDatos;
+begin
+aQRepCliGeneral:=nil;
+aQRepCliDatos:=nil;
+Bases.queryCli.sql.clear;
+	            if condi.itemindex>0 then
+	            begin
+                    Bases.QueryCli.sql.add('SELECT * FROM Clients,');
+                    Bases.QueryCli.sql.add(ListBox3.Items[condi.itemindex]);
+		    Bases.QueryCli.sql.add('WHERE '+ListBox2.Items[condi.itemindex]+'=g_cod');
+       	            end
+                    else
+                    begin
+		    Bases.QueryCli.sql.add('SELECT * FROM Clients,fpago');
+    	            Bases.QueryCli.sql.add('WHERE cli_for=g_cod');
+                    end;
+
+   	case CheckDato.itemindex of
+    	0: begin          {  Listado General }
+          	aQRepcliGeneral:=TQRepcliGeneral.Create(nil);
+           with aQRepCliGeneral do
+           begin
+                ReportTitle:=caption;
+	        Qrlabel1.caption:=Ms(170);
+	        Qrlabel8.caption:=Ms(79);
+	        Qrlabel9.caption:=Ms(36);
+	        Qrlabel13.caption:=Ms(37);
+	        Qrlabel5.caption:=nom_act;
+           end;
+           end;
+
+          1:	begin            { Listado Datos }
+          	aQRepCliDatos:=TQRepCliDatos.Create(nil);
+        	with aQRepCliDatos do
+                begin
+                ReportTitle:=caption;
+	            if CheckPor.itemindex=2 then
+                    begin
+		      Qrlabel9.caption:=Ms(2);
+		      QRDBText3.DataField:='cli_nom';
+                    end
+                    else
+		    Qrlabel9.caption:=Ms(36);
+                    Qrlabel1.caption:=Ms(170);
+                    Qrlabel4.caption:=Ms(49);
+		    Qrlabel11.caption:=Ms(380);
+		    Qrlabel10.caption:=Ms(417);
+                    Qrlabeldes.caption:=Ms(169);
+		    Qrlabel6.caption:=nom_act;
+                end;
+        	end;
+    end;
+
+    if( edit1.text<>'') and (edit5.text<>'') then
+    begin
+   	Bases.QueryCli.sql.add('AND (cli_cod>='''+edit1.text+''')');
+   	Bases.QueryCli.sql.add('AND (cli_cod<='''+edit5.text+''')');
+    end;
+    if ComboGFact.text<>'' then
+    Bases.QueryCli.sql.add('AND (cli_gru='''+inttostr(ComboGFact.keyvalue)+''')');
+    if ComboGPag.text<>'' then
+    Bases.QueryCli.sql.add('AND (cli_for='''+inttostr(ComboGPag.keyvalue)+''')');
+    if ComboGRuta.text<>'' then
+    Bases.QueryCli.sql.add('AND (cli_rut='''+inttostr(ComboGRuta.keyvalue)+''')');
+    if ComboRepre.text<>'' then
+    Bases.QueryCli.sql.add('AND (cli_rep='''+inttostr(ComboRepre.keyvalue)+''')');
+
+    if (Condi.ItemIndex>0) then
+    begin
+  	Bases.QueryCli.sql.add('ORDER BY '+ListBox2.Items[Condi.itemindex]);
+  	Bases.QueryCli.sql.add(','+ListBox1.Items[checkpor.itemindex]);
+	end
+    else
+  	Bases.QueryCli.sql.add('ORDER BY '+ListBox1.Items[checkpor.itemindex]);
+    Bases.QueryCli.open;
+
+  		case CheckDato.itemindex of
+    		0: begin
+                   if (CheckInc.Checked=True) and (Condi.ItemIndex>0) then
+                   begin
+                   aQRepcliGeneral.Qrgroup1.Expression:=ListBox2.Items[condi.itemindex];
+                   aQRepcliGeneral.Qrgroup1.ForceNewPAge:=True;
+                   end
+                   else
+                   aQRepcliGeneral.qrExpr1.Expression:='';
+
+        	     if printar then
+                     begin
+		    	     aQRepcliGeneral.Print;
+		     	     aQRepcliGeneral.free;
+                     end
+                     else
+                       begin
+	                   aQRepCliGeneral.Preview; //per Pantalla
+		     	   aQRepCliGeneral.free;
+        	           application.ProcessMessages;
+            	       end;
+                   end;
+
+    		  1: begin
+                   if (CheckInc.Checked=True) and (Condi.ItemIndex>0) then
+                   begin
+                   aQRepCliDatos.Qrgroup1.Expression:=ListBox2.Items[condi.itemindex];
+                   aQRepCliDatos.Qrgroup1.ForceNewPAge:=True;
+                   end
+                   else
+                   aQRepCliDatos.qrExpr1.Expression:='';
+        	     if printar then
+                     begin
+		        aQRepCliDatos.Print;
+		        aQRepCliDatos.free;
+                     end
+                     else
+                       begin
+	                   aQRepCliDatos.Preview; //per Pantalla
+		  	   aQRepCliDatos.free;
+        	           application.ProcessMessages;
+            	       end;
+                end;
+        end;
+  end;
+
+
+procedure TFrmListaCli.FormCreate(Sender: TObject);
+begin
+	label2.caption:=Ms(66);
+	label8.caption:=Ms(43);
+	label1.caption:=Ms(335);
+	label10.caption:=Ms(172);
+	Taula :=dGeneral.Clientes;
+    checkInc.caption:=Ms(137);
+ 	BtnBuscar.Datasource:=dGeneral.Datacli;
+	BtnBuscar.Camps.Clear;
+    BtnBuscar.Camps.Add('+0 '+Ms(0));
+    BtnBuscar.Camps.Add('+1 '+Ms(36));
+    BtnBuscar.Camps.Add('+2 '+Ms(2));
+    BtnBuscar.Field := Taula.Fields[0];
+      Label7.Caption := Ms(125);
+    caption:=Ms(170);
+	    btnImp.hint:=Ms(220)+' Alt-I';
+	    btnPantalla.hint:=Ms(221)+' Alt-P';
+      condi.caption:=Ms(352);
+      condi.items.Add(Ms(111));
+      condi.items.Add(Ms(59));
+      condi.items.Add(Ms(43));
+      condi.items.Add('Ruta');
+      condi.items.Add(Ms(335));
+      condi.itemindex:=0;
+
+      checkPor.caption:=Ms(138);
+      checkPor.items.Add(Ms(135));
+      checkPor.items.Add(Ms(36));
+      checkPor.items.Add(Ms(2));
+      checkPor.itemindex:=0;
+      checkDato.caption:=Ms(134);
+      checkDato.items.Add('General');
+      checkDato.items.Add(Ms(169));
+      checkDato.itemindex:=0;
+end;
+
+
+procedure TFrmListaCli.FormClose(Sender: TObject;
+  var Action: TCloseAction);
+begin
+action:=cafree;
+end;
+
+
+procedure TFrmListaCli.BtnBuscarClick(Sender: TObject);
+begin
+     if (activecontrol.name='Edit1') or (activecontrol.name='Edit5') then
+ 	 Btnbuscar.SearchBtnClick(Self);
+end;
+
+procedure TFrmListaCli.ComboGFactKeyPress(Sender: TObject; var Key: Char);
+begin
+ if ord(key)=32 then
+(Sender as TDBLookupComboBox).KeyValue:=0;
+ key:=#0;
+end;
+
+
+procedure TFrmListaCli.ComboGFactKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+key:=0;
+end;
+
+
+
+end.

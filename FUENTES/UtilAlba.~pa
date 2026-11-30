@@ -1,0 +1,69 @@
+unit UtilAlba;
+
+interface
+
+uses Windows, SysUtils, Buttons, Classes, Controls,
+ExtCtrls, Forms, idiomas;
+
+//, Classes, Graphics, Forms, Controls, StdCtrls,
+//  Buttons, ExtCtrls, idiomas;
+
+type
+  TFrmOpcion = class(TForm)
+    Bevel1: TBevel;
+    BtnSalir: TSpeedButton;
+    viaje1: TSpeedButton;
+    viaje2: TSpeedButton;
+    viaje4: TSpeedButton;
+    viaje3: TSpeedButton;
+    viaje5: TSpeedButton;
+    procedure FormCreate(Sender: TObject);
+    procedure viaje1Click(Sender: TObject);
+    procedure BtnSalirClick(Sender: TObject);
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+     NumOpci:string;
+  end;
+
+var
+  FrmOpcion: TFrmOpcion;
+
+implementation
+
+{$R *.DFM}
+
+procedure TFrmOpcion.FormCreate(Sender: TObject);
+begin
+caption:=' '+Ms(131);
+viaje1.caption:='&1  '+Ms(68);
+viaje2.caption:='&2  '+Ms(69);
+viaje3.caption:='&3  '+Ms(130);
+viaje4.caption:='&4  '+Ms(184);
+viaje5.caption:='&5  '+''+ Ms(272);
+end;
+
+
+procedure TFrmOpcion.viaje1Click(Sender: TObject);
+begin
+  NumOPci := (Sender As TSpeedButton).caption;
+  close;
+end;
+
+
+procedure TFrmOpcion.BtnSalirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+procedure TFrmOpcion.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #27) then
+close;
+end;
+
+
+end.

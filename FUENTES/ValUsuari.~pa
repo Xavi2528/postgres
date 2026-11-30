@@ -1,0 +1,168 @@
+unit ValUsuari;
+
+interface
+
+uses  Windows, SysUtils, Classes, Graphics, Forms, Controls, Grids,
+  DBGrids, StdCtrls, Buttons;
+
+// Windows, SysUtils, Classes, Graphics, Forms, Controls, StdCtrls,
+  //Buttons, Grids, DBGrids, ExtCtrls;
+
+type
+  TFValUsuari = class(TForm)
+    Label1: TLabel;
+    Edit1: TEdit;
+    Btnexecutar: TSpeedButton;
+    BtnSalir: TSpeedButton;
+    DBGrid1: TDBGrid;
+    procedure FormActivate(Sender: TObject);
+    procedure DBGrid1DblClick(Sender: TObject);
+    procedure BtnSalirClick(Sender: TObject);
+    procedure DBGrid1DrawColumnCell(Sender: TObject; const Rect: TRect;
+      DataCol: Integer; Column: TColumn; State: TGridDrawState);
+    procedure BtnexecutarClick(Sender: TObject);
+    procedure Edit1KeyPress(Sender: TObject; var Key: Char);
+    procedure DBGrid1KeyPress(Sender: TObject; var Key: Char);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+    ValOk:Boolean;
+	reint,n:integer;
+  end;
+
+var
+  FValUsuari: TFValUsuari;
+
+implementation
+
+{$R *.DFM}
+
+uses Idiomas, Utils, DataBases, General;
+
+
+procedure TFValUsuari.FormActivate(Sender: TObject);
+begin
+reint:=0;
+label1.caption:=Ms(32);
+caption:=Ms(180);
+BtnSalir.Hint := Ms(7);
+ Bases.usuario.refresh;
+	dbgrid1.columns[0].title.caption:=Ms(180);
+	dbgrid1.columns[1].title.caption:=Ms(2);
+end;
+
+
+procedure TFValUsuari.DBGrid1DblClick(Sender: TObject);
+begin
+Edit1.setfocus;
+end;
+
+procedure TFValUsuari.BtnSalirClick(Sender: TObject);
+begin
+Close;
+end;
+
+procedure TFValUsuari.DBGrid1DrawColumnCell(Sender: TObject;
+  const Rect: TRect; DataCol: Integer; Column: TColumn;
+  State: TGridDrawState);
+begin
+  if (gdSelected in State) then
+  begin
+ dbgrid1.Canvas.brush.color:=$00D96C00;
+ dbgrid1.Canvas.Font.color:=clwhite;
+ dbgrid1.DefaultDrawColumnCell(rect,datacol,column,state);
+ end;
+end;
+
+
+procedure TFValUsuari.BtnexecutarClick(Sender: TObject);
+Var
+btn:string;
+l,f,n,cont:Integer;
+begin
+      if bases.Usuario.fieldbyname('G_EN').asBoolean=True then
+      begin
+         if missatge(Ms(434),Ms(180)+' '+Ms(157),application,mb_yesno +mb_iconquestion)=6 then
+         begin		//Lo desbloquea
+      	  Bases.Usuario.edit;
+      	  Bases.Usuario.fieldbyname('G_EN').asBoolean:=False;
+      	  Bases.Usuario.Post;
+      	    close;
+         end
+         else
+         Exit;
+      end;
+
+if bases.Usuario.fieldbyname('G_clau').asstring=Edit1.text then
+Begin
+frm_general.usuari:= bases.Usuario.fieldbyname('G_COD').asstring;
+usu_ser:= bases.Usuario.fieldbyname('G_SER').asstring;
+
+Bases.usuario.refresh;
+bases.Usuario.edit;
+bases.Usuario.fieldbyname('G_EN').asBoolean:=True;
+Bases.Usuario.Post;
+		{configura Menus}
+cont:=1;
+     for n:=0 to frm_general.MainMenu1.items.count-3 do
+	 begin
+       	if (copy(bases.usuario.fieldbyname('G_ac').asstring,cont,1)='0')
+	   and (frm_general.MainMenu1.Items[n].Hint<>'1') then
+        frm_general.MainMenu1.Items[n].enabled:=True
+        else
+       	frm_general.MainMenu1.Items[n].enabled:=False;
+        cont:=cont+1;
+
+            for l:=0 to frm_general.MainMenu1.items[n].count-1 do
+	    begin
+	     If frm_general.MainMenu1.Items[n].Items[l].caption<>'-' then
+             begin
+	      	if (copy(bases.usuario.fieldbyname('G_ac').asstring,cont,1)='0')
+		   and (frm_general.MainMenu1.Items[n].Items[l].Hint<>'1') then
+              	frm_general.MainMenu1.Items[n].Items[l].enabled:=True
+	        else
+              	frm_general.MainMenu1.Items[n].Items[l].enabled:=False;
+                		{ En botones del Menú }
+	               btn:=inttostr(l);
+    	           If n<>0 then
+        	       btn:=inttostr(n)+inttostr(l);
+    	           for f:=0 to 	frm_general.componentCount-1 do
+	           begin
+                      if (frm_general.components[f] is TspeedButton)
+                      	and  (inttostr((frm_general.components[f] as TspeedButton).Tag)=btn)
+			and (frm_general.MainMenu1.Items[n].Hint<>'1') then
+		   (frm_general.components[f] as TspeedButton).enabled:=frm_general.MainMenu1.Items[n].Items[l].enabled;
+                   end;
+		       	INC(cont);
+             end;
+           end;
+    end;
+end
+else
+INC(reint);
+Edit1.text:='';
+	if (reint<=3) and  (frm_general.usuari='') then
+    Missatge(Ms(32)+' '+Ms(156),Ms(105),Application, mb_ok+mb_iconHand);
+	if (frm_general.usuari<>'') or (reint=3) then
+	close;
+end;
+
+
+
+
+procedure TFValUsuari.Edit1KeyPress(Sender: TObject; var Key: Char);
+begin
+if key=#13 then
+BtnExecutar.Click;
+end;
+
+
+procedure TFValUsuari.DBGrid1KeyPress(Sender: TObject; var Key: Char);
+begin
+if key=#13 then
+Edit1.setfocus;
+end;
+
+end.
+

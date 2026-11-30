@@ -44,8 +44,28 @@ function ent_tipus(array $t): string {
 function ent_desti(string $tip): string {
     return ['adm' => '../index.php', 'tpv' => '../tpvweb/entrar.php', 'obr' => 'login.php?m=obrador', 'ofi' => 'login.php?m=oficina'][$tip] ?? '';
 }
-/** Aquest aparell passa a ser el terminal $t: s'hi apunta l'aparell (els altres aparells en surten) i avui ja no es torna a demanar. */
-function ent_marcar(array $t, string $agentPc = ''): string {
+/** 2.236 (30/11/2026, l'usuari: «ha de pedir empresa y centro de trabajo y número de terminal»): les empreses [codi => «codi - nom»]. */
+function ent_empreses(): array {
+    $o = [];
+    try { foreach (q('SELECT e.em_cod, e.em_nom FROM empresa e JOIN (SELECT em_cod, MAX(em_any) a FROM empresa GROUP BY em_cod) u ON u.em_cod = e.em_cod AND u.a = e.em_any ORDER BY CAST(e.em_cod AS UNSIGNED)') as $r) $o[(string)$r['em_cod']] ??= $r['em_cod'] . ' - ' . trim((string)$r['em_nom']); }
+    catch (Throwable $e) { error_log('erpweb ent_empreses: ' . $e->getMessage()); }
+    return $o;
+}
+/** Centres de treball [valor => text]: cada botiga («tpv:N»), Obrador, Oficina i Administració (menú general). */
+function ent_centres(array $botigues): array {
+    $o = [];
+    foreach ($botigues as $b) $o['tpv:' . (int)$b['em_cod']] = '🏪 ' . (int)$b['em_cod'] . ' - ' . trim((string)$b['em_nom']);
+    return $o + ['obr' => '🏭 Obrador', 'ofi' => '🏢 Oficina', 'adm' => '⭐ Administració (menú general)'];
+}
+/** El terminal és d'aquest centre de treball? (botiga: la seva, o un terminal de «Totes les botigues»). */
+function ent_centre_ok(array $t, string $cen): bool {
+    $tip = ent_tipus($t);
+    if (preg_match('/^tpv:(\d+)$/', $cen, $m)) return $tip === 'tpv' && ((int)($t['em_tie'] ?? 0) === 0 || (int)$t['em_tie'] === (int)$m[1]);
+    return $tip !== '' && $tip === $cen;
+}
+/** Aquest aparell passa a ser el terminal $t: s'hi apunta l'aparell (els altres aparells en surten) i avui ja no es torna a demanar.
+ *  2.236: es recorden l'empresa i el centre triats (surten ja escrits l'endemà; l'Oficina entra a aquesta empresa). */
+function ent_marcar(array $t, string $agentPc = '', string $emp = '', string $cen = ''): string {
     $n = (int)$t['em_ter']; $tip = ent_tipus($t);
     terminal_apuntar($n);
     if ($agentPc !== '') { try { ex('UPDATE terminal SET em_agpc = ? WHERE em_ter = ?', [mb_substr($agentPc, 0, 40), $n]); } catch (Throwable $e) {} }
@@ -53,6 +73,9 @@ function ent_marcar(array $t, string $agentPc = ''): string {
     // fins a mitjanit: l'endemà es torna a demanar (la contrasenya; el número ja surt escrit)
     setcookie('f360_ent', $tip . '.' . $n, ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]);
     setcookie('f360_term', (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]);
+    if ($emp === '') $emp = trim((string)($t['em_emp'] ?? ''));
+    if ($emp !== '' && ctype_digit($emp)) { setcookie('f360_emp', $emp, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]); $_COOKIE['f360_emp'] = $emp; }
+    if ($cen !== '' && preg_match('/^(tpv:\d+|obr|ofi|adm)$/', $cen)) setcookie('f360_cen', $cen, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]);
     return $tip;
 }
 /** Desa la fitxa del terminal feta a l'entrada amb la llau mestra. Torna el número de terminal. */
@@ -67,7 +90,9 @@ function ent_desar_fitxa(array $p, string $agentPc = ''): int {
     $vell = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]);
     db()->beginTransaction();
     try {
-        if (!$vell) ex('INSERT INTO terminal (em_ter, em_emp, em_any) VALUES (?, ?, ?)', [$c, (string)cfg('empresa'), (string)date('Y')]);
+        $emp = (string)preg_replace('/\D/', '', (string)($p['emp'] ?? '')); if ($emp === '') $emp = (string)cfg('empresa');   // 2.236: l'empresa triada a l'entrada
+        if (!$vell) ex('INSERT INTO terminal (em_ter, em_emp, em_any) VALUES (?, ?, ?)', [$c, $emp, (string)date('Y')]);
+        else ex('UPDATE terminal SET em_emp = ? WHERE em_ter = ?', [$emp, $c]);
         ex('UPDATE terminal SET em_des = ?, em_clau = ?, em_adm = ?, em_ofi = ?, em_obr = ? WHERE em_ter = ?',
            [$nom, $clau, $tip === 'adm' ? 1 : 0, in_array($tip, ['ofi', 'adm'], true) ? 1 : 0, in_array($tip, ['obr', 'adm'], true) ? 1 : 0, $c]);
         if (in_array($tip, ['tpv', 'ofi'], true)) ex('UPDATE terminal SET em_pan = NULL WHERE em_ter = ?', [$c]);   // «Botiga de l'obrador» el faria anar a l'Obrador

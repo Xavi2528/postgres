@@ -1,0 +1,62 @@
+
+unit CtaFab;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  StdCtrls, Mask, DBCtrls, Buttons, ExtCtrls;
+
+type
+  TFrmCtaFab = class(TForm)
+    Panel2: TPanel;
+    Label6: TLabel;
+    Label7: TLabel;
+    Label40: TLabel;
+    Label41: TLabel;
+    Panel3: TPanel;
+    BtnSalir: TSpeedButton;
+    DBEdit1: TDBEdit;
+    DBEdit2: TDBEdit;
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure BtnSalirClick(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  FrmCtaFab: TFrmCtaFab;
+
+implementation
+
+uses idiomas,Utils;
+
+{$R *.DFM}
+
+
+procedure TFrmCtaFab.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13) then
+perform(wm_nextdlgctl,0, 0);
+  if (key = #27) then
+  close;
+end;
+
+
+procedure TFrmCtaFab.BtnSalirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+procedure TFrmCtaFab.FormCreate(Sender: TObject);
+begin
+   	Label41.Caption := Ms(171);
+   	Label40.Caption := Ms(178);
+end;
+
+
+end.

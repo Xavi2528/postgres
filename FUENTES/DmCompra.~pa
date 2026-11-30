@@ -1,0 +1,201 @@
+unit DmCompra;
+
+interface
+
+uses
+  SysUtils, Windows, Messages, Classes, Graphics, Controls, Forms,
+  Dialogs, DBTables, DB,BDE;
+
+type
+  TDmCompras = class(TDataModule)
+    ALBMC: TTable;
+    DATALBMC: TDataSource;
+    DATALML: TDataSource;
+    ALBML: TTable;
+    FACMC: TTable;
+    DATAFACMC: TDataSource;
+    DATAFACML: TDataSource;
+    FACML: TTable;
+    FACREM: TTable;
+    DataFacRem: TDataSource;
+    BUSFAC: TTable;
+    DataBusFac: TDataSource;
+    FACMCALB_CLAVE: TStringField;
+    FACMCalb_num: TIntegerField;
+    FACMCalb_Serie: TStringField;
+    FACMCalb_cli: TIntegerField;
+    FACMCALB_FEC: TDateField;
+    FACMCalb_pts: TFloatField;
+    FACMCALB_MON: TIntegerField;
+    FACMCalb_tip: TStringField;
+    FACMCALB_VIA: TStringField;
+    FACMCalb_ref: TStringField;
+    FACMCALB_ABO: TDateField;
+    FACMCalb_rep: TIntegerField;
+    FACMCalb_com: TIntegerField;
+    FACMCalb_cdt: TFloatField;
+    FACMCalb_RUTA: TIntegerField;
+    FACMCalb_VEH: TStringField;
+    FACMCalb_PAGO: TIntegerField;
+    FACMCalb_dto: TFloatField;
+    FACMCalb_fact: TStringField;
+    FACMCalb_bru1: TFloatField;
+    FACMCalb_bru2: TFloatField;
+    FACMCalb_bru3: TFloatField;
+    FACMCalb_bim1: TFloatField;
+    FACMCalb_bim2: TFloatField;
+    FACMCalb_bim3: TFloatField;
+    FACMCalb_iva1: TFloatField;
+    FACMCalb_iva2: TFloatField;
+    FACMCalb_iva3: TFloatField;
+    FACMCalb_req1: TFloatField;
+    FACMCalb_req2: TFloatField;
+    FACMCalb_req3: TFloatField;
+    FACMCalb_des: TFloatField;
+    FACMCalb_tiva1: TFloatField;
+    FACMCalb_tiva2: TFloatField;
+    FACMCalb_tiva3: TFloatField;
+    FACMCalb_treq1: TFloatField;
+    FACMCalb_treq2: TFloatField;
+    FACMCalb_treq3: TFloatField;
+    FACMCalb_blan: TIntegerField;
+    FACMCalb_pts2: TFloatField;
+    FACMCALB_ST: TStringField;
+    FACMCalb_des2: TFloatField;
+    FACMCalb_bru12: TFloatField;
+    FACMCALB_CONT: TStringField;
+    FACMCALB_Pag: TBooleanField;
+    FACMCALB_Re: TBooleanField;
+    FACMCALB_CTA: TStringField;
+    FACMCALB_FECF: TDateField;
+    FACMCalb_cen: TIntegerField;
+    ALBMCALB_CLAVE: TStringField;
+    ALBMCalb_num: TIntegerField;
+    ALBMCalb_Serie: TStringField;
+    ALBMCalb_cli: TIntegerField;
+    ALBMCALB_FEC: TDateField;
+    ALBMCalb_pts: TFloatField;
+    ALBMCALB_MON: TIntegerField;
+    ALBMCalb_tip: TStringField;
+    ALBMCALB_VIA: TStringField;
+    ALBMCalb_ref: TStringField;
+    ALBMCALB_ABO: TDateField;
+    ALBMCalb_rep: TIntegerField;
+    ALBMCalb_com: TIntegerField;
+    ALBMCalb_cdt: TFloatField;
+    ALBMCalb_RUTA: TIntegerField;
+    ALBMCalb_VEH: TStringField;
+    ALBMCalb_PAGO: TIntegerField;
+    ALBMCalb_dto: TFloatField;
+    ALBMCalb_fact: TStringField;
+    ALBMCalb_bru1: TFloatField;
+    ALBMCalb_bru2: TFloatField;
+    ALBMCalb_bru3: TFloatField;
+    ALBMCalb_bim1: TFloatField;
+    ALBMCalb_bim2: TFloatField;
+    ALBMCalb_bim3: TFloatField;
+    ALBMCalb_iva1: TFloatField;
+    ALBMCalb_iva2: TFloatField;
+    ALBMCalb_iva3: TFloatField;
+    ALBMCalb_req1: TFloatField;
+    ALBMCalb_req2: TFloatField;
+    ALBMCalb_req3: TFloatField;
+    ALBMCalb_des: TFloatField;
+    ALBMCalb_tiva1: TFloatField;
+    ALBMCalb_tiva2: TFloatField;
+    ALBMCalb_tiva3: TFloatField;
+    ALBMCalb_treq1: TFloatField;
+    ALBMCalb_treq2: TFloatField;
+    ALBMCalb_treq3: TFloatField;
+    ALBMCalb_blan: TIntegerField;
+    ALBMCalb_pts2: TFloatField;
+    ALBMCALB_ST: TStringField;
+    ALBMCalb_des2: TFloatField;
+    ALBMCalb_bru12: TFloatField;
+    ALBMCALB_CONT: TStringField;
+    ALBMCALB_Pag: TBooleanField;
+    ALBMCALB_Re: TBooleanField;
+    ALBMCALB_CTA: TStringField;
+    ALBMCALB_FECF: TDateField;
+    ALBMCalb_cen: TIntegerField;
+    ALBMCALB_EN: TStringField;
+    procedure DmComprasCreate(Sender: TObject);
+    procedure ALBMCAfterPost(DataSet: TDataSet);
+    procedure ALBMCBeforeDelete(DataSet: TDataSet);
+    procedure ALBMLAfterPost(DataSet: TDataSet);
+    procedure FACREMAfterPost(DataSet: TDataSet);
+    procedure FACMCAfterPost(DataSet: TDataSet);
+    procedure FACMCBeforeDelete(DataSet: TDataSet);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  DmCompras: TDmCompras;
+
+implementation
+
+uses Ucrear;
+
+{$R *.DFM}
+
+procedure TDmCompras.DmComprasCreate(Sender: TObject);
+begin
+AbreTablas(DmCompras);
+end;
+
+
+procedure TDmCompras.ALBMCAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Albmc.handle);
+end;
+
+
+procedure TDmCompras.ALBMCBeforeDelete(DataSet: TDataSet);
+var
+Q:Tquery;
+Cborra:String;
+begin
+    Q:=Tquery.create(nil);
+try
+Cborra:=Albmc.fieldbyname('ALB_CLAVE').asString;
+Q.DatabaseName:='facwin';
+Q.Sql.Add('Delete from albml where (lin_clave='''+Cborra+''')');
+Q.ExecSql;
+except
+sysutils.abort;
+Q.free;
+end;
+   Q.free;
+end;
+
+
+
+procedure TDmCompras.ALBMLAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Albml.handle);
+end;
+
+
+procedure TDmCompras.FACREMAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(FacRem.handle);
+end;
+
+
+procedure TDmCompras.FACMCAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Facmc.handle);
+end;
+
+
+procedure TDmCompras.FACMCBeforeDelete(DataSet: TDataSet);
+begin
+if not BorraFra( Facrem,Albmc,Facml,Facmc.fieldbyname('ALB_CLAVE').asString) then
+sysutils.abort;
+end;
+
+
+end.

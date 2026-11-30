@@ -1,0 +1,44 @@
+unit RepApcN;
+
+interface
+
+uses Qrctrls, QuickRpt, Classes, Controls, ExtCtrls, Graphics, jpeg;
+type
+  TQRepApcN = class(TQuickRep)
+    QRBand2: TQRBand;
+    QRLabel1: TQRLabel;
+    QRBand3: TQRBand;
+    QRLabel9: TQRLabel;
+    QRLabel13: TQRLabel;
+    QRSysData2: TQRSysData;
+    QRShape1: TQRShape;
+    QRLabel2: TQRLabel;
+    QRSysData1: TQRSysData;
+    QRSysData3: TQRSysData;
+    QRLabel5: TQRLabel;
+    QRBand1: TQRBand;
+    QRDBText3: TQRDBText;
+    QRExpr7: TQRExpr;
+    procedure QRExpr7Print(sender: TObject; var Value: String);
+  private
+
+  public
+
+  end;
+
+var
+  QRepApcN: TQRepApcN;
+
+implementation
+
+{$R *.DFM}
+
+
+procedure TQRepApcN.QRExpr7Print(sender: TObject; var Value: String);
+begin
+if length(value)>59 then
+value:=copy(value,1,59);
+end;
+
+
+end.

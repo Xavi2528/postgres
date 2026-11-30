@@ -1,0 +1,495 @@
+unit TarEsp1;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,utils, DBGrids, Idiomas, BDE;
+
+type
+  TFrmTarEsp1 = class(TForm)
+    Panel2: TPanel;
+    Label1: TLabel;
+    Panel3: TPanel;
+    btnSalir: TSpeedButton;
+    DBGrid1: TDBGrid;
+    Partida: TDBLookupComboBox;
+    RecIva: TSpeedButton;
+    QueryCli: TQuery;
+    DSCli: TDataSource;
+    BtnVenda: TSpeedButton;
+    ARTESP: TTable;
+    DataArtEsp: TDataSource;
+    BtnAnular: TSpeedButton;
+    BtnCopia: TSpeedButton;
+    Panel8: TPanel;
+    Label5: TLabel;
+    DBcli: TDBLookupComboBox;
+    DBEdit13: TDBEdit;
+    Animate1: TAnimate;
+    BtnImp: TSpeedButton;
+    btnTools: TSpeedButton;
+    procedure control(Sender: TObject);
+    procedure BtnSalirClick(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure FormCreate(Sender: TObject);
+    procedure DBGrid1KeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure DBGrid1KeyPress(Sender: TObject; var Key: Char);
+    procedure PartidaKeyPress(Sender: TObject; var Key: Char);
+    procedure RecIvaClick(Sender: TObject);
+    procedure FormShow(Sender: TObject);
+    procedure ARTESPBeforePost(DataSet: TDataSet);
+    procedure ARTESPAfterPost(DataSet: TDataSet);
+    procedure ARTESPEditError(DataSet: TDataSet; E: EDatabaseError;
+      var Action: TDataAction);
+    procedure BtnAnularClick(Sender: TObject);
+    procedure BtnCopiaClick(Sender: TObject);
+    procedure PartidaEnter(Sender: TObject);
+    procedure BtnVendaClick(Sender: TObject);
+    procedure Edit6Exit(Sender: TObject);
+    procedure Edit6KeyPress(Sender: TObject; var Key: Char);
+    procedure ARTESPBeforeEdit(DataSet: TDataSet);
+    procedure BtnImpClick(Sender: TObject);
+    procedure btnToolsClick(Sender: TObject);
+  private
+    { Private declarations }
+    pvDec,pvMax:integer;
+    pv_Ant:real;
+    procedure Grabar(art_alb,cli_alb,modi:string);
+  public
+    { Public declarations }
+  end;
+
+var
+    FrmTarEsp1: TFrmTarEsp1;
+
+
+implementation
+
+{$R *.DFM}
+uses DataBases, DmGeneral,RepArt3;
+
+
+procedure TFrmTarEsp1.control(Sender: TObject);
+begin
+Panel8.visible:=False;
+
+if partida.text<>'' then
+begin
+artesp.open;
+artesp.filter:=artesp.fields[0].FieldName+'='+partida.text;
+dbgrid1.SelectedIndex:=2;
+end;
+end;
+
+
+
+procedure TFrmTarEsp1.BtnSalirClick(Sender: TObject);
+begin
+ close;
+end;
+
+
+
+procedure TFrmTarEsp1.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+ARTESP.close;
+Action:=CaFree;
+end;
+
+
+procedure TFrmTarEsp1.FormCreate(Sender: TObject);
+begin
+DBnum1.text:='166'+DecimalSeparator+'386';
+	  pvDec:=bases.empresa.fieldbyname('em_pvd').asinteger;
+	  pvMax:=pvDec+bases.empresa.fieldbyname('em_pve').asinteger;
+    try
+    Querycli.close;
+    QueryCli.sql.clear;
+    QueryCli.sql.add('select * FROM clients WHERE cli_tar=11 order by cli_cod');
+    Querycli.Open;
+    except
+    end;
+  partida.keyvalue:=QueryCli.fields[0].asstring;
+  Label1.Caption := Ms(125);
+  Label5.Caption := 'Copiar del ' +Ms(125);
+
+  dbgrid1.Columns[0].title.Caption:=Ms(94);
+  dbgrid1.Columns[1].title.caption:=Ms(2);
+  dbgrid1.Columns[2].title.Caption:='P.V.P IVA INCL.';
+  dbgrid1.Columns[3].title.caption:=Ms(85);
+  dbgrid1.Columns[4].title.caption:=Ms(49);
+
+  BtnTools.Hint :=Ms(194)+caption+' Alt-O';
+  RecIva.Hint := Ms(114)+' Alt-S';
+  BtnAnular.Hint := Ms(177)+' Alt-B';
+  btnVenda.Hint := Ms(455)+' Alt-R';
+end;
+
+
+procedure TFrmTarEsp1.DBGrid1KeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+dbgrid1.ReadOnly:=True;
+	if (key=45) then
+	key:=0;
+end;
+
+
+procedure TFrmTarEsp1.DBGrid1KeyPress(Sender: TObject; var Key: Char);
+begin
+dbgrid1.ReadOnly:=False;
+if key=#27 then
+partida.SetFocus
+end;
+
+
+procedure TFrmTarEsp1.PartidaKeyPress(Sender: TObject; var Key: Char);
+begin
+if key=#13 then
+dbgrid1.setfocus;
+
+   if (key = #27) then
+   close;
+end;
+
+
+procedure TFrmTarEsp1.RecIvaClick(Sender: TObject);
+var
+tiva:String;
+siniva:real;
+begin
+if missatge(Ms(114)+' ?',Ms(105),application,mb_yesno +mb_iconQuestion+mb_defbutton2)<>6 then
+Exit;
+
+animate1.Active:=True;
+ArtEsp.close;
+
+Dgeneral.ARTESP.first;
+while not Dgeneral.ARTESP.eof do
+begin
+   if (Dgeneral.ARTESP.fieldbyname('PV1').asstring<>'')
+   	and (Dgeneral.ARTESP.fieldbyname('PV1').asstring<>'0') then
+   begin
+	try
+	 Dgeneral.ARTESP.Edit;
+         dgeneral.ARTICULO.Locate('ART_COD',Dgeneral.ARTESP.fieldbyname('art_cod').asstring,[]);
+	  tiva:= dgeneral.ARTICULO.FieldByName('art_iva').asString;
+	    if (tiva<>'') and (Bases.TIVA.Locate('G_Cod',tiva,[]) ) then
+	    begin
+	       tiva:=Bases.TIVA.FieldByName('tpci').asstring;
+	       siniva:=(strtofloat(Dgeneral.ARTESP.fieldbyname('PV1').asstring)/(100+strtoint(tiva))*100);
+	    Dgeneral.ARTESP.fieldbyname('PV1S').asstring:=FloatToStrF( siniva,ffFixed,pvMax,pvdec);
+	    end;
+	 Dgeneral.ARTESP.Post;
+       except
+       end;
+   end;
+Dgeneral.ARTESP.next;
+end;
+  animate1.Active:=False;
+  missatge(Ms(115),Ms(105),application,mb_ok+mb_iconinformation );
+  dbgrid1.setfocus;
+end;
+
+
+
+procedure TFrmTarEsp1.FormShow(Sender: TObject);
+begin
+	if Querycli.eof then
+	begin
+	Missatge(Ms(128)+'Tarifas Especiales',Ms(105),Application, mb_ok+mb_iconstop);
+	close;
+	end;
+end;
+
+
+procedure TFrmTarEsp1.Grabar(art_alb,cli_alb,modi:string);
+begin
+    //VARIABLE modi
+  {  '-1':=  no Modifica precios, sólo los que da de alta
+     0:=  Coge los precios tarifa 1
+     >0:=  Coge el precio de Dbcli.Text  }
+    if modi='' then
+    modi:='0';
+
+  if (Dgeneral.ARTESP.locate('ART_CLI'+';'+'ART_COD',vararrayof([cli_alb,art_alb]),[])) then
+  Dgeneral.ARTESP.edit
+  else
+     begin    {lo de de alta}
+     Dgeneral.ARTESP.append;
+     Dgeneral.ARTESP.fieldbyname('ART_CLI').asstring:=cli_alb;
+     Dgeneral.ARTESP.fieldbyname('ART_COD').asstring:=art_alb;
+	 if modi='-1' then
+	 modi:='0';
+     end;
+
+  Dgeneral.ARTESP.fieldbyname('ART_DES').asstring:=Dgeneral.ARTICULO.Fieldbyname('ART_DES').asstring;
+
+      if modi<>'' then
+      begin
+           if strtoint(modi)>0 then        { copia tarifa de otro cliente }
+           begin
+           ARTESP.locate('ART_CLI'+';'+'ART_COD',vararrayof([dbcli.text,art_alb]),[]);
+	   Dgeneral.ARTESP.fieldbyname('PV1').asstring:= ARTESP.Fieldbyname('PV1').asstring;
+	   Dgeneral.ARTESP.fieldbyname('PV1S').asstring:=ARTESP.Fieldbyname('PV1S').asstring;
+	   Dgeneral.ARTESP.fieldbyname('DTO1').asstring:=ARTESP.Fieldbyname('DTO1').asstring;
+           end;
+
+	      if strtoint(modi)=0 then    { modificar }
+	      begin
+	      Dgeneral.ARTESP.fieldbyname('PV1').asstring:=Dgeneral.ARTICULO.Fieldbyname('PV1').asstring;
+	      Dgeneral.ARTESP.fieldbyname('PV1S').asstring:=Dgeneral.ARTICULO.Fieldbyname('PV1S').asstring;
+	      Dgeneral.ARTESP.fieldbyname('DTO1').asstring:=Dgeneral.ARTICULO.Fieldbyname('DTO1').asstring;
+	      end;
+      end;
+ Dgeneral.ARTESP.Post;
+end;
+
+
+
+procedure TFrmTarEsp1.ARTESPBeforePost(DataSet: TDataSet);
+var
+camp:integer;
+tiva:String;
+siniva:real;
+begin
+ARTESP.fieldbyname('PV1').asstring:=FormatNum(4,ARTESP.fieldbyname('PV1').asstring,pvDec,pvMax);
+ARTESP.fieldbyname('PV1S').asstring:=FormatNum(4,ARTESP.fieldbyname('PV1S').asstring,pvDec,pvMax);
+	try
+	camp:=ARTESP.fieldbyname('DTO1').asinteger;
+	if camp>99 then
+	ARTESP.fieldbyname('DTO1').asstring:='0';
+	except
+	end;
+
+  { calcula el preu sense Iva }
+  if (pv_ant=0) then
+  begin
+    if (ARTESP.fieldbyname('PV1S').asstring='')
+       or  (ARTESP.fieldbyname('PV1S').asstring='0') then
+    try
+    dgeneral.ARTICULO.Locate('ART_COD',ARTESP.fieldbyname('art_cod').asstring,[]);
+     tiva:= dgeneral.ARTICULO.FieldByName('art_iva').asString;
+	    if (tiva<>'') and (Bases.TIVA.Locate('G_Cod',tiva,[]) ) then
+	    begin
+	       tiva:=Bases.TIVA.FieldByName('tpci').asstring;
+	       siniva:=(strtofloat(ARTESP.fieldbyname('PV1').asstring)/(100+strtoint(tiva))*100);
+	    ARTESP.fieldbyname('PV1S').asstring:=FloatToStrF( siniva,ffFixed,pvMax,pvdec);
+	    end;
+    except
+    end;
+  end;
+
+end;
+
+
+
+procedure TFrmTarEsp1.ARTESPAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(ARTESP.Handle);
+ARTESP.refresh;
+end;
+
+
+procedure TFrmTarEsp1.ARTESPEditError(DataSet: TDataSet; E: EDatabaseError;
+  var Action: TDataAction);
+begin
+Missatge(Ms(94)+' '+Ms(157),Ms(105),Application, mb_ok+mb_iconstop);
+sysutils.abort;
+end;
+
+
+procedure TFrmTarEsp1.BtnAnularClick(Sender: TObject);
+begin
+ try
+ if missatge(Ms(94)+' '+ARTESP.fieldbyname('ART_DES').asstring+
+    ' del '+MS(125)+' '+dbedit13.text+' '+Ms(217),Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2)= 6 then
+ ARTESP.delete;
+ except
+ end;
+end;
+
+
+
+procedure TFrmTarEsp1.BtnCopiaClick(Sender: TObject);
+begin
+panel8.visible:=True;
+Dbcli.setfocus;
+end;
+
+
+
+
+procedure TFrmTarEsp1.PartidaEnter(Sender: TObject);
+begin
+artesp.close;
+end;
+
+
+
+procedure TFrmTarEsp1.BtnVendaClick(Sender: TObject);
+begin
+if missatge(Ms(455)+' ?',Ms(105),application,mb_yesno +mb_iconQuestion+mb_defbutton2)<>6 then
+Exit;
+  artesp.close;
+  Animate1.active:=True;
+    { da de alta los artículos nuevos en cada cliente y cambia la descripción artículo }
+ 	Querycli.first;
+    while not Querycli.Eof do
+    begin
+         dGeneral.Articulo.First;
+	  while not dGeneral.Articulo.Eof do
+	  begin
+	     Grabar(dGeneral.Articulo.fieldbyname('ART_COD').asstring,Querycli.fieldbyname('cli_cod').asstring,'-1');
+	  dGeneral.Articulo.next;
+	  end;
+    Querycli.Next;
+    end;
+ Animate1.active:=False;
+    Querycli.First;
+ missatge(Ms(115),Ms(105),application,mb_ok+mb_iconinformation );
+ partida.setfocus;
+end;
+
+
+
+
+
+procedure TFrmTarEsp1.Edit6Exit(Sender: TObject);
+var
+opcio:Integer;
+begin
+  if dbcli.text='' then
+  opcio:=missatge('Copiar Tarifa 1 al '+Ms(125)+' '+partida.text+' '+dbedit13.text+' ?',Ms(105),application,mb_yesno +mb_iconQuestion+mb_defbutton2)
+  else
+  opcio:= missatge('Copiar Tarifa del '+Ms(125)+' '+dbcli.Text+' al '+Ms(125)+' '+partida.text+' '+dbedit13.text+' ?',Ms(105),application,mb_yesno +mb_iconQuestion+mb_defbutton2);
+
+      if (opcio=6) and (dbcli.text<>'') and not (dgeneral.clientes.locate('CLI_COD',dbcli.text,[])) then
+      begin
+      missatge(Ms(125)+' '+dbcli.Text+' '+Ms(156),Ms(105),application,mb_ok+mb_iconHand );
+      opcio:=0;
+      end;
+
+   if opcio<>6 then
+   begin
+   panel8.visible:=False;
+   dbgrid1.setfocus;
+   end
+   else
+   begin  		 { Copia de una tarifa a otra }
+   Animate1.active:=True;
+      if dbcli.Text<>'' then
+      begin
+      artesp.open;
+      artesp.filter:=artesp.fields[0].FieldName+'='+dbcli.text;
+      end;
+	   dGeneral.Articulo.First;
+	 while not dGeneral.Articulo.Eof do
+	 begin
+         Grabar(dGeneral.Articulo.fieldbyname('ART_COD').asstring,partida.Text,dbcli.Text);
+      		 dGeneral.Articulo.next;
+	 end;
+   Animate1.active:=False;
+   missatge(Ms(115),Ms(105),application,mb_ok+mb_iconinformation );
+        if dbcli.Text<>'' then
+        artesp.close;
+    dbgrid1.setfocus;
+   end;
+end;
+
+
+
+
+procedure TFrmTarEsp1.Edit6KeyPress(Sender: TObject; var Key: Char);
+begin
+   	if (key = #13) then
+	begin
+	perform(wm_nextdlgctl,0, 0);
+	key:= #0;
+	end;
+if ord(key)=32 then
+(Sender as TDBLookupComboBox).KeyValue:=Null;
+ key:=#0;
+end;
+
+
+
+procedure TFrmTarEsp1.ARTESPBeforeEdit(DataSet: TDataSet);
+begin
+pv_ant:=ARTESP.fieldbyname('PV1').asfloat;
+end;
+
+
+procedure TFrmTarEsp1.BtnImpClick(Sender: TObject);
+var
+ aQRepArtPag:TQRepArtPag;
+begin
+Bases.Query3.close;
+Bases.Query3.sql.clear;
+Bases.Query3.sql.add('SELECT art_cod,art_des,PV1,PV1S,DTO1 FROM ARTESP');
+Bases.Query3.sql.add('WHERE ART_CLI='+partida.text);
+Bases.Query3.sql.add('AND PV1<>0');
+Bases.Query3.sql.add('ORDER BY ART_COD');
+Bases.Query3.open;
+      aQRepArtPag:=TQRepArtPag.Create(nil);
+      aQRepArtPAg.qrlabel1.Caption:='Tarifa ' +Ms(125)+' '+partida.text+' '+dbedit13.text;
+           aQRepArtPag.QRLabel5.Caption:=nom_act;
+ 	   aQRepArtPAg.qrExpr1.enabled:=False;
+           aQRepArtPAg.qrExpr4.Expression:='';
+           aQRepArtPAg.qrExpr3.Expression:='DTO1';
+	   aQRepArtPAg.qrExpr3.left:=620;
+           aQRepArtPag.qrdbtext5.datafield:='pv1';
+           aQRepArtPag.qrdb_dto.datafield:='pv1s';
+           aQRepArtPAg.qrlabel12.Caption:='P.V.P';
+           aQRepArtPAg.lb_dto.Caption:='S.IVA';
+           aQRepArtPAg.qrlabel9.caption:='  '+Ms(49);
+           aQRepArtPAg.qrlabel4.Caption:=Ms(34);
+
+           aQRepArtPAg.qrlabel7.Caption:='';
+           aQRepArtPAg.qrlabel3.Caption:='';
+           aQRepArtPAg.qrlabel13.Caption:='';
+           aQRepArtPAg.qrLabel10.Caption:='';
+
+         aQRepArtPag.Print;
+         aQRepArtPag.free;
+end;
+
+
+
+
+procedure TFrmTarEsp1.btnToolsClick(Sender: TObject);
+var
+cli_alb:string;
+begin
+if missatge(Btntools.Hint+ '?',Ms(105),application,mb_yesno +mb_iconQuestion+mb_defbutton2)=6 then
+begin
+animate1.active:=True;
+   artesp.close;
+   dGeneral.ARTESP.first;
+      while not(dGeneral.ARTESP.EOF) do
+      begin
+	cli_alb:=dGeneral.ARTESP.fieldbyname('ART_CLI').asstring;
+          if  not (dgeneral.clientes.locate('CLI_COD',cli_alb,[]))
+              or  (DGeneral.clientes.fieldbyname('cli_tar').asString<>'11') then
+          begin
+                while not(dGeneral.ARTESP.EOF)
+                      and (dGeneral.ARTESP.fieldbyname('ART_CLI').asstring=cli_alb)  do
+                dGeneral.ARTESP.delete;
+          end
+          else
+          dGeneral.ARTESP.next;
+      end;
+animate1.active:=False;
+missatge(Ms(115),Ms(105),application,mb_ok+mb_iconinformation );
+partida.setfocus;
+end;
+
+
+end;
+
+
+
+end.

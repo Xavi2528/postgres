@@ -1,0 +1,418 @@
+unit UCrear;
+
+interface
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms,
+  Dialogs,DBCtrls,DBtables,Databases,Dmgeneral,Utils,idiomas;
+
+procedure AbreData( Clase : TComponentClass ; var Referencia ) ;
+procedure CierraData( DModulo : TDataModule ) ;
+procedure AbreTablas( Clase : Tdatamodule ) ;
+procedure CreaPAgo( Tabla, TRec : TTable; FecPag,ContaPag :String ) ;
+function BorraFra( TRec, Talba, TFacLin : TTable; Cborra: String ):Boolean;
+function ComprovaPAgo( TRec : TTable;Clave:String ):boolean;
+procedure GrabaArtProv(Codi:String;Taula:TTable);
+function CrearSAldo(Taula:Ttable;Serie,cuenta,fecha,Hoja:String):real;
+procedure RecalSaldo(Saldo,Diario:Ttable);
+function DiasMes(fecha: TdateTime): integer;
+
+
+implementation
+
+
+function DiasMes(fecha: TdateTime): integer;
+var
+mes,anno : integer;
+begin
+Result:=31;
+   mes:=StrToInt(formatDateTime('mm',fecha));
+   anno:=StrToInt(formatDateTime('yyyy',fecha));
+          case mes of
+             2:  if IsLeapYear(anno) then Result:=29 else Result:=28;
+             1,3,5,7,8,10,12: Result:=31;
+             4,6,9,11:        Result:=30;
+          end;
+end;
+
+
+procedure RecalSaldo(Saldo,Diario:Ttable);
+var
+cta,mes:string;
+n:integer;
+begin
+try
+  Saldo.First;
+    while not (Saldo.Eof) do
+    begin
+      if (Saldo.fieldbyname('G_COD').asstring='')
+      	  or (Saldo.fieldbyname('G_SERIE').asstring='') then
+      Saldo.Delete
+      else
+      begin
+       Saldo.edit;
+         for n:=1 to 12 do
+         begin
+          Saldo.fieldbyname('LIN_DEB'+inttostr(n)).asFloat:=0;
+          Saldo.fieldbyname('LIN_HAB'+inttostr(n)).asFloat:=0;
+         end;
+       Saldo.post;
+       Saldo.Next;
+      end;
+    end;
+	 Diario.first;
+    while not (Diario.eof) do
+    begin
+     cta:=Diario.fieldByname('LIN_CTA').asstring;
+     mes:=Diario.fieldByname('LIN_GRU').asstring;
+     if not Saldo.locate('G_Clave',Diario.fieldByname('LIN_SER').asstring+cta,[]) then
+     begin
+   	saldo.append;
+        saldo.fieldbyname('G_COD').asString:=Cta;
+        saldo.fieldbyname('G_SERIE').asstring:=Diario.fieldByname('LIN_SER').asstring;
+        saldo.fieldbyname('G_CLAVE').asstring:=Diario.fieldByname('LIN_SER').asstring+cta;
+     end
+     else
+     saldo.Edit;
+     saldo.fieldbyname('LIN_DEB'+mes).asFloat:=saldo.fieldbyname('LIN_DEB'+mes).asFloat+Diario.fieldByname('LIN_DEB').asfloat;
+        saldo.fieldbyname('LIN_DEB'+mes).asstring:=FloattostrF( saldo.fieldbyname('LIN_DEB'+mes).asFloat,ffNumber,12,totDec);
+     saldo.fieldbyname('LIN_HAB'+mes).asFloat:=saldo.fieldbyname('LIN_HAB'+mes).asFloat+Diario.fieldByname('LIN_HAB').asfloat;
+        saldo.fieldbyname('LIN_HAB'+mes).asstring:=FloattostrF( saldo.fieldbyname('LIN_HAB'+mes).asFloat,ffNumber,12,totDec);
+    saldo.Post;
+    Diario.Next;
+    end;
+except
+ Missatge(Ms(231),Ms(105), Application, mb_ok+mb_iconHand);
+end;
+end;
+
+
+
+function CrearSAldo(Taula:Ttable;Serie,cuenta,fecha,hoja:String):real;
+{ Busca el Saldo Inicial }
+var
+Q:Tquery;
+tot_deb:real;
+begin
+Q:=nil;
+ try
+  Q:=Tquery.create(nil);
+  Q.DatabaseName:='facwin';
+  Q.sql.add('SELECT SUM(LIN_DEB),SUM(LIN_HAB) FROM '+Taula.Tablename+' WHERE (LIN_CTA='''+Cuenta+''')');
+  if serie<>'' then
+  Q.sql.add('AND (LIN_SER='''+Serie+''')');
+     if hoja='' then
+     Q.sql.add('AND (LIN_FEC < "'+FormatDateTime('mm/dd/yyyy',strtodate(Fecha))+'")')
+     else
+     Q.sql.add('AND (LIN_FULL<'''+Hoja+''')');
+  Q.open;
+	tot_deb:=Q.fields[0].asfloat-Q.fields[1].asfloat;
+  finally
+  Q.free;
+  end;
+Result:=tot_deb;
+end;
+
+
+
+
+procedure GrabaArtProv(Codi:String;Taula:TTable);
+var
+Q:Tquery;
+begin
+Q:=nil;
+try
+  Q:=Tquery.create(nil);
+  Q.DatabaseName:='facwin';
+  Q.sql.add('select art_num from '+Taula.Tablename+' where art_cod='+codi);
+  Q.sql.add('order by art_num desc');
+  Q.open;
+	Taula.fieldbyname('art_cod').asString:=Codi;
+	Taula.fieldbyname('art_num').asInteger:=Q.fields[0].asInteger+1;
+finally
+Q.free;
+end;
+end;
+
+
+function BorraFra( TRec, Talba, TFacLin : TTable; Cborra: String ):Boolean;
+var
+Q:Tquery;
+begin
+   Q:=Tquery.create(nil);
+   Result:=True;
+   try
+   Q.DatabaseName:='FACEMP';
+   { Borra Rebuts }
+   Q.SQL.Add('DELETE FROM '+Trec.TableName+' WHERE (alb_clavef='''+Cborra+''')');
+   Q.SQL.Add('AND ALB_ANY='+any_act);
+   Q.ExecSql;
+   { Borra Linees de la Fra. }
+   Q.close;
+   Q.SQL.clear;
+   Q.DatabaseName:='FACWIN';
+   Q.SQL.Add('DELETE FROM '+TFacLin.TableName+' WHERE (lin_clave='''+Cborra+''')');
+   Q.ExecSql;
+   { Desmarca albarans }
+   Q.SQL.clear;
+   Q.SQL.Add('UPDATE '+TAlba.TableName+' SET ALB_FACT=""');
+   Q.SQL.Add('WHERE (ALB_FACT='''+Cborra+''')');
+   Q.ExecSql;
+   Q.free;
+    except
+    Q.free;
+    Result:=False;
+    end;
+end;
+
+
+function ComprovaPAgo( TRec : TTable;Clave:String):boolean;
+begin
+  { Comproba que no hi ha res pagat/cobrat/remesa }
+Result:=False;
+TRec.refresh;
+TRec.Locate('ALB_CLAVEF'+';'+'ALB_ANY',vararrayof([Clave,any_act]),[]);
+
+  while (TRec.FieldByName('ALB_CLAVEF').AsString = Clave)
+       and (TRec.FieldByName('ALB_ANY').AsString = any_act)
+       and not (TRec.Eof) do
+  begin
+     if TRec.FieldByName('ALB_REM').AsString='' then
+     begin
+       Trec.edit;
+       Trec.fieldbyname('ALB_REM').asstring:='0';
+       Trec.Post;
+     end;
+    if (TRec.FieldByName('ALB_CTA').AsString<>'')
+      or (TRec.FieldByName('ALB_REM').AsString<>'0') then
+   Result:=True;
+     Trec.Next;
+  end;
+    if Result then
+    Missatge(Ms(415),Ms(105), Application, mb_ok+mb_iconHand);
+end;
+
+
+procedure CreaPAgo( Tabla, TRec : TTable; FecPag,ContaPag:string ) ;
+var
+enc:Boolean;
+vto,CFec: string;
+Present: TDateTime;
+dia2_vto,N,num:Integer;
+ImpFac,total1,total:real;
+Year, Month, Day: Word;
+Taula1:TTable;
+begin
+	{Crear Recibo}
+ if (Tabla.fieldbyname('ALB_ST').asstring='')
+   or (Tabla.fieldbyname('ALB_PAGO').asstring='')
+   or  not (DGENERAL.Fpago.Locate('G_cod',Tabla.fieldbyname('ALB_PAGO').asstring,[])) then
+Exit;
+	num:=1;
+	total1:=0;
+	impFac:=0;
+        cFec:='ALB_FEC';
+	if uppercase(Trec.Name)='FACREC' then
+	Taula1:=DGENERAL.clientes
+	else
+        begin
+	Taula1:=DGENERAL.Proveed;
+        cFec:='ALB_FECF';
+        end;
+   try
+   vto:=Tabla.fieldbyname(cFec).asstring;
+     if ComprovaPAgo( TRec,Tabla.fieldbyname('ALB_CLAVE').asstring) then
+     Exit;
+	 enc:=TRec.Locate('ALB_CLAVEF'+';'+'ALB_ANY',vararrayof([Tabla.fieldbyname('ALB_CLAVE').asstring,any_act]),[]);
+	 N:=1;
+ While N<=4 do
+ begin
+     if (dgeneral.Fpago.fieldbyname('G_P'+inttostr(n)).asString<>'')
+          and (dgeneral.Fpago.fieldbyname('G_P'+inttostr(n)).asFloat>0) then
+     Begin
+     vto:=datetostr(strtodate(vto)+dGeneral.Fpago.fieldbyname('G_V'+inttostr(n)).asinteger);
+
+     if (Taula1.Locate(Taula1.fields[0].FieldName,Tabla.fieldbyname('ALB_CLI').asstring,[]))
+ 	     and (Taula1.fieldbyname('cli_pag1').asstring<>'')
+	     and (Taula1.fieldbyname('cli_pag1').asstring<>'0') then
+     begin
+	    if (Taula1.fieldbyname('cli_pag2').asstring='')
+		  or (Taula1.fieldbyname('cli_pag2').asstring='0') then
+            dia2_vto:=Taula1.fieldbyname('cli_pag1').asInteger
+            else
+	    dia2_vto:=Taula1.fieldbyname('cli_pag2').asInteger;
+
+  		Present:=strtodate(vto);
+		DecodeDate(Present,Year, Month,Day);
+          try		{Calcula el dia de pago}
+ 	     if (Day<Taula1.fieldbyname('cli_pag1').asInteger) then
+              Day:=Taula1.fieldbyname('cli_pag1').asInteger;
+
+             if (Day>Taula1.fieldbyname('cli_pag1').asInteger)
+                 and (Day<dia2_vto) then
+             Day:=dia2_vto;
+
+             if (Day>dia2_vto) then
+             begin  {mes seguent}
+                 if (Taula1.fieldbyname('cli_pag1').asInteger<>0) then
+	         Day:=Taula1.fieldbyname('cli_pag1').asInteger
+                 else
+                 Day:=dia2_vto;
+             Month:=Month+1;
+             		if Month>12 then
+                        begin
+                        Month:=1;
+                        Year:=Year+1;
+                        end;
+             end;
+              Present:=strtodate(inttostr(Day)+'/'+inttostr(Month)+'/'+inttostr(Year));
+	      DecodeDate(Present,Year, Month,Day);
+	      vto:=datetostr(present);
+          except
+          vto:=datetostr(strtodate(vto)+dGeneral.Fpago.fieldbyname('G_V'+inttostr(n)).asinteger);
+          end;
+      end;
+
+if (not enc) or (TRec.FieldByName('ALB_CLAVEF').AsString<>Tabla.fieldbyname('ALB_CLAVE').asstring)
+   or (TRec.FieldByName('ALB_ANY').AsString<>any_act) then
+TRec.append
+else
+TRec.Edit;
+TRec.fieldbyname('alb_fec').asstring:=vto;
+TRec.fieldbyname('ALB_FECF').asstring:=Tabla.fieldbyname(CFec).asstring;
+TRec.fieldbyname('alb_CLAVE').asstring:=Tabla.fieldbyname('ALB_serie').asstring+'/'+Tabla.fieldbyname('ALB_num').asstring+' '+inttostr(n);
+TRec.fieldbyname('alb_CLAVEF').asstring:=Tabla.fieldbyname('ALB_CLAVE').asstring;
+TRec.FieldByName('ALB_ANY').Asstring:=any_act;
+TRec.FieldByName('ALB_ANYT').Asstring:=any_act;
+
+TRec.fieldbyname('alb_FACT').asstring:=Tabla.fieldbyname('ALB_NUM').asstring;
+if (cfec='ALB_FECF') and (Tabla.fieldbyname('ALB_PTS2').asfloat<>0) then
+ImpFac:=strtofloat(FloattostrF(Tabla.fieldbyname('ALB_PTS2').asfloat,ffFixed,12,totDec))   {es de IRPF}
+else
+ImpFac:=strtofloat(FloattostrF(Tabla.fieldbyname('ALB_PTS').asfloat,ffFixed,12,totDec));
+
+if (cfec='ALB_FECF') then
+TRec.fieldbyname('ALB_FACP').asstring:=Tabla.fieldbyname('ALB_VEH').asstring
+else
+TRec.fieldbyname('ALB_FACP').asstring:=Tabla.fieldbyname('ALB_CLAVE').asstring;
+TRec.fieldbyname('alb_PTSF').asstring:=FloattostrF(impFac,ffFixed,12,totDec);
+TRec.fieldbyname('alb_SERIE').asstring:=Tabla.fieldbyname('ALB_SERIE').asstring;
+TRec.fieldbyname('alb_NUM').asInteger:= num;
+TRec.fieldbyname('alb_CLI').asstring:=Tabla.fieldbyname('ALB_CLI').asstring;
+
+    total:=(ImpFac)*(DGENERAL.Fpago.fieldbyname('G_P'+inttostr(n)).asfloat)/100;
+    total:=strtofloat(FloattostrF(total,ffFixed,12,totDec));
+
+TRec.fieldbyname('alb_PTS').asString:= FloatToStrF(total,fffixed,12,totDec);
+TRec.fieldbyname('alb_REM').asString:='0';
+	{viene de la fra. compra , pago al contado}
+	if ContaPag<>'' then
+        begin
+         N:=4;
+	TRec.fieldbyname('alb_cta').asstring:=ContaPag;
+	TRec.fieldbyname('alb_fec').asstring:=FecPag;
+       	TRec.fieldbyname('alb_ctab').asstring:=ContaPag;
+	TRec.fieldbyname('alb_PTS').asstring:=TRec.fieldbyname('alb_PTSF').asstring;
+        end;
+	    total1:=total1+strtofloat(FloattostrF(TRec.fieldbyname('alb_PTS').asFloat,ffFixed,12,totDec));
+	    total1:=strtofloat(FloattostrF(total1,ffFixed,12,totDec));
+         try
+	 Trec.post;
+         except
+	 Missatge( Ms(357),Ms(231),Application, mb_ok+mb_iconHand);
+	 Trec.post;
+	end;
+  TRec.next;
+Inc(num);
+end;
+     Inc(N);
+end;
+    while (TRec.FieldByName('ALB_CLAVEF').AsString = Tabla.fieldbyname('ALB_CLAVE').asstring)
+	   and (TRec.FieldByName('ALB_NUM').asinteger>=num)
+	   and (TRec.FieldByName('ALB_ANY').Asstring=any_act) do
+    begin
+    TRec.delete;
+    end;
+     if (total1<>0) and (total1<>ImpFac) then
+     begin           {cuadre con el total de la factura }
+     TRec.Locate('ALB_CLAVEF'+';'+'ALB_ANY',vararrayof([Tabla.fieldbyname('ALB_CLAVE').asstring,any_act]),[]);
+     Trec.edit;
+       if total1>ImpFac then
+       TRec.fieldbyname('alb_PTS').asfloat:=TRec.fieldbyname('alb_PTS').asfloat-(total1-ImpFac)
+       else
+       TRec.fieldbyname('alb_PTS').asfloat:=TRec.fieldbyname('alb_PTS').asfloat+(ImpFac-total1);
+     Trec.Post;
+     end;
+except
+Missatge( Ms(357)+' Reintenta',Ms(231),Application, mb_ok+mb_iconHand);
+end;
+end;
+
+
+procedure AbreTablas( Clase : Tdatamodule ) ;
+var
+db:integer;
+Taula:TTable;
+path,nom_dbf:String;
+begin
+   for db:=0 to  Clase.componentCount-1 do
+   begin
+    if (Clase.components[db] is TTable) then
+    begin
+     Taula:=(Clase.components[db] as TTable);
+     nom_dbf:=copy(Taula.Tablename,1,pos('.',Taula.Tablename)-1);
+     path:=path_treball;
+        if uppercase(Taula.DatabaseName)='FACEMP' then
+        path:=unitat+'\facwin\'+emp_act;
+
+        if not(FileExists(path+'\'+Taula.TableName)) then
+        Bases.CreaStruc(Taula,Taula.Tablename,False,nom_dbf);
+        try
+      	(Clase.components[db] as TTable).Open;
+        except
+        Taula:=(Clase.components[db] as TTable);
+       	Bases.Revisar(Taula);
+        end;
+    end;
+ end;
+end;
+
+
+
+procedure AbreData( Clase : TComponentClass ; var Referencia ) ;
+var
+  i     : Integer     ;
+  Nueva : TDataModule ;
+begin
+  Nueva := nil ;
+  with Application do
+
+   for i := 0 to ( ComponentCount - 1 ) do
+      if ( ('T'+ Components[i].Name ) = Clase.ClassName ) then
+        begin
+          Nueva     := TDataModule( Components[i] ) ;
+          Nueva.Tag := ( Nueva.Tag + 1 ) ;
+          Exit ;
+        end ;
+
+  if ( Nueva = nil ) then
+    begin
+      Nueva := TDataModule( Clase.NewInstance );
+      TDataModule( Referencia ) := Nueva ;
+      try
+        Nueva.Create( Application );
+      except
+        TDataModule( Referencia ) := nil;
+      raise;
+      end;
+   end ;
+end;
+
+
+procedure CierraData( DModulo : TDataModule ) ;
+begin
+  DModulo.Tag :=  ( DModulo.Tag - 1 ) ;
+  if ( DModulo.Tag = - 1 ) then DModulo.Free ;
+end ;
+
+
+end.

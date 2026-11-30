@@ -1,0 +1,83 @@
+unit DmTraspas;
+
+interface
+
+uses
+  SysUtils, Windows, Messages, Classes, Graphics, Controls, Forms,
+  Dialogs, DBTables, DB, BDE;
+
+type
+  TDmTras = class(TDataModule)
+    T11ART: TTable;
+    DataT11ART: TDataSource;
+    T11ARTN: TTable;
+    DataT11ARTN: TDataSource;
+    T11TAR: TTable;
+    DataT11tar: TDataSource;
+    T51EMP: TTable;
+    DataT51EMP: TDataSource;
+    T12CLI: TTable;
+    DataT12Cli: TDataSource;
+    TRASMEN: TTable;
+    DataTrasMen: TDataSource;
+    TRASPED: TTable;
+    DataTrasPed: TDataSource;
+    T13TRA: TTable;
+    DataT13Tra: TDataSource;
+    T12TRAS: TTable;
+    DataT12Tras: TDataSource;
+    APC2: TTable;
+    DataApc2: TDataSource;
+    T31VEN: TTable;
+    DataT31Ven: TDataSource;
+    T51EMPEM_COD: TStringField;
+    T51EMPEM_NOM: TStringField;
+    T51EMPEM_DNI: TStringField;
+    T51EMPEM_CAB1: TStringField;
+    T51EMPEM_CAB2: TStringField;
+    T51EMPEM_CAB3: TStringField;
+    T51EMPEM_CAB4: TStringField;
+    T51EMPEM_LIN1: TStringField;
+    T51EMPEM_LIN2: TStringField;
+    T51EMPEM_LIN3: TStringField;
+    T51EMPEM_EXC: TBooleanField;
+    T51EMPEM_EXL: TBooleanField;
+    T51EMPEM_TERM: TIntegerField;
+    T51EMPEM_IMP: TBooleanField;
+    T51EMPEM_CTA: TStringField;
+    T51EMPEM_LOGO: TStringField;
+    T51EMPEM_BL: TStringField;
+    procedure T31VENAfterPost(DataSet: TDataSet);
+    procedure DataModuleCreate(Sender: TObject);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  DmTras: TDmTras;
+
+implementation
+
+uses Ucrear, Utils;
+
+{$R *.DFM}
+
+
+procedure TDmTras.T31VENAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges((Dataset as TDBDataset).Handle);
+(Dataset as TDBDataset).refresh;
+end;
+
+
+
+procedure TDmTras.DataModuleCreate(Sender: TObject);
+begin
+AbreTablas(DmTras);
+end;
+
+end.
+
+

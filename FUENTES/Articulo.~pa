@@ -1,0 +1,1261 @@
+unit Articulo;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids, utils, Dbnum, Menus, buscar1,
+  DBCGrids, ExtDlgs, DBGrids, DBEditConta;
+
+type
+  TFrm_articulo = class(TForm)
+    Panel2: TPanel;
+    Label1: TLabel;
+    Alta: TDBEdit;
+    Edit1: TEdit;
+    DBEdit2: TDBEdit;
+    DBEdit3: TDBEdit;
+    Label2: TLabel;
+    Label3: TLabel;
+    Label5: TLabel;
+    Label7: TLabel;
+    PageControl1: TPageControl;
+    vendes: TTabSheet;
+    Label8: TLabel;
+    Label9: TLabel;
+    Label10: TLabel;
+    Label11: TLabel;
+    Label12: TLabel;
+    Label4: TLabel;
+    Label18: TLabel;
+    Label19: TLabel;
+    bancs: TTabSheet;
+    Label13: TLabel;
+    Label14: TLabel;
+    Label15: TLabel;
+    Label16: TLabel;
+    Label17: TLabel;
+    Label20: TLabel;
+    Label21: TLabel;
+    Label22: TLabel;
+    Coste: TTabSheet;
+    dbedit4: TDBNum;
+    Dbedit14: TDBNum;
+    DBedit5: TDBNum;
+    DBedit15: TDBNum;
+    DBedit6: TDBNum;
+    DBedit16: TDBNum;
+    DBedit7: TDBNum;
+    DBedit17: TDBNum;
+    DBedit8: TDBNum;
+    DBedit18: TDBNum;
+    DBedit20: TDBNum;
+    DBedit21: TDBNum;
+    DBedit11: TDBNum;
+    DBedit12: TDBNum;
+    DBedit22: TDBNum;
+    DBedit23: TDBNum;
+    DBedit13: TDBNum;
+    DBNum1: TDBNum;
+    DBNum3: TDBNum;
+    DBNum4: TDBNum;
+    DBNum5: TDBNum;
+    DBNum6: TDBNum;
+    DBNum7: TDBNum;
+    DBNum8: TDBNum;
+    DBNum9: TDBNum;
+    DBNum10: TDBNum;
+    DBNum11: TDBNum;
+    DBedit9: TDBNum;
+    DBedit10: TDBNum;
+    DBedit19: TDBNum;
+    Panel3: TPanel;
+    BtnAnular: TSpeedButton;
+    btnOk: TSpeedButton;
+    Label23: TLabel;
+    DBEdit24: TDBEdit;
+    Label24: TLabel;
+    Fabrica: TTabSheet;
+    Grupo: TDBLookupComboBox;
+    Label26: TLabel;
+    DBalm: TDBLookupComboBox;
+    Label28: TLabel;
+    Label30: TLabel;
+    DBNum12: TDBNum;
+    Label31: TLabel;
+    DBControl: TDBCheckBox;
+    Panel1: TPanel;
+    DBLookupComboBox1: TDBLookupComboBox;
+    Label32: TLabel;
+    ComboIva: TDBLookupComboBox;
+    ComboGrup: TDBLookupComboBox;
+    Cargo: TCheckBox;
+    Encargo: TCheckBox;
+    Envasa: TCheckBox;
+    Label33: TLabel;
+    BtnCancel: TSpeedButton;
+    btnImagen: TSpeedButton;
+    DBEdit1: TDBEdit;
+    Label34: TLabel;
+    imagen1: TOpenPictureDialog;
+    Panel4: TPanel;
+    Image2: TImage;
+    Btnsalir: TSpeedButton;
+    btnBuscar: Tbuscar1;
+    Label35: TLabel;
+    DBEdit26: TDBEdit;
+    Label6: TLabel;
+    DBNum2: TDBNum;
+    DBNum14: TDBNum;
+    Label37: TLabel;
+    Proveed: TTabSheet;
+    Label38: TLabel;
+    Panel6: TPanel;
+    DBGrid3: TDBGrid;
+    Bevel1: TBevel;
+    Bevel2: TBevel;
+    DbFabrica: TCheckBox;
+    Panel7: TPanel;
+    Label36: TLabel;
+    DBst: TDBCheckBox;
+    Label43: TLabel;
+    DBventa: TDBCheckBox;
+    DBCheckBox2: TDBCheckBox;
+    BtnCompra: TSpeedButton;
+    BtnVenda: TSpeedButton;
+    BtnTodo: TSpeedButton;
+    Label45: TLabel;
+    Panel5: TPanel;
+    btnBorra: TSpeedButton;
+    buscar11: Tbuscar1;
+    DBGrid1: TDBGrid;
+    BtnTools: TSpeedButton;
+    Unidad: TCheckBox;
+    BtnFab: TSpeedButton;
+    DBEditConta1: TDBEditConta;
+    btnbuscar1: Tbuscar1;
+    btnBuscar2: Tbuscar1;
+    DBEditConta5: TDBEditConta;
+    Label44: TLabel;
+    Label40: TLabel;
+    procedure control(Sender: TObject);
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure BtnSalirClick(Sender: TObject);
+    procedure BtnAnularClick(Sender: TObject);
+    procedure DBEdit4Exit(Sender: TObject);
+    procedure DBEdit5Exit(Sender: TObject);
+    procedure DBEdit15Exit(Sender: TObject);
+    procedure DBEdit14Exit(Sender: TObject);
+    procedure DBEdit6Exit(Sender: TObject);
+    procedure DBEdit7Exit(Sender: TObject);
+    procedure DBEdit8Exit(Sender: TObject);
+    procedure DBEdit16Exit(Sender: TObject);
+    procedure DBEdit17Exit(Sender: TObject);
+    procedure DBEdit18Exit(Sender: TObject);
+    procedure DBEdit9Exit(Sender: TObject);
+    procedure DBEdit19Exit(Sender: TObject);
+    procedure DBEdit20Exit(Sender: TObject);
+    procedure DBEdit10Exit(Sender: TObject);
+    procedure DBEdit11Exit(Sender: TObject);
+    procedure DBEdit21Exit(Sender: TObject);
+    procedure DBEdit12Exit(Sender: TObject);
+    procedure DBEdit22Exit(Sender: TObject);
+    procedure DBEdit13Exit(Sender: TObject);
+    procedure DBEdit23Exit(Sender: TObject);
+    procedure Edit1Enter(Sender: TObject);
+    procedure DBNum5Exit(Sender: TObject);
+    procedure Edit1KeyPress(Sender: TObject; var Key: Char);
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure btnOkClick(Sender: TObject);
+    procedure BtnCancelClick(Sender: TObject);
+    procedure btnImagenClick(Sender: TObject);
+    procedure btnborraClick(Sender: TObject);
+    procedure DBGrid1Enter(Sender: TObject);
+    procedure DBGrid1KeyPress(Sender: TObject; var Key: Char);
+    procedure DBGrid1Exit(Sender: TObject);
+    procedure DBGrid1KeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure DBalmKeyPress(Sender: TObject; var Key: Char);
+    procedure DBNavigator1Click(Sender: TObject; Button: TNavigateBtn);
+    procedure btnBuscarClick(Sender: TObject);
+    procedure btnBuscar1Click(Sender: TObject);
+    procedure BtnCompraClick(Sender: TObject);
+    procedure BtnToolsClick(Sender: TObject);
+    procedure DBComboBox2KeyPress(Sender: TObject; var Key: Char);
+    procedure DBComboBox2KeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure BtnFabClick(Sender: TObject);
+  private
+    { Private declarations }
+    Taula: TTable;
+    pve,pvd:integer;
+    Inter:Boolean;
+    procedure Grabar;
+    procedure ProvEuro;
+    procedure CosteEuro;
+   public
+    { Public declarations }
+  end;
+
+var
+  Frm_articulo: TFrm_articulo;
+  lock:boolean;	{ var. que hem diu si El client està bloquejat }
+  Ctrl,buscar: Boolean;
+  siniva:real;
+
+implementation
+
+{$R *.DFM}
+uses Idiomas, UCrear, General, Cliente,DataBases, DmArticulo, DmGeneral,
+  CtaCon,CtaFab, DmCompra;
+
+
+procedure TFrm_articulo.control(Sender: TObject);
+var
+totalSt:real;
+begin
+if Ctrl then
+Exit;
+ TotalSt:=0;
+   btnBuscar.enabled:=False;
+   Ctrl:=true;
+   lock:=false;
+   buscar:=false;
+   Taula.refresh;
+        if trim(edit1.text)<>'' then
+  	buscar:= taula.locate('ART_COD',edit1.text, []);
+
+   	Cargo.Checked:=False;
+   	Encargo.Checked:=False;
+   	Envasa.Checked:=False;
+   	Unidad.Checked:=True;
+	DBfabrica.Checked:=False;
+
+	if buscar then
+	begin
+  	Label33.Caption := Ms(94)+' '+ EDit1.text;
+        if Taula.fieldbyname('art_car').asstring='S' then
+    	Cargo.Checked:=True;
+        if Taula.fieldbyname('art_enc').asstring='S' then
+    	Encargo.Checked:=True;
+        if Taula.fieldbyname('art_env').asstring='S' then
+    	Envasa.Checked:=True;
+        if Taula.fieldbyname('art_uni').asstring='N' then
+    	Envasa.Checked:=False;
+        if Taula.fieldbyname('art_Fab').asstring='S' then
+    	DBfabrica.Checked:=True;
+
+        Image2.Picture.LoadFromFile (dbedit1.Text);
+	            { Almacen }
+	     Bases.Querycli.Sql.add('select art_alm,art_st,g_des from artst,almacen');
+             Bases.Querycli.Sql.add('where art_alm=almacen.g_cod and art_cod='+Edit1.text);
+             Bases.Querycli.Sql.add('order by ART_ALM');
+	     Bases.Querycli.open;
+              while not Bases.Querycli.eof do
+        	  begin
+              TotalSt:=TotalSt+Bases.Querycli.fieldbyname('art_st').asfloat;
+	      	  Bases.Querycli.next;
+	    	  end;
+               Label36.caption:=FloatToStr(TotalSt);
+            try
+            	{ Càrrega els proveidors}
+	       	DArticulo.artProv.open;
+  	    	Darticulo.artProv.filter:=Darticulo.artProv.fields[0].FieldName+'='+Edit1.Text;
+		Panel5.enabled:=True;
+	     Taula.edit;
+            except
+              begin
+	      Missatge(Ms(94)+' '+Ms(157),Ms(105),Application, mb_ok+mb_iconstop);
+              lock:=True;
+              end;
+	   end;
+	end
+	else
+	begin
+   	// nuevo articulo
+	  Label33.Caption := 'Alta '+Ms(94);
+	  Panel5.enabled:=False;
+	  Taula.Append;
+	  bases.tiva.first;
+	  DGeneral.Gart.first;
+	  DGeneral.gProd.first;
+      Taula.fieldbyname('art_gru').asstring:=Dgeneral.Gart.Fields[0].asString;
+      Taula.fieldbyname('art_prod').asstring:=Dgeneral.GProd.Fields[0].asString;
+      Taula.fieldbyname('art_iva').asstring:=Bases.Tiva.Fields[0].asString;
+      Taula.fieldbyname('art_st').asBoolean:=True;
+      Taula.fieldbyname('art_std').asBoolean:=True;
+      Taula.fieldbyname('art_tip').asBoolean:=True;
+      Taula.fieldbyname('art_tipc').asBoolean:=False;
+      pagecontrol1.activepage := pagecontrol1.pages[0];
+   end;
+end;
+
+
+procedure TFrm_articulo.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+	if (key = #13) then
+	begin
+	perform(wm_nextdlgctl,0, 0);
+	key:= #0;
+	end;
+    	if (key = #27) then
+	begin
+	  IF not Ctrl then
+    	  close
+	  else
+    	  Grabar;
+	end;
+end;
+
+
+procedure TFrm_articulo.Grabar;
+var
+num:string;
+button:integer;
+begin
+ button:=0;
+ keypreview:=true;
+
+      if (Ctrl=true) and not(lock) and (trim(dbedit3.Text)<>'') then
+      begin
+         if Inter then
+         button:=6
+         else
+         button:=missatge(Ms(107),Ms(105),application,mb_yesno +mb_iconquestion);
+      end;
+
+   	if Button= 6 then
+        begin
+        num:=Edit1.text;
+           if (buscar=false) and (num='') then
+    	   begin
+	   dGeneral.ARTICULO.Refresh;
+  	   dGeneral.ARTICULO.last;
+    	   num:=inttostr(dGeneral.ARTICULO.FieldByName('art_cod').asinteger+1);
+           	if length(num)>6 then
+                begin
+                missatge('Error '+Ms(0)+' >6',Ms(105),application,mb_ok +mb_iconHand);
+	        button:=0;
+                end;
+           end;
+
+	   if Button= 6 then
+           begin
+           alta.text:=num;
+           Label33.Caption := Ms(94)+' '+ num;
+
+      	    if Taula.FieldByName('ART_CODP').asstring='' then
+	    Taula.fieldbyname('art_codp').asstring:=num;
+  	    if DBFabrica.Checked then
+    	    Taula.fieldbyname('art_fab').asstring:='S'
+            else
+    	    Taula.fieldbyname('art_fab').asstring:='N';
+	    if Cargo.Checked then
+    	    Taula.fieldbyname('art_car').asstring:='S'
+            else
+    	    Taula.fieldbyname('art_car').asstring:='N';
+   	    if Encargo.Checked then
+    	    Taula.fieldbyname('art_enc').asstring:='S'
+            else
+    	    Taula.fieldbyname('art_enc').asstring:='N';
+            if Envasa.Checked then
+    	    Taula.fieldbyname('art_env').asstring:='S'
+            else
+    	    Taula.fieldbyname('art_env').asstring:='N';
+           if Unidad.Checked then
+	   Taula.fieldbyname('art_uni').asstring:='S'
+    	   else
+    	   Taula.fieldbyname('art_uni').asstring:='N';
+	    if dbAlm.keyvalue=0 then
+    	    Taula.fieldbyname('art_alm').asstring:='0';
+            if (DbeditConta1.Text='') or  (length(DbeditConta1.Text)<9) then
+	    DbeditConta1.Text:='700000000';
+            if (DbeditConta5.Text='') or  (length(DbeditConta5.Text)<9) then
+	    DbeditConta5.Text:='708000000';
+	    Taula.post;
+               Dgeneral.GrabarConta(Taula,Taula.fieldbyname('art_cta').asString);
+               Dgeneral.GrabarConta(Taula,Taula.fieldbyname('art_va').asString);
+	  end;
+        end;
+	       	  if button<>6 then
+    		  Taula.cancel;
+    Taula.append;
+    Ctrl:=false;
+    btnBuscar.enabled:=True;
+    edit1.text:='';
+    Edit1.setfocus;
+end;
+
+
+procedure TFrm_articulo.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+ if (ord(key)=117) then  {Tecla F6 euro}
+ ProvEuro;
+ if (ord(key)=118) then  {Tecla F7 euro}
+ CosteEuro;
+
+ if (ORD(key)=113) then
+ begin
+	 if (btnBuscar.enabled=True) then
+    	 btnBuscarClick(Sender)
+	 else
+         if (DbeditConta1.Focused) or (DbeditConta5.Focused) then
+	 btnBuscar1Click(Sender);
+ end;
+if (Ord(key) = 40) and not (activecontrol is TDBlookupComboBox)
+	    and not (activecontrol is TDBNum) then
+perform(wm_nextdlgctl,0, 0);
+if (Ord(key) = 38) and not (activecontrol is TDBlookupComboBox)
+	    and not (activecontrol.name='Edit1')
+	    and not (activecontrol is TDBNum) then
+perform(wm_nextdlgctl,1,0);
+end;
+
+
+
+procedure TFrm_articulo.ProvEuro;
+var
+C_euro:String;
+preu:real;
+begin
+if edit1.text<>'' then
+Exit;
+     Missatge(Ms(435),Ms(100),Application, mb_ok+mb_iconstop);
+
+     if missatge('Convertir a EUROS '+Ms(101)+' Compra ?',Ms(105),application,mb_yesno +mb_iconQuestion+mb_defbutton2)=6 then
+     begin
+     C_euro:='166'+DecimalSeparator+'386';
+	DGeneral.Artprov.First;
+         while not(DGeneral.Artprov.EOF) do
+         begin
+            try
+            preu:=DGeneral.Artprov.fieldbyname('ART_EN').asFloat/strtofloat(c_euro);
+             DGeneral.Artprov.edit;
+             DGeneral.Artprov.fieldbyname('ART_EN').asstring:=FloatToStrF(preu,ffFixed,12,2);
+             DGeneral.Artprov.Post;
+            except
+            end;
+         DGeneral.Artprov.next;
+         end;
+	     missatge(Ms(115),Ms(105),application,mb_ok+mb_iconinformation );
+       end;
+end;
+
+
+procedure TFrm_articulo.costeEuro;
+var
+C_euro:String;
+preu:real;
+begin
+if edit1.text<>'' then
+Exit;
+     Missatge(Ms(435),Ms(100),Application, mb_ok+mb_iconstop);
+
+     if missatge('Convertir a EUROS el '+Ms(203)+' de '+Ms(62)+' ?',Ms(105),application,mb_yesno +mb_iconQuestion+mb_defbutton2)=6 then
+     begin
+     C_euro:='166'+DecimalSeparator+'386';
+	DGeneral.Articulo.First;
+         while not(DGeneral.Articulo.EOF) do
+         begin
+            try
+            preu:=DGeneral.Articulo.fieldbyname('ART_COS').asFloat/strtofloat(c_euro);
+             DGeneral.Articulo.edit;
+             DGeneral.Articulo.fieldbyname('ART_COS').asstring:=FloatToStrF(preu,ffFixed,12,2);
+             DGeneral.Articulo.Post;
+            except
+            end;
+         DGeneral.Articulo.next;
+         end;
+	     missatge(Ms(115),Ms(105),application,mb_ok+mb_iconinformation );
+       end;
+end;
+
+
+
+procedure TFrm_articulo.BtnSalirClick(Sender: TObject);
+begin
+close;
+end;
+
+
+
+procedure TFrm_articulo.BtnAnularClick(Sender: TObject);
+var
+boton:integer;
+begin
+if (TRIM(Edit1.text)<>'') and  (buscar)  and (Ctrl)  then
+    begin
+    boton:=missatge(Ms(94)+' '+edit1.text+Ms(217),Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2);
+ 	     if boton=6  then
+    	     begin
+              	if (dGeneral.ArtSt.Locate('ART_COD',Edit1.text,[]))
+                or (Darticulo.Artprov.Locate('ART_COD',Edit1.text,[])) then
+	    	Missatge( Ms(113), Ms(105), Application, mb_ok+mb_iconHand)
+	        else
+                Taula.delete;
+	                Taula.append;
+        		Edit1.text:='';
+		Ctrl:=False;
+           	btnBuscar.enabled:=True;
+	       	Edit1.setfocus;
+            end;
+	end;
+end;
+
+
+procedure TFrm_articulo.DBEdit4Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+   { Si en la 1ª posición hay el 0 y siniva<>'',recalcula siniva  }
+ if (Taula.fieldbyname('PV1S').Asstring='0')
+     or (Taula.fieldbyname('PV1S').Asstring='')
+     and (Taula.fieldbyname('PV1').Asstring<>'0')
+     and (Taula.fieldbyname('PV1').Asstring<>'') then
+	begin
+    	TrashText:=dbedit4.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+ siniva:=(strtofloat(TrashText)/(100+strtoint(comboIva.text))*100);
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit14.Maxlength,pvd));
+       Taula.fieldbyname(dbedit14.datafield).value:=siniva;
+	end;
+
+end;
+
+
+
+procedure TFrm_articulo.DBEdit5Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV2S').Asstring='0')
+     or (Taula.fieldbyname('PV2S').Asstring='')
+     and (Taula.fieldbyname('PV2').Asstring<>'0')
+     and (Taula.fieldbyname('PV2').Asstring<>'') then
+     begin
+		TrashText:=dbedit5.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(TrashText)/(100+strtoint(comboIva.text))*100);
+    siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit15.Maxlength,pvd));
+    taula.fieldbyname(dbedit15.datafield).value:=siniva;
+     end;
+end;
+
+
+procedure TFrm_articulo.DBEdit15Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV2').Asstring='0')
+      or (Taula.fieldbyname('PV2').Asstring='')
+     and (Taula.fieldbyname('PV2S').Asstring<>'0')
+     and (Taula.fieldbyname('PV2S').Asstring<>'') then
+   begin
+   TrashText:=dbedit15.text;
+   	    while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(TRashtext)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(trashText)+siniva;
+    siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit5.Maxlength,pvd));
+
+    taula.fieldbyname(dbedit5.datafield).value:=siniva;
+   end;
+end;
+
+
+procedure TFrm_articulo.DBEdit14Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV1').Asstring='0')
+      or (Taula.fieldbyname('PV1').Asstring='')
+     and (Taula.fieldbyname('PV1S').Asstring<>'0')
+     and (Taula.fieldbyname('PV1S').Asstring<>'') then
+     begin
+	TrashText:=dbedit14.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(TrashText)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(TrashText)+siniva;
+    siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit4.Maxlength,pvd));
+
+    Taula.fieldbyname(dbedit4.datafield).value:=siniva;
+ end;
+end;
+
+
+procedure TFrm_articulo.DBEdit6Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV3S').Asstring='0')
+     or (Taula.fieldbyname('PV3S').Asstring='')
+     and (Taula.fieldbyname('PV3').Asstring<>'0')
+     and (Taula.fieldbyname('PV3').Asstring<>'') then
+ begin
+		TrashText:=dbedit6.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+	siniva:=(strtofloat(TrashText)/(100+strtoint(comboIva.text))*100);
+    siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit16.Maxlength,pvd));
+
+    taula.fieldbyname(dbedit16.datafield).value:=siniva;
+	end;
+end;
+
+
+procedure TFrm_articulo.DBEdit7Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+   if (Taula.fieldbyname('PV4S').Asstring='0')
+     or (Taula.fieldbyname('PV4S').Asstring='')
+     and (Taula.fieldbyname('PV4').Asstring<>'0')
+     and (Taula.fieldbyname('PV4').Asstring<>'') then
+	begin
+		TrashText:=dbedit7.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+	   siniva:=(strtofloat(TrashText)/(100+strtoint(comboIva.text))*100);
+       siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit17.Maxlength,pvd));
+
+    	taula.fieldbyname(dbedit17.datafield).value:=siniva;
+	end;
+end;
+
+procedure TFrm_articulo.DBEdit8Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+     if (Taula.fieldbyname('PV5S').Asstring='0')
+        or (Taula.fieldbyname('PV5S').Asstring='')
+        and (Taula.fieldbyname('PV5').Asstring<>'0')
+        and (Taula.fieldbyname('PV5').Asstring<>'') then
+     begin
+     TrashText:=dbedit8.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+	siniva:=(strtofloat(TRashText)/(100+strtoint(comboIva.text))*100);
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit18.Maxlength,pvd));
+
+    taula.fieldbyname(dbedit18.datafield).value:=siniva;
+    end;
+end;
+
+procedure TFrm_articulo.DBEdit16Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV3').Asstring='0')
+      or (Taula.fieldbyname('PV3').Asstring='')
+     and (Taula.fieldbyname('PV3S').Asstring<>'0')
+     and (Taula.fieldbyname('PV3S').Asstring<>'') then
+    begin
+		TrashText:=dbedit16.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(Trashtext)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(trashtext)+siniva;
+    siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit6.Maxlength,pvd));
+
+    taula.fieldbyname(dbedit6.datafield).value:=siniva;
+    end;
+end;
+
+procedure TFrm_articulo.DBEdit17Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV4').Asstring='0')
+      or (Taula.fieldbyname('PV4').Asstring='')
+     and (Taula.fieldbyname('PV4S').Asstring<>'0')
+     and (Taula.fieldbyname('PV4S').Asstring<>'') then
+ begin
+ TrashText:=dbedit17.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(Trashtext)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(trashtext)+siniva;
+    siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit7.Maxlength,pvd));
+
+    taula.fieldbyname(dbedit7.datafield).value:=siniva;
+ end;
+end;
+
+procedure TFrm_articulo.DBEdit18Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV5').Asstring='0')
+      or (Taula.fieldbyname('PV5').Asstring='')
+     and (Taula.fieldbyname('PV5S').Asstring<>'0')
+     and (Taula.fieldbyname('PV5S').Asstring<>'') then
+ begin
+ TrashText:=dbedit18.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+        delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(trashtext)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(trashtext)+siniva;
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit8.Maxlength,pvd));
+
+    taula.fieldbyname(dbedit8.datafield).value:=siniva;
+ end;
+end;
+
+procedure TFrm_articulo.DBEdit9Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV6S').Asstring='0')
+     or (Taula.fieldbyname('PV6S').Asstring='')
+     and (Taula.fieldbyname('PV6').Asstring<>'0')
+     and (Taula.fieldbyname('PV6').Asstring<>'') then
+ begin
+		TrashText:=dbedit9.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+	siniva:=(strtofloat(TRashText)/(100+strtoint(comboIva.text))*100);
+    siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit19.Maxlength,pvd));
+
+    Taula.fieldbyname(dbedit19.datafield).value:=siniva;
+    end;
+end;
+
+procedure TFrm_articulo.DBEdit19Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+  if (Taula.fieldbyname('PV6').Asstring='0')
+      or (Taula.fieldbyname('PV6').Asstring='')
+     and (Taula.fieldbyname('PV6S').Asstring<>'0')
+     and (Taula.fieldbyname('PV6S').Asstring<>'') then
+ begin
+ TrashText:=dbedit19.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(trashtext)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(Trashtext)+siniva;
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit9.Maxlength,pvd));
+    taula.fieldbyname(dbedit9.datafield).value:=siniva;
+end;
+end;
+
+
+procedure TFrm_articulo.DBEdit20Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+  if (Taula.fieldbyname('PV7').Asstring='0')
+      or (Taula.fieldbyname('PV7').Asstring='')
+     and (Taula.fieldbyname('PV7S').Asstring<>'0')
+     and (Taula.fieldbyname('PV7S').Asstring<>'') then
+  begin
+  TrashText:=dbedit20.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(Trashtext)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(trashtext)+siniva;
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit10.Maxlength,pvd));
+    Taula.fieldbyname(dbedit10.datafield).value:=siniva;
+  end;
+end;
+
+
+procedure TFrm_articulo.DBEdit10Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV7S').Asstring='0')
+    or (Taula.fieldbyname('PV7S').Asstring='')
+     and (Taula.fieldbyname('PV7').Asstring<>'0')
+     and (Taula.fieldbyname('PV7').Asstring<>'') then
+ begin
+TrashText:=dbedit10.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+	siniva:=(strtofloat(Trashtext)/(100+strtoint(comboIva.text))*100);
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit20.Maxlength,pvd));
+
+    taula.fieldbyname(dbedit20.datafield).value:=siniva;
+end;
+end;
+
+procedure TFrm_articulo.DBEdit11Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV8S').Asstring='0')
+     or (Taula.fieldbyname('PV8S').Asstring='')
+     and (Taula.fieldbyname('PV8').Asstring<>'0')
+     and (Taula.fieldbyname('PV8').Asstring<>'') then
+ begin
+ TrashText:=dbedit11.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+	siniva:=(strtofloat(Trashtext)/(100+strtoint(comboIva.text))*100);
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit21.Maxlength,pvd));
+    taula.fieldbyname(dbedit21.datafield).value:=siniva;
+ end;
+end;
+
+procedure TFrm_articulo.DBEdit21Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+  if (Taula.fieldbyname('PV8').Asstring='0')
+      or (Taula.fieldbyname('PV8').Asstring='')
+     and (Taula.fieldbyname('PV8S').Asstring<>'0')
+     and (Taula.fieldbyname('PV8S').Asstring<>'') then
+  begin
+  TrashText:=dbedit21.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(trashtext)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(trashtext)+siniva;
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit11.Maxlength,pvd));
+    taula.fieldbyname(dbedit11.datafield).value:=siniva;
+  end;
+end;
+
+procedure TFrm_articulo.DBEdit12Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+  if (Taula.fieldbyname('PV9S').Asstring='0')
+     or (Taula.fieldbyname('PV9S').Asstring='')
+     and (Taula.fieldbyname('PV9').Asstring<>'0')
+     and (Taula.fieldbyname('PV9').Asstring<>'') then
+  begin
+  TrashText:=dbedit12.text;
+   	while pos(ThousandSeparator,trashText)>0 do
+      delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+	siniva:=(strtofloat(trashText)/(100+strtoint(comboIva.text))*100);
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit22.Maxlength,pvd));
+
+    taula.fieldbyname(dbedit22.datafield).value:=siniva;
+ end;
+end;
+
+procedure TFrm_articulo.DBEdit22Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+  if (Taula.fieldbyname('PV9').Asstring='0')
+      or (Taula.fieldbyname('PV9').Asstring='')
+     and (Taula.fieldbyname('PV9S').Asstring<>'0')
+     and (Taula.fieldbyname('PV9S').Asstring<>'') then
+  begin
+  TrashText:=dbedit22.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(trashtext)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(trashtext)+siniva;
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit12.Maxlength,pvd));
+    taula.fieldbyname(dbedit12.datafield).value:=siniva;
+  end;
+end;
+
+procedure TFrm_articulo.DBEdit13Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+ if (Taula.fieldbyname('PV10S').Asstring='0')
+     or (Taula.fieldbyname('PV10S').Asstring='')
+     and (Taula.fieldbyname('PV10').Asstring<>'0')
+     and (Taula.fieldbyname('PV10').Asstring<>'') then
+ begin
+ TrashText:=dbedit13.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+	siniva:=(strtofloat(TrashText)/(100+strtoint(comboIva.text))*100);
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit23.Maxlength,pvd));
+
+    taula.fieldbyname(dbedit23.datafield).value:=siniva;
+ end;
+end;
+
+
+procedure TFrm_articulo.DBEdit23Exit(Sender: TObject);
+var
+TrashText:string;
+begin
+  if (Taula.fieldbyname('PV10').Asstring='0')
+      or (Taula.fieldbyname('PV10').Asstring='')
+     and (Taula.fieldbyname('PV10S').Asstring<>'0')
+     and (Taula.fieldbyname('PV10S').Asstring<>'') then
+  begin
+  TrashText:=dbedit23.text;
+    	while pos(ThousandSeparator,trashText)>0 do
+	    delete(TrashText,pos(ThousandSeparator,TrashText),1);
+
+    siniva:=(strtofloat(Trashtext)*(strtoint(comboIva.text))/100);
+    siniva:=strtofloat(trashtext)+siniva;
+ siniva:=strtoFloat(FloatToStrF(siniva,ffFixed,dbedit13.Maxlength,pvd));
+    Taula.fieldbyname(dbedit13.datafield).value:=siniva;
+ end;
+end;
+
+
+procedure TFrm_articulo.Edit1Enter(Sender: TObject);
+begin
+ if Ctrl then   //ha passat per la funció Control
+ dbedit2.setfocus
+ else
+ begin
+  darticulo.artprov.close;
+ Bases.Querycli.Sql.clear;
+ label36.caption:='0';
+ Inter:=False;
+ Panel5.enabled:=False;
+ end;
+end;
+
+
+procedure TFrm_articulo.DBNum5Exit(Sender: TObject);
+begin
+pagecontrol1.activepage :=pagecontrol1.pages[pagecontrol1.activepage.pageindex+1];
+pagecontrol1.setfocus;
+end;
+
+
+procedure TFrm_articulo.Edit1KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9', #8]) then
+key:=#0;
+end;
+
+
+procedure TFrm_articulo.FormCreate(Sender: TObject);
+var
+db:integer;
+begin
+AbreData( TDArticulo,DArticulo) ;
+dbgrid1.Columns[1].title.caption:=Ms(36);
+dbgrid1.Columns[2].title.caption:=Ms(2)+' '+Ms(94);
+dbgrid1.Columns[3].title.caption:=Ms(202);
+dbgrid1.Columns[5].title.caption:=Ms(417);
+
+dbgrid3.Columns[0].title.caption:=Ms(72);
+dbgrid3.Columns[1].title.caption:=Ms(2);
+dbgrid3.Columns[2].title.caption:='Stock Actual';
+	Taula := DArticulo.Articulo;
+BtnBuscar.Datasource:= DArticulo.DataArt;
+BtnBuscar.Camps.Add('+0 '+Ms(0));
+BtnBuscar.Camps.Add('+1 '+Ms(83));
+BtnBuscar.Camps.Add('+2 '+Ms(34));
+           db:=Taula.fieldbyname('PV1').FieldNo-1;
+BtnBuscar.Camps.Add('+'+inttostr(db)+' Tarifa 1');
+BtnBuscar.Field := Taula.Fields[2];
+
+BtnBuscar1.Datasource:= DGeneral.Datacuenta;
+	BtnBuscar1.Camps.Add('+0 '+Ms(380));
+   	BtnBuscar1.Camps.Add('+1 '+Ms(36));
+   	BtnBuscar1.Camps.Add('+2 '+Ms(2));
+BtnBuscar1.Field := DGeneral.cuenta.Fields[1];
+
+Buscar11.Datasource:=DGeneral.DATAProv;
+Buscar11.Camps.Add('+0 '+Ms(0));
+Buscar11.Camps.Add('+1 '+Ms(36));
+Buscar11.Field :=DGeneral.Proveed.Fields[1];
+
+    Ctrl:=false;
+    caption:=Ms(101);
+    pagecontrol1.activepage := pagecontrol1.pages[0];
+    proveed.caption:=Ms(284);
+    Dbventa.caption:=Ms(409);
+    BtnTools.Hint:=Ms(333)+' Alt-D';
+    	edit1.text:='';
+	coste.caption:=Ms(72);
+        vendes.caption:='Tarifa 1 a 5 '+Ms(409);
+        bancs.caption:='Tarifa 6 a 10 '+Ms(409);
+      	Fabrica.caption:=Ms(343);
+	Label25.Caption :=Ms(359);
+        unidad.caption:=Ms(360);
+        dbst.caption:=Ms(293);
+	Label35.Caption :=Ms(256);
+	Label33.Caption := '';
+        Label1.Caption := Ms(0);
+        Label2.Caption := Ms(33);
+        Label3.Caption := Ms(34);
+       	Label18.Caption := Ms(85);
+    	Label21.Caption := Ms(85);
+        Label19.Caption := Ms(254);
+	Label22.Caption := Ms(254);
+	Label34.Caption := Ms(346);
+	Label37.Caption := Ms(360)+' '+MS(344);
+        Label5.Caption := Ms(61);
+        Label6.Caption := Ms(62)+' '+Ms(94);
+       	Label23.Caption := Ms(48);
+       	Label26.Caption := Ms(60);
+      	Label28.Caption := Ms(72)+' Principal';
+       	Label38.Caption := 'Stock Total';
+       	Label31.Caption := 'Stock '+Ms(341);
+      	Label32.Caption := Ms(344);
+	Label40.Caption := Ms(380)+' '+Ms(409);
+	Label44.Caption := Ms(201)+' '+Ms(409);
+       	Label43.Caption := Ms(94)+' de';
+        DbFabrica.Caption:=Ms(94)+' de '+ Ms(343);
+	label45.caption:=Ms(228);
+        Cargo.caption:=Ms(327);
+        Encargo.caption:=Ms(329);
+        Envasa.caption:=Ms(328);
+    	BtnVenda.Hint := Ms(409)+' Alt-V';
+        Btntodo.Hint:=Ms(228)+' Alt-T';
+      	BtnBorra.Hint:= Ms(177)+'Prov. Alt-P';
+        BtnOk.Hint:=Ms(179)+' Alt-A';
+        BtnAnular.Hint:= Ms(177)+Ms(94)+' Alt-B';
+      	BtnCancel.Hint :=Ms(287)+' Alt-C';
+	  { busca la Moneda de l'empresa }
+   	pvd:=bases.empresa.fieldbyname('em_pvd').asinteger;
+  	pve:=bases.empresa.fieldbyname('em_pve').asinteger;
+   for db:=1 to componentCount-1 do
+   begin
+      if (components[db] is Tdbnum) and ((components[db] as Tdbnum).Tag=0) then
+      begin
+   	 (components[db] as Tdbnum).Decimals:=pvd;
+       	 if (pvd>0) then
+    	 (components[db] as Tdbnum).Maxlength:=pve+pvd+1
+         else
+         (components[db] as Tdbnum).Maxlength:=pve+pvd;
+      end;
+   end;
+	Taula.append;
+end;
+
+
+procedure TFrm_articulo.FormClose(Sender: TObject;
+  var Action: TCloseAction);
+begin
+grabar;
+CierraData(DArticulo);
+Action:=CaFree;
+end;
+
+
+procedure TFrm_articulo.btnOkClick(Sender: TObject);
+begin
+Inter:=true;
+grabar;
+end;
+
+
+procedure TFrm_articulo.BtnCancelClick(Sender: TObject);
+begin
+Lock:=true;
+grabar;
+end;
+
+
+procedure TFrm_articulo.btnImagenClick(Sender: TObject);
+begin
+   if Imagen1.execute then
+   begin
+   Image2.Picture.LoadFromFile (imagen1.filename);
+   Taula.fieldbyname('Art_imag').Asstring:=imagen1.filename;
+   end;
+end;
+
+procedure TFrm_articulo.btnborraClick(Sender: TObject);
+var
+boton:integer;
+begin
+If darticulo.ARTPROV.fieldbyname('ART_PROV').asstring='' then
+Exit;
+  boton:= missatge(Ms(0)+' '+dbgrid1.fields[0].asstring+Ms(217),Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2);
+     if boton=6  then
+     begin
+      { CONTROL ANULADO es muy complicado si ya esta la fra. contabilizada}
+     {AbreData( TDMcompras,DMCompras);
+	 if (Dmcompras.Facml.Locate('LIN_ART'+';'+'LIN_NUMC',Vararrayof([Edit1.text,Darticulo.artprov.fieldbyname('ART_NUM').asstring]),[]))
+            or (Dmcompras.albml.Locate('LIN_ART'+';'+'LIN_NUMC',Vararrayof([Edit1.text,Darticulo.artprov.fieldbyname('ART_NUM').asstring]),[])) then
+	 Missatge( Ms(113)+' '+Ms(198)+'o '+Ms(241) , Ms(105), Application, mb_ok+mb_iconHand)
+         else
+      }
+       	 Darticulo.Artprov.Delete;
+     //CierraData(DmCompras);
+     end;
+end;
+
+
+procedure TFrm_articulo.DBGrid1Enter(Sender: TObject);
+begin
+keypreview:=False;
+  if  (Darticulo.Artprov.State<>dsInactive) and
+  	  (Darticulo.Artprov.RecordCount=0) then
+   	Darticulo.Artprov.append;
+end;
+
+
+procedure TFrm_articulo.DBGrid1KeyPress(Sender: TObject; var Key: Char);
+begin
+if (key=#13) then
+begin
+  if (Darticulo.ArTPROV.state=DsEdit) then
+  Darticulo.ARTPROV.Post;
+
+ if (Darticulo.ARTPROV.state=dsInsert) then    { Nueva línea proveedor }
+ begin
+      if (dGeneral.Artprov.locate('art_cod',edit1.text,[])) then
+      begin
+      Darticulo.ARTprov.fieldbyname('art_cta').asString:=dGeneral.Artprov.fieldbyname('ART_CTA').asstring;
+      Darticulo.ARTprov.fieldbyname('art_va').asString:=dGeneral.Artprov.fieldbyname('ART_VA').asstring;
+      Darticulo.ARTprov.fieldbyname('art_IRC').asString:=dGeneral.Artprov.fieldbyname('ART_IRC').asstring;
+      end
+      else
+        begin
+        Darticulo.ARTprov.fieldbyname('art_cta').asString:='600000000';
+        Darticulo.ARTprov.fieldbyname('art_va').asString:='608000000';
+        Darticulo.ARTprov.fieldbyname('art_IRC').asString:='475000000';
+        end;
+ Darticulo.ARTPROV.Post;
+ btntools.click;
+ end;
+
+
+    if dbgrid1.SelectedIndex=dbgrid1.FieldCount-1 then
+    begin
+	dbgrid1.SelectedIndex:=0;
+	dbgrid1.Perform(wm_KeyDown,vk_down,0)
+    end
+    else
+    begin
+	if (dbgrid1.SelectedIndex=0) and (Darticulo.ARTPROV.fieldbyname('art_prov').asstring<>'') then
+	 dbgrid1.SelectedIndex:=2
+        else
+	 dbgrid1.SelectedIndex:=dbgrid1.SelectedIndex+1;
+    end;
+end;
+	if key=#27 then
+	begin
+	pagecontrol1.activepage :=pagecontrol1.pages[pagecontrol1.activepage.pageindex+1];
+	pagecontrol1.setfocus;
+	end;
+end;
+
+
+procedure TFrm_articulo.DBGrid1Exit(Sender: TObject);
+begin
+keypreview:=True;
+dbgrid1.refresh;
+end;
+
+procedure TFrm_articulo.DBGrid1KeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+ if (ord(key)=113) then
+ Buscar11.SearchBtnClick(Self);
+end;
+
+
+procedure TFrm_articulo.DBalmKeyPress(Sender: TObject;
+  var Key: Char);
+begin
+ if ord(key)=32 then
+  dbalm.keyvalue:=0;
+end;
+
+
+procedure TFrm_articulo.DBNavigator1Click(Sender: TObject;
+  Button: TNavigateBtn);
+begin
+Taula.append;
+end;
+
+procedure TFrm_articulo.btnBuscarClick(Sender: TObject);
+begin
+    Taula.refresh;
+    Taula.append;
+    btnbuscar.SearchBtnClick(Self);
+end;
+
+
+procedure TFrm_articulo.btnBuscar1Click(Sender: TObject);
+begin
+     dgeneral.cuenta.refresh;
+     btnbuscar1.SearchBtnClick(Self);
+end;
+
+
+procedure TFrm_articulo.BtnCompraClick(Sender: TObject);
+begin
+Tag:=(Sender as TSpeedButton).Tag;
+label45.caption:=(Sender as TSpeedButton).Hint;
+end;
+
+
+procedure TFrm_articulo.BtnToolsClick(Sender: TObject);
+begin
+If Darticulo.ARTPROV.fieldbyname('ART_PROV').asstring='' then
+Exit;
+    if not (lock) then
+    Darticulo.ARTPROV.Edit;
+	   FrmCtaCon:=TFrmCtaCon.create(self);
+	   with FrmCtaCon do
+	   try
+    	   caption:=Darticulo.ARTPROV.fieldbyname('ART_DES').asstring+
+           	    ' - '+ Darticulo.ARTPROV.fieldbyname('RAZON').asstring;
+           showmodal;
+		if not (lock) then
+		Darticulo.ARTPROV.Post;
+	   finally
+	   free;
+	   end;
+end;
+
+
+procedure TFrm_articulo.DBComboBox2KeyPress(Sender: TObject;
+  var Key: Char);
+begin
+key:=#0;
+end;
+
+procedure TFrm_articulo.DBComboBox2KeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+key:=0;
+end;
+
+procedure TFrm_articulo.BtnFabClick(Sender: TObject);
+begin
+If Darticulo.ARTPROV.fieldbyname('ART_PROV').asstring='' then
+Exit;
+    if not (lock) then
+    Darticulo.ARTPROV.Edit;
+	   FrmCtaFab:=TFrmCtaFab.create(self);
+	   with FrmCtaFab do
+	   try
+    	   caption:=Darticulo.ARTPROV.fieldbyname('ART_DES').asstring;
+	   showmodal;
+		if not (lock) then
+		Darticulo.ARTPROV.Post;
+	   finally
+	   free;
+	   end;
+end;
+
+end.

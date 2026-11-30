@@ -1,0 +1,278 @@
+unit ArtPreu;
+
+interface
+
+uses
+  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
+  Buttons, ExtCtrls, StdCtrls, Mask, DBCtrls, DBTables, DB,
+  ComCtrls, Grids,utils, buscar1, Dbnum;
+
+type
+  TFrmPreus = class(TForm)
+    Panel2: TPanel;
+    Label10: TLabel;
+    tarifas: TRadioGroup;
+    tarifa1: TRadioGroup;
+    Label6: TLabel;
+    Edit1: TEdit;
+    Bevel1: TBevel;
+    CheckPor: TRadioGroup;
+    CheckAug: TRadioGroup;
+    Panel1: TPanel;
+    BtnSAlir: TSpeedButton;
+    BtnBuscar: Tbuscar1;
+    ComboGrup: TDBLookupComboBox;
+    btnOk: TSpeedButton;
+    RecIva: TSpeedButton;
+    Edit5: TEdit;
+
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure CombogrupKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure CombogrupKeyPress(Sender: TObject; var Key: Char);
+    procedure Edit1KeyPress(Sender: TObject; var Key: Char);
+    procedure BtnIvaClick(Sender: TObject);
+    procedure BtnPReusClick(Sender: TObject);
+    procedure Edit2KeyPress(Sender: TObject; var Key: Char);
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure BtnSAlirClick(Sender: TObject);
+    procedure BtnBuscarClick(Sender: TObject);
+    procedure ComboBox1KeyPress(Sender: TObject; var Key: Char);
+    procedure CheckPorClick(Sender: TObject);
+
+  private
+    { Private declarations }
+    Taula: TTable;
+    pvd,Max:integer;
+   public
+    { Public declarations }
+ end;
+
+var
+   FrmPreus: TFrmPreus;
+
+implementation
+
+{$R *.DFM}
+uses DataBases, Idiomas, DmGeneral;
+
+
+
+procedure TFrmPreus.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+if (key = #13) then
+begin
+perform(wm_nextdlgctl,0, 0);
+key:= #0;
+end;
+if (key = #27) then
+close;
+end;
+
+
+
+procedure TFrmPreus.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+	if (ord(key)=113) then
+	BtnBuscarClick(Sender);
+	if (Ord(key) = 40) then
+	perform(wm_nextdlgctl,0, 0);
+	if (Ord(key) = 38) then
+	perform(wm_nextdlgctl,1,0);
+end;
+
+
+
+procedure TFrmPreus.CombogrupKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+key:=0;
+end;
+
+
+procedure TFrmPreus.CombogrupKeyPress(Sender: TObject; var Key: Char);
+begin
+ if ord(key)=32 then
+(Sender as TDBLookupComboBox).KeyValue:=0;
+ key:=#0;
+end;
+
+
+procedure TFrmPreus.Edit1KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in [DecimalSeparator,'0'..'9', #8]) then
+key:=#0;
+end;
+
+
+procedure TFrmPreus.BtnIvaClick(Sender: TObject);
+  { Recalcular Tarifa de Preus }
+var
+num1,num2:string;
+preu_s,preu:real;
+pvp:string;
+begin
+ num1:='pv'+inttostr(tarifas.itemindex+1);
+ num2:='pv'+inttostr(tarifas.itemindex+1)+'S';
+
+     if missatge(Ms(114)+' - TARIFA '+inttostr(tarifas.itemindex+1)+' ?',Ms(105),application,mb_yesno +mb_iconQuestion+mb_defbutton2)=6 then
+     begin
+     try
+     Taula.first;
+         while not(taula.EOF) do
+         begin
+                preu:=taula.fieldbyname(num1).asFloat;
+                pvp:=taula.fieldByname('Art_iva').asString;
+                if (pvp='') or (not bases.tiva.locate('G_COD',pvp,[])) then
+                preu_s:=0
+                else
+                preu_s:=(preu/(100+bases.tiva.fieldByname('tpci').asinteger)*100);
+           Taula.edit;
+           Taula.fieldbyname(num2).asstring:=FloatToStrF(preu_s,ffFixed,Max,pvd);
+           Taula.next;
+         end;
+     missatge(Ms(115),Ms(105),application,mb_ok+mb_iconinformation );
+     except
+     missatge(Ms(231),Ms(105),application,mb_ok+mb_iconinformation );
+     end;
+   end;
+end;
+
+
+procedure TFrmPreus.BtnPReusClick(Sender: TObject);
+var
+Preu1,Iva,tarini,tarfin:string;
+preu:real;
+pvp1,pvp:real;
+grabar:Boolean;
+begin
+      if (trim(edit1.text)='') then
+      edit1.text:='0';
+
+      tarini:=inttostr(tarifas.ItemIndex+1);
+      tarfin:=inttostr(tarifa1.ItemIndex+1);
+
+    if missatge('Copiar de TARIFA '+tarini+' a la TARIFA '+tarfin+' '+ CheckAug.Items[checkAug.ItemIndex]+
+    ' '+edit1.text+' '+label6.caption+'?',Ms(105),application,mb_yesno +mb_iconquestion+mb_defbutton2)=6 then
+    begin
+    try
+           pvp:= strtofloat(edit1.text);
+           pvp1:= strtofloat(edit1.text);
+	Taula.first;
+	 while not(Taula.EOF) do
+   	 begin
+    	 Grabar:=True;
+         if (Combogrup.Keyvalue<>'0') and (Combogrup.Keyvalue<>null)
+            and (Taula.fieldbyname('art_gru').asstring<>inttostr(Combogrup.keyvalue)) then
+             grabar:=False;
+
+         if Taula.fieldbyname('art_tip').asBoolean<>True then
+         grabar:=False;
+
+            if grabar then
+            begin
+            preu:=Taula.fieldbyname('pv'+tarini).asFloat;
+            iva:=Taula.fieldByname('Art_iva').asString;
+                 if checkPor.ItemIndex=0 then
+                 pvp1:=preu*(pvp/100);
+                     if checkAug.ItemIndex=0 then
+                     preu:=preu+pvp1
+    	             else
+                     preu:=preu-pvp1;
+                 Preu1:=FloatToStrF(preu,ffFixed, Max,pvd);
+                 Taula.edit;
+                 Taula.fieldbyname('pv'+tarfin).Asstring:=Preu1;
+	                { Calculo sin Iva }
+                 if (Preu1='') or (trim(iva)='') or (not bases.tiva.locate('G_COD',iva,[])) then
+                 preu:=0
+                 else
+                 preu:=(strtofloat(Preu1)/(100+bases.tiva.fieldByname('tpci').asinteger)*100);
+	         Taula.fieldbyname('pv'+tarfin+'s').asstring:=FloatToStrF(preu,ffFixed,Max,pvd);
+            end;
+         Taula.next;
+         end;
+ 	      missatge(Ms(115),Ms(105),application,mb_ok+mb_iconinformation );
+         except
+          missatge(Ms(231),Ms(105),application,mb_ok+mb_iconinformation );
+         end;
+    end;
+end;
+
+
+
+procedure TFrmPreus.Edit2KeyPress(Sender: TObject; var Key: Char);
+begin
+if not(key in ['0'..'9', #8]) then
+key:=#0;
+end;
+
+
+procedure TFrmPreus.FormCreate(Sender: TObject);
+begin
+    tarifas.Caption:=Ms(92);
+    tarifas.ItemIndex:=0;
+    tarifa1.Caption:='Tarifa a Modificar';
+    tarifa1.ItemIndex:=0;
+         (*** Carrega Por./Lineal ***)
+    CheckPor.Items.Add(Ms(87));
+    CheckPor.Items.Add('Lineal');
+    CheckPor.Itemindex:=0;
+	     (*** Carrega el Tipus ***)
+    CheckAug.Items.Add(Ms(89));
+    CheckAug.Items.Add(Ms(90));
+    CheckAug.ItemIndex:=0;
+	pvd:=bases.empresa.fieldbyname('em_pvd').asinteger;
+	Max:=pvd+bases.empresa.fieldbyname('em_pve').asinteger;;
+    if pvd>0 then
+    Max:=Max+1;
+          Label10.Caption := Ms(64);
+    BtnBuscar.Hint := Ms(8)+' '+Ms(94);
+    RecIva.Hint := Ms(114)+' Alt-R';
+    Caption:=Ms(80)+' '+Ms(350);
+
+    Taula:=dGeneral.Articulo;
+    BtnBuscar.Datasource:=dGeneral.DataArt;
+    BtnBuscar.Camps.Clear;
+    BtnBuscar.Camps.Add('+0 '+Ms(0));
+    BtnBuscar.Camps.Add('+2 '+Ms(34));
+    BtnBuscar.Field := Taula.Fields[0];
+end;
+
+
+procedure TFrmPreus.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+Action:=cafree;
+end;
+
+
+procedure TFrmPreus.BtnSAlirClick(Sender: TObject);
+begin
+close;
+end;
+
+procedure TFrmPreus.BtnBuscarClick(Sender: TObject);
+begin
+ if (activecontrol.name='Edit2') or (activecontrol.name='Edit3') then
+ Btnbuscar.SearchBtnClick(Self);
+end;
+
+
+procedure TFrmPreus.ComboBox1KeyPress(Sender: TObject; var Key: Char);
+begin
+key:=#0;
+end;
+
+
+procedure TFrmPreus.CheckPorClick(Sender: TObject);
+begin
+if checkpor.itemindex=1 then
+   Label6.Caption := Ms(203)
+else
+  Label6.Caption := '%';
+end;
+
+end.

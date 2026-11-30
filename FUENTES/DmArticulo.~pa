@@ -1,0 +1,93 @@
+unit DmArticulo;
+
+interface
+
+uses
+  SysUtils, Windows, Messages, Classes, Graphics, Controls, Forms,
+  Dialogs, DBTables, DB,BDE;
+
+type
+  TDArticulo = class(TDataModule)
+    ARTICULO: TTable;
+    DATAART: TDataSource;
+    ARTPROV: TTable;
+    DATARTPROV: TDataSource;
+    ARTPROVCENTRO: TStringField;
+    ARTPROVart_cod: TIntegerField;
+    ARTPROVart_prov: TIntegerField;
+    ARTPROVart_en: TFloatField;
+    ARTPROVART_DES: TStringField;
+    ARTPROVart_cen: TIntegerField;
+    ARTPROVART_CTA: TStringField;
+    ARTPROVART_VA: TStringField;
+    ARTPROVART_IR: TFloatField;
+    ARTPROVArt_IRC: TStringField;
+    ARTPROVRAZON: TStringField;
+    ARTPROVART_NUM: TIntegerField;
+    ARTPROVart_cenv2: TFloatField;
+    ARTPROVART_FAB: TStringField;
+    ARTPROVART_CFAB: TStringField;
+    procedure ARTICULOAfterPost(DataSet: TDataSet);
+    procedure DArticuloCreate(Sender: TObject);
+    procedure ARTPROVBeforePost(DataSet: TDataSet);
+    procedure ARTPROVAfterPost(DataSet: TDataSet);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  DArticulo: TDArticulo;
+
+implementation
+
+uses Ucrear, DmGeneral,idiomas,utils;
+
+{$R *.DFM}
+
+
+procedure TDArticulo.ARTICULOAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Articulo.handle);
+end;
+
+
+procedure TDArticulo.DArticuloCreate(Sender: TObject);
+begin
+AbreTablas(DArticulo);
+end;
+
+
+procedure TDArticulo.ARTPROVBeforePost(DataSet: TDataSet);
+begin
+    if (ARTPROV.fieldbyname('ART_PROV').asstring='')
+      or  not (Dgeneral.Proveed.Locate('G_COD',ARTPROV.fieldbyname('ART_PROV').asstring,[])) then
+    begin
+    Missatge(Ms(0)+' '+Ms(156), Ms(105), Application, mb_ok+mb_iconHand);
+      	ARTprov.cancel;
+  	sysutils.abort;
+    end;
+      if (ARTPROV.state=dsInsert) then
+      begin
+      GrabaArtProv(copy(artprov.Filter,pos('=',artProv.Filter)+1,6),Artprov);
+      ARTprov.fieldbyname('art_cen').asString:=dgeneral.proveed.fieldbyname('cli_cen').asstring;
+      ARTprov.fieldbyname('art_des').asString:=ARTICULO.fields[2].asString;
+      ARTprov.fieldbyname('art_cta').asString:='600000000';
+      ARTprov.fieldbyname('art_va').asString:='608000000';
+      ARTprov.fieldbyname('art_IRC').asString:='475000000';
+      end;
+   	//Crea las ctas del prov.
+   Dgeneral.GrabarConta(ARTPROV,ARTPROV.fieldbyname('art_cta').asString);
+   Dgeneral.GrabarConta(ARTPROV,ARTPROV.fieldbyname('art_va').asString);
+   Dgeneral.GrabarConta(ARTPROV,ARTPROV.fieldbyname('art_IRC').asString);
+end;
+
+
+procedure TDArticulo.ARTPROVAfterPost(DataSet: TDataSet);
+begin
+DbiSavechanges(Artprov.handle);
+end;
+
+
+end.
