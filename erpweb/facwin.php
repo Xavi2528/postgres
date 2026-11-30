@@ -188,7 +188,7 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['rec_llista', 'rec_ftp', 'rec
         if ($a !== 'rec_llista' && $a !== 'rec_ftp' && !preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $nom)) throw new RuntimeException(t('Nom de paquet no vàlid.'));
         if ($a === 'rec_ftp') {
             $c = fw_ftp_cfg(); $dirF = $c['carpeta'] ?: '/CENTRAL';
-            if ($c['host'] === '') throw new RuntimeException(t('Falta la connexió FACWIN (carpeta Connexió FACWIN).'));
+            if ($c['host'] === '') throw new RuntimeException(t('Falta la connexió FACWIN (carpeta Connexió FTP).'));
             if (!function_exists('ftp_connect')) throw new RuntimeException(t('El PHP del servidor no té l\'extensió FTP.'));
             $con = $c['ftps'] ? @ftp_ssl_connect($c['host'], (int)$c['puerto'], 20) : @ftp_connect($c['host'], (int)$c['puerto'], 20);
             if (!$con) throw new RuntimeException(t('No es pot connectar amb') . ' ' . $c['host'] . ':' . $c['puerto'] . '.');
@@ -388,7 +388,8 @@ finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entra
 $fc = fw_ftp_cfg();
 ?>
 <?php // 2.155: carpetes «Paquets» i «Connexió FACWIN» (la fitxa FTP) ?>
-<div class="fwcarp" role="tablist"><button type="button" class="on" data-c="paq"><?= h(t('Paquets')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar a les botigues')) ?></button><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FACWIN')) ?></button></div>
+<?php // 2.264 (30/11/2026, l'usuari: «les carpetes: una és l'FTP i després les altres són Enviar i Recollir»): FTP · Enviar · Recollir ?>
+<div class="fwcarp" role="tablist"><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" class="on" data-c="paq">⬇ <?= h(t('Recollir')) ?></button></div>
 <?php // 2.157: ENVIAR DADES A LES BOTIGUES (com FACWIN): botigues, què s'envia (selector), període de tarifa, dates dels albarans, missatges
 require_once __DIR__ . '/inc/facwin_enviar.php';
 $eTen = []; try { $eTen = q('SELECT em_cod, em_nom, em_baja FROM t49ten ORDER BY em_cod'); } catch (Throwable $e) {}
@@ -417,7 +418,11 @@ $dema = date('Y-m-d', strtotime('+1 day'));
    <div class="fwellista"><?php foreach ($eMsg as $m) echo '<label class="k"><input type="checkbox" name="msg[]" value="' . h((string)$m['g_doc']) . '"> ' . h($m['g_doc'] . ' - ' . $m['g_nom']) . '</label>'; if (!$eMsg) echo '<span class="mut">' . h(t('Cap missatge pendent.')) . '</span>'; ?></div>
   </fieldset>
  </div>
- <p class="fwfila"><button type="button" class="boto" id="fwenvia">⬆ <?= h(t('Enviar per l\'FTP')) ?></button><button type="button" class="boto sec" id="fwebaixa">⬇ <?= h(t('Descarregar el paquet (una botiga)')) ?></button><span id="fwenvest" class="fwestat"></span></p>
+ <?php // 2.264 (l'usuari: «Enviar és marcar les botigues i quins arxius envies: primer marques i després Enviar a xarxa i Acceptar») ?>
+ <p class="mut" style="margin:6px 0 0">1. <?= h(t('Marca les botigues')) ?> · 2. <?= h(t('Marca què s\'envia')) ?> · 3. <b><?= h(t('Enviar a xarxa')) ?></b> · 4. <b><?= h(t('Acceptar')) ?></b></p>
+ <dialog id="fwenvD" class="dpregunta"><p><b><?= h(t('Enviar a xarxa')) ?></b></p><div id="fwenvDtx" style="max-height:50vh;overflow:auto;text-align:left"></div>
+  <div class="botons"><button type="button" id="fwenvDok">✔ <?= h(t('Acceptar')) ?></button><button type="button" class="sec" id="fwenvDno"><?= h(t('Cancel·lar')) ?></button></div></dialog>
+ <p class="fwfila"><button type="button" class="boto" id="fwenvia">⬆ <?= h(t('Enviar a xarxa')) ?></button><button type="button" class="boto sec" id="fwebaixa">⬇ <?= h(t('Descarregar el paquet (una botiga)')) ?></button><span id="fwenvest" class="fwestat"></span></p>
  <div id="fwenvres"></div>
 </form>
 <style>.fwenvg{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}.fwenvg fieldset{min-width:240px}.fwellista{display:flex;flex-direction:column;gap:3px;max-height:330px;overflow:auto;margin-top:4px}
@@ -435,8 +440,15 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   }
   document.getElementById('fwenvia').addEventListener('click', async function () {
     var f = falta(); if (f) { est.textContent = f; est.className = 'fwestat err'; return; }
-    var n = fe.querySelectorAll('input[name="tie[]"]:checked').length;
-    var si = window.erpPregunta ? await window.erpPregunta(<?= json_encode(t('Enviar a')) ?> + ' ' + n + ' ' + <?= json_encode(t('botigues per l\'FTP?')) ?>) : confirm('?'); if (!si) return;
+    // 2.264: quadre amb el que s'ha marcat (botigues i arxius) i ✔ Acceptar / Cancel·lar
+    var noms = function (sel) { return Array.prototype.map.call(fe.querySelectorAll(sel + ':checked'), function (c) { return c.parentNode.textContent.trim(); }); };
+    var D = document.getElementById('fwenvD');
+    document.getElementById('fwenvDtx').innerHTML = '<p><b>' + <?= json_encode(t('Botigues')) ?> + ':</b><br>' + noms('input[name="tie[]"]').map(esc).join('<br>') + '</p>'
+      + '<p><b>' + <?= json_encode(t('Arxius')) ?> + ':</b><br>' + noms('input[name="on[]"]').map(esc).join('<br>') + '</p>';
+    var si = await new Promise(function (ok) { var fi = function (v) { D.close(); ok(v); };
+      document.getElementById('fwenvDok').onclick = function () { fi(true); }; document.getElementById('fwenvDno').onclick = function () { fi(false); };
+      D.oncancel = function (ev) { ev.preventDefault(); fi(false); }; D.showModal(); });
+    if (!si) return;
     var b = this; b.disabled = true; est.textContent = <?= json_encode(t('Preparant i enviant…')) ?>; est.className = 'fwestat treballa'; res.innerHTML = '';
     var fd = new FormData(fe); fd.append('csrf', cs); fd.append('a', 'env_fer');
     fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'Sense connexió' }; }).then(function (j) {

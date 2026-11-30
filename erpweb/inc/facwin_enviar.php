@@ -131,7 +131,7 @@ function fw_env_paquet(int $tie, array $on, int $per, string $des, string $fin, 
 
 /** Puja el paquet a l'FTP (carpeta Rebre de la connexió, \TPVWIN). Si no acaba, l'esborra de l'FTP (com FACWIN). */
 function fw_env_ftp(array $c, string $nom, string $dades): void {
-    if ($c['host'] === '') throw new RuntimeException('Falta la connexió FACWIN (carpeta Connexió FACWIN).');
+    if ($c['host'] === '') throw new RuntimeException('Falta la connexió FACWIN (carpeta Connexió FTP).');
     if (!function_exists('ftp_connect')) throw new RuntimeException('El PHP del servidor no té l\'extensió FTP.');
     $con = $c['ftps'] ? @ftp_ssl_connect($c['host'], (int)$c['puerto'], 20) : @ftp_connect($c['host'], (int)$c['puerto'], 20);
     if (!$con) throw new RuntimeException('No es pot connectar amb ' . $c['host'] . ':' . $c['puerto'] . '.');
