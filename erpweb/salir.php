@@ -75,7 +75,10 @@ body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4e
     exit;
 }
 if (!empty($_SESSION['ok'])) { registre('sortir'); actiu_treure(); }   // registre d'activitat i usuaris actius
-$_SESSION = []; session_destroy(); $passPortada();
+// 2.250 (l'usuari: «si sales del obrador siendo el último, un buen cuadro»): de l'Obrador → pantalla gran de sortida (tanca amb la ✖)
+$eraObr = !empty($_SESSION['obrador']);
+$_SESSION = []; session_destroy(); if (!$eraObr) $passPortada();
+$desti = $eraObr ? '../adeu.php' : '../index.php';
 header('Cache-Control: no-store');
-echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../index.php"); } catch (e) { location.replace("../index.php"); }</script>'
-   . '<noscript><meta http-equiv="refresh" content="0;url=../index.php"></noscript>';
+echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("' . $desti . '"); } catch (e) { location.replace("' . $desti . '"); }</script>'
+   . '<noscript><meta http-equiv="refresh" content="0;url=' . $desti . '"></noscript>';

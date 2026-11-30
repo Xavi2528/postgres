@@ -1277,11 +1277,9 @@ function finSortir() {            // se cierra la sesión, se quita la pantalla 
   visorTanca().then(() => fetch('login.php?salir=1')).finally(async () => {
     try { const d = window.top.document; if (d.fullscreenElement) await d.exitFullscreen(); } catch (e) {}
     cerrar();
-    document.body.innerHTML = '<div style="font:22px system-ui,sans-serif;padding:40px;text-align:center">Sesión cerrada.<br><br>'
-      + '<button type="button" id="cerrarV" style="font-size:24px;padding:18px 40px;color:#d00;font-weight:700">✖ CERRAR VENTANA</button>'
-      + '<p style="font-size:18px;color:#555">Si la ventana no se cierra, pulsa <b>Alt + F4</b> en el teclado.</p>'
-      + '<p><a href="tpv.html" target="_top">Volver a entrar</a></p></div>';
-    document.getElementById('cerrarV').onclick = cerrar;
+    // 3.67 (30/11/2026, l'usuari: «si sales de la tienda siendo el último, un buen cuadro»): la pantalla gran de sortida (tanca amb la ✖)
+    try { window.top.__deixaSortir(); } catch (e) {}
+    try { window.top.location.replace('../adeu.php?l=es'); } catch (e) { location.replace('../adeu.php?l=es'); }
   });
 }
 

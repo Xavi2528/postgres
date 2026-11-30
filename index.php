@@ -55,6 +55,10 @@ a.ico svg{width:54px;height:54px;stroke:#fff;fill:none;stroke-width:1.8;stroke-l
 a.ico b{font-size:27px;font-weight:900;letter-spacing:.05em;line-height:1;
       text-shadow:0 2px 0 #7a2c02,0 0 2px #7a2c02,1px 1px 0 #7a2c02,-1px 1px 0 #7a2c02,0 4px 8px rgba(0,0,0,.3)}
 a.ico>span:not(.anell){font-size:14px;font-weight:700;color:#fff3e2;text-shadow:0 1px 2px rgba(90,30,0,.7)}
+/* 2.250: SORTIR, fons clar i lletra negra (norma de l'usuari) */
+a.ico.sortir{background:linear-gradient(#ffe9e6,#ffc9c2);border-color:#b3261e;color:#000}
+a.ico.sortir b{color:#000;text-shadow:none}a.ico.sortir>span:not(.anell){color:#000;text-shadow:none}
+a.ico.sortir .anell{background:radial-gradient(circle at 35% 30%,#ff8a80,#d32f2f 55%,#8e1b14);box-shadow:0 0 0 3px #8e1b14}
 a.ico.off{filter:grayscale(.75) brightness(1.05);opacity:.6;cursor:default}
 a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
 @media (max-width:820px){.cap{flex-direction:column-reverse;gap:22px;text-align:center}.logo{width:170px;height:170px;border-radius:26px}.lemes li{font-size:15px}}
@@ -91,6 +95,9 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
   <a class="ico" href="erpweb/xofer.php" accesskey="m"><!-- 2.93 (l'usuari): una entrada MÒBIL a part de la PDA: mòbil dels xòfers (càrregues de gasoil amb foto) -->
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/><path d="M10 9h4v5h-4z"/><path d="M12 6v3"/></svg></span>
     <b>MÒBIL</b><span>Xòfers: gasoil</span></a>
+  <a class="ico sortir" href="adeu.php" accesskey="s"><!-- 2.250 (l'usuari): SORTIR del programa → pantalla gran «tanca amb la ✖» -->
+    <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg></span>
+    <b>SORTIR</b><span>Tancar el programa</span></a>
 </nav>
 <p style="margin:-20px 0 0;font-size:14px"><a href="erpweb/entrada.php?canvi=1" style="color:#555">⭐ Terminal <?= (int)explode('.', $ent)[1] ?> (administrador) · canviar de terminal</a></p>
 </body></html>
