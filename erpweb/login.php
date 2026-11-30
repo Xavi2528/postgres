@@ -8,7 +8,7 @@ $m = in_array($_REQUEST['m'] ?? '', ['oficina', 'obrador'], true) ? (string)$_RE
 // 2.239 (30/11/2026, l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): primer l'entrada per número de terminal (entrada.php),
 // quan està activada (Empresa › Terminal › icona de la clau: «Entrada per número de terminal obligatòria»)
 require_once __DIR__ . '/inc/entrada.php';
-if (!preg_match('/^(obr|ofi|adm)\.\d{1,4}$/', (string)($_COOKIE['f360_ent'] ?? '')) && ent_obligatoria()) { header('Location: entrada.php'); exit; }
+if (!in_array(ent_pas(), ['obr', 'ofi', 'adm'], true) && ent_obligatoria()) { header('Location: entrada.php'); exit; }
 $obs = []; if ($m === 'obrador') { try { $obs = prov_obradors(); } catch (Throwable $e) { $obs = []; } }
 $obrTriat = (int)($_POST['obr'] ?? 0); if (!array_filter($obs, fn($o) => $o['c'] === $obrTriat)) $obrTriat = count($obs) === 1 ? $obs[0]['c'] : 0;
 // Terminal = AQUEST aparell (20/11/2026): només entra un aparell autoritzat a la fitxa de terminals (Oficina o obrador).
@@ -20,6 +20,12 @@ if ($controlAparell && !$aparell && ($ct = (int)($_COOKIE['erp_term'] ?? 0)) > 0
     try { $r = q1('SELECT em_ter, em_tpv FROM terminal WHERE em_ter = ? AND em_disp IS NULL AND COALESCE(em_tpv, 0) = 0 AND COALESCE(em_pda, 0) = 0', [$ct]);
           if ($r) { ex('UPDATE terminal SET em_ofi = 1 WHERE em_ter = ? AND COALESCE(em_pan, 0) = 0 AND COALESCE(em_obr, 0) = 0', [$ct]); terminal_apuntar($ct); $aparell = terminal_aparell_oficina(); } } catch (Throwable $e) {}
 }
+// 2.241 (30/11/2026, l'usuari: «esta pantalla debe desaparecer»): si s'ha entrat per l'entrada de terminal (entrada.php), el terminal ja és
+// el de la galeta f360_ent: no surt l'avís «aquest ordinador encara no és cap terminal autoritzat» ni la sol·licitud d'alta; només usuari i clau
+$viaEnt = $controlAparell && ent_pas() !== '';
+if ($viaEnt && preg_match('/^\w+\.(\d{1,4})\./', (string)$_COOKIE['f360_ent'], $mT)) {
+    try { $rT = q1('SELECT * FROM terminal WHERE em_ter = ?', [(int)$mT[1]]); if ($rT) $aparell = $rT; else $viaEnt = false; } catch (Throwable $e) { $viaEnt = false; }
+} else $viaEnt = false;
 // Nom del treballador quan s'escriu l'usuari (21/11/2026): només a un aparell ja autoritzat (que no serveixi per endevinar noms des de fora)
 if (isset($_GET['nom'])) {
     $u = trim((string)$_GET['nom']); $n = '';
@@ -42,7 +48,7 @@ $posaTerm = function (?string $mode = null) use (&$aparell, $terms, $termTriat, 
     setcookie('erp_term', (string)$t, ['expires' => time() + 3 * 365 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); };
 // 2.53 (l'usuari: a l'Obrador, sense terminal, no s'enviava l'alta): l'aparell ja és un terminal (p. ex. el PC de l'Oficina) però no té
 // la marca de l'entrada triada → també s'envia la sol·licitud (abans només sortia l'error i no s'enviava res)
-$faltaMarcaAp = fn(): bool => $controlAparell && $aparell && (($m === 'obrador' && !term_es_obrador($aparell)) || ($m === 'oficina' && (int)($aparell['em_ofi'] ?? 0) !== 1));
+$faltaMarcaAp = fn(): bool => !$viaEnt && $controlAparell && $aparell && (($m === 'obrador' && !term_es_obrador($aparell)) || ($m === 'oficina' && (int)($aparell['em_ofi'] ?? 0) !== 1));
 /** Aparell sense autoritzar (o sense la marca d'Obrador / Oficina) i clau bona: s'envia la sol·licitud (no s'entra). */
 $demanar = function () use ($controlAparell, &$aparell, &$okDesb, $m, $faltaMarcaAp): bool {
     if (!$controlAparell || ($aparell && !$faltaMarcaAp())) return false;
@@ -124,7 +130,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
         try { if ($us !== '') $tm = ctype_digit($us) ? q1('SELECT g_cod, g_des FROM trabajo WHERE g_cod = ?', [(int)$us]) : q1('SELECT g_cod, g_des FROM trabajo WHERE UPPER(TRIM(g_des)) = UPPER(?) ORDER BY g_cod LIMIT 1', [$us]); } catch (Throwable $e) {}
         freno_ok();
         // 1.58 (l'usuari): també si l'aparell ja és terminal però li falta la marca de l'entrada triada (p. ex. el PC de l'Oficina, a l'Obrador)
-        $faltaMarca = $aparell && (($m === 'obrador' && !term_es_obrador($aparell)) || ($m === 'oficina' && (int)($aparell['em_ofi'] ?? 0) !== 1));
+        $faltaMarca = !$viaEnt && $aparell && (($m === 'obrador' && !term_es_obrador($aparell)) || ($m === 'oficina' && (int)($aparell['em_ofi'] ?? 0) !== 1));
         if ($controlAparell && (!$aparell || $faltaMarca)) {   // llau mestra: aquest ordinador queda autoritzat ara mateix com a terminal d'Oficina (o d'Obrador)
             $n = $altaMestra();
             // 22/11/2026 (l'usuari): la llau mestra només autoritza l'aparell; per entrar cal el teu usuari i la teva clau

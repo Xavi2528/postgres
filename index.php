@@ -8,7 +8,8 @@ header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff')
 // 2.235 (29/11/2026, l'usuari: «vamos a modificar toda la forma de entrar al programa»): primer el NÚMERO DE TERMINAL i la seva contrasenya
 // (erpweb/entrada.php). Un cop entrat, el terminal va sol on toca; només el terminal Administrador veu aquest menú general. Cada dia es torna a demanar.
 $ent = (string)($_COOKIE['f360_ent'] ?? '');
-if (!preg_match('/^(adm|tpv|obr|ofi)\.\d{1,4}$/', $ent)) { header('Location: erpweb/entrada.php'); exit; }
+// 2.241 (30/11/2026): el pas porta l'hora («tip.num.hora») i val 30 minuts
+if (!preg_match('/^(adm|tpv|obr|ofi)\.\d{1,4}\.(\d{9,11})$/', $ent, $em) || abs(time() - (int)$em[2]) > 1800) { header('Location: erpweb/entrada.php'); exit; }
 $entTip = explode('.', $ent)[0];
 if ($entTip !== 'adm') { header('Location: ' . ['tpv' => 'tpvweb/entrar.php', 'obr' => 'erpweb/login.php?m=obrador', 'ofi' => 'erpweb/login.php?m=oficina'][$entTip]); exit; }
 // 24/11/2026 (l'usuari): el nom del domini (29/11/2026: al mig, gran i verd) sense www ni l'extensió: fleca360.com → «fleca360», cangirabent.es → «Cangirabent»

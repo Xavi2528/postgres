@@ -46,7 +46,7 @@ if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni 
 // 3.58 (30/11/2026, l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): primer la pantalla de l'entrada per número de terminal
 // (erpweb/entrada.php; galeta f360_ent fins a mitjanit), quan està activada a l'Oficina (terminal_cfg 'entrada_oblig', com erpweb/inc/entrada.php
 // ent_obligatoria: si no s'ha dit mai, sí a fleca360.com i no a la resta, perquè les botigues reals encara no tenen contrasenyes). El visor no.
-if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !preg_match('/^(tpv|adm)\.\d{1,4}$/', (string)($_COOKIE['f360_ent'] ?? ''))) {
+if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !(preg_match('/^(tpv|adm)\.\d{1,4}\.(\d{9,11})$/', (string)($_COOKIE['f360_ent'] ?? ''), $mEnt) && abs(time() - (int)$mEnt[2]) <= 1800)) {   // 3.60: el pas porta l'hora i val 30 minuts
     $bG = (string)($emp['base_datos'] ?? '');
     $gate = str_starts_with((string)preg_replace('/^www\./', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? ''))), 'fleca360.');
     try { if (nombre_base_ok($bG)) { $vG = pdo_mysql('')->query("SELECT v FROM `$bG`.terminal_cfg WHERE k = 'entrada_oblig'")->fetchColumn(); if ($vG !== false && $vG !== null) $gate = (string)$vG === '1'; } } catch (Throwable $e) {}
