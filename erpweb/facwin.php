@@ -549,14 +549,14 @@ $dema = date('Y-m-d', strtotime('+1 day'));
 <div id="fwrebuts"></div>
 <?php // 2.263 (30/11/2026, l'usuari, marcat en vermell: «tradueix en català i deixa espai per als noms»): el botó del navegador sortia en castellà
       // («Elegir archivos / No se ha seleccionado ningún archivo») i el títol tallat: ara botó propi en català i els noms dels fitxers triats a sota ?>
-<div class="fwtria" id="fwxar" hidden>
+<div class="fwtriaf" id="fwxar" hidden>
   <b style="white-space:nowrap"><?= h(t('Paquets de FACWIN')) ?></b>
   <input type="file" id="fwfit" accept=".mmm,.MMM" multiple hidden>
   <button type="button" class="fwtriab" onclick="document.getElementById('fwfit').click()">📂 <?= h(t('Triar fitxers')) ?></button>
   <span class="mut"><?= h(t('Són a Google Drive › Fleca360drive: FAC')) . h(empresa_actual()) ?>-….MMM</span>
   <div id="fwfitnoms" class="fwfitnoms"><?= h(t('Cap fitxer triat')) ?></div>
 </div>
-<style>.fwtria{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}.fwtria[hidden]{display:none}.fwtriab{background:linear-gradient(#fff,#ece6d7);color:#000;border:1px solid #9c9583;border-radius:8px;padding:5px 14px;font-weight:700;cursor:pointer}
+<style>.fwtriaf{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}.fwtriaf[hidden]{display:none}.fwtriab{background:linear-gradient(#fff,#ece6d7);color:#000;border:1px solid #9c9583;border-radius:8px;padding:5px 14px;font-weight:700;cursor:pointer}
  .fwfitnoms{flex-basis:100%;min-height:24px;padding:4px 8px;border:1px dashed #c9a46b;border-radius:6px;color:#000;font-size:14px}.fwfitnoms label{display:block;font-family:ui-monospace,monospace;word-break:break-all;margin:2px 0}
  .fwori{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:10px 0;padding:8px 12px;border:2px solid #c9a46b;border-radius:10px;background:#fffaf0;color:#000}
  .fwori label{font-size:16px}#fwrebuts{margin:6px 0}.fwori[hidden],#fwrebuts[hidden]{display:none}</style>
