@@ -138,7 +138,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: terminal.php?llista=1&tret=' . $c); exit;
         }
         if (($_POST['accio'] ?? '') === 'esborrar') {
+            // 2.274 (01/12/2026, l'usuari: «la X de borrar terminales pide antes de todo contraseña maestra, y después puede borrar el terminal que
+            // clicamos y pide la contraseña del trabajador»): 1) contrasenya mestra dels terminals (o la llave mestra), 2) confirmar, 3) contrasenya del treballador
+            $mes = trim((string)($_POST['esb_mestra'] ?? '')); $cla = trim((string)($_POST['esb_clau'] ?? ''));
+            if (freno_bloqueado('cod') && !es_maestra($mes)) throw new RuntimeException(t('Massa intents. Espera 15 minuts o escriu la llave mestra.'));
+            $mt = ent_mestra_term();
+            if ($mes === '' || !(es_maestra($mes) || ($mt !== '' && hash_equals($mt, $mes)))) { freno_fallo('cod'); usleep(600000); throw new RuntimeException(t('Per esborrar el terminal cal la contrasenya mestra dels terminals: no és correcta.')); }
+            $qui = es_maestra($cla) ? 'llave mestra' : null;
+            if (!$qui && $cla !== '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> ''") as $w)
+                if (hash_equals(trim((string)$w['g_cla']), $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
+            if (!$qui) { freno_fallo('cod'); usleep(600000); throw new RuntimeException(t('La contrasenya del treballador no és correcta: el terminal no s\'ha esborrat.')); }
+            freno_ok('cod');
+            $vellT = q1('SELECT em_des FROM terminal WHERE em_ter = ?', [$c]);
             ex('DELETE FROM terminal WHERE em_ter = ?', [$c]);
+            registre('terminal_esborrat', mb_substr('terminal ' . $c . ' ' . trim((string)($vellT['em_des'] ?? '')) . ' · ' . $qui, 0, 255));
             // El terminal amb què s'ha entrat (21/11/2026: es pot esborrar): se surt de l'Oficina; per tornar-hi, llau mestra o sol·licitud
             if ($c === (int)($_SESSION['term'] ?? 0)) { registre('terminal_esborrat', 'el propi terminal ' . $c . ': surt'); header('Location: salir.php'); exit; }
             header('Location: terminal.php?esborrat=' . $c); exit;
@@ -490,6 +503,27 @@ if ($tImp):
  </form>
 </div>
 <script>
-(function () { var b = document.getElementById('besb'), f = document.getElementById('fitxa'); if (b) b.addEventListener('click', function () { window.erpPregunta(f.dataset.msg).then(function (si) { if (si) { document.getElementById('accio').value = 'esborrar'; f.submit(); } }); }); })();
+// 2.274 (l'usuari): esborrar = 1) contrasenya mestra dels terminals → 2) «Esborrar el terminal N?» → 3) contrasenya del treballador
+(function () {
+  var b = document.getElementById('besb'), f = document.getElementById('fitxa'), M = document.getElementById('esbM'); if (!b || !M) return;
+  var tit = document.getElementById('esbTit'), tx = document.getElementById('esbTx'), inp = document.getElementById('esbIn'), mes = '';
+  function demana(t, p) { return new Promise(function (res) { tit.textContent = t; tx.textContent = p; inp.value = ''; M.hidden = false; setTimeout(function () { inp.focus(); }, 30);
+    M.querySelector('form').onsubmit = function (e) { e.preventDefault(); var v = inp.value.trim(); if (!v) return; M.hidden = true; res(v); };
+    document.getElementById('esbNo').onclick = function () { M.hidden = true; res(''); }; }); }
+  function posa(n, v) { var h = f.querySelector('[name=' + n + ']'); if (!h) { h = document.createElement('input'); h.type = 'hidden'; h.name = n; f.appendChild(h); } h.value = v; }
+  b.addEventListener('click', function () {
+    demana(<?= json_encode(t('Contrasenya mestra')) ?>, <?= json_encode(t('Per esborrar un terminal, primer la contrasenya mestra dels terminals.')) ?>).then(function (m) {
+      if (!m) return; mes = m;
+      return window.erpPregunta(f.dataset.msg).then(function (si) {
+        if (!si) return;
+        return demana(<?= json_encode(t('Contrasenya del treballador')) ?>, <?= json_encode(t('Qui esborra el terminal? Escriu la teva contrasenya.')) ?>).then(function (c) {
+          if (!c) return; posa('esb_mestra', mes); posa('esb_clau', c); document.getElementById('accio').value = 'esborrar'; f.submit(); });
+      });
+    });
+  });
+})();
 </script>
+<div id="esbM" class="nrep" hidden><form autocomplete="off"><b id="esbTit"></b><p id="esbTx"></p>
+ <input type="text" class="pwd" id="esbIn" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:14em;font-size:18px">
+ <p><button type="submit">✔ <?= h(t('Continuar')) ?></button> <button type="button" class="sec" id="esbNo"><?= h(t('Cancel·lar')) ?></button></p></form></div>
 <?php finestra_fi(); foot();
