@@ -68,6 +68,7 @@ function term_un_mare(int $c): void {
     if (!q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie = ? AND em_tser = 1', [$tie]))
         ex('UPDATE terminal SET em_tser = 1, em_rcie = 0 WHERE em_ter = (SELECT m FROM (SELECT em_ter m FROM terminal WHERE em_tpv = 1 AND em_tie = ? ORDER BY em_tnum LIMIT 1) x)', [$tie]);
 }
+terminal_subst_col();   // 2.277
 $c = (int)($_GET['c'] ?? ($_SESSION['term'] ?? 0)); $msg = ''; $err = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
@@ -114,6 +115,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 foreach (['em_ofi' => $ofi, 'em_obr' => $obr, 'em_pda' => $pda] as $col => $v) if ($v) ex("UPDATE terminal SET $col = 1 WHERE em_ter = ?", [$c]);
                 if ($tpv && !((int)$row['em_tpv'] === 1 && ((int)$row['em_tie'] === $tie || (int)$row['em_tie'] === 0))) term_posar_caixa($c, $tie, (int)($_POST['tnum'] ?? 0));
             }
+            terminal_subst((string)$s['disp'], $c);   // 2.277: el terminal d'abans d'aquest aparell, en vermell
             ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$s['disp'], $c]);   // un aparell = un terminal
             ex('UPDATE terminal SET em_disp = ?, em_tipo = ?, em_ip = ?, em_ult = ? WHERE em_ter = ?', [$s['disp'], $s['tipo'], $s['ip'], $s['data'], $c]);
             // 2.235: contrasenya del terminal (la que s'hi ha escrit; buida = la que ja tenia o una a l'atzar) i Administrador → a l'aparell surten número i contrasenya
@@ -185,6 +187,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($envS) {
             $tT = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]);
             if (!$tT || ent_tipus($tT) === '') throw new RuntimeException('Per enviar-lo a l\'aparell, marca on entra el terminal (Caixa de botiga, Obrador, Oficina o ⭐ Administrador).');
+            terminal_subst((string)$envS['disp'], $c);   // 2.277
             ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$envS['disp'], $c]);   // un aparell = un terminal
             ex('UPDATE terminal SET em_disp = ?, em_tipo = ?, em_ip = ?, em_ult = ? WHERE em_ter = ?', [$envS['disp'], $envS['tipo'], $envS['ip'], $envS['data'], $c]);
             if (!empty($envS['pc'])) ex('UPDATE terminal SET em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?', [$envS['pc'], $c]);
@@ -385,7 +388,7 @@ $filtres = ['tots' => 'Tots', 'amb' => 'Amb aparell', 'vells' => 'Fa més de 30 
 <div class="rej aparells" style="max-height:none"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Pot entrar a')) ?></th><th><?= h(t('Aparell')) ?></th><th>IP</th><th><?= h(t('Darrera entrada')) ?></th><th><?= h(t('Dins ara')) ?></th><th></th></tr></thead><tbody>
 <?php foreach ($files as $x): $k = (int)$x['em_ter']; $d = $dies($x); $amb = !empty($x['em_disp']); $vell = $esVell($x);
   $quan = empty($x['em_ult']) ? '—' : date('d/m/Y H:i', strtotime((string)$x['em_ult'])) . ' · ' . ($d === 0 ? t('avui') : ($d === 1 ? t('ahir') : sprintf(t('fa %d dies'), $d))); ?>
- <tr class="<?= !$amb ? 'sensap' : ($vell ? 'vell' : '') ?>">
+ <tr class="<?= !$amb ? 'sensap' : ($vell ? 'vell' : '') ?><?= !$amb && !empty($x['em_subst']) ? ' substT' : '' ?>"<?= !$amb && !empty($x['em_subst']) ? ' style="background:#fde7e5" title="' . h(t('Vell: l\'aparell ara és el terminal') . ' ' . (int)$x['em_subst'] . ' · ' . t('es pot esborrar')) . '"' : '' ?>>
   <td class="n"><?= $k ?></td>
   <td><a href="terminal.php?c=<?= $k ?>"><?= h((string)$x['em_des']) ?></a><?= $k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '' ?></td>
   <td><?= h(t($usos[$k] ?? '')) ?></td>
@@ -405,10 +408,14 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
     if (si) { document.getElementById('ftreuc').value = b.dataset.c; document.getElementById('ftreu').submit(); } }); }); });
 </script>
 <?php finestra_fi(); foot(); return; endif; ?>
+<style>.subllista tr.substT td{background:#fde7e5;color:#000;border-color:#e6a8a2}.subllista tr.substT.on td{background:#f6c3bd}.subllista .substx{color:#b3261e;font-weight:700}</style>
 <div class="subc termc">
  <div class="col">
   <div class="rej subllista"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th></tr></thead><tbody>
-  <?php foreach ($llista as $k => $v) echo '<tr class="clic' . ($k === (int)$f['em_ter'] && !$nou ? ' on' : '') . '" data-url="terminal.php?c=' . $k . '"><td class="n">' . $k . '</td><td>' . h($v) . ($k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '') . '<br><small class="us">' . h(t($usos[$k] ?? '')) . '</small>'
+  <?php // 2.277 (l'usuari: «el terminal viejo, si está en la lista, se pone en rojo para eliminar»): substituït per un altre i sense aparell
+  $substT = []; try { foreach (q('SELECT em_ter, em_subst FROM terminal WHERE em_subst IS NOT NULL AND em_disp IS NULL') as $x) $substT[(int)$x['em_ter']] = (int)$x['em_subst']; } catch (Throwable $e) {}
+  foreach ($llista as $k => $v) echo '<tr class="clic' . ($k === (int)$f['em_ter'] && !$nou ? ' on' : '') . (isset($substT[$k]) ? ' substT' : '') . '" data-url="terminal.php?c=' . $k . '"><td class="n">' . $k . '</td><td>' . h($v) . ($k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '') . '<br><small class="us">' . h(t($usos[$k] ?? '')) . '</small>'
+      . (isset($substT[$k]) ? '<br><small class="substx">⚠ ' . h(t('Vell: l\'aparell ara és el terminal') . ' ' . $substT[$k] . ' · ' . t('es pot esborrar')) . '</small>' : '')
       . (($dt = $dinsTxt($k)) !== '' ? '<br><small class="dins">' . $dt . '</small>' : '') . '</td></tr>';   // 25/11/2026: qui hi és dins ara
   if (!$llista) echo '<tr><td colspan="2" class="mut">' . h(t('Encara no hi ha cap terminal.')) . '</td></tr>'; ?>
   </tbody></table></div>

@@ -11,7 +11,7 @@ declare(strict_types=1);
 /** Columnes i taula noves (no fa res si ja hi són). */
 function ent_taules(): void {
     static $fet = false; if ($fet) return; $fet = true;
-    terminal_taula(); terminal_sol_taula();
+    terminal_taula(); terminal_sol_taula(); terminal_subst_col();
     try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_clau VARCHAR(10) NULL, ADD COLUMN IF NOT EXISTS em_adm TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_agpc VARCHAR(40) NULL'); }
     catch (Throwable $e) { error_log('erpweb ent_taules terminal: ' . $e->getMessage()); }
     // 2.270 (01/12/2026, l'usuari: «consultar la definición de pantalla cuando entramos en terminal»): pantalla de l'aparell
