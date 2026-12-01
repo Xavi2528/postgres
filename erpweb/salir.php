@@ -30,8 +30,8 @@ if (!empty($_SESSION['ok']) && empty($_SESSION['obrador'])) {
             registre('sortir', 'surt: ' . $qui . ((int)$tr['g_cod'] !== (int)($_SESSION['treb'] ?? 0) ? ' (la sessió era de ' . ($_SESSION['usuari'] ?? '?') . ')' : ''));
             actiu_treure(); $_SESSION = []; session_destroy(); $passPortada();
             header('Cache-Control: no-store');
-            echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../index.php"); } catch (e) { location.replace("../index.php"); }</script>'
-               . '<noscript><meta http-equiv="refresh" content="0;url=../index.php"></noscript>';
+            echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../index.php?menu=1"); } catch (e) { location.replace("../index.php?menu=1"); }</script>'
+               . '<noscript><meta http-equiv="refresh" content="0;url=../index.php?menu=1"></noscript>';
             exit;
         }
     }
@@ -81,7 +81,7 @@ $eraObr = !empty($_SESSION['obrador']);
 // u obrador sale el último»): terminal Administrador → portada
 if ($eraObr && $termSortir > 0) { try { if (q1('SELECT 1 x FROM terminal WHERE em_ter = ? AND em_disp = ? AND COALESCE(em_adm, 0) = 1', [$termSortir, disp_token()])) $eraObr = false; } catch (Throwable $e) {} }
 $_SESSION = []; session_destroy(); if (!$eraObr) $passPortada();
-$desti = $eraObr ? '../adeu.php' : '../index.php';
+$desti = $eraObr ? '../adeu.php' : '../index.php?menu=1';   // 2.287: menú d'entrada amb els botons que pot obrir el terminal
 header('Cache-Control: no-store');
 echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("' . $desti . '"); } catch (e) { location.replace("' . $desti . '"); }</script>'
    . '<noscript><meta http-equiv="refresh" content="0;url=' . $desti . '"></noscript>';

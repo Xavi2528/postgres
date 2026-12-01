@@ -122,6 +122,11 @@ function ent_marcar(array $t, string $agentPc = '', string $emp = '', string $ce
     // 2.241 (30/11/2026, l'usuari: «aun me sale esta pantalla»): el pas val 30 minuts i porta l'hora («tip.num.hora»); les galetes
     // d'abans («tip.num», fins a mitjanit) ja no valen i es torna a demanar el terminal i la contrasenya
     setcookie('f360_ent', $tip . '.' . $n . '.' . time(), ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]);
+    // 2.287 (01/12/2026, l'usuari: «cuando salimos de oficina ha de ir al menú de entrada y si no tiene permiso de tienda, obrador estarán desactivados»):
+    // què pot obrir aquest terminal al menú general (t = Botiga, o = Oficina, b = Obrador; a = administrador, tot). Només és per pintar els botons:
+    // cada programa ja comprova el terminal en entrar.
+    $usos = $tip === 'adm' ? 'a' : (((int)($t['em_tpv'] ?? 0) === 1 ? 't' : '') . ((int)($t['em_ofi'] ?? 0) === 1 ? 'o' : '') . (((int)($t['em_obr'] ?? 0) === 1 || (int)($t['em_pan'] ?? 0) > 0) ? 'b' : ''));
+    setcookie('f360_usos', $usos, ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]);
     setcookie('f360_term', (string)$n, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]);
     if ($emp === '') $emp = trim((string)($t['em_emp'] ?? ''));
     if ($emp !== '' && ctype_digit($emp)) { setcookie('f360_emp', $emp, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => $sec]); $_COOKIE['f360_emp'] = $emp; }

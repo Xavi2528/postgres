@@ -12,7 +12,11 @@ $ent = (string)($_COOKIE['f360_ent'] ?? '');
 // 2.241 (30/11/2026): el pas porta l'hora («tip.num.hora») i val 30 minuts
 if (!preg_match('/^(adm|tpv|obr|ofi)\.\d{1,4}\.(\d{9,11})$/', $ent, $em) || date('Y-m-d', (int)$em[2]) !== date('Y-m-d')) { header('Location: erpweb/entrada.php'); exit; }
 $entTip = explode('.', $ent)[0];
-if ($entTip !== 'adm') { header('Location: ' . ['tpv' => 'tpvweb/entrar.php', 'obr' => 'erpweb/login.php?m=obrador', 'ofi' => 'erpweb/login.php?m=oficina'][$entTip]); exit; }
+// 2.287 (01/12/2026, l'usuari: «cuando salimos de oficina ha de ir al menú de entrada y si no tiene permiso de tienda, obrador estarán desactivados»):
+// en sortir de l'Oficina (?menu=1) es veu aquest menú; els botons que el terminal no pot obrir surten apagats (f360_usos, ent_marcar)
+$usos = preg_match('/^[atob]{1,3}$/', (string)($_COOKIE['f360_usos'] ?? '')) ? (string)$_COOKIE['f360_usos'] : ['adm' => 'a', 'tpv' => 't', 'obr' => 'b', 'ofi' => 'o'][$entTip];
+$pot = fn(string $l): bool => strpos($usos, 'a') !== false || strpos($usos, $l) !== false;
+if ($entTip !== 'adm' && !isset($_GET['menu'])) { header('Location: ' . ['tpv' => 'tpvweb/entrar.php', 'obr' => 'erpweb/login.php?m=obrador', 'ofi' => 'erpweb/login.php?m=oficina'][$entTip]); exit; }
 // 24/11/2026 (l'usuari): el nom del domini (29/11/2026: al mig, gran i verd) sense www ni l'extensió: fleca360.com → «fleca360», cangirabent.es → «Cangirabent»
 $domini = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
 $domini = (string)preg_replace('/^www\./', '', $domini);
@@ -80,13 +84,14 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
 </header>
 <?php if ($domini !== ''): ?><div class="emp"><span><?=htmlspecialchars($domini, ENT_QUOTES, 'UTF-8') ?></span></div><?php endif; ?>
 <nav class="opc" aria-label="Entrades">
-  <a class="ico" href="tpvweb/" accesskey="t">
+  <?php $boto = fn(string $l, string $href, string $ak): string => $pot($l) ? 'class="ico" href="' . $href . '" accesskey="' . $ak . '"' : 'class="ico off" aria-disabled="true" title="Aquest terminal no hi té permís"'; ?>
+  <a <?= $boto('t', 'tpvweb/', 't') ?>>
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-5h4v5"/></svg></span>
     <b>BOTIGA</b><span>Caixa (TPV)</span></a>
-  <a class="ico" href="erpweb/login.php?m=oficina" accesskey="o">
+  <a <?= $boto('o', 'erpweb/login.php?m=oficina', 'o') ?>>
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 10h4a1 1 0 0 1 1 1v10"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/></svg></span>
     <b>OFICINA</b><span>Gestió (ERP)</span></a>
-  <a class="ico" href="erpweb/login.php?m=obrador" accesskey="b">
+  <a <?= $boto('b', 'erpweb/login.php?m=obrador', 'b') ?>>
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20V10h14v10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9 15h6"/></svg></span>
     <b>OBRADOR</b><span>Producció i comandes</span></a>
   <a class="ico off" aria-disabled="true" title="En preparació">
@@ -99,5 +104,5 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg></span>
     <b>SORTIR</b><span>Tancar el programa</span></a>
 </nav>
-<p style="margin:-20px 0 0;font-size:14px"><a href="erpweb/entrada.php?canvi=1" style="color:#555">⭐ Terminal <?= (int)explode('.', $ent)[1] ?> (administrador) · canviar de terminal</a></p>
+<p style="margin:-20px 0 0;font-size:14px"><a href="erpweb/entrada.php?canvi=1" style="color:#555">⭐ Terminal <?= (int)explode('.', $ent)[1] ?> <?= $entTip === 'adm' ? '(administrador) · ' : '' ?>canviar de terminal</a></p>
 </body></html>
