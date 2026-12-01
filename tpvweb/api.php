@@ -161,6 +161,30 @@ if ($a === 'sortida_desti') {
     } catch (Throwable $e) { error_log('tpvweb sortida_desti: ' . $e->getMessage()); }
     json_out(['adm' => $adm]);
 }
+// 3.80 (01/12/2026, l'usuari: «he salido de un terminal y había trabajadores activos; falta poner cerrar terminal, siempre que no sea terminal madre»):
+// altres sessions obertes a AQUEST terminal (taula actius) i si és el terminal mare; «tancar_terminal» les treu totes (no al terminal mare)
+$termAltres = function (): array {
+    $T = actius_t(); $n = term_assignat(); if ($T === '' || !$n) return [];
+    $o = [];
+    foreach (q("SELECT clau, treb, usuari, entrada FROM $T WHERE app = 'TPV' AND tienda = ? AND terminal = ? AND clau <> ? AND ult >= DATE_SUB(NOW(), INTERVAL 16 HOUR)",
+               [(int)($_SESSION['tienda_cod'] ?? 0), $n, (string)($_SESSION['act_id'] ?? '')]) as $r) {
+        $nom = trim((string)($r['usuari'] ?? '')); if ($nom === '' && $r['treb']) $nom = trim((string)(q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [(int)$r['treb']])['g_des'] ?? ''));
+        $o[] = ['clau' => (string)$r['clau'], 'n' => $nom !== '' ? $nom : '?', 'h' => date('H:i', strtotime((string)$r['entrada']))];
+    }
+    return $o;
+};
+if ($a === 'term_actius') {
+    try { json_out(['mare' => (int)(term_actual()['ter_ser'] ?? 0) === 1 ? 1 : 0, 'ter' => term_assignat(), 'l' => array_map(fn($x) => ['n' => $x['n'], 'h' => $x['h']], $termAltres())]); }
+    catch (Throwable $e) { error_log('tpvweb term_actius: ' . $e->getMessage()); json_out(['mare' => 0, 'l' => []]); }
+}
+if ($a === 'tancar_terminal' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    if ((int)(term_actual()['ter_ser'] ?? 0) === 1) json_out(['error' => 'Es el terminal madre: no se cierra (las sesiones se cierran con el cierre de caja).'], 400);
+    $l = $termAltres(); $T = actius_t();
+    foreach ($l as $x) { try { ex("DELETE FROM $T WHERE clau = ?", [$x['clau']]); } catch (Throwable $e) {} }
+    if ($l) registre_tpv('tancar_terminal', 'terminal ' . term_assignat() . ': fora ' . implode(', ', array_column($l, 'n')));
+    json_out(['ok' => true, 'tancats' => array_column($l, 'n')]);
+}
 if ($a === 'ficha_cerrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {       // al salir del programa: la dependienta ya no está → se cierra su ficha sin pedir código
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];

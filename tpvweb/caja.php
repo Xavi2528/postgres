@@ -1255,6 +1255,22 @@ async function abreSortir() {
     const n = cuaLlegeix().filter(x => x.botiga === (D.botiga || '')).length;   // els que no s'han pogut enviar (amb error)
     if (n && !confirm('Hay ' + n + (n === 1 ? ' ticket hecho' : ' tickets hechos') + ' SIN CONEXIÓN que no se ' + (n === 1 ? 'ha' : 'han') + ' podido enviar (toca el aviso naranja para ver el motivo).\n\nSe quedan guardados en ESTE aparato y se volverán a enviar cuando se entre en él. La caja no se puede cerrar hasta entonces.\n\n¿Salir igualmente?')) return;
   }
+  // 3.80 (01/12/2026, l'usuari: «he salido de un terminal y había trabajadores activos; falta poner cerrar terminal, siempre que no sea terminal madre»)
+  if (!sorTermVist) {
+    let ta = null; try { ta = await (await fetch('api.php?a=term_actius')).json(); } catch (e) {}
+    // (l'usuari: «preguntar salir trabajador o cerrar terminal»): sempre que no sigui el terminal mare
+    if (ta && !ta.mare) {
+      sorTermVist = true;
+      $('sorBody').innerHTML = '<p style="font-size:20px;margin:0 0 8px"><b>¿Qué quieres hacer?</b></p>'
+        + (ta.l && ta.l.length ? '<p style="margin:0 0 4px">En este terminal' + (ta.ter ? ' (' + ta.ter + ')' : '') + ' también hay:</p>'
+            + ta.l.map(c => `<div class="mrow" style="display:flex;gap:8px"><b style="flex:1">👤 ${esc(c.n)}</b><small>desde las ${esc(c.h)}</small></div>`).join('') : '')
+        + '<p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'
+        + '<button type="button" id="sorNoT" style="font-size:19px;padding:14px 20px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:8px">🚪 Salir el trabajador</button>'
+        + '<button type="button" id="sorTanT" style="font-size:19px;padding:14px 20px;background:#fde7e5;color:#000;border:2px solid #b3261e;border-radius:8px">🔒 Cerrar el terminal' + (ta.l && ta.l.length ? ' (sacar a todos)' : '') + '</button></p>'
+        + '<p class="mut" style="font-size:13px">Salir el trabajador: el terminal sigue abierto para los demás. Cerrar el terminal: se cierran todas las sesiones de este terminal.</p>';
+      open('mSor'); return;
+    }
+  }
   // Qui plega (qui ha entrat al TPV) surt sense passar per la presència: se li tanca la fitxa sola; només es pregunta per les altres
   const jo = D.jo || (cajero ? cajero.c : 0);
   const l = await (await fetch('api.php?a=presencia')).json(); D.cajeros = l;
@@ -1268,7 +1284,8 @@ async function abreSortir() {
     + '<p class="mut" style="font-size:13px">Las que se cierran así quedan anotadas en el registro de la Oficina como «no se ha despedido».</p>';
   open('mSor');
 }
-$('btnSor').onclick = abreSortir;
+let sorTermVist = false;   // 3.80: la pregunta de les sessions del terminal, un cop per sortida
+$('btnSor').onclick = () => { sorTermVist = false; abreSortir(); };
 // Qui plega fitxa la sortida amb la seva contrasenya i després surt (si tanca el quadre sense posar-la, no surt)
 let fichaDesp = null;
 function tancaJo() {
@@ -1281,6 +1298,13 @@ function tancaJo() {
   });
 }
 $('sorBody').onclick = async e => {
+  if (e.target.id === 'sorNoT') { shut('mSor'); abreSortir(); return; }   // 3.80
+  if (e.target.id === 'sorTanT') {
+    const j = await apiPost('tancar_terminal', {});
+    if (j.error) { toast(j.error, 5000); return; }
+    if (j.tancats && j.tancats.length) toast('🔒 Terminal cerrado: ' + j.tancats.join(', '), 4000);
+    shut('mSor'); abreSortir(); return;
+  }
   if (e.target.id === 'sorSigue') { await tancaJo(); finSortir(); return; }
   if (e.target.id === 'sorTotes') {
     const jo = D.jo || (cajero ? cajero.c : 0);
