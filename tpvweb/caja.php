@@ -1259,6 +1259,8 @@ async function abreSortir() {
   if (!sorTermVist) {
     let ta = null; try { ta = await (await fetch('api.php?a=term_actius')).json(); } catch (e) {}
     // (l'usuari: «preguntar salir trabajador o cerrar terminal»): sempre que no sigui el terminal mare
+    sorAltres = !!(ta && ta.l && ta.l.length);
+    if (ta && ta.mare && sorAltres) sorQueden = true;   // 3.81: al terminal mare no es pregunta; si hi queda algú, el terminal segueix
     if (ta && !ta.mare) {
       sorTermVist = true;
       $('sorBody').innerHTML = '<p style="font-size:20px;margin:0 0 8px"><b>¿Qué quieres hacer?</b></p>'
@@ -1284,8 +1286,8 @@ async function abreSortir() {
     + '<p class="mut" style="font-size:13px">Las que se cierran así quedan anotadas en el registro de la Oficina como «no se ha despedido».</p>';
   open('mSor');
 }
-let sorTermVist = false;   // 3.80: la pregunta de les sessions del terminal, un cop per sortida
-$('btnSor').onclick = () => { sorTermVist = false; abreSortir(); };
+let sorTermVist = false, sorAltres = false, sorQueden = false;   // 3.80: la pregunta de les sessions del terminal, un cop per sortida
+$('btnSor').onclick = () => { sorTermVist = false; sorQueden = false; abreSortir(); };
 // Qui plega fitxa la sortida amb la seva contrasenya i després surt (si tanca el quadre sense posar-la, no surt)
 let fichaDesp = null;
 function tancaJo() {
@@ -1298,7 +1300,7 @@ function tancaJo() {
   });
 }
 $('sorBody').onclick = async e => {
-  if (e.target.id === 'sorNoT') { shut('mSor'); abreSortir(); return; }   // 3.80
+  if (e.target.id === 'sorNoT') { sorQueden = sorAltres; shut('mSor'); abreSortir(); return; }   // 3.80 · 3.81: si queden sessions al terminal, el terminal segueix
   if (e.target.id === 'sorTanT') {
     const j = await apiPost('tancar_terminal', {});
     if (j.error) { toast(j.error, 5000); return; }
@@ -1322,9 +1324,12 @@ function finSortir() {            // se cierra la sesión, se quita la pantalla 
   const cerrar = () => { try { window.top.close(); } catch (e) {} try { window.close(); } catch (e) {} };
   // 3.69 (l'usuari): terminal Administrador → torna al menú general (portada); botiga → la pantalla gran de sortida
   let desti = '../adeu.php?l=es';
+  // 3.81 (01/12/2026, l'usuari: «si salimos del terminal y hay sesiones en ese terminal, sigue la sesión al terminal activo»): «Salir solo» amb altres
+  // sessions obertes en aquest terminal → no se surt del programa: torna a l'entrada de la caixa (les dependentes, la que és dins en vermell) i el terminal segueix
+  if (sorQueden) desti = new URL('entrar.php', location.href).href;
   visorTanca().then(() => fetch('api.php?a=sortida_desti').then(r => r.json()).then(j => { if (j && j.adm) desti = '../index.php'; }).catch(() => {}))
    .then(() => fetch('login.php?salir=1')).finally(async () => {
-    if (desti === '../adeu.php?l=es') {
+    if (desti === '../adeu.php?l=es' && !sorQueden) {
       try { const d = window.top.document; if (d.fullscreenElement) await d.exitFullscreen(); } catch (e) {}
       cerrar();
     }
