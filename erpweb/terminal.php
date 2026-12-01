@@ -412,6 +412,7 @@ $filtres = ['tots' => 'Tots', 'amb' => 'Amb aparell', 'vells' => 'Fa més de 30 
 </div>
 <div class="rej aparells" style="max-height:none"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Pot entrar a')) ?></th><th><?= h(t('Aparell')) ?></th><th>IP</th><th><?= h(t('Darrera entrada')) ?></th><th><?= h(t('Dins ara')) ?></th><th></th></tr></thead><tbody>
 <?php foreach ($files as $x): $k = (int)$x['em_ter']; $d = $dies($x); $amb = !empty($x['em_disp']); $vell = $esVell($x);
+  if (!empty($x['em_subst']) && ($d === 0 || $dinsTxt($k) !== '')) $x['em_subst'] = null;   // 2.295: en ús (avui o algú dins) → no en vermell
   $quan = empty($x['em_ult']) ? '—' : date('d/m/Y H:i', strtotime((string)$x['em_ult'])) . ' · ' . ($d === 0 ? t('avui') : ($d === 1 ? t('ahir') : sprintf(t('fa %d dies'), $d))); ?>
  <tr class="<?= !$amb ? 'sensap' : ($vell ? 'vell' : '') ?><?= !$amb && !empty($x['em_subst']) ? ' substT' : '' ?>"<?= !$amb && !empty($x['em_subst']) ? ' style="background:#fde7e5" title="' . h(t('Vell: l\'aparell ara és el terminal') . ' ' . (int)$x['em_subst'] . ' · ' . t('es pot esborrar')) . '"' : '' ?>>
   <td class="n"><?= $k ?></td>
@@ -438,7 +439,10 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
  <div class="col">
   <div class="rej subllista"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th></tr></thead><tbody>
   <?php // 2.277 (l'usuari: «el terminal viejo, si está en la lista, se pone en rojo para eliminar»): substituït per un altre i sense aparell
-  $substT = []; try { foreach (q('SELECT em_ter, em_subst FROM terminal WHERE em_subst IS NOT NULL AND em_disp IS NULL') as $x) $substT[(int)$x['em_ter']] = (int)$x['em_subst']; } catch (Throwable $e) {}
+  // 2.295 (01/12/2026, l'usuari: «el terminal 2 no sé por qué está en rojo si está activo»): no surt en vermell si avui hi ha entrat algú
+  // o si ara hi ha algú dins (només és «vell» el que ja no fa servir ningú)
+  $substT = []; try { foreach (q('SELECT em_ter, em_subst, em_ult FROM terminal WHERE em_subst IS NOT NULL AND em_disp IS NULL') as $x)
+      if (substr((string)($x['em_ult'] ?? ''), 0, 10) !== date('Y-m-d') && $dinsTxt((int)$x['em_ter']) === '') $substT[(int)$x['em_ter']] = (int)$x['em_subst']; } catch (Throwable $e) {}
   foreach ($llista as $k => $v) echo '<tr class="clic' . ($k === (int)$f['em_ter'] && !$nou ? ' on' : '') . (isset($substT[$k]) ? ' substT' : '') . '" data-url="terminal.php?c=' . $k . '"><td class="n">' . $k . '</td><td>' . h($v) . ($k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '') . '<br><small class="us">' . h(t($usos[$k] ?? '')) . '</small>'
       . (isset($substT[$k]) ? '<br><small class="substx">⚠ ' . h(t('Vell: l\'aparell ara és el terminal') . ' ' . $substT[$k] . ' · ' . t('es pot esborrar')) . '</small>' : '')
       . (($dt = $dinsTxt($k)) !== '' ? '<br><small class="dins">' . $dt . '</small>' : '') . '</td></tr>';   // 25/11/2026: qui hi és dins ara
