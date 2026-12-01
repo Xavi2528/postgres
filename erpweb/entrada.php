@@ -250,6 +250,7 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
   </div>
  </form>
  <p class="entmut">Si no saps el número del terminal, toca «Demanar entrada»: l'Oficina rebrà l'avís. · v<?= h(ERP_VERSION) ?></p>
+ <p class="entmut" id="entPant"></p>
  <dialog id="entDemD" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:420px"><form method="post" autocomplete="off">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="demanar"><input type="hidden" name="agpc" class="agpc">
   <h3 style="margin:0 0 8px">📨 Demanar entrada</h3>
@@ -322,4 +323,16 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
 })();
 </script>
 <?php endif; ?>
+<script>
+// 2.270 (01/12/2026, l'usuari: «consultar la definición de pantalla cuando entramos en terminal»): es mostra a sota i s'envia amb l'entrada
+// (es desa a la fitxa del terminal: Oficina › Empresa › Terminal)
+(function () {
+  var s = window.screen || {}, v = window.visualViewport, r = window.devicePixelRatio || 1;
+  var fw = Math.round(v ? v.width : innerWidth), fh = Math.round(v ? v.height : innerHeight);
+  var toc = (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  var tx = s.width + '×' + s.height + ' · finestra ' + fw + '×' + fh + (r !== 1 ? ' · zoom ' + (Math.round(r * 100) / 100) : '') + (toc ? ' · tàctil' : '');
+  var p = document.getElementById('entPant'); if (p) p.textContent = '🖥 Pantalla: ' + tx;
+  document.querySelectorAll('form[method=post]').forEach(function (f) { var i = document.createElement('input'); i.type = 'hidden'; i.name = 'pant'; i.value = tx; f.appendChild(i); });
+})();
+</script>
 <script src="assets/erp.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script></body></html>
