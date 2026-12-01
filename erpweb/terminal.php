@@ -50,6 +50,15 @@ function term_validar_tpv(int $c): void {
         }
     }
     $tieTxt = trim((string)($_POST['em_tie'] ?? '')); $tie = (int)$tieTxt; $tn = (int)($_POST['em_tnum'] ?? 0);
+    // 2.283 (01/12/2026, captura de l'usuari: «Caixa de botiga: el número de terminal a la botiga ha de ser de 1 a 99» amb la casella buida):
+    // «Terminal a la botiga» buit = el primer número lliure d'aquella botiga (com en autoritzar un aparell)
+    if ($tn < 1 && $tieTxt !== '') {
+        for ($n = $tie === 0 ? 90 : 1; $n <= 99; $n++) {
+            $usat = $tie === 0 ? q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tnum = ? AND em_ter <> ?', [$n, $c])
+                               : q1('SELECT 1 x FROM terminal WHERE em_tpv = 1 AND em_tie IN (?, 0) AND em_tnum = ? AND em_ter <> ?', [$tie, $n, $c]);
+            if (!$usat) { $tn = $n; $_POST['em_tnum'] = (string)$n; break; }
+        }
+    }
     // Botiga 0 = TOTES LES BOTIGUES (21/11/2026): entra a la caixa de qualsevol botiga, sempre amb el mateix número
     if ($tieTxt === '' || ($tie !== 0 && !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$tie]))) throw new RuntimeException('Caixa de botiga: tria la botiga (o «Totes les botigues»).');
     if ($tn < 1 || $tn > 99) throw new RuntimeException('Caixa de botiga: el número de terminal a la botiga ha de ser de 1 a 99.');
