@@ -26,6 +26,10 @@ try {
         $r['f'] = (!$perDia && !empty($r['num_fec'])) ? (string)$r['num_fec'] : (string)$r['tpv_fec'];   // com FACWIN: data de la Z, si no la del tiquet
         $r['cai'] = $perDia ? '' : trim((string)($r['num_pend'] ?? ''));
     } unset($r);
+    // 2.290 (01/12/2026, l'usuari: «en el listado de tienda en Z no salen las tiendas que marcamos»): cada botiga marcada surt sempre,
+    // encara que no tingui cap Z en aquestes dates (línia «Sense Z» a 0)
+    $amb = array_flip(array_map(fn($r) => (int)$r['tienda'], $rs));
+    foreach ($tdas as $td) if (!isset($amb[$td])) $rs[] = ['tienda' => $td, 'any' => '', 'tpv_z' => '', 'f' => '', 'cai' => '', 'n' => 0, 'imp' => 0, 'buida' => 1];
     usort($rs, fn($a, $b) => [$a['tienda'], $a['f'], $a['any'], $a['tpv_z']] <=> [$b['tienda'], $b['f'], $b['any'], $b['tpv_z']]);
     if ($term && $rs) {      // diners i tiquets de cada terminal a cada Z (tota la Z, com FACWIN)
         foreach (q('SELECT l.tienda, l.`any`, l.tpv_z, l.tpv_term, COUNT(DISTINCT l.tpv_doc) n, SUM(COALESCE(l.tpv_imp,0)) imp FROM t21lin l
@@ -55,6 +59,7 @@ foreach ($rs as $r) {
         $files[] = '<tr class="lgrup"><td colspan="7">' . h($tda . '  -  ' . ($noms[$tda] ?? t('Botiga') . ' ' . $tda)) . '</td></tr>';
         $tdaAnt = $tda; $fAnt = null; $nTdas++;
     }
+    if (!empty($r['buida'])) { $files[] = '<tr><td colspan="3"></td><td>' . h(t('Sense Z en aquestes dates')) . '</td><td class="n">0</td><td class="n">' . $en(0) . '</td><td></td></tr>'; continue; }   // 2.290
     if ($r['f'] !== $fAnt) { if ($fAnt !== null) $tancaDia(); $fAnt = $r['f']; }
     $files[] = '<tr><td class="n">' . h((string)$r['tpv_z']) . '</td><td class="n">' . h($r['cai']) . '</td><td></td><td>' . h($dia($r['f'])) . '</td><td class="n">' . (int)$r['n'] . '</td><td class="n">' . $en($r['imp']) . '</td><td></td></tr>';
     foreach ($terms[$tda . '|' . $r['any'] . '|' . $r['tpv_z']] ?? [] as $x)
