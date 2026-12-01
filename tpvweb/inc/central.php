@@ -163,6 +163,12 @@ function central_tiendas(int $emp): array { return qc('SELECT * FROM tiendas WHE
 /** 3.38 (28/11/2026, l'usuari: «he creado una tienda en oficina y me dice que no existe»): les botigues de la fitxa Botigues de l'Oficina
  *  (t49ten, sense data de baixa) que la central encara no té s'hi afegeixen soles, treballant a la base de l'empresa (en_empresa = 1),
  *  com les que ja hi són. Només si l'empresa té base i base del TPV. Torna la llista de botigues al dia. */
+/** 3.79 (01/12/2026, l'usuari: «la tienda no sale en el desplegable; han de estar todas activas»): una botiga és de baixa només si té una data
+ *  de baixa de veritat (no buida, ni «0000-00-00», ni les de FACWIN de 1899/1900) i és d'avui o d'abans. */
+function central_es_baixa($d): bool {
+    $d = trim((string)$d); if ($d === '' || !preg_match('/^(\d{4})-\d{2}-\d{2}/', $d, $m) || (int)$m[1] <= 1901) return false;
+    return substr($d, 0, 10) <= date('Y-m-d');
+}
 function central_tiendas_alta_oficina(array $emp, array $tiendas): array {
     $bd = (string)($emp['base_datos'] ?? ''); $bt = (string)($emp['base_tpv'] ?? '');
     if (!nombre_base_ok($bd) || !nombre_base_ok($bt)) return $tiendas;
@@ -171,7 +177,7 @@ function central_tiendas_alta_oficina(array $emp, array $tiendas): array {
         // de l'empresa (en_empresa = 1) estan actives si són a la fitxa Botigues sense baixa, i desactivades si no; les que tenen base pròpia no es toquen.
         $hi = []; foreach (qc('SELECT id, codigo, activa, en_empresa FROM tiendas WHERE empresa_id = ?', [(int)$emp['id']]) as $r) $hi[(int)$r['codigo']] = $r;
         $nou = false; $ofi = [];
-        foreach (pdo_mysql('')->query("SELECT em_cod, em_nom, em_baja FROM `$bd`.t49ten")->fetchAll() as $r) if ((int)$r['em_cod'] > 0 && empty($r['em_baja'])) $ofi[(int)$r['em_cod']] = $r;
+        foreach (pdo_mysql('')->query("SELECT em_cod, em_nom, em_baja FROM `$bd`.t49ten")->fetchAll() as $r) if ((int)$r['em_cod'] > 0 && !central_es_baixa($r['em_baja'] ?? null)) $ofi[(int)$r['em_cod']] = $r;
         if (!$ofi) return $tiendas;   // fitxa Botigues buida o il·legible: no es toca res (no es desactiven totes)
         foreach ($hi as $c => $t) {
             if (empty($t['en_empresa'])) continue;
