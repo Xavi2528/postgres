@@ -330,7 +330,7 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
   var s = window.screen || {}, v = window.visualViewport, r = window.devicePixelRatio || 1;
   var fw = Math.round(v ? v.width : innerWidth), fh = Math.round(v ? v.height : innerHeight);
   var toc = (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
-  var tx = s.width + '×' + s.height + ' · finestra ' + fw + '×' + fh + (r !== 1 ? ' · zoom ' + (Math.round(r * 100) / 100) : '') + (toc ? ' · tàctil' : '');
+  var tx = (s.width ? s.width + '×' + s.height + ' · ' : '') + 'finestra ' + fw + '×' + fh + (r !== 1 ? ' · zoom ' + (Math.round(r * 100) / 100) : '') + (toc ? ' · tàctil' : '');
   var p = document.getElementById('entPant'); if (p) p.textContent = '🖥 Pantalla: ' + tx;
   document.querySelectorAll('form[method=post]').forEach(function (f) { var i = document.createElement('input'); i.type = 'hidden'; i.name = 'pant'; i.value = tx; f.appendChild(i); });
 })();
