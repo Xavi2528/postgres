@@ -220,6 +220,7 @@ if ($nou && ($nN = (int)($_GET['num'] ?? 0)) > 0 && $nN <= 9999 && !isset($llist
 $f = (!$nou && $c) ? (q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]) ?? null) : null;
 if (!$f && !$nou && $llista) { $c = (int)array_key_first($llista); $f = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]); }
 $f = $f ?? ['em_ter' => $c ?: 1, 'em_emp' => empresa_actual(), 'em_any' => (string)any_actual(), 'em_ser' => 'A', 'em_ser1' => 'A', 'em_bal' => 0, 'em_ofi' => 1, 'em_cal' => 1, 'em_rcie' => 1, 'em_clau' => ent_atzar(4)];
+if ($nou && !empty($_GET['sol']) && !$err) $f['em_ofi'] = 0;   // 2.282: fitxa per a un aparell que espera: es marca on entra (Botiga, Obrador...)
 // 2.236: des de l'entrada amb la llau mestra, la fitxa surt amb l'empresa i el centre de treball triats
 if ($entF && !$err) {
     if (($entF['emp'] ?? '') !== '') $f['em_emp'] = (string)$entF['emp'];
@@ -338,29 +339,25 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
  <?php if ($esEnt):   // 2.276 (01/12/2026, l'usuari: «cuando pide el terminal no ha de marcar el número; en la oficina pide el número que queremos y falta el botón de enviar al terminal; marcaremos tienda u obrador y cuál es»)
        $usS = $s['tienda'] !== null ? 'tpv' : (!empty($s['adm']) ? 'adm' : (in_array('OBR', sol_usos($s), true) ? 'obr' : (in_array('OFI', sol_usos($s), true) ? 'ofi' : ''))); ?>
  <?php // 2.279 (01/12/2026, captura de l'usuari): fila ordenada en 3 línies i sense els suggeriments del navegador a les caselles ?>
- <form method="post" class="solent" id="<?= $fid ?>" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>"><input type="hidden" name="desti" value="nou">
+ <?php // 2.282 (01/12/2026, l'usuari: «no me deja modificar el número de terminal» · «la oficina abre la ficha con el código que quiere»): a la petició
+       // només el codi que vulguem → s'obre la fitxa del terminal amb aquest codi; s'omple (empresa, botiga u obrador...) i en desar s'envia a l'aparell ?>
+ <form class="solent" id="<?= $fid ?>" autocomplete="off" onsubmit="return false">
   <div class="sl1"><b>📨 <?= h(trim((string)$s['nom']) ?: t('Aparell')) ?></b> <small class="mut"><?= h(date('d/m/Y H:i', strtotime((string)$s['data']))) ?> · <?= h((string)$s['tipo']) ?> · IP <?= h((string)$s['ip']) ?><?= $s['pc'] ? ' · ' . h($s['pc']) : '' ?></small></div>
   <div class="sl2">
-   <label><b><?= h(t('Número del terminal')) ?></b> <input name="num" inputmode="numeric" class="n" style="width:7ch;font-weight:800" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>"></label>
-   <small class="mut"><?= h(t('En blanc = el següent lliure')) ?> (<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>)</small>
-   <label><?= h(t('Nom')) ?> <input name="nom" maxlength="20" value="<?= h((string)$s['nom']) ?>" style="width:16ch" autocomplete="off" data-lpignore="true" data-1p-ignore></label>
-   <label><?= h(t('Contrasenya')) ?> <input name="clau" inputmode="numeric" maxlength="9" class="n" style="width:7ch" value="<?= h(ent_atzar(4)) ?>" autocomplete="off" data-lpignore="true" data-1p-ignore title="<?= h(t('Contrasenya del terminal (4 xifres): surt a l\'aparell que l\'ha demanat')) ?>"></label>
-   <label><?= h(t('Empresa')) ?> <select name="emp"><?php $sE = trim((string)($s['emp'] ?? '')) ?: empresa_actual(); foreach ($emps as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((string)$k === $sE ? ' selected' : '') . '>' . h($v) . '</option>'; ?></select></label>
-  </div>
-  <div class="sl3">
-   <span><b><?= h(t('On entra')) ?>:</b></span><?php foreach (['tpv' => '🏪 ' . t('Botiga'), 'obr' => '🏭 ' . t('Obrador'), 'ofi' => '🏢 ' . t('Oficina'), 'adm' => '⭐ ' . t('Administrador')] as $k => $tx) echo '<label class="us"><input type="radio" name="us" value="' . $k . '"' . ($usS === $k ? ' checked' : '') . ' required> ' . h($tx) . '</label>'; ?>
-   <label class="qtie"><?= h(t('Quina botiga')) ?> <select name="tie"><option value=""></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ($s['tienda'] !== null && (int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
+   <label><b><?= h(t('Codi del terminal')) ?></b> <input name="num" inputmode="numeric" maxlength="4" style="width:8ch;font-size:18px;font-weight:800;text-align:right" autocomplete="off" data-lpignore="true" data-1p-ignore value="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>"></label>
+   <button type="button" class="obrF" style="font-weight:800;font-size:16px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:6px;padding:8px 16px">📝 <?= h(t('Obrir la fitxa amb aquest codi')) ?></button>
    <span style="flex:1"></span>
-   <?php // 2.281: lletres negres (norma de l'usuari), fons verd clar ?>
-   <button name="accio" value="autoritzar" class="envT" style="font-weight:800;font-size:16px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:6px;padding:8px 16px">📨 <?= h(t('Enviar al terminal')) ?></button> <button name="accio" value="rebutjar" class="sec" formnovalidate>✖ <?= h(t('Rebutjar')) ?></button>
+   <button type="button" class="sec rebT">✖ <?= h(t('Rebutjar')) ?></button>
   </div>
-  <p class="err avUs" hidden><?= h(t('Marca on entra: Botiga, Obrador, Oficina o Administrador.')) ?></p>
+  <small class="mut"><?= h(t('Escriu el codi que vulguis (un de nou o un que ja existeix). A la fitxa poses l\'empresa, la botiga o l\'obrador i la contrasenya; en desar s\'envia a l\'aparell que espera.')) ?></small>
  </form>
- <script>(function () { var f = document.getElementById(<?= json_encode($fid) ?>), q = f.querySelector('.qtie');
-   function v() { var r = f.querySelector('input[name=us]:checked'); q.hidden = !r || r.value !== 'tpv'; if (r) f.querySelector('.avUs').hidden = true; } f.addEventListener('change', v); v();
-   // 2.281: si no s'ha marcat on entra, es diu ben clar (abans només sortia la bombolla petita del navegador)
-   f.querySelector('.envT').addEventListener('click', function (e) { if (!f.querySelector('input[name=us]:checked')) { e.preventDefault(); f.querySelector('.avUs').hidden = false; }
-     else { var r = f.querySelector('input[name=us]:checked'); if (r.value === 'tpv' && !f.tie.value) { e.preventDefault(); alert(<?= json_encode(t('Tria quina botiga.')) ?>); f.tie.focus(); } } }); })();</script>
+ <form method="post" id="<?= $fid ?>r" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>"><input type="hidden" name="accio" value="rebutjar"></form>
+ <script>(function () { var f = document.getElementById(<?= json_encode($fid) ?>), U = <?= json_encode(array_map('intval', array_keys($totsT))) ?>, id = <?= (int)$s['id'] ?>;
+   function obre() { var n = parseInt(f.num.value, 10); if (!(n >= 1 && n <= 9999)) { f.num.focus(); f.num.select(); return; }
+     location.href = 'terminal.php?' + (U.indexOf(n) >= 0 ? 'c=' + n : 'nou=1&num=' + n) + '&sol=' + id; }
+   f.querySelector('.obrF').onclick = obre; f.num.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); obre(); } });
+   f.querySelector('.rebT').onclick = function () { window.erpPregunta(<?= json_encode(t('Rebutjar la petició d\'aquest aparell?')) ?>).then(function (si) { if (si) document.getElementById(<?= json_encode($fid . 'r') ?>).submit(); }); };
+ })();</script>
  <?php else: ?> <form method="post" class="fila sol" id="<?= $fid ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>">
   <span><b><?= h(sol_usos_txt($s)) ?></b><br>
    <?php if ($jaT): ?><small class="okmsg"><?= h(t('Aquest aparell ja és el terminal') . ' ' . $jaT . ': ' . t('s\'hi afegirà l\'ús.')) ?></small><br><?php endif; ?>
@@ -447,7 +444,8 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
   <?php // 2.275 (01/12/2026, l'usuari: «terminal nuevo: pedirá el código, rellenaremos la ficha y se la enviaremos con un letrero al terminal que está
         // esperando: eres el terminal nº X y tu contraseña para entrar es XXXX»): aparells que esperen (han tocat «Demanar entrada») → s'hi envia en desar
         $espEnv = array_values(array_filter($pendents, fn($s) => (string)$s['tipus'] === 'ENT'));
-        if ($espEnv && ($nou || empty($f['em_disp']))): $selEnv = count($espEnv) === 1 ? (int)$espEnv[0]['id'] : (int)($_POST['enviar_sol'] ?? 0); ?>
+        $solSel = (int)($_GET['sol'] ?? ($_POST['enviar_sol'] ?? 0));   // 2.282: ve de «Obrir la fitxa amb aquest codi» d'una petició
+        if ($espEnv && ($nou || empty($f['em_disp']) || $solSel)): $selEnv = $solSel ?: (count($espEnv) === 1 ? (int)$espEnv[0]['id'] : 0); ?>
   <div class="fila" style="background:#fff8ea;border:2px solid #c9a46b;border-radius:6px;padding:6px 8px;margin:4px 0">
    <label class="c" style="flex:1"><span><b>📨 <?= h(t('Enviar a l\'aparell que espera')) ?></b></span><select name="enviar_sol" style="font-weight:700"><option value=""><?= h(t('— cap (només desar) —')) ?></option>
    <?php foreach ($espEnv as $s) { $cenS = $s['tienda'] !== null ? t('Botiga') . ' ' . (int)$s['tienda'] . ' ' . trim((string)($s['em_nom'] ?? '')) : (!empty($s['adm']) ? t('Administració') : implode(',', sol_usos($s)));
