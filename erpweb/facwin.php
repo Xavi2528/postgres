@@ -404,7 +404,7 @@ $fc = fw_ftp_cfg();
 ?>
 <?php // 2.155: carpetes «Paquets» i «Connexió FACWIN» (la fitxa FTP) ?>
 <?php // 2.264 (30/11/2026, l'usuari: «les carpetes: una és l'FTP i després les altres són Enviar i Recollir»): FTP · Enviar · Recollir ?>
-<div class="fwcarp" role="tablist"><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" class="on" data-c="paq">⬇ <?= h(t('Recollir')) ?></button></div>
+<div class="fwcarp" role="tablist"><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" class="on" data-c="paq">⬇ <?= h(t('Recollir')) ?></button><button type="button" data-c="cop">📂 <?= h(t('Entrar còpies')) ?></button></div><?php // 2.291 (01/12/2026, l'usuari: «la entrada de estos archivos está en la pantalla principal, ponla en una carpeta Entrar còpies»): els paquets de còpia de FACWIN (FAC…MMM) tenen la seva carpeta ?>
 <?php // 2.157: ENVIAR DADES A LES BOTIGUES (com FACWIN): botigues, què s'envia (selector), període de tarifa, dates dels albarans, missatges
 require_once __DIR__ . '/inc/facwin_enviar.php';
 $eTen = []; try { $eTen = q('SELECT em_cod, em_nom, em_baja FROM t49ten ORDER BY em_cod'); } catch (Throwable $e) {}
@@ -510,7 +510,9 @@ $dema = date('Y-m-d', strtotime('+1 day'));
 (function () {
   var cs = <?= json_encode(csrf()) ?>, fp = document.getElementById('fwftp'), est = document.getElementById('fwftpest');
   function carpeta(c) { document.querySelectorAll('.fwcarp button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); });
-    fp.hidden = c !== 'ftp'; document.getElementById('fwenv').hidden = c !== 'env'; document.getElementById('fitxa').hidden = c !== 'paq'; }
+    fp.hidden = c !== 'ftp'; document.getElementById('fwenv').hidden = c !== 'env'; document.getElementById('fitxa').hidden = c !== 'paq' && c !== 'cop';
+    // 2.291: Recollir = de l'FTP; Entrar còpies = els fitxers de còpia de FACWIN (abans, «De la xarxa» dins de Recollir)
+    var cop = c === 'cop'; document.querySelector('.fwori').hidden = cop; document.getElementById('fwrebuts').hidden = cop; document.getElementById('fwxar').hidden = !cop; }
   document.querySelector('.fwcarp').addEventListener('click', function (e) { var b = e.target.closest('button[data-c]'); if (b) carpeta(b.dataset.c); });
   document.getElementById('fwftpb').addEventListener('click', function () { carpeta('ftp'); });
   fp.addEventListener('click', function (e) {
@@ -535,14 +537,13 @@ $dema = date('Y-m-d', strtotime('+1 day'));
 <?php // 2.262 (30/11/2026, l'usuari, marcat en negre a la captura: «la casilla negra no se ha de ver»): s'amaga (el codi hi queda) ?>
 <fieldset class="caixeta fwrebre" hidden style="display:none"><legend><b><?= icona_f('ftp', 16) ?> <?= h(t('Rebre de les botigues (FTP)')) ?></b></legend>
   <div class="fwfila"><button type="button" class="boto" id="fwrec">⬇ <?= h(t('Recollir')) ?></button><button type="button" class="boto" id="fwrecins">⬇⇄ <?= h(t('Recollir i instal·lar')) ?></button>
-   <span class="mut"><?= h(t('Es baixen els paquets que les caixes han deixat a l\'FTP')) ?> (<?= h(fw_ftp_cfg()['carpeta'] ?: '/CENTRAL') ?>) <?= h(t('i s\'esborren de l\'FTP, com FACWIN.')) ?></span></div>
+   <span class="mut"><?= h(t('Es baixen els paquets que les caixes han deixat a l\'FTP')) ?> (<?= h(fw_ftp_cfg()['carpeta'] ?: '/CENTRAL') ?>) <?= h(t('(de l\'FTP només es llegeix, no s\'esborra res)')) ?></span></div>
 </fieldset>
 <?php // 2.265 (30/11/2026, l'usuari: «a Recollir: marques com reculls, d'Internet o de la xarxa, i després Acceptar; marques els arxius que t'arriben
       // i per entrar desmarques el que no t'interessa i només entren els marcats; si la informació està repetida preguntes si s'ha de matxacar o només dades noves») ?>
 <div class="fwori">
   <b><?= h(t('D\'on es recull?')) ?></b>
   <label class="k"><input type="radio" name="fwori" value="ftp" checked> 🌐 <?= h(t('D\'Internet (FTP)')) ?></label>
-  <label class="k"><input type="radio" name="fwori" value="xar"> 🖧 <?= h(t('De la xarxa (fitxers)')) ?></label>
   <button type="button" class="fwtriab" id="fworiok">✔ <?= h(t('Acceptar')) ?></button>
 </div>
 <div id="fwrebuts"></div>
@@ -558,7 +559,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
 <style>.fwtria{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}.fwtria[hidden]{display:none}.fwtriab{background:linear-gradient(#fff,#ece6d7);color:#000;border:1px solid #9c9583;border-radius:8px;padding:5px 14px;font-weight:700;cursor:pointer}
  .fwfitnoms{flex-basis:100%;min-height:24px;padding:4px 8px;border:1px dashed #c9a46b;border-radius:6px;color:#000;font-size:14px}.fwfitnoms label{display:block;font-family:ui-monospace,monospace;word-break:break-all;margin:2px 0}
  .fwori{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:10px 0;padding:8px 12px;border:2px solid #c9a46b;border-radius:10px;background:#fffaf0;color:#000}
- .fwori label{font-size:16px}#fwrebuts{margin:6px 0}</style>
+ .fwori label{font-size:16px}#fwrebuts{margin:6px 0}.fwori[hidden],#fwrebuts[hidden]{display:none}</style>
 <div class="fwfila">
   <label class="c"><span><?= h(t('Des de la data')) ?></span><input type="date" id="fwdes"></label>
   <label class="c"><span><?= h(t('Any del paquet')) ?></span><input type="number" id="fwany" min="1990" max="2100" style="width:9ch" value="<?= any_actual() ?>"></label>
