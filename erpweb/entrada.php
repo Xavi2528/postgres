@@ -181,6 +181,9 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
 .entpin .tanca{display:none;grid-column:1/-1;min-height:46px;font-size:18px;font-weight:800;background:#fde7e5;border-color:#b3261e;color:#000}
 .entpin.flot{position:fixed;left:0;right:0;bottom:0;z-index:90;max-width:560px;margin:0 auto;background:#eef3fb;border:3px solid #9db6dc;border-bottom:0;border-radius:12px 12px 0 0;padding:8px;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
 .entpin.flot .tanca{display:block}.entpin.amagat{display:none}
+/* 2.273 (l'usuari: «el teclado numérico al salir, a la derecha de la entrada, a la misma altura»): pantalla ampla → al seu lloc, a la dreta de
+   les caselles; el ✖ a sota (així els números queden a l'altura de les caselles). Només flota a baix en pantalles estretes (mòbil). */
+.entpin.toc .tanca{display:block;order:99}.entpin.amagat:not(.flot){display:grid;visibility:hidden}
 .entteclat{border:0;background:transparent;font-size:13px;color:#555;cursor:pointer;text-decoration:underline;padding:0;margin-top:6px}
 @media (max-width:700px){.entcols{grid-template-columns:1fr}.enttips{grid-template-columns:repeat(2,1fr)}}
 </style></head>
@@ -276,9 +279,11 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
    var camp = document.activeElement === ter ? ter : (ter.value ? cl : ter);
    function marca(i) { camp = i; [ter, cl].forEach(function (x) { x.classList.toggle('actiu', x === i); }); }
    [ter, cl].forEach(function (i) { i.addEventListener('focus', function () { marca(i); }); });
-   function obre(i) { marca(i); if (!lletres) i.setAttribute('inputmode', 'none'); pin.classList.add('flot'); pin.classList.remove('amagat');
+   function obre(i) { marca(i); if (!lletres) i.setAttribute('inputmode', 'none'); pin.classList.add('toc'); pin.classList.remove('amagat');
+     if (innerWidth > 700) { pin.classList.remove('flot'); document.body.style.paddingBottom = ''; return; }   // 2.273: a la dreta, al seu lloc
+     pin.classList.add('flot');
      document.body.style.paddingBottom = (pin.offsetHeight + 12) + 'px'; i.scrollIntoView({block: 'center'}); }
-   function tanca() { if (pin.classList.contains('flot')) pin.classList.add('amagat'); document.body.style.paddingBottom = ''; }
+   function tanca() { pin.classList.add('amagat'); document.body.style.paddingBottom = ''; }
    // tocar el camp amb el dit obre el teclat numèric; ✖ el tanca
    [ter, cl].forEach(function (i) { i.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' || lletres) return; obre(i); }); });
    ter.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); marca(cl); cl.focus(); } }, true);
