@@ -69,7 +69,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $tr = terminal_actual();
 $grups = []; $botons = []; $pant = 0;
 try {
-    $pant = (int)($tr['em_pant'] ?? 0) ?: (int)(q1("SELECT g_cod FROM t15pant WHERE UPPER(g_des) LIKE 'COMPRA%' ORDER BY g_cod LIMIT 1")['g_cod'] ?? 0);
+    $pant = (($pT = (int)($tr['em_pant'] ?? 0)) && q1('SELECT 1 x FROM t15pant WHERE g_cod = ?', [$pT]) ? $pT : 0) ?:   /* 2.296: només si és una pantalla que existeix */ (int)(q1("SELECT g_cod FROM t15pant WHERE UPPER(g_des) LIKE 'COMPRA%' ORDER BY g_cod LIMIT 1")['g_cod'] ?? 0);
     if ($pant) {
         foreach (q('SELECT g_cod, g_des, g_pos FROM t15gp WHERE num = ? ORDER BY g_pos', [$pant]) as $g) {
             $bs = q('SELECT tpv_tip t, tpv_cai c, tpv_nump p, tpv_pos o, tpv_art a, tpv_pan s, tpv_des d, tpv_des1 d1, tpv_des2 d2 FROM t15cp WHERE num = ? AND tpv_tip = ? AND tpv_cai = ? ORDER BY tpv_nump, tpv_pos', [$pant, 'C', (int)$g['g_cod']]);

@@ -367,7 +367,7 @@ $obs = []; try { $obs = prov_obradors(); } catch (Throwable $e) { error_log('erp
 $mgrups = []; $mbotons = [];
 try {
     $tr = terminal_actual();
-    $mp = (int)($tr['em_pant'] ?? 0) ?: (int)(q1("SELECT g_cod FROM t15pant WHERE UPPER(g_des) LIKE 'COMPRA%' ORDER BY g_cod LIMIT 1")['g_cod'] ?? 0);
+    $mp = (($pT = (int)($tr['em_pant'] ?? 0)) && q1('SELECT 1 x FROM t15pant WHERE g_cod = ?', [$pT]) ? $pT : 0) ?:   /* 2.296: només si és una pantalla que existeix */ (int)(q1("SELECT g_cod FROM t15pant WHERE UPPER(g_des) LIKE 'COMPRA%' ORDER BY g_cod LIMIT 1")['g_cod'] ?? 0);
     if ($mp) foreach (q('SELECT g_cod, g_des FROM t15gp WHERE num = ? ORDER BY g_pos', [$mp]) as $g) {
         $mgrups[] = ['g' => (int)$g['g_cod'], 'd' => trim((string)$g['g_des'])];
         $mbotons[(int)$g['g_cod']] = array_map(fn($b) => ['p' => (int)$b['p'], 'o' => (int)$b['o'], 'a' => (int)$b['a'], 'd' => (string)$b['d'], 'd1' => (string)$b['d1'], 'd2' => (string)$b['d2']],

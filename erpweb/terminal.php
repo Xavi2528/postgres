@@ -418,7 +418,7 @@ $filtres = ['tots' => 'Tots', 'amb' => 'Amb aparell', 'vells' => 'Fa més de 30 
   <td class="n"><?= $k ?></td>
   <td><a href="terminal.php?c=<?= $k ?>"><?= h((string)$x['em_des']) ?></a><?= $k === (int)($_SESSION['term'] ?? 0) ? ' ✔' : '' ?></td>
   <td><?= h(t($usos[$k] ?? '')) ?></td>
-  <td><?= $amb ? h(trim((string)($x['em_tipo'] ?? '') . ((string)($x['em_pc'] ?? '') !== '' ? ' · ' . $x['em_pc'] : '') . ((string)($x['em_pant'] ?? '') !== '' ? ' · 🖥 ' . strtok((string)$x['em_pant'], ' ') : ''))) :'<span class="mut">' . h(t('Sense aparell')) . '</span>' ?></td>
+  <td><?= $amb ? h(trim((string)($x['em_tipo'] ?? '') . ((string)($x['em_pc'] ?? '') !== '' ? ' · ' . $x['em_pc'] : '') . ((string)($x['em_mida'] ?? '') !== '' ? ' · 🖥 ' . strtok((string)$x['em_mida'], ' ') : ''))) :'<span class="mut">' . h(t('Sense aparell')) . '</span>' ?></td>
   <td><?= h((string)($x['em_ip'] ?? '')) ?></td>
   <td><?= h($quan) ?><?= $vell ? ' <b class="vellmsg">⚠</b>' : '' ?></td>
   <td><?= $dinsTxt($k) ?: '<span class="mut">—</span>' ?></td>
@@ -482,7 +482,7 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
   </fieldset>
   <fieldset class="caixeta"><legend><b><u><?= h(t('Aparell')) ?></u></b></legend>
     <div class="fila"><?= f_txt('em_pc', 'Nom de l\'ordinador', $f, 40, 30) ?>
-     <span class="mut"><?= h($f['em_tipo'] ?? '') ?><?= !empty($f['em_ult']) ? ' · ' . h(t('Darrera entrada')) . ' ' . h(date('d/m/Y H:i', strtotime((string)$f['em_ult']))) : '' ?><?= !empty($f['em_ip']) ? ' · IP ' . h($f['em_ip']) : '' ?><?= !empty($f['em_pant']) ? ' · 🖥 ' . h(t('Pantalla')) . ' ' . h($f['em_pant']) : '' ?></span></div>
+     <span class="mut"><?= h($f['em_tipo'] ?? '') ?><?= !empty($f['em_ult']) ? ' · ' . h(t('Darrera entrada')) . ' ' . h(date('d/m/Y H:i', strtotime((string)$f['em_ult']))) : '' ?><?= !empty($f['em_ip']) ? ' · IP ' . h($f['em_ip']) : '' ?><?= !empty($f['em_mida']) ? ' · 🖥 ' . h(t('Pantalla')) . ' ' . h($f['em_mida']) : '' ?></span></div>
     <?php if (!empty($f['em_disp'])): ?><label class="k"><input type="checkbox" name="treure_aparell" value="1"> <?= h(t('Treure l\'aparell (haurà de tornar a triar terminal amb la llau mestra)')) ?></label><?php else: ?><p class="mut"><?= h(t('Encara no hi ha cap aparell en aquest terminal.')) ?></p><?php endif; ?>
     <p class="mut"><?= h(t('El tipus d\'aparell, la IP i la darrera entrada els apunta la caixa. El nom de l\'ordinador s\'escriu a mà: el navegador no el deixa llegir.')) ?></p>
   </fieldset>

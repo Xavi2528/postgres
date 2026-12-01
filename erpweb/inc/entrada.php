@@ -15,7 +15,12 @@ function ent_taules(): void {
     try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_clau VARCHAR(10) NULL, ADD COLUMN IF NOT EXISTS em_adm TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS em_agpc VARCHAR(40) NULL'); }
     catch (Throwable $e) { error_log('erpweb ent_taules terminal: ' . $e->getMessage()); }
     // 2.270 (01/12/2026, l'usuari: «consultar la definición de pantalla cuando entramos en terminal»): pantalla de l'aparell
-    try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_pant VARCHAR(60) NULL'); }
+    // 2.296 (01/12/2026, l'usuari: «en obrador, en comandes i albarans compra, en la pantalla de nou no salen los proveedores»): la mida es
+    // desava a em_pant, que ja era la «Pantalla Compra» (número) → l'Obrador buscava una pantalla «1280» que no existeix. Ara va a em_mida
+    // i les em_pant que no són cap pantalla (t15pant) es buiden (llavors es fa servir la pantalla COMPRA, com abans)
+    try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_mida VARCHAR(60) NULL'); }
+    catch (Throwable $e) { error_log('erpweb ent_taules em_mida: ' . $e->getMessage()); }
+    try { ex('UPDATE terminal SET em_pant = NULL WHERE em_pant IS NOT NULL AND em_pant NOT IN (SELECT g_cod FROM t15pant)'); }
     catch (Throwable $e) { error_log('erpweb ent_taules em_pant: ' . $e->getMessage()); }
     // 2.236: «Demanar terminal» diu l'empresa i si és per a Administració
     try { ex('ALTER TABLE terminal_sol ADD COLUMN IF NOT EXISTS emp VARCHAR(6) NULL, ADD COLUMN IF NOT EXISTS adm TINYINT(1) NULL'); }
@@ -117,7 +122,7 @@ function ent_marcar(array $t, string $agentPc = '', string $emp = '', string $ce
     if ($agentPc !== '') { try { ex('UPDATE terminal SET em_agpc = ? WHERE em_ter = ?', [mb_substr($agentPc, 0, 40), $n]); } catch (Throwable $e) {} }
     // 2.270: definició de pantalla que envia l'entrada (camp «pant», p. ex. «1280×800 · finestra 1280×690 · tàctil»)
     $pant = preg_replace('/[^0-9×x·,. a-zA-Zàèéíòóú]/u', '', (string)($_POST['pant'] ?? ''));
-    if ($pant !== '') { try { ent_taules(); ex('UPDATE terminal SET em_pant = ? WHERE em_ter = ?', [mb_substr($pant, 0, 60), $n]); } catch (Throwable $e) { error_log('erpweb em_pant: ' . $e->getMessage()); } }
+    if ($pant !== '') { try { ent_taules(); ex('UPDATE terminal SET em_mida = ? WHERE em_ter = ?', [mb_substr($pant, 0, 60), $n]); } catch (Throwable $e) { error_log('erpweb em_mida: ' . $e->getMessage()); } }   // 2.296: em_mida (no em_pant)
     $sec = !empty($_SERVER['HTTPS']);
     // 2.241 (30/11/2026, l'usuari: «aun me sale esta pantalla»): el pas val 30 minuts i porta l'hora («tip.num.hora»); les galetes
     // d'abans («tip.num», fins a mitjanit) ja no valen i es torna a demanar el terminal i la contrasenya
