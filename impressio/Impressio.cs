@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.8";   // 1.8: pont amb el CashDro (el TPV cobra l'efectiu amb la màquina)   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.9";   // 1.9: impressores d'etiquetes (Godex) reben la mida exacta de l'etiqueta   // 1.8: pont amb el CashDro (el TPV cobra l'efectiu amb la màquina)   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -538,8 +538,15 @@ namespace Fleca360
                     // quedava en ERROR esperant aquest paper. Ara, si la pàgina és més petita que el paper de la impressora, va al seu paper (A4)
                     // a la mida real, a dalt a l'esquerra (pàgina dreta)
                     PaperSize def = pd.PrinterSettings.DefaultPageSettings.PaperSize;
-                    if (triat == null && def != null && def.Width > 0 && Math.Max(pw, ph) < Math.Max(def.Width, def.Height) - 8 && Math.Min(pw, ph) < Math.Min(def.Width, def.Height) - 8) {
+                    // 1.9 (01/12/2026, l'usuari: «la Godex G300 treu etiquetes en blanc; amb FACWIN imprimeix bé»): només les impressores de FULLS
+                    // (paper de 19 cm d'ample o més) van al seu paper; una d'etiquetes (Godex, paper 10,4 cm) rep la mida exacta de l'etiqueta,
+                    // si no el dibuix quedava a l'esquerra d'una pàgina ampla, fora de l'etiqueta (que la Godex porta centrada)
+                    bool fulls = def != null && Math.Min(def.Width, def.Height) >= 750;
+                    if (triat == null && fulls && Math.Max(pw, ph) < Math.Max(def.Width, def.Height) - 8 && Math.Min(pw, ph) < Math.Min(def.Width, def.Height) - 8) {
                         e.PageSettings.Landscape = false; e.PageSettings.PaperSize = def; return;
+                    }
+                    if (triat == null && !fulls) {   // 1.9: impressora d'etiquetes, sense girar (l'ample de la pàgina = l'ample de l'etiqueta)
+                        e.PageSettings.Landscape = false; e.PageSettings.PaperSize = new PaperSize("fleca360", (int)Math.Round(m.Width), (int)Math.Round(m.Height)); return;
                     }
                     e.PageSettings.PaperSize = triat ?? new PaperSize("fleca360", (int)Math.Round(pw), (int)Math.Round(ph));
                 };
