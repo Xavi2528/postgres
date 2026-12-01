@@ -175,6 +175,10 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
 .entfin{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:12px}
 .entfin[hidden]{display:none}.entfin>div{background:#fff;border:3px solid #2e9d3a;border-radius:12px;padding:18px 24px;text-align:center;max-width:420px}
 .entfin .xif{font-size:44px;font-weight:900;letter-spacing:.12em;margin:4px 0 12px;color:#000}
+/* 2.269 (01/12/2026, l'usuari: «con tablet, en el código de terminal no se activa el teclado numérico; tendría que abrirlo y si quieres lo cierras»): a la tauleta el teclat surt flotant a baix i es tanca amb ✖ */
+.entpin .tanca{display:none;grid-column:1/-1;min-height:46px;font-size:18px;font-weight:800;background:#fde7e5;border-color:#b3261e;color:#000}
+.entpin.flot{position:fixed;left:0;right:0;bottom:0;z-index:90;max-width:560px;margin:0 auto;background:#eef3fb;border:3px solid #9db6dc;border-bottom:0;border-radius:12px 12px 0 0;padding:8px;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
+.entpin.flot .tanca{display:block}.entpin.amagat{display:none}
 .entteclat{border:0;background:transparent;font-size:13px;color:#555;cursor:pointer;text-decoration:underline;padding:0;margin-top:6px}
 @media (max-width:700px){.entcols{grid-template-columns:1fr}.enttips{grid-template-columns:repeat(2,1fr)}}
 </style></head>
@@ -242,7 +246,7 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
     <?php if (!$espera): ?><button type="button" class="entsec" id="entDem">📨 Demanar entrada</button><?php endif; ?>
     <button type="button" class="entteclat" id="entKb">⌨ Teclat de l'aparell (per a lletres)</button>
    </div>
-   <div class="entpin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Esborrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Acceptar ⏎</button></div>
+   <div class="entpin" id="entPin"><button type="button" data-k="x" class="tanca">✖ Tancar el teclat</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Esborrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Acceptar ⏎</button></div>
   </div>
  </form>
  <p class="entmut">Si no saps el número del terminal, toca «Demanar entrada»: l'Oficina rebrà l'avís. · v<?= h(ERP_VERSION) ?></p>
@@ -261,17 +265,26 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
  (function () {
    var f = document.getElementById('entF'), ter = document.getElementById('entTer'), cl = document.getElementById('entClau'), pin = document.getElementById('entPin');
    var tactil = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+   // 2.269: també tauletes que diuen «ratolí» (Windows) → es mira si la pantalla és tàctil
+   var toc = tactil || (navigator.maxTouchPoints || 0) > 0, lletres = false;
    if (tactil) { ter.setAttribute('inputmode', 'none'); cl.setAttribute('inputmode', 'none'); }
-   document.getElementById('entKb').onclick = function () { [ter, cl].forEach(function (i) { i.setAttribute('inputmode', 'text'); }); camp.blur(); setTimeout(function () { camp.focus(); }, 30); };
+   document.getElementById('entKb').onclick = function () { lletres = true; tanca(); [ter, cl].forEach(function (i) { i.setAttribute('inputmode', 'text'); }); camp.blur(); setTimeout(function () { camp.focus(); }, 30); };
    var camp = document.activeElement === ter ? ter : (ter.value ? cl : ter);
    function marca(i) { camp = i; [ter, cl].forEach(function (x) { x.classList.toggle('actiu', x === i); }); }
    [ter, cl].forEach(function (i) { i.addEventListener('focus', function () { marca(i); }); });
+   function obre(i) { marca(i); if (!lletres) i.setAttribute('inputmode', 'none'); pin.classList.add('flot'); pin.classList.remove('amagat');
+     document.body.style.paddingBottom = (pin.offsetHeight + 12) + 'px'; i.scrollIntoView({block: 'center'}); }
+   function tanca() { if (pin.classList.contains('flot')) pin.classList.add('amagat'); document.body.style.paddingBottom = ''; }
+   // tocar el camp amb el dit obre el teclat numèric; ✖ el tanca
+   [ter, cl].forEach(function (i) { i.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' || lletres) return; obre(i); }); });
    ter.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); marca(cl); cl.focus(); } }, true);
    cl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); f.requestSubmit ? f.requestSubmit() : f.submit(); } }, true);
    pin.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); var v = b.dataset.k;
+     if (v === 'x') { tanca(); camp.blur(); return; }
      if (v === 'ok') { if (camp === ter) { marca(cl); cl.focus({preventScroll: true}); return; } f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
      camp.value = v === 'del' ? camp.value.slice(0, -1) : camp.value + v; camp.focus({preventScroll: true}); });
    marca(camp);
+   if (toc) obre(camp); // a la tauleta el teclat ja surt obert
    var dem = document.getElementById('entDem'); if (dem) dem.onclick = function () { var d = document.getElementById('entDemD');
      d.showModal(); d.querySelector('input[name=nom]').focus(); };
    <?php if ($espera): ?>
