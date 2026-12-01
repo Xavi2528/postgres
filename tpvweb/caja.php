@@ -1265,9 +1265,9 @@ async function abreSortir() {
         + (ta.l && ta.l.length ? '<p style="margin:0 0 4px">En este terminal' + (ta.ter ? ' (' + ta.ter + ')' : '') + ' también hay:</p>'
             + ta.l.map(c => `<div class="mrow" style="display:flex;gap:8px"><b style="flex:1">👤 ${esc(c.n)}</b><small>desde las ${esc(c.h)}</small></div>`).join('') : '')
         + '<p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'
-        + '<button type="button" id="sorNoT" style="font-size:19px;padding:14px 20px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:8px">🚪 Salir el trabajador</button>'
+        + '<button type="button" id="sorNoT" style="font-size:19px;padding:14px 20px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:8px">🚪 Salir solo</button>'
         + '<button type="button" id="sorTanT" style="font-size:19px;padding:14px 20px;background:#fde7e5;color:#000;border:2px solid #b3261e;border-radius:8px">🔒 Cerrar el terminal' + (ta.l && ta.l.length ? ' (sacar a todos)' : '') + '</button></p>'
-        + '<p class="mut" style="font-size:13px">Salir el trabajador: el terminal sigue abierto para los demás. Cerrar el terminal: se cierran todas las sesiones de este terminal.</p>';
+        + '<p class="mut" style="font-size:13px">Salir solo: sales tú y el terminal sigue abierto para los demás. Cerrar terminal: se cierran todas las sesiones de este terminal.</p>';
       open('mSor'); return;
     }
   }
