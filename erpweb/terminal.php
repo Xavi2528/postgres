@@ -326,6 +326,7 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
   document.getElementById('nrepNo').onclick = function () { M.hidden = true; pend = null; };
 })();
 </script>
+<style>.solent{border:2px solid #c9a46b;border-radius:8px;background:#fffaf0;padding:8px 10px;margin:6px 0}.solent>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:3px 0}.solent label{display:inline-flex;align-items:center;gap:6px;color:#000}.solent label.us{border:1px solid #c9a46b;border-radius:6px;padding:4px 10px;background:#fff;cursor:pointer}.solent label.us:has(input:checked){background:#ffe3b0;border-color:#c94a05}.solent label[hidden]{display:none}</style>
 <?php if ($pendents): $totsT = terminals(); ?>
 <fieldset class="caixeta solt"><legend><b>⚠ <?= h(t('Aparells esperant autorització')) ?> (<?= count($pendents) ?>)</b></legend>
 <?php foreach ($pendents as $s): $fid = 'sol' . (int)$s['id'];
@@ -336,17 +337,25 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
       $s['ter_vol'] = (int)$s['ter_vol'] ?: ($esEnt ? 0 : $jaT); ?>
  <?php if ($esEnt):   // 2.276 (01/12/2026, l'usuari: «cuando pide el terminal no ha de marcar el número; en la oficina pide el número que queremos y falta el botón de enviar al terminal; marcaremos tienda u obrador y cuál es»)
        $usS = $s['tienda'] !== null ? 'tpv' : (!empty($s['adm']) ? 'adm' : (in_array('OBR', sol_usos($s), true) ? 'obr' : (in_array('OFI', sol_usos($s), true) ? 'ofi' : ''))); ?>
- <form method="post" class="fila sol solent" id="<?= $fid ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>"><input type="hidden" name="desti" value="nou">
-  <span><b>📨 <?= h(trim((string)$s['nom']) ?: t('Aparell')) ?></b><br><small><?= h(date('d/m/Y H:i', strtotime((string)$s['data']))) ?> · <?= h((string)$s['tipo']) ?> · IP <?= h((string)$s['ip']) ?><?= $s['pc'] ? ' · ' . h($s['pc']) : '' ?></small></span>
-  <label class="c"><span><b><?= h(t('Número del terminal')) ?></b></span><input name="num" inputmode="numeric" class="n" style="width:7ch;font-weight:800" placeholder="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>" title="<?= h(t('El número que vulguis per a aquest terminal (en blanc = el següent lliure)')) ?>"></label>
-  <small class="mut"><?= h(t('Quin número li donem? En blanc = el següent lliure')) ?> (<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>)</small>
-  <label class="c"><span><?= h(t('Nom')) ?></span><input name="nom" maxlength="20" value="<?= h((string)$s['nom']) ?>" style="width:16ch"></label>
-  <span class="usent"><?= h(t('On entra')) ?>:<br><?php foreach (['tpv' => '🏪 ' . t('Botiga'), 'obr' => '🏭 ' . t('Obrador'), 'ofi' => '🏢 ' . t('Oficina'), 'adm' => '⭐ ' . t('Administrador')] as $k => $tx) echo '<label class="k"><input type="radio" name="us" value="' . $k . '"' . ($usS === $k ? ' checked' : '') . ' required> ' . h($tx) . '</label> '; ?></span>
-  <label class="c"><span><?= h(t('Quina botiga')) ?></span><select name="tie"><option value=""></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ($s['tienda'] !== null && (int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
-  <label class="c"><span><?= h(t('Empresa')) ?></span><select name="emp"><?php $sE = trim((string)($s['emp'] ?? '')) ?: empresa_actual(); foreach ($emps as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((string)$k === $sE ? ' selected' : '') . '>' . h($v) . '</option>'; ?></select></label>
-  <label class="c"><span><?= h(t('Contrasenya')) ?></span><input name="clau" inputmode="numeric" maxlength="9" class="n" style="width:7ch" value="<?= h(ent_atzar(4)) ?>" title="<?= h(t('Contrasenya del terminal (4 xifres): surt a l\'aparell que l\'ha demanat')) ?>"></label>
-  <button name="accio" value="autoritzar" style="font-weight:800">📨 <?= h(t('Enviar al terminal')) ?></button> <button name="accio" value="rebutjar" class="sec" formnovalidate>✖ <?= h(t('Rebutjar')) ?></button>
+ <?php // 2.279 (01/12/2026, captura de l'usuari): fila ordenada en 3 línies i sense els suggeriments del navegador a les caselles ?>
+ <form method="post" class="solent" id="<?= $fid ?>" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>"><input type="hidden" name="desti" value="nou">
+  <div class="sl1"><b>📨 <?= h(trim((string)$s['nom']) ?: t('Aparell')) ?></b> <small class="mut"><?= h(date('d/m/Y H:i', strtotime((string)$s['data']))) ?> · <?= h((string)$s['tipo']) ?> · IP <?= h((string)$s['ip']) ?><?= $s['pc'] ? ' · ' . h($s['pc']) : '' ?></small></div>
+  <div class="sl2">
+   <label><b><?= h(t('Número del terminal')) ?></b> <input name="num" inputmode="numeric" class="n" style="width:7ch;font-weight:800" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>"></label>
+   <small class="mut"><?= h(t('En blanc = el següent lliure')) ?> (<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>)</small>
+   <label><?= h(t('Nom')) ?> <input name="nom" maxlength="20" value="<?= h((string)$s['nom']) ?>" style="width:16ch" autocomplete="off" data-lpignore="true" data-1p-ignore></label>
+   <label><?= h(t('Contrasenya')) ?> <input name="clau" inputmode="numeric" maxlength="9" class="n" style="width:7ch" value="<?= h(ent_atzar(4)) ?>" autocomplete="off" data-lpignore="true" data-1p-ignore title="<?= h(t('Contrasenya del terminal (4 xifres): surt a l\'aparell que l\'ha demanat')) ?>"></label>
+   <label><?= h(t('Empresa')) ?> <select name="emp"><?php $sE = trim((string)($s['emp'] ?? '')) ?: empresa_actual(); foreach ($emps as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((string)$k === $sE ? ' selected' : '') . '>' . h($v) . '</option>'; ?></select></label>
+  </div>
+  <div class="sl3">
+   <span><b><?= h(t('On entra')) ?>:</b></span><?php foreach (['tpv' => '🏪 ' . t('Botiga'), 'obr' => '🏭 ' . t('Obrador'), 'ofi' => '🏢 ' . t('Oficina'), 'adm' => '⭐ ' . t('Administrador')] as $k => $tx) echo '<label class="us"><input type="radio" name="us" value="' . $k . '"' . ($usS === $k ? ' checked' : '') . ' required> ' . h($tx) . '</label>'; ?>
+   <label class="qtie"><?= h(t('Quina botiga')) ?> <select name="tie"><option value=""></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ($s['tienda'] !== null && (int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
+   <span style="flex:1"></span>
+   <button name="accio" value="autoritzar" style="font-weight:800">📨 <?= h(t('Enviar al terminal')) ?></button> <button name="accio" value="rebutjar" class="sec" formnovalidate>✖ <?= h(t('Rebutjar')) ?></button>
+  </div>
  </form>
+ <script>(function () { var f = document.getElementById(<?= json_encode($fid) ?>), q = f.querySelector('.qtie');
+   function v() { var r = f.querySelector('input[name=us]:checked'); q.hidden = !r || r.value !== 'tpv'; } f.addEventListener('change', v); v(); })();</script>
  <?php else: ?> <form method="post" class="fila sol" id="<?= $fid ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>">
   <span><b><?= h(sol_usos_txt($s)) ?></b><br>
    <?php if ($jaT): ?><small class="okmsg"><?= h(t('Aquest aparell ja és el terminal') . ' ' . $jaT . ': ' . t('s\'hi afegirà l\'ús.')) ?></small><br><?php endif; ?>
