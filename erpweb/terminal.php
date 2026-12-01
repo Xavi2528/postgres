@@ -351,11 +351,16 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
    <span><b><?= h(t('On entra')) ?>:</b></span><?php foreach (['tpv' => '🏪 ' . t('Botiga'), 'obr' => '🏭 ' . t('Obrador'), 'ofi' => '🏢 ' . t('Oficina'), 'adm' => '⭐ ' . t('Administrador')] as $k => $tx) echo '<label class="us"><input type="radio" name="us" value="' . $k . '"' . ($usS === $k ? ' checked' : '') . ' required> ' . h($tx) . '</label>'; ?>
    <label class="qtie"><?= h(t('Quina botiga')) ?> <select name="tie"><option value=""></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ($s['tienda'] !== null && (int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
    <span style="flex:1"></span>
-   <button name="accio" value="autoritzar" style="font-weight:800">📨 <?= h(t('Enviar al terminal')) ?></button> <button name="accio" value="rebutjar" class="sec" formnovalidate>✖ <?= h(t('Rebutjar')) ?></button>
+   <?php // 2.281: lletres negres (norma de l'usuari), fons verd clar ?>
+   <button name="accio" value="autoritzar" class="envT" style="font-weight:800;font-size:16px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:6px;padding:8px 16px">📨 <?= h(t('Enviar al terminal')) ?></button> <button name="accio" value="rebutjar" class="sec" formnovalidate>✖ <?= h(t('Rebutjar')) ?></button>
   </div>
+  <p class="err avUs" hidden><?= h(t('Marca on entra: Botiga, Obrador, Oficina o Administrador.')) ?></p>
  </form>
  <script>(function () { var f = document.getElementById(<?= json_encode($fid) ?>), q = f.querySelector('.qtie');
-   function v() { var r = f.querySelector('input[name=us]:checked'); q.hidden = !r || r.value !== 'tpv'; } f.addEventListener('change', v); v(); })();</script>
+   function v() { var r = f.querySelector('input[name=us]:checked'); q.hidden = !r || r.value !== 'tpv'; if (r) f.querySelector('.avUs').hidden = true; } f.addEventListener('change', v); v();
+   // 2.281: si no s'ha marcat on entra, es diu ben clar (abans només sortia la bombolla petita del navegador)
+   f.querySelector('.envT').addEventListener('click', function (e) { if (!f.querySelector('input[name=us]:checked')) { e.preventDefault(); f.querySelector('.avUs').hidden = false; }
+     else { var r = f.querySelector('input[name=us]:checked'); if (r.value === 'tpv' && !f.tie.value) { e.preventDefault(); alert(<?= json_encode(t('Tria quina botiga.')) ?>); f.tie.focus(); } } }); })();</script>
  <?php else: ?> <form method="post" class="fila sol" id="<?= $fid ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>">
   <span><b><?= h(sol_usos_txt($s)) ?></b><br>
    <?php if ($jaT): ?><small class="okmsg"><?= h(t('Aquest aparell ja és el terminal') . ' ' . $jaT . ': ' . t('s\'hi afegirà l\'ús.')) ?></small><br><?php endif; ?>
