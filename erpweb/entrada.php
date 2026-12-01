@@ -103,14 +103,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $nom = mb_substr(trim((string)($_POST['nom'] ?? '')), 0, 20); $pc = $agentPc !== '' ? $agentPc : $nom;
             // 2.236 (30/11/2026, l'usuari: «al pedir terminal nuevo nos ha de hacer rellenar la empresa»): empresa i centre de treball
             $emp = (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? '')); $cen = (string)($_POST['cen'] ?? '');
-            if ($emp === '') throw new RuntimeException('Per demanar el terminal, tria l\'empresa.');
-            if (!preg_match('/^(tpv:\d+|obr|ofi|adm)$/', $cen)) throw new RuntimeException('Per demanar el terminal, tria el centre de treball.');
+            // 2.280 (01/12/2026, l'usuari: «cuando pide entrada no hace falta que diga lo que quiere, solo pide entrada y la oficina le pone los datos:
+            // terminal, empresa y tienda u obrador»): ja no es demanen l'empresa ni el centre (si no hi són, els posa l'Oficina)
+            if (!preg_match('/^(tpv:\d+|obr|ofi|adm)$/', $cen)) $cen = '';
             $tieS = str_starts_with($cen, 'tpv:') ? (int)substr($cen, 4) : null;
             $usosS = $tieS !== null ? ['TPV'] : ($cen === 'obr' ? ['OBR'] : ($cen === 'ofi' ? ['OFI'] : []));
             terminal_demanar('ENT', $tieS, null, $nom !== '' ? $nom : mb_substr(aparell_tipus(), 0, 20), $pc, '', $usosS);
-            ex("UPDATE terminal_sol SET emp = ?, adm = ? WHERE disp = ? AND tipus = 'ENT' AND estat = 'P'", [$emp, $cen === 'adm' ? 1 : 0, $disp]);
-            setcookie('f360_emp', $emp, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
-            setcookie('f360_cen', $cen, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
+            ex("UPDATE terminal_sol SET emp = ?, adm = ? WHERE disp = ? AND tipus = 'ENT' AND estat = 'P'", [$emp !== '' ? $emp : null, $cen === 'adm' ? 1 : 0, $disp]);
             // 2.276 (l'usuari: «cuando llegue al terminal, borra la información anterior y pone la nueva»): en demanar entrada, fora el número
             // de terminal i el pas d'avui que tenia aquest aparell; quan l'Oficina l'envia, s'hi posen els nous (ent_marcar en entrar)
             foreach (['f360_term', 'f360_ent'] as $ck) { setcookie($ck, '', ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); unset($_COOKIE[$ck]); }
@@ -299,8 +298,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
      camp.value = v === 'del' ? camp.value.slice(0, -1) : camp.value + v; camp.focus({preventScroll: true}); });
    marca(camp);
    if (toc) obre(camp); // a la tauleta el teclat ja surt obert
-   var dem = document.getElementById('entDem'); if (dem) dem.onclick = function () { var d = document.getElementById('entDemD');
-     d.showModal(); d.querySelector('input[name=nom]').focus(); };
+   // 2.280 (l'usuari: «solo pide entrada»): sense preguntes; s'envia la petició directament i l'Oficina hi posa terminal, empresa i botiga/obrador
+   var dem = document.getElementById('entDem'); if (dem) dem.onclick = function () { dem.disabled = true; var fd = document.querySelector('#entDemD form'); fd.querySelector('[name=emp]').required = false; fd.querySelector('[name=cen]').required = false; fd.querySelector('[name=emp]').value = ''; fd.querySelector('[name=cen]').value = ''; fd.submit(); };
    <?php if ($espera): ?>
    // esperant: es pregunta cada 5 s si l'Oficina ja ha acceptat
    var fin = document.getElementById('entFin');
