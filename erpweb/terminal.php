@@ -86,7 +86,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($esEntS) {   // 2.276 (l'usuari): petició de l'entrada → número que vulguem (obligatori) + on entra (Botiga i quina / Obrador / Oficina / Administrador)
                 $us = (string)($_POST['us'] ?? '');
                 if (!in_array($us, ['tpv', 'obr', 'ofi', 'adm'], true)) throw new RuntimeException('Marca on entra el terminal: Botiga, Obrador, Oficina o Administrador.');
-                if ((int)($_POST['num'] ?? 0) < 1) throw new RuntimeException('Escriu el número del terminal.');
+                // 2.278 (l'usuari: «si lo dejamos en blanco le da el siguiente»): número buit = el següent lliure (més avall)
                 if ($us === 'tpv' && $tie < 1) throw new RuntimeException('Tria quina botiga.');
                 $ofi = $us === 'ofi' ? 1 : 0; $tpv = $us === 'tpv' ? 1 : 0; $obr = $us === 'obr' ? 1 : 0; $pda = 0;
                 if ($us === 'adm') $_POST['adm'] = '1'; else unset($_POST['adm']);
@@ -338,7 +338,8 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
        $usS = $s['tienda'] !== null ? 'tpv' : (!empty($s['adm']) ? 'adm' : (in_array('OBR', sol_usos($s), true) ? 'obr' : (in_array('OFI', sol_usos($s), true) ? 'ofi' : ''))); ?>
  <form method="post" class="fila sol solent" id="<?= $fid ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>"><input type="hidden" name="desti" value="nou">
   <span><b>📨 <?= h(trim((string)$s['nom']) ?: t('Aparell')) ?></b><br><small><?= h(date('d/m/Y H:i', strtotime((string)$s['data']))) ?> · <?= h((string)$s['tipo']) ?> · IP <?= h((string)$s['ip']) ?><?= $s['pc'] ? ' · ' . h($s['pc']) : '' ?></small></span>
-  <label class="c"><span><b><?= h(t('Número del terminal')) ?></b></span><input name="num" inputmode="numeric" class="n" style="width:7ch;font-weight:800" required placeholder="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>" title="<?= h(t('El número que vulguis per a aquest terminal')) ?>"></label>
+  <label class="c"><span><b><?= h(t('Número del terminal')) ?></b></span><input name="num" inputmode="numeric" class="n" style="width:7ch;font-weight:800" placeholder="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>" title="<?= h(t('El número que vulguis per a aquest terminal (en blanc = el següent lliure)')) ?>"></label>
+  <small class="mut"><?= h(t('Quin número li donem? En blanc = el següent lliure')) ?> (<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>)</small>
   <label class="c"><span><?= h(t('Nom')) ?></span><input name="nom" maxlength="20" value="<?= h((string)$s['nom']) ?>" style="width:16ch"></label>
   <span class="usent"><?= h(t('On entra')) ?>:<br><?php foreach (['tpv' => '🏪 ' . t('Botiga'), 'obr' => '🏭 ' . t('Obrador'), 'ofi' => '🏢 ' . t('Oficina'), 'adm' => '⭐ ' . t('Administrador')] as $k => $tx) echo '<label class="k"><input type="radio" name="us" value="' . $k . '"' . ($usS === $k ? ' checked' : '') . ' required> ' . h($tx) . '</label> '; ?></span>
   <label class="c"><span><?= h(t('Quina botiga')) ?></span><select name="tie"><option value=""></option><?php foreach ($botigues as $k => $v) echo '<option value="' . h((string)$k) . '"' . ($s['tienda'] !== null && (int)$s['tienda'] === (int)$k ? ' selected' : '') . '>' . h($k . ' - ' . $v) . '</option>'; ?></select></label>

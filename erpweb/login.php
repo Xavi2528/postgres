@@ -273,7 +273,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <label>Nom d'aquest ordinador<input name="pc" maxlength="40" value="<?= h($_POST['pc'] ?? '') ?>" placeholder="p. ex. OFICINA-PC1"></label>
 <?php elseif ($aparell && $faltaMarcaAp()): ?>
 <p class="err" style="max-width:36ch">⚠ <?= h('Aquest ordinador és el terminal ' . (int)$aparell['em_ter'] . ' (' . $aparell['em_des'] . '), però no té marcat «' . ($m === 'obrador' ? 'Obrador' : 'Oficina') . '». En entrar amb el teu usuari i la teva clau s\'enviarà la sol·licitud a l\'Oficina; amb la llau mestra a la Clau s\'hi afegeix ara mateix.') ?></p>
-<?php elseif ($aparell): ?><p class="mut">Terminal <?= (int)$aparell['em_ter'] ?> · <?= h($aparell['em_des']) ?></p><?php endif; ?>
+<?php elseif ($aparell && !$viaEnt):   // 2.278 (01/12/2026, l'usuari: «al entrar sigue poniendo el terminal en la pantalla de la oficina, no lo ha de poner»): ja s'ha entrat per terminal ?><p class="mut">Terminal <?= (int)$aparell['em_ter'] ?> · <?= h($aparell['em_des']) ?></p><?php endif; ?>
 <?php if ($controlAparell && (!$aparell || $faltaMarcaAp())):   // 2.58 (l'usuari): en demanar l'alta, on entrarà aquest aparell
     $usPost = isset($_POST['usos']) ? (array)$_POST['usos'] : [$m === 'obrador' ? 'OBR' : 'OFI'];
     $botsL = []; try { $botsL = q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod'); } catch (Throwable $e) {} ?>
