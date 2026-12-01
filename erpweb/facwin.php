@@ -404,7 +404,7 @@ $fc = fw_ftp_cfg();
 ?>
 <?php // 2.155: carpetes «Paquets» i «Connexió FACWIN» (la fitxa FTP) ?>
 <?php // 2.264 (30/11/2026, l'usuari: «les carpetes: una és l'FTP i després les altres són Enviar i Recollir»): FTP · Enviar · Recollir ?>
-<div class="fwcarp" role="tablist"><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" class="on" data-c="paq">⬇ <?= h(t('Recollir')) ?></button><button type="button" data-c="cop">📂 <?= h(t('Entrar còpies')) ?></button></div><?php // 2.291 (01/12/2026, l'usuari: «la entrada de estos archivos está en la pantalla principal, ponla en una carpeta Entrar còpies»): els paquets de còpia de FACWIN (FAC…MMM) tenen la seva carpeta ?>
+<div class="fwcarp" role="tablist"><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" data-c="paq">⬇ <?= h(t('Recollir')) ?></button><button type="button" data-c="cop">📂 <?= h(t('Entrar còpies')) ?></button></div><?php // 2.291 (01/12/2026, l'usuari: «la entrada de estos archivos está en la pantalla principal, ponla en una carpeta Entrar còpies»): els paquets de còpia de FACWIN (FAC…MMM) tenen la seva carpeta ?>
 <?php // 2.157: ENVIAR DADES A LES BOTIGUES (com FACWIN): botigues, què s'envia (selector), període de tarifa, dates dels albarans, missatges
 require_once __DIR__ . '/inc/facwin_enviar.php';
 $eTen = []; try { $eTen = q('SELECT em_cod, em_nom, em_baja FROM t49ten ORDER BY em_cod'); } catch (Throwable $e) {}
@@ -526,7 +526,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   });
 })();
 </script>
-<form id="fitxa" class="fitxa fwact" onsubmit="return false" data-no-pregunta data-csrf="<?= h(csrf()) ?>">
+<form id="fitxa" class="fitxa fwact" hidden onsubmit="return false" data-no-pregunta data-csrf="<?= h(csrf()) ?>">
 <?php // 2.73 (l'usuari: «de rojo a verde los tres iconos: 1 copiar, 2 comprobar, 3 entrar») · 2.72 (l'usuari: «hacer 1 2 3, cuando esté un icono de traspaso en verde»; botons inactius mentre treballa) ?>
 <ol class="fwpassos" aria-label="<?= h(t('Passos')) ?>">
   <li id="fwp1" class="actiu"><span class="fwn">1</span><span class="fwic">⇄</span><?= h(t('Copiar')) ?></li>
