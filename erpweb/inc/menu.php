@@ -578,13 +578,13 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
         catch (Throwable $e) { error_log('erpweb obrador entrada: ' . $e->getMessage()); }
     }
     html_inici('Obrador', 'marc obrador' . ($p !== 'inici.php' ? ' obert' : ''));
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . '</span><span class="sp"></span>'
+    // 2.298 (01/12/2026, l'usuari, foto de la tauleta: «solo dejas los iconos y sacas todo el menú de arriba (Tabl · OBRADOR PA AIGUAFREDA...);
+    // el nombre del obrador solo en la línea de arriba, al lado de terminal»): fora el títol gran; el nom de l'obrador, a la barra
+    $obN = ''; if (!empty($_SESSION['obr'])) { try { $obN = trim((string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$_SESSION['obr']])['g_des'] ?? '')); } catch (Throwable $e) {} }
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . ($obN !== '' ? ' · 🏭 <b>' . h($obN) . '</b>' : '') . '</span><span class="sp"></span>'
        . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a>'
        . '<button type="button" class="obcur" id="obCur" data-csrf="' . h(csrf()) . '" title="' . h(t('Treballadors actius')) . '">👤 ' . h((string)($_SESSION['usuari'] ?? '—')) . '</button></header>';
-    // l'obrador triat en entrar (24/11/2026): el seu nom al costat del del terminal
-    $obN = ''; if (!empty($_SESSION['obr'])) { try { $r = q1('SELECT p.g_des, p.g_alm, m.g_des almd FROM proveed p LEFT JOIN almacen m ON m.g_cod = p.g_alm WHERE p.g_cod = ?', [(int)$_SESSION['obr']]);
-        if ($r) $obN = trim((string)$r['g_des']) . ((int)$r['g_alm'] ? ' · ' . t('Magatzem') . ' ' . (int)$r['g_alm'] . (trim((string)$r['almd']) !== '' ? ' ' . trim((string)$r['almd']) : '') : ''); } catch (Throwable $e) {} }
-    echo '<div class="obbotons"><h2 class="obnom">' . h((string)($tr['em_des'] ?? t('Obrador'))) . ($obN !== '' ? ' · 🏭 ' . h(trim($obN)) : '') . '</h2>';
+    echo '<div class="obbotons">';   // 2.298: sense el títol gran (h2.obnom); el nom de l'obrador és a la barra de dalt
     // 2.230 (l'usuari): Accés Obrador de la fitxa del treballador (trabajo.g_acob: '1' = no, per posició)
     $acob = ''; try { $acob = (string)(q1('SELECT g_acob FROM trabajo WHERE g_cod = ?', [(int)($_SESSION['treb'] ?? 0)])['g_acob'] ?? ''); } catch (Throwable $e) {}
     foreach (BOTONS_OBRADOR as $bi => [$t, $pg, $ic]) {
