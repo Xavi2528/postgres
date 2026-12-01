@@ -305,6 +305,18 @@ form.entobrador.obgrid{width:min(1100px,98vw);max-width:none}
 .obpin button:active{background:#ffe3b0}
 .obgrid .obdre input.actiu{outline:3px solid #e09a00}
 @media (max-width:760px){.obgrid .obcols{grid-template-columns:1fr}.obgrid .obdre{border-left:0;padding-left:0}}
+/* 2.297 (01/12/2026, l'usuari, foto de la tauleta: «la pantalla no se adapta al tablet»): pantalles baixes (tauleta 1280×800 amb la barra del
+   navegador): tot més compacte i el teclat numèric amb l'alçada que hi càpiga; la llista de treballadors fa scroll a dins */
+@media (max-height:860px){
+ form.entobrador.obgrid{margin-top:4px!important;margin-bottom:4px!important;padding-top:8px!important;padding-bottom:8px!important}
+ form.entobrador.obgrid h1{font-size:24px;margin:0 0 4px}
+ .obgrid .obdre{gap:3px}.obgrid .obdre label,.obgrid .obdre p{margin:0}
+ .obgrid .obdre input{font-size:20px;padding:4px 8px}
+ .obgrid .obdre button:not([data-k]){font-size:18px;padding:6px}
+ .obpin{gap:4px;margin-top:4px}
+ .obpin button{min-height:clamp(38px, calc((100vh - 340px) / 4), 66px);font-size:24px}
+ .obgrid .obesq{max-height:calc(100vh - 80px);overflow:auto}
+}
 </style>
 <script>
 (function () {
