@@ -226,6 +226,10 @@ $llista = terminals();
 $nou = isset($_GET['nou']);
 if ($nou) $c = (int)(max(array_keys($llista) ?: [0]) + 1);
 if ($nou && ($nN = (int)($_GET['num'] ?? 0)) > 0 && $nN <= 9999 && !isset($llista[$nN])) $c = $nN;   // 2.236: el número escrit a l'entrada
+// 2.284 (01/12/2026, l'usuari: «pongo terminal 2 y al desar no se crea»): un codi que encara no existeix (?c=2, o tornar d'un error en desar un
+// terminal nou) és un terminal NOU amb aquest codi; abans s'obria el primer terminal de la llista (el 1) i es desava damunt d'ell
+$cDem = (int)($_POST['em_ter'] ?? ($_GET['c'] ?? 0));
+if (!$nou && $cDem > 0 && $cDem <= 9999 && !isset($llista[$cDem]) && !q1('SELECT 1 x FROM terminal WHERE em_ter = ?', [$cDem])) { $nou = true; $c = $cDem; }
 $f = (!$nou && $c) ? (q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]) ?? null) : null;
 if (!$f && !$nou && $llista) { $c = (int)array_key_first($llista); $f = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]); }
 $f = $f ?? ['em_ter' => $c ?: 1, 'em_emp' => empresa_actual(), 'em_any' => (string)any_actual(), 'em_ser' => 'A', 'em_ser1' => 'A', 'em_bal' => 0, 'em_ofi' => 1, 'em_cal' => 1, 'em_rcie' => 1, 'em_clau' => ent_atzar(4)];
@@ -363,7 +367,7 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
  <form method="post" id="<?= $fid ?>r" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>"><input type="hidden" name="accio" value="rebutjar"></form>
  <script>(function () { var f = document.getElementById(<?= json_encode($fid) ?>), U = <?= json_encode(array_map('intval', array_keys($totsT))) ?>, id = <?= (int)$s['id'] ?>;
    function obre() { var n = parseInt(f.num.value, 10); if (!(n >= 1 && n <= 9999)) { f.num.focus(); f.num.select(); return; }
-     location.href = 'terminal.php?' + (U.indexOf(n) >= 0 ? 'c=' + n : 'nou=1&num=' + n) + '&sol=' + id; }
+     location.href = 'terminal.php?c=' + n + '&sol=' + id; }   // 2.284: el servidor sap si és nou o ja existeix
    f.querySelector('.obrF').onclick = obre; f.num.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); obre(); } });
    f.querySelector('.rebT').onclick = function () { window.erpPregunta(<?= json_encode(t('Rebutjar la petició d\'aquest aparell?')) ?>).then(function (si) { if (si) document.getElementById(<?= json_encode($fid . 'r') ?>).submit(); }); };
  })();</script>
