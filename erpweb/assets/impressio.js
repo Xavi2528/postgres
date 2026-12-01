@@ -42,6 +42,8 @@
   }
   function marc(url, doc) {
     if (!document.body || !potMarc(doc || docDe(window))) return null;
+    // 2.286 (01/12/2026, l'usuari: «la sigue mandando dos veces»): la mateixa adreça demanada dues vegades en 5 s (doble clic / doble toc) només s'imprimeix una vegada
+    if (url) { var ara = Date.now(); window.__f360marcs = window.__f360marcs || {}; if (ara - (window.__f360marcs[url] || 0) < 5000) return { close: function () {}, print: function () {}, document: document }; window.__f360marcs[url] = ara; }
     var f = document.createElement('iframe'); f.dataset.f360ocult = '1'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
     var q = dependenta(window); if (q) f.dataset.qui = q;
     f.style.cssText = 'position:fixed;left:-10000px;top:0;width:820px;height:1160px;border:0;opacity:0;pointer-events:none';
