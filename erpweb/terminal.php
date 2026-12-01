@@ -292,14 +292,17 @@ else finestra('Terminal', 'eines', array_values(array_filter([['desar', 'Accepta
 <fieldset class="caixeta solt"><legend><b>⚠ <?= h(t('Aparells esperant autorització')) ?> (<?= count($pendents) ?>)</b></legend>
 <?php foreach ($pendents as $s): $fid = 'sol' . (int)$s['id'];
       $jaT = (int)(q1('SELECT em_ter FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [$s['disp']])['em_ter'] ?? 0);   // l'aparell ja és un terminal
-      $s['ter_vol'] = (int)$s['ter_vol'] ?: $jaT; ?>
+      // 2.272 (01/12/2026, l'usuari: «el número de terminal lo dará la oficina»): les peticions de l'entrada (ENT) surten com a «Terminal nou»
+      // amb el número següent lliure ja escrit; l'Oficina el pot canviar o triar un terminal existent
+      $esEnt = (string)$s['tipus'] === 'ENT';
+      $s['ter_vol'] = (int)$s['ter_vol'] ?: ($esEnt ? 0 : $jaT); ?>
  <form method="post" class="fila sol" id="<?= $fid ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="sol" value="<?= (int)$s['id'] ?>">
   <span><b><?= h(sol_usos_txt($s)) ?></b><br>
    <?php if ($jaT): ?><small class="okmsg"><?= h(t('Aquest aparell ja és el terminal') . ' ' . $jaT . ': ' . t('s\'hi afegirà l\'ús.')) ?></small><br><?php endif; ?>
    <small><?= h(date('d/m/Y H:i', strtotime((string)$s['data']))) ?> · <?= h((string)$s['tipo']) ?> · IP <?= h((string)$s['ip']) ?><?= $s['usuari'] ? ' · ' . h($s['usuari']) : '' ?><?= $s['pc'] ? ' · ' . h($s['pc']) : '' ?></small></span>
   <label class="c"><span><?= h(t('Terminal')) ?></span><select name="desti"><option value="nou"><?= h(t('Terminal nou')) ?></option>
    <?php foreach ($totsT as $k => $v) echo '<option value="' . $k . '"' . ((int)$s['ter_vol'] === $k ? ' selected' : '') . '>' . $k . ' - ' . h($v) . ' (' . h(t($usos[$k] ?? '')) . ')</option>'; ?></select></label>
-  <label class="c"><span><?= h(t('Número')) ?></span><input name="num" inputmode="numeric" class="n" style="width:7ch" placeholder="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>" title="<?= h(t('Terminal nou: el número que vulguis (buit = el següent lliure)')) ?>"></label>
+  <label class="c"><span><?= h(t('Número')) ?></span><input name="num" inputmode="numeric" class="n" style="width:7ch" placeholder="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>"<?= $esEnt && !(int)$s['ter_vol'] ? ' value="' . (int)(max(array_keys($totsT) ?: [0]) + 1) . '"' : '' ?> title="<?= h(t('Terminal nou: el número que vulguis (buit = el següent lliure)')) ?>"></label>
   <label class="c"><span><?= h(t('Nom')) ?></span><input name="nom" maxlength="20" value="<?= h((string)$s['nom']) ?>" style="width:16ch"></label>
   <label class="c"><span><?= h(t('Núm. a la botiga')) ?></span><input name="tnum" inputmode="numeric" class="n" style="width:5ch" title="<?= h(t('Caixa de botiga: el número que surt a cada línia de tiquet (buit = el següent lliure)')) ?>"></label>
   <?php $sU = sol_usos($s);   // 2.58: el que s'ha marcat en demanar l'alta ?>

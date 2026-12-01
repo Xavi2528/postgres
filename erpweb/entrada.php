@@ -256,6 +256,7 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
  <dialog id="entDemD" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:420px"><form method="post" autocomplete="off">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="demanar"><input type="hidden" name="agpc" class="agpc">
   <h3 style="margin:0 0 8px">📨 Demanar entrada</h3>
+  <p class="entmut" style="margin:0 0 8px">El número de terminal i la contrasenya te'ls donarà l'Oficina.</p>
   <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;margin-bottom:8px">Empresa<select name="emp" id="entDemEmp" required style="font-size:18px;padding:6px 8px"><?php foreach ($empreses as $k => $tx) echo '<option value="' . h($k) . '"' . ((string)$k === $empPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
   <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;margin-bottom:8px">Centre de treball<select name="cen" id="entDemCen" required style="font-size:18px;padding:6px 8px"><option value="">— tria —</option><?php foreach ($centres as $k => $tx) echo '<option value="' . h($k) . '"' . ($k === $cenPre ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label>
   <label style="display:flex;flex-direction:column;gap:4px;font-weight:700">Nom d'aquest aparell (per saber qui és)<input name="nom" maxlength="20" placeholder="p. ex. TAULETA MOSTRADOR" style="font-size:18px;padding:6px 8px"></label>
