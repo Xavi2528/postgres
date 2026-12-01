@@ -202,10 +202,12 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['rec_llista', 'rec_ftp', 'rec
                     $n = basename(str_replace('\\', '/', (string)$x));
                     if (!preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $n)) continue;
                     $desti = $dirRebre . '/' . $n; $tmp = $desti . '.part';
+                    if (is_file($desti) || is_file($dirRebre . '/installats/' . $n) || is_file($dirRebre . '/anul/' . $n)) continue;   // 2.289: ja recollit
                     $mida = @ftp_size($con, $n);
                     if (!@ftp_get($con, $tmp, $n, FTP_BINARY) || ($mida > 0 && filesize($tmp) !== $mida)) { @unlink($tmp); $errs[] = $n; continue; }
                     rename($tmp, $desti);
-                    if (!@ftp_delete($con, $n)) $errs[] = $n . ' (' . t('no s\'ha pogut esborrar de l\'FTP') . ')';   // com FACWIN: esborra l'arxiu de l'FTP
+                    // 2.289 (01/12/2026, l'usuari: «al enviar y recibir no borra ficheros del FTP» · «no se han de borrar del FTP» · «del FTP solo es
+                    // lectura»): de l'FTP només es llegeix, no s'esborra mai (abans, com FACWIN, sí); el ja recollit no es torna a baixar
                     $fets[] = $n;
                 }
             } finally { @ftp_close($con); }
@@ -219,7 +221,7 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['rec_llista', 'rec_ftp', 'rec
             if (!copy($font, $dir . '/' . $nom)) throw new RuntimeException(t('No s\'ha pogut copiar el paquet.'));
             json_out(['ok' => 1]);
         }
-        if ($a === 'rec_anul') { unlink($font); registre('facwin_anular', $nom); json_out(['ok' => 1, 'llista' => fw_rebre_llista($dirRebre)]); }
+        if ($a === 'rec_anul') { if (!is_dir($dirRebre . '/anul')) mkdir($dirRebre . '/anul', 0770, true); rename($font, $dirRebre . '/anul/' . $nom); registre('facwin_anular', $nom); json_out(['ok' => 1, 'llista' => fw_rebre_llista($dirRebre)]); }   // 2.289: l'anul·lat es guarda (si no, es tornaria a baixar de l'FTP)
         if ($a === 'rec_fet') {   // instal·lat: es guarda a «instal·lats» (no torna a sortir a la llista)
             if (!is_dir($dirRebre . '/installats')) mkdir($dirRebre . '/installats', 0770, true);
             rename($font, $dirRebre . '/installats/' . $nom);

@@ -277,8 +277,10 @@ function rebre_ftp(?array $c = null): array {
         $n = basename(str_replace('\\', '/', $f));
         if (!preg_match('/^[TR]' . $tie . '.*\.mmm$/i', $n)) continue;
         $local = rebre_carpeta() . '/' . $n;
+        // 3.84: como no se borra del FTP, lo que ya se ha bajado (pendiente, puesto o a la papelera) no se vuelve a bajar
+        if (is_file($local) || is_file(rebre_carpeta('posats') . '/' . $n) || glob(rebre_carpeta() . '/*/' . $n)) continue;
         if (ftp_copiar($con, false, $n, $local . '.part', 'RECIBIENDO ' . $n) && (($sz = @ftp_size($con, $n)) < 0 || $sz === filesize($local . '.part'))) {
-            rename($local . '.part', $local); @ftp_delete($con, $n); $ok++;
+            rename($local . '.part', $local); $ok++;   // 3.84 (l'usuari: «del FTP solo es lectura»): ya no se borra del FTP
             ftp_log('REBUT ' . $n . ' (' . filesize($local) . ' bytes)');
         } else { @unlink($local . '.part'); $err = 'No se pudo descargar ' . $n . '.'; ftp_log('ERROR rebre: ' . $err); break; }
     }
