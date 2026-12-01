@@ -132,7 +132,12 @@
       avis(w, '🖨️ Enviant a ' + on + '...');
       var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || '');
       if (tria) { fd.append('ag', tria.ag); fd.append('impr', tria.imp); }
-      fd.append('html', html(w)); fd.append('text', text(w));
+      var hh = html(w), tt = text(w);
+      // 2.285 (01/12/2026, l'usuari: «yo envío una y salen dos»): el mateix document enviat dues vegades en 8 s només s'imprimeix una vegada
+      var clau = doc + '|' + hh.length + '|' + hh.slice(-400), dalt = window; try { dalt = window.top; dalt.__f360x = dalt.__f360x; } catch (e) { dalt = window; }
+      if (dalt.__f360darrer && dalt.__f360darrer.k === clau && Date.now() - dalt.__f360darrer.t < 8000) return;
+      dalt.__f360darrer = { k: clau, t: Date.now() };
+      fd.append('html', hh); fd.append('text', tt);
       fd.append('qui', dependenta(w));   // 2.161: a la caixa, la dependienta que hi ha posada
       return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
         if (r.ok) { avis(w, '🖨️ Enviat a ' + on); seguiment(w, r.id, on); return; }

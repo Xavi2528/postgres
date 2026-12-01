@@ -54,7 +54,8 @@ function qr2_str(string $v): string {
             while ($j < $n) { if ($v[$j] === "'") { if ($j + 1 < $n && $v[$j + 1] === "'") { $s .= "'"; $j += 2; continue; } break; } $s .= $v[$j++]; }
             $out .= mb_convert_encoding($s, 'UTF-8', 'Windows-1252'); $i = $j + 1; }
         elseif ($c === '#') { $j = $i + 1; $d = ''; while ($j < $n && ctype_digit($v[$j])) $d .= $v[$j++];
-            $out .= mb_convert_encoding(chr(((int)$d) & 255), 'UTF-8', 'Windows-1252'); $i = $j; }
+            // 2.285: #8364 és el codi Unicode (€), no un byte: abans sortia «¬»
+            $out .= (int)$d > 255 ? mb_chr((int)$d, 'UTF-8') : mb_convert_encoding(chr((int)$d), 'UTF-8', 'Windows-1252'); $i = $j; }
         else $i++;
     }
     return $out;
@@ -245,7 +246,7 @@ function qr2_html(array $arbre, array $docs, int $copies = 1): array {
                 $ctx = qr2_ctx($doc, $fila, $taules, $np + 1, $nPags);
                 $sum = function (string $ex) use ($doc, $taules, $np, $nPags) { $s = 0.0; foreach ($doc['linies'] as $f) $s += (float)qr2_expr($ex, qr2_ctx($doc, $f, $taules, $np + 1, $nPags), fn() => 0); return $s; };
                 if (in_array($b['t'], ['summary', 'pagefooter'], true) && $b['expr'] !== '' && !qr2_expr($b['expr'], $ctx, $sum)) continue;
-                $h .= qr2_banda($b['node'], $mL, $yb, $ctx, $sum, $fmt);
+                $h .= qr2_banda($b['node'], $mL, $yb, $ctx, $sum, $fmt, $ample, $alt);
             }
             $pagines[] = $h;
         }
@@ -274,13 +275,16 @@ function qr2_color(string $c): ?string {
     if (preg_match('/^-?\d+$/', $c) || preg_match('/^\$([0-9A-Fa-f]{6,8})$/', $c)) { $n = $c[0] === '$' ? hexdec(substr($c, -6)) : (int)$c; if ($n < 0) return null; return sprintf('#%02x%02x%02x', $n & 255, ($n >> 8) & 255, ($n >> 16) & 255); }
     return null;
 }
-function qr2_banda(array $b, float $x0, float $y0, callable $ctx, callable $sum, array $fmt): string {
+function qr2_banda(array $b, float $x0, float $y0, callable $ctx, callable $sum, array $fmt, float $pW = 0, float $pH = 0): string {
     $h = '';
     foreach ($b['f'] as $e) {
         $p = $e['p']; if (($p['Visible'] ?? '') === 'False') continue;
         $sv = array_map('floatval', (array)($p['Size.Values'] ?? []));
         if (count($sv) < 4) continue;
         [$hh, $l, $t, $w] = [$sv[0] / 10, $sv[1] / 10, $sv[2] / 10, $sv[3] / 10];
+        // 2.285 (01/12/2026, l'usuari: etiqueta 40×25 a la Godex més petita que la de FACWIN): el que queda fora del paper no es dibuixa
+        // (com FACWIN); si no, l'Edge feia el PDF encongint-ho tot perquè hi cabés
+        if (($pW > 0 && $x0 + $l >= $pW) || ($pH > 0 && $y0 + $t >= $pH)) continue;
         $st = sprintf('left:%.2fmm;top:%.2fmm;width:%.2fmm;height:%.2fmm;', $x0 + $l, $y0 + $t, $w, $hh);
         $c = $e['c'];
         if (stripos($c, 'Shape') !== false) {
@@ -334,7 +338,8 @@ function qr2_banda(array $b, float $x0, float $y0, callable $ctx, callable $sum,
         $estil = (string)($p['Font.Style'] ?? '');
         $al = ['taRightJustify' => 'right', 'taCenter' => 'center'][$p['Alignment'] ?? ''] ?? 'left';
         $css = $st . 'font-size:' . round($fs, 2) . 'pt;text-align:' . $al . ';';
-        if (!empty($p['Font.Name'])) $css .= 'font-family:"' . str_replace('"', '', (string)$p['Font.Name']) . '",Arial,sans-serif;';
+        // 2.285 (01/12/2026, etiquetes Godex): cometes simples; les dobles tancaven l'atribut style i es perdien negreta, mida i ample
+        if (!empty($p['Font.Name'])) $css .= "font-family:'" . str_replace(['"', "'"], '', (string)$p['Font.Name']) . "',Arial,sans-serif;";
         if (stripos($estil, 'fsBold') !== false) $css .= 'font-weight:700;'; if (stripos($estil, 'fsItalic') !== false) $css .= 'font-style:italic;';
         if (stripos($estil, 'fsUnderline') !== false) $css .= 'text-decoration:underline;';
         if (($col = qr2_color((string)($p['Font.Color'] ?? 'clBlack'))) && $col !== '#000') $css .= 'color:' . $col . ';';
