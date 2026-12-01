@@ -111,6 +111,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             ex("UPDATE terminal_sol SET emp = ?, adm = ? WHERE disp = ? AND tipus = 'ENT' AND estat = 'P'", [$emp, $cen === 'adm' ? 1 : 0, $disp]);
             setcookie('f360_emp', $emp, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
             setcookie('f360_cen', $cen, ['expires' => time() + 10 * 365 * 86400, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
+            // 2.276 (l'usuari: «cuando llegue al terminal, borra la información anterior y pone la nueva»): en demanar entrada, fora el número
+            // de terminal i el pas d'avui que tenia aquest aparell; quan l'Oficina l'envia, s'hi posen els nous (ent_marcar en entrar)
+            foreach (['f360_term', 'f360_ent'] as $ck) { setcookie($ck, '', ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); unset($_COOKIE[$ck]); }
             registre('terminal_demanat', 'entrada · ' . ($nom !== '' ? $nom : aparell_tipus()));
             header('Location: entrada.php'); exit;
         }
@@ -129,6 +132,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $fitxa = $teMestra && (isset($_GET['fitxa']) || ($_POST['a'] ?? '') === 'fitxa');
 $sol = $fitxa ? null : $solMeva();
 $espera = $sol && $sol['estat'] === 'P';
+if ($espera) $numPre = 0;   // 2.276: mentre espera, no surt el número de terminal d'abans (el donarà l'Oficina)
 // 2.271 (01/12/2026, l'usuari: «al entrar un nuevo terminal la tienda no sale en el desplegable; han de estar todas activas»): una data de baixa
 // buida, «0000-00-00» o de FACWIN (1899/1900) no és baixa; només ho és una data de veritat d'avui o d'abans
 $botigues = []; try { $botigues = q("SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 AND NOT (COALESCE(em_baja, '1000-01-01') > '1901-01-01' AND em_baja <= CURDATE()) ORDER BY em_cod"); } catch (Throwable $e) { try { $botigues = q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod'); } catch (Throwable $e2) {} }
