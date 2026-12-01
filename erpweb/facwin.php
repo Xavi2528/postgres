@@ -568,6 +568,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   <span id="fwestat" class="fwestat" aria-live="polite"></span>
 </div>
 <p class="nota"><?= h(t('Només entra el que falta: el que ja hi és (mateixa clau) no es toca. Albarans, factures, diari i la resta de documents: només des de la data (buida = tots). Clients, articles i la resta de fitxers: tots els que falten.')) ?></p>
+<div id="fwfets"></div><style>.fwfet{display:inline-block;margin:4px 8px 4px 0;padding:8px 16px;border-radius:8px;background:#c8f0cc;border:2px solid #2e7d32;color:#000;font-weight:700;font-size:16px}</style>
 <div id="fwllista" class="fwllista"></div>
 </form>
 <script>
@@ -709,7 +710,8 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   async function recorre(accio, renum, sobre) {
     if (!paquets.length) { avisa(T.cap, true); return 0; }
     var des = document.getElementById('fwdes').value, any = document.getElementById('fwany').value, suma = 0;
-    for (var p of paquets) for (var t of p.taules) {
+    var fets = document.getElementById('fwfets'); if (accio === 'entrar') fets.innerHTML = '';
+    for (var p of paquets) { var sumaP = 0; for (var t of p.taules) {
       if (!t.desti) continue;
       if (accio === 'entrar' && ((!t.falten && !(renum && t.dif) && !(sobre && t.rep)) || t.no)) continue;   // 2.71: les taules desmarcades no entren · 2.265: matxacar
       t.filtrades = 0; t.falten = 0; t.dif = 0; t.difap = 0; t.rep = 0; if (accio === 'entrar') t.entrades = 0; t.estat = '…'; pinta();
@@ -719,7 +721,12 @@ $dema = date('Y-m-d', strtotime('+1 day'));
         var j = await post({ a: accio, nom: p.nom, f: t.f, des: des, any: any, off: off, renum: renum ? 1 : 0, sobre: sobre ? 1 : 0 });
         t.filtrades += j.filtrades; t.falten += j.falten; t.rep += j.rep || 0; t.dif += j.dif || 0; t.difap += j.difap || 0; if (accio === 'entrar') t.entrades += j.entrades + (j.actualitzades || 0); off = j.off || 0; fi = !!j.fi;
       }
-      t.estat = accio === 'entrar' ? 'fet' : (t.falten || t.dif || t.rep ? '' : 'aldia'); suma += accio === 'entrar' ? t.entrades : t.falten + (t.dif || 0) + (t.rep || 0); pinta();
+      t.estat = accio === 'entrar' ? 'fet' : (t.falten || t.dif || t.rep ? '' : 'aldia'); suma += accio === 'entrar' ? t.entrades : t.falten + (t.dif || 0) + (t.rep || 0); if (accio === 'entrar') sumaP += t.entrades; pinta();
+    }
+      // 2.294 (01/12/2026, l'usuari: «ha de avisar cada tienda que hace, poner un letrero: ya está en verde tienda 2»)
+      if (accio === 'entrar') { var dv = document.createElement('div'); dv.className = 'fwfet';
+        dv.textContent = '✔ ' + <?= json_encode(t('Ja està'), JSON_UNESCAPED_UNICODE) ?> + ': ' + (p.botiga != null ? <?= json_encode(t('Botiga'), JSON_UNESCAPED_UNICODE) ?> + ' ' + p.botiga : p.nom) + ' · ' + sumaP + ' ' + <?= json_encode(t('files entrades'), JSON_UNESCAPED_UNICODE) ?>;
+        fets.appendChild(dv); }
     }
     return suma;
   }
