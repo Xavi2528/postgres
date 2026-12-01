@@ -67,7 +67,15 @@ body.login .lrow button{flex:0 0 auto;margin:6px 0;font-size:20px;padding:10px 2
 
 /* ===== Pantalla de caja (distribucion como el TPV original) ===== */
 main.wide{max-width:none;margin:4px 6px;padding:0}
-.pos{display:grid;grid-template-columns:minmax(340px,38%) minmax(0,1fr);gap:6px;height:calc(100vh - 52px);min-height:600px;user-select:none;-webkit-user-select:none}
+.pos{display:grid;grid-template-columns:minmax(340px,38%) minmax(0,1fr);gap:6px;height:calc(100vh - 52px);height:calc(100dvh - 52px);min-height:420px;user-select:none;-webkit-user-select:none}
+/* 3.77 (01/12/2026, l'usuari: «con la tablet está cortado por abajo, no salen los iconos de SALIR y COBRAR»): a la tauleta l'alçada visible és menor (barra del navegador);
+   s'usa l'alçada que es veu de debò (dvh) i, si la pantalla és baixa, els botons s'encongeixen perquè hi càpiga tot */
+@media (min-width:901px) and (max-height:780px){
+  .keys{height:clamp(150px,30vh,250px);grid-auto-rows:minmax(34px,1fr)}.k{font-size:26px}.k.fx .ic{font-size:18px}
+  .rowtot{height:52px}.fx.total{font-size:28px}.fx .ic{font-size:20px}
+  .tkt{min-height:60px}.band{height:28px;font-size:17px}
+  .bottom{height:60px}.groups .bt{min-height:50px}.grid5{grid-auto-rows:minmax(50px,1fr)}.bt img{max-height:34px}
+}
 .pos .L,.pos .R{display:flex;flex-direction:column;min-height:0;gap:4px}
 .pos button{font-family:inherit;color:inherit;padding:0;border-radius:0}
 .hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#333;padding:0 4px;min-height:22px;white-space:nowrap;overflow:hidden}
