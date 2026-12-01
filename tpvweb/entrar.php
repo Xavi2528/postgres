@@ -162,6 +162,14 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
                 : 'El aparato se ha dado de alta, pero no sale como caja activa de esta tienda: mira en la Oficina › Empresa › Terminal que tenga marcada «Caixa de botiga» y la tienda.';
             unset($_SESSION['ent_auth_disp'], $_SESSION['ent_ok']);
         }
+        // 3.82 (01/12/2026, l'usuari, captura de «Pedir el alta»: «esta pantalla ya no ha de existir, bórrala; la pantalla que es para entrar es más
+        // moderna»): un aparell que no és caixa d'aquesta botiga va a l'entrada nova (número de terminal + contrasenya); ja no es demana l'alta aquí
+        // (el terminal de «Totes les botigues» encara tria la botiga aquí; només hi va l'aparell que no és cap caixa)
+        $teCaixa = false; if (!$entTie) { $s = $pdG->prepare("SELECT 1 FROM `$bdG`.terminal WHERE em_disp = ? AND em_tpv = 1 LIMIT 1"); $s->execute([$dispG]); $teCaixa = (bool)$s->fetch(); }
+        if (!$entTie && !$teCaixa) {
+            unset($_SESSION['ent_tie']);
+            echo '<!doctype html><meta charset="utf-8"><script>(window.top || window).location.href = "../erpweb/entrada.php?canvi=1";</script><a href="../erpweb/entrada.php?canvi=1">Entrada</a>'; exit;
+        }
         if (!$entTie) {
             $gate = 'botiga';
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pas'])) {
@@ -217,7 +225,7 @@ if ($emp && $tiendas && nombre_base_ok($bdG) && array_filter($tiendas, fn($t) =>
                         header('Location: entrar.php?e=' . rawurlencode($slug)); exit;
                     }
                 }
-                elseif ($pas === 'botiga') { $gate = 'nom'; }
+                elseif ($pas === 'botiga') { $gErr = 'Este terminal no es caja de la tienda ' . (int)$gTie['codigo'] . '. Escribe la tienda de este terminal.'; }   // 3.82: ja no es demana l'alta
                 elseif ($pas === 'demanar') {
                     $pc = mb_substr(trim((string)($_POST['ter_pc'] ?? '')), 0, 40);
                     if ($pc === '') { $gate = 'nom'; $gErr = 'Escribe el nombre del terminal.'; }
