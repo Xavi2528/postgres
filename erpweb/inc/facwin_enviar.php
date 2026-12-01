@@ -129,6 +129,30 @@ function fw_env_paquet(int $tie, array $on, int $per, string $des, string $fin, 
     return [$nomP, mmm_paquete($fich), $resum, $avisos, $msgEnv];
 }
 
+/** 2.288 (01/12/2026, l'usuari: «no troba la carpeta TPVWIN ni CENTRAL»): entra a la carpeta com FACWIN (Recibe.pas: ChangeDir('\CENTRAL')):
+ *  tal com està escrita, amb «\» com FACWIN, amb «/», relativa a on deixa l'FTP en entrar, sense distingir majúscules i un nivell més avall
+ *  (p. ex. /httpdocs/CENTRAL). Torna true si hi ha entrat. */
+function fw_ftp_entrar($con, string $dir): bool {
+    $rel = trim(str_replace('\\', '/', $dir), '/ ');
+    if ($rel === '') return true;
+    $ini = @ftp_pwd($con) ?: '/';
+    foreach (array_unique([$dir, '\\' . str_replace('/', '\\', $rel), $rel, '/' . $rel]) as $d) { if ($d !== '' && @ftp_chdir($con, $d)) return true; @ftp_chdir($con, $ini); }
+    $noms = function () use ($con): array { $l = @ftp_nlist($con, '.'); if ($l === false) $l = @ftp_nlist($con, ''); return array_values(array_filter(array_map(fn($x) => basename(str_replace('\\', '/', (string)$x)), $l ?: []), fn($x) => $x !== '.' && $x !== '..')); };
+    $ci = function () use ($con, $rel, $noms): bool {
+        $ini = @ftp_pwd($con) ?: '/';
+        foreach (explode('/', $rel) as $p) { $ok = false; foreach ($noms() as $f) if (strcasecmp($f, $p) === 0 && @ftp_chdir($con, $f)) { $ok = true; break; } if (!$ok) { @ftp_chdir($con, $ini); return false; } }
+        return true;
+    };
+    if ($ci()) return true;
+    foreach ($noms() as $sub) { if (!@ftp_chdir($con, $sub)) continue; if ($ci()) return true; @ftp_chdir($con, $ini); }
+    return false;
+}
+/** El que hi ha a la carpeta on deixa l'FTP en entrar (per dir-ho quan no es troba la carpeta). */
+function fw_ftp_que_hi_ha($con): string {
+    $l = @ftp_nlist($con, '.'); if ($l === false) $l = @ftp_nlist($con, '');
+    $l = array_values(array_filter(array_map(fn($x) => basename(str_replace('\\', '/', (string)$x)), $l ?: []), fn($x) => $x !== '.' && $x !== '..'));
+    return ' ' . (@ftp_pwd($con) ?: '/') . ': ' . ($l ? implode(', ', array_slice($l, 0, 20)) : '(buida o no es veu: prova de canviar el mode passiu)');
+}
 /** Puja el paquet a l'FTP (carpeta Rebre de la connexió, \TPVWIN). Si no acaba, l'esborra de l'FTP (com FACWIN). */
 function fw_env_ftp(array $c, string $nom, string $dades): void {
     if ($c['host'] === '') throw new RuntimeException('Falta la connexió FACWIN (carpeta Connexió FTP).');
@@ -139,9 +163,8 @@ function fw_env_ftp(array $c, string $nom, string $dades): void {
         if (!@ftp_login($con, $c['usuario'], $c['clave'])) throw new RuntimeException('El servidor FTP no accepta l\'usuari o la clau.');
         if (defined('FTP_USEPASVADDRESS')) @ftp_set_option($con, FTP_USEPASVADDRESS, false);
         @ftp_pasv($con, (bool)$c['pasivo']);
-        $dir = (string)($c['carpeta_rebre'] ?: '/TPVWIN'); $rel = trim(str_replace('\\', '/', $dir), '/ '); $ok = $rel === '';
-        foreach ([$dir, $rel, '/' . $rel] as $dd) if (!$ok && $dd !== '' && @ftp_chdir($con, $dd)) $ok = true;
-        if (!$ok) throw new RuntimeException('No es troba la carpeta ' . $dir . ' a l\'FTP.');
+        $dir = (string)($c['carpeta_rebre'] ?: '/TPVWIN');
+        if (!fw_ftp_entrar($con, $dir)) throw new RuntimeException('No es troba la carpeta ' . $dir . ' a l\'FTP. Hi ha a' . fw_ftp_que_hi_ha($con));
         $tmp = tmpfile(); fwrite($tmp, $dades); rewind($tmp);
         if (!@ftp_fput($con, $nom, $tmp, FTP_BINARY)) { @ftp_delete($con, $nom); throw new RuntimeException('No s\'ha pogut pujar ' . $nom . '.'); }
         fclose($tmp);

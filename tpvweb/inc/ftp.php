@@ -115,7 +115,7 @@ function ftp_entrar($con, string $dir): bool {
     $dir = trim(str_replace('\\', '/', $dir));
     $ini = @ftp_pwd($con) ?: '/';
     $rel = trim($dir, '/');
-    foreach (array_unique([$dir, $rel, '/' . $rel]) as $d) {
+    foreach (array_unique([$dir, '\\' . str_replace('/', '\\', $rel), $rel, '/' . $rel]) as $d) {   // 3.83: també «\CENTRAL», com el tpvwin
         if ($d !== '' && @ftp_chdir($con, $d)) return true;
         @ftp_chdir($con, $ini);
     }

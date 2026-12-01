@@ -132,9 +132,8 @@ function fw_ftp_provar(array $c): string {
         if (!@ftp_login($con, $c['usuario'], $c['clave'])) { @ftp_close($con); throw new RuntimeException(t('El servidor FTP no accepta l\'usuari o la clau.')); }
         if (defined('FTP_USEPASVADDRESS')) @ftp_set_option($con, FTP_USEPASVADDRESS, false);
         @ftp_pasv($con, (bool)$c['pasivo']);
-        $rel = trim(str_replace('\\', '/', (string)$dir), '/ '); $ok = $rel === '';
-        foreach ([$dir, $rel, '/' . $rel] as $dd) if (!$ok && $dd !== '' && @ftp_chdir($con, $dd)) $ok = true;
-        if (!$ok) { $l = @ftp_nlist($con, '.') ?: []; @ftp_close($con); throw new RuntimeException(t('No es troba la carpeta') . ' ' . $dir . '.' . ($l ? ' ' . t('Hi ha') . ': ' . implode(', ', array_map('basename', array_slice($l, 0, 15))) : '')); }
+        require_once __DIR__ . '/inc/facwin_enviar.php';
+        if (!fw_ftp_entrar($con, (string)$dir)) { $hi = fw_ftp_que_hi_ha($con); @ftp_close($con); throw new RuntimeException(t('No es troba la carpeta') . ' ' . $dir . '. ' . t('Hi ha a') . $hi); }
         $n = count(array_filter(@ftp_nlist($con, '.') ?: [], fn($x) => !in_array(basename((string)$x), ['.', '..'], true)));
         $out[] = $q . ': ' . (@ftp_pwd($con) ?: '/') . ' (' . $n . ' ' . t('fitxers') . ')';
         @ftp_close($con);
@@ -197,9 +196,8 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['rec_llista', 'rec_ftp', 'rec
                 if (!@ftp_login($con, $c['usuario'], $c['clave'])) throw new RuntimeException(t('El servidor FTP no accepta l\'usuari o la clau.'));
                 if (defined('FTP_USEPASVADDRESS')) @ftp_set_option($con, FTP_USEPASVADDRESS, false);
                 @ftp_pasv($con, (bool)$c['pasivo']);
-                $rel = trim(str_replace('\\', '/', $dirF), '/ '); $ok = $rel === '';
-                foreach ([$dirF, $rel, '/' . $rel] as $dd) if (!$ok && $dd !== '' && @ftp_chdir($con, $dd)) $ok = true;
-                if (!$ok) throw new RuntimeException(t('No es troba la carpeta') . ' ' . $dirF . '.');
+                require_once __DIR__ . '/inc/facwin_enviar.php';
+                if (!fw_ftp_entrar($con, $dirF)) throw new RuntimeException(t('No es troba la carpeta') . ' ' . $dirF . '. ' . t('Hi ha a') . fw_ftp_que_hi_ha($con));
                 foreach (@ftp_nlist($con, '.') ?: [] as $x) {
                     $n = basename(str_replace('\\', '/', (string)$x));
                     if (!preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $n)) continue;
