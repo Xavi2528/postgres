@@ -59,6 +59,19 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     </div>
   </section>
 </div>
+<script>
+// 3.78 (01/12/2026, l'usuari: «la pantalla del tablet es 1300 x 800, adapta el TPV a esta medida cuando se entra»): en entrar (i si canvia la
+// mida o es gira) la caixa es fa exactament de l'alçada que queda visible sota la barra de dalt, perquè SORTIR i COBRAR es vegin sempre
+(function () {
+  var pos = document.getElementById('pos');
+  function ajusta() {
+    if (innerWidth <= 900) { pos.style.height = ''; return; }
+    // innerHeight (no visualViewport): si surt el teclat de la tauleta, la caixa no s'encongeix
+    pos.style.height = Math.max(380, Math.floor(innerHeight - (pos.getBoundingClientRect().top + window.scrollY) - 4)) + 'px';
+  }
+  addEventListener('resize', ajusta); addEventListener('orientationchange', function () { setTimeout(ajusta, 300); }); addEventListener('load', ajusta); ajusta();
+})();
+</script>
 
 <div class="modal" id="mCaj"><div class="box"><div class="sortir" id="cajCerrar"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="cajTit">¿Quién atiende?</h2><div id="cajList"></div></div></div>
 <div class="modal" id="mPres"><div class="box"><div class="sortir"><button type="button" id="presCerrar">🚪 SORTIR</button></div><h2>Presència</h2><p>Toca tu nombre para fichar la <b>entrada</b> o la <b>salida</b>.</p><div id="presList"></div><p id="presMsg" style="font-weight:bold"></p></div></div>
