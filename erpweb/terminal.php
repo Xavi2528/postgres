@@ -169,7 +169,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!empty($_POST['treure_aparell'])) ex('UPDATE terminal SET em_disp = NULL WHERE em_ter = ?', [$c]);   // l'aparell haurà de tornar a triar terminal
         term_un_mare($c);
         ex("UPDATE terminal SET em_clau = ? WHERE em_ter = ? AND TRIM(COALESCE(em_clau, '')) = ''", [ent_atzar(4), $c]);   // 2.236: sempre amb contrasenya
+        // 2.275 (l'usuari): enviar la fitxa a l'aparell que espera → aquest aparell passa a ser el terminal i la seva entrada mostra el número i la contrasenya
+        $envS = (int)($_POST['enviar_sol'] ?? 0) ? q1("SELECT * FROM terminal_sol WHERE id = ? AND estat = 'P'", [(int)$_POST['enviar_sol']]) : null;
+        if ($envS) {
+            $tT = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]);
+            if (!$tT || ent_tipus($tT) === '') throw new RuntimeException('Per enviar-lo a l\'aparell, marca on entra el terminal (Caixa de botiga, Obrador, Oficina o ⭐ Administrador).');
+            ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$envS['disp'], $c]);   // un aparell = un terminal
+            ex('UPDATE terminal SET em_disp = ?, em_tipo = ?, em_ip = ?, em_ult = ? WHERE em_ter = ?', [$envS['disp'], $envS['tipo'], $envS['ip'], $envS['data'], $c]);
+            if (!empty($envS['pc'])) ex('UPDATE terminal SET em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?', [$envS['pc'], $c]);
+            ex("UPDATE terminal_sol SET estat = 'A', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), (int)$envS['id']]);
+        }
         db()->commit();
+        if ($envS) { registre('terminal_enviat', 'terminal ' . $c . ' → aparell ' . trim((string)$envS['nom'])); header('Location: terminal.php?c=' . $c . '&enviat=1'); exit; }
         if ($entF) {   // 2.236: des de l'entrada (llau mestra): aquest aparell entra ara com aquest terminal
             $tE = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]);
             if (!$tE || ent_tipus($tE) === '') throw new RuntimeException('Desat. Ara marca on entra aquest terminal (Caixa de botiga, Obrador, Oficina o ⭐ Administrador) i torna a desar.');
@@ -184,7 +195,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 if (isset($_GET['autoritzat'])) $msg = t('Aparell autoritzat: ja pot entrar.'); if (isset($_GET['rebutjat'])) $msg = t('Sol·licitud rebutjada.');
 terminals_pendents();   // resol les que ja no cal (aparell que ja té el permís) i les caducades
 $pendents = []; try { $pendents = q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' ORDER BY s.data"); } catch (Throwable $e) {}
-if (isset($_GET['desat'])) $msg = t('Terminal desat.'); if (isset($_GET['esborrat'])) $msg = t('Terminal esborrat') . ': ' . (int)$_GET['esborrat'];
+if (isset($_GET['desat'])) $msg = t('Terminal desat.'); if (isset($_GET['enviat'])) $msg = t('Terminal desat i enviat a l\'aparell que esperava: ja li surt el número i la contrasenya.'); if (isset($_GET['esborrat'])) $msg = t('Terminal esborrat') . ': ' . (int)$_GET['esborrat'];
 if (isset($_GET['mestra'])) $msg = t('Contrasenya mestra dels terminals canviada.');
 if (isset($_GET['tret'])) $msg = t('Aparell tret del terminal') . ' ' . (int)$_GET['tret'] . '.';
 $vLlista = isset($_GET['llista']) || ($_POST['accio'] ?? '') === 'treure_llista';   // vista «Llista d'aparells»
@@ -246,7 +257,7 @@ if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', '
 // 25/11/2026 (l'usuari): fora la icona verda de Desar (no feia res: es desa amb el botó de la fitxa) i la darrera icona, «Veure terminals» (la llista d'aparells)
 // 2.266 (30/11/2026, l'usuari: «en cangirabent no me deja grabar el terminal: se ha de sacar el más y poner el aceptar»): fora el + (Alta Terminal;
 // l'alta es fa escrivint un número nou o des de l'entrada) i, al seu lloc, ✔ Acceptar que desa la fitxa
-else finestra('Terminal', 'eines', array_values(array_filter([['desar', 'Acceptar (desar el terminal)', 'submit:desar'], ['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
+else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal nou', $entF ? null : 'id:bnouT'], ['desar', 'Acceptar (desar el terminal)', 'submit:desar'],['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
     ['imprimir', 'Impressores del terminal', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:bimpter' : null],   // 2.159 (l'usuari): una pantalla on hi càpiga tot
     $bActius, es_administrador() ? ['clau_term', 'Contrasenya mestra dels terminals', 'id:bmestraT'] : null,
     ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
@@ -387,6 +398,16 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
         $f['em_emp'] = trim((string)($f['em_emp'] ?? '')) ?: empresa_actual(); ?>
   <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input name="em_ter" value="<?= (int)$f['em_ter'] ?>" class="n" style="width:6ch"<?= $nou ? ' autofocus' : ' readonly' ?>></label>
    <label class="c"><span><b><?= h(t('Empresa')) ?></b></span><select name="em_emp" id="em_emp" required style="font-weight:700"><?php foreach ($emps as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((string)$k === $f['em_emp'] ? ' selected' : '') . '>' . h($v) . '</option>'; ?></select></label></div>
+  <?php // 2.275 (01/12/2026, l'usuari: «terminal nuevo: pedirá el código, rellenaremos la ficha y se la enviaremos con un letrero al terminal que está
+        // esperando: eres el terminal nº X y tu contraseña para entrar es XXXX»): aparells que esperen (han tocat «Demanar entrada») → s'hi envia en desar
+        $espEnv = array_values(array_filter($pendents, fn($s) => (string)$s['tipus'] === 'ENT'));
+        if ($espEnv && ($nou || empty($f['em_disp']))): $selEnv = count($espEnv) === 1 ? (int)$espEnv[0]['id'] : (int)($_POST['enviar_sol'] ?? 0); ?>
+  <div class="fila" style="background:#fff8ea;border:2px solid #c9a46b;border-radius:6px;padding:6px 8px;margin:4px 0">
+   <label class="c" style="flex:1"><span><b>📨 <?= h(t('Enviar a l\'aparell que espera')) ?></b></span><select name="enviar_sol" style="font-weight:700"><option value=""><?= h(t('— cap (només desar) —')) ?></option>
+   <?php foreach ($espEnv as $s) { $cenS = $s['tienda'] !== null ? t('Botiga') . ' ' . (int)$s['tienda'] . ' ' . trim((string)($s['em_nom'] ?? '')) : (!empty($s['adm']) ? t('Administració') : implode(',', sol_usos($s)));
+     echo '<option value="' . (int)$s['id'] . '"' . ((int)$s['id'] === $selEnv ? ' selected' : '') . '>' . h(trim((string)$s['nom']) . ' · ' . $cenS . ' · ' . date('d/m H:i', strtotime((string)$s['data'])) . ' · ' . (string)$s['tipo']) . '</option>'; } ?></select></label>
+   <small class="mut" style="flex-basis:100%"><?= h(t('En desar, a l\'aparell li sortirà: «Ets el terminal nº … i la teva contrasenya per entrar és …», i entrarà; després posarà el seu usuari i contrasenya.')) ?></small></div>
+  <?php endif; ?>
   <?= f_txt('em_des', 'Nom', $f, 20, 30, $nou ? '' : ' autofocus') ?>
   <?= f_txt('em_usu', 'Usuari', $f, 40, 40) ?>
   <div class="fila"><?= f_txt('em_any', 'Any', $f, 5, 6) ?></div>
@@ -523,6 +544,22 @@ if ($tImp):
   });
 })();
 </script>
+<?php // 2.275 (l'usuari): «Terminal nou» demana el codi i obre la fitxa buida amb aquest codi ?>
+<div id="nouM" class="nrep" hidden><form autocomplete="off"><b style="color:#000">➕ <?= h(t('Terminal nou')) ?></b><p><?= h(t('Codi del terminal nou')) ?>
+ (<?= h(t('lliures a partir del')) ?> <?= (int)(max(array_keys($llista) ?: [0]) + 1) ?>)</p>
+ <input id="nouIn" inputmode="numeric" maxlength="4" value="<?= (int)(max(array_keys($llista) ?: [0]) + 1) ?>" style="width:8ch;font-size:22px;font-weight:800">
+ <p id="nouErr" class="err"></p>
+ <p><button type="submit">✔ <?= h(t('Continuar')) ?></button> <button type="button" class="sec" id="nouNo"><?= h(t('Cancel·lar')) ?></button></p></form></div>
+<script>(function () {
+  var b = document.getElementById('bnouT'), M = document.getElementById('nouM'), I = document.getElementById('nouIn'), U = <?= json_encode(array_map('intval', array_keys($llista))) ?>;
+  if (!b || !M) return;
+  b.addEventListener('click', function () { M.hidden = false; document.getElementById('nouErr').textContent = ''; setTimeout(function () { I.focus(); I.select(); }, 30); });
+  document.getElementById('nouNo').onclick = function () { M.hidden = true; };
+  M.querySelector('form').onsubmit = function (e) { e.preventDefault(); var n = parseInt(I.value, 10);
+    if (!(n >= 1 && n <= 9999)) { document.getElementById('nouErr').textContent = <?= json_encode(t('El codi ha de ser de 1 a 9999.')) ?>; return; }
+    if (U.indexOf(n) >= 0) { document.getElementById('nouErr').textContent = <?= json_encode(t('Aquest codi ja és d\'un terminal: tria\'n un altre.')) ?>; return; }
+    location.href = 'terminal.php?nou=1&num=' + n; };
+})();</script>
 <div id="esbM" class="nrep" hidden><form autocomplete="off"><b id="esbTit"></b><p id="esbTx"></p>
  <input type="text" class="pwd" id="esbIn" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:14em;font-size:18px">
  <p><button type="submit">✔ <?= h(t('Continuar')) ?></button> <button type="button" class="sec" id="esbNo"><?= h(t('Cancel·lar')) ?></button></p></form></div>

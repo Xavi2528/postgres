@@ -266,7 +266,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
   <p style="text-align:right;margin:12px 0 0"><button type="button" class="entsec" style="width:auto;margin:0" onclick="this.closest('dialog').close()">Cancel·lar</button> <button class="entbtn" style="width:auto">Enviar</button></p>
  </form></dialog>
  <div class="entfin" id="entFin" hidden><div><p style="font-size:20px;font-weight:800;margin:0 0 6px">✔ L'Oficina ha acceptat el terminal</p>
-  <p style="margin:0">Terminal</p><p class="xif" id="entFinT"></p><p style="margin:0">Contrasenya</p><p class="xif" id="entFinC"></p>
+  <?php // 2.275 (l'usuari: «tiene que salir un letrero que diga: eres el terminal nº XXX y tu contraseña para entrar es XXXX») ?>
+  <p style="margin:0;font-size:19px">Ets el terminal nº</p><p class="xif" id="entFinT"></p><p style="margin:0;font-size:19px">i la teva contrasenya per entrar és</p><p class="xif" id="entFinC"></p>
   <p class="entmut" style="margin:0 0 10px">Apunta-te-la: la demanarà cada dia.</p><button type="button" class="entbtn" id="entFinB">Entrar ⏎</button></div></div>
  <script>
  (function () {
