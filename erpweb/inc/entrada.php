@@ -48,6 +48,8 @@ function ent_mestra_term_posar(string $v, string $per): void {
  *  (cangirabent.es: les botigues reals encara no tenen contrasenyes de terminal). Es canvia a la icona de la clau d'Empresa › Terminal. */
 // 2.242 (30/11/2026, l'usuari: «piensa que Can Girabent también está en pruebas»): activada per defecte a tots els dominis
 function ent_host_defecte(): string { return '1'; }
+/** 2.302 (l'usuari): TERMINAL MESTRE per arreglar coses: número 2528 + llau mestra → Oficina. No pot ser cap terminal de veritat. */
+const TERM_MESTRE = 2528;
 /** 2.243 (30/11/2026, l'usuari: «en la empresa Riera no se ha creado ningún usuario y no deja entrar, se ha quedado en un bucle; cuando no hay
  *  ningún usuario se tendría de dejar entrar sin contraseña para crear el primero»): empresa acabada de crear. Sense cap terminal no es demana
  *  l'entrada per terminal; sense terminals NI treballadors, a l'Oficina s'entra sense contrasenya per crear el primer treballador. */
@@ -142,6 +144,7 @@ function ent_marcar(array $t, string $agentPc = '', string $emp = '', string $ce
 function ent_desar_fitxa(array $p, string $agentPc = ''): int {
     ent_taules();
     $c = (int)($p['num'] ?? 0); if ($c < 1 || $c > 9999) throw new RuntimeException('El número de terminal ha de ser de 1 a 9999.');
+    if ($c === TERM_MESTRE) throw new RuntimeException('El ' . TERM_MESTRE . ' és el terminal mestre: tria un altre número.');
     $nom = mb_substr(trim((string)($p['nom'] ?? '')), 0, 20); if ($nom === '') $nom = 'Terminal ' . $c;
     $rep = terminal_nom_repetit($nom, $c); if ($rep) throw new RuntimeException('Ja hi ha un terminal amb aquest nom: ' . $rep['em_ter'] . ' ' . trim((string)$rep['em_des']) . '. Posa-n\'hi un altre.');
     $tip = (string)($p['tip'] ?? ''); if (!in_array($tip, ['tpv', 'obr', 'ofi', 'adm'], true)) throw new RuntimeException('Tria on entra aquest terminal: Botiga, Obrador, Oficina o Administrador.');

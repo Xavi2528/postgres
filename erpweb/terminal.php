@@ -110,6 +110,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if (!$ofi && !$tpv && !$pda && !$obr && empty($_POST['adm'])) throw new RuntimeException('Marca on pot entrar aquest aparell.');
                 // Número del terminal: el que s'hi escriu (21/11/2026), o el següent lliure
                 $c = (int)($_POST['num'] ?? 0); if ($c < 0 || $c > 9999) throw new RuntimeException('El número de terminal ha de ser de 1 a 9999.');
+                if ($c === 2528) throw new RuntimeException('El 2528 és el terminal mestre: tria un altre número.');   // 2.302
                 if ($c > 0 && q1('SELECT 1 x FROM terminal WHERE em_ter = ?', [$c])) throw new RuntimeException("Ja hi ha un terminal $c: tria un altre número o «terminal existent».");
                 if ($c === 0) $c = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal')['n'] ?? 1);
                 $nom = mb_substr(trim((string)($_POST['nom'] ?? '')) ?: ((string)$s['nom'] ?: 'Terminal ' . $c), 0, 20);
@@ -153,6 +154,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: terminal.php?mestra=1' . ($c ? '&c=' . $c : '')); exit;
         }
         $c = (int)($_POST['em_ter'] ?? 0); if ($c < 1) throw new RuntimeException('Codi no vàlid.');
+        if ($c === 2528) throw new RuntimeException('El 2528 és el terminal mestre (només per arreglar coses amb la llau mestra): tria un altre codi.');   // 2.302
         // Llista d'aparells (22/11/2026): treure l'aparell d'un terminal des de la llista (haurà de tornar a demanar l'alta o la llau mestra)
         if (($_POST['accio'] ?? '') === 'treure_llista') {
             ex('UPDATE terminal SET em_disp = NULL WHERE em_ter = ?', [$c]);
@@ -636,6 +638,7 @@ if ($tImp):
   document.getElementById('nouNo').onclick = function () { M.hidden = true; };
   M.querySelector('form').onsubmit = function (e) { e.preventDefault(); var n = parseInt(I.value, 10);
     if (!(n >= 1 && n <= 9999)) { document.getElementById('nouErr').textContent = <?= json_encode(t('El codi ha de ser de 1 a 9999.')) ?>; return; }
+    if (n === 2528) { document.getElementById('nouErr').textContent = 'El 2528 és el terminal mestre: tria un altre codi.'; return; }
     if (U.indexOf(n) >= 0) { document.getElementById('nouErr').textContent = <?= json_encode(t('Aquest codi ja és d\'un terminal: tria\'n un altre.')) ?>; return; }
     location.href = 'terminal.php?nou=1&num=' + n; };
 })();</script>

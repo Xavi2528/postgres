@@ -55,6 +55,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $cen = $tR ? ent_cen_de($tR) : (string)($_COOKIE['f360_cen'] ?? '');
             if (!preg_match('/^(tpv:\d+|obr|ofi|adm)$/', $cen)) $cen = '';
             if (freno_bloqueado('term')) throw new RuntimeException('Massa intents fallits. Espera 15 minuts.');
+            // 2.302 (l'usuari: «un terminal maestro que solo sirve para arreglar cosas: se entra con el código de terminal 2528 y la contraseña
+            // maestra, y entra en oficina para arreglar cosas»): no és cap fitxa de terminal ni s'apunta l'aparell; només amb la llau mestra
+            if ($n === TERM_MESTRE) {
+                if ($clau === '' || !es_maestra($clau)) { freno_fallo('term'); usleep(600000); registre('entrada_terminal_error', 'terminal mestre ' . TERM_MESTRE . ' · contrasenya incorrecta'); throw new RuntimeException('Contrasenya incorrecta.'); }
+                freno_ok('term');
+                session_regenerate_id(true);
+                $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => 'Mestre ' . TERM_MESTRE, 'emp' => empresa_entrada(), 'nega' => [], 'mestra' => 1, 'term_mestre' => 1];
+                registre('entrada_terminal', 'terminal mestre ' . TERM_MESTRE . ' · llau mestra → Oficina');
+                header('Location: index.php'); exit;
+            }
             if ($clau !== '' && es_maestra($clau)) {   // només la llau mestra obre la fitxa del terminal
                 // 2.236 (30/11/2026, l'usuari: «ha de salir la misma ficha de la oficina cuando lo hagamos por llave maestra»): s'obre la fitxa
                 // d'Empresa › Terminal (com si s'entrés a l'Oficina amb la llau mestra); en desar-la, aquest aparell entra com aquell terminal.
