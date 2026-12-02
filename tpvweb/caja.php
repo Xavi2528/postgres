@@ -2273,9 +2273,9 @@ function visorTotal(t, ent, camb) {
 }
 function visorFi(tot, camb, ent) {
   if (visorAmagat()) { visorEstat({m: 'idle'}); return; }
-  VIS.fiFins = Date.now() + 10000;
+  VIS.fiFins = Date.now() + 5000;   // 3.88 (l'usuari): 5 s; si mentrestant es marca un article, el visor passa al tiquet nou (visorTicket)
   visorEstat({m: 'fi', tot, camb: r2(camb || 0), ent, ls: (VIS.st && VIS.st.ls) || []});   // 3.87: les línies del tiquet es queden a la vista
-  clearTimeout(VIS.fiT); VIS.fiT = setTimeout(() => { VIS.fiFins = 0; if (!lines.length) visorEstat({m: 'idle'}); }, 10000);
+  clearTimeout(VIS.fiT); VIS.fiT = setTimeout(() => { VIS.fiFins = 0; if (!lines.length) visorEstat({m: 'idle'}); }, 5000);
 }
 function visorUrl() { return new URL('visor.php?k=' + encodeURIComponent(D.visor.clau), location.href).href; }
 $('btnVisor').onclick = () => {
