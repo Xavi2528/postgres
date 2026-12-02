@@ -62,6 +62,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .peu{display:flex;align-items:stretch;gap:1vw;height:clamp(60px,14vh,150px)}
 .peu .lbl{flex:1;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,4.5vmin,44px);font-weight:700;color:#8a5a1f;background:linear-gradient(#fbe7b5,#e2b65a);border:1px solid #b9923f;border-radius:4px}
 .peu .total{flex:1.7;display:flex;align-items:center;justify-content:center;font-size:clamp(30px,9vmin,96px);font-weight:700;color:#1d56a5;background:linear-gradient(#f3f8ff,#d3e2f6);border:2px solid #7f9fcf;border-radius:4px;font-variant-numeric:tabular-nums}
+.peu.cob{height:clamp(50px,11vh,120px)}.peu.cob .lbl{flex:.9;font-size:clamp(14px,3.2vmin,34px)}.peu.cob .total{flex:1.2;font-size:clamp(24px,7vmin,76px)}.peu.cob .total.camb{color:#1b5e20;background:linear-gradient(#f1fbf1,#cfeccf);border-color:#6fae6f}
+.grac{text-align:center;font-size:clamp(20px,5vmin,48px);font-weight:700;color:var(--ac)}
 .fi{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;font-size:6vmin;text-align:center}
 .fi .c{font-size:12vmin;font-weight:800;color:var(--ok)}
 .fi .g{font-size:5vmin;color:var(--ac)}
@@ -96,7 +98,9 @@ function pinta(s) {
     d.append(el('div', 'hora', new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'})));
     $app.append(d); return;
   }
-  if (m === 'fi') {
+  // 3.87 (l'usuari: «cuando pasamos a cobrar se ha de visualizar debajo de las líneas el cobro y el cambio»): cobrant (tot) i cobrat (fi)
+  // es queden les línies i a sota TOTAL · ENTREGADO · CAMBIO
+  if (m === 'fi' && !(st.ls && st.ls.length)) {   // sense línies (caixa antiga): com abans
     const d = el('div', 'fi');
     d.append(el('div', '', 'TOTAL  ' + eu(st.tot) + ' €'));
     if (st.ent !== null && st.ent !== undefined && +st.ent > 0) d.append(el('div', '', 'Entregado  ' + eu(st.ent) + ' €'));
@@ -113,6 +117,13 @@ function pinta(s) {
   tb.append(bd); sc.append(tb); tk.append(sc); $app.append(tk);
   const p = el('div', 'peu'); p.append(el('div', 'lbl', m === 'tot' ? 'A PAGAR' : 'TOTAL'), el('div', 'total', eu(st.tot)));
   $app.append(p);
+  const teEnt = st.ent !== null && st.ent !== undefined && +st.ent > 0;
+  if ((m === 'tot' || m === 'fi') && teEnt) {
+    const c = el('div', 'peu cob');
+    c.append(el('div', 'lbl', 'ENTREGADO'), el('div', 'total', eu(st.ent)), el('div', 'lbl', 'CAMBIO'), el('div', 'total camb', eu(st.camb)));
+    $app.append(c);
+  }
+  if (m === 'fi') $app.append(el('div', 'grac', '¡Gracias!'));
   const on = sc.querySelector('tr.sel') || bd.lastElementChild; if (on) on.scrollIntoView({block: 'nearest'});
 }
 // ---- IMATGES I VÍDEOS (2.52, Oficina › Botigues › Visor). LATERAL (L/A): a la dreta del tiquet, una darrere l'altra.

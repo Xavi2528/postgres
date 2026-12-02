@@ -1869,6 +1869,8 @@ function pintaCobro() {
   const v = efeVal(), ent = v === null || isNaN(v) ? cob.t : v;
   $('payEnt').textContent = es(ent); $('cambio').textContent = cobMarcat ? es(Math.max(0, r2(ent - cob.t))) : '';
   $('cambio').parentElement.classList.toggle('on', cobMarcat);
+  // 3.87 (l'usuari): al visor, a sota de les línies, el que entrega el client i el canvi mentre es tecleja
+  if (cob && !efeNou && v !== null && !isNaN(v)) visorTotal(cob.t, ent, Math.max(0, r2(ent - cob.t)));
 }
 $('payKeys').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('efe');
@@ -2265,14 +2267,14 @@ function visorTicket() {
   const iSel = sel >= 0 && sel < lines.length ? sel : lines.length - 1, l = lines[iSel];
   visorEstat({m: 'lin', sel: iSel, l: {d: l.d, can: l.can, pre: l.pre, imp: r2(l.can * l.pre)}, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)})), tot: total()});
 }
-function visorTotal(t) {
+function visorTotal(t, ent, camb) {
   if (visorAmagat()) return;
-  visorEstat({m: 'tot', tot: t, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)}))});
+  visorEstat({m: 'tot', tot: t, ent: ent === undefined ? null : ent, camb: camb || 0, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)}))});
 }
 function visorFi(tot, camb, ent) {
   if (visorAmagat()) { visorEstat({m: 'idle'}); return; }
   VIS.fiFins = Date.now() + 10000;
-  visorEstat({m: 'fi', tot, camb: r2(camb || 0), ent});
+  visorEstat({m: 'fi', tot, camb: r2(camb || 0), ent, ls: (VIS.st && VIS.st.ls) || []});   // 3.87: les línies del tiquet es queden a la vista
   clearTimeout(VIS.fiT); VIS.fiT = setTimeout(() => { VIS.fiFins = 0; if (!lines.length) visorEstat({m: 'idle'}); }, 10000);
 }
 function visorUrl() { return new URL('visor.php?k=' + encodeURIComponent(D.visor.clau), location.href).href; }
