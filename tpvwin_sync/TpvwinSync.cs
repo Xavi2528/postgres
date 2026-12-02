@@ -1,4 +1,4 @@
-// fleca360 TPVWIN (02/12/2026, l'usuari: «un programa per posar a l'ordinador que vagi llegint la base del tiquet i l'afegeixi a la base»;
+﻿// fleca360 TPVWIN (02/12/2026, l'usuari: «un programa per posar a l'ordinador que vagi llegint la base del tiquet i l'afegeixi a la base»;
 // «s'ha d'instal·lar al PC de la botiga i cada vegada anirà portant les dades a l'Oficina»; «programa a part»; «el que envia el tpvwin, que ho
 // faci el programa cada 5 segons directament a la base de dades»).
 // Programa petit de Windows (icona al costat del rellotge) per a l'ordinador de la caixa d'una botiga que ven amb el tpvwin:
@@ -20,7 +20,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyTitle("fleca360 TPVWIN")]
+[assembly: System.Reflection.AssemblyTitle("conexion_fleca360")]
 [assembly: System.Reflection.AssemblyProduct("fleca360")]
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
 
@@ -28,8 +28,10 @@ namespace Fleca360Tpvwin
 {
     static class Programa
     {
-        public const string VERSIO = "1.1";   // 1.1: també clients, textos, presència, APPCC, stock i missatges (com el paquet del tpvwin)
-        public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-tpvwin");
+        public const string VERSIO = "1.2";   // 1.1: també clients, textos, presència, APPCC, stock i missatges (com el paquet del tpvwin)
+        public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "conexion_fleca360");
+        public const string EXE = "conexion_fleca360.exe";   // 1.2 (l'usuari): el programa es diu conexion_fleca360 (abans fleca360-tpvwin)
+        public static string DirVell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-tpvwin");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
         public static string DirEnviat { get { return Path.Combine(Dir, "enviat"); } }
@@ -52,16 +54,26 @@ namespace Fleca360Tpvwin
             }
             try   // si s'obre un programa nou (descarregat) i el vell està engegat, es tanca el vell
             {
-                string instal = Path.Combine(Dir, "fleca360-tpvwin.exe");
+                string instal = Path.Combine(Dir, EXE);
                 if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(instal), StringComparison.OrdinalIgnoreCase))
-                    foreach (Process pr in Process.GetProcessesByName("fleca360-tpvwin"))
+                    foreach (string nomPr in new[] { "fleca360-tpvwin", "conexion_fleca360" }) foreach (Process pr in Process.GetProcessesByName(nomPr))
                         if (pr.Id != Process.GetCurrentProcess().Id) { try { pr.Kill(); pr.WaitForExit(5000); } catch { } }
             }
             catch { }
             bool nou;
-            mutex = new Mutex(true, "fleca360-tpvwin-un-sol-cop", out nou);
-            if (!nou) { MessageBox.Show("fleca360 TPVWIN ja està engegat (icona al costat del rellotge).", "fleca360 TPVWIN"); return; }
+            mutex = new Mutex(true, "conexion_fleca360-un-sol-cop", out nou);
+            if (!nou) { MessageBox.Show("conexion_fleca360 ja està engegat (icona al costat del rellotge).", "conexion_fleca360"); return; }
             Directory.CreateDirectory(Dir); Directory.CreateDirectory(DirEnviat);
+            try   // 1.2: la configuració i el que ja s'ha enviat del programa vell (fleca360-tpvwin) passen al nou
+            {
+                if (!File.Exists(FitxerCfg) && File.Exists(Path.Combine(DirVell, "config.json")))
+                {
+                    File.Copy(Path.Combine(DirVell, "config.json"), FitxerCfg, true);
+                    string ev = Path.Combine(DirVell, "enviat");
+                    if (Directory.Exists(ev)) foreach (string x in Directory.GetFiles(ev)) File.Copy(x, Path.Combine(DirEnviat, Path.GetFileName(x)), true);
+                }
+            }
+            catch { }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -77,10 +89,10 @@ namespace Fleca360Tpvwin
         /// <summary>La primera vegada es copia a %LOCALAPPDATA%\fleca360-tpvwin i s'engega sol amb el Windows.</summary>
         static bool Instalar()
         {
-            string desti = Path.Combine(Dir, "fleca360-tpvwin.exe");
+            string desti = Path.Combine(Dir, EXE);
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { k.SetValue("fleca360 TPVWIN", "\"" + desti + "\""); }
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { k.SetValue("conexion_fleca360", "\"" + desti + "\""); }
                 if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(desti), StringComparison.OrdinalIgnoreCase))
                 {
                     File.Copy(Application.ExecutablePath, desti, true);
@@ -130,7 +142,7 @@ namespace Fleca360Tpvwin
             {
                 w.Encoding = Encoding.UTF8;
                 w.Headers[HttpRequestHeader.ContentType] = "application/json; charset=utf-8";
-                w.Headers[HttpRequestHeader.UserAgent] = "fleca360-tpvwin/" + Programa.VERSIO;
+                w.Headers[HttpRequestHeader.UserAgent] = "conexion_fleca360/" + Programa.VERSIO;
                 if (token != null) w.Headers["X-Tpvw-Token"] = token;
                 JavaScriptSerializer js = new JavaScriptSerializer(); js.MaxJsonLength = 64 * 1024 * 1024;
                 string r;
@@ -155,7 +167,7 @@ namespace Fleca360Tpvwin
         public Config Resultat;
         public FormAlta()
         {
-            Text = "fleca360 TPVWIN · alta d'aquesta botiga"; Width = 540; Height = 330; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+            Text = "conexion_fleca360 · alta d'aquesta botiga"; Width = 540; Height = 330; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 10f);
             Label l1 = new Label { Text = "A l'Oficina: Botigues TPV › Connexió tpvwin › tria la botiga i «Donar el codi». Posa aquí la web i el codi que surt.", Left = 16, Top = 12, Width = 500, Height = 40 };
             Label l2 = new Label { Text = "Web", Left = 16, Top = 62, Width = 130 };
@@ -201,7 +213,7 @@ namespace Fleca360Tpvwin
         public Safata(Config c)
         {
             cfg = c;
-            ni.Icon = Icona(); ni.Text = "fleca360 TPVWIN"; ni.Visible = true;
+            ni.Icon = Icona(); ni.Text = "conexion_fleca360"; ni.Visible = true;
             ContextMenuStrip m = new ContextMenuStrip();
             m.Items.Add(mEstat);
             m.Items.Add(new ToolStripMenuItem("Botiga " + cfg.botiga + (string.IsNullOrEmpty(cfg.nom) ? "" : " · " + cfg.nom) + " @ " + cfg.web) { Enabled = false });
@@ -210,7 +222,7 @@ namespace Fleca360Tpvwin
             m.Items.Add("Tornar a enviar-ho tot (des del dia de l'alta)", null, delegate { totAra = true; });
             m.Items.Add("Veure el registre", null, delegate { try { Process.Start("notepad.exe", "\"" + Programa.FitxerReg + "\""); } catch { } });
             m.Items.Add("Tornar a donar d'alta (codi nou)", null, delegate {
-                if (MessageBox.Show("Aquest ordinador deixarà de portar dades fins que hi posis un codi nou. Continuar?", "fleca360 TPVWIN", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                if (MessageBox.Show("Aquest ordinador deixarà de portar dades fins que hi posis un codi nou. Continuar?", "conexion_fleca360", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
                 try { File.Delete(Programa.FitxerCfg); } catch { }
                 viu = false; ni.Visible = false; Application.Restart(); Environment.Exit(0); });
             m.Items.Add("Sortir", null, delegate { viu = false; ni.Visible = false; ExitThread(); });
@@ -248,7 +260,7 @@ namespace Fleca360Tpvwin
         {
             if (s.Length > 120) s = s.Substring(0, 120);
             try { if (ni.ContextMenuStrip != null && ni.ContextMenuStrip.IsHandleCreated) ni.ContextMenuStrip.BeginInvoke((MethodInvoker)delegate { mEstat.Text = s; }); else mEstat.Text = s; } catch { }
-            try { ni.Text = ("fleca360 TPVWIN · " + s).Length > 63 ? ("fleca360 TPVWIN · " + s).Substring(0, 63) : "fleca360 TPVWIN · " + s; } catch { }
+            try { ni.Text = ("conexion_fleca360 · " + s).Length > 63 ? ("conexion_fleca360 · " + s).Substring(0, 63) : "conexion_fleca360 · " + s; } catch { }
         }
         static Icon Icona()
         {

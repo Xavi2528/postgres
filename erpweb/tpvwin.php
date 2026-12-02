@@ -1,6 +1,6 @@
 <?php
 // Botigues TPV › Connexió tpvwin (2.307, 02/12/2026): les botigues que encara venen amb el tpvwin porten els tiquets a l'Oficina
-// al moment amb el programa «fleca360 TPVWIN» (veure inc/tpvwin.php i tpvwin_agent.php).
+// al moment amb el programa «conexion_fleca360» (veure inc/tpvwin.php i tpvwin_agent.php).
 //   - Nova connexió: es tria la botiga i des de quin dia es porten les dades → codi de 6 xifres (30 minuts) per posar al programa.
 //   - Llista: cada ordinador connectat, la seva botiga, quan ha parlat per últim cop (verd = fa menys de 2 minuts), què ha portat i si té cap error.
 require __DIR__ . '/inc/app.php';
@@ -35,7 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 try { ex('DELETE FROM tpvwin_agent WHERE token_h IS NULL AND codi_fins < NOW()'); } catch (Throwable $e) {}
 // 2.314 (l'usuari: «falta el número de seguridad»): també els codis donats que encara esperen el programa, i el codi de cada connexió
 $ags = q('SELECT *, TIMESTAMPDIFF(SECOND, vist, NOW()) fa FROM tpvwin_agent WHERE token_h IS NOT NULL OR codi_fins > NOW() ORDER BY botiga, id');
-$exe = is_file(__DIR__ . '/descarregues/fleca360-tpvwin.exe');
+$exe = is_file(__DIR__ . '/descarregues/conexion_fleca360.exe');
 
 head('Connexió tpvwin');
 finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpvwin.php'], ['inf', 'INF', 'id:twinfb'], ['sortir', 'Sortir', 'href:inici.php']],
@@ -64,7 +64,7 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
 </style>
 <div class="tw">
  <div class="twc" id="twinf" hidden>
-  <b>Què fa:</b> el programa <b>fleca360 TPVWIN</b>, instal·lat a l'ordinador de la caixa d'una botiga que ven amb el tpvwin, mira cada <?= TPVW_SEGONS ?> segons
+  <b>Què fa:</b> el programa <b>conexion_fleca360</b>, instal·lat a l'ordinador de la caixa d'una botiga que ven amb el tpvwin, mira cada <?= TPVW_SEGONS ?> segons
   el mateix que porta el paquet del tpvwin — tiquets (T21CAB / T21LIN), Z (T24CIE), moviments de caixa (T42MOV), crèdits (T44CRE), encàrrecs (T71ENC / T71ENCL),
   comanda al forn (T72PED), albarans (T73ALB / T73ALBL), clients de la botiga (T12CLI), presència (T60PRES), APPCC (T61APC3), stock (T80ALM),
   textos (T43TEX / T43TEXN) i missatges (T90MENC) — de <code>C:\tpvwin\&lt;any&gt;</code> i porta a l'Oficina el que hi falta, sense esperar el paquet.
@@ -77,15 +77,15 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
   <label>Botiga <select name="botiga" required><option value="">—</option><?php foreach ($bots as $k => $n) echo '<option value="' . $k . '"' . (($codiNou ? (int)$codiNou['b'] : (int)($_GET['botiga'] ?? 0)) === $k ? ' selected' : '') . '>' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
   <label>Portar les dades des del <input type="date" name="des" value="<?= date('Y-m-d') ?>"></label>
   <button type="submit" name="nova" value="1">➕ Donar el codi</button>
-  <?= $exe ? ' <a class="bt" href="descarregues/fleca360-tpvwin.exe" download>⬇ Programa fleca360-tpvwin.exe</a>' : '' ?>
+  <?= $exe ? ' <a class="bt" href="descarregues/conexion_fleca360.exe" download>⬇ Programa conexion_fleca360.exe</a>' : '' ?>
  </form>
 <?php if ($codiNou) { ?>
  <div class="twc twfitxa" style="border-color:#e07b00">
   <h3 style="margin-top:0">Botiga <?= h($codiNou['b']) ?></h3>
   <div class="codi"><?= h($codiNou['codi']) ?></div> <span>val 30 minuts · porta les dades des del <?= h(date('d/m/Y', strtotime($codiNou['des']))) ?></span>
   <ol>
-   <li>A l'ordinador de la caixa de la botiga, obre aquesta mateixa Oficina i <?= $exe ? '<a class="bt" href="descarregues/fleca360-tpvwin.exe" download>⬇ Descarrega el programa</a>' : '<b>(el programa encara no és al servidor)</b>' ?> (o copia'l amb un llapis USB).</li>
-   <li>Obre <b>fleca360-tpvwin.exe</b>. Posa la web (<b><?= h(($HTTPS ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '')) ?></b>) i aquest codi.</li>
+   <li>A l'ordinador de la caixa de la botiga, obre aquesta mateixa Oficina i <?= $exe ? '<a class="bt" href="descarregues/conexion_fleca360.exe" download>⬇ Descarrega el programa</a>' : '<b>(el programa encara no és al servidor)</b>' ?> (o copia'l amb un llapis USB).</li>
+   <li>Obre <b>conexion_fleca360.exe</b>. Posa la web (<b><?= h(($HTTPS ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '')) ?></b>) i aquest codi.</li>
    <li>Ja està: queda al costat del rellotge i s'engega sol amb el Windows. Aquí sota en veuràs el punt verd.</li>
   </ol>
  </div>
