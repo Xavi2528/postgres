@@ -364,7 +364,7 @@ return [
     'Dia anterior' => 'Día anterior', 'Dia següent' => 'Día siguiente', 'Avui' => 'Hoy', 'Efectiu' => 'Efectivo',
     'Albarà Venda' => 'Albarán Venta', 'Albarans de Venda' => 'Albaranes de Venta', 'Albarans de Compra' => 'Albaranes de Compra',
     'Analítica' => 'Analítica', 'Apunt Comptable' => 'Apunte Contable', 'Botigues Desquadrament' => 'Tiendas Descuadre',
-    'Botigues Tresoreria' => 'Tiendas Tesorería', 'Botigues TPV' => 'Tiendas TPV', 'Cobrament Factura' => 'Cobro Factura',
+    'Botigues Tresoreria' => 'Tiendas Tesorería', 'Botigues TPV' => 'Tiendas TPV', 'Connexió tpvwin (dades al moment)' => 'Conexión tpvwin (datos al momento)', 'Connexió tpvwin' => 'Conexión tpvwin','Cobrament Factura' => 'Cobro Factura',
     'Cobrament Pagament' => 'Cobro Pago', 'Cobrament albarà' => 'Cobro albarán', 'Comandes CSV Albarà' => 'Pedidos CSV Albarán',
     'Concepte Jornada' => 'Concepto Jornada', 'Configurar TPV' => 'Configurar TPV', 'Copiar' => 'Copiar',
     'Estadística Compra Anual' => 'Estadística Compra Anual', 'Estadística Producció' => 'Estadística Producción',
