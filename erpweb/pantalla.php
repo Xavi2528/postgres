@@ -218,7 +218,7 @@ button.on{background:#ffd9a3;border-color:#e07b00}
 .tile .det{font-size:.8em}
 .pc{font-weight:700;padding:0 .3em;border-radius:4px}
 .pc.up{background:#d6f5d6}.pc.dn{background:#ffd6d6}
-main{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:.6em;padding:.6em .8em .8em;min-height:0}
+main{flex:1;padding:.6em .8em .8em;min-height:0}
 section{background:#fff;border-radius:12px;box-shadow:0 1px 4px #0002;display:flex;flex-direction:column;min-height:0}
 section .cap{padding:.5em .7em;border-bottom:2px solid #eee;display:flex;flex-wrap:wrap;gap:.4em;align-items:center}
 section .cap h2{margin:0;font-size:1.15em;flex:1 0 100%}
@@ -251,10 +251,16 @@ dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom
 .bots button{padding:.9em .6em;font-size:1.15em;background:#fffdf8;border-color:#bbb}
 .bots button.on{background:#ffd9a3;border-color:#e07b00}
 .bots button.tot{grid-column:1/-1;background:#fff3e0}
-/* 2.309 (l'usuari: «no em surten les tres columnes en vertical»): sempre tres columnes una al costat de l'altra; només al mòbil, una sota l'altra */
-main{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 2.309 (l'usuari: «no em surten les tres columnes en vertical»): sempre tres columnes una al costat de l'altra; només al mòbil, una sota l'altra
+   2.310 (l'usuari, en una tele de 50"): el navegador de la tele pot ser antic i no entendre «grid» → columnes amb flex i marges (sense gap) */
+main{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:row;flex-direction:row;padding:.6em .5em .8em}
+main>section{-webkit-flex:1 1 0;flex:1 1 0;width:33%;min-width:0;margin:0 .3em}
+section .cap>*{margin:.15em .2em}
+.tiles>.tile{margin-right:.5em}
+dialog:not([open]){display:none}
+dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z-index:50;overflow:auto;background:#fff}
 @media (max-width:1100px){body{font-size:13px}header{gap:.5em;padding:.3em .6em}header .emp,#dia,#act{display:none}.tile{min-width:9em}.fila{padding:.3em .45em;gap:.35em}section .cap{padding:.4em .5em}}
-@media (max-width:560px){body{overflow:auto}main{grid-template-columns:1fr}section{min-height:60vh}}
+@media (max-width:560px){body{overflow:auto}main{flex-direction:column}main>section{width:auto;min-height:60vh;margin:.3em 0}}
 </style></head><body>
 <header>
  <h1>📊 <?= h(PANTALLES[$v]) ?></h1>
@@ -297,6 +303,11 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}
  <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada minut. Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
 </div></dialog>
 <script>
+// 2.310: navegadors antics (teles): closest() i <dialog> que potser no tenen
+if (!Element.prototype.closest) Element.prototype.closest = function (s) { var e = this, m = e.matches || e.webkitMatchesSelector || e.msMatchesSelector; while (e && e.nodeType === 1) { if (m.call(e, s)) return e; e = e.parentElement; } return null; };
+Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (d) {
+  if (typeof d.showModal !== 'function') { d.showModal = function () { this.setAttribute('open', ''); }; d.close = function () { this.removeAttribute('open'); }; }
+});
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -307,7 +318,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}
   var lsSet = function (k, v) { try { localStorage.setItem('f360pant_' + k, v); } catch (e) {} };
   var est = { tt: ls('tt', '0'), te: ls('te', '0'), man: ls('man', '0'), de: 'avui' };
   // 2.305 (l'usuari: «la dirección para ver la tienda 1»): /pantalla/oficina?botiga=1 obre les dues columnes amb aquesta botiga
-  var pb = new URLSearchParams(location.search).get('botiga'); if (pb && /^\d+$/.test(pb)) { est.tt = pb; est.te = pb; }
+  var pb = (location.search.match(/[?&]botiga=(\d+)/) || [])[1]; if (pb && /^\d+$/.test(pb)) { est.tt = pb; est.te = pb; }
   // 2.306 (l'usuari: «se puede llamar solo pantalla/oficina y pedir la tienda»): en obrir-la es demana la botiga (o Totes)
   var triada = !!(pb && /^\d+$/.test(pb)), darrersBots = [];
   function nomBot(t) { if (t === '0') return 'Totes les botigues'; for (var i = 0; i < darrersBots.length; i++) if (String(darrersBots[i].t) === t) return darrersBots[i].n; return 'Botiga ' + t; }
@@ -315,14 +326,14 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}
     var h = '<button type="button" class="tot' + (est.tt === '0' ? ' on' : '') + '" data-bot="0">Totes les botigues</button>';
     darrersBots.forEach(function (b) { h += '<button type="button" data-bot="' + b.t + '"' + (String(b.t) === est.tt ? ' class="on"' : '') + '>' + esc(b.t + ' · ' + b.n) + '</button>'; });
     $('lbots').innerHTML = h;
-    if (!$('dbot').open) $('dbot').showModal();
+    if (!$('dbot').hasAttribute('open')) $('dbot').showModal();
   }
   var botsFet = '';
 
   function rellotge() { var d = new Date(); $('hora').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function botons() {
-    document.querySelectorAll('[data-man]').forEach(function (b) { b.classList.toggle('on', b.dataset.man === est.man); });
-    document.querySelectorAll('[data-de]').forEach(function (b) { b.classList.toggle('on', b.dataset.de === est.de); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-man]'), function (b) { b.classList.toggle('on', b.dataset.man === est.man); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-de]'), function (b) { b.classList.toggle('on', b.dataset.de === est.de); });
   }
   function selectors(bots) {
     var k = JSON.stringify(bots); if (k === botsFet) return; botsFet = k;
@@ -378,7 +389,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}
     }).catch(function () { $('err').textContent = 'Sense connexió amb el servidor.'; }).then(function () { carregant = false; });
   }
   function detall(url) {
-    $('dtit').textContent = '…'; $('dcos').innerHTML = ''; if (!$('ddet').open) $('ddet').showModal();
+    $('dtit').textContent = '…'; $('dcos').innerHTML = ''; if (!$('ddet').hasAttribute('open')) $('ddet').showModal();
     fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { $('dtit').textContent = 'Avís'; $('dcos').innerHTML = '<p>' + esc(d.error) + '</p>'; return; }
       $('dtit').textContent = d.tit;
@@ -399,8 +410,8 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}
   });
   $('stt').onchange = function () { est.tt = this.value; lsSet('tt', est.tt); carrega(); };
   $('ste').onchange = function () { est.te = this.value; lsSet('te', est.te); carrega(); };
-  document.querySelectorAll('[data-man]').forEach(function (b) { b.onclick = function () { est.man = b.dataset.man; lsSet('man', est.man); botons(); carrega(); }; });
-  document.querySelectorAll('[data-de]').forEach(function (b) { b.onclick = function () { est.de = b.dataset.de; botons(); carrega(); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-man]'), function (b) { b.onclick = function () { est.man = b.dataset.man; lsSet('man', est.man); botons(); carrega(); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-de]'), function (b) { b.onclick = function () { est.de = b.dataset.de; botons(); carrega(); }; });
   $('bbot').onclick = obreBots;
   $('lbots').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-bot]'); if (!b) return;
