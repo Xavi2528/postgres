@@ -247,6 +247,10 @@ dialog table{border-collapse:collapse;width:100%}
 dialog th,dialog td{padding:.25em .4em;border-bottom:1px solid #e5e5e5;text-align:left}
 dialog td.n,dialog th.n{text-align:right;font-variant-numeric:tabular-nums}
 dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom:.7em;white-space:pre-wrap}
+.bots{display:grid;grid-template-columns:repeat(auto-fill,minmax(11em,1fr));gap:.6em}
+.bots button{padding:.9em .6em;font-size:1.15em;background:#fffdf8;border-color:#bbb}
+.bots button.on{background:#ffd9a3;border-color:#e07b00}
+.bots button.tot{grid-column:1/-1;background:#fff3e0}
 @media (max-width:900px){body{overflow:auto}main{grid-template-columns:1fr}section{min-height:60vh}}
 </style></head><body>
 <header>
@@ -257,6 +261,7 @@ dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom
  <span id="err" role="status"></span>
  <span id="act"></span>
  <span class="hora" id="hora"></span>
+ <button type="button" id="bbot" title="Canviar de botiga">🏪 <span id="nbot">Botiga</span></button>
  <button type="button" id="bfull" title="Pantalla completa">⛶</button>
  <button type="button" id="binf" title="Què ensenya aquesta pantalla">INF</button>
 </header>
@@ -279,6 +284,7 @@ dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom
   <div class="llista" id="enc"></div>
  </section>
 </main>
+<dialog id="dbot"><div class="dcap"><h3>Tria la botiga</h3></div><div class="dcos"><div class="bots" id="lbots"></div></div></dialog>
 <dialog id="ddet"><div class="dcap"><h3 id="dtit"></h3><button type="button" id="dtan">✖ Tancar</button></div><div class="dcos" id="dcos"></div></dialog>
 <dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()">✖ Tancar</button></div><div class="dcos">
  <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>.</p>
@@ -299,6 +305,15 @@ dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom
   var est = { tt: ls('tt', '0'), te: ls('te', '0'), man: ls('man', '0'), de: 'avui' };
   // 2.305 (l'usuari: «la dirección para ver la tienda 1»): /pantalla/oficina?botiga=1 obre les dues columnes amb aquesta botiga
   var pb = new URLSearchParams(location.search).get('botiga'); if (pb && /^\d+$/.test(pb)) { est.tt = pb; est.te = pb; }
+  // 2.306 (l'usuari: «se puede llamar solo pantalla/oficina y pedir la tienda»): en obrir-la es demana la botiga (o Totes)
+  var triada = !!(pb && /^\d+$/.test(pb)), darrersBots = [];
+  function nomBot(t) { if (t === '0') return 'Totes les botigues'; for (var i = 0; i < darrersBots.length; i++) if (String(darrersBots[i].t) === t) return darrersBots[i].n; return 'Botiga ' + t; }
+  function obreBots() {
+    var h = '<button type="button" class="tot' + (est.tt === '0' ? ' on' : '') + '" data-bot="0">Totes les botigues</button>';
+    darrersBots.forEach(function (b) { h += '<button type="button" data-bot="' + b.t + '"' + (String(b.t) === est.tt ? ' class="on"' : '') + '>' + esc(b.t + ' · ' + b.n) + '</button>'; });
+    $('lbots').innerHTML = h;
+    if (!$('dbot').open) $('dbot').showModal();
+  }
   var botsFet = '';
 
   function rellotge() { var d = new Date(); $('hora').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
@@ -320,6 +335,8 @@ dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom
     $('ttit').textContent = '🧾 ' + (d.vdia ? 'Tiquets del ' + d.vdia : "Tiquets d'avui");
     $('vsub').textContent = '· comparat amb ' + d.setd + (d.fins ? ' fins a les ' + d.fins : ' (dia sencer)');
     selectors(d.bots);
+    darrersBots = d.bots; $('nbot').textContent = nomBot(est.tt);
+    if (!triada) obreBots();
     var h = '';
     d.v.forEach(function (b) {
       h += '<div class="tile"><div class="bn">' + esc(b.n) + '</div><div class="imp">' + esc(b.imp) + ' €</div>'
@@ -381,6 +398,15 @@ dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom
   $('ste').onchange = function () { est.te = this.value; lsSet('te', est.te); carrega(); };
   document.querySelectorAll('[data-man]').forEach(function (b) { b.onclick = function () { est.man = b.dataset.man; lsSet('man', est.man); botons(); carrega(); }; });
   document.querySelectorAll('[data-de]').forEach(function (b) { b.onclick = function () { est.de = b.dataset.de; botons(); carrega(); }; });
+  $('bbot').onclick = obreBots;
+  $('lbots').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-bot]'); if (!b) return;
+    est.tt = est.te = b.dataset.bot; lsSet('tt', est.tt); lsSet('te', est.te); triada = true;
+    $('stt').value = est.tt; $('ste').value = est.te; $('nbot').textContent = nomBot(est.tt);
+    $('dbot').close(); carrega();
+  });
+  $('dbot').addEventListener('cancel', function () { triada = true; });   // Esc: es queda amb la que hi havia
+  $('stt').addEventListener('change', function () { $('nbot').textContent = nomBot(est.tt); });
   $('dtan').onclick = function () { $('ddet').close(); };
   $('ddet').addEventListener('click', function (ev) { if (ev.target === this) this.close(); });
   $('binf').onclick = function () { $('dinf').showModal(); };
