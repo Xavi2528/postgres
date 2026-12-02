@@ -1,0 +1,76 @@
+<?php
+// Taules de FACWIN a la base (2.307, 02/12/2026): a quina taula va cada fitxer .DB i quines files hi falten.
+// Comú a Utilitats › Actualitzar dades de FACWIN (facwin.php) i al programa de les botigues amb tpvwin (tpvwin_agent.php).
+// (sense strict_types, com facwin.php d'on surt)
+
+const FW_SALTA = ['empresa', 'terminal', 'aviso', 'avisog', 'avisot'];         // taules que aquí no s'actualitzen
+const FW_DOCS = ['facrec', 'facrem', 'lotes', 'horcab', 'horlin', 'jornada', 't42mov', 't23sal', 't44cre', 't61apc3', 't70encl'];  // documents sense columna `any` que també van per data
+const FW_DATES = ['alb_fec', 'lin_fec', 'cob_fec', 'tpv_fec', 'num_fec', 'g_fec'];
+// 2.156: paquets de les caixes (R....MMM, tpvweb/inc/envio.php i tpvwin): taula del paquet → taula de la base (com FACWIN Recibe1)
+const FW_TRAS = ['t21tras' => 't21cab', 't21trasl' => 't21lin', 't24tras' => 't24cie', 't42tras' => 't42mov', 't44tras' => 't44cre',
+                 't71tras' => 't71enc', 't71trasl' => 't71encl', 't73tras' => 't73alb', 't73trasl' => 't73albl', 't72tras' => 't72ped'];
+
+/** Taula de la base on va un fitxer .DB del paquet: [taula, columnes [nom => tipus], clau, autoincrement, és document, columna de data] o [null, motiu]. */
+function fw_desti(string $fitxer, ?int $botiga = null): array {   // $botiga: paquet d'una botiga (FAC-TPV<m>)
+    static $cache = []; $motiuB = null;
+    $t = strtolower((string)preg_replace('/_\d+$/', '', pathinfo($fitxer, PATHINFO_FILENAME)));
+    if ($botiga !== null) $t = FW_TRAS[$t] ?? $t;   // 2.156: paquet de caixa, les taules de traspàs van a les de veritat (T21TRAS → t21cab...)
+    $ck = $t . '|' . ($botiga ?? '-'); if (isset($cache[$ck])) return $cache[$ck];
+    if (!preg_match('/^[a-z0-9_]{2,30}$/', $t)) return $cache[$ck] = [null, t('nom no vàlid')];
+    if (in_array($t, FW_SALTA, true)) return $cache[$ck] = [null, t('no s\'actualitza des d\'aquí')];
+    foreach ([$t, 'cen_' . $t] as $q) {
+        try { $cs = q("SHOW COLUMNS FROM `$q`"); } catch (Throwable $e) { continue; }
+        $cols = []; $pk = []; $auto = null;
+        foreach ($cs as $c) { $cols[$c['Field']] = strtolower((string)$c['Type']); if (str_contains((string)$c['Extra'], 'auto_increment')) $auto = $c['Field']; }
+        if ($botiga === null && isset($cols['tienda'])) { $motiuB = t('taula de botiga (va amb els paquets FAC-TPV)'); continue; }   // 2.70: a l'empresa, la còpia de la central (cen_t32cai...)
+        if ($botiga !== null && !isset($cols['tienda'])) continue;   // al paquet de botiga, només les taules de botiga
+        if (isset($cols['num'])) return $cache[$ck] = [null, t('taula numerada')];
+        foreach (q("SHOW KEYS FROM `$q` WHERE Key_name = 'PRIMARY'") as $k) $pk[(int)$k['Seq_in_index']] = $k['Column_name'];
+        ksort($pk); $pk = array_values(array_filter($pk, fn($c) => $c !== $auto));
+        $doc = isset($cols['any']) || in_array($q, FW_DOCS, true);
+        $dc = null; if ($doc) foreach (FW_DATES as $d) if (isset($cols[$d])) { $dc = $d; break; }
+        return $cache[$ck] = [$q, $cols, $pk, $auto, $doc, $dc];
+    }
+    return $cache[$ck] = [null, $botiga !== null ? t('no és una taula de botiga a la base') : ($motiuB ?? t('no hi és a la base'))];
+}
+
+/** Clau d'una fila (per comparar): els valors de la clau en text. */
+function fw_clau(array $f, array $pk): ?string {
+    $v = []; foreach ($pk as $c) { if (!isset($f[$c]) || $f[$c] === '') return null; $x = $f[$c]; $v[] = is_float($x) && floor($x) == $x ? (string)(int)$x : (string)$x; }
+    return implode("\x1f", $v);
+}
+
+/** Les files d'aquest tros que falten a la base (ja filtrades per data i amb l'any posat). */
+function fw_falten(array $d, array $files): array {
+    [$q, $cols, $pk, $auto] = $d;
+    if (!$files) return [];
+    if ($pk) {   // per la clau, a blocs de 300
+        $hi = [];
+        foreach (array_chunk($files, 300) as $bloc) {
+            $ks = []; $pp = [];
+            foreach ($bloc as $f) { if (fw_clau($f, $pk) === null) continue; $ks[] = '(' . implode(',', array_fill(0, count($pk), '?')) . ')'; foreach ($pk as $c) $pp[] = $f[$c]; }
+            if (!$ks) continue;
+            $sel = implode(',', array_map(fn($c) => "`$c`", $pk));
+            foreach (q("SELECT $sel FROM `$q` WHERE ($sel) IN (" . implode(',', $ks) . ')', $pp) as $r) $hi[fw_clau($r, $pk)] = true;
+        }
+        $out = []; $vist = [];
+        foreach ($files as $f) { $k = fw_clau($f, $pk); if ($k === null || isset($hi[$k]) || isset($vist[$k])) continue; $vist[$k] = true; $out[] = $f; }
+        return $out;
+    }
+    // sense clau pròpia (només un comptador): una fila és «la mateixa» si tots els camps de text, data i enters coincideixen.
+    // 2.74 (T42MOV anava molt lent fila per fila): es llegeix d'un cop el que ja hi ha (de la mateixa botiga/any i des de la data més antiga del tros)
+    // i es compara a la memòria
+    $cs = []; foreach ($files[0] as $c => $v) if ($c !== $auto && isset($cols[$c]) && !str_starts_with((string)$cols[$c], 'double') && !str_starts_with((string)$cols[$c], 'decimal') && !str_starts_with((string)$cols[$c], 'float')) $cs[] = $c;
+    if (!$cs) return $files;
+    $sig = fn(array $f) => implode("\x1f", array_map(fn($c) => ($f[$c] ?? null) === null ? "\0" : (is_float($f[$c]) && floor($f[$c]) == $f[$c] ? (string)(int)$f[$c] : (string)$f[$c]), $cs));
+    $w = []; $pp = [];
+    foreach (['tienda', 'any'] as $c) if (isset($cols[$c]) && isset($files[0][$c])) { $w[] = "`$c` = ?"; $pp[] = $files[0][$c]; }
+    $dc = null; foreach (FW_DATES as $d) if (isset($cols[$d]) && in_array($d, $cs, true)) { $dc = $d; break; }
+    if ($dc) { $min = null; foreach ($files as $f) if (($f[$dc] ?? null) !== null && ($min === null || $f[$dc] < $min)) $min = $f[$dc]; if ($min !== null) { $w[] = "(`$dc` >= ? OR `$dc` IS NULL)"; $pp[] = $min; } }
+    $hi = [];
+    $st = db()->prepare('SELECT ' . implode(',', array_map(fn($c) => "`$c`", $cs)) . " FROM `$q`" . ($w ? ' WHERE ' . implode(' AND ', $w) : '')); $st->execute($pp);
+    while ($r = $st->fetch(PDO::FETCH_ASSOC)) $hi[$sig($r)] = true;
+    $out = [];
+    foreach ($files as $f) if (!isset($hi[$sig($f)])) $out[] = $f;   // dues files iguals del paquet (dos cobraments idèntics) entren totes dues
+    return $out;
+}

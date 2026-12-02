@@ -4,7 +4,7 @@ Options -Indexes
 DirectoryIndex index.php
 
 # Archivos del repositorio que no deben verse desde internet (README, .gitignore, .git...)
-<FilesMatch "(^\.|\.(md|txt|sql|ps1|zip|bak|log|ini|db)$)">
+<FilesMatch "(^\.|\.(md|txt|sql|ps1|zip|bak|log|ini|db|cs)$)">
     Require all denied
 </FilesMatch>
 <IfModule mod_rewrite.c>

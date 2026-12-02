@@ -34,7 +34,7 @@ const MENUS = [
     // 2.193 (l'usuari, captura del menú de FACWIN): Botigues TPV com FACWIN, amb submenús (›). Les opcions noves van amb 'nova' (fora del semàfor
     // de permisos, que va per la posició de les opcions); Informe Z, Venda-Devolucions, Tresoreria i Desquadrament mantenen el seu ordre al semàfor.
     // Les que encara no estan fetes surten en gris.
-    'Botigues TPV' => [['Recollir dades', 'facwin.php', 'nova'], ['Localitzar Z i Comanda forn', 'informes_vendes.php?inf=locz', 'nova'], '-',
+    'Botigues TPV' => [['Recollir dades', 'facwin.php', 'nova'], ['Connexió tpvwin (dades al moment)', 'tpvwin.php', 'nova'],['Localitzar Z i Comanda forn', 'informes_vendes.php?inf=locz', 'nova'], '-',
                        ['Informe Presència', 'informes_vendes.php?inf=pres', 'nova'], ['Modificar Presència', 'presencia.php', 'nova'], '-',
                        ['Enviar dades a les botigues', 'facwin.php', 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'], '-',
                        ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], ['Llistat Albarans Magatzem', 'informes_vendes.php?inf=albmag', 'nova'],
