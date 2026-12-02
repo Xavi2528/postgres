@@ -115,6 +115,9 @@ const ICONES_F = [
     'pantalla' => '<rect x="2.5" y="3" width="19" height="13" rx="1" fill="#5fa8e8" stroke="#2e6da4"/><path d="M9 21h6M12 16v5" stroke="#555" stroke-width="2"/>',
     'ant' => '<path d="M15.5 3.5L7 12l8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
     'seg' => '<path d="M8.5 3.5L17 12l-8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    // 2.333 (03/12/2026, l'usuari: «las flechas se pueden poner en el menú, y más dibujadas»): fletxes plenes per a la barra (anterior / següent)
+    'fant' => '<path d="M1.8 12L11.5 3v5.2H22v7.6H11.5V21z" fill="#1e66c8" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/>',
+    'fseg' => '<path d="M22.2 12L12.5 3v5.2H2v7.6h10.5V21z" fill="#1e66c8" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/>',
     'primer' => '<path d="M5 4v16" stroke="#1e66c8" stroke-width="3.4" stroke-linecap="round"/><path d="M18.5 4L10.5 12l8 8" fill="none" stroke="#1e66c8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>',   // 2.148
     'darrer' => '<path d="M19 4v16" stroke="#1e66c8" stroke-width="3.4" stroke-linecap="round"/><path d="M5.5 4l8 8-8 8" fill="none" stroke="#1e66c8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>',
     // 25/11/2026: treballadors actius (persona + rellotge: on és i a quina hora ha entrat)

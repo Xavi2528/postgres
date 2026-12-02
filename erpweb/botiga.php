@@ -208,6 +208,10 @@ function bot_x(string $nom): string { return '<label class="k" title="' . h(t('T
 head('Botigues');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Botigues', 'clients', array_values(array_filter([
+    // 2.333 (03/12/2026, l'usuari: «las flechas van cambiando de lugar con los nombres» → «se pueden poner en el menú, y más dibujadas»)
+    ['fant', 'Botiga anterior', $ant !== null ? 'href:botiga.php?c=' . (int)$ant : null],
+    ['fseg', 'Botiga següent', $seg !== null ? 'href:botiga.php?c=' . (int)$seg : null],
+    '|',
     ['refrescar', 'Desfer els canvis', $buida ? null : 'href:botiga.php?c=' . $cod],
     ['nou', 'Alta Botiga', 'href:botiga.php?c=' . $seguentLliure],
     ['esborrar', 'Esborrar', ($buida || $altaNova) ? null : 'id:besb'],
@@ -263,10 +267,6 @@ $dis = $buida ? ' disabled' : '';
   <div class="fila"><?= f_txt('em_pro', 'Provincia', $f, 25, 32) ?><?= f_txt('em_te1', 'Tel.', $f, 12, 13) ?><?= f_txt('em_te2', '', $f, 12, 13) ?>
    <fieldset class="caixeta"><legend><?= h(t('Dades només de la botiga')) ?></legend><?= f_chk('em_mes', 'Taules', $f) ?></fieldset></div>
   <div class="fila"><?= f_sel('em_alm', 'Magatzem', $f, $magatzems) ?></div>
- </div>
- <div class="navega">
-  <?= $ant !== null ? '<a href="botiga.php?c=' . (int)$ant . '">' . icona_f('ant', 34) . '</a>' : '<span class="off">' . icona_f('ant', 34) . '</span>' ?>
-  <?= $seg !== null ? '<a href="botiga.php?c=' . (int)$seg . '">' . icona_f('seg', 34) . '</a>' : '<span class="off">' . icona_f('seg', 34) . '</span>' ?>
  </div>
 </div>
 <fieldset class="caixeta"><legend><?= h(t('Dades Comptabilitat')) ?></legend>
