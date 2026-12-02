@@ -360,9 +360,12 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     $('ven').innerHTML = h || '<p class="buit">Cap botiga amb vendes aquests dies.</p>';
     // tiquets
     $('tiq').innerHTML = d.tq.length ? d.tq.map(function (t) {
-      return '<div class="fila" data-tiq="' + esc(t.k) + '"><span class="h">' + esc(t.h) + '</span><span class="x">nº ' + t.d + (est.tt === '0' ? ' · <small>' + esc(t.b) + '</small>' : '') + (t.c ? ' · <small>' + esc(t.c) + '</small>' : '') + '</span><span class="n">' + esc(t.t) + ' €</span></div>';
+      return '<div class="fila" data-tiq="' + esc(t.k) + '"><span class="h">' + esc(t.h) + '</span><span class="x"><b>Z ' + t.k.split('|')[1] + '</b> · nº ' + t.d + (est.tt === '0' ? ' · <small>' + esc(t.b) + '</small>' : '') + (t.c ? ' · <small>' + esc(t.c) + '</small>' : '') + '</span><span class="n">' + esc(t.t) + ' €</span></div>';
     }).join('') : '<p class="buit">Cap tiquet avui.</p>';
-    $('ttot').textContent = d.tq.length + (d.tq.length >= 300 ? '+' : '') + ' tiquets';
+    // 2.312 (l'usuari): amb una botiga triada, la Z en directe (la de l'últim tiquet) al costat del nom
+    var zs = {}; d.tq.forEach(function (t) { zs[t.k.split('|')[1]] = 1; });
+    var zTxt = est.tt !== '0' && d.tq.length ? 'Z ' + d.tq[0].k.split('|')[1] + ' · ' : '';
+    $('ttot').textContent = zTxt + d.tq.length + (d.tq.length >= 300 ? '+' : '') + ' tiquets' + (Object.keys(zs).length > 1 && est.tt !== '0' ? ' (' + Object.keys(zs).length + ' Z)' : '');
     // incidències + avisos
     h = d.i.map(function (x) { var c = CONC[x.c];
       return '<div class="fila inc" style="--v:' + c.v + ';--f:' + c.f + '" data-inc="' + x.id + '"><span class="x"><b>' + esc(x.n) + '</b>' + (x.b ? ' · ' + esc(x.b) : '') + '</span><span class="n" style="font-weight:400">' + esc(x.d) + '</span></div>';
