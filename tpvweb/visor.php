@@ -41,6 +41,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 #apagat{position:fixed;inset:0;z-index:20;background:#1b1410;color:#fff8ee;display:none;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:4vw}
 #apagat.on{display:flex}#apagat .ic{font-size:16vmin;line-height:1;color:#f0b24a}#apagat h1{font-size:7vmin;margin:0}#apagat p{font-size:5vmin;margin:0;color:#c9b8a0}
 #apagat a{font-size:3.2vmin;color:#f0b24a;margin-top:3vh}
+#apagat a.tria{font-size:5vmin;font-weight:700;color:#000;background:#f0b24a;border-radius:10px;padding:2vh 4vw;text-decoration:none}
 #espera{position:fixed;inset:0;z-index:5;background:#000;display:none}
 #espera.on{display:block}
 #espera>img,#espera>video{object-fit:cover}   /* 2.53: la d'ESPERA omple tota la pantalla (retalla les vores si la proporció no és la mateixa) */
@@ -67,7 +68,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 #peu{position:fixed;left:8px;bottom:4px;font-size:11px;color:#0000002e;text-decoration:none}
 </style></head><body>
 <div id="pant"><div id="app"></div><div id="pub"></div></div><div id="espera"></div>
-<div id="apagat"><div class="ic">🔌</div><h1>El terminal ya se ha apagado</h1><p>Cierra la ventana</p><a href="tpv.html" target="_top">Volver a la entrada</a></div>
+<div id="apagat"><div class="ic">🔌</div><h1>El terminal ya se ha apagado</h1><p><?= htmlspecialchars($n, ENT_QUOTES) ?></p><p>La caja de este terminal está cerrada. Si se vende en otro terminal, elígelo:</p><a href="tpv.html?p=<?= rawurlencode('entrar.php?visor=1') ?>" target="_top" class="tria">🖥 Elegir terminal</a></div>
 <a id="peu" href="tpv.html" target="_top" title="Volver a la entrada"><?= htmlspecialchars($n !== '' ? $n : 'Visor', ENT_QUOTES) ?> · salir</a>
 <script>
 // 2.50: sempre dins del marc tpv.html (com totes les pantalles del TPV): és el que manté la PANTALLA COMPLETA

@@ -656,7 +656,7 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="e" value="<?= h($slug) ?>">
 <?php // 2.49: TIENDA (entrar a la caixa, com sempre) o VISOR (aquest aparell fa de pantalla per al client: es tria el terminal i ja està) ?>
-<input type="hidden" name="modo" id="modo" value="<?= ($_POST['modo'] ?? '') === 'visor' && $visorOk ? 'visor' : 'tienda' ?>">
+<input type="hidden" name="modo" id="modo" value="<?= (($_POST['modo'] ?? '') === 'visor' || isset($_GET['visor'])) && $visorOk ? 'visor' : 'tienda' ?>">
 <div id="visAv" class="entvis" hidden><b>🖥 Visor de cliente:</b> esta pantalla mostrará al cliente lo que se vende en un terminal. <a href="#" id="visNo">Volver a la tienda</a>
   <span id="visUlt" hidden><br><a href="#" id="visUltA" class="entvisult"></a></span>
   <br><small>Para elegir el terminal, entra una vez con tu código y contraseña (no se queda abierta la caja).</small></div>
@@ -794,7 +794,16 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
   document.getElementById('visNo').addEventListener('click', function (e) { e.preventDefault(); pon('tienda'); });
   try {
     var u = JSON.parse(localStorage.getItem('tpv_visor_ult') || 'null');
-    if (u && /^visor\.php\?k=[0-9a-f]{24}/.test(u.u)) { var a = document.getElementById('visUltA'); a.href = u.u; a.textContent = '▶ Abrir el último visor: ' + (u.n || 'terminal'); document.getElementById('visUlt').hidden = false; }
+    if (u && /^visor\.php\?k=[0-9a-f]{24}/.test(u.u)) { var a = document.getElementById('visUltA'); a.href = u.u; a.textContent = '▶ Abrir el último visor: ' + (u.n || 'terminal'); document.getElementById('visUlt').hidden = false;
+      // 3.85 (l'usuari: «no se me abre el visor tienda, me dice terminal apagado»): si la caixa d'aquell visor no està oberta, es diu aquí
+      // i no s'hi entra: cal triar el terminal que ven ara (entrant amb el codi)
+      fetch(u.u.replace(/&.*$/, '') + '&j=1', {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (s) {
+        if (s && (s.tancat || typeof s._edat !== 'number' || s._edat > 180)) {
+          a.removeAttribute('href'); a.style.color = '#999'; a.style.textDecoration = 'line-through';
+          a.insertAdjacentHTML('afterend', '<br><b style="color:#b71c1c">Ese terminal tiene la caja cerrada. Entra con tu código para elegir el terminal que está vendiendo.</b>');
+        }
+      }).catch(function () {});
+    }
   } catch (e) {}
   pon(m.value);
 })();
