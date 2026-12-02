@@ -747,6 +747,19 @@ return [
     'Esborrar la botiga' => 'Borrar la tienda', 'També es treuran' => 'También se quitarán', 'Aquesta botiga no existeix.' => 'Esta tienda no existe.',   // 2.299
     'albarans Oficina client' => 'albaranes Oficina cliente', 'facturats, es queden' => 'facturados, se quedan',   // 2.300
     'També els albarans de l\'Oficina del client equivalent que no estan facturats (si cap altra botiga no fa servir aquest client).' => 'También los albaranes de Oficina del cliente equivalente que no están facturados (si ninguna otra tienda usa ese cliente).',
+    // 2.325 Previsió
+    'Previsió (proposta del programa)' => 'Previsión (propuesta del programa)', 'Previsió' => 'Previsión', 'Mitjana 6 mesos' => 'Media 6 meses', 'Últim' => 'Último', 'últim' => 'último',
+    'Devol. 4 dies' => 'Devol. 4 días', 'Proposta' => 'Propuesta', 'Crear la previsió' => 'Crear la previsión', 'Esborrar la previsió' => 'Borrar la previsión',
+    'No hi ha vendes aquest dia de la setmana els últims 6 mesos.' => 'No hay ventas este día de la semana en los últimos 6 meses.',
+    'Proposta nova: encara no hi ha previsió. Revisa les quantitats i fes OK.' => 'Propuesta nueva: aún no hay previsión. Revisa las cantidades y pulsa OK.',
+    'PREVISIÓ CREADA' => 'PREVISIÓN CREADA', 'passada a comanda' => 'pasada a pedido', 'Previsió desada.' => 'Previsión guardada.', 'Previsió esborrada.' => 'Previsión borrada.',
+    'Esborrar aquesta previsió?' => '¿Borrar esta previsión?', 'Tria la botiga i el dia.' => 'Elige la tienda y el día.', 'Cap article amb quantitat.' => 'Ningún artículo con cantidad.',
+    'Aquesta previsió ja està passada a comanda: no es pot canviar.' => 'Esta previsión ya está pasada a pedido: no se puede cambiar.', 'No hi ha previsió.' => 'No hay previsión.',
+    'tria la botiga i el dia. Per a cada article, el programa mira el mateix dia de la setmana (per exemple, els dilluns):' => 'elige la tienda y el día. Para cada artículo, el programa mira el mismo día de la semana (por ejemplo, los lunes):',
+    'el que s\'ha venut de mitjana aquell dia de la setmana els últims 6 mesos. És el mínim que s\'ha de demanar.' => 'lo vendido de media ese día de la semana en los últimos 6 meses. Es el mínimo que hay que pedir.',
+    'el que es va vendre l\'últim dia igual.' => 'lo que se vendió el último día igual.', 'la mitjana de devolucions dels 4 últims dies iguals.' => 'la media de devoluciones de los 4 últimos días iguales.',
+    'la mitjana + 5 %, arrodonida amunt. Es pot canviar (surt en groc).' => 'la media + 5 %, redondeada hacia arriba. Se puede cambiar (sale en amarillo).',
+    'Amb OK es crea el document de previsió (en vermell). Després es passarà a comanda, albarà i factura, enllaçats.' => 'Con OK se crea el documento de previsión (en rojo). Después se pasará a pedido, albarán y factura, enlazados.',
     'La botiga no té tiquets, Z ni altres dades: només es treu la fitxa.' => 'La tienda no tiene tickets, Z ni otros datos: solo se quita la ficha.',
     'S\'esborrarà la botiga i TOT el que en penja: tiquets, Z, cobraments, moviments de caixa, crèdit, albarans i encàrrecs de la botiga, terminals… No es pot desfer.' => 'Se borrará la tienda y TODO lo que cuelga de ella: tickets, Z, cobros, movimientos de caja, crédito, albaranes y encargos de la tienda, terminales… No se puede deshacer.',
 ];

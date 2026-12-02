@@ -1,0 +1,255 @@
+<?php
+// 2.325 (02/12/2026, l'usuari): PREVISIÓ DE PA que proposa el programa, per botiga i dia:
+//   «mirarà cada dia de la setmana, per exemple el dilluns, quina és la mitjana venuda els sis últims mesos els dilluns (és el mínim que
+//    s'ha de demanar), quant ha venut l'últim dilluns, quina és la mitjana de devolucions dels últims 4 dilluns, i què proposa el programa»;
+//   «la mitjana és la mínima, que proposi un 5 % més arrodonint»; l'última columna surt amb la proposta: OK, o es modifica la quantitat,
+//   i es crea la previsió amb un DOCUMENT DE PREVISIÓ (en vermell). Després es copiarà a comanda → albarà → factura i quedaran enllaçats.
+//   VENDA = tiquets (t21lin, només línies amb import) · DEVOLUCIONS = albarans de devolució de la botiga (t73albl, tpv_cli = -1), com vendev_imp.php.
+//   Els dies que compten són els que la botiga té tiquets (t21cab): un dilluns tancat no fa baixar la mitjana.
+//   Document: prvcab / prvlin (taules noves, una previsió per botiga + dia + viatge). prvcab.com_key = la comanda on s'ha passat (més endavant).
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/form.php';
+$api = isset($_GET['f']);
+require_login($api);
+
+const PRV_MESOS = 6, PRV_DEV = 4, PRV_MES = 1.05;   // 6 mesos de mitjana, 4 dies de devolucions, +5 %
+
+function prv_taules(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    ex("CREATE TABLE IF NOT EXISTS prvcab (id INT AUTO_INCREMENT PRIMARY KEY, tienda SMALLINT NOT NULL, data DATE NOT NULL, via SMALLINT NOT NULL DEFAULT 1,
+        creat DATETIME NULL, usuari VARCHAR(40) NULL, com_key VARCHAR(30) NULL, UNIQUE KEY prv_dia (tienda, data, via)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    ex("CREATE TABLE IF NOT EXISTS prvlin (cab INT NOT NULL, num INT NOT NULL, art INT NOT NULL, des VARCHAR(40) NULL, mitj DOUBLE NULL, ult DOUBLE NULL,
+        dev DOUBLE NULL, prop DOUBLE NULL, can DOUBLE NULL, PRIMARY KEY (cab, num)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+/** Botigues [codi => nom]. */
+function prv_botigues(): array {
+    $o = [];
+    try { foreach (q('SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 ORDER BY em_cod') as $r) $o[(int)$r['em_cod']] = trim((string)$r['em_nom']) ?: t('Botiga') . ' ' . (int)$r['em_cod']; }
+    catch (Throwable $e) { error_log('erpweb previsio: ' . $e->getMessage()); }
+    return $o;
+}
+
+/** El càlcul: per article, mitjana dels 6 mesos aquell dia de la setmana, l'últim, devolucions dels 4 últims i la proposta. */
+function prv_calcul(int $tda, string $dia, string $gru): array {
+    $w = (int)date('w', strtotime($dia)) + 1;                          // DAYOFWEEK de MySQL: 1 = diumenge
+    $des = date('Y-m-d', strtotime($dia . ' -' . PRV_MESOS . ' months')); $fin = date('Y-m-d', strtotime($dia . ' -1 day'));
+    $y1 = (int)substr($des, 0, 4); $y2 = (int)substr($fin, 0, 4);
+    $dies = array_column(q('SELECT DISTINCT tpv_fec d FROM t21cab WHERE tienda = ? AND `any` BETWEEN ? AND ? AND tpv_fec BETWEEN ? AND ? AND DAYOFWEEK(tpv_fec) = ? ORDER BY 1 DESC',
+                          [$tda, $y1, $y2, $des, $fin, $w]), 'd');
+    $n = count($dies); $ult = $dies[0] ?? null; $dev4 = array_slice($dies, 0, PRV_DEV);
+    $art = [];
+    $pos = function ($a, $d) use (&$art) { $a = (int)$a; $art[$a] ??= ['a' => $a, 'd' => trim((string)$d), 'm' => 0.0, 'u' => 0.0, 'v' => 0.0]; if ($art[$a]['d'] === '') $art[$a]['d'] = trim((string)$d); return $a; };
+    if ($n) {
+        foreach (q('SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q, SUM(CASE WHEN tpv_fec = ? THEN COALESCE(tpv_can,0) ELSE 0 END) u FROM t21lin
+                    WHERE tienda = ? AND `any` BETWEEN ? AND ? AND tpv_fec BETWEEN ? AND ? AND DAYOFWEEK(tpv_fec) = ? AND COALESCE(tpv_imp,0) <> 0 AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art',
+                    [$ult, $tda, $y1, $y2, $des, $fin, $w]) as $r) { $a = $pos($r['a'], $r['d']); $art[$a]['m'] = (float)$r['q'] / $n; $art[$a]['u'] = (float)$r['u']; }
+        $ph = implode(',', array_fill(0, count($dev4), '?'));
+        foreach (q("SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q FROM t73albl WHERE tienda = ? AND tpv_cli = -1 AND tpv_fec IN ($ph) AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art",
+                    array_merge([$tda], $dev4)) as $r) { $a = $pos($r['a'], $r['d']); $art[$a]['v'] = abs((float)$r['q']) / count($dev4); }
+    }
+    if ($art) {                                                         // nom de l'article i filtre per grup
+        $ph = implode(',', array_fill(0, count($art), '?'));
+        $info = []; foreach (q("SELECT art_cod, art_des, art_gru FROM articles WHERE art_cod IN ($ph)", array_keys($art)) as $r) $info[(int)$r['art_cod']] = $r;
+        foreach ($art as $a => &$x) {
+            if ($gru !== '' && trim((string)($info[$a]['art_gru'] ?? '')) !== $gru) { unset($art[$a]); continue; }
+            if (isset($info[$a]) && trim((string)$info[$a]['art_des']) !== '') $x['d'] = trim((string)$info[$a]['art_des']);
+            $x['m'] = round($x['m'], 3); $x['v'] = round($x['v'], 3);
+            $x['p'] = $x['m'] > 0 ? (float)ceil(round($x['m'] * PRV_MES, 3)) : 0.0;     // la mitjana és el mínim: +5 % arrodonit amunt
+        }
+        unset($x);
+    }
+    ksort($art);
+    return ['dies' => $n, 'ult' => $ult, 'dev' => $dev4, 'l' => array_values($art)];
+}
+
+if ($api) {
+    try {
+        prv_taules();
+        $f = (string)$_GET['f'];
+        if ($f === 'calc') {
+            $tda = (int)($_GET['tienda'] ?? 0); $dia = (string)($_GET['data'] ?? ''); $via = max(1, (int)($_GET['via'] ?? 1));
+            if ($tda <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dia)) json_out(['error' => t('Tria la botiga i el dia.')]);
+            $r = prv_calcul($tda, $dia, trim((string)($_GET['gru'] ?? '')));
+            $doc = q1('SELECT id, creat, usuari, com_key FROM prvcab WHERE tienda = ? AND data = ? AND via = ?', [$tda, $dia, $via]);
+            if ($doc) {                                                 // ja hi ha previsió: les quantitats desades
+                $desat = []; foreach (q('SELECT art, des, can FROM prvlin WHERE cab = ? ORDER BY num', [(int)$doc['id']]) as $l) $desat[(int)$l['art']] = $l;
+                foreach ($r['l'] as &$x) if (isset($desat[$x['a']])) { $x['c'] = (float)$desat[$x['a']]['can']; unset($desat[$x['a']]); }
+                unset($x);
+                foreach ($desat as $a => $l) $r['l'][] = ['a' => $a, 'd' => trim((string)$l['des']), 'm' => 0, 'u' => 0, 'v' => 0, 'p' => 0, 'c' => (float)$l['can']];
+                $doc['creat'] = date('d/m/Y H:i', strtotime((string)$doc['creat']));
+            }
+            $r['doc'] = $doc; $r['ok'] = 1;
+            json_out($r);
+        }
+        if ($f === 'desar' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            csrf_check();
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $tda = (int)($in['tienda'] ?? 0); $dia = (string)($in['data'] ?? ''); $via = max(1, (int)($in['via'] ?? 1));
+            if ($tda <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dia)) json_out(['error' => t('Tria la botiga i el dia.')]);
+            $ls = array_values(array_filter((array)($in['l'] ?? []), fn($l) => (int)($l['a'] ?? 0) > 0 && (float)($l['c'] ?? 0) > 0));
+            if (!$ls) json_out(['error' => t('Cap article amb quantitat.')]);
+            $doc = q1('SELECT id, com_key FROM prvcab WHERE tienda = ? AND data = ? AND via = ?', [$tda, $dia, $via]);
+            if ($doc && trim((string)$doc['com_key']) !== '') json_out(['error' => t('Aquesta previsió ja està passada a comanda: no es pot canviar.')]);
+            db()->beginTransaction();
+            if ($doc) { $id = (int)$doc['id']; ex('DELETE FROM prvlin WHERE cab = ?', [$id]); ex('UPDATE prvcab SET creat = NOW(), usuari = ? WHERE id = ?', [(string)($_SESSION['usuari'] ?? ''), $id]); }
+            else { ex('INSERT INTO prvcab (tienda, data, via, creat, usuari) VALUES (?, ?, ?, NOW(), ?)', [$tda, $dia, $via, (string)($_SESSION['usuari'] ?? '')]); $id = (int)db()->lastInsertId(); }
+            $n = 0;
+            foreach ($ls as $l) ex('INSERT INTO prvlin (cab, num, art, des, mitj, ult, dev, prop, can) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$id, ++$n, (int)$l['a'], mb_substr(trim((string)($l['d'] ?? '')), 0, 40), (float)($l['m'] ?? 0), (float)($l['u'] ?? 0), (float)($l['v'] ?? 0), (float)($l['p'] ?? 0), (float)$l['c']]);
+            db()->commit();
+            registre('Previsió', "botiga $tda, $dia, viatge $via, $n línies");
+            json_out(['ok' => 1, 'id' => $id]);
+        }
+        if ($f === 'treure' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            csrf_check();
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $doc = q1('SELECT id, com_key FROM prvcab WHERE tienda = ? AND data = ? AND via = ?', [(int)($in['tienda'] ?? 0), (string)($in['data'] ?? ''), max(1, (int)($in['via'] ?? 1))]);
+            if (!$doc) json_out(['error' => t('No hi ha previsió.')]);
+            if (trim((string)$doc['com_key']) !== '') json_out(['error' => t('Aquesta previsió ja està passada a comanda: no es pot canviar.')]);
+            ex('DELETE FROM prvlin WHERE cab = ?', [(int)$doc['id']]); ex('DELETE FROM prvcab WHERE id = ?', [(int)$doc['id']]);
+            registre('Previsió esborrada', 'botiga ' . (int)$in['tienda'] . ', ' . $in['data']);
+            json_out(['ok' => 1]);
+        }
+        json_out(['error' => 'f?']);
+    } catch (Throwable $e) {
+        if (db()->inTransaction()) db()->rollBack();
+        error_log('erpweb previsio: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()]);
+    }
+}
+
+$bots = prv_botigues();
+$grups = f_opciones('gart');
+$DIES = array_map('t', ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte']);
+$TX = ['dies' => $DIES, 'cap' => t('No hi ha vendes aquest dia de la setmana els últims 6 mesos.'), 'nou' => t('Proposta nova: encara no hi ha previsió. Revisa les quantitats i fes OK.'),
+       'doc' => t('PREVISIÓ CREADA'), 'per' => t('per'), 'com' => t('passada a comanda'), 'desat' => t('Previsió desada.'), 'treta' => t('Previsió esborrada.'),
+       'segur' => t('Esborrar aquesta previsió?'), 'basat' => t('dies'), 'ultim' => t('últim')];
+head('Previsió');
+finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|', ['inf', 'INF', 'id:pinfb'], ['sortir', 'Sortir', 'href:inici.php']]);
+?>
+<style>
+.prv{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+.prv .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.prv .bar label{display:flex;align-items:center;gap:4px;font-weight:600}
+.prv .bar select,.prv .bar input{font-size:15px;padding:3px 6px}
+.prv .bar button{font-size:15px;padding:4px 12px;cursor:pointer;color:#000}
+.prv .wd{font-size:17px;font-weight:700;color:#1d3f73;min-width:7em}
+.prv .est{padding:6px 10px;border-radius:4px;font-weight:600;background:#eef3fb;border:1px solid #9fb3d6}
+.prv .est.doc{background:#fde8e8;border-color:#c62828;color:#b71c1c}
+.prv .taula{flex:1;min-height:0;overflow:auto;border:1px solid #9fb3d6;background:#fff}
+.prv table{width:100%;border-collapse:collapse}
+.prv th{position:sticky;top:0;background:#e3ebf7;text-align:left;padding:5px;font-size:13px;border-bottom:1px solid #9fb3d6}
+.prv td{padding:3px 5px;border-bottom:1px dotted #ddd}.prv .n{text-align:right;font-variant-numeric:tabular-nums}
+.prv td.mi{font-weight:700}
+.prv input.q{width:6em;text-align:right;font-size:15px;font-weight:700;padding:2px 4px}
+.prv input.q.mod{background:#fff6c2}
+.prv.doc input.q{color:#b71c1c;border-color:#c62828}
+.prv tfoot td{font-weight:700;border-top:2px solid #1d56a5}
+.prv .acc{display:flex;gap:8px;align-items:center}
+.prv .acc .ok{background:#c8e6c9;border:1px solid #2e7d32;font-weight:700;font-size:16px;padding:6px 18px;cursor:pointer;color:#000}
+.prv .acc .del{background:#fff;border:1px solid #c62828;padding:6px 12px;cursor:pointer;color:#000}
+#pinf{display:none;background:#fffbe6;border:1px solid #e0c96a;padding:8px 12px;border-radius:4px}
+#pinf.on{display:block}
+</style>
+<div class="prv" id="prv" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>" data-csrf="<?= h(csrf()) ?>">
+ <div id="pinf">
+  <p><b><?= h(t('Previsió')) ?></b>: <?= h(t('tria la botiga i el dia. Per a cada article, el programa mira el mateix dia de la setmana (per exemple, els dilluns):')) ?></p>
+  <ul>
+   <li><b><?= h(t('Mitjana 6 mesos')) ?></b>: <?= h(t('el que s\'ha venut de mitjana aquell dia de la setmana els últims 6 mesos. És el mínim que s\'ha de demanar.')) ?></li>
+   <li><b><?= h(t('Últim')) ?></b>: <?= h(t('el que es va vendre l\'últim dia igual.')) ?></li>
+   <li><b><?= h(t('Devol. 4 dies')) ?></b>: <?= h(t('la mitjana de devolucions dels 4 últims dies iguals.')) ?></li>
+   <li><b><?= h(t('Proposta')) ?></b>: <?= h(t('la mitjana + 5 %, arrodonida amunt. Es pot canviar (surt en groc).')) ?></li>
+  </ul>
+  <p><?= h(t('Amb OK es crea el document de previsió (en vermell). Després es passarà a comanda, albarà i factura, enllaçats.')) ?></p>
+ </div>
+ <div class="bar">
+  <label><?= h(t('Botiga')) ?> <select id="pbot"><?php foreach ($bots as $k => $n) echo '<option value="' . $k . '">' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
+  <button type="button" id="pant">◀</button><input type="date" id="pdia" value="<?= date('Y-m-d', strtotime('+1 day')) ?>"><button type="button" id="pseg">▶</button>
+  <span class="wd" id="pwd"></span>
+  <label><?= h(t('Viatge')) ?> <input type="number" id="pvia" value="1" min="1" max="9" style="width:4em"></label>
+  <label><?= h(t('Grup Article')) ?> <select id="pgru"><option value=""><?= h(t('Tots')) ?></option><?php foreach ($grups as $k => $v) echo '<option value="' . h((string)$k) . '">' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
+ </div>
+ <div class="est" id="pest"></div>
+ <div class="taula"><table><thead><tr><th class="n"><?= h(t('Art.')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Mitjana 6 mesos')) ?></th>
+   <th class="n" id="thult"><?= h(t('Últim')) ?></th><th class="n"><?= h(t('Devol. 4 dies')) ?></th><th class="n"><?= h(t('Proposta')) ?></th></tr></thead>
+   <tbody id="pcos"></tbody><tfoot><tr><td></td><td><?= h(t('Total')) ?></td><td class="n" id="tm"></td><td class="n" id="tu"></td><td class="n" id="tv"></td><td class="n" id="tc"></td></tr></tfoot></table></div>
+ <div class="acc"><button type="button" class="ok" id="pok">✔ OK · <?= h(t('Crear la previsió')) ?></button><button type="button" class="del" id="pdel" hidden>🗑 <?= h(t('Esborrar la previsió')) ?></button>
+  <span class="err" id="perr" role="status"></span></div>
+</div>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, P = $('prv'), TX = JSON.parse(P.dataset.tx), dades = null, req = 0;
+  var nq = function (v) { v = +v || 0; return v ? v.toLocaleString('es-ES', {maximumFractionDigits: 2}) : ''; };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
+  var dia = function (x) { return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  var fd = function (s) { return s ? s.substr(8, 2) + '/' + s.substr(5, 2) : ''; };
+  try { var s = JSON.parse(localStorage.getItem('erp_prv') || '{}'); if (s.b && $('pbot').querySelector('option[value="' + s.b + '"]')) $('pbot').value = s.b; if (s.g !== undefined) $('pgru').value = s.g; } catch (e) {}
+  function wd() { var x = new Date($('pdia').value + 'T12:00:00'); $('pwd').textContent = isNaN(x) ? '' : TX.dies[x.getDay()]; }
+  function carrega() {
+    wd(); $('perr').textContent = '';
+    try { localStorage.setItem('erp_prv', JSON.stringify({b: $('pbot').value, g: $('pgru').value})); } catch (e) {}
+    var n = ++req;
+    fetch('previsio.php?f=calc&tienda=' + $('pbot').value + '&data=' + $('pdia').value + '&via=' + ($('pvia').value || 1) + '&gru=' + encodeURIComponent($('pgru').value), {credentials: 'same-origin'})
+      .then(function (r) { return r.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; }).then(function (j) {
+        if (n !== req) return;
+        if (j.error) { $('perr').textContent = j.error; $('pcos').innerHTML = ''; return; }
+        dades = j; pinta();
+      });
+  }
+  function pinta() {
+    var d = dades, doc = d.doc, w = TX.dies[new Date($('pdia').value + 'T12:00:00').getDay()];
+    P.classList.toggle('doc', !!doc); $('pdel').hidden = !doc || !!doc.com_key;
+    $('pest').className = 'est' + (doc ? ' doc' : '');
+    $('pest').textContent = (doc ? '🟥 ' + TX.doc + ' ' + doc.creat + (doc.usuari ? ' ' + TX.per + ' ' + doc.usuari : '') + (doc.com_key ? ' · ' + TX.com + ' ' + doc.com_key : '') : TX.nou)
+      + '  ·  ' + w + ': ' + d.dies + ' ' + TX.basat + (d.ult ? ' (' + TX.ultim + ' ' + fd(d.ult) + ')' : '');
+    $('thult').textContent = 'Últim ' + w.toLowerCase() + (d.ult ? ' ' + fd(d.ult) : '');
+    if (!d.l.length) { $('pcos').innerHTML = '<tr><td colspan="6" class="mut">' + esc(TX.cap) + '</td></tr>'; tot(); return; }
+    $('pcos').innerHTML = d.l.map(function (l, i) {
+      var c = l.c !== undefined ? l.c : l.p;
+      return '<tr><td class="n">' + l.a + '</td><td>' + esc(l.d) + '</td><td class="n mi">' + nq(l.m) + '</td><td class="n">' + nq(l.u) + '</td><td class="n">' + nq(l.v) + '</td>'
+        + '<td class="n"><input class="q' + (+c !== +l.p ? ' mod' : '') + '" data-i="' + i + '" inputmode="decimal" value="' + (+c ? String(+c).replace('.', ',') : '') + '" title="Proposta: ' + nq(l.p) + '"' + (doc && doc.com_key ? ' disabled' : '') + '></td></tr>';
+    }).join('');
+    tot();
+  }
+  function val(x) { var v = parseFloat(String(x).replace(',', '.')); return isNaN(v) ? 0 : v; }
+  function tot() {
+    var m = 0, u = 0, v = 0, c = 0; (dades ? dades.l : []).forEach(function (l) { m += +l.m; u += +l.u; v += +l.v; });
+    document.querySelectorAll('#pcos input.q').forEach(function (q) { c += val(q.value); });
+    $('tm').textContent = nq(m); $('tu').textContent = nq(u); $('tv').textContent = nq(v); $('tc').textContent = nq(c);
+  }
+  $('pcos').addEventListener('input', function (e) {
+    var q = e.target.closest('input.q'); if (!q) return;
+    var l = dades.l[+q.dataset.i]; q.classList.toggle('mod', val(q.value) !== +l.p); tot();
+  });
+  $('pcos').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    var qs = [].slice.call(document.querySelectorAll('#pcos input.q')), i = qs.indexOf(e.target); if (i < 0) return;
+    e.preventDefault(); var nx = qs[i + (e.key === 'ArrowUp' ? -1 : 1)]; if (nx) { nx.focus(); nx.select(); }
+  });
+  function envia(f, cos) {
+    return fetch('previsio.php?f=' + f, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRF': P.dataset.csrf}, body: JSON.stringify(cos)})
+      .then(function (r) { return r.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; });
+  }
+  $('pok').onclick = function () {
+    if (!dades) return;
+    var ls = []; document.querySelectorAll('#pcos input.q').forEach(function (q) { var l = dades.l[+q.dataset.i]; ls.push({a: l.a, d: l.d, m: l.m, u: l.u, v: l.v, p: l.p, c: val(q.value)}); });
+    $('pok').disabled = true;
+    envia('desar', {tienda: +$('pbot').value, data: $('pdia').value, via: +$('pvia').value || 1, l: ls}).then(function (j) {
+      $('pok').disabled = false;
+      if (j.error) { $('perr').textContent = j.error; return; }
+      carrega(); setTimeout(function () { $('perr').textContent = TX.desat; }, 300);
+    });
+  };
+  $('pdel').onclick = function () {
+    if (!confirm(TX.segur)) return;
+    envia('treure', {tienda: +$('pbot').value, data: $('pdia').value, via: +$('pvia').value || 1}).then(function (j) { if (j.error) { $('perr').textContent = j.error; return; } carrega(); });
+  };
+  var mou = function (n) { var x = new Date($('pdia').value + 'T12:00:00'); if (isNaN(x)) x = new Date(); x.setDate(x.getDate() + n); $('pdia').value = dia(x); carrega(); };
+  $('pant').onclick = function () { mou(-1); }; $('pseg').onclick = function () { mou(1); };
+  ['pbot', 'pdia', 'pvia', 'pgru'].forEach(function (i) { $(i).onchange = carrega; });
+  if ($('pref')) $('pref').onclick = carrega;
+  if ($('pinfb')) $('pinfb').onclick = function (e) { e.preventDefault(); $('pinf').classList.toggle('on'); };
+  carrega();
+})();
+</script>
+<?php finestra_fi(); foot();
