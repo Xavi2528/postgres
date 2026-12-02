@@ -297,6 +297,8 @@ dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom
   var ls = function (k, d) { try { var v = localStorage.getItem('f360pant_' + k); return v == null ? d : v; } catch (e) { return d; } };
   var lsSet = function (k, v) { try { localStorage.setItem('f360pant_' + k, v); } catch (e) {} };
   var est = { tt: ls('tt', '0'), te: ls('te', '0'), man: ls('man', '0'), de: 'avui' };
+  // 2.305 (l'usuari: «la dirección para ver la tienda 1»): /pantalla/oficina?botiga=1 obre les dues columnes amb aquesta botiga
+  var pb = new URLSearchParams(location.search).get('botiga'); if (pb && /^\d+$/.test(pb)) { est.tt = pb; est.te = pb; }
   var botsFet = '';
 
   function rellotge() { var d = new Date(); $('hora').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
