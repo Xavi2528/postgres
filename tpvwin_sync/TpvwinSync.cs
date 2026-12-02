@@ -92,7 +92,7 @@ namespace Fleca360Tpvwin
             string desti = Path.Combine(Dir, EXE);
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { k.SetValue("conexion_fleca360", "\"" + desti + "\""); }
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { k.SetValue("conexion_fleca360", "\"" + desti + "\""); try { k.DeleteValue("fleca360 TPVWIN", false); } catch { } }
                 if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(desti), StringComparison.OrdinalIgnoreCase))
                 {
                     File.Copy(Application.ExecutablePath, desti, true);
