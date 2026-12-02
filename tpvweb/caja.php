@@ -2242,7 +2242,7 @@ async function visorUsb(s) {
 function visorEstat(s) {
   if (!D || !VIS) return;
   const v = D.visor || {};
-  VIS.st = Object.assign({nom: D.nombre || '', m1: v.m1 || '', m2: v.m2 || '', media: v.media || [], t: Date.now()}, s);   // media: imatges/vídeos de l'Oficina (2.52)
+  VIS.st = Object.assign({nom: D.nombre || '', m1: v.m1 || '', m2: v.m2 || '', media: v.media || [], idi: v.idi || 'ca', t: Date.now()}, s);   // media: imatges/vídeos de l'Oficina (2.52)
   visorEnvia();
 }
 function visorEnvia() {

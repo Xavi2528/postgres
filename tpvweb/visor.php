@@ -82,6 +82,9 @@ const eu = v => (+v || 0).toLocaleString('es-ES', {minimumFractionDigits: 2, max
 const qn = v => String(+(+v).toFixed(3)).replace('.', ',');
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 let ult = '', st = {};
+// 3.91 (l'usuari): els textos en l'idioma de l'empresa (st.idi el diu la caixa: 'ca' / 'es')
+const TX = {ca: {des: 'DESCRIPCIÓ', can: 'QUANT', pag: 'A PAGAR', ent: 'Entregat', camb: 'Canvi', gr: 'Gràcies!'}, es: {des: 'DESCRIPCIÓN', can: 'CANT', pag: 'A PAGAR', ent: 'Entregado', camb: 'Cambio', gr: '¡Gracias!'}};
+const T = k => (TX[st.idi] || TX.ca)[k];
 function pinta(s) {
   st = s || {};
   // 2.55: la caixa ha sortit (Sortir) o fa més de 3 minuts que no avisa (la caixa avisa cada minut): «El terminal ya se ha apagado»
@@ -103,27 +106,27 @@ function pinta(s) {
   if (m === 'fi' && !(st.ls && st.ls.length)) {   // sense línies (caixa antiga): com abans
     const d = el('div', 'fi');
     d.append(el('div', '', 'TOTAL  ' + eu(st.tot) + ' €'));
-    if (st.ent !== null && st.ent !== undefined && +st.ent > 0) d.append(el('div', '', 'Entregado  ' + eu(st.ent) + ' €'));
-    if (+st.camb > 0) { d.append(el('div', '', 'Cambio')); d.append(el('div', 'c', eu(st.camb) + ' €')); }
-    d.append(el('div', 'g', 'Gràcies!'));
+    if (st.ent !== null && st.ent !== undefined && +st.ent > 0) d.append(el('div', '', T('ent') + '  ' + eu(st.ent) + ' €'));
+    if (+st.camb > 0) { d.append(el('div', '', T('camb'))); d.append(el('div', 'c', eu(st.camb) + ' €')); }
+    d.append(el('div', 'g', T('gr')));
     $app.append(d); return;
   }
   // com el tiquet de la caixa: DESCRIPCIÓ · QUANT · P.V.P · TOTAL, la línia marcada en blau i el total a sota
   const lin = st.ls || [], sel = m === 'lin' ? (Number.isInteger(st.sel) ? st.sel : lin.length - 1) : -1;
   const tk = el('div', 'tkt'), sc = el('div', 'sc'), tb = el('table'), th = el('tr');
-  [['DESCRIPCIÓ', ''], ['QUANT', 'n'], ['P.V.P', 'n'], ['TOTAL', 'n']].forEach(([t, c]) => th.append(el('th', c, t)));
+  [[T('des'), ''], [T('can'), 'n'], ['P.V.P', 'n'], ['TOTAL', 'n']].forEach(([t, c]) => th.append(el('th', c, t)));
   const hd = el('thead'); hd.append(th); tb.append(hd); const bd = el('tbody');
   lin.forEach((l, i) => { const tr = el('tr', i === sel ? 'sel' : ''); tr.append(el('td', '', l.d), el('td', 'n', qn(l.can)), el('td', 'n', eu(l.pre)), el('td', 'n', eu(l.imp))); bd.append(tr); });
   tb.append(bd); sc.append(tb); tk.append(sc); $app.append(tk);
-  const p = el('div', 'peu'); p.append(el('div', 'lbl', m === 'tot' ? 'A PAGAR' : 'TOTAL'), el('div', 'total', eu(st.tot)));
+  const p = el('div', 'peu'); p.append(el('div', 'lbl', m === 'tot' ? T('pag') : 'TOTAL'), el('div', 'total', eu(st.tot)));
   $app.append(p);
   const teEnt = st.ent !== null && st.ent !== undefined && +st.ent > 0;
   if ((m === 'tot' || m === 'fi') && teEnt) {
     const c = el('div', 'peu cob');
-    c.append(el('div', 'lbl', 'ENTREGADO'), el('div', 'total', eu(st.ent)), el('div', 'lbl', 'CAMBIO'), el('div', 'total camb', eu(st.camb)));
+    c.append(el('div', 'lbl', T('ent').toUpperCase()), el('div', 'total', eu(st.ent)), el('div', 'lbl', T('camb').toUpperCase()), el('div', 'total camb', eu(st.camb)));
     $app.append(c);
   }
-  if (m === 'fi') $app.append(el('div', 'grac', 'Gràcies!'));
+  if (m === 'fi') $app.append(el('div', 'grac', T('gr')));
   const on = sc.querySelector('tr.sel') || bd.lastElementChild; if (on) on.scrollIntoView({block: 'nearest'});
 }
 // ---- IMATGES I VÍDEOS (2.52, Oficina › Botigues › Visor). LATERAL (L/A): a la dreta del tiquet, una darrere l'altra.

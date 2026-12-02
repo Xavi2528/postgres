@@ -118,7 +118,10 @@ if ($a === 'caja') {
         'botiga'  => botiga_clau(),
         // VISOR DE CLIENT (2.47): el de Gestió (casella, tipus i els dos missatges, com el tpvwin) i la clau de la pantalla de tauleta
         'visor'   => (function () { require_once __DIR__ . '/inc/ajustes.php'; $j = ajustes();
-                         return ['on' => !empty($j['visor']), 'tipo' => (string)($j['visor_tipo'] ?? 'POS'), 'm1' => (string)($j['visor_1'] ?? ''), 'm2' => (string)($j['visor_2'] ?? ''), 'clau' => visor_clau(), 'media' => visor_media_escriu()]; })(),
+                         return ['on' => !empty($j['visor']), 'tipo' => (string)($j['visor_tipo'] ?? 'POS'), 'm1' => (string)($j['visor_1'] ?? ''), 'm2' => (string)($j['visor_2'] ?? ''), 'clau' => visor_clau(), 'media' => visor_media_escriu(),
+                                 // 3.91 (l'usuari: «según lo tenga la empresa en el idioma»): idioma de la fitxa de l'empresa de l'Oficina (em_idi 2 = català); si no, el de Gestió
+                                 'idi' => (function () use ($j) { try { if (function_exists('directa_oficina') && directa_oficina() && ($B = base_empresa()) !== '') { $r = q1("SELECT em_idi FROM `$B`.empresa ORDER BY em_any DESC, id LIMIT 1"); if ($r) return (int)$r['em_idi'] === 2 ? 'ca' : 'es'; } } catch (Throwable $e) {}
+                                     return (string)($j['idioma'] ?? 'Català') === 'Castellano' ? 'es' : 'ca'; })()]; })(),
         'tic'     => (function () { $e = tiquet_fila(); $t = fn($k) => trim((string)($e[$k] ?? ''));
                          return ['cab' => array_values(array_filter([$t('em_cab2'), $t('em_cab3'), $t('em_cab4')])), 'tit' => $t('em_cab1') ?: (string)cfg('nombre'), 'nif' => $t('em_dni'),
                                  'pie' => array_values(array_filter([$t('em_lin1'), $t('em_lin2'), $t('em_lin3')]))]; })(),
