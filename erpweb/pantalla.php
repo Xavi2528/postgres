@@ -64,7 +64,7 @@ function pt_dades(): array {
     try {
         $w = 'tpv_fec = ? AND tienda > 0'; $p = [$dv]; if ($tTiq > 0) { $w .= ' AND tienda = ?'; $p[] = $tTiq; }
         foreach (q("SELECT tienda, tpv_z z, tpv_doc d, tpv_hor h, tpv_nom c, COALESCE(tpv_tot, 0) t FROM t21cab WHERE $w ORDER BY tpv_hor DESC, tpv_doc DESC LIMIT 300", $p) as $r)
-            $tq[] = ['k' => (int)$r['tienda'] . '|' . (int)$r['z'] . '|' . (int)$r['d'] . '|' . $dv, 'b' => pt_nomB((int)$r['tienda']), 'd' => (int)$r['d'], 'h' => substr(trim((string)$r['h']), 0, 5), 'c' => mb_substr(trim((string)$r['c']), 0, 16), 't' => pt_e2($r['t'])];
+            $tq[] = ['k' => (int)$r['tienda'] . '|' . (int)$r['z'] . '|' . (int)$r['d'] . '|' . $dv, 'b' => pt_nomB((int)$r['tienda']), 'd' => (int)$r['d'], 'h' => substr(trim((string)$r['h']), 0, 8), 'c' => mb_substr(trim((string)$r['c']), 0, 16), 't' => pt_e2($r['t'])];
     } catch (Throwable $x) { error_log('pantalla tiquets: ' . $x->getMessage()); }
 
     // ---- ENCÀRRECS del dia triat (avui / demà), botiga, manuals o tots ----
@@ -204,7 +204,7 @@ header h1{margin:0;font-size:1.4em}
 header .emp{font-weight:600}
 header .esp{flex:1}
 header .hora{font-size:1.9em;font-weight:700;font-variant-numeric:tabular-nums}
-button,select{font:inherit;color:#000;background:#fff;border:2px solid #555;border-radius:8px;padding:.2em .6em;cursor:pointer;font-weight:700}
+header .cref{width:1.9em;height:1.9em;flex:0 0 auto}button,select{font:inherit;color:#000;background:#fff;border:2px solid #555;border-radius:8px;padding:.2em .6em;cursor:pointer;font-weight:700}
 button:hover{background:#ffe8c7}
 button.on{background:#ffd9a3;border-color:#e07b00}
 #sven{margin:.6em .8em 0;background:#fff;border-radius:12px;box-shadow:0 1px 4px #0002;padding:.4em .7em}
@@ -226,7 +226,7 @@ section .cap .tot{margin-left:auto;font-size:.85em}
 section .llista{flex:1;overflow-y:auto;min-height:0}
 .fila{display:flex;gap:.5em;align-items:center;padding:.35em .7em;border-bottom:1px solid #eee;cursor:pointer}
 .fila:hover{background:#fff3e0}
-.fila .h{font-weight:700;font-variant-numeric:tabular-nums;width:3.2em;flex:0 0 auto}
+.fila .h{font-weight:700;font-variant-numeric:tabular-nums;min-width:3.2em;flex:0 0 auto}
 .fila .x{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila .x small{color:#333}
 .fila .n{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
@@ -274,6 +274,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
  <span id="err" role="status"></span>
  <span id="act"></span>
  <span class="hora" id="hora"></span>
+ <svg class="cref" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#eadfcd" stroke-width="4"/><circle id="cref" cx="18" cy="18" r="15.9" fill="none" stroke="#e07b00" stroke-width="4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 18 18)"/></svg>
  <button type="button" id="bbot" title="Canviar de botiga">🏪 <span id="nbot">Botiga</span></button>
  <button type="button" id="bfull" title="Pantalla completa">⛶</button>
  <button type="button" id="binf" title="Què ensenya aquesta pantalla">INF</button>
@@ -304,7 +305,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
  <p><b>Tiquets</b> (esquerra): a sobre es tria la botiga (o totes). Clica un tiquet per veure'n la capçalera i les línies.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
  <p><b>Encàrrecs</b> (dreta): tria botiga, <b>Manuals</b> (fets a la caixa) o <b>Tots</b> (també els de plantilla), i Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
- <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada minut. Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
+ <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada 10 segons (el cercle del costat del rellotge s'omple fins al refresc). Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
 </div></dialog>
 <script>
 // 2.310: navegadors antics (teles): closest() i <dialog> que potser no tenen
@@ -334,7 +335,13 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   }
   var botsFet = '';
 
-  function rellotge() { var d = new Date(); $('hora').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  // 2.317 (l'usuari): rellotge amb segons i, al costat, un cercle que s'omple en els 10 segons fins al refresc següent
+  var REFR = 10, falta = REFR;
+  function rellotge() {
+    var d = new Date(), z = function (x) { return ('0' + x).slice(-2); };
+    $('hora').textContent = z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds());
+    var c = $('cref'); if (c) c.style.strokeDashoffset = String(100 * falta / REFR);
+  }
   function botons() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-man]'), function (b) { b.classList.toggle('on', b.dataset.man === est.man); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-de]'), function (b) { b.classList.toggle('on', b.dataset.de === est.de); });
@@ -432,8 +439,8 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   $('ddet').addEventListener('click', function (ev) { if (ev.target === this) this.close(); });
   $('binf').onclick = function () { $('dinf').showModal(); };
   $('bfull').onclick = function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); };
-  botons(); rellotge(); setInterval(rellotge, 5000);
-  carrega(); setInterval(carrega, 60000);
+  botons(); falta = REFR; carrega(); rellotge();
+  setInterval(function () { if (--falta <= 0) { falta = REFR; carrega(); } rellotge(); }, 1000);
 })();
 </script>
 </body></html>
