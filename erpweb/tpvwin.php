@@ -48,7 +48,7 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
 .tw table{border-collapse:collapse;width:100%}
 .tw th,.tw td{border-bottom:1px solid #e3e3e3;padding:5px 7px;text-align:left;vertical-align:top}
 .tw .punt{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:middle}
-.tw .verd{background:#2e9e3e}.tw .groc{background:#e0b000}.tw .vermell{background:#c62828}
+.tw .verd{background:#2e9e3e}.tw .groc{background:#e0b000}.tw .vermell{background:#c62828}.tw .gris{background:#9e9e9e}
 .tw .codi{font-size:42px;font-weight:800;letter-spacing:8px;font-family:Consolas,monospace;background:#fff3e0;border:2px solid #e07b00;border-radius:10px;padding:4px 18px;display:inline-block;margin:6px 0}
 .tw button,.tw .bt{color:#000;background:#fff;border:1px solid #777;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit;text-decoration:none;display:inline-block}
 .tw button:hover,.tw .bt:hover{background:#ffe8c7}
@@ -107,6 +107,7 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
       $fa = $a['fa'] === null ? null : (int)$a['fa'];
       $cl = $fa !== null && $fa < 120 ? 'verd' : ($fa !== null && $fa < 3600 ? 'groc' : 'vermell');
       $quan = $fa === null ? 'mai' : ($fa < 120 ? 'ara mateix' : date('d/m/Y H:i', strtotime((string)$a['vist'])));
+      if ($cl !== 'verd' && tpvw_es_nit() && $fa !== null && $fa < 8 * 3600) { $cl = 'gris'; $quan = 'pausa de nit (' . TPVW_NIT_DE . ':00–' . TPVW_NIT_FINS . ':00) · últim contacte ' . date('d/m H:i', strtotime((string)$a['vist'])); }
       $espera = empty($a['token_h']);
       if ($espera) { $cl = 'groc'; $quan = 'esperant el programa · el codi val fins a les ' . date('H:i', strtotime((string)$a['codi_fins'])); } ?>
    <tr>

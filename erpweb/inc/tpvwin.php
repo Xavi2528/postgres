@@ -31,6 +31,10 @@ function tpvw_desti(string $taula, int $bot): array {
     return [$q, $cols, $pk, $auto, false, null, $cb];
 }
 const TPVW_SEGONS = 5;   // cada quants segons mira el programa
+// 2.317 (02/12/2026, l'usuari: «de las 11 a las 5 mañana que no lo haga»): pausa de nit del programa (hora del PC de la botiga)
+const TPVW_NIT_DE = 23;
+const TPVW_NIT_FINS = 5;
+function tpvw_es_nit(?int $h = null): bool { $h ??= (int)date('G'); return TPVW_NIT_DE > TPVW_NIT_FINS ? ($h >= TPVW_NIT_DE || $h < TPVW_NIT_FINS) : ($h >= TPVW_NIT_DE && $h < TPVW_NIT_FINS); }
 
 function tpvw_taules(): void {
     static $fet = false; if ($fet) return; $fet = true;

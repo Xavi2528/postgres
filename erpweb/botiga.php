@@ -238,6 +238,7 @@ $dis = $buida ? ' disabled' : '';
           $fa = $a['fa'] === null ? null : (int)$a['fa'];
           if (empty($a['token_h'])) { $col = '#e0b000'; $tx = t('esperant el programa'); }
           elseif ($fa !== null && $fa < 120) { $col = '#2e9e3e'; $tx = t('rebent dades del tpvwin'); }
+          elseif (((int)date('G') >= 23 || (int)date('G') < 5) && $fa !== null && $fa < 8 * 3600) { $col = '#9e9e9e'; $tx = t('pausa de nit'); }
           elseif ($fa !== null && $fa < 3600) { $col = '#e0b000'; $tx = t('fa') . ' ' . intdiv($fa, 60) . ' min'; }
           else { $col = '#c62828'; $tx = t('sense connexió'); }
           echo '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;padding:2px 8px;border:1px solid ' . $col . ';border-radius:12px">'

@@ -28,7 +28,7 @@ namespace Fleca360Tpvwin
 {
     static class Programa
     {
-        public const string VERSIO = "1.2";   // 1.1: també clients, textos, presència, APPCC, stock i missatges (com el paquet del tpvwin)
+        public const string VERSIO = "1.3";   // 1.3: pausa de nit (23–5)   // 1.1: també clients, textos, presència, APPCC, stock i missatges (com el paquet del tpvwin)
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "conexion_fleca360");
         public const string EXE = "conexion_fleca360.exe";   // 1.2 (l'usuari): el programa es diu conexion_fleca360 (abans fleca360-tpvwin)
         public static string DirVell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-tpvwin");
@@ -237,6 +237,13 @@ namespace Fleca360Tpvwin
             while (viu)
             {
                 string err = "";
+                if (sin.EsNit())   // 1.3: pausa de nit: ni mira els fitxers ni parla amb la web
+                {
+                    Estat("Pausa de nit fins a les " + sin.NitFins.ToString("00") + ":00");
+                    estatFins = DateTime.MinValue;
+                    for (int i = 0; i < 300 && viu; i++) Thread.Sleep(100);
+                    continue;
+                }
                 try
                 {
                     if (DateTime.Now >= estatFins)   // cada 20 s diu que és viu i rep la configuració (botiga, des de, taules, segons)
@@ -280,6 +287,8 @@ namespace Fleca360Tpvwin
     {
         Config cfg;
         public int Segons = 5;
+        public int NitDe = 23, NitFins = 5;   // 1.3: de les 23 a les 5 no mira ni envia res (la web ho pot canviar)
+        public bool EsNit() { int h = DateTime.Now.Hour; if (NitDe == NitFins) return false; return NitDe > NitFins ? (h >= NitDe || h < NitFins) : (h >= NitDe && h < NitFins); }
         public string Des = DateTime.Today.ToString("yyyy-MM-dd");
         Dictionary<string, string> taules = new Dictionary<string, string>();   // T21CAB => tpv_fec
         Dictionary<string, string> vistos = new Dictionary<string, string>();   // fitxer => data+mida que ja s'ha mirat
@@ -294,6 +303,7 @@ namespace Fleca360Tpvwin
         public void Configura(Dictionary<string, object> r)
         {
             int s; if (int.TryParse(Http.Txt(r, "segons"), out s) && s >= 2 && s <= 300) Segons = s;
+            int n1, n2; if (int.TryParse(Http.Txt(r, "nit_de"), out n1) && int.TryParse(Http.Txt(r, "nit_fins"), out n2) && n1 >= 0 && n1 <= 23 && n2 >= 0 && n2 <= 23) { NitDe = n1; NitFins = n2; }
             string d = Http.Txt(r, "des"); if (d.Length == 10 && d != Des) { Des = d; vistos.Clear(); }
             object t; Dictionary<string, object> tt;
             if (r.TryGetValue("taules", out t) && (tt = t as Dictionary<string, object>) != null && tt.Count > 0)

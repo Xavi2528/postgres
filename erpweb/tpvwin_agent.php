@@ -34,7 +34,7 @@ try {
         $err = mb_substr(trim((string)($d['error'] ?? '')), 0, 250);
         ex('UPDATE tpvwin_agent SET vist = NOW(), ip = ?, versio = ?, pc = ?, error = ? WHERE id = ?',
            [$ip, mb_substr((string)($d['versio'] ?? ''), 0, 10), mb_substr(trim((string)($d['pc'] ?? $ag['pc'])), 0, 60), $err !== '' ? $err : null, $id]);
-        json_out(['ok' => 1, 'botiga' => $bot, 'nom' => (string)$ag['nom'], 'des' => $des, 'taules' => TPVW_TAULES, 'segons' => TPVW_SEGONS]);
+        json_out(['ok' => 1, 'botiga' => $bot, 'nom' => (string)$ag['nom'], 'des' => $des, 'taules' => TPVW_TAULES, 'segons' => TPVW_SEGONS, 'nit_de' => TPVW_NIT_DE, 'nit_fins' => TPVW_NIT_FINS]);
     }
     if ($a === 'pujar') {
         $taula = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($d['taula'] ?? '')));
