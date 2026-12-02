@@ -37,13 +37,13 @@ $ags = q('SELECT *, TIMESTAMPDIFF(SECOND, vist, NOW()) fa FROM tpvwin_agent WHER
 $exe = is_file(__DIR__ . '/descarregues/fleca360-tpvwin.exe');
 
 head('Connexió tpvwin');
-finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpvwin.php'], '|', ['sortir', 'Sortir', 'href:inici.php']],
+finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpvwin.php'], ['inf', 'INF', 'id:twinfb'], ['sortir', 'Sortir', 'href:inici.php']],
     ($msg ? '<span class="okmsg" role="status">' . h($msg) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h($err) . '</span>' : ''));
 ?>
 <style>
 .tw{padding:10px 14px;max-width:1100px;color:#000}
 .tw h3{margin:14px 0 6px}
-.tw .caixa{border:1px solid #ccc;border-radius:10px;padding:10px 14px;background:#fffdf8;margin-bottom:12px}
+.tw .twc{border:1px solid #ccc;border-radius:10px;padding:10px 14px;background:#fffdf8;margin-bottom:12px}
 .tw table{border-collapse:collapse;width:100%}
 .tw th,.tw td{border-bottom:1px solid #e3e3e3;padding:5px 7px;text-align:left;vertical-align:top}
 .tw .punt{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:middle}
@@ -53,18 +53,34 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
 .tw button:hover,.tw .bt:hover{background:#ffe8c7}
 .tw .err2{color:#b00000}
 .tw ol li{margin-bottom:4px}
+/* 2.311: la classe «caixa» era la de la pantalla d'entrada de l'erp.css (300 px d'ample): ara «twc»; nova connexió en una línia, explicació al botó INF */
+.tw .twdal{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
+.tw .twdal>.twc{flex:1 1 320px;margin-bottom:0}
+.tw .twnova label{display:block;margin:8px 0}
+.tw .twnova select,.tw .twnova input{font:inherit;padding:3px 6px}
+.tw .twfitxa .buit{color:#555}
+.tw .twc b,.tw .twc code{display:inline}
 </style>
 <div class="tw">
- <div class="caixa">
+ <div class="twc" id="twinf" hidden>
   <b>Què fa:</b> el programa <b>fleca360 TPVWIN</b>, instal·lat a l'ordinador de la caixa d'una botiga que ven amb el tpvwin, mira cada <?= TPVW_SEGONS ?> segons
   el mateix que porta el paquet del tpvwin — tiquets (T21CAB / T21LIN), Z (T24CIE), moviments de caixa (T42MOV), crèdits (T44CRE), encàrrecs (T71ENC / T71ENCL),
   comanda al forn (T72PED), albarans (T73ALB / T73ALBL), clients de la botiga (T12CLI), presència (T60PRES), APPCC (T61APC3), stock (T80ALM),
   textos (T43TEX / T43TEXN) i missatges (T90MENC) — de <code>C:\tpvwin\&lt;any&gt;</code> i porta a l'Oficina el que hi falta, sense esperar el paquet.
   No toca res del tpvwin (només llegeix). A l'Oficina afegeix el que és nou i actualitza el que ha canviat al tpvwin (p. ex. l'encàrrec recollit); res s'esborra.
  </div>
+ <div class="twdal">
+ <form method="post" class="twc twnova">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+  <h3 style="margin-top:0">Nova connexió</h3>
+  <label>Botiga <select name="botiga" required><option value="">—</option><?php foreach ($bots as $k => $n) echo '<option value="' . $k . '"' . ($codiNou && (int)$codiNou['b'] === $k ? ' selected' : '') . '>' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
+  <label>Portar les dades des del <input type="date" name="des" value="<?= date('Y-m-d') ?>"></label>
+  <button type="submit" name="nova" value="1">➕ Donar el codi</button>
+  <?= $exe ? ' <a class="bt" href="descarregues/fleca360-tpvwin.exe" download>⬇ Programa fleca360-tpvwin.exe</a>' : '' ?>
+ </form>
 <?php if ($codiNou) { ?>
- <div class="caixa" style="border-color:#e07b00">
-  <h3 style="margin-top:0">Codi per a la botiga <?= h($codiNou['b']) ?></h3>
+ <div class="twc twfitxa" style="border-color:#e07b00">
+  <h3 style="margin-top:0">Botiga <?= h($codiNou['b']) ?></h3>
   <div class="codi"><?= h($codiNou['codi']) ?></div> <span>val 30 minuts · porta les dades des del <?= h(date('d/m/Y', strtotime($codiNou['des']))) ?></span>
   <ol>
    <li>A l'ordinador de la caixa de la botiga, obre aquesta mateixa Oficina i <?= $exe ? '<a class="bt" href="descarregues/fleca360-tpvwin.exe" download>⬇ Descarrega el programa</a>' : '<b>(el programa encara no és al servidor)</b>' ?> (o copia'l amb un llapis USB).</li>
@@ -72,14 +88,14 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
    <li>Ja està: queda al costat del rellotge i s'engega sol amb el Windows. Aquí sota en veuràs el punt verd.</li>
   </ol>
  </div>
+<?php } else { ?>
+ <div class="twc twfitxa">
+  <h3 style="margin-top:0">Botiga i codi</h3>
+  <p class="buit">Tria la botiga a l'esquerra i prem <b>➕ Donar el codi</b>: aquí sortirà la botiga i el codi de 6 xifres per posar al programa de l'ordinador de la caixa.</p>
+ </div>
 <?php } ?>
- <form method="post" class="caixa">
-  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-  <b>Nova connexió:</b>
-  Botiga <select name="botiga" required><option value="">—</option><?php foreach ($bots as $k => $n) echo '<option value="' . $k . '">' . h($k . ' · ' . $n) . '</option>'; ?></select>
-  Portar les dades des del <input type="date" name="des" value="<?= date('Y-m-d') ?>">
-  <button type="submit" name="nova" value="1">➕ Donar el codi</button>
- </form>
+ </div>
+ <script>document.getElementById('twinfb').onclick=function(){var x=document.getElementById('twinf');x.hidden=!x.hidden;if(!x.hidden)x.scrollIntoView({block:'nearest'});};</script>
  <h3>Ordinadors connectats</h3>
  <?php if (!$ags) { ?><p>Encara cap.</p><?php } else { ?>
  <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">

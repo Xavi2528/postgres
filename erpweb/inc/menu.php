@@ -143,7 +143,9 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
     // Norma general (22/11/2026, l'usuari): la lupa sempre el primer botó, a l'esquerra; Sortir sempre l'últim, a la dreta de tot.
     $lupa = array_values(array_filter($botons, fn($b) => is_array($b) && $b[0] === 'cercar'));
     $sortir = array_values(array_filter($botons, fn($b) => is_array($b) && in_array($b[0], ['sortir', 'exit'], true)));
-    $resta = array_values(array_filter($botons, fn($b) => !is_array($b) || !in_array($b[0], ['cercar', 'sortir', 'exit'], true)));
+    // 2.311 (l'usuari): el botó INF (['inf', 'INF', 'id:…']) va a la dreta, al costat de Sortir
+    $sortir = array_merge(array_values(array_filter($botons, fn($b) => is_array($b) && $b[0] === 'inf')), $sortir);
+    $resta = array_values(array_filter($botons, fn($b) => !is_array($b) || !in_array($b[0], ['cercar', 'sortir', 'exit', 'inf'], true)));
     while ($resta && $resta[0] === '|') array_shift($resta);
     while ($resta && end($resta) === '|') array_pop($resta);
     $botons = array_merge($lupa, $lupa && $resta ? ['|'] : [], $resta, $sortir ? [['__sortir__']] : [], $sortir);
@@ -153,7 +155,7 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
         if ($b === '|') { echo '<span class="fsep"></span>'; continue; }
         [$ic, $tx, $acc] = $b + [2 => null];
         $tt = h(t($tx)); $in = icona_f($ic, 36) . '<span class="vh">' . $tt . '</span>';
-        if ($ic === 'txt') $in = '<b class="ftxt">' . $tt . '</b>';   // botó de text (com «Norma 34» a FACWIN)
+        if ($ic === 'txt' || $ic === 'inf') $in = '<b class="ftxt">' . $tt . '</b>';   // botó de text (com «Norma 34» a FACWIN)
         // 2.66 (l'usuari): «EXIT» verd en lloc de Sortir a les pantalles on sortir NO pregunta (no treballen com les altres)
         if ($ic === 'exit') $in = '<b class="fexit">EXIT</b>';
         if ($acc === null) { echo '<span class="fb off" title="' . $tt . ' - ' . h(t('Encara no està fet')) . '">' . $in . '</span>'; continue; }
