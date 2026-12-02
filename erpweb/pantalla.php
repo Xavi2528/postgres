@@ -256,6 +256,10 @@ dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom
 main{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:row;flex-direction:row;padding:.6em .5em .8em}
 main>section{-webkit-flex:1 1 0;flex:1 1 0;width:33%;min-width:0;margin:0 .3em}
 section .cap>*{margin:.15em .2em}
+/* 2.313 (l'usuari: «el nombre de la tienda puede ser 10 letras más»): el nom de la botiga sencer, al triador i a cada tiquet */
+section .cap select{-webkit-flex:0 0 auto;flex:0 0 auto;min-width:17em;max-width:100%}
+.fila .x{white-space:normal;overflow:visible}
+.fila .x small.bt{white-space:nowrap}
 .tiles>.tile{margin-right:.5em}
 dialog:not([open]){display:none}
 dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z-index:50;overflow:auto;background:#fff}
@@ -360,7 +364,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     $('ven').innerHTML = h || '<p class="buit">Cap botiga amb vendes aquests dies.</p>';
     // tiquets
     $('tiq').innerHTML = d.tq.length ? d.tq.map(function (t) {
-      return '<div class="fila" data-tiq="' + esc(t.k) + '"><span class="h">' + esc(t.h) + '</span><span class="x"><b>Z ' + t.k.split('|')[1] + '</b> · nº ' + t.d + (est.tt === '0' ? ' · <small>' + esc(t.b) + '</small>' : '') + (t.c ? ' · <small>' + esc(t.c) + '</small>' : '') + '</span><span class="n">' + esc(t.t) + ' €</span></div>';
+      return '<div class="fila" data-tiq="' + esc(t.k) + '"><span class="h">' + esc(t.h) + '</span><span class="x"><b>Z ' + t.k.split('|')[1] + '</b> · nº ' + t.d + (est.tt === '0' ? ' · <small class="bt">' + esc(t.b) + '</small>' : '') + (t.c ? ' · <small>' + esc(t.c) + '</small>' : '') + '</span><span class="n">' + esc(t.t) + ' €</span></div>';
     }).join('') : '<p class="buit">Cap tiquet avui.</p>';
     // 2.312 (l'usuari): amb una botiga triada, la Z en directe (la de l'últim tiquet) al costat del nom
     var zs = {}; d.tq.forEach(function (t) { zs[t.k.split('|')[1]] = 1; });
