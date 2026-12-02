@@ -118,6 +118,11 @@ function pt_dades(): array {
                      . ($q > 0 ? ' · en queden ' . pt_q3($q) : ' · ja s\'ha arribat al màxim')];
         }
     } catch (Throwable $x) { error_log('pantalla diades: ' . $x->getMessage()); }
+    // 2.319 (l'usuari: «si le clicamos tendría de tener un borrar aviso»): cada avís té la seva clau (el text sense xifres);
+    // els esborrats avui no surten (a totes les pantalles); demà, si encara passa, torna a sortir
+    $trets = pt_trets();
+    foreach ($av as $i => $a) { $av[$i]['k'] = pt_clau_avis($a['tx']); if (isset($trets[$av[$i]['k']])) unset($av[$i]); }
+    $av = array_values($av);
 
     $dies = ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte'];
     $bl = []; foreach (pt_noms() as $k => $n) $bl[$k] = $n !== '' ? $n : 'Botiga ' . $k;
@@ -128,6 +133,17 @@ function pt_dades(): array {
             'vdia' => $dv === $avui ? '' : $dies[$wd] . ' ' . date('d/m/Y', strtotime($dv)), 'fins' => $dv === $avui ? date('H:i') : '',
             'bots' => array_map(fn($k, $n) => ['t' => $k, 'n' => $n], array_keys($bl), array_values($bl)),
             'v' => $vo, 'vt' => $to, 'tq' => $tq, 'e' => $enc, 'ec' => $ecomp, 'edia' => date('d/m', strtotime($dEnc)), 'i' => $inc, 'av' => $av];
+}
+
+function pt_clau_avis(string $tx): string { return md5(preg_replace('/[\d.,]+/', '#', $tx)); }
+function pt_trets_taula(): void { static $ok = false; if ($ok) return; ex('CREATE TABLE IF NOT EXISTS pantalla_avis_tret (dia DATE NOT NULL, clau CHAR(32) NOT NULL, creat DATETIME NULL, PRIMARY KEY (dia, clau)) ENGINE=InnoDB'); $ok = true; }
+function pt_trets(): array { try { pt_trets_taula(); $o = []; foreach (q('SELECT clau FROM pantalla_avis_tret WHERE dia = CURDATE()') as $r) $o[(string)$r['clau']] = 1; return $o; } catch (Throwable $x) { return []; } }
+function pt_treu_avis(string $k): array {
+    if (!preg_match('/^[0-9a-f]{32}$/', $k)) return ['error' => 'Avís no vàlid.'];
+    pt_trets_taula();
+    ex('INSERT IGNORE INTO pantalla_avis_tret (dia, clau, creat) VALUES (CURDATE(), ?, NOW())', [$k]);
+    ex('DELETE FROM pantalla_avis_tret WHERE dia < DATE_SUB(CURDATE(), INTERVAL 7 DAY)');
+    return ['ok' => 1];
 }
 
 /** Detall d'un tiquet d'avui: «botiga|z|doc». */
@@ -187,6 +203,7 @@ if ($f !== '') {
         if ($f === 'tiq') json_out(pt_tiquet((string)($_GET['k'] ?? '')));
         if ($f === 'enc') json_out(pt_encarrec((string)($_GET['k'] ?? '')));
         if ($f === 'inc') json_out(pt_incidencia((int)($_GET['id'] ?? 0)));
+        if ($f === 'treu' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') json_out(pt_treu_avis((string)($_GET['k'] ?? '')));
         json_out(['error' => 'f?']);
     } catch (Throwable $e) { error_log('erpweb pantalla: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : 'No es poden llegir les dades.']); }
 }
@@ -232,7 +249,7 @@ section .llista{flex:1;overflow-y:auto;min-height:0}
 .fila .x small{color:#333}
 .fila .n{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
 .fila.inc{border-left:10px solid var(--v);background:var(--f);margin:.25em .5em;border-radius:8px;border-bottom:0}
-.fila.av{cursor:default;border-left:10px solid var(--v);background:var(--f);margin:.25em .5em;border-radius:8px;border-bottom:0}
+.fila.av{cursor:pointer;border-left:10px solid var(--v);background:var(--f);margin:.25em .5em;border-radius:8px;border-bottom:0}
 .chip{display:inline-block;border-radius:6px;font-weight:700;padding:0 .35em;font-size:.85em}
 .cp{background:#cfe3ff}.cpr{background:#ffe0b3}.cs{background:#d6f5d6}.cpl{background:#e8d9ff}
 .buit{padding:.7em;font-style:italic}
@@ -382,7 +399,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     h = d.i.map(function (x) { var c = CONC[x.c];
       return '<div class="fila inc" style="--v:' + c.v + ';--f:' + c.f + '" data-inc="' + x.id + '"><span class="x"><b>' + esc(x.n) + '</b>' + (x.b ? ' · ' + esc(x.b) : '') + '</span><span class="n" style="font-weight:400">' + esc(x.d) + '</span></div>';
     }).join('');
-    h += d.av.map(function (a) { var c = CONC[a.n]; return '<div class="fila av" style="--v:' + c.v + ';--f:' + c.f + '"><span class="x" style="white-space:normal">' + esc(a.tx) + '</span></div>'; }).join('');
+    h += d.av.map(function (a) { var c = CONC[a.n]; return '<div class="fila av" style="--v:' + c.v + ';--f:' + c.f + '" data-av="' + esc(a.k) + '" data-avtx="' + esc(a.tx) + '"><span class="x" style="white-space:normal">' + esc(a.tx) + '</span></div>'; }).join('');
     $('inc').innerHTML = h || '<p class="buit">Cap incidència oberta. ✔</p>';
     $('itot').textContent = d.i.length + ' obertes';
     // encàrrecs
@@ -418,7 +435,15 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     }).catch(function () { $('dcos').innerHTML = '<p>Sense connexió amb el servidor.</p>'; });
   }
   document.addEventListener('click', function (ev) {
-    var f = ev.target.closest('[data-tiq],[data-enc],[data-inc]'); if (!f) return;
+    var bt = ev.target.closest('[data-treu]');
+    if (bt) { bt.disabled = true;
+      fetch('?f=treu&k=' + encodeURIComponent(bt.dataset.treu), { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); })
+        .then(function (d) { if (d.error) { $('dcos').innerHTML = '<p>' + esc(d.error) + '</p>'; return; } $('ddet').close(); carrega(); })
+        .catch(function () { bt.disabled = false; $('dcos').insertAdjacentHTML('beforeend', '<p>Sense connexió amb el servidor.</p>'); }); return; }
+    var f = ev.target.closest('[data-tiq],[data-enc],[data-inc],[data-av]'); if (!f) return;
+    if (f.dataset.av) { $('dtit').textContent = 'Avís automàtic';
+      $('dcos').innerHTML = '<p>' + esc(f.dataset.avtx) + '</p><p><button type="button" data-treu="' + esc(f.dataset.av) + '">🗑 Esborrar l\'avís</button></p><p><small>Es treu per avui a totes les pantalles. Si demà encara passa, tornarà a sortir.</small></p>';
+      if (!$('ddet').hasAttribute('open')) $('ddet').showModal(); return; }
     if (f.dataset.tiq) detall('?f=tiq&k=' + encodeURIComponent(f.dataset.tiq));
     else if (f.dataset.enc) detall('?f=enc&k=' + encodeURIComponent(f.dataset.enc));
     else detall('?f=inc&id=' + encodeURIComponent(f.dataset.inc));
