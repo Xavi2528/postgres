@@ -107,7 +107,7 @@ function pt_dades(): array {
     try {
         $ambZ = array_map('intval', array_column(q('SELECT DISTINCT tienda FROM t24cie WHERE num_fec = ?', [$ahir]), 'tienda'));
         foreach (q('SELECT tienda, COUNT(*) n FROM t21cab WHERE tpv_fec = ? AND tienda > 0 GROUP BY tienda', [$ahir]) as $r)
-            if (!in_array((int)$r['tienda'], $ambZ, true)) $av[] = ['n' => 'imp', 'tx' => pt_nomB((int)$r['tienda']) . ': no consta la Z d\'ahir (' . (int)$r['n'] . ' tiquets).'];
+            if (!in_array((int)$r['tienda'], $ambZ, true)) $av[] = ['n' => 'imp', 'tx' => pt_nomB((int)$r['tienda']) . ': no consta la Z d\'ahir (' . (int)$r['n'] . ' tiquets).', 'esb' => 1];
     } catch (Throwable $x) { error_log('pantalla Z: ' . $x->getMessage()); }
     try {
         foreach (q("SELECT c.art_cod, c.tipus, c.fec1, c.fec2, c.maxim, a.art_des FROM art_control c LEFT JOIN articles a ON a.art_cod = c.art_cod
@@ -121,7 +121,8 @@ function pt_dades(): array {
     // 2.319 (l'usuari: «si le clicamos tendría de tener un borrar aviso»): cada avís té la seva clau (el text sense xifres);
     // els esborrats avui no surten (a totes les pantalles); demà, si encara passa, torna a sortir
     $trets = pt_trets();
-    foreach ($av as $i => $a) { $av[$i]['k'] = pt_clau_avis($a['tx']); if (isset($trets[$av[$i]['k']])) unset($av[$i]); }
+    // (l'usuari) el de les diades no s'esborra: s'actualitza amb la quantitat i marxa sol amb les dates del compost
+    foreach ($av as $i => $a) { if (empty($a['esb'])) continue; $av[$i]['k'] = pt_clau_avis($a['tx']); if (isset($trets[$av[$i]['k']])) unset($av[$i]); }
     $av = array_values($av);
 
     $dies = ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte'];
@@ -249,7 +250,8 @@ section .llista{flex:1;overflow-y:auto;min-height:0}
 .fila .x small{color:#333}
 .fila .n{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
 .fila.inc{border-left:10px solid var(--v);background:var(--f);margin:.25em .5em;border-radius:8px;border-bottom:0}
-.fila.av{cursor:pointer;border-left:10px solid var(--v);background:var(--f);margin:.25em .5em;border-radius:8px;border-bottom:0}
+.fila.av[data-av]{cursor:pointer}
+.fila.av{cursor:default;border-left:10px solid var(--v);background:var(--f);margin:.25em .5em;border-radius:8px;border-bottom:0}
 .chip{display:inline-block;border-radius:6px;font-weight:700;padding:0 .35em;font-size:.85em}
 .cp{background:#cfe3ff}.cpr{background:#ffe0b3}.cs{background:#d6f5d6}.cpl{background:#e8d9ff}
 .buit{padding:.7em;font-style:italic}
@@ -399,7 +401,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     h = d.i.map(function (x) { var c = CONC[x.c];
       return '<div class="fila inc" style="--v:' + c.v + ';--f:' + c.f + '" data-inc="' + x.id + '"><span class="x"><b>' + esc(x.n) + '</b>' + (x.b ? ' · ' + esc(x.b) : '') + '</span><span class="n" style="font-weight:400">' + esc(x.d) + '</span></div>';
     }).join('');
-    h += d.av.map(function (a) { var c = CONC[a.n]; return '<div class="fila av" style="--v:' + c.v + ';--f:' + c.f + '" data-av="' + esc(a.k) + '" data-avtx="' + esc(a.tx) + '"><span class="x" style="white-space:normal">' + esc(a.tx) + '</span></div>'; }).join('');
+    h += d.av.map(function (a) { var c = CONC[a.n]; return '<div class="fila av" style="--v:' + c.v + ';--f:' + c.f + '"' + (a.k ? ' data-av="' + esc(a.k) + '" data-avtx="' + esc(a.tx) + '"' : '') + '><span class="x" style="white-space:normal">' + esc(a.tx) + '</span></div>'; }).join('');
     $('inc').innerHTML = h || '<p class="buit">Cap incidència oberta. ✔</p>';
     $('itot').textContent = d.i.length + ' obertes';
     // encàrrecs
