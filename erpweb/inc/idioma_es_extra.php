@@ -752,7 +752,8 @@ return [
     'Devol. 4 dies' => 'Devol. 4 días', 'Proposta' => 'Propuesta', 'Crear la previsió' => 'Crear la previsión', 'Esborrar la previsió' => 'Borrar la previsión',
     'No hi ha vendes aquest dia de la setmana els últims 6 mesos.' => 'No hay ventas este día de la semana en los últimos 6 meses.',
     'Proposta nova: encara no hi ha previsió. Revisa les quantitats i fes OK.' => 'Propuesta nueva: aún no hay previsión. Revisa las cantidades y pulsa OK.',
-    'PREVISIÓ CREADA' => 'PREVISIÓN CREADA', 'passada a comanda' => 'pasada a pedido', 'Previsió desada.' => 'Previsión guardada.', 'Previsió esborrada.' => 'Previsión borrada.',
+    'Només surten els articles marcats amb «Article de Producció» a la fitxa de l\'article.' => 'Solo salen los artículos marcados con «Artículo de Producción» en la ficha del artículo.',   // 2.326
+    'PREVISIÓ CREADA' =>'PREVISIÓN CREADA', 'passada a comanda' => 'pasada a pedido', 'Previsió desada.' => 'Previsión guardada.', 'Previsió esborrada.' => 'Previsión borrada.',
     'Esborrar aquesta previsió?' => '¿Borrar esta previsión?', 'Tria la botiga i el dia.' => 'Elige la tienda y el día.', 'Cap article amb quantitat.' => 'Ningún artículo con cantidad.',
     'Aquesta previsió ja està passada a comanda: no es pot canviar.' => 'Esta previsión ya está pasada a pedido: no se puede cambiar.', 'No hi ha previsió.' => 'No hay previsión.',
     'tria la botiga i el dia. Per a cada article, el programa mira el mateix dia de la setmana (per exemple, els dilluns):' => 'elige la tienda y el día. Para cada artículo, el programa mira el mismo día de la semana (por ejemplo, los lunes):',

@@ -50,9 +50,12 @@ function prv_calcul(int $tda, string $dia, string $gru): array {
     }
     if ($art) {                                                         // nom de l'article i filtre per grup
         $ph = implode(',', array_fill(0, count($art), '?'));
-        $info = []; foreach (q("SELECT art_cod, art_des, art_gru FROM articles WHERE art_cod IN ($ph)", array_keys($art)) as $r) $info[(int)$r['art_cod']] = $r;
+        $info = []; foreach (q("SELECT art_cod, art_des, art_gru, art_std FROM articles WHERE art_cod IN ($ph)", array_keys($art)) as $r) $info[(int)$r['art_cod']] = $r;
+        // 2.326 (l'usuari: «només són els productes marcats amb producció»): només els articles amb «Article de Producció» (art_std) marcat
+        $prod = fn($v) => !in_array(strtoupper(trim((string)$v)), ['', '0', 'N', 'F', 'FALSE', 'NO'], true);
         foreach ($art as $a => &$x) {
-            if ($gru !== '' && trim((string)($info[$a]['art_gru'] ?? '')) !== $gru) { unset($art[$a]); continue; }
+            if (!isset($info[$a]) || !$prod($info[$a]['art_std'])) { unset($art[$a]); continue; }
+            if ($gru !== ''&& trim((string)($info[$a]['art_gru'] ?? '')) !== $gru) { unset($art[$a]); continue; }
             if (isset($info[$a]) && trim((string)$info[$a]['art_des']) !== '') $x['d'] = trim((string)$info[$a]['art_des']);
             $x['m'] = round($x['m'], 3); $x['v'] = round($x['v'], 3);
             $x['p'] = $x['m'] > 0 ? (float)ceil(round($x['m'] * PRV_MES, 3)) : 0.0;     // la mitjana és el mínim: +5 % arrodonit amunt
@@ -160,6 +163,7 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
    <li><b><?= h(t('Devol. 4 dies')) ?></b>: <?= h(t('la mitjana de devolucions dels 4 últims dies iguals.')) ?></li>
    <li><b><?= h(t('Proposta')) ?></b>: <?= h(t('la mitjana + 5 %, arrodonida amunt. Es pot canviar (surt en groc).')) ?></li>
   </ul>
+  <p><?= h(t('Només surten els articles marcats amb «Article de Producció» a la fitxa de l\'article.')) ?></p>
   <p><?= h(t('Amb OK es crea el document de previsió (en vermell). Després es passarà a comanda, albarà i factura, enllaçats.')) ?></p>
  </div>
  <div class="bar">
