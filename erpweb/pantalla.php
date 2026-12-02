@@ -90,7 +90,8 @@ function pt_dades(): array {
     $inc = [];
     try {
         $tieTreb = []; try { foreach (q('SELECT g_cod, MIN(g_tie) t FROM t13ten GROUP BY g_cod') as $r) $tieTreb[(int)$r['g_cod']] = (int)$r['t']; } catch (Throwable $x) {}
-        foreach (q("SELECT id, conc, tip, cod, nom, data_ini FROM incid_treb WHERE data_ini <= ? AND (data_fi IS NULL OR data_fi >= ?)
+        pt_inc_cols();
+        foreach (q("SELECT id, conc, tip, cod, nom, data_ini FROM incid_treb WHERE data_ini <= ? AND (data_fi IS NULL OR data_fi >= ?) AND COALESCE(estat, '') = ''
                     ORDER BY FIELD(COALESCE(conc, 'avis'), 'urg', 'imp', 'avis', 'inf'), data_ini DESC LIMIT 200", [$avui, $avui]) as $r) {
             $tip = (string)$r['tip']; $bot = '';
             if ($tip === 'tie') $bot = pt_nomB((int)$r['cod']);
@@ -187,14 +188,26 @@ function pt_encarrec(string $k): array {
     return ['ok' => 1, 'tit' => 'Encàrrec ' . (int)$e['tpv_doc'], 'cap' => $cap, 'txt' => $txt, 'hd' => ['Quant.', 'Article'], 'ls' => $ls];
 }
 /** Detall d'una incidència oberta. */
+// 2.321 (l'usuari): una incidència es pot donar per RESOLTA o ANUL·LAR des de la pantalla: data final = avui, estat R/A, i ja no surt
+function pt_inc_cols(): void {
+    static $ok = false; if ($ok) return; $ok = true;
+    try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'estat'")) ex('ALTER TABLE incid_treb ADD COLUMN estat CHAR(1) NULL, ADD COLUMN tancat DATETIME NULL'); } catch (Throwable $x) { error_log('pantalla incid estat: ' . $x->getMessage()); }
+}
+function pt_inc_tancar(int $id, string $e): array {
+    if (!in_array($e, ['R', 'A'], true)) return ['error' => 'Acció no vàlida.'];
+    pt_inc_cols();
+    ex("UPDATE incid_treb SET estat = ?, tancat = NOW(), data_fi = CURDATE() WHERE id = ? AND COALESCE(estat, '') = ''", [$e, $id]);
+    return ['ok' => 1];
+}
 function pt_incidencia(int $id): array {
-    $r = q1('SELECT * FROM incid_treb WHERE id = ? AND data_ini <= ? AND (data_fi IS NULL OR data_fi >= ?)', [$id, date('Y-m-d'), date('Y-m-d')]);
+    pt_inc_cols();
+    $r = q1("SELECT * FROM incid_treb WHERE id = ? AND data_ini <= ? AND (data_fi IS NULL OR data_fi >= ?) AND COALESCE(estat, '') = ''", [$id, date('Y-m-d'), date('Y-m-d')]);
     if (!$r) return ['error' => 'Aquesta incidència ja no està oberta.'];
     $c = PT_CONC[(string)$r['conc']] ?? PT_CONC['avis'];
-    $tips = ['treb' => 'Treballador', 'cli' => 'Client', 'prov' => 'Proveïdor', 'tie' => 'Tenda', 'ofi' => 'Oficina'];
+    $tips = ['treb' => 'Treballador', 'cli' => 'Client', 'prov' => 'Proveïdor', 'tie' => 'Tenda', 'obr' => 'Obrador', 'ofi' => 'Oficina'];
     return ['ok' => 1, 'tit' => $c[0] . ' · ' . trim((string)$r['nom']), 'cap' => [['De', $tips[(string)$r['tip']] ?? ''], ['Nom', trim((string)$r['nom'])],
         ['Des de', date('d/m/Y', strtotime((string)$r['data_ini']))], ['Fins', $r['data_fi'] ? date('d/m/Y', strtotime((string)$r['data_fi'])) : 'oberta']],
-        'txt' => [trim((string)$r['descr'])], 'ls' => []];
+        'txt' => [trim((string)$r['descr'])], 'ls' => [], 'inc' => (int)$r['id']];
 }
 
 $f = (string)($_GET['f'] ?? '');
@@ -204,7 +217,8 @@ if ($f !== '') {
         if ($f === 'tiq') json_out(pt_tiquet((string)($_GET['k'] ?? '')));
         if ($f === 'enc') json_out(pt_encarrec((string)($_GET['k'] ?? '')));
         if ($f === 'inc') json_out(pt_incidencia((int)($_GET['id'] ?? 0)));
-        if ($f === 'treu' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') json_out(pt_treu_avis((string)($_GET['k'] ?? '')));
+        if ($f === 'inctanc' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') json_out(pt_inc_tancar((int)($_GET['id'] ?? 0), (string)($_GET['e'] ?? '')));
+        if ($f === 'treu' &&($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') json_out(pt_treu_avis((string)($_GET['k'] ?? '')));
         json_out(['error' => 'f?']);
     } catch (Throwable $e) { error_log('erpweb pantalla: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : 'No es poden llegir les dades.']); }
 }
@@ -433,10 +447,17 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
         h += '<table><thead><tr>' + d.hd.map(function (x, i) { return '<th' + (i !== 1 ? ' class="n"' : '') + '>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>'
            + d.ls.map(function (l) { return '<tr>' + l.map(function (x, i) { return '<td' + (i !== 1 ? ' class="n"' : '') + '>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
       } else if (d.hd) h += '<p class="buit">Sense línies.</p>';
+      if (d.inc) h += '<p class="itanc"><button type="button" data-inctanc="R" data-id="' + d.inc + '">✔ Resolta</button> <button type="button" data-inctanc="A" data-id="' + d.inc + '">✖ Anul·lar</button></p>'
+                    + '<p><small>Posa avui com a data final i la incidència deixa de sortir.</small></p>';
       $('dcos').innerHTML = h;
     }).catch(function () { $('dcos').innerHTML = '<p>Sense connexió amb el servidor.</p>'; });
   }
   document.addEventListener('click', function (ev) {
+    var bi = ev.target.closest('[data-inctanc]');
+    if (bi) { if (!confirm(bi.dataset.inctanc === 'R' ? 'Donar la incidència per resolta?' : 'Anul·lar la incidència?')) return; bi.disabled = true;
+      fetch('?f=inctanc&id=' + encodeURIComponent(bi.dataset.id) + '&e=' + bi.dataset.inctanc, { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); })
+        .then(function (d) { if (d.error) { $('dcos').insertAdjacentHTML('beforeend', '<p>' + esc(d.error) + '</p>'); return; } $('ddet').close(); carrega(); })
+        .catch(function () { bi.disabled = false; $('dcos').insertAdjacentHTML('beforeend', '<p>Sense connexió amb el servidor.</p>'); }); return; }
     var bt = ev.target.closest('[data-treu]');
     if (bt) { bt.disabled = true;
       fetch('?f=treu&k=' + encodeURIComponent(bt.dataset.treu), { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); })

@@ -22,6 +22,7 @@ try { ex('CREATE TABLE IF NOT EXISTS incid_treb (id INT NOT NULL AUTO_INCREMENT,
         data_ini DATE NULL, data_fi DATE NULL, descr TEXT NULL, creat DATETIME NULL, usuari VARCHAR(40) NULL, PRIMARY KEY (id), KEY (data_fi)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
 catch (Throwable $e) { error_log('erpweb incidencies taula: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'cjor'")) ex('ALTER TABLE incid_treb ADD COLUMN cjor INT NULL'); } catch (Throwable $e) { error_log('erpweb incid_treb cjor: ' . $e->getMessage()); }
+try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'estat'")) ex('ALTER TABLE incid_treb ADD COLUMN estat CHAR(1) NULL, ADD COLUMN tancat DATETIME NULL'); } catch (Throwable $e) { error_log('erpweb incid_treb estat: ' . $e->getMessage()); }   // 2.321: R resolta / A anul·lada (des de la pantalla)
 try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'conc'")) ex('ALTER TABLE incid_treb ADD COLUMN conc VARCHAR(4) NULL AFTER id'); } catch (Throwable $e) { error_log('erpweb incid_treb conc: ' . $e->getMessage()); }
 
 // la foto (carpeta privada)
@@ -84,14 +85,14 @@ finestra('Incidències', 'clients', array_values(array_filter([
 $avui = date('Y-m-d');
 if (!$fitxa):
     $totes = !empty($_GET['totes']);
-    $ll = []; try { $ll = q('SELECT * FROM incid_treb' . ($totes ? '' : ' WHERE data_fi IS NULL OR data_fi >= CURDATE()') . " ORDER BY (data_fi IS NOT NULL AND data_fi < CURDATE()), FIELD(COALESCE(conc, ''), 'urg', 'imp', 'avis', 'inf', ''), data_ini DESC, id DESC LIMIT 500"); } catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; } ?>
+    $ll = []; try { $ll = q('SELECT * FROM incid_treb' . ($totes ? '' : " WHERE (data_fi IS NULL OR data_fi >= CURDATE()) AND COALESCE(estat, '') = ''") . " ORDER BY (data_fi IS NOT NULL AND data_fi < CURDATE()) OR COALESCE(estat, '') <> '', FIELD(COALESCE(conc, ''), 'urg', 'imp', 'avis', 'inf', ''), data_ini DESC, id DESC LIMIT 500"); } catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; } ?>
 <div class="fila" style="gap:10px;margin:4px 0 8px;align-items:center">
  <a class="btn<?= $totes ? ' sec' : '' ?>" href="avisos_inc.php"><?= h(t('Obertes')) ?></a><a class="btn<?= $totes ? '' : ' sec' ?>" href="avisos_inc.php?totes=1"><?= h(t('Totes')) ?></a>
  <a class="btn" href="avisos_inc.php?nou=1">➕ <?= h(t('Nova incidència')) ?></a></div>
 <div class="rej" style="max-height:none"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Concepte')) ?></th><th><?= h(t('Data inicial')) ?></th><th><?= h(t('Data final')) ?></th><th><?= h(t('De qui')) ?></th><th><?= h(t('Problema')) ?></th><th><?= h(t('Foto')) ?></th></tr></thead><tbody>
-<?php foreach ($ll as $r) { $tp = INC_TIPUS[$r['tip']] ?? ['', $r['tip']]; $tanc = !empty($r['data_fi']) && $r['data_fi'] < $avui;
+<?php foreach ($ll as $r) { $tp = INC_TIPUS[$r['tip']] ?? ['', $r['tip']]; $est = (string)($r['estat'] ?? ''); $tanc = (!empty($r['data_fi']) && $r['data_fi'] < $avui) || $est !== '';
     echo '<tr data-url="avisos_inc.php?id=' . (int)$r['id'] . '" style="cursor:pointer' . ($tanc ? ';opacity:.6' : '') . '"><td class="n">' . (int)$r['id'] . '</td>'
-       . (isset(INC_CONC[(string)($r['conc'] ?? '')]) ? '<td style="background:' . INC_CONC[$r['conc']][2] . ';font-weight:700">' . INC_CONC[$r['conc']][0] . ' ' . h(t(INC_CONC[$r['conc']][1])) . '</td>' : '<td></td>') . '<td>' . h($r['data_ini'] ? date('d/m/Y', strtotime($r['data_ini'])) : '') . '</td><td>' . h($r['data_fi'] ? date('d/m/Y', strtotime($r['data_fi'])) : t('Sense final')) . '</td>'
+       . (isset(INC_CONC[(string)($r['conc'] ?? '')]) ? '<td style="background:' . INC_CONC[$r['conc']][2] . ';font-weight:700">' . INC_CONC[$r['conc']][0] . ' ' . h(t(INC_CONC[$r['conc']][1])) . '</td>' : '<td></td>') . '<td>' . h($r['data_ini'] ? date('d/m/Y', strtotime($r['data_ini'])) : '') . '</td><td>' . h($r['data_fi'] ? date('d/m/Y', strtotime($r['data_fi'])) : t('Sense final')) . ($est === 'R' ? ' <b>✔ ' . h(t('Resolta')) . '</b>' : ($est === 'A' ? ' <b>✖ ' . h(t('Anul·lada')) . '</b>' : '')) . '</td>'
        . '<td>' . $tp[0] . ' ' . h(t($tp[1])) . (!in_array($r['tip'], ['ofi'], true) ? ': ' . ($r['cod'] ? (int)$r['cod'] . ' · ' : '') . h((string)$r['nom']) : '') . '</td><td>' . h(mb_strimwidth((string)$r['descr'], 0, 90, '…')) . '</td><td>' . (($nf = inc_te_fotos((int)$r['id'])) ? '📷' . ($nf > 1 ? ' ' . $nf : '') : '') . '</td></tr>'; }
   if (!$ll) echo '<tr><td colspan="7" class="mut">' . h(t($totes ? 'No hi ha cap incidència.' : 'No hi ha cap incidència oberta.')) . '</td></tr>'; ?>
 </tbody></table></div>
