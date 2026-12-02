@@ -21,7 +21,7 @@ try {
         if (!$ag) { freno_fallo('tpvwalta'); json_out(['error' => "Aquest codi no existeix o ja ha caducat: a l'Oficina, Botigues TPV › Connexió tpvwin › Nova connexió."]); }
         freno_ok('tpvwalta');
         $tok = bin2hex(random_bytes(32)); $pc = mb_substr(trim((string)($d['pc'] ?? '')), 0, 60);
-        ex('UPDATE tpvwin_agent SET token_h = ?, codi = NULL, codi_fins = NULL, pc = ?, ip = ?, versio = ?, vist = NOW(), error = NULL WHERE id = ?',
+        ex('UPDATE tpvwin_agent SET token_h = ?, codi_fins = NULL, pc = ?, ip = ?, versio = ?, vist = NOW(), error = NULL WHERE id = ?',
            [hash('sha256', $tok), $pc, $ip, mb_substr((string)($d['versio'] ?? ''), 0, 10), (int)$ag['id']]);
         registre('tpvwin_alta', 'Botiga ' . (int)$ag['botiga'] . ' · ' . $pc, 'fleca360 TPVWIN');
         json_out(['ok' => 1, 'token' => $tok, 'botiga' => (int)$ag['botiga'], 'nom' => (string)$ag['nom'], 'des' => (string)$ag['des']]);

@@ -33,7 +33,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 // les connexions amb el codi caducat que no s'han fet servir, fora
 try { ex('DELETE FROM tpvwin_agent WHERE token_h IS NULL AND codi_fins < NOW()'); } catch (Throwable $e) {}
-$ags = q('SELECT *, TIMESTAMPDIFF(SECOND, vist, NOW()) fa FROM tpvwin_agent WHERE token_h IS NOT NULL ORDER BY botiga, id');
+// 2.314 (l'usuari: «falta el número de seguridad»): també els codis donats que encara esperen el programa, i el codi de cada connexió
+$ags = q('SELECT *, TIMESTAMPDIFF(SECOND, vist, NOW()) fa FROM tpvwin_agent WHERE token_h IS NOT NULL OR codi_fins > NOW() ORDER BY botiga, id');
 $exe = is_file(__DIR__ . '/descarregues/fleca360-tpvwin.exe');
 
 head('Connexió tpvwin');
@@ -100,14 +101,17 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
  <?php if (!$ags) { ?><p>Encara cap.</p><?php } else { ?>
  <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
  <table>
-  <thead><tr><th>Botiga</th><th>Ordinador</th><th>Últim contacte</th><th>Dades portades</th><th>Des del</th><th></th></tr></thead>
+  <thead><tr><th>Botiga</th><th>Codi</th><th>Ordinador</th><th>Últim contacte</th><th>Dades portades</th><th>Des del</th><th></th></tr></thead>
   <tbody>
   <?php foreach ($ags as $a) {
       $fa = $a['fa'] === null ? null : (int)$a['fa'];
       $cl = $fa !== null && $fa < 120 ? 'verd' : ($fa !== null && $fa < 3600 ? 'groc' : 'vermell');
-      $quan = $fa === null ? 'mai' : ($fa < 120 ? 'ara mateix' : date('d/m/Y H:i', strtotime((string)$a['vist']))); ?>
+      $quan = $fa === null ? 'mai' : ($fa < 120 ? 'ara mateix' : date('d/m/Y H:i', strtotime((string)$a['vist'])));
+      $espera = empty($a['token_h']);
+      if ($espera) { $cl = 'groc'; $quan = 'esperant el programa · el codi val fins a les ' . date('H:i', strtotime((string)$a['codi_fins'])); } ?>
    <tr>
     <td><b><?= (int)$a['botiga'] ?></b> · <?= h($bots[(int)$a['botiga']] ?? '') ?></td>
+    <td><b style="font-family:Consolas,monospace;font-size:1.25em;letter-spacing:2px"><?= h((string)($a['codi'] ?? '')) ?: '—' ?></b></td>
     <td><?= h((string)$a['pc']) ?><br><small>v<?= h((string)$a['versio']) ?> · <?= h((string)$a['ip']) ?></small></td>
     <td><span class="punt <?= $cl ?>"></span><?= h($quan) ?><?php if (!empty($a['error'])) echo '<br><span class="err2">⚠ ' . h((string)$a['error']) . '</span>'; ?></td>
     <td><?= (int)$a['entrades'] ?> files<?= $a['ult_entrada'] ? '<br><small>últimes: ' . h(date('d/m H:i', strtotime((string)$a['ult_entrada']))) . '</small>' : '' ?><?= $a['darrer'] ? '<br><small>' . h((string)$a['darrer']) . '</small>' : '' ?></td>
