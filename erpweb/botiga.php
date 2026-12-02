@@ -228,7 +228,26 @@ $dis = $buida ? ' disabled' : '';
    <span class="blau" id="nomcli"><?= h($nomCli) ?></span>
    <?= f_sel('em_ser', 'Serie Albarans (Previsió Forn)', $f, $series) ?></div>
   <div class="fila"><?= f_txt('em_nom', 'Nom', $f, 30, 32, $altaNova ? ' autofocus required' : '') ?><?= f_dat('em_feca', 'Data alta', $f) ?><?= f_chk('em_baja', 'Baixa', $f) ?></div>
-  <?php $fr = $f; $fr['em_real'] = (string)(int)($f['em_real'] ?? 0); ?>
+  <?php
+  // 2.315 (l'usuari: «falta ponerlo en la ficha de la tienda, que se vea en verde»): la connexió del programa fleca360 TPVWIN d'aquesta botiga
+  if (!$buida) {
+      $tw = []; try { $tw = q('SELECT pc, codi, entrades, error, token_h, codi_fins, TIMESTAMPDIFF(SECOND, vist, NOW()) fa FROM tpvwin_agent WHERE botiga = ? AND (token_h IS NOT NULL OR codi_fins > NOW()) ORDER BY id', [$cod]); } catch (Throwable $e) {}
+      echo '<div class="fila twbot"><b>' . h(t('Connexió tpvwin')) . ':</b> ';
+      if (!$tw) echo '<span class="mut">' . h(t('cap ordinador connectat')) . '</span>';
+      foreach ($tw as $a) {
+          $fa = $a['fa'] === null ? null : (int)$a['fa'];
+          if (empty($a['token_h'])) { $col = '#e0b000'; $tx = t('esperant el programa'); }
+          elseif ($fa !== null && $fa < 120) { $col = '#2e9e3e'; $tx = t('rebent dades del tpvwin'); }
+          elseif ($fa !== null && $fa < 3600) { $col = '#e0b000'; $tx = t('fa') . ' ' . intdiv($fa, 60) . ' min'; }
+          else { $col = '#c62828'; $tx = t('sense connexió'); }
+          echo '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;padding:2px 8px;border:1px solid ' . $col . ';border-radius:12px">'
+             . '<span style="width:13px;height:13px;border-radius:50%;background:' . $col . ';display:inline-block"></span>'
+             . '<b>' . h($tx) . '</b> · ' . h(trim((string)$a['pc']) ?: '—') . ($a['codi'] ? ' · ' . h(t('codi')) . ' <b>' . h((string)$a['codi']) . '</b>' : '') . ' · ' . (int)$a['entrades'] . ' ' . h(t('files'))
+             . (!empty($a['error']) ? ' · <span style="color:#b00000">⚠ ' . h((string)$a['error']) . '</span>' : '') . '</span>';
+      }
+      echo ' <a class="bt" style="color:#000;border:1px solid #777;border-radius:6px;padding:2px 10px;text-decoration:none;background:#fff" href="tpvwin.php?botiga=' . (int)$cod . '">➕ ' . h(t('Donar el codi')) . '</a></div>';
+  }
+  $fr = $f; $fr['em_real'] = (string)(int)($f['em_real'] ?? 0); ?>
   <input type="hidden" name="em_real" id="em_real" value="<?= h($fr['em_real']) ?>">
   <script>
   // Botó PROVES/REAL de la barra: canvia el funcionament (es desa amb Desar, com la resta de la fitxa)

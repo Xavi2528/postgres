@@ -74,7 +74,7 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
  <form method="post" class="twc twnova">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
   <h3 style="margin-top:0">Nova connexió</h3>
-  <label>Botiga <select name="botiga" required><option value="">—</option><?php foreach ($bots as $k => $n) echo '<option value="' . $k . '"' . ($codiNou && (int)$codiNou['b'] === $k ? ' selected' : '') . '>' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
+  <label>Botiga <select name="botiga" required><option value="">—</option><?php foreach ($bots as $k => $n) echo '<option value="' . $k . '"' . (($codiNou ? (int)$codiNou['b'] : (int)($_GET['botiga'] ?? 0)) === $k ? ' selected' : '') . '>' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
   <label>Portar les dades des del <input type="date" name="des" value="<?= date('Y-m-d') ?>"></label>
   <button type="submit" name="nova" value="1">➕ Donar el codi</button>
   <?= $exe ? ' <a class="bt" href="descarregues/fleca360-tpvwin.exe" download>⬇ Programa fleca360-tpvwin.exe</a>' : '' ?>
