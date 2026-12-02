@@ -5,6 +5,7 @@
 // Com les altres fitxes: s'entra en blanc; s'escriu un codi: si existeix es modifica, si no és una botiga nova (s'afegeix en desar); Esc pregunta desar.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require_once __DIR__ . '/inc/albara.php';
 require_login();
 
 const CAMPS_BOT = [
@@ -71,10 +72,27 @@ function bot_taules_tie(): array {
         if (!in_array(strtolower((string)$r['t']), ['registre'], true)) $o[] = [(string)$r['t'], 'tienda'];
     return $o;
 }
+/** 2.300 (l'usuari: «Sí, bórralos»): el client equivalent de la botiga (em_cli), si cap altra botiga no el fa servir: se n'esborren
+ *  els albarans de l'Oficina (albcab / alblin / cobrament) de tots els anys que NO estan facturats. Els facturats es queden (si no, la factura es trenca). */
+function bot_cli_equiv(int $cod): int {
+    $c = (int)(q1('SELECT em_cli FROM t49ten WHERE em_cod = ?', [$cod])['em_cli'] ?? 0);
+    if ($c < 1 || q1('SELECT 1 x FROM t49ten WHERE em_cli = ? AND em_cod <> ? LIMIT 1', [$c, $cod])) return 0;
+    return $c;
+}
+function bot_albs_ofi(int $cli): array {
+    return $cli ? q("SELECT `any`, alb_clave FROM albcab WHERE alb_cli = ? AND TRIM(COALESCE(alb_fact, '')) = ''", [$cli]) : [];
+}
 /** Quantes files hi ha de la botiga a cada taula. */
 function bot_compte_tie(int $cod): array {
     $o = [];
     foreach (bot_taules_tie() as [$tb, $c]) { try { $n = (int)(q1("SELECT COUNT(*) n FROM `$tb` WHERE `$c` = ?", [$cod])['n'] ?? 0); } catch (Throwable $e) { $n = 0; } if ($n) $o[$tb] = $n; }
+    try {
+        $cli = bot_cli_equiv($cod);
+        if ($cli) {
+            if ($n = count(bot_albs_ofi($cli))) $o[t('albarans Oficina client') . ' ' . $cli] = $n;
+            if ($n = (int)(q1("SELECT COUNT(*) n FROM albcab WHERE alb_cli = ? AND TRIM(COALESCE(alb_fact, '')) <> ''", [$cli])['n'] ?? 0)) $o[t('facturats, es queden')] = $n;
+        }
+    } catch (Throwable $e) { error_log('erpweb botiga albarans: ' . $e->getMessage()); }
     return $o;
 }
 
@@ -90,8 +108,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($cod < 1 || !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$cod])) throw new RuntimeException(t('Aquesta botiga no existeix.'));
             if (!es_maestra((string)($_POST['clau'] ?? ''))) { usleep(600000); throw new RuntimeException(t('Cal la llave maestra.')); }
             $taules = bot_taules_tie(); $abans = bot_compte_tie($cod);
+            $cliEq = bot_cli_equiv($cod); if ($cliEq) albpag_taula();   // fora de la transacció (pot fer ALTER / CREATE)
             $pdo->beginTransaction();
             foreach ($taules as [$tb, $c]) ex("DELETE FROM `$tb` WHERE `$c` = ?", [$cod]);
+            foreach (bot_albs_ofi($cliEq) as $a) {   // albarans de l'Oficina del client equivalent, no facturats
+                $an = (int)$a['any']; $k = (string)$a['alb_clave'];
+                albpag_baixa($an, $k);
+                ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$an, $k]);
+                ex('DELETE FROM albcab WHERE `any` = ? AND alb_clave = ?', [$an, $k]);
+            }
             ex('DELETE FROM t49emp WHERE em_cod = ?', [(string)$cod]);
             ex('DELETE FROM t49ten WHERE em_cod = ?', [$cod]);
             $pdo->commit();
@@ -459,7 +484,7 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 <dialog id="besdlg" class="ezdlg"><form method="dialog">
   <h3><?= h(t('Esborrar la botiga') . ' ' . $cod . ($buida ? '' : ' · ' . trim((string)($f['em_nom'] ?? '')))) ?></h3>
-  <p class="ezdet"><b><?= h(t('S\'esborrarà la botiga i TOT el que en penja: tiquets, Z, cobraments, moviments de caixa, crèdit, albarans i encàrrecs de la botiga, terminals… No es pot desfer.')) ?></b></p>
+  <p class="ezdet"><b><?= h(t('S\'esborrarà la botiga i TOT el que en penja: tiquets, Z, cobraments, moviments de caixa, crèdit, albarans i encàrrecs de la botiga, terminals… No es pot desfer.')) ?></b><br><?= h(t('També els albarans de l\'Oficina del client equivalent que no estan facturats (si cap altra botiga no fa servir aquest client).')) ?></p>
   <div id="besdet" class="ezdet"></div>
   <label class="c"><span><?= h(t('Llave maestra')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore id="besclau"></label>
   <p id="beserr" class="err" role="alert"></p>
