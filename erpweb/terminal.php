@@ -469,6 +469,12 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
      echo '<option value="' . (int)$s['id'] . '"' . ((int)$s['id'] === $selEnv ? ' selected' : '') . '>' . h(trim((string)$s['nom']) . ' · ' . $cenS . ' · ' . date('d/m H:i', strtotime((string)$s['data'])) . ' · ' . (string)$s['tipo']) . '</option>'; } ?></select></label>
    <small class="mut" style="flex-basis:100%"><?= h(t('En desar, a l\'aparell li sortirà: «Ets el terminal nº … i la teva contrasenya per entrar és …», i entrarà; després posarà el seu usuari i contrasenya.')) ?></small></div>
   <?php endif; ?>
+  <?php // 2.301 (l'usuari: «las impresoras han de estar en una carpeta en el terminal» → «Pestaña en la ficha»): carpetes Terminal / Impressores
+        $tImp = (!$nou && isset($llista[(int)$f['em_ter']])) ? (int)$f['em_ter'] : 0;
+        if ($tImp): ?>
+  <div class="tcarp"><button type="button" class="on" data-t="tabFitxa">📝 <?= h(t('Terminal')) ?></button><button type="button" data-t="dimpter"><?= icona_f('imprimir', 16) ?> <?= h(t('Impressores')) ?></button></div>
+  <?php endif; ?>
+  <div id="tabFitxa">
   <?= f_txt('em_des', 'Nom', $f, 20, 30, $nou ? '' : ' autofocus') ?>
   <?= f_txt('em_usu', 'Usuari', $f, 40, 40) ?>
   <div class="fila"><?= f_txt('em_any', 'Any', $f, 5, 6) ?></div>
@@ -493,10 +499,10 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
     <div class="fila"><?= f_sel('em_pant', 'Pantalla Compra', $f, f_opciones('t15pant')) ?><?= f_sel('em_alm', 'Magatzem', $f, f_opciones('almacen')) ?></div>
     <div class="fila"><?= f_sel('em_pantf', 'Pantalla Fab.', $f, f_opciones('t15pant')) ?><?= f_sel('em_fab', 'C.Fab.', $f, f_opciones('gfab')) ?></div>
   </fieldset>
+  </div>
 <?php
 // 2.154 (28/11/2026, l'usuari: «podríamos poner las impresoras en una carpeta en el terminal»; «las impresoras van por terminal»):
 // la impressora de cada document d'AQUEST terminal, la mateixa dada que Utilitats › Impressores (imp_assign, ter = aquest). Es desa en canviar-ho.
-$tImp = (!$nou && isset($llista[(int)$f['em_ter']])) ? (int)$f['em_ter'] : 0;
 if ($tImp):
     try {
         require_once __DIR__ . '/inc/impressores.php'; imp_taules();
@@ -507,9 +513,9 @@ if ($tImp):
     } catch (Throwable $e) { error_log('erpweb terminal impressores: ' . $e->getMessage()); $iAg = null; }
 ?>
   <?php // 2.159 (l'usuari: «las impresoras un icono que nos abra una pantalla que quepa todo sin desplazamientos»): icona Impressores del terminal → finestra a sobre, una columna per programa ?>
-  <dialog id="dimpter" class="dimpter">
+  <div id="dimpter" class="dimpter" hidden>
    <div class="dimcap"><b><?= icona_f('imprimir', 18) ?> <?= h(t('Impressores del terminal')) ?> <?= $tImp ?> · <?= h(trim((string)($f['em_des'] ?? ''))) ?></b><span class="sp"></span>
-    <a href="impressores.php?ter=<?= $tImp ?>"><?= h(t('Obrir Impressores')) ?></a><button type="button" class="dimx" onclick="this.closest('dialog').close()" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
+    <a href="impressores.php?ter=<?= $tImp ?>"><?= h(t('Obrir Impressores')) ?></a></div>
   <?php $nErrI = 0; try { $nErrI = (int)(q1("SELECT COUNT(*) n FROM imp_cua WHERE ter = ? AND estat = 'E' AND creat > NOW() - INTERVAL 7 DAY", [$tImp])['n'] ?? 0); } catch (Throwable $e) {} ?>
   <div class="dimcarp"><button type="button" class="on" data-p="tImp"><?= icona_f('imprimir', 16) ?> <?= h(t('Impressores')) ?></button>
    <button type="button" data-p="dimImp" data-u="">🧾 <?= h(t('Impressions')) ?></button>
@@ -532,9 +538,11 @@ if ($tImp):
    </div>
    <p class="mut dimpeu"><?= h(t('Només val per a aquest terminal; «com Tots els aparells» fa servir la de Utilitats › Impressores. Es desa en canviar-ho (✔).')) ?></p>
   <?php endif; ?>
-  </dialog>
-  <style>.dimpter{width:min(1400px,96vw);max-height:94vh;padding:8px 12px;border:1px solid #c9a46b;border-radius:6px;overflow:hidden;box-sizing:border-box}
-   .dimpter[open]{display:flex;flex-direction:column}.dimpter .dimcap{display:flex;align-items:center;gap:10px;border-bottom:1px solid #e0c9a8;padding-bottom:5px;margin-bottom:6px}.dimpter .sp{flex:1}
+  </div>
+  <style>.dimpter{width:100%;padding:8px 12px;border:1px solid #c9a46b;border-top:0;border-radius:0 0 6px 6px;box-sizing:border-box;background:#fff}
+   .dimpter:not([hidden]){display:flex;flex-direction:column}
+   .tcarp{display:flex;gap:2px;border-bottom:2px solid #c9a46b;margin:6px 0 8px}.tcarp button{border:1px solid #c9a46b;border-bottom:0;background:#efe6d6;color:#000;padding:6px 16px;border-radius:6px 6px 0 0;cursor:pointer;font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+   .tcarp button.on{background:#fff;font-weight:800;margin-bottom:-2px;border-bottom:2px solid #fff}.dimpter .dimcap{display:flex;align-items:center;gap:10px;border-bottom:1px solid #e0c9a8;padding-bottom:5px;margin-bottom:6px}.dimpter .sp{flex:1}
    .dimpter .dimx{border:0;background:#b3261e;color:#fff;font-size:16px;width:30px;height:30px;border-radius:4px;cursor:pointer}
    .dimcols{display:grid;gap:10px;min-height:0;overflow:hidden}.dimcols section{min-width:0}.dimcols h4{margin:0 0 4px;padding:3px 6px;background:#fbf5ea;color:#7a4a12;font-size:13px}
    .dimdoc{border-bottom:1px solid #eee5d6;padding:3px 2px 4px;font-size:12px}.dimdoc.dimgen{background:#fff8ea;border:1px solid #e6c98e;border-radius:4px;padding:4px}.dimnom{font-weight:600;margin-bottom:2px}.dimdoc select{font-size:12px;width:100%;box-sizing:border-box}
@@ -547,7 +555,17 @@ if ($tImp):
   <script>
   (function () {
     var tb = document.getElementById('tImp'), dlg = document.getElementById('dimpter'), bi = document.getElementById('bimpter');
-    if (bi && dlg) bi.addEventListener('click', function () { dlg.showModal(); });
+    // 2.301: carpetes de la fitxa (Terminal / Impressores); la icona de la barra obre la d'Impressores. Es recorda (#imp) en tornar a la fitxa.
+    var tc = document.querySelector('.tcarp'), posa = function (id) {
+      if (!tc) return; tc.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x.dataset.t === id); });
+      ['tabFitxa', 'dimpter'].forEach(function (k) { var el = document.getElementById(k); if (el) el.hidden = k !== id; });
+      try { history.replaceState(null, '', id === 'dimpter' ? '#imp' : location.pathname + location.search); } catch (e) {}
+    };
+    if (tc) tc.addEventListener('click', function (e) { var b = e.target.closest('button[data-t]'); if (b) posa(b.dataset.t); });
+    if (bi && dlg) bi.addEventListener('click', function () { posa('dimpter'); });
+    if (location.hash === '#imp') posa('dimpter');
+    if (dlg) ['input', 'change'].forEach(function (ev) { dlg.addEventListener(ev, function (e) { e.stopPropagation(); }); });   // es desen soles: no són canvis de la fitxa
+    if (dlg) dlg.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });   // Enter aquí no desa la fitxa
     // 2.160: carpetes Impressores / Impressions / Problemes (les dues últimes es llegeixen en obrir-les)
     var cp = dlg && dlg.querySelector('.dimcarp');
     if (cp) cp.addEventListener('click', function (e) {
