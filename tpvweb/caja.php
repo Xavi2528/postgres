@@ -1851,7 +1851,7 @@ function abreCobro(o) {
   $('paySub').textContent = (o.sub || '') + (cdUsa() ? (o.sub ? ' · ' : '') + "💶 L'efectiu es cobra amb el CashDro" : '');
   // com el tpvwin: l'EFECTIU surt ple amb el total (CAIXA = acabar); la primera tecla el substitueix (p. ex. 0 + CAIXA = modes de cobrament)
   $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); open('mPay');
-  visorTotal(o.t);
+  visorTotal(o.t, o.t, 0);
   setTimeout(() => { $('efe').focus(); $('efe').select(); }, 30);
 }
 // Si es queda 30 s parat al cobrament (o a FALTA PER COBRAR) sense acabar: avís gran «TERMINAR TICKET POR FAVOR»
@@ -1870,7 +1870,8 @@ function pintaCobro() {
   $('payEnt').textContent = es(ent); $('cambio').textContent = cobMarcat ? es(Math.max(0, r2(ent - cob.t))) : '';
   $('cambio').parentElement.classList.toggle('on', cobMarcat);
   // 3.87 (l'usuari): al visor, a sota de les línies, el que entrega el client i el canvi mentre es tecleja
-  if (cob && !efeNou && v !== null && !isNaN(v)) visorTotal(cob.t, ent, Math.max(0, r2(ent - cob.t)));
+  // 3.89 (l'usuari): ja en clicar TOTAL (l'efectiu surt ple amb el total → entregat = total, canvi 0)
+  if (cob && !isNaN(ent)) visorTotal(cob.t, ent, Math.max(0, r2(ent - cob.t)));
 }
 $('payKeys').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, i = $('efe');
