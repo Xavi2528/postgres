@@ -105,7 +105,7 @@ function pinta(s) {
     d.append(el('div', '', 'TOTAL  ' + eu(st.tot) + ' €'));
     if (st.ent !== null && st.ent !== undefined && +st.ent > 0) d.append(el('div', '', 'Entregado  ' + eu(st.ent) + ' €'));
     if (+st.camb > 0) { d.append(el('div', '', 'Cambio')); d.append(el('div', 'c', eu(st.camb) + ' €')); }
-    d.append(el('div', 'g', '¡Gracias!'));
+    d.append(el('div', 'g', 'Gràcies!'));
     $app.append(d); return;
   }
   // com el tiquet de la caixa: DESCRIPCIÓ · QUANT · P.V.P · TOTAL, la línia marcada en blau i el total a sota
@@ -123,7 +123,7 @@ function pinta(s) {
     c.append(el('div', 'lbl', 'ENTREGADO'), el('div', 'total', eu(st.ent)), el('div', 'lbl', 'CAMBIO'), el('div', 'total camb', eu(st.camb)));
     $app.append(c);
   }
-  if (m === 'fi') $app.append(el('div', 'grac', '¡Gracias!'));
+  if (m === 'fi') $app.append(el('div', 'grac', 'Gràcies!'));
   const on = sc.querySelector('tr.sel') || bd.lastElementChild; if (on) on.scrollIntoView({block: 'nearest'});
 }
 // ---- IMATGES I VÍDEOS (2.52, Oficina › Botigues › Visor). LATERAL (L/A): a la dreta del tiquet, una darrere l'altra.
