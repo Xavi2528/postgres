@@ -96,6 +96,7 @@ function pt_dades(): array {
             if ($tip === 'tie') $bot = pt_nomB((int)$r['cod']);
             elseif ($tip === 'treb' && !empty($tieTreb[(int)$r['cod']])) $bot = pt_nomB($tieTreb[(int)$r['cod']]);
             elseif ($tip === 'ofi') $bot = 'Oficina';
+            elseif ($tip === 'obr') $bot = 'Obrador';
             $c = isset(PT_CONC[(string)$r['conc']]) ? (string)$r['conc'] : 'avis';
             $inc[] = ['id' => (int)$r['id'], 'c' => $c, 'n' => $tip === 'tie' ? 'Botiga' : trim((string)$r['nom']), 'b' => $bot, 'd' => date('d/m', strtotime((string)$r['data_ini']))];
         }

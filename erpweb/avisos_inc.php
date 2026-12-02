@@ -5,7 +5,10 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
-const INC_TIPUS = ['treb' => ['👤', 'Treballador', 'treballadors'], 'cli' => ['🧑‍🤝‍🧑', 'Client', 'clients'], 'prov' => ['🚚', 'Proveïdor', 'proveidors'], 'tie' => ['🏪', 'Tenda', 'botigues'], 'ofi' => ['🏢', 'Oficina', '']];
+const INC_TIPUS = ['treb' => ['👤', 'Treballador', 'treballadors'], 'cli' => ['🧑‍🤝‍🧑', 'Client', 'clients'], 'prov' => ['🚚', 'Proveïdor', 'proveidors'], 'tie' => ['🏪', 'Tenda', 'botigues'], 'obr' => ['🏭', 'Obrador', ''], 'ofi' => ['🏢', 'Oficina', '']];
+// 2.318 (l'usuari: «falta icono obrador»): Obrador = els proveïdors marcats com a obrador (es tria al desplegable)
+require_once __DIR__ . '/inc/obrador.php';
+$OBRS = []; try { foreach (prov_obradors() as $o) $OBRS[$o['c']] = $o['d']; } catch (Throwable $e) {}
 // (l'usuari) el concepte de la incidència: urgent, important, avís o informe (color de fons a la llista)
 const INC_CONC = ['urg' => ['🔴', 'Urgent', '#ffd6d6'], 'imp' => ['🟠', 'Important', '#ffe4c4'], 'avis' => ['🟡', 'Avís', '#fff6c2'], 'inf' => ['🔵', 'Informe', '#dcebfb']];
 function inc_dir(): string {
@@ -35,10 +38,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             registre('incidencia', "esborrar $id"); header('Location: avisos_inc.php?esb=1'); exit;
         }
         $conc = (string)($_POST['conc'] ?? ''); if (!isset(INC_CONC[$conc])) throw new RuntimeException('Tria el concepte: Urgent, Important, Avís o Informe.');
-        $tip = (string)($_POST['tip'] ?? ''); if (!isset(INC_TIPUS[$tip])) throw new RuntimeException('Tria de qui és la incidència: Treballador, Client, Proveïdor, Tenda o Oficina.');
+        $tip = (string)($_POST['tip'] ?? ''); if (!isset(INC_TIPUS[$tip])) throw new RuntimeException('Tria de qui és la incidència: Treballador, Client, Proveïdor, Tenda, Obrador o Oficina.');
         $cod = (int)($_POST['cod'] ?? 0); $nom = trim((string)($_POST['nom'] ?? ''));
-        if ($tip !== 'ofi' && $cod <= 0) throw new RuntimeException('Tria el ' . mb_strtolower(INC_TIPUS[$tip][1]) . ' (clica el botó per cercar-lo).');
+        if ($tip === 'obr') {
+            $cod = (int)($_POST['codobr'] ?? 0);
+            if ($OBRS && !isset($OBRS[$cod])) throw new RuntimeException('Tria l\'obrador.');
+            $nom = $OBRS[$cod] ?? t('Obrador'); if (!$OBRS) $cod = 0;
+        }
+        if ($tip !== 'ofi' && $tip !== 'obr' && $cod <= 0) throw new RuntimeException('Tria el ' . mb_strtolower(INC_TIPUS[$tip][1]) . ' (clica el botó per cercar-lo).');
         if ($tip === 'ofi') { $cod = null; $nom = t('Oficina'); }
+        if ($tip === 'obr' && !$cod) $cod = null;
         $di = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['data_ini'] ?? '')) ? $_POST['data_ini'] : null;
         $df = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['data_fi'] ?? '')) ? $_POST['data_fi'] : null;
         if (!$di) throw new RuntimeException('Posa la data d\'inici.');
@@ -83,7 +92,7 @@ if (!$fitxa):
 <?php foreach ($ll as $r) { $tp = INC_TIPUS[$r['tip']] ?? ['', $r['tip']]; $tanc = !empty($r['data_fi']) && $r['data_fi'] < $avui;
     echo '<tr data-url="avisos_inc.php?id=' . (int)$r['id'] . '" style="cursor:pointer' . ($tanc ? ';opacity:.6' : '') . '"><td class="n">' . (int)$r['id'] . '</td>'
        . (isset(INC_CONC[(string)($r['conc'] ?? '')]) ? '<td style="background:' . INC_CONC[$r['conc']][2] . ';font-weight:700">' . INC_CONC[$r['conc']][0] . ' ' . h(t(INC_CONC[$r['conc']][1])) . '</td>' : '<td></td>') . '<td>' . h($r['data_ini'] ? date('d/m/Y', strtotime($r['data_ini'])) : '') . '</td><td>' . h($r['data_fi'] ? date('d/m/Y', strtotime($r['data_fi'])) : t('Sense final')) . '</td>'
-       . '<td>' . $tp[0] . ' ' . h(t($tp[1])) . ($r['tip'] !== 'ofi' ? ': ' . ($r['cod'] ? (int)$r['cod'] . ' · ' : '') . h((string)$r['nom']) : '') . '</td><td>' . h(mb_strimwidth((string)$r['descr'], 0, 90, '…')) . '</td><td>' . (($nf = inc_te_fotos((int)$r['id'])) ? '📷' . ($nf > 1 ? ' ' . $nf : '') : '') . '</td></tr>'; }
+       . '<td>' . $tp[0] . ' ' . h(t($tp[1])) . (!in_array($r['tip'], ['ofi'], true) ? ': ' . ($r['cod'] ? (int)$r['cod'] . ' · ' : '') . h((string)$r['nom']) : '') . '</td><td>' . h(mb_strimwidth((string)$r['descr'], 0, 90, '…')) . '</td><td>' . (($nf = inc_te_fotos((int)$r['id'])) ? '📷' . ($nf > 1 ? ' ' . $nf : '') : '') . '</td></tr>'; }
   if (!$ll) echo '<tr><td colspan="7" class="mut">' . h(t($totes ? 'No hi ha cap incidència.' : 'No hi ha cap incidència oberta.')) . '</td></tr>'; ?>
 </tbody></table></div>
 <?php else:
@@ -99,7 +108,10 @@ if (!$fitxa):
    <div class="iqui iconc" id="iconcs"><?php foreach (INC_CONC as $k => [$ic, $nm, $col]) echo '<button type="button" data-c="' . $k . '" style="--cc:' . $col . '"' . ($k === $conc ? ' class="on"' : '') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?></div></fieldset>
   <fieldset class="caixeta"><legend><b><?= h(t('De qui és?')) ?></b></legend>
    <div class="iqui" id="iqui"><?php foreach (INC_TIPUS as $k => [$ic, $nm, $api]) echo '<button type="button" data-t="' . $k . '" data-api="' . $api . '"' . ($k === $tip ? ' class="on"' : '') . '><span class="ic">' . $ic . '</span>' . h(t($nm)) . '</button>'; ?></div>
-   <div class="fila iqsel" id="iqsel"<?= $tip === '' || $tip === 'ofi' ? ' hidden' : '' ?>><label class="c"><span id="iqetq"><?= h(t(INC_TIPUS[$tip][1] ?? 'Codi')) ?></span><input name="cod" id="icod" class="n" style="width:7ch" value="<?= !empty($_POST['cod'] ?? $f['cod'] ?? '') ? (int)($_POST['cod'] ?? $f['cod']) : '' ?>"<?= isset(INC_TIPUS[$tip]) && INC_TIPUS[$tip][2] ? ' data-cerca="' . INC_TIPUS[$tip][2] . '"' : '' ?> title="<?= h(t('Clica-hi buit (o F2) per cercar')) ?>"></label>
+   <?php $cobr = (int)($_POST['codobr'] ?? ($tip === 'obr' ? ($f['cod'] ?? 0) : 0)); ?>
+   <div class="fila iqsel" id="iqobr"<?= $tip === 'obr' && $OBRS ? '' : ' hidden' ?>><label class="c"><span><?= h(t('Obrador')) ?></span><select name="codobr" id="icobr">
+    <?php if (count($OBRS) !== 1) echo '<option value="">—</option>'; foreach ($OBRS as $k => $n) echo '<option value="' . $k . '"' . ($k === $cobr ? ' selected' : '') . '>' . $k . ' · ' . h($n) . '</option>'; ?></select></label></div>
+   <div class="fila iqsel" id="iqsel"<?= $tip === '' || $tip === 'ofi' || $tip === 'obr' ? ' hidden' : '' ?>><label class="c"><span id="iqetq"><?= h(t(INC_TIPUS[$tip][1] ?? 'Codi')) ?></span><input name="cod" id="icod" class="n" style="width:7ch" value="<?= !empty($_POST['cod'] ?? $f['cod'] ?? '') ? (int)($_POST['cod'] ?? $f['cod']) : '' ?>"<?= isset(INC_TIPUS[$tip]) && INC_TIPUS[$tip][2] ? ' data-cerca="' . INC_TIPUS[$tip][2] . '"' : '' ?> title="<?= h(t('Clica-hi buit (o F2) per cercar')) ?>"></label>
     <span class="inomv" id="inomv"><?= h((string)($_POST['nom'] ?? $f['nom'] ?? '')) ?></span></div>
   </fieldset>
   <?php // 2.227 (l'usuari): data, concepte i comentari quadrats a les mateixes línies (els rètols en una columna i les caselles fins al final)
@@ -144,6 +156,11 @@ if (!$fitxa):
     qui.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
     if (tip.value !== b.dataset.t) { cod.value = ''; posaNom(''); }
     tip.value = b.dataset.t;
+    var qo = document.getElementById('iqobr'), so = document.getElementById('icobr');
+    if (b.dataset.t === 'obr') { sel.hidden = true; cod.value = ''; qo.hidden = !so.options.length || (so.options.length === 1 && !so.options[0].value);
+      var nomO = function () { var o = so.options[so.selectedIndex]; posaNom(o && o.value ? o.text.replace(/^\d+ · /, '') : <?= json_encode(t('Obrador')) ?>); };
+      so.onchange = function () { nomO(); so.form.dispatchEvent(new Event('input', { bubbles: true })); }; nomO(); return; }
+    qo.hidden = true;
     if (!b.dataset.api) { sel.hidden = true; cod.value = ''; posaNom(<?= json_encode(t('Oficina')) ?>); return; }
     sel.hidden = false; etq.textContent = b.textContent.replace(/^\S+\s*/, '').trim() || b.textContent; cod.dataset.cerca = b.dataset.api;
     if (window.erpCercaCamp) window.erpCercaCamp(cod); });   // (l'usuari) en clicar, s'obre el buscador del que sigui
