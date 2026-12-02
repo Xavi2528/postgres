@@ -753,6 +753,7 @@ return [
     'No hi ha vendes aquest dia de la setmana els últims 6 mesos.' => 'No hay ventas este día de la semana en los últimos 6 meses.',
     'Proposta nova: encara no hi ha previsió. Revisa les quantitats i fes OK.' => 'Propuesta nueva: aún no hay previsión. Revisa las cantidades y pulsa OK.',
     'Només surten els articles marcats amb «Article de Producció» a la fitxa de l\'article.' => 'Solo salen los artículos marcados con «Artículo de Producción» en la ficha del artículo.',   // 2.326
+    'Cada article venut se suma al seu «Equiv. Producció» (fitxa de l\'article). La mitjana és el total venut partit pels dies; els articles per unitats van sense decimals.' => 'Cada artículo vendido se suma a su «Equiv. Producción» (ficha del artículo). La media es el total vendido dividido por los días; los artículos por unidades van sin decimales.',   // 2.329
     'Preparat' => 'Preparado', 'Preparat: la línia es posa en verd' => 'Preparado: la línea se pone en verde',   // 2.328
     'PREVISIÓ CREADA' => 'PREVISIÓN CREADA', 'passada a comanda' => 'pasada a pedido', 'Previsió desada.' => 'Previsión guardada.', 'Previsió esborrada.' => 'Previsión borrada.',
     'Esborrar aquesta previsió?' => '¿Borrar esta previsión?', 'Tria la botiga i el dia.' => 'Elige la tienda y el día.', 'Cap article amb quantitat.' => 'Ningún artículo con cantidad.',

@@ -40,27 +40,46 @@ function prv_calcul(int $tda, string $dia, string $gru): array {
     $dies = array_column(q('SELECT DISTINCT tpv_fec d FROM t21cab WHERE tienda = ? AND `any` BETWEEN ? AND ? AND tpv_fec BETWEEN ? AND ? AND DAYOFWEEK(tpv_fec) = ? ORDER BY 1 DESC',
                           [$tda, $y1, $y2, $des, $fin, $w]), 'd');
     $n = count($dies); $ult = $dies[0] ?? null; $dev4 = array_slice($dies, 0, PRV_DEV);
-    $art = [];
-    $pos = function ($a, $d) use (&$art) { $a = (int)$a; $art[$a] ??= ['a' => $a, 'd' => trim((string)$d), 'm' => 0.0, 'u' => 0.0, 'v' => 0.0]; if ($art[$a]['d'] === '') $art[$a]['d'] = trim((string)$d); return $a; };
+    // sumes per l'article venut: q = total dels dies, u = l'últim dia, v = devolucions dels 4 últims
+    $src = [];
     if ($n) {
         foreach (q('SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q, SUM(CASE WHEN tpv_fec = ? THEN COALESCE(tpv_can,0) ELSE 0 END) u FROM t21lin
                     WHERE tienda = ? AND `any` BETWEEN ? AND ? AND tpv_fec BETWEEN ? AND ? AND DAYOFWEEK(tpv_fec) = ? AND COALESCE(tpv_imp,0) <> 0 AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art',
-                    [$ult, $tda, $y1, $y2, $des, $fin, $w]) as $r) { $a = $pos($r['a'], $r['d']); $art[$a]['m'] = (float)$r['q'] / $n; $art[$a]['u'] = (float)$r['u']; }
+                    [$ult, $tda, $y1, $y2, $des, $fin, $w]) as $r) $src[(int)$r['a']] = ['d' => (string)$r['d'], 'q' => (float)$r['q'], 'u' => (float)$r['u'], 'v' => 0.0];
         $ph = implode(',', array_fill(0, count($dev4), '?'));
         foreach (q("SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q FROM t73albl WHERE tienda = ? AND tpv_cli = -1 AND tpv_fec IN ($ph) AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art",
-                    array_merge([$tda], $dev4)) as $r) { $a = $pos($r['a'], $r['d']); $art[$a]['v'] = abs((float)$r['q']) / count($dev4); }
+                    array_merge([$tda], $dev4)) as $r) { $src[(int)$r['a']] ??= ['d' => (string)$r['d'], 'q' => 0.0, 'u' => 0.0, 'v' => 0.0]; $src[(int)$r['a']]['v'] = abs((float)$r['q']); }
     }
-    if ($art) {                                                         // nom de l'article i filtre per grup
-        $ph = implode(',', array_fill(0, count($art), '?'));
-        $info = []; foreach (q("SELECT art_cod, art_des, art_gru, art_std FROM articles WHERE art_cod IN ($ph)", array_keys($art)) as $r) $info[(int)$r['art_cod']] = $r;
+    $art = [];
+    if ($src) {
+        // 2.329 (l'usuari: «s'ha de treballar amb el codi d'equivalència producció»): cada article venut se suma al seu Equiv. Producció
+        // (articles.art_codp; buit = ell mateix). El nom, el grup, «Article de Producció» i la mesura són els de l'article de producció.
+        $info = [];
+        $llegeix = function (array $cods) use (&$info) {
+            $cods = array_values(array_diff(array_unique($cods), array_keys($info))); if (!$cods) return;
+            foreach (q('SELECT a.art_cod, a.art_codp, a.art_des, a.art_gru, a.art_std, m.g_des med FROM articles a LEFT JOIN gmed m ON m.g_cod = a.art_med WHERE a.art_cod IN ('
+                       . implode(',', array_fill(0, count($cods), '?')) . ')', $cods) as $r) $info[(int)$r['art_cod']] = $r;
+        };
+        $llegeix(array_keys($src));
+        $eq = []; foreach ($src as $a => $s) { $p = (int)($info[$a]['art_codp'] ?? 0); $eq[$a] = $p > 0 ? $p : $a; }
+        $llegeix(array_values($eq));
         // 2.326 (l'usuari: «només són els productes marcats amb producció»): només els articles amb «Article de Producció» (art_std) marcat
         $prod = fn($v) => !in_array(strtoupper(trim((string)$v)), ['', '0', 'N', 'F', 'FALSE', 'NO'], true);
-        foreach ($art as $a => &$x) {
-            if (!isset($info[$a]) || !$prod($info[$a]['art_std'])) { unset($art[$a]); continue; }
-            if ($gru !== ''&& trim((string)($info[$a]['art_gru'] ?? '')) !== $gru) { unset($art[$a]); continue; }
-            if (isset($info[$a]) && trim((string)$info[$a]['art_des']) !== '') $x['d'] = trim((string)$info[$a]['art_des']);
-            $x['m'] = round($x['m'], 3); $x['v'] = round($x['v'], 3);
-            $x['p'] = $x['m'] > 0 ? (float)ceil(round($x['m'] * PRV_MES, 3)) : 0.0;     // la mitjana és el mínim: +5 % arrodonit amunt
+        foreach ($src as $a => $s) {
+            $p = $eq[$a]; $ip = $info[$p] ?? null;
+            if (!$ip || !$prod($ip['art_std'])) continue;
+            if ($gru !== '' && trim((string)($ip['art_gru'] ?? '')) !== $gru) continue;
+            $art[$p] ??= ['a' => $p, 'd' => trim((string)$ip['art_des']) ?: trim($s['d']), 'q' => 0.0, 'u' => 0.0, 'v' => 0.0,
+                          'uni' => !preg_match('/K\s*G|KILO|GRAM|\bGR|LIT|\bL\b/i', (string)($ip['med'] ?? ''))];   // per unitats: sense decimals
+            $art[$p]['q'] += $s['q']; $art[$p]['u'] += $s['u']; $art[$p]['v'] += $s['v'];
+        }
+        // 2.329 (l'usuari: «la mitjana són els venuts partit pels dies; no entenc que els articles que són unitats els donis en decimals»)
+        foreach ($art as &$x) {
+            $m = $x['q'] / $n; $v = $dev4 ? $x['v'] / count($dev4) : 0.0;
+            if ($x['uni']) { $m = round($m); $v = round($v); $x['u'] = round($x['u']); } else { $m = round($m, 2); $v = round($v, 2); }
+            $x['m'] = $m; $x['v'] = $v;
+            $p = $m * PRV_MES; $x['p'] = $m > 0 ? ($x['uni'] ? (float)ceil(round($p, 3)) : ceil(round($p, 3) * 10) / 10) : 0.0;   // la mitjana és el mínim: +5 % arrodonit amunt
+            unset($x['q'], $x['uni']);
         }
         unset($x);
     }
@@ -179,6 +198,7 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
    <li><b><?= h(t('Proposta')) ?></b>: <?= h(t('la mitjana + 5 %, arrodonida amunt. Es pot canviar (surt en groc).')) ?></li>
   </ul>
   <p><?= h(t('Només surten els articles marcats amb «Article de Producció» a la fitxa de l\'article.')) ?></p>
+  <p><?= h(t('Cada article venut se suma al seu «Equiv. Producció» (fitxa de l\'article). La mitjana és el total venut partit pels dies; els articles per unitats van sense decimals.')) ?></p>
   <p><?= h(t('Amb OK es crea el document de previsió (en vermell). Després es passarà a comanda, albarà i factura, enllaçats.')) ?></p>
  </div>
  <div class="bar">
