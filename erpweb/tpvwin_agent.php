@@ -41,9 +41,10 @@ try {
         if (!isset(TPVW_TAULES[$taula])) json_out(['error' => 'Taula no permesa: ' . $taula], 400);
         $any = (int)($d['any'] ?? 0); if ($any < 2000 || $any > 2100) json_out(['error' => 'Any no vàlid.'], 400);
         $files = is_array($d['files'] ?? null) ? array_slice($d['files'], 0, 3000) : [];
-        $dst = fw_desti($taula . '.db', $bot);
-        if (!$dst[0]) json_out(['error' => $taula . ': ' . $dst[1]]);
-        [$q, $cols, $pk, $auto, $doc, $dc] = $dst;
+        $dst = tpvw_desti($taula, $bot);
+        // 2.308: una taula que aquí no és de botiga (p. ex. els textos o els missatges, si són els de l'Oficina) no s'hi grava: es diu i prou
+        if (!$dst[0]) json_out(['ok' => 1, 'rebudes' => count($files), 'entrades' => 0, 'actualitzades' => 0, 'salta' => $taula . ': ' . $dst[1]]);
+        [$q, $cols, $pk, $auto, $doc, $dc, $colBot] = $dst;
         $dcol = TPVW_TAULES[$taula];
         $bons = [];
         foreach ($files as $fl) {
@@ -51,9 +52,9 @@ try {
             $f = [];
             foreach ($fl as $k => $v) { $k = strtolower((string)$k); if (isset($cols[$k]) && (is_scalar($v) || $v === null)) $f[$k] = is_bool($v) ? (int)$v : $v; }
             if (isset($cols['any'])) $f['any'] = $any;
-            $f['tienda'] = $bot;
+            $f[$colBot] = $bot;
             if ($auto) unset($f[$auto]);
-            if ($des !== '' && isset($cols[$dcol]) && ($f[$dcol] ?? null) !== null && (string)$f[$dcol] < $des) continue;   // d'abans de «des de»: no
+            if ($des !== '' && $dcol !== '' && isset($cols[$dcol]) && ($f[$dcol] ?? null) !== null && (string)$f[$dcol] < $des) continue;   // d'abans de «des de»: no
             $bons[] = $f;
         }
         $entrades = 0; $actualitzades = 0;

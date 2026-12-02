@@ -12,7 +12,24 @@ declare(strict_types=1);
  *  de veritat, al moment (l'usuari: «lo que manda el tpvwin, que lo haga el programa cada 5 segundos directamente a la base»).
  *  fitxer del tpvwin => columna de data per filtrar «des de» (si la taula la té). */
 const TPVW_TAULES = ['T21CAB' => 'tpv_fec', 'T21LIN' => 'tpv_fec', 'T24CIE' => 'num_fec', 'T42MOV' => 'g_fec', 'T44CRE' => 'g_fec',
-                     'T71ENC' => 'tpv_fec', 'T71ENCL' => 'tpv_fec', 'T72PED' => 'lin_fec', 'T73ALB' => 'alb_fec', 'T73ALBL' => 'lin_fec'];
+                     'T71ENC' => 'tpv_fec', 'T71ENCL' => 'tpv_fec', 'T72PED' => 'lin_fec', 'T73ALB' => 'alb_fec', 'T73ALBL' => 'lin_fec',
+                     // 2.308 (l'usuari, amb el paquet R01021217032026.MMM: «aquesta és la informació que has d'estar llegint i gravant a la base de la botiga»):
+                     // clients de la botiga, textos, presència, APPCC, stock i missatges. Sense data: tot (només el que canvia, després de la primera vegada).
+                     'T12CLI' => '', 'T43TEX' => '', 'T43TEXN' => '', 'T60PRES' => 'g_fec', 'T61APC3' => '', 'T80ALM' => '', 'T90MENC' => 'g_fec'];
+/** Taules del tpvwin que van a una taula de la base amb un altre nom i una altra columna de botiga (com FACWIN: CLITPV, clau cli_tie + cli_cod). */
+const TPVW_DESTI = ['T12CLI' => ['clitpv', 'cli_tie']];
+
+/** Destí d'una taula del tpvwin: el de fw_desti (columna tienda) o el de TPVW_DESTI. [taula, columnes, clau, auto, doc, data, columna botiga] o [null, motiu]. */
+function tpvw_desti(string $taula, int $bot): array {
+    if (!isset(TPVW_DESTI[$taula])) { $d = fw_desti($taula . '.db', $bot); if ($d[0]) $d[6] = 'tienda'; return $d; }
+    [$q, $cb] = TPVW_DESTI[$taula];
+    try { $cs = q("SHOW COLUMNS FROM `$q`"); } catch (Throwable $e) { return [null, "no hi és a la base ($q)"]; }
+    $cols = []; $auto = null; foreach ($cs as $c) { $cols[$c['Field']] = strtolower((string)$c['Type']); if (str_contains((string)$c['Extra'], 'auto_increment')) $auto = $c['Field']; }
+    if (!isset($cols[$cb])) return [null, "$q no té la columna $cb"];
+    $pk = []; foreach (q("SHOW KEYS FROM `$q` WHERE Key_name = 'PRIMARY'") as $k) $pk[(int)$k['Seq_in_index']] = $k['Column_name'];
+    ksort($pk); $pk = array_values(array_filter($pk, fn($c) => $c !== $auto));
+    return [$q, $cols, $pk, $auto, false, null, $cb];
+}
 const TPVW_SEGONS = 5;   // cada quants segons mira el programa
 
 function tpvw_taules(): void {

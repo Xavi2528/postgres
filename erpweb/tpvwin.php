@@ -58,7 +58,8 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
  <div class="caixa">
   <b>Què fa:</b> el programa <b>fleca360 TPVWIN</b>, instal·lat a l'ordinador de la caixa d'una botiga que ven amb el tpvwin, mira cada <?= TPVW_SEGONS ?> segons
   el mateix que porta el paquet del tpvwin — tiquets (T21CAB / T21LIN), Z (T24CIE), moviments de caixa (T42MOV), crèdits (T44CRE), encàrrecs (T71ENC / T71ENCL),
-  comanda al forn (T72PED) i albarans (T73ALB / T73ALBL) — de <code>C:\tpvwin\&lt;any&gt;</code> i porta a l'Oficina el que hi falta, sense esperar el paquet.
+  comanda al forn (T72PED), albarans (T73ALB / T73ALBL), clients de la botiga (T12CLI), presència (T60PRES), APPCC (T61APC3), stock (T80ALM),
+  textos (T43TEX / T43TEXN) i missatges (T90MENC) — de <code>C:\tpvwin\&lt;any&gt;</code> i porta a l'Oficina el que hi falta, sense esperar el paquet.
   No toca res del tpvwin (només llegeix). A l'Oficina afegeix el que és nou i actualitza el que ha canviat al tpvwin (p. ex. l'encàrrec recollit); res s'esborra.
  </div>
 <?php if ($codiNou) { ?>

@@ -28,7 +28,7 @@ namespace Fleca360Tpvwin
 {
     static class Programa
     {
-        public const string VERSIO = "1.0";
+        public const string VERSIO = "1.1";   // 1.1: també clients, textos, presència, APPCC, stock i missatges (com el paquet del tpvwin)
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-tpvwin");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -159,7 +159,7 @@ namespace Fleca360Tpvwin
             Font = new Font("Segoe UI", 10f);
             Label l1 = new Label { Text = "A l'Oficina: Botigues TPV › Connexió tpvwin › tria la botiga i «Donar el codi». Posa aquí la web i el codi que surt.", Left = 16, Top = 12, Width = 500, Height = 40 };
             Label l2 = new Label { Text = "Web", Left = 16, Top = 62, Width = 130 };
-            tWeb.SetBounds(150, 58, 350, 26); tWeb.Text = "https://cangirabent.es";
+            tWeb.SetBounds(150, 58, 350, 26); tWeb.Text = "https://fleca360.com";
             Label l3 = new Label { Text = "Codi d'alta", Left = 16, Top = 100, Width = 130 };
             tCodi.SetBounds(150, 96, 120, 26); tCodi.MaxLength = 6;
             Label l4 = new Label { Text = "Carpeta tpvwin", Left = 16, Top = 138, Width = 130 };
@@ -276,7 +276,8 @@ namespace Fleca360Tpvwin
         public Sincro(Config c)
         {
             cfg = c;
-            foreach (string t in new[] { "T21CAB", "T21LIN", "T24CIE", "T42MOV", "T44CRE", "T71ENC", "T71ENCL", "T72PED", "T73ALB", "T73ALBL" }) taules[t] = "";
+            foreach (string t in new[] { "T21CAB", "T21LIN", "T24CIE", "T42MOV", "T44CRE", "T71ENC", "T71ENCL", "T72PED", "T73ALB", "T73ALBL",
+                                         "T12CLI", "T43TEX", "T43TEXN", "T60PRES", "T61APC3", "T80ALM", "T90MENC" }) taules[t] = "";   // 1.1: les del paquet del tpvwin (la llista bona ve de la web)
         }
         public void Configura(Dictionary<string, object> r)
         {
@@ -343,7 +344,8 @@ namespace Fleca360Tpvwin
                 foreach (string h in ok) env.Add(h);
                 try { File.AppendAllLines(FitxerEnviats(clau), ok); } catch { }
                 total += n;
-                Programa.Registre(nom + " " + any + ": " + n + " files enviades (" + Http.Txt(r, "entrades") + " noves, " + Http.Txt(r, "actualitzades") + " canviades)");
+                Programa.Registre(nom + " " + any + ": " + n + " files enviades (" + Http.Txt(r, "entrades") + " noves, " + Http.Txt(r, "actualitzades") + " canviades)"
+                    + (Http.Txt(r, "salta") != "" ? " · no es graven: " + Http.Txt(r, "salta") : ""));
             }
             vistos[ruta] = marca;
             return total;
