@@ -251,7 +251,10 @@ dialog .txt{background:#fffbe6;border-radius:8px;padding:.4em .6em;margin-bottom
 .bots button{padding:.9em .6em;font-size:1.15em;background:#fffdf8;border-color:#bbb}
 .bots button.on{background:#ffd9a3;border-color:#e07b00}
 .bots button.tot{grid-column:1/-1;background:#fff3e0}
-@media (max-width:900px){body{overflow:auto}main{grid-template-columns:1fr}section{min-height:60vh}}
+/* 2.309 (l'usuari: «no em surten les tres columnes en vertical»): sempre tres columnes una al costat de l'altra; només al mòbil, una sota l'altra */
+main{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1100px){body{font-size:13px}header{gap:.5em;padding:.3em .6em}header .emp,#dia,#act{display:none}.tile{min-width:9em}.fila{padding:.3em .45em;gap:.35em}section .cap{padding:.4em .5em}}
+@media (max-width:560px){body{overflow:auto}main{grid-template-columns:1fr}section{min-height:60vh}}
 </style></head><body>
 <header>
  <h1>📊 <?= h(PANTALLES[$v]) ?></h1>
