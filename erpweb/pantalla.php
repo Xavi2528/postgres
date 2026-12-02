@@ -328,7 +328,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
   <div class="cap"><h2>📦 Encàrrecs <small id="edia"></small></h2>
    <select id="ste" aria-label="Botiga dels encàrrecs"></select>
    <?php // 2.322 (l'usuari): al costat del nom Tots / Pendents / Manuals; a la línia de sota Avui / Demà ?>
-   <button type="button" data-man="0">📋 Tots</button><button type="button" data-man="p">⏳ Pendents</button><button type="button" data-man="1">✋ Manuals</button>
+   <button type="button" data-man="0">📋 Tots</button><button type="button" data-man="p">⏳ Pendents</button><button type="button" data-man="s">✔ Servits</button><button type="button" data-man="1">✋ Manuals</button>
    <span class="salt"></span>
    <button type="button" data-de="avui">Avui</button><button type="button" data-de="dema">Demà</button>
    <span class="tot" id="etot"></span></div>
@@ -341,7 +341,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
  <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>.</p>
  <p><b>Tiquets</b> (esquerra): a sobre es tria la botiga (o totes). Clica un tiquet per veure'n la capçalera i les línies.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
- <p><b>Encàrrecs</b> (dreta): tria botiga, <b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit) o <b>Manuals</b> (fets a la caixa), i a sota Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
+ <p><b>Encàrrecs</b> (dreta): tria botiga, <b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i a sota Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
  <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada 10 segons (el cercle del costat del rellotge s'omple fins al refresc). Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
 </div></dialog>
 <script>
@@ -423,11 +423,11 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     $('itot').textContent = d.i.length + ' obertes';
     // encàrrecs
     $('edia').textContent = d.edia;
-    var ee = est.man === 'p' ? d.e.filter(function (e) { return e.st === 'p'; }) : d.e;
+    var ee = est.man === 'p' ? d.e.filter(function (e) { return e.st === 'p'; }) : est.man === 's' ? d.e.filter(function (e) { return e.st === 's'; }) : d.e;
     $('enc').innerHTML = ee.length ? ee.map(function (e) { var s = ST[e.st];
       return '<div class="fila" data-enc="' + esc(e.k) + '"><span class="h">' + esc(e.h || '—') + '</span><span class="x"><b>' + esc(e.c) + '</b>' + (est.te === '0' ? ' · <small>' + esc(e.b) + '</small>' : '') + ' · <small>' + e.nl + ' art.</small>'
            + (e.pl ? ' <span class="chip cpl">plantilla</span>' : '') + '</span><span class="chip ' + s[0] + '">' + s[1] + '</span></div>';
-    }).join('') : '<p class="buit">' + (est.man === 'p' && d.e.length ? 'Cap encàrrec pendent.' : 'Cap encàrrec.') + '</p>';
+    }).join('') : '<p class="buit">' + (est.man === 'p' && d.e.length ? 'Cap encàrrec pendent.' : est.man === 's' && d.e.length ? 'Cap encàrrec servit.' : 'Cap encàrrec.') + '</p>';
     $('etot').innerHTML = '<span class="chip cp">' + d.ec.p + '</span> <span class="chip cpr">' + d.ec.pr + '</span> <span class="chip cs">' + d.ec.s + '</span>';
     botons();
   }
