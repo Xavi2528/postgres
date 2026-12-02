@@ -744,4 +744,7 @@ return [
     'No s\'ha pogut crear la carpeta de les fotos.' => 'No se ha podido crear la carpeta de las fotos.',   // 2.117
     'Continuar?' => '¿Continuar?', 'no s\'entra (és d\'una altra empresa).' => 'no se entra (es de otra empresa).',   // 2.112
     'Llave maestra' => 'Llave maestra', 'La llave maestra no és correcta.' => 'La llave maestra no es correcta.', 'Massa intents. Torna-ho a provar d\'aquí a 15 minuts.' => 'Demasiados intentos. Vuelve a probar dentro de 15 minutos.',   // 2.111
+    'Esborrar la botiga' => 'Borrar la tienda', 'També es treuran' => 'También se quitarán', 'Aquesta botiga no existeix.' => 'Esta tienda no existe.',   // 2.299
+    'La botiga no té tiquets, Z ni altres dades: només es treu la fitxa.' => 'La tienda no tiene tickets, Z ni otros datos: solo se quita la ficha.',
+    'S\'esborrarà la botiga i TOT el que en penja: tiquets, Z, cobraments, moviments de caixa, crèdit, albarans i encàrrecs de la botiga, terminals… No es pot desfer.' => 'Se borrará la tienda y TODO lo que cuelga de ella: tickets, Z, cobros, movimientos de caja, crédito, albaranes y encargos de la tienda, terminales… No se puede deshacer.',
 ];

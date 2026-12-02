@@ -61,20 +61,48 @@ function bot_desar_pestanyes(int $cod): void {
     ex('UPDATE t49emp SET ' . implode(', ', $set) . ' WHERE em_cod = ?', array_merge($vals, [$k]));
 }
 
+/** 2.299 (l'usuari: «cuando borrem una botiga ha de pedir contraseña maestra i borrar todo lo que cuelga: tickets, zetas, albaranes…»):
+ *  totes les taules de la base amb columna `tienda` (tiquets, Z, cobraments, moviments, crèdit, albarans i encàrrecs del TPV, terminals, estoc…)
+ *  + les pestanyes de la fitxa (g_tie). No es toquen: el registre, la jornada dels treballadors ni els albarans/factures de l'Oficina. */
+function bot_taules_tie(): array {
+    $o = [['t49tar', 'g_tie'], ['t49sub', 'g_tie'], ['t13ten', 'g_tie']];
+    foreach (q("SELECT c.table_name t FROM information_schema.columns c JOIN information_schema.tables b ON b.table_schema = c.table_schema AND b.table_name = c.table_name
+                WHERE c.table_schema = DATABASE() AND c.column_name = 'tienda' AND b.table_type = 'BASE TABLE' ORDER BY c.table_name") as $r)
+        if (!in_array(strtolower((string)$r['t']), ['registre'], true)) $o[] = [(string)$r['t'], 'tienda'];
+    return $o;
+}
+/** Quantes files hi ha de la botiga a cada taula. */
+function bot_compte_tie(int $cod): array {
+    $o = [];
+    foreach (bot_taules_tie() as [$tb, $c]) { try { $n = (int)(q1("SELECT COUNT(*) n FROM `$tb` WHERE `$c` = ?", [$cod])['n'] ?? 0); } catch (Throwable $e) { $n = 0; } if ($n) $o[$tb] = $n; }
+    return $o;
+}
+
 $cod = (int)($_GET['c'] ?? 0); $msg = ''; $err = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     $pdo = db();
-    try {
-        if (($_POST['accio'] ?? '') === 'esborrar') {
-            if (!q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$cod])) throw new RuntimeException('Aquesta botiga no existeix.');
+    if (($_POST['accio'] ?? '') === 'veure_esb') {   // què s'esborrarà (per al diàleg)
+        try { json_out(['ok' => 1, 'files' => bot_compte_tie($cod)]); } catch (Throwable $e) { json_out(['error' => motivo_bd($e)], 400); }
+    }
+    if (($_POST['accio'] ?? '') === 'esborrar_tot') {
+        try {
+            if ($cod < 1 || !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$cod])) throw new RuntimeException(t('Aquesta botiga no existeix.'));
+            if (!es_maestra((string)($_POST['clau'] ?? ''))) { usleep(600000); throw new RuntimeException(t('Cal la llave maestra.')); }
+            $taules = bot_taules_tie(); $abans = bot_compte_tie($cod);
             $pdo->beginTransaction();
-            foreach (['t49tar', 't49sub', 't13ten'] as $tb) ex("DELETE FROM `$tb` WHERE g_tie = ?", [$cod]);
+            foreach ($taules as [$tb, $c]) ex("DELETE FROM `$tb` WHERE `$c` = ?", [$cod]);
             ex('DELETE FROM t49emp WHERE em_cod = ?', [(string)$cod]);
             ex('DELETE FROM t49ten WHERE em_cod = ?', [$cod]);
             $pdo->commit();
-            header('Location: botiga.php?esborrat=' . $cod); exit;
+            registre('esborrar_botiga', 'Botiga ' . $cod . ' · ' . implode(', ', array_map(fn($k, $v) => "$k $v", array_keys($abans), $abans)));
+            json_out(['ok' => 1, 'anar' => 'botiga.php?esborrat=' . $cod]);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('erpweb botiga esborrar: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()], 400);
         }
+    }
+    try {
         if (isset($_POST['desar'])) {
             if ($cod < 1 || $cod > 32767) throw new RuntimeException('Codi no vàlid (1 a 32767).');
             $existeix = (bool)q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$cod]);
@@ -405,9 +433,36 @@ document.addEventListener('DOMContentLoaded', function () {
       e.target.value = ''; est.textContent = errs.length ? '⚠ ' + errs.join(' · ') : <?= json_encode(t('Fet')) ?>;
     });
   })();
-  // Esborrar la botiga (amb pregunta)
-  var b = document.getElementById('besb'), f = document.getElementById('fitxa');
-  if (b && f) b.addEventListener('click', function () { window.erpPregunta(f.dataset.msg).then(function (si) { if (si) { document.getElementById('accio').value = 'esborrar'; f.submit(); } }); });
+  // Esborrar la botiga: 2.299 diàleg amb el que s'esborrarà (tiquets, Z, albarans…) i la llave maestra
+  var b = document.getElementById('besb'), f = document.getElementById('fitxa'), dlg = document.getElementById('besdlg');
+  var bpost = function (d) { var fd = new FormData(); fd.append('csrf', f.querySelector('[name=csrf]').value); Object.keys(d).forEach(function (k) { fd.append(k, d[k]); });
+    return fetch(f.getAttribute('action'), { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).then(function (j) { if (j.error) throw new Error(j.error); return j; }); };
+  if (b && f && dlg) {
+    var det = document.getElementById('besdet'), er = document.getElementById('beserr'), cl = document.getElementById('besclau'), si = document.getElementById('bessi');
+    b.addEventListener('click', async function () {
+      er.textContent = ''; cl.value = ''; det.textContent = '…'; si.disabled = true; dlg.showModal();
+      try {
+        var j = await bpost({ accio: 'veure_esb' }), l = Object.keys(j.files).map(function (k) { return k + ': ' + j.files[k]; });
+        det.textContent = l.length ? <?= json_encode(t('També es treuran')) ?> + ' → ' + l.join(' · ') : <?= json_encode(t('La botiga no té tiquets, Z ni altres dades: només es treu la fitxa.')) ?>;
+        si.disabled = false; cl.focus();
+      } catch (e) { er.textContent = e.message; }
+    });
+    document.getElementById('besno').addEventListener('click', function () { dlg.close(); });
+    si.addEventListener('click', async function () {
+      si.disabled = true;
+      try { var j = await bpost({ accio: 'esborrar_tot', clau: cl.value }); f.dataset.desat = '1'; location.href = j.anar; }
+      catch (e) { er.textContent = e.message; si.disabled = false; cl.select(); }
+    });
+    cl.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); si.click(); } });
+  }
 });
 </script>
+<dialog id="besdlg" class="ezdlg"><form method="dialog">
+  <h3><?= h(t('Esborrar la botiga') . ' ' . $cod . ($buida ? '' : ' · ' . trim((string)($f['em_nom'] ?? '')))) ?></h3>
+  <p class="ezdet"><b><?= h(t('S\'esborrarà la botiga i TOT el que en penja: tiquets, Z, cobraments, moviments de caixa, crèdit, albarans i encàrrecs de la botiga, terminals… No es pot desfer.')) ?></b></p>
+  <div id="besdet" class="ezdet"></div>
+  <label class="c"><span><?= h(t('Llave maestra')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore id="besclau"></label>
+  <p id="beserr" class="err" role="alert"></p>
+  <div class="fila"><button type="button" class="boto" id="bessi" style="background:#ffcdd2;border-color:#c62828;color:#000"><?= h(t('Esborrar la botiga')) ?></button><button type="button" class="boto" id="besno"><?= h(t('Cancel·lar')) ?></button></div>
+</form></dialog>
 <?php finestra_fi(); foot();
