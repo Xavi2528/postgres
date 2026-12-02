@@ -139,12 +139,14 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
 .prv .wd{font-size:17px;font-weight:700;color:#1d3f73;min-width:7em}
 .prv .est{padding:6px 10px;border-radius:4px;font-weight:600;background:#eef3fb;border:1px solid #9fb3d6}
 .prv .est.doc{background:#fde8e8;border-color:#c62828;color:#b71c1c}
-.prv .taula{flex:1;min-height:0;overflow:auto;border:1px solid #9fb3d6;background:#fff}
-.prv table{width:100%;border-collapse:collapse}
-.prv th{position:sticky;top:0;background:#e3ebf7;text-align:left;padding:5px;font-size:13px;border-bottom:1px solid #9fb3d6}
-.prv td{padding:3px 5px;border-bottom:1px dotted #ddd}.prv .n{text-align:right;font-variant-numeric:tabular-nums}
+.prv .taula{flex:1;min-height:0;overflow:auto;border:1px solid #9fb3d6;background:#fff;align-self:flex-start;max-width:100%}
+/* 2.327 (l'usuari: «més ajustada i més gran els noms, els números al costat del nom; codi 6 dígits, nom 40, els números 4 dígits») */
+.prv table{width:auto;border-collapse:collapse;table-layout:fixed;font-size:17px}
+.prv col.c{width:7ch}.prv col.d{width:41ch}.prv col.x{width:8ch}.prv col.p{width:8ch}
+.prv th{position:sticky;top:0;background:#e3ebf7;text-align:left;padding:4px 5px;font-size:13px;line-height:1.15;border-bottom:1px solid #9fb3d6;white-space:normal;vertical-align:bottom}
+.prv td{padding:2px 5px;border-bottom:1px dotted #ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prv .n{text-align:right;font-variant-numeric:tabular-nums}
 .prv td.mi{font-weight:700}
-.prv input.q{width:6em;text-align:right;font-size:15px;font-weight:700;padding:2px 4px}
+.prv input.q{width:5.5ch;box-sizing:content-box;text-align:right;font-size:17px;font-weight:700;padding:1px 3px}
 .prv input.q.mod{background:#fff6c2}
 .prv.doc input.q{color:#b71c1c;border-color:#c62828}
 .prv tfoot td{font-weight:700;border-top:2px solid #1d56a5}
@@ -174,7 +176,7 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
   <label><?= h(t('Grup Article')) ?> <select id="pgru"><option value=""><?= h(t('Tots')) ?></option><?php foreach ($grups as $k => $v) echo '<option value="' . h((string)$k) . '">' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
  </div>
  <div class="est" id="pest"></div>
- <div class="taula"><table><thead><tr><th class="n"><?= h(t('Art.')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Mitjana 6 mesos')) ?></th>
+ <div class="taula"><table><colgroup><col class="c"><col class="d"><col class="x"><col class="x"><col class="x"><col class="p"></colgroup><thead><tr><th class="n"><?= h(t('Art.')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Mitjana 6 mesos')) ?></th>
    <th class="n" id="thult"><?= h(t('Últim')) ?></th><th class="n"><?= h(t('Devol. 4 dies')) ?></th><th class="n"><?= h(t('Proposta')) ?></th></tr></thead>
    <tbody id="pcos"></tbody><tfoot><tr><td></td><td><?= h(t('Total')) ?></td><td class="n" id="tm"></td><td class="n" id="tu"></td><td class="n" id="tv"></td><td class="n" id="tc"></td></tr></tfoot></table></div>
  <div class="acc"><button type="button" class="ok" id="pok">✔ OK · <?= h(t('Crear la previsió')) ?></button><button type="button" class="del" id="pdel" hidden>🗑 <?= h(t('Esborrar la previsió')) ?></button>
