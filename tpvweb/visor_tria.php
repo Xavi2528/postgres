@@ -37,7 +37,10 @@ location.replace(u);   // dins del marc tpv.html (com la caixa): així es manté
 <h1>🖥 Visor de cliente</h1><p class="mut"><?= h($botiga) ?> · ¿De qué terminal tiene que mostrar las ventas esta pantalla?</p>
 <div class="ls"><?php $n = 0; foreach ($terms as $t) {
     if ($actiu($t)) { $n++; echo '<a href="visor_tria.php?t=' . (int)$t['ter_cod'] . '">🟢 ' . h($nomT($t)) . '</a>'; }
-    else echo '<span style="display:block;font-size:18px;padding:12px 18px;border:2px dashed #ccc;border-radius:8px;color:#999">' . h($nomT($t)) . ' · caja cerrada</span>';
+    else { // 3.86: quan va avisar per última vegada la caixa d'aquest terminal (per saber per què surt tancada)
+        $fv = visor_dir() . '/' . visor_clau((int)$t['ter_cod']) . '.json'; clearstatcache();
+        $ua = is_file($fv) ? 'último aviso de la caja: ' . date('d/m H:i', (int)filemtime($fv)) : 'la caja nunca ha avisado';
+        echo '<span style="display:block;font-size:18px;padding:12px 18px;border:2px dashed #ccc;border-radius:8px;color:#555">' . h($nomT($t)) . ' · caja cerrada <small>(' . h($ua) . ')</small></span>'; }
     // 25/11/2026 (l'usuari): la dirección fija del visor de cada terminal, para copiarla y guardarla en la tableta (no cambia nunca)
     echo '<div class="vurl"><input type="text" readonly data-k="' . h(visor_clau((int)$t['ter_cod'])) . '" onclick="this.select()"><button type="button" class="sec">Copiar</button></div>';
 } ?></div>

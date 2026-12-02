@@ -2251,7 +2251,10 @@ function visorEnvia() {
   VIS.envT = setTimeout(async () => {
     if (senseXarxa || (!VIS.mirant && Date.now() - VIS.ultEnv < 20000)) return;
     VIS.ultEnv = Date.now();
-    try { const r = await fetchT('api.php?a=visor_estat', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(VIS.st)}, 5000); const j = await r.json(); VIS.mirant = !!j.mirant; } catch (e) {}
+    try { const r = await fetchT('api.php?a=visor_estat', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(VIS.st)}, 5000);
+          const tx = await r.text(); let j = {}; try { j = JSON.parse(tx); } catch (e) { j = {error: 'HTTP ' + r.status + ' ' + tx.slice(0, 80)}; }
+          VIS.mirant = !!j.mirant; VIS.res = {h: new Date(), ok: !!j.ok, e: j.error || '', ter: j.ter}; }   // 3.86: per veure-ho al botó Visor
+    catch (e) { VIS.res = {h: new Date(), ok: false, e: e.message || 'sin respuesta'}; }
   }, 250);
 }
 function visorTicket() {
@@ -2294,6 +2297,12 @@ function pintaVis() {
   $('visEst').textContent = !usb ? 'este navegador no puede (hace falta Chrome o Edge en el PC)' : VIS.w ? '✔ conectado (' + ((D.visor && D.visor.tipo) || 'POS') + ')' : (D.visor && D.visor.on ? 'no conectado' : 'no conectado · en Gestió no está marcado «Té Visor de Client»');
   $('visUsb').disabled = !usb;
   $('visUrl').value = visorUrl();
+  // 3.86: si la caixa avisa el visor (si no, el visor diu «terminal apagado»)
+  let p = $('visRes'); if (!p) { $('visUrl').closest('p').insertAdjacentHTML('afterend', '<p id="visRes" style="font-size:15px"></p>'); p = $('visRes'); }
+  const r = VIS.res;
+  p.textContent = !r ? 'Aviso al visor: todavía no se ha enviado ninguno (espera 1 minuto).'
+    : 'Aviso al visor' + (r.ter ? ' (terminal ' + r.ter + ')' : '') + ': ' + r.h.toLocaleTimeString('es-ES') + (r.ok ? ' ✔ correcto' : ' ✖ ' + r.e);
+  p.style.color = r && !r.ok ? '#b71c1c' : '';
 }
 // En obrir la caixa: si a Gestió hi ha visor i ja es va triar el port un altre dia, es connecta sol
 function visorInicia() { if (D.visor && D.visor.on) visorConnecta(false); visorTicket(); }

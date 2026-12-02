@@ -38,7 +38,9 @@ if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     @file_put_contents($f . '.json', $raw, LOCK_EX);
     if (!is_file($f . '.media.json') || filemtime($f . '.media.json') < time() - 60) visor_media_escriu();   // imatges i vídeos de l'Oficina (com a molt cada minut)
     // «mirant» = hi ha una tauleta que ha preguntat fa poc (visor.php toca <clau>.vist): si no, la caixa no envia cada canvi
-    json_out(['ok' => true, 'mirant' => is_file($f . '.vist') && filemtime($f . '.vist') > time() - 30]);
+    clearstatcache();
+    if (!is_file($f . '.json') || filemtime($f . '.json') < time() - 5) json_out(['error' => 'No se puede guardar en ' . basename(visor_dir()) . ' (permisos de la carpeta tpvweb/data/visor)', 'ter' => (int)(term_actual()['ter_cod'] ?? 0)], 500);   // 3.86
+    json_out(['ok' => true, 'ter' => (int)(term_actual()['ter_cod'] ?? 0), 'mirant' => is_file($f . '.vist') && filemtime($f . '.vist') > time() - 30]);
 }
 
 // Todo lo que necesita la pantalla de caja, en una sola llamada.

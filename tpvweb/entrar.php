@@ -431,6 +431,16 @@ if ($emp) {
         if (visor_actius(botiga_clau_de((string)($enEmp ? $emp['base_tpv'] : $t['db_nombre']), (int)$t['codigo']))) { $visorOk = true; break; }
     }
 }
+// 3.86 (l'usuari: «Abrir el último visor» → «terminal apagado»): els visors de les caixes obertes ara de la botiga d'aquest aparell.
+// Només es fan servir si aquest aparell ja era visor (té l'últim visor guardat) i aquell està apagat: s'hi pot anar directament.
+$visorAct = [];
+if ($emp && $visorOk) {
+    foreach ($tFixa ? [$tFixa] : (count($tiendas) === 1 ? $tiendas : []) as $t) {
+        $enEmp = !empty($t['en_empresa']) && nombre_base_ok((string)($emp['base_tpv'] ?? ''));
+        $bc = botiga_clau_de((string)($enEmp ? $emp['base_tpv'] : $t['db_nombre']), (int)$t['codigo']);
+        foreach (visor_actius($bc) as $tn) { $nm = mb_substr($t['nombre'] . ' · Terminal ' . $tn, 0, 60); $visorAct[] = ['n' => $nm, 'u' => 'visor.php?k=' . visor_clau($tn, $bc) . '&n=' . rawurlencode($nm)]; }
+    }
+}
 $reintento = $err !== '' && trim((string)($_POST['codigo'] ?? '')) !== '';   // clave equivocada: el cuadro de la clave sale vacío y con el cursor
 $ult = (string)($_COOKIE['tpv_ult'] ?? ''); if (!preg_match('/^[a-z0-9_-]{2,64}$/', $ult)) $ult = '';
 ?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -800,7 +810,11 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
       fetch(u.u.replace(/&.*$/, '') + '&j=1', {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (s) {
         if (s && (s.tancat || typeof s._edat !== 'number' || s._edat > 180)) {
           a.removeAttribute('href'); a.style.color = '#999'; a.style.textDecoration = 'line-through';
-          a.insertAdjacentHTML('afterend', '<br><b style="color:#b71c1c">Ese terminal tiene la caja cerrada. Entra con tu código para elegir el terminal que está vendiendo.</b>');
+          var act = <?= json_encode($visorAct, JSON_UNESCAPED_UNICODE) ?>, h = '<br><b style="color:#b71c1c">Ese terminal tiene la caja cerrada.</b>';
+          if (act.length) act.forEach(function (x) { h += '<br><a class="entvisult" href="' + x.u + '" data-n="' + x.n.replace(/"/g, '') + '">▶ Abrir el visor: ' + x.n.replace(/</g, '') + ' 🟢</a>'; });
+          else h += '<br><b style="color:#b71c1c">Entra con tu código para elegir el terminal que está vendiendo.</b>';
+          a.insertAdjacentHTML('afterend', h);
+          a.parentNode.querySelectorAll('a[data-n]').forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem('tpv_visor_ult', JSON.stringify({u: b.getAttribute('href'), n: b.dataset.n})); } catch (e) {} }); });
         }
       }).catch(function () {});
     }
