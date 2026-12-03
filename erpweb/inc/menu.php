@@ -3,58 +3,66 @@
 // Cada opción: [texto, página]  — página null = todavía no hecha (sale en gris).  '-' = separador.
 declare(strict_types=1);
 
+// 2.346 (03/12/2026, l'usuari: «ordenar el menú general»): barra i opcions ordenades per temes (fitxes, documents, llistats, informes, utilitats)
+// i les que encara no estan fetes (gris) al final. L'ordre d'aquí ja NO compta per als permisos: el semàfor va per SEMAFOR (més avall).
+// Una opció no es mou d'un menú a un altre (el semàfor de cada treballador la busca primer al seu menú). 'nova' = opció que FACWIN no tenia.
 const MENUS = [
     // 2.228 (l'usuari): fora Copiar, Sense Fons i Configurar TPV (no fets)
     'Empresa' => [['Seleccionar', 'empresa.php'], '-', ['Series', 'series.php'], ['Tipus d\'IVA', 'tives.php'], '-',
-                  ['Treballadors', 'treballadors.php'], '-', ['Terminal', 'terminal.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], ['Sortir', 'salir.php']],
-    'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],   // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals)   // 1.49: fitxes de grups (com FACWIN)   // els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
-    // 1.60: comanda → albarà → factura, com les compres · 1.77: 'nova' (fora del semàfor, que va per la posició de les opcions de FACWIN)
-    'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], ['Comandes pendents', 'comandes.php', 'nova'], ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Plantilles i Viatges', 'plantilles.php'], ['Llistat Plantilles', 'llistplan.php', 'nova'],['Comandes CSV Albarà', null], ['Lot Vendes', null], '-',
-                 ['Llistat Albarans', 'llistalb.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Comprovació Albarans', 'comprova.php'], '-',
+                  ['Treballadors', 'treballadors.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], '-',
+                  ['Terminal', 'terminal.php'], '-', ['Sortir', 'salir.php']],
+    // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals) · 1.49: fitxes de grups (com FACWIN) · els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
+    'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],
+    // 1.60: comanda → albarà → factura → cobrament, com les compres · 1.71: els cobraments, també a la icona «Cobrament Pagament»
+    'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], ['Comandes pendents', 'comandes.php', 'nova'], '-',
+                 ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Llistat Albarans', 'llistalb.php'], ['Comprovació Albarans', 'comprova.php'], ['Ordre d\'Entrega', 'ordre.php'], '-',
+                 ['Plantilles i Viatges', 'plantilles.php'], ['Llistat Plantilles', 'llistplan.php', 'nova'], '-',
+                 ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend'], ['Llistat Factures', 'llistalb.php?doc=fac'], '-',
+                 ['Llistat Cobrament', 'cobrament.php'], '-',
                  ['Resum Vendes', 'resum.php'], ['Llistat Costos', 'costos.php?m=ll'], ['Resum Costos', 'costos.php?m=res'], ['Informe anual', 'infanu.php'], '-',
-                 ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Cobrament Factura', null], '-',
-                 // 1.71 (l'usuari): Cobros fora del menú d'albarans: va a la icona «Cobrament Pagament». La posició es manté (el semàfor de permisos va per posició)
-                 ['Cobrament albarà', null], ['Llistat Cobrament', 'cobrament.php'], '-', ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com']],
-    'Producció' => [['Llistat de Producció', 'produccio.php?m=prod'], ['Llistat de Producció Setmana', null], ['Estadística Producció', 'fabricacio.php?m=est'], '-',
-                    ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Configuració Llistat Repartiment', null], '-',
-                    ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], '-',
-                    ['Informació Article', 'fabricacio.php?m=info'], ['Llistat Incidències', 'fabricacio.php?m=inc'], ['Llistat Càrrega Vehicle', 'fabricacio.php?m=car'], ['Imprimir Etiqueta', 'etiquetes.php'], ['Imprimir Fitxa Tècnica', null]],
-    'Magatzem' => [['Albarans de Compra', 'compra.php?t=alb'], ['Llistat Albarans', 'llistalb.php?doc=albc'], ['Estadística Compra Anual', 'compranu.php'], ['Generar Factures Compra', null], '-',
-                   ['Incidències Articles Compra', 'incidencies.php'], '-', ['Comandes', 'compra.php?t=com'], ['Llistat Comandes', 'llistalb.php?doc=com'], '-',
-                   ['Llistat Moviments Magatzem', 'estoc.php?m=mov'], ['Inventari', 'inventari.php'], ['Llistat Stock Actual', 'estoc.php?m=stock'], '-',
-                   ['Magatzem', 'materia.php'], ['Fitxa Magatzems', 'fitxes_tpv.php?t=galm', 'nova'], ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', 'llistfab.php'], '-', ['Iniciar Stock', 'inventari.php']],
-    'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures Rebudes', 'llistalb.php?doc=facc'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat Factures IRPF', null],
-                        // 1.75: Gestió Cobrament-Pagament, per l'entrada (icones); els pagaments, amb el filtre Pagament de dins
-                       ['Gestió Cobrament-Pagament', 'cobpag.php'], ['Documents a Comptabilitat', null], ['Informe anual', 'infanu.php'], '-',
-                        ['Pla General Comptable', 'subcomptes.php'], ['Llistat Subcomptes', 'subcomptes.php'], '-',
-                        ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', null], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Llistat d\'Apunts entre dates', 'diari.php'],   // 2.114 (l'usuari no el trobava com «Llistats Llibre Diari»)
-
-                        ['Llistat General Factures', 'llistgen.php'], ['Informes Anuals', 'informes.php?m=tes'], '-', ['Apunts Predefinits', 'predefinits.php'], ['Llistat Apunts Predefinits', 'predefinits.php?llistat=1', 'nova'], '-',
-                        ['Utilitats d\'Apunts', 'utilapunts.php'], ['Conceptes', null], ['Analítica', null], '-', ['Tancament de l\'Exercici', null]],
-    // 2.193 (l'usuari, captura del menú de FACWIN): Botigues TPV com FACWIN, amb submenús (›). Les opcions noves van amb 'nova' (fora del semàfor
-    // de permisos, que va per la posició de les opcions); Informe Z, Venda-Devolucions, Tresoreria i Desquadrament mantenen el seu ordre al semàfor.
-    // Les que encara no estan fetes surten en gris.
-    'Botigues TPV' => [['Recollir dades', 'facwin.php', 'nova'], ['Connexió tpvwin (dades al moment)', 'tpvwin.php', 'nova'],['Localitzar Z i Comanda forn', 'informes_vendes.php?inf=locz', 'nova'], '-',
-                       ['Informe Presència', 'informes_vendes.php?inf=pres', 'nova'], ['Modificar Presència', 'presencia.php', 'nova'], '-',
-                       ['Enviar dades a les botigues', 'facwin.php', 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'], '-',
-                       ['Informe Z', 'llistz.php'], ['Informe Venda-Devolucions', 'vendev.php'], ['Previsió (proposta del programa)', 'previsio.php', 'nova'], ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], ['Llistat Albarans Magatzem', 'informes_vendes.php?inf=albmag', 'nova'],
-                       ['Llistat Devolucions', 'fabricacio.php?m=dev', 'nova'], ['Informe Stock Actual', 'informes_vendes.php?inf=stock', 'nova'],
+                 ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com'], '-',
+                 ['Comandes CSV Albarà', null], ['Lot Vendes', null], ['Cobrament Factura', null], ['Cobrament albarà', null]],
+    // 2.193 (l'usuari, captura del menú de FACWIN): Botigues TPV amb submenús (›)
+    'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Taules', 'fitxes_tpv.php?g=tpv', 'nova'],
+                       ['Pantalla', [['Configuració Pantalla', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova']], 'nova'], '-',
+                       ['Recollir dades', 'facwin.php', 'nova'], ['Connexió tpvwin (dades al moment)', 'tpvwin.php', 'nova'], ['Enviar dades a les botigues', 'facwin.php', 'nova'], '-',
+                       ['Informe Z', 'llistz.php'], ['Localitzar Z i Comanda forn', 'informes_vendes.php?inf=locz', 'nova'], ['Informe Venda-Devolucions', 'vendev.php'],
                        ['Informes Vendes', [['Informe Articles', 'informes_vendes.php?inf=art', 'nova'], ['Informe Articles per dia', 'informes_vendes.php?inf=artdia', 'nova'], ['Informe Horari', 'informes_vendes.php?inf=hor', 'nova'], ['Informe Horari Setmanal', 'informes_vendes.php?inf=horset', 'nova'],
                                             ['Informe Caixa', 'informes_vendes.php?inf=caixa', 'nova'], ['Llistat d\'IVA', 'informes_vendes.php?inf=iva', 'nova'], ['Informe Moviments Caixa', 'informes_vendes.php?inf=mov', 'nova'], ['Informe Benefici', 'informes_vendes.php?inf=ben', 'nova'], ['Informe Anual Venda', 'informes_vendes.php?inf=anual', 'nova'], '-',
                                             ['Imprimir Tiquets', 'informes_vendes.php?inf=tiq', 'nova'], ['Estadística Tiquets', 'informes_vendes.php?inf=esttiq', 'nova'], ['Informe Caixer/a', 'informes_vendes.php?inf=caixer', 'nova']], 'nova'],
-                       ['Llistat Encàrrecs', 'encarrecs.php', 'nova'], '-',
-                       ['Promocions TPV', null, 'nova'], ['Llistat Missatge TPV', null, 'nova'], ['Missatge Caixer/a', null, 'nova'], ['Llistat Respostes missatges', null, 'nova'],
+                       ['Informe Stock Actual', 'informes_vendes.php?inf=stock', 'nova'], ['Llistat Devolucions', 'fabricacio.php?m=dev', 'nova'], ['Llistat Albarans Magatzem', 'informes_vendes.php?inf=albmag', 'nova'], ['Llistat Encàrrecs', 'encarrecs.php', 'nova'], '-',
+                       ['Previsió (proposta del programa)', 'previsio.php', 'nova'], ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], '-',
+                       ['Informe Presència', 'informes_vendes.php?inf=pres', 'nova'], ['Modificar Presència', 'presencia.php', 'nova'], '-',
                        // 25/11/2026 (l'usuari: «en FACWIN l'APPCC està feta, a l'Oficina»): com el menú Tiendas > APPCC de FACWIN
-                       ['APPCC', [['Configuració', 'appcc.php?m=conf', 'nova'], ['Tasca', 'appcc.php?m=cat', 'nova'], ['Llistat Resposta tasca', 'appcc.php?m=llist', 'nova']], 'nova'], '-',
-                       ['Pantalla', [['Configuració Pantalla', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova']], 'nova'],
-                       ['Clients', null, 'nova'], ['Taules', 'fitxes_tpv.php?g=tpv', 'nova'], ['Botigues', 'botiga.php', 'nova'],
+                       ['APPCC', [['Configuració', 'appcc.php?m=conf', 'nova'], ['Tasca', 'appcc.php?m=cat', 'nova'], ['Llistat Resposta tasca', 'appcc.php?m=llist', 'nova']], 'nova'],
                        ['Utilitats', [['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'],
                                       ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-',
-                                      ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova']],    // 2.145 (l'usuari): Extracte bancari → Diari, passar l'extracte del banc al diari
-    'Utilitats' => [['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'], ['Formats d\'impressió', 'formats.php'], ['Impressores', 'impressores.php', 'nova'],['Configuració Pantalles', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova'], ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova']],   // 2.110 (l'usuari): servidor nou seva.fleca360.com, buit   // 2.102 (l'usuari): ocupació del disc i de la base   // 2.68: paquets .MMM de FACWIN   // 1.96: pantalles de botons (venda, compra, fabricació)
+                                      ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova'], '-',
+                       ['Clients', null, 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'],
+                       ['Promocions TPV', null, 'nova'], ['Llistat Missatge TPV', null, 'nova'], ['Missatge Caixer/a', null, 'nova'], ['Llistat Respostes missatges', null, 'nova']],
+    'Producció' => [['Llistat de Producció', 'produccio.php?m=prod'], ['Estadística Producció', 'fabricacio.php?m=est'], ['Informació Article', 'fabricacio.php?m=info'], '-',
+                    ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Llistat Càrrega Vehicle', 'fabricacio.php?m=car'], '-',
+                    ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], ['Llistat Incidències', 'fabricacio.php?m=inc'], '-',
+                    ['Imprimir Etiqueta', 'etiquetes.php'], '-',
+                    ['Llistat de Producció Setmana', null], ['Configuració Llistat Repartiment', null], ['Imprimir Fitxa Tècnica', null]],
     'Formulació' => [['Entrada Fórmula', 'formula.php']],
-    'Ventana' => [],
-    '?' => [],
+    'Magatzem' => [['Comandes', 'compra.php?t=com'], ['Llistat Comandes', 'llistalb.php?doc=com'], '-',
+                   ['Albarans de Compra', 'compra.php?t=alb'], ['Llistat Albarans', 'llistalb.php?doc=albc'], ['Incidències Articles Compra', 'incidencies.php'], ['Estadística Compra Anual', 'compranu.php'], '-',
+                   ['Magatzem', 'materia.php'], ['Fitxa Magatzems', 'fitxes_tpv.php?t=galm', 'nova'], '-',
+                   ['Inventari', 'inventari.php'], ['Iniciar Stock', 'inventari.php'], ['Llistat Stock Actual', 'estoc.php?m=stock'], ['Llistat Moviments Magatzem', 'estoc.php?m=mov'], '-',
+                   ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', 'llistfab.php'], '-',
+                   ['Generar Factures Compra', null]],
+    // 1.75: Gestió Cobrament-Pagament, per l'entrada (icones); els pagaments, amb el filtre Pagament de dins
+    // 2.114 (l'usuari no el trobava com «Llistats Llibre Diari»): Llistat d'Apunts entre dates
+    'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Apunts Predefinits', 'predefinits.php'], ['Llistat Apunts Predefinits', 'predefinits.php?llistat=1', 'nova'], ['Utilitats d\'Apunts', 'utilapunts.php'], '-',
+                        ['Pla General Comptable', 'subcomptes.php'], ['Llistat Subcomptes', 'subcomptes.php'], '-',
+                        ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures Rebudes', 'llistalb.php?doc=facc'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat General Factures', 'llistgen.php'], ['Gestió Cobrament-Pagament', 'cobpag.php'], '-',
+                        ['Llistat d\'Apunts entre dates', 'diari.php'], ['Llistat Llibre Major', 'comptes.php?m=major'], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Informe anual', 'infanu.php'], ['Informes Anuals', 'informes.php?m=tes'], '-',
+                        ['Llistat Factures IRPF', null], ['Documents a Comptabilitat', null], ['Modificar el Major', null], ['Conceptes', null], ['Analítica', null], ['Tancament de l\'Exercici', null]],
+    // 2.145: Extracte bancari → Diari · 2.110/2.102: Espai al servidor · 2.68: paquets .MMM de FACWIN · 1.96: pantalles de botons (venda, compra, fabricació)
+    'Utilitats' => [['Formats d\'impressió', 'formats.php'], ['Impressores', 'impressores.php', 'nova'], ['Configuració Pantalles', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova'], '-',
+                    ['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'], '-',
+                    ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova']],
 ];
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
@@ -194,18 +202,48 @@ function imp_rang_dades(string $doc, ?array $cab): string {
     return '<div id="imprang" hidden data-vist="' . ($cab ? 1 : 0) . '" data-series="' . h(json_encode($ops, JSON_UNESCAPED_UNICODE)) . '" data-doc="' . h($doc) . '" data-ser="' . h((string)($c['alb_serie'] ?? '')) . '" data-num="' . h((string)($c['alb_num'] ?? '')) . '" data-fec="' . h(substr((string)($c['alb_fec'] ?? ''), 0, 10)) . '"></div>';
 }
 /** Nodes del semàfor de permisos, en l'ordre de FACWIN: cada menú i les seves opcions (sense separadors ni Ventana / ?). */
+// 2.346 (03/12/2026, l'usuari: «ordenar el menú general»): el semàfor de permisos (g_ac) va per la POSICIÓ de cada opció de FACWIN.
+// Abans es treia de MENUS; ara MENUS es pot ordenar com es vulgui i aquest és l'ordre fix del semàfor (NO s'ha de canviar ni reordenar:
+// una opció nova del semàfor només es pot afegir AL FINAL del seu menú... i millor no fer-ho: les opcions noves van amb 'nova' a MENUS).
+const SEMAFOR = [
+    'Empresa' => ['Seleccionar', 'Series', 'Tipus d\'IVA', 'Treballadors', 'Terminal', 'Sortir'],
+    'General' => ['Articles', 'Clients', 'Proveïdors'],
+    'Vendes' => ['Albarans de Venda', 'Generar Albarans', 'Plantilles i Viatges', 'Comandes CSV Albarà', 'Lot Vendes', 'Llistat Albarans', 'Ordre d\'Entrega', 'Comprovació Albarans',
+                 'Resum Vendes', 'Llistat Costos', 'Resum Costos', 'Informe anual', 'Factures Emeses', 'Generar Factures', 'Llistat Factures', 'Cobrament Factura',
+                 'Cobrament albarà', 'Llistat Cobrament', 'Llistat Repartidor', 'Llistat Comisió'],
+    'Producció' => ['Llistat de Producció', 'Llistat de Producció Setmana', 'Estadística Producció', 'Llistat de Repartiment', 'Configuració Llistat Repartiment',
+                    'Llistat Devolucions', 'Llistat Vendes/Dev. Setmana', 'Llistat Encàrrecs amb Text', 'Informació Article', 'Llistat Incidències', 'Llistat Càrrega Vehicle',
+                    'Imprimir Etiqueta', 'Imprimir Fitxa Tècnica'],
+    'Magatzem' => ['Albarans de Compra', 'Llistat Albarans', 'Estadística Compra Anual', 'Generar Factures Compra', 'Incidències Articles Compra', 'Comandes', 'Llistat Comandes',
+                   'Llistat Moviments Magatzem', 'Inventari', 'Llistat Stock Actual', 'Magatzem', 'Llistat Lot', 'Llistat Traçabilitat', 'Llistat Fabricació', 'Iniciar Stock'],
+    'Comptabilitat' => ['Entrada d\'Apunts', 'Factures Rebudes', 'Llistat Factures Rebudes', 'Llistat Factures', 'Llistat Factures IRPF', 'Gestió Cobrament-Pagament',
+                        'Documents a Comptabilitat', 'Informe anual', 'Pla General Comptable', 'Llistat Subcomptes', 'Llistat Llibre Major', 'Modificar el Major', 'Balanç',
+                        'Impostos', 'Llistat d\'Apunts entre dates', 'Llistat General Factures', 'Informes Anuals', 'Apunts Predefinits', 'Utilitats d\'Apunts', 'Conceptes',
+                        'Analítica', 'Tancament de l\'Exercici'],
+    'Botigues TPV' => ['Informe Z', 'Informe Venda-Devolucions', 'Botigues Tresoreria', 'Botigues Desquadrament'],
+    'Utilitats' => ['Pujar PDF de documents', 'Formats d\'impressió'],
+    'Formulació' => ['Entrada Fórmula'],
+];
+/** La pàgina d'una opció pel seu text: primer dins del seu menú (i submenús); si no hi és, a qualsevol menú. */
+function menu_pagina(string $menu, string $text): ?string {
+    $busca = function (array $ops) use (&$busca, $text) {
+        foreach ($ops as $o) {
+            if ($o === '-') continue;
+            if (is_array($o[1] ?? null)) { $r = $busca($o[1]); if ($r !== false) return $r; continue; }
+            if ($o[0] === $text && ($o[2] ?? '') !== 'nova') return $o[1];
+        }
+        return false;
+    };
+    $r = $busca(MENUS[$menu] ?? []);
+    if ($r !== false) return $r;
+    foreach (MENUS as $ops) { $r = $busca($ops); if ($r !== false) return $r; }
+    return null;
+}
 function menu_nodes(): array {
     $n = [];
-    foreach (MENUS as $menu => $ops) {
-        if (in_array($menu, ['Ventana', '?'], true)) continue;
+    foreach (SEMAFOR as $menu => $textos) {
         $n[] = ['t' => $menu, 'nivell' => 0, 'p' => null];
-        // 'nova' = opció que FACWIN no tenia: fora del semàfor, perquè les xifres de g_ac van per la posició de cada opció de FACWIN
-        // 2.193: els submenús (opció amb una llista) es recorren dins, en el mateix ordre (el submenú mateix no compta)
-        $recorre = function (array $ops) use (&$recorre, &$n) {
-            foreach ($ops as $o) { if ($o === '-') continue; if (is_array($o[1] ?? null)) { $recorre($o[1]); continue; }
-                if (($o[2] ?? '') !== 'nova') $n[] = ['t' => $o[0], 'nivell' => 1, 'p' => $o[1]]; }
-        };
-        $recorre($ops);
+        foreach ($textos as $t) $n[] = ['t' => $t, 'nivell' => 1, 'p' => menu_pagina($menu, $t)];
     }
     return $n;
 }
