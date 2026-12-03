@@ -94,9 +94,9 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
   <a <?= $boto('b', 'erpweb/login.php?m=obrador', 'b') ?>>
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20V10h14v10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9 15h6"/></svg></span>
     <b>OBRADOR</b><span>Producció i comandes</span></a>
-  <a class="ico off" aria-disabled="true" title="En preparació">
+  <a class="ico" href="erpweb/pda.php" accesskey="p"><!-- 2.336 (l'usuari): PDA del magatzem al mòbil: inventari i entrada de mercaderia amb codis de barres -->
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 6h6M9 10h6"/><path d="M10 18h4"/></svg></span>
-    <b>PDA</b><span>En preparació</span></a>
+    <b>PDA</b><span>Magatzem: inventari i entrades</span></a>
   <a class="ico" href="erpweb/xofer.php" accesskey="m"><!-- 2.93 (l'usuari): una entrada MÒBIL a part de la PDA: mòbil dels xòfers (càrregues de gasoil amb foto) -->
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/><path d="M10 9h4v5h-4z"/><path d="M12 6v3"/></svg></span>
     <b>MÒBIL</b><span>Xòfers: gasoil</span></a>
