@@ -673,3 +673,88 @@
   var hora = document.getElementById('hora');
   if (hora) setInterval(function () { var d = new Date(); hora.textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'); }, 1000);
 })();
+
+// ---- 2.355 (03/12/2026, l'usuari: «per esborrar alguna cosa cal la clau mestra» → «sí, a totes»): abans d'enviar res que esborri
+//      (botó Esborrar, línia de graella marcada ✖, imatge, document...) es demana la llave maestra. Va al camp mestra_esb (formularis)
+//      o a la capçalera X-Mestra (fetch). El servidor la torna a comprovar (inc/app.php, esborrar_amb_mestra).
+(function () {
+  var ACC = /^(esb|borrar|eliminar)/i, KEYS = ['util', 'accio', 'acc', 'a', 'doc_accio', 'f'];
+  var ple = function (v) { return typeof v === 'string' && v !== '' && v !== '0'; };
+  function esborra(parells, url) {
+    var jaClau = false, si = false;
+    parells.forEach(function (p) {
+      var n = p[0], v = typeof p[1] === 'string' ? p[1] : '';
+      if ((n === 'clau' || n === 'esb_mestra' || n === 'mestra_esb') && v.trim() !== '') jaClau = true;
+      if ((n === 'esborrar' || n === 'esborrar_tot') && ple(v)) si = true;
+      if (/^(esb|treure)\[/.test(n) && ple(v)) si = true;
+      if (KEYS.indexOf(n) >= 0 && ACC.test(v)) si = true;
+      if (/^[^\[]+\[[^\]]*\]\[x\]$/.test(n) && v === '1') si = true;
+    });
+    if (url) { try { var f = new URL(url, location.href).searchParams; KEYS.forEach(function (k) { if (ACC.test(f.get(k) || '')) si = true; }); } catch (e) {} }
+    return si && !jaClau;
+  }
+  function parellsDe(body) {
+    var o = [];
+    try {
+      if (!body) return o;
+      if (body instanceof FormData || body instanceof URLSearchParams) { body.forEach(function (v, k) { o.push([k, typeof v === 'string' ? v : '']); }); return o; }
+      if (typeof body === 'string') {
+        var s = body.trim();
+        if (s.charAt(0) === '{') { var j = JSON.parse(s); Object.keys(j).forEach(function (k) { var v = j[k]; if (Array.isArray(v)) v.forEach(function (x) { o.push([k + '[]', String(x)]); }); else if (v !== null && typeof v !== 'object') o.push([k, String(v)]); }); }
+        else new URLSearchParams(s).forEach(function (v, k) { o.push([k, v]); });
+      }
+    } catch (e) {}
+    return o;
+  }
+  // la finestra de la llave maestra (promesa: el text, o null si cancel·la)
+  window.erpMestra = function () {
+    return new Promise(function (resol) {
+      var es = document.documentElement.lang === 'es';
+      var d = document.createElement('dialog'); d.className = 'dpregunta';
+      d.innerHTML = '<p></p><p><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:22ch;font-size:18px;padding:6px"></p><div class="botons"><button type="button" class="si"></button><button type="button" class="no sec"></button></div>';
+      d.querySelector('p').textContent = es ? 'Para borrar hace falta la llave maestra.' : 'Per esborrar cal la llave maestra.';
+      d.querySelector('.si').textContent = es ? 'Borrar' : 'Esborrar';
+      d.querySelector('.no').textContent = es ? 'Cancelar' : 'Cancel·lar';
+      var inp = d.querySelector('input'), fet = false;
+      function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
+      d.querySelector('.si').addEventListener('click', function () { if (!inp.value.trim()) { inp.focus(); return; } fi(inp.value); });
+      d.querySelector('.no').addEventListener('click', function () { fi(null); });
+      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(null); });
+      d.addEventListener('keydown', function (ev) { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); d.querySelector('.si').click(); } });
+      document.body.appendChild(d); d.showModal(); inp.focus();
+    });
+  };
+  function posaClau(form, k) { var i = form.querySelector('input[name="mestra_esb"]'); if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = 'mestra_esb'; form.appendChild(i); } i.value = k; }
+  function parellsForm(form, sub) {
+    var o = []; try { var fd = sub ? new FormData(form, sub) : new FormData(form); fd.forEach(function (v, k) { o.push([k, typeof v === 'string' ? v : '']); }); } catch (e) { try { new FormData(form).forEach(function (v, k) { o.push([k, typeof v === 'string' ? v : '']); }); } catch (e2) {} if (sub && sub.name) o.push([sub.name, sub.value || '']); }
+    return o;
+  }
+  var cal = function (form, sub) { return (form.method || '').toLowerCase() === 'post' && !form.querySelector('input[name="mestra_esb"]') && esborra(parellsForm(form, sub), form.action); };
+  // formularis enviats amb un botó o Enter
+  window.addEventListener('submit', function (ev) {
+    var form = ev.target, sub = ev.submitter || null;
+    if (!(form instanceof HTMLFormElement) || !cal(form, sub)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    window.erpMestra().then(function (k) { if (k === null) return; posaClau(form, k); if (form.requestSubmit) form.requestSubmit(sub && sub.form === form ? sub : undefined); else HTMLFormElement.prototype.submit.call(form); });
+  }, true);
+  // formularis enviats des del codi (form.submit())
+  var sub0 = HTMLFormElement.prototype.submit;
+  HTMLFormElement.prototype.submit = function () {
+    var form = this; if (!cal(form, null)) return sub0.call(form);
+    window.erpMestra().then(function (k) { if (k === null) return; posaClau(form, k); sub0.call(form); });
+  };
+  // fetch (esborrar línies, imatges, documents de treballadors...)
+  if (window.fetch) {
+    var f0 = window.fetch;
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '', met = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+      if (met !== 'POST' || !esborra(parellsDe(init && init.body), url)) return f0.apply(this, arguments);
+      var self = this;
+      return window.erpMestra().then(function (k) {
+        if (k === null) throw new Error(document.documentElement.lang === 'es' ? 'No se ha borrado: hace falta la llave maestra.' : 'No s\'ha esborrat: cal la llave maestra.');
+        var h = new Headers((init && init.headers) || (input && input.headers) || undefined); h.set('X-Mestra', encodeURIComponent(k));
+        return f0.call(self, input, Object.assign({}, init, { headers: h }));
+      });
+    };
+  }
+})();

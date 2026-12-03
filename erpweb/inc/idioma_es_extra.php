@@ -811,6 +811,8 @@ return [
     'Preparant el PDF per a la caixa…' => 'Preparando el PDF para la caja…', 'Preparant el PDF per a la caixa: pàgina' => 'Preparando el PDF para la caja: página',
     'PDF preparat per a la caixa' => 'PDF preparado para la caja', 'pàgines' => 'páginas',
     'No s\'ha pogut preparar el PDF per a la caixa. Torna a obrir el missatge.' => 'No se ha podido preparar el PDF para la caja. Vuelve a abrir el mensaje.',
+    // 2.355
+    'Per esborrar cal la llave maestra.' => 'Para borrar hace falta la llave maestra.',
     // 2.354
     'Esborrar el missatge' => 'Borrar el mensaje', 'També s\'esborra qui l\'ha llegit i les respostes. No es pot desfer. Cal la llave maestra.' => 'También se borra quién lo ha leído y las respuestas. No se puede deshacer. Hace falta la llave maestra.',
     // 2.353
