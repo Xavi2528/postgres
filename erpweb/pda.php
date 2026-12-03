@@ -129,6 +129,7 @@ if ($pda && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array($_POST['ac
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb pda: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
 }
 $alms = []; if ($pda) { try { foreach (q('SELECT g_cod, g_des FROM almacen ORDER BY g_cod') as $r) $alms[(int)$r['g_cod']] = trim((string)$r['g_des']); } catch (Throwable $e) {} }
+$provsT = []; if ($pda) { try { foreach (q('SELECT g_cod, g_des, g_nom, g_pob FROM proveed WHERE g_baj IS NULL ORDER BY g_des') as $r) $provsT[] = ['c' => (int)$r['g_cod'], 'd' => trim((string)$r['g_des']), 'n' => trim((string)$r['g_nom']), 'p' => trim((string)$r['g_pob'])]; } catch (Throwable $e) {} }
 $J = fn($s) => json_encode(t($s), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>PDA · fleca360</title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2">
@@ -148,6 +149,8 @@ input.pwd{-webkit-text-security:disc;text-security:disc}
 table{width:100%;border-collapse:collapse;background:#fff;margin-top:8px}td,th{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left}td.n{text-align:right;white-space:nowrap}td.x button{border:1px solid #c62828;background:#ffcdd2;border-radius:4px;padding:2px 8px}
 .mut{color:#555;font-size:15px}#cam{width:100%;max-height:260px;background:#000;border-radius:8px;display:none;margin-top:8px}
 #provs button{display:block;width:100%;text-align:left;padding:10px;margin:4px 0;border:1px solid #a08560;border-radius:6px;background:#fff}
+#provs{max-height:55vh;overflow-y:auto;border:1px solid #c9b28a;border-radius:6px;padding:2px 4px;margin-top:4px;background:#fbf8f2}
+#provs button:focus{outline:3px solid #e09a00;background:#fff3d6}
 @media (max-width:400px),(max-height:480px){
 body{font-size:15px;line-height:1.25}.cap{padding:3px 6px;font-size:13px;flex-wrap:wrap;gap:2px}
 main{padding:5px}label{margin:5px 0 2px;font-size:14px}input,select{padding:5px}
@@ -203,19 +206,28 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}#provs button{padding:6
     mode = m; $('menu').hidden = true; $('feina').hidden = false; $('cinv').hidden = m !== 'inv'; $('calb').hidden = m !== 'alb';
     var s = null; try { s = JSON.parse(localStorage.getItem('pda_' + m) || 'null'); } catch (e) {}
     ls = s && s.ls || []; prov = s && s.prov || 0; if (s && s.alm) $('alm').value = s.alm; $('ref').value = s && s.ref || '';
-    if (prov) { $('provt').hidden = false; $('provt').textContent = s.provn; $('provq').hidden = true; } else { $('provt').hidden = true; $('provq').hidden = false; }
+    if (prov) { $('provt').textContent = s.provn; veuProv(false); } else veuProv(true);
     msg(''); $('art').hidden = true; pinta(); (m === 'alb' && !prov ? $('provq') : $('codi')).focus();
   }
   document.querySelectorAll('#menu [data-m]').forEach(function (b) { b.onclick = function () { obre(b.dataset.m); }; });
   $('btorna').onclick = function () { parar(); $('feina').hidden = true; $('menu').hidden = false; };
   $('alm').onchange = desa; $('ref').oninput = desa;
   // proveïdor
-  var tp = null;
-  $('provq').oninput = function () { clearTimeout(tp); var q = this.value.trim(); if (q.length < 2) { $('provs').innerHTML = ''; return; }
-    tp = setTimeout(function () { fetch('pda.php?f=prov&q=' + encodeURIComponent(q), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
-      $('provs').innerHTML = (j.ls || []).map(function (p) { return '<button type="button" data-c="' + p.c + '">' + p.c + ' · ' + esc(p.d) + (p.p ? ' <span class="mut">' + esc(p.p) + '</span>' : '') + '</button>'; }).join(''); }); }, 300); };
-  $('provs').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; prov = +b.dataset.c; $('provt').textContent = b.textContent + '  (✖ ' + <?= $J('canviar') ?> + ')'; $('provt').hidden = false; $('provq').hidden = true; $('provs').innerHTML = ''; $('provq').value = ''; desa(); $('codi').focus(); };
-  $('provt').onclick = function () { prov = 0; $('provt').hidden = true; $('provq').hidden = false; $('provq').focus(); desa(); };
+  // 2.339 (l'usuari: «tiene que salir una lista vertical para escoger el proveedor con búsqueda por nombre»): llista de tots, la cerca la filtra
+  var PROVS = <?= json_encode($provsT, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+  var sa = function (s) { return String(s || '').toLowerCase().normalize ? String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') : String(s || '').toLowerCase(); };
+  function llistaProv() { var q = sa($('provq').value.trim());
+    var r = PROVS.filter(function (p) { return !q || sa(p.d).indexOf(q) >= 0 || sa(p.n).indexOf(q) >= 0 || String(p.c) === q; });
+    $('provs').innerHTML = r.length ? r.map(function (p) { return '<button type="button" data-c="' + p.c + '">' + esc(p.d) + ' <span class="mut">' + p.c + (p.p ? ' · ' + esc(p.p) : '') + '</span></button>'; }).join('') : '<p class="mut">' + esc(<?= $J('Cap proveïdor') ?>) + '</p>'; }
+  function veuProv(si) { $('provt').hidden = si; $('provq').hidden = !si; $('provs').hidden = !si; if (si) { $('provq').value = ''; llistaProv(); } }
+  $('provq').oninput = llistaProv;
+  $('provq').onkeydown = function (e) { var b = $('provs').querySelector('button');
+    if (e.key === 'Enter' && b) { e.preventDefault(); b.click(); } else if ((e.key === 'ArrowDown' || e.keyCode === 40) && b) { e.preventDefault(); b.focus(); } };
+  $('provs').onkeydown = function (e) { var b = document.activeElement; if (!b || b.parentNode !== $('provs')) return;
+    if (e.key === 'ArrowDown' || e.keyCode === 40) { e.preventDefault(); if (b.nextElementSibling) b.nextElementSibling.focus(); }
+    else if (e.key === 'ArrowUp' || e.keyCode === 38) { e.preventDefault(); (b.previousElementSibling || $('provq')).focus(); } };
+  $('provs').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; prov = +b.getAttribute('data-c'); $('provt').textContent = b.textContent + '  (✖ ' + <?= $J('canviar') ?> + ')'; veuProv(false); desa(); $('codi').focus(); };
+  $('provt').onclick = function () { prov = 0; veuProv(true); $('provq').focus(); desa(); };
   // lectura del codi
   function busca(c) {
     c = String(c).trim(); if (!c) return;
@@ -248,7 +260,7 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}#provs button{padding:6
     fetch('pda.php', {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
       $('bdesar').disabled = false;
       if (j.error) { msg(j.error); return; }
-      ls = []; if (mode === 'alb') { prov = 0; $('ref').value = ''; $('provt').hidden = true; $('provq').hidden = false; }
+      ls = []; if (mode === 'alb') { prov = 0; $('ref').value = ''; veuProv(true); }
       pinta(); msg(j.msg, true);
     }).catch(function () { $('bdesar').disabled = false; msg(<?= $J('Sense connexió: no s\'ha desat. Torna-ho a provar.') ?>); });
   };
