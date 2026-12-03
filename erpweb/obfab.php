@@ -157,6 +157,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $m = $N($_POST['m'] ?? 1) ?: 1;
             json_out(['ok' => 1, 'c' => (float)$fc['for_cod'], 'd' => (string)$fc['for_des'], 'ls' => fab_materies((float)$fc['for_cod'], $m)]);
         }
+        if ($f === 'peces') {            // 2.358: productes de pes de la fórmula: pes d'una peça i l'envàs (kg → peces → llaunes)
+            $o = []; foreach (fab_productes(round($N($_POST['c'] ?? 0), 2)) as $p) { $pc = art_peces((int)$p['a']); if ($pc) $o[] = ['a' => (int)$p['a'], 'd' => (string)$p['d']] + $pc; }
+            json_out(['ok' => 1, 'pr' => $o]);
+        }
         if ($f === 'assigna') {          // (l'usuari) envàs triat a PECES per a un producte que no el tenia: queda posat a l'article (per defecte si és el primer)
             $a = (int)($_POST['a'] ?? 0); $e = (int)($_POST['e'] ?? 0);
             if (!q1('SELECT 1 x FROM articles WHERE art_cod = ?', [$a]) || !q1('SELECT 1 x FROM envas WHERE codi = ?', [$e])) throw new RuntimeException('Article o envàs incorrecte.');
@@ -426,6 +430,7 @@ head('Fabricació');
   <div class="fcap"><span id="fForNom" class="fnom"><?= h(t('Tria una fórmula.')) ?></span>
    <label><?= h(t('Referència')) ?> <input type="text" id="fRef" maxlength="40" autocomplete="off"></label>
    <button type="button" class="fx" id="fMas"><span><?= h(t('A fabricar')) ?></span><b id="fMasN">0</b></button></div>
+  <div class="fpeces" id="fPeces" hidden></div>
   <!-- PREPARAR: com un tiquet; tocar una línia = PESADA i VALIDADA (verd); si una matèria no hi és, es canvia amb els botons de MATÈRIES -->
   <div class="tkt fprep"><table><thead><tr><th class="ok">✔</th><th><?= h(t('MATÈRIA')) ?></th><th class="n"><?= h(t('CAIXA')) ?></th><th class="n"><?= h(t('QUANT.')) ?></th></tr></thead><tbody id="fLins"></tbody></table></div>
   <div class="band" id="fBand" title="<?= h(t('Tocar: validar-les totes')) ?>"><small id="fTot"></small><span id="fBuf">0</span></div>
@@ -468,6 +473,7 @@ head('Fabricació');
   <div class="rcap"><b id="fQtT"><?= h(t('Quantitat a fabricar')) ?></b><button type="button" class="rx" id="fQtX" aria-label="<?= h(t('Tancar')) ?>">✕</button></div>
   <div class="rqt"><p id="fQtInfo"></p>
    <div class="band"><small>kg</small><span id="fQtBuf">0</span></div>
+   <div class="fpeces" id="fQtPeces" hidden></div>
    <div class="fqmas"><button type="button" class="fx" data-x="1">×1</button><button type="button" class="fx" data-x="2">×2</button><button type="button" class="fx" data-x="3">×3</button><button type="button" class="fx" data-x="4">×4</button></div>
    <div class="keys k3"><button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
     <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k" data-k=".">.</button><button class="k" data-k="0">0</button><button class="k" data-k="X">X</button></div>
@@ -543,6 +549,9 @@ head('Fabricació');
 .obfabr .fcerca input{width:100%;font-size:17px;padding:6px 8px;box-sizing:border-box}
 .obfabr .grid5{grid-auto-rows:78px;align-content:start}.obfabr .grid5 .bt.on{background:linear-gradient(#f3d98a,#e6c15c)}
 .obfabr .tkt tr.noart td{color:#b3261e}
+/* 2.358: kg → peces → llaunes dels productes de pes */
+.fpeces{background:#fff6c2;border:2px solid #e0b000;border-radius:6px;padding:6px 10px;font:700 18px system-ui,sans-serif;color:#000;margin:4px 0}
+.fpeces[hidden]{display:none}.fpeces div + div{margin-top:2px}
 /* PREPARAR: línia pesada i validada = verd */
 .obfabr .fprep td{font-size:17px;padding:7px 6px}.obfabr .fprep th.ok,.obfabr .fprep td.ok{width:2.2em;text-align:center}
 .obfabr .fprep tr.pes td{background:#c8e6c9;color:#1b5e20;font-weight:700}.obfabr .fprep tr.pes td.ok::before{content:"✔"}

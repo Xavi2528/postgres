@@ -52,6 +52,13 @@ function env_fabricacio(): array {
     return array_map(fn($r) => ['c' => (int)$r['codi'], 'd' => (string)$r['nom'], 'q' => (float)$r['quantitat'], 'x' => env_desc($r), 'def' => 0],
         q("SELECT * FROM envas WHERE us IN ('F', 'A') AND (baixa IS NULL OR baixa > CURDATE()) AND quantitat > 0 ORDER BY nom"));
 }
+/** 2.358 (l'usuari: «si demanem 1 kg, l'article pesa 25 grams: seran 40 unitats, i a l'ordre de fabricació posarà que 40 unitats són 1,25 llaunes»):
+ *  pes d'una peça (fitxa › Pes, art_pesn, kg) i l'envàs de fabricació per defecte (nom i peces), o null si l'article no té pes. */
+function art_peces(int $art): ?array {
+    $pw = (float)(q1('SELECT art_pesn FROM articles WHERE art_cod = ?', [$art])['art_pesn'] ?? 0); if ($pw <= 0) return null;
+    $e = null; try { $es = art_envasos($art, 'F') ?: art_envasos($art); foreach ($es as $x) if ($x['q'] > 0 && ($x['def'] || !$e)) { $e = $x; if ($x['def']) break; } } catch (Throwable $ex) {}
+    return ['pw' => $pw, 'en' => $e ? $e['d'] : '', 'ec' => $e ? $e['q'] : 0.0];
+}
 /** Envàs per defecte d'un article (o null). */
 function art_envas_defecte(int $art): ?array { foreach (art_envasos($art) as $e) if ($e['def']) return $e; return null; }
 /** L'«Envàs General» (art_cenv) dels articles que tenen aquest envàs per defecte = la seva quantitat (Caixa × Env. als albarans). */

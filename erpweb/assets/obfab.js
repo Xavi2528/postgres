@@ -61,7 +61,10 @@
       (d.lin || []).forEach(function (l, li) { var tr = document.createElement('tr'); tr.dataset.li = li; if (x.ac || x.tc) tr.style.cursor = 'pointer'; var c = td(tr, l.d + (l.en ? ' · ' + (num(l.n) !== 1 ? q3(num(l.n)) + ' × ' : '') + l.en : ''));
         if (l.lot || l.tn) { var s = document.createElement('small'); s.className = 'alot'; s.textContent = (l.lot ? (es ? 'Lote ' : 'Lot ') + l.lot : '') + (l.tn ? ' · 👤 ' + l.tn : ''); c.appendChild(s); }
         td(tr, q3(num(l.can)), 'n'); tp.appendChild(tr); });
-      if (!(d.lin || []).length) buit(tp, 2, es ? 'Todavía no se ha fabricado nada: toca el icono para poner las piezas.' : 'Encara no s\'ha fabricat res: toca la icona per posar-hi les peces.'); });
+      if (!(d.lin || []).length) buit(tp, 2, es ? 'Todavía no se ha fabricado nada: toca el icono para poner las piezas.' : 'Encara no s\'ha fabricat res: toca la icona per posar-hi les peces.');
+      // 2.358: la fabricació pendent diu quantes peces i llaunes s'han de fer (productes de pes)
+      if (!x.ac && !x.tc && +x.t > 0) pecesDe(x.fc).then(function (pr) { if (docs[docSel] !== x || id !== detId) return;
+        textPeces(pr, +x.m * +x.t).forEach(function (t) { var tr = document.createElement('tr'), c = td(tr, (es ? 'A hacer: ' : 'A fer: ') + t); c.colSpan = 2; c.className = 'fpeces'; tp.insertBefore(tr, tp.firstChild); }); }); });
     if (tm.closest('[hidden]')) return;                               // (l'usuari) les matèries ja no es veuen
     post('linies', { k: x.k }).then(function (d) { if (d.error || docs[docSel] !== x || id !== detId) return; tm.innerHTML = '';
       d.mat.forEach(function (l) { var tr = document.createElement('tr'); td(tr, l.a); td(tr, l.d); td(tr, +l.uni ? q3(num(l.uni)) : '', 'n'); td(tr, +l.env ? q3(num(l.env)) : '', 'n'); td(tr, q3(num(l.can)), 'n'); tm.appendChild(tr); }); }); }
@@ -113,7 +116,16 @@
   var mode = 'for', grupMat = null, MAT = window.FAB_MAT || { g: [], b: {} };
   function kgFab() { return fab && fab.c ? (fab.t > 0 ? fab.m * fab.t : fab.m) : 0; }
   function entrada() { vista(''); buf = ''; avis(''); if (!fab.c) { mode = 'for'; grupSel = null; $('fQ').value = ''; } pag = 0; pintaFab(); pintaLinies(); mostra(); carregaFormules(); }
+  // 2.358 (l'usuari: «si demanem 1 kg, l'article pesa 25 grams: seran 40 unitats, i a l'ordre de fabricació posarà que 40 unitats són 1,25 llaunes»):
+  // els productes de pes de la fórmula (fitxa › Pes) amb el seu envàs: kg → peces → llaunes
+  var pecesF = {};
+  function pecesDe(c) { c = +c; if (!c) return Promise.resolve([]); if (pecesF[c]) return Promise.resolve(pecesF[c]);
+    return post('peces', { c: c }).then(function (d) { pecesF[c] = (d && d.pr) || []; return pecesF[c]; }).catch(function () { return []; }); }
+  function textPeces(pr, kg) { return pr.map(function (p) { if (!(kg > 0) || !(+p.pw > 0)) return ''; var u = Math.ceil(Math.round(kg / +p.pw * 1000) / 1000);
+    return p.d + ': ' + q3(u) + (es ? ' uds.' : ' u.') + (+p.ec > 0 ? ' = ' + q3(Math.round(u / +p.ec * 100) / 100) + ' ' + (p.en || (es ? 'latas' : 'llaunes')) : ''); }).filter(Boolean); }
+  function pintaPeces(el, c, kg) { pecesDe(c).then(function (pr) { var t = textPeces(pr, kg); el.innerHTML = ''; t.forEach(function (x) { var d = document.createElement('div'); d.textContent = x; el.appendChild(d); }); el.hidden = !t.length; }); }
   function pintaFab() { $('fForNom').textContent = fab && fab.c ? fab.d : D.msgTria;
+    if (fab && fab.c && fab.t > 0) pintaPeces($('fPeces'), fab.c, kgFab()); else $('fPeces').hidden = true;
     $('fMasN').textContent = fab && fab.c ? q3(Math.round(kgFab() * 1000) / 1000) + (fab.t > 0 ? ' kg' : '') : '—';
     $('fObrNom').textContent = fab && fab.prov ? nomOb(fab.prov) : (es ? 'Elige el obrador' : "Tria l'obrador"); $('fObr').disabled = !!(fab && fab.k) || OBSES; }
   function carregaFormules() { if (forms) { pintaDreta(); return; }
@@ -164,16 +176,17 @@
   var qtF = null, qtBuf = '';
   function obreQt(f) { qtF = f; qtBuf = ''; $('fQtT').textContent = f.d + ' · ' + (es ? 'cantidad a fabricar' : 'quantitat a fabricar');
     $('fQtInfo').textContent = +f.t > 0 ? (es ? '1 masa = ' : '1 massa = ') + q3(+f.t) + ' kg' : (es ? 'Esta fórmula no tiene total: la cantidad son masas.' : 'Aquesta fórmula no té total: la quantitat són masses.');
-    $('fQtBuf').textContent = '0'; $('fQtD').showModal(); }
+    $('fQtBuf').textContent = '0'; $('fQtPeces').hidden = true; $('fQtD').showModal(); }
+  function qtPeces() { if (qtF && +qtF.t > 0) pintaPeces($('fQtPeces'), qtF.c, num(qtBuf)); }
   function triaFormula(c) { var f = (forms || []).filter(function (x) { return +x.c === c; })[0]; if (!f) return;
     if (linies.length && canvis && fab.c && +fab.c !== c) pregunta(es ? '¿Cambiar de fórmula? Se cambiarán las materias.' : 'Canviar de fórmula? Es canviaran les matèries.').then(function (si) { if (si) obreQt(f); });
     else obreQt(f); }
   $('fMas').addEventListener('click', function () { if (!fab || !fab.c) { avis(D.msgTria, true); return; } var f = (forms || []).filter(function (x) { return +x.c === +fab.c; })[0] || { c: fab.c, d: fab.d, t: fab.t }; obreQt(f); });
   $('fQtD').querySelector('.keys').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
     if (/^\d$/.test(k)) { if (qtBuf.length < 8) qtBuf += k; } else if (k === '.') { if (qtBuf.indexOf('.') < 0) qtBuf = (qtBuf || '0') + '.'; } else if (k === 'X') qtBuf = '';
-    $('fQtBuf').textContent = (qtBuf || '0').replace('.', ','); });
+    $('fQtBuf').textContent = (qtBuf || '0').replace('.', ','); qtPeces(); });
   $('fQtD').querySelector('.fqmas').addEventListener('click', function (ev) { var b = ev.target.closest('[data-x]'); if (!b || !qtF) return; var x = +b.dataset.x;
-    qtBuf = String(+qtF.t > 0 ? Math.round(x * qtF.t * 1000) / 1000 : x); $('fQtBuf').textContent = qtBuf.replace('.', ','); });
+    qtBuf = String(+qtF.t > 0 ? Math.round(x * qtF.t * 1000) / 1000 : x); $('fQtBuf').textContent = qtBuf.replace('.', ','); qtPeces(); });
   $('fQtX').addEventListener('click', function () { $('fQtD').close(); });
   $('fQtOk').addEventListener('click', function () { var q = num(qtBuf); if (!(q > 0) || !qtF) return; var f = qtF, m = +f.t > 0 ? q / +f.t : q; $('fQtD').close();
     if (fab.c && +fab.c === +f.c && linies.length) {        // mateixa fórmula: es reescalen les línies (es mantenen els canvis de matèria)

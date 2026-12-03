@@ -9,6 +9,7 @@
 //   Document: prvcab / prvlin (taules noves, una previsió per botiga + dia + viatge). prvcab.com_key = la comanda on s'ha passat (més endavant).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require __DIR__ . '/inc/envas.php';   // 2.358: articles de pes → peces (fitxa › Pes) i llaunes (envàs per defecte)
 $api = isset($_GET['f']);
 require_login($api);
 
@@ -115,6 +116,8 @@ function prv_calcul(int $tda, string $dia, string $gru, string $tip = 'P'): arra
             $x['m'] = $m; $x['v'] = $v;
             $p = $m * PRV_MES; $x['p'] = $m > 0 ? ($x['uni'] ? (float)ceil(round($p, 3)) : ceil(round($p, 3) * 10) / 10) : 0.0;   // la mitjana és el mínim: +5 % arrodonit amunt
             $x['e'] = round($x['e'], 3); $x['p'] = round($x['p'] + $x['e'], 3);                                                   // + els encàrrecs manuals
+            // 2.358: article de pes amb el pes d'una peça → la proposta en peces i en llaunes (envàs per defecte); la pantalla ho recalcula si es canvia
+            if (!$x['uni']) { try { $pc = art_peces((int)$x['a']); if ($pc) { $x['pw'] = $pc['pw']; $x['en'] = $pc['en']; $x['ec'] = $pc['ec']; } } catch (Throwable $e) {} }
             unset($x['q'], $x['uni']);
         }
         unset($x);
@@ -198,7 +201,7 @@ $DIES = array_map('t', ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 
 $TX = ['dies' => $DIES, 'cap' => t('No hi ha vendes aquest dia de la setmana els últims 6 mesos.'), 'nou' => t('Proposta nova: encara no hi ha previsió. Revisa les quantitats i fes OK.'),
        'doc' => t('PREVISIÓ CREADA'), 'per' => t('per'), 'com' => t('passada a comanda'), 'desat' => t('Previsió desada.'), 'treta' => t('Previsió esborrada.'),
        'segur' => t('Esborrar aquesta previsió?'), 'setm' => t('setmanes'), 'cap_r' => t('No hi ha vendes d\'articles de revenda els últims 6 mesos.'),
-       'hP' => [t('Mitjana 6 mesos'), t('Devol. 4 dies')], 'hR' => [t('Mitjana setmanal 6 mesos'), t('Devol. 4 setmanes (per setmana)')], 'ultset' => t('Última setmana'), 'qvia' => t('Quin viatge?'), 'prep' => t('Preparat: la línia es posa en verd'), 'basat' => t('dies'), 'ultim' => t('últim')];
+       'hP' => [t('Mitjana 6 mesos'), t('Devol. 4 dies')], 'hR' => [t('Mitjana setmanal 6 mesos'), t('Devol. 4 setmanes (per setmana)')], 'ultset' => t('Última setmana'), 'qvia' => t('Quin viatge?'), 'prep' => t('Preparat: la línia es posa en verd'), 'basat' => t('dies'), 'ultim' => t('últim'), 'llau' => t('llaunes')];
 head('Previsió');
 finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|', ['inf', 'INF', 'id:pinfb'], ['sortir', 'Sortir', 'href:inici.php']]);
 ?>
@@ -226,6 +229,7 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
 .prv tr.fet td{background:#c8e6c9}.prv tr.fet button.pb{background:#66bb6a;border-color:#2e7d32}
 .prv input.q{width:5.5ch;box-sizing:content-box;text-align:right;font-size:17px;font-weight:700;padding:1px 3px}
 .prv input.q.mod{background:#fff6c2}
+.prv small.pz{display:block;font-size:12px;color:#000;white-space:nowrap;text-align:right}
 .prv.doc input.q{color:#b71c1c;border-color:#c62828}
 .prv tfoot td{font-weight:700;border-top:2px solid #1d56a5}
 .prv .acc{display:flex;gap:8px;align-items:center}
@@ -301,12 +305,16 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
     $('pcos').innerHTML = d.l.map(function (l, i) {
       var c = l.c !== undefined ? l.c : l.p;
       return '<tr' + (l.ok ? ' class="fet"' : '') + '><td class="n">' + l.a + '</td><td>' + esc(l.d) + '</td><td class="n mi">' + nq(l.m) + '</td><td class="n">' + nq(l.u) + '</td><td class="n">' + nq(l.v) + '</td><td class="n enc">' + nq(l.e) + '</td>'
-        + '<td class="n"><input class="q' + (+c !== +l.p ? ' mod' : '') + '" data-i="' + i + '" inputmode="decimal" value="' + (+c ? String(+c).replace('.', ',') : '') + '" title="Proposta: ' + nq(l.p) + '"' + (doc && doc.com_key ? ' disabled' : '') + '></td>'
+        + '<td class="n"><input class="q' + (+c !== +l.p ? ' mod' : '') + '" data-i="' + i + '" inputmode="decimal" value="' + (+c ? String(+c).replace('.', ',') : '') + '" title="Proposta: ' + nq(l.p) + '"' + (doc && doc.com_key ? ' disabled' : '') + '>'
+        + (+l.pw > 0 ? '<small class="pz" data-i="' + i + '">' + esc(peces(l, c)) + '</small>' : '') + '</td>'
         + '<td><button type="button" class="pb" data-i="' + i + '" title="' + esc(TX.prep) + '">' + (l.ok ? '✔' : '☐') + '</button></td></tr>';
     }).join('');
     tot();
   }
   function val(x) { var v = parseFloat(String(x).replace(',', '.')); return isNaN(v) ? 0 : v; }
+  // 2.358 (l'usuari: «si demanem 1 kg, l'article pesa 25 grams: seran 40 unitats, i 40 unitats són 1,25 llaunes»): kg → peces → llaunes
+  function peces(l, kg) { kg = val(kg); if (!(+l.pw > 0) || !(kg > 0)) return ''; var u = Math.ceil(Math.round(kg / +l.pw * 1000) / 1000);
+    return '= ' + nq(u) + ' u.' + (+l.ec > 0 ? ' · ' + nq(Math.round(u / +l.ec * 100) / 100) + ' ' + (l.en || TX.llau) : ''); }
   function tot() {
     var m = 0, u = 0, v = 0, e = 0, c = 0; (dades ? dades.l : []).forEach(function (l) { m += +l.m; u += +l.u; v += +l.v; e += +l.e || 0; });
     $('te').textContent = nq(e);
@@ -317,6 +325,7 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
   $('pcos').addEventListener('input', function (e) {
     var q = e.target.closest('input.q'); if (!q) return;
     var l = dades.l[+q.dataset.i]; q.classList.toggle('mod', val(q.value) !== +l.p); tot();
+    var pz = q.parentNode.querySelector('small.pz'); if (pz) pz.textContent = peces(l, q.value);
   });
   $('pcos').addEventListener('click', function (e) {                    // 2.328: preparat → la línia en verd
     var b = e.target.closest('button.pb'); if (!b) return;
