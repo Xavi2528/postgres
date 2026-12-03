@@ -192,7 +192,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <div class="msgenq" id="msgEnq"></div>
   <label class="msgresp" id="msgRespL"><span>Escriu la resposta</span><textarea id="msgResp" rows="2" maxlength="2000" autocomplete="off"></textarea></label>
   <p class="msgerr" id="msgErr"></p>
-  <div class="msgbot"><button type="button" id="msgOk">✔ LLEGIT</button><button type="button" class="sec" id="msgDesp">⏱ MÉS TARD</button></div>
+  <div class="msgbot"><button type="button" id="msgOk">✔ LLEGIT</button><button type="button" class="sec" id="msgDesp">⏱ MÉS TARD</button><button type="button" class="sec" id="msgTanc">✖ TANCAR</button></div>
   <div class="msgllista" id="msgLl"></div>
 </div></div>
 <div class="modal" id="mInfo"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="infTit"></h2><div id="infTxt" style="font-size:18px;line-height:1.4"></div></div></div>
@@ -229,6 +229,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mMsg .msgllista button{font:600 16px system-ui,sans-serif;padding:8px 12px;border-radius:8px;cursor:pointer;color:#000;background:#fff;border:2px solid #cfc8b3}
 #mMsg .msgllista button.on{border-color:#e0b000;background:#fff3c4}
 #mMsg #msgOk{background:linear-gradient(#e9f7ea,#c8e9cb);border:3px solid #2e7d32}
+#mMsg #msgTanc{background:linear-gradient(#fff,#f3d6d6);border:3px solid #c98a8a}
 /* 3.95: dependenta amb missatges sense llegir: vermell que fa pampallugues (lletra negra) */
 @keyframes msgparpa{0%,100%{background:#ff4d4d;border-color:#b00000}50%{background:#ffd6d6;border-color:#ff4d4d}}
 .msgparpa{animation:msgparpa 1s infinite;color:#000!important;font-weight:800}#mMsg #msgDesp{background:linear-gradient(#fff,#ece6d7);border:3px solid #cfc8b3}
@@ -633,7 +634,7 @@ function pintaMissatge() {
   $('msgEnq').innerHTML = m.tip === 'E' ? '<p>' + (m.multi ? 'Tria una o diverses opcions:' : 'Tria una opció:') + '</p>' + m.ops.map((o, i) => `<button type="button" data-v="${i}" class="${MSG.vots.includes(i) ? 'on' : ''}">${MSG.vots.includes(i) ? '☑' : '☐'} ${esc(o)}</button>`).join('') : '';
   $('msgOk').textContent = m.tip === 'E' ? (m.ll ? '✔ CANVIAR EL VOT' : '✔ VOTAR') : (m.tip === 'R' ? '✔ ENVIAR RESPOSTA' : '✔ LLEGIT');
   $('msgOk').style.display = m.ll && m.tip === 'L' ? 'none' : '';
-  $('msgDesp').textContent = MSG.revisa ? '✖ TANCAR' : '⏱ MÉS TARD';
+  $('msgDesp').style.display = m.ll ? 'none' : '';   // 3.96: MÉS TARD només si encara no l'ha llegit
   // revisant: la llista dels missatges d'avui per anar a qualsevol
   $('msgLl').innerHTML = MSG.revisa && MSG.l.length > 1 ? MSG.l.map((x, i) => `<button type="button" data-i="${i}" class="${i === MSG.i ? 'on' : ''}">${x.ll ? '✔' : '📩'} ${esc(x.tit)}</button>`).join('') : '';
   const a = $('msgAdj'), u = 'api.php?a=missatge_adj&id=' + m.id;
@@ -680,7 +681,10 @@ $('msgOk').onclick = async () => {
   if (MSG.revisa) { pintaMissatge(); return; }
   msgSeguent();
 };
-$('msgDesp').onclick = () => { const m = MSG.l[MSG.i]; if (m && !MSG.revisa) MSG.despres[MSG.treb + '|' + m.id] = Date.now() + 15 * 60000; msgSeguent(); };
+// 3.96 (l'usuari: «els missatges han de tenir tres icones: votar, més tard o tancar»):
+// MÉS TARD = torna a sortir sol d'aquí 15 minuts · TANCAR = tanca la finestra i ja no surt sol (continua en vermell; es torna a obrir amb 📩)
+$('msgDesp').onclick = () => { const m = MSG.l[MSG.i]; if (m) MSG.despres[MSG.treb + '|' + m.id] = Date.now() + 15 * 60000; msgSeguent(); };
+$('msgTanc').onclick = () => { MSG.l.forEach(m => { if (!m.ll) MSG.despres[MSG.treb + '|' + m.id] = Infinity; }); shut('mMsg'); };
 setInterval(() => miraMissatges(false), 120000);
 
 // ---------- carga ----------
