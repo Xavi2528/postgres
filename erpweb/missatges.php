@@ -19,7 +19,22 @@ msg_revisar_dies();   // 2.351: l'avís de la nit dels dies ja acabats (incidèn
 const MSG_MAX_MB = 10;   // mida màxima de l'adjunt
 
 // l'adjunt (PDF / JPG / PNG), servit per PHP només a qui ha entrat a l'Oficina
-if (isset($_GET['adj'])) msg_servir_adjunt((int)$_GET['adj']);
+if (isset($_GET['adj'])) { if (isset($_GET['p'])) msg_servir_pagina((int)$_GET['adj'], (int)$_GET['p']); msg_servir_adjunt((int)$_GET['adj']); }
+
+// 2.352 — pàgines del PDF fetes imatge (JPEG) pel navegador de l'Oficina: la caixa ensenya imatges, mai descarrega el PDF
+if (isset($_GET['pag']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_check();
+    $pid = (int)$_GET['pag']; $n = (int)($_POST['n'] ?? 0); $tot = (int)($_POST['tot'] ?? 0);
+    $m = $pid ? q1('SELECT adj_tip FROM missatges WHERE id = ?', [$pid]) : null;
+    if (!$m || $m['adj_tip'] !== 'pdf' || $n < 1 || $n > 40 || $tot < $n || $tot > 40) json_out(['ok' => false, 'e' => 'dades'], 400);
+    $d = (string)($_POST['dades'] ?? '');
+    if (strncmp($d, 'data:image/jpeg;base64,', 23) === 0) $d = substr($d, 23);
+    $bin = base64_decode($d, true);
+    if ($bin === false || strncmp($bin, "\xFF\xD8\xFF", 3) !== 0 || strlen($bin) > 3 * 1048576) json_out(['ok' => false, 'e' => 'imatge'], 400);
+    if ($n === 1) ex('DELETE FROM missatges_pag WHERE id = ?', [$pid]);
+    ex('REPLACE INTO missatges_pag (id, n, dades) VALUES (?, ?, FROM_BASE64(?))', [$pid, $n, base64_encode($bin)]);
+    json_out(['ok' => true]);
+}
 
 $msg = ''; $err = ''; $id = (int)($_GET['id'] ?? 0); $nou = isset($_GET['nou']); $mode = (string)($_GET['m'] ?? '');
 $avui = date('Y-m-d');
@@ -43,7 +58,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
         $id = (int)($_POST['id'] ?? 0);
         if (isset($_POST['esborrar']) && $id) {
-            ex('DELETE FROM missatges_adj WHERE id = ?', [$id]); ex('DELETE FROM missatges_llegit WHERE msg = ?', [$id]); ex('DELETE FROM missatges WHERE id = ?', [$id]);
+            ex('DELETE FROM missatges_adj WHERE id = ?', [$id]); ex('DELETE FROM missatges_pag WHERE id = ?', [$id]); ex('DELETE FROM missatges_llegit WHERE msg = ?', [$id]); ex('DELETE FROM missatges WHERE id = ?', [$id]);
             registre('missatge', "esborrar $id"); header('Location: missatges.php?esb=1'); exit;
         }
         $di = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['data_ini'] ?? '')) ? $_POST['data_ini'] : null;
@@ -85,9 +100,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         else { ex('INSERT INTO missatges (data_ini, data_fi, tie, ties, trebs, tipus, opcions, multi, titol, text, creat, usuari) VALUES (?,?,0,?,?,?,?,?,?,?,NOW(),?)', array_merge($vals, [$usr])); $id = (int)db()->lastInsertId(); }
         if ($adj) {
             ex('REPLACE INTO missatges_adj (id, dades) VALUES (?, FROM_BASE64(?))', [$id, base64_encode($adj[3])]);
+            ex('DELETE FROM missatges_pag WHERE id = ?', [$id]);   // el PDF nou es torna a fer imatges en obrir la fitxa
             ex('UPDATE missatges SET adj_nom = ?, adj_tip = ?, adj_mida = ? WHERE id = ?', [$adj[0], $adj[1], $adj[2], $id]);
         } elseif (!empty($_POST['treu_adj'])) {
-            ex('DELETE FROM missatges_adj WHERE id = ?', [$id]); ex('UPDATE missatges SET adj_nom = NULL, adj_tip = NULL, adj_mida = NULL WHERE id = ?', [$id]);
+            ex('DELETE FROM missatges_adj WHERE id = ?', [$id]); ex('DELETE FROM missatges_pag WHERE id = ?', [$id]); ex('UPDATE missatges SET adj_nom = NULL, adj_tip = NULL, adj_mida = NULL WHERE id = ?', [$id]);
         }
         registre('missatge', "desar $id"); header('Location: missatges.php?id=' . $id . '&ok=1'); exit;
     } catch (Throwable $e) { error_log('erpweb missatges: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage()); $nou = !$id; }
@@ -174,6 +190,8 @@ if ($resp):
 <?php else:
     $v = fn($k, $def = '') => (string)($_POST[$k] ?? $f[$k] ?? $def);
     $teAdj = $id && !empty($f['adj_tip']);
+    $fesPags = false;   // PDF desat sense les imatges de les pàgines: el navegador les fa i les envia
+    if ($teAdj && $f['adj_tip'] === 'pdf') { try { $fesPags = !(int)(q1('SELECT COUNT(*) c FROM missatges_pag WHERE id = ?', [$id])['c'] ?? 0); } catch (Throwable $e) {} }
     $selT = isset($_POST['tipus']) || !$id ? array_map('intval', (array)($_POST['ties'] ?? [])) : (msg_llista($f['ties'] ?? '') ?: ((int)($f['tie'] ?? 0) ? [(int)$f['tie']] : []));
     $selW = isset($_POST['tipus']) || !$id ? array_map('intval', (array)($_POST['trebs'] ?? [])) : msg_llista($f['trebs'] ?? '');
     $tipV = $v('tipus', 'L'); if (!isset(MSG_TIPUS[$tipV])) $tipV = 'L';
@@ -210,7 +228,8 @@ if ($resp):
    <label class="boto mmes">📎 <?= h(t('Posar PDF o foto')) ?><input type="file" name="adj" id="madj" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden></label>
    <span id="mnom"><?php if ($teAdj) echo '<a href="missatges.php?adj=' . $id . '" target="_blank" rel="noopener">' . ($f['adj_tip'] === 'pdf' ? '📄 ' : '📷 ') . h((string)$f['adj_nom']) . '</a> <small class="mut">(' . h(number_format((int)$f['adj_mida'] / 1024, 0, ',', '.')) . ' KB)</small>'; ?></span>
    <button type="button" class="mtreub" id="mtreub" title="<?= h(t('Treure l\'adjunt')) ?>"<?= $teAdj ? '' : ' hidden' ?>>✖</button>
-   <small class="mut" style="width:100%"><?= h(t('PDF, JPG o PNG, fins a')) ?> <?= MSG_MAX_MB ?> MB. <?= h(t('Es desa amb Desar.')) ?></small></div></div>
+   <small class="mut" style="width:100%"><?= h(t('PDF, JPG o PNG, fins a')) ?> <?= MSG_MAX_MB ?> MB. <?= h(t('Es desa amb Desar.')) ?></small>
+   <small id="mpags" class="mut" style="width:100%" hidden></small></div></div>
  </div>
  <div class="mcol mdreta">
   <?php if ($id && ($f['tipus'] ?? '') === 'E'):   // recompte de l'enquesta
@@ -273,6 +292,34 @@ if ($resp):
   if (be) be.addEventListener('click', function () { (window.erpPregunta ? window.erpPregunta(<?= json_encode(t('Esborrar aquest missatge? També s\'esborra qui l\'ha llegit i les respostes.')) ?>) : Promise.resolve(confirm('?'))).then(function (s) { if (s) document.getElementById('fesb').submit(); }); });
 })();
 </script>
+<?php if ($fesPags): ?>
+<script type="module">
+// 2.352 — el PDF es converteix aquí en imatges (una per pàgina) perquè la caixa l'ensenyi sense descarregar res
+(async function () {
+  const st = document.getElementById('mpags'), id = <?= (int)$id ?>, tk = <?= json_encode(csrf()) ?>;
+  const diu = (t) => { st.hidden = false; st.textContent = t; };
+  try {
+    diu(<?= json_encode(t('Preparant el PDF per a la caixa…')) ?>);
+    const pdfjs = await import(new URL('assets/pdfjs/pdf.min.js?v=6.5.438', location.href).href);
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('assets/pdfjs/pdf.worker.min.js?v=6.5.438', location.href).href;
+    const rr = await fetch('missatges.php?adj=' + id, {credentials: 'same-origin'}); if (!rr.ok) throw new Error('pdf');
+    const doc = await pdfjs.getDocument({data: new Uint8Array(await rr.arrayBuffer()), isEvalSupported: false}).promise;
+    const tot = Math.min(doc.numPages, 40);
+    for (let n = 1; n <= tot; n++) {
+      diu(<?= json_encode(t('Preparant el PDF per a la caixa: pàgina')) ?> + ' ' + n + ' / ' + tot);
+      const pg = await doc.getPage(n), v0 = pg.getViewport({scale: 1}), vp = pg.getViewport({scale: Math.min(3, 1400 / v0.width)});
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+      await pg.render({canvasContext: cx, viewport: vp}).promise;
+      const fd = new FormData(); fd.append('n', n); fd.append('tot', tot); fd.append('dades', c.toDataURL('image/jpeg', 0.8));
+      const r = await fetch('missatges.php?pag=' + id, {method: 'POST', body: fd, headers: {'X-CSRF': tk}, credentials: 'same-origin'});
+      const j = await r.json().catch(() => ({})); if (!j.ok) throw new Error('desar');
+    }
+    diu('✔ ' + <?= json_encode(t('PDF preparat per a la caixa')) ?> + ' (' + tot + ' ' + <?= json_encode(t('pàgines')) ?> + ').');
+  } catch (e) { diu('⚠ ' + <?= json_encode(t('No s\'ha pogut preparar el PDF per a la caixa. Torna a obrir el missatge.')) ?>); }
+})();
+</script>
+<?php endif; ?>
 <?php endif; ?>
 <div class="pmod" id="minf" hidden onclick="if (event.target === this) this.hidden = true"><div class="pinf">
  <div class="fbcap"><b><?= h(t('Missatges als treballadors · com funciona')) ?></b><a href="#" onclick="document.getElementById('minf').hidden=true;return false">✕</a></div>

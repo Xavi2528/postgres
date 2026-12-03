@@ -216,7 +216,8 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mMsg .msgcos{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;border:1px solid #ccc;border-radius:8px;padding:10px;background:#fff}
 #mMsg .msgtxt{white-space:pre-line;font-size:22px;line-height:1.35;color:#000}
 #mMsg .msgadj img{max-width:100%;max-height:60vh;display:block;margin:0 auto;object-fit:contain}
-#mMsg .msgadj canvas{display:block;width:100%;height:auto;margin:0 auto 8px;border:1px solid #ddd}
+#mMsg .msgadj canvas,#mMsg .msgadj img.msgpag{display:block;width:100%;max-height:none;height:auto;margin:0 auto 8px;border:1px solid #ddd}
+#mMsg .msgadj img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #mMsg .msgadj a{display:inline-block;font:700 20px system-ui,sans-serif;color:#000;background:#eef4ff;border:2px solid #6b8fd6;border-radius:8px;padding:10px 18px;text-decoration:none}
 #mMsg .msgresp{display:flex;flex-direction:column;gap:2px;font:600 16px system-ui,sans-serif;color:#000}#mMsg .msgresp textarea{font-size:20px;padding:6px;width:100%;box-sizing:border-box}
 #mMsg .msgerr{color:#b00020;font-weight:700;margin:0;min-height:0}
@@ -594,7 +595,12 @@ const MSG = {l: [], i: 0, treb: null, despres: {}, revisa: false, vots: [], pdfO
 // els missatges TANCATS per cada treballador (en aquest aparell): ja no surten sols ni fan pampallugues; el botó 📩 queda verd
 const msgTancats = () => { try { return JSON.parse(localStorage.getItem('tpv_msg_tancat') || '{}'); } catch (e) { return {}; } };
 const msgTanca = (t, ids) => { const x = msgTancats(); ids.forEach(id => x[t + '|' + id] = Date.now()); for (const k in x) if (x[k] < Date.now() - 40 * 86400000) delete x[k]; try { localStorage.setItem('tpv_msg_tancat', JSON.stringify(x)); } catch (e) {} };
-const dmyM = s => s ? String(s).slice(0, 10).split('-').reverse().join('/') : '';
+// 3.98 (l'usuari: «quan veus el PDF, te'l baixa o només el mira? En tornar no marca que l'has vist»): el PDF vist (OK) queda guardat en aquest
+// aparell per treballador; en tornar-lo a obrir ja va directe a la resposta / el vot
+const msgPdfVist = (t, id) => { try { return !!JSON.parse(localStorage.getItem('tpv_msg_pdfok') || '{}')[t + '|' + id]; } catch (e) { return false; } };
+const msgPdfMarca = (t, id) => { let x = {}; try { x = JSON.parse(localStorage.getItem('tpv_msg_pdfok') || '{}'); } catch (e) {} x[t + '|' + id] = Date.now();
+  for (const k in x) if (x[k] < Date.now() - 40 * 86400000) delete x[k]; try { localStorage.setItem('tpv_msg_pdfok', JSON.stringify(x)); } catch (e) {} };
+const dmyM = s =>s ? String(s).slice(0, 10).split('-').reverse().join('/') : '';
 async function carregaMissatges(t) {
   let r; try { r = await fetchT('api.php?a=missatges&tots=1&t=' + encodeURIComponent(t), {}, 10000); } catch (e) { return null; }
   if (!r.ok) return null;
@@ -640,7 +646,7 @@ function pintaMissatge() {
   $('msgDat').textContent = 'Del ' + dmyM(m.f1) + ' al ' + dmyM(m.f2) + (qui ? ' · per a ' + qui.n : '') + (m.ll ? ' · ✔ ja llegit' : '');
   // 3.97 (l'usuari: «quan entrem, si hi ha PDF l'obre i el deixa amb un OK al costat; després es posa a la resposta, o fa més tard i surt»):
   // primer pas = el PDF gran amb ✔ OK i MÉS TARD; després d'OK, el text i la resposta / el vot (el PDF es pot tornar a veure)
-  const pasPdf = m.adj === 'pdf' && !m.ll && !MSG.pdfOk[m.id];
+  const pasPdf = m.adj === 'pdf' && !m.ll && !MSG.pdfOk[m.id] && !msgPdfVist(MSG.treb, m.id);
   $('mMsg').classList.toggle('msgpaspdf', pasPdf);
   $('msgTxt').textContent = m.txt || ''; $('msgTxt').style.display = m.txt && !pasPdf ? '' : 'none';
   $('msgResp').value = m.resp || ''; $('msgErr').textContent = '';
@@ -656,6 +662,8 @@ function pintaMissatge() {
   $('msgLl').innerHTML = MSG.revisa && MSG.l.length > 1 ? MSG.l.map((x, i) => `<button type="button" data-i="${i}" class="${i === MSG.i ? 'on' : ''}">${x.ll ? '✔' : '📩'} ${esc(x.tit)}</button>`).join('') : '';
   const a = $('msgAdj'), u = 'api.php?a=missatge_adj&id=' + m.id;
   if (m.adj === 'jpg' || m.adj === 'png') a.innerHTML = `<img src="${u}" alt="">`;
+  else if (m.adj === 'pdf' && (pasPdf || MSG.pdfVeure === m.id) && m.pags > 0)   // 3.98: les pàgines fetes imatge a l'Oficina (no es descarrega res)
+    a.innerHTML = '<div id="msgPdf">' + Array.from({length: m.pags}, (_, i) => `<img class="msgpag" src="${u}&p=${i + 1}" alt="" draggable="false">`).join('') + '</div>';
   else if (m.adj === 'pdf' && (pasPdf || MSG.pdfVeure === m.id)) { a.innerHTML = '<div id="msgPdf">Carregant el PDF…</div>'; pintaPdfMsg(u, m.id); }
   else if (m.adj === 'pdf') a.innerHTML = '<button type="button" class="msgverpdf" data-pdf="1">📄 TORNAR A VEURE EL PDF</button>';
   else a.innerHTML = '';
@@ -677,7 +685,7 @@ async function pintaPdfMsg(u, id) {
       b = box(); if (!b) return; b.appendChild(c);
       await pg.render({canvas: c, canvasContext: c.getContext('2d'), viewport: vp}).promise;
     }
-  } catch (e) { const b = box(); if (b) b.innerHTML = 'No es pot ensenyar el PDF en aquesta pantalla. <a href="' + u + '" target="_blank" rel="noopener">📄 OBRIR EL PDF</a>'; }
+  } catch (e) { const b = box(); if (b) b.textContent = 'No es pot ensenyar el PDF en aquesta pantalla. Demana a l\'Oficina que obri el missatge un moment perquè el prepari per a la caixa.'; }
 }
 const msgSeguent = () => { if (MSG.revisa) { shut('mMsg'); return; } MSG.i++; if (MSG.i < MSG.l.length) pintaMissatge(); else shut('mMsg'); };
 $('msgEnq').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const m = MSG.l[MSG.i], v = +b.dataset.v;
@@ -687,7 +695,7 @@ $('msgEnq').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) ret
 $('msgLl').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; MSG.i = +b.dataset.i; pintaMissatge(); };
 $('msgOk').onclick = async () => {
   const m = MSG.l[MSG.i]; if (!m) return;
-  if ($('mMsg').classList.contains('msgpaspdf')) { MSG.pdfOk[m.id] = true; MSG.pdfVeure = null; pintaMissatge(); return; }   // 3.97: OK del PDF → la resposta
+  if ($('mMsg').classList.contains('msgpaspdf')) { MSG.pdfOk[m.id] = true; msgPdfMarca(MSG.treb, m.id); MSG.pdfVeure = null; pintaMissatge(); return; }   // 3.97: OK del PDF → la resposta
   const resp = $('msgResp').value.trim();
   if (m.tip === 'R' && !resp) { $('msgErr').textContent = 'Escriu la resposta.'; $('msgResp').focus(); return; }
   if (m.tip === 'E' && !MSG.vots.length) { $('msgErr').textContent = 'Tria una opció.'; return; }

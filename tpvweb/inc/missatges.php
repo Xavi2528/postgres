@@ -15,6 +15,13 @@ function tmsg_base(): string {
     try { q("SELECT ties, trebs, tipus FROM `$b`.missatges LIMIT 1"); q("SELECT vots FROM `$b`.missatges_llegit LIMIT 1"); } catch (Throwable $e) { $b = ''; }
     return $b;
 }
+/** 3.98: hi ha la taula de les pàgines del PDF fetes imatge (l'Oficina 2.352 la crea). */
+function tmsg_te_pags(): bool {
+    static $s = null; if ($s !== null) return $s;
+    $B = tmsg_base(); $s = false;
+    if ($B !== '') { try { q("SELECT n FROM `$B`.missatges_pag LIMIT 1"); $s = true; } catch (Throwable $e) {} }
+    return $s;
+}
 function tmsg_botiga(): int { return (int)($_SESSION['tienda_cod'] ?? 0); }
 /** Condició SQL «el missatge m va a aquesta botiga i a aquest treballador» + els seus paràmetres. */
 function tmsg_on(int $treb): array {
@@ -26,7 +33,7 @@ function tmsg_fila(array $r): array {
     $ops = array_values(array_filter(array_map('trim', preg_split('/\R/', (string)($r['opcions'] ?? '')) ?: []), fn($x) => $x !== ''));
     return ['id' => (int)$r['id'], 'f1' => (string)$r['data_ini'], 'f2' => (string)$r['data_fi'], 'tit' => (string)$r['titol'], 'txt' => (string)$r['text'],
             'adj' => (string)($r['adj_tip'] ?? ''), 'nom' => (string)($r['adj_nom'] ?? ''), 'tip' => in_array($r['tipus'] ?? '', ['L', 'R', 'E'], true) ? $r['tipus'] : 'L',
-            'ops' => $ops, 'multi' => (int)($r['multi'] ?? 0),
+            'ops' => $ops, 'multi' => (int)($r['multi'] ?? 0), 'pags' => (int)($r['pags'] ?? 0),
             'll' => !empty($r['llegit']), 'resp' => (string)($r['resposta'] ?? ''), 'vots' => array_map('intval', array_filter(explode(',', (string)($r['vots'] ?? '')), 'strlen'))];
 }
 /** Missatges d'avui per a aquesta botiga i treballador. $tots = també els ja llegits (amb la resposta i el vot); si no, només els pendents. */
@@ -35,7 +42,8 @@ function tmsg_llista(int $treb, bool $tots = false): array {
     [$w, $p] = tmsg_on($treb);
     try {
         $o = [];
-        foreach (q("SELECT m.*, l.llegit, l.resposta, l.vots FROM `$B`.missatges m
+        $pg = tmsg_te_pags() ? ", (SELECT COUNT(*) FROM `$B`.missatges_pag pg WHERE pg.id = m.id) pags" : '';
+        foreach (q("SELECT m.*, l.llegit, l.resposta, l.vots$pg FROM `$B`.missatges m
                     LEFT JOIN `$B`.missatges_llegit l ON l.id = (SELECT MAX(x.id) FROM `$B`.missatges_llegit x WHERE x.msg = m.id AND x.treb = ? AND (? <> 0 OR x.tie = ?))
                     WHERE m.data_ini <= CURDATE() AND m.data_fi >= CURDATE()" . $w . ($tots ? '' : ' AND l.id IS NULL') . "
                     ORDER BY m.data_ini, m.id LIMIT 30", array_merge([$treb, $treb, tmsg_botiga()], $p)) as $r) $o[] = tmsg_fila($r);
@@ -62,9 +70,15 @@ function tmsg_llegit(int $id, int $treb, string $nom, string $resposta, ?string 
        [$id, tmsg_botiga(), $treb, mb_substr($nom, 0, 60), mb_substr($resposta, 0, 2000), $vots]);
 }
 /** Envia l'adjunt (PDF / JPG / PNG) del missatge, si és d'aquesta botiga, i acaba. */
-function tmsg_adjunt(int $id): void {
+function tmsg_adjunt(int $id, int $pag = 0): void {
     if (!tmsg_meu($id)) { http_response_code(404); exit; }
     $B = tmsg_base();
+    if ($pag > 0) {   // 3.98: una pàgina del PDF feta imatge (la caixa no descarrega mai el PDF)
+        $p = tmsg_te_pags() ? q1("SELECT dades FROM `$B`.missatges_pag WHERE id = ? AND n = ?", [$id, $pag]) : null;
+        if (!$p || $p['dades'] === null) { http_response_code(404); exit; }
+        header('Content-Type: image/jpeg'); header('Content-Length: ' . strlen((string)$p['dades'])); header('X-Content-Type-Options: nosniff'); header('Cache-Control: private, max-age=600');
+        echo $p['dades']; exit;
+    }
     $m = q1("SELECT m.adj_nom, m.adj_tip, a.dades FROM `$B`.missatges m JOIN `$B`.missatges_adj a ON a.id = m.id WHERE m.id = ?", [$id]);
     $mime = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'][(string)($m['adj_tip'] ?? '')] ?? null;
     if (!$m || !$mime || $m['dades'] === null) { http_response_code(404); exit; }

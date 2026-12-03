@@ -46,7 +46,7 @@ if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // 3.93 (03/12/2026, l'usuari): MISSATGES de l'Oficina al treballador que atén (inc/missatges.php)
 if ($a === 'missatges' || $a === 'missatge_llegit' || $a === 'missatge_adj') {
     require_once __DIR__ . '/inc/missatges.php';
-    if ($a === 'missatge_adj') { session_write_close(); tmsg_adjunt((int)($_GET['id'] ?? 0)); }
+    if ($a === 'missatge_adj') { session_write_close(); tmsg_adjunt((int)($_GET['id'] ?? 0), (int)($_GET['p'] ?? 0)); }
     $treb = (int)($_GET['t'] ?? 0);
     $m = null; $vots = null;
     if ($a === 'missatge_llegit') {

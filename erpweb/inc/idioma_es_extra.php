@@ -807,4 +807,8 @@ return [
     '✔ Llegit: el treballador prem LLEGIT. ✍ Resposta: ha d\'escriure un text. 📊 Enquesta: tria entre les opcions (una per línia); es marca si se\'n poden triar diverses. Mentre dura el missatge pot canviar el vot amb el botó 📩 de la caixa.' => '✔ Leído: el trabajador pulsa LLEGIT (leído). ✍ Respuesta: tiene que escribir un texto. 📊 Encuesta: elige entre las opciones (una por línea); se marca si se pueden elegir varias. Mientras dura el mensaje puede cambiar el voto con el botón 📩 de la caja.',
     'posa les dates, a qui va, el títol, el text, què demana i, si cal, un PDF o una foto JPG o PNG (fins a 10 MB). Prem la ✓ per desar-lo.' => 'pon las fechas, a quién va, el título, el texto, qué pide y, si hace falta, un PDF o una foto JPG o PNG (hasta 10 MB). Pulsa la ✓ para guardarlo.',
     'a dalt es filtra per botiga, treballador i dates. La fitxa de cada missatge diu qui l\'ha llegit, quan, què ha respost i, si és una enquesta, el recompte. La icona Respostes treu totes les respostes i vots junts.' => 'arriba se filtra por tienda, trabajador y fechas. La ficha de cada mensaje dice quién lo ha leído, cuándo, qué ha respondido y, si es una encuesta, el recuento. El icono Respuestas saca todas las respuestas y votos juntos.',
+    // 2.352 — PDF fet imatges per a la caixa
+    'Preparant el PDF per a la caixa…' => 'Preparando el PDF para la caja…', 'Preparant el PDF per a la caixa: pàgina' => 'Preparando el PDF para la caja: página',
+    'PDF preparat per a la caixa' => 'PDF preparado para la caja', 'pàgines' => 'páginas',
+    'No s\'ha pogut preparar el PDF per a la caixa. Torna a obrir el missatge.' => 'No se ha podido preparar el PDF para la caja. Vuelve a abrir el mensaje.',
 ];

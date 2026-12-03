@@ -28,6 +28,9 @@ function msg_taules(): void {
         // missatges_inc = dies de cada missatge ja revisats per l'avís de la nit (msg_revisar_dies)
         ex('CREATE TABLE IF NOT EXISTS missatges_vist (tie INT NOT NULL, dia DATE NOT NULL, PRIMARY KEY (tie, dia)) ENGINE=InnoDB');
         ex('CREATE TABLE IF NOT EXISTS missatges_inc (msg INT NOT NULL, dia DATE NOT NULL, fet DATETIME NULL, PRIMARY KEY (msg, dia)) ENGINE=InnoDB');
+        // 2.352 (l'usuari: «quan veus el PDF, te'l baixa o només el mira?»): les pàgines del PDF en JPG (les fa el navegador de l'Oficina en pujar-lo);
+        // la caixa ensenya aquestes imatges: es veu a qualsevol tauleta i no es baixa mai res
+        ex('CREATE TABLE IF NOT EXISTS missatges_pag (id INT NOT NULL, n INT NOT NULL, dades MEDIUMBLOB NULL, PRIMARY KEY (id, n)) ENGINE=InnoDB');
     } catch (Throwable $e) { error_log('erpweb missatges columnes: ' . $e->getMessage()); }
 }
 /**
@@ -104,6 +107,13 @@ function msg_tipus_real(string $fit): ?string {
     return null;
 }
 const MSG_MIME = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'];
+/** 2.352: envia la pàgina $n (JPG) del PDF del missatge $id i acaba. */
+function msg_servir_pagina(int $id, int $n): void {
+    $m = q1('SELECT dades FROM missatges_pag WHERE id = ? AND n = ?', [$id, $n]);
+    if (!$m || $m['dades'] === null) { http_response_code(404); exit; }
+    header('Content-Type: image/jpeg'); header('Content-Length: ' . strlen((string)$m['dades'])); header('X-Content-Type-Options: nosniff'); header('Cache-Control: private, max-age=600');
+    echo $m['dades']; exit;
+}
 /** Envia l'adjunt del missatge $id (ja s'ha comprovat el permís) i acaba. */
 function msg_servir_adjunt(int $id): void {
     $m = q1('SELECT m.adj_nom, m.adj_tip, a.dades FROM missatges m JOIN missatges_adj a ON a.id = m.id WHERE m.id = ?', [$id]);
