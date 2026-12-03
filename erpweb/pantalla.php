@@ -367,13 +367,15 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   // 2.305 (l'usuari: «la dirección para ver la tienda 1»): /pantalla/oficina?botiga=1 obre les dues columnes amb aquesta botiga
   var pb = (location.search.match(/[?&]botiga=(\d+)/) || [])[1]; if (pb && /^\d+$/.test(pb)) { est.tt = pb; est.te = pb; }
   // 2.306 (l'usuari: «se puede llamar solo pantalla/oficina y pedir la tienda»): en obrir-la es demana la botiga (o Totes)
-  var triada = !!(pb && /^\d+$/.test(pb)), darrersBots = [];
+  var triada = !!(pb && /^\d+$/.test(pb)), darrersBots = [], darrersV = [];
   function nomBot(t) { if (t === '0') return 'Totes les botigues'; for (var i = 0; i < darrersBots.length; i++) if (String(darrersBots[i].t) === t) return darrersBots[i].n; return 'Botiga ' + t; }
   function obreBots() {
     var h = '<button type="button" class="tot' + (est.tt === '0' ? ' on' : '') + '" data-bot="0">Totes les botigues</button>';
-    darrersBots.forEach(function (b) { h += '<button type="button" data-bot="' + b.t + '"' + (String(b.t) === est.tt ? ' class="on"' : '') + '>' + esc(b.t + ' · ' + b.n) + '</button>'; });
-    $('lbots').innerHTML = h;
-    if (!$('dbot').hasAttribute('open')) $('dbot').showModal();
+    // 2.345 (l'usuari: «me está enseñando Aiguafreda»): al costat de cada botiga, els tiquets d'avui; la triada abans surt marcada i amb el focus
+    darrersBots.forEach(function (b) { var v = darrersV.filter(function (x) { return x.t === b.t; })[0]; h += '<button type="button" data-bot="' + b.t + '"' + (String(b.t) === est.tt ? ' class="on"' : '') + '>' + esc(b.t + ' · ' + b.n) + (v ? ' <small>(' + v.tiq + ' tiquets' + (v.ult ? ' · ' + esc(v.ult.slice(0, 5)) : '') + ')</small>' : '') + '</button>'; });
+    var obert = $('dbot').hasAttribute('open'); if (obert && $('lbots').innerHTML === h) return; $('lbots').innerHTML = h;
+    if (!obert) $('dbot').showModal();
+    var on = $('lbots').querySelector('.on'); if (on) on.focus();
   }
   var botsFet = '';
 
@@ -402,7 +404,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     $('ttit').textContent = '🧾 ' + (d.vdia ? 'Tiquets del ' + d.vdia : "Tiquets d'avui");
     $('vsub').textContent = '· comparat amb ' + d.setd + (d.fins ? ' fins a les ' + d.fins : ' (dia sencer)');
     selectors(d.bots);
-    darrersBots = d.bots; $('nbot').textContent = nomBot(est.tt);
+    darrersBots = d.bots; darrersV = d.v || []; $('nbot').textContent = nomBot(est.tt);
     if (!triada) obreBots();
     var h = '';
     d.v.forEach(function (b) {
