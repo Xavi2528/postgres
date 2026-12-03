@@ -33,13 +33,15 @@ const MENUS = [
                        ['Informe Stock Actual', 'informes_vendes.php?inf=stock', 'nova'], ['Llistat Devolucions', 'fabricacio.php?m=dev', 'nova'], ['Llistat Albarans Magatzem', 'informes_vendes.php?inf=albmag', 'nova'], ['Llistat Encàrrecs', 'encarrecs.php', 'nova'], '-',
                        ['Previsió (proposta del programa)', 'previsio.php', 'nova'], ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], '-',
                        ['Informe Presència', 'informes_vendes.php?inf=pres', 'nova'], ['Modificar Presència', 'presencia.php', 'nova'], '-',
+                       // 2.348 (03/12/2026, l'usuari): missatges als treballadors (surten a la caixa; PDF o foto, Llegit i resposta)
+                       ['Missatge Caixer/a', 'missatges.php?nou=1', 'nova'], ['Llistat Missatge TPV', 'missatges.php', 'nova'], ['Llistat Respostes missatges', 'missatges.php?m=resp', 'nova'], '-',
                        // 25/11/2026 (l'usuari: «en FACWIN l'APPCC està feta, a l'Oficina»): com el menú Tiendas > APPCC de FACWIN
                        ['APPCC', [['Configuració', 'appcc.php?m=conf', 'nova'], ['Tasca', 'appcc.php?m=cat', 'nova'], ['Llistat Resposta tasca', 'appcc.php?m=llist', 'nova']], 'nova'],
                        ['Utilitats', [['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'],
                                       ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-',
                                       ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova'], '-',
                        ['Clients', null, 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'],
-                       ['Promocions TPV', null, 'nova'], ['Llistat Missatge TPV', null, 'nova'], ['Missatge Caixer/a', null, 'nova'], ['Llistat Respostes missatges', null, 'nova']],
+                       ['Promocions TPV', null, 'nova']],
     'Producció' => [['Llistat de Producció', 'produccio.php?m=prod'], ['Estadística Producció', 'fabricacio.php?m=est'], ['Informació Article', 'fabricacio.php?m=info'], '-',
                     ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Llistat Càrrega Vehicle', 'fabricacio.php?m=car'], '-',
                     ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], ['Llistat Incidències', 'fabricacio.php?m=inc'], '-',

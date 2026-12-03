@@ -43,6 +43,27 @@ if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     json_out(['ok' => true, 'ter' => (int)(term_actual()['ter_cod'] ?? 0), 'mirant' => is_file($f . '.vist') && filemtime($f . '.vist') > time() - 30]);
 }
 
+// 3.93 (03/12/2026, l'usuari): MISSATGES de l'Oficina al treballador que atén (inc/missatges.php)
+if ($a === 'missatges' || $a === 'missatge_llegit' || $a === 'missatge_adj') {
+    require_once __DIR__ . '/inc/missatges.php';
+    if ($a === 'missatge_adj') { session_write_close(); tmsg_adjunt((int)($_GET['id'] ?? 0)); }
+    $treb = (int)($_GET['t'] ?? 0);
+    if ($a === 'missatge_llegit') {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'Método no válido.'], 405);
+        csrf_check();
+        $in = json_decode(file_get_contents('php://input'), true) ?: [];
+        $id = (int)($in['id'] ?? 0); $treb = (int)($in['t'] ?? 0);
+        if (!tmsg_meu($id)) json_out(['error' => 'Aquest missatge no és d\'aquesta botiga.'], 400);
+    }
+    // el treballador ha de ser un caixer/a d'aquesta botiga (o 0: sense ningú triat)
+    $nom = '';
+    if ($treb) { $c = array_values(array_filter(lista_cajeros(), fn($x) => (int)$x['c'] === $treb)); if (!$c) json_out(['error' => 'Dependienta no válida.'], 400); $nom = (string)$c[0]['n']; }
+    if ($a === 'missatges') { session_write_close(); json_out(['ok' => true, 'm' => tmsg_pendents($treb)]); }
+    try { tmsg_llegit($id, $treb, $nom, trim((string)($in['resposta'] ?? ''))); }
+    catch (Throwable $e) { error_log('tpvweb missatge_llegit: ' . $e->getMessage()); json_out(['error' => 'No se ha podido guardar.'], 500); }
+    json_out(['ok' => true]);
+}
+
 // Todo lo que necesita la pantalla de caja, en una sola llamada.
 if ($a === 'caja') {
     articles_oficina();   // botiga directa: articles i preus de l'Oficina (com a molt un cop per minut)

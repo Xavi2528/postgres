@@ -184,6 +184,15 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <div class="formconf" id="formConf" style="display:none"><div><p id="formConfTxt"></p><p class="formconfq">CORRECTE?</p>
     <div class="formbot"><button type="button" id="formSi"><span class="ic" style="color:#2a2">✔</span>SÍ</button><button type="button" id="formNoC"><span class="ic" style="color:#e00">✖</span>NO</button></div></div></div>
 </div></div>
+<?php // 3.93 (03/12/2026, l'usuari: «missatges als treballadors»): missatge de l'Oficina al treballador que atén (inc/missatges.php) ?>
+<div class="modal" id="mMsg" style="z-index:9500"><div class="box msgbox">
+  <div class="msgcap"><b>📩 MISSATGE DE L'OFICINA</b><span id="msgN"></span></div>
+  <h2 id="msgTit"></h2><div class="msgdat" id="msgDat"></div>
+  <div class="msgcos"><div id="msgTxt" class="msgtxt"></div><div id="msgAdj" class="msgadj"></div></div>
+  <label class="msgresp"><span>Resposta (si vols)</span><textarea id="msgResp" rows="2" maxlength="2000" autocomplete="off"></textarea></label>
+  <p class="msgerr" id="msgErr"></p>
+  <div class="msgbot"><button type="button" id="msgOk">✔ LLEGIT</button><button type="button" class="sec" id="msgDesp">⏱ MÉS TARD</button></div>
+</div></div>
 <div class="modal" id="mInfo"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="infTit"></h2><div id="infTxt" style="font-size:18px;line-height:1.4"></div></div></div>
 <div class="modal" id="mParc"><div class="box" style="width:min(560px,96vw)"><h2>Cobro parcial</h2><p>Marca lo que se cobra ahora. Lo demás queda <b>aparcado</b> para cobrarlo después.</p>
   <div id="parcList" style="max-height:48vh;overflow:auto"></div><p>A cobrar ahora: <b id="parcTot">0,00</b> €</p><p id="parcErr" class="err"></p>
@@ -198,6 +207,19 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mCaj .box{width:min(980px,96vw)}
 #mBus .cami{color:#1d2fd0;font-weight:700;font-size:15px}   /* on és el botó: PANADERIA / BARRES / BARRA 200 */
 .kbm .clibox{width:min(900px,98vw)}
+/* 3.93: missatge de l'Oficina (lletres negres, fons clar) */
+#mMsg .msgbox{width:min(1100px,98vw);max-width:none;max-height:96vh;display:flex;flex-direction:column;gap:6px;color:#000}
+#mMsg .msgcap{display:flex;justify-content:space-between;font:700 18px system-ui,sans-serif;background:#fff3c4;border:2px solid #e0b000;border-radius:8px;padding:6px 12px;color:#000}
+#mMsg h2{margin:4px 0 0;color:#000}#mMsg .msgdat{color:#333;font-size:15px}
+#mMsg .msgcos{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;border:1px solid #ccc;border-radius:8px;padding:10px;background:#fff}
+#mMsg .msgtxt{white-space:pre-line;font-size:22px;line-height:1.35;color:#000}
+#mMsg .msgadj img{max-width:100%;max-height:60vh;display:block;margin:0 auto;object-fit:contain}
+#mMsg .msgadj canvas{display:block;width:100%;height:auto;margin:0 auto 8px;border:1px solid #ddd}
+#mMsg .msgadj a{display:inline-block;font:700 20px system-ui,sans-serif;color:#000;background:#eef4ff;border:2px solid #6b8fd6;border-radius:8px;padding:10px 18px;text-decoration:none}
+#mMsg .msgresp{display:flex;flex-direction:column;gap:2px;font:600 16px system-ui,sans-serif;color:#000}#mMsg .msgresp textarea{font-size:20px;padding:6px;width:100%;box-sizing:border-box}
+#mMsg .msgerr{color:#b00020;font-weight:700;margin:0;min-height:0}
+#mMsg .msgbot{display:flex;gap:12px}#mMsg .msgbot button{flex:1;font:800 24px system-ui,sans-serif;padding:16px;border-radius:10px;cursor:pointer;color:#000}
+#mMsg #msgOk{background:linear-gradient(#e9f7ea,#c8e9cb);border:3px solid #2e7d32}#mMsg #msgDesp{background:linear-gradient(#fff,#ece6d7);border:3px solid #cfc8b3}
 /* 3.46: per llista / per icones / per teclat */
 .kbm .clivis{display:flex;gap:8px;margin:0 0 8px}.kbm .clivis button{flex:1;font:700 20px system-ui,sans-serif;padding:14px 8px;border:2px solid #9db6dc;border-radius:8px;background:#f3f8ff;cursor:pointer}
 .kbm .clivis button.on{background:#fff;color:#000;border:3px solid #e09a00}
@@ -545,6 +567,69 @@ async function miraCanvis() {
 }
 setInterval(miraCanvis, 75000);
 
+// 3.93 (03/12/2026, l'usuari: «missatges als treballadors, amb data, PDF o foto»): els missatges de l'Oficina (Botigues TPV › Missatge Caixer/a)
+// surten al treballador que atén: en obrir la caixa, en canviar qui atén i cada 2 minuts amb la caixa lliure. LLEGIT (amb resposta, si vol)
+// queda a l'Oficina i no li torna a sortir; MÉS TARD l'amaga 15 minuts.
+const MSG = {l: [], i: 0, treb: null, despres: {}};
+const dmyM = s => s ? String(s).slice(0, 10).split('-').reverse().join('/') : '';
+async function miraMissatges(forca) {
+  if (senseXarxa || !D || !window.cajero) return;
+  if (!forca && (lines.length || document.querySelector('.modal.on'))) return;
+  if ($('mMsg').classList.contains('on')) return;
+  const t = cajero.c;
+  let r; try { r = await fetchT('api.php?a=missatges&t=' + encodeURIComponent(t), {}, 10000); } catch (e) { return; }
+  if (!r.ok) return;
+  let d; try { d = await r.json(); } catch (e) { return; }
+  if (!window.cajero || cajero.c !== t) return;
+  const ara = Date.now(), l = (d.m || []).filter(m => !(MSG.despres[t + '|' + m.id] > ara));
+  if (!l.length) return;
+  if (!forca && (lines.length || document.querySelector('.modal.on'))) return;
+  MSG.l = l; MSG.i = 0; MSG.treb = t; pintaMissatge(); open('mMsg');
+}
+function pintaMissatge() {
+  const m = MSG.l[MSG.i]; if (!m) { shut('mMsg'); return; }
+  $('msgN').textContent = MSG.l.length > 1 ? (MSG.i + 1) + ' de ' + MSG.l.length : '';
+  $('msgTit').textContent = m.tit;
+  const qui = (D.cajeros || []).find(c => c.c === MSG.treb);
+  $('msgDat').textContent = 'Del ' + dmyM(m.f1) + ' al ' + dmyM(m.f2) + (qui ? ' · per a ' + qui.n : '');
+  $('msgTxt').textContent = m.txt || ''; $('msgTxt').style.display = m.txt ? '' : 'none';
+  $('msgResp').value = ''; $('msgErr').textContent = '';
+  const a = $('msgAdj'), u = 'api.php?a=missatge_adj&id=' + m.id;
+  if (m.adj === 'jpg' || m.adj === 'png') a.innerHTML = `<img src="${u}" alt="">`;
+  else if (m.adj === 'pdf') { a.innerHTML = '<div id="msgPdf">Carregant el PDF…</div>'; pintaPdfMsg(u, m.id); }
+  else a.innerHTML = '';
+}
+// el PDF es dibuixa aquí mateix amb pdf.js (el de l'Oficina): a la tauleta el navegador no ensenya PDF dins la pàgina
+async function pintaPdfMsg(u, id) {
+  const box = () => { const b = $('msgPdf'); return b && MSG.l[MSG.i] && MSG.l[MSG.i].id === id ? b : null; };
+  try {
+    const pdfjs = await import(new URL('../erpweb/assets/pdfjs/pdf.min.js?v=6.5.438', location.href).href);
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('../erpweb/assets/pdfjs/pdf.worker.min.js?v=6.5.438', location.href).href;
+    const rr = await fetch(u, {credentials: 'same-origin'}); if (!rr.ok) throw new Error('adjunt');
+    const doc = await pdfjs.getDocument({data: new Uint8Array(await rr.arrayBuffer()), isEvalSupported: false}).promise;
+    let b = box(); if (!b) return; b.innerHTML = '';
+    const w = Math.min(b.clientWidth || 900, 1400), dpr = window.devicePixelRatio || 1;
+    for (let p = 1; p <= Math.min(doc.numPages, 30); p++) {
+      const pg = await doc.getPage(p), v0 = pg.getViewport({scale: 1}), vp = pg.getViewport({scale: w / v0.width * dpr});
+      const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      b = box(); if (!b) return; b.appendChild(c);
+      await pg.render({canvas: c, canvasContext: c.getContext('2d'), viewport: vp}).promise;
+    }
+  } catch (e) { const b = box(); if (b) b.innerHTML = 'No es pot ensenyar el PDF en aquesta pantalla. <a href="' + u + '" target="_blank" rel="noopener">📄 OBRIR EL PDF</a>'; }
+}
+const msgSeguent = () => { MSG.i++; if (MSG.i < MSG.l.length) pintaMissatge(); else shut('mMsg'); };
+$('msgOk').onclick = async () => {
+  const m = MSG.l[MSG.i]; if (!m) return;
+  $('msgOk').disabled = true;
+  const j = await apiPost('missatge_llegit', {id: m.id, t: MSG.treb, resposta: $('msgResp').value.trim()});
+  $('msgOk').disabled = false;
+  if (!j || j.error) { $('msgErr').textContent = (j && j.error) || 'No s\'ha pogut desar.'; return; }
+  toast('Missatge llegit' + ($('msgResp').value.trim() ? ' i resposta enviada' : ''));
+  msgSeguent();
+};
+$('msgDesp').onclick = () => { const m = MSG.l[MSG.i]; if (m) MSG.despres[MSG.treb + '|' + m.id] = Date.now() + 15 * 60000; msgSeguent(); };
+setInterval(() => miraMissatges(false), 120000);
+
 // ---------- carga ----------
 async function init() {
   D = await carregaD();
@@ -563,6 +648,7 @@ async function init() {
   }
   $('cajNom').textContent = cajero ? cajero.n : '—';
   if (!cajero) abreCajeros(true);
+  else setTimeout(() => miraMissatges(true), 1500);   // 3.93: missatges de l'Oficina
   // 3.54: CASHDRO, si el programa fleca360 Impressió (1.8) d'aquest ordinador en té un de configurat; un cobrament a mitges es recupera
   if (window.CashDro) CashDro.detecta().then(a => { if (a) CashDro.recupera(t => dlg(t, {ok: 'EL TIQUET JA HI ÉS', no: 'EL TORNARÉ A FER'})); });
   refrescaParking();
@@ -1647,7 +1733,7 @@ async function confirmaFichaje() {
   shut('mFun'); shut('mPres');
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
   if (fichaDesp) { const f = fichaDesp; fichaDesp = null; toast('Salida de ' + j.nombre + ' a las ' + j.hora); f(); return; }   // qui plega: ha fitxat la sortida i continua sortint
-  if (j.accion === 'entrada') { cajero = D.cajeros.find(x => x.c === c.c); sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; shut('mCaj'); toast('Entrada de ' + j.nombre + ' a las ' + j.hora); }
+  if (j.accion === 'entrada') { cajero = D.cajeros.find(x => x.c === c.c); sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; shut('mCaj'); toast('Entrada de ' + j.nombre + ' a las ' + j.hora); miraMissatges(true); }
   else { if (cajero && cajero.c === c.c) { cajero = null; sessionStorage.removeItem('tpv_cajero'); $('cajNom').textContent = '—'; } toast('Salida de ' + j.nombre + ' a las ' + j.hora); if (!cajero) abreCajeros(true); }
 }
 $('funKeys').onclick = e => {               // teclado numérico en pantalla para el código
@@ -1656,7 +1742,7 @@ $('funKeys').onclick = e => {               // teclado numérico en pantalla par
   f.focus({preventScroll: true});
 };
 $('funIn').onkeydown = e => { if (e.key === 'Enter') confirmaFichaje(); };
-$('cajList').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cajero = D.cajeros.find(c => c.c === +b.dataset.c); sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; shut('mCaj'); };
+$('cajList').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cajero = D.cajeros.find(c => c.c === +b.dataset.c); sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; shut('mCaj'); miraMissatges(true); };
 // Funciones: pide el código de la dependienta (si no tiene código entra directo)
 async function entraFunciones(clave) {
   const r = await fetch('api.php?a=funciones', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify({cajero: cajero.c, clave, csrf: CSRF})});
@@ -2322,7 +2408,7 @@ function visorTanca() {
 async function seguentDependenta() {
   try { const r = await fetch('api.php?a=presencia'); if (r.ok) D.cajeros = await r.json(); } catch (e) {}
   const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros.filter(c => c.b || c.a);
-  if (lista.length === 1) { cajero = lista[0]; sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; return; }
+  if (lista.length === 1) { cajero = lista[0]; sessionStorage.setItem('tpv_cajero', cajero.c); $('cajNom').textContent = cajero.n; miraMissatges(true); return; }
   if (lista.length > 1) { await abreCajeros(false); $('cajTit').textContent = 'Qui fa el següent tiquet?'; }
 }
 $('btnImp').onclick = () => { if (!last) { toast('Todavía no hay ningún ticket para imprimir'); return; }
