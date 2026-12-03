@@ -32,7 +32,7 @@ function llista_quadre(array $o): void {
  <div class="llqcos">
  <?php foreach ((array)$o['items'] as $r) {
      $f = (array)($r['f'] ?? []); $bx = in_array('baixa', $f, true);
-     echo '<a class="llqi' . ($bx ? ' llqbaixa' : '') . '" data-c="' . h((string)$r['c']) . '" data-f=" ' . h(implode(' ', $f)) . ' " data-x="' . h(mb_strtolower((string)($r['x'] ?? ''))) . '" href="' . h((string)$o['href'] . rawurlencode((string)$r['c'])) . '"'
+     echo '<a class="llqi' . ($bx ? ' llqbaixa' : '') . (!empty($r['cls']) ? ' ' . h((string)$r['cls']) : '') . '" data-c="' . h((string)$r['c']) . '" data-f=" ' . h(implode(' ', $f)) . ' " data-x="' . h(mb_strtolower((string)($r['x'] ?? ''))) . '" href="' . h((string)$o['href'] . rawurlencode((string)$r['c'])) . '"'
         . ($bx ? ' title="' . h(t('Baixa')) . '"' : '') . '>' . h(trim((string)$r['n']) !== '' ? trim((string)$r['n']) : '#' . $r['c']) . '</a>';
  } ?>
  </div>
@@ -51,6 +51,7 @@ function llista_quadre(array $o): void {
 .llq .llqi{display:flex;align-items:center;justify-content:center;padding:0 4px;text-align:center;background:#ece9e1;border:1px solid #c9c3b2;color:#000;text-decoration:none;font:700 15px system-ui;text-transform:uppercase;line-height:1.1;overflow:hidden;word-break:break-word}
 .llq .llqi:hover,.llq .llqi:focus{border-color:#2e7d32;background:linear-gradient(#f4fbf4,#dcefdc);outline:none}
 .llq .llqi.llqbaixa{opacity:.55}
+.llq .llqi.llqverd{background:#c8e9cb;border-color:#2e7d32}   /* 2.364: obradors (sèrie F), els primers i en verd */
 .llq .llqi[hidden]{display:none}
 @media (max-width:900px){.llq{position:static;height:auto;min-height:60vh}.llq .llqcos{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>

@@ -177,9 +177,11 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
   // 2.251 (l'usuari, norma general): sense codi, el quadre dels proveïdors per ordre alfabètic amb el buscador (com Treballadors)
   require_once __DIR__ . '/inc/llista_quadre.php';
   $llP = []; try { $avui = date('Y-m-d');
-      foreach (q("SELECT g_cod, g_des, g_nom, g_dni, g_te1, g_baj, g_ob FROM proveed ORDER BY TRIM(COALESCE(NULLIF(g_des, ''), g_nom)), g_cod") as $r) {
+      // 2.364 (l'usuari: «a la pantalla d'obradors, els que són de la sèrie F es posen els primers amb color verd»): obrador de veritat = casella Obrador + sèrie F
+      foreach (q("SELECT g_cod, g_des, g_nom, g_dni, g_te1, g_baj, g_ob, (COALESCE(g_ob, 0) = 1 AND UPPER(TRIM(COALESCE(cli_serie, ''))) = 'F') obf FROM proveed
+                  ORDER BY obf DESC, TRIM(COALESCE(NULLIF(g_des, ''), g_nom)), g_cod") as $r) {
           $fl = !empty($r['g_baj']) && (string)$r['g_baj'] <= $avui ? ['baixa'] : ['act']; if (!empty($r['g_ob'])) $fl[] = 'ob';
-          $llP[] = ['c' => (int)$r['g_cod'], 'n' => trim((string)($r['g_des'] ?: $r['g_nom'])), 'x' => trim($r['g_nom'] . ' ' . $r['g_dni'] . ' ' . $r['g_te1']), 'f' => $fl]; } }
+          $llP[] = ['c' => (int)$r['g_cod'], 'n' => trim((string)($r['g_des'] ?: $r['g_nom'])), 'x' => trim($r['g_nom'] . ' ' . $r['g_dni'] . ' ' . $r['g_te1']), 'f' => $fl, 'cls' => !empty($r['obf']) ? 'llqverd' : '']; } }
   catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
   llista_quadre(['items' => $llP, 'href' => 'proveidors.php?c=', 'nou' => ['proveidors.php?nou=1', 'Nou proveïdor'], 'buscar' => 'Buscar per nom, codi, CIF o telèfon...',
                  'filtres' => ['act' => ['✅', 'Actius'], 'ob' => ['🏭', 'Obradors'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']]]);
