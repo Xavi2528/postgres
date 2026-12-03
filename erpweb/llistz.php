@@ -10,6 +10,11 @@ try {
     foreach (q('SELECT em_cod, em_nom FROM t49ten') as $r) if (trim((string)$r['em_nom']) !== '') $bots[(int)$r['em_cod']] = trim((string)$r['em_nom']);
     ksort($bots);
 } catch (Throwable $e) { error_log('erpweb llistz: ' . $e->getMessage()); }
+// 2.347 (03/12/2026, l'usuari: «en el lista de z falta el filtro de turnos»): els torns de Torn (t49turno) i els que hi ha als tiquets
+$torns = [];
+try { foreach (q('SELECT DISTINCT tpv_tur t FROM t21cab WHERE tienda > 0 AND COALESCE(tpv_tur, 0) > 0') as $r) $torns[(int)$r['t']] = t('Torn') . ' ' . (int)$r['t']; } catch (Throwable $e) {}
+try { foreach (q('SELECT g_cod, MAX(g_des) d FROM t49turno GROUP BY g_cod') as $r) if ((int)$r['g_cod'] > 0) $torns[(int)$r['g_cod']] = trim((string)$r['d']) !== '' ? trim((string)$r['d']) : t('Torn') . ' ' . (int)$r['g_cod']; } catch (Throwable $e) {}
+ksort($torns);
 head('Informe Z');
 // 2.76 (l'usuari: «posa un botó a llistat de Z»): Esborrar Z, abans de Sortir
 $bz = llistat_botons(); array_splice($bz, count($bz) - 1, 0, [['esborrar', 'Esborrar Z', 'href:esborrarz.php']]);
@@ -21,6 +26,9 @@ finestra('Informe Z', 'llistat', $bz);
   <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend>
     <label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $avui ?>" autofocus></label>
     <label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $avui ?>"></label></fieldset>
+  <fieldset class="caixeta"><legend><?= h(t('Torn')) ?></legend>
+    <label class="c"><span><?= h(t('Torn')) ?></span><select name="tur"><option value=""><?= h(t('Tots')) ?></option>
+    <?php foreach ($torns as $k => $v) echo '<option value="' . $k . '">' . h($k . ' · ' . $v) . '</option>'; ?></select></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Opcions')) ?></legend>
     <label class="k"><input type="checkbox" name="sub" value="1"> <?= h(t('Subtotal')) ?></label><br>
     <label class="k"><input type="checkbox" name="dia" value="1"> <?= h(t('Terminal Per Data Tiquets')) ?></label><br>

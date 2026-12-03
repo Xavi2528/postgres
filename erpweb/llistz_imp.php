@@ -12,12 +12,16 @@ $fin = preg_match($re, (string)($g['fin'] ?? '')) ? $g['fin'] : $des;
 if ($fin < $des) [$des, $fin] = [$fin, $des];
 $perDia = !empty($g['dia']); $sub = !empty($g['sub']); $term = !empty($g['term']);
 $tdas = array_values(array_filter(array_map('intval', (array)($g['tda'] ?? [])), fn($x) => $x > 0));
+$tur = (int)($g['tur'] ?? 0); $turNom = '';
 $titol = t('Informe Z');
 $err = ''; $rs = []; $noms = []; $terms = [];
 try {
     foreach (q('SELECT em_cod, em_nom FROM t49ten') as $r) $noms[(int)$r['em_cod']] = trim((string)$r['em_nom']);
+    if ($tur > 0) { try { $turNom = trim((string)(q1('SELECT MAX(g_des) d FROM t49turno WHERE g_cod = ?', [$tur])['d'] ?? '')); } catch (Throwable $e) {} }
     $w = 'h.tienda > 0 AND h.tpv_fec BETWEEN ? AND ?'; $p = [$des, $fin];
     if ($tdas) { $w .= ' AND h.tienda IN (' . implode(',', array_fill(0, count($tdas), '?')) . ')'; $p = array_merge($p, $tdas); }
+    // 2.347 (l'usuari): filtre de torn (t21cab.tpv_tur): només els tiquets d'aquest torn
+    if ($tur > 0) { $w .= ' AND h.tpv_tur = ?'; $p[] = $tur; }
     $rs = q('SELECT x.*, c.num_fec, c.num_pend FROM (SELECT h.tienda, h.`any`, h.tpv_z, ' . ($perDia ? 'h.tpv_fec' : 'MAX(h.tpv_fec)') . ' tpv_fec, COUNT(h.tpv_doc) n,
                     SUM(COALESCE(h.tpv_tot,0) + COALESCE(h.tpv_tmon,0)) imp FROM t21cab h WHERE ' . $w . '
                     GROUP BY h.tienda, h.`any`, h.tpv_z' . ($perDia ? ', h.tpv_fec' : '') . ') x
@@ -32,8 +36,10 @@ try {
     foreach ($tdas as $td) if (!isset($amb[$td])) $rs[] = ['tienda' => $td, 'any' => '', 'tpv_z' => '', 'f' => '', 'cai' => '', 'n' => 0, 'imp' => 0, 'buida' => 1];
     usort($rs, fn($a, $b) => [$a['tienda'], $a['f'], $a['any'], $a['tpv_z']] <=> [$b['tienda'], $b['f'], $b['any'], $b['tpv_z']]);
     if ($term && $rs) {      // diners i tiquets de cada terminal a cada Z (tota la Z, com FACWIN)
+        // amb torn: només les línies dels tiquets d'aquest torn
         foreach (q('SELECT l.tienda, l.`any`, l.tpv_z, l.tpv_term, COUNT(DISTINCT l.tpv_doc) n, SUM(COALESCE(l.tpv_imp,0)) imp FROM t21lin l
-                    JOIN (SELECT DISTINCT h.tienda, h.`any`, h.tpv_z FROM t21cab h WHERE ' . $w . ') z ON z.tienda = l.tienda AND z.`any` = l.`any` AND z.tpv_z = l.tpv_z
+                    JOIN (SELECT DISTINCT h.tienda, h.`any`, h.tpv_z FROM t21cab h WHERE ' . $w . ') z ON z.tienda = l.tienda AND z.`any` = l.`any` AND z.tpv_z = l.tpv_z'
+                    . ($tur > 0 ? ' JOIN t21cab c2 ON c2.tienda = l.tienda AND c2.`any` = l.`any` AND c2.tpv_z = l.tpv_z AND c2.tpv_doc = l.tpv_doc AND c2.tpv_tur = ' . $tur : '') . '
                     GROUP BY l.tienda, l.`any`, l.tpv_z, l.tpv_term ORDER BY l.tpv_term', $p) as $x)
             if ((float)$x['imp'] != 0 || (int)$x['n']) $terms[$x['tienda'] . '|' . $x['any'] . '|' . $x['tpv_z']][] = $x;
     }
@@ -43,7 +49,7 @@ $en = fn($x) => number_format((float)$x, 2, '.', ',');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
 $cols = '<colgroup><col style="width:14mm"><col style="width:16mm"><col style="width:12mm"><col><col style="width:22mm"><col style="width:28mm"><col style="width:30mm"></colgroup>'
       . '<thead><tr><th class="n">' . h(t('Num. Z')) . '</th><th></th><th></th><th>' . h(t('Data')) . '</th><th class="n">' . h(t('Nº Tiq.')) . '</th><th class="n">' . h(t('Total')) . '</th><th></th></tr></thead>';
-$cap = fn(int $pag) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h(t('Del') . ' ' . $dia($des) . ' ' . t('al') . ' ' . $dia($fin)) . '</span></div>'
+$cap = fn(int $pag) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h(t('Del') . ' ' . $dia($des) . ' ' . t('al') . ' ' . $dia($fin) . ($tur > 0 ? ' · ' . t('Torn') . ' ' . $tur . ($turNom !== '' ? ' ' . $turNom : '') : '')) . '</span></div>'
     . '<div class="lemp"><b>' . h((string)(ficha_empresa()['em_nom'] ?? '')) . '</b></div><div class="lpag">' . h(t('Pag.')) . ' ' . $pag . '</div><table class="ll">' . $cols . '<tbody>';
 
 $files = []; $tdaAnt = null; $fAnt = null; $tN = 0; $tI = 0.0; $sN = 0; $sI = 0.0; $gN = 0; $gI = 0.0; $nTdas = 0;
