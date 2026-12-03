@@ -232,7 +232,11 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mMsg #msgTanc{background:linear-gradient(#fff,#f3d6d6);border:3px solid #c98a8a}
 /* 3.95: dependenta amb missatges sense llegir: vermell que fa pampallugues (lletra negra) */
 @keyframes msgparpa{0%,100%{background:#ff4d4d;border-color:#b00000}50%{background:#ffd6d6;border-color:#ff4d4d}}
-.msgparpa{animation:msgparpa 1s infinite;color:#000!important;font-weight:800}#mMsg #msgDesp{background:linear-gradient(#fff,#ece6d7);border:3px solid #cfc8b3}
+.msgparpa{animation:msgparpa 1s infinite;color:#000!important;font-weight:800}
+/* 3.97: tot llegit o tancat → botó 📩 verd (sense pampallugues); el pas del PDF, el PDF ocupa tota la finestra */
+#btnMsg.msgverd{background:#c8e9cb!important;border-color:#2e7d32!important;color:#000!important}
+#mMsg .msgverpdf{font:700 18px system-ui,sans-serif;color:#000;background:#eef4ff;border:2px solid #6b8fd6;border-radius:8px;padding:8px 16px;cursor:pointer}
+#mMsg.msgpaspdf .msgcos{min-height:62vh}#mMsg #msgDesp{background:linear-gradient(#fff,#ece6d7);border:3px solid #cfc8b3}
 /* 3.46: per llista / per icones / per teclat */
 .kbm .clivis{display:flex;gap:8px;margin:0 0 8px}.kbm .clivis button{flex:1;font:700 20px system-ui,sans-serif;padding:14px 8px;border:2px solid #9db6dc;border-radius:8px;background:#f3f8ff;cursor:pointer}
 .kbm .clivis button.on{background:#fff;color:#000;border:3px solid #e09a00}
@@ -585,7 +589,11 @@ setInterval(miraCanvis, 75000);
 // queda a l'Oficina i no li torna a sortir; MÉS TARD l'amaga 15 minuts.
 // 3.94 (l'usuari: «un llegit, una resposta o una enquesta»): m.tip L = només LLEGIT · R = ha d'escriure la resposta · E = tria opcions (m.multi: diverses).
 // El botó 📩 Missatges de dalt (si n'hi ha avui per a qui atén) els torna a obrir tots, també els llegits: a l'enquesta s'hi pot canviar el vot.
-const MSG = {l: [], i: 0, treb: null, despres: {}, revisa: false, vots: []};
+const MSG = {l: [], i: 0, treb: null, despres: {}, revisa: false, vots: [], pdfOk: {}};
+// 3.97 (l'usuari: «quan diu tancar es torna verd el botó dels missatges i el treballador al color normal» · «amb verd no parpalleja res»):
+// els missatges TANCATS per cada treballador (en aquest aparell): ja no surten sols ni fan pampallugues; el botó 📩 queda verd
+const msgTancats = () => { try { return JSON.parse(localStorage.getItem('tpv_msg_tancat') || '{}'); } catch (e) { return {}; } };
+const msgTanca = (t, ids) => { const x = msgTancats(); ids.forEach(id => x[t + '|' + id] = Date.now()); for (const k in x) if (x[k] < Date.now() - 40 * 86400000) delete x[k]; try { localStorage.setItem('tpv_msg_tancat', JSON.stringify(x)); } catch (e) {} };
 const dmyM = s => s ? String(s).slice(0, 10).split('-').reverse().join('/') : '';
 async function carregaMissatges(t) {
   let r; try { r = await fetchT('api.php?a=missatges&tots=1&t=' + encodeURIComponent(t), {}, 10000); } catch (e) { return null; }
@@ -599,17 +607,20 @@ async function carregaMissatges(t) {
 // 3.95 (l'usuari: «quan el missatge no s'ha llegit, en vermell pampallugues a la dependenta que no l'ha llegit»):
 // el nom de qui atén, el botó 📩 i, a «¿Quién atiende?», les dependentes amb missatges sense llegir fan pampallugues en vermell
 function pintaPendents() {
-  const p = MSG.pend || {}, jo = window.cajero ? p[cajero.c] : 0;
+  const p = MSG.pend || {}, tc = msgTancats();
+  // sense llegir i sense TANCAR (p[treballador] = ids dels pendents)
+  const n = c => (p[c] || []).filter(id => !tc[c + '|' + id]).length, jo = window.cajero ? n(cajero.c) : 0;
   $('btnCaj').classList.toggle('msgparpa', !!jo); $('btnMsg').classList.toggle('msgparpa', !!jo);
+  $('btnMsg').classList.toggle('msgverd', !jo);   // tot llegit o tancat: verd, sense pampallugues
   $('btnMsg').textContent = '📩 Missatges' + (jo ? ' (' + jo + ' sense llegir)' : '');
-  document.querySelectorAll('#cajList [data-c]').forEach(b => b.classList.toggle('msgparpa', !!p[b.dataset.c]));
+  document.querySelectorAll('#cajList [data-c]').forEach(b => b.classList.toggle('msgparpa', !!n(b.dataset.c)));
 }
 async function miraMissatges(forca) {
   if (senseXarxa || !D || !window.cajero) { if ($('btnMsg')) $('btnMsg').hidden = true; return; }
   if (!forca && (lines.length || document.querySelector('.modal.on'))) return;
   if ($('mMsg').classList.contains('on')) return;
   const t = cajero.c, tots = await carregaMissatges(t); if (!tots) return;
-  const ara = Date.now(), l = tots.filter(m => !m.ll && !(MSG.despres[t + '|' + m.id] > ara));
+  const ara = Date.now(), tc = msgTancats(), l = tots.filter(m => !m.ll && !tc[t + '|' + m.id] && !(MSG.despres[t + '|' + m.id] > ara));
   if (!l.length) return;
   if (!forca && (lines.length || document.querySelector('.modal.on'))) return;
   if ($('mMsg').classList.contains('on')) return;
@@ -627,21 +638,29 @@ function pintaMissatge() {
   $('msgTit').textContent = m.tit;
   const qui = (D.cajeros || []).find(c => c.c === MSG.treb);
   $('msgDat').textContent = 'Del ' + dmyM(m.f1) + ' al ' + dmyM(m.f2) + (qui ? ' · per a ' + qui.n : '') + (m.ll ? ' · ✔ ja llegit' : '');
-  $('msgTxt').textContent = m.txt || ''; $('msgTxt').style.display = m.txt ? '' : 'none';
+  // 3.97 (l'usuari: «quan entrem, si hi ha PDF l'obre i el deixa amb un OK al costat; després es posa a la resposta, o fa més tard i surt»):
+  // primer pas = el PDF gran amb ✔ OK i MÉS TARD; després d'OK, el text i la resposta / el vot (el PDF es pot tornar a veure)
+  const pasPdf = m.adj === 'pdf' && !m.ll && !MSG.pdfOk[m.id];
+  $('mMsg').classList.toggle('msgpaspdf', pasPdf);
+  $('msgTxt').textContent = m.txt || ''; $('msgTxt').style.display = m.txt && !pasPdf ? '' : 'none';
   $('msgResp').value = m.resp || ''; $('msgErr').textContent = '';
-  $('msgRespL').style.display = m.tip === 'R' ? '' : 'none';
+  $('msgRespL').style.display = m.tip === 'R' && !pasPdf ? '' : 'none';
+  $('msgTanc').style.display = pasPdf ? 'none' : '';
   MSG.vots = (m.vots || []).slice();
-  $('msgEnq').innerHTML = m.tip === 'E' ? '<p>' + (m.multi ? 'Tria una o diverses opcions:' : 'Tria una opció:') + '</p>' + m.ops.map((o, i) => `<button type="button" data-v="${i}" class="${MSG.vots.includes(i) ? 'on' : ''}">${MSG.vots.includes(i) ? '☑' : '☐'} ${esc(o)}</button>`).join('') : '';
+  $('msgEnq').innerHTML = m.tip === 'E' && !pasPdf ?'<p>' + (m.multi ? 'Tria una o diverses opcions:' : 'Tria una opció:') + '</p>' + m.ops.map((o, i) => `<button type="button" data-v="${i}" class="${MSG.vots.includes(i) ? 'on' : ''}">${MSG.vots.includes(i) ? '☑' : '☐'} ${esc(o)}</button>`).join('') : '';
   $('msgOk').textContent = m.tip === 'E' ? (m.ll ? '✔ CANVIAR EL VOT' : '✔ VOTAR') : (m.tip === 'R' ? '✔ ENVIAR RESPOSTA' : '✔ LLEGIT');
   $('msgOk').style.display = m.ll && m.tip === 'L' ? 'none' : '';
+  if (pasPdf) $('msgOk').textContent = '✔ OK';
   $('msgDesp').style.display = m.ll ? 'none' : '';   // 3.96: MÉS TARD només si encara no l'ha llegit
   // revisant: la llista dels missatges d'avui per anar a qualsevol
   $('msgLl').innerHTML = MSG.revisa && MSG.l.length > 1 ? MSG.l.map((x, i) => `<button type="button" data-i="${i}" class="${i === MSG.i ? 'on' : ''}">${x.ll ? '✔' : '📩'} ${esc(x.tit)}</button>`).join('') : '';
   const a = $('msgAdj'), u = 'api.php?a=missatge_adj&id=' + m.id;
   if (m.adj === 'jpg' || m.adj === 'png') a.innerHTML = `<img src="${u}" alt="">`;
-  else if (m.adj === 'pdf') { a.innerHTML = '<div id="msgPdf">Carregant el PDF…</div>'; pintaPdfMsg(u, m.id); }
+  else if (m.adj === 'pdf' && (pasPdf || MSG.pdfVeure === m.id)) { a.innerHTML = '<div id="msgPdf">Carregant el PDF…</div>'; pintaPdfMsg(u, m.id); }
+  else if (m.adj === 'pdf') a.innerHTML = '<button type="button" class="msgverpdf" data-pdf="1">📄 TORNAR A VEURE EL PDF</button>';
   else a.innerHTML = '';
 }
+$('msgAdj').onclick = e => { if (!e.target.closest('[data-pdf]')) return; const m = MSG.l[MSG.i]; if (m) { MSG.pdfVeure = m.id; pintaMissatge(); } };
 // el PDF es dibuixa aquí mateix amb pdf.js (el de l'Oficina): a la tauleta el navegador no ensenya PDF dins la pàgina
 async function pintaPdfMsg(u, id) {
   const box = () => { const b = $('msgPdf'); return b && MSG.l[MSG.i] && MSG.l[MSG.i].id === id ? b : null; };
@@ -668,6 +687,7 @@ $('msgEnq').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) ret
 $('msgLl').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; MSG.i = +b.dataset.i; pintaMissatge(); };
 $('msgOk').onclick = async () => {
   const m = MSG.l[MSG.i]; if (!m) return;
+  if ($('mMsg').classList.contains('msgpaspdf')) { MSG.pdfOk[m.id] = true; MSG.pdfVeure = null; pintaMissatge(); return; }   // 3.97: OK del PDF → la resposta
   const resp = $('msgResp').value.trim();
   if (m.tip === 'R' && !resp) { $('msgErr').textContent = 'Escriu la resposta.'; $('msgResp').focus(); return; }
   if (m.tip === 'E' && !MSG.vots.length) { $('msgErr').textContent = 'Tria una opció.'; return; }
@@ -684,7 +704,8 @@ $('msgOk').onclick = async () => {
 // 3.96 (l'usuari: «els missatges han de tenir tres icones: votar, més tard o tancar»):
 // MÉS TARD = torna a sortir sol d'aquí 15 minuts · TANCAR = tanca la finestra i ja no surt sol (continua en vermell; es torna a obrir amb 📩)
 $('msgDesp').onclick = () => { const m = MSG.l[MSG.i]; if (m) MSG.despres[MSG.treb + '|' + m.id] = Date.now() + 15 * 60000; msgSeguent(); };
-$('msgTanc').onclick = () => { MSG.l.forEach(m => { if (!m.ll) MSG.despres[MSG.treb + '|' + m.id] = Infinity; }); shut('mMsg'); };
+// 3.97: TANCAR = els que no ha llegit queden tancats (ja no surten sols ni fan pampallugues; el botó 📩 es torna verd)
+$('msgTanc').onclick = () => { msgTanca(MSG.treb, MSG.l.filter(m => !m.ll).map(m => m.id)); MSG.pdfVeure = null; shut('mMsg'); pintaPendents(); };
 setInterval(() => miraMissatges(false), 120000);
 
 // ---------- carga ----------
