@@ -52,9 +52,9 @@ function prv_calcul(int $tda, string $dia, string $gru, string $tip = 'P'): arra
         $u1 = date('Y-m-d', strtotime($dia . ' -7 days')); $v1 = date('Y-m-d', strtotime($dia . ' -' . (7 * PRV_DEV) . ' days'));
         $ult = $n ? $u1 : null; $ndev = PRV_DEV;
         if ($n) {
-            foreach (q('SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q, SUM(CASE WHEN tpv_fec >= ? THEN COALESCE(tpv_can,0) ELSE 0 END) u FROM t21lin
+            foreach (q('SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q, SUM(CASE WHEN tpv_fec >= ? THEN COALESCE(tpv_can,0) ELSE 0 END) u, MAX(ABS(COALESCE(tpv_can,0) - ROUND(COALESCE(tpv_can,0))) > 0.0001) dc FROM t21lin
                         WHERE tienda = ? AND `any` BETWEEN ? AND ? AND tpv_fec BETWEEN ? AND ? AND COALESCE(tpv_imp,0) <> 0 AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art',
-                        [$u1, $tda, $y1, $y2, $des, $fin]) as $r) $src[(int)$r['a']] = ['d' => (string)$r['d'], 'q' => (float)$r['q'], 'u' => (float)$r['u'], 'v' => 0.0];
+                        [$u1, $tda, $y1, $y2, $des, $fin]) as $r) $src[(int)$r['a']] = ['d' => (string)$r['d'], 'q' => (float)$r['q'], 'u' => (float)$r['u'], 'v' => 0.0, 'dc' => (int)$r['dc']];
             foreach (q('SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q FROM t73albl WHERE tienda = ? AND tpv_cli = -1 AND tpv_fec BETWEEN ? AND ? AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art',
                         [$tda, $v1, $fin]) as $r) { $src[(int)$r['a']] ??= ['d' => (string)$r['d'], 'q' => 0.0, 'u' => 0.0, 'v' => 0.0]; $src[(int)$r['a']]['v'] = abs((float)$r['q']); }
         }
@@ -66,9 +66,9 @@ function prv_calcul(int $tda, string $dia, string $gru, string $tip = 'P'): arra
         $n = count($dies); $ult = $dies[0] ?? null; $dev4 = array_slice($dies, 0, PRV_DEV); $ndev = count($dev4);
         // sumes per l'article venut: q = total dels dies, u = l'últim dia, v = devolucions dels 4 últims
         if ($n) {
-            foreach (q('SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q, SUM(CASE WHEN tpv_fec = ? THEN COALESCE(tpv_can,0) ELSE 0 END) u FROM t21lin
+            foreach (q('SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q, SUM(CASE WHEN tpv_fec = ? THEN COALESCE(tpv_can,0) ELSE 0 END) u, MAX(ABS(COALESCE(tpv_can,0) - ROUND(COALESCE(tpv_can,0))) > 0.0001) dc FROM t21lin
                         WHERE tienda = ? AND `any` BETWEEN ? AND ? AND tpv_fec BETWEEN ? AND ? AND DAYOFWEEK(tpv_fec) = ? AND COALESCE(tpv_imp,0) <> 0 AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art',
-                        [$ult, $tda, $y1, $y2, $des, $fin, $w]) as $r) $src[(int)$r['a']] = ['d' => (string)$r['d'], 'q' => (float)$r['q'], 'u' => (float)$r['u'], 'v' => 0.0];
+                        [$ult, $tda, $y1, $y2, $des, $fin, $w]) as $r) $src[(int)$r['a']] = ['d' => (string)$r['d'], 'q' => (float)$r['q'], 'u' => (float)$r['u'], 'v' => 0.0, 'dc' => (int)$r['dc']];
             $ph = implode(',', array_fill(0, count($dev4), '?'));
             foreach (q("SELECT tpv_art a, MAX(tpv_des) d, SUM(COALESCE(tpv_can,0)) q FROM t73albl WHERE tienda = ? AND tpv_cli = -1 AND tpv_fec IN ($ph) AND COALESCE(tpv_art,0) > 0 GROUP BY tpv_art",
                         array_merge([$tda], $dev4)) as $r) { $src[(int)$r['a']] ??= ['d' => (string)$r['d'], 'q' => 0.0, 'u' => 0.0, 'v' => 0.0]; $src[(int)$r['a']]['v'] = abs((float)$r['q']); }
@@ -91,7 +91,7 @@ function prv_calcul(int $tda, string $dia, string $gru, string $tip = 'P'): arra
         $info = [];
         $llegeix = function (array $cods) use (&$info) {
             $cods = array_values(array_diff(array_unique($cods), array_keys($info))); if (!$cods) return;
-            foreach (q('SELECT a.art_cod, a.art_codp, a.art_des, a.art_gru, a.art_std, m.g_des med FROM articles a LEFT JOIN gmed m ON m.g_cod = a.art_med WHERE a.art_cod IN ('
+            foreach (q('SELECT a.art_cod, a.art_codp, a.art_des, a.art_gru, a.art_std, a.art_pes, m.g_des med FROM articles a LEFT JOIN gmed m ON m.g_cod = a.art_med WHERE a.art_cod IN ('
                        . implode(',', array_fill(0, count($cods), '?')) . ')', $cods) as $r) $info[(int)$r['art_cod']] = $r;
         };
         $llegeix(array_keys($src));
@@ -103,8 +103,9 @@ function prv_calcul(int $tda, string $dia, string $gru, string $tip = 'P'): arra
             $p = $eq[$a]; $ip = $info[$p] ?? null;
             if (!$ip || $prod($ip['art_std']) !== ($tip !== 'R')) continue;          // producció: marcats · revenda: sense marcar
             if ($gru !== '' && trim((string)($ip['art_gru'] ?? '')) !== $gru) continue;
-            $art[$p] ??= ['a' => $p, 'd' => trim((string)$ip['art_des']) ?: trim($s['d']), 'q' => 0.0, 'u' => 0.0, 'v' => 0.0, 'e' => 0.0,
-                          'uni' => !preg_match('/K\s*G|KILO|GRAM|\bGR|LIT|\bL\b/i', (string)($ip['med'] ?? ''))];   // per unitats: sense decimals
+            // 2.357 (l'usuari: «com pot sortir al consum de sis mesos una quantitat amb decimals si els venem sense?» · «si l'article és amb
+            // decimals són els articles a pes»): decimals només si l'article de producció té marcat «Pes» (art_pes); abans es mirava el nom de la mesura
+            $art[$p] ??= ['a' => $p, 'd' => trim((string)$ip['art_des']) ?: trim($s['d']), 'q' => 0.0, 'u' => 0.0, 'v' => 0.0, 'e' => 0.0, 'uni' => !$prod($ip['art_pes'] ?? '')];
             $art[$p]['q'] += $s['q']; $art[$p]['u'] += $s['u']; $art[$p]['v'] += $s['v']; $art[$p]['e'] += $s['e'] ?? 0.0;
         }
         // 2.329 (l'usuari: «la mitjana són els venuts partit pels dies; no entenc que els articles que són unitats els donis en decimals»)
@@ -246,7 +247,7 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
   <p><?= h(t('Només surten els articles marcats amb «Article de Producció» a la fitxa de l\'article.')) ?></p>
   <p><b>🛒 <?= h(t('Revenda (per setmana)')) ?></b>: <?= h(t('els articles sense «Article de Producció». Mira tota la setmana: mitjana setmanal dels 6 mesos, l\'última setmana, devolucions de les 4 últimes setmanes i els encàrrecs manuals dels 7 dies que comencen el dia triat.')) ?></p>
   <p><?= h(t('En fer OK es demana el viatge.')) ?></p>
-  <p><?= h(t('Cada article venut se suma al seu «Equiv. Producció» (fitxa de l\'article). La mitjana és el total venut partit pels dies; els articles per unitats van sense decimals.')) ?></p>
+  <p><?= h(t('Cada article venut se suma al seu «Equiv. Producció» (fitxa de l\'article). La mitjana és el total venut partit pels dies; només els articles de pes (casella «Pes» de la fitxa) porten decimals.')) ?></p>
   <p><?= h(t('Amb OK es crea el document de previsió (en vermell). Després es passarà a comanda, albarà i factura, enllaçats.')) ?></p>
  </div>
  <div class="bar tips" id="ptip"><button type="button" data-tip="P" class="on">🍞 <?= h(t('Producció (per dia)')) ?></button><button type="button" data-tip="R">🛒 <?= h(t('Revenda (per setmana)')) ?></button></div>

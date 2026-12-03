@@ -811,6 +811,8 @@ return [
     'Preparant el PDF per a la caixa…' => 'Preparando el PDF para la caja…', 'Preparant el PDF per a la caixa: pàgina' => 'Preparando el PDF para la caja: página',
     'PDF preparat per a la caixa' => 'PDF preparado para la caja', 'pàgines' => 'páginas',
     'No s\'ha pogut preparar el PDF per a la caixa. Torna a obrir el missatge.' => 'No se ha podido preparar el PDF para la caja. Vuelve a abrir el mensaje.',
+    // 2.357
+    'Cada article venut se suma al seu «Equiv. Producció» (fitxa de l\'article). La mitjana és el total venut partit pels dies; només els articles de pes (casella «Pes» de la fitxa) porten decimals.' => 'Cada artículo vendido se suma a su «Equiv. Producción» (ficha del artículo). La media es el total vendido dividido por los días; solo los artículos de peso (casilla «Peso» de la ficha) llevan decimales.',
     // 2.355
     'Per esborrar cal la llave maestra.' => 'Para borrar hace falta la llave maestra.',
     // 2.354
