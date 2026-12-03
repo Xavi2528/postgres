@@ -680,7 +680,11 @@
 (function () {
   var ACC = /^(esb|borrar|eliminar)/i, KEYS = ['util', 'accio', 'acc', 'a', 'doc_accio', 'f'];
   var ple = function (v) { return typeof v === 'string' && v !== '' && v !== '0'; };
+  // 2.356: articles, clients, proveïdors, factures i albarans s'esborren amb la contrasenya de qui ho fa (sense llave maestra)
+  var SENSE = ['articles.php', 'clients.php', 'proveidors.php', 'factura.php', 'albara.php'];
+  var nomUrl = function (u) { try { return new URL(u || location.href, location.href).pathname.split('/').pop(); } catch (e) { return ''; } };
   function esborra(parells, url) {
+    if (SENSE.indexOf(nomUrl(url)) >= 0) return false;
     var jaClau = false, si = false;
     parells.forEach(function (p) {
       var n = p[0], v = typeof p[1] === 'string' ? p[1] : '';
