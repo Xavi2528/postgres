@@ -26,7 +26,7 @@ function prov_obrador(int $prov): ?array {
 function prov_alm(int $prov): int { prov_alm_columna(); return (int)(q1('SELECT g_alm FROM proveed WHERE g_cod = ?', [$prov])['g_alm'] ?? 0); }
 /** 2.365 (l'usuari: «tenen una fitxa dels departaments que tenen, es poden donar d'alta a la mateixa fitxa; servirà per a fabricació,
  *  diferents ordres de fabricació o producció»): DEPARTAMENTS de cada obrador (Proveïdors › pestanya Departaments).
- *  Cada departament diu quins grups d'article fa (dep_gart = «1,4,7»; buit = tots): l'Ordre de producció es pot treure per departament.
+ *  2.366: només codi i nom (l'usuari: «no tenen grups d'article»); dep_gart queda buit. L'Ordre de producció el posa a la capçalera.
  *  Fora de cap transacció (CREATE fa commit). */
 function obr_dep_taula(): void {
     if (!empty($_SESSION['obr_dep_ok'])) return;
@@ -44,7 +44,7 @@ function obr_deps(int $prov = 0): array {
     return array_map(fn($r) => ['id' => (int)$r['id'], 'prov' => (int)$r['dep_prov'], 'provd' => trim((string)$r['provd']), 'cod' => (int)$r['dep_cod'], 'des' => trim((string)$r['dep_des']),
         'gart' => array_values(array_filter(array_map('intval', explode(',', (string)$r['dep_gart'])), fn($x) => $x > 0))], $rs);
 }
-/** Desa els departaments de la fitxa (POST dep[i][id|cod|des|gart[]|x]). Dins de la transacció de la fitxa. */
+/** Desa els departaments de la fitxa (POST dep[i][id|cod|des|x]). Dins de la transacció de la fitxa. */
 function obr_deps_desar(int $prov, array $files): void {
     foreach ($files as $r) {
         if (!is_array($r)) continue;
@@ -53,9 +53,9 @@ function obr_deps_desar(int $prov, array $files): void {
         if ($id === 0 && $des === '') continue;                                         // fila d'alta buida
         if ($des === '') throw new RuntimeException(t('Departament') . ': ' . t('posa el nom.'));
         if ($codi < 1) $codi = (int)(q1('SELECT COALESCE(MAX(dep_cod), 0) + 1 m FROM obr_dep WHERE dep_prov = ?', [$prov])['m'] ?? 1);
-        $ga = implode(',', array_unique(array_filter(array_map('intval', (array)($r['gart'] ?? [])), fn($x) => $x > 0)));
-        if ($id > 0) ex('UPDATE obr_dep SET dep_cod = ?, dep_des = ?, dep_gart = ? WHERE id = ? AND dep_prov = ?', [$codi, $des, $ga, $id, $prov]);
-        else ex('INSERT INTO obr_dep (dep_prov, dep_cod, dep_des, dep_gart) VALUES (?,?,?,?)', [$prov, $codi, $des, $ga]);
+        // 2.366 (l'usuari: «els departaments a l'obrador no tenen grups d'article, ho has d'esborrar»): només codi i nom
+        if ($id > 0) ex("UPDATE obr_dep SET dep_cod = ?, dep_des = ?, dep_gart = '' WHERE id = ? AND dep_prov = ?", [$codi, $des, $id, $prov]);
+        else ex("INSERT INTO obr_dep (dep_prov, dep_cod, dep_des, dep_gart) VALUES (?,?,?,'')", [$prov, $codi, $des]);
     }
 }
 /** Obradors actius (per triar-los amb icones), amb el seu magatzem. */

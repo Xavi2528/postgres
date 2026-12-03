@@ -124,19 +124,18 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
     $esObr = !$buida && !empty($f['g_ob']) && strtoupper(trim((string)($f['cli_serie'] ?? ''))) === SERIE_OBRADOR;
     echo f_pestanyes(['df' => 'Dades Factura'] + ($esObr ? ['dp' => 'Departaments'] : []) + ['ag' => 'Agenda Telefònica', 'fo' => 'Format Documents', 'fa' => 'Factura', 'gr' => 'Gràfic']);
 ?>
-<?php if ($esObr): $grA = f_opciones('gart'); $deps = $altaNova ? [] : obr_deps($cod); $deps[] = ['id' => 0, 'cod' => '', 'des' => '', 'gart' => []]; ?>
+<?php if ($esObr): $deps = $altaNova ? [] : obr_deps($cod); $deps[] = ['id' => 0, 'cod' => '', 'des' => '', 'gart' => []]; ?>
 <section id="dp" class="pest" role="tabpanel" hidden>
   <input type="hidden" name="rej_dep" value="1">
-  <p class="ajuda"><?= h(t("Departaments de l'obrador (Pastisseria, Forn, Brioixeria...). Marca quins grups d'article fa cada un (cap marcat = tots): l'Ordre de producció es pot treure per departament. L'última fila és per donar-ne d'alta un de nou.")) ?></p>
-  <div class="rej"><table class="tdep"><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Grups d\'article')) ?></th><th><?= h(t('Treure')) ?></th></tr></thead><tbody>
+  <p class="ajuda"><?= h(t("Departaments de l'obrador (Pastisseria, Forn, Brioixeria...). L'última fila és per donar-ne d'alta un de nou.")) ?></p>
+  <div class="rej"><table class="tdep"><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Treure')) ?></th></tr></thead><tbody>
   <?php foreach ($deps as $i => $d): $nou1 = $d['id'] === 0; ?>
    <tr<?= $nou1 ? ' class="dnou"' : '' ?>><td class="n"><input type="hidden" name="dep[<?= $i ?>][id]" value="<?= (int)$d['id'] ?>"><input name="dep[<?= $i ?>][cod]" value="<?= h((string)$d['cod']) ?>" inputmode="numeric" class="n" style="width:6ch"<?= $nou1 ? ' placeholder="' . h(t('nou')) . '"' : '' ?>></td>
     <td><input name="dep[<?= $i ?>][des]" value="<?= h($d['des']) ?>" maxlength="40" style="width:24ch"<?= $nou1 ? ' placeholder="' . h(t('Nou departament')) . '"' : '' ?>></td>
-    <td><div class="dgart"><?php foreach ($grA as $k => $v) echo '<label><input type="checkbox" name="dep[' . $i . '][gart][]" value="' . h((string)$k) . '"' . (in_array((int)$k, $d['gart'], true) ? ' checked' : '') . '> ' . h($k . ' ' . $v) . '</label>'; ?></div></td>
     <td class="ic"><?= $nou1 ? '' : '<input type="checkbox" name="dep[' . $i . '][x]" value="1" title="' . h(t('Treure')) . '">' ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
-  <style>.tdep td{vertical-align:top}.tdep .dgart{display:flex;flex-wrap:wrap;gap:2px 12px;max-width:620px}.tdep .dgart label{white-space:nowrap;color:#000}.tdep tr.dnou{background:#f4fbf4}</style>
+  <style>.tdep{width:auto}.tdep tr.dnou{background:#f4fbf4}</style>
 </section>
 <?php endif; ?>
 <section id="df" class="pest" role="tabpanel"><div class="dues"><div>

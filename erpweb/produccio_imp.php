@@ -17,15 +17,13 @@ if (($g['m'] ?? '') === 'ord') {
     $w = ['c.`any` = ?', 'c.alb_fec = ?']; $p = [(int)substr($des, 0, 4), $des];
     series_filtre($g, 'c.alb_serie', $w, $p);
     if (($g['gart'] ?? '') !== '') { $w[] = 'ap.art_gru = ?'; $p[] = (int)$g['gart']; }
-    // 2.365: departament de l'obrador → els seus grups d'article (cap = tots) i, si no s'ha triat obrador, el seu obrador
+    // 2.365: departament de l'obrador → surt a la capçalera de l'ordre i, si no s'ha triat obrador, posa el seu obrador
+    // (2.366: els departaments no tenen grups d'article, no filtra articles)
     $dep = null;
     if ((int)($g['pdep'] ?? 0) > 0) {
         require_once __DIR__ . '/inc/obrador.php';
         foreach (obr_deps() as $d) if ($d['id'] === (int)$g['pdep']) $dep = $d;
-        if ($dep) {
-            if ((int)($g['pob'] ?? 0) <= 0) $g['pob'] = $dep['prov'];
-            if ($dep['gart']) { $w[] = 'ap.art_gru IN (' . implode(',', array_fill(0, count($dep['gart']), '?')) . ')'; array_push($p, ...$dep['gart']); }
-        }
+        if ($dep && (int)($g['pob'] ?? 0) <= 0) $g['pob'] = $dep['prov'];
     }
     // 2.363: «Obrador» = proveïdor amb la casella Obrador i la sèrie F (Aiguafreda, Riera...): l'article de producció el té com a proveïdor
     // (fitxa de l'article › Proveïdors, artprov) o ja l'ha fabricat aquest obrador (Fabricació: albarà de compra sèrie F d'aquest proveïdor)
