@@ -148,6 +148,14 @@ input.pwd{-webkit-text-security:disc;text-security:disc}
 table{width:100%;border-collapse:collapse;background:#fff;margin-top:8px}td,th{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left}td.n{text-align:right;white-space:nowrap}td.x button{border:1px solid #c62828;background:#ffcdd2;border-radius:4px;padding:2px 8px}
 .mut{color:#555;font-size:15px}#cam{width:100%;max-height:260px;background:#000;border-radius:8px;display:none;margin-top:8px}
 #provs button{display:block;width:100%;text-align:left;padding:10px;margin:4px 0;border:1px solid #a08560;border-radius:6px;background:#fff}
+@media (max-width:400px),(max-height:480px){
+body{font-size:15px;line-height:1.25}.cap{padding:3px 6px;font-size:13px;flex-wrap:wrap;gap:2px}
+main{padding:5px}label{margin:5px 0 2px;font-size:14px}input,select{padding:5px}
+.bt{padding:7px;margin:5px 0;font-size:16px;border-radius:7px}.bt.gran{padding:12px 6px;font-size:18px}
+.err,.ok{padding:5px;margin:4px 0}.lect input{font-size:17px}.lect button{padding:0 8px;font-size:18px}
+.art{padding:5px;margin:5px 0}.art b{font-size:15px}.art .q{margin-top:4px}.art .q input{font-size:18px}.art .q button{padding:0 10px}
+td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}#provs button{padding:6px;margin:2px 0}#cam{max-height:160px}
+}
 </style></head><body>
 <div class="cap"><b>📦 PDA · <?= h(t('Magatzem')) ?></b><?php if ($pda) { ?><span><?= h((string)($_SESSION['pda_nom'] ?? '')) ?> · <a href="pda.php?sortir=1"><?= h(t('Sortir')) ?></a></span><?php } else { ?><a href="../index.php"><?= h(t('Portada')) ?></a><?php } ?></div>
 <main>
