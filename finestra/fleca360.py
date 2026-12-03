@@ -12,7 +12,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.0'
+VERSIO = '1.2'   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -33,6 +33,41 @@ def _finestra_nova(self, sender, args):
 
 edgechromium.EdgeChrome.on_new_window_request = _finestra_nova
 
+
+def _webview_llest(self, sender, args):
+    """1.1 (04/12/2026, l'usuari: «se han colgado al entrar y están muy lentos»): còpia de EdgeChrome.on_webview_ready del pywebview
+    SENSE el filtre '*' de WebResourceRequested / WebResourceResponseReceived. Amb el filtre, cada petició de la pàgina (cada imatge
+    del TPV, cada consulta de 5 s) passava pel Python, d'una en una, pel fil de la finestra: tot anava lent i es penjava.
+    També: tecles del navegador actives (F5, Ctrl+F5, Ctrl+F) i sense menú del botó dret."""
+    if not args.IsSuccess:
+        avis('No s\'ha pogut engegar el WebView2:\n\n' + str(args.InitializationException))
+        return
+    cw = sender.CoreWebView2
+    cw.SourceChanged += self.on_source_changed
+    cw.NewWindowRequested += self.on_new_window_request
+    cw.DownloadStarting += self.on_download_starting
+    s = cw.Settings
+    s.AreBrowserAcceleratorKeysEnabled = True
+    s.AreDefaultContextMenusEnabled = False
+    s.AreDefaultScriptDialogsEnabled = True
+    s.AreDevToolsEnabled = DEPURAR
+    s.IsBuiltInErrorPageEnabled = True
+    s.IsScriptEnabled = True
+    s.IsWebMessageEnabled = True
+    s.IsStatusBarEnabled = False
+    s.IsSwipeNavigationEnabled = False
+    s.IsZoomControlEnabled = True
+    try:
+        s.IsPasswordAutosaveEnabled = False   # norma: mai guardar contrasenyes
+        s.IsGeneralAutofillEnabled = False
+    except Exception:
+        pass
+    self.load_url(self.pywebview_window.real_url)
+
+
+edgechromium.EdgeChrome.on_webview_ready = _webview_llest
+DEPURAR = '--debug' in sys.argv
+
 # Codi que s'afegeix a cada pàgina: F11 i la ✖ / window.close() (p. ex. «✖ TANCAR LA FINESTRA» de adeu.php) tanquen el programa.
 JS = r"""
 (function () {
@@ -46,15 +81,15 @@ JS = r"""
 """
 
 
-class Api:
-    def __init__(self):
-        self.w = None
+FINESTRA = None   # 1.2: fora de l'Api (el pywebview recorre tots els atributs de l'Api per passar-los a la pàgina: amb la finestra a dins es penjava)
 
+
+class Api:
     def pantalla(self):
-        self.w.toggle_fullscreen()
+        FINESTRA.toggle_fullscreen()
 
     def tancar(self):
-        self.w.destroy()
+        FINESTRA.destroy()
 
     def versio(self):
         return VERSIO
@@ -71,10 +106,10 @@ def main():
     url = urls[0] if urls else WEB
     os.makedirs(DADES, exist_ok=True)
 
+    global FINESTRA
     api = Api()
-    w = webview.create_window('fleca360', url, js_api=api, fullscreen=completa,
+    w = FINESTRA = webview.create_window('fleca360', url, js_api=api, fullscreen=completa,
                               width=1280, height=800, min_size=(800, 600), background_color='#FFFFFF')
-    api.w = w
 
     def carregada():
         try:
