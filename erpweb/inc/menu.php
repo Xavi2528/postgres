@@ -42,7 +42,7 @@ const MENUS = [
                                       ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova'], '-',
                        ['Clients', null, 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'],
                        ['Promocions TPV', null, 'nova']],
-    'Producció' => [['Llistat de Producció', 'produccio.php?m=prod'], ['Estadística Producció', 'fabricacio.php?m=est'], ['Informació Article', 'fabricacio.php?m=info'], '-',
+    'Producció' => [['Llistat de Producció', 'produccio.php'],   // 2.360: obre l'Ordre de producció; el llistat d'abans és la icona Estadística ['Estadística Producció', 'fabricacio.php?m=est'], ['Informació Article', 'fabricacio.php?m=info'], '-',
                     ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Llistat Càrrega Vehicle', 'fabricacio.php?m=car'], '-',
                     ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], ['Llistat Incidències', 'fabricacio.php?m=inc'], '-',
                     ['Imprimir Etiqueta', 'etiquetes.php'], '-',
@@ -74,6 +74,7 @@ const BARRA = [
 ];
 // Iconos sencillos (trazo), para no depender de imágenes
 const ICONOS = [
+    'estadistica' => '<path d="M4 20h16"/><path d="M7 20v-6M12 20V8M17 20V11"/>',   // 2.360: barres (Llistat de Producció com a estadística)
     'viatge' => '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/>',
     'albara' => '<rect x="6" y="4" width="12" height="17" rx="1"/><path d="M9 4V3h6v1"/><path d="M9 9h6M9 13h6M9 17h4"/>',
     'factura' => '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M8 7h8v3H8z"/><path d="M8 13h2M11 13h2M14 13h2M8 16h2M11 16h2M14 16h2"/>',

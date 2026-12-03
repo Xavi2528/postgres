@@ -8,9 +8,10 @@ $rep = ($_GET['m'] ?? '') === 'rep'; $titol = $rep ? 'Llistat de Repartiment' : 
 $dema = date('Y-m-d', strtotime('+1 day'));
 // 2.359 (l'usuari: «posarem una icona a dalt, que serà ORDRE DE PRODUCCIÓ; a la pantalla ens ha de demanar data, grup d'article (panaderia,
 // brioixeria) i obrador; si ho deixem en blanc és tot» · «ho posarem en columnes: envasos, kg i unitats»): ve dels albarans, com el llistat
-if (($_GET['m'] ?? '') === 'ord') {
+// 2.360 (l'usuari: «la pantalla que ja hi ha, icona d'estadística»): la pantalla principal és l'Ordre de producció; el llistat d'abans (?m=prod) és la icona Estadística
+if (in_array($_GET['m'] ?? '', ['', 'ord'], true)) {
     head('Ordre de producció');
-    $bo = llistat_botons(); array_splice($bo, count($bo) - 1, 0, [['llistat', 'Llistat de Producció', 'href:produccio.php?m=prod']]);
+    $bo = llistat_botons(); array_splice($bo, count($bo) - 1, 0, ['|', ['estadistica', 'Estadística (llistat de producció)', 'href:produccio.php?m=prod']]);
     finestra('Ordre de producció', 'llistat', $bo); ?>
 <form id="fitxa" class="fitxa produccio" onsubmit="return false" data-llistat="produccio_imp.php">
 <input type="hidden" name="m" value="ord">
@@ -28,7 +29,7 @@ $sel = function (string $nom, string $etq, array $ops) { $h = '<label class="c">
     foreach ($ops as $k => $v) $h .= '<option value="' . h((string)$k) . '">' . h($v) . '</option>'; return $h . '</select></label>'; };
 $llista = function (string $nom, array $ops) { $h = '<div class="mllista">'; foreach ($ops as $k => $v) $h .= '<label><input type="checkbox" name="' . $nom . '[]" value="' . h((string)$k) . '"> ' . h($k . ' - ' . $v) . '</label>'; return $h . '</div>'; };
 head($titol);
-$bo = llistat_botons(); if (!$rep) array_splice($bo, count($bo) - 1, 0, ['|', ['article', 'Ordre de producció', 'href:produccio.php?m=ord']]);
+$bo = llistat_botons(); if (!$rep) array_splice($bo, count($bo) - 1, 0, ['|', ['article', 'Ordre de producció', 'href:produccio.php']]);
 finestra($titol, 'llistat', $bo);
 ?>
 <form id="fitxa" class="fitxa produccio" onsubmit="return false" data-llistat="produccio_imp.php">
