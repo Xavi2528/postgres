@@ -811,4 +811,6 @@ return [
     'Preparant el PDF per a la caixa…' => 'Preparando el PDF para la caja…', 'Preparant el PDF per a la caixa: pàgina' => 'Preparando el PDF para la caja: página',
     'PDF preparat per a la caixa' => 'PDF preparado para la caja', 'pàgines' => 'páginas',
     'No s\'ha pogut preparar el PDF per a la caixa. Torna a obrir el missatge.' => 'No se ha podido preparar el PDF para la caja. Vuelve a abrir el mensaje.',
+    // 2.353
+    'Tots els missatges fets' => 'Todos los mensajes hechos', 'Toca un missatge per veure\'l i modificar-lo.' => 'Toca un mensaje para verlo y modificarlo.', 'Modificar' => 'Modificar',
 ];

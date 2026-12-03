@@ -136,9 +136,10 @@ if (!$fitxa):
     $fT = (int)($_GET['w'] ?? 0); if (!isset($TREBS[$fT])) $fT = 0;
     $fD = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d1'] ?? '')) ? (string)$_GET['d1'] : '';
     $fA = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d2'] ?? '')) ? (string)$_GET['d2'] : '';
-    $tots = !empty($_GET['tots']); ?>
+    // 2.353 (l'usuari: «falta el llistat dels missatges fets»): el Llistat Missatge TPV surt amb TOTS els fets; «Vigents i futurs» (vig=1) filtra
+    $tots = $resp ? !empty($_GET['tots']) : empty($_GET['vig']); ?>
 <form method="get" class="fila mfil" action="missatges.php">
- <?php if ($resp) echo '<input type="hidden" name="m" value="resp">'; if ($tots) echo '<input type="hidden" name="tots" value="1">'; ?>
+ <?php if ($resp) echo '<input type="hidden" name="m" value="resp">'; if ($resp && $tots) echo '<input type="hidden" name="tots" value="1">'; if (!$resp && !$tots) echo '<input type="hidden" name="vig" value="1">'; ?>
  <label class="c"><span><?= h(t('Botiga')) ?></span><select name="b" onchange="this.form.submit()"><option value="0"><?= h(t('Totes')) ?></option><?php foreach ($BOTS as $k => $n) echo '<option value="' . $k . '"' . ($k === $fB ? ' selected' : '') . '>' . $k . ' · ' . h($n) . '</option>'; ?></select></label>
  <label class="c"><span><?= h(t('Treballador')) ?></span><select name="w" onchange="this.form.submit()"><option value="0"><?= h(t('Tots')) ?></option><?php foreach ($TREBS as $k => $w) echo '<option value="' . $k . '"' . ($k === $fT ? ' selected' : '') . '>' . h($w['n']) . ' (' . $k . ')</option>'; ?></select></label>
  <label class="c"><span><?= h(t('Del dia')) ?></span><input type="date" name="d1" value="<?= h($fD) ?>" onchange="this.form.submit()"></label>
@@ -178,14 +179,15 @@ if ($resp):
     $ll = []; try { $ll = q('SELECT m.*, (SELECT COUNT(*) FROM missatges_llegit l WHERE l.msg = m.id) n_ll, (SELECT COUNT(*) FROM missatges_llegit l WHERE l.msg = m.id AND (TRIM(COALESCE(l.resposta, \'\')) <> \'\' OR COALESCE(l.vots, \'\') <> \'\')) n_resp FROM missatges m WHERE 1 = 1'
                               . $w . ' ORDER BY m.data_fi < CURDATE(), m.data_ini DESC, m.id DESC LIMIT 500', $p); } catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; } ?>
 <div class="fila" style="gap:10px;margin:4px 0 8px;align-items:center">
- <?php if (!$fD && !$fA): ?><a class="btn<?= $tots ? ' sec' : '' ?>" href="missatges.php?<?= $qs(['tots' => '']) ?>"><?= h(t('Vigents i futurs')) ?></a><a class="btn<?= $tots ? '' : ' sec' ?>" href="missatges.php?<?= $qs(['tots' => 1]) ?>"><?= h(t('Tots')) ?></a><?php endif; ?>
- <a class="btn" href="missatges.php?nou=1">➕ <?= h(t('Missatge nou')) ?></a></div>
-<div class="rej" style="max-height:none"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Del dia')) ?></th><th><?= h(t('Al dia')) ?></th><th><?= h(t('Per a qui')) ?></th><th><?= h(t('Demana')) ?></th><th><?= h(t('Títol')) ?></th><th><?= h(t('Adjunt')) ?></th><th class="n"><?= h(t('Llegits')) ?></th><th class="n"><?= h(t('Respostes')) ?></th></tr></thead><tbody>
+ <?php if (!$fD && !$fA): ?><a class="btn<?= $tots ? '' : ' sec' ?>" href="missatges.php?<?= $qs([]) ?>"><?= h(t('Tots els missatges fets')) ?></a><a class="btn<?= $tots ? ' sec' : '' ?>" href="missatges.php?<?= $qs(['vig' => 1]) ?>"><?= h(t('Vigents i futurs')) ?></a><?php endif; ?>
+ <a class="btn" href="missatges.php?nou=1">➕ <?= h(t('Missatge nou')) ?></a>
+ <span class="mut"><?= h(t('Toca un missatge per veure\'l i modificar-lo.')) ?> (<?= count($ll) ?>)</span></div>
+<div class="rej" style="max-height:none"><table><thead><tr><th></th><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Del dia')) ?></th><th><?= h(t('Al dia')) ?></th><th><?= h(t('Per a qui')) ?></th><th><?= h(t('Demana')) ?></th><th><?= h(t('Títol')) ?></th><th><?= h(t('Adjunt')) ?></th><th class="n"><?= h(t('Llegits')) ?></th><th class="n"><?= h(t('Respostes')) ?></th></tr></thead><tbody>
 <?php foreach ($ll as $r) { $acab = (string)$r['data_fi'] < $avui; $fut = (string)$r['data_ini'] > $avui; $tp = MSG_TIPUS[(string)($r['tipus'] ?? '')] ?? MSG_TIPUS['L'];
-    echo '<tr data-url="missatges.php?id=' . (int)$r['id'] . '" style="cursor:pointer' . ($acab ? ';opacity:.55' : '') . '"><td class="n">' . (int)$r['id'] . '</td><td>' . h($dmy($r['data_ini'])) . '</td><td>' . h($dmy($r['data_fi'])) . ($acab ? ' <small>(' . h(t('acabat')) . ')</small>' : ($fut ? ' <small>(' . h(t('encara no surt')) . ')</small>' : '')) . '</td>'
+    echo '<tr data-url="missatges.php?id=' . (int)$r['id'] . '" style="cursor:pointer' . ($acab ? ';opacity:.55' : '') . '"><td><a class="btn sec" style="padding:2px 10px" href="missatges.php?id=' . (int)$r['id'] . '">✏ ' . h(t('Modificar')) . '</a></td><td class="n">' . (int)$r['id'] . '</td><td>' . h($dmy($r['data_ini'])) . '</td><td>' . h($dmy($r['data_fi'])) . ($acab ? ' <small>(' . h(t('acabat')) . ')</small>' : ($fut ? ' <small>(' . h(t('encara no surt')) . ')</small>' : '')) . '</td>'
        . '<td>' . h($perQui($r)) . '</td><td>' . $tp[0] . ' ' . h(t($tp[1])) . '</td><td><b>' . h((string)$r['titol']) . '</b> <span class="mut">' . h(mb_strimwidth((string)$r['text'], 0, 60, '…')) . '</span></td>'
        . '<td>' . ($r['adj_tip'] === 'pdf' ? '📄 PDF' : ($r['adj_tip'] ? '📷 ' . strtoupper((string)$r['adj_tip']) : '')) . '</td><td class="n">' . (int)$r['n_ll'] . '</td><td class="n">' . ((int)$r['n_resp'] ? '<b>' . (int)$r['n_resp'] . '</b>' : '0') . '</td></tr>'; }
-  if (!$ll) echo '<tr><td colspan="9" class="mut">' . h(t($tots || $fD || $fA ? 'No hi ha cap missatge.' : 'No hi ha cap missatge vigent.')) . '</td></tr>'; ?>
+  if (!$ll) echo '<tr><td colspan="10" class="mut">' . h(t($tots || $fD || $fA ? 'No hi ha cap missatge.' : 'No hi ha cap missatge vigent.')) . '</td></tr>'; ?>
 </tbody></table></div>
 <?php else:
     $v = fn($k, $def = '') => (string)($_POST[$k] ?? $f[$k] ?? $def);
@@ -232,6 +234,14 @@ if ($resp):
    <small id="mpags" class="mut" style="width:100%" hidden></small></div></div>
  </div>
  <div class="mcol mdreta">
+  <?php if ($id):   // 2.353 (l'usuari: «en missatges llegits el llistat ha de començar a dalt»): qui l'ha llegit, el primer de la columna ?>
+  <fieldset class="caixeta" style="margin-top:0"><legend><b><?= h(t('Qui l\'ha llegit')) ?> (<?= count($llegits) ?>)</b></legend>
+   <div class="rej" style="max-height:340px"><table><thead><tr><th><?= h(t('Llegit')) ?></th><th><?= h(t('Botiga')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t(($f['tipus'] ?? '') === 'E' ? 'Vot' : 'Resposta')) ?></th></tr></thead><tbody>
+   <?php foreach ($llegits as $r) { $vt = ($f['tipus'] ?? '') === 'E' ? $votsTxt($r['vots'] ?? '', $f['opcions'] ?? '') : '';
+       echo '<tr><td>' . h(date('d/m/Y H:i', strtotime((string)$r['llegit']))) . '</td><td>' . h($nomBot((int)$r['tie'])) . '</td><td>' . ((int)$r['treb'] ? (int)$r['treb'] . ' · ' : '') . h((string)$r['treb_nom']) . '</td><td style="white-space:pre-line">' . ($vt !== '' ? '<b>' . h($vt) . '</b>' : '') . h((string)$r['resposta']) . '</td></tr>'; }
+     if (!$llegits) echo '<tr><td colspan="4" class="mut">' . h(t('Encara no l\'ha llegit ningú.')) . '</td></tr>'; ?>
+   </tbody></table></div></fieldset>
+  <?php endif; ?>
   <?php if ($id && ($f['tipus'] ?? '') === 'E'):   // recompte de l'enquesta
       $ops = msg_opcions($f['opcions'] ?? ''); $cnt = array_fill(0, count($ops), 0); $nv = 0;
       foreach ($llegits as $r) { $vv = array_filter(explode(',', (string)($r['vots'] ?? '')), 'strlen'); if ($vv) $nv++; foreach ($vv as $i) if (isset($cnt[(int)$i])) $cnt[(int)$i]++; }
@@ -243,14 +253,6 @@ if ($resp):
   <?php if ($teAdj && $f['adj_tip'] !== 'pdf'): ?><img class="mfoto" src="missatges.php?adj=<?= $id ?>&amp;t=<?= (int)$f['adj_mida'] ?>" alt="<?= h(t('Foto')) ?>"><?php endif; ?>
   <?php if ($teAdj && $f['adj_tip'] === 'pdf'): ?><iframe class="mpdf" src="missatges.php?adj=<?= $id ?>" title="PDF"></iframe><?php endif; ?>
   <img class="mfoto" id="mprev" alt="" hidden>
-  <?php if ($id): ?>
-  <fieldset class="caixeta"><legend><b><?= h(t('Qui l\'ha llegit')) ?> (<?= count($llegits) ?>)</b></legend>
-   <div class="rej" style="max-height:340px"><table><thead><tr><th><?= h(t('Llegit')) ?></th><th><?= h(t('Botiga')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t(($f['tipus'] ?? '') === 'E' ? 'Vot' : 'Resposta')) ?></th></tr></thead><tbody>
-   <?php foreach ($llegits as $r) { $vt = ($f['tipus'] ?? '') === 'E' ? $votsTxt($r['vots'] ?? '', $f['opcions'] ?? '') : '';
-       echo '<tr><td>' . h(date('d/m/Y H:i', strtotime((string)$r['llegit']))) . '</td><td>' . h($nomBot((int)$r['tie'])) . '</td><td>' . ((int)$r['treb'] ? (int)$r['treb'] . ' · ' : '') . h((string)$r['treb_nom']) . '</td><td style="white-space:pre-line">' . ($vt !== '' ? '<b>' . h($vt) . '</b>' : '') . h((string)$r['resposta']) . '</td></tr>'; }
-     if (!$llegits) echo '<tr><td colspan="4" class="mut">' . h(t('Encara no l\'ha llegit ningú.')) . '</td></tr>'; ?>
-   </tbody></table></div></fieldset>
-  <?php endif; ?>
  </div>
 </div>
 </form>
