@@ -12,7 +12,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.3'   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.4'   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -23,6 +23,8 @@ os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = ('--disable-features=Elast
 
 import webview  # noqa: E402  (després de posar les opcions)
 from webview.platforms import edgechromium  # noqa: E402
+from System import Action, String  # noqa: E402  (pythonnet, ja carregat pel pywebview)
+from System.Threading.Tasks import Task  # noqa: E402
 
 
 def _finestra_nova(self, sender, args):
@@ -46,7 +48,6 @@ def _webview_llest(self, sender, args):
     cw.SourceChanged += self.on_source_changed
     cw.NewWindowRequested += self.on_new_window_request
     cw.DownloadStarting += self.on_download_starting
-    cw.AddScriptToExecuteOnDocumentCreated(JS)   # 1.3: a totes les pàgines i marcs, abans que el codi de la pàgina
     s = cw.Settings
     s.AreBrowserAcceleratorKeysEnabled = True
     s.AreDefaultContextMenusEnabled = False
@@ -63,7 +64,11 @@ def _webview_llest(self, sender, args):
         s.IsGeneralAutofillEnabled = False
     except Exception:
         pass
-    self.load_url(self.pywebview_window.real_url)
+    # 1.3: el codi JS a totes les pàgines i marcs, abans que el codi de la pàgina; la web s'obre quan ja hi és
+    # (1.4: en .NET es diu ...Async i torna una Task; la 1.3 donava «no s'ha pogut engegar el WebView2»)
+    url = self.pywebview_window.real_url
+    cw.AddScriptToExecuteOnDocumentCreatedAsync(JS).ContinueWith(
+        Action[Task[String]](lambda t: self.load_url(url)), self.syncContextTaskScheduler)
 
 
 edgechromium.EdgeChrome.on_webview_ready = _webview_llest
