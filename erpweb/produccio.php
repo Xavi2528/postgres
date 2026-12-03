@@ -18,8 +18,9 @@ if (in_array($_GET['m'] ?? '', ['', 'ord'], true)) {
 <div class="col" style="display:flex;flex-direction:column;gap:10px;max-width:520px">
  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="des" value="<?= $dema ?>" autofocus></label>
  <label class="c"><span><?= h(t('Grup Article')) ?></span><select name="gart"><option value=""><?= h(t('Tots')) ?></option><?php foreach (f_opciones('gart') as $k => $v) echo '<option value="' . h((string)$k) . '">' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
- <?php // 2.362 (l'usuari: «no és grup d'obrador, és obrador»): l'Obrador de la fórmula de l'article (fitxa Fórmula › Obrador, gform) ?>
- <label class="c"><span><?= h(t('Obrador')) ?></span><select name="fob"><option value=""><?= h(t('Tots')) ?></option><?php foreach (f_opciones('gform') as $k => $v) echo '<option value="' . h((string)$k) . '">' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
+ <?php // 2.363 (l'usuari: «no és grup d'obrador, és obrador» · «l'obrador és un proveïdor que té marcat Obrador i la sèrie és la F»): Aiguafreda, Riera...
+       require_once __DIR__ . '/inc/obrador.php'; $obs = []; try { $obs = prov_obradors(); } catch (Throwable $e) {} ?>
+ <label class="c"><span><?= h(t('Obrador')) ?></span><select name="pob"><option value=""><?= h(t('Tots')) ?></option><?php foreach ($obs as $o) echo '<option value="' . $o['c'] . '">' . h($o['c'] . ' - ' . $o['d']) . '</option>'; ?></select></label>
  <p class="mut"><?= h(t('Els articles dels albarans d\'aquest dia, sumats per l\'equivalent de producció: envasos, kg i unitats. En blanc = tots.')) ?></p>
 </div>
 </form>

@@ -17,8 +17,14 @@ if (($g['m'] ?? '') === 'ord') {
     $w = ['c.`any` = ?', 'c.alb_fec = ?']; $p = [(int)substr($des, 0, 4), $des];
     series_filtre($g, 'c.alb_serie', $w, $p);
     if (($g['gart'] ?? '') !== '') { $w[] = 'ap.art_gru = ?'; $p[] = (int)$g['gart']; }
-    // 2.362: «Obrador» = el de la fórmula de l'article de producció (articles.art_ctai → forcab.for_ob, taula gform)
-    if (($g['fob'] ?? '') !== '') { $w[] = "EXISTS (SELECT 1 FROM forcab f WHERE f.for_ob = ? AND TRIM(COALESCE(ap.art_ctai, '')) <> '' AND f.for_cod = ROUND(CAST(REPLACE(TRIM(ap.art_ctai), ',', '.') AS DECIMAL(15,2)), 2))"; $p[] = (int)$g['fob']; }
+    // 2.363: «Obrador» = proveïdor amb la casella Obrador i la sèrie F (Aiguafreda, Riera...): l'article de producció el té com a proveïdor
+    // (fitxa de l'article › Proveïdors, artprov) o ja l'ha fabricat aquest obrador (Fabricació: albarà de compra sèrie F d'aquest proveïdor)
+    if ((int)($g['pob'] ?? 0) > 0) {
+        $w[] = "(EXISTS (SELECT 1 FROM artprov x WHERE x.art_cod = ap.art_cod AND x.art_prov = ?)
+                 OR EXISTS (SELECT 1 FROM fabricacio fb JOIN albmc mc ON mc.`any` = fb.`any` AND mc.alb_clave = fb.fab_clave JOIN albml ml ON ml.`any` = mc.`any` AND ml.lin_clave = mc.alb_clave
+                            WHERE mc.alb_cli = ? AND ml.lin_art = ap.art_cod AND ml.lin_can > 0))";
+        $p[] = (int)$g['pob']; $p[] = (int)$g['pob'];
+    }
     $err = ''; $rs = [];
     try {
         $rs = q('SELECT COALESCE(l.lin_artp, l.lin_art) art, l.lin_art src, MAX(COALESCE(ap.art_des, l.lin_des)) des, MAX(COALESCE(asrc.art_pes, 0)) spes, SUM(l.lin_can) q
@@ -43,7 +49,7 @@ if (($g['m'] ?? '') === 'ord') {
     $cols = '<colgroup><col style="width:14mm"><col><col style="width:40mm"><col style="width:22mm"><col style="width:22mm"></colgroup><thead><tr><th>' . h(t('Art.')) . '</th><th>' . h(t('Descripció')) . '</th><th class="n">' . h(t('Envasos')) . '</th><th class="n">Kg</th><th class="n">' . h(t('Unitats')) . '</th></tr></thead>';
     $dia = date('d/m/Y', strtotime($des)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($des))]);
     $emp = ficha_empresa();
-    $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h($dia) . '</span></div><div class="lsub">' . date('d/m/Y H:i') . ' · ' . h(t('Grup Article')) . ': ' . h($nomG('gart', $g['gart'] ?? '')) . ' · ' . h(t('Obrador')) . ': ' . h($nomG('gform', $g['fob'] ?? '')) . '</div>'
+    $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h($dia) . '</span></div><div class="lsub">' . date('d/m/Y H:i') . ' · ' . h(t('Grup Article')) . ': ' . h($nomG('gart', $g['gart'] ?? '')) . ' · ' . h(t('Obrador')) . ': ' . h((int)($g['pob'] ?? 0) > 0 ? (int)$g['pob'] . ' - ' . (string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$g['pob']])['g_des'] ?? '') : t('Tots')) . '</div>'
         . '<div class="lemp"><b>' . h(mb_substr((string)($emp['em_nom'] ?? ''), 0, 22)) . '</b></div><div class="lpag">' . h(t('Pag.')) . ' ' . $n . '</div><table class="ll">' . $cols . '<tbody>';
     $files = [];
     foreach ($arts as $a => $x) {
