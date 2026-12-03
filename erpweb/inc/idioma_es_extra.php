@@ -811,6 +811,9 @@ return [
     'Preparant el PDF per a la caixa…' => 'Preparando el PDF para la caja…', 'Preparant el PDF per a la caixa: pàgina' => 'Preparando el PDF para la caja: página',
     'PDF preparat per a la caixa' => 'PDF preparado para la caja', 'pàgines' => 'páginas',
     'No s\'ha pogut preparar el PDF per a la caixa. Torna a obrir el missatge.' => 'No se ha podido preparar el PDF para la caja. Vuelve a abrir el mensaje.',
+    // 2.359
+    'Ordre de producció' => 'Orden de producción', 'Unitats' => 'Unidades', 'Envasos' => 'Envases', 'envasos' => 'envases',
+    'Els articles dels albarans d\'aquest dia, sumats per l\'equivalent de producció: envasos, kg i unitats. En blanc = tots.' => 'Los artículos de los albaranes de este día, sumados por el equivalente de producción: envases, kg y unidades. En blanco = todos.',
     // 2.358
     'llaunes' => 'latas',
     // 2.357

@@ -8,6 +8,54 @@ require_login();
 $g = $_GET; $rep = ($g['m'] ?? '') === 'rep'; $titol = t($rep ? 'Llistat de Repartiment' : 'Llistat de Producció');
 $des = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des'] ?? '')) ? $g['des'] : date('Y-m-d');
 $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'] : $des;
+// 2.359 ORDRE DE PRODUCCIÓ (l'usuari: «data, grup d'article i obrador; en blanc és tot» · «en columnes: envasos, kg i unitats»):
+// els albarans del dia sumats per l'equivalent de producció. Cada línia es passa a unitats i kg amb el Pes d'una peça de l'article de producció
+// (fitxa › Pes): si l'article venut és de pes (casella Pes) la quantitat són kg, si no, unitats. Envasos = unitats ÷ peces de l'envàs per defecte.
+if (($g['m'] ?? '') === 'ord') {
+    require_once __DIR__ . '/inc/envas.php';
+    $titol = t('Ordre de producció');
+    $w = ['c.`any` = ?', 'c.alb_fec = ?']; $p = [(int)substr($des, 0, 4), $des];
+    series_filtre($g, 'c.alb_serie', $w, $p);
+    if (($g['gart'] ?? '') !== '') { $w[] = 'ap.art_gru = ?'; $p[] = (int)$g['gart']; }
+    if (($g['obr'] ?? '') !== '') { $w[] = 'ap.art_rt = ?'; $p[] = (int)$g['obr']; }
+    $err = ''; $rs = [];
+    try {
+        $rs = q('SELECT COALESCE(l.lin_artp, l.lin_art) art, l.lin_art src, MAX(COALESCE(ap.art_des, l.lin_des)) des, MAX(COALESCE(asrc.art_pes, 0)) spes, SUM(l.lin_can) q
+                 FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave
+                 LEFT JOIN articles ap ON ap.art_cod = COALESCE(l.lin_artp, l.lin_art) LEFT JOIN articles asrc ON asrc.art_cod = l.lin_art
+                 WHERE ' . implode(' AND ', $w) . ' AND COALESCE(l.lin_artp, l.lin_art) IS NOT NULL AND COALESCE(l.lin_can, 0) <> 0
+                 GROUP BY COALESCE(l.lin_artp, l.lin_art), l.lin_art ORDER BY 1', $p);
+    } catch (Throwable $e) { error_log('erpweb ordre produccio: ' . $e->getMessage()); $err = motivo_bd($e); }
+    $esPes = fn($v) => !in_array(strtoupper(trim((string)$v)), ['', '0', 'N', 'F', 'FALSE', 'NO'], true);
+    $arts = [];
+    foreach ($rs as $r) {
+        $a = (int)$r['art']; $q = (float)$r['q'];
+        if (!isset($arts[$a])) { $pc = null; try { $pc = art_peces($a); } catch (Throwable $e) {} $arts[$a] = ['des' => (string)$r['des'], 'kg' => 0.0, 'u' => 0.0, 'pc' => $pc, 'kgok' => true, 'uok' => true]; }
+        $x = &$arts[$a]; $pw = $x['pc']['pw'] ?? 0;
+        if ($esPes($r['spes'])) { $x['kg'] += $q; if ($pw > 0) $x['u'] += $q / $pw; else $x['uok'] = false; }   // venut a pes: kg
+        else { $x['u'] += $q; if ($pw > 0) $x['kg'] += $q * $pw; else $x['kgok'] = false; }                        // venut per unitats
+        unset($x);
+    }
+    $n3 = fn($v) => rtrim(rtrim(number_format((float)$v, 3, ',', '.'), '0'), ',');
+    $n2 = fn($v) => rtrim(rtrim(number_format((float)$v, 2, ',', '.'), '0'), ',');
+    $nomG = function (string $taula, $cod) { if ($cod === '' || $cod === null) return t('Tots'); try { $o = f_opciones($taula); return $cod . ' - ' . ($o[(int)$cod] ?? $o[$cod] ?? ''); } catch (Throwable $e) { return (string)$cod; } };
+    $cols = '<colgroup><col style="width:14mm"><col><col style="width:40mm"><col style="width:22mm"><col style="width:22mm"></colgroup><thead><tr><th>' . h(t('Art.')) . '</th><th>' . h(t('Descripció')) . '</th><th class="n">' . h(t('Envasos')) . '</th><th class="n">Kg</th><th class="n">' . h(t('Unitats')) . '</th></tr></thead>';
+    $dia = date('d/m/Y', strtotime($des)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($des))]);
+    $emp = ficha_empresa();
+    $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h($dia) . '</span></div><div class="lsub">' . date('d/m/Y H:i') . ' · ' . h(t('Grup Article')) . ': ' . h($nomG('gart', $g['gart'] ?? '')) . ' · ' . h(t('G.Obrador')) . ': ' . h($nomG('gobr', $g['obr'] ?? '')) . '</div>'
+        . '<div class="lemp"><b>' . h(mb_substr((string)($emp['em_nom'] ?? ''), 0, 22)) . '</b></div><div class="lpag">' . h(t('Pag.')) . ' ' . $n . '</div><table class="ll">' . $cols . '<tbody>';
+    $files = [];
+    foreach ($arts as $a => $x) {
+        $u = $x['uok'] && $x['u'] > 0 ? (float)ceil(round($x['u'], 3)) : 0.0;
+        $env = ''; if ($u > 0 && ($x['pc']['ec'] ?? 0) > 0) $env = $n2($u / $x['pc']['ec']) . ' ' . ($x['pc']['en'] ?: t('envasos'));
+        $files[] = '<tr><td>' . $a . '</td><td>' . h($x['des']) . '</td><td class="n">' . h($env) . '</td><td class="n">' . ($x['kgok'] && $x['kg'] > 0 ? $n3($x['kg']) : '') . '</td><td class="n"><b>' . ($u > 0 ? $n3($u) : ($x['uok'] ? '' : '?')) . '</b></td></tr>';
+    }
+    if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
+    elseif (!$files) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="5">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
+    else $pagines = llistat_pagines($cap, $files, 46);
+    llistat_sortida($pagines, $titol, '.ll tr{border-bottom:.15mm solid #000}');
+    exit;
+}
 $w = ['c.`any` BETWEEN ? AND ?', 'c.alb_fec BETWEEN ? AND ?']; $p = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
 series_filtre($g, 'c.alb_serie', $w, $p);   // (2.25) una o vàries sèries
 $art = $rep ? 'l.lin_art' : 'COALESCE(l.lin_artp, l.lin_art)';
