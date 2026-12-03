@@ -39,6 +39,14 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:rgba(4
  <p><a href="index.php"><?= $T['torna'] ?></a></p>
 </div>
 <script>
+// 2.368 (04/12/2026, l'usuari: «la pantalla de salir en vez de poner cierra la pantalla tendría de poner estoy cerrando el programa, gracias»):
+// dins del programa fleca360.exe (finestra/fleca360.py posa window.__f360fin abans del codi de la pàgina) el programa es tanca sol:
+// fora la ✖, la fletxa i el botó; només «Estic tancant el programa… Gràcies».
+if (window.__f360fin) {
+  document.querySelectorAll('.fletxa, .adeu .x, .adeu button, .adeu .alt, .adeu a').forEach(function (e) { e.remove(); });
+  var p = document.createElement('p'); p.className = 'x'; p.textContent = <?= json_encode($es ? 'Estoy cerrando el programa… ¡Gracias!' : 'Estic tancant el programa… Gràcies!', JSON_UNESCAPED_UNICODE) ?>;
+  document.querySelector('.adeu h1').after(p);
+}
 (async function () {
   try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}   // fora de la pantalla completa: així es veu la ✖
   var tanca = function () { try { window.top.close(); } catch (e) {} try { window.close(); } catch (e) {} };
