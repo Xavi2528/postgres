@@ -46,8 +46,9 @@ function pt_dades(): array {
             $ven[$t]['imp'] = (float)$r['t']; $ven[$t]['tiq'] = (int)$r['n']; $ven[$t]['ult'] = substr(trim((string)$r['u']), 0, 8);   // 2.341 (l'usuari): amb els segons
         }
         // 2.341 (l'usuari: «el reloj que marca último no se actualiza»): botigues amb tpvwin → darrer contacte del programa conexion_fleca360
-        try { foreach (q('SELECT botiga, MAX(vist) v FROM tpvwin_agent WHERE token_h IS NOT NULL GROUP BY botiga') as $r) { $t = (int)$r['botiga']; if (!isset($ven[$t]) || !$r['v']) continue;
-            $ts = strtotime((string)$r['v']); $ven[$t]['con'] = date(date('Y-m-d', $ts) === $avui ? 'H:i:s' : 'd/m H:i', $ts); $ven[$t]['off'] = time() - $ts > 90 ? 1 : 0; } }
+        // vist = NOW() de la base de dades (pot anar en una altra zona horària): es mira quants segons fa i l'hora es fa amb el rellotge del PHP
+        try { foreach (q('SELECT botiga, TIMESTAMPDIFF(SECOND, MAX(vist), NOW()) fa FROM tpvwin_agent WHERE token_h IS NOT NULL GROUP BY botiga') as $r) { $t = (int)$r['botiga']; if (!isset($ven[$t]) || $r['fa'] === null) continue;
+            $ts = time() - (int)$r['fa']; $ven[$t]['con'] = date(date('Y-m-d', $ts) === $avui ? 'H:i:s' : 'd/m H:i', $ts); $ven[$t]['off'] = (int)$r['fa'] > 90 ? 1 : 0; } }
         catch (Throwable $x) {}
         foreach (q('SELECT tienda, tpv_hor h, COALESCE(tpv_tot, 0) t FROM t21cab WHERE tpv_fec = ? AND tienda > 0', [$set]) as $r) {   // mateix dia de la setmana passada, fins a la mateixa hora
             $t = (int)$r['tienda']; if (!isset($ven[$t])) continue;
