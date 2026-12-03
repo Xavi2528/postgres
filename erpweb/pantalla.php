@@ -166,7 +166,7 @@ function pt_tiquet(string $k): array {
     foreach (q('SELECT tpv_des, tpv_can, tpv_pre, tpv_imp FROM t21lin WHERE tienda = ? AND tpv_z = ? AND tpv_doc = ? AND tpv_fec = ? ORDER BY tpv_num', $p) as $l)
         $ls[] = ['d' => trim((string)$l['tpv_des']), 'q' => pt_q3($l['tpv_can']), 'p' => pt_e2($l['tpv_pre']), 'i' => pt_e2($l['tpv_imp'])];
     return ['ok' => 1, 'tit' => 'Tiquet ' . (int)$c['tpv_doc'], 'cap' => [
-        ['Botiga', pt_nomB((int)$c['tienda'])], ['Dia i hora', date('d/m/Y', strtotime((string)$c['tpv_fec'])) . ' ' . substr(trim((string)$c['tpv_hor']), 0, 5) . ' · Z ' . (int)$c['tpv_z']], ['Caixer/a', trim((string)$c['tpv_nom'])],
+        ['Botiga', pt_nomB((int)$c['tienda'])], ['Dia i hora', date('d/m/Y', strtotime((string)$c['tpv_fec'])) . ' ' . substr(trim((string)$c['tpv_hor']), 0, 8) . ' · Z ' . (int)$c['tpv_z']], ['Caixer/a', trim((string)$c['tpv_nom'])],
         ['Cobrament', $cob === '' ? 'Efectiu' : $cob], ['Entregat', pt_e2($c['tpv_efe'] ?? 0) . ' €'], ['Canvi', pt_e2($c['tpv_can'] ?? 0) . ' €'], ['TOTAL', pt_e2($c['tpv_tot']) . ' €']],
         'hd' => ['Quant.', 'Descripció', 'Preu', 'Import'], 'ls' => array_map(fn($l) => [$l['q'], $l['d'], $l['p'], $l['i']], $ls)];
 }

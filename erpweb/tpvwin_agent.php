@@ -59,6 +59,17 @@ try {
         }
         $entrades = 0; $actualitzades = 0;
         $falten = $bons ? fw_falten($dst, $bons) : [];
+        // 2.346 (03/12/2026, l'usuari: «cuando van entrando los datos podría grabar los segundos en el ticket cogiendo el tiempo del server»):
+        // el tpvwin només guarda HH:MM. El programa envia cada 5 s, així que el tiquet NOU d'avui que arriba ara pren l'hora del servidor
+        // amb els segons (si l'HH:MM del tiquet és a menys de 3 minuts de l'hora del servidor; si no, p. ex. tiquets endarrerits, es deixa com ve).
+        $ambSeg = $taula === 'T21CAB' && isset($cols['tpv_hor']);
+        if ($ambSeg) {
+            $avui = date('Y-m-d'); $araMin = (int)date('G') * 60 + (int)date('i');
+            foreach ($falten as $i => $fl) {
+                if ((string)($fl['tpv_fec'] ?? '') !== $avui || !preg_match('/^(\d{1,2}):(\d{2})$/', trim((string)($fl['tpv_hor'] ?? '')), $m)) continue;
+                if (abs((int)$m[1] * 60 + (int)$m[2] - $araMin) <= 3) $falten[$i]['tpv_hor'] = date('H:i:s');
+            }
+        }
         // El programa només envia les files NOVES o que han CANVIAT al tpvwin (p. ex. l'encàrrec que es recull i passa a servit):
         // les que ja hi són (mateixa clau) s'actualitzen amb el que diu el tpvwin. Sense clau (T42MOV) només s'afegeix.
         if ($pk && count($bons) > count($falten)) {
@@ -67,6 +78,8 @@ try {
             try {
                 foreach ($bons as $fl) {
                     $k = fw_clau($fl, $pk); if ($k === null || isset($nou[$k])) continue;
+                    // 2.346: si el tiquet ja hi és, l'HH:MM del tpvwin no esborra els segons que s'hi van posar en entrar
+                    if ($ambSeg && preg_match('/^\d{1,2}:\d{2}$/', trim((string)($fl['tpv_hor'] ?? '')))) unset($fl['tpv_hor']);
                     $set = array_values(array_diff(array_keys($fl), $pk)); if (!$set) continue;
                     $pp = []; foreach ($set as $c) $pp[] = $fl[$c] ?? null; foreach ($pk as $c) $pp[] = $fl[$c];
                     $actualitzades += ex("UPDATE `$q` SET " . implode(', ', array_map(fn($c) => "`$c` = ?", $set)) . ' WHERE ' . implode(' AND ', array_map(fn($c) => "`$c` = ?", $pk)), $pp);
