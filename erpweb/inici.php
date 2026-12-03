@@ -4,6 +4,8 @@ require __DIR__ . '/inc/app.php';
 require_login();
 // Sessió de BOTIGA (des del TPV): «Sortir» de Fabricació / Compres torna a la caixa (Funcions)
 if (!empty($_SESSION['botiga'])) { header('Cache-Control: no-store'); echo '<!doctype html><meta charset="utf-8"><title>fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} top.location.replace("pont.php?sortir=1");</script><a href="pont.php?sortir=1" target="_top">TPV</a>'; exit; }
+// 2.351: l'avís de la nit dels missatges no llegits (incidències dels dies ja acabats)
+try { require_once __DIR__ . '/inc/missatges.php'; msg_revisar_dies(); } catch (Throwable $e) { error_log('erpweb inici missatges: ' . $e->getMessage()); }
 head('Inici');
 $f = null; $err = ''; $msgSeg = '';
 try { $f = ficha_empresa(); } catch (Throwable $e) { error_log('erpweb: ' . $e->getMessage()); $err = motivo_bd($e); }

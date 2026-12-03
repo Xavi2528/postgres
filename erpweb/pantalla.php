@@ -27,6 +27,8 @@ function pt_nomB(int $t): string { $n = pt_noms(); return ($n[$t] ?? '') !== '' 
 function pt_enc_alb(): bool { static $b = null; if ($b === null) { try { $b = (bool)q1("SELECT 1 x FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'enc_alb'"); } catch (Throwable $x) { $b = false; } } return $b; }
 
 function pt_dades(): array {
+    // 2.351: abans de llegir les incidències, l'avís de la nit dels missatges no llegits (dies ja acabats)
+    try { require_once __DIR__ . '/inc/missatges.php'; msg_revisar_dies(); } catch (Throwable $x) { error_log('pantalla missatges: ' . $x->getMessage()); }
     $avui = date('Y-m-d'); $dema = date('Y-m-d', strtotime('+1 day')); $ahir = date('Y-m-d', strtotime('-1 day'));
     // (l'usuari: «cangirabent solo trabaja recibiendo datos») si avui no hi ha cap tiquet, vendes i tiquets del DARRER DIA que en té
     $dv = $avui; try { $dv = (string)(q1('SELECT MAX(tpv_fec) f FROM t21cab WHERE tienda > 0 AND tpv_fec <= ?', [$avui])['f'] ?? '') ?: $avui; } catch (Throwable $x) {}

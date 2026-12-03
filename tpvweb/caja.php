@@ -228,7 +228,10 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mMsg .msgllista{display:flex;flex-wrap:wrap;gap:8px}#mMsg .msgllista:empty{display:none}
 #mMsg .msgllista button{font:600 16px system-ui,sans-serif;padding:8px 12px;border-radius:8px;cursor:pointer;color:#000;background:#fff;border:2px solid #cfc8b3}
 #mMsg .msgllista button.on{border-color:#e0b000;background:#fff3c4}
-#mMsg #msgOk{background:linear-gradient(#e9f7ea,#c8e9cb);border:3px solid #2e7d32}#mMsg #msgDesp{background:linear-gradient(#fff,#ece6d7);border:3px solid #cfc8b3}
+#mMsg #msgOk{background:linear-gradient(#e9f7ea,#c8e9cb);border:3px solid #2e7d32}
+/* 3.95: dependenta amb missatges sense llegir: vermell que fa pampallugues (lletra negra) */
+@keyframes msgparpa{0%,100%{background:#ff4d4d;border-color:#b00000}50%{background:#ffd6d6;border-color:#ff4d4d}}
+.msgparpa{animation:msgparpa 1s infinite;color:#000!important;font-weight:800}#mMsg #msgDesp{background:linear-gradient(#fff,#ece6d7);border:3px solid #cfc8b3}
 /* 3.46: per llista / per icones / per teclat */
 .kbm .clivis{display:flex;gap:8px;margin:0 0 8px}.kbm .clivis button{flex:1;font:700 20px system-ui,sans-serif;padding:14px 8px;border:2px solid #9db6dc;border-radius:8px;background:#f3f8ff;cursor:pointer}
 .kbm .clivis button.on{background:#fff;color:#000;border:3px solid #e09a00}
@@ -589,7 +592,16 @@ async function carregaMissatges(t) {
   let d; try { d = await r.json(); } catch (e) { return null; }
   if (!window.cajero || cajero.c !== t) return null;
   $('btnMsg').hidden = !(d.m || []).length;
+  MSG.pend = d.pend || {}; pintaPendents();
   return d.m || [];
+}
+// 3.95 (l'usuari: «quan el missatge no s'ha llegit, en vermell pampallugues a la dependenta que no l'ha llegit»):
+// el nom de qui atén, el botó 📩 i, a «¿Quién atiende?», les dependentes amb missatges sense llegir fan pampallugues en vermell
+function pintaPendents() {
+  const p = MSG.pend || {}, jo = window.cajero ? p[cajero.c] : 0;
+  $('btnCaj').classList.toggle('msgparpa', !!jo); $('btnMsg').classList.toggle('msgparpa', !!jo);
+  $('btnMsg').textContent = '📩 Missatges' + (jo ? ' (' + jo + ' sense llegir)' : '');
+  document.querySelectorAll('#cajList [data-c]').forEach(b => b.classList.toggle('msgparpa', !!p[b.dataset.c]));
 }
 async function miraMissatges(forca) {
   if (senseXarxa || !D || !window.cajero) { if ($('btnMsg')) $('btnMsg').hidden = true; return; }
@@ -664,6 +676,7 @@ $('msgOk').onclick = async () => {
   if (!j || j.error) { $('msgErr').textContent = (j && j.error) || 'No s\'ha pogut desar.'; return; }
   toast(m.tip === 'E' ? (m.ll ? 'Vot canviat' : 'Vot desat') : (m.tip === 'R' ? 'Resposta enviada' : 'Missatge llegit'));
   m.ll = true; m.vots = MSG.vots.slice(); m.resp = m.tip === 'R' ? resp : m.resp;
+  if (window.cajero && cajero.c === MSG.treb) carregaMissatges(MSG.treb);   // 3.95: treu el vermell si ja no en queda cap
   if (MSG.revisa) { pintaMissatge(); return; }
   msgSeguent();
 };
@@ -1530,6 +1543,7 @@ async function abreCajeros(obligatorio) {
   const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros.filter(c => c.b || c.a);   // sense presència: les de la fitxa de la botiga (+ «Todas»)
   $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + (lista.length ? '<div class="cajicons">' + lista.map(c => `<button type="button" class="${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}"><span class="ic">👤</span>${esc(c.n)}</button>`).join('') + '</div>' : '')   // icones amb el nom, com el tpvwin
     + (D.presencia ? '' : selTotes(lista, 'cajList'));
+  pintaPendents();   // 3.95: les que tenen missatges sense llegir, en vermell
   open('mCaj');
 }
 $('btnCaj').onclick = () => abreCajeros(false);

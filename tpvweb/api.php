@@ -60,7 +60,12 @@ if ($a === 'missatges' || $a === 'missatge_llegit' || $a === 'missatge_adj') {
     // el treballador ha de ser un caixer/a d'aquesta botiga (o 0: sense ningú triat)
     $nom = '';
     if ($treb) { $c = array_values(array_filter(lista_cajeros(), fn($x) => (int)$x['c'] === $treb)); if (!$c) json_out(['error' => 'Dependienta no válida.'], 400); $nom = (string)$c[0]['n']; }
-    if ($a === 'missatges') { session_write_close(); json_out(['ok' => true, 'm' => tmsg_llista($treb, !empty($_GET['tots']))]); }
+    if ($a === 'missatges') {
+        session_write_close();
+        // 3.95 (l'usuari: «quan el missatge no s'ha llegit, en vermell pampallugues a la dependenta que no l'ha llegit»): pendents de cada caixer/a
+        $pend = []; foreach (lista_cajeros() as $c) if ((int)$c['b'] || (int)$c['a']) { $n = count(tmsg_llista((int)$c['c'])); if ($n) $pend[(int)$c['c']] = $n; }
+        json_out(['ok' => true, 'm' => tmsg_llista($treb, !empty($_GET['tots'])), 'pend' => (object)$pend]);
+    }
     // 3.94: Resposta = text obligatori · Enquesta = una opció (o diverses si multi), números de les opcions
     $resposta = trim((string)($in['resposta'] ?? ''));
     if ($m['tipus'] === 'R' && $resposta === '') json_out(['error' => 'Escriu la resposta.'], 400);

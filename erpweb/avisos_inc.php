@@ -24,6 +24,8 @@ catch (Throwable $e) { error_log('erpweb incidencies taula: ' . $e->getMessage()
 try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'cjor'")) ex('ALTER TABLE incid_treb ADD COLUMN cjor INT NULL'); } catch (Throwable $e) { error_log('erpweb incid_treb cjor: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'estat'")) ex('ALTER TABLE incid_treb ADD COLUMN estat CHAR(1) NULL, ADD COLUMN tancat DATETIME NULL'); } catch (Throwable $e) { error_log('erpweb incid_treb estat: ' . $e->getMessage()); }   // 2.321: R resolta / A anul·lada (des de la pantalla)
 try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'conc'")) ex('ALTER TABLE incid_treb ADD COLUMN conc VARCHAR(4) NULL AFTER id'); } catch (Throwable $e) { error_log('erpweb incid_treb conc: ' . $e->getMessage()); }
+// 2.351: les incidències dels missatges no llegits (avís de la nit dels dies ja acabats)
+try { require_once __DIR__ . '/inc/missatges.php'; msg_revisar_dies(); } catch (Throwable $e) { error_log('erpweb missatges avís: ' . $e->getMessage()); }
 
 // la foto (carpeta privada)
 if (isset($_GET['foto'])) { $fit = inc_foto((int)$_GET['foto'], max(1, min(4, (int)($_GET['n'] ?? 1)))); if (!is_file($fit)) { http_response_code(404); exit; }

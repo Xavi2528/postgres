@@ -39,6 +39,9 @@ function tmsg_llista(int $treb, bool $tots = false): array {
                     LEFT JOIN `$B`.missatges_llegit l ON l.id = (SELECT MAX(x.id) FROM `$B`.missatges_llegit x WHERE x.msg = m.id AND x.treb = ? AND (? <> 0 OR x.tie = ?))
                     WHERE m.data_ini <= CURDATE() AND m.data_fi >= CURDATE()" . $w . ($tots ? '' : ' AND l.id IS NULL') . "
                     ORDER BY m.data_ini, m.id LIMIT 30", array_merge([$treb, $treb, tmsg_botiga()], $p)) as $r) $o[] = tmsg_fila($r);
+        // 3.95: avui aquesta botiga ha mirat els missatges (fa servir la caixa de fleca360): l'avís de la nit només compta aquestes botigues
+        static $vist = false;
+        if (!$vist) { $vist = true; try { ex("INSERT IGNORE INTO `$B`.missatges_vist (tie, dia) VALUES (?, CURDATE())", [tmsg_botiga()]); } catch (Throwable $e) {} }
         return $o;
     } catch (Throwable $e) { error_log('tpvweb missatges: ' . $e->getMessage()); return []; }
 }

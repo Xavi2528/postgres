@@ -14,6 +14,7 @@ require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/missatges.php';
 require_login();
 msg_taules();
+msg_revisar_dies();   // 2.351: l'avís de la nit dels dies ja acabats (incidències)
 
 const MSG_MAX_MB = 10;   // mida màxima de l'adjunt
 
@@ -278,6 +279,8 @@ if ($resp):
  <p><b><?= h(t('Què és:')) ?></b> <?= h(t('un missatge de l\'Oficina per als treballadors de les botigues. Surt a la CAIXA (TPV) quan hi ha algú atenent, cada dia del «Del dia» al «Al dia».')) ?></p>
  <p><b><?= h(t('A qui va:')) ?></b> <?= h(t('marca una o diverses botigues i un o diversos treballadors. «Totes» / «Tots» (res marcat) = tothom. Si marques treballadors, només els surt a ells, a la botiga on siguin.')) ?></p>
  <p><b><?= h(t('Què demana:')) ?></b> <?= h(t('✔ Llegit: el treballador prem LLEGIT. ✍ Resposta: ha d\'escriure un text. 📊 Enquesta: tria entre les opcions (una per línia); es marca si se\'n poden triar diverses. Mentre dura el missatge pot canviar el vot amb el botó 📩 de la caixa.')) ?></p>
+ <p><b><?= h(t('Sense llegir:')) ?></b> <?= h(t('a la caixa, la dependenta que encara no l\'ha llegit fa pampallugues en vermell (el seu nom, el botó 📩 i a «¿Quién atiende?»).')) ?></p>
+ <p><b><?= h(t('Avís de la nit:')) ?></b> <?= h(t('acabat el dia, surt una incidència a Incidències (i a la pantalla del dia a dia) per botiga amb les dependentes que han treballat aquell dia (presència) i no l\'han llegit. Si el missatge dura diversos dies, cada nit també diu les que l\'han llegit. La que no ha treballat no hi surt.')) ?></p>
  <p><b><?= h(t('Missatge nou:')) ?></b> <?= h(t('posa les dates, a qui va, el títol, el text, què demana i, si cal, un PDF o una foto JPG o PNG (fins a 10 MB). Prem la ✓ per desar-lo.')) ?></p>
  <p><b><?= h(t('Llistats:')) ?></b> <?= h(t('a dalt es filtra per botiga, treballador i dates. La fitxa de cada missatge diu qui l\'ha llegit, quan, què ha respost i, si és una enquesta, el recompte. La icona Respostes treu totes les respostes i vots junts.')) ?></p>
  <p><b><?= h(t('Compte:')) ?></b> <?= h(t('només ho veuen les botigues que venen amb la caixa de fleca360. Les que encara venen amb el tpvwin no el veuen.')) ?></p>

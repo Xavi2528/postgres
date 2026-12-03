@@ -24,7 +24,71 @@ function msg_taules(): void {
             ex("UPDATE missatges SET ties = tie WHERE tie <> 0");
         }
         if (!q1("SHOW COLUMNS FROM missatges_llegit LIKE 'vots'")) ex('ALTER TABLE missatges_llegit ADD COLUMN vots VARCHAR(200) NULL');
+        // 2.351: missatges_vist = botigues que aquell dia han mirat els missatges a la caixa de fleca360 (les del tpvwin no hi surten);
+        // missatges_inc = dies de cada missatge ja revisats per l'avís de la nit (msg_revisar_dies)
+        ex('CREATE TABLE IF NOT EXISTS missatges_vist (tie INT NOT NULL, dia DATE NOT NULL, PRIMARY KEY (tie, dia)) ENGINE=InnoDB');
+        ex('CREATE TABLE IF NOT EXISTS missatges_inc (msg INT NOT NULL, dia DATE NOT NULL, fet DATETIME NULL, PRIMARY KEY (msg, dia)) ENGINE=InnoDB');
     } catch (Throwable $e) { error_log('erpweb missatges columnes: ' . $e->getMessage()); }
+}
+/**
+ * 2.351 (03/12/2026, l'usuari: «quan s'acaba el dia, si les dependentes no l'han llegit genera una incidència amb la llista de les que no
+ * l'han llegit; les que han entrat amb presència, la que no ha treballat no ha de sortir» · «si el missatge dura diversos dies, a la nit ha
+ * de sortir un avís de les que l'han llegit»). Per cada dia ja acabat de cada missatge (com a molt els 7 últims) i cada botiga a qui va que
+ * aquell dia feia servir la caixa de fleca360: les dependentes que hi han fitxat (t60pres, o encara dins a t13tra) i a qui anava el missatge.
+ * Incidència (incid_treb, Tenda) amb «No l'han llegit: …» (Avís) i, si el missatge dura més d'un dia, també «L'han llegit: …» (Informe si
+ * l'han llegit totes). Missatge d'un dia llegit per totes: cap incidència. Es fa sol en obrir l'Oficina, la pantalla del dia a dia o els missatges.
+ */
+function msg_revisar_dies(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try {
+        msg_taules();
+        $ahir = date('Y-m-d', strtotime('-1 day')); $des = date('Y-m-d', strtotime('-7 days'));
+        $ms = q('SELECT * FROM missatges WHERE data_ini <= ? AND data_fi >= ?', [$ahir, $des]);
+        if (!$ms) return;
+        $fets = []; foreach (q('SELECT msg, dia FROM missatges_inc WHERE dia >= ?', [$des]) as $r) $fets[(int)$r['msg'] . '|' . $r['dia']] = 1;
+        foreach ($ms as $m) {
+            $d1 = max((string)$m['data_ini'], $des, substr((string)($m['creat'] ?? ''), 0, 10) ?: '0000-00-00'); $d2 = min((string)$m['data_fi'], $ahir);
+            for ($d = $d1; $d <= $d2; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
+                if (isset($fets[(int)$m['id'] . '|' . $d])) continue;
+                $st = db()->prepare('INSERT IGNORE INTO missatges_inc (msg, dia, fet) VALUES (?, ?, NOW())'); $st->execute([(int)$m['id'], $d]);
+                if ($st->rowCount() === 0) continue;   // un altre ja l'ha fet
+                msg_revisar_dia($m, $d);
+            }
+        }
+    } catch (Throwable $e) { error_log('erpweb missatges avís de la nit: ' . $e->getMessage()); }
+}
+function msg_revisar_dia(array $m, string $d): void {
+    $ties = msg_llista($m['ties'] ?? '') ?: ((int)($m['tie'] ?? 0) ? [(int)$m['tie']] : []);
+    $trebs = array_flip(msg_llista($m['trebs'] ?? ''));
+    $vist = array_map(fn($r) => (int)$r['tie'], q('SELECT tie FROM missatges_vist WHERE dia = ?', [$d]));
+    $bots = $ties ? array_values(array_intersect($ties, $vist)) : $vist;
+    if (!$bots) return;
+    $noms = []; try { foreach (q('SELECT em_cod, em_nom FROM t49ten') as $r) $noms[(int)$r['em_cod']] = trim((string)$r['em_nom']); } catch (Throwable $e) {}
+    // qui l'ha llegit (abans d'acabar el dia)
+    $llegit = []; foreach (q('SELECT treb FROM missatges_llegit WHERE msg = ? AND llegit <= ?', [(int)$m['id'], $d . ' 23:59:59']) as $r) $llegit[(int)$r['treb']] = 1;
+    $diversos = (string)$m['data_ini'] !== (string)$m['data_fi'];
+    ex('CREATE TABLE IF NOT EXISTS incid_treb (id INT NOT NULL AUTO_INCREMENT, conc VARCHAR(4) NULL, tip VARCHAR(4) NOT NULL, cod INT NULL, nom VARCHAR(80) NULL,
+        data_ini DATE NULL, data_fi DATE NULL, descr TEXT NULL, creat DATETIME NULL, usuari VARCHAR(40) NULL, cjor INT NULL, estat CHAR(1) NULL, tancat DATETIME NULL,
+        PRIMARY KEY (id), KEY (data_fi)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'conc'")) ex('ALTER TABLE incid_treb ADD COLUMN conc VARCHAR(4) NULL AFTER id');
+    foreach ($bots as $b) {
+        // les que han treballat aquell dia a la botiga (presència); la que no ha treballat no surt
+        $qui = [];
+        foreach (q('SELECT g_cod, MAX(g_des) n FROM t60pres WHERE tienda = ? AND g_fec = ? GROUP BY g_cod', [$b, $d]) as $r) $qui[(int)$r['g_cod']] = trim((string)$r['n']);
+        try { foreach (q('SELECT g_cod, g_des FROM t13tra WHERE tienda = ? AND g_act = 1 AND g_fec = ?', [$b, $d]) as $r) $qui[(int)$r['g_cod']] ??= trim((string)$r['g_des']); } catch (Throwable $e) {}
+        if ($trebs) $qui = array_intersect_key($qui, $trebs);
+        unset($qui[0]);
+        if (!$qui) continue;
+        $no = []; $si = [];
+        foreach ($qui as $c => $n) { if (isset($llegit[$c])) $si[] = $n; else $no[] = $n; }
+        if (!$no && !$diversos) continue;
+        sort($no); sort($si);
+        $txt = 'Missatge núm. ' . (int)$m['id'] . ' «' . trim((string)$m['titol']) . '» (del ' . date('d/m/Y', strtotime((string)$m['data_ini'])) . ' al ' . date('d/m/Y', strtotime((string)$m['data_fi'])) . '), dia ' . date('d/m/Y', strtotime($d)) . ".\n"
+             . ($no ? 'No l\'han llegit (' . count($no) . '): ' . implode(', ', $no) . ".\n" : "L'han llegit totes les que han treballat.\n")
+             . ($diversos && $si ? 'L\'han llegit (' . count($si) . '): ' . implode(', ', $si) . ".\n" : '');
+        ex('INSERT INTO incid_treb (conc, tip, cod, nom, data_ini, data_fi, descr, creat, usuari) VALUES (?, \'tie\', ?, ?, ?, NULL, ?, NOW(), ?)',
+           [$no ? 'avis' : 'inf', $b, mb_substr($noms[$b] ?? ('Botiga ' . $b), 0, 80), $d, trim($txt), 'Missatges']);
+    }
 }
 const MSG_TIPUS = ['L' => ['✔', 'Llegit'], 'R' => ['✍', 'Resposta'], 'E' => ['📊', 'Enquesta']];
 /** Les opcions de l'enquesta (llista de textos). */
