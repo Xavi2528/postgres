@@ -43,8 +43,12 @@ function pt_dades(): array {
     try {
         foreach (q('SELECT tienda, COUNT(*) n, SUM(COALESCE(tpv_tot, 0)) t, MAX(tpv_hor) u FROM t21cab WHERE tpv_fec = ? AND tienda > 0 GROUP BY tienda', [$dv]) as $r) {
             $t = (int)$r['tienda']; $ven[$t] ??= $nou($t);
-            $ven[$t]['imp'] = (float)$r['t']; $ven[$t]['tiq'] = (int)$r['n']; $ven[$t]['ult'] = substr(trim((string)$r['u']), 0, 5);
+            $ven[$t]['imp'] = (float)$r['t']; $ven[$t]['tiq'] = (int)$r['n']; $ven[$t]['ult'] = substr(trim((string)$r['u']), 0, 8);   // 2.341 (l'usuari): amb els segons
         }
+        // 2.341 (l'usuari: «el reloj que marca último no se actualiza»): botigues amb tpvwin → darrer contacte del programa conexion_fleca360
+        try { foreach (q('SELECT botiga, MAX(vist) v FROM tpvwin_agent WHERE token_h IS NOT NULL GROUP BY botiga') as $r) { $t = (int)$r['botiga']; if (!isset($ven[$t]) || !$r['v']) continue;
+            $ts = strtotime((string)$r['v']); $ven[$t]['con'] = date(date('Y-m-d', $ts) === $avui ? 'H:i:s' : 'd/m H:i', $ts); $ven[$t]['off'] = time() - $ts > 90 ? 1 : 0; } }
+        catch (Throwable $x) {}
         foreach (q('SELECT tienda, tpv_hor h, COALESCE(tpv_tot, 0) t FROM t21cab WHERE tpv_fec = ? AND tienda > 0', [$set]) as $r) {   // mateix dia de la setmana passada, fins a la mateixa hora
             $t = (int)$r['tienda']; if (!isset($ven[$t])) continue;
             $m = pt_min((string)$r['h']); if ($m !== null && $m <= $ara) $ven[$t]['ant'] += (float)$r['t'];
@@ -55,7 +59,7 @@ function pt_dades(): array {
     $tot = ['imp' => 0.0, 'tiq' => 0, 'ant' => 0.0]; $vo = [];
     foreach ($ven as $r) {
         $tot['imp'] += $r['imp']; $tot['tiq'] += $r['tiq']; $tot['ant'] += $r['ant'];
-        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
+        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
     }
     $to = ['imp' => pt_e2($tot['imp']), 'tiq' => $tot['tiq'], 'ant' => pt_e2($tot['ant']), 'pc' => $pc($tot['imp'], $tot['ant'])];
 
@@ -131,7 +135,7 @@ function pt_dades(): array {
     foreach (array_keys($bots) as $k) $bl[$k] ??= pt_nomB($k);
     ksort($bl);
     $wd = (int)date('w', strtotime($dv));
-    return ['ok' => 1, 'ara' => date('H:i'), 'avui' => $dies[(int)date('w')] . ' ' . date('d/m/Y'), 'setd' => $dies[$wd] . ' ' . date('d/m', strtotime($set)),
+    return ['ok' => 1, 'ara' => date('H:i:s'), 'avui' => $dies[(int)date('w')] . ' ' . date('d/m/Y'), 'setd' => $dies[$wd] . ' ' . date('d/m', strtotime($set)),
             'vdia' => $dv === $avui ? '' : $dies[$wd] . ' ' . date('d/m/Y', strtotime($dv)), 'fins' => $dv === $avui ? date('H:i') : '',
             'bots' => array_map(fn($k, $n) => ['t' => $k, 'n' => $n], array_keys($bl), array_values($bl)),
             'v' => $vo, 'vt' => $to, 'tq' => $tq, 'e' => $enc, 'ec' => $ecomp, 'edia' => date('d/m', strtotime($dEnc)), 'i' => $inc, 'av' => $av];
@@ -402,7 +406,9 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     var h = '';
     d.v.forEach(function (b) {
       h += '<div class="tile"><div class="bn">' + esc(b.n) + '</div><div class="imp">' + esc(b.imp) + ' €</div>'
-         + '<div class="det">' + b.tiq + ' tiquets' + (b.ult ? ' · últim ' + esc(b.ult) : '') + '</div><div class="det">setm. passada ' + esc(b.ant) + ' €' + pc(b.pc) + '</div></div>';
+         + '<div class="det">' + b.tiq + ' tiquets' + (b.ult ? ' · últim ' + esc(b.ult) : '') + '</div>'
+         + (b.con ? '<div class="det"' + (b.off ? ' style="background:#ffcdd2;color:#000;font-weight:700;border-radius:4px;padding:0 3px"' : '') + '>' + (b.off ? '⚠ tpvwin sense connexió · ' : '📡 tpvwin ') + esc(b.con) + '</div>' : '')
+         + '<div class="det">setm. passada ' + esc(b.ant) + ' €' + pc(b.pc) + '</div></div>';
     });
     if (d.v.length > 1) h += '<div class="tile tot"><div class="bn">TOTAL</div><div class="imp">' + esc(d.vt.imp) + ' €</div><div class="det">' + d.vt.tiq + ' tiquets</div><div class="det">setm. passada ' + esc(d.vt.ant) + ' €' + pc(d.vt.pc) + '</div></div>';
     $('ven').innerHTML = h || '<p class="buit">Cap botiga amb vendes aquests dies.</p>';
