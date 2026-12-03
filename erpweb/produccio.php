@@ -18,7 +18,8 @@ if (in_array($_GET['m'] ?? '', ['', 'ord'], true)) {
 <div class="col" style="display:flex;flex-direction:column;gap:10px;max-width:520px">
  <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="des" value="<?= $dema ?>" autofocus></label>
  <label class="c"><span><?= h(t('Grup Article')) ?></span><select name="gart"><option value=""><?= h(t('Tots')) ?></option><?php foreach (f_opciones('gart') as $k => $v) echo '<option value="' . h((string)$k) . '">' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
- <label class="c"><span><?= h(t('G.Obrador')) ?></span><select name="obr"><option value=""><?= h(t('Tots')) ?></option><?php foreach (f_opciones('gobr') as $k => $v) echo '<option value="' . h((string)$k) . '">' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
+ <?php // 2.362 (l'usuari: «no és grup d'obrador, és obrador»): l'Obrador de la fórmula de l'article (fitxa Fórmula › Obrador, gform) ?>
+ <label class="c"><span><?= h(t('Obrador')) ?></span><select name="fob"><option value=""><?= h(t('Tots')) ?></option><?php foreach (f_opciones('gform') as $k => $v) echo '<option value="' . h((string)$k) . '">' . h($k . ' - ' . $v) . '</option>'; ?></select></label>
  <p class="mut"><?= h(t('Els articles dels albarans d\'aquest dia, sumats per l\'equivalent de producció: envasos, kg i unitats. En blanc = tots.')) ?></p>
 </div>
 </form>
