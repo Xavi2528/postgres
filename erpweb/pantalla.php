@@ -70,6 +70,22 @@ function pt_dades(): array {
         $w = 'tpv_fec = ? AND tienda > 0'; $p = [$dv]; if ($tTiq > 0) { $w .= ' AND tienda = ?'; $p[] = $tTiq; }
         foreach (q("SELECT tienda, tpv_z z, tpv_doc d, tpv_hor h, tpv_nom c, COALESCE(tpv_tot, 0) t FROM t21cab WHERE $w ORDER BY CAST(TRIM(tpv_hor) AS TIME) DESC, tpv_doc DESC LIMIT 300", $p) as $r)
             $tq[] = ['k' => (int)$r['tienda'] . '|' . (int)$r['z'] . '|' . (int)$r['d'] . '|' . $dv, 'b' => pt_nomB((int)$r['tienda']), 'd' => (int)$r['d'], 'h' => substr(trim((string)$r['h']), 0, 8), 'c' => mb_substr(trim((string)$r['c']), 0, 16), 't' => pt_e2($r['t'])];
+        // 2.350 (l'usuari: «cuando cierran la Z, es una línea después del último tiquet hecho, y la lista sigue»): cada Z tancada (t24cie)
+        // surt com una línia just a sobre de l'últim tiquet d'aquella Z (la llista va de més nou a més vell); els tiquets nous queden a sobre
+        $zt = [];
+        try { $w = 'tienda > 0 AND num_fec BETWEEN ? AND ?'; $p = [$dv, date('Y-m-d', strtotime($dv . ' +1 day'))];   // (una Z tancada passada la mitjanit és del dia següent)
+              if ($tTiq > 0) { $w .= ' AND tienda = ?'; $p[] = $tTiq; }
+              foreach (q("SELECT tienda, `any` y, num_z z, num_fec f, num_hor h, COALESCE(num_tic, 0) n, COALESCE(tic_tot, 0) t FROM t24cie WHERE $w", $p) as $r)
+                  $zt[(int)$r['tienda'] . '|' . (int)$r['z']] = ['zt' => 1, 'z' => (int)$r['z'], 'k' => (int)$r['tienda'] . '|' . (int)$r['y'] . '|' . (int)$r['z'], 'b' => pt_nomB((int)$r['tienda']), 'h' => substr(trim((string)$r['h']), 0, 8),
+                      'f' => (string)$r['f'] !== $dv ? date('d/m', strtotime((string)$r['f'])) : '', 'n' => (int)$r['n'], 't' => pt_e2($r['t'])]; }
+        catch (Throwable $x) { error_log('pantalla Z tancades: ' . $x->getMessage()); }
+        if ($zt) {
+            $o = [];
+            foreach ($tq as $t) { [$tb, $tz] = explode('|', $t['k']); $kz = $tb . '|' . $tz;
+                if (isset($zt[$kz])) { $o[] = $zt[$kz]; unset($zt[$kz]); }
+                $o[] = $t; }
+            $tq = $o;
+        }
     } catch (Throwable $x) { error_log('pantalla tiquets: ' . $x->getMessage()); }
 
     // ---- ENCÀRRECS del dia triat (avui / demà), botiga, manuals o tots ----
@@ -170,6 +186,44 @@ function pt_tiquet(string $k): array {
         ['Cobrament', $cob === '' ? 'Efectiu' : $cob], ['Entregat', pt_e2($c['tpv_efe'] ?? 0) . ' €'], ['Canvi', pt_e2($c['tpv_can'] ?? 0) . ' €'], ['TOTAL', pt_e2($c['tpv_tot']) . ' €']],
         'hd' => ['Quant.', 'Descripció', 'Preu', 'Import'], 'ls' => array_map(fn($l) => [$l['q'], $l['d'], $l['p'], $l['i']], $ls)];
 }
+/** 2.350 (l'usuari: «si le damos a la línea Z, enseñará la Z entera con sus movimientos y descuadre si hay»): «botiga|any|z»,
+ *  com l'Informe Tresoreria (tresoreria_imp.php): saldo anterior, efectiu, crèdit, cada moviment de caixa, total, sortida, canvi i quadrament. */
+function pt_z(string $k): array {
+    if (!preg_match('/^(\d+)\|(\d+)\|(\d+)$/', $k, $m)) return ['error' => 'Z no vàlida.'];
+    $id = [(int)$m[1], (int)$m[2], (int)$m[3]];
+    $c = q1('SELECT * FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND num_fec IS NOT NULL LIMIT 1', $id);
+    if (!$c) return ['error' => 'Aquesta Z no està tancada.'];
+    if ((string)$c['num_fec'] < date('Y-m-d', strtotime('-60 days'))) return ['error' => 'Z massa antiga.'];
+    $ef = $c['tic_efe'] ?? null;
+    if ($ef === null) { try { $ef = q1('SELECT SUM(CASE WHEN COALESCE(tpv_efe,0) < COALESCE(tpv_tot,0) THEN GREATEST(COALESCE(tpv_efe,0),0) ELSE COALESCE(tpv_tot,0) END) e FROM t21cab WHERE tienda = ? AND `any` = ? AND tpv_z = ?', $id)['e'] ?? 0; } catch (Throwable $x) { $ef = 0; } }
+    $cai = ''; try { $cai = trim((string)(q1('SELECT g_des FROM trabajo WHERE g_cod = ?', [(int)$c['num_cai']])['g_des'] ?? '')); } catch (Throwable $x) {}
+    $e = fn($x) => pt_e2($x) . ' €';
+    $cap = [['Botiga', pt_nomB((int)$c['tienda'])], ['Tancada', date('d/m/Y', strtotime((string)$c['num_fec'])) . ' ' . substr(trim((string)$c['num_hor']), 0, 8)],
+            ['Caixer/a', $cai !== '' ? pt_nom1($cai) : (string)$c['num_cai']], ['Tiquets', (string)(int)$c['num_tic']], ['Vendes', $e($c['tic_tot'])],
+            ['Saldo anterior', $e($c['tic_zant'])], ['Efectiu', $e($ef)]];
+    if ((float)($c['tic_cre'] ?? 0) != 0) $cap[] = ['Crèdit', $e($c['tic_cre'])];
+    if ((float)($c['tic_por'] ?? 0) != 0) $cap[] = ['A compte', $e($c['tic_por'])];
+    $ls = [];
+    try {
+        $tips = []; foreach (q('SELECT g_cod, MAX(g_des) d FROM t41tip WHERE tienda = ? GROUP BY g_cod', [$id[0]]) as $t) $tips[(int)$t['g_cod']] = trim((string)$t['d']);
+        foreach (q('SELECT g_hor, g_cod, g_des, g_nom, g_tip, COALESCE(g_imp, 0) i FROM t42mov WHERE tienda = ? AND `any` = ? AND g_numz = ? ORDER BY g_fec, g_hor, g_doc', $id) as $x) {
+            $sg = (int)$x['g_tip'] === 0 ? '+' : ((int)$x['g_tip'] === 1 ? '−' : '');
+            $nm = ($tips[(int)$x['g_cod']] ?? '') ?: trim((string)$x['g_des']);
+            $ds = trim((string)$x['g_nom']);
+            $ls[] = [trim((string)$x['g_hor']), $sg . ' ' . $nm . ($ds !== '' && $ds !== $nm ? ' · ' . $ds : ''), pt_e2($x['i'])];
+        }
+    } catch (Throwable $x) { error_log('pantalla Z moviments: ' . $x->getMessage()); }
+    $peu = [['TOTAL caixa', $e($c['tot_cai'])], ['Sortida', $e($c['tic_sal'])]];
+    $txt = [];
+    if ((float)($c['tic_can'] ?? 0) != 0) {
+        $peu[] = ['Saldo', $e($c['tot_sal'])]; $peu[] = ['Canvi', $e($c['tic_can'])];
+        $q = (float)$c['tic_cua'];
+        $peu[] = [abs($q) < 0.005 ? 'Quadrament' : ($q > 0 ? 'DESQUADRAMENT NEGATIU' : 'DESQUADRAMENT POSITIU'), abs($q) < 0.005 ? 'quadra ✔' : $e(abs($q))];
+        if (abs($q) >= 0.005) $txt[] = ($q > 0 ? '⚠ Falten ' : '⚠ Sobren ') . $e(abs($q)) . ' a la caixa.';
+    }
+    if (trim((string)($c['tic_des'] ?? '')) !== '') { $peu[] = ['Real', $e($c['tic_cua1'])]; $txt[] = trim((string)$c['tic_des']); }
+    return ['ok' => 1, 'tit' => 'Z ' . (int)$c['num_z'] . ' · ' . pt_nomB((int)$c['tienda']), 'cap' => $cap, 'txt' => $txt, 'hd' => ['Hora', 'Moviment de caixa', 'Import'], 'ls' => $ls, 'peu' => $peu];
+}
 /** Detall d'un encàrrec: «botiga|any|doc» (títol i línies, sense telèfon ni imports). */
 function pt_encarrec(string $k): array {
     if (!preg_match('/^(\d+)\|(\d+)\|(\d+)$/', $k, $m)) return ['error' => 'Encàrrec no vàlid.'];
@@ -220,6 +274,7 @@ if ($f !== '') {
     try {
         if ($f === 'dades') json_out(pt_dades());
         if ($f === 'tiq') json_out(pt_tiquet((string)($_GET['k'] ?? '')));
+        if ($f === 'z') json_out(pt_z((string)($_GET['k'] ?? '')));
         if ($f === 'enc') json_out(pt_encarrec((string)($_GET['k'] ?? '')));
         if ($f === 'inc') json_out(pt_incidencia((int)($_GET['id'] ?? 0)));
         if ($f === 'inctanc' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') json_out(pt_inc_tancar((int)($_GET['id'] ?? 0), (string)($_GET['e'] ?? '')));
@@ -268,6 +323,9 @@ section .llista{flex:1;overflow-y:auto;min-height:0}
 .fila .x{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila .x small{color:#333}
 .fila .n{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.fila.zt{background:#e8e8e8;border-top:3px solid #555;border-bottom:3px solid #555;font-weight:700}
+.fila.zt:hover{background:#d6d6d6}
+dialog dl.peu{margin:.7em 0 0;padding-top:.5em;border-top:2px solid #555}
 .fila.inc{border-left:10px solid var(--v);background:var(--f);margin:.25em .5em;border-radius:8px;border-bottom:0}
 .fila.av[data-av]{cursor:pointer}
 .fila.av{cursor:default;border-left:10px solid var(--v);background:var(--f);margin:.25em .5em;border-radius:8px;border-bottom:0}
@@ -344,7 +402,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
 <dialog id="ddet"><div class="dcap"><h3 id="dtit"></h3><button type="button" id="dtan">✖ Tancar</button></div><div class="dcos" id="dcos"></div></dialog>
 <dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()">✖ Tancar</button></div><div class="dcos">
  <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>.</p>
- <p><b>Tiquets</b> (esquerra): a sobre es tria la botiga (o totes). Clica un tiquet per veure'n la capçalera i les línies.</p>
+ <p><b>Tiquets</b> (esquerra): a sobre es tria la botiga (o totes). Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
  <p><b>Encàrrecs</b> (dreta): tria botiga, <b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i a sota Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
  <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada 10 segons (el cercle del costat del rellotge s'omple fins al refresc). Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
@@ -417,12 +475,15 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     $('ven').innerHTML = h || '<p class="buit">Cap botiga amb vendes aquests dies.</p>';
     // tiquets
     $('tiq').innerHTML = d.tq.length ? d.tq.map(function (t) {
+      // 2.350 (l'usuari): la Z tancada, una línia a sobre de l'últim tiquet d'aquella Z
+      if (t.zt) return '<div class="fila zt" data-z="' + esc(t.k) + '"><span class="h">' + esc(t.h) + '</span><span class="x">🔒 <b>Z ' + t.z + ' tancada</b>' + (t.f ? ' el ' + esc(t.f) : '') + (est.tt === '0' ? ' · <small class="bt">' + esc(t.b) + '</small>' : '') + ' · ' + t.n + ' tiquets</span><span class="n">' + esc(t.t) + ' €</span></div>';
       return '<div class="fila" data-tiq="' + esc(t.k) + '"><span class="h">' + esc(t.h) + '</span><span class="x"><b>Z ' + t.k.split('|')[1] + '</b> · nº ' + t.d + (est.tt === '0' ? ' · <small class="bt">' + esc(t.b) + '</small>' : '') + (t.c ? ' · <small>' + esc(t.c) + '</small>' : '') + '</span><span class="n">' + esc(t.t) + ' €</span></div>';
     }).join('') : '<p class="buit">Cap tiquet avui.</p>';
     // 2.312 (l'usuari): amb una botiga triada, la Z en directe (la de l'últim tiquet) al costat del nom
-    var zs = {}; d.tq.forEach(function (t) { zs[t.k.split('|')[1]] = 1; });
-    var zTxt = est.tt !== '0' && d.tq.length ? 'Z ' + d.tq[0].k.split('|')[1] + ' · ' : '';
-    $('ttot').textContent = zTxt + d.tq.length + (d.tq.length >= 300 ? '+' : '') + ' tiquets' + (Object.keys(zs).length > 1 && est.tt !== '0' ? ' (' + Object.keys(zs).length + ' Z)' : '');
+    var tt = d.tq.filter(function (t) { return !t.zt; });
+    var zs = {}; tt.forEach(function (t) { zs[t.k.split('|')[1]] = 1; });
+    var zTxt = est.tt !== '0' && d.tq.length ? 'Z ' + (d.tq[0].zt ? d.tq[0].z + ' tancada' : d.tq[0].k.split('|')[1]) + ' · ' : '';
+    $('ttot').textContent = zTxt + tt.length + (tt.length >= 300 ? '+' : '') + ' tiquets' + (Object.keys(zs).length > 1 && est.tt !== '0' ? ' (' + Object.keys(zs).length + ' Z)' : '');
     // incidències + avisos
     h = d.i.map(function (x) { var c = CONC[x.c];
       return '<div class="fila inc" style="--v:' + c.v + ';--f:' + c.f + '" data-inc="' + x.id + '"><span class="x"><b>' + esc(x.n) + '</b>' + (x.b ? ' · ' + esc(x.b) : '') + '</span><span class="n" style="font-weight:400">' + esc(x.d) + '</span></div>';
@@ -459,7 +520,8 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
       if (d.ls && d.ls.length) {
         h += '<table><thead><tr>' + d.hd.map(function (x, i) { return '<th' + (i !== 1 ? ' class="n"' : '') + '>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>'
            + d.ls.map(function (l) { return '<tr>' + l.map(function (x, i) { return '<td' + (i !== 1 ? ' class="n"' : '') + '>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
-      } else if (d.hd) h += '<p class="buit">Sense línies.</p>';
+      } else if (d.hd) h += '<p class="buit">' + (d.peu ? 'Sense moviments de caixa.' : 'Sense línies.') + '</p>';
+      if (d.peu) h += '<dl class="peu">' + d.peu.map(function (c) { return '<dt>' + esc(c[0]) + '</dt><dd>' + esc(c[1]) + '</dd>'; }).join('') + '</dl>';
       if (d.inc) h += '<p class="itanc"><button type="button" data-inctanc="R" data-id="' + d.inc + '">✔ Resolta</button> <button type="button" data-inctanc="A" data-id="' + d.inc + '">✖ Anul·lar</button></p>'
                     + '<p><small>Posa avui com a data final i la incidència deixa de sortir.</small></p>';
       $('dcos').innerHTML = h;
@@ -476,7 +538,8 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
       fetch('?f=treu&k=' + encodeURIComponent(bt.dataset.treu), { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); })
         .then(function (d) { if (d.error) { $('dcos').innerHTML = '<p>' + esc(d.error) + '</p>'; return; } $('ddet').close(); carrega(); })
         .catch(function () { bt.disabled = false; $('dcos').insertAdjacentHTML('beforeend', '<p>Sense connexió amb el servidor.</p>'); }); return; }
-    var f = ev.target.closest('[data-tiq],[data-enc],[data-inc],[data-av]'); if (!f) return;
+    var f = ev.target.closest('[data-tiq],[data-enc],[data-inc],[data-av],[data-z]'); if (!f) return;
+    if (f.dataset.z) { detall('?f=z&k=' + encodeURIComponent(f.dataset.z)); return; }
     if (f.dataset.av) { $('dtit').textContent = 'Avís automàtic';
       $('dcos').innerHTML = '<p>' + esc(f.dataset.avtx) + '</p><p><button type="button" data-treu="' + esc(f.dataset.av) + '">🗑 Esborrar l\'avís</button></p><p><small>Es treu per avui a totes les pantalles. Si demà encara passa, tornarà a sortir.</small></p>';
       if (!$('ddet').hasAttribute('open')) $('ddet').showModal(); return; }
