@@ -41,7 +41,7 @@ function pt_dades(): array {
     $ven = []; $nou = fn(int $t) => ['t' => $t, 'n' => pt_nomB($t), 'imp' => 0.0, 'tiq' => 0, 'ult' => '', 'ant' => 0.0];
     foreach (array_keys($bots) as $t) $ven[$t] = $nou($t);
     try {
-        foreach (q('SELECT tienda, COUNT(*) n, SUM(COALESCE(tpv_tot, 0)) t, TIME_FORMAT(MAX(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i:%s') u FROM t21cab WHERE tpv_fec = ? AND tienda > 0 GROUP BY tienda', [$dv]) as $r) {
+        foreach (q("SELECT tienda, COUNT(*) n, SUM(COALESCE(tpv_tot, 0)) t, TIME_FORMAT(MAX(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i:%s') u FROM t21cab WHERE tpv_fec = ? AND tienda > 0 GROUP BY tienda", [$dv]) as $r) {
             $t = (int)$r['tienda']; $ven[$t] ??= $nou($t);
             $ven[$t]['imp'] = (float)$r['t']; $ven[$t]['tiq'] = (int)$r['n']; $ven[$t]['ult'] = substr(trim((string)$r['u']), 0, 8);   // 2.341 (l'usuari): amb els segons
         }
