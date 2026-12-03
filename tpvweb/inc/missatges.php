@@ -1,8 +1,10 @@
 <?php
 // TPV 3.93 (03/12/2026, l'usuari: «missatges als treballadors»): els missatges que l'Oficina posa a Botigues TPV › Missatge Caixer/a
-// (erpweb/missatges.php) surten a la CAIXA al treballador que atén, del dia «Del» al dia «Al», a totes les botigues o a la del missatge.
-// Ell prem LLEGIT (i hi pot escriure una resposta): queda a missatges_llegit (qui, botiga, quan, resposta) i ja no li torna a sortir.
-// Només les botigues que treballen a la base de l'empresa (directa_oficina). Taules a la base de l'empresa: missatges, missatges_adj, missatges_llegit.
+// (erpweb/missatges.php) surten a la CAIXA al treballador que atén, del dia «Del» al dia «Al». Queda a missatges_llegit (qui, botiga, quan,
+// resposta) i ja no li torna a sortir. Només les botigues que treballen a la base de l'empresa (directa_oficina).
+// 3.94 (l'usuari: «filtres per botiga, treballadors» · «un llegit, una resposta o una enquesta»): el missatge va a unes botigues (ties) i a uns
+// treballadors (trebs; buit = tots) i demana L Llegit, R Resposta (text obligatori) o E Enquesta (opcions; multi = diverses). El vot es pot
+// canviar mentre dura el missatge (botó 📩 de la caixa: tmsg_actuals).
 declare(strict_types=1);
 
 /** Base de l'empresa amb els missatges, o '' (botiga no directa, o l'Oficina encara no els ha fet servir). */
@@ -10,35 +12,51 @@ function tmsg_base(): string {
     static $b = null; if ($b !== null) return $b;
     $b = directa_oficina() ? base_empresa() : '';
     if ($b === '') return $b;
-    try { q("SELECT 1 FROM `$b`.missatges LIMIT 1"); q("SELECT 1 FROM `$b`.missatges_llegit LIMIT 1"); } catch (Throwable $e) { $b = ''; }
+    try { q("SELECT ties, trebs, tipus FROM `$b`.missatges LIMIT 1"); q("SELECT vots FROM `$b`.missatges_llegit LIMIT 1"); } catch (Throwable $e) { $b = ''; }
     return $b;
 }
 function tmsg_botiga(): int { return (int)($_SESSION['tienda_cod'] ?? 0); }
-/** Missatges d'avui per a aquesta botiga que el treballador $treb encara no ha llegit. */
-function tmsg_pendents(int $treb): array {
+/** Condició SQL «el missatge m va a aquesta botiga i a aquest treballador» + els seus paràmetres. */
+function tmsg_on(int $treb): array {
+    $b = tmsg_botiga();
+    return [" AND ((COALESCE(m.ties, '') = '' AND (m.tie = 0 OR m.tie = ?)) OR FIND_IN_SET(?, m.ties))"
+          . " AND (COALESCE(m.trebs, '') = '' OR FIND_IN_SET(?, m.trebs))", [$b, $b, $treb]];
+}
+function tmsg_fila(array $r): array {
+    $ops = array_values(array_filter(array_map('trim', preg_split('/\R/', (string)($r['opcions'] ?? '')) ?: []), fn($x) => $x !== ''));
+    return ['id' => (int)$r['id'], 'f1' => (string)$r['data_ini'], 'f2' => (string)$r['data_fi'], 'tit' => (string)$r['titol'], 'txt' => (string)$r['text'],
+            'adj' => (string)($r['adj_tip'] ?? ''), 'nom' => (string)($r['adj_nom'] ?? ''), 'tip' => in_array($r['tipus'] ?? '', ['L', 'R', 'E'], true) ? $r['tipus'] : 'L',
+            'ops' => $ops, 'multi' => (int)($r['multi'] ?? 0),
+            'll' => !empty($r['llegit']), 'resp' => (string)($r['resposta'] ?? ''), 'vots' => array_map('intval', array_filter(explode(',', (string)($r['vots'] ?? '')), 'strlen'))];
+}
+/** Missatges d'avui per a aquesta botiga i treballador. $tots = també els ja llegits (amb la resposta i el vot); si no, només els pendents. */
+function tmsg_llista(int $treb, bool $tots = false): array {
     $B = tmsg_base(); if ($B === '') return [];
+    [$w, $p] = tmsg_on($treb);
     try {
         $o = [];
-        foreach (q("SELECT m.id, m.data_ini, m.data_fi, m.titol, m.text, m.adj_tip, m.adj_nom FROM `$B`.missatges m
-                    WHERE m.data_ini <= CURDATE() AND m.data_fi >= CURDATE() AND (m.tie = 0 OR m.tie = ?)
-                      AND NOT EXISTS (SELECT 1 FROM `$B`.missatges_llegit l WHERE l.msg = m.id AND l.treb = ? AND (? <> 0 OR l.tie = ?))
-                    ORDER BY m.data_ini, m.id LIMIT 20", [tmsg_botiga(), $treb, $treb, tmsg_botiga()]) as $r)
-            $o[] = ['id' => (int)$r['id'], 'f1' => (string)$r['data_ini'], 'f2' => (string)$r['data_fi'], 'tit' => (string)$r['titol'], 'txt' => (string)$r['text'],
-                    'adj' => (string)($r['adj_tip'] ?? ''), 'nom' => (string)($r['adj_nom'] ?? '')];
+        foreach (q("SELECT m.*, l.llegit, l.resposta, l.vots FROM `$B`.missatges m
+                    LEFT JOIN `$B`.missatges_llegit l ON l.id = (SELECT MAX(x.id) FROM `$B`.missatges_llegit x WHERE x.msg = m.id AND x.treb = ? AND (? <> 0 OR x.tie = ?))
+                    WHERE m.data_ini <= CURDATE() AND m.data_fi >= CURDATE()" . $w . ($tots ? '' : ' AND l.id IS NULL') . "
+                    ORDER BY m.data_ini, m.id LIMIT 30", array_merge([$treb, $treb, tmsg_botiga()], $p)) as $r) $o[] = tmsg_fila($r);
         return $o;
     } catch (Throwable $e) { error_log('tpvweb missatges: ' . $e->getMessage()); return []; }
 }
-/** El missatge $id és d'aquesta botiga i ja ha començat (per servir-ne l'adjunt o marcar-lo llegit). */
-function tmsg_meu(int $id): bool {
-    $B = tmsg_base(); if ($B === '' || $id <= 0) return false;
-    try { return (bool)q1("SELECT 1 x FROM `$B`.missatges WHERE id = ? AND data_ini <= CURDATE() AND (tie = 0 OR tie = ?)", [$id, tmsg_botiga()]); }
-    catch (Throwable $e) { return false; }
+/** El missatge $id (si és d'aquesta botiga i del treballador, i ja ha començat), o null. $vigent = encara no s'ha acabat. */
+function tmsg_meu(int $id, ?int $treb = null, bool $vigent = false): ?array {
+    $B = tmsg_base(); if ($B === '' || $id <= 0) return null;
+    $b = tmsg_botiga();
+    $w = " AND ((COALESCE(m.ties, '') = '' AND (m.tie = 0 OR m.tie = ?)) OR FIND_IN_SET(?, m.ties))"; $p = [$id, $b, $b];
+    if ($treb !== null) { $w .= " AND (COALESCE(m.trebs, '') = '' OR FIND_IN_SET(?, m.trebs))"; $p[] = $treb; }
+    if ($vigent) $w .= ' AND m.data_fi >= CURDATE()';
+    try { return q1("SELECT m.* FROM `$B`.missatges m WHERE m.id = ? AND m.data_ini <= CURDATE()" . $w, $p); }
+    catch (Throwable $e) { return null; }
 }
-function tmsg_llegit(int $id, int $treb, string $nom, string $resposta): void {
+function tmsg_llegit(int $id, int $treb, string $nom, string $resposta, ?string $vots): void {
     $B = tmsg_base();
-    ex("INSERT INTO `$B`.missatges_llegit (msg, tie, treb, treb_nom, llegit, resposta) VALUES (?,?,?,?,NOW(),?)
-        ON DUPLICATE KEY UPDATE llegit = NOW(), treb_nom = VALUES(treb_nom), resposta = IF(VALUES(resposta) <> '', VALUES(resposta), resposta)",
-       [$id, tmsg_botiga(), $treb, mb_substr($nom, 0, 60), mb_substr($resposta, 0, 2000)]);
+    ex("INSERT INTO `$B`.missatges_llegit (msg, tie, treb, treb_nom, llegit, resposta, vots) VALUES (?,?,?,?,NOW(),?,?)
+        ON DUPLICATE KEY UPDATE llegit = NOW(), treb_nom = VALUES(treb_nom), resposta = IF(VALUES(resposta) <> '', VALUES(resposta), resposta), vots = COALESCE(VALUES(vots), vots)",
+       [$id, tmsg_botiga(), $treb, mb_substr($nom, 0, 60), mb_substr($resposta, 0, 2000), $vots]);
 }
 /** Envia l'adjunt (PDF / JPG / PNG) del missatge, si és d'aquesta botiga, i acaba. */
 function tmsg_adjunt(int $id): void {

@@ -37,7 +37,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     </div>
   </section>
   <section class="R">
-    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button>
+    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button>
     <b class="hdrBase" title="Botiga i base de dades amb què treballa aquest TPV (per vigilar-ho)"><?php
       // 2.71 (l'usuari): a la dreta de la primera fila, la botiga i la base de dades on treballa (la de l'empresa, si la botiga hi és; si no, la seva)
       if (es_multi()) { $bE = !empty($_SESSION['en_empresa']) ? base_empresa() : ''; echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($bE !== '' ? $bE : ($_SESSION['tienda_db'] ?? '?')) . (cfg('real') ? '' : ' · PROVES')); }
@@ -189,9 +189,11 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <div class="msgcap"><b>📩 MISSATGE DE L'OFICINA</b><span id="msgN"></span></div>
   <h2 id="msgTit"></h2><div class="msgdat" id="msgDat"></div>
   <div class="msgcos"><div id="msgTxt" class="msgtxt"></div><div id="msgAdj" class="msgadj"></div></div>
-  <label class="msgresp"><span>Resposta (si vols)</span><textarea id="msgResp" rows="2" maxlength="2000" autocomplete="off"></textarea></label>
+  <div class="msgenq" id="msgEnq"></div>
+  <label class="msgresp" id="msgRespL"><span>Escriu la resposta</span><textarea id="msgResp" rows="2" maxlength="2000" autocomplete="off"></textarea></label>
   <p class="msgerr" id="msgErr"></p>
   <div class="msgbot"><button type="button" id="msgOk">✔ LLEGIT</button><button type="button" class="sec" id="msgDesp">⏱ MÉS TARD</button></div>
+  <div class="msgllista" id="msgLl"></div>
 </div></div>
 <div class="modal" id="mInfo"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2 id="infTit"></h2><div id="infTxt" style="font-size:18px;line-height:1.4"></div></div></div>
 <div class="modal" id="mParc"><div class="box" style="width:min(560px,96vw)"><h2>Cobro parcial</h2><p>Marca lo que se cobra ahora. Lo demás queda <b>aparcado</b> para cobrarlo después.</p>
@@ -219,6 +221,13 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mMsg .msgresp{display:flex;flex-direction:column;gap:2px;font:600 16px system-ui,sans-serif;color:#000}#mMsg .msgresp textarea{font-size:20px;padding:6px;width:100%;box-sizing:border-box}
 #mMsg .msgerr{color:#b00020;font-weight:700;margin:0;min-height:0}
 #mMsg .msgbot{display:flex;gap:12px}#mMsg .msgbot button{flex:1;font:800 24px system-ui,sans-serif;padding:16px;border-radius:10px;cursor:pointer;color:#000}
+#mMsg .msgenq{display:flex;flex-wrap:wrap;gap:10px}#mMsg .msgenq:empty{display:none}
+#mMsg .msgenq p{width:100%;margin:0;font:600 16px system-ui,sans-serif;color:#000}
+#mMsg .msgenq button{flex:1 1 220px;font:700 20px system-ui,sans-serif;padding:14px;border-radius:10px;cursor:pointer;color:#000;background:linear-gradient(#fff,#ece6d7);border:3px solid #cfc8b3;text-align:left}
+#mMsg .msgenq button.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}
+#mMsg .msgllista{display:flex;flex-wrap:wrap;gap:8px}#mMsg .msgllista:empty{display:none}
+#mMsg .msgllista button{font:600 16px system-ui,sans-serif;padding:8px 12px;border-radius:8px;cursor:pointer;color:#000;background:#fff;border:2px solid #cfc8b3}
+#mMsg .msgllista button.on{border-color:#e0b000;background:#fff3c4}
 #mMsg #msgOk{background:linear-gradient(#e9f7ea,#c8e9cb);border:3px solid #2e7d32}#mMsg #msgDesp{background:linear-gradient(#fff,#ece6d7);border:3px solid #cfc8b3}
 /* 3.46: per llista / per icones / per teclat */
 .kbm .clivis{display:flex;gap:8px;margin:0 0 8px}.kbm .clivis button{flex:1;font:700 20px system-ui,sans-serif;padding:14px 8px;border:2px solid #9db6dc;border-radius:8px;background:#f3f8ff;cursor:pointer}
@@ -570,30 +579,51 @@ setInterval(miraCanvis, 75000);
 // 3.93 (03/12/2026, l'usuari: «missatges als treballadors, amb data, PDF o foto»): els missatges de l'Oficina (Botigues TPV › Missatge Caixer/a)
 // surten al treballador que atén: en obrir la caixa, en canviar qui atén i cada 2 minuts amb la caixa lliure. LLEGIT (amb resposta, si vol)
 // queda a l'Oficina i no li torna a sortir; MÉS TARD l'amaga 15 minuts.
-const MSG = {l: [], i: 0, treb: null, despres: {}};
+// 3.94 (l'usuari: «un llegit, una resposta o una enquesta»): m.tip L = només LLEGIT · R = ha d'escriure la resposta · E = tria opcions (m.multi: diverses).
+// El botó 📩 Missatges de dalt (si n'hi ha avui per a qui atén) els torna a obrir tots, també els llegits: a l'enquesta s'hi pot canviar el vot.
+const MSG = {l: [], i: 0, treb: null, despres: {}, revisa: false, vots: []};
 const dmyM = s => s ? String(s).slice(0, 10).split('-').reverse().join('/') : '';
+async function carregaMissatges(t) {
+  let r; try { r = await fetchT('api.php?a=missatges&tots=1&t=' + encodeURIComponent(t), {}, 10000); } catch (e) { return null; }
+  if (!r.ok) return null;
+  let d; try { d = await r.json(); } catch (e) { return null; }
+  if (!window.cajero || cajero.c !== t) return null;
+  $('btnMsg').hidden = !(d.m || []).length;
+  return d.m || [];
+}
 async function miraMissatges(forca) {
-  if (senseXarxa || !D || !window.cajero) return;
+  if (senseXarxa || !D || !window.cajero) { if ($('btnMsg')) $('btnMsg').hidden = true; return; }
   if (!forca && (lines.length || document.querySelector('.modal.on'))) return;
   if ($('mMsg').classList.contains('on')) return;
-  const t = cajero.c;
-  let r; try { r = await fetchT('api.php?a=missatges&t=' + encodeURIComponent(t), {}, 10000); } catch (e) { return; }
-  if (!r.ok) return;
-  let d; try { d = await r.json(); } catch (e) { return; }
-  if (!window.cajero || cajero.c !== t) return;
-  const ara = Date.now(), l = (d.m || []).filter(m => !(MSG.despres[t + '|' + m.id] > ara));
+  const t = cajero.c, tots = await carregaMissatges(t); if (!tots) return;
+  const ara = Date.now(), l = tots.filter(m => !m.ll && !(MSG.despres[t + '|' + m.id] > ara));
   if (!l.length) return;
   if (!forca && (lines.length || document.querySelector('.modal.on'))) return;
-  MSG.l = l; MSG.i = 0; MSG.treb = t; pintaMissatge(); open('mMsg');
+  if ($('mMsg').classList.contains('on')) return;
+  MSG.l = l; MSG.i = 0; MSG.treb = t; MSG.revisa = false; pintaMissatge(); open('mMsg');
 }
+$('btnMsg').onclick = async () => {
+  if (!window.cajero) return;
+  const t = cajero.c, tots = await carregaMissatges(t); if (!tots) { toast('Sin conexión con el servidor'); return; }
+  if (!tots.length) { toast('Avui no hi ha cap missatge per a tu'); return; }
+  MSG.l = tots; MSG.i = 0; MSG.treb = t; MSG.revisa = true; pintaMissatge(); open('mMsg');
+};
 function pintaMissatge() {
   const m = MSG.l[MSG.i]; if (!m) { shut('mMsg'); return; }
   $('msgN').textContent = MSG.l.length > 1 ? (MSG.i + 1) + ' de ' + MSG.l.length : '';
   $('msgTit').textContent = m.tit;
   const qui = (D.cajeros || []).find(c => c.c === MSG.treb);
-  $('msgDat').textContent = 'Del ' + dmyM(m.f1) + ' al ' + dmyM(m.f2) + (qui ? ' · per a ' + qui.n : '');
+  $('msgDat').textContent = 'Del ' + dmyM(m.f1) + ' al ' + dmyM(m.f2) + (qui ? ' · per a ' + qui.n : '') + (m.ll ? ' · ✔ ja llegit' : '');
   $('msgTxt').textContent = m.txt || ''; $('msgTxt').style.display = m.txt ? '' : 'none';
-  $('msgResp').value = ''; $('msgErr').textContent = '';
+  $('msgResp').value = m.resp || ''; $('msgErr').textContent = '';
+  $('msgRespL').style.display = m.tip === 'R' ? '' : 'none';
+  MSG.vots = (m.vots || []).slice();
+  $('msgEnq').innerHTML = m.tip === 'E' ? '<p>' + (m.multi ? 'Tria una o diverses opcions:' : 'Tria una opció:') + '</p>' + m.ops.map((o, i) => `<button type="button" data-v="${i}" class="${MSG.vots.includes(i) ? 'on' : ''}">${MSG.vots.includes(i) ? '☑' : '☐'} ${esc(o)}</button>`).join('') : '';
+  $('msgOk').textContent = m.tip === 'E' ? (m.ll ? '✔ CANVIAR EL VOT' : '✔ VOTAR') : (m.tip === 'R' ? '✔ ENVIAR RESPOSTA' : '✔ LLEGIT');
+  $('msgOk').style.display = m.ll && m.tip === 'L' ? 'none' : '';
+  $('msgDesp').textContent = MSG.revisa ? '✖ TANCAR' : '⏱ MÉS TARD';
+  // revisant: la llista dels missatges d'avui per anar a qualsevol
+  $('msgLl').innerHTML = MSG.revisa && MSG.l.length > 1 ? MSG.l.map((x, i) => `<button type="button" data-i="${i}" class="${i === MSG.i ? 'on' : ''}">${x.ll ? '✔' : '📩'} ${esc(x.tit)}</button>`).join('') : '';
   const a = $('msgAdj'), u = 'api.php?a=missatge_adj&id=' + m.id;
   if (m.adj === 'jpg' || m.adj === 'png') a.innerHTML = `<img src="${u}" alt="">`;
   else if (m.adj === 'pdf') { a.innerHTML = '<div id="msgPdf">Carregant el PDF…</div>'; pintaPdfMsg(u, m.id); }
@@ -617,17 +647,27 @@ async function pintaPdfMsg(u, id) {
     }
   } catch (e) { const b = box(); if (b) b.innerHTML = 'No es pot ensenyar el PDF en aquesta pantalla. <a href="' + u + '" target="_blank" rel="noopener">📄 OBRIR EL PDF</a>'; }
 }
-const msgSeguent = () => { MSG.i++; if (MSG.i < MSG.l.length) pintaMissatge(); else shut('mMsg'); };
+const msgSeguent = () => { if (MSG.revisa) { shut('mMsg'); return; } MSG.i++; if (MSG.i < MSG.l.length) pintaMissatge(); else shut('mMsg'); };
+$('msgEnq').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const m = MSG.l[MSG.i], v = +b.dataset.v;
+  if (m.multi) MSG.vots = MSG.vots.includes(v) ? MSG.vots.filter(x => x !== v) : MSG.vots.concat(v); else MSG.vots = [v];
+  $('msgEnq').querySelectorAll('[data-v]').forEach(x => { const on = MSG.vots.includes(+x.dataset.v); x.classList.toggle('on', on); x.textContent = (on ? '☑ ' : '☐ ') + m.ops[+x.dataset.v]; });
+  $('msgErr').textContent = ''; };
+$('msgLl').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; MSG.i = +b.dataset.i; pintaMissatge(); };
 $('msgOk').onclick = async () => {
   const m = MSG.l[MSG.i]; if (!m) return;
+  const resp = $('msgResp').value.trim();
+  if (m.tip === 'R' && !resp) { $('msgErr').textContent = 'Escriu la resposta.'; $('msgResp').focus(); return; }
+  if (m.tip === 'E' && !MSG.vots.length) { $('msgErr').textContent = 'Tria una opció.'; return; }
   $('msgOk').disabled = true;
-  const j = await apiPost('missatge_llegit', {id: m.id, t: MSG.treb, resposta: $('msgResp').value.trim()});
+  const j = await apiPost('missatge_llegit', {id: m.id, t: MSG.treb, resposta: m.tip === 'R' ? resp : '', vots: m.tip === 'E' ? MSG.vots : []});
   $('msgOk').disabled = false;
   if (!j || j.error) { $('msgErr').textContent = (j && j.error) || 'No s\'ha pogut desar.'; return; }
-  toast('Missatge llegit' + ($('msgResp').value.trim() ? ' i resposta enviada' : ''));
+  toast(m.tip === 'E' ? (m.ll ? 'Vot canviat' : 'Vot desat') : (m.tip === 'R' ? 'Resposta enviada' : 'Missatge llegit'));
+  m.ll = true; m.vots = MSG.vots.slice(); m.resp = m.tip === 'R' ? resp : m.resp;
+  if (MSG.revisa) { pintaMissatge(); return; }
   msgSeguent();
 };
-$('msgDesp').onclick = () => { const m = MSG.l[MSG.i]; if (m) MSG.despres[MSG.treb + '|' + m.id] = Date.now() + 15 * 60000; msgSeguent(); };
+$('msgDesp').onclick = () => { const m = MSG.l[MSG.i]; if (m && !MSG.revisa) MSG.despres[MSG.treb + '|' + m.id] = Date.now() + 15 * 60000; msgSeguent(); };
 setInterval(() => miraMissatges(false), 120000);
 
 // ---------- carga ----------

@@ -15,7 +15,22 @@ function msg_taules(): void {
         ex('CREATE TABLE IF NOT EXISTS missatges_llegit (id INT NOT NULL AUTO_INCREMENT, msg INT NOT NULL, tie INT NOT NULL DEFAULT 0, treb INT NOT NULL DEFAULT 0,
             treb_nom VARCHAR(60) NULL, llegit DATETIME NULL, resposta TEXT NULL, PRIMARY KEY (id), UNIQUE KEY (msg, treb, tie), KEY (llegit)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     } catch (Throwable $e) { error_log('erpweb missatges taules: ' . $e->getMessage()); }
+    // 2.349 (03/12/2026, l'usuari: «filtres per botiga, treballadors» · «vull tenir un llegit, una resposta o una enquesta»):
+    // ties = botigues a qui va («1,3»; buit = totes) · trebs = treballadors a qui va (codis; buit = tots) · tipus L llegit / R resposta / E enquesta
+    // opcions = les de l'enquesta, una per línia · multi = s'hi poden triar diverses · missatges_llegit.vots = les triades («0,2», número de línia)
+    try {
+        if (!q1("SHOW COLUMNS FROM missatges LIKE 'ties'")) {
+            ex("ALTER TABLE missatges ADD COLUMN ties VARCHAR(1000) NULL, ADD COLUMN trebs VARCHAR(2000) NULL, ADD COLUMN tipus CHAR(1) NULL, ADD COLUMN opcions TEXT NULL, ADD COLUMN multi TINYINT NOT NULL DEFAULT 0");
+            ex("UPDATE missatges SET ties = tie WHERE tie <> 0");
+        }
+        if (!q1("SHOW COLUMNS FROM missatges_llegit LIKE 'vots'")) ex('ALTER TABLE missatges_llegit ADD COLUMN vots VARCHAR(200) NULL');
+    } catch (Throwable $e) { error_log('erpweb missatges columnes: ' . $e->getMessage()); }
 }
+const MSG_TIPUS = ['L' => ['✔', 'Llegit'], 'R' => ['✍', 'Resposta'], 'E' => ['📊', 'Enquesta']];
+/** Les opcions de l'enquesta (llista de textos). */
+function msg_opcions(?string $o): array { return array_values(array_filter(array_map('trim', preg_split('/\R/', (string)$o) ?: []), fn($x) => $x !== '')); }
+/** «1,3,7» → [1, 3, 7] */
+function msg_llista(?string $s): array { return array_values(array_filter(array_map('intval', explode(',', (string)$s)), fn($x) => $x > 0)); }
 /** Què és el fitxer DE VERITAT (pels primers bytes): 'pdf', 'jpg', 'png' o null. */
 function msg_tipus_real(string $fit): ?string {
     $c = (string)@file_get_contents($fit, false, null, 0, 8);

@@ -48,18 +48,30 @@ if ($a === 'missatges' || $a === 'missatge_llegit' || $a === 'missatge_adj') {
     require_once __DIR__ . '/inc/missatges.php';
     if ($a === 'missatge_adj') { session_write_close(); tmsg_adjunt((int)($_GET['id'] ?? 0)); }
     $treb = (int)($_GET['t'] ?? 0);
+    $m = null; $vots = null;
     if ($a === 'missatge_llegit') {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'Método no válido.'], 405);
         csrf_check();
         $in = json_decode(file_get_contents('php://input'), true) ?: [];
         $id = (int)($in['id'] ?? 0); $treb = (int)($in['t'] ?? 0);
-        if (!tmsg_meu($id)) json_out(['error' => 'Aquest missatge no és d\'aquesta botiga.'], 400);
+        $m = tmsg_meu($id, $treb, true);
+        if (!$m) json_out(['error' => 'Aquest missatge ja no és per a tu (o ja s\'ha acabat).'], 400);
     }
     // el treballador ha de ser un caixer/a d'aquesta botiga (o 0: sense ningú triat)
     $nom = '';
     if ($treb) { $c = array_values(array_filter(lista_cajeros(), fn($x) => (int)$x['c'] === $treb)); if (!$c) json_out(['error' => 'Dependienta no válida.'], 400); $nom = (string)$c[0]['n']; }
-    if ($a === 'missatges') { session_write_close(); json_out(['ok' => true, 'm' => tmsg_pendents($treb)]); }
-    try { tmsg_llegit($id, $treb, $nom, trim((string)($in['resposta'] ?? ''))); }
+    if ($a === 'missatges') { session_write_close(); json_out(['ok' => true, 'm' => tmsg_llista($treb, !empty($_GET['tots']))]); }
+    // 3.94: Resposta = text obligatori · Enquesta = una opció (o diverses si multi), números de les opcions
+    $resposta = trim((string)($in['resposta'] ?? ''));
+    if ($m['tipus'] === 'R' && $resposta === '') json_out(['error' => 'Escriu la resposta.'], 400);
+    if ($m['tipus'] === 'E') {
+        $nOps = count(array_filter(array_map('trim', preg_split('/\R/', (string)$m['opcions']) ?: []), fn($x) => $x !== ''));
+        $vs = array_values(array_unique(array_filter(array_map('intval', (array)($in['vots'] ?? [])), fn($i) => $i >= 0 && $i < $nOps))); sort($vs);
+        if (!$vs) json_out(['error' => 'Tria una opció.'], 400);
+        if (empty($m['multi']) && count($vs) > 1) json_out(['error' => 'Només es pot triar una opció.'], 400);
+        $vots = implode(',', $vs);
+    }
+    try { tmsg_llegit($id, $treb, $nom, $resposta, $vots); }
     catch (Throwable $e) { error_log('tpvweb missatge_llegit: ' . $e->getMessage()); json_out(['error' => 'No se ha podido guardar.'], 500); }
     json_out(['ok' => true]);
 }
