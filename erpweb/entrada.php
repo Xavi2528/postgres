@@ -268,6 +268,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
   </div>
  </form>
  <p class="entmut">Si no saps el número del terminal, toca «Demanar entrada»: l'Oficina rebrà l'avís. · v<?= h(ERP_VERSION) ?></p>
+ <?php // 2.338: la PDA del magatzem no és un terminal: entra directament amb el codi del treballador ?>
+ <a class="entsec" href="pda.php" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box">📦 PDA del magatzem</a>
  <p class="entmut" id="entPant"></p>
  <dialog id="entDemD" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:420px"><form method="post" autocomplete="off">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="demanar"><input type="hidden" name="agpc" class="agpc">
@@ -284,6 +286,9 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
   <p class="entmut" style="margin:0 0 10px">Apunta-te-la: la demanarà cada dia.</p><button type="button" class="entbtn" id="entFinB">Entrar ⏎</button></div></div>
  <script>
  (function () {
+   // 2.338 (l'usuari: PDA de 320×534 «solo pide terminal sin teclado ni nada»): navegadors antics sense PointerEvent ni closest()
+   if (!Element.prototype.closest) Element.prototype.closest = function (s) { var e = this, m = e.matches || e.webkitMatchesSelector || e.msMatchesSelector; while (e && e.nodeType === 1) { if (m.call(e, s)) return e; e = e.parentElement; } return null; };
+   var PD = window.PointerEvent ? 'pointerdown' : ('ontouchstart' in window ? 'touchstart' : 'mousedown');
    var f = document.getElementById('entF'), ter = document.getElementById('entTer'), cl = document.getElementById('entClau'), pin = document.getElementById('entPin');
    var tactil = window.matchMedia && matchMedia('(pointer: coarse)').matches;
    // 2.269: també tauletes que diuen «ratolí» (Windows) → es mira si la pantalla és tàctil
@@ -299,10 +304,10 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
      document.body.style.paddingBottom = (pin.offsetHeight + 12) + 'px'; i.scrollIntoView({block: 'center'}); }
    function tanca() { pin.classList.add('amagat'); document.body.style.paddingBottom = ''; }
    // tocar el camp amb el dit obre el teclat numèric; ✖ el tanca
-   [ter, cl].forEach(function (i) { i.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' || lletres) return; obre(i); }); });
+   [ter, cl].forEach(function (i) { i.addEventListener(PD, function (e) { if (e.pointerType === 'mouse' || (PD === 'mousedown' && !toc) || lletres) return; obre(i); }); });
    ter.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); marca(cl); cl.focus(); } }, true);
    cl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); f.requestSubmit ? f.requestSubmit() : f.submit(); } }, true);
-   pin.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); var v = b.dataset.k;
+   pin.addEventListener(PD, function (e) { var b = e.target.closest ? e.target.closest('[data-k]') : null; if (!b) return; e.preventDefault(); var v = b.getAttribute('data-k');
      if (v === 'x') { tanca(); camp.blur(); return; }
      if (v === 'ok') { if (camp === ter) { marca(cl); cl.focus({preventScroll: true}); return; } f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
      camp.value = v === 'del' ? camp.value.slice(0, -1) : camp.value + v; camp.focus({preventScroll: true}); });
