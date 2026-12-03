@@ -24,8 +24,12 @@ function botigues(): array {
 }
 /** Botigues amb la caixa oberta a la base de l'empresa (tenen una Z oberta a T23SAL): les altres surten en vermell. */
 function botigues_obertes(): array {
-    try { return array_map('intval', array_column(q('SELECT DISTINCT tienda FROM t23sal WHERE tienda > 0'), 'tienda')); }
-    catch (Throwable $e) { error_log('erpweb botigues_obertes: ' . $e->getMessage()); return []; }
+    $o = [];
+    try { $o = array_map('intval', array_column(q('SELECT DISTINCT tienda FROM t23sal WHERE tienda > 0'), 'tienda')); }
+    catch (Throwable $e) { error_log('erpweb botigues_obertes: ' . $e->getMessage()); }
+    // 2.334: les que porten dades del tpvwin (conexion_fleca360 donat d'alta) també treballen amb l'Oficina
+    try { foreach (q('SELECT DISTINCT botiga FROM tpvwin_agent WHERE token_h IS NOT NULL') as $r) $o[] = (int)$r['botiga']; } catch (Throwable $e) {}
+    return array_values(array_unique($o));
 }
 // Efectiu que ha entrat a caixa per un tiquet (com el tpvweb: si ha pagat una part amb una altra forma, només l'efectiu)
 // (tiquet en negatiu amb forma = devolució: els diners surten pel moviment de sortida, el tiquet no toca l'efectiu; tpvweb 1.92)
@@ -63,7 +67,10 @@ if ($api) {
         // (el tpvweb reserva a T24CIE el número de la Z oberta amb num_fec buit: això NO vol dir que estigui tancada)
         if (!$Z) $Z = $zKey(q1('SELECT h.`any` y, h.tpv_z z FROM t21cab h JOIN t23sal s ON s.tienda = h.tienda AND s.`any` = h.`any` AND s.num_z = h.tpv_z WHERE h.tienda = ? ORDER BY h.`any` DESC, h.tpv_z DESC LIMIT 1', [$tda]))
                     ?? $zKey(q1('SELECT `any` y, num_z z FROM t23sal WHERE tienda = ? ORDER BY `any` DESC, num_z LIMIT 1', [$tda]))
-                    ?? $zKey(q1('SELECT `any` y, num_z z FROM t24cie WHERE tienda = ? AND num_fec IS NOT NULL ORDER BY `any` DESC, num_z DESC LIMIT 1', [$tda]));
+                    // 2.334 (03/12/2026, l'usuari: «el dia a dia botigues no se pone ni se está actualizando»): les botigues del tpvwin
+                    // (programa conexion_fleca360) no porten T23SAL: la Z oberta és la dels tiquets més nous, si és posterior a l'última tancada
+                    ?? $zKey(q1('SELECT y, z FROM (SELECT `any` y, tpv_z z FROM t21cab WHERE tienda = ? UNION SELECT `any`, num_z FROM t24cie WHERE tienda = ? AND num_fec IS NOT NULL) x
+                                 ORDER BY y DESC, z DESC LIMIT 1', [$tda, $tda]));
         if (!$Z) json_out(['ok' => 1, 'buit' => 1, 'tics' => [], 'caixes' => []]);
         // terminal: el número (tpv_term de les línies; tpvweb 1.68+) o, si no n'hi ha, el nom (tpv_win)
         // tpvweb 2.44+: els tiquets fets SENSE CONNEXIÓ porten a tpw_tic_uuid la referència del paper (T2-OFF-0015) i quan es van fer
