@@ -7,6 +7,7 @@ require __DIR__ . '/inc/rejilles.php';   // Agenda Telefònica editable
 require __DIR__ . '/inc/obrador.php';    // proveïdors d'obrador: sèrie F, sense factures, magatzem (g_alm)
 require_login();
 prov_alm_columna();
+obr_dep_taula();   // 2.365: departaments de l'obrador
 
 const CAMPS_PROV = [
     // capçalera
@@ -43,6 +44,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // Proveïdor nou (s'ha escrit un codi que no existia): es dona d'alta en desar, com FACWIN
             if (!$existeix) ex("INSERT INTO proveed (g_cod, g_des, g_nom, g_al, cli_serie) VALUES (?,?,?,?,'A')", [$cod, mb_substr($raz, 0, 40), mb_substr($raz, 0, 40), date('Y-m-d')]);
             f_guardar('proveed', CAMPS_PROV, 'g_cod = ?', [$cod]);            if (!empty($_POST['rej_prov'])) agenda_desar(2, $cod, (string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [$cod])['g_des'] ?? ''), null);
+            if (!empty($_POST['rej_dep'])) obr_deps_desar($cod, (array)($_POST['dep'] ?? []));   // 2.365: departaments de l'obrador
             db()->commit();
             if (!empty($_POST['seguent'])) { header('Location: proveidors.php?desat=' . $cod); exit; }   // Esc → desar: torna a la pantalla en blanc
             $msg = $existeix ? 'Proveïdor desat.' : 'Proveïdor donat d\'alta.';
@@ -118,8 +120,25 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
 </div>
 <?php if ($f):
     $impresos = f_opciones('gimpres');
-    echo f_pestanyes(['df' => 'Dades Factura', 'ag' => 'Agenda Telefònica', 'fo' => 'Format Documents', 'fa' => 'Factura', 'gr' => 'Gràfic']);
+    // 2.365: si és obrador (casella Obrador + sèrie F), pestanya Departaments
+    $esObr = !$buida && !empty($f['g_ob']) && strtoupper(trim((string)($f['cli_serie'] ?? ''))) === SERIE_OBRADOR;
+    echo f_pestanyes(['df' => 'Dades Factura'] + ($esObr ? ['dp' => 'Departaments'] : []) + ['ag' => 'Agenda Telefònica', 'fo' => 'Format Documents', 'fa' => 'Factura', 'gr' => 'Gràfic']);
 ?>
+<?php if ($esObr): $grA = f_opciones('gart'); $deps = $altaNova ? [] : obr_deps($cod); $deps[] = ['id' => 0, 'cod' => '', 'des' => '', 'gart' => []]; ?>
+<section id="dp" class="pest" role="tabpanel" hidden>
+  <input type="hidden" name="rej_dep" value="1">
+  <p class="ajuda"><?= h(t("Departaments de l'obrador (Pastisseria, Forn, Brioixeria...). Marca quins grups d'article fa cada un (cap marcat = tots): l'Ordre de producció es pot treure per departament. L'última fila és per donar-ne d'alta un de nou.")) ?></p>
+  <div class="rej"><table class="tdep"><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Grups d\'article')) ?></th><th><?= h(t('Treure')) ?></th></tr></thead><tbody>
+  <?php foreach ($deps as $i => $d): $nou1 = $d['id'] === 0; ?>
+   <tr<?= $nou1 ? ' class="dnou"' : '' ?>><td class="n"><input type="hidden" name="dep[<?= $i ?>][id]" value="<?= (int)$d['id'] ?>"><input name="dep[<?= $i ?>][cod]" value="<?= h((string)$d['cod']) ?>" inputmode="numeric" class="n" style="width:6ch"<?= $nou1 ? ' placeholder="' . h(t('nou')) . '"' : '' ?>></td>
+    <td><input name="dep[<?= $i ?>][des]" value="<?= h($d['des']) ?>" maxlength="40" style="width:24ch"<?= $nou1 ? ' placeholder="' . h(t('Nou departament')) . '"' : '' ?>></td>
+    <td><div class="dgart"><?php foreach ($grA as $k => $v) echo '<label><input type="checkbox" name="dep[' . $i . '][gart][]" value="' . h((string)$k) . '"' . (in_array((int)$k, $d['gart'], true) ? ' checked' : '') . '> ' . h($k . ' ' . $v) . '</label>'; ?></div></td>
+    <td class="ic"><?= $nou1 ? '' : '<input type="checkbox" name="dep[' . $i . '][x]" value="1" title="' . h(t('Treure')) . '">' ?></td></tr>
+  <?php endforeach; ?>
+  </tbody></table></div>
+  <style>.tdep td{vertical-align:top}.tdep .dgart{display:flex;flex-wrap:wrap;gap:2px 12px;max-width:620px}.tdep .dgart label{white-space:nowrap;color:#000}.tdep tr.dnou{background:#f4fbf4}</style>
+</section>
+<?php endif; ?>
 <section id="df" class="pest" role="tabpanel"><div class="dues"><div>
   <div class="fila"><?= f_chk('g_ob', 'Obrador', $f) ?><?= f_sel('g_alm', 'Magatzem', $f, f_opciones('almacen', 'g_cod', 'g_des'), true) ?><?= f_chk('g_req', 'R.Equivalència', $f) ?></div>
   <p class="ajuda"><?= h(t("Magatzem: on entra el que es compra a aquest proveïdor (i, si és d'obrador, el de la fabricació). És OBRADOR només amb la casella Obrador i la Sèrie F: llavors no pot tenir factures.")) ?></p>

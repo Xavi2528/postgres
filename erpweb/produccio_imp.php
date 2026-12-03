@@ -17,6 +17,16 @@ if (($g['m'] ?? '') === 'ord') {
     $w = ['c.`any` = ?', 'c.alb_fec = ?']; $p = [(int)substr($des, 0, 4), $des];
     series_filtre($g, 'c.alb_serie', $w, $p);
     if (($g['gart'] ?? '') !== '') { $w[] = 'ap.art_gru = ?'; $p[] = (int)$g['gart']; }
+    // 2.365: departament de l'obrador → els seus grups d'article (cap = tots) i, si no s'ha triat obrador, el seu obrador
+    $dep = null;
+    if ((int)($g['pdep'] ?? 0) > 0) {
+        require_once __DIR__ . '/inc/obrador.php';
+        foreach (obr_deps() as $d) if ($d['id'] === (int)$g['pdep']) $dep = $d;
+        if ($dep) {
+            if ((int)($g['pob'] ?? 0) <= 0) $g['pob'] = $dep['prov'];
+            if ($dep['gart']) { $w[] = 'ap.art_gru IN (' . implode(',', array_fill(0, count($dep['gart']), '?')) . ')'; array_push($p, ...$dep['gart']); }
+        }
+    }
     // 2.363: «Obrador» = proveïdor amb la casella Obrador i la sèrie F (Aiguafreda, Riera...): l'article de producció el té com a proveïdor
     // (fitxa de l'article › Proveïdors, artprov) o ja l'ha fabricat aquest obrador (Fabricació: albarà de compra sèrie F d'aquest proveïdor)
     if ((int)($g['pob'] ?? 0) > 0) {
@@ -49,7 +59,7 @@ if (($g['m'] ?? '') === 'ord') {
     $cols = '<colgroup><col style="width:14mm"><col><col style="width:40mm"><col style="width:22mm"><col style="width:22mm"></colgroup><thead><tr><th>' . h(t('Art.')) . '</th><th>' . h(t('Descripció')) . '</th><th class="n">' . h(t('Envasos')) . '</th><th class="n">Kg</th><th class="n">' . h(t('Unitats')) . '</th></tr></thead>';
     $dia = date('d/m/Y', strtotime($des)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($des))]);
     $emp = ficha_empresa();
-    $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h($dia) . '</span></div><div class="lsub">' . date('d/m/Y H:i') . ' · ' . h(t('Grup Article')) . ': ' . h($nomG('gart', $g['gart'] ?? '')) . ' · ' . h(t('Obrador')) . ': ' . h((int)($g['pob'] ?? 0) > 0 ? (int)$g['pob'] . ' - ' . (string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$g['pob']])['g_des'] ?? '') : t('Tots')) . '</div>'
+    $cap = fn(int $n) => '<div class="lcap"><h1>' . h($titol) . '</h1><span class="rang">' . h($dia) . '</span></div><div class="lsub">' . date('d/m/Y H:i') . ' · ' . h(t('Grup Article')) . ': ' . h($nomG('gart', $g['gart'] ?? '')) . ' · ' . h(t('Obrador')) . ': ' . h((int)($g['pob'] ?? 0) > 0 ? (int)$g['pob'] . ' - ' . (string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$g['pob']])['g_des'] ?? '') : t('Tots')) . ($dep ? ' · ' . h(t('Departament')) . ': ' . h($dep['cod'] . ' - ' . $dep['des']) : '') . '</div>'
         . '<div class="lemp"><b>' . h(mb_substr((string)($emp['em_nom'] ?? ''), 0, 22)) . '</b></div><div class="lpag">' . h(t('Pag.')) . ' ' . $n . '</div><table class="ll">' . $cols . '<tbody>';
     $files = [];
     foreach ($arts as $a => $x) {

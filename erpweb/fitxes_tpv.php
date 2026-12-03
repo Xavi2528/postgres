@@ -27,7 +27,7 @@ const FT = [
     'gfcli' => FG + ['titol' => 'Grup Factura Client', 'taula' => 'gcliven', 'ic' => '📑', 'grup' => 'gen', 'usos' => [['clients', 'cli_ven', 'clients']]],
     'ruta'  => FG + ['titol' => 'Ruta', 'taula' => 'gruta', 'ic' => '🚚', 'grup' => 'tra', 'usos' => [['clients', 'cli_rut', 'clients']]],   // 2.94: apartat Transports
     'gcli'  => FG + ['titol' => 'Grup Client', 'taula' => 'gclien', 'ic' => '👥', 'grup' => 'gen', 'usos' => [['clients', 'cli_gcli', 'clients']]],
-    'gfab'  => FG + ['titol' => 'Centre Fabricació', 'taula' => 'gfab', 'ic' => '🏭', 'grup' => 'tra',   // 2.94: apartat Transports
+    'gfab'  => FG + ['titol' => 'Centre Fabricació', 'taula' => 'gfab', 'ic' => '🏭', 'grup' => 'cap',   // 2.94: apartat Transports · 2.365 (l'usuari: «els centres de fabricació a grups generals es pot anular»): fora de l'índex (ara hi ha els Departaments de l'obrador)
                      'usos' => [['articles', 'art_cfab', 'articles'], ['alblin', 'lin_cfab', 'línies d\'albarans'], ['terminal', 'em_fab', 'terminals']]],
     'gtipo' => FG + ['titol' => 'Tipus Article', 'taula' => 'gtipo', 'ic' => '🔖', 'grup' => 'gen', 'usos' => [['articles', 'art_mod', 'articles'], ['alblin', 'lin_mod', 'línies d\'albarans']]],
     // 1.92 (l'usuari, 24/11/2026): fitxa de MAGATZEMS (com FACWIN Galm); cada proveïdor treballa amb un (proveed.g_alm)

@@ -826,6 +826,10 @@ return [
     'Per esborrar cal la llave maestra.' => 'Para borrar hace falta la llave maestra.',
     // 2.354
     'Esborrar el missatge' => 'Borrar el mensaje', 'També s\'esborra qui l\'ha llegit i les respostes. No es pot desfer. Cal la llave maestra.' => 'También se borra quién lo ha leído y las respuestas. No se puede deshacer. Hace falta la llave maestra.',
+    // 2.365
+    'Departaments' => 'Departamentos', 'Nou departament' => 'Nuevo departamento', 'Grups d\'article' => 'Grupos de artículo', 'posa el nom.' => 'pon el nombre.',
+    "Departaments de l'obrador (Pastisseria, Forn, Brioixeria...). Marca quins grups d'article fa cada un (cap marcat = tots): l'Ordre de producció es pot treure per departament. L'última fila és per donar-ne d'alta un de nou."
+        => 'Departamentos del obrador (Pastelería, Horno, Bollería...). Marca qué grupos de artículo hace cada uno (ninguno marcado = todos): la Orden de producción se puede sacar por departamento. La última fila es para dar de alta uno nuevo.',
     // 2.353
     'Tots els missatges fets' => 'Todos los mensajes hechos', 'Toca un missatge per veure\'l i modificar-lo.' => 'Toca un mensaje para verlo y modificarlo.', 'Modificar' => 'Modificar',
 ];

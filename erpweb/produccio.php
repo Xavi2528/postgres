@@ -21,6 +21,12 @@ if (in_array($_GET['m'] ?? '', ['', 'ord'], true)) {
  <?php // 2.363 (l'usuari: «no és grup d'obrador, és obrador» · «l'obrador és un proveïdor que té marcat Obrador i la sèrie és la F»): Aiguafreda, Riera...
        require_once __DIR__ . '/inc/obrador.php'; $obs = []; try { $obs = prov_obradors(); } catch (Throwable $e) {} ?>
  <label class="c"><span><?= h(t('Obrador')) ?></span><select name="pob"><option value=""><?= h(t('Tots')) ?></option><?php foreach ($obs as $o) echo '<option value="' . $o['c'] . '">' . h($o['c'] . ' - ' . $o['d']) . '</option>'; ?></select></label>
+ <?php // 2.365: departament de l'obrador (Proveïdors › Departaments): només els seus grups d'article ?>
+ <label class="c"><span><?= h(t('Departament')) ?></span><select name="pdep"><option value=""><?= h(t('Tots')) ?></option><?php foreach (obr_deps() as $d) echo '<option value="' . $d['id'] . '" data-ob="' . $d['prov'] . '">' . h($d['provd'] . ' › ' . $d['cod'] . ' - ' . $d['des']) . '</option>'; ?></select></label>
+ <script>(function () { var f = document.getElementById('fitxa'), o = f.elements.pob, d = f.elements.pdep;
+   function filtra() { var v = o.value; Array.prototype.forEach.call(d.options, function (x) { if (!x.value) return; var ok = !v || x.dataset.ob === v; x.hidden = !ok; x.disabled = !ok; });
+     if (d.selectedOptions[0] && d.selectedOptions[0].disabled) d.value = ''; }
+   o.addEventListener('change', filtra); filtra(); })();</script>
  <p class="mut"><?= h(t('Els articles dels albarans d\'aquest dia, sumats per l\'equivalent de producció: envasos, kg i unitats. En blanc = tots.')) ?></p>
 </div>
 </form>
