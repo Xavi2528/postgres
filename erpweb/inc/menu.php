@@ -42,7 +42,9 @@ const MENUS = [
                                       ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova'], '-',
                        ['Clients', null, 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'],
                        ['Promocions TPV', null, 'nova']],
-    'Producció' => [['Llistat de Producció', 'produccio.php'],   // 2.360: obre l'Ordre de producció; el llistat d'abans és la icona Estadística ['Estadística Producció', 'fabricacio.php?m=est'], ['Informació Article', 'fabricacio.php?m=info'], '-',
+    // 2.360: Llistat de Producció obre l'Ordre de producció; el llistat d'abans és la icona Estadística (amb dos períodes)
+    // 2.361 (l'usuari: «es pot anul·lar llistat d'estadístiques»): Estadística Producció (fabricacio.php?m=est) treta del menú
+    'Producció' => [['Llistat de Producció', 'produccio.php'], ['Informació Article', 'fabricacio.php?m=info'], '-',
                     ['Llistat de Repartiment', 'produccio.php?m=rep'], ['Llistat Càrrega Vehicle', 'fabricacio.php?m=car'], '-',
                     ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], ['Llistat Incidències', 'fabricacio.php?m=inc'], '-',
                     ['Imprimir Etiqueta', 'etiquetes.php'], '-',

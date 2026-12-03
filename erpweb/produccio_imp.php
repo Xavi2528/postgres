@@ -68,12 +68,19 @@ $vies = array_values(array_filter(array_map('intval', (array)($g['via'] ?? [])),
 if ($vies) { $w[] = 'c.alb_via IN (' . implode(',', array_fill(0, count($vies), '?')) . ')'; $p = array_merge($p, array_map('strval', $vies)); }
 $ord = ['grup' => 'MAX(a.art_gru), art', 'form' => 'MAX(a.art_blc), art', 'alfa' => 'des, art'][$g['ord'] ?? ''] ?? 'art';
 $detGrup = !empty($g['detgrup']); $detVia = !$rep && !empty($g['detvia']);
+// 2.361 (l'usuari: «a dalt quatre dates, inici i final, dos i dos, i servirà per fer les estadístiques»): segon període (des2 / fin2) = columnes per comparar
+$d2a = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['des2'] ?? '')) ? $g['des2'] : ''; $d2b = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin2'] ?? '')) ? $g['fin2'] : $d2a;
+$dos = !$rep && $d2a !== ''; if ($dos) { $detVia = false; $titol = t('Estadística Producció'); } $rs2 = [];
 $from = "FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave LEFT JOIN clients cl ON cl.cli_cod = c.alb_cli LEFT JOIN articles a ON a.art_cod = $art LEFT JOIN gprod gp ON gp.g_cod = l.lin_gru1
          WHERE " . implode(' AND ', $w) . " AND $art IS NOT NULL AND COALESCE(l.lin_can, 0) <> 0";
 $err = ''; $rs = [];
 try {
     if ($rep) $rs = q("SELECT $art art, MAX(COALESCE(a.art_des, l.lin_des)) des, c.alb_cli cli, MAX(cl.cli_raz) raz, MAX(cl.cli_nom) nom, SUM(l.lin_can) q $from GROUP BY $art, c.alb_cli ORDER BY 1", $p);
-    else $rs = q("SELECT $art art, MAX(COALESCE(a.art_des, l.lin_des)) des, " . ($detGrup ? 'l.lin_gru1 gp, MAX(gp.g_des) gpd, ' : '') . ($detVia ? 'c.alb_via via, ' : '') . "SUM(l.lin_can) q $from GROUP BY " . ($detGrup ? 'l.lin_gru1, ' : '') . "$art" . ($detVia ? ', c.alb_via' : '') . ' ORDER BY ' . ($detGrup ? 'l.lin_gru1, ' : '') . $ord, $p);
+    else {
+        $sqlP = "SELECT $art art, MAX(COALESCE(a.art_des, l.lin_des)) des, " . ($detGrup ? 'l.lin_gru1 gp, MAX(gp.g_des) gpd, ' : '') . ($detVia ? 'c.alb_via via, ' : '') . "SUM(l.lin_can) q $from GROUP BY " . ($detGrup ? 'l.lin_gru1, ' : '') . "$art" . ($detVia ? ', c.alb_via' : '') . ' ORDER BY ' . ($detGrup ? 'l.lin_gru1, ' : '') . $ord;
+        $rs = q($sqlP, $p);
+        if ($dos) $rs2 = q($sqlP, array_merge([(int)substr($d2a, 0, 4), (int)substr($d2b, 0, 4), $d2a, $d2b], array_slice($p, 4)));   // mateixos filtres, altres dates
+    }
 } catch (Throwable $e) { error_log('erpweb produccio: ' . $e->getMessage()); $err = motivo_bd($e); }
 $emp = ficha_empresa(); $q0 = fn($x) => (float)$x == 0 ? '' : rtrim(rtrim(number_format((float)$x, 3, '.', ','), '0'), '.');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
@@ -81,7 +88,27 @@ $capBase = fn(int $n, string $cols) => '<div class="lcap"><h1>' . h($titol) . '<
     . '<div class="lemp"><b>' . h(mb_substr((string)($emp['em_nom'] ?? ''), 0, 22)) . '</b><span>' . h(t('VIATGE')) . ' ' . h(implode(',', $vies)) . '</span></div><div class="lpag">' . h(t('Pag.')) . ' ' . $n . '</div><table class="ll">' . $cols . '<tbody>';
 $pagines = [];
 if ($err) $pagines = ['<div class="lfull"><p>' . h($err) . '</p></div>'];
-elseif (!$rs) $pagines = ['<div class="lfull">' . $capBase(1, '') . '<tr><td>' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
+elseif (!$rs && !$rs2) $pagines = ['<div class="lfull">' . $capBase(1, '') . '<tr><td>' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
+elseif ($dos) {
+    // ---- 2.361 Estadística: dos períodes en columnes i la diferència ----
+    $curt = fn($a, $b) => date('d/m/y', strtotime($a)) . ($b !== $a ? '–' . date('d/m/y', strtotime($b)) : '');
+    $cols = '<colgroup><col style="width:14mm"><col><col style="width:26mm"><col style="width:26mm"><col style="width:22mm"></colgroup><thead><tr><th>' . h(t('Art.')) . '</th><th>' . h(t('Descripció')) . '</th>'
+          . '<th class="n">' . h($curt($des, $fin)) . '</th><th class="n">' . h($curt($d2a, $d2b)) . '</th><th class="n">' . h(t('Dif.')) . '</th></tr></thead>';
+    $per = [];
+    foreach ([1 => $rs, 2 => $rs2] as $i => $rr) foreach ($rr as $r) { $k = ($detGrup ? $r['gp'] : '') . '|' . $r['art'];
+        $per[$k] ??= ['art' => $r['art'], 'des' => $r['des'], 'gp' => $r['gp'] ?? null, 'gpd' => $r['gpd'] ?? '', 1 => 0.0, 2 => 0.0]; $per[$k][$i] += (float)$r['q']; }
+    uasort($per, fn($a, $b) => [(string)$a['gp'], (int)$a['art']] <=> [(string)$b['gp'], (int)$b['art']]);
+    $files = []; $ant = null; $s = [1 => 0.0, 2 => 0.0]; $t = [1 => 0.0, 2 => 0.0];
+    $fila = fn(string $cls, string $a, string $d, float $x1, float $x2) => '<tr' . ($cls ? ' class="' . $cls . '"' : '') . '><td>' . $a . '</td><td>' . $d . '</td><td class="n">' . $q0($x1) . '</td><td class="n">' . $q0($x2) . '</td><td class="n">' . $q0($x2 - $x1) . '</td></tr>';
+    foreach ($per as $x) {
+        if ($detGrup && $x['gp'] !== $ant) { if ($ant !== null) $files[] = $fila('lsub', '', h(t('Total grup')), $s[1], $s[2]); $files[] = '<tr class="lgrup"><td colspan="5">' . h($x['gp'] . ' - ' . $x['gpd']) . '</td></tr>'; $ant = $x['gp']; $s = [1 => 0.0, 2 => 0.0]; }
+        foreach ([1, 2] as $i) { $s[$i] += $x[$i]; $t[$i] += $x[$i]; }
+        $files[] = $fila('', h((string)$x['art']), h((string)$x['des']), $x[1], $x[2]);
+    }
+    if ($detGrup && $ant !== null) $files[] = $fila('lsub', '', h(t('Total grup')), $s[1], $s[2]);
+    $files[] = $fila('ltot', '', h(t('TOTAL')), $t[1], $t[2]);
+    $pagines = llistat_pagines(fn($n) => $capBase($n, $cols), $files, 52);
+}
 elseif ($rep && ($g['tipus'] ?? '') === 'tot') {
     // ---- 2.61 (25/11/2026, l'usuari: Picking de l'Obrador «totals o detallats»): Totals = cada article amb la quantitat total, sense columnes de clients ----
     $arts = []; foreach ($rs as $r) { $a = (int)$r['art']; $arts[$a] ??= ['des' => $r['des'], 'q' => 0.0]; $arts[$a]['q'] += (float)$r['q']; }

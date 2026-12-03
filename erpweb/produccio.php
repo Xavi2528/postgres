@@ -34,9 +34,13 @@ finestra($titol, 'llistat', $bo);
 ?>
 <form id="fitxa" class="fitxa produccio" onsubmit="return false" data-llistat="produccio_imp.php">
 <input type="hidden" name="m" value="<?= $rep ? 'rep' : 'prod' ?>">
+<?php // 2.361 (l'usuari: «a dalt quatre dates, inici i final, dos i dos, servirà per fer les estadístiques»): el 2n període és per comparar (en blanc = llistat normal) ?>
+<div class="fila" style="gap:12px;margin-bottom:8px;align-items:flex-end">
+ <fieldset class="caixeta fila"><legend><?= h(t($rep ? 'Data' : 'Període 1')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $dema ?>" autofocus></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $dema ?>"></label></fieldset>
+ <?php if (!$rep): ?><fieldset class="caixeta fila"><legend><?= h(t('Període 2 (per comparar)')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des2"></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin2"></label></fieldset><?php endif; ?>
+</div>
 <div class="rs prod">
  <div class="col">
-  <fieldset class="caixeta"><legend><?= h(t('Data')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= $dema ?>" autofocus></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= $dema ?>"></label></fieldset>
   <?= $sel('cfab', 'C.Fabricació', f_opciones('gfab')) ?>
   <label class="k"><input type="checkbox" name="total" value="1"> <?= h(t($rep ? 'Imprimir Totals' : 'Imprimir Total Quantitat')) ?></label>
   <label class="k"><input type="checkbox" name="detgrup" value="1"> <?= h(t('Detallat Grup Producció')) ?></label>
@@ -50,7 +54,7 @@ finestra($titol, 'llistat', $bo);
 <?= series_caixes() ?><?php // (2.28) tothom; la B només amb el permís ?>
   <fieldset class="caixeta"><legend><?= h(t('Ordenar Per')) ?></legend>
     <?php foreach (['codi' => $rep ? 'Codi' : 'Codi Equiv.', 'grup' => 'Grup Article', 'form' => 'Codi Fórmula', 'alfa' => 'Alfabètic'] as $k => $v) echo '<label class="k"><input type="radio" name="ord" value="' . $k . '"' . ($k === 'codi' ? ' checked' : '') . '> ' . h(t($v)) . '</label>'; ?></fieldset>
-  <fieldset class="caixeta"><legend><?= h(t('Viatge')) ?></legend><div class="viatges"><?php for ($i = 1; $i <= 9; $i++) echo '<label class="k"><input type="checkbox" name="via[]" value="' . $i . '"> ' . $i . '</label>'; ?></div></fieldset>
+  <fieldset class="caixeta"><legend><?= h(t('Viatge')) ?></legend><div class="viatges" style="display:grid;grid-template-columns:repeat(3,auto);gap:2px 14px;width:max-content"><?php for ($i = 1; $i <= 9; $i++) echo '<label class="k"><input type="checkbox" name="via[]" value="' . $i . '"> ' . $i . '</label>'; ?></div></fieldset>
   <?= $rep ? '<label class="k"><input type="checkbox" name="nomcli" value="1"> ' . h(t('Nom Conf. Rep. Client')) . '</label>' : '<label class="k"><input type="checkbox" name="detvia" value="1"> ' . h(t('Detallat Per Viatge')) . '</label>' ?>
  </div>
  <div class="col">
