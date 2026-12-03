@@ -12,7 +12,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.4'   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.5'   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -84,7 +84,7 @@ JS = r"""
   function crida(nom) { var n = 0; (function prova() { var a = api(); if (a) { a[nom](); return; } if (++n < 50) setTimeout(prova, 200); })(); }
   document.addEventListener('keydown', function (e) { if (e.key === 'F11') { e.preventDefault(); crida('pantalla'); } }, true);
   window.close = function () { crida('tancar'); };
-  if (/\/adeu\.php$/i.test(location.pathname)) setTimeout(function () { crida('tancar'); }, 1500);
+  if (/\/adeu\.php$/i.test(location.pathname)) setTimeout(function () { crida('tancar'); }, 3000);   // 1.5: 3 s per llegir «Estic tancant el programa… Gràcies!»
 })();
 """
 
