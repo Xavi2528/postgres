@@ -12,7 +12,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.2'   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.3'   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -46,6 +46,7 @@ def _webview_llest(self, sender, args):
     cw.SourceChanged += self.on_source_changed
     cw.NewWindowRequested += self.on_new_window_request
     cw.DownloadStarting += self.on_download_starting
+    cw.AddScriptToExecuteOnDocumentCreated(JS)   # 1.3: a totes les pàgines i marcs, abans que el codi de la pàgina
     s = cw.Settings
     s.AreBrowserAcceleratorKeysEnabled = True
     s.AreDefaultContextMenusEnabled = False
@@ -68,15 +69,17 @@ def _webview_llest(self, sender, args):
 edgechromium.EdgeChrome.on_webview_ready = _webview_llest
 DEPURAR = '--debug' in sys.argv
 
-# Codi que s'afegeix a cada pàgina: F11 i la ✖ / window.close() (p. ex. «✖ TANCAR LA FINESTRA» de adeu.php) tanquen el programa.
+# Codi que s'afegeix a cada pàgina I A CADA MARC (el TPV va dins d'un marc de tpv.html): F11 pantalla completa; window.close()
+# (p. ex. «✖ TANCAR LA FINESTRA») tanca el programa; 1.3 (l'usuari: «salir no ha cerrado la ventana»): en arribar a adeu.php
+# («Has sortit del programa») el programa es tanca sol. L'api del pywebview és a la pàgina de dalt (window.top) i triga una mica a estar a punt.
 JS = r"""
 (function () {
   if (window.__f360fin) return; window.__f360fin = true;
-  function api() { return window.pywebview && window.pywebview.api; }
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'F11') { e.preventDefault(); if (api()) api().pantalla(); }
-  }, true);
-  window.close = function () { if (api()) api().tancar(); };
+  function api() { try { var t = window.top.pywebview; return t && t.api && t.api.tancar ? t.api : null; } catch (e) { return null; } }
+  function crida(nom) { var n = 0; (function prova() { var a = api(); if (a) { a[nom](); return; } if (++n < 50) setTimeout(prova, 200); })(); }
+  document.addEventListener('keydown', function (e) { if (e.key === 'F11') { e.preventDefault(); crida('pantalla'); } }, true);
+  window.close = function () { crida('tancar'); };
+  if (/\/adeu\.php$/i.test(location.pathname)) setTimeout(function () { crida('tancar'); }, 1500);
 })();
 """
 
@@ -110,14 +113,6 @@ def main():
     api = Api()
     w = FINESTRA = webview.create_window('fleca360', url, js_api=api, fullscreen=completa,
                               width=1280, height=800, min_size=(800, 600), background_color='#FFFFFF')
-
-    def carregada():
-        try:
-            w.evaluate_js(JS)
-        except Exception:
-            pass
-
-    w.events.loaded += carregada
     try:
         webview.start(gui='edgechromium', private_mode=False, storage_path=DADES, debug='--debug' in args)
     except Exception as e:
