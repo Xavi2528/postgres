@@ -128,14 +128,16 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
 <section id="dp" class="pest" role="tabpanel" hidden>
   <input type="hidden" name="rej_dep" value="1">
   <p class="ajuda"><?= h(t("Departaments de l'obrador (Pastisseria, Forn, Brioixeria...). L'última fila és per donar-ne d'alta un de nou.")) ?></p>
-  <div class="rej"><table class="tdep"><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Treure')) ?></th></tr></thead><tbody>
+  <div class="rej"><table class="tdep"><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Treure')) ?></th><th></th></tr></thead><tbody>
   <?php foreach ($deps as $i => $d): $nou1 = $d['id'] === 0; ?>
    <tr<?= $nou1 ? ' class="dnou"' : '' ?>><td class="n"><input type="hidden" name="dep[<?= $i ?>][id]" value="<?= (int)$d['id'] ?>"><input name="dep[<?= $i ?>][cod]" value="<?= h((string)$d['cod']) ?>" inputmode="numeric" class="n" style="width:6ch"<?= $nou1 ? ' placeholder="' . h(t('nou')) . '"' : '' ?>></td>
     <td><input name="dep[<?= $i ?>][des]" value="<?= h($d['des']) ?>" maxlength="40" style="width:24ch"<?= $nou1 ? ' placeholder="' . h(t('Nou departament')) . '"' : '' ?>></td>
-    <td class="ic"><?= $nou1 ? '' : '<input type="checkbox" name="dep[' . $i . '][x]" value="1" title="' . h(t('Treure')) . '">' ?></td></tr>
+    <td class="ic"><?= $nou1 ? '' : '<input type="checkbox" name="dep[' . $i . '][x]" value="1" title="' . h(t('Treure')) . '">' ?></td>
+    <?php // 2.367 (l'usuari: «a departaments no hi ha un OK departament»): OK = desa la fitxa i torna a aquesta pestanya ?>
+    <td class="ic"><button type="submit" class="dok" name="desar" value="1" title="<?= h(t('Desar el departament')) ?>">OK</button></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
-  <style>.tdep{width:auto}.tdep tr.dnou{background:#f4fbf4}</style>
+  <style>.tdep{width:auto}.tdep tr.dnou{background:#f4fbf4}.tdep .dok{background:#c8e9cb;color:#000;border:1px solid #2e7d32;border-radius:6px;padding:2px 12px;font-weight:700;cursor:pointer}</style>
 </section>
 <?php endif; ?>
 <section id="df" class="pest" role="tabpanel"><div class="dues"><div>

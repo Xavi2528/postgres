@@ -69,6 +69,13 @@ function llista_quadre(array $o): void {
       a.hidden = !ok || (q !== '' && a.textContent.toLowerCase().indexOf(q) < 0 && a.dataset.c.indexOf(q) !== 0 && a.dataset.x.indexOf(q) < 0);
       if (!a.hidden) vis++; });
     n.textContent = vis + (q !== '' ? ' ' + tot + ' ' + tots : ''); }
+  // 2.367 (l'usuari: «la pantalla tapa els icones de sortir»): si el quadre queda damunt de la barra d'icones de la finestra, es baixa a sota
+  function lloc() { var fe = document.querySelector('.finestra .feines'), op = L.offsetParent;
+    if (!fe || !op || getComputedStyle(L).position !== 'absolute') return;
+    var bf = fe.getBoundingClientRect().bottom, rl = L.getBoundingClientRect();
+    if (bf > rl.top && fe.getBoundingClientRect().top < rl.bottom) L.style.top = (bf - op.getBoundingClientRect().top + op.scrollTop + 6) + 'px';
+    L.style.height = Math.max(300, window.innerHeight - L.getBoundingClientRect().top - 24) + 'px'; }
+  lloc(); window.addEventListener('resize', lloc);
   aplica();
   f.addEventListener('input', aplica);
   fb.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; fil = b.dataset.f;

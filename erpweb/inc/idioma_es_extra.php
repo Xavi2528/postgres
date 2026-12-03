@@ -826,6 +826,8 @@ return [
     'Per esborrar cal la llave maestra.' => 'Para borrar hace falta la llave maestra.',
     // 2.354
     'Esborrar el missatge' => 'Borrar el mensaje', 'També s\'esborra qui l\'ha llegit i les respostes. No es pot desfer. Cal la llave maestra.' => 'También se borra quién lo ha leído y las respuestas. No se puede deshacer. Hace falta la llave maestra.',
+    // 2.367
+    'Desar el departament' => 'Guardar el departamento',
     // 2.366
     "Departaments de l'obrador (Pastisseria, Forn, Brioixeria...). L'última fila és per donar-ne d'alta un de nou." => 'Departamentos del obrador (Pastelería, Horno, Bollería...). La última fila es para dar de alta uno nuevo.',
     // 2.365
