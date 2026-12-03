@@ -41,7 +41,7 @@ function pt_dades(): array {
     $ven = []; $nou = fn(int $t) => ['t' => $t, 'n' => pt_nomB($t), 'imp' => 0.0, 'tiq' => 0, 'ult' => '', 'ant' => 0.0];
     foreach (array_keys($bots) as $t) $ven[$t] = $nou($t);
     try {
-        foreach (q('SELECT tienda, COUNT(*) n, SUM(COALESCE(tpv_tot, 0)) t, MAX(tpv_hor) u FROM t21cab WHERE tpv_fec = ? AND tienda > 0 GROUP BY tienda', [$dv]) as $r) {
+        foreach (q('SELECT tienda, COUNT(*) n, SUM(COALESCE(tpv_tot, 0)) t, TIME_FORMAT(MAX(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i:%s') u FROM t21cab WHERE tpv_fec = ? AND tienda > 0 GROUP BY tienda', [$dv]) as $r) {
             $t = (int)$r['tienda']; $ven[$t] ??= $nou($t);
             $ven[$t]['imp'] = (float)$r['t']; $ven[$t]['tiq'] = (int)$r['n']; $ven[$t]['ult'] = substr(trim((string)$r['u']), 0, 8);   // 2.341 (l'usuari): amb els segons
         }
@@ -68,7 +68,7 @@ function pt_dades(): array {
     $tq = [];
     try {
         $w = 'tpv_fec = ? AND tienda > 0'; $p = [$dv]; if ($tTiq > 0) { $w .= ' AND tienda = ?'; $p[] = $tTiq; }
-        foreach (q("SELECT tienda, tpv_z z, tpv_doc d, tpv_hor h, tpv_nom c, COALESCE(tpv_tot, 0) t FROM t21cab WHERE $w ORDER BY tpv_hor DESC, tpv_doc DESC LIMIT 300", $p) as $r)
+        foreach (q("SELECT tienda, tpv_z z, tpv_doc d, tpv_hor h, tpv_nom c, COALESCE(tpv_tot, 0) t FROM t21cab WHERE $w ORDER BY CAST(TRIM(tpv_hor) AS TIME) DESC, tpv_doc DESC LIMIT 300", $p) as $r)
             $tq[] = ['k' => (int)$r['tienda'] . '|' . (int)$r['z'] . '|' . (int)$r['d'] . '|' . $dv, 'b' => pt_nomB((int)$r['tienda']), 'd' => (int)$r['d'], 'h' => substr(trim((string)$r['h']), 0, 8), 'c' => mb_substr(trim((string)$r['c']), 0, 16), 't' => pt_e2($r['t'])];
     } catch (Throwable $x) { error_log('pantalla tiquets: ' . $x->getMessage()); }
 
@@ -83,7 +83,7 @@ function pt_dades(): array {
              . ($ea ? '(CASE WHEN a.alb_num IS NOT NULL THEN 1 ELSE 0 END)' : '0') . ' prep,
                 (SELECT COUNT(*) FROM t71encl l WHERE l.tienda = e.tienda AND l.`any` = e.`any` AND l.tpv_doc = e.tpv_doc) nl FROM t71enc e '
              . ($ea ? 'LEFT JOIN enc_alb x ON x.tienda = e.tienda AND x.`any` = e.`any` AND x.tpv_doc = e.tpv_doc LEFT JOIN albcab a ON a.`any` = x.alb_any AND a.alb_clave = x.alb_clave ' : '')
-             . "WHERE $w ORDER BY e.tpv_hor IS NULL, e.tpv_hor, e.tienda, e.tpv_doc LIMIT 400";
+             . "WHERE $w ORDER BY e.tpv_hor IS NULL, CAST(TRIM(e.tpv_hor) AS TIME), e.tienda, e.tpv_doc LIMIT 400";
         foreach (q($sql, $p) as $r) {
             $st = $r['ser'] ? 's' : ($r['prep'] ? 'pr' : 'p'); $ecomp[$st]++;
             $enc[] = ['k' => (int)$r['tienda'] . '|' . (int)$r['y'] . '|' . (int)$r['doc'], 'b' => pt_nomB((int)$r['tienda']), 'h' => substr(trim((string)$r['h']), 0, 5),
