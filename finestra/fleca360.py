@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.11'   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.12'   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -180,10 +180,7 @@ class Api:
         fora els accessos directes de l'escriptori que hi van, i la carpeta %LOCALAPPDATA%\\fleca360-finestra (el programa, la web triada
         i les galetes, que és on l'ordinador recorda el terminal) quan el programa ja s'ha tancat. La fitxa del terminal es canvia a l'Oficina."""
         try:
-            ps = ("$d=[Environment]::GetFolderPath('Desktop');$w=New-Object -ComObject WScript.Shell;"
-                  "Get-ChildItem $d -Filter *.lnk | ForEach-Object { if ($w.CreateShortcut($_.FullName).TargetPath -ieq $env:F360_EXE) { Remove-Item $_.FullName -Force } }")
-            subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], env=dict(os.environ, F360_EXE=INSTAL),
-                           timeout=40, creationflags=0x08000000, capture_output=True)
+            treu_accessos()
             # 1.10 (l'usuari: «al eliminar no se tendría de ver la pantalla cmd, asusta»): CREATE_NO_WINDOW (abans DETACHED_PROCESS: el ping
             # obria una consola nova i es veia) + finestra amagada
             si = subprocess.STARTUPINFO()
@@ -229,6 +226,9 @@ class Api:
             with open(os.path.join(DADES, 'config.json'), 'w', encoding='utf-8') as f:
                 json.dump({'web': web, 'prog': prog, 'url': url}, f, ensure_ascii=False)
             nom = ''
+            # 1.12 (l'usuari: «al cambiar la entrada de Oficina a TPV, deja la entrada en el escritorio anterior, creando un problema»): fora els
+            # accessos directes d'abans d'aquest programa; només queda el nou
+            treu_accessos()
             if d.get('acces', True):
                 nom = acces_directe(desti, url, nom_web(web) + ' ' + PROGRAMES[prog][0] + ' (programa)')
             if COMPLETA:
@@ -546,6 +546,17 @@ def nom_web(web):
     h = re.sub(r'^https?://(www\.)?', '', web).split('/')[0].split(':')[0]
     p = h.split('.')[0]
     return p if p == 'fleca360' else p.capitalize()
+
+
+def treu_accessos():
+    """Fora els accessos directes de l'escriptori que van al programa instal·lat (%LOCALAPPDATA%\\fleca360-finestra\\fleca360.exe)."""
+    ps = ("$d=[Environment]::GetFolderPath('Desktop');$w=New-Object -ComObject WScript.Shell;"
+          "Get-ChildItem $d -Filter *.lnk | ForEach-Object { if ($w.CreateShortcut($_.FullName).TargetPath -ieq $env:F360_EXE) { Remove-Item $_.FullName -Force } }")
+    try:
+        subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], env=dict(os.environ, F360_EXE=INSTAL),
+                       timeout=40, creationflags=0x08000000, capture_output=True)
+    except Exception:
+        pass
 
 
 def acces_directe(exe, url, nom):
