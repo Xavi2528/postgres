@@ -83,7 +83,8 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   L'encàrrec entra a la botiga com un encàrrec més (cobrador «WEB»): a la caixa surt a ENCÀRRECS, es recull, se'n fa el tiquet i passa pel control de diades.
   La primera línia del text diu <b>WEB · BIZUM PENDENT</b>; quan veieu el Bizum al banc, premeu <b>💶 Bizum rebut</b> i passa a dir <b>WEB · PAGAT BIZUM</b>
   (a la caixa, cobreu-lo amb la forma de pagament del Bizum, no en efectiu).<br>
-  Diades i ofertes (Articles › Compost TPV › Control de quantitat): els articles de la llista només es poden demanar entre les seves dates, amb l'«Antelació web (hores)»
+  Diades i ofertes (Articles › Compost TPV › Control de quantitat): cada article guia surt SOL a la web com un grup amb el seu nom, i a dins els articles de la seva llista
+  (no cal posar-los als grups d'aquí). Quan s'acaba la data, desapareix. Els articles de la llista només es poden demanar entre les seves dates, amb l'«Antelació web (hores)»
   de l'article mare (buit = la d'aquí) i sense passar de la quantitat màxima. La resta d'articles, qualsevol dia a partir de l'antelació d'aquí.
   Preu = la tarifa d'aquí (el de l'article mare a les ofertes). Imatge = la imatge del botó de l'article (camp «Imatge»).<br>
   <b>Atenció:</b> les botigues que encara venen amb el <b>tpvwin</b> no veuen els encàrrecs gravats a l'Oficina.
@@ -108,7 +109,14 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
           if (!$totes) echo '<p class="mut">No hi ha botigues (Botigues TPV › Botigues).</p>'; ?>
    </div>
   </div>
-  <div class="bwc"><h3>Grups i articles <span class="mut">(nom del grup buit = no surt)</span></h3>
+  <div class="bwc"><h3>Grups de les diades <span class="mut">(surten sols: article guia amb marca Diada / Oferta a Compost TPV)</span></h3>
+   <?php $gd = array_filter(bw_grups(true), fn($g) => str_starts_with((string)$g['id'], 'd'));
+         foreach ($gd as $g) { $mare = (int)substr((string)$g['id'], 1); $x = bw_grups_control()[$mare] ?? null; $nn = [];
+             foreach ($g['arts'] as $a) { $r = q1('SELECT art_des FROM articles WHERE art_cod = ?', [$a]); $nn[] = $a . ' ' . trim((string)($r['art_des'] ?? '')); }
+             echo '<p><b>' . h($mare . ' · ' . $g['nom']) . '</b>' . ($x ? ' <span class="mut">(' . ($x['tipus'] === 'D' ? 'Diada' : 'Oferta') . ' del ' . h(date('d/m/Y', strtotime($x['f1']))) . ($x['f2'] === '9999-12-31' ? ' sense final' : ' al ' . h(date('d/m/Y', strtotime($x['f2'])))) . ($x['hores'] !== null ? ' · antelació ' . (int)$x['hores'] . ' h' : '') . ')</span>' : '') . ': ' . h(implode(' · ', $nn)) . '</p>'; }
+         if (!$gd) echo '<p class="mut">Cap diada ni oferta activa o per venir.</p>'; ?>
+  </div>
+  <div class="bwc"><h3>Grups i articles de cada dia <span class="mut">(nom del grup buit = no surt)</span></h3>
    <div class="grups">
    <?php for ($g = 1; $g <= BW_GRUPS; $g++): $gg = $gr[$g] ?? null; ?>
     <div class="grup"><input name="gnom[<?= $g ?>]" maxlength="40" value="<?= h($gg['nom'] ?? '') ?>" placeholder="Grup <?= $g ?>" style="width:100%;font-weight:700">

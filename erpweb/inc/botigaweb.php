@@ -90,9 +90,23 @@ function bw_portat(int $mare, string $f1, string $f2): float {
 /** Primer dia que es pot recollir amb $hores d'antelació. */
 function bw_primer_dia(int $hores): string { return date('Y-m-d', time() + max(0, $hores) * 3600); }
 
-/** Grups de la web amb els seus articles: [['id', 'nom', 'arts' => [art_cod, ...]]]. */
-function bw_grups(): array {
+/** Grups de la web amb els seus articles: [['id', 'nom', 'arts' => [art_cod, ...]]].
+ *  2.398 (l'usuari: «como entro en la tienda me cogerá los artículos de diada? en el compost» · «hay el artículo 700 y 701»):
+ *  $ambDiades = primer cada article guia (mare) de Diada / Oferta que encara no ha acabat surt sol com un grup amb el seu nom i els
+ *  articles del seu Compost TPV; després els grups posats a mà a Botiga web (sense repetir articles). */
+function bw_grups(bool $ambDiades = false): array {
     $o = [];
+    if ($ambDiades) {
+        $vist = []; $d = [];
+        foreach (bw_grups_control() as $mare => $x) {
+            $arts = array_values(array_filter(array_keys($x['arts']), fn($a) => !isset($vist[$a])));
+            foreach ($arts as $a) $vist[$a] = true;
+            if ($arts) $d[] = ['id' => 'd' . $mare, 'nom' => $x['nom'], 'arts' => $arts, 'f1' => $x['f1']];
+        }
+        usort($d, fn($a, $b) => [$a['f1'], $a['id']] <=> [$b['f1'], $b['id']]);
+        foreach (bw_grups(false) as $g) { $g['arts'] = array_values(array_filter($g['arts'], fn($a) => !isset($vist[$a]))); if ($g['arts']) $d[] = $g; }
+        return $d;
+    }
     try { foreach (q('SELECT id, nom FROM web_grup ORDER BY id') as $g) $o[(int)$g['id']] = ['id' => (int)$g['id'], 'nom' => (string)$g['nom'], 'arts' => []];
           foreach (q('SELECT grup, art_cod FROM web_art ORDER BY grup, ordre') as $a) if (isset($o[(int)$a['grup']])) $o[(int)$a['grup']]['arts'][] = (int)$a['art_cod']; }
     catch (Throwable $e) {}
@@ -105,7 +119,7 @@ function bw_articles(string $f): array {
     $c = bw_conf(); $tar = max(1, (int)$c['tarifa']); $per = bw_periode($f); $horesDef = max(0, (int)$c['hores']);
     $maxDia = date('Y-m-d', strtotime('+' . max(1, (int)$c['dies']) . ' days'));
     $gc = bw_grups_control(); $o = [];
-    foreach (bw_grups() as $g) foreach ($g['arts'] as $art) {
+    foreach (bw_grups(true) as $g) foreach ($g['arts'] as $art) {
         if (isset($o[$art])) continue;
         $a = q1('SELECT art_cod, art_des, art_bmp, art_gru FROM articles WHERE art_cod = ?', [$art]); if (!$a) continue;
         $preu = bw_preu_tarifa($art, $tar, $per);

@@ -17,7 +17,7 @@ if ($f === 'dades') {
     $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d'] ?? '')) ? (string)$_GET['d'] : '';
     $arts = []; try { $arts = bw_articles($d !== '' ? $d : bw_primer_dia((int)$c['hores'])); } catch (Throwable $e) { error_log('encarrec_web dades: ' . $e->getMessage()); }
     $gs = [];
-    foreach (bw_grups() as $g) {
+    foreach (bw_grups(true) as $g) {
         $l = []; foreach ($g['arts'] as $a) if (isset($arts[$a])) { $x = $arts[$a];
             $l[] = ['a' => $a, 'n' => $x['nom'], 'p' => $x['preu'] === null ? null : round($x['preu'], 2), 'i' => $x['img'], 'ok' => $d !== '' ? $x['ok'] : null, 'm' => $x['motiu'], 'q' => $x['queden'], 'des' => $x['des']]; }
         if ($l) $gs[] = ['n' => $g['nom'], 'a' => $l];
