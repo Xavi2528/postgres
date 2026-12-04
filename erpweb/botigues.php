@@ -118,6 +118,16 @@ if ($api) {
     } catch (Throwable $e) { error_log('erpweb botigues: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()]); }
 }
 
+// 2.370 (04/12/2026, l'usuari: «quería la pantalla oficina en el día a día»): Dia a dia Botigues ensenya la PANTALLA OFICINA
+// (pantalla.php: vendes de cada botiga, tiquets, incidències i encàrrecs) dins la finestra. La vista d'abans (tiquet per tiquet
+// i la caixa de cada Z) segueix al botó «Caixes» (botigues.php?caixa=1).
+if (!isset($_GET['caixa'])) {
+    head('Dia a dia Botigues');
+    finestra('Dia a dia Botigues', 'tresoreria', [['txt', 'Caixes', 'href:botigues.php?caixa=1'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
+    echo '<iframe class="dpant" src="pantalla.php?v=oficina" title="' . h(t('Pantalla Oficina')) . '"></iframe>'
+       . '<style>.dpant{display:block;width:100%;flex:1;min-height:calc(100vh - 150px);border:0;border-radius:8px;background:#f4f1ea}</style>';
+    finestra_fi(); foot(); exit;
+}
 $bots = botigues();
 $TX = ['Tiquets' => t('Tiquets'), 'cap' => t('No hi ha tiquets aquest dia.'), 'tria' => t('Tria un tiquet de la llista.'), 'Saldo inicial' => t('Saldo anterior'),
        'Vendes efectiu' => t('Vendes en efectiu'), 'Entrades' => t('Entrades'), 'Sortides' => t('Sortides'), 'Total caixa' => t('Total caixa'),
@@ -127,77 +137,55 @@ $TX = ['Tiquets' => t('Tiquets'), 'cap' => t('No hi ha tiquets aquest dia.'), 't
        'Quadra' => t('QUADRA'), 'Quad neg' => t('QUADRAMENT NEGATIU'), 'Quad pos' => t('QUADRAMENT POSITIU'), 'Saldo ara' => t('SALDO (a caixa ara)'),'Hora' => t('Hora'), 'Cobrament' => t('Cobrament'), 'Article' => t('Article'), 'Quant' => t('Quantitat'),
        'Sense' => t('Fet sense connexió'), 'Paper' => t('referència del paper'), 'Arribat' => t('arribat al servidor el'), 'Preu' => t('Preu'), 'Import' => t('Import')];
 head('Dia a dia Botigues');
-finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bref'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
+finestra('Dia a dia Botigues', 'tresoreria', [['txt', 'Pantalla', 'href:botigues.php'], '|', ['refrescar', 'Refrescar', 'id:bref'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
 ?>
 <style>
-/* 2.369 (04/12/2026, l'usuari: «el dia a dia botigues se tendría de ver como en pantalla/oficina, que está mejor»):
-   mateix aspecte que /pantalla/oficina (erpweb/pantalla.php): fons crema, targetes blanques arrodonides, botons amb vora, lletra més gran
-   i negra, files amb l'hora en negreta, la Z en una franja grisa i el cercle del refresc al costat de l'hora. */
-.diadia{display:flex;flex-direction:column;gap:.6em;flex:1;min-height:0;background:#f4f1ea;color:#000;padding:.6em;border-radius:10px;font-size:clamp(14px,1vw,19px);line-height:1.3}
-.diadia button{font:inherit;color:#000;background:#fff;border:2px solid #555;border-radius:8px;padding:.2em .6em;cursor:pointer;font-weight:700}
-.diadia button:hover{background:#ffe8c7}
-.diadia button.on{background:#ffd9a3;border-color:#e07b00}
-.diadia .dbar{display:flex;flex-wrap:wrap;align-items:center;gap:.5em;background:#fff;border-radius:12px;box-shadow:0 1px 4px #0002;padding:.5em .7em;border-bottom:3px solid #e07b00}
-.diadia .dbots{display:flex;flex-wrap:wrap;align-items:center;gap:.4em}
-.diadia .dbots button{padding:.35em .8em;background:#fffdf8;border-color:#bbb}
-.diadia .dbots button.on{background:#ffd9a3;border-color:#e07b00}
-.diadia .dbots button.tanc{border-color:#d9534f;background:#fde8ea}
-.diadia .dbots button.tanc.on{background:#ffc9c9;border-color:#c00}
-.diadia .dbots small{color:#333}
-.diadia .ddata{display:flex;align-items:center;gap:.35em;margin-left:auto}
-.diadia .ddata input{font:inherit;font-weight:700;color:#000;padding:.15em .4em;border:2px solid #555;border-radius:8px}
-.diadia .drefr{display:flex;align-items:center;gap:.4em;margin-right:.6em;white-space:nowrap}
-.diadia .drefr .hora{font-size:1.6em;font-weight:700;font-variant-numeric:tabular-nums}
-.diadia .drefr svg{width:1.7em;height:1.7em;flex:0 0 auto}
-.diadia .drefr small{color:#333}
-.diadia .dcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(360px,1fr) minmax(280px,1fr) minmax(380px,1.1fr);gap:.6em}
-.diadia .dcol{min-height:0;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:0 1px 4px #0002;overflow:hidden}
-.diadia .dcol h3{margin:0;padding:.5em .7em;font-size:1.15em;color:#000;display:flex;gap:.5em;align-items:baseline;border-bottom:2px solid #eee}
-.diadia .dcol h3 b{margin-left:auto;font-size:.8em}
-/* tiquets: files com la pantalla (sense la graella groga de les altres llistes) */
-.diadia .rej{flex:1;max-height:none;min-height:200px;border:0;background:#fff}
-.diadia .rej:focus{outline:3px solid #e07b00;outline-offset:-3px}
-.diadia .rej table{font-size:1em}
-.diadia .rej th{background:#f4f1ea;color:#000;font-weight:700;padding:.35em .5em;border:0;border-bottom:2px solid #ddd}
-.diadia .rej td{padding:.4em .5em;border:0;border-bottom:1px solid #eee}
-.diadia .rej td:nth-child(2){font-weight:700;font-variant-numeric:tabular-nums}
-.diadia .rej td.n{font-weight:700}
-.diadia .rej tbody tr:hover td{background:#fff3e0}
-.diadia .rej tr.on td,.diadia .rej tbody tr.on:hover td{background:#ffd9a3;color:#000}
+.diadia{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+.diadia .dbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.diadia .dbots button{padding:6px 14px;font-size:15px;font-weight:600;border:1px solid #9fb3d6;background:#fff;color:#1d3f73;border-radius:4px;cursor:pointer}
+.diadia .dbots button.tanc{border-color:#d9534f;background:#fde8ea;color:#b00020}
+.diadia .dbots button.on{background:#1d56a5;color:#fff;border-color:#1d56a5}
+.diadia .ddata{display:flex;align-items:center;gap:4px;margin-left:auto}
+.diadia .ddata input{font-size:15px;padding:3px 6px}
+.diadia .ddata button{font-size:15px;padding:3px 10px;cursor:pointer}
+.diadia .dcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(370px,450px) minmax(280px,1fr) minmax(400px,1.15fr);gap:8px}
+.diadia .dcol{min-height:0;display:flex;flex-direction:column;gap:6px}
+.diadia .dcol h3{margin:0;font-size:14px;color:#1d3f73;display:flex;gap:8px}
+.diadia .dcol h3 b{margin-left:auto}
+.diadia .rej{flex:1;max-height:none;min-height:200px}
+.diadia .rej:focus{outline:2px solid #1d56a5}
+.diadia .rej td.z{color:#888;font-size:11px}
 .diadia .rej tr.ttic{cursor:pointer}   /* no «clic»: erp.js porta les files .clic a data-url */
-.diadia .rej tr.zsep td{background:#e8e8e8;font-weight:700;color:#000;cursor:default;border-top:3px solid #555;border-bottom:3px solid #555}
-/* tiquet triat */
-.diadia .dtic{padding:.6em .8em;flex:1;min-height:200px;overflow:auto}
-.diadia .dtic .cap{display:grid;grid-template-columns:max-content 1fr;gap:.2em .8em;margin-bottom:.7em}
-.diadia .dtic .cap span{font-weight:700}
-.diadia .dtic .cap b{font-weight:400}
+.diadia .rej tr.zsep td{background:#e8eefb;font-weight:600;color:#1d3f73;cursor:default}
+.diadia .dtic{border:1px solid #9fb3d6;background:#fff;border-radius:4px;padding:8px;flex:1;min-height:200px;overflow:auto}
+.diadia .dtic .cap{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-bottom:8px}
+.diadia .dtic .cap span{color:#666}
 .diadia .dtic table{width:100%;border-collapse:collapse}
-.diadia .dtic th{text-align:left;padding:.3em .4em;border-bottom:2px solid #ddd;background:#f4f1ea}
-.diadia .dtic td{padding:.3em .4em;border-bottom:1px solid #eee}
+.diadia .dtic th{text-align:left;border-bottom:1px solid #9fb3d6;padding:3px}
+.diadia .dtic td{padding:3px;border-bottom:1px dotted #ddd}
 .diadia .dtic .n{text-align:right;font-variant-numeric:tabular-nums}
-.diadia .dtic tfoot td{font-weight:800;font-size:1.2em;border-top:3px solid #e07b00;border-bottom:0;background:#fff3e0}
-/* caixa (Z) */
-.diadia .dznav{display:flex;gap:.4em;padding:.5em .7em 0}.diadia .dznav button{flex:1;padding:.35em .4em}
-.diadia .dcaixes{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:.6em;padding:.6em .7em}
-.diadia .caixa{display:block;align-self:stretch;width:auto;max-width:none;border:2px solid #ddd;border-radius:10px;background:#fffdf8;padding:.5em .7em}
-.diadia .caixa h4{margin:0 0 .4em;display:flex;gap:.6em;font-size:1.15em;align-items:baseline}
+.diadia .dtic tfoot td{font-weight:700;font-size:15px;border-top:2px solid #1d56a5;border-bottom:0}
+.diadia .dcaixes{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.diadia .caixa{border:1px solid #2e7d32;background:#f6fbf5;border-radius:4px;padding:8px}
+.diadia .caixa h4{margin:0 0 6px;display:flex;gap:10px;font-size:15px;align-items:baseline}
 .diadia .caixa h4 b{white-space:nowrap}
-.diadia .caixa h4 small{margin-left:auto;font-weight:400;color:#333;text-align:right;font-size:.8em}
+.diadia .caixa h4 small{margin-left:auto;font-weight:400;color:#555;text-align:right}
 .diadia .caixa table{width:100%;border-collapse:collapse}
-.diadia .caixa td{padding:.2em .3em;font-weight:600;border-bottom:1px solid #f0ebe0}
+.diadia .caixa td{padding:2px 4px}
 .diadia .caixa .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.diadia .caixa tr.tot td{border-top:3px solid #e07b00;border-bottom:0;font-weight:800;font-size:1.2em;background:#fff3e0}
-.diadia .caixa tr.mov td{font-size:.85em;font-weight:400}
-.diadia .caixa tr.mov td:first-child{padding-left:1em}
-.diadia .caixa .mes{color:#1b5e20}.diadia .caixa .menys{color:#b3261e}.diadia .caixa .neu{color:#1d56a5}
-.diadia .caixa .itop{display:grid;grid-template-columns:1fr 1fr;gap:0 .8em;font-size:.85em;border-bottom:2px solid #eee;padding-bottom:.3em;margin-bottom:.3em}
-.diadia .caixa tr.sal td{font-size:1.25em;font-weight:800;background:#d6f5d6}
-.diadia .caixa tr.quad td{font-weight:800}
-.diadia .caixa details.det{margin-top:.5em;font-size:.9em}.diadia .caixa details.det td{font-weight:400}
-.diadia .caixa details.det summary{cursor:pointer;font-weight:700}
-.diadia .caixa .altres{margin-top:.5em;border-top:1px dashed #999;padding-top:.3em;font-size:.85em}
-.diadia .mut{color:#333;font-style:italic;padding:.5em}
-.diadia .err{color:#900;font-weight:700;margin:0}
+.diadia .caixa tr.tot td{border-top:2px solid #2e7d32;font-weight:700;font-size:16px}
+.diadia .caixa tr.mov td{font-size:12px;color:#333}
+.diadia .caixa tr.mov td:first-child{padding-left:14px}
+.diadia .drefr{font-size:14px;color:#1d3f73;margin-right:10px;white-space:nowrap}.diadia .drefr b{display:inline-block;min-width:2ch;text-align:right;color:#2e7d32}
+.diadia .dznav{display:flex;gap:4px}.diadia .dznav button{flex:1;padding:5px 6px;font-size:13px;font-weight:600;cursor:pointer}
+.diadia .caixa .mes{color:#2e7d32}.diadia .caixa .menys{color:#b3261e}.diadia .caixa .neu{color:#1d56a5}
+.diadia .caixa .itop{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;font-size:12px;color:#444;border-bottom:1px solid #2e7d32;padding-bottom:4px;margin-bottom:4px}
+.diadia .caixa table td{font-weight:600}
+.diadia .caixa tr.sal td{font-size:17px;font-weight:700;background:#e6f2e6}
+.diadia .caixa tr.quad td{font-weight:700}
+.diadia .caixa details.det{margin-top:6px;font-size:12px}.diadia .caixa details.det td{font-weight:400}
+.diadia .caixa details.det summary{cursor:pointer;color:#1d3f73}
+.diadia .caixa .altres{margin-top:6px;border-top:1px dashed #999;padding-top:4px;font-size:12px;color:#444}
 @media (max-width:900px){.diadia .dcols{grid-template-columns:1fr}}
 </style>
 <div class="diadia" id="diadia" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">
@@ -207,13 +195,13 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
      echo '<button type="button" data-t="' . $k . '"' . ($ob ? '' : ' class="tanc" title="' . h(t('Aquesta botiga encara no treballa amb l\'Oficina (no té la caixa oberta en aquesta base)')) . '"') . '>' . h($k . ' · ' . $n) . '</button> '; }
    if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?>
    <small class="mut" style="margin-left:8px"><?= h(t('Base') . ' ' . (string)cfg('base') . ' · ' . t('les botigues de la fitxa Botigues; les que no treballen en aquesta base no tenen tiquets')) ?></small></div>
-  <div class="ddata"><span class="drefr" title="<?= h(t('Es refresca sol cada 10 segons')) ?>"><span class="hora" id="dhora"></span><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#eadfcd" stroke-width="4"/><circle id="dcref" cx="18" cy="18" r="15.9" fill="none" stroke="#e07b00" stroke-width="4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 18 18)"/></svg><small><?= h(t('últim')) ?> <span id="dult">—</span><b id="drel" hidden></b></small></span><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
+  <div class="ddata"><span class="drefr" title="<?= h(t('Es refresca sol cada 10 segons')) ?>">⟳ <b id="drel">10</b> s · <?= h(t('últim')) ?> <span id="dult">—</span></span><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
  </div>
  <div class="dcols">
-  <div class="dcol"><h3>🧾 <?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
+  <div class="dcol"><h3><?= h(t('Tiquets')) ?> <b id="dntic"></b></h3>
    <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Term.')) ?></th><th><?= h(t('Treballador')) ?></th><th><?= h(t('Forma')) ?></th><th class="n"><?= h(t('Total')) ?></th></tr></thead><tbody id="dtics"></tbody></table></div></div>
-  <div class="dcol"><h3>📄 <?= h(t('Tiquet')) ?> <b id="dtnum"></b></h3><div class="dtic" id="dtic"></div></div>
-  <div class="dcol"><h3>💶 <?= h(t('Caixa')) ?> <b id="dzn"></b></h3>
+  <div class="dcol"><h3><?= h(t('Tiquet')) ?> <b id="dtnum"></b></h3><div class="dtic" id="dtic"></div></div>
+  <div class="dcol"><h3><?= h(t('Caixa')) ?> <b id="dzn"></b></h3>
    <div class="dznav"><button type="button" id="dzant">◀ <?= h(t('Z anterior')) ?></button><button type="button" id="dzact"><?= h(t('Z actual')) ?></button><button type="button" id="dzseg"><?= h(t('Z següent')) ?> ▶</button></div>
    <div class="dcaixes" id="dcaixes"></div></div>
  </div>
@@ -258,13 +246,10 @@ finestra('Dia a dia Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
   }
   // rellotge del refresc: compte enrere de 10 s i hora de l'últim refresc
   var falta = 10, hhmmss = function () { var d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (x) { return String(x).padStart(2, '0'); }).join(':'); };
-  // 2.369: rellotge amb segons i el cercle que s'omple fins al refresc, com a /pantalla/oficina
-  var pintaRell = function () { $('dhora').textContent = hhmmss(); $('dcref').style.strokeDashoffset = String(100 * falta / 10); };
-  pintaRell();
   setInterval(function () {
     if (document.hidden) { $('drel').textContent = '⏸'; return; }
     if (--falta <= 0) { falta = 10; carrega(true); $('dult').textContent = hhmmss(); }
-    $('drel').textContent = falta; pintaRell();
+    $('drel').textContent = falta;
   }, 1000);
   function pintaTics() {
     var h = '', zAnt = null, tot = 0;
