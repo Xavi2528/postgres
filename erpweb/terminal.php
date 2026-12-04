@@ -173,8 +173,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // clicamos y pide la contraseña del trabajador»): 1) contrasenya mestra dels terminals (o la llave mestra), 2) confirmar, 3) contrasenya del treballador
             $mes = trim((string)($_POST['esb_mestra'] ?? '')); $cla = trim((string)($_POST['esb_clau'] ?? ''));
             if (freno_bloqueado('cod') && !es_maestra($mes)) throw new RuntimeException(t('Massa intents. Espera 15 minuts o escriu la llave mestra.'));
-            $mt = ent_mestra_term();
-            if ($mes === '' || !(es_maestra($mes) || ($mt !== '' && hash_equals($mt, $mes)))) { freno_fallo('cod'); usleep(600000); throw new RuntimeException(t('Per esborrar el terminal cal la contrasenya mestra dels terminals: no és correcta.')); }
+            // 2.389 (04/12/2026, l'usuari: «en oficina no funciona el eliminar»): la norma 2.355 (esborrar = llave maestra, inc/app.php) no deixava
+            // passar la contrasenya mestra dels terminals → ara el primer pas és la llave maestra
+            if ($mes === '' || !es_maestra($mes)) { freno_fallo('cod'); usleep(600000); throw new RuntimeException(t('Per esborrar cal la llave maestra.')); }
             $qui = es_maestra($cla) ? 'llave mestra' : null;
             if (!$qui && $cla !== '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> ''") as $w)
                 if (hash_equals(trim((string)$w['g_cla']), $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
@@ -640,7 +641,7 @@ if ($tImp):
     document.getElementById('esbNo').onclick = function () { M.hidden = true; res(''); }; }); }
   function posa(n, v) { var h = f.querySelector('[name=' + n + ']'); if (!h) { h = document.createElement('input'); h.type = 'hidden'; h.name = n; f.appendChild(h); } h.value = v; }
   b.addEventListener('click', function () {
-    demana(<?= json_encode(t('Contrasenya mestra')) ?>, <?= json_encode(t('Per esborrar un terminal, primer la contrasenya mestra dels terminals.')) ?>).then(function (m) {
+    demana(<?= json_encode(t('Llave maestra')) ?>, <?= json_encode(t('Per esborrar cal la llave maestra.')) ?>).then(function (m) {
       if (!m) return; mes = m;
       return window.erpPregunta(f.dataset.msg).then(function (si) {
         if (!si) return;
