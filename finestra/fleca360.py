@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.12'   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.13'   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -115,6 +115,11 @@ FINESTRA = None   # 1.2: fora de l'Api (el pywebview recorre tots els atributs d
 class Api:
     def pantalla(self):
         FINESTRA.toggle_fullscreen()
+
+    def inici(self):
+        """1.13 (l'usuari: «en todas las pantallas tiene que haber un salir por si te equivocas, o volver hasta la inicial»): torna a la pantalla d'instal·lar."""
+        FINESTRA.load_html(INSTAL_HTML)
+        return True
 
     def tancar(self):
         tanca_visor()
@@ -605,6 +610,7 @@ fieldset{border:1px solid #d9cdb8;border-radius:10px;background:#fff;margin:14px
 <div class="mut">El acceso directo se pone en el escritorio.</div>
 </div>
 <div id="err"></div><div id="bi" style="font-weight:700;font-size:22px"></div>
+<div class="dos2" id="peu"><button type="button" class="tornar" id="bvolver" hidden>← Volver al inicio</button><button type="button" class="sortir" id="bsalir" style="margin-left:auto;max-width:300px">✖ Salir</button></div>
 </div>
 <div class="velo" id="velo" hidden><div class="caixa"><p id="preg"></p><div class="dos"><button type="button" class="si" id="bsi">Sí</button><button type="button" class="no" id="bno">No</button></div></div></div>
 <script>
@@ -626,7 +632,10 @@ function comenca() {
       + (d.terminal && d.terminal.ter ? ' · terminal ' + d.terminal.ter + ' ' + (d.terminal.nom || '') + (d.terminal.tie_nom ? ' (tienda ' + d.terminal.tie_nom + ')' : '') : ''); }
   });
 }
-$('btornar').onclick = function () { $('ja').hidden = true; $('cos').hidden = false; };
+$('btornar').onclick = function () { $('ja').hidden = true; $('cos').hidden = false; $('bvolver').hidden = false; };
+// 1.13 (l'usuari: «un salir por si te equivocas o volver hasta la inicial»)
+$('bvolver').onclick = function () { api().inici(); };
+$('bsalir').onclick = function () { api().tancar(); };
 // 1.10 (l'usuari: «no tiene que poner solo eliminar o instalar de nuevo, por si acaso, un letrero salir y volver a entrar»)
 $('bentrar').onclick = function () { if (D && D.url) { api().pantalla(); location.href = D.url; } else $('err').textContent = 'Este ordenador no tiene la web guardada: elige «Instalar de nuevo».'; };
 $('bsortir').onclick = function () { api().tancar(); };

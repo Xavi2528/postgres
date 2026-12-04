@@ -74,7 +74,13 @@ if (isset($_REQUEST['treure'])) {
  <?php endif; ?>
  <button type="button" class="bt no" onclick="history.length > 1 ? history.back() : (location.href = 'entrada.php')">No, volver</button>
 <?php endif; ?>
-</div><script src="assets/erp.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script></body></html><?php
+<?php // 2.396 (l'usuari: «en todas las pantallas tiene que haber un salir por si te equivocas, o volver hasta la inicial»): al programa, Volver = la
+      // pantalla d'instal·lar i Salir = tancar; al navegador, tots dos a l'entrada ?>
+<div style="display:flex;justify-content:space-between;gap:40px;margin-top:16px"><button type="button" class="f360vol" style="font:700 18px Segoe UI,Arial;padding:10px 18px;border-radius:10px;border:2px solid #c9b48f;background:#fff;color:#000;cursor:pointer">← Volver al inicio</button><button type="button" class="f360sal" style="font:700 18px Segoe UI,Arial;padding:10px 18px;border-radius:10px;border:2px solid #888;background:#eee;color:#000;cursor:pointer">✖ Salir</button></div>
+<script>(function () { var api = function () { return window.pywebview && window.pywebview.api; };
+  document.querySelectorAll('.f360vol').forEach(function (b) { b.onclick = function () { var a = api(); if (a && a.inici) a.inici(); else location.href = 'entrada.php?canvi=1'; }; });
+  document.querySelectorAll('.f360sal').forEach(function (b) { b.onclick = function () { var a = api(); if (a && a.tancar) a.tancar(); else location.href = 'entrada.php?canvi=1'; }; });
+})();</script></div><script src="assets/erp.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script></body></html><?php
     exit;
 }
 
@@ -207,5 +213,11 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
    document.getElementById('itClau').onclick = function () { if (!f.codi.value.trim()) { f.codi.focus(); return; } if (!ok()) return; document.getElementById('itA').value = 'clau'; f.submit(); };
  })();</script>
 <?php endif; ?>
-</div>
+<?php // 2.396 (l'usuari: «en todas las pantallas tiene que haber un salir por si te equivocas, o volver hasta la inicial»): al programa, Volver = la
+      // pantalla d'instal·lar i Salir = tancar; al navegador, tots dos a l'entrada ?>
+<div style="display:flex;justify-content:space-between;gap:40px;margin-top:16px"><button type="button" class="f360vol" style="font:700 18px Segoe UI,Arial;padding:10px 18px;border-radius:10px;border:2px solid #c9b48f;background:#fff;color:#000;cursor:pointer">← Volver al inicio</button><button type="button" class="f360sal" style="font:700 18px Segoe UI,Arial;padding:10px 18px;border-radius:10px;border:2px solid #888;background:#eee;color:#000;cursor:pointer">✖ Salir</button></div>
+<script>(function () { var api = function () { return window.pywebview && window.pywebview.api; };
+  document.querySelectorAll('.f360vol').forEach(function (b) { b.onclick = function () { var a = api(); if (a && a.inici) a.inici(); else location.href = 'entrada.php?canvi=1'; }; });
+  document.querySelectorAll('.f360sal').forEach(function (b) { b.onclick = function () { var a = api(); if (a && a.tancar) a.tancar(); else location.href = 'entrada.php?canvi=1'; }; });
+})();</script></div>
 <script src="assets/erp.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script></body></html>
