@@ -28,7 +28,7 @@ namespace Fleca360Tpvwin
 {
     static class Programa
     {
-        public const string VERSIO = "1.3";   // 1.3: pausa de nit (23–5)   // 1.1: també clients, textos, presència, APPCC, stock i missatges (com el paquet del tpvwin)
+        public const string VERSIO = "1.4";   // 1.4 (04/12/2026, l'usuari: «no estaba ni activado, lo he puesto en marcha yo»): vigilant del Windows cada 5 min (--vigila), si peta es torna a engegar, temps màxim a la web, paquets de 300   // 1.3: pausa de nit (23–5)   // 1.1: també clients, textos, presència, APPCC, stock i missatges (com el paquet del tpvwin)
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "conexion_fleca360");
         public const string EXE = "conexion_fleca360.exe";   // 1.2 (l'usuari): el programa es diu conexion_fleca360 (abans fleca360-tpvwin)
         public static string DirVell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-tpvwin");
@@ -60,9 +60,14 @@ namespace Fleca360Tpvwin
                         if (pr.Id != Process.GetCurrentProcess().Id) { try { pr.Kill(); pr.WaitForExit(5000); } catch { } }
             }
             catch { }
+            bool vigila = Array.IndexOf(args, "--vigila") >= 0;   // 1.4: l'engega el vigilant (tasca del Windows cada 5 minuts): si ja va, no diu res
             bool nou;
             mutex = new Mutex(true, "conexion_fleca360-un-sol-cop", out nou);
-            if (!nou) { MessageBox.Show("conexion_fleca360 ja està engegat (icona al costat del rellotge).", "conexion_fleca360"); return; }
+            if (!nou) { if (!vigila) MessageBox.Show("conexion_fleca360 ja està engegat (icona al costat del rellotge).", "conexion_fleca360"); return; }
+            // 1.4: si el programa peta, s'apunta al registre i es torna a engegar sol als 10 segons
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += delegate (object s, ThreadExceptionEventArgs e) { Peta(e.Exception); };
+            AppDomain.CurrentDomain.UnhandledException += delegate (object s, UnhandledExceptionEventArgs e) { Peta(e.ExceptionObject as Exception); };
             Directory.CreateDirectory(Dir); Directory.CreateDirectory(DirEnviat);
             try   // 1.2: la configuració i el que ja s'ha enviat del programa vell (fleca360-tpvwin) passen al nou
             {
@@ -79,6 +84,8 @@ namespace Fleca360Tpvwin
             Application.SetCompatibleTextRenderingDefault(false);
             if (Instalar()) return;
             Config cfg = Config.Llegir();
+            if (cfg == null && vigila) return;   // 1.4: sense alta, el vigilant no obre la finestra d'alta
+            if (vigila) Registre("Engegat pel vigilant (no estava engegat)");
             if (cfg == null)
             {
                 using (FormAlta f = new FormAlta()) { if (f.ShowDialog() != DialogResult.OK) return; cfg = f.Resultat; cfg.Desar(); }
@@ -93,6 +100,7 @@ namespace Fleca360Tpvwin
             try
             {
                 using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { k.SetValue("conexion_fleca360", "\"" + desti + "\""); try { k.DeleteValue("fleca360 TPVWIN", false); } catch { } }
+                Vigilant(desti);
                 if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(desti), StringComparison.OrdinalIgnoreCase))
                 {
                     File.Copy(Application.ExecutablePath, desti, true);
@@ -103,6 +111,35 @@ namespace Fleca360Tpvwin
             }
             catch (Exception e) { Registre("No s'ha pogut instal·lar: " + e.Message); }
             return false;
+        }
+
+        /// <summary>1.4: tasca del Windows (de l'usuari, sense permisos d'administrador) que cada 5 minuts engega el programa si no va.</summary>
+        static void Vigilant(string desti)
+        {
+            try
+            {
+                ProcessStartInfo si = new ProcessStartInfo("schtasks.exe", "/Create /F /SC MINUTE /MO 5 /TN \"conexion_fleca360 vigilant\" /TR \"\\\"" + desti + "\\\" --vigila\"")
+                    { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                using (Process p = Process.Start(si))
+                {
+                    p.StandardOutput.ReadToEnd(); string err = p.StandardError.ReadToEnd(); p.WaitForExit(15000);
+                    if (p.ExitCode != 0) Registre("No s'ha pogut posar el vigilant: " + err.Trim());
+                }
+            }
+            catch (Exception e) { Registre("No s'ha pogut posar el vigilant: " + e.Message); }
+        }
+        static int petat;
+        public static void Peta(Exception e)
+        {
+            if (Interlocked.Exchange(ref petat, 1) == 1) return;
+            Registre("ERROR GREU, es torna a engegar: " + (e == null ? "?" : e.ToString().Replace("\r", " ").Replace("\n", " ")));
+            try
+            {
+                string desti = Path.Combine(Dir, EXE);
+                Process.Start(new ProcessStartInfo("cmd.exe", "/c timeout /t 10 /nobreak >nul & start \"\" \"" + desti + "\" --vigila") { UseShellExecute = false, CreateNoWindow = true });
+            }
+            catch { }
+            Environment.Exit(1);
         }
 
         public static void Registre(string s)
@@ -134,11 +171,17 @@ namespace Fleca360Tpvwin
         public void Desar() { File.WriteAllText(Programa.FitxerCfg, new JavaScriptSerializer().Serialize(this), Encoding.UTF8); }
     }
 
+    /// <summary>1.4: la web té 60 segons per contestar (abans s'hi podia quedar esperant).</summary>
+    class WebAmbTemps : WebClient
+    {
+        protected override WebRequest GetWebRequest(Uri u) { WebRequest r = base.GetWebRequest(u); r.Timeout = 60000; HttpWebRequest h = r as HttpWebRequest; if (h != null) h.ReadWriteTimeout = 60000; return r; }
+    }
+
     static class Http
     {
         public static Dictionary<string, object> Post(string url, string token, object dades)
         {
-            using (WebClient w = new WebClient())
+            using (WebClient w = new WebAmbTemps())
             {
                 w.Encoding = Encoding.UTF8;
                 w.Headers[HttpRequestHeader.ContentType] = "application/json; charset=utf-8";
@@ -225,7 +268,9 @@ namespace Fleca360Tpvwin
                 if (MessageBox.Show("Aquest ordinador deixarà de portar dades fins que hi posis un codi nou. Continuar?", "conexion_fleca360", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
                 try { File.Delete(Programa.FitxerCfg); } catch { }
                 viu = false; ni.Visible = false; Application.Restart(); Environment.Exit(0); });
-            m.Items.Add("Sortir", null, delegate { viu = false; ni.Visible = false; ExitThread(); });
+            m.Items.Add("Sortir", null, delegate {
+                if (MessageBox.Show("Si surts, la botiga deixa d'enviar dades a l'Oficina. Es tornarà a engegar sol d'aquí a 5 minuts com a molt. Sortir?", "conexion_fleca360", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                Programa.Registre("Sortir (a mà)"); viu = false; ni.Visible = false; ExitThread(); });
             ni.ContextMenuStrip = m;
             sin = new Sincro(cfg);
             new Thread(Bucle) { IsBackground = true }.Start();
@@ -357,9 +402,9 @@ namespace Fleca360Tpvwin
                 perEnviar.Add(f); emp.Add(h);
             }
             int total = 0;
-            for (int i = 0; i < perEnviar.Count; i += 1000)
+            for (int i = 0; i < perEnviar.Count; i += 300)   // 1.4: de 300 en 300 (amb 1000 la web podia tardar massa)
             {
-                int n = Math.Min(1000, perEnviar.Count - i);
+                int n = Math.Min(300, perEnviar.Count - i);
                 Dictionary<string, object> r = Http.Post(cfg.Url("pujar"), cfg.token, new Dictionary<string, object> { { "taula", nom }, { "any", any }, { "files", perEnviar.GetRange(i, n) } });
                 if (Http.Txt(r, "error") != "") throw new Exception(Http.Txt(r, "error"));
                 List<string> ok = emp.GetRange(i, n);
