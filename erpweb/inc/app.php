@@ -2,7 +2,7 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.386 · 04/12/2026';   // 2.386: el fleca360.exe 1.8 s'instal·la sol i dona d'alta l'ordinador i les seves impressores (Utilitats › Impressores)
+const ERP_VERSION = '2.387 · 04/12/2026';   // 2.387: terminal fix de l'ordinador instal·lat amb el programa (codi de l'Oficina o llau mestra; entra sol, només usuari i contrasenya) · abans: 2.386: 2.386: el fleca360.exe 1.8 s'instal·la sol i dona d'alta l'ordinador i les seves impressores (Utilitats › Impressores)
 // abans:   // 2.385: la sessió de l'Oficina ja no es tanca als 24 min (gc_maxlifetime 4 h + viu.php cada 10 min)
 // abans:   // 2.384: NORMA GENERAL codi en blanc + Intro = alta nova (fitxes i documents)
 // abans:   // 2.383: Botigues sense l'icona Alta (codi en blanc + Intro = botiga següent nova)

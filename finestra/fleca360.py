@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.8'   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.9'   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -158,7 +158,22 @@ class Api:
         """1.8: el que necessita la pantalla d'instal·lació: ordinador, impressores, webs i el que ja hi havia triat."""
         cfg = llegeix_config()
         return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'domini': domini_exe(),
-                'instalat': os.path.exists(INSTAL) or bool(cfg.get('url')), **cfg}   # també els d'abans de la 1.8 (sense config.json)
+                'instalat': os.path.exists(INSTAL) or bool(cfg.get('url')), 'terminal': llegeix_json('terminal.json'), **cfg}   # també els d'abans de la 1.8 (sense config.json)
+
+    def desa_terminal(self, d):
+        """1.9 (l'usuari: «que guarde la información del terminal en un directorio o un archivo»): el terminal que la web ha creat per a aquest
+        ordinador (erpweb/instal_term.php) → terminal.json. L'ordinador el recorda també a les galetes (s'esborra tot en eliminar el programa)."""
+        try:
+            d = {k: d.get(k) for k in ('ter', 'nom', 'prog', 'tie', 'tie_nom', 'emp')}
+            os.makedirs(DADES, exist_ok=True)
+            with open(os.path.join(DADES, 'terminal.json'), 'w', encoding='utf-8') as f:
+                json.dump(d, f, ensure_ascii=False)
+            l = llegeix_lloc()
+            l.update({'ter': d.get('ter'), 'ter_nom': d.get('nom'), 'empresa': l.get('empresa') or d.get('emp')})
+            self.posa_lloc(l)
+            return True
+        except Exception:
+            return False
 
     def desinstalar(self):
         """1.8 (l'usuari: «si el programa ya está, tendría de pedir si se ha de eliminar, y borrarlo, así como el terminal que tenga»):
@@ -213,7 +228,10 @@ class Api:
                     FINESTRA.toggle_fullscreen()
                 except Exception:
                     pass
-            return {'ok': 1, 'url': url, 'acces': nom}
+            # 1.9 (l'usuari: «busco cuántos terminales hay y hago el siguiente» · «si es TPV pide la tienda»): primer la pàgina del terminal
+            # (codi de l'Oficina o llau mestra, i la botiga); en acabar, entra al programa. Les altres vegades, l'accés directe va directe.
+            anar = web + 'erpweb/instal_term.php?prog=' + prog + '&pc=' + re.sub(r'[^A-Za-z0-9_.-]', '', os.environ.get('COMPUTERNAME', ''))[:20]
+            return {'ok': 1, 'url': url, 'anar': anar, 'acces': nom}
         except Exception as e:
             return {'error': str(e) or e.__class__.__name__}
 
@@ -455,13 +473,17 @@ COMPLETA = True
 PROGRAMES = {'tpv': ('TPV', 'tpvweb/tpv.html?p=entrar.php'), 'obr': ('Obrador', 'erpweb/login.php?m=obrador'), 'ofi': ('Oficina', 'erpweb/login.php?m=oficina')}
 
 
-def llegeix_config():
+def llegeix_json(nom):
     try:
-        with open(os.path.join(DADES, 'config.json'), encoding='utf-8') as f:
+        with open(os.path.join(DADES, nom), encoding='utf-8') as f:
             d = json.load(f)
         return d if isinstance(d, dict) else {}
     except Exception:
         return {}
+
+
+def llegeix_config():
+    return llegeix_json('config.json')
 
 
 def domini_exe():
@@ -540,7 +562,8 @@ function comenca() {
     if (d.domini) $('dom').textContent = d.domini; else { $('altra').hidden = false; $('altra').value = ja; $('domajuda').hidden = false; }
     (d.impressores.length ? d.impressores : ['(ninguna impresora)']).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; $('imps').appendChild(li); });
     // l'usuari: «si el programa ya está, tendría de pedir si se ha de eliminar, y borrarlo, así como el terminal que tenga»
-    if (d.instalat) { $('ja').hidden = false; $('cos').hidden = true; $('jaq').textContent = d.prog ? NOMS[d.prog] + ' · ' + String(d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, '') : 'una versión anterior'; }
+    if (d.instalat) { $('ja').hidden = false; $('cos').hidden = true; $('jaq').textContent = (d.prog ? NOMS[d.prog] + ' · ' + String(d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, '') : 'una versión anterior')
+      + (d.terminal && d.terminal.ter ? ' · terminal ' + d.terminal.ter + ' ' + (d.terminal.nom || '') + (d.terminal.tie_nom ? ' (tienda ' + d.terminal.tie_nom + ')' : '') : ''); }
   });
 }
 $('btornar').onclick = function () { $('ja').hidden = true; $('cos').hidden = false; };
@@ -560,7 +583,7 @@ document.querySelectorAll('.progs button').forEach(function (b) { b.onclick = fu
     if (!si) { b.classList.remove('on'); return; }
     ocupat = true; $('bi').textContent = 'Instalando...';
     api().instalar({ web: web, prog: p, acces: true }).then(function (x) {
-      if (x && x.ok) { location.href = x.url; return; }
+      if (x && x.ok) { location.href = x.anar || x.url; return; }
       $('err').textContent = (x && x.error) || 'No se ha podido instalar.'; $('bi').textContent = ''; ocupat = false;
     });
   });

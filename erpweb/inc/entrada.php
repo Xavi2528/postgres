@@ -27,6 +27,31 @@ function ent_taules(): void {
     catch (Throwable $e) { error_log('erpweb ent_taules sol: ' . $e->getMessage()); }
     try { ex('CREATE TABLE IF NOT EXISTS terminal_cfg (k VARCHAR(30) NOT NULL, v VARCHAR(100) NULL, canviat DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (k)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci'); }
     catch (Throwable $e) { error_log('erpweb ent_taules cfg: ' . $e->getMessage()); }
+    // 2.387: em_fix = terminal instal·lat amb el programa fleca360 (aquest ordinador hi entra sol, sense el número ni la contrasenya de cada dia)
+    try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_fix TINYINT(1) NULL'); }
+    catch (Throwable $e) { error_log('erpweb ent_taules em_fix: ' . $e->getMessage()); }
+}
+/** 2.387 (04/12/2026, l'usuari: «cangirabent.es/nuevo busco cuántos terminales hay y hago el siguiente» · «lo de pedir el número que sea como lo de
+ *  conectarse y si no se puede la llave maestra»): codi de 6 xifres per instal·lar un ordinador nou (Empresa › Terminal), val 30 minuts
+ *  (com Botigues TPV › Connexió tpvwin). terminal_cfg 'codi_inst' = «codi|hora fins». Torna [codi, hora fins]. */
+function ent_codi_inst_nou(string $per): array {
+    ent_taules();
+    $c = ent_atzar(6); $fins = time() + 1800;
+    ex("INSERT INTO terminal_cfg (k, v, canviat, per) VALUES ('codi_inst', ?, NOW(), ?) ON DUPLICATE KEY UPDATE v = VALUES(v), canviat = NOW(), per = VALUES(per)", [$c . '|' . $fins, mb_substr($per, 0, 40)]);
+    return [$c, $fins];
+}
+/** El codi d'instal·lar vigent [codi, hora fins] o null. */
+function ent_codi_inst(): ?array {
+    ent_taules();
+    try { $v = (string)(q1("SELECT v FROM terminal_cfg WHERE k = 'codi_inst'")['v'] ?? ''); } catch (Throwable $e) { return null; }
+    if (!preg_match('/^(\d{6})\|(\d+)$/', $v, $m) || (int)$m[2] < time()) return null;
+    return [$m[1], (int)$m[2]];
+}
+/** El terminal instal·lat amb el programa que és AQUEST aparell (em_fix i em_disp), o null. */
+function ent_fix_aparell(): ?array {
+    ent_taules();
+    try { $t = q1('SELECT * FROM terminal WHERE em_disp = ? AND COALESCE(em_fix, 0) = 1 ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) { return null; }
+    return $t && ent_tipus($t) !== '' ? $t : null;
 }
 /** Xifres a l'atzar ($n xifres). */
 function ent_atzar(int $n = 4): string { return str_pad((string)random_int(0, 10 ** $n - 1), $n, '0', STR_PAD_LEFT); }

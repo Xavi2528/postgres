@@ -21,6 +21,13 @@ $terDe = fn(int $n): ?array => $n > 0 ? q1('SELECT * FROM terminal WHERE em_ter 
 // 2.243: empresa nova sense cap terminal → directament a l'Oficina (allà es crea el primer treballador i després els terminals)
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !$_GET && ent_sense_terminals()) { header('Location: login.php?m=oficina'); exit; }
 if (isset($_GET['sortir_fitxa'])) { if (!empty($_SESSION['ent_fitxa'])) $_SESSION = []; header('Location: entrada.php'); exit; }
+// 2.387 (04/12/2026, l'usuari: «cuando el terminal entre solo pedirá usuario y contraseña» · «para cualquier cambio del terminal se hará desde la
+// oficina»): l'ordinador instal·lat amb el programa fleca360 (instal_term.php, em_fix) entra sol al seu terminal, sense número ni contrasenya.
+// Amb ?canvi=1 (menú general: «canviar de terminal») surt l'entrada de sempre.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !isset($_GET['canvi']) && !isset($_GET['mira']) && !isset($_GET['fitxa']) && ($tFix = ent_fix_aparell())) {
+    $tipF = ent_marcar($tFix);
+    header('Location: ' . ent_desti($tipF)); exit;
+}
 if (isset($_GET['mira'])) {
     $s = $solMeva();
     if (!$s) json_out(['estat' => '']);
@@ -270,6 +277,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
  <p class="entmut">Si no saps el número del terminal, toca «Demanar entrada»: l'Oficina rebrà l'avís. · v<?= h(ERP_VERSION) ?></p>
  <?php // 2.338: la PDA del magatzem no és un terminal: entra directament amb el codi del treballador ?>
  <a class="entsec" href="pda.php" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box">📦 PDA del magatzem</a>
+ <?php // 2.387: terminal fix d'aquest ordinador amb el codi de 6 xifres de l'Oficina (o la llau mestra): després hi entra sol ?>
+ <a class="entsec" href="instal_term.php" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box">🖥 Instal·lar aquest ordinador (codi de l'Oficina)</a>
  <p class="entmut" id="entPant"></p>
  <dialog id="entDemD" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:420px"><form method="post" autocomplete="off">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="demanar"><input type="hidden" name="agpc" class="agpc">

@@ -29,7 +29,8 @@ ol{line-height:1.6;padding-left:24px}.mut{color:#555;font-size:15px}
  <li>Descarga el programa y ábrelo (si Windows avisa, «Más información» › «Ejecutar de todas formas»).</li>
  <li>Toca dónde entra este ordenador: <b>TPV</b>, <b>Obrador</b> u <b>Oficina</b>, y confirma con <b>Sí</b>.</li>
  <li>Si el ordenador ya tenía el programa, primero pregunta si se elimina (con el terminal que tenga guardado) o se instala de nuevo.</li>
- <li>Se instala solo, pone el acceso directo en el escritorio y entra. El terminal se pide la primera vez y el ordenador lo recuerda.</li>
+ <li>Se instala solo y pone el acceso directo en el escritorio.</li>
+ <li>Escribe el <b>código de Oficina</b> (Empresa › Terminal › icono 🖥 123, vale 30 minutos) o la llave maestra y, si es TPV, la tienda: se crea el terminal siguiente y el ordenador ya entra solo cada día, solo con usuario y contraseña.</li>
  <li>Las impresoras de este ordenador se dan de alta solas: en Oficina › Utilitats › Impressores ya se pueden asignar a los documentos.</li>
 </ol>
 <p class="mut">Necesita Windows 10 o 11 con «Microsoft Edge WebView2» (ya viene con Windows).</p>

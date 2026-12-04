@@ -138,6 +138,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             header('Location: terminal.php?c=' . $c . ($esEntS ? '&enviat=1' : '&autoritzat=1')); exit;
         }
         // 2.235 (l'usuari: «una contraseña maestra de los terminales por si acaso… temporal, la cambiaremos cuando queramos… en un icono en el menú de terminales»)
+        // 2.387 (04/12/2026, l'usuari: «lo de pedir el número que sea como lo de conectarse»): codi de 6 xifres (30 minuts) per instal·lar un
+        // ordinador nou amb el programa fleca360 (www.laweb.com/install): el programa crea el terminal següent i l'ordinador hi entra sol
+        if (($_POST['accio'] ?? '') === 'codi_inst') {
+            ent_codi_inst_nou((string)($_SESSION['usuari'] ?? ''));
+            registre('terminal_codi_inst', 'codi per instal·lar un ordinador (30 minuts)');
+            header('Location: terminal.php?codiinst=1' . ($c ? '&c=' . $c : '')); exit;
+        }
         if (($_POST['accio'] ?? '') === 'entrada_oblig') {   // 30/11/2026: entrada per número de terminal obligatòria (sí / no)
             if (!es_administrador()) throw new RuntimeException('Només l\'administrador ho pot canviar.');
             $vO = !empty($_POST['oblig']) ? '1' : '0';
@@ -290,6 +297,7 @@ if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', '
 else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal nou', $entF ? null : 'id:bnouT'], ['desar', 'Acceptar (desar el terminal)', 'submit:desar'],['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
     ['imprimir', 'Impressores del terminal', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:bimpter' : null],   // 2.159 (l'usuari): una pantalla on hi càpiga tot
     $bActius, es_administrador() ? ['clau_term', 'Contrasenya mestra dels terminals', 'id:bmestraT'] : null,
+    $entF ? null : ['pc_nou', 'Codi per instal·lar un ordinador nou', 'id:bcodiInst'],
     ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
 ?>
 <?php if (es_administrador()): $mtV = ent_mestra_term(); $mtR = null; try { $mtR = q1("SELECT canviat, per FROM terminal_cfg WHERE k = 'mestra_term'"); } catch (Throwable $e) {} ?>
@@ -308,6 +316,24 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
  <p class="mut" style="margin:4px 0 0"><?= h(t('Marcat: la caixa, l\'Oficina i l\'Obrador demanen primer el número de terminal i la seva contrasenya (cada dia). Abans de marcar-ho, cada terminal ha de tenir contrasenya.')) ?></p>
 </form></dialog>
 <script>(function () { var b = document.getElementById('bmestraT'), d = document.getElementById('dmestraT'); if (b && d) b.addEventListener('click', function () { d.showModal(); }); })();</script>
+<?php endif; ?>
+<?php if (!$entF): $ciV = ent_codi_inst(); $ciWeb = (!empty($_SERVER['HTTPS']) ? 'https://' : 'http://') . preg_replace('/^www\./', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/install'; ?>
+<?php // 2.387 (l'usuari: «lo de pedir el número que sea como lo de conectarse y si no se puede la llave maestra»): codi per instal·lar un ordinador nou ?>
+<dialog id="dcodiInst" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:520px"><form method="post" autocomplete="off">
+ <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="codi_inst">
+ <h3 style="margin:0 0 6px">🖥 <?= h(t('Codi per instal·lar un ordinador nou')) ?></h3>
+ <?php if ($ciV): ?>
+  <p style="font-size:42px;font-weight:900;letter-spacing:.15em;margin:4px 0;font-family:Consolas,monospace"><?= h($ciV[0]) ?></p>
+  <p class="mut" style="margin:0 0 8px"><?= h(t('Val fins a les') . ' ' . date('H:i', $ciV[1])) ?></p>
+ <?php else: ?><p class="mut"><?= h(t('Ara no hi ha cap codi. Prem «Donar un codi»: val 30 minuts.')) ?></p><?php endif; ?>
+ <ol style="margin:6px 0 0;padding-left:20px;line-height:1.5">
+  <li><?= h(t('A l\'ordinador nou, obre')) ?> <b><?= h($ciWeb) ?></b> <?= h(t('i descarrega el programa.')) ?></li>
+  <li><?= h(t('Obre\'l i tria TPV, Obrador o Oficina.')) ?></li>
+  <li><?= h(t('Escriu aquest codi (o la llau mestra) i, si és TPV, la botiga: es crea el terminal següent i l\'ordinador ja hi entra sol cada dia, només amb usuari i contrasenya.')) ?></li>
+ </ol>
+ <p style="text-align:right;margin:12px 0 0"><button type="button" class="sec" onclick="this.closest('dialog').close()"><?= h(t('Tancar')) ?></button> <button>🎲 <?= h(t('Donar un codi')) ?></button></p>
+</form></dialog>
+<script>(function () { var b = document.getElementById('bcodiInst'), d = document.getElementById('dcodiInst'); if (b && d) b.addEventListener('click', function () { d.showModal(); }); <?= isset($_GET['codiinst']) ? 'if (d) d.showModal();' : '' ?> })();</script>
 <?php endif; ?>
 <?php // 2.144 (l'usuari: «quan donem un terminal d'alta, vigilar si el nom ja existeix; si ja existeix, que demani la contrasenya del treballador i pot seguir»)
       // en desar la fitxa o autoritzar un aparell com a terminal nou: si el nom ja el té un altre terminal, finestra amb la contrasenya (el servidor la comprova) ?>

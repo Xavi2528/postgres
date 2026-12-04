@@ -144,6 +144,8 @@ const ICONES_F = [
     'ftp' => '<circle cx="10" cy="10" r="7.5" fill="#d9ecfb" stroke="#1e66c8" stroke-width="1.5"/><path d="M2.5 10h15M10 2.5c-2.6 2.2-2.6 12.8 0 15M10 2.5c2.6 2.2 2.6 12.8 0 15" fill="none" stroke="#1e66c8" stroke-width="1.2"/><rect x="14" y="14" width="7" height="6" rx="1.2" fill="#f0a020" stroke="#8a5a1f" stroke-width="1.2"/><path d="M16 14v-2M19 14v-2M17.5 20v2.5" stroke="#8a5a1f" stroke-width="1.4" stroke-linecap="round"/>',
     // 2.235: contrasenya mestra dels terminals (Empresa › Terminal)
     'clau_term' => '<circle cx="7.5" cy="12" r="4.8" fill="#f6c343" stroke="#8a5a1f" stroke-width="1.5"/><circle cx="7.5" cy="12" r="1.6" fill="#fff" stroke="#8a5a1f"/><path d="M12.2 12H21.5M18 12v3.5M20.8 12v2.6" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"/>',
+    // 2.387: codi per instal·lar un ordinador nou (pantalla + «123»)
+    'pc_nou' => '<rect x="1.5" y="3" width="17" height="12" rx="1" fill="#5fa8e8" stroke="#2e6da4"/><path d="M7 20h6M10 15v5" stroke="#555" stroke-width="2"/><rect x="11" y="12" width="12" height="9" rx="1.5" fill="#fff8d6" stroke="#b8860b" stroke-width="1.3"/><text x="17" y="19.2" font-size="6" font-weight="700" fill="#000" text-anchor="middle" font-family="Arial">123</text>',
 ];
 function icona_f(string $n, int $px = 30): string {
     $c = ICONES_F[$n] ?? (isset(ICONOS[$n]) ? '<g fill="none" stroke="#8a5a1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' . ICONOS[$n] . '</g>' : '');
