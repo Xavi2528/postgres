@@ -121,6 +121,29 @@
     for (var i = 0; i < ws.length; i++) { try { var el = ws[i].document.getElementById('cajNom'); if (el && el.textContent.trim() && el.textContent.trim() !== '—') return el.textContent.trim(); } catch (e) {} }
     return '';
   }
+  // ---- 2.372 (l'usuari: «a ver si va más rápido»): dins del programa fleca360.exe, si la impressora del document és d'AQUEST ordinador,
+  // el programa la fa ell mateix (sense passar pel servidor ni fer el PDF amb l'Edge: de ~5 s a ~1 s). Si falla, com sempre (servidor).
+  function exe() { try { var a = window.top.pywebview && window.top.pywebview.api; return a && a.imprimir && a.lloc ? a : null; } catch (e) { return null; } }
+  var llocP = null;
+  function lloc() { var a = exe(); if (!a) return Promise.resolve(null); if (!llocP) llocP = a.lloc().catch(function () { llocP = null; return null; }); return llocP; }
+  function local(w, doc, m) {
+    return lloc().then(function (l) {
+      if (!l || !m || !m.imp || !l.pc || String(m.pc || '').toLowerCase() !== String(l.pc).toLowerCase() || (l.impressores || []).indexOf(m.imp) < 0) return false;
+      try { exe().posa_lloc({ empresa: m.empresa || '', ter: m.ter || 0, ter_nom: m.ter_nom || '', web: location.host }); } catch (e) {}
+      var on = m.imp, tt = m.mode === 'T' ? text(w) : '', hh = m.mode === 'T' ? '' : html(w);
+      var clau = doc + '|' + (hh || tt).length + '|' + (hh || tt).slice(-400), dalt = window; try { dalt = window.top; dalt.__f360x = dalt.__f360x; } catch (e) { dalt = window; }
+      if (dalt.__f360darrer && dalt.__f360darrer.k === clau && Date.now() - dalt.__f360darrer.t < 8000) return true;   // 2.285: el mateix, dues vegades en 8 s
+      dalt.__f360darrer = { k: clau, t: Date.now() };
+      avis(w, '🖨️ ' + on + '...');
+      return exe().imprimir({ imp: m.imp, mode: m.mode === 'T' ? 'T' : 'G', html: hh, text: tt, copies: +m.copies || 1, calaix: +m.calaix ? 1 : 0 }).then(function (r) {
+        var err = r && r.ok ? '' : (r && r.error) || 'error';
+        var fd = new FormData(); fd.append('a', 'fet'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('qui', dependenta(w)); fd.append('error', err);
+        fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
+        if (err) { dalt.__f360darrer = null; avis(w, '✗ ' + on + ': ' + err + ' · ho provo pel servidor', true, 6000); return false; }
+        avis(w, '✔ Imprès a ' + on, false, 2500); return true;
+      });
+    }).catch(function () { return false; });
+  }
   function imprimir(w, original) {
     var doc = docDe(w);
     w.__f360imprimit = true;   // el marc amagat sap que la pàgina s'ha imprès (si no, s'ensenya)
@@ -128,6 +151,10 @@
     var tria = null; try { tria = w.__f360tria || null; } catch (e) {}
     if (tria === 'nav') { original(); return Promise.resolve(); }
     return mira(doc).then(function (m) {
+      if (!tria && m && !m.cap && m.imp) return local(w, doc, m).then(function (fet) { if (!fet) return pelServidor(m); });
+      return pelServidor(m);
+    }).catch(function () { original(); });
+    function pelServidor(m) {
       if (!tria && (!m || m.cap || !m.imp)) { original(); return; }
       var on = tria ? tria.imp + (tria.pc ? ' (' + tria.pc + ')' : '') : m.imp + (m.pc ? ' (' + m.pc + ')' : '');
       if (!(tria ? +tria.con : +m.connectat)) { avis(w, '✗ L\'ordinador ' + ((tria ? tria.pc : m.pc) || '') + ' de la impressora no està connectat: surt la finestra del navegador.', true, 7000); setTimeout(original, 400); return; }
@@ -146,7 +173,7 @@
         if (r.cap) { original(); return; }
         avis(w, '✗ ' + (r.error || 'No s\'ha pogut enviar') + ' · surt la finestra del navegador', true, 7000); setTimeout(original, 400);
       });
-    }).catch(function () { original(); });
+    }
   }
   // ---- 2.201 (l'usuari): VIGILÀNCIA: si s'envien més de 10 fulls a imprimir, es diu quants són i es pregunta si és correcte (Sí / No) ----
   var MAX_FULLS = 10;

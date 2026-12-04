@@ -35,7 +35,22 @@ try {
     }
     if (!$as) json_out(['cap' => 1]);
     $con = imp_connectat($as['agent_vist']);
-    if ($a === 'mira') json_out(['imp' => $as['imp'], 'pc' => $as['agent_nom'], 'connectat' => $con ? 1 : 0, 'mode' => $as['mode']]);
+    // 2.372 (l'usuari: «a ver si va más rápido» · «si le ponemos donde trabaja, empresa, terminal, igual que las impresoras que tiene»):
+    // el programa fleca360.exe imprimeix ell mateix si la impressora és del seu ordinador → necessita còpies i calaix; també sap on treballa
+    if ($a === 'mira') {
+        $tr = terminal_per_codi($ter); $en = '';
+        try { $en = (string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? LIMIT 1', [empresa_actual()])['em_nom'] ?? ''); } catch (Throwable $e) {}
+        json_out(['imp' => $as['imp'], 'pc' => $as['agent_nom'], 'connectat' => $con ? 1 : 0, 'mode' => $as['mode'], 'copies' => max(1, (int)$as['copies']),
+                  'calaix' => (int)$as['calaix'], 'ter' => $ter, 'ter_nom' => trim((string)($tr['em_nom'] ?? '')), 'empresa' => trim($en)]);
+    }
+    // 2.372: el programa ja l'ha imprès a l'ordinador: només s'apunta (carpeta Impressions del Terminal), sense el document
+    if ($a === 'fet' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        $err = mb_substr(trim((string)($_POST['error'] ?? '')), 0, 250);
+        $usu = mb_substr(trim(preg_replace('/\s+/', ' ', (string)($_POST['qui'] ?? ''))), 0, 40);
+        ex("INSERT INTO imp_cua (creat, agent, imp, mode, copies, calaix, doc, ter, usuari, titol, estat, enviat, fet, error) VALUES (NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), ?)",
+           [(int)$as['agent'], (string)$as['imp'], (string)$as['mode'], max(1, (int)$as['copies']), (int)$as['calaix'], $doc, $ter, $usu, mb_substr('⚡ ' . (string)($_POST['titol'] ?? ''), 0, 120), $err === '' ? 'F' : 'E', $err === '' ? null : $err]);
+        json_out(['ok' => 1]);
+    }
     if ($a === 'envia' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$con) json_out(['error' => t('L\'ordinador de la impressora no està connectat') . ': ' . $as['agent_nom'], 'fora' => 1]);
         $html = (string)($_POST['html'] ?? ''); $text = (string)($_POST['text'] ?? '');
