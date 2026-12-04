@@ -158,7 +158,7 @@ class Api:
         """1.8: el que necessita la pantalla d'instal·lació: ordinador, impressores, webs i el que ja hi havia triat."""
         cfg = llegeix_config()
         return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'domini': domini_exe(),
-                'instalat': bool(cfg.get('url') and os.path.exists(INSTAL)), **cfg}
+                'instalat': os.path.exists(INSTAL) or bool(cfg.get('url')), **cfg}   # també els d'abans de la 1.8 (sense config.json)
 
     def desinstalar(self):
         """1.8 (l'usuari: «si el programa ya está, tendría de pedir si se ha de eliminar, y borrarlo, así como el terminal que tenga»):
@@ -540,7 +540,7 @@ function comenca() {
     if (d.domini) $('dom').textContent = d.domini; else { $('altra').hidden = false; $('altra').value = ja; $('domajuda').hidden = false; }
     (d.impressores.length ? d.impressores : ['(ninguna impresora)']).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; $('imps').appendChild(li); });
     // l'usuari: «si el programa ya está, tendría de pedir si se ha de eliminar, y borrarlo, así como el terminal que tenga»
-    if (d.instalat) { $('ja').hidden = false; $('cos').hidden = true; $('jaq').textContent = (NOMS[d.prog] || '') + ' · ' + String(d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, ''); }
+    if (d.instalat) { $('ja').hidden = false; $('cos').hidden = true; $('jaq').textContent = d.prog ? NOMS[d.prog] + ' · ' + String(d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, '') : 'una versión anterior'; }
   });
 }
 $('btornar').onclick = function () { $('ja').hidden = true; $('cos').hidden = false; };
