@@ -4,7 +4,8 @@
 // L'encàrrec entra a la botiga com els de la caixa (inc/botigaweb.php) i la pàgina diu el Bizum que s'ha de fer.
 // ?f=dades&d=AAAA-MM-DD → JSON amb botigues, grups i articles d'aquell dia · POST ?f=fer (JSON) → grava.
 // 2.399 (l'usuari: «se ha de ver en un móvil, con iconos» · «se ha de adaptar a la pantalla que lo abra, un Samsung, un iPhone»):
-// rajoles grans per al mòbil (assets/encarrec_web.css / .js). ?prova=1 amb la sessió de l'Oficina = vista prèvia encara que no sigui activa (no grava).
+// rajoles grans per al mòbil (assets/encarrec_web.css / .js). ?prova=1 amb la sessió de l'Oficina = DEMO encara que no sigui activa;
+// 2.400 (l'usuari: «es una empresa de pruebas, se tiene que grabar»): la DEMO també grava l'encàrrec i en acabar diu «AIXÒ ÉS UNA DEMO».
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/botigaweb.php';
 
@@ -32,7 +33,6 @@ if ($f === 'dades') {
 }
 if ($f === 'fer') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bw_json(['error' => 'Petició no vàlida.'], 405);
-    if ($prova) bw_json(['error' => 'Vista prèvia: des d\'aquí no es grava cap encàrrec.'], 400);
     // sense galeta de sessió (la pàgina és a /encarrecs): només del mateix lloc i en JSON
     $or = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
     if ($or !== '' && strtolower((string)parse_url($or, PHP_URL_HOST)) !== strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')))) bw_json(['error' => 'Petició no vàlida.'], 403);
@@ -40,7 +40,7 @@ if ($f === 'fer') {
     $in = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($in)) bw_json(['error' => 'Petició no vàlida.'], 400);
     if (trim((string)($in['web'] ?? '')) !== '') bw_json(['error' => 'Petició no vàlida.'], 400);   // camp parany (robots)
-    try { bw_json(['ok' => 1] + bw_gravar($in)); }
+    try { bw_json(['ok' => 1, 'prova' => $prova] + bw_gravar($in, $prova)); }
     catch (RuntimeException $e) { bw_json(['error' => $e->getMessage()], 400); }
     catch (Throwable $e) { error_log('encarrec_web fer: ' . $e->getMessage()); bw_json(['error' => 'No s\'ha pogut gravar l\'encàrrec. Torna-ho a provar.'], 500); }
 }
@@ -63,7 +63,7 @@ header('Cache-Control: no-store');
 <?php if (!$obert): ?>
   <div class="pas tancat"><div class="ic">🔒</div><p>Ara mateix no es poden fer encàrrecs per internet.<br>Pots fer-lo a la botiga o per telèfon.</p></div>
 <?php else: ?>
-  <?php if ($prova): ?><div class="avis">👁 VISTA PRÈVIA de l'Oficina<?= $c['actiu'] !== '1' ? ' · la botiga web encara no està activa' : '' ?> · no es grava res</div><?php endif; ?>
+  <?php if ($prova): ?><div class="avis">🧪 DEMO de l'Oficina<?= $c['actiu'] !== '1' ? ' · la botiga web encara no està activa' : '' ?> · l'encàrrec es grava a la botiga</div><?php endif; ?>
   <?php if (trim($c['text']) !== ''): ?><p class="benv"><?= nl2br(h($c['text'])) ?></p><?php endif; ?>
   <section class="pas"><h2><span class="num">📍</span>On el recolliràs?</h2><div class="rajoles" id="bots"></div></section>
   <section class="pas"><h2><span class="num">📅</span>Quin dia?</h2>
@@ -85,7 +85,7 @@ header('Cache-Control: no-store');
 <?php if ($obert): ?>
 <div class="peu" id="peu"><div class="cis"><span class="ic">🛒<span class="n" id="ncis" hidden>0</span></span><span class="t" id="tot">0,00 €</span></div>
   <button class="gran" id="fer" disabled>Encarregar</button></div>
-<script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova] + ($prova ? ['bizum_tel' => trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')), 'bizum_nom' => $c['bizum_nom']] : []), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
+<script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= h($dir) ?>/assets/encarrec_web.js?v=<?= $v ?>"></script>
 <?php endif; ?>
 </body></html>

@@ -420,7 +420,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 <?php endif; ?>
    <?php if ($ac && $acT !== 'C'):   // 2.399 (l'usuari: «el QR lo podrías hacer en la ficha de la diada, para imprimir por pantalla o descargar en el PC») ?>
    <p class="actlqr"><a href="qr_cartell.php?art=<?= (int)$cod ?>" target="_blank" rel="noopener">📱 <?= h(t('QR de la botiga web (imprimir o descarregar)')) ?></a>
-    <a href="encarrec_web.php?prova=1" target="_blank" rel="noopener">👁 <?= h(t('Veure com ho veu el client')) ?></a></p>
+    <a href="encarrec_web.php?prova=1" target="_blank" rel="noopener">🧪 <?= h(t('Provar com el client (DEMO)')) ?></a></p>
    <?php endif; ?>
    <?php // 2.131 (l'usuari): «l'explicació de l'oferta, compost i diada hauria de tenir una icona amb INF (informació)» ?>
    <p class="mut actlinf" id="actlInf" hidden><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1).')) ?> <?= h(t('Oferta: durant les dates, els articles de la llista es cobren al preu d\'aquest article (el mare); Diada: al seu preu.')) ?> <?= h(t('«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.')) ?>

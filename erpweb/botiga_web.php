@@ -95,7 +95,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <div class="bwc"><h3>Configuració</h3>
     <label class="c"><span>Activa</span><span><input type="checkbox" name="actiu" value="1"<?= $c['actiu'] === '1' ? ' checked' : '' ?>> els clients poden fer encàrrecs</span></label>
     <label class="c"><span>Adreça per als clients</span><span><span class="url"><?= h($host) ?></span> <button type="button" class="bt" onclick="navigator.clipboard&&navigator.clipboard.writeText(<?= h(json_encode($host)) ?>);this.textContent='✔ Copiat'">Copiar</button>
-     <a class="bt" href="qr_cartell.php" target="_blank" rel="noopener">📱 QR</a> <a class="bt" href="encarrec_web.php?prova=1" target="_blank" rel="noopener">👁 Vista prèvia</a></span></label>
+     <a class="bt" href="qr_cartell.php" target="_blank" rel="noopener">📱 QR</a> <a class="bt" href="encarrec_web.php?prova=1" target="_blank" rel="noopener">🧪 DEMO (grava)</a></span></label>
     <label class="c"><span>Títol</span><input name="titol" maxlength="60" value="<?= h($c['titol']) ?>"></label>
     <label class="c"><span>Text de benvinguda</span><textarea name="text" maxlength="600"><?= h($c['text']) ?></textarea></label>
     <label class="c"><span>Horari de recollida (text)</span><input name="hores_rec" maxlength="200" value="<?= h($c['hores_rec']) ?>" placeholder="p. ex. De 7 a 14 h i de 17 a 20 h"></label>

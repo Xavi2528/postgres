@@ -1,5 +1,5 @@
 // Botiga web d'encàrrecs (encarrec_web.php). 2.399: per al mòbil amb rajoles grans (tocar la foto = una més, com la caixa).
-// window.F360ENC = {api, bmp, prova}: prova = vista prèvia de l'Oficina (no es pot encarregar).
+// window.F360ENC = {api, bmp, prova}: prova = DEMO de l'Oficina (grava l'encàrrec i avisa «AIXÒ ÉS UNA DEMO»).
 (function () {
   var C = window.F360ENC || {}, API = C.api, BMP = C.bmp;
   var $ = function (i) { return document.getElementById(i); };
@@ -60,25 +60,19 @@
     var b = this; $('err').textContent = '';
     if (!est.bot) { $('err').textContent = 'Tria la botiga on el recolliràs.'; $('bots').scrollIntoView({behavior: 'smooth', block: 'center'}); return; }
     if ($('nom').value.trim().length < 2 || $('tel').value.replace(/\D/g, '').length < 9) { $('err').textContent = 'Escriu el teu nom i el telèfon.'; $('nom').focus(); return; }
-    // l'usuari: «cuando le demos acabar, una pantalla que diga esto es una demo» (vista prèvia de l'Oficina: no es grava res)
-    if (C.prova) {
-      var t = 0, ls = Object.keys(est.q).map(function (k) { var a = est.arts[k]; t += est.q[k] * a.p; return [est.q[k], a.n, e2(est.q[k] * a.p).replace(' €', '')]; });
-      var bn = ''; Array.prototype.forEach.call(document.querySelectorAll('#bots [data-b]'), function (x) { if (+x.dataset.b === est.bot) bn = x.querySelector('.nm').textContent; });
-      final({doc: 'DEMO', botiga: bn, dia: dm($('dia').value) + '/' + $('dia').value.slice(0, 4), hora: $('hora').value, lin: ls, total: e2(t).replace(' €', ''),
-             bizum_tel: C.bizum_tel || '', bizum_nom: C.bizum_nom || '', concepte: 'ENC ' + est.bot + '-123'}, true);
-      return;
-    }
+    // l'usuari: «cuando le demos acabar, una pantalla que diga esto es una demo» · «es una empresa de pruebas, se tiene que grabar»:
+    // la DEMO de l'Oficina (C.prova) grava l'encàrrec com un de veritat i en acabar surt l'avís AIXÒ ÉS UNA DEMO
     b.disabled = true;
     fetch(url('fer'), {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({botiga: est.bot, dia: $('dia').value, hora: $('hora').value,
       nom: $('nom').value, tel: $('tel').value, obs: $('obs').value, web: $('web').value, lin: Object.keys(est.q).map(function (k) { return [+k, est.q[k]]; })})})
       .then(function (r) { return r.json(); }).then(function (d) {
         if (d.error) { $('err').textContent = d.error; $('err').scrollIntoView({behavior: 'smooth', block: 'center'}); b.disabled = false; carrega(); return; }
-        final(d, false);
+        final(d, !!(C.prova || d.prova));
       }).catch(function () { $('err').textContent = 'Sense connexió. Torna-ho a provar.'; b.disabled = false; });
   };
   function final(d, demo) {
         $('peu').remove(); window.scrollTo(0, 0);
-        $('app').innerHTML = (demo ? '<div class="demo"><div class="ic">🧪</div><b>AIXÒ ÉS UNA DEMO</b><br>No s\'ha gravat cap encàrrec. Així és com ho veurà el client.<br><button type="button" class="gran" onclick="location.reload()">↺ Tornar a provar</button></div>' : '')
+        $('app').innerHTML = (demo ? '<div class="demo"><div class="ic">🧪</div><b>AIXÒ ÉS UNA DEMO</b><br>Empresa de proves: l\'encàrrec nº ' + esc(d.doc) + ' s\'ha gravat i ja surt a la botiga (ENCÀRRECS). Així és com ho veurà el client.<br><button type="button" class="gran" onclick="location.reload()">↺ Tornar a provar</button></div>' : '')
           + '<div class="fet"><div class="ic">✅</div><h2>Encàrrec fet! Nº ' + d.doc + '</h2><p>🏪 <b>' + esc(d.botiga) + '</b><br>📅 ' + esc(d.dia) + (d.hora ? ' · 🕒 ' + esc(d.hora) : '') + '</p>'
           + '<table>' + d.lin.map(function (l) { return '<tr><td>' + l[0] + ' × ' + esc(l[1]) + '</td><td class="r">' + esc(l[2]) + ' €</td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td class="r"><b>' + esc(d.total) + ' €</b></td></tr></table>'
           + (d.bizum_tel ? '<div class="biz"><div class="ic">📱</div>Per confirmar-lo, envia per <b>Bizum</b><div class="imp">' + esc(d.total) + ' €</div>al número<div class="tel">' + esc(d.bizum_tel) + '</div>' + (d.bizum_nom ? '<div class="mut">' + esc(d.bizum_nom) + '</div>' : '')

@@ -163,10 +163,11 @@ function bw_e2(float $x): string { return number_format($x, 2, ',', '.'); }
 /**
  * Grava l'encàrrec web. $in = ['botiga', 'dia', 'hora', 'nom', 'tel', 'obs', 'lin' => [[art, can]]]. Torna ['doc', 'total', 'botiga', ...] o llança RuntimeException amb el text per al client.
  */
-function bw_gravar(array $in): array {
+function bw_gravar(array $in, bool $prova = false): array {
     $c = bw_conf();
-    if ($c['actiu'] !== '1') throw new RuntimeException('Ara mateix no es poden fer encàrrecs per internet.');
-    $bots = bw_botigues(); $t = (int)($in['botiga'] ?? 0);
+    // 2.400 (l'usuari: «es una empresa de pruebas, se tiene que grabar»): la vista prèvia de l'Oficina també grava (encara que no sigui activa)
+    if ($c['actiu'] !== '1' && !$prova) throw new RuntimeException('Ara mateix no es poden fer encàrrecs per internet.');
+    $bots = bw_botigues(!$prova || $c['botigues'] !== ''); $t = (int)($in['botiga'] ?? 0);
     if (!isset($bots[$t])) throw new RuntimeException('Tria la botiga on el recolliràs.');
     $f = (string)($in['dia'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) || !strtotime($f)) throw new RuntimeException('Tria el dia de recollida.');
     $hora = preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', (string)($in['hora'] ?? '')) ? (string)$in['hora'] : '';
@@ -208,7 +209,7 @@ function bw_gravar(array $in): array {
                    [$t, $any, $doc, $k + 1, $f, $a['art'], mb_substr($a['nom'], 0, 30), $can, $pre, $imp, (string)max(1, (int)$c['tarifa']), 1, $hora !== '' ? $hora : null, $a['gru']]);
             ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total) VALUES (?,?,?,?,?,?,?)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot]);
             $pdo->commit();
-            try { registre('encarrec_web', "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
+            try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
             return ['doc' => $doc, 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora,
                     'bizum_tel' => trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')), 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'ENC ' . $t . '-' . $doc,
                     'lin' => array_map(fn($x) => [$x[1], $x[0]['nom'], bw_e2($x[3])], $ls)];
