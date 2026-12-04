@@ -315,11 +315,44 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 </div></div></section>
 
 <section id="cb" class="pest" role="tabpanel" hidden>
+<?php // 2.371 (l'usuari): «en los campos código de barras no está insertar, ni borrar, ni aceptar» → botons com al Compost TPV ?>
+  <div class="cmbox"><div>
   <?= rej_cap('cb', ['Codi Barres' => ''], 'estret') ?>
 <?php $i = 0; foreach (array_merge($filCB, $blanques) as $r): $n = "cb[$i]"; $e = !empty($r); ?>
    <tr><td><?= rej_k($n, $r['id'] ?? '') . rej_in($n . '[bar]', $r['art_des'] ?? '', 26, ' maxlength="25"') ?></td><td><?= rej_x($n, $e) ?></td></tr>
 <?php $i++; endforeach; ?>
-  <?= rej_fi() ?>
+  <?= rej_fi() ?></div>
+  <div class="cmbot">
+   <button type="button" id="cbIns" title="<?= h(t('Inserir codi de barres')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#2e7d32" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Inserir')) ?></span></button>
+   <button type="button" id="cbEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 12h16" stroke="#c62828" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Esborrar')) ?></span></button>
+   <button type="button" id="cbAcc" title="<?= h(t('Desar els codis de barres')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="#2e7d32" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><?= h(t('Acceptar')) ?></span></button>
+  </div></div>
+  <style>#cb .cmbox>div:first-child{flex:0 1 360px;min-width:300px}#cb tr.cmsel td{background:#dbe7fb}#cb tr.esb input{text-decoration:line-through;color:#c62828}</style>
+  <script>
+  (function () {   // Inserir: primera línia buida (si no n'hi ha, una de nova); Esborrar: la línia triada (es treu en desar); Acceptar: desa la fitxa
+    var t = document.querySelector('#cb table.rej-ed'); if (!t) return; var tb = t.tBodies[0], sel = null;
+    var tria = function (tr) { if (sel) sel.classList.remove('cmsel'); sel = tr; if (tr) tr.classList.add('cmsel'); };
+    tb.addEventListener('focusin', function (e) { var tr = e.target.closest('tr'); if (tr) tria(tr); });
+    document.getElementById('cbIns').onclick = function () {
+      var buida = [].filter.call(tb.rows, function (r) { var a = r.querySelector('input[name$="[bar]"]'); return a && !a.value.trim() && !r.classList.contains('esb'); })[0];
+      if (!buida) {   // línia nova: còpia de l'última amb l'índex següent, buida i sense paperera
+        var n = tb.rows.length, ult = tb.rows[n - 1]; buida = ult.cloneNode(true); buida.classList.remove('cmsel', 'esb');
+        buida.querySelectorAll('input').forEach(function (i) { i.name = i.name.replace(/^cb\[\d+\]/, 'cb[' + n + ']'); if (i.type !== 'checkbox') i.value = ''; });
+        var x = buida.querySelector('label.k'); if (x) x.remove(); tb.appendChild(buida);
+      }
+      var a = buida.querySelector('input[name$="[bar]"]'); tria(buida); a.focus();
+    };
+    document.getElementById('cbEsb').onclick = function () {
+      if (!sel || sel.parentNode !== tb) { alert(<?= json_encode(t('Toca primer la línia que vols esborrar.'), JSON_UNESCAPED_UNICODE) ?>); return; }
+      var x = sel.querySelector('input[name$="[x]"]');
+      if (x) { x.checked = true; sel.classList.add('esb'); x.dispatchEvent(new Event('change', {bubbles: true})); }   // línia desada: s'esborra en desar
+      else { var a = sel.querySelector('input[name$="[bar]"]'); if (a) { a.value = ''; a.dispatchEvent(new Event('input', {bubbles: true})); } }
+    };
+    document.getElementById('cbAcc').onclick = function () {   // com la ✓ verda de la fitxa
+      var b = document.querySelector('button.fdesar[form="fitxa"]'); if (b) b.click(); else document.getElementById('fitxa').requestSubmit();
+    };
+  })();
+  </script>
 </section>
 
 <section id="cm" class="pest" role="tabpanel" hidden>
