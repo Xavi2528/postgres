@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.10'   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.11'   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -189,7 +189,10 @@ class Api:
             si = subprocess.STARTUPINFO()
             si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             si.wShowWindow = 0
-            subprocess.Popen('cmd /c ping -n 7 127.0.0.1 >nul & rmdir /s /q "' + DADES + '"', creationflags=0x08000000 | 0x00000200,
+            # 1.11 (l'usuari: «cuando le damos a eliminar, también se tendría de borrar el fleca360_fleca360.com de la descarga»): també els
+            # instal·ladors descarregats (fleca360_<web>.exe a Descàrregues, i aquest mateix si s'ha obert des d'un altre lloc)
+            dels = ''.join(' & del /f /q "' + f + '"' for f in descarregats())
+            subprocess.Popen('cmd /c ping -n 7 127.0.0.1 >nul' + dels + ' & rmdir /s /q "' + DADES + '"', creationflags=0x08000000 | 0x00000200,
                              startupinfo=si, cwd=os.environ.get('TEMP') or 'C:\\')
             threading.Timer(2.0, FINESTRA.destroy).start()
             return {'ok': 1}
@@ -497,6 +500,45 @@ def domini_exe():
     n = os.path.basename(sys.executable if getattr(sys, 'frozen', False) else sys.argv[0]).lower()
     m = re.match(r'^fleca360[ _-]+([a-z0-9-]+(?:\.[a-z0-9-]+)+?)(?:\s*\(\d+\))?\.exe$', n)
     return m.group(1) if m else ''
+
+
+def carpeta_descarregues():
+    """La carpeta Descàrregues de l'usuari (la de veritat del Windows, encara que s'hagi mogut)."""
+    try:
+        from ctypes import POINTER, byref, c_wchar_p
+        guid = (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID('374DE290-123F-4565-9164-39C4925E467B').bytes_le)
+        p = c_wchar_p()
+        f = ctypes.windll.shell32.SHGetKnownFolderPath
+        f.argtypes = [POINTER(ctypes.c_ubyte * 16), wintypes.DWORD, wintypes.HANDLE, POINTER(c_wchar_p)]
+        if f(byref(guid), 0, None, byref(p)) == 0 and p.value:
+            r = p.value
+            ctypes.windll.ole32.CoTaskMemFree(p)
+            return r
+    except Exception:
+        pass
+    return os.path.join(os.path.expanduser('~'), 'Downloads')
+
+
+def descarregats():
+    """1.11: els fleca360_<web>.exe descarregats (Descàrregues i el que s'està fent servir si no és l'instal·lat). Només aquest nom."""
+    pat = re.compile(r'^fleca360[ _-]+[a-z0-9-]+(\.[a-z0-9-]+)+?(\s*\(\d+\))?\.exe$', re.I)
+    fs = []
+    try:
+        d = carpeta_descarregues()
+        fs += [os.path.join(d, n) for n in os.listdir(d) if pat.match(n)]
+    except Exception:
+        pass
+    if getattr(sys, 'frozen', False):
+        e = os.path.abspath(sys.executable)
+        if os.path.normcase(e) != os.path.normcase(INSTAL) and pat.match(os.path.basename(e)):
+            fs.append(e)
+    vist, o = set(), []
+    for f in fs:
+        k = os.path.normcase(os.path.abspath(f))
+        if k not in vist and '"' not in f and '&' not in f:
+            vist.add(k)
+            o.append(f)
+    return o
 
 
 def nom_web(web):
