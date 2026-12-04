@@ -47,6 +47,40 @@ function ent_codi_inst(): ?array {
     if (!preg_match('/^(\d{6})\|(\d+)$/', $v, $m) || (int)$m[2] < time()) return null;
     return [$m[1], (int)$m[2]];
 }
+/** 2.391: crea (o torna a fer servir) el terminal fix de l'aparell $disp: TPV de la botiga $tie, Obrador o Oficina. Si l'aparell (o el mateix
+ *  nom d'ordinador) ja era un terminal del programa, el mateix número; si no, el següent. Torna la fila del terminal. */
+function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = ''): array {
+    ent_taules();
+    if (!in_array($prog, ['tpv', 'obr', 'ofi'], true)) throw new RuntimeException('Elige TPV, Obrador u Oficina.');
+    $vell = null;
+    try { $vell = q1('SELECT * FROM terminal WHERE em_disp = ? AND COALESCE(em_fix, 0) = 1 ORDER BY em_ter LIMIT 1', [$disp]); } catch (Throwable $e) {}
+    if (!$vell && $pc !== '') { try { $vell = q1('SELECT * FROM terminal WHERE COALESCE(em_fix, 0) = 1 AND UPPER(TRIM(em_pc)) = UPPER(?) ORDER BY em_ter LIMIT 1', [$pc]); } catch (Throwable $e) {} }
+    if ($vell) $num = (int)$vell['em_ter'];
+    else { $num = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal WHERE em_ter <> ?', [TERM_MESTRE])['n'] ?? 1); if ($num === TERM_MESTRE) $num++; }
+    $nom = $vell ? trim((string)$vell['em_des']) : '';
+    if ($nom === '') {
+        $nomB = $pc !== '' ? mb_strtoupper($pc) : 'TERMINAL ' . $num;
+        if ($prog === 'tpv') $nomB = mb_substr('CAIXA ' . $nomB, 0, 20);
+        $nom = $nomB; for ($i = 2; terminal_nom_repetit($nom, $num) && $i < 99; $i++) $nom = mb_substr($nomB, 0, 17) . ' ' . $i;
+    }
+    $clau = $vell && preg_match('/^\d{4,9}$/', trim((string)$vell['em_clau'])) ? trim((string)$vell['em_clau']) : ent_atzar(4);
+    ent_desar_fitxa(['num' => $num, 'nom' => $nom, 'tip' => $prog, 'tie' => $tie, 'clau' => $clau, 'emp' => $emp]);
+    terminal_subst($disp, $num);
+    ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$disp, $num]);   // un aparell = un terminal
+    ex('UPDATE terminal SET em_fix = 1, em_disp = ?, em_pc = ?, em_agpc = ?, em_tipo = COALESCE(NULLIF(?, \'\'), em_tipo), em_ip = COALESCE(NULLIF(?, \'\'), em_ip) WHERE em_ter = ?',
+       [$disp, $pc !== '' ? $pc : null, $pc !== '' ? $pc : null, mb_substr($tipo, 0, 60), mb_substr($ip, 0, 45), $num]);
+    return q1('SELECT * FROM terminal WHERE em_ter = ?', [$num]) ?: [];
+}
+/** 2.391 (04/12/2026, l'usuari: «mejor Oficina da al icono y el terminal entra solo, y salen los usuarios para entrar»): sol·licitud 'INS'
+ *  del programa en instal·lar-se, acceptada a l'Oficina (avís «Aparells esperant autorització» › Sí, o Empresa › Terminal). Torna el número. */
+function ent_acceptar_ins(array $s): int {
+    $u = sol_usos($s); $prog = in_array('TPV', $u, true) ? 'tpv' : (in_array('OBR', $u, true) ? 'obr' : 'ofi');
+    $t = ent_crear_fix((string)$s['disp'], trim((string)($s['pc'] ?? '')), $prog, $prog === 'tpv' ? (string)(int)$s['tienda'] : '',
+                       (string)preg_replace('/\D/', '', (string)($s['emp'] ?? '')) ?: (string)cfg('empresa'), (string)($s['tipo'] ?? ''), (string)($s['ip'] ?? ''));
+    ex("UPDATE terminal_sol SET estat = 'A', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), (int)$s['id']]);
+    registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$s['tienda'] : '') . ' · acceptat a l\'Oficina');
+    return (int)$t['em_ter'];
+}
 /** El terminal instal·lat amb el programa que és AQUEST aparell (em_fix i em_disp), o null. */
 function ent_fix_aparell(): ?array {
     ent_taules();

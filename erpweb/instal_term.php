@@ -78,11 +78,35 @@ if (isset($_REQUEST['treure'])) {
     exit;
 }
 
+// 2.391 (04/12/2026, l'usuari: «mejor Oficina da al icono y el terminal entra solo, y salen los usuarios para entrar»): l'ordinador demana el
+// terminal (sol·licitud 'INS'); a l'Oficina surt l'avís «⚠ Aparells esperant autorització» → Sí, i aquí s'entra sol. La llau mestra (o el codi
+// de l'Oficina) encara serveix per fer-ho sense esperar.
+$solIns = function (): ?array { try { return q1("SELECT * FROM terminal_sol WHERE disp = ? AND tipus = 'INS' ORDER BY id DESC LIMIT 1", [disp_token()]); } catch (Throwable $e) { return null; } };
+$fetDe = function (array $t, string $via) use ($botigues): array {
+    $prog = ent_tipus($t); $prog = in_array($prog, ['tpv', 'obr', 'ofi'], true) ? $prog : 'ofi';
+    $tie = $prog === 'tpv' ? (int)$t['em_tie'] : null; $pcT = trim((string)($t['em_pc'] ?? ''));
+    $tip = ent_marcar($t, $pcT, trim((string)($t['em_emp'] ?? '')), $prog === 'tpv' ? 'tpv:' . $tie : $prog);
+    $tieNom = ''; foreach ($botigues as $b) if ((int)$b['em_cod'] === $tie) $tieNom = (int)$b['em_cod'] . ' ' . trim((string)$b['em_nom']);
+    return ['ter' => (int)$t['em_ter'], 'nom' => trim((string)$t['em_des']), 'prog' => $prog, 'tie' => $tie, 'tie_nom' => $tieNom, 'emp' => trim((string)($t['em_emp'] ?? '')), 'desti' => ent_desti($tip), 'via' => $via];
+};
+if (isset($_GET['mira'])) {   // l'ordinador que espera pregunta cada 4 s
+    $s = $solIns();
+    json_out(['estat' => $s ? ($s['estat'] === 'A' && ent_fix_aparell() ? 'A' : (string)$s['estat']) : '']);
+}
+if (isset($_GET['fet']) && ($tF = ent_fix_aparell())) $fet = $fetDe($tF, 'oficina');
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
         csrf_check();
+        $a = (string)($_POST['a'] ?? '');
+        if ($a === 'cancel') { ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]); header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog); exit; }
         if ($prog === '') throw new RuntimeException('Elige TPV, Obrador u Oficina.');
         if ($prog === 'tpv' && !array_filter($botigues, fn($b) => (string)(int)$b['em_cod'] === $tie)) throw new RuntimeException('Elige la tienda.');
+        if ($a === 'demanar') {
+            terminal_demanar('INS', $prog === 'tpv' ? (int)$tie : null, null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, '', [['tpv' => 'TPV', 'obr' => 'OBR', 'ofi' => 'OFI'][$prog]]);
+            ex("UPDATE terminal_sol SET emp = ? WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [$emp !== '' ? $emp : null, disp_token()]);
+            registre('terminal_demanat', 'instal·lar · ' . ($pc ?: aparell_tipus()) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : ''));
+            header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog); exit;
+        }
         $codi = trim((string)($_POST['codi'] ?? ''));
         $mestra = $codi !== '' && es_maestra($codi);
         if (!$mestra) {
@@ -90,32 +114,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $ci = ent_codi_inst();
             if ($codi === '' || !$ci || !hash_equals($ci[0], $codi)) {
                 freno_fallo('term'); usleep(600000); registre('terminal_instal_error', 'codi incorrecte · ' . ($pc ?: aparell_tipus()));
-                throw new RuntimeException($ci ? 'El código no es correcto.' : 'El código no es correcto o ha caducado: pide uno nuevo en Oficina (Empresa › Terminal).');
+                throw new RuntimeException('La llave maestra o el código no son correctos.');
             }
         }
         freno_ok('term');
-        // si aquest ordinador ja era un terminal del programa (el mateix aparell, o el mateix nom d'ordinador), es fa servir el mateix número
-        $vell = ent_fix_aparell();
-        if (!$vell && $pc !== '') { try { $vell = q1('SELECT * FROM terminal WHERE COALESCE(em_fix, 0) = 1 AND UPPER(TRIM(em_pc)) = UPPER(?) ORDER BY em_ter LIMIT 1', [$pc]); } catch (Throwable $e) { $vell = null; } }
-        if ($vell) $num = (int)$vell['em_ter'];
-        else { $num = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal WHERE em_ter <> ?', [TERM_MESTRE])['n'] ?? 1); if ($num === TERM_MESTRE) $num++; }
-        $nomB = $vell ? trim((string)$vell['em_des']) : '';
-        if ($nomB === '') {
-            $nomB = $pc !== '' ? mb_strtoupper($pc) : 'TERMINAL ' . $num;
-            if ($prog === 'tpv') $nomB = mb_substr('CAIXA ' . $nomB, 0, 20);
-            $nom = $nomB; for ($i = 2; terminal_nom_repetit($nom, $num) && $i < 99; $i++) $nom = mb_substr($nomB, 0, 17) . ' ' . $i;
-        } else $nom = $nomB;
-        $clau = $vell && preg_match('/^\d{4,9}$/', trim((string)$vell['em_clau'])) ? trim((string)$vell['em_clau']) : ent_atzar(4);
-        ent_desar_fitxa(['num' => $num, 'nom' => $nom, 'tip' => $prog, 'tie' => $tie, 'clau' => $clau, 'emp' => $emp]);
-        ex('UPDATE terminal SET em_fix = 1, em_pc = ?, em_agpc = ? WHERE em_ter = ?', [$pc !== '' ? $pc : null, $pc !== '' ? $pc : null, $num]);
-        $t = q1('SELECT * FROM terminal WHERE em_ter = ?', [$num]);
-        $tip = ent_marcar($t, $pc, $emp, $prog === 'tpv' ? 'tpv:' . (int)$tie : $prog);
-        registre('terminal_instal', 'terminal ' . $num . ' ' . $nom . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina') . ($vell ? ' (ja ho era)' : ''));
-        $tieNom = ''; foreach ($botigues as $b) if ((string)(int)$b['em_cod'] === $tie) $tieNom = (int)$b['em_cod'] . ' ' . trim((string)$b['em_nom']);
-        $fet = ['ter' => $num, 'nom' => $nom, 'prog' => $prog, 'tie' => $prog === 'tpv' ? (int)$tie : null, 'tie_nom' => $tieNom, 'emp' => $emp, 'desti' => ent_desti($tip)];
+        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
+        registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina'));
+        $fet = $fetDe($t, $mestra ? 'mestra' : 'codi');
     } catch (Throwable $e) { error_log('erpweb instal_term: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 $ja = $fet ? null : ent_fix_aparell();
+$sol = $fet ? null : $solIns();
+$espera = $sol && $sol['estat'] === 'P';
+if ($espera && $prog === '') { $u = sol_usos($sol); $prog = in_array('TPV', $u, true) ? 'tpv' : (in_array('OBR', $u, true) ? 'obr' : 'ofi'); }
 ?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Instalar el terminal - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?>
 <style>
@@ -150,13 +162,29 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
    document.getElementById('seg').onclick = anar;
    var s = 6, b = document.getElementById('seg'); (function tic() { if (s <= 0) { anar(); return; } b.textContent = 'Entrar ⏎ (' + s + ')'; s--; setTimeout(tic, 1000); })();
  })();</script>
+<?php elseif ($espera): ?>
+ <div class="fet">
+  <h1>⏳ Esperando a Oficina…</h1>
+  <p style="font-size:20px">Este ordenador<?= $pc !== '' ? ' (<b>' . h($pc) . '</b>)' : '' ?> ha pedido su terminal: <b><?= h(sol_usos_txt($sol + ['em_nom' => ''])) ?></b>.</p>
+  <p style="font-size:18px">En Oficina sale arriba el aviso <b>«⚠ Aparells esperant autorització»</b>: tocarlo y decir <b>Sí</b>. Entonces este ordenador entra solo.</p>
+  <p class="mut" id="itM">Pedido a las <?= h(date('H:i', strtotime((string)$sol['data']))) ?>.</p>
+  <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="a" value="cancel"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>">
+   <button class="ok" style="background:#fff;border-color:#bbb;font-size:18px">✖ Anular la petición</button></form>
+ </div>
+ <script>(function () {
+   (function mira() { fetch('instal_term.php?mira=1', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+     if (d.estat === 'A') { location.href = 'instal_term.php?fet=1'; return; }
+     if (d.estat === 'R' || d.estat === 'C' || d.estat === '') { location.href = 'instal_term.php?pc=<?= rawurlencode($pc) ?>&prog=<?= h($prog) ?>'; return; }
+     setTimeout(mira, 4000); }).catch(function () { setTimeout(mira, 8000); }); })();
+ })();</script>
 <?php else: ?>
  <h1>🖥 Terminal de este ordenador</h1>
- <p class="mut" style="margin:0"><?= $pc !== '' ? 'Ordenador ' . h($pc) . ' · ' : '' ?>se crea el terminal siguiente y el ordenador lo recuerda.</p>
+ <p class="mut" style="margin:0"><?= $pc !== '' ? 'Ordenador ' . h($pc) . ' · ' : '' ?>se pide el terminal a Oficina; cuando lo acepten, el ordenador entra solo.</p>
  <?php if ($ja): ?><p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">Este ordenador ya es el terminal <b><?= (int)$ja['em_ter'] ?> · <?= h(trim((string)$ja['em_des'])) ?></b>. Si sigues, se cambia donde entra.</p><?php endif; ?>
+ <?php if ($sol && $sol['estat'] === 'R') echo '<p class="err">Oficina no ha aceptado la petición.</p>'; ?>
  <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
  <form method="post" autocomplete="off" id="itF">
-  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="a" value="demanar" id="itA">
   <p style="font-weight:700;font-size:18px;margin:12px 0 0">¿Dónde entra?</p>
   <div class="progs"><?php foreach ($PROGS as $k => $tx) echo '<label><input type="radio" name="prog" value="' . $k . '"' . ($prog === $k ? ' checked' : '') . ' required> ' . h($tx) . '</label>'; ?></div>
   <div id="itTie"<?= $prog === 'tpv' ? '' : ' hidden' ?>>
@@ -164,15 +192,19 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
    <div class="tdes"><?php foreach ($botigues as $b) echo '<label><input type="radio" name="tie" value="' . (int)$b['em_cod'] . '"' . ($tie === (string)(int)$b['em_cod'] ? ' checked' : '') . '> ' . (int)$b['em_cod'] . ' ' . h(trim((string)$b['em_nom'])) . '</label>'; ?></div>
   </div>
   <?php if (count($empreses) > 1): ?><label class="c">Empresa<select name="emp"><?php foreach ($empreses as $k => $tx) echo '<option value="' . h($k) . '"' . ((string)$k === $emp ? ' selected' : '') . '>' . h($tx) . '</option>'; ?></select></label><?php endif; ?>
-  <label class="c">Código de Oficina (6 cifras) o llave maestra
-   <input name="codi" class="cod pwd" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore required autofocus></label>
-  <p class="mut" style="margin:0">El código lo da Oficina en Empresa › Terminal › icono 🖥 123 (vale 30 minutos).</p>
-  <button class="ok">✔ Aceptar</button>
+  <button class="ok" id="itDem">📨 Pedir el terminal a Oficina</button>
+  <details style="margin-top:14px"<?= $err !== '' && ($_POST['a'] ?? '') === 'clau' ? ' open' : '' ?>><summary class="mut" style="cursor:pointer">Sin esperar: con la llave maestra</summary>
+   <label class="c">Llave maestra (o el código de Oficina)
+    <input name="codi" class="cod pwd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
+   <button type="button" class="ok" id="itClau" style="font-size:20px;background:#fff8ea;border-color:#c9a46b">✔ Crear el terminal ahora</button>
+  </details>
  </form>
  <script>(function () {
    var f = document.getElementById('itF'), t = document.getElementById('itTie');
+   function ok() { var r = f.querySelector('input[name=prog]:checked'); if (!r) { alert('Elige TPV, Obrador u Oficina.'); return false; } if (r.value === 'tpv' && !f.querySelector('input[name=tie]:checked')) { alert('Elige la tienda.'); return false; } return true; }
    f.addEventListener('change', function () { var r = f.querySelector('input[name=prog]:checked'); t.hidden = !r || r.value !== 'tpv'; });
-   f.addEventListener('submit', function (e) { var r = f.querySelector('input[name=prog]:checked'); if (r && r.value === 'tpv' && !f.querySelector('input[name=tie]:checked')) { e.preventDefault(); alert('Elige la tienda.'); } });
+   f.addEventListener('submit', function (e) { if (!ok()) e.preventDefault(); });
+   document.getElementById('itClau').onclick = function () { if (!f.codi.value.trim()) { f.codi.focus(); return; } if (!ok()) return; document.getElementById('itA').value = 'clau'; f.submit(); };
  })();</script>
 <?php endif; ?>
 </div>

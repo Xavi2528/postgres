@@ -33,7 +33,7 @@ ol{line-height:1.6;padding-left:24px}.mut{color:#555;font-size:15px}
  <li>Toca dónde entra este ordenador: <b>TPV</b>, <b>Obrador</b> u <b>Oficina</b>, y confirma con <b>Sí</b>.</li>
  <li>Si el ordenador ya tenía el programa, primero pregunta si se elimina (con el terminal que tenga guardado) o se instala de nuevo.</li>
  <li>Se instala solo y pone el acceso directo en el escritorio.</li>
- <li>Escribe el <b>código de Oficina</b> (Empresa › Terminal › icono 🖥 123, vale 30 minutos) o la llave maestra y, si es TPV, la tienda: se crea el terminal siguiente y el ordenador ya entra solo cada día, solo con usuario y contraseña.</li>
+ <li>Si es TPV, elige la tienda y pulsa <b>«Pedir el terminal a Oficina»</b>. En Oficina sale el aviso <b>«⚠ Aparells esperant autorització»</b>: tocarlo y decir <b>Sí</b>. El ordenador entra solo y ya salen los usuarios; desde entonces, cada día solo usuario y contraseña. (Sin esperar: con la llave maestra.)</li>
  <li>Las impresoras de este ordenador se dan de alta solas: en Oficina › Utilitats › Impressores ya se pueden asignar a los documentos.</li>
 </ol>
 <p class="mut">Necesita Windows 10 o 11 con «Microsoft Edge WebView2» (ya viene con Windows).</p>

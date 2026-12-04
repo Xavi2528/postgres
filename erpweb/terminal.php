@@ -88,6 +88,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $s = q1("SELECT * FROM terminal_sol WHERE id = ? AND estat = 'P'", [(int)($_POST['sol'] ?? 0)]);
             if (!$s) throw new RuntimeException('Aquesta sol·licitud ja no hi és (potser ja s\'ha resolt).');
             $per = mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40);
+            // 2.391: petició del programa fleca360 en instal·lar-se → es crea el terminal fix i l'ordinador hi entra sol
+            if ($_POST['accio'] === 'autoritzar' && (string)$s['tipus'] === 'INS') { $c = ent_acceptar_ins($s); header('Location: terminal.php?c=' . $c . '&autoritzat=1'); exit; }
             if ($_POST['accio'] === 'rebutjar') { ex("UPDATE terminal_sol SET estat = 'R', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), $per, (int)$s['id']]); header('Location: terminal.php?rebutjat=1'); exit; }
             $ofi = !empty($_POST['ofi']) ? 1 : 0; $tpv = !empty($_POST['tpv']) ? 1 : 0; $pda = !empty($_POST['pda']) ? 1 : 0; $obr = !empty($_POST['obr']) ? 1 : 0;
             $desti = (string)($_POST['desti'] ?? 'nou'); $tieTxt = trim((string)($_POST['tie'] ?? '')); $tie = $tieTxt === '' ? -1 : (int)$tieTxt;   // 0 = totes les botigues, -1 = cap
