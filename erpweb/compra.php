@@ -13,6 +13,7 @@ $t = in_array($_GET['t'] ?? '', ['alb', 'com', 'fac'], true) ? $_GET['t'] : 'alb
 [$tc, $tl, $titol] = ['alb' => ['albmc', 'albml', 'Albarans de Compra'], 'com' => ['albmped', 'albmlp', 'Comandes'], 'fac' => ['facmc', 'facml', 'Factures Rebudes']][$t];
 $url = 'compra.php?t=' . $t;
 if ($t === 'fac') { require_once __DIR__ . '/inc/compres.php'; furgo_columnes(); }   // 2.92: furgoneta de les factures de manteniment (alb_fur)
+if ($t === 'alb') { require_once __DIR__ . '/inc/compres.php'; compra_pv_columna(); }   // 2.374: P. Verd amb 6 decimals
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 if ($k === '' && isset($_GET['n'])) { $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $r = q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ?", [$any, $sn, (int)$_GET['n']]); $k = $r ? (string)$r['k'] : ''; }
 $msg = ''; $err = '';
@@ -97,9 +98,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             if ($art && $t !== 'com') { $ri = $numc ? q1('SELECT art_ir FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, $numc])
                                                : q1('SELECT art_ir FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, (int)($_POST['alb_cli'] ?? 0)]);
                 $irpf = (float)($ri['art_ir'] ?? 0); }
-            $can = $N($l['can'] ?? 0); $pre = $N($l['pre'] ?? 0); $dl = $N($l['dto'] ?? 0);
+            $can = $N($l['can'] ?? 0); $pre = $N($l['pre'] ?? 0); $dl = $N($l['dto'] ?? 0); $pvl = round($N($l['pv'] ?? 0), 6);
+            // 2.374 (l'usuari, com FACWIN AlbCompra.pas): l'import de la línia porta el punt verd (quantitat × P. Verd)
             $ls[] = ['num' => ++$n, 'art' => $art ?: null, 'numc' => $numc,'des' => mb_substr(trim((string)($l['des'] ?? '')), 0, 35), 'uni' => $N($l['uni'] ?? 0) ?: null, 'env' => $N($l['env'] ?? 0) ?: null, 'can' => $can, 'pre' => $pre,
-                     'dto' => $dl, 'pv' => $N($l['pv'] ?? 0) ?: null, 'imp' => round($can * $pre * (1 - $dl / 100), 2), 'iva' => $N($l['iva'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0),
+                     'dto' => $dl, 'pv' => $pvl ?: null, 'imp' => round($can * $pre * (1 - $dl / 100) + $can * $pvl, 2), 'iva' => $N($l['iva'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0),
                      'alm' => $almP ?: ((int)($l['alm'] ?? 0) ?: 1), 'ten' => (int)($l['ten'] ?? 0) ?: null, 'gru' => $a['art_gru'] ?? null,
                      'irpf' => $irpf, 'pdfk' => (string)($l['pdfk'] ?? ''), 'pdfref' => mb_substr(trim((string)($l['pdfref'] ?? '')), 0, 20)];   // 2.83: concepte del PDF d'on ve la línia (per aprendre'n l'article)
         }
@@ -171,7 +173,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             try { $avisCont = cont_factura_rebuda($any, $k); } catch (Throwable $e) { error_log('erpweb compra comptabilitat: ' . $e->getMessage()); $avisCont = t('No s\'ha pogut fer l\'assentament de la factura.'); } }
         // 2.81 (l'usuari): el PDF llegit amb «Llegir PDF» queda desat amb la factura (com si s'hagués pujat a «Document PDF»)
         // 2.83: aprèn l'article i la descripció de cada concepte del PDF (la propera factura d'aquest proveïdor ja sortirà amb els articles)
-        if ($t === 'fac' && array_filter(array_column($ls, 'pdfk'))) {
+        // 2.374 (l'usuari): també als ALBARANS de compra (llegits del PDF o de la foto)
+        if ($t !== 'com' && array_filter(array_column($ls, 'pdfk'))) {
             require_once __DIR__ . '/inc/pdf.php';
             pdf_apres_desar($prov, array_map(fn($l) => [$l['pdfk'], (int)$l['art'], $l['numc'], $l['des']], array_filter($ls, fn($l) => $l['pdfk'] !== '' && $l['art'])));
             // (l'usuari) el codi del proveïdor que porta la factura queda a la seva fila (Codi Article Fabricant) si encara no en té
@@ -213,7 +216,8 @@ finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir', 'id:bimprang'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document PDF', $pdfUrl ? 'pdf:' . $pdfUrl : null],
-], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA', 'id:bllegiria']] : [], [['sortir', 'Sortir', 'href:inici.php']]), $avis);
+], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA (PDF o foto)', 'id:bllegiria']]
+ : ($t === 'alb' && $nou ? [['llegirpdf', 'Llegir PDF de l\'albarà', 'id:bllegirpdf'], ['llegiria', 'Llegir l\'albarà amb IA (PDF o foto)', 'id:bllegiria']] : []), [['sortir', 'Sortir', 'href:inici.php']]), $avis);
 echo imp_rang_dades('c' . $t, $nou ? null : $cab);   // 2.151: Imprimir amb filtres (compra_imp.php)
 finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t . '&s=' . rawurlencode((string)($cab['alb_serie'] ?? '')),$url . '&k=', 'Número, document del proveïdor, codi o nom...');
 $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : number_format((float)$x, $d, '.', '');
@@ -250,14 +254,17 @@ if ($difs) {
   data-msg-pacmenys="<?= h(t('%n línies més barates que el pactat: %i €.')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
-<?php if ($t === 'fac' && $nou): require_once __DIR__ . '/inc/ia.php'; ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf" hidden data-ia="<?= ia_disponible() ? '1' : '' ?>" data-csrf="<?= h(csrf()) ?>" data-msg="<?= h(json_encode([
-  'iallegint' => t('La IA està llegint la factura... (pot trigar fins a un minut)'), 'iasenseclau' => t("Falta la clau de la IA al servidor (anthropic_api_key a config.local.php)."),
-  'iacost' => t('Cost de la IA'), 'titolia' => t('Llegir la factura amb IA'), 'dadesia' => t('Dades llegides per la IA'),
-  'llegint' => t('Llegint el PDF...'), 'nopdf' => t('No s\'ha pogut llegir el PDF.'), 'sensetext' => t('Aquest PDF no té text (és una foto o un escaneig): s\'ha d\'entrar a mà.'),
-  'titol' => t('Llegir PDF de la factura'), 'prov' => t('Proveïdor'), 'noprov' => t('No s\'ha trobat cap proveïdor amb els NIF de la factura'), 'fac' => t('Factura'), 'data' => t('Data Fra'),
-  'linies' => t('Línies'), 'ambart' => t('amb article'), 'senseart' => t('sense article (en groc: tria\'n l\'article)'), 'cap' => t('No s\'ha trobat cap línia d\'articles.'),
-  'totpdf' => t('Total del PDF'), 'totcalc' => t('Total calculat'), 'quadra' => t('Quadra'), 'noquadra' => t('NO QUADRA: revisa les línies'), 'notrobat' => t('no trobat'),
-  'textpdf' => t('Text del PDF'), 'ok' => t('D\'acord'), 'jahiha' => t('Ja hi ha línies. Les del PDF s\'afegiran al final. Continuar?'),
+<?php if ($t !== 'com' && $nou): require_once __DIR__ . '/inc/ia.php'; $esAlb = $t === 'alb'; ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" hidden data-ia="<?= ia_disponible() ? '1' : '' ?>" data-csrf="<?= h(csrf()) ?>" data-msg="<?= h(json_encode([
+  // 2.374 (l'usuari): també als albarans de compra, i FOTOS (només amb la IA)
+  'foto' => t('Una foto només es pot llegir amb la IA: fes servir «Llegir amb IA».'), 'buscar' => t('Buscar el nostre article'),
+  'ok1' => t('Article trobat'), 'dubte' => t('Comprova l\'article (trobat per semblança)'), 'ambdubte' => t('per comprovar (en taronja)'),
+  'iallegint' => t($esAlb ? 'La IA està llegint l\'albarà... (pot trigar fins a un minut)' : 'La IA està llegint la factura... (pot trigar fins a un minut)'), 'iasenseclau' => t("Falta la clau de la IA al servidor (anthropic_api_key a config.local.php)."),
+  'iacost' => t('Cost de la IA'), 'titolia' => t($esAlb ? 'Llegir l\'albarà amb IA' : 'Llegir la factura amb IA'), 'dadesia' => t('Dades llegides per la IA'),
+  'llegint' => t('Llegint el PDF...'), 'nopdf' => t('No s\'ha pogut llegir el PDF.'), 'sensetext' => t('Aquest PDF no té text (és una foto o un escaneig): fes servir «Llegir amb IA».'),
+  'titol' => t($esAlb ? 'Llegir PDF de l\'albarà' : 'Llegir PDF de la factura'), 'prov' => t('Proveïdor'), 'noprov' => t('No s\'ha trobat el proveïdor (ni pel NIF ni pel nom)'), 'fac' => t($esAlb ? 'Albarà' : 'Factura'), 'data' => t($esAlb ? 'Data Alb.' : 'Data Fra'),
+  'linies' => t('Línies'), 'ambart' => t('amb article (en verd)'), 'senseart' => t('sense article (en groc: toca la lupa i tria\'n l\'article)'), 'cap' => t('No s\'ha trobat cap línia d\'articles.'),
+  'totpdf' => t($esAlb ? 'Total de l\'albarà' : 'Total del PDF'), 'totcalc' => t('Total calculat'), 'quadra' => t('Quadra'), 'noquadra' => t('NO QUADRA: revisa les línies'), 'notrobat' => t('no trobat'),
+  'textpdf' => t('Text del PDF'), 'ok' => t('D\'acord'), 'jahiha' => t('Ja hi ha línies. Les del document s\'afegiran al final. Continuar?'),
 ], JSON_UNESCAPED_UNICODE)) ?>"><?php endif; ?>
 <div class="albcap"><div class="col">
   <div class="fila">
@@ -333,7 +340,7 @@ $fila = function (int $i, array $l) use ($bloc, $fv, $pacs): string {
     $tr = $pc ? '<tr data-pac="' . h((string)(float)$pc['art_pvf']) . '" data-pacd="' . h((string)$pc['art_fec1']) . '" data-paca="' . h((string)$pc['art_fec2']) . '">' : '<tr>';
     return $tr . $in('art', 'n art', $codi, 10, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 30, ' maxlength="35"')
          . $in('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $in('env', 'n env', $fv($l['lin_env'] ?? '', 2), 6) . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8)
-         . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 3), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5) . $in('pv', 'n pv', $fv($l['lin_pv'] ?? '', 2), 6)
+         . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 3), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5) . $in('pv', 'n pv', ($l['lin_pv'] ?? '') === '' || $l['lin_pv'] === null ? '' : rtrim(rtrim(number_format((float)$l['lin_pv'], 5, '.', ''), '0'), '.'), 7)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . $in('alm', 'n', (string)($l['lin_alm'] ?? ''), 3, ' tabindex="-1"') . $in('ten', 'n', (string)($l['lin_ten'] ?? ''), 4, ' tabindex="-1"') . '</tr>';
 };
 foreach ($lin as $i => $l) echo $fila($i, $l);
@@ -355,5 +362,5 @@ if ((float)($cab['alb_des2'] ?? 0) != 0.0) {
 echo '</div>'; ?>
 </form>
 <script src="assets/compra.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
-<?php if ($t === 'fac' && $nou): ?><script src="assets/llegirpdf.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script><?php endif; ?>
+<?php if ($t !== 'com' && $nou): ?><script src="assets/llegirpdf.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script><?php endif; ?>
 <?php finestra_fi(); foot();

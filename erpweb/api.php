@@ -85,13 +85,20 @@ try {
                 $c = q1("SELECT g_cod, g_des FROM proveed WHERE REPLACE(REPLACE(REPLACE(UPPER(COALESCE(g_dni, '')), '-', ''), ' ', ''), '.', '') IN (?, ?) ORDER BY g_cod LIMIT 1", [$n, 'ES' . $n]);
                 if ($c) json_out(['ok' => 1, 'c' => (int)$c['g_cod'], 'raz' => $c['g_des'], 'nif' => $n]);
             }
+            // 2.374 (l'usuari): si no hi ha NIF que coincideixi, pel NOM del proveïdor (el que ha llegit la IA, p. ex. «DISTERRI, S.A.»)
+            $nom = strtoupper(trim(preg_replace('/[^A-Za-z0-9ÀÁÈÉÍÏÒÓÚÜÇÑàáèéíïòóúüçñ ]+/u', ' ', (string)($_GET['nom'] ?? ''))));
+            $par = array_values(array_filter(explode(' ', $nom), fn($w) => mb_strlen($w) >= 4 && !in_array($w, ['DISTRIBUCIONES', 'DISTRIBUCIO', 'DISTRIBUCION', 'COMERCIAL', 'HERMANOS', 'GERMANS'], true)));
+            if ($par) {
+                $c = q1("SELECT g_cod, g_des FROM proveed WHERE UPPER(g_des) LIKE ? OR UPPER(g_nom) LIKE ? ORDER BY g_cod LIMIT 1", ['%' . $par[0] . '%', '%' . $par[0] . '%']);
+                if ($c) json_out(['ok' => 1, 'c' => (int)$c['g_cod'], 'raz' => $c['g_des'], 'nif' => '', 'pernom' => 1]);
+            }
             json_out(['ok' => 1, 'c' => 0]);
         case 'pdf_arts':   // 2.81: articles del proveïdor (artprov) per reconèixer les línies del PDF: descripció del proveïdor i de l'article, preu i IVA
             // 2.83: una entrada per FILA del proveïdor (article/fila), amb el codi del proveïdor (Codi Article Fabricant, art_cfab) i el preu pactat
             $r = q("SELECT a.art_cod c, p.art_num n, COALESCE(p.art_cfab, '') cf, COALESCE(p.art_des, '') dp, a.art_des da, COALESCE(a.art_bar, '') bar, COALESCE(p.art_en, a.art_pcom, 0) + 0 pre, COALESCE(t.tpci, 0) + 0 iva,
                            p.art_pvf + 0 pac, p.art_fec1 pacd, p.art_fec2 paca
                     FROM artprov p JOIN articles a ON a.art_cod = p.art_cod LEFT JOIN tiva t ON t.g_cod = a.art_iva
-                    WHERE p.art_prov = ? AND (p.art_baj IS NULL OR p.art_baj > CURDATE()) LIMIT 3000", [(int)($_GET['prov'] ?? 0)]);
+                    WHERE (p.art_prov = ? OR p.art_pob = ?) AND (p.art_baj IS NULL OR p.art_baj > CURDATE()) LIMIT 3000", [(int)($_GET['prov'] ?? 0), (int)($_GET['prov'] ?? 0)]);   // 2.374 (l'usuari): també les files amb aquest proveïdor com a «Fabricant»
             // 2.83: el que s'ha après d'aquest proveïdor (concepte del PDF → article) i les línies de la seva última factura (mateix import → mateix article)
             require_once __DIR__ . '/inc/pdf.php';
             $pv = (int)($_GET['prov'] ?? 0); $apres = []; $ultima = [];
@@ -139,9 +146,9 @@ try {
                            CONCAT_WS(' · ', CONCAT(a.art_cod, '/', p.art_num), IF(COALESCE(p.art_cfab, '') <> '', CONCAT('" . t('Codi prov.') . " ', p.art_cfab), NULL),
                                      IF(COALESCE(p.art_cenv, 0) > 0, CONCAT('" . t('Env.') . " ', 0 + p.art_cenv), NULL), " . art_caixa_sql('a.') . ", CONCAT(FORMAT(COALESCE(p.art_en, a.art_pcom, 0), 3, 'de_DE'), ' €')) n
                     FROM artprov p JOIN articles a ON a.art_cod = p.art_cod
-                    WHERE p.art_prov = ? AND (p.art_baj IS NULL OR p.art_baj > CURDATE())
+                    WHERE (p.art_prov = ? OR p.art_pob = ?) AND (p.art_baj IS NULL OR p.art_baj > CURDATE())   -- 2.374: també amb el proveïdor com a «Fabricant»
                       AND (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR p.art_des LIKE ? OR a.art_bar LIKE ? OR p.art_cfab = ?)
-                    ORDER BY r LIMIT 300", [(int)($_GET['prov'] ?? 0), $q, $q, $like, $like, $like, $q]);
+                    ORDER BY r LIMIT 300", [(int)($_GET['prov'] ?? 0), (int)($_GET['prov'] ?? 0), $q, $q, $like, $like, $like, $q]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'artclient':       // lupa d'articles DEL CLIENT: el que ha comprat aquest exercici (els més comprats primer)
             $r = q("SELECT a.art_cod c, a.art_des r, CONCAT_WS(' · ', " . art_caixa_sql('a.') . ", CONCAT(COUNT(*), ' " . t('cops') . "'), CONCAT('" . t('últim') . " ', DATE_FORMAT(MAX(l.lin_fec), '%d/%m'))) n
@@ -162,8 +169,10 @@ try {
         case 'artcompra':       // lupa de TOTS els articles, amb els proveïdors que els serveixen (per comprar-ne d'altres proveïdors)
             $r = q("SELECT a.art_cod c, a.art_des r,
                            CONCAT_WS(' · ', " . art_caixa_sql('a.') . ", (SELECT GROUP_CONCAT(DISTINCT v.g_des ORDER BY p.art_num SEPARATOR ', ') FROM artprov p JOIN proveed v ON v.g_cod = p.art_prov WHERE p.art_cod = a.art_cod)) n
-                    FROM articles a WHERE (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR a.art_bar LIKE ?) AND COALESCE(a.art_tipc, 0) = 1   -- només articles de compra (21/11/2026)
-                    ORDER BY a.art_des LIMIT 100", [$q, $q, $like, $like]);
+                    FROM articles a WHERE (? = '' OR CAST(a.art_cod AS CHAR) = ? OR a.art_des LIKE ? OR a.art_bar LIKE ?
+                           OR EXISTS (SELECT 1 FROM artprov p2 WHERE p2.art_cod = a.art_cod AND (p2.art_des LIKE ? OR p2.art_cfab = ?)))   -- 2.374: també pel nom i el codi del proveïdor
+                      AND COALESCE(a.art_tipc, 0) = 1   -- només articles de compra (21/11/2026)
+                    ORDER BY a.art_des LIMIT 100", [$q, $q, $like, $like, $like, $q]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'formules':   // cerca de fórmules: codi o nom
             $r = q("SELECT TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM CAST(f.for_cod AS CHAR))) c, f.for_des r, g.g_des n FROM forcab f LEFT JOIN gform g ON g.g_cod = f.for_ob

@@ -19,6 +19,8 @@ function compra_actualitzar_costos(string $tc, string $tl, int $any, string $k):
                      : q1('SELECT art_num, art_uc, art_uv, art_fec FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, $prov]);
         if (!$fila) continue;                                                       // sense fila del proveïdor: no hi ha conversió (l'alta es farà a part)
         if ($fila['art_fec'] && (string)$fila['art_fec'] > $fec) continue;          // ja hi ha una compra més nova
+        // 2.374: l'import ja porta el punt verd (quantitat × P. Verd, com FACWIN): es treu aquí i es torna a sumar per unitat a sota
+        $imp -= $can * (float)($l['lin_pv'] ?? 0);
         $pv1 = $imp - $imp * $dto / 100;
         if ($re) { $iva = (float)$l['lin_iva']; $pv1 += $pv1 * $iva / 100;
                    $r = q1('SELECT tpcr FROM tiva WHERE tpci = ? LIMIT 1', [$iva]); $pv1 += $pv1 * (float)($r['tpcr'] ?? 0) / 100; }
@@ -32,6 +34,14 @@ function compra_actualitzar_costos(string $tc, string $tl, int $any, string $k):
 }
 
 // ---- 2.92 (l'usuari): furgonetes — assegurança (avís), factures de manteniment (facmc.alb_fur = matrícula) i càrregues de gasoil ----
+/** 2.374 (l'usuari): el P. Verd dels albarans de compra amb 6 decimals (Disterri: 0,00396), com les factures (facml) i les comandes. */
+function compra_pv_columna(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try {
+        $r = q1("SELECT NUMERIC_SCALE s FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'albml' AND COLUMN_NAME = 'lin_pv'");
+        if ($r && (int)$r['s'] < 6) ex('ALTER TABLE albml MODIFY lin_pv DECIMAL(15,6) NULL');
+    } catch (Throwable $e) { error_log('erpweb compra pv: ' . $e->getMessage()); }
+}
 function furgo_columnes(): void {
     static $fet = false; if ($fet) return; $fet = true;
     foreach (['ALTER TABLE vehiculo ADD COLUMN IF NOT EXISTS g_seg DATE NULL', 'ALTER TABLE facmc ADD COLUMN IF NOT EXISTS alb_fur VARCHAR(12) NULL',

@@ -10,7 +10,8 @@
   function api(p) { return fetch('api.php?' + p, { credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json(); }); }
   function q(tr, c) { return tr.querySelector('.' + c); }
   function buida(tr) { return !q(tr, 'art').value.trim() && !q(tr, 'des').value.trim(); }
-  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var i = num(q(tr, 'can').value) * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); pacte(tr); avisPactes(); }
+  // 2.374 (l'usuari, com FACWIN): l'import porta el punt verd (quantitat × P. Verd)
+  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var c = num(q(tr, 'can').value), i = c * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100) + c * num(q(tr, 'pv').value); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); pacte(tr); avisPactes(); }
   // ---- 2.83 (l'usuari): preu net pactat de la fila del proveïdor. A les FACTURES: més car que el pactat → vermell (reclamar); més barat → verd ----
   function dataFra() { var f = form.querySelector('input[name="alb_fecf"]') || fec; return (f && f.value) || ''; }
   function pacte(tr) {
@@ -82,7 +83,8 @@
       q(tr, 'des').value = d.des; q(tr, 'pre').value = d.pre.toFixed(3); q(tr, 'iva').value = d.iva; if (!q(tr, 'dto').value) q(tr, 'dto').value = d.dto ? d.dto.toFixed(2) : '';
       if (!q(tr, 'env').value && d.env) q(tr, 'env').value = d.env;
       // 2.81: línia llegida del PDF sense article: en triar-lo, la quantitat, el preu i el dte són els de la factura, no els de la fitxa
-      if (tr.dataset.pdfpre) { q(tr, 'pre').value = tr.dataset.pdfpre; q(tr, 'dto').value = tr.dataset.pdfdto || ''; tr.classList.remove('pdfsense'); }
+      if (tr.dataset.pdfpre) { q(tr, 'pre').value = tr.dataset.pdfpre; q(tr, 'dto').value = tr.dataset.pdfdto || ''; tr.classList.remove('pdfsense', 'pdfdubte'); tr.classList.add('pdfok');
+        var lp = tr.querySelector('.lupapdf'); if (lp) lp.remove(); }   // 2.374: triat l'article, la línia queda en verd (en desar s'aprèn)
       recalcula(tr); var c = q(tr, 'can'); c.focus(); c.select();
     });
   });
@@ -172,7 +174,7 @@
     ls.forEach(function (l) {
       var tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix(); fetes.push(tr);
       fixa(tr, 'art', l.art != null && l.art !== '' && l.numc ? l.art + '/' + l.numc : l.art); fixa(tr, 'des', l.des); fixa(tr, 'uni', l.uni == null ? '' : num(l.uni)); fixa(tr, 'env', f(l.env, 2)); fixa(tr, 'can', f(l.can, 3)); fixa(tr, 'pre', f(l.pre, 3));
-      fixa(tr, 'dto', num(l.dto) ? f(l.dto, 2) : ''); fixa(tr, 'pv', num(l.pv) ? f(l.pv, 2) : ''); fixa(tr, 'iva', l.iva == null ? '' : num(l.iva)); fixa(tr, 'alm', l.alm); fixa(tr, 'ten', l.ten);
+      fixa(tr, 'dto', num(l.dto) ? f(l.dto, 2) : ''); fixa(tr, 'pv', num(l.pv) ? String(Math.round(num(l.pv) * 100000) / 100000) : ''); fixa(tr, 'iva', l.iva == null ? '' : num(l.iva)); fixa(tr, 'alm', l.alm); fixa(tr, 'ten', l.ten);
       recalcula(tr);
     });
     enfoca(afegeix());
@@ -230,7 +232,8 @@
       if (!si) return;
       altaCompra({ acc: 'article', des: des, pre: val(tr, 'pre'), env: val(tr, 'env'), dto: val(tr, 'dto'), iva: val(tr, 'iva'), cfab: refDe(tr) }).then(function (x) {
         if (!x) return;
-        q(tr, 'art').value = x.art + '/' + x.num; tr.classList.remove('pdfsense');
+        q(tr, 'art').value = x.art + '/' + x.num; tr.classList.remove('pdfsense', 'pdfdubte'); if (tr.dataset.pdfpre) tr.classList.add('pdfok');
+        var lp = tr.querySelector('.lupapdf'); if (lp) lp.remove();
         pregunta((form.dataset.msgAltafet || 'Article %s donat d\'alta. Quan puguis, completa\'n la fitxa (grup, subcomptes...).').replace('%s', x.art), true)
           .then(function () { window.open('articles.php?c=' + x.art, '_blank'); });
       });

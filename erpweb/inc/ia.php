@@ -67,7 +67,8 @@ function ia_llegir_carrega(array $fotos): array {
 }
 
 /** Llegeix una factura de proveïdor (PDF) i en torna les dades. Llença RuntimeException amb un text per a l'usuari. */
-function ia_llegir_factura(string $pdf): array {
+// 2.374 (04/12/2026, l'usuari): també ALBARANS de compra i FOTOS (jpeg/png/webp) del document; punt verd per unitat (i IBEE) a part
+function ia_llegir_factura(string $pdf, string $mime = 'application/pdf'): array {
     $clau = ia_clau(); if ($clau === '') throw new RuntimeException("Falta la clau de la IA al servidor (anthropic_api_key a config.local.php).");
     @set_time_limit(180);
     $txt = ['type' => 'string']; $num = ['type' => 'number'];
@@ -75,17 +76,19 @@ function ia_llegir_factura(string $pdf): array {
         'required' => ['nif_proveidor', 'nom_proveidor', 'numero_factura', 'data_factura', 'total', 'linies'],
         'properties' => [
             'nif_proveidor' => $txt + ['description' => "NIF/CIF de qui EMET la factura (el proveïdor), no el del client. Buit si no hi és."],
-            'nom_proveidor' => $txt, 'numero_factura' => $txt,
-            'data_factura' => $txt + ['description' => 'Data de la factura en format AAAA-MM-DD. Buit si no hi és.'],
-            'total' => $num + ['description' => 'Total de la factura amb IVA (el que s\'ha de pagar).'],
+            'nom_proveidor' => $txt, 'numero_factura' => $txt + ['description' => 'Número de la factura o de l\'albarà.'],
+            'data_factura' => $txt + ['description' => 'Data del document en format AAAA-MM-DD. Buit si no hi és.'],
+            'total' => $num + ['description' => 'Total del document amb IVA (el que s\'ha de pagar).'],
             'linies' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false,
-                'required' => ['referencia', 'descripcio', 'quantitat', 'preu', 'dte', 'import', 'iva'],
+                'required' => ['referencia', 'descripcio', 'quantitat', 'preu', 'dte', 'punt_verd', 'import', 'iva'],
                 'properties' => [
                     'referencia' => $txt + ['description' => 'Codi o referència de l\'article del proveïdor. Buit si no n\'hi ha.'],
-                    'descripcio' => $txt, 'quantitat' => $num,
-                    'preu' => $num + ['description' => 'Preu unitari sense IVA.'],
-                    'dte' => $num + ['description' => 'Descompte de la línia en %. 0 si no n\'hi ha.'],
-                    'import' => $num + ['description' => 'Import de la línia sense IVA.'],
+                    'descripcio' => $txt,
+                    'quantitat' => $num + ['description' => 'Unitats totals. Si el document dona caixes i unitats per caixa (p. ex. «2 CAJA 6» o columna U/C), quantitat = caixes × unitats per caixa.'],
+                    'preu' => $num + ['description' => 'Preu per unitat sense IVA. Si el descompte és un import per unitat (no un %), posa aquí el PREU NET.'],
+                    'dte' => $num + ['description' => 'Descompte de la línia en %. 0 si no n\'hi ha o si ja és dins del preu net.'],
+                    'punt_verd' => $num + ['description' => 'Punt verd (eco-envàs) per unitat, més qualsevol altre impost per unitat de la línia que no sigui l\'IVA (p. ex. IBEE de begudes ensucrades). 0 si no n\'hi ha.'],
+                    'import' => $num + ['description' => 'Import de la línia sense IVA, tal com surt al document (amb el punt verd si ja hi és sumat).'],
                     'iva' => $num + ['description' => 'Tipus d\'IVA de la línia en % (21, 10, 4...). 0 si està exempta.'],
                 ]]],
         ]];
@@ -93,12 +96,15 @@ function ia_llegir_factura(string $pdf): array {
         'model' => IA_MODEL, 'max_tokens' => 16000,
         'fallbacks' => 'default',   // si el model principal declina, l'API ho torna a provar amb un altre
         'output_config' => ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => $esquema]],
-        'system' => "Ets l'assistent de comptabilitat d'una fleca. Llegeixes factures de proveïdors (en castellà o català) i n'extreus les dades exactament com surten, sense inventar res. "
-                  . "Una línia per cada article facturat, amb els imports sense IVA. No posis com a línies els totals, les bases imposables, l'IVA, els venciments ni els albarans. "
+        'system' => "Ets l'assistent de comptabilitat d'una fleca. Llegeixes factures i albarans de proveïdors (en castellà o català, en PDF o en foto) i n'extreus les dades exactament com surten, sense inventar res. "
+                  . "Una línia per cada article, amb els imports sense IVA. No posis com a línies els totals, les bases imposables, l'IVA, els venciments ni els totals de punt verd o d'impostos. "
+                  . "El NIF del proveïdor és el de qui emet el document (a la capçalera, amb el logotip), no el del client a qui va dirigit. "
                   . "Si un article ocupa diverses línies de text, ajunta-les en una. Números amb punt decimal.",
         'messages' => [['role' => 'user', 'content' => [
-            ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode($pdf)]],
-            ['type' => 'text', 'text' => 'Extreu les dades d\'aquesta factura de proveïdor.'],
+            str_starts_with($mime, 'image/')
+                ? ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => base64_encode($pdf)]]
+                : ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode($pdf)]],
+            ['type' => 'text', 'text' => 'Extreu les dades d\'aquest document de proveïdor (factura o albarà). Si és un albarà, el número i la data són els de l\'albarà.'],
         ]]],
     ];
     [$codi, $r] = ia_post($cos, ['Content-Type: application/json', 'x-api-key: ' . $clau, 'anthropic-version: 2026-10-21', 'anthropic-beta: server-side-fallback-2026-07-01']);
