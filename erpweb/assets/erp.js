@@ -765,3 +765,9 @@
     };
   }
 })();
+// 2.385 (l'usuari: «se me cierra la sesión de Oficina»): mentre la pantalla és oberta, cada 10 minuts es diu al servidor que la sessió és viva
+// (viu.php no compta com a ús: si no es fa res en 4 h, la sessió segueix caducant com sempre). Només la finestra de dalt.
+(function () {
+  try { if (window.top !== window) return; } catch (e) { return; }
+  setInterval(function () { fetch('viu.php', { credentials: 'same-origin', cache: 'no-store' }).catch(function () {}); }, 10 * 60 * 1000);
+})();

@@ -2,7 +2,8 @@
 // Núcleo del ERP (Oficina): configuración, seguridad, sesión, base de datos y la ventana principal (menús, iconos, estado).
 declare(strict_types=1);
 mb_internal_encoding('UTF-8');
-const ERP_VERSION = '2.384 · 04/12/2026';   // 2.384: NORMA GENERAL codi en blanc + Intro = alta nova (fitxes i documents)
+const ERP_VERSION = '2.385 · 04/12/2026';   // 2.385: la sessió de l'Oficina ja no es tanca als 24 min (gc_maxlifetime 4 h + viu.php cada 10 min)
+// abans:   // 2.384: NORMA GENERAL codi en blanc + Intro = alta nova (fitxes i documents)
 // abans:   // 2.383: Botigues sense l'icona Alta (codi en blanc + Intro = botiga següent nova)
 // abans:   // 2.382: Botigues › Despeses = arxiu (Inserir/Esborrar/Acceptar, import diari, subcompta, 1a línia fixa del %) + Llistat Despeses Botigues
 // abans:   // 2.381: tots els camps de subcompta hi caben 10 xifres (Proveïdors es tallaven)
@@ -35,6 +36,9 @@ if (PHP_SAPI !== 'cli') {
 }
 session_name('erpweb');
 ini_set('session.use_strict_mode', '1');
+// 2.385 (l'usuari: «se me cierra la sesión de Oficina»): el servidor esborrava la sessió als 24 min sense clicar (gc_maxlifetime de PHP = 1440 s),
+// abans de les 4 h del programa. Ara la sessió dura el mateix que la norma (4 h) i erp.js la manté viva (viu.php) mentre la pantalla és oberta.
+ini_set('session.gc_maxlifetime', (string)(4 * 3600 + 900));
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $HTTPS, 'path' => rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\') . '/']);
 session_start();
 
