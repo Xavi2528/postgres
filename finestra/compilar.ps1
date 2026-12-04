@@ -21,5 +21,7 @@ foreach ($v in $versions) {
         --distpath $arrel --workpath $tmp --specpath $tmp (Join-Path $PSScriptRoot 'fleca360.py')
     if ($LASTEXITCODE -ne 0) { throw "No s'ha pogut compilar la de $($v.bits) bits." }
     if ($v.bits -eq '64') { Copy-Item (Join-Path $arrel "$nom.exe") (Join-Path $desc 'fleca360.exe') -Force }
+    # 1.8: la de 32 bits també a la web (www.laweb.com/install la dona amb el domini al nom)
+    if ($v.bits -eq '32') { Copy-Item (Join-Path $arrel "$nom.exe") (Join-Path $desc 'fleca36032.exe') -Force }
 }
 Get-Item (Join-Path $arrel 'fleca3603?.exe'), (Join-Path $arrel 'fleca36064.exe'), (Join-Path $desc 'fleca360.exe') -ErrorAction SilentlyContinue | Select-Object FullName, Length, LastWriteTime

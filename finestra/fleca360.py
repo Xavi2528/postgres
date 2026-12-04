@@ -156,7 +156,7 @@ class Api:
 
     def instal_dades(self):
         """1.8: el que necessita la pantalla d'instal·lació: ordinador, impressores, webs i el que ja hi havia triat."""
-        return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'webs': WEBS, **llegeix_config()}
+        return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'domini': domini_exe(), **llegeix_config()}
 
     def instalar(self, d):
         """1.8 (04/12/2026, l'usuari: «al copiar el acceso directo en otro ordenador no ha funcionado» → «que se instale solo» ·
@@ -434,7 +434,6 @@ def imprimir_html(imp, html, copies):
 # ---------------- 1.8: instal·lació ----------------
 INSTAL = os.path.join(DADES, 'fleca360.exe')
 COMPLETA = True
-WEBS = ['fleca360.com', 'cangirabent.es', 'seva.fleca360.com', 'cancoll.fleca360.com', 'riera.fleca360.com']
 PROGRAMES = {'tpv': ('TPV', 'tpvweb/tpv.html?p=entrar.php'), 'obr': ('Obrador', 'erpweb/login.php?m=obrador'), 'ofi': ('Oficina', 'erpweb/login.php?m=oficina')}
 
 
@@ -445,6 +444,14 @@ def llegeix_config():
         return d if isinstance(d, dict) else {}
     except Exception:
         return {}
+
+
+def domini_exe():
+    """1.8 (l'usuari: «si entramos en cangirabent.es, solo un dominio, el que hemos entrado» · «por ejemplo cangirabent/install»):
+    la web el dona amb el domini al nom (fleca360_cangirabent.es.exe, de https://cangirabent.es/install): aquest és el domini."""
+    n = os.path.basename(sys.executable if getattr(sys, 'frozen', False) else sys.argv[0]).lower()
+    m = re.match(r'^fleca360[ _-]+([a-z0-9-]+(?:\.[a-z0-9-]+)+?)(?:\s*\(\d+\))?\.exe$', n)
+    return m.group(1) if m else ''
 
 
 def nom_web(web):
@@ -480,8 +487,8 @@ fieldset{border:1px solid #d9cdb8;border-radius:10px;background:#fff;margin:14px
 #err{color:#b3261e;font-weight:700;margin:10px 0}ul{margin:4px 0 0;padding-left:22px}
 </style></head><body><div class="c">
 <h1>Instal·lar fleca360 en aquest ordinador</h1><div class="mut" id="pc"></div>
-<fieldset><legend>1 · Quina web</legend><div class="webs" id="webs"></div>
- <div style="margin-top:8px"><label><input type="radio" name="web" value="*"> Una altra:</label><input id="altra" placeholder="www.exemple.com"></div></fieldset>
+<fieldset><legend>1 · Web</legend><b id="dom" style="font-size:22px"></b><input id="altra" placeholder="www.exemple.com" hidden>
+ <div class="mut" id="domajuda" hidden>Descarrega el programa des de la teva web (per exemple www.laweb.com/install) i ja la sabrà; o escriu-la aquí.</div></fieldset>
 <fieldset><legend>2 · On entra aquest ordinador</legend><div class="progs">
  <button type="button" data-p="tpv">🛒 TPV</button><button type="button" data-p="obr">🥖 Obrador</button><button type="button" data-p="ofi">🗂️ Oficina</button></div></fieldset>
 <fieldset><legend>3 · Impressores d'aquest ordinador</legend><ul id="imps"></ul>
@@ -496,21 +503,20 @@ function comenca() {
   if (!api() || !api().instal_dades) { setTimeout(comenca, 150); return; }
   api().instal_dades().then(function (d) {
     D = d; document.getElementById('pc').textContent = 'Ordinador ' + d.pc + ' · programa ' + d.versio;
-    var w = document.getElementById('webs'), ja = (d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
-    d.webs.forEach(function (x, i) { var l = document.createElement('label'); l.innerHTML = '<input type="radio" name="web"> '; l.querySelector('input').value = x; l.append(x);
-      if (x === ja || (!ja && i === 0)) l.querySelector('input').checked = true; w.appendChild(l); });
-    if (ja && d.webs.indexOf(ja) < 0) { document.querySelector('input[value="*"]').checked = true; document.getElementById('altra').value = ja; }
+    // la web: la del nom del programa (descarregat de www.laweb.com/install); si no en porta, la que ja hi havia o s'escriu
+    var ja = d.domini || (d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+    if (d.domini) document.getElementById('dom').textContent = d.domini;
+    else { var a = document.getElementById('altra'); a.hidden = false; a.value = ja; document.getElementById('domajuda').hidden = false; }
     var u = document.getElementById('imps'); (d.impressores.length ? d.impressores : ['(cap impressora)']).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; u.appendChild(li); });
     if (d.prog) tria(d.prog);
   });
 }
 function tria(p) { prog = p; document.querySelectorAll('.progs button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === p); }); }
 document.querySelectorAll('.progs button').forEach(function (b) { b.onclick = function () { tria(b.dataset.p); }; });
-document.getElementById('altra').oninput = function () { document.querySelector('input[value="*"]').checked = true; };
 document.getElementById('bi').onclick = function () {
-  var r = document.querySelector('input[name="web"]:checked'), web = r ? (r.value === '*' ? document.getElementById('altra').value.trim() : r.value) : '';
+  var web = D && D.domini ? D.domini : document.getElementById('altra').value.trim();
   var e = document.getElementById('err'); e.textContent = '';
-  if (!web) { e.textContent = 'Tria la web.'; return; } if (!prog) { e.textContent = 'Tria TPV, Obrador o Oficina.'; return; }
+  if (!web) { e.textContent = 'Escriu la web.'; return; } if (!prog) { e.textContent = 'Tria TPV, Obrador o Oficina.'; return; }
   var b = this; b.disabled = true; b.textContent = 'Instal·lant...';
   api().instalar({ web: web, prog: prog, acces: document.getElementById('acc').checked }).then(function (x) {
     if (x && x.ok) { location.href = x.url; return; }
