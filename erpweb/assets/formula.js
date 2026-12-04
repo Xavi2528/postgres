@@ -48,6 +48,7 @@
   codi.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation();
     var v = codi.value.trim();
+    if (v === '' && form.dataset.cod) { location = (form.dataset.urlNou || 'formula.php') + '?nou=1'; return; }   // 2.384 NORMA GENERAL: en blanc + Intro → fórmula nova
     if (v === '' || v === form.dataset.cod) { var n = document.getElementById('for_des'); n.focus(); n.select(); return; }
     if (!/^\d+([.,]\d{1,2})?$/.test(v)) return; v = v.replace(',', '.');
     api('f=formula_num&c=' + encodeURIComponent(v)).then(function (d) {

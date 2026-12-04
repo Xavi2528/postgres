@@ -36,6 +36,8 @@
     if (ev.key !== 'Enter') return;
     ev.preventDefault(); ev.stopPropagation();
     var v = codi.value.trim();
+    // 2.384 NORMA GENERAL (l'usuari): número en blanc + Intro en un document obert → document nou
+    if (v === '' && form.dataset.nou !== '1') { location = SELF + '?nou=1&s=' + encodeURIComponent(serie()) + D; return; }
     if (v === '' || v === String(form.dataset.num || '')) { if (fec) fec.focus(); return; }
     if (!/^\d+$/.test(v)) { codi.select(); return; }
     api('f=albara_num&s=' + encodeURIComponent(serie()) + '&n=' + encodeURIComponent(v) + D).then(function (d) {

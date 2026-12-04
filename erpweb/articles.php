@@ -144,7 +144,7 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 ?>
 <div class="acap">
  <div class="col">
-  <label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f && !$buida ? h($f['art_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="articles.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f && !$buida ? '' : ' autofocus' ?>></label>
+  <label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f && !$buida ? h($f['art_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="articles.php?c=" data-nou-url="articles.php?nou=1" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f && !$buida ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
   <?= f_txt('art_des', 'Descripció', $f, 27, 30, $altaNova ? ' autofocus required' : '') ?>
   <?= f_sel('art_gru', 'Grup Article', $f, f_opciones('gart')) ?>

@@ -22,6 +22,7 @@
   codi.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation();
     var v = codi.value.trim();
+    if (v === '' && form.dataset.k) { location = 'factura.php?nou=1'; return; }   // 2.384 NORMA GENERAL: en blanc + Intro → factura nova
     if (v === '' || v === String(form.dataset.num || '')) { fec.focus(); return; }
     if (!/^\d+$/.test(v)) return;
     api('f=factures&q=' + encodeURIComponent(v)).then(function (d) {

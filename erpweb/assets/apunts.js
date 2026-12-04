@@ -63,6 +63,7 @@
       if (form.dataset.num) { location = U + 'nou=1&pred=1'; return; }
       codi.value = ''; panPred.hidden = false; fec.focus(); return;
     }
+    if (v === '' && form.dataset.num) { location = U + 'nou=1'; return; }   // 2.384 NORMA GENERAL: en blanc + Intro → apunt nou
     if (v === '' || v === String(form.dataset.num || '')) { fec.focus(); return; }
     if (!/^\d+$/.test(v)) { codi.select(); return; }
     api('f=apunt_num&n=' + encodeURIComponent(v) + S).then(function (d) {

@@ -217,7 +217,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <form method="post" id="fitxa" class="fitxa" action="treballadors.php?c=<?= $cod ?>" data-url-nou="treballadors.php"autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <div class="ccap">
  <div class="col">
-  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? (int)$f['g_cod'] : '' ?>" class="n" style="width:8ch" data-anar="treballadors.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
+  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f ? (int)$f['g_cod'] : '' ?>" class="n" style="width:8ch" data-anar="treballadors.php?c=" data-nou-url="treballadors.php?nou=1" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f ? '' : ' autofocus' ?>></label>
    <button type="button" class="binf" onclick="document.getElementById('tInf').hidden=false" title="<?= h(t('Com funciona aquesta pantalla')) ?>">INF</button>
 <?php if ($f): ?>
    <span class="blau"><?= h(t('Treballadors')) . ' ' . (int)$f['g_cod'] ?></span></div>

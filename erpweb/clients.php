@@ -108,7 +108,7 @@ finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, no
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
 <div class="ccap">
  <div class="col">
-  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f && !$buida ? h($f['cli_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="clients.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f && !$buida ? '' : ' autofocus' ?>></label>
+  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f && !$buida ? h($f['cli_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="clients.php?c=" data-nou-url="clients.php?nou=1" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f && !$buida ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
    <?= f_dat('cli_al', 'Data Alta', $f) ?><?= f_dat('cli_baj', 'Data Baixa', $f) ?></div>
   <div class="fila"><?= f_txt('cli_raz', 'Raó Social', $f, 40, 36, $altaNova ? ' autofocus required' : '') ?></div>

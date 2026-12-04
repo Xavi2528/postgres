@@ -72,6 +72,7 @@
   codi.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation();
     var v = codi.value.trim();
+    if (v === '' && form.dataset.nou === '0') { location = form.dataset.url + '&nou=1'; return; }   // 2.384 NORMA GENERAL: en blanc + Intro → document nou
     if (v === '' || v === String(form.dataset.num || '')) { fec.focus(); return; }
     if (!/^\d+$/.test(v)) return;
     api('f=compres&t=' + form.dataset.t + '&q=' + encodeURIComponent(v)).then(function (d) {
