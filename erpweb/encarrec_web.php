@@ -29,7 +29,19 @@ if ($f === 'dades') {
     }
     $bots = []; foreach (bw_botigues_web() as $k => $v) $bots[] = ['c' => $k, 'n' => $v];
     $min = bw_primer_dia((int)$c['hores']); foreach ($arts as $x) if ($x['des'] < $min) $min = $x['des'];
-    bw_json(['b' => $bots, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => date('Y-m-d', strtotime('+' . max(1, (int)$c['dies']) . ' days'))]);
+    $max = date('Y-m-d', strtotime('+' . max(1, (int)$c['dies']) . ' days'));
+    // 2.403 (l'usuari: «la recogida es cerrada»): dies de recollida de les diades de la web; si només hi ha diades (cap article de cada dia)
+    // i són pocs dies, el mòbil els ensenya com a rajoles en lloc del calendari
+    $dies = []; $nomesDiades = true;
+    foreach (bw_grups(true) as $g) if (!str_starts_with((string)$g['id'], 'd')) $nomesDiades = false;
+    foreach (bw_grups_control() as $x) {
+        if (!$x['web']) continue;
+        if ($x['r2'] !== '9999-12-31' && $x['r2'] > $max) $max = $x['r2'];
+        if ($x['r2'] === '9999-12-31' || count($dies) > 14) { $nomesDiades = false; continue; }
+        for ($dd = max($x['r1'], bw_primer_dia((int)($x['hores'] ?? $c['hores'])), date('Y-m-d')); $dd <= $x['r2'] && count($dies) <= 14; $dd = date('Y-m-d', strtotime($dd . ' +1 day'))) $dies[$dd] = 1;
+    }
+    ksort($dies);
+    bw_json(['b' => $bots, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => $max, 'dies' => $nomesDiades && $dies && count($dies) <= 14 ? array_keys($dies) : []]);
 }
 if ($f === 'fer') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bw_json(['error' => 'Petició no vàlida.'], 405);
@@ -67,17 +79,24 @@ header('Cache-Control: no-store');
   <?php if (trim($c['text']) !== ''): ?><p class="benv"><?= nl2br(h($c['text'])) ?></p><?php endif; ?>
   <section class="pas"><h2><span class="num">📍</span>On el recolliràs?</h2><div class="rajoles" id="bots"></div></section>
   <section class="pas"><h2><span class="num">📅</span>Quin dia?</h2>
-    <div class="camps"><label class="cmp"><span>📅 Dia</span><input type="date" id="dia"></label>
-    <label class="cmp"><span>🕒 Hora (si vols)</span><input type="time" id="hora" step="900"></label></div>
+    <div class="rajoles dies" id="dies" hidden></div>
+    <label class="cmp" id="lcal"><span>📅 Dia</span><input type="date" id="dia"></label>
+    <?php // 2.403 (l'usuari: «para poner la hora, poner con reloj normal»): rellotge de números grans amb ▲ ▼ (igual a Samsung i iPhone) ?>
+    <div class="rell"><span class="rt">🕒 Hora <small>(si vols)</small></span>
+     <div class="rl" id="rell"><div class="rc"><button type="button" data-h="1" aria-label="Hora més">▲</button><b id="rh">--</b><button type="button" data-h="-1" aria-label="Hora menys">▼</button></div>
+      <b class="dp">:</b><div class="rc"><button type="button" data-m="1" aria-label="Minuts més">▲</button><b id="rm">--</b><button type="button" data-m="-1" aria-label="Minuts menys">▼</button></div>
+      <button type="button" class="rx" id="rx" hidden>✖ Sense hora</button></div>
+     <input type="hidden" id="hora"></div>
     <?php if (trim($c['hores_rec']) !== ''): ?><p class="mut">🕒 <?= h($c['hores_rec']) ?></p><?php endif; ?>
   </section>
   <section id="grups"></section>
   <section class="pas"><h2><span class="num">👤</span>Les teves dades</h2>
     <div class="camps"><label class="cmp"><span>👤 Nom</span><input id="nom" maxlength="25" autocomplete="name" autocapitalize="words"></label>
     <label class="cmp"><span>📞 Telèfon</span><input id="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"></label>
+    <label class="cmp ple"><span>✉️ Email</span><input id="email" type="email" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
     <label class="cmp ple"><span>✏️ Observacions (si vols)</span><textarea id="obs" maxlength="360"></textarea></label></div>
     <input class="parany" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <p class="mut"><?= preg_replace('/\D/', '', $c['bizum_tel']) !== '' ? '📱 Pagament per Bizum: en acabar et direm a quin número i amb quin concepte.' : '🏪 Es paga a la botiga quan el recullis.' ?> Les dades només serveixen per a l'encàrrec.</p>
+    <p class="mut"><?= preg_replace('/\D/', '', $c['bizum_tel']) !== '' ? '📱 Pagament per Bizum amb el número d\'encàrrec (en acabar et direm a quin número) o a la botiga, com a molt tard 2 dies abans de recollir-lo.' : '🏪 Es paga a la botiga, com a molt tard 2 dies abans de recollir-lo.' ?> Si poses l'email, t'hi enviarem l'encàrrec. Les dades només serveixen per a l'encàrrec.</p>
     <p class="err" id="err"></p>
   </section>
 <?php endif; ?>

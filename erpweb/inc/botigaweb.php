@@ -21,8 +21,9 @@ function bw_taules(): void {
         creat DATETIME NOT NULL, ip VARCHAR(45) NULL, tel VARCHAR(12) NULL, total DECIMAL(10,2) NOT NULL DEFAULT 0, pagat DATETIME NULL, pagat_per VARCHAR(40) NULL,
         UNIQUE KEY k_doc (tienda, `any`, tpv_doc), KEY k_ip (ip, creat), KEY k_tel (tel, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS lim TINYINT(1) NOT NULL DEFAULT 1');   // 2.401: 0 = no compta per al fre (DEMO o desbloquejat)
+    ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS email VARCHAR(80) NULL');               // 2.403 (l'usuari: «nom, telèfon, email»)
     try { ex('CREATE TABLE IF NOT EXISTS art_control (art_cod INT NOT NULL PRIMARY KEY, tipus CHAR(1) NOT NULL DEFAULT \'C\', fec1 DATE NULL, fec2 DATE NULL, maxim DECIMAL(12,3) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-          ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0'); }
+          ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS rec1 DATE NULL, ADD COLUMN IF NOT EXISTS rec2 DATE NULL'); }
     catch (Throwable $e) { error_log('botigaweb art_control: ' . $e->getMessage()); }
 }
 function bw_conf(): array {
@@ -76,12 +77,14 @@ function bw_grups_control(): array {
     static $g = null; if ($g !== null) return $g;
     $g = [];
     try {
-        foreach (q("SELECT c.art_cod id, c.tipus, c.maxim, c.fec1, c.fec2, c.hores, c.web, a.art_des nom, m.art_codm, m.art_can FROM art_control c
+        foreach (q("SELECT c.art_cod id, c.tipus, c.maxim, c.fec1, c.fec2, c.hores, c.web, c.rec1, c.rec2, a.art_des nom, m.art_codm, m.art_can FROM art_control c
                     JOIN cen_t11artm m ON m.art_cod = c.art_cod LEFT JOIN articles a ON a.art_cod = c.art_cod
                     WHERE c.tipus IN ('D', 'O') AND c.fec1 IS NOT NULL AND (c.fec2 IS NULL OR c.fec2 >= CURDATE())") as $r) {
             $id = (int)$r['id'];
             $g[$id] ??= ['nom' => trim((string)$r['nom']) ?: 'Article ' . $id, 'tipus' => (string)$r['tipus'], 'maxim' => $r['maxim'] === null ? null : (float)$r['maxim'],
                          'f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'hores' => $r['hores'] === null ? null : (int)$r['hores'], 'web' => (int)$r['web'] === 1, 'arts' => []];
+            // 2.403: dies de recollida per internet (r1..r2); sense = tot Del dia – Al dia
+            $g[$id]['r1'] = (string)($r['rec1'] ?: $g[$id]['f1']); $g[$id]['r2'] = (string)($r['rec2'] ?: $g[$id]['f2']);
             $g[$id]['arts'][(int)$r['art_codm']] = (float)$r['art_can'] > 0 ? (float)$r['art_can'] : 1.0;
         }
     } catch (Throwable $e) { error_log('botigaweb control: ' . $e->getMessage()); }
@@ -139,18 +142,20 @@ function bw_articles(string $f): array {
               'gru' => (int)$a['art_gru'], 'ok' => true, 'motiu' => '', 'des' => bw_primer_dia($horesDef), 'queden' => null, 'mare' => null];
         // Diada / oferta: només dins de les seves dates, amb la seva antelació i la quantitat que queda
         $dins = null; $fora = [];
-        foreach ($gc as $mare => $x) { if (!isset($x['arts'][$art])) continue; if ($f >= $x['f1'] && $f <= $x['f2']) { $dins = [$mare, $x]; break; } $fora[] = $x; }
+        // 2.403 (l'usuari: «los encargos se pueden hacer antes pero la recogida es cerrada»): el dia triat ha de ser un dia de recollida (r1..r2)
+        foreach ($gc as $mare => $x) { if (!isset($x['arts'][$art])) continue; if ($f >= $x['r1'] && $f <= $x['r2']) { $dins = [$mare, $x]; break; } $fora[] = $x; }
         if ($dins) {
-            [$mare, $x] = $dins; $r['mare'] = $mare; $r['des'] = max($x['f1'], bw_primer_dia($x['hores'] ?? $horesDef));
+            [$mare, $x] = $dins; $r['mare'] = $mare; $r['des'] = max($x['r1'], bw_primer_dia($x['hores'] ?? $horesDef));
             if ($x['tipus'] === 'O') { $pm = bw_preu_tarifa($mare, $tar, $per); if ($pm !== null) $r['preu'] = $pm; }
             if ($x['maxim'] !== null) { $r['queden'] = max(0.0, $x['maxim'] - bw_portat($mare, $x['f1'], $x['f2'])) / $x['arts'][$art]; if ($r['queden'] < 1) { $r['ok'] = false; $r['motiu'] = 'Exhaurit'; } }
         } elseif ($fora) {
             $x = $fora[0]; $r['ok'] = false;
-            $r['motiu'] = 'Només del ' . date('d/m', strtotime($x['f1'])) . ($x['f2'] === '9999-12-31' ? ' en endavant' : ' al ' . date('d/m', strtotime($x['f2'])));
-            $r['des'] = max($x['f1'], bw_primer_dia($x['hores'] ?? $horesDef));
+            $r['motiu'] = $x['r1'] === $x['r2'] ? 'Recollida només el ' . date('d/m', strtotime($x['r1']))
+                : 'Recollida només del ' . date('d/m', strtotime($x['r1'])) . ($x['r2'] === '9999-12-31' ? ' en endavant' : ' al ' . date('d/m', strtotime($x['r2'])));
+            $r['des'] = max($x['r1'], bw_primer_dia($x['hores'] ?? $horesDef)); $r['mare'] = array_search($x, $gc, true) ?: null;
         }
         if ($r['ok'] && $f < $r['des']) { $r['ok'] = false; $r['motiu'] = 'A partir del ' . date('d/m', strtotime($r['des'])); }
-        if ($r['ok'] && $f > $maxDia) { $r['ok'] = false; $r['motiu'] = 'Massa endavant'; }
+        if ($r['ok'] && $f > $maxDia && !$r['mare']) { $r['ok'] = false; $r['motiu'] = 'Massa endavant'; }   // les diades es poden encarregar amb tota l'antelació
         if ($r['ok'] && $r['preu'] === null) { $r['ok'] = false; $r['motiu'] = 'Sense preu'; }
         if ($r['queden'] !== null) $r['queden'] = floor($r['queden']);
         $o[$art] = $r;
@@ -171,6 +176,41 @@ function bw_linies_obs(string $primera, string $obs): array {
 }
 function bw_e2(float $x): string { return number_format($x, 2, ',', '.'); }
 
+/** Text de com pagar (pantalla final i correu). 2.403 (l'usuari: «Bizum amb el número d'encàrrec, o passa per la botiga a pagar-lo,
+ *  marge dos dies abans» · «si hi ha alguna modificació, passa per qualsevol botiga nostra per pagar o modificar amb el número d'encàrrec») */
+const BW_TXT_MODIF = 'Si vols canviar alguna cosa, passa per qualsevol de les nostres botigues amb el número d\'encàrrec, per pagar-lo o modificar-lo.';
+
+/** Envia l'encàrrec al client per correu (HTML). Torna si s'ha pogut enviar. Pàgina pública: pel correu del servidor. */
+function bw_email_enc(string $a, array $r): bool {
+    if (!filter_var($a, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $a)) return false;
+    $emp = []; try { $emp = q1('SELECT em_nom, em_mail FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [(string)(cfg('empresa') ?? '1')]) ?: []; } catch (Throwable $e) {}
+    $nomEmp = trim((string)($emp['em_nom'] ?? '')) ?: 'fleca360';
+    $host = preg_replace('/:\d+$/', '', preg_replace('/^www\./', '', (string)($_SERVER['HTTP_HOST'] ?? 'fleca360.com')));
+    $de = (string)(cfg('mail_from') ?: 'oficina@' . $host);
+    $resp = filter_var(trim((string)($emp['em_mail'] ?? '')), FILTER_VALIDATE_EMAIL) ? trim((string)$emp['em_mail']) : $de;
+    $hh = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $files = '';
+    foreach ($r['lin'] as $l) $files .= '<tr><td style="padding:6px 4px;border-bottom:1px solid #eee">' . (int)$l[0] . ' × ' . $hh($l[1]) . '</td><td style="padding:6px 4px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap">' . $hh($l[2]) . ' €</td></tr>';
+    $paga = $r['bizum_tel'] !== ''
+        ? '<p style="background:#eaf5ff;border:2px solid #7fb9e6;border-radius:12px;padding:12px;text-align:center">📱 Paga per <b>Bizum</b> <b>' . $hh($r['total']) . ' €</b> al número <b style="font-size:20px">' . $hh($r['bizum_tel']) . '</b>'
+          . ($r['bizum_nom'] !== '' ? ' (' . $hh($r['bizum_nom']) . ')' : '') . '<br>amb el concepte <b style="font-size:20px">' . $hh($r['concepte']) . '</b><br>o passa per la botiga a pagar-lo.<br><b>Com a molt tard el ' . $hh($r['pagar']) . '</b>.</p>'
+        : '<p style="background:#fff3cd;border:2px solid #e6c65a;border-radius:12px;padding:12px;text-align:center">🏪 Passa per la botiga a pagar-lo <b>com a molt tard el ' . $hh($r['pagar']) . '</b>.</p>';
+    $html = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#faf6ef;font:16px/1.4 Arial,sans-serif;color:#1a1a1a">'
+        . '<div style="max-width:560px;margin:0 auto;padding:16px"><div style="background:#f39a4b;color:#000;border-radius:14px;padding:14px 16px;font-size:20px;font-weight:bold">🥐 ' . $hh($nomEmp) . '</div>'
+        . '<div style="background:#fff;border:2px solid #2f8a3e;border-radius:14px;padding:16px;margin-top:12px">'
+        . '<h2 style="margin:0 0 8px;color:#2c7a3a">✅ Encàrrec nº ' . $hh($r['doc']) . '</h2>'
+        . '<p>Hola ' . $hh($r['nom']) . ', hem rebut el teu encàrrec.</p>'
+        . '<p>🏪 <b>' . $hh($r['botiga']) . '</b><br>📅 Recollida: <b>' . $hh($r['dia']) . '</b>' . ($r['hora'] !== '' ? ' · 🕒 ' . $hh($r['hora']) : '') . '</p>'
+        . '<table style="border-collapse:collapse;width:100%">' . $files . '<tr><td style="padding:6px 4px"><b>Total</b></td><td style="padding:6px 4px;text-align:right"><b>' . $hh($r['total']) . ' €</b></td></tr></table>'
+        . ($r['obs'] !== '' ? '<p>✏️ ' . nl2br($hh($r['obs'])) . '</p>' : '')
+        . $paga . '<p>' . $hh(BW_TXT_MODIF) . '</p><p>Recull-lo dient el teu nom o el número d\'encàrrec.</p></div></div></body></html>';
+    $titol = 'Encàrrec nº ' . $r['doc'] . ' · ' . $nomEmp;
+    $caps = 'From: ' . mb_encode_mimeheader($nomEmp, 'UTF-8') . " <$de>\r\nReply-To: $resp\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64";
+    $ok = @mail($a, mb_encode_mimeheader($titol, 'UTF-8'), chunk_split(base64_encode($html)), $caps, '-f' . $de);
+    if (!$ok) error_log('botigaweb email: no s\'ha pogut enviar l\'encàrrec ' . $r['doc']);
+    return $ok;
+}
+
 /**
  * Grava l'encàrrec web. $in = ['botiga', 'dia', 'hora', 'nom', 'tel', 'obs', 'lin' => [[art, can]]]. Torna ['doc', 'total', 'botiga', ...] o llança RuntimeException amb el text per al client.
  */
@@ -187,6 +227,12 @@ function bw_gravar(array $in, bool $prova = false): array {
     $tel = preg_replace('/\D/', '', (string)($in['tel'] ?? '')); if (strlen($tel) === 11 && str_starts_with($tel, '34')) $tel = substr($tel, 2);
     if (!preg_match('/^[6789]\d{8}$/', $tel)) throw new RuntimeException('Escriu el telèfon (9 xifres).');
     $obs = mb_substr(trim((string)($in['obs'] ?? '')), 0, 360);
+    // 2.403 (l'usuari: «se li envia per email l'encàrrec; si no hi ha email no s'envia»)
+    $email = trim((string)($in['email'] ?? ''));
+    if ($email !== '' && (mb_strlen($email) > 80 || !filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $email))) throw new RuntimeException('L\'email no és correcte (o deixa\'l buit).');
+    // 2.403 (l'usuari: «paga: Bizum amb el número d'encàrrec, o passa per la botiga a pagar-lo; marge dos dies abans»)
+    $pagar = max(date('Y-m-d'), date('Y-m-d', strtotime($f . ' -2 days')));
+    $obs = 'PAGAR ABANS DEL ' . date('d/m', strtotime($pagar)) . ($obs !== '' ? ' · ' . $obs : '');
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
     // fre contra encàrrecs falsos: 6 per hora des del mateix lloc, 4 al dia amb el mateix telèfon.
     // 2.401 (l'usuari: «quiero hacer bien por internet, desbloquea»): la DEMO no compta ni es para; «🔓 Desbloquejar» a Botiga web posa lim = 0;
@@ -221,12 +267,18 @@ function bw_gravar(array $in, bool $prova = false): array {
             foreach ($ls as $k => [$a, $can, $pre, $imp])
                 ex('INSERT INTO t71encl (tienda, `any`, tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$t, $any, $doc, $k + 1, $f, $a['art'], mb_substr($a['nom'], 0, 30), $can, $pre, $imp, (string)max(1, (int)$c['tarifa']), 1, $hora !== '' ? $hora : null, $a['gru']]);
-            ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim) VALUES (?,?,?,?,?,?,?,?)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1]);
+            ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim, email) VALUES (?,?,?,?,?,?,?,?,?)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1, $email !== '' ? $email : null]);
             $pdo->commit();
             try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
-            return ['doc' => $doc, 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora,
+            $r = ['doc' => $doc, 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom,
                     'bizum_tel' => trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')), 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'ENC ' . $t . '-' . $doc,
+                    'pagar' => date('d/m/Y', strtotime($pagar)), 'obs' => trim((string)($in['obs'] ?? '')),
                     'lin' => array_map(fn($x) => [$x[1], $x[0]['nom'], bw_e2($x[3])], $ls)];
+            // el correu no ha d'impedir l'encàrrec: si falla, l'encàrrec ja és gravat
+            $r['email'] = '';
+            if ($email !== '') { try { $r['email'] = bw_email_enc($email, $r) ? $email : ''; } catch (Throwable $e) { error_log('botigaweb email: ' . $e->getMessage()); } }
+            unset($r['obs']);
+            return $r;
         } catch (PDOException $e) {
             $pdo->rollBack();
             if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) { error_log('botigaweb gravar: ' . $e->getMessage()); throw new RuntimeException('No s\'ha pogut gravar l\'encàrrec. Torna-ho a provar.'); }

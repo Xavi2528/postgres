@@ -1,6 +1,7 @@
 /* Botiga web d'encàrrecs (encarrec_web.php). 2.399 (l'usuari: «se ha de ver en un móvil, con iconos»): pensada per al mòbil, rajoles grans com la caixa.
    Lletres dels botons sempre negres; el triat = fons clar (normes de fleca360). */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:17px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#faf6ef;color:#1a1a1a}
 header{background:#f39a4b;color:#000;padding:14px 16px 12px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.12)}
@@ -58,6 +59,23 @@ textarea{min-height:76px;resize:vertical}
 .biz .ic{font-size:40px}.biz .imp{font-size:28px;font-weight:800}.biz .tel{font-size:26px;font-weight:800;letter-spacing:1px}
 .biz .con{display:inline-block;margin-top:4px;font:800 22px Consolas,monospace;background:#fff;border:1px dashed #7fb9e6;border-radius:10px;padding:4px 12px}
 .biz button{margin-top:8px;padding:10px 16px;border-radius:12px;border:1px solid #7fb9e6;background:#fff;color:#000;font:700 15px system-ui,sans-serif}
+/* 2.403: dies de recollida com a rajoles i rellotge de números grans */
+.rajoles.dies{margin-bottom:12px}.rajoles.dies .raj{min-height:84px}.rajoles.dies .raj .nm{font-size:20px}.rajoles.dies .raj .ds{font-size:14px;color:#6b3410;font-weight:600;text-transform:capitalize}
+.rell{margin-top:10px}.rell .rt{display:block;font-size:14px;color:#444;margin-bottom:6px}
+.rl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rc{display:flex;flex-direction:column;align-items:center;gap:4px}
+.rc b{font:800 40px/1.1 system-ui,sans-serif;min-width:2.2ch;text-align:center;background:#fff;border:2px solid #cdb795;border-radius:12px;padding:4px 8px;font-variant-numeric:tabular-nums}
+.rc button{width:64px;height:40px;border-radius:12px;border:1px solid #cdb795;background:#fde3c8;color:#000;font:800 18px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.rl .dp{font-size:40px}.rl .rx{margin-left:auto;padding:10px 12px;border-radius:12px;border:1px solid #cdb795;background:#fff;color:#000;font:600 15px system-ui,sans-serif}
+.biz .lim{margin-top:8px;font-size:18px;background:#fff;border-radius:10px;padding:6px 10px;display:inline-block}.biz.pb{background:#fff3cd;border-color:#e6c65a}
+.mod{background:#f4f4f4;border-radius:12px;padding:10px 12px}
+/* 2.403: cada grup el seu color (l'usuari: «Roscó petit un color i Roscó gran un altre»); lletres sempre negres */
+.grup{--gc:#f39a4b;--gf:#fff1e2}
+.grup.g0{--gc:#f39a4b;--gf:#fff1e2}.grup.g1{--gc:#4a90d9;--gf:#e6f1fc}.grup.g2{--gc:#4caf50;--gf:#e8f6e8}
+.grup.g3{--gc:#9c6ad0;--gf:#f3eafc}.grup.g4{--gc:#e05a7a;--gf:#fde9ee}.grup.g5{--gc:#c9a400;--gf:#fdf7d9}
+.grup h3{background:var(--gf);border-left:8px solid var(--gc);border-radius:12px;padding:8px 10px;color:#000}
+.grup .art{border-color:var(--gc)}.grup .art .foto{background:var(--gf)}.grup .art .pr{color:#000}
+.grup .art.te{background:var(--gf);border-width:3px}.grup .qty button{background:var(--gf);border-color:var(--gc)}
 .demo{background:#fff3cd;border:3px dashed #d9a400;border-radius:18px;padding:16px;margin-top:12px;text-align:center;font-size:17px}
 .demo .ic{font-size:54px}.demo b{font-size:26px;letter-spacing:1px}.demo .gran{margin-top:12px}
 .parany{position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden}

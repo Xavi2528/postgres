@@ -20,13 +20,15 @@ function actl_taules(): void {
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // 2.397 (l'usuari, botiga web: «lo pondremos en la oferta que saldrá de diadas»): antelació mínima per encarregar-ho per internet
     // 2.402 (l'usuari: «¿dónde la pones activa? sería en uno de los artículos de diada»): casella «Botiga web activa» per diada
-    try { ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb art_control hores: ' . $e->getMessage()); }
+    // 2.403 (l'usuari: «el día de recogida le hemos de poner a la ficha de la diada, entre datas; los encargos se pueden hacer antes
+    // pero la recogida es cerrada»): rec1..rec2 = els únics dies que es pot recollir l'encàrrec web (dins de Del dia – Al dia)
+    try { ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS rec1 DATE NULL, ADD COLUMN IF NOT EXISTS rec2 DATE NULL'); } catch (Throwable $e) { error_log('erpweb art_control hores: ' . $e->getMessage()); }
     ex('CREATE TABLE IF NOT EXISTS ofertes_ticenc (tienda SMALLINT NOT NULL, `any` SMALLINT NOT NULL, tpv_z INT NOT NULL, tpv_doc INT NOT NULL, enc INT NULL, PRIMARY KEY (tienda, `any`, tpv_z, tpv_doc)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'cen_t11artm' AND column_name = 'art_pre'"))
         ex('ALTER TABLE cen_t11artm ADD COLUMN art_pre DECIMAL(12,4) NULL');
 }
 /** Control de l'article (o null). */
-function actl_llegir(int $cod): ?array { return q1('SELECT tipus, fec1, fec2, maxim, hores, web FROM art_control WHERE art_cod = ?', [$cod]); }
+function actl_llegir(int $cod): ?array { return q1('SELECT tipus, fec1, fec2, maxim, hores, web, rec1, rec2 FROM art_control WHERE art_cod = ?', [$cod]); }
 
 /** Desa la marca, les dates i el màxim de la pestanya (dins la transacció de l'article). */
 function actl_desar(int $cod): void {
@@ -52,8 +54,15 @@ function actl_desar(int $cod): void {
     $ho = $ho === '' ? null : (int)$ho;
     if ($tip === 'C' && !$f1 && !$f2 && $mx === null) { ex('DELETE FROM art_control WHERE art_cod = ?', [$cod]); return; }
     $web = $tip !== 'C' && !empty($_POST['actl_web']) ? 1 : 0;
-    ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim, hores, web) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim), hores = VALUES(hores), web = VALUES(web)',
-       [$cod, $tip, $f1, $f2, $mx, $ho, $web]);
+    // 2.403: dies de recollida (els dos buits = qualsevol dia de Del dia – Al dia; un de sol = aquell dia)
+    $r1 = $tip !== 'C' ? $d('actl_r1') : null; $r2 = $tip !== 'C' ? $d('actl_r2') : null;
+    if ($r1 && !$r2) $r2 = $r1; if ($r2 && !$r1) $r1 = $r2;
+    if ($r1) {
+        if ($r1 > $r2) throw new RuntimeException(t('Compost TPV') . ': ' . t('la recollida «al dia» és abans de «del dia».'));
+        if ($r1 < $f1 || ($f2 && $r2 > $f2)) throw new RuntimeException(t('Compost TPV') . ': ' . t('els dies de recollida han de ser dins de «Del dia» – «Al dia» (si no, no comptarien per a la quantitat màxima).'));
+    }
+    ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim, hores, web, rec1, rec2) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim), hores = VALUES(hores), web = VALUES(web), rec1 = VALUES(rec1), rec2 = VALUES(rec2)',
+       [$cod, $tip, $f1, $f2, $mx, $ho, $web, $r1, $r2]);
 }
 
 /** El que ja porta (totes les botigues): ['enc' => encàrrecs encara no recollits, 'ven' => totes les vendes, 'tot' => suma].

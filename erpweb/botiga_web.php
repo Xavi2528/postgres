@@ -139,7 +139,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
       $rec = trim((string)($e['tpv_tic'] ?? '')) !== ''; $nul = $e['tpv_fec'] === null; ?>
    <tr><td><?= h(date('d/m H:i', strtotime((string)$e['creat']))) ?></td><td><?= h((int)$e['tienda'] . ' · ' . ($totes[(int)$e['tienda']] ?? '')) ?></td><td><?= (int)$e['tpv_doc'] ?></td>
     <td><?= $nul ? '—' : h(date('d/m/Y', strtotime((string)$e['tpv_fec'])) . (trim((string)$e['tpv_hor']) !== '' ? ' ' . $e['tpv_hor'] : '')) ?></td>
-    <td><?= h((string)($e['tpv_nomc'] ?? '')) ?></td><td><?= h((string)$e['tel']) ?></td><td class="n"><?= bw_e2((float)$e['total']) ?></td>
+    <td><?= h((string)($e['tpv_nomc'] ?? '')) ?></td><td><?= h((string)$e['tel']) ?><?= !empty($e['email']) ? '<br><span class="mut">✉️ ' . h((string)$e['email']) . '</span>' : '' ?></td><td class="n"><?= bw_e2((float)$e['total']) ?></td>
     <td><?= $nul ? '<span class="rec">Anul·lat</span>' : ($e['pagat'] ? '<span class="pag">Pagat ' . h(date('d/m H:i', strtotime((string)$e['pagat']))) . '</span>' : '<span class="pen">Bizum pendent</span>') . ($rec ? ' · <span class="rec">Recollit</span>' : '') ?></td>
     <td><?= !$e['pagat'] && !$nul ? '<button class="bt" name="pagat" value="' . (int)$e['id'] . '" onclick="return confirm(\'Has vist el Bizum de ' . h(bw_e2((float)$e['total'])) . ' € amb el concepte ENC ' . (int)$e['tienda'] . '-' . (int)$e['tpv_doc'] . '?\')">💶 Bizum rebut</button>' : '' ?></td></tr>
   <?php endforeach; if (!$encs) echo '<tr><td colspan="9" class="mut">Encara no n\'hi ha cap.</td></tr>'; ?>
