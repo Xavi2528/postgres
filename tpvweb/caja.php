@@ -496,6 +496,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 </style>
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=3.54"></script>
+<script src="assets/balanza.js?v=2"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
 <div class="toast" id="toast"></div>
 
@@ -928,7 +929,7 @@ function addArt(art, btnTar, forcedQty) {
     else askNum('Importe de ' + A[0] + ' (€)', n => push(1, n, true));
     return;
   }
-  if (b === '' && A[1]) { askNum('Kg de ' + A[0], n => push(n, precio, false)); return; }   // artículo de peso
+  if (b === '' && A[1]) { pideKg('Kg de ' + A[0], n => push(n, precio, false)); return; }   // artículo de peso: de la balança, o es tecleja
   const n = b === '' ? 1 : parseFloat(b);
   if (isNaN(n) || n === 0) { toast('Cantidad incorrecta'); buf = ''; pintaTicket(); return; }
   push(n, precio, false);
@@ -942,12 +943,27 @@ $('btnCom').onclick = () => setModo('com'); $('btnAle').onclick = () => setModo(
 async function tocaArt(art, tar) {
   if (!modo) { addArt(art, tar); return; }
   const m = modo; setModo(m);                       // el modo vale para un solo artículo
-  if (m === 'pes') { const A = D.arts[art]; askNum('Peso de ' + (A ? A[0] : '') + ' (kg)', n => { buf = String(n); addArt(art, tar); }); return; }
+  if (m === 'pes') { const A = D.arts[art]; pideKg('Peso de ' + (A ? A[0] : '') + ' (kg)', n => { buf = String(n); addArt(art, tar); }); return; }
   const j = await api('art_info', '&c=' + art); if (!j) return;
   if (j.error) { toast(j.error); return; }
   if (m === 'com') { $('infTit').textContent = '🗨️ ' + j.d; $('infTxt').innerHTML = j.tex ? esc(j.tex).replace(/\n/g, '<br>') : '<i>Este artículo no tiene comentario.</i>'; }
   else { $('infTit').textContent = '🌾 Alérgenos · ' + j.d; $('infTxt').innerHTML = j.ale.length ? j.ale.map(a => `<p><b>${esc(a.t1 || a.t2)}</b>${a.t2 && a.t2 !== a.t1 ? ' / ' + esc(a.t2) : ''}<br><small>${esc(a.d1)}</small></p>`).join('') : '<i>Sin alérgenos declarados para este artículo.</i>'; }
   open('mInfo');
+}
+// BALANÇA (3.99): si a Gestió hi ha «Té Balança», el pes es llegeix de la balança pel port sèrie; si no contesta o marca 0, es tecleja com abans
+let balOcupada = false;
+async function pideKg(titol, cb) {
+  const B = D.balanza || {};
+  if (B.on && 'serial' in navigator && !balOcupada) {
+    balOcupada = true; toast('⚖️ Leyendo la balanza…', 1500);
+    try {
+      const {kg} = await BAL.pes(B.cfg || {}, true);
+      if (kg > 0) { toast('⚖️ ' + kg.toFixed(3).replace('.', ',') + ' kg', 2000); cb(kg); return; }
+      toast('La balanza marca 0: pon el producto encima, o escribe el peso', 4000);
+    } catch (e) { if (e.name !== 'NotFoundError') toast('⚖️ ' + e.message, 6000); }
+    finally { balOcupada = false; }
+  }
+  askNum(titol, cb);
 }
 $('btnCal').onclick = () => toast('El cajón se abre con la impresora de tickets; en la versión web no hay cajón conectado.');
 
@@ -2386,8 +2402,8 @@ async function visorConnecta(demanar) {
   if (!('serial' in navigator)) { if (demanar) toast('Este navegador no puede usar el visor USB: usa Chrome o Edge en el PC'); return false; }
   try {
     let p = null;
-    if (demanar) p = await navigator.serial.requestPort();
-    else p = (await navigator.serial.getPorts())[0] || null;   // el que ja es va triar un altre dia: sense preguntar
+    if (demanar) p = await BAL.tria('vis');
+    else p = await BAL.guardat('vis') || await BAL.lliure('vis');   // el que ja es va triar un altre dia: sense preguntar (mai el de la balança)
     if (!p) return false;
     if (!p.writable) await p.open({baudRate: 9600});
     VIS.port = p; VIS.w = p.writable.getWriter(); VIS.txt = '';

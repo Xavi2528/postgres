@@ -4,6 +4,7 @@
 require __DIR__ . '/inc/app.php'; require_login();
 require_once __DIR__ . '/inc/ftp.php';
 require_once __DIR__ . '/inc/ajustes.php';
+require_once __DIR__ . '/inc/balanzas.php';
 
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -20,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         ajustes_guardar($n);
         $fc = ftp_cfg(); $fc['auto'] = $n['enviar_cierre']; ftp_cfg_guardar($fc);   // "Enviar dades al tancar caixa"
-        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php'], true) ? $_POST['ir'] : 'gestion.php';
+        $ir = in_array($_POST['ir'] ?? '', ['internet.php', 'enviardades.php', 'balanzas.php'], true) ? $_POST['ir'] : 'gestion.php';
         header('Location: ' . $ir . ($ir === 'gestion.php' ? '?ok=gestio' : '?de=gestio')); exit;
     } catch (Throwable $e) { $err = err_msg($e); }
 }
@@ -103,7 +104,8 @@ form.ge{flex:1;display:flex;flex-direction:column;min-height:0;max-width:1220px}
       <button class="ib" name="ir" value="enviardades.php"><b>📂</b>Configuració</button></div>
     <?= $chk('rebre_auto') ?><div class="row"><?= $chk('enviar_auto') ?><span style="width:30px"></span><?= $chk('enviar_cierre') ?></div>
     <div class="box"><div class="aviso">ANTES DE ADQUIRIR PERIFERICOS SI NO SON DE SIAC CONTACTAR PARA VERIFICAR COMPATIBILIDAD.<br>ALGUNOS FABRICANTES CAMBIAN LOS PROTOCOLOS SIN PREVIO AVISO.</div>
-      <div class="row"><?= $chk('balanza') ?> <?= $sel('balanza_mod', AJUSTES['balanza_mod'][5]) ?> <span class="lb">Port</span><?= $txt('balanza_port', 40) ?></div></div>
+      <div class="row"><?= $chk('balanza') ?> <?= $sel('balanza_mod', array_column(balanzas(), 'nom')) ?> <span class="lb">Port</span><?= $txt('balanza_port', 40) ?>
+        <button class="ib" name="ir" value="balanzas.php" title="Arxiu de balances: protocols i provar la balança"><b>⚖️</b>Balances</button></div></div>
     <div class="box" style="margin-top:6px;display:flex;gap:16px"><div>
       <div class="row"><?= $chk('visor') ?><span class="lb">Port</span><?= $txt('visor_port', 40) ?></div>
       <div class="row"><span class="lb">MISSATGE</span><?= $txt('visor_1', 240) ?></div><div class="row"><span class="lb" style="visibility:hidden">MISSATGE</span><?= $txt('visor_2', 240) ?></div></div>
