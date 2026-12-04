@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.13'   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.14'   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -109,6 +109,7 @@ JS = r"""
 
 
 VISOR = None      # 1.6: la finestra del visor de client a la pantalla HDMI
+ESBORRA_EN_SORTIR = False   # 1.14: el programa descarregat s'esborra de Descàrregues en tancar-se (ja és instal·lat)
 FINESTRA = None   # 1.2: fora de l'Api (el pywebview recorre tots els atributs de l'Api per passar-los a la pàgina: amb la finestra a dins es penjava)
 
 
@@ -234,6 +235,18 @@ class Api:
             # 1.12 (l'usuari: «al cambiar la entrada de Oficina a TPV, deja la entrada en el escritorio anterior, creando un problema»): fora els
             # accessos directes d'abans d'aquest programa; només queda el nou
             treu_accessos()
+            # 1.14 (l'usuari: «que cuando descargue el programa se coloque encima del otro sin crear ninguno»): el navegador posa «(1)», «(2)»...
+            # a les descàrregues repetides; ja instal·lat, fora les còpies descarregades, i aquest mateix en tancar-se
+            global ESBORRA_EN_SORTIR
+            jo = os.path.normcase(os.path.abspath(sys.executable))
+            for f in descarregats():
+                if os.path.normcase(os.path.abspath(f)) == jo:
+                    ESBORRA_EN_SORTIR = True
+                    continue
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass
             if d.get('acces', True):
                 nom = acces_directe(desti, url, nom_web(web) + ' ' + PROGRAMES[prog][0] + ' (programa)')
             if COMPLETA:
@@ -691,6 +704,12 @@ def main():
     w.events.closed += tanca_visor   # 1.6: Alt+F4 a la caixa tanca també el visor
     try:
         webview.start(gui='edgechromium', private_mode=False, storage_path=DADES, debug='--debug' in args)
+        if ESBORRA_EN_SORTIR and getattr(sys, 'frozen', False):   # 1.14: el descarregat, fora (quan ja s'ha tancat; sense finestra)
+            si = subprocess.STARTUPINFO()
+            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            si.wShowWindow = 0
+            subprocess.Popen('cmd /c ping -n 4 127.0.0.1 >nul & del /f /q "' + os.path.abspath(sys.executable) + '"', creationflags=0x08000000 | 0x00000200,
+                             startupinfo=si, cwd=os.environ.get('TEMP') or 'C:\\')
     except Exception as e:
         avis('No s\'ha pogut obrir fleca360.\n\nAquest ordinador necessita el «Microsoft Edge WebView2 Runtime» '
              '(es baixa gratis de la web de Microsoft).\n\n' + str(e))
