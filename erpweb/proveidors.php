@@ -78,7 +78,7 @@ head('Proveïdors');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Proveïdors', 'proveidors', [
     ['pdf', 'Document PDF del proveïdor', $f && !$altaNova && !$buida ? 'pdf:pdf.php?t=prov&c=' . $cod : null], ['refrescar', 'Desfer els canvis', $nou ? 'href:proveidors.php' : 'href:proveidors.php?c=' . $cod], ['llistat', 'Llistat Proveïdors', 'href:llistprov.php'],
-    ['nou', 'Alta Proveïdor', 'href:proveidors.php?nou=1'], ['esborrar', 'Esborrar'],
+    ['esborrar', 'Esborrar'],   // 2.379 (l'usuari): fora el «+» (Alta Proveïdor) de les icones: l'alta es fa amb «Nou proveïdor» de la llista
     ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=', 'Codi, nom, NIF, telèfon...');
