@@ -536,10 +536,12 @@ fieldset{border:1px solid #d9cdb8;border-radius:10px;background:#fff;margin:14px
 .ja{background:#fff3cd;border:1px solid #e0b000;border-radius:10px;padding:14px 16px;margin:14px 0}.ja b{font-size:20px}
 .dos2{display:flex;justify-content:space-between;gap:80px;margin-top:12px}.dos2 button{flex:1;font:700 20px Segoe UI,Arial;padding:14px 0;border-radius:10px;cursor:pointer;color:#000}
 .elim{background:#ffd2cc;border:2px solid #c62828}.tornar{background:#fff;border:2px solid #c9b48f}
+.entrar{background:#9be29b;border:2px solid #2e7d32}.sortir{background:#eee;border:2px solid #888}
 </style></head><body><div class="c">
 <h1>Instalar fleca360 en este ordenador</h1><div class="mut" id="pc"></div>
 <div class="ja" id="ja" hidden><b>Este ordenador ya tiene el programa:</b> <span id="jaq"></span>
- <div class="dos2"><button type="button" class="elim" id="belim">🗑 Eliminar el programa</button><button type="button" class="tornar" id="btornar">Instalar de nuevo</button></div></div>
+ <div class="dos2"><button type="button" class="elim" id="belim">🗑 Eliminar el programa</button><button type="button" class="tornar" id="btornar">Instalar de nuevo</button></div>
+ <div class="dos2"><button type="button" class="entrar" id="bentrar">▶ Entrar en el programa</button><button type="button" class="sortir" id="bsortir">✖ Salir</button></div></div>
 <div id="cos">
 <fieldset><legend>1 · Web</legend><b id="dom" style="font-size:24px"></b><input id="altra" placeholder="www.ejemplo.com" hidden>
  <div class="mut" id="domajuda" hidden>Descarga el programa desde tu web (por ejemplo www.laweb.com/install) y ya la sabrá; o escríbela aquí.</div></fieldset>
@@ -572,6 +574,9 @@ function comenca() {
   });
 }
 $('btornar').onclick = function () { $('ja').hidden = true; $('cos').hidden = false; };
+// 1.10 (l'usuari: «no tiene que poner solo eliminar o instalar de nuevo, por si acaso, un letrero salir y volver a entrar»)
+$('bentrar').onclick = function () { if (D && D.url) { api().pantalla(); location.href = D.url; } else $('err').textContent = 'Este ordenador no tiene la web guardada: elige «Instalar de nuevo».'; };
+$('bsortir').onclick = function () { api().tancar(); };
 $('belim').onclick = function () {
   pregunta('¿Eliminar el programa de este ordenador, con el terminal que tiene guardado?').then(function (si) {
     if (!si) return;

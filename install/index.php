@@ -25,6 +25,9 @@ ol{line-height:1.6;padding-left:24px}.mut{color:#555;font-size:15px}
 <a class="b" href="baixa.php">⬇ Descargar el programa</a>
 <?php else: ?><p><b>El programa todavía no está en esta web.</b></p><?php endif; ?>
 <?php if (is_file($desc . 'fleca36032.exe')): ?><a class="b b2" href="baixa.php?b=32">Ordenador antiguo (Windows de 32 bits)</a><?php endif; ?>
+<?php // 2.388 (l'usuari: «cuando se descarga el programa debería cerrar el navegador»): una web no pot tancar el navegador; es diu amb un rètol ?>
+<p id="fet" hidden style="background:#e8f6e8;border:2px solid #2e9d3a;border-radius:10px;padding:12px 16px;font-weight:700;font-size:20px">✔ Descargando. Cuando acabe, abre el programa y <u>cierra el navegador</u>: ya no hace falta.</p>
+<script>document.querySelectorAll('a.b').forEach(function (a) { a.addEventListener('click', function () { document.getElementById('fet').hidden = false; }); });</script>
 <ol>
  <li>Descarga el programa y ábrelo (si Windows avisa, «Más información» › «Ejecutar de todas formas»).</li>
  <li>Toca dónde entra este ordenador: <b>TPV</b>, <b>Obrador</b> u <b>Oficina</b>, y confirma con <b>Sí</b>.</li>
