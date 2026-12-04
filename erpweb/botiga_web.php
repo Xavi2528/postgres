@@ -13,7 +13,11 @@ try { bw_taules(); } catch (Throwable $e) { $err = motivo_bd($e); }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
     csrf_check();
     try {
-        if (isset($_POST['pagat'])) {
+        if (isset($_POST['desbloquejar'])) {   // 2.401 (l'usuari: «desbloquea»): els encàrrecs fets fins ara ja no compten per al fre
+            $n = ex('UPDATE web_enc SET lim = 0 WHERE lim = 1');
+            registre('botiga_web_desbloquejar', "$n encàrrecs");
+            $msg = 'Desbloquejat: ja es poden tornar a fer encàrrecs des de qualsevol mòbil.';
+        } elseif (isset($_POST['pagat'])) {
             bw_marcar_pagat((int)$_POST['pagat'], (string)($_SESSION['treb_nom'] ?? $_SESSION['usuari'] ?? 'Oficina'));
             registre('encarrec_web_pagat', 'web_enc ' . (int)$_POST['pagat']);
             $msg = 'Marcat com a pagat: la botiga ho veurà a l\'encàrrec.';
@@ -130,6 +134,8 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
  </form>
  <div class="bwc"><h3>Encàrrecs web</h3>
   <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+  <p class="mut">🔒 Contra encàrrecs falsos: màxim 6 per hora des del mateix mòbil i 4 al dia amb el mateix telèfon (la DEMO no compta).
+   <button class="bt" name="desbloquejar" value="1">🔓 Desbloquejar</button></p>
   <table><thead><tr><th>Fet</th><th>Botiga</th><th>Nº</th><th>Recollida</th><th>Client</th><th>Telèfon</th><th class="n">Total</th><th>Estat</th><th></th></tr></thead><tbody>
   <?php foreach ($encs as $e):
       $rec = trim((string)($e['tpv_tic'] ?? '')) !== ''; $nul = $e['tpv_fec'] === null; ?>

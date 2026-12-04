@@ -20,6 +20,7 @@ function bw_taules(): void {
     ex('CREATE TABLE IF NOT EXISTS web_enc (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, tienda SMALLINT NOT NULL, `any` SMALLINT NOT NULL, tpv_doc INT NOT NULL,
         creat DATETIME NOT NULL, ip VARCHAR(45) NULL, tel VARCHAR(12) NULL, total DECIMAL(10,2) NOT NULL DEFAULT 0, pagat DATETIME NULL, pagat_per VARCHAR(40) NULL,
         UNIQUE KEY k_doc (tienda, `any`, tpv_doc), KEY k_ip (ip, creat), KEY k_tel (tel, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS lim TINYINT(1) NOT NULL DEFAULT 1');   // 2.401: 0 = no compta per al fre (DEMO o desbloquejat)
     try { ex('CREATE TABLE IF NOT EXISTS art_control (art_cod INT NOT NULL PRIMARY KEY, tipus CHAR(1) NOT NULL DEFAULT \'C\', fec1 DATE NULL, fec2 DATE NULL, maxim DECIMAL(12,3) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
           ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL'); }
     catch (Throwable $e) { error_log('botigaweb art_control: ' . $e->getMessage()); }
@@ -177,8 +178,11 @@ function bw_gravar(array $in, bool $prova = false): array {
     if (!preg_match('/^[6789]\d{8}$/', $tel)) throw new RuntimeException('Escriu el telèfon (9 xifres).');
     $obs = mb_substr(trim((string)($in['obs'] ?? '')), 0, 360);
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
-    if ((int)(q1('SELECT COUNT(*) n FROM web_enc WHERE ip = ? AND creat > NOW() - INTERVAL 1 HOUR', [$ip])['n'] ?? 0) >= 6
-        || (int)(q1('SELECT COUNT(*) n FROM web_enc WHERE tel = ? AND creat > NOW() - INTERVAL 1 DAY', [$tel])['n'] ?? 0) >= 4)
+    // fre contra encàrrecs falsos: 6 per hora des del mateix lloc, 4 al dia amb el mateix telèfon.
+    // 2.401 (l'usuari: «quiero hacer bien por internet, desbloquea»): la DEMO no compta ni es para; «🔓 Desbloquejar» a Botiga web posa lim = 0;
+    // les hores es calculen amb el rellotge del PHP (el NOW() del MySQL va 1 h endarrere)
+    if (!$prova && ((int)(q1('SELECT COUNT(*) n FROM web_enc WHERE lim = 1 AND ip = ? AND creat > ?', [$ip, date('Y-m-d H:i:s', time() - 3600)])['n'] ?? 0) >= 6
+        || (int)(q1('SELECT COUNT(*) n FROM web_enc WHERE lim = 1 AND tel = ? AND creat > ?', [$tel, date('Y-m-d H:i:s', time() - 86400)])['n'] ?? 0) >= 4))
         throw new RuntimeException('Ja has fet molts encàrrecs seguits. Si en necessites més, truca a la botiga.');
     $arts = bw_articles($f); $ls = []; $tot = 0.0; $perMare = [];
     foreach ((array)($in['lin'] ?? []) as $l) {
@@ -207,7 +211,7 @@ function bw_gravar(array $in, bool $prova = false): array {
             foreach ($ls as $k => [$a, $can, $pre, $imp])
                 ex('INSERT INTO t71encl (tienda, `any`, tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$t, $any, $doc, $k + 1, $f, $a['art'], mb_substr($a['nom'], 0, 30), $can, $pre, $imp, (string)max(1, (int)$c['tarifa']), 1, $hora !== '' ? $hora : null, $a['gru']]);
-            ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total) VALUES (?,?,?,?,?,?,?)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot]);
+            ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim) VALUES (?,?,?,?,?,?,?,?)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1]);
             $pdo->commit();
             try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
             return ['doc' => $doc, 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora,
