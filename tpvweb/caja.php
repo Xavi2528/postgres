@@ -327,7 +327,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 #mEnc table.encl th.acom{background:#e00;color:#1d2fd0}
 #mEnc table.encl td{padding:3px 5px;border-bottom:1px solid #ddd;white-space:nowrap}
 #mEnc .n{text-align:right}
-#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.plan td{color:#7b1fa2}
+#mEnc #encLista tr{cursor:pointer}#mEnc #encLista tr.serv td{color:#00b000}#mEnc #encLista tr.plan td{color:#7b1fa2}#mEnc #encLista tr.web td{color:#0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 5px;font-size:12px;font-weight:800;margin-right:4px}
 #mEnc .enlleg{display:flex;gap:14px;font:600 13px system-ui,sans-serif;margin:4px 2px 0}#mEnc .enlleg span::before{content:'■ '}
 #mEnc #encLista tr.on td{background:#cfe3ff;color:#000}
 #mEnc .encesq{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -1026,12 +1026,14 @@ async function pintaEncLista(doc) {
   $('encDia').textContent = encF.split('-').reverse().join('/') + ' ' + DIES[new Date(encF + 'T12:00').getDay()];
   $('encTots').textContent = encTots ? 'PENDENTS' : 'TOTS';
   const q = $('encQ').value.trim().toLowerCase(), k = encOrd, num = ['doc', 'cli', 't', 'efe'].includes(k);
-  $('encFil').textContent = ['VEURE: TOTS', '📅 DE PLANTILLA', '✍ FETS A MÀ'][encFil];
-  $('encFil').style.color = encFil === 1 ? '#7b1fa2' : '';
-  encL = j.l.filter(e => (!q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q) && (!encFil || (encFil === 1) === !!+e.pl));
+  // TPV 4.04 (l'usuari: «els encàrrecs web han d'estar al mateix espai que els de cada botiga, només amb una marca WEB, igual que els de plantilla»)
+  $('encFil').textContent = ['VEURE: TOTS', '📅 DE PLANTILLA', '✍ FETS A MÀ', '🌐 PER INTERNET'][encFil];
+  $('encFil').style.color = encFil === 1 ? '#7b1fa2' : encFil === 3 ? '#0057b8' : '';
+  encL = j.l.filter(e => (!q || String(e.n || '').toLowerCase().includes(q) || String(e.cli) === q)
+    && (!encFil || (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb)));
   encL.sort((a, b) => num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || '')));
   if (doc) encSel = +doc; else if (!encE()) encSel = encL.length ? +encL[0].doc : null;
-  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${e.tic === 'SI' ? ' serv' : (+e.pl ? ' plan' : '')}"><td>${+e.pl ? '📅 ' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
+  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${e.tic === 'SI' ? ' serv' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
   pintaEncDet();
 }
 async function pintaEncDet() {
@@ -1039,7 +1041,7 @@ async function pintaEncDet() {
   if (!e) { $('encLin').innerHTML = ''; $('encInf').innerHTML = ''; return; }
   const l = await api('enc_lin', '&doc=' + e.doc); if (!l || +e.doc !== encSel) return;
   $('encLin').innerHTML = l.map(x => `<tr><td>${esc(x.d || '')}${x.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(x.nota) + '</small>' : ''}</td><td class="n">${+x.can}</td><td class="n">${es(+x.pre)}</td><td class="n">${es(+x.imp)}</td></tr>`).join('');
-  $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
+  $('encInf').innerHTML = (e.tic === 'SI' ? '<b style="color:#00b000">SERVIT</b><br>' : '') + (+e.wb ? '<span class="mwb">WEB</span>' : '') + `<b>Nº ${e.doc}</b> · ${esc(e.n || '')}` + (e.obs ? '<br>' + esc(e.obs) : '');
 }
 const encMou = n => { const d = new Date(encF + 'T12:00'); d.setDate(d.getDate() + n); encF = isoD(d); encSel = null; pintaEncLista(); };
 $('btnEnc').onclick = abreEnc;
@@ -1051,8 +1053,8 @@ $('encHoy').onclick = () => { encF = isoD(new Date()); encSel = null; pintaEncLi
 $('encFecD').onchange = () => { if ($('encFecD').value) { encF = $('encFecD').value; encSel = null; pintaEncLista(); } };
 $('encQ').onclick = () => encKbAbre('cerca');   // la lupa: teclat gran i cerca d'encàrrecs de qualsevol dia
 $('encTots').onclick = () => { encTots = !encTots; pintaEncLista(); };
-let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà
-$('encFil').onclick = () => { encFil = (encFil + 1) % 3; encSel = null; pintaEncLista(); };
+let encFil = 0;                                   // 0 = tots, 1 = només els de plantilla, 2 = només els fets a mà, 3 = els de la botiga web
+$('encFil').onclick = () => { encFil = (encFil + 1) % 4; encSel = null; pintaEncLista(); };
 $('encBus').onclick = async () => { const n = ((await demana('Número d\'encàrrec', '', 'num')) || '').trim(); if (/^\d+$/.test(n)) { $('encQ').value = ''; pintaEncLista(n); } };
 const encPas = n => { const i = encL.findIndex(x => +x.doc === encSel); const t = encL[Math.min(encL.length - 1, Math.max(0, i + n))]; if (t) { encSel = +t.doc; pintaEncDet(); } };
 $('encUp').onclick = () => encPas(-1); $('encDown').onclick = () => encPas(1);
@@ -1145,7 +1147,7 @@ async function encKbBusca() {
   if (q.length < 2 && !/^\d+$/.test(q)) { $('encKbR').innerHTML = '<p class="mut">Escriu el nom, el telèfon o ' + (encKbM === 'cerca' ? 'el nº de l\'encàrrec.' : 'el codi del client.') + '</p>'; return; }
   if (encKbM === 'cerca') {                       // encàrrecs pendents de qualsevol dia
     const r = await api('enc_cerca', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'cerca') return;
-    $('encKbR').innerHTML = r.length ? r.map(e => `<button type="button" data-ed="${e.doc}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${esc(e.n || '')} <small>nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join('')
+    $('encKbR').innerHTML = r.length ? r.map(e => `<button type="button" data-ed="${e.doc}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${+e.wb ? '<span class="mwb">WEB</span>' : ''}${esc(e.n || '')} <small>nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join('')
       : '<p class="mut">Cap encàrrec pendent amb això.</p>';
     encwPinta(q, t);
     return;
@@ -1160,8 +1162,9 @@ let encW = [];
 async function encwPinta(q, t) {
   const r = await api('encw_cerca', '&q=' + encodeURIComponent(q)); if (!r || !r.length || t !== encKbN || encKbM !== 'cerca') return;
   encW = r;
-  $('encKbR').insertAdjacentHTML('beforeend', '<p class="mut" style="margin:12px 0 4px"><b>🌐 Encàrrecs per internet d\'altres botigues</b></p>'
-    + r.map((e, i) => `<button type="button" data-ew="${i}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${esc(e.n || '')} <small>🏪 ${esc(e.bn)} · nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (pagat ' + es(+e.efe) + ')' : ''}</small></button>`).join(''));
+  // TPV 4.04: a la mateixa llista que els d'aquesta botiga, amb la marca WEB i la botiga on es recull
+  if (!$('encKbR').querySelector('[data-ed]')) $('encKbR').innerHTML = '';
+  $('encKbR').insertAdjacentHTML('beforeend', r.map((e, i) => `<button type="button" data-ew="${i}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> <span class="mwb">WEB</span>${esc(e.n || '')} <small>🏪 ${esc(e.bn)} · nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (pagat ' + es(+e.efe) + ')' : ''}</small></button>`).join(''));
 }
 function triaOp(tit, l) {
   return new Promise(res => {

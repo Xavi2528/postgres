@@ -18,7 +18,7 @@ if ($api) {
         if ($_GET['f'] === 'dia') {
             $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['data'] ?? '')) ? (string)$_GET['data'] : date('Y-m-d');
             $l = q("SELECT e.`any` y, e.tpv_doc doc, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_cli cli, COALESCE(e.tpv_tot,0) t, COALESCE(e.tpv_efe,0) efe, e.tpv_nom caj,
-                           (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN COALESCE(e.tpv_tic,'') <> '' THEN 1 ELSE 0 END) ser
+                           (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb,(CASE WHEN COALESCE(e.tpv_tic,'') <> '' THEN 1 ELSE 0 END) ser
                     FROM t71enc e WHERE e.tienda = ? AND e.tpv_fec = ? ORDER BY e.tpv_hor IS NULL, e.tpv_hor, e.tpv_nomc, e.tpv_doc", [$tda, $f]);
             json_out(['ok' => 1, 'data' => $f, 'l' => $l]);
         }
@@ -80,7 +80,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
 .encb .dcol h3{margin:0;font-size:14px;color:#1d3f73;display:flex;gap:8px}.encb .dcol h3 b{margin-left:auto}
 .encb .rej{flex:1;max-height:none;min-height:200px}.encb .rej:focus{outline:2px solid #1d56a5}
 .encb .rej tr.tenc{cursor:pointer}   /* no «clic»: erp.js porta les files .clic a data-url */
-.encb .rej tr.ser td{color:#2e7d32}.encb .rej tr.pl td:first-child{border-left:4px solid #9c27b0}
+.encb .rej tr.ser td{color:#2e7d32}.encb .rej tr.pl td:first-child{border-left:4px solid #9c27b0}.encb .rej tr.wb td:first-child{border-left:4px solid #0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 4px;font-size:11px;font-weight:800;margin-right:4px}
 .encb .det{border:1px solid #9fb3d6;background:#fff;border-radius:4px;padding:8px;flex:1;min-height:200px;overflow:auto}
 .encb .det .cap{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-bottom:8px}.encb .det .cap span{color:#666}
 .encb .det table{width:100%;border-collapse:collapse}.encb .det th{text-align:left;border-bottom:1px solid #9fb3d6;padding:3px}
@@ -144,7 +144,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     var tot = 0;
     $('dencs').innerHTML = encs.map(function (e, i) {
       tot += +e.t;
-      return '<tr class="tenc' + (+e.ser ? ' ser' : '') + (+e.pl ? ' pl' : '') + '" data-i="' + i + '"' + (+e.pl ? ' title="' + esc(TX.Plantilla) + '"' : '') + '><td class="n">' + e.doc + '</td><td>' + esc(e.h || '') + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.tel || '') + '</td><td class="n">' + eu(e.t) + '</td><td class="n">' + (+e.efe > 0 ? eu(e.efe) : '') + '</td><td>' + esc(+e.ser ? TX.Servit : TX.Pendent) + '</td></tr>';
+      return '<tr class="tenc' + (+e.ser ? ' ser' : '') + (+e.pl ? ' pl' : '') + (+e.wb ? ' wb' : '') + '" data-i="' + i + '"' + (+e.pl ? ' title="' + esc(TX.Plantilla) + '"' : '') + '><td class="n">' + (+e.wb ? '<span class="mwb">WEB</span>' : '') + e.doc + '</td><td>' + esc(e.h || '') + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.tel || '') + '</td><td class="n">' + eu(e.t) + '</td><td class="n">' + (+e.efe > 0 ? eu(e.efe) : '') + '</td><td>' + esc(+e.ser ? TX.Servit : TX.Pendent) + '</td></tr>';
     }).join('') || '<tr><td colspan="7" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dnenc').textContent = encs.length ? encs.length + ' · ' + eu(tot) + ' €' : '';
   }

@@ -1057,7 +1057,7 @@ if ($a === 'enc_cerca') {
     if (strlen($dig) >= 3) { $w .= " OR REPLACE(COALESCE(e.tpv_tel, ''), ' ', '') LIKE ?"; $p[] = '%' . $dig . '%'; }
     if (ctype_digit($s)) { $w .= ' OR e.tpv_doc = ? OR e.tpv_cli = ?'; array_push($p, (int)$s, (int)$s); }
     $p[] = date('Y-m-d', strtotime('-7 days'));
-    json_out(q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe FROM t71enc e
+    json_out(q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb FROM t71enc e
                 WHERE ($w) AND (e.tpv_tic IS NULL OR e.tpv_tic = '') AND e.tpv_fec >= ? ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 40", $p));
 }
 // ENCÀRRECS WEB D'ALTRES BOTIGUES (TPV 4.03, 05/12/2026). L'usuari: «si hi ha alguna modificació, passa per qualsevol botiga
@@ -1177,7 +1177,7 @@ if ($a === 'enc_dia') {
     else $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
     $w = empty($_GET['pend']) ? '' : " AND (e.tpv_tic IS NULL OR e.tpv_tic = '')";
     // pl = 1: encàrrec generat de la plantilla (tpv_dia 'SI', com el tpvwin) → surt d'un altre color
-    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
+    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
 }
 if ($a === 'enc_lin') json_out(enc_lin_notas((int)($_GET['doc'] ?? 0), q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [(int)($_GET['doc'] ?? 0)])));
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas
