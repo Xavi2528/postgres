@@ -2473,13 +2473,18 @@ $('btnVisor').onclick = () => {
   if (!m) {
     document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="mVis"><div class="box" style="max-width:640px"><h2>Visor de cliente</h2>'
       + '<p><b>Visor USB</b> (el pequeño de 2 líneas): <span id="visEst"></span><br><button type="button" id="visUsb" style="font-size:18px;padding:10px 16px;margin-top:6px">🔌 CONECTAR VISOR USB</button></p>'
-      + '<p style="margin-top:14px"><b>Pantalla para el cliente</b> (2º monitor o tableta):<br><button type="button" id="visObre" style="font-size:18px;padding:10px 16px;margin-top:6px">🖥 ABRIR EN ESTE PC</button>'
+      + '<p style="margin-top:14px"><b>Pantalla HDMI</b> (2º monitor conectado a este PC, pantalla extendida): <span id="visHdmiEst"></span><br>'
+      + '<button type="button" id="visHdmi" style="font-size:18px;padding:10px 16px;margin-top:6px">🖥 ABRIR EN LA PANTALLA HDMI</button>'
+      + ' <button type="button" id="visHdmiNo" class="sec" style="font-size:15px;padding:8px 12px">No abrirla sola</button></p>'
+      + '<p style="margin-top:14px"><b>Pantalla para el cliente</b> (a mano):<br><button type="button" id="visObre" style="font-size:18px;padding:10px 16px;margin-top:6px">🖥 ABRIR EN ESTE PC</button>'
       + ' <small>y arrástrala al monitor del cliente (F11 = pantalla completa)</small></p>'
       + '<p>En una <b>tableta</b>, abre esta dirección (es la de este terminal):<br><input type="text" id="visUrl" readonly style="width:100%;font-size:14px" onclick="this.select()"> <button type="button" id="visCopia" class="sec">Copiar</button></p>'
       + '<p><button type="button" class="sec" id="visTanca" style="font-size:18px;padding:10px 16px">Volver a la caja</button></p></div></div>');
     $('visTanca').onclick = () => shut('mVis');
     $('visUsb').onclick = async () => { await visorConnecta(true); pintaVis(); };
     $('visObre').onclick = () => { window.open(visorUrl(), 'tpv_visor', 'width=1024,height=700'); setTimeout(visorEnvia, 1500); };
+    $('visHdmi').onclick = async () => { const ok = await visorHdmi(true); if (ok) { try { localStorage.setItem('visor_hdmi', '1'); } catch (e) {} shut('mVis'); } pintaVis(); };
+    $('visHdmiNo').onclick = () => { try { localStorage.removeItem('visor_hdmi'); } catch (e) {} toast('El visor HDMI ya no se abrirá solo en este PC'); pintaVis(); };
     $('visCopia').onclick = () => { try { navigator.clipboard.writeText(visorUrl()); toast('Dirección copiada'); } catch (e) { $('visUrl').select(); } };
   }
   pintaVis(); open('mVis');
@@ -2489,6 +2494,7 @@ function pintaVis() {
   $('visEst').textContent = !usb ? 'este navegador no puede (hace falta Chrome o Edge en el PC)' : VIS.w ? '✔ conectado (' + ((D.visor && D.visor.tipo) || 'POS') + ')' : (D.visor && D.visor.on ? 'no conectado' : 'no conectado · en Gestió no está marcado «Té Visor de Client»');
   $('visUsb').disabled = !usb;
   $('visUrl').value = visorUrl();
+  $('visHdmiEst').textContent = hdmiSol() ? '✔ se abre sola al entrar en la caja' : 'no se abre sola';
   // 3.86: si la caixa avisa el visor (si no, el visor diu «terminal apagado»)
   let p = $('visRes'); if (!p) { $('visUrl').closest('p').insertAdjacentHTML('afterend', '<p id="visRes" style="font-size:15px"></p>'); p = $('visRes'); }
   const r = VIS.res;
@@ -2497,7 +2503,45 @@ function pintaVis() {
   p.style.color = r && !r.ok ? '#b71c1c' : '';
 }
 // En obrir la caixa: si a Gestió hi ha visor i ja es va triar el port un altre dia, es connecta sol
-function visorInicia() { if (D.visor && D.visor.on) visorConnecta(false); visorTicket(); }
+function visorInicia() { if (D.visor && D.visor.on) visorConnecta(false); visorTicket(); if (hdmiSol()) visorHdmi(false); }
+// 4.00 (l'usuari: «lo tengo conectado por HDMI, pantalla extendida; en el tpvwin funciona perfectamente»): VISOR A LA PANTALLA HDMI.
+// Amb el programa fleca360 (finestra 1.6 o més): obre una finestra pròpia a pantalla completa al 2n monitor, sense preguntar res.
+// Amb Chrome/Edge: amb el permís «gestió de finestres» es col·loca una finestra a tota la mida del 2n monitor; com que el navegador
+// només deixa obrir finestres després d'un toc, si no s'ha pogut obrir en entrar s'obre amb el primer toc a la caixa.
+// Es recorda per a aquest PC (localStorage 'visor_hdmi'), com el visor USB.
+function hdmiSol() { try { return localStorage.getItem('visor_hdmi') === '1'; } catch (e) { return false; } }
+function apiFinestra() { try { const a = window.top.pywebview && window.top.pywebview.api; return a && a.visor ? a : null; } catch (e) { return null; } }
+let hdmiW = null, hdmiEspera = false;
+async function visorHdmi(demanar) {
+  if (!D.visor || !D.visor.clau) return false;
+  const url = visorUrl();
+  let a = apiFinestra();
+  if (!a && !demanar) { for (let i = 0; i < 15 && !a; i++) { await new Promise(r => setTimeout(r, 200)); a = apiFinestra(); } }   // l'api del programa triga una mica
+  if (a) {
+    const r = await a.visor(url);
+    if (r === true) { setTimeout(visorEnvia, 2000); if (demanar) toast('Visor abierto en la pantalla HDMI', 2500); return true; }
+    if (demanar) toast(r === 'una' ? 'Solo se ve una pantalla: mira que el HDMI esté conectado y en «Extender estas pantallas»' : 'No se ha podido abrir el visor: ' + r, 6000);
+    return false;
+  }
+  if (hdmiW && !hdmiW.closed) { hdmiW.focus(); return true; }
+  let pos = '';
+  try {
+    if ('getScreenDetails' in window) {
+      const sd = await window.getScreenDetails();
+      const s = sd.screens.find(x => x !== sd.currentScreen) || sd.screens.find(x => !x.isPrimary);
+      if (!s) { if (demanar) toast('Solo se ve una pantalla: mira que el HDMI esté conectado y en «Extender estas pantallas»', 6000); return false; }
+      pos = `left=${s.availLeft},top=${s.availTop},width=${s.availWidth},height=${s.availHeight}`;
+    }
+  } catch (e) { if (demanar) toast('El navegador no ha dejado ver las pantallas: ' + e.message, 6000); }
+  hdmiW = window.open(url, 'tpv_visor', 'popup,' + (pos || 'width=1024,height=700'));
+  if (!hdmiW) {   // el navegador no deixa obrir finestres sense un toc: s'obrirà amb el primer toc a la caixa
+    if (!hdmiEspera) { hdmiEspera = true; document.addEventListener('pointerdown', () => { hdmiEspera = false; visorHdmi(false); }, {once: true, capture: true}); }
+    return false;
+  }
+  setTimeout(visorEnvia, 1500);
+  if (!pos && demanar) toast('Arrastra la ventana al monitor del cliente (F11 = pantalla completa)', 6000);
+  return true;
+}
 // 2.49: «aquesta caixa està oberta» — cada minut s'avisa el servidor encara que no hi hagi cap tauleta (el botó Visor de l'entrada
 // només deixa triar terminals amb la caixa oberta). En sortir (Sortir), s'avisa que està tancada.
 setInterval(() => { if (D && VIS && VIS.st && !senseXarxa) { VIS.ultEnv = 0; visorEnvia(); } }, 60000);

@@ -12,7 +12,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.5'   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.6'   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -89,6 +89,7 @@ JS = r"""
 """
 
 
+VISOR = None      # 1.6: la finestra del visor de client a la pantalla HDMI
 FINESTRA = None   # 1.2: fora de l'Api (el pywebview recorre tots els atributs de l'Api per passar-los a la pàgina: amb la finestra a dins es penjava)
 
 
@@ -97,10 +98,52 @@ class Api:
         FINESTRA.toggle_fullscreen()
 
     def tancar(self):
+        tanca_visor()
         FINESTRA.destroy()
 
     def versio(self):
         return VERSIO
+
+    def visor(self, url):
+        """1.6 (04/12/2026, l'usuari: visor de client per HDMI, pantalla estesa, «en el tpvwin funciona perfectamente»):
+        obre el visor (visor.php?k=...) a pantalla completa al monitor que no és el de la caixa. Torna True, 'una' (només hi ha
+        una pantalla) o el text de l'error. Si ja està obert, només hi torna a carregar l'adreça."""
+        global VISOR
+        try:
+            if not url.lower().startswith(('http://', 'https://')):
+                return 'adreça incorrecta'
+            if VISOR is not None:
+                try:
+                    VISOR.load_url(url)
+                    return True
+                except Exception:
+                    VISOR = None
+            pantalles = list(webview.screens)
+            altres = [s for s in pantalles if (s.x, s.y) != (0, 0)]   # la principal del Windows comença a 0,0: la caixa hi és
+            if not altres:
+                return 'una'
+            s = altres[0]
+            VISOR = webview.create_window('fleca360 Visor', url, screen=s, x=s.x, y=s.y, width=s.width, height=s.height,
+                                          fullscreen=True, background_color='#1b1410')
+
+            def tancat():
+                global VISOR
+                VISOR = None
+            VISOR.events.closed += tancat
+            return True
+        except Exception as e:
+            return str(e)
+
+
+def tanca_visor():
+    """Si es tanca la caixa, el visor també (si no, el programa quedaria obert amb només el visor)."""
+    global VISOR
+    v, VISOR = VISOR, None
+    if v is not None:
+        try:
+            v.destroy()
+        except Exception:
+            pass
 
 
 def avis(text):
@@ -118,6 +161,7 @@ def main():
     api = Api()
     w = FINESTRA = webview.create_window('fleca360', url, js_api=api, fullscreen=completa,
                               width=1280, height=800, min_size=(800, 600), background_color='#FFFFFF')
+    w.events.closed += tanca_visor   # 1.6: Alt+F4 a la caixa tanca també el visor
     try:
         webview.start(gui='edgechromium', private_mode=False, storage_path=DADES, debug='--debug' in args)
     except Exception as e:
