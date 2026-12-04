@@ -205,7 +205,7 @@ if (!$controlAparell || $aparell) {
 <p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px">⚠️ <b>No sortiu del programa amb la X de la pantalla.</b> Així el programa no sap que heu sortit i la sessió queda oberta. Sortiu sempre amb el botó <b>SORTIR</b>.</p></form></div>
 <?php endif; ?>
 <form method="post" class="caixa<?= $usus || ($obs && (!$controlAparell || $aparell)) ? ' ambusus' : '' ?><?= $m === 'obrador' ? ' entobrador' : '' ?>" autocomplete="off">
-<h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?></h1><input type="hidden" name="m" value="<?= h($m) ?>">
+<h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?><?php /* 2.373 (l'usuari): el domini a l'entrada i a la sortida */ ?> <small class="domini" style="font-weight:400;color:#555">· <?= h(domini_web()) ?></small></h1><input type="hidden" name="m" value="<?= h($m) ?>">
 <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <?php if ($arrencada): // 2.243: empresa nova, sense cap treballador ni terminal ?>

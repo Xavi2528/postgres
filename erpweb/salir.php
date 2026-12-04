@@ -51,7 +51,7 @@ body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4e
 .sor .err{color:#b3261e;font-weight:700;margin:0}
 </style></head><body>
 <form method="post" class="sor" id="sor" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="clau" id="clau">
- <div class="cap">👋 <?= h(t('Qui surt de l\'Oficina?')) ?></div>
+ <div class="cap">👋 <?= h(t('Qui surt de l\'Oficina?')) ?> <span style="font-weight:400">· <?= h(domini_web()) ?></span></div>
  <div class="cos">
   <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
   <label><?= h(t('Treballador')) ?><select name="treb" required><option value=""></option><?php foreach ($trebs as $x) echo '<option value="' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === ((int)($_POST['treb'] ?? 0) ?: $jo) ? ' selected' : '') . '>' . h(trim((string)$x['g_des'])) . '</option>'; ?></select></label>

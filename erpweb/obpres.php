@@ -135,7 +135,7 @@ if (isset($_GET['sortir'])) {
 #pClauD .tec .ok{background:linear-gradient(#e9f7ea,#bfe5c3);border-color:#2e7d32;color:#1b5e20}#pClauD .tec .x{color:#b3261e}
 </style>
 <div class="obsor" id="obpres" data-csrf="<?= h(csrf()) ?>">
- <h2>👋 <?= h(t('Qui surt?')) ?></h2>
+ <h2>👋 <?= h(t('Qui surt?')) ?> <span style="font-weight:400">· <?= h(domini_web()) ?></span></h2>
  <p class="mut" style="margin:0"><?= h(t('Toca el teu nom i posa la teva Clau: se\'t fitxa la sortida i se surt de l\'Obrador.')) ?></p>
  <p class="avis" id="pAvis" role="status"></p>
  <div class="ptrebs" id="pTrebs">

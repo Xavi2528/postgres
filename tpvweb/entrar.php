@@ -637,7 +637,7 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 <?php // 25/11/2026 (l'usuari): si se ha cerrado con la X, el programa no sabe que ha salido y la sesión queda abierta ?>
 <p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px;font-size:16px">⚠️ <b>No salgáis del programa con la X de la pantalla.</b> Así el programa no sabe que habéis salido y la sesión queda abierta. Salid siempre con el botón <b>SALIR</b>.</p></form></div>
 <?php endif; ?>
-<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"<?= $entTie ? ' style="position:relative"' : '' ?>><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?></h1>
+<form method="post" action="entrar.php?e=<?= h(rawurlencode($slug)) ?>" class="card"<?= $entTie ? ' style="position:relative"' : '' ?>><h1 style="margin:0 0 4px;font-size:22px"><?= h($emp['nombre']) ?><?php if (!empty($tFixa)): ?> · <?= (int)$tFixa['codigo'] . ' ' . h($tFixa['nombre']) ?><?php endif; ?><?php /* TPV 4.01 (l'usuari): el domini a l'entrada */ ?> <small style="font-weight:400;color:#555">· <?= h(preg_replace('/^www\./', '', strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''))))) ?></small></h1>
 <?php // 2.75 (l'usuari): zona INVISIBLE a dalt a l'esquerra; en tocar-la surt a dalt la casella de la llave maestra (va a la Contraseña: cal el codi d'un treballador) ?>
 <button type="button" id="bMestra" class="zclau" aria-label="Llave maestra">🔑</button>
 <div id="mestraBox" hidden style="margin:0 0 8px;border:2px solid #8a5a1f;border-radius:8px;padding:6px 12px;background:#fff">
