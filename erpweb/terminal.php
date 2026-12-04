@@ -178,7 +178,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // 2.389 (04/12/2026, l'usuari: «en oficina no funciona el eliminar»): la norma 2.355 (esborrar = llave maestra, inc/app.php) no deixava
             // passar la contrasenya mestra dels terminals → ara el primer pas és la llave maestra
             if ($mes === '' || !es_maestra($mes)) { freno_fallo('cod'); usleep(600000); throw new RuntimeException(t('Per esborrar cal la llave maestra.')); }
-            $qui = es_maestra($cla) ? 'llave mestra' : null;
+            // 2.395: ja no es demana la contrasenya del treballador (la pàgina hi envia la mateixa llave maestra); al registre, l'usuari de l'Oficina
+            $qui = es_maestra($cla) ? 'llave mestra · ' . (string)($_SESSION['usuari'] ?? '') : null;
             if (!$qui && $cla !== '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> ''") as $w)
                 if (hash_equals(trim((string)$w['g_cla']), $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
             if (!$qui) { freno_fallo('cod'); usleep(600000); throw new RuntimeException(t('La contrasenya del treballador no és correcta: el terminal no s\'ha esborrat.')); }
@@ -645,13 +646,11 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('esbNo').onclick = function () { M.hidden = true; res(''); }; }); }
   function posa(n, v) { var h = f.querySelector('[name=' + n + ']'); if (!h) { h = document.createElement('input'); h.type = 'hidden'; h.name = n; f.appendChild(h); } h.value = v; }
   b.addEventListener('click', function () {
-    demana(<?= json_encode(t('Llave maestra')) ?>, <?= json_encode(t('Per esborrar cal la llave maestra.')) ?>).then(function (m) {
-      if (!m) return; mes = m;
-      return window.erpPregunta(f.dataset.msg).then(function (si) {
-        if (!si) return;
-        return demana(<?= json_encode(t('Contrasenya del treballador')) ?>, <?= json_encode(t('Qui esborra el terminal? Escriu la teva contrasenya.')) ?>).then(function (c) {
-          if (!c) return; posa('esb_mestra', mes); posa('esb_clau', c); document.getElementById('accio').value = 'esborrar'; f.submit(); });
-      });
+    // 2.395 (l'usuari: «tendría de decir eliminar terminal sí o no y pedir contraseña»): 1) Sí / No, 2) la llave maestra (norma: esborrar = llave maestra)
+    window.erpPregunta(f.dataset.msg).then(function (si) {
+      if (!si) return;
+      return demana(<?= json_encode(t('Llave maestra')) ?>, <?= json_encode(t('Per esborrar cal la llave maestra.')) ?>).then(function (m) {
+        if (!m) return; posa('esb_mestra', m); posa('esb_clau', m); document.getElementById('accio').value = 'esborrar'; f.submit(); });
     });
   });
 });
