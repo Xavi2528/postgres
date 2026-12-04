@@ -27,10 +27,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             if (!ctype_digit($dies) || (int)$dies < 1 || (int)$dies > 365) throw new RuntimeException('Dies endavant: de 1 a 365.');
             $btel = preg_replace('/\D/', '', (string)($_POST['bizum_tel'] ?? ''));
             if ($btel !== '' && !preg_match('/^[6789]\d{8}$/', $btel)) throw new RuntimeException('El mòbil del Bizum ha de tenir 9 xifres.');
-            if (!empty($_POST['actiu']) && $btel === '') throw new RuntimeException('Per activar la botiga web cal el mòbil del Bizum.');
             $bots = array_map('intval', (array)($_POST['bot'] ?? [])); $totes = bw_botigues(false);
             $bots = array_values(array_filter($bots, fn($b) => isset($totes[$b])));
-            if (!empty($_POST['actiu']) && !$bots) throw new RuntimeException('Marca almenys una botiga on es recullen.');
             $grups = [];
             for ($g = 1; $g <= BW_GRUPS; $g++) {
                 $nom = mb_substr(trim((string)($_POST['gnom'][$g] ?? '')), 0, 40); $arts = [];
@@ -97,7 +95,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
   <div class="dal">
    <div class="bwc"><h3>Configuració</h3>
-    <label class="c"><span>Activa</span><span><input type="checkbox" name="actiu" value="1"<?= $c['actiu'] === '1' ? ' checked' : '' ?>> els clients poden fer encàrrecs</span></label>
+    <label class="c"><span>Activa</span><span><input type="checkbox" name="actiu" value="1"<?= $c['actiu'] === '1' ? ' checked' : '' ?>> també els articles de cada dia <span class="mut">(les diades s'activen a la fitxa de l'article)</span></span></label>
     <label class="c"><span>Adreça per als clients</span><span><span class="url"><?= h($host) ?></span> <button type="button" class="bt" onclick="navigator.clipboard&&navigator.clipboard.writeText(<?= h(json_encode($host)) ?>);this.textContent='✔ Copiat'">Copiar</button>
      <a class="bt" href="qr_cartell.php" target="_blank" rel="noopener">📱 QR</a> <a class="bt" href="encarrec_web.php?prova=1" target="_blank" rel="noopener">🧪 DEMO (grava)</a></span></label>
     <label class="c"><span>Títol</span><input name="titol" maxlength="60" value="<?= h($c['titol']) ?>"></label>
@@ -111,10 +109,10 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    </div>
    <div class="bwc bots"><h3>Botigues on es recull</h3>
     <?php foreach ($totes as $k => $n) echo '<label><input type="checkbox" name="bot[]" value="' . $k . '"' . (in_array($k, $tri, true) ? ' checked' : '') . '> ' . h($k . ' · ' . $n) . (isset($tpvwin[$k]) ? ' <span class="mut">(tpvwin: no ho veu)</span>' : '') . '</label>';
-          if (!$totes) echo '<p class="mut">No hi ha botigues (Botigues TPV › Botigues).</p>'; ?>
+          if (!$totes) echo '<p class="mut">No hi ha botigues (Botigues TPV › Botigues).</p>'; else echo '<p class="mut">Cap marcada = totes.</p>'; ?>
    </div>
   </div>
-  <div class="bwc"><h3>Grups de les diades <span class="mut">(surten sols: article guia amb marca Diada / Oferta a Compost TPV)</span></h3>
+  <div class="bwc"><h3>Grups de les diades <span class="mut">(surten soles: article guia amb Diada / Oferta i la casella «Botiga web activa» a Compost TPV › Control de quantitat; amb una d'aquestes, la botiga web ja és oberta)</span></h3>
    <?php $gd = array_filter(bw_grups(true), fn($g) => str_starts_with((string)$g['id'], 'd'));
          foreach ($gd as $g) { $mare = (int)substr((string)$g['id'], 1); $x = bw_grups_control()[$mare] ?? null; $nn = [];
              foreach ($g['arts'] as $a) { $r = q1('SELECT art_des FROM articles WHERE art_cod = ?', [$a]); $nn[] = $a . ' ' . trim((string)($r['art_des'] ?? '')); }

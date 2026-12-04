@@ -21,7 +21,7 @@ $fitxer = 'qr-encarrecs-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string
 body{margin:0;font:16px/1.4 system-ui,"Segoe UI",sans-serif;background:#eee;color:#000}
 .barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #ccc}
 .barra button,.barra a{font:600 15px system-ui,sans-serif;padding:8px 14px;border:1px solid #888;border-radius:8px;background:#fff;color:#000;cursor:pointer;text-decoration:none}
-.barra button:hover,.barra a:hover{background:#ffe8c7}.barra label{display:flex;align-items:center;gap:6px}.barra input{font:inherit;padding:6px 8px;width:24em;max-width:60vw}
+.barra button:hover,.barra a:hover{background:#ffe8c7}.barra .desat{flex-basis:100%;color:#1d6b2c}.barra .desat:empty{display:none}.barra label{display:flex;align-items:center;gap:6px}.barra input{font:inherit;padding:6px 8px;width:24em;max-width:60vw}
 .full{width:190mm;min-height:260mm;margin:14px auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16mm 12mm;box-sizing:border-box}
 .full .emp{font-size:20pt;font-weight:700}.full h1{font-size:34pt;margin:6mm 0 4mm;line-height:1.1}
 .full .qr svg{width:120mm;height:120mm}.full .pas{font-size:18pt;margin:6mm 0 2mm}.full .url{font:700 16pt Consolas,monospace}
@@ -34,6 +34,7 @@ body{margin:0;font:16px/1.4 system-ui,"Segoe UI",sans-serif;background:#eee;colo
  <button type="button" id="bsvg">⬇ SVG</button>
  <label><?= h(t('Títol')) ?> <input id="tit" value="<?= h($titol) ?>" maxlength="60"></label>
  <span><?= h($url) ?></span>
+ <span id="desat" class="desat" role="status"></span>
 </div>
 <div class="full" id="full">
  <?php if ($empresa !== ''): ?><div class="emp"><?= h($empresa) ?></div><?php endif; ?>
@@ -47,7 +48,9 @@ body{margin:0;font:16px/1.4 system-ui,"Segoe UI",sans-serif;background:#eee;colo
 (function () {
   var FITX = <?= json_encode($fitxer) ?>;
   document.getElementById('tit').oninput = function () { document.getElementById('h1').textContent = this.value; };
-  function baixa(blob, nom) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+  // 2.402 (l'usuari: «¿dónde está la imagen, dónde la guardas?»): diu on va (la carpeta Descàrregues de l'ordinador)
+  function baixa(blob, nom) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    document.getElementById('desat').innerHTML = '✔ ' + <?= json_encode(t('Guardada a la carpeta')) ?> + ' <b>' + <?= json_encode(t('Descàrregues')) ?> + '</b> (Downloads): <b>' + nom + '</b>'; }
   var svg = function () { return new XMLSerializer().serializeToString(document.querySelector('#qr svg')); };
   document.getElementById('bsvg').onclick = function () { baixa(new Blob([svg()], {type: 'image/svg+xml'}), FITX + '.svg'); };
   // PNG gran (1200 px), amb el títol a sobre: es pot posar en un Word, a les xarxes o enviar per WhatsApp

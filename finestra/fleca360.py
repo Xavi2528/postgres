@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.14'   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.15'   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -49,6 +49,26 @@ def _finestra_nova(self, sender, args):
 
 
 edgechromium.EdgeChrome.on_new_window_request = _finestra_nova
+
+
+def _descarrega(self, sender, args):
+    """1.15 (05/12/2026, l'usuari: «¿dónde está la imagen, dónde la guardas?»): el pywebview cancel·la totes les descàrregues
+    (ALLOW_DOWNLOADS = False) i la imatge del QR no anava enlloc. Ara el que descarrega la web va a la carpeta Descàrregues
+    de l'usuari, amb el seu nom (si ja n'hi ha un d'igual, «nom (1).png»...), i el WebView2 ensenya la descàrrega a dalt a la dreta."""
+    try:
+        d = carpeta_descarregues()
+        os.makedirs(d, exist_ok=True)
+        nom = re.sub(r'[\\/:*?"<>|]+', '_', os.path.basename(str(args.ResultFilePath or '')).strip()) or 'descarrega'
+        base, ext = os.path.splitext(nom)
+        p, i = os.path.join(d, nom), 1
+        while os.path.exists(p):
+            p, i = os.path.join(d, '%s (%d)%s' % (base, i, ext)), i + 1
+        args.ResultFilePath = p
+    except Exception:
+        args.Cancel = True
+
+
+edgechromium.EdgeChrome.on_download_starting = _descarrega
 
 
 def _webview_llest(self, sender, args):

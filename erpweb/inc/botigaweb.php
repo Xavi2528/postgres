@@ -22,7 +22,7 @@ function bw_taules(): void {
         UNIQUE KEY k_doc (tienda, `any`, tpv_doc), KEY k_ip (ip, creat), KEY k_tel (tel, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS lim TINYINT(1) NOT NULL DEFAULT 1');   // 2.401: 0 = no compta per al fre (DEMO o desbloquejat)
     try { ex('CREATE TABLE IF NOT EXISTS art_control (art_cod INT NOT NULL PRIMARY KEY, tipus CHAR(1) NOT NULL DEFAULT \'C\', fec1 DATE NULL, fec2 DATE NULL, maxim DECIMAL(12,3) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-          ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL'); }
+          ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0'); }
     catch (Throwable $e) { error_log('botigaweb art_control: ' . $e->getMessage()); }
 }
 function bw_conf(): array {
@@ -45,6 +45,15 @@ function bw_botigues(bool $nomesTriades = true): array {
     catch (Throwable $e) { try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) { $c = (int)$r['em_cod']; if ($c > 0 && (!$nomesTriades || in_array($c, $tri, true))) $o[$c] = trim((string)$r['em_nom']) ?: 'Botiga ' . $c; } } catch (Throwable $x) {} }
     return $o;
 }
+/** 2.402 (l'usuari: «¿dónde la pones activa? sería en uno de los artículos de diada»): la botiga web és oberta si s'ha marcat Activa a
+ *  Botiga web o si alguna diada / oferta que encara no ha acabat té «Botiga web activa» a la fitxa de l'article. */
+function bw_obert(): bool {
+    if (bw_conf()['actiu'] === '1') return true;
+    foreach (bw_grups_control() as $x) if ($x['web']) return true;
+    return false;
+}
+/** Botigues on es recull: les marcades a Botiga web; si no se n'ha marcat cap, totes. */
+function bw_botigues_web(): array { return bw_botigues(bw_conf()['botigues'] !== ''); }
 /** Botigues que treballen amb el tpvwin (no veuen els encàrrecs gravats a l'Oficina). */
 function bw_botigues_tpvwin(): array {
     $o = []; try { foreach (q('SELECT DISTINCT botiga FROM tpvwin_agent WHERE token_h IS NOT NULL') as $r) $o[(int)$r['botiga']] = true; } catch (Throwable $e) {}
@@ -67,12 +76,12 @@ function bw_grups_control(): array {
     static $g = null; if ($g !== null) return $g;
     $g = [];
     try {
-        foreach (q("SELECT c.art_cod id, c.tipus, c.maxim, c.fec1, c.fec2, c.hores, a.art_des nom, m.art_codm, m.art_can FROM art_control c
+        foreach (q("SELECT c.art_cod id, c.tipus, c.maxim, c.fec1, c.fec2, c.hores, c.web, a.art_des nom, m.art_codm, m.art_can FROM art_control c
                     JOIN cen_t11artm m ON m.art_cod = c.art_cod LEFT JOIN articles a ON a.art_cod = c.art_cod
                     WHERE c.tipus IN ('D', 'O') AND c.fec1 IS NOT NULL AND (c.fec2 IS NULL OR c.fec2 >= CURDATE())") as $r) {
             $id = (int)$r['id'];
             $g[$id] ??= ['nom' => trim((string)$r['nom']) ?: 'Article ' . $id, 'tipus' => (string)$r['tipus'], 'maxim' => $r['maxim'] === null ? null : (float)$r['maxim'],
-                         'f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'hores' => $r['hores'] === null ? null : (int)$r['hores'], 'arts' => []];
+                         'f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'hores' => $r['hores'] === null ? null : (int)$r['hores'], 'web' => (int)$r['web'] === 1, 'arts' => []];
             $g[$id]['arts'][(int)$r['art_codm']] = (float)$r['art_can'] > 0 ? (float)$r['art_can'] : 1.0;
         }
     } catch (Throwable $e) { error_log('botigaweb control: ' . $e->getMessage()); }
@@ -100,6 +109,7 @@ function bw_grups(bool $ambDiades = false): array {
     if ($ambDiades) {
         $vist = []; $d = [];
         foreach (bw_grups_control() as $mare => $x) {
+            if (!$x['web']) continue;   // 2.402: només les diades amb «Botiga web activa» (fitxa de l'article)
             $arts = array_values(array_filter(array_keys($x['arts']), fn($a) => !isset($vist[$a])));
             foreach ($arts as $a) $vist[$a] = true;
             if ($arts) $d[] = ['id' => 'd' . $mare, 'nom' => $x['nom'], 'arts' => $arts, 'f1' => $x['f1']];
@@ -167,8 +177,8 @@ function bw_e2(float $x): string { return number_format($x, 2, ',', '.'); }
 function bw_gravar(array $in, bool $prova = false): array {
     $c = bw_conf();
     // 2.400 (l'usuari: «es una empresa de pruebas, se tiene que grabar»): la vista prèvia de l'Oficina també grava (encara que no sigui activa)
-    if ($c['actiu'] !== '1' && !$prova) throw new RuntimeException('Ara mateix no es poden fer encàrrecs per internet.');
-    $bots = bw_botigues(!$prova || $c['botigues'] !== ''); $t = (int)($in['botiga'] ?? 0);
+    if (!$prova && !bw_obert()) throw new RuntimeException('Ara mateix no es poden fer encàrrecs per internet.');
+    $bots = bw_botigues_web(); $t = (int)($in['botiga'] ?? 0);
     if (!isset($bots[$t])) throw new RuntimeException('Tria la botiga on el recolliràs.');
     $f = (string)($in['dia'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) || !strtotime($f)) throw new RuntimeException('Tria el dia de recollida.');
     $hora = preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', (string)($in['hora'] ?? '')) ? (string)$in['hora'] : '';
@@ -199,7 +209,7 @@ function bw_gravar(array $in, bool $prova = false): array {
     foreach ($perMare as $mare => $n) { $x = bw_grups_control()[$mare]; if ($x['maxim'] !== null && bw_portat($mare, $x['f1'], $x['f2']) + $n > $x['maxim'] + 0.0005)
         throw new RuntimeException(mb_strtoupper($x['nom']) . ': no en queden prou per a tot el que demanes.'); }
     $tot = round($tot, 2); $any = bw_any_botiga($t);
-    $des = bw_linies_obs('WEB · BIZUM PENDENT ' . bw_e2($tot) . ' EUR', $obs);
+    $des = bw_linies_obs((preg_replace('/\D/', '', $c['bizum_tel']) !== '' ? 'WEB · BIZUM PENDENT ' : 'WEB · COBRAR ') . bw_e2($tot) . ' EUR', $obs);   // sense Bizum: es cobra en recollir-lo
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();

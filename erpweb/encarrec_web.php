@@ -14,7 +14,7 @@ $prova = !empty($_GET['prova']) && !empty($_SESSION['ok']);
 function bw_json(array $d, int $st = 200): void { http_response_code($st); header('Content-Type: application/json; charset=utf-8'); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 try { bw_taules(); } catch (Throwable $e) { error_log('encarrec_web taules: ' . $e->getMessage()); if ($f !== '') bw_json(['error' => 'Ara mateix no funciona. Prova-ho més tard.'], 500); }
 $c = bw_conf();
-$obert = $c['actiu'] === '1' || $prova;
+$obert = $prova || bw_obert();   // 2.402: Activa a Botiga web o «Botiga web activa» en una diada
 $empresa = ''; try { $empresa = trim((string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [(string)(cfg('empresa') ?? '1')])['em_nom'] ?? '')); } catch (Throwable $e) {}
 
 if ($f === 'dades') {
@@ -27,7 +27,7 @@ if ($f === 'dades') {
             $l[] = ['a' => $a, 'n' => $x['nom'], 'p' => $x['preu'] === null ? null : round($x['preu'], 2), 'i' => $x['img'], 'ok' => $d !== '' ? $x['ok'] : null, 'm' => $x['motiu'], 'q' => $x['queden'], 'des' => $x['des']]; }
         if ($l) $gs[] = ['n' => $g['nom'], 'a' => $l];
     }
-    $bots = []; foreach (bw_botigues(!$prova || $c['botigues'] !== '') as $k => $v) $bots[] = ['c' => $k, 'n' => $v];
+    $bots = []; foreach (bw_botigues_web() as $k => $v) $bots[] = ['c' => $k, 'n' => $v];
     $min = bw_primer_dia((int)$c['hores']); foreach ($arts as $x) if ($x['des'] < $min) $min = $x['des'];
     bw_json(['b' => $bots, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => date('Y-m-d', strtotime('+' . max(1, (int)$c['dies']) . ' days'))]);
 }
@@ -63,7 +63,7 @@ header('Cache-Control: no-store');
 <?php if (!$obert): ?>
   <div class="pas tancat"><div class="ic">🔒</div><p>Ara mateix no es poden fer encàrrecs per internet.<br>Pots fer-lo a la botiga o per telèfon.</p></div>
 <?php else: ?>
-  <?php if ($prova): ?><div class="avis">🧪 DEMO de l'Oficina<?= $c['actiu'] !== '1' ? ' · la botiga web encara no està activa' : '' ?> · l'encàrrec es grava a la botiga</div><?php endif; ?>
+  <?php if ($prova): ?><div class="avis">🧪 DEMO de l'Oficina<?= !bw_obert() ? ' · la botiga web encara no està activa' : '' ?> · l'encàrrec es grava a la botiga</div><?php endif; ?>
   <?php if (trim($c['text']) !== ''): ?><p class="benv"><?= nl2br(h($c['text'])) ?></p><?php endif; ?>
   <section class="pas"><h2><span class="num">📍</span>On el recolliràs?</h2><div class="rajoles" id="bots"></div></section>
   <section class="pas"><h2><span class="num">📅</span>Quin dia?</h2>
@@ -77,7 +77,7 @@ header('Cache-Control: no-store');
     <label class="cmp"><span>📞 Telèfon</span><input id="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"></label>
     <label class="cmp ple"><span>✏️ Observacions (si vols)</span><textarea id="obs" maxlength="360"></textarea></label></div>
     <input class="parany" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <p class="mut">📱 Pagament per Bizum: en acabar et direm a quin número i amb quin concepte. Les dades només serveixen per a l'encàrrec.</p>
+    <p class="mut"><?= preg_replace('/\D/', '', $c['bizum_tel']) !== '' ? '📱 Pagament per Bizum: en acabar et direm a quin número i amb quin concepte.' : '🏪 Es paga a la botiga quan el recullis.' ?> Les dades només serveixen per a l'encàrrec.</p>
     <p class="err" id="err"></p>
   </section>
 <?php endif; ?>

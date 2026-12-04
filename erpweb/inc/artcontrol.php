@@ -19,13 +19,14 @@ function actl_taules(): void {
     ex("CREATE TABLE IF NOT EXISTS art_control (art_cod INT NOT NULL PRIMARY KEY, tipus CHAR(1) NOT NULL DEFAULT 'C', fec1 DATE NULL, fec2 DATE NULL, maxim DECIMAL(12,3) NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // 2.397 (l'usuari, botiga web: «lo pondremos en la oferta que saldrá de diadas»): antelació mínima per encarregar-ho per internet
-    try { ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL'); } catch (Throwable $e) { error_log('erpweb art_control hores: ' . $e->getMessage()); }
+    // 2.402 (l'usuari: «¿dónde la pones activa? sería en uno de los artículos de diada»): casella «Botiga web activa» per diada
+    try { ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb art_control hores: ' . $e->getMessage()); }
     ex('CREATE TABLE IF NOT EXISTS ofertes_ticenc (tienda SMALLINT NOT NULL, `any` SMALLINT NOT NULL, tpv_z INT NOT NULL, tpv_doc INT NOT NULL, enc INT NULL, PRIMARY KEY (tienda, `any`, tpv_z, tpv_doc)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'cen_t11artm' AND column_name = 'art_pre'"))
         ex('ALTER TABLE cen_t11artm ADD COLUMN art_pre DECIMAL(12,4) NULL');
 }
 /** Control de l'article (o null). */
-function actl_llegir(int $cod): ?array { return q1('SELECT tipus, fec1, fec2, maxim, hores FROM art_control WHERE art_cod = ?', [$cod]); }
+function actl_llegir(int $cod): ?array { return q1('SELECT tipus, fec1, fec2, maxim, hores, web FROM art_control WHERE art_cod = ?', [$cod]); }
 
 /** Desa la marca, les dates i el màxim de la pestanya (dins la transacció de l'article). */
 function actl_desar(int $cod): void {
@@ -50,8 +51,9 @@ function actl_desar(int $cod): void {
     if ($ho !== '' && (!ctype_digit($ho) || (int)$ho > 720)) throw new RuntimeException(t('Compost TPV') . ': ' . t('l\'antelació web són hores (de 0 a 720).'));
     $ho = $ho === '' ? null : (int)$ho;
     if ($tip === 'C' && !$f1 && !$f2 && $mx === null) { ex('DELETE FROM art_control WHERE art_cod = ?', [$cod]); return; }
-    ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim, hores) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim), hores = VALUES(hores)',
-       [$cod, $tip, $f1, $f2, $mx, $ho]);
+    $web = $tip !== 'C' && !empty($_POST['actl_web']) ? 1 : 0;
+    ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim, hores, web) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim), hores = VALUES(hores), web = VALUES(web)',
+       [$cod, $tip, $f1, $f2, $mx, $ho, $web]);
 }
 
 /** El que ja porta (totes les botigues): ['enc' => encàrrecs encara no recollits, 'ven' => totes les vendes, 'tot' => suma].
