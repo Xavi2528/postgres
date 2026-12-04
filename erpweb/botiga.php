@@ -29,6 +29,50 @@ const CAMPS_TIQ = [
 // Columna nova: Funcionament de la botiga (Proves / Real). Per defecte Proves.
 botiga_real_col();
 
+// 2.382 (04/12/2026, l'usuari: «en tiendas despeses tenim uns gastos a piñón fijo, vamos a abrir el archivo, insertar, aceptar y borrar, tendrá
+// importe diario, al lado de cada gasto la cuenta contable, y un gasto de % será la primera sin modificar: dto descuentos o precio coste, uno o lo otro»):
+// arxiu botdes. Línia 0 = la fixa del %, sobre els DESCOMPTES (D) o sobre el PREU COST (C); línies 1.. = despeses amb import diari i subcompta.
+// Les 6 primeres també es copien a em_des1-6 / em_imp1-6 (la fitxa de botiga del TPV encara les fa servir).
+const BOTDES_PCT = 'Dte. descomptes / Preu cost';
+function botdes_taula(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    ex("CREATE TABLE IF NOT EXISTS botdes (g_tie INT NOT NULL, g_lin INT NOT NULL, g_des VARCHAR(35) NULL, g_imp DECIMAL(12,2) NULL, g_pct DECIMAL(6,2) NULL,
+        g_bas CHAR(1) NULL, g_cta VARCHAR(9) NULL, PRIMARY KEY (g_tie, g_lin)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+/** Les files del formulari de despeses (des[0] = la del %), ja comprovades. */
+function botdes_post(): array {
+    $o = []; $n = 0;
+    foreach ((array)($_POST['des'] ?? []) as $k => $r) {
+        if (!is_array($r)) continue;
+        $cta = trim((string)($r['cta'] ?? ''));
+        if ($cta !== '' && !preg_match('/^\d{1,9}$/', $cta)) throw new RuntimeException(t('Subcompta no vàlida') . ": $cta.");
+        if ((string)$k === '0') {
+            $p = str_replace(',', '.', trim((string)($r['pct'] ?? '')));
+            if ($p !== '' && (!is_numeric($p) || (float)$p < 0 || (float)$p > 100)) throw new RuntimeException(t('El % ha de ser de 0 a 100.'));
+            $o[0] = ['des' => BOTDES_PCT, 'imp' => null, 'pct' => $p === '' ? null : round((float)$p, 2), 'bas' => ($r['bas'] ?? 'D') === 'C' ? 'C' : 'D', 'cta' => $cta ?: null];
+            continue;
+        }
+        if (!empty($r['x'])) continue;
+        $d = trim(mb_substr((string)($r['des'] ?? ''), 0, 35)); $i = str_replace(',', '.', trim((string)($r['imp'] ?? '')));
+        if ($d === '' && ($i === '' || (float)$i == 0.0) && $cta === '') continue;
+        if ($i !== '' && !is_numeric($i)) throw new RuntimeException(t('Import no vàlid') . ': ' . ($d ?: $i) . '.');
+        $o[++$n] = ['des' => $d ?: null, 'imp' => $i === '' ? null : round((float)$i, 2), 'pct' => null, 'bas' => null, 'cta' => $cta ?: null];
+    }
+    if (!isset($o[0])) $o[0] = ['des' => BOTDES_PCT, 'imp' => null, 'pct' => null, 'bas' => 'D', 'cta' => null];
+    ksort($o); return $o;
+}
+/** Les despeses d'una botiga (si encara no té arxiu: les 6 antigues de la fitxa). */
+function botdes_files(int $cod, array $f): array {
+    $o = [];
+    foreach (q('SELECT g_lin, g_des, g_imp, g_pct, g_bas, g_cta FROM botdes WHERE g_tie = ? ORDER BY g_lin', [$cod]) as $r)
+        $o[(int)$r['g_lin']] = ['des' => $r['g_des'], 'imp' => $r['g_imp'], 'pct' => $r['g_pct'], 'bas' => $r['g_bas'], 'cta' => $r['g_cta']];
+    if (!$o) { $n = 0; for ($i = 1; $i <= 6; $i++) if (trim((string)($f["em_des$i"] ?? '')) !== '' || (float)($f["em_imp$i"] ?? 0) != 0.0)
+        $o[++$n] = ['des' => trim((string)($f["em_des$i"] ?? '')), 'imp' => $f["em_imp$i"], 'pct' => null, 'bas' => null, 'cta' => null]; }
+    if (!isset($o[0])) $o[0] = ['des' => BOTDES_PCT, 'imp' => null, 'pct' => null, 'bas' => 'D', 'cta' => null];
+    ksort($o); return $o;
+}
+try { botdes_taula(); } catch (Throwable $e) { error_log('erpweb botdes: ' . $e->getMessage()); }
+
 /** Les files d'una rejilla editable (tar[], sub[], tre[]): les que tenen codi i no estan marcades per esborrar. */
 function bot_files(string $nom): array {
     $o = [];
@@ -54,6 +98,11 @@ function bot_desar_pestanyes(int $cod): void {
     // Caixer/a: treballadors de la botiga
     ex('DELETE FROM t13ten WHERE g_tie = ?', [$cod]);
     $vist = []; foreach (bot_files('tre') as $r) { $w = (int)$r['cod']; if (isset($vist[$w])) continue; $vist[$w] = 1; ex('INSERT INTO t13ten (g_cod, g_tie) VALUES (?, ?)', [$w, $cod]); }
+    // 2.382 Despeses (arxiu botdes)
+    if (isset($_POST['des'])) {
+        ex('DELETE FROM botdes WHERE g_tie = ?', [$cod]);
+        foreach (botdes_post() as $l => $r) ex('INSERT INTO botdes (g_tie, g_lin, g_des, g_imp, g_pct, g_bas, g_cta) VALUES (?, ?, ?, ?, ?, ?, ?)', [$cod, $l, $r['des'], $r['imp'], $r['pct'], $r['bas'], $r['cta']]);
+    }
     // Configuració Tiquet (t49emp, clau = codi de botiga en text)
     $k = (string)$cod;
     if (!q1('SELECT 1 x FROM t49emp WHERE em_cod = ?', [$k])) ex('INSERT INTO t49emp (em_cod) VALUES (?)', [$k]);
@@ -66,7 +115,7 @@ function bot_desar_pestanyes(int $cod): void {
  *  totes les taules de la base amb columna `tienda` (tiquets, Z, cobraments, moviments, crèdit, albarans i encàrrecs del TPV, terminals, estoc…)
  *  + les pestanyes de la fitxa (g_tie). No es toquen: el registre, la jornada dels treballadors ni els albarans/factures de l'Oficina. */
 function bot_taules_tie(): array {
-    $o = [['t49tar', 'g_tie'], ['t49sub', 'g_tie'], ['t13ten', 'g_tie']];
+    $o = [['t49tar', 'g_tie'], ['t49sub', 'g_tie'], ['t13ten', 'g_tie'], ['botdes', 'g_tie']];
     foreach (q("SELECT c.table_name t FROM information_schema.columns c JOIN information_schema.tables b ON b.table_schema = c.table_schema AND b.table_name = c.table_name
                 WHERE c.table_schema = DATABASE() AND c.column_name = 'tienda' AND b.table_type = 'BASE TABLE' ORDER BY c.table_name") as $r)
         if (!in_array(strtolower((string)$r['t']), ['registre'], true)) $o[] = [(string)$r['t'], 'tienda'];
@@ -139,6 +188,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$existeix) ex('INSERT INTO t49ten (em_cod) VALUES (?)', [$cod]);
             $realAbans = (int)(q1('SELECT em_real FROM t49ten WHERE em_cod = ?', [$cod])['em_real'] ?? 0);
             if (web_real()) $_POST['em_real'] = '1';                                   // web real: totes les botigues són REAL
+            if (isset($_POST['des'])) {   // 2.382: les 6 primeres despeses, també a em_des/em_imp (fitxa de botiga del TPV)
+                $dp = botdes_post(); for ($i = 1; $i <= 6; $i++) { $_POST["em_des$i"] = (string)($dp[$i]['des'] ?? ''); $_POST["em_imp$i"] = !isset($dp[$i]) || $dp[$i]['imp'] === null ? '' : (string)$dp[$i]['imp']; }
+            }
             f_guardar('t49ten', CAMPS_BOT, 'em_cod = ?', [$cod]);
             $realAra = (int)($_POST['em_real'] ?? $realAbans);
             if ($realAra !== $realAbans) registre('botiga_funcionament', 'Botiga ' . $cod . ': ' . ($realAbans ? 'REAL' : 'PROVES') . ' → ' . ($realAra ? 'REAL' : 'PROVES'));
@@ -187,12 +239,13 @@ $magatzems = f_opciones('almacen', 'g_cod', 'g_des');
 $tarifes = f_opciones('artnomt', 'g_cod', 'g_des');
 $grupsCaixa = f_opciones('cen_t32cai', 'g_cod', 'g_des');
 $treballadors = f_opciones('trabajo', 'g_cod', 'g_des');
-$filTar = $filSub = $filTre = [];
+$filTar = $filSub = $filTre = []; $filDes = [0 => ['des' => BOTDES_PCT, 'imp' => null, 'pct' => null, 'bas' => 'D', 'cta' => null]];
 if (!$buida && !$altaNova) {
     try {
         $filTar = q('SELECT g_cod, g_cli, g_tra, g_vis FROM t49tar WHERE g_tie = ? ORDER BY id', [$cod]);
         $filSub = q('SELECT g_cod, g_cv FROM t49sub WHERE g_tie = ? ORDER BY g_cod, id', [$cod]);
         $filTre = q('SELECT g_cod FROM t13ten WHERE g_tie = ? ORDER BY id', [$cod]);
+        $filDes = botdes_files($cod, $f);
     } catch (Throwable $e) { error_log('erpweb botiga rejilles: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 }
 /** <select> d'una fila de rejilla */
@@ -365,11 +418,56 @@ $nTre = max(8, count($filTre) + 3); ?>
 </script>
 
 <dialog id="td" class="botpop"><div class="bptit"><b><?= h(t('Despesses')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos">
-  <table class="jornada"><thead><tr><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Import Diari')) ?></th></tr></thead><tbody>
-<?php for ($i = 1; $i <= 6; $i++): ?>
-    <tr><td><input name="em_des<?= $i ?>" maxlength="35" value="<?= h((string)($f["em_des$i"] ?? '')) ?>" style="width:36ch"></td><td><input name="em_imp<?= $i ?>" class="n" inputmode="decimal" value="<?= ($f["em_imp$i"] ?? '') === '' || $f["em_imp$i"] === null ? '' : h(number_format((float)$f["em_imp$i"], 2, '.', '')) ?>" style="width:11ch"></td></tr>
+<?php // 2.382 (l'usuari): arxiu de despeses amb Inserir / Esborrar / Acceptar, import diari i subcompta; la 1a línia, fixa: % sobre descomptes o preu cost
+  $n2 = fn($v) => $v === null || $v === '' ? '' : number_format((float)$v, 2, '.', '');
+  $d0 = $filDes[0]; $resta = array_values(array_slice($filDes, 1, null, true)); $nDes = max(6, count($resta) + 2); ?>
+  <div class="cmbox desbox"><div>
+  <div class="rej"><table id="desT"><thead><tr><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Import Diari')) ?></th><th><?= h(t('Subcompta')) ?></th><th></th></tr></thead><tbody>
+    <tr class="des0" title="<?= h(t('Línia fixa: no es pot esborrar ni canviar el nom')) ?>"><td><b><?= h(t(BOTDES_PCT)) ?></b></td>
+     <td class="n" style="white-space:nowrap"><input name="des[0][pct]" class="n" inputmode="decimal" value="<?= h($n2($d0['pct'])) ?>" style="width:7ch"> % <?= h(t('sobre')) ?>
+      <select name="des[0][bas]"><option value="D"<?= ($d0['bas'] ?? 'D') !== 'C' ? ' selected' : '' ?>><?= h(t('Descomptes')) ?></option><option value="C"<?= ($d0['bas'] ?? '') === 'C' ? ' selected' : '' ?>><?= h(t('Preu cost')) ?></option></select></td>
+     <td><input name="des[0][cta]" value="<?= h((string)($d0['cta'] ?? '')) ?>" maxlength="9" inputmode="numeric" data-cerca="subctes" data-cerca-titol="<?= h(t('Cercar subcompta')) ?> (F2)" title="F2: <?= h(t('Cercar subcompta')) ?>"></td><td></td></tr>
+<?php for ($i = 0; $i < $nDes; $i++): $r = $resta[$i] ?? []; $k = $i + 1; ?>
+    <tr><td><input name="des[<?= $k ?>][des]" maxlength="35" value="<?= h((string)($r['des'] ?? '')) ?>" style="width:36ch"></td>
+     <td><input name="des[<?= $k ?>][imp]" class="n" inputmode="decimal" value="<?= h($n2($r['imp'] ?? null)) ?>" style="width:11ch"></td>
+     <td><input name="des[<?= $k ?>][cta]" value="<?= h((string)($r['cta'] ?? '')) ?>" maxlength="9" inputmode="numeric" data-cerca="subctes" data-cerca-titol="<?= h(t('Cercar subcompta')) ?> (F2)" title="F2: <?= h(t('Cercar subcompta')) ?>"></td>
+     <td><input type="hidden" name="des[<?= $k ?>][x]" value=""></td></tr>
 <?php endfor; ?>
-  </tbody></table>
+  </tbody><tfoot><tr><th><?= h(t('Total diari')) ?></th><th class="n" id="desTot"></th><th colspan="2"></th></tr></tfoot></table></div></div>
+  <div class="cmbot">
+   <button type="button" id="desIns" title="<?= h(t('Inserir despesa')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#2e7d32" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Inserir')) ?></span></button>
+   <button type="button" id="desEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 12h16" stroke="#c62828" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Esborrar')) ?></span></button>
+   <button type="button" id="desAcc" title="<?= h(t('Desar la botiga amb les despeses')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="#2e7d32" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><?= h(t('Acceptar')) ?></span></button>
+   <a class="desll" href="llistdesp.php<?= $buida ? '' : '?c=' . $cod ?>" title="<?= h(t('Llistat de despeses de les botigues')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="#1d56a5" stroke-width="2"/><path d="M9 11h7M9 14h7M9 17h5" stroke="#1d56a5" stroke-width="2"/></svg><span><?= h(t('Llistat')) ?></span></a>
+  </div></div>
+  <style>.desbox{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.desbox .rej{max-height:60vh;overflow:auto}#desT tr.des0 td{background:#fff7e0}#desT tr.cmsel td{background:#dbe7fb}#desT tr.esb input{text-decoration:line-through;color:#c62828}
+   .cmbot{display:flex;flex-direction:column;gap:8px}.cmbot button,.cmbot a.desll{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;background:#fff;border:1px solid #9fb3d6;border-radius:4px;font-weight:600;white-space:nowrap;text-decoration:none}
+   .cmbot button span,.cmbot a span{color:#000;font-size:14px}#desT tfoot th{text-align:left}#desT tfoot th.n{text-align:right}</style>
+  <script>
+  (function () {   // Inserir: primera línia buida (o una de nova); Esborrar: la línia triada (no la 1a, fixa); Acceptar: desa la botiga
+    var tb = document.querySelector('#desT tbody'); if (!tb) return; var sel = null;
+    var tria = function (tr) { if (sel) sel.classList.remove('cmsel'); sel = tr; if (tr) tr.classList.add('cmsel'); };
+    var num = function (v) { v = parseFloat(String(v || '').replace(',', '.')); return isNaN(v) ? 0 : v; };
+    var total = function () { var s = 0; [].forEach.call(tb.rows, function (r) { var i = r.querySelector('input[name$="[imp]"]'), x = r.querySelector('input[name$="[x]"]'); if (i && !(x && x.value)) s += num(i.value); });
+      document.getElementById('desTot').textContent = s.toFixed(2).replace('.', ','); };
+    tb.addEventListener('focusin', function (e) { var tr = e.target.closest('tr'); if (tr) tria(tr); });
+    tb.addEventListener('input', total); total();
+    document.getElementById('desIns').onclick = function () {
+      var buida = [].filter.call(tb.rows, function (r) { var a = r.querySelector('input[name$="[des]"]'), i = r.querySelector('input[name$="[imp]"]'); return a && !a.value.trim() && !i.value.trim() && !r.classList.contains('esb'); })[0];
+      if (!buida) { var n = tb.rows.length, ult = tb.rows[n - 1]; buida = ult.cloneNode(true); buida.classList.remove('cmsel', 'esb');
+        buida.querySelectorAll('input').forEach(function (i) { i.name = i.name.replace(/^des\[\d+\]/, 'des[' + n + ']'); i.value = ''; }); tb.appendChild(buida); }
+      tria(buida); buida.querySelector('input[name$="[des]"]').focus();
+    };
+    document.getElementById('desEsb').onclick = function () {
+      if (!sel || sel.parentNode !== tb) { alert(<?= json_encode(t('Toca primer la línia que vols esborrar.'), JSON_UNESCAPED_UNICODE) ?>); return; }
+      if (sel.classList.contains('des0')) { alert(<?= json_encode(t('La primera línia (el %) és fixa: no es pot esborrar.'), JSON_UNESCAPED_UNICODE) ?>); return; }
+      var x = sel.querySelector('input[name$="[x]"]'); x.value = '1'; sel.classList.add('esb'); x.dispatchEvent(new Event('change', {bubbles: true})); total();
+    };
+    document.getElementById('desAcc').onclick = function () {
+      var b = document.querySelector('button.fdesar[form="fitxa"]'); if (b) b.click(); else document.getElementById('fitxa').requestSubmit();
+    };
+  })();
+  </script>
 </div></dialog>
 
 <?php // VISOR (2.52 TPV): imatges i vídeos del visor de client d'aquesta botiga — es desen al moment (botiga_visor.php), no amb Desar ?>

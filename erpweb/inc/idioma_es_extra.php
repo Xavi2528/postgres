@@ -836,4 +836,11 @@ return [
         => 'Departamentos del obrador (Pastelería, Horno, Bollería...). Marca qué grupos de artículo hace cada uno (ninguno marcado = todos): la Orden de producción se puede sacar por departamento. La última fila es para dar de alta uno nuevo.',
     // 2.353
     'Tots els missatges fets' => 'Todos los mensajes hechos', 'Toca un missatge per veure\'l i modificar-lo.' => 'Toca un mensaje para verlo y modificarlo.', 'Modificar' => 'Modificar',
+    // 2.382 Despeses de les botigues
+    'Dte. descomptes / Preu cost' => 'Dto. descuentos / Precio coste', 'Descomptes' => 'Descuentos', 'Preu cost' => 'Precio coste', 'sobre' => 'sobre',
+    'Total diari' => 'Total diario', 'Total diari de totes' => 'Total diario de todas', 'Inserir' => 'Insertar', 'Acceptar' => 'Aceptar', 'Inserir despesa' => 'Insertar gasto',
+    'Desar la botiga amb les despeses' => 'Guardar la tienda con los gastos', 'Llistat de despeses de les botigues' => 'Listado de gastos de las tiendas',
+    'Línia fixa: no es pot esborrar ni canviar el nom' => 'Línea fija: no se puede borrar ni cambiar el nombre', 'La primera línia (el %) és fixa: no es pot esborrar.' => 'La primera línea (el %) es fija: no se puede borrar.',
+    'Llistat Despeses Botigues' => 'Listado Gastos Tiendas', 'Despeses de les botigues' => 'Gastos de las tiendas', 'Nom subcompta' => 'Nombre subcuenta',
+    'També les botigues de baixa' => 'También las tiendas de baja', 'El % ha de ser de 0 a 100.' => 'El % tiene que ser de 0 a 100.', 'Import no vàlid' => 'Importe no válido', 'Subcompta no vàlida' => 'Subcuenta no válida',
 ];
