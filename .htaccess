@@ -15,4 +15,6 @@ DirectoryIndex index.php
     RewriteRule (^|/)\. - [F,L]
     # Pantalles a adreça fixa (ERP 2.303, 02/12/2026): /pantalla/oficina → erpweb/pantalla.php?v=oficina
     RewriteRule ^pantalla/([A-Za-z0-9_-]+)/?$ erpweb/pantalla.php?v=$1 [L,QSA]
+    # Botiga web d'encàrrecs per als clients (ERP 2.397, 04/12/2026): /encarrecs → erpweb/encarrec_web.php
+    RewriteRule ^encarrecs/?$ erpweb/encarrec_web.php [L,QSA]
 </IfModule>
