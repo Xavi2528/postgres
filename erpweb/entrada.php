@@ -25,6 +25,11 @@ if (isset($_GET['sortir_fitxa'])) { if (!empty($_SESSION['ent_fitxa'])) $_SESSIO
 // oficina»): l'ordinador instal·lat amb el programa fleca360 (instal_term.php, em_fix) entra sol al seu terminal, sense número ni contrasenya.
 // Amb ?canvi=1 (menú general: «canviar de terminal») surt l'entrada de sempre.
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !isset($_GET['canvi']) && !isset($_GET['mira']) && !isset($_GET['fitxa']) && ($tFix = ent_fix_aparell())) {
+    // 2.393 (04/12/2026, l'usuari: «he instalado de nuevo para ir a TPV y no lo ha tenido en cuenta, me tenía que haber pedido la tienda o el
+    // obrador»): el programa s'ha instal·lat per a un altre lloc (TPV / Obrador / Oficina) que el del terminal guardat → es demana el terminal
+    // (on entra, la botiga, i l'Oficina l'accepta); el terminal d'abans no es toca fins llavors. L'Administrador entra a tot arreu.
+    $volF = (string)($_GET['vol'] ?? ''); $tipT = ent_tipus($tFix);
+    if (in_array($volF, ['tpv', 'obr', 'ofi'], true) && $tipT !== 'adm' && $tipT !== $volF) { header('Location: instal_term.php?prog=' . $volF . '&pc=' . rawurlencode(trim((string)($tFix['em_pc'] ?? '')))); exit; }
     $tipF = ent_marcar($tFix);
     header('Location: ' . ent_desti($tipF)); exit;
 }

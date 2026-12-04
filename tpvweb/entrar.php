@@ -52,7 +52,8 @@ if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !(pr
     try { if (nombre_base_ok($bG)) { $vG = pdo_mysql('')->query("SELECT v FROM `$bG`.terminal_cfg WHERE k = 'entrada_oblig'")->fetchColumn(); if ($vG !== false && $vG !== null) $gate = (string)$vG === '1'; } } catch (Throwable $e) {}
     // 3.65 (l'usuari: empresa nova en bucle): sense cap terminal encara, no es demana l'entrada per terminal
     try { if ($gate && nombre_base_ok($bG) && pdo_mysql('')->query("SELECT 1 FROM `$bG`.terminal LIMIT 1")->fetchColumn() === false) $gate = false; } catch (Throwable $e) { $gate = false; }
-    if ($gate) { echo '<!doctype html><meta charset="utf-8"><script>(window.top || window).location.href = "../erpweb/entrada.php";</script><a href="../erpweb/entrada.php">Entrada</a>'; exit; }
+    // 4.02 (l'usuari: «he instalado de nuevo para ir a TPV y no lo ha tenido en cuenta»): l'entrada sap que es vol anar a la caixa (?vol=tpv)
+    if ($gate) { echo '<!doctype html><meta charset="utf-8"><script>(window.top || window).location.href = "../erpweb/entrada.php?vol=tpv";</script><a href="../erpweb/entrada.php?vol=tpv">Entrada</a>'; exit; }
 }
 $ckTienda = $emp ? 'tpv_tienda_' . (int)$emp['id'] : '';
 // «Olvidar este aparato» (24/11/2026, demanat per l'usuari): treu la marca d'aquest aparell (galeta tpv_disp i les del terminal i la botiga)
