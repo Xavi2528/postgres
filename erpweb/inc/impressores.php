@@ -58,7 +58,9 @@ function imp_opcions(array $agents, ?array $sel, bool $herencia, ?array $heretat
     else $o .= '<option value="">' . h(t('Finestra del navegador (triar a mà)')) . '</option>';
     $trobat = false;
     foreach ($agents as $id => $a) {
-        $o .= '<optgroup label="' . h($a['nom'] . (imp_connectat($a['vist']) ? '' : ' · ' . t('no connectat'))) . '">';
+        // 2.386: els ordinadors del programa fleca360.exe imprimeixen ells mateixos (no estan «connectats» a la cua)
+        $exeAg = strncmp((string)($a['versio'] ?? ''), 'exe', 3) === 0;
+        $o .= '<optgroup label="' . h($a['nom'] . ($exeAg ? ' · ' . t('programa fleca360') : (imp_connectat($a['vist']) ? '' : ' · ' . t('no connectat')))) . '">';
         foreach ($a['llista'] as $imp) { $s = $sel && (int)$sel['agent'] === $id && $sel['imp'] === $imp; $trobat = $trobat || $s; $o .= '<option value="' . $id . '|' . h($imp) . '"' . ($s ? ' selected' : '') . '>' . h($imp) . '</option>'; }
         if ($sel && (int)$sel['agent'] === $id && !$trobat && $sel['imp'] !== '') { $trobat = true; $o .= '<option value="' . $id . '|' . h($sel['imp']) . '" selected>' . h($sel['imp']) . ' (' . h(t('ja no hi és')) . ')</option>'; }
         $o .= '</optgroup>';

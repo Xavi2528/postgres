@@ -843,4 +843,5 @@ return [
     'Línia fixa: no es pot esborrar ni canviar el nom' => 'Línea fija: no se puede borrar ni cambiar el nombre', 'La primera línia (el %) és fixa: no es pot esborrar.' => 'La primera línea (el %) es fija: no se puede borrar.',
     'Llistat Despeses Botigues' => 'Listado Gastos Tiendas', 'Despeses de les botigues' => 'Gastos de las tiendas', 'Nom subcompta' => 'Nombre subcuenta',
     'També les botigues de baixa' => 'También las tiendas de baja', 'El % ha de ser de 0 a 100.' => 'El % tiene que ser de 0 a 100.', 'Import no vàlid' => 'Importe no válido', 'Subcompta no vàlida' => 'Subcuenta no válida',
+    'programa fleca360' => 'programa fleca360',
 ];

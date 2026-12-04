@@ -3,7 +3,8 @@
 # però com a programa de Windows). 1.7: si la impressora del document és d'aquest ordinador, imprimeix ell mateix; si no, la fa el programa
 # «fleca360 Impressió» (impressio/Impressio.cs) com sempre. Ctrl+I: empresa, terminal i impressores d'aquest ordinador.
 #
-# Ús:  fleca360.exe                           → https://fleca360.com/ (l'entrada demana el terminal i la contrasenya)
+# Ús:  fleca360.exe                           → 1.8: la primera vegada (o descarregat / des d'un llapis), la pantalla d'instal·lar: web, TPV/Obrador/Oficina
+#                                               i accés directe; després, sempre allà (config.json). Amb --instal es torna a triar.
 #      fleca360.exe https://cangirabent.es/   → una altra web (o una pàgina concreta: .../erpweb/login.php?m=obrador)
 #      fleca360.exe --finestra                → en una finestra normal, no a pantalla completa
 # Tecles: F11 pantalla completa sí/no · F5 tornar a carregar · Alt+F4 tancar.
@@ -13,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.7'   # 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.8'   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -24,6 +25,8 @@ os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = ('--disable-features=Elast
 
 import json  # noqa: E402
 import re  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
 import threading  # noqa: E402
 import uuid  # noqa: E402
 from ctypes import wintypes  # noqa: E402
@@ -82,8 +85,9 @@ def _webview_llest(self, sender, args):
     # 1.3: el codi JS a totes les pàgines i marcs, abans que el codi de la pàgina; la web s'obre quan ja hi és
     # (1.4: en .NET es diu ...Async i torna una Task; la 1.3 donava «no s'ha pogut engegar el WebView2»)
     url = self.pywebview_window.real_url
+    html = self.pywebview_window.html   # 1.8: la pantalla d'instal·lació és HTML del programa, no una web
     cw.AddScriptToExecuteOnDocumentCreatedAsync(JS).ContinueWith(
-        Action[Task[String]](lambda t: self.load_url(url)), self.syncContextTaskScheduler)
+        Action[Task[String]](lambda t: self.load_url(url) if url else self.load_html(html, '')), self.syncContextTaskScheduler)
 
 
 edgechromium.EdgeChrome.on_webview_ready = _webview_llest
@@ -147,6 +151,51 @@ class Api:
             else:
                 imprimir_html(imp, str(d.get('html') or ''), copies)
             return {'ok': 1}
+        except Exception as e:
+            return {'error': str(e) or e.__class__.__name__}
+
+    def instal_dades(self):
+        """1.8: el que necessita la pantalla d'instal·lació: ordinador, impressores, webs i el que ja hi havia triat."""
+        return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'webs': WEBS, **llegeix_config()}
+
+    def instalar(self, d):
+        """1.8 (04/12/2026, l'usuari: «al copiar el acceso directo en otro ordenador no ha funcionado» → «que se instale solo» ·
+        «cuando se abre install, pregunta TPV, Obrador u Oficina» · «para que cuando abramos entre en un solo sitio»):
+        es copia a %LOCALAPPDATA%\\fleca360-finestra, recorda la web i el programa, i fa l'accés directe a l'escriptori."""
+        try:
+            web = str(d.get('web') or '').strip().lower()
+            if not web.startswith(('http://', 'https://')):
+                web = 'https://' + web
+            web = web.rstrip('/') + '/'
+            if not re.match(r'^https?://[a-z0-9.-]+(:\d+)?/$', web):
+                return {'error': 'La web no és correcta: ' + web}
+            prog = str(d.get('prog') or '')
+            if prog not in PROGRAMES:
+                return {'error': 'Tria TPV, Obrador o Oficina.'}
+            url = web + PROGRAMES[prog][1]
+            os.makedirs(DADES, exist_ok=True)
+            desti = sys.executable
+            if getattr(sys, 'frozen', False):
+                desti = INSTAL
+                if os.path.normcase(os.path.abspath(sys.executable)) != os.path.normcase(INSTAL):
+                    try:
+                        shutil.copy2(sys.executable, INSTAL + '.nou')
+                        os.replace(INSTAL + '.nou', INSTAL)
+                    except OSError:
+                        if not os.path.exists(INSTAL):
+                            return {'error': 'No s\'ha pogut copiar el programa a ' + DADES + '.'}
+                        # l'altre fleca360 és obert: es queda el que hi ha (si és d'una versió vella, s'actualitza la propera vegada)
+            with open(os.path.join(DADES, 'config.json'), 'w', encoding='utf-8') as f:
+                json.dump({'web': web, 'prog': prog, 'url': url}, f, ensure_ascii=False)
+            nom = ''
+            if d.get('acces', True):
+                nom = acces_directe(desti, url, nom_web(web) + ' ' + PROGRAMES[prog][0] + ' (programa)')
+            if COMPLETA:
+                try:
+                    FINESTRA.toggle_fullscreen()
+                except Exception:
+                    pass
+            return {'ok': 1, 'url': url, 'acces': nom}
         except Exception as e:
             return {'error': str(e) or e.__class__.__name__}
 
@@ -382,21 +431,117 @@ def imprimir_html(imp, html, copies):
             pass
 
 
+# ---------------- 1.8: instal·lació ----------------
+INSTAL = os.path.join(DADES, 'fleca360.exe')
+COMPLETA = True
+WEBS = ['fleca360.com', 'cangirabent.es', 'seva.fleca360.com', 'cancoll.fleca360.com', 'riera.fleca360.com']
+PROGRAMES = {'tpv': ('TPV', 'tpvweb/tpv.html?p=entrar.php'), 'obr': ('Obrador', 'erpweb/login.php?m=obrador'), 'ofi': ('Oficina', 'erpweb/login.php?m=oficina')}
+
+
+def llegeix_config():
+    try:
+        with open(os.path.join(DADES, 'config.json'), encoding='utf-8') as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def nom_web(web):
+    """https://cangirabent.es/ → Cangirabent · https://seva.fleca360.com/ → Seva · https://fleca360.com/ → fleca360"""
+    h = re.sub(r'^https?://(www\.)?', '', web).split('/')[0].split(':')[0]
+    p = h.split('.')[0]
+    return p if p == 'fleca360' else p.capitalize()
+
+
+def acces_directe(exe, url, nom):
+    """L'accés directe a l'escriptori (amb el PowerShell del Windows: WScript.Shell). Torna el nom o '' si no s'ha pogut."""
+    nom = re.sub(r'[\\/:*?"<>|]', '', nom).strip() or 'fleca360'
+    ps = ("$d=[Environment]::GetFolderPath('Desktop');$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d ($env:F360_NOM+'.lnk')));"
+          "$s.TargetPath=$env:F360_EXE;$s.Arguments=$env:F360_URL;$s.WorkingDirectory=$env:F360_DIR;$s.IconLocation=$env:F360_EXE+',0';$s.Save()")
+    env = dict(os.environ, F360_NOM=nom, F360_EXE=exe, F360_URL=url, F360_DIR=DADES)
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], env=env, timeout=40,
+                           creationflags=0x08000000, capture_output=True)
+        return nom if r.returncode == 0 else ''
+    except Exception:
+        return ''
+
+
+INSTAL_HTML = r"""<!doctype html><html lang="ca"><head><meta charset="utf-8"><title>Instal·lar fleca360</title><style>
+body{font:17px Segoe UI,Arial,sans-serif;background:#f6f4ef;color:#000;margin:0;display:flex;justify-content:center}
+.c{max-width:760px;width:94vw;margin:24px 0}h1{font-size:26px;margin:0 0 4px;color:#c94a05}.mut{color:#555;font-size:14px}
+fieldset{border:1px solid #d9cdb8;border-radius:10px;background:#fff;margin:14px 0;padding:10px 16px 14px}legend{font-weight:700;padding:0 6px}
+.webs{display:flex;flex-wrap:wrap;gap:8px}.webs label{border:1px solid #c9b48f;border-radius:8px;padding:8px 12px;cursor:pointer;background:#fff}
+.webs label:has(input:checked){background:#ffe7c7;border-color:#e8650c}#altra{font:inherit;padding:6px 8px;width:22ch;margin-left:6px}
+.progs{display:flex;gap:12px}.progs button{flex:1;font:700 22px Segoe UI,Arial;padding:18px 0;border:2px solid #c9b48f;border-radius:12px;background:#fff;color:#000;cursor:pointer}
+.progs button.on{background:#ffe7c7;border-color:#e8650c}
+#bi{font:700 20px Segoe UI,Arial;padding:14px 30px;border:0;border-radius:10px;background:#7ed27e;color:#000;cursor:pointer;margin-top:6px}#bi:disabled{opacity:.5}
+#err{color:#b3261e;font-weight:700;margin:10px 0}ul{margin:4px 0 0;padding-left:22px}
+</style></head><body><div class="c">
+<h1>Instal·lar fleca360 en aquest ordinador</h1><div class="mut" id="pc"></div>
+<fieldset><legend>1 · Quina web</legend><div class="webs" id="webs"></div>
+ <div style="margin-top:8px"><label><input type="radio" name="web" value="*"> Una altra:</label><input id="altra" placeholder="www.exemple.com"></div></fieldset>
+<fieldset><legend>2 · On entra aquest ordinador</legend><div class="progs">
+ <button type="button" data-p="tpv">🛒 TPV</button><button type="button" data-p="obr">🥖 Obrador</button><button type="button" data-p="ofi">🗂️ Oficina</button></div></fieldset>
+<fieldset><legend>3 · Impressores d'aquest ordinador</legend><ul id="imps"></ul>
+ <div class="mut">En entrar a fleca360 es donen d'alta soles: a l'Oficina, Utilitats › Impressores, ja les podràs assignar als documents.
+ El terminal es demana la primera vegada i l'ordinador el recorda.</div></fieldset>
+<label><input type="checkbox" id="acc" checked> Fer l'accés directe a l'escriptori</label><br>
+<div id="err"></div><button type="button" id="bi">Instal·lar i entrar</button>
+</div><script>
+var prog = '', D = null;
+function api() { return window.pywebview && window.pywebview.api; }
+function comenca() {
+  if (!api() || !api().instal_dades) { setTimeout(comenca, 150); return; }
+  api().instal_dades().then(function (d) {
+    D = d; document.getElementById('pc').textContent = 'Ordinador ' + d.pc + ' · programa ' + d.versio;
+    var w = document.getElementById('webs'), ja = (d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+    d.webs.forEach(function (x, i) { var l = document.createElement('label'); l.innerHTML = '<input type="radio" name="web"> '; l.querySelector('input').value = x; l.append(x);
+      if (x === ja || (!ja && i === 0)) l.querySelector('input').checked = true; w.appendChild(l); });
+    if (ja && d.webs.indexOf(ja) < 0) { document.querySelector('input[value="*"]').checked = true; document.getElementById('altra').value = ja; }
+    var u = document.getElementById('imps'); (d.impressores.length ? d.impressores : ['(cap impressora)']).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; u.appendChild(li); });
+    if (d.prog) tria(d.prog);
+  });
+}
+function tria(p) { prog = p; document.querySelectorAll('.progs button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === p); }); }
+document.querySelectorAll('.progs button').forEach(function (b) { b.onclick = function () { tria(b.dataset.p); }; });
+document.getElementById('altra').oninput = function () { document.querySelector('input[value="*"]').checked = true; };
+document.getElementById('bi').onclick = function () {
+  var r = document.querySelector('input[name="web"]:checked'), web = r ? (r.value === '*' ? document.getElementById('altra').value.trim() : r.value) : '';
+  var e = document.getElementById('err'); e.textContent = '';
+  if (!web) { e.textContent = 'Tria la web.'; return; } if (!prog) { e.textContent = 'Tria TPV, Obrador o Oficina.'; return; }
+  var b = this; b.disabled = true; b.textContent = 'Instal·lant...';
+  api().instalar({ web: web, prog: prog, acces: document.getElementById('acc').checked }).then(function (x) {
+    if (x && x.ok) { location.href = x.url; return; }
+    e.textContent = (x && x.error) || 'No s\'ha pogut instal·lar.'; b.disabled = false; b.textContent = 'Instal·lar i entrar';
+  });
+};
+comenca();
+</script></body></html>"""
+
+
 def avis(text):
     ctypes.windll.user32.MessageBoxW(None, text, 'fleca360', 0x40)
 
 
 def main():
+    global FINESTRA, COMPLETA
     args = sys.argv[1:]
-    completa = '--finestra' not in args
+    completa = COMPLETA = '--finestra' not in args
     urls = [a for a in args if a.lower().startswith(('http://', 'https://'))]
-    url = urls[0] if urls else WEB
     os.makedirs(DADES, exist_ok=True)
+    # 1.8: amb una adreça (els accessos directes), aquella; sense: la de la instal·lació. La pantalla d'instal·lar surt si encara no
+    # està instal·lat en aquest ordinador, si el programa s'obre des d'un altre lloc (descarregat, llapis USB...) o amb --instal.
+    cfg = llegeix_config()
+    fora = getattr(sys, 'frozen', False) and os.path.normcase(os.path.abspath(sys.executable)) != os.path.normcase(INSTAL)
+    instal = not urls and ('--instal' in args or not cfg.get('url') or fora)
+    url = urls[0] if urls else (None if instal else cfg['url'])
 
-    global FINESTRA
     api = Api()
-    w = FINESTRA = webview.create_window(titol(llegeix_lloc()), url, js_api=api, fullscreen=completa,
-                              width=1280, height=800, min_size=(800, 600), background_color='#FFFFFF')
+    w = FINESTRA = webview.create_window(titol(llegeix_lloc()), url, html=INSTAL_HTML if instal else None, js_api=api,
+                              fullscreen=completa and not instal, width=1000 if instal else 1280, height=820 if instal else 800,
+                              min_size=(800, 600), background_color='#FFFFFF')
     w.events.closed += tanca_visor   # 1.6: Alt+F4 a la caixa tanca també el visor
     try:
         webview.start(gui='edgechromium', private_mode=False, storage_path=DADES, debug='--debug' in args)

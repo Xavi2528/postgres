@@ -16,6 +16,22 @@ try {
         $r = q1('SELECT estat, error FROM imp_cua WHERE id = ? AND ter = ?', [(int)($_GET['id'] ?? 0), $ter]);
         json_out($r ? ['estat' => $r['estat'], 'error' => (string)$r['error']] : ['estat' => 'E', 'error' => t('No es troba el document a la cua.')]);
     }
+    // 2.386 (l'usuari: «el tema de las impresoras y el terminal» en instal·lar el programa a un altre ordinador): el programa fleca360.exe diu
+    // quin ordinador és i quines impressores té → surt a Utilitats › Impressores per assignar-les (sense el programa «fleca360 Impressió»).
+    // Si l'ordinador ja hi és (amb el programa d'impressió o d'abans), només s'actualitza la llista si és dels del fleca360.exe.
+    if ($a === 'exe' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        $pc = mb_substr(trim((string)($_POST['pc'] ?? '')), 0, 40);
+        $imps = json_decode((string)($_POST['imps'] ?? '[]'), true);
+        if ($pc === '' || !is_array($imps)) json_out(['error' => 'pc?'], 400);
+        $imps = array_values(array_slice(array_filter(array_map(fn($x) => mb_substr(trim((string)$x), 0, 120), $imps), 'strlen'), 0, 60));
+        $ver = 'exe ' . mb_substr(preg_replace('/[^0-9.]/', '', (string)($_POST['versio'] ?? '')), 0, 5);
+        imp_taules();
+        $ag = q1('SELECT id, versio FROM imp_agent WHERE token_h IS NOT NULL AND (LOWER(nom) = LOWER(?) OR LOWER(pc) = LOWER(?)) ORDER BY id LIMIT 1', [$pc, $pc]);
+        if (!$ag) ex('INSERT INTO imp_agent (nom, pc, token_h, imps, versio, creat, ip) VALUES (?, ?, ?, ?, ?, NOW(), ?)',
+                     [$pc, $pc, hash('sha256', random_bytes(32)), json_encode($imps, JSON_UNESCAPED_UNICODE), $ver, mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+        elseif (strncmp((string)$ag['versio'], 'exe', 3) === 0) ex('UPDATE imp_agent SET imps = ?, versio = ? WHERE id = ?', [json_encode($imps, JSON_UNESCAPED_UNICODE), $ver, (int)$ag['id']]);
+        json_out(['ok' => 1, 'nou' => $ag ? 0 : 1]);
+    }
     if (!isset(IMP_DOCS[$doc])) json_out(['cap' => 1, 'motiu' => 'doc']);
     $as = imp_de($ter, $doc);
     // 2.191 (l'usuari: «en pantalla elegir impresora: en todos los listados coge la predeterminada o la del documento, pero se puede elegir otra»):

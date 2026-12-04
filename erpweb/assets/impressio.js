@@ -126,6 +126,17 @@
   function exe() { try { var a = window.top.pywebview && window.top.pywebview.api; return a && a.imprimir && a.lloc ? a : null; } catch (e) { return null; } }
   var llocP = null;
   function lloc() { var a = exe(); if (!a) return Promise.resolve(null); if (!llocP) llocP = a.lloc().catch(function () { llocP = null; return null; }); return llocP; }
+  // 2.386: dins del fleca360.exe, un cop per sessió, l'ordinador i les seves impressores van al servidor (Utilitats › Impressores)
+  (function registra(n) {
+    try { if (sessionStorage.getItem('f360exe')) return; } catch (e) { return; }
+    if (!exe()) { if (n < 15) setTimeout(function () { registra(n + 1); }, 1000); return; }
+    lloc().then(function (l) {
+      if (!l || !l.pc) return;
+      var fd = new FormData(); fd.append('a', 'exe'); fd.append('pc', l.pc); fd.append('imps', JSON.stringify(l.impressores || [])); fd.append('versio', l.versio || '');
+      fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+        .then(function (j) { if (j && j.ok) try { sessionStorage.setItem('f360exe', '1'); } catch (e) {} }).catch(function () {});
+    });
+  })(0);
   function local(w, doc, m) {
     return lloc().then(function (l) {
       if (!l || !m || !m.imp || !l.pc || String(m.pc || '').toLowerCase() !== String(l.pc).toLowerCase() || (l.impressores || []).indexOf(m.imp) < 0) return false;
