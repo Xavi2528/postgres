@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.9'   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.10'   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -184,8 +184,13 @@ class Api:
                   "Get-ChildItem $d -Filter *.lnk | ForEach-Object { if ($w.CreateShortcut($_.FullName).TargetPath -ieq $env:F360_EXE) { Remove-Item $_.FullName -Force } }")
             subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], env=dict(os.environ, F360_EXE=INSTAL),
                            timeout=40, creationflags=0x08000000, capture_output=True)
-            subprocess.Popen('cmd /c ping -n 7 127.0.0.1 >nul & rmdir /s /q "' + DADES + '"', creationflags=0x00000008 | 0x00000200,
-                             cwd=os.environ.get('TEMP') or 'C:\\')
+            # 1.10 (l'usuari: «al eliminar no se tendría de ver la pantalla cmd, asusta»): CREATE_NO_WINDOW (abans DETACHED_PROCESS: el ping
+            # obria una consola nova i es veia) + finestra amagada
+            si = subprocess.STARTUPINFO()
+            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            si.wShowWindow = 0
+            subprocess.Popen('cmd /c ping -n 7 127.0.0.1 >nul & rmdir /s /q "' + DADES + '"', creationflags=0x08000000 | 0x00000200,
+                             startupinfo=si, cwd=os.environ.get('TEMP') or 'C:\\')
             threading.Timer(2.0, FINESTRA.destroy).start()
             return {'ok': 1}
         except Exception as e:
@@ -570,6 +575,9 @@ $('btornar').onclick = function () { $('ja').hidden = true; $('cos').hidden = fa
 $('belim').onclick = function () {
   pregunta('¿Eliminar el programa de este ordenador, con el terminal que tiene guardado?').then(function (si) {
     if (!si) return;
+    // 1.10 (l'usuari: «del ordenador lo ha eliminado pero en el programa el terminal aún está»): primer la web, que esborra també el
+    // terminal (amb la llau mestra) o el deixa lliure; després la web mateixa crida api.desinstalar
+    if (D && D.web) { $('bi').textContent = 'Abriendo...'; location.href = String(D.web).replace(/\/?$/, '/') + 'erpweb/instal_term.php?treure=1'; return; }
     $('ja').hidden = true; $('bi').textContent = 'Eliminando...';
     api().desinstalar().then(function (x) { $('bi').textContent = x && x.ok ? 'Programa eliminado. Se cierra...' : ''; if (!(x && x.ok)) $('err').textContent = (x && x.error) || 'No se ha podido eliminar.'; });
   });

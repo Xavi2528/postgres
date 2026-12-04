@@ -19,6 +19,65 @@ if (!isset($empreses[$emp])) $emp = isset($empreses[(string)cfg('empresa')]) ? (
 $tie = (string)($_POST['tie'] ?? '');
 $err = ''; $fet = null;
 
+// 2.388 (04/12/2026, l'usuari: «del ordenador lo ha eliminado pero en el programa el terminal aún está»): «Eliminar el programa» (programa 1.10)
+// passa per aquí: amb la llau mestra s'esborra també la fitxa del terminal (norma: esborrar = llau mestra); «solo el programa» només el deixa
+// lliure (sense aparell ni em_fix). Després el programa s'esborra de l'ordinador (api.desinstalar).
+if (isset($_REQUEST['treure'])) {
+    $tT = null; try { $tT = q1('SELECT * FROM terminal WHERE em_disp = ? ORDER BY COALESCE(em_fix, 0) DESC, em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) {}
+    $fetT = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        try {
+            csrf_check();
+            $mode = (string)($_POST['mode'] ?? '');
+            if (!$tT) $fetT = 'Este ordenador no tenía terminal.';
+            elseif ($mode === 'tot') {
+                $cl = trim((string)($_POST['clau'] ?? ''));
+                if (freno_bloqueado('term') && !es_maestra($cl)) throw new RuntimeException('Demasiados intentos. Espera 15 minutos.');
+                if ($cl === '' || !es_maestra($cl)) { freno_fallo('term'); usleep(600000); throw new RuntimeException('La llave maestra no es correcta: el terminal no se ha borrado.'); }
+                freno_ok('term');
+                ex('DELETE FROM terminal WHERE em_ter = ?', [(int)$tT['em_ter']]);
+                registre('terminal_esborrat', mb_substr('terminal ' . (int)$tT['em_ter'] . ' ' . trim((string)$tT['em_des']) . ' · en eliminar el programa · llave mestra', 0, 255));
+                $fetT = 'Terminal ' . (int)$tT['em_ter'] . ' borrado.';
+            } else {
+                ex('UPDATE terminal SET em_disp = NULL, em_fix = 0 WHERE em_ter = ?', [(int)$tT['em_ter']]);
+                registre('terminal_treure_aparell', 'terminal ' . (int)$tT['em_ter'] . ' · en eliminar el programa (la fitxa es queda)');
+                $fetT = 'El terminal ' . (int)$tT['em_ter'] . ' se queda en Oficina, sin ordenador.';
+            }
+            foreach (['f360_term', 'f360_ent', 'f360_usos'] as $ck) setcookie($ck, '', ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]);
+        } catch (Throwable $e) { $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
+    }
+    ?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eliminar el programa - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?>
+<style>body{min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;background:#f6f4ef;padding:14px;box-sizing:border-box;color:#000;font:18px Segoe UI,Arial,sans-serif}
+.b{background:#fff;border:2px solid #e3d3b8;border-radius:12px;padding:18px 24px;width:min(680px,98vw);box-sizing:border-box}h1{margin:0 0 8px;font-size:26px;color:#c94a05}
+.b input{font-size:26px;padding:6px 10px;border:2px solid #9db6dc;border-radius:8px;width:16ch}.mut{color:#555;font-size:15px}
+.bt{display:block;width:100%;font:700 21px Segoe UI,Arial;padding:14px;border-radius:10px;cursor:pointer;color:#000;margin-top:10px}
+.el{background:#ffd2cc;border:2px solid #c62828}.nm{background:#fff8ea;border:2px solid #c9a46b}.no{background:#fff;border:2px solid #bbb}
+.err{background:#fde7e5;border:1px solid #b3261e;color:#7a120b;border-radius:6px;padding:8px 10px;margin:8px 0;font-weight:700}</style></head><body><div class="b">
+<?php if ($fetT !== ''): ?>
+ <h1>🗑 Eliminando el programa…</h1><p style="font-size:20px"><?= h($fetT) ?></p><p id="m" class="mut">Se borra el programa de este ordenador y se cierra.</p>
+ <script>(function () { var a = window.pywebview && window.pywebview.api; if (a && a.desinstalar) a.desinstalar().then(function (x) { if (!(x && x.ok)) document.getElementById('m').textContent = (x && x.error) || 'No se ha podido eliminar el programa.'; });
+   else document.getElementById('m').textContent = 'Ya puedes cerrar esta ventana.'; })();</script>
+<?php else: ?>
+ <h1>🗑 Eliminar el programa</h1>
+ <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
+ <?php if ($tT): ?>
+  <p style="font-size:20px;margin:0 0 10px">Este ordenador es el terminal <b><?= (int)$tT['em_ter'] ?> · <?= h(trim((string)$tT['em_des'])) ?></b>.</p>
+  <form method="post" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="treure" value="1"><input type="hidden" name="mode" value="tot">
+   <label style="font-weight:700">Llave maestra para borrar también el terminal<br><input name="clau" type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore autofocus></label>
+   <button class="bt el">🗑 Eliminar el programa y el terminal <?= (int)$tT['em_ter'] ?></button></form>
+  <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="treure" value="1"><input type="hidden" name="mode" value="prog">
+   <button class="bt nm">Eliminar solo el programa (el terminal se queda en Oficina)</button></form>
+ <?php else: ?>
+  <p>Este ordenador no tiene ningún terminal.</p>
+  <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="treure" value="1"><input type="hidden" name="mode" value="prog"><button class="bt el">🗑 Eliminar el programa</button></form>
+ <?php endif; ?>
+ <button type="button" class="bt no" onclick="history.length > 1 ? history.back() : (location.href = 'entrada.php')">No, volver</button>
+<?php endif; ?>
+</div><script src="assets/erp.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script></body></html><?php
+    exit;
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
         csrf_check();
