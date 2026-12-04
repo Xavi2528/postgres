@@ -35,3 +35,7 @@ importar*/
 
 # Paquets de FACWIN pujats a Utilitats > Actualitzar dades de FACWIN (dades reals)
 erpweb/data/facwin/
+
+# fleca360 Finestra compilat (finestra/compilar.ps1): es copia a mà a l'ordinador de 32 o 64 bits
+/fleca36032.exe
+/fleca36064.exe
