@@ -266,7 +266,7 @@ finestra('Botigues', 'clients', array_values(array_filter([
     ['fseg', 'Botiga següent', $seg !== null ? 'href:botiga.php?c=' . (int)$seg : null],
     '|',
     ['refrescar', 'Desfer els canvis', $buida ? null : 'href:botiga.php?c=' . $cod],
-    ['nou', 'Alta Botiga', 'href:botiga.php?c=' . $seguentLliure],
+    // 2.383 (l'usuari: «la carpetita con el más no es necesaria»): fora l'Alta Botiga; al codi, Enter en blanc = la següent lliure, codi existent = modificar, codi nou = alta
     ['esborrar', 'Esborrar', ($buida || $altaNova) ? null : 'id:besb'],
     web_real() ? null : ['txt', ((int)($f['em_real'] ?? 0) === 1) ? 'REAL' : 'PROVES', $buida ? null : 'id:breal'],   // Funcionament a la barra com l'Envàs (21/11/2026): vermell PROVES / verd REAL; a la web real no hi és
     ['desar', 'Desar (Ctrl+S)', $buida ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
@@ -280,7 +280,7 @@ $dis = $buida ? ' disabled' : '';
 <?php if ($altaNova): ?><input type="hidden" name="alta_nova" value="1"><?php endif; ?>
 <div class="ccap">
  <div class="col">
-  <div class="fila"><label class="c"><span><?= h(t('Botiga')) ?></span><input id="codi" value="<?= $buida ? '' : (int)$cod ?>" inputmode="numeric" class="n" style="width:7ch" data-anar="botiga.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $buida ? ' autofocus' : '' ?>></label>
+  <div class="fila"><label class="c"><span><?= h(t('Botiga')) ?></span><input id="codi" value="<?= $buida ? '' : (int)$cod ?>" inputmode="numeric" class="n" style="width:7ch" data-anar="botiga.php?c=" data-seguent="<?= (int)$seguentLliure ?>" title="<?= h(t('Escriu un codi i prem Enter (en blanc: la botiga següent, nova)')) ?>"<?= $buida ? ' autofocus' : '' ?>></label>
    <label class="c"><span><?= h(t('Equiv. Client')) ?></span><input name="em_cli" id="em_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h((string)($f['em_cli'] ?? '')) ?>" inputmode="numeric" class="n" style="width:7ch"></label>
    <span class="blau" id="nomcli"><?= h($nomCli) ?></span>
    <?= f_sel('em_ser', 'Serie Albarans (Previsió Forn)', $f, $series) ?></div>

@@ -106,6 +106,8 @@
       ev.preventDefault();
       // Camp de codi (com FACWIN): escrius el codi i Enter obre aquesta fitxa
       if (t.dataset.anar && t.value.trim() !== '' && t.value.trim() !== t.defaultValue.trim()) { location = t.dataset.anar + encodeURIComponent(t.value.trim()); return; }
+      // 2.383 (l'usuari, Botigues: «si hacemos intro nos pone el siguiente y nos da de alta»): codi buit + Enter → el següent codi lliure (data-seguent)
+      if (t.dataset.anar && t.dataset.seguent && t.value.trim() === '') { location = t.dataset.anar + encodeURIComponent(t.dataset.seguent); return; }
       var l = enfocables(t.form), i = l.indexOf(t);
       var sig = l.slice(i + 1).find(function (e) { return e.tagName !== 'BUTTON'; }) || l[i + 1];
       if (sig) { sig.focus(); if (sig.select && sig.tagName === 'INPUT' && sig.type !== 'checkbox' && sig.type !== 'radio') sig.select(); }
