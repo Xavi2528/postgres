@@ -635,7 +635,9 @@ if ($tImp):
 </div>
 <script>
 // 2.274 (l'usuari): esborrar = 1) contrasenya mestra dels terminals → 2) «Esborrar el terminal N?» → 3) contrasenya del treballador
-(function () {
+// 2.394 (04/12/2026, l'usuari: «aún está el tema de borrar terminales» · «pulso la X y no pasa nada»): s'executava abans que existís la finestreta
+// #esbM (és més avall) → no trobava res i la X no feia res. Ara, quan la pàgina ja és sencera.
+document.addEventListener('DOMContentLoaded', function () {
   var b = document.getElementById('besb'), f = document.getElementById('fitxa'), M = document.getElementById('esbM'); if (!b || !M) return;
   var tit = document.getElementById('esbTit'), tx = document.getElementById('esbTx'), inp = document.getElementById('esbIn'), mes = '';
   function demana(t, p) { return new Promise(function (res) { tit.textContent = t; tx.textContent = p; inp.value = ''; M.hidden = false; setTimeout(function () { inp.focus(); }, 30);
@@ -652,7 +654,7 @@ if ($tImp):
       });
     });
   });
-})();
+});
 </script>
 <?php // 2.275 (l'usuari): «Terminal nou» demana el codi i obre la fitxa buida amb aquest codi ?>
 <div id="nouM" class="nrep" hidden><form autocomplete="off"><b style="color:#000">➕ <?= h(t('Terminal nou')) ?></b><p><?= h(t('Codi del terminal nou')) ?>
