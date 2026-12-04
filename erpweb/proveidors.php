@@ -122,7 +122,7 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
     $impresos = f_opciones('gimpres');
     // 2.365: si és obrador (casella Obrador + sèrie F), pestanya Departaments
     $esObr = !$buida && !empty($f['g_ob']) && strtoupper(trim((string)($f['cli_serie'] ?? ''))) === SERIE_OBRADOR;
-    echo f_pestanyes(['df' => 'Dades Factura'] + ($esObr ? ['dp' => 'Departaments'] : []) + ['ag' => 'Agenda Telefònica', 'fo' => 'Format Documents', 'fa' => 'Factura', 'gr' => 'Gràfic']);
+    echo f_pestanyes(['df' => 'Dades Factura'] + ($esObr ? ['dp' => 'Departaments'] : []) + ['ar' => 'Articles', 'ag' => 'Agenda Telefònica', 'fo' => 'Format Documents', 'fa' => 'Factura', 'gr' => 'Gràfic']);
 ?>
 <?php if ($esObr): $deps = $altaNova ? [] : obr_deps($cod); $deps[] = ['id' => 0, 'cod' => '', 'des' => '', 'gart' => []]; ?>
 <section id="dp" class="pest" role="tabpanel" hidden>
@@ -152,6 +152,38 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
   <div class="fila"><?= f_txt('cli_pag1', 'Dies Pagament', $f, 2, 4) ?><?= f_txt('cli_pag2', '', $f, 2, 4) ?></div>
   <?= f_txt('g_par', 'Contrapartida', $f, 9, 10) ?>
 </div></div></section>
+
+<section id="ar" class="pest" role="tabpanel" hidden>
+  <?php
+  // 2.378 (04/12/2026, l'usuari: «quan som a proveïdors, un llistat del que ens porta: preu, article i última compra»)
+  // Les files d'articles d'aquest proveïdor (artprov; també on surt com a «Fabricant»), la més recent primer. Clic → fitxa de l'article.
+  $arP = [];
+  if (!$buida && !$altaNova) try {
+      $arP = q("SELECT p.art_cod, p.art_num, a.art_des da, COALESCE(p.art_des, '') dp, COALESCE(p.art_cfab, '') cf, p.art_cenv env, p.art_en pre, p.art_dto dto, p.art_pp pp,
+                       p.art_fec fec, p.art_can can, p.art_cos cos, COALESCE(p.art_mu, 0) mu, p.art_pvf pac
+                FROM artprov p JOIN articles a ON a.art_cod = p.art_cod
+                WHERE (p.art_prov = ? OR p.art_pob = ?) AND (p.art_baj IS NULL OR p.art_baj > CURDATE())
+                ORDER BY p.art_fec IS NULL, p.art_fec DESC, a.art_des LIMIT 2000", [$cod, $cod]);
+  } catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
+  $n2 = fn($v, $d = 2) => $v === null || $v === '' || (float)$v == 0.0 ? '' : number_format((float)$v, $d, ',', '.');
+  $n5 = fn($v) => $v === null || (float)$v == 0.0 ? '' : rtrim(rtrim(number_format((float)$v, 5, ',', '.'), '0'), ',');
+  echo '<div class="fila"><input type="search" id="arbus" placeholder="' . h(t('Buscar article, nom o codi del proveïdor...')) . '" style="width:40ch" autocomplete="off"> <span class="mut">' . count($arP) . ' ' . h(t('articles')) . '</span></div>';
+  echo '<div class="rej"><table id="tarp"><thead><tr><th>' . h(t('Article')) . '</th><th>' . h(t('Descripció')) . '</th><th>' . h(t('Nom del proveïdor')) . '</th><th>' . h(t('Codi prov.')) . '</th><th class="n">' . h(t('Env.')) . '</th>'
+     . '<th class="n">' . h(t('Preu')) . '</th><th class="n">' . h(t('Dte')) . '</th><th class="n">' . h(t('P. Verd')) . '</th><th>' . h(t('Última compra')) . '</th><th class="n">' . h(t('Quantitat')) . '</th><th class="n">' . h(t('Cost unitat')) . '</th></tr></thead><tbody>';
+  if (!$arP) echo '<tr><td colspan="11" class="mut">' . h(t('Aquest proveïdor encara no té articles.')) . '</td></tr>';
+  foreach ($arP as $r) {
+      $url = 'articles.php?c=' . (int)$r['art_cod'];
+      echo '<tr class="clic" data-url="' . h($url) . '" title="' . h(t('Obrir la fitxa de l\'article')) . '"><td><a href="' . h($url) . '">' . (int)$r['art_cod'] . '/' . (int)$r['art_num'] . '</a></td><td>' . h($r['da']) . '</td><td>' . h($r['dp']) . '</td><td>' . h($r['cf']) . '</td>'
+         . '<td class="n">' . h($n2($r['env'], 0)) . '</td><td class="n">' . h($n2($r['pre'], 3)) . (!empty($r['mu']) ? ' <small title="' . h(t('Preu per caixa (Càlcul per Caixes)')) . '">/cx</small>' : '') . '</td><td class="n">' . h($n2($r['dto'])) . '</td>'
+         . '<td class="n">' . h($n5($r['pp'])) . '</td><td>' . h($r['fec'] ? date('d/m/Y', strtotime((string)$r['fec'])) : '') . '</td><td class="n">' . h($n2($r['can'], 3)) . '</td><td class="n">' . h($n2($r['cos'], 4)) . '</td></tr>';
+  }
+  echo '</tbody></table></div>';
+  ?>
+  <script>(function () { var b = document.getElementById('arbus'), tb = document.querySelector('#tarp tbody'); if (!b || !tb) return;
+    b.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });   // no desa la fitxa
+    b.addEventListener('input', function () { var q = b.value.trim().toUpperCase(); Array.prototype.forEach.call(tb.rows, function (tr) { tr.hidden = q !== '' && tr.textContent.toUpperCase().indexOf(q) < 0; }); });
+  })();</script>
+</section>
 
 <section id="ag" class="pest" role="tabpanel" hidden>
   <input type="hidden" name="rej_prov" value="1">
