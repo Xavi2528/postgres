@@ -418,6 +418,10 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
    <p class="actlp"><b><?= h(t('Portats')) ?>: <?= $fn($po['tot']) ?><?= $ac['maxim'] !== null ? ' ' . h(t('de')) . ' ' . $fn($ac['maxim']) . ' · ' . h(t('queden')) . ' ' . $fn(max(0, (float)$ac['maxim'] - $po['tot'])) : '' ?></b>
     <span class="mut">(<?= h(t('encàrrecs')) ?> <?= $fn($po['enc']) ?> · <?= h(t('vendes')) ?> <?= $fn($po['ven']) ?> · <?= h(t('totes les botigues')) ?>)</span></p>
 <?php endif; ?>
+   <?php if ($ac && $acT !== 'C'):   // 2.399 (l'usuari: «el QR lo podrías hacer en la ficha de la diada, para imprimir por pantalla o descargar en el PC») ?>
+   <p class="actlqr"><a href="qr_cartell.php?art=<?= (int)$cod ?>" target="_blank" rel="noopener">📱 <?= h(t('QR de la botiga web (imprimir o descarregar)')) ?></a>
+    <a href="encarrec_web.php?prova=1" target="_blank" rel="noopener">👁 <?= h(t('Veure com ho veu el client')) ?></a></p>
+   <?php endif; ?>
    <?php // 2.131 (l'usuari): «l'explicació de l'oferta, compost i diada hauria de tenir una icona amb INF (informació)» ?>
    <p class="mut actlinf" id="actlInf" hidden><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1).')) ?> <?= h(t('Oferta: durant les dates, els articles de la llista es cobren al preu d\'aquest article (el mare); Diada: al seu preu.')) ?> <?= h(t('«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.')) ?>
     <?= h(t('Compost (com el tpvwin): a la caixa l\'article surt al seu preu; els de la llista amb Quantitat entren sols a 0 €, i dels de Quantitat 0 se n\'escullen tants com «Compost Nº Articles lliures». L\'estoc es descompta dels de la llista i el seu cost passa a l\'article compost.')) ?></p>
@@ -425,7 +429,8 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
   <style>.actl{flex:1 1 360px;max-width:560px;margin:0;display:flex;flex-direction:column;gap:4px;border:1px solid #9fb3d6;border-radius:4px;padding:6px 10px}.actl legend{font-weight:700;color:#1d3f73}
    .actl label.c{grid-template-columns:9em auto}.actl p{margin:4px 0 0}.actl p.mut{font-size:12px}
    .binf{margin-left:8px;font:700 11px/1 system-ui,sans-serif;padding:3px 6px;border:1px solid #1d56a5;border-radius:3px;background:#fff;color:#1d56a5;cursor:pointer;vertical-align:middle}.binf.on,.binf:hover{background:#1d56a5;color:#fff}
-   .actl p.actlinf{background:#fffbe6;border:1px solid #e6d58a;border-radius:4px;padding:6px 8px;color:#333;line-height:1.4}.actl .actlp b{color:#1d56a5}</style>
+   .actl p.actlinf{background:#fffbe6;border:1px solid #e6d58a;border-radius:4px;padding:6px 8px;color:#333;line-height:1.4}.actl .actlp b{color:#1d56a5}
+   .actl p.actlqr{display:flex;flex-wrap:wrap;gap:8px}.actl p.actlqr a{color:#000;text-decoration:none;border:1px solid #9fb3d6;border-radius:6px;padding:4px 10px;background:#fff;font-weight:600}.actl p.actlqr a:hover{background:#e6effb}</style>
 </section>
 
 <section id="tr" class="pest" role="tabpanel" hidden><div class="dues"><div>

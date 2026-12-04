@@ -1,0 +1,70 @@
+<?php
+// CARTELL AMB EL QR de la botiga web d'encàrrecs (ERP 2.399, 05/12/2026). L'usuari: «me has de crear un QR para entrar por el móvil» ·
+// «el QR lo podrías hacer en la ficha de la diada, para imprimir por pantalla o descargar en el PC».
+// S'obre des de la fitxa de l'article (Compost TPV › Control de quantitat, ?art=) i des de Botigues TPV › Botiga web.
+// 🖨 Imprimir (diàleg del navegador) · ⬇ Descarregar PNG (imatge per al PC, feta al navegador) · ⬇ SVG.
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/qr.php';
+require_login();
+$url = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs';
+$art = (int)($_GET['art'] ?? 0); $nom = '';
+if ($art) { try { $nom = trim((string)(q1('SELECT art_des FROM articles WHERE art_cod = ?', [$art])['art_des'] ?? '')); } catch (Throwable $e) {} }
+$empresa = ''; try { $empresa = trim((string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [empresa_actual()])['em_nom'] ?? '')); } catch (Throwable $e) {}
+$titol = trim((string)($_GET['t'] ?? '')) ?: ($nom !== '' ? 'Encarrega el teu ' . mb_strtolower($nom) : 'Fes el teu encàrrec');
+$titol = mb_substr($titol, 0, 60);
+$svg = qr_svg($url, 420);
+$fitxer = 'qr-encarrecs-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'web')));
+?><!DOCTYPE html>
+<html lang="ca" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google" content="notranslate">
+<title><?= h(t('QR botiga web')) ?></title>
+<style>
+body{margin:0;font:16px/1.4 system-ui,"Segoe UI",sans-serif;background:#eee;color:#000}
+.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #ccc}
+.barra button,.barra a{font:600 15px system-ui,sans-serif;padding:8px 14px;border:1px solid #888;border-radius:8px;background:#fff;color:#000;cursor:pointer;text-decoration:none}
+.barra button:hover,.barra a:hover{background:#ffe8c7}.barra label{display:flex;align-items:center;gap:6px}.barra input{font:inherit;padding:6px 8px;width:24em;max-width:60vw}
+.full{width:190mm;min-height:260mm;margin:14px auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16mm 12mm;box-sizing:border-box}
+.full .emp{font-size:20pt;font-weight:700}.full h1{font-size:34pt;margin:6mm 0 4mm;line-height:1.1}
+.full .qr svg{width:120mm;height:120mm}.full .pas{font-size:18pt;margin:6mm 0 2mm}.full .url{font:700 16pt Consolas,monospace}
+.full .biz{margin-top:6mm;font-size:14pt;color:#333}
+@media print{@page{size:A4;margin:10mm}body{background:#fff}.barra{display:none}.full{box-shadow:none;margin:0;width:auto;min-height:0;height:270mm}}
+</style></head><body>
+<div class="barra">
+ <button type="button" onclick="window.print()">🖨 <?= h(t('Imprimir')) ?></button>
+ <button type="button" id="bpng">⬇ <?= h(t('Descarregar imatge (PNG)')) ?></button>
+ <button type="button" id="bsvg">⬇ SVG</button>
+ <label><?= h(t('Títol')) ?> <input id="tit" value="<?= h($titol) ?>" maxlength="60"></label>
+ <span><?= h($url) ?></span>
+</div>
+<div class="full" id="full">
+ <?php if ($empresa !== ''): ?><div class="emp"><?= h($empresa) ?></div><?php endif; ?>
+ <h1 id="h1"><?= h($titol) ?></h1>
+ <div class="qr" id="qr"><?= $svg ?></div>
+ <div class="pas">📱 <?= h(t('Escaneja el codi amb el mòbil')) ?></div>
+ <div class="url"><?= h(preg_replace('~^https://~', '', $url)) ?></div>
+ <div class="biz"><?= h(t('Tria la botiga, el dia i el que vols. Pagament per Bizum.')) ?></div>
+</div>
+<script>
+(function () {
+  var FITX = <?= json_encode($fitxer) ?>;
+  document.getElementById('tit').oninput = function () { document.getElementById('h1').textContent = this.value; };
+  function baixa(blob, nom) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+  var svg = function () { return new XMLSerializer().serializeToString(document.querySelector('#qr svg')); };
+  document.getElementById('bsvg').onclick = function () { baixa(new Blob([svg()], {type: 'image/svg+xml'}), FITX + '.svg'); };
+  // PNG gran (1200 px), amb el títol a sobre: es pot posar en un Word, a les xarxes o enviar per WhatsApp
+  document.getElementById('bpng').onclick = function () {
+    var img = new Image();
+    img.onload = function () {
+      var W = 1200, H = 1450, c = document.createElement('canvas'); c.width = W; c.height = H; var x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.imageSmoothingEnabled = false;
+      x.fillStyle = '#000'; x.textAlign = 'center'; x.font = 'bold 64px system-ui, Segoe UI, sans-serif';
+      x.fillText(document.getElementById('tit').value, W / 2, 110, W - 80);
+      x.drawImage(img, 100, 160, 1000, 1000);
+      x.font = '44px system-ui, Segoe UI, sans-serif'; x.fillText(<?= json_encode(preg_replace('~^https://~', '', $url)) ?>, W / 2, 1260, W - 80);
+      x.font = '36px system-ui, Segoe UI, sans-serif'; x.fillText(<?= json_encode(t('Escaneja el codi amb el mòbil')) ?>, W / 2, 1340, W - 80);
+      c.toBlob(function (b) { baixa(b, FITX + '.png'); }, 'image/png');
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg());
+  };
+})();
+</script>
+</body></html>
