@@ -257,6 +257,8 @@ if ($difs) {
   data-msg-pacte="<?= h(t('Pactat %p · Factura %f · Diferència %d')) ?>" data-msg-pacmes="<?= h(t('%n línies més cares que el pactat: %i € de més. Cal reclamar-ho al proveïdor.')) ?>"
   data-msg-pacmenys="<?= h(t('%n línies més barates que el pactat: %i €.')) ?>"
   data-msg-caixa="<?= h(t('Preu per caixa (Càlcul per Caixes)')) ?>"
+  data-reqs="<?php $rqs = []; try { foreach (q('SELECT tpci, tpcr FROM tiva WHERE tpci IS NOT NULL') as $r) $rqs[(string)(float)$r['tpci']] = (float)$r['tpcr']; } catch (Throwable $e) {} echo h(json_encode($rqs)); /* 2.377: totals al moment (R.Equiv. de cada IVA) */ ?>"
+  data-tt="<?= h(json_encode(['brut' => t('Total Brut'), 'base' => t('Base Imp.'), 'dte' => t('Descompte'), 'iva' => t('I.V.A.'), 'req' => t('R. Equiv.'), 'tot' => t('Total')], JSON_UNESCAPED_UNICODE)) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
 <?php if ($t !== 'com' && $nou): require_once __DIR__ . '/inc/ia.php'; $esAlb = $t === 'alb'; ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" hidden data-ia="<?= ia_disponible() ? '1' : '' ?>" data-csrf="<?= h(csrf()) ?>" data-msg="<?= h(json_encode([

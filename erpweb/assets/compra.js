@@ -13,7 +13,36 @@
   // 2.374 (l'usuari, com FACWIN): l'import porta el punt verd (quantitat × P. Verd)
   // 2.376 (l'usuari, com FACWIN): fila amb «Càlcul per Caixes» (data-mu) → preu i punt verd per CAIXA: import = caixes × (preu + P. Verd)
   function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var c = num(q(tr, 'can').value), u = num(q(tr, 'uni').value); if (tr.dataset.mu === '1' && u && c) c = u;
-    var i = c * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100) + c * num(q(tr, 'pv').value); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); pacte(tr); avisPactes(); }
+    var i = c * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100) + c * num(q(tr, 'pv').value); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); pacte(tr); avisPactes(); totals(); }
+  // ---- 2.377 (l'usuari): els TOTALS es calculen al moment (abans de desar), igual que en desar (compra_totals de compra.php) ----
+  var reqs = {}, TT = {}; try { reqs = JSON.parse(form.dataset.reqs || '{}'); TT = JSON.parse(form.dataset.tt || '{}'); } catch (e) {}
+  var tempsTot = null;
+  ['alb_dto', 'alb_re'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.addEventListener('input', totals); e.addEventListener('change', totals); } });
+  function totals() { clearTimeout(tempsTot); tempsTot = setTimeout(fesTotals, 30); }
+  function fesTotals() {
+    var bx = document.getElementById('totals'); if (!bx || !tbody) return;
+    var per = {}, ordre = [];
+    Array.prototype.forEach.call(tbody.rows, function (tr) {
+      if (buida(tr) || !q(tr, 'imp')) return;
+      var iv = String(num(q(tr, 'iva').value)); if (!(iv in per)) { per[iv] = 0; ordre.push(iv); }
+      per[iv] += num(q(tr, 'imp').textContent);
+    });
+    ordre.sort(function (a, b) { return num(a) - num(b); });
+    var dto = num((document.getElementById('alb_dto') || {}).value), re = !!(document.getElementById('alb_re') || {}).checked;
+    var r2 = function (v) { return Math.round((v + (v >= 0 ? 1e-9 : -1e-9)) * 100) / 100; };
+    var m = function (v) { return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var col = { b: [], bi: [], iv: [], rq: [] }, desT = 0, tot = 0;
+    ordre.slice(0, 3).forEach(function (iv) {
+      var b = per[iv], des = r2(b * dto / 100), base = r2(b - des), quota = r2(base * num(iv) / 100), pr = re ? (reqs[iv] || 0) : 0, rq = re ? r2(base * pr / 100) : 0;
+      if (!base) return;
+      col.b.push(m(r2(b))); col.bi.push(m(base)); col.iv.push('<small>' + num(iv) + '</small> ' + m(quota)); col.rq.push('<small>' + pr + '</small> ' + m(rq));
+      desT += des; tot += base + quota + rq;
+    });
+    var cx = function (t, v) { return '<div class="tcaixa"><b>' + (t || '') + '</b><div>' + (v.length ? v.join('<br>') : '0.00') + '</div></div>'; };
+    var irpf = Array.prototype.map.call(bx.querySelectorAll('.tcaixa.irpf'), function (d) { return d.outerHTML; }).join('');
+    bx.innerHTML = cx(TT.brut, col.b) + cx(TT.base, col.bi) + '<div class="tcaixa"><b>' + (TT.dte || '') + '</b><div>' + m(r2(desT)) + '</div></div>' + cx(TT.iva, col.iv) + cx(TT.req, col.rq)
+      + '<div class="tcaixa gran"><b>' + (TT.tot || '') + '</b><div>' + m(r2(tot)) + '</div></div>' + irpf;
+  }
   // ---- 2.83 (l'usuari): preu net pactat de la fila del proveïdor. A les FACTURES: més car que el pactat → vermell (reclamar); més barat → verd ----
   function dataFra() { var f = form.querySelector('input[name="alb_fecf"]') || fec; return (f && f.value) || ''; }
   function pacte(tr) {
