@@ -3,9 +3,10 @@
 //   gen: codi, raó social, CIF, domicili, C.P., població / a sota: nom, contacte, província, telèfon
 //   cpt (com FACWIN RepLProv): codi, subcompta, raó social, contrapartida i el seu nom (subcta), centre de cost
 //   tel: codi, raó social, nom, contacte, tel.1, tel.2 / a sota: e-mail, web, fax
-require __DIR__ . '/inc/app.php';
-require __DIR__ . '/inc/llistat.php';
+require_once __DIR__ . '/inc/app.php';
+require_once __DIR__ . '/inc/llistat.php';
 require_login();
+if (($_GET['tipus'] ?? '') === 'art') { require __DIR__ . '/prov_arts_imp.php'; exit; }   // 2.380: articles de cada proveïdor (preu i última compra)
 $g = $_GET;
 $tip = in_array($g['tipus'] ?? '', ['gen', 'cpt', 'tel'], true) ? $g['tipus'] : 'gen';
 $ord = ['codi' => 'p.g_cod', 'raz' => 'p.g_des, p.g_cod', 'par' => 'p.g_par, p.g_cod'][$g['ord'] ?? 'codi'] ?? 'p.g_cod';

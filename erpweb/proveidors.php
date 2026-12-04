@@ -77,7 +77,7 @@ $seg = $f ? (q1('SELECT MIN(g_cod) c FROM proveed WHERE g_cod > ?', [$cod])['c']
 head('Proveïdors');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Proveïdors', 'proveidors', [
-    ['pdf', 'Document PDF del proveïdor', $f && !$altaNova && !$buida ? 'pdf:pdf.php?t=prov&c=' . $cod : null], ['refrescar', 'Desfer els canvis', $nou ? 'href:proveidors.php' : 'href:proveidors.php?c=' . $cod], ['llistat', 'Llistat Proveïdors', 'href:llistprov.php'],
+    ['pdf', 'Document PDF del proveïdor', $f && !$altaNova && !$buida ? 'pdf:pdf.php?t=prov&c=' . $cod : null], ['refrescar', 'Desfer els canvis', $nou ? 'href:proveidors.php' : 'href:proveidors.php?c=' . $cod], ['llistat', 'Llistat Proveïdors', 'href:llistprov.php' . ($f && !$altaNova && !$buida ? '?c=' . $cod : '')],   // 2.380: des d'una fitxa, ja amb aquest proveïdor
     ['esborrar', 'Esborrar'],   // 2.379 (l'usuari): fora el «+» (Alta Proveïdor) de les icones: l'alta es fa amb «Nou proveïdor» de la llista
     ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
@@ -160,28 +160,35 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
   $arP = [];
   if (!$buida && !$altaNova) try {
       $arP = q("SELECT p.art_cod, p.art_num, a.art_des da, COALESCE(p.art_des, '') dp, COALESCE(p.art_cfab, '') cf, p.art_cenv env, p.art_en pre, p.art_dto dto, p.art_pp pp,
-                       p.art_fec fec, p.art_can can, p.art_cos cos, COALESCE(p.art_mu, 0) mu, p.art_pvf pac
+                       p.art_fec fec, p.art_can can, p.art_cos cos, COALESCE(p.art_mu, 0) mu, p.art_pvf pac, (p.art_baj IS NOT NULL AND p.art_baj <= CURDATE()) baixa
                 FROM artprov p JOIN articles a ON a.art_cod = p.art_cod
-                WHERE (p.art_prov = ? OR p.art_pob = ?) AND (p.art_baj IS NULL OR p.art_baj > CURDATE())
+                WHERE (p.art_prov = ? OR p.art_pob = ?)
                 ORDER BY p.art_fec IS NULL, p.art_fec DESC, a.art_des LIMIT 2000", [$cod, $cod]);
   } catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
   $n2 = fn($v, $d = 2) => $v === null || $v === '' || (float)$v == 0.0 ? '' : number_format((float)$v, $d, ',', '.');
   $n5 = fn($v) => $v === null || (float)$v == 0.0 ? '' : rtrim(rtrim(number_format((float)$v, 5, ',', '.'), '0'), ',');
-  echo '<div class="fila"><input type="search" id="arbus" placeholder="' . h(t('Buscar article, nom o codi del proveïdor...')) . '" style="width:40ch" autocomplete="off"> <span class="mut">' . count($arP) . ' ' . h(t('articles')) . '</span></div>';
+  $nAct = count(array_filter($arP, fn($r) => empty($r['baixa'])));
+  // 2.380 (l'usuari: «només una icona de llistats, com a Articles»): el llistat (Impressora, Pantalla, E-mail, Excel, CSV) és a la icona Llistat Proveïdors › Articles
+  echo '<div class="fila arbots"><input type="search" id="arbus" placeholder="' . h(t('Buscar article, nom o codi del proveïdor...')) . '" style="width:34ch" autocomplete="off">'
+     . '<label class="k"><input type="checkbox" id="aranul"> ' . h(t('Anul·lats')) . '</label> <span class="mut">' . $nAct . ' ' . h(t('articles')) . '</span></div>';
   echo '<div class="rej"><table id="tarp"><thead><tr><th>' . h(t('Article')) . '</th><th>' . h(t('Descripció')) . '</th><th>' . h(t('Nom del proveïdor')) . '</th><th>' . h(t('Codi prov.')) . '</th><th class="n">' . h(t('Env.')) . '</th>'
      . '<th class="n">' . h(t('Preu')) . '</th><th class="n">' . h(t('Dte')) . '</th><th class="n">' . h(t('P. Verd')) . '</th><th>' . h(t('Última compra')) . '</th><th class="n">' . h(t('Quantitat')) . '</th><th class="n">' . h(t('Cost unitat')) . '</th></tr></thead><tbody>';
   if (!$arP) echo '<tr><td colspan="11" class="mut">' . h(t('Aquest proveïdor encara no té articles.')) . '</td></tr>';
   foreach ($arP as $r) {
       $url = 'articles.php?c=' . (int)$r['art_cod'];
-      echo '<tr class="clic" data-url="' . h($url) . '" title="' . h(t('Obrir la fitxa de l\'article')) . '"><td><a href="' . h($url) . '">' . (int)$r['art_cod'] . '/' . (int)$r['art_num'] . '</a></td><td>' . h($r['da']) . '</td><td>' . h($r['dp']) . '</td><td>' . h($r['cf']) . '</td>'
+      $bx = !empty($r['baixa']);
+      echo '<tr class="clic' . ($bx ? ' arbaixa' : '') . '"' . ($bx ? ' hidden' : '') . ' data-url="' . h($url) . '" title="' . h(t('Obrir la fitxa de l\'article')) . '"><td><a href="' . h($url) . '">' . (int)$r['art_cod'] . '/' . (int)$r['art_num'] . '</a></td><td>' . h($r['da']) . ($bx ? ' <small>(' . h(t('baixa')) . ')</small>' : '') . '</td><td>' . h($r['dp']) . '</td><td>' . h($r['cf']) . '</td>'
          . '<td class="n">' . h($n2($r['env'], 0)) . '</td><td class="n">' . h($n2($r['pre'], 3)) . (!empty($r['mu']) ? ' <small title="' . h(t('Preu per caixa (Càlcul per Caixes)')) . '">/cx</small>' : '') . '</td><td class="n">' . h($n2($r['dto'])) . '</td>'
          . '<td class="n">' . h($n5($r['pp'])) . '</td><td>' . h($r['fec'] ? date('d/m/Y', strtotime((string)$r['fec'])) : '') . '</td><td class="n">' . h($n2($r['can'], 3)) . '</td><td class="n">' . h($n2($r['cos'], 4)) . '</td></tr>';
   }
   echo '</tbody></table></div>';
   ?>
-  <script>(function () { var b = document.getElementById('arbus'), tb = document.querySelector('#tarp tbody'); if (!b || !tb) return;
+  <style>.arbots{align-items:center;gap:6px;flex-wrap:wrap}.arbots .sp{flex:1}#tarp tr.arbaixa td{color:#777;text-decoration:line-through}</style>
+  <script>(function () { var b = document.getElementById('arbus'), an = document.getElementById('aranul'), tb = document.querySelector('#tarp tbody'); if (!b || !tb) return;
     b.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });   // no desa la fitxa
-    b.addEventListener('input', function () { var q = b.value.trim().toUpperCase(); Array.prototype.forEach.call(tb.rows, function (tr) { tr.hidden = q !== '' && tr.textContent.toUpperCase().indexOf(q) < 0; }); });
+    function filtra() { var q = b.value.trim().toUpperCase(), tots = an && an.checked;
+      Array.prototype.forEach.call(tb.rows, function (tr) { tr.hidden = (tr.classList.contains('arbaixa') && !tots) || (q !== '' && tr.textContent.toUpperCase().indexOf(q) < 0); }); }
+    b.addEventListener('input', filtra); if (an) an.addEventListener('change', filtra);
   })();</script>
 </section>
 
