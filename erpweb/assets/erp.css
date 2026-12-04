@@ -864,3 +864,17 @@ nav.dmenus button.busuari{background:#fff;border-color:#8aa6c8}
 nav.dmenus button.busuari:hover{background:#e8eff8}
 /* 2.200: amb una pantalla oberta no es pot sortir del programa: l'usuari i Sortir surten apagats */
 body.marc.obert #busuari,body.marc.obert #tancar{opacity:.45;cursor:not-allowed}
+
+/* 2.392 (04/12/2026, l'usuari: «las carpetas en las pantallas podrían ser de diferentes colores»): cada carpeta d'un color suau (es repeteixen
+   cada 8), lletres negres (norma); l'oberta, amb la vora de dalt gruixuda del seu color fort i en negreta */
+.pestanyes button,.tcarp button,.dimcarp button{--pc:#ffe3b0;--pf:#e08a00;background:var(--pc)!important;color:#000!important;border-color:var(--pf)!important}
+.pestanyes button:nth-child(8n+2),.tcarp button:nth-child(8n+2),.dimcarp button:nth-child(8n+2){--pc:#d4ecff;--pf:#2f7dd1}
+.pestanyes button:nth-child(8n+3),.tcarp button:nth-child(8n+3),.dimcarp button:nth-child(8n+3){--pc:#d8f3d4;--pf:#3a9a3a}
+.pestanyes button:nth-child(8n+4),.tcarp button:nth-child(8n+4),.dimcarp button:nth-child(8n+4){--pc:#f6d9f2;--pf:#b04aa6}
+.pestanyes button:nth-child(8n+5),.tcarp button:nth-child(8n+5),.dimcarp button:nth-child(8n+5){--pc:#fff4b8;--pf:#c9a600}
+.pestanyes button:nth-child(8n+6),.tcarp button:nth-child(8n+6),.dimcarp button:nth-child(8n+6){--pc:#d6f2f0;--pf:#1f9a90}
+.pestanyes button:nth-child(8n+7),.tcarp button:nth-child(8n+7),.dimcarp button:nth-child(8n+7){--pc:#ffd9d2;--pf:#d0533a}
+.pestanyes button:nth-child(8n+8),.tcarp button:nth-child(8n+8),.dimcarp button:nth-child(8n+8){--pc:#e4dcfb;--pf:#6b4fc8}
+.pestanyes button[aria-selected="true"],.tcarp button.on,.dimcarp button.on{border-top:4px solid var(--pf)!important;font-weight:800;filter:saturate(1.35)}
+.pestanyes button:not([aria-selected="true"]),.tcarp button:not(.on),.dimcarp button:not(.on){opacity:.82}
+.pestanyes button:hover,.tcarp button:hover,.dimcarp button:hover{opacity:1}.dimcarp button.hiha{color:#b3261e!important}
