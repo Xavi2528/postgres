@@ -27,7 +27,8 @@ ol{line-height:1.6;padding-left:24px}.mut{color:#555;font-size:15px}
 <?php if (is_file($desc . 'fleca36032.exe')): ?><a class="b b2" href="baixa.php?b=32">Ordenador antiguo (Windows de 32 bits)</a><?php endif; ?>
 <ol>
  <li>Descarga el programa y ábrelo (si Windows avisa, «Más información» › «Ejecutar de todas formas»).</li>
- <li>Elige dónde entra este ordenador: <b>TPV</b>, <b>Obrador</b> u <b>Oficina</b>.</li>
+ <li>Toca dónde entra este ordenador: <b>TPV</b>, <b>Obrador</b> u <b>Oficina</b>, y confirma con <b>Sí</b>.</li>
+ <li>Si el ordenador ya tenía el programa, primero pregunta si se elimina (con el terminal que tenga guardado) o se instala de nuevo.</li>
  <li>Se instala solo, pone el acceso directo en el escritorio y entra. El terminal se pide la primera vez y el ordenador lo recuerda.</li>
  <li>Las impresoras de este ordenador se dan de alta solas: en Oficina › Utilitats › Impressores ya se pueden asignar a los documentos.</li>
 </ol>

@@ -156,7 +156,25 @@ class Api:
 
     def instal_dades(self):
         """1.8: el que necessita la pantalla d'instal·lació: ordinador, impressores, webs i el que ja hi havia triat."""
-        return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'domini': domini_exe(), **llegeix_config()}
+        cfg = llegeix_config()
+        return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'domini': domini_exe(),
+                'instalat': bool(cfg.get('url') and os.path.exists(INSTAL)), **cfg}
+
+    def desinstalar(self):
+        """1.8 (l'usuari: «si el programa ya está, tendría de pedir si se ha de eliminar, y borrarlo, así como el terminal que tenga»):
+        fora els accessos directes de l'escriptori que hi van, i la carpeta %LOCALAPPDATA%\\fleca360-finestra (el programa, la web triada
+        i les galetes, que és on l'ordinador recorda el terminal) quan el programa ja s'ha tancat. La fitxa del terminal es canvia a l'Oficina."""
+        try:
+            ps = ("$d=[Environment]::GetFolderPath('Desktop');$w=New-Object -ComObject WScript.Shell;"
+                  "Get-ChildItem $d -Filter *.lnk | ForEach-Object { if ($w.CreateShortcut($_.FullName).TargetPath -ieq $env:F360_EXE) { Remove-Item $_.FullName -Force } }")
+            subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], env=dict(os.environ, F360_EXE=INSTAL),
+                           timeout=40, creationflags=0x08000000, capture_output=True)
+            subprocess.Popen('cmd /c ping -n 7 127.0.0.1 >nul & rmdir /s /q "' + DADES + '"', creationflags=0x00000008 | 0x00000200,
+                             cwd=os.environ.get('TEMP') or 'C:\\')
+            threading.Timer(2.0, FINESTRA.destroy).start()
+            return {'ok': 1}
+        except Exception as e:
+            return {'error': str(e) or e.__class__.__name__}
 
     def instalar(self, d):
         """1.8 (04/12/2026, l'usuari: «al copiar el acceso directo en otro ordenador no ha funcionado» → «que se instale solo» ·
@@ -475,54 +493,78 @@ def acces_directe(exe, url, nom):
         return ''
 
 
-INSTAL_HTML = r"""<!doctype html><html lang="ca"><head><meta charset="utf-8"><title>Instal·lar fleca360</title><style>
-body{font:17px Segoe UI,Arial,sans-serif;background:#f6f4ef;color:#000;margin:0;display:flex;justify-content:center}
-.c{max-width:760px;width:94vw;margin:24px 0}h1{font-size:26px;margin:0 0 4px;color:#c94a05}.mut{color:#555;font-size:14px}
+INSTAL_HTML = r"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Instalar fleca360</title><style>
+body{font:18px Segoe UI,Arial,sans-serif;background:#f6f4ef;color:#000;margin:0;display:flex;justify-content:center}
+.c{max-width:780px;width:94vw;margin:24px 0}h1{font-size:28px;margin:0 0 4px;color:#c94a05}.mut{color:#555;font-size:15px}
 fieldset{border:1px solid #d9cdb8;border-radius:10px;background:#fff;margin:14px 0;padding:10px 16px 14px}legend{font-weight:700;padding:0 6px}
-.webs{display:flex;flex-wrap:wrap;gap:8px}.webs label{border:1px solid #c9b48f;border-radius:8px;padding:8px 12px;cursor:pointer;background:#fff}
-.webs label:has(input:checked){background:#ffe7c7;border-color:#e8650c}#altra{font:inherit;padding:6px 8px;width:22ch;margin-left:6px}
-.progs{display:flex;gap:12px}.progs button{flex:1;font:700 22px Segoe UI,Arial;padding:18px 0;border:2px solid #c9b48f;border-radius:12px;background:#fff;color:#000;cursor:pointer}
+#altra{font:inherit;padding:6px 8px;width:24ch}
+.progs{display:flex;gap:16px}.progs button{flex:1;font:700 24px Segoe UI,Arial;padding:22px 0;border:2px solid #c9b48f;border-radius:12px;background:#fff;color:#000;cursor:pointer}
 .progs button.on{background:#ffe7c7;border-color:#e8650c}
-#bi{font:700 20px Segoe UI,Arial;padding:14px 30px;border:0;border-radius:10px;background:#7ed27e;color:#000;cursor:pointer;margin-top:6px}#bi:disabled{opacity:.5}
 #err{color:#b3261e;font-weight:700;margin:10px 0}ul{margin:4px 0 0;padding-left:22px}
+.velo{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}.velo[hidden]{display:none}
+.caixa{background:#fff;border-radius:14px;padding:26px 30px;width:min(640px,90vw);text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.4)}
+.caixa p{font-size:24px;font-weight:700;margin:0 0 28px}
+.dos{display:flex;justify-content:space-between;gap:120px}.dos button{flex:1;font:700 26px Segoe UI,Arial;padding:18px 0;border-radius:12px;cursor:pointer;color:#000}
+.si{background:#9be29b;border:2px solid #2e7d32}.no{background:#ffd2cc;border:2px solid #c62828}
+.ja{background:#fff3cd;border:1px solid #e0b000;border-radius:10px;padding:14px 16px;margin:14px 0}.ja b{font-size:20px}
+.dos2{display:flex;justify-content:space-between;gap:80px;margin-top:12px}.dos2 button{flex:1;font:700 20px Segoe UI,Arial;padding:14px 0;border-radius:10px;cursor:pointer;color:#000}
+.elim{background:#ffd2cc;border:2px solid #c62828}.tornar{background:#fff;border:2px solid #c9b48f}
 </style></head><body><div class="c">
-<h1>Instal·lar fleca360 en aquest ordinador</h1><div class="mut" id="pc"></div>
-<fieldset><legend>1 · Web</legend><b id="dom" style="font-size:22px"></b><input id="altra" placeholder="www.exemple.com" hidden>
- <div class="mut" id="domajuda" hidden>Descarrega el programa des de la teva web (per exemple www.laweb.com/install) i ja la sabrà; o escriu-la aquí.</div></fieldset>
-<fieldset><legend>2 · On entra aquest ordinador</legend><div class="progs">
+<h1>Instalar fleca360 en este ordenador</h1><div class="mut" id="pc"></div>
+<div class="ja" id="ja" hidden><b>Este ordenador ya tiene el programa:</b> <span id="jaq"></span>
+ <div class="dos2"><button type="button" class="elim" id="belim">🗑 Eliminar el programa</button><button type="button" class="tornar" id="btornar">Instalar de nuevo</button></div></div>
+<div id="cos">
+<fieldset><legend>1 · Web</legend><b id="dom" style="font-size:24px"></b><input id="altra" placeholder="www.ejemplo.com" hidden>
+ <div class="mut" id="domajuda" hidden>Descarga el programa desde tu web (por ejemplo www.laweb.com/install) y ya la sabrá; o escríbela aquí.</div></fieldset>
+<fieldset><legend>2 · ¿Dónde entra este ordenador?</legend><div class="progs">
  <button type="button" data-p="tpv">🛒 TPV</button><button type="button" data-p="obr">🥖 Obrador</button><button type="button" data-p="ofi">🗂️ Oficina</button></div></fieldset>
-<fieldset><legend>3 · Impressores d'aquest ordinador</legend><ul id="imps"></ul>
- <div class="mut">En entrar a fleca360 es donen d'alta soles: a l'Oficina, Utilitats › Impressores, ja les podràs assignar als documents.
- El terminal es demana la primera vegada i l'ordinador el recorda.</div></fieldset>
-<label><input type="checkbox" id="acc" checked> Fer l'accés directe a l'escriptori</label><br>
-<div id="err"></div><button type="button" id="bi">Instal·lar i entrar</button>
-</div><script>
-var prog = '', D = null;
+<fieldset><legend>Impresoras de este ordenador</legend><ul id="imps"></ul>
+ <div class="mut">Al entrar en fleca360 se dan de alta solas: en Oficina › Utilitats › Impressores ya se pueden asignar a los documentos.</div></fieldset>
+<div class="mut">El acceso directo se pone en el escritorio.</div>
+</div>
+<div id="err"></div><div id="bi" style="font-weight:700;font-size:22px"></div>
+</div>
+<div class="velo" id="velo" hidden><div class="caixa"><p id="preg"></p><div class="dos"><button type="button" class="si" id="bsi">Sí</button><button type="button" class="no" id="bno">No</button></div></div></div>
+<script>
+var D = null, NOMS = { tpv: 'TPV', obr: 'Obrador', ofi: 'Oficina' }, ocupat = false;
+function $(i) { return document.getElementById(i); }
 function api() { return window.pywebview && window.pywebview.api; }
+// pregunta amb dos botons ben separats (l'usuari: «TPV, ¿es correcto? sí / no» · «dos botones bien separados»)
+function pregunta(t) { return new Promise(function (ok) { $('preg').textContent = t; $('velo').hidden = false;
+  $('bsi').onclick = function () { $('velo').hidden = true; ok(true); }; $('bno').onclick = function () { $('velo').hidden = true; ok(false); }; }); }
 function comenca() {
   if (!api() || !api().instal_dades) { setTimeout(comenca, 150); return; }
   api().instal_dades().then(function (d) {
-    D = d; document.getElementById('pc').textContent = 'Ordinador ' + d.pc + ' · programa ' + d.versio;
-    // la web: la del nom del programa (descarregat de www.laweb.com/install); si no en porta, la que ja hi havia o s'escriu
+    D = d; $('pc').textContent = 'Ordenador ' + d.pc + ' · programa ' + d.versio;
     var ja = d.domini || (d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
-    if (d.domini) document.getElementById('dom').textContent = d.domini;
-    else { var a = document.getElementById('altra'); a.hidden = false; a.value = ja; document.getElementById('domajuda').hidden = false; }
-    var u = document.getElementById('imps'); (d.impressores.length ? d.impressores : ['(cap impressora)']).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; u.appendChild(li); });
-    if (d.prog) tria(d.prog);
+    if (d.domini) $('dom').textContent = d.domini; else { $('altra').hidden = false; $('altra').value = ja; $('domajuda').hidden = false; }
+    (d.impressores.length ? d.impressores : ['(ninguna impresora)']).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; $('imps').appendChild(li); });
+    // l'usuari: «si el programa ya está, tendría de pedir si se ha de eliminar, y borrarlo, así como el terminal que tenga»
+    if (d.instalat) { $('ja').hidden = false; $('cos').hidden = true; $('jaq').textContent = (NOMS[d.prog] || '') + ' · ' + String(d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, ''); }
   });
 }
-function tria(p) { prog = p; document.querySelectorAll('.progs button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === p); }); }
-document.querySelectorAll('.progs button').forEach(function (b) { b.onclick = function () { tria(b.dataset.p); }; });
-document.getElementById('bi').onclick = function () {
-  var web = D && D.domini ? D.domini : document.getElementById('altra').value.trim();
-  var e = document.getElementById('err'); e.textContent = '';
-  if (!web) { e.textContent = 'Escriu la web.'; return; } if (!prog) { e.textContent = 'Tria TPV, Obrador o Oficina.'; return; }
-  var b = this; b.disabled = true; b.textContent = 'Instal·lant...';
-  api().instalar({ web: web, prog: prog, acces: document.getElementById('acc').checked }).then(function (x) {
-    if (x && x.ok) { location.href = x.url; return; }
-    e.textContent = (x && x.error) || 'No s\'ha pogut instal·lar.'; b.disabled = false; b.textContent = 'Instal·lar i entrar';
+$('btornar').onclick = function () { $('ja').hidden = true; $('cos').hidden = false; };
+$('belim').onclick = function () {
+  pregunta('¿Eliminar el programa de este ordenador, con el terminal que tiene guardado?').then(function (si) {
+    if (!si) return;
+    $('ja').hidden = true; $('bi').textContent = 'Eliminando...';
+    api().desinstalar().then(function (x) { $('bi').textContent = x && x.ok ? 'Programa eliminado. Se cierra...' : ''; if (!(x && x.ok)) $('err').textContent = (x && x.error) || 'No se ha podido eliminar.'; });
   });
 };
+document.querySelectorAll('.progs button').forEach(function (b) { b.onclick = function () {
+  if (ocupat) return;
+  var p = b.dataset.p, web = D && D.domini ? D.domini : $('altra').value.trim(); $('err').textContent = '';
+  if (!web) { $('err').textContent = 'Escribe la web.'; return; }
+  document.querySelectorAll('.progs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+  pregunta(NOMS[p] + ', ¿es correcto?').then(function (si) {
+    if (!si) { b.classList.remove('on'); return; }
+    ocupat = true; $('bi').textContent = 'Instalando...';
+    api().instalar({ web: web, prog: p, acces: true }).then(function (x) {
+      if (x && x.ok) { location.href = x.url; return; }
+      $('err').textContent = (x && x.error) || 'No se ha podido instalar.'; $('bi').textContent = ''; ocupat = false;
+    });
+  });
+}; });
 comenca();
 </script></body></html>"""
 
