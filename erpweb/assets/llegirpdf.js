@@ -225,8 +225,10 @@
       var d = x.dades || {}, n = function (v) { var f = parseFloat(v); return isNaN(f) ? 0 : f; };
       var lin = (d.linies || []).map(function (l) {
         var can = n(l.quantitat), pre = n(l.preu), imp = n(l.import), dto = n(l.dte), pv = n(l.punt_verd);
-        if (!(can > 0) || !(pre > 0)) { can = 1; pre = imp; dto = 0; pv = 0; }
-        return { ref: String(l.referencia || ''), des: String(l.descripcio || '').replace(/\s+/g, ' ').trim(), can: can, pre: pre, dto: dto, pv: pv, imp: imp, iva: n(l.iva) };
+        var uni = n(l.caixes), env = n(l.unitats_caixa);   // 2.375 (l'usuari): caixes i envàs
+        if (!(can > 0) && uni > 0 && env > 0) can = uni * env;
+        if (!(can > 0) || !(pre > 0)) { can = 1; pre = imp; dto = 0; pv = 0; uni = 0; env = 0; }
+        return { ref: String(l.referencia || ''), des: String(l.descripcio || '').replace(/\s+/g, ' ').trim(), uni: uni > 0 ? uni : '', env: env > 0 ? env : '', can: can, pre: pre, dto: dto, pv: pv, imp: imp, iva: n(l.iva) };
       });
       var dt = /^\d{4}-\d{2}-\d{2}$/.test(d.data_factura || '') ? d.data_factura : data(d.data_factura || '');
       var text = JSON.stringify({ nif_proveidor: d.nif_proveidor, nom_proveidor: d.nom_proveidor, numero_factura: d.numero_factura, data_factura: d.data_factura, total: d.total, linies: d.linies, model: d._model, tokens: d._tokens }, null, 2);
@@ -267,7 +269,7 @@
           var ls2 = lin.map(function (l) {
             var a = articleDe(l, x, usades); if (a) { ambArt++; if (a.com === 'art') dubte++; }
             var iva = l.iva != null && l.iva !== '' ? l.iva : (a ? a.iva : '');   // l'IVA de la factura mana; si no en diu, el de l'article
-            return { art: a ? a.art : '', numc: a && a.num ? a.num : '', des: String(a ? a.des : l.des).slice(0, 35), can: l.can, pre: l.pre, dto: l.dto, pv: l.pv || 0, iva: iva, _sense: !a, _clau: clauDe(l.des), _ref: l.ref || '',
+            return { art: a ? a.art : '', numc: a && a.num ? a.num : '', des: String(a ? a.des : l.des).slice(0, 35), uni: l.uni != null ? l.uni : '', env: l.env != null ? l.env : '', can: l.can, pre: l.pre, dto: l.dto, pv: l.pv || 0, iva: iva, _sense: !a, _clau: clauDe(l.des), _ref: l.ref || '',
                      _com: a ? a.com : '', _pdes: l.des, _fila: a && a.num ? filaDe(x, a.art, a.num) : null };
           });
           var trs = ls2.length ? c.posaLinies(ls2) : [];

@@ -340,7 +340,7 @@ $fila = function (int $i, array $l) use ($bloc, $fv, $pacs): string {
     $tr = $pc ? '<tr data-pac="' . h((string)(float)$pc['art_pvf']) . '" data-pacd="' . h((string)$pc['art_fec1']) . '" data-paca="' . h((string)$pc['art_fec2']) . '">' : '<tr>';
     return $tr . $in('art', 'n art', $codi, 10, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 30, ' maxlength="35"')
          . $in('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $in('env', 'n env', $fv($l['lin_env'] ?? '', 2), 6) . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8)
-         . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 3), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5) . $in('pv', 'n pv', ($l['lin_pv'] ?? '') === '' || $l['lin_pv'] === null ? '' : rtrim(rtrim(number_format((float)$l['lin_pv'], 5, '.', ''), '0'), '.'), 7)
+         . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 3), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5) . $in('pv', 'n pv', ($l['lin_pv'] ?? '') === '' || $l['lin_pv'] === null ? '' : rtrim(rtrim(number_format((float)$l['lin_pv'], 5, '.', ''), '0'), '.'), 10)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . $in('alm', 'n', (string)($l['lin_alm'] ?? ''), 3, ' tabindex="-1"') . $in('ten', 'n', (string)($l['lin_ten'] ?? ''), 4, ' tabindex="-1"') . '</tr>';
 };
 foreach ($lin as $i => $l) echo $fila($i, $l);

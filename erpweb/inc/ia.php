@@ -80,10 +80,13 @@ function ia_llegir_factura(string $pdf, string $mime = 'application/pdf'): array
             'data_factura' => $txt + ['description' => 'Data del document en format AAAA-MM-DD. Buit si no hi és.'],
             'total' => $num + ['description' => 'Total del document amb IVA (el que s\'ha de pagar).'],
             'linies' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false,
-                'required' => ['referencia', 'descripcio', 'quantitat', 'preu', 'dte', 'punt_verd', 'import', 'iva'],
+                'required' => ['referencia', 'descripcio', 'caixes', 'unitats_caixa', 'quantitat', 'preu', 'dte', 'punt_verd', 'import', 'iva'],
                 'properties' => [
                     'referencia' => $txt + ['description' => 'Codi o referència de l\'article del proveïdor. Buit si no n\'hi ha.'],
                     'descripcio' => $txt,
+                    // 2.375 (l'usuari): caixes i envàs (unitats per caixa) a les seves columnes
+                    'caixes' => $num + ['description' => 'Nombre de caixes o paquets (p. ex. «2 CAJA» → 2). 0 si el document no en parla.'],
+                    'unitats_caixa' => $num + ['description' => 'Unitats per caixa o envàs (columna U/C, «C/24» → 24). 0 si el document no en parla.'],
                     'quantitat' => $num + ['description' => 'Unitats totals. Si el document dona caixes i unitats per caixa (p. ex. «2 CAJA 6» o columna U/C), quantitat = caixes × unitats per caixa.'],
                     'preu' => $num + ['description' => 'Preu per unitat sense IVA. Si el descompte és un import per unitat (no un %), posa aquí el PREU NET.'],
                     'dte' => $num + ['description' => 'Descompte de la línia en %. 0 si no n\'hi ha o si ja és dins del preu net.'],

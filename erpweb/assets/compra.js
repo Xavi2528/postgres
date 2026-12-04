@@ -173,7 +173,7 @@
     var fetes = [];
     ls.forEach(function (l) {
       var tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix(); fetes.push(tr);
-      fixa(tr, 'art', l.art != null && l.art !== '' && l.numc ? l.art + '/' + l.numc : l.art); fixa(tr, 'des', l.des); fixa(tr, 'uni', l.uni == null ? '' : num(l.uni)); fixa(tr, 'env', f(l.env, 2)); fixa(tr, 'can', f(l.can, 3)); fixa(tr, 'pre', f(l.pre, 3));
+      fixa(tr, 'art', l.art != null && l.art !== '' && l.numc ? l.art + '/' + l.numc : l.art); fixa(tr, 'des', l.des); fixa(tr, 'uni', l.uni == null || l.uni === '' ? '' : num(l.uni)); fixa(tr, 'env', f(l.env, 2)); fixa(tr, 'can', f(l.can, 3)); fixa(tr, 'pre', f(l.pre, 3));
       fixa(tr, 'dto', num(l.dto) ? f(l.dto, 2) : ''); fixa(tr, 'pv', num(l.pv) ? String(Math.round(num(l.pv) * 100000) / 100000) : ''); fixa(tr, 'iva', l.iva == null ? '' : num(l.iva)); fixa(tr, 'alm', l.alm); fixa(tr, 'ten', l.ten);
       recalcula(tr);
     });
