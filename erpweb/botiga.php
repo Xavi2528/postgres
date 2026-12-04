@@ -298,7 +298,7 @@ foreach ([['🛠️', 'Utilitat 1'], ['🧰', 'Utilitat 2']] as [$ic, $tx]) echo
 <dialog id="ts" class="botpop"><div class="bptit"><b><?= h(t('Subcompta')) ?></b><button type="button" class="bptanca"><?= h(t('Tancar')) ?></button></div><div class="bpcos"><div class="dues"><div>
   <div class="rej"><table><thead><tr><th><?= h(t('Grup Caixa')) ?></th><th><?= h(t('Subcompta (700)')) ?></th><th></th></tr></thead><tbody>
 <?php $i = 0; foreach (array_merge($filSub, [[], [], []]) as $r): ?>
-   <tr><td><?= bot_sel("sub[$i][cod]", $grupsCaixa, $r['g_cod'] ?? '') ?></td><td><input name="sub[<?= $i ?>][cv]" value="<?= h((string)($r['g_cv'] ?? '')) ?>" maxlength="9" inputmode="numeric" style="width:11ch"></td><td><?= bot_x("sub[$i][x]") ?></td></tr>
+   <tr><td><?= bot_sel("sub[$i][cod]", $grupsCaixa, $r['g_cod'] ?? '') ?></td><td><input name="sub[<?= $i ?>][cv]" value="<?= h((string)($r['g_cv'] ?? '')) ?>" maxlength="9" inputmode="numeric" style="width:11ch" data-subcta></td><td><?= bot_x("sub[$i][x]") ?></td></tr>
 <?php $i++; endforeach; ?>
   </tbody></table></div>
  </div><div>

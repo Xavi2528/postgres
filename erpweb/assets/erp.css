@@ -11,6 +11,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 input,select{font:inherit;padding:3px 6px;border:1px solid #bdb4a2;border-radius:4px;background:#fff;color:var(--ink);max-width:100%}
 input[readonly]{background:#f3f0ea}
 input.n{text-align:right;font-variant-numeric:tabular-nums}
+/* 2.374 (l'usuari): «revisa a tot arreu que les subcomptes tinguin al menys 10 dígits» → tot camp de subcompta hi cap sencer (10 xifres + marge) */
+input[data-cerca="subctes"],input[data-subcta],input[name="art_cta"],input[name="g_ctd"],input[name="g_par"],input[name="em_cta"],input[name="tq_em_cta"],input[name="cli_con"]{min-width:calc(10ch + 18px);font-variant-numeric:tabular-nums}
 
 /* Barra de título, menús, iconos, estado */
 header.titol{display:flex;align-items:center;gap:14px;background:var(--ac);color:#fff;padding:5px 12px}

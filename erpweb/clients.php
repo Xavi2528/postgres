@@ -112,7 +112,7 @@ finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, no
 <?php if ($f): ?>
    <?= f_dat('cli_al', 'Data Alta', $f) ?><?= f_dat('cli_baj', 'Data Baixa', $f) ?></div>
   <div class="fila"><?= f_txt('cli_raz', 'Raó Social', $f, 40, 36, $altaNova ? ' autofocus required' : '') ?></div>
-  <div class="fila"><?= f_txt('cli_nom', 'Nom', $f, 40, 36) ?><?= f_txt('cli_dni', 'NIF', $f, 12, 12) ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 10) ?></div>
+  <div class="fila"><?= f_txt('cli_nom', 'Nom', $f, 40, 36) ?><?= f_txt('cli_dni', 'NIF', $f, 12, 12) ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 10, ' data-subcta') ?></div>
   <div class="fila"><?= f_txt('cli_per', 'Contacte', $f, 25, 36) ?><?= f_sel('cli_cen', 'Centre Cost', $f, f_opciones('gcentro')) ?></div>
   <div class="fila"><?= f_txt('cli_dom', 'Domicili', $f, 40, 36) ?><?= f_txt('cli_noi', 'ROI (Nº Op. Intracomunitari)', $f, 20, 16) ?></div>
   <div class="fila"><?= f_txt('cli_pob', 'Població', $f, 40, 36) ?><?= f_txt('cli_cpo', 'C.Postal', $f, 5, 6) ?><?= f_txt('cli_pro', 'Província', $f, 30, 18) ?></div>

@@ -102,7 +102,7 @@ finestra_cerca('Cercar proveïdor', 'api.php?f=proveidors', 'proveidors.php?c=',
   <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input id="codi" value="<?= $f && !$buida ? h($f['g_cod']) : '' ?>" inputmode="numeric" class="n" style="width:8ch" data-anar="proveidors.php?c=" title="<?= h(t('Escriu un codi i prem Enter')) ?>"<?= $f && !$buida ? '' : ' autofocus' ?>></label>
 <?php if ($f): ?>
    <?= f_dat('g_al', 'Data Alta', $f) ?><?= f_dat('g_baj', 'Data Baixa', $f) ?></div>
-  <div class="fila"><?= f_txt('g_des', 'Raó Social', $f, 40, 36, $altaNova ? ' autofocus required' : '') ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 10) ?></div>
+  <div class="fila"><?= f_txt('g_des', 'Raó Social', $f, 40, 36, $altaNova ? ' autofocus required' : '') ?><?= f_txt('cli_con', 'Subcompta', $f, 9, 10, ' data-subcta') ?></div>
   <div class="fila"><?= f_txt('g_nom', 'Nom', $f, 40, 36) ?><?= f_txt('g_dni', 'CIF', $f, 12, 12) ?></div>
   <div class="fila"><?= f_txt('g_dom', 'Domicili', $f, 40, 36) ?><?= f_txt('g_per', 'Contacte', $f, 30, 30) ?></div>
   <div class="fila"><?= f_txt('g_pob', 'Població', $f, 40, 36) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>
