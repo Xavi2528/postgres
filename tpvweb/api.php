@@ -1060,6 +1060,98 @@ if ($a === 'enc_cerca') {
     json_out(q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe FROM t71enc e
                 WHERE ($w) AND (e.tpv_tic IS NULL OR e.tpv_tic = '') AND e.tpv_fec >= ? ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 40", $p));
 }
+// ENCÀRRECS WEB D'ALTRES BOTIGUES (TPV 4.03, 05/12/2026). L'usuari: «si hi ha alguna modificació, passa per qualsevol botiga
+// nostra per pagar o modificar amb el número d'encàrrec». Les taules de la base de l'Oficina porten tienda + any: des de la mateixa
+// connexió (mateix servidor) s'arriba a les de les altres botigues amb `base`.taula. Cobrar aquí = diners a compte de l'encàrrec
+// (la botiga que el lliura ja ho descompta); Portar aquí = passa a ser un encàrrec d'aquesta botiga (per modificar-lo o recollir-lo aquí).
+function encw_base(): string {
+    if (empty($_SESSION['en_empresa'])) throw new RuntimeException("Aquesta botiga no treballa amb l'Oficina.");
+    $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) throw new RuntimeException("Aquesta botiga no treballa amb l'Oficina.");
+    return $B;
+}
+function encw_botiga(string $B, int $t): string {
+    try { $n = trim((string)(q1("SELECT em_nom FROM `$B`.t49ten WHERE em_cod = ? LIMIT 1", [$t])['em_nom'] ?? '')); } catch (Throwable $e) { $n = ''; }
+    return $n !== '' ? $n : 'Botiga ' . $t;
+}
+if ($a === 'encw_cerca') {
+    $s = trim((string)($_GET['q'] ?? '')); if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
+    try { $B = encw_base(); } catch (Throwable $e) { json_out([]); }
+    $t = (int)($_SESSION['tienda_cod'] ?? 0);
+    if (preg_match('/^(?:ENC\s*)?(\d{1,4})\s*[-\/ ]\s*(\d{1,7})$/i', $s, $m)) { $w = 'w.tienda = ? AND w.tpv_doc = ?'; $p = [(int)$m[1], (int)$m[2]]; }   // concepte del Bizum «ENC 1-57»
+    else {
+        $w = 'e.tpv_nomc LIKE ?'; $p = ['%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%'];
+        $dig = preg_replace('/\D/', '', $s);
+        if (strlen($dig) >= 3) { $w .= " OR REPLACE(COALESCE(e.tpv_tel, ''), ' ', '') LIKE ?"; $p[] = '%' . $dig . '%'; }
+        if (ctype_digit($s)) { $w .= ' OR w.tpv_doc = ?'; $p[] = (int)$s; }
+    }
+    try {
+        $r = q("SELECT w.tienda, w.`any`, w.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, e.tpv_des1 obs
+                FROM `$B`.web_enc w JOIN `$B`.t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc
+                WHERE w.tienda <> ? AND (e.tpv_tic IS NULL OR e.tpv_tic = '') AND e.tpv_fec >= ? AND ($w) ORDER BY e.tpv_fec, e.tpv_hor, w.tpv_doc LIMIT 20",
+               array_merge([$t, date('Y-m-d', strtotime('-7 days'))], $p));
+    } catch (Throwable $e) { error_log('tpvweb encw_cerca: ' . $e->getMessage()); json_out([]); }
+    foreach ($r as &$x) $x['bn'] = encw_botiga($B, (int)$x['tienda']); unset($x);
+    json_out($r);
+}
+if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    try { $B = encw_base(); } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 400); }
+    $t = (int)($_SESSION['tienda_cod'] ?? 0); $tO = (int)($in['tienda'] ?? 0); $yO = (int)($in['any'] ?? 0); $dO = (int)($in['doc'] ?? 0);
+    if ($tO < 1 || $tO === $t || !$yO || !$dO) json_out(['error' => 'Encàrrec no vàlid.'], 400);
+    $caj = q1('SELECT g_cod, g_des FROM t13tra WHERE g_cod = ?', [(int)($in['cajero'] ?? 0)]); if (!$caj) json_out(['error' => 'Tria el caixer.'], 400);
+    $aqui = encw_botiga($B, $t); $alla = encw_botiga($B, $tO);
+    if ($a === 'encw_cobrar') {
+        $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hi ha cap Z obert.'], 500);
+        $fc = (int)($in['cobro'] ?? 0); $tip = null; $cob = null;
+        if ($fc === 0) { $tip = q1('SELECT g_cod, g_des FROM t41tip WHERE g_enc = 1 AND g_tip = 0 ORDER BY g_cod LIMIT 1');
+            if (!$tip) json_out(['error' => 'Falta un tipus de moviment d\'entrada marcat per a encàrrecs (Funcions → Tipus moviments).'], 500); }
+        else { $cob = q1('SELECT g_cod, g_des, g_cli, g_tip, g_val FROM t41tip WHERE g_cod = ? AND g_cobt = 1', [$fc]);
+            if (!$cob || (int)$cob['g_val'] === 1 || (int)$cob['g_cod'] === 1 || (int)$cob['g_cli'] === 1) json_out(['error' => 'Forma de pagament no vàlida per a aquest cobrament.'], 400); }
+        $pdo = db(); $pdo->beginTransaction();
+        try {
+            $e = q1("SELECT tpv_tot, tpv_efe, tpv_tic, tpv_nomc FROM `$B`.t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ? FOR UPDATE", [$tO, $yO, $dO]);
+            if (!$e || trim((string)$e['tpv_tic']) !== '') throw new RuntimeException("Aquest encàrrec ja s'ha recollit o no existeix.");
+            $falta = round((float)$e['tpv_tot'] - (float)$e['tpv_efe'], 2);
+            if ($falta <= 0.004) throw new RuntimeException('Aquest encàrrec ja està pagat.');
+            ex("UPDATE `$B`.t71enc SET tpv_efe = tpv_tot, tpv_des1 = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ?",
+               [mb_substr('WEB · PAGAT A ' . mb_strtoupper($aqui), 0, 36), $tO, $yO, $dO]);
+            ex("UPDATE `$B`.web_enc SET pagat = ?, pagat_per = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ? AND pagat IS NULL", [date('Y-m-d H:i:s'), mb_substr('Botiga ' . $aqui, 0, 40), $tO, $yO, $dO]);
+            $nomc = mb_substr((string)$e['tpv_nomc'], 0, 30); $txt = mb_substr('ENC WEB ' . $tO . '-' . $dO . ' ' . $nomc, 0, 30);
+            if ($tip) ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                         [$z, null, date('Y-m-d'), date('G:i'), (int)$tip['g_cod'], mb_substr((string)$tip['g_des'], 0, 20), $txt, $falta, 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 0]);
+            else ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    [$z, null, date('Y-m-d'), date('G:i'), (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), $txt, $falta, 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$cob['g_tip'], 'T']);
+            $pdo->commit();
+        } catch (RuntimeException $x) { $pdo->rollBack(); json_out(['error' => $x->getMessage()], 409); }
+        catch (Throwable $x) { $pdo->rollBack(); error_log('tpvweb encw_cobrar: ' . $x->getMessage()); json_out(['error' => "No s'ha pogut cobrar: " . err_msg($x)], 500); }
+        json_out(['ok' => true, 'imp' => $falta, 'alla' => $alla]);
+    }
+    // PORTAR AQUÍ: la capçalera i les línies passen a aquesta botiga i any amb el número següent d'aquí
+    $pdo = db(); $pdo->beginTransaction();
+    try {
+        $v = q1('SELECT @tienda t, @any y'); $yA = (int)($v['y'] ?? 0); if ((int)($v['t'] ?? 0) !== $t || $yA < 2000) throw new RuntimeException('La sessió no té botiga: torna a entrar.');
+        $e = q1("SELECT * FROM `$B`.t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ? FOR UPDATE", [$tO, $yO, $dO]);
+        if (!$e || trim((string)$e['tpv_tic']) !== '') throw new RuntimeException("Aquest encàrrec ja s'ha recollit o no existeix.");
+        if (!q1("SELECT 1 x FROM `$B`.web_enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$tO, $yO, $dO])) throw new RuntimeException('Només es poden portar els encàrrecs fets per internet.');
+        $nou = (int)(q1("SELECT MAX(tpv_doc) m FROM `$B`.t71enc WHERE tienda = ? AND `any` = ? FOR UPDATE", [$t, $yA])['m'] ?? 0) + 1;
+        $ls = q("SELECT * FROM `$B`.t71encl WHERE tienda = ? AND `any` = ? AND tpv_doc = ? ORDER BY tpv_num", [$tO, $yO, $dO]);
+        $ins = function (string $taula, array $r) use ($B): void {
+            $c = array_keys($r); foreach ($c as $k) if (!preg_match('/^[A-Za-z0-9_]+$/', $k)) throw new RuntimeException('Columna no vàlida.');
+            ex("INSERT INTO `$B`.$taula (`" . implode('`, `', $c) . '`) VALUES (' . implode(',', array_fill(0, count($c), '?')) . ')', array_values($r));
+        };
+        $e['tienda'] = $t; $e['any'] = $yA; $e['tpv_doc'] = $nou; $ins('t71enc', $e);
+        foreach ($ls as $l) { $l['tienda'] = $t; $l['any'] = $yA; $l['tpv_doc'] = $nou; $ins('t71encl', $l); }
+        ex("DELETE FROM `$B`.t71encl WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$tO, $yO, $dO]);
+        ex("DELETE FROM `$B`.t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$tO, $yO, $dO]);
+        ex("DELETE FROM `$B`.web_enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$t, $yA, $nou]);   // si en quedava un de vell amb aquest número
+        ex("UPDATE `$B`.web_enc SET tienda = ?, `any` = ?, tpv_doc = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$t, $yA, $nou, $tO, $yO, $dO]);
+        $pdo->commit();
+    } catch (RuntimeException $x) { $pdo->rollBack(); json_out(['error' => $x->getMessage()], 409); }
+    catch (Throwable $x) { $pdo->rollBack(); error_log('tpvweb encw_portar: ' . $x->getMessage()); json_out(['error' => "No s'ha pogut portar: " . err_msg($x)], 500); }
+    try { registre_tpv('encw_portar', "de botiga $tO nº $dO a botiga $t nº $nou", (int)$caj['g_cod']); } catch (Throwable $x) {}
+    json_out(['ok' => true, 'doc' => $nou, 'fec' => (string)$e['tpv_fec'], 'alla' => $alla]);
+}
 if ($a === 'enc_lista') {
     $todos = !empty($_GET['todos']);
     $w = $todos ? '' : ' AND e.tpv_fec >= ?';

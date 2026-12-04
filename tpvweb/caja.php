@@ -1147,14 +1147,55 @@ async function encKbBusca() {
     const r = await api('enc_cerca', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'cerca') return;
     $('encKbR').innerHTML = r.length ? r.map(e => `<button type="button" data-ed="${e.doc}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${esc(e.n || '')} <small>nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (a compte ' + es(+e.efe) + ')' : ''}</small></button>`).join('')
       : '<p class="mut">Cap encàrrec pendent amb això.</p>';
+    encwPinta(q, t);
     return;
   }
   const r = await api('clientes', '&q=' + encodeURIComponent(q)); if (!r || t !== encKbN || encKbM !== 'nom') return;
   $('encKbR').innerHTML = r.length ? r.map(c => `<button type="button" data-cf="${esc(JSON.stringify(c))}">${esc(c.n)} <small>#${c.c}${c.tel ? ' · ' + esc(c.tel) : ''}</small></button>`).join('')
     : '<p class="mut">Cap client: prem VARIS per posar aquest nom sense fitxa.</p>';
 }
+// TPV 4.03 (l'usuari: «si hi ha alguna modificació, passa per qualsevol botiga nostra per pagar o modificar amb el número d'encàrrec»):
+// a la LUPA també surten els encàrrecs WEB d'altres botigues (pel nº, «ENC 1-57», el nom o el telèfon) → COBRAR AQUÍ o PORTAR-LO AQUÍ
+let encW = [];
+async function encwPinta(q, t) {
+  const r = await api('encw_cerca', '&q=' + encodeURIComponent(q)); if (!r || !r.length || t !== encKbN || encKbM !== 'cerca') return;
+  encW = r;
+  $('encKbR').insertAdjacentHTML('beforeend', '<p class="mut" style="margin:12px 0 4px"><b>🌐 Encàrrecs per internet d\'altres botigues</b></p>'
+    + r.map((e, i) => `<button type="button" data-ew="${i}"><b>${esc(fDMY(e.f))}${e.h ? ' ' + esc(e.h) : ''}</b> ${esc(e.n || '')} <small>🏪 ${esc(e.bn)} · nº ${e.doc}${e.tel ? ' · ' + esc(e.tel) : ''} · ${es(+e.t)} €${+e.efe > 0 ? ' (pagat ' + es(+e.efe) + ')' : ''}</small></button>`).join(''));
+}
+function triaOp(tit, l) {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = '60';
+    m.innerHTML = '<div class="box" style="max-width:560px"><h2 style="margin-top:0;white-space:pre-line">' + esc(tit) + '</h2>'
+      + l.map(f => `<button type="button" class="mrow" data-f="${f.c}" style="font-size:19px;padding:14px;margin:6px 0;width:100%;text-align:left">${esc(f.d)}</button>`).join('')
+      + '<p><button type="button" class="sec" data-f="x" style="font-size:18px;padding:10px 18px">Cancel·lar</button></p></div>';
+    document.body.appendChild(m);
+    m.onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; m.remove(); res(b.dataset.f === 'x' ? null : +b.dataset.f); };
+  });
+}
+async function encwAccio(w) {
+  const falta = r2(+w.t - (+w.efe || 0));
+  const op = await triaOp('🌐 Encàrrec per internet nº ' + w.doc + ' · ' + (w.n || '') + '\n🏪 Es recull a ' + w.bn + ' el ' + fDMY(w.f) + (w.h ? ' ' + w.h : '') + ' · ' + es(+w.t) + ' €',
+    (falta > 0 ? [{c: 1, d: '💶 COBRAR AQUÍ ' + es(falta) + ' € (el recull a ' + w.bn + ')'}] : [])
+      .concat([{c: 2, d: '🏪 PORTAR-LO A AQUESTA BOTIGA (per modificar-lo o recollir-lo aquí)'}]));
+  if (!op) return;
+  if (!cajero) { await avis('Tria primer el caixer.'); return; }
+  if (op === 1) {
+    const f = await triaOp('Com paga ' + es(falta) + ' €?', [{c: 0, d: '💶 EFECTIU'}].concat(D.cobros.filter(c => +c.val !== 1 && +c.c !== 1 && +c.cli !== 1).map(c => ({c: +c.c, d: '💳 ' + c.n}))));
+    if (f === null) return;
+    const j = await apiPost('encw_cobrar', {tienda: +w.tienda, any: +w.any, doc: +w.doc, cajero: cajero.c, cobro: f});
+    if (!j || j.error) { await avis((j && j.error) || 'No s\'ha pogut cobrar.'); return; }
+    await avis('✔ Cobrat ' + es(j.imp) + ' €.\nL\'encàrrec nº ' + w.doc + ' queda pagat: a ' + j.alla + ' ja no l\'han de cobrar.'); encKbBusca(); return;
+  }
+  if (!await siNo('Portar l\'encàrrec nº ' + w.doc + ' de ' + w.bn + ' a aquesta botiga?\nTindrà un número nou d\'aquí, i es recollirà aquí.')) return;
+  const j = await apiPost('encw_portar', {tienda: +w.tienda, any: +w.any, doc: +w.doc, cajero: cajero.c});
+  if (!j || j.error) { await avis((j && j.error) || 'No s\'ha pogut portar.'); return; }
+  $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(j.doc);
+  await avis('✔ Ara és l\'encàrrec nº ' + j.doc + ' d\'aquesta botiga (abans nº ' + w.doc + ' de ' + j.alla + ').\nJa el pots modificar o recollir aquí.');
+}
 $('encKbQ').addEventListener('input', () => { if (encKbM === 'nom' || encKbM === 'cerca') { clearTimeout(encKbTm); encKbTm = setTimeout(encKbBusca, 250); } });
 $('encKbR').onclick = e => {
+  const ew = e.target.closest('[data-ew]'); if (ew) { encwAccio(encW[+ew.dataset.ew]); return; }
   const ed = e.target.closest('[data-ed]');                      // un encàrrec trobat: s'obre el seu dia amb ell marcat
   if (ed) { $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(+ed.dataset.ed); return; }
   const f = e.target.closest('[data-cf]'); if (!f) return; const c = JSON.parse(f.dataset.cf);
