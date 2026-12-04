@@ -227,6 +227,8 @@
         var can = n(l.quantitat), pre = n(l.preu), imp = n(l.import), dto = n(l.dte), pv = n(l.punt_verd);
         var uni = n(l.caixes), env = n(l.unitats_caixa);   // 2.375 (l'usuari): caixes i envàs
         if (!(can > 0) && uni > 0 && env > 0) can = uni * env;
+        // 2.376 (l'usuari): preu per caixa → aquí es passa a preu per UNITAT (després, si la fila del proveïdor va per caixes, es torna a posar per caixa)
+        if (l.preu_per_caixa && pre > 0) { var upc = env > 0 ? env : (uni > 0 && can > 0 ? can / uni : 0); if (upc > 0) { pre = pre / upc; pv = pv / upc; } }
         if (!(can > 0) || !(pre > 0)) { can = 1; pre = imp; dto = 0; pv = 0; uni = 0; env = 0; }
         return { ref: String(l.referencia || ''), des: String(l.descripcio || '').replace(/\s+/g, ' ').trim(), uni: uni > 0 ? uni : '', env: env > 0 ? env : '', can: can, pre: pre, dto: dto, pv: pv, imp: imp, iva: n(l.iva) };
       });
@@ -269,14 +271,19 @@
           var ls2 = lin.map(function (l) {
             var a = articleDe(l, x, usades); if (a) { ambArt++; if (a.com === 'art') dubte++; }
             var iva = l.iva != null && l.iva !== '' ? l.iva : (a ? a.iva : '');   // l'IVA de la factura mana; si no en diu, el de l'article
-            return { art: a ? a.art : '', numc: a && a.num ? a.num : '', des: String(a ? a.des : l.des).slice(0, 35), uni: l.uni != null ? l.uni : '', env: l.env != null ? l.env : '', can: l.can, pre: l.pre, dto: l.dto, pv: l.pv || 0, iva: iva, _sense: !a, _clau: clauDe(l.des), _ref: l.ref || '',
-                     _com: a ? a.com : '', _pdes: l.des, _fila: a && a.num ? filaDe(x, a.art, a.num) : null };
+            var fila = a && a.num ? filaDe(x, a.art, a.num) : null;
+            // 2.376 (l'usuari): la fila del proveïdor amb «Càlcul per Caixes» → preu i punt verd per CAIXA (import = caixes × preu)
+            var env = +l.env || (fila ? +fila.cenv : 0) || 0, uni = l.uni != null && l.uni !== '' ? +l.uni : '', mu = !!(fila && +fila.mu && env > 0);
+            if (mu && !(uni > 0)) uni = Math.round(l.can / env * 1000) / 1000;
+            var k = mu ? env : 1;
+            return { art: a ? a.art : '', numc: a && a.num ? a.num : '', des: String(a ? a.des : l.des).slice(0, 35), uni: uni, env: env || '', can: l.can, pre: l.pre * k, dto: l.dto, pv: (l.pv || 0) * k, iva: iva, mu: mu ? 1 : 0,
+                     _preU: l.pre, _pvU: l.pv || 0, _sense: !a, _clau: clauDe(l.des), _ref: l.ref || '', _com: a ? a.com : '', _pdes: l.des, _fila: fila };
           });
           var trs = ls2.length ? c.posaLinies(ls2) : [];
           trs.forEach(function (tr, i) {
             var L = ls2[i];
             // 2.374 (l'usuari): el preu, el dte i el text del document queden a la línia (si es canvia l'article, manen els del document)
-            tr.dataset.pdfpre = (+L.pre).toFixed(3); tr.dataset.pdfdto = L.dto ? (+L.dto).toFixed(2) : ''; tr.dataset.pdfdes = String(L._pdes || '').slice(0, 40);
+            tr.dataset.pdfpre = String(Math.round(L._preU * 100000) / 100000); tr.dataset.pdfpv = String(Math.round(L._pvU * 100000) / 100000); tr.dataset.pdfdto = L.dto ? (+L.dto).toFixed(2) : ''; tr.dataset.pdfdes = String(L._pdes || '').slice(0, 40);
             tr.title = (M.prov || 'Proveïdor') + ': ' + (L._pdes || '');
             // VERD = trobat segur (codi del proveïdor, après d'abans o la mateixa línia de l'últim document): s'accepta tal qual.
             // TARONJA = trobat per semblança del nom: comprovar. GROC = no trobat: lupa per triar el nostre article (en desar, s'aprèn).
@@ -300,7 +307,7 @@
           });
           if (c.repassa) c.repassa();
           // total calculat: bases per IVA + quotes (sense R.Equiv. ni dte general)
-          var per = {}; ls2.forEach(function (l) { var k = +l.iva || 0; per[k] = (per[k] || 0) + Math.round((l.can * l.pre * (1 - (l.dto || 0) / 100) + l.can * (l.pv || 0)) * 100) / 100; });   // 2.374: amb el punt verd
+          var per = {}; ls2.forEach(function (l) { var k = +l.iva || 0; per[k] = (per[k] || 0) + Math.round((l.can * l._preU * (1 - (l.dto || 0) / 100) + l.can * (l._pvU || 0)) * 100) / 100; });   // 2.374: amb el punt verd
           var calc = 0; Object.keys(per).forEach(function (k) { var b = Math.round(per[k] * 100) / 100; calc += b + Math.round(b * k) / 100; }); calc = Math.round(calc * 100) / 100;
           var quadra = cap.total != null && Math.abs(calc - cap.total) <= 0.05;
           var files = [

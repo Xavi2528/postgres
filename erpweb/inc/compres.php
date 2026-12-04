@@ -11,21 +11,24 @@ function compra_actualitzar_costos(string $tc, string $tl, int $any, string $k):
     $cab = q1("SELECT alb_cli, alb_fec, alb_dto, alb_re FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]);
     if (!$cab) return;
     $prov = (int)$cab['alb_cli']; $fec = (string)$cab['alb_fec']; $dto = (float)($cab['alb_dto'] ?? 0); $re = !empty($cab['alb_re']);
-    foreach (q("SELECT lin_art, lin_numc, lin_can, lin_pre, lin_imp, lin_iva, lin_pv FROM `$tl` WHERE `any` = ? AND lin_clave = ? AND lin_art IS NOT NULL ORDER BY lin_num", [$any, $k]) as $l) {
+    foreach (q("SELECT lin_art, lin_numc, lin_uni, lin_can, lin_pre, lin_imp, lin_iva, lin_pv FROM `$tl` WHERE `any` = ? AND lin_clave = ? AND lin_art IS NOT NULL ORDER BY lin_num", [$any, $k]) as $l) {
         $art = (int)$l['lin_art']; $can = (float)$l['lin_can']; $imp = (float)$l['lin_imp'];
         if (!$art || $can == 0.0 || $imp == 0.0) continue;
         $num = (int)($l['lin_numc'] ?? 0);
-        $fila = $num ? q1('SELECT art_num, art_uc, art_uv, art_fec FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, $num])
-                     : q1('SELECT art_num, art_uc, art_uv, art_fec FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, $prov]);
+        $fila = $num ? q1('SELECT art_num, art_uc, art_uv, art_fec, art_mu FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, $num])
+                     : q1('SELECT art_num, art_uc, art_uv, art_fec, art_mu FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, $prov]);
         if (!$fila) continue;                                                       // sense fila del proveïdor: no hi ha conversió (l'alta es farà a part)
         if ($fila['art_fec'] && (string)$fila['art_fec'] > $fec) continue;          // ja hi ha una compra més nova
         // 2.374: l'import ja porta el punt verd (quantitat × P. Verd, com FACWIN): es treu aquí i es torna a sumar per unitat a sota
-        $imp -= $can * (float)($l['lin_pv'] ?? 0);
+        // 2.376: amb «Càlcul per Caixes» el preu i el punt verd són per CAIXA (import = caixes × ...): el cost surt igualment per unitat (import ÷ quantitat)
+        $uni = (float)($l['lin_uni'] ?? 0);
+        $pvTot = (!empty($fila['art_mu']) && $uni != 0.0 ? $uni : $can) * (float)($l['lin_pv'] ?? 0);
+        $imp -= $pvTot;
         $pv1 = $imp - $imp * $dto / 100;
         if ($re) { $iva = (float)$l['lin_iva']; $pv1 += $pv1 * $iva / 100;
                    $r = q1('SELECT tpcr FROM tiva WHERE tpci = ? LIMIT 1', [$iva]); $pv1 += $pv1 * (float)($r['tpcr'] ?? 0) / 100; }
-        $uc = (float)($fila['art_uc'] ?? 0) ?: 1.0; $uv = (float)($fila['art_uv'] ?? 0) ?: 1.0; $pv = (float)($l['lin_pv'] ?? 0);
-        $unic = round($uc * ($pv1 / $can), 5) + $pv; $univ = round($uv * ($pv1 / $can), 5) + $pv;
+        $uc = (float)($fila['art_uc'] ?? 0) ?: 1.0; $uv = (float)($fila['art_uv'] ?? 0) ?: 1.0; $pv = (float)($l['lin_pv'] ?? 0); $pvU = round($pvTot / $can, 6);
+        $unic = round($uc * ($pv1 / $can), 5) + $pvU; $univ = round($uv * ($pv1 / $can), 5) + $pvU;
         ex('UPDATE artprov SET art_en = ?, art_fec = ?, art_can = ?, art_pp = ?, art_cos = ? WHERE art_cod = ? AND art_num = ?',
            [(float)$l['lin_pre'], $fec, $can, $pv, $unic, $art, (int)$fila['art_num']]);
         ex('UPDATE articles SET art_pcom1 = art_pcom, art_cos1 = art_cos, art_req = ?, art_pcom = ?, art_cos = ? WHERE art_cod = ?', [$re ? 1 : 0, $unic, $univ, $art]);
@@ -34,6 +37,17 @@ function compra_actualitzar_costos(string $tc, string $tl, int $any, string $k):
 }
 
 // ---- 2.92 (l'usuari): furgonetes — assegurança (avís), factures de manteniment (facmc.alb_fur = matrícula) i càrregues de gasoil ----
+/** 2.376 (l'usuari, com FACWIN ART_MU): la fila del proveïdor té «Càlcul per Caixes» → el preu de compra és per caixa (import = caixes × preu). */
+function compra_fila_mu(int $art, ?int $num, int $prov): bool {
+    static $mem = [];
+    $k = "$art/" . ($num ?: 0) . "/$prov";
+    if (!array_key_exists($k, $mem)) {
+        $r = $num ? q1('SELECT art_mu FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, $num])
+                  : q1('SELECT art_mu FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, $prov]);
+        $mem[$k] = !empty($r['art_mu']);
+    }
+    return $mem[$k];
+}
 /** 2.374 (l'usuari): el P. Verd dels albarans de compra amb 6 decimals (Disterri: 0,00396), com les factures (facml) i les comandes. */
 function compra_pv_columna(): void {
     static $fet = false; if ($fet) return; $fet = true;

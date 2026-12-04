@@ -11,7 +11,9 @@
   function q(tr, c) { return tr.querySelector('.' + c); }
   function buida(tr) { return !q(tr, 'art').value.trim() && !q(tr, 'des').value.trim(); }
   // 2.374 (l'usuari, com FACWIN): l'import porta el punt verd (quantitat × P. Verd)
-  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var c = num(q(tr, 'can').value), i = c * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100) + c * num(q(tr, 'pv').value); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); pacte(tr); avisPactes(); }
+  // 2.376 (l'usuari, com FACWIN): fila amb «Càlcul per Caixes» (data-mu) → preu i punt verd per CAIXA: import = caixes × (preu + P. Verd)
+  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var c = num(q(tr, 'can').value), u = num(q(tr, 'uni').value); if (tr.dataset.mu === '1' && u && c) c = u;
+    var i = c * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100) + c * num(q(tr, 'pv').value); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); pacte(tr); avisPactes(); }
   // ---- 2.83 (l'usuari): preu net pactat de la fila del proveïdor. A les FACTURES: més car que el pactat → vermell (reclamar); més barat → verd ----
   function dataFra() { var f = form.querySelector('input[name="alb_fecf"]') || fec; return (f && f.value) || ''; }
   function pacte(tr) {
@@ -82,8 +84,15 @@
       if (d.pac) { tr.dataset.pac = d.pac.p; tr.dataset.pacd = d.pac.d || ''; tr.dataset.paca = d.pac.a || ''; } else { delete tr.dataset.pac; delete tr.dataset.pacd; delete tr.dataset.paca; }
       q(tr, 'des').value = d.des; q(tr, 'pre').value = d.pre.toFixed(3); q(tr, 'iva').value = d.iva; if (!q(tr, 'dto').value) q(tr, 'dto').value = d.dto ? d.dto.toFixed(2) : '';
       if (!q(tr, 'env').value && d.env) q(tr, 'env').value = d.env;
+      // 2.376: preu per caixa (Càlcul per Caixes de la fila) i el punt verd de la fila si la línia no en té
+      if (d.mu) { tr.dataset.mu = '1'; tr.title = form.dataset.msgCaixa || ''; } else delete tr.dataset.mu;
+      if (!q(tr, 'pv').value && d.pp && !tr.dataset.pdfpre) q(tr, 'pv').value = String(d.pp);
+      if (d.mu && !num(q(tr, 'uni').value) && num(q(tr, 'env').value) && num(q(tr, 'can').value)) q(tr, 'uni').value = Math.round(num(q(tr, 'can').value) / num(q(tr, 'env').value) * 1000) / 1000;
       // 2.81: línia llegida del PDF sense article: en triar-lo, la quantitat, el preu i el dte són els de la factura, no els de la fitxa
-      if (tr.dataset.pdfpre) { q(tr, 'pre').value = tr.dataset.pdfpre; q(tr, 'dto').value = tr.dataset.pdfdto || ''; tr.classList.remove('pdfsense', 'pdfdubte'); tr.classList.add('pdfok');
+      // 2.376: el preu del document es guarda per UNITAT (data-pdfpre); si la fila va per caixes, es passa a preu per caixa (× unitats per caixa)
+      if (tr.dataset.pdfpre) { var ux = d.mu && num(q(tr, 'env').value) ? num(q(tr, 'env').value) : 1;
+        q(tr, 'pre').value = (num(tr.dataset.pdfpre) * ux).toFixed(3); q(tr, 'pv').value = num(tr.dataset.pdfpv) ? String(Math.round(num(tr.dataset.pdfpv) * ux * 100000) / 100000) : '';
+        q(tr, 'dto').value = tr.dataset.pdfdto || ''; tr.classList.remove('pdfsense', 'pdfdubte'); tr.classList.add('pdfok');
         var lp = tr.querySelector('.lupapdf'); if (lp) lp.remove(); }   // 2.374: triat l'article, la línia queda en verd (en desar s'aprèn)
       recalcula(tr); var c = q(tr, 'can'); c.focus(); c.select();
     });
@@ -173,8 +182,10 @@
     var fetes = [];
     ls.forEach(function (l) {
       var tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix(); fetes.push(tr);
-      fixa(tr, 'art', l.art != null && l.art !== '' && l.numc ? l.art + '/' + l.numc : l.art); fixa(tr, 'des', l.des); fixa(tr, 'uni', l.uni == null || l.uni === '' ? '' : num(l.uni)); fixa(tr, 'env', f(l.env, 2)); fixa(tr, 'can', f(l.can, 3)); fixa(tr, 'pre', f(l.pre, 3));
+      fixa(tr, 'art', l.art != null && l.art !== '' && l.numc ? l.art + '/' + l.numc : l.art); fixa(tr, 'des', l.des); fixa(tr, 'uni', l.uni == null || l.uni === '' ? '' : num(l.uni)); fixa(tr, 'env', f(l.env, 2)); fixa(tr, 'can', f(l.can, 3));
+      var p4 = Math.round(num(l.pre) * 10000) / 10000; fixa(tr, 'pre', l.pre == null || l.pre === '' ? '' : (p4 === Math.round(p4 * 1000) / 1000 ? p4.toFixed(3) : String(p4)));   // 2.376: fins a 4 decimals (preu per unitat d'una caixa)
       fixa(tr, 'dto', num(l.dto) ? f(l.dto, 2) : ''); fixa(tr, 'pv', num(l.pv) ? String(Math.round(num(l.pv) * 100000) / 100000) : ''); fixa(tr, 'iva', l.iva == null ? '' : num(l.iva)); fixa(tr, 'alm', l.alm); fixa(tr, 'ten', l.ten);
+      if (l.mu) { tr.dataset.mu = '1'; tr.title = form.dataset.msgCaixa || ''; }   // 2.376: preu per caixa
       recalcula(tr);
     });
     enfoca(afegeix());

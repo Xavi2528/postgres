@@ -14,6 +14,7 @@ $t = in_array($_GET['t'] ?? '', ['alb', 'com', 'fac'], true) ? $_GET['t'] : 'alb
 $url = 'compra.php?t=' . $t;
 if ($t === 'fac') { require_once __DIR__ . '/inc/compres.php'; furgo_columnes(); }   // 2.92: furgoneta de les factures de manteniment (alb_fur)
 if ($t === 'alb') { require_once __DIR__ . '/inc/compres.php'; compra_pv_columna(); }   // 2.374: P. Verd amb 6 decimals
+require_once __DIR__ . '/inc/compres.php';   // 2.376: compra_fila_mu (preu per caixa)
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 if ($k === '' && isset($_GET['n'])) { $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $r = q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ?", [$any, $sn, (int)$_GET['n']]); $k = $r ? (string)$r['k'] : ''; }
 $msg = ''; $err = '';
@@ -98,10 +99,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             if ($art && $t !== 'com') { $ri = $numc ? q1('SELECT art_ir FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, $numc])
                                                : q1('SELECT art_ir FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY art_num LIMIT 1', [$art, (int)($_POST['alb_cli'] ?? 0)]);
                 $irpf = (float)($ri['art_ir'] ?? 0); }
-            $can = $N($l['can'] ?? 0); $pre = $N($l['pre'] ?? 0); $dl = $N($l['dto'] ?? 0); $pvl = round($N($l['pv'] ?? 0), 6);
-            // 2.374 (l'usuari, com FACWIN AlbCompra.pas): l'import de la línia porta el punt verd (quantitat × P. Verd)
-            $ls[] = ['num' => ++$n, 'art' => $art ?: null, 'numc' => $numc,'des' => mb_substr(trim((string)($l['des'] ?? '')), 0, 35), 'uni' => $N($l['uni'] ?? 0) ?: null, 'env' => $N($l['env'] ?? 0) ?: null, 'can' => $can, 'pre' => $pre,
-                     'dto' => $dl, 'pv' => $pvl ?: null, 'imp' => round($can * $pre * (1 - $dl / 100) + $can * $pvl, 2), 'iva' => $N($l['iva'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0),
+            $can = $N($l['can'] ?? 0); $pre = $N($l['pre'] ?? 0); $dl = $N($l['dto'] ?? 0); $pvl = round($N($l['pv'] ?? 0), 6); $uni = $N($l['uni'] ?? 0);
+            // 2.376 (l'usuari, com FACWIN AlbCompra.pas l.1204): fila amb «Càlcul per Caixes» → el preu (i el punt verd) és per CAIXA: import = caixes × preu
+            $mu = $art && $uni != 0.0 && $can != 0.0 && compra_fila_mu($art, $numc, $prov);
+            $base = $mu ? $uni : $can;
+            // 2.374 (l'usuari, com FACWIN): l'import de la línia porta el punt verd (quantitat × P. Verd)
+            $ls[] = ['num' => ++$n, 'art' => $art ?: null, 'numc' => $numc,'des' => mb_substr(trim((string)($l['des'] ?? '')), 0, 35), 'uni' => $uni ?: null, 'env' => $N($l['env'] ?? 0) ?: null, 'can' => $can, 'pre' => $pre,
+                     'dto' => $dl, 'pv' => $pvl ?: null, 'imp' => round($base * $pre * (1 - $dl / 100) + $base * $pvl, 2), 'iva' => $N($l['iva'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0),
                      'alm' => $almP ?: ((int)($l['alm'] ?? 0) ?: 1), 'ten' => (int)($l['ten'] ?? 0) ?: null, 'gru' => $a['art_gru'] ?? null,
                      'irpf' => $irpf, 'pdfk' => (string)($l['pdfk'] ?? ''), 'pdfref' => mb_substr(trim((string)($l['pdfref'] ?? '')), 0, 20)];   // 2.83: concepte del PDF d'on ve la línia (per aprendre'n l'article)
         }
@@ -252,6 +256,7 @@ if ($difs) {
   data-msg-altaart="<?= h(t('Donar d\'alta l\'article «%s» (de compra) per a aquest proveïdor?')) ?>" data-msg-altafet="<?= h(t('Article %s donat d\'alta. Quan puguis, completa\'n la fitxa (grup, subcomptes...).')) ?>"
   data-msg-pacte="<?= h(t('Pactat %p · Factura %f · Diferència %d')) ?>" data-msg-pacmes="<?= h(t('%n línies més cares que el pactat: %i € de més. Cal reclamar-ho al proveïdor.')) ?>"
   data-msg-pacmenys="<?= h(t('%n línies més barates que el pactat: %i €.')) ?>"
+  data-msg-caixa="<?= h(t('Preu per caixa (Càlcul per Caixes)')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
 <?php if ($t !== 'com' && $nou): require_once __DIR__ . '/inc/ia.php'; $esAlb = $t === 'alb'; ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" hidden data-ia="<?= ia_disponible() ? '1' : '' ?>" data-csrf="<?= h(csrf()) ?>" data-msg="<?= h(json_encode([
@@ -337,7 +342,8 @@ $fila = function (int $i, array $l) use ($bloc, $fv, $pacs): string {
     $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input name="' . $p . '[' . $c . ']" class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . $extra . '></td>';
     $codi = (string)($l['lin_art'] ?? '') . ((int)($l['lin_numc'] ?? 0) ? '/' . (int)$l['lin_numc'] : '');
     $pc = $pacs[$codi] ?? null;
-    $tr = $pc ? '<tr data-pac="' . h((string)(float)$pc['art_pvf']) . '" data-pacd="' . h((string)$pc['art_fec1']) . '" data-paca="' . h((string)$pc['art_fec2']) . '">' : '<tr>';
+    $mu = (int)($l['lin_art'] ?? 0) && compra_fila_mu((int)$l['lin_art'], (int)($l['lin_numc'] ?? 0) ?: null, (int)($l['lin_cli'] ?? 0));   // 2.376: preu per caixa
+    $tr = '<tr' . ($pc ? ' data-pac="' . h((string)(float)$pc['art_pvf']) . '" data-pacd="' . h((string)$pc['art_fec1']) . '" data-paca="' . h((string)$pc['art_fec2']) . '"' : '') . ($mu ? ' data-mu="1" title="' . h(t('Preu per caixa (Càlcul per Caixes)')) . '"' : '') . '>';
     return $tr . $in('art', 'n art', $codi, 10, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 30, ' maxlength="35"')
          . $in('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $in('env', 'n env', $fv($l['lin_env'] ?? '', 2), 6) . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8)
          . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 3), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5) . $in('pv', 'n pv', ($l['lin_pv'] ?? '') === '' || $l['lin_pv'] === null ? '' : rtrim(rtrim(number_format((float)$l['lin_pv'], 5, '.', ''), '0'), '.'), 10)

@@ -510,6 +510,9 @@ dialog.dpregunta.dpdf pre{max-height:40vh;overflow:auto;background:#f6f8fb;borde
 #linies tr.pdfsense td,#linies tr.pdfsense input{background:#fff3b0}
 /* 2.374 (l'usuari): línia llegida del document: VERD = article trobat (s'accepta), TARONJA = trobat per semblança (comprovar); lupa per triar el nostre article */
 #linies tr.pdfok td,#linies tr.pdfok input{background:#d7f5d9}
+/* 2.376: fila amb «Càlcul per Caixes»: el preu és per caixa */
+#linies tr[data-mu="1"] td:nth-child(6){position:relative}
+#linies tr[data-mu="1"] td:nth-child(6)::after{content:'/cx';position:absolute;right:1px;bottom:0;font-size:9px;color:#000;font-weight:700}
 #linies tr.pdfdubte td,#linies tr.pdfdubte input{background:#ffe0b8}
 #linies td .lupapdf{margin-left:3px;padding:1px 5px;border:1px solid #9fb3d6;border-radius:4px;background:#fff;color:#000;cursor:pointer;font-size:14px;line-height:1.3}
 dialog.dpregunta.dpdf{overflow:auto;max-height:92vh}

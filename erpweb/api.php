@@ -66,11 +66,13 @@ try {
             if (!$a) json_out(['error' => t('Aquest article no existeix.')]);
             // 2.83: la fila del proveïdor (art_num = lin_numc, com FACWIN): la triada; si no se'n diu cap, la primera d'aquest proveïdor
             $num = (int)($_GET['num'] ?? 0);
-            $ap = $prov ? q1('SELECT art_num, art_en, art_dto, art_des, art_cenv, art_pvf, art_fec1, art_fec2 FROM artprov WHERE art_cod = ? AND art_prov = ?' . ($num ? ' AND art_num = ?' : '') . ' ORDER BY (art_baj IS NOT NULL AND art_baj <= CURDATE()), art_num LIMIT 1',
+            $ap = $prov ? q1('SELECT art_num, art_en, art_dto, art_des, art_cenv, art_pvf, art_fec1, art_fec2, art_mu, art_pp FROM artprov WHERE art_cod = ? AND art_prov = ?' . ($num ? ' AND art_num = ?' : '') . ' ORDER BY (art_baj IS NOT NULL AND art_baj <= CURDATE()), art_num LIMIT 1',
                           $num ? [$art, $prov, $num] : [$art, $prov]) : null;
             if ($num && !$ap) json_out(['error' => sprintf(t("L'article %s no té la fila %s d'aquest proveïdor."), $art, $num)]);
             json_out(['ok' => 1, 'des' => (string)(($ap['art_des'] ?? '') ?: $a['art_des']), 'pre' => (float)($ap['art_en'] ?? $a['art_pcom'] ?? 0), 'dto' => (float)($ap['art_dto'] ?? 0),
                       'env' => (float)($ap['art_cenv'] ?? 0), 'iva' => (float)($a['tpci'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0), 'alm' => $a['art_alm'],
+                      // 2.376 (l'usuari, com FACWIN): «Càlcul per Caixes» de la fila (el preu és per caixa: import = caixes × preu) i el punt verd de la fila
+                      'mu' => !empty($ap['art_mu']) ? 1 : 0, 'pp' => (float)($ap['art_pp'] ?? 0),
                       'num' => $ap ? (int)$ap['art_num'] : null, 'pac' => $ap && (float)$ap['art_pvf'] > 0 ? ['p' => (float)$ap['art_pvf'], 'd' => $ap['art_fec1'], 'a' => $ap['art_fec2']] : null]);
         case 'proveidor':
             $c = q1('SELECT g_des, g_nom, g_dom, g_pob, g_dni, g_te1, g_req, g_mat, g_par FROM proveed WHERE g_cod = ?', [(int)($_GET['c'] ?? 0)]);
@@ -96,7 +98,7 @@ try {
         case 'pdf_arts':   // 2.81: articles del proveïdor (artprov) per reconèixer les línies del PDF: descripció del proveïdor i de l'article, preu i IVA
             // 2.83: una entrada per FILA del proveïdor (article/fila), amb el codi del proveïdor (Codi Article Fabricant, art_cfab) i el preu pactat
             $r = q("SELECT a.art_cod c, p.art_num n, COALESCE(p.art_cfab, '') cf, COALESCE(p.art_des, '') dp, a.art_des da, COALESCE(a.art_bar, '') bar, COALESCE(p.art_en, a.art_pcom, 0) + 0 pre, COALESCE(t.tpci, 0) + 0 iva,
-                           p.art_pvf + 0 pac, p.art_fec1 pacd, p.art_fec2 paca
+                           p.art_pvf + 0 pac, p.art_fec1 pacd, p.art_fec2 paca, IF(COALESCE(p.art_mu, 0) <> 0, 1, 0) mu, COALESCE(p.art_cenv, 0) + 0 cenv
                     FROM artprov p JOIN articles a ON a.art_cod = p.art_cod LEFT JOIN tiva t ON t.g_cod = a.art_iva
                     WHERE (p.art_prov = ? OR p.art_pob = ?) AND (p.art_baj IS NULL OR p.art_baj > CURDATE()) LIMIT 3000", [(int)($_GET['prov'] ?? 0), (int)($_GET['prov'] ?? 0)]);   // 2.374 (l'usuari): també les files amb aquest proveïdor com a «Fabricant»
             // 2.83: el que s'ha après d'aquest proveïdor (concepte del PDF → article) i les línies de la seva última factura (mateix import → mateix article)
@@ -137,7 +139,8 @@ try {
             $k = (string)($_GET['k'] ?? '');
             $c = q1("SELECT alb_dto FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [any_actual(), $k]);
             if (!$c) json_out(['error' => t('Aquest document no existeix.')]);
-            $r = q("SELECT lin_art art, lin_numc numc, lin_des des, lin_uni uni, lin_env env, lin_can can, lin_pre pre, lin_dto dto, lin_pv pv, lin_iva iva, lin_alm alm, lin_ten ten
+            $r = q("SELECT lin_art art, lin_numc numc, lin_des des, lin_uni uni, lin_env env, lin_can can, lin_pre pre, lin_dto dto, lin_pv pv, lin_iva iva, lin_alm alm, lin_ten ten,
+                           (SELECT IF(COALESCE(p.art_mu, 0) <> 0, 1, 0) FROM artprov p WHERE p.art_cod = lin_art AND p.art_num = lin_numc LIMIT 1) mu   -- 2.376: preu per caixa
                     FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [any_actual(), $k]);
             json_out(['ok' => 1, 'dto' => (float)$c['alb_dto'], 'linies' => $r]);
         case 'artprov':         // lupa d'articles DEL PROVEÏDOR (artprov): una fila per cada fila del proveïdor (article/fila, com FACWIN: 706501/12)
