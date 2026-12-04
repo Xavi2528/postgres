@@ -291,14 +291,14 @@ $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<s
      . ($entF ? '<span class="okmsg">🔑 ' . h(t('Llau mestra: omple la fitxa i desa; aquest aparell entrarà com aquest terminal.')) . '</span>' : '');
 // 25/11/2026 (l'usuari): icona d'usuaris actius a dalt (com a Treballadors), amb Botiga / Oficina / Obrador; només l'administrador
 $bActius = es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=terminal'] : null;
-if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', 'Fitxa', 'href:terminal.php'], $bActius ? '|' : null, $bActius, ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
+if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', 'Fitxa', 'href:terminal.php'], $bActius ? '|' : null, $bActius, $entF ? null : ['pc_nou', 'Clau per activar un terminal', 'id:bcodiInst'], ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
 // 25/11/2026 (l'usuari): fora la icona verda de Desar (no feia res: es desa amb el botó de la fitxa) i la darrera icona, «Veure terminals» (la llista d'aparells)
 // 2.266 (30/11/2026, l'usuari: «en cangirabent no me deja grabar el terminal: se ha de sacar el más y poner el aceptar»): fora el + (Alta Terminal;
 // l'alta es fa escrivint un número nou o des de l'entrada) i, al seu lloc, ✔ Acceptar que desa la fitxa
 else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal nou', $entF ? null : 'id:bnouT'], ['desar', 'Acceptar (desar el terminal)', 'submit:desar'],['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
     ['imprimir', 'Impressores del terminal', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:bimpter' : null],   // 2.159 (l'usuari): una pantalla on hi càpiga tot
     $bActius, es_administrador() ? ['clau_term', 'Contrasenya mestra dels terminals', 'id:bmestraT'] : null,
-    $entF ? null : ['pc_nou', 'Codi per instal·lar un ordinador nou', 'id:bcodiInst'],
+    $entF ? null : ['pc_nou', 'Clau per activar un terminal', 'id:bcodiInst'],
     ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
 ?>
 <?php if (es_administrador()): $mtV = ent_mestra_term(); $mtR = null; try { $mtR = q1("SELECT canviat, per FROM terminal_cfg WHERE k = 'mestra_term'"); } catch (Throwable $e) {} ?>
@@ -322,7 +322,7 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
 <?php // 2.387 (l'usuari: «lo de pedir el número que sea como lo de conectarse y si no se puede la llave maestra»): codi per instal·lar un ordinador nou ?>
 <dialog id="dcodiInst" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:520px"><form method="post" autocomplete="off">
  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="codi_inst">
- <h3 style="margin:0 0 6px">🖥 <?= h(t('Codi per instal·lar un ordinador nou')) ?></h3>
+ <h3 style="margin:0 0 6px">🖥 <?= h(t('Clau per activar un terminal')) ?></h3>
  <?php if ($ciV): ?>
   <p style="font-size:42px;font-weight:900;letter-spacing:.15em;margin:4px 0;font-family:Consolas,monospace"><?= h($ciV[0]) ?></p>
   <p class="mut" style="margin:0 0 8px"><?= h(t('Val fins a les') . ' ' . date('H:i', $ciV[1])) ?></p>

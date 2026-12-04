@@ -10,7 +10,7 @@ const MENUS = [
     // 2.228 (l'usuari): fora Copiar, Sense Fons i Configurar TPV (no fets)
     'Empresa' => [['Seleccionar', 'empresa.php'], '-', ['Series', 'series.php'], ['Tipus d\'IVA', 'tives.php'], '-',
                   ['Treballadors', 'treballadors.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], '-',
-                  ['Terminal', 'terminal.php'], '-', ['Sortir', 'salir.php']],
+                  ['Terminal', 'terminal.php'], ['Clau per activar un terminal', 'terminal.php?codiinst=1', 'nova'], '-', ['Sortir', 'salir.php']],   // 2.390 (l'usuari: «falta pedir la clave para activar el terminal»)
     // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals) · 1.49: fitxes de grups (com FACWIN) · els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],
     // 1.60: comanda → albarà → factura → cobrament, com les compres · 1.71: els cobraments, també a la icona «Cobrament Pagament»

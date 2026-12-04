@@ -9,7 +9,7 @@ return [
     "A l'ordinador nou, obre" => 'En el ordenador nuevo, abre', 'i descarrega el programa.' => 'y descarga el programa.',
     "Obre'l i tria TPV, Obrador o Oficina." => 'Ábrelo y elige TPV, Obrador u Oficina.',
     "Escriu aquest codi (o la llau mestra) i, si és TPV, la botiga: es crea el terminal següent i l'ordinador ja hi entra sol cada dia, només amb usuari i contrasenya." => 'Escribe este código (o la llave maestra) y, si es TPV, la tienda: se crea el terminal siguiente y el ordenador ya entra solo cada día, solo con usuario y contraseña.',
-    'Donar un codi' => 'Dar un código',
+    'Donar un codi' => 'Dar un código', 'Clau per activar un terminal' => 'Clave para activar un terminal',
     'Primera pàgina' => 'Primera página', 'Pàgina anterior' => 'Página anterior', 'Pàgina següent' => 'Página siguiente', 'Darrera pàgina' => 'Última página',   // 2.106
     // 2.105: per a què serveix cada base
     'Per a què serveix' => 'Para qué sirve', "Oficina d'aquesta empresa" => 'Oficina de esta empresa', 'Central de la caixa (empreses, botigues i usuaris)' => 'Central de la caja (empresas, tiendas y usuarios)',
