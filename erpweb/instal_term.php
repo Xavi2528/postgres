@@ -162,18 +162,26 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
   <button type="button" class="ok" id="seg">Entrar ⏎</button>
  </div>
  <script>(function () {
-   var d = <?= json_encode($fet, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, clauFeta = null;
-   var anar = function () { (clauFeta || Promise.resolve()).then(function () { location.href = d.desti; }); };
-   var a = window.pywebview && window.pywebview.api;
-   // el programa fleca360 (1.9) ho desa en un fitxer de l'ordinador (terminal.json)
-   try { if (a && a.desa_terminal) a.desa_terminal(d); } catch (e) {}
-   // 2.411 (programa 1.16): la llave d'aquest ordinador (xifrada amb el Windows) i la seva huella → el servidor; des d'ara només entra sol amb el pase del programa
-   try { if (a && a.clau_alta) clauFeta = a.clau_alta().then(function (k) {
-     if (!k || !k.clau) return;
-     return fetch('term_pase.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-       body: JSON.stringify({ a: 'alta', clau: k.clau, h: k.h, csrf: <?= json_encode(csrf()) ?> }) }).then(function (r) { return r.json(); })
-       .then(function (j) { if (j && j.ok && a.clau_desada) return a.clau_desada(j.ter); });
-   }).catch(function () {}); } catch (e) {}
+   var d = <?= json_encode($fet, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+   // 2.412: el programa posa window.pywebview.api una mica DESPRÉS de carregar la pàgina: abans, si encara no hi era, no es desava res
+   // (ni terminal.json ni la llave). Ara s'espera el programa fins a 8 s (al navegador normal no hi és mai: segueix de seguida).
+   var llest = new Promise(function (ok) {
+     var n = 0; (function mira() { var a = window.pywebview && window.pywebview.api; if (a && a.desa_terminal) { ok(a); return; } if (++n > 40) { ok(null); return; } setTimeout(mira, 200); })();
+   });
+   var clauFeta = llest.then(function (a) {
+     if (!a) return;
+     // el programa fleca360 (1.9) ho desa en un fitxer de l'ordinador (terminal.json)
+     try { a.desa_terminal(d); } catch (e) {}
+     // 2.411 (programa 1.16): la llave d'aquest ordinador (xifrada amb el Windows) i la seva huella → el servidor; des d'ara només entra sol amb el pase del programa
+     if (!a.clau_alta) return;
+     return a.clau_alta().then(function (k) {
+       if (!k || !k.clau) return;
+       return fetch('term_pase.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify({ a: 'alta', clau: k.clau, h: k.h, csrf: <?= json_encode(csrf()) ?> }) }).then(function (r) { return r.json(); })
+         .then(function (j) { if (j && j.ok && a.clau_desada) return a.clau_desada(j.ter); });
+     });
+   }).catch(function () {});
+   var anar = function () { clauFeta.then(function () { location.href = d.desti; }); };
    document.getElementById('seg').onclick = anar;
    var s = 6, b = document.getElementById('seg'); (function tic() { if (s <= 0) { anar(); return; } b.textContent = 'Entrar ⏎ (' + s + ')'; s--; setTimeout(tic, 1000); })();
  })();</script>

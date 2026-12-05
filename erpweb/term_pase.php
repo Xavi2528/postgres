@@ -10,6 +10,15 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/entrada.php';
 ent_taules();
 
+// 2.412: ?jo=1 (el programa 1.17, des de la pàgina, amb la galeta de l'aparell): quin terminal fix és aquest ordinador, perquè el programa
+// el recordi (terminal.json) si no el va poder desar en instal·lar-se
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['jo'])) {
+    $t = null; try { $t = q1('SELECT * FROM terminal WHERE em_disp = ? AND COALESCE(em_fix, 0) = 1 ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) {}
+    if (!$t) json_out(['ter' => 0]);
+    $prog = ent_tipus($t); $tie = $prog === 'tpv' ? (int)$t['em_tie'] : null;
+    $tn = $tie ? trim((string)(q1('SELECT em_nom FROM t49ten WHERE em_cod = ?', [$tie])['em_nom'] ?? '')) : '';
+    json_out(['ter' => (int)$t['em_ter'], 'nom' => trim((string)$t['em_des']), 'prog' => $prog, 'tie' => $tie, 'tie_nom' => $tie ? $tie . ' ' . $tn : '', 'emp' => trim((string)($t['em_emp'] ?? '')), 'clau' => tc_te_clau($t) ? 1 : 0]);
+}
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
     $r = (string)($_GET['r'] ?? '/');
     if (!preg_match('#^/(?![/\\\\])[^\s]*$#', $r)) $r = '/';
