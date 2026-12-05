@@ -134,8 +134,11 @@ function pt_dades(): array {
             if (!in_array((int)$r['tienda'], $ambZ, true)) $av[] = ['n' => 'imp', 'tx' => pt_nomB((int)$r['tienda']) . ': no consta la Z d\'ahir (' . (int)$r['n'] . ' tiquets).', 'esb' => 1];
     } catch (Throwable $x) { error_log('pantalla Z: ' . $x->getMessage()); }
     try {
-        foreach (q("SELECT c.art_cod, c.tipus, c.fec1, c.fec2, c.maxim, a.art_des FROM art_control c LEFT JOIN articles a ON a.art_cod = c.art_cod
-                    WHERE c.tipus IN ('D', 'O') AND c.fec1 <= ? AND (c.fec2 IS NULL OR c.fec2 >= ?) AND COALESCE(c.maxim, 0) > 0", [$avui, $avui]) as $r) {
+        // 2.429 (l'usuari: «de la diada a encàrrecs me'n surten 17 i a incidències només 7»): com la caixa i la fitxa (2.426), el control va
+        // de la primera a la darrera data (dies d'encàrrec Del dia–Al dia i dies de recollida); abans només Del dia–Al dia i no es comptaven
+        // els encàrrecs per recollir després de «Al dia»
+        foreach (q("SELECT c.art_cod, c.tipus, LEAST(c.fec1, COALESCE(c.rec1, c.fec1)) fec1, IF(c.fec2 IS NULL, NULL, GREATEST(c.fec2, COALESCE(c.rec2, c.fec2))) fec2, c.maxim, a.art_des FROM art_control c LEFT JOIN articles a ON a.art_cod = c.art_cod
+                    WHERE c.tipus IN ('D', 'O') AND LEAST(c.fec1, COALESCE(c.rec1, c.fec1)) <= ? AND (c.fec2 IS NULL OR GREATEST(c.fec2, COALESCE(c.rec2, c.fec2)) >= ?) AND COALESCE(c.maxim, 0) > 0", [$avui, $avui]) as $r) {
             $pt = actl_portat((int)$r['art_cod'], (string)$r['fec1'], (string)($r['fec2'] ?: '2100-12-31'));
             $mx = (float)$r['maxim']; $q = $mx - $pt['tot']; $f = $pt['tot'] / $mx;
             $av[] = ['n' => $f >= 1 ? 'urg' : ($f >= 0.9 ? 'imp' : 'inf'), 'tx' => ($r['tipus'] === 'D' ? 'Diada' : 'Oferta') . ' ' . trim((string)$r['art_des']) . ': ' . pt_q3($pt['tot']) . ' de ' . pt_q3($mx)

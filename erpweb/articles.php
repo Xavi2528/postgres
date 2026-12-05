@@ -420,7 +420,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
     // 2.426: el màxim compta de la primera a la darrera data (encàrrecs o recollida)
     $po = actl_portat($cod, min((string)$ac['fec1'], (string)($ac['rec1'] ?: $ac['fec1'])), $ac['fec2'] ? max((string)$ac['fec2'], (string)($ac['rec2'] ?: $ac['fec2'])) : '9999-12-31'); $fn = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', '.'), '0'), ','); ?>
    <p class="actlp"><b><?= h(t('Portats')) ?>: <?= $fn($po['tot']) ?><?= $ac['maxim'] !== null ? ' ' . h(t('de')) . ' ' . $fn($ac['maxim']) . ' · ' . h(t('queden')) . ' ' . $fn(max(0, (float)$ac['maxim'] - $po['tot'])) : '' ?></b>
-    <span class="mut">(<?= h(t('encàrrecs')) ?> <?= $fn($po['enc']) ?> · <?= h(t('vendes')) ?> <?= $fn($po['ven']) ?> · <?= h(t('totes les botigues')) ?>)</span></p>
+    <span class="mut">(<?= h(t('encàrrecs')) ?> <?= $fn($po['enc']) ?> · <?= h(t('vendes')) ?> <?= $fn($po['ven']) ?><?= $po['alb'] > 0 ? ' · ' . h(t('albarans')) . ' ' . $fn($po['alb']) : '' ?> ·<?= h(t('totes les botigues')) ?>)</span></p>
 <?php endif; ?>
    <?php if ($ac && $acT !== 'C'):   // 2.399 (l'usuari: «el QR lo podrías hacer en la ficha de la diada, para imprimir por pantalla o descargar en el PC») ?>
    <p class="actlqr"><a href="qr_cartell.php?art=<?= (int)$cod ?>" target="_blank" rel="noopener">📱 <?= h(t('QR de la botiga web (imprimir o descarregar)')) ?></a>

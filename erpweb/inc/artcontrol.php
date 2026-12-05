@@ -78,5 +78,17 @@ function actl_portat(int $cod, string $f1, string $f2): array {
     catch (Throwable $x) { error_log('erpweb artcontrol enc: ' . $x->getMessage()); }
     try { $v = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM t21lin l JOIN cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art WHERE l.tpv_fec BETWEEN ? AND ?", [$cod, $f1, $f2])['n'] ?? 0); }
     catch (Throwable $x) { error_log('erpweb artcontrol ven: ' . $x->getMessage()); }
-    return ['enc' => round($e, 3), 'ven' => round($v, 3), 'tot' => round($e + $v, 3)];
+    $a = actl_albarans($cod, $f1, $f2);
+    return ['enc' => round($e, 3), 'ven' => round($v, 3), 'alb' => $a, 'tot' => round($e + $v + $a, 3)];
+}
+/** 2.429 (l'usuari: «qualsevol albarà, tiquet o encàrrec suma, mentre no es passi de tiquet a albarà»): ALBARANS DE VENDA (alblin) dins les dates.
+ *  No es compten dues vegades: ni les línies d'encàrrec (lin_enc 'S', l'albarà del PREPARAT: ja compta l'encàrrec / el tiquet de recollida)
+ *  ni els albarans al client d'una botiga (t49ten.em_cli: el que es porta a la botiga es compta quan la botiga en fa el tiquet).
+ *  $B = base de l'empresa amb punt (p. ex. «`emp`.»), buit = la base actual. També ho fan servir la caixa (ofertes.php) i la botiga web. */
+function actl_albarans(int $cod, string $f1, string $f2, string $B = ''): float {
+    try {
+        return round((float)(q1("SELECT COALESCE(SUM(l.lin_can * IF(COALESCE(m.art_can, 0) > 0, m.art_can, 1)), 0) n FROM {$B}alblin l JOIN {$B}cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.lin_art
+                                 WHERE l.`any` BETWEEN ? AND ? AND l.lin_fec BETWEEN ? AND ? AND COALESCE(l.lin_enc, '') <> 'S'
+                                   AND NOT EXISTS (SELECT 1 FROM {$B}t49ten t WHERE t.em_cli = l.lin_cli)", [$cod, (int)substr($f1, 0, 4), (int)substr($f2, 0, 4), $f1, $f2])['n'] ?? 0), 3);
+    } catch (Throwable $x) { error_log('artcontrol albarans: ' . $x->getMessage()); return 0.0; }
 }

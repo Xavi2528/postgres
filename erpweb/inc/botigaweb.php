@@ -8,6 +8,7 @@
 // encàrrec més de la botiga (t71enc / t71encl, tpv_nom 'WEB'): la caixa el recull, en fa el tiquet i passa pel control de diades.
 // En fer-lo a la web ja es mira que la diada / oferta no es passi del màxim (vendes + encàrrecs de totes les botigues).
 declare(strict_types=1);
+require_once __DIR__ . '/artcontrol.php';   // 2.429: actl_albarans() (els albarans també compten al màxim)
 
 const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => '', 'email_de' => '', 'smtp_host' => '', 'smtp_port' => '587', 'smtp_cta' => '', 'smtp_pw' => '', 'prova_a' => ''];
 
@@ -131,7 +132,7 @@ function bw_portat(int $mare, string $f1, string $f2): float {
     catch (Throwable $x) { try { $e = (float)(q1($sqlE, [$mare, $f1, $f2])['n'] ?? 0); } catch (Throwable $y) {} }
     try { $v = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM t21lin l JOIN cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art WHERE l.tpv_fec BETWEEN ? AND ?", [$mare, $f1, $f2])['n'] ?? 0); }
     catch (Throwable $x) {}
-    return round($e + $v, 3);
+    return round($e + $v + actl_albarans($mare, $f1, $f2), 3);
 }
 /** Primer dia que es pot recollir amb $hores d'antelació. */
 function bw_primer_dia(int $hores): string { return date('Y-m-d', time() + max(0, $hores) * 3600); }

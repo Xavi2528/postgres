@@ -95,7 +95,14 @@ function ofer_portat(int $pare, string $f1, string $f2, ?int $noEnc = null): flo
     try { $e = (float)(q1($sqlE . " AND NOT EXISTS (SELECT 1 FROM `$B`.ofertes_ticenc x WHERE x.tienda = l.tienda AND x.`any` = l.`any` AND x.enc = l.tpv_doc)", [$pare, $f1, $f2])['n'] ?? 0); }
     catch (Throwable $x) { $e = (float)(q1($sqlE, [$pare, $f1, $f2])['n'] ?? 0); }   // sense taula de recollides (cap encara)
     $v = (float)(q1("SELECT COALESCE(SUM(l.tpv_can * $mul), 0) n FROM `$B`.t21lin l JOIN `$B`.cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.tpv_art WHERE l.tpv_fec BETWEEN ? AND ?", [$pare, $f1, $f2])['n'] ?? 0);
-    return round($e + $v, 3);
+    // 4.11 (l'usuari: «qualsevol albarà, tiquet o encàrrec suma, mentre no es passi de tiquet a albarà»): també els ALBARANS DE VENDA,
+    // sense les línies d'encàrrec (lin_enc 'S') ni els albarans al client d'una botiga (ja compten pel tiquet). Com erpweb actl_albarans().
+    $a = 0.0;
+    try { $a = (float)(q1("SELECT COALESCE(SUM(l.lin_can * $mul), 0) n FROM `$B`.alblin l JOIN `$B`.cen_t11artm m ON m.art_cod = ? AND m.art_codm = l.lin_art
+                           WHERE l.`any` BETWEEN ? AND ? AND l.lin_fec BETWEEN ? AND ? AND COALESCE(l.lin_enc, '') <> 'S'
+                             AND NOT EXISTS (SELECT 1 FROM `$B`.t49ten t WHERE t.em_cli = l.lin_cli)", [$pare, (int)substr($f1, 0, 4), (int)substr($f2, 0, 4), $f1, $f2])['n'] ?? 0); }
+    catch (Throwable $x) { error_log('tpvweb ofertes albarans: ' . $x->getMessage()); }
+    return round($e + $v + $a, 3);
 }
 function ofer_num(float $x): string { return rtrim(rtrim(number_format($x, 3, ',', '.'), '0'), ','); }
 /**
