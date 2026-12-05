@@ -54,7 +54,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // PC amb «fleca360 Impressió»: si és el mateix aparell i el mateix ordinador d'aquest terminal, entra sense contrasenya
             $t = $terDe((int)($_POST['ter'] ?? 0));
             $ok = $t && $agentPc !== '' && !empty($t['em_disp']) && hash_equals((string)$t['em_disp'], $disp) && strcasecmp(trim((string)($t['em_agpc'] ?? '')), $agentPc) === 0 && ent_tipus($t) !== '';
-            if (!$ok) json_out(['ok' => 0]);
+            if (!$ok || tc_bloqueja($t)) json_out(['ok' => 0]);   // 2.413: «Només amb el programa»
             $tip = ent_marcar($t, $agentPc); registre('entrada_terminal', 'terminal ' . (int)$t['em_ter'] . ' · ordinador ' . $agentPc . ' (sense contrasenya)');
             json_out(['ok' => 1, 'desti' => ent_desti($tip)]);
         }
@@ -103,6 +103,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$bona) { freno_fallo('term'); usleep(500000); registre('entrada_terminal_error', 'terminal ' . $n . ' · contrasenya incorrecta'); throw new RuntimeException('Contrasenya incorrecta.'); }
             if (ent_tipus($t) === '') throw new RuntimeException('El terminal ' . $n . ' no té dit on entra (Botiga, Obrador, Oficina o Administrador). Amb la llau mestra pots omplir-ne la fitxa.');
             freno_ok('term');
+            // 2.413 (punt 3, l'usuari: «Sí, bloquéalo»): terminal «Només amb el programa fleca360» → des del navegador no s'hi entra (la llau mestra, sí)
+            if (tc_bloqueja($t)) { registre('entrada_terminal_bloquejada', 'terminal ' . $n . ' · navegador (només amb el programa)'); throw new RuntimeException(tc_bloqueja_txt($t)); }
             // 30/11/2026 (l'usuari: «después comprobar que es el ordenador que está con el nombre en terminal»): si el terminal ja és un altre
             // aparell, es diu quin ordinador és i es pregunta si aquest el substitueix (l'altre ja no hi podrà entrar)
             if (!empty($t['em_disp']) && !hash_equals((string)$t['em_disp'], $disp)) {
@@ -116,6 +118,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($a === 'confirmar') {   // «Sí»: aquest aparell passa a ser el terminal (l'altre ordinador en surt)
             $cf = $_SESSION['ent_conf'] ?? null; unset($_SESSION['ent_conf']);
             if (!is_array($cf) || time() - (int)$cf['t'] > 180 || !($t = $terDe((int)$cf['n']))) throw new RuntimeException('Ha passat massa estona: torna a escriure el número i la contrasenya.');
+            if (tc_bloqueja($t)) throw new RuntimeException(tc_bloqueja_txt($t));   // 2.413
             $anterior = trim((string)($t['em_agpc'] ?: ($t['em_pc'] ?: $t['em_tipo'])));
             $tip = ent_marcar($t, (string)($cf['agpc'] ?? ''), '', '');
             registre('entrada_terminal', 'terminal ' . (int)$t['em_ter'] . ' · canvi d\'aparell (abans: ' . $anterior . ')' . (!empty($cf['mt']) ? ' · contrasenya mestra dels terminals' : ''));

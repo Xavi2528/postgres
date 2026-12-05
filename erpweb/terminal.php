@@ -36,7 +36,9 @@ const CAMPS_TERM = ['em_des' => ['t', 20], 'em_usu' => ['t', 40], 'em_emp' => ['
                     // fitxa única de l'empresa (20/11/2026): ús del terminal, caixa de botiga i aparell
                     'em_ofi' => ['b'], 'em_tpv' => ['b'], 'em_pda' => ['b'], 'em_obr' => ['b'], 'em_tie' => ['n'], 'em_tnum' => ['n'], 'em_cal' => ['n'], 'em_tser' => ['b'], 'em_rcie' => ['b'], 'em_pc' => ['t', 40],
                     // 2.235 (l'usuari): entrada per número de terminal: la seva contrasenya (4 xifres) i Administrador (sempre al menú general)
-                    'em_clau' => ['t', 10], 'em_adm' => ['b']];
+                    'em_clau' => ['t', 10], 'em_adm' => ['b'],
+                    // 2.413 (l'usuari: «Sí, bloquéalo»): només s'hi entra amb el programa fleca360 del seu ordinador (llave + pase), mai des del navegador
+                    'em_nomesprog' => ['b']];
 /** Comprova la part de caixa de botiga i deixa un sol terminal mare per botiga. */
 function term_validar_tpv(int $c): void {
     if (empty($_POST['em_tpv'])) return;
@@ -521,6 +523,11 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
   <fieldset class="caixeta"><legend><b><u><?= h(t('Aparell')) ?></u></b></legend>
     <div class="fila"><?= f_txt('em_pc', 'Nom de l\'ordinador', $f, 40, 30) ?>
      <span class="mut"><?= h($f['em_tipo'] ?? '') ?><?= !empty($f['em_ult']) ? ' · ' . h(t('Darrera entrada')) . ' ' . h(date('d/m/Y H:i', strtotime((string)$f['em_ult']))) : '' ?><?= !empty($f['em_ip']) ? ' · IP ' . h($f['em_ip']) : '' ?><?= !empty($f['em_mida']) ? ' · 🖥 ' . h(t('Pantalla')) . ' ' . h($f['em_mida']) : '' ?></span></div>
+    <?php // 2.411–2.413: seguretat del programa fleca360 (llave de l'ordinador, pase i «Només amb el programa»)
+      $teCl = function_exists('tc_te_clau') && tc_te_clau($f); $paseF = !empty($f['em_pase_fins']) ? strtotime((string)$f['em_pase_fins']) : 0; ?>
+    <div class="fila"><?= f_chk('em_nomesprog', '🔒 Només amb el programa fleca360 (no des del navegador)', $f) ?>
+     <span class="mut"><?= $teCl ? '🔑 ' . h(t('Té la llave de l\'ordinador')) . ($paseF > time() ? ' · ' . h(t('pase fins a les')) . ' ' . date('H:i', $paseF) : ' · ' . h(t('sense pase ara'))) : '⚪ ' . h(t('Sense llave (el programa fleca360 1.17 la demana sol)')) ?></span></div>
+    <p class="mut"><?= h(t('Amb aquesta casella, el terminal només entra amb el programa fleca360 del seu ordinador; des de Chrome o un altre navegador, encara que se sàpiga el número i la contrasenya, no. Es marca sola quan el terminal rep la llave. La llau mestra sempre hi entra.')) ?></p>
     <?php if (!empty($f['em_disp'])): ?><label class="k"><input type="checkbox" name="treure_aparell" value="1"> <?= h(t('Treure l\'aparell (haurà de tornar a triar terminal amb la llau mestra)')) ?></label><?php else: ?><p class="mut"><?= h(t('Encara no hi ha cap aparell en aquest terminal.')) ?></p><?php endif; ?>
     <p class="mut"><?= h(t('El tipus d\'aparell, la IP i la darrera entrada els apunta la caixa. El nom de l\'ordinador s\'escriu a mà: el navegador no el deixa llegir.')) ?></p>
   </fieldset>

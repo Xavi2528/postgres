@@ -49,7 +49,7 @@ if ($a === 'alta') {
     if (!$t) json_out(['error' => 'Aquest ordinador no és cap terminal.'], 404);
     if (tc_te_clau($t)) json_out(['error' => 'Aquest terminal ja té llave.'], 409);
     if (strtotime((string)($t['em_fixat'] ?? '')) < time() - TC_ALTA_SEG) json_out(['error' => 'Massa tard: torna a instal·lar el terminal.'], 409);
-    ex('UPDATE terminal SET em_pclau = ?, em_huella = ? WHERE em_ter = ?', [$clau, $hue, (int)$t['em_ter']]);
+    ex('UPDATE terminal SET em_pclau = ?, em_huella = ?, em_nomesprog = 1 WHERE em_ter = ?', [$clau, $hue, (int)$t['em_ter']]);   // 2.413: des d'ara, només amb el programa
     registre('terminal_clau', 'terminal ' . (int)$t['em_ter'] . ' · llave de l\'ordinador ' . trim((string)($t['em_pc'] ?? '')));
     json_out(['ok' => 1, 'ter' => (int)$t['em_ter']]);
 }

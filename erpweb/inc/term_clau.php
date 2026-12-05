@@ -20,6 +20,9 @@ function tc_cols(): void {
               ADD COLUMN IF NOT EXISTS em_fixat DATETIME NULL, ADD COLUMN IF NOT EXISTS em_pase_h CHAR(64) NULL, ADD COLUMN IF NOT EXISTS em_pase_fins DATETIME NULL,
               ADD COLUMN IF NOT EXISTS em_pase_act TINYINT(1) NULL'); }
     catch (Throwable $e) { error_log('erpweb tc_cols terminal: ' . $e->getMessage()); }
+    // 2.413 (punt 3, l'usuari: «Sí, bloquéalo»): «Només amb el programa fleca360» (es marca sol quan el terminal rep la llave)
+    try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_nomesprog TINYINT(1) NULL'); }
+    catch (Throwable $e) { error_log('erpweb tc_cols terminal: ' . $e->getMessage()); }
     try { terminal_sol_taula(); ex('ALTER TABLE terminal_sol ADD COLUMN IF NOT EXISTS hue VARCHAR(200) NULL, ADD COLUMN IF NOT EXISTS nclau VARCHAR(64) NULL'); }
     catch (Throwable $e) { error_log('erpweb tc_cols sol: ' . $e->getMessage()); }
 }
@@ -47,6 +50,11 @@ function tc_pase_ok(array $t): bool {
 }
 /** Terminal amb clau d'ordinador? (llavors només entra sol amb pase) */
 function tc_te_clau(array $t): bool { return preg_match('/^[a-f0-9]{64}$/', (string)($t['em_pclau'] ?? '')) === 1; }
+/** 2.413 (punt 3): el terminal és «Només amb el programa» i aquest aparell no porta el pase del programa → no s'hi pot entrar (navegador). */
+function tc_bloqueja(array $t): bool { return (int)($t['em_nomesprog'] ?? 0) === 1 && tc_te_clau($t) && !tc_pase_ok($t); }
+function tc_bloqueja_txt(array $t): string {
+    return sprintf(t('El terminal %d només es pot obrir amb el programa fleca360 del seu ordinador (no des del navegador).'), (int)$t['em_ter']);
+}
 /** Sol·licitud 'HUE' (una de pendent per terminal): la veu l'Oficina a l'avís parpellejant. */
 function tc_demanar(array $t, string $hue, string $nclau, string $pc): void {
     terminal_sol_taula(); tc_cols();
@@ -70,7 +78,7 @@ function tc_acceptar_sol(array $s): void {
     if (!$t) throw new RuntimeException(t('Aquest terminal ja no existeix.'));
     $nc = (string)($s['nclau'] ?? '');
     if ($nc === '' && !tc_te_clau($t)) throw new RuntimeException(t('A la petició no hi ha cap clau.'));
-    ex('UPDATE terminal SET em_pclau = ?, em_huella = COALESCE(?, em_huella), em_pase_h = NULL, em_pase_fins = NULL, em_pase_act = NULL WHERE em_ter = ?',
+    ex('UPDATE terminal SET em_pclau = ?, em_huella = COALESCE(?, em_huella), em_pase_h = NULL, em_pase_fins = NULL, em_pase_act = NULL, em_nomesprog = COALESCE(em_nomesprog, 1) WHERE em_ter = ?',
        [$nc !== '' ? $nc : (string)$t['em_pclau'], (string)($s['hue'] ?? '') ?: null, (int)$t['em_ter']]);
     ex("UPDATE terminal_sol SET estat = 'A', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), (int)$s['id']]);
     registre('terminal_huella', 'terminal ' . (int)$t['em_ter'] . ' · ' . ($nc !== '' ? 'clau nova' : 'huella nova') . ' · ordinador ' . trim((string)$s['pc']) . ' · acceptat a l\'Oficina');
