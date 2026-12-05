@@ -51,7 +51,7 @@ if ($f === 'dades') {
     if ($nd) {
         foreach (bw_grups_control() as $x) {
             // 2.419 (l'usuari: «las fechas son las de recogida, sólo valen éstas»): sense dies de recollida, cap dia en verd
-            if (!$x['web'] || empty($x['rec'])) continue;
+            if (!$x['web']) continue;   // 2.425: dies de recollida = Recollida o, si no n'hi ha, Del dia – Al dia
             $fx = min($x['r2'], $fi);
             for ($dd = max($x['r1'], bw_primer_dia((int)($x['hores'] ?? $c['hores'])), $avui); $dd <= $fx && count($okd) < 400; $dd = date('Y-m-d', strtotime($dd . ' +1 day'))) $okd[$dd] = 1;
         }
@@ -59,10 +59,6 @@ if ($f === 'dades') {
         for ($dd = max($min, $avui); $dd <= min($max, $fi) && count($okd) < 400; $dd = date('Y-m-d', strtotime($dd . ' +1 day'))) $okd[$dd] = 1;
     }
     ksort($okd);
-    if (!empty($_GET['diag'])) {   // 2.425: per veure què hi ha desat (només dates, temporal)
-        $dg = []; try { foreach (q("SELECT art_cod, tipus, fec1, fec2, web, rec1, rec2 FROM art_control WHERE tipus IN ('D','O')") as $r) $dg[] = $r; } catch (Throwable $e) { $dg = ['err' => $e->getMessage()]; }
-        bw_json(['diag' => $dg, 'ctl' => array_map(fn($x) => ['web' => $x['web'], 'rec' => $x['rec'] ?? null, 'r1' => $x['r1'], 'r2' => $x['r2'], 'arts' => array_keys($x['arts'])], bw_grups_control())]);
-    }
     bw_json(['b' => $bots, 'x' => $ext, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => $max, 'dies' => $nomesDiades && $dies && count($dies) <= 14 ? array_keys($dies) : [], 'okd' => array_keys($okd)]);
 }
 if ($f === 'fer') {

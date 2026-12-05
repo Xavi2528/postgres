@@ -173,15 +173,15 @@ function bw_articles(string $f): array {
         // Diada / oferta: només dins de les seves dates, amb la seva antelació i la quantitat que queda
         $dins = null; $fora = [];
         // 2.403 (l'usuari: «los encargos se pueden hacer antes pero la recogida es cerrada»): el dia triat ha de ser un dia de recollida (r1..r2)
-        foreach ($gc as $mare => $x) { if (!isset($x['arts'][$art])) continue; if (($x['rec'] || !$x['web']) && $f >= $x['r1'] && $f <= $x['r2']) { $dins = [$mare, $x]; break; } $fora[] = $x; }
-        // 2.419 (l'usuari: «las fechas son las de recogida, sólo valen éstas»): diada a la web sense dies de recollida = no es pot demanar
+        foreach ($gc as $mare => $x) { if (!isset($x['arts'][$art])) continue; if ($f >= $x['r1'] && $f <= $x['r2']) { $dins = [$mare, $x]; break; } $fora[] = $x; }
+        // 2.425 (l'usuari: «las fechas son las de recogida, sólo valen éstas»): els dies de recollida = Recollida si s'ha posat; si no, Del dia – Al dia
         if ($dins) {
             [$mare, $x] = $dins; $r['mare'] = $mare; $r['des'] = max($x['r1'], bw_primer_dia($x['hores'] ?? $horesDef));
             if ($x['tipus'] === 'O') { $pm = bw_preu_tarifa($mare, $tar, $per); if ($pm !== null) $r['preu'] = $pm; }
             if ($x['maxim'] !== null) { $r['queden'] = max(0.0, $x['maxim'] - bw_portat($mare, $x['f1'], $x['f2'])) / $x['arts'][$art]; if ($r['queden'] < 1) { $r['ok'] = false; $r['motiu'] = 'Exhaurit'; } }
         } elseif ($fora) {
             $x = $fora[0]; $r['ok'] = false;
-            $r['motiu'] = $x['web'] && !$x['rec'] ? 'Encara sense dies de recollida' : ($x['r1'] === $x['r2'] ? 'Recollida només el ' . date('d/m', strtotime($x['r1']))
+            $r['motiu'] = ($x['r1'] === $x['r2'] ? 'Recollida només el ' . date('d/m', strtotime($x['r1']))
                 : 'Recollida només del ' . date('d/m', strtotime($x['r1'])) . ($x['r2'] === '9999-12-31' ? ' en endavant' : ' al ' . date('d/m', strtotime($x['r2']))));
             $r['des'] = max($x['r1'], bw_primer_dia($x['hores'] ?? $horesDef)); $r['mare'] = array_search($x, $gc, true) ?: null;
         }
