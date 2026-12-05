@@ -36,15 +36,37 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['tancar'])) {
         }
         registre('tancar_sessio', $app . ($tie ? ' botiga ' . $tie : '') . ' · ' . ($tr ?: $us) . ' · ' . $n . ' sessions');
     } catch (Throwable $e) { error_log('erpweb tancar sessio: ' . $e->getMessage()); $n = -1; }
-    header('Location: ' . $tornar . (str_contains($tornar, '?') ? '&' : '?') . 'tancades=' . $n); exit;
+    // 2.434 (l'usuari: «ara diu que no hi són però no els treu del llistat»): a Treballadors actius, les de botiga surten pel FITXATGE
+    // (t13tra.g_act = 1), no per una sessió: «Tancar sessió» també els fitxa la SORTIDA, com la caixa (t60pres + g_act = 0).
+    // Entrada d'avui → sortida ara; entrada d'un altre dia (es van oblidar de fitxar) → surt sense apuntar hores (com Utilitats de la caixa).
+    $fx = 0;
+    if ($n >= 0 && $app === 'TPV' && $tr > 0 && $tie > 0) {
+        try {
+            $t = q1('SELECT g_des, g_fec, g_hore FROM t13tra WHERE tienda = ? AND g_cod = ? AND g_act = 1', [$tie, $tr]);
+            if ($t) {
+                $avui = !empty($t['g_fec']) && substr((string)$t['g_fec'], 0, 10) === date('Y-m-d') && !empty($t['g_hore']);
+                db()->beginTransaction();
+                if ($avui) ex('INSERT INTO t60pres (tienda, `any`, g_cod, g_fec, g_hore, g_hors, g_des) VALUES (?,?,?,?,?,?,?)',
+                              [$tie, (int)date('Y'), $tr, date('Y-m-d'), (string)$t['g_hore'], date('H:i:s'), mb_substr((string)$t['g_des'], 0, 25)]);
+                ex('UPDATE t13tra SET g_act = 0 WHERE tienda = ? AND g_cod = ?', [$tie, $tr]);
+                db()->commit();
+                $fx = $avui ? 1 : 2;
+                registre('presencia_sortida', "botiga $tie · $tr " . trim((string)$t['g_des']) . ($avui ? ' · des de Usuaris actius' : ' · sense hores (entrada del ' . (string)$t['g_fec'] . ')'));
+            }
+        } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb tancar fitxatge: ' . $e->getMessage()); $n = -1; }
+    }
+    header('Location: ' . $tornar . (str_contains($tornar, '?') ? '&' : '?') . 'tancades=' . $n . ($fx ? '&fitx=' . $fx : '')); exit;
 }
 // 2.433 (l'usuari: «a Usuaris actius, Tancar la sessió no funciona»): el resultat surt en una finestra (abans, un text petit al costat del títol)
 if (isset($_GET['tancades'])) $msgT = (int)$_GET['tancades'] > 0 ? sprintf(t('Sessió tancada (%d). Aquell aparell surt a la pantalla d\'entrada en menys d\'un minut (la caixa diu que se li ha tancat la sessió).'), (int)$_GET['tancades'])
-    : ((int)$_GET['tancades'] < 0 ? t('No s\'ha pogut tancar la sessió: hi ha hagut un error. Torna-ho a provar.') : t('No s\'ha tancat res: aquella sessió ja no hi era (potser ja havia sortit, o només havia fitxat).'));
+    : ((int)$_GET['tancades'] < 0 ? t('No s\'ha pogut tancar la sessió: hi ha hagut un error. Torna-ho a provar.') : (isset($_GET['fitx']) ? '' : t('No s\'ha tancat res: aquella sessió ja no hi era (potser ja havia sortit).')));
+// 2.434: també se li ha fitxat la sortida
+if (($_GET['fitx'] ?? '') === '1') $msgT = trim($msgT . ' ' . t('Se li ha fitxat la SORTIDA ara (Presència).'));
+elseif (($_GET['fitx'] ?? '') === '2') $msgT = trim($msgT . ' ' . t('Havia fitxat l\'entrada un altre dia i no la sortida: ja no surt com a actiu, sense apuntar hores (es poden posar a Modificar Presència).'));
 /** Botó «Tancar sessió» d'una fila. $camps: clau, o app + treb/usuari (+ tie). */
 $botoTancar = function (array $camps, string $qui) use ($qs): string {
     $o = '<form method="post" class="ftanca" data-n="' . h($qui) . '" style="margin:0"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="tancar" value="1">'
-       . '<input type="hidden" name="tornar" value="' . h('actius.php' . (($q = (string)($_SERVER['QUERY_STRING'] ?? '')) !== '' ? '?' . preg_replace('/&?tancades=\d+/', '', $q) : '')) . '">';
+       . '<input type="hidden" name="tornar" value="' . h('actius.php' . (($q = (string)($_SERVER['QUERY_STRING'] ?? '')) !== '' ? '?' . preg_replace('/&?(tancades=-?\d+|fitx=\d)/', '', $q) : '')) . '">';
     foreach ($camps as $k => $v) $o .= '<input type="hidden" name="' . h($k) . '" value="' . h((string)$v) . '">';
     return $o . '<button class="sec" style="padding:3px 10px">' . h(t('Tancar sessió')) . '</button></form>';
 };
@@ -95,7 +117,7 @@ if (($_GET['v'] ?? '') === 'treb') {
         echo '<tr><td>' . h($on) . '</td><td>' . treb_foto_img((int)($x['treb'] ?? 0)) . h($nom !== '' ? $nom : '—') . '</td><td>' . h($hora) . '</td><td>' . $bt . '</td></tr>';   // 2.117: amb la foto
     }
     if (!$files) echo '<tr><td colspan="4" class="mut">' . h(t('Ara no hi ha ningú treballant.')) . '</td></tr>';
-    echo '</tbody></table></div><p class="mut">' . h(t('Botiga: les dependentes que han fitxat l\'entrada a la caixa (Presència) i encara no la sortida, i qui té la caixa oberta. Oficina i Obrador: qui hi ha entrat i encara hi és (darreres 4 h). Si l\'hora d\'entrada no és d\'avui, surt la data: potser es van oblidar de fitxar la sortida. «Tancar sessió»: aquell aparell surt a la pantalla d\'entrada (el fitxatge de presència no es toca).')) . '</p>' . $jsTancar;
+    echo '</tbody></table></div><p class="mut">' . h(t('Botiga: les dependentes que han fitxat l\'entrada a la caixa (Presència) i encara no la sortida, i qui té la caixa oberta. Oficina i Obrador: qui hi ha entrat i encara hi és (darreres 4 h). Si l\'hora d\'entrada no és d\'avui, surt la data: potser es van oblidar de fitxar la sortida. «Tancar sessió»: aquell aparell surt a la pantalla d\'entrada i, a les botigues, se li fitxa la sortida (si l\'entrada no és d\'avui, sense hores).')) . '</p>' . $jsTancar;
     finestra_fi(); foot(); exit;
 }
 $minuts = in_array((int)($_GET['min'] ?? 15), [15, 60, 240], true) ? (int)($_GET['min'] ?? 15) : 15;   // actiu = s'ha mogut en aquests minuts
