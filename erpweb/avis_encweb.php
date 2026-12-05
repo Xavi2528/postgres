@@ -18,7 +18,8 @@ try {
                 LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc
                 LEFT JOIN t49ten t ON t.em_cod = w.tienda WHERE w.vist_of IS NULL ORDER BY w.id LIMIT 30") as $r) {
         $bot = trim((string)($r['em_nom'] ?? '')) ?: t('Botiga') . ' ' . (int)$r['tienda'];
-        $l[] = ['id' => (int)$r['id'], 'txt' => sprintf('%s · Nº %d · %s · %s %s%s · %s €%s', $bot, (int)$r['tpv_doc'], trim((string)($r['tpv_nomc'] ?? '')),
+        // 2.427 (l'usuari: «l'encàrrec no s'obre a l'Oficina»): botiga, dia i nº per obrir-lo directament
+        $l[] = ['id' => (int)$r['id'], 't' => (int)$r['tienda'], 'd' => (string)($r['tpv_fec'] ?? ''), 'doc' => (int)$r['tpv_doc'], 'txt' => sprintf('%s · Nº %d · %s · %s %s%s · %s €%s', $bot, (int)$r['tpv_doc'], trim((string)($r['tpv_nomc'] ?? '')),
             t('per al'), $r['tpv_fec'] ? date('d/m', strtotime((string)$r['tpv_fec'])) : '?', trim((string)($r['tpv_hor'] ?? '')) !== '' ? ' ' . trim((string)$r['tpv_hor']) : '',
             number_format((float)$r['total'], 2, ',', '.'), $r['vist_bot'] === null ? ' · ' . t('la botiga encara no l\'ha mirat') : ' · ' . t('la botiga ja l\'ha mirat'))];
     }

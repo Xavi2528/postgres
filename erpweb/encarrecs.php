@@ -115,7 +115,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); }, TX = JSON.parse($('encb').dataset.tx), CSRF = $('encb').dataset.csrf;
-  var tda = 0, encs = [], sel = -1, req = 0, reqL = 0;
+  var tda = 0, encs = [], sel = -1, req = 0, reqL = 0, obrir = 0;
   var avui = function (x) { x = x || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   var eu = function (v) { return (+v || 0).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
@@ -127,7 +127,12 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     get('f=dia&tienda=' + tda + '&data=' + encodeURIComponent($('ddia').value)).then(function (j) {
       if (n !== req) return;
       if (j.error) { $('derr').textContent = j.error; return; }
-      tots = j.l; encs = filtra(); pinta();
+      tots = j.l; encs = filtra();
+      // 2.427: obert des de l'avís d'encàrrec web (?t=&d=&doc=): es tria aquest encàrrec (si el filtre l'amaga, es posa «Tots»)
+      if (obrir) { var k = encs.findIndex(function (e) { return +e.doc === obrir; });
+        if (k < 0 && fl !== 'tots') { fl = 'tots'; marcaFl(); encs = filtra(); k = encs.findIndex(function (e) { return +e.doc === obrir; }); }
+        if (k >= 0) sel = k; obrir = 0; }
+      pinta();
       if (encs.length) tria(Math.max(0, Math.min(sel, encs.length - 1))); else { sel = -1; $('ddet').innerHTML = '<p class="mut">' + esc(TX.cap) + '</p>'; $('dnum').textContent = ''; }
     });
   }
@@ -199,6 +204,9 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
   $('ddia').onchange = function () { sel = 0; carrega(); };
   if ($('bref')) $('bref').onclick = carrega;
   var ult = 0; try { ult = +localStorage.getItem('erp_encb_t') || 0; } catch (e) {}
+  var P = new URLSearchParams(location.search); obrir = +P.get('doc') || 0;
+  if (+P.get('t')) ult = +P.get('t');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(P.get('d') || '')) $('ddia').value = P.get('d');
   var b0 = document.querySelector('#dbots button[data-t="' + ult + '"]') || document.querySelector('#dbots button[data-t]');
   if (b0) b0.click();
 })();

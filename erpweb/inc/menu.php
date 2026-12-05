@@ -514,9 +514,11 @@ function marc_fi(): void {
     try {
       if (!llista.length) return;
       await window.erpPregunta("🌐 " + TIT + "\n\n" + llista.map(function (x) { return x.txt; }).join("\n"), true);
-      var fd = new FormData(); fd.append("csrf", CS); llista.forEach(function (x) { fd.append("ids[]", x.id); });
+      var p0 = llista[0], fd = new FormData(); fd.append("csrf", CS); llista.forEach(function (x) { fd.append("ids[]", x.id); });
       pinta(await fetch("avis_encweb.php", {method: "POST", body: fd, credentials: "same-origin"}).then(function (r) { return r.json(); }));
-      var f = document.getElementById("pantalla"); if (f) f.src = "encarrecs.php";
+      // 2.427: s\'obre directament el primer encàrrec (la seva botiga, el seu dia i el detall)
+      var u = "encarrecs.php" + (p0 && p0.t && p0.d ? "?t=" + p0.t + "&d=" + encodeURIComponent(String(p0.d).slice(0, 10)) + "&doc=" + p0.doc : "");
+      var f = document.getElementById("pantalla"); if (f) f.src = u; else location.href = u;
     } catch (e) {} finally { ocupat = false; }
   });
   mira(); setInterval(mira, 30000);
