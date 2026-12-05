@@ -40,10 +40,17 @@ function ofer_grups(string $f): array {
     static $c = []; if (isset($c[$f])) return $c[$f];
     $B = ofer_base(); if ($B === '') return $c[$f] = [];
     $g = [];
-    try {
-        foreach (q("SELECT c.art_cod id, c.tipus, c.maxim, c.fec1, c.fec2, a.art_des nom, m.art_codm, m.art_can
+    // 4.10 (l'usuari: «una es la fecha que se puede hacer el encargo y otra la de recogida»): la recollida (rec1..rec2) pot ser després
+    // de Del dia – Al dia; el control va de la primera a la darrera de les dues dates
+    $sqlG = "SELECT c.art_cod id, c.tipus, c.maxim, LEAST(c.fec1, COALESCE(c.rec1, c.fec1)) fec1, IF(c.fec2 IS NULL, NULL, GREATEST(c.fec2, COALESCE(c.rec2, c.fec2))) fec2, a.art_des nom, m.art_codm, m.art_can
                     FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod LEFT JOIN `$B`.articles a ON a.art_cod = c.art_cod
-                    WHERE c.tipus IN ('D', 'O') AND c.fec1 <= ? AND (c.fec2 IS NULL OR c.fec2 >= ?)", [$f, $f]) as $r) {   // 3.15: sense «Al dia» = sense final
+                    WHERE c.tipus IN ('D', 'O') AND LEAST(c.fec1, COALESCE(c.rec1, c.fec1)) <= ? AND (c.fec2 IS NULL OR GREATEST(c.fec2, COALESCE(c.rec2, c.fec2)) >= ?)";
+    try { $files = q($sqlG, [$f, $f]); }
+    catch (Throwable $e) { $files = q("SELECT c.art_cod id, c.tipus, c.maxim, c.fec1, c.fec2, a.art_des nom, m.art_codm, m.art_can
+                    FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod LEFT JOIN `$B`.articles a ON a.art_cod = c.art_cod
+                    WHERE c.tipus IN ('D', 'O') AND c.fec1 <= ? AND (c.fec2 IS NULL OR c.fec2 >= ?)", [$f, $f]); }   // base sense columnes de recollida
+    try {
+        foreach ($files as $r) {   // 3.15: sense «Al dia» = sense final
             $id = (int)$r['id'];
             $g[$id] ??= ['nom' => trim((string)($r['nom'] ?? '')) ?: ('Article ' . $id), 'tipus' => (string)$r['tipus'], 'maxim' => $r['maxim'] === null ? null : (float)$r['maxim'],
                          'f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'arts' => []];
@@ -130,8 +137,9 @@ function ofer_controls_caixa(): array {
     $B = ofer_base(); if ($B === '') return [];
     $o = [];
     try {
-        foreach (q("SELECT c.art_cod id, c.fec1, c.fec2, m.art_codm FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod
-                    WHERE c.tipus IN ('D', 'O') AND c.maxim IS NOT NULL AND (c.fec2 IS NULL OR c.fec2 >= ?)", [date('Y-m-d')]) as $r) {
+        // 4.10: fins a la darrera data (encàrrecs o recollida)
+        foreach (q("SELECT c.art_cod id, LEAST(c.fec1, COALESCE(c.rec1, c.fec1)) fec1, IF(c.fec2 IS NULL, NULL, GREATEST(c.fec2, COALESCE(c.rec2, c.fec2))) fec2, m.art_codm FROM `$B`.art_control c JOIN `$B`.cen_t11artm m ON m.art_cod = c.art_cod
+                    WHERE c.tipus IN ('D', 'O') AND c.maxim IS NOT NULL AND (c.fec2 IS NULL OR GREATEST(c.fec2, COALESCE(c.rec2, c.fec2)) >= ?)", [date('Y-m-d')]) as $r) {
             $id = (int)$r['id']; $o[$id] ??= ['f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'a' => []];
             $o[$id]['a'][] = (int)$r['art_codm'];
         }

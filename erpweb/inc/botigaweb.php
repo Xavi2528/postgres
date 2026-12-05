@@ -115,6 +115,9 @@ function bw_grups_control(): array {
             // 2.403: dies de recollida per internet (r1..r2); sense = tot Del dia – Al dia
             $g[$id]['r1'] = (string)($r['rec1'] ?: $g[$id]['f1']); $g[$id]['r2'] = (string)($r['rec2'] ?: $g[$id]['f2']);
             $g[$id]['rec'] = !empty($r['rec1']);   // 2.419: té dies de recollida posats
+            // 2.426 (l'usuari: «una es la fecha que se puede hacer el encargo y otra la de recogida»): f1..f2 = encàrrecs, r1..r2 = recollida;
+            // el màxim compta de la primera a la darrera (c1..c2)
+            $g[$id]['c1'] = min($g[$id]['f1'], $g[$id]['r1']); $g[$id]['c2'] = max($g[$id]['f2'], $g[$id]['r2']);
             $g[$id]['arts'][(int)$r['art_codm']] = (float)$r['art_can'] > 0 ? (float)$r['art_can'] : 1.0;
         }
     } catch (Throwable $e) { error_log('botigaweb control: ' . $e->getMessage()); }
@@ -178,7 +181,11 @@ function bw_articles(string $f): array {
         if ($dins) {
             [$mare, $x] = $dins; $r['mare'] = $mare; $r['des'] = max($x['r1'], bw_primer_dia($x['hores'] ?? $horesDef));
             if ($x['tipus'] === 'O') { $pm = bw_preu_tarifa($mare, $tar, $per); if ($pm !== null) $r['preu'] = $pm; }
-            if ($x['maxim'] !== null) { $r['queden'] = max(0.0, $x['maxim'] - bw_portat($mare, $x['f1'], $x['f2'])) / $x['arts'][$art]; if ($r['queden'] < 1) { $r['ok'] = false; $r['motiu'] = 'Exhaurit'; } }
+            // 2.426: només es pot encarregar els dies d'encàrrecs (Del dia – Al dia)
+            $avui = date('Y-m-d');
+            if ($avui < $x['f1']) { $r['ok'] = false; $r['motiu'] = 'Es pot encarregar a partir del ' . date('d/m', strtotime($x['f1'])); }
+            elseif ($avui > $x['f2']) { $r['ok'] = false; $r['motiu'] = 'Ja no es pot encarregar'; }
+            if ($x['maxim'] !== null) { $r['queden'] = max(0.0, $x['maxim'] - bw_portat($mare, $x['c1'], $x['c2'])) / $x['arts'][$art]; if ($r['queden'] < 1) { $r['ok'] = false; $r['motiu'] = 'Exhaurit'; } }
         } elseif ($fora) {
             $x = $fora[0]; $r['ok'] = false;
             $r['motiu'] = ($x['r1'] === $x['r2'] ? 'Recollida només el ' . date('d/m', strtotime($x['r1']))
@@ -309,7 +316,7 @@ function bw_gravar(array $in, bool $prova = false): array {
         $imp = round($can * (float)$a['preu'], 2); $tot += $imp; $ls[] = [$a, $can, (float)$a['preu'], $imp];
     }
     if (!$ls) throw new RuntimeException('No has triat cap article.');
-    foreach ($perMare as $mare => $n) { $x = bw_grups_control()[$mare]; if ($x['maxim'] !== null && bw_portat($mare, $x['f1'], $x['f2']) + $n > $x['maxim'] + 0.0005)
+    foreach ($perMare as $mare => $n) { $x = bw_grups_control()[$mare]; if ($x['maxim'] !== null && bw_portat($mare, $x['c1'], $x['c2']) + $n > $x['maxim'] + 0.0005)
         throw new RuntimeException(mb_strtoupper($x['nom']) . ': no en queden prou per a tot el que demanes.'); }
     $tot = round($tot, 2); $any = bw_any_botiga($t);
     $des = bw_linies_obs(($ambBizum ? 'WEB · BIZUM PENDENT ' : 'WEB · COBRAR ') . bw_e2($tot) . ' EUR', $obs);   // sense Bizum: es cobra en recollir-lo

@@ -59,7 +59,9 @@ function actl_desar(int $cod): void {
     if ($r1 && !$r2) $r2 = $r1; if ($r2 && !$r1) $r1 = $r2;
     if ($r1) {
         if ($r1 > $r2) throw new RuntimeException(t('Compost Caixa') . ': ' . t('la recollida «al dia» és abans de «del dia».'));
-        if ($r1 < $f1 || ($f2 && $r2 > $f2)) throw new RuntimeException(t('Compost Caixa') . ': ' . t('els dies de recollida han de ser dins de «Del dia» – «Al dia» (si no, no comptarien per a la quantitat màxima).'));
+        // 2.426 (l'usuari: «una es la fecha que se puede hacer el encargo y otra la fecha de recogida»): la recollida pot ser fora de Del dia – Al dia
+        // (el màxim compta de la primera a l'última data de les dues)
+        if ($r1 < $f1) throw new RuntimeException(t('Compost Caixa') . ': ' . t('la recollida no pot ser abans del primer dia d\'encàrrecs («Del dia»).'));
     }
     ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim, hores, web, rec1, rec2) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim), hores = VALUES(hores), web = VALUES(web), rec1 = VALUES(rec1), rec2 = VALUES(rec2)',
        [$cod, $tip, $f1, $f2, $mx, $ho, $web, $r1, $r2]);
