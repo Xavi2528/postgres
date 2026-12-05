@@ -316,7 +316,8 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     // Avís parpellejant a la primera fila (22/11/2026, l'usuari): aparells que esperen autorització; clic → Sí / No (avis_term.php). Només a qui pot obrir Empresa > Terminal.
     $pend = $target && pot_entrar('terminal.php') ? terminals_pendents() : 0;
     $avis = $target && pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>' . ($target ? boto_disseny() : '')
+    if ($target) $avis .= avis_web_boto();
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>' . ($target ? boto_disseny() : '')
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina')) . '">' . h(t('Base') . ' ' . (string)cfg('base')) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
@@ -354,6 +355,11 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     // 2.202 (l'usuari): al marc ja no hi ha el botó Sortir: se surt clicant l'usuari actiu (a la dreta del menú). Només a la pantalla solta (sense marc).
     if (!$target) echo '<a class="bt bsortir" href="salir.php" target="_top" id="tancar" title="' . h(t('Sortir de l\'Oficina')) . '">' . icona_f('sortir', 34) . '<span>' . h(t('Sortir')) . '</span></a>';
     echo '</div>';
+}
+/** 2.410 (l'usuari: «encàrrec per web → avís a l'Oficina, parpellejant fins que el miren»): botó verd de la primera fila (el script, a marc_fi). */
+function avis_web_boto(): string {
+    if (!pot_entrar('encarrecs.php')) return '';
+    return '<button type="button" class="avis-term avis-web" id="avisWeb" hidden>🌐 ' . h(t('Encàrrecs nous per internet')) . ': <span id="avisWebN">0</span></button>';
 }
 function peu(): void {
     // (l'avís d'aparells esperant autorització ara és a la primera fila, parpellejant: capcalera())
@@ -398,6 +404,7 @@ function marc_nou(string $p): void {
     $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}
     $pend = pot_entrar('terminal.php') ? terminals_pendents() : 0;
     $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
+    $avis .= avis_web_boto();
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . boto_disseny() . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina')) . '">' . h(t('Base') . ' ' . (string)cfg('base')) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     $menus = ['Inici' => null] + array_filter(MENUS, fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
@@ -483,6 +490,25 @@ function marc_fi(): void {
     ev.preventDefault(); ev.stopImmediatePropagation(); window.erpPregunta(msg, true); }, true);
   if (b) b.addEventListener("click", function () { if (document.body.classList.contains("obert")) return;
     window.erpPregunta(b.dataset.preg).then(function (si) { if (!si) return; try { top.__deixaSortir(); } catch (e) {} top.location.href = "salir.php"; }); }); })();</script>';
+    // 2.410: avís verd d'encàrrecs web nous (cada 30 s); clic → es veuen, queden mirats i s'obre el Llistat d'Encàrrecs
+    if (pot_entrar('encarrecs.php')) echo '<script>(function () {
+  var b = document.getElementById("avisWeb"), n = document.getElementById("avisWebN"), CS = ' . json_encode(csrf()) . ', llista = [], ocupat = false,
+      TIT = ' . json_encode(t('Encàrrecs nous fets per internet')) . ';
+  if (!b) return;
+  function pinta(j) { if (!j || j.error) return; llista = j.l || []; n.textContent = j.n; b.hidden = !j.n; }
+  function mira() { if (ocupat) return; fetch("avis_encweb.php", {credentials: "same-origin"}).then(function (r) { return r.json(); }).then(pinta).catch(function () {}); }
+  b.addEventListener("click", async function () {
+    ocupat = true;
+    try {
+      if (!llista.length) return;
+      await window.erpPregunta("🌐 " + TIT + "\n\n" + llista.map(function (x) { return x.txt; }).join("\n"), true);
+      var fd = new FormData(); fd.append("csrf", CS); llista.forEach(function (x) { fd.append("ids[]", x.id); });
+      pinta(await fetch("avis_encweb.php", {method: "POST", body: fd, credentials: "same-origin"}).then(function (r) { return r.json(); }));
+      var f = document.getElementById("pantalla"); if (f) f.src = "encarrecs.php";
+    } catch (e) {} finally { ocupat = false; }
+  });
+  mira(); setInterval(mira, 30000);
+})();</script>';
     // Avís de la primera fila: es mira cada 5 s; clic → una pregunta Sí / No per cada aparell que espera (Sí = autoritzar, No = rebutjar)
     if (pot_entrar('terminal.php')) echo '<script>(function () {
   var b = document.getElementById("avisTerm"), n = document.getElementById("avisTermN"), CS = ' . json_encode(csrf()) . ', ocupat = false, llista = [];

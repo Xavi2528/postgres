@@ -22,6 +22,12 @@ function bw_taules(): void {
         UNIQUE KEY k_doc (tienda, `any`, tpv_doc), KEY k_ip (ip, creat), KEY k_tel (tel, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS lim TINYINT(1) NOT NULL DEFAULT 1');   // 2.401: 0 = no compta per al fre (DEMO o desbloquejat)
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS email VARCHAR(80) NULL');               // 2.403 (l'usuari: «nom, telèfon, email»)
+    // 2.410 (l'usuari: «avís a l'Oficina i a la botiga que té l'encàrrec, parpellejant fins que el miren»): NULL = encara no mirat;
+    // els d'abans queden com a vistos (2000-01-01). vist_bot = la Caixa de la botiga; vist_of = l'Oficina.
+    ex("ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_bot DATETIME NULL DEFAULT '2000-01-01 00:00:00'");
+    ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_bot_per VARCHAR(40) NULL');
+    ex("ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of DATETIME NULL DEFAULT '2000-01-01 00:00:00'");
+    ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of_per VARCHAR(40) NULL');
     try { ex('CREATE TABLE IF NOT EXISTS art_control (art_cod INT NOT NULL PRIMARY KEY, tipus CHAR(1) NOT NULL DEFAULT \'C\', fec1 DATE NULL, fec2 DATE NULL, maxim DECIMAL(12,3) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
           ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS rec1 DATE NULL, ADD COLUMN IF NOT EXISTS rec2 DATE NULL'); }
     catch (Throwable $e) { error_log('botigaweb art_control: ' . $e->getMessage()); }
@@ -288,7 +294,7 @@ function bw_gravar(array $in, bool $prova = false): array {
             foreach ($ls as $k => [$a, $can, $pre, $imp])
                 ex('INSERT INTO t71encl (tienda, `any`, tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$t, $any, $doc, $k + 1, $f, $a['art'], mb_substr($a['nom'], 0, 30), $can, $pre, $imp, (string)max(1, (int)$c['tarifa']), 1, $hora !== '' ? $hora : null, $a['gru']]);
-            ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim, email) VALUES (?,?,?,?,?,?,?,?,?)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1, $email !== '' ? $email : null]);
+            ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim, email, vist_bot, vist_of) VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1, $email !== '' ? $email : null]);
             $pdo->commit();
             try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
             $r = ['doc' => $doc, 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom,

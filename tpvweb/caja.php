@@ -27,7 +27,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
       <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
       <button class="k fx" type="button" id="btnParcial" title="Cobrar solo una parte del ticket"><span class="ic">✔️</span>Parcial</button>
 
-      <button class="k fx" type="button" id="btnEnc"><span class="ic">💬</span>Encàrrec<small id="encN"></small></button>
+      <button class="k fx" type="button" id="btnEnc"><span class="ic">💬</span>Encàrrec<small id="encN"></small><small id="encW" style="display:block;font-weight:800"></small></button>
       <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button>
       <button class="k fx" type="button" id="btnCal"><span class="ic">🗄️</span>Calaix</button>
 
@@ -234,6 +234,10 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 /* 3.95: dependenta amb missatges sense llegir: vermell que fa pampallugues (lletra negra) */
 @keyframes msgparpa{0%,100%{background:#ff4d4d;border-color:#b00000}50%{background:#ffd6d6;border-color:#ff4d4d}}
 .msgparpa{animation:msgparpa 1s infinite;color:#000!important;font-weight:800}
+/* 4.07: encàrrec web nou d'aquesta botiga sense mirar → botó Encàrrec verd parpellejant (lletra negra) */
+@keyframes encparpa{0%,100%{background:#1fbf3a;border-color:#0a7a1e}50%{background:#c8f7d0;border-color:#1fbf3a}}
+.encparpa{animation:encparpa 1s infinite;color:#000!important;font-weight:800}
+tr.wnou td{background:#c8f7d0!important;font-weight:800}
 /* 3.97: tot llegit o tancat → botó 📩 verd (sense pampallugues); el pas del PDF, el PDF ocupa tota la finestra */
 #btnMsg.msgverd{background:#c8e9cb!important;border-color:#2e7d32!important;color:#000!important}
 #mMsg .msgverpdf{font:700 18px system-ui,sans-serif;color:#000;background:#eef4ff;border:2px solid #6b8fd6;border-radius:8px;padding:8px 16px;cursor:pointer}
@@ -1015,9 +1019,37 @@ const encE = () => encL.find(x => +x.doc === encSel);
 const encV = n => { [1, 2, 4, 5].forEach(i => $('encV' + i).style.display = n === i ? 'flex' : 'none'); [3, 6].forEach(i => $('encV' + i).style.display = n === i ? '' : 'none'); $('encTxL').style.display = 'none'; $('encKb').style.display = 'none'; $('plRes').style.display = 'none'; $('plCli').style.display = 'none'; $('encErr').textContent = ''; };
 let encNou = null;                       // ENTRAR ENCARREC: data triada; el tiquet que es fa és l'encàrrec i el TOTAL obre la fitxa
 const encModo = () => !!(encNou || (encRef && encRef.mod));
+// 4.07 (l'usuari: «quan fan un encàrrec per web, avís a la botiga que el vegi la dependenta, la seva icona en verd parpellejant fins
+// que el miren» · «l'avís és per a la botiga que té l'encàrrec»): cada 30 s es mira si hi ha encàrrecs web d'aquesta botiga sense mirar
+let encWNous = [], encWVistos = new Set();
+async function miraEncWeb() {
+  if (senseXarxa || !D) return;
+  let l; try { l = await api('encw_nous'); } catch (e) { return; }
+  if (!Array.isArray(l)) return;
+  encWNous = l; const n = l.length;
+  $('btnEnc').classList.toggle('encparpa', n > 0);
+  $('encW').textContent = n ? '🌐 ' + n + (n === 1 ? ' NOU PER INTERNET' : ' NOUS PER INTERNET') : '';
+}
+setTimeout(miraEncWeb, 2500); setInterval(miraEncWeb, 30000);
 async function abreEnc() {
   if (!cajero) { abreCajeros(true); return; }
-  encFil = 0; encV(1); await pintaEncLista(); open('mEnc');
+  encFil = 0; encV(1);
+  const nous = encWNous.slice();
+  if (nous.length) {
+    // es mostren, es marquen com a mirats (amb qui atén) i la llista va al dia del primer, amb ell triat i en verd
+    const dm = s => String(s || '').slice(0, 10).split('-').reverse().join('/');
+    await avisVerd('🌐 ' + (nous.length === 1 ? 'ENCÀRREC NOU PER INTERNET' : nous.length + ' ENCÀRRECS NOUS PER INTERNET') + '\n\n'
+      + nous.map(e => 'Nº ' + e.doc + ' · ' + (e.n || '') + '\nper al ' + dm(e.f) + (e.h ? ' a les ' + e.h : '') + ' · ' + es(+e.t) + ' €').join('\n\n'));
+    nous.forEach(e => encWVistos.add(+e.doc));
+    try { await apiPost('encw_vist', {docs: nous.map(e => ({any: +e.any, doc: +e.doc})), cajero: cajero.n || cajero.c}); } catch (e) {}
+    encWNous = []; $('btnEnc').classList.remove('encparpa'); $('encW').textContent = '';
+    await pintaEncLista(+nous[0].doc); open('mEnc'); return;
+  }
+  await pintaEncLista(); open('mEnc');
+}
+async function avisVerd(t) {
+  const e = $('dlgTxt'), s = e.style.cssText; e.style.cssText = 'white-space:pre-line;font-size:30px;line-height:1.25;color:#000;background:#c8f7d0;border:4px solid #1fbf3a;border-radius:10px;padding:14px;text-align:center;margin:10px 0 20px';
+  await avis(t); e.style.cssText = s;
 }
 async function pintaEncLista(doc) {
   const j = await api('enc_dia', doc ? '&doc=' + doc : '&f=' + encF + (encTots ? '' : '&pend=1')); if (!j) return;
@@ -1033,7 +1065,7 @@ async function pintaEncLista(doc) {
     && (!encFil || (encFil === 1 ? !!+e.pl : encFil === 3 ? !!+e.wb : !+e.pl && !+e.wb)));
   encL.sort((a, b) => num ? (+a[k] || 0) - (+b[k] || 0) : String(a[k] || '').localeCompare(String(b[k] || '')));
   if (doc) encSel = +doc; else if (!encE()) encSel = encL.length ? +encL[0].doc : null;
-  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${e.tic === 'SI' ? ' serv' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
+  $('encLista').innerHTML = encL.length ? encL.map(e => `<tr data-r="${e.doc}" class="${+e.doc === encSel ? 'on' : ''}${encWVistos.has(+e.doc) ? ' wnou' : ''}${e.tic === 'SI' ? ' serv' : (+e.pl ? ' plan' : (+e.wb ? ' web' : ''))}"><td>${+e.pl ? '📅 ' : ''}${+e.wb ? '<span class="mwb">WEB</span>' : ''}${e.doc}</td><td>${esc(e.caj || '')}</td><td class="n">${e.cli ?? ''}</td><td>${esc(e.n || '')}</td><td class="n">${es(+e.t)}</td><td class="n">${+e.efe > 0 ? es(+e.efe) : ''}</td><td>${esc(e.h || '')}</td><td>${esc(e.tel || '')}</td><td class="n">${+e.per ? +e.per : ''}</td></tr>`).join('') : '<tr><td colspan="9">' + (encFil ? 'No hi ha encàrrecs ' + (encFil === 1 ? 'de plantilla' : encFil === 3 ? 'per internet' : 'fets a mà') + ' aquest dia.' : 'No hi ha encàrrecs aquest dia.') + '</td></tr>';
   pintaEncDet();
 }
 async function pintaEncDet() {

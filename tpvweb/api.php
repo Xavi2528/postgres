@@ -1073,6 +1073,39 @@ function encw_botiga(string $B, int $t): string {
     try { $n = trim((string)(q1("SELECT em_nom FROM `$B`.t49ten WHERE em_cod = ? LIMIT 1", [$t])['em_nom'] ?? '')); } catch (Throwable $e) { $n = ''; }
     return $n !== '' ? $n : 'Botiga ' . $t;
 }
+// AVÍS D'ENCÀRREC WEB NOU (Caixa 4.07, 05/12/2026). L'usuari: «quan fan un encàrrec per web de la diada, ha de fer un avís a l'Oficina i un
+// avís a la botiga que el vegi la dependenta, la seva icona en verd parpellejant fins que el miren» · «l'avís és per a la botiga que té
+// l'encàrrec». web_enc.vist_bot = quan la botiga l'ha mirat (NULL = encara no); els d'abans d'aquesta versió queden com a vistos (2000-01-01).
+function encw_cols(string $B): void {
+    if (!empty($_SESSION['encw_cols'])) return;
+    try {
+        ex("ALTER TABLE `$B`.web_enc ADD COLUMN IF NOT EXISTS vist_bot DATETIME NULL DEFAULT '2000-01-01 00:00:00'");
+        ex("ALTER TABLE `$B`.web_enc ADD COLUMN IF NOT EXISTS vist_bot_per VARCHAR(40) NULL");
+        ex("ALTER TABLE `$B`.web_enc ADD COLUMN IF NOT EXISTS vist_of DATETIME NULL DEFAULT '2000-01-01 00:00:00'");
+        $_SESSION['encw_cols'] = 1;
+    } catch (Throwable $e) { error_log('tpvweb encw_cols: ' . $e->getMessage()); }
+}
+if ($a === 'encw_nous') {
+    try { $B = encw_base(); } catch (Throwable $e) { json_out([]); }
+    encw_cols($B);
+    $t = (int)($_SESSION['tienda_cod'] ?? 0);
+    try {
+        json_out(q("SELECT w.`any`, w.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tot t
+                    FROM `$B`.web_enc w JOIN `$B`.t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc
+                    WHERE w.tienda = ? AND w.vist_bot IS NULL ORDER BY w.id LIMIT 20", [$t]));
+    } catch (Throwable $e) { error_log('tpvweb encw_nous: ' . $e->getMessage()); json_out([]); }
+}
+if ($a === 'encw_vist' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    try { $B = encw_base(); } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 400); }
+    $t = (int)($_SESSION['tienda_cod'] ?? 0); $n = 0;
+    foreach ((array)($in['docs'] ?? []) as $d) {
+        $n += ex("UPDATE `$B`.web_enc SET vist_bot = ?, vist_bot_per = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ? AND vist_bot IS NULL",
+                 [date('Y-m-d H:i:s'), mb_substr((string)($in['cajero'] ?? ''), 0, 40), $t, (int)($d['any'] ?? 0), (int)($d['doc'] ?? 0)]);
+    }
+    json_out(['ok' => 1, 'n' => $n]);
+}
 if ($a === 'encw_cerca') {
     $s = trim((string)($_GET['q'] ?? '')); if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
     try { $B = encw_base(); } catch (Throwable $e) { json_out([]); }
