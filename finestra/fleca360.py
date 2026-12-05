@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.16'   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.17'   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -130,6 +130,11 @@ JS = r"""
   function crida(nom) { var n = 0; (function prova() { var a = api(); if (a) { a[nom](); return; } if (++n < 50) setTimeout(prova, 200); })(); }
   document.addEventListener('keydown', function (e) { if (e.key === 'F11') { e.preventDefault(); crida('pantalla'); } if (e.ctrlKey && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); crida('info'); } }, true);
   window.close = function () { crida('tancar'); };
+  // 1.17: si el programa no sap quin terminal és (no es va poder desar en instal·lar-se), ho pregunta a la web una vegada
+  if (window.top === window && location.protocol === 'https:') (function () { var n = 0; (function prova() { var a = api();
+    if (!a || !a.terminal_meu) { if (++n < 50) setTimeout(prova, 200); return; }
+    a.terminal_meu().then(function (t) { if (t) return; fetch('/erpweb/term_pase.php?jo=1', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ter) a.terminal_trobat(j); }).catch(function () {}); }); })(); })();
   if (/\/adeu\.php$/i.test(location.pathname)) setTimeout(function () { crida('tancar'); }, 3000);   // 1.5: 3 s per llegir «Estic tancant el programa… Gràcies!»
 })();
 """
@@ -293,12 +298,33 @@ class Api:
         """La pàgina d'instal·lar (instal_term.php), just després de crear el terminal, dona d'alta la llave d'aquest ordinador al servidor.
         Cada crida en fa una de NOVA (la d'abans ja no serveix): una altra pàgina no pot treure la llave bona. Només des d'instal_term.php."""
         try:
-            u = urllib.parse.urlsplit(FINESTRA.get_current_url() or '')
-            if not u.path.lower().endswith('/erpweb/instal_term.php'):
+            try:   # 1.17: si no es pot saber l'adreça, es deixa fer (el servidor només l'accepta 15 min després de crear el terminal)
+                p = urllib.parse.urlsplit(FINESTRA.get_current_url() or '').path.lower()
+            except Exception:
+                p = ''
+            if p and not p.endswith('/erpweb/instal_term.php'):
                 return None
             return {'clau': nova_clau(), 'h': huella()}
         except Exception:
             return None
+
+    def terminal_meu(self):
+        """1.17: el terminal que aquest programa sap que és (terminal.json), o 0."""
+        try:
+            return int((llegeix_json('terminal.json') or {}).get('ter') or 0)
+        except Exception:
+            return 0
+
+    def terminal_trobat(self, d):
+        """1.17: la web diu quin terminal és aquest ordinador (term_pase.php?jo=1): es desa i, si encara no té llave, es demana ja a l'Oficina."""
+        if self.terminal_meu() or not isinstance(d, dict) or not d.get('ter'):
+            return False
+        self.desa_terminal(d)
+        cfg = llegeix_config()
+        if cfg.get('web') and not ESTAT_PASE.get('ter'):
+            ESTAT_PASE.update(web=str(cfg['web']), ter=int(d['ter']), url=str(cfg.get('url') or cfg['web']))
+            threading.Thread(target=pase_prova, daemon=True).start()
+        return True
 
     def clau_desada(self, ter):
         desa_json('seguretat.json', {'ter': ter, 'alta': time.strftime('%d/%m/%Y %H:%M')})
