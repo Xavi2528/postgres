@@ -61,6 +61,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
         } elseif (isset($_POST['provamail'])) {   // 2.422: correu de prova amb la configuració desada
             $pa = trim((string)($_POST['provamail_a'] ?? ''));
             if (!filter_var($pa, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $pa)) throw new RuntimeException('Correu de prova: escriu l\'email on l\'has de rebre.');
+            bw_conf_desar(['prova_a' => $pa]);   // 2.423 (l'usuari: «¿no queda grabado el email de prueba?»)
             $e = bw_mail_prova($pa);
             if ($e !== '') throw new RuntimeException('El correu de prova no s\'ha pogut enviar: ' . $e);
             registre('botiga_web_provamail', $pa);
@@ -305,7 +306,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
  <form method="post" class="bwc"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
   <h3>✉️ Correu de prova</h3>
   <p class="mut">Primer Desar el correu (Més opcions). Després escriu el teu email i envia la prova: ha d'arribar a la safata d'entrada, no a correu brossa.</p>
-  <input name="provamail_a" type="email" maxlength="80" placeholder="el teu email" autocapitalize="off" spellcheck="false" style="width:28ch"> <button class="bt" name="provamail" value="1">✉️ Enviar la prova</button>
+  <input name="provamail_a" type="email" maxlength="80" value="<?= h($c['prova_a'] ?: (string)($_POST['provamail_a'] ?? '')) ?>" placeholder="el teu email" autocapitalize="off" spellcheck="false" style="width:28ch"> <button class="bt" name="provamail" value="1">✉️ Enviar la prova</button>
  </form>
 
  <div class="bwc"><h3>Encàrrecs web</h3>

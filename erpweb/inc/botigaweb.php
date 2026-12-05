@@ -9,7 +9,7 @@
 // En fer-lo a la web ja es mira que la diada / oferta no es passi del màxim (vendes + encàrrecs de totes les botigues).
 declare(strict_types=1);
 
-const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => '', 'email_de' => '', 'smtp_host' => '', 'smtp_port' => '587', 'smtp_cta' => '', 'smtp_pw' => ''];
+const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => '', 'email_de' => '', 'smtp_host' => '', 'smtp_port' => '587', 'smtp_cta' => '', 'smtp_pw' => '', 'prova_a' => ''];
 
 /** Taules (abans de cap transacció: CREATE / ALTER fan commit). */
 function bw_taules(): void {
