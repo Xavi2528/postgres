@@ -112,7 +112,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
   <?php // 2.323 (l'usuari): a sota la data, Tots / Pendents / Servits / Manuals ?>
   <div class="dfilt" id="dfilt"><button type="button" data-fl="tots" class="on">📋 <?= h(t('Tots')) ?></button><button type="button" data-fl="pen">⏳ <?= h(t('Pendents')) ?></button><button type="button" data-fl="ser">✔ <?= h(t('Servits')) ?></button><button type="button" data-fl="man">✋ <?= h(t('Manuals')) ?></button><button type="button" data-fl="web">🌐 WEB</button>
    <?php // 2.405 (l'usuari: «ha d'haver-hi un llistat amb les condicions entre dates, per botigues i si són normal, plantilla o web, no recollits») ?>
-   <button type="button" id="bllc" style="margin-left:14px">🖨 <?= h(t('Llistat amb condicions')) ?></button></div>
+   <button type="button" id="bllc" style="margin-left:14px">🖨 <?= h(t('Llistat amb condicions')) ?></button><button type="button" onclick="location='diada_llistat.php'">🥐 <?= h(t('Articles de la diada')) ?></button></div>
  </div>
  <div class="dcols">
   <div class="dcol"><h3><?= h(t('Encàrrecs')) ?> <b id="dnenc"></b></h3>
