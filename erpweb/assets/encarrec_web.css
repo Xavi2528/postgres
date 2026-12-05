@@ -89,3 +89,32 @@ input::-webkit-date-and-time-value{text-align:left}
 @media (max-width:359px){body{font-size:16px}.camps{grid-template-columns:1fr}.rajoles{gap:8px}.art .foto .ic{font-size:46px}.qty button{width:40px;height:40px}.peu .t{font-size:17px}.gran{padding:12px 12px;font-size:16px}}
 @media (orientation:landscape) and (max-height:500px){header{position:static}}
 @supports not (aspect-ratio:1/1){.art .foto{height:140px}}
+
+/* 2.417: un pas cada vegada (l'usuari: «icono siguiente…»): punts de progrés, calendari verd / vermell, finestra − +, tiquet */
+.punts{display:flex;justify-content:center;gap:8px;margin:6px 0 2px}.punts span{width:12px;height:12px;border-radius:50%;background:#e8d9c4}
+.punts span.fet{background:#f39a4b}.punts span.on{background:#f39a4b;width:30px;border-radius:6px}
+.peu .enr{width:56px;height:52px;border-radius:14px;border:1px solid #cdb795;background:#fff;color:#000;font:800 22px system-ui,sans-serif;cursor:pointer;flex:0 0 auto}
+.mes{margin:8px 0 14px}.mes .mt{font-weight:800;font-size:18px;text-align:center;margin-bottom:6px}
+.mes .sem,.mes .dd{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.mes .sem span{font-size:13px;color:#666;font-weight:600}
+.mes .dd span,.mes .dd button{height:46px;display:grid;place-items:center;border-radius:10px;font:700 17px system-ui,sans-serif}
+.mes .dd span.x{color:#bbb}
+.mes .dd button{border:2px solid #2f8a3e;background:#c9efcf;color:#000;cursor:pointer;touch-action:manipulation}
+.mes .dd button.r{border-color:#c62828;background:#ffb3b3}
+.tria{font-weight:700;background:#fff1e2;border-radius:12px;padding:8px 10px;text-transform:none}
+.rell{display:flex;justify-content:center}
+button.art{font:inherit;color:#000;padding:0;cursor:pointer;text-align:left;width:100%;touch-action:manipulation}
+button.art .foto{display:grid}.art .tx{display:block}
+.full{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.fitxa{background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));text-align:center}
+@media (min-width:560px){.full{align-items:center}.fitxa{border-radius:20px}}
+.fitxa .foto{width:150px;height:150px;margin:0 auto;display:grid;place-items:center;background:#fdf4e8;border-radius:16px}
+.fitxa .foto img{width:90%;height:90%;object-fit:contain}.fitxa .foto .ic{font-size:80px}
+.fitxa .fnm{font-weight:800;font-size:20px;margin-top:8px}.fitxa .fpr{font-weight:800;font-size:18px}.fitxa .fq{font-size:14px;color:#555}
+.qty.gr{justify-content:center;gap:24px;padding:14px 0}.qty.gr button{width:64px;height:64px;font-size:32px}.qty.gr b{font-size:34px;min-width:2.5ch}
+.fbt{display:flex;gap:10px}.fbt .gran{flex:1}.fbt .nob{padding:14px 16px;border-radius:14px;border:1px solid #cdb795;background:#fff;color:#000;font:700 16px system-ui,sans-serif}
+.tiq{background:#fffef8;border:2px dashed #cdb795;border-radius:14px;padding:12px;font-family:system-ui,sans-serif}
+.tiq .tc{margin-bottom:8px;line-height:1.5}.tiq table{width:100%;border-collapse:collapse}.tiq td{padding:6px 2px;border-bottom:1px solid #eee}.tiq td.r{text-align:right;white-space:nowrap}
+.tiq tr.tot td{font-weight:800;font-size:20px;border-bottom:0;padding-top:10px}
+#paga{grid-template-columns:1fr 1fr}.lim2{font-size:16px;background:#fff3cd;border-radius:12px;padding:10px 12px;margin-top:12px}
+.gracies{font-size:24px;font-weight:800;margin-top:10px}

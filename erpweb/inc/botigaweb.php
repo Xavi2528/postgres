@@ -207,6 +207,7 @@ function bw_e2(float $x): string { return number_format($x, 2, ',', '.'); }
 
 /** Text de com pagar (pantalla final i correu). 2.403 (l'usuari: «Bizum amb el número d'encàrrec, o passa per la botiga a pagar-lo,
  *  marge dos dies abans» · «si hi ha alguna modificació, passa per qualsevol botiga nostra per pagar o modificar amb el número d'encàrrec») */
+const BW_DIES_PAGAR = 5;
 const BW_TXT_MODIF = 'Si vols canviar alguna cosa, passa per qualsevol de les nostres botigues amb el número d\'encàrrec, per pagar-lo o modificar-lo.';
 
 /** Envia l'encàrrec al client per correu (HTML). Torna si s'ha pogut enviar. Pàgina pública: pel correu del servidor. */
@@ -260,7 +261,9 @@ function bw_gravar(array $in, bool $prova = false): array {
     $email = trim((string)($in['email'] ?? ''));
     if ($email !== '' && (mb_strlen($email) > 80 || !filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $email))) throw new RuntimeException('L\'email no és correcte (o deixa\'l buit).');
     // 2.403 (l'usuari: «paga: Bizum amb el número d'encàrrec, o passa per la botiga a pagar-lo; marge dos dies abans»)
-    $pagar = max(date('Y-m-d'), date('Y-m-d', strtotime($f . ' -2 days')));
+    // 2.417 (l'usuari: «quieres pagar por Bizum o pasas por alguna tienda, a pagar cinco días antes del encargo»): 5 dies i el client tria
+    $pagar = max(date('Y-m-d'), date('Y-m-d', strtotime($f . ' -' . BW_DIES_PAGAR . ' days')));
+    $ambBizum = preg_replace('/\D/', '', $c['bizum_tel']) !== '' && ($in['paga'] ?? 'bizum') !== 'botiga';
     $obs = 'PAGAR ABANS DEL ' . date('d/m', strtotime($pagar)) . ($obs !== '' ? ' · ' . $obs : '');
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
     // fre contra encàrrecs falsos: 6 per hora des del mateix lloc, 4 al dia amb el mateix telèfon.
@@ -284,7 +287,7 @@ function bw_gravar(array $in, bool $prova = false): array {
     foreach ($perMare as $mare => $n) { $x = bw_grups_control()[$mare]; if ($x['maxim'] !== null && bw_portat($mare, $x['f1'], $x['f2']) + $n > $x['maxim'] + 0.0005)
         throw new RuntimeException(mb_strtoupper($x['nom']) . ': no en queden prou per a tot el que demanes.'); }
     $tot = round($tot, 2); $any = bw_any_botiga($t);
-    $des = bw_linies_obs((preg_replace('/\D/', '', $c['bizum_tel']) !== '' ? 'WEB · BIZUM PENDENT ' : 'WEB · COBRAR ') . bw_e2($tot) . ' EUR', $obs);   // sense Bizum: es cobra en recollir-lo
+    $des = bw_linies_obs(($ambBizum ? 'WEB · BIZUM PENDENT ' : 'WEB · COBRAR ') . bw_e2($tot) . ' EUR', $obs);   // sense Bizum: es cobra en recollir-lo
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();
@@ -300,7 +303,7 @@ function bw_gravar(array $in, bool $prova = false): array {
             $pdo->commit();
             try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
             $r = ['doc' => $doc, 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom,
-                    'bizum_tel' => trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')), 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'ENC ' . $t . '-' . $doc,
+                    'bizum_tel' => $ambBizum ? trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')) : '', 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'ENC ' . $t . '-' . $doc,
                     'pagar' => date('d/m/Y', strtotime($pagar)), 'obs' => trim((string)($in['obs'] ?? '')),
                     'lin' => array_map(fn($x) => [$x[1], $x[0]['nom'], bw_e2($x[3])], $ls)];
             // el correu no ha d'impedir l'encàrrec: si falla, l'encàrrec ja és gravat

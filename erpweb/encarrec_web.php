@@ -44,7 +44,21 @@ if ($f === 'dades') {
         for ($dd = max($x['r1'], bw_primer_dia((int)($x['hores'] ?? $c['hores'])), date('Y-m-d')); $dd <= $x['r2'] && count($dies) <= 14; $dd = date('Y-m-d', strtotime($dd . ' +1 day'))) $dies[$dd] = 1;
     }
     ksort($dies);
-    bw_json(['b' => $bots, 'x' => $ext, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => $max, 'dies' => $nomesDiades && $dies && count($dies) <= 14 ? array_keys($dies) : []]);
+    // 2.417 (l'usuari: «qué día recoges: sola sale en verde el mes que hemos puesto en recogida, si lo eliges se marca en rojo»): els dies
+    // que es pot recollir per al calendari del mòbil. Només diades = els seus dies de recollida; amb articles de cada dia = de min a max.
+    $okd = []; $nd = true; $avui = date('Y-m-d'); $fi = date('Y-m-d', strtotime('+365 days'));
+    foreach (bw_grups(true) as $g) if (!str_starts_with((string)$g['id'], 'd')) $nd = false;
+    if ($nd) {
+        foreach (bw_grups_control() as $x) {
+            if (!$x['web']) continue;
+            $fx = min($x['r2'], $fi);
+            for ($dd = max($x['r1'], bw_primer_dia((int)($x['hores'] ?? $c['hores'])), $avui); $dd <= $fx && count($okd) < 400; $dd = date('Y-m-d', strtotime($dd . ' +1 day'))) $okd[$dd] = 1;
+        }
+    } else {
+        for ($dd = max($min, $avui); $dd <= min($max, $fi) && count($okd) < 400; $dd = date('Y-m-d', strtotime($dd . ' +1 day'))) $okd[$dd] = 1;
+    }
+    ksort($okd);
+    bw_json(['b' => $bots, 'x' => $ext, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => $max, 'dies' => $nomesDiades && $dies && count($dies) <= 14 ? array_keys($dies) : [], 'okd' => array_keys($okd)]);
 }
 if ($f === 'fer') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bw_json(['error' => 'Petició no vàlida.'], 405);
@@ -65,6 +79,9 @@ $dir = rtrim(dirname($api), '/\\');
 $bmp = rtrim(dirname($dir), '/\\') . '/tpvweb/assets/bmp/';
 $v = rawurlencode(ERP_VERSION);
 $titol = trim($c['titol']) ?: 'Encàrrecs';
+// 2.417 (l'usuari: «primero, Diada de Reis, es como se llama el artículo»): a dalt, el nom de la diada que és a la web
+$titolD = ''; if ($obert) foreach (bw_grups(true) as $g) if (str_starts_with((string)$g['id'], 'd')) { $titolD = trim((string)$g['nom']); break; }
+$ambBizum = preg_replace('/\D/', '', $c['bizum_tel']) !== '';
 header('Cache-Control: no-store');
 ?><!DOCTYPE html>
 <html lang="ca" translate="no"><head><meta charset="utf-8">
@@ -73,41 +90,50 @@ header('Cache-Control: no-store');
 <title><?= h($titol . ($empresa !== '' ? ' · ' . $empresa : '')) ?></title>
 <link rel="stylesheet" href="<?= h($dir) ?>/assets/encarrec_web.css?v=<?= $v ?>">
 </head><body>
-<header><span class="ic">🥐</span><div><h1><?= h($titol) ?></h1><?php if ($empresa !== ''): ?><p><?= h($empresa) ?></p><?php endif; ?></div></header>
+<header><span class="ic">🥐</span><div><h1><?= h($titolD !== '' ? $titolD : $titol) ?></h1><p><?= h($titolD !== '' ? 'Encàrrec per internet' . ($empresa !== '' ? ' · ' . $empresa : '') : $empresa) ?></p></div></header>
 <main id="app">
 <?php if (!$obert): ?>
   <div class="pas tancat"><div class="ic">🔒</div><p>Ara mateix no es poden fer encàrrecs per internet.<br>Pots fer-lo a la botiga o per telèfon.</p></div>
 <?php else: ?>
   <?php if ($prova): ?><div class="avis">🧪 DEMO de l'Oficina<?= !bw_obert() ? ' · la botiga web encara no està activa' : '' ?> · l'encàrrec es grava a la botiga</div><?php endif; ?>
-  <?php if (trim($c['text']) !== ''): ?><p class="benv"><?= nl2br(h($c['text'])) ?></p><?php endif; ?>
-  <section class="pas"><h2><span class="num">📍</span>On el recolliràs?</h2><div class="rajoles" id="bots"></div></section>
-  <section class="pas"><h2><span class="num">📅</span>Quin dia?</h2>
-    <div class="rajoles dies" id="dies" hidden></div>
-    <label class="cmp" id="lcal"><span>📅 Dia</span><input type="date" id="dia"></label>
-    <?php // 2.403 (l'usuari: «para poner la hora, poner con reloj normal»): rellotge de números grans amb ▲ ▼ (igual a Samsung i iPhone) ?>
-    <div class="rell"><span class="rt">🕒 Hora <small>(si vols)</small></span>
-     <div class="rl" id="rell"><div class="rc"><button type="button" data-h="1" aria-label="Hora més">▲</button><b id="rh">--</b><button type="button" data-h="-1" aria-label="Hora menys">▼</button></div>
-      <b class="dp">:</b><div class="rc"><button type="button" data-m="1" aria-label="Minuts més">▲</button><b id="rm">--</b><button type="button" data-m="-1" aria-label="Minuts menys">▼</button></div>
-      <button type="button" class="rx" id="rx" hidden>✖ Sense hora</button></div>
+  <?php // 2.417 (l'usuari: «primero Diada de Reis, después pide tienda de recogida, icono siguiente qué día recoges, después la hora, siguiente nombre y
+        // teléfono, siguiente los artículos en iconos, siguiente el ticket con el total, Bizum o tienda»): un pas cada vegada, amb ◀ i Següent ▶ ?>
+  <div class="punts" id="punts"><?php for ($i = 1; $i <= 6; $i++) echo '<span data-n="' . $i . '"></span>'; ?></div>
+  <section class="pas" data-p="1">
+    <?php if (trim($c['text']) !== ''): ?><p class="benv"><?= nl2br(h($c['text'])) ?></p><?php endif; ?>
+    <h2><span class="num">📍</span>On el recolliràs?</h2><div class="rajoles" id="bots"></div></section>
+  <section class="pas" data-p="2" hidden><h2><span class="num">📅</span>Quin dia el recolliràs?</h2>
+    <p class="mut">🟩 En verd, els dies que es pot recollir. Toca'n un.</p><div id="cal"></div></section>
+  <section class="pas" data-p="3" hidden><h2><span class="num">🕒</span>A quina hora el recolliràs?</h2>
+    <p class="tria" id="triat"></p>
+    <div class="rell"><div class="rl" id="rell"><div class="rc"><button type="button" data-h="1" aria-label="Hora més">▲</button><b id="rh">--</b><button type="button" data-h="-1" aria-label="Hora menys">▼</button></div>
+      <b class="dp">:</b><div class="rc"><button type="button" data-m="1" aria-label="Minuts més">▲</button><b id="rm">--</b><button type="button" data-m="-1" aria-label="Minuts menys">▼</button></div></div>
      <input type="hidden" id="hora"></div>
-    <?php if (trim($c['hores_rec']) !== ''): ?><p class="mut">🕒 <?= h($c['hores_rec']) ?></p><?php endif; ?>
-  </section>
-  <section id="grups"></section>
-  <section class="pas"><h2><span class="num">👤</span>Les teves dades</h2>
-    <div class="camps"><label class="cmp"><span>👤 Nom</span><input id="nom" maxlength="25" autocomplete="name" autocapitalize="words"></label>
-    <label class="cmp"><span>📞 Telèfon</span><input id="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"></label>
-    <label class="cmp ple"><span>✉️ Email</span><input id="email" type="email" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
-    <label class="cmp ple"><span>✏️ Observacions (si vols)</span><textarea id="obs" maxlength="360"></textarea></label></div>
+    <?php if (trim($c['hores_rec']) !== ''): ?><p class="mut">🕒 <?= h($c['hores_rec']) ?></p><?php endif; ?></section>
+  <section class="pas" data-p="4" hidden><h2><span class="num">👤</span>Les teves dades</h2>
+    <div class="camps"><label class="cmp ple"><span>👤 Nom</span><input id="nom" maxlength="25" autocomplete="name" autocapitalize="words"></label>
+    <label class="cmp ple"><span>📞 Telèfon</span><input id="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"></label>
+    <label class="cmp ple"><span>✉️ Email <small>(no cal)</small></span><input id="email" type="email" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
+    <label class="cmp ple"><span>✏️ Observacions <small>(no cal)</small></span><textarea id="obs" maxlength="360"></textarea></label></div>
     <input class="parany" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <p class="mut"><?= preg_replace('/\D/', '', $c['bizum_tel']) !== '' ? '📱 Pagament per Bizum amb el número d\'encàrrec (en acabar et direm a quin número) o a la botiga, com a molt tard 2 dies abans de recollir-lo.' : '🏪 Es paga a la botiga, com a molt tard 2 dies abans de recollir-lo.' ?> Si poses l'email, t'hi enviarem l'encàrrec. Les dades només serveixen per a l'encàrrec.</p>
-    <p class="err" id="err"></p>
-  </section>
+    <p class="mut">Si poses l'email, t'hi enviarem l'encàrrec. Les dades només serveixen per a l'encàrrec.</p></section>
+  <section class="pas" data-p="5" hidden><h2><span class="num">🥐</span>Què vols?</h2>
+    <p class="mut">Toca un article i posa'n quants en vols.</p><div id="grups"></div></section>
+  <section class="pas" data-p="6" hidden><h2><span class="num">🧾</span>El teu encàrrec</h2><div id="tiq"></div>
+    <h2 style="margin-top:16px"><span class="num">💶</span>Com el pagaràs?</h2><div class="rajoles" id="paga"></div>
+    <p class="lim2" id="lim"></p></section>
+  <p class="err" id="err"></p>
 <?php endif; ?>
 </main>
 <?php if ($obert): ?>
-<div class="peu" id="peu"><div class="cis"><span class="ic">🛒<span class="n" id="ncis" hidden>0</span></span><span class="t" id="tot">0,00 €</span></div>
-  <button class="gran" id="fer" disabled>Encarregar</button></div>
-<script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova, 'bot' => max(0, (int)($_GET['botiga'] ?? 0))], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
+<div class="peu" id="peu"><button type="button" class="enr" id="enr" aria-label="Enrere">◀</button>
+  <div class="cis"><span class="ic">🛒<span class="n" id="ncis" hidden>0</span></span><span class="t" id="tot">0,00 €</span></div>
+  <button type="button" class="gran" id="seg" disabled>Següent ▶</button></div>
+<div class="full" id="full" hidden><div class="fitxa" role="dialog" aria-modal="true">
+  <div class="foto" id="ffoto"></div><div class="fnm" id="fnm"></div><div class="fpr" id="fpr"></div><div class="fq" id="fq2"></div>
+  <div class="qty gr"><button type="button" id="fmen" aria-label="Menys">−</button><b id="fq">1</b><button type="button" id="fmes" aria-label="Més">+</button></div>
+  <div class="fbt"><button type="button" class="nob" id="fno">✖ Tancar</button><button type="button" class="gran" id="fok">✔ D'acord</button></div></div></div>
+<script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova, 'bot' => max(0, (int)($_GET['botiga'] ?? 0)), 'biz' => $ambBizum, 'dpag' => BW_DIES_PAGAR], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= h($dir) ?>/assets/encarrec_web.js?v=<?= $v ?>"></script>
 <?php endif; ?>
 </body></html>
