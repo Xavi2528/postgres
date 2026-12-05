@@ -65,7 +65,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             $e = bw_mail_prova($pa);
             if ($e !== '') throw new RuntimeException('El correu de prova no s\'ha pogut enviar: ' . $e);
             registre('botiga_web_provamail', $pa);
-            $msg = 'Correu de prova enviat a ' . $pa . '. Mira que arribi a la safata d\'entrada (no a correu brossa).';        } elseif (isset($_POST['pagat'])) {
+            $msg = 'Correu de prova enviat a ' . $pa . '. Mira que arribi a la safata d\'entrada (no a correu brossa).';
+        } elseif (isset($_POST['pagat'])) {
             bw_marcar_pagat((int)$_POST['pagat'], (string)($_SESSION['treb_nom'] ?? $_SESSION['usuari'] ?? 'Oficina'));
             registre('encarrec_web_pagat', 'web_enc ' . (int)$_POST['pagat']);
             $msg = 'Marcat com a pagat: la botiga ho veurà a l\'encàrrec.';
@@ -83,7 +84,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             if ($shost !== '' && !preg_match('/^[a-z0-9.-]+$/', $shost)) throw new RuntimeException('Més opcions: el servidor de correu no és correcte (p. ex. smtp.ionos.es).');
             if ($sport < 1 || $sport > 65535) throw new RuntimeException('Més opcions: el port del correu no és correcte.');
             if ($spw === '') $spw = bw_conf()['smtp_pw'];
-            if ($shost === '' || $scta === '') { $shost = ''; $scta = ''; $spw = ''; }            $bots = array_map('intval', (array)($_POST['bot'] ?? [])); $totes = bw_botigues(false);
+            if ($shost === '' || $scta === '') { $shost = ''; $scta = ''; $spw = ''; }
+            $bots = array_map('intval', (array)($_POST['bot'] ?? [])); $totes = bw_botigues(false);
             $bots = array_values(array_filter($bots, fn($b) => isset($totes[$b])));
             if ($totes && !$bots) throw new RuntimeException('Pas 2: marca almenys una botiga on es pugui recollir.');
             if (count($bots) === count($totes)) $bots = [];   // 2.416: totes marcades = totes (també les que es facin noves)
@@ -147,6 +149,16 @@ $encs = [];
 try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc ORDER BY w.id DESC LIMIT 100"); } catch (Throwable $e) {}
 $host = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs';
 $diades = bwp_diades();
+// 2.424 (l'usuari: «no quedan grabados los días de recogida»): si no s'ha pogut desar, a la pantalla es queda el que s'havia escrit
+if ($err && isset($_POST['d']) && is_array($_POST['d'])) foreach ($diades as &$x) {
+    $p = $_POST['d'][$x['art_cod']] ?? null; if (!is_array($p)) continue;
+    $dt = fn($k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($p[$k] ?? '')) ? (string)$p[$k] : null;
+    $x['fec1'] = $dt('f1'); $x['fec2'] = $dt('f2'); $x['rec1'] = $dt('r1'); $x['rec2'] = $dt('r2'); $x['web'] = !empty($p['web']) ? 1 : 0;
+    $x['tipus'] = ($p['tip'] ?? 'D') === 'O' ? 'O' : 'D';
+    $hh = trim((string)($p['hores'] ?? '')); $x['hores'] = ctype_digit($hh) ? (int)$hh : null;
+    $mm = trim(str_replace(',', '.', (string)($p['max'] ?? ''))); $x['maxim'] = is_numeric($mm) ? (float)$mm : null;
+}
+unset($x);
 
 // Llista del que falta: [ok (true / false / null = avís), text]
 $falta = [];
@@ -212,6 +224,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   A dalt, la llista diu què falta: ✔ fet, ✖ falta, ⚠ avís.
  </div>
 
+ <?php if ($err): ?><div class="bwc" role="alert" style="background:#ffe0e0;border:3px solid #c00;font-weight:700;font-size:18px;color:#000">✖ NO S'HA DESAT: <?= h($err) ?><br><span style="font-weight:400;font-size:15px">Corregeix-ho (el que havies escrit és a la pantalla) i torna a Desar.</span></div><?php endif; ?>
  <div class="bwc"><h3>Com està la botiga web</h3>
   <ul class="falta"><?php foreach ($falta as [$ok, $t]) echo '<li class="' . ($ok === true ? 'si' : ($ok === false ? 'no' : 'av')) . '"><span class="k">' . ($ok === true ? '✔' : ($ok === false ? '✖' : '⚠')) . '</span>' . h($t) . '</li>'; ?></ul>
   <p style="margin:8px 0 0"><a class="bt gran" href="<?= h($host) ?>" target="_blank" rel="noopener">👀 Veure-la com el client</a>
