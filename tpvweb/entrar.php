@@ -857,4 +857,8 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 })();
 </script>
 <?php endif; ?>
-<script src="assets/pwd.js"></script><script src="assets/android.js?v=1.71"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script></body></html>
+<script src="assets/pwd.js"></script><script src="assets/android.js?v=1.71"></script><script>(function () { const a = document.querySelector('[name="maestra"]') || document.querySelector("[autofocus]"); if (a) a.focus(); })();</script>
+<?php // 4.12 (l'usuari: «Tancar la sessió no funciona»): la caixa que la Oficina ha tret ho diu aquí (caja.php fora401 → sessionStorage) ?>
+<script>(function () { let m = null; try { m = sessionStorage.getItem('tpv_fora'); sessionStorage.removeItem('tpv_fora'); } catch (e) {} if (!m) return;
+  const d = document.createElement('div'); d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9999;background:#fff3cd;color:#000;border:2px solid #c98a00;border-radius:10px;padding:12px 18px;font:700 18px system-ui,sans-serif;box-shadow:0 4px 16px #0004;max-width:92vw;text-align:center';
+  d.textContent = '🔒 ' + m; d.onclick = () => d.remove(); document.body.appendChild(d); setTimeout(() => d.remove(), 30000); })();</script></body></html>

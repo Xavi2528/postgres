@@ -525,7 +525,9 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.close
 let D = null, lines = [], sel = -1, buf = '', cli = null, tarifa = 1, scr = {tip: 'C', cai: '1', n: 1}, last = null, CSRF = '';
 const confBy = {};
 
-async function api(a, extra = '') { const r = await fetch('api.php?a=' + a + extra); if (r.status === 401) { location = 'login.php'; return null; } return r.json(); }
+// 4.12 (l'usuari: «a Usuaris actius, Tancar la sessió no funciona»): si l'Oficina ha tancat aquesta sessió (fora), es diu a l'entrada
+async function fora401(r) { let j = null; try { j = await r.clone().json(); } catch (e) {} try { if (j && j.fora) sessionStorage.setItem('tpv_fora', j.error || 'Se ha cerrado esta sesión.'); } catch (e) {} location = 'login.php'; }
+async function api(a, extra = '') { const r = await fetch('api.php?a=' + a + extra); if (r.status === 401) { await fora401(r); return null; } return r.json(); }
 // fetch amb temps màxim: amb wifi però sense internet, fetch es pot quedar esperant minuts
 function fetchT(url, opt = {}, ms = 10000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, Object.assign({}, opt, {signal: c.signal})).finally(() => clearTimeout(t)); }
 
@@ -546,7 +548,7 @@ async function carregaD() {
   let r;
   try { r = await fetchT('api.php?a=caja', {}, 12000); }
   catch (e) { r = null; }
-  if (r && r.status === 401) { location = 'login.php'; return null; }
+  if (r && r.status === 401) { await fora401(r); return null; }
   if (r && r.ok) {
     try { const d = await r.json(); try { localStorage.setItem(COPIA_D, JSON.stringify({t: Date.now(), d})); } catch (e) {} return d; } catch (e) {}
   }

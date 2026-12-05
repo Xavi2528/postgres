@@ -35,10 +35,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['tancar'])) {
             $n = ex("DELETE FROM actius WHERE $w", $p);
         }
         registre('tancar_sessio', $app . ($tie ? ' botiga ' . $tie : '') . ' · ' . ($tr ?: $us) . ' · ' . $n . ' sessions');
-    } catch (Throwable $e) { error_log('erpweb tancar sessio: ' . $e->getMessage()); }
+    } catch (Throwable $e) { error_log('erpweb tancar sessio: ' . $e->getMessage()); $n = -1; }
     header('Location: ' . $tornar . (str_contains($tornar, '?') ? '&' : '?') . 'tancades=' . $n); exit;
 }
-if (isset($_GET['tancades'])) $msgT = (int)$_GET['tancades'] > 0 ? sprintf(t('Sessió tancada (%d). Aquell aparell en sortirà a la següent cosa que faci.'), (int)$_GET['tancades']) : t('No tenia cap sessió oberta per tancar (potser només havia fitxat).');
+// 2.433 (l'usuari: «a Usuaris actius, Tancar la sessió no funciona»): el resultat surt en una finestra (abans, un text petit al costat del títol)
+if (isset($_GET['tancades'])) $msgT = (int)$_GET['tancades'] > 0 ? sprintf(t('Sessió tancada (%d). Aquell aparell surt a la pantalla d\'entrada en menys d\'un minut (la caixa diu que se li ha tancat la sessió).'), (int)$_GET['tancades'])
+    : ((int)$_GET['tancades'] < 0 ? t('No s\'ha pogut tancar la sessió: hi ha hagut un error. Torna-ho a provar.') : t('No s\'ha tancat res: aquella sessió ja no hi era (potser ja havia sortit, o només havia fitxat).'));
 /** Botó «Tancar sessió» d'una fila. $camps: clau, o app + treb/usuari (+ tie). */
 $botoTancar = function (array $camps, string $qui) use ($qs): string {
     $o = '<form method="post" class="ftanca" data-n="' . h($qui) . '" style="margin:0"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="tancar" value="1">'
@@ -47,7 +49,8 @@ $botoTancar = function (array $camps, string $qui) use ($qs): string {
     return $o . '<button class="sec" style="padding:3px 10px">' . h(t('Tancar sessió')) . '</button></form>';
 };
 $jsTancar = '<script>document.querySelectorAll("form.ftanca").forEach(function (f) { f.addEventListener("submit", function (e) { e.preventDefault();'
-    . ' (window.erpPregunta ? window.erpPregunta(' . json_encode(t('Tancar la sessió de')) . ' + " " + f.dataset.n + "?") : Promise.resolve(confirm(' . json_encode(t('Tancar la sessió?')) . '))).then(function (si) { if (si) f.submit(); }); }); });</script>';
+    . ' (window.erpPregunta ? window.erpPregunta(' . json_encode(t('Tancar la sessió de')) . ' + " " + f.dataset.n + "?") : Promise.resolve(confirm(' . json_encode(t('Tancar la sessió?')) . '))).then(function (si) { if (si) f.submit(); }); }); });'
+    . ($msgT !== '' ? ' window.addEventListener("load", function () { if (window.erpPregunta) window.erpPregunta(' . json_encode($msgT, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . ', true); });' : '') . '</script>';
 /** Botons Totes · Botiga · Oficina · Obrador. */
 $filtre = function (array $p) use ($fApp, $qs): string {
     $o = '<span class="mut">' . h(t('Mostrar')) . ':</span> ';
