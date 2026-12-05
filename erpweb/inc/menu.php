@@ -317,7 +317,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     $pend = $target && pot_entrar('terminal.php') ? terminals_pendents() : 0;
     $avis = $target && pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
     if ($target) $avis .= avis_web_boto();
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>' . ($target ? boto_disseny() : '')
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h($nomEmp . capcalera_qui()) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>' . ($target ? boto_disseny() : '')
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina')) . '">' . h(t('Base') . ' ' . (string)cfg('base')) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
@@ -355,6 +355,18 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     // 2.202 (l'usuari): al marc ja no hi ha el botó Sortir: se surt clicant l'usuari actiu (a la dreta del menú). Només a la pantalla solta (sense marc).
     if (!$target) echo '<a class="bt bsortir" href="salir.php" target="_top" id="tancar" title="' . h(t('Sortir de l\'Oficina')) . '">' . icona_f('sortir', 34) . '<span>' . h(t('Sortir')) . '</span></a>';
     echo '</div>';
+}
+/** 2.414 (l'usuari: «al costat de l'empresa ha de sortir el terminal i l'usuari»): «· 🖥 Terminal 12 NOM · 👤 XAVI» per a la primera fila. */
+function capcalera_qui(): string {
+    $p = [];
+    $n = (int)($_SESSION['term'] ?? 0);
+    if ($n > 0) {
+        $nom = ''; try { $nom = trim((string)(q1('SELECT em_des FROM terminal WHERE em_ter = ?', [$n])['em_des'] ?? '')); } catch (Throwable $e) {}
+        $p[] = '🖥 ' . t('Terminal') . ' ' . $n . ($nom !== '' ? ' ' . $nom : '');
+    }
+    $u = trim((string)($_SESSION['usuari'] ?? ''));
+    if ($u !== '') $p[] = '👤 ' . $u;
+    return $p ? ' · ' . implode(' · ', $p) : '';
 }
 /** 2.410 (l'usuari: «encàrrec per web → avís a l'Oficina, parpellejant fins que el miren»): botó verd de la primera fila (el script, a marc_fi). */
 function avis_web_boto(): string {
@@ -405,7 +417,7 @@ function marc_nou(string $p): void {
     $pend = pot_entrar('terminal.php') ? terminals_pendents() : 0;
     $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
     $avis .= avis_web_boto();
-    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
+    echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . boto_disseny() . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina')) . '">' . h(t('Base') . ' ' . (string)cfg('base')) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     $menus = ['Inici' => null] + array_filter(MENUS, fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
     // barra de dalt: icona + text de cada menú; a la dreta, l'exercici i Sortir
