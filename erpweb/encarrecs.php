@@ -94,15 +94,16 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
 .encb .dfilt{flex:1 0 100%;display:flex;justify-content:flex-end;gap:4px}
 .encb .dfilt button{font-size:14px;padding:4px 12px;font-weight:600;border:1px solid #9fb3d6;background:#fff;color:#000;border-radius:4px;cursor:pointer}
 .encb .dfilt button.on{background:#dbe7fb;border-color:#1d56a5}
-@media (max-width:900px){.encb .dcols{grid-template-columns:1fr}}
-</style>
+@media (max-width:900px){.encb .dcols{grid-template-columns:1fr}}</style>
 <div class="encb" id="encb" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>" data-csrf="<?= h(csrf()) ?>">
  <div class="dbar">
   <div class="dbots" id="dbots"><?php foreach ($bots as $k => $n) echo '<button type="button" data-t="' . $k . '">' . h($k . ' · ' . $n) . '</button> ';
    if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?></div>
   <div class="ddata"><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
   <?php // 2.323 (l'usuari): a sota la data, Tots / Pendents / Servits / Manuals ?>
-  <div class="dfilt" id="dfilt"><button type="button" data-fl="tots" class="on">📋 <?= h(t('Tots')) ?></button><button type="button" data-fl="pen">⏳ <?= h(t('Pendents')) ?></button><button type="button" data-fl="ser">✔ <?= h(t('Servits')) ?></button><button type="button" data-fl="man">✋ <?= h(t('Manuals')) ?></button></div>
+  <div class="dfilt" id="dfilt"><button type="button" data-fl="tots" class="on">📋 <?= h(t('Tots')) ?></button><button type="button" data-fl="pen">⏳ <?= h(t('Pendents')) ?></button><button type="button" data-fl="ser">✔ <?= h(t('Servits')) ?></button><button type="button" data-fl="man">✋ <?= h(t('Manuals')) ?></button><button type="button" data-fl="web">🌐 WEB</button>
+   <?php // 2.405 (l'usuari: «ha d'haver-hi un llistat amb les condicions entre dates, per botigues i si són normal, plantilla o web, no recollits») ?>
+   <button type="button" id="bllc" style="margin-left:14px">🖨 <?= h(t('Llistat amb condicions')) ?></button></div>
  </div>
  <div class="dcols">
   <div class="dcol"><h3><?= h(t('Encàrrecs')) ?> <b id="dnenc"></b></h3>
@@ -133,7 +134,9 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
   // filtre: tots / pendents (no servits) / servits / manuals (fets a la caixa, no de plantilla)
   var tots = [], fl = 'tots';
   try { fl = localStorage.getItem('erp_encb_fl') || 'tots'; } catch (e) {}
-  function filtra() { return tots.filter(function (e) { return fl === 'pen' ? !+e.ser : fl === 'ser' ? !!+e.ser : fl === 'man' ? !+e.pl : true; }); }
+  function filtra() { return tots.filter(function (e) { return fl === 'pen' ? !+e.ser : fl === 'ser' ? !!+e.ser : fl === 'man' ? !+e.pl && !+e.wb : fl === 'web' ? !!+e.wb : true; }); }
+  // 2.405: llistat amb condicions (dates, botigues, tipus, no recollits) → encarrecs_llistat.php, a partir del dia que es veu
+  $('bllc').onclick = function () { location = 'encarrecs_llistat.php?d=' + encodeURIComponent($('ddia').value); };
   function marcaFl() { document.querySelectorAll('#dfilt button').forEach(function (b) { b.classList.toggle('on', b.dataset.fl === fl); }); }
   marcaFl();
   $('dfilt').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-fl]'); if (!b) return; fl = b.dataset.fl; marcaFl();
