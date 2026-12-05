@@ -162,6 +162,13 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
   <?= f_sel('art_iva', 'IVA', $f, $ivas) ?>
   <?= f_dat('art_baj', 'Data Baixa', $f) ?>
  </div>
+<?php // 2.438 (l'usuari: «en la ficha del artículo nos falta la imagen»): es veu la imatge del camp Imatge (Dades Caixa), es tria de la galeria o es puja del PC ?>
+ <div class="artimg">
+  <div class="aiv" id="aiV" title="<?= h(t('Triar imatge')) ?>"></div>
+  <div class="aib"><button type="button" id="aiTria">🖼 <?= h(t('Triar imatge')) ?></button>
+   <label class="aibt">📷 <?= h(t('Del PC')) ?><input type="file" id="aiPc" accept="image/*,.bmp" hidden></label>
+   <button type="button" id="aiTreu" title="<?= h(t('Treure la imatge')) ?>">✕</button></div>
+ </div>
  <div class="navega">
   <?= $ant !== null ? '<a href="articles.php?c=' . (int)$ant . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 34) . '</a>' : '<span class="off">' . icona_f('ant', 34) . '</span>' ?>
   <?= $seg !== null ? '<a href="articles.php?c=' . (int)$seg . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 34) . '</a>' : '<span class="off">' . icona_f('seg', 34) . '</span>' ?>
@@ -569,6 +576,56 @@ document.addEventListener('DOMContentLoaded', function () {
       clau(function (c) { if (c) envia(c); });
     });
   });
+})();
+</script>
+<?php endif; ?>
+<?php if ($f): ?>
+<style>
+.artimg{display:flex;flex-direction:column;align-items:center;gap:4px}
+.artimg .aiv{width:130px;height:100px;border:1px solid #aaa;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#888;font-size:12px;text-align:center;overflow:hidden}
+.artimg .aiv img{max-width:126px;max-height:96px;object-fit:contain}
+.artimg .aib{display:flex;gap:4px}.artimg .aib button,.artimg .aibt{padding:3px 7px;border:1px solid #9fb3d6;border-radius:5px;background:#fff;cursor:pointer;font-size:12px;color:#000}
+#aiPop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;display:flex;align-items:center;justify-content:center}#aiPop[hidden]{display:none}
+#aiPop .caixa{background:#fff;border-radius:8px;width:calc(100% - 40px);max-width:1000px;height:80vh;display:flex;flex-direction:column}
+#aiPop .cap{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #ddd}#aiPop iframe{flex:1;border:0}
+</style>
+<div id="aiPop" hidden><div class="caixa"><div class="cap"><b><?= h(t('Imatges dels botons')) ?></b><button type="button" id="aiTanca">✕</button></div><iframe id="aiFr" title=""></iframe></div></div>
+<script>
+(function () {
+  var I = document.querySelector('[name="art_bmp"]'), V = document.getElementById('aiV'); if (!I || !V) return;
+  var CSRF = <?= json_encode(csrf()) ?>, P = document.getElementById('aiPop'), SENSE = <?= json_encode(t('Sense imatge'), JSON_UNESCAPED_UNICODE) ?>;
+  var nomDe = function (s) { return String(s || '').trim().split(/[\\/]/).pop().replace(/\.(bmp|png|jpe?g|gif|webp|ico)$/i, '').normalize('NFC').toLowerCase(); };
+  function mostra(t) {
+    var n = nomDe(I.value); V.textContent = SENSE; if (!n) return;
+    var im = new Image(); im.alt = ''; im.onload = function () { V.innerHTML = ''; V.appendChild(im); };
+    im.src = '../tpvweb/assets/bmp/' + encodeURIComponent(n) + '.png' + (t ? '?t=' + Date.now() : '');
+  }
+  function posa(n) { I.value = n; I.dispatchEvent(new Event('input', {bubbles: true})); I.dispatchEvent(new Event('change', {bubbles: true})); mostra(true); }
+  I.addEventListener('input', function () { mostra(); });
+  var obre = function () { var f = document.getElementById('aiFr'); if (!f.src) f.src = 'imatges.php?triar=1'; P.hidden = false; };
+  V.onclick = obre; document.getElementById('aiTria').onclick = obre;
+  document.getElementById('aiTanca').onclick = function () { P.hidden = true; };
+  P.addEventListener('click', function (e) { if (e.target === P) P.hidden = true; });
+  window.f360TriaImatge = function (n) { posa(n); P.hidden = true; };
+  document.getElementById('aiTreu').onclick = function () { posa(''); };
+  // del PC: el navegador la redueix (màx. 600 px) i la passa a PNG; es desa a la galeria amb el nom «art <codi>»
+  document.getElementById('aiPc').addEventListener('change', function () {
+    var fl = this.files[0]; this.value = ''; if (!fl) return;
+    var cod = (document.getElementById('codi') || {}).value || '', nom = cod.trim() ? 'art ' + cod.trim() : nomDe(fl.name).replace(/[^\p{L}\p{N} _.\-]+/gu, '').slice(0, 46);
+    var u = URL.createObjectURL(fl), im = new Image(); V.textContent = '…';
+    im.onerror = function () { URL.revokeObjectURL(u); mostra(); alert(<?= json_encode(t('No és una imatge.'), JSON_UNESCAPED_UNICODE) ?>); };
+    im.onload = function () {
+      var k = Math.min(1, 600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      c.toBlob(function (b) {
+        var fd = new FormData(); fd.append('csrf', CSRF); fd.append('a', 'pujar'); fd.append('nom', nom); fd.append('sobre', '1'); fd.append('img', b, nom + '.png');
+        fetch('imatges.php', {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); })
+          .then(function (j) { if (j.error) { mostra(); alert(j.error); } else posa(j.nom); })["catch"](function () { mostra(); alert(<?= json_encode(t('No s\'ha pogut desar la imatge.'), JSON_UNESCAPED_UNICODE) ?>); });
+      }, 'image/png');
+    };
+    im.src = u;
+  });
+  mostra();
 })();
 </script>
 <?php endif; ?>
