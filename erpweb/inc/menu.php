@@ -488,7 +488,65 @@ function marc_nou(string $p): void {
   document.getElementById("pantalla").addEventListener("load", function () { var u = ""; try { u = this.contentWindow.location.pathname.split("/").pop(); } catch (e) {}
     document.querySelectorAll(".dpanel a.op").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href").split("?")[0] === u); }); });
 })();</script>';
+    if (aspecte_modern()) marc_nou_modern_js();
     marc_fi();
+}
+/** 2.445 (l'usuari, aspecte modern + disseny nou): «el menú era el de arriba del todo; cuando sale el albarán eso va al menú de la izquierda;
+ *  cuando cierras, se monta el menú de arriba a la izquierda en colores por espacios». Sense pantalla: a l'esquerra, els menús en rajoles
+ *  de colors (un color per menú) i a sota les opcions del triat; la fila de dalt desapareix (usuari i exercici van a la capçalera).
+ *  Amb una pantalla oberta: a l'esquerra, les icones d'aquella pantalla (lupa a dalt, Sortir a baix), amb el nom; «☰ Menú» torna a mostrar el menú. */
+function marc_nou_modern_js(): void {
+    echo '<script>window.F360_TXT_MENU = ' . json_encode('☰ ' . t('Menú'), JSON_UNESCAPED_UNICODE) . '; window.F360_TXT_ICONES = ' . json_encode('↩ ' . t('Icones de la pantalla'), JSON_UNESCAPED_UNICODE) . ';</script>';
+    echo <<<'JS'
+<script>(function () {
+  var B = document.body, nav = document.querySelector("nav.dmenus"), lat = document.getElementById("dlat"), hdr = document.querySelector("header.titol"), fr = document.getElementById("pantalla");
+  if (!nav || !lat || !fr) return;
+  B.classList.add("dmod");
+  var ar = document.createElement("div"); ar.className = "darees";
+  nav.querySelectorAll(".dm[data-m]").forEach(function (b) { ar.appendChild(b); });     // es mouen amb els seus clics
+  var bu = lat.querySelector(".dbusc"); bu.parentNode.insertBefore(ar, bu.nextSibling);
+  var us = nav.querySelector(".busuari"), ex = nav.querySelector(".exercici");
+  if (us) hdr.appendChild(us); if (ex) hdr.appendChild(ex);
+  var ic = document.createElement("div"); ic.className = "dicones"; lat.appendChild(ic);
+  var veureMenu = document.createElement("button"); veureMenu.type = "button"; veureMenu.className = "dmenub"; veureMenu.textContent = window.F360_TXT_MENU;
+  veureMenu.onclick = function () { B.classList.add("dmenuv"); };
+  var tornaIc = document.createElement("button"); tornaIc.type = "button"; tornaIc.className = "dmenub dtornaic"; tornaIc.textContent = window.F360_TXT_ICONES;
+  tornaIc.onclick = function () { B.classList.remove("dmenuv"); };
+  lat.insertBefore(tornaIc, lat.firstChild);
+  var obs = null;
+  function sincr() { try { fr.contentDocument.documentElement.classList.toggle("icesq", B.classList.contains("dicon") && !B.classList.contains("dtancat")); } catch (e) {} }
+  function pinta(fe) {
+    ic.innerHTML = ""; ic.appendChild(veureMenu);
+    [].forEach.call(fe.children, function (c) {
+      if (c.classList.contains("fsep")) { ic.appendChild(document.createElement("hr")); return; }
+      if (c.classList.contains("fdreta")) { var d = document.createElement("div"); d.className = "desp"; ic.appendChild(d); return; }
+      if (!c.classList.contains("fb")) return;
+      var b = document.createElement("button"); b.type = "button"; b.className = "dic";
+      var tt = (c.getAttribute("title") || "").trim(), vh = c.querySelector(".vh"), nom = vh ? vh.textContent.trim() : tt;
+      var svg = c.querySelector("svg");
+      if (svg) { b.appendChild(svg.cloneNode(true)); var s = document.createElement("span"); s.textContent = nom.replace(/\s*\(.*\)$/, ""); b.appendChild(s); }
+      else b.innerHTML = c.innerHTML;
+      b.title = tt || nom;
+      var off = c.classList.contains("off") || c.disabled || c.classList.contains("fwbloc");
+      if (off) b.classList.add("off");
+      if (c.id) b.dataset.id = c.id;
+      b.onclick = function () { if (!off) c.click(); };
+      ic.appendChild(b);
+    });
+  }
+  fr.addEventListener("load", function () {
+    if (obs) { obs.disconnect(); obs = null; }
+    B.classList.remove("dmenuv");
+    var d = null, fe = null; try { d = fr.contentDocument; fe = d && d.querySelector(".finestra > .feines"); } catch (e) {}
+    var u = ""; try { u = fr.contentWindow.location.pathname.split("/").pop(); } catch (e) {}
+    if (!fe || u === "inici.php") { B.classList.remove("dicon"); ic.innerHTML = ""; return; }
+    B.classList.add("dicon"); pinta(fe); sincr();
+    obs = new MutationObserver(function () { pinta(fe); }); obs.observe(fe, {subtree: true, childList: true, attributes: true, attributeFilter: ["class", "disabled", "title", "hidden"]});
+  });
+  // amagar/mostrar la columna: si s'amaga, les icones tornen a dins de la pantalla
+  ["dplega", "dobre"].forEach(function (id) { var x = document.getElementById(id); if (x) x.addEventListener("click", function () { setTimeout(sincr, 0); }); });
+})();</script>
+JS;
 }
 /** El marco (index.php) con la pantalla $p dentro. */
 function marc(string $p): void {

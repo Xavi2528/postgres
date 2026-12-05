@@ -774,6 +774,8 @@
 // 2.443 (aspecte modern): la columna d'icones s'obre amb el nom de cada icona si el ratolí s'hi queda mig segon; es tanca en sortir-ne.
 // Sense animacions (feien taques en repintar). A la pantalla tàctil no s'obre.
 (function () {
+  // 2.445: dins del disseny nou amb l'aspecte modern, les icones van a la columna esquerra del marc (menu.php marc_nou_modern_js): aquí s'amaguen
+  try { var pb = window.parent !== window && parent.document.body; if (pb && pb.classList.contains('dmod') && !pb.classList.contains('dtancat') && document.querySelector('.finestra > .feines')) document.documentElement.classList.add('icesq'); } catch (e) {}
   if (!document.body || !document.body.classList.contains('modern') || !(window.matchMedia && matchMedia('(hover:hover)').matches)) return;
   document.querySelectorAll('.finestra > .feines').forEach(function (c) {
     var tm = 0;

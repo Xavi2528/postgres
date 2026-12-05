@@ -947,3 +947,38 @@ body.modern .finestra>.feines .fb>.vh{position:static;width:auto;height:auto;ove
  body.modern .finestra>.feines.obre{width:220px;box-shadow:6px 0 18px rgba(20,30,60,.16)}
  body.modern .finestra>.feines.obre .fb>.vh{visibility:visible}
 }
+/* 2.445 (l'usuari: «el menú de arriba del todo … a la izquierda en colores por espacios; cuando sale el albarán, sus iconos van al menú de la izquierda»).
+   Només disseny nou + aspecte modern (body.dmod, el posa marc_nou_modern_js). Lletres negres sempre. */
+body.dmod nav.dmenus{display:none}
+body.dmod header.titol .busuari{margin:0 4px}
+body.dmod header.titol .exercici{padding:0 6px 0 2px}
+body.dmod header.titol .exercici label{flex-direction:row;align-items:center;gap:6px;font-size:12px;color:#fff}
+body.dmod header.titol .exercici select{font-size:16px;color:#000;background:#fff;border-radius:6px;padding:1px 4px}
+body.dmod .darees{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 0 10px}
+body.dmod .darees .dm{--dc:#ffe3b0;--df:#e08a00;flex-direction:row;justify-content:flex-start;gap:6px;padding:7px 8px;border-radius:8px;background:var(--dc);border:1px solid var(--df);font-size:13px;color:#000;text-align:left;white-space:normal;line-height:1.1}
+body.dmod .darees .dm svg{flex:none;width:20px;height:20px}
+body.dmod .darees .dm:nth-child(10n+2){--dc:#d4ecff;--df:#2f7dd1}body.dmod .darees .dm:nth-child(10n+3){--dc:#d8f3d4;--df:#3a9a3a}
+body.dmod .darees .dm:nth-child(10n+4){--dc:#f6d9f2;--df:#b04aa6}body.dmod .darees .dm:nth-child(10n+5){--dc:#fff4b8;--df:#c9a600}
+body.dmod .darees .dm:nth-child(10n+6){--dc:#d6f2f0;--df:#1f9a90}body.dmod .darees .dm:nth-child(10n+7){--dc:#ffd9d2;--df:#d0533a}
+body.dmod .darees .dm:nth-child(10n+8){--dc:#e4dcfb;--df:#6b4fc8}body.dmod .darees .dm:nth-child(10n+9){--dc:#e9ecef;--df:#6c757d}
+body.dmod .darees .dm:nth-child(10n+10){--dc:#fde2c4;--df:#b5651d}
+body.dmod .darees .dm:hover{filter:brightness(.96)}
+body.dmod .darees .dm.on{box-shadow:0 0 0 2px var(--df);font-weight:800}
+body.dmod .dpanel h3{border-bottom-color:#999}
+/* amb una pantalla oberta: les seves icones a l'esquerra */
+body.dmod .dicones,body.dmod .dtornaic{display:none}
+body.dmod.dicon:not(.dmenuv) .darees,body.dmod.dicon:not(.dmenuv) .dpanel,body.dmod.dicon:not(.dmenuv) .dbusc,body.dmod.dicon:not(.dmenuv) .dres{display:none!important}
+body.dmod.dicon:not(.dmenuv) .dlat{display:flex;flex-direction:column}
+body.dmod.dicon:not(.dmenuv) .dicones{display:flex;flex-direction:column;gap:3px;flex:1;min-height:100%}
+body.dmod.dicon.dmenuv .dtornaic{display:block;margin-bottom:8px}
+body.dmod .dmenub{width:100%;text-align:left;padding:7px 10px;border-radius:8px;border:1px solid #c9d3df;background:#f1f3f8!important;color:#000!important;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:6px}
+body.dmod .dicones .dic{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:4px 10px;border:1px solid transparent;border-radius:8px;background:#fff!important;color:#000!important;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+body.dmod .dicones .dic svg{flex:none;width:30px;height:30px}
+body.dmod .dicones .dic:hover{background:#eef3ff!important;border-color:#c9d6f2}
+body.dmod .dicones .dic.off{opacity:.35;cursor:default;filter:grayscale(1)}
+body.dmod .dicones .dic .ftxt,body.dmod .dicones .dic .fexit{font-size:15px}
+body.dmod .dicones hr{border:0;border-top:1px solid #e2e7ee;margin:4px 0;width:100%}
+body.dmod .dicones .desp{flex:1 0 8px}
+/* dins de la pantalla: sense la seva barra (ja és a l'esquerra) */
+html.icesq .finestra>.feines{display:none!important}
+html.icesq body.modern .finestra>.favis,html.icesq body.modern .finestra>.fcos{margin-left:0}
