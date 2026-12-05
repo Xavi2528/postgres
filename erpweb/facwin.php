@@ -330,7 +330,7 @@ if ($api) {
 }
 
 head('Actualitzar dades de FACWIN');
-finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entrar el que falta', 'id:fwentrar'], '|', ['ftp', 'Connexió TPV de FACWIN (FTP)', 'id:fwftpb'], ['exit', 'Sortir', 'href:inici.php']]);
+finestra('Actualitzar dades de FACWIN', 'refrescar', [['desar', 'Acceptar: entrar el que falta', 'id:fwentrar'], '|', ['ftp', 'Connexió Caixa de FACWIN (FTP)', 'id:fwftpb'], ['exit', 'Sortir', 'href:inici.php']]);
 $fc = fw_ftp_cfg();
 ?>
 <?php // 2.155: carpetes «Paquets» i «Connexió FACWIN» (la fitxa FTP) ?>
@@ -418,7 +418,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
 })();
 </script>
 <form id="fwftp" class="fitxa fwftp" hidden onsubmit="return false" autocomplete="off">
- <p class="nota"><?= h(t('La connexió TPV de FACWIN: el FTP on FACWIN i les caixes deixen i recullen els paquets. És la mateixa fitxa que la caixa (Funcions › Gestió › Comunicacions › Configuració FTP): el que canviïs aquí també val per a la caixa.')) ?></p>
+ <p class="nota"><?= h(t('La connexió Caixa de FACWIN: el FTP on FACWIN i les caixes deixen i recullen els paquets. És la mateixa fitxa que la caixa (Funcions › Gestió › Comunicacions › Configuració FTP): el que canviïs aquí també val per a la caixa.')) ?></p>
  <div class="fwgrid">
   <span>FTP</span><input name="host" value="<?= h($fc['host']) ?>" style="width:360px">
   <span><?= h(t('Usuari')) ?></span><input name="usuario" value="<?= h($fc['usuario']) ?>" style="width:260px">

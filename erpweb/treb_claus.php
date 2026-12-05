@@ -24,7 +24,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['comprovar']))
         $t = null; try { $t = $us === '' ? null : (ctype_digit($us) ? q1('SELECT * FROM trabajo WHERE g_cod = ?', [(int)$us]) : q1('SELECT * FROM trabajo WHERE UPPER(TRIM(g_des)) = UPPER(?) ORDER BY g_cod LIMIT 1', [$us])); } catch (Throwable $e) {}
         if (!$t) { $passos[] = [false, $us === '' ? 'No s\'ha escrit usuari.' : 'No hi ha cap treballador amb el codi o el nom «' . $us . '» (el nom ha de ser exacte).'];
             $cg = clave_ok($cl);
-            $passos[] = [$cg, $cg ? 'La clau és la CLAU GENERAL (la del TPV).' : 'Tampoc és la clau general.'];
+            $passos[] = [$cg, $cg ? 'La clau és la CLAU GENERAL (la de la Caixa).' : 'Tampoc és la clau general.'];
             if ($cg) { $act = clau_general_activa(); $passos[] = [$act, $act ? 'La clau general encara val (cap treballador d\'Oficina té clau).' : 'Però la clau general JA NO VAL: hi ha treballadors amb accés a l\'Oficina i clau.']; $resultat = $act; }
             else $resultat = false;
         } else {
@@ -68,7 +68,7 @@ finestra('Usuaris i claus', 'clients', [['sortir', 'Sortir', 'href:treballadors.
 </div><div>
 <p class="mut"><?= h(t('Clau general activa')) ?>: <b><?= clau_general_activa() ? h(t('SÍ')) : h(t('no')) ?></b> · <?= h(t('La contrasenya de l\'Oficina va xifrada (no es pot veure); per provar-la, fes servir «Comprovar».')) ?></p>
 </div></div>
-<div class="rej" style="max-height:55vh"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Oficina')) ?></th><th><?= h(t('Obrador')) ?></th><th>TPV</th><th><?= h(t('Caixer/a')) ?></th>
+<div class="rej" style="max-height:55vh"><table><thead><tr><th class="n"><?= h(t('Codi')) ?></th><th><?= h(t('Nom')) ?></th><th><?= h(t('Oficina')) ?></th><th><?= h(t('Obrador')) ?></th><th>Caixa</th><th><?= h(t('Caixer/a')) ?></th>
  <th><?= h(t('Clau caixa')) ?></th><th><?= h(t('Contrasenya Oficina')) ?></th><th><?= h(t('Permís privat')) ?></th><th><?= h(t('Baixa')) ?></th><th><?= h(t('Darrera entrada Oficina')) ?></th></tr></thead><tbody>
 <?php foreach ($treb as $t): $sn = fn($v) => !empty($v) ? '✔' : ''; ?>
 <tr class="clic" data-url="treballadors.php?c=<?= (int)$t['g_cod'] ?>"<?= treb_actiu($t) ? '' : ' style="color:#999"' ?>><td class="n"><?= (int)$t['g_cod'] ?></td><td><?= h($t['g_des']) ?></td><td><?= $sn($t['g_ofi']) ?></td><td><?= $sn($t['g_ob']) ?></td><td><?= $sn($t['g_tpv']) ?></td><td><?= $sn($t['g_caj']) ?></td>

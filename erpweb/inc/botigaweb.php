@@ -106,7 +106,7 @@ function bw_primer_dia(int $hores): string { return date('Y-m-d', time() + max(0
 /** Grups de la web amb els seus articles: [['id', 'nom', 'arts' => [art_cod, ...]]].
  *  2.398 (l'usuari: «como entro en la tienda me cogerá los artículos de diada? en el compost» · «hay el artículo 700 y 701»):
  *  $ambDiades = primer cada article guia (mare) de Diada / Oferta que encara no ha acabat surt sol com un grup amb el seu nom i els
- *  articles del seu Compost TPV; després els grups posats a mà a Botiga web (sense repetir articles). */
+ *  articles del seu Compost Caixa; després els grups posats a mà a Botiga web (sense repetir articles). */
 function bw_grups(bool $ambDiades = false): array {
     $o = [];
     if ($ambDiades) {

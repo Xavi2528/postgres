@@ -1,5 +1,5 @@
 <?php
-// Gestió > FITXA BOTIGA (només botiga directa amb l'Oficina): la mateixa fitxa que Oficina > Botigues TPV > Botigues (t49ten de la base
+// Gestió > FITXA BOTIGA (només botiga directa amb l'Oficina): la mateixa fitxa que Oficina > Botigues Caixa > Botigues (t49ten de la base
 // de l'empresa). La botiga es regeix per aquestes dades: tarifes del botó TARIFA (t49tar), caixers/es (t13ten), tiquet (t49emp, a CONFIGURACIO TICKET).
 // Des de la botiga es poden canviar les dades, les despeses, les tarifes i els caixers; el client, la sèrie i la comptabilitat, només a l'Oficina.
 require __DIR__ . '/inc/app.php'; require_login();

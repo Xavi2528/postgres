@@ -1,10 +1,10 @@
 <?php
-// CONTROL DE QUANTITAT (ERP 2.119 · TPV 3.13, 26/11/2026) a la pestanya Compost TPV de l'article.
+// CONTROL DE QUANTITAT (ERP 2.119 · TPV 3.13, 26/11/2026) a la pestanya Compost Caixa de l'article.
 // L'usuari: «podríem fer servir la carpeta de compost, on posem els articles que hem de controlar; després posem una marca de
 // compost, diada o oferta entre dates» · «hi ha 600 roscons de mida petita, poden ser de sucre, de crema o de nata, i després la
 // mida gran» · «de l'1 al 8 de gener només aquesta quantitat» · «a l'oferta podem posar el preu i els dies que dura, i tot el que
 // hi estigui, vendes i encàrrecs, no pot superar la quantitat estipulada».
-//   - L'article «pare» (p. ex. Roscó petit) porta a Compost TPV els articles que compten (sucre, crema, nata). La Quantitat de cada
+//   - L'article «pare» (p. ex. Roscó petit) porta a Compost Caixa els articles que compten (sucre, crema, nata). La Quantitat de cada
 //     línia és quant compta cada unitat (buit = 1). 2.128: sense preu per línia; a l'Oferta es cobren al preu de l'article mare.
 //   - art_control: art_cod (el pare), tipus C = Compost (sense control) / D = Diada / O = Oferta, fec1..fec2, maxim (totes les botigues).
 //   - Compta (2.120): totes les vendes de la caixa dins les dates + encàrrecs amb data d'entrega dins les dates encara no recollits
@@ -37,20 +37,20 @@ function actl_desar(int $cod): void {
     $d = fn($k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST[$k] ?? '')) ? (string)$_POST[$k] : null;
     $f1 = $d('actl_f1'); $f2 = $d('actl_f2');
     $mx = trim(str_replace(',', '.', (string)($_POST['actl_max'] ?? '')));
-    if ($mx !== '' && !is_numeric($mx)) throw new RuntimeException(t('Compost TPV') . ': ' . t('la quantitat màxima no és un número.'));
+    if ($mx !== '' && !is_numeric($mx)) throw new RuntimeException(t('Compost Caixa') . ': ' . t('la quantitat màxima no és un número.'));
     $mx = $mx === '' ? null : round((float)$mx, 3);
     if ($tip !== 'C') {
         $nom = ACTL_TIPUS[$tip];
         // 2.121 (l'usuari: «l'oferta durarà mentre no s'arribi al total, o esborrem l'oferta»): «Al dia» buit = sense final
-        if (!$f1) throw new RuntimeException(t('Compost TPV') . ': ' . t($nom) . ' — ' . t('posa el dia que comença («Del dia»).'));
-        if ($f2 && $f1 > $f2) throw new RuntimeException(t('Compost TPV') . ': ' . t('la data «al dia» és abans de «del dia».'));
-        if ($tip === 'D' && ($mx === null || $mx <= 0)) throw new RuntimeException(t('Compost TPV') . ': ' . t('a la Diada cal posar la quantitat màxima.'));
-        if ($mx !== null && $mx <= 0) throw new RuntimeException(t('Compost TPV') . ': ' . t('la quantitat màxima ha de ser més gran que 0.'));
-        if (!q1('SELECT 1 x FROM cen_t11artm WHERE art_cod = ? LIMIT 1', [$cod])) throw new RuntimeException(t('Compost TPV') . ': ' . t('posa a la llista els articles que compten.'));
+        if (!$f1) throw new RuntimeException(t('Compost Caixa') . ': ' . t($nom) . ' — ' . t('posa el dia que comença («Del dia»).'));
+        if ($f2 && $f1 > $f2) throw new RuntimeException(t('Compost Caixa') . ': ' . t('la data «al dia» és abans de «del dia».'));
+        if ($tip === 'D' && ($mx === null || $mx <= 0)) throw new RuntimeException(t('Compost Caixa') . ': ' . t('a la Diada cal posar la quantitat màxima.'));
+        if ($mx !== null && $mx <= 0) throw new RuntimeException(t('Compost Caixa') . ': ' . t('la quantitat màxima ha de ser més gran que 0.'));
+        if (!q1('SELECT 1 x FROM cen_t11artm WHERE art_cod = ? LIMIT 1', [$cod])) throw new RuntimeException(t('Compost Caixa') . ': ' . t('posa a la llista els articles que compten.'));
     }
     // 2.124: el Compost a la caixa va sol (com el tpvwin) amb «Compost Nº Articles lliures» (art_bl); les columnes pack / lliures de la 2.122 ja no es fan servir
     $ho = trim((string)($_POST['actl_hores'] ?? ''));
-    if ($ho !== '' && (!ctype_digit($ho) || (int)$ho > 720)) throw new RuntimeException(t('Compost TPV') . ': ' . t('l\'antelació web són hores (de 0 a 720).'));
+    if ($ho !== '' && (!ctype_digit($ho) || (int)$ho > 720)) throw new RuntimeException(t('Compost Caixa') . ': ' . t('l\'antelació web són hores (de 0 a 720).'));
     $ho = $ho === '' ? null : (int)$ho;
     if ($tip === 'C' && !$f1 && !$f2 && $mx === null) { ex('DELETE FROM art_control WHERE art_cod = ?', [$cod]); return; }
     $web = $tip !== 'C' && !empty($_POST['actl_web']) ? 1 : 0;
@@ -58,8 +58,8 @@ function actl_desar(int $cod): void {
     $r1 = $tip !== 'C' ? $d('actl_r1') : null; $r2 = $tip !== 'C' ? $d('actl_r2') : null;
     if ($r1 && !$r2) $r2 = $r1; if ($r2 && !$r1) $r1 = $r2;
     if ($r1) {
-        if ($r1 > $r2) throw new RuntimeException(t('Compost TPV') . ': ' . t('la recollida «al dia» és abans de «del dia».'));
-        if ($r1 < $f1 || ($f2 && $r2 > $f2)) throw new RuntimeException(t('Compost TPV') . ': ' . t('els dies de recollida han de ser dins de «Del dia» – «Al dia» (si no, no comptarien per a la quantitat màxima).'));
+        if ($r1 > $r2) throw new RuntimeException(t('Compost Caixa') . ': ' . t('la recollida «al dia» és abans de «del dia».'));
+        if ($r1 < $f1 || ($f2 && $r2 > $f2)) throw new RuntimeException(t('Compost Caixa') . ': ' . t('els dies de recollida han de ser dins de «Del dia» – «Al dia» (si no, no comptarien per a la quantitat màxima).'));
     }
     ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim, hores, web, rec1, rec2) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim), hores = VALUES(hores), web = VALUES(web), rec1 = VALUES(rec1), rec2 = VALUES(rec2)',
        [$cod, $tip, $f1, $f2, $mx, $ho, $web, $r1, $r2]);

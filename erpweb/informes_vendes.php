@@ -1,5 +1,5 @@
 <?php
-// 2.194 (28/11/2026, l'usuari: menú Botigues TPV › Informes Vendes de FACWIN, «ves haciéndolos todos»): una sola pantalla de filtres
+// 2.194 (28/11/2026, l'usuari: menú Botigues Caixa › Informes Vendes de FACWIN, «ves haciéndolos todos»): una sola pantalla de filtres
 // per als 12 informes (?inf=...); cada informe ensenya només els filtres que fa servir. El llistat el fa informes_vendes_imp.php
 // amb els tiquets de les botigues (t21cab / t21lin), els moviments (t42mov) i els articles de l'Oficina.
 require __DIR__ . '/inc/app.php';
@@ -18,7 +18,7 @@ const INF_VENDES = [
     'tiq' => ['Imprimir Tiquets', ['tiq']],
     'esttiq' => ['Estadística Tiquets', []],
     'caixer' => ['Informe Caixer/a', []],
-    // 2.195 (l'usuari: «Sí, sigue», la resta d'opcions del menú Botigues TPV)
+    // 2.195 (l'usuari: «Sí, sigue», la resta d'opcions del menú Botigues Caixa)
     'pres' => ['Informe Presència', ['treb']],
     'stock' => ['Informe Stock Actual', ['nodata', 'artr', 'zero']],
     'albmag' => ['Llistat Albarans Magatzem', ['artr', 'tipalb']],

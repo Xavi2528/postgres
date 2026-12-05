@@ -1,6 +1,6 @@
 <?php
 // BOTIGA WEB D'ENCÀRRECS per als clients (ERP 2.397, 04/12/2026): adreça fixa /encarrecs (regla al .htaccess de l'arrel), sense clau.
-// Tria botiga, dia (i hora) de recollida, articles dels grups de la web (Oficina › Botigues TPV › Botiga web), nom i telèfon.
+// Tria botiga, dia (i hora) de recollida, articles dels grups de la web (Oficina › Botigues Caixa › Botiga web), nom i telèfon.
 // L'encàrrec entra a la botiga com els de la caixa (inc/botigaweb.php) i la pàgina diu el Bizum que s'ha de fer.
 // ?f=dades&d=AAAA-MM-DD → JSON amb botigues, grups i articles d'aquell dia · POST ?f=fer (JSON) → grava.
 // 2.399 (l'usuari: «se ha de ver en un móvil, con iconos» · «se ha de adaptar a la pantalla que lo abra, un Samsung, un iPhone»):

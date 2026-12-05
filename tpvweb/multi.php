@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             volver('emp=' . $eid, $st === 1 ? 'Empresa activada.' : 'Empresa bloqueada: sus usuarios no pueden entrar.');
         }
         // 3.39 (28/11/2026, l'usuari: «en tiendas central ya no tendría de existir las tiendas, las abre oficina»): ja no es creen botigues aquí
-        if ($a === 'tienda') throw new RuntimeException('Las tiendas se dan de alta en la Oficina › Botigues TPV › Botigues.');
+        if ($a === 'tienda') throw new RuntimeException('Las tiendas se dan de alta en la Oficina › Botigues Caixa › Botigues.');
         if ($a === 'tienda_vella_no') {
             $nueva = ($_POST['modo'] ?? 'nueva') === 'nueva';
             $cod = (int)$_POST['codigo']; $nom = trim((string)$_POST['nombre']);
@@ -222,7 +222,7 @@ foreach (qc('SELECT * FROM empresas WHERE base_datos IS NOT NULL') as $eN) centr
 <?= $bd !== '' ? 'Ahora: <b>' . h($bd) . '</b> y <b>' . h($bv) . '</b>. Vuelve a pulsar el botón después de cada versión nueva del programa: no borra nada, solo añade lo que falte.' : 'Las dos bases tienen que existir (en Plesk se crean en Bases de datos, con el mismo usuario que el resto).' ?></p>
 <form method="post" class="form"><?= $hid ?><input type="hidden" name="a" value="base_empresa">
 <label>Base de datos de la empresa<input name="base_datos" value="<?= h($sugBd) ?>" required pattern="\w{1,64}" oninput="const v=this.form.base_tpv;if(!v.dataset.t)v.value=this.value+'_tpv'"></label>
-<label>Base de vistas (la del TPV)<input name="base_tpv" value="<?= h($bv !== '' ? $bv : $sugBd . '_tpv') ?>" required pattern="\w{1,64}" oninput="this.dataset.t=1"></label>
+<label>Base de vistas (la de la Caja)<input name="base_tpv" value="<?= h($bv !== '' ? $bv : $sugBd . '_tpv') ?>" required pattern="\w{1,64}" oninput="this.dataset.t=1"></label>
 <div><button><?= $bd !== '' ? 'Poner al día la base de la empresa' : 'Preparar la base de la empresa' ?></button></div></form></div>
 
 <div class="card"><h2>Tiendas</h2>
@@ -238,7 +238,7 @@ foreach (qc('SELECT * FROM empresas WHERE base_datos IS NOT NULL') as $eN) centr
     . (empty($t['en_empresa']) ? ' <form method="post" style="display:inline" onsubmit="return confirm(\'Se quita la tienda de esta lista. Su base de datos NO se borra ni se toca. ¿Seguir?\')">' . $hid . '<input type="hidden" name="a" value="tienda_quitar"><input type="hidden" name="tienda" value="' . (int)$t['id'] . '"><button class="bad">Quitar</button></form>' : '')
     . '</td></tr>'; ?>
 </table></div><?php endif; ?>
-<p class="mut">Las tiendas se dan de alta, de baja y se cambian en la <b>Oficina › Botigues TPV › Botigues</b> (ficha de cada tienda). La caja las coge de allí sola: una tienda nueva de la Oficina ya entra por la base de la empresa (28/11/2026).</p>
+<p class="mut">Las tiendas se dan de alta, de baja y se cambian en la <b>Oficina › Botigues Caixa › Botigues</b> (ficha de cada tienda). La caja las coge de allí sola: una tienda nueva de la Oficina ya entra por la base de la empresa (28/11/2026).</p>
 </div>
 
 <div class="card"><h2>Usuarios</h2>

@@ -174,7 +174,7 @@ finestra('Empresa', 'clients', [
 <div class="pestanyes" role="tablist">
   <button type="button" role="tab" data-p="p1" aria-selected="true">Configuració</button>
   <button type="button" role="tab" data-p="p2">Comptabilitat</button>
-  <button type="button" role="tab" data-p="p3">TPV</button>
+  <button type="button" role="tab" data-p="p3">Caixa</button>
   <button type="button" role="tab" data-p="p4">Còpia de Seguretat</button>
 </div>
 <section id="p1" class="pest" role="tabpanel">

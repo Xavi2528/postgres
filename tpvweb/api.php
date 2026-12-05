@@ -96,7 +96,7 @@ if ($a === 'caja') {
     $bars = [];
     try { foreach (q("SELECT art_cod, TRIM(art_bar) b FROM t11art WHERE TRIM(COALESCE(art_bar, '')) <> ''") as $r) $bars[(string)$r['b']] = (int)$r['art_cod']; } catch (Throwable $e) { error_log('tpvweb bars: ' . $e->getMessage()); }
     // 3.53 (l'usuari: «cuando es un código de barras has de ir a buscar en la ficha de código de barras»): Oficina › Articles › pestanya
-    // «Codi Barres TPV» (cen_t11artb: art_cod = article, art_des = el codi de barres); mana sobre el camp Codi Barres de la fitxa
+    // «Codi Barres Caixa» (cen_t11artb: art_cod = article, art_des = el codi de barres); mana sobre el camp Codi Barres de la fitxa
     try {
         $B = base_empresa();
         if ($B !== '' && nombre_base_ok($B)) foreach (q("SELECT art_cod, TRIM(art_des) b FROM `$B`.cen_t11artb WHERE TRIM(COALESCE(art_des, '')) <> ''") as $r) $bars[(string)$r['b']] = (int)$r['art_cod'];
@@ -523,7 +523,7 @@ if ($a === 'cob_docs_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($forma) {
         $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_cobt = 1 AND g_cod <> 1', [$forma]); if (!$tp) json_out(['error' => 'Forma de cobro no válida.'], 400);
         try { $cta = trim((string)(q1("SELECT g_cta FROM `$B`.t41tip WHERE tienda = ? AND g_cod = ?", [$tie, $forma])['g_cta'] ?? '')); } catch (Throwable $e) { $cta = ''; }
-        if ($cta === '') json_out(['error' => '«' . trim((string)$tp['g_des']) . '» no tiene cuenta contable: ponla en la Oficina (Botigues TPV › Utilitats Botigues › Tipus Moviments).'], 400);
+        if ($cta === '') json_out(['error' => '«' . trim((string)$tp['g_des']) . '» no tiene cuenta contable: ponla en la Oficina (Botigues Caixa › Utilitats Botigues › Tipus Moviments).'], 400);
     } else {
         $tp = q1("SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_tip = 0 AND UPPER(g_des) LIKE '%FACTUR%' ORDER BY g_sal DESC, g_cod LIMIT 1");
         if (!$tp) json_out(['error' => 'No hay ningún tipo de movimiento de ENTRADA llamado «FACTURACIÓN»: créalo en la Oficina (tipos de cobro / movimientos).'], 400);
@@ -683,7 +683,7 @@ if (($a === 'albara_cli' || $a === 'albara_cobra') && $_SERVER['REQUEST_METHOD']
         $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_cobt = 1 AND g_cod <> 1', [$forma]);   // 2.86: les mateixes que als tiquets
         if (!$tp) json_out(['error' => 'Forma de cobro no válida.'], 400);
         try { $ctaForma = trim((string)(q1("SELECT g_cta FROM `$B`.t41tip WHERE tienda = ? AND g_cod = ?", [$tie, $forma])['g_cta'] ?? '')); } catch (Throwable $e) { $ctaForma = ''; }
-        if ($ctaForma === '') json_out(['error' => '«' . trim((string)$tp['g_des']) . '» no tiene cuenta contable: ponla en la Oficina (Botigues TPV › Utilitats Botigues › Tipus Moviments).'], 400);
+        if ($ctaForma === '') json_out(['error' => '«' . trim((string)$tp['g_des']) . '» no tiene cuenta contable: ponla en la Oficina (Botigues Caixa › Utilitats Botigues › Tipus Moviments).'], 400);
     } else {
         $tp = q1("SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_tip = 0 AND UPPER(g_des) LIKE '%FACTUR%' ORDER BY g_sal DESC, g_cod LIMIT 1");
         if (!$tp) json_out(['error' => 'No hay ningún tipo de movimiento de ENTRADA llamado «FACTURACIÓN»: créalo en la Oficina (tipos de cobro / movimientos).'], 400);

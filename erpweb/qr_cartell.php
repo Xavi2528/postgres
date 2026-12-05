@@ -1,7 +1,7 @@
 <?php
 // CARTELL AMB EL QR de la botiga web d'encàrrecs (ERP 2.399, 05/12/2026). L'usuari: «me has de crear un QR para entrar por el móvil» ·
 // «el QR lo podrías hacer en la ficha de la diada, para imprimir por pantalla o descargar en el PC».
-// S'obre des de la fitxa de l'article (Compost TPV › Control de quantitat, ?art=) i des de Botigues TPV › Botiga web.
+// S'obre des de la fitxa de l'article (Compost Caixa › Control de quantitat, ?art=) i des de Botigues Caixa › Botiga web.
 // 🖨 Imprimir (diàleg del navegador) · ⬇ Descarregar PNG (imatge per al PC, feta al navegador) · ⬇ SVG.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/qr.php';

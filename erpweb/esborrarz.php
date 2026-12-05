@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV › Esborrar Z (2.76, 25/11/2026, l'usuari: «opció esborrar Z», «o podries posar un botó a llistat de Z»).
+// Botigues Caixa › Esborrar Z (2.76, 25/11/2026, l'usuari: «opció esborrar Z», «o podries posar un botó a llistat de Z»).
 // Llista les Z de les botigues (tancades i amb tiquets) i en treu una del tot: el tancament (t24cie), els tiquets i línies (t21cab/t21lin),
 // els cobraments (t22...), els moviments de caixa (t42mov), els de crèdit (t44cre) i el que estigui pendent d'enviar (…tras).
 // Només amb la llave maestra. 2.78 (l'usuari: «al borrar Z tendría que arrastrar toda la Z aunque no esté cerrada»): també les Z obertes;

@@ -141,7 +141,7 @@ $okTxt = ['1' => 'Aquest dispositiu ja és el terminal triat.', '2' => 'Terminal
   <td><button form="fn">+ Afegir terminal</button></td></tr><?php endif; ?>
 </table>
 <div class="ajuda">
-<p><b>Botiga</b>: el número de botiga és el de Gestió &gt; Configuració Ticket (amb el que s'envia a la central). <b>Terminal</b>: cada dispositiu (ordinador, tauleta) que obre el TPV. Es grava al tancament del Z.
+<p><b>Botiga</b>: el número de botiga és el de Gestió &gt; Configuració Ticket (amb el que s'envia a la central). <b>Terminal</b>: cada dispositiu (ordinador, tauleta) que obre la Caixa. Es grava al tancament del Z.
 <b>Calaix</b>: els terminals amb el mateix calaix comparteixen el Z; un terminal amb calaix propi té el seu Z i es tanca a part. El número de Z és únic per a tots.</p>
 <p><b>Terminal mare</b>: és el servidor; envia i rep les dades de la central. <b>Sense Tancament de Caixa (1 Z)</b>, com al tpvwin: el terminal fa servir el Z del terminal mare i no pot tancar caixa ni canviar torn/calaix.</p>
 <p>Per dir quin terminal és un dispositiu, obre aquesta pantalla des d'aquell dispositiu i toca <b>Aquest dispositiu</b>. Un aparell que encara no és cap terminal,

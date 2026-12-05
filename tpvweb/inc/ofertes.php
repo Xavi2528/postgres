@@ -1,6 +1,6 @@
 <?php
 // DIADES I OFERTES a la caixa (TPV 3.13, 26/11/2026). Es posen a l'Oficina, a la fitxa de l'article «pare» (p. ex. Roscó petit),
-// pestanya Compost TPV (erpweb/inc/artcontrol.php): la llista d'articles que compten (sucre, crema, nata), la marca Diada / Oferta,
+// pestanya Compost Caixa (erpweb/inc/artcontrol.php): la llista d'articles que compten (sucre, crema, nata), la marca Diada / Oferta,
 // del dia / al dia i la quantitat màxima. L'usuari: «a l'oferta podem posar el preu i els dies que dura, i tot el que hi estigui,
 // vendes i encàrrecs, no pot superar la quantitat estipulada» · «hi ha 600 roscons de mida petita... i després la mida gran».
 // Taules a la base de l'EMPRESA (totes les botigues juntes): art_control, cen_t11artm (art_can = quant compta, art_pre = preu oferta),

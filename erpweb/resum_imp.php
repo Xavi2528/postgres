@@ -38,7 +38,7 @@ try {
                     FROM t21lin l LEFT JOIN articles a ON a.art_cod = l.tpv_art$join
                     WHERE " . implode(' AND ', $w) . " GROUP BY l.tpv_art ORDER BY " . ($perGrup ? 'gru, ' : '') . $ord;
         // 2.124: COMPOST (l'usuari: «als llistats de cost, el cost de l'article de venda és la suma dels articles que el componen; quan un
-        // article tingui compost no mirarem el cost, hauria de ser zero»): l'article amb Compost TPV va a cost 0; els seus articles surten
+        // article tingui compost no mirarem el cost, hauria de ser zero»): l'article amb Compost Caixa va a cost 0; els seus articles surten
         // al tiquet (a 0 €) amb el seu cost, i així el cost de l'oferta és la suma del que la compon, sense comptar-lo dos cops.
         $files = q($sqlT('CASE WHEN EXISTS (SELECT 1 FROM cen_t11artm m WHERE m.art_cod = l.tpv_art) THEN 0 ELSE COALESCE(l.tpv_can, 0) * COALESCE(a.art_cos, 0) END', ''), $p);
     } else

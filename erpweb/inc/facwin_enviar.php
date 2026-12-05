@@ -9,7 +9,7 @@ require_once dirname(__DIR__, 2) . '/tpvweb/inc/mmm.php';
 
 /** Les 13 caselles de FACWIN (DBDAT1..13), en el seu ordre. */
 const FW_ENV = [
-    1 => 'Articles', 2 => 'Configuració Pantalla', 3 => 'Treballadors', 4 => 'Clients TPV', 5 => 'Textes / Torn',
+    1 => 'Articles', 2 => 'Configuració Pantalla', 3 => 'Treballadors', 4 => 'Clients Caixa', 5 => 'Textes / Torn',
     6 => 'Taules', 7 => 'Tipus Moviments', 8 => 'Configuració Tiquet', 9 => 'Tarifa', 10 => 'APPCC',
     11 => 'Missatge', 12 => 'Albarans FACWIN', 13 => 'Imatges (BMP)',
 ];
@@ -76,7 +76,7 @@ function fw_env_paquet(int $tie, array $on, int $per, string $des, string $fin, 
         foreach (q('SELECT * FROM trabajo WHERE g_tpv <> 0 ORDER BY g_cod') as $t) { $t['g_tie'] = isset($seus[(string)$t['g_cod']]) ? 1 : 0; $tr[] = $t; }
         $afegeix('T13TRA.db', 'T13TRA.db', $tr, 'T13TRA.PX');
     }
-    if (!empty($on[4])) $afegeix('T12TRAS.db', 'T12TRAS.db', q('SELECT * FROM clitpv WHERE cli_tie = ? ORDER BY cli_cod', [$tie]));   // Clients TPV de la botiga
+    if (!empty($on[4])) $afegeix('T12TRAS.db', 'T12TRAS.db', q('SELECT * FROM clitpv WHERE cli_tie = ? ORDER BY cli_cod', [$tie]));   // Clients Caixa de la botiga
     if (!empty($on[5])) {   // Textes / Torn
         $tx = 0;
         foreach (['t43tex' => ['T43TEX.db', 'T43TEX.PX'], 't43texn' => ['T43TEXN.db', null]] as $t => [$pl, $px]) if (fw_env_hi_ha($t)) { $afegeix($pl, $pl, q("SELECT * FROM `$t`"), $px); $tx++; }

@@ -22,8 +22,8 @@ const MENUS = [
                  ['Resum Vendes', 'resum.php'], ['Llistat Costos', 'costos.php?m=ll'], ['Resum Costos', 'costos.php?m=res'], ['Informe anual', 'infanu.php'], '-',
                  ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com'], '-',
                  ['Comandes CSV Albarà', null], ['Lot Vendes', null], ['Cobrament Factura', null], ['Cobrament albarà', null]],
-    // 2.193 (l'usuari, captura del menú de FACWIN): Botigues TPV amb submenús (›)
-    'Botigues TPV' => [['Botigues', 'botiga.php', 'nova'], ['Taules', 'fitxes_tpv.php?g=tpv', 'nova'],
+    // 2.193 (l'usuari, captura del menú de FACWIN): Botigues Caixa amb submenús (›)
+    'Botigues Caixa' => [['Botigues', 'botiga.php', 'nova'], ['Taules', 'fitxes_tpv.php?g=tpv', 'nova'],
                        ['Pantalla', [['Configuració Pantalla', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova']], 'nova'], '-',
                        ['Recollir dades', 'facwin.php', 'nova'], ['Connexió tpvwin (dades al moment)', 'tpvwin.php', 'nova'], ['Enviar dades a les botigues', 'facwin.php', 'nova'], '-',
                        ['Informe Z', 'llistz.php'], ['Localitzar Z i Comanda forn', 'informes_vendes.php?inf=locz', 'nova'], ['Informe Venda-Devolucions', 'vendev.php'],
@@ -34,14 +34,14 @@ const MENUS = [
                        ['Previsió (proposta del programa)', 'previsio.php', 'nova'], ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], '-',
                        ['Informe Presència', 'informes_vendes.php?inf=pres', 'nova'], ['Modificar Presència', 'presencia.php', 'nova'], '-',
                        // 2.348 (03/12/2026, l'usuari): missatges als treballadors (surten a la caixa; PDF o foto, Llegit i resposta)
-                       ['Missatge Caixer/a', 'missatges.php?nou=1', 'nova'], ['Llistat Missatge TPV', 'missatges.php', 'nova'], ['Llistat Respostes missatges', 'missatges.php?m=resp', 'nova'], '-',
+                       ['Missatge Caixer/a', 'missatges.php?nou=1', 'nova'], ['Llistat Missatge Caixa', 'missatges.php', 'nova'], ['Llistat Respostes missatges', 'missatges.php?m=resp', 'nova'], '-',
                        // 25/11/2026 (l'usuari: «en FACWIN l'APPCC està feta, a l'Oficina»): com el menú Tiendas > APPCC de FACWIN
                        ['APPCC', [['Configuració', 'appcc.php?m=conf', 'nova'], ['Tasca', 'appcc.php?m=cat', 'nova'], ['Llistat Resposta tasca', 'appcc.php?m=llist', 'nova']], 'nova'],
                        ['Utilitats', [['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'],
                                       ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-',
                                       ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova'], '-',
                        ['Clients', null, 'nova'], ['Enviar Albarans (Previsió Forn)', null, 'nova'], ['Enviar Dades Facturació', null, 'nova'],
-                       ['Promocions TPV', null, 'nova']],
+                       ['Promocions Caixa', null, 'nova']],
     // 2.360: Llistat de Producció obre l'Ordre de producció; el llistat d'abans és la icona Estadística (amb dos períodes)
     // 2.361 (l'usuari: «es pot anul·lar llistat d'estadístiques»): Estadística Producció (fabricacio.php?m=est) treta del menú
     'Producció' => [['Llistat de Producció', 'produccio.php'], ['Informació Article', 'fabricacio.php?m=info'], '-',
@@ -227,7 +227,7 @@ const SEMAFOR = [
                         'Documents a Comptabilitat', 'Informe anual', 'Pla General Comptable', 'Llistat Subcomptes', 'Llistat Llibre Major', 'Modificar el Major', 'Balanç',
                         'Impostos', 'Llistat d\'Apunts entre dates', 'Llistat General Factures', 'Informes Anuals', 'Apunts Predefinits', 'Utilitats d\'Apunts', 'Conceptes',
                         'Analítica', 'Tancament de l\'Exercici'],
-    'Botigues TPV' => ['Informe Z', 'Informe Venda-Devolucions', 'Botigues Tresoreria', 'Botigues Desquadrament'],
+    'Botigues Caixa' => ['Informe Z', 'Informe Venda-Devolucions', 'Botigues Tresoreria', 'Botigues Desquadrament'],
     'Utilitats' => ['Pujar PDF de documents', 'Formats d\'impressió'],
     'Formulació' => ['Entrada Fórmula'],
 ];
@@ -370,7 +370,7 @@ const ICONES_MENU = [
     'Producció' => '<path d="M3 21V10l5 3V10l5 3V10l5 3V4h3v17z"/><path d="M7 17h2M12 17h2"/>',
     'Magatzem' => '<path d="M3 9l9-5 9 5v12H3z"/><path d="M7 21v-8h10v8M7 17h10"/>',
     'Comptabilitat' => '<path d="M3 9l9-5 9 5z"/><path d="M5 9v9M10 9v9M14 9v9M19 9v9M3 21h18"/>',
-    'Botigues TPV' => '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 11v10h14V11M10 21v-5h4v5"/>',
+    'Botigues Caixa' => '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 11v10h14V11M10 21v-5h4v5"/>',
     'Utilitats' => '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
     'Formulació' => '<path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2l-5-10V3"/><path d="M7 15h10"/>',
 ];
@@ -661,7 +661,7 @@ function marc_botiga(string $p): void {
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h('🏪 ' . ($_SESSION['botiga_nom'] ?? ('Botiga ' . (int)($_SESSION['botiga'] ?? 0)))) . '</b>'
        . '<span class="term">' . h((string)($_SESSION['usuari'] ?? '')) . '</span><span class="sp"></span>'
        . '<a href="index.php?p=obfab.php" class="obtorna">🏭 ' . h(t('Fabricació')) . '</a> <a href="index.php?p=' . rawurlencode('obcompra.php?t=alb') . '" class="obtorna">🛒 ' . h(t('Compres')) . '</a> '
-       . '<a href="pont.php?sortir=1" target="_top" class="obtorna">⬅ TPV</a></header>';
+       . '<a href="pont.php?sortir=1" target="_top" class="obtorna">⬅ Caixa</a></header>';
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>'
        . '<script src="../tpvweb/assets/tecflot.js?v=' . rawurlencode(ERP_VERSION) . (!empty($_SESSION['obrador']) ? '&amp;s=1' : '') . '" defer></script></body></html>';   // 2.255: a l'Obrador, sempre   // 2.253: teclat flotant als buscadors de lletres (Obrador / tàctils)

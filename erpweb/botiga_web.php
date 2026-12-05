@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV › Botiga web (ERP 2.397, 04/12/2026): la BOTIGA WEB D'ENCÀRRECS dels clients (adreça /encarrecs, encarrec_web.php).
+// Botigues Caixa › Botiga web (ERP 2.397, 04/12/2026): la BOTIGA WEB D'ENCÀRRECS dels clients (adreça /encarrecs, encarrec_web.php).
 //   - Configuració: activa, títol i text, Bizum (mòbil i titular), antelació per defecte, quants dies endavant, tarifa, botigues.
 //   - Grups (l'usuari: «la idea son dos grupos y 4 a 6 artículos por grupo»): nom del grup i els seus articles.
 //     Els articles de diada / oferta surten només a les seves dates, amb l'«Antelació web (hores)» de Control de quantitat de l'article.
@@ -85,7 +85,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   L'encàrrec entra a la botiga com un encàrrec més (cobrador «WEB»): a la caixa surt a ENCÀRRECS, es recull, se'n fa el tiquet i passa pel control de diades.
   La primera línia del text diu <b>WEB · BIZUM PENDENT</b>; quan veieu el Bizum al banc, premeu <b>💶 Bizum rebut</b> i passa a dir <b>WEB · PAGAT BIZUM</b>
   (a la caixa, cobreu-lo amb la forma de pagament del Bizum, no en efectiu).<br>
-  Diades i ofertes (Articles › Compost TPV › Control de quantitat): cada article guia surt SOL a la web com un grup amb el seu nom, i a dins els articles de la seva llista
+  Diades i ofertes (Articles › Compost Caixa › Control de quantitat): cada article guia surt SOL a la web com un grup amb el seu nom, i a dins els articles de la seva llista
   (no cal posar-los als grups d'aquí). Quan s'acaba la data, desapareix. Els articles de la llista només es poden demanar entre les seves dates, amb l'«Antelació web (hores)»
   de l'article mare (buit = la d'aquí) i sense passar de la quantitat màxima. La resta d'articles, qualsevol dia a partir de l'antelació d'aquí.
   Preu = la tarifa d'aquí (el de l'article mare a les ofertes). Imatge = la imatge del botó de l'article (camp «Imatge»).<br>
@@ -109,10 +109,10 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    </div>
    <div class="bwc bots"><h3>Botigues on es recull</h3>
     <?php foreach ($totes as $k => $n) echo '<label><input type="checkbox" name="bot[]" value="' . $k . '"' . (in_array($k, $tri, true) ? ' checked' : '') . '> ' . h($k . ' · ' . $n) . (isset($tpvwin[$k]) ? ' <span class="mut">(tpvwin: no ho veu)</span>' : '') . '</label>';
-          if (!$totes) echo '<p class="mut">No hi ha botigues (Botigues TPV › Botigues).</p>'; else echo '<p class="mut">Cap marcada = totes.</p>'; ?>
+          if (!$totes) echo '<p class="mut">No hi ha botigues (Botigues Caixa › Botigues).</p>'; else echo '<p class="mut">Cap marcada = totes.</p>'; ?>
    </div>
   </div>
-  <div class="bwc"><h3>Grups de les diades <span class="mut">(surten soles: article guia amb Diada / Oferta i la casella «Botiga web activa» a Compost TPV › Control de quantitat; amb una d'aquestes, la botiga web ja és oberta)</span></h3>
+  <div class="bwc"><h3>Grups de les diades <span class="mut">(surten soles: article guia amb Diada / Oferta i la casella «Botiga web activa» a Compost Caixa › Control de quantitat; amb una d'aquestes, la botiga web ja és oberta)</span></h3>
    <?php $gd = array_filter(bw_grups(true), fn($g) => str_starts_with((string)$g['id'], 'd'));
          foreach ($gd as $g) { $mare = (int)substr((string)$g['id'], 1); $x = bw_grups_control()[$mare] ?? null; $nn = [];
              foreach ($g['arts'] as $a) { $r = q1('SELECT art_des FROM articles WHERE art_cod = ?', [$a]); $nn[] = $a . ' ' . trim((string)($r['art_des'] ?? '')); }

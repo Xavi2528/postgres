@@ -26,7 +26,7 @@ if (in_array($tipus, ['tar', 'eti'], true)) {
 }
 if ($tipus === 'ben') $w[] = 'COALESCE(p.ben, 0) <> 0';
 if (($g['fab'] ?? 'tots') === 'si') $w[] = 'a.art_fab = 1'; elseif (($g['fab'] ?? 'tots') === 'no') $w[] = 'COALESCE(a.art_fab, 0) = 0';
-// 2.125: filtre Compost TPV (Compost = té llista i no és Diada/Oferta; Diada / Oferta = la marca de la pestanya)
+// 2.125: filtre Compost Caixa (Compost = té llista i no és Diada/Oferta; Diada / Oferta = la marca de la pestanya)
 $comp = $g['comp'] ?? 'tots';
 if (in_array($comp, ['C', 'D', 'O'], true)) {
     require_once __DIR__ . '/inc/artcontrol.php'; try { actl_taules(); } catch (Throwable $e) { error_log('erpweb llistart control: ' . $e->getMessage()); }

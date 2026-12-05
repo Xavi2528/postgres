@@ -9,7 +9,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/entrada.php';
 ent_taules();
-$PROGS = ['tpv' => '🛒 TPV', 'obr' => '🥖 Obrador', 'ofi' => '🗂️ Oficina'];
+$PROGS = ['tpv' => '🛒 Caixa', 'obr' => '🥖 Obrador', 'ofi' => '🗂️ Oficina'];
 $prog = (string)($_REQUEST['prog'] ?? ''); if (!isset($PROGS[$prog])) $prog = '';
 $pc = mb_substr(trim((string)preg_replace('/[^\w .-]/u', '', (string)($_REQUEST['pc'] ?? ''))), 0, 20);
 $botigues = []; try { $botigues = q("SELECT em_cod, em_nom FROM t49ten WHERE em_cod > 0 AND NOT (COALESCE(em_baja, '1000-01-01') > '1901-01-01' AND em_baja <= CURDATE()) ORDER BY em_cod"); } catch (Throwable $e) {}
@@ -105,7 +105,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         csrf_check();
         $a = (string)($_POST['a'] ?? '');
         if ($a === 'cancel') { ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]); header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog); exit; }
-        if ($prog === '') throw new RuntimeException('Elige TPV, Obrador u Oficina.');
+        if ($prog === '') throw new RuntimeException('Elige Caja, Obrador u Oficina.');
         if ($prog === 'tpv' && !array_filter($botigues, fn($b) => (string)(int)$b['em_cod'] === $tie)) throw new RuntimeException('Elige la tienda.');
         if ($a === 'demanar') {
             terminal_demanar('INS', $prog === 'tpv' ? (int)$tie : null, null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, '', [['tpv' => 'TPV', 'obr' => 'OBR', 'ofi' => 'OFI'][$prog]]);
@@ -207,7 +207,7 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
  </form>
  <script>(function () {
    var f = document.getElementById('itF'), t = document.getElementById('itTie');
-   function ok() { var r = f.querySelector('input[name=prog]:checked'); if (!r) { alert('Elige TPV, Obrador u Oficina.'); return false; } if (r.value === 'tpv' && !f.querySelector('input[name=tie]:checked')) { alert('Elige la tienda.'); return false; } return true; }
+   function ok() { var r = f.querySelector('input[name=prog]:checked'); if (!r) { alert('Elige Caja, Obrador u Oficina.'); return false; } if (r.value === 'tpv' && !f.querySelector('input[name=tie]:checked')) { alert('Elige la tienda.'); return false; } return true; }
    f.addEventListener('change', function () { var r = f.querySelector('input[name=prog]:checked'); t.hidden = !r || r.value !== 'tpv'; });
    f.addEventListener('submit', function (e) { if (!ok()) e.preventDefault(); });
    document.getElementById('itClau').onclick = function () { if (!f.codi.value.trim()) { f.codi.focus(); return; } if (!ok()) return; document.getElementById('itA').value = 'clau'; f.submit(); };

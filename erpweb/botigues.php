@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV > Dia a dia: es tria la botiga i el dia; a l'esquerra els tiquets en vertical (fletxes amunt/avall),
+// Botigues Caixa > Dia a dia: es tria la botiga i el dia; a l'esquerra els tiquets en vertical (fletxes amunt/avall),
 // al mig el que porta el tiquet triat i a la dreta la caixa de cada Z: saldo inicial, vendes en efectiu, moviments i total de caixa.
 // Llegeix les taules del tpvweb a la base de l'empresa (t21cab/t21lin, t23sal/t24cie, t42mov, t41tip), sempre filtrant per tienda.
 // Pantalla nova (a FACWIN no existia).
@@ -193,7 +193,7 @@ finestra('Dia a dia Botigues', 'tresoreria', [['txt', 'Pantalla', 'href:botigues
   <div class="dbots" id="dbots"><?php $obertes = botigues_obertes();
    foreach ($bots as $k => $n) { $ob = in_array((int)$k, $obertes, true);
      echo '<button type="button" data-t="' . $k . '"' . ($ob ? '' : ' class="tanc" title="' . h(t('Aquesta botiga encara no treballa amb l\'Oficina (no té la caixa oberta en aquesta base)')) . '"') . '>' . h($k . ' · ' . $n) . '</button> '; }
-   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?>
+   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de Caixa en aquesta base.')) . '</span>'; ?>
    <small class="mut" style="margin-left:8px"><?= h(t('Base') . ' ' . (string)cfg('base') . ' · ' . t('les botigues de la fitxa Botigues; les que no treballen en aquesta base no tenen tiquets')) ?></small></div>
   <div class="ddata"><span class="drefr" title="<?= h(t('Es refresca sol cada 10 segons')) ?>">⟳ <b id="drel">10</b> s · <?= h(t('últim')) ?> <span id="dult">—</span></span><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
  </div>

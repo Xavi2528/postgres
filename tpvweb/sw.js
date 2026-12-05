@@ -37,7 +37,7 @@ async function navega(req, rel) {
     if (clau) { const g = await c.match(clau); if (g) return g; }
     const hiHaCaixa = !!(await c.match('caja.php'));
     return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:22px system-ui;padding:40px;text-align:center;background:#f6f4ef">'
-      + 'Sin conexión con el servidor del TPV.<br><br>'
+      + 'Sin conexión con el servidor de la Caja.<br><br>'
       + (hiHaCaixa ? '<a href="tpv.html?p=caja.php" target="_top" style="display:inline-block;font-size:22px;padding:12px 24px;background:#8a5a1f;color:#fff;border-radius:6px;text-decoration:none">Abrir la caja sin conexión</a> &nbsp; ' : '')
       + '<button onclick="location.reload()" style="font-size:22px;padding:12px 24px">Reintentar</button></body>',
       {headers: {'Content-Type': 'text/html; charset=utf-8'}});

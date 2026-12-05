@@ -5,7 +5,7 @@
 //     - ENTRADA: trabajo.g_act = 1, g_fec = avui, g_hore = ara (queda «actiu»);
 //     - SORTIDA: la jornada passa a jornadap (any, g_cod, g_fec, g_hore, g_hors) i g_act = 0.
 //   A Fabricació (PECES) només es poden triar els treballadors ACTIUS (els que han fitxat l'entrada).
-//   A sota: qui hi ha ara i les hores del mes (com la Presencia del TPV).
+//   A sota: qui hi ha ara i les hores del mes (com la Presencia de la Caja).
 require __DIR__ . '/inc/app.php';
 require_login();
 $N = fn($v) => trim((string)$v);

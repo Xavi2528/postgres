@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV > Display Encàrrecs (23/11/2026, demanat per l'usuari): els encàrrecs del dia de TOTES les botigues alhora,
+// Botigues Caixa > Display Encàrrecs (23/11/2026, demanat per l'usuari): els encàrrecs del dia de TOTES les botigues alhora,
 // en una pantalla gran a l'Oficina i a l'Obrador (botó «Encarrecs Botigues»; funciona igual). Per anul·lar, encarrecs.php.
 //   - Quatre colors i caselles per veure'ls o no (24/11/2026): DE PLANTILLA (tpv_dia = 'SI', els que genera la plantilla; lila),
 //     MANUALS (fets a la caixa; blau), PREPARATS (amb albarà a la botiga; taronja) i SERVITS (verd, lliurat al client; mana sobre els altres).
@@ -35,7 +35,7 @@ function enc_preparar(): array {
     $id = [$tda, $y, $doc];
     $bot = q1('SELECT em_cli, em_ser FROM t49ten WHERE em_cod = ?', [$tda]);
     $cli = (int)($bot['em_cli'] ?? 0);
-    if ($cli < 1) return ['error' => t("Aquesta botiga no té client per fer-li albarans: posa'l a Botigues TPV > Botigues (Equiv. Client).")];
+    if ($cli < 1) return ['error' => t("Aquesta botiga no té client per fer-li albarans: posa'l a Botigues Caixa > Botigues (Equiv. Client).")];
     $cc = q1('SELECT cli_for FROM clients WHERE cli_cod = ?', [$cli]);
     if (!$cc) return ['error' => t('El client de la botiga no existeix.') . " ($cli)"];
     $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($bot['em_ser'] ?? ''))) ?: 'A';

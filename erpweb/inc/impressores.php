@@ -31,7 +31,7 @@ const IMP_DOCS = [
     'obr_repart'   => ['OBR', 'Repartiment / Packing'],
     'obr_appcc'    => ['OBR', 'APPCC'],
 ];
-const IMP_PROGRAMES = ['TPV' => 'Botiga (TPV)', 'OFI' => 'Oficina', 'OBR' => 'Obrador'];
+const IMP_PROGRAMES = ['TPV' => 'Caixa', 'OFI' => 'Oficina', 'OBR' => 'Obrador'];
 
 function imp_taules(): void {
     static $fet = false; if ($fet) return; $fet = true;

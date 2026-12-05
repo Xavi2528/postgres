@@ -5,7 +5,7 @@
 // llegeix C:\tpvwin\<any>\T21CAB / T21LIN (tiquets), T24CIE (Z) i T42MOV (moviments de caixa) i porta les files noves a la base de
 // l'empresa (t21cab, t21lin, t24cie, t42mov...) amb la botiga de l'alta. El programa només envia les files noves o que han canviat al tpvwin:
 // les noves s'afegeixen i les que ja hi són s'actualitzen (l'encàrrec recollit passa a servit). Res s'esborra.
-// Alta: Botigues TPV › Connexió tpvwin (tpvwin.php) dona un codi de 6 xifres per a una botiga; el programa el posa i rep la seva clau.
+// Alta: Botigues Caixa › Connexió tpvwin (tpvwin.php) dona un codi de 6 xifres per a una botiga; el programa el posa i rep la seva clau.
 declare(strict_types=1);
 
 /** Taules que porta el programa: les mateixes que el paquet del tpvwin (T21TRAS, T24TRAS... de FW_TRAS), però llegides de les taules

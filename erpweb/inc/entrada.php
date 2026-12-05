@@ -33,7 +33,7 @@ function ent_taules(): void {
 }
 /** 2.387 (04/12/2026, l'usuari: «cangirabent.es/nuevo busco cuántos terminales hay y hago el siguiente» · «lo de pedir el número que sea como lo de
  *  conectarse y si no se puede la llave maestra»): codi de 6 xifres per instal·lar un ordinador nou (Empresa › Terminal), val 30 minuts
- *  (com Botigues TPV › Connexió tpvwin). terminal_cfg 'codi_inst' = «codi|hora fins». Torna [codi, hora fins]. */
+ *  (com Botigues Caixa › Connexió tpvwin). terminal_cfg 'codi_inst' = «codi|hora fins». Torna [codi, hora fins]. */
 function ent_codi_inst_nou(string $per): array {
     ent_taules();
     $c = ent_atzar(6); $fins = time() + 1800;
@@ -51,7 +51,7 @@ function ent_codi_inst(): ?array {
  *  nom d'ordinador) ja era un terminal del programa, el mateix número; si no, el següent. Torna la fila del terminal. */
 function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = ''): array {
     ent_taules();
-    if (!in_array($prog, ['tpv', 'obr', 'ofi'], true)) throw new RuntimeException('Elige TPV, Obrador u Oficina.');
+    if (!in_array($prog, ['tpv', 'obr', 'ofi'], true)) throw new RuntimeException('Elige Caja, Obrador u Oficina.');
     $vell = null;
     try { $vell = q1('SELECT * FROM terminal WHERE em_disp = ? AND COALESCE(em_fix, 0) = 1 ORDER BY em_ter LIMIT 1', [$disp]); } catch (Throwable $e) {}
     if (!$vell && $pc !== '') { try { $vell = q1('SELECT * FROM terminal WHERE COALESCE(em_fix, 0) = 1 AND UPPER(TRIM(em_pc)) = UPPER(?) ORDER BY em_ter LIMIT 1', [$pc]); } catch (Throwable $e) {} }

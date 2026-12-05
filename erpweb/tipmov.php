@@ -1,5 +1,5 @@
 <?php
-// Tipus Moviments (1.46, com FACWIN TipoMov, General > Grups Generals TPV): fitxa GENERAL dels tipus de moviment de caixa de les botigues.
+// Tipus Moviments (1.46, com FACWIN TipoMov, General > Grups Generals Caixa): fitxa GENERAL dels tipus de moviment de caixa de les botigues.
 // A FACWIN és una sola taula (T41TIP) que s'envia a totes les botigues; aquí cada botiga en té la seva còpia a la base de l'empresa (t41tip.tienda):
 // en desar, cada tipus es posa igual a TOTES les botigues. S'hi obre des de Botigues > Utilitats.
 //   g_tip 0 Entrada · 1 Sortida · 2 «Tiquet a 0» / informatiu (no mou efectiu). Caselles: on surt a la caixa.

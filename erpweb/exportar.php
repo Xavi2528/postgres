@@ -34,7 +34,7 @@ const EXP_CONFIG = [
     'gclien' => 'Grups de client', 'gcliven' => 'Grups de venda', 'gfact' => 'Grups de facturació', 'gruta' => 'Rutes',
     'gcentro' => 'Centres de cost', 'gdepar' => 'Departaments', 'gproye' => 'Projectes', 'gseccio' => 'Seccions', 'gconce' => 'Conceptes', 'gdivisa' => 'Divises', 'gjornada' => 'Jornada',
     'almacen' => 'Magatzems', 'gimpres' => 'Impressores', 'avisot' => 'Avisos', 'avisog' => 'Avisos (grups)',
-    'balance' => 'Balanç (informe)', 'btitulo' => 'Balanç (títols)', 'bdiario' => 'Diari (informe)', 't15cp' => 'Pantalles TPV', 't15gp' => 'Grups pantalla TPV',
+    'balance' => 'Balanç (informe)', 'btitulo' => 'Balanç (títols)', 'bdiario' => 'Diari (informe)', 't15cp' => 'Pantalles Caixa', 't15gp' => 'Grups pantalla Caixa',
     'prede' => 'Apunts predefinits', 'predelin' => 'Apunts predefinits (línies)',
     'cen_t32cai' => 'Grups de caixa', 'cen_t11alerg' => 'Al·lèrgens', 'cen_t52alerg' => 'Al·lèrgens (textos)', 'formats_qr2' => 'Formats d\'impressió',
 ];

@@ -59,7 +59,7 @@ button{color:#111}
 <div id="inf">
   <p><b>Cada fila és un model de balança.</b> El número de l'esquerra és el que es tria a Gestió › COMUNICACIONS › «Model balança» (la groga és la d'aquesta botiga). No es poden canviar d'ordre: les noves s'afegeixen al final.</p>
   <p><b>Velocitat, Bits, Paritat, Stop:</b> com estigui configurada la balança (normalment 9600, 8, Cap, 1).</p>
-  <p><b>Envia:</b> el que el TPV envia per demanar el pes. Els caràcters especials s'escriuen amb el número entre &lt; &gt;: <code>&lt;13&gt;</code> = Intro, <code>&lt;5&gt;</code> = ENQ, <code>&lt;2&gt;</code> = STX. Si es deixa buit, el TPV només escolta (balances que envien el pes soles).</p>
+  <p><b>Envia:</b> el que la Caixa envia per demanar el pes. Els caràcters especials s'escriuen amb el número entre &lt; &gt;: <code>&lt;13&gt;</code> = Intro, <code>&lt;5&gt;</code> = ENQ, <code>&lt;2&gt;</code> = STX. Si es deixa buit, el TPV només escolta (balances que envien el pes soles).</p>
   <p><b>Pes des de / Llargada:</b> a quin caràcter de la resposta comença el pes (el primer és l'1) i quants caràcters té. Ex.: la EPELSA contesta <code>?00.250&lt;13&gt;</code> → des del 2, llargada 6.</p>
   <p><b>Decimals:</b> 0 si la resposta ja porta el punt; 3 si contesta <code>00250</code> volent dir 0,250 kg.</p>
   <p><b>PROVAR:</b> llegeix la balança connectada a aquest ordinador amb els valors de la fila tal com estan (no cal desar) i ensenya exactament què contesta. Cal Chrome o Edge, i que el TPVWIN estigui tancat (si no, té el port ocupat).</p>

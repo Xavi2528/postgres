@@ -172,7 +172,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['echar'])) {  
     } elseif (clave_ok((string)($_POST['clave'] ?? '')) && !clau_general_activa()) {
         freno_fallo(); usleep(600000); $err = 'La clau general ja no serveix: entra amb el teu usuari i la teva clau.';
     } elseif (clave_ok((string)($_POST['clave'] ?? ''))) {
-        // Clau general (la del TPV): responsable, sense límits. Només mentre cap treballador no pugui entrar a l'Oficina amb la seva clau.
+        // Clau general (la de la Caixa): responsable, sense límits. Només mentre cap treballador no pugui entrar a l'Oficina amb la seva clau.
         freno_ok();
         if (!$demanar()) { session_regenerate_id(true);
         $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr(trim((string)($_POST['usuari'] ?? '')), 0, 20), 'emp' => empresa_entrada(), 'nega' => []];

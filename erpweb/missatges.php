@@ -1,11 +1,11 @@
 <?php
 // 2.348 (03/12/2026, l'usuari: «la funció de missatges als treballadors: crear missatge, ha de tenir data, i un PDF o una foto jpg/png»).
-// L'usuari ha triat: el missatge surt a la CAIXA (TPV), del dia «Del» al dia «Al». Aquí es veu qui l'ha llegit, quan i què ha respost.
+// L'usuari ha triat: el missatge surt a la CAIXA, del dia «Del» al dia «Al». Aquí es veu qui l'ha llegit, quan i què ha respost.
 // 2.349 (l'usuari): «filtres per botiga, treballadors» + «i també per dates»: el missatge va a una o diverses botigues i a un o diversos
 // treballadors (cap marcat = tots), i els llistats es filtren per botiga, treballador i dates. «Vull tenir un llegit, una resposta o una enquesta»:
 // cada missatge demana Llegit (només marcar-lo), Resposta (ha d'escriure un text) o Enquesta (tria entre opcions; l'usuari: «es tria a cada
 // enquesta» si és una opció o diverses, i «sí, mentre duri el missatge» es pot canviar el vot). Aquí surt el recompte i qui ha votat què.
-// Menú Botigues TPV › Missatge Caixer/a (nou), Llistat Missatge TPV (llista) i Llistat Respostes missatges (?m=resp).
+// Menú Botigues Caixa › Missatge Caixer/a (nou), Llistat Missatge Caixa (llista) i Llistat Respostes missatges (?m=resp).
 // Taules a la base de l'EMPRESA (la caixa directa les llegeix: tpvweb/inc/missatges.php): missatges, missatges_adj (el PDF / la foto,
 // dins la base: no és a cap carpeta pública), missatges_llegit (qui, botiga, quan, resposta i vots).
 // Les botigues que encara venen amb el tpvwin no el veuen (el tpvwin només té els missatges de 6 línies de FACWIN, T90TRAS).
@@ -113,7 +113,7 @@ if (isset($_GET['ok'])) $msg = 'Desat.'; if (isset($_GET['esb'])) $msg = 'Missat
 $f = []; if ($id) { $f = q1('SELECT * FROM missatges WHERE id = ?', [$id]) ?? []; if (!$f) { $id = 0; $err = $err ?: t('Aquest missatge no existeix.'); } }
 $fitxa = $id || $nou;
 $resp = !$fitxa && $mode === 'resp';
-$titP = $resp ? 'Llistat Respostes missatges' : ($fitxa ? 'Missatge Caixer/a' : 'Llistat Missatge TPV');
+$titP = $resp ? 'Llistat Respostes missatges' : ($fitxa ? 'Missatge Caixer/a' : 'Llistat Missatge Caixa');
 head($titP);
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h($err) . '</span>' : '');
 finestra($titP, 'email', array_values(array_filter([
@@ -137,7 +137,7 @@ if (!$fitxa):
     $fT = (int)($_GET['w'] ?? 0); if (!isset($TREBS[$fT])) $fT = 0;
     $fD = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d1'] ?? '')) ? (string)$_GET['d1'] : '';
     $fA = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d2'] ?? '')) ? (string)$_GET['d2'] : '';
-    // 2.353 (l'usuari: «falta el llistat dels missatges fets»): el Llistat Missatge TPV surt amb TOTS els fets; «Vigents i futurs» (vig=1) filtra
+    // 2.353 (l'usuari: «falta el llistat dels missatges fets»): el Llistat Missatge Caixa surt amb TOTS els fets; «Vigents i futurs» (vig=1) filtra
     $tots = $resp ? !empty($_GET['tots']) : empty($_GET['vig']); ?>
 <form method="get" class="fila mfil" action="missatges.php">
  <?php if ($resp) echo '<input type="hidden" name="m" value="resp">'; if ($resp && $tots) echo '<input type="hidden" name="tots" value="1">'; if (!$resp && !$tots) echo '<input type="hidden" name="vig" value="1">'; ?>
@@ -170,7 +170,7 @@ if ($resp):
   if (!$ll) echo '<tr><td colspan="5" class="mut">' . h(t($tots ? 'Encara no l\'ha llegit ningú.' : 'No hi ha cap resposta.')) . '</td></tr>'; ?>
 </tbody></table></div>
 <?php elseif (!$fitxa):
-    // Llistat Missatge TPV: els vigents i els que vindran primer; els acabats, més clars
+    // Llistat Missatge Caixa: els vigents i els que vindran primer; els acabats, més clars
     $w = ''; $p = [];
     if (!$tots && !$fD && !$fA) $w .= ' AND m.data_fi >= CURDATE()';
     if ($fB) { $w .= $wB; $p[] = $fB; $p[] = $fB; }
@@ -339,7 +339,7 @@ if ($resp):
 <?php endif; ?>
 <div class="pmod" id="minf" hidden onclick="if (event.target === this) this.hidden = true"><div class="pinf">
  <div class="fbcap"><b><?= h(t('Missatges als treballadors · com funciona')) ?></b><a href="#" onclick="document.getElementById('minf').hidden=true;return false">✕</a></div>
- <p><b><?= h(t('Què és:')) ?></b> <?= h(t('un missatge de l\'Oficina per als treballadors de les botigues. Surt a la CAIXA (TPV) quan hi ha algú atenent, cada dia del «Del dia» al «Al dia».')) ?></p>
+ <p><b><?= h(t('Què és:')) ?></b> <?= h(t('un missatge de l\'Oficina per als treballadors de les botigues. Surt a la CAIXA quan hi ha algú atenent, cada dia del «Del dia» al «Al dia».')) ?></p>
  <p><b><?= h(t('A qui va:')) ?></b> <?= h(t('marca una o diverses botigues i un o diversos treballadors. «Totes» / «Tots» (res marcat) = tothom. Si marques treballadors, només els surt a ells, a la botiga on siguin.')) ?></p>
  <p><b><?= h(t('Què demana:')) ?></b> <?= h(t('✔ Llegit: el treballador prem LLEGIT. ✍ Resposta: ha d\'escriure un text. 📊 Enquesta: tria entre les opcions (una per línia); es marca si se\'n poden triar diverses. Mentre dura el missatge pot canviar el vot amb el botó 📩 de la caixa.')) ?></p>
  <p><b><?= h(t('Sense llegir:')) ?></b> <?= h(t('a la caixa, la dependenta que encara no l\'ha llegit fa pampallugues en vermell (el seu nom, el botó 📩 i a «¿Quién atiende?»).')) ?></p>

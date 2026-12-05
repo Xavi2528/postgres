@@ -1,7 +1,7 @@
 <?php
 // Utilitats › IMPRESSORES (2.149, 27/11/2026; l'usuari: «hem de tenir una pantalla d'impressores, per assignar la impressora al document, a oficina, tpv i obrador»).
 //   1. Ordinadors amb el programa «fleca360 Impressió» (alta amb codi de 6 xifres, estat, les seves impressores).
-//   2. Documents de la Botiga (TPV), l'Oficina i l'Obrador → impressora, per a tots els aparells o per a un de sol (el d'un aparell mana).
+//   2. Documents de la Caixa, l'Oficina i l'Obrador → impressora, per a tots els aparells o per a un de sol (el d'un aparell mana).
 //   3. Últims documents enviats. Tot es desa al moment (EXIT no pregunta). Funcionament: inc/impressores.php.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/impressores.php';
@@ -163,7 +163,7 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
  <?php foreach ([
    ['Per què cal un programa', "Una pàgina web no pot triar la impressora: sempre surt la finestra d'imprimir del navegador. Per això cada ordinador que té impressores (la de l'oficina, la de tiquets de la botiga, la d'etiquetes de l'obrador) porta el programa «fleca360 Impressió». Treballa amagat (icona taronja al costat del rellotge) i s'engega sol amb el Windows."],
    ['1. Posar el programa en un ordinador', "En aquell ordinador: «Descarregar el programa» i obrir-lo (si el Windows avisa, «Més informació» › «Executar igualment»). A l'Oficina (aquí), escriu el nom de l'ordinador i prem «Afegir ordinador»: surt un codi de 6 xifres que val 30 minuts. Posa'l al programa amb la web (la mateixa adreça que fas servir, p. ex. https://fleca360.com) i «Connectar». Al cap d'uns segons surt aquí «● connectat» amb les seves impressores."],
-   ['2. Documents', "Per a cada document de la Botiga (TPV), l'Oficina i l'Obrador tria la impressora. «Tots els aparells» val per a tothom; si tries un aparell a dalt, el que posis només val per a ell (p. ex. la caixa de la botiga 2 imprimeix els tiquets a la seva impressora). «Finestra del navegador» = com fins ara, es tria a mà. Es desa en canviar-ho (✔)."],
+   ['2. Documents', "Per a cada document de la Caixa, l'Oficina i l'Obrador tria la impressora. «Tots els aparells» val per a tothom; si tries un aparell a dalt, el que posis només val per a ell (p. ex. la caixa de la botiga 2 imprimeix els tiquets a la seva impressora). «Finestra del navegador» = com fins ara, es tria a mà. Es desa en canviar-ho (✔)."],
    ['3. Format', "«Normal» imprimeix el document tal com es veu a la pantalla (albarans, factures, llistats, etiquetes). «Tiquet de text» envia només el text a una impressora de tiquets (rotllo de 80 mm) i talla el paper; «obrir calaix» obre el calaix dels diners que hi va connectat."],
    ['4. Tauletes i mòbils', "També imprimeixen: el document va a l'ordinador de la impressora triada. Aquell ordinador ha d'estar engegat i connectat."],
    ['5. Provar', "El botó «Provar» de cada línia envia una pàgina de prova a la impressora triada. A la part 3 es veu com ha anat cada document (✔ imprès, ✗ error i el motiu)."],

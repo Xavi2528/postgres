@@ -87,7 +87,7 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
   <?php $boto = fn(string $l, string $href, string $ak): string => $pot($l) ? 'class="ico" href="' . $href . '" accesskey="' . $ak . '"' : 'class="ico off" aria-disabled="true" title="Aquest terminal no hi té permís"'; ?>
   <a <?= $boto('t', 'tpvweb/', 't') ?>>
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-5h4v5"/></svg></span>
-    <b>BOTIGA</b><span>Caixa (TPV)</span></a>
+    <b>BOTIGA</b><span>Caixa</span></a>
   <a <?= $boto('o', 'erpweb/login.php?m=oficina', 'o') ?>>
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 10h4a1 1 0 0 1 1 1v10"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/></svg></span>
     <b>OFICINA</b><span>Gestió (ERP)</span></a>

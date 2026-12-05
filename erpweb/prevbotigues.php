@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV > Previsió Botigues: la PREVISIÓ FORN (comanda a l'obrador) que fa cada botiga al tpvweb, llegida DIRECTAMENT
+// Botigues Caixa > Previsió Botigues: la PREVISIÓ FORN (comanda a l'obrador) que fa cada botiga al tpvweb, llegida DIRECTAMENT
 // de la base de l'empresa (t72ped, columnes tienda i any), sense paquets .MMM (els .MMM només per a emergències, 19/11/2026).
 // Es tria la botiga (o TOTES: suma per article de totes les botigues) i el dia; cada viatge surt a part.
 // t72ped: lin_can = demanat, lin_can1 = venut (referència), lin_ser = servit, lin_env 'SI' = enviada per .MMM, lin_alb = passada al magatzem de la botiga.
@@ -60,7 +60,7 @@ finestra('Previsió Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:bre
 <div class="prevb" id="prevb" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>">
  <div class="dbar">
   <div class="dbots" id="dbots"><button type="button" data-t="0"><?= h(t('TOTES')) ?></button> <?php foreach ($bots as $k => $n) echo '<button type="button" data-t="' . $k . '">' . h($k . ' · ' . $n) . '</button> ';
-   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?></div>
+   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de Caixa en aquesta base.')) . '</span>'; ?></div>
   <div class="ddata"><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d', strtotime('+1 day')) ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="ddem"><?= h(t('Demà')) ?></button></div>
  </div>
  <div class="vias" id="dvias"></div>

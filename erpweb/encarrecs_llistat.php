@@ -17,7 +17,7 @@ finestra('Llistat Encàrrecs', 'llistat', llistat_botons());
   <fieldset class="caixeta"><legend><?= h(t('Dia d\'entrega')) ?></legend><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des" value="<?= h($des) ?>" autofocus></label><label class="c"><span><?= h(t('Final')) ?></span><input type="date" name="fin" value="<?= h($des) ?>"></label></fieldset>
   <fieldset class="caixeta"><legend><?= h(t('Botigues')) ?> <small class="mut">(<?= h(t('cap marcada = totes')) ?>)</small></legend>
    <?php foreach ($bots as $k => $n) echo '<label class="k"><input type="checkbox" name="bot[]" value="' . $k . '"> ' . h($k . ' · ' . $n) . '</label> ';
-   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?></fieldset>
+   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de Caixa en aquesta base.')) . '</span>'; ?></fieldset>
   <fieldset class="caixeta fila"><legend><?= h(t('Tipus')) ?> <small class="mut">(<?= h(t('cap marcat = tots')) ?>)</small></legend>
    <label class="k"><input type="checkbox" name="tip[]" value="n"> ✋ <?= h(t('Normal')) ?></label><label class="k"><input type="checkbox" name="tip[]" value="p"> 📅 <?= h(t('Plantilla')) ?></label><label class="k"><input type="checkbox" name="tip[]" value="w"> 🌐 WEB</label></fieldset>
   <fieldset class="caixeta fila"><legend><?= h(t('Estat')) ?></legend>

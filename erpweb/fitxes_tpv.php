@@ -1,5 +1,5 @@
 <?php
-// Fitxes generals del TPV (1.47, com FACWIN General > Grups Generals TPV; s'hi obre des de Botigues > Utilitats):
+// Fitxes generals del TPV (1.47, com FACWIN General > Grups Generals Caixa; s'hi obre des de Botigues > Utilitats):
 //   ?t=gcai  Grup Caixa       (T32CAI: codi, nom, IVA)            → t32cai de cada botiga + cen_t32cai (el que fa servir l'Oficina als articles)
 //   ?t=tex   Textes            (T43TEX: pantalla, posició, codi, descripció, prov. Facwin)  → t43tex de cada botiga
 //   ?t=texn  Textes Encàrrecs  (T43TEXN: codi, nom)                → t43texn de cada botiga (botons de text dels encàrrecs a la caixa)
@@ -46,9 +46,9 @@ const FT = [
                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_hori' => ['h', 'Hora Inicial', 0], 'g_horf' => ['h', 'Hora Final', 0]],
                'usos' => [['t21cab', 'tpv_tur', 'tiquets'], ['t21lin', 'tpv_tur', 'línies de tiquets'], ['t22pcab', 'tpv_tur', 'tiquets aparcats'], ['t22plin', 'tpv_tur', 'línies aparcades']]],
 ];
-// sense ?t=: ÍNDEX amb les icones (com el submenú de FACWIN General > Grups Generals, i a sota Grups Generals TPV)
+// sense ?t=: ÍNDEX amb les icones (com el submenú de FACWIN General > Grups Generals, i a sota Grups Generals Caixa)
 if (!isset(FT[$_GET['t'] ?? ''])) {
-    $nomesTpv = ($_GET['g'] ?? '') === 'tpv';   // 1.52 (l'usuari): menú Botigues TPV > Utilitats Botigues (només les de les botigues)
+    $nomesTpv = ($_GET['g'] ?? '') === 'tpv';   // 1.52 (l'usuari): menú Botigues Caixa > Utilitats Botigues (només les de les botigues)
     $tit = $nomesTpv ? 'Utilitats Botigues' : 'Arxius Generals';   // 2.92 (l'usuari): «Grups Generals» passa a ser «Arxius Generals»
     head($tit);
     finestra($tit, 'eines', [['sortir', 'Sortir', 'href:inici.php']]);
@@ -59,7 +59,7 @@ if (!isset(FT[$_GET['t'] ?? ''])) {
        . '<h3 style="margin:14px 0 6px">' . h(t('Transports')) . '</h3><div class="boticons" role="toolbar">' . $ics('tra')
        . '<a class="botic" href="vehicles.php?t=veh" style="text-decoration:none"><span class="ic" aria-hidden="true">🚐</span>' . h(t('Furgonetes')) . '</a>'
        . '<a class="botic" href="vehicles.php?t=rep" style="text-decoration:none"><span class="ic" aria-hidden="true">🧑‍✈️</span>' . h(t('Xòfers')) . '</a></div>';
-    echo '<h3 style="margin:' . ($nomesTpv ? '6' : '14') . 'px 0 6px">' . h(t('Grups Generals TPV')) . ' <small class="mut">(' . h(t('comuns a totes les botigues')) . ')</small></h3><div class="boticons" role="toolbar">' . $ics('tpv')
+    echo '<h3 style="margin:' . ($nomesTpv ? '6' : '14') . 'px 0 6px">' . h(t('Grups Generals Caixa')) . ' <small class="mut">(' . h(t('comuns a totes les botigues')) . ')</small></h3><div class="boticons" role="toolbar">' . $ics('tpv')
        . '<a class="botic" href="tipmov.php" style="text-decoration:none"><span class="ic" aria-hidden="true">💳</span>' . h(t('Tipus Moviments')) . '</a></div>';
     finestra_fi(); foot(); exit;
 }

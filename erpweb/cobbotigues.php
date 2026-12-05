@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV > Cobraments Botigues: com s'ha cobrat cada tiquet que no és tot en efectiu (targeta, fiat, altres formes),
+// Botigues Caixa > Cobraments Botigues: com s'ha cobrat cada tiquet que no és tot en efectiu (targeta, fiat, altres formes),
 // i sobretot els MIXTOS (una part en efectiu i la resta amb una altra forma). Llegeix directament el tpvweb a la base de l'empresa:
 //   t21cab.tpv_tot = total, tpv_efe = el que va donar en efectiu, tpv_cob = l'altra forma (t41tip; 1 = CRÈDIT/fiat).
 //   La resta (total − efectiu) és a t42mov (g_pag 'T', g_doc = tiquet) o, si és fiat, a t44cre. Aquí es calcula del tiquet.

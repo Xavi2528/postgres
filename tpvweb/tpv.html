@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TPV</title>
+<title>Caixa</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" href="assets/fleca360.ico?v=2" sizes="any"><link rel="icon" type="image/png" href="assets/icon-192.png?v=2">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#f6f4ef}#marc{position:fixed;inset:0;overflow:hidden}iframe{display:block;border:0;width:100%;height:100%;position:absolute;left:0;top:0}</style>
 </head><body>
 <!-- Marco del TPV: todas las pantallas se abren dentro de este marco, así la pantalla completa no se pierde al cambiar de página. -->
-<div id="marc"><iframe id="app" title="TPV" allow="fullscreen; serial; window-management"></iframe></div>
+<div id="marc"><iframe id="app" title="Caixa" allow="fullscreen; serial; window-management"></iframe></div>
 <script>
 const p = new URLSearchParams(location.search).get('p') || '';
 const app = document.getElementById('app');
 app.src = /^[a-z0-9_]+\.php(\?[^#]*)?$/i.test(p) ? p : 'login.php';      // solo páginas del propio TPV
-app.addEventListener('load', () => { try { document.title = app.contentDocument.title || 'TPV'; } catch (e) {} });
+app.addEventListener('load', () => { try { document.title = app.contentDocument.title || 'Caixa'; } catch (e) {} });
 
 // 25/11/2026 (l'usuari: «que no es pugui tancar amb la X»): abans de tancar la finestra o la pestanya, el navegador pregunta
 // («Vols sortir del lloc?»). Els enllaços i formularis que surten del marc a posta (target=_top) no pregunten.

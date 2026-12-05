@@ -332,8 +332,8 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
  <?php else: ?><p class="mut"><?= h(t('Ara no hi ha cap codi. Prem «Donar un codi»: val 30 minuts.')) ?></p><?php endif; ?>
  <ol style="margin:6px 0 0;padding-left:20px;line-height:1.5">
   <li><?= h(t('A l\'ordinador nou, obre')) ?> <b><?= h($ciWeb) ?></b> <?= h(t('i descarrega el programa.')) ?></li>
-  <li><?= h(t('Obre\'l i tria TPV, Obrador o Oficina.')) ?></li>
-  <li><?= h(t('Escriu aquest codi (o la llau mestra) i, si és TPV, la botiga: es crea el terminal següent i l\'ordinador ja hi entra sol cada dia, només amb usuari i contrasenya.')) ?></li>
+  <li><?= h(t('Obre\'l i tria Caixa, Obrador o Oficina.')) ?></li>
+  <li><?= h(t('Escriu aquest codi (o la llau mestra) i, si és Caixa, la botiga: es crea el terminal següent i l\'ordinador ja hi entra sol cada dia, només amb usuari i contrasenya.')) ?></li>
  </ol>
  <p style="text-align:right;margin:12px 0 0"><button type="button" class="sec" onclick="this.closest('dialog').close()"><?= h(t('Tancar')) ?></button> <button>🎲 <?= h(t('Donar un codi')) ?></button></p>
 </form></dialog>
@@ -511,7 +511,7 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
   <?= f_txt('em_usu', 'Usuari', $f, 40, 40) ?>
   <div class="fila"><?= f_txt('em_any', 'Any', $f, 5, 6) ?></div>
   <fieldset class="caixeta"><legend><b><u><?= h(t('Ús del terminal')) ?></u></b></legend>
-    <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga (TPV)', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?>
+    <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?>
      <?= f_chk('em_adm', '⭐ Administrador (menú general)', $f) ?><?= f_txt('em_clau', 'Contrasenya del terminal', $f, 9, 8, ' inputmode="numeric"') ?></div>
     <p class="mut"><?= h(t('Entrada: a la primera pantalla s\'escriu el número del terminal i la seva contrasenya (4 xifres). El terminal va sol on toca: Botiga → caixa, Obrador → Obrador, Oficina → usuari i clau; Administrador → menú general.')) ?></p>
     <div class="fila"><?= f_sel('em_tie', 'Botiga', $f, ['0' => t('Totes les botigues')] + $botigues, true) ?><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>

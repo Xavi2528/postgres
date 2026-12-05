@@ -7,8 +7,8 @@ return [
     'Codi per instal·lar un ordinador nou' => 'Código para instalar un ordenador nuevo', 'Val fins a les' => 'Vale hasta las',
     'Ara no hi ha cap codi. Prem «Donar un codi»: val 30 minuts.' => 'Ahora no hay ningún código. Pulsa «Dar un código»: vale 30 minutos.',
     "A l'ordinador nou, obre" => 'En el ordenador nuevo, abre', 'i descarrega el programa.' => 'y descarga el programa.',
-    "Obre'l i tria TPV, Obrador o Oficina." => 'Ábrelo y elige TPV, Obrador u Oficina.',
-    "Escriu aquest codi (o la llau mestra) i, si és TPV, la botiga: es crea el terminal següent i l'ordinador ja hi entra sol cada dia, només amb usuari i contrasenya." => 'Escribe este código (o la llave maestra) y, si es TPV, la tienda: se crea el terminal siguiente y el ordenador ya entra solo cada día, solo con usuario y contraseña.',
+    "Obre'l i tria Caixa, Obrador o Oficina." => 'Ábrelo y elige Caja, Obrador u Oficina.',
+    "Escriu aquest codi (o la llau mestra) i, si és Caixa, la botiga: es crea el terminal següent i l'ordinador ja hi entra sol cada dia, només amb usuari i contrasenya." => 'Escribe este código (o la llave maestra) y, si es Caja, la tienda: se crea el terminal siguiente y el ordenador ya entra solo cada día, solo con usuario y contraseña.',
     'Donar un codi' => 'Dar un código', 'Clau per activar un terminal' => 'Clave para activar un terminal', 'Crear el terminal de l\'ordinador «%s» per a %s? (%s)' => '¿Crear el terminal del ordenador «%s» para %s? (%s)',
     'Primera pàgina' => 'Primera página', 'Pàgina anterior' => 'Página anterior', 'Pàgina següent' => 'Página siguiente', 'Darrera pàgina' => 'Última página',   // 2.106
     // 2.105: per a què serveix cada base
@@ -237,7 +237,7 @@ return [
     'Pes real (kg)' => 'Peso real (kg)', 'Articles de pes: posa els kg reals' => 'Artículos de peso: pon los kg reales', "Fer l'albarà a la botiga" => 'Hacer el albarán a la tienda',
     'Fet: albarà' => 'Hecho: albarán', "No han anat a l'albarà (sense article de l'Oficina):" => 'No han ido al albarán (sin artículo de la Oficina):',
     "Es farà l'albarà a la botiga amb aquest encàrrec." => 'Se hará el albarán a la tienda con este encargo.', 'Posa un pes vàlid a tots els articles de pes.' => 'Pon un peso válido en todos los artículos de peso.',
-    "Aquesta botiga no té client per fer-li albarans: posa'l a Botigues TPV > Botigues (Equiv. Client)." => 'Esta tienda no tiene cliente para hacerle albaranes: ponlo en Tiendas TPV > Tiendas (Equiv. Cliente).',
+    "Aquesta botiga no té client per fer-li albarans: posa'l a Botigues Caixa > Botigues (Equiv. Client)." => 'Esta tienda no tiene cliente para hacerle albaranes: ponlo en Tiendas Caja > Tiendas (Equiv. Cliente).',
     'El client de la botiga no existeix.' => 'El cliente de la tienda no existe.', 'No existeix aquest encàrrec.' => 'No existe este encargo.', 'Aquest encàrrec ja està servit.' => 'Este encargo ya está servido.',
     'Aquest encàrrec ja està preparat: albarà' => 'Este encargo ya está preparado: albarán', 'Pes no vàlid' => 'Peso no válido',
     "Cap línia de l'encàrrec és un article de l'Oficina: no es pot fer l'albarà." => 'Ninguna línea del encargo es un artículo de la Oficina: no se puede hacer el albarán.',
@@ -367,11 +367,11 @@ return [
     'Cap moviment.' => 'Ningún movimiento.', 'Cobrat amb altres formes (no és a la caixa)' => 'Cobrado con otras formas (no está en la caja)',
     'Vendes de la Z' => 'Ventas de la Z', 'Oberta' => 'Abierta', 'Tancada' => 'Cerrada', 'Dependenta' => 'Dependienta', 'Cap caixa aquest dia.' => 'Ninguna caja este día.',
     'No hi ha tiquets aquest dia.' => 'No hay tickets este día.', 'Tria un tiquet de la llista.' => 'Elige un ticket de la lista.', 'Botiga' => 'Tienda',
-    'Aquesta botiga no té dades.' => 'Esta tienda no tiene datos.', 'Data incorrecta.' => 'Fecha incorrecta.', 'Cap botiga té dades de TPV en aquesta base.' => 'Ninguna tienda tiene datos de TPV en esta base.',
+    'Aquesta botiga no té dades.' => 'Esta tienda no tiene datos.', 'Data incorrecta.' => 'Fecha incorrecta.', 'Cap botiga té dades de Caixa en aquesta base.' => 'Ninguna tienda tiene datos de Caja en esta base.',
     'Dia anterior' => 'Día anterior', 'Dia següent' => 'Día siguiente', 'Avui' => 'Hoy', 'Efectiu' => 'Efectivo',
     'Albarà Venda' => 'Albarán Venta', 'Albarans de Venda' => 'Albaranes de Venta', 'Albarans de Compra' => 'Albaranes de Compra',
     'Analítica' => 'Analítica', 'Apunt Comptable' => 'Apunte Contable', 'Botigues Desquadrament' => 'Tiendas Descuadre',
-    'Botigues Tresoreria' => 'Tiendas Tesorería', 'Botigues TPV' => 'Tiendas TPV', 'Connexió tpvwin (dades al moment)' => 'Conexión tpvwin (datos al momento)', 'Connexió tpvwin' => 'Conexión tpvwin', 'cap ordinador connectat' => 'ningún ordenador conectado', 'esperant el programa' => 'esperando el programa', 'rebent dades del tpvwin' => 'recibiendo datos de tpvwin', 'Resolta' => 'Resuelta', 'Anul·lada' => 'Anulada', 'Servits' => 'Servidos', 'Tria l\'obrador.' => 'Elige el obrador.', 'Tria de qui és la incidència: Treballador, Client, Proveïdor, Tenda, Obrador o Oficina.' => 'Elige de quién es la incidencia: Trabajador, Cliente, Proveedor, Tienda, Obrador u Oficina.', 'sense connexió' => 'sin conexión', 'fa' => 'hace', 'codi' => 'código', 'files' => 'filas', 'Donar el codi' => 'Dar el código','Cobrament Factura' => 'Cobro Factura',
+    'Botigues Tresoreria' => 'Tiendas Tesorería', 'Botigues Caixa' => 'Tiendas Caja', 'Connexió tpvwin (dades al moment)' => 'Conexión tpvwin (datos al momento)', 'Connexió tpvwin' => 'Conexión tpvwin', 'cap ordinador connectat' => 'ningún ordenador conectado', 'esperant el programa' => 'esperando el programa', 'rebent dades del tpvwin' => 'recibiendo datos de tpvwin', 'Resolta' => 'Resuelta', 'Anul·lada' => 'Anulada', 'Servits' => 'Servidos', 'Tria l\'obrador.' => 'Elige el obrador.', 'Tria de qui és la incidència: Treballador, Client, Proveïdor, Tenda, Obrador o Oficina.' => 'Elige de quién es la incidencia: Trabajador, Cliente, Proveedor, Tienda, Obrador u Oficina.', 'sense connexió' => 'sin conexión', 'fa' => 'hace', 'codi' => 'código', 'files' => 'filas', 'Donar el codi' => 'Dar el código','Cobrament Factura' => 'Cobro Factura',
     'Cobrament Pagament' => 'Cobro Pago', 'Cobrament albarà' => 'Cobro albarán', 'Comandes CSV Albarà' => 'Pedidos CSV Albarán',
     'Concepte Jornada' => 'Concepto Jornada', 'Configurar TPV' => 'Configurar TPV', 'Copiar' => 'Copiar',
     'Estadística Compra Anual' => 'Estadística Compra Anual', 'Estadística Producció' => 'Estadística Producción',
@@ -403,7 +403,7 @@ return [
     'Subcompta Venda' => 'Subcuenta Venta', 'T.Art' => 'T.Art', 'Tarifa Especial' => 'Tarifa Especial', 'Uni./Palet' => 'Uni./Palet', 'Uni.Caixa' => 'Uni.Caja',
     // Pestanyes
     'Format Document' => 'Formato Documento', 'Etiqueta Repartiment' => 'Etiqueta Reparto', 'Tarifa Venda' => 'Tarifa Venta', 'CC Botiga' => 'CC Tienda',
-    'Cost Article' => 'Coste Artículo', 'Dades TPV' => 'Datos TPV', 'Codi Barres TPV' => 'Código Barras TPV', 'Compost TPV' => 'Compuesto TPV',
+    'Cost Article' => 'Coste Artículo', 'Dades Caixa' => 'Datos Caja', 'Codi Barres Caixa' => 'Código Barras Caja', 'Compost Caixa' => 'Compuesto Caja',
     'Alergènics' => 'Alérgenos', 'Inf.Nutricional' => 'Inf.Nutricional', 'Fórmula Base' => 'Fórmula Base', 'G.Obrador' => 'G.Obrador',
     // Finestres, barra d'icones i cerca
     'Tancar' => 'Cerrar', 'Llistat PDF' => 'Listado PDF', 'Obrir' => 'Abrir', 'Desfer els canvis' => 'Deshacer los cambios', 'Llistat Articles' => 'Listado Artículos',
@@ -633,7 +633,7 @@ return [
     '✖ = anul·lar o canviar (si està en ús, tria a quin passar-ho). 🚫 = que no surti als llocs (caixes de les botigues); es pot tornar a treure i surt com estava.' => '✖ = anular o cambiar (si está en uso, elige a cuál pasarlo). 🚫 = que no salga en los puestos (cajas de las tiendas); se puede volver a quitar y sale como estaba.',
     'El número d\'una tarifa no es pot canviar' => 'El número de una tarifa no se puede cambiar', 'està activa' => 'está activa', 'no es pot tocar.' => 'no se puede tocar.',
     'Activa' => 'Activa', 'activa' => 'activa', 'Nom Tarifa' => 'Nombre Tarifa', 'Grup Article' => 'Grupo Artículo', 'Grup Facturació' => 'Grupo Facturación', 'Grup Producció' => 'Grupo Producción', 'Grup Factura Client' => 'Grupo Factura Cliente',
-    'Ruta' => 'Ruta', 'Grup Client' => 'Grupo Cliente', 'Centre Fabricació' => 'Centro Fabricación', 'Tipus Article' => 'Tipo Artículo', 'Grups Generals TPV' => 'Grupos Generales TPV',
+    'Ruta' => 'Ruta', 'Grup Client' => 'Grupo Cliente', 'Centre Fabricació' => 'Centro Fabricación', 'Tipus Article' => 'Tipo Artículo', 'Grups Generals Caixa' => 'Grupos Generales Caja',
     'comuns a totes les botigues' => 'comunes a todas las tiendas', 'clients (tarifa)' => 'clientes (tarifa)', 'clients (tarifa especial)' => 'clientes (tarifa especial)',
     'preus d\'articles' => 'precios de artículos', 'tarifes de botigues' => 'tarifas de tiendas', 'línies d\'albarans' => 'líneas de albaranes', 'línies de factures' => 'líneas de facturas', 'terminals' => 'terminales',
     'està en ús' => 'está en uso', 'Tria a quin passar-ho tot («Passar a») o no el treguis.' => 'Elige a cuál pasarlo todo («Pasar a») o no lo quites.', 'El codi on passar-ho no és vàlid' => 'El código al que pasarlo no es válido',
@@ -740,7 +740,7 @@ return [
     'Grups de client' => 'Grupos de cliente', 'Grups de venda' => 'Grupos de venta', 'Grups de facturació' => 'Grupos de facturación', 'Rutes' => 'Rutas', 'Centres de cost' => 'Centros de coste',
     'Departaments' => 'Departamentos', 'Projectes' => 'Proyectos', 'Seccions' => 'Secciones', 'Conceptes' => 'Conceptos', 'Divises' => 'Divisas', 'Jornada' => 'Jornada', 'Magatzems' => 'Almacenes',
     'Impressores' => 'Impresoras', 'Avisos' => 'Avisos', 'Avisos (grups)' => 'Avisos (grupos)', 'Balanç (informe)' => 'Balance (informe)', 'Balanç (títols)' => 'Balance (títulos)', 'Diari (informe)' => 'Diario (informe)',
-    'Pantalles TPV' => 'Pantallas TPV', 'Grups pantalla TPV' => 'Grupos pantalla TPV', 'Apunts predefinits' => 'Asientos predefinidos', 'Apunts predefinits (línies)' => 'Asientos predefinidos (líneas)',
+    'Pantalles Caixa' => 'Pantallas Caja', 'Grups pantalla Caixa' => 'Grupos pantalla Caja', 'Apunts predefinits' => 'Asientos predefinidos', 'Apunts predefinits (línies)' => 'Asientos predefinidos (líneas)',
     'Grups de caixa' => 'Grupos de caja', 'Al·lèrgens' => 'Alérgenos', 'Al·lèrgens (textos)' => 'Alérgenos (textos)', 'Formats d\'impressió' => 'Formatos de impresión',   // 2.110
     'Llistat Llibre Diari' => 'Listado Libro Diario', 'Total apunt' => 'Total asiento', 'NO QUADRA' => 'NO CUADRA', 'apunts' => 'asientos', 'per apunt' => 'por asiento',
     'Cada apunt amb les seves línies, per data i número. Amb subcompta, només les línies d\'aquelles subcomptes.' => 'Cada asiento con sus líneas, por fecha y número. Con subcuenta, solo las líneas de esas subcuentas.',   // 2.113
@@ -778,7 +778,7 @@ return [
     'La botiga no té tiquets, Z ni altres dades: només es treu la fitxa.' => 'La tienda no tiene tickets, Z ni otros datos: solo se quita la ficha.',
     'S\'esborrarà la botiga i TOT el que en penja: tiquets, Z, cobraments, moviments de caixa, crèdit, albarans i encàrrecs de la botiga, terminals… No es pot desfer.' => 'Se borrará la tienda y TODO lo que cuelga de ella: tickets, Z, cobros, movimientos de caja, crédito, albaranes y encargos de la tienda, terminales… No se puede deshacer.',
     // 2.348: missatges als treballadors (missatges.php)
-    'Missatge Caixer/a' => 'Mensaje Cajero/a', 'Llistat Missatge TPV' => 'Listado Mensajes TPV', 'Llistat Respostes missatges' => 'Listado Respuestas mensajes',
+    'Missatge Caixer/a' => 'Mensaje Cajero/a', 'Llistat Missatge Caixa' => 'Listado Mensajes Caja', 'Llistat Respostes missatges' => 'Listado Respuestas mensajes',
     'Missatge nou' => 'Mensaje nuevo', 'Llistat de missatges' => 'Listado de mensajes', 'Respostes' => 'Respuestas', 'Resposta' => 'Respuesta', 'Missatge esborrat.' => 'Mensaje borrado.',
     'Aquest missatge no existeix.' => 'Este mensaje no existe.', 'Posa la data «Del dia».' => 'Pon la fecha «Del día».', 'Posa la data «Al dia».' => 'Pon la fecha «Al día».',
     'La data «Al dia» no pot ser abans de «Del dia».' => 'La fecha «Al día» no puede ser anterior a «Del día».', 'Tria la botiga.' => 'Elige la tienda.',
@@ -794,7 +794,7 @@ return [
     'Qui l\'ha llegit' => 'Quién lo ha leído', 'Esborrar aquest missatge? També s\'esborra qui l\'ha llegit i les respostes.' => '¿Borrar este mensaje? También se borra quién lo ha leído y las respuestas.',
     'Missatges als treballadors · com funciona' => 'Mensajes a los trabajadores · cómo funciona', 'Què és:' => 'Qué es:', 'Missatge nou:' => 'Mensaje nuevo:', 'A la caixa:' => 'En la caja:',
     'Qui l\'ha llegit:' => 'Quién lo ha leído:', 'Compte:' => 'Atención:',
-    'un missatge de l\'Oficina per als treballadors de les botigues. Surt a la CAIXA (TPV) quan hi ha algú atenent, cada dia del «Del dia» al «Al dia».' => 'un mensaje de la Oficina para los trabajadores de las tiendas. Sale en la CAJA (TPV) cuando hay alguien atendiendo, cada día del «Del día» al «Al día».',
+    'un missatge de l\'Oficina per als treballadors de les botigues. Surt a la CAIXA quan hi ha algú atenent, cada dia del «Del dia» al «Al dia».' => 'un mensaje de la Oficina para los trabajadores de las tiendas. Sale en la CAJA cuando hay alguien atendiendo, cada día del «Del día» al «Al día».',
     'posa les dates, la botiga (o Totes les botigues), el títol, el text i, si cal, un PDF o una foto JPG o PNG (fins a 10 MB). Prem la ✓ per desar-lo.' => 'pon las fechas, la tienda (o Todas las tiendas), el título, el texto y, si hace falta, un PDF o una foto JPG o PNG (hasta 10 MB). Pulsa la ✓ para guardarlo.',
     'al treballador que atén li surt el missatge amb el PDF o la foto. Pot escriure una resposta i prémer «LLEGIT». Si prem «MÉS TARD», li torna a sortir després. Cada treballador el llegeix una vegada.' => 'al trabajador que atiende le sale el mensaje con el PDF o la foto. Puede escribir una respuesta y pulsar «LLEGIT» (leído). Si pulsa «MÉS TARD» (más tarde), le vuelve a salir después. Cada trabajador lo lee una vez.',
     'a la fitxa del missatge, a la dreta, surt qui l\'ha llegit, a quina botiga, quan i què ha respost. La icona Respostes treu totes les respostes juntes.' => 'en la ficha del mensaje, a la derecha, sale quién lo ha leído, en qué tienda, cuándo y qué ha respondido. El icono Respuestas saca todas las respuestas juntas.',

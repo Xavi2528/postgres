@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV > Informe Z (com FACWIN InformeZ, opció 1): dates, botigues marcades i opcions Subtotal / Terminal per data tiquets / Terminal.
+// Botigues Caixa > Informe Z (com FACWIN InformeZ, opció 1): dates, botigues marcades i opcions Subtotal / Terminal per data tiquets / Terminal.
 // El llistat el fa llistz_imp.php a partir dels tiquets (t21cab) de la base de l'empresa.
 require __DIR__ . '/inc/app.php';
 require_login();

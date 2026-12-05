@@ -10,7 +10,7 @@ if (isset($_GET['sortir'])) {
     $_SESSION = []; session_regenerate_id(true);
     header('Location: ../tpvweb/funciones.php'); exit;
 }
-$no = function (string $m) { http_response_code(403); echo '<!doctype html><meta charset="utf-8"><title>fleca360</title><body style="font:18px system-ui;padding:40px;text-align:center"><p>' . h($m) . '</p><p><a href="../tpvweb/funciones.php">⬅ TPV</a></p>'; exit; };
+$no = function (string $m) { http_response_code(403); echo '<!doctype html><meta charset="utf-8"><title>fleca360</title><body style="font:18px system-ui;padding:40px;text-align:center"><p>' . h($m) . '</p><p><a href="../tpvweb/funciones.php">⬅ Caixa</a></p>'; exit; };
 global $TPVCFG;
 $d = (string)($_GET['d'] ?? ''); $s = (string)($_GET['s'] ?? '');
 $clau = (string)($TPVCFG['admin_password'] ?? '');

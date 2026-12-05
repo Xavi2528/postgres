@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV > Informe Venda-Devolucions (com FACWIN InformeZ opció 7): per botiga i article, el que l'Oficina li ha servit
+// Botigues Caixa > Informe Venda-Devolucions (com FACWIN InformeZ opció 7): per botiga i article, el que l'Oficina li ha servit
 // (albarans al client de la botiga), la previsió i el real del full de comanda, les entrades i sortides de magatzem de la botiga,
 // la venda i les devolucions. El llistat el fa vendev_imp.php.
 require __DIR__ . '/inc/app.php';

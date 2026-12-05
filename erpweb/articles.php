@@ -1,12 +1,12 @@
 <?php
 // Articles (com FACWIN): cercador, capçalera i pestanyes General, Tarifa Venda, Proveïdor, CC Botiga, Cost Article,
-// Dades TPV, Codi Barres TPV, Compost TPV, Traçabilitat, Alergènics i Inf. Nutricional.
+// Dades Caixa, Codi Barres Caixa, Compost Caixa, Traçabilitat, Alergènics i Inf. Nutricional.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/envas.php';   // 1.97: pestanya Envasos (envasos de l'article i el per defecte)
 require_login();
 try { env_taules(); } catch (Throwable $e) { error_log('erpweb articles envas: ' . $e->getMessage()); }   // abans de cap transacció (CREATE fa commit)
-require __DIR__ . '/inc/artcontrol.php';   // 2.119: Compost TPV amb marca Compost / Diada / Oferta, dates i quantitat màxima
+require __DIR__ . '/inc/artcontrol.php';   // 2.119: Compost Caixa amb marca Compost / Diada / Oferta, dates i quantitat màxima
 try { actl_taules(); } catch (Throwable $e) { error_log('erpweb articles control: ' . $e->getMessage()); }
 
 require __DIR__ . '/inc/articles_camps.php';   // CAMPS_ART (també els fa servir l'Excel per modificar)
@@ -158,7 +158,7 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
   <?= f_txt('art_va', 'Devol. Venda', $f, 9, 11) ?>
  </div>
  <div class="col">
-  <fieldset class="artde"><legend><?= h(t('Article de')) ?></legend><?= f_chk('art_tip', 'Venda', $f) ?><?= f_chk('art_tipc', 'Compra', $f) ?><?= f_chk('art_tie', 'TPV', $f) ?></fieldset>
+  <fieldset class="artde"><legend><?= h(t('Article de')) ?></legend><?= f_chk('art_tip', 'Venda', $f) ?><?= f_chk('art_tipc', 'Compra', $f) ?><?= f_chk('art_tie', 'Caixa', $f) ?></fieldset>
   <?= f_sel('art_iva', 'IVA', $f, $ivas) ?>
   <?= f_dat('art_baj', 'Data Baixa', $f) ?>
  </div>
@@ -191,8 +191,8 @@ $imp = fn($v, $d = 2) => ($v === null || $v === '') ? '' : number_format((float)
 ?>
 <input type="hidden" name="rej_art" value="1">
 
-<?= f_pestanyes(['g' => 'General', 'tv' => 'Tarifa Venda', 'pr' => 'Proveïdor', 'cc' => 'CC Botiga', 'co' => 'Cost Article', 'tp' => 'Dades TPV',
-                 'cb' => 'Codi Barres TPV', 'cm' => 'Compost TPV', 'tr' => 'Traçabilitat', 'al' => 'Alergènics', 'nu' => 'Inf.Nutricional', 'en' => 'Envasos']) ?>
+<?= f_pestanyes(['g' => 'General', 'tv' => 'Tarifa Venda', 'pr' => 'Proveïdor', 'cc' => 'CC Botiga', 'co' => 'Cost Article', 'tp' => 'Dades Caixa',
+                 'cb' => 'Codi Barres Caixa', 'cm' => 'Compost Caixa', 'tr' => 'Traçabilitat', 'al' => 'Alergènics', 'nu' => 'Inf.Nutricional', 'en' => 'Envasos']) ?>
 
 <section id="g" class="pest" role="tabpanel"><div class="gen"><div class="col">
   <fieldset class="fila caixeta"><?= f_chksn('art_car', 'Càrrec', $f) ?><?= f_chksn('art_enc', 'Encàrrec', $f) ?><?= f_chksn('art_env', 'Envasat', $f) ?></fieldset>
@@ -315,7 +315,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 </div></div></section>
 
 <section id="cb" class="pest" role="tabpanel" hidden>
-<?php // 2.371 (l'usuari): «en los campos código de barras no está insertar, ni borrar, ni aceptar» → botons com al Compost TPV ?>
+<?php // 2.371 (l'usuari): «en los campos código de barras no está insertar, ni borrar, ni aceptar» → botons com al Compost Caixa ?>
   <div class="cmbox"><div>
   <?= rej_cap('cb', ['Codi Barres' => ''], 'estret') ?>
 <?php $i = 0; foreach (array_merge($filCB, $blanques) as $r): $n = "cb[$i]"; $e = !empty($r); ?>

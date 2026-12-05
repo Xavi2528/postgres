@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV > Encàrrecs Botigues: es tria la botiga i el dia d'entrega; surten els encàrrecs (t71enc/t71encl del tpvweb a la base de l'empresa,
+// Botigues Caixa > Encàrrecs Botigues: es tria la botiga i el dia d'entrega; surten els encàrrecs (t71enc/t71encl del tpvweb a la base de l'empresa,
 // sempre filtrant per tienda) amb les seves línies i notes (tpw_encnotes, a la base de vistes <base>_tpv).
 // ANUL·LAR amb les MATEIXES condicions que la caixa del tpvweb (decidit 19/11/2026):
 //   - només un encàrrec pendent (no servit);
@@ -98,7 +98,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
 <div class="encb" id="encb" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>" data-csrf="<?= h(csrf()) ?>">
  <div class="dbar">
   <div class="dbots" id="dbots"><?php foreach ($bots as $k => $n) echo '<button type="button" data-t="' . $k . '">' . h($k . ' · ' . $n) . '</button> ';
-   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de TPV en aquesta base.')) . '</span>'; ?></div>
+   if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de Caixa en aquesta base.')) . '</span>'; ?></div>
   <div class="ddata"><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
   <?php // 2.323 (l'usuari): a sota la data, Tots / Pendents / Servits / Manuals ?>
   <div class="dfilt" id="dfilt"><button type="button" data-fl="tots" class="on">📋 <?= h(t('Tots')) ?></button><button type="button" data-fl="pen">⏳ <?= h(t('Pendents')) ?></button><button type="button" data-fl="ser">✔ <?= h(t('Servits')) ?></button><button type="button" data-fl="man">✋ <?= h(t('Manuals')) ?></button><button type="button" data-fl="web">🌐 WEB</button>

@@ -245,8 +245,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 <?php else: ?></div></div><?php endif; ?>
 </div>
 <?php if ($f):
-  // 2.230 (l'usuari): Dades · Accés TPV · Accés Oficina · Accés Obrador (nova) · TPV E-Mail
-  echo f_pestanyes(['td' => 'Dades', 'tt' => 'Accés TPV', 'to' => 'Accés Oficina', 'tob' => 'Accés Obrador', 'te' => 'E-mail', 'th' => 'Historial']);   // 2.233: Historial
+  // 2.230 (l'usuari): Dades · Accés Caixa · Accés Oficina · Accés Obrador (nova) · TPV E-Mail
+  echo f_pestanyes(['td' => 'Dades', 'tt' => 'Accés Caixa', 'to' => 'Accés Oficina', 'tob' => 'Accés Obrador', 'te' => 'E-mail', 'th' => 'Historial']);   // 2.233: Historial
   $dies = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
 ?>
 <?php // 2.229 (l'usuari): Dades tot a la mateixa pantalla, en horitzontal i en quadres: Persona · Adreça i contacte · Empresa; a sota, els comentaris ?>
@@ -421,7 +421,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_chk('g_au', 'Servidor amb Autentificació', $f) ?><?= f_chk('g_con', 'El destinatari confirma la recepció', $f) ?><?= f_chk('g_md', 'Permís per enviar per un altre Mail', $f) ?>
   <p class="mut" style="max-width:44ch"><?= h(t('Aquest correu és el que fa servir el botó E-mail dels llistats quan entra aquest treballador.')) ?></p>
  </fieldset>
- <fieldset class="caixeta"><legend><b><?= h(t('Correu del TPV')) ?></b></legend>
+ <fieldset class="caixeta"><legend><b><?= h(t('Correu de la Caixa')) ?></b></legend>
   <?= f_txt('g_mail1', 'E-Mail', $f, 50, 34) ?><?= f_txt('g_smtp1', 'SMTP', $f, 50, 30) ?><?= f_txt('g_pop', 'POP', $f, 50, 30) ?><?= f_txt('g_cta1', 'Compta', $f, 50, 40) ?>
   <label class="c"><span><?= h(t('Password')) ?></span><input type="text" class="<?= veu_serie() ? '' : 'pwd' ?>" name="g_pw1" value="<?= veu_serie() ? h((string)($f['g_pw1'] ?? '')) : '' ?>" placeholder="<?= !veu_serie() && !empty($f['g_pw1']) ? '••••••••' : '' ?>" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:18ch"></label>
   <?= f_chk('g_au1', 'Servidor amb Autentificació', $f) ?><?= f_num('g_ten', 'Tienda', $f, 5) ?>
@@ -507,7 +507,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    ['3. Nou treballador', "«Nou treballador» (a la llista, al costat del buscador) proposa el número següent; el pots canviar per un altre que no existeixi. Posa el nom i desa."],
    ['4. Capçalera de la fitxa', "Codi, Nom, Data alta, Data baixa i les caselles Tenda, Obrador, Oficina i Extern (on treballa). A la dreta, la foto: «Foto» per posar-la o canviar-la (es desa de seguida) i ✖ per treure-la. Les fletxes passen a l'anterior i al següent."],
    ['5. Extern', "Marcant Extern surt el Proveïdor: escriu el codi (surt el nom) o clica la casella buida (o F2) per cercar-lo. Sense proveïdor l'extern no es pot desar. Si treus Extern, pregunta si és una Baixa (posa la data d'avui) o un Canvi de categoria (tria el Tipus a la pestanya TPV)."],
-   ['6. Pestanyes', "Dades: nom complet, clau (de 4 a 7 xifres; per canviar-la s'escriu la nova), targeta RFID, adreça, DNI, telèfons, IBAN, botiga, centre de cost i comentaris. TPV: què pot fer a la botiga (verd = pot, vermell = no; clica per canviar), Tipus, preu de l'hora extra i l'horari de cada dia. Oficina: els permisos de l'Oficina. TPV E-Mail: el correu."],
+   ['6. Pestanyes', "Dades: nom complet, clau (de 4 a 7 xifres; per canviar-la s'escriu la nova), targeta RFID, adreça, DNI, telèfons, IBAN, botiga, centre de cost i comentaris. Caixa: què pot fer a la botiga (verd = pot, vermell = no; clica per canviar), Tipus, preu de l'hora extra i l'horari de cada dia. Oficina: els permisos de l'Oficina. TPV E-Mail: el correu."],
    ['7. Icones de dalt', "X: esborrar el treballador (pregunta i demana la contrasenya d'un administrador o la llau mestra; si té fitxatges dels últims 4 anys no es pot esborrar, posa-li la Data Baixa). ✓: desar (Ctrl+S). Persona amb rellotge: Treballadors actius (on són i a quina hora han entrat). Llibre amb rellotge: Llibre registre de jornada (un full per treballador i mes, amb les entrades, sortides, hores i les signatures; s'ha de guardar 4 anys). Franges de colors: Conceptes de jornada (general, diumenge, vacances...). Triangle groc: Incidències (concepte Urgent / Important / Avís / Informe; de qui és: treballador, client, proveïdor, tenda o oficina, amb el seu buscador; data inicial, data final o «Sense final» si és un problema del moment, la descripció i una foto). Porta: sortir (pregunta si vols desar)."],
  ] as [$tt, $tx]) echo '<p><b>' . h(t($tt)) . '</b><br>' . h(t($tx)) . '</p>'; ?>
 </div></div>

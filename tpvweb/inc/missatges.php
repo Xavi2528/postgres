@@ -1,5 +1,5 @@
 <?php
-// TPV 3.93 (03/12/2026, l'usuari: «missatges als treballadors»): els missatges que l'Oficina posa a Botigues TPV › Missatge Caixer/a
+// TPV 3.93 (03/12/2026, l'usuari: «missatges als treballadors»): els missatges que l'Oficina posa a Botigues Caixa › Missatge Caixer/a
 // (erpweb/missatges.php) surten a la CAIXA al treballador que atén, del dia «Del» al dia «Al». Queda a missatges_llegit (qui, botiga, quan,
 // resposta) i ja no li torna a sortir. Només les botigues que treballen a la base de l'empresa (directa_oficina).
 // 3.94 (l'usuari: «filtres per botiga, treballadors» · «un llegit, una resposta o una enquesta»): el missatge va a unes botigues (ties) i a uns

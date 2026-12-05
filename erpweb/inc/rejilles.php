@@ -1,6 +1,6 @@
 <?php
 // Rejilles editables de les fitxes (com les DBGrid de FACWIN): es desen amb el botó Desar de la fitxa, dins la mateixa transacció.
-//   Articles: Tarifa Venda i Cost Article (ARTPREU), Proveïdor (ARTPROV), CC Botiga (ARTCLI), Codi Barres TPV (T11ARTB), Compost TPV (T11ARTM)
+//   Articles: Tarifa Venda i Cost Article (ARTPREU), Proveïdor (ARTPROV), CC Botiga (ARTCLI), Codi Barres Caixa (T11ARTB), Compost Caixa (T11ARTM)
 //   Clients:  Descompte (CLIGRU), Agenda Telefònica (AVISOT g_tip 1), Etiqueta Repartiment (CLIETI)
 //   Proveïdors: Agenda Telefònica (AVISOT g_tip 2)
 // Les funcions de pintar (rej_*) són a inc/form.php.
@@ -145,34 +145,34 @@ function art_desar_rejilles(int $cod, array $abans): void {
         else ex('INSERT INTO artcli (art_cod, art_cli, art_cen) VALUES (?, ?, ?)', [$cod, $bot, $cen]);
     }
 
-    // ---- Codi Barres TPV (cen_t11artb, clau id) ----
+    // ---- Codi Barres Caixa (cen_t11artb, clau id) ----
     $files = rej_filas('cb'); $vistes = [];
     foreach ($files as $r) if ($r['x'] && $r['k'] !== '') ex('DELETE FROM cen_t11artb WHERE id = ? AND art_cod = ?', [(int)$r['k'], $cod]);
     foreach ($files as $r) {
         if ($r['x']) continue;
         $b = mb_substr((string)($r['bar'] ?? ''), 0, 25);
         if ($b === '') { if ($r['k'] !== '') ex('DELETE FROM cen_t11artb WHERE id = ? AND art_cod = ?', [(int)$r['k'], $cod]); continue; }
-        if (isset($vistes[$b])) throw new RuntimeException(t('Codi Barres TPV') . ": $b " . t('surt dues vegades.')); $vistes[$b] = 1;
+        if (isset($vistes[$b])) throw new RuntimeException(t('Codi Barres Caixa') . ": $b " . t('surt dues vegades.')); $vistes[$b] = 1;
         $altre = q1('SELECT art_cod FROM cen_t11artb WHERE art_des = ? AND art_cod <> ? LIMIT 1', [$b, $cod]);
-        if ($altre) throw new RuntimeException(t('Codi Barres TPV') . ": $b " . t('ja és de l\'article') . ' ' . $altre['art_cod'] . '.');
+        if ($altre) throw new RuntimeException(t('Codi Barres Caixa') . ": $b " . t('ja és de l\'article') . ' ' . $altre['art_cod'] . '.');
         if ($r['k'] !== '') ex('UPDATE cen_t11artb SET art_des = ? WHERE id = ? AND art_cod = ?', [$b, (int)$r['k'], $cod]);
         else ex('INSERT INTO cen_t11artb (art_cod, art_des) VALUES (?, ?)', [$cod, $b]);
     }
 
-    // ---- Compost TPV (cen_t11artm, clau id): articles que formen aquest article ----
+    // ---- Compost Caixa (cen_t11artm, clau id): articles que formen aquest article ----
     $files = rej_filas('cm'); $vistesM = [];
     foreach ($files as $r) if ($r['x'] && $r['k'] !== '') ex('DELETE FROM cen_t11artm WHERE id = ? AND art_cod = ?', [(int)$r['k'], $cod]);
     // 2.128 (l'usuari): només codi i quantitat, sense preu (el preu és el de l'article mare): art_pre ja no es fa servir
     foreach ($files as $r) {
         if ($r['x']) continue;
         if ($r['k'] === '' && rej_buida($r, ['art', 'can'])) continue;
-        $a = rej_int($r['art'] ?? '', 'Art.'); if (!$a) throw new RuntimeException(t('Compost TPV') . ': ' . t('posa el codi d\'article de cada línia.'));
-        if ($a === $cod) throw new RuntimeException(t('Compost TPV') . ': ' . t('un article no pot ser compost de si mateix.'));
+        $a = rej_int($r['art'] ?? '', 'Art.'); if (!$a) throw new RuntimeException(t('Compost Caixa') . ': ' . t('posa el codi d\'article de cada línia.'));
+        if ($a === $cod) throw new RuntimeException(t('Compost Caixa') . ': ' . t('un article no pot ser compost de si mateix.'));
         $x = q1('SELECT art_des FROM articles WHERE art_cod = ?', [$a]);
         // 25/11/2026: una línia que ja hi era amb un article que ja no existeix no impedeix desar (es deixa com estava)
         if (!$x && $r['k'] !== '') $x = q1('SELECT art_des FROM cen_t11artm WHERE id = ? AND art_cod = ? AND art_codm = ?', [(int)$r['k'], $cod, $a]);
-        if (!$x) throw new RuntimeException(t('Compost TPV') . ': ' . t('Article') . " $a " . t('no existeix.'));
-        if (isset($vistesM[$a])) throw new RuntimeException(t('Compost TPV') . ': ' . t('Article') . " $a " . t('surt dues vegades.')); $vistesM[$a] = 1;   // 2.119: es comptaria dos cops
+        if (!$x) throw new RuntimeException(t('Compost Caixa') . ': ' . t('Article') . " $a " . t('no existeix.'));
+        if (isset($vistesM[$a])) throw new RuntimeException(t('Compost Caixa') . ': ' . t('Article') . " $a " . t('surt dues vegades.')); $vistesM[$a] = 1;   // 2.119: es comptaria dos cops
         $vals = [$a, mb_substr((string)$x['art_des'], 0, 25), rej_num($r['can'] ?? '', 'Quantitat')];
         if ($r['k'] !== '') ex('UPDATE cen_t11artm SET art_codm = ?, art_des = ?, art_can = ? WHERE id = ? AND art_cod = ?', array_merge($vals, [(int)$r['k'], $cod]));
         else ex('INSERT INTO cen_t11artm (art_cod, art_codm, art_des, art_can) VALUES (?, ?, ?, ?)', array_merge([$cod], $vals));

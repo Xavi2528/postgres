@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV › Modificar Presència (2.195, 29/11/2026, l'usuari: «Sí, sigue», opcions del menú Botigues TPV de FACWIN).
+// Botigues Caixa › Modificar Presència (2.195, 29/11/2026, l'usuari: «Sí, sigue», opcions del menú Botigues Caixa de FACWIN).
 // Els fitxatges que fan les botigues al TPV (t60pres: tienda, any, g_cod treballador/a, g_fec, g_hore entrada, g_hors sortida, g_des nom).
 // Es pot canviar l'hora d'entrada o de sortida, esborrar un fitxatge o afegir-ne un de nou. L'informe és a Informe Presència.
 require __DIR__ . '/inc/app.php';

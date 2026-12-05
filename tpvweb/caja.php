@@ -38,7 +38,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   </section>
   <section class="R">
     <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button>
-    <b class="hdrBase" title="Botiga i base de dades amb què treballa aquest TPV (per vigilar-ho)"><?php
+    <b class="hdrBase" title="Botiga i base de dades amb què treballa aquesta Caixa (per vigilar-ho)"><?php
       // 2.71 (l'usuari): a la dreta de la primera fila, la botiga i la base de dades on treballa (la de l'empresa, si la botiga hi és; si no, la seva)
       if (es_multi()) { $bE = !empty($_SESSION['en_empresa']) ? base_empresa() : ''; echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($bE !== '' ? $bE : ($_SESSION['tienda_db'] ?? '?')) . (cfg('real') ? '' : ' · PROVES')); }
       else echo h('base ' . (cfg('db_name') ?: cfg('db_prefix') . year()));
@@ -586,7 +586,7 @@ async function miraCanvis() {
 }
 setInterval(miraCanvis, 75000);
 
-// 3.93 (03/12/2026, l'usuari: «missatges als treballadors, amb data, PDF o foto»): els missatges de l'Oficina (Botigues TPV › Missatge Caixer/a)
+// 3.93 (03/12/2026, l'usuari: «missatges als treballadors, amb data, PDF o foto»): els missatges de l'Oficina (Botigues Caixa › Missatge Caixer/a)
 // surten al treballador que atén: en obrir la caixa, en canviar qui atén i cada 2 minuts amb la caixa lliure. LLEGIT (amb resposta, si vol)
 // queda a l'Oficina i no li torna a sortir; MÉS TARD l'amaga 15 minuts.
 // 3.94 (l'usuari: «un llegit, una resposta o una enquesta»): m.tip L = només LLEGIT · R = ha d'escriure la resposta · E = tria opcions (m.multi: diverses).
@@ -720,7 +720,7 @@ setInterval(() => miraMissatges(false), 120000);
 // ---------- carga ----------
 async function init() {
   D = await carregaD();
-  if (!D) { document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:1000;background:#f6f4ef;display:flex;flex-direction:column;align-items:center;justify-content:center;font:22px system-ui;text-align:center;padding:20px">Sin conexión con el servidor del TPV<br>y este aparato aún no tiene una copia de la caja guardada.<br><br><button onclick="location.reload()" style="font-size:22px;padding:12px 24px">Reintentar</button></div>'); return; }
+  if (!D) { document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:1000;background:#f6f4ef;display:flex;flex-direction:column;align-items:center;justify-content:center;font:22px system-ui;text-align:center;padding:20px">Sin conexión con el servidor de la Caja<br>y este aparato aún no tiene una copia de la caja guardada.<br><br><button onclick="location.reload()" style="font-size:22px;padding:12px 24px">Reintentar</button></div>'); return; }
   CSRF = D.csrf;
   pintaCua(); if (!senseXarxa) setTimeout(enviaCua, 1500);   // tiquets guardats sense connexió d'abans
   setTimeout(visorInicia, 300);
@@ -751,7 +751,7 @@ function pintaGrupos() {
 }
 $('groups').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; scr = {tip: 'C', cai: b.dataset.g, n: 1}; pintaGrupos(); pintaGrid(); };
 
-// 3.13: preu d'OFERTA (Oficina › article › Compost TPV) del dia: el d'avui, o el dia d'entrega si s'està fent / modificant un encàrrec
+// 3.13: preu d'OFERTA (Oficina › article › Compost Caixa) del dia: el d'avui, o el dia d'entrega si s'està fent / modificant un encàrrec
 // 3.18: el preu és el de l'article MARE de l'Oferta, per tarifa (o.p[art] = {tarifa: preu})
 function preuOferta(art, tar) {
   const f = encNou && encNou.fec ? encNou.fec : (encRef && encRef.mod && encRef.fec ? encRef.fec : isoD(new Date()));
@@ -873,7 +873,7 @@ async function fabComprova(art) {
   const r = await apiPost('fab_auto', {art: +art, can: n});
   toast(r && r.ok ? '🏭 ' + r.msg : ((r && r.error) || 'No s\'ha pogut fabricar.'));
 }
-// 3.17: COMPOST (Oficina › article › Compost TPV), com el tpvwin: el compost entra al seu preu; a sota, a 0 €, els de la llista amb
+// 3.17: COMPOST (Oficina › article › Compost Caixa), com el tpvwin: el compost entra al seu preu; a sota, a 0 €, els de la llista amb
 // Quantitat (sols) i, dels de Quantitat 0, se n'escullen tants com «Compost Nº Articles lliures» (icones). Estoc i cost: els de la
 // llista (als llistats, l'article compost va a cost 0: el seu cost és la suma dels que el componen). pk = surt amb «└» sota el compost.
 const packBmp = art => { const r = (D.conf || []).find(x => +x[4] === +art && x[9]); return r ? r[9] : ''; };
@@ -1631,8 +1631,8 @@ async function abreCajeros(obligatorio) {
   $('cajTit').textContent = obligatorio ? '¿Quién atiende?' : 'Cambiar de dependienta';
   // Si nadie sabe el código, siempre se puede salir: obligatorio = SORTIR DEL TPV (cierra la sesión); si no, solo cierra la ventana
   const bs = $('cajCerrar').querySelector('button');
-  bs.textContent = obligatorio ? '🚪 SORTIR DEL TPV' : '🚪 SORTIR';
-  bs.onclick = obligatorio ? async () => { if (await siNo('Sortir del TPV?')) { shut('mCaj'); finSortir(); } } : () => shut('mCaj');
+  bs.textContent = obligatorio ? '🚪 SORTIR DE LA CAIXA' : '🚪 SORTIR';
+  bs.onclick = obligatorio ? async () => { if (await siNo('Sortir de la Caixa?')) { shut('mCaj'); finSortir(); } } : () => shut('mCaj');
   const lista = D.presencia ? D.cajeros.filter(c => c.a) : D.cajeros.filter(c => c.b || c.a);   // sense presència: les de la fitxa de la botiga (+ «Todas»)
   $('cajList').innerHTML = (lista.length ? '' : '<p>Nadie ha fichado todavía. Pulsa <b>Presència</b> para fichar la entrada.</p><p><button type="button" onclick="shut(\'mCaj\');abrePres()">🕘 Presència</button></p>') + (lista.length ? '<div class="cajicons">' + lista.map(c => `<button type="button" class="${cajero && c.c === cajero.c ? 'on' : ''}" data-c="${c.c}"><span class="ic">👤</span>${esc(c.n)}</button>`).join('') + '</div>' : '')   // icones amb el nom, com el tpvwin
     + (D.presencia ? '' : selTotes(lista, 'cajList'));

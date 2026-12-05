@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV > Botigues Tresoreria (?m=tes, com FACWIN Tesoreria) i Botigues Desquadrament (?m=des, com FACWIN InformeZ opció 4):
+// Botigues Caixa > Botigues Tresoreria (?m=tes, com FACWIN Tesoreria) i Botigues Desquadrament (?m=des, com FACWIN InformeZ opció 4):
 // dates, botigues marcades i opcions. El llistat el fa tresoreria_imp.php a partir dels tancaments (t24cie) i moviments (t42mov).
 require __DIR__ . '/inc/app.php';
 require_login();

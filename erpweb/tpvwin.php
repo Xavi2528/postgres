@@ -1,5 +1,5 @@
 <?php
-// Botigues TPV › Connexió tpvwin (2.307, 02/12/2026): les botigues que encara venen amb el tpvwin porten els tiquets a l'Oficina
+// Botigues Caixa › Connexió tpvwin (2.307, 02/12/2026): les botigues que encara venen amb el tpvwin porten els tiquets a l'Oficina
 // al moment amb el programa «conexion_fleca360» (veure inc/tpvwin.php i tpvwin_agent.php).
 //   - Nova connexió: es tria la botiga i des de quin dia es porten les dades → codi de 6 xifres (30 minuts) per posar al programa.
 //   - Llista: cada ordinador connectat, la seva botiga, quan ha parlat per últim cop (verd = fa menys de 2 minuts), què ha portat i si té cap error.

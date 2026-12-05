@@ -25,7 +25,7 @@ $trebs = []; try { foreach (q('SELECT g_cod, g_des, g_baja FROM trabajo ORDER BY
   <fieldset class="caixeta fila"><legend><?= h(t('Llistat')) ?></legend>
     <label class="k"><input type="checkbox" name="dies" value="1" checked> <?= h(t('Tots els dies del període (també els que no ha treballat)')) ?></label>
     <label class="k"><input type="checkbox" name="salt" value="1" checked> <?= h(t('Un full per treballador')) ?></label></fieldset>
-  <p class="mut"><?= h(t('Surten els fitxatges de les botigues (Presència del TPV), els de l\'Obrador i l\'Oficina, i la jornada entrada a mà amb el seu concepte (vacances, festa...). Cada full porta el total d\'hores i el lloc per signar l\'empresa i el treballador. S\'ha de guardar 4 anys.')) ?></p>
+  <p class="mut"><?= h(t('Surten els fitxatges de les botigues (Presència de la Caixa), els de l\'Obrador i l\'Oficina, i la jornada entrada a mà amb el seu concepte (vacances, festa...). Cada full porta el total d\'hores i el lloc per signar l\'empresa i el treballador. S\'ha de guardar 4 anys.')) ?></p>
 </div></div>
 </form>
 <script>

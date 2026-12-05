@@ -1,5 +1,5 @@
 <?php
-// 2.194 (28/11/2026, l'usuari: «ves haciéndolos todos»): els 12 llistats de Botigues TPV › Informes Vendes (com el menú de FACWIN).
+// 2.194 (28/11/2026, l'usuari: «ves haciéndolos todos»): els 12 llistats de Botigues Caixa › Informes Vendes (com el menú de FACWIN).
 // Dades: tiquets de les botigues a la base de l'empresa (t21cab capçalera: tpv_tot total, tpv_efe entregat, tpv_can canvi, tpv_cob forma
 // de cobrament t41tip (buit = efectiu), tpv_cai/tpv_nom caixer/a, tpv_hor hora · t21lin línies: tpv_art, tpv_can, tpv_imp amb IVA),
 // moviments de caixa (t42mov, g_tip 0 entrada / 1 sortida) i els articles de l'Oficina (IVA tiva.tpci, cost art_cos / art_pcom).
