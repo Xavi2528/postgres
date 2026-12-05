@@ -66,7 +66,8 @@ const MENUS = [
     // 2.145: Extracte bancari → Diari · 2.110/2.102: Espai al servidor · 2.68: paquets .MMM de FACWIN · 1.96: pantalles de botons (venda, compra, fabricació)
     'Utilitats' => [['Formats d\'impressió', 'formats.php'], ['Impressores', 'impressores.php', 'nova'], ['Configuració Pantalles', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova'], '-',
                     ['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'], '-',
-                    ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova']],
+                    ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova'], '-',
+                    ['Imprimir tots els menús', 'menus_imp.php', 'nova']],   // 2.447 (l'usuari: «una impresión de todos los menús con sus submenús para ordenarlo todo»)
 ];
 // Barra de iconos (como FACWIN): [texto, página, icono]
 const BARRA = [
