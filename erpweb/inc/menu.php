@@ -300,7 +300,9 @@ function subcta_llargada(int $any): int {
     return $_SESSION['subl'][$any] = $l;
 }
 /** 2.439: aspecte modern (galeta erp_aspecte, es canvia amb boto_aspecte()). */
-function aspecte_modern(): bool { return ($_COOKIE['erp_aspecte'] ?? '') === 'modern'; }
+// 2.448 (l'usuari: «de momento se queda en el anterior, así no sale bien, quita la marca en artículos»): apagat per a tothom, encara que tingui la galeta;
+// el codi es queda per si es torna a provar (tornar a posar la línia de la galeta i boto_aspecte() a articles.php).
+function aspecte_modern(): bool { return false; }
 /** Botó per passar d'aspecte clàssic a modern i tornar (només galeta + recarregar tot el programa). */
 function boto_aspecte(): string {
     $m = aspecte_modern();

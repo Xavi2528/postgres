@@ -165,7 +165,6 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
   <div class="navega">
    <?= $ant !== null ? '<a href="articles.php?c=' . (int)$ant . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 30) . '</a>' : '<span class="off">' . icona_f('ant', 30) . '</span>' ?>
    <?= $seg !== null ? '<a href="articles.php?c=' . (int)$seg . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 30) . '</a>' : '<span class="off">' . icona_f('seg', 30) . '</span>' ?>
-   <?= boto_aspecte() /* 2.439: mostra de l'aspecte modern */ ?>
   </div>
  </div>
 <?php // 2.438 (l'usuari: «en la ficha del artículo nos falta la imagen»): es veu la imatge del camp Imatge (Dades Caixa), es tria de la galeria o es puja del PC ?>
