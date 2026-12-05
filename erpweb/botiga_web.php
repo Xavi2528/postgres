@@ -68,6 +68,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             if (!ctype_digit($dies) || (int)$dies < 1 || (int)$dies > 365) throw new RuntimeException('Dies endavant: de 1 a 365.');
             $btel = preg_replace('/\D/', '', (string)($_POST['bizum_tel'] ?? ''));
             if ($btel !== '' && !preg_match('/^[6789]\d{8}$/', $btel)) throw new RuntimeException('El mòbil del Bizum ha de tenir 9 xifres.');
+            $emde = strtolower(trim((string)($_POST['email_de'] ?? '')));
+            if ($emde !== '' && (strlen($emde) > 80 || !filter_var($emde, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $emde))) throw new RuntimeException('Més opcions: l\'email que envia no és correcte.');
             $bots = array_map('intval', (array)($_POST['bot'] ?? [])); $totes = bw_botigues(false);
             $bots = array_values(array_filter($bots, fn($b) => isset($totes[$b])));
             if ($totes && !$bots) throw new RuntimeException('Pas 2: marca almenys una botiga on es pugui recollir.');
@@ -112,7 +114,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 bw_conf_desar(['actiu' => !empty($_POST['actiu']) ? '1' : '0', 'titol' => mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 60), 'text' => mb_substr(trim((string)($_POST['text'] ?? '')), 0, 600),
                     'bizum_tel' => $btel, 'bizum_nom' => mb_substr(trim((string)($_POST['bizum_nom'] ?? '')), 0, 60), 'hores' => (string)(int)$hores, 'dies' => (string)(int)$dies,
                     'tarifa' => (string)max(1, (int)($_POST['tarifa'] ?? 1)), 'botigues' => implode(',', $bots), 'hores_rec' => mb_substr(trim((string)($_POST['hores_rec'] ?? '')), 0, 200),
-                    'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                    'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'email_de' => $emde]);
                 ex('DELETE FROM web_art'); ex('DELETE FROM web_grup');
                 foreach ($grups as $g => [$nom, $arts]) { ex('INSERT INTO web_grup (id, nom) VALUES (?, ?)', [$g, $nom]); foreach ($arts as $k => $a) ex('INSERT INTO web_art (grup, ordre, art_cod) VALUES (?,?,?)', [$g, $k + 1, $a]); }
                 $pdo->commit();
@@ -258,6 +260,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <label class="c"><span>Títol</span><input name="titol" maxlength="60" value="<?= h($c['titol']) ?>"></label>
    <label class="c"><span>Text de benvinguda</span><textarea name="text" maxlength="600"><?= h($c['text']) ?></textarea></label>
    <label class="c"><span>Horari de recollida (text)</span><input name="hores_rec" maxlength="200" value="<?= h($c['hores_rec']) ?>" placeholder="p. ex. De 7 a 14 h i de 17 a 20 h"></label>
+   <label class="c"><span>Email que envia</span><span><input name="email_de" type="email" maxlength="80" value="<?= h($c['email_de']) ?>" placeholder="p. ex. encarrecs@cangirabent.cat" autocapitalize="off" spellcheck="false" style="width:28ch"> <span class="mut">el correu de l'encàrrec al client surt d'aquí (buit = oficina@<?= h(preg_replace('/^www\./', '', preg_replace('/[^A-Za-z0-9.-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')))) ?>)</span></span></label>
    <label class="c"><span>Antelació (hores)</span><span><input name="hores" inputmode="numeric" value="<?= h($c['hores']) ?>" style="width:6ch"> <span class="mut">quan la diada no en té</span></span></label>
    <label class="c"><span>Dies endavant (màxim)</span><input name="dies" inputmode="numeric" value="<?= h($c['dies']) ?>" style="width:6ch"></label>
    <label class="c"><span>Tarifa</span><input name="tarifa" inputmode="numeric" value="<?= h($c['tarifa']) ?>" style="width:6ch"></label>

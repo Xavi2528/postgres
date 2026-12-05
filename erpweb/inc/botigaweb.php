@@ -9,7 +9,7 @@
 // En fer-lo a la web ja es mira que la diada / oferta no es passi del màxim (vendes + encàrrecs de totes les botigues).
 declare(strict_types=1);
 
-const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => ''];
+const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => '', 'email_de' => ''];
 
 /** Taules (abans de cap transacció: CREATE / ALTER fan commit). */
 function bw_taules(): void {
@@ -218,7 +218,8 @@ function bw_email_enc(string $a, array $r): bool {
     $emp = []; try { $emp = q1('SELECT em_nom, em_mail FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [(string)(cfg('empresa') ?? '1')]) ?: []; } catch (Throwable $e) {}
     $nomEmp = trim((string)($emp['em_nom'] ?? '')) ?: 'fleca360';
     $host = preg_replace('/:\d+$/', '', preg_replace('/^www\./', '', (string)($_SERVER['HTTP_HOST'] ?? 'fleca360.com')));
-    $de = (string)(cfg('mail_from') ?: 'oficina@' . $host);
+    // 2.421 (l'usuari: «el email que envía es encarrecs@cangirabent.cat»): Botiga web › Més opcions › Email que envia
+    $de = filter_var(bw_conf()['email_de'], FILTER_VALIDATE_EMAIL) ? bw_conf()['email_de'] : (string)(cfg('mail_from') ?: 'oficina@' . $host);
     $resp = filter_var(trim((string)($emp['em_mail'] ?? '')), FILTER_VALIDATE_EMAIL) ? trim((string)$emp['em_mail']) : $de;
     $hh = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     $files = '';
