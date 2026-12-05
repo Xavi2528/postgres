@@ -9,7 +9,7 @@
 // En fer-lo a la web ja es mira que la diada / oferta no es passi del màxim (vendes + encàrrecs de totes les botigues).
 declare(strict_types=1);
 
-const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => '', 'email_de' => ''];
+const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => '', 'email_de' => '', 'smtp_host' => '', 'smtp_port' => '587', 'smtp_cta' => '', 'smtp_pw' => ''];
 
 /** Taules (abans de cap transacció: CREATE / ALTER fan commit). */
 function bw_taules(): void {
@@ -238,10 +238,32 @@ function bw_email_enc(string $a, array $r): bool {
         . ($r['obs'] !== '' ? '<p>✏️ ' . nl2br($hh($r['obs'])) . '</p>' : '')
         . $paga . '<p>' . $hh(BW_TXT_MODIF) . '</p><p>Recull-lo dient el teu nom o el número d\'encàrrec.</p></div></div></body></html>';
     $titol = 'Encàrrec nº ' . $r['doc'] . ' · ' . $nomEmp;
-    $caps = 'From: ' . mb_encode_mimeheader($nomEmp, 'UTF-8') . " <$de>\r\nReply-To: $resp\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64";
-    $ok = @mail($a, mb_encode_mimeheader($titol, 'UTF-8'), chunk_split(base64_encode($html)), $caps, '-f' . $de);
-    if (!$ok) error_log('botigaweb email: no s\'ha pogut enviar l\'encàrrec ' . $r['doc']);
-    return $ok;
+    $e = bw_envia_mail($a, $titol, $html, $nomEmp, $de, $resp);
+    if ($e !== '') error_log('botigaweb email: encàrrec ' . $r['doc'] . ': ' . $e);
+    return $e === '';
+}
+/** 2.422 (l'usuari: «para enviar, ¿no tiene control el email?»): amb el compte del correu (Botiga web › Més opcions: servidor SMTP, port,
+ *  compte i contrasenya) el correu surt del servidor de correu amb clau i no va a correu brossa; sense compte, pel correu del servidor web.
+ *  Torna '' si ha anat bé o el motiu. */
+function bw_envia_mail(string $a, string $titol, string $html, string $nomEmp, string $de, string $resp): string {
+    $c = bw_conf(); $cos = chunk_split(base64_encode($html)); $nomH = mb_encode_mimeheader($nomEmp, 'UTF-8');
+    if (trim($c['smtp_host']) !== '' && trim($c['smtp_cta']) !== '') {
+        require_once __DIR__ . '/smtp.php';
+        $cap = 'Date: ' . date('r') . "\r\nFrom: $nomH <$de>\r\nReply-To: $resp\r\nTo: <$a>\r\nSubject: " . mb_encode_mimeheader($titol, 'UTF-8')
+             . "\r\nMessage-ID: <" . bin2hex(random_bytes(12)) . '@' . (explode('@', $de)[1] ?? 'fleca360.com') . ">\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64";
+        return smtp_envia(trim($c['smtp_host']), (int)$c['smtp_port'], trim($c['smtp_cta']), (string)$c['smtp_pw'], $de, [$a], $cap, $cos);
+    }
+    $caps = "From: $nomH <$de>\r\nReply-To: $resp\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64";
+    return @mail($a, mb_encode_mimeheader($titol, 'UTF-8'), $cos, $caps, '-f' . $de) ? '' : 'el servidor web no l\'ha pogut enviar';
+}
+/** Correu de prova (Botiga web › Més opcions). */
+function bw_mail_prova(string $a): string {
+    $emp = []; try { $emp = q1('SELECT em_nom, em_mail FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [(string)(cfg('empresa') ?? '1')]) ?: []; } catch (Throwable $e) {}
+    $nomEmp = trim((string)($emp['em_nom'] ?? '')) ?: 'fleca360';
+    $host = preg_replace('/:\d+$/', '', preg_replace('/^www\./', '', (string)($_SERVER['HTTP_HOST'] ?? 'fleca360.com')));
+    $de = filter_var(bw_conf()['email_de'], FILTER_VALIDATE_EMAIL) ? bw_conf()['email_de'] : (string)(cfg('mail_from') ?: 'oficina@' . $host);
+    $resp = filter_var(trim((string)($emp['em_mail'] ?? '')), FILTER_VALIDATE_EMAIL) ? trim((string)$emp['em_mail']) : $de;
+    return bw_envia_mail($a, 'Prova del correu dels encàrrecs · ' . $nomEmp, '<p>✅ Aquest és el correu de prova de la botiga web d\'encàrrecs de <b>' . htmlspecialchars($nomEmp, ENT_QUOTES, 'UTF-8') . '</b>.</p><p>Si el reps a la safata d\'entrada (no a correu brossa), els clients també rebran els seus encàrrecs.</p>', $nomEmp, $de, $resp);
 }
 
 /**

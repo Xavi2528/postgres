@@ -58,7 +58,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             $n = ex('UPDATE web_enc SET lim = 0 WHERE lim = 1');
             registre('botiga_web_desbloquejar', "$n encàrrecs");
             $msg = 'Desbloquejat: ja es poden tornar a fer encàrrecs des de qualsevol mòbil.';
-        } elseif (isset($_POST['pagat'])) {
+        } elseif (isset($_POST['provamail'])) {   // 2.422: correu de prova amb la configuració desada
+            $pa = trim((string)($_POST['provamail_a'] ?? ''));
+            if (!filter_var($pa, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $pa)) throw new RuntimeException('Correu de prova: escriu l\'email on l\'has de rebre.');
+            $e = bw_mail_prova($pa);
+            if ($e !== '') throw new RuntimeException('El correu de prova no s\'ha pogut enviar: ' . $e);
+            registre('botiga_web_provamail', $pa);
+            $msg = 'Correu de prova enviat a ' . $pa . '. Mira que arribi a la safata d\'entrada (no a correu brossa).';        } elseif (isset($_POST['pagat'])) {
             bw_marcar_pagat((int)$_POST['pagat'], (string)($_SESSION['treb_nom'] ?? $_SESSION['usuari'] ?? 'Oficina'));
             registre('encarrec_web_pagat', 'web_enc ' . (int)$_POST['pagat']);
             $msg = 'Marcat com a pagat: la botiga ho veurà a l\'encàrrec.';
@@ -70,7 +76,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             if ($btel !== '' && !preg_match('/^[6789]\d{8}$/', $btel)) throw new RuntimeException('El mòbil del Bizum ha de tenir 9 xifres.');
             $emde = strtolower(trim((string)($_POST['email_de'] ?? '')));
             if ($emde !== '' && (strlen($emde) > 80 || !filter_var($emde, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $emde))) throw new RuntimeException('Més opcions: l\'email que envia no és correcte.');
-            $bots = array_map('intval', (array)($_POST['bot'] ?? [])); $totes = bw_botigues(false);
+            // 2.422: compte del correu (SMTP). Contrasenya buida = es queda la que hi havia
+            $shost = strtolower(trim((string)($_POST['smtp_host'] ?? ''))); $sport = (int)($_POST['smtp_port'] ?? 587) ?: 587;
+            $scta = trim((string)($_POST['smtp_cta'] ?? '')); $spw = (string)($_POST['smtp_pw'] ?? '');
+            if ($shost !== '' && !preg_match('/^[a-z0-9.-]+$/', $shost)) throw new RuntimeException('Més opcions: el servidor de correu no és correcte (p. ex. smtp.ionos.es).');
+            if ($sport < 1 || $sport > 65535) throw new RuntimeException('Més opcions: el port del correu no és correcte.');
+            if ($spw === '') $spw = bw_conf()['smtp_pw'];
+            if ($shost === '' || $scta === '') { $shost = ''; $scta = ''; $spw = ''; }            $bots = array_map('intval', (array)($_POST['bot'] ?? [])); $totes = bw_botigues(false);
             $bots = array_values(array_filter($bots, fn($b) => isset($totes[$b])));
             if ($totes && !$bots) throw new RuntimeException('Pas 2: marca almenys una botiga on es pugui recollir.');
             if (count($bots) === count($totes)) $bots = [];   // 2.416: totes marcades = totes (també les que es facin noves)
@@ -114,7 +126,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 bw_conf_desar(['actiu' => !empty($_POST['actiu']) ? '1' : '0', 'titol' => mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 60), 'text' => mb_substr(trim((string)($_POST['text'] ?? '')), 0, 600),
                     'bizum_tel' => $btel, 'bizum_nom' => mb_substr(trim((string)($_POST['bizum_nom'] ?? '')), 0, 60), 'hores' => (string)(int)$hores, 'dies' => (string)(int)$dies,
                     'tarifa' => (string)max(1, (int)($_POST['tarifa'] ?? 1)), 'botigues' => implode(',', $bots), 'hores_rec' => mb_substr(trim((string)($_POST['hores_rec'] ?? '')), 0, 200),
-                    'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'email_de' => $emde]);
+                    'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'email_de' => $emde, 'smtp_host' => $shost, 'smtp_port' => (string)$sport, 'smtp_cta' => $scta, 'smtp_pw' => $spw]);
                 ex('DELETE FROM web_art'); ex('DELETE FROM web_grup');
                 foreach ($grups as $g => [$nom, $arts]) { ex('INSERT INTO web_grup (id, nom) VALUES (?, ?)', [$g, $nom]); foreach ($arts as $k => $a) ex('INSERT INTO web_art (grup, ordre, art_cod) VALUES (?,?,?)', [$g, $k + 1, $a]); }
                 $pdo->commit();
@@ -261,7 +273,9 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <label class="c"><span>Text de benvinguda</span><textarea name="text" maxlength="600"><?= h($c['text']) ?></textarea></label>
    <label class="c"><span>Horari de recollida (text)</span><input name="hores_rec" maxlength="200" value="<?= h($c['hores_rec']) ?>" placeholder="p. ex. De 7 a 14 h i de 17 a 20 h"></label>
    <label class="c"><span>Email que envia</span><span><input name="email_de" type="email" maxlength="80" value="<?= h($c['email_de']) ?>" placeholder="p. ex. encarrecs@cangirabent.cat" autocapitalize="off" spellcheck="false" style="width:28ch"> <span class="mut">el correu de l'encàrrec al client surt d'aquí (buit = oficina@<?= h(preg_replace('/^www\./', '', preg_replace('/[^A-Za-z0-9.-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')))) ?>)</span></span></label>
-   <label class="c"><span>Antelació (hores)</span><span><input name="hores" inputmode="numeric" value="<?= h($c['hores']) ?>" style="width:6ch"> <span class="mut">quan la diada no en té</span></span></label>
+   <label class="c"><span>Servidor de correu (SMTP)</span><span><input name="smtp_host" maxlength="80" value="<?= h($c['smtp_host']) ?>" placeholder="p. ex. smtp.ionos.es" autocapitalize="off" spellcheck="false" style="width:22ch"> Port <input name="smtp_port" inputmode="numeric" value="<?= h($c['smtp_port']) ?>" style="width:7ch"> <span class="mut">buit = pel servidor web (pot anar a correu brossa)</span></span></label>
+   <label class="c"><span>Compte del correu</span><input name="smtp_cta" maxlength="80" value="<?= h($c['smtp_cta']) ?>" placeholder="p. ex. encarrecs@cangirabent.cat" autocapitalize="off" spellcheck="false" autocomplete="off" style="width:28ch"></label>
+   <label class="c"><span>Contrasenya del correu</span><span><input name="smtp_pw" class="pwd" maxlength="120" value="" autocomplete="off" spellcheck="false" style="width:20ch" placeholder="<?= $c['smtp_pw'] !== '' ? '•••••• (desada)' : '' ?>"> <span class="mut"><?= $c['smtp_pw'] !== '' ? 'buit = es queda la desada' : '' ?></span></span></label>   <label class="c"><span>Antelació (hores)</span><span><input name="hores" inputmode="numeric" value="<?= h($c['hores']) ?>" style="width:6ch"> <span class="mut">quan la diada no en té</span></span></label>
    <label class="c"><span>Dies endavant (màxim)</span><input name="dies" inputmode="numeric" value="<?= h($c['dies']) ?>" style="width:6ch"></label>
    <label class="c"><span>Tarifa</span><input name="tarifa" inputmode="numeric" value="<?= h($c['tarifa']) ?>" style="width:6ch"></label>
 
@@ -286,6 +300,12 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <?php endfor; ?>
    </tbody></table>
   </details>
+ </form>
+
+ <form method="post" class="bwc"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+  <h3>✉️ Correu de prova</h3>
+  <p class="mut">Primer Desar el correu (Més opcions). Després escriu el teu email i envia la prova: ha d'arribar a la safata d'entrada, no a correu brossa.</p>
+  <input name="provamail_a" type="email" maxlength="80" placeholder="el teu email" autocapitalize="off" spellcheck="false" style="width:28ch"> <button class="bt" name="provamail" value="1">✉️ Enviar la prova</button>
  </form>
 
  <div class="bwc"><h3>Encàrrecs web</h3>
