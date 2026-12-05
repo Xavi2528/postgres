@@ -7,7 +7,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/botigaweb.php';
 require_login();
-const BW_GRUPS = 4, BW_ARTS = 6;
+const BW_GRUPS = 4, BW_ARTS = 6, BW_EXT = 4;
 $msg = ''; $err = '';
 try { bw_taules(); } catch (Throwable $e) { $err = motivo_bd($e); }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
@@ -29,6 +29,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             if ($btel !== '' && !preg_match('/^[6789]\d{8}$/', $btel)) throw new RuntimeException('El mòbil del Bizum ha de tenir 9 xifres.');
             $bots = array_map('intval', (array)($_POST['bot'] ?? [])); $totes = bw_botigues(false);
             $bots = array_values(array_filter($bots, fn($b) => isset($totes[$b])));
+            // 2.409: botigues d'una altra empresa (una altra web): el client hi passa i ho fa tot allà
+            $ext = [];
+            for ($i = 1; $i <= BW_EXT; $i++) {
+                $emp = mb_substr(trim((string)($_POST['xemp'][$i] ?? '')), 0, 40); $nom = mb_substr(trim((string)($_POST['xnom'][$i] ?? '')), 0, 40);
+                $web = bw_web_net((string)($_POST['xweb'][$i] ?? '')); $bt = trim((string)($_POST['xbot'][$i] ?? ''));
+                if ($emp === '' && $nom === '' && $web === '' && $bt === '') continue;
+                if (!bw_web_ok($web)) throw new RuntimeException("Botiga d'una altra empresa $i: posa la web (p. ex. riera.fleca360.com).");
+                if (!ctype_digit($bt) || (int)$bt < 1 || (int)$bt > 9999) throw new RuntimeException("Botiga d'una altra empresa $i: posa el número de la botiga a la seva empresa.");
+                if ($nom === '') throw new RuntimeException("Botiga d'una altra empresa $i: posa el nom de la botiga.");
+                $ext[] = ['emp' => $emp, 'nom' => $nom, 'web' => $web, 'bot' => (int)$bt];
+            }
             $grups = [];
             for ($g = 1; $g <= BW_GRUPS; $g++) {
                 $nom = mb_substr(trim((string)($_POST['gnom'][$g] ?? '')), 0, 40); $arts = [];
@@ -42,7 +53,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             try {
                 bw_conf_desar(['actiu' => !empty($_POST['actiu']) ? '1' : '0', 'titol' => mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 60), 'text' => mb_substr(trim((string)($_POST['text'] ?? '')), 0, 600),
                     'bizum_tel' => $btel, 'bizum_nom' => mb_substr(trim((string)($_POST['bizum_nom'] ?? '')), 0, 60), 'hores' => (string)(int)$hores, 'dies' => (string)(int)$dies,
-                    'tarifa' => (string)max(1, (int)($_POST['tarifa'] ?? 1)), 'botigues' => implode(',', $bots), 'hores_rec' => mb_substr(trim((string)($_POST['hores_rec'] ?? '')), 0, 200)]);
+                    'tarifa' => (string)max(1, (int)($_POST['tarifa'] ?? 1)), 'botigues' => implode(',', $bots), 'hores_rec' => mb_substr(trim((string)($_POST['hores_rec'] ?? '')), 0, 200),
+                    'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
                 ex('DELETE FROM web_art'); ex('DELETE FROM web_grup');
                 foreach ($grups as $g => [$nom, $arts]) { ex('INSERT INTO web_grup (id, nom) VALUES (?, ?)', [$g, $nom]); foreach ($arts as $k => $a) ex('INSERT INTO web_art (grup, ordre, art_cod) VALUES (?,?,?)', [$g, $k + 1, $a]); }
                 $pdo->commit();
@@ -77,6 +89,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
 .bw table{border-collapse:collapse;width:100%}.bw th,.bw td{border-bottom:1px solid #e3e3e3;padding:4px 6px;text-align:left}
 .bw td.n{text-align:right}.bw .bt{color:#000;background:#fff;border:1px solid #777;border-radius:6px;padding:3px 9px;cursor:pointer;text-decoration:none;display:inline-block;font:inherit}.bw .bt:hover{background:#ffe8c7}
 .bw .pag{color:#1d7a2e;font-weight:600}.bw .pen{color:#b35c00;font-weight:600}.bw .rec{color:#555}
+.bw table.ext td{border:0;padding:2px 4px 2px 0}.bw table.ext th{border:0;padding:2px 4px 2px 0;font-size:13px}
 .bw .url{font:600 16px Consolas,monospace;background:#fff3e0;border:1px solid #e07b00;border-radius:6px;padding:3px 8px}
 </style>
 <div class="bw">
@@ -110,6 +123,16 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <div class="bwc bots"><h3>Botigues on es recull</h3>
     <?php foreach ($totes as $k => $n) echo '<label><input type="checkbox" name="bot[]" value="' . $k . '"' . (in_array($k, $tri, true) ? ' checked' : '') . '> ' . h($k . ' · ' . $n) . (isset($tpvwin[$k]) ? ' <span class="mut">(tpvwin: no ho veu)</span>' : '') . '</label>';
           if (!$totes) echo '<p class="mut">No hi ha botigues (Botigues Caixa › Botigues).</p>'; else echo '<p class="mut">Cap marcada = totes.</p>'; ?>
+    <h3 style="margin-top:14px">Botigues d'altres empreses</h3>
+    <p class="mut">Surten amb les nostres. En tocar-la, el client passa a la botiga web de l'altra empresa amb la botiga ja triada: articles, preus, Bizum i l'encàrrec són d'aquella empresa (es grava a la seva Oficina). Aquí no es grava res. A l'altra empresa, la botiga web ha d'estar activa i amb aquesta botiga marcada.</p>
+    <table class="ext"><thead><tr><th>Empresa</th><th>Botiga (nom)</th><th>Web</th><th>Nº botiga</th></tr></thead><tbody>
+    <?php $xs = bw_externes(); for ($i = 1; $i <= BW_EXT; $i++): $x = $xs[$i - 1] ?? ['emp' => '', 'nom' => '', 'web' => '', 'bot' => '']; ?>
+     <tr><td><input name="xemp[<?= $i ?>]" maxlength="40" value="<?= h($x['emp']) ?>" placeholder="p. ex. Riera" style="width:100%"></td>
+      <td><input name="xnom[<?= $i ?>]" maxlength="40" value="<?= h($x['nom']) ?>" style="width:100%"></td>
+      <td><input name="xweb[<?= $i ?>]" maxlength="100" value="<?= h($x['web']) ?>" placeholder="riera.fleca360.com" autocapitalize="off" spellcheck="false" style="width:100%"></td>
+      <td><input name="xbot[<?= $i ?>]" inputmode="numeric" value="<?= h((string)$x['bot']) ?>" style="width:7ch"><?= $x['web'] !== '' ? ' <a class="bt" href="' . h(bw_externa_url($x)) . '" target="_blank" rel="noopener" title="Obrir la seva botiga web">↗</a>' : '' ?></td></tr>
+    <?php endfor; ?>
+    </tbody></table>
    </div>
   </div>
   <div class="bwc"><h3>Grups de les diades <span class="mut">(surten soles: article guia amb Diada / Oferta i la casella «Botiga web activa» a Compost Caixa › Control de quantitat; amb una d'aquestes, la botiga web ja és oberta)</span></h3>

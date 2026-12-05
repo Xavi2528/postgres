@@ -20,6 +20,7 @@ main{max-width:760px;margin:0 auto;padding:10px 12px 130px}
 .raj .ic{font-size:40px;line-height:1.1}
 .raj .nm{font-weight:700;font-size:15px;line-height:1.2;word-break:break-word}
 .raj.on{border-color:#f39a4b;background:#fff1e2}
+.raj.ext{text-decoration:none}.raj .emp{font-size:13px;font-weight:600;color:#6b3410}   /* 2.409: botiga d'una altra empresa */
 .raj.on::after{content:"✔";position:absolute;top:6px;right:9px;font-weight:800;color:#2f8a3e}
 .camps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 label.cmp{display:block}label.cmp span{display:flex;align-items:center;gap:6px;font-size:14px;color:#444;margin-bottom:4px}

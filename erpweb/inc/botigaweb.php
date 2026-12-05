@@ -9,7 +9,7 @@
 // En fer-lo a la web ja es mira que la diada / oferta no es passi del màxim (vendes + encàrrecs de totes les botigues).
 declare(strict_types=1);
 
-const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => ''];
+const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => ''];
 
 /** Taules (abans de cap transacció: CREATE / ALTER fan commit). */
 function bw_taules(): void {
@@ -53,6 +53,27 @@ function bw_obert(): bool {
     foreach (bw_grups_control() as $x) if ($x['web']) return true;
     return false;
 }
+/** 2.409 (l'usuari: «como podríamos unir una tienda de otra empresa» · «una es cangirabent y la otra riera» · «si al elegir riera, todo es
+ *  referido a riera»): botigues d'una ALTRA empresa (una altra web del programa) que surten a la botiga web. En tocar-ne una, el client passa a
+ *  la botiga web d'aquella empresa amb la botiga ja triada (https://<web>/encarrecs?botiga=N): articles, preus, Bizum i l'encàrrec, tot d'aquella
+ *  empresa (es grava a la seva base i el veu la seva caixa). Aquí no es grava res. [['emp', 'nom', 'web', 'bot']] */
+function bw_externes(): array {
+    $o = [];
+    foreach ((array)json_decode(bw_conf()['externes'] ?: '[]', true) as $x) {
+        $web = (string)($x['web'] ?? ''); $bot = (int)($x['bot'] ?? 0);
+        if (!bw_web_ok($web) || $bot < 1) continue;
+        $o[] = ['emp' => (string)($x['emp'] ?? ''), 'nom' => (string)($x['nom'] ?? ''), 'web' => $web, 'bot' => $bot];
+    }
+    return $o;
+}
+/** Adreça d'una web (sense https:// ni camí): «riera.fleca360.com». */
+function bw_web_net(string $w): string {
+    $w = strtolower(trim($w)); $w = (string)preg_replace('#^https?://#', '', $w); $w = (string)preg_replace('#[/?\#].*$#', '', $w);
+    return (string)preg_replace('/^www\./', '', $w);
+}
+function bw_web_ok(string $w): bool { return strlen($w) <= 100 && (bool)preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/', $w); }
+/** Adreça de la botiga web de l'altra empresa amb la botiga ja triada. */
+function bw_externa_url(array $x): string { return 'https://' . $x['web'] . '/encarrecs?botiga=' . (int)$x['bot']; }
 /** Botigues on es recull: les marcades a Botiga web; si no se n'ha marcat cap, totes. */
 function bw_botigues_web(): array { return bw_botigues(bw_conf()['botigues'] !== ''); }
 /** Botigues que treballen amb el tpvwin (no veuen els encàrrecs gravats a l'Oficina). */

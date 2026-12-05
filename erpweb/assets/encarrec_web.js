@@ -22,8 +22,13 @@
           return '<button type="button" class="raj' + (x === $('dia').value ? ' on' : '') + '" data-d="' + x + '"><span class="ds">' + esc(dt.toLocaleDateString('ca-ES', {weekday: 'long'})) + '</span><span class="nm">' + dm(x) + '</span></button>'; }).join('');
       } else { $('lcal').hidden = false; $('dies').hidden = true; }
       if (!$('bots').childElementCount) {
-        if (d.b.length === 1) est.bot = d.b[0].c;
-        $('bots').innerHTML = d.b.map(function (b) { return '<button type="button" class="raj' + (b.c === est.bot ? ' on' : '') + '" data-b="' + b.c + '"><span class="ic">🏪</span><span class="nm">' + esc(b.n) + '</span></button>'; }).join('')
+        var x = d.x || [];
+        if (d.b.length === 1 && !x.length) est.bot = d.b[0].c;
+        // 2.409: ?botiga=N (ve de la botiga web d'una altra empresa) = ja triada
+        if (C.bot && d.b.some(function (b) { return b.c === C.bot; })) est.bot = C.bot;
+        // 2.409: botigues d'altres empreses: en tocar-la es passa a la seva botiga web (allà tot és d'aquella empresa)
+        $('bots').innerHTML = (d.b.map(function (b) { return '<button type="button" class="raj' + (b.c === est.bot ? ' on' : '') + '" data-b="' + b.c + '"><span class="ic">🏪</span><span class="nm">' + esc(b.n) + '</span></button>'; }).join('')
+          + x.map(function (b) { return '<a class="raj ext" href="' + esc(b.u) + '"><span class="ic">🏪</span><span class="nm">' + esc(b.n) + '</span>' + (b.e ? '<span class="emp">' + esc(b.e) + ' ↗</span>' : '') + '</a>'; }).join(''))
           || '<p class="mut">Cap botiga accepta encàrrecs ara.</p>';
       }
       pinta();

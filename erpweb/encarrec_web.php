@@ -6,6 +6,7 @@
 // 2.399 (l'usuari: «se ha de ver en un móvil, con iconos» · «se ha de adaptar a la pantalla que lo abra, un Samsung, un iPhone»):
 // rajoles grans per al mòbil (assets/encarrec_web.css / .js). ?prova=1 amb la sessió de l'Oficina = DEMO encara que no sigui activa;
 // 2.400 (l'usuari: «es una empresa de pruebas, se tiene que grabar»): la DEMO també grava l'encàrrec i en acabar diu «AIXÒ ÉS UNA DEMO».
+// 2.409: ?botiga=N = la botiga ja triada (hi arriben des de la botiga web d'una altra empresa); surten també les botigues d'altres empreses.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/botigaweb.php';
 
@@ -28,6 +29,8 @@ if ($f === 'dades') {
         if ($l) $gs[] = ['n' => $g['nom'], 'a' => $l];
     }
     $bots = []; foreach (bw_botigues_web() as $k => $v) $bots[] = ['c' => $k, 'n' => $v];
+    // 2.409: botigues d'altres empreses → enllaç a la seva botiga web (allà es fa i es grava tot)
+    $ext = []; foreach (bw_externes() as $x) $ext[] = ['e' => $x['emp'], 'n' => $x['nom'], 'u' => bw_externa_url($x)];
     $min = bw_primer_dia((int)$c['hores']); foreach ($arts as $x) if ($x['des'] < $min) $min = $x['des'];
     $max = date('Y-m-d', strtotime('+' . max(1, (int)$c['dies']) . ' days'));
     // 2.403 (l'usuari: «la recogida es cerrada»): dies de recollida de les diades de la web; si només hi ha diades (cap article de cada dia)
@@ -41,7 +44,7 @@ if ($f === 'dades') {
         for ($dd = max($x['r1'], bw_primer_dia((int)($x['hores'] ?? $c['hores'])), date('Y-m-d')); $dd <= $x['r2'] && count($dies) <= 14; $dd = date('Y-m-d', strtotime($dd . ' +1 day'))) $dies[$dd] = 1;
     }
     ksort($dies);
-    bw_json(['b' => $bots, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => $max, 'dies' => $nomesDiades && $dies && count($dies) <= 14 ? array_keys($dies) : []]);
+    bw_json(['b' => $bots, 'x' => $ext, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => $max, 'dies' => $nomesDiades && $dies && count($dies) <= 14 ? array_keys($dies) : []]);
 }
 if ($f === 'fer') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bw_json(['error' => 'Petició no vàlida.'], 405);
@@ -104,7 +107,7 @@ header('Cache-Control: no-store');
 <?php if ($obert): ?>
 <div class="peu" id="peu"><div class="cis"><span class="ic">🛒<span class="n" id="ncis" hidden>0</span></span><span class="t" id="tot">0,00 €</span></div>
   <button class="gran" id="fer" disabled>Encarregar</button></div>
-<script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
+<script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova, 'bot' => max(0, (int)($_GET['botiga'] ?? 0))], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= h($dir) ?>/assets/encarrec_web.js?v=<?= $v ?>"></script>
 <?php endif; ?>
 </body></html>
