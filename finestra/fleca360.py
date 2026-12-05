@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.15'   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.16'   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -23,8 +23,15 @@ DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 
 os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = ('--disable-features=ElasticOverscroll,Translate --disable-pinch '
                                                        '--kiosk-printing --overscroll-history-navigation=0')
 
+import hashlib  # noqa: E402
+import hmac  # noqa: E402
 import json  # noqa: E402
 import re  # noqa: E402
+import secrets  # noqa: E402
+import time  # noqa: E402
+import urllib.parse  # noqa: E402
+import urllib.request  # noqa: E402
+import winreg  # noqa: E402
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
 import threading  # noqa: E402
@@ -281,11 +288,41 @@ class Api:
         except Exception as e:
             return {'error': str(e) or e.__class__.__name__}
 
+    # ---- 1.16 (05/12/2026, l'usuari: «el programa en python que controle los terminales, para tener más seguridad» → «1, 2 i 4 adelante»)
+    def clau_alta(self):
+        """La pàgina d'instal·lar (instal_term.php), just després de crear el terminal, dona d'alta la llave d'aquest ordinador al servidor.
+        Cada crida en fa una de NOVA (la d'abans ja no serveix): una altra pàgina no pot treure la llave bona. Només des d'instal_term.php."""
+        try:
+            u = urllib.parse.urlsplit(FINESTRA.get_current_url() or '')
+            if not u.path.lower().endswith('/erpweb/instal_term.php'):
+                return None
+            return {'clau': nova_clau(), 'h': huella()}
+        except Exception:
+            return None
+
+    def clau_desada(self, ter):
+        desa_json('seguretat.json', {'ter': ter, 'alta': time.strftime('%d/%m/%Y %H:%M')})
+        return True
+
+    def pase_mira(self):
+        """La pantalla «Esperant l'Oficina» pregunta cada 5 s si ja hi ha pase."""
+        return pase_prova(nova=False)
+
+    def pase_torna(self):
+        """«Tornar a demanar» després que l'Oficina digui que no."""
+        return pase_prova(nova=True)
+
+    def entrar_sense(self):
+        """Des de la pantalla d'espera: l'entrada de sempre (número de terminal i contrasenya)."""
+        return ESTAT_PASE.get('url') or ''
+
     def info(self):
         """Ctrl+I: on treballa aquest programa."""
         l = self.lloc()
+        seg = ('sí' if llegeix_clau() else 'no') + (' · pase fins a les ' + time.strftime('%H:%M', time.localtime(ESTAT_PASE['fins'])) if ESTAT_PASE.get('fins') else ' · sense pase')
         avis('Programa fleca360 ' + VERSIO + '\n\nEmpresa: ' + (l.get('empresa') or '—') + '\nTerminal: ' + str(l.get('ter') or '—') + ' ' + (l.get('ter_nom') or '')
-             + '\nWeb: ' + (l.get('web') or '—') + '\nOrdinador: ' + l['pc'] + '\n\nImpressores d\'aquest ordinador:\n  ' + '\n  '.join(l['impressores'] or ['(cap)']))
+             + '\nWeb: ' + (l.get('web') or '—') + '\nOrdinador: ' + l['pc'] + '\nLlave de seguretat: ' + seg
+             + '\n\nImpressores d\'aquest ordinador:\n  ' + '\n  '.join(l['impressores'] or ['(cap)']))
 
     def visor(self, url):
         """1.6 (04/12/2026, l'usuari: visor de client per HDMI, pantalla estesa, «en el tpvwin funciona perfectamente»):
@@ -532,6 +569,203 @@ def llegeix_config():
     return llegeix_json('config.json')
 
 
+def desa_json(nom, d):
+    try:
+        os.makedirs(DADES, exist_ok=True)
+        with open(os.path.join(DADES, nom), 'w', encoding='utf-8') as f:
+            json.dump(d, f, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+# ---------------- 1.16: SEGURETAT (llave, huella i pase; el servidor: erpweb/term_pase.php i inc/term_clau.php) ----------------
+# 1. Llave: 32 bytes a l'atzar, xifrats amb el Windows (DPAPI, CryptProtectData): el fitxer clau.bin només es pot desxifrar en aquest
+#    ordinador i amb aquest usuari. Copiat a un altre ordinador no serveix.
+# 2. Pase: en obrir-se, el programa signa (HMAC-SHA256 amb la llave) una petició amb el terminal, l'hora i la huella; el servidor li dona
+#    un pase de 4 h (el programa el renova cada 20 min). Sense pase, el terminal no entra sol: surt l'entrada de sempre.
+# 4. Huella: hash del MachineGuid del Windows, del número de sèrie del disc del sistema i de la targeta de xarxa. Si canvia, l'Oficina ho ha d'autoritzar.
+class _BLOB(ctypes.Structure):
+    _fields_ = [('cbData', wintypes.DWORD), ('pbData', ctypes.POINTER(ctypes.c_char))]
+
+
+def _dpapi(dades, xifrar):
+    entra = ctypes.create_string_buffer(dades, len(dades))
+    b_in, b_out = _BLOB(len(dades), ctypes.cast(entra, ctypes.POINTER(ctypes.c_char))), _BLOB()
+    c = ctypes.windll.crypt32
+    ok = (c.CryptProtectData(ctypes.byref(b_in), 'fleca360', None, None, None, 0x1, ctypes.byref(b_out)) if xifrar
+          else c.CryptUnprotectData(ctypes.byref(b_in), None, None, None, None, 0x1, ctypes.byref(b_out)))
+    if not ok:
+        raise OSError('DPAPI')
+    try:
+        return ctypes.string_at(b_out.pbData, b_out.cbData)
+    finally:
+        ctypes.windll.kernel32.LocalFree(b_out.pbData)
+
+
+CLAU = os.path.join(DADES, 'clau.bin')
+
+
+def llegeix_clau():
+    """La llave d'aquest ordinador (hex) o None (no n'hi ha, o el fitxer és d'un altre ordinador / usuari)."""
+    try:
+        with open(CLAU, 'rb') as f:
+            k = _dpapi(f.read(), False)
+        return k.hex() if len(k) == 32 else None
+    except Exception:
+        return None
+
+
+def nova_clau():
+    k = secrets.token_bytes(32)
+    os.makedirs(DADES, exist_ok=True)
+    with open(CLAU + '.nou', 'wb') as f:
+        f.write(_dpapi(k, True))
+    os.replace(CLAU + '.nou', CLAU)
+    return k.hex()
+
+
+def _hash(v):
+    v = str(v or '').strip()
+    return hashlib.sha256(('fleca360|' + v).encode('utf-8')).hexdigest()[:40] if v else ''
+
+
+def huella():
+    mg = vol = mac = ''
+    try:   # 0x0100 = KEY_WOW64_64KEY: el de veritat també des del programa de 32 bits
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\Cryptography', 0, winreg.KEY_READ | 0x0100) as k:
+            mg = winreg.QueryValueEx(k, 'MachineGuid')[0]
+    except Exception:
+        pass
+    try:
+        sn = wintypes.DWORD()
+        arrel = (os.environ.get('SystemDrive') or 'C:') + '\\'
+        if ctypes.windll.kernel32.GetVolumeInformationW(arrel, None, 0, ctypes.byref(sn), None, None, None, 0):
+            vol = '%08X' % sn.value
+    except Exception:
+        pass
+    try:
+        n = uuid.getnode()
+        if not (n >> 40) & 1:   # bit de multicast = adreça inventada (sense targeta): no serveix
+            mac = '%012X' % n
+    except Exception:
+        pass
+    return {'mg': _hash(mg), 'vol': _hash(vol), 'mac': _hash(mac)}
+
+
+def post_json(url, d, temps=8):
+    try:
+        r = urllib.request.Request(url, data=json.dumps(d).encode('utf-8'), method='POST',
+                                   headers={'Content-Type': 'application/json', 'User-Agent': 'fleca360-programa/' + VERSIO})
+        with urllib.request.urlopen(r, timeout=temps) as x:
+            return json.loads(x.read().decode('utf-8') or '{}')
+    except Exception:
+        return None
+
+
+ESTAT_PASE = {}   # web, ter, url (on anava), token, fins, desfasament del rellotge
+
+
+def _signa(clau, msg):
+    return hmac.new(bytes.fromhex(clau), msg.encode('utf-8'), hashlib.sha256).hexdigest()
+
+
+def pase_prova(nova=False):
+    """Demana el pase. Torna {'estat': ok|espera|rebutjat|sense|no|error, 'url': on anar}. nova=True: torna a demanar l'autorització."""
+    e = ESTAT_PASE
+    web, ter, url = e.get('web'), e.get('ter'), e.get('url')
+    serv = web + 'erpweb/term_pase.php'
+    pc = re.sub(r'[^A-Za-z0-9_.-]', '', os.environ.get('COMPUTERNAME', ''))[:40]
+    h = huella()
+    clau = llegeix_clau()
+
+    def demana_nova():
+        k = llegeix_clau() or nova_clau()
+        return post_json(serv, {'a': 'nova', 'ter': ter, 'clau': k, 'h': h, 'pc': pc})
+
+    if nova:
+        demana_nova()
+        return {'estat': 'espera'}
+    for _ in range(2):
+        tok = secrets.token_hex(32)
+        th = hashlib.sha256(tok.encode('ascii')).hexdigest()
+        ts, n = int(time.time()) + e.get('desf', 0), secrets.token_hex(16)
+        msg = 'pase|%s|%d|%s|%s|%s|%s|%s' % (ter, ts, n, th, h['mg'], h['vol'], h['mac'])
+        r = post_json(serv, {'a': 'pase', 'ter': ter, 'h': h, 'ts': ts, 'n': n, 'th': th, 'pc': pc,
+                             'sig': _signa(clau, msg) if clau else secrets.token_hex(32)})
+        if r and r.get('estat') == 'rellotge' and r.get('ara'):   # el rellotge de l'ordinador va malament: es fa servir el del servidor
+            e['desf'] = int(r['ara']) - int(time.time())
+            continue
+        break
+    est = (r or {}).get('estat') or 'error'
+    if est == 'ok':
+        e.update(token=tok, th=th, fins=time.time() + 4 * 3600)
+        renova_en_marxa()
+        u = urllib.parse.urlsplit(url)
+        return {'estat': 'ok', 'url': web + 'erpweb/term_pase.php?t=' + tok + '&r=' + urllib.parse.quote(u.path + ('?' + u.query if u.query else ''), safe='')}
+    if est == 'sense':   # terminal d'abans de la 1.16: es demana la llave a l'Oficina i mentrestant entra com sempre
+        threading.Thread(target=demana_nova, daemon=True).start()
+        return {'estat': 'sense', 'url': url}
+    if est == 'firma':   # la llave no lliga (ordinador copiat o clau perduda): ho ha d'autoritzar l'Oficina
+        demana_nova()
+        return {'estat': 'espera'}
+    if est in ('espera', 'rebutjat'):
+        return {'estat': est}
+    return {'estat': est, 'url': url}   # 'no' (ja no és terminal del programa) o sense connexió: l'entrada de sempre
+
+
+RENOVA = {'fil': None}
+
+
+def renova_en_marxa():
+    if RENOVA['fil'] is not None:
+        return
+
+    def bucle():
+        while True:
+            time.sleep(20 * 60)
+            e, clau = ESTAT_PASE, llegeix_clau()
+            if not clau or not e.get('th'):
+                continue
+            ts, n = int(time.time()) + e.get('desf', 0), secrets.token_hex(16)
+            r = post_json(e['web'] + 'erpweb/term_pase.php', {'a': 'renova', 'ter': e['ter'], 'ts': ts, 'n': n, 'th': e['th'],
+                                                             'sig': _signa(clau, 'renova|%s|%d|%s|%s' % (e['ter'], ts, n, e['th']))})
+            if r and r.get('estat') == 'ok':
+                e['fins'] = time.time() + 4 * 3600
+    RENOVA['fil'] = threading.Thread(target=bucle, daemon=True)
+    RENOVA['fil'].start()
+
+
+ESPERA_HTML = r"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>fleca360</title><style>
+body{font:20px Segoe UI,Arial,sans-serif;background:#f6f4ef;color:#000;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.c{background:#fff;border:2px solid #e3d3b8;border-radius:14px;padding:26px 32px;width:min(760px,92vw);text-align:center;box-shadow:0 8px 26px rgba(120,70,10,.15)}
+h1{color:#c94a05;font-size:30px;margin:0 0 12px}.mut{color:#555;font-size:16px}
+.dos{display:flex;justify-content:space-between;gap:60px;margin-top:22px}.dos button{flex:1;font:700 19px Segoe UI,Arial;padding:14px 0;border-radius:10px;cursor:pointer;color:#000}
+.a{background:#fff;border:2px solid #c9b48f}.s{background:#eee;border:2px solid #888}.t{background:#c8efc9;border:2px solid #2e9d3a}
+</style></head><body><div class="c">
+<h1 id="tit">🔒 Esperando a Oficina…</h1>
+<p id="txt">Este ordenador ha cambiado (o se ha copiado el programa a otro ordenador) y no puede entrar solo.<br>
+En Oficina sale arriba el aviso <b>«⚠ Aparells esperant autorització»</b>: tocarlo y decir <b>Sí</b>. Entonces este ordenador entra solo.</p>
+<p class="mut" id="m"></p>
+<button type="button" class="t" id="torna" hidden style="font:700 20px Segoe UI,Arial;padding:14px 24px;border-radius:10px;cursor:pointer;color:#000">📨 Volver a pedirlo a Oficina</button>
+<div class="dos"><button type="button" class="a" id="sense">Entrar con número de terminal</button><button type="button" class="s" id="sortir">✖ Salir</button></div>
+</div><script>
+function $(i) { return document.getElementById(i); }
+function api() { return window.pywebview && window.pywebview.api; }
+function pinta(r) {
+  if (!r) return;
+  if (r.url && (r.estat === 'ok' || r.estat === 'sense')) { location.href = r.url; return; }
+  if (r.estat === 'rebutjat') { $('tit').textContent = '⛔ Oficina no lo ha autorizado'; $('txt').textContent = 'Este ordenador no puede entrar solo. Si es un error, vuelve a pedirlo.'; $('torna').hidden = false; }
+  else { $('tit').textContent = '🔒 Esperando a Oficina…'; $('torna').hidden = true; }
+  $('m').textContent = 'Comprobado a las ' + new Date().toLocaleTimeString('es-ES');
+}
+function mira() { var a = api(); if (!a || !a.pase_mira) { setTimeout(mira, 300); return; } a.pase_mira().then(function (r) { pinta(r); if (!(r && r.url)) setTimeout(mira, 5000); }); }
+$('torna').onclick = function () { api().pase_torna().then(function (r) { pinta(r); }); };
+$('sense').onclick = function () { api().entrar_sense().then(function (u) { if (u) location.href = u; }); };
+$('sortir').onclick = function () { api().tancar(); };
+mira();
+</script></body></html>"""
+
+
 def domini_exe():
     """1.8 (l'usuari: «si entramos en cangirabent.es, solo un dominio, el que hemos entrado» · «por ejemplo cangirabent/install»):
     la web el dona amb el domini al nom (fleca360_cangirabent.es.exe, de https://cangirabent.es/install): aquest és el domini."""
@@ -716,9 +950,19 @@ def main():
     fora = getattr(sys, 'frozen', False) and os.path.normcase(os.path.abspath(sys.executable)) != os.path.normcase(INSTAL)
     instal = not urls and ('--instal' in args or not cfg.get('url') or fora)
     url = urls[0] if urls else (None if instal else cfg['url'])
+    # 1.16: SEGURETAT. Si aquest ordinador és un terminal del programa (terminal.json) i s'obre la seva web, primer el pase
+    html = INSTAL_HTML if instal else None
+    web, ter = str(cfg.get('web') or ''), (llegeix_json('terminal.json') or {}).get('ter')
+    if url and web and ter and url.lower().startswith(web.lower()):
+        ESTAT_PASE.update(web=web, ter=int(ter), url=url)
+        r = pase_prova()
+        if r.get('url'):
+            url = r['url']
+        elif r.get('estat') in ('espera', 'rebutjat'):
+            url, html = None, ESPERA_HTML
 
     api = Api()
-    w = FINESTRA = webview.create_window(titol(llegeix_lloc()), url, html=INSTAL_HTML if instal else None, js_api=api,
+    w = FINESTRA = webview.create_window(titol(llegeix_lloc()), url, html=html, js_api=api,
                               fullscreen=completa and not instal, width=1000 if instal else 1280, height=820 if instal else 800,
                               min_size=(800, 600), background_color='#FFFFFF')
     w.events.closed += tanca_visor   # 1.6: Alt+F4 a la caixa tanca també el visor
