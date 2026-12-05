@@ -372,6 +372,8 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 <button type="button" id="cmIns" title="<?= h(t('Inserir article')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#2e7d32" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Inserir article')) ?></span></button>
    <button type="button" id="cmCer" title="<?= h(t('Cercar l\'article de la línia triada (F2)')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="#1d56a5" stroke-width="2.6"/><path d="M14.6 14.6L21 21" stroke="#1d56a5" stroke-width="3.2" stroke-linecap="round"/></svg><span><?= h(t('Cercar')) ?></span></button>
    <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 12h16" stroke="#c62828" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Esborrar línia')) ?></span></button>
+   <?php // 2.435 (l'usuari: «seguim tot amb Intro fins a Acceptar») ?>
+   <button type="button" id="cmAcc" title="<?= h(t('Desar el compost')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="#2e7d32" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><?= h(t('Acceptar')) ?></span></button>
    <div class="cmll"><?= f_num('art_bl', 'Compost Nº Articles lliures', $f, 5) ?><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small></div></div>
   <style>.cmbox{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.cmbox>.cmesq{flex:0 1 560px;min-width:420px}.cmbox .rej.rejed{max-width:none;width:100%;height:max(190px,calc(100vh - 310px));overflow-y:auto}.cmbox .rej.rejed thead th{position:sticky;top:0;z-index:1}.cmbox .rej.rejed table{width:100%}
    .cmbox th:nth-child(1),.cmbox td:nth-child(1){width:11ch}.cmbox th:nth-child(3),.cmbox td:nth-child(3){width:11ch}.cmbox th:last-child,.cmbox td:last-child{width:4ch}
@@ -383,16 +385,39 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
   (function () {   // Inserir: cerca d'article a la primera línia buida (després es posa la quantitat); Esborrar: la línia triada (es treu en desar)
     var t = document.querySelector('#cm table.rej-ed'); if (!t) return; var tb = t.tBodies[0], sel = null;
     tb.addEventListener('focusin', function (e) { var tr = e.target.closest('tr'); if (!tr) return; if (sel) sel.classList.remove('cmsel'); sel = tr; tr.classList.add('cmsel'); });
-    document.getElementById('cmIns').onclick = function () {
-      var buida = [].filter.call(tb.rows, function (r) { var a = r.querySelector('input[name$="[art]"]'); return a && !a.value.trim() && !r.classList.contains('esb'); })[0];
-      if (!buida) return; var a = buida.querySelector('input[name$="[art]"]'), q = buida.querySelector('input[name$="[can]"]');
-      var fi = function () { a.removeEventListener('change', fi); if (a.value.trim() && q) { q.focus(); q.select(); } };
-      a.addEventListener('change', fi); a.focus(); if (window.erpCercaCamp) window.erpCercaCamp(a);
+    // 2.435 (l'usuari: «la icona d'inserir no funciona; al camp buit, un clic que deixi entrar codis, F2 per cercar, i seguim tot amb Intro
+    // fins a Acceptar»): Inserir porta al camp Art. de la primera línia buida (si no n'hi ha, una de nova) per ESCRIURE el codi; F2 = cercar.
+    // Intro: Art. → Quantitat → Art. de la línia següent; Intro a un Art. buit → Acceptar (desa).
+    var artDe = function (tr) { return tr && tr.querySelector('input[name$="[art]"]'); };
+    var buidaO = function () {
+      var b = [].filter.call(tb.rows, function (r) { var a = artDe(r); return a && !a.value.trim() && !r.classList.contains('esb'); })[0];
+      if (b) return b;
+      var n = tb.rows.length, ult = tb.rows[n - 1]; if (!ult) return null; b = ult.cloneNode(true); b.classList.remove('cmsel', 'esb');
+      var mx = 0; tb.querySelectorAll('[name]').forEach(function (e) { var m = /^cm\[(\d+)\]/.exec(e.name); if (m) mx = Math.max(mx, +m[1] + 1); });
+      b.querySelectorAll('input').forEach(function (i) { i.name = i.name.replace(/^cm\[\d+\]/, 'cm[' + mx + ']'); if (i.type !== 'checkbox') i.value = ''; });
+      var x = b.querySelector('label.k'); if (x) x.remove(); var nr = b.querySelector('td.nomref'); if (nr) nr.textContent = '';
+      tb.appendChild(b); return b;
     };
+    document.getElementById('cmIns').onclick = function () { var b = buidaO(); var a = artDe(b); if (a) { a.focus(); a.select(); a.scrollIntoView({block: 'nearest'}); } };
+    document.getElementById('cmAcc').onclick = function () {   // com la ✓ verda de la fitxa
+      var b = document.querySelector('button.fdesar[form="fitxa"]'); if (b) b.click(); else document.getElementById('fitxa').requestSubmit();
+    };
+    tb.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' || ev.ctrlKey || ev.altKey) return;
+      var e = ev.target, tr = e.closest && e.closest('tr'); if (!tr || tr.parentNode !== tb || e.tagName !== 'INPUT') return;
+      ev.preventDefault(); ev.stopPropagation();
+      if (/\[art\]$/.test(e.name)) {
+        if (!e.value.trim()) { document.getElementById('cmAcc').focus(); return; }   // codi buit: s'ha acabat → Acceptar
+        var q = tr.querySelector('input[name$="[can]"]'); if (q) { q.focus(); q.select(); }
+      } else if (/\[can\]$/.test(e.name)) {
+        var s = tr.nextElementSibling; while (s && s.classList.contains('esb')) s = s.nextElementSibling;
+        var a = artDe(s) || artDe(buidaO()); if (a) { a.focus(); a.select(); a.scrollIntoView({block: 'nearest'}); }
+      }
+    });
     document.getElementById('cmCer').onclick = function () {   // la lupa: canvia l'article de la línia triada (o en posa un a la primera buida)
       var tr = sel && sel.parentNode === tb && !sel.classList.contains('esb') ? sel : null;
-      if (!tr) { document.getElementById('cmIns').click(); return; }
-      var a = tr.querySelector('input[name$="[art]"]'), q = tr.querySelector('input[name$="[can]"]'); if (!a) return;
+      if (!tr) tr = buidaO();   // 2.435: sense línia triada, la cerca va a la primera línia buida
+      var a = tr && tr.querySelector('input[name$="[art]"]'), q = tr && tr.querySelector('input[name$="[can]"]'); if (!a) return;
       var fi = function () { a.removeEventListener('change', fi); if (q) { q.focus(); q.select(); } };
       a.addEventListener('change', fi); a.focus(); if (window.erpCercaCamp) window.erpCercaCamp(a);
     };
