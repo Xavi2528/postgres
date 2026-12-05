@@ -1270,8 +1270,8 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         enc_nota_tabla();
         $doc = (int)$mod['tpv_doc']; $pdo = db(); $pdo->beginTransaction();
         try {
-            ex('UPDATE t71enc SET tpv_cli = ?, tpv_fec = ?, tpv_nomc = ?, tpv_tot = ?, tpv_hor = ?, tpv_tel = ?, tpv_per = ?, tpv_ob = ?, tpv_dia = ?, ' . implode(' = ?, ', explode(', ', ENC_DES)) . ' = ? WHERE tpv_doc = ?',
-               array_merge([$cl ? (int)$cl['cli_cod'] : 1, $fecha, $nomc, $tot, $hora !== '' ? $hora : null, $tel !== '' ? $tel : null, $per, $ob, $dia], $obsC, [$doc]));
+            ex('UPDATE t71enc SET tpv_cli = ?, tpv_fec = ?, tpv_nomc = ?, tpv_tot = ?, tpv_hor = ?, tpv_tel = ?, tpv_per = ?, tpv_ob = ?, tpv_dia = ?, tpv_fecm = ?, tpv_horm = ?, ' . implode(' = ?, ', explode(', ', ENC_DES)) . ' = ? WHERE tpv_doc = ?',
+               array_merge([$cl ? (int)$cl['cli_cod'] : 1, $fecha, $nomc, $tot, $hora !== '' ? $hora : null, $tel !== '' ? $tel : null, $per, $ob, $dia, date('Y-m-d'), date('H:i')], $obsC, [$doc]));
             ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$doc]);
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -1302,8 +1302,9 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->beginTransaction();
         try {
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc')['m'] ?? 0) + 1;
-            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, " . ENC_DES . ", tpv_win, tpv_hor, tpv_tel, tpv_per, tpv_ob) VALUES (" . implode(',', array_fill(0, 26, '?')) . ")",
-               array_merge([$doc, $cl ? (int)$cl['cli_cod'] : 1, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), $nomc, $tot, $acu > 0 ? $acu : null, $dia], $obsC, [term_nom(), $hora !== '' ? $hora : null, $tel !== '' ? $tel : null, $per, $ob]));
+            // 4.05 (l'usuari: «als encàrrecs s'ha de posar quan s'han fet i per quan són»): tpv_fecc / tpv_horc = quan es fa (columnes de FACWIN)
+            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tot, tpv_efe, tpv_dia, " . ENC_DES . ", tpv_win, tpv_hor, tpv_tel, tpv_per, tpv_ob, tpv_fecc, tpv_horc) VALUES (" . implode(',', array_fill(0, 28, '?')) . ")",
+               array_merge([$doc, $cl ? (int)$cl['cli_cod'] : 1, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), $nomc, $tot, $acu > 0 ? $acu : null, $dia], $obsC, [term_nom(), $hora !== '' ? $hora : null, $tel !== '' ? $tel : null, $per, $ob, $hoy, date('H:i')]));
             foreach ($ls as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$doc, $k + 1, $fecha, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, $tar, $cl ? (int)$cl['cli_cod'] : 1, $hora !== '' ? $hora : null, $art['art_ven']]);
@@ -1510,8 +1511,8 @@ function plan_genera(int $dia, string $fecha, bool $nomesFes, bool $repetir, arr
             $r0 = $ls[0]; $hor = trim((string)$r0['tpv_hor']) !== '' ? (string)$r0['tpv_hor'] : null;
             $doc = (int)(q1('SELECT MAX(tpv_doc) m FROM t71enc')['m'] ?? 0) + 1;
             // tpv_cai / tpv_nom de l'encàrrec = qui el genera (no qui va fer la plantilla ni qui el cobrarà)
-            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_tra, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tel, tpv_tot, tpv_dia, tpv_win, tpv_hor) VALUES (?,?,?,?,?,?,?,?,?,'SI',?,?)",
-               [$doc, $cli, $tra, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), mb_substr($nom, 0, 25), mb_substr((string)($f['tel'] ?? ''), 0, 12) ?: null, round($tot, 2), term_nom(), $hor]);
+            ex("INSERT INTO t71enc (tpv_doc, tpv_cli, tpv_tra, tpv_fec, tpv_cai, tpv_nom, tpv_nomc, tpv_tel, tpv_tot, tpv_dia, tpv_win, tpv_hor, tpv_fecc, tpv_horc) VALUES (?,?,?,?,?,?,?,?,?,'SI',?,?,?,?)",
+               [$doc, $cli, $tra, $fecha, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 15), mb_substr($nom, 0, 25), mb_substr((string)($f['tel'] ?? ''), 0, 12) ?: null, round($tot, 2), term_nom(), $hor, date('Y-m-d'), date('H:i')]);
             foreach ($lin as $i => [$art, $des, $can, $pre, $imp, $tar, $gru])
                 ex('INSERT INTO t71encl (tpv_doc, tpv_num, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_tar, tpv_cli, tpv_tra, tpv_hor, tpv_gru) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$doc, $i + 1, $fecha, $art, $des, $can, $pre, $imp, $tar, $cli, $tra, $hor, $gru]);
