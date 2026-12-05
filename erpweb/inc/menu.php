@@ -298,12 +298,19 @@ function subcta_llargada(int $any): int {
     try { $r = q1('SELECT LENGTH(g_cod) l FROM subcta WHERE `any` = ? AND g_cod REGEXP ? GROUP BY LENGTH(g_cod) ORDER BY COUNT(*) DESC LIMIT 1', [$any, '^[0-9]+$']); if ($r && (int)$r['l'] >= 4) $l = (int)$r['l']; } catch (Throwable $e) {}
     return $_SESSION['subl'][$any] = $l;
 }
+/** 2.439: aspecte modern (galeta erp_aspecte, es canvia amb boto_aspecte()). */
+function aspecte_modern(): bool { return ($_COOKIE['erp_aspecte'] ?? '') === 'modern'; }
+/** Botó per passar d'aspecte clàssic a modern i tornar (només galeta + recarregar tot el programa). */
+function boto_aspecte(): string {
+    $m = aspecte_modern();
+    return '<button type="button" class="baspecte" title="' . h(t($m ? 'Tornar a l\'aspecte d\'abans' : 'Provar l\'aspecte modern')) . '" onclick="document.cookie=\'erp_aspecte=' . ($m ? 'classic' : 'modern') . ';path=/;max-age=31536000;SameSite=Lax\';(window.top||window).location.reload()">' . ($m ? '↩ ' . h(t('Aspecte clàssic')) : '✨ ' . h(t('Aspecte modern'))) . '</button>';
+}
 function html_inici(string $titulo, string $classe = ''): void {
     // translate="no" + notranslate: que Edge/Chrome no ofereixin traduir la pàgina (l'idioma el posa la fitxa de l'Empresa)
     echo '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">';
     $anyT = 0; if (!empty($_SESSION['ok'])) { try { $anyT = any_actual(); } catch (Throwable $e) {} }   // exercici de treball: erp.js avisa si un document és d'un altre any
     $subl = $anyT ? subcta_llargada($anyT) : 0;   // 1.64: dígits de les subcomptes (erp.js: 57*1 → 570000001)
-    echo '<title>' . h(t($titulo)) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . imp_script() . '</head><body' . ($classe ? ' class="' . $classe . '"' : '') . ($anyT ? ' data-any="' . $anyT . '"' : '') . ($subl ? ' data-subl="' . $subl . '"' : '') . '>';
+    echo '<title>' . h(t($titulo)) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . imp_script() . '</head><body' . (($cl = trim($classe . (aspecte_modern() ? ' modern' : ''))) !== '' ? ' class="' . $cl . '"' : '') . ($anyT ? ' data-any="' . $anyT . '"' : '') . ($subl ? ' data-subl="' . $subl . '"' : '') . '>';
 }
 /** Título (empresa - año), menús, barra de iconos y ejercicio. $target: dónde se abren las opciones ('pantalla' en el marco). */
 function capcalera(string $actual, string $target = '', string $p = ''): void {
