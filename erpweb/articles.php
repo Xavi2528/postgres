@@ -399,10 +399,26 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
       tb.appendChild(b); return b;
     };
     document.getElementById('cmAcc').onclick = function () {   // com la ✓ verda de la fitxa
+      var rep = [].map.call(tb.rows, artDe).filter(function (a) { return a && !a.closest('tr').classList.contains('esb') && repetit(a); })[0];
+      if (rep) { avisRep(rep, repetit(rep)); return; }   // 2.437: amb un article repetit no desa
       var b = document.querySelector('button[form="fitxa"][name="desar"],button[form="fitxa"][name="alta"]'); if (b) { b.dataset.directe = '1'; b.click(); }   // 2.436: també en un article NOU (botó «alta»; abans s'enviava sense desar i es perdia)
     };
+    // 2.437 (l'usuari: «a més ha de controlar que no hi hagi un article repetit»): en escriure'l ja avisa, l'esborra i torna al camp
+    // (el servidor també ho para en desar, però llavors es perdia el que s'havia escrit)
+    var repetit = function (a) {
+      var v = a.value.trim(); if (!v) return 0;
+      var n = 0; [].forEach.call(tb.rows, function (r, i) { var b = artDe(r); if (b && b !== a && !r.classList.contains('esb') && b.value.trim() === v && !n) n = i + 1; });
+      return n;
+    };
+    var avisRep = function (a, n) {
+      var tx = <?= json_encode(t('Aquest article ja hi és a la línia'), JSON_UNESCAPED_UNICODE) ?> + ' ' + n + ': ' + a.value.trim() + '.';
+      a.value = ''; var nr = a.closest('tr').querySelector('td.nomref'); if (nr) nr.textContent = '';
+      (window.erpPregunta ? window.erpPregunta(tx, true) : Promise.resolve(alert(tx))).then(function () { a.focus(); });
+    };
+    tb.addEventListener('change', function (ev) { var a = ev.target; if (!/\[art\]$/.test(a.name || '')) return; var n = repetit(a); if (n) avisRep(a, n); }, true);
     tb.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Enter' || ev.ctrlKey || ev.altKey) return;
+      if (/\[art\]$/.test(ev.target.name || '')) { var nr = repetit(ev.target); if (nr) { ev.preventDefault(); ev.stopPropagation(); avisRep(ev.target, nr); return; } }
       var e = ev.target, tr = e.closest && e.closest('tr'); if (!tr || tr.parentNode !== tb || e.tagName !== 'INPUT') return;
       ev.preventDefault(); ev.stopPropagation();
       if (/\[art\]$/.test(e.name)) {
