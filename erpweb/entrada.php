@@ -380,5 +380,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
 })();
 </script>
 <?php // 2.431 (l'usuari: «fer l'entrada per a Android»): en un Android, el service worker de l'app fleca360 (perquè el Chrome la deixi instal·lar) ?>
+<script>(function () { let m = null; try { m = sessionStorage.getItem('tpv_fora'); sessionStorage.removeItem('tpv_fora'); } catch (e) {} if (!m) return;   // 2.433: la caixa que l'Oficina ha tret (tpvweb/caja.php)
+  const d = document.createElement('div'); d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9999;background:#fff3cd;color:#000;border:2px solid #c98a00;border-radius:10px;padding:12px 18px;font:700 18px system-ui,sans-serif;box-shadow:0 4px 16px #0004;max-width:92vw;text-align:center';
+  d.textContent = '🔒 ' + m; d.onclick = () => d.remove(); document.body.appendChild(d); setTimeout(() => d.remove(), 30000); })();</script>
 <script>if (/Android/i.test(navigator.userAgent) && 'serviceWorker' in navigator) navigator.serviceWorker.register('../app-sw.js', {scope: '../'}).catch(function () {});</script>
 <script src="assets/erp.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script></body></html>
