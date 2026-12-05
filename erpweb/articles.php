@@ -161,21 +161,19 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
   <fieldset class="artde"><legend><?= h(t('Article de')) ?></legend><?= f_chk('art_tip', 'Venda', $f) ?><?= f_chk('art_tipc', 'Compra', $f) ?><?= f_chk('art_tie', 'Caixa', $f) ?></fieldset>
   <?= f_sel('art_iva', 'IVA', $f, $ivas) ?>
   <?= f_dat('art_baj', 'Data Baixa', $f) ?>
+<?php // 2.443 (l'usuari: «el menú de abajo sube dos líneas, enderézalo todo»): les fletxes i l'aspecte, dins la 3a columna (hi ha lloc): cap línia de més ?>
+  <div class="navega">
+   <?= $ant !== null ? '<a href="articles.php?c=' . (int)$ant . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 30) . '</a>' : '<span class="off">' . icona_f('ant', 30) . '</span>' ?>
+   <?= $seg !== null ? '<a href="articles.php?c=' . (int)$seg . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 30) . '</a>' : '<span class="off">' . icona_f('seg', 30) . '</span>' ?>
+   <?= boto_aspecte() /* 2.439: mostra de l'aspecte modern */ ?>
+  </div>
  </div>
 <?php // 2.438 (l'usuari: «en la ficha del artículo nos falta la imagen»): es veu la imatge del camp Imatge (Dades Caixa), es tria de la galeria o es puja del PC ?>
  <div class="artimg">
   <div class="aiv" id="aiV" title="<?= h(t('Triar imatge')) ?>"></div>
-  <div class="aid">
   <div class="aib"><button type="button" id="aiTria">🖼 <?= h(t('Triar imatge')) ?></button>
    <label class="aibt">📷 <?= h(t('Del PC')) ?><input type="file" id="aiPc" accept="image/*,.bmp" hidden></label>
    <button type="button" id="aiTreu" title="<?= h(t('Treure la imatge')) ?>">✕ <?= h(t('Treure')) ?></button></div>
-<?php // 2.440 (l'usuari: «no puede haber pantalla de desplazamiento»): les fletxes van al costat de la imatge, no en una línia de més ?>
- <div class="navega">
-  <?= $ant !== null ? '<a href="articles.php?c=' . (int)$ant . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 34) . '</a>' : '<span class="off">' . icona_f('ant', 34) . '</span>' ?>
-  <?= $seg !== null ? '<a href="articles.php?c=' . (int)$seg . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 34) . '</a>' : '<span class="off">' . icona_f('seg', 34) . '</span>' ?>
-  <?= boto_aspecte() /* 2.439: mostra de l'aspecte modern */ ?>
- </div>
-  </div>
  </div>
 <?php else: ?>
  </div>
@@ -585,11 +583,13 @@ document.addEventListener('DOMContentLoaded', function () {
 <?php endif; ?>
 <?php if ($f): ?>
 <style>
-.artimg{display:flex;align-items:flex-start;gap:8px}
-.artimg .aid{display:flex;flex-direction:column;gap:4px}.artimg .aid .aib{flex-direction:column;align-items:stretch}.artimg .aid .navega{padding-top:0;gap:6px;flex-wrap:wrap;max-width:190px}
-.artimg .aiv{width:120px;height:92px;border:1px solid #aaa;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#888;font-size:12px;text-align:center;overflow:hidden}
-.artimg .aiv img{max-width:116px;max-height:88px;object-fit:contain}
-.artimg .aib{display:flex;gap:4px}.artimg .aib button,.artimg .aibt{padding:3px 7px;border:1px solid #9fb3d6;border-radius:5px;background:#fff;cursor:pointer;font-size:12px;color:#000}
+.artimg{display:flex;align-items:flex-start;gap:6px}
+.artimg .aiv{width:84px;height:64px;border:1px solid #aaa;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#888;font-size:11px;text-align:center;overflow:hidden}
+.artimg .aiv img{max-width:80px;max-height:60px;object-fit:contain}
+.artimg .aib{display:flex;flex-direction:column;gap:3px}.artimg .aib button,.artimg .aibt{padding:2px 7px;border:1px solid #9fb3d6;border-radius:5px;background:#fff!important;cursor:pointer;font-size:12px;color:#000!important;white-space:nowrap;text-align:left}
+.acap .col .navega{padding-top:4px;gap:8px}
+/* 2.443: l'apartat General no ha de fer barra de costat: els rètols de Fórmula, amples com cal (no 13em) */
+.gen fieldset.formula label.c{grid-template-columns:auto auto}
 #aiPop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;display:flex;align-items:center;justify-content:center}#aiPop[hidden]{display:none}
 #aiPop .caixa{background:#fff;border-radius:8px;width:calc(100% - 40px);max-width:1000px;height:80vh;display:flex;flex-direction:column}
 #aiPop .cap{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #ddd}#aiPop iframe{flex:1;border:0}

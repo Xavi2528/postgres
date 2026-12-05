@@ -771,3 +771,14 @@
   try { if (window.top !== window) return; } catch (e) { return; }
   setInterval(function () { fetch('viu.php', { credentials: 'same-origin', cache: 'no-store' }).catch(function () {}); }, 10 * 60 * 1000);
 })();
+// 2.443 (aspecte modern): la columna d'icones s'obre amb el nom de cada icona si el ratolí s'hi queda mig segon; es tanca en sortir-ne.
+// Sense animacions (feien taques en repintar). A la pantalla tàctil no s'obre.
+(function () {
+  if (!document.body || !document.body.classList.contains('modern') || !(window.matchMedia && matchMedia('(hover:hover)').matches)) return;
+  document.querySelectorAll('.finestra > .feines').forEach(function (c) {
+    var tm = 0;
+    c.addEventListener('mouseenter', function () { clearTimeout(tm); tm = setTimeout(function () { c.classList.add('obre'); }, 500); });
+    c.addEventListener('mouseleave', function () { clearTimeout(tm); c.classList.remove('obre'); });
+    c.addEventListener('click', function () { clearTimeout(tm); c.classList.remove('obre'); });
+  });
+})();
