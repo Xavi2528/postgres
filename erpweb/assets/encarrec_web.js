@@ -118,28 +118,24 @@
         est.arts[a.a] = a; est.gi[a.a] = gi;
         if (!a.ok && est.q[a.a]) delete est.q[a.a];
         var q = est.q[a.a] || 0;
-        h += '<button type="button" class="art' + (!a.ok ? ' no' : '') + (q ? ' te' : '') + '"' + (a.ok ? ' data-a="' + a.a + '"' : ' disabled') + '>' + (q ? '<span class="badge">' + q + '</span>' : '')
-          + '<span class="foto">' + foto(a, gi) + '</span><span class="tx"><span class="nm">' + esc(a.n) + '</span><span class="pr">' + (a.p != null ? e2(a.p) : '') + '</span>'
-          + (!a.ok ? '<span class="m">' + esc(a.m) + '</span>' : (a.q != null ? '<span class="q">En queden ' + a.q + '</span>' : '')) + '</span></button>';
+        var pot = a.ok && (a.q == null || q < a.q);
+        // 2.420 (l'usuari: «la quantitat fes-ho com abans a la part baixa de la icona, sense entrar a la icona»): − n + a sota; tocar la foto = una més
+        h += '<div class="art' + (!a.ok ? ' no' : '') + (q ? ' te' : '') + '">' + (q ? '<span class="badge">' + q + '</span>' : '')
+          + '<button type="button" class="foto"' + (pot ? ' data-p="' + a.a + '"' : ' tabindex="-1"') + ' aria-label="Afegir ' + esc(a.n) + '">' + foto(a, gi) + '</button>'
+          + '<div class="tx"><span class="nm">' + esc(a.n) + '</span><span class="pr">' + (a.p != null ? e2(a.p) : '') + '</span>'
+          + (!a.ok ? '<span class="m">' + esc(a.m) + '</span>' : (a.q != null ? '<span class="q">En queden ' + a.q + '</span>' : '')) + '</div>'
+          + '<div class="qty"><button type="button" data-m="' + a.a + '"' + (!a.ok || !q ? ' disabled' : '') + ' aria-label="Treure">−</button><b>' + q + '</b>'
+          + '<button type="button" data-p="' + a.a + '"' + (!pot ? ' disabled' : '') + ' aria-label="Afegir">+</button></div></div>';
       });
       h += '</div></div>';
     });
     $('grups').innerHTML = h || '<p class="avis">Aquest dia no hi ha articles. Tria un altre dia.</p>';
     peu();
   }
-  var fa = null, fqv = 0;
-  function finestra(k) {
-    var a = est.arts[k]; if (!a) return; fa = a; fqv = est.q[k] || 1;
-    $('ffoto').innerHTML = foto(a, est.gi[k] || 0); $('fnm').textContent = a.n; $('fpr').textContent = a.p != null ? e2(a.p) : '';
-    $('fq2').textContent = a.q != null ? 'En queden ' + a.q : ''; fqPinta(); $('full').hidden = false;
-  }
-  function fqPinta() { $('fq').textContent = fqv; $('fmen').disabled = fqv <= 0; $('fmes').disabled = fa && fa.q != null && fqv >= fa.q; }
-  $('grups').addEventListener('click', function (ev) { var b = ev.target.closest('[data-a]'); if (b) finestra(b.dataset.a); });
-  $('fmes').onclick = function () { if (fqv < 99) fqv++; fqPinta(); };
-  $('fmen').onclick = function () { if (fqv > 0) fqv--; fqPinta(); };
-  $('fno').onclick = function () { $('full').hidden = true; };
-  $('full').addEventListener('click', function (ev) { if (ev.target === this) this.hidden = true; });
-  $('fok').onclick = function () { if (fa) { if (fqv > 0) est.q[fa.a] = fqv; else delete est.q[fa.a]; } $('full').hidden = true; pintaArts(); };
+  $('grups').addEventListener('click', function (ev) {
+    var p = ev.target.closest('[data-p]'), m = ev.target.closest('[data-m]'); if (!p && !m) return;
+    var k = (p || m).dataset[p ? 'p' : 'm']; est.q[k] = Math.max(0, (est.q[k] || 0) + (p ? 1 : -1)); if (!est.q[k]) delete est.q[k]; pintaArts();
+  });
 
   // ⑥ tiquet amb el total i com es paga
   function limit() {

@@ -1037,9 +1037,23 @@ async function abreEnc() {
   const nous = encWNous.slice();
   if (nous.length) {
     // es mostren, es marquen com a mirats (amb qui atén) i la llista va al dia del primer, amb ell triat i en verd
+    // 4.09 (l'usuari: «quan es mira l'encàrrec de l'avís per web ha de sortir l'encàrrec complet i demanar si s'imprimeix»): un per un,
+    // l'encàrrec sencer (client, telèfon, dia i hora, línies, total, observacions) i «🖨 IMPRIMIR?»
     const dm = s => String(s || '').slice(0, 10).split('-').reverse().join('/');
-    await avisVerd('🌐 ' + (nous.length === 1 ? 'ENCÀRREC NOU PER INTERNET' : nous.length + ' ENCÀRRECS NOUS PER INTERNET') + '\n\n'
-      + nous.map(e => 'Nº ' + e.doc + ' · ' + (e.n || '') + '\nper al ' + dm(e.f) + (e.h ? ' a les ' + e.h : '') + ' · ' + es(+e.t) + ' €').join('\n\n'));
+    for (let i = 0; i < nous.length; i++) {
+      const w = nous[i]; let e = null, l = [];
+      try { const j = await api('enc_dia', '&doc=' + w.doc); e = j && j.l ? j.l.find(x => +x.doc === +w.doc) : null; } catch (x) {}
+      try { l = (await api('enc_lin', '&doc=' + w.doc)) || []; } catch (x) {}
+      e = e || w;
+      const t = '🌐 ENCÀRREC PER INTERNET' + (nous.length > 1 ? ' (' + (i + 1) + ' de ' + nous.length + ')' : '') + '\nNº ' + w.doc + ' · ' + (e.n || w.n || '') + (e.tel ? ' · 📞 ' + e.tel : '')
+        + '\nper al ' + dm(e.f || w.f) + ((e.h || w.h) ? ' a les ' + (e.h || w.h) : '') + '\n\n'
+        + l.map(x => (+x.can) + ' × ' + (x.d || '') + '   ' + es(+x.imp) + (x.nota ? '\n   ✎ ' + x.nota : '')).join('\n')
+        + '\n\nTOTAL ' + es(+(e.t ?? w.t)) + ' €' + (e.obs ? '\n' + e.obs : '') + '\n\n🖨 IMPRIMIR-LO?';
+      const ed = $('dlgTxt'), s = ed.style.cssText;
+      ed.style.cssText = 'white-space:pre-line;font-size:22px;line-height:1.3;color:#000;background:#c8f7d0;border:4px solid #1fbf3a;border-radius:10px;padding:14px;text-align:left;margin:10px 0 20px;max-height:60vh;overflow:auto';
+      const imp = await dlg(t, {ok: '🖨 SÍ, IMPRIMIR', no: 'NO'}); ed.style.cssText = s;
+      if (imp) await encImprimir([+w.doc]);
+    }
     nous.forEach(e => encWVistos.add(+e.doc));
     try { await apiPost('encw_vist', {docs: nous.map(e => ({any: +e.any, doc: +e.doc})), cajero: cajero.n || cajero.c}); } catch (e) {}
     encWNous = []; $('btnEnc').classList.remove('encparpa'); $('encW').textContent = '';

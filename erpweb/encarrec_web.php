@@ -119,7 +119,7 @@ header('Cache-Control: no-store');
     <input class="parany" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="mut">Si poses l'email, t'hi enviarem l'encàrrec. Les dades només serveixen per a l'encàrrec.</p></section>
   <section class="pas" data-p="5" hidden><h2><span class="num">🥐</span>Què vols?</h2>
-    <p class="mut">Toca un article i posa'n quants en vols.</p><div id="grups"></div></section>
+    <p class="mut">Toca la foto o el + per posar-ne més.</p><div id="grups"></div></section>
   <section class="pas" data-p="6" hidden><h2><span class="num">🧾</span>El teu encàrrec</h2><div id="tiq"></div>
     <h2 style="margin-top:16px"><span class="num">💶</span>Com el pagaràs?</h2><div class="rajoles" id="paga"></div>
     <p class="lim2" id="lim"></p></section>
@@ -130,10 +130,6 @@ header('Cache-Control: no-store');
 <div class="peu" id="peu"><button type="button" class="enr" id="enr" aria-label="Enrere">◀</button>
   <div class="cis"><span class="ic">🛒<span class="n" id="ncis" hidden>0</span></span><span class="t" id="tot">0,00 €</span></div>
   <button type="button" class="gran" id="seg" disabled>Següent ▶</button></div>
-<div class="full" id="full" hidden><div class="fitxa" role="dialog" aria-modal="true">
-  <div class="foto" id="ffoto"></div><div class="fnm" id="fnm"></div><div class="fpr" id="fpr"></div><div class="fq" id="fq2"></div>
-  <div class="qty gr"><button type="button" id="fmen" aria-label="Menys">−</button><b id="fq">1</b><button type="button" id="fmes" aria-label="Més">+</button></div>
-  <div class="fbt"><button type="button" class="nob" id="fno">✖ Tancar</button><button type="button" class="gran" id="fok">✔ D'acord</button></div></div></div>
 <script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova, 'bot' => max(0, (int)($_GET['botiga'] ?? 0)), 'biz' => $ambBizum, 'dpag' => BW_DIES_PAGAR], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= h($dir) ?>/assets/encarrec_web.js?v=<?= $v ?>"></script>
 <?php endif; ?>
