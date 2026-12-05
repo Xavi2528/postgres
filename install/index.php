@@ -9,6 +9,10 @@ $dom = (string)preg_replace('/^www\./', '', $dom);
 if (!preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/', $dom)) $dom = '';
 $desc = __DIR__ . '/../erpweb/descarregues/';
 $h = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+// ERP 2.431 (05/12/2026, l'usuari: «fer l'entrada per a Android» · «i demanarà terminal i contrasenya»): en un Android, /install no dona
+// l'.exe: instal·la l'APP fleca360 (app.webmanifest a l'arrel, icona a la pantalla d'inici, pantalla completa) que obre erpweb/entrada.php
+// (Terminal + Contrasenya amb el teclat numèric; el número de terminal queda recordat). ?w=1 = la pàgina de Windows igualment.
+if (preg_match('/Android/i', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')) && empty($_GET['w'])) { require __DIR__ . '/android.php'; exit; }
 ?><!doctype html>
 <html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Instalar fleca360 · <?= $h($dom) ?></title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2" sizes="any">

@@ -178,7 +178,7 @@ if ($fitxa) {
 }
 $esWin = stripos((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'Windows') !== false;
 ?><!doctype html><html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Entrada - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?>
+<title>Entrada - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= str_replace('href="manifest.webmanifest"', 'href="../app.webmanifest"', ERP_APP_HEAD) /* 2.431: l'app fleca360 per a Android (tota la web) */ ?>
 <style>
 body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;background:#f6f4ef;padding:14px;box-sizing:border-box}
 .entbox{background:#fff;border:2px solid #e3d3b8;border-radius:12px;box-shadow:0 8px 26px rgba(120,70,10,.15);padding:18px 22px;width:min(760px,98vw);box-sizing:border-box}
@@ -379,4 +379,6 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
   document.querySelectorAll('form[method=post]').forEach(function (f) { var i = document.createElement('input'); i.type = 'hidden'; i.name = 'pant'; i.value = tx; f.appendChild(i); });
 })();
 </script>
+<?php // 2.431 (l'usuari: «fer l'entrada per a Android»): en un Android, el service worker de l'app fleca360 (perquè el Chrome la deixi instal·lar) ?>
+<script>if (/Android/i.test(navigator.userAgent) && 'serviceWorker' in navigator) navigator.serviceWorker.register('../app-sw.js', {scope: '../'}).catch(function () {});</script>
 <script src="assets/erp.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script></body></html>
