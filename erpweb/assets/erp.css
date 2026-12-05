@@ -883,46 +883,46 @@ body.marc.obert #busuari,body.marc.obert #tancar{opacity:.45;cursor:not-allowed}
 
 /* 2.439 (05/12/2026, l'usuari: «que las pantallas se vieran más modernas» → «ok perfecto» a una mostra amb interruptor):
    aspecte modern = classe body.modern (galeta erp_aspecte=modern, per navegador). Només canvia l'aspecte; el clàssic no es toca.
-   Lletres sempre negres (norma). Primer s'ha fet pensant en la fitxa de l'Article, però val per a totes les pantalles. */
+   Lletres sempre negres (norma). 2.440 (l'usuari: «no puede haber pantalla de desplazamiento»): tan compacte com el clàssic, mateixes alçades. Primer s'ha fet pensant en la fitxa de l'Article, però val per a totes les pantalles. */
 body.modern{--bg:#f3f4f7;--work:#eceef3;--line:#e1e4ea;font-family:"Segoe UI Variable","Segoe UI",system-ui,Roboto,Arial,sans-serif}
 body.modern main{background:var(--work)}
 body.modern .finestra{background:#f7f8fb;border:0;border-radius:14px;box-shadow:0 6px 24px rgba(20,30,60,.10),0 1px 3px rgba(20,30,60,.08);font-size:14px;overflow:hidden}
-body.modern .ftitol{background:#fff;border-bottom:1px solid #e6e8ee;padding:8px 10px 8px 14px;border-radius:0;font-size:15px}
+body.modern .ftitol{background:#fff;border-bottom:1px solid #e6e8ee;padding:3px 6px 3px 12px;border-radius:0;font-size:14px}
 body.modern .ftitol b{font-weight:700;letter-spacing:.2px}
-body.modern .ftancar{width:30px;height:30px;border-radius:50%;background:#f1f2f5;border:0}
+body.modern .ftancar{width:26px;height:22px;border-radius:50%;background:#f1f2f5;border:0}
 body.modern .ftancar svg{stroke:#000}
 body.modern .ftancar:hover{background:#ffd9d2}
-body.modern .feines{background:#fff;border-bottom:1px solid #e6e8ee;padding:6px 10px;gap:4px}
-body.modern .fb{border-radius:10px;width:58px;height:44px}
+body.modern .feines{background:#fff;border-bottom:1px solid #e6e8ee;padding:3px 6px;gap:2px}
+body.modern .fb{border-radius:8px}
 body.modern a.fb:hover,body.modern button.fb:hover{background:#eef3ff;border-color:transparent}
 body.modern .fsep{background:#e6e8ee}
-body.modern .fcos{padding:14px 16px}
-body.modern .finestra input,body.modern .finestra select,body.modern .finestra textarea{padding:5px 8px;font-size:14px;border:1px solid #d5d9e2;border-radius:8px;background:#fff;color:#000;transition:border-color .15s,box-shadow .15s}
+body.modern .fcos{padding:8px 10px}
+body.modern .finestra input,body.modern .finestra select,body.modern .finestra textarea{padding:1px 6px;font-size:13px;border:1px solid #d5d9e2;border-radius:6px;background:#fff;color:#000;transition:border-color .15s,box-shadow .15s}
 body.modern .finestra input[readonly]{background:#f1f2f5}
 body.modern .finestra input:focus,body.modern .finestra select:focus,body.modern .finestra textarea:focus{outline:0;border-color:#5b8def;box-shadow:0 0 0 3px rgba(91,141,239,.22)}
-body.modern .finestra input[type=checkbox],body.modern .finestra input[type=radio]{accent-color:#3a6fd8;width:16px;height:16px;padding:0;box-shadow:none}
-body.modern .finestra label.c{gap:8px;margin:3px 0}
+body.modern .finestra input[type=checkbox],body.modern .finestra input[type=radio]{accent-color:#3a6fd8;width:14px;height:14px;padding:0;box-shadow:none}
+body.modern .finestra label.c{gap:6px;margin:1px 0}
 body.modern .finestra label.c span{color:#4a4f5a;font-size:13px}
-body.modern .finestra fieldset{border:1px solid #e1e4ea;border-radius:10px;padding:6px 12px;margin:4px 0;background:#fff}
+body.modern .finestra fieldset{border:1px solid #e1e4ea;border-radius:8px;padding:2px 10px;margin:2px 0;background:#fff}
 body.modern .finestra legend{font-size:12px;font-weight:700;color:#000;padding:0 6px}
 /* capçalera de la fitxa (Article…) com una targeta */
-body.modern .acap{background:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 1px 3px rgba(20,30,60,.06);gap:6px 36px}
+body.modern .acap{background:#fff;border-radius:10px;padding:1px 10px;box-shadow:0 1px 3px rgba(20,30,60,.06);gap:6px 36px}
 /* carpetes: els mateixos colors, en forma de pastilla */
-body.modern .finestra .pestanyes{margin:14px 0 0;gap:6px;border-bottom:0;padding:0 2px 8px}
-body.modern .pestanyes button{border-radius:999px!important;border-width:1px!important;padding:6px 14px!important;font-size:13px;font-weight:600}
+body.modern .finestra .pestanyes{margin:6px 0 0;gap:4px;border-bottom:0;padding:0 2px 5px}
+body.modern .pestanyes button{border-radius:999px!important;border-width:1px!important;padding:2px 11px!important;font-size:13px;font-weight:600}
 body.modern .pestanyes button[aria-selected="true"]{border-top-width:1px!important;box-shadow:0 0 0 2px var(--pf),0 2px 6px rgba(0,0,0,.12);top:0}
-body.modern .pest{background:#fff;border:0;border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(20,30,60,.06)}
+body.modern .pest{background:#fff;border:0;border-radius:10px;padding:8px 10px;box-shadow:0 1px 3px rgba(20,30,60,.06)}
 /* rejilles */
 body.modern .rej{border:1px solid #e6e8ee;border-radius:10px;background:#fff}
-body.modern .rej th{background:#f1f3f8;color:#000;font-weight:700;padding:7px 8px;border-bottom:1px solid #e1e4ea}
-body.modern .rej td{padding:5px 8px;border-top:1px solid #f0f1f4}
+body.modern .rej th{background:#f1f3f8;color:#000;font-weight:700;padding:4px 6px;border-bottom:1px solid #e1e4ea}
+body.modern .rej td{padding:2px 6px;border-top:1px solid #f0f1f4}
 body.modern .rej tbody tr:hover td{background:#f6f9ff}
 body.modern .rej input{border:0!important;box-shadow:none!important;background:transparent!important;padding:3px 4px!important}
 body.modern .rej input:focus{background:#eef3ff!important;border-radius:6px}
 /* botons */
 body.modern button:not(.fb):not(.ftancar):not([role=tab]),body.modern .btn{border-radius:8px}
-body.modern .artimg .aiv{width:150px;height:116px;border:0;border-radius:12px;background:#f1f2f5;box-shadow:inset 0 0 0 1px #e1e4ea}
-body.modern .artimg .aiv img{max-width:146px;max-height:112px}
+body.modern .artimg .aiv{width:120px;height:92px;border:0;border-radius:12px;background:#f1f2f5;box-shadow:inset 0 0 0 1px #e1e4ea}
+body.modern .artimg .aiv img{max-width:116px;max-height:88px}
 body.modern .artimg .aib button,body.modern .artimg .aibt{border-radius:999px;border-color:#d5d9e2}
 /* interruptor */
 .baspecte{padding:4px 10px;border:1px solid #c9b6f2!important;border-radius:999px!important;background:#efe8ff!important;color:#000!important;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}

@@ -165,14 +165,17 @@ finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi,
 <?php // 2.438 (l'usuari: «en la ficha del artículo nos falta la imagen»): es veu la imatge del camp Imatge (Dades Caixa), es tria de la galeria o es puja del PC ?>
  <div class="artimg">
   <div class="aiv" id="aiV" title="<?= h(t('Triar imatge')) ?>"></div>
+  <div class="aid">
   <div class="aib"><button type="button" id="aiTria">🖼 <?= h(t('Triar imatge')) ?></button>
    <label class="aibt">📷 <?= h(t('Del PC')) ?><input type="file" id="aiPc" accept="image/*,.bmp" hidden></label>
-   <button type="button" id="aiTreu" title="<?= h(t('Treure la imatge')) ?>">✕</button></div>
- </div>
+   <button type="button" id="aiTreu" title="<?= h(t('Treure la imatge')) ?>">✕ <?= h(t('Treure')) ?></button></div>
+<?php // 2.440 (l'usuari: «no puede haber pantalla de desplazamiento»): les fletxes van al costat de la imatge, no en una línia de més ?>
  <div class="navega">
   <?= $ant !== null ? '<a href="articles.php?c=' . (int)$ant . '" title="' . h(t('Anterior')) . '">' . icona_f('ant', 34) . '</a>' : '<span class="off">' . icona_f('ant', 34) . '</span>' ?>
   <?= $seg !== null ? '<a href="articles.php?c=' . (int)$seg . '" title="' . h(t('Següent')) . '">' . icona_f('seg', 34) . '</a>' : '<span class="off">' . icona_f('seg', 34) . '</span>' ?>
   <?= boto_aspecte() /* 2.439: mostra de l'aspecte modern */ ?>
+ </div>
+  </div>
  </div>
 <?php else: ?>
  </div>
@@ -582,9 +585,10 @@ document.addEventListener('DOMContentLoaded', function () {
 <?php endif; ?>
 <?php if ($f): ?>
 <style>
-.artimg{display:flex;flex-direction:column;align-items:center;gap:4px}
-.artimg .aiv{width:130px;height:100px;border:1px solid #aaa;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#888;font-size:12px;text-align:center;overflow:hidden}
-.artimg .aiv img{max-width:126px;max-height:96px;object-fit:contain}
+.artimg{display:flex;align-items:flex-start;gap:8px}
+.artimg .aid{display:flex;flex-direction:column;gap:4px}.artimg .aid .aib{flex-direction:column;align-items:stretch}.artimg .aid .navega{padding-top:0;gap:6px;flex-wrap:wrap;max-width:190px}
+.artimg .aiv{width:120px;height:92px;border:1px solid #aaa;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#888;font-size:12px;text-align:center;overflow:hidden}
+.artimg .aiv img{max-width:116px;max-height:88px;object-fit:contain}
 .artimg .aib{display:flex;gap:4px}.artimg .aib button,.artimg .aibt{padding:3px 7px;border:1px solid #9fb3d6;border-radius:5px;background:#fff;cursor:pointer;font-size:12px;color:#000}
 #aiPop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;display:flex;align-items:center;justify-content:center}#aiPop[hidden]{display:none}
 #aiPop .caixa{background:#fff;border-radius:8px;width:calc(100% - 40px);max-width:1000px;height:80vh;display:flex;flex-direction:column}
