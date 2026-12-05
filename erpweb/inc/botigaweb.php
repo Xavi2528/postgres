@@ -240,12 +240,12 @@ function bw_email_enc(string $a, array $r): bool {
         . '<div style="max-width:560px;margin:0 auto;padding:16px"><div style="background:#f39a4b;color:#000;border-radius:14px;padding:14px 16px;font-size:20px;font-weight:bold">🥐 ' . $hh($nomEmp) . '</div>'
         . '<div style="background:#fff;border:2px solid #2f8a3e;border-radius:14px;padding:16px;margin-top:12px">'
         . '<h2 style="margin:0 0 8px;color:#2c7a3a">✅ Encàrrec nº ' . $hh($r['doc']) . '</h2>'
+        . bw_barres_html('ENC' . (int)$r['doc'])   // 2.446 (l'usuari: «debajo del número de encargo» / «cuando lo envías por email ya tendría que tener el código»)
         . '<p>Hola ' . $hh($r['nom']) . ', hem rebut el teu encàrrec.</p>'
         . '<p>🏪 <b>' . $hh($r['botiga']) . '</b><br>📅 Recollida: <b>' . $hh($r['dia']) . '</b>' . ($r['hora'] !== '' ? ' · 🕒 ' . $hh($r['hora']) : '') . '</p>'
         . '<table style="border-collapse:collapse;width:100%">' . $files . '<tr><td style="padding:6px 4px"><b>Total</b></td><td style="padding:6px 4px;text-align:right"><b>' . $hh($r['total']) . ' €</b></td></tr></table>'
         . ($r['obs'] !== '' ? '<p>✏️ ' . nl2br($hh($r['obs'])) . '</p>' : '')
-        . $paga . '<p>' . $hh(BW_TXT_MODIF) . '</p><p>Recull-lo dient el teu nom o el número d\'encàrrec, o ensenya aquest codi a la botiga:</p>'
-        . bw_barres_html('ENC' . (int)$r['doc']) . '</div></div></body></html>';
+        . $paga . '<p>' . $hh(BW_TXT_MODIF) . '</p><p>Recull-lo dient el teu nom o el número d\'encàrrec, o ensenya el codi de barres de dalt a la botiga.</p></div></div></body></html>';
     $titol = 'Encàrrec nº ' . $r['doc'] . ' · ' . $nomEmp;
     $e = bw_envia_mail($a, $titol, $html, $nomEmp, $de, $resp);
     if ($e !== '') error_log('botigaweb email: encàrrec ' . $r['doc'] . ': ' . $e);
@@ -260,7 +260,7 @@ function bw_barres_html(string $txt): string {
     $s = 104; for ($i = 1; $i < count($v); $i++) $s += $v[$i] * $i; $v[] = $s % 103;
     $pat = implode('', array_map(fn($x) => $P[$x], $v)) . '2331112';
     $td = '<td width="20" style="width:20px;background:#fff"></td>';
-    for ($i = 0; $i < strlen($pat); $i++) { $w = 2 * (int)$pat[$i]; $c = $i % 2 === 0 ? '#000000' : '#ffffff'; $td .= '<td width="' . $w . '" bgcolor="' . $c . '" style="width:' . $w . 'px;min-width:' . $w . 'px;height:64px;padding:0;background:' . $c . '"></td>'; }
+    for ($i = 0; $i < strlen($pat); $i++) { $w = 2 * (int)$pat[$i]; $c = $i % 2 === 0 ? '#000000' : '#ffffff'; $td .= '<td width="' . $w . '" bgcolor="' . $c . '" height="64" style="width:' . $w . 'px;min-width:' . $w . 'px;max-width:' . $w . 'px;height:64px;padding:0;font-size:0;line-height:0;background:' . $c . '"></td>'; }
     $td .= '<td width="20" style="width:20px;background:#fff"></td>';
     return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:8px auto 0;background:#fff"><tr>' . $td . '</tr></table>'
          . '<p style="text-align:center;margin:4px 0 0;font:16px monospace;letter-spacing:3px">' . htmlspecialchars($txt, ENT_QUOTES, 'UTF-8') . '</p>';
