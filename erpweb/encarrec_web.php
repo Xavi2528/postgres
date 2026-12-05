@@ -59,6 +59,10 @@ if ($f === 'dades') {
         for ($dd = max($min, $avui); $dd <= min($max, $fi) && count($okd) < 400; $dd = date('Y-m-d', strtotime($dd . ' +1 day'))) $okd[$dd] = 1;
     }
     ksort($okd);
+    if (!empty($_GET['diag'])) {   // 2.425: per veure què hi ha desat (només dates, temporal)
+        $dg = []; try { foreach (q("SELECT art_cod, tipus, fec1, fec2, web, rec1, rec2 FROM art_control WHERE tipus IN ('D','O')") as $r) $dg[] = $r; } catch (Throwable $e) { $dg = ['err' => $e->getMessage()]; }
+        bw_json(['diag' => $dg, 'ctl' => array_map(fn($x) => ['web' => $x['web'], 'rec' => $x['rec'] ?? null, 'r1' => $x['r1'], 'r2' => $x['r2'], 'arts' => array_keys($x['arts'])], bw_grups_control())]);
+    }
     bw_json(['b' => $bots, 'x' => $ext, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => $max, 'dies' => $nomesDiades && $dies && count($dies) <= 14 ? array_keys($dies) : [], 'okd' => array_keys($okd)]);
 }
 if ($f === 'fer') {
