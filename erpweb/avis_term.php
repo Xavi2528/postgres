@@ -12,7 +12,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $s = q1("SELECT * FROM terminal_sol WHERE id = ? AND estat = 'P'", [(int)($_POST['id'] ?? 0)]);
     if (!$s) json_out(['error' => t('Aquesta sol·licitud ja no hi és (potser ja s\'ha resolt).')], 409);
     try {
-        if (($_POST['r'] ?? '') === 'si' && (string)$s['tipus'] === 'INS') ent_acceptar_ins($s);   // 2.391: crea el terminal i l'ordinador hi entra sol
+        if (($_POST['r'] ?? '') === 'si' && (string)$s['tipus'] === 'HUE') tc_acceptar_sol($s);   // 2.411: llave / huella de l'ordinador
+        elseif (($_POST['r'] ?? '') === 'si' && (string)$s['tipus'] === 'INS') ent_acceptar_ins($s);   // 2.391: crea el terminal i l'ordinador hi entra sol
         elseif (($_POST['r'] ?? '') === 'si') { $c = terminal_autoritzar_sol($s); registre('terminal_autoritzat', 'avís · terminal ' . $c . ' · ' . $s['tipus'] . ' ' . (int)$s['tienda']); }
         else { ex("UPDATE terminal_sol SET estat = 'R', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), (int)$s['id']]); registre('terminal_rebutjat', 'avís · ' . $s['tipus'] . ' ' . (int)$s['tienda']); }
     } catch (Throwable $e) { error_log('erpweb avis_term: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())], 400); }
@@ -20,6 +21,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $n = terminals_pendents();
 $l = [];
 foreach (q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' ORDER BY s.data") as $s) {
+    if ((string)$s['tipus'] === 'HUE') { $l[] = ['id' => (int)$s['id'], 'txt' => tc_text_sol($s)]; continue; }   // 2.411
     $on = sol_usos_txt($s);   // 2.58: tots els usos marcats (Caixa de botiga 2, Oficina, Obrador)
     if ((string)$s['tipus'] === 'INS') { $l[] = ['id' => (int)$s['id'], 'txt' => sprintf(t('Crear el terminal de l\'ordinador «%s» per a %s? (%s)'), trim((string)($s['pc'] ?: $s['nom'])) ?: '?', $on, date('d/m H:i', strtotime((string)$s['data'])))]; continue; }   // 2.391
     $l[] = ['id' => (int)$s['id'], 'txt' => sprintf(t('Autoritzar l\'aparell «%s» com a %s? (%s · IP %s · %s)'), trim((string)($s['pc'] ?: $s['nom'])) ?: '?', $on, (string)$s['tipo'], (string)$s['ip'], date('d/m H:i', strtotime((string)$s['data'])))];

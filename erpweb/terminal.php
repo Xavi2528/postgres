@@ -230,7 +230,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 if (isset($_GET['autoritzat'])) $msg = t('Aparell autoritzat: ja pot entrar.'); if (isset($_GET['rebutjat'])) $msg = t('Sol·licitud rebutjada.');
 terminals_pendents();   // resol les que ja no cal (aparell que ja té el permís) i les caducades
-$pendents = []; try { $pendents = q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' ORDER BY s.data"); } catch (Throwable $e) {}
+$pendents = []; try { $pendents = q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' AND COALESCE(s.tipus, '') <> 'HUE' ORDER BY s.data"); }   // 2.411: les de llave/huella, a l'avís de dalt catch (Throwable $e) {}
 if (isset($_GET['desat'])) $msg = t('Terminal desat.'); if (isset($_GET['enviat'])) $msg = t('Terminal desat i enviat a l\'aparell que esperava: ja li surt el número i la contrasenya.'); if (isset($_GET['esborrat'])) $msg = t('Terminal esborrat') . ': ' . (int)$_GET['esborrat'];
 if (isset($_GET['mestra'])) $msg = t('Contrasenya mestra dels terminals canviada.');
 if (isset($_GET['tret'])) $msg = t('Aparell tret del terminal') . ' ' . (int)$_GET['tret'] . '.';

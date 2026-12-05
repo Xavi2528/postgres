@@ -7,6 +7,7 @@
 //  - PC amb «fleca360 Impressió» que ja era aquest terminal: no cal la contrasenya.
 //  - El terminal sap on va: Botiga → caixa d'aquella botiga (treballador), Obrador → Obrador (treballador), Oficina → usuari i clau, Administrador → menú general.
 declare(strict_types=1);
+require_once __DIR__ . '/term_clau.php';   // 2.411: llave, pase i huella de l'ordinador (programa fleca360 1.16)
 
 /** Columnes i taula noves (no fa res si ja hi són). */
 function ent_taules(): void {
@@ -30,6 +31,7 @@ function ent_taules(): void {
     // 2.387: em_fix = terminal instal·lat amb el programa fleca360 (aquest ordinador hi entra sol, sense el número ni la contrasenya de cada dia)
     try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_fix TINYINT(1) NULL'); }
     catch (Throwable $e) { error_log('erpweb ent_taules em_fix: ' . $e->getMessage()); }
+    tc_cols();
 }
 /** 2.387 (04/12/2026, l'usuari: «cangirabent.es/nuevo busco cuántos terminales hay y hago el siguiente» · «lo de pedir el número que sea como lo de
  *  conectarse y si no se puede la llave maestra»): codi de 6 xifres per instal·lar un ordinador nou (Empresa › Terminal), val 30 minuts
@@ -69,6 +71,8 @@ function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, stri
     ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$disp, $num]);   // un aparell = un terminal
     ex('UPDATE terminal SET em_fix = 1, em_disp = ?, em_pc = ?, em_agpc = ?, em_tipo = COALESCE(NULLIF(?, \'\'), em_tipo), em_ip = COALESCE(NULLIF(?, \'\'), em_ip) WHERE em_ter = ?',
        [$disp, $pc !== '' ? $pc : null, $pc !== '' ? $pc : null, mb_substr($tipo, 0, 60), mb_substr($ip, 0, 45), $num]);
+    // 2.411: instal·lat de nou → fora la clau d'abans; el programa (1.16) dona d'alta la seva en els 15 minuts següents (term_pase.php a=alta)
+    ex('UPDATE terminal SET em_pclau = NULL, em_huella = NULL, em_pase_h = NULL, em_pase_fins = NULL, em_pase_act = NULL, em_fixat = ? WHERE em_ter = ?', [date('Y-m-d H:i:s'), $num]);
     return q1('SELECT * FROM terminal WHERE em_ter = ?', [$num]) ?: [];
 }
 /** 2.391 (04/12/2026, l'usuari: «mejor Oficina da al icono y el terminal entra solo, y salen los usuarios para entrar»): sol·licitud 'INS'
@@ -85,6 +89,7 @@ function ent_acceptar_ins(array $s): int {
 function ent_fix_aparell(): ?array {
     ent_taules();
     try { $t = q1('SELECT * FROM terminal WHERE em_disp = ? AND COALESCE(em_fix, 0) = 1 ORDER BY em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) { return null; }
+    if ($t && tc_te_clau($t) && !tc_pase_ok($t)) return null;   // 2.411: amb llave d'ordinador, només entra sol amb el pase del programa
     return $t && ent_tipus($t) !== '' ? $t : null;
 }
 /** Xifres a l'atzar ($n xifres). */
