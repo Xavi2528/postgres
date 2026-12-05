@@ -244,11 +244,26 @@ function bw_email_enc(string $a, array $r): bool {
         . '<p>🏪 <b>' . $hh($r['botiga']) . '</b><br>📅 Recollida: <b>' . $hh($r['dia']) . '</b>' . ($r['hora'] !== '' ? ' · 🕒 ' . $hh($r['hora']) : '') . '</p>'
         . '<table style="border-collapse:collapse;width:100%">' . $files . '<tr><td style="padding:6px 4px"><b>Total</b></td><td style="padding:6px 4px;text-align:right"><b>' . $hh($r['total']) . ' €</b></td></tr></table>'
         . ($r['obs'] !== '' ? '<p>✏️ ' . nl2br($hh($r['obs'])) . '</p>' : '')
-        . $paga . '<p>' . $hh(BW_TXT_MODIF) . '</p><p>Recull-lo dient el teu nom o el número d\'encàrrec.</p></div></div></body></html>';
+        . $paga . '<p>' . $hh(BW_TXT_MODIF) . '</p><p>Recull-lo dient el teu nom o el número d\'encàrrec, o ensenya aquest codi a la botiga:</p>'
+        . bw_barres_html('ENC' . (int)$r['doc']) . '</div></div></body></html>';
     $titol = 'Encàrrec nº ' . $r['doc'] . ' · ' . $nomEmp;
     $e = bw_envia_mail($a, $titol, $html, $nomEmp, $de, $resp);
     if ($e !== '') error_log('botigaweb email: encàrrec ' . $r['doc'] . ': ' . $e);
     return $e === '';
+}
+/** 2.442 (l'usuari: «en el encargo se ha de poner el código de barras del encargo para encontrarlo rápido»): Code 128 (joc B) en una taula
+ *  de cel·les negres/blanques (els correus no mostren SVG). El mateix codi que el tiquet de la Caixa (ENC + número): llegit a la Caixa, obre l'encàrrec. */
+function bw_barres_html(string $txt): string {
+    static $P = null;
+    $P ??= explode(' ', '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232');
+    $v = [104]; foreach (str_split($txt) as $ch) $v[] = ord($ch) - 32;
+    $s = 104; for ($i = 1; $i < count($v); $i++) $s += $v[$i] * $i; $v[] = $s % 103;
+    $pat = implode('', array_map(fn($x) => $P[$x], $v)) . '2331112';
+    $td = '<td width="20" style="width:20px;background:#fff"></td>';
+    for ($i = 0; $i < strlen($pat); $i++) { $w = 2 * (int)$pat[$i]; $c = $i % 2 === 0 ? '#000000' : '#ffffff'; $td .= '<td width="' . $w . '" bgcolor="' . $c . '" style="width:' . $w . 'px;min-width:' . $w . 'px;height:64px;padding:0;background:' . $c . '"></td>'; }
+    $td .= '<td width="20" style="width:20px;background:#fff"></td>';
+    return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:8px auto 0;background:#fff"><tr>' . $td . '</tr></table>'
+         . '<p style="text-align:center;margin:4px 0 0;font:16px monospace;letter-spacing:3px">' . htmlspecialchars($txt, ENT_QUOTES, 'UTF-8') . '</p>';
 }
 /** 2.422 (l'usuari: «para enviar, ¿no tiene control el email?»): amb el compte del correu (Botiga web › Més opcions: servidor SMTP, port,
  *  compte i contrasenya) el correu surt del servidor de correu amb clau i no va a correu brossa; sense compte, pel correu del servidor web.
@@ -335,7 +350,7 @@ function bw_gravar(array $in, bool $prova = false): array {
             ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim, email, vist_bot, vist_of) VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1, $email !== '' ? $email : null]);
             $pdo->commit();
             try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
-            $r = ['doc' => $doc, 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom,
+            $r = ['doc' => $doc, 'barres' => bw_barres_html('ENC' . $doc), 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom,
                     'bizum_tel' => $ambBizum ? trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')) : '', 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'ENC ' . $t . '-' . $doc,
                     'pagar' => date('d/m/Y', strtotime($pagar)), 'obs' => trim((string)($in['obs'] ?? '')),
                     'lin' => array_map(fn($x) => [$x[1], $x[0]['nom'], bw_e2($x[3])], $ls)];

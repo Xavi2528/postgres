@@ -1337,6 +1337,17 @@ async function encGuarda(cobro, efectivo, impCob, acuTot, claveOfer) {
   if (imp[0]) encImprimir([j.doc]); if (imp[1]) encImprimir([j.doc], 'OBRADOR');
   return '';
 }
+// 4.13 (l'usuari: «en el encargo se ha de poner el código de barras del encargo para encontrarlo rápido»): codi de barres Code 128
+// amb «ENC» + número; llegit amb el lector a la Caixa (pantalla principal o la d'encàrrecs) obre aquest encàrrec
+const C128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232'.split(' ');
+function barresSvg(txt) {
+  const v = [104]; for (const ch of String(txt)) v.push(ch.charCodeAt(0) - 32);
+  let s = 104; for (let i = 1; i < v.length; i++) s += v[i] * i; v.push(s % 103);
+  const pat = v.map(x => C128[x]).join('') + '2331112';
+  let x = 10, r = '';                                            // 10 mòduls de marge blanc a cada costat
+  for (let i = 0; i < pat.length; i++) { const w = +pat[i]; if (i % 2 === 0) r += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x + 10} 40" preserveAspectRatio="none" style="width:62mm;height:13mm;display:block;margin:6px auto 0" shape-rendering="crispEdges">${r}</svg><div style="text-align:center;font-size:12px;letter-spacing:2px">${txt}</div>`;
+}
 async function encImprimir(docs, tit) {
   docs = docs.filter(Boolean); if (!docs.length) return;
   const w = window.open('', '_blank', 'width=420,height=640'); if (!w) { toast('Permet les finestres emergents per imprimir'); return; }
@@ -1344,7 +1355,7 @@ async function encImprimir(docs, tit) {
   for (const d of docs) {
     let e = encL.find(x => +x.doc === +d); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => +x.doc === +d) : null; }
     const l = await api('enc_lin', '&doc=' + d); if (!e || !l) continue;
-    h += `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3><p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}${e.obs ? '<br>' + esc(e.obs) : ''}<br><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
+    h += `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3><p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}${e.obs ? '<br>' + esc(e.obs) : ''}<br><small>Caixer/a: ${esc(e.caj || '')}</small></p>${barresSvg('ENC' + (+e.doc))}</div>`;
   }
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Encàrrecs</title><style>body{font:14px monospace;width:72mm;margin:0}.t{page-break-after:always;padding:4px}h3{margin:4px 0}table{width:100%;border-collapse:collapse}</style>${h}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close();
 }
@@ -1632,11 +1643,16 @@ function artDeCodi(c) {
   return 0;
 }
 document.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.modal.on')) return;
-  const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  // 4.13: amb la pantalla d'encàrrecs oberta també es llegeix el codi de barres d'un encàrrec (ENC + número); amb altres finestres, no
+  const encOb = $('mEnc').classList.contains('on');
+  if (e.ctrlKey || e.altKey || e.metaKey || [...document.querySelectorAll('.modal.on')].some(m => m.id !== 'mEnc')) return;
+  const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && !(encOb && t.id === 'encQ')) return;
   const ara = Date.now(); if (ara - lecT > 1500) lecBuf = ''; lecT = ara;
   if (e.key === 'Enter') {
     const c = lecBuf.trim(); lecBuf = ''; if (c.length < 3) return;
+    const me = /^ENC(\d+)$/i.exec(c);
+    if (me) { e.preventDefault(); encObreDoc(+me[1]); return; }
+    if (encOb) return;                                            // a la pantalla d'encàrrecs, la resta de codis no fan res (com abans)
     e.preventDefault();
     const art = artDeCodi(c);
     if (art) { if (!cajero) { abreCajeros(true); return; } tocaArt(art, 0); }
@@ -1645,6 +1661,11 @@ document.addEventListener('keydown', e => {
   }
   if (e.key.length === 1 && /[0-9A-Za-z\-.]/.test(e.key)) lecBuf += e.key;
 });
+async function encObreDoc(n) {                                  // 4.13: codi de barres de l'encàrrec → la llista d'encàrrecs amb aquest triat
+  if (!cajero) { abreCajeros(true); return; }
+  encFil = 0; encV(1); $('encQ').value = ''; await pintaEncLista(n); open('mEnc');
+  toast('Encàrrec nº ' + n);
+}
 
 // ---------- teclado ----------
 $('keys').onclick = e => {

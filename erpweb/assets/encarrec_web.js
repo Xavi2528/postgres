@@ -185,7 +185,9 @@
          : '<div class="biz pb"><div class="ic">🏪</div>Passa per qualsevol de les nostres botigues a pagar-lo amb el número d\'encàrrec <b>' + esc(d.doc) + '</b><div class="lim">⏰ Com a molt tard el <b>' + esc(d.pagar) + '</b></div></div>')
       + '<p class="mod">✏️ Si vols canviar alguna cosa, passa per qualsevol de les nostres botigues amb el número d\'encàrrec (<b>' + esc(d.doc) + '</b>).</p>'
       + (d.email ? '<p>✉️ T\'hem enviat l\'encàrrec a <b>' + esc(d.email) + '</b>.</p>' : '')
-      + '<p>Recull-lo a la botiga dient el teu nom o el número d\'encàrrec.<br>Fes una captura d\'aquesta pantalla.</p><div class="gracies">🙏 Moltes gràcies!</div></div>';
+      + '<p>Recull-lo a la botiga dient el teu nom o el número d\'encàrrec, o ensenyant aquest codi.<br>Fes una captura d\'aquesta pantalla.</p>'
+      + (d.barres ? '<div class="barres" style="overflow-x:auto">' + d.barres + '</div>' : '')   // 2.442: codi de barres de l'encàrrec (HTML fet pel servidor)
+      + '<div class="gracies">🙏 Moltes gràcies!</div></div>';
     var bc = $('bcon'); if (bc) bc.onclick = function () { try { navigator.clipboard.writeText(d.concepte); bc.textContent = '✔ Copiat'; } catch (e) {} };
   }
 
