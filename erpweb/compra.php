@@ -187,11 +187,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
                 catch (Throwable $e) { error_log('erpweb compra cfab: ' . $e->getMessage()); }
         }
         $u = $_FILES['pdf_llegit'] ?? null;
-        if ($t === 'fac' && $u && ($u['error'] ?? 1) === UPLOAD_ERR_OK && $u['size'] <= 25 * 1024 * 1024 && file_get_contents($u['tmp_name'], false, null, 0, 5) === '%PDF-') {
+        // 2.444 (l'usuari: «en facturas y albaranes compra no está entrada foto o pdf»): també als albarans i també la FOTO llegida amb la IA
+        if (($t === 'fac' || $t === 'alb') && $u && ($u['error'] ?? 1) === UPLOAD_ERR_OK) {
             require_once __DIR__ . '/inc/pdf.php';
-            $dir = pdf_dir();
-            if ((is_dir($dir) || @mkdir($dir, 0750, true)) && !pdf_trobar($dir, pdf_noms_factura_compra($cab)))
-                if (!move_uploaded_file($u['tmp_name'], $dir . '/' . pdf_noms_factura_compra($cab)[0])) error_log('erpweb compra: no s\'ha pogut desar el PDF de ' . $k);
+            $e = pdf_desar_pujat($u, pdf_dir(), ($t === 'fac' ? pdf_noms_factura_compra($cab) : pdf_noms_albara_compra($cab))[0], false);
+            if ($e !== '') error_log('erpweb compra: document de ' . $k . ': ' . $e);
         }
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
         header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k) . ($avisCont !== '' ? '&avisc=' . rawurlencode($avisCont) : '')); exit;
@@ -209,7 +209,7 @@ $bloc = strtoupper((string)($cab['alb_cont'] ?? '')) === 'S';
 $prov = $cab['alb_cli'] !== '' ? q1('SELECT * FROM proveed WHERE g_cod = ?', [(int)$cab['alb_cli']]) : null;
 $ant = !$nou ? q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 $seg = !$nou ? q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
-$pdfUrl = (!$nou && $t === 'fac') ? 'pdf.php?t=fcomp&k=' . rawurlencode($k) : null;
+$pdfUrl = (!$nou && $t !== 'com') ? 'pdf.php?t=' . ($t === 'fac' ? 'fcomp' : 'acomp') . '&k=' . rawurlencode($k) : null;   // 2.444: també albarans (PDF o foto)
 
 head($titol);
 $dk = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['dk'] ?? ''));   // document acabat de desar: enllaç per tornar-hi
@@ -219,7 +219,7 @@ $avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="'
 finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir', 'id:bimprang'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
-    ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document PDF', $pdfUrl ? 'pdf:' . $pdfUrl : null],
+    ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document (PDF o foto)', $pdfUrl ? 'pdf:' . $pdfUrl : null],
 ], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA (PDF o foto)', 'id:bllegiria']]
  : ($t === 'alb' && $nou ? [['llegirpdf', 'Llegir PDF de l\'albarà', 'id:bllegirpdf'], ['llegiria', 'Llegir l\'albarà amb IA (PDF o foto)', 'id:bllegiria']] : []), [['sortir', 'Sortir', 'href:inici.php']]), $avis);
 echo imp_rang_dades('c' . $t, $nou ? null : $cab);   // 2.151: Imprimir amb filtres (compra_imp.php)

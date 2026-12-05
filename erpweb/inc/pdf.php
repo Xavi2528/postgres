@@ -27,6 +27,35 @@ function pdf_noms_factura_compra(array $fac): array {
     if ($v !== '') $n[] = 'Factura ' . $v . '.PDF';
     return $n;
 }
+/** 2.444 (l'usuari: «en facturas y albaranes compra no está entrada foto o pdf»): document d'un albarà de compra (fila d'albmc). */
+function pdf_noms_albara_compra(array $alb): array {
+    return ['ALB' . trim((string)$alb['alb_serie']) . (int)$alb['alb_num'] . '.PDF'];
+}
+const PDF_EXT_IMG = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+/** Els noms + els mateixos amb extensió de foto (el document pot ser un PDF o una foto). */
+function pdf_amb_fotos(array $noms): array {
+    $r = $noms;
+    foreach ($noms as $n) { $b = preg_replace('/\.pdf$/i', '', $n); foreach (array_keys(PDF_EXT_IMG) as $e) $r[] = $b . '.' . strtoupper($e); }
+    return $r;
+}
+/** Desa un fitxer pujat ($_FILES[...]) com a document: PDF o foto (JPG, PNG, WEBP), fins a 25 MB. Treu el que hi hagués abans
+ *  (si $substituir) amb qualsevol extensió. Torna '' si ha anat bé o el motiu. */
+function pdf_desar_pujat(?array $u, string $dir, string $nomPdf, bool $substituir = true): string {
+    if (!$u || ($u['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$u['tmp_name'])) return t('No s\'ha pogut pujar el fitxer.');
+    if ((int)$u['size'] > 25 * 1024 * 1024) return t('El fitxer és massa gran (màxim 25 MB).');
+    $cap = (string)file_get_contents((string)$u['tmp_name'], false, null, 0, 5);
+    if ($cap === '%PDF-') $ext = 'PDF';
+    else { $m = @getimagesize((string)$u['tmp_name'])['mime'] ?? ''; $ext = strtoupper((string)array_search($m, PDF_EXT_IMG, true)); if ($ext === '') return t('El fitxer no és un PDF ni una foto (JPG, PNG).'); }
+    if (!is_dir($dir) && !@mkdir($dir, 0750, true)) return t('No es pot crear la carpeta dels PDF al servidor.');
+    $vell = pdf_trobar($dir, pdf_amb_fotos([$nomPdf]));
+    if ($vell && !$substituir) return '';
+    $nou = $dir . '/' . preg_replace('/\.pdf$/i', '', $nomPdf) . '.' . $ext;
+    $tmp = $nou . '.nou';
+    if (!move_uploaded_file((string)$u['tmp_name'], $tmp)) return t('No s\'ha pogut desar el PDF al servidor.');
+    if ($vell) @unlink($vell);
+    if (!@rename($tmp, $nou)) { @unlink($tmp); return t('No s\'ha pogut desar el PDF al servidor.'); }
+    return '';
+}
 
 // ---- 2.83 (25/11/2026, l'usuari): «Llegir PDF / amb IA» aprèn quin article és cada concepte de la factura de cada proveïdor ----
 // clau = text del concepte al PDF, normalitzat (sense números ni dates: «CUOTA MENSUAL IONOS VPS LINUX XL»); art i des = els que s'hi han posat en desar.
