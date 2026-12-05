@@ -349,7 +349,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
       else { var a = sel.querySelector('input[name$="[bar]"]'); if (a) { a.value = ''; a.dispatchEvent(new Event('input', {bubbles: true})); } }
     };
     document.getElementById('cbAcc').onclick = function () {   // com la ✓ verda de la fitxa
-      var b = document.querySelector('button.fdesar[form="fitxa"]'); if (b) b.click(); else document.getElementById('fitxa').requestSubmit();
+      var b = document.querySelector('button[form="fitxa"][name="desar"],button[form="fitxa"][name="alta"]'); if (b) { b.dataset.directe = '1'; b.click(); }   // 2.436: també en un article NOU (botó «alta»; abans s'enviava sense desar i es perdia)
     };
   })();
   </script>
@@ -369,7 +369,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
   <?= rej_fi() ?></div>
 <?php // 2.131 (l'usuari): «el control de quantitat pot estar al costat dret d'inserir i esborrar, i falta la lupa» ?>
   <div class="cmbot"><?php // 2.133 (l'usuari): icones + lupa − en verd, blau i vermell; «Compost Nº Articles lliures» a sota d'Esborrar ?>
-<button type="button" id="cmIns" title="<?= h(t('Inserir article')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#2e7d32" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Inserir article')) ?></span></button>
+<?php // 2.436 (l'usuari): fora el botó Inserir (es clica el camp buit i s'escriu el codi) ?>
    <button type="button" id="cmCer" title="<?= h(t('Cercar l\'article de la línia triada (F2)')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="#1d56a5" stroke-width="2.6"/><path d="M14.6 14.6L21 21" stroke="#1d56a5" stroke-width="3.2" stroke-linecap="round"/></svg><span><?= h(t('Cercar')) ?></span></button>
    <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 12h16" stroke="#c62828" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Esborrar línia')) ?></span></button>
    <?php // 2.435 (l'usuari: «seguim tot amb Intro fins a Acceptar») ?>
@@ -398,9 +398,8 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
       var x = b.querySelector('label.k'); if (x) x.remove(); var nr = b.querySelector('td.nomref'); if (nr) nr.textContent = '';
       tb.appendChild(b); return b;
     };
-    document.getElementById('cmIns').onclick = function () { var b = buidaO(); var a = artDe(b); if (a) { a.focus(); a.select(); a.scrollIntoView({block: 'nearest'}); } };
     document.getElementById('cmAcc').onclick = function () {   // com la ✓ verda de la fitxa
-      var b = document.querySelector('button.fdesar[form="fitxa"]'); if (b) b.click(); else document.getElementById('fitxa').requestSubmit();
+      var b = document.querySelector('button[form="fitxa"][name="desar"],button[form="fitxa"][name="alta"]'); if (b) { b.dataset.directe = '1'; b.click(); }   // 2.436: també en un article NOU (botó «alta»; abans s'enviava sense desar i es perdia)
     };
     tb.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Enter' || ev.ctrlKey || ev.altKey) return;
