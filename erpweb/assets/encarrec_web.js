@@ -27,7 +27,7 @@
   function ves(n) {
     est.p = n; err('');
     Array.prototype.forEach.call(document.querySelectorAll('section.pas[data-p]'), function (s) { s.hidden = +s.dataset.p !== n; });
-    Array.prototype.forEach.call(document.querySelectorAll('#punts span'), function (s) { s.className = +s.dataset.n < n ? 'fet' : (+s.dataset.n === n ? 'on' : ''); });
+    Array.prototype.forEach.call(document.querySelectorAll('#punts span'), function (s) { s.className = +s.dataset.n < n ? 'ja' : (+s.dataset.n === n ? 'on' : ''); });
     if (n === 2) pintaCal();
     if (n === 3) { $('triat').innerHTML = '📅 ' + esc(diaLlarg(est.dia)) + ' · 🏪 ' + esc(nomBot()); if (rh < 0) { rh = 9; rm = 0; } rellotge(); }
     if (n === 5) pintaArts();

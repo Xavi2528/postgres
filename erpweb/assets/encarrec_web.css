@@ -92,7 +92,7 @@ input::-webkit-date-and-time-value{text-align:left}
 
 /* 2.417: un pas cada vegada (l'usuari: «icono siguiente…»): punts de progrés, calendari verd / vermell, finestra − +, tiquet */
 .punts{display:flex;justify-content:center;gap:8px;margin:6px 0 2px}.punts span{width:12px;height:12px;border-radius:50%;background:#e8d9c4}
-.punts span.fet{background:#f39a4b}.punts span.on{background:#f39a4b;width:30px;border-radius:6px}
+.punts span.ja{background:#f39a4b}.punts span.on{background:#f39a4b;width:30px;border-radius:6px}
 .peu .enr{width:56px;height:52px;border-radius:14px;border:1px solid #cdb795;background:#fff;color:#000;font:800 22px system-ui,sans-serif;cursor:pointer;flex:0 0 auto}
 .mes{margin:8px 0 14px}.mes .mt{font-weight:800;font-size:18px;text-align:center;margin-bottom:6px}
 .mes .sem,.mes .dd{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
