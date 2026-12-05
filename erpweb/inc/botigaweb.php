@@ -114,6 +114,7 @@ function bw_grups_control(): array {
                          'f1' => (string)$r['fec1'], 'f2' => (string)($r['fec2'] ?: '9999-12-31'), 'hores' => $r['hores'] === null ? null : (int)$r['hores'], 'web' => (int)$r['web'] === 1, 'arts' => []];
             // 2.403: dies de recollida per internet (r1..r2); sense = tot Del dia – Al dia
             $g[$id]['r1'] = (string)($r['rec1'] ?: $g[$id]['f1']); $g[$id]['r2'] = (string)($r['rec2'] ?: $g[$id]['f2']);
+            $g[$id]['rec'] = !empty($r['rec1']);   // 2.419: té dies de recollida posats
             $g[$id]['arts'][(int)$r['art_codm']] = (float)$r['art_can'] > 0 ? (float)$r['art_can'] : 1.0;
         }
     } catch (Throwable $e) { error_log('botigaweb control: ' . $e->getMessage()); }
@@ -172,15 +173,16 @@ function bw_articles(string $f): array {
         // Diada / oferta: només dins de les seves dates, amb la seva antelació i la quantitat que queda
         $dins = null; $fora = [];
         // 2.403 (l'usuari: «los encargos se pueden hacer antes pero la recogida es cerrada»): el dia triat ha de ser un dia de recollida (r1..r2)
-        foreach ($gc as $mare => $x) { if (!isset($x['arts'][$art])) continue; if ($f >= $x['r1'] && $f <= $x['r2']) { $dins = [$mare, $x]; break; } $fora[] = $x; }
+        foreach ($gc as $mare => $x) { if (!isset($x['arts'][$art])) continue; if (($x['rec'] || !$x['web']) && $f >= $x['r1'] && $f <= $x['r2']) { $dins = [$mare, $x]; break; } $fora[] = $x; }
+        // 2.419 (l'usuari: «las fechas son las de recogida, sólo valen éstas»): diada a la web sense dies de recollida = no es pot demanar
         if ($dins) {
             [$mare, $x] = $dins; $r['mare'] = $mare; $r['des'] = max($x['r1'], bw_primer_dia($x['hores'] ?? $horesDef));
             if ($x['tipus'] === 'O') { $pm = bw_preu_tarifa($mare, $tar, $per); if ($pm !== null) $r['preu'] = $pm; }
             if ($x['maxim'] !== null) { $r['queden'] = max(0.0, $x['maxim'] - bw_portat($mare, $x['f1'], $x['f2'])) / $x['arts'][$art]; if ($r['queden'] < 1) { $r['ok'] = false; $r['motiu'] = 'Exhaurit'; } }
         } elseif ($fora) {
             $x = $fora[0]; $r['ok'] = false;
-            $r['motiu'] = $x['r1'] === $x['r2'] ? 'Recollida només el ' . date('d/m', strtotime($x['r1']))
-                : 'Recollida només del ' . date('d/m', strtotime($x['r1'])) . ($x['r2'] === '9999-12-31' ? ' en endavant' : ' al ' . date('d/m', strtotime($x['r2'])));
+            $r['motiu'] = $x['web'] && !$x['rec'] ? 'Encara sense dies de recollida' : ($x['r1'] === $x['r2'] ? 'Recollida només el ' . date('d/m', strtotime($x['r1']))
+                : 'Recollida només del ' . date('d/m', strtotime($x['r1'])) . ($x['r2'] === '9999-12-31' ? ' en endavant' : ' al ' . date('d/m', strtotime($x['r2']))));
             $r['des'] = max($x['r1'], bw_primer_dia($x['hores'] ?? $horesDef)); $r['mare'] = array_search($x, $gc, true) ?: null;
         }
         if ($r['ok'] && $f < $r['des']) { $r['ok'] = false; $r['motiu'] = 'A partir del ' . date('d/m', strtotime($r['des'])); }

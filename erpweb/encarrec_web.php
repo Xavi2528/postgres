@@ -50,7 +50,8 @@ if ($f === 'dades') {
     foreach (bw_grups(true) as $g) if (!str_starts_with((string)$g['id'], 'd')) $nd = false;
     if ($nd) {
         foreach (bw_grups_control() as $x) {
-            if (!$x['web']) continue;
+            // 2.419 (l'usuari: «las fechas son las de recogida, sólo valen éstas»): sense dies de recollida, cap dia en verd
+            if (!$x['web'] || empty($x['rec'])) continue;
             $fx = min($x['r2'], $fi);
             for ($dd = max($x['r1'], bw_primer_dia((int)($x['hores'] ?? $c['hores'])), $avui); $dd <= $fx && count($okd) < 400; $dd = date('Y-m-d', strtotime($dd . ' +1 day'))) $okd[$dd] = 1;
         }
