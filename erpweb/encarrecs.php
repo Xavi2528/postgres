@@ -14,14 +14,19 @@ require_login($api);
 if ($api) {
     try {
         $tda = (int)($_GET['tienda'] ?? 0);
-        if (!isset(botigues_enc()[$tda])) json_out(['error' => t('Aquesta botiga no té dades.')]);
+        // 2.428 (l'usuari: «el llistat d'encàrrecs per web: per data o tots per pantalla»): botiga 0 = totes, data «tots» = tots els dies
         if ($_GET['f'] === 'dia') {
+            $bs = $tda === 0 ? array_keys(botigues_enc()) : [$tda];
+            if (!$bs || ($tda !== 0 && !isset(botigues_enc()[$tda]))) json_out(['error' => t('Aquesta botiga no té dades.')]);
+            $tots = ($_GET['data'] ?? '') === 'tots';
             $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['data'] ?? '')) ? (string)$_GET['data'] : date('Y-m-d');
-            $l = q("SELECT e.`any` y, e.tpv_doc doc, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_cli cli, COALESCE(e.tpv_tot,0) t, COALESCE(e.tpv_efe,0) efe, e.tpv_nom caj,
+            $w = 'e.tienda IN (' . implode(',', array_fill(0, count($bs), '?')) . ')' . ($tots ? '' : ' AND e.tpv_fec = ?');
+            $l = q("SELECT e.tienda tda, e.tpv_fec f, e.`any` y, e.tpv_doc doc, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_cli cli, COALESCE(e.tpv_tot,0) t, COALESCE(e.tpv_efe,0) efe, e.tpv_nom caj,
                            (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb,(CASE WHEN COALESCE(e.tpv_tic,'') <> '' THEN 1 ELSE 0 END) ser
-                    FROM t71enc e WHERE e.tienda = ? AND e.tpv_fec = ? ORDER BY e.tpv_hor IS NULL, e.tpv_hor, e.tpv_nomc, e.tpv_doc", [$tda, $f]);
-            json_out(['ok' => 1, 'data' => $f, 'l' => $l]);
+                    FROM t71enc e WHERE $w ORDER BY " . ($tots ? 'e.tpv_fec DESC, ' : '') . 'e.tpv_hor IS NULL, e.tpv_hor, e.tienda, e.tpv_nomc, e.tpv_doc' . ($tots ? ' LIMIT 3000' : ''), $tots ? $bs : array_merge($bs, [$f]));
+            json_out(['ok' => 1, 'data' => $tots ? 'tots' : $f, 'l' => $l]);
         }
+        if (!isset(botigues_enc()[$tda])) json_out(['error' => t('Aquesta botiga no té dades.')]);
         if ($_GET['f'] === 'lin') {
             $y = (int)($_GET['any'] ?? 0); $d = (int)($_GET['doc'] ?? 0);
             $e = q1('SELECT tpv_des1, tpv_des2, tpv_des3, tpv_des4, tpv_des5, tpv_des6, tpv_des7, tpv_des8, tpv_des9, tpv_des10, tpv_des11, tpv_des12, tpv_per FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [$tda, $y, $d]);
@@ -75,12 +80,13 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
 .encb .dbots button.on{background:#1d56a5;color:#fff;border-color:#1d56a5}
 .encb .ddata{display:flex;align-items:center;gap:4px;margin-left:auto}
 .encb .ddata input{font-size:15px;padding:3px 6px}.encb .ddata button{font-size:15px;padding:3px 10px;cursor:pointer}
+.encb .ddata #dtots{font-weight:600;border:1px solid #9fb3d6;background:#fff;color:#000;border-radius:4px}.encb .ddata #dtots.on{background:#dbe7fb;border-color:#1d56a5}.encb .ddata.tots input{opacity:.4}
 .encb .dcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(420px,1fr) minmax(340px,1fr);gap:8px}
 .encb .dcol{min-height:0;display:flex;flex-direction:column;gap:6px}
 .encb .dcol h3{margin:0;font-size:14px;color:#1d3f73;display:flex;gap:8px}.encb .dcol h3 b{margin-left:auto}
 .encb .rej{flex:1;max-height:none;min-height:200px}.encb .rej:focus{outline:2px solid #1d56a5}
 .encb .rej tr.tenc{cursor:pointer}   /* no «clic»: erp.js porta les files .clic a data-url */
-.encb .rej tr.ser td{color:#2e7d32}.encb .rej tr.pl td:first-child{border-left:4px solid #9c27b0}.encb .rej tr.wb td:first-child{border-left:4px solid #0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 4px;font-size:11px;font-weight:800;margin-right:4px}
+.encb .rej tr.ser td{color:#2e7d32}.encb .rej tr.pl td.cvl{border-left:4px solid #9c27b0}.encb .rej tr.wb td.cvl{border-left:4px solid #0057b8}.mwb{display:inline-block;background:#d6e9ff;color:#000;border:1px solid #0057b8;border-radius:6px;padding:0 4px;font-size:11px;font-weight:800;margin-right:4px}
 .encb .det{border:1px solid #9fb3d6;background:#fff;border-radius:4px;padding:8px;flex:1;min-height:200px;overflow:auto}
 .encb .det .cap{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-bottom:8px}.encb .det .cap span{color:#666}
 .encb .det table{width:100%;border-collapse:collapse}.encb .det th{text-align:left;border-bottom:1px solid #9fb3d6;padding:3px}
@@ -94,12 +100,15 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
 .encb .dfilt{flex:1 0 100%;display:flex;justify-content:flex-end;gap:4px}
 .encb .dfilt button{font-size:14px;padding:4px 12px;font-weight:600;border:1px solid #9fb3d6;background:#fff;color:#000;border-radius:4px;cursor:pointer}
 .encb .dfilt button.on{background:#dbe7fb;border-color:#1d56a5}
+.encb.vdia .rej tr td.cbot.cvl,.encb.vdia .rej tr td.n.cvl,.encb.vbot .rej tr td.n.cvl{border-left:0}   /* la ratlla de color, només a la primera columna que es veu */
+.encb:not(.vdia) .cdia,.encb:not(.vbot) .cbot{display:none}.encb .rej td.cdia{white-space:nowrap}
 @media (max-width:900px){.encb .dcols{grid-template-columns:1fr}}</style>
 <div class="encb" id="encb" data-tx="<?= h(json_encode($TX, JSON_UNESCAPED_UNICODE)) ?>" data-csrf="<?= h(csrf()) ?>">
  <div class="dbar">
   <div class="dbots" id="dbots"><?php foreach ($bots as $k => $n) echo '<button type="button" data-t="' . $k . '">' . h($k . ' · ' . $n) . '</button> ';
+   if (count($bots) > 1) echo '<button type="button" data-t="0">🏪 ' . h(t('Totes')) . '</button>';
    if (!$bots) echo '<span class="err">' . h(t('Cap botiga té dades de Caixa en aquesta base.')) . '</span>'; ?></div>
-  <div class="ddata"><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button></div>
+  <div class="ddata"><button type="button" id="dant" title="<?= h(t('Dia anterior')) ?>">◀</button><input type="date" id="ddia" value="<?= date('Y-m-d') ?>"><button type="button" id="dseg" title="<?= h(t('Dia següent')) ?>">▶</button><button type="button" id="dav"><?= h(t('Avui')) ?></button><button type="button" id="dtots">📆 <?= h(t('Tots els dies')) ?></button></div>
   <?php // 2.323 (l'usuari): a sota la data, Tots / Pendents / Servits / Manuals ?>
   <div class="dfilt" id="dfilt"><button type="button" data-fl="tots" class="on">📋 <?= h(t('Tots')) ?></button><button type="button" data-fl="pen">⏳ <?= h(t('Pendents')) ?></button><button type="button" data-fl="ser">✔ <?= h(t('Servits')) ?></button><button type="button" data-fl="man">✋ <?= h(t('Manuals')) ?></button><button type="button" data-fl="web">🌐 WEB</button>
    <?php // 2.405 (l'usuari: «ha d'haver-hi un llistat amb les condicions entre dates, per botigues i si són normal, plantilla o web, no recollits») ?>
@@ -107,7 +116,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
  </div>
  <div class="dcols">
   <div class="dcol"><h3><?= h(t('Encàrrecs')) ?> <b id="dnenc"></b></h3>
-   <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Client')) ?></th><th><?= h(t('Telèfon')) ?></th><th class="n"><?= h(t('Total')) ?></th><th class="n"><?= h(t('A compte')) ?></th><th><?= h(t('Estat')) ?></th></tr></thead><tbody id="dencs"></tbody></table></div></div>
+   <div class="rej" id="dllista" tabindex="0"><table><thead><tr><th class="cdia"><?= h(t('Dia')) ?></th><th class="cbot"><?= h(t('Botiga')) ?></th><th class="n"><?= h(t('Núm.')) ?></th><th><?= h(t('Hora')) ?></th><th><?= h(t('Client')) ?></th><th><?= h(t('Telèfon')) ?></th><th class="n"><?= h(t('Total')) ?></th><th class="n"><?= h(t('A compte')) ?></th><th><?= h(t('Estat')) ?></th></tr></thead><tbody id="dencs"></tbody></table></div></div>
   <div class="dcol"><h3><?= h(t('Encàrrec')) ?> <b id="dnum"></b></h3><div class="det" id="ddet"></div></div>
  </div>
  <p class="err" id="derr" role="status"></p>
@@ -115,16 +124,22 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); }, TX = JSON.parse($('encb').dataset.tx), CSRF = $('encb').dataset.csrf;
-  var tda = 0, encs = [], sel = -1, req = 0, reqL = 0, obrir = 0;
+  var tda = null, encs = [], sel = -1, req = 0, reqL = 0, obrir = 0, totsDies = false;
+  var NB = {}; document.querySelectorAll('#dbots button[data-t]').forEach(function (b) { NB[b.dataset.t] = b.textContent; });
+  var dm = function (f) { f = String(f || ''); return f.length >= 10 ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(2, 4) : f; };
+  try { totsDies = localStorage.getItem('erp_encb_tots') === '1'; } catch (e) {}
+  function marcaTots() { $('dtots').classList.toggle('on', totsDies); $('dtots').parentNode.classList.toggle('tots', totsDies); $('encb').classList.toggle('vdia', totsDies);
+    try { localStorage.setItem('erp_encb_tots', totsDies ? '1' : '0'); } catch (e) {} }
   var avui = function (x) { x = x || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   var eu = function (v) { return (+v || 0).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   function get(qs) { return fetch('encarrecs.php?' + qs, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; }); }
   function carrega() {
-    if (!tda) return;
+    if (tda === null) return;
     var n = ++req; $('derr').textContent = '';
     try { localStorage.setItem('erp_encb_t', tda); } catch (e) {}
-    get('f=dia&tienda=' + tda + '&data=' + encodeURIComponent($('ddia').value)).then(function (j) {
+    $('encb').classList.toggle('vbot', tda === 0);
+    get('f=dia&tienda=' + tda + '&data=' + (totsDies ? 'tots' : encodeURIComponent($('ddia').value))).then(function (j) {
       if (n !== req) return;
       if (j.error) { $('derr').textContent = j.error; return; }
       tots = j.l; encs = filtra();
@@ -152,8 +167,8 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     var tot = 0;
     $('dencs').innerHTML = encs.map(function (e, i) {
       tot += +e.t;
-      return '<tr class="tenc' + (+e.ser ? ' ser' : '') + (+e.pl ? ' pl' : '') + (+e.wb ? ' wb' : '') + '" data-i="' + i + '"' + (+e.pl ? ' title="' + esc(TX.Plantilla) + '"' : '') + '><td class="n">' + (+e.wb ? '<span class="mwb">WEB</span>' : '') + e.doc + '</td><td>' + esc(e.h || '') + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.tel || '') + '</td><td class="n">' + eu(e.t) + '</td><td class="n">' + (+e.efe > 0 ? eu(e.efe) : '') + '</td><td>' + esc(+e.ser ? TX.Servit : TX.Pendent) + '</td></tr>';
-    }).join('') || '<tr><td colspan="7" class="mut">' + esc(TX.cap) + '</td></tr>';
+      return '<tr class="tenc' + (+e.ser ? ' ser' : '') + (+e.pl ? ' pl' : '') + (+e.wb ? ' wb' : '') + '" data-i="' + i + '"' + (+e.pl ? ' title="' + esc(TX.Plantilla) + '"' : '') + '><td class="cdia cvl">' + esc(dm(e.f)) + '</td><td class="cbot cvl">' + esc(e.tda) + '</td><td class="n cvl">' + (+e.wb ? '<span class="mwb">WEB</span>' : '') + e.doc + '</td><td>' + esc(e.h || '') + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.tel || '') + '</td><td class="n">' + eu(e.t) + '</td><td class="n">' + (+e.efe > 0 ? eu(e.efe) : '') + '</td><td>' + esc(+e.ser ? TX.Servit : TX.Pendent) + '</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="mut">' + esc(TX.cap) + '</td></tr>';
     $('dnenc').textContent = encs.length ? encs.length + ' · ' + eu(tot) + ' €' : '';
   }
   function tria(i) {
@@ -161,9 +176,9 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     sel = i; var e = encs[i];
     document.querySelectorAll('#dencs tr.on').forEach(function (r) { r.classList.remove('on'); });
     var tr = document.querySelector('#dencs tr[data-i="' + i + '"]'); if (tr) { tr.classList.add('on'); tr.scrollIntoView({block: 'nearest'}); }
-    $('dnum').textContent = 'Nº ' + e.doc;
+    $('dnum').textContent = 'Nº ' + e.doc + ' · ' + dm(e.f) + (e.h ? ' ' + e.h : '') + (tda === 0 ? ' · ' + (NB[e.tda] || e.tda) : '');
     var n = ++reqL;
-    get('f=lin&tienda=' + tda + '&any=' + e.y + '&doc=' + e.doc).then(function (j) {
+    get('f=lin&tienda=' + e.tda + '&any=' + e.y + '&doc=' + e.doc).then(function (j) {
       if (n !== reqL) return;
       if (j.error) { $('ddet').innerHTML = '<p class="err">' + esc(j.error) + '</p>'; return; }
       var h = '<div class="cap"><span>' + esc(TX.Tel) + '</span><b>' + esc(e.tel || '—') + '</b><span>' + esc(TX.Caixer) + '</span><b>' + esc(e.caj || '') + '</b>'
@@ -184,7 +199,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     if (!confirm(TX.segur + ' ' + e.doc + ' (' + (e.n || '') + ')?')) return;
     var cla = (prompt(TX.codi) || '').trim(); if (!cla) return;
     var b = new URLSearchParams({csrf: CSRF, any: e.y, doc: e.doc, clave: cla});
-    fetch('encarrecs.php?f=anular&tienda=' + tda, {method: 'POST', credentials: 'same-origin', body: b}).then(function (r) { return r.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; })
+    fetch('encarrecs.php?f=anular&tienda=' + e.tda, {method: 'POST', credentials: 'same-origin', body: b}).then(function (r) { return r.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; })
       .then(function (j) { if (j.error) { $('derr').textContent = j.error; return; } $('derr').textContent = TX.anulat; carrega(); });
   }
   $('dbots').onclick = function (e) {
@@ -198,15 +213,19 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     if (!k || !encs.length) return; e.preventDefault();
     tria(Math.max(0, Math.min(encs.length - 1, (sel < 0 ? 0 : sel) + k)));
   };
-  var mouDia = function (d) { var x = new Date($('ddia').value + 'T12:00:00'); if (isNaN(x)) x = new Date(); x.setDate(x.getDate() + d); $('ddia').value = avui(x); sel = 0; carrega(); };
+  // tocar la data torna a «un dia»; «Tots els dies» ho alterna
+  var unDia = function () { if (totsDies) { totsDies = false; marcaTots(); } };
+  var mouDia = function (d) { var x = new Date($('ddia').value + 'T12:00:00'); if (isNaN(x)) x = new Date(); if (!totsDies) x.setDate(x.getDate() + d); unDia(); $('ddia').value = avui(x); sel = 0; carrega(); };
   $('dant').onclick = function () { mouDia(-1); }; $('dseg').onclick = function () { mouDia(1); };
-  $('dav').onclick = function () { $('ddia').value = avui(); sel = 0; carrega(); };
-  $('ddia').onchange = function () { sel = 0; carrega(); };
+  $('dav').onclick = function () { unDia(); $('ddia').value = avui(); sel = 0; carrega(); };
+  $('ddia').onchange = function () { unDia(); sel = 0; carrega(); };
+  $('dtots').onclick = function () { totsDies = !totsDies; marcaTots(); sel = 0; carrega(); };
+  marcaTots();
   if ($('bref')) $('bref').onclick = carrega;
-  var ult = 0; try { ult = +localStorage.getItem('erp_encb_t') || 0; } catch (e) {}
+  var ult = null; try { ult = localStorage.getItem('erp_encb_t'); } catch (e) {}
   var P = new URLSearchParams(location.search); obrir = +P.get('doc') || 0;
   if (+P.get('t')) ult = +P.get('t');
-  if (/^\d{4}-\d{2}-\d{2}$/.test(P.get('d') || '')) $('ddia').value = P.get('d');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(P.get('d') || '')) { $('ddia').value = P.get('d'); totsDies = false; marcaTots(); }
   var b0 = document.querySelector('#dbots button[data-t="' + ult + '"]') || document.querySelector('#dbots button[data-t]');
   if (b0) b0.click();
 })();
