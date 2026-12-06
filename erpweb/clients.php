@@ -5,10 +5,10 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/rejilles.php';   // rejilles editables: Descompte, Agenda Telefònica, Etiqueta Repartiment
 require __DIR__ . '/inc/client_tot.php';   // i clients_sensenom.php
-require __DIR__ . '/inc/clients_caixa.php';   // 2.537: els clients de la caixa
+require __DIR__ . '/inc/clients_caixa.php';   // 2.537: colors del quadre; 2.539: client de caixa = botiga
 require_login();
 if (isset($_GET['sensenom'])) { clients_sense_nom(); exit; }   // 2.532: esborrar els clients sense nom
-if (isset($_GET['caixa'])) { client_caixa((string)$_GET['caixa']); exit; }   // 2.537
+if (isset($_GET['botiga'])) { client_botiga((int)$_GET['botiga']); exit; }   // 2.539: botiga sense client
 
 const CAMPS_CLI = [
     // capçalera
@@ -259,13 +259,13 @@ $blanques = [[], [], []];
 <?php elseif ($buida):
   // 2.251 (l'usuari, norma general): sense codi, el quadre dels clients per ordre alfabètic amb el buscador (com Treballadors)
   require_once __DIR__ . '/inc/llista_quadre.php';
-  // 2.537 (l'usuari): verd = amb albarà o factura aquest any · taronja = client de caixa · vermell = de baixa
-  $llC = []; try { $avui = date('Y-m-d'); $vnd = cli_amb_vendes((int)date('Y'));
+  // 2.537 (l'usuari): verd = amb albarà o factura aquest any · taronja = client de caixa (2.539: la botiga, t49ten.em_cli) · vermell = de baixa
+  $llC = []; try { $avui = date('Y-m-d'); $vnd = cli_amb_vendes((int)date('Y')); $botC = ccx_botigues(); $esBot = array_flip(array_filter(array_map(fn($b) => (int)$b['em_cli'], $botC))); $hiC = [];
       foreach (q("SELECT cli_cod, cli_raz, cli_nom, cli_dni, cli_te1, cli_baj FROM clients ORDER BY TRIM(COALESCE(NULLIF(cli_raz, ''), cli_nom)), cli_cod") as $r)
-      { $bx = !empty($r['cli_baj']) && (string)$r['cli_baj'] <= $avui; $vn = isset($vnd[(int)$r['cli_cod']]);
+      { $bx = !empty($r['cli_baj']) && (string)$r['cli_baj'] <= $avui; $vn = isset($vnd[(int)$r['cli_cod']]); $cx = isset($esBot[(int)$r['cli_cod']]); $hiC[(int)$r['cli_cod']] = 1;
           $llC[] = ['c' => (int)$r['cli_cod'], 'n' => trim((string)($r['cli_raz'] ?: $r['cli_nom'])), 'x' => trim($r['cli_nom'] . ' ' . $r['cli_dni'] . ' ' . $r['cli_te1']),
-                    'f' => $bx ? ['baixa'] : ($vn ? ['act', 'vendes'] : ['act']), 'cls' => $bx ? 'llqverm' : ($vn ? 'llqverd' : '')]; }
-      $llC = ccx_ordre(array_merge($llC, ccx_items())); }
+                    'f' => $bx ? ['baixa'] : array_merge(['act'], $vn ? ['vendes'] : [], $cx ? ['caixa'] : []), 'cls' => $bx ? 'llqverm' : ($cx ? 'llqtar' : ($vn ? 'llqverd' : ''))]; }
+      $llC = ccx_ordre(array_merge($llC, ccx_items($botC, $hiC))); }
   catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
   llista_quadre(['items' => $llC, 'href' => 'clients.php?c=', 'nou' => ['clients.php?nou=1', 'Nou client'], 'buscar' => 'Buscar per nom, codi, NIF o telèfon...',
                  'tots_baixes' => true,
