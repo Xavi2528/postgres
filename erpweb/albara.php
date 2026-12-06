@@ -172,7 +172,7 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . ($dk !== '' && $dk !== $k
 if ($COM) {   // 1.60: comanda de venda
     finestra('Comandes de Venda', 'compra', [
         ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
-        ['albara', 'Passar a albarà', ($nou || $bloquejat) ? null : 'id:bpassar'], ['llistat', 'Comandes pendents', 'href:comandes.php?torna=' . rawurlencode('comanda.php' . ($nou ? '' : '?k=' . $k))], ['eines', 'Utilitats', $nou ? null : 'id:butil'],
+        ['albara', 'Passar a albarà', ($nou || $bloquejat) ? null : 'id:bpassar'], ['com_pend', 'Comandes pendents', 'href:comandes.php?torna=' . rawurlencode('comanda.php' . ($nou ? '' : '?k=' . $k))], ['eines', 'Utilitats', $nou ? null : 'id:butil'],
         ['imprimir', 'Imprimir', 'id:bimprang'], '|',
         ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar comanda (F2)', 'id:bcerca'], ['inf', 'INF', 'id:ainfb'], ['sortir', 'Sortir', 'href:inici.php'],
     ], $avis);

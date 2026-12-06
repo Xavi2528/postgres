@@ -14,7 +14,7 @@ const MENUS = [
     // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals) · 1.49: fitxes de grups (com FACWIN) · els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],
     // 1.60: comanda → albarà → factura → cobrament, com les compres · 1.71: els cobraments, també a la icona «Cobrament Pagament»
-    'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], ['Comandes pendents', 'comandes.php', 'nova'], '-',
+    'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], '-',   // 2.526 (l'usuari): Comandes pendents, fora del menú: icona a dalt de Comandes de Venda
                  ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Proposta de previsió (botigues)', 'previsio.php', 'nova'], ['Llistat Albarans', 'llistalb.php'], ['Comprovació Albarans', 'comprova.php'], ['Ordre d\'Entrega', 'ordre.php'], '-',
                  ['Plantilles i Viatges', 'plantilles.php'], ['Llistat Plantilles', 'llistplan.php', 'nova'], '-',
                  ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend'], ['Llistat Factures', 'llistalb.php?doc=fac'], '-',
@@ -149,6 +149,8 @@ const ICONES_F = [
     'ftp' => '<circle cx="10" cy="10" r="7.5" fill="#d9ecfb" stroke="#1e66c8" stroke-width="1.5"/><path d="M2.5 10h15M10 2.5c-2.6 2.2-2.6 12.8 0 15M10 2.5c2.6 2.2 2.6 12.8 0 15" fill="none" stroke="#1e66c8" stroke-width="1.2"/><rect x="14" y="14" width="7" height="6" rx="1.2" fill="#f0a020" stroke="#8a5a1f" stroke-width="1.2"/><path d="M16 14v-2M19 14v-2M17.5 20v2.5" stroke="#8a5a1f" stroke-width="1.4" stroke-linecap="round"/>',
     // 2.235: contrasenya mestra dels terminals (Empresa › Terminal)
     'clau_term' => '<circle cx="7.5" cy="12" r="4.8" fill="#f6c343" stroke="#8a5a1f" stroke-width="1.5"/><circle cx="7.5" cy="12" r="1.6" fill="#fff" stroke="#8a5a1f"/><path d="M12.2 12H21.5M18 12v3.5M20.8 12v2.6" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"/>',
+    // 2.526 (l'usuari): Comandes pendents (full de comanda + rellotge)
+    'com_pend' => '<path d="M3 2h10l4 4v15H3z" fill="#fff8d6" stroke="#8a5a1f" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 8h8M6 11.5h6M6 15h4" stroke="#8a5a1f" stroke-width="1.4" stroke-linecap="round"/><circle cx="17" cy="16.5" r="5.8" fill="#fff" stroke="#d35400" stroke-width="1.9"/><path d="M17 13.2v3.3l2.3 1.5" fill="none" stroke="#d35400" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
     // 2.387: codi per instal·lar un ordinador nou (pantalla + «123»)
     'pc_nou' => '<rect x="1.5" y="3" width="17" height="12" rx="1" fill="#5fa8e8" stroke="#2e6da4"/><path d="M7 20h6M10 15v5" stroke="#555" stroke-width="2"/><rect x="11" y="12" width="12" height="9" rx="1.5" fill="#fff8d6" stroke="#b8860b" stroke-width="1.3"/><text x="17" y="19.2" font-size="6" font-weight="700" fill="#000" text-anchor="middle" font-family="Arial">123</text>',
 ];
