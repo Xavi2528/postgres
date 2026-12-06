@@ -29,6 +29,9 @@ function bw_taules(): void {
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_bot_per VARCHAR(40) NULL');
     ex("ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of DATETIME NULL DEFAULT '2000-01-01 00:00:00'");
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of_per VARCHAR(40) NULL');
+    // 2.505 (l'usuari: «els encàrrecs poden tenir diferents etapes: 1 pendent; 2 quan es prepara i s'envia a la botiga, el que clica és el
+    // treballador; després entregat; i si s'esborra, en vermell anul·lat; per anul·lar es demana la contrasenya del treballador» · «és per nosaltres»)
+    ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS prep DATETIME NULL, ADD COLUMN IF NOT EXISTS prep_per VARCHAR(40) NULL, ADD COLUMN IF NOT EXISTS anul DATETIME NULL, ADD COLUMN IF NOT EXISTS anul_per VARCHAR(40) NULL');
     // 2.497 (l'usuari: «posar el logo als encàrrecs, on posa Diada de Reis»): el logo de l'empresa (data:image… ja reduït al navegador)
     try { ex('CREATE TABLE IF NOT EXISTS web_logo (id TINYINT NOT NULL PRIMARY KEY, dada MEDIUMTEXT NOT NULL, canvi DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
     catch (Throwable $e) { error_log('botigaweb web_logo: ' . $e->getMessage()); }

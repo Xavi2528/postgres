@@ -107,6 +107,39 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 registre('client_web', ($ja ? 'modificat' : 'alta') . ' a l\'Oficina · ' . $nom . ' · tel. ' . $tel);
                 $msg = $ja ? 'Client web modificat.' : 'Client web donat d\'alta.';
             }
+        } elseif (isset($_POST['enc_prep'])) {
+            // 2.505: etapa 2 «Preparat i enviat a la botiga»: queda qui ho ha marcat (el treballador de la sessió)
+            $id = (int)$_POST['enc_prep']; $qui = (string)($_SESSION['treb_nom'] ?? $_SESSION['usuari'] ?? 'Oficina');
+            $w = q1('SELECT w.id, w.tienda, w.tpv_doc, e.tpv_tic FROM web_enc w JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc WHERE w.id = ?', [$id]);
+            if (!$w) throw new RuntimeException('Aquest encàrrec ja no hi és (anul·lat).');
+            if (trim((string)$w['tpv_tic']) !== '') throw new RuntimeException('Aquest encàrrec ja està entregat.');
+            ex('UPDATE web_enc SET prep = ?, prep_per = ? WHERE id = ? AND prep IS NULL', [date('Y-m-d H:i:s'), mb_substr($qui, 0, 40), $id]);
+            registre('encarrec_web_preparat', 'ENC ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' · ' . $qui);
+            $msg = 'Encàrrec ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' preparat i enviat a la botiga (' . $qui . ').';
+        } elseif (isset($_POST['enc_anul'])) {
+            // 2.505: anul·lar = contrasenya d'un treballador (o la llau mestra) i «Anul·lar? Sí / No» (es pregunta abans, a la pantalla).
+            // S'esborra de la botiga (t71enc / t71encl), com fa la Caixa en anul·lar, i a web_enc queda quan i qui.
+            $id = (int)$_POST['enc_anul']; $clau = trim((string)($_POST['clau'] ?? ''));
+            $fre = $_SESSION['anu_fre'] ?? ['n' => 0, 't' => 0];
+            if ($fre['n'] >= 5 && time() - $fre['t'] < 300 && !es_maestra($clau)) throw new RuntimeException('Massa intents. Espera 5 minuts.');
+            $qui = null;
+            if ($clau !== '' && es_maestra($clau)) $qui = 'llau mestra';
+            elseif ($clau !== '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE (g_baja IS NULL OR g_baja > CURDATE()) AND g_cla IS NOT NULL AND g_cla <> ''") as $t)
+                if (hash_equals(trim((string)$t['g_cla']), $clau)) { $qui = trim((string)$t['g_des']); break; }
+            if ($qui === null) { $_SESSION['anu_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException('Contrasenya del treballador incorrecta: l\'encàrrec NO s\'ha anul·lat.'); }
+            $_SESSION['anu_fre'] = ['n' => 0, 't' => 0];
+            $w = q1('SELECT w.id, w.tienda, w.`any` a, w.tpv_doc, w.total, w.pagat, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc WHERE w.id = ?', [$id]);
+            if (!$w) throw new RuntimeException('Aquest encàrrec no existeix.');
+            if (trim((string)($w['tpv_tic'] ?? '')) !== '') throw new RuntimeException('Aquest encàrrec ja està entregat: no es pot anul·lar.');
+            $pdo = db(); $pdo->beginTransaction();
+            try {
+                ex('DELETE FROM t71encl WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc']]);
+                ex('DELETE FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [(int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc']]);
+                ex('UPDATE web_enc SET anul = ?, anul_per = ? WHERE id = ?', [date('Y-m-d H:i:s'), mb_substr($qui, 0, 40), $id]);
+                $pdo->commit();
+            } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+            registre('encarrec_web_anulat', 'ENC ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' · ' . bw_e2((float)$w['total']) . ' € · ' . $qui . ($w['pagat'] ? ' · ESTAVA PAGAT' : ''));
+            $msg = 'Encàrrec ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' anul·lat (' . $qui . ').' . ($w['pagat'] ? ' Estava pagat: s\'han de tornar els diners.' : '');
         } elseif (isset($_POST['pagat'])) {
             bw_marcar_pagat((int)$_POST['pagat'], (string)($_SESSION['treb_nom'] ?? $_SESSION['usuari'] ?? 'Oficina'));
             registre('encarrec_web_pagat', 'web_enc ' . (int)$_POST['pagat']);
@@ -269,7 +302,8 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
 .bw .lgw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bw .lgv img{height:52px;width:auto;background:#fff;border:1px solid #ccc;border-radius:8px;padding:4px;vertical-align:middle}
 .bw .pestanyes{margin:0 0 10px}
 /* 2.503 (l'usuari: «servits vermell i verd no servit») */
-.bw tr.srv td{background:#ffd6d6}.bw tr.pnd td{background:#d8f3dc}.bw tr.anu td{background:#eee;color:#555}
+.bw .llegenda span{display:inline-block;padding:2px 8px;border-radius:6px;margin:0 4px 4px 0;color:#000;font-weight:600}.bw tr.pnd td{background:#d8f3dc}.bw tr.prp td{background:#fff3c4}.bw tr.srv td{background:#dbe7f7}.bw tr.anu td{background:#ffd6d6}
+.bw dialog.danul{border:2px solid #b3261e;border-radius:14px;padding:16px 18px;max-width:420px;color:#000}.bw dialog.danul p{font-size:16px}.bw dialog.danul .bb{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
 .bw .dfit{border:2px solid #d9c9a8;border-radius:12px;padding:10px 12px;margin-bottom:12px;background:#fff}.bw .dfit.web{border-color:#2d8a3e;background:#f3fbf4}
 .bw .dcap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}.bw .dnom{font-size:17px}.bw .webl{display:flex;align-items:center;gap:6px;font-weight:700}
 .bw .sense{color:#c00}.bw .dcamps{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:8px}.bw .dcamps label{display:flex;align-items:center;gap:5px}
@@ -429,21 +463,35 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
  </section>
  </form>
  <form method="post" id="fprova" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"></form>
+ <?php // 2.505: anul·lar un encàrrec web: «Anul·lar? Sí / No» + contrasenya del treballador ?>
+ <form method="post" id="fanul" data-no-pregunta="1" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="enc_anul" id="anuid"><input type="hidden" name="clau" id="anuclau"></form>
+ <dialog class="danul" id="danul" aria-labelledby="anutit">
+  <h3 id="anutit" style="margin:0 0 6px;color:#b3261e">✖ Anul·lar l'encàrrec?</h3>
+  <p id="anutxt"></p><p id="anupag" style="font-weight:700;color:#b3261e" hidden>⚠ Està pagat: s'han de tornar els diners al client.</p>
+  <label style="display:flex;flex-direction:column;gap:4px;font-weight:700">Contrasenya del treballador <input class="pwd" id="anupw" autocomplete="off" spellcheck="false" style="font-size:18px;padding:6px"></label>
+  <div class="bb"><button type="button" class="bt gran" id="anuno">No</button><button type="button" class="bt gran" id="anusi" style="background:#ffd6d6;border-color:#b3261e">Sí, anul·lar</button></div>
+ </dialog>
 
  <section id="bwp2" class="pest" role="tabpanel" hidden>
- <div class="bwc"><h3>Encàrrecs web <span class="mut">(tots, per dia de recollida · <span style="background:#d8f3dc;padding:0 6px;border-radius:4px;color:#000">verd = per servir</span> · <span style="background:#ffd6d6;padding:0 6px;border-radius:4px;color:#000">vermell = servit</span>)</span></h3>
+ <div class="bwc"><h3>Encàrrecs web <span class="mut">(tots, per dia de recollida)</span></h3>
+  <p class="llegenda"><span style="background:#d8f3dc">⏳ Pendent</span> <span style="background:#fff3c4">📦 Preparat i enviat a la botiga</span> <span style="background:#dbe7f7">✔ Entregat</span> <span style="background:#ffd6d6">✖ Anul·lat</span></p>
   <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
   <p class="mut">🔒 Contra encàrrecs falsos: màxim 6 per hora des del mateix mòbil i 4 al dia amb el mateix telèfon (la DEMO no compta).
    <button class="bt" name="desbloquejar" value="1">🔓 Desbloquejar</button></p>
-  <div class="scroll"><table><thead><tr><th>Fet</th><th>Botiga</th><th>Nº</th><th>Recollida</th><th>Client</th><th>Telèfon</th><th class="n">Total</th><th>Estat</th><th></th></tr></thead><tbody>
+  <div class="scroll"><table><thead><tr><th>Fet</th><th>Botiga</th><th>Nº</th><th>Recollida</th><th>Client</th><th>Telèfon</th><th class="n">Total</th><th>Etapa</th><th>Pagament</th><th></th></tr></thead><tbody>
   <?php foreach ($encs as $e):
       $rec = trim((string)($e['tpv_tic'] ?? '')) !== ''; $nul = $e['tpv_fec'] === null; ?>
-   <tr class="<?= $nul ? 'anu' : ($rec ? 'srv' : 'pnd') ?>"><td><?= h(date('d/m H:i', strtotime((string)$e['creat']))) ?></td><td><?= h((int)$e['tienda'] . ' · ' . ($totes[(int)$e['tienda']] ?? '')) ?></td><td><?= (int)$e['tpv_doc'] ?></td>
+   <tr class="<?= $nul ? 'anu' : ($rec ? 'srv' : (!empty($e['prep']) ? 'prp' : 'pnd')) ?>"><td><?= h(date('d/m H:i', strtotime((string)$e['creat']))) ?></td><td><?= h((int)$e['tienda'] . ' · ' . ($totes[(int)$e['tienda']] ?? '')) ?></td><td><?= (int)$e['tpv_doc'] ?></td>
     <td><?= $nul ? '—' : h(date('d/m/Y', strtotime((string)$e['tpv_fec'])) . (trim((string)$e['tpv_hor']) !== '' ? ' ' . $e['tpv_hor'] : '')) ?></td>
     <td><?= h((string)($e['tpv_nomc'] ?? '')) ?></td><td><?= h((string)$e['tel']) ?><?= !empty($e['email']) ? '<br><span class="mut">✉️ ' . h((string)$e['email']) . '</span>' : '' ?></td><td class="n"><?= bw_e2((float)$e['total']) ?></td>
-    <td><?= $nul ? '<span class="rec">Anul·lat</span>' : ($e['pagat'] ? '<span class="pag">Pagat ' . h(date('d/m H:i', strtotime((string)$e['pagat']))) . '</span>' : '<span class="pen">Bizum pendent</span>') . ($rec ? ' · <span class="rec">Recollit</span>' : '') ?></td>
-    <td><?= !$e['pagat'] && !$nul ? '<button class="bt" name="pagat" value="' . (int)$e['id'] . '" onclick="return confirm(\'Has vist el Bizum de ' . h(bw_e2((float)$e['total'])) . ' € amb el concepte ENC ' . (int)$e['tienda'] . '-' . (int)$e['tpv_doc'] . '?\')">💶 Bizum rebut</button>' : '' ?></td></tr>
-  <?php endforeach; if (!$encs) echo '<tr><td colspan="9" class="mut">Encara no n\'hi ha cap.</td></tr>'; ?>
+    <?php // 2.505: etapa 1 Pendent · 2 Preparat i enviat (qui) · 3 Entregat (la Caixa n'ha fet el tiquet) · Anul·lat (qui)
+          $dq = fn($d) => h(date('d/m H:i', strtotime((string)$d)));
+          $etapa = $nul ? '<b>✖ Anul·lat</b>' . (!empty($e['anul']) ? '<br><small>' . $dq($e['anul']) . ' · ' . h((string)$e['anul_per']) . '</small>' : '')
+                 : ($rec ? '<b>✔ Entregat</b>' : (!empty($e['prep']) ? '<b>📦 Preparat i enviat</b><br><small>' . $dq($e['prep']) . ' · ' . h((string)$e['prep_per']) . '</small>' : '<b>⏳ Pendent</b>')); ?>
+    <td><?= $etapa ?></td>
+    <td><?= $nul ? '' : ($e['pagat'] ? '<span class="pag">Pagat ' . h(date('d/m H:i', strtotime((string)$e['pagat']))) . '</span>' : '<span class="pen">Bizum pendent</span>') ?></td>
+    <td style="white-space:nowrap"><?= !$nul && !$rec && empty($e['prep']) ? '<button class="bt" name="enc_prep" value="' . (int)$e['id'] . '" onclick="return confirm(\'Encàrrec ' . (int)$e['tienda'] . '-' . (int)$e['tpv_doc'] . ': preparat i enviat a la botiga?\')">📦 Preparat</button> ' : '' ?><?= !$nul && !$rec ? '<button type="button" class="bt anub" data-anul="' . (int)$e['id'] . '" data-nom="' . h((int)$e['tienda'] . '-' . (int)$e['tpv_doc'] . ' · ' . (string)($e['tpv_nomc'] ?? '') . ' · ' . bw_e2((float)$e['total']) . ' €') . '" data-pagat="' . ($e['pagat'] ? 1 : 0) . '">✖ Anul·lar</button> ' : '' ?><?= !$e['pagat'] && !$nul ? '<button class="bt" name="pagat" value="' . (int)$e['id'] . '" onclick="return confirm(\'Has vist el Bizum de ' . h(bw_e2((float)$e['total'])) . ' € amb el concepte ENC ' . (int)$e['tienda'] . '-' . (int)$e['tpv_doc'] . '?\')">💶 Bizum rebut</button>' : '' ?></td></tr>
+  <?php endforeach; if (!$encs) echo '<tr><td colspan="10" class="mut">Encara no n\'hi ha cap.</td></tr>'; ?>
   </tbody></table></div></form>
  </div>
 
@@ -502,6 +550,22 @@ document.getElementById('lgfit').addEventListener('change', function () {
   img.onerror = function () { alert('Aquesta imatge no es pot llegir. Prova amb un PNG o JPG.'); };
   img.src = u;
 });
+// 2.505: anul·lar un encàrrec web
+(function () {
+  var d = document.getElementById('danul'), pw = document.getElementById('anupw'), id = 0;
+  document.querySelectorAll('.anub').forEach(function (b) { b.addEventListener('click', function () {
+    id = b.dataset.anul; document.getElementById('anutxt').textContent = 'Encàrrec ' + b.dataset.nom;
+    document.getElementById('anupag').hidden = b.dataset.pagat !== '1'; pw.value = ''; d.showModal(); pw.focus();
+  }); });
+  document.getElementById('anuno').onclick = function () { d.close(); };
+  function si() {
+    if (!pw.value.trim()) { pw.focus(); return; }
+    document.getElementById('anuid').value = id; document.getElementById('anuclau').value = pw.value.trim(); d.close();
+    document.getElementById('fanul').submit();
+  }
+  document.getElementById('anusi').onclick = si;
+  pw.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); si(); } });
+})();
 // 2.496: alta de clients web. Norma: telèfon + Intro → si ja hi és, es carrega per modificar; si no, alta
 (function () {
   var $ = function (i) { return document.getElementById(i); }, clis = {};
