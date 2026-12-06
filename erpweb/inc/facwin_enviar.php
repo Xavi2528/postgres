@@ -74,7 +74,9 @@ function fw_env_paquet(int $tie, array $on, int $per, string $des, string $fin, 
         $seus = array_flip(array_map('strval', array_column(fw_env_q('SELECT g_cod FROM t13ten WHERE g_tie = ?', [$tie]) ?? [], 'g_cod')));
         $tr = [];
         foreach (q('SELECT * FROM trabajo WHERE g_tpv <> 0 ORDER BY g_cod') as $t) { $t['g_tie'] = isset($seus[(string)$t['g_cod']]) ? 1 : 0; $tr[] = $t; }
-        $afegeix('T13TRA.db', 'T13TRA.db', $tr, 'T13TRA.PX');
+        // 2.550: el tpvwin no entén les contrasenyes xifrades; si s'enviessin, els treballadors d'aquella botiga no podrien entrar
+        if (array_filter($tr, fn($t) => seg_clau_xifrada((string)($t['g_cla'] ?? '')))) $avisos[] = 'Treballadors: no s\'envien, perquè les contrasenyes són xifrades i el tpvwin no les entén. A la botiga es queden els que hi ha.';
+        else $afegeix('T13TRA.db', 'T13TRA.db', $tr, 'T13TRA.PX');
     }
     if (!empty($on[4])) $afegeix('T12TRAS.db', 'T12TRAS.db', q('SELECT * FROM clitpv WHERE cli_tie = ? ORDER BY cli_cod', [$tie]));   // Clients Caixa de la botiga
     if (!empty($on[5])) {   // Textes / Torn

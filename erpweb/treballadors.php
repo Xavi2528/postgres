@@ -22,6 +22,7 @@ const CAMPS_TRAB = [
     'g_rfid' => ['t', 40],   // 2.208
     'g_prov' => ['k'],       // 2.221: proveïdor de l'extern
     'g_acob' => ['t', 40],   // 2.230: Accés Obrador ('1' = no, per botó)
+    'g_correu' => ['t', 80],   // 2.550: e-mail personal, per activar la contrasenya
     'g_te1' => ['t', 12], 'g_te2' => ['t', 12], 'g_avis' => ['b'], 'g_iban' => ['t', 24], 'g_cenc' => ['k'], 'g_cen' => ['k'], 'g_com1' => ['t', 75], 'g_com2' => ['t', 75],
     // TPV
     'g_caj' => ['b'], 'g_tra' => ['l', [1, 2, 3, 4]], 'g_preu' => ['m'],
@@ -67,6 +68,18 @@ if (isset($_GET['doc'])) {
     $ext = strtolower(pathinfo($fit, PATHINFO_EXTENSION)); $ct = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'][$ext] ?? 'application/octet-stream';
     header('Content-Type: ' . $ct); header('Content-Length: ' . filesize($fit)); header('Content-Disposition: inline; filename="' . preg_replace('/[^A-Za-z0-9_.-]/', '_', (string)$r['titol']) . '_' . basename($fit) . '"'); header('Cache-Control: private, max-age=600');
     readfile($fit); exit;
+}
+// 2.550: número per activar la contrasenya, fet per l'encarregat (val 24 hores i una sola vegada)
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['act_codi'])) {
+    csrf_check(); require_once __DIR__ . '/inc/activacio.php';
+    try {
+        $w = q1('SELECT * FROM trabajo WHERE g_cod = ?', [$cod]); if (!$w) throw new RuntimeException(t('Aquest treballador no existeix.'));
+        if (!treb_actiu($w)) throw new RuntimeException(t('Aquest treballador està de baixa.'));
+        if (!empty($w['g_vser']) && !veu_serie()) throw new RuntimeException(t('No pots canviar la clau d\'aquest treballador.'));
+        if (act_dni((string)$w['g_dni']) === '' || (act_tel((string)$w['g_te1']) === '' && act_tel((string)$w['g_te2']) === '')) throw new RuntimeException(t('Falta el DNI o el telèfon a la fitxa. Posa\'ls, desa i torna-ho a provar.'));
+        $n = act_codi_fes($cod, 'O'); registre('activacio', "número fet a l'Oficina per al treballador $cod");
+        json_out(['codi' => $n, 'nom' => trim((string)$w['g_des']), 'txt' => t('Dona-li aquest número. Amb el mòbil ha d\'entrar a:'), 'adr' => act_adreca(), 'val' => t('Hi posa el DNI, el telèfon i aquest número, i tria la contrasenya. Val 24 hores i una sola vegada.')]);
+    } catch (Throwable $e) { error_log('erpweb activacio: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()], 400); }
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['doc_accio'])) {
     csrf_check();
@@ -145,6 +158,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$priv && !empty($vellT['g_vser']) && $_POST['g_rfid'] !== strtoupper(trim((string)($vellT['g_rfid'] ?? '')))) throw new RuntimeException('No pots canviar la targeta d\'aquest treballador.');
             if ((string)($_POST['g_pw'] ?? '') === '' && isset($_POST['g_smtp']) && seg_canvi_servidor(['host' => $vellT['g_smtp'] ?? '', 'puerto' => $vellT['g_port'] ?? '', 'usuario' => $vellT['g_cta'] ?? '', 'clave' => $vellT['g_pw'] ?? ''], ['host' => $_POST['g_smtp'], 'puerto' => $_POST['g_port'] ?? '', 'usuario' => $_POST['g_cta'] ?? '']))
                 throw new RuntimeException('Has canviat el servidor o el compte del correu: torna a escriure el Password.');
+            // 2.550: a aquest e-mail hi arriba el número per fer-se una contrasenya nova
+            $_POST['g_correu'] = trim((string)($_POST['g_correu'] ?? ($vellT['g_correu'] ?? '')));
+            if ($_POST['g_correu'] !== '' && !filter_var($_POST['g_correu'], FILTER_VALIDATE_EMAIL)) throw new RuntimeException('L\'e-mail personal no és correcte.');
+            if (!$priv && !empty($vellT['g_vser']) && $_POST['g_correu'] !== trim((string)($vellT['g_correu'] ?? ''))) throw new RuntimeException('No pots canviar l\'e-mail personal d\'aquest treballador.');
             // 2.221 (l'usuari): «si no tiene proveedor el extern no se puede grabar»
             if ((string)($_POST['g_tra'] ?? '') === '4') {
                 $pv = (int)trim((string)($_POST['g_prov'] ?? ''));
@@ -161,10 +178,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             // Clau d'entrada: només es desa si se n'escriu una; sense el permís no es pot canviar la d'un treballador que el tingui
             $cla = trim((string)($_POST['g_cla'] ?? ''));
-            if ($cla !== '' && $cla !== trim((string)(q1('SELECT g_cla FROM trabajo WHERE g_cod = ?', [$cod])['g_cla'] ?? ''))) {   // només si canvia
+            if ($cla !== '' && !seg_clau_igual((string)($vellT['g_cla'] ?? ''), $cla)) {   // només si canvia
                 if (!$priv && !empty(q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [$cod])['g_vser'])) throw new RuntimeException('No pots canviar la clau d\'aquest treballador.');
                 if (!preg_match('/^\d{4,7}$/', $cla)) throw new RuntimeException('La clau ha de ser de números, de 4 a 7 xifres.');   // 1.41: 4 a 7 (la llave maestra, 8 o més)   // l'única contrasenya: TPV, Oficina, obrador i presència
-                ex('UPDATE trabajo SET g_cla = ? WHERE g_cod = ?', [mb_substr($cla, 0, 10), $cod]);
+                ex('UPDATE trabajo SET g_cla = ? WHERE g_cod = ?', [treb_claus_estat() === 'xifrades' ? seg_clau_fes($cla) : mb_substr($cla, 0, 10), $cod]);
             }
             // Mapa del que pot fer a la botiga (permisos del TPV, g_acc: 38 lletres S/N)
             $gacc = strtoupper((string)($_POST['g_acc'] ?? ''));
@@ -260,9 +277,10 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_txt('g_des1', 'Nom 1', $f, 40, 30) ?><?= f_txt('g_dni', 'DNI', $f, 12, 12) ?><?= f_txt('g_cat', 'Categoria', $f, 35, 30) ?>
  </fieldset>
  <fieldset class="caixeta"><legend><b><?= h(t('Accés')) ?></b></legend>
-  <?php if (veu_serie()): ?><?= f_txt('g_cla', 'Clau', $f, 7, 12) ?><?php else: ?><label class="c"><span><?= h(t('Clau')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="g_cla" value="" maxlength="7" inputmode="numeric" pattern="\d{4,7}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php endif; ?><?php
+  <label class="c"><span><?= h(t('Clau')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="g_cla" value="" maxlength="7" inputmode="numeric" pattern="\d{4,7}" placeholder="<?= trim((string)($f['g_cla'] ?? '')) !== '' ? '••••••' : '' ?>" style="width:12ch" title="<?= h(t('Escriu-la només per canviar-la')) ?>"></label><?php   // 2.550: xifrada, ja no la veu ningú (tampoc l'administrador)
   // 1.41 (l'usuari): claus de 4 a 7 xifres (la llave maestra en té 8 o més i no hi pot coincidir); les d'abans més llargues encara entren però s'han de canviar
-  if (strlen(trim((string)($f['g_cla'] ?? ''))) > 7) echo '<p class="err" style="margin:2px 0">' . h(t('Aquesta clau té més de 7 xifres: canvia-la per una de 4 a 7.')) . '</p>'; ?>
+  if (!seg_clau_xifrada((string)($f['g_cla'] ?? '')) && strlen(trim((string)($f['g_cla'] ?? ''))) > 7) echo '<p class="err" style="margin:2px 0">' . h(t('Aquesta clau té més de 7 xifres: canvia-la per una de 4 a 7.')) . '</p>'; ?>
+  <button type="button" id="bActiva" style="margin:4px 0;padding:6px 12px;color:#000;background:#e9f2ff;border:2px solid #1f6fe0;border-radius:8px;font-weight:700">🔢 <?= h(t('Número per activar la contrasenya')) ?></button>
   <?= f_txt('g_rfid', 'Targeta RFID', $f, 40, 20, ' data-rfid="1" autocomplete="off" title="' . h(t('Clica aquí i passa la targeta pel lector. Amb la targeta es fitxa sense posar la clau.')) . '"') ?>
   <script>document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target && ev.target.dataset && ev.target.dataset.rfid) ev.preventDefault(); }, true);</script>
   <?= f_chk('g_avis', 'Veure avisos', $f) ?>
@@ -271,6 +289,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?= f_txt('g_dom', 'Domicili', $f, 35, 30) ?>
   <div class="fila"><?= f_txt('g_pob', 'Població', $f, 25, 18) ?><?= f_txt('g_cpo', 'C.Postal', $f, 5, 6) ?></div>
   <div class="fila"><?= f_txt('g_te1', 'Telèfon', $f, 12, 12) ?><?= f_txt('g_te2', '', $f, 12, 12) ?></div>
+  <?= f_txt('g_correu', 'E-mail personal', $f, 80, 30, ' inputmode="email" autocomplete="off" title="' . h(t('Aquí rep el número per fer-se la contrasenya')) . '"') ?>
  </fieldset>
  <fieldset class="caixeta"><legend><b><?= h(t('Empresa')) ?></b></legend>
   <?= f_sel('g_cenc', 'Botiga', $f, f_opciones('t49ten', 'em_cod', 'em_nom')) ?><?= f_sel('g_cen', 'Centre Cost', $f, f_opciones('gcentro')) ?>
@@ -416,6 +435,21 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
 </script>
 <style>.thpuja{padding:6px 14px;background:linear-gradient(#e9f7ea,#c8e9cb);color:#000;border:2px solid #2e7d32;border-radius:8px;font:700 14px system-ui}.thpap{margin-right:6px;text-decoration:none;color:#000;font-weight:700}</style>
 
+<?php // 2.550 (l'usuari: «que él mismo active su contraseña» · «con código»): qui no té e-mail, l'encarregat li fa el número aquí ?>
+<script>
+(function () { var b = document.getElementById('bActiva'); if (!b) return;
+  b.addEventListener('click', function () { b.disabled = true;
+    var fd = new FormData(); fd.append('csrf', document.querySelector('#fitxa input[name=csrf]').value); fd.append('act_codi', '1');
+    fetch('treballadors.php?c=<?= (int)$cod ?>', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+      .catch(function () { return { error: <?= json_encode(t('No hi ha connexió. Torna-ho a provar.')) ?> }; })
+      .then(function (j) { b.disabled = false; var d = document.createElement('dialog'); d.className = 'dpregunta'; d.style.maxWidth = '460px';
+        function p(t, s) { var e = document.createElement('p'); e.textContent = t; if (s) e.style.cssText = s; d.appendChild(e); }
+        if (j.error) p(j.error, 'font-weight:700');
+        else { p(j.nom, 'font-weight:700;font-size:18px'); p(j.codi, 'font:800 44px monospace;letter-spacing:8px;text-align:center;margin:8px 0'); p(j.txt); p(j.adr, 'font-weight:700;font-size:18px;text-align:center'); p(j.val); }
+        var t = document.createElement('button'); t.type = 'button'; t.textContent = <?= json_encode(t('Tancar')) ?>; t.style.color = '#000'; t.addEventListener('click', function () { d.close(); }); d.appendChild(t);
+        d.addEventListener('close', function () { d.remove(); }); document.body.appendChild(d); d.showModal(); }); });
+})();
+</script>
 <?php // 2.230 (l'usuari): pestanya «E-mail»: el correu de l'Oficina (llistats) i el del TPV, un quadre al costat de l'altre ?>
 <section id="te" class="pest" role="tabpanel" hidden><div class="tdades">
  <fieldset class="caixeta"><legend><b><?= h(t('Correu de l\'Oficina')) ?></b></legend>
@@ -513,6 +547,7 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
    ['4. Capçalera de la fitxa', "Codi, Nom, Data alta, Data baixa i les caselles Tenda, Obrador, Oficina i Extern (on treballa). A la dreta, la foto: «Foto» per posar-la o canviar-la (es desa de seguida) i ✖ per treure-la. Les fletxes passen a l'anterior i al següent."],
    ['5. Extern', "Marcant Extern surt el Proveïdor: escriu el codi (surt el nom) o clica la casella buida (o F2) per cercar-lo. Sense proveïdor l'extern no es pot desar. Si treus Extern, pregunta si és una Baixa (posa la data d'avui) o un Canvi de categoria (tria el Tipus a la pestanya TPV)."],
    ['6. Pestanyes', "Dades: nom complet, clau (de 4 a 7 xifres; per canviar-la s'escriu la nova), targeta RFID, adreça, DNI, telèfons, IBAN, botiga, centre de cost i comentaris. Caixa: què pot fer a la botiga (verd = pot, vermell = no; clica per canviar), Tipus, preu de l'hora extra i l'horari de cada dia. Oficina: els permisos de l'Oficina. TPV E-Mail: el correu."],
+   ['Contrasenya', "Les contrasenyes es guarden xifrades: ningú no les pot veure. Si algú no la sap, se'n fa una de nova amb el mòbil a l'adreça de la web acabada en /contrasenya: hi posa el DNI i el telèfon de la fitxa i rep un número a l'E-mail personal. Si no té e-mail, prem «Número per activar la contrasenya» i dona-li el número."],
    ['7. Icones de dalt', "X: esborrar el treballador (pregunta i demana la contrasenya d'un administrador o la llau mestra; si té fitxatges dels últims 4 anys no es pot esborrar, posa-li la Data Baixa). ✓: desar (Ctrl+S). Persona amb rellotge: Treballadors actius (on són i a quina hora han entrat). Llibre amb rellotge: Llibre registre de jornada (un full per treballador i mes, amb les entrades, sortides, hores i les signatures; s'ha de guardar 4 anys). Franges de colors: Conceptes de jornada (general, diumenge, vacances...). Triangle groc: Incidències (concepte Urgent / Important / Avís / Informe; de qui és: treballador, client, proveïdor, tenda o oficina, amb el seu buscador; data inicial, data final o «Sense final» si és un problema del moment, la descripció i una foto). Porta: sortir (pregunta si vols desar)."],
  ] as [$tt, $tx]) echo '<p><b>' . h(t($tt)) . '</b><br>' . h(t($tx)) . '</p>'; ?>
 </div></div>

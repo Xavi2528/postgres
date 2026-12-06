@@ -14,6 +14,7 @@ try {
     $o['erp'] = trim(explode('·', (string)ERP_VERSION)[0]);
     seg_secret($o['seg']);   // 2.549: on es guarda el secret del servidor (fora de la web / data / config); mai el secret
     $o['bd'] = (bool)q1('SELECT 1 x');
+    $o['claus'] = treb_claus_estat();   // 2.550: xifrades / esperant / compartida / secret / error
     if ($o['bd']) { try { $o['empreses'] = (int)(q1('SELECT COUNT(DISTINCT em_cod) n FROM empresa')['n'] ?? 0); } catch (Throwable $e) { $o['empreses'] = 0; $o['motiu'] = 'Base sense la taula empresa (empresa encara no creada?)'; } }
 } catch (Throwable $e) {
     while (ob_get_level() > 0) ob_end_clean();

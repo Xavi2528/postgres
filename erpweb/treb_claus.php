@@ -1,6 +1,6 @@
 <?php
 // Empresa > Treballadors > «Usuaris i claus» (20/11/2026, per a proves; només amb el permís privat g_vser o la llau mestra):
-//  - llista de treballadors amb on poden entrar, la Clau de la caixa (en clar, com a FACWIN) i si tenen contrasenya de l'Oficina
+//  - llista de treballadors amb on poden entrar, si tenen Clau (2.550: ja no es pot veure) i si tenen contrasenya de l'Oficina
 //    (aquesta va xifrada i NO es pot veure: ni el programa la sap);
 //  - «Comprovar entrada»: amb un usuari, una clau i un terminal, explica pas a pas què mira l'entrada de l'Oficina i què passaria.
 require __DIR__ . '/inc/app.php';
@@ -49,7 +49,7 @@ $ultima = []; try { foreach (q("SELECT treb, MAX(data) d FROM registre WHERE acc
 $terms = terminals();
 head('Usuaris i claus');
 finestra('Usuaris i claus', 'clients', [['sortir', 'Sortir', 'href:treballadors.php']],
-    '<span class="err">' . h(t('Pantalla de PROVES: mostra les claus de la caixa. Només amb el permís privat.')) . '</span>');
+    '<span class="err">' . h(t('Pantalla de PROVES. Només amb el permís privat.')) . '</span>');
 ?>
 <div class="dues"><div>
 <h3><?= h(t('Comprovar entrada a l\'Oficina')) ?></h3>
@@ -72,7 +72,7 @@ finestra('Usuaris i claus', 'clients', [['sortir', 'Sortir', 'href:treballadors.
  <th><?= h(t('Clau caixa')) ?></th><th><?= h(t('Contrasenya Oficina')) ?></th><th><?= h(t('Permís privat')) ?></th><th><?= h(t('Baixa')) ?></th><th><?= h(t('Darrera entrada Oficina')) ?></th></tr></thead><tbody>
 <?php foreach ($treb as $t): $sn = fn($v) => !empty($v) ? '✔' : ''; ?>
 <tr class="clic" data-url="treballadors.php?c=<?= (int)$t['g_cod'] ?>"<?= treb_actiu($t) ? '' : ' style="color:#999"' ?>><td class="n"><?= (int)$t['g_cod'] ?></td><td><?= h($t['g_des']) ?></td><td><?= $sn($t['g_ofi']) ?></td><td><?= $sn($t['g_ob']) ?></td><td><?= $sn($t['g_tpv']) ?></td><td><?= $sn($t['g_caj']) ?></td>
- <td><code><?= h(trim((string)$t['g_cla'])) ?></code></td><td><?= trim((string)($t['g_clw'] ?? '')) !== '' ? '🔒 ' . h(t('sí (xifrada)')) : '—' ?></td><td><?= $sn($t['g_vser'] ?? '') ?></td>
+ <td><?= trim((string)$t['g_cla']) !== '' ? '🔒 ' . h(t('sí (xifrada)')) : '—' ?></td><td><?= trim((string)($t['g_clw'] ?? '')) !== '' ? '🔒 ' . h(t('sí (xifrada)')) : '—' ?></td><td><?= $sn($t['g_vser'] ?? '') ?></td>
  <td><?= !empty($t['g_baja']) ? h(date('d/m/Y', strtotime((string)$t['g_baja']))) : '' ?></td><td class="mut"><?= isset($ultima[(int)$t['g_cod']]) ? h(date('d/m/Y H:i', strtotime($ultima[(int)$t['g_cod']]))) : '' ?></td></tr>
 <?php endforeach; ?>
 </tbody></table></div>

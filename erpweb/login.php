@@ -288,6 +288,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <?php endif; ?>
 <?php if ($terms): ?><label>Terminal<select name="term"><?php foreach ($terms as $k => $v) echo '<option value="' . $k . '"' . ($k === $termTriat ? ' selected' : '') . '>' . $k . ' - ' . h($v) . '</option>'; ?></select></label><?php endif; ?>
 <button>Entrar</button>
+<p class="mut"><a href="activar.php?de=<?= $m === 'obrador' ? 'obrador' : 'oficina' ?>">🔑 No tens contrasenya o no te'n recordes?</a></p>
 <p class="mut"><a href="../index.php">← Portada</a> · v<?= h(ERP_VERSION) ?></p>
 </form>
 <?php if ($m === 'obrador'): // 2.192 (l'usuari: «la entrada del obrador tiene que ser igual que la de la tienda: usuarios y teclado numérico, es un táctil») ?>

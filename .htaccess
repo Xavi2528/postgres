@@ -19,4 +19,6 @@ DirectoryIndex index.php
     RewriteRule ^pantalla/([A-Za-z0-9_-]+)/?$ erpweb/pantalla.php?v=$1 [L,QSA]
     # Botiga web d'encàrrecs per als clients (ERP 2.397, 04/12/2026): /encarrecs → erpweb/encarrec_web.php
     RewriteRule ^encarrecs/?$ erpweb/encarrec_web.php [L,QSA]
+    # Cada treballador es fa la seva contrasenya (ERP 2.550, 07/12/2026): /contrasenya → erpweb/activar.php (redirecció: la galeta és de /erpweb/)
+    RewriteRule ^(contrasenya|contrasena)/?$ /erpweb/activar.php [R=302,L,NC]
 </IfModule>

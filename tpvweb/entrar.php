@@ -708,6 +708,8 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 <label>Contraseña<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="clave" value=""<?= $reintento ? ' autofocus' : '' ?>></label>
 <button>Entrar</button>
 </div>
+<?php // 4.21 (l'usuari: que cadascú es faci la seva contrasenya): amb el mòbil, sense tocar la caixa ?>
+<p class="mut" style="font-size:14px;margin:4px 0">🔑 ¿No tienes contraseña o no la recuerdas? Con tu móvil: <b style="color:#000"><?= h((string)preg_replace('/[^a-z0-9.:-]/', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? '')))) ?>/contrasenya</b></p>
 <?php if (!$deps && $depsMotiu !== '') echo '<p class="mut" style="font-size:12px;margin:4px 0">Dependientas: ' . h($depsMotiu) . '</p>'; ?>
 <?php if ($grid): ?>
 <?php $totesDeps = $deps + $altresDeps; asort($totesDeps, SORT_NATURAL | SORT_FLAG_CASE); ?>

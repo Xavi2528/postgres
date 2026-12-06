@@ -108,11 +108,62 @@ function seg_clau_treb(int $cod, ?string $guardada, string $escrita): bool {
     if ($g === '' || $e === '') return false;
     $on = 'treb|' . $cod; $id = 'i' . bin2hex(random_bytes(6));
     if (!seg_intent($on, $id, SEG_TREB_MAX)) { error_log('fleca360 seguretat: treballador ' . $cod . ' aturat per massa contrasenyes dolentes'); return false; }
-    if (!hash_equals($g, $e)) return false;
+    if (!seg_clau_igual($g, $e)) return false;
     seg_intent_treu($on, $id); return true;
 }
 /** Contrasenya sense dir qui és (es busca entre els treballadors): aquí no es compta per treballador; ho frena qui ho crida. */
 function seg_clau_igual(?string $guardada, string $escrita): bool {
     $g = trim((string)$guardada); $e = trim($escrita);
-    return $g !== '' && $e !== '' && hash_equals($g, $e);
+    if ($g === '' || $e === '') return false;
+    if (!seg_clau_xifrada($g)) return hash_equals($g, $e);   // encara sense xifrar
+    $p = explode('$', $g); if (count($p) !== 4) return false;
+    if (!hash_equals(seg_kid(), $p[1])) { static $dit = false; if (!$dit) error_log('fleca360 seguretat: hi ha contrasenyes xifrades amb el secret d\'un altre servidor'); $dit = true; return false; }
+    return hash_equals($p[3], substr(seg_hmac('clau', $p[2] . '|' . $e), 0, 40));
+}
+
+// ---- CONTRASENYES XIFRADES (ERP 2.550 / TPV 4.21, 07/12/2026, l'usuari: «el tema seguridad … es importante») ----
+// trabajo.g_cla i t13tra.g_cla: «h1$servidor$sal$resum». No es pot tornar enrere: ningú no la pot llegir, ni el programa. Com que són de 4 a 7 xifres,
+// el resum porta el secret del servidor: amb una còpia de la base de dades sola no es poden endevinar provant-les totes.
+// Si es perd el secret (o es passa la base a un altre servidor) ningú no hi entra amb la seva: cal la llave maestra, i cadascú se'n fa una de nova (activar.php).
+function seg_kid(): string { return substr(seg_hmac('kid', ''), 0, 8); }
+function seg_clau_xifrada(?string $g): bool { return str_starts_with(trim((string)$g), 'h1$'); }
+function seg_clau_fes(string $clau): string { $s = bin2hex(random_bytes(8)); return 'h1$' . seg_kid() . '$' . $s . '$' . substr(seg_hmac('clau', $s . '|' . trim($clau)), 0, 40); }
+/** El que s'ha de desar a g_cla: xifrada si aquesta base ja hi està preparada; si no, com abans. */
+function seg_clau_desar(PDO $pd, string $base, string $clau): string { return seg_claus_dia($pd, $base) === 'xifrades' ? seg_clau_fes($clau) : mb_substr(trim($clau), 0, 10); }
+
+/** Posa al dia les contrasenyes de la base d'una empresa (trabajo i, si hi és, t13tra) i diu com estan:
+ *  'xifrades' · 'secret' (no hi ha fitxer de secret) · 'compartida' (un altre servidor fa servir la base: no les entendria) · 'esperant' (10 minuts, perquè
+ *  l'altre servidor, si n'hi ha, s'hi apunti) · 'ocupada' (dins d'una transacció) · 'error'. Mentre no siguin 'xifrades' tot funciona com abans. */
+function seg_claus_dia(PDO $pd, string $base): string {
+    static $fet = []; if (isset($fet[$base])) return $fet[$base];
+    if (!preg_match('/^[A-Za-z0-9_]{1,64}$/D', $base)) return 'error';
+    if ($pd->inTransaction()) return 'ocupada';   // ALTER tancaria la transacció
+    $q = function (string $sql, array $p = []) use ($pd): array { $s = $pd->prepare($sql); $s->execute($p); return $s->fetchAll(PDO::FETCH_ASSOC); };
+    $x = function (string $sql, array $p = []) use ($pd): int { $s = $pd->prepare($sql); $s->execute($p); return $s->rowCount(); };
+    try {
+        seg_secret($on); if ($on !== 'fora' && $on !== 'data') return $fet[$base] = 'secret';
+        $kid = seg_kid(); $ara = time(); $T = "`$base`.seg_servidor";
+        $pd->exec("CREATE TABLE IF NOT EXISTS $T (kid CHAR(8) NOT NULL PRIMARY KEY, des INT NOT NULL, vist INT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $jo = null; $altres = 0;
+        foreach ($q("SELECT kid, des, vist FROM $T") as $r) { if ($r['kid'] === $kid) $jo = $r; elseif ((int)$r['vist'] > $ara - 30 * 86400) $altres++; }
+        if (!$jo) $x("INSERT IGNORE INTO $T (kid, des, vist) VALUES (?, ?, ?)", [$kid, $ara, $ara]);
+        elseif ((int)$jo['vist'] < $ara - 3600) $x("UPDATE $T SET vist = ? WHERE kid = ?", [$ara, $kid]);
+        if ($altres) return $fet[$base] = 'compartida';
+        if (!$jo || (int)$jo['des'] > $ara - 600) return $fet[$base] = 'esperant';
+        $cols = fn(): array => array_column($q("SELECT LOWER(c.table_name) t, c.character_maximum_length n FROM information_schema.columns c JOIN information_schema.tables b
+            ON b.table_schema = c.table_schema AND b.table_name = c.table_name AND b.table_type = 'BASE TABLE'
+            WHERE c.table_schema = ? AND c.table_name IN ('trabajo', 't13tra') AND c.column_name = 'g_cla'", [$base]), 'n', 't');
+        $l = $cols(); if (!isset($l['trabajo'])) return $fet[$base] = 'error';
+        $curt = false; foreach ($l as $t => $n) if ((int)$n < 100) { $curt = true; $pd->exec("ALTER TABLE `$base`.`$t` MODIFY g_cla VARCHAR(100) NULL"); }
+        if ($curt) { $l = $cols(); foreach ($l as $n) if ((int)$n < 100) return $fet[$base] = 'error'; }   // primer totes amples: si no, es tallarien en copiar-les
+        $sense = "TRIM(COALESCE(g_cla, '')) <> '' AND g_cla NOT LIKE 'h1$%'";
+        foreach ($q("SELECT g_cod, g_cla FROM `$base`.trabajo WHERE $sense") as $r) {
+            $nova = seg_clau_fes((string)$r['g_cla']);
+            if ($x("UPDATE `$base`.trabajo SET g_cla = ? WHERE g_cod = ? AND g_cla = ?", [$nova, $r['g_cod'], $r['g_cla']]) && isset($l['t13tra']))
+                $x("UPDATE `$base`.t13tra SET g_cla = ? WHERE g_cod = ? AND g_cla = ?", [$nova, $r['g_cod'], $r['g_cla']]);
+        }
+        if (isset($l['t13tra'])) foreach ($q("SELECT DISTINCT g_cod, g_cla FROM `$base`.t13tra WHERE $sense") as $r)
+            $x("UPDATE `$base`.t13tra SET g_cla = ? WHERE g_cod = ? AND g_cla = ?", [seg_clau_fes((string)$r['g_cla']), $r['g_cod'], $r['g_cla']]);
+        return $fet[$base] = 'xifrades';
+    } catch (Throwable $e) { error_log('fleca360 seguretat claus: ' . $e->getMessage()); return $fet[$base] = 'error'; }
 }

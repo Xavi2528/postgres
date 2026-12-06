@@ -253,7 +253,7 @@ function central_importar_trabajadores(int $tiendaId): array {
     $tra = pdo_mysql('')->query("SELECT g_cod, g_des, g_cla FROM `$b`.t13tra WHERE g_baja IS NULL ORDER BY g_cod")->fetchAll();
     $creados = 0; $enlazados = 0; $sinClave = 0;
     foreach ($tra as $w) {
-        $cod = (string)(int)$w['g_cod']; $cla = trim((string)$w['g_cla']);
+        $cod = (string)(int)$w['g_cod']; $cla = trim((string)$w['g_cla']); if (seg_clau_xifrada($cla)) $cla = '';   // 4.21: xifrada, no es pot copiar; es posa sola la primera vegada que entra
         $u = qc1('SELECT id, clave FROM usuarios WHERE empresa_id = ? AND codigo = ?', [$emp, $cod]);
         if (!$u) {
             exc('INSERT INTO usuarios (empresa_id, codigo, nombre, clave, creado) VALUES (?,?,?,?,NOW())',

@@ -84,6 +84,7 @@ function envio_paquete(string $desde, string $hasta, ?int $ts = null, string $qu
     foreach (ENVIO_MAESTROS as $n => $lista) if (!empty($on[$n])) foreach ($lista as $nom) {
         $tb = strtoupper(pathinfo($nom, PATHINFO_FILENAME));
         if (($f = envio_t([strtolower($tb)], 'SELECT * FROM {T}')) === null) continue;
+        if ($tb === 'T13TRA' && array_filter($f, fn($r) => seg_clau_xifrada((string)($r['g_cla'] ?? '')))) continue;   // 4.21: xifrades, el tpvwin no les entén
         $tablas[$nom] = [$tb . '.db', $f, is_file(__DIR__ . '/mmm/' . $tb . '.PX') ? $tb . '.PX' : null];
     }
     // Tablas que el tpvwin envía enteras

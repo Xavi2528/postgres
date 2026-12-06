@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!$id) $err = 'Código no válido.';
     elseif ($cla !== '' && !preg_match('/^\d{4,7}$/', $cla)) $err = 'La clave ha de ser de números, de 4 a 7 cifras.';   // 2.77: 4 a 7 (la llave maestra, 8 o más)
     else {
-        $v = [mb_substr($nom, 0, 20), $cla !== '' ? mb_substr($cla, 0, 10) : $vellaCla, $tipo,   // en blanc = la que tenia
+        $v = [mb_substr($nom, 0, 20), $cla !== '' ? (directa_oficina() && base_empresa() !== '' ? seg_clau_desar(db(), base_empresa(), $cla) : mb_substr($cla, 0, 10)) : $vellaCla, $tipo,   // en blanc = la que tenia
               $tipo <= 2 ? 1 : 0, $acc,
               trim((string)$_POST['g_dom']) ?: null, trim((string)$_POST['g_pob']) ?: null, trim((string)$_POST['g_te1']) ?: null, trim((string)$_POST['g_te2']) ?: null,
               trim((string)$_POST['g_dni']) ?: null, trim((string)$_POST['g_cat']) ?: null, trim((string)$_POST['g_bmp']) ?: null];
