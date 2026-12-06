@@ -260,7 +260,8 @@ function bw_email_enc(string $a, array $r): bool {
         . '<h2 style="margin:0 0 8px;color:#2c7a3a">✅ Encàrrec nº ' . $hh($r['doc']) . '</h2>'
         . bw_barres_html('ENC' . (int)$r['doc'])   // 2.446 (l'usuari: «debajo del número de encargo» / «cuando lo envías por email ya tendría que tener el código»)
         . '<p>Hola ' . $hh($r['nom']) . ', hem rebut el teu encàrrec.</p>'
-        . '<p>🏪 <b>' . $hh($r['botiga']) . '</b><br>📅 Recollida: <b>' . $hh($r['dia']) . '</b>' . ($r['hora'] !== '' ? ' · 🕒 ' . $hh($r['hora']) : '') . '</p>'
+        . '<p>🏪 <b>' . $hh($r['botiga']) . '</b><br>📅 Recollida: <b>' . $hh($r['dia']) . '</b>' . ($r['hora'] !== '' ? ' · 🕒 ' . $hh($r['hora']) : '')
+        . '<br>👤 ' . $hh($r['nom']) . (!empty($r['tel']) ? ' · 📞 ' . $hh($r['tel']) : '') . '<br>✉️ ' . $hh($a) . '</p>'   // 2.502 (l'usuari: «a l'encàrrec també l'email» · «i el telèfon»)
         . '<table style="border-collapse:collapse;width:100%">' . $files . '<tr><td style="padding:6px 4px"><b>Total</b></td><td style="padding:6px 4px;text-align:right"><b>' . $hh($r['total']) . ' €</b></td></tr></table>'
         . ($r['obs'] !== '' ? '<p>✏️ ' . nl2br($hh($r['obs'])) . '</p>' : '')
         . $paga . '<p>' . $hh(BW_TXT_MODIF) . '</p><p>Recull-lo dient el teu nom o el número d\'encàrrec, o ensenya el codi de barres de dalt a la botiga.</p></div></div></body></html>';
@@ -400,7 +401,7 @@ function bw_gravar(array $in, bool $prova = false): array {
             ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim, email, vist_bot, vist_of) VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1, $email !== '' ? $email : null]);
             $pdo->commit();
             try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
-            $r = ['tienda' => $t, 'doc' => $doc, 'barres' => bw_barres_html('ENC' . $doc), 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom,
+            $r = ['tienda' => $t, 'doc' => $doc, 'barres' => bw_barres_html('ENC' . $doc), 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom, 'tel' => $tel,
                     'bizum_tel' => $ambBizum ? trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')) : '', 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'ENC ' . $t . '-' . $doc,
                     'pagar' => date('d/m/Y', strtotime($pagar)), 'obs' => trim((string)($in['obs'] ?? '')),
                     'lin' => array_map(fn($x) => [$x[1], $x[0]['nom'], bw_e2($x[3])], $ls)];

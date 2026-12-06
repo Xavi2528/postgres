@@ -144,7 +144,7 @@
     return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
   }
   function pintaTiq() {
-    var t = 0, h = '<div class="tiq"><div class="tc">🏪 <b>' + esc(nomBot()) + '</b><br>📅 ' + esc(diaLlarg(est.dia)) + ' · 🕒 ' + esc($('hora').value) + '<br>👤 ' + esc($('nom').value.trim()) + ' · 📞 ' + esc($('tel').value.trim()) + '</div><table>';
+    var t = 0, h = '<div class="tiq"><div class="tc">🏪 <b>' + esc(nomBot()) + '</b><br>📅 ' + esc(diaLlarg(est.dia)) + ' · 🕒 ' + esc($('hora').value) + '<br>👤 ' + esc($('nom').value.trim()) + ' · 📞 ' + esc($('tel').value.trim()) + ($('email').value.trim() ? '<br>✉️ ' + esc($('email').value.trim()) : '') + '</div><table>';
     Object.keys(est.q).forEach(function (k) { var a = est.arts[k]; if (!a) return; var imp = est.q[k] * (a.p || 0); t += imp;
       h += '<tr><td>' + est.q[k] + ' × ' + esc(a.n) + '</td><td class="r">' + e2(imp) + '</td></tr>'; });
     h += '<tr class="tot"><td>TOTAL</td><td class="r">' + e2(t) + '</td></tr></table></div>';
@@ -177,7 +177,7 @@
   function final(d, demo) {
     $('peu').remove(); window.scrollTo(0, 0);
     $('app').innerHTML = (demo ? '<div class="demo"><div class="ic">🧪</div><b>AIXÒ ÉS UNA DEMO</b><br>Empresa de proves: l\'encàrrec nº ' + esc(d.doc) + ' s\'ha gravat i ja surt a la botiga (ENCÀRRECS). Així és com ho veurà el client.<br><button type="button" class="gran" onclick="location.reload()">↺ Tornar a provar</button></div>' : '')
-      + '<div class="fet"><div class="ic">✅</div><h2>Encàrrec fet! Nº ' + esc(d.doc) + '</h2>' + (d.barres ? '<div class="barres" style="overflow-x:auto">' + d.barres + '</div>' : '') + '<p>🏪 <b>' + esc(d.botiga) + '</b><br>📅 ' + esc(d.dia) + (d.hora ? ' · 🕒 ' + esc(d.hora) : '') + '</p>'
+      + '<div class="fet"><div class="ic">✅</div><h2>Encàrrec fet! Nº ' + esc(d.doc) + '</h2>' + (d.barres ? '<div class="barres" style="overflow-x:auto">' + d.barres + '</div>' : '') + '<p>🏪 <b>' + esc(d.botiga) + '</b><br>📅 ' + esc(d.dia) + (d.hora ? ' · 🕒 ' + esc(d.hora) : '') + '<br>👤 ' + esc($('nom').value.trim()) + ' · 📞 ' + esc($('tel').value.trim()) + ($('email').value.trim() ? '<br>✉️ ' + esc($('email').value.trim()) : '') + '</p>'
       + '<table>' + d.lin.map(function (l) { return '<tr><td>' + l[0] + ' × ' + esc(l[1]) + '</td><td class="r">' + esc(l[2]) + ' €</td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td class="r"><b>' + esc(d.total) + ' €</b></td></tr></table>'
       + (d.bizum_tel ? '<div class="biz"><div class="ic">📱</div>Envia per <b>Bizum</b><div class="imp">' + esc(d.total) + ' €</div>al número<div class="tel">' + esc(d.bizum_tel) + '</div>' + (d.bizum_nom ? '<div class="mut">' + esc(d.bizum_nom) + '</div>' : '')
          + '<div>amb el concepte</div><div class="con">' + esc(d.concepte) + '</div><br><button type="button" id="bcon">📋 Copiar el concepte</button>'
