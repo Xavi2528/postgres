@@ -20,6 +20,37 @@ function rc_taules(): void {
         comptat TEXT NULL, total DECIMAL(12,2) NOT NULL DEFAULT 0, botiga DECIMAL(12,2) NOT NULL DEFAULT 0, dif DECIMAL(12,2) NOT NULL DEFAULT 0,
         diari_any INT NULL, diari_doc INT NULL, PRIMARY KEY (tienda, `any`, num_z))$e");
     ex("CREATE TABLE IF NOT EXISTS tres_conf (k VARCHAR(30) NOT NULL PRIMARY KEY, v VARCHAR(120) NULL)$e");
+    // 2.475 (l'usuari: «si passa alguna cosa, una descripció per saber què ha passat»)
+    try { if (!q1("SHOW COLUMNS FROM tres_rec LIKE 'nota'")) ex('ALTER TABLE tres_rec ADD nota VARCHAR(250) NULL'); } catch (Throwable $x) { error_log('erpweb tres_rec nota: ' . $x->getMessage()); }
+}
+/** 2.475 (l'usuari: «també un Veure moviments per comprovar l'error»): la Z sencera, com l'Informe Tresoreria (tresoreria_imp.php). */
+function rc_moviments(array $c): array {
+    $id = [(int)$c['tienda'], (int)$c['any'], (int)$c['num_z']];
+    $e2 = fn($x) => number_format((float)$x, 2, ',', '.');
+    $ef = $c['tic_efe'] ?? null;
+    if ($ef === null) { try { $ef = q1('SELECT SUM(CASE WHEN COALESCE(tpv_efe,0) < COALESCE(tpv_tot,0) THEN GREATEST(COALESCE(tpv_efe,0),0) ELSE COALESCE(tpv_tot,0) END) e FROM t21cab WHERE tienda = ? AND `any` = ? AND tpv_z = ?', $id)['e'] ?? 0; } catch (Throwable $x) { $ef = 0; } }
+    $cap = [[t('Tiquets'), (string)(int)$c['num_tic']], [t('Vendes'), $e2($c['tic_tot'])], [t('Saldo anterior'), '+ ' . $e2($c['tic_zant'])], [t('Efectiu'), '+ ' . $e2($ef)]];
+    if ((float)($c['tic_cre'] ?? 0) != 0) $cap[] = [t('Crèdit'), $e2($c['tic_cre'])];
+    if ((float)($c['tic_por'] ?? 0) != 0) $cap[] = [t('A compte'), $e2($c['tic_por'])];
+    $ls = [];
+    try {
+        $tips = []; foreach (q('SELECT g_cod, MAX(g_des) d FROM t41tip WHERE tienda = ? GROUP BY g_cod', [$id[0]]) as $tp) $tips[(int)$tp['g_cod']] = trim((string)$tp['d']);
+        foreach (q('SELECT g_hor, g_cod, g_des, g_nom, g_nomj, g_tip, COALESCE(g_imp, 0) i FROM t42mov WHERE tienda = ? AND `any` = ? AND g_numz = ? ORDER BY g_fec, g_hor, g_doc', $id) as $x) {
+            $sg = (int)$x['g_tip'] === 0 ? '+' : ((int)$x['g_tip'] === 1 ? '−' : '');
+            $nm = ($tips[(int)$x['g_cod']] ?? '') ?: trim((string)$x['g_des']); $ds = trim((string)$x['g_nom']);
+            $ls[] = [substr(trim((string)$x['g_hor']), 0, 5), $nm . ($ds !== '' && $ds !== $nm ? ' · ' . $ds : ''), trim((string)$x['g_nomj']), $sg, $e2($x['i'])];
+        }
+    } catch (Throwable $x) { error_log('recollides moviments: ' . $x->getMessage()); }
+    $peu = [[t('TOTAL caixa'), $e2($c['tot_cai'])], [t('Sortida (recollit)'), $e2($c['tic_sal'])]];
+    if ((float)($c['tic_can'] ?? 0) != 0) {
+        $q = (float)$c['tic_cua'];
+        $peu[] = [t('Saldo'), $e2($c['tot_sal'])]; $peu[] = [t('Canvi'), $e2($c['tic_can'])];
+        $peu[] = [abs($q) < 0.005 ? t('Quadrament') : t($q > 0 ? 'DESQUADRAMENT NEGATIU' : 'DESQUADRAMENT POSITIU'), abs($q) < 0.005 ? t('quadra') . ' ✔' : $e2(abs($q))];
+    }
+    $txt = trim((string)($c['tic_des'] ?? ''));
+    $mon = [];
+    foreach (RC_NOM as $k => $nm) { $s = (int)round((float)($c['em_' . $k] ?? 0)); $q2 = (int)round((float)($c['em_' . $k . 'c'] ?? 0)); if ($s || $q2) $mon[] = [$nm, $s ?: '', $q2 ?: '']; }
+    return ['cap' => $cap, 'ls' => $ls, 'peu' => $peu, 'txt' => $txt, 'mon' => $mon];
 }
 function rc_conf(string $k): string { try { return (string)(q1('SELECT v FROM tres_conf WHERE k = ?', [$k])['v'] ?? ''); } catch (Throwable $e) { return ''; } }
 function rc_z(int $tie, int $any, int $z): ?array { return q1('SELECT * FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND num_fec IS NOT NULL LIMIT 1', [$tie, $any, $z]); }
@@ -40,6 +71,7 @@ if ($api) {
         $a = (string)($_POST['a'] ?? '');
         // Acceptar: el que es va treure a la botiga (fins ara no es veia: es compta a cegues)
         if ($a === 'comparar') json_out(['ok' => 1] + rc_sortida($c));
+        if ($a === 'moviments') json_out(['ok' => 1] + rc_moviments($c));
         if ($a === 'desar') {
             if ($ja) throw new RuntimeException(t('Aquesta Z ja està recollida.'));
             $u = []; $tot = 0.0;
@@ -59,6 +91,8 @@ if ($api) {
             $e = ficha_empresa() ?? [];
             if (!empty($e['g_fec']) && $fec <= (string)$e['g_fec']) throw new RuntimeException(t('període tancat.'));
             if ($des === '') $des = mb_substr('RECOLLIDA Z ' . $z, 0, 30);
+            $nota = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($_POST['nota'] ?? ''))), 0, 250);
+            if ($dif != 0.0 && $nota === '') throw new RuntimeException(t('Hi ha diferència: escriu què ha passat.'));
             $pdo = db(); $pdo->beginTransaction();
             try {
                 $num = (int)(q1("SELECT COALESCE(MAX(lin_doc), 0) + 1 m FROM diario WHERE `any` = ? AND lin_ser = 'A' FOR UPDATE", [$any2])['m'] ?? 1);
@@ -67,12 +101,12 @@ if ($api) {
                 foreach ([[$deu, $tot, 0, $hav], [$hav, 0, $tot, $deu]] as $n => [$cta, $d, $h, $par])
                     ex('INSERT INTO diario (`any`, lin_clave, lin_num, lin_doc, lin_ser, lin_fec, lin_cta, lin_des, lin_deb, lin_hab, lin_par, lin_tip, lin_pro, lin_dep, lin_sec, lin_gru, lin_cen, lin_sal)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,1,1,1,1,?,1,0)', [$any2, $k, $n + 1, $num, 'A', $fec, $cta, $des, $d, $h, $par, $mes]);
-                ex('INSERT INTO tres_rec (tienda, `any`, num_z, data, usuari, comptat, total, botiga, dif, diari_any, diari_doc) VALUES (?,?,?,NOW(),?,?,?,?,?,?,?)',
-                   [$tie, $any, $z, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), json_encode($u), $tot, $bo, $dif, $any2, $num]);
+                ex('INSERT INTO tres_rec (tienda, `any`, num_z, data, usuari, comptat, total, botiga, dif, diari_any, diari_doc, nota) VALUES (?,?,?,NOW(),?,?,?,?,?,?,?,?)',
+                   [$tie, $any, $z, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), json_encode($u), $tot, $bo, $dif, $any2, $num, $nota !== '' ? $nota : null]);
                 ex('REPLACE INTO tres_conf (k, v) VALUES (?, ?)', ['cta_deure', $deu]);   // es recorda per a la propera
                 $pdo->commit();
             } catch (Throwable $x) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $x; }
-            registre('recollida_z', 'botiga ' . $tie . ' · Z ' . $z . ' · ' . number_format($tot, 2, ',', '.') . ' € · assentament ' . $num . ($dif != 0.0 ? ' · diferència ' . number_format($dif, 2, ',', '.') : ''));
+            registre('recollida_z', 'botiga ' . $tie . ' · Z ' . $z . ' · ' . number_format($tot, 2, ',', '.') . ' € · assentament ' . $num . ($dif != 0.0 ? ' · diferència ' . number_format($dif, 2, ',', '.') : '') . ($nota !== '' ? ' · ' . $nota : ''));
             json_out(['ok' => 1, 'doc' => $num]);
         }
         // 2.474: desfer la recollida (llave maestra: erp.js la demana i csrf_check la comprova): s'esborra l'assentament i la Z torna a pendent
@@ -117,7 +151,9 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
  <div class="rccap"><b><?= h(t('Recollida')) ?> · <?= h($nomB) ?> · Z <?= $z ?></b>
   <span><?= h(t('Tancada')) ?> <?= h(date('d/m/Y', strtotime((string)$c['num_fec']))) ?> <?= h(substr(trim((string)$c['num_hor']), 0, 5)) ?><?= $cai !== '' ? ' · ' . h($cai) : '' ?></span>
   <?php if ($ja): ?><span class="rcja">✔ <?= h(t('Recollida')) ?> <?= h(date('d/m/Y H:i', strtotime((string)$ja['data']))) ?> · <?= h(t('Assentament')) ?> <?= (int)$ja['diari_doc'] ?><?= (float)$ja['dif'] != 0.0 ? ' · ' . h(t('Diferència')) . ' ' . number_format((float)$ja['dif'], 2, ',', '.') : '' ?></span>
-  <button type="button" class="boto" id="rcdesf">↩ <?= h(t('Desfer la recollida')) ?></button><?php endif; ?></div>
+  <?php if (trim((string)($ja['nota'] ?? '')) !== ''): ?><span class="rcnota">📝 <?= h((string)$ja['nota']) ?></span><?php endif; ?>
+  <button type="button" class="boto" id="rcdesf">↩ <?= h(t('Desfer la recollida')) ?></button><?php endif; ?>
+  <button type="button" class="boto rcmovb">🔎 <?= h(t('Veure moviments')) ?></button></div>
  <div class="rcgrid">
   <div class="rcp"><div class="rct"><?= h(t('BOSSETA')) ?></div><div class="rcs"><?= h(t('EL QUE HI HA A LA BOSSETA')) ?></div>
    <table id="rctau"><thead><tr><th><?= h(t('MONEDA')) ?></th><th><?= h(t('QUANT.')) ?></th><th class="n"><?= h(t('IMPORT')) ?></th><th class="bo"><?= h(t('BOTIGA')) ?></th></tr></thead><tbody>
@@ -132,21 +168,22 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
    <div class="rcbot"><div class="rck"><?php foreach (['7', '8', '9', '4', '5', '6', '1', '2', '3', '0'] as $n) echo '<button type="button" data-t="' . $n . '"' . ($ja ? ' disabled' : '') . '>' . $n . '</button>'; ?><button type="button" data-t="del" class="del"<?= $ja ? ' disabled' : '' ?>>🗑️</button></div>
     <div class="rcb"><button type="button" id="rcok"<?= $ja ? ' disabled' : '' ?>><span class="ok">✔</span><?= h(t('ACCEPTAR')) ?></button><button type="button" id="rcno"><span class="ko">✖</span><?= h(t('CANCEL·LAR')) ?></button></div></div>
    <p class="mut rcaj"><?= h(t('Toca la moneda o el bitllet: cada toc és una unitat (o escriu la quantitat i toca-la). També pots escriure a la columna Quant. (Intro baixa).')) ?></p>
+   <!-- 2.475 (l'usuari: «que surti bé en una pantalla damunt de les monedes; si has de tornar a comptar, menú anterior») -->
+   <div class="rcres" id="rcres" hidden>
+    <div class="rcmsg" id="rcmsg"></div>
+    <div class="rcast"><?= h(t('Assentament d\'ingrés')) ?></div>
+    <div class="rcform">
+     <label><span><?= h(t('Data')) ?></span><input type="date" id="rcfec" value="<?= h(date('Y-m-d')) ?>"></label>
+     <label><span><?= h(t('Import')) ?></span><input id="rcimp" readonly tabindex="-1" class="n"></label>
+     <label class="ple"><span><?= h(t('Descripció')) ?></span><input id="rcdes" maxlength="30" value="<?= h($desc) ?>"></label>
+     <label><span><?= h(t('Deure (on entren)')) ?></span><input id="rcdeu" value="<?= h(rc_conf('cta_deure')) ?>" inputmode="numeric" maxlength="9" data-cerca="subctes" data-cerca-titol="<?= h(t('Cercar subcompta')) ?> (F2)"></label>
+     <label><span><?= h(t('Haver (caixa de la botiga)')) ?></span><input id="rchav" value="<?= h((string)($bo['em_cta'] ?? '')) ?>" inputmode="numeric" maxlength="9" data-cerca="subctes" data-cerca-titol="<?= h(t('Cercar subcompta')) ?> (F2)"></label>
+     <label class="ple" id="rcnotal" hidden><span><?= h(t('Què ha passat? (obligatori si hi ha diferència)')) ?></span><textarea id="rcnota" maxlength="250" rows="2"></textarea></label>
+    </div>
+    <p class="err" id="rcerr" role="alert"></p>
+    <div class="rcbots"><button type="button" id="rcrev"><span class="ko">⬅</span><?= h(t('Tornar a comptar')) ?></button><button type="button" class="rcmovb"><span>🔎</span><?= h(t('Veure moviments')) ?></button><button type="button" id="rcdesa"><span class="ok">✔</span><b id="rcdesat"><?= h(t('Fer l\'assentament i marcar la Z recollida')) ?></b></button></div>
+   </div>
   </div>
- </div>
- <div class="rcres" id="rcres" hidden>
-  <div class="rcmsg" id="rcmsg"></div>
-  <fieldset class="caixeta rcas"><legend><b><?= h(t('Assentament d\'ingrés')) ?></b></legend>
-   <div class="fila">
-    <label class="c"><span><?= h(t('Data')) ?></span><input type="date" id="rcfec" value="<?= h(date('Y-m-d')) ?>"></label>
-    <label class="c"><span><?= h(t('Import')) ?></span><input id="rcimp" readonly tabindex="-1" class="n" style="width:11ch"></label>
-    <label class="c"><span><?= h(t('Descripció')) ?></span><input id="rcdes" maxlength="30" value="<?= h($desc) ?>" style="width:30ch"></label></div>
-   <div class="fila">
-    <label class="c"><span><?= h(t('Deure (on entren)')) ?></span><input id="rcdeu" value="<?= h(rc_conf('cta_deure')) ?>" inputmode="numeric" maxlength="9" style="width:11ch" data-cerca="subctes" data-cerca-titol="<?= h(t('Cercar subcompta')) ?> (F2)"></label>
-    <label class="c"><span><?= h(t('Haver (caixa de la botiga)')) ?></span><input id="rchav" value="<?= h((string)($bo['em_cta'] ?? '')) ?>" inputmode="numeric" maxlength="9" style="width:11ch" data-cerca="subctes" data-cerca-titol="<?= h(t('Cercar subcompta')) ?> (F2)"></label></div>
-   <div class="fila"><button type="button" class="boto rcdesa" id="rcdesa">✔ <?= h(t('Fer l\'assentament i marcar la Z recollida')) ?></button><button type="button" class="boto" id="rcrev"><?= h(t('Tornar a comptar')) ?></button></div>
-   <p class="err" id="rcerr" role="alert"></p>
-  </fieldset>
  </div>
 </div>
 <style>
@@ -175,9 +212,25 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
 .rck button{height:56px;font:900 32px Arial,sans-serif;color:#1a3fbf;background:linear-gradient(#fdfdfd,#c9d3df);border:2px outset #ccc;border-radius:4px}.rck .del{grid-column:span 2;font-size:26px}
 .rcb{display:grid;gap:10px}.rcb button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:72px;background:linear-gradient(#fafafa,#e8e8e8);border:2px outset #ddd;font:700 15px Arial,sans-serif;color:#000}
 .rcb span{font-size:28px;line-height:1}.ok{color:#2aa52a}.ko{color:#e01b1b}.rcaj{font-size:12px;margin:6px 0 0}
-.rcres{max-width:1150px;margin-top:12px}.rcmsg{font:700 22px Arial,sans-serif;padding:10px 14px;border-radius:6px;margin-bottom:8px}
+.rcm{position:relative}
+.rcres{position:absolute;inset:0;z-index:5;background:#f4f4f4;border:2px solid #888;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35);padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px;color:#000}
+.rcres[hidden]{display:none}
+.rcmsg{font:700 22px Arial,sans-serif;padding:12px 14px;border-radius:6px}
 .rcmsg.bo{background:#e8f5e9;border:2px solid #2e9d3a;color:#1b5e20}.rcmsg.mal{background:#fdecea;border:2px solid #c62828;color:#b3261e}
-.rcdesa{font-weight:700}@media(max-width:900px){.rcgrid{grid-template-columns:1fr}}
+.rcast{font:900 18px Arial,sans-serif;border-bottom:2px solid #888;padding-bottom:2px}
+.rcform{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}.rcform label{display:flex;flex-direction:column;gap:3px;font:700 14px Arial,sans-serif}.rcform .ple{grid-column:span 2}
+.rcform input,.rcform textarea{font:700 20px Arial,sans-serif;padding:6px 8px;border:1px solid #888;background:#fff;color:#000;width:100%;box-sizing:border-box}.rcform input[readonly]{background:#e6e6e6}
+.rcform textarea{font-size:17px;resize:vertical}.rcform label[hidden]{display:none}.rcform textarea.falta{border:2px solid #c62828;background:#fff5f5}
+.rcnota{color:#000;font-style:italic}
+dialog.rcmov{max-width:760px;width:94vw;padding:14px 16px;color:#000}.rcmov h3{margin:0 0 8px;font-size:18px}
+.rcmov table{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0}.rcmov td,.rcmov th{padding:3px 6px;border-bottom:1px solid #ddd;text-align:left}.rcmov .n{text-align:right;white-space:nowrap}
+.rcmov .cap td:first-child,.rcmov .peu td:first-child{font-weight:700;width:45%}.rcmov .peu tr:first-child td{border-top:2px solid #000}.rcmov .des td{color:#b3261e;font-weight:700}
+.rcmov .txt{background:#fff8e1;border:1px solid #e0c060;padding:6px 8px;margin:6px 0}.rcmov .botons{text-align:right;margin-top:10px}.rcmov .buit{color:#555;font-style:italic}
+.rcres .err{margin:0}
+.rcbots{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:10px;margin-top:auto}
+.rcbots button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;background:linear-gradient(#fafafa,#e8e8e8);border:2px outset #ddd;border-radius:4px;font:700 15px Arial,sans-serif;color:#000;cursor:pointer;padding:6px}
+.rcbots span{font-size:28px;line-height:1}.rcbots button:disabled{opacity:.5;cursor:default}
+@media(max-width:900px){.rcgrid{grid-template-columns:1fr}}
 </style>
 <script>
 (function () {
@@ -185,7 +238,10 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
   var files = [].slice.call(document.querySelectorAll('#rctau tbody tr'));
   var T = { igual: <?= json_encode(t('PERFECTE! El total és igual al que es va recollir a la botiga.')) ?>, mes: <?= json_encode(t('Hi ha MÉS diners a la bosseta que a la botiga')) ?>,
             menys: <?= json_encode(t('Hi ha MENYS diners a la bosseta que a la botiga')) ?>, desaIg: <?= json_encode(t('Fer l\'assentament igualment i marcar la Z recollida')) ?>,
-            fet: <?= json_encode(t('Fet: assentament %s i Z marcada com a recollida.')) ?>, res: <?= json_encode(t('No has comptat res.')) ?> };
+            fet: <?= json_encode(t('Fet: assentament %s i Z marcada com a recollida.')) ?>, res: <?= json_encode(t('No has comptat res.')) ?>,
+            movs: <?= json_encode(t('Moviments de caixa')) ?>, hora: <?= json_encode(t('Hora')) ?>, mov: <?= json_encode(t('Moviment')) ?>, qui: <?= json_encode(t('Qui')) ?>,
+            imp: <?= json_encode(t('Import')) ?>, cap: <?= json_encode(t('Cap moviment de caixa en aquesta Z.')) ?>, mon: <?= json_encode(t('Monedes i bitllets de la botiga')) ?>,
+            sor: <?= json_encode(t('Recollit')) ?>, can: <?= json_encode(t('Canvi')) ?>, tanca: <?= json_encode(t('Tancar')) ?> };
   var e2 = function (x) { return (Math.round(x * 100) / 100).toFixed(2); };
   function n(tr) { return parseInt(tr.querySelector('.rcq').value, 10) || 0; }
   function pinta() {
@@ -226,8 +282,10 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
       var m = document.getElementById('rcmsg'); m.className = 'rcmsg ' + (dif === 0 ? 'bo' : 'mal');
       m.textContent = dif === 0 ? '✔ ' + T.igual : '✖ ' + (dif > 0 ? T.mes : T.menys) + ': ' + e2(Math.abs(dif)) + ' € (' + e2(tot) + ' / ' + e2(j.total) + ')';
       document.getElementById('rcimp').value = e2(tot);
-      document.getElementById('rcdesa').textContent = '✔ ' + (dif === 0 ? <?= json_encode(t('Fer l\'assentament i marcar la Z recollida')) ?> : T.desaIg);
-      document.getElementById('rcerr').textContent = ''; document.getElementById('rcres').hidden = false;
+      document.getElementById('rcnotal').hidden = dif === 0; document.getElementById('rcnota').classList.remove('falta');
+      document.getElementById('rcdesat').textContent = dif === 0 ? <?= json_encode(t('Fer l\'assentament i marcar la Z recollida')) ?> : T.desaIg;
+      document.getElementById('rcerr').textContent = ''; var rs = document.getElementById('rcres'); rs.hidden = false;
+      try { rs.parentNode.scrollIntoView({ block: 'nearest' }); } catch (e) {}
       var d = document.getElementById('rcdeu'); (d.value ? document.getElementById('rcdesa') : d).focus();
     }).catch(function (e) { window.erpPregunta ? window.erpPregunta(e.message, true) : alert(e.message); });
   });
@@ -244,7 +302,9 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
           .catch(function (e) { desf.disabled = false; avis(e.message); }); });
   });
   document.getElementById('rcdesa').addEventListener('click', function () {
-    var b = this, d = { a: 'desar', fec: document.getElementById('rcfec').value, deu: document.getElementById('rcdeu').value, hav: document.getElementById('rchav').value, des: document.getElementById('rcdes').value };
+    var nt = document.getElementById('rcnota');
+    if (!document.getElementById('rcnotal').hidden && !nt.value.trim()) { nt.classList.add('falta'); document.getElementById('rcerr').textContent = <?= json_encode(t('Hi ha diferència: escriu què ha passat.')) ?>; nt.focus(); return; }
+    var b = this, d = { a: 'desar', fec: document.getElementById('rcfec').value, deu: document.getElementById('rcdeu').value, hav: document.getElementById('rchav').value, des: document.getElementById('rcdes').value, nota: nt.value };
     files.forEach(function (tr) { d['d' + tr.dataset.k] = n(tr); });
     b.disabled = true; document.getElementById('rcerr').textContent = '';
     post(d).then(function (j) {
@@ -252,6 +312,36 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
       (window.erpPregunta ? window.erpPregunta(msg, true) : Promise.resolve(alert(msg))).then(function () { location = 'recollides.php'; });
     }).catch(function (e) { document.getElementById('rcerr').textContent = e.message; b.disabled = false; });
   });
+  document.getElementById('rcnota').addEventListener('input', function () { this.classList.remove('falta'); });
+  // 2.475: Veure moviments de la Z (per trobar l'error)
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  document.querySelectorAll('.rcmovb').forEach(function (bt) { bt.addEventListener('click', function () {
+    post({ a: 'moviments' }).then(function (j) {
+      var fil = function (rs, cls) { return rs.map(function (r) { return '<tr' + (cls && cls(r) ? ' class="' + cls(r) + '"' : '') + '><td>' + esc(r[0]) + '</td><td class="n">' + esc(r[1]) + '</td></tr>'; }).join(''); };
+      var h = '<h3>' + esc(document.querySelector('.rccap b').textContent) + '</h3>'
+        + '<table class="cap">' + fil(j.cap) + '</table>'
+        + '<b>' + esc(T.movs) + '</b>'
+        + (j.ls.length ? '<table><thead><tr><th>' + esc(T.hora) + '</th><th>' + esc(T.mov) + '</th><th>' + esc(T.qui) + '</th><th class="n">' + esc(T.imp) + '</th></tr></thead><tbody>'
+            + j.ls.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td class="n">' + esc(r[3] + ' ' + r[4]) + '</td></tr>'; }).join('') + '</tbody></table>'
+          : '<p class="buit">' + esc(T.cap) + '</p>')
+        + '<table class="peu">' + fil(j.peu, function (r) { return /DESQUADR|DESCUADR/i.test(r[0]) ? 'des' : ''; }) + '</table>'
+        + (j.txt ? '<div class="txt">' + esc(j.txt) + '</div>' : '')
+        + (j.mon.length ? '<b>' + esc(T.mon) + '</b><table><thead><tr><th></th><th class="n">' + esc(T.sor) + '</th><th class="n">' + esc(T.can) + '</th></tr></thead><tbody>'
+            + j.mon.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td class="n">' + esc(r[1]) + '</td><td class="n">' + esc(r[2]) + '</td></tr>'; }).join('') + '</tbody></table>' : '')
+        + '<div class="botons"><button type="button" class="boto">' + esc(T.tanca) + '</button></div>';
+      var dl = document.createElement('dialog'); dl.className = 'rcmov'; dl.innerHTML = h;
+      var tanca = function () { dl.close(); dl.remove(); };
+      dl.querySelector('.botons button').addEventListener('click', tanca);
+      dl.addEventListener('cancel', function (ev) { ev.preventDefault(); tanca(); });
+      dl.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
+      document.body.appendChild(dl); dl.showModal(); dl.querySelector('.botons button').focus();
+    }).catch(function (e) { window.erpPregunta ? window.erpPregunta(e.message, true) : alert(e.message); });
+  }); });
+  // Esc amb la pantalla del resultat oberta = tornar a comptar (pantalla anterior)
+  window.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || !comparat || document.querySelector('dialog[open]')) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); document.getElementById('rcrev').click();
+  }, true);
   // teclat físic: números al visor (si no s'escriu en una casella)
   document.addEventListener('keydown', function (ev) {
     if (rc.dataset.ja || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
@@ -276,7 +366,7 @@ if (!$err) try {
     ksort($bots);
     $w = 'c.num_fec BETWEEN ? AND ? AND COALESCE(c.tic_sal, 0) <> 0'; $p = [$des, $fin]; if ($tieF) { $w .= ' AND c.tienda = ?'; $p[] = $tieF; }
     if (!$totes) $w .= ' AND r.num_z IS NULL';
-    $zs = q("SELECT c.tienda, c.`any`, c.num_z, c.num_fec, c.num_hor, c.num_cai, c.tic_sal, r.data rdata, r.total rtotal, r.dif rdif, r.diari_doc rdoc
+    $zs = q("SELECT c.tienda, c.`any`, c.num_z, c.num_fec, c.num_hor, c.num_cai, c.tic_sal, r.data rdata, r.total rtotal, r.dif rdif, r.diari_doc rdoc, r.nota rnota
              FROM t24cie c LEFT JOIN tres_rec r ON r.tienda = c.tienda AND r.`any` = c.`any` AND r.num_z = c.num_z
              WHERE $w ORDER BY c.num_fec DESC, c.tienda, c.num_z DESC LIMIT 500", $p);
     try { foreach (q('SELECT g_cod, g_des FROM trabajo') as $r) $cais[(int)$r['g_cod']] = trim((string)$r['g_des']); } catch (Throwable $e) {}
@@ -298,6 +388,7 @@ finestra('Tresoreria', 'tresoreria', [['exit', 'Sortir', 'href:inici.php']], $er
 <?php foreach ($zs as $x) {
     $k = (int)$x['tienda'] . '|' . (int)$x['any'] . '|' . (int)$x['num_z']; $u = 'recollides.php?k=' . rawurlencode($k);
     $est = $x['rdata'] ? '<span class="rcok">✔ ' . h(t('Recollida')) . ' ' . h(date('d/m', strtotime((string)$x['rdata']))) . ' · ' . h(t('Assent.')) . ' ' . (int)$x['rdoc'] . '</span>' . ((float)$x['rdif'] != 0.0 ? ' <b class="rcdif">' . h(t('Dif.')) . ' ' . number_format((float)$x['rdif'], 2, ',', '.') . '</b>' : '')
+                       . (trim((string)($x['rnota'] ?? '')) !== '' ? ' <i class="rcnt">📝 ' . h(mb_substr((string)$x['rnota'], 0, 60)) . '</i>' : '')
                        : '<span class="rcpen">' . h(t('Pendent')) . '</span>';
     echo '<tr data-u="' . h($u) . '" tabindex="0"><td>' . h((int)$x['tienda'] . ' ' . ($bots[(int)$x['tienda']] ?? '')) . '</td><td class="n"><b>' . (int)$x['num_z'] . '</b></td><td>' . h(date('d/m/Y', strtotime((string)$x['num_fec']))) . '</td><td>' . h(substr(trim((string)$x['num_hor']), 0, 5)) . '</td>'
        . '<td>' . h($cais[(int)$x['num_cai']] ?? (string)$x['num_cai']) . '</td><td class="n">' . number_format((float)$x['tic_sal'], 2, ',', '.') . '</td><td>' . $est . '</td></tr>';
@@ -305,7 +396,7 @@ finestra('Tresoreria', 'tresoreria', [['exit', 'Sortir', 'href:inici.php']], $er
 if (!$zs) echo '<tr><td colspan="7" class="mut">' . h(t($totes ? 'No hi ha cap recollida entre aquestes dates.' : 'No hi ha cap recollida pendent entre aquestes dates.')) . '</td></tr>'; ?>
 </tbody></table></div>
 </form>
-<style>.rcllista tbody tr{cursor:pointer}.rcllista tbody tr:hover td,.rcllista tbody tr:focus td{background:#fff3d6}.rcok{color:#1b5e20;font-weight:700}.rcpen{color:#b3261e;font-weight:700}.rcdif{color:#b3261e}</style>
+<style>.rcllista tbody tr{cursor:pointer}.rcllista tbody tr:hover td,.rcllista tbody tr:focus td{background:#fff3d6}.rcok{color:#1b5e20;font-weight:700}.rcpen{color:#b3261e;font-weight:700}.rcdif{color:#b3261e}.rcnt{color:#000}</style>
 <script>
 document.querySelectorAll('.rcllista tr[data-u]').forEach(function (tr) {
   tr.addEventListener('click', function () { location = tr.dataset.u; });
