@@ -381,7 +381,82 @@
     var clauVist = 'imprang_vist_' + dir.dataset.doc;
     if (dir.dataset.vist === '1' && dir.dataset.num) { try { sessionStorage.setItem(clauVist, JSON.stringify({ ser: dir.dataset.ser || '', num: dir.dataset.num, fec: dir.dataset.fec || '' })); } catch (e) {} }
     var vist = function () { try { return JSON.parse(sessionStorage.getItem(clauVist) || 'null'); } catch (e) { return null; } };
+    // ---- 2.450 (l'usuari, 06/12/2026: «esta es la pantalla de impresora, me la puedes hacer así más moderna»; «es la impresión de albaranes
+    //      i impresión de comandas»): com la de FACWIN (sèries marcades, document, data, client, ordenat, viatge, ruta, format) però moderna
+    var esc = function (x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var llista = function (k) { try { return JSON.parse(dir.dataset[k] || '[]'); } catch (e) { return []; } };
+    function obreNova() {
+      var avui = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      var com = dir.dataset.doc === 'com', v = vist(), serAct = v ? v.ser : (dir.dataset.ser || '');
+      var icoLupa = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+      var rutes = llista('rutes'), fmts = llista('formats');
+      var selRuta = function (n) { return rutes.length ? '<select name="' + n + '"><option value=""></option>' + rutes.map(function (r) { return '<option value="' + esc(r[0]) + '">' + esc(r[0] + ' · ' + (r[1] || '')) + '</option>'; }).join('') + '</select>' : '<input name="' + n + '" type="number" min="0">'; };
+      var selVia = function (n) { var o = '<select name="' + n + '"><option value=""></option>'; for (var i = 1; i <= 9; i++) o += '<option>' + i + '</option>'; return o + '</select>'; };
+      var d = document.createElement('dialog'); d.className = 'dimpnou';
+      d.innerHTML = '<form autocomplete="off">'
+        + '<header><span class="ico">🖨️</span><div><b>' + (com ? T('Imprimir comandes', 'Imprimir comandas') : T('Imprimir albarans', 'Imprimir albaranes')) + '</b>'
+        + '<small>' + T('Esc = tancar sense imprimir', 'Esc = cerrar sin imprimir') + '</small></div><span class="sp"></span>'
+        + '<button type="button" class="x" data-m="sortir" aria-label="' + T('Tancar', 'Cerrar') + '">✕</button></header>'
+        + '<div class="cos">'
+        + '<section class="tot"><h4>' + T('Sèries', 'Series') + ' <button type="button" class="enll" data-m="totes">' + T('Totes', 'Todas') + '</button><button type="button" class="enll" data-m="cap">' + T('Cap', 'Ninguna') + '</button><small>' + T('cap marcada = totes', 'ninguna marcada = todas') + '</small></h4>'
+        + '<div class="chips">' + llista('series').map(function (s) { return '<label class="chip"><input type="checkbox" name="sers" value="' + esc(s[0]) + '"' + (s[0] === serAct ? ' checked' : '') + '><b>' + esc(s[0]) + '</b><span>' + esc(s[1] || '') + '</span></label>'; }).join('') + '</div></section>'
+        + '<section><h4>' + T('Document', 'Documento') + '</h4><div class="par"><label>' + T('Inicial', 'Inicial') + '<input name="n1" type="number" min="0"></label><label>' + T('Final', 'Final') + '<input name="n2" type="number" min="0"></label></div></section>'
+        + '<section><h4>' + T('Data', 'Fecha') + '</h4><div class="par"><label>' + T('Inicial', 'Inicial') + '<input name="f1" type="date"></label><label>' + T('Final', 'Final') + '<input name="f2" type="date"></label></div></section>'
+        + '<section><h4>' + T('Client', 'Cliente') + '</h4><div class="par">'
+        + '<label>' + T('Inicial', 'Inicial') + '<span class="amb"><input name="c1" inputmode="numeric" data-cerca="clients" data-cerca-titol="' + T('Client', 'Cliente') + '"><button type="button" class="lupa" data-lupa="c1" title="F2">' + icoLupa + '</button></span></label>'
+        + '<label>' + T('Final', 'Final') + '<span class="amb"><input name="c2" inputmode="numeric" data-cerca="clients" data-cerca-titol="' + T('Client', 'Cliente') + '"><button type="button" class="lupa" data-lupa="c2" title="F2">' + icoLupa + '</button></span></label></div></section>'
+        + '<section><h4>' + T('Ordenat per', 'Ordenado por') + '</h4><div class="seg">'
+        + [['vr', T('Viatge + Ruta', 'Viaje + Ruta')], ['doc', T('Document', 'Documento')], ['cod', T('Codi client', 'Código cliente')]].map(function (o, i) { return '<label><input type="radio" name="ord" value="' + o[0] + '"' + (i === 0 ? ' checked' : '') + '><span>' + o[1] + '</span></label>'; }).join('') + '</div></section>'
+        + '<section><h4>' + T('Viatge', 'Viaje') + '</h4><div class="par"><label>' + T('Des de', 'Desde') + selVia('v1') + '</label><label>' + T('Al', 'Al') + selVia('v2') + '</label></div></section>'
+        + '<section><h4>' + T('Ruta', 'Ruta') + '</h4><div class="par"><label>' + T('Des de', 'Desde') + selRuta('r1') + '</label><label>' + T('Al', 'Al') + selRuta('r2') + '</label></div></section>'
+        + '<section class="tot"><h4>' + T('Format del document', 'Formato del documento') + '</h4><select name="f"><option value="">' + T('El de cada client (com sempre)', 'El de cada cliente (como siempre)') + '</option>'
+        + fmts.map(function (f) { return '<option value="' + esc(f[0]) + '">' + esc(f[1]) + '</option>'; }).join('') + '</select></section>'
+        + '</div>'
+        + '<footer><small>' + T('En blanc = sense límit. Impressora = la assignada a Utilitats › Impressores.', 'En blanco = sin límite. Impresora = la asignada en Utilitats › Impressores.') + '</small><span class="sp"></span>'
+        + '<button type="button" class="b" data-m="sortir">' + T('Sortir', 'Salir') + '</button>'
+        + '<button type="button" class="b" data-m="pant">🖥️ ' + T('Pantalla', 'Pantalla') + '</button>'
+        + '<button type="button" class="b pri" data-m="imp">🖨️ ' + T('Impressora', 'Impresora') + '</button></footer></form>';
+      document.body.appendChild(d);
+      var fm = d.querySelector('form');
+      d.addEventListener('close', function () { d.remove(); });   // 2.165: la propera vegada torna a començar amb el document actual
+      // 2.170: el document que es veu (o l'últim vist): número i data
+      fm.n1.value = v ? v.num : ''; fm.n2.value = v ? v.num : ''; fm.f1.value = v ? (v.fec || '') : ''; fm.f2.value = v ? (v.fec || '') : '';
+      // 2.169: Intro al número sense res → la data d'avui
+      fm.n1.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' || fm.n1.value.trim() !== '') return;
+        ev.preventDefault(); fm.n2.value = ''; if (!fm.f1.value) fm.f1.value = avui; if (!fm.f2.value) fm.f2.value = avui; fm.f1.focus();
+      });
+      fm.n1.addEventListener('change', function () { if (fm.n1.value.trim() !== '' && fm.n2.value.trim() === '') fm.n2.value = fm.n1.value; });
+      fm.c1.addEventListener('change', function () { if (fm.c1.value.trim() !== '' && fm.c2.value.trim() === '') fm.c2.value = fm.c1.value; });   // un sol client
+      fm.v1.addEventListener('change', function () { if (fm.v1.value && !fm.v2.value) fm.v2.value = fm.v1.value; });
+      fm.r1.addEventListener('change', function () { if (fm.r1.value && !fm.r2.value) fm.r2.value = fm.r1.value; });
+      fm.addEventListener('submit', function (ev) { ev.preventDefault(); d.querySelector('button[data-m="pant"]').click(); });   // Intro = Pantalla
+      d.addEventListener('click', function (ev) {
+        var l = ev.target.closest('button[data-lupa]');
+        if (l) { var inp = fm[l.dataset.lupa]; if (window.erpCercaCamp) window.erpCercaCamp(inp); return; }
+        var b = ev.target.closest('button[data-m]'); if (!b) return;
+        var m = b.dataset.m;
+        if (m === 'sortir') { d.close(); return; }
+        if (m === 'totes' || m === 'cap') { fm.querySelectorAll('input[name="sers"]').forEach(function (c) { c.checked = m === 'totes'; }); return; }
+        if (!b.dataset.ok && !['n1', 'n2', 'f1', 'f2', 'c1', 'c2', 'v1', 'v2', 'r1', 'r2'].some(function (k) { return String(fm[k].value).trim() !== ''; })) {   // 2.167
+          var pr = window.erpPregunta ? window.erpPregunta(T('No has posat cap número, data ni client: s\'imprimiran tots els documents (fins a 500). Continuar?', 'No has puesto ningún número, fecha ni cliente: se imprimirán todos los documentos (hasta 500). ¿Continuar?')) : Promise.resolve(confirm('?'));
+          pr.then(function (si) { if (si) { b.dataset.ok = '1'; b.click(); delete b.dataset.ok; } else fm.n1.focus(); });
+          return;
+        }
+        var q = new URLSearchParams(); q.set('doc', dir.dataset.doc);
+        ['n1', 'n2', 'f1', 'f2', 'c1', 'c2', 'v1', 'v2', 'r1', 'r2', 'f'].forEach(function (k) { var x = String(fm[k].value).trim(); if (x !== '') q.set(k, x); });
+        var sers = Array.prototype.map.call(fm.querySelectorAll('input[name="sers"]:checked'), function (c) { return c.value; });
+        if (sers.length) q.set('sers', sers.join(','));
+        q.set('ord', (fm.querySelector('input[name="ord"]:checked') || { value: 'vr' }).value);
+        if (m === 'imp') q.set('imprimir', '1');
+        d.close();
+        if (m === 'imp' && window.F360imp && F360imp.marc && F360imp.marc('docs_imp.php?' + q.toString())) return;   // 2.153: directe
+        var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = 'docs_imp.php?' + q.toString(); a.dataset.titol = com ? T('Imprimir comandes', 'Imprimir comandas') : T('Imprimir albarans', 'Imprimir albaranes'); document.body.appendChild(a); a.click(); a.remove();
+      });
+      d.showModal(); fm.n1.focus(); if (fm.n1.value) fm.n1.select();
+    }
     bir.addEventListener('click', function () {
+      if (dir.dataset.doc === 'alb' || dir.dataset.doc === 'com') { obreNova(); return; }
       var d = document.getElementById('dimprang'), avui = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       if (!d) {
         d = document.createElement('dialog'); d.id = 'dimprang'; d.className = 'dcerca';

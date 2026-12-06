@@ -207,7 +207,15 @@ function imp_rang_dades(string $doc, ?array $cab): string {
     unset($ss['']); if (!veu_serie()) unset($ss[SERIE_PRIVADA]); ksort($ss, SORT_STRING);
     $ops = []; foreach ($ss as $k => $v) $ops[] = [$k, $v];
     // 2.169: data-vist = 1 si és el document que es veu a la pantalla (erp.js el recorda com a «l'últim visualitzat»)
-    return '<div id="imprang" hidden data-vist="' . ($cab ? 1 : 0) . '" data-series="' . h(json_encode($ops, JSON_UNESCAPED_UNICODE)) . '" data-doc="' . h($doc) . '" data-ser="' . h((string)($c['alb_serie'] ?? '')) . '" data-num="' . h((string)($c['alb_num'] ?? '')) . '" data-fec="' . h(substr((string)($c['alb_fec'] ?? ''), 0, 10)) . '"></div>';
+    // 2.450 (l'usuari, 06/12/2026: la pantalla d'imprimir d'albarans i comandes com la de FACWIN però moderna): rutes i formats per triar
+    $extra = '';
+    if ($doc === 'alb' || $doc === 'com') {
+        $rutes = []; try { foreach (q('SELECT g_cod, g_des FROM gruta ORDER BY g_cod') as $r) $rutes[] = [(string)$r['g_cod'], trim((string)$r['g_des'])]; } catch (Throwable $e) {}
+        $fmts = [];
+        try { foreach (q('SELECT g_cod, g_des, g_dbf FROM gimpres WHERE (g_alb = 1 OR g_ped = 1) AND COALESCE(g_dbf, \'\') <> \'\' ORDER BY g_cod') as $r) $fmts[] = [(string)$r['g_dbf'], trim((string)$r['g_des']) ?: (string)$r['g_dbf']]; } catch (Throwable $e) {}
+        $extra = ' data-rutes="' . h(json_encode($rutes, JSON_UNESCAPED_UNICODE)) . '" data-formats="' . h(json_encode($fmts, JSON_UNESCAPED_UNICODE)) . '"';
+    }
+    return '<div id="imprang" hidden' . $extra . ' data-vist="' . ($cab ? 1 : 0) . '" data-series="' . h(json_encode($ops, JSON_UNESCAPED_UNICODE)) . '" data-doc="' . h($doc) . '" data-ser="' . h((string)($c['alb_serie'] ?? '')) . '" data-num="' . h((string)($c['alb_num'] ?? '')) . '" data-fec="' . h(substr((string)($c['alb_fec'] ?? ''), 0, 10)) . '"></div>';
 }
 /** Nodes del semàfor de permisos, en l'ordre de FACWIN: cada menú i les seves opcions (sense separadors ni Ventana / ?). */
 // 2.346 (03/12/2026, l'usuari: «ordenar el menú general»): el semàfor de permisos (g_ac) va per la POSICIÓ de cada opció de FACWIN.

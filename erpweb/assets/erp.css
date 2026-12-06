@@ -982,3 +982,48 @@ body.dmod .dicones .desp{flex:1 0 8px}
 /* dins de la pantalla: sense la seva barra (ja és a l'esquerra) */
 html.icesq .finestra>.feines{display:none!important}
 html.icesq body.modern .finestra>.favis,html.icesq body.modern .finestra>.fcos{margin-left:0}
+/* 2.450: Imprimir albarans / comandes (com FACWIN, moderna). Lletres sempre negres; el que està marcat = fons clar */
+dialog.dimpnou{padding:0;border:0;border-radius:14px;width:min(780px,96vw);max-height:94vh;color:#111;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.35);font:14px/1.3 system-ui,Segoe UI,Arial,sans-serif}
+dialog.dimpnou::backdrop{background:rgba(20,30,50,.35)}
+dialog.dimpnou form{margin:0;display:flex;flex-direction:column;max-height:94vh}
+dialog.dimpnou header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:#eef3fb;border-bottom:1px solid #d9e2f0;border-radius:14px 14px 0 0}
+dialog.dimpnou header .ico{font-size:26px}
+dialog.dimpnou header b{display:block;font-size:18px;color:#111}
+dialog.dimpnou header small{color:#444}
+dialog.dimpnou .sp{flex:1}
+dialog.dimpnou button{font:inherit;color:#111;cursor:pointer}
+dialog.dimpnou header .x{background:transparent;border:0;font-size:18px;width:36px;height:36px;border-radius:50%;padding:0}
+dialog.dimpnou header .x:hover{background:#dde6f4}
+dialog.dimpnou .cos{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 18px;overflow:auto}
+dialog.dimpnou section{border:1px solid #e1e5ec;border-radius:10px;padding:10px 12px;background:#fafbfd}
+dialog.dimpnou section.tot{grid-column:1/-1}
+dialog.dimpnou h4{margin:0 0 8px;font-size:13px;color:#111;display:flex;align-items:center;gap:8px}
+dialog.dimpnou h4 small{font-weight:normal;color:#555;margin-left:auto}
+dialog.dimpnou .enll{background:#fff;border:1px solid #c9d3e3;border-radius:12px;padding:1px 10px;font-size:12px}
+dialog.dimpnou .enll:hover{background:#e6eefb}
+dialog.dimpnou .chips{display:flex;flex-wrap:wrap;gap:8px}
+dialog.dimpnou .chip{display:flex;align-items:center;gap:6px;border:1px solid #c9d3e3;border-radius:20px;padding:6px 12px;background:#fff;cursor:pointer;user-select:none}
+dialog.dimpnou .chip input{margin:0;width:16px;height:16px}
+dialog.dimpnou .chip span{color:#333}
+dialog.dimpnou .chip:has(input:checked){background:#dbe8ff;border-color:#7da2e0}
+dialog.dimpnou .par{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+dialog.dimpnou .par label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#333}
+dialog.dimpnou input:not([type=checkbox]):not([type=radio]),dialog.dimpnou select{font:inherit;color:#111;border:1px solid #c3ccd9;border-radius:8px;padding:7px 9px;background:#fff;width:100%;box-sizing:border-box;min-width:0}
+dialog.dimpnou input:focus,dialog.dimpnou select:focus{outline:2px solid #7da2e0;outline-offset:0;border-color:#7da2e0}
+dialog.dimpnou .amb{display:flex;gap:4px}
+dialog.dimpnou .lupa{background:#fff;border:1px solid #c3ccd9;border-radius:8px;padding:0 8px;display:grid;place-items:center}
+dialog.dimpnou .lupa:hover{background:#e6eefb}
+dialog.dimpnou .seg{display:flex;border:1px solid #c3ccd9;border-radius:9px;overflow:hidden;background:#fff}
+dialog.dimpnou .seg label{flex:1;text-align:center;cursor:pointer;border-left:1px solid #c3ccd9}
+dialog.dimpnou .seg label:first-child{border-left:0}
+dialog.dimpnou .seg input{position:absolute;opacity:0;pointer-events:none}
+dialog.dimpnou .seg span{display:block;padding:8px 6px;font-size:13px;color:#111}
+dialog.dimpnou .seg label:has(input:checked) span{background:#dbe8ff;font-weight:600}
+dialog.dimpnou .seg label:has(input:focus-visible) span{outline:2px solid #7da2e0;outline-offset:-2px}
+dialog.dimpnou footer{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid #e1e5ec;background:#fafbfd;border-radius:0 0 14px 14px}
+dialog.dimpnou footer small{color:#555;max-width:300px}
+dialog.dimpnou footer .b{border:1px solid #c3ccd9;background:#fff;border-radius:10px;padding:10px 18px;font-weight:600}
+dialog.dimpnou footer .b:hover{background:#eef3fb}
+dialog.dimpnou footer .b.pri{background:#dbe8ff;border-color:#7da2e0}
+dialog.dimpnou footer .b.pri:hover{background:#c9dcff}
+@media (max-width:620px){dialog.dimpnou .cos{grid-template-columns:1fr}dialog.dimpnou footer{flex-wrap:wrap}dialog.dimpnou footer small{max-width:none;width:100%}}
