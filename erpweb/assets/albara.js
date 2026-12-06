@@ -150,14 +150,18 @@
     // treu les línies buides del final i afegeix les copiades
     while (tbody.lastElementChild && !descrFila(tbody.lastElementChild)) tbody.lastElementChild.remove();
     var fixa = function (tr, camp, v) { var i = tr.querySelector('input[name$="[' + camp + ']"]'); if (i) i.value = v == null ? '' : v; };
+    var primera = null;
     ls.forEach(function (l) {
-      afegeixFila(); var tr = tbody.lastElementChild;
+      afegeixFila(); var tr = tbody.lastElementChild; if (!primera) primera = tr;
       fixa(tr, 'art', l.art); fixa(tr, 'des', l.des); fixa(tr, 'can', l.can == null ? '' : fix(num(l.can), 3)); fixa(tr, 'pre', fix(num(l.pre), 2));
       if (l.noart) { tr.classList.add('noexist'); tr.title = form.dataset.msgNoart || ''; }
       fixa(tr, 'iva', l.iva == null ? '' : +l.iva); fixa(tr, 'dto', num(l.dto) ? fix(num(l.dto), 2) : ''); fixa(tr, 'artp', l.artp); fixa(tr, 'alm', l.alm); fixa(tr, 'cfab', l.cfab); fixa(tr, 'mod', l.mod);
       recalcula(tr);
     });
-    afegeixFila(); var ultima = tbody.lastElementChild; ultimaFila = ultima; enfocaArt(ultima);
+    afegeixFila(); var ultima = tbody.lastElementChild;
+    // 2.453: després de copiar, el cursor a la Quantitat de la primera línia copiada (per anar baixant amb Enter)
+    var q = primera && primera.querySelector('input.can');
+    if (q) { ultimaFila = primera; q.focus(); q.select(); } else { ultimaFila = ultima; enfocaArt(ultima); }
   }
   var bcopia = document.getElementById('bcopia');
   if (bcopia) bcopia.addEventListener('click', function () {
@@ -229,16 +233,20 @@
   var bl; if ((bl = document.getElementById('bartc'))) bl.addEventListener('click', lupaCli);
   if ((bl = document.getElementById('barts'))) bl.addEventListener('click', function () { window.erpCercaCamp(filaDesti().querySelector('.art'), { tipus: 'articles', titol: form.dataset.msgArts, extra: '&venda=1' }); });   // albarà de venda: només articles de venda
   document.addEventListener('keydown', function (ev) { if (ev.key === 'F3' && document.getElementById('bartc') && !document.querySelector('dialog[open]')) { ev.preventDefault(); lupaCli(); } });
-  // 2.452 (l'usuari: «escribir más rápido»): Enter a Quantitat (o a Devol., Preu, Dte si s'hi ha entrat amb el ratolí)
-  // → es calcula la línia i es va directe al codi de la línia següent (si és l'última, se'n crea una de nova)
+  // 2.453 (l'usuari: «normalmente copiaremos documentos y, al ponernos en cantidad, con el intro bajaremos por la columna»):
+  // Enter a Quantitat (o Devol., Preu, Dte) → es calcula la línia i es baixa a la MATEIXA columna de la línia següent.
+  // Si la següent és la línia buida del final (o no n'hi ha), es va al seu codi per escriure un article nou. Esc surt, com sempre.
   tbody.addEventListener('keydown', function (ev) {
-    var i = ev.target; if (ev.key !== 'Enter' || ev.ctrlKey || ev.altKey || i.readOnly || !/\b(can|dev|pre|dto)\b/.test(i.className)) return;
+    var i = ev.target, m = /\b(can|dev|pre|dto)\b/.exec(i.className);
+    if (ev.key !== 'Enter' || ev.ctrlKey || ev.altKey || i.readOnly || !m) return;
     var tr = i.closest('tr'); if (!tr) return;
     ev.preventDefault(); ev.stopPropagation();
     recalcula(tr);
     var dest = tr.nextElementSibling;
     if (!dest) { if (!descrFila(tr)) { enfocaArt(tr); return; } afegeixFila(); dest = tbody.lastElementChild; }   // línia buida: no se'n fan més
-    ultimaFila = dest; enfocaArt(dest);
+    ultimaFila = dest;
+    var c = descrFila(dest) && dest.querySelector('input.' + m[1]);
+    if (c && !c.readOnly) { c.focus(); c.select(); } else enfocaArt(dest);
   });
   // Enter al codi d'article buit (com FACWIN): avís «no hi ha codi» i el cursor no es mou
   if (tbody) tbody.addEventListener('keydown', function (ev) {
