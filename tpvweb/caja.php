@@ -1348,6 +1348,21 @@ function barresSvg(txt) {
   for (let i = 0; i < pat.length; i++) { const w = +pat[i]; if (i % 2 === 0) r += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w; }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x + 10} 40" preserveAspectRatio="none" style="width:62mm;height:14mm;display:block;margin:2px auto 0" shape-rendering="crispEdges">${r}</svg><div style="text-align:center;font-size:12px;letter-spacing:2px">${txt}</div>`;
 }
+// 4.17 (l'usuari: «en la impressió del client, entre el total i el rètol, s'han de posar les observacions»): primer les observacions,
+// en un paràgraf, i després el rètol (encàrrec web: WEB · BIZUM PENDENT / EMAIL / PAGAR ABANS DEL, cadascun en la seva fila)
+function encObsImp(e) {
+  const ls = e.ol != null ? String(e.ol).split('\n') : String(e.obs || '').split(' / ');
+  let ret = [], obs = [];
+  if (+e.wb) {
+    const k = ls.findIndex(x => /^PAGAR ABANS/.test(x.trim()));
+    if (k >= 0) { ret = ls.slice(0, k + 1); obs = ls.slice(k + 1); } else { ret = ls.slice(0, 1); obs = ls.slice(1); }
+    // l'email llarg va en més d'una línia: es torna a ajuntar
+    const r2 = []; ret.forEach(x => { x = x.trim(); if (!x) return; if (r2.length && /^EMAIL /.test(r2[r2.length - 1]) && !/^(PAGAR ABANS|WEB ·)/.test(x)) r2[r2.length - 1] += x; else r2.push(x); }); ret = r2;
+  } else obs = ls;
+  const o = obs.join(e.ol != null ? '' : ' ').trim();   // les línies són trossos de 36 lletres d'un sol text
+  return (o ? `<p style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0"><b>OBSERVACIONS:</b><br>${esc(o)}</p>` : '')
+       + (ret.length ? '<p>' + ret.map(esc).join('<br>') + '</p>' : '');
+}
 async function encImprimir(docs, tit) {
   docs = docs.filter(Boolean); if (!docs.length) return;
   const w = window.open('', '_blank', 'width=420,height=640'); if (!w) { toast('Permet les finestres emergents per imprimir'); return; }
@@ -1355,7 +1370,7 @@ async function encImprimir(docs, tit) {
   for (const d of docs) {
     let e = encL.find(x => +x.doc === +d); if (!e) { const j = await api('enc_dia', '&doc=' + d); e = j && j.l ? j.l.find(x => +x.doc === +d) : null; }
     const l = await api('enc_lin', '&doc=' + d); if (!e || !l) continue;
-    h += `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3>${barresSvg('ENC' + (+e.doc))}<p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}${e.obs ? '<br>' + esc(e.obs) : ''}<br><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
+    h += `<div class="t"><h3>${tit ? tit + ' · ' : ''}ENCÀRREC Nº ${e.doc}</h3>${barresSvg('ENC' + (+e.doc))}<p><b>${esc(e.n || '')}</b>${e.tel ? '<br>Tel. ' + esc(e.tel) : ''}<br>${esc((e.f || encF).split('-').reverse().join('/'))}${e.h ? ' · ' + esc(e.h) : ''}${+e.per ? ' · ' + +e.per + ' pers.' : ''}</p><table>${l.map(x => `<tr><td>${+x.can}</td><td>${esc(x.d || '')}</td><td style="text-align:right">${es(+x.imp)}</td></tr>` + (x.nota ? `<tr><td></td><td colspan="2"><b>** ${esc(x.nota)}</b></td></tr>` : '')).join('')}</table><p><b>TOTAL ${es(+e.t)} €</b>${+e.efe > 0 ? '<br>A compte ' + es(+e.efe) + ' €' : ''}</p>${encObsImp(e)}<p><small>Caixer/a: ${esc(e.caj || '')}</small></p></div>`;
   }
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Encàrrecs</title><style>body{font:14px monospace;width:72mm;margin:0}.t{page-break-after:always;padding:4px}h3{margin:4px 0}table{width:100%;border-collapse:collapse}</style>${h}<script>onload=()=>{print();setTimeout(close,500)}<\/script>`); w.document.close();
 }

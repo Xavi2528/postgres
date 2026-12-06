@@ -1193,6 +1193,8 @@ if ($a === 'enc_lista') {
     json_out(q("SELECT e.tpv_doc doc, e.tpv_fec f, e.tpv_hor h, e.tpv_nomc n, e.tpv_tel tel, e.tpv_tot t, e.tpv_efe efe, e.tpv_des1 obs, e.tpv_nom caj, (SELECT COUNT(*) FROM t71encl l WHERE l.tpv_doc = e.tpv_doc) nl FROM t71enc e WHERE (e.tpv_tic IS NULL OR e.tpv_tic = '')" . $w . " ORDER BY e.tpv_fec, e.tpv_hor, e.tpv_doc LIMIT 150", $p));
 }
 // Observaciones del encargo: el tpvwin las guarda en líneas de 36 (TPV_DES1..DES5)
+// 4.17 (l'usuari: «a la impressió del client, entre el total i el rètol, les observacions»): les 12 línies separades per salt de línia
+const ENC_OBSL = "CONCAT_WS(CHAR(10), COALESCE(e.tpv_des1,''), COALESCE(e.tpv_des2,''), COALESCE(e.tpv_des3,''), COALESCE(e.tpv_des4,''), COALESCE(e.tpv_des5,''), COALESCE(e.tpv_des6,''), COALESCE(e.tpv_des7,''), COALESCE(e.tpv_des8,''), COALESCE(e.tpv_des9,''), COALESCE(e.tpv_des10,''), COALESCE(e.tpv_des11,''), COALESCE(e.tpv_des12,''))";
 const ENC_OBS = "TRIM(CONCAT_WS(' / ', NULLIF(e.tpv_des1,''), NULLIF(e.tpv_des2,''), NULLIF(e.tpv_des3,''), NULLIF(e.tpv_des4,''), NULLIF(e.tpv_des5,''), NULLIF(e.tpv_des6,''), NULLIF(e.tpv_des7,''), NULLIF(e.tpv_des8,''), NULLIF(e.tpv_des9,''), NULLIF(e.tpv_des10,''), NULLIF(e.tpv_des11,''), NULLIF(e.tpv_des12,'')))";
 const ENC_DES = 'tpv_des1, tpv_des2, tpv_des3, tpv_des4, tpv_des5, tpv_des6, tpv_des7, tpv_des8, tpv_des9, tpv_des10, tpv_des11, tpv_des12';
 /** Las 12 líneas de texto del encargo (36 letras cada una), como la ficha del tpvwin. */
@@ -1211,7 +1213,7 @@ if ($a === 'enc_dia') {
     else $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['f'] ?? '')) ? (string)$_GET['f'] : date('Y-m-d');
     $w = empty($_GET['pend']) ? '' : " AND (e.tpv_tic IS NULL OR e.tpv_tic = '')";
     // pl = 1: encàrrec generat de la plantilla (tpv_dia 'SI', com el tpvwin) → surt d'un altre color
-    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
+    json_out(['f' => $f, 'l' => q("SELECT e.tpv_doc doc, e.tpv_nom caj, e.tpv_cli cli, e.tpv_nomc n, e.tpv_tot t, e.tpv_efe efe, e.tpv_hor h, e.tpv_tel tel, e.tpv_per per, e.tpv_tic tic, e.tpv_fec f, (CASE WHEN e.tpv_dia = 'SI' THEN 1 ELSE 0 END) pl, (CASE WHEN e.tpv_win = 'WEB' THEN 1 ELSE 0 END) wb, " . ENC_OBS . " obs, " . ENC_OBSL . " ol FROM t71enc e WHERE e.tpv_fec = ?$w ORDER BY e.tpv_nomc, e.tpv_doc", [$f])]);
 }
 if ($a === 'enc_lin') json_out(enc_lin_notas((int)($_GET['doc'] ?? 0), q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_imp imp FROM t71encl WHERE tpv_doc = ? ORDER BY tpv_num', [(int)($_GET['doc'] ?? 0)])));
 if ($a === 'enc_servit' && $_SERVER['REQUEST_METHOD'] === 'POST') {          // MARCAR SERVIT: como el tpvwin, TPV_TIC = 'SI' en cabecera y líneas

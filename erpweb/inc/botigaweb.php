@@ -364,7 +364,7 @@ function bw_gravar(array $in, bool $prova = false): array {
     // 2.417 (l'usuari: «quieres pagar por Bizum o pasas por alguna tienda, a pagar cinco días antes del encargo»): 5 dies i el client tria
     $pagar = max(date('Y-m-d'), date('Y-m-d', strtotime($f . ' -' . BW_DIES_PAGAR . ' days')));
     $ambBizum = preg_replace('/\D/', '', $c['bizum_tel']) !== '' && ($in['paga'] ?? 'bizum') !== 'botiga';
-    $obs = 'PAGAR ABANS DEL ' . date('d/m', strtotime($pagar)) . ($obs !== '' ? ' · ' . $obs : '');
+    $pagaL = 'PAGAR ABANS DEL ' . date('d/m', strtotime($pagar));   // 2.507: en una fila sola (abans les observacions anaven al costat)
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
     // fre contra encàrrecs falsos: 6 per hora des del mateix lloc, 4 al dia amb el mateix telèfon.
     // 2.401 (l'usuari: «quiero hacer bien por internet, desbloquea»): la DEMO no compta ni es para; «🔓 Desbloquejar» a Botiga web posa lim = 0;
@@ -387,10 +387,13 @@ function bw_gravar(array $in, bool $prova = false): array {
     foreach ($perMare as $mare => $n) { $x = bw_grups_control()[$mare]; if ($x['maxim'] !== null && bw_portat($mare, $x['c1'], $x['c2']) + $n > $x['maxim'] + 0.0005)
         throw new RuntimeException(mb_strtoupper($x['nom']) . ': no en queden prou per a tot el que demanes.'); }
     $tot = round($tot, 2); $any = bw_any_botiga($t);
-    $des = bw_linies_obs(($ambBizum ? 'WEB · BIZUM PENDENT ' : 'WEB · COBRAR ') . bw_e2($tot) . ' EUR', $obs);   // sense Bizum: es cobra en recollir-lo
-    // 2.472 (l'usuari: «en los encargos por web, donde grabas el email del cliente? no está en el encargo»): l'email va a la línia 2 de l'encàrrec
-    if ($email !== '') { $le = []; $x = 'EMAIL ' . $email; while ($x !== '') { $le[] = mb_substr($x, 0, 36); $x = mb_substr($x, 36); }
-        $des = array_slice(array_merge([$des[0]], $le, array_slice($des, 1)), 0, 12); }
+    // 2.507 (l'usuari: «a la botiga les observacions van en una fila única, no al costat del pagar abans»): línies de l'encàrrec (36 caràcters,
+    // 12 com a molt): 1 WEB · BIZUM PENDENT / COBRAR · 2 EMAIL (2.472) · PAGAR ABANS DEL dd/mm · i a sota, les observacions del client
+    $des = [mb_substr(($ambBizum ? 'WEB · BIZUM PENDENT ' : 'WEB · COBRAR ') . bw_e2($tot) . ' EUR', 0, 36)];   // sense Bizum: es cobra en recollir-lo
+    if ($email !== '') { $x = 'EMAIL ' . $email; while ($x !== '') { $des[] = mb_substr($x, 0, 36); $x = mb_substr($x, 36); } }
+    $des[] = $pagaL;
+    $x = trim(preg_replace('/\s+/u', ' ', $obs)); while ($x !== '' && count($des) < 12) { $des[] = mb_substr($x, 0, 36); $x = trim(mb_substr($x, 36)); }
+    $des = array_slice(array_pad($des, 12, null), 0, 12);
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();
