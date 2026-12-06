@@ -23,7 +23,7 @@ const MENUS = [
                  ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com'], '-',
                  ['Comandes CSV Albarà', null], ['Lot Vendes', null], ['Cobrament Factura', null], ['Cobrament albarà', null]],
     // 2.193 (l'usuari, captura del menú de FACWIN): Botigues Caixa amb submenús (›)
-    'Botigues Caixa' => [['Botigues', 'botiga.php', 'nova'], ['Taules', 'fitxes_tpv.php?g=tpv', 'nova'],
+    'Botigues Caixa' => [['Botigues', 'botiga.php', 'nova'],   // 2.525 (l'usuari): fora Taules, ja és a General › Arxius Generals
                        ['Pantalla', [['Configuració Pantalla', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova']], 'nova'], '-',
                        ['Informe Z', 'llistz.php'], ['Localitzar Z i Comanda forn', 'informes_vendes.php?inf=locz', 'nova'], ['Informe Venda-Devolucions', 'vendev.php'],
                        ['Informes Vendes', [['Informe Articles', 'informes_vendes.php?inf=art', 'nova'], ['Informe Articles per dia', 'informes_vendes.php?inf=artdia', 'nova'], ['Informe Horari', 'informes_vendes.php?inf=hor', 'nova'], ['Informe Horari Setmanal', 'informes_vendes.php?inf=horset', 'nova'],

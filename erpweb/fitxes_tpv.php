@@ -185,7 +185,7 @@ try {
 
 head($F['titol']);
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
-$torna = !empty($F['pag']) ? 'inici.php' : ($F['bot'] ? 'fitxes_tpv.php?g=tpv' : 'fitxes_tpv.php');   // 1.52: les de botigues tornen a Utilitats Botigues
+$torna = !empty($F['pag']) ? 'inici.php' : 'fitxes_tpv.php';   // 2.525: totes tornen a Arxius Generals (el menú Taules ja no hi és)
 finestra($F['titol'], 'eines', [['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:' . $torna]], $avis);   // 1.56: sense rètols de text a la barra (Sortir ja hi torna)
 $opPassar = ''; foreach ($ls as $k => $r) if (count($F['clau']) === 1) $opPassar .= '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h(trim((string)($r[$nomC] ?? ''))) . '</option>';
 // 1.51: les ACTIVES (en ús) d'una fitxa bloquejada, només per mirar

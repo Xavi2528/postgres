@@ -85,7 +85,7 @@ catch (Throwable $e) { error_log('erpweb tipmov llista: ' . $e->getMessage()); $
 head('Tipus Moviments');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 // 1.55 (l'usuari): icona a dalt per donar d'ALTA un moviment, clicar una línia per MODIFICAR-la i icona a dalt per GRAVAR
-finestra('Tipus Moviments', 'eines', [['nou', 'Alta moviment', 'id:balta'], ['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:fitxes_tpv.php?g=tpv']], $avis);   // 1.56: fora el rètol «Utilitats Botigues» (Sortir ja hi torna)
+finestra('Tipus Moviments', 'eines', [['nou', 'Alta moviment', 'id:balta'], ['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:fitxes_tpv.php']], $avis);   // 1.56: fora el rètol «Utilitats Botigues» (Sortir ja hi torna)
 $tips = [0 => t('Entrada'), 1 => t('Sortida'), 2 => t('Informatiu (tiquet a 0)')];
 $opPassar = ''; foreach ($ls as $c => $r) $opPassar .= '<option value="' . (int)$c . '">' . (int)$c . ' - ' . h(trim((string)$r['g_des'])) . '</option>';
 $fila = function (string $k, array $r, bool $nou) use ($tips, $opPassar): string {
