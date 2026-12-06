@@ -253,9 +253,9 @@
     if (!tr) { tr = tbody.lastElementChild; if (!tr || tr.querySelector('.art').value.trim() || tr.querySelector('.des').value.trim()) { afegeixFila(); tr = tbody.lastElementChild; } } return tr; }
   function lupaCli() { if (!cli || !cli.value.trim()) { pregunta(form.dataset.msgCopiaCli || '?', true).then(function () { if (cli) cli.focus(); }); return; }
     window.erpCercaCamp(filaDesti().querySelector('.art'), { tipus: 'artclient', titol: form.dataset.msgArtc, extra: '&cli=' + encodeURIComponent(cli.value.trim()) }); }
+  // 2.457 (l'usuari): sense botons ni F3; només F2 segons el camp actiu (erp.js)
   var bl; if ((bl = document.getElementById('bartc'))) bl.addEventListener('click', lupaCli);
   if ((bl = document.getElementById('barts'))) bl.addEventListener('click', function () { window.erpCercaCamp(filaDesti().querySelector('.art'), { tipus: 'articles', titol: form.dataset.msgArts, extra: '&venda=1' }); });   // albarà de venda: només articles de venda
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'F3' && document.getElementById('bartc') && !document.querySelector('dialog[open]')) { ev.preventDefault(); lupaCli(); } });
   // 2.453 (l'usuari: «normalmente copiaremos documentos y, al ponernos en cantidad, con el intro bajaremos por la columna»):
   // Enter a Quantitat (o Devol., Preu, Dte) → es calcula la línia i es baixa a la MATEIXA columna de la línia següent.
   // Si la següent és la línia buida del final (o no n'hi ha), es va al seu codi per escriure un article nou. Esc surt, com sempre.

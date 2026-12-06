@@ -139,7 +139,7 @@
   document.addEventListener('keydown', function (ev) {
     if (document.querySelector('dialog[open]') || !obert) return;
     if (ev.key === 'F8') { ev.preventDefault(); esborra(); } else if (ev.key === 'Insert') { ev.preventDefault(); insereix(); }
-    else if (ev.key === 'F3') { ev.preventDefault(); lupaCli(); }
+    // 2.457 (l'usuari): F3 fora; només F2, segons el camp actiu (erp.js)
   });
   if ((b = document.getElementById('bf8'))) b.addEventListener('click', esborra); if ((b = document.getElementById('bins'))) b.addEventListener('click', insereix);
   if ((b = document.getElementById('besb'))) b.addEventListener('click', function () { pregunta(form.dataset.msgEsb).then(function (si) { if (si) document.getElementById('fesb').submit(); }); });
