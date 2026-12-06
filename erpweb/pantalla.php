@@ -367,7 +367,9 @@ button.on{background:#ffd9a3;border-color:#e07b00}
 .tile .zdb:hover{background:#ffebee}
 .tile .bn{padding-right:2em}
 section .cap .fl{font-size:1.15em;font-weight:900;padding:.1em .55em;color:#000}
-#edia{font-weight:700;white-space:nowrap}
+#edia{font-weight:700;white-space:nowrap;margin:0 .35em}
+section .cap .omple{-webkit-flex:1 1 auto;flex:1 1 auto;margin:0}
+section .cap .dia{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;white-space:nowrap}
 .tile .bn{font-weight:700;white-space:nowrap}
 .tile .imp{font-size:1.6em;font-weight:800;font-variant-numeric:tabular-nums}
 .tile .det{font-size:.8em}
@@ -450,11 +452,11 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
   <div class="llista" id="inc"></div>
  </section>
  <section>
-  <div class="cap"><h2><?= h(t('📦 Encàrrecs')) ?></h2><?php // 2.482 (l'usuari): al costat d'Encàrrecs una fletxa endavant / enrere; fora Avui i Demà ?><button type="button" class="fl" id="eant" title="Dia anterior">◀</button><small id="edia"></small><button type="button" class="fl" id="eseg" title="Dia següent">▶</button>
-   <?php // 2.480 (l'usuari): sense desplegable; els encàrrecs són de la botiga activa (la dels tiquets) ?>
-   <?php // 2.322 (l'usuari): al costat del nom Tots / Pendents / Manuals; a la línia de sota Avui / Demà ?>
-   <button type="button" data-man="0"><?= h(t('📋 Tots')) ?></button><button type="button" data-man="p"><?= h(t('⏳ Pendents')) ?></button><button type="button" data-man="s"><?= h(t('✔ Servits')) ?></button><button type="button" data-man="1"><?= h(t('✋ Manuals')) ?></button>
+  <?php // 2.484 (l'usuari): les fletxes a la mateixa línia del rètol Encàrrecs, a la dreta; Tots / Pendents / Servits / Manuals en una línia a sota
+        // 2.480: sense desplegable; els encàrrecs són de la botiga activa (la dels tiquets) ?>
+  <div class="cap"><h2><?= h(t('📦 Encàrrecs')) ?></h2><span class="omple"></span><span class="dia"><button type="button" class="fl" id="eant" title="Dia anterior">◀</button><small id="edia"></small><button type="button" class="fl" id="eseg" title="Dia següent">▶</button></span>
    <span class="salt"></span>
+   <button type="button" data-man="0"><?= h(t('📋 Tots')) ?></button><button type="button" data-man="p"><?= h(t('⏳ Pendents')) ?></button><button type="button" data-man="s"><?= h(t('✔ Servits')) ?></button><button type="button" data-man="1"><?= h(t('✋ Manuals')) ?></button>
    <span class="tot" id="etot"></span></div>
   <div class="llista" id="enc"></div>
  </section>
