@@ -866,6 +866,29 @@
   });
 })();
 
+// ---- 2.464 (l'usuari: «cuando está en las líneas no puede salir el foco fuera de las líneas; ni la fecha ni el cliente se pueden modificar»):
+//      COMANDA / ALBARÀ / FACTURA DE VENDA (form.albara amb #linies i .albcap): un cop el cursor és a les línies, la capçalera (sèrie, número,
+//      data, client, viatge, dte, referència...) queda bloquejada; el focus no en surt fins que es surt del document (Esc / Sortir).
+//      Es poden fer servir la barra d'icones de la pantalla, els avisos i les cerques (F2).
+(function () {
+  'use strict';
+  var form = document.querySelector('form.albara'), tb = document.querySelector('#linies tbody'), cap = form && form.querySelector('.albcap');
+  if (!form || !tb || !cap || form.classList.contains('compra') || form.classList.contains('formula')) return;   // només vendes
+  var dins = false, darrer = null;
+  function torna() { var i = (darrer && document.contains(darrer) && !darrer.readOnly) ? darrer : tb.querySelector('input.can:not([readonly]), input.art:not([readonly])'); if (i) { i.focus(); if (i.select) i.select(); } }
+  function entra() { if (dins) return; dins = true; form.classList.add('enlinies'); }
+  tb.addEventListener('focusin', function (ev) { if (ev.target.matches('input:not([readonly])')) { darrer = ev.target; entra(); } });
+  // si ja s'obre amb el cursor a les línies (document existent)
+  setTimeout(function () { if (tb.contains(document.activeElement)) { darrer = document.activeElement; entra(); } }, 0);
+  document.addEventListener('focusin', function (ev) {
+    if (!dins || !cap.contains(ev.target)) return;
+    setTimeout(torna, 0);
+  }, true);
+  ['mousedown', 'pointerdown', 'click', 'dblclick'].forEach(function (tp) { cap.addEventListener(tp, function (ev) {
+    if (!dins) return; ev.preventDefault(); ev.stopImmediatePropagation(); if (tp === 'click') torna();
+  }, true); });
+})();
+
 // ---- 2.454 (l'usuari): DATES. Es poden ESCRIURE com dd/mm/aa (l'any amb 2 xifres; també ddmmaa, dd/mm = aquest any, dd/mm/aaaa)
 //      o obrir el CALENDARI amb el ratolí (botó 📅). Cada <input type="date"> queda amagat (porta el valor aaaa-mm-dd al formulari i
 //      als programes de cada pantalla) i al seu lloc hi ha un camp de text dd/mm/aa. Val també per als camps que es creen després.

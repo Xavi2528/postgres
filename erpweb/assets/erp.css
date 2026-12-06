@@ -1064,3 +1064,6 @@ input.dtamagat{position:absolute!important;left:0;bottom:0;width:1px!important;m
 /* 2.461: comanda / albarà / factura de venda oberts → els menús de dalt apagats fins que se'n surt */
 body.marc.docobert nav.menus,body.marc.docobert nav.dmenus,body.marc.docobert aside.dlat .dpanel,body.marc.docobert aside.dlat .darees,body.marc.docobert aside.dlat .dbusc{opacity:.45;cursor:not-allowed}
 body.marc.docobert nav.menus *,body.marc.docobert nav.dmenus *,body.marc.docobert aside.dlat .dpanel *,body.marc.docobert aside.dlat .darees *,body.marc.docobert aside.dlat .dbusc *{cursor:not-allowed!important}
+/* 2.464: document de venda amb el cursor a les línies → capçalera bloquejada (no es pot tocar fins que se surt amb Esc) */
+form.albara.enlinies .albcap{opacity:.55;cursor:not-allowed}
+form.albara.enlinies .albcap *{cursor:not-allowed!important}
