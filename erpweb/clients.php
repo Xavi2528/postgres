@@ -231,7 +231,7 @@ $blanques = [[], [], []];
 </section>
 
 <section id="gr" class="pest" role="tabpanel" hidden>
-  <?php require_once __DIR__ . '/inc/grafic_anys.php'; echo grafic_anys('albcab', $cod, 'Consum per mes (albarans i factures)'); ?>
+  <?php require_once __DIR__ . '/inc/grafic_anys.php'; echo grafic_anys('albcab', $cod, 'Consum per mes'); ?>
 </section>
 
 <section id="fa" class="pest" role="tabpanel" hidden>

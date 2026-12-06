@@ -10,12 +10,21 @@
 
   document.querySelectorAll('.ganys:not([data-fet])').forEach(function (g) {
     g.dataset.fet = '1';
-    var D = JSON.parse(g.dataset.g || '[]'), TX = JSON.parse(g.dataset.tx || '{}'), M = TX.mes || [];
+    var F = JSON.parse(g.dataset.g || '[]'), ANYS = (g.dataset.anys || '').split(',').map(Number), TX = JSON.parse(g.dataset.tx || '{}'), M = TX.mes || [];
     var tots = g.querySelector('.gTots'), xs = g.querySelectorAll('.gAny'), vista = g.querySelector('.gvista'), taula = g.querySelector('.gtaula');
     var tot = function (r) { return r.m.reduce(function (s, v) { return s + v; }, 0); };
 
+    // 2.540 (l'usuari): «Sèrie A» marcada, només la A; sense marcar, A + B. «Albarans» marcada, albarans; sense marcar, factures (o tiquets, si és una botiga)
+    var serA = g.querySelector('.gSerA'), alb = g.querySelector('.gAlb'), que = g.querySelector('.gque'), base = g.dataset.base || '';
+    function suma() { var nomesA = serA && serA.checked, k = alb && alb.checked ? 'a' : base, o = {};
+      if (que) que.textContent = '→ ' + TX[k] + (serA ? (nomesA ? ' A' : ' A + B') : '');
+      var D = ANYS.map(function (a) { return o[a] = { a: a, m: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }; });
+      F.forEach(function (r) { if (r.k !== k || (k && nomesA && r.s !== 'A')) return;
+        if (o[r.a]) r.m.forEach(function (v, i) { o[r.a].m[i] = Math.round((o[r.a].m[i] + v) * 100) / 100; }); });
+      return D; }
+
     function pinta() {
-      var sel = D.filter(function (r) { return tots.checked || g.querySelector('.gAny[value="' + r.a + '"]').checked; });
+      var sel = suma().filter(function (r) { return tots.checked || g.querySelector('.gAny[value="' + r.a + '"]').checked; });
       vista.innerHTML = ''; taula.innerHTML = '';
       if (!sel.length) { vista.appendChild(el('p', 'mut', TX.cap)); return; }
       // colors repetits (anys separats 8 o més) o més de 8 anys: una barra per any
@@ -54,6 +63,9 @@
         else if (x.checked) tots.checked = false;
         pinta(); });
     });
+    [serA, alb].forEach(function (x) { if (!x) return;
+      x.addEventListener('input', function (ev) { ev.stopPropagation(); });
+      x.addEventListener('change', function (ev) { ev.stopPropagation(); pinta(); }); });
     pinta();
   });
 })();

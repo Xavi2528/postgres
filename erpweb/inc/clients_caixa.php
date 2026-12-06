@@ -49,7 +49,7 @@ function client_botiga(int $cod): void {
            . f_pestanyes(['dd' => 'Dades', 'gr' => 'Estadística']) . '<section id="dd" class="pest" role="tabpanel"><div class="rej"><table><tbody>';
         foreach (['Botiga' => $cod, 'Domicili' => $r['em_dir'], 'Població' => trim($r['em_pos'] . ' ' . $r['em_pob']), 'Província' => $r['em_pro'], 'Telèfon' => implode(' · ', array_filter([trim((string)$r['em_te1']), trim((string)$r['em_te2'])]))] as $et => $v)
             if (trim((string)$v) !== '') echo '<tr><th style="text-align:left">' . h(t($et)) . '</th><td>' . h((string)$v) . '</td></tr>';
-        echo '</tbody></table></div></section><section id="gr" class="pest" role="tabpanel" hidden>' . grafic_anys('t21cab', $cod, '') . '</section></div>';
+        echo '</tbody></table></div></section><section id="gr" class="pest" role="tabpanel" hidden>' . grafic_anys('t21cab', $cod, 'Consum per mes') . '</section></div>';
     }
     finestra_fi(); foot();
 }

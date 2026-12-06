@@ -858,7 +858,7 @@ return [
     'També les botigues de baixa' => 'También las tiendas de baja', 'El % ha de ser de 0 a 100.' => 'El % tiene que ser de 0 a 100.', 'Import no vàlid' => 'Importe no válido', 'Subcompta no vàlida' => 'Subcuenta no válida',
     'programa fleca360' => 'programa fleca360',
     // 2.537 Clients: els de la caixa al quadre
-    'Vendes de la botiga per mes (tiquets)' => 'Ventas de la tienda por mes (tickets)', 'Estadística' => 'Estadística', 'Consum per mes (albarans i factures)' => 'Consumo por mes (albaranes y facturas)', 
+    'Estadística' => 'Estadística', 'Consum per mes' => 'Consumo por mes', 'Sèrie A' => 'Serie A', 'Marques' => 'Marcas', 'Marcada: albarans. Sense marcar: tiquets.' => 'Marcada: albaranes. Sin marcar: tickets.', 'Marcada: albarans. Sense marcar: factures.' => 'Marcada: albaranes. Sin marcar: facturas.', 'Marcada: només la sèrie A. Sense marcar: A + B.' => 'Marcada: solo la serie A. Sin marcar: A + B.', 'No s\'ha pogut llegir l\'estadística. Torna-ho a provar.' => 'No se ha podido leer la estadística. Vuelve a probarlo.',
     'Client de caixa' => 'Cliente de caja', 'Clients de caixa' => 'Clientes de caja', 'Amb albarà o factura' => 'Con albarán o factura', 'Aquesta botiga no té client: posa\'l a Botigues Caixa > Botigues (Equiv. Client).' => 'Esta tienda no tiene cliente: ponlo en Tiendas Caja > Tiendas (Equiv. Cliente).',
     
     // 2.536 Clients: remeses velles
