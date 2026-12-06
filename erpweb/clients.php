@@ -4,14 +4,8 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/rejilles.php';   // rejilles editables: Descompte, Agenda Telefònica, Etiqueta Repartiment
-require __DIR__ . '/inc/clients_sensenom.php';
+require __DIR__ . '/inc/client_tot.php';   // i clients_sensenom.php
 require_login();
-// 2.533: la paperera pregunta abans què hi ha al compte del client (JSON)
-if (isset($_GET['usos'])) {
-    try { $c = (int)$_GET['usos']; $u = csn_usos([$c])[$c] ?? []; $r = q1('SELECT cli_baj FROM clients WHERE cli_cod = ?', [$c]);
-        json_out(['ok' => (bool)$r, 'te' => $u ? csn_noms($u) : '', 'baixa' => $r && !empty($r['cli_baj']) && (string)$r['cli_baj'] <= date('Y-m-d')]); }
-    catch (Throwable $e) { error_log('erpweb clients usos: ' . $e->getMessage()); json_out(['ok' => false], 500); }
-}
 if (isset($_GET['sensenom'])) { clients_sense_nom(); exit; }   // 2.532: esborrar els clients sense nom
 
 const CAMPS_CLI = [
@@ -42,13 +36,26 @@ $cod = (int)($_GET['c'] ?? 0); $nou = isset($_GET['nou']); $msg = ''; $err = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
-        // 2.533 (l'usuari): paperera: sense moviments s'esborra (amb la contrasenya de l'operador); amb alguna cosa al seu compte, només la baixa
-        if (($_POST['accio'] ?? '') === 'esborrar') {
-            if ($cod < 1 || !q1('SELECT 1 x FROM clients WHERE cli_cod = ?', [$cod])) throw new RuntimeException('Aquest client no existeix.');
-            $cl = (string)($_POST['mestra_esb'] ?? ''); $ok = false;
-            if ($cl !== '') { if (freno_bloqueado('esb')) throw new RuntimeException('Massa intents. Espera 15 minuts.');
-                $ok = clau_operador($cl); if ($ok) freno_ok('esb'); else { freno_fallo('esb'); usleep(600000); throw new RuntimeException('Contrasenya incorrecta: no s\'ha esborrat res.'); } }
-            [$esb] = cli_treure([$cod], $ok);
+        // 2.534 (l'usuari): paperera: SEMPRE demana la contrasenya. Sense moviments s'esborra; amb alguna cosa al seu compte, la del treballador
+        // només dona de baixa i la llave maestra ho esborra tot (inc/client_tot.php). esb_mira = què passarà (JSON, no toca res)
+        if (in_array($_POST['accio'] ?? '', ['esb_mira', 'esborrar'], true)) {
+            $mira = $_POST['accio'] === 'esb_mira';
+            try {
+                $r = q1('SELECT cli_baj FROM clients WHERE cli_cod = ?', [$cod]); if ($cod < 1 || !$r) throw new RuntimeException('Aquest client no existeix.');
+                $cl = trim((string)($_POST['mestra_esb'] ?? ''));
+                if (freno_bloqueado('esb') && !es_maestra($cl)) throw new RuntimeException('Massa intents. Espera 15 minuts.');
+                if (!clau_operador($cl)) { freno_fallo('esb'); usleep(600000); throw new RuntimeException('Contrasenya incorrecta: no s\'ha esborrat res.'); }
+                freno_ok('esb'); $mestra = es_maestra($cl);
+                if ($mira) {
+                    $u = csn_usos([$cod])[$cod] ?? []; $o = $u && $mestra ? cli_penja($cod) : null;
+                    json_out(['ok' => true, 'mestra' => $mestra, 'te' => $u ? ($o ? (cli_penja_text($o, $u) ?: csn_noms($u)) : csn_noms($u)) : '', 'bloq' => $o ? implode(' · ', $o['bloq']) : '', 'baixa' => !empty($r['cli_baj']) && (string)$r['cli_baj'] <= date('Y-m-d')]);
+                }
+                if (!empty($_POST['tot'])) { if (!$mestra) throw new RuntimeException('Cal la llave maestra.'); cli_esborrar_tot($cod); $esb = [$cod]; }
+                else [$esb] = cli_treure([$cod], true);
+            } catch (Throwable $e) {
+                if (!$mira) throw $e;
+                error_log('erpweb clients esb_mira: ' . $e->getMessage()); json_out(['ok' => false, 'error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]);
+            }
             header('Location: clients.php?' . ($esb ? 'esborrat=' . $cod : 'c=' . $cod . '&baixat=1')); exit;
         }
         if (isset($_POST['alta'])) {                       // Alta Client: codi (o el següent lliure) + Raó Social
@@ -261,20 +268,27 @@ endif; ?>
 </form>
 <?php endif; ?>
 <?php if (!$nou && !$altaNova && !$buida): ?>
-<form method="post" id="fesbcli" action="clients.php?c=<?= $cod ?>" data-cod="<?= $cod ?>" data-tx="<?= h(json_encode(['esb' => t('Aquest client no té cap moviment: s\'esborrarà. No es pot desfer. És correcte?'), 'bai' => t('Aquest client té: %s. No es pot esborrar; es donarà de baixa amb data d\'avui. És correcte?'), 'ja' => t('Aquest client té: %s. No es pot esborrar i ja està de baixa.'), 'err' => t('No s\'ha pogut mirar el compte del client. Torna-ho a provar.')], JSON_UNESCAPED_UNICODE)) ?>">
-<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="esborrar"><input type="hidden" name="mestra_esb" value=""></form>
+<form method="post" id="fesbcli" action="clients.php?c=<?= $cod ?>" data-tx="<?= h(json_encode(['esb' => t('Aquest client no té cap moviment: s\'esborrarà. No es pot desfer. És correcte?'), 'bai' => t('Aquest client té: %s. No es pot esborrar; es donarà de baixa amb data d\'avui. És correcte?'), 'ja' => t('Aquest client té: %s. No es pot esborrar i ja està de baixa.'),
+  'tot' => t('CLAU MESTRA: s\'esborrarà el client i TOT el que en penja, de tots els anys: %s. És correcte?'), 'tot2' => t('Segur? No es podrà recuperar.'), 'bloq' => t('No es pot esborrar tot: %s. No s\'ha esborrat res.'), 'err' => t('No s\'ha pogut mirar el compte del client. Torna-ho a provar.')], JSON_UNESCAPED_UNICODE)) ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="esborrar"><input type="hidden" name="mestra_esb" value=""><input type="hidden" name="tot" value=""></form>
 <script>
 (function () {
   var b = document.getElementById('besbcli'), f = document.getElementById('fesbcli'), T = JSON.parse(f.dataset.tx), ocupat = false; if (!b) return;
+  var P = function (x, avis) { return window.erpPregunta(x, avis).then(function (si) { return avis ? false : si; }); };
+  function decideix(d) {   // què es fa segons la contrasenya i el que té
+    if (!d.ok) return P(d.error || T.err, true);
+    if (!d.te) return P(T.esb);
+    if (!d.mestra) return d.baixa ? P(T.ja.replace('%s', d.te), true) : P(T.bai.replace('%s', d.te));
+    if (d.bloq) return P(T.bloq.replace('%s', d.bloq), true);
+    return P(T.tot.replace('%s', d.te)).then(function (si) { return si && P(T.tot2); }).then(function (si) { if (si) f.tot.value = '1'; return si; });
+  }
   b.addEventListener('click', function () {
-    if (ocupat) return; ocupat = true;
-    fetch('clients.php?usos=' + f.dataset.cod, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d.ok) throw 0;
-      if (d.te && d.baixa) return window.erpPregunta(T.ja.replace('%s', d.te), true).then(function () { return false; });
-      return window.erpPregunta(d.te ? T.bai.replace('%s', d.te) : T.esb).then(function (si) {
-        if (!si) return false; if (d.te) return true;
-        return window.erpMestra().then(function (k) { if (k === null) return false; f.mestra_esb.value = k; return true; }); });
-    }).catch(function () { return window.erpPregunta(T.err, true).then(function () { return false; }); }).then(function (si) { if (si) f.submit(); else ocupat = false; });
+    if (ocupat) return; ocupat = true; f.tot.value = '';
+    window.erpMestra().then(function (k) {
+      if (k === null) return false;
+      f.mestra_esb.value = k; var fd = new FormData(f); fd.set('accio', 'esb_mira');
+      return fetch(f.getAttribute('action'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).catch(function () { return { ok: false }; }).then(decideix);
+    }).then(function (si) { if (si) f.submit(); else { ocupat = false; f.mestra_esb.value = ''; } });
   });
 })();
 </script>

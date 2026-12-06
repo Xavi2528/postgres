@@ -857,6 +857,10 @@ return [
     'Llistat Despeses Botigues' => 'Listado Gastos Tiendas', 'Despeses de les botigues' => 'Gastos de las tiendas', 'Nom subcompta' => 'Nombre subcuenta',
     'També les botigues de baixa' => 'También las tiendas de baja', 'El % ha de ser de 0 a 100.' => 'El % tiene que ser de 0 a 100.', 'Import no vàlid' => 'Importe no válido', 'Subcompta no vàlida' => 'Subcuenta no válida',
     'programa fleca360' => 'programa fleca360',
+    // 2.534 Clients: paperera amb la llave maestra
+    'CLAU MESTRA: s\'esborrarà el client i TOT el que en penja, de tots els anys: %s. És correcte?' => 'LLAVE MAESTRA: se borrará el cliente y TODO lo que cuelga, de todos los años: %s. ¿Es correcto?', 'Segur? No es podrà recuperar.' => '¿Seguro? No se podrá recuperar.',
+    'No es pot esborrar tot: %s. No s\'ha esborrat res.' => 'No se puede borrar todo: %s. No se ha borrado nada.', 'No s\'ha esborrat res' => 'No se ha borrado nada', 'té cobraments en una remesa' => 'tiene cobros en una remesa',
+    'l\'albarà %s és a la factura %s d\'un altre client' => 'el albarán %s está en la factura %s de otro cliente', 'l\'apunt %s també porta altres clients o documents' => 'el apunte %s también lleva otros clientes o documentos', 'l\'apunt %s és d\'una recollida de Z' => 'el apunte %s es de una recogida de Z',
     // 2.533 Clients: paperera
     'Donats de baixa' => 'Dados de baja', 'Client esborrat.' => 'Cliente borrado.', 'Client donat de baixa.' => 'Cliente dado de baja.', 'comandes' => 'pedidos', 'factures' => 'facturas', 'cobraments' => 'cobros', 'plantilles' => 'plantillas',
     'és el client d\'una botiga' => 'es el cliente de una tienda', 'apunts comptables' => 'apuntes contables', 'preus especials' => 'precios especiales', 'articles del client' => 'artículos del cliente', 'encàrrecs' => 'encargos', 'tiquets' => 'tickets', 'altres documents' => 'otros documentos',

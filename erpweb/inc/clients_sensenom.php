@@ -7,15 +7,25 @@
 
 const CSN_ON = "TRIM(COALESCE(cli_raz, '')) = '' AND TRIM(COALESCE(cli_nom, '')) = ''";
 
+/** Les taules i columnes on surt el codi de client. LLISTA TANCADA, comprovada una per una (2.534), perquè client_tot.php hi esborra: res de buscar pel nom
+ *  de la columna (artcli.art_cli és la BOTIGA; a compres alb_cli / lin_cli és el proveïdor; tpv_cli és el client de la caixa). */
+function csn_columnes(): array {
+    $l = ['albcab' => 'alb_cli', 'alblin' => 'lin_cli', 'comcab' => 'alb_cli', 'comlin' => 'lin_cli', 'faccabc' => 'alb_cli', 'faclin' => 'lin_cli', 'facrec' => 'alb_cli', 'albpag' => 'lin_cli',
+          'albplanc' => 'alb_cli', 'albplanl' => 'lin_cli', 'cliplan' => 'cliente', 'cargos' => 'lin_cli', 'artesp' => 'art_cli', 't49ten' => 'em_cli'];
+    $hi = []; foreach (q("SELECT table_name t FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'") as $r) $hi[strtolower((string)$r['t'])] = 1;
+    $o = []; foreach ($l as $t => $c) if (isset($hi[$t])) $o[] = [$t, $c];
+    if (!isset($hi['albcab'], $hi['faccabc'])) throw new RuntimeException('No s\'ha pogut mirar el compte del client. Torna-ho a provar.');   // mai donar per buit el que no s'ha pogut mirar
+    return $o;
+}
+/** Les dades que només són de la fitxa del client (Descompte, Etiquetes, Agenda, ruta). */
+function cli_esborrar_fitxa(int $c): void {
+    foreach (['DELETE FROM cligru WHERE g_cli = ?', 'DELETE FROM clieti WHERE cli = ?', 'DELETE FROM avisot WHERE g_tip = 1 AND g_cli = ?', 'DELETE FROM ruta_dia_cli WHERE cli = ?'] as $s)
+        try { ex($s, [$c]); } catch (PDOException $x) { if ((int)($x->errorInfo[1] ?? 0) !== 1146) throw $x; }   // taula que no hi és: res
+}
 /** On surt cada client: [codi => [taula, ...]]. Si alguna taula no es pot llegir, error (mai es dona per bo el que no s'ha mirat). */
 function csn_usos(array $cods): array {
     $u = []; $cods = array_map('intval', $cods); if (!$cods) return $u;
-    // Fora: compres (alb_cli / lin_cli hi són el proveïdor) i les dades de la mateixa fitxa (clieti, ruta_dia_cli)
-    $cols = q("SELECT c.table_name t, c.column_name c FROM information_schema.columns c JOIN information_schema.tables b ON b.table_schema = c.table_schema AND b.table_name = c.table_name AND b.table_type = 'BASE TABLE'
-        WHERE c.table_schema = DATABASE() AND (c.column_name IN ('alb_cli', 'lin_cli', 'em_cli', 'art_cli', 'cliente') OR (c.table_name IN ('t73alb', 't73albl') AND c.column_name = 'tpv_cli') OR (c.table_name = 'tpw_tic_cliext' AND c.column_name = 'cli_cod'))
-        AND c.table_name NOT IN ('clients', 'albmc', 'albml', 'albmlp', 'albmped', 'facmc', 'facml', 'facrem')");
-    foreach ($cols as $x) {
-        $t = str_replace('`', '', (string)$x['t']); $c = str_replace('`', '', (string)$x['c']);
+    foreach (csn_columnes() as [$t, $c]) {
         foreach (array_chunk($cods, 500) as $tros)
             foreach (q("SELECT DISTINCT `$c` k FROM `$t` WHERE `$c` IN (" . implode(',', $tros) . ')') as $r) $u[(int)$r['k']][$t] = $t;
     }
@@ -28,20 +38,19 @@ function csn_usos(array $cods): array {
 /** Els noms per a l'usuari de les taules on surt. */
 function csn_noms(array $taules): string {
     $n = ['albcab' => 'albarans', 'alblin' => 'albarans', 'comcab' => 'comandes', 'comlin' => 'comandes', 'faccabc' => 'factures', 'faclin' => 'factures', 'facrec' => 'cobraments', 'albpag' => 'cobraments',
-          'albplanc' => 'plantilles', 'albplanl' => 'plantilles', 'cliplan' => 'plantilles', 't49ten' => 'és el client d\'una botiga', 'diario' => 'apunts comptables', 'artesp' => 'preus especials', 'artcli' => 'articles del client', 'cargos' => 'encàrrecs', 'tpw_tic_cliext' => 'tiquets'];
+          'albplanc' => 'plantilles', 'albplanl' => 'plantilles', 'cliplan' => 'plantilles', 't49ten' => 'és el client d\'una botiga', 'diario' => 'apunts comptables', 'artesp' => 'preus especials', 'cargos' => 'encàrrecs'];
     return implode(', ', array_unique(array_map(fn($t) => t($n[$t] ?? 'altres documents'), array_values($taules))));
 }
-/** Esborra els clients sense cap moviment i dona de baixa (avui) els que en tenen. $clau = ha posat la contrasenya (cal per esborrar). Torna [esborrats, de baixa]. */
+/** Esborra els clients sense cap moviment i dona de baixa (avui) els que en tenen. $clau = ha posat la contrasenya (2.534: cal sempre). Torna [esborrats, de baixa]. */
 function cli_treure(array $cods, bool $clau, string $on = '1 = 1'): array {
+    if (!$clau) throw new RuntimeException('Contrasenya incorrecta: no s\'ha esborrat res.');
     $esb = []; $bai = [];
     db()->beginTransaction();
     $usos = csn_usos($cods);
     foreach ($cods as $c) {
         if (isset($usos[$c])) { if (ex("UPDATE clients SET cli_baj = CURDATE() WHERE cli_cod = ? AND (cli_baj IS NULL OR cli_baj > CURDATE()) AND $on", [$c])) $bai[] = $c; continue; }
-        if (!$clau) throw new RuntimeException('Contrasenya incorrecta: no s\'ha esborrat res.');
         if (!ex("DELETE FROM clients WHERE cli_cod = ? AND $on", [$c])) continue;   // $on: si mentrestant li han posat nom, no es toca
-        foreach (['DELETE FROM cligru WHERE g_cli = ?', 'DELETE FROM clieti WHERE cli = ?', 'DELETE FROM avisot WHERE g_tip = 1 AND g_cli = ?', 'DELETE FROM ruta_dia_cli WHERE cli = ?'] as $s)
-            try { ex($s, [$c]); } catch (PDOException $x) { if ((int)($x->errorInfo[1] ?? 0) !== 1146) throw $x; }   // taula que no hi és: res
+        cli_esborrar_fitxa($c);
         $esb[] = $c;
     }
     db()->commit();
