@@ -8,7 +8,7 @@ declare(strict_types=1);
 // Una opció no es mou d'un menú a un altre (el semàfor de cada treballador la busca primer al seu menú). 'nova' = opció que FACWIN no tenia.
 const MENUS = [
     // 2.228 (l'usuari): fora Copiar, Sense Fons i Configurar TPV (no fets)
-    'Empresa' => [['Seleccionar', 'empresa.php'], '-', ['Series', 'series.php'], ['Tipus d\'IVA', 'tives.php'], '-',
+    'Empresa' => [['Seleccionar', 'empresa.php'], '-',   // 2.508: Sèries i Tipus d'IVA, ara carpetes de la fitxa d'Empresa
                   ['Treballadors', 'treballadors.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], '-',
                   ['Terminal', 'terminal.php'], ['Clau per activar un terminal', 'terminal.php?codiinst=1', 'nova'], '-', ['Sortir', 'salir.php']],   // 2.390 (l'usuari: «falta pedir la clave para activar el terminal»)
     // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals) · 1.49: fitxes de grups (com FACWIN) · els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)

@@ -6,6 +6,8 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
+// 2.508 (l'usuari: «les sèries i els tipus d'IVA passa-ho amb una carpeta a Empresa»): ?dins=1 = dins la carpeta de la fitxa d'Empresa (sense finestra)
+$DINS = isset($_GET['dins']); $AQ = 'series.php?' . ($DINS ? 'dins=1&' : '');
 $any = any_actual(); $err = ''; $msg = isset($_GET['ok']) ? t('Desat.') : '';
 $cod = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['c'] ?? '')));
 $NUMS = ['g_alb' => 'Albarà', 'g_fac' => 'Factura', 'g_albc' => 'Albarà de compra', 'g_fc' => 'Factura de compra', 'g_ped' => 'Comanda'];
@@ -20,7 +22,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (isset($_POST['esborrar'])) {
             foreach (array_keys($TAULES) as $tb) { try { if (q1("SELECT 1 x FROM `$tb` WHERE alb_serie = ? LIMIT 1", [$c])) throw new RuntimeException(t('No es pot esborrar: hi ha documents amb aquesta sèrie.')); } catch (PDOException $e) {} }
             ex('DELETE FROM gserie WHERE g_cod = ?', [$c]); registre('serie_esborrar', $c);
-            header('Location: series.php?ok=1'); exit;
+            header('Location: ' . $AQ . 'ok=1'); exit;
         }
         $row = ['g_des' => mb_substr(trim((string)($_POST['g_des'] ?? '')), 0, 15) ?: null, 'g_iva' => !empty($_POST['g_iva']) ? 1 : 0,
                 'g_nomf' => mb_substr(trim((string)($_POST['g_nomf'] ?? '')), 0, 10) ?: null];
@@ -28,7 +30,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (q1('SELECT 1 x FROM gserie WHERE g_cod = ?', [$c])) { ex('UPDATE gserie SET ' . implode(', ', array_map(fn($k) => "$k = ?", array_keys($row))) . ' WHERE g_cod = ?', array_merge(array_values($row), [$c])); }
         else ex('INSERT INTO gserie (g_cod, ' . implode(', ', array_keys($row)) . ') VALUES (?' . str_repeat(', ?', count($row)) . ')', array_merge([$c], array_values($row)));
         registre('serie_desar', $c . ' ' . ($row['g_des'] ?? ''));
-        header('Location: series.php?ok=1&c=' . rawurlencode($c)); exit;
+        header('Location: ' . $AQ . 'ok=1&c=' . rawurlencode($c)); exit;
     } catch (Throwable $e) { error_log('erpweb series: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); $cod = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['g_cod'] ?? ''))); }
 }
 $ls = []; try { $ls = q('SELECT * FROM gserie ORDER BY g_cod'); } catch (Throwable $e) { $err = $err ?: motivo_bd($e); }
@@ -42,7 +44,7 @@ $f = null; foreach ($ls as $x) if (strtoupper((string)$x['g_cod']) === $cod) $f 
 if (!$f || !empty($f['nova'])) $f = array_merge(['g_cod' => $f['g_cod'] ?? '', 'g_des' => '', 'g_iva' => 1, 'g_nomf' => ''], array_fill_keys(array_keys($NUMS), 0), $f && !empty($f['nova']) ? ['nova' => 1] : []);
 $nova = $f['g_cod'] === '' || !empty($f['nova']);
 head('Sèries');
-finestra('Sèries', 'eines', [['nou', 'Nou', 'href:series.php'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
+if ($DINS) echo '<p style="margin:0 0 8px"><a class="bt" href="' . h($AQ) . '">＋ ' . h(t('Nou')) . '</a></p>'; else finestra('Sèries', 'eines', [['nou', 'Nou', 'href:series.php'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
 ?>
 <style>
 .sers{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:12px;align-items:start}
@@ -83,5 +85,5 @@ finestra('Sèries', 'eines', [['nou', 'Nou', 'href:series.php'], '|', ['sortir',
    <?php if (!$nova): ?><button type="submit" name="esborrar" value="1" formnovalidate onclick="return confirm('<?= h(t('Esborrar la sèrie?')) ?>')">🗑 <?= h(t('Esborrar')) ?></button><?php endif; ?></div>
  </form>
 </div>
-<script>document.querySelectorAll('.sers tr[data-c]').forEach(function (tr) { tr.addEventListener('click', function () { location = 'series.php?c=' + encodeURIComponent(tr.dataset.c); }); });</script>
-<?php finestra_fi(); foot();
+<script>document.querySelectorAll('.sers tr[data-c]').forEach(function (tr) { tr.addEventListener('click', function () { location = <?= json_encode($AQ) ?> + 'c=' + encodeURIComponent(tr.dataset.c); }); });</script>
+<?php if (!$DINS) finestra_fi(); foot();

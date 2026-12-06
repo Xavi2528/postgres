@@ -5,6 +5,8 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
+// 2.508 (l'usuari: «les sèries i els tipus d'IVA passa-ho amb una carpeta a Empresa»): ?dins=1 = dins la carpeta de la fitxa d'Empresa (sense finestra)
+$DINS = isset($_GET['dins']); $AQ = 'tives.php?' . ($DINS ? 'dins=1&' : '');
 $err = ''; $msg = isset($_GET['ok']) ? t('Desat.') : '';
 $cod = isset($_GET['c']) && $_GET['c'] !== '' ? (int)$_GET['c'] : null;
 $N = fn($v) => (float)str_replace(',', '.', trim((string)$v));
@@ -20,7 +22,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $n = 0; try { $n = (int)(q1('SELECT COUNT(*) n FROM articles WHERE art_iva = ?', [$c])['n'] ?? 0); } catch (Throwable $e) {}
             if ($n) throw new RuntimeException(t("No es pot esborrar: el fan servir articles") . " ($n).");
             ex('DELETE FROM tiva WHERE g_cod = ?', [$c]); registre('iva_esborrar', (string)$c);
-            header('Location: tives.php?ok=1'); exit;
+            header('Location: ' . $AQ . 'ok=1'); exit;
         }
         $des = mb_substr(trim((string)($_POST['g_des'] ?? '')), 0, 25); if ($des === '') throw new RuntimeException(t('Posa la descripció.'));
         $pi = round($N($_POST['tpci'] ?? 0), 2); $pr = round($N($_POST['tpcr'] ?? 0), 2);
@@ -30,7 +32,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$nou) ex('UPDATE tiva SET ' . implode(', ', array_map(fn($k) => "$k = ?", array_keys($row))) . ' WHERE g_cod = ?', array_merge(array_values($row), [$c]));
         else ex('INSERT INTO tiva (g_cod, ' . implode(', ', array_keys($row)) . ') VALUES (?' . str_repeat(', ?', count($row)) . ')', array_merge([$c], array_values($row)));
         registre('iva_desar', "$c $des $pi% / $pr%");
-        header('Location: tives.php?ok=1&c=' . $c); exit;
+        header('Location: ' . $AQ . 'ok=1&c=' . $c); exit;
     } catch (Throwable $e) { error_log('erpweb tives: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); $cod = isset($_POST['g_cod']) && $_POST['g_cod'] !== '' ? (int)$_POST['g_cod'] : null; }
 }
 $ls = []; try { $ls = q('SELECT * FROM tiva ORDER BY g_cod'); } catch (Throwable $e) { $err = $err ?: motivo_bd($e); }
@@ -41,7 +43,7 @@ if (!$f) $f = ['g_cod' => '', 'g_des' => '', 'tpci' => '', 'tpcr' => '', 'g_cv' 
 if ($err && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') foreach (array_keys($f) as $k) if (isset($_POST[$k])) $f[$k] = $_POST[$k];
 $pc = fn($v) => $v === '' || $v === null ? '' : rtrim(rtrim(number_format((float)$v, 2, ',', ''), '0'), ',');
 head("Tipus d'IVA");
-finestra("Tipus d'IVA", 'eines', [['nou', 'Nou', 'href:tives.php'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
+if ($DINS) echo '<p style="margin:0 0 8px"><a class="bt" href="' . h($AQ) . '">＋ ' . h(t('Nou')) . '</a></p>'; else finestra("Tipus d'IVA", 'eines', [['nou', 'Nou', 'href:tives.php'], '|', ['sortir', 'Sortir', 'href:inici.php']]);
 ?>
 <style>
 .tivs{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:12px;align-items:start}
@@ -80,5 +82,5 @@ finestra("Tipus d'IVA", 'eines', [['nou', 'Nou', 'href:tives.php'], '|', ['sorti
    <?php if (!$nova): ?><button type="submit" name="esborrar" value="1" formnovalidate onclick="return confirm('<?= h(t("Esborrar el tipus d'IVA?")) ?>')">🗑 <?= h(t('Esborrar')) ?></button><?php endif; ?></div>
  </form>
 </div>
-<script>document.querySelectorAll('.tivs tr[data-c]').forEach(function (tr) { tr.addEventListener('click', function () { location = 'tives.php?c=' + encodeURIComponent(tr.dataset.c); }); });</script>
-<?php finestra_fi(); foot();
+<script>document.querySelectorAll('.tivs tr[data-c]').forEach(function (tr) { tr.addEventListener('click', function () { location = <?= json_encode($AQ) ?> + 'c=' + encodeURIComponent(tr.dataset.c); }); });</script>
+<?php if (!$DINS) finestra_fi(); foot();

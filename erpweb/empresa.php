@@ -194,6 +194,8 @@ finestra('Empresa', 'clients', [
   <button type="button" role="tab" data-p="p2"><?= h(t('Comptabilitat')) ?></button>
   <button type="button" role="tab" data-p="p3"><?= h(t('Caixa')) ?></button>
   <button type="button" role="tab" data-p="p4"><?= h(t('Còpia de Seguretat')) ?></button>
+  <button type="button" role="tab" data-p="p5"><?= h(t('Sèries')) ?></button>
+  <button type="button" role="tab" data-p="p6"><?= h(t("Tipus d'IVA")) ?></button>
 </div>
 <section id="p1" class="pest" role="tabpanel">
   <div class="dues">
@@ -262,6 +264,15 @@ finestra('Empresa', 'clients', [
   <div class="fila"><?= num('em_fc', 'Botigues crear Còpia cada', $f) ?><?= dat('em_fec1', 'Última Còpia', $f) ?></div>
   <?= txt('em_dir2', 'Ruta Còpia Botigues', $f) ?>
 </section>
+<?php // 2.508 (l'usuari: «les sèries i els tipus d'IVA passa-ho amb una carpeta a Empresa»): cada carpeta és la seva pantalla, que es carrega en obrir-la ?>
+<section id="p5" class="pest" role="tabpanel" hidden><iframe class="empdins" data-src="series.php?dins=1" title="<?= h(t('Sèries')) ?>"></iframe></section>
+<section id="p6" class="pest" role="tabpanel" hidden><iframe class="empdins" data-src="tives.php?dins=1" title="<?= h(t("Tipus d'IVA")) ?>"></iframe></section>
+<style>.empdins{width:100%;height:calc(100vh - 330px);min-height:420px;border:1px solid #c5d0e0;border-radius:6px;background:#fff}</style>
+<script>(function () {
+  function carrega() { document.querySelectorAll('iframe.empdins').forEach(function (f) { if (!f.closest('section').hidden && !f.getAttribute('src')) f.src = f.dataset.src; }); }
+  document.querySelectorAll('.pestanyes [role=tab]').forEach(function (b) { b.addEventListener('click', function () { setTimeout(carrega, 0); }); });
+  window.addEventListener('load', function () { setTimeout(carrega, 0); });
+})();</script>
 <?php endif; ?>
 </form>
 <?php finestra_fi(); foot();
