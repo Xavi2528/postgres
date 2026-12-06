@@ -579,9 +579,18 @@ function marc_fi(): void {
     ev.preventDefault(); ev.stopImmediatePropagation(); window.erpPregunta(msg, true); }, true);
   // 2.461 (l\'usuari): amb una comanda, un albarà o una factura de venda oberts, els menús no es poden tocar fins que se\'n surt
   var msgDoc = ' . json_encode(t('Primer surt del document (Sortir o Esc). Mentre hi ets, només es treballa a les línies.')) . ';
-  ["click", "pointerdown", "mousedown"].forEach(function (tp) { document.addEventListener(tp, function (ev) {
-    if (!document.body.classList.contains("docobert") || !ev.target.closest("nav.menus, nav.dmenus")) return;
-    ev.preventDefault(); ev.stopImmediatePropagation(); if (tp === "click") window.erpPregunta(msgDoc, true); }, true); });
+  // 2.462 (l\'usuari: «cuando está en las líneas no puede salir el foco fuera de la pantalla»): res de fora la pantalla es pot tocar
+  // (menús, columna, capçalera, peu), només els avisos (dialog) i les icones de la mateixa pantalla (aspecte modern); i el focus hi torna sempre
+  var fpant = document.getElementById("pantalla");
+  function permes(t) { return t.closest("dialog, #pantalla, .dicones, .dtornaic, .dtcalp"); }
+  ["click", "pointerdown", "mousedown", "dblclick", "contextmenu"].forEach(function (tp) { document.addEventListener(tp, function (ev) {
+    if (!document.body.classList.contains("docobert") || !ev.target.closest || permes(ev.target)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (tp === "click" && ev.target.closest("nav.menus, nav.dmenus, aside.dlat, header.titol")) window.erpPregunta(msgDoc, true).then(function () { try { fpant.contentWindow.focus(); } catch (e) {} });
+    else if (tp === "click") { try { fpant.contentWindow.focus(); } catch (e) {} } }, true); });
+  document.addEventListener("focusin", function (ev) {
+    if (!document.body.classList.contains("docobert") || !fpant || (ev.target.closest && permes(ev.target))) return;
+    setTimeout(function () { if (!document.querySelector("dialog[open]")) try { fpant.contentWindow.focus(); } catch (e) {} }, 0); }, true);
   if (b) b.addEventListener("click", function () { if (document.body.classList.contains("obert")) return;
     window.erpPregunta(b.dataset.preg).then(function (si) { if (!si) return; try { top.__deixaSortir(); } catch (e) {} top.location.href = "salir.php"; }); }); })();</script>';
     // 2.410: avís verd d'encàrrecs web nous (cada 30 s); clic → es veuen, queden mirats i s'obre el Llistat d'Encàrrecs

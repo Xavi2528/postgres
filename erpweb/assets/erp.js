@@ -158,8 +158,11 @@
 
   // ---- Marc: en carregar cada pantalla, adreça (per poder actualitzar), títol, opció marcada i focus a la pantalla ----
   if (fr) {
+    // 2.462: si la pantalla ja s'havia carregat abans que aquest fitxer (Ctrl+F5 amb index.php?p=albara.php), es fa ara mateix
+    setTimeout(function () { try { var d0 = fr.contentDocument; if (d0 && d0.readyState === 'complete' && fr.contentWindow.location.href !== 'about:blank' && !d0.__marcat) fr.dispatchEvent(new Event('load')); } catch (e) {} }, 0);
     fr.addEventListener('load', function () {
       var d = docPantalla(); if (!d) return;
+      d.__marcat = 1;
       var u = fr.contentWindow.location, p = u.pathname.split('/').pop() + u.search;
       try { history.replaceState(null, '', p === 'inici.php' ? 'index.php' : 'index.php?p=' + encodeURIComponent(p)); } catch (e) {}
       document.title = d.title || 'Oficina';
