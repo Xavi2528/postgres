@@ -171,7 +171,7 @@
       nom: $('nom').value, tel: $('tel').value, email: $('email').value.trim(), obs: $('obs').value, web: $('web').value, paga: est.paga, lin: Object.keys(est.q).map(function (k) { return [+k, est.q[k]]; })})})
       .then(function (r) { return r.json(); }).then(function (d) {
         if (d.error) { err(d.error); b.disabled = false; carrega(est.dia); return; }
-        recorda(); final(d, !!(C.prova || d.prova));
+        final(d, !!(C.prova || d.prova)); preguntaDades(d);
       }).catch(function () { err('Sense connexió. Torna-ho a provar.'); b.disabled = false; });
   }
   function final(d, demo) {
@@ -236,6 +236,18 @@
   // la fitxa es grava a l'Oficina (web_cli); aquest mòbil recorda nom, telèfon i email per saludar i omplir-los la propera vegada.
   // No es busca el nom pel telèfon al servidor: ningú no pot veure el nom d'un altre escrivint-ne el telèfon.
   var CLAU = 'f360enc_cli';
+  // 2.495 (l'usuari: «pregunta: vols que et guardem les dades o les esborrem?»): només amb «Sí» es fa la fitxa i el mòbil les recorda
+  function preguntaDades(d) {
+    var dd = {nom: $('nom').value.trim(), tel: $('tel').value.trim(), email: $('email').value.trim()}, fet = document.querySelector('.fet'); if (!fet) return;
+    fet.insertAdjacentHTML('afterbegin', '<div class="guarda" id="guarda"><div class="ic">💾</div><p><b>Vols que et guardem les dades</b><br>(nom, telèfon i email) per a la propera vegada?</p>'
+      + '<div class="bb"><button type="button" class="si" id="gsi">Sí, guardeu-les</button><button type="button" class="no" id="gno">No, esborreu-les</button></div></div>');
+    function respon(si) {
+      try { if (si) localStorage.setItem(CLAU, JSON.stringify(dd)); else localStorage.removeItem(CLAU); } catch (e) {}
+      fetch(url('client'), {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({botiga: d.tienda, doc: d.doc, tel: dd.tel, si: si ? 1 : 0})}).catch(function () {});
+      $('guarda').innerHTML = si ? '<div class="ic">✅</div><p><b>Guardades.</b> La propera vegada et saludarem i ja hi seran.</p>' : '<div class="ic">🗑️</div><p><b>Esborrades.</b> No guardem les teves dades (només les d\'aquest encàrrec, per a la botiga).</p>';
+    }
+    $('gsi').onclick = function () { respon(true); }; $('gno').onclick = function () { respon(false); };
+  }
   function recorda() { try { localStorage.setItem(CLAU, JSON.stringify({nom: $('nom').value.trim(), tel: $('tel').value.trim(), email: $('email').value.trim()})); } catch (e) {} }
   function client() { try { var x = JSON.parse(localStorage.getItem(CLAU) || 'null'); return x && x.nom ? x : null; } catch (e) { return null; } }
   (function () {

@@ -134,3 +134,8 @@ header .bsortir{margin-left:auto;flex:0 0 auto}
 .hola{display:flex;align-items:center;gap:10px;background:#e8f5e9;border:2px solid #2f8a3e;border-radius:14px;padding:10px 12px;margin:4px 0 12px;color:#000;font-size:16px}
 .hola .ic{font-size:34px;line-height:1}.hola div{flex:1}
 .hola .nosoc{flex:0 0 auto;border:1px solid #777;background:#fff;color:#000;border-radius:10px;padding:7px 9px;font:600 13px system-ui,sans-serif;cursor:pointer}
+/* 2.495: pregunta guardem / esborrem les dades */
+.guarda{background:#fff8e1;border:2px solid #e0a100;border-radius:14px;padding:12px;margin:0 0 14px;text-align:center;color:#000}
+.guarda .ic{font-size:36px;line-height:1}.guarda p{margin:6px 0 10px;font-size:16px}
+.guarda .bb{display:flex;gap:8px}.guarda .bb button{flex:1;padding:13px 6px;border-radius:12px;font:800 16px system-ui,sans-serif;cursor:pointer;color:#000}
+.guarda .si{background:#e8f5e9;border:2px solid #2f8a3e}.guarda .no{background:#ffe9e6;border:2px solid #b3261e}

@@ -342,7 +342,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   </tbody></table></div></form>
  </div>
 
- <div class="bwc"><h3>👤 Clients de la web <span class="mut">(fitxa per telèfon, es fa sola amb cada encàrrec · el mòbil del client el saluda pel nom)</span></h3>
+ <div class="bwc"><h3>👤 Clients de la web <span class="mut">(fitxa per telèfon: només dels que en acabar l'encàrrec diuen «Sí, guardeu-les» · el seu mòbil el saluda pel nom)</span></h3>
   <p><input type="search" id="clicerca" placeholder="🔍 Nom o telèfon" style="width:26ch" oninput="var v=this.value.toLowerCase();document.querySelectorAll('#clitaula tbody tr[data-c]').forEach(function(r){r.hidden=v&&r.dataset.c.indexOf(v)<0})"> <span class="mut"><?= count($clis) ?> clients</span></p>
   <div class="scroll"><table id="clitaula"><thead><tr><th>Nom</th><th>Telèfon</th><th>Email</th><th class="n">Encàrrecs</th><th class="n">Total</th><th>Primer</th><th>Últim</th><th>Botiga</th></tr></thead><tbody>
   <?php foreach ($clis as $x): ?>

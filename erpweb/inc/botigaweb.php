@@ -29,15 +29,13 @@ function bw_taules(): void {
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_bot_per VARCHAR(40) NULL');
     ex("ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of DATETIME NULL DEFAULT '2000-01-01 00:00:00'");
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of_per VARCHAR(40) NULL');
-    // 2.491 (l'usuari: «si porta 15 minuts sense acabar, anul·lar; es grava a l'activitat i com a encàrrec fallit amb les dades aportades»)
-    // 2.494: clients de la botiga web (un per telèfon): nom, email, primer i últim encàrrec, quants i quant
+    // 2.494–2.495: clients de la botiga web (un per telèfon) que han dit «Sí, guardeu-les»: nom, email, primer i últim encàrrec, quants i quant
     try { ex('CREATE TABLE IF NOT EXISTS web_cli (tel VARCHAR(12) NOT NULL PRIMARY KEY, nom VARCHAR(25) NOT NULL, email VARCHAR(80) NULL, primer DATETIME NOT NULL, ultim DATETIME NOT NULL,
         n INT NOT NULL DEFAULT 0, total DECIMAL(12,2) NOT NULL DEFAULT 0, botiga SMALLINT NULL, KEY k_ultim (ultim)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-          // la primera vegada, els clients dels encàrrecs web que ja hi havia
-          if (!q1('SELECT 1 x FROM web_cli LIMIT 1')) ex("INSERT IGNORE INTO web_cli (tel, nom, email, primer, ultim, n, total, botiga)
-              SELECT w.tel, COALESCE(NULLIF(TRIM(MAX(e.tpv_nomc)), ''), '?'), MAX(w.email), MIN(w.creat), MAX(w.creat), COUNT(*), SUM(w.total), MAX(w.tienda)
-              FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc WHERE w.tel IS NOT NULL AND w.tel <> '' GROUP BY w.tel"); }
+          // 2.495: la 2.494 hi havia posat els clients dels encàrrecs d'abans sense preguntar-los → fora, un sol cop
+          if (!q1("SELECT 1 x FROM web_conf WHERE clau = 'cli_pregunta'")) { ex('DELETE FROM web_cli'); ex("INSERT INTO web_conf (clau, valor) VALUES ('cli_pregunta', '1')"); } }
     catch (Throwable $e) { error_log('botigaweb web_cli: ' . $e->getMessage()); }
+    // 2.491 (l'usuari: «si porta 15 minuts sense acabar, anul·lar; es grava a l'activitat i com a encàrrec fallit amb les dades aportades»)
     try { ex('CREATE TABLE IF NOT EXISTS web_fall (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, creat DATETIME NOT NULL, motiu VARCHAR(10) NOT NULL, ip VARCHAR(45) NULL,
         tienda SMALLINT NULL, dia DATE NULL, hora VARCHAR(5) NULL, nom VARCHAR(25) NULL, tel VARCHAR(15) NULL, email VARCHAR(80) NULL, obs VARCHAR(360) NULL,
         lin TEXT NULL, total DECIMAL(10,2) NOT NULL DEFAULT 0, pas TINYINT NULL, prova TINYINT(1) NOT NULL DEFAULT 0, KEY k_creat (creat), KEY k_ip (ip, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
@@ -395,12 +393,7 @@ function bw_gravar(array $in, bool $prova = false): array {
             ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim, email, vist_bot, vist_of) VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1, $email !== '' ? $email : null]);
             $pdo->commit();
             try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
-            // 2.494 (l'usuari: «fes una fitxa de client, nom i telèfon, a la web, per saludar»): fitxa del client web pel telèfon
-            try { ex('INSERT INTO web_cli (tel, nom, email, primer, ultim, n, total, botiga) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
-                      ON DUPLICATE KEY UPDATE nom = VALUES(nom), email = COALESCE(VALUES(email), email), ultim = VALUES(ultim), n = n + 1, total = total + VALUES(total), botiga = VALUES(botiga)',
-                      [$tel, $nom, $email !== '' ? $email : null, date('Y-m-d H:i:s'), date('Y-m-d H:i:s'), $tot, $t]); }
-            catch (Throwable $e) { error_log('botigaweb web_cli: ' . $e->getMessage()); }
-            $r = ['doc' => $doc, 'barres' => bw_barres_html('ENC' . $doc), 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom,
+            $r = ['tienda' => $t, 'doc' => $doc, 'barres' => bw_barres_html('ENC' . $doc), 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom,
                     'bizum_tel' => $ambBizum ? trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')) : '', 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'ENC ' . $t . '-' . $doc,
                     'pagar' => date('d/m/Y', strtotime($pagar)), 'obs' => trim((string)($in['obs'] ?? '')),
                     'lin' => array_map(fn($x) => [$x[1], $x[0]['nom'], bw_e2($x[3])], $ls)];
@@ -416,6 +409,22 @@ function bw_gravar(array $in, bool $prova = false): array {
         }
     }
     throw new RuntimeException('No s\'ha pogut gravar l\'encàrrec.');
+}
+/** 2.494–2.495 (l'usuari: «fes una fitxa de client, nom i telèfon, per saludar» · «pregunta: vols que et guardem les dades o les esborrem»):
+ *  en acabar l'encàrrec el client tria. Sí → fitxa web_cli amb les dades d'AQUEST encàrrec (fet fa menys d'1 hora, amb aquest telèfon); No → s'esborra la fitxa. */
+function bw_cli_desar(int $t, int $doc, string $tel, bool $si): bool {
+    $tel = preg_replace('/\D/', '', $tel); if (strlen($tel) === 11 && str_starts_with($tel, '34')) $tel = substr($tel, 2);
+    $w = q1('SELECT w.tienda, w.tel, w.email, w.total, w.creat, e.tpv_nomc FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc
+             WHERE w.tienda = ? AND w.tpv_doc = ? AND w.tel = ? AND w.creat > ? ORDER BY w.id DESC LIMIT 1', [$t, $doc, $tel, date('Y-m-d H:i:s', time() - 3600)]);
+    if (!$w) return false;
+    if (!$si) { ex('DELETE FROM web_cli WHERE tel = ?', [$tel]); registre('client_web', 'no vol que es guardin les dades · tel. ' . $tel, 'WEB'); return true; }
+    $nom = mb_substr(trim((string)($w['tpv_nomc'] ?? '')), 0, 25) ?: '?';
+    $nou = !q1('SELECT 1 x FROM web_cli WHERE tel = ?', [$tel]);
+    ex('INSERT INTO web_cli (tel, nom, email, primer, ultim, n, total, botiga) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+        ON DUPLICATE KEY UPDATE nom = VALUES(nom), email = COALESCE(VALUES(email), email), ultim = VALUES(ultim), n = n + 1, total = total + VALUES(total), botiga = VALUES(botiga)',
+       [$tel, $nom, $w['email'] ?: null, $w['creat'], $w['creat'], (float)$w['total'], $t]);
+    registre('client_web', ($nou ? 'fitxa nova' : 'fitxa actualitzada') . ' · ' . $nom . ' · tel. ' . $tel, 'WEB');
+    return true;
 }
 /** Oficina: Bizum rebut → la primera línia de l'encàrrec diu PAGAT (la caixa ho veu en recollir-lo). */
 function bw_marcar_pagat(int $id, string $qui): void {
