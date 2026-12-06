@@ -48,8 +48,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desar'])) {
             $set[] = "`$c` = ?"; $vals[] = $v;
         }
         $vals[] = $emp; $vals[] = (string)$any;
+        $idiAbans = (string)(ficha_empresa($emp, $any)['em_idi'] ?? '');
         ex('UPDATE empresa SET ' . implode(', ', $set) . ' WHERE em_cod = ? AND em_any = ?', $vals);
         $msg = 'Fitxa desada.';
+        // 2.451 (l'usuari, 06/12/2026: «he canviat de català a castellà, i els menús i molts rètols no canvien»): l'idioma val per a tots
+        // els anys de l'empresa, i es torna a carregar tota l'Oficina (menús de dalt inclosos) perquè surti amb l'idioma nou
+        $idiNou = (string)($_POST['em_idi'] ?? '');
+        if ($idiNou !== '' && $idiNou !== $idiAbans) {
+            ex('UPDATE empresa SET em_idi = ? WHERE em_cod = ?', [(int)$idiNou, $emp]);
+            echo '<!doctype html><script>(window.top || window).location.href = "index.php";</script>'; exit;
+        }
     } catch (Throwable $e) { error_log('erpweb empresa: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
 }
 // Esborrar una empresa de la llista (21/11/2026, demanat per l'usuari: en surten que no existeixen). Només treu les seves fitxes
@@ -110,7 +118,7 @@ finestra('Empresa', 'clients', [
 ?>
 <form method="post" id="fitxa" class="emptria" action="empresa.php?<?= h($qs) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="triar" value="1">
 <p class="mut"><?= h(t('Tria l\'empresa i prem ✔ (o doble clic / Enter) per entrar-hi.')) ?></p>
-<div class="llista emps" id="emps" role="listbox" tabindex="0" aria-label="Empresa"><table><thead><tr><th>Cod.</th><th>Empresa</th></tr></thead><tbody>
+<div class="llista emps" id="emps" role="listbox" tabindex="0" aria-label="Empresa"><table><thead><tr><th><?= h(t('Cod.')) ?></th><th><?= h(t('Empresa')) ?></th></tr></thead><tbody>
 <?php foreach ($llista as $l) echo '<tr role="option" data-e="' . h($l['em_cod']) . '"' . ((string)$l['em_cod'] === $emp ? ' class="on" aria-selected="true"' : '') . '><td class="n">' . h($l['em_cod']) . '</td><td>' . h($l['em_nom'] ?: '(sense nom)') . '</td></tr>'; ?>
 </tbody></table></div>
 </form>
@@ -152,17 +160,17 @@ finestra('Empresa', 'clients', [
 <?php if (!$f): ?><p class="err">No hi ha fitxa per a l'empresa <?= h($emp) ?>.</p><?php else: ?>
 <?php // com la fitxa de FACWIN: a l'esquerra les dades, a la dreta Any, Idioma, C.Postal (fila de Població) i Fax (fila de Telèfon) ?>
 <div class="dades emp">
-  <label class="c"><span>Codi</span><input value="<?= h($f['em_cod']) ?>" readonly tabindex="-1" style="width:5ch"></label>
-  <label class="c r"><span>Any</span><select style="width:9ch" onchange="location='empresa.php?e=<?= h(rawurlencode($emp)) ?>&a='+this.value"><?php foreach ($anys as $a) echo '<option' . ($a === $any ? ' selected' : '') . '>' . $a . '</option>'; ?></select></label>
+  <label class="c"><span><?= h(t('Codi')) ?></span><input value="<?= h($f['em_cod']) ?>" readonly tabindex="-1" style="width:5ch"></label>
+  <label class="c r"><span><?= h(t('Any')) ?></span><select style="width:9ch" onchange="location='empresa.php?e=<?= h(rawurlencode($emp)) ?>&a='+this.value"><?php foreach ($anys as $a) echo '<option' . ($a === $any ? ' selected' : '') . '>' . $a . '</option>'; ?></select></label>
   <?= txt('em_nom', 'Empresa', $f, 32) ?>
-  <fieldset class="idioma r2"><legend>Idioma</legend>
+  <fieldset class="idioma r2"><legend><?= h(t('Idioma')) ?></legend>
     <label><input type="radio" name="em_idi" value="1"<?= (string)($f['em_idi'] ?? '') === '1' ? ' checked' : '' ?>> Castellano</label>
     <label><input type="radio" name="em_idi" value="2"<?= (string)($f['em_idi'] ?? '') === '2' ? ' checked' : '' ?>> Català</label></fieldset>
   <?= txt('em_tit', 'Titular', $f, 32) ?>
   <?= txt('em_dir', 'Domicili', $f, 32) ?><span></span>
   <?= txt('em_pob', 'Població', $f, 32) ?><?= str_replace('<label class="c">', '<label class="c r">', txt('em_pos', 'C.Postal', $f, 7)) ?>
   <?= txt('em_pro', 'Província', $f, 28) ?><span></span>
-  <label class="c"><span>Telèfon</span><span class="dos"><input name="em_te1" value="<?= h($f['em_te1'] ?? '') ?>" maxlength="12" style="width:13ch"><input name="em_te2" value="<?= h($f['em_te2'] ?? '') ?>" maxlength="12" style="width:13ch" aria-label="Telèfon 2"></span></label>
+  <label class="c"><span><?= h(t('Telèfon')) ?></span><span class="dos"><input name="em_te1" value="<?= h($f['em_te1'] ?? '') ?>" maxlength="12" style="width:13ch"><input name="em_te2" value="<?= h($f['em_te2'] ?? '') ?>" maxlength="12" style="width:13ch" aria-label="Telèfon 2"></span></label>
   <?= str_replace('<label class="c">', '<label class="c r">', txt('em_fax', 'Fax', $f, 13)) ?>
   <?= txt('em_dni', 'NIF/DNI', $f, 13) ?><span></span>
   <?= txt('em_mail', 'E-Mail', $f, 46) ?><span></span>
@@ -172,20 +180,20 @@ finestra('Empresa', 'clients', [
 </div>
 
 <div class="pestanyes" role="tablist">
-  <button type="button" role="tab" data-p="p1" aria-selected="true">Configuració</button>
-  <button type="button" role="tab" data-p="p2">Comptabilitat</button>
-  <button type="button" role="tab" data-p="p3">Caixa</button>
-  <button type="button" role="tab" data-p="p4">Còpia de Seguretat</button>
+  <button type="button" role="tab" data-p="p1" aria-selected="true"><?= h(t('Configuració')) ?></button>
+  <button type="button" role="tab" data-p="p2"><?= h(t('Comptabilitat')) ?></button>
+  <button type="button" role="tab" data-p="p3"><?= h(t('Caixa')) ?></button>
+  <button type="button" role="tab" data-p="p4"><?= h(t('Còpia de Seguretat')) ?></button>
 </div>
 <section id="p1" class="pest" role="tabpanel">
   <div class="dues">
     <div>
       <?= num('em_fcop', 'Rebuts Factures', $f) ?>
-      <table class="dec"><tr><th></th><th>Nº Enter</th><th>Decimal</th></tr>
-        <tr><td>Quantitat</td><td><?= sel('em_cane', $f) ?></td><td><?= sel('em_cand', $f) ?></td></tr>
-        <tr><td>Preu VENDA</td><td><?= sel('em_pve', $f) ?></td><td><?= sel('em_pvd', $f) ?></td></tr>
-        <tr><td>Preu COMPRA</td><td><?= sel('em_fce', $f) ?></td><td><?= sel('em_fcd', $f) ?></td></tr>
-        <tr><td>Separador de Decimals</td><td></td><td><?= sel('em_sep', $f) ?></td></tr></table>
+      <table class="dec"><tr><th></th><th><?= h(t('Nº Enter')) ?></th><th><?= h(t('Decimal')) ?></th></tr>
+        <tr><td><?= h(t('Quantitat')) ?></td><td><?= sel('em_cane', $f) ?></td><td><?= sel('em_cand', $f) ?></td></tr>
+        <tr><td><?= h(t('Preu VENDA')) ?></td><td><?= sel('em_pve', $f) ?></td><td><?= sel('em_pvd', $f) ?></td></tr>
+        <tr><td><?= h(t('Preu COMPRA')) ?></td><td><?= sel('em_fce', $f) ?></td><td><?= sel('em_fcd', $f) ?></td></tr>
+        <tr><td><?= h(t('Separador de Decimals')) ?></td><td></td><td><?= sel('em_sep', $f) ?></td></tr></table>
       <?= txt('em_cb', 'Contrasenya per esborrar', $f, 12) ?>
       <?= pendent('Factura sense ordre per codi article') ?>
     </div>
@@ -209,16 +217,16 @@ finestra('Empresa', 'clients', [
   <?= pendent('Control IVA 0 factura') ?><?= pendent('Sumar Botiga Fac.Compra') ?><?= pendent('Pantalla Compra Obrador') ?>
   <fieldset class="caixeta"><legend><b>VeriFactu (Hisenda)</b></legend>
     <?php $vf = (string)($f['em_verif'] ?? '0'); ?>
-    <label class="k"><input type="radio" name="em_verif" value="0"<?= $vf !== '1' ? ' checked' : '' ?>> No obligats: <b>el programa no envia res a Hisenda</b></label><br>
-    <label class="k"><input type="radio" name="em_verif" value="1"<?= $vf === '1' ? ' checked' : '' ?>> Obligats a VeriFactu</label>
+    <label class="k"><input type="radio" name="em_verif" value="0"<?= $vf !== '1' ? ' checked' : '' ?>> <?= h(t('No obligats:')) ?> <b><?= h(t('el programa no envia res a Hisenda')) ?></b></label><br>
+    <label class="k"><input type="radio" name="em_verif" value="1"<?= $vf === '1' ? ' checked' : '' ?>> <?= h(t('Obligats a VeriFactu')) ?></label>
     <p class="mut">Ni les caixes ni l'Oficina tenen cap enviament a Hisenda: encara que es marqui «Obligats», no s'envia res fins que es programi. Els tiquets antics de FACWIN que ja duien VeriFactu en guarden les dades només com a registre.</p>
   </fieldset>
 </section>
 <section id="p3" class="pest" role="tabpanel" hidden>
-  <h3>Enviar automàticament a facturació al recollir dades</h3>
+  <h3><?= h(t('Enviar automàticament a facturació al recollir dades')) ?></h3>
   <div class="dues">
     <div><?= chk('em_pre', 'Previsió', $f) ?>
-      <fieldset class="viatges"><legend>Viatge</legend>
+      <fieldset class="viatges"><legend><?= h(t('Viatge')) ?></legend>
       <?php $via = str_pad((string)($f['em_via'] ?? ''), 9, 'N'); for ($i = 1; $i <= 9; $i++) echo '<label><input type="checkbox" name="em_via[' . $i . ']" value="1"' . ($via[$i - 1] === 'S' ? ' checked' : '') . '> ' . $i . '</label>'; ?>
       </fieldset></div>
     <div><?= chk('em_dev', 'Devolucions', $f) ?><?= chk('em_fac', 'Tiquet Client Facturació', $f) ?><?= chk('em_com', 'Albarans Magatzem', $f) ?><?= chk('em_real', 'Revisar Albarà Quantitat real', $f) ?></div>

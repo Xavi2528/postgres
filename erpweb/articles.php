@@ -293,7 +293,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 <section id="co" class="pest" role="tabpanel" hidden>
   <div class="fila"><?= f_num('art_pcom', 'Cost Compra', $f, 11) ?><?= f_num('art_pcom1', 'Anterior', $f, 11) ?><?= f_chk('art_req', 'R.Equiv.', $f) ?></div>
   <div class="fila"><?= f_num('art_cos', 'Cost Venda', $f, 11) ?><?= f_num('art_cos1', 'Anterior', $f, 11) ?></div>
-  <div class="rej rejed"><table><thead><tr><th><?= h(t('TARIFA')) ?></th><th class="n">P.V.P</th><th class="n"><?= h(t('Sense IVA')) ?></th><th class="n">% Ben.</th><th class="n"><?= h(t('Preu Ideal')) ?></th><th class="n">Ideal +IVA</th><th class="n"><?= h(t('Dif Tar-Ideal')) ?></th><th class="n"><?= h(t('BEN. NET')) ?></th></tr></thead><tbody>
+  <div class="rej rejed"><table><thead><tr><th><?= h(t('TARIFA')) ?></th><th class="n">P.V.P</th><th class="n"><?= h(t('Sense IVA')) ?></th><th class="n"><?= h(t('% Ben.')) ?></th><th class="n"><?= h(t('Preu Ideal')) ?></th><th class="n"><?= h(t('Ideal +IVA')) ?></th><th class="n"><?= h(t('Dif Tar-Ideal')) ?></th><th class="n"><?= h(t('BEN. NET')) ?></th></tr></thead><tbody>
 <?php if (!$filPreu): ?><tr><td colspan="8" class="mut"><?= h(t('No hi ha cap línia.')) ?></td></tr><?php endif; ?>
 <?php $i = 0; foreach ($filPreu as $r): $n = "cos[$i]"; $bo = ($r['ben'] ?? null) === null ? '' : number_format((float)$r['ben'], 2, '.', ''); ?>
    <tr<?= (float)($r['dif'] ?? 0) < 0 ? ' class="neg"' : '' ?>><td><?= h((string)($r['g_des'] ?? $r['art_tar'])) ?><?= rej_k($n, $r['art_tar']) ?><input type="hidden" name="<?= $n ?>[o]" value="<?= h($bo) ?>"></td>
@@ -309,7 +309,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
   <div class="fila"><?= f_chk('art_pts', 'PVP Lliure', $f) ?><?= f_chk('art_pes', 'Pes', $f) ?><?= f_chk('art_cdia', 'Stock Diari', $f) ?></div>
   <?= f_sel('art_tpv', 'Grup Caixa', $f, f_opciones('cen_t32cai')) ?>
   <?= f_chk('art_ed', 'Encàrrecs control Fabricació Dies', $f) ?>
-  <fieldset class="radios"><legend>Fabricació</legend>
+  <fieldset class="radios"><legend><?= h(t('Fabricació')) ?></legend>
     <?php foreach (['art_e1' => 'Dilluns', 'art_e2' => 'Dimarts', 'art_e3' => 'Dimecres', 'art_e4' => 'Dijous', 'art_e5' => 'Divendres', 'art_e6' => 'Dissabte', 'art_e7' => 'Diumenge'] as $c => $t) echo f_chk($c, $t, $f); ?>
   </fieldset>
   <?= f_num('art_ho', 'Hores fabricació', $f) ?>
@@ -493,7 +493,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
   <div class="fila"><?= f_num('art_up', 'Uni./Palet', $f) ?><?= f_txt('art_tp', 'T.Art', $f, 60) ?></div>
   <?= f_sel('art_eti1', 'Etiqueta', $f, $impresos) ?>
 </div><div>
-  <label class="c" style="grid-template-columns:1fr"><span>+ Ingredients</span><textarea name="art_ing" rows="12"><?= h($f['art_ing'] ?? '') ?></textarea></label>
+  <label class="c" style="grid-template-columns:1fr"><span><?= h(t('+ Ingredients')) ?></span><textarea name="art_ing" rows="12"><?= h($f['art_ing'] ?? '') ?></textarea></label>
 </div></div></section>
 
 <section id="al" class="pest" role="tabpanel" hidden>
@@ -512,7 +512,7 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 </section>
 
 <section id="nu" class="pest" role="tabpanel" hidden>
-  <h3>INF. NUTRICIONAL</h3>
+  <h3><?= h(t('INF. NUTRICIONAL')) ?></h3>
   <?php foreach (['art_n1' => 'Valor energètic kJ/kcal', 'art_n2' => 'Greixos (g)', 'art_n3' => 'dels quals saturats (g)', 'art_n4' => 'Hidrats de carboni (g)',
                   'art_n5' => 'dels quals sucres (g)', 'art_n6' => 'Proteïnes (g)', 'art_n7' => 'Sal (g)'] as $c => $t) echo f_txt($c, $t, $f, 40, 20); ?>
 </section>

@@ -24,13 +24,13 @@ head('Albarans de Venda');
 <div class="cap"><h1>Albarans de Venda · <?= $any ?></h1><span class="sp"></span><a class="btn" href="albara.php?nou=1">Nou albarà (Ins)</a></div>
 <?php if ($err) echo '<p class="err">' . h($err) . '</p>'; ?>
 <form method="get" class="fila filtre">
-  <label class="c"><span>Des de</span><input type="date" name="des" value="<?= h($des) ?>"></label>
-  <label class="c"><span>Fins a</span><input type="date" name="fin" value="<?= h($fin) ?>"></label>
-  <label class="c"><span>Client</span><input name="cli" value="<?= $cli ?: '' ?>" inputmode="numeric" class="n" style="width:8ch"></label>
-  <label class="c"><span>Sèrie</span><input name="s" value="<?= h($serie) ?>" maxlength="1" style="width:4ch"></label>
-  <button>Mostrar</button>
+  <label class="c"><span><?= h(t('Des de')) ?></span><input type="date" name="des" value="<?= h($des) ?>"></label>
+  <label class="c"><span><?= h(t('Fins a')) ?></span><input type="date" name="fin" value="<?= h($fin) ?>"></label>
+  <label class="c"><span><?= h(t('Client')) ?></span><input name="cli" value="<?= $cli ?: '' ?>" inputmode="numeric" class="n" style="width:8ch"></label>
+  <label class="c"><span><?= h(t('Sèrie')) ?></span><input name="s" value="<?= h($serie) ?>" maxlength="1" style="width:4ch"></label>
+  <button><?= h(t('Mostrar')) ?></button>
 </form>
-<div class="rej" style="max-height:65vh"><table><thead><tr><th>Albarà</th><th>Data</th><th class="n">Client</th><th>Raó Social</th><th class="n">Viatge</th><th class="n">Total</th><th>Factura</th></tr></thead><tbody>
+<div class="rej" style="max-height:65vh"><table><thead><tr><th><?= h(t('Albarà')) ?></th><th><?= h(t('Data')) ?></th><th class="n"><?= h(t('Client')) ?></th><th><?= h(t('Raó Social')) ?></th><th class="n"><?= h(t('Viatge')) ?></th><th class="n"><?= h(t('Total')) ?></th><th><?= h(t('Factura')) ?></th></tr></thead><tbody>
 <?php if (!$files) echo '<tr><td colspan="7" class="mut">No hi ha albarans amb aquests filtres.</td></tr>';
 $tot = 0.0;
 foreach ($files as $a) { $tot += (float)$a['alb_pts'];

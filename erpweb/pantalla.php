@@ -378,7 +378,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
  <span id="act"></span>
  <span class="hora" id="hora"></span>
  <svg class="cref" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#eadfcd" stroke-width="4"/><circle id="cref" cx="18" cy="18" r="15.9" fill="none" stroke="#e07b00" stroke-width="4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 18 18)"/></svg>
- <button type="button" id="bbot" title="Canviar de botiga">🏪 <span id="nbot">Botiga</span></button>
+ <button type="button" id="bbot" title="Canviar de botiga">🏪 <span id="nbot"><?= h(t('Botiga')) ?></span></button>
  <button type="button" id="bfull" title="Pantalla completa">⛶</button>
  <button type="button" id="binf" title="Què ensenya aquesta pantalla">INF</button>
 </header>
@@ -389,23 +389,23 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
   <div class="llista" id="tiq"></div>
  </section>
  <section>
-  <div class="cap"><h2>⚠ Incidències</h2><span class="tot" id="itot"></span></div>
+  <div class="cap"><h2><?= h(t('⚠ Incidències')) ?></h2><span class="tot" id="itot"></span></div>
   <div class="llista" id="inc"></div>
  </section>
  <section>
-  <div class="cap"><h2>📦 Encàrrecs <small id="edia"></small></h2>
+  <div class="cap"><h2><?= h(t('📦 Encàrrecs')) ?> <small id="edia"></small></h2>
    <select id="ste" aria-label="Botiga dels encàrrecs"></select>
    <?php // 2.322 (l'usuari): al costat del nom Tots / Pendents / Manuals; a la línia de sota Avui / Demà ?>
-   <button type="button" data-man="0">📋 Tots</button><button type="button" data-man="p">⏳ Pendents</button><button type="button" data-man="s">✔ Servits</button><button type="button" data-man="1">✋ Manuals</button>
+   <button type="button" data-man="0"><?= h(t('📋 Tots')) ?></button><button type="button" data-man="p"><?= h(t('⏳ Pendents')) ?></button><button type="button" data-man="s"><?= h(t('✔ Servits')) ?></button><button type="button" data-man="1"><?= h(t('✋ Manuals')) ?></button>
    <span class="salt"></span>
-   <button type="button" data-de="avui">Avui</button><button type="button" data-de="dema">Demà</button>
+   <button type="button" data-de="avui"><?= h(t('Avui')) ?></button><button type="button" data-de="dema"><?= h(t('Demà')) ?></button>
    <span class="tot" id="etot"></span></div>
   <div class="llista" id="enc"></div>
  </section>
 </main>
-<dialog id="dbot"><div class="dcap"><h3>Tria la botiga</h3></div><div class="dcos"><div class="bots" id="lbots"></div></div></dialog>
-<dialog id="ddet"><div class="dcap"><h3 id="dtit"></h3><button type="button" id="dtan">✖ Tancar</button></div><div class="dcos" id="dcos"></div></dialog>
-<dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()">✖ Tancar</button></div><div class="dcos">
+<dialog id="dbot"><div class="dcap"><h3><?= h(t('Tria la botiga')) ?></h3></div><div class="dcos"><div class="bots" id="lbots"></div></div></dialog>
+<dialog id="ddet"><div class="dcap"><h3 id="dtit"></h3><button type="button" id="dtan"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos" id="dcos"></div></dialog>
+<dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos">
  <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>.</p>
  <p><b>Tiquets</b> (esquerra): a sobre es tria la botiga (o totes). Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>

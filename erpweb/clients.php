@@ -157,7 +157,7 @@ echo f_pestanyes(['v' => 'Vendes', 'a' => 'Albarà', 'b' => 'Banc', 'de' => 'Des
 </div><div>
   <?= f_sel('cli_rep', 'Representant', $f, f_opciones('repres')) ?><?= f_sel('cli_rut', 'Ruta', $f, f_opciones('gruta')) ?>
   <?= f_sel('cli_veh', 'Vehicle', $f, f_opciones('vehiculo', 'g_mat', 'g_des')) ?><?= f_sel('cli_repr', 'Repartidor', $f, f_opciones('reparte')) ?>
-  <div class="fila"><span class="mut">Període de Vacances</span><?= f_txt('cli_vai', 'del (dd/mm)', $f, 5, 6) ?><?= f_num('cli_any', '', $f, 6) ?><?= f_txt('cli_vaf', 'al', $f, 5, 6) ?><?= f_num('cli_any1', '', $f, 6) ?></div>
+  <div class="fila"><span class="mut"><?= h(t('Període de Vacances')) ?></span><?= f_txt('cli_vai', 'del (dd/mm)', $f, 5, 6) ?><?= f_num('cli_any', '', $f, 6) ?><?= f_txt('cli_vaf', 'al', $f, 5, 6) ?><?= f_num('cli_any1', '', $f, 6) ?></div>
 </div></div></section>
 
 <section id="b" class="pest" role="tabpanel" hidden>
