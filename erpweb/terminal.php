@@ -547,7 +547,7 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
   // 2.469 (l'usuari: «si haces Caixa, Oficina y Obrador no se pueden activar, y solo enseñará las opciones de Caixa»; l'Administrador ho pot tenir tot)
   (function () {
     var tpv = document.getElementById('em_tpv'), adm = document.getElementById('em_adm'), ofi = document.getElementById('em_ofi'), obr = document.getElementById('em_obr'),
-        cx = document.getElementById('tcaixa'), ob = document.getElementById('tobr');
+        cx = document.getElementById('tcaixa'), ob = document.getElementById('tobr'), of = document.getElementById('tofi');
     if (!tpv || !ofi || !obr) return;
     // + «si marcas Obrador no se podrá marcar ni Caixa ni Oficina y solo saldrá la ficha de Obrador»
     // + «si marcas Oficina se puede marcar Caixa y Obrador, y solo ficha de Aparato»: amb Oficina (o Administrador) tot lliure; sense, Caixa o Obrador, un sol
@@ -560,6 +560,7 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
       tres.forEach(function (c) { var bloc = !!tria && c !== tria; c.disabled = bloc; var l = c.closest('label'); if (l) l.style.opacity = bloc ? '.45' : ''; });
       if (cx) cx.hidden = !tpv.checked;
       if (ob) ob.hidden = !(ad || obr.checked);
+      if (of) of.hidden = !!tria;   // l'usuari: «Sí, escóndelo» (Caixa o Obrador sols no veuen el recuadre Oficina)
     }
     tres.concat([adm]).forEach(function (c) { if (c) c.addEventListener('change', posa); });
     posa();
