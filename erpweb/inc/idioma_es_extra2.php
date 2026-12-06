@@ -948,7 +948,7 @@ return [
     'només no recollits' => 'solo no recogidos',
     'oberta per' => 'abierta por',
     'obrir calaix' => 'abrir cajón',
-    'doble cara' => 'doble cara',
+    'doble cara' => 'doble cara', '(condicions per entrar)' => '(condiciones para entrar)',
     'sense correu' => 'sin correo', 'triar' => 'elegir', 'Varis' => 'Varios', 'escriure-la' => 'escribirlo',
     'Buscar client...' => 'Buscar cliente...', 'Cap client amb correu' => 'Ningún cliente con correo',
     'Vols posar aquesta impressora a tots els documents?' => '¿Quieres poner esta impresora en todos los documentos?',

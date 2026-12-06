@@ -197,6 +197,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $_POST['em_emp'] = (string)preg_replace('/\D/', '', (string)($_POST['em_emp'] ?? ''));   // 2.238: l'empresa és obligatòria
         if ($_POST['em_emp'] === '' || !q1('SELECT 1 x FROM empresa WHERE em_cod = ? LIMIT 1', [$_POST['em_emp']])) throw new RuntimeException('Tria l\'empresa del terminal.');
         terminal_nom_comprovar((string)$_POST['em_des'], $c);   // 2.144 (l'usuari): nom repetit → contrasenya del treballador per seguir
+        // 2.469 (l'usuari: «si haces Caixa, Oficina y Obrador no se pueden activar» · «si marcas Obrador no se podrá marcar ni Caixa ni Oficina»):
+        // · «si marcas Oficina se puede marcar Caixa y Obrador»: sense Oficina (ni Administrador), Caixa i Obrador no van junts
+        if (empty($_POST['em_adm']) && empty($_POST['em_ofi']) && !empty($_POST['em_tpv'])) $_POST['em_obr'] = '';
         term_validar_tpv($c);
         $_POST['em_clau'] = trim((string)($_POST['em_clau'] ?? ''));
         if ($_POST['em_clau'] !== '' && !preg_match('/^\d{4,9}$/', $_POST['em_clau'])) throw new RuntimeException('La contrasenya del terminal ha de ser de 4 xifres (de 4 a 9).');
@@ -516,11 +519,12 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
     <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?>
      <?= f_chk('em_adm', '⭐ Administrador (menú general)', $f) ?><?= f_txt('em_clau', 'Contrasenya del terminal', $f, 9, 8, ' inputmode="numeric"') ?></div>
     <p class="mut"><?= h(t('Entrada: a la primera pantalla s\'escriu el número del terminal i la seva contrasenya (4 xifres). El terminal va sol on toca: Botiga → caixa, Obrador → Obrador, Oficina → usuari i clau; Administrador → menú general.')) ?></p>
-    <div class="fila"><?= f_sel('em_tie', 'Botiga', $f, ['0' => t('Totes les botigues')] + $botigues, true) ?><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>
+    <div id="tcaixa"><div class="fila"><?= f_sel('em_tie', 'Botiga', $f, ['0' => t('Totes les botigues')] + $botigues, true) ?><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>
      <?= f_chk('em_tser', 'Terminal mare (servidor)', $f) ?><?= f_chk('em_rcie', 'Sense tancament de caixa (1 Z)', $f) ?></div>
-    <p class="mut"><?= h(t('Caixa de botiga: el «Terminal a la botiga» és el número que queda a cada línia de tiquet. Els terminals amb el mateix calaix comparteixen la Z. Cada botiga té un sol terminal mare. «Totes les botigues»: entra a la caixa de qualsevol botiga amb aquest número (que cap botiga no pot tenir), sense ser mai el mare.')) ?></p>
+    <p class="mut"><?= h(t('Caixa de botiga: el «Terminal a la botiga» és el número que queda a cada línia de tiquet. Els terminals amb el mateix calaix comparteixen la Z. Cada botiga té un sol terminal mare. «Totes les botigues»: entra a la caixa de qualsevol botiga amb aquest número (que cap botiga no pot tenir), sense ser mai el mare.')) ?></p></div>
   </fieldset>
-  <fieldset class="caixeta"><legend><b><u><?= h(t('Aparell')) ?></u></b></legend>
+  <?php // 2.469 (l'usuari: «que se llamará Oficina, que son las condiciones para entrar») ?>
+  <fieldset class="caixeta" id="tofi"><legend><b><u><?= h(t('Oficina')) ?></u></b> <span class="mut"><?= h(t('(condicions per entrar)')) ?></span></legend>
     <div class="fila"><?= f_txt('em_pc', 'Nom de l\'ordinador', $f, 40, 30) ?>
      <span class="mut"><?= h($f['em_tipo'] ?? '') ?><?= !empty($f['em_ult']) ? ' · ' . h(t('Darrera entrada')) . ' ' . h(date('d/m/Y H:i', strtotime((string)$f['em_ult']))) : '' ?><?= !empty($f['em_ip']) ? ' · IP ' . h($f['em_ip']) : '' ?><?= !empty($f['em_mida']) ? ' · 🖥 ' . h(t('Pantalla')) . ' ' . h($f['em_mida']) : '' ?></span></div>
     <?php // 2.411–2.413: seguretat del programa fleca360 (llave de l'ordinador, pase i «Només amb el programa»)
@@ -531,7 +535,7 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
     <?php if (!empty($f['em_disp'])): ?><label class="k"><input type="checkbox" name="treure_aparell" value="1"> <?= h(t('Treure l\'aparell (haurà de tornar a triar terminal amb la llau mestra)')) ?></label><?php else: ?><p class="mut"><?= h(t('Encara no hi ha cap aparell en aquest terminal.')) ?></p><?php endif; ?>
     <p class="mut"><?= h(t('El tipus d\'aparell, la IP i la darrera entrada els apunta la caixa. El nom de l\'ordinador s\'escriu a mà: el navegador no el deixa llegir.')) ?></p>
   </fieldset>
-  <fieldset class="caixeta"><legend><b><u><?= h(t('Obrador')) ?></u></b></legend>
+  <fieldset class="caixeta" id="tobr"><legend><b><u><?= h(t('Obrador')) ?></u></b></legend>
     <?= f_chk('em_pre', 'Presencia Treballadors', $f) ?>
     <div class="fila"><?= f_sel('em_pan', 'Botiga de l\'obrador (opcional)', $f, $botigues, true) ?><?= f_num('em_prov', 'Prov.', $f, 6) ?><?= f_sel('em_ser', 'Serie Fabricació', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?><?= f_sel('em_ser1', 'Serie Comanda/Compra', $f, f_opciones('gserie', 'g_cod', 'g_cod')) ?></div>
     <div class="fila"><?= f_sel('em_bal', 'Balança', $f, $balances) ?><?= f_num('em_port', 'Port', $f, 4) ?></div>
@@ -539,6 +543,28 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
     <div class="fila"><?= f_sel('em_pantf', 'Pantalla Fab.', $f, f_opciones('t15pant')) ?><?= f_sel('em_fab', 'C.Fab.', $f, f_opciones('gfab')) ?></div>
   </fieldset>
   </div>
+  <script>
+  // 2.469 (l'usuari: «si haces Caixa, Oficina y Obrador no se pueden activar, y solo enseñará las opciones de Caixa»; l'Administrador ho pot tenir tot)
+  (function () {
+    var tpv = document.getElementById('em_tpv'), adm = document.getElementById('em_adm'), ofi = document.getElementById('em_ofi'), obr = document.getElementById('em_obr'),
+        cx = document.getElementById('tcaixa'), ob = document.getElementById('tobr');
+    if (!tpv || !ofi || !obr) return;
+    // + «si marcas Obrador no se podrá marcar ni Caixa ni Oficina y solo saldrá la ficha de Obrador»
+    // + «si marcas Oficina se puede marcar Caixa y Obrador, y solo ficha de Aparato»: amb Oficina (o Administrador) tot lliure; sense, Caixa o Obrador, un sol
+    var tres = [tpv, obr, ofi];
+    function posa() {
+      var lliure = (adm && adm.checked) || ofi.checked;
+      if (!lliure && tpv.checked && obr.checked) obr.checked = false;   // fitxes d'abans
+      var tria = lliure ? null : (tpv.checked ? tpv : (obr.checked ? obr : null));
+      var ad = adm && adm.checked;
+      tres.forEach(function (c) { var bloc = !!tria && c !== tria; c.disabled = bloc; var l = c.closest('label'); if (l) l.style.opacity = bloc ? '.45' : ''; });
+      if (cx) cx.hidden = !tpv.checked;
+      if (ob) ob.hidden = !(ad || obr.checked);
+    }
+    tres.concat([adm]).forEach(function (c) { if (c) c.addEventListener('change', posa); });
+    posa();
+  })();
+  </script>
 <?php
 // 2.154 (28/11/2026, l'usuari: «podríamos poner las impresoras en una carpeta en el terminal»; «las impresoras van por terminal»):
 // la impressora de cada document d'AQUEST terminal, la mateixa dada que Utilitats › Impressores (imp_assign, ter = aquest). Es desa en canviar-ho.
