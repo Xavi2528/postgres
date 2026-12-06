@@ -1023,4 +1023,7 @@ return [
     'Molt gran, al mig de la pantalla' => 'Muy grande, en medio de la pantalla', 'Petit (el del navegador)' => 'Pequeño (el del navegador)',
     'Prova-ho' => 'Pruébalo',
     'Primer surt del document (Sortir o Esc). Mentre hi ets, només es treballa a les línies.' => 'Primero sal del documento (Sortir o Esc). Mientras estás en él, solo se trabaja en las líneas.', 'Les dates també es poden escriure: dd/mm/aa (per exemple 3/1/27).' => 'Las fechas también se pueden escribir: dd/mm/aa (por ejemplo 3/1/27).',
+    // 2.492 Comparativa de caixa
+    'Comparativa de caixa' => 'Comparativa de caja', 'Comparar amb' => 'Comparar con', 'setmanes' => 'semanas',
+    'Pantalla dia a dia: 1 = el mateix dia de la setmana passada. 4 o 6 = la mitjana dels últims 4 o 6 mateixos dies de la setmana (per exemple, els últims 4 dilluns), fins a la mateixa hora.' => 'Pantalla día a día: 1 = el mismo día de la semana pasada. 4 o 6 = la media de los últimos 4 o 6 mismos días de la semana (por ejemplo, los últimos 4 lunes), hasta la misma hora.',
 ];

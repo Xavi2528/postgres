@@ -28,6 +28,9 @@ try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = D
 catch (Throwable $e) { error_log('erpweb empresa em_verif: ' . $e->getMessage()); }
 try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = 'em_calen'")) ex('ALTER TABLE empresa ADD COLUMN IF NOT EXISTS em_calen TINYINT(1) NULL'); }
 catch (Throwable $e) { error_log('erpweb empresa em_calen: ' . $e->getMessage()); }
+// 2.492 (l'usuari: «comparativa de caixa»): setmanes que compara la Pantalla dia a dia (1 = el mateix dia de la setmana passada)
+try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = 'em_comp'")) ex('ALTER TABLE empresa ADD COLUMN IF NOT EXISTS em_comp TINYINT NULL'); }
+catch (Throwable $e) { error_log('erpweb empresa em_comp: ' . $e->getMessage()); }
 $emp = preg_replace('/\D/', '', (string)($_GET['e'] ?? empresa_actual())) ?: empresa_actual();
 if (!emp_permesa($emp)) $emp = empresa_actual();   // 2.109: un treballador limitat només veu i tria les seves empreses
 $any = (int)($_GET['a'] ?? any_actual());
@@ -63,6 +66,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desar'])) {
         }
         // 2.455: el calendari també val per a tots els anys de l'empresa
         if (isset($_POST['em_calen']) && $_POST['em_calen'] !== '') ex('UPDATE empresa SET em_calen = ? WHERE em_cod = ?', [(int)$_POST['em_calen'], $emp]);
+        // 2.492: la comparativa de caixa també val per a tots els anys
+        if (isset($_POST['em_comp'])) ex('UPDATE empresa SET em_comp = ? WHERE em_cod = ?', [max(1, min(12, (int)$_POST['em_comp'] ?: 1)), $emp]);
     } catch (Throwable $e) { error_log('erpweb empresa: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
 }
 // Esborrar una empresa de la llista (21/11/2026, demanat per l'usuari: en surten que no existeixen). Només treu les seves fitxes
@@ -245,6 +250,11 @@ finestra('Empresa', 'clients', [
       </fieldset></div>
     <div><?= chk('em_dev', 'Devolucions', $f) ?><?= chk('em_fac', 'Tiquet Client Facturació', $f) ?><?= chk('em_com', 'Albarans Magatzem', $f) ?><?= chk('em_real', 'Revisar Albarà Quantitat real', $f) ?></div>
   </div>
+  <fieldset class="caixeta"><legend><b><?= h(t('Comparativa de caixa')) ?></b></legend>
+    <?php $cn = max(1, min(12, (int)($f['em_comp'] ?? 1) ?: 1)); ?>
+    <label class="c"><span><?= h(t('Comparar amb')) ?></span><span><select name="em_comp"><?php for ($i = 1; $i <= 12; $i++) echo '<option value="' . $i . '"' . ($i === $cn ? ' selected' : '') . '>' . $i . '</option>'; ?></select> <?= h(t('setmanes')) ?></span></label>
+    <p class="mut"><?= h(t('Pantalla dia a dia: 1 = el mateix dia de la setmana passada. 4 o 6 = la mitjana dels últims 4 o 6 mateixos dies de la setmana (per exemple, els últims 4 dilluns), fins a la mateixa hora.')) ?></p>
+  </fieldset>
 </section>
 <section id="p4" class="pest" role="tabpanel" hidden>
   <div class="fila"><?= num('em_acop', 'Facwin Crear Còpia cada', $f) ?><?= dat('em_fec', 'Última Còpia', $f) ?></div>
