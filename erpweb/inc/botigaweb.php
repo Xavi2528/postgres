@@ -29,6 +29,9 @@ function bw_taules(): void {
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_bot_per VARCHAR(40) NULL');
     ex("ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of DATETIME NULL DEFAULT '2000-01-01 00:00:00'");
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of_per VARCHAR(40) NULL');
+    // 2.497 (l'usuari: «posar el logo als encàrrecs, on posa Diada de Reis»): el logo de l'empresa (data:image… ja reduït al navegador)
+    try { ex('CREATE TABLE IF NOT EXISTS web_logo (id TINYINT NOT NULL PRIMARY KEY, dada MEDIUMTEXT NOT NULL, canvi DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
+    catch (Throwable $e) { error_log('botigaweb web_logo: ' . $e->getMessage()); }
     // 2.494–2.495: clients de la botiga web (un per telèfon) que han dit «Sí, guardeu-les»: nom, email, primer i últim encàrrec, quants i quant
     try { ex('CREATE TABLE IF NOT EXISTS web_cli (tel VARCHAR(12) NOT NULL PRIMARY KEY, nom VARCHAR(25) NOT NULL, email VARCHAR(80) NULL, primer DATETIME NOT NULL, ultim DATETIME NOT NULL,
         n INT NOT NULL DEFAULT 0, total DECIMAL(12,2) NOT NULL DEFAULT 0, botiga SMALLINT NULL, KEY k_ultim (ultim)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
@@ -425,6 +428,15 @@ function bw_cli_desar(int $t, int $doc, string $tel, bool $si): bool {
        [$tel, $nom, $w['email'] ?: null, $w['creat'], $w['creat'], (float)$w['total'], $t]);
     registre('client_web', ($nou ? 'fitxa nova' : 'fitxa actualitzada') . ' · ' . $nom . ' · tel. ' . $tel, 'WEB');
     return true;
+}
+/** 2.497: el logo de la botiga web: ['mime', 'bytes', 'v'] o null. */
+function bw_logo(): ?array {
+    static $l = false; if ($l !== false) return $l;
+    $l = null;
+    try { $r = q1('SELECT dada, canvi FROM web_logo WHERE id = 1');
+          if ($r && preg_match('#^data:(image/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$#', (string)$r['dada'], $x)) { $b = base64_decode($x[2], true); if ($b !== false) $l = ['mime' => $x[1], 'bytes' => $b, 'v' => strtotime((string)$r['canvi'])]; } }
+    catch (Throwable $e) {}
+    return $l;
 }
 /** Oficina: Bizum rebut → la primera línia de l'encàrrec diu PAGAT (la caixa ho veu en recollir-lo). */
 function bw_marcar_pagat(int $id, string $qui): void {

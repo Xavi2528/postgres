@@ -150,6 +150,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                     'bizum_tel' => $btel, 'bizum_nom' => mb_substr(trim((string)($_POST['bizum_nom'] ?? '')), 0, 60), 'hores' => (string)(int)$hores, 'dies' => (string)(int)$dies,
                     'tarifa' => (string)max(1, (int)($_POST['tarifa'] ?? 1)), 'botigues' => implode(',', $bots), 'hores_rec' => mb_substr(trim((string)($_POST['hores_rec'] ?? '')), 0, 200),
                     'externes' => json_encode($ext, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'email_de' => $emde, 'smtp_host' => $shost, 'smtp_port' => (string)$sport, 'smtp_cta' => $scta, 'smtp_pw' => $spw]);
+                // 2.497: logo (ja reduït al navegador, PNG / JPEG / WebP; no SVG)
+                $ld = (string)($_POST['logo_dada'] ?? '');
+                if (!empty($_POST['logo_treure'])) ex('DELETE FROM web_logo WHERE id = 1');
+                elseif ($ld !== '') {
+                    if (strlen($ld) > 3000000 || !preg_match('#^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$#', $ld)) throw new RuntimeException('Logo: ha de ser una imatge PNG, JPG o WebP.');
+                    ex('INSERT INTO web_logo (id, dada, canvi) VALUES (1, ?, ?) ON DUPLICATE KEY UPDATE dada = VALUES(dada), canvi = VALUES(canvi)', [$ld, date('Y-m-d H:i:s')]);
+                }
                 ex('DELETE FROM web_art'); ex('DELETE FROM web_grup');
                 foreach ($grups as $g => [$nom, $arts]) { ex('INSERT INTO web_grup (id, nom) VALUES (?, ?)', [$g, $nom]); foreach ($arts as $k => $a) ex('INSERT INTO web_art (grup, ordre, art_cod) VALUES (?,?,?)', [$g, $k + 1, $a]); }
                 $pdo->commit();
@@ -232,6 +239,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
 .bw .url{font:600 16px Consolas,monospace;background:#fff3e0;border:1px solid #e07b00;border-radius:6px;padding:3px 8px}
 .bw details.mes>summary{cursor:pointer;font-weight:700;font-size:16px;padding:4px 0}
 .bw .scroll{overflow-x:auto}
+.bw .lgw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bw .lgv img{height:52px;width:auto;background:#fff;border:1px solid #ccc;border-radius:8px;padding:4px;vertical-align:middle}
 .bw .clif{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:#f3f9f3;border:1px solid #9cc79f;border-radius:8px;padding:8px 10px;margin-bottom:8px}.bw .clif label{display:flex;gap:4px;align-items:center;font-weight:600}
 </style>
 <div class="bw">
@@ -307,6 +315,12 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   </div>
 
   <details class="bwc mes"<?= $err && !str_starts_with($err, 'Pas ') && !preg_match('/^\d/', $err) ? ' open' : '' ?>><summary>⚙️ Més opcions</summary>
+   <?php $lg = bw_logo(); ?>
+   <label class="c"><span>Logo (a dalt de la web)</span><span class="lgw">
+     <span class="lgv" id="lgv"><?= $lg ? '<img src="encarrec_web.php?f=logo&amp;v=' . (int)$lg['v'] . '" alt="Logo">' : '<span class="mut">sense logo (surt 🥐)</span>' ?></span>
+     <input type="file" id="lgfit" accept="image/png,image/jpeg,image/webp"> <input type="hidden" name="logo_dada" id="lgdada">
+     <?php if ($lg): ?><label class="k"><input type="checkbox" name="logo_treure" value="1"> Treure el logo</label><?php endif; ?>
+     <span class="mut">PNG o JPG; es redueix sol per al mòbil. Després, Desar.</span></span></label>
    <label class="c"><span>Títol</span><input name="titol" maxlength="60" value="<?= h($c['titol']) ?>"></label>
    <label class="c"><span>Text de benvinguda</span><textarea name="text" maxlength="600"><?= h($c['text']) ?></textarea></label>
    <label class="c"><span>Horari de recollida (text)</span><input name="hores_rec" maxlength="200" value="<?= h($c['hores_rec']) ?>" placeholder="p. ex. De 7 a 14 h i de 17 a 20 h"></label>
@@ -397,6 +411,21 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
  </div>
 </div>
 <script>
+// 2.497: el logo es redueix aquí (màxim 640 × 240) abans d'enviar-lo; es manté la transparència (PNG)
+document.getElementById('lgfit').addEventListener('change', function () {
+  var fi = this.files && this.files[0]; if (!fi) return;
+  var img = new Image(), u = URL.createObjectURL(fi);
+  img.onload = function () {
+    var k = Math.min(1, 640 / img.naturalWidth, 240 / img.naturalHeight), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    var d = c.toDataURL('image/png'); document.getElementById('lgdada').value = d;
+    document.getElementById('lgv').innerHTML = '<img src="' + d + '" alt="Logo nou"> <b>Nou: prem Desar</b>';
+    var mes = document.querySelector('details.mes'); if (mes) mes.open = true;
+  };
+  img.onerror = function () { alert('Aquesta imatge no es pot llegir. Prova amb un PNG o JPG.'); };
+  img.src = u;
+});
 // 2.496: alta de clients web. Norma: telèfon + Intro → si ja hi és, es carrega per modificar; si no, alta
 (function () {
   var $ = function (i) { return document.getElementById(i); }, clis = {};

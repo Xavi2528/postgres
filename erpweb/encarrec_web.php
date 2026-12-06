@@ -18,6 +18,10 @@ $c = bw_conf();
 $obert = $prova || bw_obert();   // 2.402: Activa a Botiga web o «Botiga web activa» en una diada
 $empresa = ''; try { $empresa = trim((string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [(string)(cfg('empresa') ?? '1')])['em_nom'] ?? '')); } catch (Throwable $e) {}
 
+if ($f === 'logo') {   // 2.497: el logo de l'empresa (Botiga web › Logo)
+    $l = bw_logo(); if (!$l) { http_response_code(404); exit; }
+    header('Content-Type: ' . $l['mime']); header('Cache-Control: public, max-age=604800'); header('X-Content-Type-Options: nosniff'); echo $l['bytes']; exit;
+}
 if ($f === 'dades') {
     if (!$obert) bw_json(['tancat' => 1]);
     $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d'] ?? '')) ? (string)$_GET['d'] : '';
@@ -95,7 +99,7 @@ header('Cache-Control: no-store');
 <title><?= h($titol . ($empresa !== '' ? ' · ' . $empresa : '')) ?></title>
 <link rel="stylesheet" href="<?= h($dir) ?>/assets/encarrec_web.css?v=<?= $v ?>">
 </head><body>
-<header><span class="ic">🥐</span><div><h1><?= h($titolD !== '' ? $titolD : $titol) ?></h1><p><?= h($titolD !== '' ? 'Encàrrec per internet' . ($empresa !== '' ? ' · ' . $empresa : '') : $empresa) ?></p></div>
+<?php $logo = bw_logo(); ?><header class="<?= $logo ? 'amblogo' : '' ?>"><?php if ($logo): ?><span class="logo"><img src="<?= h($api) ?>?f=logo&amp;v=<?= (int)$logo['v'] ?>" alt="<?= h($empresa) ?>"></span><?php else: ?><span class="ic">🥐</span><?php endif; ?><div><h1><?= h($titolD !== '' ? $titolD : $titol) ?></h1><p><?= h($titolD !== '' ? 'Encàrrec per internet' . ($empresa !== '' ? ' · ' . $empresa : '') : $empresa) ?></p></div>
 <?php // 2.490 (l'usuari: «un botó de sortir, i pregunta: vols sortir sense fer l'encàrrec? sí o no») · 2.493 (l'usuari: «el botó de sortir no va a baix, només a dalt, però s'ha de veure sempre») ?>
 <?php if ($obert): ?><button type="button" class="bsortir" data-sortir>✖ Sortir</button><?php endif; ?></header>
 <main id="app">
