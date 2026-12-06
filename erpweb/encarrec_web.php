@@ -129,7 +129,10 @@ header('Cache-Control: no-store');
     <label class="cmp ple"><span>✉️ Email <small>(no cal)</small></span><input id="email" type="email" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
     <label class="cmp ple"><span>✏️ Observacions <small>(no cal)</small></span><textarea id="obs" maxlength="360"></textarea></label></div>
     <input class="parany" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <p class="mut">Si poses l'email, t'hi enviarem l'encàrrec. Les dades només serveixen per a l'encàrrec.</p></section>
+    <?php // 2.501 (l'usuari: «els clients, posa'm quin comentari els hi donem») ?>
+    <div class="nota"><p>📞 <b>Amb el telèfon et reconeixem</b> si ja has fet encàrrecs amb nosaltres, i t'omplim el nom i l'email.</p>
+     <p>✉️ Si poses l'email, t'hi enviarem l'encàrrec.</p>
+     <p>🔒 Les teves dades només les fem servir per als teus encàrrecs. En acabar, <b>tu tries</b> si te les guardem per a la propera vegada o les esborrem.</p></div></section>
   <section class="pas" data-p="5" hidden><h2><span class="num">🥐</span>Què vols?</h2>
     <p class="mut">Toca la foto o el + per posar-ne més.</p><div id="grups"></div></section>
   <section class="pas" data-p="6" hidden><h2><span class="num">🧾</span>El teu encàrrec</h2><div id="tiq"></div>

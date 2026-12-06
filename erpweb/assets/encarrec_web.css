@@ -144,3 +144,5 @@ header .logo{flex:0 1 auto;background:#fff;border-radius:12px;padding:5px 8px;li
 header .logo img{display:block;height:66px;width:auto;max-width:50vw;object-fit:contain}
 header.amblogo{padding-top:10px;padding-bottom:10px}header.amblogo h1{font-size:19px}header.amblogo p{display:none}
 @media (max-width:360px){header .logo img{height:56px}header.amblogo h1{font-size:16px}}
+/* 2.501: comentari per als clients sota les dades */
+.nota{background:#fff;border:1px solid #e3d6bf;border-radius:12px;padding:8px 12px;margin-top:10px;color:#000;font-size:14px}.nota p{margin:5px 0}
