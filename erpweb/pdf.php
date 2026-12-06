@@ -11,7 +11,7 @@ $t = (string)($_GET['t'] ?? ''); $noms = []; $titol = ''; $err = '';
 try {
     if ($t === 'fcomp') {
         $fac = q1('SELECT alb_clave, alb_num, alb_serie, alb_veh FROM facmc WHERE `any` = ? AND alb_clave = ?', [any_actual(), (string)($_GET['k'] ?? '')]);
-        if ($fac) { $noms = pdf_noms_factura_compra($fac); $titol = t('Factura') . ' ' . $fac['alb_serie'] . '-' . $fac['alb_num']; }
+        if ($fac) { $noms = array_merge(pdf_noms_factura_compra($fac), pdf_noms_num_prov(any_actual(), $fac)); $titol = t('Factura') . ' ' . $fac['alb_serie'] . '-' . $fac['alb_num'] . (trim((string)$fac['alb_veh']) !== '' ? ' · ' . t('Núm. del proveïdor') . ' ' . trim((string)$fac['alb_veh']) : ''); }
     } elseif ($t === 'acomp') {
         $alb = q1('SELECT alb_clave, alb_num, alb_serie FROM albmc WHERE `any` = ? AND alb_clave = ?', [any_actual(), (string)($_GET['k'] ?? '')]);
         if ($alb) { $noms = pdf_noms_albara_compra($alb); $titol = t('Albarà') . ' ' . $alb['alb_serie'] . '-' . $alb['alb_num']; }
@@ -77,7 +77,7 @@ body.docv{display:flex;flex-direction:column;background:#e9e5dc;color:#000}
       <label class="bt"><span>📷</span><?= h(t('Fer una foto')) ?><input type="file" name="pdf" accept="image/*" capture="environment" hidden onchange="this.form.submit()"></label>
     </div>
   </form>
-  <?php if ($fitxer): ?><p><a href="<?= h($self) ?>"><?= h(t('Tornar sense canviar')) ?></a></p><?php else: ?><p class="mut"><?= h(t('A FACWIN es diu')) ?> <b><?= h(implode(t(' o '), $noms)) ?></b> <?= h(t('i és a la carpeta PDF de l\'empresa.')) ?></p><?php endif; ?>
+  <?php if ($fitxer): ?><p><a href="<?= h($self) ?>"><?= h(t('Tornar sense canviar')) ?></a></p><?php else: ?><p class="mut"><?= h(t('A FACWIN es diu')) ?> <b><?= h(implode(t(' o '), array_slice($noms, 0, 2))) ?></b> <?= h(t('i és a la carpeta PDF de l\'empresa.')) ?></p><?php endif; ?>
 </div>
 <script>
 // els dos botons fan servir el mateix nom de camp: només s'envia el que té fitxer

@@ -108,6 +108,30 @@ function pdf_noms_factura_compra(array $fac): array {
     if ($v !== '') $n[] = 'Factura ' . $v . '.PDF';
     return $n;
 }
+// ---- 2.520 (l'usuari: «también podrían ir por el número de factura del proveedor») ----
+/** Número de factura del proveïdor per comparar: majúscules i qualsevol signe = un guió («FV 2026/123», «fv-2026-123» → FV-2026-123). */
+function pdf_num_prov(string $s): string { return trim((string)preg_replace('/[^\p{L}\p{N}]+/u', '-', mb_strtoupper(trim($s))), '-'); }
+/** Les factures rebudes de l'any que tenen aquest número de proveïdor (n'hi pot haver més d'una, de proveïdors diferents). */
+function pdf_factures_num(int $any, string $num): array {
+    static $m = []; $num = pdf_num_prov($num); if ($num === '') return [];
+    if (!isset($m[$any])) { $m[$any] = [];
+        foreach (q("SELECT alb_serie, alb_num, alb_veh FROM facmc WHERE `any` = ? AND COALESCE(alb_veh, '') <> ''", [$any]) as $f) $m[$any][pdf_num_prov((string)$f['alb_veh'])][] = $f; }
+    return $m[$any][$num] ?? [];
+}
+/** El nom ja és el d'un document nostre? (sèrie + número d'una factura, ALB + albarà, P + proveïdor) */
+function pdf_nom_nostre(int $any, string $nom): bool {
+    $k = pdf_clau($nom);
+    if (preg_match('/^p(\d{1,9})$/', $k, $x) && q1('SELECT 1 x FROM proveed WHERE g_cod = ?', [(int)$x[1]])) return true;
+    if (preg_match('/^alb(\D?)(\d{1,9})$/', $k, $x) && q1("SELECT 1 x FROM albmc WHERE `any` = ? AND TRIM(COALESCE(alb_serie, '')) = ? AND alb_num = ? LIMIT 1", [$any, $x[1], (int)$x[2]])) return true;
+    return preg_match('/^(\D?)(\d{1,9})$/', $k, $x) && q1("SELECT 1 x FROM facmc WHERE `any` = ? AND TRIM(COALESCE(alb_serie, '')) = ? AND alb_num = ? LIMIT 1", [$any, $x[1], (int)$x[2]]);
+}
+/** Noms amb el número del proveïdor sol: només si cap altra factura de l'any té el mateix número i no es confon amb un nom nostre. */
+function pdf_noms_num_prov(int $any, array $fac): array {
+    $v = trim((string)($fac['alb_veh'] ?? '')); $n = pdf_num_prov($v);
+    if ($n === '' || preg_match('/^(ALB)?\p{L}\d+$|^ALB\d+$/u', $n) || count(pdf_factures_num($any, $v)) !== 1 || pdf_nom_nostre($any, $n)) return [];
+    return array_map(fn($x) => $x . '.PDF', array_values(array_unique([$n, str_replace('-', '_', $n), str_replace('-', ' ', $n), str_replace('-', '.', $n)])));
+}
+
 /** 2.444 (l'usuari: «en facturas y albaranes compra no está entrada foto o pdf»): document d'un albarà de compra (fila d'albmc). */
 function pdf_noms_albara_compra(array $alb): array {
     return ['ALB' . trim((string)$alb['alb_serie']) . (int)$alb['alb_num'] . '.PDF'];

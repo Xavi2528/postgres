@@ -37,12 +37,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if ($u['size'] > 25 * 1024 * 1024) json_out(['error' => t('El fitxer és massa gran (màxim 25 MB).')]);
     if (file_get_contents($u['tmp_name'], false, null, 0, 5) !== '%PDF-') json_out(['error' => t('El fitxer no és un PDF.')]);
     try {
+        // 2.520: si el nom no és el nostre (A125), es busca pel número de factura del proveïdor i el PDF queda a la seva factura
+        $sense = 0;
+        if (!pdf_nom_nostre($any, $nom)) {
+            $num = (string)preg_replace('/^(factura|fact|fra|fac)[\s._-]+/iu', '', (string)preg_replace('/\.pdf$/i', '', $nom));
+            $fs = pdf_factures_num($any, $num);
+            if (count($fs) > 1) json_out(['error' => sprintf(t('Hi ha %d factures amb aquest número de proveïdor (%s). Posa\'l des de la factura.'), count($fs), implode(', ', array_map(fn($f) => trim((string)$f['alb_serie']) . '-' . (int)$f['alb_num'], $fs)))]);
+            if ($fs) {
+                $te = pdf_buscar($any, pdf_noms_factura_compra($fs[0])); $doc = trim((string)$fs[0]['alb_serie']) . '-' . (int)$fs[0]['alb_num'];
+                if ($te) {
+                    $sha = isset($te['ruta']) ? hash_file('sha256', $te['ruta']) : (string)(pdf_fila($any, $te['nom'])['sha'] ?? '');
+                    json_out($sha === hash_file('sha256', $u['tmp_name']) ? ['ok' => 1, 'estat' => 'igual'] : ['error' => sprintf(t('La factura %s ja té un document: no s\'ha canviat.'), $doc)]);
+                }
+                $nom = pdf_noms_factura_compra($fs[0])[0];
+            } else $sense = 1;
+        }
         $ja = pdf_fila($any, $nom); if ($ja && (int)$ja['tret']) $ja = null;
         if ($ja && $ja['sha'] === hash_file('sha256', $u['tmp_name'])) json_out(['ok' => 1, 'estat' => 'igual']);
         if ($ja && !preg_match('/\.pdf$/i', (string)$ja['nom'])) json_out(['error' => t('Aquest document ja té una foto: no s\'ha canviat.')]);
         pdf_guardar($any, $nom, (string)$u['tmp_name']);
     } catch (Throwable $e) { error_log('erpweb pdfs: ' . $e->getMessage()); json_out(['error' => t('No s\'ha pogut desar el PDF al servidor.')], 500); }
-    json_out(['ok' => 1, 'estat' => $ja ? 'substituit' : 'nou']);
+    json_out(['ok' => 1, 'estat' => $ja ? 'substituit' : 'nou', 'sense' => $sense]);
 }
 
 $quants = array_fill_keys($anys, 0); $pend = [];
@@ -56,6 +71,7 @@ finestra('Pujar PDF de documents', 'obrir', [['sortir', 'Sortir', 'href:inici.ph
 ?>
 <div class="pujar">
   <p><?= h(t('Tria la carpeta PDF de FACWIN (la que diu la fitxa de l\'Empresa, per exemple')) ?> <code>C:\gestio forn\usuaris\pdf<?= any_actual() ?></code>) <?= h(t('i l\'exercici. Es pujaran tots els PDF; els que ja hi són iguals se salten.')) ?></p>
+  <p><?= h(t('El PDF es pot dir com la nostra factura (A125) o amb el número de factura del proveïdor (per exemple, FV-2026-123).')) ?></p>
   <div class="fila">
     <label class="c"><span><?= h(t('Exercici')) ?></span><select id="pany"><?php foreach ($anys as $a) echo '<option value="' . $a . '"' . ($a === any_actual() ? ' selected' : '') . '>' . $a . ' (' . $quants[$a] . ' PDF)</option>'; ?></select></label>
     <label class="btn sec"><input type="file" id="pcarpeta" webkitdirectory multiple hidden><?= h(t('Triar carpeta...')) ?></label>
@@ -72,23 +88,23 @@ finestra('Pujar PDF de documents', 'obrir', [['sortir', 'Sortir', 'href:inici.ph
 </div>
 <script>
 (function () {
-  var csrf = <?= json_encode(csrf()) ?>, T = <?= json_encode(['puja' => t('Pujant'), 'de' => t('de'), 'nous' => t('nous'), 'igual' => t('ja hi eren'), 'subs' => t('substituïts'), 'err' => t('amb error'), 'fet' => t('Acabat.'), 'cap' => t('No hi ha cap PDF a la carpeta triada.'), 'aturat' => t('Aturat.'), 'copiant' => t('Copiant...'), 'quedenmal' => t('Aquests no s\'han pogut copiar; continuen a la carpeta.')], JSON_UNESCAPED_UNICODE) ?>;
+  var csrf = <?= json_encode(csrf()) ?>, T = <?= json_encode(['puja' => t('Pujant'), 'de' => t('de'), 'nous' => t('nous'), 'igual' => t('ja hi eren'), 'subs' => t('substituïts'), 'err' => t('amb error'), 'fet' => t('Acabat.'), 'cap' => t('No hi ha cap PDF a la carpeta triada.'), 'aturat' => t('Aturat.'), 'sense' => t('encara sense factura'), 'copiant' => t('Copiant...'), 'quedenmal' => t('Aquests no s\'han pogut copiar; continuen a la carpeta.')], JSON_UNESCAPED_UNICODE) ?>;
   var parar = false, bP = document.getElementById('pparar');
   function pujar(llista) {
     var fs = Array.from(llista).filter(function (f) { return /\.pdf$/i.test(f.name); });
     var est = document.getElementById('pestat'), barra = document.getElementById('pbarra'), text = document.getElementById('ptext'), errs = document.getElementById('perrors');
     errs.innerHTML = ''; est.hidden = false;
     if (!fs.length) { text.textContent = T.cap; return; }
-    var any = document.getElementById('pany').value, i = 0, c = { nou: 0, igual: 0, substituit: 0, err: 0 };
+    var any = document.getElementById('pany').value, i = 0, c = { nou: 0, igual: 0, substituit: 0, err: 0, sense: 0 };
     barra.max = fs.length; barra.value = 0; parar = false; bP.hidden = false;
-    function resum(fi) { text.textContent = (fi ? (parar ? T.aturat : T.fet) + ' ' : T.puja + ' ' + i + ' ' + T.de + ' ' + fs.length + ' · ') + c.nou + ' ' + T.nous + ', ' + c.igual + ' ' + T.igual + ', ' + c.substituit + ' ' + T.subs + ', ' + c.err + ' ' + T.err; }
+    function resum(fi) { text.textContent = (fi ? (parar ? T.aturat : T.fet) + ' ' : T.puja + ' ' + i + ' ' + T.de + ' ' + fs.length + ' · ') + c.nou + ' ' + T.nous + ', ' + c.igual + ' ' + T.igual + ', ' + c.substituit + ' ' + T.subs + ', ' + c.err + ' ' + T.err + (c.sense ? ' · ' + c.sense + ' ' + T.sense : ''); }
     function seg() {
       if (parar || i >= fs.length) { resum(true); bP.hidden = true; return; }
       var f = fs[i++], fd = new FormData(); fd.append('csrf', csrf); fd.append('any', any); fd.append('pdf', f, f.name);
       resum(false);
       fetch('pdfs.php', { method: 'POST', body: fd, credentials: 'same-origin' })
         .then(function (r) { if (r.status === 401 || r.redirected) throw new Error('sessió'); return r.json(); })
-        .then(function (d) { if (d.ok) c[d.estat] = (c[d.estat] || 0) + 1; else { c.err++; var li = document.createElement('li'); li.textContent = f.name + ': ' + (d.error || ''); errs.appendChild(li); } })
+        .then(function (d) { if (d.ok) { c[d.estat] = (c[d.estat] || 0) + 1; if (d.sense) c.sense++; } else { c.err++; var li = document.createElement('li'); li.textContent = f.name + ': ' + (d.error || ''); errs.appendChild(li); } })
         .catch(function (e) { c.err++; var li = document.createElement('li'); li.textContent = f.name + ': ' + e.message; errs.appendChild(li); })
         .then(function () { barra.value = i; seg(); });
     }

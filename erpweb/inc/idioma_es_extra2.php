@@ -1152,4 +1152,9 @@ return [
     'Aquest document ja té una foto: no s\'ha canviat.' => 'Este documento ya tiene una foto: no se ha cambiado.',
     'Aquests no s\'han pogut copiar; continuen a la carpeta.' => 'Estos no se han podido copiar; siguen en la carpeta.',
     'Copiant...' => 'Copiando...',
+    'Núm. del proveïdor' => 'N.º del proveedor',
+    'encara sense factura' => 'todavía sin factura',
+    'Hi ha %d factures amb aquest número de proveïdor (%s). Posa\'l des de la factura.' => 'Hay %d facturas con este número de proveedor (%s). Ponlo desde la factura.',
+    'La factura %s ja té un document: no s\'ha canviat.' => 'La factura %s ya tiene un documento: no se ha cambiado.',
+    'El PDF es pot dir com la nostra factura (A125) o amb el número de factura del proveïdor (per exemple, FV-2026-123).' => 'El PDF se puede llamar como nuestra factura (A125) o con el número de factura del proveedor (por ejemplo, FV-2026-123).',
 ];
