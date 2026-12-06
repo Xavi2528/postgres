@@ -4,7 +4,7 @@ Options -Indexes
 DirectoryIndex index.php
 
 # Archivos del repositorio que no deben verse desde internet (README, .gitignore, .git...)
-<FilesMatch "(^\.|\.(md|txt|sql|ps1|zip|bak|log|ini|db|cs)$)">
+<FilesMatch "(?i)(^\.|\.(md|txt|sql|ps1|zip|bak|log|ini|db|px|cs|py)$)">
     Require all denied
 </FilesMatch>
 <IfModule mod_rewrite.c>
@@ -13,6 +13,8 @@ DirectoryIndex index.php
     RewriteRule ^\.well-known/ - [L]
     # La carpeta .git (si la hubiera) y cualquier otra carpeta o archivo oculto
     RewriteRule (^|/)\. - [F,L]
+    # 07/12/2026 (revisió de seguretat): codi font i programes de Windows, mai des d'internet (el de FACWIN es podia baixar)
+    RewriteRule ^(FUENTES|finestra|impressio|tpvwin_sync)(/|$) - [F,L,NC]
     # Pantalles a adreça fixa (ERP 2.303, 02/12/2026): /pantalla/oficina → erpweb/pantalla.php?v=oficina
     RewriteRule ^pantalla/([A-Za-z0-9_-]+)/?$ erpweb/pantalla.php?v=$1 [L,QSA]
     # Botiga web d'encàrrecs per als clients (ERP 2.397, 04/12/2026): /encarrecs → erpweb/encarrec_web.php
