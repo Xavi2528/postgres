@@ -12,7 +12,33 @@
   function api(p) { return fetch('api.php?' + p, { credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json(); }); }
   function q(tr, c) { return tr.querySelector('.' + c); }
   function buida(tr) { return !q(tr, 'art').value.trim() && !q(tr, 'des').value.trim(); }
-  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var i = (num(q(tr, 'can').value) - (q(tr, 'dev') ? num(q(tr, 'dev').value) : 0)) * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); }
+  function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var i = (num(q(tr, 'can').value) - (q(tr, 'dev') ? num(q(tr, 'dev').value) : 0)) * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); totals(); }
+  // 2.458 (l'usuari, com als albarans): els TOTALS de baix es recalculen a la pantalla a cada canvi, com el servidor
+  // (inc/factura.php fac_recalcular → alb_totals amb totes les línies, també les dels albarans)
+  function r2(n) { return Math.round((n + (n >= 0 ? 1e-9 : -1e-9)) * 100) / 100; }
+  function eur(n) { var s = Math.abs(n).toFixed(2).split('.'); return (n < 0 ? '-' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + s[1]; }
+  function totals() {
+    var caixes = document.querySelectorAll('#totals .tcaixa > div'); if (caixes.length < 6) return;
+    var per = {}, hi = false, tip = form.dataset.tip || 'T', dtoG = num(form.alb_dto ? form.alb_dto.value : 0);
+    Array.prototype.forEach.call(tbody.rows, function (tr) {
+      if (!q(tr, 'can') || buida(tr)) return; hi = true;
+      var imp = r2((num(q(tr, 'can').value) - (q(tr, 'dev') ? num(q(tr, 'dev').value) : 0)) * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100));
+      var iv = String(num(q(tr, 'iva').value)); per[iv] = (per[iv] || 0) + imp;
+    });
+    if (!hi && form.dataset.k) return;   // factura antiga sense línies: es deixen els totals del servidor (els dels albarans)
+    var col = { brut: [], base: [], iva: [], req: [] }, total = 0, des = 0;
+    Object.keys(per).sort(function (x, y) { return +x - +y; }).forEach(function (iv) {
+      var brut = per[iv], dsc = r2(brut * dtoG / 100), bd = brut - dsc, t = +iv, base, quota, tot;
+      if (tip === 'F') { base = r2(bd); quota = r2(base * t / 100); tot = base + quota; } else { base = r2(bd / (1 + t / 100)); quota = r2(bd - base); tot = bd; }
+      total += tot; des += dsc; if (r2(brut) === 0) return;
+      col.brut.push(eur(r2(brut))); col.base.push(eur(base)); col.iva.push('<small>' + t + '</small> ' + eur(quota)); col.req.push('<small>0</small> 0,00');
+    });
+    var posa = function (i, v) { caixes[i].innerHTML = v.length ? v.join('<br>') : '0,00'; };
+    posa(0, col.brut); posa(1, col.base); posa(3, col.iva); posa(4, col.req); caixes[5].textContent = eur(r2(total));
+    caixes[2].innerHTML = ''; caixes[2].appendChild(document.createTextNode((caixes[2].dataset.dte || 'Dte') + ' ' + num(form.alb_dto ? form.alb_dto.value : 0))); caixes[2].appendChild(document.createElement('br')); caixes[2].appendChild(document.createTextNode(eur(r2(des))));
+  }
+  (function () { var c = document.querySelectorAll('#totals .tcaixa > div')[2]; if (c) c.dataset.dte = (c.firstChild && c.firstChild.nodeType === 3 ? c.firstChild.textContent : 'Dte').replace(/\s*[-\d.,]+\s*$/, '').trim() || 'Dte'; })();
+  if (form.alb_dto) form.alb_dto.addEventListener('input', totals);
   function afegeix() { if (plantilla && plantilla.innerHTML.trim()) tbody.insertAdjacentHTML('beforeend', plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']')); return tbody.lastElementChild; }
   function enfoca(tr) { var a = tr && q(tr, 'art'); if (a) { a.focus(); a.select(); } }
   function serie() { var s = document.getElementById('alb_serie') || document.getElementById('serie'); return (s && s.value) || 'A'; }
@@ -74,12 +100,22 @@
     var i = ev.target;
     if (ev.key === 'Enter' && i.classList.contains('art') && !i.readOnly && i.value.trim() === '') {   // codi buit: avís i no es mou (com FACWIN)
       ev.preventDefault(); ev.stopPropagation(); pregunta(form.dataset.msgNocodi, true).then(function () { i.focus(); }); return; }
+    // 2.458 (com als albarans): Enter a Quantitat / Devol. / Preu / Dte → es calcula i es baixa a la mateixa columna de la línia següent;
+    // si la següent és la buida del final (o no n'hi ha), al seu codi
+    var mc = /\b(can|dev|pre|dto)\b/.exec(i.className);
+    if (ev.key === 'Enter' && mc && !i.readOnly && !ev.ctrlKey && !ev.altKey) {
+      var t0 = i.closest('tr'); if (!t0) return; ev.preventDefault(); ev.stopPropagation(); recalcula(t0);
+      var dn = t0.nextElementSibling; if (!dn) { if (buida(t0)) { enfoca(t0); return; } dn = afegeix(); }
+      actual = dn; var cc = !buida(dn) && dn.querySelector('input.' + mc[1]);
+      if (cc && !cc.readOnly) { cc.focus(); cc.select(); } else enfoca(dn);
+      return;
+    }
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return; var tr = i.closest('tr'); if (!tr) return; ev.preventDefault(); recalcula(tr);
     var d = ev.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling; if (!d && ev.key === 'ArrowDown') { if (buida(tr)) return; d = afegeix(); } enfoca(d);
   });
   function esborra() { var tr = actual; if (!tr || !tbody.contains(tr) || buida(tr) || tr.classList.contains('dalb')) return;   // les dels albarans no
     pregunta(form.dataset.msgTreu.replace('%s', (q(tr, 'art').value + ' ' + q(tr, 'des').value).trim())).then(function (si) { if (!si) return;
-      if (tr === tbody.lastElementChild) tr.querySelectorAll('input').forEach(function (x) { x.value = ''; }); else tr.remove(); actual = null; enfoca(tbody.lastElementChild); }); }
+      if (tr === tbody.lastElementChild) tr.querySelectorAll('input').forEach(function (x) { x.value = ''; }); else tr.remove(); actual = null; recalcula(tbody.lastElementChild); totals(); enfoca(tbody.lastElementChild); }); }
   // Inserir (+ / Ins): línia nova a sobre de la línia on s'és i s'obre la cerca d'articles; si no se'n tria cap, la línia es treu (no queda en blanc)
   function insereix() { var tr = actual && tbody.contains(actual) && !actual.classList.contains('dalb') ? actual : null; var h = plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']');
     if (tr) tr.insertAdjacentHTML('beforebegin', h); else tbody.insertAdjacentHTML('beforeend', h);
@@ -128,9 +164,11 @@
         api('f=factura_linies&k=' + encodeURIComponent(f.c)).then(function (d2) {
           while (tbody.lastElementChild && buida(tbody.lastElementChild) && tbody.rows.length > 1) tbody.lastElementChild.remove();
           var fixa = function (tr, c, v) { var i = tr.querySelector('input[name$="[' + c + ']"]'); if (i) i.value = v == null ? '' : v; };
-          (d2.linies || []).forEach(function (l) { var tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix();
+          var pri = null;
+          (d2.linies || []).forEach(function (l) { var tr = tbody.lastElementChild; if (!tr || !buida(tr)) tr = afegeix(); if (!pri) pri = tr;
             fixa(tr, 'art', l.art); fixa(tr, 'des', l.des); fixa(tr, 'can', num(l.can).toFixed(3)); fixa(tr, 'pre', num(l.pre).toFixed(2)); fixa(tr, 'dto', num(l.dto) ? num(l.dto).toFixed(2) : ''); fixa(tr, 'iva', num(l.iva)); recalcula(tr); });
-          enfoca(afegeix());
+          var ult = afegeix(); var qc = pri && q(pri, 'can');   // 2.458: el cursor a la Quantitat de la primera línia copiada
+          if (qc) { actual = pri; qc.focus(); qc.select(); } else enfoca(ult);
         });
       });
     }).catch(function () {});

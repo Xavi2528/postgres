@@ -167,7 +167,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script><?php endif; ?>
 <?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
-<form method="post" id="fitxa" class="fitxa factura albara facvenda" action="factura.php<?= $nou ? '' : '?k=' . h(rawurlencode($k)) ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-k="<?= h($nou ? '' : $k) ?>"
+<form method="post" id="fitxa" class="fitxa factura albara facvenda" data-tip="<?= h((string)(($cab['alb_tip'] ?? '') ?: 'T')) ?>" action="factura.php<?= $nou ? '' : '?k=' . h(rawurlencode($k)) ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-k="<?= h($nou ? '' : $k) ?>"
   data-msg-esb="<?= h(t('Esborrar la factura') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '? ' . t('Els seus albarans tornaran a estar pendents.')) ?>"
   data-msg-alta="<?= h(t('La factura %s no existeix. La vols donar d\'alta?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-cli="<?= h(t('Primer posa el client.')) ?>"
@@ -225,13 +225,13 @@ if (!$bloc) echo $fila(count($linMa), []);
 ?>
 </tbody></table></div>
 <template id="nova-linia"><?= $bloc ? '' : $fila(9999, []) ?></template>
-<?php if (!$nou):
+<?php   // 2.458: els totals surten també a la factura nova (factura.js els recalcula a cada canvi)
   $col = ['brut' => [], 'base' => [], 'iva' => [], 'req' => []];
   for ($j = 1; $j <= 3; $j++) if ((float)($cab["alb_bru$j"] ?? 0) != 0 || (float)($cab["alb_bim$j"] ?? 0) != 0) { $col['brut'][] = $m($cab["alb_bru$j"]); $col['base'][] = $m($cab["alb_bim$j"]); $col['iva'][] = '<small>' . (float)$cab["alb_tiva$j"] . '</small> ' . $m($cab["alb_iva$j"]); $col['req'][] = '<small>' . (float)$cab["alb_treq$j"] . '</small> ' . $m($cab["alb_req$j"]); }
   $caixa = fn($t, $v) => '<div class="tcaixa"><b>' . h(t($t)) . '</b><div>' . ($v ? implode('<br>', $v) : '0.00') . '</div></div>';
-  echo '<div class="totals albtot">' . $caixa('Total Brut', $col['brut']) . $caixa('Base Imp.', $col['base']) . '<div class="tcaixa"><b>' . h(t('Descompte')) . '</b><div>' . h(t('Dte')) . ' ' . h((string)(float)$cab['alb_dto']) . '<br>' . $m($cab['alb_des']) . '</div></div>'
-     . $caixa('I.V.A.', $col['iva']) . $caixa('R. Equiv.', $col['req']) . '<div class="tcaixa gran"><b>' . h(t('Total')) . '</b><div>' . $m($cab['alb_pts']) . '</div></div></div>';
-  if ($albs) echo '<p class="mut">' . h(t('Albarans')) . ': ' . implode(', ', array_map(fn($a) => $bloc ? h($a['alb_serie'] . '-' . $a['alb_num'])   // comptabilitzada: sense enllaç
+  echo '<div class="totals albtot" id="totals">' . $caixa('Total Brut', $col['brut']) . $caixa('Base Imp.', $col['base']) . '<div class="tcaixa"><b>' . h(t('Descompte')) . '</b><div>' . h(t('Dte')) . ' ' . h((string)(float)($cab['alb_dto'] ?? 0)) . '<br>' . $m($cab['alb_des'] ?? 0) . '</div></div>'
+     . $caixa('I.V.A.', $col['iva']) . $caixa('R. Equiv.', $col['req']) . '<div class="tcaixa gran"><b>' . h(t('Total')) . '</b><div>' . $m($cab['alb_pts'] ?? 0) . '</div></div></div>';
+  if (!$nou && $albs) echo '<p class="mut">' . h(t('Albarans')) . ': ' . implode(', ', array_map(fn($a) => $bloc ? h($a['alb_serie'] . '-' . $a['alb_num'])   // comptabilitzada: sense enllaç
       : '<a href="albara.php?k=' . h(rawurlencode($a['alb_clave'])) . '&amp;fac=' . h(rawurlencode($k)) . '" title="' . h(t('Modificar l\'albarà: en desar-lo es torna a la factura i es recalcula')) . '">' . h($a['alb_serie'] . '-' . $a['alb_num']) . '</a>', $albs)) . '</p>';
 endif; ?>
 </form>
