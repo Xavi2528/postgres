@@ -229,6 +229,17 @@
   var bl; if ((bl = document.getElementById('bartc'))) bl.addEventListener('click', lupaCli);
   if ((bl = document.getElementById('barts'))) bl.addEventListener('click', function () { window.erpCercaCamp(filaDesti().querySelector('.art'), { tipus: 'articles', titol: form.dataset.msgArts, extra: '&venda=1' }); });   // albarà de venda: només articles de venda
   document.addEventListener('keydown', function (ev) { if (ev.key === 'F3' && document.getElementById('bartc') && !document.querySelector('dialog[open]')) { ev.preventDefault(); lupaCli(); } });
+  // 2.452 (l'usuari: «escribir más rápido»): Enter a Quantitat (o a Devol., Preu, Dte si s'hi ha entrat amb el ratolí)
+  // → es calcula la línia i es va directe al codi de la línia següent (si és l'última, se'n crea una de nova)
+  tbody.addEventListener('keydown', function (ev) {
+    var i = ev.target; if (ev.key !== 'Enter' || ev.ctrlKey || ev.altKey || i.readOnly || !/\b(can|dev|pre|dto)\b/.test(i.className)) return;
+    var tr = i.closest('tr'); if (!tr) return;
+    ev.preventDefault(); ev.stopPropagation();
+    recalcula(tr);
+    var dest = tr.nextElementSibling;
+    if (!dest) { if (!descrFila(tr)) { enfocaArt(tr); return; } afegeixFila(); dest = tbody.lastElementChild; }   // línia buida: no se'n fan més
+    ultimaFila = dest; enfocaArt(dest);
+  });
   // Enter al codi d'article buit (com FACWIN): avís «no hi ha codi» i el cursor no es mou
   if (tbody) tbody.addEventListener('keydown', function (ev) {
     var i = ev.target; if (ev.key !== 'Enter' || !i.classList.contains('art') || i.value.trim() !== '' || i.readOnly) return;
