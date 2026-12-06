@@ -857,4 +857,11 @@ return [
     'Llistat Despeses Botigues' => 'Listado Gastos Tiendas', 'Despeses de les botigues' => 'Gastos de las tiendas', 'Nom subcompta' => 'Nombre subcuenta',
     'També les botigues de baixa' => 'También las tiendas de baja', 'El % ha de ser de 0 a 100.' => 'El % tiene que ser de 0 a 100.', 'Import no vàlid' => 'Importe no válido', 'Subcompta no vàlida' => 'Subcuenta no válida',
     'programa fleca360' => 'programa fleca360',
+    // 2.530 Generar Factures
+    'Fes la factura' => 'Hacer la factura', 'Treure albarans' => 'Quitar albaranes', 'Marca els albarans que vols treure.' => 'Marca los albaranes que quieres quitar.', 'clients' => 'clientes',
+    'No queda cap albarà a la llista.' => 'No queda ningún albarán en la lista.', 'Tria el grup o el client.' => 'Elige el grupo o el cliente.',
+    'Algun albarà de la llista ja no està pendent. Torna a prémer Acceptar.' => 'Algún albarán de la lista ya no está pendiente. Vuelve a pulsar Aceptar.',
+    'Posa les dates i prem Acceptar per veure els albarans pendents.' => 'Pon las fechas y pulsa Aceptar para ver los albaranes pendientes.',
+    'Has canviat els filtres: prem Acceptar per tornar a veure els albarans.' => 'Has cambiado los filtros: pulsa Aceptar para volver a ver los albaranes.',
+    'Es faran %f factures de %a albarans (%i €) amb data %s. És correcte?' => 'Se harán %f facturas de %a albaranes (%i €) con fecha %s. ¿Es correcto?',
 ];

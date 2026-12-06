@@ -340,6 +340,10 @@ input.groc{background:#ffff9c}
 .gfmodes{display:flex;gap:4px;margin-bottom:8px}.gfmodes a{padding:4px 12px;border:1px solid var(--line);border-radius:4px;background:#f3f0ea;color:var(--ink);text-decoration:none}.gfmodes a.on{background:#fff;color:#1d5bb8;font-weight:600}
 .gfcap{gap:6px 24px;margin-bottom:6px}
 .finestra .rej.gflist{flex:1;min-height:150px;max-height:none;background:#fffde7}
+/* 2.530 Generar Factures: Acceptar → llista → tres botons (lletres negres) */
+.gfb{color:#000;background:#f1e3cf;border:1px solid #c9b48f;font-weight:600;padding:8px 18px}.gfb.ok{background:#d9f0d9;border-color:#8fc48f}.gfb.tr{background:#fbe0dc;border-color:#dda49c}
+.gfbots{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}.gfbots b{margin-left:auto}.gfbots[hidden],.gflist[hidden]{display:none}
+.gflist tbody tr{cursor:pointer}.gflist tr.fora td{background:#fbe0dc;text-decoration:line-through}
 /* Llistats de Producció */
 .rs.prod{grid-template-columns:minmax(0,420px) max-content minmax(0,340px)}
 /* Llistat Articles: tot en horitzontal (columnes una al costat de l'altra; baixen només si la finestra és estreta) */
