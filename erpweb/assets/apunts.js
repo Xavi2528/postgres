@@ -196,6 +196,75 @@
   var b; if ((b = document.getElementById('bf8'))) b.addEventListener('click', esborra);
   if ((b = document.getElementById('bins'))) b.addEventListener('click', insereix);
   if ((b = document.getElementById('besb'))) b.addEventListener('click', function () { pregunta(form.dataset.msgEsb).then(function (si) { if (si) document.getElementById('fesb').submit(); }); });
+
+  // ---- 2.512 (l'usuari, foto de FACWIN): finestres de la paperera (Anul·lar apunts) i de la impressora, amb el mateix aspecte que la d'albarans
+  var es = document.documentElement.lang === 'es', T = function (ca, e) { return es ? e : ca; };
+  var lupa = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  function finestraRang(ico, titol, dalt, peu, botons, accio) {
+    var sub = function (n, t) { return '<label>' + t + '<span class="amb"><input name="' + n + '" maxlength="10" autocomplete="off" data-cerca="subctes" data-cerca-titol="' + T('Cercar subcompta', 'Buscar subcuenta') + ' (F2)"><button type="button" class="lupa" data-lupa="' + n + '" title="F2">' + lupa + '</button></span></label>'; };
+    var d = document.createElement('dialog'); d.className = 'dimpnou';
+    d.innerHTML = '<form autocomplete="off"><header><span class="ico">' + ico + '</span><div><b>' + titol + '</b><small>' + T('Sèrie', 'Serie') + ' ' + SER + ' · Esc = ' + T('tancar', 'cerrar') + '</small></div><span class="sp"></span>'
+      + '<button type="button" class="x" data-m="sortir" aria-label="' + T('Tancar', 'Cerrar') + '">✕</button></header><div class="cos">' + dalt
+      + '<section><h4>' + T('Per data', 'Por fecha') + '</h4><div class="par"><label>Inicial<input name="f1" type="date"></label><label>Final<input name="f2" type="date"></label></div></section>'
+      + '<section><h4>' + T('Per apunt', 'Por asiento') + '</h4><div class="par"><label>Inicial<input name="n1" class="n" inputmode="numeric"></label><label>Final<input name="n2" class="n" inputmode="numeric"></label></div></section>'
+      + '<section class="tot"><h4>' + T('Subcompta', 'Subcuenta') + '<small>' + T('en blanc = totes', 'en blanco = todas') + '</small></h4><div class="par">' + sub('c1', 'Inicial') + sub('c2', 'Final') + '</div></section></div>'
+      + '<footer><small>' + peu + '</small><span class="sp"></span><button type="button" class="b" data-m="sortir">' + T('Sortir', 'Salir') + '</button>' + botons + '</footer></form>';
+    document.body.appendChild(d);
+    var fm = d.querySelector('form');
+    d.addEventListener('close', function (ev) { if (ev.target === d) d.remove(); });
+    fm.addEventListener('submit', function (ev) { ev.preventDefault(); });
+    [['n1', 'n2'], ['c1', 'c2']].forEach(function (p) { fm[p[0]].addEventListener('change', function () { if (fm[p[0]].value.trim() && !fm[p[1]].value.trim()) fm[p[1]].value = fm[p[0]].value; }); });   // un de sol: final = inicial
+    d.addEventListener('click', function (ev) {
+      var l = ev.target.closest('button[data-lupa]'); if (l) { window.erpCercaCamp(fm[l.dataset.lupa]); return; }
+      var x = ev.target.closest('button[data-m]'); if (!x) return;
+      if (x.dataset.m === 'sortir') d.close(); else accio(x.dataset.m, fm, d, x);
+    });
+    d.showModal(); return fm;
+  }
+  function avui() { return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+  function teLinies() { return Array.prototype.some.call(tbody.rows, function (tr) { return !buida(tr); }); }
+
+  // Paperera sense cap apunt obert: primer es compten (sense tocar res), es pregunta i després es demana la llave maestra (erp.js)
+  if ((b = document.getElementById('banul'))) b.addEventListener('click', function () {
+    if (teLinies()) { pregunta(T("Primer desa l'apunt que estàs fent o surt-ne.", 'Primero graba el asiento que estás haciendo o sal de él.'), true); return; }
+    var tipus = '<section class="tot"><h4>' + T('Tipus Apunt', 'Tipo de asiento') + '</h4><select name="tip">' + document.getElementById('tip').innerHTML + '</select></section>';
+    var fm = finestraRang('🗑️', T('Anul·lar apunts', 'Anular asientos'), tipus, T('Si poses números, les dates no compten. S\'esborren els apunts sencers.', 'Si pones números, las fechas no cuentan. Se borran los asientos enteros.'),
+      '<button type="button" class="b pri" data-m="ok">✔ ' + T('Acceptar', 'Aceptar') + '</button>', function (m, fm, d, bt) {
+        var envia = function (util, esperats) {
+          var f = new FormData(fm); f.set('util', util); f.set('csrf', form.querySelector('input[name="csrf"]').value); if (esperats != null) f.set('esperats', String(esperats));
+          return fetch('apunts.php?s=' + SER + '&nou=1', { method: 'POST', body: f, credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); })
+            .then(function (j) { if (!j.ok) throw new Error(j.error || 'Error'); return j; });
+        };
+        bt.disabled = true;
+        envia('compta').then(function (j) {
+          var rec = j.rec ? ' ' + T('(%s de recollides de Z no es toquen: es desfan a Tresoreria.)', '(%s de recogidas de Z no se tocan: se deshacen en Tresoreria.)').replace('%s', j.rec) : '';
+          if (!j.n) return pregunta(T('No hi ha cap apunt per esborrar amb aquestes dades.', 'No hay ningún asiento para borrar con estos datos.') + rec, true);
+          return pregunta(T("S'esborraran %n apunts sencers (del %a al %b) i no es poden recuperar. És correcte?", 'Se borrarán %n asientos enteros (del %a al %b) y no se pueden recuperar. ¿Es correcto?')
+            .replace('%n', j.n).replace('%a', j.pri).replace('%b', j.dar) + rec).then(function (si) {
+              if (!si) return;
+              return envia('esborrar_rang', j.n).then(function (k) { location = U + 'nou=1&esborrats=' + k.n; });
+            });
+        }).catch(function (e) { return pregunta(e.message, true); }).then(function () { bt.disabled = false; });
+      });
+    fm.tip.selectedIndex = 0; fm.f1.value = avui(); fm.f2.value = avui(); fm.tip.focus();
+  });
+
+  // Impressora: el Llibre Diari (comptes_imp.php) de l'apunt obert o d'apunt a apunt, de data a data i per subcompta
+  if ((b = document.getElementById('bapimp'))) b.addEventListener('click', function () {
+    var titol = T('Imprimir apunts', 'Imprimir asientos');
+    var fm = finestraRang('🖨️', titol, '', T("En blanc = sense límit. S'imprimeix el que està desat.", 'En blanco = sin límite. Se imprime lo que está grabado.'),
+      '<button type="button" class="b" data-m="pant">🖥️ Pantalla</button><button type="button" class="b pri" data-m="imp">🖨️ ' + T('Impressora', 'Impresora') + '</button>', function (m, fm, d) {
+        var p = new URLSearchParams({ m: 'diari', ser: SER, regul: '1' });
+        [['f1', 'des'], ['f2', 'fin'], ['n1', 'ap_i'], ['n2', 'ap_f'], ['c1', 'cta_i'], ['c2', 'cta_f']].forEach(function (c) { var v = fm[c[0]].value.trim(); if (v) p.set(c[1], v); });
+        if (![].some.call(['f1', 'f2', 'n1', 'n2', 'c1', 'c2'], function (c) { return fm[c].value.trim(); })) { pregunta(T('Posa un número, una data o una subcompta.', 'Pon un número, una fecha o una subcuenta.'), true).then(function () { fm.n1.focus(); }); return; }
+        if (m === 'imp') p.set('imprimir', '1');
+        var url = 'comptes_imp.php?' + p.toString(); d.close();
+        if (m === 'imp' && window.F360imp && F360imp.marc && F360imp.marc(url)) return;
+        var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = url; a.dataset.titol = titol; document.body.appendChild(a); a.click(); a.remove();
+      });
+    if (form.dataset.num) { fm.n1.value = fm.n2.value = form.dataset.num; fm.f1.value = fm.f2.value = fec.defaultValue || fec.value; }
+    fm.n1.focus(); fm.n1.select();
+  });
   descuadre();
   if (form.dataset.pred === '1') { panPred.hidden = false; fec.focus(); }
 })();

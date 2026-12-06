@@ -5,6 +5,7 @@
 //   Esc: pregunta si és correcte, desa i passa a un apunt nou. L'apunt ha de quadrar (deure = haver).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
+require_once __DIR__ . '/inc/comptabilitat.php';
 require_login();
 $any = any_actual();
 $n = (int)($_GET['n'] ?? 0); $nou = isset($_GET['nou']) || !$n; $pred = isset($_GET['pred']);
@@ -15,11 +16,48 @@ $ser = (veu_serie() && strtoupper((string)($_GET['s'] ?? 'A')) === 'B') ? 'B' : 
 $msg = ''; $err = '';
 $NUM = fn($v) => (float)str_replace(',', '.', trim((string)$v));
 
-// ---- Esborrar l'apunt ----
+// ---- 2.512 (l'usuari, foto de FACWIN «Anul·lar Apunt», BorraApunt.pas): la paperera sense cap apunt obert esborra per tipus i per número
+//      (els dos números) o, si no n'hi ha, per data; opcionalment només els que tenen alguna línia entre dues subcomptes. S'esborra l'apunt SENCER.
+//      util=compta: quants n'hi ha (no toca res) · util=esborrar_rang: els esborra (llave maestra a csrf_check).
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array($_POST['util'] ?? '', ['compta', 'esborrar_rang'], true)) {
+    csrf_check();
+    try {
+        $P = fn($c) => trim((string)($_POST[$c] ?? ''));
+        $w = '`any` = ? AND lin_ser = ? AND lin_tip = ?'; $p = [$any, $ser, (int)$P('tip')];
+        $n1 = $P('n1'); $n2 = $P('n2'); if ($n1 === '') $n1 = $n2; if ($n2 === '') $n2 = $n1;
+        if ($n1 !== '') {
+            if (!ctype_digit($n1) || !ctype_digit($n2)) throw new RuntimeException(t('El número d\'apunt no és correcte.'));
+            $w .= ' AND lin_doc BETWEEN ? AND ?'; array_push($p, (int)$n1, (int)$n2); $txt = "apunts $n1-$n2";
+        } else {
+            $f1 = $P('f1'); $f2 = $P('f2');
+            foreach ([$f1, $f2] as $f) if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) throw new RuntimeException(t('Posa els números d\'apunt o les dues dates.'));
+            $w .= ' AND lin_fec BETWEEN ? AND ?'; array_push($p, $f1, $f2); $txt = "dates $f1 a $f2";
+        }
+        $c1 = $P('c1'); $c2 = $P('c2'); if ($c1 === '') $c1 = $c2; if ($c2 === '') $c2 = $c1;
+        if ($c1 !== '') { $w .= ' AND lin_cta BETWEEN ? AND ?'; array_push($p, $c1, $c2); $txt .= " · subcomptes $c1-$c2"; }
+        $rec = cont_apunts_recollida($any);
+        $fer = $_POST['util'] === 'esborrar_rang';
+        if ($fer) db()->beginTransaction();
+        $tots = array_map('strval', array_column(q("SELECT lin_clave, MIN(lin_doc) d FROM diario WHERE $w GROUP BY lin_clave ORDER BY d" . ($fer ? ' FOR UPDATE' : ''), $p), 'lin_clave'));
+        $claus = array_values(array_filter($tots, fn($k) => !isset($rec[$k])));
+        if (!$fer) json_out(['ok' => true, 'n' => count($claus), 'rec' => count($tots) - count($claus), 'pri' => $claus[0] ?? '', 'dar' => $claus ? end($claus) : '']);
+        if (count($claus) !== (int)$P('esperats')) throw new RuntimeException(t('Els apunts han canviat mentrestant: no s\'ha esborrat res. Torna-ho a provar.'));
+        cont_esborrar_apunts($any, $claus);
+        db()->commit();
+        registre('apunts_esborrats', count($claus) . " · sèrie $ser · exercici $any · tipus " . (int)$P('tip') . " · $txt · " . implode(' ', $claus));
+        json_out(['ok' => true, 'n' => count($claus)]);
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb apunts rang: ' . $e->getMessage()); json_out(['ok' => false, 'error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()]); }
+}
+// ---- Esborrar l'apunt ---- (2.512: com FACWIN, la factura o el venciment de l'apunt torna a quedar pendent de comptabilitzar)
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 'esborrar') {
     csrf_check();
-    try { ex("DELETE FROM diario WHERE `any` = ? AND lin_clave = ?", [$any, $ser . $n]); header("Location: apunts.php?s=$ser&nou=1&esborrat=" . $n); exit; }
-    catch (Throwable $e) { error_log('erpweb apunts: ' . $e->getMessage()); $err = motivo_bd($e); }
+    try {
+        $z = cont_apunts_recollida($any)[$ser . $n] ?? null;
+        if ($z !== null) throw new RuntimeException(sprintf(t('Aquest apunt és de la recollida de la Z %d: desfés la recollida a Tresoreria.'), $z));
+        db()->beginTransaction(); cont_esborrar_apunts($any, [$ser . $n]); db()->commit();
+        registre('apunt_esborrat', "apunt $ser$n · exercici $any");
+        header("Location: apunts.php?s=$ser&nou=1&esborrat=" . $n); exit;
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb apunts: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 // ---- Desar ----
 elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -67,7 +105,8 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb apunts: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 if (isset($_GET['desat'])) $msg = t('Apunt desat') . ': ' . (int)$_GET['desat'] . '.';
-if (isset($_GET['esborrat'])) $msg = t('Apunt esborrat') . ': ' . (int)$_GET['esborrat'] . '.';
+if (isset($_GET['esborrats'])) $msg = t('Apunts esborrats') . ': ' . (int)$_GET['esborrats'] . '.';
+if (isset($_GET['esborrat']))$msg = t('Apunt esborrat') . ': ' . (int)$_GET['esborrat'] . '.';
 
 $lin = $nou ? [] : q("SELECT * FROM diario WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $ser . $n]);
 if (!$nou && !$lin) { $err = $err ?: t('Aquest apunt no existeix.'); }
@@ -85,7 +124,7 @@ head("Entrada d'Apunts");
 $avis = ($msg ? '<span class="okmsg" role="status">' . h($msg) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra("Entrada d'Apunts", 'apunt', array_merge(veu_serie() ? [['txt', 'Sèrie ' . $ser . ' (F9)', 'id:bser'], '|'] : [], [   // 1.65: F9 canvia de sèrie
     ['calendari', 'Ordenar'], ['nou', 'Banc'], ['obrir', 'Copiar'], ['mes', 'Inserir línia (Ins)', 'id:bins'], ['menys', 'Esborrar línia (F8)', 'id:bf8'], '|',
-    ['imprimir', 'Imprimir'], ['esborrar', "Esborrar l'apunt", $nou ? null : 'id:besb'], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], '|',
+    ['imprimir', 'Imprimir', 'id:bapimp'], ['esborrar', $nou ? 'Anul·lar apunts' : "Esborrar l'apunt", $nou ? 'id:banul' : 'id:besb'], ['desar', 'Desar (Ctrl+S)', 'submit:desar'], '|',
     ['primer', 'Primer apunt', $navUrl($nav['pri'] ?? null)], ['ant', 'Apunt anterior', $navUrl($nav['ant'] ?? null)], ['seg', 'Apunt següent', $navUrl($nav['seg'] ?? null)], ['darrer', 'Darrer apunt', $navUrl($nav['dar'] ?? null)],
     ['cercar', 'Cercar apunt (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ]), $avis);

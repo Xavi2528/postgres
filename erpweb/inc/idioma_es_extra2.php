@@ -1026,4 +1026,9 @@ return [
     // 2.492 Comparativa de caixa
     'Comparativa de caixa' => 'Comparativa de caja', 'Comparar amb' => 'Comparar con', 'setmanes' => 'semanas',
     'Pantalla dia a dia: 1 = el mateix dia de la setmana passada. 4 o 6 = la mitjana dels últims 4 o 6 mateixos dies de la setmana (per exemple, els últims 4 dilluns), fins a la mateixa hora.' => 'Pantalla día a día: 1 = el mismo día de la semana pasada. 4 o 6 = la media de los últimos 4 o 6 mismos días de la semana (por ejemplo, los últimos 4 lunes), hasta la misma hora.',
+    // 2.512 Apunts: anul·lar i imprimir
+    'Anul·lar apunts' => 'Anular asientos', 'Apunts esborrats' => 'Asientos borrados', 'El número d\'apunt no és correcte.' => 'El número de asiento no es correcto.',
+    'Posa els números d\'apunt o les dues dates.' => 'Pon los números de asiento o las dos fechas.',
+    'Els apunts han canviat mentrestant: no s\'ha esborrat res. Torna-ho a provar.' => 'Los asientos han cambiado mientras tanto: no se ha borrado nada. Vuelve a probarlo.',
+    'Aquest apunt és de la recollida de la Z %d: desfés la recollida a Tresoreria.' => 'Este asiento es de la recogida de la Z %d: deshaz la recogida en Tresoreria.',
 ];

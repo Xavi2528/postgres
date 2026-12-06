@@ -14,6 +14,33 @@ declare(strict_types=1);
 /** Esborra l'assentament d'un document (lin_tras). */
 function cont_esborrar(int $any, string $tras): void { ex('DELETE FROM diario WHERE `any` = ? AND lin_tras = ?', [$any, $tras]); }
 
+/** 2.512: apunts que vénen d'una recollida de Z (Tresoreria): clau de l'apunt => núm. de Z. No s'esborren des d'Apunts: s'ha de desfer la recollida
+ *  (si no, la Z quedaria recollida sense apunt i, en desfer-la, s'esborraria un altre apunt que hagués agafat el mateix número). */
+function cont_apunts_recollida(int $any): array {
+    if (!q1("SHOW TABLES LIKE 'tres_rec'")) return [];
+    $r = []; foreach (q('SELECT diari_doc, num_z FROM tres_rec WHERE diari_any = ? AND COALESCE(diari_doc, 0) > 0', [$any]) as $x) $r['A' . (int)$x['diari_doc']] = (int)$x['num_z'];
+    return $r;
+}
+/** 2.512 (FACWIN DesmarcaFra + esborrar): esborra apunts sencers i deixa el seu document pendent de comptabilitzar: factures (0/ rebuda, 3/ emesa)
+ *  sense alb_cont; venciments passats per FACWIN (1/ pagament, 2/ cobrament) tornen a previsió. S'ha de cridar dins d'una transacció. */
+function cont_esborrar_apunts(int $any, array $claus): void {
+    foreach ($claus as $clau) {
+        $tras = array_column(q("SELECT DISTINCT lin_tras FROM diario WHERE `any` = ? AND lin_clave = ? AND COALESCE(lin_tras, '') <> ''", [$any, $clau]), 'lin_tras');
+        ex('DELETE FROM diario WHERE `any` = ? AND lin_clave = ?', [$any, $clau]);
+        foreach ($tras as $tr) {
+            $tr = (string)$tr;
+            if (preg_match('~^([12])/(.+)-(\d{4})$~', $tr, $m)) {
+                $tb = $m[1] === '1' ? 'facrem' : 'facrec';
+                ex("UPDATE `$tb` SET alb_cont = NULL, alb_cta = '', alb_anyt = alb_any WHERE alb_clave = ? AND alb_any = ? AND COALESCE(alb_cont, '') <> ''", [$m[2], (int)$m[3]]);
+            } elseif (preg_match('~^([03])/([^-]+)~', $tr, $m)) {
+                if (q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, $m[1] . '/' . $m[2], $m[1] . '/' . $m[2] . '-%'])) continue;   // encara en té un altre
+                $tb = $m[1] === '0' ? 'facmc' : 'faccabc';
+                ex("UPDATE `$tb` SET alb_cont = NULL WHERE `any` = ? AND alb_clave = ?", [$any, $m[2]]);
+            }
+        }
+    }
+}
+
 /** Comptabilitza (o torna a comptabilitzar) una factura rebuda. Torna '' si ha anat bé o el motiu pel qual no s'ha fet (avís per a l'usuari). */
 function cont_factura_rebuda(int $any, string $k): string {
     $f = q1('SELECT * FROM facmc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
