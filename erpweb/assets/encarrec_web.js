@@ -171,7 +171,7 @@
       nom: $('nom').value, tel: $('tel').value, email: $('email').value.trim(), obs: $('obs').value, web: $('web').value, paga: est.paga, lin: Object.keys(est.q).map(function (k) { return [+k, est.q[k]]; })})})
       .then(function (r) { return r.json(); }).then(function (d) {
         if (d.error) { err(d.error); b.disabled = false; carrega(est.dia); return; }
-        final(d, !!(C.prova || d.prova));
+        recorda(); final(d, !!(C.prova || d.prova));
       }).catch(function () { err('Sense connexió. Torna-ho a provar.'); b.disabled = false; });
   }
   function final(d, demo) {
@@ -214,7 +214,7 @@
       Array.prototype.forEach.call(document.querySelectorAll('header [data-sortir]'), function (b) { b.hidden = true; });
       if (motiu === 'temps') { $('adeui').textContent = '⏰'; $('adeut').textContent = 'Han passat ' + MINUTS + ' minuts i l\'encàrrec s\'ha anul·lat'; }
       // 2.493 (l'usuari: «si has confirmat l'encàrrec, al fer sortir un rètol de moltes gràcies pel teu encàrrec»)
-      if (motiu === 'fet') { $('adeui').textContent = '🙏'; $('adeut').textContent = 'Moltes gràcies pel teu encàrrec!'; $('adeup').textContent = 'Et l\'esperem a la botiga. Ja pots tancar aquesta pàgina.'; $('tornar').textContent = '🥐 Fer un altre encàrrec'; }
+      if (motiu === 'fet') { $('adeui').textContent = '🙏'; $('adeut').textContent = 'Moltes gràcies pel teu encàrrec' + ($('nom').value.trim() ? ', ' + $('nom').value.trim().split(' ')[0] : '') + '!'; $('adeup').textContent = 'Et l\'esperem a la botiga. Ja pots tancar aquesta pàgina.'; $('tornar').textContent = '🥐 Fer un altre encàrrec'; }
       $('adeu').hidden = false; window.scrollTo(0, 0);
     }, 250);
   }
@@ -231,6 +231,21 @@
   // 15 minuts des que s'obre la pàgina; amb el mòbil adormit el setTimeout s'atura, per això també es mira l'hora en tornar
   var inici = Date.now(), rel = setTimeout(function () { if (!fet()) tanca('temps'); }, MINUTS * 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !tancada && !fet() && Date.now() - inici >= MINUTS * 60000) tanca('temps'); });
+
+  // ---- 2.494 (l'usuari: «fes una fitxa de client, nom i telèfon, a la web, per saludar») ----
+  // la fitxa es grava a l'Oficina (web_cli); aquest mòbil recorda nom, telèfon i email per saludar i omplir-los la propera vegada.
+  // No es busca el nom pel telèfon al servidor: ningú no pot veure el nom d'un altre escrivint-ne el telèfon.
+  var CLAU = 'f360enc_cli';
+  function recorda() { try { localStorage.setItem(CLAU, JSON.stringify({nom: $('nom').value.trim(), tel: $('tel').value.trim(), email: $('email').value.trim()})); } catch (e) {} }
+  function client() { try { var x = JSON.parse(localStorage.getItem(CLAU) || 'null'); return x && x.nom ? x : null; } catch (e) { return null; } }
+  (function () {
+    var cl = client(), s1 = document.querySelector('section.pas[data-p="1"]'); if (!cl || !s1) return;
+    $('nom').value = cl.nom || ''; $('tel').value = cl.tel || ''; $('email').value = cl.email || '';
+    var nom1 = String(cl.nom).split(' ')[0];
+    s1.insertAdjacentHTML('afterbegin', '<div class="hola" id="hola"><span class="ic">👋</span><div><b>Hola, ' + esc(nom1) + '!</b><br>Quina alegria tornar-te a veure.</div>'
+      + '<button type="button" class="nosoc" id="nosoc">No sóc ' + esc(nom1) + '</button></div>');
+    $('nosoc').onclick = function () { try { localStorage.removeItem(CLAU); } catch (e) {} $('nom').value = $('tel').value = $('email').value = ''; $('hola').remove(); };
+  })();
 
   carrega('', function () { pintaBots(); ves(est.bot && C.bot ? 2 : 1); });
 })();

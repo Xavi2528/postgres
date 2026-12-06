@@ -149,6 +149,8 @@ $noms = []; try { foreach (q('SELECT a.art_cod, a.art_des FROM web_art w JOIN ar
 $encs = [];
 try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc ORDER BY w.id DESC LIMIT 100"); } catch (Throwable $e) {}
 // 2.491: encàrrecs que el client no va acabar (15 minuts o Sortir)
+// 2.494: fitxes dels clients de la web (un per telèfon)
+$clis = []; try { $clis = q('SELECT * FROM web_cli ORDER BY ultim DESC LIMIT 300'); } catch (Throwable $e) {}
 $falls = []; try { $falls = q('SELECT * FROM web_fall ORDER BY id DESC LIMIT 100'); } catch (Throwable $e) {}
 $host = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs';
 $diades = bwp_diades();
@@ -338,6 +340,17 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
     <td><?= !$e['pagat'] && !$nul ? '<button class="bt" name="pagat" value="' . (int)$e['id'] . '" onclick="return confirm(\'Has vist el Bizum de ' . h(bw_e2((float)$e['total'])) . ' € amb el concepte ENC ' . (int)$e['tienda'] . '-' . (int)$e['tpv_doc'] . '?\')">💶 Bizum rebut</button>' : '' ?></td></tr>
   <?php endforeach; if (!$encs) echo '<tr><td colspan="9" class="mut">Encara no n\'hi ha cap.</td></tr>'; ?>
   </tbody></table></div></form>
+ </div>
+
+ <div class="bwc"><h3>👤 Clients de la web <span class="mut">(fitxa per telèfon, es fa sola amb cada encàrrec · el mòbil del client el saluda pel nom)</span></h3>
+  <p><input type="search" id="clicerca" placeholder="🔍 Nom o telèfon" style="width:26ch" oninput="var v=this.value.toLowerCase();document.querySelectorAll('#clitaula tbody tr[data-c]').forEach(function(r){r.hidden=v&&r.dataset.c.indexOf(v)<0})"> <span class="mut"><?= count($clis) ?> clients</span></p>
+  <div class="scroll"><table id="clitaula"><thead><tr><th>Nom</th><th>Telèfon</th><th>Email</th><th class="n">Encàrrecs</th><th class="n">Total</th><th>Primer</th><th>Últim</th><th>Botiga</th></tr></thead><tbody>
+  <?php foreach ($clis as $x): ?>
+   <tr data-c="<?= h(mb_strtolower((string)$x['nom'] . ' ' . $x['tel'])) ?>"><td><b><?= h((string)$x['nom']) ?></b></td><td><?= h(trim(chunk_split((string)$x['tel'], 3, ' '))) ?></td><td><?= h((string)($x['email'] ?? '')) ?></td>
+    <td class="n"><?= (int)$x['n'] ?></td><td class="n"><?= bw_e2((float)$x['total']) ?></td><td><?= h(date('d/m/Y', strtotime((string)$x['primer']))) ?></td><td><?= h(date('d/m/Y', strtotime((string)$x['ultim']))) ?></td>
+    <td><?= $x['botiga'] ? h((int)$x['botiga'] . ' · ' . ($totes[(int)$x['botiga']] ?? '')) : '' ?></td></tr>
+  <?php endforeach; if (!$clis) echo '<tr><td colspan="8" class="mut">Encara no n\'hi ha cap: surten quan fan el primer encàrrec.</td></tr>'; ?>
+  </tbody></table></div>
  </div>
 
  <div class="bwc"><h3>⏰ Encàrrecs fallits <span class="mut">(el client no el va acabar: 15 minuts o Sortir · també a l'Activitat)</span></h3>

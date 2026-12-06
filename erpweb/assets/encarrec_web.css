@@ -130,3 +130,7 @@ header .bsortir{margin-left:auto;flex:0 0 auto}
 .dsortir .bb{display:flex;gap:10px}.dsortir .bb button{flex:1;padding:15px 8px;border-radius:14px;font:800 17px system-ui,sans-serif;cursor:pointer;color:#000}
 .dsortir .si{background:#ffe9e6;border:2px solid #b3261e}.dsortir .no{background:#e8f5e9;border:2px solid #2f8a3e}
 .adeu{text-align:center;padding:40px 18px;max-width:420px;margin:0 auto}.adeu[hidden]{display:none}.adeu h2{margin:10px 0 6px}.adeu p{margin:0 0 20px}
+/* 2.494: salutació al client que torna (el mòbil el recorda) */
+.hola{display:flex;align-items:center;gap:10px;background:#e8f5e9;border:2px solid #2f8a3e;border-radius:14px;padding:10px 12px;margin:4px 0 12px;color:#000;font-size:16px}
+.hola .ic{font-size:34px;line-height:1}.hola div{flex:1}
+.hola .nosoc{flex:0 0 auto;border:1px solid #777;background:#fff;color:#000;border-radius:10px;padding:7px 9px;font:600 13px system-ui,sans-serif;cursor:pointer}
