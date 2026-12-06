@@ -723,4 +723,16 @@ document.addEventListener('DOMContentLoaded', function () {
 <div id="esbM" class="nrep" hidden><form autocomplete="off"><b id="esbTit"></b><p id="esbTx"></p>
  <input type="text" class="pwd" id="esbIn" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:14em;font-size:18px">
  <p><button type="submit">✔ <?= h(t('Continuar')) ?></button> <button type="button" class="sec" id="esbNo"><?= h(t('Cancel·lar')) ?></button></p></form></div>
-<?php finestra_fi(); foot();
+<?php if (!$entF): ?>
+<script>
+// 2.487 (l'usuari: «a Terminal és Desar i sortir o Sortir sense desar»): la ✔ Acceptar fa el mateix que Sortir: pregunta i, si es desa bé, surt
+window.addEventListener('load', function () {
+  var b = document.querySelector('.finestra .feines button.fb[name="desar"][form="fitxa"]'), s = document.querySelector('.finestra .feines a.fsortir');
+  if (!b || !s) return;
+  b.addEventListener('click', function (ev) {
+    if (b.dataset.directe) return;   // la resposta «Desar i sortir» (o Ctrl+S): desa
+    ev.preventDefault(); ev.stopImmediatePropagation(); s.click();
+  }, true);
+});
+</script>
+<?php endif; finestra_fi(); foot();

@@ -259,7 +259,8 @@
       var d = document.createElement('dialog'); d.className = 'dpregunta';
       d.innerHTML = '<p></p><div class="botons"><button type="button" class="si"></button><button type="button" class="no sec"></button></div>';
       d.querySelector('p').textContent = acceptar ? (es ? '¿Quieres grabar los cambios?' : 'Vols desar els canvis?') : (es ? '¿Quieres grabar los cambios antes de salir?' : 'Vols desar els canvis abans de sortir?');
-      d.querySelector('.si').textContent = es ? 'Grabar' : 'Desar';
+      // 2.487 (l'usuari: «és Desar i sortir o Sortir sense desar»)
+      d.querySelector('.si').textContent = acceptar ? (es ? 'Grabar' : 'Desar') : (es ? 'Grabar y salir' : 'Desar i sortir');
       d.querySelector('.no').textContent = acceptar ? (es ? 'No grabar' : 'No desar') : (es ? 'Salir sin grabar' : 'Sortir sense desar');
       var fet = false; function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
       d.querySelector('.si').addEventListener('click', function () { fi('desar'); });
