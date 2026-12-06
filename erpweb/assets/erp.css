@@ -1027,3 +1027,9 @@ dialog.dimpnou footer .b:hover{background:#eef3fb}
 dialog.dimpnou footer .b.pri{background:#dbe8ff;border-color:#7da2e0}
 dialog.dimpnou footer .b.pri:hover{background:#c9dcff}
 @media (max-width:620px){dialog.dimpnou .cos{grid-template-columns:1fr}dialog.dimpnou footer{flex-wrap:wrap}dialog.dimpnou footer small{max-width:none;width:100%}}
+/* 2.454: dates dd/mm/aa escrites + botó calendari (erp.js); l'input date queda amagat però dins de la pàgina (el calendari s'hi obre) */
+.dtw{display:inline-flex;align-items:center;position:relative;vertical-align:middle;white-space:nowrap}
+input.dtx{width:10.5ch!important;min-width:10.5ch;font-variant-numeric:tabular-nums}
+.dtcal{border:0;background:none;cursor:pointer;padding:0 3px;margin:0;font-size:15px;line-height:1;color:#000}
+.dtcal:disabled{opacity:.35;cursor:default}
+input.dtamagat{position:absolute!important;left:0;bottom:0;width:1px!important;min-width:0!important;height:1px!important;opacity:0;pointer-events:none;border:0!important;padding:0!important;margin:0!important}

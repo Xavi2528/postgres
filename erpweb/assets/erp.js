@@ -859,3 +859,82 @@
     c.addEventListener('click', function () { clearTimeout(tm); c.classList.remove('obre'); });
   });
 })();
+
+// ---- 2.454 (l'usuari): DATES. Es poden ESCRIURE com dd/mm/aa (l'any amb 2 xifres; també ddmmaa, dd/mm = aquest any, dd/mm/aaaa)
+//      o obrir el CALENDARI amb el ratolí (botó 📅). Cada <input type="date"> queda amagat (porta el valor aaaa-mm-dd al formulari i
+//      als programes de cada pantalla) i al seu lloc hi ha un camp de text dd/mm/aa. Val també per als camps que es creen després.
+(function () {
+  'use strict';
+  var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  if (!desc || !desc.set) return;
+  var es = document.documentElement.lang === 'es';
+  function aTxt(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1].slice(2) : ''; }
+  function dos(n) { return (n < 10 ? '0' : '') + n; }
+  // text escrit → aaaa-mm-dd ('' si és buit, null si no és una data bona)
+  function aIso(t) {
+    t = String(t || '').trim(); if (!t) return '';
+    var p = t.split(/[\/\-\.\s,]+/).filter(Boolean);
+    if (p.length === 1 && /^(\d{4}|\d{6}|\d{8})$/.test(p[0])) { var s = p[0]; p = [s.slice(0, 2), s.slice(2, 4)]; if (s.length > 4) p.push(s.slice(4)); }
+    if (p.length < 1 || p.length > 3 || p.some(function (x) { return !/^\d+$/.test(x); })) return null;
+    var avui = new Date(), d = +p[0], m = p.length > 1 ? +p[1] : avui.getMonth() + 1, a = p.length > 2 ? +p[2] : avui.getFullYear();
+    if (p.length > 2 && p[2].length <= 2) a += 2000;
+    if (p.length > 2 && p[2].length === 3) return null;
+    var dt = new Date(a, m - 1, d);
+    if (dt.getFullYear() !== a || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return a + '-' + dos(m) + '-' + dos(d);
+  }
+  function avisa(txt, fet) { if (window.erpPregunta) window.erpPregunta(txt, true).then(fet); else { alert(txt); fet(); } }
+  function millora(el) {
+    if (el.__dtx || el.type !== 'date') return; el.__dtx = 1;
+    var tx = document.createElement('input');
+    tx.type = 'text'; tx.className = 'dtx ' + el.className; tx.autocomplete = 'off'; tx.spellcheck = false;
+    tx.setAttribute('inputmode', 'numeric'); tx.placeholder = 'dd/mm/aa'; tx.maxLength = 10;
+    tx.title = el.title || (es ? 'Escribe la fecha dd/mm/aa o abre el calendario' : 'Escriu la data dd/mm/aa o obre el calendari');
+    tx.value = aTxt(el.value); tx.readOnly = el.readOnly; tx.disabled = el.disabled;
+    if (el.required) { tx.required = true; el.required = false; }
+    if (el.getAttribute('aria-label')) tx.setAttribute('aria-label', el.getAttribute('aria-label'));
+    var w = document.createElement('span'); w.className = 'dtw';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'dtcal'; b.tabIndex = -1; b.textContent = '📅';
+    b.title = es ? 'Calendario' : 'Calendari'; b.disabled = el.readOnly || el.disabled;
+    el.parentNode.insertBefore(w, el); w.appendChild(tx); w.appendChild(b); w.appendChild(el);
+    el.tabIndex = -1; el.classList.add('dtamagat'); el.setAttribute('aria-hidden', 'true');
+    // el valor que posen els programes (el.value = ...) també es veu al text
+    Object.defineProperty(el, 'value', { configurable: true, get: function () { return desc.get.call(el); }, set: function (v) { desc.set.call(el, v); tx.value = aTxt(desc.get.call(el)); } });
+    el.focus = function () { tx.focus(); tx.select(); };
+    var posa = function (iso) {
+      if (iso === desc.get.call(el)) { tx.value = aTxt(iso); return; }
+      desc.set.call(el, iso); tx.value = aTxt(iso);
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    var avisant = false;
+    var confirma = function () {
+      if (avisant) return false;
+      var iso = aIso(tx.value);
+      if (iso === null) { avisant = true; var vell = desc.get.call(el); tx.value = aTxt(vell);   // torna la data d'abans (el canvi en perdre el focus ja no torna a avisar)
+        avisa(es ? 'Fecha incorrecta. Escríbela así: dd/mm/aa' : 'Data incorrecta. Escriu-la així: dd/mm/aa', function () { avisant = false; tx.focus(); tx.select(); }); return false; }
+      posa(iso); return true;
+    };
+    tx.addEventListener('change', confirma);
+    // Enter: es valida abans que la pantalla passi al camp següent (Enter = camp següent, erp.js)
+    tx.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { if (!confirma()) { ev.preventDefault(); ev.stopImmediatePropagation(); } }
+      else if (ev.key === 'F4' || (ev.altKey && ev.key === 'ArrowDown')) { ev.preventDefault(); obre(); }
+    });
+    tx.addEventListener('focus', function () { tx.select(); });
+    el.addEventListener('change', function () { tx.value = aTxt(desc.get.call(el)); });   // triada al calendari
+    var obre = function () { if (tx.readOnly || tx.disabled) return; try { el.showPicker(); } catch (e) { desc.get.call(el); } };
+    b.addEventListener('click', obre);
+    if (el.autofocus || document.activeElement === el) { tx.autofocus = true; setTimeout(function () { tx.focus(); tx.select(); }, 0); }
+    // readonly/disabled canviats després pels programes
+    new MutationObserver(function () { tx.readOnly = el.readOnly; tx.disabled = el.disabled; b.disabled = el.readOnly || el.disabled; }).observe(el, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
+  }
+  function tots(arrel) { if (arrel.querySelectorAll) arrel.querySelectorAll('input[type="date"]').forEach(millora); if (arrel.matches && arrel.matches('input[type="date"]')) millora(arrel); }
+  function inicia() {
+    if (!document.body || document.body.classList.contains('entrar')) return;
+    if (window.matchMedia && matchMedia('(hover:none) and (pointer:coarse)').matches) return;   // tauletes i mòbils (sense ratolí): el calendari del sistema
+    tots(document);
+    new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && !(n.classList && n.classList.contains('dtw'))) tots(n); }); }); })
+      .observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicia); else inicia();
+})();
