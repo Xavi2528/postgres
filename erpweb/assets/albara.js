@@ -21,10 +21,33 @@
     if (!q('can')) return;
     var imp = (num(q('can').value) - num(q('dev').value)) * num(q('pre').value) * (1 - num(q('dto').value) / 100);
     q('imp').textContent = (q('art').value || q('des').value) ? fix(imp, 2) : '';
-    var t = 0; tbody.querySelectorAll('td.imp').forEach(function (td) { t += num(td.textContent); });
-    var p = document.getElementById('provisional'); if (!p) { p = document.createElement('p'); p.id = 'provisional'; p.className = 'mut'; document.getElementById('totals').after(p); }
-    p.textContent = (form.dataset.msgSuma || 'Suma de línies (abans de desar):') + ' ' + fix(t, 2).replace('.', ',') + ' €';
+    totals();
   }
+  // 2.456 (l'usuari: «al hacer intro no calcula el albarán; siempre que nos movamos ha de recalcular»): els TOTALS de baix
+  // (Total Brut, Base Imp., Descompte, IVA, Total) es recalculen a la pantalla a cada canvi, igual que el servidor (inc/albara.php alb_totals)
+  function r2(n) { return Math.round((n + (n >= 0 ? 1e-9 : -1e-9)) * 100) / 100; }
+  function eur(n) { var s = Math.abs(n).toFixed(2).split('.'); return (n < 0 ? '-' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + s[1]; }
+  function totals() {
+    var caixes = document.querySelectorAll('#totals .tcaixa > div'); if (caixes.length < 6 || !tbody) return;
+    var per = {}, tip = form.dataset.tip || 'T', dtoG = num(form.alb_dto ? form.alb_dto.value : 0);
+    tbody.querySelectorAll('tr').forEach(function (tr) {
+      var a = tr.querySelector('.art'), d = tr.querySelector('.des'), c = tr.querySelector('.can'); if (!c || !((a && a.value.trim()) || (d && d.value.trim()))) return;
+      var imp = r2((num(c.value) - num(tr.querySelector('.dev').value)) * num(tr.querySelector('.pre').value) * (1 - num(tr.querySelector('.dto').value) / 100));
+      var iva = String(num(tr.querySelector('.iva').value)); per[iva] = (per[iva] || 0) + imp;
+    });
+    var ivas = Object.keys(per).sort(function (x, y) { return +x - +y; }), col = { brut: [], base: [], iva: [], req: [] }, total = 0, des = 0;
+    ivas.forEach(function (iv) {
+      var brut = per[iv], dsc = r2(brut * dtoG / 100), bd = brut - dsc, t = +iv, base, quota, tot;
+      if (tip === 'F') { base = r2(bd); quota = r2(base * t / 100); tot = base + quota; } else { base = r2(bd / (1 + t / 100)); quota = r2(bd - base); tot = bd; }
+      if (r2(brut) === 0) { total += tot; des += dsc; return; }
+      col.brut.push(eur(r2(brut))); col.base.push(eur(base)); col.iva.push('<small>' + t + '%</small> ' + eur(quota)); col.req.push('<small>0%</small> 0,00');
+      total += tot; des += dsc;
+    });
+    var posa = function (i, v) { caixes[i].innerHTML = v.length ? v.join('<br>') : '0,00'; };
+    posa(0, col.brut); posa(1, col.base); caixes[2].textContent = eur(r2(des)); posa(3, col.iva); posa(4, col.req); caixes[5].textContent = eur(r2(total));
+    var p = document.getElementById('provisional'); if (p) p.remove();
+  }
+  if (form.alb_dto) form.alb_dto.addEventListener('input', totals);
   function novaFila() { return plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']'); }
   function afegeixFila() { if (plantilla) tbody.insertAdjacentHTML('beforeend', novaFila()); }
 
