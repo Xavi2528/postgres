@@ -857,6 +857,10 @@ return [
     'Llistat Despeses Botigues' => 'Listado Gastos Tiendas', 'Despeses de les botigues' => 'Gastos de las tiendas', 'Nom subcompta' => 'Nombre subcuenta',
     'També les botigues de baixa' => 'También las tiendas de baja', 'El % ha de ser de 0 a 100.' => 'El % tiene que ser de 0 a 100.', 'Import no vàlid' => 'Importe no válido', 'Subcompta no vàlida' => 'Subcuenta no válida',
     'programa fleca360' => 'programa fleca360',
+    // 2.537 Clients: els de la caixa al quadre
+    'Estadística' => 'Estadística', 'Consum per mes (albarans i factures)' => 'Consumo por mes (albaranes y facturas)', 'Consum per mes (tiquets)' => 'Consumo por mes (tickets)',
+    'Client de caixa' => 'Cliente de caja', 'Clients de caixa' => 'Clientes de caja', 'Amb albarà o factura' => 'Con albarán o factura', 'És un client de la botiga: les dades es canvien a la Caixa.' => 'Es un cliente de la tienda: los datos se cambian en la Caja.',
+    'Nom comercial' => 'Nombre comercial', 'Últims tiquets' => 'Últimos tickets', 'Pendent de cobrar' => 'Pendiente de cobrar', 'Tarifa' => 'Tarifa', 'Hora' => 'Hora', 'Total' => 'Total', 'Codi' => 'Código',
     // 2.536 Clients: remeses velles
     'té cobraments pendents en una remesa amb altres clients' => 'tiene cobros pendientes en una remesa con otros clientes', 'es queden al diari %d apunts que també porten altres clients o documents' => 'se quedan en el diario %d apuntes que también llevan otros clientes o documentos',
     // 2.534 Clients: paperera amb la llave maestra

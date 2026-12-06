@@ -12,6 +12,7 @@
  *   'nou'     => ['clients.php?nou=1', 'Nou client'],    // botó verd (o null)
  *   'buscar'  => 'Buscar per nom, codi, NIF o telèfon...',
  * ]
+ * 2.537: cada item pot portar 'h' (enllaç propi), 'tit' (en passar-hi) i 'cls' (llqverd, llqtar, llqverm); 'tots_baixes' => true: a «Tots» també els de baixa.
  * Filtre 'tots' = tots menys els de baixa; 'baixa' = només els de baixa; un altre = els que el porten a 'f'.
  */
 function llista_quadre(array $o): void {
@@ -19,7 +20,7 @@ function llista_quadre(array $o): void {
     $primer = (string)array_key_first($fil);
     $nou = $o['nou'] ?? null;
     ?>
-<div class="llq">
+<div class="llq"<?= !empty($o['tots_baixes']) ? ' data-tb="1"' : '' ?>>
  <div class="llqcap">
   <?php // teclat normal (lletres) als tàctils: type=search + inputmode=search, mai numèric ?>
   <input type="search" inputmode="search" enterkeyhint="search" class="llqfil" placeholder="<?= h(t((string)($o['buscar'] ?? 'Buscar per nom o codi...'))) ?>" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="<?= h(t('Buscar')) ?>">
@@ -32,8 +33,8 @@ function llista_quadre(array $o): void {
  <div class="llqcos">
  <?php foreach ((array)$o['items'] as $r) {
      $f = (array)($r['f'] ?? []); $bx = in_array('baixa', $f, true);
-     echo '<a class="llqi' . ($bx ? ' llqbaixa' : '') . (!empty($r['cls']) ? ' ' . h((string)$r['cls']) : '') . '" data-c="' . h((string)$r['c']) . '" data-f=" ' . h(implode(' ', $f)) . ' " data-x="' . h(mb_strtolower((string)($r['x'] ?? ''))) . '" href="' . h((string)$o['href'] . rawurlencode((string)$r['c'])) . '"'
-        . ($bx ? ' title="' . h(t('Baixa')) . '"' : '') . '>' . h(trim((string)$r['n']) !== '' ? trim((string)$r['n']) : '#' . $r['c']) . '</a>';
+     echo '<a class="llqi' . ($bx ? ' llqbaixa' : '') . (!empty($r['cls']) ? ' ' . h((string)$r['cls']) : '') . '" data-c="' . h((string)$r['c']) . '" data-f=" ' . h(implode(' ', $f)) . ' " data-x="' . h(mb_strtolower((string)($r['x'] ?? ''))) . '" href="' . h((string)($r['h'] ?? $o['href'] . rawurlencode((string)$r['c']))) . '"'
+        . (!empty($r['tit']) ? ' title="' . h((string)$r['tit']) . '"' : ($bx ? ' title="' . h(t('Baixa')) . '"' : '')) . '>' . h(trim((string)$r['n']) !== '' ? trim((string)$r['n']) : '#' . $r['c']) . '</a>';
  } ?>
  </div>
 </div>
@@ -52,6 +53,8 @@ function llista_quadre(array $o): void {
 .llq .llqi:hover,.llq .llqi:focus{border-color:#2e7d32;background:linear-gradient(#f4fbf4,#dcefdc);outline:none}
 .llq .llqi.llqbaixa{opacity:.55}
 .llq .llqi.llqverd{background:#c8e9cb;border-color:#2e7d32}   /* 2.364: obradors (sèrie F), els primers i en verd */
+.llq .llqi.llqtar{background:#ffc27a;border-color:#d97a00}   /* 2.537: client de caixa */
+.llq .llqi.llqverm{background:#f6aca4;border-color:#c0392b;opacity:1}   /* 2.537: de baixa */
 .llq .llqi[hidden]{display:none}
 @media (max-width:900px){.llq{position:static;height:auto;min-height:60vh}.llq .llqcos{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
@@ -62,7 +65,7 @@ function llista_quadre(array $o): void {
   var fil = (fb.querySelector('button.on') || {}).dataset ? fb.querySelector('button.on').dataset.f : 'tots';
   var tot = <?= json_encode(t('de'), JSON_UNESCAPED_UNICODE) ?>;
   function passa(a) { var bx = a.classList.contains('llqbaixa');
-    if (fil === 'baixa') return bx; if (bx) return false;
+    if (fil === 'baixa') return bx; if (bx) return fil === 'tots' && L.dataset.tb === '1';
     return fil === 'tots' || a.dataset.f.indexOf(' ' + fil + ' ') >= 0; }
   function aplica() { var q = f.value.trim().toLowerCase(), vis = 0, tots = 0;
     cos.querySelectorAll('.llqi').forEach(function (a) { var ok = passa(a); if (ok) tots++;

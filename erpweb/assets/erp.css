@@ -167,7 +167,7 @@ fieldset.radios{display:grid;grid-template-columns:repeat(2,minmax(0,max-content
 .ganys .gsel{display:flex;align-items:center;gap:8px;margin:0 0 8px}
 .ganys .gsel .mut{margin-right:auto}
 .ganys .gsel button{padding:4px 12px}
-.ganys .gsel button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.ganys .gsel button.on{background:#c8e9cb;color:#000;border-color:#2e7d32}
 /* (l'usuari) que s'adapti a la pantalla: el gràfic omple l'alçada que queda a la pestanya i la taula té el seu desplaçament */
 .pest > .ganys{flex:1;min-height:0;display:flex;flex-direction:column}
 .ganys .gvista{flex:1;min-height:130px;display:flex;flex-direction:column}
@@ -179,7 +179,7 @@ fieldset.radios{display:grid;grid-template-columns:repeat(2,minmax(0,max-content
 .ganys .gtit{display:flex;align-items:center;gap:6px}
 .ganys .gtit .mut{margin-right:auto}
 .ganys .gtit button{padding:3px 12px}
-.ganys .gtit button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.ganys .gtit button.on{background:#c8e9cb;color:#000;border-color:#2e7d32}
 .ganys .gsel{flex-direction:column;align-items:stretch;flex:none;margin:0 0 4px}
 .ganys .gsel fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:0}
 .ganys .gsel fieldset label{display:inline-flex;align-items:center;gap:5px;margin:0;width:auto}

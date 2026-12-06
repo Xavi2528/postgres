@@ -5,8 +5,10 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/rejilles.php';   // rejilles editables: Descompte, Agenda Telefònica, Etiqueta Repartiment
 require __DIR__ . '/inc/client_tot.php';   // i clients_sensenom.php
+require __DIR__ . '/inc/clients_caixa.php';   // 2.537: els clients de la caixa
 require_login();
 if (isset($_GET['sensenom'])) { clients_sense_nom(); exit; }   // 2.532: esborrar els clients sense nom
+if (isset($_GET['caixa'])) { client_caixa((string)$_GET['caixa']); exit; }   // 2.537
 
 const CAMPS_CLI = [
     // capçalera
@@ -161,8 +163,8 @@ finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, no
 
 <?php
 $tarifes = f_opciones('artnomt'); $impresos = f_opciones('gimpres');
-echo f_pestanyes(['v' => 'Vendes', 'a' => 'Albarà', 'b' => 'Banc', 'de' => 'Descompte', 'ag' => 'Agenda Telefònica', 'te' => 'Tarifa Especial',
-                  'co' => 'Comentari', 'gr' => 'Gràfic', 'fa' => 'Factures', 'fo' => 'Format Document', 'et' => 'Etiqueta Repartiment']);
+echo f_pestanyes(['v' => 'Vendes', 'gr' => 'Estadística', 'a' => 'Albarà', 'b' => 'Banc', 'de' => 'Descompte', 'ag' => 'Agenda Telefònica', 'te' => 'Tarifa Especial',
+                  'co' => 'Comentari', 'fa' => 'Factures', 'fo' => 'Format Document', 'et' => 'Etiqueta Repartiment']);
 ?>
 <section id="v" class="pest" role="tabpanel"><div class="dues"><div>
   <?= f_sel('cli_tar', 'Tarifa', $f, $tarifes, true) ?>
@@ -229,7 +231,7 @@ $blanques = [[], [], []];
 </section>
 
 <section id="gr" class="pest" role="tabpanel" hidden>
-  <?php require_once __DIR__ . '/inc/grafic_anys.php'; echo grafic_anys('albcab', $cod, 'Vendes (albarans) per mes'); ?>
+  <?php require_once __DIR__ . '/inc/grafic_anys.php'; echo grafic_anys('albcab', $cod, 'Consum per mes (albarans i factures)'); ?>
 </section>
 
 <section id="fa" class="pest" role="tabpanel" hidden>
@@ -257,13 +259,17 @@ $blanques = [[], [], []];
 <?php elseif ($buida):
   // 2.251 (l'usuari, norma general): sense codi, el quadre dels clients per ordre alfabètic amb el buscador (com Treballadors)
   require_once __DIR__ . '/inc/llista_quadre.php';
-  $llC = []; try { $avui = date('Y-m-d');
+  // 2.537 (l'usuari): verd = amb albarà o factura aquest any · taronja = client de caixa · vermell = de baixa
+  $llC = []; try { $avui = date('Y-m-d'); $vnd = cli_amb_vendes((int)date('Y'));
       foreach (q("SELECT cli_cod, cli_raz, cli_nom, cli_dni, cli_te1, cli_baj FROM clients ORDER BY TRIM(COALESCE(NULLIF(cli_raz, ''), cli_nom)), cli_cod") as $r)
+      { $bx = !empty($r['cli_baj']) && (string)$r['cli_baj'] <= $avui; $vn = isset($vnd[(int)$r['cli_cod']]);
           $llC[] = ['c' => (int)$r['cli_cod'], 'n' => trim((string)($r['cli_raz'] ?: $r['cli_nom'])), 'x' => trim($r['cli_nom'] . ' ' . $r['cli_dni'] . ' ' . $r['cli_te1']),
-                    'f' => !empty($r['cli_baj']) && (string)$r['cli_baj'] <= $avui ? ['baixa'] : ['act']]; }
+                    'f' => $bx ? ['baixa'] : ($vn ? ['act', 'vendes'] : ['act']), 'cls' => $bx ? 'llqverm' : ($vn ? 'llqverd' : '')]; }
+      $llC = ccx_ordre(array_merge($llC, ccx_items())); }
   catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
   llista_quadre(['items' => $llC, 'href' => 'clients.php?c=', 'nou' => ['clients.php?nou=1', 'Nou client'], 'buscar' => 'Buscar per nom, codi, NIF o telèfon...',
-                 'filtres' => ['act' => ['✅', 'Actius'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']]]);
+                 'tots_baixes' => true,
+                 'filtres' => ['tots' => ['👥', 'Tots'], 'act' => ['✅', 'Actius'], 'vendes' => ['🟢', t('Amb albarà o factura') . ' ' . date('Y')], 'caixa' => ['🟠', 'Clients de caixa'], 'baixa' => ['🔴', 'Baixes']]]);
 endif; ?>
 </form>
 <?php endif; ?>
