@@ -1,4 +1,4 @@
-// fleca360 Impressió (27/11/2026, l'usuari: «hem de tenir una pantalla d'impressores, per assignar la impressora al document, a oficina, tpv i obrador»).
+﻿// fleca360 Impressió (27/11/2026, l'usuari: «hem de tenir una pantalla d'impressores, per assignar la impressora al document, a oficina, tpv i obrador»).
 // Programa petit de Windows que treballa amagat (icona a la safata del rellotge) i imprimeix a la impressora que toca els documents de fleca360:
 //   la web (Oficina, TPV, Obrador, també des de les tauletes) deixa el document a la cua del servidor (erpweb/imp_envia.php) i aquest programa
 //   el va a buscar cada 2 segons (erpweb/impagent.php), l'imprimeix i diu com ha anat.
@@ -31,7 +31,7 @@ namespace Fleca360
 {
     static class Programa
     {
-        public const string VERSIO = "1.10";   // 1.10: es guarden els 5 darrers documents a «darrers»   // 1.9: impressores d'etiquetes (Godex) reben la mida exacta de l'etiqueta   // 1.8: pont amb el CashDro (el TPV cobra l'efectiu amb la màquina)   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
+        public const string VERSIO = "1.11";   // 1.11: doble cara (la cua ho diu: doble=1; ERP 2.466)   // 1.10: es guarden els 5 darrers documents a «darrers»   // 1.9: impressores d'etiquetes (Godex) reben la mida exacta de l'etiqueta   // 1.8: pont amb el CashDro (el TPV cobra l'efectiu amb la màquina)   // 1.6: fora els onload del document (window.print() no deixava fer el PDF)   // 1.5: si l'Edge no fa el PDF, el Chrome; els que fallen es guarden a «fallits» amb el motiu   // 1.4: un perfil de l'Edge per document i d'un en un (abans, de tant en tant «L'Edge no ha fet el PDF»)   // 1.3: unes quantes webs/empreses alhora; la web pregunta per 127.0.0.1:47360 si el programa hi és i el dona d'alta   // 1.2: línies «@@N » (articles del tiquet) a mida normal   // 1.1: tiquet de text a doble alt, TOTAL a doble, columnes alineades
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fleca360-impressio");
         public static string FitxerCfg { get { return Path.Combine(Dir, "config.json"); } }
         public static string FitxerReg { get { return Path.Combine(Dir, "registre.txt"); } }
@@ -400,7 +400,7 @@ namespace Fleca360
                 bool hi = false; foreach (string s in PrinterSettings.InstalledPrinters) if (s == imp) hi = true;
                 if (!hi) throw new Exception("La impressora «" + imp + "» no és en aquest ordinador.");
                 if (mode == "T") ImprimirText(imp, Http.Txt(f, "text"), copies, Http.Txt(f, "calaix") == "1");
-                else ImprimirHtml(imp, Http.Txt(f, "html"), copies);
+                else ImprimirHtml(imp, Http.Txt(f, "html"), copies, Http.Txt(f, "doble") == "1");
                 Programa.Registre("Imprès " + doc + " #" + id + " → " + imp + (copies > 1 ? " ×" + copies : ""));
             }
             catch (Exception e) { error = e.Message; Programa.Registre("ERROR " + doc + " #" + id + " → " + imp + ": " + e.Message); }
@@ -415,11 +415,11 @@ namespace Fleca360
             throw new Exception("No es troba l'Edge ni el Chrome per preparar el document.");
         }
         public static string FitxerSortida;   // només per a la prova --pdf
-        public static void ProvaHtml(string imp, string html) { ImprimirHtml(imp, html, 1); }
+        public static void ProvaHtml(string imp, string html) { ImprimirHtml(imp, html, 1, false); }
         // 1.4 (28/11/2026, «L'Edge no ha fet el PDF del document» de tant en tant): amb dues webs alhora, dos documents feien servir el mateix
         // perfil de l'Edge i el segon no el podia obrir. Ara: un document cada vegada (cadenat) i un perfil per document; si falla, es torna a provar.
         static readonly object cadenat = new object();
-        static void ImprimirHtml(string imp, string html, int copies)
+        static void ImprimirHtml(string imp, string html, int copies, bool doble)
         {
             lock (cadenat)
             {
@@ -480,7 +480,7 @@ namespace Fleca360
                         string[] vs = Directory.GetFiles(dd); Array.Sort(vs); for (int i = 0; i < vs.Length - 10; i++) File.Delete(vs[i]);
                     }
                     catch { }
-                    ImprimirPdf(imp, fp, copies);
+                    ImprimirPdf(imp, fp, copies, doble);
                 }
                 finally
                 {
@@ -504,7 +504,7 @@ namespace Fleca360
             while (op.Status == Windows.Foundation.AsyncStatus.Started) { if (DateTime.Now > fi) throw new Exception("El Windows tarda massa a llegir el PDF."); Thread.Sleep(5); }
             if (op.Status != Windows.Foundation.AsyncStatus.Completed) throw new Exception("El Windows no pot llegir el PDF (" + op.ErrorCode.Message + ").");
         }
-        static void ImprimirPdf(string imp, string fp, int copies)
+        static void ImprimirPdf(string imp, string fp, int copies, bool doble)
         {
             List<Bitmap> pags = new List<Bitmap>(); List<SizeF> mides = new List<SizeF>();   // mida en centèsimes de polzada
             try
@@ -534,6 +534,7 @@ namespace Fleca360
                 pd.DocumentName = "fleca360";
                 pd.PrintController = new StandardPrintController();   // sense la finestreta «S'està imprimint la pàgina...»
                 pd.PrinterSettings.Copies = (short)copies;
+                pd.PrinterSettings.Duplex = doble && pd.PrinterSettings.CanDuplex ? Duplex.Vertical : Duplex.Simplex;   // 1.11: doble cara (vora llarga)
                 if (FitxerSortida != null) { pd.PrinterSettings.PrintToFile = true; pd.PrinterSettings.PrintFileName = FitxerSortida; }
                 pd.OriginAtMargins = false;
                 pd.QueryPageSettings += delegate (object s, QueryPageSettingsEventArgs e) {

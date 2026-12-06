@@ -140,6 +140,8 @@
   function local(w, doc, m) {
     return lloc().then(function (l) {
       if (!l || !m || !m.imp || !l.pc || String(m.pc || '').toLowerCase() !== String(l.pc).toLowerCase() || (l.impressores || []).indexOf(m.imp) < 0) return false;
+      // 2.467: la doble cara la fa el programa des de la 1.18; un d'abans → pel servidor (o la finestra del navegador) i s'avisa
+      if (+m.doble && !(parseFloat(l.versio) >= 1.18)) { avis(w, '⚠ Per imprimir a doble cara cal el programa fleca360 1.18 (torna\'l a instal·lar des de /install)', true, 7000); return false; }
       try { exe().posa_lloc({ empresa: m.empresa || '', ter: m.ter || 0, ter_nom: m.ter_nom || '', web: location.host }); } catch (e) {}
       var on = m.imp, tt = m.mode === 'T' ? text(w) : '', hh = m.mode === 'T' ? '' : html(w);
       var clau = doc + '|' + (hh || tt).length + '|' + (hh || tt).slice(-400), dalt = window; try { dalt = window.top; dalt.__f360x = dalt.__f360x; } catch (e) { dalt = window; }
