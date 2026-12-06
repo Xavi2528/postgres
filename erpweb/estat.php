@@ -12,6 +12,7 @@ try {
     require __DIR__ . '/inc/app.php';
     ob_end_clean();
     $o['erp'] = trim(explode('·', (string)ERP_VERSION)[0]);
+    seg_secret($o['seg']);   // 2.549: on es guarda el secret del servidor (fora de la web / data / config); mai el secret
     $o['bd'] = (bool)q1('SELECT 1 x');
     if ($o['bd']) { try { $o['empreses'] = (int)(q1('SELECT COUNT(DISTINCT em_cod) n FROM empresa')['n'] ?? 0); } catch (Throwable $e) { $o['empreses'] = 0; $o['motiu'] = 'Base sense la taula empresa (empresa encara no creada?)'; } }
 } catch (Throwable $e) {

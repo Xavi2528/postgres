@@ -12,8 +12,8 @@ const SEG_MESTRA_MAX = 30;      // claus dolentes DIFERENTS des de la mateixa co
 const SEG_TREB_MAX = 20;
 
 /** Secret d'aquesta instal·lació. Carpeta germana de la web; si no s'hi pot escriure, tpvweb/data (tancada); si tampoc, surt de la configuració. */
-function seg_secret(): string {
-    static $s = null; if ($s !== null) return $s;
+function seg_secret(?string &$on = null): string {   // $on: 'fora' de la web, 'data' o 'config' (estat.php)
+    static $s = null, $lloc = ''; if ($s !== null) { $on = $lloc; return $s; }
     $arrel = dirname(__DIR__, 2);
     foreach ([dirname($arrel) . '/fleca360-claus', $arrel . '/tpvweb/data'] as $i => $dir) {
         if (!@is_dir($dir) && !@mkdir($dir, $i ? 0775 : 0700, true) && !@is_dir($dir)) continue;
@@ -29,10 +29,10 @@ function seg_secret(): string {
             flock($fp, LOCK_UN);
         }
         fclose($fp);
-        if ($v !== '') return $s = $v;
+        if ($v !== '') { $on = $lloc = $i ? 'data' : 'fora'; return $s = $v; }
     }
     error_log('fleca360 seguretat: no es pot desar el secret del servidor; es fa servir el de la configuració');
-    $c = []; ob_start();
+    $on = $lloc = 'config'; $c = []; ob_start();
     foreach (['/tpvweb/config.local.php', '/erpweb/config.local.php'] as $f) if (is_file($arrel . $f)) { $x = (array)(require $arrel . $f); foreach (['password', 'clave_maestra', 'admin_password', 'clave', 'base'] as $k) $c[] = (string)($x[$k] ?? ''); }
     ob_end_clean();
     if (implode('', $c) === '') return $s = bin2hex(random_bytes(32));   // sense cap clau configurada: res no queda signat d'una petició a l'altra
