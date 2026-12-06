@@ -269,7 +269,7 @@ finestra('Empresa', 'clients', [
     <?php $vf = (string)($f['em_verif'] ?? '0'); ?>
     <label class="k"><input type="radio" name="em_verif" value="0"<?= $vf !== '1' ? ' checked' : '' ?>> <?= h(t('No obligats:')) ?> <b><?= h(t('el programa no envia res a Hisenda')) ?></b></label><br>
     <label class="k"><input type="radio" name="em_verif" value="1"<?= $vf === '1' ? ' checked' : '' ?>> <?= h(t('Obligats a VeriFactu')) ?></label>
-    <p class="mut">Ni les caixes ni l'Oficina tenen cap enviament a Hisenda: encara que es marqui «Obligats», no s'envia res fins que es programi. Els tiquets antics de FACWIN que ja duien VeriFactu en guarden les dades només com a registre.</p>
+    <p class="mut">Ni les caixes ni l'Oficina tenen cap enviament a Hisenda: VeriFactu s'està preparant i està apagat. Encara que es marqui «Obligats», no es registra ni s'envia res. Els tiquets antics de FACWIN que ja duien VeriFactu en guarden les dades només com a registre.</p>
   </fieldset>
 </section>
 <section id="p3" class="pest" role="tabpanel" hidden>

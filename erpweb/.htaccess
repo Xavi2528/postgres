@@ -7,7 +7,7 @@ DirectoryIndex index.php
 </FilesMatch>
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(herramientas|sql|inc|data|importar[^/]*)(/|$) - [F,L]
+    RewriteRule ^(herramientas|sql|inc|data|proves|importar[^/]*)(/|$) - [F,L]
 </IfModule>
 # Instalar la Oficina como aplicación (ventana propia, sin barras del navegador)
 <IfModule mod_mime.c>
