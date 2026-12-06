@@ -24,7 +24,7 @@ function ent_taules(): void {
     try { ex('UPDATE terminal SET em_pant = NULL WHERE em_pant IS NOT NULL AND em_pant NOT IN (SELECT g_cod FROM t15pant)'); }
     catch (Throwable $e) { error_log('erpweb ent_taules em_pant: ' . $e->getMessage()); }
     // 2.236: «Demanar terminal» diu l'empresa i si és per a Administració
-    try { ex('ALTER TABLE terminal_sol ADD COLUMN IF NOT EXISTS emp VARCHAR(6) NULL, ADD COLUMN IF NOT EXISTS adm TINYINT(1) NULL'); }
+    try { ex('ALTER TABLE terminal_sol ADD COLUMN IF NOT EXISTS emp VARCHAR(6) NULL, ADD COLUMN IF NOT EXISTS adm TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS nova TINYINT(1) NULL'); }
     catch (Throwable $e) { error_log('erpweb ent_taules sol: ' . $e->getMessage()); }
     try { ex('CREATE TABLE IF NOT EXISTS terminal_cfg (k VARCHAR(30) NOT NULL, v VARCHAR(100) NULL, canviat DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (k)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci'); }
     catch (Throwable $e) { error_log('erpweb ent_taules cfg: ' . $e->getMessage()); }
@@ -51,12 +51,13 @@ function ent_codi_inst(): ?array {
 }
 /** 2.391: crea (o torna a fer servir) el terminal fix de l'aparell $disp: TPV de la botiga $tie, Obrador o Oficina. Si l'aparell (o el mateix
  *  nom d'ordinador) ja era un terminal del programa, el mateix número; si no, el següent. Torna la fila del terminal. */
-function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = ''): array {
+function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, string $emp, string $tipo = '', string $ip = '', bool $nova = false): array {
     ent_taules();
     if (!in_array($prog, ['tpv', 'obr', 'ofi'], true)) throw new RuntimeException('Elige Caja, Obrador u Oficina.');
     $vell = null;
     try { $vell = q1('SELECT * FROM terminal WHERE em_disp = ? AND COALESCE(em_fix, 0) = 1 ORDER BY em_ter LIMIT 1', [$disp]); } catch (Throwable $e) {}
-    if (!$vell && $pc !== '') { try { $vell = q1('SELECT * FROM terminal WHERE COALESCE(em_fix, 0) = 1 AND UPPER(TRIM(em_pc)) = UPPER(?) ORDER BY em_ter LIMIT 1', [$pc]); } catch (Throwable $e) {} }
+    // 2.521 (l'usuari: «un acceso directo por cada empresa»): $nova = una entrada més del mateix ordinador (programa 1.19): no agafa el terminal de l'altra
+    if (!$vell && !$nova && $pc !== '') { try { $vell = q1('SELECT * FROM terminal WHERE COALESCE(em_fix, 0) = 1 AND UPPER(TRIM(em_pc)) = UPPER(?) ORDER BY em_ter LIMIT 1', [$pc]); } catch (Throwable $e) {} }
     if ($vell) $num = (int)$vell['em_ter'];
     else { $num = (int)(q1('SELECT COALESCE(MAX(em_ter), 0) + 1 n FROM terminal WHERE em_ter <> ?', [TERM_MESTRE])['n'] ?? 1); if ($num === TERM_MESTRE) $num++; }
     $nom = $vell ? trim((string)$vell['em_des']) : '';
@@ -80,7 +81,7 @@ function ent_crear_fix(string $disp, string $pc, string $prog, string $tie, stri
 function ent_acceptar_ins(array $s): int {
     $u = sol_usos($s); $prog = in_array('TPV', $u, true) ? 'tpv' : (in_array('OBR', $u, true) ? 'obr' : 'ofi');
     $t = ent_crear_fix((string)$s['disp'], trim((string)($s['pc'] ?? '')), $prog, $prog === 'tpv' ? (string)(int)$s['tienda'] : '',
-                       (string)preg_replace('/\D/', '', (string)($s['emp'] ?? '')) ?: (string)cfg('empresa'), (string)($s['tipo'] ?? ''), (string)($s['ip'] ?? ''));
+                       (string)preg_replace('/\D/', '', (string)($s['emp'] ?? '')) ?: (string)cfg('empresa'), (string)($s['tipo'] ?? ''), (string)($s['ip'] ?? ''), !empty($s['nova']));
     ex("UPDATE terminal_sol SET estat = 'A', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), (int)$s['id']]);
     registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$s['tienda'] : '') . ' · acceptat a l\'Oficina');
     return (int)$t['em_ter'];

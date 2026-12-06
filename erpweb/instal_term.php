@@ -18,6 +18,8 @@ $emp = (string)preg_replace('/\D/', '', (string)($_POST['emp'] ?? ''));
 if (!isset($empreses[$emp])) $emp = isset($empreses[(string)cfg('empresa')]) ? (string)cfg('empresa') : (string)(array_key_first($empreses) ?? cfg('empresa'));
 $tie = (string)($_POST['tie'] ?? '');
 $err = ''; $fet = null;
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['prog'])) $_SESSION['it_nova'] = !empty($_GET['nova']);   // 2.521: entrada d'una altra empresa al mateix ordinador
+$nova = !empty($_SESSION['it_nova']);
 
 // 2.388 (04/12/2026, l'usuari: «del ordenador lo ha eliminado pero en el programa el terminal aún está»): «Eliminar el programa» (programa 1.10)
 // passa per aquí: amb la llau mestra s'esborra també la fitxa del terminal (norma: esborrar = llau mestra); «solo el programa» només el deixa
@@ -56,8 +58,9 @@ if (isset($_REQUEST['treure'])) {
 .err{background:#fde7e5;border:1px solid #b3261e;color:#7a120b;border-radius:6px;padding:8px 10px;margin:8px 0;font-weight:700}</style></head><body><div class="b">
 <?php if ($fetT !== ''): ?>
  <h1>🗑 Eliminando el programa…</h1><p style="font-size:20px"><?= h($fetT) ?></p><p id="m" class="mut">Se borra el programa de este ordenador y se cierra.</p>
- <script>(function () { var a = window.pywebview && window.pywebview.api; if (a && a.desinstalar) a.desinstalar().then(function (x) { if (!(x && x.ok)) document.getElementById('m').textContent = (x && x.error) || 'No se ha podido eliminar el programa.'; });
-   else document.getElementById('m').textContent = 'Ya puedes cerrar esta ventana.'; })();</script>
+ <script>(function mira(n) { var a = window.pywebview && window.pywebview.api; if (!(a && a.desinstalar) && n < 40) { setTimeout(function () { mira(n + 1); }, 200); return; }   // 2.521: el programa triga una mica a ser-hi
+   if (a && a.desinstalar) a.desinstalar().then(function (x) { if (!(x && x.ok)) document.getElementById('m').textContent = (x && x.error) || 'No se ha podido eliminar el programa.'; });
+   else document.getElementById('m').textContent = 'Ya puedes cerrar esta ventana.'; })(0);</script>
 <?php else: ?>
  <h1>🗑 Eliminar el programa</h1>
  <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
@@ -104,14 +107,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
         csrf_check();
         $a = (string)($_POST['a'] ?? '');
-        if ($a === 'cancel') { ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]); header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog); exit; }
+        if ($a === 'cancel') { ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]); header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog . ($nova ? '&nova=1' : '')); exit; }
         if ($prog === '') throw new RuntimeException('Elige Caja, Obrador u Oficina.');
         if ($prog === 'tpv' && !array_filter($botigues, fn($b) => (string)(int)$b['em_cod'] === $tie)) throw new RuntimeException('Elige la tienda.');
         if ($a === 'demanar') {
             terminal_demanar('INS', $prog === 'tpv' ? (int)$tie : null, null, $pc !== '' ? $pc : mb_substr(aparell_tipus(), 0, 20), $pc, '', [['tpv' => 'TPV', 'obr' => 'OBR', 'ofi' => 'OFI'][$prog]]);
-            ex("UPDATE terminal_sol SET emp = ? WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [$emp !== '' ? $emp : null, disp_token()]);
+            ex("UPDATE terminal_sol SET emp = ?, nova = ? WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [$emp !== '' ? $emp : null, $nova ? 1 : 0, disp_token()]);
             registre('terminal_demanat', 'instal·lar · ' . ($pc ?: aparell_tipus()) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : ''));
-            header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog); exit;
+            header('Location: instal_term.php?pc=' . rawurlencode($pc) . '&prog=' . $prog . ($nova ? '&nova=1' : '')); exit;
         }
         $codi = trim((string)($_POST['codi'] ?? ''));
         $mestra = $codi !== '' && es_maestra($codi);
@@ -124,7 +127,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         }
         freno_ok('term');
-        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        $t = ent_crear_fix(disp_token(), $pc, $prog, $tie, $emp, aparell_tipus(), (string)($_SERVER['REMOTE_ADDR'] ?? ''), $nova);
         ex("DELETE FROM terminal_sol WHERE disp = ? AND tipus = 'INS' AND estat = 'P'", [disp_token()]);
         registre('terminal_instal', 'terminal ' . (int)$t['em_ter'] . ' ' . trim((string)$t['em_des']) . ' · ' . $prog . ($prog === 'tpv' ? ' botiga ' . (int)$tie : '') . ' · ordinador ' . ($pc ?: aparell_tipus()) . ($mestra ? ' · llau mestra' : ' · codi de l\'Oficina'));
         $fet = $fetDe($t, $mestra ? 'mestra' : 'codi');
@@ -197,7 +200,7 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
  <script>(function () {
    (function mira() { fetch('instal_term.php?mira=1', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
      if (d.estat === 'A') { location.href = 'instal_term.php?fet=1'; return; }
-     if (d.estat === 'R' || d.estat === 'C' || d.estat === '') { location.href = 'instal_term.php?pc=<?= rawurlencode($pc) ?>&prog=<?= h($prog) ?>'; return; }
+     if (d.estat === 'R' || d.estat === 'C' || d.estat === '') { location.href = 'instal_term.php?pc=<?= rawurlencode($pc) ?>&prog=<?= h($prog) ?><?= $nova ? '&nova=1' : '' ?>'; return; }
      setTimeout(mira, 4000); }).catch(function () { setTimeout(mira, 8000); }); })();
  })();</script>
 <?php else: ?>

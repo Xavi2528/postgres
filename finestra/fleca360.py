@@ -7,6 +7,7 @@
 #                                               i accés directe; després, sempre allà (config.json). Amb --instal es torna a triar.
 #      fleca360.exe https://cangirabent.es/   → una altra web (o una pàgina concreta: .../erpweb/login.php?m=obrador)
 #      fleca360.exe --finestra                → en una finestra normal, no a pantalla completa
+#      fleca360.exe --entrada=<id>            → 1.19: una altra entrada (empresa) d'aquest ordinador, amb les seves dades a entrades\<id>
 # Tecles: F11 pantalla completa sí/no · F5 tornar a carregar · Alt+F4 tancar.
 # Les galetes (terminal, empresa...) es guarden a %LOCALAPPDATA%\fleca360-finestra: no es perden en tancar el programa.
 # Es compila amb compilar.ps1 (PyInstaller); l'exe surt a erpweb/descarregues/fleca360.exe.
@@ -14,15 +15,24 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.18'   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.19'   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
-DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
+BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
+# 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
+# altres, a BASE\entrades\<id>, cada una amb el seu config.json, terminal.json, clau.bin i galetes: poden estar obertes alhora.
+ENTRADES = os.path.join(BASE, 'entrades')
+ID_OK = r'^[a-z0-9]+([.-][a-z0-9]+)*$'
+ENTRADA = next((a[10:].lower() for a in sys.argv[1:] if a.startswith('--entrada=')), '')
+if len(ENTRADA) > 80 or not __import__('re').match(ID_OK, ENTRADA):
+    ENTRADA = ''
+DADES = os.path.join(ENTRADES, ENTRADA) if ENTRADA else BASE
 
 # Opcions del motor (Edge WebView2): sense rebot en arrossegar, sense zoom de dos dits, sense oferir traduir,
 # i window.print() sense preguntar (com Chrome --kiosk-printing) quan un document no té impressora assignada.
 os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = ('--disable-features=ElasticOverscroll,Translate --disable-pinch '
                                                        '--kiosk-printing --overscroll-history-navigation=0')
 
+import filecmp  # noqa: E402
 import hashlib  # noqa: E402
 import hmac  # noqa: E402
 import json  # noqa: E402
@@ -151,6 +161,8 @@ class Api:
 
     def inici(self):
         """1.13 (l'usuari: «en todas las pantallas tiene que haber un salir por si te equivocas, o volver hasta la inicial»): torna a la pantalla d'instal·lar."""
+        global MODE
+        MODE = ''
         FINESTRA.load_html(INSTAL_HTML)
         return True
 
@@ -196,7 +208,21 @@ class Api:
         """1.8: el que necessita la pantalla d'instal·lació: ordinador, impressores, webs i el que ja hi havia triat."""
         cfg = llegeix_config()
         return {'pc': os.environ.get('COMPUTERNAME', ''), 'versio': VERSIO, 'impressores': impressores(), 'domini': domini_exe(),
-                'instalat': os.path.exists(INSTAL) or bool(cfg.get('url')), 'terminal': llegeix_json('terminal.json'), **cfg}   # també els d'abans de la 1.8 (sense config.json)
+                'entrades': entrades(), 'ent': ENTRADA, 'mode': MODE, **cfg}
+
+    def obre(self, ident, que=''):
+        """1.19: des de la llista: obre una entrada ('' entrar, 'instal' tornar-la a instal·lar, 'treure' eliminar-la) en un altre procés i tanca la llista."""
+        try:
+            if ident and not any(e['id'] == ident for e in entrades()):
+                return {'error': 'Esta entrada ya no existe.'}
+            e = posa_exe()
+            if e:
+                return {'error': e}
+            engega(ident, {'instal': ['--instal', '--refer'], 'treure': ['--treure']}.get(que, ['--directe']))
+            threading.Timer(1.5, FINESTRA.destroy).start()
+            return {'ok': 1}
+        except Exception as e:
+            return {'error': str(e) or e.__class__.__name__}
 
     def desa_terminal(self, d):
         """1.9 (l'usuari: «que guarde la información del terminal en un directorio o un archivo»): el terminal que la web ha creat per a aquest
@@ -226,8 +252,20 @@ class Api:
             si.wShowWindow = 0
             # 1.11 (l'usuari: «cuando le damos a eliminar, también se tendría de borrar el fleca360_fleca360.com de la descarga»): també els
             # instal·ladors descarregats (fleca360_<web>.exe a Descàrregues, i aquest mateix si s'ha obert des d'un altre lloc)
-            dels = ''.join(' & del /f /q "' + f + '"' for f in descarregats())
-            subprocess.Popen('cmd /c ping -n 7 127.0.0.1 >nul' + dels + ' & rmdir /s /q "' + DADES + '"', creationflags=0x08000000 | 0x00000200,
+            # 1.19: si hi ha altres entrades, només fora la d'aquesta empresa (el programa i les altres es queden)
+            if [e for e in entrades() if e['id'] != ENTRADA]:
+                if ENTRADA:
+                    dels = ' & rmdir /s /q "' + DADES + '"'
+                else:
+                    dels = ' & rmdir /s /q "' + os.path.join(BASE, 'EBWebView') + '"' + ''.join(' & del /f /q "' + os.path.join(BASE, n) + '"' for n in FITXERS)
+            else:
+                dels = ''.join(' & del /f /q "' + f + '"' for f in descarregats()) + ' & rmdir /s /q "' + BASE + '"'
+            for n in FITXERS:   # ja no surt a la llista, encara que el Windows trigui a deixar esborrar les galetes
+                try:
+                    os.remove(os.path.join(DADES, n))
+                except OSError:
+                    pass
+            subprocess.Popen('cmd /c ping -n 7 127.0.0.1 >nul' + dels, creationflags=0x08000000 | 0x00000200,
                              startupinfo=si, cwd=os.environ.get('TEMP') or 'C:\\')
             threading.Timer(2.0, FINESTRA.destroy).start()
             return {'ok': 1}
@@ -250,37 +288,38 @@ class Api:
                 return {'error': 'Tria TPV, Obrador o Oficina.'}
             url = web + PROGRAMES[prog][1]
             os.makedirs(DADES, exist_ok=True)
-            desti = sys.executable
-            if getattr(sys, 'frozen', False):
-                desti = INSTAL
-                if os.path.normcase(os.path.abspath(sys.executable)) != os.path.normcase(INSTAL):
-                    try:
-                        shutil.copy2(sys.executable, INSTAL + '.nou')
-                        os.replace(INSTAL + '.nou', INSTAL)
-                    except OSError:
-                        if not os.path.exists(INSTAL):
-                            return {'error': 'No s\'ha pogut copiar el programa a ' + DADES + '.'}
-                        # l'altre fleca360 és obert: es queda el que hi ha (si és d'una versió vella, s'actualitza la propera vegada)
+            e = posa_exe()
+            if e:
+                return {'error': e}
+            desti = INSTAL if getattr(sys, 'frozen', False) else sys.executable
+            nova = bool(d.get('nova')) and bool(entrades())
+            ident = id_nou(web) if nova else ENTRADA
+            # el nom de la icona: el que s'ha escrit o «Web Programa»; mai el d'una altra entrada (li trepitjaria l'accés directe)
+            nom0 = re.sub(r'[\\/:*?"<>|\x00-\x1f]', ' ', str(d.get('nom') or '')).strip(' .')[:60] or nom_entrada(web, prog)
+            usats, nom, i = {str(x.get('nom') or '').lower() for x in entrades() if x['id'] != ident}, nom0, 2
+            while nom.lower() in usats:
+                nom, i = nom0 + ' ' + str(i), i + 1
+            cfg = {'web': web, 'prog': prog, 'url': url, 'nom': nom}
+            if nova:   # 1.19: una altra empresa: carpeta pròpia, accés directe propi, i s'obre a part per demanar el seu terminal
+                os.makedirs(os.path.join(ENTRADES, ident), exist_ok=True)
+                with open(os.path.join(ENTRADES, ident, 'config.json'), 'w', encoding='utf-8') as f:
+                    json.dump(dict(cfg, nova=1), f, ensure_ascii=False)
+                fet = acces_directe(desti, '--entrada=' + ident, nom)
+                neteja_descarregats()
+                engega(ident, ['--term'])
+                threading.Timer(2.5, FINESTRA.destroy).start()
+                return {'ok': 1, 'tanca': 1, 'acces': fet}
+            if llegeix_config().get('nova'):
+                cfg['nova'] = 1
             with open(os.path.join(DADES, 'config.json'), 'w', encoding='utf-8') as f:
-                json.dump({'web': web, 'prog': prog, 'url': url}, f, ensure_ascii=False)
-            nom = ''
+                json.dump(cfg, f, ensure_ascii=False)
             # 1.12 (l'usuari: «al cambiar la entrada de Oficina a TPV, deja la entrada en el escritorio anterior, creando un problema»): fora els
             # accessos directes d'abans d'aquest programa; només queda el nou
             treu_accessos()
             # 1.14 (l'usuari: «que cuando descargue el programa se coloque encima del otro sin crear ninguno»): el navegador posa «(1)», «(2)»...
             # a les descàrregues repetides; ja instal·lat, fora les còpies descarregades, i aquest mateix en tancar-se
-            global ESBORRA_EN_SORTIR
-            jo = os.path.normcase(os.path.abspath(sys.executable))
-            for f in descarregats():
-                if os.path.normcase(os.path.abspath(f)) == jo:
-                    ESBORRA_EN_SORTIR = True
-                    continue
-                try:
-                    os.remove(f)
-                except OSError:
-                    pass
-            if d.get('acces', True):
-                nom = acces_directe(desti, url, nom_web(web) + ' ' + PROGRAMES[prog][0] + ' (programa)')
+            neteja_descarregats()
+            nom = acces_directe(desti, '--entrada=' + ENTRADA if ENTRADA else url, nom) if d.get('acces', True) else ''
             if COMPLETA:
                 try:
                     FINESTRA.toggle_fullscreen()
@@ -288,8 +327,7 @@ class Api:
                     pass
             # 1.9 (l'usuari: «busco cuántos terminales hay y hago el siguiente» · «si es TPV pide la tienda»): primer la pàgina del terminal
             # (codi de l'Oficina o llau mestra, i la botiga); en acabar, entra al programa. Les altres vegades, l'accés directe va directe.
-            anar = web + 'erpweb/instal_term.php?prog=' + prog + '&pc=' + re.sub(r'[^A-Za-z0-9_.-]', '', os.environ.get('COMPUTERNAME', ''))[:20]
-            return {'ok': 1, 'url': url, 'anar': anar, 'acces': nom}
+            return {'ok': 1, 'url': url, 'anar': url_term(cfg), 'acces': nom}
         except Exception as e:
             return {'error': str(e) or e.__class__.__name__}
 
@@ -407,6 +445,8 @@ def llegeix_lloc():
 
 
 def titol(d):
+    if ENTRADA and llegeix_config().get('nom'):   # 1.19: amb més d'una empresa oberta, la finestra diu quina és
+        return str(llegeix_config()['nom']) + (' · Terminal ' + str(d['ter']) if d.get('ter') else '')
     p = [x for x in (d.get('empresa'), ('Terminal ' + str(d['ter']) + (' ' + d['ter_nom'] if d.get('ter_nom') else '')) if d.get('ter') else '') if x]
     return 'fleca360' + (' · ' + ' · '.join(p) if p else '')
 
@@ -578,8 +618,10 @@ def imprimir_html(imp, html, copies, doble=False):
 
 
 # ---------------- 1.8: instal·lació ----------------
-INSTAL = os.path.join(DADES, 'fleca360.exe')
+INSTAL = os.path.join(BASE, 'fleca360.exe')
 COMPLETA = True
+MODE = ''   # 1.19: la pantalla d'instal·lar: '' la llista d'entrades · 'refer' tornar a instal·lar aquesta entrada
+FITXERS = ('config.json', 'terminal.json', 'lloc.json', 'seguretat.json', 'clau.bin')   # les dades d'una entrada (i la carpeta EBWebView, les galetes)
 PROGRAMES = {'tpv': ('TPV', 'tpvweb/tpv.html?p=entrar.php'), 'obr': ('Obrador', 'erpweb/login.php?m=obrador'), 'ofi': ('Oficina', 'erpweb/login.php?m=oficina')}
 
 
@@ -594,6 +636,106 @@ def llegeix_json(nom):
 
 def llegeix_config():
     return llegeix_json('config.json')
+
+
+# ---------------- 1.19: una entrada (accés directe) per cada empresa ----------------
+def _json_de(carpeta, nom):
+    try:
+        with open(os.path.join(carpeta, nom), encoding='utf-8') as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def entrades():
+    """Les entrades d'aquest ordinador: [{id, web, prog, url, nom, terminal}]. id '' = la primera (la de sempre)."""
+    o = []
+    try:
+        ids = sorted(n for n in os.listdir(ENTRADES) if re.match(ID_OK, n))
+    except OSError:
+        ids = []
+    for i in [''] + ids:
+        c = os.path.join(ENTRADES, i) if i else BASE
+        cfg = _json_de(c, 'config.json')
+        if cfg.get('url'):
+            nom = cfg.get('nom') or nom_entrada(str(cfg.get('web') or ''), cfg.get('prog'))
+            o.append({'id': i, 'web': cfg.get('web') or '', 'prog': cfg.get('prog') or '', 'url': cfg['url'], 'nom': nom, 'terminal': _json_de(c, 'terminal.json')})
+    if not o and os.path.exists(INSTAL):   # els d'abans de la 1.8 (sense config.json)
+        o.append({'id': '', 'web': '', 'prog': '', 'url': '', 'nom': 'una versión anterior', 'terminal': {}})
+    return o
+
+
+def id_nou(web):
+    b = re.sub(r'[^a-z0-9]+', '.', re.sub(r'^https?://(www\.)?', '', web.lower())).strip('.')[:60].strip('.') or 'web'
+    i, n = b, 2
+    while os.path.exists(os.path.join(ENTRADES, i)):
+        i, n = b + '-' + str(n), n + 1
+    return i
+
+
+def posa_exe():
+    """Copia aquest programa a BASE (si s'ha obert des de Descàrregues...). Si l'instal·lat és obert, se li canvia el nom i s'hi posa el nou. Torna '' o l'error."""
+    if not getattr(sys, 'frozen', False) or os.path.normcase(os.path.abspath(sys.executable)) == os.path.normcase(INSTAL):
+        return ''
+    try:
+        os.makedirs(BASE, exist_ok=True)
+        if os.path.exists(INSTAL) and filecmp.cmp(sys.executable, INSTAL, shallow=False):
+            return ''
+        shutil.copy2(sys.executable, INSTAL + '.nou')
+        try:
+            os.replace(INSTAL + '.nou', INSTAL)
+        except OSError:
+            vell = INSTAL + '.vell-' + uuid.uuid4().hex[:8]
+            os.rename(INSTAL, vell)
+            try:
+                os.replace(INSTAL + '.nou', INSTAL)
+            except OSError:
+                os.rename(vell, INSTAL)
+                raise
+        return ''
+    except OSError:
+        return 'No se ha podido copiar el programa. Cierra todos los fleca360 que tengas abiertos y vuelve a probarlo.'
+
+
+def neteja_vells():
+    """Fora les versions velles que eren obertes quan es va canviar el programa."""
+    try:
+        for n in os.listdir(BASE):
+            if n.startswith('fleca360.exe.vell-'):
+                try:
+                    os.remove(os.path.join(BASE, n))
+                except OSError:
+                    pass
+    except OSError:
+        pass
+
+
+def neteja_descarregats():
+    """1.14: ja instal·lat, fora els fleca360_<web>.exe descarregats; aquest mateix, en tancar-se."""
+    global ESBORRA_EN_SORTIR
+    jo = os.path.normcase(os.path.abspath(sys.executable))
+    for f in descarregats():
+        if os.path.normcase(os.path.abspath(f)) == jo:
+            ESBORRA_EN_SORTIR = True
+            continue
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+
+
+def engega(ident, extra):
+    """Obre el programa instal·lat amb una altra entrada, en un procés a part (PYINSTALLER_RESET_ENVIRONMENT: que no faci servir els fitxers d'aquest)."""
+    cmd = [INSTAL] if getattr(sys, 'frozen', False) else [sys.executable, os.path.abspath(__file__)]
+    subprocess.Popen(cmd + (['--entrada=' + ident] if ident else []) + list(extra) + ([] if COMPLETA else ['--finestra']),
+                     env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=BASE, close_fds=True)
+
+
+def url_term(cfg):
+    """La pàgina de la web que dona el terminal a aquest ordinador. nova=1: és una entrada més, no ha d'agafar el terminal de l'altra (ERP 2.521)."""
+    return (str(cfg['web']) + 'erpweb/instal_term.php?prog=' + str(cfg.get('prog') or '') + '&pc='
+            + re.sub(r'[^A-Za-z0-9_.-]', '', os.environ.get('COMPUTERNAME', ''))[:20] + ('&nova=1' if cfg.get('nova') else ''))
 
 
 def desa_json(nom, d):
@@ -841,18 +983,21 @@ def descarregats():
 
 
 def nom_web(web):
-    """https://cangirabent.es/ → Cangirabent · https://seva.fleca360.com/ → Seva · https://fleca360.com/ → fleca360"""
-    h = re.sub(r'^https?://(www\.)?', '', web).split('/')[0].split(':')[0]
-    p = h.split('.')[0]
-    return p if p == 'fleca360' else p.capitalize()
+    """1.19 (l'usuari: «el install puede ser con el nombre del dominio»): https://cangirabent.es/ → cangirabent.es · https://seva.fleca360.com/ → seva.fleca360.com"""
+    return re.sub(r'^https?://(www\.)?', '', web).split('/')[0].split(':')[0]
+
+
+def nom_entrada(web, prog):
+    return (nom_web(web) + ' ' + {'tpv': 'Caja', 'obr': 'Obrador', 'ofi': 'Oficina'}.get(prog, '')).strip()
 
 
 def treu_accessos():
-    """Fora els accessos directes de l'escriptori que van al programa instal·lat (%LOCALAPPDATA%\\fleca360-finestra\\fleca360.exe)."""
+    """Fora els accessos directes de l'escriptori d'AQUESTA entrada (1.19: els de les altres empreses no es toquen)."""
     ps = ("$d=[Environment]::GetFolderPath('Desktop');$w=New-Object -ComObject WScript.Shell;"
-          "Get-ChildItem $d -Filter *.lnk | ForEach-Object { if ($w.CreateShortcut($_.FullName).TargetPath -ieq $env:F360_EXE) { Remove-Item $_.FullName -Force } }")
+          "Get-ChildItem $d -Filter *.lnk | ForEach-Object { $l=$w.CreateShortcut($_.FullName); $e=''; if ($l.Arguments -match '--entrada=(\\S+)') { $e=$Matches[1] };"
+          " if ($l.TargetPath -ieq $env:F360_EXE -and $e -eq [string]$env:F360_ENT) { Remove-Item $_.FullName -Force } }")
     try:
-        subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], env=dict(os.environ, F360_EXE=INSTAL),
+        subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], env=dict(os.environ, F360_EXE=INSTAL, F360_ENT=ENTRADA),
                        timeout=40, creationflags=0x08000000, capture_output=True)
     except Exception:
         pass
@@ -863,7 +1008,7 @@ def acces_directe(exe, url, nom):
     nom = re.sub(r'[\\/:*?"<>|]', '', nom).strip() or 'fleca360'
     ps = ("$d=[Environment]::GetFolderPath('Desktop');$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d ($env:F360_NOM+'.lnk')));"
           "$s.TargetPath=$env:F360_EXE;$s.Arguments=$env:F360_URL;$s.WorkingDirectory=$env:F360_DIR;$s.IconLocation=$env:F360_EXE+',0';$s.Save()")
-    env = dict(os.environ, F360_NOM=nom, F360_EXE=exe, F360_URL=url, F360_DIR=DADES)
+    env = dict(os.environ, F360_NOM=nom, F360_EXE=exe, F360_URL=url, F360_DIR=BASE)
     try:
         r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], env=env, timeout=40,
                            creationflags=0x08000000, capture_output=True)
@@ -889,16 +1034,20 @@ fieldset{border:1px solid #d9cdb8;border-radius:10px;background:#fff;margin:14px
 .dos2{display:flex;justify-content:space-between;gap:80px;margin-top:12px}.dos2 button{flex:1;font:700 20px Segoe UI,Arial;padding:14px 0;border-radius:10px;cursor:pointer;color:#000}
 .elim{background:#ffd2cc;border:2px solid #c62828}.tornar{background:#fff;border:2px solid #c9b48f}
 .entrar{background:#9be29b;border:2px solid #2e7d32}.sortir{background:#eee;border:2px solid #888}
+.ent{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #d9cdb8;border-radius:10px;padding:12px 14px;margin:10px 0}.ent div{flex:1;min-width:0}.ent b{font-size:20px;display:block;overflow-wrap:anywhere}
+.ent button{font:700 17px Segoe UI,Arial;padding:12px 16px;border-radius:10px;cursor:pointer;color:#000}
+.mes{display:block;width:100%;font:700 22px Segoe UI,Arial;padding:16px;border-radius:12px;cursor:pointer;color:#000;background:#ffe7c7;border:2px solid #e8650c;margin-top:14px}
 </style></head><body><div class="c">
-<h1>Instalar fleca360 en este ordenador</h1><div class="mut" id="pc"></div>
-<div class="ja" id="ja" hidden><b>Este ordenador ya tiene el programa:</b> <span id="jaq"></span>
- <div class="dos2"><button type="button" class="elim" id="belim">🗑 Eliminar el programa</button><button type="button" class="tornar" id="btornar">Instalar de nuevo</button></div>
- <div class="dos2"><button type="button" class="entrar" id="bentrar">▶ Entrar en el programa</button><button type="button" class="sortir" id="bsortir">✖ Salir</button></div></div>
+<h1 id="tit">Instalar fleca360 en este ordenador</h1><div class="mut" id="pc"></div>
+<div id="ja" hidden><div id="llista"></div>
+ <button type="button" class="mes" id="bmes">➕ Añadir otra empresa</button><div class="mut">Cada empresa tiene su icono en el escritorio, su web y su terminal. Se pueden tener abiertas a la vez.</div></div>
 <div id="cos">
 <fieldset><legend>1 · Web</legend><b id="dom" style="font-size:24px"></b><input id="altra" placeholder="www.ejemplo.com" hidden>
  <div class="mut" id="domajuda" hidden>Descarga el programa desde tu web (por ejemplo www.laweb.com/install) y ya la sabrá; o escríbela aquí.</div></fieldset>
+<fieldset id="fnom" hidden><legend>Nombre del icono</legend><input id="nom" maxlength="60" placeholder="Se pone solo: el dominio" style="font:inherit;font-size:20px;padding:6px 8px;width:min(34ch,95%)">
+ <div class="mut">Si lo dejas vacío, el icono se llama como el dominio. Si son dos empresas de la misma web, escribe el nombre de la empresa.</div></fieldset>
 <fieldset><legend>2 · ¿Dónde entra este ordenador?</legend><div class="progs">
- <button type="button" data-p="tpv">🛒 TPV</button><button type="button" data-p="obr">🥖 Obrador</button><button type="button" data-p="ofi">🗂️ Oficina</button></div></fieldset>
+ <button type="button" data-p="tpv">🛒 Caja</button><button type="button" data-p="obr">🥖 Obrador</button><button type="button" data-p="ofi">🗂️ Oficina</button></div></fieldset>
 <fieldset><legend>Impresoras de este ordenador</legend><ul id="imps"></ul>
  <div class="mut">Al entrar en fleca360 se dan de alta solas: en Oficina › Utilitats › Impressores ya se pueden asignar a los documentos.</div></fieldset>
 <div class="mut">El acceso directo se pone en el escritorio.</div>
@@ -908,7 +1057,7 @@ fieldset{border:1px solid #d9cdb8;border-radius:10px;background:#fff;margin:14px
 </div>
 <div class="velo" id="velo" hidden><div class="caixa"><p id="preg"></p><div class="dos"><button type="button" class="si" id="bsi">Sí</button><button type="button" class="no" id="bno">No</button></div></div></div>
 <script>
-var D = null, NOMS = { tpv: 'TPV', obr: 'Obrador', ofi: 'Oficina' }, ocupat = false;
+var D = null, nova = false, NOMS = { tpv: 'Caja', obr: 'Obrador', ofi: 'Oficina' }, ocupat = false;
 function $(i) { return document.getElementById(i); }
 function api() { return window.pywebview && window.pywebview.api; }
 // pregunta amb dos botons ben separats (l'usuari: «TPV, ¿es correcto? sí / no» · «dos botones bien separados»)
@@ -921,28 +1070,33 @@ function comenca() {
     var ja = d.domini || (d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
     if (d.domini) $('dom').textContent = d.domini; else { $('altra').hidden = false; $('altra').value = ja; $('domajuda').hidden = false; }
     (d.impressores.length ? d.impressores : ['(ninguna impresora)']).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; $('imps').appendChild(li); });
-    // l'usuari: «si el programa ya está, tendría de pedir si se ha de eliminar, y borrarlo, así como el terminal que tenga»
-    if (d.instalat) { $('ja').hidden = false; $('cos').hidden = true; $('jaq').textContent = (d.prog ? NOMS[d.prog] + ' · ' + String(d.web || '').replace(/^https?:\/\//, '').replace(/\/$/, '') : 'una versión anterior')
-      + (d.terminal && d.terminal.ter ? ' · terminal ' + d.terminal.ter + ' ' + (d.terminal.nom || '') + (d.terminal.tie_nom ? ' (tienda ' + d.terminal.tie_nom + ')' : '') : ''); }
+    // 1.19: la llista d'empreses (entrades) d'aquest ordinador; «refer» = tornar a instal·lar una d'elles
+    var l = d.entrades || [];
+    if (d.mode === 'refer') { $('bvolver').hidden = false; $('fnom').hidden = !d.ent; $('nom').value = d.nom || ''; if (d.web) { $('altra').hidden = true; $('domajuda').hidden = true; D.domini = net(d.web); $('dom').textContent = D.domini; } return; }
+    if (!l.length) return;
+    $('ja').hidden = false; $('cos').hidden = true; $('tit').textContent = 'fleca360 en este ordenador';
+    if (d.domini && !l.some(function (e) { return net(e.web) === d.domini; })) $('bmes').textContent = '➕ Añadir ' + d.domini;
+    l.forEach(function (e) {
+      var f = document.createElement('div'); f.className = 'ent';
+      var t = document.createElement('div'), n = document.createElement('b'), m = document.createElement('span'); m.className = 'mut'; n.textContent = e.nom;
+      m.textContent = [net(e.web), NOMS[e.prog], e.terminal && e.terminal.ter ? 'terminal ' + e.terminal.ter + ' ' + (e.terminal.nom || '') + (e.terminal.tie_nom ? ' (tienda ' + e.terminal.tie_nom + ')' : '') : ''].filter(Boolean).join(' · ');
+      t.appendChild(n); t.appendChild(m); f.appendChild(t);
+      if (e.url) boto(f, 'entrar', '▶ Entrar', function () { obre(e.id, ''); });
+      boto(f, 'tornar', 'Instalar de nuevo', function () { obre(e.id, 'instal'); });
+      boto(f, 'elim', '🗑 Eliminar', function () { pregunta('¿Eliminar «' + e.nom + '» de este ordenador, con el terminal que tiene guardado?').then(function (si) { if (!si) return; if (e.web) { obre(e.id, 'treure'); return; }
+        $('bi').textContent = 'Eliminando...'; api().desinstalar().then(function (x) { if (!(x && x.ok)) $('err').textContent = (x && x.error) || 'No se ha podido eliminar.'; }); }); });
+      $('llista').appendChild(f);
+    });
   });
 }
-$('btornar').onclick = function () { $('ja').hidden = true; $('cos').hidden = false; $('bvolver').hidden = false; };
+function net(w) { return String(w || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''); }
+function boto(f, c, t, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = c; b.textContent = t; b.onclick = fn; f.appendChild(b); }
+function obre(id, que) { if (ocupat) return; ocupat = true; $('err').textContent = ''; $('bi').textContent = 'Abriendo...';
+  api().obre(id, que).then(function (x) { if (!(x && x.ok)) { ocupat = false; $('bi').textContent = ''; $('err').textContent = (x && x.error) || 'No se ha podido abrir.'; } }); }
+$('bmes').onclick = function () { nova = true; $('tit').textContent = 'Añadir otra empresa'; $('ja').hidden = true; $('cos').hidden = false; $('fnom').hidden = false; $('bvolver').hidden = false; if (!D.domini) { $('altra').value = ''; $('altra').focus(); } else $('nom').focus(); };
 // 1.13 (l'usuari: «un salir por si te equivocas o volver hasta la inicial»)
 $('bvolver').onclick = function () { api().inici(); };
 $('bsalir').onclick = function () { api().tancar(); };
-// 1.10 (l'usuari: «no tiene que poner solo eliminar o instalar de nuevo, por si acaso, un letrero salir y volver a entrar»)
-$('bentrar').onclick = function () { if (D && D.url) { api().pantalla(); location.href = D.url; } else $('err').textContent = 'Este ordenador no tiene la web guardada: elige «Instalar de nuevo».'; };
-$('bsortir').onclick = function () { api().tancar(); };
-$('belim').onclick = function () {
-  pregunta('¿Eliminar el programa de este ordenador, con el terminal que tiene guardado?').then(function (si) {
-    if (!si) return;
-    // 1.10 (l'usuari: «del ordenador lo ha eliminado pero en el programa el terminal aún está»): primer la web, que esborra també el
-    // terminal (amb la llau mestra) o el deixa lliure; després la web mateixa crida api.desinstalar
-    if (D && D.web) { $('bi').textContent = 'Abriendo...'; location.href = String(D.web).replace(/\/?$/, '/') + 'erpweb/instal_term.php?treure=1'; return; }
-    $('ja').hidden = true; $('bi').textContent = 'Eliminando...';
-    api().desinstalar().then(function (x) { $('bi').textContent = x && x.ok ? 'Programa eliminado. Se cierra...' : ''; if (!(x && x.ok)) $('err').textContent = (x && x.error) || 'No se ha podido eliminar.'; });
-  });
-};
 document.querySelectorAll('.progs button').forEach(function (b) { b.onclick = function () {
   if (ocupat) return;
   var p = b.dataset.p, web = D && D.domini ? D.domini : $('altra').value.trim(); $('err').textContent = '';
@@ -951,7 +1105,8 @@ document.querySelectorAll('.progs button').forEach(function (b) { b.onclick = fu
   pregunta(NOMS[p] + ', ¿es correcto?').then(function (si) {
     if (!si) { b.classList.remove('on'); return; }
     ocupat = true; $('bi').textContent = 'Instalando...';
-    api().instalar({ web: web, prog: p, acces: true }).then(function (x) {
+    api().instalar({ web: web, prog: p, acces: true, nova: nova, nom: $('fnom').hidden ? '' : $('nom').value }).then(function (x) {
+      if (x && x.ok && x.tanca) { $('bi').textContent = '✔ Icono puesto en el escritorio. Se abre la empresa nueva...'; return; }
       if (x && x.ok) { location.href = x.anar || x.url; return; }
       $('err').textContent = (x && x.error) || 'No se ha podido instalar.'; $('bi').textContent = ''; ocupat = false;
     });
@@ -966,20 +1121,31 @@ def avis(text):
 
 
 def main():
-    global FINESTRA, COMPLETA
+    global FINESTRA, COMPLETA, MODE
     args = sys.argv[1:]
     completa = COMPLETA = '--finestra' not in args
     urls = [a for a in args if a.lower().startswith(('http://', 'https://'))]
+    if ENTRADA and not llegeix_config().get('url'):
+        avis('Esta entrada ya no está en este ordenador. Vuelve a instalarla desde la web (www.laweb.com/install).')
+        return
     os.makedirs(DADES, exist_ok=True)
+    neteja_vells()
     # 1.8: amb una adreça (els accessos directes), aquella; sense: la de la instal·lació. La pantalla d'instal·lar surt si encara no
     # està instal·lat en aquest ordinador, si el programa s'obre des d'un altre lloc (descarregat, llapis USB...) o amb --instal.
     cfg = llegeix_config()
     fora = getattr(sys, 'frozen', False) and os.path.normcase(os.path.abspath(sys.executable)) != os.path.normcase(INSTAL)
-    instal = not urls and ('--instal' in args or not cfg.get('url') or fora)
+    MODE = 'refer' if '--refer' in args else ''
+    # 1.19: obert sense dir quina empresa i n'hi ha més d'una → la llista per triar
+    directe = ENTRADA or '--directe' in args
+    instal = not urls and ('--instal' in args or not cfg.get('url') or fora or (not directe and '--treure' not in args and '--term' not in args and len(entrades()) > 1))
     url = urls[0] if urls else (None if instal else cfg['url'])
     # 1.16: SEGURETAT. Si aquest ordinador és un terminal del programa (terminal.json) i s'obre la seva web, primer el pase
     html = INSTAL_HTML if instal else None
     web, ter = str(cfg.get('web') or ''), (llegeix_json('terminal.json') or {}).get('ter')
+    if url and not instal and not urls and ('--term' in args or (cfg.get('nova') and not ter and '--directe' not in args and '--treure' not in args)):   # 1.19: entrada nova: primer, el seu terminal
+        url, ter = url_term(cfg), None
+    elif not instal and '--treure' in args and web:   # eliminar-la: la web treu el terminal i després crida api.desinstalar
+        url, ter = web + 'erpweb/instal_term.php?treure=1', None
     if url and web and ter and url.lower().startswith(web.lower()):
         ESTAT_PASE.update(web=web, ter=int(ter), url=url)
         r = pase_prova()

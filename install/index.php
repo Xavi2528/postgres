@@ -35,7 +35,7 @@ ol{line-height:1.6;padding-left:24px}.mut{color:#555;font-size:15px}
 <ol>
  <li>Descarga el programa y ábrelo (si Windows avisa, «Más información» › «Ejecutar de todas formas»).</li>
  <li>Toca dónde entra este ordenador: <b>Caja</b>, <b>Obrador</b> u <b>Oficina</b>, y confirma con <b>Sí</b>.</li>
- <li>Si el ordenador ya tenía el programa, primero pregunta si se elimina (con el terminal que tenga guardado) o se instala de nuevo.</li>
+ <li>Si el ordenador ya tenía el programa, sale la lista de empresas que tiene: pulsa <b>«➕ Añadir»</b> para poner también esta, con su propio icono en el escritorio. Las otras no se tocan.</li>
  <li>Se instala solo y pone el acceso directo en el escritorio.</li>
  <li>Si es Caja, elige la tienda y pulsa <b>«Pedir el terminal a Oficina»</b>. En Oficina sale el aviso <b>«⚠ Aparells esperant autorització»</b>: tocarlo y decir <b>Sí</b>. El ordenador entra solo y ya salen los usuarios; desde entonces, cada día solo usuario y contraseña. (Sin esperar: con la llave maestra.)</li>
  <li>Las impresoras de este ordenador se dan de alta solas: en Oficina › Utilitats › Impressores ya se pueden asignar a los documentos.</li>
