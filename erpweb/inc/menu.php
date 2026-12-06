@@ -341,7 +341,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     if ($target) $avis .= avis_web_boto();
     // 2.432 (l'usuari: «a dalt a l'esquerra surt el rètol fleca360, treu-lo que em confon»): l'Oficina ja no el porta
     echo '<header class="titol"><b>' . h($nomEmp . capcalera_qui()) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>' . ($target ? boto_disseny() : '')
-       . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina')) . '">' . h(t('Base') . ' ' . (string)cfg('base')) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
+       . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
     echo '<nav class="menus" aria-label="Menú">';
     foreach (MENUS as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h(t($nom)) . '</button><div class="drop" role="menu">';
@@ -398,7 +398,7 @@ function avis_web_boto(): string {
 }
 function peu(): void {
     // (l'avís d'aparells esperant autorització ara és a la primera fila, parpellejant: capcalera())
-    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span>' . (!empty($_SESSION['term']) ? '<span>' . h(t('Terminal')) . ' ' . (int)$_SESSION['term'] . '</span>' : '') . '<span>' . treb_foto_img((int)($_SESSION['treb'] ?? 0), 14) . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>' . h(t('Base') . ' ' . (string)cfg('base')) . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
+    echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span>' . (!empty($_SESSION['term']) ? '<span>' . h(t('Terminal')) . ' ' . (int)$_SESSION['term'] . '</span>' : '') . '<span>' . treb_foto_img((int)($_SESSION['treb'] ?? 0), 14) . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>' . h(base_nom()) . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
 }
 // ---- 2.196 (29/11/2026, l'usuari, captura de Dolibarr): DISSENY NOU en proves ----
 // A dalt, els menús com a icona + text; a l'esquerra, un buscador i les opcions del menú triat; la pantalla a la dreta.
@@ -441,7 +441,7 @@ function marc_nou(string $p): void {
     $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
     $avis .= avis_web_boto();
     echo '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
-       . boto_disseny() . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina')) . '">' . h(t('Base') . ' ' . (string)cfg('base')) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
+       . boto_disseny() . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     $menus = ['Inici' => null] + array_filter(MENUS, fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
     // barra de dalt: icona + text de cada menú; a la dreta, l'exercici i Sortir
     echo '<nav class="dmenus" aria-label="Menú">';
