@@ -4,6 +4,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/albara.php';
 require_once __DIR__ . '/venciments.php';
+require_once __DIR__ . '/vf_docs.php';   // 2.546: VeriFactu (apagat)
 
 /** Línies dels albarans d'una factura, sumades per article, preu, IVA i dte (com FactAlb.pas de FACWIN, per ordre d'article). */
 function fac_linies_albarans(int $any, string $k): array {
@@ -31,6 +32,7 @@ function fac_es_dalb(array $l, bool $teAlb): bool { $d = $l['lin_dalb'] ?? null;
 /** Torna a fer les línies de la factura que vénen dels seus albarans (en generar-la, o després de modificar un albarà des de la
  *  factura); les fetes a mà es queden, al final. Dins d'una transacció. Després cal fac_recalcular(). */
 function fac_refer_albarans(int $any, string $k): void {
+    fac_no_registrada($any, $k);
     fac_taula();
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]); if (!$cab) return;
     $teAlb = fac_te_albarans($any, $k);
@@ -57,11 +59,24 @@ function fac_apunt_bloqueig(int $any, string $k, string $apunt): ?string {
     if ($cobr) return "L'apunt " . $apunt . ' porta també el cobrament (compte ' . $cobr['lin_cta'] . '): no es pot esborrar des d\'aquí.';
     return null;
 }
+/** 2.546 VeriFactu (apagat): la factura ja registrada no es canvia ni s'esborra mai; es corregeix amb una rectificativa. */
+function fac_registrada(int $any, string $k): bool { return VF_DISPONIBLE && vf_registrat(db(), '', vf_origen_fac($any, $k)); }
+function fac_no_registrada(int $any, string $k): void { if (fac_registrada($any, $k)) throw new RuntimeException('Aquesta factura ja està registrada a VeriFactu: no es pot canviar ni esborrar. S\'ha de corregir amb una rectificativa.'); }
+/** Les dades de VeriFactu de l'Oficina, o null si està apagat. FORA de la transacció. */
+function fac_vf(): ?array { return VF_DISPONIBLE ? vf_ences(db(), '', empresa_actual(), 'OFI', trim(explode('·', ERP_VERSION)[0])) : null; }
+/** Registra la factura acabada de fer (l'usuari: «al guardarla»). Dins la transacció que la desa, al final de tot. */
+function fac_vf_registra(?array $vf, int $any, string $k): void {
+    if (!$vf) return;
+    $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+    if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
+    vf_registra_factura(db(), $vf, $any, $cab, q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? []);
+}
 /** La factura està passada a comptabilitat? (no es pot tocar) */
 function fac_comptabilitzada(array $cab): bool { return strtoupper((string)($cab['alb_cont'] ?? '')) === 'S'; }
 /** 2.88: la factura no es pot tocar? Comptabilitzada per FACWIN (alb_cont 'S'), o amb apunts fets a mà / de FACWIN.
  *  L'assentament AUTOMÀTIC (alb_cont 'A', lin_tras exacte '3/clau') no la bloqueja: es refà en desar-la. */
 function fac_bloquejada(int $any, string $k, ?array $cab = null): bool {
+    if (fac_registrada($any, $k)) return true;
     $cab = $cab ?? q1('SELECT alb_cont FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) ?? [];
     $c = strtoupper((string)($cab['alb_cont'] ?? ''));
     if ($c === 'S') return true;
@@ -107,6 +122,7 @@ function fac_crear(int $any, string $serie, int $cli, string $fec, array $albs, 
  * (faclin, amb el dte general de la factura). Refà els venciments si no n'hi ha cap de cobrat. Dins d'una transacció.
  */
 function fac_recalcular(int $any, string $k): void {
+    fac_no_registrada($any, $k);
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
     if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
     $per = []; $des = 0.0; $pts = 0.0;
@@ -143,6 +159,7 @@ function fac_comptabilitzar(int $any, string $k): void {
 /** Desa les línies fetes a mà d'una factura (faclin, lin_dalb = 0). Les que vénen dels albarans no es toquen (es canvien a
  *  l'albarà, entrant-hi des de la factura). $ls: art, des, uni, en1, can, dev, pre, iva, dto. Dins d'una transacció. */
 function fac_desa_linies(int $any, array $cab, array $ls): void {
+    fac_no_registrada($any, (string)$cab['alb_clave']);
     fac_taula();
     $k = (string)$cab['alb_clave']; $teAlb = fac_te_albarans($any, $k);
     // factura d'abans de la web, amb albarans però sense les seves línies a FACLIN: primer s'hi posen
@@ -160,6 +177,7 @@ function fac_desa_linies(int $any, array $cab, array $ls): void {
 }
 /** Esborra una factura no comptabilitzada: els seus albarans tornen a quedar pendents. */
 function fac_esborrar(int $any, string $k): void {
+    fac_no_registrada($any, $k);
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
     if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
     if (fac_comptabilitzada($cab)) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot esborrar.');

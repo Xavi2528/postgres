@@ -156,6 +156,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         try {
             if ($cod < 1 || !q1('SELECT 1 x FROM t49ten WHERE em_cod = ?', [$cod])) throw new RuntimeException(t('Aquesta botiga no existeix.'));
             if (!es_maestra((string)($_POST['clau'] ?? ''))) { usleep(600000); throw new RuntimeException(t('Cal la llave maestra.')); }
+            require_once __DIR__ . '/inc/vf_docs.php'; if (vf_te_tiquets(db(), '', $cod)) throw new RuntimeException(t('Aquesta botiga té tiquets registrats a VeriFactu: no es pot esborrar.'));   // 2.546 (apagat)
             $taules = bot_taules_tie(); $abans = bot_compte_tie($cod);
             $cliEq = bot_cli_equiv($cod); if ($cliEq) albpag_taula();   // fora de la transacció (pot fer ALTER / CREATE)
             $pdo->beginTransaction();

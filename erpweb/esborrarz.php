@@ -45,6 +45,7 @@ if ($api) {
         if (($_POST['a'] ?? '') === 'veure') json_out(['ok' => 1, 'files' => ez_compte($tie, $any, $z), 'oberta' => ez_oberta($tie, $z)]);
         if (($_POST['a'] ?? '') === 'esborrar') {
             if (!es_maestra((string)($_POST['clau'] ?? ''))) { usleep(600000); throw new RuntimeException(t('Cal la llave maestra.')); }
+            require_once __DIR__ . '/inc/vf_docs.php'; if (vf_te_tiquets(db(), '', $tie, $any, $z)) throw new RuntimeException(t('Aquesta Z té tiquets registrats a VeriFactu: no es pot esborrar.'));   // 2.546 (apagat)
             $abans = ez_compte($tie, $any, $z); if (!$abans) throw new RuntimeException(t('Aquesta Z ja no hi és.'));
             db()->beginTransaction();
             try {

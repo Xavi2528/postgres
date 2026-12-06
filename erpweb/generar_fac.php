@@ -46,9 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (count($albs) !== count($triats)) throw new RuntimeException('Algun albarà de la llista ja no està pendent. Torna a prémer Acceptar.');
         $grups = [];
         foreach ($albs as $a) $grups[$perAlb ? $a['alb_clave'] : (string)$a['alb_cli']][] = $a;
+        $vfF = fac_vf();   // 2.546: VeriFactu (apagat)
         db()->beginTransaction();
         foreach ($grups as $as) {
             $k = fac_crear($any, $serie, (int)$as[0]['alb_cli'], $fecF, $as, $pago ?: ((int)$as[0]['alb_pago'] ?: ((int)$as[0]['cli_for'] ?: null)), $dto !== '' ? (float)str_replace(',', '.', $dto) : null);
+            fac_vf_registra($vfF, $any, $k);
             $fetes[] = [$k, $as[0]['alb_cli'], $as[0]['cli_raz'], count($as), array_sum(array_column($as, 'alb_pts'))];
         }
         db()->commit();

@@ -9,6 +9,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/albara.php';
 require_once __DIR__ . '/comptabilitat.php';
 require_once __DIR__ . '/clients_sensenom.php';
+require_once __DIR__ . '/vf_docs.php';   // 2.546: VeriFactu (apagat)
 
 /** Executa i, si la taula no existeix (1146), res. */
 function ctot_ex(string $sql, array $p): int { try { return ex($sql, $p); } catch (PDOException $x) { if ((int)($x->errorInfo[1] ?? 0) !== 1146) throw $x; return 0; } }
@@ -20,6 +21,7 @@ function cli_penja(int $cod): array {
           'coms' => ctot_q('SELECT `any` a, alb_clave k, alb_serie s, alb_num n FROM comcab WHERE alb_cli = ?', [$cod]), 'vens' => q('SELECT alb_clave k, alb_any a, COALESCE(alb_rem, 0) rem FROM facrec WHERE alb_cli = ?', [$cod]),
           'plans' => ctot_q('SELECT alb_clave k FROM albplanc WHERE alb_cli = ?', [$cod]), 'apunts' => [], 'queden' => 0, 'bloq' => []];
     if (q1('SELECT 1 x FROM t49ten WHERE em_cli = ? LIMIT 1', [$cod])) $o['bloq'][] = t('és el client d\'una botiga');
+    if (VF_DISPONIBLE) foreach ($o['facs'] as $f) if (vf_registrat(db(), '', vf_origen_fac((int)$f['a'], (string)$f['k']))) { $o['bloq'][] = sprintf(t('la factura %s ja està registrada a VeriFactu'), $f['k']); break; }
     $facs = []; foreach ($o['facs'] as $f) $facs[$f['a'] . '|' . $f['k']] = 1;
     $vens = []; $rems = []; foreach ($o['vens'] as $v) { $vens['2/' . $v['k'] . '-' . $v['a']] = 1; if ((int)$v['rem'] !== 0) $rems[(int)$v['rem']] = 1; }
     // Remesa encara per cobrar amb rebuts d'altres clients: treure'n un en canviaria el total

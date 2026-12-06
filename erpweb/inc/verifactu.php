@@ -4,8 +4,9 @@
 // Normes: RD 1007/2023, Ordre HAC/1177/2024 i els documents tècnics de l'AEAT (huella v0.1.2, QR v0.5.0, SuministroInformacion.xsd).
 //
 // APAGAT: mentre VF_DISPONIBLE sigui false, vf_actiu() sempre diu que no, digui el que digui la fitxa de l'empresa (em_verif).
-// FALTA abans de poder-lo encendre: enganxar-lo a la caixa i a les factures, no deixar canviar ni esborrar el que ja és registrat,
-// els tiquets sense connexió, l'enviament amb certificat i la declaració responsable.
+// 2.546: enganxat a les factures i a la caixa (inc/vf_docs.php, tpvweb/inc/vf_caixa.php); el que ja és registrat no es pot canviar ni esborrar.
+// FALTA abans de poder-lo encendre: les rectificatives, els tiquets sense connexió (el paper surt sense QR), el QR a la impressora de tiquets en mode
+// text i als formats QR2, les botigues que no són directes, l'enviament amb certificat, la declaració responsable i la pantalla de les dades (vf_conf).
 //
 // Regles que no s'han de trencar:
 //   - Hi entren TOTES les factures i tiquets: cap sèrie en queda fora.
@@ -25,20 +26,24 @@ const VF_MAX_LOT = 1000;
 /** $emVerif = empresa.em_verif. */
 function vf_actiu($emVerif): bool { return VF_DISPONIBLE && (string)$emVerif === '1'; }
 
-function vf_q(PDO $pd, string $sql, array $p = []): array { $s = $pd->prepare($sql); $s->execute($p); return $s->fetchAll(PDO::FETCH_ASSOC); }
+/** Base de l'empresa on són les taules (la connexió de la caixa treballa a la base de vistes). '' = la de la connexió. */
+function vf_base(?string $nova = null): string { static $b = ''; if ($nova !== null) { if (!preg_match('/^\w*$/', $nova)) throw new InvalidArgumentException('VeriFactu: base no vàlida.'); $b = $nova; } return $b; }
+function vf_sql(string $s): string { $b = vf_base() !== '' ? '`' . vf_base() . '`.' : ''; return (string)preg_replace('/\{(vf_\w+)\}/', $b . '$1', $s); }
+function vf_q(PDO $pd, string $sql, array $p = []): array { $s = $pd->prepare(vf_sql($sql)); $s->execute($p); return $s->fetchAll(PDO::FETCH_ASSOC); }
 
 /** Crea les taules. Sempre FORA de cap transacció (a MariaDB, un CREATE TABLE la tancaria). */
 function vf_taules(PDO $pd): void {
     if ($pd->inTransaction()) throw new LogicException('vf_taules: dins d\'una transacció.');
     $my = $pd->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
     $id = $my ? 'BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT'; $fi = $my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
-    $pd->exec("CREATE TABLE IF NOT EXISTS vf_cadena (nif CHAR(9) NOT NULL, inst VARCHAR(100) NOT NULL, entorn CHAR(1) NOT NULL, seq BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (nif, inst, entorn))$fi");
-    $pd->exec("CREATE TABLE IF NOT EXISTS vf_reg (id $id, nif CHAR(9) NOT NULL, inst VARCHAR(100) NOT NULL, entorn CHAR(1) NOT NULL, seq BIGINT NOT NULL,
+    $pd->exec(vf_sql("CREATE TABLE IF NOT EXISTS {vf_cadena} (nif CHAR(9) NOT NULL, inst VARCHAR(100) NOT NULL, entorn CHAR(1) NOT NULL, seq BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (nif, inst, entorn))$fi"));
+    $pd->exec(vf_sql("CREATE TABLE IF NOT EXISTS {vf_reg} (id $id, nif CHAR(9) NOT NULL, inst VARCHAR(100) NOT NULL, entorn CHAR(1) NOT NULL, seq BIGINT NOT NULL,
         oper CHAR(1) NOT NULL, origen VARCHAR(60) NULL, num_serie VARCHAR(60) NOT NULL, fec_exp DATE NOT NULL, tipus CHAR(2) NULL, quota DECIMAL(14,2) NULL, total DECIMAL(14,2) NULL,
         dades MEDIUMTEXT NOT NULL, generat VARCHAR(25) NOT NULL, huella_ant VARCHAR(64) NOT NULL, huella CHAR(64) NOT NULL,
         estat CHAR(1) NOT NULL DEFAULT 'P', enviat DATETIME NULL, csv VARCHAR(40) NULL, error VARCHAR(500) NULL,
-        UNIQUE (nif, inst, entorn, seq))$fi");
-    if ($my) { if (!vf_q($pd, "SELECT 1 x FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'vf_reg' AND index_name = 'vf_doc' LIMIT 1")) $pd->exec('ALTER TABLE vf_reg ADD INDEX vf_doc (nif, entorn, num_serie, fec_exp)'); }
+        UNIQUE (nif, inst, entorn, seq))$fi"));
+    $pd->exec(vf_sql("CREATE TABLE IF NOT EXISTS {vf_conf} (k VARCHAR(20) NOT NULL PRIMARY KEY, v VARCHAR(200) NULL)$fi"));
+    if ($my) { if (!vf_q($pd, "SELECT 1 x FROM information_schema.statistics WHERE table_schema = COALESCE(?, DATABASE()) AND table_name = 'vf_reg' AND index_name = 'vf_doc' LIMIT 1", [vf_base() !== '' ? vf_base() : null])) $pd->exec(vf_sql('ALTER TABLE {vf_reg} ADD INDEX vf_doc (nif, entorn, num_serie, fec_exp), ADD INDEX vf_orig (origen)')); }
 }
 
 // ---------- formats ----------
@@ -153,17 +158,17 @@ function vf_desa(PDO $pd, string $entorn, array $s, array $r, ?DateTimeImmutable
     if (!isset(VF_QR[$entorn])) throw new InvalidArgumentException('VeriFactu: entorn no vàlid.');
     if (!$pd->inTransaction()) throw new LogicException('VeriFactu: el registre s\'ha de fer dins la transacció del document.');
     $k = [$r['nif'], $s['inst'], $entorn]; $fu = $pd->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
-    $c = vf_q($pd, 'SELECT seq FROM vf_cadena WHERE nif = ? AND inst = ? AND entorn = ?' . $fu, $k);
-    if (!$c) $pd->prepare('INSERT INTO vf_cadena (nif, inst, entorn, seq) VALUES (?,?,?,0)')->execute($k);   // si una altra caixa l'acaba de crear: clau repetida, i qui crida ho torna a provar
+    $c = vf_q($pd, 'SELECT seq FROM {vf_cadena} WHERE nif = ? AND inst = ? AND entorn = ?' . $fu, $k);
+    if (!$c) $pd->prepare(vf_sql('INSERT INTO {vf_cadena} (nif, inst, entorn, seq) VALUES (?,?,?,0)'))->execute($k);   // si una altra caixa l'acaba de crear: clau repetida, i qui crida ho torna a provar
     $seq = (int)($c[0]['seq'] ?? 0);
     $ant = ''; $genAnt = '';
     if ($seq > 0) {
-        $a = vf_q($pd, 'SELECT huella, generat FROM vf_reg WHERE nif = ? AND inst = ? AND entorn = ? AND seq = ?', array_merge($k, [$seq]));
+        $a = vf_q($pd, 'SELECT huella, generat FROM {vf_reg} WHERE nif = ? AND inst = ? AND entorn = ? AND seq = ?' . $fu, array_merge($k, [$seq]));   // amb FOR UPDATE: si no, MariaDB llegiria la foto de quan va començar la transacció
         if (!$a) throw new RuntimeException('VeriFactu: falta l\'últim registre de la cadena (' . $seq . ').');
         $ant = (string)$a[0]['huella']; $genAnt = (string)$a[0]['generat'];
     }
     // què en diu l'últim registre d'aquest document (a qualsevol instal·lació): no es dona d'alta dues vegades ni s'anul·la el que no hi és
-    $u = vf_q($pd, 'SELECT oper FROM vf_reg WHERE nif = ? AND entorn = ? AND num_serie = ? AND fec_exp = ? ORDER BY id DESC LIMIT 1', [$r['nif'], $entorn, $r['num'], $r['data']]);
+    $u = vf_q($pd, 'SELECT oper FROM {vf_reg} WHERE nif = ? AND entorn = ? AND num_serie = ? AND fec_exp = ? ORDER BY id DESC LIMIT 1' . $fu, [$r['nif'], $entorn, $r['num'], $r['data']]);
     $viu = $u && $u[0]['oper'] === 'A';
     if ($r['oper'] === 'A' && $u && !$r['esmena']) throw new RuntimeException('VeriFactu: la factura ' . $r['num'] . ' ja està registrada.');
     if ($r['oper'] === 'A' && $r['esmena'] && !$viu) throw new RuntimeException('VeriFactu: no hi ha cap registre de la factura ' . $r['num'] . ' per esmenar.');
@@ -172,17 +177,17 @@ function vf_desa(PDO $pd, string $entorn, array $s, array $r, ?DateTimeImmutable
     if ($genAnt !== '' && $ara < new DateTimeImmutable($genAnt)) throw new RuntimeException('VeriFactu: el rellotge va endarrerit respecte a l\'últim registre.');
     $gen = $ara->format('Y-m-d\TH:i:sP'); $seq++;
     $h = $r['oper'] === 'A' ? vf_huella_alta($r['nif'], $r['num'], $r['dmy'], $r['tipus'], $r['quota'], $r['total'], $ant, $gen) : vf_huella_anul($r['nif'], $r['num'], $r['dmy'], $ant, $gen);
-    $pd->prepare('INSERT INTO vf_reg (nif, inst, entorn, seq, oper, origen, num_serie, fec_exp, tipus, quota, total, dades, generat, huella_ant, huella) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    $pd->prepare(vf_sql('INSERT INTO {vf_reg} (nif, inst, entorn, seq, oper, origen, num_serie, fec_exp, tipus, quota, total, dades, generat, huella_ant, huella) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'))
        ->execute([$r['nif'], $s['inst'], $entorn, $seq, $r['oper'], $r['origen'] !== '' ? mb_substr($r['origen'], 0, 60) : null, $r['num'], $r['data'], $r['tipus'], $r['quota'], $r['total'],
                   json_encode($r['dades'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), $gen, $ant, $h]);
     $id = (int)$pd->lastInsertId();
-    $pd->prepare('UPDATE vf_cadena SET seq = ? WHERE nif = ? AND inst = ? AND entorn = ?')->execute(array_merge([$seq], $k));
+    $pd->prepare(vf_sql('UPDATE {vf_cadena} SET seq = ? WHERE nif = ? AND inst = ? AND entorn = ?'))->execute(array_merge([$seq], $k));
     return ['id' => $id, 'seq' => $seq, 'huella' => $h, 'qr' => $r['oper'] === 'A' ? vf_qr_url($entorn, $r['nif'], $r['num'], $r['data'], (float)$r['total']) : ''];
 }
 /** Torna a calcular tota una cadena. Torna la llista de problemes ([] = tot bé). */
 function vf_comprova(PDO $pd, string $nif, string $inst, string $entorn): array {
     $e = []; $ant = ''; $n = 0; $k = [$nif, $inst, $entorn];
-    $s = $pd->prepare('SELECT * FROM vf_reg WHERE nif = ? AND inst = ? AND entorn = ? ORDER BY seq'); $s->execute($k);
+    $s = $pd->prepare(vf_sql('SELECT * FROM {vf_reg} WHERE nif = ? AND inst = ? AND entorn = ? ORDER BY seq')); $s->execute($k);
     while ($r = $s->fetch(PDO::FETCH_ASSOC)) {
         $n++; $q = (int)$r['seq'];
         if ($q !== $n) { $e[] = "Falta el registre $n."; $n = $q; }
@@ -192,7 +197,7 @@ function vf_comprova(PDO $pd, string $nif, string $inst, string $entorn): array 
         if (!hash_equals((string)$r['huella'], $h)) $e[] = "Registre $q ({$r['num_serie']}): les dades s'han modificat.";
         $ant = (string)$r['huella'];
     }
-    if ((int)(vf_q($pd, 'SELECT seq FROM vf_cadena WHERE nif = ? AND inst = ? AND entorn = ?', $k)[0]['seq'] ?? 0) !== $n) $e[] = 'Falten registres al final de la cadena.';
+    if ((int)(vf_q($pd, 'SELECT seq FROM {vf_cadena} WHERE nif = ? AND inst = ? AND entorn = ?', $k)[0]['seq'] ?? 0) !== $n) $e[] = 'Falten registres al final de la cadena.';
     return $e;
 }
 
@@ -233,13 +238,13 @@ function vf_xml_registre(array $r, ?array $ant): string {
 /** El cos de l'enviament (RegFactuSistemaFacturacion) amb els registres pendents d'una cadena, per ordre. null = no n'hi ha cap. */
 function vf_xml_lot(PDO $pd, string $nif, string $nom, string $inst, string $entorn, bool $incidencia = false, int $max = VF_MAX_LOT): ?string {
     $k = [$nif, $inst, $entorn];
-    $rs = vf_q($pd, "SELECT * FROM vf_reg WHERE nif = ? AND inst = ? AND entorn = ? AND estat = 'P' ORDER BY seq LIMIT " . max(1, min(VF_MAX_LOT, $max)), $k);
+    $rs = vf_q($pd, "SELECT * FROM {vf_reg} WHERE nif = ? AND inst = ? AND entorn = ? AND estat = 'P' ORDER BY seq LIMIT " . max(1, min(VF_MAX_LOT, $max)), $k);
     if (!$rs) return null;
     $x = '<sfLR:RegFactuSistemaFacturacion xmlns:sfLR="' . VF_NS_LR . '" xmlns:sf="' . VF_NS_SF . '"><sfLR:Cabecera><sf:ObligadoEmision>' . vf_el('NombreRazon', $nom) . vf_el('NIF', $nif) . '</sf:ObligadoEmision>'
        . ($incidencia ? '<sf:RemisionVoluntaria>' . vf_el('Incidencia', 'S') . '</sf:RemisionVoluntaria>' : '') . '</sfLR:Cabecera>';
     $ant = null;
     foreach ($rs as $r) {
-        if ((int)$r['seq'] > 1 && (!$ant || (int)$ant['seq'] !== (int)$r['seq'] - 1)) $ant = vf_q($pd, 'SELECT * FROM vf_reg WHERE nif = ? AND inst = ? AND entorn = ? AND seq = ?', array_merge($k, [(int)$r['seq'] - 1]))[0] ?? null;
+        if ((int)$r['seq'] > 1 && (!$ant || (int)$ant['seq'] !== (int)$r['seq'] - 1)) $ant = vf_q($pd, 'SELECT * FROM {vf_reg} WHERE nif = ? AND inst = ? AND entorn = ? AND seq = ?', array_merge($k, [(int)$r['seq'] - 1]))[0] ?? null;
         $x .= '<sfLR:RegistroFactura>' . vf_xml_registre($r, $ant) . '</sfLR:RegistroFactura>'; $ant = $r;
     }
     return $x . '</sfLR:RegFactuSistemaFacturacion>';

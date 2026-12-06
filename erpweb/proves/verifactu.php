@@ -4,7 +4,7 @@
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 date_default_timezone_set('Europe/Madrid');
-require __DIR__ . '/../inc/verifactu.php';
+require __DIR__ . '/../inc/vf_docs.php';
 require __DIR__ . '/../inc/qr.php';
 
 $mal = 0; $n = 0;
@@ -75,5 +75,33 @@ if (($argv[1] ?? '') === 'xsd') {
 $pd->exec("UPDATE vf_reg SET total = 1 WHERE seq = 2 AND inst = 'PROVA-1'"); prova('Import canviat: es detecta', count(vf_comprova($pd, $E, 'PROVA-1', 'P')) === 1);
 $pd->exec("UPDATE vf_reg SET total = 104.5 WHERE seq = 2 AND inst = 'PROVA-1'"); $pd->exec("DELETE FROM vf_reg WHERE seq = 8 AND inst = 'PROVA-1'"); prova('Últim registre esborrat: es detecta', vf_comprova($pd, $E, 'PROVA-1', 'P') !== []);
 $pd->exec("DELETE FROM vf_reg WHERE seq = 3 AND inst = 'PROVA-1'"); prova('Registre del mig esborrat: es detecta', count(vf_comprova($pd, $E, 'PROVA-1', 'P')) >= 2);
+
+// 6) dels documents del programa al registre (inc/vf_docs.php), amb el nom de la base al davant com a la caixa
+$p2 = new PDO('sqlite::memory:'); $p2->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+prova('Apagat: no mira la base de dades (no hi ha taules)', vf_ences($p2, '', '1', 'OFI', 'x') === null && vf_de($p2, '', 'F|2026|A5') === null && !vf_te_tiquets($p2, '', 1) && vf_treu_registrades($p2, 't21cab', [['tpv_z' => 1]]) === [['tpv_z' => 1]]);
+vf_base('main'); vf_taules($p2);
+$cf = ['prod_nom' => 'Productor de prova', 'prod_nif' => '89890001K', 'inst' => 'EMP1']; $em = ['em_nom' => 'Forn', 'em_tit' => 'Forn de prova, S.L.', 'em_dni' => '89890001K'];
+$xo = vf_context($em, $cf, 'OFI', '2.546'); $xt = vf_context($em, $cf, 'T1', '4.19');
+prova('Sense dir res, entorn de proves', $xo['entorn'] === 'P' && $xo['sistema']['inst'] === 'EMP1-OFI' && $xt['sistema']['inst'] === 'EMP1-T1');
+falla('Sense les dades del productor', fn() => vf_context($em, ['inst' => 'EMP1'], 'OFI', '1'));
+$dins = function (callable $f) use ($p2) { $p2->beginTransaction(); try { $r = $f(); $p2->commit(); return $r; } catch (Throwable $e) { $p2->rollBack(); throw $e; } };
+$fc = ['alb_clave' => 'A5', 'alb_serie' => 'A', 'alb_num' => 5, 'alb_fec' => '2026-12-07', 'alb_bim1' => '100.00', 'alb_iva1' => '4.00', 'alb_tiva1' => '4', 'alb_bim2' => '50.00', 'alb_iva2' => '5.00', 'alb_tiva2' => '10', 'alb_bim3' => null, 'alb_iva3' => null, 'alb_tiva3' => null, 'alb_pts' => '159.00'];
+$cl = ['cli_raz' => 'Client de prova', 'cli_dni' => 'A58818501'];
+$dins(fn() => vf_registra_factura($p2, $xo, 2026, $fc, $cl, $t0)); $rf = vf_busca($p2, vf_origen_fac(2026, 'A5'));
+prova('Factura registrada amb el seu número i total', $rf && $rf['num_serie'] === 'A-5' && $rf['tipus'] === 'F1' && (float)$rf['total'] === 159.0 && (float)$rf['quota'] === 9.0);
+$dins(fn() => vf_registra_factura($p2, $xo, 2026, ['alb_clave' => 'B1', 'alb_serie' => 'B', 'alb_num' => 1] + $fc, $cl, $t0)); prova('Cap sèrie en queda fora', vf_busca($p2, vf_origen_fac(2026, 'B1')) !== null);
+falla('Factura negativa', fn() => $dins(fn() => vf_registra_factura($p2, $xo, 2026, ['alb_num' => 6, 'alb_pts' => '-5'] + $fc, $cl, $t0)));
+falla('Client sense NIF', fn() => $dins(fn() => vf_registra_factura($p2, $xo, 2026, ['alb_num' => 7] + $fc, ['cli_raz' => 'X'], $t0)));
+$ls = [[101, 'Barra', 4.0, 4.80], [230, 'Croissant', 10.0, 1.35], [102, 'Pa', 4.0, 2.50]];
+$dins(fn() => vf_registra_tiquet($p2, $xt, 1, 2026, 552, 37, '2026-12-07', $ls, 8.65, $t0)); $rt = vf_busca($p2, vf_origen_tic(1, 2026, 552, 37));
+prova('Tiquet registrat, amb l\'IVA de cada article', $rt && $rt['num_serie'] === 'T1-2026-552/37' && $rt['tipus'] === 'F2' && count(json_decode($rt['dades'], true)['desglos']) === 2);
+$dins(fn() => vf_registra_tiquet($p2, $xt, 1, 2026, 552, 38, '2026-12-07', [[101, 'Barra', 4.0, -1.20]], -1.20, $t0)); prova('Devolució: tiquet en negatiu', (float)vf_busca($p2, vf_origen_tic(1, 2026, 552, 38))['total'] === -1.2);
+$dins(fn() => vf_registra_tiquet($p2, $xt, 1, 2026, 552, 39, '2026-12-07', $ls, 0.0, $t0)); prova('Tiquet a 0 (invitació)', (float)vf_busca($p2, vf_origen_tic(1, 2026, 552, 39))['total'] === 0.0);
+falla('Article sense IVA', fn() => $dins(fn() => vf_registra_tiquet($p2, $xt, 1, 2026, 552, 40, '2026-12-07', [[9, 'Nou', null, 1.0]], 1.0, $t0)));
+prova('Z i botiga amb tiquets registrats', vf_busca_tiquets($p2, 1, 2026, 552) && vf_busca_tiquets($p2, 1, null, null) && !vf_busca_tiquets($p2, 1, 2026, 55) && !vf_busca_tiquets($p2, 11, null, null));
+prova('Les files de fora es lliguen amb el mateix document', vf_origen_fila('t21lin', ['tienda' => '1', 'any' => 2026, 'tpv_z' => '552', 'tpv_doc' => 37.0]) === $rt['origen'] && vf_origen_fila('faclin', ['any' => 2026, 'lin_clave' => 'A5']) === $rf['origen'] && vf_origen_fila('clients', []) === '');
+prova('Les dues cadenes quadren', vf_comprova($p2, '89890001K', 'EMP1-OFI', 'P') === [] && vf_comprova($p2, '89890001K', 'EMP1-T1', 'P') === []);
+$hq = vf_qr_html($rt); $nm = count(qr_matriu(vf_qr_url('P', '89890001K', $rt['num_serie'], '2026-12-07', 8.65))); $mm = 40 * $nm / ($nm + 8);
+prova('QR imprès: ' . round($mm, 1) . ' mm (entre 30 i 40)', str_contains($hq, 'QR tributario:') && str_contains($hq, 'VERI*FACTU') && str_contains($hq, 'width:40mm') && $mm >= 30 && $mm <= 40);
 
 echo "\n$n proves, $mal malament\n"; exit($mal ? 1 : 0);

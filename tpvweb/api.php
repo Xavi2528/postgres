@@ -920,6 +920,8 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
     $fec = date('Y-m-d', $tsT); $nom = mb_substr((string)$caj['g_des'], 0, 20);
 
+    require_once __DIR__ . '/inc/vf_caixa.php';   // 4.19: VeriFactu (apagat)
+    try { $vfT = vfc_ences(); } catch (Throwable $e) { error_log('tpvweb verifactu: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? err_msg($e) : $e->getMessage()], 500); }
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         if ($uuid !== '' && $try > 0) tic_uuid_ja($uuid);   // dues peticions del mateix tiquet alhora: l'altra ja l'ha gravat
@@ -956,12 +958,17 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($enc) ex("UPDATE t71enc SET tpv_tic = 'SI' WHERE tpv_doc = ?", [(int)$enc['tpv_doc']]);
             if ($ticEnc) ex('INSERT IGNORE INTO `' . ofer_base() . '`.ofertes_ticenc (tienda, `any`, tpv_z, tpv_doc, enc) VALUES (COALESCE(@tienda, 0), COALESCE(@any, 0), ?, ?, ?)', [$z, $doc, (int)$enc['tpv_doc']]);   // 3.13: no es compta dos cops a les ofertes
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
+            vfc_registra($vfT, $z, $doc, $fec, $lineas, $sinImp ? 0.0 : $tot);
             $pdo->commit();
             json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev ? round(-$tot, 2) : 0]);
         } catch (PDOException $e) {
             $pdo->rollBack();
             if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar: ' . err_msg($e)], 500);
             usleep(random_int(20000, 120000));   // otra caja cogió el mismo número (o bloqueo): reintenta
+        } catch (Throwable $e) {   // 4.19: VeriFactu no ha pogut registrar el tiquet: no es grava res
+            if (!$vfT) throw $e;
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('tpvweb verifactu: ' . $e->getMessage()); json_out(['error' => $e->getMessage()], 400);
         }
     }
 }

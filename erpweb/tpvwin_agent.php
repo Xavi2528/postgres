@@ -57,6 +57,7 @@ try {
             if ($des !== '' && $dcol !== '' && isset($cols[$dcol]) && ($f[$dcol] ?? null) !== null && (string)$f[$dcol] < $des) continue;   // d'abans de «des de»: no
             $bons[] = $f;
         }
+        require_once __DIR__ . '/inc/vf_docs.php'; $bons = vf_treu_registrades(db(), (string)$q, $bons);   // 2.546: VeriFactu (apagat)
         $entrades = 0; $actualitzades = 0;
         $falten = $bons ? fw_falten($dst, $bons) : [];
         // 2.346 (03/12/2026, l'usuari: «cuando van entrando los datos podría grabar los segundos en el ticket cogiendo el tiempo del server»):

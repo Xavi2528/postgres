@@ -49,6 +49,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             $ls[] = ['art' => $art ?: null, 'des' => trim((string)($l['des'] ?? '')), 'uni' => $N($l['uni'] ?? 0), 'en1' => $N($l['en1'] ?? 0), 'can' => $N($l['can'] ?? 0), 'dev' => $N($l['dev'] ?? 0), 'pre' => $N($l['pre'] ?? 0), 'iva' => $N($l['iva'] ?? 0), 'dto' => $N($l['dto'] ?? 0),
                      'gru' => $a['art_gru'] ?? null, 'alm' => $a['art_alm'] ?? null];
         }
+        $vfF = $k === '' ? fac_vf() : null;   // 2.546: VeriFactu (apagat): una factura nova es registra en desar-la
         $pdo = db(); $pdo->beginTransaction();
         if ($k === '') {
             $cli = (int)($_POST['alb_cli'] ?? 0);
@@ -64,6 +65,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         }
         $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
         if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
+        fac_no_registrada($any, $k);
         if (fac_bloquejada($any, $k, $cab)) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot modificar.');
         $teAlb = (bool)q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_fact = ? LIMIT 1', [$any, $k]);
         $set = ['alb_fec' => $fec, 'alb_dto' => $N($_POST['alb_dto'] ?? 0), 'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null];
@@ -73,6 +75,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         ex('UPDATE faccabc SET ' . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
         fac_desa_linies($any, array_merge($cab, $set), $ls);
         fac_recalcular($any, $k);
+        fac_vf_registra($vfF, $any, $k);
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }
@@ -115,7 +118,7 @@ $apunts = !$nou ? q("SELECT lin_clave, MIN(lin_fec) fec FROM diario WHERE `any` 
 $apunt = $apunts[0] ?? null;
 // Correcció (21/11/2026): abans la web sumava albarans + FACLIN i alguna factura va quedar desada amb el total DOBLE.
 // Si el total desat és exactament el doble de les seves línies, es torna a calcular (amb les línies de FACLIN, com FACWIN).
-if (!$nou) {
+if (!$nou && !fac_registrada($any, $k)) {
     $sFl = (float)(q1('SELECT COALESCE(SUM(lin_imp), 0) s FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k])['s'] ?? 0);
     $sAl = (float)(q1('SELECT COALESCE(SUM(l.lin_imp), 0) s FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave WHERE c.`any` = ? AND c.alb_fact = ?', [$any, $k])['s'] ?? 0);
     $bru = 0.0; for ($j = 1; $j <= 3; $j++) $bru += (float)($cab["alb_bru$j"] ?? 0);

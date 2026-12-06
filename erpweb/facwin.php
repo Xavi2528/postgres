@@ -258,6 +258,7 @@ if ($api) {
                 if ($doc && $dc && $des !== '' && ($fl[$dc] ?? null) !== null && (string)$fl[$dc] < $des) continue;
                 $bons[] = array_intersect_key($fl, $cols);
             }
+            require_once __DIR__ . '/inc/vf_docs.php'; $bons = vf_treu_registrades(db(), (string)$q, $bons);   // 2.546: VeriFactu (apagat)
             $entrades = 0; $nDif = 0; $nDifAp = 0;
             if ($q !== 'diario') $falten = fw_falten($d, $bons);
             else {
