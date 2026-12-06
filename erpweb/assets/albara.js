@@ -116,6 +116,11 @@
   Array.prototype.forEach.call(tbody.rows, function (tr) { recalcula(tr); });
   totals();
   tbody.addEventListener('focusout', function (ev) { var tr = ev.target.closest && ev.target.closest('tr'); if (tr) recalcula(tr); });
+  // 2.463 (l'usuari: «al poner el número y con Intro sale el albarán, el foco se pone en la primera cantidad, no pasa por los campos»)
+  if (form.dataset.nou !== '1') {
+    var q1 = tbody.querySelector('tr input.can:not([readonly])');
+    if (q1 && descrFila(q1.closest('tr'))) { if (codi) codi.removeAttribute('autofocus'); q1.setAttribute('autofocus', ''); ultimaFila = q1.closest('tr'); q1.focus(); q1.select(); }
+  }
 
   // ---- Línies ----
   var ultimaFila = null;

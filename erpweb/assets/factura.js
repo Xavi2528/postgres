@@ -188,6 +188,11 @@
     Array.prototype.forEach.call(tbody.rows, function (tr) { if (!tr.classList.contains('dalb')) recalcula(tr); });
     totals();
     tbody.addEventListener('focusout', function (ev) { var tr = ev.target.closest && ev.target.closest('tr'); if (tr) recalcula(tr); });
+    // 2.463 (l'usuari, com als albarans): en obrir una factura amb el número + Intro, el cursor a la primera quantitat (no passa per la capçalera)
+    if (form.dataset.k) {
+      var q1 = Array.prototype.map.call(tbody.rows, function (tr) { return !tr.classList.contains('dalb') && !buida(tr) && q(tr, 'can'); }).filter(function (x) { return x && !x.readOnly; })[0];
+      if (q1) { codi.removeAttribute('autofocus'); q1.setAttribute('autofocus', ''); actual = q1.closest('tr'); q1.focus(); q1.select(); }
+    }
   }
   document.addEventListener('DOMContentLoaded', function () {   // erp.js es carrega després d'aquest fitxer
     window.erpSortidaDocument({ form: form, urlNou: 'factura.php?nou=1', potDesar: obert,
