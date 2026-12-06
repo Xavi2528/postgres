@@ -4,7 +4,9 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/rejilles.php';   // rejilles editables: Descompte, Agenda Telefònica, Etiqueta Repartiment
+require __DIR__ . '/inc/clients_sensenom.php';
 require_login();
+if (isset($_GET['sensenom'])) { clients_sense_nom(); exit; }   // 2.532: esborrar els clients sense nom
 
 const CAMPS_CLI = [
     // capçalera
@@ -48,7 +50,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $existeix = (bool)q1('SELECT 1 x FROM clients WHERE cli_cod = ?', [$cod]);
             if (!$existeix && (empty($_POST['alta_nova']) || $cod < 1)) throw new RuntimeException('Aquest client no existeix.');
             $raz = trim((string)($_POST['cli_raz'] ?? ''));
-            if (!$existeix && $raz === '') throw new RuntimeException('Posa la Raó Social.');
+            if ($raz === '' && (!$existeix || trim((string)($_POST['cli_nom'] ?? '')) === '')) throw new RuntimeException('Posa la Raó Social.');
             db()->beginTransaction();
             // Client nou (s'ha escrit un codi que no existia): es dona d'alta en desar, com FACWIN
             if (!$existeix) ex('INSERT INTO clients (cli_cod, cli_raz, cli_nom, cli_al, cli_tar, cli_serie, cli_cen, cli_fes, cli_alb, cli_ialb, cli_ncop, cli_nce, cli_ncop1, cli_ncopr, cli_esp) VALUES (?,?,?,?,1,\'A\',1,\'0\',1,1,\'1\',\'1\',\'1\',\'1\',-1)',
@@ -88,7 +90,7 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : 
 finestra('Clients', 'clients', [
     ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:clients.php' : 'href:clients.php?c=' . $cod], ['llistat', 'Llistat Clients', 'href:llistcli.php'],
     ['albara', 'Albarans', 'href:albarans.php'], ['nou', 'Alta Client', 'href:clients.php?nou=1'],
-    ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    $buida ? ['esborrar', 'Esborrar clients sense nom', 'href:clients.php?sensenom=1'] : ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, nom, NIF, telèfon...');
 ?>

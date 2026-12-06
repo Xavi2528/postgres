@@ -857,6 +857,12 @@ return [
     'Llistat Despeses Botigues' => 'Listado Gastos Tiendas', 'Despeses de les botigues' => 'Gastos de las tiendas', 'Nom subcompta' => 'Nombre subcuenta',
     'També les botigues de baixa' => 'También las tiendas de baja', 'El % ha de ser de 0 a 100.' => 'El % tiene que ser de 0 a 100.', 'Import no vàlid' => 'Importe no válido', 'Subcompta no vàlida' => 'Subcuenta no válida',
     'programa fleca360' => 'programa fleca360',
+    // 2.532 Clients sense nom
+    'Clients sense nom' => 'Clientes sin nombre', 'Esborrar clients sense nom' => 'Borrar clientes sin nombre', 'Esborrar els marcats' => 'Borrar los marcados', 'Marca algun client.' => 'Marca algún cliente.',
+    'S\'esborraran %n clients sense nom. No es pot desfer. És correcte?' => 'Se borrarán %n clientes sin nombre. No se puede deshacer. ¿Es correcto?',
+    'No hi ha cap client sense nom.' => 'No hay ningún cliente sin nombre.', 'No s\'ha pogut mirar la llista.' => 'No se ha podido mirar la lista.', 'Clients sense Raó Social ni Nom' => 'Clientes sin Razón Social ni Nombre',
+    'Es poden esborrar' => 'Se pueden borrar', 'Té documents' => 'Tiene documentos', 'Clients esborrats' => 'Clientes borrados', 'No esborrats' => 'No borrados',
+    'Els que tenen documents no es poden esborrar: toca el codi i posa\'ls el nom. Els que tenen NIF, telèfon o adreça surten sense marcar.' => 'Los que tienen documentos no se pueden borrar: toca el código y ponles el nombre. Los que tienen NIF, teléfono o dirección salen sin marcar.',
     // 2.530 Generar Factures
     'Fes la factura' => 'Hacer la factura', 'Treure albarans' => 'Quitar albaranes', 'Marca els albarans que vols treure.' => 'Marca los albaranes que quieres quitar.', 'clients' => 'clientes',
     'No queda cap albarà a la llista.' => 'No queda ningún albarán en la lista.', 'Tria el grup o el client.' => 'Elige el grupo o el cliente.',
