@@ -181,7 +181,8 @@ if ($COM) {   // 1.60: comanda de venda
 finestra('Albarans de Venda', 'albara', [
     ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
     ['compra', 'Comandes', $bloquejat ? null : 'id:bcom'], ['etiqueta', 'Etiqueta'], ['calendari', 'Albarans del dia', 'href:albarans.php?des=' . rawurlencode((string)$cab['alb_fec']) . '&fin=' . rawurlencode((string)$cab['alb_fec'])],
-    ['llistat', 'Llistat Albarans', 'href:llistalb.php?doc=alb&torna=' . rawurlencode('albara.php' . ($nou ? '' : '?k=' . $k))],   // 2.199 (l'usuari): amb Impressora, Pantalla i Tornar ['eines', 'Utilitats', $nou ? null : 'id:butil'],
+    ['llistat', 'Llistat Albarans', 'href:llistalb.php?doc=alb&torna=' . rawurlencode('albara.php' . ($nou ? '' : '?k=' . $k))],   // 2.199 (l'usuari): amb Impressora, Pantalla i Tornar
+    ['eines', 'Utilitats', $nou ? null : 'id:butil'],   // 2.522: havia quedat dins del comentari de dalt i no sortia
     ['imprimir', 'Imprimir', 'id:bimprang'], '|',   // 2.151: filtres de document a document i de data a data
     ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar albarà (F2)', 'id:bcerca'], ['inf', 'INF', 'id:ainfb'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
@@ -226,7 +227,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
  <p class="mut"><?= h(t('La Proposta de previsió de les botigues també pot fer comandes i albarans (menú Vendes).')) ?></p>
 </div>
 <script>document.getElementById('ainfb').onclick = function (e) { e.preventDefault(); var p = document.getElementById('ainf'); p.hidden = !p.hidden; };</script>
- action="<?= $SELF ?><?= $nou ? '' : '?k=' . rawurlencode($k) . ($desDeFac ? '&amp;fac=' . rawurlencode($fac) : '') ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
+<form method="post" id="fitxa" class="fitxa albara" action="<?= $SELF ?><?= $nou ? '' : '?k=' . rawurlencode($k) . ($desDeFac ? '&amp;fac=' . rawurlencode($fac) : '') ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
   data-self="<?= $SELF ?>" data-d="<?= $COM ? 'com' : '' ?>" data-msg-com-titol="<?= h(t('Comandes pendents del client')) ?>" data-msg-com-cap="<?= h(t('Aquest client no té cap comanda pendent.')) ?>" data-msg-com="<?= h(t('Portar les línies de la comanda %s a l\'albarà?')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t($COM ? 'La comanda %s no existeix. La vols donar d\'alta?' : 'L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t($COM ? 'És correcte? Es desarà la comanda i es passarà a la següent.' : 'És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-suma="<?= h(t('Suma de línies (abans de desar):')) ?>"
