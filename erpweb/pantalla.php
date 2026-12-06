@@ -62,7 +62,8 @@ function pt_dades(): array {
     foreach ($ven as $t => $r) {
         try {
             $u = q1('SELECT `any` a, tpv_z z FROM t21cab WHERE tienda = ? AND tpv_fec >= ? ORDER BY `any` DESC, tpv_z DESC LIMIT 1', [$t, date('Y-m-d', strtotime('-14 days'))]);
-            $ven[$t]['tz'] = $u && q1('SELECT 1 x FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND num_fec IS NOT NULL LIMIT 1', [$t, (int)$u['a'], (int)$u['z']]) ? 1 : 0;
+            // 2.478 (l'usuari: «en vermell és quan ha fet la Z, només surt el mateix dia»): només si la Z s'ha tancat avui
+            $ven[$t]['tz'] = $u && q1('SELECT 1 x FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND DATE(num_fec) = ? LIMIT 1', [$t, (int)$u['a'], (int)$u['z'], $avui]) ? 1 : 0;
         } catch (Throwable $x) { $ven[$t]['tz'] = 0; }
     }
     $pc =fn($a, $b) => $b > 0 ? (int)round(($a - $b) / $b * 100) : null;
@@ -420,7 +421,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
 <dialog id="ddet"><div class="dcap"><h3 id="dtit"></h3><button type="button" id="dtan"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos" id="dcos"></div></dialog>
 <dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos">
  <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>.</p>
- <p><b>Colors dels quadres</b>: clica el quadre d'una botiga (o TOTAL) i a l'esquerra surten els seus tiquets. Verd = la botiga triada · vermell clar = la seva Z ja està tancada · meitat verd i meitat vermell = la triada amb la Z tancada.</p>
+ <p><b>Colors dels quadres</b>: clica el quadre d'una botiga (o TOTAL) i a l'esquerra surten els seus tiquets. Verd = la botiga triada · vermell clar = avui ja ha fet la Z (només el mateix dia) · meitat verd i meitat vermell = la triada amb la Z tancada.</p>
  <p><b>Tiquets</b> (esquerra): la botiga (o totes) es tria clicant el quadre o amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
  <p><b>Encàrrecs</b> (dreta): tria botiga, <b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i a sota Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
