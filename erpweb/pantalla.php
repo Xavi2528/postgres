@@ -69,6 +69,7 @@ function pt_dades(): array {
     $pc =fn($a, $b) => $b > 0 ? (int)round(($a - $b) / $b * 100) : null;
     $tot = ['imp' => 0.0, 'tiq' => 0, 'ant' => 0.0]; $vo = [];
     foreach ($ven as $r) {
+        if ((int)$r['tiq'] === 0) continue;   // 2.479 (l'usuari: «si no té dades no compta ni a la suma total»): sense tiquets, ni quadre ni TOTAL
         $tot['imp'] += $r['imp']; $tot['tiq'] += $r['tiq']; $tot['ant'] += $r['ant'];
         $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'tz' => $r['tz'] ?? 0, 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
     }
