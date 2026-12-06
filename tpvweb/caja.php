@@ -1618,7 +1618,7 @@ function finSortir() {            // se cierra la sesión, se quita la pantalla 
   // 3.81 (01/12/2026, l'usuari: «si salimos del terminal y hay sesiones en ese terminal, sigue la sesión al terminal activo»): «Salir solo» amb altres
   // sessions obertes en aquest terminal → no se surt del programa: torna a l'entrada de la caixa (les dependentes, la que és dins en vermell) i el terminal segueix
   if (sorQueden) desti = new URL('entrar.php', location.href).href;
-  visorTanca().then(() => fetch('api.php?a=sortida_desti').then(r => r.json()).then(j => { if (j && j.adm) desti = '../index.php'; }).catch(() => {}))
+  visorTanca().then(() => fetch('api.php?a=sortida_desti').then(r => r.json()).then(j => { if (j && j.adm) desti = '../index.php?menu=1'; }).catch(() => {}))
    .then(() => fetch('login.php?salir=1')).finally(async () => {
     if (desti === '../adeu.php?l=es' && !sorQueden) {
       try { const d = window.top.document; if (d.fullscreenElement) await d.exitFullscreen(); } catch (e) {}

@@ -29,9 +29,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !isset($_GET['canvi']) && !i
     // obrador»): el programa s'ha instal·lat per a un altre lloc (TPV / Obrador / Oficina) que el del terminal guardat → es demana el terminal
     // (on entra, la botiga, i l'Oficina l'accepta); el terminal d'abans no es toca fins llavors. L'Administrador entra a tot arreu.
     $volF = (string)($_GET['vol'] ?? ''); $tipT = ent_tipus($tFix);
-    if (in_array($volF, ['tpv', 'obr', 'ofi'], true) && $tipT !== 'adm' && $tipT !== $volF) { header('Location: instal_term.php?prog=' . $volF . '&pc=' . rawurlencode(trim((string)($tFix['em_pc'] ?? '')))); exit; }
+    // 2.486: un terminal d'Oficina que també té marcada la Caixa / l'Obrador pot anar-hi directament (programa instal·lat per a la caixa o l'obrador)
+    $teUs = $tipT === 'ofi' && (($volF === 'tpv' && (int)($tFix['em_tpv'] ?? 0) === 1) || ($volF === 'obr' && ((int)($tFix['em_obr'] ?? 0) === 1 || (int)($tFix['em_pan'] ?? 0) > 0)));
+    if (in_array($volF, ['tpv', 'obr', 'ofi'], true) && $tipT !== 'adm' && $tipT !== $volF && !$teUs) { header('Location: instal_term.php?prog=' . $volF . '&pc=' . rawurlencode(trim((string)($tFix['em_pc'] ?? '')))); exit; }
     $tipF = ent_marcar($tFix);
-    header('Location: ' . ent_desti($tipF)); exit;
+    header('Location: ' . ent_desti($teUs ? $volF : $tipF)); exit;
 }
 if (isset($_GET['mira'])) {
     $s = $solMeva();

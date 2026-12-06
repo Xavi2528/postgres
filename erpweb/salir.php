@@ -79,7 +79,8 @@ if (!empty($_SESSION['ok'])) { registre('sortir'); actiu_treure(); }   // regist
 $eraObr = !empty($_SESSION['obrador']);
 // 2.252 (l'usuari: «si el terminal es administrador, cuando sales de TPV u obrador se queda en el menú general; solo si el terminal es tienda
 // u obrador sale el último»): terminal Administrador → portada
-if ($eraObr && $termSortir > 0) { try { if (q1('SELECT 1 x FROM terminal WHERE em_ter = ? AND em_disp = ? AND COALESCE(em_adm, 0) = 1', [$termSortir, disp_token()])) $eraObr = false; } catch (Throwable $e) {} }
+// 2.486 (l'usuari): un terminal d'Oficina (amb Obrador marcat) també torna al menú general
+if ($eraObr && $termSortir > 0) { try { if (q1('SELECT 1 x FROM terminal WHERE em_ter = ? AND em_disp = ? AND (COALESCE(em_adm, 0) = 1 OR COALESCE(em_ofi, 0) = 1)', [$termSortir, disp_token()])) $eraObr = false; } catch (Throwable $e) {} }
 $_SESSION = []; session_destroy(); if (!$eraObr) $passPortada();
 $desti = $eraObr ? '../adeu.php' : '../index.php?menu=1';   // 2.287: menú d'entrada amb els botons que pot obrir el terminal
 header('Cache-Control: no-store');

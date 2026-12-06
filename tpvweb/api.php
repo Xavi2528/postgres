@@ -203,8 +203,9 @@ if ($a === 'sortida_desti') {
     try {
         $tk = (string)($_COOKIE['tpv_disp'] ?? ''); $B = base_empresa();
         if (preg_match('/^[a-f0-9]{32}$/', $tk) && $B !== '') {
-            $t = q1("SELECT em_ter FROM `$B`.terminal WHERE em_disp = ? AND COALESCE(em_adm, 0) = 1 LIMIT 1", [$tk]);
-            if ($t) { $adm = 1; setcookie('f360_ent', 'adm.' . (int)$t['em_ter'] . '.' . time(), ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); }
+            // 4.05 (l'usuari): un terminal d'Oficina (amb Caixa marcada) també torna al menú general
+            $t = q1("SELECT em_ter, COALESCE(em_adm, 0) adm FROM `$B`.terminal WHERE em_disp = ? AND (COALESCE(em_adm, 0) = 1 OR COALESCE(em_ofi, 0) = 1) ORDER BY COALESCE(em_adm, 0) DESC LIMIT 1", [$tk]);
+            if ($t) { $adm = 1; setcookie('f360_ent', ((int)$t['adm'] === 1 ? 'adm.' : 'ofi.') . (int)$t['em_ter'] . '.' . time(), ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); }
         }
     } catch (Throwable $e) { error_log('tpvweb sortida_desti: ' . $e->getMessage()); }
     json_out(['adm' => $adm]);

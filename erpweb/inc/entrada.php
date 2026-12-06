@@ -143,6 +143,9 @@ function ent_consumir(): void {
 /** On va el terminal: 'adm' (menú general), 'tpv' (caixa), 'obr' (Obrador), 'ofi' (Oficina), '' (no té res marcat). */
 function ent_tipus(array $t): string {
     if ((int)($t['em_adm'] ?? 0) === 1) return 'adm';
+    // 2.486 (l'usuari: «si el terminal és Oficina i té marcat Caixa i Obrador, en sortir anem al menú general per poder anar a Caixa o Obrador»):
+    // amb Oficina marcada el terminal és d'Oficina (entra a l'Oficina); Caixa i Obrador s'obren des del menú general
+    if ((int)($t['em_ofi'] ?? 0) === 1) return 'ofi';
     if ((int)($t['em_tpv'] ?? 0) === 1) return 'tpv';
     if ((int)($t['em_obr'] ?? 0) === 1 || (int)($t['em_pan'] ?? 0) > 0) return 'obr';
     if ((int)($t['em_ofi'] ?? 0) === 1) return 'ofi';
