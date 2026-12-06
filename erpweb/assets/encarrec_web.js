@@ -212,6 +212,7 @@
     setTimeout(function () {
       var m = $('app'), p = $('peu'); if (m) m.hidden = true; if (p) p.hidden = true;
       Array.prototype.forEach.call(document.querySelectorAll('header [data-sortir]'), function (b) { b.hidden = true; });
+      if (motiu === 'fora') { $('adeui').textContent = '🚫'; $('adeut').textContent = 'Massa intents: l\'encàrrec s\'ha anul·lat'; $('adeup').textContent = 'Torna-ho a provar d\'aquí a una hora.'; $('tornar').hidden = true; }
       if (motiu === 'temps') { $('adeui').textContent = '⏰'; $('adeut').textContent = 'Han passat ' + MINUTS + ' minuts i l\'encàrrec s\'ha anul·lat'; }
       // 2.493 (l'usuari: «si has confirmat l'encàrrec, al fer sortir un rètol de moltes gràcies pel teu encàrrec»)
       if (motiu === 'fet') { $('adeui').textContent = '🙏'; $('adeut').textContent = 'Moltes gràcies pel teu encàrrec' + ($('nom').value.trim() ? ', ' + $('nom').value.trim().split(' ')[0] : '') + '!'; $('adeup').textContent = 'Et l\'esperem a la botiga. Ja pots tancar aquesta pàgina.'; $('tornar').textContent = '🥐 Fer un altre encàrrec'; }
@@ -268,6 +269,7 @@
     holaFet = t;
     fetch(url('hola'), {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({tel: t})})
       .then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.fora) { tanca('fora'); return; }   // 2.499: 10 telèfons que no hi són → fora
         if (!d || !d.ok) return;
         var v = $('hola4'); if (v) v.remove();
         var nom1 = String(d.nom).split(' ')[0];

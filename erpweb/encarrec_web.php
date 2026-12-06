@@ -76,7 +76,7 @@ if ($f === 'fer' || $f === 'fallit' || $f === 'client' || $f === 'hola') {
     // 2.491: encàrrec que no s'ha acabat (15 minuts o Sortir) → fallit + activitat
     // 2.495 (l'usuari: «pregunta: vols que et guardem les dades o les esborrem?») → fitxa del client web o fora
     // 2.498: «ja et coneixem» (pel telèfon, fitxa del client web)
-    if ($f === 'hola') { try { $x = bw_hola((string)($in['tel'] ?? '')); bw_json($x ? ['ok' => 1] + $x : ['ok' => 0]); } catch (Throwable $e) { error_log('encarrec_web hola: ' . $e->getMessage()); bw_json(['ok' => 0]); } }
+    if ($f === 'hola') { try { $x = bw_hola((string)($in['tel'] ?? '')); bw_json($x ? (!empty($x['fora']) ? ['ok' => 0, 'fora' => 1] : ['ok' => 1] + $x) : ['ok' => 0]); } catch (Throwable $e) { error_log('encarrec_web hola: ' . $e->getMessage()); bw_json(['ok' => 0]); } }
     if ($f === 'client') { try { bw_json(['ok' => bw_cli_desar((int)($in['botiga'] ?? 0), (int)($in['doc'] ?? 0), (string)($in['tel'] ?? ''), !empty($in['si'])) ? 1 : 0]); } catch (Throwable $e) { error_log('encarrec_web client: ' . $e->getMessage()); bw_json(['ok' => 0]); } }
     if ($f === 'fallit') { try { bw_json(['ok' => bw_fallit($in, $prova) ? 1 : 0]); } catch (Throwable $e) { error_log('encarrec_web fallit: ' . $e->getMessage()); bw_json(['ok' => 0]); } }
     if (trim((string)($in['web'] ?? '')) !== '') bw_json(['error' => 'Petició no vàlida.'], 400);   // camp parany (robots)
