@@ -14,7 +14,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.17'   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.18'   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 DADES = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 
@@ -45,7 +45,7 @@ from System import Action, String  # noqa: E402  (pythonnet, ja carregat pel pyw
 from System.Threading.Tasks import Task  # noqa: E402
 clr.AddReference('System.Drawing')
 from System.Drawing.Printing import PrinterSettings  # noqa: E402
-from Microsoft.Web.WebView2.Core import CoreWebView2Controller, CoreWebView2PrintStatus  # noqa: E402
+from Microsoft.Web.WebView2.Core import CoreWebView2Controller, CoreWebView2PrintStatus, CoreWebView2PrintDuplex  # noqa: E402
 EDGE = None   # 1.7: el WebView2 de la finestra principal (per imprimir)
 
 
@@ -178,7 +178,7 @@ class Api:
         return True
 
     def imprimir(self, d):
-        """Imprimeix a una impressora d'aquest ordinador. d = {imp, mode T/G, html, text, copies, calaix}. Torna {ok} o {error}."""
+        """Imprimeix a una impressora d'aquest ordinador. d = {imp, mode T/G, html, text, copies, calaix, doble}. Torna {ok} o {error}."""
         try:
             imp = str(d.get('imp') or '')
             if imp not in impressores():
@@ -187,7 +187,7 @@ class Api:
             if d.get('mode') == 'T':
                 imprimir_text(imp, str(d.get('text') or ''), copies, bool(d.get('calaix')))
             else:
-                imprimir_html(imp, str(d.get('html') or ''), copies)
+                imprimir_html(imp, str(d.get('html') or ''), copies, bool(d.get('doble')))
             return {'ok': 1}
         except Exception as e:
             return {'error': str(e) or e.__class__.__name__}
@@ -485,7 +485,7 @@ def mida_pagina(html):
     return w, h
 
 
-def imprimir_html(imp, html, copies):
+def imprimir_html(imp, html, copies, doble=False):
     """Document (A4, etiqueta...): el WebView2 del programa el carrega amagat i l'imprimeix directament (sense l'Edge ni el PDF)."""
     if EDGE is None:
         raise Exception('El programa encara no està a punt.')
@@ -540,6 +540,7 @@ def imprimir_html(imp, html, copies):
                         st = env.CreatePrintSettings()
                         st.PrinterName = imp
                         st.Copies = copies
+                        st.Duplex = CoreWebView2PrintDuplex.TwoSidedLongEdge if doble else CoreWebView2PrintDuplex.OneSided
                         st.ShouldPrintHeaderAndFooter = False
                         st.ShouldPrintBackgrounds = True
                         st.MarginTop = st.MarginBottom = st.MarginLeft = st.MarginRight = 0

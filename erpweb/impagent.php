@@ -39,7 +39,7 @@ try {
         // la feina que s'havia donat fa més de 2 minuts i no ha tornat (el programa s'ha tancat a mig fer) es torna a donar una vegada
         ex("UPDATE imp_cua SET estat = 'P' WHERE agent = ? AND estat = 'I' AND enviat < NOW() - INTERVAL 2 MINUTE AND creat > NOW() - INTERVAL 10 MINUTE", [$id]);
         ex("UPDATE imp_cua SET estat = 'E', error = ? WHERE agent = ? AND estat IN ('P', 'I') AND creat < NOW() - INTERVAL 10 MINUTE", [t('L\'ordinador no l\'ha imprès en 10 minuts.'), $id]);
-        $f = q("SELECT id, imp, mode, copies, calaix, doc, html, text FROM imp_cua WHERE agent = ? AND estat = 'P' ORDER BY id LIMIT 3", [$id]);
+        $f = q("SELECT id, imp, mode, copies, calaix, doble, doc, html, text FROM imp_cua WHERE agent = ? AND estat = 'P' ORDER BY id LIMIT 3", [$id]);
         if ($f) ex("UPDATE imp_cua SET estat = 'I', enviat = NOW() WHERE id IN (" . implode(',', array_map(fn($x) => (int)$x['id'], $f)) . ')');
         json_out(['ok' => 1, 'feines' => $f, 'imps' => (int)$ag['demana_imps']]);
     }

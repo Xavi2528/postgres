@@ -43,8 +43,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             if (!q1('SELECT 1 x FROM imp_agent WHERE id = ? AND token_h IS NOT NULL', [$ag])) json_out(['error' => t('Aquest ordinador ja no hi és.')]);
             $mode = ($_POST['mode'] ?? 'G') === 'T' ? 'T' : 'G'; $cop = max(1, min(20, (int)($_POST['copies'] ?? 1))); $cal = !empty($_POST['calaix']) && $mode === 'T' ? 1 : 0;
-            ex('REPLACE INTO imp_assign (ter, doc, agent, imp, mode, copies, calaix) VALUES (?, ?, ?, ?, ?, ?, ?)', [$ter, $doc, $ag, $imp, $mode, $cop, $cal]);
-            registre('impressio_doc', IMP_DOCS[$doc][1] . ' · ' . ($ter ? "terminal $ter" : 'tots') . " → $imp ($mode ×$cop)");
+            $dob = !empty($_POST['doble']) && $mode === 'G' ? 1 : 0;   // 2.466: doble cara (només fulls)
+            ex('REPLACE INTO imp_assign (ter, doc, agent, imp, mode, copies, calaix, doble) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$ter, $doc, $ag, $imp, $mode, $cop, $cal, $dob]);
+            registre('impressio_doc', IMP_DOCS[$doc][1] . ' · ' . ($ter ? "terminal $ter" : 'tots') . " → $imp ($mode ×$cop" . ($dob ? ' · doble cara' : '') . ')');
             json_out(['ok' => 1]);
         }
         if ($a === 'prova') {
@@ -141,7 +142,8 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
   <tr data-doc="<?= $k ?>"<?= $mostra ? ' class="sel"' : '' ?>><td><?= $esGen ? '<b>' . h(t($nom)) . '</b> <span class="mut">' . h(t('(els documents que no en tenen)')) . '</span>' : h(t($nom)) ?></td>
    <td><select class="simp"><?= $opImps($sel, $ter > 0 || !$esGen, $her) ?></select></td>
    <td><select class="smode"><option value="G"<?= ($mostra['mode'] ?? 'G') === 'G' ? ' selected' : '' ?>><?= h(t('Normal (com a la pantalla)')) ?></option><option value="T"<?= ($mostra['mode'] ?? '') === 'T' ? ' selected' : '' ?>><?= h(t('Tiquet de text (impressora de tiquets)')) ?></option></select>
-     <label class="lcal"<?= ($mostra['mode'] ?? '') === 'T' ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('obrir calaix')) ?></label></td>
+     <label class="lcal"<?= ($mostra['mode'] ?? '') === 'T' ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('obrir calaix')) ?></label>
+     <label class="ldob"<?= ($mostra['mode'] ?? 'G') === 'G' ? '' : ' hidden' ?>><input type="checkbox" class="cdob"<?= !empty($mostra['doble']) ? ' checked' : '' ?>> <?= h(t('doble cara')) ?></label></td>
    <td><input type="number" class="cop" min="1" max="20" value="<?= (int)($mostra['copies'] ?? 1) ?>"></td>
    <td><button type="button" class="pet bprova"><?= h(t('Provar')) ?></button><span class="ok"></span></td></tr>
   <?php endforeach; ?>
@@ -189,9 +191,9 @@ finestra('Impressores', 'imprimir', [['exit', 'Sortir', 'href:inici.php']]);
     if (e.target.closest('.bimps')) post({ a: 'imps', id: tr.dataset.ag }).then(function () { setTimeout(function () { location.reload(); }, 4500); }); });
   function desa(tr) {
     var v = tr.querySelector('.simp').value, p = v.indexOf('|'), mode = tr.querySelector('.smode').value;
-    tr.querySelector('.lcal').hidden = mode !== 'T'; tr.classList.toggle('sel', p > 0);
+    tr.querySelector('.lcal').hidden = mode !== 'T'; tr.querySelector('.ldob').hidden = mode !== 'G'; tr.classList.toggle('sel', p > 0);
     post({ a: 'desar', ter: TER, doc: tr.dataset.doc, agent: p > 0 ? v.slice(0, p) : (v === '-1' ? -1 : 0), imp: p > 0 ? v.slice(p + 1) : '', mode: mode,
-           copies: tr.querySelector('.cop').value, calaix: tr.querySelector('.ccal').checked ? 1 : '' }).then(function (d) { marca(tr.querySelector('.ok'), d); });
+           copies: tr.querySelector('.cop').value, calaix: tr.querySelector('.ccal').checked ? 1 : '', doble: tr.querySelector('.cdob').checked ? 1 : '' }).then(function (d) { marca(tr.querySelector('.ok'), d); });
   }
   var tDoc = document.getElementById('tDoc');
   tDoc.addEventListener('change', function (e) {

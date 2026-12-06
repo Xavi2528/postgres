@@ -47,7 +47,7 @@ try {
         $ags = imp_agents_de_ter(imp_agents(), $ter, $as ? [(int)$as['agent']] : []); $ag = $ags[(int)$_POST['ag']] ?? null;   // 2.465 $impT = (string)($_POST['impr'] ?? '');
         if (!$ag || !in_array($impT, array_map('strval', $ag['llista']), true)) json_out(['error' => t('Aquesta impressora ja no hi és.')]);
         $igual = $as && (int)$as['agent'] === (int)$ag['id'] && (string)$as['imp'] === $impT;
-        $as = ['agent' => (int)$ag['id'], 'imp' => $impT, 'mode' => $igual ? $as['mode'] : 'G', 'copies' => $igual ? $as['copies'] : 1, 'calaix' => $igual ? $as['calaix'] : 0,
+        $as = ['agent' => (int)$ag['id'], 'imp' => $impT, 'mode' => $igual ? $as['mode'] : 'G', 'copies' => $igual ? $as['copies'] : 1, 'calaix' => $igual ? $as['calaix'] : 0, 'doble' => $igual ? (int)($as['doble'] ?? 0) : 0,
                'agent_nom' => (string)$ag['nom'], 'agent_vist' => $ag['vist']];
     }
     if (!$as) json_out(['cap' => 1]);
@@ -58,7 +58,7 @@ try {
         $tr = terminal_per_codi($ter); $en = '';
         try { $en = (string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? LIMIT 1', [empresa_actual()])['em_nom'] ?? ''); } catch (Throwable $e) {}
         json_out(['imp' => $as['imp'], 'pc' => $as['agent_nom'], 'connectat' => $con ? 1 : 0, 'mode' => $as['mode'], 'copies' => max(1, (int)$as['copies']),
-                  'calaix' => (int)$as['calaix'], 'ter' => $ter, 'ter_nom' => trim((string)($tr['em_nom'] ?? '')), 'empresa' => trim($en)]);
+                  'calaix' => (int)$as['calaix'], 'doble' => (int)($as['doble'] ?? 0), 'ter' => $ter, 'ter_nom' => trim((string)($tr['em_nom'] ?? '')), 'empresa' => trim($en)]);
     }
     // 2.372: el programa ja l'ha imprès a l'ordinador: només s'apunta (carpeta Impressions del Terminal), sense el document
     if ($a === 'fet' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {

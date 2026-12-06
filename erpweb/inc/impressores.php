@@ -46,6 +46,10 @@ function imp_taules(): void {
     ex("CREATE TABLE IF NOT EXISTS imp_cua (id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, creat DATETIME NOT NULL, agent INT NOT NULL, imp VARCHAR(120) NOT NULL, mode CHAR(1) NOT NULL DEFAULT 'G',
         copies TINYINT NOT NULL DEFAULT 1, calaix TINYINT(1) NOT NULL DEFAULT 0, doc VARCHAR(20) NULL, ter INT NULL, usuari VARCHAR(40) NULL, titol VARCHAR(120) NULL,
         html MEDIUMTEXT NULL, text MEDIUMTEXT NULL, estat CHAR(1) NOT NULL DEFAULT 'P', enviat DATETIME NULL, fet DATETIME NULL, error VARCHAR(250) NULL, KEY k_ag (agent, estat))$e");
+    // 2.466 (l'usuari: «imprimir a doble cara si/no»): per document i a la cua
+    foreach (['imp_assign', 'imp_cua'] as $tb) {
+        try { if (!q1("SHOW COLUMNS FROM $tb LIKE 'doble'")) ex("ALTER TABLE $tb ADD doble TINYINT(1) NOT NULL DEFAULT 0"); } catch (Throwable $e) { error_log("erpweb imp doble $tb: " . $e->getMessage()); }
+    }
 }
 
 /** El programa està connectat si ha preguntat fa menys d'un minut. */
@@ -125,8 +129,9 @@ function imp_de(int $ter, string $doc): ?array {
 
 /** Posa un document a la cua. */
 function imp_a_la_cua(array $as, string $doc, int $ter, string $html, string $text, string $titol, string $usuari = ''): int {
-    ex('INSERT INTO imp_cua (creat, agent, imp, mode, copies, calaix, doc, ter, usuari, titol, html, text) VALUES (NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-       [(int)$as['agent'], (string)$as['imp'], (string)$as['mode'], max(1, (int)$as['copies']), (int)$as['calaix'], $doc, $ter, mb_substr($usuari, 0, 40), mb_substr($titol, 0, 120), $html, $text]);
+    imp_taules();
+    ex('INSERT INTO imp_cua (creat, agent, imp, mode, copies, calaix, doble, doc, ter, usuari, titol, html, text) VALUES (NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+       [(int)$as['agent'], (string)$as['imp'], (string)$as['mode'], max(1, (int)$as['copies']), (int)$as['calaix'], (int)($as['doble'] ?? 0), $doc, $ter, mb_substr($usuari, 0, 40), mb_substr($titol, 0, 120), $html, $text]);
     $id = (int)db()->lastInsertId();
     // neteja: la feina acabada de fa més de 7 dies (i el contingut de la de fa més d'1 dia)
     // 2.162 (l'usuari: «el detalle de las impresiones… un mes»): les línies es guarden 40 dies; el contingut dels que han fallat, 7 dies

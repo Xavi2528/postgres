@@ -563,17 +563,21 @@ if ($tImp):
   <div class="dimllista" id="dimImp" hidden></div><div class="dimllista" id="dimErr" hidden></div>
   <?php if ($iAg === null): ?><p class="mut"><?= h(t('No s\'han pogut llegir les impressores.')) ?></p>
   <?php else: ?>
-   <div class="dimcols" id="tImp" style="grid-template-columns:repeat(<?= count($iPg) ?>,minmax(0,1fr))">
+   <?php // 2.466 (l'usuari: «poner las impresoras en iconos i dos columnas para que quepa mejor»): cada document és una fitxa amb icona, dues per fila
+   $imIc = ['gen' => '🖨️', 'tiquet' => '🧾', 'albtic' => '📄', 'z' => '📊', 'parcial' => '💰', 'previsio' => '📋', 'regul' => '↩️', 'altres' => '📎', 'albara' => '📦',
+            'factura' => '💶', 'compra' => '🛒', 'etiqueta' => '🏷️', 'llistat' => '📑', 'fab' => '🥖', 'repart' => '🚚', 'appcc' => '🌡️']; ?>
+   <div class="dimcols" id="tImp">
    <?php foreach ($iPg as $pg): ?>
-    <section><h4><?= h(t(IMP_PROGRAMES[$pg])) ?></h4>
-    <?php foreach (IMP_DOCS as $k => [$p, $nom]): if ($p !== $pg) continue; $sel = $iAs[$tImp][$k] ?? null; $mostra = $sel && (int)$sel['agent'] ? $sel : null; ?>
-     <div class="dimdoc<?= str_ends_with($k, '_gen') ? ' dimgen' : '' ?>" data-doc="<?= $k ?>"><div class="dimnom"><?= h(t($nom)) ?><?= str_ends_with($k, '_gen') ? ' <span class="mut">' . h(t('(els que no en tenen)')) . '</span>' : '' ?> <span class="iok"></span></div>
+    <section><h4><?= h(t(IMP_PROGRAMES[$pg])) ?></h4><div class="dimgrid">
+    <?php foreach (IMP_DOCS as $k => [$p, $nom]): if ($p !== $pg) continue; $sel = $iAs[$tImp][$k] ?? null; $mostra = $sel && (int)$sel['agent'] ? $sel : null; $mG = ($mostra['mode'] ?? 'G') === 'G'; ?>
+     <div class="dimdoc<?= str_ends_with($k, '_gen') ? ' dimgen' : '' ?><?= $mostra ? ' tea' : '' ?>" data-doc="<?= $k ?>"><div class="dimnom"><span class="dimic"><?= $imIc[substr($k, 4)] ?? '🖨️' ?></span><span class="dimtx"><?= h(t($nom)) ?><?= str_ends_with($k, '_gen') ? ' <span class="mut">' . h(t('(els que no en tenen)')) . '</span>' : '' ?></span><span class="iok"></span></div>
       <select class="simp"><?= imp_opcions($iAg, $sel, true, imp_heretat($iAs, $tImp, $k)) ?></select>
-      <div class="dimfila"><select class="smode"><option value="G"<?= ($mostra['mode'] ?? 'G') === 'G' ? ' selected' : '' ?>><?= h(t('Normal')) ?></option><option value="T"<?= ($mostra['mode'] ?? '') === 'T' ? ' selected' : '' ?>><?= h(t('Tiquet de text')) ?></option></select>
-       <label class="lcal"<?= ($mostra['mode'] ?? '') === 'T' ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('calaix')) ?></label>
+      <div class="dimfila"><select class="smode"><option value="G"<?= $mG ? ' selected' : '' ?>><?= h(t('Normal')) ?></option><option value="T"<?= !$mG ? ' selected' : '' ?>><?= h(t('Tiquet de text')) ?></option></select>
+       <label class="lcal"<?= !$mG ? '' : ' hidden' ?>><input type="checkbox" class="ccal"<?= !empty($mostra['calaix']) ? ' checked' : '' ?>> <?= h(t('calaix')) ?></label>
+       <label class="ldob"<?= $mG ? '' : ' hidden' ?>><input type="checkbox" class="cdob"<?= !empty($mostra['doble']) ? ' checked' : '' ?>> <?= h(t('doble cara')) ?></label>
        <label><?= h(t('Còpies')) ?> <input type="number" class="cop" min="1" max="20" value="<?= (int)($mostra['copies'] ?? 1) ?>"></label></div></div>
     <?php endforeach; ?>
-    </section>
+    </div></section>
    <?php endforeach; ?>
    </div>
    <p class="mut dimpeu"><?= h(t('Només val per a aquest terminal; «com Tots els aparells» fa servir la de Utilitats › Impressores. Es desa en canviar-ho (✔).')) ?></p>
@@ -584,8 +588,11 @@ if ($tImp):
    .tcarp{display:flex;gap:2px;border-bottom:2px solid #c9a46b;margin:6px 0 8px}.tcarp button{border:1px solid #c9a46b;border-bottom:0;background:#efe6d6;color:#000;padding:6px 16px;border-radius:6px 6px 0 0;cursor:pointer;font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:6px}
    .tcarp button.on{background:#fff;font-weight:800;margin-bottom:-2px;border-bottom:2px solid #fff}.dimpter .dimcap{display:flex;align-items:center;gap:10px;border-bottom:1px solid #e0c9a8;padding-bottom:5px;margin-bottom:6px}.dimpter .sp{flex:1}
    .dimpter .dimx{border:0;background:#b3261e;color:#fff;font-size:16px;width:30px;height:30px;border-radius:4px;cursor:pointer}
-   .dimcols{display:grid;gap:10px;min-height:0;overflow:hidden}.dimcols section{min-width:0}.dimcols h4{margin:0 0 4px;padding:3px 6px;background:#fbf5ea;color:#7a4a12;font-size:13px}
-   .dimdoc{border-bottom:1px solid #eee5d6;padding:3px 2px 4px;font-size:12px}.dimdoc.dimgen{background:#fff8ea;border:1px solid #e6c98e;border-radius:4px;padding:4px}.dimnom{font-weight:600;margin-bottom:2px}.dimdoc select{font-size:12px;width:100%;box-sizing:border-box}
+   .dimcols{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}.dimcols section{min-width:0}.dimcols h4{margin:0 0 4px;padding:3px 6px;background:#fbf5ea;color:#000;font-size:13px}
+   .dimgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}@media (max-width:640px){.dimgrid{grid-template-columns:minmax(0,1fr)}}
+   .dimdoc{border:1px solid #e6d8c0;border-radius:8px;padding:6px 8px;font-size:12px;background:#fffdf8;min-width:0}.dimdoc.dimgen{grid-column:1/-1;background:#fff8ea;border-color:#e6c98e}
+   .dimnom{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:4px;color:#000}.dimtx{flex:1;min-width:0}.dimic{flex:none;width:32px;height:32px;border-radius:8px;background:#f1e8d8;display:inline-flex;align-items:center;justify-content:center;font-size:19px}
+   .dimdoc.tea{border-color:#9cc59a}.dimdoc.tea .dimic{background:#dcefd9}.dimdoc select{font-size:12px;width:100%;box-sizing:border-box}
    .dimfila{display:flex;gap:8px;align-items:center;margin-top:2px;flex-wrap:wrap}.dimfila .smode{width:auto;flex:1}.dimfila input.cop{width:42px;font-size:12px}
    .dimpter .iok{color:#2e7d32;font-weight:400}.dimpter .iok.ko{color:#b3261e}.dimpeu{margin:6px 0 0;font-size:11px}
    .dimcarp{display:flex;gap:2px;border-bottom:2px solid #c9a46b;margin-bottom:6px}.dimcarp button{border:1px solid #c9a46b;border-bottom:0;background:#efe6d6;padding:4px 12px;border-radius:5px 5px 0 0;cursor:pointer;font:inherit;display:inline-flex;align-items:center;gap:4px}
@@ -620,18 +627,24 @@ if ($tImp):
     var csrf = <?= json_encode(csrf()) ?>, TER = <?= $tImp ?>;
     tb.addEventListener('change', function (e) {
       var tr = e.target.closest('[data-doc]'); if (!tr) return;
+      var docs = [].slice.call(tb.querySelectorAll('[data-doc]')), v0 = tr.querySelector('.simp').value;
+      // 2.466 (l'usuari: «cuando pones la primera impresora pregunta si quieres rellenarlas todas»): si és la primera impressora del terminal, es pregunta
+      var primera = e.target.classList.contains('simp') && v0.indexOf('|') > 0 && !docs.some(function (r) { return r !== tr && r.querySelector('.simp').value.indexOf('|') > 0; });
       desaT(tr);
-      // 2.163 (l'usuari): el primer document de cada programa passa impressora i format als altres que encara no en tenen
-      var sec = tr.closest('section'), docs = sec ? [].slice.call(sec.querySelectorAll('[data-doc]')) : [];
-      if (docs[0] !== tr || /_gen$/.test(tr.dataset.doc) || (!e.target.classList.contains('simp') && !e.target.classList.contains('smode'))) return;   // 2.164: amb la General no cal copiar
-      var v0 = tr.querySelector('.simp').value, m0 = tr.querySelector('.smode').value; if (v0.indexOf('|') < 0) return;
-      docs.slice(1).forEach(function (r) { var s = r.querySelector('.simp'); if (s.value.indexOf('|') > 0) return; s.value = v0; r.querySelector('.smode').value = m0; desaT(r); });
+      if (!primera || !window.erpPregunta) return;
+      var nom = v0.slice(v0.indexOf('|') + 1);
+      window.erpPregunta(<?= json_encode(t('Vols posar aquesta impressora a tots els documents?')) ?> + ' «' + nom + '»').then(function (si) {
+        if (!si) return;
+        var m0 = tr.querySelector('.smode').value, d0 = tr.querySelector('.cdob').checked;
+        docs.forEach(function (r) { if (r === tr) return; var s = r.querySelector('.simp'); if (s.value.indexOf('|') > 0) return;
+          s.value = v0; r.querySelector('.smode').value = m0; r.querySelector('.cdob').checked = d0; desaT(r); });
+      });
     });
     function desaT(tr) {
       var v = tr.querySelector('.simp').value, p = v.indexOf('|'), mode = tr.querySelector('.smode').value, ok = tr.querySelector('.iok');
-      tr.querySelector('.lcal').hidden = mode !== 'T';
+      tr.querySelector('.lcal').hidden = mode !== 'T'; tr.querySelector('.ldob').hidden = mode !== 'G'; tr.classList.toggle('tea', p > 0);
       var fd = new FormData(), d = { csrf: csrf, a: 'desar', ter: TER, doc: tr.dataset.doc, agent: p > 0 ? v.slice(0, p) : (v === '-1' ? -1 : 0), imp: p > 0 ? v.slice(p + 1) : '',
-        mode: mode, copies: tr.querySelector('.cop').value, calaix: tr.querySelector('.ccal').checked ? 1 : '' };
+        mode: mode, copies: tr.querySelector('.cop').value, calaix: tr.querySelector('.ccal').checked ? 1 : '', doble: tr.querySelector('.cdob').checked ? 1 : '' };
       for (var k in d) fd.append(k, d[k]);
       fetch('impressores.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'Sense connexió' }; })
         .then(function (r) { ok.textContent = r.error ? '✗ ' + r.error : '✔'; ok.className = r.error ? 'iok ko' : 'iok'; if (!r.error) setTimeout(function () { ok.textContent = ''; }, 2500); });

@@ -146,7 +146,7 @@
       if (dalt.__f360darrer && dalt.__f360darrer.k === clau && Date.now() - dalt.__f360darrer.t < 8000) return true;   // 2.285: el mateix, dues vegades en 8 s
       dalt.__f360darrer = { k: clau, t: Date.now() };
       avis(w, '🖨️ ' + on + '...');
-      return exe().imprimir({ imp: m.imp, mode: m.mode === 'T' ? 'T' : 'G', html: hh, text: tt, copies: +m.copies || 1, calaix: +m.calaix ? 1 : 0 }).then(function (r) {
+      return exe().imprimir({ imp: m.imp, mode: m.mode === 'T' ? 'T' : 'G', html: hh, text: tt, copies: +m.copies || 1, calaix: +m.calaix ? 1 : 0, doble: +m.doble ? 1 : 0 }).then(function (r) {
         var err = r && r.ok ? '' : (r && r.error) || 'error';
         var fd = new FormData(); fd.append('a', 'fet'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('qui', dependenta(w)); fd.append('error', err);
         fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
