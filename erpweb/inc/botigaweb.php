@@ -42,6 +42,7 @@ function bw_taules(): void {
     // 2.494–2.495: clients de la botiga web (un per telèfon) que han dit «Sí, guardeu-les»: nom, email, primer i últim encàrrec, quants i quant
     try { ex('CREATE TABLE IF NOT EXISTS web_cli (tel VARCHAR(12) NOT NULL PRIMARY KEY, nom VARCHAR(25) NOT NULL, email VARCHAR(80) NULL, primer DATETIME NOT NULL, ultim DATETIME NOT NULL,
         n INT NOT NULL DEFAULT 0, total DECIMAL(12,2) NOT NULL DEFAULT 0, botiga SMALLINT NULL, KEY k_ultim (ultim)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+          ex('ALTER TABLE web_cli ADD COLUMN IF NOT EXISTS salut VARCHAR(45) NULL');   // 2.506 (l'usuari): salutació pròpia; buida = la de sempre
           // 2.495: la 2.494 hi havia posat els clients dels encàrrecs d'abans sense preguntar-los → fora, un sol cop
           if (!q1("SELECT 1 x FROM web_conf WHERE clau = 'cli_pregunta'")) { ex('DELETE FROM web_cli'); ex("INSERT INTO web_conf (clau, valor) VALUES ('cli_pregunta', '1')"); } }
     catch (Throwable $e) { error_log('botigaweb web_cli: ' . $e->getMessage()); }
@@ -449,13 +450,13 @@ function bw_hola(string $tel): ?array {
     if ((int)($k['f'] ?? 0) >= 10) return ['fora' => 1];
     if ((int)($k['n'] ?? 0) >= 20) return null;
     if (random_int(1, 200) === 1) ex('DELETE FROM web_hola WHERE creat < ?', [date('Y-m-d H:i:s', time() - 86400)]);
-    $r = q1('SELECT nom, email FROM web_cli WHERE tel = ?', [$tel]);
+    $r = q1('SELECT nom, email, salut FROM web_cli WHERE tel = ?', [$tel]);
     ex('INSERT INTO web_hola (ip, creat, ok) VALUES (?, ?, ?)', [$ip, date('Y-m-d H:i:s'), $r ? 1 : 0]);
     if (!$r) {
         if ((int)($k['f'] ?? 0) + 1 >= 10) { registre('encarrec_web_fora', '10 telèfons que no hi són en una hora · fora 1 hora · ' . $ip, 'web'); return ['fora' => 1]; }
         return null;
     }
-    return ['nom' => (string)$r['nom'], 'email' => (string)($r['email'] ?? '')];
+    return ['nom' => (string)$r['nom'], 'email' => (string)($r['email'] ?? ''), 'salut' => trim((string)($r['salut'] ?? ''))];
 }
 /** 2.497: el logo de la botiga web: ['mime', 'bytes', 'v'] o null. */
 function bw_logo(): ?array {

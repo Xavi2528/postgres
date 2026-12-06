@@ -239,7 +239,7 @@
   var CLAU = 'f360enc_cli';
   // 2.495 (l'usuari: «pregunta: vols que et guardem les dades o les esborrem?»): només amb «Sí» es fa la fitxa i el mòbil les recorda
   function preguntaDades(d) {
-    var dd = {nom: $('nom').value.trim(), tel: $('tel').value.trim(), email: $('email').value.trim()}, fet = document.querySelector('.fet'); if (!fet) return;
+    var dd = {nom: $('nom').value.trim(), tel: $('tel').value.trim(), email: $('email').value.trim(), salut: typeof salutWeb === 'string' ? salutWeb : ''}, fet = document.querySelector('.fet'); if (!fet) return;
     fet.insertAdjacentHTML('afterbegin', '<div class="guarda" id="guarda"><div class="ic">💾</div><p><b>Vols que et guardem les dades</b><br>(nom, telèfon i email) per a la propera vegada?</p>'
       + '<div class="bb"><button type="button" class="si" id="gsi">Sí, guardeu-les</button><button type="button" class="no" id="gno">No, esborreu-les</button></div></div>');
     function respon(si) {
@@ -255,14 +255,14 @@
     var cl = client(), s1 = document.querySelector('section.pas[data-p="1"]'); if (!cl || !s1) return;
     $('nom').value = cl.nom || ''; $('tel').value = cl.tel || ''; $('email').value = cl.email || '';
     var nom1 = String(cl.nom).split(' ')[0];
-    s1.insertAdjacentHTML('afterbegin', '<div class="hola" id="hola"><span class="ic">👋</span><div><b>Hola, ' + esc(nom1) + '!</b><br>Quina alegria tornar-te a veure.</div>'
+    s1.insertAdjacentHTML('afterbegin', '<div class="hola" id="hola"><span class="ic">👋</span><div>' + (cl.salut ? '<b>' + esc(cl.salut) + '</b>' : '<b>Hola, ' + esc(nom1) + '!</b><br>Quina alegria tornar-te a veure.') + '</div>'
       + '<button type="button" class="nosoc" id="nosoc">No sóc ' + esc(nom1) + '</button></div>');
     $('nosoc').onclick = function () { try { localStorage.removeItem(CLAU); } catch (e) {} $('nom').value = $('tel').value = $('email').value = ''; $('hola').remove(); };
   })();
 
   // 2.498 (l'usuari: «quan es posa el telèfon, en sortir del camp ja l'ha de saludar i omplir l'email si hi és»): nom + telèfon → si hi ha
   // fitxa de client web amb aquest telèfon, salutació, nom (si és buit) i email. L'usuari: «només consulta el telèfon».
-  var holaFet = '';
+  var holaFet = '', salutWeb = '';
   function holaTel() {
     var t = $('tel').value.replace(/\D/g, '').replace(/^34(\d{9})$/, '$1');
     if (!/^[6789]\d{8}$/.test(t) || holaFet === t) return;
@@ -273,7 +273,8 @@
         if (!d || !d.ok) return;
         var v = $('hola4'); if (v) v.remove();
         var nom1 = String(d.nom).split(' ')[0];
-        document.querySelector('section.pas[data-p="4"] .camps').insertAdjacentHTML('beforebegin', '<div class="hola" id="hola4"><span class="ic">👋</span><div><b>Hola, ' + esc(nom1) + '!</b><br>Ja et coneixem' + (d.email ? ': t\'hem posat l\'email.' : '.') + '</div></div>');
+        document.querySelector('section.pas[data-p="4"] .camps').insertAdjacentHTML('beforebegin', '<div class="hola" id="hola4"><span class="ic">👋</span><div>' + (d.salut ? '<b>' + esc(d.salut) + '</b>' + (d.email ? '<br>T\'hem posat l\'email.' : '') : '<b>Hola, ' + esc(nom1) + '!</b><br>Ja et coneixem' + (d.email ? ': t\'hem posat l\'email.' : '.')) + '</div></div>');
+        salutWeb = d.salut || '';   // 2.506: la salutació de la fitxa (buida = la de sempre)
         if (!$('nom').value.trim()) $('nom').value = d.nom;
         if (d.email && !$('email').value.trim()) $('email').value = d.email;
       }).catch(function () {});

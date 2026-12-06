@@ -102,8 +102,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
                 if ($em !== '' && (mb_strlen($em) > 80 || !filter_var($em, FILTER_VALIDATE_EMAIL))) throw new RuntimeException('Client web: l\'email no és correcte (o deixa\'l buit).');
                 $bo = (int)($_POST['cli_bot'] ?? 0) ?: null; $ara = date('Y-m-d H:i:s');
                 $ja = q1('SELECT 1 x FROM web_cli WHERE tel = ?', [$tel]);
-                if ($ja) ex('UPDATE web_cli SET nom = ?, email = ?, botiga = ? WHERE tel = ?', [$nom, $em !== '' ? $em : null, $bo, $tel]);
-                else ex('INSERT INTO web_cli (tel, nom, email, primer, ultim, n, total, botiga) VALUES (?, ?, ?, ?, ?, 0, 0, ?)', [$tel, $nom, $em !== '' ? $em : null, $ara, $ara, $bo]);
+                // 2.506 (l'usuari: «un camp nou de 45 espais per donar la salutació: si està en blanc la poses tu, si està omplert el que hi posi»)
+                $sal = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($_POST['cli_salut'] ?? ''))), 0, 45);
+                if ($ja) ex('UPDATE web_cli SET nom = ?, email = ?, botiga = ?, salut = ? WHERE tel = ?', [$nom, $em !== '' ? $em : null, $bo, $sal !== '' ? $sal : null, $tel]);
+                else ex('INSERT INTO web_cli (tel, nom, email, primer, ultim, n, total, botiga, salut) VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?)', [$tel, $nom, $em !== '' ? $em : null, $ara, $ara, $bo, $sal !== '' ? $sal : null]);
                 registre('client_web', ($ja ? 'modificat' : 'alta') . ' a l\'Oficina · ' . $nom . ' · tel. ' . $tel);
                 $msg = $ja ? 'Client web modificat.' : 'Client web donat d\'alta.';
             }
@@ -502,18 +504,18 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <label>📞 Telèfon <input name="cli_tel" id="cli_tel" inputmode="tel" maxlength="15" style="width:12ch" title="Escriu el telèfon i Intro: si ja hi és es carrega per modificar, si no és una alta"></label>
    <label>👤 Nom <input name="cli_nom" id="cli_nom" maxlength="25" style="width:20ch"></label>
    <label>✉️ Email <input name="cli_email" id="cli_email" type="email" maxlength="80" autocapitalize="off" spellcheck="false" style="width:24ch"></label>
-   <label>🏪 Botiga <select name="cli_bot" id="cli_bot"><option value=""></option><?php foreach ($totes as $k => $n) echo '<option value="' . $k . '">' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
+   <label>👋 Salutació <input name="cli_salut" id="cli_salut" maxlength="45" style="width:34ch" placeholder="buit = «Hola, Joan! Ja et coneixem»"></label><option value=""></option><?php foreach ($totes as $k => $n) echo '<option value="' . $k . '">' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
    <button class="bt" name="cli_desar" value="1" id="cli_ok">＋ Donar d'alta</button>
    <button class="bt" name="cli_esb" value="1" id="cli_esb" hidden onclick="return confirm('Esborrar la fitxa d\'aquest client web?')">🗑 Esborrar</button>
    <button type="button" class="bt" id="cli_nou">Netejar</button> <span class="mut" id="cli_est"></span>
   </form>
   <p><input type="search" id="clicerca" placeholder="🔍 Nom o telèfon" style="width:26ch" oninput="var v=this.value.toLowerCase();document.querySelectorAll('#clitaula tbody tr[data-c]').forEach(function(r){r.hidden=v&&r.dataset.c.indexOf(v)<0})"> <span class="mut"><?= count($clis) ?> clients</span></p>
-  <div class="scroll"><table id="clitaula"><thead><tr><th>Nom</th><th>Telèfon</th><th>Email</th><th class="n">Encàrrecs</th><th class="n">Total</th><th>Primer</th><th>Últim</th><th>Botiga</th></tr></thead><tbody>
+  <div class="scroll"><table id="clitaula"><thead><tr><th>Nom</th><th>Telèfon</th><th>Email</th><th>Salutació</th><th class="n">Encàrrecs</th><th class="n">Total</th><th>Primer</th><th>Últim</th><th>Botiga</th></tr></thead><tbody>
   <?php foreach ($clis as $x): ?>
-   <tr data-c="<?= h(mb_strtolower((string)$x['nom'] . ' ' . $x['tel'])) ?>" data-cli="<?= h(json_encode(['t' => (string)$x['tel'], 'n' => (string)$x['nom'], 'e' => (string)($x['email'] ?? ''), 'b' => (int)($x['botiga'] ?? 0)], JSON_UNESCAPED_UNICODE)) ?>" style="cursor:pointer" title="Clica per modificar-lo"><td><b><?= h((string)$x['nom']) ?></b></td><td><?= h(trim(chunk_split((string)$x['tel'], 3, ' '))) ?></td><td><?= h((string)($x['email'] ?? '')) ?></td>
+   <tr data-c="<?= h(mb_strtolower((string)$x['nom'] . ' ' . $x['tel'])) ?>" data-cli="<?= h(json_encode(['t' => (string)$x['tel'], 'n' => (string)$x['nom'], 'e' => (string)($x['email'] ?? ''), 's' => (string)($x['salut'] ?? ''), 'b' => (int)($x['botiga'] ?? 0)], JSON_UNESCAPED_UNICODE)) ?>" style="cursor:pointer" title="Clica per modificar-lo"><td><b><?= h((string)$x['nom']) ?></b></td><td><?= h(trim(chunk_split((string)$x['tel'], 3, ' '))) ?></td><td><?= h((string)($x['email'] ?? '')) ?></td><td><?= h((string)($x['salut'] ?? '')) ?></td>
     <td class="n"><?= (int)$x['n'] ?></td><td class="n"><?= bw_e2((float)$x['total']) ?></td><td><?= h(date('d/m/Y', strtotime((string)$x['primer']))) ?></td><td><?= h(date('d/m/Y', strtotime((string)$x['ultim']))) ?></td>
     <td><?= $x['botiga'] ? h((int)$x['botiga'] . ' · ' . ($totes[(int)$x['botiga']] ?? '')) : '' ?></td></tr>
-  <?php endforeach; if (!$clis) echo '<tr><td colspan="8" class="mut">Encara no n\'hi ha cap: surten quan fan el primer encàrrec.</td></tr>'; ?>
+  <?php endforeach; if (!$clis) echo '<tr><td colspan="9" class="mut">Encara no n\'hi ha cap: surten quan fan el primer encàrrec.</td></tr>'; ?>
   </tbody></table></div>
  </div>
 
@@ -571,7 +573,7 @@ document.getElementById('lgfit').addEventListener('change', function () {
   var $ = function (i) { return document.getElementById(i); }, clis = {};
   document.querySelectorAll('#clitaula tr[data-cli]').forEach(function (r) { var c = JSON.parse(r.dataset.cli); clis[c.t] = c; r.addEventListener('click', function () { posa(c); }); });
   function posa(c) {
-    $('cli_tel').value = c ? c.t : $('cli_tel').value; $('cli_nom').value = c ? c.n : ''; $('cli_email').value = c ? c.e : ''; $('cli_bot').value = c && c.b ? String(c.b) : '';
+    $('cli_tel').value = c ? c.t : $('cli_tel').value; $('cli_nom').value = c ? c.n : ''; $('cli_email').value = c ? c.e : ''; $('cli_salut').value = c ? (c.s || '') : ''; $('cli_bot').value = c && c.b ? String(c.b) : '';
     $('cli_ok').textContent = c ? '✔ Desar' : '＋ Donar d\'alta'; $('cli_esb').hidden = !c; $('cli_est').textContent = c ? 'Modificant ' + c.n : ($('cli_tel').value ? 'Client nou' : '');
     if (c) { $('clif').scrollIntoView({block: 'nearest'}); } $('cli_nom').focus();
   }
