@@ -19,6 +19,7 @@
   function eur(n) { var s = Math.abs(n).toFixed(2).split('.'); return (n < 0 ? '-' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + s[1]; }
   function totals() {
     var caixes = document.querySelectorAll('#totals .tcaixa > div'); if (caixes.length < 6) return;
+    if (form.dataset.sensefl === '1' && !Array.prototype.some.call(tbody.rows, function (tr) { return !tr.classList.contains('dalb') && !buida(tr); })) return;   // factura antiga: el total dels albarans
     var per = {}, hi = false, tip = form.dataset.tip || 'T', dtoG = num(form.alb_dto ? form.alb_dto.value : 0);
     Array.prototype.forEach.call(tbody.rows, function (tr) {
       if (!q(tr, 'can') || buida(tr)) return; hi = true;
@@ -181,6 +182,13 @@
   });
   if ((b = document.getElementById('bf8'))) b.addEventListener('click', esborra); if ((b = document.getElementById('bins'))) b.addEventListener('click', insereix);
   if ((b = document.getElementById('besb'))) b.addEventListener('click', function () { pregunta(form.dataset.msgEsb).then(function (si) { if (si) document.getElementById('fesb').submit(); }); });
+  // 2.459 (l'usuari: «en modificar un documento también ha de recalcular por las líneas»): en obrir-la es recalculen imports i totals,
+  // i en sortir de qualsevol camp d'una línia (Enter, fletxes, Tab o ratolí) també. Comptabilitzada (només consulta): es deixa com està.
+  if (obert) {
+    Array.prototype.forEach.call(tbody.rows, function (tr) { if (!tr.classList.contains('dalb')) recalcula(tr); });
+    totals();
+    tbody.addEventListener('focusout', function (ev) { var tr = ev.target.closest && ev.target.closest('tr'); if (tr) recalcula(tr); });
+  }
   document.addEventListener('DOMContentLoaded', function () {   // erp.js es carrega després d'aquest fitxer
     window.erpSortidaDocument({ form: form, urlNou: 'factura.php?nou=1', potDesar: obert,
       teContingut: function () { return !!form.dataset.k || cli.value.trim() !== '' || Array.prototype.some.call(tbody.rows, function (tr) { return !buida(tr); }); } });

@@ -103,6 +103,7 @@ if ($cab) {
     }
     $teAlb = fac_te_albarans($any, $k);
     foreach (q('SELECT * FROM faclin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $k]) as $l) { if (fac_es_dalb($l, $teAlb)) $linAlb[] = $l; else $linMa[] = $l; }
+    $senseFl = $teAlb && !$linAlb && !$linMa;   // 2.459: sense FACLIN el total és el dels albarans (factura.js no el recalcula)
     if ($teAlb && !$linAlb) $linAlb = fac_linies_albarans($any, $k);   // factura d'abans de la web: les dels albarans
 }
 $cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_ref' => ''];
@@ -167,7 +168,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script><?php endif; ?>
 <?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
-<form method="post" id="fitxa" class="fitxa factura albara facvenda" data-tip="<?= h((string)(($cab['alb_tip'] ?? '') ?: 'T')) ?>" action="factura.php<?= $nou ? '' : '?k=' . h(rawurlencode($k)) ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-k="<?= h($nou ? '' : $k) ?>"
+<form method="post" id="fitxa" class="fitxa factura albara facvenda"<?= !empty($senseFl) ? ' data-sensefl="1"' : '' ?> data-tip="<?= h((string)(($cab['alb_tip'] ?? '') ?: 'T')) ?>" action="factura.php<?= $nou ? '' : '?k=' . h(rawurlencode($k)) ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-k="<?= h($nou ? '' : $k) ?>"
   data-msg-esb="<?= h(t('Esborrar la factura') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '? ' . t('Els seus albarans tornaran a estar pendents.')) ?>"
   data-msg-alta="<?= h(t('La factura %s no existeix. La vols donar d\'alta?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-cli="<?= h(t('Primer posa el client.')) ?>"

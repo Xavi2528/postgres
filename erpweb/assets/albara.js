@@ -111,6 +111,12 @@
   }
   if (!tbody || !plantilla || !plantilla.innerHTML.trim()) return;     // albarà facturat: només consulta
 
+  // 2.459 (l'usuari: «en modificar un documento también ha de recalcular por las líneas»): en obrir-lo es recalculen
+  // tots els imports i els totals, i en sortir de qualsevol camp d'una línia (Enter, fletxes, Tab o ratolí) també
+  Array.prototype.forEach.call(tbody.rows, function (tr) { recalcula(tr); });
+  totals();
+  tbody.addEventListener('focusout', function (ev) { var tr = ev.target.closest && ev.target.closest('tr'); if (tr) recalcula(tr); });
+
   // ---- Línies ----
   var ultimaFila = null;
   tbody.addEventListener('focusin', function (ev) { ultimaFila = ev.target.closest('tr'); });
