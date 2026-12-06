@@ -16,6 +16,7 @@ function grafic_anys(string $taula, int $cod, string $titol): string {
     //   «A»: marcada, només la sèrie A; sense marcar, A + B (totes les sèries).
     //   «Albarans»: marcada, els albarans; sense marcar, les factures (a les botigues, els tiquets). Mai sumats entre ells: res es compta dos cops.
     //   Què: a = albarans · f = factures · t = tiquets · '' = compres (Proveïdors, sense marques).
+    //   2.541 (l'usuari: «Tienda en PROVES»): tiquets B = tots els de les botigues en PROVES (t49ten.em_real <> 1); a la web real no n'hi ha cap.
     //   La sèrie privada (B) només s'envia a qui té el permís (veu_serie).
     $dades = []; $bot = []; $mal = false;   // dades: "què|sèrie|any" => [mes => import]
     $posa = function (string $k, array $rs) use (&$dades): void {
@@ -24,7 +25,12 @@ function grafic_anys(string $taula, int $cod, string $titol): string {
     };
     try {
         $bot = $taula === 't21cab' ? [$cod] : []; if ($taula === 'albcab' && $cod > 0) $bot = array_map('intval', array_column(q('SELECT em_cod FROM t49ten WHERE em_cli = ? AND em_cod > 0', [$cod]), 'em_cod'));
-        if ($bot) $posa('t', q('SELECT tpv_ten s, YEAR(tpv_fec) a, MONTH(tpv_fec) m, SUM(COALESCE(tpv_tot, 0) + COALESCE(tpv_tmon, 0)) t FROM t21cab WHERE tienda IN (' . implode(',', $bot) . ') AND tpv_fec BETWEEN ? AND ? GROUP BY tpv_ten, YEAR(tpv_fec), MONTH(tpv_fec)', [(any_actual() - 3) . '-01-01', any_actual() . '-12-31']));
+        if ($bot) {
+            $prv = []; if (!web_real()) { botiga_real_col(); $prv = array_map('intval', array_column(q('SELECT em_cod FROM t49ten WHERE COALESCE(em_real, 0) <> 1 AND em_cod IN (' . implode(',', $bot) . ')'), 'em_cod')); }
+            $rs = q('SELECT tienda b, tpv_ten s, YEAR(tpv_fec) a, MONTH(tpv_fec) m, SUM(COALESCE(tpv_tot, 0) + COALESCE(tpv_tmon, 0)) t FROM t21cab WHERE tienda IN (' . implode(',', $bot) . ') AND tpv_fec BETWEEN ? AND ? GROUP BY tienda, tpv_ten, YEAR(tpv_fec), MONTH(tpv_fec)', [(any_actual() - 3) . '-01-01', any_actual() . '-12-31']);
+            foreach ($rs as &$x) if (in_array((int)$x['b'], $prv, true)) $x['s'] = SERIE_PRIVADA;
+            unset($x); $posa('t', $rs);
+        }
         if ($taula === 'facmc') $posa('', q('SELECT `any` a, MONTH(alb_fec) m, SUM(alb_pts) t FROM facmc WHERE alb_cli = ? AND alb_fec IS NOT NULL GROUP BY `any`, MONTH(alb_fec)', [$cod]));
         if ($taula === 'albcab') {
             $posa('a', q('SELECT alb_serie s, `any` a, MONTH(alb_fec) m, SUM(alb_pts) t FROM albcab WHERE alb_cli = ? AND alb_fec IS NOT NULL GROUP BY alb_serie, `any`, MONTH(alb_fec)', [$cod]));
