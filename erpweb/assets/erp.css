@@ -1033,3 +1033,31 @@ input.dtx{width:10.5ch!important;min-width:10.5ch;font-variant-numeric:tabular-n
 .dtcal{border:0;background:none;cursor:pointer;padding:0 3px;margin:0;font-size:15px;line-height:1;color:#000}
 .dtcal:disabled{opacity:.35;cursor:default}
 input.dtamagat{position:absolute!important;left:0;bottom:0;width:1px!important;min-width:0!important;height:1px!important;opacity:0;pointer-events:none;border:0!important;padding:0!important;margin:0!important}
+/* 2.455: calendari propi (Empresa › Calendari: 1 Gran, 2 Gran amb dos mesos, 3 Molt gran al mig). Lletres negres; el dia triat amb fons clar. */
+.dtcalp{position:fixed;z-index:3000;background:#fff;color:#000;border:1px solid #b9a27f;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:10px;font-size:17px;outline:none;user-select:none}
+.dtcalp button{font:inherit;color:#000;cursor:pointer}
+.dtcalp .dtcap{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.dtcalp .dtcap b{flex:1;text-align:center;font-size:1.1em;white-space:nowrap;padding:0 8px}
+.dtcalp .dtcap button{border:1px solid #d8c8ae;background:#faf5ec;border-radius:6px;min-width:2em;height:2em;font-weight:700}
+.dtcalp .dtcap button:hover{background:#f1e3c8}
+.dtcalp .dtmesos{display:flex;gap:16px}
+.dtcalp table.dtmes{border-collapse:separate;border-spacing:3px}
+.dtcalp th{font-size:.8em;font-weight:700;color:#000;text-align:center;padding:2px 0}
+.dtcalp th.fs{color:#8a1f1f}
+.dtcalp th.dtnom{font-size:.95em;padding-bottom:4px}
+.dtcalp td{padding:0}
+.dtcalp td button{width:2.35em;height:2.35em;border:1px solid transparent;border-radius:7px;background:#fff;font-variant-numeric:tabular-nums}
+.dtcalp td button:hover{background:#f6ead3;border-color:#d8c8ae}
+.dtcalp td button.fs{color:#8a1f1f}
+.dtcalp td button.alt{color:#9a9a9a}
+.dtcalp td button.avui{border-color:#8a5a1f;font-weight:700}
+.dtcalp td button.sel{background:#ffd98a;border-color:#c98a1c;font-weight:700}
+.dtcalp td button.foc{outline:2px solid #2a6fd6;outline-offset:1px}
+.dtcalp td button:disabled{opacity:.3;cursor:default}
+.dtcalp .dtpeu{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.dtcalp .dtpeu button{border:1px solid #d8c8ae;background:#faf5ec;border-radius:6px;padding:.3em 1em;font-weight:700}
+.dtcalp .dtpeu button:hover{background:#f1e3c8}
+.dtcalp.e2{font-size:16px}
+.dtcalp.e3{left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(16px,3.6vh,26px);padding:18px}
+.dtcalp.e3 td button{width:2.6em;height:2.2em}
+.dtcalfons{position:fixed;inset:0;z-index:2999;background:rgba(0,0,0,.4)}

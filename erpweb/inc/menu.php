@@ -321,7 +321,7 @@ function html_inici(string $titulo, string $classe = ''): void {
     echo '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">';
     $anyT = 0; if (!empty($_SESSION['ok'])) { try { $anyT = any_actual(); } catch (Throwable $e) {} }   // exercici de treball: erp.js avisa si un document és d'un altre any
     $subl = $anyT ? subcta_llargada($anyT) : 0;   // 1.64: dígits de les subcomptes (erp.js: 57*1 → 570000001)
-    echo '<title>' . h(t($titulo)) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . imp_script() . '</head><body' . (($cl = trim($classe . (aspecte_modern() ? ' modern' : ''))) !== '' ? ' class="' . $cl . '"' : '') . ($anyT ? ' data-any="' . $anyT . '"' : '') . ($subl ? ' data-subl="' . $subl . '"' : '') . '>';
+    echo '<title>' . h(t($titulo)) . ' - Oficina</title><link rel="stylesheet" href="assets/erp.css?v=' . rawurlencode(ERP_VERSION) . '">' . ERP_APP_HEAD . imp_script() . '</head><body' . (($cl = trim($classe . (aspecte_modern() ? ' modern' : ''))) !== '' ? ' class="' . $cl . '"' : '') . ($anyT ? ' data-any="' . $anyT . '" data-cal="' . calendari_estil() . '"' : '') . ($subl ? ' data-subl="' . $subl . '"' : '') . '>';
 }
 /** Título (empresa - año), menús, barra de iconos y ejercicio. $target: dónde se abren las opciones ('pantalla' en el marco). */
 function capcalera(string $actual, string $target = '', string $p = ''): void {

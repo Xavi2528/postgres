@@ -13,6 +13,7 @@ const CAMPS = [
     'em_fcop' => ['n'], 'em_cane' => ['l', [1, 2, 3, 4, 5, 6, 7, 8]], 'em_cand' => ['l', [0, 1, 2, 3]], 'em_pve' => ['l', [1, 2, 3, 4, 5, 6, 7, 8]],
     'em_pvd' => ['l', [0, 1, 2, 3, 4, 5]], 'em_fce' => ['l', [1, 2, 3, 4, 5, 6, 7, 8]], 'em_fcd' => ['l', [0, 1, 2, 3, 4, 5, 6]], 'em_sep' => ['l', ['.', ',']],
     'em_cb' => ['t', 10], 'em_env' => ['b'], 'em_st' => ['b'], 'em_rl' => ['b'], 'em_impl' => ['b'], 'em_cua' => ['b'], 'em_prod' => ['n'],
+    'em_calen' => ['l', [0, 1, 2, 3]],   // 2.455: estil del calendari de les dates (calendari_estil(), erp.js)
     // Comptabilitat
     'g_fei' => ['d'], 'g_fef' => ['d'], 'g_fec' => ['d'], 'g_apua' => ['n'], 'em_cta' => ['t', 10], 'em_cen' => ['b'], 'em_pdf' => ['t', 60], 'em_caja' => ['b'],
     'em_verif' => ['l', [0, 1]],   // VeriFactu (21/11/2026): 0 = no obligats, el programa no envia res a Hisenda (el que va dir l'usuari)
@@ -25,6 +26,8 @@ const CAMPS = [
 // Columna nova de la fitxa: VeriFactu (si no hi és, es crea; per defecte 0 = no s'envia res)
 try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = 'em_verif'")) ex('ALTER TABLE empresa ADD COLUMN IF NOT EXISTS em_verif TINYINT(1) NULL DEFAULT 0'); }
 catch (Throwable $e) { error_log('erpweb empresa em_verif: ' . $e->getMessage()); }
+try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'empresa' AND column_name = 'em_calen'")) ex('ALTER TABLE empresa ADD COLUMN IF NOT EXISTS em_calen TINYINT(1) NULL'); }
+catch (Throwable $e) { error_log('erpweb empresa em_calen: ' . $e->getMessage()); }
 $emp = preg_replace('/\D/', '', (string)($_GET['e'] ?? empresa_actual())) ?: empresa_actual();
 if (!emp_permesa($emp)) $emp = empresa_actual();   // 2.109: un treballador limitat només veu i tria les seves empreses
 $any = (int)($_GET['a'] ?? any_actual());
@@ -58,6 +61,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desar'])) {
             ex('UPDATE empresa SET em_idi = ? WHERE em_cod = ?', [(int)$idiNou, $emp]);
             echo '<!doctype html><script>(window.top || window).location.href = "index.php";</script>'; exit;
         }
+        // 2.455: el calendari també val per a tots els anys de l'empresa
+        if (isset($_POST['em_calen']) && $_POST['em_calen'] !== '') ex('UPDATE empresa SET em_calen = ? WHERE em_cod = ?', [(int)$_POST['em_calen'], $emp]);
     } catch (Throwable $e) { error_log('erpweb empresa: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
 }
 // Esborrar una empresa de la llista (21/11/2026, demanat per l'usuari: en surten que no existeixen). Només treu les seves fitxes
@@ -204,6 +209,15 @@ finestra('Empresa', 'clients', [
       <?= pendent('Control repetir Article ALBARANS') ?>
       <?= chk('em_cua', 'QUADRAMENT Factura/ALBARANS', $f) ?>
       <?= num('em_prod', 'Sumar Producció empresa', $f) ?>
+      <fieldset class="caixeta" id="calestil"><legend><b><?= h(t('Calendari de les dates')) ?></b></legend>
+        <?php $ce = ($f['em_calen'] ?? null) === null || ($f['em_calen'] ?? '') === '' ? 1 : (int)$f['em_calen'];
+        foreach ([1 => 'Gran', 2 => 'Gran amb dos mesos', 3 => 'Molt gran, al mig de la pantalla', 0 => 'Petit (el del navegador)'] as $cv => $ct): ?>
+        <label class="k"><input type="radio" name="em_calen" value="<?= $cv ?>"<?= $ce === $cv ? ' checked' : '' ?>> <?= h(t($ct)) ?></label><br>
+        <?php endforeach; ?>
+        <label class="c"><span><?= h(t('Prova-ho')) ?></span><input type="date" id="calprova" value="<?= h(date('Y-m-d')) ?>" form="noform"></label>
+        <p class="mut"><?= h(t('Les dates també es poden escriure: dd/mm/aa (per exemple 3/1/27).')) ?></p>
+      </fieldset>
+      <script>document.querySelectorAll('#calestil input[name=em_calen]').forEach(function (r) { r.addEventListener('change', function () { if (r.checked) document.body.dataset.cal = r.value; }); });</script>
     </div>
   </div>
 </section>

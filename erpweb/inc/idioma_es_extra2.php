@@ -992,4 +992,8 @@ return [
     '✖ Tancar' => '✖ Cerrar',
     '📋 Tots' => '📋 Todos',
     '📦 Encàrrecs' => '📦 Encargos',
+    // 2.455: calendari de les dates (Empresa)
+    'Calendari de les dates' => 'Calendario de las fechas', 'Gran' => 'Grande', 'Gran amb dos mesos' => 'Grande con dos meses',
+    'Molt gran, al mig de la pantalla' => 'Muy grande, en medio de la pantalla', 'Petit (el del navegador)' => 'Pequeño (el del navegador)',
+    'Prova-ho' => 'Pruébalo', 'Les dates també es poden escriure: dd/mm/aa (per exemple 3/1/27).' => 'Las fechas también se pueden escribir: dd/mm/aa (por ejemplo 3/1/27).',
 ];

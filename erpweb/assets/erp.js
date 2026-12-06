@@ -883,6 +883,84 @@
     if (dt.getFullYear() !== a || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
     return a + '-' + dos(m) + '-' + dos(d);
   }
+  // 2.455 (l'usuari: «los calendarios podrían ser un poco más grandes… elegir en Empresa»): calendari propi.
+  //   Empresa › Configuració › Calendari (em_calen → body data-cal): 0 = el del navegador (petit), 1 = Gran, 2 = Gran amb dos mesos,
+  //   3 = Molt gran (al mig de la pantalla, per a pantalla tàctil). Teclat: fletxes = dia, Re Pàg / Av Pàg = mes, Inici = avui, Intro = triar, Esc = tancar.
+  var MESOS = es ? ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+                 : ['Gener', 'Febrer', 'Març', 'Abril', 'Maig', 'Juny', 'Juliol', 'Agost', 'Setembre', 'Octubre', 'Novembre', 'Desembre'];
+  var DIES = es ? ['L', 'M', 'X', 'J', 'V', 'S', 'D'] : ['Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds', 'Dg'];
+  function isoDe(dt) { return dt.getFullYear() + '-' + dos(dt.getMonth() + 1) + '-' + dos(dt.getDate()); }
+  function deIso(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function calendari(estil, ancora, valor, min, max, tria, tanca) {
+    var vell = document.getElementById('dtcalp'); if (vell) vell.__tanca();
+    var avui = new Date(); avui.setHours(0, 0, 0, 0);
+    var sel = deIso(valor), focus = new Date((sel || avui).getTime()), mesos = estil === 2 ? 2 : 1;
+    var fons = null, p = document.createElement('div'); p.id = 'dtcalp'; p.className = 'dtcalp e' + estil; p.tabIndex = -1;
+    p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', es ? 'Calendario' : 'Calendari');
+    if (estil === 3) { fons = document.createElement('div'); fons.className = 'dtcalfons'; document.body.appendChild(fons); fons.addEventListener('mousedown', function (e) { e.preventDefault(); fi(); }); }
+    function fora(dt) { var s = isoDe(dt); return (min && s < min) || (max && s > max); }
+    function pinta() {
+      var h = '<div class="dtcap"><button type="button" data-m="-12" title="' + (es ? 'Año anterior' : 'Any anterior') + '">«</button><button type="button" data-m="-1" title="' + (es ? 'Mes anterior' : 'Mes anterior') + '">‹</button>'
+            + '<b>' + (mesos === 2 ? focus.getFullYear() + (focus.getMonth() === 11 ? ' – ' + (focus.getFullYear() + 1) : '') : MESOS[focus.getMonth()] + ' ' + focus.getFullYear()) + '</b>'
+            + '<button type="button" data-m="1" title="' + (es ? 'Mes siguiente' : 'Mes següent') + '">›</button><button type="button" data-m="12" title="' + (es ? 'Año siguiente' : 'Any següent') + '">»</button></div><div class="dtmesos">';
+      for (var k = 0; k < mesos; k++) {
+        var pr = new Date(focus.getFullYear(), focus.getMonth() + k, 1), mes = pr.getMonth();
+        h += '<table class="dtmes"><thead>' + (mesos === 2 ? '<tr><th colspan="7" class="dtnom">' + MESOS[mes] + '</th></tr>' : '') + '<tr>' + DIES.map(function (d, i) { return '<th' + (i > 4 ? ' class="fs"' : '') + '>' + d + '</th>'; }).join('') + '</tr></thead><tbody>';
+        var d = new Date(pr.getTime()); d.setDate(1 - ((pr.getDay() + 6) % 7));
+        for (var s = 0; s < 6; s++) {
+          h += '<tr>';
+          for (var j = 0; j < 7; j++) {
+            var iso = isoDe(d), c = [];
+            if (d.getMonth() !== mes) c.push('alt'); if (j > 4) c.push('fs');
+            if (d.getTime() === avui.getTime()) c.push('avui'); if (sel && d.getTime() === sel.getTime()) c.push('sel');
+            if (d.getTime() === focus.getTime() && d.getMonth() === mes) c.push('foc');
+            h += '<td><button type="button" class="' + c.join(' ') + '" data-d="' + iso + '"' + (fora(d) ? ' disabled' : '') + '>' + d.getDate() + '</button></td>';
+            d.setDate(d.getDate() + 1);
+          }
+          h += '</tr>';
+        }
+        h += '</tbody></table>';
+      }
+      h += '</div><div class="dtpeu"><button type="button" data-avui="1">' + (es ? 'Hoy' : 'Avui') + '</button><button type="button" data-tanca="1">' + (es ? 'Cerrar' : 'Tancar') + '</button></div>';
+      p.innerHTML = h;
+    }
+    function col() {
+      if (estil === 3) return;
+      var r = ancora.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
+      var x = Math.max(4, Math.min(r.left, innerWidth - pw - 4)), y = r.bottom + 3;
+      if (y + ph > innerHeight - 4 && r.top - ph - 3 > 4) y = r.top - ph - 3;
+      p.style.left = x + 'px'; p.style.top = Math.max(4, y) + 'px';
+    }
+    function fi(iso) {
+      document.removeEventListener('mousedown', foraClic, true); window.removeEventListener('resize', fi0);
+      p.remove(); if (fons) fons.remove();
+      if (iso) tria(iso); else tanca();
+    }
+    function fi0() { fi(); }
+    p.__tanca = function () { document.removeEventListener('mousedown', foraClic, true); window.removeEventListener('resize', fi0); p.remove(); if (fons) fons.remove(); };
+    function foraClic(e) { if (!p.contains(e.target) && !ancora.contains(e.target)) fi(); }
+    function mouMes(n) { var dia = focus.getDate(); focus = new Date(focus.getFullYear(), focus.getMonth() + n, 1); focus.setDate(Math.min(dia, new Date(focus.getFullYear(), focus.getMonth() + 1, 0).getDate())); pinta(); }
+    p.addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); });   // el focus no marxa del calendari
+    p.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.m) mouMes(+b.dataset.m);
+      else if (b.dataset.d) fi(b.dataset.d);
+      else if (b.dataset.avui) fi(isoDe(avui));
+      else if (b.dataset.tanca) fi();
+      p.focus();
+    });
+    p.addEventListener('keydown', function (e) {
+      var k = e.key, n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[k];
+      e.stopPropagation();
+      if (n) { e.preventDefault(); focus.setDate(focus.getDate() + n); pinta(); }
+      else if (k === 'PageUp' || k === 'PageDown') { e.preventDefault(); mouMes((k === 'PageUp' ? -1 : 1) * (e.shiftKey ? 12 : 1)); }
+      else if (k === 'Home') { e.preventDefault(); focus = new Date(avui.getTime()); pinta(); }
+      else if (k === 'Enter') { e.preventDefault(); if (!fora(focus)) fi(isoDe(focus)); }
+      else if (k === 'Escape' || k === 'Tab') { e.preventDefault(); fi(); }
+    });
+    pinta(); document.body.appendChild(p); col(); p.focus();
+    setTimeout(function () { document.addEventListener('mousedown', foraClic, true); window.addEventListener('resize', fi0); }, 0);
+  }
   function avisa(txt, fet) { if (window.erpPregunta) window.erpPregunta(txt, true).then(fet); else { alert(txt); fet(); } }
   function millora(el) {
     if (el.__dtx || el.type !== 'date') return; el.__dtx = 1;
@@ -922,7 +1000,12 @@
     });
     tx.addEventListener('focus', function () { tx.select(); });
     el.addEventListener('change', function () { tx.value = aTxt(desc.get.call(el)); });   // triada al calendari
-    var obre = function () { if (tx.readOnly || tx.disabled) return; try { el.showPicker(); } catch (e) { desc.get.call(el); } };
+    var obre = function () {
+      if (tx.readOnly || tx.disabled) return;
+      var cal = document.body.dataset.cal === undefined ? 1 : +document.body.dataset.cal;   // sense fitxa d'empresa: Gran
+      if (cal >= 1 && cal <= 3) { calendari(cal, w, desc.get.call(el), el.min, el.max, function (iso) { posa(iso); tx.focus(); tx.select(); }, function () { tx.focus(); }); return; }
+      try { el.showPicker(); } catch (e) { desc.get.call(el); }
+    };
     b.addEventListener('click', obre);
     if (el.autofocus || document.activeElement === el) { tx.autofocus = true; setTimeout(function () { tx.focus(); tx.select(); }, 0); }
     // readonly/disabled canviats després pels programes
