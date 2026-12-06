@@ -18,9 +18,10 @@ foreach ($claus as $k) {
     $lin = fac_linies($any, $k); $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? [];
     $pago = $cab['alb_pago'] ? (q1('SELECT * FROM fpago WHERE g_cod = ?', [(int)$cab['alb_pago']]) ?? []) : [];
     $vfQr = VF_DISPONIBLE ? vf_qr_html(vf_de(db(), '', vf_origen_fac((int)$any, $k))) : '';   // 2.546: VeriFactu (apagat). Registrada: factura senzilla (els formats QR2 encara no porten el QR)
+    $rec = fac_rect((int)$any, $k);   // 2.547: rectificativa (apagat: null)
     // 1) amb el format del client
     $f = imp_format_client((int)$cab['alb_cli'], 'fac'); $fitxer = $f['g'] ? (string)$f['g']['g_dbf'] : null;
-    if ($vfQr === '' && $fitxer && qr2_format($fitxer) !== null) {   // format guardat a la base (formats_qr2)
+    if ($vfQr === '' && !$rec && $fitxer && qr2_format($fitxer) !== null) {   // format guardat a la base (formats_qr2)
         try {
             $cache[$fitxer] ??= qr2_llegir((string)qr2_format($fitxer));
             $c = $baix($cab);
@@ -31,10 +32,11 @@ foreach ($claus as $k) {
         } catch (Throwable $e) { error_log('erpweb factura_imp: ' . $e->getMessage()); }
     }
     // 2) factura senzilla
-    $cap = function (int $n) use ($cab, $cli, $emp, $vfQr) {
+    $cap = function (int $n) use ($cab, $cli, $emp, $vfQr, $rec) {
         return '<div class="fcap">' . ($n === 1 && $vfQr !== '' ? '<div>' . $vfQr . '</div>' : '') . '<div><b>' . h((string)($emp['em_nom'] ?? '')) . '</b><br>' . h((string)($emp['em_dir'] ?? '')) . '<br>' . h((string)($emp['em_pob'] ?? '')) . '<br>NIF ' . h((string)($emp['em_dni'] ?? '')) . '</div>'
              . '<div class="fcli"><b>' . h((string)($cli['cli_raz'] ?? '')) . '</b><br>' . h((string)($cli['cli_dom'] ?? '')) . '<br>' . h(trim(($cli['cli_cpo'] ?? '') . ' ' . ($cli['cli_pob'] ?? ''))) . '<br>NIF ' . h((string)($cli['cli_dni'] ?? '')) . '</div></div>'
-             . '<div class="lcap"><h1>' . h(mb_strtoupper(t('Factura'))) . ' ' . h($cab['alb_serie'] . '-' . $cab['alb_num']) . '</h1><span class="rang">' . h(t('Data')) . ' ' . h(date('d/m/Y', strtotime((string)$cab['alb_fec']))) . ' · ' . h((string)$cab['alb_ref']) . '</span></div>'
+             . '<div class="lcap"><h1>' . h(mb_strtoupper(t($rec ? 'Factura rectificativa' : 'Factura'))) . ' ' . h($cab['alb_serie'] . '-' . $cab['alb_num']) . '</h1><span class="rang">' . h(t('Data')) . ' ' . h(date('d/m/Y', strtotime((string)$cab['alb_fec']))) . ' · ' . h((string)$cab['alb_ref']) . '</span></div>'
+             . ($rec ? '<div class="lsub">' . h(t('Rectifica la factura') . ' ' . $rec['o_num'] . ' · ' . date('d/m/Y', strtotime((string)$rec['o_fec'])) . ' · ' . t('Motiu') . ': ' . $rec['motiu']) . '</div>' : '')
              . '<div class="lpag">' . h(t('Pag.')) . ' ' . $n . '</div><table class="ll"><colgroup><col style="width:15mm"><col><col style="width:18mm"><col style="width:16mm"><col style="width:16mm"><col style="width:10mm"><col style="width:12mm"><col style="width:20mm"></colgroup>'
              . '<thead><tr><th>' . h(t('Codi')) . '</th><th>' . h(t('Descripció')) . '</th><th class="n">' . h(t('Quantitat')) . '</th><th class="n">' . h(t('Devol.')) . '</th><th class="n">' . h(t('Preu')) . '</th><th class="n">' . h(t('Iva')) . '</th><th class="n">' . h(t('Dte')) . '</th><th class="n">' . h(t('Import')) . '</th></tr></thead><tbody>';
     };

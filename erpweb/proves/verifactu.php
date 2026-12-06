@@ -91,6 +91,8 @@ $dins(fn() => vf_registra_factura($p2, $xo, 2026, $fc, $cl, $t0)); $rf = vf_busc
 prova('Factura registrada amb el seu número i total', $rf && $rf['num_serie'] === 'A-5' && $rf['tipus'] === 'F1' && (float)$rf['total'] === 159.0 && (float)$rf['quota'] === 9.0);
 $dins(fn() => vf_registra_factura($p2, $xo, 2026, ['alb_clave' => 'B1', 'alb_serie' => 'B', 'alb_num' => 1] + $fc, $cl, $t0)); prova('Cap sèrie en queda fora', vf_busca($p2, vf_origen_fac(2026, 'B1')) !== null);
 falla('Factura negativa', fn() => $dins(fn() => vf_registra_factura($p2, $xo, 2026, ['alb_num' => 6, 'alb_pts' => '-5'] + $fc, $cl, $t0)));
+$dins(fn() => vf_registra_factura($p2, $xo, 2026, ['alb_clave' => 'R1', 'alb_serie' => 'R', 'alb_num' => 1, 'alb_bim1' => '-10.00', 'alb_iva1' => '-0.40', 'alb_bim2' => 0, 'alb_iva2' => 0, 'alb_pts' => '-10.40'] + $fc, $cl, $t0, ['tipus' => 'R1', 'num' => 'A-5', 'data' => '2026-12-07', 'motiu' => 'Devolució']));
+$rr = vf_busca($p2, vf_origen_fac(2026, 'R1')); prova('Rectificativa per diferències', $rr['tipus'] === 'R1' && (float)$rr['total'] === -10.4 && json_decode($rr['dades'], true)['rectificades'] === [['num' => 'A-5', 'data' => '2026-12-07']]);
 falla('Client sense NIF', fn() => $dins(fn() => vf_registra_factura($p2, $xo, 2026, ['alb_num' => 7] + $fc, ['cli_raz' => 'X'], $t0)));
 $ls = [[101, 'Barra', 4.0, 4.80], [230, 'Croissant', 10.0, 1.35], [102, 'Pa', 4.0, 2.50]];
 $dins(fn() => vf_registra_tiquet($p2, $xt, 1, 2026, 552, 37, '2026-12-07', $ls, 8.65, $t0)); $rt = vf_busca($p2, vf_origen_tic(1, 2026, 552, 37));

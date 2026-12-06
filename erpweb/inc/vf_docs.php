@@ -28,15 +28,18 @@ function vf_context(array $e, array $c, string $lloc, string $versio): array {
                                      'inst' => vf_text((string)($c['inst'] ?? ''), 80, 'el codi d\'instal·lació') . '-' . $lloc, 'multi' => !empty($c['multi'])])];
 }
 
-/** FACTURA de l'Oficina acabada de fer. $cab = fila de faccabc amb els totals; $cli = fila de clients. */
-function vf_registra_factura(PDO $pd, array $x, int $any, array $cab, array $cli, ?DateTimeImmutable $ara = null): array {
+/** FACTURA de l'Oficina acabada de fer. $cab = fila de faccabc amb els totals; $cli = fila de clients.
+ *  $rect (rectificativa, per diferències): tipus (R1, R4), num i data de la factura que corregeix, motiu. */
+function vf_registra_factura(PDO $pd, array $x, int $any, array $cab, array $cli, ?DateTimeImmutable $ara = null, ?array $rect = null): array {
     $num = trim((string)$cab['alb_serie']) . '-' . (int)$cab['alb_num'];
-    if ((float)$cab['alb_pts'] < 0) throw new RuntimeException("VeriFactu: la factura $num és negativa. Ha de ser una rectificativa.");
+    if (!$rect && (float)$cab['alb_pts'] < 0) throw new RuntimeException("VeriFactu: la factura $num (client " . (int)($cab['alb_cli'] ?? 0) . ' ' . (string)($cli['cli_raz'] ?? '') . ') surt negativa. Ha de ser una rectificativa, feta des de la factura que es corregeix.');
     $d = [];
     for ($j = 1; $j <= 3; $j++) if ((float)($cab["alb_bim$j"] ?? 0) != 0 || (float)($cab["alb_iva$j"] ?? 0) != 0)
         $d[] = ['tipus' => (float)$cab["alb_tiva$j"], 'base' => (float)$cab["alb_bim$j"], 'quota' => (float)$cab["alb_iva$j"], 'treq' => (float)($cab["alb_treq$j"] ?? 0), 'req' => (float)($cab["alb_req$j"] ?? 0)];
-    return vf_alta($pd, $x['entorn'], $x['sistema'], ['nif' => $x['nif'], 'nom' => $x['nom'], 'num' => $num, 'data' => substr((string)$cab['alb_fec'], 0, 10), 'tipus' => 'F1', 'descripcio' => 'Venda de productes de fleca i pastisseria',
-        'client' => ['nom' => (string)(($cli['cli_raz'] ?? '') ?: ($cli['cli_nom'] ?? '')), 'nif' => (string)($cli['cli_dni'] ?? '')], 'desglos' => $d, 'total' => (float)$cab['alb_pts'], 'origen' => vf_origen_fac($any, (string)$cab['alb_clave'])], $ara);
+    return vf_alta($pd, $x['entorn'], $x['sistema'], ['nif' => $x['nif'], 'nom' => $x['nom'], 'num' => $num, 'data' => substr((string)$cab['alb_fec'], 0, 10), 'tipus' => $rect['tipus'] ?? 'F1',
+        'descripcio' => $rect ? 'Rectificació de la factura ' . $rect['num'] . ': ' . $rect['motiu'] : 'Venda de productes de fleca i pastisseria',
+        'client' => ['nom' => (string)(($cli['cli_raz'] ?? '') ?: ($cli['cli_nom'] ?? '')), 'nif' => (string)($cli['cli_dni'] ?? '')], 'desglos' => $d, 'total' => (float)$cab['alb_pts'], 'origen' => vf_origen_fac($any, (string)$cab['alb_clave'])]
+        + ($rect ? ['rectificativa' => 'I', 'rectificades' => [['num' => $rect['num'], 'data' => $rect['data']]]] : []), $ara);
 }
 /** TIQUET de la caixa. $linies: [[codi, descripció, % d'IVA (null = l'article no en té), import amb IVA]…]; $total = el del tiquet (0 si és «tiquet a 0»). */
 function vf_registra_tiquet(PDO $pd, array $x, int $tie, int $any, int $z, int $doc, string $data, array $linies, float $total, ?DateTimeImmutable $ara = null): array {

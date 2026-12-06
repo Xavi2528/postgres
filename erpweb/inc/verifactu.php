@@ -5,7 +5,8 @@
 //
 // APAGAT: mentre VF_DISPONIBLE sigui false, vf_actiu() sempre diu que no, digui el que digui la fitxa de l'empresa (em_verif).
 // 2.546: enganxat a les factures i a la caixa (inc/vf_docs.php, tpvweb/inc/vf_caixa.php); el que ja és registrat no es pot canviar ni esborrar.
-// FALTA abans de poder-lo encendre: les rectificatives, els tiquets sense connexió (el paper surt sense QR), el QR a la impressora de tiquets en mode
+// 2.547: les factures rectificatives (inc/factura.php fac_rect_*).
+// FALTA abans de poder-lo encendre: els tiquets sense connexió (el paper surt sense QR), el QR a la impressora de tiquets en mode
 // text i als formats QR2, les botigues que no són directes, l'enviament amb certificat, la declaració responsable i la pantalla de les dades (vf_conf).
 //
 // Regles que no s'han de trencar:

@@ -63,13 +63,78 @@ function fac_apunt_bloqueig(int $any, string $k, string $apunt): ?string {
 function fac_registrada(int $any, string $k): bool { return VF_DISPONIBLE && vf_registrat(db(), '', vf_origen_fac($any, $k)); }
 function fac_no_registrada(int $any, string $k): void { if (fac_registrada($any, $k)) throw new RuntimeException('Aquesta factura ja està registrada a VeriFactu: no es pot canviar ni esborrar. S\'ha de corregir amb una rectificativa.'); }
 /** Les dades de VeriFactu de l'Oficina, o null si està apagat. FORA de la transacció. */
-function fac_vf(): ?array { return VF_DISPONIBLE ? vf_ences(db(), '', empresa_actual(), 'OFI', trim(explode('·', ERP_VERSION)[0])) : null; }
+function fac_vf(): ?array {
+    if (!VF_DISPONIBLE) return null;
+    $x = vf_ences(db(), '', empresa_actual(), 'OFI', trim(explode('·', ERP_VERSION)[0])); if ($x) fac_rect_taula();
+    return $x;
+}
 /** Registra la factura acabada de fer (l'usuari: «al guardarla»). Dins la transacció que la desa, al final de tot. */
 function fac_vf_registra(?array $vf, int $any, string $k): void {
     if (!$vf) return;
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
     if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
-    vf_registra_factura(db(), $vf, $any, $cab, q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? []);
+    $r = fac_rect($any, $k);
+    if (!$r && strtoupper((string)$cab['alb_serie']) === FAC_SERIE_RECT) throw new RuntimeException('La sèrie R és només per a les factures rectificatives: es fan des de la factura que s\'ha de corregir.');
+    vf_registra_factura(db(), $vf, $any, $cab, q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? [], null, $r ? ['tipus' => $r['tipus'], 'num' => $r['o_num'], 'data' => substr((string)$r['o_fec'], 0, 10), 'motiu' => $r['motiu']] : null);
+}
+
+// ---------- RECTIFICATIVES (2.547, 07/12/2026, l'usuari: «Sí, sigue»). Només amb VeriFactu encès: ara APAGADES ----------
+// Es fan des de la factura que s'ha de corregir, per diferències: surten totes les seves línies en negatiu i s'hi deixa només el que es corregeix.
+// Van a la sèrie R (han d'anar en una sèrie pròpia). La factura corregida no es toca. Taula fac_rect: quina factura corregeix cada rectificativa.
+const FAC_SERIE_RECT = 'R';
+const FAC_RECT_TIPUS = ['R1' => 'Devolució, descompte o error de preu', 'R4' => 'Altres errors (client equivocat, factura repetida...)'];
+/** FORA de cap transacció. */
+function fac_rect_taula(): void {
+    ex('CREATE TABLE IF NOT EXISTS fac_rect (`any` SMALLINT NOT NULL, clave VARCHAR(12) NOT NULL, o_any SMALLINT NOT NULL, o_clave VARCHAR(12) NOT NULL, o_num VARCHAR(60) NOT NULL, o_fec DATE NOT NULL,
+        tipus CHAR(2) NOT NULL, motiu VARCHAR(200) NOT NULL, PRIMARY KEY (`any`, clave))');
+}
+function fac_rect_q(string $sql, array $p): array {
+    if (!VF_DISPONIBLE) return [];
+    try { return q($sql, $p); } catch (PDOException $e) { if ((int)($e->errorInfo[1] ?? 0) === 1146) return []; throw $e; }
+}
+/** Si és una rectificativa, quina factura corregeix; si no, null. */
+function fac_rect(int $any, string $k): ?array { return fac_rect_q('SELECT * FROM fac_rect WHERE `any` = ? AND clave = ?', [$any, $k])[0] ?? null; }
+/** Les rectificatives d'una factura. */
+function fac_rects_de(int $any, string $k): array {
+    return fac_rect_q('SELECT r.`any` a, r.clave k, c.alb_serie, c.alb_num, c.alb_fec, c.alb_pts FROM fac_rect r JOIN faccabc c ON c.`any` = r.`any` AND c.alb_clave = r.clave WHERE r.o_any = ? AND r.o_clave = ? ORDER BY c.alb_fec, c.alb_num', [$any, $k]);
+}
+/** La factura que es vol corregir («2026.A5»). Dins la transacció, amb $bloq, la deixa bloquejada fins al final. */
+function fac_rect_origen(string $clau, bool $bloq = false): array {
+    if (!preg_match('/^(\d{4})\.([A-Za-z0-9]{1,12})$/', $clau, $m)) throw new RuntimeException('Aquesta factura no existeix.');
+    $o = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?' . ($bloq ? ' FOR UPDATE' : ''), [(int)$m[1], $m[2]]);
+    if (!$o) throw new RuntimeException('Aquesta factura no existeix.');
+    if (fac_rect((int)$m[1], $m[2])) throw new RuntimeException('Aquesta ja és una rectificativa. Fes-ne una altra des de la factura original.');
+    if ((float)$o['alb_pts'] <= 0) throw new RuntimeException('Aquesta factura no té un import positiu: no es pot rectificar des d\'aquí.');
+    for ($j = 1; $j <= 3; $j++) if ((float)($o["alb_req$j"] ?? 0) != 0) throw new RuntimeException('Aquesta factura porta recàrrec d\'equivalència: encara no es pot rectificar des d\'aquí.');
+    return $o;
+}
+/** Les línies de la factura original en negatiu. */
+function fac_rect_linies(array $o): array {
+    return array_map(fn($l) => ['lin_art' => $l['lin_art'], 'lin_des' => $l['lin_des'], 'lin_can' => -round((float)$l['lin_can'] - (float)($l['lin_dev'] ?? 0), 3), 'lin_dev' => 0, 'lin_pre' => round((float)$l['lin_pre'], 4),
+        'lin_dto' => round((float)$l['lin_dto'], 2), 'lin_iva' => (float)$l['lin_iva'], 'lin_imp' => -round((float)$l['lin_imp'], 2)], fac_linies((int)$o['any'], (string)$o['alb_clave']));
+}
+/** Les línies que s'han desat són TOTES les de l'original? (llavors els totals han de ser els mateixos, sense cap cèntim de diferència) */
+function fac_rect_sencera(array $o, array $ls, float $dto): bool {
+    if (abs($dto - (float)$o['alb_dto']) > 0.004) return false;
+    $sig = function (array $x): string { return implode('|', [(int)$x[0], number_format($x[1], 3, '.', ''), number_format($x[2], 4, '.', ''), number_format($x[3], 2, '.', ''), number_format($x[4], 2, '.', '')]); };
+    $a = array_map(fn($l) => $sig([$l['lin_art'], (float)$l['lin_can'], (float)$l['lin_pre'], (float)$l['lin_dto'], (float)$l['lin_iva']]), fac_rect_linies($o));
+    $b = array_map(fn($l) => $sig([$l['art'], (float)$l['can'] - (float)$l['dev'], (float)$l['pre'], (float)$l['dto'], (float)$l['iva']]), $ls);
+    sort($a); sort($b); return $a === $b;
+}
+/** Apunta què corregeix la rectificativa $k acabada de desar i comprova que no es torni més del que val la factura. Dins la transacció, abans de registrar-la. */
+function fac_rect_desa(int $any, string $k, array $o, string $tipus, string $motiu, array $ls, float $dto): void {
+    if (!isset(FAC_RECT_TIPUS[$tipus])) throw new RuntimeException('Tria per què es rectifica la factura.');
+    $motiu = mb_substr(trim($motiu), 0, 200); if ($motiu === '') throw new RuntimeException('Escriu el motiu de la rectificació.');
+    $oa = (int)$o['any']; $ok = (string)$o['alb_clave'];
+    ex('INSERT INTO fac_rect (`any`, clave, o_any, o_clave, o_num, o_fec, tipus, motiu) VALUES (?,?,?,?,?,?,?,?)', [$any, $k, $oa, $ok, trim((string)$o['alb_serie']) . '-' . (int)$o['alb_num'], substr((string)$o['alb_fec'], 0, 10), $tipus, $motiu]);
+    if (fac_rect_sencera($o, $ls, $dto)) {
+        $set = []; $v = []; foreach (['alb_pts', 'alb_des'] as $c) { $set[] = "`$c` = ?"; $v[] = -round((float)$o[$c], 2); }
+        for ($j = 1; $j <= 3; $j++) { foreach (['bru', 'bim', 'iva'] as $c) { $set[] = "`alb_$c$j` = ?"; $v[] = -round((float)($o["alb_$c$j"] ?? 0), 2); } $set[] = "`alb_tiva$j` = ?"; $v[] = (float)($o["alb_tiva$j"] ?? 0); }
+        ex('UPDATE faccabc SET ' . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($v, [$any, $k]));
+        venc_crear($any, q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]), false); fac_comptabilitzar($any, $k);
+    }
+    $s = array_sum(array_map(fn($r) => (float)$r['alb_pts'], fac_rects_de($oa, $ok)));
+    if ((float)$o['alb_pts'] + $s < -0.01) throw new RuntimeException('Es rectifica més del que val la factura (' . number_format((float)$o['alb_pts'], 2, ',', '.') . ' €, comptant les rectificatives que ja té).');
 }
 /** La factura està passada a comptabilitat? (no es pot tocar) */
 function fac_comptabilitzada(array $cab): bool { return strtoupper((string)($cab['alb_cont'] ?? '')) === 'S'; }
