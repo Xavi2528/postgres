@@ -126,7 +126,7 @@ form.sensecx .cx{display:none}
 form.facvenda #linies tr.ama td,form.facvenda #linies tr.ama input{background:#e6f4e6}
 form.facvenda #linies tr.dalb input{color:#333;cursor:default}
 /* El formulari amagat d'«Esborrar» (factures, compres) no ha d'ocupar lloc: deixava mitja pantalla buida a dalt */
-.finestra > .fcos > form#fesb,.finestra > .fcos > form#fapunt{display:none}
+.finestra > .fcos > form#fesb,.finestra > .fcos > form#fesbcli,.finestra > .fcos > form#fapunt{display:none}   /* fesbcli (2.544): buit, es quedava mitja finestra */
 /* Factura: estat de comptabilitat al costat de la referència (vermell = comptabilitzada, verd = pendent) */
 .comptab{display:inline-flex;align-items:center;gap:8px;padding:3px 10px;border-radius:4px;font-weight:600;font-size:13px;color:#fff}
 .comptab.si{background:#c62828}.comptab.no{background:#2e7d32}.comptab.auto{background:#1565c0}

@@ -21,13 +21,6 @@ function ccx_items(array $bot, array $clis): array {
                 'tit' => t('Botiga') . ' ' . $k . ($bx ? ' · ' . t('Baixa') : ''), 'f' => $bx ? ['baixa'] : ['act', 'caixa'], 'cls' => $bx ? 'llqverm' : 'llqtar']; }
     return $o;
 }
-/** Ordre alfabètic sense mirar accents ni majúscules (com la base). */
-function ccx_ordre(array $l): array {
-    $cl = fn(string $s): string => strtr(mb_strtolower(trim($s)), ['à' => 'a', 'á' => 'a', 'ä' => 'a', 'è' => 'e', 'é' => 'e', 'ë' => 'e', 'í' => 'i', 'ï' => 'i', 'ò' => 'o', 'ó' => 'o', 'ö' => 'o', 'ú' => 'u', 'ü' => 'u', 'ç' => 'c', 'ñ' => 'n']);
-    $k = array_map(fn($r) => $cl((string)$r['n']), $l);
-    array_multisort($k, SORT_ASC, SORT_STRING, $l);
-    return $l;
-}
 /** Els clients (codi => 1) amb algun albarà o factura de l'any. */
 function cli_amb_vendes(int $any): array {
     $o = [];

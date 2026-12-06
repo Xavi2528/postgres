@@ -257,19 +257,19 @@ $blanques = [[], [], []];
   <?= rej_fi() ?>
 </section>
 <?php elseif ($buida):
-  // 2.251 (l'usuari, norma general): sense codi, el quadre dels clients per ordre alfabètic amb el buscador (com Treballadors)
+  // 2.251 (l'usuari, norma general): sense codi, el quadre dels clients amb el buscador (com Treballadors)
+  // 2.544 (l'usuari): per CODI (es veu al quadret) i els de baixa no surten a «Tots», només a «Baixes»
   require_once __DIR__ . '/inc/llista_quadre.php';
   // 2.537 (l'usuari): verd = amb albarà o factura aquest any · taronja = client de caixa (2.539: la botiga, t49ten.em_cli) · vermell = de baixa
   $llC = []; try { $avui = date('Y-m-d'); $vnd = cli_amb_vendes((int)date('Y')); $botC = ccx_botigues(); $esBot = array_flip(array_filter(array_map(fn($b) => (int)$b['em_cli'], $botC))); $hiC = [];
-      foreach (q("SELECT cli_cod, cli_raz, cli_nom, cli_dni, cli_te1, cli_baj FROM clients ORDER BY TRIM(COALESCE(NULLIF(cli_raz, ''), cli_nom)), cli_cod") as $r)
+      foreach (q("SELECT cli_cod, cli_raz, cli_nom, cli_dni, cli_te1, cli_baj FROM clients ORDER BY cli_cod") as $r)
       { $bx = !empty($r['cli_baj']) && (string)$r['cli_baj'] <= $avui; $vn = isset($vnd[(int)$r['cli_cod']]); $cx = isset($esBot[(int)$r['cli_cod']]); $hiC[(int)$r['cli_cod']] = 1;
-          $llC[] = ['c' => (int)$r['cli_cod'], 'n' => trim((string)($r['cli_raz'] ?: $r['cli_nom'])), 'x' => trim($r['cli_nom'] . ' ' . $r['cli_dni'] . ' ' . $r['cli_te1']),
+          $llC[] = ['c' => (int)$r['cli_cod'], 'k' => (int)$r['cli_cod'], 'n' => trim((string)($r['cli_raz'] ?: $r['cli_nom'])), 'x' => trim($r['cli_nom'] . ' ' . $r['cli_dni'] . ' ' . $r['cli_te1']),
                     'f' => $bx ? ['baixa'] : array_merge(['act'], $vn ? ['vendes'] : [], $cx ? ['caixa'] : []), 'cls' => $bx ? 'llqverm' : ($cx ? 'llqtar' : ($vn ? 'llqverd' : ''))]; }
-      $llC = ccx_ordre(array_merge($llC, ccx_items($botC, $hiC))); }
+      $llC = array_merge($llC, ccx_items($botC, $hiC)); }   // les botigues sense client no tenen codi: al final
   catch (Throwable $e) { echo '<p class="err">' . h(motivo_bd($e)) . '</p>'; }
   llista_quadre(['items' => $llC, 'href' => 'clients.php?c=', 'nou' => ['clients.php?nou=1', 'Nou client'], 'buscar' => 'Buscar per nom, codi, NIF o telèfon...',
-                 'tots_baixes' => true,
-                 'filtres' => ['tots' => ['👥', 'Tots'], 'act' => ['✅', 'Actius'], 'vendes' => ['🟢', t('Amb albarà o factura') . ' ' . date('Y')], 'caixa' => ['🟠', 'Clients de caixa'], 'baixa' => ['🔴', 'Baixes']]]);
+                 'filtres' => ['tots' => ['👥', 'Tots'], 'vendes' => ['🟢', t('Amb albarà o factura') . ' ' . date('Y')], 'caixa' => ['🟠', 'Clients de caixa'], 'baixa' => ['🔴', 'Baixes']]]);
 endif; ?>
 </form>
 <?php endif; ?>
