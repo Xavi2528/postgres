@@ -173,7 +173,7 @@ if ($COM) {   // 1.60: comanda de venda
         ['menys', 'Esborrar línia (F8)', $bloquejat ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloquejat ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
         ['albara', 'Passar a albarà', ($nou || $bloquejat) ? null : 'id:bpassar'], ['llistat', 'Comandes pendents', 'href:comandes.php?torna=' . rawurlencode('comanda.php' . ($nou ? '' : '?k=' . $k))], ['eines', 'Utilitats', $nou ? null : 'id:butil'],
         ['imprimir', 'Imprimir', 'id:bimprang'], '|',
-        ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar comanda (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+        ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar comanda (F2)', 'id:bcerca'], ['inf', 'INF', 'id:ainfb'], ['sortir', 'Sortir', 'href:inici.php'],
     ], $avis);
     echo imp_rang_dades('com', $nou ? null : $cab);
     finestra_cerca('Cercar comanda', 'api.php?f=albarans&d=com', 'comanda.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
@@ -183,7 +183,7 @@ finestra('Albarans de Venda', 'albara', [
     ['compra', 'Comandes', $bloquejat ? null : 'id:bcom'], ['etiqueta', 'Etiqueta'], ['calendari', 'Albarans del dia', 'href:albarans.php?des=' . rawurlencode((string)$cab['alb_fec']) . '&fin=' . rawurlencode((string)$cab['alb_fec'])],
     ['llistat', 'Llistat Albarans', 'href:llistalb.php?doc=alb&torna=' . rawurlencode('albara.php' . ($nou ? '' : '?k=' . $k))],   // 2.199 (l'usuari): amb Impressora, Pantalla i Tornar ['eines', 'Utilitats', $nou ? null : 'id:butil'],
     ['imprimir', 'Imprimir', 'id:bimprang'], '|',   // 2.151: filtres de document a document i de data a data
-    ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar albarà (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['desar', 'Desar (Ctrl+S)', $bloquejat ? null : 'submit:desar'], ['cercar', 'Cercar albarà (F2)', 'id:bcerca'], ['inf', 'INF', 'id:ainfb'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 echo imp_rang_dades('alb', $nou ? null : $cab);
 finestra_cerca('Cercar albarà', 'api.php?f=albarans', 'albara.php?k=', 'Número, codi o nom del client, data (dd/mm)...');
@@ -202,7 +202,31 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="passar"></form>
 <?php endif; ?>
 <?php endif; ?>
-<form method="post" id="fitxa" class="fitxa albara" action="<?= $SELF ?><?= $nou ? '' : '?k=' . rawurlencode($k) . ($desDeFac ? '&amp;fac=' . rawurlencode($fac) : '') ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
+<?php // 2.510 (l'usuari: «en albarans i comandes també falta l'INF»): manual de la pantalla ?>
+<div id="ainf" hidden style="background:#fffbe6;border:1px solid #e0c96a;padding:8px 12px;border-radius:4px;margin:6px 0;color:#000">
+ <p><b>ℹ️ <?= h(t($COM ? 'Comandes de Venda' : 'Albarans de Venda')) ?></b></p>
+ <ul>
+  <li><b><?= h(t($COM ? 'Comanda' : 'Albarà')) ?></b>: <?= h(t('número buit + Intro = nou; un número que existeix + Intro l\'obre; un que no existeix, pregunta si el vols donar d\'alta. Les fletxes ◀ ▶ passen a l\'anterior i al següent.')) ?></li>
+  <li><b><?= h(t('Client')) ?></b>: <?= h(t('el codi del client (F2 per cercar-lo). A la dreta surten les seves dades.')) ?></li>
+  <li><b><?= h(t('Línies')) ?></b>: <?= h(t('codi d\'article (F2 per cercar), quantitat i preu (surt el de la tarifa del client). Ins = inserir línia, F8 = esborrar la línia.')) ?></li>
+  <li><b><?= h(t('Envàs SÍ / NO')) ?></b>: <?= h(t('amb SÍ, es posen caixes i la quantitat surt de caixes × unitats per envàs.')) ?></li>
+<?php if ($COM): ?>
+  <li><b><?= h(t('Passar a albarà')) ?></b>: <?= h(t('fa l\'albarà amb les línies i els preus de la comanda; després la comanda queda només de consulta.')) ?></li>
+  <li><b><?= h(t('Comandes pendents')) ?></b>: <?= h(t('la llista de les comandes que encara no s\'han passat a albarà.')) ?></li>
+<?php else: ?>
+  <li><b><?= h(t('Comandes')) ?></b>: <?= h(t('porta a l\'albarà les línies d\'una comanda pendent del client.')) ?></li>
+  <li><b><?= h(t('Albarans del dia')) ?></b> · <b><?= h(t('Llistat Albarans')) ?></b>: <?= h(t('els albarans d\'aquell dia i el llistat amb filtres.')) ?></li>
+  <li><?= h(t('Un albarà facturat només es pot consultar: es modifica entrant-hi des de la factura.')) ?></li>
+<?php endif; ?>
+  <li><b><?= h(t($COM ? 'Copiar comanda' : 'Copiar albarà')) ?></b>: <?= h(t('en un document nou, copia les línies d\'un anterior del mateix client.')) ?></li>
+  <li><b><?= h(t('Utilitats')) ?></b>: <?= h(t('duplicar-lo amb la data d\'avui o esborrar-lo.')) ?></li>
+  <li><b><?= h(t('Imprimir')) ?></b>: <?= h(t('d\'un document a un altre o d\'una data a una altra.')) ?></li>
+  <li><b><?= h(t('Desar (Ctrl+S)')) ?></b> · <b><?= h(t('Cercar (F2)')) ?></b>: <?= h(t('desa el document; cerca per número, client o data.')) ?></li>
+ </ul>
+ <p class="mut"><?= h(t('La Proposta de previsió de les botigues també pot fer comandes i albarans (menú Vendes).')) ?></p>
+</div>
+<script>document.getElementById('ainfb').onclick = function (e) { e.preventDefault(); var p = document.getElementById('ainf'); p.hidden = !p.hidden; };</script>
+ action="<?= $SELF ?><?= $nou ? '' : '?k=' . rawurlencode($k) . ($desDeFac ? '&amp;fac=' . rawurlencode($fac) : '') ?>" data-tip="<?= h($cab['alb_tip'] ?: 'T') ?>"
   data-self="<?= $SELF ?>" data-d="<?= $COM ? 'com' : '' ?>" data-msg-com-titol="<?= h(t('Comandes pendents del client')) ?>" data-msg-com-cap="<?= h(t('Aquest client no té cap comanda pendent.')) ?>" data-msg-com="<?= h(t('Portar les línies de la comanda %s a l\'albarà?')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t($COM ? 'La comanda %s no existeix. La vols donar d\'alta?' : 'L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t($COM ? 'És correcte? Es desarà la comanda i es passarà a la següent.' : 'És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-suma="<?= h(t('Suma de línies (abans de desar):')) ?>"

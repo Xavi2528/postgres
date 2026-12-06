@@ -127,10 +127,19 @@ $qs = 'e=' . rawurlencode($emp) . '&a=' . $any;
 
 if (!$fitxa):   // ---- 1) Seleccionar empresa (com FACWIN, sense la llista d'anys: decidit per l'usuari 19/11/2026); ✔, doble clic o Enter per entrar ----
 finestra('Empresa', 'clients', [
-    ['esborrar', 'Esborrar', 'id:besb'], ['nou', 'Nova empresa'], ['eines', 'Crear Any / Modificar', 'id:bmod'], ['ok', 'Seleccionar', 'submit:triar'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['esborrar', 'Esborrar', 'id:besb'], ['nou', 'Nova empresa'], ['eines', 'Crear Any / Modificar', 'id:bmod'], ['ok', 'Seleccionar', 'submit:triar'], ['inf', 'INF', 'id:einfb'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 ?>
-<form method="post" id="fitxa" class="emptria" action="empresa.php?<?= h($qs) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="triar" value="1">
+<?php // 2.510 (l'usuari: «a la pantalla d'Empresa falta la icona INF»): manual de la pantalla ?>
+<div class="empinf" id="einf" hidden style="background:#fffbe6;border:1px solid #e0c96a;padding:8px 12px;border-radius:4px;margin:6px 0;color:#000">
+ <p><b>ℹ️ <?= h(t('Empresa')) ?></b></p>
+ <ul>
+  <li><b><?= h(t('Seleccionar')) ?></b>: <?= h(t('tria l\'empresa a la llista i prem ✔, doble clic o Intro per treballar-hi.')) ?></li>
+  <li><b><?= h(t('Crear Any / Modificar')) ?></b>: <?= h(t('obre la fitxa de l\'empresa: dades, configuració, comptabilitat, caixa, còpies, sèries i tipus d\'IVA.')) ?></li>
+  <li><b><?= h(t('Nova empresa')) ?></b>: <?= h(t('crea una empresa nova.')) ?></li>
+  <li><b><?= h(t('Esborrar')) ?></b>: <?= h(t('treu l\'empresa de la llista (només la fitxa, no s\'esborra cap dada); demana la contrasenya per esborrar.')) ?></li>
+ </ul>
+</div> action="empresa.php?<?= h($qs) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="triar" value="1">
 <p class="mut"><?= h(t('Tria l\'empresa i prem ✔ (o doble clic / Enter) per entrar-hi.')) ?></p>
 <div class="llista emps" id="emps" role="listbox" tabindex="0" aria-label="Empresa"><table><thead><tr><th><?= h(t('Cod.')) ?></th><th><?= h(t('Empresa')) ?></th></tr></thead><tbody>
 <?php foreach ($llista as $l) echo '<tr role="option" data-e="' . h($l['em_cod']) . '"' . ((string)$l['em_cod'] === $emp ? ' class="on" aria-selected="true"' : '') . '><td class="n">' . h($l['em_cod']) . '</td><td>' . h($l['em_nom'] ?: '(sense nom)') . '</td></tr>'; ?>
@@ -166,10 +175,22 @@ document.addEventListener('DOMContentLoaded', function () {
 
 // ---- 2) Fitxa de l'empresa (Crear Any / Modificar) ----
 finestra('Empresa', 'clients', [
-    ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:empresa.php?' . $qs],
+    ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['inf', 'INF', 'id:einfb'], ['sortir', 'Sortir', 'href:empresa.php?' . $qs],
 ], $avis);
 ?>
-<form method="post" id="fitxa" class="fitxa empfitxa" action="empresa.php?<?= h($qs) ?>&amp;fitxa=1">
+<?php // 2.510: manual de la fitxa (INF) ?>
+<div class="empinf" id="einf" hidden style="background:#fffbe6;border:1px solid #e0c96a;padding:8px 12px;border-radius:4px;margin:6px 0;color:#000">
+ <p><b>ℹ️ <?= h(t('Fitxa de l\'empresa')) ?></b>: <?= h(t('a dalt, les dades (nom, titular, adreça, NIF, e-mail, firma dels correus); a baix, les carpetes. Desar (Ctrl+S) desa la fitxa.')) ?></p>
+ <ul>
+  <li><b><?= h(t('Configuració')) ?></b>: <?= h(t('decimals de quantitats i preus, contrasenya per esborrar, envàs a les vendes, control d\'estoc, quadrament i el calendari de les dates.')) ?></li>
+  <li><b><?= h(t('Comptabilitat')) ?></b>: <?= h(t('període comptable, número d\'apunt, criteri de caixa i VeriFactu.')) ?></li>
+  <li><b><?= h(t('Caixa')) ?></b>: <?= h(t('què s\'envia a facturació en recollir dades; «Comparativa de caixa» = amb quantes setmanes es compara la pantalla dia a dia; «Proposta de previsió» = els mesos de les columnes de la Previsió de botigues (la 1a fa la proposta, la 2a i la 3a, si estan plenes, per comparar).')) ?></li>
+  <li><b><?= h(t('Còpia de Seguretat')) ?></b>: <?= h(t('cada quants dies i on es fan les còpies.')) ?></li>
+  <li><b><?= h(t('Sèries')) ?></b>: <?= h(t('les sèries dels documents i els últims números; clica una sèrie per modificar-la, «＋ Nou» per fer-ne una.')) ?></li>
+  <li><b><?= h(t('Tipus d\'IVA')) ?></b>: <?= h(t('percentatges d\'IVA i recàrrec i les seves subcomptes de vendes i compres.')) ?></li>
+ </ul>
+ <p class="mut"><?= h(t('Les carpetes Sèries i Tipus d\'IVA desen pel seu compte (el seu botó Desar).')) ?></p>
+</div> action="empresa.php?<?= h($qs) ?>&amp;fitxa=1">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <?php if (!$f): ?><p class="err">No hi ha fitxa per a l'empresa <?= h($emp) ?>.</p><?php else: ?>
 <?php // com la fitxa de FACWIN: a l'esquerra les dades, a la dreta Any, Idioma, C.Postal (fila de Població) i Fax (fila de Telèfon) ?>
