@@ -69,8 +69,8 @@ const MENUS = [
     'Utilitats' => [['Formats d\'impressió', 'formats.php'], ['Impressores', 'impressores.php', 'nova'], ['Configuració Pantalles', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova'], '-',
                     ['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'], '-',
                     // 2.515 (l'usuari): Recollir dades, Connexió tpvwin i Enviar dades, de Botigues Caixa a aquí
-                    ['Revisió', [['Recollir dades', 'facwin.php', 'nova'], ['Connexió tpvwin (dades al moment)', 'tpvwin.php', 'nova'], ['Enviar dades a les botigues', 'facwin.php', 'nova']], 'nova'], '-',
-                    ['Actualitzar dades de FACWIN', 'facwin.php', 'nova'], ['Espai al servidor', 'espai.php', 'nova'], '-',
+                    ['Revisió', [['Recollir dades', 'facwin.php', 'nova'], ['Connexió tpvwin (dades al moment)', 'tpvwin.php', 'nova'], ['Enviar dades a les botigues', 'facwin.php', 'nova'], '-', ['Actualitzar dades de FACWIN', 'facwin.php', 'nova']], 'nova'], '-',
+                    ['Espai al servidor', 'espai.php', 'nova'], '-',
                     ['Imprimir tots els menús', 'menus_imp.php', 'nova']],   // 2.447 (l'usuari: «una impresión de todos los menús con sus submenús para ordenarlo todo»)
 ];
 // Barra de iconos (como FACWIN): [texto, página, icono]
