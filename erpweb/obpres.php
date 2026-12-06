@@ -63,7 +63,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') !== 'tr
         $cla = trim((string)(q1('SELECT g_cla FROM trabajo WHERE g_cod = ?', [$c])['g_cla'] ?? ''));
         if ($rfid === '' && !es_maestra($clau)) {
             if ($cla === '') throw new RuntimeException($t['g_des'] . ': ' . t('no té Clau. Posa-la a Treballadors › Dades › Clau.'));
-            if ($clau === '' || !hash_equals($cla, $clau)) { $_SESSION['pres_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException(t('Clau incorrecta.')); }
+            if (!seg_clau_treb($c, $cla, $clau)) { $_SESSION['pres_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException(t('Clau incorrecta.')); }
         }
         $_SESSION['pres_fre'] = ['n' => 0, 't' => 0];
         $nom = trim((string)$t['g_des']);
@@ -84,6 +84,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') !== 'tr
         $queden = count(pres_actius());   // 2.204: el marc de l'Obrador surt del programa quan ja no en queda cap
         // 2.249 (30/11/2026, l'usuari: «si sales de obrador, sales del programa si eres la última persona activa»): si encara n'hi ha de dins,
         // l'Obrador continua obert i treballa un dels que queden (amb més d'un, surt «Qui treballa ara?»)
+        if ($queden > 0 && (int)($_SESSION['ob_jo'] ?? $_SESSION['treb'] ?? 0) === $c) $_SESSION['ob_jo'] = -1;   // 2.548: ha plegat qui havia entrat: sense els seus permisos d'administrador
         if ($queden > 0 && (int)($_SESSION['treb'] ?? 0) === $c) { $r = pres_actius()[0]; $_SESSION['treb'] = (int)$r['g_cod']; $_SESSION['usuari'] = trim((string)$r['g_des']); }
         json_out(['ok' => 1, 'sortida' => 1, 'queden' => $queden, 'msg' => '👋 ' . $nom . ': ' . t('SORTIDA') . ' ' . date('H:i') . ($h !== null && $t['g_fec'] === date('Y-m-d') ? ' (' . pres_hhmm($h) . ' h)' : '')]);
     } catch (Throwable $e) {

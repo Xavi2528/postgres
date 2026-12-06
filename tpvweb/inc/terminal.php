@@ -310,10 +310,7 @@ function term_assignat(): int {
     static $r = null; if ($r !== null) return $r;
     if (term_oficina() !== '') {   // fitxa de l'Oficina: l'aparell és el que hi té apuntat (l'autoritza l'Oficina o la llau mestra)
         foreach (term_lista() as $x) if (!empty($x['ter_disp']) && hash_equals((string)$x['ter_disp'], disp_token())) return $r = (int)$x['ter_cod'];
-        // pas d'abans: aparell que ja era aquest terminal (galeta del terminal) i el terminal encara no té cap aparell apuntat → s'hi lliga una vegada
-        $n = (int)($_COOKIE[term_cookie()] ?? 0);
-        if ($n) foreach (term_lista() as $x) if ((int)$x['ter_cod'] === $n && empty($x['ter_disp'])) { termx_desar($n, ['ter_disp' => disp_token()]); return $r = $n; }
-        return $r = 0;
+        return $r = 0;   // 4.20: fora el pas antic per la galeta del número (qualsevol es podia quedar un terminal sense aparell)
     }
     $n = (int)($_COOKIE[term_cookie()] ?? 0);
     $hi = false; foreach (term_lista() as $x) if ((int)$x['ter_cod'] === $n) $hi = true;

@@ -6,7 +6,14 @@ $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $id = (int)($_POST['g_cod'] ?? 0);
-    if (isset($_POST['borrar']) && $id) {                       // se da de baja (no se pierde el histórico)
+    // 4.20 (07/12/2026, revisió de seguretat): a Funcions s'hi entra sense contrasenya; per canviar, donar d'alta o de baixa un treballador cal la de
+    // qui ho fa (o la llave maestra). Si no, des de qualsevol caixa es podia canviar la clau o els permisos d'un altre.
+    $jo = (int)($_SESSION['func_caj'] ?? 0); $kj = trim((string)($_POST['clau_jo'] ?? ''));
+    $cJo = (string)(q1('SELECT g_cla FROM t13tra WHERE g_cod = ?', [$jo])['g_cla'] ?? '');
+    if (freno_bloqueado('cod')) $okJo = desbloquear_maestra($kj); else $okJo = es_maestra($kj) || ($jo > 0 && seg_clau_treb($jo, $cJo, $kj));
+    if (!$okJo) { freno_fallo('cod'); usleep(600000); $err = 'Contraseña incorrecta: no se ha cambiado nada. Pon la tuya (la de quien ha entrado en Funcions) o la llave maestra.'; }
+    $vellaCla = trim((string)(q1('SELECT g_cla FROM t13tra WHERE g_cod = ?', [$id])['g_cla'] ?? ''));
+    if ($err === '' && isset($_POST['borrar']) && $id) {                       // se da de baja (no se pierde el histórico)
         ex('UPDATE t13tra SET g_baja = ?, g_act = 0 WHERE g_cod = ?', [date('Y-m-d'), $id]);
         if (directa_oficina() && ($B = base_empresa()) !== '') { try { ex("UPDATE `$B`.trabajo SET g_baja = ? WHERE g_cod = ?", [date('Y-m-d'), $id]); } catch (Throwable $e) { error_log('tpvweb trabajadores baixa oficina: ' . $e->getMessage()); } }
         header('Location: trabajadores.php'); exit;
@@ -15,11 +22,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $tipo = max(1, min(4, (int)($_POST['g_tra'] ?? 1)));
     $acc = ''; for ($i = 1; $i <= 38; $i++) $acc .= isset($_POST['p'][$i]) ? 'S' : 'N';
     $cla = trim((string)($_POST['g_cla'] ?? ''));
-    if ($nom === '') $err = 'El nombre es obligatorio.';
+    if ($err !== '') { /* contrasenya de qui ho fa incorrecta: no es desa res */ }
+    elseif ($nom === '') $err = 'El nombre es obligatorio.';
     elseif (!$id) $err = 'Código no válido.';
     elseif ($cla !== '' && !preg_match('/^\d{4,7}$/', $cla)) $err = 'La clave ha de ser de números, de 4 a 7 cifras.';   // 2.77: 4 a 7 (la llave maestra, 8 o más)
     else {
-        $v = [mb_substr($nom, 0, 20), mb_substr(trim((string)$_POST['g_cla']), 0, 10), $tipo, $tipo <= 2 ? 1 : 0, $acc,
+        $v = [mb_substr($nom, 0, 20), $cla !== '' ? mb_substr($cla, 0, 10) : $vellaCla, $tipo,   // en blanc = la que tenia
+              $tipo <= 2 ? 1 : 0, $acc,
               trim((string)$_POST['g_dom']) ?: null, trim((string)$_POST['g_pob']) ?: null, trim((string)$_POST['g_te1']) ?: null, trim((string)$_POST['g_te2']) ?: null,
               trim((string)$_POST['g_dni']) ?: null, trim((string)$_POST['g_cat']) ?: null, trim((string)$_POST['g_bmp']) ?: null];
         if (q1('SELECT 1 x FROM t13tra WHERE g_cod = ?', [$id]))
@@ -57,7 +66,7 @@ if (isset($_GET['c']) || isset($_GET['nuevo']) || $err) {
     echo '<p><a href="trabajadores.php">← Todos</a></p><form method="post" class="card"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="g_cod" value="' . $id . '"><div class="form" style="display:grid;grid-template-columns:140px 1fr;gap:8px;max-width:640px">';
     $f = fn($lbl, $name, $val, $extra = '') => '<label>' . $lbl . '</label><input name="' . $name . '" value="' . h($val) . '" ' . $extra . '>';
     echo '<label>Codi</label><b>' . $id . ($esNuevo ? ' (nuevo)' : '') . '</b>';
-    echo $f('Nom', 'g_des', $r['g_des'], 'maxlength="20" required') . $f('Clau', 'g_cla', $r['g_cla'], 'maxlength="7" inputmode="numeric" pattern="\d{4,7}" title="Números, de 4 a 7 cifras"') . $f('Img./RFID', 'g_bmp', $r['g_bmp'] ?? '');
+    echo $f('Nom', 'g_des', $r['g_des'], 'maxlength="20" required') . $f('Clau', 'g_cla', '', 'class="pwd" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="' . (trim((string)($r['g_cla'] ?? '')) !== '' ? '•••••• (en blanco = no cambia)' : '') . '" maxlength="7" inputmode="numeric" pattern="\d{4,7}" title="Números, de 4 a 7 cifras"') . $f('Img./RFID', 'g_bmp', $r['g_bmp'] ?? '');
     echo '<label>Tipus</label><div>';
     foreach ($TIPUS as $k => $n) echo '<label style="margin-right:12px"><input type="radio" name="g_tra" value="' . $k . '"' . ((int)$r['g_tra'] === $k ? ' checked' : '') . ' onclick="preset(' . $k . ')"> ' . h($n) . '</label>';
     echo '</div>';
@@ -65,7 +74,7 @@ if (isset($_GET['c']) || isset($_GET['nuevo']) || $err) {
     echo '</div><h2>Permisos (CLAUS)</h2><p><button type="button" class="sec" onclick="preset(1)">Caixer/a</button> <button type="button" class="sec" onclick="preset(2)">Supervisor (todo)</button> <button type="button" class="sec" onclick="todos(false)">Quitar todo</button></p>';
     echo '<div style="columns:2 320px;font-size:14px">';
     foreach (PERMISOS as $i => $n) echo '<label style="display:block;padding:2px 0"><input type="checkbox" name="p[' . ($i + 1) . ']" value="1"' . ($acc[$i] === 'S' ? ' checked' : '') . '> ' . h($n) . '</label>';
-    echo '</div><p><button>Aceptar</button> ' . ($esNuevo ? '' : '<button class="bad" name="borrar" value="1" onclick="return confirm(\'¿Dar de baja a este trabajador?\')">Borrar (baja)</button>') . ' <a class="btn sec" href="trabajadores.php">Cancelar</a></p></form>';
+    echo '</div><p><label><b>Tu contraseña</b> (o la llave maestra) para guardar: <input name="clau_jo" class="pwd" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:14ch"></label></p><p><button>Aceptar</button> ' . ($esNuevo ? '' : '<button class="bad" name="borrar" value="1" onclick="return confirm(\'¿Dar de baja a este trabajador?\')">Borrar (baja)</button>') . ' <a class="btn sec" href="trabajadores.php">Cancelar</a></p></form>';
     echo '<script>const PRE = {1: ' . json_encode($PRE_CAIXERA) . ', 2: ' . json_encode($PRE_SUPER) . '};
 function aplica(s){document.querySelectorAll("input[name^=\"p[\"]").forEach((c,i)=>c.checked=s[i]==="S");}
 function preset(k){ if (PRE[k]) aplica(PRE[k]); } function todos(v){document.querySelectorAll("input[name^=\"p[\"]").forEach(c=>c.checked=v);}</script>';

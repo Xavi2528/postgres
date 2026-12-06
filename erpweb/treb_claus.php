@@ -30,7 +30,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['comprovar']))
         } else {
             $passos[] = [true, 'Treballador trobat: ' . (int)$t['g_cod'] . ' ' . $t['g_des'] . '.'];
             // valen les dues: la Clau curta de la caixa i la contrasenya de l'Oficina (21/11/2026)
-            $c = trim((string)$t['g_cla']); $bc = $c !== '' && hash_equals($c, $cl);
+            $c = trim((string)$t['g_cla']); $bc = seg_clau_igual($c, $cl);
             $passos[] = [$bc, 'CLAU DE LA CAIXA' . ($c === '' ? ': no en té.' : ($bc ? ': correcta.' : ': no coincideix.'))];
             $bw = false; if (trim((string)($t['g_clw'] ?? '')) !== '') { $bw = password_verify($cl, (string)$t['g_clw']); $passos[] = [$bw, 'CONTRASENYA DE L\'OFICINA (xifrada): ' . ($bw ? 'correcta.' : 'no coincideix.')]; }
             $claOk = $bc || $bw;

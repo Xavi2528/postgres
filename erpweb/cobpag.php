@@ -46,7 +46,7 @@ $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'
 $prev = !isset($g['buscar']) || !empty($g['prev']); $hist = !empty($g['hist']); $acomp = !empty($g['acompte']);
 $msg = ''; $err = '';
 // ---- Liquidar / desfer ----
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['email'])) {   // 2.548: email = enviar el llistat (llistat_sortida)
     csrf_check();
     try {
         if ($tiq) {                                                           // ---- 1.72: TIQUETS fiats de les botigues (t44cre) ----

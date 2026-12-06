@@ -110,7 +110,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (freno_bloqueado('cod') && !es_maestra($cla)) throw new RuntimeException('Massa intents. Espera 15 minuts o escriu la llave mestra.');
             $qui = es_maestra($cla) ? 'llau mestra' : '';
             if ($qui === '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE COALESCE(g_vser, 0) = 1 AND (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> ''") as $w)
-                if (hash_equals(trim((string)$w['g_cla']), $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
+                if (seg_clau_igual((string)$w['g_cla'], $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
             if ($qui === '') { freno_fallo('cod'); usleep(600000); throw new RuntimeException('Contrasenya incorrecta o sense permís d\'administrador.'); }
             freno_ok('cod');
             // el registre de jornada s'ha de guardar 4 anys: si té fitxatges d'aquests anys, no s'esborra (posa-li la data de baixa)
@@ -140,6 +140,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $_POST['g_rfid'] = strtoupper(trim(preg_replace('/\s+/', '', (string)($_POST['g_rfid'] ?? ''))));
             if ($_POST['g_rfid'] !== '' && ($alt = q1('SELECT g_cod, g_des FROM trabajo WHERE UPPER(g_rfid) = ? AND g_cod <> ? LIMIT 1', [$_POST['g_rfid'], $cod])))
                 throw new RuntimeException('Aquesta targeta RFID ja és del treballador ' . $alt['g_cod'] . ' ' . trim((string)$alt['g_des']) . '.');
+            // 2.548: la targeta fa de clau (sense el permís no es canvia la d'un administrador) i la contrasenya del correu guardada no va a un servidor nou
+            $vellT = q1('SELECT * FROM trabajo WHERE g_cod = ?', [$cod]) ?: [];
+            if (!$priv && !empty($vellT['g_vser']) && $_POST['g_rfid'] !== strtoupper(trim((string)($vellT['g_rfid'] ?? '')))) throw new RuntimeException('No pots canviar la targeta d\'aquest treballador.');
+            if ((string)($_POST['g_pw'] ?? '') === '' && isset($_POST['g_smtp']) && seg_canvi_servidor(['host' => $vellT['g_smtp'] ?? '', 'puerto' => $vellT['g_port'] ?? '', 'usuario' => $vellT['g_cta'] ?? '', 'clave' => $vellT['g_pw'] ?? ''], ['host' => $_POST['g_smtp'], 'puerto' => $_POST['g_port'] ?? '', 'usuario' => $_POST['g_cta'] ?? '']))
+                throw new RuntimeException('Has canviat el servidor o el compte del correu: torna a escriure el Password.');
             // 2.221 (l'usuari): «si no tiene proveedor el extern no se puede grabar»
             if ((string)($_POST['g_tra'] ?? '') === '4') {
                 $pv = (int)trim((string)($_POST['g_prov'] ?? ''));

@@ -179,7 +179,7 @@ function ofer_packs(array $artsBotiga): array {
 function ofer_admin(string $cla): bool {
     if (es_maestra($cla)) return true;
     foreach (q('SELECT g_cla, g_acc FROM t13tra WHERE g_baja IS NULL AND g_cla IS NOT NULL AND g_cla <> ?', ['']) as $t)
-        if (hash_equals(trim((string)$t['g_cla']), $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') return true;
+        if (seg_clau_igual((string)$t['g_cla'], $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') return true;
     return false;
 }
 /** Abans de la transacció del cobrament (CREATE TABLE fa commit): la taula de recollides d'encàrrec. */

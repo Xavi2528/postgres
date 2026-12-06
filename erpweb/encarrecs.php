@@ -48,7 +48,7 @@ if ($api) {
             if (freno_bloqueado('cod') && !es_maestra($cla)) json_out(['error' => t('Massa intents. Espera 15 minuts o escriu la llave mestra.')]);
             $adm = es_maestra($cla);
             if (!$adm) foreach (q("SELECT g_cla, g_acc FROM t13tra WHERE tienda = ? AND g_baja IS NULL AND COALESCE(g_cla,'') <> ''", [$tda]) as $t)
-                if (hash_equals(trim((string)$t['g_cla']), $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') { $adm = true; break; }
+                if (seg_clau_igual((string)$t['g_cla'], $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') { $adm = true; break; }
             if (!$adm) { freno_fallo('cod'); usleep(700000); json_out(['error' => t("Codi incorrecte o sense permís per anul·lar encàrrecs.")]); }
             freno_ok('cod');
             $pdo = db(); $pdo->beginTransaction();

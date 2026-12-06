@@ -205,7 +205,7 @@ if ($a === 'sortida_desti') {
         if (preg_match('/^[a-f0-9]{32}$/', $tk) && $B !== '') {
             // 4.16 (l'usuari: «només ha de tornar al menú la versió Oficina»): de la Caixa només el terminal Administrador torna al menú
             $t = q1("SELECT em_ter FROM `$B`.terminal WHERE em_disp = ? AND COALESCE(em_adm, 0) = 1 LIMIT 1", [$tk]);
-            if ($t) { $adm = 1; setcookie('f360_ent', 'adm.' . (int)$t['em_ter'] . '.' . time(), ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); }
+            if ($t) { $adm = 1; setcookie('f360_ent', seg_pas_fes('adm', (int)$t['em_ter'], $tk), ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); }
         }
     } catch (Throwable $e) { error_log('tpvweb sortida_desti: ' . $e->getMessage()); }
     json_out(['adm' => $adm]);
@@ -277,7 +277,7 @@ if ($a === 'fichar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!es_maestra($clau)) {
         if ($code === '') json_out(['error' => $t['g_des'] . ' no tiene contraseña: ponla en la Oficina (Treballadors › Dades › Clau, de 4 a 7 cifras).'], 403);
         if (!preg_match('/^\d{4,9}$/', $clau)) json_out(['error' => 'La contraseña es de 4 a 9 cifras.'], 400);
-        if (!hash_equals($code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
+        if (!seg_clau_treb((int)$t['g_cod'], $code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
     }
     $pdo = db();
     try {
@@ -788,7 +788,7 @@ if ($a === 'off_descartar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$t) json_out(['error' => 'Elige primero la dependienta.'], 400);
         $code = trim((string)($t['g_cla'] ?? ''));
         if (directa_oficina() && ($B = base_empresa()) !== '') { try { $w = q1("SELECT g_cla FROM `$B`.trabajo WHERE g_cod = ?", [(int)$t['g_cod']]); if ($w) $code = trim((string)$w['g_cla']); } catch (Throwable $e) {} }
-        if ($code === '' || !preg_match('/^\d{4,9}$/', $clau) || !hash_equals($code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
+        if ($code === '' || !preg_match('/^\d{4,9}$/', $clau) || !seg_clau_treb((int)$t['g_cod'], $code, $clau)) { freno_fallo('cod'); usleep(700000); json_out(['error' => 'Contraseña incorrecta.'], 403); }
         if ((((string)($t['g_acc'] ?? ''))[5] ?? 'N') !== 'S') json_out(['error' => $t['g_des'] . ' no tiene permiso para cerrar caja: lo tiene que descartar quien lo tenga (o con la llave maestra).'], 403);
         $qui = (int)$t['g_cod'];
     }
@@ -1153,6 +1153,7 @@ if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD']
         try {
             $e = q1("SELECT tpv_tot, tpv_efe, tpv_tic, tpv_nomc FROM `$B`.t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ? FOR UPDATE", [$tO, $yO, $dO]);
             if (!$e || trim((string)$e['tpv_tic']) !== '') throw new RuntimeException("Aquest encàrrec ja s'ha recollit o no existeix.");
+            if (!q1("SELECT 1 x FROM `$B`.web_enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?", [$tO, $yO, $dO])) throw new RuntimeException('Només es poden cobrar aquí els encàrrecs fets per internet.');   // 4.20
             $falta = round((float)$e['tpv_tot'] - (float)$e['tpv_efe'], 2);
             if ($falta <= 0.004) throw new RuntimeException('Aquest encàrrec ja està pagat.');
             ex("UPDATE `$B`.t71enc SET tpv_efe = tpv_tot, tpv_des1 = ? WHERE tienda = ? AND `any` = ? AND tpv_doc = ?",
@@ -1385,7 +1386,7 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (freno_bloqueado('cod') && !desbloquear_maestra($cla)) json_out(['error' => 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.'], 429);
     $adm = es_maestra($cla);
     if (!$adm) foreach (q('SELECT g_cla, g_acc FROM t13tra WHERE g_baja IS NULL AND g_cla IS NOT NULL AND g_cla <> ?', ['']) as $t)
-        if (hash_equals(trim((string)$t['g_cla']), $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') { $adm = true; break; }
+        if (seg_clau_igual((string)$t['g_cla'], $cla) && substr((string)$t['g_acc'], 29, 1) === 'S') { $adm = true; break; }
     if (!$adm) { freno_fallo('cod'); usleep(700000); json_out(['error' => "Codi incorrecte o sense permís per anul·lar encàrrecs."], 403); }
     enc_nota_tabla();
     $pdo = db(); $pdo->beginTransaction();
@@ -1629,6 +1630,7 @@ if (in_array($a, ['pantalla', 'prev', 'prev_guardar', 'prev_copiar', 'val_guarda
     require_once __DIR__ . '/inc/magatzem.php';
     try { magatzem_tablas(); } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 500); }
     if (empty($_SESSION['func']) || !(puede(33) || puede(34) || puede(35))) json_out(['error' => 'Sin permiso.'], 403);
+    if (in_array($a, ['prev_guardar', 'prev_copiar', 'val_guardar', 'regul_guardar', 'dev_guardar'], true) && $_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'POST'], 405);   // 4.20: desar, mai amb un enllaç
     $in = $_SERVER['REQUEST_METHOD'] === 'POST' ? (csrf_check() ?? (json_decode(file_get_contents('php://input'), true) ?: [])) : [];
     $fec = (string)($in['fec'] ?? $_GET['fec'] ?? ''); $via = substr(preg_replace('/\D/', '', (string)($in['via'] ?? $_GET['via'] ?? '1')), 0, 1) ?: '1';
     if ($a !== 'pantalla' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) json_out(['error' => 'Fecha no válida.'], 400);

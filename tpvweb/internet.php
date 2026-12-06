@@ -8,6 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $host = trim((string)($_POST['host'] ?? ''));
     $host = preg_replace('#^s?ftp://#i', '', rtrim($host, '/'));
+    $abans = $c;
     $c = array_replace($c, [
         'host'    => $host,
         'usuario' => trim((string)($_POST['usuario'] ?? '')),
@@ -21,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'ftps'    => !empty($_POST['ftps']),
     ]);
     try {
+        if ((string)($_POST['clave'] ?? '') === '' && seg_canvi_servidor($abans, $c)) throw new RuntimeException('Has cambiado el servidor o el usuario: vuelve a escribir la clave.');   // 4.20
         ftp_cfg_guardar($c); $c = ftp_cfg();
         if (($_POST['acc'] ?? '') === 'probar') $msg = ftp_probar($c);
         else { header('Location: gestio.php?tab=comun'); exit; }

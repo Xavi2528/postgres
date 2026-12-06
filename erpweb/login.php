@@ -25,16 +25,12 @@ if ($arrencada && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST[
     header('Location: treballadors.php'); exit;
 }
 $aparell = $controlAparell ? terminal_aparell_oficina() : null;
-if ($controlAparell && !$aparell && ($ct = (int)($_COOKIE['erp_term'] ?? 0)) > 0) {
-    // ordinador que ja entrava amb un terminal de l'Oficina (galeta d'abans) i el terminal encara no té aparell: s'hi lliga
-    try { $r = q1('SELECT em_ter, em_tpv FROM terminal WHERE em_ter = ? AND em_disp IS NULL AND COALESCE(em_tpv, 0) = 0 AND COALESCE(em_pda, 0) = 0', [$ct]);
-          if ($r) { ex('UPDATE terminal SET em_ofi = 1 WHERE em_ter = ? AND COALESCE(em_pan, 0) = 0 AND COALESCE(em_obr, 0) = 0', [$ct]); terminal_apuntar($ct); $aparell = terminal_aparell_oficina(); } } catch (Throwable $e) {}
-}
+// 2.548: fora el pas antic per la galeta erp_term (qualsevol es podia quedar un terminal sense aparell només escrivint-ne el número)
 // 2.241 (30/11/2026, l'usuari: «esta pantalla debe desaparecer»): si s'ha entrat per l'entrada de terminal (entrada.php), el terminal ja és
 // el de la galeta f360_ent: no surt l'avís «aquest ordinador encara no és cap terminal autoritzat» ni la sol·licitud d'alta; només usuari i clau
 $viaEnt = $controlAparell && ent_pas() !== '';
-if ($viaEnt && preg_match('/^\w+\.(\d{1,4})\./', (string)$_COOKIE['f360_ent'], $mT)) {
-    try { $rT = q1('SELECT * FROM terminal WHERE em_ter = ?', [(int)$mT[1]]); if ($rT) $aparell = $rT; else $viaEnt = false; } catch (Throwable $e) { $viaEnt = false; }
+if ($viaEnt && ($pT = seg_pas())) {
+    try { $rT = q1('SELECT * FROM terminal WHERE em_ter = ?', [$pT['ter']]); if ($rT) $aparell = $rT; else $viaEnt = false; } catch (Throwable $e) { $viaEnt = false; }
 } else $viaEnt = false;
 // Nom del treballador quan s'escriu l'usuari (21/11/2026): només a un aparell ja autoritzat (que no serveixi per endevinar noms des de fora)
 if (isset($_GET['nom'])) {

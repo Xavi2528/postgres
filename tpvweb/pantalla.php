@@ -108,7 +108,8 @@ const $ = id => document.getElementById(id);
 $('colp').oninput = () => { const h = $('colp').value.slice(1).toUpperCase(); $('col').value = '$00' + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); };
 let tm; $('busca').oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
   const l = await (await fetch('api.php?a=art_buscar&q=' + encodeURIComponent($('busca').value))).json().catch(() => []);
-  $('resBus').innerHTML = l.map(a => `<button type="button" class="sec" data-c="${a.c}" data-d="${String(a.d).replace(/"/g, '&quot;')}" style="display:block;width:100%;text-align:left;margin:2px 0">${a.d} <small>#${a.c}</small></button>`).join('');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  $('resBus').innerHTML = l.map(a => `<button type="button" class="sec" data-c="${esc(a.c)}" data-d="${esc(a.d)}" style="display:block;width:100%;text-align:left;margin:2px 0">${esc(a.d)} <small>#${a.c}</small></button>`).join('');
 }, 250); };
 $('resBus').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; $('art').value = b.dataset.c; $('artN').textContent = b.dataset.d;
   const w = b.dataset.d.split(' '); if (!document.querySelector('[name=d]').value) { document.querySelector('[name=d]').value = b.dataset.d.slice(0, 14); } $('resBus').innerHTML = ''; };

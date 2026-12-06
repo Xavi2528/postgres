@@ -46,8 +46,8 @@ if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni 
 // 3.58 (30/11/2026, l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): primer la pantalla de l'entrada per número de terminal
 // (erpweb/entrada.php; galeta f360_ent fins a mitjanit), quan està activada a l'Oficina (terminal_cfg 'entrada_oblig', com erpweb/inc/entrada.php
 // ent_obligatoria: si no s'ha dit mai, sí a fleca360.com i no a la resta, perquè les botigues reals encara no tenen contrasenyes). El visor no.
-if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !(preg_match('/^(tpv|adm|ofi)\.\d{1,4}\.(\d{9,11})$/', (string)($_COOKIE['f360_ent'] ?? ''), $mEnt) && date('Y-m-d', (int)$mEnt[2]) === date('Y-m-d')
-       && ($mEnt[1] !== 'ofi' || strpos((string)($_COOKIE['f360_usos'] ?? ''), 't') !== false))) {   // 3.73 (l'usuari): el pas val fins a mitjanit · 4.05: terminal d'Oficina amb Caixa marcada, des del menú general
+if ($emp && !isset($_GET['visor']) && ($_POST['modo'] ?? '') !== 'visor' && !(($pEnt = seg_pas()) && in_array($pEnt['tip'], ['tpv', 'adm', 'ofi'], true)   // 4.20: el pas va signat
+       && ($pEnt['tip'] !== 'ofi' || strpos((string)($_COOKIE['f360_usos'] ?? ''), 't') !== false))) {   // 3.73 (l'usuari): el pas val fins a mitjanit · 4.05: terminal d'Oficina amb Caixa marcada, des del menú general
     $bG = (string)($emp['base_datos'] ?? '');
     $gate = true;   // 3.61 (30/11/2026, l'usuari: Can Girabent també està en proves): per defecte a tots els dominis
     try { if (nombre_base_ok($bG)) { $vG = pdo_mysql('')->query("SELECT v FROM `$bG`.terminal_cfg WHERE k = 'entrada_oblig'")->fetchColumn(); if ($vG !== false && $vG !== null) $gate = (string)$vG === '1'; } } catch (Throwable $e) {}
@@ -105,7 +105,7 @@ function treb_empresa_sync(?array $emp, array $tiendas, string $codigo, string $
         $u = qc1('SELECT id, clave, activo FROM usuarios WHERE empresa_id = ? AND codigo = ?', [(int)$emp['id'], $cod]);
         if (es_maestra($clave)) { if (!$u) exc('INSERT INTO usuarios (empresa_id, codigo, nombre, clave, creado) VALUES (?,?,?,?,NOW())', [(int)$emp['id'], $cod, $nom, '']); return null; }
         $cla = trim((string)($w['g_cla'] ?? ''));
-        if ($cla === '' || !preg_match('/^\d{4,9}$/', trim($clave)) || !hash_equals($cla, trim($clave))) return false;
+        if ($cla === '' || !preg_match('/^\d{4,9}$/', trim($clave)) || !seg_clau_treb((int)$codigo, $cla, $clave)) return false;
         if (!$u) { exc('INSERT INTO usuarios (empresa_id, codigo, nombre, clave, creado) VALUES (?,?,?,?,NOW())', [(int)$emp['id'], $cod, $nom, password_hash(trim($clave), PASSWORD_DEFAULT)]); return true; }
         if (empty($u['activo'])) return false;
         if (!password_verify(trim($clave), (string)$u['clave'])) exc('UPDATE usuarios SET clave = ?, nombre = ? WHERE id = ?', [password_hash(trim($clave), PASSWORD_DEFAULT), $nom, (int)$u['id']]);

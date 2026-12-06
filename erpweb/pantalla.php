@@ -281,11 +281,18 @@ function pt_encarrec(string $k): array {
     $id = [(int)$m[1], (int)$m[2], (int)$m[3]];
     $e = q1('SELECT * FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', $id);
     if (!$e) return ['error' => 'Aquest encàrrec no existeix.'];
+    if ((string)$e['tpv_fec'] < date('Y-m-d', strtotime('-60 days'))) return ['error' => 'Encàrrec massa antic.'];
     $alb = '';
     if (pt_enc_alb()) { $x = q1('SELECT CONCAT(a.alb_serie, \'-\', a.alb_num) n FROM enc_alb x JOIN albcab a ON a.`any` = x.alb_any AND a.alb_clave = x.alb_clave WHERE x.tienda = ? AND x.`any` = ? AND x.tpv_doc = ?', $id); $alb = (string)($x['n'] ?? ''); }
     $tic = trim((string)($e['tpv_tic'] ?? ''));
     $est = $tic !== '' ? 'Servit (tiquet ' . $tic . ')' : ($alb !== '' ? 'Preparat (albarà ' . $alb . ')' : 'Pendent');
-    $txt = []; for ($i = 1; $i <= 12; $i++) if (trim((string)($e['tpv_des' . $i] ?? '')) !== '') $txt[] = trim((string)$e['tpv_des' . $i]);
+    // 2.548: aquesta pantalla s'obre sense contrasenya: fora el correu del client (línia «EMAIL …», partida cada 36 lletres) i els telèfons
+    $txt = []; $mail = false;
+    for ($i = 1; $i <= 12; $i++) {
+        $l = trim((string)($e['tpv_des' . $i] ?? '')); if ($l === '') { $mail = false; continue; }
+        if ($mail || str_starts_with($l, 'EMAIL ')) { $mail = mb_strlen($l) >= 36; continue; }
+        $txt[] = trim((string)preg_replace(['/\S+@\S+/u', '/(?<!\d)(?:\+?34[ .-]?)?[6-9](?:[ .-]?\d){8}(?!\d)/'], '…', $l));
+    }
     $notes = [];
     try { foreach (q('SELECT tpv_num, nota FROM `' . str_replace('`', '', (string)cfg('base')) . '_tpv`.tpw_encnotes WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', $id) as $n) $notes[(int)$n['tpv_num']] = trim((string)$n['nota']); } catch (Throwable $x) {}
     $ls = []; $i = 0;

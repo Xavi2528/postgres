@@ -7,11 +7,12 @@ declare(strict_types=1);
 header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin');
 // 2.235 (29/11/2026, l'usuari: «vamos a modificar toda la forma de entrar al programa»): primer el NÚMERO DE TERMINAL i la seva contrasenya
 // (erpweb/entrada.php). Un cop entrat, el terminal va sol on toca; només el terminal Administrador veu aquest menú general. Cada dia es torna a demanar.
-$ent = (string)($_COOKIE['f360_ent'] ?? '');
+require __DIR__ . '/tpvweb/inc/seguretat.php';
+$ent = seg_pas();   // 2.548: el pas va signat (abans es podia escriure a mà)
 // (30/11/2026: es torna a pujar perquè a cancoll.fleca360.com s'havia esborrat per error)
 // 2.241 (30/11/2026): el pas porta l'hora («tip.num.hora») i val 30 minuts
-if (!preg_match('/^(adm|tpv|obr|ofi)\.\d{1,4}\.(\d{9,11})$/', $ent, $em) || date('Y-m-d', (int)$em[2]) !== date('Y-m-d')) { header('Location: erpweb/entrada.php'); exit; }
-$entTip = explode('.', $ent)[0];
+if (!$ent) { header('Location: erpweb/entrada.php'); exit; }
+$entTip = $ent['tip'];
 // 2.287 (01/12/2026, l'usuari: «cuando salimos de oficina ha de ir al menú de entrada y si no tiene permiso de tienda, obrador estarán desactivados»):
 // en sortir de l'Oficina (?menu=1) es veu aquest menú; els botons que el terminal no pot obrir surten apagats (f360_usos, ent_marcar)
 $usos = preg_match('/^[atob]{1,3}$/', (string)($_COOKIE['f360_usos'] ?? '')) ? (string)$_COOKIE['f360_usos'] : ['adm' => 'a', 'tpv' => 't', 'obr' => 'b', 'ofi' => 'o'][$entTip];
@@ -104,5 +105,5 @@ a.ico.off:hover{transform:none;filter:grayscale(.75) brightness(1.05)}
     <span class="anell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg></span>
     <b>SORTIR</b><span>Tancar el programa</span></a>
 </nav>
-<p style="margin:-20px 0 0;font-size:14px"><a href="erpweb/entrada.php?canvi=1" style="color:#555">⭐ Terminal <?= (int)explode('.', $ent)[1] ?> <?= $entTip === 'adm' ? '(administrador) · ' : '' ?>canviar de terminal</a></p>
+<p style="margin:-20px 0 0;font-size:14px"><a href="erpweb/entrada.php?canvi=1" style="color:#555">⭐ Terminal <?= $ent['ter'] ?> <?= $entTip === 'adm' ? '(administrador) · ' : '' ?>canviar de terminal</a></p>
 </body></html>

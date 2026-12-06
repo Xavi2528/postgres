@@ -127,7 +127,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             $qui = null;
             if ($clau !== '' && es_maestra($clau)) $qui = 'llau mestra';
             elseif ($clau !== '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE (g_baja IS NULL OR g_baja > CURDATE()) AND g_cla IS NOT NULL AND g_cla <> ''") as $t)
-                if (hash_equals(trim((string)$t['g_cla']), $clau)) { $qui = trim((string)$t['g_des']); break; }
+                if (seg_clau_igual((string)$t['g_cla'], $clau)) { $qui = trim((string)$t['g_des']); break; }
             if ($qui === null) { $_SESSION['anu_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException('Contrasenya del treballador incorrecta: l\'encàrrec NO s\'ha anul·lat.'); }
             $_SESSION['anu_fre'] = ['n' => 0, 't' => 0];
             $w = q1('SELECT w.id, w.tienda, w.`any` a, w.tpv_doc, w.total, w.pagat, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc WHERE w.id = ?', [$id]);
@@ -159,7 +159,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             $scta = trim((string)($_POST['smtp_cta'] ?? '')); $spw = (string)($_POST['smtp_pw'] ?? '');
             if ($shost !== '' && !preg_match('/^[a-z0-9.-]+$/', $shost)) throw new RuntimeException('Més opcions: el servidor de correu no és correcte (p. ex. smtp.ionos.es).');
             if ($sport < 1 || $sport > 65535) throw new RuntimeException('Més opcions: el port del correu no és correcte.');
-            if ($spw === '') $spw = bw_conf()['smtp_pw'];
+            $cfA = bw_conf();   // 2.548: la contrasenya guardada no s'envia mai a un servidor nou
+            if ($spw === '' && $shost !== '' && $scta !== '' && seg_canvi_servidor(['host' => $cfA['smtp_host'], 'puerto' => $cfA['smtp_port'], 'usuario' => $cfA['smtp_cta'], 'clave' => $cfA['smtp_pw']], ['host' => $shost, 'puerto' => $sport, 'usuario' => $scta])) throw new RuntimeException('Més opcions: has canviat el servidor o el compte del correu. Torna a escriure la contrasenya.');
+            if ($spw === '') $spw = $cfA['smtp_pw'];
             if ($shost === '' || $scta === '') { $shost = ''; $scta = ''; $spw = ''; }
             $bots = array_map('intval', (array)($_POST['bot'] ?? [])); $totes = bw_botigues(false);
             $bots = array_values(array_filter($bots, fn($b) => isset($totes[$b])));

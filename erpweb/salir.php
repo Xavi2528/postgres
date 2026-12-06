@@ -28,7 +28,7 @@ if (!empty($_SESSION['ok']) && empty($_SESSION['obrador'])) {
         $fre = $_SESSION['sor_fre'] ?? ['n' => 0, 't' => 0];
         if (!$tr) $err = t('Tria qui surt.');
         elseif ($fre['n'] >= 5 && time() - $fre['t'] < 300 && !es_maestra($clau)) $err = t('Massa intents. Espera 5 minuts.');
-        elseif (!es_maestra($clau) && (trim((string)$tr['g_cla']) === '' || $clau === '' || !hash_equals(trim((string)$tr['g_cla']), $clau))) { $_SESSION['sor_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); $err = t('Clau incorrecta.'); }
+        elseif (!es_maestra($clau) && !seg_clau_treb($c, (string)$tr['g_cla'], $clau)) { $_SESSION['sor_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); $err = t('Clau incorrecta.'); }
         else {
             $qui = (int)$tr['g_cod'] . ' ' . trim((string)$tr['g_des']);
             registre('sortir', 'surt: ' . $qui . ((int)$tr['g_cod'] !== (int)($_SESSION['treb'] ?? 0) ? ' (la sessió era de ' . ($_SESSION['usuari'] ?? '?') . ')' : ''));

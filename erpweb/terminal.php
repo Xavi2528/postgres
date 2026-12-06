@@ -183,7 +183,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // 2.395: ja no es demana la contrasenya del treballador (la pàgina hi envia la mateixa llave maestra); al registre, l'usuari de l'Oficina
             $qui = es_maestra($cla) ? 'llave mestra · ' . (string)($_SESSION['usuari'] ?? '') : null;
             if (!$qui && $cla !== '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> ''") as $w)
-                if (hash_equals(trim((string)$w['g_cla']), $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
+                if (seg_clau_igual((string)$w['g_cla'], $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
             if (!$qui) { freno_fallo('cod'); usleep(600000); throw new RuntimeException(t('La contrasenya del treballador no és correcta: el terminal no s\'ha esborrat.')); }
             freno_ok('cod');
             $vellT = q1('SELECT em_des FROM terminal WHERE em_ter = ?', [$c]);

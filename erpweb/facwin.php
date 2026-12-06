@@ -75,7 +75,7 @@ function fw_ftp_provar(array $c): string {
 if ($api && in_array((string)($_POST['a'] ?? ''), ['ftp_desar', 'ftp_provar'], true)) {
     csrf_check();
     try {
-        $c = fw_ftp_cfg();
+        $c = fw_ftp_cfg(); $abans = $c;
         $c = array_replace($c, [
             'host' => (string)preg_replace('#^s?ftp://#i', '', rtrim(trim((string)($_POST['host'] ?? '')), '/')),
             'usuario' => trim((string)($_POST['usuario'] ?? '')),
@@ -85,6 +85,7 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['ftp_desar', 'ftp_provar'], t
             'proxy' => !empty($_POST['proxy']), 'proxy_host' => trim((string)($_POST['proxy_host'] ?? '')),
             'carpeta' => trim((string)($_POST['carpeta'] ?? '')) ?: '/CENTRAL', 'carpeta_rebre' => trim((string)($_POST['carpeta_rebre'] ?? '')) ?: '/TPVWIN',
         ]);
+        if ((string)($_POST['clave'] ?? '') === '' && seg_canvi_servidor($abans, $c)) throw new RuntimeException(t('Has canviat el servidor o l\'usuari: torna a escriure la clau.'));   // 2.548
         fw_ftp_desar($c);
         registre('facwin_ftp', 'Connexió FACWIN: ' . $c['usuario'] . '@' . $c['host'] . ':' . $c['puerto']);
         // 2.259: es torna a llegir del fitxer per dir si la clau ha quedat desada de veritat

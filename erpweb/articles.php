@@ -33,7 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if (freno_bloqueado('cod') && !es_maestra($cla)) throw new RuntimeException('Massa intents. Espera 15 minuts o escriu la llave mestra.');
                 $qui = es_maestra($cla) ? 'llau mestra' : '';
                 if ($qui === '') foreach (q("SELECT g_cod, g_des, g_cla FROM trabajo WHERE COALESCE(g_vser, 0) = 1 AND (g_baja IS NULL OR g_baja > CURDATE()) AND TRIM(COALESCE(g_cla, '')) <> ''") as $w)
-                    if (hash_equals(trim((string)$w['g_cla']), $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
+                    if (seg_clau_igual((string)$w['g_cla'], $cla)) { $qui = $w['g_cod'] . ' ' . trim((string)$w['g_des']); break; }
                 if ($qui === '') { freno_fallo('cod'); usleep(600000); throw new RuntimeException('Contrasenya incorrecta o sense permís d\'administrador.'); }
                 freno_ok('cod');
             }

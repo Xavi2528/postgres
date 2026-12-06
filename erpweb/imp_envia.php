@@ -44,7 +44,8 @@ try {
         json_out(['agents' => $l, 'def' => $as ? ['ag' => (int)$as['agent'], 'imp' => (string)$as['imp']] : null]);
     }
     if ($a === 'envia' && (int)($_POST['ag'] ?? 0) > 0) {
-        $ags = imp_agents_de_ter(imp_agents(), $ter, $as ? [(int)$as['agent']] : []); $ag = $ags[(int)$_POST['ag']] ?? null;   // 2.465 $impT = (string)($_POST['impr'] ?? '');
+        $ags = imp_agents_de_ter(imp_agents(), $ter, $as ? [(int)$as['agent']] : []); $ag = $ags[(int)$_POST['ag']] ?? null;   // 2.465
+        $impT = (string)($_POST['impr'] ?? '');   // 2.548: havia quedat dins del comentari i triar una altra impressora no anava
         if (!$ag || !in_array($impT, array_map('strval', $ag['llista']), true)) json_out(['error' => t('Aquesta impressora ja no hi és.')]);
         $igual = $as && (int)$as['agent'] === (int)$ag['id'] && (string)$as['imp'] === $impT;
         $as = ['agent' => (int)$ag['id'], 'imp' => $impT, 'mode' => $igual ? $as['mode'] : 'G', 'copies' => $igual ? $as['copies'] : 1, 'calaix' => $igual ? $as['calaix'] : 0, 'doble' => $igual ? (int)($as['doble'] ?? 0) : 0,

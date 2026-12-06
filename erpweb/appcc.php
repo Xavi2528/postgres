@@ -29,7 +29,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') === 'fe
         if ($fre['n'] >= 5 && time() - $fre['t'] < 300 && !es_maestra($clau)) throw new RuntimeException(t('Massa intents. Espera 5 minuts.'));
         if (!es_maestra($clau)) {   // la Clau del treballador (la de tot arreu); la llave maestra també
             $cla = trim((string)$tr['g_cla']);
-            if ($cla === '' || $clau === '' || !hash_equals($cla, $clau)) { $_SESSION['apc_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException(t('Clau incorrecta.')); }
+            if (!seg_clau_treb($c, $cla, $clau)) { $_SESSION['apc_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException(t('Clau incorrecta.')); }
         }
         $_SESSION['apc_fre'] = ['n' => 0, 't' => 0];
         $tem = str_replace(',', '.', $N($_POST['tem'] ?? '')); if ($tem !== '' && !is_numeric($tem)) throw new RuntimeException(t('La temperatura ha de ser un número.'));

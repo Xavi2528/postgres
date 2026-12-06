@@ -1,6 +1,6 @@
 <?php
 // Base comuna dels llistats (com la vista prèvia de FACWIN): pàgines A4, capçalera a cada pàgina i sortida per
-// Pantalla, Impressora (?imprimir=1: obre la impressió) o E-mail (?email=adreça: s'envia el llistat com a fitxer adjunt).
+// Pantalla, Impressora (?imprimir=1: obre la impressió) o E-mail (botó de la pantalla, POST email: s'envia el llistat com a fitxer adjunt).
 declare(strict_types=1);
 require_once __DIR__ . '/qr2.php';
 serie_privada();                                                                  // filtre de sèrie només amb permís
@@ -21,12 +21,14 @@ function llistat_css(string $extra = ''): string {
          . '.dlmail{border:1px solid #888;border-radius:8px;padding:16px 18px;font:15px Arial;color:#000}.dlmail::backdrop{background:rgba(0,0,0,.35)}.dlmail b{display:block;margin-bottom:10px}.dlmail input{font:16px Arial;padding:7px 9px;width:34ch;box-sizing:border-box}.dlmail{width:min(560px,92vw)}.dlqui{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.dlqui button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px;border:1px solid #c9a46b;border-radius:8px;background:#fbf5ea;font:600 15px Arial}.dlqui button.on{background:#fff;border:2px solid #2e7d32}.dlqui button[disabled]{opacity:.45;cursor:default}.dlqui small{font:400 11px Arial;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lmq{font:15px Arial;padding:6px 8px;width:100%;box-sizing:border-box}.lmres{max-height:220px;overflow:auto;margin:6px 0 10px;border:1px solid #ddd;border-radius:6px}.lmres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:#fff;padding:6px 8px;font:14px Arial}.lmres button:hover,.lmres button:focus{background:#fff3d6}.lmres b{display:inline;margin:0 6px 0 0}.lmres small{display:block;color:#000;opacity:.7}.lmres p{margin:8px;font:13px Arial}.lmad{display:block;font:13px Arial}.lmad input{display:block;width:100%;margin-top:3px}.dlmail .dlbt{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.dlmail button{font:15px Arial;padding:6px 14px;color:#000;cursor:pointer}'
          . $extra . '</style>';
 }
-/** Mostra el llistat (pantalla / impressora) o l'envia per e-mail si la petició porta ?email=. */
+/** Mostra el llistat (pantalla / impressora) o l'envia per e-mail si s'ha premut «Enviar» (POST email, amb el token).
+ *  2.548: abans anava a l'adreça (?email=): un enllaç preparat feia enviar el llistat a fora a qui l'obria. */
 function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', float $ample = 210, float $alt = 297): void {
     if (!empty($_GET['excel']) || !empty($_GET['csv'])) { llistat_excel($pagines, $titol, !empty($_GET['csv'])); return; }
     $html = str_replace('</head>', llistat_css($cssExtra) . '</head>', qr2_pagina(['pagines' => $pagines, 'ample' => $ample, 'alt' => $alt], $titol . ' - ' . count($pagines) . ' ' . t('Pag')));
-    $email = trim((string)($_GET['email'] ?? ''));
+    $email = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
     if ($email !== '') {
+        csrf_check();
         $avis = llistat_email($email, $titol, $html);
         $html = str_replace('<div class="eines">', '<div class="avis' . ($avis[0] ? '' : ' err') . '">' . h($avis[1]) . '</div><div class="eines">', $html);
     }
@@ -42,7 +44,7 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
          . '<div id="lmcerca" hidden><input type="text" id="lmq" placeholder="' . h(t('Buscar client...')) . '" autocomplete="off"><div id="lmres" class="lmres"></div></div>'
          . '<label class="lmad">' . h(t('Correu electrònic')) . '<input type="email" id="lmail" autocomplete="off"></label>'
          . '<div class="dlbt"><button type="button" id="lmok">✉ ' . h(t('Enviar')) . '</button><button type="button" id="lmno">' . h(t('Cancel·lar')) . '</button></div></form></dialog>';
-    $js = '<script>(function(){var d=document.getElementById("dlmail"),i=document.getElementById("lmail"),b=document.getElementById("blmail"),ok=document.getElementById("lmok"),u=new URL(location.href),fet=u.searchParams.get("email");'
+    $js = '<script>(function(){var d=document.getElementById("dlmail"),i=document.getElementById("lmail"),b=document.getElementById("blmail"),ok=document.getElementById("lmok"),u=new URL(location.href),fet=' . json_encode($email, JSON_HEX_TAG | JSON_HEX_AMP) . ';'
         . 'var EMP=' . json_encode($emMail) . ',cer=document.getElementById("lmcerca"),q=document.getElementById("lmq"),res=document.getElementById("lmres"),ncli=document.getElementById("lmcli"),tmr=0;'
         . 'u.searchParams.delete("email");u.searchParams.delete("imprimir");try{history.replaceState(null,"",u.toString());}catch(e){}'
         . 'try{i.value=fet||localStorage.getItem("erp_email")||EMP;}catch(e){}'
@@ -56,7 +58,8 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
         . 'if(x.dataset.q==="emp"){i.value=EMP;ok.focus();}else if(x.dataset.q==="cli"){q.value="";busca();q.focus();}else{i.value="";i.focus();}});'
         . 'q.addEventListener("input",function(){clearTimeout(tmr);tmr=setTimeout(busca,250);});q.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var f=res.querySelector("button");if(f)f.click();}});'
         . 'res.addEventListener("click",function(e){var x=e.target.closest("button[data-m]");if(!x)return;i.value=x.dataset.m;ncli.textContent=x.dataset.r;cer.hidden=true;ok.focus();});'
-        . 'function envia(){var a=i.value.trim();if(!a||!i.checkValidity()){i.focus();return;}try{localStorage.setItem("erp_email",a);}catch(e){}ok.disabled=true;ok.textContent="…";b.disabled=true;u.searchParams.delete("mail");u.searchParams.set("email",a);location.href=u.toString();}'
+        . 'function envia(){var a=i.value.trim();if(!a||!i.checkValidity()){i.focus();return;}try{localStorage.setItem("erp_email",a);}catch(e){}ok.disabled=true;ok.textContent="…";b.disabled=true;u.searchParams.delete("mail");'
+        . 'var f=document.createElement("form");f.method="post";f.action=u.toString();[["email",a],["csrf",' . json_encode(csrf()) . ']].forEach(function(p){var x=document.createElement("input");x.type="hidden";x.name=p[0];x.value=p[1];f.appendChild(x);});document.body.appendChild(f);f.submit();}'
         . 'function baixa(p){var x=new URL(u.toString());x.searchParams.delete("mail");x.searchParams.set(p,"1");location.href=x.toString();}document.getElementById("blxls").addEventListener("click",function(){baixa("excel");});'
         . 'b.addEventListener("click",obre);ok.addEventListener("click",envia);document.getElementById("lmno").addEventListener("click",function(){d.close();});'
         . 'i.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();envia();}});})();</script>';

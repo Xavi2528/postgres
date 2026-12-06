@@ -27,11 +27,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') === '
     if (freno_bloqueado('xofer')) $err = 'Massa intents. Espera 15 minuts.';
     else {
         $t = ctype_digit($u) ? q1('SELECT g_cod, g_des, g_cla, g_baja FROM trabajo WHERE g_cod = ?', [(int)$u]) : null;
-        $okC = $t && trim((string)$t['g_cla']) !== '' && hash_equals(trim((string)$t['g_cla']), $c) && treb_actiu($t);
+        $okC = $t && seg_clau_treb((int)$t['g_cod'], (string)$t['g_cla'], $c) && treb_actiu($t);
         $esX = $okC && q1('SELECT 1 x FROM reparte WHERE g_cod = ?', [(int)$t['g_cod']]);
         if ($esX) { freno_ok('xofer'); session_regenerate_id(true); $_SESSION['xofer'] = (int)$t['g_cod']; $_SESSION['xofer_nom'] = (string)$t['g_des']; $_SESSION['xofer_ult'] = time(); registre('xofer_entrar', (string)$t['g_des']); header('Location: xofer.php'); exit; }
         freno_fallo('xofer'); usleep(600000);
-        $err = $okC ? 'Aquest treballador no és xòfer (Arxius Generals › Xòfers).' : 'Codi o clau incorrectes.';
+        $err = 'Codi o clau incorrectes, o aquest treballador no és xòfer (Arxius Generals › Xòfers).';   // 2.548: el mateix text sempre (abans deia si la clau era bona)
     }
 }
 /** Imatge pujada vàlida (JPEG/PNG/WEBP, fins a 8 MB): [tmp, ext] o null. */
