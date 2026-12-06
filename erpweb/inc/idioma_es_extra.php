@@ -445,6 +445,9 @@ return [
     'Esborrar línia (F8)' => 'Borrar línea (F8)', 'Inserir línia (Ins)' => 'Insertar línea (Ins)', 'Albarà nou' => 'Albarán nuevo',
     'Esborrar la línia «%s». És correcte?' => 'Borrar la línea «%s». ¿Es correcto?', 'Suma de línies (abans de desar):' => 'Suma de líneas (antes de grabar):',
     'Copiar albarà' => 'Copiar albarán', 'Copiar les línies d\'un albarà anterior d\'aquest client' => 'Copiar las líneas de un albarán anterior de este cliente',
+    'Copiar d\'una comanda del client' => 'Copiar de un pedido del cliente', 'Afegir les línies de la comanda %s?' => '¿Añadir las líneas del pedido %s?',   // 2.523
+    'Aquest client no té cap altra comanda aquest exercici.' => 'Este cliente no tiene ningún otro pedido este ejercicio.', 'Copiar les línies d\'una comanda anterior d\'aquest client' => 'Copiar las líneas de un pedido anterior de este cliente',
+    'Marca algun albarà.' => 'Marca algún albarán.',
     'Primer posa el client.' => 'Primero pon el cliente.', 'Copiar d\'un albarà del client' => 'Copiar de un albarán del cliente',
     'Afegir les línies de l\'albarà %s?' => '¿Añadir las líneas del albarán %s?', 'Aquest client no té cap altre albarà aquest exercici.' => 'Este cliente no tiene ningún otro albarán este ejercicio.',
     // Plantilles i Generar Albarans

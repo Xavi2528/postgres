@@ -204,7 +204,8 @@ if (isset($_GET['pendent'])) $msg = t('Comanda creada amb el que falta') . ': ' 
 $cab = $k !== '' ? q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]) : null;
 $nou = !$cab; $lin = $cab ? q("SELECT * FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]) : [];
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
-$cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_re' => 0, 'alb_veh' => '', 'alb_fecf' => date('Y-m-d'), 'alb_mon' => ''];
+$serieNova = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';   // 2.523: la sèrie triada en donar d'alta un número
+$cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_re' => 0, 'alb_veh' => '', 'alb_fecf' => date('Y-m-d'), 'alb_mon' => ''];
 $bloc = strtoupper((string)($cab['alb_cont'] ?? '')) === 'S';
 $prov = $cab['alb_cli'] !== '' ? q1('SELECT * FROM proveed WHERE g_cod = ?', [(int)$cab['alb_cli']]) : null;
 $ant = !$nou ? q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1", [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
@@ -276,7 +277,7 @@ if ($difs) {
 <div class="albcap"><div class="col">
   <div class="fila">
     <?php $serOp = f_opciones('gserie', 'g_cod', 'g_cod'); try { foreach (q("SELECT DISTINCT alb_serie s FROM `$tc` WHERE `any` = ? AND COALESCE(alb_serie, '') <> ''", [$any]) as $r) $serOp[(string)$r['s']] ??= (string)$r['s']; } catch (Throwable $e) {} ksort($serOp, SORT_STRING);   // (2.26) també les sèries que ja hi ha (p. ex. F) ?>
-    <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => 'A'], $serOp) : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
+    <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => $serieNova], $serOp) : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
     <label class="c"><span><?= h(t('Document')) ?></span><input id="codi" value="<?= h((string)$cab['alb_num']) ?>" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"<?= $numNou ? '' : ' autofocus' ?>></label>
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h((string)$cab['alb_fec']) ?>" required<?= $numNou ? ' autofocus' : '' ?>></label>
     <?php if ($t !== 'com'): ?><label class="c"><span><?= h(t($t === 'fac' ? 'Factura' : 'Albarà')) ?></span><input name="alb_veh" value="<?= h((string)$cab['alb_veh']) ?>" style="width:14ch"></label>

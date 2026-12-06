@@ -784,7 +784,7 @@
   var ACC = /^(esb|borrar|eliminar)/i, KEYS = ['util', 'accio', 'acc', 'a', 'doc_accio', 'f'];
   var ple = function (v) { return typeof v === 'string' && v !== '' && v !== '0'; };
   // 2.356: articles, clients, proveïdors, factures i albarans s'esborren amb la contrasenya de qui ho fa (sense llave maestra)
-  var SENSE = ['articles.php', 'clients.php', 'proveidors.php', 'factura.php', 'albara.php'];
+  var SENSE = ['articles.php', 'clients.php', 'proveidors.php'];   // 2.523: factures i albarans també la demanen (norma 2.513)
   var nomUrl = function (u) { try { return new URL(u || location.href, location.href).pathname.split('/').pop(); } catch (e) { return ''; } };
   function esborra(parells, url) {
     if (SENSE.indexOf(nomUrl(url)) >= 0) return false;

@@ -34,7 +34,8 @@ function comanda_a_albara(int $any, string $kc, string $fec = ''): string {
     foreach (q('SELECT * FROM comlin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $kc]) as $l)
         $ls[] = ['art' => (int)$l['lin_art'] ?: null, 'des' => (string)$l['lin_des'], 'can' => (float)$l['lin_can'], 'dev' => (float)$l['lin_dev'], 'pre' => (float)$l['lin_pre'],
                  'iva' => (float)$l['lin_iva'], 'dto' => (float)$l['lin_dto'], 'artp' => (int)$l['lin_artp'] ?: null, 'alm' => (int)$l['lin_alm'] ?: null,
-                 'cfab' => (int)$l['lin_cfab'] ?: null, 'mod' => (int)$l['lin_mod'] ?: null, 'gru' => $l['lin_gru1']];
+                 'cfab' => (int)$l['lin_cfab'] ?: null, 'mod' => (int)$l['lin_mod'] ?: null, 'gru' => $l['lin_gru1'],
+                 'uni' => $l['lin_uni'], 'en1' => $l['lin_en1'], 'lot' => $l['lin_lot']];   // 2.523
     if (!$ls) throw new RuntimeException("La comanda $nom no té cap línia.");
     if ($fec === '') $fec = (int)substr((string)$c['alb_fec'], 0, 4) === $any ? (string)$c['alb_fec'] : (date('Y') == $any ? date('Y-m-d') : "$any-01-01");
     if ((int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data de l'albarà ha de ser de l'exercici $any.");

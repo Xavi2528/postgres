@@ -49,11 +49,13 @@ function alb_desa_linies(int $any, string $k, array $c, array $ls): void {
     foreach ($ls as $l) {
         $dev = (float)($l['dev'] ?? 0); $imp = alb_import_linia((float)$l['can'], $dev, (float)$l['pre'], (float)$l['dto']);
         $linies[] = ['lin_iva' => (float)$l['iva'], 'lin_imp' => $imp];
-        ex("INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_car, lin_env, lin_enc, lin_st)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N', ?, 1)",
+        ex("INSERT INTO alblin (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_car, lin_env, lin_enc, lin_st, lin_uni, lin_en1, lin_lot)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N', ?, 1, ?, ?, ?)",
            [$any, $k, ++$n, $serie, $num, $l['art'] ?: null, mb_substr((string)$l['des'], 0, 35), (float)$l['can'], (float)$l['can'], $dev, (float)$l['pre'], (float)$l['iva'], (float)$l['dto'], $imp, $imp,
             $fec, $cli, $l['gru'] ?? null, $via, $fec, ($l['artp'] ?? null) ?: ($l['art'] ?: null), ($l['alm'] ?? null) ?: 1, ($l['cfab'] ?? null) ?: null, ($l['mod'] ?? null) ?: 1,
-            ($l['enc'] ?? '') === 'S' ? 'S' : 'N']);   // lin_enc 'S' = línia d'encàrrec (com FACWIN; ve del Display Encàrrecs > PREPARAT)
+            ($l['enc'] ?? '') === 'S' ? 'S' : 'N',
+            (float)($l['uni'] ?? 0) ?: null, (float)($l['en1'] ?? 0) ?: null, mb_substr(trim((string)($l['lot'] ?? '')), 0, 25) ?: null]);   // 2.523: Caixa, Env. i Lot (es perdien en passar la comanda a albarà)
+          // lin_enc 'S' = línia d'encàrrec (com FACWIN; ve del Display Encàrrecs > PREPARAT)
     }
     $t = alb_totals($linies, 'T', $dtoG);
     $set = []; $vals = []; foreach ($t as $c => $v) { $set[] = "`$c` = ?"; $vals[] = $v; }
@@ -173,6 +175,13 @@ function albpag_a_compte(int $any, string $facK): void {
         if ((float)$r['imp'] > 0.004) $ultim[(string)$r['lin_clave']] = $fer($r);
         if (isset($ultim[(string)$r['lin_clave']])) ex('UPDATE albpag SET lin_ac = ? WHERE id = ?', [$ultim[(string)$r['lin_clave']], (int)$r['id']]);
     }
+}
+/** 2.523: en esborrar una comanda o un albarà fet des de la Previsió, la previsió torna a quedar lliure (es pot canviar i tornar a passar).
+ *  prvcab.com_key = «comanda A-12» / «albarà A-12» (o en castellà), com ho escriu previsio.php. */
+function prv_alliberar(int $any, bool $com, string $serie, int $num): void {
+    $noms = array_values(array_unique($com ? ['comanda', 'pedido', t('comanda')] : ['albarà', 'albarán', t('albarà')]));
+    try { ex('UPDATE prvcab SET com_key = NULL WHERE YEAR(data) = ? AND com_key IN (' . implode(',', array_fill(0, count($noms), '?')) . ')', array_merge([$any], array_map(fn($n) => $n . ' ' . $serie . '-' . $num, $noms))); }
+    catch (Throwable $e) { error_log('erpweb prv_alliberar: ' . $e->getMessage()); }   // sense taula de previsions: res a fer
 }
 /** En esborrar un albarà: fora la seva fila de cobrament (i els seus cobraments) i el saldo del client al dia. */
 function albpag_baixa(int $any, string $k): void {

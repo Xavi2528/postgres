@@ -122,7 +122,7 @@ try {
         case 'compres':   // cerca de documents de compra (t = alb / com / fac)
             $tc = ['alb' => 'albmc', 'com' => 'albmped', 'fac' => 'facmc'][$_GET['t'] ?? 'alb'] ?? 'albmc';
             $w = "? = ''"; $p = [$q];
-            if ($q !== '') { $w = 'CAST(a.alb_num AS CHAR) = ? OR a.alb_veh = ? OR CAST(a.alb_cli AS CHAR) = ? OR v.g_des LIKE ?'; $p = [$q, $q, $q, $like]; }
+            if ($q !== '') { $w = 'CAST(a.alb_num AS CHAR) = ? OR a.alb_clave = ? OR a.alb_veh = ? OR CAST(a.alb_cli AS CHAR) = ? OR v.g_des LIKE ?'; $p = [$q, strtoupper($q), $q, $q, $like]; }
             // (l'usuari, 2.21) la lupa només ensenya els documents de la SÈRIE de la pantalla (si és F, només els de F)
             $sS = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? ''))); if ($sS !== '') { $w = "($w) AND a.alb_serie = ?"; $p[] = $sS; }
             $r = q("SELECT a.alb_clave c, CONCAT(a.alb_serie, '-', a.alb_num, ' · ', DATE_FORMAT(a.alb_fec, '%d/%m/%Y'), ' · ', COALESCE(v.g_des, a.alb_cli)) r, CONCAT(COALESCE(a.alb_veh, ''), ' · ', FORMAT(COALESCE(a.alb_pts, 0), 2, 'de_DE'), ' €') n

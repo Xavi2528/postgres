@@ -38,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if ((int)substr($fecF, 0, 4) !== $any) throw new RuntimeException("La data de la factura ha de ser de l'exercici $any.");
         $albs = $pendents();
+        if (!empty($p['ambllista']) && empty($p['triats'])) throw new RuntimeException('Marca algun albarà.');   // 2.523: abans, desmarcant-los tots, es facturaven tots
         if (!empty($p['triats'])) { $tri = array_flip((array)$p['triats']); $albs = array_values(array_filter($albs, fn($a) => isset($tri[$a['alb_clave']]))); }
         if (!$albs) throw new RuntimeException('No hi ha albarans pendents amb aquests filtres.');
         $grups = [];
@@ -72,6 +73,7 @@ $ops = $m === 'grup' ? f_opciones('gfact') : ($m === 'gcli' ? f_opciones('gclive
   <label class="k"><input type="checkbox" name="peralb" value="1"<?= $perAlb ? ' checked' : '' ?>> <?= h(t('Factura per cada albarà')) ?></label>
 </div>
 <?php if ($m === 'pend'): ?>
+<?php if ($llista): ?><input type="hidden" name="ambllista" value="1"><?php endif; ?>
 <div class="rej gflist"><table><thead><tr><th></th><th><?= h(t('Albarà')) ?></th><th><?= h(t('Data')) ?></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Raó Social')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th></tr></thead><tbody>
 <?php foreach ($llista as $a) echo '<tr><td><input type="checkbox" name="triats[]" value="' . h($a['alb_clave']) . '" checked></td><td>' . h($a['alb_serie'] . '-' . $a['alb_num']) . '</td><td>' . h(date('d/m/Y', strtotime((string)$a['alb_fec']))) . '</td><td>' . h((string)$a['alb_cli']) . '</td><td>' . h((string)$a['cli_raz']) . '</td><td class="n">' . h((string)(float)$a['alb_dto']) . '</td><td class="n">' . number_format((float)$a['alb_pts'], 2, '.', ',') . '</td></tr>';
 if (!$llista) echo '<tr><td colspan="7" class="mut">' . h($cli ? t('Aquest client no té albarans pendents entre aquestes dates.') : t('Escriu el client (F2 per cercar-lo) i prem Enter per veure els albarans pendents.')) . '</td></tr>'; ?>

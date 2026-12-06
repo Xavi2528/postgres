@@ -41,6 +41,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
             if (!empty($cab['alb_fact'])) throw new RuntimeException($COM ? 'Aquesta comanda ja està passada a l\'albarà ' . $cab['alb_fact'] . ': no es pot esborrar.' : 'Aquest albarà ja està facturat (' . $cab['alb_fact'] . '): no es pot esborrar.');
             ex("DELETE FROM `$TL` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
             ex("DELETE FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $k]);
+            prv_alliberar($any, $COM, (string)$cab['alb_serie'], (int)$cab['alb_num']);   // 2.523
             if (!$COM) {
                 albpag_baixa($any, $k);   // 1.42: i la seva fila de cobrament
                 ex("UPDATE comcab SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?", [$any, $k]);   // 1.60: les comandes passades a aquest albarà tornen a quedar pendents
@@ -231,8 +232,8 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   data-self="<?= $SELF ?>" data-d="<?= $COM ? 'com' : '' ?>" data-msg-com-titol="<?= h(t('Comandes pendents del client')) ?>" data-msg-com-cap="<?= h(t('Aquest client no té cap comanda pendent.')) ?>" data-msg-com="<?= h(t('Portar les línies de la comanda %s a l\'albarà?')) ?>"
   data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-artc="<?= h(t('Articles del client')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>" data-nou="<?= $nou ? 1 : 0 ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-msg-alta="<?= h(t($COM ? 'La comanda %s no existeix. La vols donar d\'alta?' : 'L\'albarà %s no existeix. El vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t($COM ? 'És correcte? Es desarà la comanda i es passarà a la següent.' : 'És correcte? Es desarà l\'albarà i es passarà al següent.')) ?>"
   data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>" data-msg-suma="<?= h(t('Suma de línies (abans de desar):')) ?>"
-  data-k="<?= h($k) ?>" data-msg-copia-cli="<?= h(t('Primer posa el client.')) ?>" data-msg-copia-titol="<?= h(t('Copiar d\'un albarà del client')) ?>"
-  data-msg-copia="<?= h(t('Afegir les línies de l\'albarà %s?')) ?>" data-msg-copia-cap="<?= h(t('Aquest client no té cap altre albarà aquest exercici.')) ?>" data-msg-noart="<?= h(t('Aquest article no existeix.')) ?>"
+  data-k="<?= h($k) ?>" data-msg-copia-cli="<?= h(t('Primer posa el client.')) ?>" data-msg-copia-titol="<?= h(t($COM ? 'Copiar d\'una comanda del client' : 'Copiar d\'un albarà del client')) ?>"
+  data-msg-copia="<?= h(t($COM ? 'Afegir les línies de la comanda %s?' : 'Afegir les línies de l\'albarà %s?')) ?>" data-msg-copia-cap="<?= h(t($COM ? 'Aquest client no té cap altra comanda aquest exercici.' : 'Aquest client no té cap altre albarà aquest exercici.')) ?>" data-msg-noart="<?= h(t('Aquest article no existeix.')) ?>"
   data-msg-si="<?= h(t('Envàs SÍ')) ?>" data-msg-no="<?= h(t('Envàs NO')) ?>" data-cxdef="<?= !empty(ficha_empresa()['em_env']) ? 1 : 0 ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <input type="hidden" name="alb_num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" value=""><input type="hidden" name="comandes" id="comandes" value="">
@@ -249,7 +250,7 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
   </div>
   <div class="fila">
     <label class="c"><span><?= h(t('Client')) ?></span><input name="alb_cli" id="alb_cli" data-cerca="clients" data-cerca-titol="<?= h(t('Cercar client')) ?> (F2)" title="F2: <?= h(t('Cercar client')) ?>" value="<?= h($cab['alb_cli']) ?>" inputmode="numeric" class="n" style="width:8ch" required></label>
-    <?php if (!$bloquejat): ?><?php if ($nou): // copiar: només en un document nou (demanat per l'usuari) ?><button type="button" id="bcopia" class="bcopia" title="<?= h(t('Copiar les línies d\'un albarà anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t($COM ? 'Copiar comanda' : 'Copiar albarà')) ?></button><?php endif; ?><?php endif; ?><?php /* 2.457 (l'usuari): fora els botons «Articles del client (F3)» i «Tots els articles (F2)»: només hi ha F2, que cerca segons el camp (article, client o document) */ ?>    <label class="c off" title="<?= h(t('Encara no està fet')) ?>"><span><?= h(t('Copiar de Plantilla')) ?></span><select disabled style="width:14ch"><option></option></select></label>
+    <?php if (!$bloquejat): ?><?php if ($nou): // copiar: només en un document nou (demanat per l'usuari) ?><button type="button" id="bcopia" class="bcopia" title="<?= h(t($COM ? 'Copiar les línies d\'una comanda anterior d\'aquest client' : 'Copiar les línies d\'un albarà anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t($COM ? 'Copiar comanda' : 'Copiar albarà')) ?></button><?php endif; ?><?php endif; ?><?php /* 2.457 (l'usuari): fora els botons «Articles del client (F3)» i «Tots els articles (F2)»: només hi ha F2, que cerca segons el camp (article, client o document) */ ?>    <label class="c off" title="<?= h(t('Encara no està fet')) ?>"><span><?= h(t('Copiar de Plantilla')) ?></span><select disabled style="width:14ch"><option></option></select></label>
     <?= f_sel('alb_via', 'Viatge', $cab, array_combine(range(1, 9), range(1, 9))) ?>
     <?= f_num('alb_dto', 'Dte', $cab, 6) ?>
     <?= f_txt('alb_ref', 'Referència', $cab, 40, 18) ?>

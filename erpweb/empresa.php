@@ -139,7 +139,9 @@ finestra('Empresa', 'clients', [
   <li><b><?= h(t('Nova empresa')) ?></b>: <?= h(t('crea una empresa nova.')) ?></li>
   <li><b><?= h(t('Esborrar')) ?></b>: <?= h(t('treu l\'empresa de la llista (només la fitxa, no s\'esborra cap dada); demana la contrasenya per esborrar.')) ?></li>
  </ul>
-</div> action="empresa.php?<?= h($qs) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="triar" value="1">
+</div>
+<script>document.getElementById('einfb').onclick = function (e) { e.preventDefault(); var p = document.getElementById('einf'); p.hidden = !p.hidden; };</script>
+<form method="post" id="fitxa" class="emptria" action="empresa.php?<?= h($qs) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="triar" value="1">
 <p class="mut"><?= h(t('Tria l\'empresa i prem ✔ (o doble clic / Enter) per entrar-hi.')) ?></p>
 <div class="llista emps" id="emps" role="listbox" tabindex="0" aria-label="Empresa"><table><thead><tr><th><?= h(t('Cod.')) ?></th><th><?= h(t('Empresa')) ?></th></tr></thead><tbody>
 <?php foreach ($llista as $l) echo '<tr role="option" data-e="' . h($l['em_cod']) . '"' . ((string)$l['em_cod'] === $emp ? ' class="on" aria-selected="true"' : '') . '><td class="n">' . h($l['em_cod']) . '</td><td>' . h($l['em_nom'] ?: '(sense nom)') . '</td></tr>'; ?>
@@ -190,7 +192,9 @@ finestra('Empresa', 'clients', [
   <li><b><?= h(t('Tipus d\'IVA')) ?></b>: <?= h(t('percentatges d\'IVA i recàrrec i les seves subcomptes de vendes i compres.')) ?></li>
  </ul>
  <p class="mut"><?= h(t('Les carpetes Sèries i Tipus d\'IVA desen pel seu compte (el seu botó Desar).')) ?></p>
-</div> action="empresa.php?<?= h($qs) ?>&amp;fitxa=1">
+</div>
+<script>document.getElementById('einfb').onclick = function (e) { e.preventDefault(); var p = document.getElementById('einf'); p.hidden = !p.hidden; };</script>
+<form method="post" id="fitxa" class="fitxa empfitxa" action="empresa.php?<?= h($qs) ?>&amp;fitxa=1">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
 <?php if (!$f): ?><p class="err">No hi ha fitxa per a l'empresa <?= h($emp) ?>.</p><?php else: ?>
 <?php // com la fitxa de FACWIN: a l'esquerra les dades, a la dreta Any, Idioma, C.Postal (fila de Població) i Fax (fila de Telèfon) ?>

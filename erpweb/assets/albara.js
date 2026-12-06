@@ -105,6 +105,7 @@
       ev.preventDefault(); mutil.hidden = true;
       pregunta(b.dataset.confirma).then(function (si) {
         if (!si) return;
+        if (b.form.requestSubmit) { b.form.requestSubmit(b); return; }   // 2.523: sense camp afegit (si es cancel·la la contrasenya, no queda «esborrar» al formulari)
         var f = b.form, h = document.createElement('input'); h.type = 'hidden'; h.name = b.name; h.value = b.value; f.appendChild(h); f.submit();
       });
     });
@@ -123,7 +124,7 @@
   }
 
   // ---- Línies ----
-  var ultimaFila = null;
+  var ultimaFila;   // 2.523: sense «= null» (esborrava la línia on s'ha posat el cursor en obrir-lo i F8 no feia res)
   tbody.addEventListener('focusin', function (ev) { ultimaFila = ev.target.closest('tr'); });
   function filaActual() { return (ultimaFila && tbody.contains(ultimaFila)) ? ultimaFila : null; }
   function descrFila(tr) { var a = tr.querySelector('.art').value.trim(), d = tr.querySelector('.des').value.trim(); return (a + ' ' + d).trim(); }

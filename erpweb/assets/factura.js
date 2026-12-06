@@ -52,10 +52,10 @@
     if (v === '' && form.dataset.k) { location = 'factura.php?nou=1'; return; }   // 2.384 NORMA GENERAL: en blanc + Intro → factura nova
     if (v === '' || v === String(form.dataset.num || '')) { fec.focus(); return; }
     if (!/^\d+$/.test(v)) return;
-    api('f=factures&q=' + encodeURIComponent(v)).then(function (d) {
+    api('f=factures&q=' + encodeURIComponent(serie() + v)).then(function (d) {
       var x = (d.files || []).filter(function (f) { return f.c === serie() + v; })[0];
       if (x) { location = 'factura.php?k=' + encodeURIComponent(x.c); return; }
-      pregunta(form.dataset.msgAlta.replace('%s', serie() + '-' + v)).then(function (si) { if (si) location = 'factura.php?nou=1&num=' + v; else { codi.value = form.dataset.num || ''; codi.select(); } });
+      pregunta(form.dataset.msgAlta.replace('%s', serie() + '-' + v)).then(function (si) { if (si) location = 'factura.php?nou=1&s=' + encodeURIComponent(serie()) + '&num=' + v; else { codi.value = form.dataset.num || ''; codi.select(); } });
     });
   });
   // Client: les seves dades

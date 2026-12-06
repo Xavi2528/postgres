@@ -28,10 +28,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             json_out(['ok' => 1, 'cab' => $c, 'ls' => $ls]);
         }
         if ($f === 'esborrar') {
-            $k = (string)($_POST['k'] ?? ''); $c = q1('SELECT alb_fact FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+            $k = (string)($_POST['k'] ?? ''); $c = q1('SELECT alb_fact, alb_serie, alb_num FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
             if (!$c) throw new RuntimeException('Aquest albarà no existeix.');
             if (!empty($c['alb_fact'])) throw new RuntimeException('Aquest albarà ja està facturat: no es pot esborrar.');
-            db()->beginTransaction(); ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$any, $k]); ex('DELETE FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]); db()->commit();
+            db()->beginTransaction(); ex('DELETE FROM alblin WHERE `any` = ? AND lin_clave = ?', [$any, $k]); ex('DELETE FROM albcab WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+            // 2.523: com a l'Oficina (albara.php): fora el cobrament, i la comanda i la previsió tornen a quedar pendents
+            albpag_baixa($any, $k); prv_alliberar($any, false, (string)$c['alb_serie'], (int)$c['alb_num']);
+            try { ex('UPDATE comcab SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?', [$any, $k]); } catch (Throwable $e) { error_log('erpweb obalb comcab: ' . $e->getMessage()); }
+            db()->commit();
             json_out(['ok' => 1, 'msg' => t('Albarà esborrat')]);
         }
         // Desar (nou o modificat)

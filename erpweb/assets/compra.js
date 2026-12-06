@@ -75,10 +75,10 @@
     if (v === '' && form.dataset.nou === '0') { location = form.dataset.url + '&nou=1'; return; }   // 2.384 NORMA GENERAL: en blanc + Intro → document nou
     if (v === '' || v === String(form.dataset.num || '')) { fec.focus(); return; }
     if (!/^\d+$/.test(v)) return;
-    api('f=compres&t=' + form.dataset.t + '&q=' + encodeURIComponent(v)).then(function (d) {
+    api('f=compres&t=' + form.dataset.t + '&q=' + encodeURIComponent(serie() + v)).then(function (d) {
       var x = (d.files || []).filter(function (f) { return f.c === serie() + v; })[0];
       if (x) { location = form.dataset.url + '&k=' + encodeURIComponent(x.c); return; }
-      pregunta(form.dataset.msgAlta.replace('%s', serie() + '-' + v)).then(function (si) { if (si) location = form.dataset.url + '&nou=1&num=' + v; else { codi.value = form.dataset.num || ''; codi.select(); } });
+      pregunta(form.dataset.msgAlta.replace('%s', serie() + '-' + v)).then(function (si) { if (si) location = form.dataset.url + '&nou=1&s=' + encodeURIComponent(serie()) + '&num=' + v; else { codi.value = form.dataset.num || ''; codi.select(); } });
     });
   });
   fec.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); prov.focus(); prov.select(); } });

@@ -106,7 +106,8 @@ if ($cab) {
     $senseFl = $teAlb && !$linAlb && !$linMa;   // 2.459: sense FACLIN el total és el dels albarans (factura.js no el recalcula)
     if ($teAlb && !$linAlb) $linAlb = fac_linies_albarans($any, $k);   // factura d'abans de la web: les dels albarans
 }
-$cab = $cab ?? ['alb_serie' => 'A', 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_ref' => ''];
+$serieNova = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';   // 2.523: la sèrie triada en donar d'alta un número
+$cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_ref' => ''];
 $cli = $cab['alb_cli'] !== '' ? q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) : null;
 // Tots els apunts de comptabilitat que porten aquesta factura (n'hi pot haver més d'un, p. ex. el de la factura i el del cobrament)
 // (FACWIN TrasCon.pas: LIN_TRAS = «3/» + clau [+ «-any»] per a les factures de VENDA; «0/» rebudes, «1/» pagaments, «2/» cobraments)
@@ -178,7 +179,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <div class="albcap">
  <div class="col">
   <div class="fila">
-    <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => 'A'], f_opciones('gserie', 'g_cod', 'g_cod')) : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
+    <?= $nou ? f_sel('alb_serie', 'Sèrie', ['alb_serie' => $serieNova], f_opciones('gserie', 'g_cod', 'g_cod')) : '<label class="c"><span>' . h(t('Sèrie')) . '</span><input id="serie" value="' . h($cab['alb_serie']) . '" readonly tabindex="-1" style="width:4ch"></label>' ?>
     <label class="c"><span><?= h(t('Factura')) ?></span><input id="codi" value="<?= h((string)$cab['alb_num']) ?>" class="n" style="width:8ch" placeholder="<?= h(t('(nou)')) ?>"<?= $numNou ? '' : ' autofocus' ?> title="<?= h(t('Escriu un número i prem Enter')) ?>"></label>
     <label class="c"><span><?= h(t('Data')) ?></span><input type="date" name="alb_fec" id="alb_fec" value="<?= h((string)$cab['alb_fec']) ?>" required<?= $bloc ? ' readonly' : '' ?><?= $numNou ? ' autofocus' : '' ?>></label>
     <?= $ant ? '<a class="fl" href="factura.php?k=' . rawurlencode($ant['k']) . '">' . icona_f('ant', 22) . '</a>' : '<span class="fl off">' . icona_f('ant', 22) . '</span>' ?>
