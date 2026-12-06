@@ -58,11 +58,18 @@ function pt_dades(): array {
         }
     } catch (Throwable $x) { error_log('pantalla vendes: ' . $x->getMessage()); }
     ksort($ven);
-    $pc = fn($a, $b) => $b > 0 ? (int)round(($a - $b) / $b * 100) : null;
+    // 2.477 (l'usuari: «si tanca la Z es posa vermella»): la Z de l'últim tiquet de la botiga ja està tancada?
+    foreach ($ven as $t => $r) {
+        try {
+            $u = q1('SELECT `any` a, tpv_z z FROM t21cab WHERE tienda = ? AND tpv_fec >= ? ORDER BY `any` DESC, tpv_z DESC LIMIT 1', [$t, date('Y-m-d', strtotime('-14 days'))]);
+            $ven[$t]['tz'] = $u && q1('SELECT 1 x FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND num_fec IS NOT NULL LIMIT 1', [$t, (int)$u['a'], (int)$u['z']]) ? 1 : 0;
+        } catch (Throwable $x) { $ven[$t]['tz'] = 0; }
+    }
+    $pc =fn($a, $b) => $b > 0 ? (int)round(($a - $b) / $b * 100) : null;
     $tot = ['imp' => 0.0, 'tiq' => 0, 'ant' => 0.0]; $vo = [];
     foreach ($ven as $r) {
         $tot['imp'] += $r['imp']; $tot['tiq'] += $r['tiq']; $tot['ant'] += $r['ant'];
-        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
+        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'tz' => $r['tz'] ?? 0, 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
     }
     $to = ['imp' => pt_e2($tot['imp']), 'tiq' => $tot['tiq'], 'ant' => pt_e2($tot['ant']), 'pc' => $pc($tot['imp'], $tot['ant'])];
 
@@ -311,6 +318,12 @@ button.on{background:#ffd9a3;border-color:#e07b00}
 .tiles{display:flex;gap:.5em;overflow-x:auto;padding-bottom:.2em}
 .tile{flex:0 0 auto;min-width:11em;border:2px solid #ddd;border-radius:10px;padding:.3em .6em;background:#fffdf8}
 .tile.tot{border-color:#e07b00;background:#fff3e0}
+/* 2.477 (l'usuari): la botiga triada en verd, Z tancada vermella transparent, la triada amb la Z tancada meitat verd meitat vermell; clic = tiquets d'aquella botiga */
+.tile{cursor:pointer;color:#000}
+.tile.tz{background:rgba(229,57,53,.28);border-color:rgba(198,40,40,.6)}
+.tile.sel{background:#a5d6a7;border-color:#2e7d32}
+.tile.sel.tz{background:linear-gradient(90deg,#a5d6a7 50%,rgba(229,57,53,.45) 50%);border-color:#2e7d32}
+.tile.tot.sel{background:#a5d6a7;border-color:#2e7d32}
 .tile .bn{font-weight:700;white-space:nowrap}
 .tile .imp{font-size:1.6em;font-weight:800;font-variant-numeric:tabular-nums}
 .tile .det{font-size:.8em}
@@ -407,7 +420,8 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
 <dialog id="ddet"><div class="dcap"><h3 id="dtit"></h3><button type="button" id="dtan"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos" id="dcos"></div></dialog>
 <dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos">
  <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>.</p>
- <p><b>Tiquets</b> (esquerra): la botiga (o totes) es tria amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
+ <p><b>Colors dels quadres</b>: clica el quadre d'una botiga (o TOTAL) i a l'esquerra surten els seus tiquets. Verd = la botiga triada · vermell clar = la seva Z ja està tancada · meitat verd i meitat vermell = la triada amb la Z tancada.</p>
+ <p><b>Tiquets</b> (esquerra): la botiga (o totes) es tria clicant el quadre o amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
  <p><b>Encàrrecs</b> (dreta): tria botiga, <b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i a sota Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
  <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada 10 segons (el cercle del costat del rellotge s'omple fins al refresc). Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
@@ -471,12 +485,12 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     if (!triada) obreBots();
     var h = '';
     d.v.forEach(function (b) {
-      h += '<div class="tile"><div class="bn">' + esc(b.n) + '</div><div class="imp">' + esc(b.imp) + ' €</div>'
+      h += '<div class="tile' + (String(b.t) === String(est.tt) ? ' sel' : '') + (b.tz ? ' tz' : '') + '" data-tile="' + b.t + '" title="' + (b.tz ? 'Z tancada' : 'Z oberta') + '"><div class="bn">' + esc(b.n) + '</div><div class="imp">' + esc(b.imp) + ' €</div>'
          + '<div class="det">' + b.tiq + ' tiquets' + (b.ult ? ' · últim ' + esc(b.ult) : '') + '</div>'
          + (b.con ? '<div class="det"' + (b.off ? ' style="background:#ffcdd2;color:#000;font-weight:700;border-radius:4px;padding:0 3px"' : '') + '>' + (b.off ? '⚠ tpvwin sense connexió · ' : '📡 tpvwin ') + esc(b.con) + '</div>' : '')
          + '<div class="det">setm. passada ' + esc(b.ant) + ' €' + pc(b.pc) + '</div></div>';
     });
-    if (d.v.length > 1) h += '<div class="tile tot"><div class="bn">TOTAL</div><div class="imp">' + esc(d.vt.imp) + ' €</div><div class="det">' + d.vt.tiq + ' tiquets</div><div class="det">setm. passada ' + esc(d.vt.ant) + ' €' + pc(d.vt.pc) + '</div></div>';
+    if (d.v.length > 1) h += '<div class="tile tot' + (String(est.tt) === '0' ? ' sel' : '') + '" data-tile="0"><div class="bn">TOTAL</div><div class="imp">' + esc(d.vt.imp) + ' €</div><div class="det">' + d.vt.tiq + ' tiquets</div><div class="det">setm. passada ' + esc(d.vt.ant) + ' €' + pc(d.vt.pc) + '</div></div>';
     $('ven').innerHTML = h || '<p class="buit">Cap botiga amb vendes aquests dies.</p>';
     // tiquets
     $('tiq').innerHTML = d.tq.length ? d.tq.map(function (t) {
@@ -543,6 +557,10 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
       fetch('?f=treu&k=' + encodeURIComponent(bt.dataset.treu), { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); })
         .then(function (d) { if (d.error) { $('dcos').innerHTML = '<p>' + esc(d.error) + '</p>'; return; } $('ddet').close(); carrega(); })
         .catch(function () { bt.disabled = false; $('dcos').insertAdjacentHTML('beforeend', '<p>Sense connexió amb el servidor.</p>'); }); return; }
+    // 2.477: clic al quadre d'una botiga (o TOTAL) = els tiquets d'aquella botiga
+    var ti = ev.target.closest('[data-tile]');
+    if (ti) { est.tt = ti.dataset.tile; lsSet('tt', est.tt); triada = true; $('nbot').textContent = nomBot(est.tt);
+      Array.prototype.forEach.call(document.querySelectorAll('[data-tile]'), function (x) { x.classList.toggle('sel', x === ti); }); carrega(); return; }
     var f = ev.target.closest('[data-tiq],[data-enc],[data-inc],[data-av],[data-z]'); if (!f) return;
     if (f.dataset.z) { detall('?f=z&k=' + encodeURIComponent(f.dataset.z)); return; }
     if (f.dataset.av) { $('dtit').textContent = 'Avís automàtic';
