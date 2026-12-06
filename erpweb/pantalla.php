@@ -34,7 +34,7 @@ function pt_dades(): array {
     $dv = $avui; try { $dv = (string)(q1('SELECT MAX(tpv_fec) f FROM t21cab WHERE tienda > 0 AND tpv_fec <= ?', [$avui])['f'] ?? '') ?: $avui; } catch (Throwable $x) {}
     $set = date('Y-m-d', strtotime($dv . ' -7 days'));
     $ara = $dv === $avui ? (int)date('G') * 60 + (int)date('i') : 24 * 60;   // un dia passat es compara sencer
-    $tTiq = (int)($_GET['tt'] ?? 0); $tEnc = (int)($_GET['te'] ?? 0); $man = ($_GET['man'] ?? '') === '1'; $dEnc = ($_GET['de'] ?? '') === 'dema' ? $dema : $avui;
+    $tTiq = (int)($_GET['tt'] ?? 0); $tEnc = (int)($_GET['te'] ?? 0); $man = ($_GET['man'] ?? '') === '1'; $deO = ($_GET['de'] ?? '') === 'dema' ? 1 : max(-60, min(60, (int)($_GET['de'] ?? 0))); $dEnc = date('Y-m-d', strtotime($deO . ' days'));   // 2.482: fletxes ◀ ▶ (dies des d'avui)
 
     // ---- VENDES ----
     $bots = [];
@@ -171,7 +171,7 @@ function pt_dades(): array {
     return ['ok' => 1, 'ara' => date('H:i:s'), 'avui' => $dies[(int)date('w')] . ' ' . date('d/m/Y'), 'setd' => $dies[$wd] . ' ' . date('d/m', strtotime($set)),
             'vdia' => $dv === $avui ? '' : $dies[$wd] . ' ' . date('d/m/Y', strtotime($dv)), 'fins' => $dv === $avui ? date('H:i') : '',
             'bots' => array_map(fn($k, $n) => ['t' => $k, 'n' => $n], array_keys($bl), array_values($bl)),
-            'v' => $vo, 'vt' => $to, 'tq' => $tq, 'e' => $enc, 'ec' => $ecomp, 'edia' => date('d/m', strtotime($dEnc)), 'i' => $inc, 'av' => $av];
+            'v' => $vo, 'vt' => $to, 'tq' => $tq, 'e' => $enc, 'ec' => $ecomp, 'edia' => ['Dg', 'Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds'][(int)date('w', strtotime($dEnc))] . ' ' . date('d/m', strtotime($dEnc)) . ($deO === 0 ? ' · avui' : ($deO === 1 ? ' · demà' : ($deO === -1 ? ' · ahir' : ''))), 'i' => $inc, 'av' => $av];
 }
 
 function pt_clau_avis(string $tx): string { return md5(preg_replace('/[\d.,]+/', '#', $tx)); }
@@ -331,6 +331,8 @@ button.on{background:#ffd9a3;border-color:#e07b00}
 .tile.bu{background:#ffcc80;border-color:#ef8f00}
 .tile.sel.bu{background:linear-gradient(90deg,#a5d6a7 50%,#ffcc80 50%);border-color:#2e7d32}
 .tile .zq{font-weight:700;font-size:.9em}
+section .cap .fl{font-size:1.15em;font-weight:900;padding:.1em .55em;color:#000}
+#edia{font-weight:700;white-space:nowrap}
 .tile .bn{font-weight:700;white-space:nowrap}
 .tile .imp{font-size:1.6em;font-weight:800;font-variant-numeric:tabular-nums}
 .tile .det{font-size:.8em}
@@ -413,12 +415,11 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
   <div class="llista" id="inc"></div>
  </section>
  <section>
-  <div class="cap"><h2><?= h(t('📦 Encàrrecs')) ?> <small id="edia"></small></h2>
+  <div class="cap"><h2><?= h(t('📦 Encàrrecs')) ?></h2><?php // 2.482 (l'usuari): al costat d'Encàrrecs una fletxa endavant / enrere; fora Avui i Demà ?><button type="button" class="fl" id="eant" title="Dia anterior">◀</button><small id="edia"></small><button type="button" class="fl" id="eseg" title="Dia següent">▶</button>
    <?php // 2.480 (l'usuari): sense desplegable; els encàrrecs són de la botiga activa (la dels tiquets) ?>
    <?php // 2.322 (l'usuari): al costat del nom Tots / Pendents / Manuals; a la línia de sota Avui / Demà ?>
    <button type="button" data-man="0"><?= h(t('📋 Tots')) ?></button><button type="button" data-man="p"><?= h(t('⏳ Pendents')) ?></button><button type="button" data-man="s"><?= h(t('✔ Servits')) ?></button><button type="button" data-man="1"><?= h(t('✋ Manuals')) ?></button>
    <span class="salt"></span>
-   <button type="button" data-de="avui"><?= h(t('Avui')) ?></button><button type="button" data-de="dema"><?= h(t('Demà')) ?></button>
    <span class="tot" id="etot"></span></div>
   <div class="llista" id="enc"></div>
  </section>
@@ -430,7 +431,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
  <p><b>Colors dels quadres</b>: clica el quadre d'una botiga (o TOTAL) i a l'esquerra surten els seus tiquets. Verd = la botiga triada · vermell clar = avui ja ha fet la Z (només el mateix dia) · meitat verd i meitat vermell = la triada amb la Z tancada.</p>
  <p><b>Tiquets</b> (esquerra): la botiga (o totes) es tria clicant el quadre o amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
- <p><b>Encàrrecs</b> (dreta): de la botiga activa (la mateixa dels tiquets),<b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i a sota Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
+ <p><b>Encàrrecs</b> (dreta): de la botiga activa (la mateixa dels tiquets),<b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i amb les fletxes ◀ ▶ del costat del títol es passa al dia anterior o al següent. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
  <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada 10 segons (el cercle del costat del rellotge s'omple fins al refresc). Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
 </div></dialog>
 <script>
@@ -447,7 +448,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   var ST = { p: ['cp', 'pendent'], pr: ['cpr', 'preparat'], s: ['cs', 'servit'] };
   var ls = function (k, d) { try { var v = localStorage.getItem('f360pant_' + k); return v == null ? d : v; } catch (e) { return d; } };
   var lsSet = function (k, v) { try { localStorage.setItem('f360pant_' + k, v); } catch (e) {} };
-  var est = { tt: ls('tt', '0'), te: ls('te', '0'), man: ls('man', '0'), de: 'avui' };
+  var est = { tt: ls('tt', '0'), te: ls('te', '0'), man: ls('man', '0'), de: 0 };
   // 2.305 (l'usuari: «la dirección para ver la tienda 1»): /pantalla/oficina?botiga=1 obre les dues columnes amb aquesta botiga
   var pb = (location.search.match(/[?&]botiga=(\d+)/) || [])[1]; if (pb && /^\d+$/.test(pb)) { est.tt = pb; est.te = pb; }
   // 2.306 (l'usuari: «se puede llamar solo pantalla/oficina y pedir la tienda»): en obrir-la es demana la botiga (o Totes)
@@ -580,7 +581,8 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     else detall('?f=inc&id=' + encodeURIComponent(f.dataset.inc));
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-man]'), function (b) { b.onclick = function () { est.man = b.dataset.man; lsSet('man', est.man); botons(); carrega(); }; });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-de]'), function (b) { b.onclick = function () { est.de = b.dataset.de; botons(); carrega(); }; });
+  $('eant').onclick = function () { if (est.de > -60) { est.de--; carrega(); } };
+  $('eseg').onclick = function () { if (est.de < 60) { est.de++; carrega(); } };
   $('bbot').onclick = obreBots;
   $('lbots').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-bot]'); if (!b) return;
