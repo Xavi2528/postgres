@@ -8,9 +8,13 @@ if (!empty($_SESSION['botiga'])) { header('Location: pont.php?sortir=1'); exit; 
 // el terminal de la sessió, se li torna a donar el pas d'entrada (30 minuts) i la portada no demana el terminal
 require_once __DIR__ . '/inc/entrada.php';
 $termSortir = (int)($_SESSION['term'] ?? 0);
-$passPortada = function () use ($termSortir): void {
+$passPortada = function (bool $oficina = false) use ($termSortir): void {
     if ($termSortir < 1) return;
-    try { $t = q1('SELECT * FROM terminal WHERE em_ter = ? AND em_disp = ?', [$termSortir, disp_token()]); if ($t && ent_tipus($t) !== '') ent_marcar($t); }
+    try { $t = q1('SELECT * FROM terminal WHERE em_ter = ? AND em_disp = ?', [$termSortir, disp_token()]);
+          // 2.489 (l'usuari: «només ha de tornar al menú la versió Oficina» · «des que tenim l'entrada en Python»): de l'Oficina, el terminal de la
+          // sessió (el programa fleca360 hi entra amb el seu pase) encara que l'aparell no lligui → sempre al menú general
+          if (!$t && $oficina) { $t = q1('SELECT * FROM terminal WHERE em_ter = ?', [$termSortir]); if ($t && (int)($t['em_ofi'] ?? 0) !== 1 && (int)($t['em_adm'] ?? 0) !== 1) $t = null; }
+          if ($t && ent_tipus($t) !== '') ent_marcar($t); }
     catch (Throwable $e) { error_log('erpweb salir pas: ' . $e->getMessage()); }
 };
 // 25/11/2026 (l'usuari: «en la sortida d'Oficina també hem de demanar el treballador que surt, per controlar les sessions»):
@@ -28,7 +32,7 @@ if (!empty($_SESSION['ok']) && empty($_SESSION['obrador'])) {
         else {
             $qui = (int)$tr['g_cod'] . ' ' . trim((string)$tr['g_des']);
             registre('sortir', 'surt: ' . $qui . ((int)$tr['g_cod'] !== (int)($_SESSION['treb'] ?? 0) ? ' (la sessió era de ' . ($_SESSION['usuari'] ?? '?') . ')' : ''));
-            actiu_treure(); $_SESSION = []; session_destroy(); $passPortada();
+            actiu_treure(); $_SESSION = []; session_destroy(); $passPortada(true);
             header('Cache-Control: no-store');
             echo '<!doctype html><meta charset="utf-8"><title>Fleca360</title><script>try { top.__deixaSortir(); } catch (e) {} try { top.location.replace("../index.php?menu=1"); } catch (e) { location.replace("../index.php?menu=1"); }</script>'
                . '<noscript><meta http-equiv="refresh" content="0;url=../index.php?menu=1"></noscript>';
@@ -79,8 +83,8 @@ if (!empty($_SESSION['ok'])) { registre('sortir'); actiu_treure(); }   // regist
 $eraObr = !empty($_SESSION['obrador']);
 // 2.252 (l'usuari: «si el terminal es administrador, cuando sales de TPV u obrador se queda en el menú general; solo si el terminal es tienda
 // u obrador sale el último»): terminal Administrador → portada
-// 2.486 (l'usuari): un terminal d'Oficina (amb Obrador marcat) també torna al menú general
-if ($eraObr && $termSortir > 0) { try { if (q1('SELECT 1 x FROM terminal WHERE em_ter = ? AND em_disp = ? AND (COALESCE(em_adm, 0) = 1 OR COALESCE(em_ofi, 0) = 1)', [$termSortir, disp_token()])) $eraObr = false; } catch (Throwable $e) {} }
+// 2.489 (l'usuari: «només ha de tornar al menú la versió Oficina»): de l'Obrador només el terminal Administrador torna al menú
+if ($eraObr && $termSortir > 0) { try { if (q1('SELECT 1 x FROM terminal WHERE em_ter = ? AND em_disp = ? AND COALESCE(em_adm, 0) = 1', [$termSortir, disp_token()])) $eraObr = false; } catch (Throwable $e) {} }
 $_SESSION = []; session_destroy(); if (!$eraObr) $passPortada();
 $desti = $eraObr ? '../adeu.php' : '../index.php?menu=1';   // 2.287: menú d'entrada amb els botons que pot obrir el terminal
 header('Cache-Control: no-store');
