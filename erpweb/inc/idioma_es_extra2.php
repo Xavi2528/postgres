@@ -949,6 +949,8 @@ return [
     'oberta per' => 'abierta por',
     'obrir calaix' => 'abrir cajón',
     'doble cara' => 'doble cara',
+    'sense correu' => 'sin correo', 'triar' => 'elegir', 'Varis' => 'Varios', 'escriure-la' => 'escribirlo',
+    'Buscar client...' => 'Buscar cliente...', 'Cap client amb correu' => 'Ningún cliente con correo',
     'Vols posar aquesta impressora a tots els documents?' => '¿Quieres poner esta impresora en todos los documentos?',
     'omple la fitxa i desa.' => 'rellena la ficha y guarda.',
     'p. ex. Contracte, Baixa laboral...' => 'p. ej. Contrato, Baja laboral...',

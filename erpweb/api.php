@@ -16,6 +16,11 @@ try {
                     WHERE ? = '' OR CAST(cli_cod AS CHAR) = ? OR cli_raz LIKE ? OR cli_nom LIKE ? OR cli_dni LIKE ? OR cli_te1 LIKE ? OR cli_pob LIKE ?
                     ORDER BY (cli_baj IS NOT NULL), cli_raz LIMIT 60", [$q, $q, $like, $like, $like, $like, $like]);
             json_out(['ok' => 1, 'files' => $r]);
+        case 'clients_mail':   // 2.467: e-mail dels llistats › botó Client: els clients amb correu
+            $r = q("SELECT cli_cod c, cli_raz r, cli_nom n, cli_mail m FROM clients
+                    WHERE COALESCE(cli_mail, '') LIKE '%@%' AND (? = '' OR CAST(cli_cod AS CHAR) = ? OR cli_raz LIKE ? OR cli_nom LIKE ? OR cli_mail LIKE ?)
+                    ORDER BY (cli_baj IS NOT NULL), cli_raz LIMIT 60", [$q, $q, $like, $like, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
         case 'proveidors':
             $r = q("SELECT g_cod c, g_des r, g_nom n, g_pob p, g_te1 t FROM proveed
                     WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_nom LIKE ? OR g_dni LIKE ? OR g_te1 LIKE ? OR g_pob LIKE ?

@@ -18,7 +18,7 @@ function llistat_css(string $extra = ''): string {
          . 'table.ll{width:100%;border-collapse:collapse;table-layout:fixed}.ll th{text-align:left;border-bottom:.3mm solid #000;padding:.5mm 1mm;font-weight:700}.ll td{padding:.35mm 1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:4.4mm}'
          . '.ll .n{text-align:right}.ll tr.lgrup td{font-weight:700;padding-top:2mm}.ll tr.lsub td{font-weight:700;border-top:.2mm solid #888}.ll tr.ltot td{font-weight:700;border-top:.3mm solid #000;padding-top:1mm}'
          . '.avis{position:sticky;top:42px;z-index:5;margin:0 auto;width:max-content;background:#e8f5e9;border:1px solid #2e7d32;color:#1b5e20;padding:6px 14px;font:13px Arial}.avis.err{background:#fdecea;border-color:#b3261e;color:#b3261e}'
-         . '.lmail{margin-left:24px}.lmail input{font:14px Arial;padding:5px 8px;width:30ch;margin-right:6px}'
+         . '.dlmail{border:1px solid #888;border-radius:8px;padding:16px 18px;font:15px Arial;color:#000}.dlmail::backdrop{background:rgba(0,0,0,.35)}.dlmail b{display:block;margin-bottom:10px}.dlmail input{font:16px Arial;padding:7px 9px;width:34ch;box-sizing:border-box}.dlmail{width:min(560px,92vw)}.dlqui{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.dlqui button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px;border:1px solid #c9a46b;border-radius:8px;background:#fbf5ea;font:600 15px Arial}.dlqui button.on{background:#fff;border:2px solid #2e7d32}.dlqui button[disabled]{opacity:.45;cursor:default}.dlqui small{font:400 11px Arial;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lmq{font:15px Arial;padding:6px 8px;width:100%;box-sizing:border-box}.lmres{max-height:220px;overflow:auto;margin:6px 0 10px;border:1px solid #ddd;border-radius:6px}.lmres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:#fff;padding:6px 8px;font:14px Arial}.lmres button:hover,.lmres button:focus{background:#fff3d6}.lmres b{display:inline;margin:0 6px 0 0}.lmres small{display:block;color:#000;opacity:.7}.lmres p{margin:8px;font:13px Arial}.lmad{display:block;font:13px Arial}.lmad input{display:block;width:100%;margin-top:3px}.dlmail .dlbt{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.dlmail button{font:15px Arial;padding:6px 14px;color:#000;cursor:pointer}'
          . $extra . '</style>';
 }
 /** Mostra el llistat (pantalla / impressora) o l'envia per e-mail si la petició porta ?email=. */
@@ -31,14 +31,37 @@ function llistat_sortida(array $pagines, string $titol, string $cssExtra = '', f
         $html = str_replace('<div class="eines">', '<div class="avis' . ($avis[0] ? '' : ' err') . '">' . h($avis[1]) . '</div><div class="eines">', $html);
     }
     // E-mail des de la pantalla: es veu el llistat i s'envia el mateix que es veu
-    $barra = '<button type="button" id="blxls">📊 ' . h(t('Excel')) . '</button><button type="button" id="blcsv">CSV</button><span class="lmail"><input type="email" id="lmail" placeholder="' . h(t('Correu electrònic')) . '"><button type="button" id="blmail">✉ ' . h(t('Enviar per e-mail')) . '</button></span>';
-    $js = '<script>(function(){var i=document.getElementById("lmail"),b=document.getElementById("blmail"),u=new URL(location.href),fet=u.searchParams.get("email");'
+    // 2.467 (l'usuari: «en la impresión por pantalla CSV y correo electrónico fuera, solo e-mail»): només Excel i «Enviar per e-mail»; l'adreça es demana en una finestreta
+    $barra = '<button type="button" id="blxls">📊 ' . h(t('Excel')) . '</button><button type="button" id="blmail">✉ ' . h(t('Enviar per e-mail')) . '</button>';
+    // 2.467 (l'usuari: «seleccionar el e-mail de empresa, botón cliente o varios que lo escribes, y enviar»)
+    $emMail = trim((string)(ficha_empresa()['em_mail'] ?? '')); if (!filter_var($emMail, FILTER_VALIDATE_EMAIL)) $emMail = '';
+    $dlg = '<dialog id="dlmail" class="dlmail"><form method="dialog"><b>✉ ' . h(t('Enviar per e-mail')) . '</b>'
+         . '<div class="dlqui"><button type="button" data-q="emp"' . ($emMail ? '' : ' disabled') . '>🏢 ' . h(t('Empresa')) . '<small>' . h($emMail ?: t('sense correu')) . '</small></button>'
+         . '<button type="button" data-q="cli">👤 ' . h(t('Client')) . '<small id="lmcli">' . h(t('triar')) . '</small></button>'
+         . '<button type="button" data-q="var">✏️ ' . h(t('Varis')) . '<small>' . h(t('escriure-la')) . '</small></button></div>'
+         . '<div id="lmcerca" hidden><input type="text" id="lmq" placeholder="' . h(t('Buscar client...')) . '" autocomplete="off"><div id="lmres" class="lmres"></div></div>'
+         . '<label class="lmad">' . h(t('Correu electrònic')) . '<input type="email" id="lmail" autocomplete="off"></label>'
+         . '<div class="dlbt"><button type="button" id="lmok">✉ ' . h(t('Enviar')) . '</button><button type="button" id="lmno">' . h(t('Cancel·lar')) . '</button></div></form></dialog>';
+    $js = '<script>(function(){var d=document.getElementById("dlmail"),i=document.getElementById("lmail"),b=document.getElementById("blmail"),ok=document.getElementById("lmok"),u=new URL(location.href),fet=u.searchParams.get("email");'
+        . 'var EMP=' . json_encode($emMail) . ',cer=document.getElementById("lmcerca"),q=document.getElementById("lmq"),res=document.getElementById("lmres"),ncli=document.getElementById("lmcli"),tmr=0;'
         . 'u.searchParams.delete("email");u.searchParams.delete("imprimir");try{history.replaceState(null,"",u.toString());}catch(e){}'
-        . 'try{i.value=fet||localStorage.getItem("erp_email")||"";}catch(e){}if(u.searchParams.get("mail")){i.focus();i.select();}'
-        . 'function envia(){var a=i.value.trim();if(!a||!i.checkValidity()){i.focus();return;}try{localStorage.setItem("erp_email",a);}catch(e){}b.disabled=true;b.textContent="…";u.searchParams.delete("mail");u.searchParams.set("email",a);location.href=u.toString();}'
-        . 'function baixa(p){var x=new URL(u.toString());x.searchParams.delete("mail");x.searchParams.set(p,"1");location.href=x.toString();}document.getElementById("blxls").addEventListener("click",function(){baixa("excel");});document.getElementById("blcsv").addEventListener("click",function(){baixa("csv");});b.addEventListener("click",envia);i.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();envia();}});})();</script>';
+        . 'try{i.value=fet||localStorage.getItem("erp_email")||EMP;}catch(e){}'
+        . 'function marca(k){d.querySelectorAll(".dlqui button").forEach(function(x){x.classList.toggle("on",x.dataset.q===k);});cer.hidden=k!=="cli";}'
+        . 'function obre(){try{d.showModal();}catch(e){d.setAttribute("open","");}marca(i.value&&i.value===EMP?"emp":"");i.focus();i.select();}'
+        . 'if(u.searchParams.get("mail"))obre();'
+        . 'function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];});}'
+        . 'function busca(){fetch("api.php?f=clients_mail&q="+encodeURIComponent(q.value.trim()),{credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){var f=(j&&j.files)||[];'
+        . 'res.innerHTML=f.length?f.map(function(c){return "<button type=\"button\" data-m=\""+esc(c.m)+"\" data-r=\""+esc(c.r)+"\"><b>"+esc(c.c)+"</b> "+esc(c.r)+"<small>"+esc(c.m)+"</small></button>";}).join(""):"<p>' . h(t('Cap client amb correu')) . '</p>";}).catch(function(){res.innerHTML="<p>?</p>";});}'
+        . 'd.querySelector(".dlqui").addEventListener("click",function(e){var x=e.target.closest("button[data-q]");if(!x||x.disabled)return;marca(x.dataset.q);'
+        . 'if(x.dataset.q==="emp"){i.value=EMP;ok.focus();}else if(x.dataset.q==="cli"){q.value="";busca();q.focus();}else{i.value="";i.focus();}});'
+        . 'q.addEventListener("input",function(){clearTimeout(tmr);tmr=setTimeout(busca,250);});q.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var f=res.querySelector("button");if(f)f.click();}});'
+        . 'res.addEventListener("click",function(e){var x=e.target.closest("button[data-m]");if(!x)return;i.value=x.dataset.m;ncli.textContent=x.dataset.r;cer.hidden=true;ok.focus();});'
+        . 'function envia(){var a=i.value.trim();if(!a||!i.checkValidity()){i.focus();return;}try{localStorage.setItem("erp_email",a);}catch(e){}ok.disabled=true;ok.textContent="…";b.disabled=true;u.searchParams.delete("mail");u.searchParams.set("email",a);location.href=u.toString();}'
+        . 'function baixa(p){var x=new URL(u.toString());x.searchParams.delete("mail");x.searchParams.set(p,"1");location.href=x.toString();}document.getElementById("blxls").addEventListener("click",function(){baixa("excel");});'
+        . 'b.addEventListener("click",obre);ok.addEventListener("click",envia);document.getElementById("lmno").addEventListener("click",function(){d.close();});'
+        . 'i.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();envia();}});})();</script>';
     $html = preg_replace('~(<div class="eines">.*?)</div>~s', '$1' . str_replace('$', '\$', $barra) . '</div>', $html, 1);
-    $html = str_replace('</body>', $js . '</body>', $html);
+    $html = str_replace('</body>', $dlg . $js . '</body>', $html);
     echo $html;
 }
 /** Envia el llistat per correu (adjunt HTML, que s'obre i s'imprimeix amb qualsevol navegador). Torna [bé?, missatge]. */
