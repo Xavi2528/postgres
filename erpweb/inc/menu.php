@@ -34,8 +34,6 @@ const MENUS = [
                        ['Informe Presència', 'informes_vendes.php?inf=pres', 'nova'], ['Modificar Presència', 'presencia.php', 'nova'], '-',
                        // 2.348 (03/12/2026, l'usuari): missatges als treballadors (surten a la caixa; PDF o foto, Llegit i resposta)
                        ['Missatge Caixer/a', 'missatges.php?nou=1', 'nova'], ['Llistat Missatge Caixa', 'missatges.php', 'nova'], ['Llistat Respostes missatges', 'missatges.php?m=resp', 'nova'], '-',
-                       // 25/11/2026 (l'usuari: «en FACWIN l'APPCC està feta, a l'Oficina»): com el menú Tiendas > APPCC de FACWIN
-                       ['APPCC', [['Configuració', 'appcc.php?m=conf', 'nova'], ['Tasca', 'appcc.php?m=cat', 'nova'], ['Llistat Resposta tasca', 'appcc.php?m=llist', 'nova']], 'nova'],
                        ['Utilitats', [['Dia a dia Botigues', 'botigues.php', 'nova'], ['Encàrrecs Botigues', 'encarrecs.php', 'nova'], ['Display Encàrrecs', 'encarrecs_display.php', 'nova'],
                                       ['Previsió Botigues', 'prevbotigues.php', 'nova'], ['Cobraments Botigues', 'cobbotigues.php', 'nova'], '-',
                                       ['Botigues Tresoreria', 'tresoreria.php'], ['Botigues Desquadrament', 'tresoreria.php?m=des']], 'nova'], '-',
@@ -69,7 +67,9 @@ const MENUS = [
     'Utilitats' => [['Formats d\'impressió', 'formats.php'], ['Impressores', 'impressores.php', 'nova'], ['Configuració Pantalles', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova'], '-',
                     ['Pujar PDF de documents', 'pdfs.php'], ['Extracte bancari → Diari', 'extracte.php', 'nova'], '-',
                     // 2.515 (l'usuari): Recollir dades, Connexió tpvwin i Enviar dades, de Botigues Caixa a aquí
-                    ['Revisió', [['Recollir dades', 'facwin.php', 'nova'], ['Connexió tpvwin (dades al moment)', 'tpvwin.php', 'nova'], ['Enviar dades a les botigues', 'facwin.php', 'nova'], '-', ['Actualitzar dades de FACWIN', 'facwin.php', 'nova']], 'nova'], '-',
+                    ['Revisió', [['Recollir dades', 'facwin.php', 'nova'], ['Connexió tpvwin (dades al moment)', 'tpvwin.php', 'nova'], ['Enviar dades a les botigues', 'facwin.php', 'nova'], '-', ['Actualitzar dades de FACWIN', 'facwin.php', 'nova']], 'nova'],
+                    // 2.524 (l'usuari): APPCC, de Botigues Caixa a aquí
+                    ['APPCC', [['Configuració', 'appcc.php?m=conf', 'nova'], ['Tasca', 'appcc.php?m=cat', 'nova'], ['Llistat Resposta tasca', 'appcc.php?m=llist', 'nova']], 'nova'], '-',
                     ['Espai al servidor', 'espai.php', 'nova'], '-',
                     ['Imprimir tots els menús', 'menus_imp.php', 'nova']],   // 2.447 (l'usuari: «una impresión de todos los menús con sus submenús para ordenarlo todo»)
 ];
