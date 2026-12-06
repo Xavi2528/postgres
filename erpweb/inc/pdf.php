@@ -1,22 +1,103 @@
 <?php
-// PDF dels documents (com FACWIN, carpeta EM_PDF de l'empresa). Al servidor, en una carpeta privada FORA de la web:
-//   <vhost>/fleca360-pdf/<empresa>/<any>/   (o la de config.php 'pdf_dir'). No va a GitHub.
+// PDF i fotos dels documents de compra (factures, albarans) i dels proveïdors.
+// 2.519 (06/12/2026, l'usuari: «no podrían estar en la base de datos también»): es desen a la BASE DE DADES (doc_pdf + doc_pdf_tros), units a la
+// factura pel número d'empresa, l'any i el nom (sèrie + número). La carpeta d'abans, <vhost>/fleca360-pdf/<empresa>/<any>/ (o 'pdf_dir' de
+// config.php), queda com a còpia: només s'hi LLEGEIX (el que encara no és a la base), no s'hi escriu ni s'hi esborra res.
 // Noms com FACWIN: factura de compra = <sèrie><número>.PDF o "Factura <nº factura>.PDF"; proveïdor = P<codi>.PDF.
 declare(strict_types=1);
 
+const PDF_TROS = 524288;   // cada document es desa a trossos de 512 KB (així no topa amb max_allowed_packet)
+function pdf_emp(): string { return preg_replace('/[^A-Za-z0-9_-]/', '', empresa_actual()) ?: '1'; }
 function pdf_dir(?int $any = null): string {
     $base = (string)(cfg('pdf_dir') ?: dirname(__DIR__, 3) . '/fleca360-pdf');
-    $emp = preg_replace('/[^A-Za-z0-9_-]/', '', empresa_actual()) ?: '1';
-    return rtrim($base, '/\\') . '/' . $emp . '/' . ($any ?? any_actual());
+    return rtrim($base, '/\\') . '/' . pdf_emp() . '/' . ($any ?? any_actual());
 }
-/** Busca un dels noms a la carpeta, sense distingir majúscules (Windows no ho fa i el servidor sí). */
+function pdf_taules(): void {
+    static $fet = false; if ($fet) return;
+    ex('CREATE TABLE IF NOT EXISTS doc_pdf (id INT NOT NULL AUTO_INCREMENT, emp VARCHAR(20) NOT NULL, `any` INT NOT NULL, clau VARCHAR(130) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+        nom VARCHAR(140) NOT NULL, mida INT NOT NULL DEFAULT 0, sha CHAR(64) NULL, tret TINYINT(1) NOT NULL DEFAULT 0, data DATETIME NULL, PRIMARY KEY (id), UNIQUE KEY doc (emp, `any`, clau)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
+    ex('CREATE TABLE IF NOT EXISTS doc_pdf_tros (id INT NOT NULL, n INT NOT NULL, dades MEDIUMBLOB NOT NULL, PRIMARY KEY (id, n)) ENGINE=InnoDB');
+    $fet = true;
+}
+/** Clau d'un document: el nom sense extensió i en minúscules (un document és un PDF o una foto, no les dues coses). */
+function pdf_clau(string $nom): string { return trim(mb_strtolower((string)preg_replace('/\.(pdf|jpe?g|png|webp)$/i', '', $nom))); }
+/** La fila de la base (també si està tret: tret = 1) o null. */
+function pdf_fila(int $any, string $nom): ?array {
+    pdf_taules();
+    return q1('SELECT id, nom, mida, sha, tret, data FROM doc_pdf WHERE emp = ? AND `any` = ? AND clau = ?', [pdf_emp(), $any, pdf_clau($nom)]);
+}
+/** Busca el document: primer a la base; si no hi ha estat mai, a la carpeta d'abans. Torna ['nom', 'mida', 'v', 'id' o 'ruta'] o null. */
+function pdf_buscar(int $any, array $noms): ?array {
+    foreach ($noms as $nom) {
+        $f = pdf_fila($any, $nom);
+        if ($f) { if ((int)$f['tret']) continue; return ['id' => (int)$f['id'], 'nom' => (string)$f['nom'], 'mida' => (int)$f['mida'], 'v' => (int)strtotime((string)$f['data'])]; }
+        $r = pdf_trobar(pdf_dir($any), pdf_amb_fotos([$nom]));
+        if ($r) return ['ruta' => $r, 'nom' => basename($r), 'mida' => (int)filesize($r), 'v' => (int)filemtime($r)];
+    }
+    return null;
+}
+/** Escriu el contingut del document (de la base, tros a tros, o de la carpeta). */
+function pdf_enviar(array $d): void {
+    if (isset($d['ruta'])) { readfile($d['ruta']); return; }
+    for ($n = 0; $n * PDF_TROS < $d['mida']; $n++) echo (string)(q1('SELECT dades FROM doc_pdf_tros WHERE id = ? AND n = ?', [$d['id'], $n])['dades'] ?? '');
+}
+/** Desa el fitxer $ruta a la base amb aquest nom (si ja hi era, el substitueix). Tot o res; llança una excepció si falla. */
+function pdf_guardar(int $any, string $nom, string $ruta): void {
+    pdf_taules();
+    $mida = (int)filesize($ruta); $sha = (string)hash_file('sha256', $ruta); $fh = fopen($ruta, 'rb');
+    if (!$fh || $mida <= 0) throw new RuntimeException('document buit o no es pot llegir: ' . $nom);
+    $pdo = db(); $pdo->beginTransaction();
+    try {
+        ex('INSERT INTO doc_pdf (emp, `any`, clau, nom, mida, sha, tret, data) VALUES (?,?,?,?,?,?,0,NOW())
+            ON DUPLICATE KEY UPDATE nom = VALUES(nom), mida = VALUES(mida), sha = VALUES(sha), tret = 0, data = NOW()', [pdf_emp(), $any, pdf_clau($nom), $nom, $mida, $sha]);
+        $id = (int)pdf_fila($any, $nom)['id'];
+        ex('DELETE FROM doc_pdf_tros WHERE id = ?', [$id]);
+        for ($n = 0; $n * PDF_TROS < $mida; $n++) ex('INSERT INTO doc_pdf_tros (id, n, dades) VALUES (?, ?, FROM_BASE64(?))', [$id, $n, base64_encode((string)stream_get_contents($fh, PDF_TROS))]);
+        if ((int)(q1('SELECT SUM(LENGTH(dades)) s FROM doc_pdf_tros WHERE id = ?', [$id])['s'] ?? 0) !== $mida) throw new RuntimeException('document incomplet: ' . $nom);
+        $pdo->commit();
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; } finally { fclose($fh); }
+}
+/** Treu el document: queda la marca «tret», perquè el de la carpeta d'abans (que no es toca) no torni a sortir. */
+function pdf_treure(int $any, array $noms): ?string {
+    $d = pdf_buscar($any, $noms); if (!$d) return null;
+    ex('INSERT INTO doc_pdf (emp, `any`, clau, nom, tret, data) VALUES (?,?,?,?,1,NOW()) ON DUPLICATE KEY UPDATE mida = 0, sha = NULL, tret = 1, data = NOW()', [pdf_emp(), $any, pdf_clau($d['nom']), $d['nom']]);
+    if (isset($d['id'])) ex('DELETE FROM doc_pdf_tros WHERE id = ?', [$d['id']]);
+    return $d['nom'];
+}
+/** Documents de la carpeta d'abans (tots els anys d'aquesta empresa) que encara no són a la base: [[any, ruta], ...]. */
+function pdf_pendents(): array {
+    $arrel = dirname(pdf_dir(2000)); if (!is_dir($arrel)) return [];
+    pdf_taules(); $hi = []; $r = [];
+    foreach (q('SELECT `any` a, clau FROM doc_pdf WHERE emp = ?', [pdf_emp()]) as $f) $hi[$f['a'] . '|' . $f['clau']] = 1;
+    foreach ((array)@scandir($arrel) as $a) {
+        if (!preg_match('/^\d{4}$/', (string)$a) || !is_dir("$arrel/$a")) continue;
+        foreach ((array)@scandir("$arrel/$a") as $f) {
+            $f = (string)$f; if (!preg_match('/\.(pdf|jpe?g|png|webp)$/i', $f) || !mb_check_encoding($f, 'UTF-8') || mb_strlen($f) > 130) continue;
+            $k = $a . '|' . pdf_clau($f); if (isset($hi[$k]) || !is_file("$arrel/$a/$f") || !filesize("$arrel/$a/$f")) continue;
+            $hi[$k] = 1; $r[] = [(int)$a, "$arrel/$a/$f"];
+        }
+    }
+    return $r;
+}
+/** La carpeta d'abans pot ser la mateixa per a diverses webs del mateix abonament del Plesk (fleca360.com i els seus subdominis), i l'empresa
+ *  «1» de cada una és diferent: llavors només la web principal (httpdocs) copia sola; les altres, amb el botó de «Pujar PDF de documents». */
+function pdf_carpeta_compartida(): bool {
+    if (cfg('pdf_dir')) return false;
+    $web = dirname(__DIR__, 2); return basename($web) !== 'httpdocs' && count(glob(dirname($web) . '/*/erpweb/inc/app.php') ?: []) !== 1;
+}
+/** Es pot copiar sol? (carpeta pròpia i prou disc lliure: el doble del que s'ha de copiar i 1 GB més) */
+function pdf_copia_sola(array $pend): bool {
+    if (!$pend || pdf_carpeta_compartida()) return false;
+    $b = 0; foreach ($pend as [, $r]) $b += (int)@filesize($r);
+    $ll = @disk_free_space(dirname(__DIR__)); return $ll === false || $ll === null || $ll > $b * 2 + 1073741824;
+}
+/** Busca un dels noms a la carpeta d'abans, sense distingir majúscules (Windows no ho fa i el servidor sí). */
 function pdf_trobar(string $dir, array $noms): ?string {
     if (!is_dir($dir)) return null;
     $vol = array_map('mb_strtolower', $noms);
     foreach ((array)scandir($dir) as $f) {
         if ($f === '.' || $f === '..') continue;
-        $i = array_search(mb_strtolower((string)$f), $vol, true);
-        if ($i !== false && is_file($dir . '/' . $f)) return $dir . '/' . $f;
+        if (in_array(mb_strtolower((string)$f), $vol, true) && is_file($dir . '/' . $f)) return $dir . '/' . $f;
     }
     return null;
 }
@@ -38,22 +119,18 @@ function pdf_amb_fotos(array $noms): array {
     foreach ($noms as $n) { $b = preg_replace('/\.pdf$/i', '', $n); foreach (array_keys(PDF_EXT_IMG) as $e) $r[] = $b . '.' . strtoupper($e); }
     return $r;
 }
-/** Desa un fitxer pujat ($_FILES[...]) com a document: PDF o foto (JPG, PNG, WEBP), fins a 25 MB. Treu el que hi hagués abans
- *  (si $substituir) amb qualsevol extensió. Torna '' si ha anat bé o el motiu. */
-function pdf_desar_pujat(?array $u, string $dir, string $nomPdf, bool $substituir = true): string {
+/** Desa a la base un fitxer pujat ($_FILES[...]) com a document: PDF o foto (JPG, PNG, WEBP), fins a 25 MB. Si ja n'hi ha un a la base,
+ *  el canvia (o el deixa, si $substituir és fals). Torna '' si ha anat bé o el motiu. */
+function pdf_desar_pujat(?array $u, int $any, string $nomPdf, bool $substituir = true): string {
     if (!$u || ($u['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$u['tmp_name'])) return t('No s\'ha pogut pujar el fitxer.');
     if ((int)$u['size'] > 25 * 1024 * 1024) return t('El fitxer és massa gran (màxim 25 MB).');
     $cap = (string)file_get_contents((string)$u['tmp_name'], false, null, 0, 5);
     if ($cap === '%PDF-') $ext = 'PDF';
     else { $m = @getimagesize((string)$u['tmp_name'])['mime'] ?? ''; $ext = strtoupper((string)array_search($m, PDF_EXT_IMG, true)); if ($ext === '') return t('El fitxer no és un PDF ni una foto (JPG, PNG).'); }
-    if (!is_dir($dir) && !@mkdir($dir, 0750, true)) return t('No es pot crear la carpeta dels PDF al servidor.');
-    $vell = pdf_trobar($dir, pdf_amb_fotos([$nomPdf]));
-    if ($vell && !$substituir) return '';
-    $nou = $dir . '/' . preg_replace('/\.pdf$/i', '', $nomPdf) . '.' . $ext;
-    $tmp = $nou . '.nou';
-    if (!move_uploaded_file((string)$u['tmp_name'], $tmp)) return t('No s\'ha pogut desar el PDF al servidor.');
-    if ($vell) @unlink($vell);
-    if (!@rename($tmp, $nou)) { @unlink($tmp); return t('No s\'ha pogut desar el PDF al servidor.'); }
+    try {
+        if (!$substituir && ($f = pdf_fila($any, $nomPdf)) && !(int)$f['tret']) return '';
+        pdf_guardar($any, preg_replace('/\.pdf$/i', '', $nomPdf) . '.' . $ext, (string)$u['tmp_name']);
+    } catch (Throwable $e) { error_log('erpweb pdf desar: ' . $e->getMessage()); return t('No s\'ha pogut desar el PDF al servidor.'); }
     return '';
 }
 

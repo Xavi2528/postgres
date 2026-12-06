@@ -1,5 +1,5 @@
 <?php
-// Pujar PDF de documents de cop (la carpeta PDF de FACWIN, p. ex. C:\gestio forn\usuaris\pdf2026) a la carpeta privada del servidor.
+// Pujar PDF de documents de cop (la carpeta PDF de FACWIN, p. ex. C:\gestio forn\usuaris\pdf2026) a la base de dades (2.519; abans, a una carpeta del servidor).
 // Tries la carpeta (o els fitxers) i el navegador els va pujant d'un en un. Els que ja hi són iguals se salten.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/pdf.php';
@@ -11,6 +11,23 @@ if (!in_array(any_actual(), $anys, true)) array_unshift($anys, any_actual());
 // Pujada d'un fitxer (fetch del navegador): respon JSON
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
+    // 2.519: copia a la base els documents de la carpeta d'abans, uns segons cada vegada (inici.php ho va demanant sol; també el botó d'aquí)
+    if (($_POST['accio'] ?? '') === 'copiar') {
+        session_write_close(); @set_time_limit(120);
+        try {
+            $pend = pdf_pendents(); $fets = 0; $mal = 0; $t0 = microtime(true); $pany = 'pdfcopia_' . substr(md5((string)cfg('base') . pdf_emp()), 0, 20);
+            if (!empty($_POST['sol']) && !pdf_copia_sola($pend)) json_out(['ok' => 1, 'fets' => 0, 'queden' => count($pend)]);
+            if (!(int)(q1('SELECT GET_LOCK(?, 0) l', [$pany])['l'] ?? 0)) json_out(['ok' => 1, 'fets' => 0, 'queden' => count($pend), 'ocupat' => 1]);
+            $pend = pdf_pendents();
+            foreach ($pend as [$a, $ruta]) {
+                try { pdf_guardar($a, basename($ruta), $ruta); $fets++; } catch (Throwable $e) { $mal++; error_log('erpweb pdf copiar ' . basename($ruta) . ': ' . $e->getMessage()); }
+                if (microtime(true) - $t0 > 4) break;
+            }
+            q1('SELECT RELEASE_LOCK(?) l', [$pany]);
+            if ($fets) registre('documents_a_la_base', $fets . ' copiats, en queden ' . (count($pend) - $fets));
+            json_out(['ok' => 1, 'fets' => $fets, 'mal' => $mal, 'queden' => count($pend) - $fets]);
+        } catch (Throwable $e) { error_log('erpweb pdf copiar: ' . $e->getMessage()); json_out(['error' => motivo_bd($e)], 500); }
+    }
     $any = (int)($_POST['any'] ?? 0);
     if (!in_array($any, $anys, true)) json_out(['error' => t('Exercici no vàlid.')], 400);
     $u = $_FILES['pdf'] ?? null;
@@ -19,17 +36,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!preg_match('/^[\p{L}\p{N} ._()\-]{1,120}\.pdf$/iu', $nom)) json_out(['error' => t('Nom de fitxer no vàlid.')]);
     if ($u['size'] > 25 * 1024 * 1024) json_out(['error' => t('El fitxer és massa gran (màxim 25 MB).')]);
     if (file_get_contents($u['tmp_name'], false, null, 0, 5) !== '%PDF-') json_out(['error' => t('El fitxer no és un PDF.')]);
-    $dir = pdf_dir($any);
-    if (!is_dir($dir) && !@mkdir($dir, 0750, true)) json_out(['error' => t('No es pot crear la carpeta dels PDF al servidor.')], 500);
-    $ja = pdf_trobar($dir, [$nom]);
-    if ($ja && filesize($ja) === (int)$u['size'] && hash_file('sha256', $ja) === hash_file('sha256', $u['tmp_name'])) json_out(['ok' => 1, 'estat' => 'igual']);
-    if ($ja && basename($ja) !== $nom) @unlink($ja);       // mateix nom amb altres majúscules: es queda el nou
-    if (!move_uploaded_file($u['tmp_name'], $dir . '/' . $nom)) json_out(['error' => t('No s\'ha pogut desar el PDF al servidor.')], 500);
+    try {
+        $ja = pdf_fila($any, $nom); if ($ja && (int)$ja['tret']) $ja = null;
+        if ($ja && $ja['sha'] === hash_file('sha256', $u['tmp_name'])) json_out(['ok' => 1, 'estat' => 'igual']);
+        if ($ja && !preg_match('/\.pdf$/i', (string)$ja['nom'])) json_out(['error' => t('Aquest document ja té una foto: no s\'ha canviat.')]);
+        pdf_guardar($any, $nom, (string)$u['tmp_name']);
+    } catch (Throwable $e) { error_log('erpweb pdfs: ' . $e->getMessage()); json_out(['error' => t('No s\'ha pogut desar el PDF al servidor.')], 500); }
     json_out(['ok' => 1, 'estat' => $ja ? 'substituit' : 'nou']);
 }
 
-$quants = [];
-foreach ($anys as $a) { $d = pdf_dir($a); $quants[$a] = is_dir($d) ? count(glob($d . '/*.{pdf,PDF,Pdf}', GLOB_BRACE) ?: []) : 0; }
+$quants = array_fill_keys($anys, 0); $pend = [];
+try {
+    pdf_taules(); $pend = pdf_pendents();
+    foreach (q('SELECT `any` a, COUNT(*) n FROM doc_pdf WHERE emp = ? AND tret = 0 GROUP BY `any`', [pdf_emp()]) as $f) if (isset($quants[(int)$f['a']])) $quants[(int)$f['a']] = (int)$f['n'];
+} catch (Throwable $e) { error_log('erpweb pdfs: ' . $e->getMessage()); }
 
 head('Pujar PDF de documents');
 finestra('Pujar PDF de documents', 'obrir', [['sortir', 'Sortir', 'href:inici.php']]);
@@ -42,12 +62,17 @@ finestra('Pujar PDF de documents', 'obrir', [['sortir', 'Sortir', 'href:inici.ph
     <label class="btn sec"><input type="file" id="pfitxers" accept=".pdf,application/pdf" multiple hidden><?= h(t('Triar fitxers...')) ?></label>
     <button type="button" id="pparar" hidden><?= h(t('Aturar')) ?></button>
   </div>
+<?php if ($pend): ?>
+  <div class="fila" id="pcopia"><span><b id="pqueden"><?= count($pend) ?></b> <?= h(t('documents encara són només a la carpeta del servidor, no a la base de dades.')) ?></span>
+    <button type="button" id="bcopiar"><?= h(t('Copiar-los a la base de dades')) ?></button><span id="pcmsg"></span></div>
+  <?php if (pdf_carpeta_compartida()): ?><p class="err"><?= h(t('Atenció: aquesta carpeta pot ser compartida amb altres webs. Copia\'ls només si són documents d\'aquesta empresa.')) ?></p><?php endif; ?>
+<?php endif; ?>
   <div id="pestat" class="pestat" hidden><progress id="pbarra" max="1" value="0"></progress><span id="ptext"></span></div>
   <ul id="perrors" class="perrors"></ul>
 </div>
 <script>
 (function () {
-  var csrf = <?= json_encode(csrf()) ?>, T = <?= json_encode(['puja' => t('Pujant'), 'de' => t('de'), 'nous' => t('nous'), 'igual' => t('ja hi eren'), 'subs' => t('substituïts'), 'err' => t('amb error'), 'fet' => t('Acabat.'), 'cap' => t('No hi ha cap PDF a la carpeta triada.'), 'aturat' => t('Aturat.')], JSON_UNESCAPED_UNICODE) ?>;
+  var csrf = <?= json_encode(csrf()) ?>, T = <?= json_encode(['puja' => t('Pujant'), 'de' => t('de'), 'nous' => t('nous'), 'igual' => t('ja hi eren'), 'subs' => t('substituïts'), 'err' => t('amb error'), 'fet' => t('Acabat.'), 'cap' => t('No hi ha cap PDF a la carpeta triada.'), 'aturat' => t('Aturat.'), 'copiant' => t('Copiant...'), 'quedenmal' => t('Aquests no s\'han pogut copiar; continuen a la carpeta.')], JSON_UNESCAPED_UNICODE) ?>;
   var parar = false, bP = document.getElementById('pparar');
   function pujar(llista) {
     var fs = Array.from(llista).filter(function (f) { return /\.pdf$/i.test(f.name); });
@@ -72,6 +97,21 @@ finestra('Pujar PDF de documents', 'obrir', [['sortir', 'Sortir', 'href:inici.ph
   document.getElementById('pcarpeta').addEventListener('change', function () { pujar(this.files); this.value = ''; });
   document.getElementById('pfitxers').addEventListener('change', function () { pujar(this.files); this.value = ''; });
   bP.addEventListener('click', function () { parar = true; });
+  // 2.519: els de la carpeta d'abans, cap a la base
+  var bC = document.getElementById('bcopiar');
+  if (bC) bC.addEventListener('click', function () {
+    var m = document.getElementById('pcmsg'); bC.disabled = true; m.textContent = T.copiant;
+    (function seg() {
+      var fd = new FormData(); fd.append('csrf', csrf); fd.append('accio', 'copiar');
+      fetch('pdfs.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.ok) throw new Error(d.error || '');
+        document.getElementById('pqueden').textContent = d.queden;
+        if (d.queden && d.ocupat) { setTimeout(seg, 3000); return; }
+        if (d.queden && d.fets) { seg(); return; }
+        m.textContent = d.queden ? T.quedenmal : T.fet; bC.disabled = !d.queden;
+      }).catch(function (e) { m.textContent = e.message; bC.disabled = false; });
+    })();
+  });
 })();
 </script>
 <?php finestra_fi(); foot();

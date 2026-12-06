@@ -21,33 +21,32 @@ try {
     }
 } catch (Throwable $e) { error_log('erpweb pdf: ' . $e->getMessage()); $err = motivo_bd($e); }
 if (!$noms && !$err) { http_response_code(404); $err = t('Document no trobat.'); }
-$dir = pdf_dir();
-$tots = $noms ? pdf_amb_fotos($noms) : [];
 $q = $_GET; unset($q['raw'], $q['canviar']); $self = 'pdf.php?' . http_build_query($q);
 
 // Pujar (o canviar) el document · treure'l (amb la clau mestra, com tots els esborrats: erp.js)
 if (!$err && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     if (($_POST['a'] ?? '') === 'esborrar') {   // «esborrar»: demana la llave maestra (norma 2.355, erp.js + csrf_check)
-        $f = pdf_trobar($dir, $tots); if ($f) { @unlink($f); registre('document_treure', basename($f)); }
-        header('Location: ' . $self); exit;
+        try { $f = pdf_treure(any_actual(), $noms); if ($f !== null) registre('document_treure', $f); header('Location: ' . $self); exit; }
+        catch (Throwable $e) { error_log('erpweb pdf treure: ' . $e->getMessage()); $err = motivo_bd($e); }
     }
-    $err = pdf_desar_pujat($_FILES['pdf'] ?? null, $dir, $noms[0]);
+    else $err = pdf_desar_pujat($_FILES['pdf'] ?? null, any_actual(), $noms[0]);
     if ($err === '') { registre('document_pujar', $noms[0]); header('Location: ' . $self); exit; }
 }
 
-$fitxer = $err ? null : pdf_trobar($dir, $tots);
-$ext = $fitxer ? strtolower(pathinfo($fitxer, PATHINFO_EXTENSION)) : '';
+$fitxer = null;   // 2.519: de la base de dades (o de la carpeta d'abans, si encara no s'hi ha copiat)
+if (!$err) try { $fitxer = pdf_buscar(any_actual(), $noms); } catch (Throwable $e) { error_log('erpweb pdf: ' . $e->getMessage()); $err = motivo_bd($e); $noms = []; }
+$ext = $fitxer ? strtolower(pathinfo($fitxer['nom'], PATHINFO_EXTENSION)) : '';
 if ($fitxer && !empty($_GET['raw'])) {
     header('Content-Type: ' . ($ext === 'pdf' ? 'application/pdf' : (PDF_EXT_IMG[$ext] ?? 'application/octet-stream')));
-    header('Content-Disposition: inline; filename="' . rawurlencode(basename($fitxer)) . '"');
-    header('Content-Length: ' . (string)filesize($fitxer));
+    header('Content-Disposition: inline; filename="' . rawurlencode($fitxer['nom']) . '"');
+    header('Content-Length: ' . (string)$fitxer['mida']);
     header('X-Content-Type-Options: nosniff');
-    readfile($fitxer); exit;
+    pdf_enviar($fitxer); exit;
 }
 // Sense botons (prov, com abans): el PDF directe
 if ($fitxer && $t === 'prov' && empty($_GET['canviar'])) { header('Location: ' . $self . '&raw=1'); exit; }
-$raw = $self . '&raw=1&v=' . ($fitxer ? filemtime($fitxer) : 0);
+$raw = $self . '&raw=1&v=' . ($fitxer ? $fitxer['v'] : 0);
 $puja = !$fitxer || !empty($_GET['canviar']);
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>">
 <style>

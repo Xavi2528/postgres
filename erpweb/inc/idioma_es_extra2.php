@@ -1146,4 +1146,10 @@ return [
     'Amb Preu i sense %: despesa fixa (preu × quantitat). Amb %: es calcula sobre la Base (articles) i/o sobre les Despeses Fixes, segons el que es marqui.' => 'Con Precio y sin %: gasto fijo (precio × cantidad). Con %: se calcula sobre la Base (artículos) y/o sobre los Gastos Fijos, según lo que se marque.',
     'Equivalència = quants quilos (o litres) és una unitat d\'aquesta mesura: grams 0,001; dotzena d\'ous 0,6.' => 'Equivalencia = cuántos kilos (o litros) es una unidad de esta medida: gramos 0,001; docena de huevos 0,6.',
     'Revisió' => 'Revisión',
+    'documents encara són només a la carpeta del servidor, no a la base de dades.' => 'documentos todavía están solo en la carpeta del servidor, no en la base de datos.',
+    'Copiar-los a la base de dades' => 'Copiarlos a la base de datos',
+    'Atenció: aquesta carpeta pot ser compartida amb altres webs. Copia\'ls només si són documents d\'aquesta empresa.' => 'Atención: esta carpeta puede estar compartida con otras webs. Cópialos solo si son documentos de esta empresa.',
+    'Aquest document ja té una foto: no s\'ha canviat.' => 'Este documento ya tiene una foto: no se ha cambiado.',
+    'Aquests no s\'han pogut copiar; continuen a la carpeta.' => 'Estos no se han podido copiar; siguen en la carpeta.',
+    'Copiant...' => 'Copiando...',
 ];

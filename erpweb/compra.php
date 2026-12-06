@@ -190,7 +190,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         // 2.444 (l'usuari: «en facturas y albaranes compra no está entrada foto o pdf»): també als albarans i també la FOTO llegida amb la IA
         if (($t === 'fac' || $t === 'alb') && $u && ($u['error'] ?? 1) === UPLOAD_ERR_OK) {
             require_once __DIR__ . '/inc/pdf.php';
-            $e = pdf_desar_pujat($u, pdf_dir(), ($t === 'fac' ? pdf_noms_factura_compra($cab) : pdf_noms_albara_compra($cab))[0], false);
+            $e = pdf_desar_pujat($u, (int)$any, ($t === 'fac' ? pdf_noms_factura_compra($cab) : pdf_noms_albara_compra($cab))[0], false);
             if ($e !== '') error_log('erpweb compra: document de ' . $k . ': ' . $e);
         }
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
