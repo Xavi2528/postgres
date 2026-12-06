@@ -198,7 +198,7 @@ $tri = array_values(array_filter($tri, fn($b) => isset($totes[$b])));
 $gr = []; foreach (bw_grups() as $g) $gr[$g['id']] = $g;
 $noms = []; try { foreach (q('SELECT a.art_cod, a.art_des FROM web_art w JOIN articles a ON a.art_cod = w.art_cod') as $r) $noms[(int)$r['art_cod']] = trim((string)$r['art_des']); } catch (Throwable $e) {}
 $encs = [];
-try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc ORDER BY e.tpv_fec IS NULL, e.tpv_fec, e.tpv_hor, w.id LIMIT 3000"); }   // 2.503 (l'usuari: «es veuen tots per ordre de data») catch (Throwable $e) {}
+try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc ORDER BY e.tpv_fec IS NULL, e.tpv_fec, e.tpv_hor, w.id LIMIT 3000"); } catch (Throwable $e) {}   // 2.503 (l'usuari: «es veuen tots per ordre de data»)
 // 2.491: encàrrecs que el client no va acabar (15 minuts o Sortir)
 // 2.494: fitxes dels clients de la web (un per telèfon)
 $clis = []; try { $clis = q('SELECT * FROM web_cli ORDER BY ultim DESC LIMIT 300'); } catch (Throwable $e) {}
