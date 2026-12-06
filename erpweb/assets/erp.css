@@ -344,6 +344,8 @@ input.groc{background:#ffff9c}
 .gfb{color:#000;background:#f1e3cf;border:1px solid #c9b48f;font-weight:600;padding:8px 18px}.gfb.ok{background:#d9f0d9;border-color:#8fc48f}.gfb.tr{background:#fbe0dc;border-color:#dda49c}
 .gfbots{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}.gfbots b{margin-left:auto}.gfbots[hidden],.gflist[hidden]{display:none}
 .gflist tbody tr{cursor:pointer}.gflist tr.fora td{background:#fbe0dc;text-decoration:line-through}
+/* 2.531 la lupa de la barra fora: és el F2 (als mòbils i tauletes sense teclat es manté) */
+@media not all and (hover:none) and (pointer:coarse){.feines .fb.fcercar,.feines .fcercar+.fsep{display:none!important}}
 /* Llistats de Producció */
 .rs.prod{grid-template-columns:minmax(0,420px) max-content minmax(0,340px)}
 /* Llistat Articles: tot en horitzontal (columnes una al costat de l'altra; baixen només si la finestra és estreta) */

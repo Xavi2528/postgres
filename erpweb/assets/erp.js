@@ -646,7 +646,10 @@
     if (ev.key !== 'F2') return;
     var a = document.activeElement;
     if (a && a.dataset && a.dataset.cerca && !a.readOnly && !a.disabled) { ev.preventDefault(); cercaCamp(a); return; }
-    if (dcerca) { ev.preventDefault(); obrirCerca(); }
+    if (dcerca) { ev.preventDefault(); obrirCerca(); return; }
+    // 2.531: sense lupa a la barra, F2 ho fa tot: Cobraments / Pagaments (bbusca) i, amb el cursor al menú, la pantalla oberta
+    var bb = document.getElementById('bbusca'); if (bb) { ev.preventDefault(); if (!document.querySelector('dialog[open]')) bb.click(); return; }
+    var dp = docPantalla(); if (dp && dp !== document) { ev.preventDefault(); fr.contentWindow.focus(); dp.dispatchEvent(new fr.contentWindow.KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true })); }
   });
 
   // ---- Pantalla completa (botón de la barra de título). Instalada como aplicación ya no hace falta y el botón se esconde ----

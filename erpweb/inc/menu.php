@@ -190,7 +190,8 @@ function finestra(string $titol, string $icona, array $botons, string $avis = ''
         elseif ($tipus === 'pdf') echo '<button type="button" class="fb" data-pdf="' . h($v) . '" data-titol="' . $tt . '" title="' . $tt . '">' . $in . '</button>';
         // fdesar: la ✓ verda de desar (norma general 25/11/2026: pregunta Desar / No desar i deixa la pantalla en blanc, erp.js)
         elseif ($tipus === 'submit') echo '<button class="fb' . ($ic === 'desar' && $v === 'desar' && preg_match('/^(Desar|Gravar)\b/u', $tx) ? ' fdesar' : '') . '" form="fitxa" name="' . h($v) . '" value="1" title="' . $tt . '">' . $in . '</button>';
-        else echo '<button type="button" class="fb" id="' . h($v) . '" title="' . $tt . '">' . $in . '</button>';
+        // 2.531 (l'usuari: «la lupa als menús ja no hi ha de ser, ja és el F2»): fcercar no es veu (erp.css), menys als aparells tàctils sense teclat
+        else echo '<button type="button" class="fb' . ($ic === 'cercar' && in_array($v, ['bcerca', 'bbusca'], true) ? ' fcercar' : '') . '" id="' . h($v) . '" title="' . $tt . '">' . $in . '</button>';
     }
     echo '</div>';
     if ($avis !== '') echo '<div class="favis">' . $avis . '</div>';
@@ -535,6 +536,7 @@ function marc_nou_modern_js(): void {
   function pinta(fe) {
     ic.innerHTML = ""; ic.appendChild(veureMenu);
     [].forEach.call(fe.children, function (c) {
+      if ((c.classList.contains("fcercar") || c.classList.contains("fsep")) && fr.contentWindow.getComputedStyle(c).display === "none") return;   // 2.531: sense la lupa (F2)
       if (c.classList.contains("fsep")) { ic.appendChild(document.createElement("hr")); return; }
       if (c.classList.contains("fdreta")) { var d = document.createElement("div"); d.className = "desp"; ic.appendChild(d); return; }
       if (!c.classList.contains("fb")) return;

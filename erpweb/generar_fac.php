@@ -60,7 +60,7 @@ $llista = $veure ? $pendents() : [];
 if ($err !== '' && $triats) $llista = array_values(array_filter($llista, fn($a) => isset($triats[$a['alb_clave']])));   // si hi ha hagut un error, els trets segueixen trets
 head('Generar Factures');
 $avis = $err ? '<span class="err">' . h(t($err)) . '</span>' : ($fetes ? '<span class="okmsg">' . h(t('Factures generades')) . ': ' . count($fetes) . '</span>' : '');
-finestra(t('Generar Factures') . ' · ' . t($titol), 'factura', [['cercar', 'Factures Emeses', 'href:factura.php'], ['exit', 'Sortir', 'href:factura.php']], $avis);
+finestra(t('Generar Factures') . ' · ' . t($titol), 'factura', [['exit', 'Sortir', 'href:factura.php']], $avis);
 $ops = $m === 'grup' ? f_opciones('gfact') : ($m === 'gcli' ? f_opciones('gcliven') : []);
 ?>
 <form method="post" id="fitxa" class="fitxa generar" data-no-pregunta action="generar_fac.php?m=<?= $m ?>" data-tx="<?= h(json_encode(['msg' => t('Es faran %f factures de %a albarans (%i €) amb data %s. És correcte?'), 'cap' => t('Marca els albarans que vols treure.'), 'buit' => t('No queda cap albarà a la llista.'), 'alb' => t('albarans'), 'cli' => t('clients'), 'grup' => t('Tria el grup o el client.')], JSON_UNESCAPED_UNICODE)) ?>">

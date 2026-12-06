@@ -41,7 +41,7 @@ $bots = []; try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod'
 head('Comandes de Venda');
 finestra('Comandes de Venda', 'compra', [
     // 2.199 (l'usuari): Impressora i Pantalla (el llistat amb els filtres de dalt) i, obert des de la comanda, Tornar
-    ['cercar', 'Mostrar', 'id:bmostra'], ['nou', 'Comanda nova', 'href:comanda.php?nou=1'], ['albara', 'Passar a albarà', 'id:bpassar'], '|',
+    ['ok', 'Mostrar', 'id:bmostra'], ['nou', 'Comanda nova', 'href:comanda.php?nou=1'], ['albara', 'Passar a albarà', 'id:bpassar'], '|',
     ['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ...(boto_tornar() ? ['|', boto_tornar()] : []), ['sortir', 'Sortir', 'href:inici.php'],
 ],($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : ''));
 $m = fn($x) => number_format((float)$x, 2, ',', '.');

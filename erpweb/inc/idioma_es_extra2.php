@@ -618,7 +618,7 @@ return [
     'Nova incidència' => 'Nueva incidencia',
     'Núm. a la botiga' => 'Núm. en la tienda',
     'Núm. albarà del proveïdor' => 'Núm. albarán del proveedor',
-    'Número + Intro: obre el predefinit (si no existeix, en fa l\'alta). La llista, a la lupa (F2).' => 'Número + Intro: abre el predefinido (si no existe, lo da de alta). La lista, en la lupa (F2).',
+    'Número + Intro: obre el predefinit (si no existeix, en fa l\'alta). La llista, amb F2.' => 'Número + Intro: abre el predefinido (si no existe, lo da de alta). La lista, con F2.',
     'Número consecutiu: el pots canviar per un altre' => 'Número consecutivo: puedes cambiarlo por otro',
     'Número més alt ara' => 'Número más alto ahora',
     'Número més alt després' => 'Número más alto después',
