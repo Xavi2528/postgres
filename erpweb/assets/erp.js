@@ -172,7 +172,7 @@
       document.body.classList.toggle('obert', pag !== 'inici.php' && pag !== '');
       // 2.461 (l'usuari: «cuando estamos en las líneas de albarán, solo están activas las líneas; del menú no se puede tocar nada hasta que salgamos»):
       // amb una Comanda, un Albarà o una Factura de venda oberts, els menús de dalt queden apagats fins que se'n surt (Sortir o Esc)
-      document.body.classList.toggle('docobert', /^(albara|comanda|factura)\.php$/.test(pag));
+      document.body.classList.toggle('docobert', /^(albara|comanda|factura|compra)\.php$/.test(pag));
       document.querySelectorAll('.drop a.op').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href').split('?')[0] === pag); });
       cerrarMenus();
       d.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cerrarMenus(); });
@@ -873,19 +873,21 @@
 (function () {
   'use strict';
   var form = document.querySelector('form.albara'), tb = document.querySelector('#linies tbody'), cap = form && form.querySelector('.albcap');
-  if (!form || !tb || !cap || form.classList.contains('compra') || form.classList.contains('formula')) return;   // només vendes
+  if (!form || !tb || !cap || form.classList.contains('formula')) return;   // 2.471: també les compres (comanda, albarà i factura)
   var dins = false, darrer = null;
   function torna() { var i = (darrer && document.contains(darrer) && !darrer.readOnly) ? darrer : tb.querySelector('input.can:not([readonly]), input.art:not([readonly])'); if (i) { i.focus(); if (i.select) i.select(); } }
   function entra() { if (dins) return; dins = true; form.classList.add('enlinies'); }
   tb.addEventListener('focusin', function (ev) { if (ev.target.matches('input:not([readonly])')) { darrer = ev.target; entra(); } });
   // si ja s'obre amb el cursor a les línies (document existent)
   setTimeout(function () { if (tb.contains(document.activeElement)) { darrer = document.activeElement; entra(); } }, 0);
+  // 2.471: els botons de dalt (Copiar, Alta article, Caixa i envàs, Passar comandes...) sí que es poden fer servir
+  function boto(t) { return t && t.closest && t.closest('button, a.bcopia'); }
   document.addEventListener('focusin', function (ev) {
-    if (!dins || !cap.contains(ev.target)) return;
+    if (!dins || !cap.contains(ev.target) || boto(ev.target)) return;
     setTimeout(torna, 0);
   }, true);
   ['mousedown', 'pointerdown', 'click', 'dblclick'].forEach(function (tp) { cap.addEventListener(tp, function (ev) {
-    if (!dins) return; ev.preventDefault(); ev.stopImmediatePropagation(); if (tp === 'click') torna();
+    if (!dins || boto(ev.target)) return; ev.preventDefault(); ev.stopImmediatePropagation(); if (tp === 'click') torna();
   }, true); });
 })();
 

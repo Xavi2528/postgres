@@ -169,7 +169,7 @@
   function senseProv() { if (prov.value.trim()) return false; pregunta(form.dataset.msgComProv, true).then(function () { prov.focus(); }); return true; }
   function lupaProv() { if (senseProv() || !window.erpCercaCamp) return; window.erpCercaCamp(q(filaDesti(), 'art'), { tipus: 'artprov', titol: form.dataset.msgArtp, extra: '&prov=' + encodeURIComponent(prov.value.trim()) }); }
   function lupaTots() { if (window.erpCercaCamp) window.erpCercaCamp(q(filaDesti(), 'art'), { tipus: 'artcompra', titol: form.dataset.msgArts }); }
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'F3' && !document.querySelector('dialog[open]') && plantilla.innerHTML.trim() && document.getElementById('bartp')) { ev.preventDefault(); lupaProv(); } });
+  // 2.471 (l'usuari: «trabajan igual que los albaranes»): fora F3 i els botons; només F2 segons el camp (al codi d'article: els del proveïdor si n'hi ha)
 
   // ---- Copiar un document anterior / passar comandes a l'albarà (com FACWIN: tria i se n'afegeixen les línies al final) ----
   function triaDocs(files, titol, multi, boto) {
@@ -218,7 +218,9 @@
       if (l.mu) { tr.dataset.mu = '1'; tr.title = form.dataset.msgCaixa || ''; }   // 2.376: preu per caixa
       recalcula(tr);
     });
-    enfoca(afegeix());
+    afegeix();
+    // 2.471: com a l'albarà de venda, el cursor a la Quantitat de la primera línia copiada (per anar baixant amb Intro)
+    var c0 = fetes[0] && q(fetes[0], 'can'); if (c0) { actual = fetes[0]; c0.focus(); c0.select(); } else enfoca(tbody.lastElementChild);
     return fetes;
   }
   // ---- 2.90 (l'usuari, com la casella «Total» de FACWIN): factura només amb totals (bases i IVA, sense línies) ----
@@ -327,6 +329,37 @@
     }).catch(function () {});
   });
 
+  // ---- 2.471 (l'usuari: «las pantallas de pedidos, albaranes y facturas de compra trabajan igual que los albaranes de venta») ----
+  if (plantilla.innerHTML.trim()) {
+    // Intro a Caixa, Env., Quantitat, Preu, Dte o P. Verd → es calcula la línia i es baixa a la MATEIXA columna de la línia següent;
+    // si la següent és la buida del final (o no n'hi ha), al seu codi per escriure un article nou. Esc surt, com sempre.
+    tbody.addEventListener('keydown', function (ev) {
+      var i = ev.target, m = /\b(uni|env|can|pre|dto|pv)\b/.exec(i.className || '');
+      if (ev.key !== 'Enter' || ev.ctrlKey || ev.altKey || i.readOnly || !m) return;
+      var tr = i.closest('tr'); if (!tr) return;
+      ev.preventDefault(); ev.stopPropagation(); recalcula(tr);
+      var dest = tr.nextElementSibling;
+      if (!dest) { if (buida(tr)) { enfoca(tr); return; } dest = afegeix(); }
+      if (buida(dest)) { enfoca(dest); return; }
+      var x = q(dest, m[1]); if (x) { actual = dest; x.focus(); x.select(); }
+    });
+    // F2 al codi d'article: amb proveïdor, els seus articles; sense, tots
+    tbody.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'F2' || !ev.target.classList.contains('art') || ev.target.readOnly || !prov.value.trim() || !window.erpCercaCamp) return;
+      ev.preventDefault(); ev.stopPropagation();
+      window.erpCercaCamp(ev.target, { tipus: 'artprov', titol: form.dataset.msgArtp, extra: '&prov=' + encodeURIComponent(prov.value.trim()) });
+    });
+    // Sempre que ens movem es recalcula (també en sortir d'un camp de la línia)
+    tbody.addEventListener('focusout', function (ev) { var tr = ev.target.closest && ev.target.closest('tr'); if (tr) recalcula(tr); });
+    // En obrir un document per modificar-lo: es recalculen totes les línies i els totals (si en té; «Només totals» queda com està)
+    var ambLinies = Array.prototype.some.call(tbody.rows, function (tr) { return !buida(tr); });
+    if (ambLinies && !(nt && nt.checked)) Array.prototype.forEach.call(tbody.rows, function (tr) { if (!buida(tr)) recalcula(tr); });
+    // Número + Intro → el document s'obre amb el cursor a la PRIMERA QUANTITAT (no passa pels camps de dalt)
+    if (form.dataset.nou !== '1') {
+      var c1 = Array.prototype.map.call(tbody.rows, function (tr) { return !buida(tr) && q(tr, 'can'); }).filter(Boolean)[0];
+      if (c1 && !c1.readOnly) { if (codi) codi.removeAttribute('autofocus'); actual = c1.closest('tr'); c1.focus(); c1.select(); }
+    }
+  }
   var b; if ((b = document.getElementById('bf8'))) b.addEventListener('click', esborra); if ((b = document.getElementById('bins'))) b.addEventListener('click', insereix);
   if ((b = document.getElementById('besb'))) b.addEventListener('click', function () { pregunta(form.dataset.msgEsb).then(function (si) { if (si) document.getElementById('fesb').submit(); }); });
 })();
