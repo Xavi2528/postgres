@@ -18,10 +18,10 @@ const MENUS = [
                  ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Proposta de previsió (botigues)', 'previsio.php', 'nova'], ['Llistat Albarans', 'llistalb.php'], ['Comprovació Albarans', 'comprova.php'], ['Ordre d\'Entrega', 'ordre.php'], '-',
                  ['Plantilles i Viatges', 'plantilles.php'], ['Llistat Plantilles', 'llistplan.php', 'nova'], '-',
                  ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend', '', 'amagat'], ['Llistat Factures', 'llistalb.php?doc=fac', '', 'amagat'], '-',   // 2.529 (l'usuari): són icones a dalt de Factures Emeses (amagades: el permís segueix)
-                 ['Llistat Cobrament', 'cobrament.php'], '-',
+                 ['Llistat Cobrament', 'cobrament.php', '', 'amagat'],   // 2.535 (l'usuari: «cobraments i pagaments va al menú de Comptabilitat»): amagat aquí, pel permís
                  ['Resum Vendes', 'resum.php'], ['Llistat Costos', 'costos.php?m=ll'], ['Resum Costos', 'costos.php?m=res'], ['Informe anual', 'infanu.php'], '-',
                  ['Llistat Repartidor', 'repart.php?m=rep'], ['Llistat Comisió', 'repart.php?m=com'], '-',
-                 ['Comandes CSV Albarà', null], ['Lot Vendes', null], ['Cobrament Factura', null], ['Cobrament albarà', null]],
+                 ['Comandes CSV Albarà', null], ['Lot Vendes', null], ['Cobrament Factura', null, '', 'amagat'], ['Cobrament albarà', null, '', 'amagat']],
     // 2.193 (l'usuari, captura del menú de FACWIN): Botigues Caixa amb submenús (›)
     'Botigues Caixa' => [['Botigues', 'botiga.php', 'nova'],   // 2.525 (l'usuari): fora Taules, ja és a General › Arxius Generals
                        ['Pantalla', [['Configuració Pantalla', 'pantalles.php', 'nova'], ['Imatges dels botons', 'imatges.php', 'nova']], 'nova'], '-',
@@ -59,7 +59,8 @@ const MENUS = [
     // 2.114 (l'usuari no el trobava com «Llistats Llibre Diari»): Llistat d'Apunts entre dates
     'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Apunts Predefinits', 'predefinits.php'], ['Llistat Apunts Predefinits', 'predefinits.php?llistat=1', 'nova'], ['Utilitats d\'Apunts', 'utilapunts.php'], '-',
                         ['Pla General Comptable', 'subcomptes.php'], ['Llistat Subcomptes', 'subcomptes.php'], '-',
-                        ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures Rebudes', 'llistalb.php?doc=facc'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat General Factures', 'llistgen.php'], ['Llistat Factures IRPF', 'irpf.php'], ['Gestió Cobrament-Pagament', 'cobpag.php'], ['Documents a Comptabilitat', 'doccompta.php'], '-',
+                        ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures Rebudes', 'llistalb.php?doc=facc'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat General Factures', 'llistgen.php'], ['Llistat Factures IRPF', 'irpf.php'], ['Documents a Comptabilitat', 'doccompta.php'], '-',
+                        ['Cobraments i Pagaments', 'cobpag.php', 'nova'], ['Llistat Cobrament', 'cobrament.php', 'nova'], ['Gestió Cobrament-Pagament', 'cobpag.php', '', 'amagat'], '-',   // 2.535: grup propi (l'amagada, pel permís)
                         ['Tresoreria', 'recollides.php', 'nova'], '-',   // 2.473 (l'usuari: «haz un menú nuevo Tesorería»): recollides de Z → bosseta, comparar i assentament
                         ['Llistat d\'Apunts entre dates', 'diari.php'], ['Llistat Llibre Major', 'comptes.php?m=major'], ['Modificar el Major', 'modmajor.php'], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Informe anual', 'infanu.php'], ['Informes Anuals', 'informes.php?m=tes'], '-',
                         ['Conceptes', 'conceptes.php'], ['Analítica', 'analitica.php'], '-', ['Tancament de l\'Exercici', 'tancament.php']],   // 2.513: menú acabat
