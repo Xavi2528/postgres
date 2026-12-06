@@ -336,6 +336,9 @@ function bw_gravar(array $in, bool $prova = false): array {
         throw new RuntimeException(mb_strtoupper($x['nom']) . ': no en queden prou per a tot el que demanes.'); }
     $tot = round($tot, 2); $any = bw_any_botiga($t);
     $des = bw_linies_obs(($ambBizum ? 'WEB · BIZUM PENDENT ' : 'WEB · COBRAR ') . bw_e2($tot) . ' EUR', $obs);   // sense Bizum: es cobra en recollir-lo
+    // 2.472 (l'usuari: «en los encargos por web, donde grabas el email del cliente? no está en el encargo»): l'email va a la línia 2 de l'encàrrec
+    if ($email !== '') { $le = []; $x = 'EMAIL ' . $email; while ($x !== '') { $le[] = mb_substr($x, 0, 36); $x = mb_substr($x, 36); }
+        $des = array_slice(array_merge([$des[0]], $le, array_slice($des, 1)), 0, 12); }
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         $pdo->beginTransaction();
