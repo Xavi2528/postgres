@@ -385,7 +385,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
 <div id="sven"><h2><span id="vtit">Vendes d'avui</span> <small id="vsub"></small></h2><div class="tiles" id="ven"></div></div>
 <main>
  <section>
-  <div class="cap"><h2 id="ttit">🧾 Tiquets d'avui</h2><select id="stt" aria-label="Botiga dels tiquets"></select><span class="tot" id="ttot"></span></div>
+  <div class="cap"><h2 id="ttit">🧾 Tiquets d'avui</h2><?php // 2.476 (l'usuari): fora el desplegable; la botiga dels tiquets es tria amb el botó 🏪 de dalt ?><span class="tot" id="ttot"></span></div>
   <div class="llista" id="tiq"></div>
  </section>
  <section>
@@ -407,7 +407,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
 <dialog id="ddet"><div class="dcap"><h3 id="dtit"></h3><button type="button" id="dtan"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos" id="dcos"></div></dialog>
 <dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos">
  <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>.</p>
- <p><b>Tiquets</b> (esquerra): a sobre es tria la botiga (o totes). Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
+ <p><b>Tiquets</b> (esquerra): la botiga (o totes) es tria amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
  <p><b>Encàrrecs</b> (dreta): tria botiga, <b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i a sota Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
  <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada 10 segons (el cercle del costat del rellotge s'omple fins al refresc). Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
@@ -455,7 +455,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   }
   function selectors(bots) {
     var k = JSON.stringify(bots); if (k === botsFet) return; botsFet = k;
-    ['stt', 'ste'].forEach(function (id) {
+    ['ste'].forEach(function (id) {
       var s = $(id), cur = id === 'stt' ? est.tt : est.te;
       s.innerHTML = '<option value="0">Totes les botigues</option>' + bots.map(function (b) { return '<option value="' + b.t + '">' + esc(b.t + ' · ' + b.n) + '</option>'; }).join('');
       s.value = cur; if (s.value !== cur) s.value = '0';
@@ -552,7 +552,6 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     else if (f.dataset.enc) detall('?f=enc&k=' + encodeURIComponent(f.dataset.enc));
     else detall('?f=inc&id=' + encodeURIComponent(f.dataset.inc));
   });
-  $('stt').onchange = function () { est.tt = this.value; lsSet('tt', est.tt); carrega(); };
   $('ste').onchange = function () { est.te = this.value; lsSet('te', est.te); carrega(); };
   Array.prototype.forEach.call(document.querySelectorAll('[data-man]'), function (b) { b.onclick = function () { est.man = b.dataset.man; lsSet('man', est.man); botons(); carrega(); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-de]'), function (b) { b.onclick = function () { est.de = b.dataset.de; botons(); carrega(); }; });
@@ -560,11 +559,10 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   $('lbots').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-bot]'); if (!b) return;
     est.tt = est.te = b.dataset.bot; lsSet('tt', est.tt); lsSet('te', est.te); triada = true;
-    $('stt').value = est.tt; $('ste').value = est.te; $('nbot').textContent = nomBot(est.tt);
+    $('ste').value = est.te; $('nbot').textContent = nomBot(est.tt);
     $('dbot').close(); carrega();
   });
   $('dbot').addEventListener('cancel', function () { triada = true; });   // Esc: es queda amb la que hi havia
-  $('stt').addEventListener('change', function () { $('nbot').textContent = nomBot(est.tt); });
   $('dtan').onclick = function () { $('ddet').close(); };
   $('ddet').addEventListener('click', function (ev) { if (ev.target === this) this.close(); });
   $('binf').onclick = function () { $('dinf').showModal(); };
