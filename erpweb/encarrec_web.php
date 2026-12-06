@@ -65,7 +65,7 @@ if ($f === 'dades') {
     ksort($okd);
     bw_json(['b' => $bots, 'x' => $ext, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => $max, 'dies' => $nomesDiades && $dies && count($dies) <= 14 ? array_keys($dies) : [], 'okd' => array_keys($okd)]);
 }
-if ($f === 'fer' || $f === 'fallit' || $f === 'client') {
+if ($f === 'fer' || $f === 'fallit' || $f === 'client' || $f === 'hola') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bw_json(['error' => 'Petició no vàlida.'], 405);
     // sense galeta de sessió (la pàgina és a /encarrecs): només del mateix lloc i en JSON
     $or = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
@@ -75,6 +75,8 @@ if ($f === 'fer' || $f === 'fallit' || $f === 'client') {
     if (!is_array($in)) bw_json(['error' => 'Petició no vàlida.'], 400);
     // 2.491: encàrrec que no s'ha acabat (15 minuts o Sortir) → fallit + activitat
     // 2.495 (l'usuari: «pregunta: vols que et guardem les dades o les esborrem?») → fitxa del client web o fora
+    // 2.498: «ja et coneixem» (pel telèfon, fitxa del client web)
+    if ($f === 'hola') { try { $x = bw_hola((string)($in['tel'] ?? '')); bw_json($x ? ['ok' => 1] + $x : ['ok' => 0]); } catch (Throwable $e) { error_log('encarrec_web hola: ' . $e->getMessage()); bw_json(['ok' => 0]); } }
     if ($f === 'client') { try { bw_json(['ok' => bw_cli_desar((int)($in['botiga'] ?? 0), (int)($in['doc'] ?? 0), (string)($in['tel'] ?? ''), !empty($in['si'])) ? 1 : 0]); } catch (Throwable $e) { error_log('encarrec_web client: ' . $e->getMessage()); bw_json(['ok' => 0]); } }
     if ($f === 'fallit') { try { bw_json(['ok' => bw_fallit($in, $prova) ? 1 : 0]); } catch (Throwable $e) { error_log('encarrec_web fallit: ' . $e->getMessage()); bw_json(['ok' => 0]); } }
     if (trim((string)($in['web'] ?? '')) !== '') bw_json(['error' => 'Petició no vàlida.'], 400);   // camp parany (robots)

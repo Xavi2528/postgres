@@ -259,5 +259,23 @@
     $('nosoc').onclick = function () { try { localStorage.removeItem(CLAU); } catch (e) {} $('nom').value = $('tel').value = $('email').value = ''; $('hola').remove(); };
   })();
 
+  // 2.498 (l'usuari: «quan es posa el telèfon, en sortir del camp ja l'ha de saludar i omplir l'email si hi és»): nom + telèfon → si hi ha
+  // fitxa de client web amb aquest telèfon, salutació, nom (si és buit) i email. L'usuari: «només consulta el telèfon».
+  var holaFet = '';
+  function holaTel() {
+    var t = $('tel').value.replace(/\D/g, '').replace(/^34(\d{9})$/, '$1');
+    if (!/^[6789]\d{8}$/.test(t) || holaFet === t) return;
+    holaFet = t;
+    fetch(url('hola'), {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({tel: t})})
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok) return;
+        var v = $('hola4'); if (v) v.remove();
+        var nom1 = String(d.nom).split(' ')[0];
+        document.querySelector('section.pas[data-p="4"] .camps').insertAdjacentHTML('beforebegin', '<div class="hola" id="hola4"><span class="ic">👋</span><div><b>Hola, ' + esc(nom1) + '!</b><br>Ja et coneixem' + (d.email ? ': t\'hem posat l\'email.' : '.') + '</div></div>');
+        if (!$('nom').value.trim()) $('nom').value = d.nom;
+        if (d.email && !$('email').value.trim()) $('email').value = d.email;
+      }).catch(function () {});
+  }
+  $('tel').addEventListener('change', holaTel); $('tel').addEventListener('blur', holaTel);
   carrega('', function () { pintaBots(); ves(est.bot && C.bot ? 2 : 1); });
 })();

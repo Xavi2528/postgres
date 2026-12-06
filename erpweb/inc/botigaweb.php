@@ -32,6 +32,9 @@ function bw_taules(): void {
     // 2.497 (l'usuari: «posar el logo als encàrrecs, on posa Diada de Reis»): el logo de l'empresa (data:image… ja reduït al navegador)
     try { ex('CREATE TABLE IF NOT EXISTS web_logo (id TINYINT NOT NULL PRIMARY KEY, dada MEDIUMTEXT NOT NULL, canvi DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
     catch (Throwable $e) { error_log('botigaweb web_logo: ' . $e->getMessage()); }
+    // 2.498: consultes de «ja et coneixem» (fre per mòbil)
+    try { ex('CREATE TABLE IF NOT EXISTS web_hola (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, ip VARCHAR(45) NOT NULL, creat DATETIME NOT NULL, KEY k_ip (ip, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
+    catch (Throwable $e) { error_log('botigaweb web_hola: ' . $e->getMessage()); }
     // 2.494–2.495: clients de la botiga web (un per telèfon) que han dit «Sí, guardeu-les»: nom, email, primer i últim encàrrec, quants i quant
     try { ex('CREATE TABLE IF NOT EXISTS web_cli (tel VARCHAR(12) NOT NULL PRIMARY KEY, nom VARCHAR(25) NOT NULL, email VARCHAR(80) NULL, primer DATETIME NOT NULL, ultim DATETIME NOT NULL,
         n INT NOT NULL DEFAULT 0, total DECIMAL(12,2) NOT NULL DEFAULT 0, botiga SMALLINT NULL, KEY k_ultim (ultim)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
@@ -428,6 +431,18 @@ function bw_cli_desar(int $t, int $doc, string $tel, bool $si): bool {
        [$tel, $nom, $w['email'] ?: null, $w['creat'], $w['creat'], (float)$w['total'], $t]);
     registre('client_web', ($nou ? 'fitxa nova' : 'fitxa actualitzada') . ' · ' . $nom . ' · tel. ' . $tel, 'WEB');
     return true;
+}
+/** 2.498 (l'usuari: «quan es posa el telèfon, en sortir del camp ja l'ha de saludar i omplir l'email si hi és»): fitxa web_cli pel telèfon,
+ *  (l'usuari: «només consulta el telèfon»): pel telèfon sol. Fre: 20 consultes per hora des del mateix lloc. */
+function bw_hola(string $tel): ?array {
+    $tel = preg_replace('/\D/', '', $tel); if (strlen($tel) === 11 && str_starts_with($tel, '34')) $tel = substr($tel, 2);
+    if (!preg_match('/^[6789]\d{8}$/', $tel)) return null;
+    $ip = mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    if ((int)(q1('SELECT COUNT(*) n FROM web_hola WHERE ip = ? AND creat > ?', [$ip, date('Y-m-d H:i:s', time() - 3600)])['n'] ?? 0) >= 20) return null;
+    ex('INSERT INTO web_hola (ip, creat) VALUES (?, ?)', [$ip, date('Y-m-d H:i:s')]);
+    if (random_int(1, 200) === 1) ex('DELETE FROM web_hola WHERE creat < ?', [date('Y-m-d H:i:s', time() - 86400)]);
+    $r = q1('SELECT nom, email FROM web_cli WHERE tel = ?', [$tel]); if (!$r) return null;
+    return ['nom' => (string)$r['nom'], 'email' => (string)($r['email'] ?? '')];
 }
 /** 2.497: el logo de la botiga web: ['mime', 'bytes', 'v'] o null. */
 function bw_logo(): ?array {
