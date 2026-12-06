@@ -7,6 +7,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/albara.php';
 require __DIR__ . '/inc/comanda.php';
+require_once __DIR__ . '/inc/previsio_com.php';   // 2.528: la comanda d'una botiga també és la seva PREVISIO FORN (prv_forn)
 require_login();
 comanda_taula();   // fora de cap transacció (CREATE fa commit)
 $COM = ($DOC ?? '') === 'com';
@@ -42,6 +43,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
             ex("DELETE FROM `$TL` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
             ex("DELETE FROM `$TC` WHERE `any` = ? AND alb_clave = ?", [$any, $k]);
             prv_alliberar($any, $COM, (string)$cab['alb_serie'], (int)$cab['alb_num']);   // 2.523
+            if ($COM && !empty($cab['com_tie'])) prv_forn($pdo, (int)$cab['com_tie'], (string)$cab['alb_fec'], (string)$cab['alb_via']);   // 2.528
             if (!$COM) {
                 albpag_baixa($any, $k);   // 1.42: i la seva fila de cobrament
                 ex("UPDATE comcab SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?", [$any, $k]);   // 1.60: les comandes passades a aquest albarà tornen a quedar pendents
@@ -53,6 +55,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['util'])) {
             $num = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$TC` WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $cab['alb_serie']])['n'] ?? 1);
             $nk = $cab['alb_serie'] . $num; $fec = date('Y') == $any ? date('Y-m-d') : "$any-01-01";
             $c2 = $cab; $c2['alb_clave'] = $nk; $c2['alb_num'] = $num; $c2['alb_fec'] = $fec; $c2['alb_abo'] = $fec; $c2['alb_fact'] = null;
+            if ($COM) { $c2['com_tie'] = null; $c2['com_ori'] = 'O'; }   // 2.528: la còpia és de l'Oficina (si no, seria una altra comanda de la botiga)
             unset($c2['id']);
             ex("INSERT INTO `$TC` (`" . implode('`,`', array_keys($c2)) . '`) VALUES (' . implode(',', array_fill(0, count($c2), '?')) . ')', array_values($c2));
             foreach (q("SELECT * FROM `$TL` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [$any, $k]) as $l) {
@@ -130,6 +133,7 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             foreach (array_filter(explode(',', preg_replace('/[^A-Za-z0-9,]/', '', (string)($_POST['comandes'] ?? '')))) as $kc)
                 ex("UPDATE comcab SET alb_fact = ? WHERE `any` = ? AND alb_clave = ? AND alb_cli = ? AND COALESCE(alb_fact, '') = ''", [$k, $any, $kc, $cli]);
         }
+        if ($COM && !empty($cab['com_tie'])) foreach (array_unique([$cab['alb_fec'] . '|' . $cab['alb_via'], $fec . '|' . $via]) as $dv) { [$d1, $v1] = explode('|', $dv); prv_forn($pdo, (int)$cab['com_tie'], $d1, $v1); }   // 2.528
         $pdo->commit();
         // Esc (com FACWIN): desa i passa a un albarà nou, amb el cursor al número. Ctrl+S / ✔: desa i s'hi queda.
         $nomAlb = $cab['alb_serie'] . '-' . $cab['alb_num'];

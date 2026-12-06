@@ -2,13 +2,17 @@
 // Funcions > PREVISIO FORN (comanda al obrador) y VALORACIO FULLA (?m=val: confirmar el albarán que llega y pasarlo al magatzem).
 // Como TpvPed.pas del tpvwin. Los datos van y vienen por api.php (prev, prev_guardar, prev_copiar, val_guardar).
 // 2.98: ?m=com COMANDA OFICINA: la mateixa pantalla, però la comanda va a l'Oficina com a COMANDA DE VENDA (comcab / comlin) al client
-// equivalent de la botiga; l'Oficina la passa a albarà (llavors ja no es pot tocar). Dades per api.php (com, com_guardar, com_copiar).
+// equivalent de la botiga; l'Oficina la passa a albarà (llavors ja no es pot tocar). Dades per api.php (com, com_guardar).
+// 4.18 (06/12/2026, l'usuari: «la proposta de previsió ha de ser el mateix a la botiga que a l'Oficina; una va per tàctil amb forma de tiquet, i quan li
+// donem al TOTAL només ens demanarà fer previsió / comanda»): ?m=com obre el tiquet amb la PROPOSTA del programa (la d'Oficina › Vendes), es modifica i
+// TOTAL fa la comanda. Les botigues que treballen amb l'Oficina ja no tenen la PREVISIO FORN a part: la comanda també hi queda (t72ped, per a VALORACIO FULLA).
 require __DIR__ . '/inc/app.php'; require_login();
 $val = ($_GET['m'] ?? '') === 'val'; $com = ($_GET['m'] ?? '') === 'com';
+if (!$val && !$com && previsio_oficina()) { header('Location: previsio.php?m=com'); exit; }
 if (!puede($val ? 34 : 33)) { header('Location: funciones.php?no=' . ($val ? 34 : 33)); exit; }
 require_once __DIR__ . '/inc/envio.php';
 $emp = trim((string)(tiquet_fila()['em_nom'] ?? ''));
-head($val ? 'Valoració' : ($com ? 'Comanda Oficina' : 'Previsió forn'), 'funciones.php', true, true);
+head($val ? 'Valoració' : ($com ? 'Previsió / Comanda' : 'Previsió forn'), 'funciones.php', true, true);
 ?>
 <style>
 body{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#f0f0f0}
@@ -41,14 +45,19 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 .modal input[type=date]{font-size:22px;padding:4px}.modal .vb{display:grid;grid-template-columns:repeat(3,80px);gap:6px;margin:10px 0}
 .modal .vb button{height:60px;font:700 26px system-ui;cursor:pointer}.modal .vb button.hay{color:#e00}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:6px;display:none;z-index:60;font:600 16px system-ui}
-@media print{.R,.keys,.disp,.bot,.av{display:none}.pv{display:block}.ls{border:0}}
+.pv.com{grid-template-columns:minmax(420px,47%) 1fr}.pv.com .ls td.n{width:44px;font-weight:400}.pv.com .ls td.q{width:58px;font-weight:700;font-size:18px;background:#fff}.pv.com .ls td.q.mod{background:#fff3a8}.pv.com .ls tr.sel td.q{outline:2px solid #1d5fd0;outline-offset:-2px}
+.pv.com .bot button{min-width:0;padding:0 2px;font-size:13px}.pv.com .bot .tot{font-size:24px}.pv.com .keys{grid-auto-rows:54px}.tips{display:flex;gap:4px}.tips button{flex:1;height:42px;font:700 15px system-ui;border:1px solid #999;background:#fff;color:#000;cursor:pointer}.tips button.on{background:#ffe2c4;border:2px solid #f07c28}
+.bot .tot{width:190px;background:linear-gradient(#efffef,#a8e8a8);border:2px solid #2a2;font-size:24px;color:#000}
+#mTot .box{text-align:center;color:#000}#mTot .g{display:block;width:100%;margin-top:12px;padding:18px 24px;font:700 22px system-ui;cursor:pointer;color:#000;border:1px solid #999;background:#fff}#mTot .g.si{background:linear-gradient(#efffef,#a8e8a8);border:2px solid #2a2}
+@media print{.R,.keys,.disp,.bot,.av,.tips{display:none}.pv{display:block}.ls{border:0}}
 </style>
-<div class="top"><span><?= $val ? 'VALORACIO' : ($com ? 'COMANDA OFICINA' : 'PREVISIO FORN') ?></span><span><?= h(envio_tienda()) ?> - <?= h($emp) ?></span><span id="tit"></span><small><?= date('d/m/Y') ?></small></div>
-<div class="pv">
+<div class="top"><span><?= $val ? 'VALORACIO' : ($com ? 'PREVISIÓ / COMANDA' : 'PREVISIO FORN') ?></span><span><?= h(envio_tienda()) ?> - <?= h($emp) ?></span><span id="tit"></span><small><?= date('d/m/Y') ?></small></div>
+<div class="pv<?= $com ? ' com' : '' ?>">
   <div class="L">
-    <div class="ls"><table><thead><tr><th>DESCRIPCIO</th><th>QUANT</th><th>T.VIATGE</th><th><?= $val ? 'Servit?' : ($com ? '' : 'VENDA') ?></th></tr></thead><tbody id="lin"></tbody></table></div>
+    <?php if ($com): ?><div class="tips" id="tips"><button type="button" data-tip="P" class="on">🍞 PRODUCCIÓ (per dia)</button><button type="button" data-tip="R">🛒 REVENDA (per setmana)</button></div><?php endif; ?>
+    <div class="ls"><table><thead><tr><?php if ($com): ?><th>DESCRIPCIO</th><th title="Mitjana venuda">Mitj.</th><th title="Última venda">Últ.</th><th title="Devolucions">Dev.</th><th title="Encàrrecs manuals">Enc.</th><th>QUANT</th><?php else: ?><th>DESCRIPCIO</th><th>QUANT</th><th>T.VIATGE</th><th><?= $val ? 'Servit?' : 'VENDA' ?></th><?php endif; ?></tr></thead><tbody id="lin"></tbody></table></div>
     <div class="av" id="av"></div>
-    <div class="disp<?= $val ? ' val' : '' ?>"><button type="button" id="barra" title="<?= $val ? 'Confirma la línea y pasa a la siguiente (Intro)' : '' ?>">🧺<?= $val ? ' OK' : '' ?></button><div id="buf"></div></div>
+    <div class="disp<?= $val ? ' val' : '' ?>"><button type="button" id="barra" title="<?= $val ? 'Confirma la línea y pasa a la siguiente (Intro)' : '' ?>"><?= $com ? '✔' : '🧺' ?><?= $val ? ' OK' : '' ?></button><div id="buf"></div></div>
     <div class="keys">
       <button class="ar" data-k="up">⬆</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
       <button data-k="-">−</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
@@ -61,7 +70,7 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
     <?php else: ?><div class="groups" id="groups"></div><div class="grid5" id="grid"></div><?php endif; ?>
     <div class="bot">
       <button type="button" id="bSor"><b>🚪</b>SORTIR</button>
-      <button type="button" id="bAce"><b style="color:#2a2">✔</b>ACEPTAR</button>
+      <?php if ($com): ?><button type="button" id="bAce" class="tot">TOTAL</button><button type="button" id="bDia"><b>📆</b>CANVIAR EL DIA</button><?php else: ?><button type="button" id="bAce"><b style="color:#2a2">✔</b>ACEPTAR</button><?php endif; ?>
       <button type="button" id="bVia">CANVIAR EL VIATGE</button>
       <button type="button" id="bImp"<?= $val ? ' disabled' : '' ?>><b>🖨️</b>IMPRIMIR</button>
       <button type="button" id="bCop"<?= $val ? ' disabled' : '' ?>><b>📅</b>COPIAR</button>
@@ -72,10 +81,11 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
   <div id="fDe" style="display:none">Copiar del dia <input type="date" id="fDeIn"></div>
   <p style="display:flex;gap:10px"><button type="button" id="fOk" style="font-size:20px;padding:8px 24px">✔ ACEPTAR</button><button type="button" id="fNo" style="font-size:20px;padding:8px 18px">✖</button></p></div></div>
 <div class="modal" id="mVia"><div class="box">VIATGE<div class="vb" id="vb"></div><button type="button" onclick="this.closest('.modal').classList.remove('on')">✖</button></div></div>
+<div class="modal" id="mTot"><div class="box"><div id="tTx" style="font-size:20px;white-space:pre-line"></div><button type="button" class="g si" id="tSi">✔ FER PREVISIÓ / COMANDA</button><button type="button" class="g" id="tNo">SENSE FER-LA</button><button type="button" class="g" id="tX">✖ TORNAR</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
-const VAL = <?= $val ? 'true' : 'false' ?>, COM = <?= $com ? 'true' : 'false' ?>;   // COM: comanda a l'Oficina (api com / com_guardar / com_copiar)
-const A_CAR = COM ? 'com' : 'prev', A_DES = COM ? 'com_guardar' : 'prev_guardar', A_COP = COM ? 'com_copiar' : 'prev_copiar';
+const VAL = <?= $val ? 'true' : 'false' ?>, COM = <?= $com ? 'true' : 'false' ?>;   // COM: previsió / comanda de l'Oficina (api com / com_guardar)
+let tip = 'P', J = null, tocat = false, nReq = 0;   // COM: tipus, la resposta de l'Oficina i si s'ha modificat el tiquet
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num = v => v === null || v === undefined || v === '' ? '' : (Number.isInteger(+v) ? String(+v) : (+v).toFixed(2).replace('.', ','));
@@ -88,20 +98,31 @@ async function get(a, q = '') { const r = await fetch('api.php?a=' + a + q); ret
 async function post(a, d) { const r = await fetch('api.php?a=' + a, {method: 'POST', headers: {'X-CSRF': CSRF, 'Content-Type': 'application/json'}, body: JSON.stringify(d)}); return r.json(); }
 
 function titulo() { const d = new Date(fec + 'T12:00'); $('tit').textContent = 'VIATGE ' + via + '  ' + d.toLocaleDateString('es-ES', {day: '2-digit', month: '2-digit', year: 'numeric'}) + '  ' + DIES[d.getDay()]; }
+// COM (4.18): el tiquet surt amb la proposta (p) o, si ja hi ha comanda, amb les seves quantitats (c); passada a albarà a l'Oficina = ja no es pot tocar
+const liniaCom = l => ({art: l.a, d: l.d, can: l.c !== undefined ? +l.c : +l.p, x: l});
+async function cargaCom() {
+  const n = ++nReq; J = null; L = []; sel = -1; bloq = true; buf = ''; titulo(); pinta(); $('av').textContent = 'Calculant la proposta…';
+  let j; try { j = await get('com', '&fec=' + fec + '&via=' + via + '&tip=' + tip); } catch (e) { j = {error: 'Sense connexió amb l\'Oficina.'}; }
+  if (n !== nReq) return; if (j.error) { $('av').textContent = j.error; return; }
+  J = j; tocat = false; L = j.l.map(liniaCom).filter(l => l.can); L.vias = j.vias; bloq = !!j.bloq;
+  $('av').textContent = bloq ? 'NO MODIFICABLE !\nPASSADA A L\'ALBARÀ ' + j.bloq : j.com ? 'Comanda ' + j.com.num + ' · ' + (+j.com.total).toFixed(2).replace('.', ',') + ' €'
+    : j.vias.length ? 'Aquest dia ja té comanda al viatge ' + j.vias.join(', ') + '. Aquest viatge és nou.' : L.length ? 'PROPOSTA: revisa les quantitats i fes TOTAL' : 'Sense proposta: toca els articles i fes TOTAL';
+  sel = L.length ? 0 : -1; pinta();
+}
 async function carga() {
-  const j = await get(A_CAR, '&fec=' + fec + '&via=' + via); if (j.error) { toast(j.error); return; }
+  if (COM) return cargaCom();
+  const j = await get('prev', '&fec=' + fec + '&via=' + via); if (j.error) { toast(j.error); return; }
   L = j.lineas; L.vias = j.vias; buf = ''; titulo();
-  if (COM) {   // 2.98: passada a albarà a l'Oficina = ja no es pot tocar
-    bloq = !!j.passat;
-    $('av').textContent = bloq ? 'NO MODIFICABLE !\nPASSADA A L\'ALBARÀ ' + j.passat : (j.num ? 'Comanda ' + j.num + ' · ' + num(j.total) + ' €' : 'Comanda nova');
-  } else {
   bloq = !VAL && (j.enviat || j.magatzem);
   $('av').textContent = bloq ? 'NO MODIFICABLE !\n' + (j.enviat ? 'COMANDA ENVIADA' : 'MAGATZEM') : (j.de ? 'Previsió del ' + j.de.split('-').reverse().join('/') : '');
-  }
   sel = VAL ? L.findIndex(l => !l.alb) : L.length; if (sel < 0) sel = L.length - 1;
   pinta();
 }
 function pinta() {
+  if (COM) {
+    $('lin').innerHTML = L.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${esc(l.d)}</td>${['m', 'u', 'v', 'e'].map(k => `<td class="n">${+l.x[k] ? num(l.x[k]) : ''}</td>`).join('')}<td class="n q${l.can !== +l.x.p ? ' mod' : ''}">${num(l.can)}</td></tr>`).join('');
+    $('buf').textContent = buf; const r = $('lin').querySelector('tr.sel'); if (r) r.scrollIntoView({block: 'nearest'}); return;
+  }
   $('lin').innerHTML = L.map((l, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''} ${VAL && l.alb ? 'ok' : ''} ${VAL && l.mk ? 'mk' : ''}"><td>${esc(l.d)}</td><td class="n">${num(l.can)}</td><td class="n tv">${num(l.tv)}</td><td class="n sv">${num(VAL ? l.ser : l.ven)}</td></tr>`).join('')
     + (VAL ? '' : `<tr data-i="${L.length}" class="${sel === L.length ? 'sel' : ''}"><td>&nbsp;</td><td></td><td class="tv"></td><td></td></tr>`);
   $('buf').textContent = buf;
@@ -109,7 +130,8 @@ function pinta() {
 }
 const totalViatges = art => { let t = 0; L.forEach(l => { if (l.art === art) t += l.can; }); return t; };
 async function recalcTV() {   // T.VIATGE = lo de este viatge + lo de los otros viatges de ese día
-  const j = await get(A_CAR, '&fec=' + fec + '&via=' + via); if (j.error) return;
+  if (COM) { tocat = true; pinta(); return; }
+  const j = await get('prev', '&fec=' + fec + '&via=' + via); if (j.error) return;
   const otros = {}; j.lineas.forEach(l => otros[l.art] = (otros[l.art] || 0) + l.can);
   const tot = {}; (j.lineas || []).forEach(l => tot[l.art] = l.tv);
   L.forEach(l => { l.tv = (tot[l.art] || 0) - (otros[l.art] || 0) + totalViatges(l.art); });
@@ -121,13 +143,13 @@ function cantidad() { let v = buf === '' ? 1 : (buf === '-' ? -1 : parseFloat(bu
 document.querySelector('.keys').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
   if (k === 'up') { if (sel > 0) sel--; buf = ''; pinta(); return; }
-  if (k === 'dn') { if (sel < L.length - (VAL ? 1 : 0)) sel++; buf = ''; pinta(); return; }
+  if (k === 'dn') { if (sel < L.length - (VAL || COM ? 1 : 0)) sel++; buf = ''; pinta(); return; }
   if (k === 'c') { buf = ''; pinta(); return; }
   if (k === 'del') {
     if (buf) { buf = ''; pinta(); return; }
     if (bloq || sel < 0 || sel >= L.length) return;
     if (VAL) { if (!L[sel].alb) { L[sel].mk = false; pinta(); } return; }
-    L.splice(sel, 1); recalcTV(); return;
+    L.splice(sel, 1); if (COM && sel >= L.length) sel = L.length - 1; recalcTV(); return;
   }
   if (k === '-') { buf = buf.startsWith('-') ? buf.slice(1) : '-' + buf; pinta(); return; }
   if (k === '.' && buf.includes('.')) return;
@@ -139,6 +161,7 @@ $('lin').onclick = e => {
   if (buf !== '' && i < L.length && !bloq) {
     const v = cantidad(); if (v === null) return;
     if (VAL) { if (L[i].alb) { buf = ''; sel = i; pinta(); return; } L[i].ser = v; L[i].mk = true; }
+    else if (COM && !v) { L.splice(i, 1); buf = ''; sel = Math.min(i, L.length - 1); recalcTV(); return; }   // 0 = fora
     else { L[i].can = v; }
     buf = ''; sel = i; if (VAL) pinta(); else recalcTV(); return;
   }
@@ -146,6 +169,11 @@ $('lin').onclick = e => {
 };
 // La barra: en VALORACIO confirma la línea (con lo tecleado o lo que pone el albarán) y pasa a la siguiente
 $('barra').onclick = () => {
+  if (COM) {   // ✔: posa la quantitat teclejada a la línia marcada i passa a la següent (per repassar la proposta)
+    if (sel < 0 || sel >= L.length) return;
+    if (buf !== '' && !bloq) { const v = cantidad(); if (v === null) return; if (v) L[sel].can = v; else { L.splice(sel, 1); sel--; } tocat = true; }
+    buf = ''; if (sel < L.length - 1) sel++; pinta(); return;
+  }
   if (!VAL || sel < 0 || sel >= L.length) return;
   const l = L[sel];
   if (!l.alb) { if (buf !== '') { const v = cantidad(); if (v === null) return; l.ser = v; } else if (l.ser === null) l.ser = l.can; l.mk = true; }
@@ -171,6 +199,13 @@ function pintaGrid() {
 function tocaArt(art) {
   if (bloq) { toast('Comanda NO MODIFICABLE'); return; }
   const v = cantidad(); if (v === null) return;
+  if (COM) {   // com la proposta: la línia va a l'article de producció (Equiv. Producció)
+    if (!J) return; const q = J.eq[art]; let nom = q ? q[1] : P.arts[art]; if (q) art = q[0]; if (nom === undefined) { toast('L\'article ' + art + ' no existeix'); return; }
+    const k = L.findIndex(l => l.art === art);
+    if (!v) { if (k >= 0) L.splice(k, 1); sel = L.length - 1; } else if (k >= 0) { L[k].can = v; sel = k; }
+    else { const x = J.l.find(l => l.a === art) || {a: art, d: nom, m: 0, u: 0, v: 0, e: 0, p: 0}; L.push({art, d: x.d, can: v, x}); sel = L.length - 1; }
+    buf = ''; recalcTV(); return;
+  }
   const d = P.arts[art]; if (d === undefined) { toast('El artículo ' + art + ' no existe'); return; }
   const i = L.findIndex(l => l.art === art);
   if (i >= 0) { L[i].can = v; sel = i; } else { L.push({art, d, can: v, tv: v, ven: null, ser: null, alb: 0}); sel = L.length; }
@@ -198,10 +233,31 @@ async function guardar() {
     if (j.error) { toast(j.error); return false; } if (j.n) toast(j.n + ' línies passades al magatzem.'); return true;
   }
   if (bloq) return true;
-  const j = await post(A_DES, {fec, via, lineas: L.map(l => ({art: l.art, can: l.can, ven: l.ven}))});
+  const j = await post('prev_guardar', {fec, via, lineas: L.map(l => ({art: l.art, can: l.can, ven: l.ven}))});
   if (j.error) { toast(j.error); return false; }
-  if (COM && j.num) toast('Comanda ' + j.num + ' enviada a l\'Oficina · ' + num(j.total) + ' €');
   return true;
+}
+// ---------- COM: TOTAL = fer la previsió / comanda (4.18) ----------
+let fent = false;
+async function ferComanda() {
+  if (fent || !J || bloq) return false; fent = true; let j;
+  try { j = await post('com_guardar', {fec, via, tip, nou: J.com ? 0 : 1, l: L.map(l => ({a: l.art, d: l.d, m: l.x.m, u: l.x.u, v: l.x.v, e: l.x.e, p: l.x.p, c: l.can}))}); }
+  catch (e) { j = {error: 'Sense connexió amb l\'Oficina: la comanda NO s\'ha fet.'}; }
+  fent = false; if (j.error) { toast(j.error); $('av').textContent = j.error; return false; }
+  tocat = false; toast(j.num ? '✔ PREVISIÓ / COMANDA ' + j.num + ' feta' : 'Comanda esborrada'); return true;
+}
+function preguntaTotal(surt) {   // surt = què fer després (Sortir, canviar de dia o viatge): llavors també es pot marxar sense fer-la
+  const d = new Date(fec + 'T12:00'), u = L.reduce((s, l) => s + l.can, 0);
+  $('tTx').textContent = (surt ? 'Has modificat el tiquet i no has fet la comanda.\n' : '') + DIES[d.getDay()] + ' ' + fec.split('-').reverse().join('/') + ' · VIATGE ' + via + '\n' + L.length + ' articles · ' + num(u) + ' unitats';
+  $('tSi').textContent = L.length ? '✔ FER PREVISIÓ / COMANDA' : '🗑️ ESBORRAR LA COMANDA'; $('tNo').style.display = surt ? '' : 'none'; $('mTot').classList.add('on');
+  $('tSi').onclick = async () => { if (await ferComanda()) { $('mTot').classList.remove('on'); if (surt) surt(); else carga(); } else if (!fent) $('mTot').classList.remove('on'); };
+  $('tNo').onclick = () => { $('mTot').classList.remove('on'); tocat = false; surt(); };
+}
+$('tX').onclick = () => $('mTot').classList.remove('on');
+const abans = f => { if (COM && tocat && !bloq && (L.length || (J && J.com))) preguntaTotal(f); else f(); };
+if (COM) {
+  $('tips').onclick = e => { const b = e.target.closest('[data-tip]'); if (!b || b.dataset.tip === tip) return; abans(() => { tip = b.dataset.tip; $('tips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); carga(); }); };
+  $('bDia').onclick = () => abans(elegirFecha);
 }
 function pideFecha(tit, def, cb, conDe) {
   $('fTit').textContent = tit; $('fIn').value = def; $('fIn').style.display = conDe ? 'none' : '';
@@ -216,22 +272,38 @@ function elegirFecha() {
     if (COM && v < iso(hoy)) { toast('La comanda no pot ser d\'un dia passat.'); v = iso(hoy); }
     if (!VAL && !COM && v <= iso(hoy)) { toast('No es pot fer la comanda per avui: el forn no té temps de fer-la.'); v = iso(manana); }
     if (VAL && v > iso(hoy)) { toast('Aquest albarà encara no ha arribat.'); v = iso(hoy); }
-    fec = v; via = '1'; carga().then(() => { if (L.vias && L.vias.length && !L.vias.includes(via)) { via = L.vias[0]; carga(); } });
+    fec = v; via = '1'; if (COM) { cargaCom().then(() => { if (J && !J.com && J.vias.length) { via = J.vias[0]; cargaCom(); } }); return; }
+    carga().then(() => { if (L.vias && L.vias.length && !L.vias.includes(via)) { via = L.vias[0]; carga(); } });
   });
 }
-$('bSor').onclick = () => location = 'funciones.php';
-$('bAce').onclick = async () => { if (await guardar()) { toast('Guardat.'); elegirFecha(); } };
+$('bSor').onclick = () => abans(() => { location = 'funciones.php'; });
+$('bAce').onclick = async () => {
+  if (COM) { if (bloq) { toast('Comanda NO MODIFICABLE'); return; } if (!J) return; if (!L.length && !J.com) { toast('El tiquet és buit.'); return; } preguntaTotal(null); return; }
+  if (await guardar()) { toast('Guardat.'); elegirFecha(); } };
 $('bVia').onclick = async () => {
+  if (COM) { abans(triaVia); return; }
   if (!(await guardar())) return;
+  triaVia();
+};
+function triaVia() {
   $('vb').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" class="${(L.vias || []).includes(String(n)) ? 'hay' : ''}" data-v="${n}">${n}</button>`).join('');
   $('mVia').classList.add('on');
-};
+}
 $('vb').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; via = b.dataset.v; $('mVia').classList.remove('on'); carga(); };
 $('bImp').onclick = () => window.print();
 $('bCop').onclick = () => {
+  if (COM) {   // porta al tiquet les quantitats d'un altre dia (mateix viatge); no es fa res fins al TOTAL
+    if (bloq || !J) { toast('Comanda NO MODIFICABLE'); return; }
+    pideFecha('COPIAR la comanda d\'un altre dia a ' + fec.split('-').reverse().join('/'), '', async de => {
+      if (!de) return; let j; try { j = await get('com', '&fec=' + de + '&via=' + via + '&tip=' + tip); } catch (e) { j = {error: 'Sense connexió amb l\'Oficina.'}; }
+      if (j.error) { toast(j.error); return; } if (!j.doc) { toast('El ' + de.split('-').reverse().join('/') + ' no hi ha comanda al viatge ' + via + '.'); return; }
+      const v = L.vias; L = j.l.map(liniaCom).filter(l => l.can).map(l => ({...l, x: J.l.find(x => x.a === l.art) || {a: l.art, d: l.d, m: 0, u: 0, v: 0, e: 0, p: 0}})); L.vias = v;
+      tocat = true; sel = L.length ? 0 : -1; buf = ''; pinta(); toast(L.length + ' línies copiades. Falta fer TOTAL.');
+    }, true); return;
+  }
   if (L.length) { toast('Para copiar, la comanda tiene que estar vacía.'); return; }
   pideFecha('COPIAR una comanda d\'un altre dia a ' + fec.split('-').reverse().join('/'), '', async de => {
-    const j = await post(A_COP, {fec, de}); if (j.error) { toast(j.error); return; }
+    const j = await post('prev_copiar', {fec, de}); if (j.error) { toast(j.error); return; }
     toast(j.n + ' línies copiades.'); carga();
   }, true);
 };

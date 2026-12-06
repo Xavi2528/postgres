@@ -74,11 +74,15 @@ function albt_aplica_docs(PDO $pdB, array $aplic, string $cta, int $cliF, int $t
 /** comcab / comlin a la base de l'empresa, si no hi són (igual que erpweb comanda_taula). ABANS de cap transacció (CREATE fa commit). */
 function comt_taula(PDO $pd): void {
     static $fet = []; $kk = spl_object_id($pd); if (isset($fet[$kk])) return; $fet[$kk] = true;
-    try { $pd->query('SELECT 1 FROM comcab LIMIT 1'); $pd->query('SELECT 1 FROM comlin LIMIT 1'); return; } catch (Throwable $e) {}
-    $pd->exec('CREATE TABLE IF NOT EXISTS comcab LIKE albcab');
-    $pd->exec('CREATE TABLE IF NOT EXISTS comlin LIKE alblin');
-    if (!albt_q1($pd, "SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'comcab' AND column_name = 'com_tie'"))
-        $pd->exec("ALTER TABLE comcab ADD COLUMN com_tie INT NULL, ADD COLUMN com_ori CHAR(1) NULL DEFAULT 'O'");
+    $hi = true; try { $pd->query('SELECT 1 FROM comcab LIMIT 1'); $pd->query('SELECT 1 FROM comlin LIMIT 1'); } catch (Throwable $e) { $hi = false; }
+    if (!$hi) {
+        $pd->exec('CREATE TABLE IF NOT EXISTS comcab LIKE albcab');
+        $pd->exec('CREATE TABLE IF NOT EXISTS comlin LIKE alblin');
+        if (!albt_q1($pd, "SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'comcab' AND column_name = 'com_tie'"))
+            $pd->exec("ALTER TABLE comcab ADD COLUMN com_tie INT NULL, ADD COLUMN com_ori CHAR(1) NULL DEFAULT 'O'");
+    }
+    // 4.18: tipus de previsió de la comanda (NULL o P = producció, R = revenda)
+    try { $pd->query('SELECT com_tip FROM comcab LIMIT 1'); } catch (Throwable $e) { $pd->exec('ALTER TABLE comcab ADD COLUMN com_tip CHAR(1) NULL'); }
 }
 /** El client equivalent de la botiga a l'Oficina (fitxa de la botiga: Equiv. Client). */
 function comt_client(PDO $pd, int $tie): array {
@@ -89,25 +93,13 @@ function comt_client(PDO $pd, int $tie): array {
     return $cli;
 }
 /** La comanda de la botiga d'aquell dia i viatge (o null). */
-function comt_cab(PDO $pd, int $tie, string $fec, string $via, bool $bloca = false): ?array {
-    return albt_q1($pd, 'SELECT * FROM comcab WHERE `any` = ? AND com_tie = ? AND alb_fec = ? AND alb_via = ? ORDER BY alb_num LIMIT 1' . ($bloca ? ' FOR UPDATE' : ''), [(int)substr($fec, 0, 4), $tie, $fec, $via]);
+function comt_cab(PDO $pd, int $tie, string $fec, string $via, bool $bloca = false, string $tip = 'P'): ?array {
+    return albt_q1($pd, "SELECT * FROM comcab WHERE `any` = ? AND com_tie = ? AND alb_fec = ? AND alb_via = ? AND COALESCE(com_tip, 'P') = ? ORDER BY alb_num LIMIT 1" . ($bloca ? ' FOR UPDATE' : ''), [(int)substr($fec, 0, 4), $tie, $fec, $via, $tip]);
 }
-/** Per a la pantalla (com prev_cargar): línies del viatge, T.VIATGE = total del dia de la botiga, viatges amb comanda i si ja és albarà. */
-function comt_cargar(PDO $pd, int $tie, string $fec, string $via): array {
-    $any = (int)substr($fec, 0, 4); $c = comt_cab($pd, $tie, $fec, $via);
-    $tot = []; $st = $pd->prepare('SELECT l.lin_art, SUM(l.lin_can) s FROM comlin l JOIN comcab a ON a.`any` = l.`any` AND a.alb_clave = l.lin_clave WHERE a.`any` = ? AND a.com_tie = ? AND a.alb_fec = ? GROUP BY l.lin_art');
-    $st->execute([$any, $tie, $fec]); foreach ($st->fetchAll() as $r) $tot[(int)$r['lin_art']] = (float)$r['s'];
-    $st = $pd->prepare('SELECT DISTINCT alb_via FROM comcab WHERE `any` = ? AND com_tie = ? AND alb_fec = ? ORDER BY alb_via'); $st->execute([$any, $tie, $fec]);
-    $vias = array_map(fn($r) => (string)$r['alb_via'], $st->fetchAll());
-    $out = [];
-    if ($c) { $st = $pd->prepare('SELECT lin_art, lin_des, lin_can FROM comlin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num'); $st->execute([$any, $c['alb_clave']]);
-        foreach ($st->fetchAll() as $r) $out[] = ['art' => (int)$r['lin_art'], 'd' => (string)$r['lin_des'], 'can' => (float)$r['lin_can'], 'tv' => $tot[(int)$r['lin_art']] ?? (float)$r['lin_can'], 'ven' => null, 'ser' => null, 'alb' => 0]; }
-    $pas = $c ? trim((string)$c['alb_fact']) : '';
-    return ['lineas' => $out, 'vias' => $vias, 'passat' => $pas !== '' ? $pas : null, 'num' => $c ? $c['alb_serie'] . '-' . $c['alb_num'] : null, 'total' => $c ? round((float)$c['alb_pts'], 2) : 0];
-}
-/** Desa la comanda d'aquell dia i viatge (substitueix les línies). Sense línies: s'esborra. Torna ['num', 'total']. */
-function comt_guardar(PDO $pd, int $tie, string $fec, string $via, array $lineas): array {
-    if ($fec < date('Y-m-d')) throw new RuntimeException('La comanda no puede ser de un día pasado.');
+/** Desa la comanda d'aquell dia i viatge (substitueix les línies). Sense línies: s'esborra. Torna ['k', 'num', 'total'].
+ *  4.18: $tip P producció · R revenda; $ori 'T' feta a la botiga · 'O' a l'Oficina. La crida erpweb/inc/previsio_com.php (prv_desar), des dels dos llocs. */
+function comt_guardar(PDO $pd, int $tie, string $fec, string $via, array $lineas, string $tip = 'P', string $ori = 'T'): array {
+    if ($ori === 'T' && $fec < date('Y-m-d')) throw new RuntimeException('La comanda no puede ser de un día pasado.');
     $cli = comt_client($pd, $tie);
     if (!empty($cli['cli_baj']) && $cli['cli_baj'] <= date('Y-m-d')) throw new RuntimeException('El cliente equivalente de la tienda está de baja en la Oficina.');
     $any = (int)substr($fec, 0, 4);
@@ -119,19 +111,20 @@ function comt_guardar(PDO $pd, int $tie, string $fec, string $via, array $lineas
     }
     $pd->beginTransaction();
     try {
-        $c = comt_cab($pd, $tie, $fec, $via, true);
+        $c = comt_cab($pd, $tie, $fec, $via, true, $tip);
         if ($c && trim((string)$c['alb_fact']) !== '') throw new RuntimeException('Esta comanda ya se ha pasado al albarán ' . $c['alb_fact'] . ' en la Oficina: NO MODIFICABLE.');
         if (!$lin) {                                                    // comanda buida: fora
             if ($c) { albt_ex($pd, 'DELETE FROM comlin WHERE `any` = ? AND lin_clave = ?', [$any, $c['alb_clave']]); albt_ex($pd, 'DELETE FROM comcab WHERE `any` = ? AND alb_clave = ?', [$any, $c['alb_clave']]); }
-            $pd->commit(); return ['num' => null, 'total' => 0];
+            $pd->commit(); return ['k' => null, 'num' => null, 'total' => 0];
         }
         if (!$c) {
-            $serie = strtoupper(trim((string)($cli['cli_serie'] ?? ''))) ?: 'A';
+            $bt = albt_q1($pd, 'SELECT em_nom, em_ser FROM t49ten WHERE em_cod = ?', [$tie]) ?? [];
+            $serie = strtoupper(trim((string)($cli['cli_serie'] ?? ''))) ?: (strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($bt['em_ser'] ?? ''))) ?: 'A');   // la del client; si no, la de la botiga
             $num = (int)(albt_q1($pd, 'SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM comcab WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1);
-            $nomT = trim((string)(albt_q1($pd, 'SELECT em_nom FROM t49ten WHERE em_cod = ?', [$tie])['em_nom'] ?? ''));
-            albt_ex($pd, "INSERT INTO comcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts, alb_ref, com_tie, com_ori) VALUES (?,?,?,?,?,?, 'T', ?, ?, ?, 0, 0, ?, ?, 'T')",
-                [$any, $serie . $num, $num, $serie, (int)$cli['cli_cod'], $fec, $via, $fec, $cli['cli_for'] !== null && $cli['cli_for'] !== '' ? (int)$cli['cli_for'] : null, mb_substr('BOTIGA ' . $tie . ($nomT !== '' ? ' ' . $nomT : ''), 0, 40), $tie]);
-            $c = comt_cab($pd, $tie, $fec, $via, true);
+            $nomT = trim((string)($bt['em_nom'] ?? ''));
+            albt_ex($pd, "INSERT INTO comcab (`any`, alb_clave, alb_num, alb_serie, alb_cli, alb_fec, alb_tip, alb_via, alb_abo, alb_pago, alb_dto, alb_pts, alb_ref, com_tie, com_ori, com_tip) VALUES (?,?,?,?,?,?, 'T', ?, ?, ?, 0, 0, ?, ?, ?, ?)",
+                [$any, $serie . $num, $num, $serie, (int)$cli['cli_cod'], $fec, $via, $fec, $cli['cli_for'] !== null && $cli['cli_for'] !== '' ? (int)$cli['cli_for'] : null, mb_substr('BOTIGA ' . $tie . ($tip === 'R' ? ' REVENDA' : '') . ($nomT !== '' ? ' ' . $nomT : ''), 0, 40), $tie, $ori, $tip]);
+            $c = comt_cab($pd, $tie, $fec, $via, true, $tip);
         }
         $k = (string)$c['alb_clave']; $serie = (string)$c['alb_serie']; $num = (int)$c['alb_num']; $cliCod = (int)$cli['cli_cod'];
         albt_ex($pd, 'DELETE FROM comlin WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
@@ -152,20 +145,8 @@ function comt_guardar(PDO $pd, int $tie, string $fec, string $via, array $lineas
         $set = []; $vals = []; foreach ($t as $cc => $v) { $set[] = "`$cc` = ?"; $vals[] = $v; }
         albt_ex($pd, 'UPDATE comcab SET ' . implode(', ', $set) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vals, [$any, $k]));
         $pd->commit();
-        return ['num' => $serie . '-' . $num, 'total' => $t['alb_pts']];
+        return ['k' => $k, 'num' => $serie . '-' . $num, 'total' => $t['alb_pts']];
     } catch (Throwable $e) { if ($pd->inTransaction()) $pd->rollBack(); throw $e; }
-}
-/** COPIAR: les comandes (tots els viatges) d'un altre dia a $fec, si $fec encara no en té. Torna el nombre de línies. */
-function comt_copiar(PDO $pd, int $tie, string $fec, string $de): int {
-    if ($fec < date('Y-m-d')) throw new RuntimeException('La comanda no puede ser de un día pasado.');
-    $st = $pd->prepare('SELECT 1 FROM comcab WHERE `any` = ? AND com_tie = ? AND alb_fec = ? LIMIT 1'); $st->execute([(int)substr($fec, 0, 4), $tie, $fec]);
-    if ($st->fetch()) throw new RuntimeException(date('d/m/Y', strtotime($fec)) . ' ya tiene comanda.');
-    $st = $pd->prepare('SELECT a.alb_via, l.lin_art, l.lin_can FROM comcab a JOIN comlin l ON l.`any` = a.`any` AND l.lin_clave = a.alb_clave WHERE a.`any` = ? AND a.com_tie = ? AND a.alb_fec = ? ORDER BY a.alb_via, l.lin_num');
-    $st->execute([(int)substr($de, 0, 4), $tie, $de]); $per = [];
-    foreach ($st->fetchAll() as $r) $per[(string)($r['alb_via'] ?: '1')][] = ['art' => (int)$r['lin_art'], 'can' => (float)$r['lin_can']];
-    if (!$per) throw new RuntimeException('El ' . date('d/m/Y', strtotime($de)) . ' no hay comanda.');
-    $n = 0; foreach ($per as $v => $ls) { comt_guardar($pd, $tie, $fec, (string)$v, $ls); $n += count($ls); }
-    return $n;
 }
 /** Preu de l'article per al client (com alb_preu_article de l'Oficina). */
 function albt_preu(PDO $pd, int $art, array $cli): ?array {

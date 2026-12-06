@@ -34,6 +34,8 @@ foreach ($tiles as &$tl) {
     if (!term_pot_tancar() && in_array($tl[2], ['cerrar.php', 'torn.php', 'torn.php?m=tancar'], true)) { $tl[2] = null; $tl[4] = "Aquest terminal fa servir el Z del terminal mare (Sense Tancament de Caixa, 1 Z): la caixa es tanca des del terminal mare.\nPer tancar-la des d'aquí: " . (term_oficina() !== '' ? "a l'Oficina, Empresa › Terminal, marcar aquest terminal com a «Terminal mare» (o treure-li «Sense tancament de caixa (1 Z)»)." : "Funcions › GESTIO › Terminals, treure la marca «Sense Tancament de Caixa (1 Z)» d'aquest terminal (o fer-lo terminal mare)."); }
 }
 unset($tl);
+// 4.18 (l'usuari: «previsió = comanda»): amb l'Oficina, un sol botó fa la previsió / comanda (la mateixa proposta que Vendes)
+if (previsio_oficina()) $tiles = array_values(array_filter(array_map(fn($x) => is_array($x) && $x[2] === 'previsio.php' ? ['PREVISIÓ / COMANDA', '🧺', 'previsio.php?m=com', 33] : $x, $tiles), fn($x) => !is_array($x) || $x[0] !== 'COMANDA OFICINA'));
 ?>
 <?= MENU_CSS ?>
 <?php // Sin línea de arriba: la llave maestra sale en una ventana al tocar un botón sin permiso (o si hay un aviso)

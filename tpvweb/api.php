@@ -1592,20 +1592,28 @@ if ($a === 'plan_generar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     json_out(['ok' => true, 'r' => $out]);
 }
 // ---------- 2.98: COMANDA OFICINA (previsio.php?m=com): comandes de venda a l'Oficina (comcab / comlin), al client equivalent de la botiga ----------
-if (in_array($a, ['com', 'com_guardar', 'com_copiar'], true)) {
+// 4.18 (l'usuari: «la proposta de previsió ha de ser el mateix a la botiga que a l'Oficina»): el càlcul i el desat són els de l'Oficina (erpweb/inc/previsio_com.php)
+if (in_array($a, ['com', 'com_guardar'], true)) {
     if (empty($_SESSION['func']) || !puede(33)) json_out(['error' => 'Sin permiso.'], 403);
     $B = base_empresa(); if ($B === '' || !nombre_base_ok($B)) json_out(['error' => 'Esta tienda no trabaja con la Oficina: no se pueden hacer comandas.'], 400);
     $tie = (int)($_SESSION['tienda_cod'] ?? 0); if ($tie < 1) json_out(['error' => 'No se sabe qué tienda es esta.'], 400);
     $in = $_SERVER['REQUEST_METHOD'] === 'POST' ? (csrf_check() ?? (json_decode(file_get_contents('php://input'), true) ?: [])) : [];
     $fec = (string)($in['fec'] ?? $_GET['fec'] ?? ''); $via = substr(preg_replace('/\D/', '', (string)($in['via'] ?? $_GET['via'] ?? '1')), 0, 1) ?: '1';
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) json_out(['error' => 'Fecha no válida.'], 400);
-    require_once __DIR__ . '/inc/albara_tpv.php';
+    $tip = (string)($in['tip'] ?? $_GET['tip'] ?? '') === 'R' ? 'R' : 'P';   // P producció (per dia) · R revenda (per setmana)
+    require_once dirname(__DIR__) . '/erpweb/inc/previsio_com.php';
     try {
-        $pd = pdo_mysql($B); comt_taula($pd);
-        if ($a === 'com') json_out(comt_cargar($pd, $tie, $fec, $via));
+        $pd = pdo_mysql($B); prv_taules($pd); comt_taula($pd);
+        if ($a === 'com') {
+            $fc = dirname(__DIR__) . '/erpweb/config.local.php'; $emp = is_file($fc) ? (string)(((array)(include $fc))['empresa'] ?? '1') : '1';   // l'empresa de l'Oficina (mesos de la proposta)
+            json_out(prv_carregar($pd, $emp, $tie, $fec, $via, $tip) + ['eq' => (object)prv_equiv($pd)]);
+        }
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'POST'], 405);
-        if ($a === 'com_guardar') { $r = comt_guardar($pd, $tie, $fec, $via, (array)($in['lineas'] ?? [])); registre_tpv('comanda_oficina', $fec . ' V' . $via . ' · ' . ($r['num'] ?? 'esborrada') . ' · ' . number_format((float)$r['total'], 2, ',', '.'), (int)($_SESSION['func_caj'] ?? 0)); json_out(['ok' => true] + $r); }
-        if ($a === 'com_copiar') { $de = (string)($in['de'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $de)) json_out(['error' => 'Fecha no válida.'], 400); json_out(['ok' => true, 'n' => comt_copiar($pd, $tie, $fec, $de)]); }
+        $caj = (int)($_SESSION['func_caj'] ?? 0); $ls = (array)($in['l'] ?? []);
+        if (!$ls) { prv_esborrar($pd, $tie, $fec, $via, $tip, 'T'); $r = ['num' => null, 'total' => 0]; }   // tiquet buit: fora la comanda
+        else $r = prv_desar($pd, $tie, $fec, $via, $tip, $ls, trim((string)(q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [$caj])['g_des'] ?? '')) ?: 'Botiga ' . $tie, 'T', !empty($in['nou']));
+        registre_tpv('comanda_oficina', $fec . ' V' . $via . ' · ' . ($r['num'] ?? 'esborrada') . ' · ' . number_format((float)$r['total'], 2, ',', '.'), $caj);
+        json_out(['ok' => true, 'num' => $r['num'], 'total' => $r['total']]);
     } catch (RuntimeException $e) { json_out(['error' => $e->getMessage()], 400); }
       catch (Throwable $e) { error_log('tpvweb comanda oficina: ' . $e->getMessage()); json_out(['error' => 'No se pudo: ' . err_msg($e)], 500); }
 }
