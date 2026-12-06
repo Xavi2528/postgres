@@ -577,6 +577,11 @@ function marc_fi(): void {
   document.addEventListener("click", function (ev) { var a = ev.target.closest("#busuari, #tancar, a[href=\"salir.php\"]");
     if (!a || !document.body.classList.contains("obert") || a.dataset.forca) return;
     ev.preventDefault(); ev.stopImmediatePropagation(); window.erpPregunta(msg, true); }, true);
+  // 2.461 (l\'usuari): amb una comanda, un albarà o una factura de venda oberts, els menús no es poden tocar fins que se\'n surt
+  var msgDoc = ' . json_encode(t('Primer surt del document (Sortir o Esc). Mentre hi ets, només es treballa a les línies.')) . ';
+  ["click", "pointerdown", "mousedown"].forEach(function (tp) { document.addEventListener(tp, function (ev) {
+    if (!document.body.classList.contains("docobert") || !ev.target.closest("nav.menus, nav.dmenus")) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); if (tp === "click") window.erpPregunta(msgDoc, true); }, true); });
   if (b) b.addEventListener("click", function () { if (document.body.classList.contains("obert")) return;
     window.erpPregunta(b.dataset.preg).then(function (si) { if (!si) return; try { top.__deixaSortir(); } catch (e) {} top.location.href = "salir.php"; }); }); })();</script>';
     // 2.410: avís verd d'encàrrecs web nous (cada 30 s); clic → es veuen, queden mirats i s'obre el Llistat d'Encàrrecs

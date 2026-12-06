@@ -167,6 +167,9 @@
       var pag = u.pathname.split('/').pop();
       // Amb una pantalla oberta (Articles, Albarans...), la finestra tapa la barra d'icones: només queda la línia de menús (com FACWIN)
       document.body.classList.toggle('obert', pag !== 'inici.php' && pag !== '');
+      // 2.461 (l'usuari: «cuando estamos en las líneas de albarán, solo están activas las líneas; del menú no se puede tocar nada hasta que salgamos»):
+      // amb una Comanda, un Albarà o una Factura de venda oberts, els menús de dalt queden apagats fins que se'n surt (Sortir o Esc)
+      document.body.classList.toggle('docobert', /^(albara|comanda|factura)\.php$/.test(pag));
       document.querySelectorAll('.drop a.op').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href').split('?')[0] === pag); });
       cerrarMenus();
       d.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cerrarMenus(); });

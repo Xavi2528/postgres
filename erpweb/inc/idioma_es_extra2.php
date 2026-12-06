@@ -995,5 +995,6 @@ return [
     // 2.455: calendari de les dates (Empresa)
     'Calendari de les dates' => 'Calendario de las fechas', 'Gran' => 'Grande', 'Gran amb dos mesos' => 'Grande con dos meses',
     'Molt gran, al mig de la pantalla' => 'Muy grande, en medio de la pantalla', 'Petit (el del navegador)' => 'Pequeño (el del navegador)',
-    'Prova-ho' => 'Pruébalo', 'Les dates també es poden escriure: dd/mm/aa (per exemple 3/1/27).' => 'Las fechas también se pueden escribir: dd/mm/aa (por ejemplo 3/1/27).',
+    'Prova-ho' => 'Pruébalo',
+    'Primer surt del document (Sortir o Esc). Mentre hi ets, només es treballa a les línies.' => 'Primero sal del documento (Sortir o Esc). Mientras estás en él, solo se trabaja en las líneas.', 'Les dates també es poden escriure: dd/mm/aa (per exemple 3/1/27).' => 'Las fechas también se pueden escribir: dd/mm/aa (por ejemplo 3/1/27).',
 ];
