@@ -233,7 +233,7 @@ if (!$bloc) echo $fila(count($linMa), []);
      . $caixa('I.V.A.', $col['iva']) . $caixa('R. Equiv.', $col['req']) . '<div class="tcaixa gran"><b>' . h(t('Total')) . '</b><div>' . $m($cab['alb_pts'] ?? 0) . '</div></div></div>';
   if (!$nou && $albs) echo '<p class="mut">' . h(t('Albarans')) . ': ' . implode(', ', array_map(fn($a) => $bloc ? h($a['alb_serie'] . '-' . $a['alb_num'])   // comptabilitzada: sense enllaç
       : '<a href="albara.php?k=' . h(rawurlencode($a['alb_clave'])) . '&amp;fac=' . h(rawurlencode($k)) . '" title="' . h(t('Modificar l\'albarà: en desar-lo es torna a la factura i es recalcula')) . '">' . h($a['alb_serie'] . '-' . $a['alb_num']) . '</a>', $albs)) . '</p>';
-endif; ?>
+?>
 </form>
 <script src="assets/factura.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <?php finestra_fi(); foot();
