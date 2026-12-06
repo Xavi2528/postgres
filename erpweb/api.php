@@ -40,7 +40,8 @@ try {
             json_out(['ok' => 1, 'files' => $r]);
         case 'albara_linies':     // albarà: línies d'un albarà (per copiar-les) · 1.60: &d=com, d'una comanda (&preus=com: amb els preus de la comanda)
             $tl = ($_GET['d'] ?? '') === 'com' ? 'comlin' : 'alblin';
-            $r = q("SELECT lin_art art, lin_des des, lin_can can, lin_pre pre, lin_iva iva, lin_dto dto, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod`
+            // 2.460: també Caixa i Env. (lin_uni, lin_en1): sense, en una línia copiada escriure la Caixa no feia la quantitat ni recalculava
+            $r = q("SELECT lin_art art, lin_des des, lin_can can, lin_pre pre, lin_iva iva, lin_dto dto, lin_artp artp, lin_alm alm, lin_cfab cfab, lin_mod `mod`, lin_uni uni, lin_en1 en1
                     FROM `$tl` WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num", [any_actual(), (string)($_GET['k'] ?? '')]);
             // Preus de la tarifa ACTUAL del client (no els de l'albarà copiat), amb l'IVA i el dte d'ara
             require_once __DIR__ . '/inc/albara.php';
@@ -49,6 +50,7 @@ try {
                 if (!(int)$l['art']) continue;
                 $a = alb_preu_article((int)$l['art'], $cli);
                 if ($a && !$preusDoc) { $l['pre'] = $a['pre']; $l['iva'] = $a['iva']; $l['dto'] = $a['dto']; $l['des'] = $l['des'] ?: $a['des']; }
+                if ($a && !(float)($l['en1'] ?? 0) && $a['env']) $l['en1'] = $a['env'];   // 2.460: l'envàs de l'article si la línia no en tenia
                 elseif (!$a) $l['noart'] = 1;                                // l'article ja no existeix: la línia surt en vermell
             }
             unset($l);

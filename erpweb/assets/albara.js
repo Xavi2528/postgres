@@ -184,6 +184,7 @@
       afegeixFila(); var tr = tbody.lastElementChild; if (!primera) primera = tr;
       fixa(tr, 'art', l.art); fixa(tr, 'des', l.des); fixa(tr, 'can', l.can == null ? '' : fix(num(l.can), 3)); fixa(tr, 'pre', fix(num(l.pre), 2));
       if (l.noart) { tr.classList.add('noexist'); tr.title = form.dataset.msgNoart || ''; }
+      fixa(tr, 'uni', num(l.uni) ? fix(num(l.uni), 0) : ''); fixa(tr, 'en1', num(l.en1) ? fix(num(l.en1), 2) : '');   // 2.460: Caixa i Env.
       fixa(tr, 'iva', l.iva == null ? '' : +l.iva); fixa(tr, 'dto', num(l.dto) ? fix(num(l.dto), 2) : ''); fixa(tr, 'artp', l.artp); fixa(tr, 'alm', l.alm); fixa(tr, 'cfab', l.cfab); fixa(tr, 'mod', l.mod);
       recalcula(tr);
     });
@@ -266,7 +267,7 @@
   // Enter a Quantitat (o Devol., Preu, Dte) → es calcula la línia i es baixa a la MATEIXA columna de la línia següent.
   // Si la següent és la línia buida del final (o no n'hi ha), es va al seu codi per escriure un article nou. Esc surt, com sempre.
   tbody.addEventListener('keydown', function (ev) {
-    var i = ev.target, m = /\b(can|dev|pre|dto)\b/.exec(i.className);
+    var i = ev.target, m = /\b(uni|en1|can|dev|pre|dto)\b/.exec(i.className);   // 2.460: també Caixa i Env.
     if (ev.key !== 'Enter' || ev.ctrlKey || ev.altKey || i.readOnly || !m) return;
     var tr = i.closest('tr'); if (!tr) return;
     ev.preventDefault(); ev.stopPropagation();

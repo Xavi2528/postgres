@@ -103,7 +103,7 @@
       ev.preventDefault(); ev.stopPropagation(); pregunta(form.dataset.msgNocodi, true).then(function () { i.focus(); }); return; }
     // 2.458 (com als albarans): Enter a Quantitat / Devol. / Preu / Dte → es calcula i es baixa a la mateixa columna de la línia següent;
     // si la següent és la buida del final (o no n'hi ha), al seu codi
-    var mc = /\b(can|dev|pre|dto)\b/.exec(i.className);
+    var mc = /\b(uni|en1|can|dev|pre|dto)\b/.exec(i.className);   // 2.460: també Caixa i Env.
     if (ev.key === 'Enter' && mc && !i.readOnly && !ev.ctrlKey && !ev.altKey) {
       var t0 = i.closest('tr'); if (!t0) return; ev.preventDefault(); ev.stopPropagation(); recalcula(t0);
       var dn = t0.nextElementSibling; if (!dn) { if (buida(t0)) { enfoca(t0); return; } dn = afegeix(); }
