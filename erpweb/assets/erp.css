@@ -851,6 +851,10 @@ body.dtancat .dlat{display:none}
 .dpanel hr{border:0;border-top:1px solid #e2e7ee;margin:5px 0}
 .dpanel .dsub{margin:4px 0 4px 8px;padding-left:8px;border-left:3px solid #d6e2f0}
 .dpanel .dsubt{display:block;font-weight:700;font-size:14px;padding:4px 2px;color:#000}
+/* 2.518: els submenús, amagats fins que s'hi passa per sobre o es toquen (com al disseny normal); buscant, es veuen */
+body:not(.dbusca) .dpanel .dsub:not(:hover):not(:focus-within)>:not(.dsubt){display:none}
+.dpanel .dsubt{cursor:pointer;border-radius:6px;outline:none}.dpanel .dsubt::after{content:'›';float:right;font-size:18px;line-height:1;padding-right:8px}
+.dpanel .dsub:hover>.dsubt,.dpanel .dsub:focus-within>.dsubt{background:#e8eff8}
 body.dbusca .dpanel hr,body.dbusca .dpanel h3{display:none}
 body.dbusca .dpanel .dsub:not(:has(.op:not(.dno))){display:none}
 .dres{color:var(--mut);padding:8px}

@@ -427,7 +427,7 @@ function columna_ops(array $ops, string $actual): void {
         if ($o === '-') { echo '<hr>'; continue; }
         if (($o[3] ?? '') === 'amagat') continue;
         [$t, $pg] = $o;
-        if (is_array($pg)) { echo '<div class="dsub"><span class="dsubt">' . h(t($t)) . '</span>'; columna_ops($pg, $actual); echo '</div>'; continue; }
+        if (is_array($pg)) { echo '<div class="dsub"><span class="dsubt" tabindex="0">' . h(t($t)) . '</span>'; columna_ops($pg, $actual); echo '</div>'; continue; }
         if ($pg && !pot_entrar($pg)) { echo '<span class="op off nega" title="' . h(t('Sense permís')) . '">' . h(t($t)) . '</span>'; continue; }
         echo $pg ? '<a class="op' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '"' . (str_ends_with($pg, 'salir.php') ? ' target="_top"' : ' target="pantalla"') . '>' . h(t($t)) . '</a>'
                  : '<span class="op off" title="' . h(t('Encara no està fet')) . '">' . h(t($t)) . '</span>';
