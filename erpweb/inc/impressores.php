@@ -76,6 +76,20 @@ function imp_agents(): array {
     return $l;
 }
 
+/** 2.465 (l'usuari: «las impresoras: solo puede ver las que tiene el propio terminal, de los otros terminales nada»):
+ *  dels ordinadors amb impressores, només el del terminal $ter (el seu nom d'ordinador: em_agpc o em_pc = imp_agent.pc o .nom).
+ *  També es deixen els que ja té assignats aquest terminal ($mantenir: ids), perquè no es perdin. $ter = 0 (Tots els aparells): tots. */
+function imp_agents_de_ter(array $agents, int $ter, array $mantenir = []): array {
+    if ($ter <= 0) return $agents;
+    $noms = [];
+    try { $t = q1('SELECT * FROM terminal WHERE em_ter = ?', [$ter]);
+          foreach (['em_agpc', 'em_pc'] as $c) { $v = strtoupper(trim((string)($t[$c] ?? ''))); if ($v !== '') $noms[$v] = 1; } } catch (Throwable $e) {}
+    $mant = array_flip(array_map('intval', $mantenir));
+    return array_filter($agents, function ($a, $id) use ($noms, $mant) {
+        return isset($mant[(int)$id]) || isset($noms[strtoupper(trim((string)($a['pc'] ?? '')))]) || isset($noms[strtoupper(trim((string)($a['nom'] ?? '')))]);
+    }, ARRAY_FILTER_USE_BOTH);
+}
+
 /** El terminal d'aquest aparell (la galeta tpv_disp), o 0. */
 function imp_terminal_aparell(): int {
     $k = (string)($_COOKIE['tpv_disp'] ?? ''); if (!preg_match('/^[a-f0-9]{32}$/', $k)) return 0;

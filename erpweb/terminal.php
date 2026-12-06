@@ -547,6 +547,7 @@ if ($tImp):
         require_once __DIR__ . '/inc/impressores.php'; imp_taules();
         $iAg = imp_agents(); $iAs = [];
         foreach (q('SELECT * FROM imp_assign WHERE ter IN (0, ?)', [$tImp]) as $r) $iAs[(int)$r['ter']][$r['doc']] = $r;
+        $iAg = imp_agents_de_ter($iAg, $tImp, array_map(fn($r) => (int)$r['agent'], $iAs[$tImp] ?? []));   // 2.465: només les del seu ordinador
         $iPg = []; if (!empty($f['em_tpv'])) $iPg[] = 'TPV'; if (!empty($f['em_ofi'])) $iPg[] = 'OFI'; if (!empty($f['em_obr']) || (int)($f['em_pan'] ?? 0) > 0) $iPg[] = 'OBR';
         if (!$iPg) $iPg = array_keys(IMP_PROGRAMES);
     } catch (Throwable $e) { error_log('erpweb terminal impressores: ' . $e->getMessage()); $iAg = null; }

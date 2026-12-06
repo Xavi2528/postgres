@@ -79,7 +79,8 @@ $tNom = function (int $n) use ($terms): string {
     $us = []; if (!empty($x['em_tpv'])) $us[] = t('Botiga') . ' ' . (int)$x['em_tie']; if (!empty($x['em_ofi'])) $us[] = t('Oficina'); if (!empty($x['em_obr']) || (int)($x['em_pan'] ?? 0) > 0) $us[] = t('Obrador');
     return $n . ' · ' . trim((string)$x['em_des']) . ($us ? ' (' . implode(', ', $us) . ')' : '');
 };
-$opImps = fn(?array $sel, bool $herencia, ?array $heretat): string => imp_opcions($agents, $sel, $herencia, $heretat);   // 2.154: a inc/impressores.php (també la fa servir terminal.php)
+$agTer = imp_agents_de_ter($agents, $ter, array_map(fn($r) => (int)$r['agent'], $assig[$ter] ?? []));   // 2.465: amb un aparell triat, només les del seu ordinador
+$opImps = fn(?array $sel, bool $herencia, ?array $heretat): string => imp_opcions($agTer, $sel, $herencia, $heretat);   // 2.154: a inc/impressores.php (també la fa servir terminal.php)
 $estats = ['P' => ['⏳', t('A la cua')], 'I' => ['🖨️', t('Imprimint')], 'F' => ['✔', t('Imprès')], 'E' => ['✗', t('Error')]];
 
 head('Impressores');
