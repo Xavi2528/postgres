@@ -1,5 +1,5 @@
 <?php
-// Informe Z (com FACWIN InformeZ, opció 1): per cada botiga, una línia per Z amb els tiquets i el total (tpv_tot + tpv_tmon) dels
+// Informe Z (com FACWIN InformeZ, opció 1): per cada botiga, una línia per Z amb els tiquets i el total (tic_tot + tpv_tmon) dels
 // tiquets de les dates triades. La data és la del tancament de la Z (t24cie.num_fec) i la columna del costat, num_pend (com FACWIN).
 // Opcions: dia = una línia per data i Z (data del tiquet) · sub = subtotal per dia · term = sota cada Z, el que ha fet cada terminal (t21lin).
 require __DIR__ . '/inc/app.php';
@@ -23,7 +23,7 @@ try {
     // 2.347 (l'usuari): filtre de torn (t21cab.tpv_tur): només els tiquets d'aquest torn
     if ($tur > 0) { $w .= ' AND h.tpv_tur = ?'; $p[] = $tur; }
     $rs = q('SELECT x.*, c.num_fec, c.num_pend FROM (SELECT h.tienda, h.`any`, h.tpv_z, ' . ($perDia ? 'h.tpv_fec' : 'MAX(h.tpv_fec)') . ' tpv_fec, COUNT(h.tpv_doc) n,
-                    SUM(COALESCE(h.tpv_tot,0) + COALESCE(h.tpv_tmon,0)) imp FROM t21cab h WHERE ' . $w . '
+                    SUM(' . tic_tot('h.') . ' + COALESCE(h.tpv_tmon,0)) imp FROM t21cab h WHERE ' . $w . '
                     GROUP BY h.tienda, h.`any`, h.tpv_z' . ($perDia ? ', h.tpv_fec' : '') . ') x
              LEFT JOIN t24cie c ON c.tienda = x.tienda AND c.`any` = x.`any` AND c.num_z = x.tpv_z', $p);
     foreach ($rs as &$r) {

@@ -71,7 +71,7 @@ try {
     foreach (q('SELECT em_cod, em_nom FROM t49ten') as $r) if (trim((string)$r['em_nom']) !== '') $bots[(int)$r['em_cod']] = trim((string)$r['em_nom']);
     ksort($bots);
     $w = 'tpv_fec BETWEEN ? AND ?'; $p = [$des, $fin]; if ($tieF) { $w .= ' AND tienda = ?'; $p[] = $tieF; }
-    foreach (q("SELECT tienda, `any`, tpv_z z, MIN(tpv_fec) fec, COUNT(*) tic, SUM(tpv_tot) tot FROM t21cab WHERE $w GROUP BY tienda, `any`, tpv_z", $p) as $r)
+    foreach (q("SELECT tienda, `any`, tpv_z z, MIN(tpv_fec) fec, COUNT(*) tic, SUM(" . tic_tot() . ") tot FROM t21cab WHERE $w GROUP BY tienda, `any`, tpv_z", $p) as $r)
         $zs[$r['tienda'] . '|' . $r['any'] . '|' . (int)$r['z']] = ['tie' => (int)$r['tienda'], 'any' => (int)$r['any'], 'z' => (int)$r['z'], 'fec' => $r['fec'], 'hor' => '', 'tic' => (int)$r['tic'], 'tot' => (float)$r['tot'], 'cie' => false];
     $w = 'num_fec BETWEEN ? AND ?'; $p = [$des, $fin]; if ($tieF) { $w .= ' AND tienda = ?'; $p[] = $tieF; }
     foreach (q("SELECT tienda, `any`, num_z z, num_fec fec, num_hor hor, tic_tot tot FROM t24cie WHERE $w", $p) as $r) {

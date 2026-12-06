@@ -100,7 +100,7 @@ try {
     // ============ HORARI ============
     case 'hor': case 'horset':
         $int = in_array((int)($g['int'] ?? 60), [15, 30, 60], true) ? (int)$g['int'] : 60;
-        $rs = q('SELECT tpv_fec f, tpv_hor h, COALESCE(tpv_tot,0) t FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ?', [$des, $fin]);
+        $rs = q('SELECT tpv_fec f, tpv_hor h, ' . tic_tot() . ' t FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ?', [$des, $fin]);
         $franja = function (string $h) use ($int): ?int { if (!preg_match('/^(\d{1,2}):(\d{2})/', $h, $m)) return null; $mi = (int)$m[1] * 60 + (int)$m[2]; return intdiv($mi, $int) * $int; };
         $hm = fn(int $m) => sprintf('%02d:%02d', intdiv($m, 60) % 24, $m % 60);
         $sub .= ' · ' . t('Interval') . ' ' . $int . ' min';
@@ -127,8 +127,8 @@ try {
     case 'caixa':
         $formes = []; foreach (q('SELECT tienda, g_cod, g_des FROM t41tip') as $r) $formes[(int)$r['tienda'] . '|' . (int)$r['g_cod']] = trim((string)$r['g_des']);
         $d = [];
-        foreach (q('SELECT tienda tie, tpv_fec f, tpv_cob cob, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t,
-                    SUM(GREATEST(LEAST(COALESCE(tpv_efe,0) - COALESCE(tpv_can,0), COALESCE(tpv_tot,0)), 0)) e
+        foreach (q('SELECT tienda tie, tpv_fec f, tpv_cob cob, COUNT(*) n, SUM(' . tic_tot() . ') t,
+                    SUM(GREATEST(LEAST(COALESCE(tpv_efe,0) - COALESCE(tpv_can,0), ' . tic_tot() . '), 0)) e
                     FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY tie, f, cob', [$des, $fin]) as $r) {
             $k = $r['f'] . '|' . (int)$r['tie']; $d[$k] ??= ['f' => (string)$r['f'], 'tie' => (int)$r['tie'], 'n' => 0, 'v' => 0.0, 'efe' => 0.0, 'alt' => 0.0, 'ent' => 0.0, 'sor' => 0.0];
             $d[$k]['n'] += (int)$r['n']; $d[$k]['v'] += (float)$r['t'];
@@ -195,7 +195,7 @@ try {
     case 'anual':
         $quant = !empty($g['tiq']); $anys = array_values(array_filter([$any, $any2]));
         $d = [];
-        foreach (q('SELECT tienda tie, YEAR(tpv_fec) y, MONTH(tpv_fec) m, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t FROM t21cab WHERE ' . $bw . ' AND YEAR(tpv_fec) IN (' . implode(',', $anys) . ') GROUP BY tie, y, m') as $r)
+        foreach (q('SELECT tienda tie, YEAR(tpv_fec) y, MONTH(tpv_fec) m, COUNT(*) n, SUM(' . tic_tot() . ') t FROM t21cab WHERE ' . $bw . ' AND YEAR(tpv_fec) IN (' . implode(',', $anys) . ') GROUP BY tie, y, m') as $r)
             $d[(int)$r['tie']][(int)$r['y']][(int)$r['m']] = $quant ? (float)$r['n'] : (float)$r['t'];
         ksort($d); $land = true;
         $hd = ['BOTIGA' => 40, 'ANY' => 12]; foreach (['GEN', 'FEB', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OCT', 'NOV', 'DES'] as $mn) $hd[$mn] = 0; $hd['TOTAL'] = 22;
@@ -227,17 +227,17 @@ try {
         $hd = ['QUANT.' => 18, 'DESCRIPCIÓ' => 0, 'PREU' => 22, 'IMPORT' => 24];
         $tt = 0.0;
         foreach ($cabs as $c) {
-            $tt += (float)$c['tpv_tot'];
+            $tt += $totC = tic_tot_fila($c);
             $files[] = $fila(['<td colspan="4">' . h($nomB((int)$c['tienda']) . ' · ' . t('Tiquet') . ' ' . $c['tpv_doc'] . ' (Z ' . $c['tpv_z'] . ') · ' . $dm((string)$c['tpv_fec']) . ' ' . $c['tpv_hor'] . ' · ' . trim((string)$c['tpv_nom'])) . '</td>'], 'lgrup');
             foreach ($lins[$c['tienda'] . '|' . $c['tpv_z'] . '|' . $c['tpv_doc']] ?? [] as $l) $files[] = $fila([$td($q3($l['tpv_can']), true), $td(trim((string)$l['tpv_des'])), $td($e2($l['tpv_pre']), true), $td($e2($l['tpv_imp']), true)]);
-            $files[] = $fila([$td(''), $td(t('Total tiquet')), $td(''), $td($e2($c['tpv_tot']), true)], 'lsub');
+            $files[] = $fila([$td(''), $td(t('Total tiquet')), $td(''), $td($e2($totC), true)], 'lsub');
         }
         if ($cabs) $files[] = $fila([$td(''), $td(count($cabs) . ' ' . t('tiquets') . (count($cabs) >= 1500 ? ' (' . t('màxim 1500: estreny les dates') . ')' : '')), $td(''), $td($e2($tt), true)], 'ltot');
         break;
 
     // ============ ESTADÍSTICA TIQUETS ============
     case 'esttiq':
-        $cs = q('SELECT tpv_fec f, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t, MAX(tpv_tot) mx, MIN(tpv_tot) mn FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY f ORDER BY f', [$des, $fin]);
+        $cs = q('SELECT tpv_fec f, COUNT(*) n, SUM(' . tic_tot() . ') t, MAX(' . tic_tot() . ') mx, MIN(' . tic_tot() . ') mn FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY f ORDER BY f', [$des, $fin]);
         $ls = []; foreach (q('SELECT tpv_fec f, COUNT(*) n, SUM(COALESCE(tpv_can,0)) q FROM t21lin WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY f', [$des, $fin]) as $r) $ls[(string)$r['f']] = $r;
         $hd = ['DATA' => 34, 'TIQUETS' => 18, 'IMPORT' => 24, 'MITJANA' => 20, 'MÀXIM' => 20, 'MÍNIM' => 20, 'LÍNIES/TIQ.' => 20, 'UNITATS/TIQ.' => 22];
         $land = true; $T = ['n' => 0, 't' => 0.0, 'mx' => null, 'mn' => null, 'l' => 0, 'q' => 0.0];
@@ -254,7 +254,7 @@ try {
 
     // ============ CAIXER/A ============
     case 'caixer':
-        $rs = q('SELECT tienda tie, tpv_cai c, MAX(tpv_nom) nom, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t, MIN(tpv_fec) f1, MAX(tpv_fec) f2 FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY tie, c ORDER BY tie, t DESC', [$des, $fin]);
+        $rs = q('SELECT tienda tie, tpv_cai c, MAX(tpv_nom) nom, COUNT(*) n, SUM(' . tic_tot() . ') t, MIN(tpv_fec) f1, MAX(tpv_fec) f2 FROM t21cab WHERE ' . $bw . ' AND tpv_fec BETWEEN ? AND ? GROUP BY tie, c ORDER BY tie, t DESC', [$des, $fin]);
         $tg = array_sum(array_map(fn($r) => (float)$r['t'], $rs)); $tn = 0;
         $hd = ['BOTIGA' => 40, 'CODI' => 14, 'CAIXER/A' => 0, 'TIQUETS' => 18, 'IMPORT' => 24, 'MITJANA' => 20, '%' => 16];
         foreach ($rs as $r) { $tn += (int)$r['n'];

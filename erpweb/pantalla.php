@@ -47,7 +47,7 @@ function pt_dades(): array {
     $ven = []; $nou = fn(int $t) => ['t' => $t, 'n' => pt_nomB($t), 'imp' => 0.0, 'tiq' => 0, 'ult' => '', 'ant' => 0.0];
     foreach (array_keys($bots) as $t) $ven[$t] = $nou($t);
     try {
-        foreach (q("SELECT tienda, COUNT(*) n, SUM(COALESCE(tpv_tot, 0)) t, TIME_FORMAT(MAX(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i:%s') u FROM t21cab WHERE tpv_fec = ? AND tienda > 0 GROUP BY tienda", [$dv]) as $r) {
+        foreach (q("SELECT tienda, COUNT(*) n, SUM(" . tic_tot() . ") t, TIME_FORMAT(MAX(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i:%s') u FROM t21cab WHERE tpv_fec = ? AND tienda > 0 GROUP BY tienda", [$dv]) as $r) {
             $t = (int)$r['tienda']; $ven[$t] ??= $nou($t);
             $ven[$t]['imp'] = (float)$r['t']; $ven[$t]['tiq'] = (int)$r['n']; $ven[$t]['ult'] = substr(trim((string)$r['u']), 0, 8);   // 2.341 (l'usuari): amb els segons
         }
@@ -57,7 +57,7 @@ function pt_dades(): array {
             $ts = time() - (int)$r['fa']; $ven[$t]['con'] = date(date('Y-m-d', $ts) === $avui ? 'H:i:s' : 'd/m H:i', $ts); $ven[$t]['off'] = (int)$r['fa'] > 90 ? 1 : 0; } }
         catch (Throwable $x) {}
         // mateix dia de la setmana passada (o la mitjana dels últims N), fins a la mateixa hora
-        foreach (q('SELECT tienda, tpv_hor h, COALESCE(tpv_tot, 0) t FROM t21cab WHERE tpv_fec IN (' . implode(',', array_fill(0, count($setsC), '?')) . ') AND tienda > 0', $setsC) as $r) {
+        foreach (q('SELECT tienda, tpv_hor h, ' . tic_tot() . ' t FROM t21cab WHERE tpv_fec IN (' . implode(',', array_fill(0, count($setsC), '?')) . ') AND tienda > 0', $setsC) as $r) {
             $t = (int)$r['tienda']; if (!isset($ven[$t])) continue;
             $m = pt_min((string)$r['h']); if ($m !== null && $m <= $ara) $ven[$t]['ant'] += (float)$r['t'] / $nComp;
         }
@@ -94,7 +94,7 @@ function pt_dades(): array {
     $tq = [];
     try {
         $w = 'tpv_fec = ? AND tienda > 0'; $p = [$dv]; if ($tTiq > 0) { $w .= ' AND tienda = ?'; $p[] = $tTiq; }
-        foreach (q("SELECT tienda, tpv_z z, tpv_doc d, tpv_hor h, tpv_nom c, COALESCE(tpv_tot, 0) t FROM t21cab WHERE $w ORDER BY CAST(TRIM(tpv_hor) AS TIME) DESC, tpv_doc DESC LIMIT 300", $p) as $r)
+        foreach (q("SELECT tienda, tpv_z z, tpv_doc d, tpv_hor h, tpv_nom c, " . tic_tot() . " t FROM t21cab WHERE $w ORDER BY CAST(TRIM(tpv_hor) AS TIME) DESC, tpv_doc DESC LIMIT 300", $p) as $r)
             $tq[] = ['k' => (int)$r['tienda'] . '|' . (int)$r['z'] . '|' . (int)$r['d'] . '|' . $dv, 'b' => pt_nomB((int)$r['tienda']), 'd' => (int)$r['d'], 'h' => substr(trim((string)$r['h']), 0, 8), 'c' => mb_substr(trim((string)$r['c']), 0, 16), 't' => pt_e2($r['t'])];
         // 2.350 (l'usuari: «cuando cierran la Z, es una línea después del último tiquet hecho, y la lista sigue»): cada Z tancada (t24cie)
         // surt com una línia just a sobre de l'últim tiquet d'aquella Z (la llista va de més nou a més vell); els tiquets nous queden a sobre
@@ -212,7 +212,7 @@ function pt_tiquet(string $k): array {
         $ls[] = ['d' => trim((string)$l['tpv_des']), 'q' => pt_q3($l['tpv_can']), 'p' => pt_e2($l['tpv_pre']), 'i' => pt_e2($l['tpv_imp'])];
     return ['ok' => 1, 'tit' => 'Tiquet ' . (int)$c['tpv_doc'], 'cap' => [
         ['Botiga', pt_nomB((int)$c['tienda'])], ['Dia i hora', date('d/m/Y', strtotime((string)$c['tpv_fec'])) . ' ' . substr(trim((string)$c['tpv_hor']), 0, 8) . ' · Z ' . (int)$c['tpv_z']], ['Caixer/a', trim((string)$c['tpv_nom'])],
-        ['Cobrament', $cob === '' ? 'Efectiu' : $cob], ['Entregat', pt_e2($c['tpv_efe'] ?? 0) . ' €'], ['Canvi', pt_e2($c['tpv_can'] ?? 0) . ' €'], ['TOTAL', pt_e2($c['tpv_tot']) . ' €']],
+        ['Cobrament', $cob === '' ? 'Efectiu' : $cob], ['Entregat', pt_e2($c['tpv_efe'] ?? 0) . ' €'], ['Canvi', pt_e2($c['tpv_can'] ?? 0) . ' €'], ['TOTAL', pt_e2(tic_tot_fila($c)) . ' €']],
         'hd' => ['Quant.', 'Descripció', 'Preu', 'Import'], 'ls' => array_map(fn($l) => [$l['q'], $l['d'], $l['p'], $l['i']], $ls)];
 }
 /** 2.350 (l'usuari: «si le damos a la línea Z, enseñará la Z entera con sus movimientos y descuadre si hay»): «botiga|any|z»,
@@ -222,7 +222,7 @@ function pt_zdies(string $k): array {
     if (!preg_match('/^(\d+)\|(\d+)\|(\d+)$/', $k, $m)) return ['error' => 'Z no vàlida.'];
     $id = [(int)$m[1], (int)$m[2], (int)$m[3]];
     $ls = []; $n = 0; $tot = 0.0;
-    foreach (q("SELECT tpv_fec f, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t, MIN(tpv_doc) d1, MAX(tpv_doc) d2, TIME_FORMAT(MIN(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i') h1, TIME_FORMAT(MAX(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i') h2
+    foreach (q("SELECT tpv_fec f, COUNT(*) n, SUM(" . tic_tot() . ") t, MIN(tpv_doc) d1, MAX(tpv_doc) d2, TIME_FORMAT(MIN(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i') h1, TIME_FORMAT(MAX(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i') h2
                 FROM t21cab WHERE tienda = ? AND `any` = ? AND tpv_z = ? GROUP BY tpv_fec ORDER BY tpv_fec", $id) as $r) {
         $dw = ['Dg', 'Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds'][(int)date('w', strtotime((string)$r['f']))];
         $ls[] = [(string)(int)$r['n'], $dw . ' ' . date('d/m/Y', strtotime((string)$r['f'])) . ' · nº ' . (int)$r['d1'] . ((int)$r['d2'] !== (int)$r['d1'] ? '–' . (int)$r['d2'] : ''), $r['h1'] . ((string)$r['h2'] !== (string)$r['h1'] ? '–' . $r['h2'] : ''), pt_e2($r['t'])];
@@ -246,7 +246,7 @@ function pt_z(string $k): array {
     if (!$c) return ['error' => 'Aquesta Z no està tancada.'];
     if ((string)$c['num_fec'] < date('Y-m-d', strtotime('-60 days'))) return ['error' => 'Z massa antiga.'];
     $ef = $c['tic_efe'] ?? null;
-    if ($ef === null) { try { $ef = q1('SELECT SUM(CASE WHEN COALESCE(tpv_efe,0) < COALESCE(tpv_tot,0) THEN GREATEST(COALESCE(tpv_efe,0),0) ELSE COALESCE(tpv_tot,0) END) e FROM t21cab WHERE tienda = ? AND `any` = ? AND tpv_z = ?', $id)['e'] ?? 0; } catch (Throwable $x) { $ef = 0; } }
+    if ($ef === null) { try { $ef = q1('SELECT SUM(CASE WHEN COALESCE(tpv_efe,0) < ' . tic_tot() . ' THEN GREATEST(COALESCE(tpv_efe,0),0) ELSE ' . tic_tot() . ' END) e FROM t21cab WHERE tienda = ? AND `any` = ? AND tpv_z = ?', $id)['e'] ?? 0; } catch (Throwable $x) { $ef = 0; } }
     $cai = ''; try { $cai = trim((string)(q1('SELECT g_des FROM trabajo WHERE g_cod = ?', [(int)$c['num_cai']])['g_des'] ?? '')); } catch (Throwable $x) {}
     $e = fn($x) => pt_e2($x) . ' €';
     $cap = [['Botiga', pt_nomB((int)$c['tienda'])], ['Tancada', date('d/m/Y', strtotime((string)$c['num_fec'])) . ' ' . substr(trim((string)$c['num_hor']), 0, 8)],

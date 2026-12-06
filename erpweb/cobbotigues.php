@@ -17,7 +17,7 @@ function botigues_cob(): array {
     return $o;
 }
 // Efectiu d'un tiquet (com resumen_z del tpvweb): si va donar menys que el total, només el que va donar
-const EFE = 'CASE WHEN COALESCE(h.tpv_efe,0) < COALESCE(h.tpv_tot,0) THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE COALESCE(h.tpv_tot,0) END';
+define('EFE', 'CASE WHEN COALESCE(h.tpv_efe,0) < ' . tic_tot('h.') . ' THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE ' . tic_tot('h.') . ' END');
 
 if ($api) {
     try {
@@ -30,10 +30,10 @@ if ($api) {
         if ($d2 < $d1) [$d1, $d2] = [$d2, $d1];
         if ((strtotime($d2) - strtotime($d1)) > 92 * 86400) json_out(['error' => t('Com a molt 3 mesos.')]);
         $mixt = !empty($_GET['mixt']);
-        $w = 'h.tpv_fec BETWEEN ? AND ? AND h.tpv_cob IS NOT NULL AND COALESCE(h.tpv_tot,0) > 0' . ($tda ? ' AND h.tienda = ?' : ' AND h.tienda > 0');
+        $w = 'h.tpv_fec BETWEEN ? AND ? AND h.tpv_cob IS NOT NULL AND ' . tic_tot('h.') . ' > 0' . ($tda ? ' AND h.tienda = ?' : ' AND h.tienda > 0');
         $p = $tda ? [$d1, $d2, $tda] : [$d1, $d2];
         $l = q('SELECT h.tienda t, h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom, h.tpv_cli cli, c.cli_nom clin, h.tpv_cob cob, p.g_des forma,
-                       COALESCE(h.tpv_tot,0) tot, ' . EFE . ' efe
+                       ' . tic_tot('h.') . ' tot, ' . EFE . ' efe
                 FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
                 LEFT JOIN (SELECT tienda, g_cod, MAX(g_des) g_des FROM t41tip GROUP BY tienda, g_cod) p ON p.tienda = h.tienda AND p.g_cod = h.tpv_cob
                 WHERE ' . $w . ($mixt ? ' HAVING efe > 0 AND efe < tot' : '') . ' ORDER BY h.tpv_fec, h.tienda, h.tpv_z, h.tpv_doc LIMIT 3000', $p);

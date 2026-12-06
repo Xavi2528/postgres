@@ -27,8 +27,7 @@ function grafic_anys(string $taula, int $cod, string $titol): string {
         $bot = $taula === 't21cab' ? [$cod] : []; if ($taula === 'albcab' && $cod > 0) $bot = array_map('intval', array_column(q('SELECT em_cod FROM t49ten WHERE em_cli = ? AND em_cod > 0', [$cod]), 'em_cod'));
         if ($bot) {
             if (!web_real()) { botiga_real_col(); $prv = array_map('intval', array_column(q('SELECT em_cod FROM t49ten WHERE COALESCE(em_real, 0) <> 1 AND em_cod IN (' . implode(',', $bot) . ')'), 'em_cod')); }
-            $t1 = q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 't21cab' AND column_name = 'tpv_tot1'") ? ' + COALESCE(tpv_tot1, 0)' : '';
-            $posa('t', q('SELECT YEAR(tpv_fec) a, MONTH(tpv_fec) m, SUM(COALESCE(tpv_tot, 0) + COALESCE(tpv_tmon, 0)' . $t1 . ') t FROM t21cab WHERE tienda IN (' . implode(',', $bot) . ') AND tpv_fec BETWEEN ? AND ? GROUP BY YEAR(tpv_fec), MONTH(tpv_fec)', [(any_actual() - 3) . '-01-01', any_actual() . '-12-31']));
+            $posa('t', q('SELECT YEAR(tpv_fec) a, MONTH(tpv_fec) m, SUM(' . tic_tot() . ' + COALESCE(tpv_tmon, 0)) t FROM t21cab WHERE tienda IN (' . implode(',', $bot) . ') AND tpv_fec BETWEEN ? AND ? GROUP BY YEAR(tpv_fec), MONTH(tpv_fec)', [(any_actual() - 3) . '-01-01', any_actual() . '-12-31']));
         }
         if ($taula === 'facmc') $posa('', q('SELECT `any` a, MONTH(alb_fec) m, SUM(alb_pts) t FROM facmc WHERE alb_cli = ? AND alb_fec IS NOT NULL GROUP BY `any`, MONTH(alb_fec)', [$cod]));
         if ($taula === 'albcab') {

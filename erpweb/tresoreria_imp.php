@@ -18,7 +18,7 @@ $titol = t($m === 'des' ? 'Informe Desquadrament' : 'Informe Tresoreria');
 $en = fn($x) => number_format((float)$x, 2, '.', ',');
 $e0 = fn($x) => ($x === null || abs((float)$x) < 0.005) ? '' : number_format((float)$x, 2, '.', ',');
 $dia = fn($d) => date('d/m/Y', strtotime($d)) . ' ' . t(['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'][(int)date('w', strtotime($d))]);
-const EFE_T = 'CASE WHEN COALESCE(h.tpv_efe,0) < COALESCE(h.tpv_tot,0) THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE COALESCE(h.tpv_tot,0) END';
+define('EFE_T', 'CASE WHEN COALESCE(h.tpv_efe,0) < ' . tic_tot('h.') . ' THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE ' . tic_tot('h.') . ' END');
 
 $err = ''; $zs = []; $noms = []; $movs = []; $efe = []; $treb = [];
 try {

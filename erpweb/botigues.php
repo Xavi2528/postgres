@@ -33,7 +33,7 @@ function botigues_obertes(): array {
 }
 // Efectiu que ha entrat a caixa per un tiquet (com el tpvweb: si ha pagat una part amb una altra forma, només l'efectiu)
 // (tiquet en negatiu amb forma = devolució: els diners surten pel moviment de sortida, el tiquet no toca l'efectiu; tpvweb 1.92)
-const EFE_TIC = 'CASE WHEN COALESCE(h.tpv_tot,0) < 0 AND h.tpv_cob IS NOT NULL THEN 0 WHEN COALESCE(h.tpv_efe,0) < COALESCE(h.tpv_tot,0) THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE COALESCE(h.tpv_tot,0) END';
+define('EFE_TIC', 'CASE WHEN ' . tic_tot('h.') . ' < 0 AND h.tpv_cob IS NOT NULL THEN 0 WHEN COALESCE(h.tpv_efe,0) < ' . tic_tot('h.') . ' THEN GREATEST(COALESCE(h.tpv_efe,0),0) ELSE ' . tic_tot('h.') . ' END');
 // Moviments que són el cobrament d'un tiquet amb targeta o una altra forma: no són efectiu de caixa
 const MOV_NO_EFE = "(COALESCE(m.g_pag,'') = 'T' OR (m.g_doc IS NOT NULL AND EXISTS (SELECT 1 FROM t41tip p WHERE p.tienda = m.tienda AND p.g_cod = m.g_cod AND p.g_cobt = 1)))";
 
@@ -84,7 +84,7 @@ if ($api) {
         // (la taula la crea el tpvweb amb el primer tiquet; si encara no hi és, no es mira). Per Z + nº + data: el nº de Z pot repetir-se d'un any a l'altre.
         $ambOff = false; try { q('SELECT ref FROM tpw_tic_uuid LIMIT 1'); $ambOff = true; } catch (Throwable $e) {}
         $tics = q('SELECT h.`any` y, h.tpv_z z, h.tpv_doc d, h.tpv_fec f, h.tpv_hor h, h.tpv_nom nom,
-                          COALESCE((SELECT MAX(l.tpv_term) FROM t21lin l WHERE l.tienda = h.tienda AND l.`any` = h.`any` AND l.tpv_z = h.tpv_z AND l.tpv_doc = h.tpv_doc), h.tpv_win) ter, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, COALESCE(h.tpv_tot,0) tot, ' . EFE_TIC . ' efe'
+                          COALESCE((SELECT MAX(l.tpv_term) FROM t21lin l WHERE l.tienda = h.tienda AND l.`any` = h.`any` AND l.tpv_z = h.tpv_z AND l.tpv_doc = h.tpv_doc), h.tpv_win) ter, h.tpv_cli cli, c.cli_nom clin, p.g_des cob, ' . tic_tot('h.') . ' tot, ' . EFE_TIC . ' efe'
                    . ($ambOff ? ', (SELECT MAX(u.ref) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `off`,
                           (SELECT MAX(u.creat) FROM tpw_tic_uuid u WHERE u.tienda = h.tienda AND u.tpv_z = h.tpv_z AND u.tpv_doc = h.tpv_doc AND u.ref IS NOT NULL AND DATE(u.fec_off) = h.tpv_fec) `offe`' : '') . '
                    FROM t21cab h LEFT JOIN t12cli c ON c.tienda = h.tienda AND c.cli_cod = h.tpv_cli
@@ -98,14 +98,14 @@ if ($api) {
             $cie = $sal ? null : q1('SELECT num_fec, num_hor, tic_zant, num_ape, tic_sal, tic_can, tic_cua, tot_cai FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tda, $y, $z]);
             $cab = $cie ?? $sal ?? [];
             $ini = round((float)($cab['tic_zant'] ?? 0), 2);
-            $v = q1('SELECT COUNT(*) n, SUM(COALESCE(h.tpv_tot,0) < 0) neg, MIN(h.tpv_fec) f1, MIN(h.tpv_hor) h1, COALESCE(SUM(COALESCE(h.tpv_tot,0)),0) tot, COALESCE(SUM(' . EFE_TIC . '),0) efe
+            $v = q1('SELECT COUNT(*) n, SUM(' . tic_tot('h.') . ' < 0) neg, MIN(h.tpv_fec) f1, MIN(h.tpv_hor) h1, COALESCE(SUM(' . tic_tot('h.') . '),0) tot, COALESCE(SUM(' . EFE_TIC . '),0) efe
                      FROM t21cab h WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ?', [$tda, $y, $z]);
             // suma de cada tipus de moviment de tresoreria de la Z; 'efe' = mou efectiu de caixa (entrada/sortida), si no, només informa (targeta, facturació...)
             $tipus = q('SELECT m.g_cod c, MAX(m.g_des) d, m.g_tip t, (m.g_tip IN (0,1) AND NOT ' . MOV_NO_EFE . ') efe, COUNT(*) n, SUM(COALESCE(m.g_imp,0)) i FROM t42mov m
                         WHERE m.tienda = ? AND m.`any` = ? AND m.g_numz = ? GROUP BY m.g_cod, m.g_tip, 4 ORDER BY m.g_cod, m.g_tip', [$tda, $y, $z]);
             $ent = 0.0; $sor = 0.0;
             foreach ($tipus as &$m) { $m['efe'] = (int)$m['efe']; $m['i'] = round((float)$m['i'], 2); if ($m['efe']) { if ((int)$m['t'] === 0) $ent += $m['i']; else $sor += $m['i']; } } unset($m);
-            $fiat = q1('SELECT COALESCE(SUM(COALESCE(h.tpv_tot,0) - ' . EFE_TIC . '),0) i FROM t21cab h WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ? AND h.tpv_cob = 1', [$tda, $y, $z]);
+            $fiat = q1('SELECT COALESCE(SUM(' . tic_tot('h.') . ' - ' . EFE_TIC . '),0) i FROM t21cab h WHERE h.tienda = ? AND h.`any` = ? AND h.tpv_z = ? AND h.tpv_cob = 1', [$tda, $y, $z]);
             $movs = q('SELECT m.g_hor h, m.g_des d, m.g_nom n, m.g_nomc c, m.g_nomj j, COALESCE(m.g_imp,0) i, m.g_tip t FROM t42mov m
                        WHERE m.tienda = ? AND m.`any` = ? AND m.g_numz = ? ORDER BY m.g_fec, m.g_hor', [$tda, $y, $z]);   // el detall, per desplegar
             $total = round($ini + (float)$v['efe'] + $ent - $sor, 2);

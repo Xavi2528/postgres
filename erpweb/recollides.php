@@ -28,7 +28,7 @@ function rc_moviments(array $c): array {
     $id = [(int)$c['tienda'], (int)$c['any'], (int)$c['num_z']];
     $e2 = fn($x) => number_format((float)$x, 2, ',', '.');
     $ef = $c['tic_efe'] ?? null;
-    if ($ef === null) { try { $ef = q1('SELECT SUM(CASE WHEN COALESCE(tpv_efe,0) < COALESCE(tpv_tot,0) THEN GREATEST(COALESCE(tpv_efe,0),0) ELSE COALESCE(tpv_tot,0) END) e FROM t21cab WHERE tienda = ? AND `any` = ? AND tpv_z = ?', $id)['e'] ?? 0; } catch (Throwable $x) { $ef = 0; } }
+    if ($ef === null) { try { $ef = q1('SELECT SUM(CASE WHEN COALESCE(tpv_efe,0) < ' . tic_tot() . ' THEN GREATEST(COALESCE(tpv_efe,0),0) ELSE ' . tic_tot() . ' END) e FROM t21cab WHERE tienda = ? AND `any` = ? AND tpv_z = ?', $id)['e'] ?? 0; } catch (Throwable $x) { $ef = 0; } }
     $cap = [[t('Tiquets'), (string)(int)$c['num_tic']], [t('Vendes'), $e2($c['tic_tot'])], [t('Saldo anterior'), '+ ' . $e2($c['tic_zant'])], [t('Efectiu'), '+ ' . $e2($ef)]];
     if ((float)($c['tic_cre'] ?? 0) != 0) $cap[] = [t('Crèdit'), $e2($c['tic_cre'])];
     if ((float)($c['tic_por'] ?? 0) != 0) $cap[] = [t('A compte'), $e2($c['tic_por'])];
