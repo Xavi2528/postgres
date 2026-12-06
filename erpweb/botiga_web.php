@@ -24,6 +24,27 @@ function bwp_diades(): array {
                   WHERE c.tipus IN ('D', 'O') AND (c.fec2 IS NULL OR c.fec2 >= CURDATE()) ORDER BY c.fec1, c.art_cod");
     } catch (Throwable $e) { error_log('erpweb botiga_web diades: ' . $e->getMessage()); return []; }
 }
+/** 2.503 (l'usuari: «que es pugui modificar el compost des d'aquí»): els articles de la diada (cen_t11artm), com Compost Caixa de la fitxa de l'article.
+ *  $rows: [['id' => '', 'art' => '', 'can' => '', 'x' => '1'?], …] */
+function bwp_compost_desar(int $cod, array $rows, string $nom): void {
+    $vistes = [];
+    foreach ($rows as $r) if (!empty($r['x']) && (int)($r['id'] ?? 0) > 0) ex('DELETE FROM cen_t11artm WHERE id = ? AND art_cod = ?', [(int)$r['id'], $cod]);
+    foreach ($rows as $r) {
+        if (!is_array($r) || !empty($r['x'])) continue;
+        $id = (int)($r['id'] ?? 0); $art = trim((string)($r['art'] ?? '')); $can = trim(str_replace(',', '.', (string)($r['can'] ?? '')));
+        if ($art === '') { if ($id > 0) ex('DELETE FROM cen_t11artm WHERE id = ? AND art_cod = ?', [$id, $cod]); continue; }
+        if (!ctype_digit($art)) throw new RuntimeException("$nom: el codi d'article «$art» no és un número.");
+        $a = (int)$art; if ($a === $cod) throw new RuntimeException("$nom: la diada no pot ser un dels seus articles.");
+        if ($can !== '' && (!is_numeric($can) || (float)$can < 0)) throw new RuntimeException("$nom: la quantitat de l'article $a no és correcta.");
+        $x = q1('SELECT art_des FROM articles WHERE art_cod = ?', [$a]);
+        if (!$x && $id > 0) $x = q1('SELECT art_des FROM cen_t11artm WHERE id = ? AND art_cod = ? AND art_codm = ?', [$id, $cod, $a]);
+        if (!$x) throw new RuntimeException("$nom: l'article $a no existeix.");
+        if (isset($vistes[$a])) throw new RuntimeException("$nom: l'article $a surt dues vegades."); $vistes[$a] = 1;
+        $vals = [$a, mb_substr((string)$x['art_des'], 0, 25), $can === '' ? 0 : round((float)$can, 3)];
+        if ($id > 0) ex('UPDATE cen_t11artm SET art_codm = ?, art_des = ?, art_can = ? WHERE id = ? AND art_cod = ?', array_merge($vals, [$id, $cod]));
+        else ex('INSERT INTO cen_t11artm (art_cod, art_codm, art_des, art_can) VALUES (?, ?, ?, ?)', array_merge([$cod], $vals));
+    }
+}
 /** Valida i desa una diada / oferta (les mateixes normes que Articles › Compost Caixa › Control de quantitat). */
 function bwp_diada_desar(int $cod, array $p, string $nom): void {
     $tip = in_array($p['tip'] ?? '', ['D', 'O'], true) ? (string)$p['tip'] : 'D';
@@ -141,9 +162,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             }
             $pdo = db(); $pdo->beginTransaction();
             try {
+                $cmPost = (array)($_POST['cm'] ?? []);
                 foreach ($dpost as $cod => $p) {
                     $cod = (int)$cod; if ($cod <= 0 || !is_array($p)) continue;
                     $ra = q1('SELECT art_des FROM articles WHERE art_cod = ?', [$cod]);
+                    // 2.503: primer els articles de la diada (la diada «A la web» n'ha de tenir)
+                    $rows = $cmPost[$cod === $nouArt ? 'nou' : (string)$cod] ?? null;
+                    if (is_array($rows)) bwp_compost_desar($cod, $rows, $cod . ' ' . trim((string)($ra['art_des'] ?? '')));
                     bwp_diada_desar($cod, $p, $cod . ' ' . trim((string)($ra['art_des'] ?? '')));
                 }
                 bw_conf_desar(['actiu' => !empty($_POST['actiu']) ? '1' : '0', 'titol' => mb_substr(trim((string)($_POST['titol'] ?? '')), 0, 60), 'text' => mb_substr(trim((string)($_POST['text'] ?? '')), 0, 600),
@@ -173,13 +198,15 @@ $tri = array_values(array_filter($tri, fn($b) => isset($totes[$b])));
 $gr = []; foreach (bw_grups() as $g) $gr[$g['id']] = $g;
 $noms = []; try { foreach (q('SELECT a.art_cod, a.art_des FROM web_art w JOIN articles a ON a.art_cod = w.art_cod') as $r) $noms[(int)$r['art_cod']] = trim((string)$r['art_des']); } catch (Throwable $e) {}
 $encs = [];
-try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc ORDER BY w.id DESC LIMIT 100"); } catch (Throwable $e) {}
+try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc ORDER BY e.tpv_fec IS NULL, e.tpv_fec, e.tpv_hor, w.id LIMIT 3000"); }   // 2.503 (l'usuari: «es veuen tots per ordre de data») catch (Throwable $e) {}
 // 2.491: encàrrecs que el client no va acabar (15 minuts o Sortir)
 // 2.494: fitxes dels clients de la web (un per telèfon)
 $clis = []; try { $clis = q('SELECT * FROM web_cli ORDER BY ultim DESC LIMIT 300'); } catch (Throwable $e) {}
 $falls = []; try { $falls = q('SELECT * FROM web_fall ORDER BY id DESC LIMIT 100'); } catch (Throwable $e) {}
 $host = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs';
 $diades = bwp_diades();
+// 2.503: els articles (compost) de cada diada, per editar-los a la seva fitxa
+$comp = []; if ($diades) { try { foreach (q('SELECT m.id, m.art_cod, m.art_codm, m.art_can, COALESCE(a.art_des, m.art_des) des FROM cen_t11artm m LEFT JOIN articles a ON a.art_cod = m.art_codm WHERE m.art_cod IN (' . implode(',', array_map(fn($x) => (int)$x['art_cod'], $diades)) . ') ORDER BY m.id') as $r) $comp[(int)$r['art_cod']][] = $r; } catch (Throwable $e) { error_log('erpweb botiga_web compost: ' . $e->getMessage()); } }
 // 2.424 (l'usuari: «no quedan grabados los días de recogida»): si no s'ha pogut desar, a la pantalla es queda el que s'havia escrit
 if ($err && isset($_POST['d']) && is_array($_POST['d'])) foreach ($diades as &$x) {
     $p = $_POST['d'][$x['art_cod']] ?? null; if (!is_array($p)) continue;
@@ -199,7 +226,7 @@ $tenimDia = false; foreach ($gr as $g) if ($g['arts']) $tenimDia = true;
 if ($dWebOk) $falta[] = [true, 'A la web: ' . implode(' · ', array_map(fn($x) => trim((string)$x['art_des']) ?: 'Article ' . $x['art_cod'], $dWebOk))];
 elseif ($c['actiu'] === '1' && $tenimDia) $falta[] = [true, 'A la web: els articles de cada dia'];
 else $falta[] = [false, $diades ? 'Pas 1: marca «A la web» a la diada que vulguis vendre per internet' : 'Pas 1: afegeix la diada (el codi de l\'article guia)'];
-foreach ($dWeb as $x) if ((int)$x['narts'] === 0) $falta[] = [false, 'La diada ' . $x['art_cod'] . ' no té articles a la llista: fitxa de l\'article › Compost Caixa'];
+foreach ($dWeb as $x) if ((int)$x['narts'] === 0) $falta[] = [false, 'La diada ' . $x['art_cod'] . ' no té articles: carpeta 🎉 Diada › Articles de la diada'];
 foreach ($dWebOk as $x) if (($x['rec2'] ?: $x['fec2']) && ($x['rec2'] ?: $x['fec2']) < date('Y-m-d')) $falta[] = [false, 'La diada ' . $x['art_cod'] . ': els dies de recollida ja han passat'];
 $falta[] = [$tri ? true : false, $tri ? (count($tri) === count($totes) ? 'Es recull a totes les botigues (' . count($tri) . ')' : 'Es recull a ' . count($tri) . ' de ' . count($totes) . ' botigues: ' . implode(', ', array_map(fn($b) => $totes[$b], $tri))) : 'Pas 2: marca les botigues on es recull'];
 $tw = array_intersect($tri, array_keys($tpvwin)); if ($tw) $falta[] = [null, 'Amb tpvwin no veuen els encàrrecs: ' . implode(', ', array_map(fn($b) => $totes[$b], $tw))];
@@ -240,6 +267,15 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
 .bw details.mes>summary{cursor:pointer;font-weight:700;font-size:16px;padding:4px 0}
 .bw .scroll{overflow-x:auto}
 .bw .lgw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bw .lgv img{height:52px;width:auto;background:#fff;border:1px solid #ccc;border-radius:8px;padding:4px;vertical-align:middle}
+.bw .pestanyes{margin:0 0 10px}
+/* 2.503 (l'usuari: «servits vermell i verd no servit») */
+.bw tr.srv td{background:#ffd6d6}.bw tr.pnd td{background:#d8f3dc}.bw tr.anu td{background:#eee;color:#555}
+.bw .dfit{border:2px solid #d9c9a8;border-radius:12px;padding:10px 12px;margin-bottom:12px;background:#fff}.bw .dfit.web{border-color:#2d8a3e;background:#f3fbf4}
+.bw .dcap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}.bw .dnom{font-size:17px}.bw .webl{display:flex;align-items:center;gap:6px;font-weight:700}
+.bw .sense{color:#c00}.bw .dcamps{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:8px}.bw .dcamps label{display:flex;align-items:center;gap:5px}
+.bw .dcamps .rc{background:#fff1e2;border-radius:6px;padding:2px 6px}.bw .dcamps input[type=date]{width:9.5em}.bw input.nn{width:6ch}
+.bw .dcomp table.comp{width:auto;min-width:420px;margin-top:4px}.bw .dcomp tr.buida td{background:#fafafa}
+.bw details.nova>summary{cursor:pointer;font-weight:700;font-size:16px}.bw details.nova[open]>summary{margin-bottom:8px}
 .bw .clif{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:#f3f9f3;border:1px solid #9cc79f;border-radius:8px;padding:8px 10px;margin-bottom:8px}.bw .clif label{display:flex;gap:4px;align-items:center;font-weight:600}
 </style>
 <div class="bw">
@@ -249,7 +285,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   <b>Com es munta, de dalt a baix:</b><br>
   ① <b>Diades i ofertes</b>: posa el codi de l'article guia (el que té a Compost Caixa la llista d'articles que compten: roscó de crema, de nata…), les dates i la quantitat màxima, i marca <b>A la web</b>.
   «Recollida» = els únics dies que el client el pot recollir (buit = els dies d'encàrrecs). «Antelació» = hores mínimes abans de recollir-lo (buit = la de Més opcions).
-  La llista d'articles de la diada es posa a la fitxa de l'article (botó ✏️).<br>
+  Els articles de la diada (els que compten) es posen a la mateixa fitxa de la diada, a «🧩 Articles de la diada».<br>  <b>Carpetes:</b> 🎉 Diada · 🌐 Encàrrecs web · 👤 Clients web · ⏰ Encàrrecs fallits · 🛠 Utilitats (com està, botigues, pagament, obrir, més opcions, correu de prova). En Desar et quedes a la mateixa carpeta.<br>
   ② <b>Botigues</b>: marca on es pot recollir. Les que encara venen amb el <b>tpvwin</b> no veuen els encàrrecs.<br>
   ③ <b>Pagament</b>: amb el mòbil del Bizum, el client paga per Bizum; sense, paga a la botiga. Quan veieu el Bizum al banc, premeu <b>💶 Bizum rebut</b> a la llista d'encàrrecs.<br>
   ④ <b>Obrir</b>: amb una diada «A la web» ja és oberta. «Oberta també cada dia» = surten també els articles de cada dia (Més opcions › Grups).<br>
@@ -257,6 +293,69 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
  </div>
 
  <?php if ($err): ?><div class="bwc" role="alert" style="background:#ffe0e0;border:3px solid #c00;font-weight:700;font-size:18px;color:#000">✖ NO S'HA DESAT: <?= h($err) ?><br><span style="font-weight:400;font-size:15px">Corregeix-ho (el que havies escrit és a la pantalla) i torna a Desar.</span></div><?php endif; ?>
+ <?php // 2.503 (l'usuari: «al menú Botiga web posa-ho tot amb carpetes: encàrrecs web, clients web, encàrrecs fallits, la resta utilitats;
+       // a la principal la fitxa de la diada; que es pugui modificar el compost des d'aquí; en acceptar, es quedi en aquest menú») ?>
+ <div class="pestanyes" role="tablist">
+  <button type="button" role="tab" data-p="bwp1" aria-selected="true">🎉 Diada</button>
+  <button type="button" role="tab" data-p="bwp2">🌐 Encàrrecs web</button>
+  <button type="button" role="tab" data-p="bwp3">👤 Clients web</button>
+  <button type="button" role="tab" data-p="bwp4">⏰ Encàrrecs fallits</button>
+  <button type="button" role="tab" data-p="bwp5">🛠 Utilitats</button>
+ </div>
+ <form method="post" id="fitxa" data-desar-directe="1">
+  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+ <section id="bwp1" class="pest" role="tabpanel">
+  <?php
+  // la fitxa de cada diada / oferta, amb la llista d'articles que la formen (compost), que es modifica aquí mateix
+  $ompleDia = function (array $x, string $n, string $hp): string {
+      $v = fn($k) => h((string)($x[$k] ?? ''));
+      $mx = ($x['maxim'] ?? null) === null || ($x['maxim'] ?? '') === '' ? '' : h(rtrim(rtrim(number_format((float)$x['maxim'], 3, '.', ''), '0'), '.'));
+      return '<div class="dcamps">'
+          . '<label>📝 Encàrrecs del <input type="date" name="' . $n . '[f1]" value="' . $v('fec1') . '"></label>'
+          . '<label>al <input type="date" name="' . $n . '[f2]" value="' . $v('fec2') . '" title="Buit = sense final"></label>'
+          . '<label class="rc">📅 Recollida del <input type="date" name="' . $n . '[r1]" value="' . $v('rec1') . '" title="Primer dia que es pot recollir (buit = els dies d\'encàrrecs)"></label>'
+          . '<label class="rc">al <input type="date" name="' . $n . '[r2]" value="' . $v('rec2') . '" title="Últim dia que es pot recollir"></label>'
+          . '<label>Antelació (h) <input class="nn" name="' . $n . '[hores]" inputmode="numeric" value="' . (($x['hores'] ?? null) === null || ($x['hores'] ?? '') === '' ? '' : (int)$x['hores']) . '" placeholder="' . h($hp) . '"></label>'
+          . '<label>Màxim <input class="nn" name="' . $n . '[max]" inputmode="decimal" value="' . $mx . '" style="width:8ch"></label></div>';
+  };
+  $compTaula = function (string $kk, array $ls): string {
+      $h = '<div class="dcomp"><b>🧩 Articles de la diada</b> <span class="mut">(els que compten: codi i quantitat; marca 🗑 per treure\'n un)</span>'
+         . '<table class="comp"><thead><tr><th>Article</th><th>Descripció</th><th class="n">Quantitat</th><th>🗑</th></tr></thead><tbody>';
+      $i = 0;
+      foreach ($ls as $l) {
+          $h .= '<tr><td><input type="hidden" name="cm[' . $kk . '][' . $i . '][id]" value="' . (int)$l['id'] . '"><input name="cm[' . $kk . '][' . $i . '][art]" value="' . (int)$l['art_codm'] . '" data-cerca="articles" inputmode="numeric" style="width:9ch"></td>'
+              . '<td>' . h(trim((string)$l['des'])) . '</td>'
+              . '<td class="n"><input class="nn" name="cm[' . $kk . '][' . $i . '][can]" inputmode="decimal" value="' . ((float)$l['art_can'] ? h(rtrim(rtrim(number_format((float)$l['art_can'], 3, '.', ''), '0'), '.')) : '') . '"></td>'
+              . '<td><input type="checkbox" name="cm[' . $kk . '][' . $i . '][x]" value="1" title="Treure aquest article de la diada"></td></tr>';
+          $i++;
+      }
+      for ($j = 0; $j < 3; $j++, $i++)
+          $h .= '<tr class="buida"><td><input type="hidden" name="cm[' . $kk . '][' . $i . '][id]" value=""><input name="cm[' . $kk . '][' . $i . '][art]" data-cerca="articles" inputmode="numeric" placeholder="＋ Codi" style="width:9ch"></td>'
+              . '<td></td><td class="n"><input class="nn" name="cm[' . $kk . '][' . $i . '][can]" inputmode="decimal" placeholder="1"></td><td></td></tr>';
+      return $h . '</tbody></table></div>';
+  };
+  ?>
+  <div class="bwc"><h3>🎉 Diades i ofertes</h3>
+  <?php foreach ($diades as $x): $k = (int)$x['art_cod']; $n = 'd[' . $k . ']'; $web = (int)$x['web'] === 1; ?>
+   <div class="dfit<?= $web ? ' web' : '' ?>">
+    <div class="dcap"><label class="webl"><input type="checkbox" class="webc" name="<?= $n ?>[web]" value="1"<?= $web ? ' checked' : '' ?> onchange="this.closest('.dfit').classList.toggle('web',this.checked)"> A la web</label>
+     <span class="dnom"><b><?= $k ?></b> <?= h(trim((string)$x['art_des'])) ?></span>
+     <select name="<?= $n ?>[tip]"><option value="D"<?= $x['tipus'] === 'D' ? ' selected' : '' ?>>Diada</option><option value="O"<?= $x['tipus'] === 'O' ? ' selected' : '' ?>>Oferta</option></select>
+     <?= (int)$x['narts'] ? '' : '<b class="sense">✖ sense articles</b>' ?></div>
+    <?= $ompleDia($x, $n, (string)$c['hores']) ?>
+    <?= $compTaula((string)$k, $comp[$k] ?? []) ?>
+   </div>
+  <?php endforeach; ?>
+   <details class="dfit nova"<?= !$diades ? ' open' : '' ?>><summary>＋ Diada o oferta nova</summary>
+    <div class="dcap"><label>Article guia <input name="dnou[art]" data-cerca="articles" inputmode="numeric" placeholder="Codi" style="width:11ch" title="Nova diada: el codi de l'article guia"></label>
+     <select name="dnou[tip]"><option value="D">Diada</option><option value="O">Oferta</option></select><input type="hidden" name="dnou[web]" value="1"><span class="mut">surt ja «A la web»</span></div>
+    <?= $ompleDia([], 'dnou', (string)$c['hores']) ?>
+    <?= $compTaula('nou', []) ?>
+   </details>
+   <p class="mut"><b>📝 Encàrrecs del – al</b> = els dies que es pot fer l'encàrrec. <b>📅 Recollida del – al</b> = els únics dies que es recull (en verd al mòbil); pot ser després dels d'encàrrecs. El màxim compta les vendes i encàrrecs del primer al darrer d'aquests dies. <b>🧩 Articles de la diada</b> = els que compten (roscó de crema, de nata…): s'escriu el codi i, si un compta per més d'un, la quantitat. Prem <b>Desar</b> i et quedes en aquesta pantalla.</p>
+  </div>
+ </section>
+ <section id="bwp5" class="pest" role="tabpanel" hidden>
  <div class="bwc"><h3>Com està la botiga web</h3>
   <ul class="falta"><?php foreach ($falta as [$ok, $t]) echo '<li class="' . ($ok === true ? 'si' : ($ok === false ? 'no' : 'av')) . '"><span class="k">' . ($ok === true ? '✔' : ($ok === false ? '✖' : '⚠')) . '</span>' . h($t) . '</li>'; ?></ul>
   <p style="margin:8px 0 0"><a class="bt gran" href="<?= h($host) ?>" target="_blank" rel="noopener">👀 Veure-la com el client</a>
@@ -264,37 +363,6 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <a class="bt gran" href="encarrec_web.php?prova=1" target="_blank" rel="noopener">🧪 Provar (DEMO, grava)</a>
    <button type="button" class="bt gran" onclick="navigator.clipboard&&navigator.clipboard.writeText(<?= h(json_encode($host)) ?>);this.textContent='✔ Copiat'">📋 Copiar l'adreça</button></p>
  </div>
-
- <form method="post" id="fitxa" data-desar-directe="1">
-  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-
-  <div class="bwc"><h3><span class="pas">1</span>Diades i ofertes</h3>
-   <div class="scroll"><table class="dia"><thead><tr><th>A la web</th><th>Article guia</th><th>Tipus</th><th>📝 Encàrrecs del</th><th>al</th><th class="rc">📅 Recollida del</th><th class="rc">al</th><th>Antelació (h)</th><th>Màxim</th><th></th></tr></thead><tbody>
-   <?php foreach ($diades as $x): $k = (int)$x['art_cod']; $n = 'd[' . $k . ']'; ?>
-    <tr class="<?= (int)$x['web'] === 1 ? 'web' : '' ?>">
-     <td><input type="checkbox" class="webc" name="<?= $n ?>[web]" value="1"<?= (int)$x['web'] === 1 ? ' checked' : '' ?> onchange="this.closest('tr').className=this.checked?'web':''" title="Que surti a la botiga web"></td>
-     <td><b><?= $k ?></b> <?= h(trim((string)$x['art_des'])) ?><br><span class="mut"><?= (int)$x['narts'] ? (int)$x['narts'] . ' articles a la llista' : '<b style="color:#c00">✖ sense llista d\'articles</b>' ?></span></td>
-     <td><select name="<?= $n ?>[tip]"><option value="D"<?= $x['tipus'] === 'D' ? ' selected' : '' ?>>Diada</option><option value="O"<?= $x['tipus'] === 'O' ? ' selected' : '' ?>>Oferta</option></select></td>
-     <td><input type="date" name="<?= $n ?>[f1]" value="<?= h((string)$x['fec1']) ?>"></td>
-     <td><input type="date" name="<?= $n ?>[f2]" value="<?= h((string)($x['fec2'] ?? '')) ?>" title="Buit = sense final"></td>
-     <td class="rc"><input type="date" name="<?= $n ?>[r1]" value="<?= h((string)($x['rec1'] ?? '')) ?>" title="Primer dia que es pot recollir (buit = els dies d'encàrrecs)"></td>
-     <td class="rc"><input type="date" name="<?= $n ?>[r2]" value="<?= h((string)($x['rec2'] ?? '')) ?>" title="Últim dia que es pot recollir"></td>
-     <td><input class="nn" name="<?= $n ?>[hores]" inputmode="numeric" value="<?= $x['hores'] === null ? '' : (int)$x['hores'] ?>" placeholder="<?= h($c['hores']) ?>"></td>
-     <td><input class="nn" name="<?= $n ?>[max]" inputmode="decimal" value="<?= $x['maxim'] === null ? '' : h(rtrim(rtrim(number_format((float)$x['maxim'], 3, '.', ''), '0'), '.')) ?>" style="width:8ch"></td>
-     <td><a class="bt" href="articles.php?c=<?= $k ?>" title="Fitxa de l'article: la llista d'articles de la diada">✏️ Fitxa</a></td>
-    </tr>
-   <?php endforeach; ?>
-    <tr><td></td>
-     <td><input name="dnou[art]" data-cerca="articles" inputmode="numeric" placeholder="＋ Codi article" style="width:13ch" title="Nova diada: el codi de l'article guia"></td>
-     <td><select name="dnou[tip]"><option value="D">Diada</option><option value="O">Oferta</option></select></td>
-     <td><input type="date" name="dnou[f1]"></td><td><input type="date" name="dnou[f2]"></td>
-     <td class="rc"><input type="date" name="dnou[r1]"></td><td class="rc"><input type="date" name="dnou[r2]"></td>
-     <td><input class="nn" name="dnou[hores]" inputmode="numeric" placeholder="<?= h($c['hores']) ?>"></td>
-     <td><input class="nn" name="dnou[max]" inputmode="decimal" style="width:8ch"></td>
-     <td><input type="hidden" name="dnou[web]" value="1"><span class="mut">nova</span></td></tr>
-   </tbody></table></div>
-   <p class="mut"><b>📝 Encàrrecs del – al</b> = els dies que es pot fer l'encàrrec. <b>📅 Recollida del – al</b> = els únics dies que es recull (en verd al mòbil); pot ser després dels d'encàrrecs. El màxim compta les vendes i encàrrecs del primer al darrer d'aquests dies. Per afegir-ne una: el codi de l'article guia, les dates i el màxim, i Desar (surt ja «A la web»). L'article ha de tenir la llista d'articles que compten a la seva fitxa (Compost Caixa).</p>
-  </div>
 
   <div class="bwc"><h3><span class="pas">2</span>Botigues on es pot recollir</h3>
    <div class="quadres">
@@ -352,22 +420,25 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <?php endfor; ?>
    </tbody></table>
   </details>
- </form>
-
- <form method="post" class="bwc"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+ <div class="bwc">
   <h3>✉️ Correu de prova</h3>
   <p class="mut">Primer Desar el correu (Més opcions). Després escriu el teu email i envia la prova: ha d'arribar a la safata d'entrada, no a correu brossa.</p>
-  <input name="provamail_a" type="email" maxlength="80" value="<?= h($c['prova_a'] ?: (string)($_POST['provamail_a'] ?? '')) ?>" placeholder="el teu email" autocapitalize="off" spellcheck="false" style="width:28ch"> <button class="bt" name="provamail" value="1">✉️ Enviar la prova</button>
- </form>
+  <input form="fprova" name="provamail_a" type="email" maxlength="80" value="<?= h($c['prova_a'] ?: (string)($_POST['provamail_a'] ?? '')) ?>" placeholder="el teu email" autocapitalize="off" spellcheck="false" style="width:28ch"> <button class="bt" form="fprova" name="provamail" value="1">✉️ Enviar la prova</button>
+ </div>
 
- <div class="bwc"><h3>Encàrrecs web</h3>
+ </section>
+ </form>
+ <form method="post" id="fprova" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"></form>
+
+ <section id="bwp2" class="pest" role="tabpanel" hidden>
+ <div class="bwc"><h3>Encàrrecs web <span class="mut">(tots, per dia de recollida · <span style="background:#d8f3dc;padding:0 6px;border-radius:4px;color:#000">verd = per servir</span> · <span style="background:#ffd6d6;padding:0 6px;border-radius:4px;color:#000">vermell = servit</span>)</span></h3>
   <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
   <p class="mut">🔒 Contra encàrrecs falsos: màxim 6 per hora des del mateix mòbil i 4 al dia amb el mateix telèfon (la DEMO no compta).
    <button class="bt" name="desbloquejar" value="1">🔓 Desbloquejar</button></p>
   <div class="scroll"><table><thead><tr><th>Fet</th><th>Botiga</th><th>Nº</th><th>Recollida</th><th>Client</th><th>Telèfon</th><th class="n">Total</th><th>Estat</th><th></th></tr></thead><tbody>
   <?php foreach ($encs as $e):
       $rec = trim((string)($e['tpv_tic'] ?? '')) !== ''; $nul = $e['tpv_fec'] === null; ?>
-   <tr><td><?= h(date('d/m H:i', strtotime((string)$e['creat']))) ?></td><td><?= h((int)$e['tienda'] . ' · ' . ($totes[(int)$e['tienda']] ?? '')) ?></td><td><?= (int)$e['tpv_doc'] ?></td>
+   <tr class="<?= $nul ? 'anu' : ($rec ? 'srv' : 'pnd') ?>"><td><?= h(date('d/m H:i', strtotime((string)$e['creat']))) ?></td><td><?= h((int)$e['tienda'] . ' · ' . ($totes[(int)$e['tienda']] ?? '')) ?></td><td><?= (int)$e['tpv_doc'] ?></td>
     <td><?= $nul ? '—' : h(date('d/m/Y', strtotime((string)$e['tpv_fec'])) . (trim((string)$e['tpv_hor']) !== '' ? ' ' . $e['tpv_hor'] : '')) ?></td>
     <td><?= h((string)($e['tpv_nomc'] ?? '')) ?></td><td><?= h((string)$e['tel']) ?><?= !empty($e['email']) ? '<br><span class="mut">✉️ ' . h((string)$e['email']) . '</span>' : '' ?></td><td class="n"><?= bw_e2((float)$e['total']) ?></td>
     <td><?= $nul ? '<span class="rec">Anul·lat</span>' : ($e['pagat'] ? '<span class="pag">Pagat ' . h(date('d/m H:i', strtotime((string)$e['pagat']))) . '</span>' : '<span class="pen">Bizum pendent</span>') . ($rec ? ' · <span class="rec">Recollit</span>' : '') ?></td>
@@ -376,6 +447,8 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   </tbody></table></div></form>
  </div>
 
+ </section>
+ <section id="bwp3" class="pest" role="tabpanel" hidden>
  <div class="bwc"><h3>👤 Clients de la web <span class="mut">(fitxa per telèfon: només dels que en acabar l'encàrrec diuen «Sí, guardeu-les» · el seu mòbil el saluda pel nom)</span></h3>
   <form method="post" class="clif" id="clif" data-no-pregunta="1" autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
    <label>📞 Telèfon <input name="cli_tel" id="cli_tel" inputmode="tel" maxlength="15" style="width:12ch" title="Escriu el telèfon i Intro: si ja hi és es carrega per modificar, si no és una alta"></label>
@@ -396,6 +469,8 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   </tbody></table></div>
  </div>
 
+ </section>
+ <section id="bwp4" class="pest" role="tabpanel" hidden>
  <div class="bwc"><h3>⏰ Encàrrecs fallits <span class="mut">(el client no el va acabar: 15 minuts, Sortir o 10 telèfons que no hi són · també a l'Activitat)</span></h3>
   <div class="scroll"><table><thead><tr><th>Quan</th><th>Motiu</th><th>Pas</th><th>Botiga</th><th>Recollida</th><th>Client</th><th>Telèfon</th><th>Articles</th><th class="n">Total</th></tr></thead><tbody>
   <?php foreach ($falls as $x): ?>
@@ -409,6 +484,7 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
   <?php endforeach; if (!$falls) echo '<tr><td colspan="9" class="mut">Cap.</td></tr>'; ?>
   </tbody></table></div>
  </div>
+ </section>
 </div>
 <script>
 // 2.497: el logo es redueix aquí (màxim 640 × 240) abans d'enviar-lo; es manté la transparència (PNG)
