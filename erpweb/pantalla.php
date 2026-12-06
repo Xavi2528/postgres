@@ -64,6 +64,14 @@ function pt_dades(): array {
             $u = q1('SELECT `any` a, tpv_z z FROM t21cab WHERE tienda = ? AND tpv_fec >= ? ORDER BY `any` DESC, tpv_z DESC LIMIT 1', [$t, date('Y-m-d', strtotime('-14 days'))]);
             // 2.478 (l'usuari: «en vermell és quan ha fet la Z, només surt el mateix dia»): només si la Z s'ha tancat avui
             $ven[$t]['z'] = $u ? (int)$u['z'] : 0;   // 2.481 (l'usuari): la Z va al quadre de la botiga
+            // 2.483 (l'usuari: «quan no quadri la Z amb l'import, un botó a dalt a la dreta per veure les dates i totals de la Z»):
+            // la Z té tiquets d'un altre dia, o tancada amb un nombre de tiquets diferent dels que hi ha a la base
+            $ven[$t]['zd'] = 0;
+            if ($u) {
+                $zi = q1('SELECT COUNT(DISTINCT tpv_fec) d, COUNT(*) n FROM t21cab WHERE tienda = ? AND `any` = ? AND tpv_z = ?', [$t, (int)$u['a'], (int)$u['z']]);
+                $zc = q1('SELECT num_tic FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND num_fec IS NOT NULL LIMIT 1', [$t, (int)$u['a'], (int)$u['z']]);
+                if ((int)($zi['d'] ?? 0) > 1 || ($zc && (int)$zc['num_tic'] !== (int)($zi['n'] ?? 0))) { $ven[$t]['zd'] = 1; $ven[$t]['zk'] = $t . '|' . (int)$u['a'] . '|' . (int)$u['z']; }
+            }
             $ven[$t]['tz'] = $u && q1('SELECT 1 x FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND DATE(num_fec) = ? LIMIT 1', [$t, (int)$u['a'], (int)$u['z'], $avui]) ? 1 : 0;
         } catch (Throwable $x) { $ven[$t]['tz'] = 0; }
     }
@@ -73,7 +81,7 @@ function pt_dades(): array {
         // 2.479/2.481 (l'usuari: «si no té dades no compta ni a la suma total» · «han de sortir les botigues encara que no tinguin dades, en taronja»)
         $buida = (int)$r['tiq'] === 0;
         if (!$buida) { $tot['imp'] += $r['imp']; $tot['tiq'] += $r['tiq']; $tot['ant'] += $r['ant']; }
-        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'tz' => $r['tz'] ?? 0, 'z' => $r['z'] ?? 0, 'bu' => $buida ? 1 : 0, 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
+        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'tz' => $r['tz'] ?? 0, 'z' => $r['z'] ?? 0, 'zd' => $r['zd'] ?? 0, 'zk' => $r['zk'] ?? '', 'bu' => $buida ? 1 : 0, 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
     }
     $to = ['imp' => pt_e2($tot['imp']), 'tiq' => $tot['tiq'], 'ant' => pt_e2($tot['ant']), 'pc' => $pc($tot['imp'], $tot['ant'])];
 
@@ -204,6 +212,28 @@ function pt_tiquet(string $k): array {
 }
 /** 2.350 (l'usuari: «si le damos a la línea Z, enseñará la Z entera con sus movimientos y descuadre si hay»): «botiga|any|z»,
  *  com l'Informe Tresoreria (tresoreria_imp.php): saldo anterior, efectiu, crèdit, cada moviment de caixa, total, sortida, canvi i quadrament. */
+/** 2.483: dates i totals d'una Z (quan no quadra amb l'import del dia): per cada dia, tiquets, primera i última hora i import; i el que diu el tancament. */
+function pt_zdies(string $k): array {
+    if (!preg_match('/^(\d+)\|(\d+)\|(\d+)$/', $k, $m)) return ['error' => 'Z no vàlida.'];
+    $id = [(int)$m[1], (int)$m[2], (int)$m[3]];
+    $ls = []; $n = 0; $tot = 0.0;
+    foreach (q("SELECT tpv_fec f, COUNT(*) n, SUM(COALESCE(tpv_tot,0)) t, MIN(tpv_doc) d1, MAX(tpv_doc) d2, TIME_FORMAT(MIN(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i') h1, TIME_FORMAT(MAX(CAST(TRIM(tpv_hor) AS TIME)), '%H:%i') h2
+                FROM t21cab WHERE tienda = ? AND `any` = ? AND tpv_z = ? GROUP BY tpv_fec ORDER BY tpv_fec", $id) as $r) {
+        $dw = ['Dg', 'Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds'][(int)date('w', strtotime((string)$r['f']))];
+        $ls[] = [(string)(int)$r['n'], $dw . ' ' . date('d/m/Y', strtotime((string)$r['f'])) . ' · nº ' . (int)$r['d1'] . ((int)$r['d2'] !== (int)$r['d1'] ? '–' . (int)$r['d2'] : ''), $r['h1'] . ((string)$r['h2'] !== (string)$r['h1'] ? '–' . $r['h2'] : ''), pt_e2($r['t'])];
+        $n += (int)$r['n']; $tot += (float)$r['t'];
+    }
+    if (!$ls) return ['error' => 'Aquesta Z no té tiquets.'];
+    $c = q1('SELECT * FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND num_fec IS NOT NULL LIMIT 1', $id);
+    $peu = [['Total tiquets a la base', $n . ' tiquets · ' . pt_e2($tot) . ' €']];
+    $txt = [];
+    if ($c) {
+        $peu[] = ['Tancament de la Z', date('d/m/Y', strtotime((string)$c['num_fec'])) . ' ' . substr(trim((string)$c['num_hor']), 0, 5) . ' · ' . (int)$c['num_tic'] . ' tiquets · ' . pt_e2($c['tic_tot']) . ' €'];
+        if ((int)$c['num_tic'] !== $n) $txt[] = '⚠ El tancament diu ' . (int)$c['num_tic'] . ' tiquets i a la base n\'hi ha' . $n . '.';
+    } else $peu[] = ['Tancament de la Z', 'encara oberta'];
+    if (count($ls) > 1) $txt[] = '⚠ Aquesta Z té tiquets de ' . count($ls) . ' dies diferents: el quadre només compta els del dia.';
+    return ['ok' => 1, 'tit' => 'Z ' . $id[2] . ' · ' . pt_nomB($id[0]) . ' · dates i totals', 'cap' => [], 'txt' => $txt, 'hd' => ['Tiquets', 'Dia', 'Hores', 'Import'], 'ls' => $ls, 'peu' => $peu];
+}
 function pt_z(string $k): array {
     if (!preg_match('/^(\d+)\|(\d+)\|(\d+)$/', $k, $m)) return ['error' => 'Z no vàlida.'];
     $id = [(int)$m[1], (int)$m[2], (int)$m[3]];
@@ -291,6 +321,7 @@ if ($f !== '') {
         if ($f === 'dades') json_out(pt_dades());
         if ($f === 'tiq') json_out(pt_tiquet((string)($_GET['k'] ?? '')));
         if ($f === 'z') json_out(pt_z((string)($_GET['k'] ?? '')));
+        if ($f === 'zdies') json_out(pt_zdies((string)($_GET['k'] ?? '')));
         if ($f === 'enc') json_out(pt_encarrec((string)($_GET['k'] ?? '')));
         if ($f === 'inc') json_out(pt_incidencia((int)($_GET['id'] ?? 0)));
         if ($f === 'inctanc' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') json_out(pt_inc_tancar((int)($_GET['id'] ?? 0), (string)($_GET['e'] ?? '')));
@@ -331,6 +362,10 @@ button.on{background:#ffd9a3;border-color:#e07b00}
 .tile.bu{background:#ffcc80;border-color:#ef8f00}
 .tile.sel.bu{background:linear-gradient(90deg,#a5d6a7 50%,#ffcc80 50%);border-color:#2e7d32}
 .tile .zq{font-weight:700;font-size:.9em}
+.tile{position:relative}
+.tile .zdb{position:absolute;top:.25em;right:.25em;width:1.9em;height:1.9em;border-radius:50%;border:2px solid #b3261e;background:#fff;color:#b3261e;font-weight:900;font-size:.95em;padding:0;line-height:1;cursor:pointer}
+.tile .zdb:hover{background:#ffebee}
+.tile .bn{padding-right:2em}
 section .cap .fl{font-size:1.15em;font-weight:900;padding:.1em .55em;color:#000}
 #edia{font-weight:700;white-space:nowrap}
 .tile .bn{font-weight:700;white-space:nowrap}
@@ -494,6 +529,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     var h = '';
     d.v.forEach(function (b) {
       h += '<div class="tile' + (String(b.t) === String(est.tt) ? ' sel' : '') + (b.tz ? ' tz' : '') + (b.bu ? ' bu' : '') + '" data-tile="' + b.t + '" title="' + (b.bu ? 'Sense tiquets' : b.tz ? 'Z tancada' : 'Z oberta') + '"><div class="bn">' + esc(b.n) + '</div>'
+         + (b.zd ? '<button type="button" class="zdb" data-zdies="' + esc(b.zk) + '" title="La Z no quadra amb l\'import del dia: veure dates i totals">!</button>' : '')
          + (b.z ? '<div class="zq">Z ' + b.z + (b.tz ? ' 🔒 tancada' : '') + ' · ' + b.tiq + ' tiquets</div>' : '<div class="zq">' + b.tiq + ' tiquets</div>') + '<div class="imp">' + esc(b.imp) + ' €</div>'
          + (b.ult ? '<div class="det">últim ' + esc(b.ult) + '</div>' : '')
          + (b.con ? '<div class="det"' + (b.off ? ' style="background:#ffcdd2;color:#000;font-weight:700;border-radius:4px;padding:0 3px"' : '') + '>' + (b.off ? '⚠ tpvwin sense connexió · ' : '📡 tpvwin ') + esc(b.con) + '</div>' : '')
@@ -568,6 +604,8 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
         .then(function (d) { if (d.error) { $('dcos').innerHTML = '<p>' + esc(d.error) + '</p>'; return; } $('ddet').close(); carrega(); })
         .catch(function () { bt.disabled = false; $('dcos').insertAdjacentHTML('beforeend', '<p>Sense connexió amb el servidor.</p>'); }); return; }
     // 2.477: clic al quadre d'una botiga (o TOTAL) = els tiquets d'aquella botiga
+    var zdb = ev.target.closest('[data-zdies]');
+    if (zdb) { ev.stopPropagation(); detall('?f=zdies&k=' + encodeURIComponent(zdb.dataset.zdies)); return; }
     var ti = ev.target.closest('[data-tile]');
     if (ti) { est.tt = ti.dataset.tile; lsSet('tt', est.tt); triada = true; $('nbot').textContent = nomBot(est.tt);
       Array.prototype.forEach.call(document.querySelectorAll('[data-tile]'), function (x) { x.classList.toggle('sel', x === ti); }); carrega(); return; }
