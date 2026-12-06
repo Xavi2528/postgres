@@ -1,7 +1,8 @@
 <?php
 // 2.532 (06/12/2026, l'usuari: «em pots esborrar els clients donats d'alta sense nom»): clients.php?sensenom=1
 // Llista dels clients sense Raó Social ni Nom; es marquen i s'esborren amb la contrasenya de l'operador (norma 2.513).
-// Els que surten en algun document (albarans, factures, cobraments, plantilles, botigues...) no es poden esborrar: s'ensenya on surten.
+// 2.533 (l'usuari: «per esborrar clients, la brossa; si hi ha alguna cosa al seu compte, només donar de baixa»): NORMA per a la paperera de la fitxa
+// i per a aquesta llista: sense cap moviment s'esborra; amb documents o apunts, només es posa la Data Baixa d'avui.
 // La crida clients.php, després de require_login().
 
 const CSN_ON = "TRIM(COALESCE(cli_raz, '')) = '' AND TRIM(COALESCE(cli_nom, '')) = ''";
@@ -18,7 +19,35 @@ function csn_usos(array $cods): array {
         foreach (array_chunk($cods, 500) as $tros)
             foreach (q("SELECT DISTINCT `$c` k FROM `$t` WHERE `$c` IN (" . implode(',', $tros) . ')') as $r) $u[(int)$r['k']][$t] = $t;
     }
+    // Apunts a la seva subcompta (si la subcompta és compartida amb altres clients, no se sap de qui són: no compta)
+    foreach (array_chunk($cods, 500) as $tros)
+        foreach (q("SELECT c.cli_cod k FROM clients c WHERE c.cli_cod IN (" . implode(',', $tros) . ") AND TRIM(COALESCE(c.cli_con, '')) <> '' AND EXISTS (SELECT 1 FROM diario d WHERE d.lin_cta = TRIM(c.cli_con))
+            AND NOT EXISTS (SELECT 1 FROM clients o WHERE o.cli_con = c.cli_con AND o.cli_cod <> c.cli_cod)") as $r) $u[(int)$r['k']]['diario'] = 'diario';
     return $u;
+}
+/** Els noms per a l'usuari de les taules on surt. */
+function csn_noms(array $taules): string {
+    $n = ['albcab' => 'albarans', 'alblin' => 'albarans', 'comcab' => 'comandes', 'comlin' => 'comandes', 'faccabc' => 'factures', 'faclin' => 'factures', 'facrec' => 'cobraments', 'albpag' => 'cobraments',
+          'albplanc' => 'plantilles', 'albplanl' => 'plantilles', 'cliplan' => 'plantilles', 't49ten' => 'és el client d\'una botiga', 'diario' => 'apunts comptables', 'artesp' => 'preus especials', 'artcli' => 'articles del client', 'cargos' => 'encàrrecs', 'tpw_tic_cliext' => 'tiquets'];
+    return implode(', ', array_unique(array_map(fn($t) => t($n[$t] ?? 'altres documents'), array_values($taules))));
+}
+/** Esborra els clients sense cap moviment i dona de baixa (avui) els que en tenen. $clau = ha posat la contrasenya (cal per esborrar). Torna [esborrats, de baixa]. */
+function cli_treure(array $cods, bool $clau, string $on = '1 = 1'): array {
+    $esb = []; $bai = [];
+    db()->beginTransaction();
+    $usos = csn_usos($cods);
+    foreach ($cods as $c) {
+        if (isset($usos[$c])) { if (ex("UPDATE clients SET cli_baj = CURDATE() WHERE cli_cod = ? AND (cli_baj IS NULL OR cli_baj > CURDATE()) AND $on", [$c])) $bai[] = $c; continue; }
+        if (!$clau) throw new RuntimeException('Contrasenya incorrecta: no s\'ha esborrat res.');
+        if (!ex("DELETE FROM clients WHERE cli_cod = ? AND $on", [$c])) continue;   // $on: si mentrestant li han posat nom, no es toca
+        foreach (['DELETE FROM cligru WHERE g_cli = ?', 'DELETE FROM clieti WHERE cli = ?', 'DELETE FROM avisot WHERE g_tip = 1 AND g_cli = ?', 'DELETE FROM ruta_dia_cli WHERE cli = ?'] as $s)
+            try { ex($s, [$c]); } catch (PDOException $x) { if ((int)($x->errorInfo[1] ?? 0) !== 1146) throw $x; }   // taula que no hi és: res
+        $esb[] = $c;
+    }
+    db()->commit();
+    foreach (array_chunk($esb, 25) as $tros) registre('client_esborrar', implode(',', $tros));
+    foreach (array_chunk($bai, 25) as $tros) registre('client_baixa', implode(',', $tros));
+    return [$esb, $bai];
 }
 
 /** La pantalla sencera (GET i POST). */
@@ -33,42 +62,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         freno_ok('esb');
         $cods = array_values(array_unique(array_filter(array_map('intval', explode(',', (string)($_POST['cods'] ?? ''))), fn($c) => $c > 0)));
         if (!$cods) throw new RuntimeException('Marca algun client.');
-        db()->beginTransaction();
-        $usos = csn_usos($cods); $fets = [];
-        foreach ($cods as $c) {
-            if (isset($usos[$c])) continue;
-            if (!ex('DELETE FROM clients WHERE cli_cod = ? AND ' . CSN_ON, [$c])) continue;   // si mentrestant li han posat nom, no es toca
-            foreach (['DELETE FROM cligru WHERE g_cli = ?', 'DELETE FROM clieti WHERE cli = ?', 'DELETE FROM avisot WHERE g_tip = 1 AND g_cli = ?', 'DELETE FROM ruta_dia_cli WHERE cli = ?'] as $s)
-                try { ex($s, [$c]); } catch (PDOException $x) { if ((int)($x->errorInfo[1] ?? 0) !== 1146) throw $x; }   // taula que no hi és: res
-            $fets[] = $c;
-        }
-        db()->commit();
-        foreach (array_chunk($fets, 25) as $tros) registre('clients_sense_nom_esborrar', implode(',', $tros));
-        $msg = t('Clients esborrats') . ': ' . count($fets) . (count($fets) < count($cods) ? ' · ' . t('No esborrats') . ': ' . (count($cods) - count($fets)) : '');
+        [$fets, $bai] = cli_treure($cods, true, CSN_ON); $no = count($cods) - count($fets) - count($bai);
+        $msg = t('Clients esborrats') . ': ' . count($fets) . ' · ' . t('Donats de baixa') . ': ' . count($bai) . ($no ? ' · ' . t('No esborrats') . ': ' . $no : '');
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb clients_sensenom: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 }
 $ll = []; $usos = [];
 try {
-    $ll = q('SELECT cli_cod, cli_al, cli_dni, cli_te1, cli_mail, cli_dom, cli_pob FROM clients WHERE ' . CSN_ON . ' ORDER BY cli_cod');
+    $ll = q('SELECT cli_cod, cli_al, cli_baj, cli_dni, cli_te1, cli_mail, cli_dom, cli_pob FROM clients WHERE ' . CSN_ON . ' ORDER BY cli_cod');
     $usos = csn_usos(array_column($ll, 'cli_cod'));
 } catch (Throwable $e) { error_log('erpweb clients_sensenom: ' . $e->getMessage()); $ll = []; if ($err === '') $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
 $lliures = count(array_filter($ll, fn($r) => !isset($usos[(int)$r['cli_cod']])));
 
 head('Clients');
-finestra('Clients sense nom', 'clients', [['esborrar', 'Esborrar els marcats', $lliures ? 'id:csnesb' : null], ['exit', 'Sortir', 'href:clients.php']],
+finestra('Clients sense nom', 'clients', [['esborrar', 'Esborrar els marcats', $ll ? 'id:csnesb' : null], ['exit', 'Sortir', 'href:clients.php']],
     ($msg ? '<span class="okmsg" role="status">' . h($msg) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : ''));
 ?>
-<form method="post" id="fitxa" class="fitxa" data-no-pregunta action="clients.php?sensenom=1" data-cap="<?= h(t('Marca algun client.')) ?>" data-msg="<?= h(t('S\'esborraran %n clients sense nom. No es pot desfer. És correcte?')) ?>">
+<form method="post" id="fitxa" class="fitxa" data-no-pregunta action="clients.php?sensenom=1" data-cap="<?= h(t('Marca algun client.')) ?>" data-msg="<?= h(t('Has marcat %n clients: els que no tenen res s\'esborraran (no es pot desfer) i els que tenen documents es donaran de baixa. És correcte?')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="cods" value=""><input type="hidden" name="mestra_esb" value="">
 <?php if (!$ll): ?><p class="mut"><?= h(t($err ? 'No s\'ha pogut mirar la llista.' : 'No hi ha cap client sense nom.')) ?></p><?php else: ?>
 <p><?= h(t('Clients sense Raó Social ni Nom')) ?>: <b><?= count($ll) ?></b> · <?= h(t('Es poden esborrar')) ?>: <b><?= $lliures ?></b></p>
-<p class="mut"><?= h(t('Els que tenen documents no es poden esborrar: toca el codi i posa\'ls el nom. Els que tenen NIF, telèfon o adreça surten sense marcar.')) ?></p>
+<p class="mut"><?= h(t('Els que tenen documents només es donen de baixa. Els que tenen NIF, telèfon o adreça surten sense marcar.')) ?></p>
 <div class="rej gflist"><table><thead><tr><th><input type="checkbox" id="csntots" aria-label="<?= h(t('Tots')) ?>"></th><th><?= h(t('Codi')) ?></th><th><?= h(t('Data Alta')) ?></th><th>NIF</th><th><?= h(t('Telèfon')) ?></th><th>E-mail</th><th><?= h(t('Domicili')) ?></th><th><?= h(t('Té documents')) ?></th></tr></thead><tbody>
 <?php foreach ($ll as $r) {
     $c = (int)$r['cli_cod']; $u = $usos[$c] ?? []; $dom = trim($r['cli_dom'] . ' ' . $r['cli_pob']);
+    $debaixa = !empty($r['cli_baj']) && (string)$r['cli_baj'] <= date('Y-m-d');
     $dades = trim($r['cli_dni'] . $r['cli_te1'] . $r['cli_mail'] . $dom) !== '';
-    echo '<tr><td>' . ($u ? '' : '<input type="checkbox" class="csn" value="' . $c . '"' . ($dades ? '' : ' checked') . ' aria-label="' . $c . '">') . '</td><td><a href="clients.php?c=' . $c . '">' . $c . '</a></td><td>' . h($r['cli_al'] ? date('d/m/Y', strtotime((string)$r['cli_al'])) : '')
-       . '</td><td>' . h((string)$r['cli_dni']) . '</td><td>' . h((string)$r['cli_te1']) . '</td><td>' . h((string)$r['cli_mail']) . '</td><td>' . h($dom) . '</td><td>' . h(implode(', ', $u)) . '</td></tr>';
+    echo '<tr><td>' . ($u && $debaixa ? h(t('Baixa')) : '<input type="checkbox" class="csn" value="' . $c . '"' . ($dades ? '' : ' checked') . ' aria-label="' . $c . '">') . '</td><td><a href="clients.php?c=' . $c . '">' . $c . '</a></td><td>' . h($r['cli_al'] ? date('d/m/Y', strtotime((string)$r['cli_al'])) : '')
+       . '</td><td>' . h((string)$r['cli_dni']) . '</td><td>' . h((string)$r['cli_te1']) . '</td><td>' . h((string)$r['cli_mail']) . '</td><td>' . h($dom) . '</td><td>' . h($u ? csn_noms($u) : '') . '</td></tr>';
 } ?>
 </tbody></table></div>
 <?php endif; ?>

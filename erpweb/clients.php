@@ -6,6 +6,12 @@ require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/rejilles.php';   // rejilles editables: Descompte, Agenda Telefònica, Etiqueta Repartiment
 require __DIR__ . '/inc/clients_sensenom.php';
 require_login();
+// 2.533: la paperera pregunta abans què hi ha al compte del client (JSON)
+if (isset($_GET['usos'])) {
+    try { $c = (int)$_GET['usos']; $u = csn_usos([$c])[$c] ?? []; $r = q1('SELECT cli_baj FROM clients WHERE cli_cod = ?', [$c]);
+        json_out(['ok' => (bool)$r, 'te' => $u ? csn_noms($u) : '', 'baixa' => $r && !empty($r['cli_baj']) && (string)$r['cli_baj'] <= date('Y-m-d')]); }
+    catch (Throwable $e) { error_log('erpweb clients usos: ' . $e->getMessage()); json_out(['ok' => false], 500); }
+}
 if (isset($_GET['sensenom'])) { clients_sense_nom(); exit; }   // 2.532: esborrar els clients sense nom
 
 const CAMPS_CLI = [
@@ -36,6 +42,15 @@ $cod = (int)($_GET['c'] ?? 0); $nou = isset($_GET['nou']); $msg = ''; $err = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
+        // 2.533 (l'usuari): paperera: sense moviments s'esborra (amb la contrasenya de l'operador); amb alguna cosa al seu compte, només la baixa
+        if (($_POST['accio'] ?? '') === 'esborrar') {
+            if ($cod < 1 || !q1('SELECT 1 x FROM clients WHERE cli_cod = ?', [$cod])) throw new RuntimeException('Aquest client no existeix.');
+            $cl = (string)($_POST['mestra_esb'] ?? ''); $ok = false;
+            if ($cl !== '') { if (freno_bloqueado('esb')) throw new RuntimeException('Massa intents. Espera 15 minuts.');
+                $ok = clau_operador($cl); if ($ok) freno_ok('esb'); else { freno_fallo('esb'); usleep(600000); throw new RuntimeException('Contrasenya incorrecta: no s\'ha esborrat res.'); } }
+            [$esb] = cli_treure([$cod], $ok);
+            header('Location: clients.php?' . ($esb ? 'esborrat=' . $cod : 'c=' . $cod . '&baixat=1')); exit;
+        }
         if (isset($_POST['alta'])) {                       // Alta Client: codi (o el següent lliure) + Raó Social
             $nc = trim((string)($_POST['nou_cod'] ?? ''));
             $nc = $nc === '' ? (int)(q1('SELECT COALESCE(MAX(cli_cod), 0) + 1 m FROM clients')['m'] ?? 1) : (int)$nc;
@@ -65,6 +80,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 if (isset($_GET['alta'])) $msg = 'Client donat d\'alta: completa la fitxa i desa.';
 
+if (isset($_GET['esborrat'])) $msg = 'Client esborrat.';
+if (isset($_GET['baixat']) && !$msg && !$err) $msg = 'Client donat de baixa.';
 if (isset($_GET['desat'])) $msg = 'Client ' . (int)$_GET['desat'] . ' desat.';
 
 // Com FACWIN: s'entra amb la pantalla en blanc; s'escriu un codi: si existeix es modifica, si no, és un client nou (s'afegeix en desar)
@@ -90,7 +107,7 @@ $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : 
 finestra('Clients', 'clients', [
     ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:clients.php' : 'href:clients.php?c=' . $cod], ['llistat', 'Llistat Clients', 'href:llistcli.php'],
     ['albara', 'Albarans', 'href:albarans.php'], ['nou', 'Alta Client', 'href:clients.php?nou=1'],
-    $buida ? ['esborrar', 'Esborrar clients sense nom', 'href:clients.php?sensenom=1'] : ['esborrar', 'Esborrar'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    $buida ? ['esborrar', 'Esborrar clients sense nom', 'href:clients.php?sensenom=1'] : ['esborrar', 'Esborrar', $nou || $altaNova ? null : 'id:besbcli'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar client', 'api.php?f=clients', 'clients.php?c=', 'Codi, nom, NIF, telèfon...');
 ?>
@@ -242,5 +259,24 @@ $blanques = [[], [], []];
                  'filtres' => ['act' => ['✅', 'Actius'], 'baixa' => ['⛔', 'Baixes'], 'tots' => ['👥', 'Tots']]]);
 endif; ?>
 </form>
+<?php endif; ?>
+<?php if (!$nou && !$altaNova && !$buida): ?>
+<form method="post" id="fesbcli" action="clients.php?c=<?= $cod ?>" data-cod="<?= $cod ?>" data-tx="<?= h(json_encode(['esb' => t('Aquest client no té cap moviment: s\'esborrarà. No es pot desfer. És correcte?'), 'bai' => t('Aquest client té: %s. No es pot esborrar; es donarà de baixa amb data d\'avui. És correcte?'), 'ja' => t('Aquest client té: %s. No es pot esborrar i ja està de baixa.'), 'err' => t('No s\'ha pogut mirar el compte del client. Torna-ho a provar.')], JSON_UNESCAPED_UNICODE)) ?>">
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="esborrar"><input type="hidden" name="mestra_esb" value=""></form>
+<script>
+(function () {
+  var b = document.getElementById('besbcli'), f = document.getElementById('fesbcli'), T = JSON.parse(f.dataset.tx), ocupat = false; if (!b) return;
+  b.addEventListener('click', function () {
+    if (ocupat) return; ocupat = true;
+    fetch('clients.php?usos=' + f.dataset.cod, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) throw 0;
+      if (d.te && d.baixa) return window.erpPregunta(T.ja.replace('%s', d.te), true).then(function () { return false; });
+      return window.erpPregunta(d.te ? T.bai.replace('%s', d.te) : T.esb).then(function (si) {
+        if (!si) return false; if (d.te) return true;
+        return window.erpMestra().then(function (k) { if (k === null) return false; f.mestra_esb.value = k; return true; }); });
+    }).catch(function () { return window.erpPregunta(T.err, true).then(function () { return false; }); }).then(function (si) { if (si) f.submit(); else ocupat = false; });
+  });
+})();
+</script>
 <?php endif; ?>
 <?php finestra_fi(); foot();

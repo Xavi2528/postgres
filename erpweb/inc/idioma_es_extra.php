@@ -857,6 +857,14 @@ return [
     'Llistat Despeses Botigues' => 'Listado Gastos Tiendas', 'Despeses de les botigues' => 'Gastos de las tiendas', 'Nom subcompta' => 'Nombre subcuenta',
     'També les botigues de baixa' => 'También las tiendas de baja', 'El % ha de ser de 0 a 100.' => 'El % tiene que ser de 0 a 100.', 'Import no vàlid' => 'Importe no válido', 'Subcompta no vàlida' => 'Subcuenta no válida',
     'programa fleca360' => 'programa fleca360',
+    // 2.533 Clients: paperera
+    'Donats de baixa' => 'Dados de baja', 'Client esborrat.' => 'Cliente borrado.', 'Client donat de baixa.' => 'Cliente dado de baja.', 'comandes' => 'pedidos', 'factures' => 'facturas', 'cobraments' => 'cobros', 'plantilles' => 'plantillas',
+    'és el client d\'una botiga' => 'es el cliente de una tienda', 'apunts comptables' => 'apuntes contables', 'preus especials' => 'precios especiales', 'articles del client' => 'artículos del cliente', 'encàrrecs' => 'encargos', 'tiquets' => 'tickets', 'altres documents' => 'otros documentos',
+    'Aquest client no té cap moviment: s\'esborrarà. No es pot desfer. És correcte?' => 'Este cliente no tiene ningún movimiento: se borrará. No se puede deshacer. ¿Es correcto?',
+    'Aquest client té: %s. No es pot esborrar; es donarà de baixa amb data d\'avui. És correcte?' => 'Este cliente tiene: %s. No se puede borrar; se dará de baja con fecha de hoy. ¿Es correcto?',
+    'Aquest client té: %s. No es pot esborrar i ja està de baixa.' => 'Este cliente tiene: %s. No se puede borrar y ya está de baja.', 'No s\'ha pogut mirar el compte del client. Torna-ho a provar.' => 'No se ha podido mirar la cuenta del cliente. Vuelve a probarlo.',
+    'Has marcat %n clients: els que no tenen res s\'esborraran (no es pot desfer) i els que tenen documents es donaran de baixa. És correcte?' => 'Has marcado %n clientes: los que no tienen nada se borrarán (no se puede deshacer) y los que tienen documentos se darán de baja. ¿Es correcto?',
+    'Els que tenen documents només es donen de baixa. Els que tenen NIF, telèfon o adreça surten sense marcar.' => 'Los que tienen documentos solo se dan de baja. Los que tienen NIF, teléfono o dirección salen sin marcar.',
     // 2.532 Clients sense nom
     'Clients sense nom' => 'Clientes sin nombre', 'Esborrar clients sense nom' => 'Borrar clientes sin nombre', 'Esborrar els marcats' => 'Borrar los marcados', 'Marca algun client.' => 'Marca algún cliente.',
     'S\'esborraran %n clients sense nom. No es pot desfer. És correcte?' => 'Se borrarán %n clientes sin nombre. No se puede deshacer. ¿Es correcto?',
