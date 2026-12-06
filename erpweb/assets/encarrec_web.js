@@ -213,6 +213,8 @@
       var m = $('app'), p = $('peu'); if (m) m.hidden = true; if (p) p.hidden = true;
       Array.prototype.forEach.call(document.querySelectorAll('header [data-sortir]'), function (b) { b.hidden = true; });
       if (motiu === 'temps') { $('adeui').textContent = '⏰'; $('adeut').textContent = 'Han passat ' + MINUTS + ' minuts i l\'encàrrec s\'ha anul·lat'; }
+      // 2.493 (l'usuari: «si has confirmat l'encàrrec, al fer sortir un rètol de moltes gràcies pel teu encàrrec»)
+      if (motiu === 'fet') { $('adeui').textContent = '🙏'; $('adeut').textContent = 'Moltes gràcies pel teu encàrrec!'; $('adeup').textContent = 'Et l\'esperem a la botiga. Ja pots tancar aquesta pàgina.'; $('tornar').textContent = '🥐 Fer un altre encàrrec'; }
       $('adeu').hidden = false; window.scrollTo(0, 0);
     }, 250);
   }

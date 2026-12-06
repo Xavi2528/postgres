@@ -94,7 +94,7 @@ header('Cache-Control: no-store');
 <link rel="stylesheet" href="<?= h($dir) ?>/assets/encarrec_web.css?v=<?= $v ?>">
 </head><body>
 <header><span class="ic">🥐</span><div><h1><?= h($titolD !== '' ? $titolD : $titol) ?></h1><p><?= h($titolD !== '' ? 'Encàrrec per internet' . ($empresa !== '' ? ' · ' . $empresa : '') : $empresa) ?></p></div>
-<?php // 2.490 (l'usuari: «a l'inici i al final un botó de sortir, i pregunta: vols sortir sense fer l'encàrrec? sí o no») ?>
+<?php // 2.490 (l'usuari: «un botó de sortir, i pregunta: vols sortir sense fer l'encàrrec? sí o no») · 2.493 (l'usuari: «el botó de sortir no va a baix, només a dalt, però s'ha de veure sempre») ?>
 <?php if ($obert): ?><button type="button" class="bsortir" data-sortir>✖ Sortir</button><?php endif; ?></header>
 <main id="app">
 <?php if (!$obert): ?>
@@ -128,14 +128,13 @@ header('Cache-Control: no-store');
     <h2 style="margin-top:16px"><span class="num">💶</span>Com el pagaràs?</h2><div class="rajoles" id="paga"></div>
     <p class="lim2" id="lim"></p></section>
   <p class="err" id="err"></p>
-  <div class="sortirf"><button type="button" class="bsortir" data-sortir>✖ Sortir</button></div>
 <?php endif; ?>
 </main>
 <?php if ($obert): ?>
 <div class="dsortir" id="dsortir" hidden role="dialog" aria-modal="true" aria-labelledby="dsortirp"><div class="cx">
   <div class="ic">👋</div><p id="dsortirp">Vols sortir sense fer l'encàrrec?</p>
   <div class="bb"><button type="button" class="si" id="dsortirSi">Sí, sortir</button><button type="button" class="no" id="dsortirNo">No, continuar</button></div></div></div>
-<div class="adeu" id="adeu" hidden><div class="ic" id="adeui">👋</div><h2 id="adeut">Has sortit sense fer l'encàrrec</h2><p>Ja pots tancar aquesta pàgina.</p>
+<div class="adeu" id="adeu" hidden><div class="ic" id="adeui">👋</div><h2 id="adeut">Has sortit sense fer l'encàrrec</h2><p id="adeup">Ja pots tancar aquesta pàgina.</p>
   <button type="button" class="gran" id="tornar">🔄 Tornar a començar</button></div>
 
 <?php endif; ?>
