@@ -316,10 +316,25 @@
     var form = document.querySelector('form#fitxa'); if (!form || form.hasAttribute('data-llistat') || form.hasAttribute('data-no-pregunta')) return;
     // on es fa l'entrada nova: el document nou, la fitxa en blanc o, a les pantalles d'un sol registre (Empresa, APPCC...), la mateixa pantalla
     var urlNou = window.__urlNou || form.dataset.urlNou || form.dataset.blanc || location.href;
+    // 2.488 (l'usuari: «les pantalles que són úniques i no tenen carpetes, el botó Desar surt de la pantalla» · «comandes, albarans, factures,
+    // assentaments, les que tenen un codi per entrar, es queden al codi inicial per seguir treballant»): pantalla d'un sol registre (sense
+    // entrada nova, sense camp «seguent») i sense carpetes → la ✓ fa com Sortir: «Desar i sortir» / «Sortir sense desar»
+    var unica = !window.__urlNou && !form.dataset.urlNou && !form.dataset.blanc && !form.querySelector('input[name="seguent"]') && !document.querySelector('.pestanyes');
+    var aSortir = document.querySelector('.finestra .feines a.fsortir');
     document.querySelectorAll('.finestra .feines button.fdesar[form="fitxa"]').forEach(function (b) {
       b.addEventListener('click', function (ev) {
         if (b.dataset.directe) { delete b.dataset.directe; return; }   // Ctrl+S o la resposta «Desar»: desa com sempre
         ev.preventDefault(); ev.stopImmediatePropagation();
+        if (unica && !form.hasAttribute('data-desar-directe')) {
+          var desti = (aSortir && aSortir.getAttribute('href')) || 'inici.php';
+          window.erpSortida().then(function (r) {
+            if (r === 'sortir') { location = desti; return; }
+            if (r !== 'desar') return;
+            try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', desti); } catch (x) {}
+            b.dataset.directe = '1'; b.click();
+          });
+          return;
+        }
         // 2.181 (l'usuari, Articles: «grabar sin preguntar»): data-desar-directe = la ✓ desa directament i després entrada nova
         var pregunta = form.hasAttribute('data-desar-directe') ? Promise.resolve('desar') : window.erpSortida(true);
         pregunta.then(function (r) {
