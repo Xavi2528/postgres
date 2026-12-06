@@ -409,7 +409,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
  </section>
  <section>
   <div class="cap"><h2><?= h(t('📦 Encàrrecs')) ?> <small id="edia"></small></h2>
-   <select id="ste" aria-label="Botiga dels encàrrecs"></select>
+   <?php // 2.480 (l'usuari): sense desplegable; els encàrrecs són de la botiga activa (la dels tiquets) ?>
    <?php // 2.322 (l'usuari): al costat del nom Tots / Pendents / Manuals; a la línia de sota Avui / Demà ?>
    <button type="button" data-man="0"><?= h(t('📋 Tots')) ?></button><button type="button" data-man="p"><?= h(t('⏳ Pendents')) ?></button><button type="button" data-man="s"><?= h(t('✔ Servits')) ?></button><button type="button" data-man="1"><?= h(t('✋ Manuals')) ?></button>
    <span class="salt"></span>
@@ -425,7 +425,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
  <p><b>Colors dels quadres</b>: clica el quadre d'una botiga (o TOTAL) i a l'esquerra surten els seus tiquets. Verd = la botiga triada · vermell clar = avui ja ha fet la Z (només el mateix dia) · meitat verd i meitat vermell = la triada amb la Z tancada.</p>
  <p><b>Tiquets</b> (esquerra): la botiga (o totes) es tria clicant el quadre o amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
- <p><b>Encàrrecs</b> (dreta): tria botiga, <b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i a sota Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
+ <p><b>Encàrrecs</b> (dreta): de la botiga activa (la mateixa dels tiquets),<b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i a sota Avui o Demà. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
  <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada 10 segons (el cercle del costat del rellotge s'omple fins al refresc). Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
 </div></dialog>
 <script>
@@ -471,8 +471,8 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   }
   function selectors(bots) {
     var k = JSON.stringify(bots); if (k === botsFet) return; botsFet = k;
-    ['ste'].forEach(function (id) {
-      var s = $(id), cur = id === 'stt' ? est.tt : est.te;
+    [].forEach(function (id) {
+      var s = $(id), cur = est.tt;
       s.innerHTML = '<option value="0">Totes les botigues</option>' + bots.map(function (b) { return '<option value="' + b.t + '">' + esc(b.t + ' · ' + b.n) + '</option>'; }).join('');
       s.value = cur; if (s.value !== cur) s.value = '0';
     });
@@ -516,7 +516,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     $('edia').textContent = d.edia;
     var ee = est.man === 'p' ? d.e.filter(function (e) { return e.st === 'p'; }) : est.man === 's' ? d.e.filter(function (e) { return e.st === 's'; }) : d.e;
     $('enc').innerHTML = ee.length ? ee.map(function (e) { var s = ST[e.st];
-      return '<div class="fila" data-enc="' + esc(e.k) + '"><span class="h">' + esc(e.h || '—') + '</span><span class="x"><b>' + esc(e.c) + '</b>' + (est.te === '0' ? ' · <small>' + esc(e.b) + '</small>' : '') + ' · <small>' + e.nl + ' art.</small>'
+      return '<div class="fila" data-enc="' + esc(e.k) + '"><span class="h">' + esc(e.h || '—') + '</span><span class="x"><b>' + esc(e.c) + '</b>' + (est.tt === '0' ? ' · <small>' + esc(e.b) + '</small>' : '') + ' · <small>' + e.nl + ' art.</small>'
            + (e.pl ? ' <span class="chip cpl">plantilla</span>' : '') + '</span><span class="chip ' + s[0] + '">' + s[1] + '</span></div>';
     }).join('') : '<p class="buit">' + (est.man === 'p' && d.e.length ? 'Cap encàrrec pendent.' : est.man === 's' && d.e.length ? 'Cap encàrrec servit.' : 'Cap encàrrec.') + '</p>';
     $('etot').innerHTML = '<span class="chip cp">' + d.ec.p + '</span> <span class="chip cpr">' + d.ec.pr + '</span> <span class="chip cs">' + d.ec.s + '</span>';
@@ -525,7 +525,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   var carregant = false;
   function carrega() {
     if (carregant) return; carregant = true;
-    var q = '?f=dades&tt=' + encodeURIComponent(est.tt) + '&te=' + encodeURIComponent(est.te) + '&man=' + est.man + '&de=' + est.de;
+    var q = '?f=dades&tt=' + encodeURIComponent(est.tt) + '&te=' + encodeURIComponent(est.tt) + '&man=' + est.man + '&de=' + est.de;
     fetch(q, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { $('err').textContent = d.error; return; }
       $('err').textContent = ''; pinta(d);
@@ -572,14 +572,13 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     else if (f.dataset.enc) detall('?f=enc&k=' + encodeURIComponent(f.dataset.enc));
     else detall('?f=inc&id=' + encodeURIComponent(f.dataset.inc));
   });
-  $('ste').onchange = function () { est.te = this.value; lsSet('te', est.te); carrega(); };
   Array.prototype.forEach.call(document.querySelectorAll('[data-man]'), function (b) { b.onclick = function () { est.man = b.dataset.man; lsSet('man', est.man); botons(); carrega(); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-de]'), function (b) { b.onclick = function () { est.de = b.dataset.de; botons(); carrega(); }; });
   $('bbot').onclick = obreBots;
   $('lbots').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-bot]'); if (!b) return;
     est.tt = est.te = b.dataset.bot; lsSet('tt', est.tt); lsSet('te', est.te); triada = true;
-    $('ste').value = est.te; $('nbot').textContent = nomBot(est.tt);
+    $('nbot').textContent = nomBot(est.tt);
     $('dbot').close(); carrega();
   });
   $('dbot').addEventListener('cancel', function () { triada = true; });   // Esc: es queda amb la que hi havia
