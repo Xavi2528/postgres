@@ -58,7 +58,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
         $id = (int)($_POST['id'] ?? 0);
         if (isset($_POST['esborrar']) && $id) {
-            if (!es_maestra((string)($_POST['clau'] ?? ''))) { usleep(600000); throw new RuntimeException('Cal la llave maestra.'); }
+            if (!clau_operador((string)($_POST['clau'] ?? ''))) { usleep(600000); throw new RuntimeException('Contrasenya incorrecta: no s\'ha esborrat res.'); }   // 2.513: la de l'operador
             ex('DELETE FROM missatges_adj WHERE id = ?', [$id]); ex('DELETE FROM missatges_pag WHERE id = ?', [$id]); ex('DELETE FROM missatges_llegit WHERE msg = ?', [$id]); ex('DELETE FROM missatges WHERE id = ?', [$id]);
             registre('missatge', "esborrar $id"); header('Location: missatges.php?esb=1'); exit;
         }
@@ -260,8 +260,8 @@ if ($resp):
 <?php if ($id): ?><form method="post" id="fesb" action="missatges.php?id=<?= $id ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="esborrar" value="1"><input type="hidden" name="clau" id="mesbclau" value=""></form>
 <dialog id="mesbdlg" style="border:2px solid #c98a8a;border-radius:10px;padding:16px 20px;max-width:460px"><form method="dialog" style="display:flex;flex-direction:column;gap:10px">
   <h3 style="margin:0"><?= h(t('Esborrar el missatge')) ?> <?= $id ?></h3>
-  <p style="margin:0"><?= h(t('També s\'esborra qui l\'ha llegit i les respostes. No es pot desfer. Cal la llave maestra.')) ?></p>
-  <label class="c"><span><?= h(t('Llave maestra')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore id="mesbk"></label>
+  <p style="margin:0"><?= h(t('També s\'esborra qui l\'ha llegit i les respostes. No es pot desfer.')) ?></p>
+  <label class="c"><span><?= h(t('La teva contrasenya')) ?></span><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore id="mesbk"></label>
   <div class="fila" style="gap:10px"><button type="button" class="boto" id="mesbsi" style="background:#f3d6d6;color:#000"><?= h(t('Esborrar')) ?></button><button type="button" class="boto" id="mesbno" style="color:#000"><?= h(t('Cancel·lar')) ?></button></div>
 </form></dialog><?php endif; ?>
 <script>

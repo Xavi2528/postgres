@@ -131,6 +131,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $msg = t('Entrega a compte desada') . ': A/C ' . $n;
             goto consulta;
         }
+        // 2.513: si té apunt (Documents a Comptabilitat o FACWIN), primer s'ha d'esborrar l'apunt, que ja deixa el venciment pendent; si no, quedaria l'apunt sol
+        $teApunt = function (array $v) use ($cob): void {
+            if (trim((string)($v['alb_cont'] ?? '')) === '') return;
+            $ap = q1('SELECT lin_clave, `any` a FROM diario WHERE lin_tras = ? LIMIT 1', [($cob ? '2/' : '1/') . $v['alb_clave'] . '-' . $v['alb_any']]);
+            if ($ap) throw new RuntimeException(sprintf(t('%s té l\'apunt %s a l\'exercici %d: esborra primer l\'apunt.'), trim((string)$v['alb_clave']), $ap['lin_clave'], (int)$ap['a']));
+        };
         $accio = (string)($_POST['accio'] ?? '');
         if ($accio === 'remesa' || $accio === 'esborrar') {                   // 1.62: Crear remesa · Esborrar de l'històric (com FACWIN ActRec)
             $sel = array_values(array_filter((array)($_POST['sel'] ?? []), fn($x) => preg_match('/^[^|]{1,40}\|\d{4}\|\d+$/', (string)$x)));
@@ -153,7 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($sel as $s) {
                     [$cf, $ay, $nm] = explode('|', $s);
                     $v = q1("SELECT * FROM `$tb` WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ? FOR UPDATE", [$cf, (int)$ay, (int)$nm]); if (!$v) continue;
-                    if ($cf === VENC_ACOMPTE) { if (abs((float)$v['alb_pts'] - (float)$v['alb_ptsf']) > 0.004) throw new RuntimeException('Aquesta entrega a compte ja s\'ha aplicat a alguna factura: no es pot esborrar.'); }
+                    if ($cf === VENC_ACOMPTE) { if (abs((float)$v['alb_pts'] - (float)$v['alb_ptsf']) > 0.004) throw new RuntimeException('Aquesta entrega a compte ja s\'ha aplicat a alguna factura: no es pot esborrar.'); $teApunt($v); }
                     elseif (trim((string)$v['alb_cta']) === '') throw new RuntimeException('El venciment ' . trim((string)$v['alb_clave']) . ' encara està per pagar/cobrar: només s\'esborren els de l\'històric (liquidats).');
                     ex("DELETE FROM `$tb` WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); $fets++;
                 }
@@ -170,10 +176,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($cf === VENC_ACOMPTE) {                                       // entrega a compte: només es pot treure si no s'ha aplicat
                 if (($_POST['accio'] ?? '') !== 'desfer') throw new RuntimeException('Una entrega a compte no es liquida: s\'aplica sola a les factures.');
                 if (abs((float)$v['alb_pts'] - (float)$v['alb_ptsf']) > 0.004) throw new RuntimeException('Aquesta entrega a compte ja s\'ha aplicat a alguna factura: primer torna a previsió els venciments.');
-                ex("DELETE FROM `$tb` WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); continue;
+                $teApunt($v); ex("DELETE FROM `$tb` WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); continue;
             }
+            $teApunt($v);   // 2.513
             if (($_POST['accio'] ?? '') === 'desfer' && $v['alb_est'] === 'A') { venc_tornar_acompte($tb, $v); ex("UPDATE `$tb` SET alb_est = NULL, alb_hor = NULL WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); }
-            if (($_POST['accio'] ?? '') === 'desfer') { ex("UPDATE `$tb` SET alb_cta = '', alb_anyt = alb_any WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); continue; }
+            if (($_POST['accio'] ?? '') === 'desfer') { ex("UPDATE `$tb` SET alb_cta = '', alb_cont = NULL, alb_anyt = alb_any WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$cf, (int)$ay, (int)$nm]); continue; }
             $fec = (string)($_POST['fliq'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');
             $banc = trim((string)($_POST['banc'] ?? '')); if ($banc === '' || !q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $banc])) throw new RuntimeException('Posa una subcompta de banc que existeixi.');
             $imp = trim((string)($_POST['imp'] ?? '')); $imp = (count($sel) === 1 && $imp !== '') ? round((float)str_replace(',', '.', $imp), 2) : round((float)$v['alb_pts'], 2);
@@ -182,7 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $resta = round((float)$v['alb_pts'] - $imp, 2);
             if ($resta != 0) {                                          // pagament parcial: venciment nou amb el que falta
                 $n = (int)(q1("SELECT MAX(alb_num) m FROM `$tb` WHERE alb_clavef = ? AND alb_any = ?", [$cf, (int)$ay])['m'] ?? 0) + 1;
-                $nou = $v; $nou['alb_num'] = $n; $nou['alb_clave'] = $v['alb_serie'] . '/' . $v['alb_fact'] . ' ' . $n; $nou['alb_pts'] = $resta; $nou['alb_cta'] = ''; $nou['alb_rem'] = 0; $nou['alb_anyt'] = $any;
+                $nou = $v; $nou['alb_num'] = $n; $nou['alb_clave'] = $v['alb_serie'] . '/' . $v['alb_fact'] . ' ' . $n; $nou['alb_pts'] = $resta; $nou['alb_cta'] = ''; $nou['alb_cont'] = null; $nou['alb_rem'] = 0; $nou['alb_anyt'] = $any;
                 ex("INSERT INTO `$tb` (`" . implode('`,`', array_keys($nou)) . '`) VALUES (' . implode(',', array_fill(0, count($nou), '?')) . ')', array_values($nou));
             }
         }

@@ -14,6 +14,16 @@ declare(strict_types=1);
 /** Esborra l'assentament d'un document (lin_tras). */
 function cont_esborrar(int $any, string $tras): void { ex('DELETE FROM diario WHERE `any` = ? AND lin_tras = ?', [$any, $tras]); }
 
+/** 2.513: es pot comptabilitzar en aquesta data? '' o el motiu (exercici tancat, fora de l'exercici o període tancat, com FACWIN g_fei / g_fef / g_fec). */
+function cont_periode_obert(int $any, string $fec): string {
+    $e = ficha_empresa(null, $any) ?? [];
+    $ini = substr((string)($e['g_fei'] ?? ''), 0, 10) ?: "$any-01-01"; $fi = substr((string)($e['g_fef'] ?? ''), 0, 10) ?: "$any-12-31";
+    if (in_array($any, anys_tancats(), true)) return sprintf(t('L\'exercici %d està tancat: no es pot fer.'), $any);
+    if ($fec < $ini || $fec > $fi) return sprintf(t('La data ha de ser de l\'exercici (%s a %s).'), date('d/m/Y', strtotime($ini)), date('d/m/Y', strtotime($fi)));
+    if (!empty($e['g_fec']) && $fec <= substr((string)$e['g_fec'], 0, 10)) return sprintf(t('Període tancat fins al %s.'), date('d/m/Y', strtotime((string)$e['g_fec'])));
+    return '';
+}
+
 /** 2.512: apunts que vénen d'una recollida de Z (Tresoreria): clau de l'apunt => núm. de Z. No s'esborren des d'Apunts: s'ha de desfer la recollida
  *  (si no, la Z quedaria recollida sense apunt i, en desfer-la, s'esborraria un altre apunt que hagués agafat el mateix número). */
 function cont_apunts_recollida(int $any): array {
@@ -31,7 +41,7 @@ function cont_esborrar_apunts(int $any, array $claus): void {
             $tr = (string)$tr;
             if (preg_match('~^([12])/(.+)-(\d{4})$~', $tr, $m)) {
                 $tb = $m[1] === '1' ? 'facrem' : 'facrec';
-                ex("UPDATE `$tb` SET alb_cont = NULL, alb_cta = '', alb_anyt = alb_any WHERE alb_clave = ? AND alb_any = ? AND COALESCE(alb_cont, '') <> ''", [$m[2], (int)$m[3]]);
+                ex("UPDATE `$tb` SET alb_cont = NULL, alb_cta = IF(alb_clavef = 'ACOMPTE', alb_cta, ''), alb_anyt = IF(alb_clavef = 'ACOMPTE', alb_anyt, alb_any) WHERE alb_clave = ? AND alb_any = ? AND COALESCE(alb_cont, '') <> ''", [$m[2], (int)$m[3]]);
             } elseif (preg_match('~^([03])/([^-]+)~', $tr, $m)) {
                 if (q1('SELECT 1 x FROM diario WHERE `any` = ? AND (lin_tras = ? OR lin_tras LIKE ?) LIMIT 1', [$any, $m[1] . '/' . $m[2], $m[1] . '/' . $m[2] . '-%'])) continue;   // encara en té un altre
                 $tb = $m[1] === '0' ? 'facmc' : 'faccabc';
@@ -133,13 +143,14 @@ function cont_factura_rebuda(int $any, string $k): string {
 
 /** Sèrie de l'assentament: B si la sèrie del document no porta IVA (gserie.g_iva = 0), com FACWIN; si no, A. */
 function cont_serie(string $serieDoc): string {
-    try { $gs = q1('SELECT g_iva FROM gserie WHERE g_cod = ?', [$serieDoc]); if ($gs && $gs['g_iva'] !== null && !(int)$gs['g_iva']) return 'B'; } catch (Throwable $ex) {}
-    return 'A';
+    static $c = []; if (isset($c[$serieDoc])) return $c[$serieDoc];
+    try { $gs = q1('SELECT g_iva FROM gserie WHERE g_cod = ?', [$serieDoc]); if ($gs && $gs['g_iva'] !== null && !(int)$gs['g_iva']) return $c[$serieDoc] = 'B'; } catch (Throwable $ex) { return 'A'; }
+    return $c[$serieDoc] = 'A';
 }
 
 /** Desa les files d'un assentament al diari: mateix número si el document ja en tenia; si no, el següent de la sèrie (com Entrada d'Apunts). */
 function cont_desar(int $any, string $tras, string $ser, string $facw, string $fec, array $rows, string $ctaPart, string $contra): void {
-    $tip = (int)(q1('SELECT g_cod FROM bdiario WHERE g_facw = ? LIMIT 1', [$facw])['g_cod'] ?? ($facw === '3' ? 3 : 2));
+    $tip = (int)(q1('SELECT g_cod FROM bdiario WHERE g_facw = ? LIMIT 1', [$facw])['g_cod'] ?? (['0' => 2, '1' => 7, '2' => 8, '3' => 3][$facw] ?? 2));
     $ctaProv = $ctaPart;
     $pdo = db(); $propia = !$pdo->inTransaction(); if ($propia) $pdo->beginTransaction();
     try {
@@ -157,10 +168,64 @@ function cont_desar(int $any, string $tras, string $ser, string $facw, string $f
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                [$any, $clau, ++$i, $num, $ser, $fec, $r['cta'], mb_substr($r['des'], 0, 30), $r['costat'] === 'D' ? round($r['imp'], 2) : 0, $r['costat'] === 'H' ? round($r['imp'], 2) : 0,
                 $r['cta'] === $ctaProv ? ($contra ?: null) : $ctaProv, $tip, $x['serf'] ?? null, $x['fra'] ?? null, $x['imp'] ?? null, $x['iva'] ?? null, $x['req'] ?? null, $x['totf'] ?? null, $x['totr'] ?? null,
-                $gc['g_pro'] ?? null, $gc['g_dep'] ?? null, $gc['g_sec'] ?? null, $mes, $r['cen'], $tras, $x['fecf'] ?? null]);
+                $gc['g_pro'] ?? null, $gc['g_dep'] ?? null, $gc['g_sec'] ?? null, $mes, $r['cen'], $r['tras'] ?? $tras, $x['fecf'] ?? null]);   // 2.513: en una remesa, cada línia porta el seu venciment
         }
         if ($propia) $pdo->commit();
     } catch (Throwable $ex) { if ($propia && $pdo->inTransaction()) $pdo->rollBack(); throw $ex; }
+}
+
+// ---- 2.513 Documents a Comptabilitat (TrasCon.pas, Pagaments i Cobraments): venciments ja pagats / cobrats (alb_cta = banc o caixa) sense apunt ----
+/** Condició SQL dels venciments liquidats a l'exercici i sense comptabilitzar. Els coberts amb una entrega a compte no mouen diners: no compten. */
+function cont_venc_where(): string {
+    return "v.alb_anyt = ? AND COALESCE(v.alb_cta, '') <> '' AND COALESCE(v.alb_cont, '') = '' AND NOT (COALESCE(v.alb_est, '') = 'A' AND COALESCE(v.alb_hor, '') LIKE 'AC%/%')"
+         . (veu_serie() ? '' : " AND COALESCE(v.alb_serie, '') <> '" . SERIE_PRIVADA . "'");
+}
+/** Grups per comptabilitzar: cada venciment, o tots els d'una remesa pagada al mateix banc i dia (un sol apunt, com FACWIN). */
+function cont_venc_grups(int $any, bool $compra, string $des, string $fin, string $clau = ''): array {   // $clau: només aquest grup, i bloquejat
+    $g = []; $w = ''; $pw = []; $c = explode('|', $clau);
+    if ($c[0] === 'R') { $w = ' AND v.alb_rem = ?'; $pw = [(int)($c[1] ?? 0)]; }
+    elseif ($clau !== '') { $w = ' AND v.alb_clavef = ? AND v.alb_any = ? AND v.alb_num = ?'; $pw = [(string)($c[1] ?? ''), (int)($c[2] ?? 0), (int)($c[3] ?? 0)]; }
+    $sql = $compra ? 'SELECT v.*, p.g_des nom, p.cli_con con, p.cli_cen cen FROM facrem v LEFT JOIN proveed p ON p.g_cod = v.alb_cli' : 'SELECT v.*, p.cli_raz nom, p.cli_con con, p.cli_cen cen FROM facrec v LEFT JOIN clients p ON p.cli_cod = v.alb_cli';
+    foreach (q($sql . ' WHERE ' . cont_venc_where() . ' AND v.alb_fec BETWEEN ? AND ?' . $w . ' ORDER BY v.alb_fec, v.alb_rem, v.alb_clavef, v.alb_any, v.alb_num' . ($clau !== '' ? ' FOR UPDATE' : ''), array_merge([$any, $des, $fin], $pw)) as $v) {
+        $rem = (int)($v['alb_rem'] ?? 0); $cta = trim((string)$v['alb_cta']); $fec = substr((string)$v['alb_fec'], 0, 10);
+        $k = $rem > 0 ? "R|$rem|$cta|$fec|" . cont_serie((string)$v['alb_serie']) : 'V|' . $v['alb_clavef'] . '|' . $v['alb_any'] . '|' . $v['alb_num'];
+        // l'entrega a compte: l'import sencer que es va pagar (alb_ptsf), no el que en queda per aplicar
+        $v['imp'] = round((float)($v['alb_clavef'] === 'ACOMPTE' ? $v['alb_ptsf'] : $v['alb_pts']), 2);
+        $g[$k] ??= ['rem' => $rem, 'cta' => $cta, 'fec' => $fec, 'ser' => cont_serie((string)$v['alb_serie']), 'tot' => 0.0, 'vs' => []];
+        $g[$k]['vs'][] = $v; $g[$k]['tot'] = round($g[$k]['tot'] + $v['imp'], 2);
+    }
+    return $g;
+}
+/** Comptabilitza un grup: banc contra cada client / proveïdor. Dins d'una transacció. Torna '' o el motiu. */
+function cont_venciments(int $any, bool $compra, array $g): string {
+    $m = cont_periode_obert($any, $g['fec']); if ($m !== '') return $m;
+    if (!q1('SELECT 1 x FROM subcta WHERE `any` = ? AND g_cod = ?', [$any, $g['cta']])) return sprintf(t('La subcompta %s no existeix.'), $g['cta']);
+    $tip = $compra ? '1' : '2'; $rows = [];
+    foreach ($g['vs'] as $v) {
+        $con = trim((string)($v['con'] ?? '')); if ($con === '') return sprintf(t('%s no té subcompta comptable a la fitxa.'), trim($v['alb_cli'] . ' ' . $v['nom']));
+        $tras = $tip . '/' . $v['alb_clave'] . '-' . $v['alb_any'];
+        $vell = q1('SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras = ? LIMIT 1', [$any, $tras]);
+        if ($vell) return sprintf(t('Aquest venciment ja té l\'apunt %s.'), $vell['lin_clave']);
+        $fac = trim((string)($v['alb_facp'] ?? '')) ?: trim((string)$v['alb_clavef']);
+        $des = $v['alb_clavef'] === 'ACOMPTE' ? ($compra ? 'Pagament a compte ' : 'Cobrament a compte ') . $v['alb_clave'] : ($compra ? 'Pagament Fra. ' . $fac . ($fac !== (string)$v['alb_clavef'] ? ' ' . $v['alb_clavef'] : '') : 'Cobrament Factura ' . $fac);
+        $rows[] = ['cta' => $con, 'costat' => $compra ? 'D' : 'H', 'imp' => $v['imp'], 'des' => $des, 'cen' => (int)($v['cen'] ?? 0) ?: null, 'extra' => [], 'tras' => $tras];
+    }
+    $pri = $g['vs'][0];
+    array_unshift($rows, ['cta' => $g['cta'], 'costat' => $compra ? 'H' : 'D', 'imp' => $g['tot'], 'des' => $g['rem'] > 0 ? ($compra ? 'Pagament REMESA ' : 'Cobrament REMESA ') . $g['rem'] : (string)$pri['nom'], 'cen' => (int)($pri['cen'] ?? 0) ?: null, 'extra' => [], 'tras' => $rows[0]['tras']]);
+    cont_desar($any, $rows[0]['tras'], $g['ser'], $tip, $g['fec'], $rows, $g['cta'], $rows[1]['cta']);
+    cont_venc_marcar($compra, $g);
+    return '';
+}
+/** Els venciments del grup queden com a passats a comptabilitat. */
+function cont_venc_marcar(bool $compra, array $g): void {
+    foreach ($g['vs'] as $v) ex('UPDATE ' . ($compra ? 'facrem' : 'facrec') . " SET alb_cont = 'S' WHERE alb_clavef = ? AND alb_any = ? AND alb_num = ?", [$v['alb_clavef'], (int)$v['alb_any'], (int)$v['alb_num']]);
+}
+/** Quants documents de l'exercici queden sense comptabilitzar: ['reb', 'pag', 'cob', 'em'] (FACWIN no deixa tancar si n'hi ha). */
+function cont_pendents(int $any): array {
+    $b = veu_serie() ? '' : " AND COALESCE(alb_serie, '') <> '" . SERIE_PRIVADA . "'";
+    $n = fn(string $s) => (int)(q1($s, [$any])['n'] ?? 0);
+    return ['reb' => $n("SELECT COUNT(*) n FROM facmc WHERE `any` = ? AND COALESCE(alb_cont, '') = ''$b"), 'pag' => $n('SELECT COUNT(*) n FROM facrem v WHERE ' . cont_venc_where()),
+            'cob' => $n('SELECT COUNT(*) n FROM facrec v WHERE ' . cont_venc_where()), 'em' => $n("SELECT COUNT(*) n FROM faccabc WHERE `any` = ? AND COALESCE(alb_cont, '') = ''$b")];
 }
 
 /** Darrer avís de comptabilitat de les factures de venda (fac_recalcular no torna res): el mostra factura.php. */

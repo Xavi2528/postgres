@@ -5,6 +5,7 @@
   var tbody = document.querySelector('#linies tbody'), plantilla = document.getElementById('nova-linia');
   var codi = document.getElementById('codi'), fec = document.getElementById('fec'), pred = document.getElementById('pred'), panPred = document.getElementById('appred');
   var nfila = tbody.rows.length;
+  var banc = document.getElementById('banc'), panBanc = document.getElementById('apbanc');
   // 1.65: sèrie A / B (FACWIN F5, aquí F9). Tot el que es busca i s'obre és de la sèrie de la pantalla.
   var SER = form.dataset.ser || 'A', S = '&s=' + SER, U = 'apunts.php?s=' + SER + '&';
   function canviaSerie() {
@@ -23,7 +24,15 @@
   function buida(tr) { return !q(tr, 'cta').value.trim() && !q(tr, 'des').value.trim() && !num(q(tr, 'deb').value) && !num(q(tr, 'hab').value); }
   function afegeix() { tbody.insertAdjacentHTML('beforeend', plantilla.innerHTML.replace(/\[9999\]/g, '[' + (nfila++) + ']')); return tbody.lastElementChild; }
   function filaBuida() { var u = tbody.lastElementChild; return (u && buida(u)) ? u : afegeix(); }
-  function primera() { var c = q(tbody.firstElementChild, 'cta'); c.focus(); c.select(); }
+  // 2.513 (com FACWIN): amb el Banc posat, la línia 1 d'un apunt nou porta la subcompta del banc; Pagament (7) va a l'Haver, Cobrament (8) al Deure
+  function primera() {
+    var tr = tbody.firstElementChild, c = q(tr, 'cta'), bk = banc && !panBanc.hidden ? banc.value.trim() : '';
+    if (bk && form.dataset.num === '' && buida(tr)) {
+      c.value = bk; c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true }));
+      var tp = document.getElementById('tip').value; c = q(tr, tp === '7' ? 'hab' : (tp === '8' ? 'deb' : 'des'));
+    }
+    c.focus(); c.select();
+  }
 
   // ---- Descuadre i saldo de la subcompta de la línia ----
   function descuadre() {
@@ -44,6 +53,13 @@
   tbody.addEventListener('input', function (ev) {
     descuadre();
     var tr = ev.target.closest('tr'); if (tr === tbody.lastElementChild && !buida(tr)) afegeix();
+  });
+  // 2.513 (com FACWIN): número a Concepte = el text d'aquell concepte; «número+text» = concepte i text. Un centre de cost porta el seu projecte, departament i secció.
+  var CONC = JSON.parse(form.dataset.conc || '{}'), CENS = JSON.parse(form.dataset.cens || '{}');
+  tbody.addEventListener('change', function (ev) {
+    var i = ev.target, m;
+    if (i.classList.contains('des') && (m = /^\s*(\d+)\s*(?:\+(.*))?$/.exec(i.value)) && CONC[parseInt(m[1], 10)]) i.value = (CONC[parseInt(m[1], 10)] + (m[2] ? ' ' + m[2].trim() : '')).substr(0, 30);
+    if (i.classList.contains('cen') && CENS[i.value.trim()]) { var tr = i.closest('tr'); ['pro', 'dep', 'sec'].forEach(function (c, n) { var v = CENS[i.value.trim()][n]; if (v) q(tr, c).value = v; }); }
   });
   // Subcompta (o contrapartida) que no existeix: avís al mig i s'esborra
   tbody.addEventListener('change', function (ev) {
@@ -189,7 +205,7 @@
   // 2.511 (l'usuari: «la pantalla d'assentaments hauria de funcionar com la d'albarans: Intro un de nou, F2 cerques al camp actiu i Esc sortir o
   // desar»): Sortir (icona, X o Esc) com als albarans (erp.js): «Desar» / «Sortir sense desar». Esc + Desar → desa i apunt nou; icona → desa i al menú.
   document.addEventListener('DOMContentLoaded', function () {   // erp.js es carrega després d'aquest fitxer
-    window.erpSortidaDocument({ form: form, urlNou: U + 'nou=1', potDesar: true,
+    window.erpSortidaDocument({ form: form, urlNou: form.dataset.torna || U + 'nou=1', potDesar: true, totSortir: true,
       ocupat: function () { return aplicant; },
       teContingut: function () { return form.dataset.num !== '' || Array.prototype.some.call(tbody.querySelectorAll('tr'), function (tr) { return !buida(tr); }); } });
   });
@@ -224,7 +240,7 @@
   function avui() { return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   function teLinies() { return Array.prototype.some.call(tbody.rows, function (tr) { return !buida(tr); }); }
 
-  // Paperera sense cap apunt obert: primer es compten (sense tocar res), es pregunta i després es demana la llave maestra (erp.js)
+  // Paperera sense cap apunt obert: primer es compten (sense tocar res), es pregunta i després es demana la contrasenya (erp.js)
   if ((b = document.getElementById('banul'))) b.addEventListener('click', function () {
     if (teLinies()) { pregunta(T("Primer desa l'apunt que estàs fent o surt-ne.", 'Primero graba el asiento que estás haciendo o sal de él.'), true); return; }
     var tipus = '<section class="tot"><h4>' + T('Tipus Apunt', 'Tipo de asiento') + '</h4><select name="tip">' + document.getElementById('tip').innerHTML + '</select></section>';
@@ -263,7 +279,51 @@
         var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = url; a.dataset.titol = titol; document.body.appendChild(a); a.click(); a.remove();
       });
     if (form.dataset.num) { fm.n1.value = fm.n2.value = form.dataset.num; fm.f1.value = fm.f2.value = fec.defaultValue || fec.value; }
+    else if (form.dataset.ultim) { fm.n1.value = fm.n2.value = form.dataset.ultim; fm.f1.value = fm.f2.value = form.dataset.ultimFec; }   // 2.513: l'últim que s'ha fet
     fm.n1.focus(); fm.n1.select();
+  });
+
+  // ---- 2.513: Ordenar, Banc i Copiar (com FACWIN) ----
+  function ocupat() { if (form.dataset.num === '' && teLinies()) { pregunta(T("Primer desa l'apunt que estàs fent o surt-ne.", 'Primero graba el asiento que estás haciendo o sal de él.'), true); return true; } return false; }
+  if ((b = document.getElementById('bord'))) b.addEventListener('click', function () { if (!ocupat()) location = 'utilapunts.php?m=ordenar'; });
+  var KB = 'erp_apbanc';   // el banc es queda posat d'un apunt a l'altre fins que es torna a clicar la icona (o es tanca el programa)
+  function desaBanc() { try { if (panBanc.hidden) sessionStorage.removeItem(KB); else sessionStorage.setItem(KB, banc.value.trim()); } catch (e) {} }
+  function nomBanc() {
+    var v = banc.value.trim(), o = document.getElementById('bancnom'); o.textContent = ''; if (!v) return Promise.resolve(true);
+    return api('f=subcta&c=' + encodeURIComponent(v) + S).then(function (d) { if (d.error) { banc.value = ''; desaBanc(); return pregunta(d.error, true).then(function () { banc.focus(); return false; }); } o.textContent = d.des; return true; }).catch(function () { return true; });
+  }
+  if ((b = document.getElementById('bbanc'))) b.addEventListener('click', function () { panBanc.hidden = !panBanc.hidden; desaBanc(); if (!panBanc.hidden) { banc.focus(); banc.select(); } });
+  banc.addEventListener('change', function () { desaBanc(); nomBanc(); });
+  banc.addEventListener('keydown', function (ev) { if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); fec.focus(); });
+  try { var bk0 = sessionStorage.getItem(KB); if (bk0 !== null) { panBanc.hidden = false; banc.value = bk0; nomBanc(); } } catch (e) {}
+
+  if ((b = document.getElementById('bcopi'))) b.addEventListener('click', function () {
+    if (ocupat()) return;
+    var d = document.createElement('dialog'); d.className = 'dimpnou';
+    d.innerHTML = '<form autocomplete="off"><header><span class="ico">📄</span><div><b>' + T('Copiar apunts', 'Copiar asientos') + '</b><small>' + T('Sèrie', 'Serie') + ' ' + SER + ' · Esc = ' + T('tancar', 'cerrar') + '</small></div><span class="sp"></span>'
+      + '<button type="button" class="x" data-m="sortir" aria-label="' + T('Tancar', 'Cerrar') + '">✕</button></header><div class="cos">'
+      + '<section><h4><label><input type="radio" name="que" value="un" checked> ' + T('Un apunt', 'Un asiento') + '</label></h4><label>' + T('Número', 'Número') + '<input name="num" class="n" inputmode="numeric"></label></section>'
+      + '<section><h4><label><input type="radio" name="que" value="nom"> ' + T("Les nòmines d'un dia", 'Las nóminas de un día') + '</label></h4><label>' + T('Data de les nòmines', 'Fecha de las nóminas') + '<input name="org" type="date"></label></section>'
+      + '<section class="tot"><h4>' + T('Copiar a la data', 'Copiar a la fecha') + '</h4><label><input name="dst" type="date"></label></section></div>'
+      + '<footer><small>' + T('Cada còpia és un apunt nou amb el número següent.', 'Cada copia es un asiento nuevo con el número siguiente.') + '</small><span class="sp"></span><button type="button" class="b" data-m="sortir">' + T('Sortir', 'Salir') + '</button><button type="button" class="b pri" data-m="ok">✔ ' + T('Copiar', 'Copiar') + '</button></footer></form>';
+    document.body.appendChild(d); var fm = d.querySelector('form');
+    d.addEventListener('close', function (ev) { if (ev.target === d) d.remove(); });
+    fm.addEventListener('submit', function (ev) { ev.preventDefault(); });
+    fm.num.addEventListener('input', function () { fm.que.value = 'un'; }); fm.org.addEventListener('change', function () { if (fm.org.value) fm.que.value = 'nom'; });
+    d.addEventListener('click', function (ev) {
+      var x = ev.target.closest('button[data-m]'); if (!x) return; if (x.dataset.m === 'sortir') { d.close(); return; }
+      var nom = fm.que.value === 'nom', bu = nom ? (fm.org.value ? null : fm.org) : (fm.num.value.trim() ? null : fm.num); if (!bu && !fm.dst.value) bu = fm.dst;
+      if (bu) { bu.focus(); return; }
+      pregunta((nom ? T('Copiar les nòmines al %s?', '¿Copiar las nóminas al %s?') : T("Copiar l'apunt %n al %s?", '¿Copiar el asiento %n al %s?').replace('%n', fm.num.value.trim())).replace('%s', fm.dst.value.split('-').reverse().join('/'))).then(function (si) {
+        if (!si) return; x.disabled = true;
+        var f = new FormData(fm); f.set('util', 'copiar'); f.set('csrf', form.querySelector('input[name="csrf"]').value);
+        return fetch('apunts.php?s=' + SER + '&nou=1', { method: 'POST', body: f, credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
+          if (!j.ok) throw new Error(j.error || 'Error');
+          location = U + (j.n === 1 ? 'n=' + j.dar : 'nou=1') + '&copiats=' + j.n + '&cpri=' + j.pri + '&cdar=' + j.dar;
+        }).catch(function (e) { x.disabled = false; return pregunta(e.message, true); });
+      });
+    });
+    d.showModal(); fm.num.value = form.dataset.num || form.dataset.ultim || ''; fm.dst.value = avui(); fm.num.focus(); fm.num.select();
   });
   descuadre();
   if (form.dataset.pred === '1') { panPred.hidden = false; fec.focus(); }

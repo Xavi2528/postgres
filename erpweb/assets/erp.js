@@ -285,7 +285,7 @@
         else if (r === 'sortir') vesA(desti);
       });
     }
-    document.querySelectorAll('.finestra .feines a[href="inici.php"], .finestra .ftancar[href="inici.php"]').forEach(function (a) {
+    document.querySelectorAll('.finestra .feines a[href="inici.php"], .finestra .ftancar[href="inici.php"]' + (opc.totSortir ? ', .finestra .feines a.fsortir:not([href="inici.php"])' : '')).forEach(function (a) {   // 2.513: totSortir = també el Sortir que torna a una altra pantalla
       a.addEventListener('click', function (ev) { ev.preventDefault(); surt(a.getAttribute('href')); });
     });
     document.addEventListener('keydown', function (ev) {
@@ -812,11 +812,11 @@
   }
   // la finestra de la llave maestra (promesa: el text, o null si cancel·la)
   window.erpMestra = function () {
-    return new Promise(function (resol) {
+    return new Promise(function (resol) {   // 2.513 (l'usuari): es demana la contrasenya de l'operador (la llave maestra també val)
       var es = document.documentElement.lang === 'es';
       var d = document.createElement('dialog'); d.className = 'dpregunta';
       d.innerHTML = '<p></p><p><input type="text" class="pwd" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="width:22ch;font-size:18px;padding:6px"></p><div class="botons"><button type="button" class="si"></button><button type="button" class="no sec"></button></div>';
-      d.querySelector('p').textContent = es ? 'Para borrar hace falta la llave maestra.' : 'Per esborrar cal la llave maestra.';
+      d.querySelector('p').textContent = es ? 'Para borrar, escribe tu contraseña.' : 'Per esborrar, escriu la teva contrasenya.';
       d.querySelector('.si').textContent = es ? 'Borrar' : 'Esborrar';
       d.querySelector('.no').textContent = es ? 'Cancelar' : 'Cancel·lar';
       var inp = d.querySelector('input'), fet = false;
@@ -855,7 +855,7 @@
       if (met !== 'POST' || !esborra(parellsDe(init && init.body), url)) return f0.apply(this, arguments);
       var self = this;
       return window.erpMestra().then(function (k) {
-        if (k === null) throw new Error(document.documentElement.lang === 'es' ? 'No se ha borrado: hace falta la llave maestra.' : 'No s\'ha esborrat: cal la llave maestra.');
+        if (k === null) throw new Error(document.documentElement.lang === 'es' ? 'No se ha borrado: falta la contraseña.' : 'No s\'ha esborrat: falta la contrasenya.');
         var h = new Headers((init && init.headers) || (input && input.headers) || undefined); h.set('X-Mestra', encodeURIComponent(k));
         return f0.call(self, input, Object.assign({}, init, { headers: h }));
       });

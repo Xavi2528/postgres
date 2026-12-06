@@ -218,6 +218,10 @@ try {
             $sS = isset($_GET['s']) ? ((($_GET['s'] ?? '') === 'B' && veu_serie()) ? 'B' : 'A') : null;
             $s = q1('SELECT COALESCE(SUM(lin_deb), 0) d, COALESCE(SUM(lin_hab), 0) h FROM diario WHERE `any` = ? AND lin_cta = ?' . ($sS ? ' AND lin_ser = ?' : ''), array_merge([any_actual(), $c['g_cod']], $sS ? [$sS] : []));
             json_out(['ok' => 1, 'des' => $c['g_des'], 'deb' => (float)$s['d'], 'hab' => (float)$s['h']]);
+        case 'conceptes': case 'centres': case 'projectes': case 'deparcont': case 'seccions':   // 2.513: fitxes de comptabilitat (codi i nom)
+            $tbC = ['conceptes' => 'gconce', 'centres' => 'gcentro', 'projectes' => 'gproye', 'deparcont' => 'gdepar', 'seccions' => 'gseccio'][(string)$_GET['f']];
+            $r = q("SELECT g_cod c, g_des r FROM `$tbC` WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? ORDER BY g_cod LIMIT 200", [$q, $q, $like]);
+            json_out(['ok' => 1, 'files' => $r]);
         case 'apunt_num':   // 1.65: &s=B, sèrie B (només amb el permís de veure sèries)
             $sA = (($_GET['s'] ?? '') === 'B' && veu_serie()) ? 'B' : 'A';
             $r = q1("SELECT lin_clave k FROM diario WHERE `any` = ? AND lin_ser = ? AND lin_doc = ? LIMIT 1", [any_actual(), $sA, (int)($_GET['n'] ?? 0)]);
