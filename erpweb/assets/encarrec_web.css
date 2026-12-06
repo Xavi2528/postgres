@@ -118,3 +118,15 @@ button.art .foto{display:grid}.art .tx{display:block}
 .tiq tr.tot td{font-weight:800;font-size:20px;border-bottom:0;padding-top:10px}
 #paga{grid-template-columns:1fr 1fr}.lim2{font-size:16px;background:#fff3cd;border-radius:12px;padding:10px 12px;margin-top:12px}
 .gracies{font-size:24px;font-weight:800;margin-top:10px}
+/* 2.490 (l'usuari): botó Sortir a dalt i al final, amb la pregunta «Vols sortir sense fer l'encàrrec?» */
+header .bsortir{margin-left:auto;flex:0 0 auto}
+.bsortir{padding:9px 14px;border:2px solid #b3261e;border-radius:12px;background:#ffe9e6;color:#000;font:800 15px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.sortirf{text-align:center;margin:22px 0 8px}.sortirf .bsortir{padding:12px 22px;font-size:16px}
+.dsortir{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.dsortir[hidden]{display:none}
+.dsortir .cx{background:#fff;border-radius:18px;padding:20px 18px;width:min(360px,100%);text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.dsortir .ic,.adeu .ic{font-size:52px;line-height:1}
+.dsortir p{font:800 20px system-ui,sans-serif;margin:10px 0 18px;color:#000}
+.dsortir .bb{display:flex;gap:10px}.dsortir .bb button{flex:1;padding:15px 8px;border-radius:14px;font:800 17px system-ui,sans-serif;cursor:pointer;color:#000}
+.dsortir .si{background:#ffe9e6;border:2px solid #b3261e}.dsortir .no{background:#e8f5e9;border:2px solid #2f8a3e}
+.adeu{text-align:center;padding:40px 18px;max-width:420px;margin:0 auto}.adeu[hidden]{display:none}.adeu h2{margin:10px 0 6px}.adeu p{margin:0 0 20px}

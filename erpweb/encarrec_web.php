@@ -91,7 +91,9 @@ header('Cache-Control: no-store');
 <title><?= h($titol . ($empresa !== '' ? ' · ' . $empresa : '')) ?></title>
 <link rel="stylesheet" href="<?= h($dir) ?>/assets/encarrec_web.css?v=<?= $v ?>">
 </head><body>
-<header><span class="ic">🥐</span><div><h1><?= h($titolD !== '' ? $titolD : $titol) ?></h1><p><?= h($titolD !== '' ? 'Encàrrec per internet' . ($empresa !== '' ? ' · ' . $empresa : '') : $empresa) ?></p></div></header>
+<header><span class="ic">🥐</span><div><h1><?= h($titolD !== '' ? $titolD : $titol) ?></h1><p><?= h($titolD !== '' ? 'Encàrrec per internet' . ($empresa !== '' ? ' · ' . $empresa : '') : $empresa) ?></p></div>
+<?php // 2.490 (l'usuari: «a l'inici i al final un botó de sortir, i pregunta: vols sortir sense fer l'encàrrec? sí o no») ?>
+<?php if ($obert): ?><button type="button" class="bsortir" data-sortir>✖ Sortir</button><?php endif; ?></header>
 <main id="app">
 <?php if (!$obert): ?>
   <div class="pas tancat"><div class="ic">🔒</div><p>Ara mateix no es poden fer encàrrecs per internet.<br>Pots fer-lo a la botiga o per telèfon.</p></div>
@@ -124,8 +126,40 @@ header('Cache-Control: no-store');
     <h2 style="margin-top:16px"><span class="num">💶</span>Com el pagaràs?</h2><div class="rajoles" id="paga"></div>
     <p class="lim2" id="lim"></p></section>
   <p class="err" id="err"></p>
+  <div class="sortirf"><button type="button" class="bsortir" data-sortir>✖ Sortir</button></div>
 <?php endif; ?>
 </main>
+<?php if ($obert): ?>
+<div class="dsortir" id="dsortir" hidden role="dialog" aria-modal="true" aria-labelledby="dsortirp"><div class="cx">
+  <div class="ic">👋</div><p id="dsortirp">Vols sortir sense fer l'encàrrec?</p>
+  <div class="bb"><button type="button" class="si" id="dsortirSi">Sí, sortir</button><button type="button" class="no" id="dsortirNo">No, continuar</button></div></div></div>
+<div class="adeu" id="adeu" hidden><div class="ic">👋</div><h2>Has sortit sense fer l'encàrrec</h2><p>Ja pots tancar aquesta pàgina.</p>
+  <button type="button" class="gran" id="tornar">🔄 Tornar a començar</button></div>
+<script>
+(function () {
+  var d = document.getElementById('dsortir'), fet = function () { return !!document.querySelector('.fet'); };
+  function surt() {
+    d.hidden = true;
+    try { window.close(); } catch (e) {}   // si la finestra l'ha obert un enllaç, es tanca
+    setTimeout(function () {
+      var m = document.getElementById('app'), p = document.getElementById('peu');
+      if (m) m.hidden = true; if (p) p.hidden = true;
+      document.querySelectorAll('header [data-sortir]').forEach(function (b) { b.hidden = true; });
+      document.getElementById('adeu').hidden = false; window.scrollTo(0, 0);
+    }, 250);
+  }
+  document.querySelectorAll('[data-sortir]').forEach(function (b) { b.addEventListener('click', function () {
+    if (fet()) { surt(); return; }   // l'encàrrec ja està fet: surt sense preguntar
+    d.hidden = false; document.getElementById('dsortirNo').focus();
+  }); });
+  document.getElementById('dsortirSi').addEventListener('click', surt);
+  document.getElementById('dsortirNo').addEventListener('click', function () { d.hidden = true; });
+  d.addEventListener('click', function (ev) { if (ev.target === d) d.hidden = true; });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !d.hidden) d.hidden = true; });
+  document.getElementById('tornar').addEventListener('click', function () { location.reload(); });
+})();
+</script>
+<?php endif; ?>
 <?php if ($obert): ?>
 <div class="peu" id="peu"><button type="button" class="enr" id="enr" aria-label="Enrere">◀</button>
   <div class="cis"><span class="ic">🛒<span class="n" id="ncis" hidden>0</span></span><span class="t" id="tot">0,00 €</span></div>
