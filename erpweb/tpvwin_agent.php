@@ -1,6 +1,6 @@
 <?php
 // El programa «fleca360 TPVWIN» de la caixa de cada botiga parla amb aquesta pàgina (2.307, 02/12/2026; veure inc/tpvwin.php):
-//   ?a=alta   {codi, pc, versio}                → amb el codi de 6 xifres de Botigues Caixa › Connexió tpvwin, torna la clau, la botiga i «des de»
+//   ?a=alta   {codi, pc, versio}                → amb el codi de 6 xifres de Utilitats › Revisió › Connexió tpvwin, torna la clau, la botiga i «des de»
 //   ?a=estat  {pc, versio, carpeta, error}      → apunta que és viu (cada 20 s) i li torna la botiga, «des de» i les taules
 //   ?a=pujar  {taula, any, files: [{camp: valor}]} → afegeix a la base les files que hi falten (per la clau de la taula); torna quantes han entrat
 // La clau va a la capçalera X-Tpvw-Token; a la base només se'n guarda el hash. Res no es canvia ni s'esborra: només s'afegeix.
@@ -18,7 +18,7 @@ try {
         $codi = preg_replace('/\D/', '', (string)($d['codi'] ?? ''));
         if (strlen($codi) !== 6 || freno_bloqueado('tpvwalta')) json_out(['error' => 'Codi no vàlid.']);
         $ag = q1('SELECT * FROM tpvwin_agent WHERE codi = ? AND codi_fins > NOW() LIMIT 1', [$codi]);
-        if (!$ag) { freno_fallo('tpvwalta'); json_out(['error' => "Aquest codi no existeix o ja ha caducat: a l'Oficina, Botigues Caixa › Connexió tpvwin › Nova connexió."]); }
+        if (!$ag) { freno_fallo('tpvwalta'); json_out(['error' => "Aquest codi no existeix o ja ha caducat: a l'Oficina, Utilitats › Revisió › Connexió tpvwin › Nova connexió."]); }
         freno_ok('tpvwalta');
         $tok = bin2hex(random_bytes(32)); $pc = mb_substr(trim((string)($d['pc'] ?? '')), 0, 60);
         ex('UPDATE tpvwin_agent SET token_h = ?, codi_fins = NULL, pc = ?, ip = ?, versio = ?, vist = NOW(), error = NULL WHERE id = ?',
@@ -28,7 +28,7 @@ try {
     }
     $tok = (string)($_SERVER['HTTP_X_TPVW_TOKEN'] ?? '');
     $ag = preg_match('/^[a-f0-9]{64}$/', $tok) ? q1('SELECT * FROM tpvwin_agent WHERE token_h = ?', [hash('sha256', $tok)]) : null;
-    if (!$ag) json_out(['error' => "Aquest ordinador ja no està donat d'alta a l'Oficina (Botigues Caixa › Connexió tpvwin).", 'baixa' => 1], 401);
+    if (!$ag) json_out(['error' => "Aquest ordinador ja no està donat d'alta a l'Oficina (Utilitats › Revisió › Connexió tpvwin).", 'baixa' => 1], 401);
     $id = (int)$ag['id']; $bot = (int)$ag['botiga']; $des = (string)($ag['des'] ?? '');
     if ($a === 'estat') {
         $err = mb_substr(trim((string)($d['error'] ?? '')), 0, 250);

@@ -1145,4 +1145,5 @@ return [
     'A pagar' => 'A pagar',
     'Amb Preu i sense %: despesa fixa (preu × quantitat). Amb %: es calcula sobre la Base (articles) i/o sobre les Despeses Fixes, segons el que es marqui.' => 'Con Precio y sin %: gasto fijo (precio × cantidad). Con %: se calcula sobre la Base (artículos) y/o sobre los Gastos Fijos, según lo que se marque.',
     'Equivalència = quants quilos (o litres) és una unitat d\'aquesta mesura: grams 0,001; dotzena d\'ous 0,6.' => 'Equivalencia = cuántos kilos (o litros) es una unidad de esta medida: gramos 0,001; docena de huevos 0,6.',
+    'Revisió' => 'Revisión',
 ];

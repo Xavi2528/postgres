@@ -145,6 +145,9 @@
     var sub = s.parentNode, obert = sub.classList.contains('obert');
     sub.parentNode.querySelectorAll(':scope > .sub.obert').forEach(function (x) { x.classList.remove('obert'); });
     if (!obert) { sub.classList.add('obert'); var p = sub.querySelector('.drop2 a.op'); if (p) p.focus(); } }); });
+  // 2.515: si el submenú no cap a la dreta (Utilitats, en pantalles petites), s'obre cap a l'esquerra
+  document.querySelectorAll('.drop .sub').forEach(function (s) { var d = s.querySelector('.drop2'); if (!d) return;
+    ['mouseenter', 'focusin', 'click'].forEach(function (e) { s.addEventListener(e, function () { setTimeout(function () { d.style.left = ''; d.style.right = ''; if (d.getBoundingClientRect().right > document.documentElement.clientWidth) { d.style.left = 'auto'; d.style.right = '100%'; } }, 0); }, true); }); });
   window.addEventListener('blur', function () { cerrarMenus(); });   // clic dins de la pantalla: es tanca el menú
 
   // ---- Oberta com a aplicació (accés directe amb --app): la finestra ocupa tota la pantalla. En una pestanya normal el navegador ho ignora.
