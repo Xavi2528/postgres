@@ -75,6 +75,22 @@ if ($api) {
             registre('recollida_z', 'botiga ' . $tie . ' · Z ' . $z . ' · ' . number_format($tot, 2, ',', '.') . ' € · assentament ' . $num . ($dif != 0.0 ? ' · diferència ' . number_format($dif, 2, ',', '.') : ''));
             json_out(['ok' => 1, 'doc' => $num]);
         }
+        // 2.474: desfer la recollida (llave maestra: erp.js la demana i csrf_check la comprova): s'esborra l'assentament i la Z torna a pendent
+        if ($a === 'esborrar') {
+            if (!$ja) throw new RuntimeException(t('Aquesta Z no està recollida.'));
+            $da = (int)$ja['diari_any']; $dd = (int)$ja['diari_doc'];
+            $fe = (string)(q1("SELECT MIN(lin_fec) f FROM diario WHERE `any` = ? AND lin_ser = 'A' AND lin_doc = ?", [$da, $dd])['f'] ?? '');
+            $e = ficha_empresa() ?? [];
+            if ($fe !== '' && !empty($e['g_fec']) && substr($fe, 0, 10) <= (string)$e['g_fec']) throw new RuntimeException(t('període tancat.'));
+            $pdo = db(); $pdo->beginTransaction();
+            try {
+                if ($dd > 0) ex("DELETE FROM diario WHERE `any` = ? AND lin_ser = 'A' AND lin_doc = ?", [$da, $dd]);
+                ex('DELETE FROM tres_rec WHERE tienda = ? AND `any` = ? AND num_z = ?', [$tie, $any, $z]);
+                $pdo->commit();
+            } catch (Throwable $x) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $x; }
+            registre('recollida_z_desfeta', 'botiga ' . $tie . ' · Z ' . $z . ' · assentament ' . $dd . ' esborrat');
+            json_out(['ok' => 1]);
+        }
         throw new RuntimeException(t('Acció desconeguda.'));
     } catch (Throwable $e) { error_log('erpweb recollides: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()], 400); }
 }
@@ -100,7 +116,8 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
 <div class="rc" id="rc" data-tie="<?= $tie ?>" data-any="<?= $any ?>" data-z="<?= $z ?>"<?= $ja ? ' data-ja="1"' : '' ?>>
  <div class="rccap"><b><?= h(t('Recollida')) ?> · <?= h($nomB) ?> · Z <?= $z ?></b>
   <span><?= h(t('Tancada')) ?> <?= h(date('d/m/Y', strtotime((string)$c['num_fec']))) ?> <?= h(substr(trim((string)$c['num_hor']), 0, 5)) ?><?= $cai !== '' ? ' · ' . h($cai) : '' ?></span>
-  <?php if ($ja): ?><span class="rcja">✔ <?= h(t('Recollida')) ?> <?= h(date('d/m/Y H:i', strtotime((string)$ja['data']))) ?> · <?= h(t('Assentament')) ?> <?= (int)$ja['diari_doc'] ?><?= (float)$ja['dif'] != 0.0 ? ' · ' . h(t('Diferència')) . ' ' . number_format((float)$ja['dif'], 2, ',', '.') : '' ?></span><?php endif; ?></div>
+  <?php if ($ja): ?><span class="rcja">✔ <?= h(t('Recollida')) ?> <?= h(date('d/m/Y H:i', strtotime((string)$ja['data']))) ?> · <?= h(t('Assentament')) ?> <?= (int)$ja['diari_doc'] ?><?= (float)$ja['dif'] != 0.0 ? ' · ' . h(t('Diferència')) . ' ' . number_format((float)$ja['dif'], 2, ',', '.') : '' ?></span>
+  <button type="button" class="boto" id="rcdesf">↩ <?= h(t('Desfer la recollida')) ?></button><?php endif; ?></div>
  <div class="rcgrid">
   <div class="rcp"><div class="rct"><?= h(t('BOSSETA')) ?></div><div class="rcs"><?= h(t('EL QUE HI HA A LA BOSSETA')) ?></div>
    <table id="rctau"><thead><tr><th><?= h(t('MONEDA')) ?></th><th><?= h(t('QUANT.')) ?></th><th class="n"><?= h(t('IMPORT')) ?></th><th class="bo"><?= h(t('BOTIGA')) ?></th></tr></thead><tbody>
@@ -216,6 +233,16 @@ if (preg_match('/^(\d+)\|(\d+)\|(\d+)$/', (string)($_GET['k'] ?? ''), $m)) {
   });
   document.getElementById('rcrev').addEventListener('click', function () { desfesComparacio(); var q = files[0].querySelector('.rcq'); q.focus(); });
   document.getElementById('rcno').addEventListener('click', function () { location = 'recollides.php'; });
+  var desf = document.getElementById('rcdesf');
+  if (desf) desf.addEventListener('click', function () {
+    var avis = function (m) { return window.erpPregunta ? window.erpPregunta(m, true) : Promise.resolve(alert(m)); };
+    (window.erpPregunta ? window.erpPregunta(<?= json_encode(t('Desfer la recollida? S\'esborrarà l\'assentament i la Z tornarà a estar pendent.')) ?>) : Promise.resolve(confirm(<?= json_encode(t('Desfer la recollida? S\'esborrarà l\'assentament i la Z tornarà a estar pendent.')) ?>)))
+      .then(function (si) { if (!si) return;
+        desf.disabled = true;
+        post({ a: 'esborrar' }).then(function () { return avis(<?= json_encode(t('Recollida desfeta: la Z torna a estar pendent.')) ?>); })
+          .then(function () { location.reload(); })
+          .catch(function (e) { desf.disabled = false; avis(e.message); }); });
+  });
   document.getElementById('rcdesa').addEventListener('click', function () {
     var b = this, d = { a: 'desar', fec: document.getElementById('rcfec').value, deu: document.getElementById('rcdeu').value, hav: document.getElementById('rchav').value, des: document.getElementById('rcdes').value };
     files.forEach(function (tr) { d['d' + tr.dataset.k] = n(tr); });
