@@ -69,7 +69,8 @@ head('Entrada Fórmula');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 finestra('Entrada Fórmula', 'article', [
     ['nou', 'Copiar d\'una altra fórmula', 'id:bcopia'], ['menys', 'Esborrar línia (F8)', 'id:bf8'], ['mes', 'Inserir línia (Ins)', 'id:bins'], '|',
-    ['eines', 'Recalcular totes les fórmules', 'id:brecalc'], ['esborrar', 'Esborrar la fórmula', $existeix ? 'id:besb' : null],
+    ['eines', 'Recalcular totes les fórmules', 'id:brecalc'], ['imprimir', 'Imprimir', $existeix ? 'pdf:formula_imp.php?m=for&for_i=' . $fc($cab['for_cod']) . '&for_f=' . $fc($cab['for_cod']) : 'href:formula_llistat.php'],   // 2.514
+    ['esborrar', 'Esborrar la fórmula', $existeix ? 'id:besb' : null],
     ['desar', 'Desar (Ctrl+S)', 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar fórmula', 'api.php?f=formules', 'formula.php?c=', 'Codi o nom de la fórmula...');
@@ -77,7 +78,7 @@ $fv = fn($x, $d = 2) => $x === null || $x === '' ? '' : rtrim(rtrim(number_forma
 $m2 = fn($x) => number_format((float)$x, 2, '.', '');
 ?>
 <form method="post" id="futil" hidden action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="uaccio" value=""></form>
-<form method="post" id="fitxa" class="fitxa formula albara" data-url-nou="formula.php"action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>" data-cod="<?= h($existeix ? $fc($cab['for_cod']) : '') ?>"
+<form method="post" id="fitxa" class="fitxa formula albara" data-url-nou="formula.php" action="formula.php<?= $existeix ? '?c=' . h($fc($cab['for_cod'])) : '' ?>" data-cod="<?= h($existeix ? $fc($cab['for_cod']) : '') ?>"
   data-msg-alta="<?= h(t('La fórmula %s no existeix. La vols donar d\'alta?')) ?>" data-msg-esc="<?= h(t('És correcte? Es desarà la fórmula.')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
   data-msg-esb="<?= h(t('Segur que vols esborrar la fórmula') . ' ' . ($existeix ? $fc($cab['for_cod']) . ' ' . $cab['for_des'] : '') . '?') ?>" data-msg-recalc="<?= h(t('Recalcular totes les fórmules amb els preus actuals i posar el cost de fabricació als articles?')) ?>"
   data-msg-copia="<?= h(t('Copiar les línies de la fórmula número:')) ?>">

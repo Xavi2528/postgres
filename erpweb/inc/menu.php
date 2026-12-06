@@ -49,7 +49,9 @@ const MENUS = [
                     ['Llistat Devolucions', 'fabricacio.php?m=dev'], ['Llistat Vendes/Dev. Setmana', 'setmana.php'], ['Llistat Encàrrecs amb Text', 'fabricacio.php?m=enc'], ['Llistat Incidències', 'fabricacio.php?m=inc'], '-',
                     ['Imprimir Etiqueta', 'etiquetes.php'], '-',
                     ['Llistat de Producció Setmana', null], ['Configuració Llistat Repartiment', null], ['Imprimir Fitxa Tècnica', null]],
-    'Formulació' => [['Entrada Fórmula', 'formula.php']],
+    // 2.514 (l'usuari, foto del menú Formulació de FACWIN)
+    'Formulació' => [['Entrada Fórmula', 'formula.php'], ['Imprimir Fórmules', 'formula_llistat.php', 'nova'], ['Informació Article', 'formula_info.php', 'nova'], '-',
+                     ['Despeses Fórmula', 'formula_despeses.php', 'nova'], ['Estadística Fórmula', 'formula_est.php', 'nova'], ['Grup fórmula obrador', 'formula_grups.php', 'nova'], ['Mesura', 'mesures.php', 'nova']],
     'Magatzem' => [['Comandes', 'compra.php?t=com'], ['Llistat Comandes', 'llistalb.php?doc=com'], '-',
                    ['Albarans de Compra', 'compra.php?t=alb'], ['Llistat Albarans', 'llistalb.php?doc=albc'], ['Incidències Articles Compra', 'incidencies.php'], ['Estadística Compra Anual', 'compranu.php'], '-',
                    ['Magatzem', 'materia.php'], ['Fitxa Magatzems', 'fitxes_tpv.php?t=galm', 'nova'], '-',

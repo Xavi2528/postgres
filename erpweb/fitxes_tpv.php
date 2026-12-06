@@ -44,7 +44,16 @@ const FT = [
     'apro'  => FG + ['titol' => 'Projecte', 'taula' => 'gproye', 'ic' => '📐', 'grup' => 'ana', 'pag' => 'analitica.php', 'usos' => [['gcentro', 'g_pro', 'centres de cost'], ['diario', 'lin_pro', 'línies d\'apunts'], ['predelin', 'lin_pro', 'apunts predefinits']]],
     'adep'  => FG + ['titol' => 'Departament', 'taula' => 'gdepar', 'ic' => '🏢', 'grup' => 'ana', 'pag' => 'analitica.php', 'usos' => [['gcentro', 'g_dep', 'centres de cost'], ['diario', 'lin_dep', 'línies d\'apunts'], ['predelin', 'lin_dep', 'apunts predefinits']]],
     'asec'  => FG + ['titol' => 'Secció', 'taula' => 'gseccio', 'ic' => '📂', 'grup' => 'ana', 'pag' => 'analitica.php', 'usos' => [['gcentro', 'g_sec', 'centres de cost'], ['diario', 'lin_sec', 'línies d\'apunts'], ['predelin', 'lin_sec', 'apunts predefinits']]],
-    // 2.514: menú Formulació
+    // 2.514 (l'usuari, foto del menú Formulació de FACWIN): s'hi entra per formula_despeses.php, formula_grups.php i mesures.php · 'nom' = columna del nom si no és g_des
+    'fdes'  => ['titol' => 'Despeses Fórmula', 'taula' => 'fordes', 'ic' => '💶', 'grup' => 'for', 'cen' => null, 'clau' => ['art_cod'], 'auto' => 'art_cod', 'nom' => 'art_des', 'bot' => false, 'pag' => 'formula_despeses.php',
+                'ajuda' => 'Amb Preu i sense %: despesa fixa (preu × quantitat). Amb %: es calcula sobre la Base (articles) i/o sobre les Despeses Fixes, segons el que es marqui.',
+                'camps' => ['art_cod' => ['n', 'Codi', 6], 'art_des' => ['t', 'Nom', 40], 'pvc' => ['d', 'Preu', 9], 'dto' => ['d', '%', 7], 'art_base' => ['c', 'Base', 0], 'art_fijo' => ['c', 'Despeses Fixes', 0]],
+                'usos' => [['forlin', 'lin_art', 'línies de fórmules', "lin_car = 'G'"]]],
+    'gform' => FG + ['titol' => 'Grup fórmula obrador', 'taula' => 'gform', 'ic' => '🥣', 'grup' => 'for', 'pag' => 'formula_grups.php', 'usos' => [['forcab', 'for_ob', 'fórmules']]],
+    'gmed'  => ['titol' => 'Mesura', 'taula' => 'gmed', 'ic' => '⚖️', 'grup' => 'for', 'cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod', 'bot' => false, 'pag' => 'mesures.php',
+                'ajuda' => 'Equivalència = quants quilos (o litres) és una unitat d\'aquesta mesura: grams 0,001; dotzena d\'ous 0,6.',
+                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 12], 'g_med' => ['d', 'Equivalència', 9], 'g_uni' => ['c', 'Per unitats', 0]],
+                'usos' => [['articles', 'art_med', 'articles'], ['artprov', 'art_med', 'files de proveïdor'], ['forlin', 'lin_codm', 'línies de fórmules']]],
     'gcai' => ['titol' => 'Grup Caixa', 'ic' => '🧺', 'grup' => 'tpv', 'bot' => true, 'taula' => 't32cai', 'cen' => 'cen_t32cai', 'clau' => ['g_cod'], 'auto' => 'g_cod',
                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_iva' => ['s', 'I.V.A.', 0]],
                'usos' => [['articles', 'art_tpv', 'articles de l\'Oficina'], ['t11art', 'art_cai', 'articles de les botigues'], ['t21lin', 'tpv_gcai', 'línies de tiquets']]],
@@ -76,7 +85,7 @@ if (!isset(FT[$_GET['t'] ?? ''])) {
 $tp = (string)$_GET['t']; $F = FT[$tp];
 // 2.513: les fitxes amb pantalla pròpia només s'obren per la seva (el semàfor de permisos va per pàgina)
 if (!empty($F['pag']) && basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) !== $F['pag']) { header('Location: ' . $F['pag'] . '?t=' . $tp); exit; }
-$desple = []; foreach ($F['camps'] as $c => [$ti]) if (str_starts_with($ti, 'f:')) $desple[$c] = f_opciones(substr($ti, 2)); $tb = $F['taula']; $cen = $F['cen'];
+$desple = []; foreach ($F['camps'] as $c => [$ti]) if (str_starts_with($ti, 'f:')) $desple[$c] = f_opciones(substr($ti, 2)); $tb = $F['taula']; $cen = $F['cen']; $nomC = $F['nom'] ?? 'g_des';
 $msg = ''; $err = '';
 /** Les botigues que tenen fitxes (les d'aquesta taula, o les dels tipus de moviment, o les de l'Oficina). */
 function ft_botigues(string $tb): array {
@@ -88,11 +97,11 @@ function ft_botigues(string $tb): array {
 /** On es fa servir un codi: [«12 articles de l'Oficina», ...] (les taules que no hi són, es salten). */
 function ft_usos(array $usos, int $cod): array {
     $o = [];
-    foreach ($usos as [$tb, $col, $que]) { try { $n = (int)(q1("SELECT COUNT(*) n FROM `$tb` WHERE `$col` = ?", [$cod])['n'] ?? 0); if ($n) $o[] = $n . ' ' . t($que); } catch (Throwable $e) {} }
+    foreach ($usos as $u) { [$tb, $col, $que] = $u; $mes = isset($u[3]) ? ' AND ' . $u[3] : ''; try { $n = (int)(q1("SELECT COUNT(*) n FROM `$tb` WHERE `$col` = ?$mes", [$cod])['n'] ?? 0); if ($n) $o[] = $n . ' ' . t($que); } catch (Throwable $e) {} }
     return $o;
 }
 /** Passa tot el que fa servir el codi $de al codi $a. */
-function ft_passar(array $usos, int $de, int $a): void { foreach ($usos as [$tb, $col]) { try { ex("UPDATE `$tb` SET `$col` = ? WHERE `$col` = ?", [$a, $de]); } catch (PDOException $e) { if (!in_array((int)($e->errorInfo[1] ?? 0), [1146, 1054], true)) throw $e; } } }
+function ft_passar(array $usos, int $de, int $a): void { foreach ($usos as $u) { [$tb, $col] = $u; $mes = isset($u[3]) ? ' AND ' . $u[3] : ''; try { ex("UPDATE `$tb` SET `$col` = ? WHERE `$col` = ?$mes", [$a, $de]); } catch (PDOException $e) { if (!in_array((int)($e->errorInfo[1] ?? 0), [1146, 1054], true)) throw $e; } } }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
@@ -130,14 +139,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if ($ti === 't') $v[$c] = mb_substr($x, 0, $mi);
                 elseif ($ti === 'h') { if ($x !== '' && !preg_match('/^\d{1,2}:\d{2}$/', $x)) throw new RuntimeException("Hora no vàlida: $x."); $v[$c] = $x === '' ? null : $x . ':00'; }
                 elseif ($ti === 'd') $v[$c] = $x === '' ? null : round((float)str_replace(',', '.', $x), 4);   // 2.513: número amb decimals
+                elseif ($ti === 'c') $v[$c] = $x === '' ? 0 : 1;   // 2.514: casella
                 else $v[$c] = $x === '' ? null : (int)$x;
             }
             if ($orig === '') {                                                   // fila nova
-                if (trim((string)($v['g_des'] ?? '')) === '' && !array_filter(array_intersect_key($v, array_flip($F['clau'])))) continue;   // buida
+                if (trim((string)($v[$nomC] ?? '')) === '' && !array_filter(array_intersect_key($v, array_flip($F['clau'])))) continue;   // buida
                 if ($v[$F['auto']] === null) $v[$F['auto']] = (int)(q1("SELECT COALESCE(MAX(`{$F['auto']}`), 0) + 1 n FROM `$tb`")['n'] ?? 1);
             }
             foreach ($F['clau'] as $c) if ($v[$c] === null || $v[$c] <= 0) throw new RuntimeException('Falta ' . t($F['camps'][$c][1]) . '.');
-            if (trim((string)($v['g_des'] ?? '')) === '') throw new RuntimeException('Posa el nom (' . $nomK(array_map(fn($c) => $v[$c], $F['clau'])) . ').');
+            if (trim((string)($v[$nomC] ?? '')) === '') throw new RuntimeException('Posa el nom (' . $nomK(array_map(fn($c) => $v[$c], $F['clau'])) . ').');
             if ($tp === 'tex' && ($v['g_pos'] < 1 || $v['g_pos'] > 40)) throw new RuntimeException('La posició ha de ser de 1 a 40 (botons de la pantalla).');
             $kv = array_map(fn($c) => $v[$c], $F['clau']);
             if ($orig === '' || $kv !== $origV) {                                 // alta, o CANVI DE CODI: el nou no hi pot ser
@@ -177,7 +187,7 @@ head($F['titol']);
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '');
 $torna = !empty($F['pag']) ? 'inici.php' : ($F['bot'] ? 'fitxes_tpv.php?g=tpv' : 'fitxes_tpv.php');   // 1.52: les de botigues tornen a Utilitats Botigues
 finestra($F['titol'], 'eines', [['desar', 'Gravar (Ctrl+S)', 'submit:desar'], ['sortir', 'Sortir', 'href:' . $torna]], $avis);   // 1.56: sense rètols de text a la barra (Sortir ja hi torna)
-$opPassar = ''; foreach ($ls as $k => $r) if (count($F['clau']) === 1) $opPassar .= '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h(trim((string)($r['g_des'] ?? ''))) . '</option>';
+$opPassar = ''; foreach ($ls as $k => $r) if (count($F['clau']) === 1) $opPassar .= '<option value="' . (int)$k . '">' . (int)$k . ' - ' . h(trim((string)($r[$nomC] ?? ''))) . '</option>';
 // 1.51: les ACTIVES (en ús) d'una fitxa bloquejada, només per mirar
 $actius = []; if (!empty($F['bloc'])) foreach ($ls as $k => $r) { $u = ft_usos($F['usos'], (int)$k); if ($u) $actius[$k] = $u; }
 $fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar, $actius, $desple): string {
@@ -194,6 +204,7 @@ $fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar, $ac
         if ($ti === 's') { $o .= '<td><select name="' . $nm . '"><option value=""></option>'; foreach ($ivas as $iv => $l) $o .= '<option value="' . $iv . '"' . ((string)$val !== '' && (int)$val === $iv ? ' selected' : '') . '>' . h($l) . '</option>'; $o .= '</select></td>'; }
         elseif (isset($desple[$c])) { $o .= '<td><select name="' . $nm . '"><option value=""></option>'; if ((int)$val && !isset($desple[$c][(string)(int)$val])) $o .= '<option value="' . (int)$val . '" selected>' . (int)$val . '</option>'; foreach ($desple[$c] as $dk => $dt) $o .= '<option value="' . h((string)$dk) . '"' . ((int)$val === (int)$dk ? ' selected' : '') . '>' . h($dk . ' - ' . $dt) . '</option>'; $o .= '</select></td>'; }
         elseif ($ti === 'd') $o .= '<td><input name="' . $nm . '" value="' . h((string)$val === '' ? '' : (string)(float)$val) . '" class="n" inputmode="decimal" style="width:' . ($mi + 1) . 'ch"></td>';
+        elseif ($ti === 'c') $o .= '<td style="text-align:center"><input type="checkbox" name="' . $nm . '" value="1"' . ((int)$val ? ' checked' : '') . '></td>';
         elseif ($ti === 'h') $o .= '<td><input type="time" name="' . $nm . '" value="' . h($val ? substr((string)$val, 0, 5) : '') . '"></td>';
         elseif ($ti === 't') $o .= '<td><input name="' . $nm . '" value="' . h(trim((string)$val)) . '" maxlength="' . $mi . '" style="width:' . min(36, $mi + 1) . 'ch"></td>';
         else $o .= '<td><input name="' . $nm . '" value="' . h((string)$val) . '" class="n" inputmode="numeric" style="width:' . ($mi + 1) . 'ch"' . ($nou && $c === $F['auto'] ? ' placeholder="' . h(t('auto')) . '"' : '')
@@ -204,6 +215,7 @@ $fila = function (string $k, array $r, bool $nou) use ($F, $ivas, $opPassar, $ac
 ?>
 <?php if (($F['grup'] ?? '') === 'ana') { echo '<nav class="gfmodes">'; foreach (FT as $fk => $fx) if ($fx['grup'] === 'ana') echo '<a href="analitica.php?t=' . $fk . '"' . ($fk === $tp ? ' class="on"' : '') . '>' . h(t($fx['titol'])) . '</a>'; echo '</nav>'; } ?>
 <form method="post" id="fitxa" class="fitxa"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<?php if (!empty($F['ajuda'])) echo '<p style="margin:0 0 4px;max-width:95ch">' . h(t($F['ajuda'])) . '</p>'; ?>
 <p class="mut" style="margin:0 0 8px;max-width:95ch"><?= h(!empty($F['pag']) ? t('El codi es pot canviar (el que el feia servir passa al nou). La darrera fila és per donar-ne d\'alta una de nova; ✖ = treure-la (si està en ús, tria a quin passar-ho tot).') : t('Comuns a totes les botigues: en desar, cada fila queda igual a totes. El codi es pot canviar (el que el feia servir passa al nou). La darrera fila és per donar-ne d\'alta una de nova; ✖ = treure-la (si està en ús, tria a quin passar-ho tot).')) ?></p>
 <div class="rej" style="max-height:none"><table><thead><tr><th></th><?php foreach ($F['camps'] as $c => [$ti, $et, $mi]) echo '<th>' . h(t($et)) . '</th>'; ?></tr></thead><tbody>
 <?php foreach ($ls as $k => $r) echo $fila((string)$k, $r, false); echo $fila('nou', [], true); ?>
