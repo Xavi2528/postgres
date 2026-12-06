@@ -857,6 +857,8 @@ return [
     'Llistat Despeses Botigues' => 'Listado Gastos Tiendas', 'Despeses de les botigues' => 'Gastos de las tiendas', 'Nom subcompta' => 'Nombre subcuenta',
     'També les botigues de baixa' => 'También las tiendas de baja', 'El % ha de ser de 0 a 100.' => 'El % tiene que ser de 0 a 100.', 'Import no vàlid' => 'Importe no válido', 'Subcompta no vàlida' => 'Subcuenta no válida',
     'programa fleca360' => 'programa fleca360',
+    // 2.536 Clients: remeses velles
+    'té cobraments pendents en una remesa amb altres clients' => 'tiene cobros pendientes en una remesa con otros clientes', 'es queden al diari %d apunts que també porten altres clients o documents' => 'se quedan en el diario %d apuntes que también llevan otros clientes o documentos',
     // 2.534 Clients: paperera amb la llave maestra
     'CLAU MESTRA: s\'esborrarà el client i TOT el que en penja, de tots els anys: %s. És correcte?' => 'LLAVE MAESTRA: se borrará el cliente y TODO lo que cuelga, de todos los años: %s. ¿Es correcto?', 'Segur? No es podrà recuperar.' => '¿Seguro? No se podrá recuperar.',
     'No es pot esborrar tot: %s. No s\'ha esborrat res.' => 'No se puede borrar todo: %s. No se ha borrado nada.', 'No s\'ha esborrat res' => 'No se ha borrado nada', 'té cobraments en una remesa' => 'tiene cobros en una remesa',

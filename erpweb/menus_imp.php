@@ -10,6 +10,7 @@ function mi_llista(array $ops, string $pre): string {
     $h = '<ol>'; $n = 0;
     foreach ($ops as $o) {
         if ($o === '-') { $h .= '<li class="sep" aria-hidden="true"></li>'; continue; }
+        if (($o[3] ?? '') === 'amagat') continue;   // 2.536: les que no surten al menú
         [$tx, $pg] = $o + [1 => null];
         $num = $pre . (++$n);
         if (is_array($pg)) { $h .= '<li class="sub"><b><span class="nm">' . $num . '</span> ' . h(t($tx)) . ' ›</b>' . mi_llista($pg, $num . '.') . '</li>'; continue; }

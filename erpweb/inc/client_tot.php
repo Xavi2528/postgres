@@ -1,8 +1,10 @@
 <?php
 // 2.534 (06/12/2026, l'usuari: «esborrar qualsevol client demana el codi del treballador, però si poses la clau mestra ho esborra tot i el que
 // pengi»): clients.php, paperera. Amb la llave maestra s'esborra el client i els seus documents de TOTS els anys: comandes, albarans, factures,
-// cobraments, plantilles i els seus apunts. O tot o res: si hi ha alguna cosa que també és d'un altre (apunt amb altres clients, remesa,
-// exercici o període tancat, client d'una botiga), no s'esborra res i es diu què és.
+// cobraments, plantilles i els seus apunts. O tot o res: si és el client d'una botiga, té un cobrament PENDENT en una remesa amb altres clients o hi ha
+// un exercici o període tancat, no s'esborra res i es diu què és.
+// 2.536 (l'usuari: «em diu que està en remesa i no existeix»): el número de remesa dels cobraments JA COBRATS és només història (FACWIN): no bloqueja.
+// Els apunts que també porten altres clients o documents (la remesa cobrada, l'obertura...) ES QUEDEN al diari: esborrar-los tocaria els altres.
 declare(strict_types=1);
 require_once __DIR__ . '/albara.php';
 require_once __DIR__ . '/comptabilitat.php';
@@ -16,11 +18,14 @@ function ctot_q(string $sql, array $p): array { try { return q($sql, $p); } catc
 function cli_penja(int $cod): array {
     $o = ['facs' => q('SELECT `any` a, alb_clave k, alb_fec f FROM faccabc WHERE alb_cli = ?', [$cod]), 'albs' => q("SELECT `any` a, alb_clave k, alb_serie s, alb_num n, TRIM(COALESCE(alb_fact, '')) fac FROM albcab WHERE alb_cli = ?", [$cod]),
           'coms' => ctot_q('SELECT `any` a, alb_clave k, alb_serie s, alb_num n FROM comcab WHERE alb_cli = ?', [$cod]), 'vens' => q('SELECT alb_clave k, alb_any a, COALESCE(alb_rem, 0) rem FROM facrec WHERE alb_cli = ?', [$cod]),
-          'plans' => ctot_q('SELECT alb_clave k FROM albplanc WHERE alb_cli = ?', [$cod]), 'apunts' => [], 'bloq' => []];
+          'plans' => ctot_q('SELECT alb_clave k FROM albplanc WHERE alb_cli = ?', [$cod]), 'apunts' => [], 'queden' => 0, 'bloq' => []];
     if (q1('SELECT 1 x FROM t49ten WHERE em_cli = ? LIMIT 1', [$cod])) $o['bloq'][] = t('és el client d\'una botiga');
     $facs = []; foreach ($o['facs'] as $f) $facs[$f['a'] . '|' . $f['k']] = 1;
     $vens = []; $rems = []; foreach ($o['vens'] as $v) { $vens['2/' . $v['k'] . '-' . $v['a']] = 1; if ((int)$v['rem'] !== 0) $rems[(int)$v['rem']] = 1; }
-    if ($rems) $o['bloq'][] = t('té cobraments en una remesa') . ' (' . implode(', ', array_slice(array_keys($rems), 0, 5)) . ')';
+    // Remesa encara per cobrar amb rebuts d'altres clients: treure'n un en canviaria el total
+    if ($rems) { $in = implode(',', array_map('intval', array_keys($rems)));
+        $pr = q("SELECT DISTINCT v.alb_rem r FROM facrec v WHERE v.alb_cli = ? AND v.alb_rem IN ($in) AND TRIM(COALESCE(v.alb_cta, '')) = '' AND EXISTS (SELECT 1 FROM facrec x WHERE x.alb_rem = v.alb_rem AND x.alb_cli <> v.alb_cli AND TRIM(COALESCE(x.alb_cta, '')) = '') ORDER BY 1", [$cod]);
+        if ($pr) $o['bloq'][] = t('té cobraments pendents en una remesa amb altres clients') . ' (' . implode(', ', array_slice(array_column($pr, 'r'), 0, 5)) . ')'; }
     // un albarà seu dins de la factura d'un altre client
     foreach ($o['albs'] as $a) if ($a['fac'] !== '' && !isset($facs[$a['a'] . '|' . $a['fac']]) && q1('SELECT 1 x FROM faccabc WHERE `any` = ? AND alb_clave = ?', [(int)$a['a'], $a['fac']])) { $o['bloq'][] = sprintf(t('l\'albarà %s és a la factura %s d\'un altre client'), $a['k'], $a['fac']); break; }
     // Apunts: els de les seves factures (3/) i cobraments (2/), i els de la seva subcompta si no la fa servir ningú més
@@ -31,15 +36,18 @@ function cli_penja(int $cod): array {
     if ($cta !== '' && !q1('SELECT 1 x FROM clients WHERE TRIM(cli_con) = ? AND cli_cod <> ? LIMIT 1', [$cta, $cod]) && !q1('SELECT 1 x FROM proveed WHERE TRIM(cli_con) = ? LIMIT 1', [$cta]))
         foreach (q('SELECT DISTINCT `any` a, lin_clave k FROM diario WHERE lin_cta = ?', [$cta]) as $r) $cl[(int)$r['a']][(string)$r['k']] = 1;
     foreach ($cl as $any => $ks) {
-        $rec = cont_apunts_recollida($any); $ks = array_map('strval', array_keys($ks)); $o['apunts'][$any] = $ks;
+        $rec = cont_apunts_recollida($any); $ks = array_map('strval', array_keys($ks)); $comp = []; $dk = [];
         foreach (array_chunk($ks, 300) as $tros)
             foreach (q('SELECT lin_clave k, lin_fec f, lin_cta c, lin_tras t FROM diario WHERE `any` = ? AND lin_clave IN (' . implode(',', array_fill(0, count($tros), '?')) . ')', array_merge([$any], $tros)) as $l) {
-                $tr = trim((string)$l['t']); $k = $any . ' ' . $l['k'];
+                $tr = trim((string)$l['t']); $k = (string)$l['k'];
                 // línia d'un altre document, o d'un altre client / proveïdor
-                if ($tr !== '' ? !$meu($any, $tr) : (preg_match('~^4[013]~', (string)$l['c']) && trim((string)$l['c']) !== $cta)) $o['bloq']['m'] ??= sprintf(t('l\'apunt %s també porta altres clients o documents'), $k);
-                if (isset($rec[(string)$l['k']])) $o['bloq']['z'] ??= sprintf(t('l\'apunt %s és d\'una recollida de Z'), $k);
-                $o['dates'][$any][substr((string)$l['f'], 0, 10)] = 1;
+                if ($tr !== '' ? !$meu($any, $tr) : (preg_match('~^4[013]~', (string)$l['c']) && trim((string)$l['c']) !== $cta)) $comp[$k] = 1;
+                if (isset($rec[$k])) $comp[$k] = 1;   // apunt d'una recollida de Z
+                $dk[$k] = substr((string)$l['f'], 0, 10);
             }
+        $o['queden'] += count($comp);
+        $o['apunts'][$any] = array_values(array_filter($ks, fn($k) => !isset($comp[$k])));
+        foreach ($o['apunts'][$any] as $k) if (isset($dk[$k])) $o['dates'][$any][$dk[$k]] = 1;
     }
     foreach ($o['facs'] as $f) $o['dates'][(int)$f['a']][substr((string)$f['f'], 0, 10)] = 1;
     // Exercici o període tancat: no es toca
@@ -54,7 +62,7 @@ function cli_penja_text(array $o, array $usos): string {
     if ($n = array_sum(array_map('count', $o['apunts']))) $p[] = $n . ' ' . t('apunts comptables');
     $altres = array_diff_key($usos, array_flip(['albcab', 'alblin', 'comcab', 'comlin', 'faccabc', 'faclin', 'facrec', 'albpag', 'albplanc', 'albplanl', 'diario', 't49ten']));
     if ($altres) $p[] = csn_noms($altres);
-    return implode(', ', $p);
+    return implode(', ', $p) . ($o['queden'] ? ($p ? ' · ' : '') . sprintf(t('es queden al diari %d apunts que també porten altres clients o documents'), $o['queden']) : '');
 }
 /** Esborra el client i tot el que en penja. Qui la crida ja ha comprovat la llave maestra. Torna el resum. */
 function cli_esborrar_tot(int $cod): string {
