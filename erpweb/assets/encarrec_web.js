@@ -99,8 +99,8 @@
 
   // ④ dades
   function dadesOk() {
-    if ($('nom').value.trim().length < 2) { err('Escriu el teu nom.'); $('nom').focus(); return false; }
     if ($('tel').value.replace(/\D/g, '').length < 9) { err('Escriu el telèfon (9 xifres).'); $('tel').focus(); return false; }
+    if ($('nom').value.trim().length < 2) { err('Escriu el teu nom.'); $('nom').focus(); return false; }
     var em = $('email').value.trim(); if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { err('L\'email no és correcte (o deixa\'l buit).'); $('email').focus(); return false; }
     return true;
   }

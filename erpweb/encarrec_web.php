@@ -124,8 +124,8 @@ header('Cache-Control: no-store');
      <input type="hidden" id="hora"></div>
     <?php if (trim($c['hores_rec']) !== ''): ?><p class="mut">🕒 <?= h($c['hores_rec']) ?></p><?php endif; ?></section>
   <section class="pas" data-p="4" hidden><h2><span class="num">👤</span>Les teves dades</h2>
-    <div class="camps"><label class="cmp ple"><span>👤 Nom</span><input id="nom" maxlength="25" autocomplete="name" autocapitalize="words"></label>
-    <label class="cmp ple"><span>📞 Telèfon</span><input id="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"></label>
+    <?php // 2.500 (l'usuari: «el telèfon és el primer de demanar, després nom i email») ?><div class="camps"><label class="cmp ple"><span>📞 Telèfon</span><input id="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"></label>
+    <label class="cmp ple"><span>👤 Nom</span><input id="nom" maxlength="25" autocomplete="name" autocapitalize="words"></label>
     <label class="cmp ple"><span>✉️ Email <small>(no cal)</small></span><input id="email" type="email" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
     <label class="cmp ple"><span>✏️ Observacions <small>(no cal)</small></span><textarea id="obs" maxlength="360"></textarea></label></div>
     <input class="parany" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
