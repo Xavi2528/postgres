@@ -190,5 +190,45 @@
     var bc = $('bcon'); if (bc) bc.onclick = function () { try { navigator.clipboard.writeText(d.concepte); bc.textContent = '✔ Copiat'; } catch (e) {} };
   }
 
+  // ---- 2.490 (l'usuari: «a l'inici i al final un botó de sortir, i pregunta: vols sortir sense fer l'encàrrec? sí o no») ----
+  // 2.491 (l'usuari: «si porta 15 minuts sense acabar, anul·lar l'encàrrec i tancar la sessió; tot això es grava a l'activitat, i com a
+  // encàrrec fallit amb les dades aportades»): també en sortir amb «Sí» es grava el fallit (si havia triat o escrit alguna cosa)
+  var MINUTS = 15, tancada = false;
+  function fet() { return !!document.querySelector('.fet'); }
+  function dades() {
+    var v = function (i) { var x = $(i); return x ? x.value : ''; };
+    return {botiga: est.bot, dia: est.dia, hora: v('hora'), nom: v('nom'), tel: v('tel'), email: v('email').trim(), obs: v('obs'), paga: est.paga, pas: est.p,
+      lin: Object.keys(est.q).map(function (k) { return [+k, est.q[k]]; })};
+  }
+  function fallit(motiu) {
+    try { var b = JSON.stringify(Object.assign({motiu: motiu}, dades()));
+      fetch(url('fallit'), {method: 'POST', credentials: 'same-origin', keepalive: true, headers: {'Content-Type': 'application/json'}, body: b}).catch(function () {}); } catch (e) {}
+  }
+  function tanca(motiu) {
+    if (tancada) return; tancada = true; clearTimeout(rel);
+    var d = $('dsortir'); if (d) d.hidden = true;
+    if (!fet()) fallit(motiu);
+    if (motiu === 'sortir') { try { window.close(); } catch (e) {} }   // si la finestra l'ha obert un enllaç, es tanca
+    setTimeout(function () {
+      var m = $('app'), p = $('peu'); if (m) m.hidden = true; if (p) p.hidden = true;
+      Array.prototype.forEach.call(document.querySelectorAll('header [data-sortir]'), function (b) { b.hidden = true; });
+      if (motiu === 'temps') { $('adeui').textContent = '⏰'; $('adeut').textContent = 'Han passat ' + MINUTS + ' minuts i l\'encàrrec s\'ha anul·lat'; }
+      $('adeu').hidden = false; window.scrollTo(0, 0);
+    }, 250);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-sortir]'), function (b) { b.addEventListener('click', function () {
+    if (fet()) { tanca('fet'); return; }   // l'encàrrec ja està fet: surt sense preguntar
+    $('dsortir').hidden = false; $('dsortirNo').focus();
+  }); });
+  // el botó de baix és dins #app, que final() esborra: el de dalt continua
+  $('dsortirSi').addEventListener('click', function () { tanca('sortir'); });
+  $('dsortirNo').addEventListener('click', function () { $('dsortir').hidden = true; });
+  $('dsortir').addEventListener('click', function (ev) { if (ev.target === this) this.hidden = true; });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('dsortir').hidden) $('dsortir').hidden = true; });
+  $('tornar').addEventListener('click', function () { location.reload(); });
+  // 15 minuts des que s'obre la pàgina; amb el mòbil adormit el setTimeout s'atura, per això també es mira l'hora en tornar
+  var inici = Date.now(), rel = setTimeout(function () { if (!fet()) tanca('temps'); }, MINUTS * 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !tancada && !fet() && Date.now() - inici >= MINUTS * 60000) tanca('temps'); });
+
   carrega('', function () { pintaBots(); ves(est.bot && C.bot ? 2 : 1); });
 })();

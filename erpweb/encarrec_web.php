@@ -61,7 +61,7 @@ if ($f === 'dades') {
     ksort($okd);
     bw_json(['b' => $bots, 'x' => $ext, 'g' => $gs, 'min' => max($min, date('Y-m-d')), 'max' => $max, 'dies' => $nomesDiades && $dies && count($dies) <= 14 ? array_keys($dies) : [], 'okd' => array_keys($okd)]);
 }
-if ($f === 'fer') {
+if ($f === 'fer' || $f === 'fallit') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bw_json(['error' => 'Petició no vàlida.'], 405);
     // sense galeta de sessió (la pàgina és a /encarrecs): només del mateix lloc i en JSON
     $or = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
@@ -69,6 +69,8 @@ if ($f === 'fer') {
     if (stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json') === false) bw_json(['error' => 'Petició no vàlida.'], 400);
     $in = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($in)) bw_json(['error' => 'Petició no vàlida.'], 400);
+    // 2.491: encàrrec que no s'ha acabat (15 minuts o Sortir) → fallit + activitat
+    if ($f === 'fallit') { try { bw_json(['ok' => bw_fallit($in, $prova) ? 1 : 0]); } catch (Throwable $e) { error_log('encarrec_web fallit: ' . $e->getMessage()); bw_json(['ok' => 0]); } }
     if (trim((string)($in['web'] ?? '')) !== '') bw_json(['error' => 'Petició no vàlida.'], 400);   // camp parany (robots)
     try { bw_json(['ok' => 1, 'prova' => $prova] + bw_gravar($in, $prova)); }
     catch (RuntimeException $e) { bw_json(['error' => $e->getMessage()], 400); }
@@ -133,32 +135,9 @@ header('Cache-Control: no-store');
 <div class="dsortir" id="dsortir" hidden role="dialog" aria-modal="true" aria-labelledby="dsortirp"><div class="cx">
   <div class="ic">👋</div><p id="dsortirp">Vols sortir sense fer l'encàrrec?</p>
   <div class="bb"><button type="button" class="si" id="dsortirSi">Sí, sortir</button><button type="button" class="no" id="dsortirNo">No, continuar</button></div></div></div>
-<div class="adeu" id="adeu" hidden><div class="ic">👋</div><h2>Has sortit sense fer l'encàrrec</h2><p>Ja pots tancar aquesta pàgina.</p>
+<div class="adeu" id="adeu" hidden><div class="ic" id="adeui">👋</div><h2 id="adeut">Has sortit sense fer l'encàrrec</h2><p>Ja pots tancar aquesta pàgina.</p>
   <button type="button" class="gran" id="tornar">🔄 Tornar a començar</button></div>
-<script>
-(function () {
-  var d = document.getElementById('dsortir'), fet = function () { return !!document.querySelector('.fet'); };
-  function surt() {
-    d.hidden = true;
-    try { window.close(); } catch (e) {}   // si la finestra l'ha obert un enllaç, es tanca
-    setTimeout(function () {
-      var m = document.getElementById('app'), p = document.getElementById('peu');
-      if (m) m.hidden = true; if (p) p.hidden = true;
-      document.querySelectorAll('header [data-sortir]').forEach(function (b) { b.hidden = true; });
-      document.getElementById('adeu').hidden = false; window.scrollTo(0, 0);
-    }, 250);
-  }
-  document.querySelectorAll('[data-sortir]').forEach(function (b) { b.addEventListener('click', function () {
-    if (fet()) { surt(); return; }   // l'encàrrec ja està fet: surt sense preguntar
-    d.hidden = false; document.getElementById('dsortirNo').focus();
-  }); });
-  document.getElementById('dsortirSi').addEventListener('click', surt);
-  document.getElementById('dsortirNo').addEventListener('click', function () { d.hidden = true; });
-  d.addEventListener('click', function (ev) { if (ev.target === d) d.hidden = true; });
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !d.hidden) d.hidden = true; });
-  document.getElementById('tornar').addEventListener('click', function () { location.reload(); });
-})();
-</script>
+
 <?php endif; ?>
 <?php if ($obert): ?>
 <div class="peu" id="peu"><button type="button" class="enr" id="enr" aria-label="Enrere">◀</button>

@@ -148,6 +148,8 @@ $gr = []; foreach (bw_grups() as $g) $gr[$g['id']] = $g;
 $noms = []; try { foreach (q('SELECT a.art_cod, a.art_des FROM web_art w JOIN articles a ON a.art_cod = w.art_cod') as $r) $noms[(int)$r['art_cod']] = trim((string)$r['art_des']); } catch (Throwable $e) {}
 $encs = [];
 try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM web_enc w LEFT JOIN t71enc e ON e.tienda = w.tienda AND e.`any` = w.`any` AND e.tpv_doc = w.tpv_doc ORDER BY w.id DESC LIMIT 100"); } catch (Throwable $e) {}
+// 2.491: encàrrecs que el client no va acabar (15 minuts o Sortir)
+$falls = []; try { $falls = q('SELECT * FROM web_fall ORDER BY id DESC LIMIT 100'); } catch (Throwable $e) {}
 $host = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs';
 $diades = bwp_diades();
 // 2.424 (l'usuari: «no quedan grabados los días de recogida»): si no s'ha pogut desar, a la pantalla es queda el que s'havia escrit
@@ -336,6 +338,20 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
     <td><?= !$e['pagat'] && !$nul ? '<button class="bt" name="pagat" value="' . (int)$e['id'] . '" onclick="return confirm(\'Has vist el Bizum de ' . h(bw_e2((float)$e['total'])) . ' € amb el concepte ENC ' . (int)$e['tienda'] . '-' . (int)$e['tpv_doc'] . '?\')">💶 Bizum rebut</button>' : '' ?></td></tr>
   <?php endforeach; if (!$encs) echo '<tr><td colspan="9" class="mut">Encara no n\'hi ha cap.</td></tr>'; ?>
   </tbody></table></div></form>
+ </div>
+
+ <div class="bwc"><h3>⏰ Encàrrecs fallits <span class="mut">(el client no el va acabar: 15 minuts o Sortir · també a l'Activitat)</span></h3>
+  <div class="scroll"><table><thead><tr><th>Quan</th><th>Motiu</th><th>Pas</th><th>Botiga</th><th>Recollida</th><th>Client</th><th>Telèfon</th><th>Articles</th><th class="n">Total</th></tr></thead><tbody>
+  <?php foreach ($falls as $x): ?>
+   <tr><td><?= h(date('d/m H:i', strtotime((string)$x['creat']))) ?><?= (int)$x['prova'] ? ' <span class="mut">DEMO</span>' : '' ?></td>
+    <td><?= $x['motiu'] === 'temps' ? '⏰ 15 minuts' : '✖ Ha sortit' ?></td><td class="n"><?= (int)$x['pas'] ?></td>
+    <td><?= $x['tienda'] ? h((int)$x['tienda'] . ' · ' . ($totes[(int)$x['tienda']] ?? '')) : '—' ?></td>
+    <td><?= $x['dia'] ? h(date('d/m/Y', strtotime((string)$x['dia'])) . ($x['hora'] ? ' ' . $x['hora'] : '')) : '—' ?></td>
+    <td><?= h((string)($x['nom'] ?? '')) ?><?= !empty($x['obs']) ? '<br><span class="mut">✏️ ' . h((string)$x['obs']) . '</span>' : '' ?></td>
+    <td><?= h((string)($x['tel'] ?? '')) ?><?= !empty($x['email']) ? '<br><span class="mut">✉️ ' . h((string)$x['email']) . '</span>' : '' ?></td>
+    <td style="white-space:pre-line"><?= h((string)($x['lin'] ?? '')) ?></td><td class="n"><?= (float)$x['total'] ? bw_e2((float)$x['total']) : '' ?></td></tr>
+  <?php endforeach; if (!$falls) echo '<tr><td colspan="9" class="mut">Cap.</td></tr>'; ?>
+  </tbody></table></div>
  </div>
 </div>
 <script>document.getElementById('bwinfb').onclick = function () { var p = document.getElementById('bwinf'); p.hidden = !p.hidden; };</script>

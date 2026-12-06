@@ -29,6 +29,11 @@ function bw_taules(): void {
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_bot_per VARCHAR(40) NULL');
     ex("ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of DATETIME NULL DEFAULT '2000-01-01 00:00:00'");
     ex('ALTER TABLE web_enc ADD COLUMN IF NOT EXISTS vist_of_per VARCHAR(40) NULL');
+    // 2.491 (l'usuari: «si porta 15 minuts sense acabar, anul·lar; es grava a l'activitat i com a encàrrec fallit amb les dades aportades»)
+    try { ex('CREATE TABLE IF NOT EXISTS web_fall (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, creat DATETIME NOT NULL, motiu VARCHAR(10) NOT NULL, ip VARCHAR(45) NULL,
+        tienda SMALLINT NULL, dia DATE NULL, hora VARCHAR(5) NULL, nom VARCHAR(25) NULL, tel VARCHAR(15) NULL, email VARCHAR(80) NULL, obs VARCHAR(360) NULL,
+        lin TEXT NULL, total DECIMAL(10,2) NOT NULL DEFAULT 0, pas TINYINT NULL, prova TINYINT(1) NOT NULL DEFAULT 0, KEY k_creat (creat), KEY k_ip (ip, creat)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
+    catch (Throwable $e) { error_log('botigaweb web_fall: ' . $e->getMessage()); }
     try { ex('CREATE TABLE IF NOT EXISTS art_control (art_cod INT NOT NULL PRIMARY KEY, tipus CHAR(1) NOT NULL DEFAULT \'C\', fec1 DATE NULL, fec2 DATE NULL, maxim DECIMAL(12,3) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
           ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS rec1 DATE NULL, ADD COLUMN IF NOT EXISTS rec2 DATE NULL'); }
     catch (Throwable $e) { error_log('botigaweb art_control: ' . $e->getMessage()); }
@@ -292,6 +297,35 @@ function bw_mail_prova(string $a): string {
 /**
  * Grava l'encàrrec web. $in = ['botiga', 'dia', 'hora', 'nom', 'tel', 'obs', 'lin' => [[art, can]]]. Torna ['doc', 'total', 'botiga', ...] o llança RuntimeException amb el text per al client.
  */
+/** 2.491: encàrrec web que no s'ha acabat (15 minuts, o el client surt) → taula web_fall + activitat. Torna true si s'ha gravat. */
+function bw_fallit(array $in, bool $prova = false): bool {
+    $motiu = in_array($in['motiu'] ?? '', ['temps', 'sortir'], true) ? (string)$in['motiu'] : 'sortir';
+    $ip = mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    // fre: com a molt 20 per hora des del mateix lloc
+    if ((int)(q1('SELECT COUNT(*) n FROM web_fall WHERE ip = ? AND creat > ?', [$ip, date('Y-m-d H:i:s', time() - 3600)])['n'] ?? 0) >= 20) return false;
+    $bots = bw_botigues_web(); $t = (int)($in['botiga'] ?? 0); if (!isset($bots[$t])) $t = 0;
+    $dia = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['dia'] ?? '')) && strtotime((string)$in['dia']) ? (string)$in['dia'] : null;
+    $hora = preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', (string)($in['hora'] ?? '')) ? (string)$in['hora'] : '';
+    $tx = fn($k, $n) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($in[$k] ?? ''))), 0, $n);
+    $nom = $tx('nom', 25); $tel = mb_substr(preg_replace('/[^\d+ ]/', '', (string)($in['tel'] ?? '')), 0, 15); $email = $tx('email', 80);
+    $obs = mb_substr(trim((string)($in['obs'] ?? '')), 0, 360);
+    $arts = []; try { $arts = bw_articles($dia ?? date('Y-m-d')); } catch (Throwable $e) {}
+    $lin = []; $total = 0.0;
+    foreach (array_slice((array)($in['lin'] ?? []), 0, 60) as $l) {
+        if (!is_array($l)) continue; $a = (int)($l[0] ?? 0); $q = (int)($l[1] ?? 0); if ($a < 1 || $q < 1 || $q > 999) continue;
+        $nm = $arts[$a]['nom'] ?? ''; if ($nm === '') { try { $nm = trim((string)(q1('SELECT art_des FROM articles WHERE art_cod = ?', [$a])['art_des'] ?? '')); } catch (Throwable $e) {} }
+        $p = isset($arts[$a]['preu']) && $arts[$a]['preu'] !== null ? (float)$arts[$a]['preu'] : 0.0; $total += $q * $p;
+        $lin[] = $q . ' × ' . $a . ' ' . $nm . ($p ? ' (' . number_format($q * $p, 2, ',', '') . ' €)' : '');
+    }
+    // sense cap dada (ni botiga, ni dia, ni nom, ni telèfon, ni articles): només l'activitat
+    $res = ($motiu === 'temps' ? 'Temps esgotat (' . 15 . ' min)' : 'El client ha sortit') . ' · pas ' . max(1, min(6, (int)($in['pas'] ?? 1)))
+        . ($t ? ' · botiga ' . $t . ' ' . $bots[$t] : '') . ($nom !== '' ? ' · ' . $nom : '') . ($tel !== '' ? ' · ' . $tel : '') . ($lin ? ' · ' . count($lin) . ' art. ' . number_format($total, 2, ',', '') . ' €' : '');
+    registre('encarrec_web_fallit', $res . ($prova ? ' (DEMO)' : ''), 'web');
+    if (!$t && !$dia && $nom === '' && $tel === '' && !$lin) return true;
+    ex('INSERT INTO web_fall (creat, motiu, ip, tienda, dia, hora, nom, tel, email, obs, lin, total, pas, prova) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+       [date('Y-m-d H:i:s'), $motiu, $ip, $t ?: null, $dia, $hora ?: null, $nom ?: null, $tel ?: null, $email ?: null, $obs ?: null, $lin ? implode("\n", $lin) : null, round($total, 2), max(1, min(6, (int)($in['pas'] ?? 1))), $prova ? 1 : 0]);
+    return true;
+}
 function bw_gravar(array $in, bool $prova = false): array {
     $c = bw_conf();
     // 2.400 (l'usuari: «es una empresa de pruebas, se tiene que grabar»): la vista prèvia de l'Oficina també grava (encara que no sigui activa)
