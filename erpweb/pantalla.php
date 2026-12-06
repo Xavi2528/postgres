@@ -63,15 +63,17 @@ function pt_dades(): array {
         try {
             $u = q1('SELECT `any` a, tpv_z z FROM t21cab WHERE tienda = ? AND tpv_fec >= ? ORDER BY `any` DESC, tpv_z DESC LIMIT 1', [$t, date('Y-m-d', strtotime('-14 days'))]);
             // 2.478 (l'usuari: «en vermell és quan ha fet la Z, només surt el mateix dia»): només si la Z s'ha tancat avui
+            $ven[$t]['z'] = $u ? (int)$u['z'] : 0;   // 2.481 (l'usuari): la Z va al quadre de la botiga
             $ven[$t]['tz'] = $u && q1('SELECT 1 x FROM t24cie WHERE tienda = ? AND `any` = ? AND num_z = ? AND DATE(num_fec) = ? LIMIT 1', [$t, (int)$u['a'], (int)$u['z'], $avui]) ? 1 : 0;
         } catch (Throwable $x) { $ven[$t]['tz'] = 0; }
     }
     $pc =fn($a, $b) => $b > 0 ? (int)round(($a - $b) / $b * 100) : null;
     $tot = ['imp' => 0.0, 'tiq' => 0, 'ant' => 0.0]; $vo = [];
     foreach ($ven as $r) {
-        if ((int)$r['tiq'] === 0) continue;   // 2.479 (l'usuari: «si no té dades no compta ni a la suma total»): sense tiquets, ni quadre ni TOTAL
-        $tot['imp'] += $r['imp']; $tot['tiq'] += $r['tiq']; $tot['ant'] += $r['ant'];
-        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'tz' => $r['tz'] ?? 0, 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
+        // 2.479/2.481 (l'usuari: «si no té dades no compta ni a la suma total» · «han de sortir les botigues encara que no tinguin dades, en taronja»)
+        $buida = (int)$r['tiq'] === 0;
+        if (!$buida) { $tot['imp'] += $r['imp']; $tot['tiq'] += $r['tiq']; $tot['ant'] += $r['ant']; }
+        $vo[] = ['t' => $r['t'], 'n' => $r['n'], 'imp' => pt_e2($r['imp']), 'tiq' => $r['tiq'], 'ult' => $r['ult'], 'con' => $r['con'] ?? '', 'off' => $r['off'] ?? 0, 'tz' => $r['tz'] ?? 0, 'z' => $r['z'] ?? 0, 'bu' => $buida ? 1 : 0, 'ant' => pt_e2($r['ant']), 'pc' => $pc($r['imp'], $r['ant'])];
     }
     $to = ['imp' => pt_e2($tot['imp']), 'tiq' => $tot['tiq'], 'ant' => pt_e2($tot['ant']), 'pc' => $pc($tot['imp'], $tot['ant'])];
 
@@ -326,6 +328,9 @@ button.on{background:#ffd9a3;border-color:#e07b00}
 .tile.sel{background:#a5d6a7;border-color:#2e7d32}
 .tile.sel.tz{background:linear-gradient(90deg,#a5d6a7 50%,rgba(229,57,53,.45) 50%);border-color:#2e7d32}
 .tile.tot.sel{background:#a5d6a7;border-color:#2e7d32}
+.tile.bu{background:#ffcc80;border-color:#ef8f00}
+.tile.sel.bu{background:linear-gradient(90deg,#a5d6a7 50%,#ffcc80 50%);border-color:#2e7d32}
+.tile .zq{font-weight:700;font-size:.9em}
 .tile .bn{font-weight:700;white-space:nowrap}
 .tile .imp{font-size:1.6em;font-weight:800;font-variant-numeric:tabular-nums}
 .tile .det{font-size:.8em}
@@ -487,8 +492,9 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     if (!triada) obreBots();
     var h = '';
     d.v.forEach(function (b) {
-      h += '<div class="tile' + (String(b.t) === String(est.tt) ? ' sel' : '') + (b.tz ? ' tz' : '') + '" data-tile="' + b.t + '" title="' + (b.tz ? 'Z tancada' : 'Z oberta') + '"><div class="bn">' + esc(b.n) + '</div><div class="imp">' + esc(b.imp) + ' €</div>'
-         + '<div class="det">' + b.tiq + ' tiquets' + (b.ult ? ' · últim ' + esc(b.ult) : '') + '</div>'
+      h += '<div class="tile' + (String(b.t) === String(est.tt) ? ' sel' : '') + (b.tz ? ' tz' : '') + (b.bu ? ' bu' : '') + '" data-tile="' + b.t + '" title="' + (b.bu ? 'Sense tiquets' : b.tz ? 'Z tancada' : 'Z oberta') + '"><div class="bn">' + esc(b.n) + '</div>'
+         + (b.z ? '<div class="zq">Z ' + b.z + (b.tz ? ' 🔒 tancada' : '') + ' · ' + b.tiq + ' tiquets</div>' : '<div class="zq">' + b.tiq + ' tiquets</div>') + '<div class="imp">' + esc(b.imp) + ' €</div>'
+         + (b.ult ? '<div class="det">últim ' + esc(b.ult) + '</div>' : '')
          + (b.con ? '<div class="det"' + (b.off ? ' style="background:#ffcdd2;color:#000;font-weight:700;border-radius:4px;padding:0 3px"' : '') + '>' + (b.off ? '⚠ tpvwin sense connexió · ' : '📡 tpvwin ') + esc(b.con) + '</div>' : '')
          + '<div class="det">setm. passada ' + esc(b.ant) + ' €' + pc(b.pc) + '</div></div>';
     });
@@ -504,7 +510,8 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     var tt = d.tq.filter(function (t) { return !t.zt; });
     var zs = {}; tt.forEach(function (t) { zs[t.k.split('|')[1]] = 1; });
     var zTxt = est.tt !== '0' && d.tq.length ? 'Z ' + (d.tq[0].zt ? d.tq[0].z + ' tancada' : d.tq[0].k.split('|')[1]) + ' · ' : '';
-    $('ttot').textContent = zTxt + tt.length + (tt.length >= 300 ? '+' : '') + ' tiquets' + (Object.keys(zs).length > 1 && est.tt !== '0' ? ' (' + Object.keys(zs).length + ' Z)' : '');
+    // 2.481 (l'usuari): la Z i els tiquets van al quadre de la botiga, no aquí
+    $('ttot').textContent = ''; if (0) zTxt + tt.length + (tt.length >= 300 ? '+' : '') + ' tiquets' + (Object.keys(zs).length > 1 && est.tt !== '0' ? ' (' + Object.keys(zs).length + ' Z)' : '');
     // incidències + avisos
     h = d.i.map(function (x) { var c = CONC[x.c];
       return '<div class="fila inc" style="--v:' + c.v + ';--f:' + c.f + '" data-inc="' + x.id + '"><span class="x"><b>' + esc(x.n) + '</b>' + (x.b ? ' · ' + esc(x.b) : '') + '</span><span class="n" style="font-weight:400">' + esc(x.d) + '</span></div>';
