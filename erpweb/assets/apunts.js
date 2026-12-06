@@ -156,6 +156,15 @@
   // ---- Línies: fletxes, inserir (Ins), esborrar (F8) ----
   var actual = null;
   tbody.addEventListener('keydown', function (ev) {
+    // 2.511 (l'usuari: «com els albarans: Intro una de nova»): Intro a l'Haver passa a la subcompta de la línia següent (n'hi ha una de nova al final);
+    // les línies d'IVA (472 / 477) continuen pels camps d'IVA, registre i base, i Intro a la base també passa a la línia següent.
+    if (ev.key === 'Enter' && !ev.ctrlKey && !ev.altKey) {
+      var tE = ev.target, trE = tE.closest('tr'); if (!trE || buida(trE)) return;
+      var c3 = q(trE, 'cta').value.trim().substr(0, 3), iva = c3 === '472' || c3 === '477';
+      if (!(tE.classList.contains('hab') && !iva) && !tE.classList.contains('imp')) return;
+      ev.preventDefault(); ev.stopPropagation();
+      var nx = trE.nextElementSibling || afegeix(); var cn = q(nx, 'cta'); cn.focus(); cn.select(); return;
+    }
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
     var tr = ev.target.closest('tr'); if (!tr) return; ev.preventDefault();
     var dst = ev.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling;
@@ -176,11 +185,13 @@
     if (document.querySelector('dialog[open]')) return;
     if (ev.key === 'F8') { ev.preventDefault(); esborra(); }
     else if (ev.key === 'Insert') { ev.preventDefault(); insereix(); }
-    else if (ev.key === 'Escape') {                                     // Esc: és correcte? desa i apunt nou
-      if (!Array.prototype.some.call(tbody.querySelectorAll('tr'), function (tr) { return !buida(tr); })) return;
-      ev.preventDefault();
-      pregunta(form.dataset.msgEsc).then(function (si) { if (si) { document.getElementById('seguent').value = '1'; form.submit(); } });
-    }
+  });
+  // 2.511 (l'usuari: «la pantalla d'assentaments hauria de funcionar com la d'albarans: Intro un de nou, F2 cerques al camp actiu i Esc sortir o
+  // desar»): Sortir (icona, X o Esc) com als albarans (erp.js): «Desar» / «Sortir sense desar». Esc + Desar → desa i apunt nou; icona → desa i al menú.
+  document.addEventListener('DOMContentLoaded', function () {   // erp.js es carrega després d'aquest fitxer
+    window.erpSortidaDocument({ form: form, urlNou: U + 'nou=1', potDesar: true,
+      ocupat: function () { return aplicant; },
+      teContingut: function () { return form.dataset.num !== '' || Array.prototype.some.call(tbody.querySelectorAll('tr'), function (tr) { return !buida(tr); }); } });
   });
   var b; if ((b = document.getElementById('bf8'))) b.addEventListener('click', esborra);
   if ((b = document.getElementById('bins'))) b.addEventListener('click', insereix);
