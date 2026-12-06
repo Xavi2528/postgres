@@ -61,6 +61,7 @@ const MENUS = [
     'Comptabilitat' => [['Entrada d\'Apunts', 'apunts.php'], ['Apunts Predefinits', 'predefinits.php'], ['Llistat Apunts Predefinits', 'predefinits.php?llistat=1', 'nova'], ['Utilitats d\'Apunts', 'utilapunts.php'], '-',
                         ['Pla General Comptable', 'subcomptes.php'], ['Llistat Subcomptes', 'subcomptes.php'], '-',
                         ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures Rebudes', 'llistalb.php?doc=facc'], ['Llistat Factures', 'llistalb.php?doc=fac'], ['Llistat General Factures', 'llistgen.php'], ['Gestió Cobrament-Pagament', 'cobpag.php'], '-',
+                        ['Tresoreria', 'recollides.php', 'nova'], '-',   // 2.473 (l'usuari: «haz un menú nuevo Tesorería»): recollides de Z → bosseta, comparar i assentament
                         ['Llistat d\'Apunts entre dates', 'diari.php'], ['Llistat Llibre Major', 'comptes.php?m=major'], ['Balanç', 'comptes.php?m=sumes'], ['Impostos', 'llibreiva.php'], ['Informe anual', 'infanu.php'], ['Informes Anuals', 'informes.php?m=tes'], '-',
                         ['Llistat Factures IRPF', null], ['Documents a Comptabilitat', null], ['Modificar el Major', null], ['Conceptes', null], ['Analítica', null], ['Tancament de l\'Exercici', null]],
     // 2.145: Extracte bancari → Diari · 2.110/2.102: Espai al servidor · 2.68: paquets .MMM de FACWIN · 1.96: pantalles de botons (venda, compra, fabricació)
