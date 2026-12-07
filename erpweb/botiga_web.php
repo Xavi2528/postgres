@@ -506,7 +506,8 @@ finestra('Botiga web', 'tresoreria', [['desar', 'Desar', 'submit:desar'], ['inf'
    <label>📞 Telèfon <input name="cli_tel" id="cli_tel" inputmode="tel" maxlength="15" style="width:12ch" title="Escriu el telèfon i Intro: si ja hi és es carrega per modificar, si no és una alta"></label>
    <label>👤 Nom <input name="cli_nom" id="cli_nom" maxlength="25" style="width:20ch"></label>
    <label>✉️ Email <input name="cli_email" id="cli_email" type="email" maxlength="80" autocapitalize="off" spellcheck="false" style="width:24ch"></label>
-   <label>👋 Salutació <input name="cli_salut" id="cli_salut" maxlength="45" style="width:34ch" placeholder="buit = «Hola, Joan! Ja et coneixem»"></label><option value=""></option><?php foreach ($totes as $k => $n) echo '<option value="' . $k . '">' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
+   <label>👋 Salutació <input name="cli_salut" id="cli_salut" maxlength="45" style="width:34ch" placeholder="buit = «Hola, Joan! Ja et coneixem»"></label>
+   <label>🏪 Botiga <select name="cli_bot" id="cli_bot"><option value=""></option><?php foreach ($totes as $k => $n) echo '<option value="' . $k . '">' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
    <button class="bt" name="cli_desar" value="1" id="cli_ok">＋ Donar d'alta</button>
    <button class="bt" name="cli_esb" value="1" id="cli_esb" hidden onclick="return confirm('Esborrar la fitxa d\'aquest client web?')">🗑 Esborrar</button>
    <button type="button" class="bt" id="cli_nou">Netejar</button> <span class="mut" id="cli_est"></span>

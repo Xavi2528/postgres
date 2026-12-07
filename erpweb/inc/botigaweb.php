@@ -54,6 +54,7 @@ function bw_taules(): void {
     try { ex('CREATE TABLE IF NOT EXISTS art_control (art_cod INT NOT NULL PRIMARY KEY, tipus CHAR(1) NOT NULL DEFAULT \'C\', fec1 DATE NULL, fec2 DATE NULL, maxim DECIMAL(12,3) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
           ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS rec1 DATE NULL, ADD COLUMN IF NOT EXISTS rec2 DATE NULL'); }
     catch (Throwable $e) { error_log('botigaweb art_control: ' . $e->getMessage()); }
+    actl_taules_web();   // 2.559: missatge i logo de la diada (fitxa de l'article)
 }
 function bw_conf(): array {
     static $c = null; if ($c !== null) return $c;
@@ -171,7 +172,7 @@ function bw_grups(bool $ambDiades = false): array {
             if (!$x['web']) continue;   // 2.402: només les diades amb «Botiga web activa» (fitxa de l'article)
             $arts = array_values(array_filter(array_keys($x['arts']), fn($a) => !isset($vist[$a])));
             foreach ($arts as $a) $vist[$a] = true;
-            if ($arts) $d[] = ['id' => 'd' . $mare, 'nom' => $x['nom'], 'arts' => $arts, 'f1' => $x['f1']];
+            if ($arts) $d[] = ['id' => 'd' . $mare, 'nom' => (actl_web()[$mare]['tit'] ?? '') ?: $x['nom'], 'arts' => $arts, 'f1' => $x['f1']];
         }
         usort($d, fn($a, $b) => [$a['f1'], $a['id']] <=> [$b['f1'], $b['id']]);
         foreach (bw_grups(false) as $g) { $g['arts'] = array_values(array_filter($g['arts'], fn($a) => !isset($vist[$a]))); if ($g['arts']) $d[] = $g; }
@@ -469,6 +470,13 @@ function bw_logo(): ?array {
           if ($r && preg_match('#^data:(image/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$#', (string)$r['dada'], $x)) { $b = base64_decode($x[2], true); if ($b !== false) $l = ['mime' => $x[1], 'bytes' => $b, 'v' => strtotime((string)$r['canvi'])]; } }
     catch (Throwable $e) {}
     return $l;
+}
+/** 2.559: el logo d'una diada (fitxa de l'article › Compost Caixa): ['mime', 'bytes'] o null. */
+function bw_logo_diada(int $art): ?array {
+    try { $d = (string)(q1('SELECT wlogo FROM art_control WHERE art_cod = ?', [$art])['wlogo'] ?? ''); } catch (Throwable $e) { return null; }
+    if (!preg_match('#^data:(image/(?:png|jpeg|webp));base64,#', $d, $x)) return null;
+    $b = base64_decode(substr($d, strlen($x[0])), true);
+    return $b === false ? null : ['mime' => $x[1], 'bytes' => $b];
 }
 /** Oficina: Bizum rebut → la primera línia de l'encàrrec diu PAGAT (la caixa ho veu en recollir-lo). */
 function bw_marcar_pagat(int $id, string $qui): void {

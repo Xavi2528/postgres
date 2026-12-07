@@ -13,6 +13,35 @@ declare(strict_types=1);
 
 const ACTL_TIPUS = ['C' => 'Compost', 'D' => 'Diada', 'O' => 'Oferta'];
 
+const ACTL_WTIT = 37;   // 2.559: missatge a la web = el nom de l'article (27) + 10
+/** 2.559 (l'usuari: «títol oferta amb deu espais més que el nom de l'article, per la web» · «LOGO» i «MISSATGE A LA WEB» «a la fitxa de l'article»):
+ *  el missatge que surt a dalt de la botiga web en lloc del nom de l'article, i el logo de la diada en lloc del general. */
+function actl_taules_web(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS wtit VARCHAR(37) NULL, ADD COLUMN IF NOT EXISTS wlogo MEDIUMTEXT NULL, ADD COLUMN IF NOT EXISTS wlogov DATETIME NULL'); }
+    catch (Throwable $e) { error_log('erpweb art_control web: ' . $e->getMessage()); }
+}
+/** [art_cod => ['tit', 'v' (versió del logo, 0 = sense)]] */
+function actl_web(): array {
+    static $o = null; if ($o !== null) return $o;
+    $o = [];
+    try { foreach (q('SELECT art_cod, wtit, wlogov, wlogo IS NOT NULL lg FROM art_control WHERE wtit IS NOT NULL OR wlogo IS NOT NULL') as $r)
+        $o[(int)$r['art_cod']] = ['tit' => trim((string)$r['wtit']), 'v' => (int)$r['lg'] ? max(1, (int)strtotime((string)$r['wlogov'])) : 0]; }
+    catch (Throwable $e) { error_log('erpweb actl_web: ' . $e->getMessage()); }
+    return $o;
+}
+/** Missatge i logo de la fitxa (el logo arriba ja reduït pel navegador). */
+function actl_web_desar(int $cod): void {
+    if (!isset($_POST['actl_wtit'])) return;
+    $ti = mb_substr(trim((string)preg_replace('/\s+/u', ' ', (string)$_POST['actl_wtit'])), 0, ACTL_WTIT);
+    $lo = (string)($_POST['actl_wlogo'] ?? '');
+    if ($lo !== '' && (strlen($lo) > 3000000 || !preg_match('#^data:image/(png|jpeg|webp);base64,#', $lo) || base64_decode(substr($lo, strpos($lo, ',') + 1), true) === false))
+        throw new RuntimeException(t('Compost Caixa') . ': ' . t('el logo ha de ser una imatge PNG, JPG o WebP.'));
+    ex('UPDATE art_control SET wtit = ? WHERE art_cod = ?', [$ti !== '' ? $ti : null, $cod]);
+    if ($lo !== '') ex('UPDATE art_control SET wlogo = ?, wlogov = ? WHERE art_cod = ?', [$lo, date('Y-m-d H:i:s'), $cod]);
+    elseif (!empty($_POST['actl_wtreu'])) ex('UPDATE art_control SET wlogo = NULL, wlogov = NULL WHERE art_cod = ?', [$cod]);
+}
+
 /** Taules (abans de cap transacció: CREATE / ALTER fan commit). */
 function actl_taules(): void {
     static $fet = false; if ($fet) return; $fet = true;
@@ -23,6 +52,7 @@ function actl_taules(): void {
     // 2.403 (l'usuari: «el día de recogida le hemos de poner a la ficha de la diada, entre datas; los encargos se pueden hacer antes
     // pero la recogida es cerrada»): rec1..rec2 = els únics dies que es pot recollir l'encàrrec web (dins de Del dia – Al dia)
     try { ex('ALTER TABLE art_control ADD COLUMN IF NOT EXISTS hores INT NULL, ADD COLUMN IF NOT EXISTS web TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS rec1 DATE NULL, ADD COLUMN IF NOT EXISTS rec2 DATE NULL'); } catch (Throwable $e) { error_log('erpweb art_control hores: ' . $e->getMessage()); }
+    actl_taules_web();
     ex('CREATE TABLE IF NOT EXISTS ofertes_ticenc (tienda SMALLINT NOT NULL, `any` SMALLINT NOT NULL, tpv_z INT NOT NULL, tpv_doc INT NOT NULL, enc INT NULL, PRIMARY KEY (tienda, `any`, tpv_z, tpv_doc)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'cen_t11artm' AND column_name = 'art_pre'"))
         ex('ALTER TABLE cen_t11artm ADD COLUMN art_pre DECIMAL(12,4) NULL');
@@ -65,6 +95,7 @@ function actl_desar(int $cod): void {
     }
     ex('INSERT INTO art_control (art_cod, tipus, fec1, fec2, maxim, hores, web, rec1, rec2) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE tipus = VALUES(tipus), fec1 = VALUES(fec1), fec2 = VALUES(fec2), maxim = VALUES(maxim), hores = VALUES(hores), web = VALUES(web), rec1 = VALUES(rec1), rec2 = VALUES(rec2)',
        [$cod, $tip, $f1, $f2, $mx, $ho, $web, $r1, $r2]);
+    actl_web_desar($cod);   // 2.559
 }
 
 /** El que ja porta (totes les botigues): ['enc' => encàrrecs encara no recollits, 'ven' => totes les vendes, 'tot' => suma].

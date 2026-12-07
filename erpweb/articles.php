@@ -383,7 +383,14 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
    <button type="button" id="cmEsb" title="<?= h(t('Esborrar la línia triada')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 12h16" stroke="#c62828" stroke-width="3.4" stroke-linecap="round"/></svg><span><?= h(t('Esborrar línia')) ?></span></button>
    <?php // 2.435 (l'usuari: «seguim tot amb Intro fins a Acceptar») ?>
    <button type="button" id="cmAcc" title="<?= h(t('Desar el compost')) ?>"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 13l5 5L20 6" fill="none" stroke="#2e7d32" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><?= h(t('Acceptar')) ?></span></button>
-   <div class="cmll"><?= f_num('art_bl', 'Compost Nº Articles lliures', $f, 5) ?><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small></div></div>
+   <div class="cmll"><?= f_num('art_bl', 'Compost Nº Articles lliures', $f, 5) ?><small class="ajuda"><?= h(t('Quantitat 0 = per triar a la caixa; lliures = quants se n\'escullen')) ?></small></div>
+<?php // 2.559 (l'usuari, amb un dibuix de la pantalla): LOGO de la diada per a la web, sota «articles lliures»
+      $aw = !$buida && !$altaNova ? (actl_web()[$cod] ?? null) : null; $awL = (int)($aw['v'] ?? 0); ?>
+   <div class="wlogo" data-diada hidden><b><?= h(t('Logo a la web')) ?></b>
+    <div class="wlv" id="wlv"><?= $awL ? '<img src="encarrec_web.php?f=logo&amp;art=' . (int)$cod . '&amp;v=' . $awL . '" alt="Logo">' : h(t('Sense logo: surt el general')) ?></div>
+    <div class="wlb"><label class="aibt2">📷 <?= h(t('Del PC')) ?><input type="file" id="wlfit" accept="image/png,image/jpeg,image/webp"></label>
+     <a href="#" role="button" class="aibt2" id="wltreu">✕ <?= h(t('Treure')) ?></a></div>
+    <input type="hidden" name="actl_wlogo" id="wldada"><input type="hidden" name="actl_wtreu" id="wltr" value=""></div></div>
   <style>.cmbox{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.cmbox>.cmesq{flex:0 1 560px;min-width:420px}.cmbox .rej.rejed{max-width:none;width:100%;height:max(190px,calc(100vh - 310px));overflow-y:auto}.cmbox .rej.rejed thead th{position:sticky;top:0;z-index:1}.cmbox .rej.rejed table{width:100%}
    .cmbox th:nth-child(1),.cmbox td:nth-child(1){width:11ch}.cmbox th:nth-child(3),.cmbox td:nth-child(3){width:11ch}.cmbox th:last-child,.cmbox td:last-child{width:4ch}
    .cmbot{display:flex;flex-direction:column;gap:8px}.cmbot button{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;background:#fff;border:1px solid #9fb3d6;border-radius:4px;font-weight:600;white-space:nowrap}
@@ -475,10 +482,34 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
    <p class="actlqr"><a href="qr_cartell.php?art=<?= (int)$cod ?>" target="_blank" rel="noopener">📱 <?= h(t('QR de la botiga web (imprimir o descarregar)')) ?></a>
     <a href="encarrec_web.php?prova=1" target="_blank" rel="noopener">🧪 <?= h(t('Provar com el client (DEMO)')) ?></a></p>
    <?php endif; ?>
+   <?php // 2.559 (l'usuari): «títol oferta, amb deu espais més que el nom de l'article, per la web» = MISSATGE A LA WEB ?>
+   <label class="c wmis" data-diada hidden><span><?= h(t('Missatge a la web')) ?></span><input name="actl_wtit" maxlength="<?= ACTL_WTIT ?>" value="<?= h($err && isset($_POST['actl_wtit']) ? (string)$_POST['actl_wtit'] : (string)($aw['tit'] ?? '')) ?>" placeholder="<?= h(trim((string)($f['art_des'] ?? ''))) ?>" title="<?= h(t('El que surt a dalt de la botiga web. Buit = el nom de l\'article.')) ?>" style="width:40ch;max-width:100%"></label>
    <?php // 2.131 (l'usuari): «l'explicació de l'oferta, compost i diada hauria de tenir una icona amb INF (informació)» ?>
    <p class="mut actlinf" id="actlInf" hidden><?= h(t('Diada / Oferta: entre les dates, les vendes i els encàrrecs (per la data d\'entrega) dels articles de la llista no poden passar de la quantitat màxima; la caixa demana el codi d\'un administrador per passar-se\'n. Quantitat de cada línia = quant compta cada unitat (buit = 1).')) ?> <?= h(t('Oferta: durant les dates, els articles de la llista es cobren al preu d\'aquest article (el mare); Diada: al seu preu.')) ?> <?= h(t('«Al dia» buit = sense final: dura fins que s\'arriba a la quantitat màxima. Per treure l\'oferta, posa la marca Compost.')) ?>
     <?= h(t('Compost (com el tpvwin): a la caixa l\'article surt al seu preu; els de la llista amb Quantitat entren sols a 0 €, i dels de Quantitat 0 se n\'escullen tants com «Compost Nº Articles lliures». L\'estoc es descompta dels de la llista i el seu cost passa a l\'article compost.')) ?></p>
   </fieldset></div>
+  <script>
+  (function () {   // 2.559: logo i missatge només amb la marca Diada / Oferta; el logo es redueix aquí (màx. 640 × 240, PNG)
+    var $ = function (i) { return document.getElementById(i); }, tip = $('actl_tip'), v = $('wlv'), SENSE = <?= json_encode(t('Sense logo: surt el general'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+    var veu = function () { document.querySelectorAll('#cm [data-diada]').forEach(function (e) { e.hidden = tip.value === 'C'; }); };
+    tip.addEventListener('change', veu); veu();
+    var posa = function (d, tr) { $('wldada').value = d; $('wltr').value = tr; $('wldada').dispatchEvent(new Event('change', {bubbles: true})); };
+    $('wlfit').addEventListener('change', function () {
+      var fi = this.files[0]; this.value = ''; if (!fi) return;
+      var u = URL.createObjectURL(fi), im = new Image();
+      im.onerror = function () { URL.revokeObjectURL(u); alert(<?= json_encode(t('No és una imatge.'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>); };
+      im.onload = function () {
+        var k = Math.min(1, 640 / im.naturalWidth, 240 / im.naturalHeight), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        var d = c.toDataURL('image/png'), n = new Image(); n.alt = 'Logo'; n.src = d; v.textContent = ''; v.appendChild(n); posa(d, '');
+      };
+      im.src = u;
+    });
+    $('wltreu').addEventListener('click', function (e) { e.preventDefault(); v.textContent = SENSE; posa('', '1'); });
+  })();
+  </script>
+  <style>.wlogo{width:220px;margin-top:8px;color:#000}.wlogo[hidden],.wmis[hidden]{display:none!important}.wlv{height:110px;margin:4px 0;border:1px solid #9fb3d6;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:#555;overflow:hidden}.wlv img{max-width:208px;max-height:100px;object-fit:contain}
+   .wlb{display:flex;gap:6px}.aibt2{position:relative;padding:4px 10px;border:1px solid #9fb3d6;border-radius:5px;background:#fff;color:#000;font-size:13px;text-decoration:none;cursor:pointer}.aibt2:hover,.aibt2:focus-within{background:#e6effb}.aibt2 input{position:absolute;width:1px;height:1px;opacity:0;padding:0}</style>
   <style>.actl{flex:1 1 360px;max-width:560px;margin:0;display:flex;flex-direction:column;gap:4px;border:1px solid #9fb3d6;border-radius:4px;padding:6px 10px}.actl legend{font-weight:700;color:#1d3f73}
    .actl label.c{grid-template-columns:9em auto}.actl p{margin:4px 0 0}.actl p.mut{font-size:12px}
    .binf{margin-left:8px;font:700 11px/1 system-ui,sans-serif;padding:3px 6px;border:1px solid #1d56a5;border-radius:3px;background:#fff;color:#1d56a5;cursor:pointer;vertical-align:middle}.binf.on,.binf:hover{background:#1d56a5;color:#fff}
