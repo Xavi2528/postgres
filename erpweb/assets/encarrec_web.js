@@ -175,20 +175,31 @@
         final(d, !!(C.prova || d.prova)); preguntaDades(d);
       }).catch(function () { err('Sense connexió. Torna-ho a provar.'); b.disabled = false; });
   }
+  function copia(b, txt) {
+    if (!b) return;
+    var lab = b.textContent;
+    function diu(ok) { b.textContent = ok ? '✔ Copiat' : 'No s\'ha pogut copiar'; setTimeout(function () { b.textContent = lab; }, 2500); }
+    function antic() {   // mòbils sense navigator.clipboard
+      var x = document.createElement('textarea'), ok = false; x.value = txt; x.readOnly = true; x.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(x);
+      x.select(); x.setSelectionRange(0, txt.length); try { ok = document.execCommand('copy'); } catch (e) {} x.remove(); diu(ok);
+    }
+    b.onclick = function () { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { diu(true); }, antic); else antic(); };
+  }
   function final(d, demo) {
     $('peu').remove(); window.scrollTo(0, 0);
     $('app').innerHTML = (demo ? '<div class="demo"><div class="ic">🧪</div><b>AIXÒ ÉS UNA DEMO</b><br>Empresa de proves: l\'encàrrec nº ' + esc(d.doc) + ' s\'ha gravat i ja surt a la botiga (ENCÀRRECS). Així és com ho veurà el client.<br><button type="button" class="gran" onclick="location.reload()">↺ Tornar a provar</button></div>' : '')
       + '<div class="fet"><div class="ic">✅</div><h2>Encàrrec fet! Nº ' + esc(d.doc) + '</h2>' + (d.barres ? '<div class="barres" style="overflow-x:auto">' + d.barres + '</div>' : '') + '<p>🏪 <b>' + esc(d.botiga) + '</b><br>📅 ' + esc(d.dia) + (d.hora ? ' · 🕒 ' + esc(d.hora) : '') + '<br>👤 ' + esc($('nom').value.trim()) + ' · 📞 ' + esc($('tel').value.trim()) + ($('email').value.trim() ? '<br>✉️ ' + esc($('email').value.trim()) : '') + '</p>'
       + '<table>' + d.lin.map(function (l) { return '<tr><td>' + l[0] + ' × ' + esc(l[1]) + '</td><td class="r">' + esc(l[2]) + ' €</td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td class="r"><b>' + esc(d.total) + ' €</b></td></tr></table>'
-      + (d.bizum_tel ? '<div class="biz"><div class="ic">📱</div>Envia per <b>Bizum</b><div class="imp">' + esc(d.total) + ' €</div>al número<div class="tel">' + esc(d.bizum_tel) + '</div>' + (d.bizum_nom ? '<div class="mut">' + esc(d.bizum_nom) + '</div>' : '')
-         + '<div>amb el concepte</div><div class="con">' + esc(d.concepte) + '</div><br><button type="button" id="bcon">📋 Copiar el concepte</button>'
+      + (d.bizum_tel ? '<div class="biz"><div class="ic">📱</div>Envia per <b>Bizum</b><div class="imp">' + esc(d.total) + ' €</div>al número<div class="tel">' + esc(d.bizum_tel) + '</div>' + (d.bizum_nom ? '<div class="mut">' + esc(d.bizum_nom) + '</div>' : '') + '<button type="button" id="btel">📋 Copiar el número</button>'
+         + '<div style="margin-top:12px">amb el concepte</div><div class="con">' + esc(d.concepte) + '</div><br><button type="button" id="bcon">📋 Copiar el concepte</button>'
          + '<div class="lim">⏰ Com a molt tard el <b>' + esc(d.pagar) + '</b></div></div>'
          : '<div class="biz pb"><div class="ic">🏪</div>Passa per qualsevol de les nostres botigues a pagar-lo amb el número d\'encàrrec <b>' + esc(d.doc) + '</b><div class="lim">⏰ Com a molt tard el <b>' + esc(d.pagar) + '</b></div></div>')
       + '<p class="mod">✏️ Si vols canviar alguna cosa, passa per qualsevol de les nostres botigues amb el número d\'encàrrec (<b>' + esc(d.doc) + '</b>).</p>'
       + (d.email ? '<p>✉️ T\'hem enviat l\'encàrrec a <b>' + esc(d.email) + '</b>.</p>' : '')
       + '<p>Recull-lo a la botiga dient el teu nom o el número d\'encàrrec, o ensenyant aquest codi.<br>Fes una captura d\'aquesta pantalla.</p>'
       + '<div class="gracies">🙏 Moltes gràcies!</div></div>';
-    var bc = $('bcon'); if (bc) bc.onclick = function () { try { navigator.clipboard.writeText(d.concepte); bc.textContent = '✔ Copiat'; } catch (e) {} };
+    // 2.555 (l'usuari: «sí, añádelo»): també es copia el número del Bizum, només les xifres
+    copia($('btel'), String(d.bizum_tel || '').replace(/\D/g, '')); copia($('bcon'), d.concepte);
   }
 
   // ---- 2.490 (l'usuari: «a l'inici i al final un botó de sortir, i pregunta: vols sortir sense fer l'encàrrec? sí o no») ----
