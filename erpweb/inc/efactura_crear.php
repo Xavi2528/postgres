@@ -10,6 +10,9 @@ const EFAC_PROVINCIES = ['01' => 'Araba/Álava', '02' => 'Albacete', '03' => 'Al
     '28' => 'Madrid', '29' => 'Málaga', '30' => 'Murcia', '31' => 'Navarra', '32' => 'Ourense', '33' => 'Asturias', '34' => 'Palencia', '35' => 'Las Palmas', '36' => 'Pontevedra', '37' => 'Salamanca', '38' => 'S.C. Tenerife', '39' => 'Cantabria', '40' => 'Segovia', '41' => 'Sevilla',
     '42' => 'Soria', '43' => 'Tarragona', '44' => 'Teruel', '45' => 'Toledo', '46' => 'Valencia', '47' => 'Valladolid', '48' => 'Bizkaia', '49' => 'Zamora', '50' => 'Zaragoza', '51' => 'Ceuta', '52' => 'Melilla'];
 
+/** Motius de rectificació de Facturae que fem servir: el text ha de ser exactament aquest. */
+const EFAC_MOTIUS = ['10' => 'Detalle Operación', '16' => 'Base imponible', '83' => 'Base imponible modificada por descuentos y bonificaciones'];
+
 /** Falten dades o la factura no es pot fer electrònica: tots els motius de cop. */
 class EfacFalta extends RuntimeException { public function __construct(public array $motius) { parent::__construct(implode(' ', array_column($motius, 1))); } }
 
@@ -48,15 +51,15 @@ function efac_pagament(string $des): string {
 
 /**
  * L'XML Facturae d'una factura. $cab = faccabc · $lin = fac_linies() · $cli = clients · $emp = empresa · $venc = files de facrec · $pago = fpago ·
- * $nAlb = quants albarans té (cada un arrodoneix pel seu compte). Llança EfacFalta amb tot el que falta.
+ * $nAlb = quants albarans té (cada un arrodoneix pel seu compte) · $rect = rectificativa per diferències: num i data de la factura que corregeix, codi (EFAC_MOTIUS) i motiu. Llança EfacFalta amb tot el que falta.
  * @return array{xml: string, avisos: string[]}
  */
-function efac_crear(array $cab, array $lin, array $cli, array $emp, array $venc = [], array $pago = [], int $nAlb = 0, string $idioma = 'es'): array {
+function efac_crear(array $cab, array $lin, array $cli, array $emp, array $venc = [], array $pago = [], int $nAlb = 0, string $idioma = 'es', ?array $rect = null): array {
     $falta = []; $avisos = []; $num = trim((string)$cab['alb_serie']) . '-' . (int)$cab['alb_num']; $pts = round((float)$cab['alb_pts'], 2);
     $emi = efac_part(['nom' => ($emp['em_tit'] ?? '') ?: ($emp['em_nom'] ?? ''), 'nif' => $emp['em_dni'] ?? '', 'adr' => $emp['em_dir'] ?? '', 'cp' => $emp['em_pos'] ?? '', 'pob' => $emp['em_pob'] ?? '', 'pro' => $emp['em_pro'] ?? '', 'tel' => $emp['em_te1'] ?? '', 'mail' => $emp['em_mail'] ?? ''], 'empresa', $falta);
     $rec = efac_part(['nom' => ($cli['cli_raz'] ?? '') ?: ($cli['cli_nom'] ?? ''), 'nif' => $cli['cli_dni'] ?? '', 'adr' => $cli['cli_dom'] ?? '', 'cp' => $cli['cli_cpo'] ?? '', 'pob' => $cli['cli_pob'] ?? '', 'pro' => $cli['cli_pro'] ?? '', 'tel' => $cli['cli_te1'] ?? '', 'mail' => $cli['cli_mail'] ?? ''], 'client', $falta);
     if (preg_match('/^[PQS]/i', trim((string)($cli['cli_dni'] ?? '')))) $avisos[] = 'El client és una administració pública: per entrar la factura a FACe calen els codis DIR3, que aquest XML encara no porta.';
-    if ($pts < 0) $falta[] = ['factura', 'La factura surt negativa: hauria de ser una rectificativa, i encara no es poden fer electròniques.'];
+    if ($pts < 0 && !$rect) $falta[] = ['factura', 'La factura surt negativa: s\'ha de fer amb el botó «Rectificar», des de la factura que es corregeix.'];
 
     // bases de la factura desada, per tipus d'IVA
     $B = [];
@@ -96,13 +99,17 @@ function efac_crear(array $cab, array $lin, array $cli, array $emp, array $venc 
             . efac_e('GrossAmount', efac_i($l['brut'])) . '<TaxesOutputs>' . $tax($b, $l['brut'], round($l['brut'] * $b['iva'] / 100, 2), round($l['brut'] * $b['treq'] / 100, 2)) . '</TaxesOutputs>' . ($l['art'] ? efac_e('ArticleCode', (string)$l['art']) : '') . '</InvoiceLine>';
     }
     $pag = ''; $mitja = efac_pagament((string)($pago['g_des'] ?? ''));
-    if ($venc && $mitja !== '' && abs(array_sum(array_map(fn($v) => (float)$v['alb_pts'], $venc)) - $pts) < 0.005)
+    if ($venc && $pts > 0 && $mitja !== '' && abs(array_sum(array_map(fn($v) => (float)$v['alb_pts'], $venc)) - $pts) < 0.005)
         $pag = '<PaymentDetails>' . implode('', array_map(fn($v) => '<Installment>' . efac_e('InstallmentDueDate', substr((string)$v['alb_fec'], 0, 10)) . efac_e('InstallmentAmount', efac_i((float)$v['alb_pts'])) . efac_e('PaymentMeans', $mitja) . '</Installment>', $venc)) . '</PaymentDetails>';
 
+    $cor = '';
+    if ($rect) { $d = substr((string)$rect['data'], 0, 10); $cod = (string)$rect['codi'];   // 02 = per diferències; el període, el mes de la factura corregida
+        $cor = '<Corrective>' . efac_e('InvoiceNumber', (string)$rect['num']) . efac_e('ReasonCode', $cod) . efac_e('ReasonDescription', EFAC_MOTIUS[$cod]) . '<TaxPeriod>' . efac_e('StartDate', substr($d, 0, 8) . '01') . efac_e('EndDate', date('Y-m-t', (int)strtotime($d))) . '</TaxPeriod>'
+            . efac_e('CorrectionMethod', '02') . efac_e('CorrectionMethodDescription', 'Rectificación por diferencias') . efac_e('AdditionalReasonDescription', efac_net($rect['motiu'], 2500)) . efac_e('InvoiceIssueDate', $d) . '</Corrective>'; }
     $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<fe:Facturae xmlns:fe="http://www.facturae.gob.es/formato/Versiones/Facturaev3_2_2.xml" xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><FileHeader>' . efac_e('SchemaVersion', '3.2.2') . efac_e('Modality', 'I') . efac_e('InvoiceIssuerType', 'EM')
         . '<Batch>' . efac_e('BatchIdentifier', vf_nif((string)$emp['em_dni']) . $num . '-' . substr((string)$cab['alb_fec'], 0, 4)) . efac_e('InvoicesCount', '1') . $T('TotalInvoicesAmount', $pts) . $T('TotalOutstandingAmount', $pts) . $T('TotalExecutableAmount', $pts) . efac_e('InvoiceCurrencyCode', 'EUR') . '</Batch></FileHeader>'
         . "<Parties><SellerParty>$emi</SellerParty><BuyerParty>$rec</BuyerParty></Parties><Invoices><Invoice>"
-        . '<InvoiceHeader>' . efac_e('InvoiceNumber', $num) . efac_e('InvoiceDocumentType', 'FC') . efac_e('InvoiceClass', 'OO') . '</InvoiceHeader>'
+        . '<InvoiceHeader>' . efac_e('InvoiceNumber', $num) . efac_e('InvoiceDocumentType', 'FC') . efac_e('InvoiceClass', $rect ? 'OR' : 'OO') . $cor . '</InvoiceHeader>'
         . '<InvoiceIssueData>' . efac_e('IssueDate', substr((string)$cab['alb_fec'], 0, 10)) . efac_e('InvoiceCurrencyCode', 'EUR') . efac_e('TaxCurrencyCode', 'EUR') . efac_e('LanguageName', $idioma === 'ca' ? 'ca' : 'es') . '</InvoiceIssueData>'
         . '<TaxesOutputs>' . implode('', array_map(fn($b) => $tax($b, $b['base'], $b['quota'], $b['req']), $B)) . '</TaxesOutputs>'
         . '<InvoiceTotals>' . efac_e('TotalGrossAmount', efac_i($base)) . efac_e('TotalGrossAmountBeforeTaxes', efac_i($base)) . efac_e('TotalTaxOutputs', efac_i($imps)) . efac_e('TotalTaxesWithheld', '0.00') . efac_e('InvoiceTotal', efac_i($pts)) . efac_e('TotalOutstandingAmount', efac_i($pts)) . efac_e('TotalExecutableAmount', efac_i($pts)) . '</InvoiceTotals>'

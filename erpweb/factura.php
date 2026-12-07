@@ -8,11 +8,11 @@ require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/factura.php';
 require_login();
 albpag_taula();   // 1.42: columna lin_ac de Cobrament albarà (fora de cap transacció)
-// 2.547: RECTIFICATIVA (?rect=2026.A5; només amb VeriFactu encès). Es fa sempre a l'exercici d'avui, encara que la factura sigui d'un altre any.
+// 2.547: RECTIFICATIVA (?rect=2026.A5; 2.564: també amb VeriFactu apagat). Es fa sempre a l'exercici d'avui, encara que la factura sigui d'un altre any.
 $rect = null; $rectErr = ''; $rectAny = false;
-if (VF_DISPONIBLE && ($rk = (string)($_POST['rect'] ?? $_GET['rect'] ?? '')) !== '') {
+if (($rk = (string)($_POST['rect'] ?? $_GET['rect'] ?? '')) !== '') {
     try {
-        if (!fac_vf()) throw new RuntimeException('VeriFactu no està activat en aquesta empresa.');
+        fac_rect_taula();   // fora de la transacció
         $rect = fac_rect_origen($rk);
         if (any_actual() !== (int)date('Y')) {
             if (!in_array((int)date('Y'), anys_empresa(empresa_actual()), true)) throw new RuntimeException('Encara no hi ha l\'exercici ' . date('Y') . ': crea\'l abans de fer la rectificativa.');
@@ -52,6 +52,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
     csrf_check();
     try {
         if ($rectErr !== '') throw new RuntimeException($rectErr);
+        if ($rect && empty($_POST['fi'])) throw new RuntimeException('Té massa línies per fer-la d\'un sol cop: deixa només les que s\'han de corregir, o fes més d\'una rectificativa.');   // max_input_vars: no han arribat totes
         $fec = (string)($_POST['alb_fec'] ?? ''); control_any_doc($fec);
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) throw new RuntimeException('Posa la data.');   // d'un altre any: es pot, confirmant-ho (control_any_doc)
         $ls = [];
@@ -85,6 +86,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $k]);
         if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
         fac_no_registrada($any, $k);
+        if (!$rect && ($mr = fac_rect_motiu($any, $k)) !== null) throw new RuntimeException($mr);   // 2.564
         if (fac_bloquejada($any, $k, $cab)) throw new RuntimeException('Aquesta factura ja està comptabilitzada: no es pot modificar.');
         $teAlb = (bool)q1('SELECT 1 x FROM albcab WHERE `any` = ? AND alb_fact = ? LIMIT 1', [$any, $k]);
         $set = ['alb_fec' => $fec, 'alb_dto' => $N($_POST['alb_dto'] ?? 0), 'alb_ref' => mb_substr(trim((string)($_POST['alb_ref'] ?? '')), 0, 40) ?: null];
@@ -94,7 +96,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         ex('UPDATE faccabc SET ' . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
         fac_desa_linies($any, array_merge($cab, $set), $ls);
         fac_recalcular($any, $k);
-        if ($rect) fac_rect_desa($any, $k, $rect, (string)($_POST['rect_tip'] ?? ''), (string)($_POST['rect_mot'] ?? ''), $ls, (float)$set['alb_dto']);
+        if ($rect) fac_rect_desa($any, $k, $rect, (string)($_POST['rect_cau'] ?? ''), (string)($_POST['rect_mot'] ?? ''), $ls, (float)$set['alb_dto']);
         fac_vf_registra($vfF, $any, $k);
         $pdo->commit();
         $nom = $cab['alb_serie'] . '-' . $cab['alb_num'];
@@ -111,6 +113,7 @@ if (isset($_GET['apunt_esb'])) $msg = t('Apunt esborrat') . ': ' . preg_replace(
 // un número (o F2 cercar) obre aquella factura per modificar-la (si està comptabilitzada, només consulta).
 $cab = $k !== '' ? q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) : null;
 $nou = !$cab;
+$esRect = !$nou ? fac_rect($any, $k) : null; $rects = !$nou ? fac_rects_de($any, $k) : [];   // 2.547: és una rectificativa / les que té
 $numNou = $nou ? max(0, (int)($_GET['num'] ?? 0)) : 0;
 // Línies de la factura (21/11/2026, com FACWIN): FACLIN, que ja porta les dels albarans. Una factura feta abans per la web sense
 // línies pròpies mostra les dels seus albarans a la mateixa rejilla; en desar-la passen a ser les seves (FACLIN).
@@ -119,7 +122,7 @@ fac_taula();
 $linAlb = []; $linMa = [];
 if ($cab) {
     // Tornant d'un albarà modificat des de la factura: es refan les seves línies i es recalcula (si no és comptabilitzada)
-    if (isset($_GET['recalc']) && !fac_bloquejada($any, $k, $cab)) {
+    if (isset($_GET['recalc']) && !$esRect && !$rects && !fac_bloquejada($any, $k, $cab)) {
         try { db()->beginTransaction(); fac_refer_albarans($any, $k); fac_recalcular($any, $k); db()->commit();
               $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]) ?? $cab; $msg = t('Factura recalculada amb els albarans') . ': ' . number_format((float)$cab['alb_pts'], 2, ',', '.'); }
         catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb factura recalc: ' . $e->getMessage()); $err = $e->getMessage(); }
@@ -143,7 +146,7 @@ $apunts = !$nou ? q("SELECT lin_clave, MIN(lin_fec) fec FROM diario WHERE `any` 
 $apunt = $apunts[0] ?? null;
 // Correcció (21/11/2026): abans la web sumava albarans + FACLIN i alguna factura va quedar desada amb el total DOBLE.
 // Si el total desat és exactament el doble de les seves línies, es torna a calcular (amb les línies de FACLIN, com FACWIN).
-if (!$nou && !fac_registrada($any, $k)) {
+if (!$nou && !$esRect && !$rects && !fac_registrada($any, $k)) {
     $sFl = (float)(q1('SELECT COALESCE(SUM(lin_imp), 0) s FROM faclin WHERE `any` = ? AND lin_clave = ?', [$any, $k])['s'] ?? 0);
     $sAl = (float)(q1('SELECT COALESCE(SUM(l.lin_imp), 0) s FROM alblin l JOIN albcab c ON c.`any` = l.`any` AND c.alb_clave = l.lin_clave WHERE c.`any` = ? AND c.alb_fact = ?', [$any, $k])['s'] ?? 0);
     $bru = 0.0; for ($j = 1; $j <= 3; $j++) $bru += (float)($cab["alb_bru$j"] ?? 0);
@@ -154,8 +157,9 @@ if (!$nou && !fac_registrada($any, $k)) {
     }
 }
 // Comptabilitzada (marcada, o ja té l'apunt de comptabilitat): només consulta, i als albarans no s'hi pot anar
-$bloc = !$nou && fac_bloquejada($any, $k, $cab);   // 2.88: l'assentament automàtic no bloqueja (es refà en desar)
-$reg = !$nou && fac_registrada($any, $k); $esRect = !$nou ? fac_rect($any, $k) : null; $rects = !$nou ? fac_rects_de($any, $k) : [];   // 2.547 (apagat: false, null i [])
+$blocC = !$nou && fac_bloquejada($any, $k, $cab);   // 2.88: l'assentament automàtic no bloqueja (es refà en desar)
+$bloc = $blocC || $esRect || $rects;   // 2.564: la rectificativa i la factura que ja en té, només consulta
+$reg = !$nou && fac_registrada($any, $k);
 $albs = !$nou ? q('SELECT alb_clave, alb_serie, alb_num, alb_fec, alb_pts FROM albcab WHERE `any` = ? AND alb_fact = ? ORDER BY alb_fec, alb_num', [$any, $k]) : [];
 $ant = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num < ? ORDER BY alb_num DESC LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
 $seg = !$nou ? q1('SELECT alb_clave k FROM faccabc WHERE `any` = ? AND alb_serie = ? AND alb_num > ? ORDER BY alb_num LIMIT 1', [$any, $cab['alb_serie'], $cab['alb_num']]) : null;
@@ -166,8 +170,8 @@ finestra('Factures Emeses', 'factura', [
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], ['txt', 'Envàs SÍ', 'id:bcxenv'], '|',
     ['albara', 'Generar Factures', 'href:generar_fac.php?m=pend'], ['llistat', 'Llistat Factures', 'href:llistalb.php?doc=fac&torna=' . rawurlencode('factura.php' . ($nou ? '' : '?k=' . $k))], '|',
     ['imprimir', 'Imprimir', 'id:bimprang'], ['facxml', 'Factura electrònica (XML)', $nou ? null : 'pdf:efactura.php?k=' . rawurlencode($k)],   // 2.563
-    ['esborrar', 'Esborrar la factura', !$nou && !$bloc ? 'id:besb' : null],
-    ...(VF_DISPONIBLE && $bloc && !$esRect && (float)$cab['alb_pts'] > 0 ? [['txt', 'Rectificar', 'href:factura.php?nou=1&rect=' . $any . '.' . rawurlencode($k)]] : []),
+    ['esborrar', 'Esborrar la factura', !$nou && !$blocC && !$rects ? 'id:besb' : null],
+    ...(!$nou && !$esRect && (float)$cab['alb_pts'] > 0 && strtoupper(trim((string)$cab['alb_serie'])) !== SERIE_PRIVADA ? [['txt', 'Rectificar', 'href:factura.php?nou=1&rect=' . $any . '.' . rawurlencode($k)]] : []),
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar factura (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 echo imp_rang_dades('fac', $nou ? null : ($cab ?? null));   // 2.151: filtres de document a document i de data a data
@@ -199,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function () {
   d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
 });
 </script><?php endif; ?>
-<?php if (!$nou && !$bloc): ?><form method="post" id="fesb" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
+<?php if (!$nou && !$blocC && !$rects): ?><form method="post" id="fesb" action="factura.php?k=<?= h(rawurlencode($k)) ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="util" value="esborrar"></form><?php endif; ?>
 <form method="post" id="fitxa" class="fitxa factura albara facvenda"<?= !empty($senseFl) ? ' data-sensefl="1"' : '' ?> data-tip="<?= h((string)(($cab['alb_tip'] ?? '') ?: 'T')) ?>" action="factura.php<?= $nou ? '' : '?k=' . h(rawurlencode($k)) ?>" data-num="<?= h((string)$cab['alb_num']) ?>" data-k="<?= h($nou ? '' : $k) ?>"
   data-msg-esb="<?= h(t('Esborrar la factura') . ' ' . $cab['alb_serie'] . '-' . $cab['alb_num'] . '? ' . t('Els seus albarans tornaran a estar pendents.')) ?>"
   data-msg-alta="<?= h(t('La factura %s no existeix. La vols donar d\'alta?')) ?>" data-msg-treu="<?= h(t('Esborrar la línia «%s». És correcte?')) ?>"
@@ -209,11 +213,11 @@ document.addEventListener('DOMContentLoaded', function () {
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" value=""><input type="hidden" name="sortir" value="">
 <?php if ($nou && $rect): ?><input type="hidden" name="rect" value="<?= h($rect['any'] . '.' . $rect['alb_clave']) ?>">
 <div class="fila"><b><?= h(t('Factura rectificativa') . ' · ' . t('corregeix la factura') . ' ' . $rNum . ' · ' . date('d/m/Y', strtotime((string)$rect['alb_fec'])) . ' · ' . number_format((float)$rect['alb_pts'], 2, ',', '.') . ' €') ?></b></div>
-<div class="fila"><label class="c"><span><?= h(t('Per què')) ?></span><select name="rect_tip"><?php foreach (FAC_RECT_TIPUS as $rt => $rx) echo '<option value="' . $rt . '"' . (($_POST['rect_tip'] ?? 'R1') === $rt ? ' selected' : '') . '>' . h(t($rx)) . '</option>'; ?></select></label>
+<div class="fila"><label class="c"><span><?= h(t('Per què')) ?></span><select name="rect_cau"><?php foreach (FAC_RECT_CAUSES as $rt => $rx) echo '<option value="' . $rt . '"' . (($_POST['rect_cau'] ?? 'D') === $rt ? ' selected' : '') . '>' . h(t($rx[0])) . '</option>'; ?></select></label>
   <label class="c"><span><?= h(t('Motiu')) ?></span><input name="rect_mot" maxlength="200" style="width:45ch" required autofocus value="<?= h((string)($_POST['rect_mot'] ?? '')) ?>"></label></div>
 <p class="nota"><?= h(t('Surten totes les línies en negatiu. Deixa només el que s\'ha de corregir: esborra la resta (F8) o canvia\'n la quantitat.')) ?></p>
-<?php elseif ($esRect): ?><div class="fila"><b><?= h(t('Factura rectificativa') . ' · ' . t('corregeix la factura') . ' ' . $esRect['o_num'] . ' · ' . date('d/m/Y', strtotime((string)$esRect['o_fec'])) . ' · ' . $esRect['motiu']) ?></b></div>
-<?php elseif ($rects): ?><div class="fila"><b><?= h(t('Rectificada per') . ': ' . implode(', ', array_map(fn($r) => $r['alb_serie'] . '-' . $r['alb_num'] . ' (' . date('d/m/Y', strtotime((string)$r['alb_fec'])) . ', ' . number_format((float)$r['alb_pts'], 2, ',', '.') . ' €)', $rects))) ?></b></div><?php endif; ?>
+<?php elseif ($esRect): ?><div class="fila"><b><?= h(t('Factura rectificativa') . ' · ' . t('corregeix la factura') . ' ' . $esRect['o_num'] . ' · ' . date('d/m/Y', strtotime((string)$esRect['o_fec'])) . ' · ' . $esRect['motiu']) ?></b></div><p class="nota"><?= h(t('Una rectificativa desada no es canvia: esborra-la i torna-la a fer.')) ?></p>
+<?php elseif ($rects): ?><div class="fila"><b><?= h(t('Rectificada per') . ': ' . implode(', ', array_map(fn($r) => $r['alb_serie'] . '-' . $r['alb_num'] . ' (' . date('d/m/Y', strtotime((string)$r['alb_fec'])) . ', ' . number_format((float)$r['alb_pts'], 2, ',', '.') . ' €)', $rects))) ?></b></div><p class="nota"><?= h(t('Aquesta factura té una rectificativa: no es pot canviar ni esborrar.')) ?></p><?php endif; ?>
 <div class="albcap">
  <div class="col">
   <div class="fila">
@@ -229,7 +233,7 @@ document.addEventListener('DOMContentLoaded', function () {
     <button type="button" id="bcopc" class="bcopia" title="<?= h(t('Copiar les línies d\'una factura anterior d\'aquest client')) ?>"><?= icona_f('albara', 16) ?> <?= h(t('Copiar factura')) ?></button><?php endif; // F3 articles del client i F2 tots els articles: només amb el teclat (sense botons, demanat per l'usuari) ?>    <label class="c"><span><?= h(t('Dte')) ?></span><input name="alb_dto" value="<?= h($fv($cab['alb_dto'])) ?>" class="n" style="width:6ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <label class="c"><span><?= h(t('Referència')) ?></span><input name="alb_ref" value="<?= h((string)($cab['alb_ref'] ?? '')) ?>" maxlength="40" style="width:32ch"<?= $bloc ? ' readonly' : '' ?>></label>
     <?php if (!$nou): // Comptabilitat (21/11/2026): vermell = comptabilitzada (amb l'apunt i el botó per esborrar-lo), verd = pendent ?>
-    <span class="comptab <?= $bloc ? 'si' : ($apunts ? 'auto' : 'no') ?>"><?= $bloc ? h(t($reg ? 'Registrada a VeriFactu' : 'Comptabilitzada')) . ($apunts ? ' · ' . h(t(count($apunts) > 1 ? 'Apunts' : 'Apunt')) : '')
+    <span class="comptab <?= $blocC ? 'si' : ($apunts ? 'auto' : 'no') ?>"><?= $blocC ? h(t($reg ? 'Registrada a VeriFactu' : 'Comptabilitzada')) . ($apunts ? ' · ' . h(t(count($apunts) > 1 ? 'Apunts' : 'Apunt')) : '')
         : ($apunts ? h(t('Comptabilitzada automàticament')) . ' · ' . h(t('Apunt')) : h(t('Pendent de comptabilitzar'))) ?>
       <?php foreach ($apunts as $a): $ac = (string)$a['lin_clave']; $mot = fac_apunt_bloqueig($any, $k, $ac); ?>
       <button type="button" class="apnum" data-ap="<?= h($ac) ?>" data-veure="apunts.php?s=<?= preg_match('/^B/i', $ac) ? 'B' : 'A' ?>&amp;n=<?= h(rawurlencode(preg_replace('/\D/', '', $ac))) ?>"
@@ -250,7 +254,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Codi')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n cx"><?= h(t('Caixa')) ?></th><th class="n cx"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><th class="n"><?= h(t('Devol.')) ?></th><th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th></tr></thead><tbody>
 <?php
 $ambAlb = (bool)$linAlb;   // el color de les línies fetes a mà només quan la factura ve d'albarans (una factura feta a mà es veu com un albarà)
-$dPre = $nou && $rect ? 4 : 2;   // 2.547: la rectificativa, amb el preu exacte de l'original
+$dPre = ($nou && $rect) || $esRect ? 4 : 2;   // 2.547: la rectificativa, amb el preu exacte de l'original
 $fila = function (int $i, array $l, bool $dalb = false) use ($bloc, $fv, $ambAlb, $dPre): string {
     $ro = ($bloc || $dalb) ? ' readonly tabindex="-1"' : ''; $p = 'l[' . $i . ']';
     $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input' . ($dalb ? '' : ' name="' . $p . '[' . $c . ']"') . ' class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . ($dalb ? '' : $extra) . '></td>';
@@ -275,6 +279,7 @@ if (!$bloc) echo $fila(count($linMa), []);
   if (!$nou && $albs) echo '<p class="mut">' . h(t('Albarans')) . ': ' . implode(', ', array_map(fn($a) => $bloc ? h($a['alb_serie'] . '-' . $a['alb_num'])   // comptabilitzada: sense enllaç
       : '<a href="albara.php?k=' . h(rawurlencode($a['alb_clave'])) . '&amp;fac=' . h(rawurlencode($k)) . '" title="' . h(t('Modificar l\'albarà: en desar-lo es torna a la factura i es recalcula')) . '">' . h($a['alb_serie'] . '-' . $a['alb_num']) . '</a>', $albs)) . '</p>';
 ?>
+<?= $nou && $rect ? '<input type="hidden" name="fi" value="1">' : '' ?>
 </form>
 <script src="assets/factura.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <?php finestra_fi(); foot();

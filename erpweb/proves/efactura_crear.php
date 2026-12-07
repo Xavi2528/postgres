@@ -14,8 +14,8 @@ $fac = function (string $tip, float $dto, array $ls, float $treq = 0.0): array {
     return [['alb_serie' => 'A', 'alb_num' => 5, 'alb_fec' => '2026-12-07', 'alb_tip' => $tip, 'alb_dto' => $dto] + $c, $lin];
 };
 /** El que hi ha escrit ha de quadrar: cada línia, les bases i el total. Es torna a llegir amb el lector de l'entrada. */
-function quadra(string $que, array $cab, string $xml): array {
-    $d = efac_llegir($xml); $ok = abs($d['total'] - $cab['alb_pts']) < 0.001 && !$d['avisos'];
+function quadra(string $que, array $cab, string $xml, int $nAvisos = 0): array {
+    $d = efac_llegir($xml); $ok = abs($d['total'] - $cab['alb_pts']) < 0.001 && count($d['avisos']) === $nAvisos;
     foreach ($d['bases'] as $b) { $s = 0.0; foreach ($d['linies'] as $l) if ($l['iva'] === $b['iva']) $s += $l['import']; $ok = $ok && abs($s - $b['base']) < 0.001; }
     foreach (efac_nodes((function ($x) { $o = new DOMDocument(); $o->loadXML($x); return $o->documentElement; })($xml), 'Invoices/Invoice/Items/InvoiceLine') as $l)
         $ok = $ok && abs((float)efac_num($l, 'Quantity') * (float)efac_num($l, 'UnitPriceWithoutTax') - (float)efac_num($l, 'TotalCost')) < 0.0051 && abs((float)efac_num($l, 'TotalCost') - efac_suma($l, 'DiscountsAndRebates/Discount/DiscountAmount') - (float)efac_num($l, 'GrossAmount')) < 0.001;
@@ -29,10 +29,22 @@ prova('Número, parts i venciment', $d['numero_factura'] === 'A-5' && $d['nif_pr
 $x = efac_crear($c, $l, $cli, $emp); $xmls[] = $x['xml']; quadra('Preus sense IVA, dte de línia i dte general', $c, $x['xml']);
 [$c, $l] = $fac('F', 0, [[10, 'Pa', 100, 0, 1.0, 0, 4]], 0.5); $x = efac_crear($c, $l, $cli, $emp); $xmls[] = $x['xml'];
 prova('Recàrrec d\'equivalència', quadra('Amb recàrrec', $c, $x['xml'])['recarrec'] === 0.5);
+// 2.564: rectificatives, per diferències i en negatiu
+$rc = ['num' => 'A-5', 'data' => '2026-02-10', 'codi' => '16', 'motiu' => 'Gènere tornat & trencat'];
+$rectif = function (string $que, array $c, array $l, array $rc) use ($cli, $emp, &$xmls): array {
+    $x = efac_crear(['alb_serie' => 'R', 'alb_num' => 1] + $c, $l, $cli, $emp, [['alb_fec' => '2027-01-06', 'alb_pts' => $c['alb_pts']]], ['g_des' => 'TRANSFERENCIA'], 0, 'es', $rc); $xmls[] = $x['xml'];
+    $d = quadra($que, $c, $x['xml'], 1); prova("$que: diu què corregeix", $d['rectificativa'] && $d['total'] < 0 && !$d['venciments'] && $d['rectifica'] === 'A-5 · 10/02/2026 · ' . $rc['motiu'] && str_contains($x['xml'], '<EndDate>2026-02-28</EndDate>')); return $d;
+};
+[$c, $l] = $fac('T', 0, [[10, 'Pa de pagès', -33, 0, 1.35, 0, 4], [11, 'Croissant', -17, 0, 1.15, 0, 10]]); $rectif('Rectificativa amb IVA inclòs', $c, $l, $rc);
+[$c, $l] = $fac('F', 5, [[10, 'Pa', -100, 0, 0.4321, 10, 4], [11, 'Brioix', -7, 0, 3.333, 0, 10]]);
+foreach (array_keys(EFAC_MOTIUS) as $cod) $d = $rectif("Rectificativa amb descomptes, motiu $cod", $c, $l, ['codi' => (string)$cod] + $rc);
+prova('Rectificativa: el descompte es llegeix bé', $d['linies'][0]['quantitat'] === -100.0 && $d['linies'][0]['dte'] > 14 && $d['linies'][0]['dte'] < 15);
 mt_srand(7); $tot = true; ob_start(); $abans = $mal;
 for ($i = 0; $i < 3000; $i++) {
     $ls = []; for ($n = mt_rand(1, 40); $n > 0; $n--) $ls[] = [$n, "Art $n", mt_rand(1, 90000) / (mt_rand(0, 1) ? 1000 : 100), 0, mt_rand(1, 250000) / 10000, mt_rand(0, 3) ? 0 : mt_rand(1, 50), [4, 10, 21][mt_rand(0, 2)]];
-    [$c, $l] = $fac(mt_rand(0, 1) ? 'T' : 'F', mt_rand(0, 2) ? 0 : mt_rand(1, 20), $ls); $x = efac_crear($c, $l, $cli, $emp); quadra('x', $c, $x['xml']); if ($i < 15) $xmls[] = $x['xml'];
+    [$c, $l] = $fac(mt_rand(0, 1) ? 'T' : 'F', mt_rand(0, 2) ? 0 : mt_rand(1, 20), $ls); $x = efac_crear($c, $l, $cli, $emp); quadra('x', $c, $x['xml']);
+        $cn = $c; foreach ($cn as $kk => $v) if (preg_match('/^alb_(pts|des|bru|bim|iva)/', $kk)) $cn[$kk] = -$v; $x2 = efac_crear($cn, array_map(fn($z) => ['lin_can' => -$z['lin_can'], 'lin_dev' => -$z['lin_dev'], 'lin_imp' => -$z['lin_imp']] + $z, $l), $cli, $emp, [], [], 0, 'es', $rc); quadra('x', $cn, $x2['xml'], 1);   // i la seva rectificativa sencera
+        if ($i < 15) $xmls[] = $x['xml'];
 }
 ob_end_clean(); prova('3000 factures a l\'atzar quadren al cèntim (' . ($mal - $abans) . ' dolentes)', $mal === $abans);
 $f = function (string $que, int $n, callable $g) { try { $g(); prova($que, false); } catch (EfacFalta $e) { prova("$que → " . $e->getMessage(), count($e->motius) === $n); } };

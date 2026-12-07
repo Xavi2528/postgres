@@ -70,7 +70,7 @@ function efac_llegir(string $xml): array {
     return $r;
 }
 function efac_buida(string $format): array {
-    return ['format' => $format, 'nif_proveidor' => '', 'nom_proveidor' => '', 'nif_client' => '', 'nom_client' => '', 'numero_factura' => '', 'data_factura' => '', 'moneda' => '', 'rectificativa' => false,
+    return ['format' => $format, 'nif_proveidor' => '', 'nom_proveidor' => '', 'nif_client' => '', 'nom_client' => '', 'numero_factura' => '', 'data_factura' => '', 'moneda' => '', 'rectificativa' => false, 'rectifica' => '',
             'linies' => [], 'bases' => [], 'ajust' => false, 'recarrec' => 0.0, 'altres_impostos' => 0.0, 'irpf' => 0.0, 'total' => null, 'a_pagar' => null, 'venciments' => [], 'signada' => false, 'avisos' => []];
 }
 /** Suma una base d'IVA (poden venir repetides: una per línia o per motiu). */
@@ -103,6 +103,8 @@ function efac_facturae(DOMElement $a): array {
     $r['data_factura'] = efac_data(efac_txt($f, 'InvoiceIssueData/IssueDate'));
     $r['moneda'] = efac_txt($f, 'InvoiceIssueData/InvoiceCurrencyCode');
     $r['rectificativa'] = in_array(efac_txt($f, 'InvoiceHeader/InvoiceClass'), ['OR', 'CR'], true) || (bool)efac_nodes($f, 'InvoiceHeader/Corrective');
+    $C = 'InvoiceHeader/Corrective'; $dc = efac_data(efac_txt($f, "$C/InvoiceIssueDate"));   // 2.564: quina factura corregeix i per què
+    $r['rectifica'] = implode(' · ', array_filter([efac_txt($f, "$C/InvoiceSeriesCode") . efac_txt($f, "$C/InvoiceNumber"), $dc === '' ? '' : implode('/', array_reverse(explode('-', $dc))), efac_txt($f, "$C/AdditionalReasonDescription", "$C/ReasonDescription")], fn($x) => $x !== ''));
     $altres = 0.0;
     foreach (efac_nodes($f, 'TaxesOutputs/Tax') as $t) {
         $quota = (float)efac_num($t, 'TaxAmount/TotalAmount');
@@ -200,6 +202,7 @@ function efac_html(array $d, callable $t): string {
     $dt = fn($s) => $s === '' ? '' : implode('/', array_reverse(explode('-', $s)));
     $o = '<div class="efac"><div class="efc"><div><small>' . $h($t('Proveïdor')) . '</small><b>' . $h($d['nom_proveidor']) . '</b><br>NIF ' . $h($d['nif_proveidor']) . '</div><div><small>' . $h($t('Client')) . '</small><b>' . $h($d['nom_client']) . '</b><br>NIF ' . $h($d['nif_client'])
        . '</div><div><small>' . $h($t('Factura')) . '</small><b>' . $h($d['numero_factura']) . '</b><br>' . $h($dt($d['data_factura'])) . '</div></div>';
+    if ($d['rectificativa']) $o .= '<p><b>' . $h($t('Factura rectificativa')) . '</b>' . ($d['rectifica'] !== '' ? ' · ' . $h($t('corregeix la factura') . ' ' . $d['rectifica']) : '') . '</p>';
     foreach ($d['avisos'] as $x) $o .= '<p class="efav">⚠ ' . $h($t($x)) . '</p>';
     $o .= '<div class="eft"><table><thead><tr><th>' . $h($t('Codi')) . '</th><th>' . $h($t('Descripció')) . '</th>';
     foreach (['Quantitat', 'Preu', 'Dte', 'Import', 'Iva'] as $c) $o .= '<th class="n">' . $h($t($c)) . '</th>';

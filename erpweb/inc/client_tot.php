@@ -77,6 +77,7 @@ function cli_esborrar_tot(int $cod): string {
     foreach ($o['facs'] as $f) {
         ex('UPDATE albcab SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ? AND alb_cli <> ?', [$f['a'], $f['k'], $cod]);   // si hi havia un albarà d'un altre, torna a pendent
         ex('DELETE FROM faclin WHERE `any` = ? AND lin_clave = ?', [$f['a'], $f['k']]);
+        ctot_ex('DELETE FROM fac_rect WHERE (`any` = ? AND clave = ?) OR (o_any = ? AND o_clave = ?)', [$f['a'], $f['k'], $f['a'], $f['k']]);   // 2.564: rectificatives
     }
     foreach ($o['albs'] as $a) {
         ctot_ex('DELETE FROM albcob WHERE `any` = ? AND lin_clave = ?', [$a['a'], $a['k']]);

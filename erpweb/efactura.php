@@ -10,12 +10,14 @@ $any = any_actual(); $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k']
 try {
     $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
     if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
-    if (fac_rect($any, $k)) throw new RuntimeException('Les factures rectificatives encara no es poden fer electròniques.');
+    $rc = fac_rect($any, $k);   // 2.564: rectificativa
     $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? [];
     $pago = (int)($cab['alb_pago'] ?? 0) ? (q1('SELECT * FROM fpago WHERE g_cod = ?', [(int)$cab['alb_pago']]) ?? []) : [];
     $x = efac_crear($cab, fac_linies($any, $k), $cli, ficha_empresa() ?? [], q('SELECT alb_fec, alb_pts FROM facrec WHERE alb_clavef = ? AND alb_any = ? ORDER BY alb_fec, alb_num', [$k, $any]), $pago,
-                    (int)(q1('SELECT COUNT(*) n FROM albcab WHERE `any` = ? AND alb_fact = ?', [$any, $k])['n'] ?? 0), idioma());
-    $vista = efac_html(efac_llegir($x['xml']), 't');   // es torna a llegir el que s'ha escrit: el que es veu és el que hi ha a l'XML
+                    (int)(q1('SELECT COUNT(*) n FROM albcab WHERE `any` = ? AND alb_fact = ?', [$any, $k])['n'] ?? 0), idioma(),
+                    $rc ? ['num' => $rc['o_num'], 'data' => $rc['o_fec'], 'codi' => FAC_RECT_CAUSES[$rc['causa']][2], 'motiu' => $rc['motiu']] : null);
+    $ll = efac_llegir($x['xml']); if ($rc) $ll['avisos'] = [];   // l'avís de rectificativa és per a les que es reben
+    $vista = efac_html($ll, 't');   // es torna a llegir el que s'ha escrit: el que es veu és el que hi ha a l'XML
 } catch (EfacFalta $e) { $falta = $e->motius; }
 catch (Throwable $e) { if (!$e instanceof RuntimeException || $e instanceof PDOException) error_log('erpweb efactura: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : ($e instanceof RuntimeException ? t($e->getMessage()) : t('No s\'ha pogut fer la factura electrònica.')); }
 
