@@ -146,3 +146,9 @@ header.amblogo{padding-top:10px;padding-bottom:10px}header.amblogo h1{font-size:
 @media (max-width:360px){header .logo img{height:56px}header.amblogo h1{font-size:16px}}
 /* 2.501: comentari per als clients sota les dades */
 .nota{background:#fff;border:1px solid #e3d6bf;border-radius:12px;padding:8px 12px;margin-top:10px;color:#000;font-size:14px}.nota p{margin:5px 0}
+/* 2.554 (l'usuari: «el següent s'ha de posar parpellejant, i a l'última pàgina»): Següent / Confirmar Encàrrec parpelleja a poc a poc quan ja es pot tocar;
+   a l'última pàgina «Confirmar Encàrrec» va gran, en una fila pròpia damunt del cistell. Només canvia el color, no es mou. */
+@keyframes segparpa{0%,100%{background:#f39a4b;box-shadow:0 0 0 0 rgba(243,154,75,0)}50%{background:#ffe0bd;box-shadow:0 0 0 4px #f39a4b}}
+#seg:not(:disabled){animation:segparpa 2.8s ease-in-out infinite}
+.ultim .peu{flex-wrap:wrap}.ultim #seg{order:-1;flex:1 0 100%;padding:19px 18px;font-size:22px}
+.ultim main{padding-bottom:210px}

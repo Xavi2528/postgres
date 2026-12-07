@@ -33,7 +33,8 @@
     if (n === 5) pintaArts();
     if (n === 6) pintaTiq();
     $('enr').style.visibility = n > 1 ? 'visible' : 'hidden';
-    $('seg').textContent = n === 6 ? '✔ Fer l\'encàrrec' : 'Següent ▶';
+    $('seg').textContent = n === 6 ? '✔ Confirmar Encàrrec' : 'Següent ▶';
+    document.body.classList.toggle('ultim', n === 6);   // 2.554: a l'última pàgina, el botó gran en una fila pròpia
     peu(); window.scrollTo(0, 0);
   }
   function peu() {
