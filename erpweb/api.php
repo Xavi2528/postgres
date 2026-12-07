@@ -9,12 +9,13 @@ function art_caixa_sql(string $a = ''): string {
     $uc = $a . 'art_uc'; $pc = $a . 'art_pc'; $cx = str_replace("'", '', t('Caixa'));
     return "NULLIF(CONCAT_WS(' ', IF(COALESCE($uc, 0) > 0 OR COALESCE($pc, 0) > 0, '$cx', NULL), IF(COALESCE($uc, 0) > 0, CONCAT(0 + $uc, ' u.'), NULL), IF(COALESCE($pc, 0) > 0, CONCAT(0 + $pc, ' kg'), NULL)), '')";
 }
+$ini = substr($like, 1);   // 2.575: el codi que comença pel que s'escriu; el codi exacte, sempre el primer (abans podia quedar fora dels 60 per nom)
 try {
     switch ($f) {
         case 'clients':
             $r = q("SELECT cli_cod c, cli_raz r, cli_nom n, cli_pob p, cli_te1 t FROM clients
-                    WHERE ? = '' OR CAST(cli_cod AS CHAR) = ? OR cli_raz LIKE ? OR cli_nom LIKE ? OR cli_dni LIKE ? OR cli_te1 LIKE ? OR cli_pob LIKE ?
-                    ORDER BY (cli_baj IS NOT NULL), cli_raz LIMIT 60", [$q, $q, $like, $like, $like, $like, $like]);
+                    WHERE ? = '' OR CAST(cli_cod AS CHAR) LIKE ? OR cli_raz LIKE ? OR cli_nom LIKE ? OR cli_dni LIKE ? OR cli_te1 LIKE ? OR cli_pob LIKE ?
+                    ORDER BY (CAST(cli_cod AS CHAR) = ?) DESC, (cli_baj IS NOT NULL), (CAST(cli_cod AS CHAR) LIKE ?) DESC, cli_raz LIMIT 60", [$q, $ini, $like, $like, $like, $like, $like, $q, $ini]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'clients_mail':   // 2.467: e-mail dels llistats › botó Client: els clients amb correu
             $r = q("SELECT cli_cod c, cli_raz r, cli_nom n, cli_mail m FROM clients
@@ -23,8 +24,8 @@ try {
             json_out(['ok' => 1, 'files' => $r]);
         case 'proveidors':
             $r = q("SELECT g_cod c, g_des r, g_nom n, g_pob p, g_te1 t FROM proveed
-                    WHERE ? = '' OR CAST(g_cod AS CHAR) = ? OR g_des LIKE ? OR g_nom LIKE ? OR g_dni LIKE ? OR g_te1 LIKE ? OR g_pob LIKE ?
-                    ORDER BY (g_baj IS NOT NULL), g_des LIMIT 60", [$q, $q, $like, $like, $like, $like, $like]);
+                    WHERE ? = '' OR CAST(g_cod AS CHAR) LIKE ? OR g_des LIKE ? OR g_nom LIKE ? OR g_dni LIKE ? OR g_te1 LIKE ? OR g_pob LIKE ?
+                    ORDER BY (CAST(g_cod AS CHAR) = ?) DESC, (g_baj IS NOT NULL), (CAST(g_cod AS CHAR) LIKE ?) DESC, g_des LIMIT 60", [$q, $ini, $like, $like, $like, $like, $like, $q, $ini]);
             json_out(['ok' => 1, 'files' => $r]);
         case 'albara_num':   // albarà: existeix aquest número a la sèrie? (camp Albarà + Enter) · 1.60: &d=com, comandes de venda
             $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $tc = ($_GET['d'] ?? '') === 'com' ? 'comcab' : 'albcab';
