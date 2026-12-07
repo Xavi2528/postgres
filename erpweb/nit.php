@@ -87,7 +87,7 @@ finestra('Impressió de la nit', 'llistat', [['desar', 'Desar (Ctrl+S)', 'submit
  <li><?= h(t('Cada línia és una impressió. Surten en aquest ordre, i només les marcades. Les dates de dalt valen per a totes.')) ?></li>
  <li><?= h(t('Els camps en blanc volen dir «tots». F2 a Client per buscar-lo.')) ?></li>
  <li><?= h(t('«Imprimir-ho tot» prepara els documents, diu quants fulls són i ho pregunta una sola vegada.')) ?></li>
- <li><?= h(t('Cada línia pot anar a una impressora diferent de les d\'aquest ordinador. «La de sempre» = la d\'Albarans o la de Llistats (Utilitats › Impressores); si no n\'hi ha cap d\'assignada, surt la finestra del navegador.')) ?></li>
+ <li><?= h(t('Cada línia pot anar a una impressora diferent: surten les d\'aquest ordinador i les dels altres de la mateixa xarxa. Els altres han d\'estar engegats i amb el programa «fleca360 Impressió». «La de sempre» = la d\'Albarans o la de Llistats (Utilitats › Impressores); si no n\'hi ha cap d\'assignada, surt la finestra del navegador.')) ?></li>
  <li><?= h(t('No tanquis aquesta pantalla fins que totes les línies estiguin en verd. Si una falla surt en vermell: arregla-ho i prem «Només aquesta».')) ?></li></ul></div>
 <form method="post" id="fitxa" class="nit" data-no-pregunta autocomplete="off"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="surt" value="">
 <div class="dalt"><label><?= h(t('Des de')) ?><br><input type="date" name="des" value="<?= $dia ?>"></label><label><?= h(t('Fins a')) ?><br><input type="date" name="fin" value="<?= $dia ?>"></label>
@@ -101,7 +101,7 @@ window.NIT = <?= json_encode(['buit' => [t('No hi ha Dades entre aquests valors'
     'dates' => t('Les dates no són correctes: com a màxim, 7 dies.'), 'cap' => t('No hi ha cap línia marcada.'), 'prep' => t('Preparant...'), 'impr' => t('Imprimint...'), 'res' => t('Sense dades en aquestes dates: no s\'ha imprès res.'), 'fulls' => t('fulls'),
     'segur' => t('S\'imprimiran %s fulls. És correcte?'), 'si' => t('Sí, imprimir'), 'no' => t('No'), 'fet' => t('Imprès a'), 'cua' => t('Enviat, però la impressora encara no ha contestat. Mira si ha sortit a'), 'nav' => t('Ha sortit per la finestra del navegador.'),
     'sensimp' => t('finestra del navegador'), 'falten' => t('Atenció: hi ha %a albarans i només %f fulls. Pot faltar algun format d\'impressió.'), 'fi' => t('Acabat: tot s\'ha enviat.'), 'fimal' => t('Acabat, però hi ha línies en vermell.'), 'nores' => t('No hi ha res per imprimir.'),
-    'cancel' => t('Impressió cancel·lada.'), 'entra' => t('La sessió ha caducat: torna a entrar.'), 'desa' => t('Vols desar els canvis?'), 'sempre' => t('La de sempre'), 'noes' => t('no és d\'aquest ordinador'), 'triaun' => t('Aquesta impressora no és d\'aquest ordinador: tria\'n una altra a la línia.'), 'ja' => t('Ja s\'ha imprès amb aquestes dates:')]], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+    'cancel' => t('Impressió cancel·lada.'), 'entra' => t('La sessió ha caducat: torna a entrar.'), 'desa' => t('Vols desar els canvis?'), 'sempre' => t('La de sempre'), 'noes' => t('no es troba en aquesta xarxa'), 'triaun' => t('Aquesta impressora no es troba en aquesta xarxa: engega el seu ordinador o tria\'n una altra a la línia.'), 'calprog' => t('li falta el programa fleca360 Impressió'), 'nocon' => t('no connectat'), 'ja' => t('Ja s\'ha imprès amb aquestes dates:')]], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 </script>
 <script src="assets/nit.js?v=<?= rawurlencode(ERP_VERSION) ?>" defer></script>
 <?php finestra_fi(); foot();

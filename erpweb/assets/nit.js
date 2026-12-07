@@ -13,20 +13,26 @@
     // l'ordre de la pantalla és el que es desa: els noms es tornen a numerar
     [].forEach.call(cont.children, function (f, i) { f.querySelectorAll('[name^="l["]').forEach(function (c) { c.name = c.name.replace(/^l\[[^\]]*\]/, 'l[' + i + ']'); }); });
   }
-  // 2.568: les impressores d'aquest ordinador (imp_envia.php?a=llista, per document) al desplegable de cada línia
+  // 2.568: les impressores (imp_envia.php?a=llista, per document) al desplegable de cada línia · 2.569: les de la xarxa de qui ho demana.
+  // Un altre ordinador només pot rebre feina amb el programa «fleca360 Impressió»: amb el fleca360.exe sol, les seves surten però no es poden triar (a.no)
   var LL = {}, docL = function (f) { return val(f, 'tipus') === 'alb' ? 'ofi_albara' : 'ofi_llistat'; };
   function impressores(f) {
     var d = LL[docL(f)], s = camp(f, 'impr'), v = s.value, hi = !v, nomV = s.selectedOptions[0] ? s.selectedOptions[0].dataset.n || s.selectedOptions[0].textContent : ''; if (!d) return;
     s.textContent = ''; s.add(new Option(T.sempre + (d.def ? ' (' + d.def.imp + ')' : ' (' + T.sensimp + ')'), ''));
-    d.agents.forEach(function (a) { if (!a.imps.length) return; var g = document.createElement('optgroup'); g.label = a.pc; a.imps.forEach(function (i) { var o = new Option(i, a.ag + '|' + i); o.dataset.n = i; if (o.value === v) hi = true; g.appendChild(o); }); s.appendChild(g); });
+    d.agents.forEach(function (a) { if (!a.imps.length) return; var g = document.createElement('optgroup'); g.label = a.pc + (a.no ? ' · ' + T.calprog : !a.exe && !+a.con ? ' · ' + T.nocon : ''); a.imps.forEach(function (i) { var o = new Option(i, a.ag + '|' + i); o.dataset.n = i; if (o.value === v) hi = true; else if (a.no) o.disabled = true; g.appendChild(o); }); s.appendChild(g); });
     if (!hi) { var o = new Option(nomV + ' (' + T.noes + ')', v); o.dataset.n = nomV; s.add(o); }
     s.value = v;
   }
-  function carrega(doc) { return fetch('imp_envia.php?a=llista&doc=' + doc, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { LL[doc] = { agents: d && d.agents || [], def: d && d.def || null }; }).catch(function () {}); }
-  /** La impressora triada: null = la de sempre; false = no és d'aquest ordinador. */
+  function carrega(doc) {
+    return Promise.all([fetch('imp_envia.php?a=llista&xarxa=1&doc=' + doc, { credentials: 'same-origin' }).then(function (r) { return r.json(); }), window.F360imp.lloc()]).then(function (x) {
+      var d = x[0], aqui = String(x[1] && x[1].pc || '').toLowerCase(), l = d && d.agents || [];
+      l.forEach(function (a) { a.no = !!(+a.exe && !+a.propi && a.pc.toLowerCase() !== aqui); }); LL[doc] = { agents: l, def: d && d.def || null };
+    }).catch(function () {});
+  }
+  /** La impressora triada: null = la de sempre; false = no és en aquesta xarxa; .no = el seu ordinador no pot rebre feina d'un altre. */
   function triada(f) {
     var v = val(f, 'impr'); if (!v) return null; var r = false, d = LL[docL(f)];
-    (d ? d.agents : []).forEach(function (a) { a.imps.forEach(function (i) { if (a.ag + '|' + i === v) r = { ag: a.ag, imp: i, pc: a.pc, con: a.con }; }); }); return r;
+    (d ? d.agents : []).forEach(function (a) { a.imps.forEach(function (i) { if (a.ag + '|' + i === v) r = { ag: a.ag, imp: i, pc: a.pc, con: a.con, no: a.no }; }); }); return r;
   }
   function dies() {
     var a = fm.elements.des.value, b = fm.elements.fin.value || a, o = []; if (!/^\d{4}-\d\d-\d\d$/.test(a) || !/^\d{4}-\d\d-\d\d$/.test(b) || a > b) return null;
@@ -64,7 +70,7 @@
       // 1. preparar-ho tot (marcs amagats) i comptar els fulls
       for (const f of llista) {
         diu(f, 'ara', T.prep); estat.textContent = T.prep + ' ' + nom(f); var L = { f: f, docs: [], n: 0, err: '', avis: '', imp: {} }; feina.push(L);
-        var tr = triada(f); if (tr === false) L.err = T.triaun;
+        var tr = triada(f); if (tr === false) L.err = T.triaun; else if (tr && tr.no) L.err = tr.pc + ': ' + T.calprog;
         if (!L.err) for (const u of adreces(f, ds)) {
           var p = await window.F360imp.prepara(u, docL(f), BUIT, tr);
           if (p.estat === 'buit') { p.treu(); continue; }

@@ -150,7 +150,7 @@
       avis(w, '🖨️ ' + on + '...');
       return exe().imprimir({ imp: m.imp, mode: m.mode === 'T' ? 'T' : 'G', html: hh, text: tt, copies: +m.copies || 1, calaix: +m.calaix ? 1 : 0, doble: +m.doble ? 1 : 0 }).then(function (r) {
         var err = r && r.ok ? '' : (r && r.error) || 'error';
-        var fd = new FormData(); fd.append('a', 'fet'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('qui', dependenta(w)); fd.append('error', err); if (m.ag) { fd.append('ag', m.ag); fd.append('impr', m.imp); }
+        var fd = new FormData(); fd.append('a', 'fet'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('qui', dependenta(w)); fd.append('error', err); if (m.ag) { fd.append('xarxa', 1); fd.append('ag', m.ag); fd.append('impr', m.imp); }
         fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
         if (err) { dalt.__f360darrer = null; avis(w, '✗ ' + on + ': ' + err + ' · ho provo pel servidor', true, 6000); return false; }
         avis(w, '✔ Imprès a ' + on, false, 2500); return true;
@@ -312,7 +312,7 @@
     return local(w, doc, m).then(function (fet) {
       if (fet) return { estat: 'F', on: on };
       if (!+m.connectat) return { estat: 'E', on: on, error: (document.documentElement.lang === 'es' ? 'el ordenador de la impresora no está conectado' : 'l\'ordinador de la impressora no està connectat') };
-      var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('html', html(w)); fd.append('text', text(w)); fd.append('qui', ''); if (m.ag) { fd.append('ag', m.ag); fd.append('impr', m.imp); }
+      var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('html', html(w)); fd.append('text', text(w)); fd.append('qui', ''); if (m.ag) { fd.append('xarxa', 1); fd.append('ag', m.ag); fd.append('impr', m.imp); }
       return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
         if (!r.ok) return { estat: 'E', on: on, error: r.error || 'error' };
         return new Promise(function (ok) { var n = 0; (function torna() {
@@ -323,5 +323,5 @@
       });
     }).catch(function (e) { return { estat: 'E', on: on, error: String(e && e.message || e) }; });
   }
-  window.F360imp = { docDe: docDe, mira: mira, marc: marc, prepara: prepara };
+  window.F360imp = { docDe: docDe, mira: mira, marc: marc, prepara: prepara, lloc: lloc };
 })();

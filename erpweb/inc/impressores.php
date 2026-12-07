@@ -94,6 +94,24 @@ function imp_agents_de_ter(array $agents, int $ter, array $mantenir = []): array
     }, ARRAY_FILTER_USE_BOTH);
 }
 
+/** 2.569: la xarxa d'una adreça, o '' si no se sap. Per internet, els ordinadors d'un mateix lloc surten amb la mateixa IP (IPv6: la mateixa /64);
+ *  amb el servidor a la xarxa de casa (IP privada), la mateixa /24. */
+function imp_xarxa(string $ip): string {
+    $b = @inet_pton(trim($ip)); if ($b === false) return '';
+    if (strlen($b) === 16 && substr($b, 0, 12) === str_repeat("\0", 10) . "\xff\xff") $b = substr($b, 12);   // IPv4 escrita com a IPv6
+    if (strlen($b) === 16) return $b === inet_pton('::1') ? '' : '6:' . bin2hex(substr($b, 0, 8));
+    if ($b[0] === "\x7f") return '';
+    $priv = !filter_var(inet_ntop($b), FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE);
+    return '4:' . bin2hex($priv ? substr($b, 0, 3) : $b);
+}
+/** 2.569 (l'usuari: «las impresoras han de estar en la red que lo pida»), només per a la Impressió de la nit: l'ordinador del terminal i els
+ *  altres de la mateixa xarxa que qui ho demana. 'propi' = el del terminal. Les altres pantalles segueixen la 2.465 (imp_agents_de_ter). */
+function imp_agents_de_xarxa(array $agents, int $ter, string $ip): array {
+    $propis = imp_agents_de_ter($agents, $ter); $x = imp_xarxa($ip); $l = [];
+    foreach ($agents as $id => $a) { $p = isset($propis[$id]); if ($p || ($x !== '' && imp_xarxa((string)($a['ip'] ?? '')) === $x)) $l[$id] = $a + ['propi' => $p ? 1 : 0]; }
+    return $l;
+}
+
 /** El terminal d'aquest aparell (la galeta tpv_disp), o 0. */
 function imp_terminal_aparell(): int {
     $k = (string)($_COOKIE['tpv_disp'] ?? ''); if (!preg_match('/^[a-f0-9]{32}$/', $k)) return 0;

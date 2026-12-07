@@ -29,7 +29,7 @@ try {
         $ag = q1('SELECT id, versio FROM imp_agent WHERE token_h IS NOT NULL AND (LOWER(nom) = LOWER(?) OR LOWER(pc) = LOWER(?)) ORDER BY id LIMIT 1', [$pc, $pc]);
         if (!$ag) ex('INSERT INTO imp_agent (nom, pc, token_h, imps, versio, creat, ip) VALUES (?, ?, ?, ?, ?, NOW(), ?)',
                      [$pc, $pc, hash('sha256', random_bytes(32)), json_encode($imps, JSON_UNESCAPED_UNICODE), $ver, mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
-        elseif (strncmp((string)$ag['versio'], 'exe', 3) === 0) ex('UPDATE imp_agent SET imps = ?, versio = ? WHERE id = ?', [json_encode($imps, JSON_UNESCAPED_UNICODE), $ver, (int)$ag['id']]);
+        elseif (strncmp((string)$ag['versio'], 'exe', 3) === 0) ex('UPDATE imp_agent SET imps = ?, versio = ?, ip = ? WHERE id = ?', [json_encode($imps, JSON_UNESCAPED_UNICODE), $ver, mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), (int)$ag['id']]);
         json_out(['ok' => 1, 'nou' => $ag ? 0 : 1]);
     }
     if (!isset(IMP_DOCS[$doc])) json_out(['cap' => 1, 'motiu' => 'doc']);
@@ -37,14 +37,16 @@ try {
     // 2.191 (l'usuari: «en pantalla elegir impresora: en todos los listados coge la predeterminada o la del documento, pero se puede elegir otra»):
     //   GET ?a=llista&doc=X → totes les impressores dels ordinadors (connectats o no) i la del document (per defecte)
     //   POST envia amb ag + impr → a aquesta impressora en lloc de l'assignada
+    // 2.569: la Impressió de la nit (xarxa=1) veu les de la xarxa de qui ho demana; la resta, la 2.465
+    $veu = fn() => !empty($_GET['xarxa']) || !empty($_POST['xarxa']) ? imp_agents_de_xarxa(imp_agents(), $ter, (string)($_SERVER['REMOTE_ADDR'] ?? '')) : imp_agents_de_ter(imp_agents(), $ter, $as ? [(int)$as['agent']] : []);
     if ($a === 'llista') {
         $l = [];
         // 2.465: només les impressores de l'ordinador d'aquest terminal (i la que ja té assignada el document)
-        foreach (imp_agents_de_ter(imp_agents(), $ter, $as ? [(int)$as['agent']] : []) as $id => $ag) $l[] =['ag' => $id, 'pc' => (string)$ag['nom'], 'con' => imp_connectat($ag['vist']) ? 1 : 0, 'imps' => array_values(array_map('strval', $ag['llista']))];
+        foreach ($veu() as $id => $ag) $l[] = ['ag' => $id, 'propi' => (int)($ag['propi'] ?? 1), 'exe' => strncmp((string)$ag['versio'], 'exe', 3) === 0 ? 1 : 0, 'pc' => (string)$ag['nom'], 'con' => imp_connectat($ag['vist']) ? 1 : 0, 'imps' => array_values(array_map('strval', $ag['llista']))];
         json_out(['agents' => $l, 'def' => $as ? ['ag' => (int)$as['agent'], 'imp' => (string)$as['imp']] : null]);
     }
     if (($a === 'envia' || $a === 'fet') && (int)($_POST['ag'] ?? 0) > 0) {   // 2.568: «fet» també, perquè quedi apuntada la impressora triada
-        $ags = imp_agents_de_ter(imp_agents(), $ter, $as ? [(int)$as['agent']] : []); $ag = $ags[(int)$_POST['ag']] ?? null;   // 2.465
+        $ags = $veu(); $ag = $ags[(int)$_POST['ag']] ?? null;   // 2.465
         $impT = (string)($_POST['impr'] ?? '');   // 2.548: havia quedat dins del comentari i triar una altra impressora no anava
         if (!$ag || !in_array($impT, array_map('strval', $ag['llista']), true)) json_out(['error' => t('Aquesta impressora ja no hi és.')]);
         $igual = $as && (int)$as['agent'] === (int)$ag['id'] && (string)$as['imp'] === $impT;
