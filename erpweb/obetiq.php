@@ -12,7 +12,7 @@ if (isset($_GET['imp'])) {                              // la pàgina de l'etiqu
         etp_taula();
         $f = preg_match('/^(\d{6})-(\d{1,5})$/', (string)$_GET['imp'], $m) ? etp_fila((int)$m[1], (int)$m[2]) : null;
         if (!$f) throw new RuntimeException(t('Aquesta etiqueta no existeix.'));
-        echo etp_pagina($f, !empty($_GET['imprimir']));
+        echo etp_pagina($f, !empty($_GET['imprimir']), ($_GET['t'] ?? '') === '128');
     } catch (Throwable $e) {
         error_log('erpweb obetiq imp: ' . $e->getMessage());
         echo '<!doctype html><meta charset="utf-8"><p style="font:16px Arial;padding:20px;color:#b3261e">' . h($e instanceof PDOException ? motivo_bd($e) : $e->getMessage()) . '</p>';
@@ -31,7 +31,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         if ($f === 'prova') {                          // Oficina › Articles › Crear QR
             $x = etp_prova((int)($_POST['art'] ?? 0)); $txt = etp_text_qr($x, [], '');
-            json_out(['ok' => 1, 'k' => $x['mes'] . '-' . $x['num'], 'txt' => $txt, 'svg' => qr_svg($txt, 150)]);
+            json_out(['ok' => 1, 'k' => $x['mes'] . '-' . $x['num'], 'txt' => $txt, 'svg' => qr_svg($txt, 150), 'bar' => etp_128_svg(substr($txt, 0, 18), 'width:308px;height:80px;margin:0 auto')]);
         }
         if ($f === 'avui') {
             $l = q('SELECT * FROM etiq_pes WHERE mes = ? AND creat >= ? AND grams > 0 ORDER BY num DESC LIMIT 100', [(int)date('Ym'), date('Y-m-d 00:00:00')]);
@@ -60,7 +60,7 @@ head('Etiqueta');
 #oe .tec{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:clamp(44px,8.5vh,78px);gap:5px;flex:none}
 #oe .tec button{font-size:28px;line-height:1;padding:0;font-weight:700;border:1px solid #cfc8b3;border-radius:10px;background:linear-gradient(#fff,#ece6d7)}
 #oe .gran{flex:none;min-height:56px;font-size:21px;font-weight:700;border-radius:10px;border:2px solid #7f9fcf;background:linear-gradient(#f3f8ff,#d3e2f6)}
-#oe .gran.ok{border-color:#2e7d32;background:linear-gradient(#e9f7ea,#bfe5c3)}#oe .gran:disabled{opacity:.45}
+#oe .dos{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}#oe .dos .gran{font-size:18px;padding:4px}#oe .gran.ok{border-color:#2e7d32;background:linear-gradient(#e9f7ea,#bfe5c3)}#oe .gran:disabled{opacity:.45}
 #oe .avui{flex:1;min-height:80px;overflow:auto;border:1px solid #cfc8b3;background:#fff}#oe .avui button{display:flex;gap:8px;width:100%;padding:8px;border:0;border-bottom:1px solid #e4dec9;background:none;font-size:15px;text-align:left}
 #oe .avui button span:nth-child(2){flex:1}#oe .dalt{display:flex;gap:6px}#oe .dalt input{flex:1;font-size:19px;padding:9px;min-width:0}#oe .dalt a{display:flex;align-items:center;padding:0 16px;border:1px solid #b9b09a;border-radius:8px;background:#f6d5d2;color:#000;text-decoration:none;font-weight:700}
 #oe .arts{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:78px;gap:6px;align-content:start}
@@ -72,7 +72,7 @@ head('Etiqueta');
   <div class="sel"><b id="eNom"><?= h($T['tria']) ?></b><div class="g"><span id="eG">0</span> g</div><small><span id="eKg"></span><span id="eImp"></span></small></div>
   <button type="button" class="gran" id="eBal" hidden>⚖️ <?= h(t('LLEGIR LA BALANÇA')) ?></button>
   <div class="tec" id="eTec"><?php foreach (['7', '8', '9', '4', '5', '6', '1', '2', '3', '⌫', '0', 'C'] as $k) echo '<button type="button" data-k="' . $k . '">' . $k . '</button>'; ?></div>
-  <button type="button" class="gran ok" id="eOk" disabled>🖨️ <?= h(t('IMPRIMIR ETIQUETA')) ?></button>
+  <div class="dos"><button type="button" class="gran ok" data-t="qr" disabled>🖨️ <?= h(t('ETIQUETA QR')) ?></button><button type="button" class="gran ok" data-t="128" disabled>🖨️ <?= h(t('ETIQUETA 128')) ?></button></div>
   <p class="av<?= $err ? ' err' : '' ?>" id="eAv" role="status"><?= h($err) ?></p>
   <b><?= h(t('Etiquetes d\'avui (toca\'n una per repetir-la)')) ?></b><div class="avui" id="eAvui"></div>
  </section>
@@ -86,14 +86,15 @@ head('Etiqueta');
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); }, J = JSON.parse(<?= json_encode(json_encode(['arts' => $arts, 'bal' => $bal, 'csrf' => csrf(), 't' => $T], JSON_UNESCAPED_UNICODE), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>);
-  var T = J.t, sel = null, g = '', ocupat = false, SER = 'serial' in navigator;
+  var T = J.t, sel = null, g = '', ocupat = false, SER = 'serial' in navigator, BT = [].slice.call(document.querySelectorAll('#oe .dos [data-t]')), tip = 'qr';
+  try { if (localStorage.getItem('etp_tipus') === '128') tip = '128'; } catch (x) {}   // l'últim triat: per a l'Intro i per repetir
   function avis(t, e) { $('eAv').textContent = t || ''; $('eAv').className = 'av' + (e ? ' err' : ''); }
   function net(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function dec(n, d) { return n.toFixed(d).replace('.', ','); }
   function pinta() {
     var n = +g || 0; $('eNom').textContent = sel ? sel.c + ' · ' + sel.d : T.tria; $('eG').textContent = n;
     $('eKg').textContent = n ? dec(n / 1000, 3) + ' kg' : ''; $('eImp').textContent = sel && sel.p && n ? dec(Math.round(sel.p * n / 10 + 1e-7) / 100, 2) + ' €' : '';
-    $('eOk').disabled = ocupat || !sel || !n; $('eBal').disabled = ocupat || !sel;
+    BT.forEach(function (b) { b.disabled = ocupat || !sel || !n; }); $('eBal').disabled = ocupat || !sel;
   }
   function llista() {
     var q = net($('eQ').value.trim()), w = $('eArts'); w.textContent = '';
@@ -110,7 +111,7 @@ head('Etiqueta');
     post('avui').then(function (d) { var w = $('eAvui'); if (d.error) { avis(d.error, true); return; } w.textContent = d.l.length ? '' : T.capE;
       d.l.forEach(function (x) { var b = document.createElement('button'); b.type = 'button'; b.dataset.k = x.k; [x.h, x.d, x.g, 'nº ' + x.n].forEach(function (t) { var s = document.createElement('span'); s.textContent = t; b.appendChild(s); }); w.appendChild(b); }); });
   }
-  function imprimeix(k) { var u = 'obetiq.php?imp=' + encodeURIComponent(k) + '&imprimir=1'; if (window.F360imp && F360imp.marc && F360imp.marc(u, 'obr_etiqueta')) return; window.open(u, '_blank'); }
+  function imprimeix(k) { var u = 'obetiq.php?imp=' + encodeURIComponent(k) + (tip === '128' ? '&t=128' : '') + '&imprimir=1'; if (window.F360imp && F360imp.marc && F360imp.marc(u, 'obr_etiqueta')) return; window.open(u, '_blank'); }
   // la balança: com la Caixa (assets/balanza.js). demanar = true (botó): si encara no s'ha triat el port, el navegador el demana
   function balanca(demanar) {
     if (!SER || ocupat || !sel) return; ocupat = true; pinta(); avis('⚖️ ' + T.llegint);
@@ -123,10 +124,11 @@ head('Etiqueta');
   function tecla(k) { if (ocupat) return; if (k === 'C') g = ''; else if (k === '⌫') g = g.slice(0, -1); else if ((g + k).length <= 5) g = String(+(g + k) || ''); pinta(); }
   $('eTec').addEventListener('click', function (ev) { var b = ev.target.closest('[data-k]'); if (b) tecla(b.dataset.k); });
   document.addEventListener('keydown', function (e) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
-    if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); else if (e.key === 'Enter') { e.preventDefault(); $('eOk').click(); } });
+    if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); else if (e.key === 'Enter') { e.preventDefault(); fes(tip); } });
   $('eBal').addEventListener('click', function () { balanca(true); });
-  $('eOk').addEventListener('click', function () { if (ocupat || !sel || !+g) return; ocupat = true; pinta();
-    post('nova', { art: sel.c, g: +g }).then(function (d) { ocupat = false; if (d.error) { avis(d.error, true); pinta(); return; } g = ''; pinta(); avis('✔ ' + d.msg); imprimeix(d.k); avui(); }); });
+  BT.forEach(function (b) { b.addEventListener('click', function () { fes(b.dataset.t); }); });
+  function fes(x) { if (ocupat || !sel || !+g) return; tip = x; try { localStorage.setItem('etp_tipus', x); } catch (e) {} ocupat = true; pinta();
+    post('nova', { art: sel.c, g: +g }).then(function (d) { ocupat = false; if (d.error) { avis(d.error, true); pinta(); return; } g = ''; pinta(); avis('✔ ' + d.msg); imprimeix(d.k); avui(); }); }
   $('eAvui').addEventListener('click', function (ev) { var b = ev.target.closest('[data-k]'); if (!b) return;
     (window.erpPregunta ? window.erpPregunta(T.rep + '\n' + b.textContent) : Promise.resolve(confirm(T.rep))).then(function (si) { if (si) imprimeix(b.dataset.k); }); });
   $('eQ').addEventListener('input', llista); $('eBal').hidden = !SER;

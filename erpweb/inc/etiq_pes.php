@@ -123,8 +123,19 @@ function etp_text_qr(array $f, array $ale, string $ing): string {
         if (!$posa($l)) { $lliure = ETP_QR_MAX - strlen($txt . $NL) - 3; if ($lliure > 40) $posa(rtrim(mb_strcut($l, 0, $lliure, 'UTF-8')) . '…'); } }
     return $txt;
 }
-/** Pàgina de l'etiqueta (65 × 45 mm), a punt per imprimir. */
-function etp_pagina(array $f, bool $imprimir): string {
+/** 2.552 (l'usuari: «el botón que haga etiqueta QR o etiqueta 128»): les 18 xifres de la 1a línia en Code 128 (joc C, dues xifres per símbol).
+ *  134 mòduls + 10 de marge a cada banda = 154. Només hi va el codi: la caducitat i els al·lèrgens, impresos. La Caixa el llegeix igual que el QR. */
+const ETP_128_MOD = 154;
+function etp_128_svg(string $c, string $estil = 'width:100%;height:100%'): string {
+    $P = explode(' ', '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232');
+    $v = [105]; foreach (str_split($c, 2) as $x) $v[] = (int)$x;
+    $s = 105; foreach ($v as $i => $x) if ($i) $s += $i * $x;
+    $v[] = $s % 103; $x = 10; $d = '';
+    foreach (str_split(implode('', array_map(fn($k) => $P[$k], $v)) . '2331112') as $i => $w) { if ($i % 2 === 0) $d .= "M$x 0h{$w}v10h-{$w}z"; $x += (int)$w; }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . ETP_128_MOD . ' 10" preserveAspectRatio="none" shape-rendering="crispEdges" style="display:block;' . $estil . '"><path fill="#fff" d="M0 0h' . ETP_128_MOD . 'v10H0z"/><path d="' . $d . '"/></svg>';
+}
+/** Pàgina de l'etiqueta (65 × 45 mm), a punt per imprimir. $c128 = amb codi de barres 128 en lloc del QR. */
+function etp_pagina(array $f, bool $imprimir, bool $c128 = false): string {
     $prova = !(int)$f['grams']; $ale = $prova ? [] : etp_alergens((int)$f['art']); $qr = etp_text_qr($f, $ale, etp_ingredients((int)$f['art']));
     $emp = trim((string)(ficha_empresa()['em_nom'] ?? ''));
     // cada quadret del QR, un nombre sencer de punts de la impressora (203 ppp = 0,125 mm): surt net i es llegeix bé
@@ -139,13 +150,14 @@ function etp_pagina(array $f, bool $imprimir): string {
          . '.qr{position:absolute;right:1mm;top:6.8mm;width:' . $mq . 'mm;height:' . $mq . 'mm}.qr svg{display:block;width:100%;height:100%}'
          . '.ale{position:absolute;left:2mm;top:34mm;width:61mm;height:7mm;overflow:hidden;font:700 ' . ($ll > 150 ? '4.6pt/1.75mm' : ($ll > 85 ? '5.5pt/2.3mm' : '7pt/3mm')) . ' Arial}'
          . '.peu{position:absolute;left:2mm;top:41.4mm;width:61mm;font:5.5pt/2.4mm Arial;white-space:nowrap;overflow:hidden}'
-         . '.eines{text-align:center;padding:6px;background:#3c3f43}.eines button{font:14px Arial;padding:6px 18px;color:#000}@media print{body{background:#fff}.pag{margin:0}.eines{display:none}}';
+         . '.eines{text-align:center;padding:6px;background:#3c3f43}.eines button{font:14px Arial;padding:6px 18px;color:#000}@media print{body{background:#fff}.pag{margin:0}.eines{display:none}}'
+         . ($c128 ? '.esq{overflow:hidden;width:' . ($prova ? 35 : 34) . 'mm}.dre{position:absolute;left:' . ($prova ? 38 : 27.5) . 'mm;top:7.6mm}.dre .f{line-height:3.8mm}.bar{position:absolute;left:' . (ETP_AMPLE - ETP_128_MOD * 0.375) / 2 . 'mm;top:23.2mm;width:' . ETP_128_MOD * 0.375 . 'mm;height:10.2mm}' : '');   // 0,375 mm = 3 punts de 203 ppp
     return '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>' . h(t('Etiqueta') . ' ' . etp_lot($f)) . '</title><style>' . $css . '</style>'
          . imp_script() . '</head><body><div class="eines"><button type="button" onclick="window.print()">' . h(t('Imprimir')) . '</button></div><div class="pag">'
-         . '<div class="nom">' . h($f['des']) . '</div><div class="esq">' . ($prova ? implode('', array_map(fn($l) => '<div class="f">' . h($l) . '</div>', array_slice(etp_preus((int)$f['art']), 0, 5))) : '<div class="pes">' . h(etp_kg((int)$f['grams'])) . '</div>')
+         . '<div class="nom">' . h($f['des']) . '</div><div class="esq">' . ($prova ? implode('', array_map(fn($l) => '<div class="f">' . h($l) . '</div>', array_slice(etp_preus((int)$f['art']), 0, $c128 ? 4 : 5))) : '<div class="pes">' . h(etp_kg((int)$f['grams'])) . '</div>')
          . ((float)$f['import'] > 0 ? '<div class="f">' . h($eu($f['preu'])) . ' €/kg</div><div class="imp">' . h($eu($f['import'])) . ' €</div>' : '')
-         . $fila(t('Fet') . ':', etp_dma((string)$f['creat'])) . $fila(t('Consumir abans de') . ':', etp_dma($f['cad'])) . $fila(t('Lot') . ':', etp_lot($f)) . '</div>'
-         . '<div class="qr">' . qr_svg($qr) . '</div><div class="ale">' . h($al) . '</div>'
+         . ($c128 ? '</div><div class="dre">' : '') . $fila(t('Fet') . ':', etp_dma((string)$f['creat'])) . $fila(t('Consumir abans de') . ':', etp_dma($f['cad'])) . $fila(t('Lot') . ':', etp_lot($f)) . '</div>'
+         . ($c128 ? '<div class="bar">' . etp_128_svg(substr($qr, 0, 18)) : '<div class="qr">' . qr_svg($qr)) . '</div><div class="ale">' . h($al) . '</div>'
          . '<div class="peu">' . h(substr($qr, 0, 18) . ($emp !== '' ? ' · ' . $emp : '')) . '</div></div>'
          . '<script>window.__f360doc = "' . ($prova ? 'ofi_etiqueta' : 'obr_etiqueta') . '";' . ($imprimir ? 'addEventListener("load", function () { setTimeout(function () { window.print(); }, 200); });' : '') . '</script></body></html>';
 }

@@ -1186,5 +1186,5 @@ return [
     'El codi de l\'article ha de tenir com a màxim 4 xifres.' => 'El código del artículo tiene que tener como máximo 4 cifras.',
     'S\'han acabat els números d\'etiqueta d\'aquest mes.' => 'Se han acabado los números de etiqueta de este mes.',
     'Aquest article no es pot etiquetar: a la fitxa ha de ser de pes i de la Caixa, i el codi de 4 xifres.' => 'Este artículo no se puede etiquetar: en la ficha tiene que ser de peso y de la Caja, y el código de 4 cifras.',
-    'Article no trobat.' => 'Artículo no encontrado.', 'Al·lergen' => 'Alérgeno', 'Consumir abans de' => 'Consumir antes de', 'mira l\'etiqueta' => 'mira la etiqueta', 'Ingredients' => 'Ingredientes', 'Crear QR' => 'Crear QR',
+    'Article no trobat.' => 'Artículo no encontrado.', 'Al·lergen' => 'Alérgeno', 'Consumir abans de' => 'Consumir antes de', 'mira l\'etiqueta' => 'mira la etiqueta', 'Ingredients' => 'Ingredientes', 'Crear etiqueta (QR o codi 128)' => 'Crear etiqueta (QR o código 128)', 'ETIQUETA QR' => 'ETIQUETA QR', 'ETIQUETA 128' => 'ETIQUETA 128', 'Codi 128' => 'Código 128',
 ];

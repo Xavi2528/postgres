@@ -119,7 +119,7 @@ finestra('Articles', 'article', [
     ['obrir', 'Obrir'], ['refrescar', 'Desfer els canvis', $nou ? 'href:articles.php' : 'href:articles.php?c=' . $cod], ['llistat', 'Llistat Articles', 'href:llistart.php'], ['excel', 'Modificació Excel', 'href:art_importar.php'],
     ['proveidors', 'Proveïdors'], ['compra', 'Compra'], ['nou', 'Alta Article', 'href:articles.php?nou=1'],
     ['copiar', 'Copiar Article', 'href:artcopi.php' . ($cod > 0 && !$buida ? '?de=' . $cod : '')],   // 2.126: com FACWIN (ArtCopi)
-    ['qr', 'Crear QR', ($f && !$nou && !$buida && !$altaNova) ? 'id:bqr' : null],   // 2.551: QR de prova per al lector de la Caixa
+    ['qr', 'Crear etiqueta (QR o codi 128)', ($f && !$nou && !$buida && !$altaNova) ? 'id:bqr' : null],   // 2.551: QR de prova per al lector de la Caixa
     ['esborrar', 'Esborrar', ($nou || $buida || $altaNova) ? null : 'id:besb'], ['desar', 'Desar (Ctrl+S)', $nou ? 'submit:alta' : ($buida ? null : 'submit:desar')], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar article', 'api.php?f=articles', 'articles.php?c=', 'Codi, descripció o codi de barres...');
@@ -635,15 +635,18 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 <?php endif; ?>
 <?php if ($f && !$nou && !$buida && !$altaNova): // 2.551 (l'usuari: «en el artículo crear QR con código del artículo, la fecha de hoy y un número seguido, los precios»): inc/etiq_pes.php ?>
-<dialog id="dqr" style="border:2px solid #555;border-radius:10px;padding:16px;color:#000;text-align:center;max-width:420px"><div id="dqrS"></div><pre id="dqrT" style="text-align:left;font:14px ui-monospace,monospace;white-space:pre-wrap;margin:8px 0"></pre>
+<dialog id="dqr" style="border:2px solid #555;border-radius:10px;padding:16px;color:#000;text-align:center;max-width:420px"><div style="margin-bottom:10px"><button type="button" data-qt="qr" style="color:#000;border:1px solid #888;padding:8px 18px">QR</button> <button type="button" data-qt="128" style="color:#000;border:1px solid #888;padding:8px 18px"><?= h(t('Codi 128')) ?></button></div><div id="dqrS"></div><pre id="dqrT" style="text-align:left;font:14px ui-monospace,monospace;white-space:pre-wrap;margin:8px 0"></pre>
 <button type="button" id="dqrI" style="color:#000;background:#f3f0e6;border:1px solid #888;padding:8px 18px">🖨️ <?= h(t('Imprimir')) ?></button> <button type="button" id="dqrX" style="color:#000;background:#f3f0e6;border:1px solid #888;padding:8px 18px"><?= h(t('Tancar')) ?></button></dialog>
-<script>(function () { var b = document.getElementById('bqr'), d = document.getElementById('dqr'), k = ''; if (!b) return;
+<script>(function () { var b = document.getElementById('bqr'), d = document.getElementById('dqr'), k = '', J = null, tip = 'qr'; if (!b) return;
+  function mostra(x) { tip = x; document.getElementById('dqrS').innerHTML = x === '128' ? J.bar : J.svg; document.getElementById('dqrT').textContent = x === '128' ? J.txt.slice(0, 18) : J.txt;
+    d.querySelectorAll('[data-qt]').forEach(function (q) { q.style.background = q.dataset.qt === x ? '#c8e9cb' : '#fff'; q.style.fontWeight = q.dataset.qt === x ? '700' : '400'; }); }
+  d.querySelectorAll('[data-qt]').forEach(function (q) { q.addEventListener('click', function () { mostra(q.dataset.qt); }); });
   b.addEventListener('click', function () { var fd = new FormData(); fd.append('csrf', <?= json_encode(csrf()) ?>); fd.append('art', <?= (int)$cod ?>); b.disabled = true;
     fetch('obetiq.php?f=prova', {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).catch(function () { return {error: <?= json_encode(t('Sense connexió amb el servidor.'), JSON_UNESCAPED_UNICODE) ?>}; }).then(function (j) { b.disabled = false;
       if (j.error) { window.erpPregunta ? window.erpPregunta(j.error, true) : alert(j.error); return; }
-      k = j.k; document.getElementById('dqrS').innerHTML = j.svg; document.getElementById('dqrT').textContent = j.txt; d.showModal(); }); });
+      k = j.k; J = j; mostra(tip); d.showModal(); }); });
   document.getElementById('dqrX').addEventListener('click', function () { d.close(); });
-  document.getElementById('dqrI').addEventListener('click', function () { window.open('obetiq.php?imp=' + encodeURIComponent(k) + '&imprimir=1', '_blank'); });
+  document.getElementById('dqrI').addEventListener('click', function () { window.open('obetiq.php?imp=' + encodeURIComponent(k) + (tip === '128' ? '&t=128' : '') + '&imprimir=1', '_blank'); });
 })();</script>
 <?php endif; ?>
 <?php finestra_fi(); foot();
