@@ -279,6 +279,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
     <button class="entbtn">Entrar ⏎</button>
     <p class="entmut" id="entAg" hidden></p>
     <?php if (!$espera): ?><button type="button" class="entsec" id="entDem">📨 Demanar entrada</button><?php endif; ?>
+    <?php // 2.580 (07/12/2026, l'usuari: «a l'entrada no hi ha un sortir quan va malament»): sempre es pot sortir, també amb error o esperant l'Oficina ?>
+    <a class="entsec" id="entSortir" href="../adeu.php" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box;background:#ffd6d1;border-color:#b3261e">✖ Sortir</a>
     <button type="button" class="entteclat" id="entKb">⌨ Teclat de l'aparell (per a lletres)</button>
    </div>
    <div class="entpin" id="entPin"><button type="button" data-k="x" class="tanca">✖ Tancar el teclat</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Esborrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Acceptar ⏎</button></div>
