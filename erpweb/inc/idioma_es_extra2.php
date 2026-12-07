@@ -1394,4 +1394,7 @@ return [
     'Cada línia pot anar a una impressora diferent: surten les d\'aquest ordinador i les dels altres de la mateixa xarxa. Els altres han d\'estar engegats i amb el programa «fleca360 Impressió». «La de sempre» = la d\'Albarans o la de Llistats (Utilitats › Impressores); si no n\'hi ha cap d\'assignada, surt la finestra del navegador.' => 'Cada línea puede ir a una impresora diferente: salen las de este ordenador y las de los otros de la misma red. Los otros tienen que estar encendidos y con el programa «fleca360 Impressió». «La de siempre» = la de Albaranes o la de Listados (Utilidades › Impresoras); si no hay ninguna asignada, sale la ventana del navegador.',
     // 2.570: llistats de Vendes i Producció (nit.php)
     'Cada línia és una impressió: tria el llistat dels que hi ha a Vendes i a Producció. Surten en aquest ordre, i només les marcades. Les dates de dalt valen per a totes.' => 'Cada línea es una impresión: elige el listado de los que hay en Ventas y en Producción. Salen en este orden, y solo las marcadas. Las fechas de arriba valen para todas.',
+    // 2.572 (nit.php)
+    'Impressió d\'albarans' => 'Impresión de albaranes',
+    'Cada línia és una impressió: tria el llistat i, a sota, els seus filtres. Surten en aquest ordre, i només les marcades. Les dates de dalt valen per a totes.' => 'Cada línea es una impresión: elige el listado y, debajo, sus filtros. Salen en este orden, y solo las marcadas. Las fechas de arriba valen para todas.',
 ];
