@@ -7,14 +7,42 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_once __DIR__ . '/inc/obrador.php';
 require_login();
-// tipus => [nom, camps que fa servir, pantalla del permís]
+// 2.570 (l'usuari: «el nom del llistat tindria de sortir dels llistats que existeixen de producció o vendes»): tipus => [menú, pàgina del menú (el nom és
+// el que té al menú), camps: c client · v viatge · g grup d'article · o obrador · s sèries, impressió, paràmetres fixos, com vol els viatges i el grup
+// (r = _i/_f, l = llista []), dies: '' = període · 1 = un document per dia · 7 = la setmana (de dilluns a diumenge), afegit al nom]
 const NIT_TIPUS = [
-    'alb'  => ['Albarans de Venda', ['c', 'v'], 'albara.php'],
-    'prod' => ['Ordre de producció', ['g', 'o'], 'produccio.php'],
-    'ent'  => ["Ordre d'Entrega", ['c', 'v', 'g'], 'ordre.php'],
-    'rep'  => ['Llistat de Repartiment', ['c', 'v', 'g'], 'produccio.php'],
-    'car'  => ['Llistat Càrrega Vehicle', ['c', 'v', 'g'], 'fabricacio.php'],
+    'alb'  => ['Vendes', 'albara.php?nou=1', 'cvs', 'docs_imp.php'],
+    'lalb' => ['Vendes', 'llistalb.php', 'cvs', 'llistalb_imp.php', ['doc' => 'alb'], 'l'],
+    'cmp'  => ['Vendes', 'comprova.php', 'cs', 'comprova_imp.php', ['baixa' => '1']],
+    'ent'  => ['Vendes', 'ordre.php', 'cvgs', 'ordre_imp.php', [], 'r'],
+    'plan' => ['Vendes', 'llistplan.php', 'c', 'llistplan_imp.php'],
+    'lfac' => ['Vendes', 'llistalb.php?doc=fac', 'cvs', 'llistalb_imp.php', ['doc' => 'fac'], 'l'],
+    'resv' => ['Vendes', 'resum.php', 'cvs', 'resum_imp.php', ['doc' => 'alb'], 'l'],
+    'cos'  => ['Vendes', 'costos.php?m=ll', 'cvs', 'costos_imp.php', ['m' => 'll'], 'r'],
+    'rcos' => ['Vendes', 'costos.php?m=res', 'cvs', 'costos_imp.php', ['m' => 'res'], 'r'],
+    'rdor' => ['Vendes', 'repart.php?m=rep', 'vs', 'repart_imp.php', ['m' => 'rep'], 'r'],
+    'com'  => ['Vendes', 'repart.php?m=com', 'c', 'repart_imp.php', ['m' => 'com']],
+    'prod' => ['Producció', 'produccio.php', 'gos', 'produccio_imp.php', ['m' => 'ord'], 'r', '1'],
+    'info' => ['Producció', 'fabricacio.php?m=info', 'cvgs', 'fabricacio_imp.php', ['m' => 'info'], 'l'],
+    'rep'  => ['Producció', 'produccio.php?m=rep', 'cvgs', 'produccio_imp.php', ['m' => 'rep', 'total' => '1'], 'l'],
+    'car'  => ['Producció', 'fabricacio.php?m=car', 'cvgs', 'fabricacio_imp.php', ['m' => 'car'], 'l'],
+    'dev'  => ['Producció', 'fabricacio.php?m=dev', 'cvgs', 'fabricacio_imp.php', ['m' => 'dev'], 'l'],
+    'set'  => ['Producció', 'setmana.php', 'cvgs', 'setmana_imp.php', [], 'r', '7'],
+    'enc'  => ['Producció', 'fabricacio.php?m=enc', 'c', 'fabricacio_imp.php', ['m' => 'enc']],
+    'inca' => ['Producció', 'fabricacio.php?m=inc', 'cvgs', 'fabricacio_imp.php', ['m' => 'inc', 'tipus' => 'car'], 'l', '', 'Càrrec'],
+    'ince' => ['Producció', 'fabricacio.php?m=inc', 'cvgs', 'fabricacio_imp.php', ['m' => 'inc', 'tipus' => 'enc'], 'l', '', 'Encàrrec'],
+    'incv' => ['Producció', 'fabricacio.php?m=inc', 'cvgs', 'fabricacio_imp.php', ['m' => 'inc', 'tipus' => 'env'], 'l', '', 'Envasat'],
 ];
+/** El nom d'un tipus: el de la seva opció al menú. */
+function nit_nom(string $k): string {
+    $x = NIT_TIPUS[$k]; foreach (MENUS[$x[0]] as $o) if (is_array($o) && $o[1] === $x[1]) return t($o[0]) . (isset($x[7]) ? ' · ' . t($x[7]) : ''); return $k;
+}
+/** Les sèries per triar: les de Sèries i les que hi ha als albarans de l'any; la privada, només amb el permís. */
+function nit_series(): array {
+    $s = []; foreach (f_opciones('gserie') as $k => $v) if (trim((string)$k) !== '') $s[strtoupper(trim((string)$k))] = (string)$v;
+    try { foreach (q("SELECT DISTINCT alb_serie s FROM albcab WHERE `any` = ? AND COALESCE(alb_serie, '') <> ''", [any_actual()]) as $r) $s[strtoupper(trim((string)$r['s']))] ??= ''; } catch (Throwable $e) {}
+    if (!veu_serie()) unset($s[SERIE_PRIVADA]); ksort($s, SORT_STRING); return $s;
+}
 function nit_taula(): void {
     ex('CREATE TABLE IF NOT EXISTS nit_lin (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, ordre INT NOT NULL DEFAULT 0, actiu TINYINT(1) NOT NULL DEFAULT 1, tipus VARCHAR(8) NOT NULL, nom VARCHAR(60) NULL,
         c1 INT NULL, c2 INT NULL, v1 INT NULL, v2 INT NULL, gart INT NULL, pob INT NULL, sers VARCHAR(40) NULL, darrer DATETIME NULL, d_des DATE NULL, d_fin DATE NULL, imp_ag INT NULL, impr VARCHAR(120) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
@@ -26,8 +54,8 @@ function nit_inicials(array $grups): array {
     $troba = function (string $re) use ($grups) { foreach ($grups as $k => $v) if (preg_match($re, (string)$v)) return (int)$k; return null; };
     $pa = $troba('/^(pa|pan)$/iu') ?? $troba('/\b(pa|pan|panes|pans|panader[ií]a|fleca)\b/iu'); $br = $troba('/boller|brioix|bollos/iu');
     $b = ['c1' => null, 'c2' => null, 'v1' => null, 'v2' => null, 'gart' => null, 'pob' => null, 'sers' => null, 'darrer' => null, 'd_des' => null, 'd_fin' => null, 'actiu' => 1];
-    return [['tipus' => 'alb', 'nom' => t('Albarans')] + $b, ['tipus' => 'prod', 'nom' => t('Producció pa'), 'gart' => $pa, 'actiu' => $pa ? 1 : 0] + $b,
-            ['tipus' => 'prod', 'nom' => t('Producció brioixeria'), 'gart' => $br, 'actiu' => $br ? 1 : 0] + $b, ['tipus' => 'ent', 'nom' => t("Ordres d'entrega per carregar")] + $b];
+    return [['tipus' => 'alb'] + $b, ['tipus' => 'prod', 'gart' => $pa, 'actiu' => $pa ? 1 : 0] + $b,
+            ['tipus' => 'prod', 'gart' => $br, 'actiu' => $br ? 1 : 0] + $b, ['tipus' => 'ent'] + $b];
 }
 $err = ''; $msg = ''; $ls = []; $grups = f_opciones('gart'); $obs = []; try { $obs = prov_obradors(); } catch (Throwable $e) {}
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -44,13 +72,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         foreach ($files as $r) {
             if (!is_array($r)) continue; $id = (int)($r['id'] ?? 0);
             if (($r['x'] ?? '') === '1') { if ($id) ex('DELETE FROM nit_lin WHERE id = ?', [$id]); continue; }
-            $tp = (string)($r['tipus'] ?? ''); if (!isset(NIT_TIPUS[$tp])) continue; $us = NIT_TIPUS[$tp][1];
-            $v = [++$n, !empty($r['actiu']) ? 1 : 0, $tp, mb_substr(trim((string)($r['nom'] ?? '')), 0, 60) ?: null];
+            $tp = (string)($r['tipus'] ?? ''); if (!isset(NIT_TIPUS[$tp])) continue; $us = str_split(NIT_TIPUS[$tp][2]);
+            $v = [++$n, !empty($r['actiu']) ? 1 : 0, $tp];
             foreach (['c1' => 'c', 'c2' => 'c', 'v1' => 'v', 'v2' => 'v', 'gart' => 'g', 'pob' => 'o'] as $k => $u) $v[] = in_array($u, $us, true) ? $num($r[$k] ?? '') : null;
-            $v[] = mb_substr(implode(',', array_filter(preg_split('/[^A-Z0-9]+/', strtoupper((string)($r['sers'] ?? ''))))), 0, 40) ?: null;
+            $ss = in_array('s', $us, true) ? array_filter(array_map(fn($x) => strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', (string)$x)), (array)($r['sers'] ?? [])), 'strlen') : [];
+            if (!veu_serie()) {   // qui no veu la sèrie privada ni la posa ni la treu
+                $ss = array_diff($ss, [SERIE_PRIVADA]); $ab = $id ? q1('SELECT sers FROM nit_lin WHERE id = ?', [$id]) : null;
+                if (in_array('s', $us, true) && in_array(SERIE_PRIVADA, explode(',', (string)($ab['sers'] ?? '')), true)) $ss[] = SERIE_PRIVADA;
+            }
+            $v[] = mb_substr(implode(',', array_unique($ss)), 0, 40) ?: null;
             [$ag, $im] = explode('|', (string)($r['impr'] ?? ''), 2) + [1 => '']; $im = mb_substr(trim($im), 0, 120); $v[] = (int)$ag > 0 && $im !== '' ? (int)$ag : null; $v[] = (int)$ag > 0 && $im !== '' ? $im : null;
-            if ($id) ex('UPDATE nit_lin SET ordre = ?, actiu = ?, tipus = ?, nom = ?, c1 = ?, c2 = ?, v1 = ?, v2 = ?, gart = ?, pob = ?, sers = ?, imp_ag = ?, impr = ? WHERE id = ?', [...$v, $id]);
-            else ex('INSERT INTO nit_lin (ordre, actiu, tipus, nom, c1, c2, v1, v2, gart, pob, sers, imp_ag, impr) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', $v);
+            if ($id) ex('UPDATE nit_lin SET ordre = ?, actiu = ?, tipus = ?, c1 = ?, c2 = ?, v1 = ?, v2 = ?, gart = ?, pob = ?, sers = ?, imp_ag = ?, impr = ? WHERE id = ?', [...$v, $id]);
+            else ex('INSERT INTO nit_lin (ordre, actiu, tipus, c1, c2, v1, v2, gart, pob, sers, imp_ag, impr) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', $v);
         }
         db()->commit(); header('Location: ' . (!empty($_POST['surt']) ? 'inici.php' : 'nit.php?ok=1')); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb nit: ' . $e->getMessage()); $err = motivo_bd($e); if (isset($_POST['fet'])) json_out(['error' => $err], 500); }
@@ -59,17 +92,28 @@ try { nit_taula(); $ls = q('SELECT * FROM nit_lin ORDER BY ordre, id') ?: nit_in
 if (isset($_GET['ok'])) $msg = 'Desat.';
 $dia = (int)date('G') < 12 ? date('Y-m-d') : date('Y-m-d', strtotime('+1 day'));   // a la tarda i al vespre, demà; passada mitjanit, avui
 $dm = fn($d) => date('d/m/y', (int)strtotime((string)$d));
-$fila = function ($i, array $l) use ($grups, $obs, $dm) {
+$series = nit_series();
+$fila = function ($i, array $l) use ($grups, $obs, $dm, $series) {
     $n = "l[$i]"; $inp = fn($k, $w, $x = '') => '<input name="' . $n . '[' . $k . ']" value="' . h((string)($l[$k] ?? '')) . '" style="width:' . $w . 'ch" autocomplete="off" ' . $x . '>';
     $sel = function ($k, $ops) use ($n, $l) { $v = (string)($l[$k] ?? ''); $o = '<select name="' . $n . '[' . $k . ']"><option value="">' . h(t('Tots')) . '</option>'; if ($v !== '' && !isset($ops[$v])) $ops[$v] = '?';
         foreach ($ops as $c => $d) $o .= '<option value="' . h((string)$c) . '"' . ((string)$c === $v ? ' selected' : '') . '>' . h($c . ' - ' . $d) . '</option>'; return $o . '</select>'; };
-    $tp = '<select name="' . $n . '[tipus]" class="tp">'; foreach (NIT_TIPUS as $k => $x) $tp .= '<option value="' . $k . '" data-us="' . implode('', $x[1]) . '"' . ($k === $l['tipus'] ? ' selected' : '') . '>' . h(t($x[0])) . '</option>'; $tp .= '</select>';
+    $tp = '<select name="' . $n . '[tipus]" class="tp" aria-label="' . h(t('Llistat')) . '">';
+    foreach (['Vendes', 'Producció'] as $mn) {
+        $tp .= '<optgroup label="' . h(t($mn)) . '">';
+        foreach (NIT_TIPUS as $k => $x) if ($x[0] === $mn && ($k === $l['tipus'] || pot_entrar($x[1]))) $tp .= '<option value="' . $k . '" data-us="' . $x[2] . '"' . ($k === $l['tipus'] ? ' selected' : '') . '>' . h(nit_nom($k)) . '</option>';
+        $tp .= '</optgroup>';
+    }
+    $tp .= '</select>';
+    $tri = array_filter(explode(',', (string)($l['sers'] ?? '')), 'strlen'); if (!veu_serie()) $tri = array_diff($tri, [SERIE_PRIVADA]);
+    $ser = '<span data-u="s" class="sers">' . h(t('Sèries')) . ' <label><input type="checkbox" class="serT"' . ($tri ? '' : ' checked') . '> ' . h(t('Totes')) . '</label>';
+    foreach ($series + array_fill_keys($tri, '') as $k => $d) $ser .= '<label title="' . h((string)$d) . '"><input type="checkbox" class="serX" name="' . $n . '[sers][]" value="' . h((string)$k) . '"' . (in_array((string)$k, $tri, true) ? ' checked' : '') . '> ' . h((string)$k) . '</label>';
+    $ser .= '</span>';
     $cli = 'inputmode="numeric" data-cerca="clients" data-cerca-titol="' . h(t('Client')) . '"';
     return '<div class="nl" data-fet="' . h((string)($l['d_des'] ?? '') . (string)($l['d_fin'] ?? '')) . '"><input type="hidden" name="' . $n . '[id]" value="' . (int)($l['id'] ?? 0) . '"><input type="hidden" name="' . $n . '[x]" value="">'
-        . '<div class="n1"><label class="act" title="' . h(t('Imprimir aquesta línia')) . '"><input type="checkbox" name="' . $n . '[actiu]" value="1"' . (!empty($l['actiu']) ? ' checked' : '') . '><b class="num"></b></label>' . $inp('nom', 26, 'maxlength="60" class="nom" aria-label="' . h(t('Nom')) . '"') . $tp
+        . '<div class="n1"><label class="act" title="' . h(t('Imprimir aquesta línia')) . '"><input type="checkbox" name="' . $n . '[actiu]" value="1"' . (!empty($l['actiu']) ? ' checked' : '') . '><b class="num"></b></label>' . $tp
         . '<span class="sp"></span><button type="button" data-a="puja" title="' . h(t('Pujar')) . '">▲</button><button type="button" data-a="baixa" title="' . h(t('Baixar')) . '">▼</button><button type="button" data-a="veu">🖥️ ' . h(t('Pantalla')) . '</button><button type="button" data-a="una">🖨️ ' . h(t('Només aquesta')) . '</button><button type="button" data-a="treu" title="' . h(t('Esborrar')) . '">✖</button></div>'
         . '<div class="n2"><span data-u="c">' . h(t('Client')) . ' ' . $inp('c1', 7, $cli) . ' ' . h(t('a')) . ' ' . $inp('c2', 7, $cli) . '</span><span data-u="v">' . h(t('Viatge')) . ' ' . $inp('v1', 3, 'inputmode="numeric"') . ' ' . h(t('a')) . ' ' . $inp('v2', 3, 'inputmode="numeric"') . '</span>'
-        . '<span data-u="g">' . h(t('Grup Article')) . ' ' . $sel('gart', $grups) . '</span><span data-u="o">' . h(t('Obrador')) . ' ' . $sel('pob', array_column($obs, 'd', 'c')) . '</span><span>' . h(t('Sèries')) . ' ' . $inp('sers', 8, 'placeholder="' . h(t('Totes')) . '"') . '</span><span>🖨️ <select class="im" name="' . $n . '[impr]" aria-label="' . h(t('Impressora')) . '"><option value="">' . h(t('La de sempre')) . '</option>'
+        . '<span data-u="g">' . h(t('Grup Article')) . ' ' . $sel('gart', $grups) . '</span><span data-u="o">' . h(t('Obrador')) . ' ' . $sel('pob', array_column($obs, 'd', 'c')) . '</span>' . $ser . '<span>🖨️ <select class="im" name="' . $n . '[impr]" aria-label="' . h(t('Impressora')) . '"><option value="">' . h(t('La de sempre')) . '</option>'
         . (!empty($l['impr']) ? '<option value="' . h($l['imp_ag'] . '|' . $l['impr']) . '" selected>' . h($l['impr']) . '</option>' : '') . '</select></span></div>'
         . '<div class="est">' . (!empty($l['darrer']) ? h(sprintf(t('Última vegada: %s, amb les dates %s a %s'), date('d/m/y H:i', (int)strtotime((string)$l['darrer'])), $dm($l['d_des']), $dm($l['d_fin']))) : '') . '</div></div>';
 };
@@ -80,11 +124,11 @@ finestra('Impressió de la nit', 'llistat', [['desar', 'Desar (Ctrl+S)', 'submit
 .nit{color:#000;max-width:1050px}.nit button,.nit .n1 select{color:#000}.nit button,#dnit button{color:#000;background:#eef3fb;border:1px solid #9fb3d6;border-radius:8px;padding:7px 11px;font:inherit;font-weight:700;cursor:pointer}.nit button:disabled{opacity:.5}
 .nit .dalt{display:flex;flex-wrap:wrap;gap:14px;align-items:end;background:#fff;border:1px solid #c5d0e0;border-radius:10px;padding:12px;margin-bottom:10px}.nit .dalt button.gran{font-size:18px;padding:12px 22px;background:#cfe8cf;border-color:#2e7d32}
 .nl{background:#fff;border:1px solid #c5d0e0;border-left:8px solid #9fb3d6;border-radius:10px;padding:8px 12px;margin-bottom:8px}.nl.off{background:#f1f1ee;border-left-color:#ccc}.nl.be{border-left-color:#2e7d32;background:#eef9ee}.nl.mal{border-left-color:#b3261e;background:#ffecea}.nl.ara{border-left-color:#e0a100;background:#fff8dc}
-.nl .n1,.nl .n2{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.nl .n1{gap:8px}.nl .n2{margin-top:7px}.nl .sp{flex:1}.nl .act{display:flex;align-items:center;gap:6px;font-size:18px}.nl .act input{width:22px;height:22px}.nl .nom{font-weight:700}.nl .im{max-width:34ch}.nl .est{margin-top:5px;font-size:13px;color:#000}.nl .est:empty{display:none}.nl.mal .est{font-weight:700}
+.nl .n1,.nl .n2{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.nl .n1{gap:8px}.nl .n2{margin-top:7px}.nl .sp{flex:1}.nl .act{display:flex;align-items:center;gap:6px;font-size:18px}.nl .act input{width:22px;height:22px}.nl .tp{font-weight:700;font-size:16px;max-width:100%}.nl .sers{display:inline-flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.nl .sers label{display:inline-flex;align-items:center;gap:4px}.nl .sers input{width:18px;height:18px}.nl .im{max-width:34ch}.nl .est{margin-top:5px;font-size:13px;color:#000}.nl .est:empty{display:none}.nl.mal .est{font-weight:700}
 #infp{background:#fffbe6;border:1px solid #e0c96a;border-radius:6px;padding:8px 12px;margin-bottom:10px;color:#000}#dnit{border:2px solid #9fb3d6;border-radius:10px;padding:18px 22px;max-width:520px;color:#000}#dnit td{padding:3px 10px 3px 0}#dnit .b{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 </style>
 <div id="infp" hidden><ul>
- <li><?= h(t('Cada línia és una impressió. Surten en aquest ordre, i només les marcades. Les dates de dalt valen per a totes.')) ?></li>
+ <li><?= h(t('Cada línia és una impressió: tria el llistat dels que hi ha a Vendes i a Producció. Surten en aquest ordre, i només les marcades. Les dates de dalt valen per a totes.')) ?></li>
  <li><?= h(t('Els camps en blanc volen dir «tots». F2 a Client per buscar-lo.')) ?></li>
  <li><?= h(t('«Imprimir-ho tot» prepara els documents, diu quants fulls són i ho pregunta una sola vegada.')) ?></li>
  <li><?= h(t('Cada línia pot anar a una impressora diferent: surten les d\'aquest ordinador i les dels altres de la mateixa xarxa. Els altres han d\'estar engegats i amb el programa «fleca360 Impressió». «La de sempre» = la d\'Albarans o la de Llistats (Utilitats › Impressores); si no n\'hi ha cap d\'assignada, surt la finestra del navegador.')) ?></li>
@@ -95,9 +139,9 @@ finestra('Impressió de la nit', 'llistat', [['desar', 'Desar (Ctrl+S)', 'submit
 <div id="files"><?php foreach (array_values($ls) as $i => $l) echo $fila($i, $l); ?></div>
 <button type="button" id="bnova">＋ <?= h(t('Afegir una línia')) ?></button>
 </form>
-<template id="tnova"><?= $fila('__N__', ['tipus' => 'alb', 'nom' => '', 'actiu' => 1]) ?></template>
+<template id="tnova"><?= $fila('__N__', ['tipus' => 'alb', 'actiu' => 1]) ?></template>
 <script>
-window.NIT = <?= json_encode(['buit' => [t('No hi ha Dades entre aquests valors'), t('Cap document amb aquests filtres')], 't' => [
+window.NIT = <?= json_encode(['tipus' => array_map(fn($x) => ['p' => $x[3], 'x' => (object)($x[4] ?? []), 'v' => $x[5] ?? 'r', 'd' => $x[6] ?? ''], NIT_TIPUS), 'buit' => [t('No hi ha Dades entre aquests valors'), t('No hi ha vendes amb aquests filtres.'), t('Cap document amb aquests filtres')], 't' => [
     'dates' => t('Les dates no són correctes: com a màxim, 7 dies.'), 'cap' => t('No hi ha cap línia marcada.'), 'prep' => t('Preparant...'), 'impr' => t('Imprimint...'), 'res' => t('Sense dades en aquestes dates: no s\'ha imprès res.'), 'fulls' => t('fulls'),
     'segur' => t('S\'imprimiran %s fulls. És correcte?'), 'si' => t('Sí, imprimir'), 'no' => t('No'), 'fet' => t('Imprès a'), 'cua' => t('Enviat, però la impressora encara no ha contestat. Mira si ha sortit a'), 'nav' => t('Ha sortit per la finestra del navegador.'),
     'sensimp' => t('finestra del navegador'), 'falten' => t('Atenció: hi ha %a albarans i només %f fulls. Pot faltar algun format d\'impressió.'), 'fi' => t('Acabat: tot s\'ha enviat.'), 'fimal' => t('Acabat, però hi ha línies en vermell.'), 'nores' => t('No hi ha res per imprimir.'),
