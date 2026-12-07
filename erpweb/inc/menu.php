@@ -15,7 +15,7 @@ const MENUS = [
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],
     // 1.60: comanda → albarà → factura → cobrament, com les compres · 1.71: els cobraments, també a la icona «Cobrament Pagament»
     'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], '-',   // 2.526 (l'usuari): Comandes pendents, fora del menú: icona a dalt de Comandes de Venda
-                 ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Proposta de previsió (botigues)', 'previsio.php', 'nova'], ['Llistat Albarans', 'llistalb.php'], ['Comprovació Albarans', 'comprova.php'], ['Ordre d\'Entrega', 'ordre.php'], '-',
+                 ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Proposta de previsió (botigues)', 'previsio.php', 'nova'], ['Llistat Albarans', 'llistalb.php'], ['Comprovació Albarans', 'comprova.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Impressió de la nit', 'nit.php', 'nova'], '-',   // 2.567
                  ['Plantilles i Viatges', 'plantilles.php'], ['Llistat Plantilles', 'llistplan.php', 'nova'], '-',
                  ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend', '', 'amagat'], ['Llistat Factures', 'llistalb.php?doc=fac', '', 'amagat'], '-',   // 2.529 (l'usuari): són icones a dalt de Factures Emeses (amagades: el permís segueix)
                  ['Llistat Cobrament', 'cobrament.php', '', 'amagat'],   // 2.535 (l'usuari: «cobraments i pagaments va al menú de Comptabilitat»): amagat aquí, pel permís

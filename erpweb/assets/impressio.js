@@ -221,7 +221,7 @@
   function enganxa(w) {
     try {
       if (!w || w.__f360print) return; var orig = w.print;
-      w.__f360print = true;
+      w.__f360print = true; w.__f360orig = function () { orig.call(w); };   // 2.567: la finestra del navegador, per a prepara()
       w.print = function () {
         var fes = function () { imprimir(w, function () { orig.call(w); }); };
         var n = fulls(w);
@@ -279,5 +279,48 @@
     }
     return w;
   };
-  window.F360imp = { docDe: docDe, mira: mira, marc: marc };
+  // ---- 2.567 Impressió de la nit (nit.php): prepara(url, doc, textos «sense dades») carrega el document en un marc amagat i diu quants fulls té;
+  // envia() l'imprimeix i NO acaba fins que la impressora ha contestat: {estat: F imprès · N finestra del navegador · P encara no ha contestat · E error, on, error}
+  function prepara(url, doc, buits) {
+    delete cache[doc];   // l'ordinador de la impressora es pot haver engegat després d'obrir la pantalla
+    return Promise.all([mira(doc), new Promise(function (resol) {
+      var f = document.createElement('iframe'), tmr = setTimeout(function () { resol([f, false]); }, 120000); f.dataset.f360ocult = '1'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+      f.style.cssText = 'position:fixed;left:-10000px;top:0;width:820px;height:1160px;border:0;opacity:0;pointer-events:none';
+      f.addEventListener('load', function () { clearTimeout(tmr); resol([f, true]); }); f.src = url; document.body.appendChild(f);
+    })]).then(function (x) {
+      var m = x[0] || {}, f = x[1][0], w = f.contentWindow, r = { estat: 'error', txt: 'Error', fulls: 0, albarans: 0, treu: function () { f.remove(); }, impr: m.imp ? m.imp + (m.pc ? ' (' + m.pc + ')' : '') : '', copies: Math.max(1, +m.copies || 1) };
+      if (!x[1][1]) { r.txt = '⏳ ' + url.split('?')[0]; return r; }
+      try {
+        var d = w.document, t = (d.body && d.body.innerText || '').trim();
+        if (/\/(login|index|salir)\.php$/.test(w.location.pathname)) { r.estat = 'entra'; return r; }
+        r.txt = t.slice(0, 200) || 'Error';
+        if (buits.some(function (b) { return t.indexOf(b) >= 0; })) { r.estat = 'buit'; return r; }
+        var n = d.querySelectorAll('.pag').length && d.querySelector('div.pag > *') && !d.querySelector('.full') ? d.querySelectorAll('div.pag').length : d.querySelectorAll('.full').length;
+        if (!n || (d.querySelector('.lfull') && !d.querySelector('table.ll')) || (d.querySelector('.full') && !d.querySelector('.full table'))) return r;   // un avís o un error, no un document
+        r.fulls = n; r.estat = 'be'; var ks = new URL(w.location.href).searchParams.get('ks'); r.albarans = ks ? ks.split(',').length : 0;
+      } catch (e) { r.txt = String(e && e.message || e); return r; }
+      r.envia = function () { return envia(w, doc, m); };
+      return r;
+    });
+  }
+  function envia(w, doc, m) {
+    var on = m.imp ? m.imp + (m.pc ? ' (' + m.pc + ')' : '') : '', dalt = window; try { dalt = window.top; dalt.__f360x = dalt.__f360x; } catch (e) { dalt = window; }
+    var nav = function () { w.focus(); (w.__f360orig || w.print).call(w); return { estat: 'N', on: '' }; };
+    if (!m.imp) return new Promise(function (ok) { setTimeout(function () { ok(nav()); }, 100); });
+    dalt.__f360darrer = null;
+    return local(w, doc, m).then(function (fet) {
+      if (fet) return { estat: 'F', on: on };
+      if (!+m.connectat) return { estat: 'E', on: on, error: (document.documentElement.lang === 'es' ? 'el ordenador de la impresora no está conectado' : 'l\'ordinador de la impressora no està connectat') };
+      var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('html', html(w)); fd.append('text', text(w)); fd.append('qui', '');
+      return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.ok) return { estat: 'E', on: on, error: r.error || 'error' };
+        return new Promise(function (ok) { var n = 0; (function torna() {
+          if (++n > 120) { ok({ estat: 'P', on: on }); return; }
+          setTimeout(function () { fetch(API + '?a=estat&id=' + r.id, { credentials: 'same-origin' }).then(function (q) { return q.json(); }).then(function (e) {
+            if (e.estat === 'F') ok({ estat: 'F', on: on }); else if (e.estat === 'E') ok({ estat: 'E', on: on, error: e.error || 'error' }); else torna(); }).catch(torna); }, 1000);
+        })(); });
+      });
+    }).catch(function (e) { return { estat: 'E', on: on, error: String(e && e.message || e) }; });
+  }
+  window.F360imp = { docDe: docDe, mira: mira, marc: marc, prepara: prepara };
 })();

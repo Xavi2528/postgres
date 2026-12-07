@@ -12,7 +12,7 @@ $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'
 // els albarans del dia sumats per l'equivalent de producció. Cada línia es passa a unitats i kg amb el Pes d'una peça de l'article de producció
 // (fitxa › Pes): si l'article venut és de pes (casella Pes) la quantitat són kg, si no, unitats. Envasos = unitats ÷ peces de l'envàs per defecte.
 if (($g['m'] ?? '') === 'ord') {
-    require_once __DIR__ . '/inc/envas.php';
+    require_once __DIR__ . '/inc/envas.php'; require_once __DIR__ . '/inc/form.php';   // 2.567: f_opciones (sortia el número del grup sense el nom)
     $titol = t('Ordre de producció');
     $w = ['c.`any` = ?', 'c.alb_fec = ?']; $p = [(int)substr($des, 0, 4), $des];
     series_filtre($g, 'c.alb_serie', $w, $p);

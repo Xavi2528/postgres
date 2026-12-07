@@ -70,7 +70,7 @@ elseif ($rep) {
     if (!$pagines) $pagines = ['<div class="lfull"><p>' . h(t('No hi ha Dades entre aquests valors')) . '</p></div>'];
 } else {
     // ---- Ordre d'Entrega de cada albarà: amb el format del client, i si no n'hi ha, fulla senzilla ----
-    $r = imp_albarans($any, array_column($cabs, 'alb_clave'), null, 'ent', $filtre);
+    $r = imp_albarans($any, array_map(fn($c) => substr((string)$c['alb_fec'], 0, 4) . '.' . $c['alb_clave'], $cabs), null, 'ent', $filtre);
     if ($r && $r['pagines']) { $pagines = $r['pagines']; $ample = $r['ample']; $alt = $r['alt']; }
     $ambFormat = $r && $r['pagines'];
     if (!$ambFormat) foreach ($cabs as $c) {

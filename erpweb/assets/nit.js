@@ -1,0 +1,106 @@
+// 2.567 Impressió de la nit (nit.php): fa les adreces de cada línia, les prepara totes, pregunta una vegada i les envia una darrere l'altra.
+(function () {
+  'use strict';
+  var T = window.NIT.t, BUIT = window.NIT.buit, fm = document.getElementById('fitxa'), cont = document.getElementById('files'), estat = document.getElementById('estat'), ocupat = false, canvi = false, nNova = 1000;
+  var files = function () { return [].slice.call(cont.querySelectorAll('.nl')).filter(function (f) { return !f.hidden; }); };
+  var camp = function (f, k) { return f.querySelector('[name$="[' + k + ']"]'); }, val = function (f, k) { var c = camp(f, k); return c ? c.value.trim() : ''; };
+  var diu = function (f, cls, txt) { f.classList.remove('be', 'mal', 'ara'); if (cls) f.classList.add(cls); f.querySelector('.est').textContent = txt || ''; };
+  function pinta() {
+    files().forEach(function (f, i) {
+      f.querySelector('.num').textContent = i + 1; f.classList.toggle('off', !camp(f, 'actiu').checked);
+      var us = camp(f, 'tipus').selectedOptions[0].dataset.us; f.querySelectorAll('[data-u]').forEach(function (s) { s.hidden = us.indexOf(s.dataset.u) < 0; });
+    });
+    // l'ordre de la pantalla és el que es desa: els noms es tornen a numerar
+    [].forEach.call(cont.children, function (f, i) { f.querySelectorAll('[name^="l["]').forEach(function (c) { c.name = c.name.replace(/^l\[[^\]]*\]/, 'l[' + i + ']'); }); });
+  }
+  function dies() {
+    var a = fm.elements.des.value, b = fm.elements.fin.value || a, o = []; if (!/^\d{4}-\d\d-\d\d$/.test(a) || !/^\d{4}-\d\d-\d\d$/.test(b) || a > b) return null;
+    for (var d = new Date(a + 'T12:00:00Z'); o.length < 8; d.setUTCDate(d.getUTCDate() + 1)) { var s = d.toISOString().slice(0, 10); if (s > b) break; o.push(s); }
+    return o.length && o.length <= 7 ? o : null;
+  }
+  /** Les adreces d'una línia (l'ordre de producció és d'un sol dia: una per dia). */
+  function adreces(f, ds) {
+    var tp = val(f, 'tipus'), a = ds[0], b = ds[ds.length - 1], sers = val(f, 'sers').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean), us = camp(f, 'tipus').selectedOptions[0].dataset.us;
+    var v = function (k, u) { return us.indexOf(u) < 0 ? '' : val(f, k); }, c1 = v('c1', 'c'), c2 = v('c2', 'c'), v1 = v('v1', 'v'), v2 = v('v2', 'v'), g = v('gart', 'g'), o = v('pob', 'o');
+    var q = function (p, parells) { var u = new URLSearchParams(); parells.forEach(function (x) { if (x[1] !== '') u.append(x[0], x[1]); }); return p + '?' + u.toString(); };
+    var ser = sers.map(function (s) { return ['series[]', s]; }), vies = [];
+    if (v1 || v2) for (var i = Math.max(1, +v1 || 1); i <= Math.min(9, +v2 || 9); i++) vies.push(['via[]', String(i)]);
+    if (tp === 'alb') return [q('docs_imp.php', [['doc', 'alb'], ['f1', a], ['f2', b], ['c1', c1], ['c2', c2], ['v1', v1], ['v2', v2], ['sers', sers.join(',')], ['ord', 'vr']])];
+    if (tp === 'prod') return ds.map(function (d) { return q('produccio_imp.php', [['m', 'ord'], ['des', d], ['gart', g], ['pob', o]].concat(ser)); });
+    if (tp === 'ent') return [q('ordre_imp.php', [['des', a], ['fin', b], ['cli_i', c1], ['cli_f', c2], ['via_i', v1], ['via_f', v2], ['gart', g]].concat(ser))];
+    return [q(tp === 'rep' ? 'produccio_imp.php' : 'fabricacio_imp.php', [['m', tp], ['des', a], ['fin', b], ['cli_i', c1], ['cli_f', c2], ['gart[]', g]].concat(tp === 'rep' ? [['total', '1']] : [], vies, ser))];
+  }
+  function pregunta(html, si) {
+    return new Promise(function (ok) {
+      var d = document.createElement('dialog'); d.id = 'dnit'; d.innerHTML = html + '<div class="b"><button type="button" data-r="1"></button><button type="button" data-r=""></button></div>';
+      var bs = d.querySelectorAll('.b button'); bs[0].textContent = si; bs[1].textContent = T.no;
+      var fi = function (r) { d.close(); d.remove(); ok(r); }; bs[0].onclick = function () { fi(true); }; bs[1].onclick = function () { fi(false); };
+      d.addEventListener('cancel', function (e) { e.preventDefault(); fi(false); }); document.body.appendChild(d); d.showModal(); bs[1].focus();
+    });
+  }
+  var esc = function (s) { var x = document.createElement('i'); x.textContent = s; return x.innerHTML; }, dmy = function (s) { return s.slice(8) + '/' + s.slice(5, 7) + '/' + s.slice(2, 4); };
+  var nom = function (f) { return val(f, 'nom') || camp(f, 'tipus').selectedOptions[0].textContent; };
+  async function imprimeix(llista) {
+    if (ocupat) return; var ds = dies(); if (!ds) { estat.textContent = T.dates; return; } if (!llista.length) { estat.textContent = T.cap; return; }
+    ocupat = true; fm.querySelectorAll('button,input,select').forEach(function (b) { b.dataset.abans = b.disabled ? '1' : ''; b.disabled = true; }); window.addEventListener('beforeunload', avisa);
+    var feina = [], mal = 0, fets = [], resum = [], fulls = 0;
+    try {
+      // 1. preparar-ho tot (marcs amagats) i comptar els fulls
+      for (const f of llista) {
+        diu(f, 'ara', T.prep); estat.textContent = T.prep + ' ' + nom(f); var L = { f: f, docs: [], n: 0, err: '', avis: '', imp: {} }; feina.push(L);
+        for (const u of adreces(f, ds)) {
+          var p = await window.F360imp.prepara(u, val(f, 'tipus') === 'alb' ? 'ofi_albara' : 'ofi_llistat', BUIT);
+          if (p.estat === 'buit') { p.treu(); continue; }
+          if (p.estat !== 'be') { L.err = p.estat === 'entra' ? T.entra : p.txt; p.treu(); break; }
+          var c = p.impr ? p.copies : 1; L.docs.push(p); L.n += p.fulls * c; L.imp[p.impr || T.sensimp] = 1;
+          if (p.albarans > p.fulls) L.avis = T.falten.replace('%a', p.albarans).replace('%f', p.fulls);
+        }
+        if (L.err) { mal++; L.docs.forEach(function (p) { p.treu(); }); L.docs = []; L.n = 0; diu(f, 'mal', '✗ ' + L.err); } else if (!L.docs.length) diu(f, '', T.res); else diu(f, '', L.n + ' ' + T.fulls + (L.avis ? ' · ' + L.avis : ''));
+        fulls += L.n;
+      }
+      if (!fulls) { estat.textContent = mal ? T.fimal : T.nores; return; }
+      // 2. una sola pregunta
+      var ja = llista.filter(function (f) { return f.dataset.fet === ds[0] + ds[ds.length - 1]; }).map(nom);
+      var h = '<p style="font-size:20px;font-weight:700;margin:0 0 8px">' + esc(T.segur.replace('%s', fulls)) + '</p><p style="margin:0 0 8px">' + dmy(ds[0]) + (ds.length > 1 ? ' – ' + dmy(ds[ds.length - 1]) : '') + '</p><table>'
+        + feina.map(function (L) { return '<tr><td><b>' + esc(nom(L.f)) + '</b></td><td>' + (L.err ? '✗ ' + esc(L.err) : L.n ? L.n + ' ' + esc(T.fulls) : '—') + '</td><td>' + esc(L.n ? '🖨️ ' + Object.keys(L.imp).join(', ') : '') + '</td></tr>' + (L.avis ? '<tr><td colspan="3">⚠ ' + esc(L.avis) + '</td></tr>' : ''); }).join('') + '</table>'
+        + (ja.length ? '<p>⚠ ' + esc(T.ja + ' ' + ja.join(', ')) + '</p>' : '');
+      if (!await pregunta(h, T.si)) { estat.textContent = T.cancel; return; }
+      // 3. enviar, una darrere l'altra
+      for (const L of feina) {
+        if (!L.docs.length) continue; diu(L.f, 'ara', T.impr); estat.textContent = T.impr + ' ' + nom(L.f); var txt = '', bo = true;
+        for (const p of L.docs) {
+          var r = await p.envia();
+          if (r.estat === 'F') txt = '✔ ' + T.fet + ' ' + r.on; else if (r.estat === 'N') txt = T.nav; else { bo = false; txt = r.estat === 'P' ? '⏳ ' + T.cua + ' ' + r.on : '✗ ' + (r.on ? r.on + ': ' : '') + r.error; break; }
+        }
+        diu(L.f, bo ? 'be' : 'mal', txt + (bo ? ' · ' + L.n + ' ' + T.fulls : '') + (L.avis ? ' · ⚠ ' + L.avis : '')); resum.push(nom(L.f) + (bo ? ' ' + L.n : ' ERROR'));
+        if (bo) { L.f.dataset.fet = ds[0] + ds[ds.length - 1]; if (+val(L.f, 'id')) fets.push(val(L.f, 'id')); } else mal++;
+      }
+      estat.textContent = mal ? T.fimal : T.fi;
+      var fd = new FormData(); fd.append('csrf', fm.elements.csrf.value); fd.append('fet', fets.join(',')); fd.append('des', ds[0]); fd.append('fin', ds[ds.length - 1]); fd.append('resum', resum.join(' · '));
+      fetch('nit.php', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
+    } catch (e) { estat.textContent = '✗ ' + (e && e.message || e); } finally {
+      feina.forEach(function (L) { L.docs.forEach(function (p) { p.treu(); }); if (L.f.classList.contains('ara')) L.f.classList.remove('ara'); });
+      fm.querySelectorAll('button,input,select').forEach(function (b) { b.disabled = b.dataset.abans === '1'; }); window.removeEventListener('beforeunload', avisa); ocupat = false;
+    }
+  }
+  function avisa(e) { e.preventDefault(); e.returnValue = ''; }
+  document.getElementById('btot').addEventListener('click', function () { imprimeix(files().filter(function (f) { return camp(f, 'actiu').checked; })); });
+  document.getElementById('bnova').addEventListener('click', function () { var d = document.createElement('div'); d.innerHTML = document.getElementById('tnova').innerHTML.replace(/__N__/g, nNova++); cont.appendChild(d.firstElementChild); canvi = true; pinta(); camp(cont.lastElementChild, 'nom').focus(); });
+  cont.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-a]'); if (!b || ocupat) return; var f = b.closest('.nl'), l = files(), i = l.indexOf(f), a = b.dataset.a;
+    if (a === 'puja' && i > 0) cont.insertBefore(f, l[i - 1]); else if (a === 'baixa' && i < l.length - 1) cont.insertBefore(l[i + 1], f);
+    else if (a === 'treu') { if (+val(f, 'id')) { camp(f, 'x').value = '1'; f.hidden = true; } else f.remove(); }
+    else if (a === 'una') { imprimeix([f]); return; }
+    else if (a === 'veu') { var ds = dies(); if (!ds) { estat.textContent = T.dates; return; } var x = document.createElement('a'); x.href = '#'; x.dataset.pdf = adreces(f, ds)[0]; x.dataset.titol = nom(f); document.body.appendChild(x); x.click(); x.remove(); return; }
+    else return;
+    canvi = true; pinta();
+  });
+  fm.addEventListener('change', function (ev) { if (/^l\[/.test(ev.target.name || '')) { canvi = true; pinta(); } });
+  fm.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault(); });   // un Intro no desa ni imprimeix
+  document.querySelectorAll('.finestra .fexit, .finestra .ftancar, .finestra .feines a[href="inici.php"]').forEach(function (n) {
+    var a = n.closest('a'); if (!a || a.dataset.nit) return; a.dataset.nit = '1';
+    a.addEventListener('click', function (ev) { if (ocupat) { ev.preventDefault(); return; } if (!canvi) return; ev.preventDefault(); pregunta('<p><b>' + esc(T.desa) + '</b></p>', '✔').then(function (si) { if (!si) { location.href = 'inici.php'; return; } fm.elements.surt.value = '1'; fm.requestSubmit(); }); });
+  });
+  document.getElementById('infb').addEventListener('click', function (e) { e.preventDefault(); var p = document.getElementById('infp'); p.hidden = !p.hidden; });
+  pinta();
+})();
