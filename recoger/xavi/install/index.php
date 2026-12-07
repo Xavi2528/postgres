@@ -2,15 +2,15 @@
 // 1.8 del programa fleca360.exe (04/12/2026, l'usuari: «si entramos en cangirabent.es, solo un dominio, el que hemos entrado»): dona el programa
 // amb el domini d'aquesta web al nom (fleca360_cangirabent.es.exe); en obrir-lo, s'instal·la sol amb aquesta web i només pregunta Caixa, Obrador o Oficina.
 // ERP 2.578 (07/12/2026, l'usuari: «se ha de cambiar el nombre por uno más complicado, solo falta que alguien pruebe esta entrada» · «yo haría un
-// directorio para el install y la conexión tpv»): abans era /install (i /nuevo). Ara aquesta carpeta, amb un nom que no s'endevina, dona els dos
-// programes: fleca360 i conexion_fleca360 (tpvwin). El nom de la carpeta és a erpweb/inc/app.php (INSTAL_DIR): si es canvia, als dos llocs.
+// directorio para el install y la conexión tpv»): abans era /install (i /nuevo). ERP 2.579, l'usuari: «/recoger/xavi/install, /recoger/xavi/conexion».
+// El nom de la carpeta (recoger/xavi) és a erpweb/inc/app.php (INSTAL_DIR): si es canvia, als dos llocs i a .htaccess.
 declare(strict_types=1);
 header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin'); header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex, nofollow');   // que cap cercador no l'ensenyi
 $dom = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
 $dom = (string)preg_replace('/^www\./', '', $dom);
 if (!preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/', $dom)) $dom = '';
-$desc = __DIR__ . '/../erpweb/descarregues/';
+$desc = __DIR__ . '/../../../erpweb/descarregues/';
 $h = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 // ERP 2.431 (05/12/2026, l'usuari: «fer l'entrada per a Android» · «i demanarà terminal i contrasenya»): en un Android no dona
 // l'.exe: instal·la l'APP fleca360 (app.webmanifest a l'arrel, icona a la pantalla d'inici, pantalla completa) que obre erpweb/entrada.php
@@ -18,7 +18,7 @@ $h = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 if (preg_match('/Android/i', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')) && empty($_GET['w'])) { require __DIR__ . '/android.php'; exit; }
 ?><!doctype html>
 <html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Instalar fleca360 · <?= $h($dom) ?></title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2" sizes="any">
+<title>Instalar fleca360 · <?= $h($dom) ?></title><link rel="icon" href="../../../tpvweb/assets/fleca360.ico?v=2" sizes="any">
 <style>
 body{font:18px Segoe UI,Arial,sans-serif;background:#f6f4ef;color:#000;margin:0;display:flex;justify-content:center}
 .c{max-width:720px;width:92vw;margin:30px 0}h1{font-size:30px;margin:0 0 6px;color:#c94a05}h2{font-size:24px;margin:0 0 10px}.dom{font-size:24px;font-weight:700;margin:0 0 18px}
@@ -48,18 +48,5 @@ ol{line-height:1.6;padding-left:24px}.mut{color:#555;font-size:15px}
 </ol>
 <p class="mut">Necesita Windows 10 o 11 con «Microsoft Edge WebView2» (ya viene con Windows).</p>
 </div>
-
-<?php if (is_file($desc . 'conexion_fleca360.exe')): ?>
-<div class="q"><h2>🔌 Conexión TPV (tiendas con tpvwin)</h2>
-<a class="b" href="baixa.php?p=tpv">⬇ Descargar la conexión</a>
-<p class="fet" hidden>✔ Descargando. Cuando acabe, abre <u>conexion_fleca360</u>.</p>
-<ol>
- <li>En Oficina › Utilitats › Revisió › <b>Connexió tpvwin</b>, elige la tienda y pulsa <b>«➕ Donar el codi»</b> (vale 30 minutos).</li>
- <li>En el ordenador de la caja de la tienda, descarga la conexión y ábrela.</li>
- <li>Escribe la web <b>https://<?= $h($dom) ?></b> y el código. Queda la <b>T</b> verde al lado del reloj y envía las ventas sola.</li>
- <li>Si la tienda ya la tenía, al abrir la nueva se cambia sola y no pide código.</li>
-</ol>
-</div>
-<?php endif; ?>
 <script>document.querySelectorAll('a.b').forEach(function (a) { a.addEventListener('click', function () { a.closest('.q').querySelector('.fet').hidden = false; }); });</script>
 </div></body></html>

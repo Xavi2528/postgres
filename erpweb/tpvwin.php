@@ -77,14 +77,14 @@ finestra('Connexió tpvwin', 'tresoreria', [['refrescar', 'Refrescar', 'href:tpv
   <label>Botiga <select name="botiga" required><option value="">—</option><?php foreach ($bots as $k => $n) echo '<option value="' . $k . '"' . (($codiNou ? (int)$codiNou['b'] : (int)($_GET['botiga'] ?? 0)) === $k ? ' selected' : '') . '>' . h($k . ' · ' . $n) . '</option>'; ?></select></label>
   <label>Portar les dades des del <input type="date" name="des" value="<?= date('Y-m-d') ?>"></label>
   <button type="submit" name="nova" value="1">➕ Donar el codi</button>
-  <?= $exe ? ' <a class="bt" href="../' . INSTAL_DIR . '/baixa.php?p=tpv">⬇ Programa conexion_fleca360.exe</a>' : '' ?>
+  <?= $exe ? ' <a class="bt" href="../' . INSTAL_DIR . '/conexion/baixa.php">⬇ Programa conexion_fleca360.exe</a>' : '' ?>
  </form>
 <?php if ($codiNou) { ?>
  <div class="twc twfitxa" style="border-color:#e07b00">
   <h3 style="margin-top:0">Botiga <?= h($codiNou['b']) ?></h3>
   <div class="codi"><?= h($codiNou['codi']) ?></div> <span>val 30 minuts · porta les dades des del <?= h(date('d/m/Y', strtotime($codiNou['des']))) ?></span>
   <ol>
-   <li>A l'ordinador de la caixa de la botiga, obre <b><?= h(($HTTPS ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . '/' . INSTAL_DIR) ?></b> (Conexión TPV) o, des d'aquesta Oficina, <?= $exe ? '<a class="bt" href="../' . INSTAL_DIR . '/baixa.php?p=tpv">⬇ Descarrega el programa</a>' : '<b>(el programa encara no és al servidor)</b>' ?> (o copia'l amb un llapis USB).</li>
+   <li>A l'ordinador de la caixa de la botiga, obre <b><?= h(($HTTPS ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . '/' . INSTAL_DIR . '/conexion') ?></b> o, des d'aquesta Oficina, <?= $exe ? '<a class="bt" href="../' . INSTAL_DIR . '/conexion/baixa.php">⬇ Descarrega el programa</a>' : '<b>(el programa encara no és al servidor)</b>' ?> (o copia'l amb un llapis USB).</li>
    <li>Obre <b>conexion_fleca360.exe</b>. Posa la web (<b><?= h(($HTTPS ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '')) ?></b>) i aquest codi.</li>
    <li>Ja està: queda al costat del rellotge i s'engega sol amb el Windows. Aquí sota en veuràs el punt verd.</li>
   </ol>

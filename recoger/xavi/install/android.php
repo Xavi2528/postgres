@@ -7,7 +7,7 @@ if (!isset($dom, $h)) exit;
 ?><!doctype html>
 <html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Instalar fleca360 · <?= $h($dom) ?></title>
-<link rel="manifest" href="../app.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" type="image/png" href="../tpvweb/assets/icon-192.png?v=2">
+<link rel="manifest" href="../../../app.webmanifest"><meta name="theme-color" content="#8a5a1f"><link rel="icon" type="image/png" href="../../../tpvweb/assets/icon-192.png?v=2">
 <style>
 body{font:19px system-ui,Roboto,Arial,sans-serif;background:#f6f4ef;color:#000;margin:0;display:flex;justify-content:center}
 .c{max-width:640px;width:92vw;margin:24px 0 40px}
@@ -19,7 +19,7 @@ a.b2{font-size:18px;padding:14px;background:#fff;border:1px solid #bbb}
 .menu{background:#fff;border:2px dashed #c9a46a;border-radius:12px;padding:12px 16px}
 ol{line-height:1.6;padding-left:24px}.mut{color:#444;font-size:16px}
 </style></head><body><div class="c">
-<div class="cap"><img src="../tpvweb/assets/icon-192.png?v=2" alt=""><div><h1>Instalar fleca360</h1><div class="mut">en este Android (tablet o móvil)</div></div></div>
+<div class="cap"><img src="../../../tpvweb/assets/icon-192.png?v=2" alt=""><div><h1>Instalar fleca360</h1><div class="mut">en este Android (tablet o móvil)</div></div></div>
 <p class="dom"><?= $h($dom ?: 'esta web') ?></p>
 <button type="button" class="b" id="binst" hidden>📲 Instalar fleca360</button>
 <p class="ok" id="fet" hidden>✔ Instalado. Ya tienes el icono <b>fleca360</b> en la pantalla de inicio: ábrelo desde allí y cierra el navegador.</p>
@@ -30,15 +30,15 @@ ol{line-height:1.6;padding-left:24px}.mut{color:#444;font-size:16px}
  <li>¿No tienes terminal? Toca <b>«📨 Demanar entrada»</b>, elige la tienda, el obrador o la oficina, y en la Oficina dicen <b>Sí</b> al aviso: el aparato entra solo.</li>
  <li>Las veces siguientes el número de terminal ya sale puesto: solo la contraseña.</li>
 </ol>
-<a class="b b2" href="../erpweb/entrada.php">Entrar sin instalar (en el navegador)</a>
+<a class="b b2" href="../../../erpweb/entrada.php">Entrar sin instalar (en el navegador)</a>
 <p class="mut">Usa Chrome. Si el aparato es muy antiguo y no deja instalar, entra con el botón de arriba.</p>
 </div>
 <script>
 (function () {
   var ev = null, b = document.getElementById('binst');
   // ja dins l'app instal·lada: directament a l'entrada
-  if (window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches) { location.replace('../erpweb/entrada.php?app=1'); return; }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('../app-sw.js', {scope: '../'}).catch(function () {});
+  if (window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches) { location.replace('../../../erpweb/entrada.php?app=1'); return; }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('../../../app-sw.js', {scope: '../../../'}).catch(function () {});
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; b.hidden = false; });
   b.addEventListener('click', function () { if (!ev) return; ev.prompt(); ev.userChoice.then(function (r) { if (r && r.outcome === 'accepted') { b.hidden = true; } ev = null; }); });
   window.addEventListener('appinstalled', function () { b.hidden = true; document.getElementById('manual').hidden = true; document.getElementById('fet').hidden = false; });

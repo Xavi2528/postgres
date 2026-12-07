@@ -18,6 +18,8 @@ DirectoryIndex index.php
     # ERP 2.578 (07/12/2026, l'usuari: «solo falta que alguien pruebe esta entrada»): /install i /nuevo ja no existeixen (l'adreça nova surt
     # a l'Oficina, Empresa › Terminal) i els programes només es baixen des d'allà, no directament
     RewriteRule ^(install|nuevo)(/|$) - [R=404,L,NC]
+    # 2.579: /recoger/xavi/install i /recoger/xavi/conexion; /recoger i /recoger/xavi soles, com si no existissin
+    RewriteRule ^recoger(/xavi)?/?$ - [R=404,L,NC]
     # Pantalles a adreça fixa (ERP 2.303, 02/12/2026): /pantalla/oficina → erpweb/pantalla.php?v=oficina
     RewriteRule ^pantalla/([A-Za-z0-9_-]+)/?$ erpweb/pantalla.php?v=$1 [L,QSA]
     # Botiga web d'encàrrecs per als clients (ERP 2.397, 04/12/2026): /encarrecs → erpweb/encarrec_web.php
