@@ -130,7 +130,12 @@
   fm.addEventListener('change', function (ev) {   // sèries: «Totes» o una o vàries
     var s = ev.target.closest('.sers'); if (!s) return; var t = s.querySelector('.serT'), xs = [].slice.call(s.querySelectorAll('.serX'));
     if (ev.target === t) xs.forEach(function (x) { x.checked = false; }); t.checked = !xs.some(function (x) { return x.checked; }); canvi = true;
+    s.querySelector('summary').textContent = series(s).join(', ') || T.totes;   // 2.574: el desplegable tancat diu què hi ha triat
   });
+  var tanca = function (menys) { cont.querySelectorAll('.sers details[open]').forEach(function (d) { if (d !== menys) d.open = false; }); };
+  document.addEventListener('click', function (ev) { tanca(ev.target.closest ? ev.target.closest('.sers details') : null); if (ocupat && ev.target.closest && ev.target.closest('.sers summary')) ev.preventDefault(); });
+  cont.addEventListener('keydown', function (ev) { var d = ev.key === 'Escape' && ev.target.closest('.sers details[open]'); if (d) { ev.preventDefault(); ev.stopPropagation(); d.open = false; d.querySelector('summary').focus(); } });
+  cont.addEventListener('focusout', function (ev) { var d = ev.target.closest('.sers details[open]'); if (d && ev.relatedTarget && !d.contains(ev.relatedTarget)) d.open = false; });
   fm.addEventListener('change', function (ev) { if (/^l\[/.test(ev.target.name || '')) { canvi = true; if (/\[tipus\]$/.test(ev.target.name)) impressores(ev.target.closest('.nl')); pinta(); } });
   fm.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault(); });   // un Intro no desa ni imprimeix
   document.querySelectorAll('.finestra .fexit, .finestra .ftancar, .finestra .feines a[href="inici.php"]').forEach(function (n) {
