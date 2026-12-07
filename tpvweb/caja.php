@@ -1693,17 +1693,28 @@ function etqParteix(c) {
   const m = /^(\d{4})(\d\d)(\d\d)(\d{5})(\d{5})$/.exec(c); if (!m || +m[2] < 1 || +m[2] > 31 || +m[3] < 1 || +m[3] > 12 || !+m[1] || !+m[4]) return null;
   return {art: +m[1], g: +m[5]};
 }
+// 4.23: també si el lector treu els salts de línia (es talla per xifres) i dues etiquetes seguides sense pausa (la 2a es reconeix dins la cua)
+function etqTroba(b, salt) {
+  if (b.length < 18) return '';
+  if (b.length === 18) return etqParteix(b) ? b : '';
+  const a = b.slice(0, 18), z = b.slice(-18);
+  if (!salt && etqParteix(a)) return a;                          // sense salt: la 2a línia comença per una xifra
+  return etqCua && etqParteix(z) ? z : '';                       // dins la cua: la 1a etiqueta acabava en xifra
+}
 document.addEventListener('keydown', e => {
   const ara = e.timeStamp;
-  if (etqCua) { if (ara - etqCua < 300) { etqCua = ara; e.preventDefault(); e.stopImmediatePropagation(); return; } etqCua = 0; }
+  if (etqCua && ara - etqCua >= 300) { etqCua = 0; etqBuf = ''; }
+  if (etqCua) { etqCua = ara; e.preventDefault(); e.stopImmediatePropagation(); }
   if (/^(Shift|Control|Alt|AltGraph|Meta|CapsLock|NumLock)$/.test(e.key)) return;
   if (ara - etqT > 150) etqBuf = ''; etqT = ara;
-  if (/^\d$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { etqBuf = (etqBuf + e.key).slice(-19); return; }
-  const c = etqBuf; etqBuf = ''; const x = etqParteix(c); if (!x || !D) return;
-  e.preventDefault(); e.stopImmediatePropagation(); etqCua = ara; lecBuf = '';
-  const t = e.target; if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.value.endsWith(c)) { t.value = t.value.slice(0, -18); t.dispatchEvent(new Event('input', {bubbles: true})); }
-  etqLlegeix(c, x);
+  if (/^\d$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { if (etqBuf.length < 60) etqBuf += e.key; return; }
+  const b = etqBuf; etqBuf = ''; const c = etqTroba(b, /^(Enter|Tab)$/.test(e.key) || e.ctrlKey); if (!c || !D) return;
+  const dins = !!etqCua; e.preventDefault(); e.stopImmediatePropagation(); etqCua = ara; lecBuf = '';
+  const t = e.target; if (!dins && t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.value.endsWith(b)) { t.value = t.value.slice(0, -b.length); t.dispatchEvent(new Event('input', {bubbles: true})); }
+  etqLlegeix(c, etqParteix(c));
 }, true);
+// els accents que el lector fa amb Alt + números no passen per keydown: a la cua tampoc s'escriuen
+['keypress', 'beforeinput'].forEach(n => document.addEventListener(n, e => { if (etqCua && e.timeStamp - etqCua < 300) { e.preventDefault(); e.stopImmediatePropagation(); } }, true));
 function etqLlegeix(c, x) {
   if (document.querySelector('.modal.on')) { toast('Etiqueta no llegida: tanca primer la finestra oberta i torna-la a passar', 5000); return; }
   if (!cajero) { abreCajeros(true); return; }
