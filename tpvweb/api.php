@@ -980,8 +980,9 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($a === 'enc_hores' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: []; $f = (string)($in['fecha'] ?? '');
-    $tard = preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) && ($eb = enc_hores_base()) !== '' ? enc_hores_tard([(int)($in['art'] ?? 0)], $f, $eb) : [];
-    json_out(['ok' => 1, 'tard' => implode('', $tard)]);
+    // 4.26: ja no es para: si passa dels límits, s'avisa que en desar s'haurà de confirmar amb l'obrador
+    $x = preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) && ($eb = enc_hores_base()) !== '' ? (enc_hores_mira([(int)($in['art'] ?? 0) => (float)($in['can'] ?? 1)], $f, $eb, (int)($_SESSION['tienda_cod'] ?? 0))[(int)($in['art'] ?? 0)] ?? null) : null;
+    json_out(['ok' => 1, 'tard' => $x && $x['mot'] === 'C' ? $x['text'] : '']);
 }
 if ($a === 'ofer_mira' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -1199,8 +1200,9 @@ if (($a === 'encw_cobrar' || $a === 'encw_portar') && $_SERVER['REQUEST_METHOD']
         $pdo->commit();
     } catch (RuntimeException $x) { $pdo->rollBack(); json_out(['error' => $x->getMessage()], 409); }
     catch (Throwable $x) { $pdo->rollBack(); error_log('tpvweb encw_portar: ' . $x->getMessage()); json_out(['error' => "No s'ha pogut portar: " . err_msg($x)], 500); }
+    $av = enc_v2_porta([$tO, $yO, $dO], [$t, $yA, $nou], substr((string)$e['tpv_fec'], 0, 10), '`' . $B . '`.');   // 4.26: l'albarà del viatge 2
     try { registre_tpv('encw_portar', "de botiga $tO nº $dO a botiga $t nº $nou", (int)$caj['g_cod']); } catch (Throwable $x) {}
-    json_out(['ok' => true, 'doc' => $nou, 'fec' => (string)$e['tpv_fec'], 'alla' => $alla]);
+    json_out(['ok' => true, 'doc' => $nou, 'fec' => (string)$e['tpv_fec'], 'alla' => $alla, 'avis' => $av]);
 }
 if ($a === 'enc_lista') {
     $todos = !empty($_GET['todos']);
@@ -1316,12 +1318,37 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $imp = round($can * $pre, 2); $tot += $imp; $ls[] = [$art, $can, $pre, $imp, (string)max(1, (int)($l['tar'] ?? 1))];
     }
     // 4.25: CONTROL PER HORES (erpweb/inc/enc_hores.php). En modificar sense canviar el dia, només els articles nous o amb més quantitat
+    // 4.26 (l'usuari: «cuando se superan los límites se necesita una llamada telefónica o whatsapp para confirmar»): 409 amb 'confirma';
+    // la caixa ho torna a enviar amb conf = {com: tel | wa, qui}. Un cop desat: albarà del viatge 2 ($encFi) i, si s'ha confirmat, incidència.
+    $encFi = fn(int $doc): array => [];
     if (($eb = enc_hores_base()) !== '') {
         $mes = []; foreach ($ls as $x) $mes[(int)$x[0]['art_cod']] = ($mes[(int)$x[0]['art_cod']] ?? 0) + $x[1];
-        if ($mod && substr((string)$mod['tpv_fec'], 0, 10) === $fecha)
-            foreach (q('SELECT tpv_art, SUM(tpv_can) n FROM t71encl WHERE tpv_doc = ? GROUP BY tpv_art', [(int)$mod['tpv_doc']]) as $x)
-                if (isset($mes[(int)$x['tpv_art']]) && $mes[(int)$x['tpv_art']] <= (float)$x['n'] + 0.0005) unset($mes[(int)$x['tpv_art']]);
-        if ($tard = enc_hores_tard(array_keys($mes), $fecha, $eb)) json_out(['error' => 'Fora d\'hora. ' . implode(' · ', $tard) . '.'], 409);
+        $menys = $mod ? null : [];                                            // null = treure del viatge 2 tot el que hi tenia (canvia el dia)
+        if ($mod && substr((string)$mod['tpv_fec'], 0, 10) === $fecha) {
+            $menys = [];
+            foreach (q('SELECT tpv_art, SUM(tpv_can) n FROM t71encl WHERE tpv_doc = ? GROUP BY tpv_art', [(int)$mod['tpv_doc']]) as $x) {
+                $d = round(($mes[(int)$x['tpv_art']] ?? 0) - (float)$x['n'], 3); unset($mes[(int)$x['tpv_art']]);
+                if ($d > 0) $mes[(int)$x['tpv_art']] = $d; elseif ($d < 0) $menys[(int)$x['tpv_art']] = -$d;
+            }
+        }
+        $tie = (int)($_SESSION['tienda_cod'] ?? 0); $anyE = (int)(q1('SELECT @any y')['y'] ?? 0);
+        $tard = enc_hores_mira($mes, $fecha, $eb, $tie); $perConf = array_filter($tard, fn($x) => $x['mot'] === 'C'); $conf = null;
+        if ($perConf) {
+            $c = is_array($in['conf'] ?? null) ? $in['conf'] : []; $qui = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($c['qui'] ?? ''))), 0, 40);
+            if (!in_array($c['com'] ?? '', ['tel', 'wa'], true) || mb_strlen($qui) < 2) {
+                $ob = enc_obrador_tel($fecha, $eb); $nomB = enc_botiga($tie, $eb)['nom'] ?: 'Botiga ' . $tie;
+                json_out(['error' => 'Fora d\'hora: s\'ha de confirmar amb l\'obrador per telèfon o WhatsApp.', 'confirma' => 1, 'falta' => array_values(array_column($perConf, 'text')), 'obr' => $ob,
+                          // al missatge, cap dada del client: només la botiga, el dia i els articles
+                          'wa' => $nomB . ': encàrrec fora d\'hora per al ' . date('d/m/Y', strtotime($fecha)) . ($hora !== '' ? ' (' . $hora . ')' : '') . "\n" . implode("\n", array_map(fn($x) => '- ' . enc_num($x['can']) . ' ' . $x['nom'], $perConf)) . "\nEl podeu fer?"], 409);
+            }
+            $conf = ($c['com'] === 'wa' ? 'WhatsApp' : 'telèfon') . ' amb ' . $qui;
+        }
+        $encFi = function (int $doc) use ($tie, $anyE, $fecha, $tard, $menys, $eb, $conf, $perConf, $caj): array {
+            $r = enc_v2_desa($tie, $anyE, $doc, $fecha, $tard, $menys, $eb);
+            if ($conf !== null) enc_incidencia($tie, enc_botiga($tie, $eb)['nom'] ?: 'Botiga ' . $tie, $fecha, "Encàrrec nº $doc fora d'hora per al " . date('d/m/Y', strtotime($fecha)) . ", confirmat per $conf.\n"
+                . implode("\n", array_column($perConf, 'text')) . ($r['alb'] !== '' ? "\nAlbarà " . $r['alb'] . ' (viatge 2).' : '') . ($r['avis'] !== '' ? "\n" . $r['avis'] . '.' : '') . "\nCaixer/a: " . $caj['g_des'], (string)$caj['g_des'], $eb);
+            return $r;
+        };
     }
     // 3.13: DIADES / OFERTES: encàrrecs (pel dia d'entrega) + vendes no poden passar de la quantitat màxima
     ofer_comprova(array_map(fn($x) => [(int)$x[0]['art_cod'], $x[1]], $ls), $fecha, (string)($in['clave_ofer'] ?? ''), $mod ? (int)$mod['tpv_doc'] : null);
@@ -1341,7 +1368,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             enc_notas_guardar($doc, $notas);
             $pdo->commit();
         } catch (Throwable $e) { $pdo->rollBack(); json_out(['error' => 'No se pudo modificar el encargo: ' . err_msg($e)], 500); }
-        json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => 0]);
+        json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => 0] + $encFi($doc));
     }
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
     // Forma de pago del a compte (pantalla FALTA PER COBRAR): lo dado en efectivo va a caja con el tipo de encargos;
@@ -1381,7 +1408,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $hoy, $hm, (int)$cob['g_cod'], mb_substr((string)$cob['g_des'], 0, 20), mb_substr('ENC. ' . $doc . ' ' . $nomc, 0, 30), $restoA, $cl ? (int)$cl['cli_cod'] : 1, $nomc, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$cob['g_tip'], 'T', 'E']);
             $pdo->commit();
-            json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => $acu]);
+            json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'acuenta' => $acu] + $encFi($doc));
         } catch (PDOException $e) {
             $pdo->rollBack();
             if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar el encargo: ' . err_msg($e)], 500);
@@ -1413,7 +1440,8 @@ if ($a === 'enc_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         ex('DELETE FROM t71encl WHERE tpv_doc = ?', [$d]); ex('DELETE FROM t71enc WHERE tpv_doc = ?', [$d]);
         $pdo->commit();
     } catch (Throwable $e2) { $pdo->rollBack(); json_out(['error' => 'No se pudo anular: ' . err_msg($e2)], 500); }
-    json_out(['ok' => true]);
+    $av = ($eb = enc_hores_base()) !== '' ? enc_v2_desa((int)($_SESSION['tienda_cod'] ?? 0), (int)(q1('SELECT @any y')['y'] ?? 0), $d, date('Y-m-d'), [], null, $eb)['avis'] : '';   // 4.26: fora de l'albarà del viatge 2
+    json_out(['ok' => true, 'avis' => $av]);
 }
 // ---------- PLANTILLA ENCARRECS (T70ENCL), com el tpvwin (TpvEncP / TpvEncM / TpvEnc.GeneraEnc) ----------
 // Una fila per client + dia + línia. tpv_dia: 1 = Dilluns ... 7 = Diumenge, 8 / 9 = Festiu 1 / 2.

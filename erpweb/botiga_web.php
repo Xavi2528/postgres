@@ -142,6 +142,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$err) {
             } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
             registre('encarrec_web_anulat', 'ENC ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' · ' . bw_e2((float)$w['total']) . ' € · ' . $qui . ($w['pagat'] ? ' · ESTAVA PAGAT' : ''));
             $msg = 'Encàrrec ' . (int)$w['tienda'] . '-' . (int)$w['tpv_doc'] . ' anul·lat (' . $qui . ').' . ($w['pagat'] ? ' Estava pagat: s\'han de tornar els diners.' : '');
+            $a2 = enc_v2_desa((int)$w['tienda'], (int)$w['a'], (int)$w['tpv_doc'], date('Y-m-d'), [], null)['avis']; if ($a2 !== '') $msg .= ' ' . $a2 . '.';   // 2.577: fora del viatge 2
         } elseif (isset($_POST['pagat'])) {
             bw_marcar_pagat((int)$_POST['pagat'], (string)($_SESSION['treb_nom'] ?? $_SESSION['usuari'] ?? 'Oficina'));
             registre('encarrec_web_pagat', 'web_enc ' . (int)$_POST['pagat']);

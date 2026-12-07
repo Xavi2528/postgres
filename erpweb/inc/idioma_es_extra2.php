@@ -1402,4 +1402,14 @@ return [
     'Per a dimecres es pot encarregar fins' => 'Para el miércoles se puede encargar hasta el', 'a les' => 'a las', 'Posa-hi les hores: sense hores no hi ha control.' => 'Pon las horas: sin horas no hay control.',
     'Després, només si l\'article no és a l\'ordre de producció d\'aquell dia.' => 'Después, solo si el artículo no está en la orden de producción de ese día.',
     'Els articles marcats «Article de Producció» dels albarans d\'aquest dia (sense la sèrie F), sumats per l\'equivalent de producció: envasos, kg i unitats. En blanc = tots.' => 'Los artículos marcados «Artículo de Producción» de los albaranes de este día (sin la serie F), sumados por el equivalente de producción: envases, kg y unidades. En blanco = todos.',
+    // 2.577: encàrrecs fora d'hora
+    'Després, segons els % de sota.' => 'Después, según los % de abajo.',
+    '% del total que es fabrica' => '% del total que se fabrica',
+    '% del que rep la botiga' => '% de lo que recibe la tienda',
+    'Fora d\'hora, l\'encàrrec es guarda sense avís si no arriba a cap dels dos % o si a la comanda F d\'aquell dia hi ha peces sense repartir.' => 'Fuera de hora, el encargo se guarda sin aviso si no llega a ninguno de los dos % o si en el pedido F de ese día hay piezas sin repartir.',
+    'Si passa d\'un dels dos, la Caixa demana confirmar-lo amb l\'obrador per telèfon o WhatsApp i es crea una incidència.' => 'Si pasa de uno de los dos, la Caja pide confirmarlo con el obrador por teléfono o WhatsApp y se crea una incidencia.',
+    'El que entra fora d\'hora va a l\'albarà del viatge 2 de la botiga, marcat com a encàrrec.' => 'Lo que entra fuera de hora va al albarán del viaje 2 de la tienda, marcado como encargo.',
+    'En blanc: 5 % del total i 2 % de la botiga. Amb 0, s\'ha de confirmar sempre.' => 'En blanco: 5 % del total y 2 % de la tienda. Con 0, hay que confirmarlo siempre.',
+    'Els articles d\'una Diada (Compost Caixa) van per la quantitat de la Diada, no per aquests %.' => 'Los artículos de una Diada (Compuesto Caja) van por la cantidad de la Diada, no por estos %.',
+    'Línia d\'encàrrec' => 'Línea de encargo',
 ];

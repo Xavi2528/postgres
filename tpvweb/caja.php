@@ -924,13 +924,13 @@ async function oferOk(art, can) {
   }
   return !(j && j.oferta);   // sense connexió o un altre error: es deixa posar (en desar es torna a mirar)
 }
-// 4.25 (l'usuari: control d'encàrrecs per hores): fent un ENCÀRREC, un article fora d'hora que ja és a l'ordre de producció no entra al tiquet
+// 4.25 (l'usuari: control d'encàrrecs per hores) · 4.26: fent un ENCÀRREC, si l'article és fora d'hora i passa dels límits, s'avisa que en desar s'haurà de confirmar
 async function horesOk(art, can) {
   const h = +((D.ench || {})[art] || 0); if (!(can > 0) || !encNou || !encNou.fec || !(h > 0)) return true;
   const lim = new Date(encNou.fec + 'T00:00'); lim.setMinutes(-Math.round(h * 60)); if (new Date() <= lim) return true;
-  const j = await apiPost('enc_hores', {art: +art, fecha: encNou.fec});
-  if (j && j.tard) { toast('Fora d\'hora. ' + j.tard, 7000); return false; }
-  return true;   // sense connexió: en desar es torna a mirar
+  const j = await apiPost('enc_hores', {art: +art, fecha: encNou.fec, can: lines.reduce((s, l) => s + (+l.art === +art ? +l.can : 0), +can)});
+  if (j && j.tard) toast('Fora d\'hora: en desar s\'haurà de confirmar amb l\'obrador. ' + j.tard, 7000);
+  return true;
 }
 function addArt(art, btnTar, etq) {   // etq: la 1a línia del QR de l'etiqueta de l'Obrador (4.22), per no posar la mateixa dues vegades
   const A = D.arts[art]; if (!A) return;
@@ -1124,7 +1124,7 @@ $('encAnu').onclick = async () => {
   if (+e.efe > 0) { $('encErr').textContent = 'Té ' + es(+e.efe) + ' € a compte: no es pot anul·lar. Es pot MODIFICAR (posar o treure articles) mentre el total no baixi del que s\'ha donat a compte, o tornar els diners amb MOVIMENT (sortida) posant el nº d\'encàrrec ' + e.doc + '.'; return; }
   if (!await siNo('Anul·lar l\'encàrrec nº ' + e.doc + ' de ' + (e.n || '') + '?')) return;
   const clave = ((await demana('Només un ADMINISTRADOR pot anul·lar encàrrecs.\nCodi de l\'administrador:', '', 'password')) || '').trim(); if (!clave) return;
-  const j = await apiPost('enc_borrar', {doc: +e.doc, clave}); if (j.error) { $('encErr').textContent = j.error; return; } encSel = null; pintaEncLista();
+  const j = await apiPost('enc_borrar', {doc: +e.doc, clave}); if (j.error) { $('encErr').textContent = j.error; return; } if (j.avis) await avis(j.avis + '.'); encSel = null; pintaEncLista();
 };
 async function encATiquet(mod) {
   const e = encE(); if (!e) return;
@@ -1247,7 +1247,7 @@ async function encwAccio(w) {
     await avis('✔ Cobrat ' + es(j.imp) + ' €.\nL\'encàrrec nº ' + w.doc + ' queda pagat: a ' + j.alla + ' ja no l\'han de cobrar.'); encKbBusca(); return;
   }
   if (!await siNo('Portar l\'encàrrec nº ' + w.doc + ' de ' + w.bn + ' a aquesta botiga?\nTindrà un número nou d\'aquí, i es recollirà aquí.')) return;
-  const j = await apiPost('encw_portar', {tienda: +w.tienda, any: +w.any, doc: +w.doc, cajero: cajero.c});
+  const j = await apiPost('encw_portar', {tienda: +w.tienda, any: +w.any, doc: +w.doc, cajero: cajero.c}); if (j.avis) await avis(j.avis + '.');
   if (!j || j.error) { await avis((j && j.error) || 'No s\'ha pogut portar.'); return; }
   $('encKb').style.display = 'none'; $('encQ').value = ''; pintaEncLista(j.doc);
   await avis('✔ Ara és l\'encàrrec nº ' + j.doc + ' d\'aquesta botiga (abans nº ' + w.doc + ' de ' + j.alla + ').\nJa el pots modificar o recollir aquí.');
@@ -1329,19 +1329,40 @@ async function clauOferta(j) {
   const t = (j.falta && j.falta.length ? j.falta.join('\n') : j.error) + "\n\nNomés un ADMINISTRADOR pot passar-se de la quantitat.\nCodi de l'administrador:";
   return ((await demana(t, '', 'password')) || '').trim();
 }
-async function encGuarda(cobro, efectivo, impCob, acuTot, claveOfer) {
+// 4.26 (l'usuari: «cuando se superan los límites se necesita una llamada telefónica o whatsapp para confirmar»): → {com, qui} o null (no confirmat)
+document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="mEncConf" style="z-index:9400"><div class="box" style="width:min(720px,96vw);max-width:none;color:#111"><h2>FORA D\'HORA · CONFIRMAR AMB L\'OBRADOR</h2>'
+  + '<div id="ecfL" style="font-size:18px;line-height:1.4;max-height:30vh;overflow:auto"></div><p id="ecfT" style="font-size:22px;font-weight:700"></p>'
+  + '<p><a id="ecfW" target="_blank" rel="noopener" style="display:inline-block;background:#d8f5d8;color:#111;border:1px solid #888;border-radius:8px;padding:12px 18px;font-size:18px;text-decoration:none">💬 Obrir WhatsApp amb el missatge</a></p>'
+  + '<label style="font-size:18px">Qui ho ha confirmat?<input id="ecfQ" maxlength="40" autocomplete="off" style="width:100%;font-size:24px"></label><p id="ecfE" class="err"></p>'
+  + '<p style="display:flex;gap:8px;flex-wrap:wrap">' + [['ecfTel', '📞 CONFIRMAT PER TELÈFON', '#d8f5d8'], ['ecfWa', '💬 CONFIRMAT PER WHATSAPP', '#d8f5d8'], ['ecfNo', 'NO CONFIRMAT', '#ffd6d6']].map(b => `<button type="button" id="${b[0]}" style="background:${b[2]};color:#111;border:1px solid #888;font-size:18px;padding:14px 16px">${b[1]}</button>`).join('') + '</p></div></div>');
+function encConfirma(j) {
+  return new Promise(res => {
+    const o = j.obr || {};
+    $('ecfL').innerHTML = (j.falta || []).map(x => '<div>• ' + esc(x) + '</div>').join('');
+    $('ecfT').textContent = o.tel ? '📞 ' + (o.nom ? o.nom + ': ' : '') + o.tel + (o.mob && o.mob !== o.tel ? ' · ' + o.mob : '') : 'L\'obrador no té telèfon posat a la seva fitxa (Proveïdors).';
+    $('ecfW').href = 'https://wa.me/' + (o.mob ? '34' + o.mob : '') + '?text=' + encodeURIComponent(j.wa || '');   // sense mòbil, WhatsApp demana a qui
+    $('ecfQ').value = ''; $('ecfE').textContent = '';
+    const fi = v => { shut('mEncConf'); res(v); };
+    const si = com => () => { const q = $('ecfQ').value.trim(); if (q.length < 2) { $('ecfE').textContent = 'Escriu qui ho ha confirmat.'; $('ecfQ').focus(); return; } fi({com, qui: q}); };
+    $('ecfTel').onclick = si('tel'); $('ecfWa').onclick = si('wa'); $('ecfNo').onclick = () => fi(null);
+    open('mEncConf'); setTimeout(() => $('ecfQ').focus(), 50);
+  });
+}
+async function encGuarda(cobro, efectivo, impCob, acuTot, claveOfer, conf) {
   const r = encRef && encRef.mod ? encRef : null;
   const lin = [...document.querySelectorAll('#encTx [data-l]')].map(i => i.value);
   if (impCob) $('encImpC').checked = true;                    // CAIXA/IMPRIMIR = imprimir el del client
-  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, clave_ofer: claveOfer || ofertaClau || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
-  if (j.error && j.oferta) { const c = await clauOferta(j); if (!c) return j.error; return encGuarda(cobro, efectivo, impCob, acuTot, c); }
+  const j = await apiPost('enc_guardar', {doc: r ? r.doc : null, cajero: cajero.c, cliente: cli ? cli.c : null, nombre: $('encNom').value, tel: $('encTel').value, fecha: $('encFec').value, hora: $('encHor').value, acuenta: acuTot !== undefined ? acuTot : (parseFloat(($('encAcu').value || '0').replace(',', '.')) || 0), cobro, efectivo, per: $('encPer').value, ob: $('encImpO').checked, imp: $('encImpC').checked, obs: lin, clave_ofer: claveOfer || ofertaClau || '', conf: conf || null, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, nota: l.nota || ''}))});
+  if (j.error && j.confirma) { const c = await encConfirma(j); if (!c) return 'No confirmat per l\'obrador: l\'encàrrec NO s\'ha desat.'; return encGuarda(cobro, efectivo, impCob, acuTot, claveOfer, c); }
+  if (j.error && j.oferta) { const c = await clauOferta(j); if (!c) return j.error; return encGuarda(cobro, efectivo, impCob, acuTot, c, conf); }
   if (j.error) return j.error;
   shut('mPay'); shut('mForma');
   const imp = [$('encImpC').checked, $('encImpO').checked];
   encF = $('encFec').value || encF; encUlt.set(encF); encSel = +j.doc; $('encQ').value = '';
   lines = []; sel = -1; buf = ''; parkRef = null; encRef = null; encNou = null; ofertaClau = ''; setCli(null); pintaTicket(); pintaTarifa();
   encV(1); pintaEncLista();                                    // com el tpvwin: torna a la pantalla d'encàrrecs per fer-ne un altre o llistar
-  toast('Encàrrec nº ' + j.doc + (r ? ' modificat' : ' guardat') + (j.acuenta > 0 ? ' · a compte ' + es(j.acuenta) + ' €' : ''));
+  toast('Encàrrec nº ' + j.doc + (r ? ' modificat' : ' guardat') + (j.acuenta > 0 ? ' · a compte ' + es(j.acuenta) + ' €' : '') + (j.alb ? ' · albarà ' + j.alb + ' (viatge 2)' : ''), j.alb ? 5000 : 2600);
+  if (j.avis) await avis(j.avis + '.');
   if (imp[0]) encImprimir([j.doc]); if (imp[1]) encImprimir([j.doc], 'OBRADOR');
   return '';
 }

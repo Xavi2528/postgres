@@ -6,7 +6,7 @@
 // No es crea un albarà si el client ja en té un aquell dia i viatge, ni a clients de baixa o amb festa aquell dia.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
-require __DIR__ . '/inc/albara.php';
+require_once __DIR__ . '/inc/albara.php';
 require_login();
 $any = any_actual();
 $avui = date('Y-m-d'); $dema = date('Y-m-d', strtotime('+1 day'));

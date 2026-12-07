@@ -5,7 +5,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/venciments.php';
-require __DIR__ . '/inc/albara.php';
+require_once __DIR__ . '/inc/albara.php';
 require_login(isset($_GET['f']));
 albpag_taula();   // 1.42: columna lin_ac de Cobrament albarà (fora de cap transacció) · 1.72: i tiqcob
 // 1.72 (l'usuari, igual que el Cobros del tpvweb): ENTRADA = només les icones; en clicar-ne una, la finestreta demana la botiga (tiquets) i el

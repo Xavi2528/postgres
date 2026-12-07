@@ -223,7 +223,8 @@ function bw_articles(string $f): array {
         if ($r['queden'] !== null) $r['queden'] = floor($r['queden']);
         $o[$art] = $r;
     }
-    foreach (enc_hores_tard(array_keys($o), $f) as $a => $_) if ($o[$a]['ok']) { $o[$a]['ok'] = false; $o[$a]['motiu'] = 'Fora d\'hora per a aquest dia'; }   // 2.576
+    // 2.576 / 2.577: fora d'hora i ni una peça no hi cap sense confirmar-ho (el límit de la botiga es mira en gravar)
+    foreach (array_intersect_key($o, enc_hores_arts()) as $a => $x) if ($x['ok'] && (enc_hores_mira([$a => 1], $f)[$a]['mot'] ?? '') === 'C') { $o[$a]['ok'] = false; $o[$a]['motiu'] = 'Fora d\'hora per a aquest dia'; }
     return $o;
 }
 /** Any de treball de la botiga (com la caixa: t52acc.em_any). */
@@ -390,6 +391,9 @@ function bw_gravar(array $in, bool $prova = false): array {
     foreach ($perMare as $mare => $n) { $x = bw_grups_control()[$mare]; if ($x['maxim'] !== null && bw_portat($mare, $x['c1'], $x['c2']) + $n > $x['maxim'] + 0.0005)
         throw new RuntimeException(mb_strtoupper($x['nom']) . ': no en queden prou per a tot el que demanes.'); }
     $tot = round($tot, 2); $any = bw_any_botiga($t);
+    $cans = []; foreach ($ls as $x) $cans[(int)$x[0]['art']] = ($cans[(int)$x[0]['art']] ?? 0) + $x[1];
+    $tard = enc_hores_mira($cans, $f, '', $t);   // 2.577
+    foreach ($tard as $x) if ($x['mot'] === 'C') throw new RuntimeException($x['nom'] . ': fora d\'hora per a aquest dia i aquesta quantitat. Truca a la botiga per confirmar-ho.');
     // 2.507 (l'usuari: «a la botiga les observacions van en una fila única, no al costat del pagar abans»): línies de l'encàrrec (36 caràcters,
     // 12 com a molt): 1 WEB · BIZUM PENDENT / COBRAR · 2 EMAIL (2.472) · PAGAR ABANS DEL dd/mm · i a sota, les observacions del client
     $des = [mb_substr(($ambBizum ? 'WEB · BIZUM PENDENT ' : 'WEB · COBRAR ') . bw_e2($tot) . ' EUR', 0, 36)];   // sense Bizum: es cobra en recollir-lo
@@ -410,6 +414,7 @@ function bw_gravar(array $in, bool $prova = false): array {
                    [$t, $any, $doc, $k + 1, $f, $a['art'], mb_substr($a['nom'], 0, 30), $can, $pre, $imp, (string)max(1, (int)$c['tarifa']), 1, $hora !== '' ? $hora : null, $a['gru']]);
             ex('INSERT INTO web_enc (tienda, `any`, tpv_doc, creat, ip, tel, total, lim, email, vist_bot, vist_of) VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)', [$t, $any, $doc, date('Y-m-d H:i:s'), $ip, $tel, $tot, $prova ? 0 : 1, $email !== '' ? $email : null]);
             $pdo->commit();
+            enc_v2_desa($t, $any, $doc, $f, $tard);   // 2.577: el que arriba fora d'hora, a l'albarà del viatge 2
             try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
             $r = ['tienda' => $t, 'doc' => $doc, 'barres' => bw_barres_html('ENC' . $doc), 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom, 'tel' => $tel,
                     'bizum_tel' => $ambBizum ? trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')) : '', 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'T' . $t . ' E' . $doc,   /* 2.561 (l'usuari): T + número de botiga, E + número d'encàrrec */

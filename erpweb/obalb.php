@@ -5,7 +5,7 @@
 //   3) Entrada: grups i botons de la pantalla de venda (t15gp / t15cp), preus de la tarifa del client. Es desa a albcab / alblin.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
-require __DIR__ . '/inc/albara.php';
+require_once __DIR__ . '/inc/albara.php'; require_once __DIR__ . '/inc/enc_hores.php';   // 2.577: enc_marques()
 require_login();
 $any = any_actual();
 $f = (string)($_GET['f'] ?? '');
@@ -58,6 +58,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!$c) throw new RuntimeException('Aquest albarà no existeix.');
             if (!empty($c['alb_fact'])) throw new RuntimeException('Aquest albarà ja està facturat: no es pot modificar.');
             ex('UPDATE albcab SET alb_cli = ?, alb_fec = ?, alb_via = ?, alb_abo = ? WHERE `any` = ? AND alb_clave = ?', [$cli, $fec, $via, $fec, $any, $k]);
+            foreach (array_keys(enc_marques(array_map(fn($l) => [(int)$l['art'], (float)$l['can']], $ls), $any, $k)) as $n) $ls[$n]['enc'] = 'S';   // 2.577
             alb_desa_linies($any, $k, ['serie' => $c['alb_serie'], 'num' => $c['alb_num'], 'cli' => $cli, 'fec' => $fec, 'via' => $via, 'dto' => (float)($c['alb_dto'] ?? 0)], $ls);
         } else $k = alb_crear($any, $serie, $cli, $fec, $via, $ls, (int)($cc['cli_for'] ?? 0) ?: null);
         db()->commit();

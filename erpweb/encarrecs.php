@@ -8,6 +8,7 @@
 // Pantalla nova (a FACWIN no existia).
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/encarrecs.php';   // botigues_enc(), taula_notes() (també els fa servir encarrecs_display.php)
+require_once __DIR__ . '/inc/enc_hores.php';   // 2.577: enc_v2_desa()
 $api = isset($_GET['f']);
 require_login($api);
 
@@ -58,7 +59,7 @@ if ($api) {
                 ex('DELETE FROM t71enc WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', [$tda, $y, $d]);
                 $pdo->commit();
             } catch (Throwable $x) { $pdo->rollBack(); throw $x; }
-            json_out(['ok' => 1]);
+            json_out(['ok' => 1, 'avis' => enc_v2_desa($tda, $y, $d, date('Y-m-d'), [], null)['avis']]);   // 2.577: fora del viatge 2
         }
         json_out(['error' => 'f?']);
     } catch (Throwable $e) { error_log('erpweb encarrecs: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()]); }
@@ -200,7 +201,7 @@ finestra('Encàrrecs Botigues', 'tresoreria', [['refrescar', 'Refrescar', 'id:br
     var cla = (prompt(TX.codi) || '').trim(); if (!cla) return;
     var b = new URLSearchParams({csrf: CSRF, any: e.y, doc: e.doc, clave: cla});
     fetch('encarrecs.php?f=anular&tienda=' + e.tda, {method: 'POST', credentials: 'same-origin', body: b}).then(function (r) { return r.json(); }).catch(function () { return {error: 'Sense connexió amb el servidor.'}; })
-      .then(function (j) { if (j.error) { $('derr').textContent = j.error; return; } $('derr').textContent = TX.anulat; carrega(); });
+      .then(function (j) { if (j.error) { $('derr').textContent = j.error; return; } $('derr').textContent = TX.anulat + (j.avis ? ' ' + j.avis + '.' : ''); carrega(); });
   }
   $('dbots').onclick = function (e) {
     var b = e.target.closest('[data-t]'); if (!b) return;

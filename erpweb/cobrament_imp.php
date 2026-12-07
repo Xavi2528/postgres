@@ -3,7 +3,7 @@
 // Pendents = albarans on el cobrat no arriba al total.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/llistat.php';
-require __DIR__ . '/inc/albara.php';
+require_once __DIR__ . '/inc/albara.php';
 require_login();
 albpag_taula();   // 1.60: taula albcob (un cobrament per fila)
 $g = $_GET; $pen = ($g['tip'] ?? 'cob') === 'pen'; $perData = ($g['ord'] ?? 'data') === 'data' && !$pen;

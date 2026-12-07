@@ -91,7 +91,7 @@ const ALB_AL_DARRER = 28;   // línies al darrer full (hi van els totals)
     <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Import')) ?></th></tr></thead><tbody>
   <?php if ($ix > 0): ?><tr class="ant"><td colspan="7"><?= h(t('Suma anterior')) ?></td><td class="n"><?= h($m($suma)) ?></td></tr><?php endif; ?>
   <?php foreach ($ls as $l): $suma += (float)$l['lin_imp']; ?>
-    <tr><td><?= h($l['lin_art']) ?></td><td><?= h($l['lin_des']) ?></td><td class="n"><?= h($q($l['lin_can'])) ?></td><td class="n"><?= (float)$l['lin_dev'] ? h($q($l['lin_dev'])) : '' ?></td>
+    <tr><td><?= h($l['lin_art']) ?></td><td><?= h($l['lin_des']) ?><?= ($l['lin_enc'] ?? '') === 'S' ? ' <b>(ENC)</b>' : '' ?></td><td class="n"><?= h($q($l['lin_can'])) ?></td><td class="n"><?= (float)$l['lin_dev'] ? h($q($l['lin_dev'])) : '' ?></td>
       <td class="n"><?= h($m($l['lin_pre'])) ?></td><td class="n"><?= (float)$l['lin_dto'] ? h($m($l['lin_dto'])) : '' ?></td><td class="n"><?= h((float)$l['lin_iva']) ?>%</td><td class="n"><?= h($m($l['lin_imp'])) ?></td></tr>
   <?php endforeach; ?>
   <?php if ($ix < $nf - 1): ?><tr class="seg"><td colspan="7"><?= h(t('Suma i segueix')) ?> ...</td><td class="n"><?= h($m($suma)) ?></td></tr><?php endif; ?>

@@ -5,7 +5,7 @@
 //   Una comanda passada a albarà (alb_fact = l'albarà) només es pot consultar. A l'albarà, el botó Comandes porta les pendents del client.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
-require __DIR__ . '/inc/albara.php';
+require_once __DIR__ . '/inc/albara.php'; require_once __DIR__ . '/inc/enc_hores.php';   // 2.577: enc_marques()
 require __DIR__ . '/inc/comanda.php';
 require_once __DIR__ . '/inc/previsio_com.php';   // 2.528: la comanda d'una botiga també és la seva PREVISIO FORN (prv_forn)
 require_login();
@@ -119,10 +119,11 @@ elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                          'lin_gru1' => $info['gru'] ?? null, 'lin_alm' => (int)($l['alm'] ?? 0) ?: ($info['alm'] ?? 1), 'lin_artp' => (int)($l['artp'] ?? 0) ?: ($art ?: null),
                          'lin_cfab' => (int)($l['cfab'] ?? 0) ?: null, 'lin_mod' => (int)($l['mod'] ?? 0) ?: 1, 'lin_lot' => mb_substr(trim((string)($l['lot'] ?? '')), 0, 25) ?: null];
         }
+        $mEnc = $COM ? [] : enc_marques(array_map(fn($l) => [(int)$l['lin_art'], (float)$l['lin_can']], $linies), $any, $k);   // 2.577: les línies d'encàrrec ho continuen sent (abans es perdia la marca)
         ex("DELETE FROM `$TL` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
-        foreach ($linies as $l) {
+        foreach ($linies as $nl => $l) {
             ex("INSERT INTO `$TL` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_can, lin_can1, lin_dev, lin_pre, lin_iva, lin_dto, lin_imp, lin_imp1, lin_fec, lin_cli, lin_gru1, lin_via, lin_abo, lin_artp, lin_alm, lin_cfab, lin_mod, lin_lot, lin_uni, lin_en1, lin_car, lin_env, lin_enc, lin_st)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N','N', 1)",
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'N','N','" . (isset($mEnc[$nl]) ? 'S' : 'N') . "', 1)",
                [$any, $k, $l['lin_num'], $cab['alb_serie'], $cab['alb_num'], $l['lin_art'], $l['lin_des'], $l['lin_can'], $l['lin_can1'], $l['lin_dev'], $l['lin_pre'], $l['lin_iva'], $l['lin_dto'],
                 $l['lin_imp'], $l['lin_imp1'], $fec, $cli, $l['lin_gru1'], $via, $fec, $l['lin_artp'], $l['lin_alm'], $l['lin_cfab'], $l['lin_mod'], $l['lin_lot'], $l['lin_uni'], $l['lin_en1']]);
         }
@@ -286,7 +287,7 @@ $fila = function (int $i, array $l) use ($bloquejat, $artsNo): string {
     $p = 'l[' . $i . ']';
     $no = isset($artsNo[(int)($l['lin_art'] ?? 0)]);
     return '<tr' . ($no ? ' class="noexist" title="' . h(t('Aquest article no existeix.')) . '"' : '') . '><td><input name="' . $p . '[art]" class="n art" data-cerca="articles" data-cerca-extra="&amp;venda=1" data-cerca-titol="' . h(t('Cercar article')) . ' (F2)" title="F2: ' . h(t('Cercar article')) . '" value="' . h($l['lin_art'] ?? '') . '" style="width:7ch"' . $ro . '></td>'
-         . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:30ch"' . $ro . '></td>'
+         . '<td><input name="' . $p . '[des]" class="des" value="' . h($l['lin_des'] ?? '') . '" maxlength="35" style="width:30ch"' . $ro . '>' . (($l['lin_enc'] ?? '') === 'S' ? ' <b title="' . h(t('Línia d\'encàrrec')) . '" style="background:#ffe4c4;color:#111;padding:1px 5px;border-radius:4px">ENC</b>' : '') . '</td>'
          . '<td class="cx"><input name="' . $p . '[uni]" class="n uni" value="' . h($v($l['lin_uni'] ?? '', 0)) . '" style="width:5ch"' . $ro . '></td>'
          . '<td class="cx"><input name="' . $p . '[en1]" class="n en1" value="' . h($v($l['lin_en1'] ?? '', 2)) . '" style="width:6ch"' . $ro . '></td>'
          . '<td><input name="' . $p . '[can]" class="n can" value="' . h($v($l['lin_can'] ?? '', 3)) . '" style="width:8ch"' . $ro . '></td>'

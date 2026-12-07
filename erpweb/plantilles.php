@@ -4,7 +4,7 @@
 // client + viatge + dia, i el MES de la seva data (alb_fec) és el dia de la setmana (1 = Dilluns ... 7 = Diumenge), el dia = viatge.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
-require __DIR__ . '/inc/albara.php';
+require_once __DIR__ . '/inc/albara.php';
 require_login();
 
 $cli = (int)($_GET['cli'] ?? $_POST['cli'] ?? 0);

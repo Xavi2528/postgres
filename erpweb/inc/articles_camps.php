@@ -13,7 +13,7 @@ const CAMPS_ART = [
     'art_pcom' => ['m'], 'art_pcom1' => ['m'], 'art_cos' => ['m'], 'art_cos1' => ['m'], 'art_req' => ['b'],
     // dades TPV
     'art_pts' => ['b'], 'art_pes' => ['b'], 'art_cdia' => ['b'], 'art_tpv' => ['k'], 'art_ed' => ['b'],
-    'art_e1' => ['b'], 'art_e2' => ['b'], 'art_e3' => ['b'], 'art_e4' => ['b'], 'art_e5' => ['b'], 'art_e6' => ['b'], 'art_e7' => ['b'], 'art_ho' => ['m'],
+    'art_e1' => ['b'], 'art_e2' => ['b'], 'art_e3' => ['b'], 'art_e4' => ['b'], 'art_e5' => ['b'], 'art_e6' => ['b'], 'art_e7' => ['b'], 'art_ho' => ['m'], 'art_ptot' => ['m'], 'art_pten' => ['m'],
     'art_bmp' => ['t', 50], 'art_tex' => ['t', 50], 'art_memo' => ['x'], 'art_texe' => ['b'], 'art_enva' => ['n'], 'art_codf' => ['n'], 'art_imp' => ['n'], 'art_bl' => ['n'],
     // traçabilitat
     'art_reg' => ['t', 50], 'art_des1' => ['t', 50], 'art_des2' => ['t', 50], 'art_des3' => ['t', 50], 'art_des4' => ['t', 50], 'art_cad' => ['n'],
@@ -41,6 +41,9 @@ function art_etif_columna(): void {
     static $fet = false; if ($fet) return; $fet = true;
     try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'articles' AND column_name = 'art_etif'")) db()->exec('ALTER TABLE articles ADD COLUMN art_etif INT NULL'); }
     catch (Throwable $e) { error_log('erpweb art_etif: ' . $e->getMessage()); }
+    // 2.577 (l'usuari: «opció tant per cent a l'article, a la fitxa de Dades Caixa: % del total, tant per cent de tenda»): inc/enc_hores.php
+    try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'articles' AND column_name = 'art_pten'")) db()->exec('ALTER TABLE articles ADD COLUMN IF NOT EXISTS art_ptot DECIMAL(6,2) NULL, ADD COLUMN IF NOT EXISTS art_pten DECIMAL(6,2) NULL'); }
+    catch (Throwable $e) { error_log('erpweb art_ptot: ' . $e->getMessage()); }
 }
 /** Copia a art_memo els textos dels .RTF (tpv_textos) dels articles que encara no en tenen. Torna quants. */
 function art_memo_passar(): int {

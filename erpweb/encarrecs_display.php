@@ -17,7 +17,7 @@
 // Sense telèfons ni imports: és una pantalla que pot veure tothom de l'obrador.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/encarrecs.php';
-require __DIR__ . '/inc/albara.php';
+require_once __DIR__ . '/inc/albara.php'; require_once __DIR__ . '/inc/enc_hores.php';
 $api = isset($_GET['f']);
 require_login($api);
 
@@ -50,9 +50,11 @@ function enc_preparar(): array {
         if ($x) ex('DELETE FROM enc_alb WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', $id);   // el seu albarà s'havia esborrat: es torna a preparar
         $fec = (string)$e['tpv_fec']; $aany = (int)substr($fec, 0, 4);
         $ls = []; $canvi = false;
+        // 2.577: el que va arribar fora d'hora ja és a l'albarà del viatge 2: no s'hi torna a posar (i els kg reals es corregeixen allà)
+        $v2 = []; $v2t = []; $kv2 = null; foreach (enc_v2_files($tda, $y, $doc, '', true) as $r) { $v2[(int)$r['art']][] = $r + ['resta' => (float)$r['can']]; $kv2 = [(int)$r['alb_any'], (string)$r['alb_clave']]; }
         foreach (q('SELECT l.tpv_num num, l.tpv_art art, l.tpv_des d, COALESCE(l.tpv_can,0) can, COALESCE(l.tpv_pre,0) pre, COALESCE(a.art_pes,0) pes
                     FROM t71encl l LEFT JOIN articles a ON a.art_cod = l.tpv_art WHERE l.tienda = ? AND l.`any` = ? AND l.tpv_doc = ? ORDER BY l.tpv_num', $id) as $l) {
-            $can = (float)$l['can'];
+            $can = (float)$l['can']; $dem = $can;
             if ((int)$l['pes'] && isset($kg[$l['num']])) {          // article de pes: els kg reals
                 $k = round((float)str_replace(',', '.', (string)$kg[$l['num']]), 3);
                 if ($k <= 0 || $k > 9999) throw new RuntimeException(t('Pes no vàlid') . ': ' . trim((string)$l['d']));
@@ -63,11 +65,21 @@ function enc_preparar(): array {
             }
             $a = (int)$l['art'] > 0 ? alb_preu_article((int)$l['art'], $cli) : null;   // preu de la tarifa del client de la botiga
             if (!$a) { $salt[] = trim((string)$l['d']); continue; }
+            while ($dem > 0.0005 && !empty($v2[(int)$l['art']])) {
+                $r = array_shift($v2[(int)$l['art']]); $ja = min($dem, $r['resta']); $dem = round($dem - $ja, 3);
+                $real = $dem < 0.0005 ? $can : min($can, $ja);   // l'última part es queda la diferència de pes
+                if (abs($real - $ja) > 0.0005 && trim((string)$r['alb_fact']) === '') { enc_v2_ajusta($r, $real - $ja); $r['can'] = (float)$r['can'] + $real - $ja; $v2t[$r['alb_any'] . '|' . $r['alb_clave']] = 1; }
+                $r['resta'] = round($r['resta'] - $ja, 3); if ($r['resta'] > 0.0005) array_unshift($v2[(int)$l['art']], $r);   // el mateix article en una altra línia
+                $can = round($can - $real, 3);
+            }
+            if ($can < 0.0005) continue;
             $ls[] = ['art' => $a['cod'], 'des' => $a['des'], 'can' => $can, 'dev' => 0, 'pre' => $a['pre'], 'dto' => $a['dto'], 'iva' => $a['iva'], 'gru' => $a['gru'], 'alm' => $a['alm'], 'enc' => 'S'];
         }
-        if (!$ls) throw new RuntimeException(t("Cap línia de l'encàrrec és un article de l'Oficina: no es pot fer l'albarà."));
+        foreach (array_keys($v2t) as $x) { [$xa, $xk] = explode('|', (string)$x, 2); enc_v2_totals((int)$xa, $xk); }
+        if (!$ls && !$kv2) throw new RuntimeException(t("Cap línia de l'encàrrec és un article de l'Oficina: no es pot fer l'albarà."));
         if ($canvi) ex('UPDATE t71enc SET tpv_tot = (SELECT ROUND(COALESCE(SUM(l.tpv_imp), 0), 2) FROM t71encl l WHERE l.tienda = ? AND l.`any` = ? AND l.tpv_doc = ?) WHERE tienda = ? AND `any` = ? AND tpv_doc = ?', array_merge($id, $id));
-        $k = alb_crear($aany, $serie, $cli, $fec, '1', $ls, (int)($cc['cli_for'] ?? 0) ?: null);
+        if ($ls) $k = alb_crear($aany, $serie, $cli, $fec, '1', $ls, (int)($cc['cli_for'] ?? 0) ?: null);
+        else [$aany, $k] = $kv2;   // tot l'encàrrec és al viatge 2
         ex('INSERT INTO enc_alb (tienda, `any`, tpv_doc, alb_any, alb_clave, creat, treb) VALUES (?, ?, ?, ?, ?, NOW(), ?)', array_merge($id, [$aany, $k, !empty($_SESSION['treb']) ? (int)$_SESSION['treb'] : null]));
         $pdo->commit();
     } catch (Throwable $x) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $x; }
@@ -81,7 +93,7 @@ function enc_preparar(): array {
 
 if ($api) {
     try {
-        enc_alb_taula();
+        enc_alb_taula(); enc_tard_taula();
         if ($_GET['f'] === 'preparar' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') { csrf_check(); json_out(enc_preparar()); }
         if ($_GET['f'] !== 'dia') json_out(['error' => 'f?']);
         $f = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['data'] ?? '')) ? (string)$_GET['data'] : date('Y-m-d');
