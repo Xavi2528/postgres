@@ -155,3 +155,8 @@ header.amblogo{padding-top:10px;padding-bottom:10px}header.amblogo h1{font-size:
 @keyframes confparpa{0%,100%{background:#f39a4b}50%{background:#5fd077}}
 .ultim #seg:not(:disabled){animation-name:confparpa}
 .ultim main{padding-bottom:225px}
+/* 2.558: fletxes per pujar i baixar per la llista d'articles, en una fila pròpia perquè no tapin cap botó */
+.ambfl .peu{flex-wrap:wrap}.ambfl main{padding-bottom:185px}
+.fletxes{order:-1;flex:1 0 100%;display:flex;gap:10px}
+.fletxes button{flex:1;height:46px;border-radius:14px;border:2px solid #f39a4b;background:#fff1e2;color:#000;font:800 18px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.fletxes button:disabled{opacity:.35;cursor:default}

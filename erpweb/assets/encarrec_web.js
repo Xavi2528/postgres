@@ -35,7 +35,7 @@
     $('enr').style.visibility = n > 1 ? 'visible' : 'hidden';
     $('seg').textContent = n === 6 ? '✔ Confirmar Encàrrec' : 'Següent ▶';
     document.body.classList.toggle('ultim', n === 6);   // 2.554: a l'última pàgina, el botó gran en una fila pròpia
-    peu(); window.scrollTo(0, 0);
+    peu(); window.scrollTo(0, 0); fletxes();
   }
   function peu() {
     var t = 0, n = 0; Object.keys(est.q).forEach(function (k) { var a = est.arts[k]; if (a) { t += est.q[k] * (a.p || 0); n += est.q[k]; } });
@@ -131,7 +131,7 @@
       h += '</div></div>';
     });
     $('grups').innerHTML = h || '<p class="avis">Aquest dia no hi ha articles. Tria un altre dia.</p>';
-    peu();
+    peu(); fletxes();
   }
   $('grups').addEventListener('click', function (ev) {
     var p = ev.target.closest('[data-p]'), m = ev.target.closest('[data-m]'); if (!p && !m) return;
@@ -158,6 +158,22 @@
     var b = ev.target.closest('[data-g]'); if (!b) return; est.paga = b.dataset.g;
     Array.prototype.forEach.call(this.querySelectorAll('[data-g]'), function (x) { x.classList.toggle('on', x === b); }); peu();
   });
+
+  // 2.558: ▲ Amunt / ▼ Avall a la pàgina dels articles; no surten si hi cap tot, i s'apaga la que ja no pot anar més enllà
+  function fletxes() {
+    var f = $('fletxes'); if (!f) return;
+    var de = document.documentElement; document.body.classList.toggle('ambfl', est.p === 5); f.hidden = est.p !== 5;
+    if (est.p !== 5) return;
+    var max = de.scrollHeight - window.innerHeight, y = window.pageYOffset;
+    if (max < 20) { f.hidden = true; return; }
+    $('famunt').disabled = y < 5; $('favall').disabled = y > max - 5;
+  }
+  function mou(s) {
+    var h = document.querySelector('header'), vis = $('peu').getBoundingClientRect().top - Math.max(0, h ? h.getBoundingClientRect().bottom : 0);
+    window.scrollBy({top: s * Math.max(120, vis * 0.8), behavior: 'smooth'});
+  }
+  $('famunt').onclick = function () { mou(-1); }; $('favall').onclick = function () { mou(1); };
+  window.addEventListener('scroll', fletxes, {passive: true}); window.addEventListener('resize', fletxes);
 
   // ---- botons del peu ----
   $('enr').onclick = function () { if (est.p > 1) ves(est.p - 1); };

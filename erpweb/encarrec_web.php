@@ -152,7 +152,9 @@ header('Cache-Control: no-store');
 <?php if ($obert): ?>
 <div class="peu" id="peu"><button type="button" class="enr" id="enr" aria-label="Enrere">◀</button>
   <div class="cis"><span class="ic">🛒<span class="n" id="ncis" hidden>0</span></span><span class="t" id="tot">0,00 €</span></div>
-  <button type="button" class="gran" id="seg" disabled>Següent ▶</button></div>
+  <button type="button" class="gran" id="seg" disabled>Següent ▶</button>
+  <?php // 2.558 (l'usuari: «quan estem per seleccionar el producte, fletxa cap avall i fletxa cap amunt»): només a la pàgina dels articles ?>
+  <div class="fletxes" id="fletxes" hidden><button type="button" id="famunt">▲ Amunt</button><button type="button" id="favall">▼ Avall</button></div></div>
 <script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova, 'bot' => max(0, (int)($_GET['botiga'] ?? 0)), 'biz' => $ambBizum, 'dpag' => BW_DIES_PAGAR], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= h($dir) ?>/assets/encarrec_web.js?v=<?= $v ?>"></script>
 <?php endif; ?>
