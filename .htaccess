@@ -15,6 +15,9 @@ DirectoryIndex index.php
     RewriteRule (^|/)\. - [F,L]
     # 07/12/2026 (revisió de seguretat): codi font i programes de Windows, mai des d'internet (el de FACWIN es podia baixar)
     RewriteRule ^(FUENTES|finestra|impressio|tpvwin_sync)(/|$) - [F,L,NC]
+    # ERP 2.578 (07/12/2026, l'usuari: «solo falta que alguien pruebe esta entrada»): /install i /nuevo ja no existeixen (l'adreça nova surt
+    # a l'Oficina, Empresa › Terminal) i els programes només es baixen des d'allà, no directament
+    RewriteRule ^(install|nuevo)(/|$) - [R=404,L,NC]
     # Pantalles a adreça fixa (ERP 2.303, 02/12/2026): /pantalla/oficina → erpweb/pantalla.php?v=oficina
     RewriteRule ^pantalla/([A-Za-z0-9_-]+)/?$ erpweb/pantalla.php?v=$1 [L,QSA]
     # Botiga web d'encàrrecs per als clients (ERP 2.397, 04/12/2026): /encarrecs → erpweb/encarrec_web.php

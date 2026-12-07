@@ -326,7 +326,7 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
 </form></dialog>
 <script>(function () { var b = document.getElementById('bmestraT'), d = document.getElementById('dmestraT'); if (b && d) b.addEventListener('click', function () { d.showModal(); }); })();</script>
 <?php endif; ?>
-<?php if (!$entF): $ciV = ent_codi_inst(); $ciWeb = (!empty($_SERVER['HTTPS']) ? 'https://' : 'http://') . preg_replace('/^www\./', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/install'; ?>
+<?php if (!$entF): $ciV = ent_codi_inst(); $ciWeb = (!empty($_SERVER['HTTPS']) ? 'https://' : 'http://') . preg_replace('/^www\./', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/' . INSTAL_DIR; ?>
 <?php // 2.387 (l'usuari: «lo de pedir el número que sea como lo de conectarse y si no se puede la llave maestra»): codi per instal·lar un ordinador nou ?>
 <dialog id="dcodiInst" style="border:2px solid #c9a46b;border-radius:10px;padding:16px 20px;max-width:520px"><form method="post" autocomplete="off">
  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" value="codi_inst">

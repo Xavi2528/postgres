@@ -1043,7 +1043,7 @@ fieldset{border:1px solid #d9cdb8;border-radius:10px;background:#fff;margin:14px
  <button type="button" class="mes" id="bmes">➕ Añadir otra empresa</button><div class="mut">Cada empresa tiene su icono en el escritorio, su web y su terminal. Se pueden tener abiertas a la vez.</div></div>
 <div id="cos">
 <fieldset><legend>1 · Web</legend><b id="dom" style="font-size:24px"></b><input id="altra" placeholder="www.ejemplo.com" hidden>
- <div class="mut" id="domajuda" hidden>Descarga el programa desde tu web (por ejemplo www.laweb.com/install) y ya la sabrá; o escríbela aquí.</div></fieldset>
+ <div class="mut" id="domajuda" hidden>Descarga el programa desde tu web (la dirección sale en Oficina › Empresa › Clau per activar un terminal) y ya la sabrá; o escríbela aquí.</div></fieldset>
 <fieldset id="fnom" hidden><legend>Nombre del icono</legend><input id="nom" maxlength="60" placeholder="Se pone solo: el dominio" style="font:inherit;font-size:20px;padding:6px 8px;width:min(34ch,95%)">
  <div class="mut">Si lo dejas vacío, el icono se llama como el dominio. Si son dos empresas de la misma web, escribe el nombre de la empresa.</div></fieldset>
 <fieldset><legend>2 · ¿Dónde entra este ordenador?</legend><div class="progs">
@@ -1126,7 +1126,7 @@ def main():
     completa = COMPLETA = '--finestra' not in args
     urls = [a for a in args if a.lower().startswith(('http://', 'https://'))]
     if ENTRADA and not llegeix_config().get('url'):
-        avis('Esta entrada ya no está en este ordenador. Vuelve a instalarla desde la web (www.laweb.com/install).')
+        avis('Esta entrada ya no está en este ordenador. Vuelve a instalarla desde la web (la dirección sale en Oficina › Empresa › Clau per activar un terminal).')
         return
     os.makedirs(DADES, exist_ok=True)
     neteja_vells()

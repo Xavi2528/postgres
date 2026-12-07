@@ -8,6 +8,8 @@ DirectoryIndex index.php
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^(herramientas|sql|inc|data|proves|importar[^/]*)(/|$) - [F,L]
+    # 2.578: fleca360 i conexion_fleca360 només es baixen des de la carpeta d'instal·lar (INSTAL_DIR, inc/app.php), que els llegeix amb PHP
+    RewriteRule ^descarregues/(fleca360|fleca36032|conexion_fleca360)\.exe$ - [F,L,NC]
 </IfModule>
 # Instalar la Oficina como aplicación (ventana propia, sin barras del navegador)
 <IfModule mod_mime.c>
