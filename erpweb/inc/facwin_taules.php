@@ -67,9 +67,15 @@ function fw_falten(array $d, array $files): array {
     foreach (['tienda', 'any'] as $c) if (isset($cols[$c]) && isset($files[0][$c])) { $w[] = "`$c` = ?"; $pp[] = $files[0][$c]; }
     $dc = null; foreach (FW_DATES as $d) if (isset($cols[$d]) && in_array($d, $cs, true)) { $dc = $d; break; }
     if ($dc) { $min = null; foreach ($files as $f) if (($f[$dc] ?? null) !== null && ($min === null || $f[$dc] < $min)) $min = $f[$dc]; if ($min !== null) { $w[] = "(`$dc` >= ? OR `$dc` IS NULL)"; $pp[] = $min; } }
-    $hi = [];
-    $st = db()->prepare('SELECT ' . implode(',', array_map(fn($c) => "`$c`", $cs)) . " FROM `$q`" . ($w ? ' WHERE ' . implode(' AND ', $w) : '')); $st->execute($pp);
-    while ($r = $st->fetch(PDO::FETCH_ASSOC)) $hi[$sig($r)] = true;
+    // 2.581: de la base només es recorden les files que són en aquest tros (abans totes) i es llegeixen d'una en una (sense portar-les totes de cop)
+    $meves = []; foreach ($files as $f) $meves[$sig($f)] = true;
+    $hi = []; $pd = db(); $buf = 1000;   // 1000 = PDO::MYSQL_ATTR_USE_BUFFERED_QUERY
+    $pd->setAttribute($buf, false);
+    try {
+        $st = $pd->prepare('SELECT ' . implode(',', array_map(fn($c) => "`$c`", $cs)) . " FROM `$q`" . ($w ? ' WHERE ' . implode(' AND ', $w) : '')); $st->execute($pp);
+        while ($r = $st->fetch(PDO::FETCH_ASSOC)) { $k = $sig($r); if (isset($meves[$k])) $hi[$k] = true; }
+        $st->closeCursor();
+    } finally { $pd->setAttribute($buf, true); }
     $out = [];
     foreach ($files as $f) if (!isset($hi[$sig($f)])) $out[] = $f;   // dues files iguals del paquet (dos cobraments idèntics) entren totes dues
     return $out;

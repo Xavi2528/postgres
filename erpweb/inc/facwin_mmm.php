@@ -80,24 +80,43 @@ function fw_px_valor(string $t, string $raw) {
     return null;
 }
 
-/** Registres d'una taula Paradox, del número $des (0 = el primer) i com a molt $max: [files [CAMP en minúscula => valor], total]. */
+/** Només la capçalera d'una taula Paradox (la mida és al byte 2), sense llegir les dades. '' si el fitxer és massa curt. */
+function fw_px_cap(string $ruta): string {
+    $c = (string)file_get_contents($ruta, false, null, 0, 4); if (strlen($c) < 4) return '';
+    $b = (string)file_get_contents($ruta, false, null, 0, unpack('v', $c, 2)[1]);
+    return strlen($b) < 0x80 ? '' : $b;
+}
+
+/** Quantes files es llegeixen de cop: 4000, o menys si la taula té molts camps (2.581: 4000 files amples no cabien a la memòria). */
+function fw_px_tros(string $ruta): int {
+    $b = fw_px_cap($ruta); if ($b === '') return 4000;
+    return max(200, min(4000, intdiv(120000, max(1, unpack('v', $b, 0x21)[1]))));
+}
+
+/** Registres d'una taula Paradox, del número $des (0 = el primer) i com a molt $max: [files [CAMP en minúscula => valor], total].
+ *  2.581 (07/12/2026, paquet de 115 MB: HTTP 500): es llegeix bloc a bloc del disc; abans la taula sencera anava a la memòria. */
 function fw_px_files(string $ruta, int $des = 0, int $max = PHP_INT_MAX): array {
-    $b = (string)file_get_contents($ruta); if (strlen($b) < 0x80) return [[], 0];
+    $b = fw_px_cap($ruta); if ($b === '') return [[], 0];
     $s = fw_px_esquema($b); $rs = $s['rs']; $hs = $s['hs']; $bs = $s['bs'];
+    $fh = fopen($ruta, 'rb'); if (!$fh) throw new RuntimeException('No es pot llegir la taula.');
+    $mida = (int)filesize($ruta);
     $out = []; $blk = unpack('v', $b, 0x0E)[1]; $vistos = []; $i0 = 0;
     $noms = array_map(fn($c) => strtolower((string)$c[0]), $s['camps']);
-    while ($blk && !isset($vistos[$blk]) && $hs + ($blk - 1) * $bs + 6 <= strlen($b) && count($out) < $max) {
-        $vistos[$blk] = true; $off = $hs + ($blk - 1) * $bs;
-        $h = unpack('vnext/vprev/sadd', $b, $off);
+    while ($blk && !isset($vistos[$blk]) && $hs + ($blk - 1) * $bs + 6 <= $mida && count($out) < $max) {
+        $vistos[$blk] = true; fseek($fh, $hs + ($blk - 1) * $bs);
+        $h = unpack('vnext/vprev/sadd', (string)fread($fh, 6));
         $nreg = $h['add'] >= 0 ? intdiv($h['add'], $rs) + 1 : 0;
         if ($i0 + $nreg <= $des) { $i0 += $nreg; $blk = $h['next']; continue; }    // bloc sencer abans del tros: no es llegeix
+        $db = (string)stream_get_contents($fh, $nreg * $rs);
+        if (strlen($db) < $nreg * $rs) { fclose($fh); throw new RuntimeException('La taula està incompleta.'); }
         for ($i = 0; $i < $nreg && count($out) < $max; $i++, $i0++) {
             if ($i0 < $des) continue;
-            $r = substr($b, $off + 6 + $i * $rs, $rs); $p = 0; $fila = [];
+            $r = substr($db, $i * $rs, $rs); $p = 0; $fila = [];
             foreach ($s['camps'] as $j => [, $t, $sz]) { $fila[$noms[$j]] = fw_px_valor($t, substr($r, $p, $sz)); $p += $sz; }
             $out[] = $fila;
         }
         $blk = $h['next'];
     }
+    fclose($fh);
     return [$out, $s['n']];
 }

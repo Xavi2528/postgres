@@ -205,8 +205,16 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['env_fer', 'env_baixar'], tru
 
 if ($api) {
     csrf_check();
-    @set_time_limit(300);
+    @set_time_limit(300); @ini_set('memory_limit', '512M');
     $a = (string)($_POST['a'] ?? '');
+    // 2.581: si el PHP s'atura de cop (memòria, temps), la pantalla diu el motiu i la taula, no «HTTP 500»
+    register_shutdown_function(function () {
+        $e = error_get_last(); if (!$e || !in_array($e['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR], true)) return;
+        $m = str_contains($e['message'], 'Allowed memory') ? t('El servidor s\'ha quedat sense memòria') : (str_contains($e['message'], 'Maximum execution') ? t('El servidor ha trigat massa') : t('Error del servidor'));
+        while (ob_get_level()) ob_end_clean();
+        if (!headers_sent()) { http_response_code(500); header('Content-Type: application/json; charset=utf-8'); }
+        echo json_encode(['error' => $m . ' · ' . basename((string)($_POST['f'] ?? $_POST['nom'] ?? '')) . ' (' . basename($e['file']) . ':' . $e['line'] . ')'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    });
     $nomP = basename((string)($_POST['nom'] ?? ''));
     if (!preg_match('/^[A-Za-z0-9_-]{1,80}\.MMM$/i', $nomP)) json_out(['error' => t('Nom de paquet no vàlid.')], 400);
     $ruta = $dir . '/' . $nomP; $carp = $dir . '/' . pathinfo($nomP, PATHINFO_FILENAME);
@@ -250,7 +258,7 @@ if ($api) {
             [$q, $cols, $pk, $auto, $doc, $dc] = $d;
             $des = (string)($_POST['des'] ?? ''); if ($des !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $des)) $des = '';
             $any = (int)($_POST['any'] ?? 0); if ($any < 1990 || $any > 2100) throw new RuntimeException(t('Posa l\'any del paquet.'));
-            $off = max(0, (int)($_POST['off'] ?? 0)); $tros = 4000;
+            $off = max(0, (int)($_POST['off'] ?? 0)); $tros = fw_px_tros($rf);   // 2.581: menys files de cop si la taula és ampla
             [$files, $total] = fw_px_files($rf, $off, $tros);
             $bons = [];
             foreach ($files as $fl) {
