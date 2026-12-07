@@ -924,10 +924,18 @@ async function oferOk(art, can) {
   }
   return !(j && j.oferta);   // sense connexió o un altre error: es deixa posar (en desar es torna a mirar)
 }
+// 4.25 (l'usuari: control d'encàrrecs per hores): fent un ENCÀRREC, un article fora d'hora que ja és a l'ordre de producció no entra al tiquet
+async function horesOk(art, can) {
+  const h = +((D.ench || {})[art] || 0); if (!(can > 0) || !encNou || !encNou.fec || !(h > 0)) return true;
+  const lim = new Date(encNou.fec + 'T00:00'); lim.setMinutes(-Math.round(h * 60)); if (new Date() <= lim) return true;
+  const j = await apiPost('enc_hores', {art: +art, fecha: encNou.fec});
+  if (j && j.tard) { toast('Fora d\'hora. ' + j.tard, 7000); return false; }
+  return true;   // sense connexió: en desar es torna a mirar
+}
 function addArt(art, btnTar, etq) {   // etq: la 1a línia del QR de l'etiqueta de l'Obrador (4.22), per no posar la mateixa dues vegades
   const A = D.arts[art]; if (!A) return;
   const tar = btnTar || tarifa;
-  const push = async (can, pre, man) => { if (!(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0, ...(etq ? {etq} : {})}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
+  const push = async (can, pre, man) => { if (!(await horesOk(art, can)) || !(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0, ...(etq ? {etq} : {})}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
   const precio = precioArt(art, tar) || 0;
   const b = buf === '-' ? '-1' : buf;
   if (A[2]) {                                  // precio libre: el importe se teclea

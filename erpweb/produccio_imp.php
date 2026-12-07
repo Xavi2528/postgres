@@ -16,6 +16,9 @@ if (($g['m'] ?? '') === 'ord') {
     $titol = t('Ordre de producció');
     $w = ['c.`any` = ?', 'c.alb_fec = ?']; $p = [(int)substr($des, 0, 4), $des];
     series_filtre($g, 'c.alb_serie', $w, $p);
+    // 2.576 (l'usuari: «productes que tenen activat producció i surten en albarans, excepte la sèrie F, que està reservada a fabricació»)
+    require_once __DIR__ . '/inc/enc_hores.php';
+    $w[] = "COALESCE(c.alb_serie, '') <> 'F'"; $w[] = enc_sql_produccio('ap');
     if (($g['gart'] ?? '') !== '') { $w[] = 'ap.art_gru = ?'; $p[] = (int)$g['gart']; }
     // 2.365: departament de l'obrador → surt a la capçalera de l'ordre i, si no s'ha triat obrador, posa el seu obrador
     // (2.366: els departaments no tenen grups d'article, no filtra articles)

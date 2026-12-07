@@ -309,11 +309,17 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 <section id="tp" class="pest" role="tabpanel" hidden><div class="dues"><div>
   <div class="fila"><?= f_chk('art_pts', 'PVP Lliure', $f) ?><?= f_chk('art_pes', 'Pes', $f) ?><?= f_chk('art_cdia', 'Stock Diari', $f) ?></div>
   <?= f_sel('art_tpv', 'Grup Caixa', $f, f_opciones('cen_t32cai')) ?>
-  <?= f_chk('art_ed', 'Encàrrecs control Fabricació Dies', $f) ?>
+  <?php // 2.576 (l'usuari: «es diu per hores»): control d'encàrrecs, inc/enc_hores.php ?>
+  <fieldset class="caixeta"><?= f_chk('art_ed', 'Control d\'encàrrecs per hores', $f) ?>
+  <?= f_num('art_ho', 'Hores abans del dia d\'entrega', $f, 6) ?><p class="mut" id="hoex" style="margin:4px 0 0"></p></fieldset>
   <fieldset class="radios"><legend><?= h(t('Fabricació')) ?></legend>
     <?php foreach (['art_e1' => 'Dilluns', 'art_e2' => 'Dimarts', 'art_e3' => 'Dimecres', 'art_e4' => 'Dijous', 'art_e5' => 'Divendres', 'art_e6' => 'Dissabte', 'art_e7' => 'Diumenge'] as $c => $t) echo f_chk($c, $t, $f); ?>
   </fieldset>
-  <?= f_num('art_ho', 'Hores fabricació', $f) ?>
+  <script>(function () { var c = document.getElementById('art_ed'), n = document.getElementById('art_ho'), o = document.getElementById('hoex'); if (!c || !n || !o) return;
+    var D = <?= json_encode(array_map('t', ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte']), JSON_UNESCAPED_UNICODE) ?>, T = <?= json_encode([t('Per a dimecres es pot encarregar fins'), t('a les'), t('Després, només si l\'article no és a l\'ordre de producció d\'aquell dia.'), t('Posa-hi les hores: sense hores no hi ha control.')], JSON_UNESCAPED_UNICODE) ?>;
+    function pinta() { var h = parseFloat(n.value.replace(',', '.')); if (!c.checked) { o.textContent = ''; return; } if (!(h > 0)) { o.textContent = T[3]; return; }
+      var d = new Date(2026, 6, 8, 0, 0); d.setMinutes(-Math.round(h * 60)); o.textContent = T[0] + ' ' + D[d.getDay()] + ' ' + T[1] + ' ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '. ' + T[2]; }   // 8/7/2026 = dimecres
+    c.addEventListener('change', pinta); n.addEventListener('input', pinta); pinta(); })();</script>
 </div><div>
   <?= f_txt('art_bmp', 'Imatge', $f, 50) ?>
   <?php $memo = (string)($f['art_memo'] ?? ''); $deRtf = $memo === '' && !$buida ? art_memo_antic((string)($f['art_tex'] ?? '')) : ''; ?>

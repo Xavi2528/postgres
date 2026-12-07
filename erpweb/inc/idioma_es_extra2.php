@@ -1397,4 +1397,9 @@ return [
     // 2.572 (nit.php)
     'Impressió d\'albarans' => 'Impresión de albaranes',
     'Cada línia és una impressió: tria el llistat i, a sota, els seus filtres. Surten en aquest ordre, i només les marcades. Les dates de dalt valen per a totes.' => 'Cada línea es una impresión: elige el listado y, debajo, sus filtros. Salen en este orden, y solo las marcadas. Las fechas de arriba valen para todas.',
+    // 2.576: control d'encàrrecs per hores
+    'Control d\'encàrrecs per hores' => 'Control de encargos por horas', 'Hores abans del dia d\'entrega' => 'Horas antes del día de entrega',
+    'Per a dimecres es pot encarregar fins' => 'Para el miércoles se puede encargar hasta el', 'a les' => 'a las', 'Posa-hi les hores: sense hores no hi ha control.' => 'Pon las horas: sin horas no hay control.',
+    'Després, només si l\'article no és a l\'ordre de producció d\'aquell dia.' => 'Después, solo si el artículo no está en la orden de producción de ese día.',
+    'Els articles marcats «Article de Producció» dels albarans d\'aquest dia (sense la sèrie F), sumats per l\'equivalent de producció: envasos, kg i unitats. En blanc = tots.' => 'Los artículos marcados «Artículo de Producción» de los albaranes de este día (sin la serie F), sumados por el equivalente de producción: envases, kg y unidades. En blanco = todos.',
 ];

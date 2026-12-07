@@ -27,7 +27,7 @@ if (in_array($_GET['m'] ?? '', ['', 'ord'], true)) {
    function filtra() { var v = o.value; Array.prototype.forEach.call(d.options, function (x) { if (!x.value) return; var ok = !v || x.dataset.ob === v; x.hidden = !ok; x.disabled = !ok; });
      if (d.selectedOptions[0] && d.selectedOptions[0].disabled) d.value = ''; }
    o.addEventListener('change', filtra); filtra(); })();</script>
- <p class="mut"><?= h(t('Els articles dels albarans d\'aquest dia, sumats per l\'equivalent de producció: envasos, kg i unitats. En blanc = tots.')) ?></p>
+ <p class="mut"><?= h(t('Els articles marcats «Article de Producció» dels albarans d\'aquest dia (sense la sèrie F), sumats per l\'equivalent de producció: envasos, kg i unitats. En blanc = tots.')) ?></p>
 </div>
 </form>
 <?php finestra_fi(); foot(); exit;

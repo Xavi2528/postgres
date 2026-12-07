@@ -8,6 +8,7 @@
 // encàrrec més de la botiga (t71enc / t71encl, tpv_nom 'WEB'): la caixa el recull, en fa el tiquet i passa pel control de diades.
 // En fer-lo a la web ja es mira que la diada / oferta no es passi del màxim (vendes + encàrrecs de totes les botigues).
 declare(strict_types=1);
+require_once __DIR__ . '/enc_hores.php';    // 2.576: control d'encàrrecs per hores (fitxa de l'article › Dades Caixa)
 require_once __DIR__ . '/artcontrol.php';   // 2.429: actl_albarans() (els albarans també compten al màxim)
 
 const BW_CONF_DEF = ['actiu' => '0', 'titol' => 'Encàrrecs', 'text' => '', 'bizum_tel' => '', 'bizum_nom' => '', 'hores' => '24', 'dies' => '30', 'tarifa' => '1', 'botigues' => '', 'hores_rec' => '', 'externes' => '', 'email_de' => '', 'smtp_host' => '', 'smtp_port' => '587', 'smtp_cta' => '', 'smtp_pw' => '', 'prova_a' => ''];
@@ -222,6 +223,7 @@ function bw_articles(string $f): array {
         if ($r['queden'] !== null) $r['queden'] = floor($r['queden']);
         $o[$art] = $r;
     }
+    foreach (enc_hores_tard(array_keys($o), $f) as $a => $_) if ($o[$a]['ok']) { $o[$a]['ok'] = false; $o[$a]['motiu'] = 'Fora d\'hora per a aquest dia'; }   // 2.576
     return $o;
 }
 /** Any de treball de la botiga (com la caixa: t52acc.em_any). */

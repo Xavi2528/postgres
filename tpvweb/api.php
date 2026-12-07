@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . '/inc/app.php'; require_login(true); require_once __DIR__ . '/inc/magatzem.php'; require_once __DIR__ . '/inc/ofertes.php';   // 3.13: ofertes (preu i quantitat màxima)
+require __DIR__ . '/inc/app.php'; require_login(true); require_once __DIR__ . '/inc/magatzem.php'; require_once __DIR__ . '/inc/ofertes.php'; require_once dirname(__DIR__) . '/erpweb/inc/enc_hores.php';   /* 4.25 */   // 3.13: ofertes (preu i quantitat màxima)
 $a = $_GET['a'] ?? '';
 
 /** Gestió → CAIXER/A → «PROVES: sense codi de treballador»: es fitxa sense demanar el codi. */
@@ -145,6 +145,7 @@ if ($a === 'caja') {
         'precios' => (object)$precios,
         'ofer'    => ofer_preus_caixa(),   // 3.13: preus d'oferta per dates (els encàrrecs, pel dia d'entrega)
         'packs'   => (object)ofer_packs($arts),   // 3.16: packs (Compost): el pack al seu preu + els seus articles a 0 €
+        'ench'    => (object)(($eb = enc_hores_base()) !== '' ? enc_hores_arts($eb) : []),   // 4.25: articles amb control d'encàrrecs per hores
         'oferc'   => ofer_controls_caixa(),       // 3.24: articles de diades / ofertes amb màxim: es mira en tocar-los
         // 3.05 (l'usuari): amb Control stock, els productes de FABRICACIÓ (fórmula a l'Oficina): si no n'hi ha, la caixa pregunta si es fabriquen
         'fab'     => (function () { try { require_once __DIR__ . '/inc/fab_auto.php'; return fabauto_arts(); } catch (Throwable $e) { return []; } })(),
@@ -975,6 +976,13 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // 3.24 (l'usuari: «la pregunta de seguretat i que no es pot vendre és en el moment que cliquem l'article per fer un encàrrec; ja no ha d'arribar
 // al tiquet»): en TOCAR un article de diada / oferta, la caixa pregunta si hi cap (amb el que ja porta el tiquet). Amb el codi d'un administrador, sí.
+// 4.25: en TOCAR un article fent un encàrrec, si ja és fora d'hora es mira si és a l'ordre de producció d'aquell dia
+if ($a === 'enc_hores' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true) ?: []; $f = (string)($in['fecha'] ?? '');
+    $tard = preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) && ($eb = enc_hores_base()) !== '' ? enc_hores_tard([(int)($in['art'] ?? 0)], $f, $eb) : [];
+    json_out(['ok' => 1, 'tard' => implode('', $tard)]);
+}
 if ($a === 'ofer_mira' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -1263,6 +1271,8 @@ function enc_notas_guardar(int $doc, array $notas): void {
     enc_notas_borrar($doc);
     foreach ($notas as $num => $t) if ($t !== '') ex('INSERT INTO tpw_encnotes (tienda, `any`, tpv_doc, tpv_num, nota) VALUES (COALESCE(@tienda, 0), COALESCE(@any, 0),?,?,?)', [$doc, $num, $t]);
 }
+/** 4.25: base de l'empresa amb punt per al control per hores ('' = botiga que no treballa a la base de l'Oficina: sense control). */
+function enc_hores_base(): string { $b = directa_oficina() ? base_empresa() : ''; return $b === '' ? '' : '`' . $b . '`.'; }
 if ($a === 'enc_ver') {
     $d = (int)($_GET['doc'] ?? 0);
     $e = q1("SELECT e.tpv_doc, e.tpv_cli, e.tpv_nomc, e.tpv_efe, e.tpv_tel, e.tpv_fec, e.tpv_hor, e.tpv_tic, e.tpv_per, e.tpv_ob, " . ENC_DES . ", " . ENC_OBS . " obs FROM t71enc e WHERE e.tpv_doc = ?", [$d]);
@@ -1291,7 +1301,7 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $ob = !empty($in['ob']) ? 1 : 0; $dia = !empty($in['imp']) ? 'S' : 'N';     // TPV_OB = imprimir obrador, TPV_DIA 'S' = imprimir al grabar (tpvwin)
     $mod = null;
     if (!empty($in['doc'])) {                                                 // MODIFICAR: el encargo ya existe y sigue pendiente
-        $mod = q1('SELECT tpv_doc, tpv_efe, tpv_tic FROM t71enc WHERE tpv_doc = ?', [(int)$in['doc']]);
+        $mod = q1('SELECT tpv_doc, tpv_efe, tpv_tic, tpv_fec FROM t71enc WHERE tpv_doc = ?', [(int)$in['doc']]);
         if (!$mod || trim((string)$mod['tpv_tic']) !== '') json_out(['error' => 'Aquest encàrrec ja està servit o anul·lat.'], 409);
         $in['acuenta'] = 0;                                                   // lo entregado a cuenta no cambia
     }
@@ -1304,6 +1314,14 @@ if ($a === 'enc_guardar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$art || $can <= 0 || $can > 9999 || $pre < 0) json_out(['error' => 'Línea ' . ($i + 1) . ' no válida.'], 400);
         $po = ofer_preu((int)$art['art_cod'], $fecha, max(1, (int)($l['tar'] ?? 1))); if ($po !== null) $pre = round($po, 4);   // 3.13/3.18: preu de l'oferta del dia d'entrega (el de l'article mare)
         $imp = round($can * $pre, 2); $tot += $imp; $ls[] = [$art, $can, $pre, $imp, (string)max(1, (int)($l['tar'] ?? 1))];
+    }
+    // 4.25: CONTROL PER HORES (erpweb/inc/enc_hores.php). En modificar sense canviar el dia, només els articles nous o amb més quantitat
+    if (($eb = enc_hores_base()) !== '') {
+        $mes = []; foreach ($ls as $x) $mes[(int)$x[0]['art_cod']] = ($mes[(int)$x[0]['art_cod']] ?? 0) + $x[1];
+        if ($mod && substr((string)$mod['tpv_fec'], 0, 10) === $fecha)
+            foreach (q('SELECT tpv_art, SUM(tpv_can) n FROM t71encl WHERE tpv_doc = ? GROUP BY tpv_art', [(int)$mod['tpv_doc']]) as $x)
+                if (isset($mes[(int)$x['tpv_art']]) && $mes[(int)$x['tpv_art']] <= (float)$x['n'] + 0.0005) unset($mes[(int)$x['tpv_art']]);
+        if ($tard = enc_hores_tard(array_keys($mes), $fecha, $eb)) json_out(['error' => 'Fora d\'hora. ' . implode(' · ', $tard) . '.'], 409);
     }
     // 3.13: DIADES / OFERTES: encàrrecs (pel dia d'entrega) + vendes no poden passar de la quantitat màxima
     ofer_comprova(array_map(fn($x) => [(int)$x[0]['art_cod'], $x[1]], $ls), $fecha, (string)($in['clave_ofer'] ?? ''), $mod ? (int)$mod['tpv_doc'] : null);
