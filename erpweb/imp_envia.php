@@ -43,7 +43,7 @@ try {
         foreach (imp_agents_de_ter(imp_agents(), $ter, $as ? [(int)$as['agent']] : []) as $id => $ag) $l[] =['ag' => $id, 'pc' => (string)$ag['nom'], 'con' => imp_connectat($ag['vist']) ? 1 : 0, 'imps' => array_values(array_map('strval', $ag['llista']))];
         json_out(['agents' => $l, 'def' => $as ? ['ag' => (int)$as['agent'], 'imp' => (string)$as['imp']] : null]);
     }
-    if ($a === 'envia' && (int)($_POST['ag'] ?? 0) > 0) {
+    if (($a === 'envia' || $a === 'fet') && (int)($_POST['ag'] ?? 0) > 0) {   // 2.568: «fet» també, perquè quedi apuntada la impressora triada
         $ags = imp_agents_de_ter(imp_agents(), $ter, $as ? [(int)$as['agent']] : []); $ag = $ags[(int)$_POST['ag']] ?? null;   // 2.465
         $impT = (string)($_POST['impr'] ?? '');   // 2.548: havia quedat dins del comentari i triar una altra impressora no anava
         if (!$ag || !in_array($impT, array_map('strval', $ag['llista']), true)) json_out(['error' => t('Aquesta impressora ja no hi és.')]);

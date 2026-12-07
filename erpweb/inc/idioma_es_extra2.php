@@ -1382,4 +1382,9 @@ return [
     'Impressió cancel·lada.' => 'Impresión cancelada.',
     'La sessió ha caducat: torna a entrar.' => 'La sesión ha caducado: vuelve a entrar.',
     'Ja s\'ha imprès amb aquestes dates:' => 'Ya se ha impreso con estas fechas:',
+    // 2.568: una impressora per línia (nit.php)
+    'La de sempre' => 'La de siempre',
+    'no és d\'aquest ordinador' => 'no es de este ordenador',
+    'Aquesta impressora no és d\'aquest ordinador: tria\'n una altra a la línia.' => 'Esta impresora no es de este ordenador: elige otra en la línea.',
+    'Cada línia pot anar a una impressora diferent de les d\'aquest ordinador. «La de sempre» = la d\'Albarans o la de Llistats (Utilitats › Impressores); si no n\'hi ha cap d\'assignada, surt la finestra del navegador.' => 'Cada línea puede ir a una impresora diferente de las de este ordenador. «La de siempre» = la de Albaranes o la de Listados (Utilidades › Impresoras); si no hay ninguna asignada, sale la ventana del navegador.',
 ];

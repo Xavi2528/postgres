@@ -150,7 +150,7 @@
       avis(w, '🖨️ ' + on + '...');
       return exe().imprimir({ imp: m.imp, mode: m.mode === 'T' ? 'T' : 'G', html: hh, text: tt, copies: +m.copies || 1, calaix: +m.calaix ? 1 : 0, doble: +m.doble ? 1 : 0 }).then(function (r) {
         var err = r && r.ok ? '' : (r && r.error) || 'error';
-        var fd = new FormData(); fd.append('a', 'fet'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('qui', dependenta(w)); fd.append('error', err);
+        var fd = new FormData(); fd.append('a', 'fet'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('qui', dependenta(w)); fd.append('error', err); if (m.ag) { fd.append('ag', m.ag); fd.append('impr', m.imp); }
         fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
         if (err) { dalt.__f360darrer = null; avis(w, '✗ ' + on + ': ' + err + ' · ho provo pel servidor', true, 6000); return false; }
         avis(w, '✔ Imprès a ' + on, false, 2500); return true;
@@ -281,14 +281,15 @@
   };
   // ---- 2.567 Impressió de la nit (nit.php): prepara(url, doc, textos «sense dades») carrega el document en un marc amagat i diu quants fulls té;
   // envia() l'imprimeix i NO acaba fins que la impressora ha contestat: {estat: F imprès · N finestra del navegador · P encara no ha contestat · E error, on, error}
-  function prepara(url, doc, buits) {
+  function prepara(url, doc, buits, tria) {   // 2.568: tria = {ag, imp, pc, con}: una altra impressora que la del document
     delete cache[doc];   // l'ordinador de la impressora es pot haver engegat després d'obrir la pantalla
     return Promise.all([mira(doc), new Promise(function (resol) {
       var f = document.createElement('iframe'), tmr = setTimeout(function () { resol([f, false]); }, 120000); f.dataset.f360ocult = '1'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
       f.style.cssText = 'position:fixed;left:-10000px;top:0;width:820px;height:1160px;border:0;opacity:0;pointer-events:none';
       f.addEventListener('load', function () { clearTimeout(tmr); resol([f, true]); }); f.src = url; document.body.appendChild(f);
     })]).then(function (x) {
-      var m = x[0] || {}, f = x[1][0], w = f.contentWindow, r = { estat: 'error', txt: 'Error', fulls: 0, albarans: 0, treu: function () { f.remove(); }, impr: m.imp ? m.imp + (m.pc ? ' (' + m.pc + ')' : '') : '', copies: Math.max(1, +m.copies || 1) };
+      var m = x[0] || {}; if (tria && !(m.imp === tria.imp && m.pc === tria.pc)) m = { imp: tria.imp, pc: tria.pc, connectat: tria.con, mode: 'G', copies: 1, calaix: 0, doble: 0, empresa: m.empresa, ter: m.ter, ter_nom: m.ter_nom, ag: tria.ag };
+      var f = x[1][0], w = f.contentWindow, r = { estat: 'error', txt: 'Error', fulls: 0, albarans: 0, treu: function () { f.remove(); }, impr: m.imp ? m.imp + (m.pc ? ' (' + m.pc + ')' : '') : '', copies: Math.max(1, +m.copies || 1) };
       if (!x[1][1]) { r.txt = '⏳ ' + url.split('?')[0]; return r; }
       try {
         var d = w.document, t = (d.body && d.body.innerText || '').trim();
@@ -311,7 +312,7 @@
     return local(w, doc, m).then(function (fet) {
       if (fet) return { estat: 'F', on: on };
       if (!+m.connectat) return { estat: 'E', on: on, error: (document.documentElement.lang === 'es' ? 'el ordenador de la impresora no está conectado' : 'l\'ordinador de la impressora no està connectat') };
-      var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('html', html(w)); fd.append('text', text(w)); fd.append('qui', '');
+      var fd = new FormData(); fd.append('a', 'envia'); fd.append('doc', doc); fd.append('titol', w.document.title || ''); fd.append('html', html(w)); fd.append('text', text(w)); fd.append('qui', ''); if (m.ag) { fd.append('ag', m.ag); fd.append('impr', m.imp); }
       return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
         if (!r.ok) return { estat: 'E', on: on, error: r.error || 'error' };
         return new Promise(function (ok) { var n = 0; (function torna() {

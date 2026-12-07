@@ -13,6 +13,21 @@
     // l'ordre de la pantalla és el que es desa: els noms es tornen a numerar
     [].forEach.call(cont.children, function (f, i) { f.querySelectorAll('[name^="l["]').forEach(function (c) { c.name = c.name.replace(/^l\[[^\]]*\]/, 'l[' + i + ']'); }); });
   }
+  // 2.568: les impressores d'aquest ordinador (imp_envia.php?a=llista, per document) al desplegable de cada línia
+  var LL = {}, docL = function (f) { return val(f, 'tipus') === 'alb' ? 'ofi_albara' : 'ofi_llistat'; };
+  function impressores(f) {
+    var d = LL[docL(f)], s = camp(f, 'impr'), v = s.value, hi = !v, nomV = s.selectedOptions[0] ? s.selectedOptions[0].dataset.n || s.selectedOptions[0].textContent : ''; if (!d) return;
+    s.textContent = ''; s.add(new Option(T.sempre + (d.def ? ' (' + d.def.imp + ')' : ' (' + T.sensimp + ')'), ''));
+    d.agents.forEach(function (a) { if (!a.imps.length) return; var g = document.createElement('optgroup'); g.label = a.pc; a.imps.forEach(function (i) { var o = new Option(i, a.ag + '|' + i); o.dataset.n = i; if (o.value === v) hi = true; g.appendChild(o); }); s.appendChild(g); });
+    if (!hi) { var o = new Option(nomV + ' (' + T.noes + ')', v); o.dataset.n = nomV; s.add(o); }
+    s.value = v;
+  }
+  function carrega(doc) { return fetch('imp_envia.php?a=llista&doc=' + doc, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { LL[doc] = { agents: d && d.agents || [], def: d && d.def || null }; }).catch(function () {}); }
+  /** La impressora triada: null = la de sempre; false = no és d'aquest ordinador. */
+  function triada(f) {
+    var v = val(f, 'impr'); if (!v) return null; var r = false, d = LL[docL(f)];
+    (d ? d.agents : []).forEach(function (a) { a.imps.forEach(function (i) { if (a.ag + '|' + i === v) r = { ag: a.ag, imp: i, pc: a.pc, con: a.con }; }); }); return r;
+  }
   function dies() {
     var a = fm.elements.des.value, b = fm.elements.fin.value || a, o = []; if (!/^\d{4}-\d\d-\d\d$/.test(a) || !/^\d{4}-\d\d-\d\d$/.test(b) || a > b) return null;
     for (var d = new Date(a + 'T12:00:00Z'); o.length < 8; d.setUTCDate(d.getUTCDate() + 1)) { var s = d.toISOString().slice(0, 10); if (s > b) break; o.push(s); }
@@ -45,11 +60,13 @@
     ocupat = true; fm.querySelectorAll('button,input,select').forEach(function (b) { b.dataset.abans = b.disabled ? '1' : ''; b.disabled = true; }); window.addEventListener('beforeunload', avisa);
     var feina = [], mal = 0, fets = [], resum = [], fulls = 0;
     try {
+      await Promise.all(['ofi_albara', 'ofi_llistat'].map(carrega));   // ara mateix: l'ordinador pot haver-se connectat després
       // 1. preparar-ho tot (marcs amagats) i comptar els fulls
       for (const f of llista) {
         diu(f, 'ara', T.prep); estat.textContent = T.prep + ' ' + nom(f); var L = { f: f, docs: [], n: 0, err: '', avis: '', imp: {} }; feina.push(L);
-        for (const u of adreces(f, ds)) {
-          var p = await window.F360imp.prepara(u, val(f, 'tipus') === 'alb' ? 'ofi_albara' : 'ofi_llistat', BUIT);
+        var tr = triada(f); if (tr === false) L.err = T.triaun;
+        if (!L.err) for (const u of adreces(f, ds)) {
+          var p = await window.F360imp.prepara(u, docL(f), BUIT, tr);
           if (p.estat === 'buit') { p.treu(); continue; }
           if (p.estat !== 'be') { L.err = p.estat === 'entra' ? T.entra : p.txt; p.treu(); break; }
           var c = p.impr ? p.copies : 1; L.docs.push(p); L.n += p.fulls * c; L.imp[p.impr || T.sensimp] = 1;
@@ -85,7 +102,7 @@
   }
   function avisa(e) { e.preventDefault(); e.returnValue = ''; }
   document.getElementById('btot').addEventListener('click', function () { imprimeix(files().filter(function (f) { return camp(f, 'actiu').checked; })); });
-  document.getElementById('bnova').addEventListener('click', function () { var d = document.createElement('div'); d.innerHTML = document.getElementById('tnova').innerHTML.replace(/__N__/g, nNova++); cont.appendChild(d.firstElementChild); canvi = true; pinta(); camp(cont.lastElementChild, 'nom').focus(); });
+  document.getElementById('bnova').addEventListener('click', function () { var d = document.createElement('div'); d.innerHTML = document.getElementById('tnova').innerHTML.replace(/__N__/g, nNova++); cont.appendChild(d.firstElementChild); impressores(cont.lastElementChild); canvi = true; pinta(); camp(cont.lastElementChild, 'nom').focus(); });
   cont.addEventListener('click', function (ev) {
     var b = ev.target.closest('button[data-a]'); if (!b || ocupat) return; var f = b.closest('.nl'), l = files(), i = l.indexOf(f), a = b.dataset.a;
     if (a === 'puja' && i > 0) cont.insertBefore(f, l[i - 1]); else if (a === 'baixa' && i < l.length - 1) cont.insertBefore(l[i + 1], f);
@@ -95,7 +112,7 @@
     else return;
     canvi = true; pinta();
   });
-  fm.addEventListener('change', function (ev) { if (/^l\[/.test(ev.target.name || '')) { canvi = true; pinta(); } });
+  fm.addEventListener('change', function (ev) { if (/^l\[/.test(ev.target.name || '')) { canvi = true; if (/\[tipus\]$/.test(ev.target.name)) impressores(ev.target.closest('.nl')); pinta(); } });
   fm.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault(); });   // un Intro no desa ni imprimeix
   document.querySelectorAll('.finestra .fexit, .finestra .ftancar, .finestra .feines a[href="inici.php"]').forEach(function (n) {
     var a = n.closest('a'); if (!a || a.dataset.nit) return; a.dataset.nit = '1';
@@ -103,4 +120,5 @@
   });
   document.getElementById('infb').addEventListener('click', function (e) { e.preventDefault(); var p = document.getElementById('infp'); p.hidden = !p.hidden; });
   pinta();
+  Promise.all(['ofi_albara', 'ofi_llistat'].map(carrega)).then(function () { files().forEach(impressores); });
 })();
