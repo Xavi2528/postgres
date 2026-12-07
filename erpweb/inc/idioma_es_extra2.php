@@ -1412,4 +1412,10 @@ return [
     'En blanc: 5 % del total i 2 % de la botiga. Amb 0, s\'ha de confirmar sempre.' => 'En blanco: 5 % del total y 2 % de la tienda. Con 0, hay que confirmarlo siempre.',
     'Els articles d\'una Diada (Compost Caixa) van per la quantitat de la Diada, no per aquests %.' => 'Los artículos de una Diada (Compuesto Caja) van por la cantidad de la Diada, no por estos %.',
     'Línia d\'encàrrec' => 'Línea de encargo',
+    // 2.582: canviar el número de l'empresa
+    'Canviar el número' => 'Cambiar el número',
+    'Número nou' => 'Número nuevo',
+    'Les dades no es toquen: només canvia el número. Les fotos i els PDF antics de la carpeta del servidor no es mouen.' => 'Los datos no se tocan: solo cambia el número. Las fotos y los PDF antiguos de la carpeta del servidor no se mueven.',
+    'El número d\'empresa ha de ser de l\'1 al 999.' => 'El número de empresa tiene que ser del 1 al 999.',
+    'Ja hi ha una empresa amb aquest número.' => 'Ya hay una empresa con ese número.',
 ];

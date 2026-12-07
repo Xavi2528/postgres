@@ -1660,6 +1660,7 @@ if (in_array($a, ['com', 'com_guardar'], true)) {
         $pd = pdo_mysql($B); prv_taules($pd); comt_taula($pd);
         if ($a === 'com') {
             $fc = dirname(__DIR__) . '/erpweb/config.local.php'; $emp = is_file($fc) ? (string)(((array)(include $fc))['empresa'] ?? '1') : '1';   // l'empresa de l'Oficina (mesos de la proposta)
+            if (!q1("SELECT 1 x FROM `$B`.empresa WHERE em_cod = ? LIMIT 1", [$emp])) $emp = (string)(empresa_oficina()['em_cod'] ?? $emp);   // 4.27: si a l'Oficina li han canviat el numero
             json_out(prv_carregar($pd, $emp, $tie, $fec, $via, $tip) + ['eq' => (object)prv_equiv($pd)]);
         }
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'POST'], 405);

@@ -90,6 +90,43 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['esborrar'])) 
         $msg = 'Empresa esborrada de la llista.'; $emp = (string)empresa_actual();
     } catch (Throwable $e) { error_log('erpweb empresa esborrar: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
 }
+// 2.582 (07/12/2026, l'usuari: «tengo de ponerle la empresa 8, me he equivocado»): canviar el número d'una empresa (tots els anys), amb la llave
+// maestra. També on està apuntat: terminals, botigues (Empresa Facwin), empreses dels treballadors, telèfons i documents de la base. Les carpetes
+// del servidor (fotos, PDF d'abans) NO es mouen: les poden fer servir altres webs del mateix servidor.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['renumero'])) {
+    csrf_check();
+    try {
+        if (freno_bloqueado('mestra')) throw new RuntimeException('Massa intents. Torna-ho a provar d\'aquí a 15 minuts.');
+        if (!es_maestra((string)($_POST['clau_mestra'] ?? ''))) { freno_fallo('mestra'); throw new RuntimeException('La llave maestra no és correcta.'); }
+        freno_ok('mestra');
+        $nouN = trim((string)$_POST['renumero']);
+        if (!preg_match('/^[1-9]\d{0,2}$/', $nouN)) throw new RuntimeException('El número d\'empresa ha de ser de l\'1 al 999.');
+        if (!q1('SELECT 1 x FROM empresa WHERE em_cod = ? LIMIT 1', [$emp])) throw new RuntimeException('Aquesta empresa no existeix.');
+        if (q1('SELECT 1 x FROM empresa WHERE em_cod = ? LIMIT 1', [$nouN])) throw new RuntimeException('Ja hi ha una empresa amb aquest número.');
+        $sola = (int)(q1('SELECT COUNT(DISTINCT em_cod) n FROM empresa')['n'] ?? 0) === 1;
+        treb_taula();   // abans de la transacció (pot crear columnes)
+        // taula o columna que aquesta base encara no té: no hi ha res a canviar
+        $exT = function (string $sql, array $p): void { try { ex($sql, $p); } catch (PDOException $x) { if (!in_array((int)($x->errorInfo[1] ?? 0), [1146, 1054], true)) throw $x; } };
+        db()->beginTransaction();
+        try {
+            ex('UPDATE empresa SET em_cod = ? WHERE em_cod = ?', [$nouN, $emp]);
+            $exT('UPDATE terminal SET em_emp = ? WHERE TRIM(em_emp) = ?', [$nouN, $emp]);
+            $exT('UPDATE terminal_sol SET emp = ? WHERE TRIM(emp) = ?', [$nouN, $emp]);
+            $exT('UPDATE t49ten SET em_emp = ? WHERE TRIM(em_emp) = ?' . ($sola ? " OR TRIM(COALESCE(em_emp, '')) = ''" : ''), [$nouN, $emp]);
+            $exT('UPDATE avisot SET g_emp = ? WHERE g_emp = ?', [(int)$nouN, (int)$emp]);
+            $exT('UPDATE doc_pdf SET emp = ? WHERE emp = ?', [$nouN, $emp]);
+            foreach (q("SELECT g_cod, g_emps FROM trabajo WHERE COALESCE(g_emps, '') <> ''") as $r) {
+                $l = emps_llista((string)$r['g_emps']); if (!in_array((string)$emp, $l, true)) continue;
+                ex('UPDATE trabajo SET g_emps = ? WHERE g_cod = ?', [implode(',', array_map(fn($x) => (string)$x === (string)$emp ? $nouN : $x, $l)), $r['g_cod']]);
+            }
+            db()->commit();
+        } catch (Throwable $x) { if (db()->inTransaction()) db()->rollBack(); throw $x; }
+        registre('empresa_numero', $emp . ' -> ' . $nouN);
+        if ((string)empresa_actual() === (string)$emp) $_SESSION['emp'] = $nouN;
+        unset($_SESSION['emps'], $_SESSION['emps_vist']);
+        echo '<!doctype html><script>(window.top || window).location.href = "index.php?p=empresa.php";</script>'; exit;   // tota l'Oficina, amb el número nou a dalt
+    } catch (Throwable $e) { error_log('erpweb empresa numero: ' . $e->getMessage()); $err = $e instanceof PDOException ? 'Error de la base de dades (detall al registre del servidor).' : $e->getMessage(); }
+}
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['triar'])) {   // Seleccionar: treballar amb aquesta empresa i any
     csrf_check();
     $anysE = anys_empresa($emp); if (!$anysE) { header('Location: empresa.php'); exit; }
@@ -200,7 +237,7 @@ finestra('Empresa', 'clients', [
 <?php if (!$f): ?><p class="err">No hi ha fitxa per a l'empresa <?= h($emp) ?>.</p><?php else: ?>
 <?php // com la fitxa de FACWIN: a l'esquerra les dades, a la dreta Any, Idioma, C.Postal (fila de Població) i Fax (fila de Telèfon) ?>
 <div class="dades emp">
-  <label class="c"><span><?= h(t('Codi')) ?></span><input value="<?= h($f['em_cod']) ?>" readonly tabindex="-1" style="width:5ch"></label>
+  <label class="c"><span><?= h(t('Codi')) ?></span><span><input value="<?= h($f['em_cod']) ?>" readonly tabindex="-1" style="width:5ch"> <button type="button" id="bnumero" style="color:#000;background:#fde9c8;border:1px solid #8b5a1f;border-radius:6px;padding:3px 10px;cursor:pointer">✏ <?= h(t('Canviar el número')) ?></button></span></label>
   <label class="c r"><span><?= h(t('Any')) ?></span><select style="width:9ch" onchange="location='empresa.php?e=<?= h(rawurlencode($emp)) ?>&a='+this.value"><?php foreach ($anys as $a) echo '<option' . ($a === $any ? ' selected' : '') . '>' . $a . '</option>'; ?></select></label>
   <?= txt('em_nom', 'Empresa', $f, 32) ?>
   <fieldset class="idioma r2"><legend><?= h(t('Idioma')) ?></legend>
@@ -306,4 +343,18 @@ finestra('Empresa', 'clients', [
 })();</script>
 <?php endif; ?>
 </form>
+<?php if ($f): // 2.582: canviar el número de l'empresa ?>
+<dialog id="dnumero" class="dpregunta"><form method="post" action="empresa.php?<?= h($qs) ?>&amp;fitxa=1" autocomplete="off">
+ <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+ <p><b><?= h(t('Canviar el número')) ?>: <?= h($f['em_cod'] . ' - ' . ($f['em_nom'] ?? '')) ?></b></p>
+ <p><label><?= h(t('Número nou')) ?> <input name="renumero" inputmode="numeric" maxlength="3" required pattern="[1-9][0-9]{0,2}" style="width:6ch"></label></p>
+ <p><label><?= h(t('Llave maestra')) ?> <input type="text" class="pwd" name="clau_mestra" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label></p>
+ <p class="mut" style="font-size:13px"><?= h(t('Les dades no es toquen: només canvia el número. Les fotos i els PDF antics de la carpeta del servidor no es mouen.')) ?></p>
+ <div class="botons"><button type="submit" style="color:#000;background:#d8f0d8;border:1px solid #2e7d32"><?= h(t('Canviar')) ?></button> <button type="button" class="sec" id="dnumerono" style="color:#000"><?= h(t('Cancel·lar')) ?></button></div>
+</form></dialog>
+<script>(function () { var d = document.getElementById('dnumero');
+  document.getElementById('bnumero').addEventListener('click', function (e) { e.preventDefault(); d.showModal(); d.querySelector('[name=renumero]').focus(); });
+  document.getElementById('dnumerono').addEventListener('click', function () { d.close(); });
+})();</script>
+<?php endif; ?>
 <?php finestra_fi(); foot();
