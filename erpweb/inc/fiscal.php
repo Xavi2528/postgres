@@ -5,6 +5,23 @@
 //   'aeat_certs' => ['1' => ['fitxer' => '/ruta/fora/de/la/web/certificat.pem', 'clau' => '...']]   (1 = codi de l'empresa)
 declare(strict_types=1);
 
+// 2.566 (l'usuari: «hasta agosto de 2028 no se tendría de activar, poner un aviso de vigilancia»). Nota de l'AEAT del 25/11/2026 (RDL 43/2026): abans del 06/10/2028.
+// Si la llei canvia la data, només s'han de canviar aquestes dues línies.
+const VF_AVISA = '2028-08-01';
+const VF_LIMIT = '2028-10-06';
+/** Vigilància de VeriFactu: '' = res a avisar (ja funciona, o l'empresa és al SII) · 'aviat' = encara no toca · 'ara' = s'ha d'activar · 'tard' = ha passat la data. */
+function fiscal_vigila(array $e, ?string $avui = null): string {
+    require_once __DIR__ . '/verifactu.php'; $avui ??= date('Y-m-d');
+    if (!empty($e['em_sii']) || vf_actiu($e['em_verif'] ?? 0)) return '';
+    return $avui < VF_AVISA ? 'aviat' : ($avui < VF_LIMIT ? 'ara' : 'tard');
+}
+function fiscal_vigila_text(string $v): string {
+    $l = date('d/m/Y', (int)strtotime(VF_LIMIT));
+    return match ($v) { 'aviat' => sprintf(t('No l\'activis encara: fins al %s no cal. El programa avisarà en entrar a l\'Oficina. Data límit: abans del %s.'), date('d/m/Y', (int)strtotime(VF_AVISA)), $l),
+        'ara' => sprintf(t('VeriFactu ha de funcionar abans del %s. Confirma la data amb el gestor i mira Empresa › Impostos.'), $l),
+        'tard' => sprintf(t('VeriFactu havia de funcionar abans del %s i encara no està en marxa. Parla amb el gestor i mira Empresa › Impostos.'), $l), default => '' };
+}
+
 /** Columnes de la fitxa. FORA de cap transacció. */
 function fiscal_taula(): void {
     static $fet = false; if ($fet) return; $fet = true;

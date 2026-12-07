@@ -1343,4 +1343,8 @@ return [
     'Enviar a Hisenda' => 'Enviar a Hacienda',
     'Enviar a proves' => 'Enviar a pruebas',
     'No hi ha cap document entre aquestes dates.' => 'No hay ningún documento entre estas fechas.',
+    // 2.566: vigilància de VeriFactu (inc/fiscal.php)
+    'No l\'activis encara: fins al %s no cal. El programa avisarà en entrar a l\'Oficina. Data límit: abans del %s.' => 'No lo actives todavía: hasta el %s no hace falta. El programa avisará al entrar en la Oficina. Fecha límite: antes del %s.',
+    'VeriFactu ha de funcionar abans del %s. Confirma la data amb el gestor i mira Empresa › Impostos.' => 'VeriFactu tiene que funcionar antes del %s. Confirma la fecha con el gestor y mira Empresa › Impuestos.',
+    'VeriFactu havia de funcionar abans del %s i encara no està en marxa. Parla amb el gestor i mira Empresa › Impostos.' => 'VeriFactu tenía que funcionar antes del %s y todavía no está en marcha. Habla con el gestor y mira Empresa › Impuestos.',
 ];

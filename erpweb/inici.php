@@ -28,6 +28,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') === '
     if (empty($_SESSION['avis_incid'])) { $_SESSION['avis_incid'] = 1; require_once __DIR__ . '/inc/compres.php';
         if (($ni = compra_incid_compte()) > 0): ?><div class="benvinguda avisincid"><p class="err"><?= h(t('Tens TARIFES DE VENDA fora de marge comercial, ves a Magatzem,Incidències !!')) ?></p>
         <p><a class="bcopia" href="incidencies.php"><?= icona_f('compra', 16) ?> <?= h(t('Incidències Articles Compra')) ?> (<?= $ni ?>)</a></p></div><?php endif; }
+    // 2.566 (l'usuari: «aviso de vigilancia»): VeriFactu, a partir de l'agost de 2028 i fins que funcioni (una vegada per sessió i empresa)
+    if (empty($_SESSION['avis_vf'][empresa_actual()]) && pot_entrar('empresa.php')) { $_SESSION['avis_vf'][empresa_actual()] = 1; require_once __DIR__ . '/inc/fiscal.php';
+        if (in_array($vig = fiscal_vigila($f), ['ara', 'tard'], true)): ?><div class="benvinguda avisincid"><p class="err">⏰ <?= h(fiscal_vigila_text($vig)) ?></p>
+        <p><a class="bcopia" href="empresa.php?fitxa=1"><?= h(t('Empresa')) ?></a></p></div><?php endif; }
     // 2.99 (l'usuari): «només ha d'avisar el dia que compleix i preguntar si ja s'ha fet, sí o no, i passa al següent any»
     // (una vegada per sessió; amb «No» es tornarà a preguntar la propera vegada que s'entri)
     if ($msgSeg !== '') echo '<div class="benvinguda"><p class="okmsg">' . h($msgSeg) . '</p></div>';
