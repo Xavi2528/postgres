@@ -15,7 +15,7 @@ function vf_num_tic(int $tie, int $any, int $z, int $doc): string { return "T$ti
 function vf_ences(PDO $pd, string $B, string $emp, string $lloc, string $versio): ?array {
     if (!VF_DISPONIBLE) return null;
     $b = $B !== '' ? "`$B`." : '';
-    $e = vf_q($pd, "SELECT em_nom, em_tit, em_dni, em_verif FROM {$b}empresa WHERE em_cod = ? ORDER BY CAST(em_any AS UNSIGNED) DESC LIMIT 1", [$emp])[0] ?? null;
+    $e = vf_q($pd, "SELECT * FROM {$b}empresa WHERE em_cod = ? ORDER BY CAST(em_any AS UNSIGNED) DESC LIMIT 1", [$emp])[0] ?? null;
     if (!$e || !vf_actiu($e['em_verif'])) return null;
     vf_base($B); vf_taules($pd);
     $c = array_column(vf_q($pd, 'SELECT k, v FROM {vf_conf}'), 'v', 'k');
@@ -23,7 +23,7 @@ function vf_ences(PDO $pd, string $B, string $emp, string $lloc, string $versio)
 }
 /** $c (taula vf_conf): prod_nom i prod_nif (productor del programa), inst (codi únic d'aquesta empresa al servidor), entorn (P proves · R real). */
 function vf_context(array $e, array $c, string $lloc, string $versio): array {
-    return ['entorn' => ($c['entorn'] ?? 'P') === 'R' ? 'R' : 'P', 'nif' => vf_nif((string)$e['em_dni']), 'nom' => vf_text((string)($e['em_tit'] ?: $e['em_nom']), 120, 'el titular de l\'empresa'),
+    return ['entorn' => ($c['entorn'] ?? 'P') === 'R' ? 'R' : 'P', 'nif' => vf_nif((string)$e['em_dni']), 'nom' => vf_text((string)(($e['em_raz'] ?? '') ?: ($e['em_tit'] ?: $e['em_nom'])), 120, 'el titular de l\'empresa'),
             'sistema' => vf_sistema(['nom' => $c['prod_nom'] ?? '', 'nif' => $c['prod_nif'] ?? '', 'programa' => 'fleca360', 'id' => 'F3', 'versio' => $versio,
                                      'inst' => vf_text((string)($c['inst'] ?? ''), 80, 'el codi d\'instal·lació') . '-' . $lloc, 'multi' => !empty($c['multi'])])];
 }

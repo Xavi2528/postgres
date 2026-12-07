@@ -16,7 +16,7 @@ const CAMPS = [
     'em_calen' => ['l', [0, 1, 2, 3]],   // 2.455: estil del calendari de les dates (calendari_estil(), erp.js)
     // Comptabilitat
     'g_fei' => ['d'], 'g_fef' => ['d'], 'g_fec' => ['d'], 'g_apua' => ['n'], 'em_cta' => ['t', 10], 'em_cen' => ['b'], 'em_pdf' => ['t', 60], 'em_caja' => ['b'],
-    'em_verif' => ['l', [0, 1]],   // VeriFactu (21/11/2026): 0 = no obligats, el programa no envia res a Hisenda (el que va dir l'usuari)
+    // 2.565: em_verif (VeriFactu) i em_sii ja no es desen aquí: carpeta Impostos (impostos.php), amb la llave maestra
     // TPV
     'em_pre' => ['b'], 'em_dev' => ['b'], 'em_fac' => ['b'], 'em_com' => ['b'], 'em_real' => ['b'], 'em_via' => ['v'],
     // Còpia de seguretat
@@ -185,13 +185,14 @@ finestra('Empresa', 'clients', [
  <p><b>ℹ️ <?= h(t('Fitxa de l\'empresa')) ?></b>: <?= h(t('a dalt, les dades (nom, titular, adreça, NIF, e-mail, firma dels correus); a baix, les carpetes. Desar (Ctrl+S) desa la fitxa.')) ?></p>
  <ul>
   <li><b><?= h(t('Configuració')) ?></b>: <?= h(t('decimals de quantitats i preus, contrasenya per esborrar, envàs a les vendes, control d\'estoc, quadrament i el calendari de les dates.')) ?></li>
-  <li><b><?= h(t('Comptabilitat')) ?></b>: <?= h(t('període comptable, número d\'apunt, criteri de caixa i VeriFactu.')) ?></li>
+  <li><b><?= h(t('Comptabilitat')) ?></b>: <?= h(t('període comptable, número d\'apunt i criteri de caixa.')) ?></li>
+  <li><b><?= h(t('Impostos')) ?></b>: <?= h(t('dades per a les factures electròniques (XML), VeriFactu i SII. Els seus botons demanen la llave maestra.')) ?></li>
   <li><b><?= h(t('Caixa')) ?></b>: <?= h(t('què s\'envia a facturació en recollir dades; «Comparativa de caixa» = amb quantes setmanes es compara la pantalla dia a dia; «Proposta de previsió» = els mesos de les columnes de la Previsió de botigues (la 1a fa la proposta, la 2a i la 3a, si estan plenes, per comparar).')) ?></li>
   <li><b><?= h(t('Còpia de Seguretat')) ?></b>: <?= h(t('cada quants dies i on es fan les còpies.')) ?></li>
   <li><b><?= h(t('Sèries')) ?></b>: <?= h(t('les sèries dels documents i els últims números; clica una sèrie per modificar-la, «＋ Nou» per fer-ne una.')) ?></li>
   <li><b><?= h(t('Tipus d\'IVA')) ?></b>: <?= h(t('percentatges d\'IVA i recàrrec i les seves subcomptes de vendes i compres.')) ?></li>
  </ul>
- <p class="mut"><?= h(t('Les carpetes Sèries i Tipus d\'IVA desen pel seu compte (el seu botó Desar).')) ?></p>
+ <p class="mut"><?= h(t('Les carpetes Sèries, Tipus d\'IVA i Impostos desen pel seu compte (el seu botó Desar).')) ?></p>
 </div>
 <script>document.getElementById('einfb').onclick = function (e) { e.preventDefault(); var p = document.getElementById('einf'); p.hidden = !p.hidden; };</script>
 <form method="post" id="fitxa" class="fitxa empfitxa" action="empresa.php?<?= h($qs) ?>&amp;fitxa=1">
@@ -225,6 +226,7 @@ finestra('Empresa', 'clients', [
   <button type="button" role="tab" data-p="p4"><?= h(t('Còpia de Seguretat')) ?></button>
   <button type="button" role="tab" data-p="p5"><?= h(t('Sèries')) ?></button>
   <button type="button" role="tab" data-p="p6"><?= h(t("Tipus d'IVA")) ?></button>
+  <button type="button" role="tab" data-p="p7"><?= h(t('Impostos')) ?></button>
 </div>
 <section id="p1" class="pest" role="tabpanel">
   <div class="dues">
@@ -265,12 +267,6 @@ finestra('Empresa', 'clients', [
   <?= txt('em_pdf', 'Ruta PDF', $f) ?>
   <?= chk('em_caja', 'Règim especial del criteri de caixa', $f) ?>
   <?= pendent('Control IVA 0 factura') ?><?= pendent('Sumar Botiga Fac.Compra') ?><?= pendent('Pantalla Compra Obrador') ?>
-  <fieldset class="caixeta"><legend><b>VeriFactu (Hisenda)</b></legend>
-    <?php $vf = (string)($f['em_verif'] ?? '0'); ?>
-    <label class="k"><input type="radio" name="em_verif" value="0"<?= $vf !== '1' ? ' checked' : '' ?>> <?= h(t('No obligats:')) ?> <b><?= h(t('el programa no envia res a Hisenda')) ?></b></label><br>
-    <label class="k"><input type="radio" name="em_verif" value="1"<?= $vf === '1' ? ' checked' : '' ?>> <?= h(t('Obligats a VeriFactu')) ?></label>
-    <p class="mut">Ni les caixes ni l'Oficina tenen cap enviament a Hisenda: VeriFactu s'està preparant i està apagat. Encara que es marqui «Obligats», no es registra ni s'envia res. Els tiquets antics de FACWIN que ja duien VeriFactu en guarden les dades només com a registre.</p>
-  </fieldset>
 </section>
 <section id="p3" class="pest" role="tabpanel" hidden>
   <h3><?= h(t('Enviar automàticament a facturació al recollir dades')) ?></h3>
@@ -301,6 +297,7 @@ finestra('Empresa', 'clients', [
 <?php // 2.508 (l'usuari: «les sèries i els tipus d'IVA passa-ho amb una carpeta a Empresa»): cada carpeta és la seva pantalla, que es carrega en obrir-la ?>
 <section id="p5" class="pest" role="tabpanel" hidden><iframe class="empdins" data-src="series.php?dins=1" title="<?= h(t('Sèries')) ?>"></iframe></section>
 <section id="p6" class="pest" role="tabpanel" hidden><iframe class="empdins" data-src="tives.php?dins=1" title="<?= h(t("Tipus d'IVA")) ?>"></iframe></section>
+<section id="p7" class="pest" role="tabpanel" hidden><iframe class="empdins" data-src="impostos.php?dins=1&amp;e=<?= h(rawurlencode($emp)) ?>" title="<?= h(t('Impostos')) ?>"></iframe></section>
 <style>.empdins{width:100%;height:calc(100vh - 330px);min-height:420px;border:1px solid #c5d0e0;border-radius:6px;background:#fff}</style>
 <script>(function () {
   function carrega() { document.querySelectorAll('iframe.empdins').forEach(function (f) { if (!f.closest('section').hidden && !f.getAttribute('src')) f.src = f.dataset.src; }); }

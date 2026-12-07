@@ -25,6 +25,9 @@ function quadra(string $que, array $cab, string $xml, int $nAvisos = 0): array {
 $pago = ['g_des' => 'TRANSFERENCIA 30 DIES']; $v = [['alb_fec' => '2027-01-06', 'alb_pts' => $c['alb_pts']]];
 $x = efac_crear($c, $l, $cli, $emp, $v, $pago); $xmls[] = $x['xml']; $d = quadra('Preus amb IVA inclòs', $c, $x['xml']);
 prova('Número, parts i venciment', $d['numero_factura'] === 'A-5' && $d['nif_proveidor'] === 'A58818501' && $d['nom_proveidor'] === $emp['em_tit'] && $d['nif_client'] === '89890001K' && $d['nom_client'] === 'MARIA PROVA GARCIA' && count($d['linies']) === 3 && $d['venciments'][0]['data'] === '2027-01-06');
+$x = efac_crear($c, $l, $cli, ['em_iban' => 'ES9121000418450200051332', 'em_raz' => 'Forn de Prova amb un nom fiscal molt llarg, S.L.'] + $emp, $v, $pago); $xmls[] = $x['xml']; $d = efac_llegir($x['xml']);
+prova('IBAN i nom fiscal complet', $d['venciments'][0]['iban'] === 'ES9121000418450200051332' && $d['nom_proveidor'] === 'Forn de Prova amb un nom fiscal molt llarg, S.L.' && fiscal_iban('es91 2100 0418 4502 0005 1332') === 'ES9121000418450200051332');
+try { fiscal_iban('ES9121000418450200051333'); prova('IBAN dolent', false); } catch (InvalidArgumentException $e) { prova('IBAN dolent', true); }
 [$c, $l] = $fac('F', 5, [[10, 'Pa', 100, 0, 0.4321, 10, 4], [11, 'Brioix', 7, 0, 3.333, 0, 10], [12, 'Devolució', 0, 2, 1.5, 0, 10]]);
 $x = efac_crear($c, $l, $cli, $emp); $xmls[] = $x['xml']; quadra('Preus sense IVA, dte de línia i dte general', $c, $x['xml']);
 [$c, $l] = $fac('F', 0, [[10, 'Pa', 100, 0, 1.0, 0, 4]], 0.5); $x = efac_crear($c, $l, $cli, $emp); $xmls[] = $x['xml'];

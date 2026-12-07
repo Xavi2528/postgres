@@ -12,8 +12,9 @@ try {
     if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
     $rc = fac_rect($any, $k);   // 2.564: rectificativa
     $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? [];
+    $emp = ficha_empresa() ?? []; if (empty($emp['em_raz']) && empty($emp['em_iban'])) try { $emp = array_merge($emp, q1('SELECT em_raz, em_iban FROM empresa WHERE em_cod = ? ORDER BY CAST(em_any AS UNSIGNED) DESC LIMIT 1', [empresa_actual()]) ?? []); } catch (PDOException $e) {}   // 2.565: encara sense les columnes
     $pago = (int)($cab['alb_pago'] ?? 0) ? (q1('SELECT * FROM fpago WHERE g_cod = ?', [(int)$cab['alb_pago']]) ?? []) : [];
-    $x = efac_crear($cab, fac_linies($any, $k), $cli, ficha_empresa() ?? [], q('SELECT alb_fec, alb_pts FROM facrec WHERE alb_clavef = ? AND alb_any = ? ORDER BY alb_fec, alb_num', [$k, $any]), $pago,
+    $x = efac_crear($cab, fac_linies($any, $k), $cli, $emp, q('SELECT alb_fec, alb_pts FROM facrec WHERE alb_clavef = ? AND alb_any = ? ORDER BY alb_fec, alb_num', [$k, $any]), $pago,
                     (int)(q1('SELECT COUNT(*) n FROM albcab WHERE `any` = ? AND alb_fact = ?', [$any, $k])['n'] ?? 0), idioma(),
                     $rc ? ['num' => $rc['o_num'], 'data' => $rc['o_fec'], 'codi' => FAC_RECT_CAUSES[$rc['causa']][2], 'motiu' => $rc['motiu']] : null);
     $ll = efac_llegir($x['xml']); if ($rc) $ll['avisos'] = [];   // l'avís de rectificativa és per a les que es reben

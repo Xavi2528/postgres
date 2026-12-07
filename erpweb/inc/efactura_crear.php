@@ -4,6 +4,7 @@
 // Els totals són sempre els de la factura desada; les línies, que poden portar l'IVA dins del preu, s'hi fan quadrar al cèntim.
 declare(strict_types=1);
 require_once __DIR__ . '/verifactu.php';   // vf_nif
+require_once __DIR__ . '/fiscal.php';      // 2.565: nom fiscal complet i IBAN (Empresa › Impostos)
 
 const EFAC_PROVINCIES = ['01' => 'Araba/Álava', '02' => 'Albacete', '03' => 'Alicante', '04' => 'Almería', '05' => 'Ávila', '06' => 'Badajoz', '07' => 'Illes Balears', '08' => 'Barcelona', '09' => 'Burgos', '10' => 'Cáceres', '11' => 'Cádiz', '12' => 'Castellón',
     '13' => 'Ciudad Real', '14' => 'Córdoba', '15' => 'A Coruña', '16' => 'Cuenca', '17' => 'Girona', '18' => 'Granada', '19' => 'Guadalajara', '20' => 'Gipuzkoa', '21' => 'Huelva', '22' => 'Huesca', '23' => 'Jaén', '24' => 'León', '25' => 'Lleida', '26' => 'La Rioja', '27' => 'Lugo',
@@ -56,7 +57,7 @@ function efac_pagament(string $des): string {
  */
 function efac_crear(array $cab, array $lin, array $cli, array $emp, array $venc = [], array $pago = [], int $nAlb = 0, string $idioma = 'es', ?array $rect = null): array {
     $falta = []; $avisos = []; $num = trim((string)$cab['alb_serie']) . '-' . (int)$cab['alb_num']; $pts = round((float)$cab['alb_pts'], 2);
-    $emi = efac_part(['nom' => ($emp['em_tit'] ?? '') ?: ($emp['em_nom'] ?? ''), 'nif' => $emp['em_dni'] ?? '', 'adr' => $emp['em_dir'] ?? '', 'cp' => $emp['em_pos'] ?? '', 'pob' => $emp['em_pob'] ?? '', 'pro' => $emp['em_pro'] ?? '', 'tel' => $emp['em_te1'] ?? '', 'mail' => $emp['em_mail'] ?? ''], 'empresa', $falta);
+    $emi = efac_part(['nom' => fiscal_nom($emp), 'nif' => $emp['em_dni'] ?? '', 'adr' => $emp['em_dir'] ?? '', 'cp' => $emp['em_pos'] ?? '', 'pob' => $emp['em_pob'] ?? '', 'pro' => $emp['em_pro'] ?? '', 'tel' => $emp['em_te1'] ?? '', 'mail' => $emp['em_mail'] ?? ''], 'empresa', $falta);
     $rec = efac_part(['nom' => ($cli['cli_raz'] ?? '') ?: ($cli['cli_nom'] ?? ''), 'nif' => $cli['cli_dni'] ?? '', 'adr' => $cli['cli_dom'] ?? '', 'cp' => $cli['cli_cpo'] ?? '', 'pob' => $cli['cli_pob'] ?? '', 'pro' => $cli['cli_pro'] ?? '', 'tel' => $cli['cli_te1'] ?? '', 'mail' => $cli['cli_mail'] ?? ''], 'client', $falta);
     if (preg_match('/^[PQS]/i', trim((string)($cli['cli_dni'] ?? '')))) $avisos[] = 'El client és una administració pública: per entrar la factura a FACe calen els codis DIR3, que aquest XML encara no porta.';
     if ($pts < 0 && !$rect) $falta[] = ['factura', 'La factura surt negativa: s\'ha de fer amb el botó «Rectificar», des de la factura que es corregeix.'];
@@ -98,9 +99,9 @@ function efac_crear(array $cab, array $lin, array $cli, array $emp, array $venc 
             . ($dte != 0.0 ? '<DiscountsAndRebates><Discount>' . efac_e('DiscountReason', ($idioma === 'ca' ? 'Descompte ' : 'Descuento ') . implode(' + ', array_map(fn($d) => rtrim(rtrim(number_format($d, 2, ',', ''), '0'), ',') . '%', $l['dte']))) . efac_e('DiscountAmount', efac_i($dte)) . '</Discount></DiscountsAndRebates>' : '')
             . efac_e('GrossAmount', efac_i($l['brut'])) . '<TaxesOutputs>' . $tax($b, $l['brut'], round($l['brut'] * $b['iva'] / 100, 2), round($l['brut'] * $b['treq'] / 100, 2)) . '</TaxesOutputs>' . ($l['art'] ? efac_e('ArticleCode', (string)$l['art']) : '') . '</InvoiceLine>';
     }
-    $pag = ''; $mitja = efac_pagament((string)($pago['g_des'] ?? ''));
+    $iban = trim((string)($emp['em_iban'] ?? '')); $pag = ''; $mitja = efac_pagament((string)($pago['g_des'] ?? ''));
     if ($venc && $pts > 0 && $mitja !== '' && abs(array_sum(array_map(fn($v) => (float)$v['alb_pts'], $venc)) - $pts) < 0.005)
-        $pag = '<PaymentDetails>' . implode('', array_map(fn($v) => '<Installment>' . efac_e('InstallmentDueDate', substr((string)$v['alb_fec'], 0, 10)) . efac_e('InstallmentAmount', efac_i((float)$v['alb_pts'])) . efac_e('PaymentMeans', $mitja) . '</Installment>', $venc)) . '</PaymentDetails>';
+        $pag = '<PaymentDetails>' . implode('', array_map(fn($v) => '<Installment>' . efac_e('InstallmentDueDate', substr((string)$v['alb_fec'], 0, 10)) . efac_e('InstallmentAmount', efac_i((float)$v['alb_pts'])) . efac_e('PaymentMeans', $mitja) . ($mitja === '04' && $iban !== '' ? '<AccountToBeCredited>' . efac_e('IBAN', $iban) . '</AccountToBeCredited>' : '') . '</Installment>', $venc)) . '</PaymentDetails>';
 
     $cor = '';
     if ($rect) { $d = substr((string)$rect['data'], 0, 10); $cod = (string)$rect['codi'];   // 02 = per diferències; el període, el mes de la factura corregida
