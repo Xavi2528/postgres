@@ -152,10 +152,11 @@
     $('tiq').innerHTML = h;
     $('paga').innerHTML = (C.biz ? '<button type="button" class="raj' + (est.paga === 'bizum' ? ' on' : '') + '" data-g="bizum"><span class="ic">📱</span><span class="nm">Pagar per Bizum</span></button>' : '')
       + '<button type="button" class="raj' + (est.paga === 'botiga' ? ' on' : '') + '" data-g="botiga"><span class="ic">🏪</span><span class="nm">Passaré per una botiga a pagar-lo</span></button>';
+    $('paga').classList.toggle('tria1', !est.paga);   // 2.560: s'il·luminen d'una a l'altra fins que en tria una
     $('lim').innerHTML = '⏰ S\'ha de pagar com a molt tard el <b>' + limit() + '</b> (' + (C.dpag || 5) + ' dies abans de recollir-lo).';
   }
   $('paga').addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-g]'); if (!b) return; est.paga = b.dataset.g;
+    var b = ev.target.closest('[data-g]'); if (!b) return; est.paga = b.dataset.g; this.classList.remove('tria1');
     Array.prototype.forEach.call(this.querySelectorAll('[data-g]'), function (x) { x.classList.toggle('on', x === b); }); peu();
   });
 
@@ -182,8 +183,9 @@
     if (est.p < 6) { ves(est.p + 1); return; }
     fer(this);
   };
+  var cli = {nom: '', tel: '', email: ''};   // 2.560: final() esborra els camps de la pàgina; aquí queden les dades del client
   function fer(b) {
-    err(''); b.disabled = true;
+    err(''); b.disabled = true; cli = {nom: $('nom').value.trim(), tel: $('tel').value.trim(), email: $('email').value.trim()};
     fetch(url('fer'), {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({botiga: est.bot, dia: est.dia, hora: $('hora').value,
       nom: $('nom').value, tel: $('tel').value, email: $('email').value.trim(), obs: $('obs').value, web: $('web').value, paga: est.paga, lin: Object.keys(est.q).map(function (k) { return [+k, est.q[k]]; })})})
       .then(function (r) { return r.json(); }).then(function (d) {
@@ -191,7 +193,42 @@
         final(d, !!(C.prova || d.prova)); preguntaDades(d);
       }).catch(function () { err('Sense connexió. Torna-ho a provar.'); b.disabled = false; });
   }
-  function copia(b, txt) {
+  // ---- 2.560: la imatge de l'encàrrec. Una web no pot fer la captura de pantalla del mòbil: es dibuixa amb les mateixes dades ----
+  function imatge(d) {
+    var W = 720, M = 40, c = document.createElement('canvas'), x = c.getContext('2d'), y = 0, L = [], logo = document.querySelector('header .logo img'), F = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+    function talla(t, f, w) {   // línies que hi caben
+      x.font = f; var o = [], l = '';
+      String(t).split(' ').forEach(function (p) { var n = l ? l + ' ' + p : p; if (l && x.measureText(n).width > w) { o.push(l); l = p; } else l = n; });
+      o.push(l); return o;
+    }
+    function text(t, px, o) {
+      o = o || {}; var f = (o.b ? '800 ' : '400 ') + px + 'px ' + F, dr = o.dr ? 170 : 0;
+      talla(t, f, W - 2 * M - dr).forEach(function (s, i) { var yy = y + px; L.push(function () { x.font = f; x.fillStyle = o.c || '#000'; x.textAlign = o.e ? 'left' : 'center'; x.fillText(s, o.e ? M : W / 2, yy); if (o.dr && !i) { x.textAlign = 'right'; x.fillText(o.dr, W - M, yy); } }); y += Math.round(px * 1.35); });
+    }
+    function ratlla() { var yy = y + 10; L.push(function () { x.strokeStyle = '#cdb795'; x.lineWidth = 2; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(M, yy); x.lineTo(W - M, yy); x.stroke(); x.setLineDash([]); }); y += 26; }
+    y = 28;
+    if (logo && logo.complete && logo.naturalWidth) { var k = Math.min(360 / logo.naturalWidth, 130 / logo.naturalHeight), lw = logo.naturalWidth * k, lh = logo.naturalHeight * k, ly = y; L.push(function () { x.drawImage(logo, (W - lw) / 2, ly, lw, lh); }); y += lh + 18; }
+    text('Encàrrec Nº ' + d.doc, 44, {b: 1, c: '#2c7a3a'});
+    var tds = document.querySelectorAll('.fet .barres td'), amp = [];
+    Array.prototype.forEach.call(tds, function (t) { amp.push([+t.getAttribute('width') || 0, t.getAttribute('bgcolor') === '#000000']); });
+    if (amp.length) { var tot = amp.reduce(function (s, a) { return s + a[0]; }, 0), z = Math.max(1, Math.floor((W - 2 * M) / tot)), by = y + 6; L.push(function () { var bx = Math.round((W - tot * z) / 2); amp.forEach(function (a) { if (a[1]) { x.fillStyle = '#000'; x.fillRect(bx, by, a[0] * z, 90); } bx += a[0] * z; }); }); y += 112; }
+    text(d.botiga, 32, {b: 1}); text('Recollida: ' + d.dia + (d.hora ? ' · ' + d.hora : ''), 28, {b: 1}); text(cli.nom + ' · ' + cli.tel, 26);
+    ratlla(); d.lin.forEach(function (l) { text(l[0] + ' × ' + l[1], 26, {e: 1, dr: l[2] + ' €'}); }); text('TOTAL', 34, {e: 1, b: 1, dr: d.total + ' €'}); ratlla();
+    if (d.bizum_tel) { text('Bizum al número', 26); text(d.bizum_tel, 46, {b: 1}); if (d.bizum_nom) text(d.bizum_nom, 22, {c: '#555'}); text('Concepte', 26); text(d.concepte, 46, {b: 1}); }
+    else text('Es paga en qualsevol de les nostres botigues amb el número d\'encàrrec ' + d.doc, 26);
+    text('Pagar com a molt tard el ' + d.pagar, 28, {b: 1, c: '#a33'});
+    c.width = W; c.height = Math.ceil(y + 26); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); L.forEach(function (f) { f(); });
+    try { var q = atob(c.toDataURL('image/png').split(',')[1]), a = new Uint8Array(q.length); for (var i = 0; i < q.length; i++) a[i] = q.charCodeAt(i); return new Blob([a], {type: 'image/png'}); } catch (e) { return null; }
+  }
+  function guarda(im, d) {
+    if (!im) return;
+    var nom = 'encarrec-' + d.tienda + '-' + d.doc + '.png', ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && navigator.canShare) {   // iPhone: el menú de compartir té «Desar la imatge»
+      try { var f = new File([im], nom, {type: 'image/png'}); if (navigator.canShare({files: [f]})) { navigator.share({files: [f]}).catch(function () {}); return; } } catch (e) {}
+    }
+    var u = URL.createObjectURL(im), a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+  }
+  function copia(b, txt, mes) {
     if (!b) return;
     var lab = b.textContent;
     function diu(ok) { b.textContent = ok ? '✔ Copiat' : 'No s\'ha pogut copiar'; setTimeout(function () { b.textContent = lab; }, 2500); }
@@ -199,23 +236,25 @@
       var x = document.createElement('textarea'), ok = false; x.value = txt; x.readOnly = true; x.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(x);
       x.select(); x.setSelectionRange(0, txt.length); try { ok = document.execCommand('copy'); } catch (e) {} x.remove(); diu(ok);
     }
-    b.onclick = function () { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { diu(true); }, antic); else antic(); };
+    b.onclick = function () { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { diu(true); }, antic); else antic(); if (mes) mes(); };
   }
   function final(d, demo) {
     $('peu').remove(); window.scrollTo(0, 0);
     $('app').innerHTML = (demo ? '<div class="demo"><div class="ic">🧪</div><b>AIXÒ ÉS UNA DEMO</b><br>Empresa de proves: l\'encàrrec nº ' + esc(d.doc) + ' s\'ha gravat i ja surt a la botiga (ENCÀRRECS). Així és com ho veurà el client.<br><button type="button" class="gran" onclick="location.reload()">↺ Tornar a provar</button></div>' : '')
       + '<div class="fet"><div class="ic">✅</div><h2>Encàrrec fet! Nº ' + esc(d.doc) + '</h2>' + (d.barres ? '<div class="barres" style="overflow-x:auto">' + d.barres + '</div>' : '') + '<p>🏪 <b>' + esc(d.botiga) + '</b><br>📅 ' + esc(d.dia) + (d.hora ? ' · 🕒 ' + esc(d.hora) : '') + '<br>👤 ' + esc($('nom').value.trim()) + ' · 📞 ' + esc($('tel').value.trim()) + ($('email').value.trim() ? '<br>✉️ ' + esc($('email').value.trim()) : '') + '</p>'
       + '<table>' + d.lin.map(function (l) { return '<tr><td>' + l[0] + ' × ' + esc(l[1]) + '</td><td class="r">' + esc(l[2]) + ' €</td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td class="r"><b>' + esc(d.total) + ' €</b></td></tr></table>'
-      + (d.bizum_tel ? '<div class="biz"><div class="ic">📱</div>Envia per <b>Bizum</b><div class="imp">' + esc(d.total) + ' €</div>al número<div class="tel">' + esc(d.bizum_tel) + '</div>' + (d.bizum_nom ? '<div class="mut">' + esc(d.bizum_nom) + '</div>' : '') + '<button type="button" id="btel">📋 Copiar el número</button>'
-         + '<div style="margin-top:12px">amb el concepte</div><div class="con">' + esc(d.concepte) + '</div><br><button type="button" id="bcon">📋 Copiar el concepte</button>'
+      + (d.bizum_tel ? '<div class="biz"><div class="ic">📱</div>Envia per <b>Bizum</b><div class="imp">' + esc(d.total) + ' €</div>al número<div class="tel">' + esc(d.bizum_tel) + '</div>' + (d.bizum_nom ? '<div class="mut">' + esc(d.bizum_nom) + '</div>' : '') + ''
+         + '<div style="margin-top:12px">amb el concepte</div><div class="con">' + esc(d.concepte) + '</div><br><button type="button" class="gran" id="bcop">📋 Copiar número i concepte</button><div class="mut">També es guarda una imatge de l\'encàrrec al mòbil.</div>'
          + '<div class="lim">⏰ Com a molt tard el <b>' + esc(d.pagar) + '</b></div></div>'
-         : '<div class="biz pb"><div class="ic">🏪</div>Passa per qualsevol de les nostres botigues a pagar-lo amb el número d\'encàrrec <b>' + esc(d.doc) + '</b><div class="lim">⏰ Com a molt tard el <b>' + esc(d.pagar) + '</b></div></div>')
+         : '<div class="biz pb"><div class="ic">🏪</div>Passa per qualsevol de les nostres botigues a pagar-lo amb el número d\'encàrrec <b>' + esc(d.doc) + '</b><div class="lim">⏰ Com a molt tard el <b>' + esc(d.pagar) + '</b></div><br><button type="button" class="gran" id="bimg">📷 Guardar la imatge</button></div>')
       + '<p class="mod">✏️ Si vols canviar alguna cosa, passa per qualsevol de les nostres botigues amb el número d\'encàrrec (<b>' + esc(d.doc) + '</b>).</p>'
       + (d.email ? '<p>✉️ T\'hem enviat l\'encàrrec a <b>' + esc(d.email) + '</b>.</p>' : '')
-      + '<p>Recull-lo a la botiga dient el teu nom o el número d\'encàrrec, o ensenyant aquest codi.<br>Fes una captura d\'aquesta pantalla.</p>'
+      + '<p>Recull-lo a la botiga dient el teu nom o el número d\'encàrrec, o ensenyant aquest codi.</p>'
       + '<div class="gracies">🙏 Moltes gràcies!</div></div>';
-    // 2.555 (l'usuari: «sí, añádelo»): també es copia el número del Bizum, només les xifres
-    copia($('btel'), String(d.bizum_tel || '').replace(/\D/g, '')); copia($('bcon'), d.concepte);
+    // 2.560 (l'usuari: «només hi ha d'haver un copiar número i concepte» · «podem fer una captura de pantalla al copiar»)
+    var im = imatge(d);
+    copia($('bcop'), String(d.bizum_tel || '').replace(/\D/g, '') + ' ' + d.concepte, function () { guarda(im, d); });
+    if ($('bimg')) $('bimg').onclick = function () { guarda(im, d); };
   }
 
   // ---- 2.490 (l'usuari: «a l'inici i al final un botó de sortir, i pregunta: vols sortir sense fer l'encàrrec? sí o no») ----
@@ -243,7 +282,7 @@
       if (motiu === 'fora') { $('adeui').textContent = '🚫'; $('adeut').textContent = 'Massa intents: l\'encàrrec s\'ha anul·lat'; $('adeup').textContent = 'Torna-ho a provar d\'aquí a una hora.'; $('tornar').hidden = true; }
       if (motiu === 'temps') { $('adeui').textContent = '⏰'; $('adeut').textContent = 'Han passat ' + MINUTS + ' minuts i l\'encàrrec s\'ha anul·lat'; }
       // 2.493 (l'usuari: «si has confirmat l'encàrrec, al fer sortir un rètol de moltes gràcies pel teu encàrrec»)
-      if (motiu === 'fet') { $('adeui').textContent = '🙏'; $('adeut').textContent = 'Moltes gràcies pel teu encàrrec' + ($('nom').value.trim() ? ', ' + $('nom').value.trim().split(' ')[0] : '') + '!'; $('adeup').textContent = 'Et l\'esperem a la botiga. Ja pots tancar aquesta pàgina.'; $('tornar').textContent = '🥐 Fer un altre encàrrec'; }
+      if (motiu === 'fet') { $('adeui').textContent = '🙏'; $('adeut').textContent = 'Moltes gràcies pel teu encàrrec' + (cli.nom ? ', ' + cli.nom.split(' ')[0] : '') + '!'; $('adeup').textContent = 'Et l\'esperem a la botiga. Ja pots tancar aquesta pàgina.'; $('tornar').textContent = '🥐 Fer un altre encàrrec'; }
       $('adeu').hidden = false; window.scrollTo(0, 0);
     }, 250);
   }
@@ -267,7 +306,7 @@
   var CLAU = 'f360enc_cli';
   // 2.495 (l'usuari: «pregunta: vols que et guardem les dades o les esborrem?»): només amb «Sí» es fa la fitxa i el mòbil les recorda
   function preguntaDades(d) {
-    var dd = {nom: $('nom').value.trim(), tel: $('tel').value.trim(), email: $('email').value.trim(), salut: typeof salutWeb === 'string' ? salutWeb : ''}, fet = document.querySelector('.fet'); if (!fet) return;
+    var dd = {nom: cli.nom, tel: cli.tel, email: cli.email, salut: typeof salutWeb === 'string' ? salutWeb : ''}, fet = document.querySelector('.fet'); if (!fet) return;
     fet.insertAdjacentHTML('afterbegin', '<div class="guarda" id="guarda"><div class="ic">💾</div><p><b>Vols que et guardem les dades</b><br>(nom, telèfon i email) per a la propera vegada?</p>'
       + '<div class="bb"><button type="button" class="si" id="gsi">Sí, guardeu-les</button><button type="button" class="no" id="gno">No, esborreu-les</button></div></div>');
     function respon(si) {

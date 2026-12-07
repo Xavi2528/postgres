@@ -162,3 +162,7 @@ header.amblogo{padding-top:10px;padding-bottom:10px}header.amblogo h1{font-size:
 .fletxes button:disabled{opacity:.35;cursor:default}
 /* 2.559: missatge llarg a dalt: al mòbil va en una fila pròpia, sota el logo i Sortir */
 @media (max-width:559px){header.llarg{flex-wrap:wrap;row-gap:6px}header.llarg>div{order:3;flex:1 0 100%;text-align:center}}
+/* 2.560 (l'usuari: «les formes de pagament s'il·luminen d'una a l'altra perquè sàpiguen que han de clicar») */
+@keyframes pagallum{0%,44%{background:#c9efcf;border-color:#2f8a3e;box-shadow:0 0 0 4px #9fdcab}52%,94%{background:#fff;border-color:#eadbc5;box-shadow:none}100%{background:#c9efcf;border-color:#2f8a3e;box-shadow:0 0 0 4px #9fdcab}}
+#paga.tria1 .raj{animation:pagallum 2.4s linear infinite}#paga.tria1 .raj:nth-child(2){animation-delay:-1.2s}
+.biz button.gran{margin:12px 0 6px;padding:14px 16px;border:0;border-radius:14px;background:#f39a4b;font:800 17px system-ui,sans-serif}
