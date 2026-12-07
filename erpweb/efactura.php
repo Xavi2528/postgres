@@ -1,0 +1,51 @@
+<?php
+// 2.563 (07/12/2026, l'usuari: «Sí, la salida»): factura electrònica d'una factura de venda (dins del visor). ?k=A5 la ensenya tal com la rebrà el client;
+// &raw=1 baixa l'XML (Facturae 3.2.2, sense signar). Si falta alguna dada, diu totes les que falten i on es posen. Només llegeix: no desa ni envia res.
+require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/factura.php';
+require __DIR__ . '/inc/efactura.php';
+require __DIR__ . '/inc/efactura_crear.php';
+require_login();
+$any = any_actual(); $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? '')); $err = ''; $falta = []; $x = null; $vista = ''; $cab = null;
+try {
+    $cab = q1('SELECT * FROM faccabc WHERE `any` = ? AND alb_clave = ?', [$any, $k]);
+    if (!$cab) throw new RuntimeException('Aquesta factura no existeix.');
+    if (fac_rect($any, $k)) throw new RuntimeException('Les factures rectificatives encara no es poden fer electròniques.');
+    $cli = q1('SELECT * FROM clients WHERE cli_cod = ?', [(int)$cab['alb_cli']]) ?? [];
+    $pago = (int)($cab['alb_pago'] ?? 0) ? (q1('SELECT * FROM fpago WHERE g_cod = ?', [(int)$cab['alb_pago']]) ?? []) : [];
+    $x = efac_crear($cab, fac_linies($any, $k), $cli, ficha_empresa() ?? [], q('SELECT alb_fec, alb_pts FROM facrec WHERE alb_clavef = ? AND alb_any = ? ORDER BY alb_fec, alb_num', [$k, $any]), $pago,
+                    (int)(q1('SELECT COUNT(*) n FROM albcab WHERE `any` = ? AND alb_fact = ?', [$any, $k])['n'] ?? 0), idioma());
+    $vista = efac_html(efac_llegir($x['xml']), 't');   // es torna a llegir el que s'ha escrit: el que es veu és el que hi ha a l'XML
+} catch (EfacFalta $e) { $falta = $e->motius; }
+catch (Throwable $e) { if (!$e instanceof RuntimeException || $e instanceof PDOException) error_log('erpweb efactura: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : ($e instanceof RuntimeException ? t($e->getMessage()) : t('No s\'ha pogut fer la factura electrònica.')); }
+
+if ($x && $vista !== '' && !empty($_GET['raw'])) {
+    $nom = 'Factura_' . preg_replace('/[^A-Za-z0-9]/', '', (string)$cab['alb_serie']) . '-' . (int)$cab['alb_num'] . '_' . $any . '.xml';
+    registre('factura_electronica', $k . ' (' . $any . ')');
+    header('Content-Type: application/octet-stream'); header('Content-Disposition: attachment; filename="' . $nom . '"'); header('Content-Length: ' . strlen($x['xml'])); header('X-Content-Type-Options: nosniff'); header('Cache-Control: no-store');
+    echo $x['xml']; exit;
+}
+$on = ['empresa' => ['empresa.php', 'Obrir la fitxa de l\'empresa'], 'client' => ['clients.php?c=' . (int)($cab['alb_cli'] ?? 0), 'Obrir la fitxa del client'], 'factura' => ['factura.php?k=' . rawurlencode($k), 'Obrir la factura']];
+?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h(t('Factura electrònica (XML)')) ?></title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>">
+<style>
+html,body{height:100%;margin:0}body.docv{display:flex;flex-direction:column;background:#e9e5dc;color:#000}
+.docb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;background:#fff;border-bottom:1px solid #ddd}.docb b{margin-right:auto}
+.docb a,.docb button,.efac a.bt{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border:1px solid #9fb3d6;border-radius:6px;background:#fff;color:#000;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}.docb a.ok{background:#d7f5d9;border-color:#2e7d32}
+.efw{flex:1;overflow:auto;padding:12px}.efac{max-width:900px;margin:0 auto 12px;background:#fff;padding:20px;border-radius:8px;color:#000}.efc{display:flex;flex-wrap:wrap;gap:24px;margin-bottom:16px}.efc>div{flex:1;min-width:180px}.efc small{display:block;color:#555}
+.eft{overflow-x:auto}.efac table{border-collapse:collapse;width:100%}.efac th,.efac td{padding:5px 8px;border-bottom:1px solid #ddd;text-align:left}.efac .n{text-align:right;white-space:nowrap}.efac table.eftot{width:auto;margin:14px 0 14px auto}.efac tr.g td{font-weight:700;font-size:1.1em}
+.efav{max-width:900px;margin:0 auto 10px;background:#fff3b0;padding:8px 12px;border-radius:6px;box-sizing:border-box}.efac li{margin:6px 0}
+</style></head><body class="docv">
+<div class="docb"><b><?= h(t('Factura electrònica (XML)') . ($cab ? ' · ' . $cab['alb_serie'] . '-' . $cab['alb_num'] : '')) ?></b>
+<?php if ($vista !== ''): ?><a class="ok" href="efactura.php?k=<?= h(rawurlencode($k)) ?>&amp;raw=1" download>⬇ <?= h(t('Baixar l\'XML')) ?></a><button type="button" onclick="var p=document.getElementById('inf');p.hidden=!p.hidden">INF</button><?php endif; ?></div>
+<div class="efw">
+<?php if ($err !== ''): ?><p class="efav"><?= h($err) ?></p>
+<?php elseif ($falta): ?><div class="efac"><h2 style="margin-top:0"><?= h(t('Abans s\'ha d\'arreglar això:')) ?></h2>
+<?php foreach ($on as $qui => [$u, $txt]): $ms = array_filter($falta, fn($f) => $f[0] === $qui); if (!$ms) continue; ?><ul><?php foreach ($ms as $f) echo '<li>' . h(t($f[1])) . '</li>'; ?></ul><p><a class="bt" href="<?= h($u) ?>" target="_top"><?= h(t($txt)) ?></a></p><?php endforeach; ?></div>
+<?php else: ?>
+<div class="efac" id="inf" hidden><ol style="margin:0">
+  <li><?= h(t('Comprova la factura i toca «Baixar l\'XML».')) ?></li>
+  <li><?= h(t('Signa el fitxer amb el teu certificat: obre\'l amb Autofirma, el programa gratuït de l\'Administració. El certificat no surt del teu ordinador.')) ?></li>
+  <li><?= h(t('Envia al client el fitxer signat (.xsig), no el que has baixat.')) ?></li>
+  <li><?= h(t('Si després canvies la factura, torna a baixar i a signar l\'XML.')) ?></li></ol></div>
+<?php foreach ($x['avisos'] as $a) echo '<p class="efav">⚠ ' . h(t($a)) . '</p>'; echo $vista; ?>
+<?php endif; ?></div></body></html>

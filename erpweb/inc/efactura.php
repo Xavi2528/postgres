@@ -42,8 +42,8 @@ function efac_linia(?float $q, ?float $p, float $imp): array {
     if (!$q) return [1.0, $imp, 0.0];
     $brut = $q * (float)$p;
     if (abs($brut - $imp) < 0.011) return [$q, (float)$p, 0.0];
-    if (abs($brut) > 0.0) { $d = round((1 - $imp / $brut) * 100, 2);
-        if ($d > 0 && $d < 100 && abs($brut * (1 - $d / 100) - $imp) < 0.006) return [$q, (float)$p, $d]; }
+    if (abs($brut) > 0.0) foreach ([0 => 0.011, 1 => 0.011, 2 => 0.006] as $dec => $tol) { $d = round((1 - $imp / $brut) * 100, $dec);   // primer el % rodó (10 i no 9,99 per un cèntim)
+        if ($d > 0 && $d < 100 && abs($brut * (1 - $d / 100) - $imp) < $tol) return [$q, (float)$p, $d]; }
     return [$q, round($imp / $q, 8), 0.0];
 }
 
