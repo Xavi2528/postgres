@@ -83,7 +83,7 @@
   $('cal').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-d]'); if (!b) return; est.dia = b.dataset.d;
     Array.prototype.forEach.call(this.querySelectorAll('[data-d]'), function (x) { x.classList.toggle('r', x === b); });
-    peu(); carrega(est.dia, function () { setTimeout(function () { ves(3); }, 300); });
+    peu(); carrega(est.dia, function () { if (est.p === 5) pintaArts(); setTimeout(function () { if (est.p === 2) ves(3); }, 300); });   // 2.556: si ja ha tocat Següent, no el torna enrere
   });
 
   // ③ hora: números grans amb ▲ ▼; hores d'1 en 1, minuts de 15 en 15
