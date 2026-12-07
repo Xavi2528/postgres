@@ -33,12 +33,13 @@ const NIT_TIPUS = [
     'ince' => ['Producció', 'fabricacio.php?m=inc', 'gkcvms', 'fabricacio_imp.php', ['m' => 'inc', 'tipus' => 'enc'], 'l', '', 'Encàrrec'],
     'incv' => ['Producció', 'fabricacio.php?m=inc', 'gkcvms', 'fabricacio_imp.php', ['m' => 'inc', 'tipus' => 'env'], 'l', '', 'Envasat'],
 ];
-// 2.572 (l'usuari: «los listados son orden de producción con sus filtros, orden de entrega, impresión de albaranes»): només es poden triar aquests tres;
-// els altres tipus queden per a les línies que ja s'haguessin desat
-const NIT_TRIA = ['prod' => 'Ordre de producció', 'ent' => "Ordre d'Entrega", 'alb' => "Impressió d'albarans"];
+// 2.573 (l'usuari, dues captures amb dotze llistats tapats: «els que tenen marca negra no han d'estar»): aquests no es poden triar (només surten a una línia que ja el tingués desat)
+const NIT_FORA = ['lalb', 'plan', 'lfac', 'resv', 'cos', 'rcos', 'info', 'dev', 'set', 'inca', 'ince', 'incv'];
+// 2.572: els noms que fa servir l'usuari per a aquests tres
+const NIT_NOMS = ['prod' => 'Ordre de producció', 'ent' => "Ordre d'Entrega", 'alb' => "Impressió d'albarans"];
 /** El nom d'un tipus (dels altres, el de la seva opció al menú). */
 function nit_nom(string $k): string {
-    if (isset(NIT_TRIA[$k])) return t(NIT_TRIA[$k]);
+    if (isset(NIT_NOMS[$k])) return t(NIT_NOMS[$k]);
     $x = NIT_TIPUS[$k]; foreach (MENUS[$x[0]] as $o) if (is_array($o) && $o[1] === $x[1]) return t($o[0]) . (isset($x[7]) ? ' · ' . t($x[7]) : ''); return $k;
 }
 /** Les sèries per triar: les de Sèries i les que hi ha als albarans de l'any; la privada, només amb el permís. */
@@ -105,7 +106,11 @@ $fila = function ($i, array $l) use ($grups, $obs, $dm, $series, $gclis, $cams, 
     $sel = function ($k, $ops) use ($n, $l) { $v = (string)($l[$k] ?? ''); $o = '<select name="' . $n . '[' . $k . ']"><option value="">' . h(t('Tots')) . '</option>'; if ($v !== '' && !isset($ops[$v])) $ops[$v] = '?';
         foreach ($ops as $c => $d) $o .= '<option value="' . h((string)$c) . '"' . ((string)$c === $v ? ' selected' : '') . '>' . h($c . ' - ' . $d) . '</option>'; return $o . '</select>'; };
     $tp = '<select name="' . $n . '[tipus]" class="tp" aria-label="' . h(t('Llistat')) . '">';
-    foreach (array_keys(NIT_TRIA + NIT_TIPUS) as $k) if ($k === $l['tipus'] || (isset(NIT_TRIA[$k]) && pot_entrar(NIT_TIPUS[$k][1]))) $tp .= '<option value="' . $k . '" data-us="' . NIT_TIPUS[$k][2] . '"' . ($k === $l['tipus'] ? ' selected' : '') . '>' . h(nit_nom($k)) . '</option>';
+    foreach (['Vendes', 'Producció'] as $mn) {
+        $tp .= '<optgroup label="' . h(t($mn)) . '">';
+        foreach (NIT_TIPUS as $k => $x) if ($x[0] === $mn && ($k === $l['tipus'] || (!in_array($k, NIT_FORA, true) && pot_entrar($x[1])))) $tp .= '<option value="' . $k . '" data-us="' . $x[2] . '"' . ($k === $l['tipus'] ? ' selected' : '') . '>' . h(nit_nom($k)) . '</option>';
+        $tp .= '</optgroup>';
+    }
     $tp .= '</select>';
     $tri = array_filter(explode(',', (string)($l['sers'] ?? '')), 'strlen'); if (!veu_serie()) $tri = array_diff($tri, [SERIE_PRIVADA]);
     $ser = '<span data-u="s" class="sers">' . h(t('Sèries')) . ' <label><input type="checkbox" class="serT"' . ($tri ? '' : ' checked') . '> ' . h(t('Totes')) . '</label>';
