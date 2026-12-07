@@ -45,10 +45,10 @@
     var tp = val(f, 'tipus'), D = window.NIT.tipus[tp], a = ds[0], b = ds[ds.length - 1], us = camp(f, 'tipus').selectedOptions[0].dataset.us, sers = us.indexOf('s') < 0 ? [] : series(f);
     var v = function (k, u) { return us.indexOf(u) < 0 ? '' : val(f, k); }, c1 = v('c1', 'c'), c2 = v('c2', 'c'), v1 = v('v1', 'v'), v2 = v('v2', 'v');
     var q = function (parells) { var u = new URLSearchParams(); parells.forEach(function (x) { if (x[1] !== '') u.append(x[0], x[1]); }); return D.p + '?' + u.toString(); };
-    if (tp === 'alb') return [q([['doc', 'alb'], ['f1', a], ['f2', b], ['c1', c1], ['c2', c2], ['v1', v1], ['v2', v2], ['sers', sers.join(',')], ['ord', 'vr']])];
+    if (tp === 'alb') return [q([['doc', 'alb'], ['f1', a], ['f2', b], ['c1', c1], ['c2', c2], ['v1', v1], ['v2', v2], ['sers', sers.join(',')], ['gcli', v('gcli', 'k')], ['cam', v('cam', 'm')], ['ord', 'vr']])];
     var vies = [['via_i', v1], ['via_f', v2]], fix = Object.keys(D.x).map(function (k) { return [k, D.x[k]]; });
     if (D.v === 'l') { vies = []; if (v1 || v2) for (var i = Math.max(1, +v1 || 1); i <= Math.min(9, +v2 || 9); i++) vies.push(['via[]', String(i)]); }
-    var una = function (x, y) { return q(fix.concat([['des', x], ['fin', y], ['cli_i', c1], ['cli_f', c2], [D.v === 'l' ? 'gart[]' : 'gart', v('gart', 'g')], ['pob', v('pob', 'o')]], vies, sers.map(function (s) { return ['series[]', s]; }))); };
+    var una = function (x, y) { return q(fix.concat([['des', x], ['fin', y], ['cli_i', c1], ['cli_f', c2], [D.v === 'l' ? 'gart[]' : 'gart', v('gart', 'g')], ['pob', v('pob', 'o')], ['gcli', v('gcli', 'k')], ['cam', v('cam', 'm')]], vies, sers.map(function (s) { return ['series[]', s]; }))); };
     if (D.d === '1') return ds.map(function (d) { return una(d, d); });
     if (D.d === '7') return ds.map(function (d) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - (x.getUTCDay() + 6) % 7); return x.toISOString().slice(0, 10); }).filter(function (d, k, l) { return l.indexOf(d) === k; }).map(function (d) { return una(d, ''); });
     return [una(a, b)];
@@ -65,7 +65,7 @@
   // el nom és el del llistat; amb el grup d'article i l'obrador triats, per distingir-ne dos d'iguals (producció de pa i de brioixeria)
   var nom = function (f) {
     var o = camp(f, 'tipus').selectedOptions[0], r = [o.textContent];
-    [['gart', 'g'], ['pob', 'o']].forEach(function (x) { var s = camp(f, x[0]); if (s.value && o.dataset.us.indexOf(x[1]) >= 0) r.push(s.selectedOptions[0].textContent.replace(/^\S+ - /, '')); });
+    [['gart', 'g'], ['gcli', 'k'], ['pob', 'o'], ['cam', 'm']].forEach(function (x) { var s = camp(f, x[0]); if (s.value && o.dataset.us.indexOf(x[1]) >= 0) r.push(s.selectedOptions[0].textContent.replace(/^.*? - /, '')); });
     return r.join(' · ');
   };
   async function imprimeix(llista) {

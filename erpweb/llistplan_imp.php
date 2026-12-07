@@ -15,6 +15,7 @@ try {
     if ((int)($g['cli_i'] ?? 0)) { $w[] = 'c.alb_cli >= ?'; $p[] = (int)$g['cli_i']; }
     if ((int)($g['cli_f'] ?? 0)) { $w[] = 'c.alb_cli <= ?'; $p[] = (int)$g['cli_f']; }
     if ((int)($g['via'] ?? 0)) { $w[] = 'c.alb_via = ?'; $p[] = (string)(int)$g['via']; }
+    filtre_grup_cam($g, 'cl.cli_gcli', '', $w, $p);   // 2.571
     $rs = q('SELECT c.alb_cli cli, cl.cli_raz raz, c.alb_via via, MONTH(c.alb_fec) dia, l.lin_art art, l.lin_des des, l.lin_can can, l.lin_num num
              FROM albplanc c JOIN albplanl l ON l.lin_clave = c.alb_clave LEFT JOIN clients cl ON cl.cli_cod = c.alb_cli
              WHERE ' . implode(' AND ', $w) . ' AND l.lin_art > 0 ORDER BY c.alb_cli, CAST(c.alb_via AS UNSIGNED), l.lin_num', $p);

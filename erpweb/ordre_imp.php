@@ -14,6 +14,7 @@ foreach (['num' => 'a.alb_num', 'cli' => 'a.alb_cli', 'via' => 'CAST(a.alb_via A
     if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; }
 }
 if (($g['gven'] ?? '') !== '') { $w[] = 'c.cli_ven = ?'; $p[] = (int)$g['gven']; }
+filtre_grup_cam($g, 'c.cli_gcli', "COALESCE(NULLIF(a.alb_veh, ''), c.cli_veh)", $w, $p);   // 2.571
 $rep = !empty($g['rep']); $zero = !empty($g['zero']); $gart = (string)($g['gart'] ?? ''); $gprod = (string)($g['gprod'] ?? '');
 $err = ''; $cabs = []; $gruArt = [];
 try {

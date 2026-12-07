@@ -79,6 +79,7 @@ foreach (['cfab' => 'l.lin_cfab', 'prod' => 'l.lin_gru1', 'ruta' => 'COALESCE(c.
 if (($g['veh'] ?? '') !== '') { $w[] = 'cl.cli_veh = ?'; $p[] = (string)$g['veh']; }
 $in = function (string $k, string $c) use (&$w, &$p, $g) { $v = array_values(array_filter(array_map('intval', (array)($g[$k] ?? [])))); if ($v) { $w[] = "$c IN (" . implode(',', array_fill(0, count($v), '?')) . ')'; $p = array_merge($p, $v); } };
 $in('cli', 'c.alb_cli'); $in('gart', 'a.art_gru'); $in('gprod', 'l.lin_gru1');
+filtre_grup_cam($g, 'cl.cli_gcli', "COALESCE(NULLIF(c.alb_veh, ''), cl.cli_veh)", $w, $p);   // 2.571
 $vies = array_values(array_filter(array_map('intval', (array)($g['via'] ?? [])), fn($v) => $v >= 1 && $v <= 9));
 if ($vies) { $w[] = 'c.alb_via IN (' . implode(',', array_fill(0, count($vies), '?')) . ')'; $p = array_merge($p, array_map('strval', $vies)); }
 $ord = ['grup' => 'MAX(a.art_gru), art', 'form' => 'MAX(a.art_blc), art', 'alfa' => 'des, art'][$g['ord'] ?? ''] ?? 'art';

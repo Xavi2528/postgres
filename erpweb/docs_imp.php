@@ -32,6 +32,7 @@ foreach (['c1' => ['alb_cli', '>='], 'c2' => ['alb_cli', '<='], 'v1' => ["CAST(C
     if ((string)($_GET[$k] ?? '') === '' || ($k[0] !== 'c' && !$vendes)) continue;
     $w[] = "$col $op ?"; $p[] = (int)$_GET[$k];
 }
+if ($doc === 'alb') filtre_grup_cam($_GET, 'c.cli_gcli', "COALESCE(NULLIF(a.alb_veh, ''), c.cli_veh)", $w, $p);   // 2.571
 $ord = (string)($_GET['ord'] ?? '');
 $orderBy = $ord === 'vr' && $vendes ? "CAST(COALESCE(NULLIF(alb_via, ''), '0') AS UNSIGNED), COALESCE(c.cli_rut, 0), alb_cli, alb_fec, alb_serie, alb_num"
          : ($ord === 'cod' ? 'alb_cli, alb_fec, alb_serie, alb_num' : ($ord === 'doc' ? 'alb_serie, alb_num, alb_fec' : 'alb_fec, alb_serie, alb_num'));

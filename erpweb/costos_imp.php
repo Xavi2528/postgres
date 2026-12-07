@@ -16,6 +16,8 @@ foreach (['cli' => 'c.alb_cli', 'art' => 'l.lin_art', 'via' => 'CAST(c.alb_via A
 }
 foreach (['prod' => 'l.lin_gru1 = ?', 'ruta' => 'COALESCE(c.alb_ruta, cl.cli_rut) = ?', 'gven' => 'cl.cli_ven = ?'] as $k => $c) if (($g[$k] ?? '') !== '') { $w[] = $c; $p[] = (int)$g[$k]; }
 if (($g['veh'] ?? '') !== '') { $w[] = 'cl.cli_veh = ?'; $p[] = (string)$g['veh']; }
+if ((int)($g['gart'] ?? 0)) { $w[] = 'a.art_gru = ?'; $p[] = (int)$g['gart']; }   // 2.571
+filtre_grup_cam($g, 'cl.cli_gcli', "COALESCE(NULLIF(c.alb_veh, ''), cl.cli_veh)", $w, $p);   // 2.571
 $perGrup = !empty($g['grup']); $perCli = $res || ((int)($g['cli_i'] ?? 0) || (int)($g['cli_f'] ?? 0));
 $fIva = "(CASE WHEN c.alb_tip = 'F' THEN 1 + COALESCE(l.lin_iva, 0) / 100 ELSE 1 END) * (1 - COALESCE(c.alb_dto, 0) / 100)";
 $base = "COALESCE(l.lin_pre, 0) * (1 - COALESCE(l.lin_dto, 0) / 100) * $fIva";

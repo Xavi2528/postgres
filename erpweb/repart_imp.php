@@ -13,6 +13,7 @@ foreach (($com ? ['cli' => 'a.alb_cli'] : ['via' => 'CAST(a.alb_via AS UNSIGNED)
     if ((int)($g[$k . '_i'] ?? 0)) { $w[] = "$c >= ?"; $p[] = (int)$g[$k . '_i']; } if ((int)($g[$k . '_f'] ?? 0)) { $w[] = "$c <= ?"; $p[] = (int)$g[$k . '_f']; }
 }
 if (!$com) series_filtre($g, 'a.alb_serie', $w, $p);   // (2.25) una o vàries sèries
+filtre_grup_cam($g, 'c.cli_gcli', "COALESCE(NULLIF(a.alb_veh, ''), c.cli_veh)", $w, $p);   // 2.571
 $err = ''; $rs = [];
 try {
     if ($com) {

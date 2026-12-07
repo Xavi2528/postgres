@@ -32,6 +32,7 @@ if ($doc === 'comv') {
     $titol .= ' · ' . t(['pen' => 'Pendents', 'pas' => 'Passades a albarà'][$est] ?? 'Totes');
 }
 if ($gcli && !$compra) { $w[] = 'c.cli_gcli IN (' . implode(',', array_fill(0, count($gcli), '?')) . ')'; $p = array_merge($p, $gcli); }
+if ($doc === 'alb') filtre_grup_cam($g, '', "COALESCE(NULLIF(a.alb_veh, ''), c.cli_veh)", $w, $p);   // 2.571 (gcli ja hi era)
 $ordN = ['data' => 'Data', 'num' => 'Número', 'codi' => 'Codi', 'alfa' => 'Alfabètic'];
 $ord = isset($ordN[$g['ord'] ?? '']) ? $g['ord'] : 'data';
 $err = ''; $rs = [];

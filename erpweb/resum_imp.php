@@ -21,6 +21,8 @@ $vies = array_values(array_filter(array_map('intval', (array)($g['via'] ?? [])),
 if ($vies) { $w[] = 'c.alb_via IN (' . implode(',', array_fill(0, count($vies), '?')) . ')'; $p = array_merge($p, array_map('strval', $vies)); }
 $gcli = array_values(array_filter(array_map('intval', (array)($g['gcli'] ?? []))));
 if ($gcli) { $w[] = 'cl.cli_gcli IN (' . implode(',', array_fill(0, count($gcli), '?')) . ')'; $p = array_merge($p, $gcli); }
+foreach (array_slice(array_filter(array_map('intval', (array)($g['gart'] ?? []))), 0, 1) as $ga) { $w[] = 'a.art_gru = ?'; $p[] = $ga; }   // 2.571
+filtre_grup_cam($g, '', "COALESCE(NULLIF(c.alb_veh, ''), cl.cli_veh)", $w, $p);   // 2.571
 $val = !empty($g['val']); $perGrup = !empty($g['grup']);
 $ord = ['alfa' => 'des, art', 'quant' => 'q DESC, art', 'imp' => 'i DESC, art'][$g['ord'] ?? ''] ?? 'art';
 $err = ''; $files = [];

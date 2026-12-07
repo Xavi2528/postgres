@@ -9,6 +9,7 @@ $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($g['fin'] ?? '')) ? $g['fin'
 $det = ($g['tip'] ?? 'tot') === 'det';
 $wc = ['1 = 1']; $pc = [];
 if ((int)($g['cli_i'] ?? 0)) { $wc[] = 'cli_cod >= ?'; $pc[] = (int)$g['cli_i']; } if ((int)($g['cli_f'] ?? 0)) { $wc[] = 'cli_cod <= ?'; $pc[] = (int)$g['cli_f']; }
+filtre_grup_cam($g, 'cli_gcli', '', $wc, $pc);   // 2.571
 if (!empty($g['baixa'])) { $wc[] = '(cli_baj IS NULL OR cli_baj > ?)'; $pc[] = $des; }
 $wa = ['`any` BETWEEN ? AND ?', 'alb_fec BETWEEN ? AND ?']; $pa = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
 series_filtre($g, 'alb_serie', $wa, $pa);   // (2.25) una o vàries sèries

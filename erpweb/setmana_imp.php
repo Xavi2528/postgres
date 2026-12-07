@@ -17,6 +17,7 @@ foreach (['cli' => 'l.lin_cli', 'rep' => 'c.alb_rep', 'ruta' => 'l.lin_rut'] as 
 if ((int)($g['via_i'] ?? 0)) { $w[] = 'l.lin_via >= ?'; $p[] = (string)(int)$g['via_i']; }
 if ((int)($g['via_f'] ?? 0)) { $w[] = 'l.lin_via <= ?'; $p[] = (string)(int)$g['via_f']; }
 foreach (['gcli' => 'cl.cli_gcli', 'cfab' => 'l.lin_cfab', 'gart' => 'a.art_gru', 'prod' => 'l.lin_gru1'] as $k => $c) if (($g[$k] ?? '') !== '') { $w[] = "$c = ?"; $p[] = (int)$g[$k]; }
+filtre_grup_cam($g, '', "COALESCE(NULLIF(c.alb_veh, ''), cl.cli_veh)", $w, $p);   // 2.571
 $err = ''; $rs = [];
 try {
     $rs = q('SELECT l.lin_cli cli, MAX(cl.cli_raz) raz, MAX(cl.cli_pob) pob, l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, l.lin_fec fec, SUM(l.lin_can) q, SUM(l.lin_dev) d

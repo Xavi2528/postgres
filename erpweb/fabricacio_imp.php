@@ -24,6 +24,7 @@ foreach (['prod' => 'l.lin_gru1', 'ruta' => 'l.lin_rut'] as $k => $c) if (($g[$k
 if (($g['veh'] ?? '') !== '') { $w[] = 'l.lin_veh = ?'; $p[] = (string)$g['veh']; }
 $in = function (string $k, string $c) use (&$w, &$p, $g) { $v = array_values(array_filter(array_map('intval', (array)($g[$k] ?? [])))); if ($v) { $w[] = "$c IN (" . implode(',', array_fill(0, count($v), '?')) . ')'; $p = array_merge($p, $v); } };
 $in('cli', 'l.lin_cli'); $in('gart', 'a.art_gru');
+filtre_grup_cam($g, 'cl.cli_gcli', "COALESCE(NULLIF(l.lin_veh, ''), cl.cli_veh)", $w, $p);   // 2.571
 $vies = array_values(array_filter(array_map('intval', (array)($g['via'] ?? [])), fn($v) => $v >= 1 && $v <= 9));
 if ($vies) { $w[] = 'l.lin_via IN (' . implode(',', array_fill(0, count($vies), '?')) . ')'; $p = array_merge($p, array_map('strval', $vies)); }
 if ($m === 'inc') $w[] = 'l.' . $tipInc[0] . " = 'S'";
@@ -41,6 +42,7 @@ try {
     if ($m === 'enc') {
         $we = ['c.`any` BETWEEN ? AND ?', 'c.lin_fec BETWEEN ? AND ?']; $pe = [(int)substr($des, 0, 4), (int)substr($fin, 0, 4), $des, $fin];
         if ((int)($g['cli_i'] ?? 0)) { $we[] = 'c.lin_cli >= ?'; $pe[] = (int)$g['cli_i']; } if ((int)($g['cli_f'] ?? 0)) { $we[] = 'c.lin_cli <= ?'; $pe[] = (int)$g['cli_f']; }
+        filtre_grup_cam($g, 'cl.cli_gcli', '', $we, $pe);   // 2.571
         $rs = q('SELECT c.*, cl.cli_raz FROM cargos c LEFT JOIN clients cl ON cl.cli_cod = c.lin_cli WHERE ' . implode(' AND ', $we) . ' ORDER BY '
             . (['des' => 'c.lin_des', 'cli' => 'cl.cli_raz, c.lin_art'][$g['ord'] ?? ''] ?? 'c.lin_fec, c.lin_art'), $pe);
     } elseif ($m === 'est') {
@@ -59,7 +61,8 @@ try {
     } else
     $rs = match (true) {
         $m === 'dev' => q("SELECT l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, l.lin_cli cli, SUM(l.lin_dev) q $from GROUP BY l.lin_art, l.lin_cli ORDER BY 1", $p),
-        $m === 'car' => q("SELECT COALESCE(l.lin_veh, '') veh, l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, l.lin_cli cli, SUM(l.lin_can) q $from GROUP BY l.lin_veh, l.lin_art, l.lin_cli ORDER BY 1, 2", $p),
+        $m === 'car' => !empty($g['cam']) ? q("SELECT COALESCE(NULLIF(l.lin_veh, ''), cl.cli_veh, '') veh, l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, l.lin_cli cli, SUM(l.lin_can) q $from GROUP BY 1, l.lin_art, l.lin_cli ORDER BY 1, 2", $p)
+            : q("SELECT COALESCE(l.lin_veh, '') veh, l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, l.lin_cli cli, SUM(l.lin_can) q $from GROUP BY l.lin_veh, l.lin_art, l.lin_cli ORDER BY 1, 2", $p),
         $detInc => q("SELECT l.lin_clave clave, l.lin_serie serie, l.lin_doc doc, l.lin_cli cli, cl.cli_raz raz, l.lin_art art, COALESCE(a.art_des, l.lin_des) des, l.lin_can q, l.lin_imp imp $from ORDER BY " . (($g['ord'] ?? 'cli') === 'alb' ? 'l.lin_clave, l.lin_art' : 'l.lin_cli, l.lin_art'), $p),
         $m === 'inc' => q("SELECT l.lin_art art, MAX(COALESCE(a.art_des, l.lin_des)) des, SUM(l.lin_can) q $from GROUP BY l.lin_art ORDER BY 1", $p),
         default => q("SELECT l.lin_art art, COALESCE(a.art_des, l.lin_des) des, l.lin_fec fec, l.lin_serie serie, l.lin_doc doc, l.lin_cli cli, cl.cli_raz raz, l.lin_via via, $qcol q $from ORDER BY l.lin_art, l.lin_fec, "
