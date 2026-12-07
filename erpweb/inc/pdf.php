@@ -136,6 +136,17 @@ function pdf_noms_num_prov(int $any, array $fac): array {
 function pdf_noms_albara_compra(array $alb): array {
     return ['ALB' . trim((string)$alb['alb_serie']) . (int)$alb['alb_num'] . '.PDF'];
 }
+/** 2.562 (l'usuari): la factura electrònica (XML) d'una factura rebuda. Té nom propi (A12.XML) i conviu amb el PDF o la foto (A12.PDF). */
+function pdf_nom_xml(array $fac): string { return trim((string)$fac['alb_serie']) . (int)$fac['alb_num'] . '.XML'; }
+/** Desa l'XML pujat, sense tocar-ne ni un byte (la signatura deixaria de valer). Torna '' o el motiu. */
+function pdf_desar_xml(?array $u, int $any, array $fac): string {
+    require_once __DIR__ . '/efactura.php';
+    if (!$u || ($u['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$u['tmp_name'])) return t('No s\'ha pogut pujar el fitxer.');
+    if ((int)$u['size'] > EFAC_MAX) return t('El fitxer és massa gran (màxim 10 MB).');
+    try { efac_llegir((string)file_get_contents((string)$u['tmp_name'])); } catch (RuntimeException $e) { return t($e->getMessage()); }
+    try { pdf_guardar($any, pdf_nom_xml($fac), (string)$u['tmp_name']); } catch (Throwable $e) { error_log('erpweb xml desar: ' . $e->getMessage()); return t('No s\'ha pogut desar la factura electrònica al servidor.'); }
+    return '';
+}
 const PDF_EXT_IMG = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
 /** Els noms + els mateixos amb extensió de foto (el document pot ser un PDF o una foto). */
 function pdf_amb_fotos(array $noms): array {

@@ -89,7 +89,7 @@
       cd.forEach(function (s) { s.textContent = ''; });
       if (d.error) { pregunta(d.error, true).then(function () { prov.value = ''; prov.focus(); }); return; }
       [d.raz, d.nom, d.dom, d.dni, d.tel].forEach(function (t, i) { if (cd[i]) cd[i].textContent = t || ''; });
-      var re = document.getElementById('alb_re'); if (re && !form.dataset.num) re.checked = !!d.req;
+      var re = document.getElementById('alb_re'); if (re && !form.dataset.num) { re.checked = form.dataset.xmlre ? form.dataset.xmlre === '1' : !!d.req; totals(); }   // 2.562: si ve d'una factura electrònica, mana la factura
       if (!form.dataset.num && aplicaProvTot) aplicaProvTot(d);   // 2.90: condicions del proveïdor (factura per totals, IRPF)
     });
   });

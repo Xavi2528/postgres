@@ -186,10 +186,10 @@
   function mostra(files, text, ia) {
     var d = document.createElement('dialog'); d.className = 'dpregunta dpdf';
     d.innerHTML = '<h3></h3><table></table><details><summary></summary><pre></pre></details><div class="botons"><button type="button" class="si"></button></div>';
-    d.querySelector('h3').textContent = (ia ? M.titolia : M.titol) || 'PDF';
+    d.querySelector('h3').textContent = (ia === 'xml' ? M.titolxml : ia ? M.titolia : M.titol) || 'PDF';
     var tb = d.querySelector('table');
     files.forEach(function (f) { var tr = tb.insertRow(), a = tr.insertCell(), b = tr.insertCell(); a.textContent = f[0]; b.textContent = f[1]; if (f[2]) tr.className = f[2]; });
-    d.querySelector('summary').textContent = (ia ? M.dadesia : M.textpdf) || 'Text';
+    d.querySelector('summary').textContent = (ia === 'xml' ? M.dadesxml : ia ? M.dadesia : M.textpdf) || 'Text';
     d.querySelector('pre').textContent = text;
     d.querySelector('.si').textContent = M.ok || 'OK';
     d.querySelector('.si').addEventListener('click', function () { d.close(); });
@@ -238,6 +238,36 @@
                cap: { fac: String(d.numero_factura || ''), data: dt, total: d.total == null ? null : n(d.total) }, lin: lin, text: text, cost: d._cost, regla: null, nom: String(d.nom_proveidor || '') };
     });
   }
+  // ---------- 2.562 (l'usuari): FACTURA ELECTRÒNICA (XML: Facturae, UBL, CII) → llegirxml.php. Dades exactes, sense IA i sense cost ----------
+  function esXml(f) { return /\.(xml|xsig)$/i.test(f.name || '') || /[\/+]xml$/.test(f.type || ''); }
+  function llegeixXML(fitxer) {
+    var fd = new FormData(); fd.append('csrf', inp.dataset.csrf || ''); fd.append('pdf', fitxer, fitxer.name || 'factura.xml');
+    return fetch('llegirxml.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) {
+      if (r.status === 401) { location = 'login.php'; throw new Error('sessió'); } return r.json();
+    }).then(function (x) {
+      if (x.error) { var e = new Error(x.error); e.perUsuari = true; throw e; }
+      var d = x.dades;
+      return { nifs: [d.nif_proveidor].filter(Boolean), cap: { fac: d.numero_factura, data: d.data_factura, total: d.total }, nom: d.nif_proveidor ? '' : d.nom_proveidor, text: JSON.stringify(d, null, 2), xml: d,
+               lin: d.linies.map(function (l) { return { ref: l.referencia, des: l.descripcio, can: l.quantitat, pre: l.preu, dto: l.dte, pv: 0, imp: l.import, iva: l.iva, caixa: l.per_caixa }; }) };
+    });
+  }
+  // L'import que sortirà a la pantalla (quantitat amb 3 decimals, preu amb 4: posaLinies de compra.js)
+  function impPantalla(l) {
+    var c = l.mu && +l.uni ? +l.uni : +(+l.can).toFixed(3), p = Math.round(l.pre * 10000) / 10000;
+    return +(c * p * (1 - (+l.dto || 0) / 100)).toFixed(2);
+  }
+  // Les bases de la factura manen: els descomptes o càrrecs generals i els cèntims d'arrodonir el preu van en una línia a part per cada IVA
+  function ajustos(d, ls) {
+    var r = [];
+    d.bases.forEach(function (b) {
+      var s = 0, n = 0; ls.forEach(function (l) { if (Math.abs((+l.iva || 0) - b.iva) < 0.001) { s += impPantalla(l); n++; } });
+      var dif = Math.round((b.base - s) * 100) / 100; if (Math.abs(dif) < 0.01) return;
+      if (!d.ajust && (!n || Math.abs(dif) > Math.max(0.05, 0.002 * Math.abs(b.base)))) return;   // diferència de debò: no s'amaga, surt com a NO QUADRA
+      r.push({ art: '', numc: '', des: String(d.ajust ? M.ajust : M.arrod).slice(0, 35), uni: '', env: '', can: dif < 0 ? -1 : 1, pre: Math.abs(dif), dto: 0, pv: 0, iva: b.iva, mu: 0,
+               _preU: Math.abs(dif), _pvU: 0, _sense: false, _ajust: true, _clau: '', _ref: '', _com: 'ajust', _pdes: d.ajust ? M.ajust : M.arrod, _fila: null });
+    });
+    return r;
+  }
   function llegeixGratis(fitxer) {
     return fitxer.arrayBuffer().then(llegeixText).then(function (ls) {
       var text = ls.join('\n');
@@ -248,10 +278,10 @@
 
   function processa(fitxer, ambIA) {
     var c = C(); if (!c) return;
-    var espera = document.createElement('dialog'); espera.className = 'dpregunta'; espera.innerHTML = '<p></p>'; espera.querySelector('p').textContent = (ambIA ? M.iallegint : M.llegint) || '...';
+    var espera = document.createElement('dialog'); espera.className = 'dpregunta'; espera.innerHTML = '<p></p>'; espera.querySelector('p').textContent = (ambIA === 'xml' ? M.xmllegint : ambIA ? M.iallegint : M.llegint) || '...';
     document.body.appendChild(espera); espera.showModal();
     var tanca = function () { if (espera.open) espera.close(); espera.remove(); };
-    (ambIA ? llegeixIA(fitxer) : llegeixGratis(fitxer)).then(function (r) {
+    (ambIA === 'xml' ? llegeixXML(fitxer) : ambIA ? llegeixIA(fitxer) : llegeixGratis(fitxer)).then(function (r) {
       var text = r.text, nf = r.nifs;
       return c.api('f=prov_nif&nifs=' + encodeURIComponent(nf.join(',')) + (r.nom ? '&nom=' + encodeURIComponent(r.nom) : '')).then(function (pv) {
         var cap = r.cap, lin = r.lin;
@@ -262,6 +292,9 @@
           lin = lin.filter(function (l) { return Math.abs(l.imp != null ? l.imp : l.can * l.pre) >= 0.005; }).map(function (l) {
             if (l.pre < 0 && l.can > 0) { l.can = -l.can; l.pre = -l.pre; } return l; });
           tanca();
+          var fr = document.querySelector('form.compra');
+          if (fr) { if (r.xml) fr.dataset.xmlre = r.xml.recarrec ? '1' : '0'; else delete fr.dataset.xmlre; }   // 2.562: el R.Equiv. el diu la factura electrònica (compra.js)
+          if (r.xml) { var cre = document.getElementById('alb_re'); if (cre) { cre.checked = !!r.xml.recarrec; cre.dispatchEvent(new Event('change')); } }
           if (pv && pv.c) { c.prov.value = pv.c; c.prov.dispatchEvent(new Event('change')); }
           var fm = document.querySelector('form.compra'), esAlb = !!fm && fm.dataset.t === 'alb';
           var fac = document.querySelector('input[name="alb_veh"]'), dfr = document.querySelector('input[name="alb_fecf"]');
@@ -272,6 +305,8 @@
             var a = articleDe(l, x, usades); if (a) { ambArt++; if (a.com === 'art') dubte++; }
             var iva = l.iva != null && l.iva !== '' ? l.iva : (a ? a.iva : '');   // l'IVA de la factura mana; si no en diu, el de l'article
             var fila = a && a.num ? filaDe(x, a.art, a.num) : null;
+            // 2.562: factura electrònica en CAIXES i la fila del proveïdor sap quantes unitats porta la caixa → unitats i preu per unitat
+            if (l.caixa && fila && +fila.cenv > 0) { l.uni = l.can; l.env = +fila.cenv; l.can = l.can * l.env; l.pre = l.pre / l.env; }
             // 2.376 (l'usuari): la fila del proveïdor amb «Càlcul per Caixes» → preu i punt verd per CAIXA (import = caixes × preu)
             var env = +l.env || (fila ? +fila.cenv : 0) || 0, uni = l.uni != null && l.uni !== '' ? +l.uni : '', mu = !!(fila && +fila.mu && env > 0);
             if (mu && !(uni > 0)) uni = Math.round(l.can / env * 1000) / 1000;
@@ -279,9 +314,10 @@
             return { art: a ? a.art : '', numc: a && a.num ? a.num : '', des: String(a ? a.des : l.des).slice(0, 35), uni: uni, env: env || '', can: l.can, pre: l.pre * k, dto: l.dto, pv: (l.pv || 0) * k, iva: iva, mu: mu ? 1 : 0,
                      _preU: l.pre, _pvU: l.pv || 0, _sense: !a, _clau: clauDe(l.des), _ref: l.ref || '', _com: a ? a.com : '', _pdes: l.des, _fila: fila };
           });
+          var nArt = ls2.length; if (r.xml) ls2 = ls2.concat(ajustos(r.xml, ls2));
           var trs = ls2.length ? c.posaLinies(ls2) : [];
           trs.forEach(function (tr, i) {
-            var L = ls2[i];
+            var L = ls2[i]; if (L._ajust) return;   // 2.562: línia d'ajust (sense article)
             // 2.374 (l'usuari): el preu, el dte i el text del document queden a la línia (si es canvia l'article, manen els del document)
             tr.dataset.pdfpre = String(Math.round(L._preU * 100000) / 100000); tr.dataset.pdfpv = String(Math.round(L._pvU * 100000) / 100000); tr.dataset.pdfdto = L.dto ? (+L.dto).toFixed(2) : ''; tr.dataset.pdfdes = String(L._pdes || '').slice(0, 40);
             tr.title = (M.prov || 'Proveïdor') + ': ' + (L._pdes || '');
@@ -308,37 +344,45 @@
           if (c.repassa) c.repassa();
           // total calculat: bases per IVA + quotes (sense R.Equiv. ni dte general)
           var per = {}; ls2.forEach(function (l) { var k = +l.iva || 0; per[k] = (per[k] || 0) + Math.round((l.can * l._preU * (1 - (l.dto || 0) / 100) + l.can * (l._pvU || 0)) * 100) / 100; });   // 2.374: amb el punt verd
-          var calc = 0; Object.keys(per).forEach(function (k) { var b = Math.round(per[k] * 100) / 100; calc += b + Math.round(b * k) / 100; }); calc = Math.round(calc * 100) / 100;
+          if (r.xml) { per = {}; ls2.forEach(function (l) { var k = +l.iva || 0; per[k] = (per[k] || 0) + impPantalla(l); }); }   // 2.562: els imports que es desaran
+          var calc = r.xml ? r.xml.recarrec : 0; Object.keys(per).forEach(function (k) { var b = Math.round(per[k] * 100) / 100; calc += b + Math.round(b * k) / 100; }); calc = Math.round(calc * 100) / 100;
           var quadra = cap.total != null && Math.abs(calc - cap.total) <= 0.05;
           var files = [
             [M.prov, pv && pv.c ? pv.c + ' · ' + pv.raz : (M.noprov + (nf.length ? ' (' + nf.join(', ') + ')' : '')), pv && pv.c ? '' : 'mal'],
             [M.fac, cap.fac || M.notrobat, cap.fac ? '' : 'mal'], [M.data, cap.data ? cap.data.split('-').reverse().join('/') : M.notrobat, cap.data ? '' : 'mal'],
-            [M.linies, ls2.length ? ls2.length + ' · ' + (ambArt - dubte) + ' ' + M.ambart + (dubte ? ' · ' + dubte + ' ' + (M.ambdubte || '') : '') + (ls2.length - ambArt ? ' · ' + (ls2.length - ambArt) + ' ' + M.senseart : '') : M.cap, ls2.length && ambArt === ls2.length && !dubte ? '' : 'mal'],
-            [M.totpdf, f2(cap.total)], [M.totcalc, f2(calc) + ' · ' + (quadra ? M.quadra : M.noquadra), quadra ? 'bo' : 'mal'],
+            [M.linies, nArt ? nArt + ' · ' + (ambArt - dubte) + ' ' + M.ambart + (dubte ? ' · ' + dubte + ' ' + (M.ambdubte || '') : '') + (nArt - ambArt ? ' · ' + (nArt - ambArt) + ' ' + M.senseart : '') : M.cap, nArt && ambArt === nArt && !dubte ? '' : 'mal'],
+            [r.xml ? M.totxml : M.totpdf, f2(cap.total)], [M.totcalc, f2(calc) + ' · ' + (quadra ? M.quadra : M.noquadra), quadra ? 'bo' : 'mal'],
           ];
+          if (r.xml) {
+            if (r.xml.irpf) files.push(['IRPF', f2(r.xml.irpf) + ' · ' + M.irpf, 'dubte']);
+            (r.xml.venciments || []).forEach(function (v) { if (v.data) files.push([M.venc, v.data.split('-').reverse().join('/') + ' · ' + f2(v.import)]); });
+            files = (r.xml.avisos || []).map(function (a) { return ['⚠', a, 'mal']; }).concat(files);
+          }
           if (ambIA && r.cost != null) files.push([M.iacost, r.cost.toLocaleString('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 4 }) + ' $']);
           // 2.374 (l'usuari): les línies tal com les porta el proveïdor, al costat del nostre article (per veure si concorden)
           ls2.forEach(function (l) {
-            files.push(['· ' + (l._pdes || ''), l._sense ? '—' : (l.art + (l.numc ? '/' + l.numc : '') + ' ' + l.des), l._sense ? 'mal' : (l._com === 'art' ? 'dubte' : 'bo')]);
+            files.push(['· ' + (l._pdes || ''), l._sense ? '—' : ((l.art + (l.numc ? '/' + l.numc : '') + ' ' + l.des).trim() + (l._ajust ? ' · ' + f2(l.can * l.pre) : '')), l._sense ? 'mal' : (l._com === 'art' ? 'dubte' : 'bo')]);
           });
           mostra(files, text, ambIA);
         });
       });
-    }).catch(function (e) { tanca(); if (window.console) console.error(e); c.pregunta(e && e.perUsuari ? e.message : M.nopdf, true); });
+    }).catch(function (e) { tanca(); if (window.console) console.error(e); c.pregunta(e && e.perUsuari ? e.message : (ambIA === 'xml' ? M.noxml : M.nopdf), true); });
   }
 
-  var ambIA = false;
+  var ambIA = false, ACC = inp.accept;
   function obre(ia) {
     var c = C(); if (!c) return;
-    if (ia && !inp.dataset.ia) { c.pregunta(M.iasenseclau, true); return; }
+    if (ia === true && !inp.dataset.ia) { c.pregunta(M.iasenseclau, true); return; }
     var te = Array.prototype.some.call(c.tbody.rows, function (tr) { return !c.buida(tr); });
-    (te ? c.pregunta(M.jahiha) : Promise.resolve(true)).then(function (si) { if (si) { ambIA = ia; inp.value = ''; inp.click(); } });
+    (te ? c.pregunta(M.jahiha) : Promise.resolve(true)).then(function (si) { if (si) { ambIA = ia; inp.accept = ia === 'xml' ? '.xml,.xsig,application/xml,text/xml' : ACC; inp.value = ''; inp.click(); } });
   }
   boto.addEventListener('click', function () { obre(false); });
   var botoIA = document.getElementById('bllegiria'); if (botoIA) botoIA.addEventListener('click', function () { obre(true); });
+  var botoX = document.getElementById('bllegirxml'); if (botoX) botoX.addEventListener('click', function () { obre('xml'); });
   inp.addEventListener('change', function () {
     if (!(inp.files && inp.files[0])) return;
     var f = inp.files[0];
+    if (botoX) { if (esXml(f)) { processa(f, 'xml'); return; } if (ambIA === 'xml') { inp.value = ''; C().pregunta(M.noxml, true); return; } }   // 2.562
     // 2.374: una foto només es pot llegir amb la IA (si n'hi ha, s'hi passa sola)
     if (!ambIA && esFoto(f)) { if (inp.dataset.ia) ambIA = true; else { var c = C(); if (c) c.pregunta(M.foto || M.iasenseclau, true); return; } }
     processa(f, ambIA);

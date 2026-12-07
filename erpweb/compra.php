@@ -190,8 +190,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
         // 2.444 (l'usuari: «en facturas y albaranes compra no está entrada foto o pdf»): també als albarans i també la FOTO llegida amb la IA
         if (($t === 'fac' || $t === 'alb') && $u && ($u['error'] ?? 1) === UPLOAD_ERR_OK) {
             require_once __DIR__ . '/inc/pdf.php';
-            $e = pdf_desar_pujat($u, (int)$any, ($t === 'fac' ? pdf_noms_factura_compra($cab) : pdf_noms_albara_compra($cab))[0], false);
-            if ($e !== '') error_log('erpweb compra: document de ' . $k . ': ' . $e);
+            require_once __DIR__ . '/inc/efactura.php';
+            // 2.562 (l'usuari): la factura electrònica (XML) es desa tal com ha arribat, a part del PDF o la foto
+            if ($t === 'fac' && efac_es_xml((string)file_get_contents((string)$u['tmp_name'], false, null, 0, 200))) $e = pdf_desar_xml($u, (int)$any, $cab);
+            else $e = pdf_desar_pujat($u, (int)$any, ($t === 'fac' ? pdf_noms_factura_compra($cab) : pdf_noms_albara_compra($cab))[0], false);
+            if ($e !== '') { error_log('erpweb compra: document de ' . $k . ': ' . $e); $avisCont = trim($avisCont . ' ' . t('La factura s\'ha desat, però el document no') . ': ' . $e); }
         }
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
         header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k) . ($avisCont !== '' ? '&avisc=' . rawurlencode($avisCont) : '')); exit;
@@ -221,7 +224,7 @@ finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir', 'id:bimprang'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document (PDF o foto)', $pdfUrl ? 'pdf:' . $pdfUrl : null],
-], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA (PDF o foto)', 'id:bllegiria']]
+], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA (PDF o foto)', 'id:bllegiria'], ['llegirxml', 'Llegir factura electrònica (XML)', 'id:bllegirxml']]
  : ($t === 'alb' && $nou ? [['llegirpdf', 'Llegir PDF de l\'albarà', 'id:bllegirpdf'], ['llegiria', 'Llegir l\'albarà amb IA (PDF o foto)', 'id:bllegiria']] : []), [['sortir', 'Sortir', 'href:inici.php']]), $avis);
 echo imp_rang_dades('c' . $t, $nou ? null : $cab);   // 2.151: Imprimir amb filtres (compra_imp.php)
 finestra_cerca('Cercar document', 'api.php?f=compres&t=' . $t . '&s=' . rawurlencode((string)($cab['alb_serie'] ?? '')),$url . '&k=', 'Número, document del proveïdor, codi o nom...');
@@ -272,6 +275,9 @@ if ($difs) {
   'titol' => t($esAlb ? 'Llegir PDF de l\'albarà' : 'Llegir PDF de la factura'), 'prov' => t('Proveïdor'), 'noprov' => t('No s\'ha trobat el proveïdor (ni pel NIF ni pel nom)'), 'fac' => t($esAlb ? 'Albarà' : 'Factura'), 'data' => t($esAlb ? 'Data Alb.' : 'Data Fra'),
   'linies' => t('Línies'), 'ambart' => t('amb article (en verd)'), 'senseart' => t('sense article (en groc: toca la lupa i tria\'n l\'article)'), 'cap' => t('No s\'ha trobat cap línia d\'articles.'),
   'totpdf' => t($esAlb ? 'Total de l\'albarà' : 'Total del PDF'), 'totcalc' => t('Total calculat'), 'quadra' => t('Quadra'), 'noquadra' => t('NO QUADRA: revisa les línies'), 'notrobat' => t('no trobat'),
+  // 2.562 (l'usuari): factura electrònica (XML)
+  'titolxml' => t('Llegir factura electrònica (XML)'), 'dadesxml' => t('Dades de la factura electrònica'), 'xmllegint' => t('Llegint la factura electrònica...'), 'noxml' => t('No s\'ha pogut llegir la factura electrònica.'),
+  'totxml' => t('Total de la factura'), 'ajust' => t('Descomptes i càrrecs generals'), 'arrod' => t('Arrodoniment'), 'venc' => t('Venciment'), 'irpf' => t('comprova que surti a Total a pagar en desar'),
   'textpdf' => t('Text del PDF'), 'ok' => t('D\'acord'), 'jahiha' => t('Ja hi ha línies. Les del document s\'afegiran al final. Continuar?'),
 ], JSON_UNESCAPED_UNICODE)) ?>"><?php endif; ?>
 <div class="albcap"><div class="col">
