@@ -924,10 +924,10 @@ async function oferOk(art, can) {
   }
   return !(j && j.oferta);   // sense connexió o un altre error: es deixa posar (en desar es torna a mirar)
 }
-function addArt(art, btnTar, forcedQty) {
+function addArt(art, btnTar, etq) {   // etq: la 1a línia del QR de l'etiqueta de l'Obrador (4.22), per no posar la mateixa dues vegades
   const A = D.arts[art]; if (!A) return;
   const tar = btnTar || tarifa;
-  const push = async (can, pre, man) => { if (!(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
+  const push = async (can, pre, man) => { if (!(await oferOk(art, can))) { buf = ''; pintaTicket(); return; } lines.push({art, d: A[0], can, pre, tar, man: man ? 1 : 0, ...(etq ? {etq} : {})}); sel = lines.length - 1; buf = ''; pintaTicket(); if (can > 0) { fabComprova(art); packOmple(art, can, tar); } };
   const precio = precioArt(art, tar) || 0;
   const b = buf === '-' ? '-1' : buf;
   if (A[2]) {                                  // precio libre: el importe se teclea
@@ -1680,6 +1680,38 @@ async function encObreDoc(n) {                                  // 4.13: codi de
   if (!cajero) { abreCajeros(true); return; }
   encFil = 0; encV(1); $('encQ').value = ''; await pintaEncLista(n); open('mEnc');
   toast('Encàrrec nº ' + n);
+}
+
+// ---------- 4.22 ETIQUETA DE PES DE L'OBRADOR (QR de diverses línies; erpweb/inc/etiq_pes.php) ----------
+// L'usuari: «del TPV solo cogeremos la primera línea y lo demás servirá para poner caducidad, alérgenos, de todo».
+// 1a línia = 18 xifres: ARTICLE (4) + ddmm (4) + comptador (5) + GRAMS (5). Entra l'article amb aquell pes, al preu de la Caixa.
+// GRAMS 00000 = QR de prova de la fitxa Article: com tocar l'article.
+// El lector ho escriu TOT com un teclat: reconeguda la 1a línia, la resta de tecles es llencen fins que calla (300 ms), perquè no
+// entrin articles ni s'escrigui en cap camp. Amb e.timeStamp (quan s'ha premut), no Date.now(): la pantalla pot anar endarrerida.
+let etqBuf = '', etqT = 0, etqCua = 0;
+function etqParteix(c) {
+  const m = /^(\d{4})(\d\d)(\d\d)(\d{5})(\d{5})$/.exec(c); if (!m || +m[2] < 1 || +m[2] > 31 || +m[3] < 1 || +m[3] > 12 || !+m[1] || !+m[4]) return null;
+  return {art: +m[1], g: +m[5]};
+}
+document.addEventListener('keydown', e => {
+  const ara = e.timeStamp;
+  if (etqCua) { if (ara - etqCua < 300) { etqCua = ara; e.preventDefault(); e.stopImmediatePropagation(); return; } etqCua = 0; }
+  if (/^(Shift|Control|Alt|AltGraph|Meta|CapsLock|NumLock)$/.test(e.key)) return;
+  if (ara - etqT > 150) etqBuf = ''; etqT = ara;
+  if (/^\d$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { etqBuf = (etqBuf + e.key).slice(-19); return; }
+  const c = etqBuf; etqBuf = ''; const x = etqParteix(c); if (!x || !D) return;
+  e.preventDefault(); e.stopImmediatePropagation(); etqCua = ara; lecBuf = '';
+  const t = e.target; if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.value.endsWith(c)) { t.value = t.value.slice(0, -18); t.dispatchEvent(new Event('input', {bubbles: true})); }
+  etqLlegeix(c, x);
+}, true);
+function etqLlegeix(c, x) {
+  if (document.querySelector('.modal.on')) { toast('Etiqueta no llegida: tanca primer la finestra oberta i torna-la a passar', 5000); return; }
+  if (!cajero) { abreCajeros(true); return; }
+  const A = D.arts[x.art]; if (!A) { toast('Etiqueta: l\'article ' + x.art + ' no és a la Caixa (Oficina › Articles)', 5000); return; }
+  if (!x.g) { tocaArt(x.art, 0); return; }
+  if (!A[1] || A[2]) { toast('Etiqueta: ' + A[0] + ' ja no es ven a pes (Oficina › Articles › Dades Caixa)', 5000); return; }
+  if (lines.some(l => l.etq === c)) { toast('⚠ Aquesta etiqueta ja és al tiquet: ' + A[0], 5000); return; }
+  buf = (buf.startsWith('-') ? '-' : '') + String(x.g / 1000); addArt(x.art, 0, c);   // amb «-» escrit abans: devolució
 }
 
 // ---------- teclado ----------

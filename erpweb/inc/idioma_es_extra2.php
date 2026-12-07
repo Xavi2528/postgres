@@ -1177,4 +1177,14 @@ return [
     'Si no l\'has demanat tu, no facis res: la teva contrasenya no ha canviat.' => 'Si no lo has pedido tú, no hagas nada: tu contraseña no ha cambiado.',
     'La factura %s ja té un document: no s\'ha canviat.' => 'La factura %s ya tiene un documento: no se ha cambiado.',
     'El PDF es pot dir com la nostra factura (A125) o amb el número de factura del proveïdor (per exemple, FV-2026-123).' => 'El PDF se puede llamar como nuestra factura (A125) o con el número de factura del proveedor (por ejemplo, FV-2026-123).',
+    // 2.551: Obrador › ETIQUETA (QR de pes) i Articles › Crear QR
+    'Aquesta etiqueta no existeix.' => 'Esta etiqueta no existe.', 'El pes ha de ser entre 1 g i 99,999 kg.' => 'El peso tiene que ser entre 1 g y 99,999 kg.',
+    'Tria l\'article.' => 'Elige el artículo.', 'Posa el pes.' => 'Pon el peso.', 'Cap article.' => 'Ningún artículo.', 'Encara no n\'hi ha cap avui.' => 'Hoy todavía no hay ninguna.',
+    'La balança marca 0: posa-hi la peça o escriu els grams.' => 'La balanza marca 0: pon la pieza encima o escribe los gramos.', 'Llegint la balança...' => 'Leyendo la balanza...',
+    'Tornar a imprimir aquesta etiqueta?' => '¿Volver a imprimir esta etiqueta?', 'LLEGIR LA BALANÇA' => 'LEER LA BALANZA',
+    'Etiquetes d\'avui (toca\'n una per repetir-la)' => 'Etiquetas de hoy (toca una para repetirla)', 'Buscar article (nom o codi)...' => 'Buscar artículo (nombre o código)...',
+    'El codi de l\'article ha de tenir com a màxim 4 xifres.' => 'El código del artículo tiene que tener como máximo 4 cifras.',
+    'S\'han acabat els números d\'etiqueta d\'aquest mes.' => 'Se han acabado los números de etiqueta de este mes.',
+    'Aquest article no es pot etiquetar: a la fitxa ha de ser de pes i de la Caixa, i el codi de 4 xifres.' => 'Este artículo no se puede etiquetar: en la ficha tiene que ser de peso y de la Caja, y el código de 4 cifras.',
+    'Article no trobat.' => 'Artículo no encontrado.', 'Al·lergen' => 'Alérgeno', 'Consumir abans de' => 'Consumir antes de', 'mira l\'etiqueta' => 'mira la etiqueta', 'Ingredients' => 'Ingredientes', 'Crear QR' => 'Crear QR',
 ];

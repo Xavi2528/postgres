@@ -293,7 +293,7 @@ $dinsTxt = function (int $k, string $sep = '<br>') use ($dinsT): string {
 };
 $botigues = f_opciones('t49ten', 'em_cod', 'em_nom');
 $emps = []; try { foreach (q('SELECT em_cod, MAX(em_nom) em_nom FROM empresa GROUP BY em_cod ORDER BY em_cod') as $x) $emps[(string)$x['em_cod']] = $x['em_cod'] . ' - ' . $x['em_nom']; } catch (Throwable $e) {}
-$balances = [0 => 'ECO o CAMPESA Basic RK10 Prot.'];
+require_once __DIR__ . '/../tpvweb/inc/balanzas.php'; $balances = array_column(balanzas(), 'nom');   // 2.551: l'arxiu de balances de la Caixa (la de l'Obrador, per a ETIQUETA)
 head('Terminal');
 $avis = ($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : '')
      . ($entF ? '<span class="okmsg">🔑 ' . h(t('Llau mestra: omple la fitxa i desa; aquest aparell entrarà com aquest terminal.')) . '</span>' : '');

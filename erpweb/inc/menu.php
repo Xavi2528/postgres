@@ -123,6 +123,7 @@ const ICONES_F = [
     'menys' => '<path d="M5 12h14" stroke="#d32f2f" stroke-width="3.6" stroke-linecap="round"/><text x="12" y="23" font-size="6" font-weight="700" fill="#d32f2f" text-anchor="middle" font-family="Arial">F8</text>',
     'mes' => '<path d="M12 4v14M5 11h14" stroke="#2e7d32" stroke-width="3.6" stroke-linecap="round"/><text x="12" y="23.5" font-size="6" font-weight="700" fill="#d32f2f" text-anchor="middle" font-family="Arial">Ins</text>',
     'etiqueta' => '<path d="M3 4v12M5 4v12M7.5 4v12M9 4v12M11.5 4v12M14 4v12M15.5 4v12M18 4v12M20.5 4v12" stroke="#222" stroke-width="1.3"/><text x="12" y="22.5" font-size="5.5" fill="#1d5bb8" text-anchor="middle" font-family="Arial">Etiqueta</text>',
+    'qr' => '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z" fill="none" stroke="#222" stroke-width="2"/><path d="M5.5 5.5h2v2h-2zM16.5 5.5h2v2h-2zM5.5 16.5h2v2h-2zM13 13h3v3h-3zM18 13h3v3h-3zM15.5 16h3v3h-3zM13 19h3v2.5h-3zM18.5 19h2.5v2.5h-2.5z" fill="#222"/>',   // 2.551
     'calendari' => '<rect x="3" y="4" width="18" height="17" rx="1" fill="#fff" stroke="#888"/><path d="M3 4h18v4H3z" fill="#2e9e4f"/><path d="M6 11h3M10.5 11h3M15 11h3M6 14.5h3M10.5 14.5h3M15 14.5h3M6 18h3M10.5 18h3" stroke="#bbb" stroke-width="1.6"/>',
     'eines' => '<path d="M4 20l9-9" stroke="#1e66c8" stroke-width="3" stroke-linecap="round"/><path d="M14 4a4 4 0 0 0 5 5l-2-1-2-2z" fill="#888" stroke="#555"/><path d="M20 20l-9-9" stroke="#d32f2f" stroke-width="3" stroke-linecap="round"/><path d="M4 4l3 1 1 3-2 1-2-2z" fill="#888" stroke="#555"/>',
     'imprimir' => '<path d="M6 3h12v6H6z" fill="#fff" stroke="#777"/><rect x="2" y="9" width="20" height="9" rx="2" fill="#9aa3ad" stroke="#555"/><path d="M6 14h12v7H6z" fill="#fff" stroke="#777"/><path d="M8 17h8M8 19h6" stroke="#aaa"/><circle cx="18.5" cy="11.5" r="1" fill="#2e9e4f"/>',
@@ -651,7 +652,7 @@ function marc_fi(): void {
 // ---- Mode obrador (com FACWIN quan el terminal té Botiga): sense menús, botons grans com un TPV ----
 const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; null = encara no fet; '' = forat)
     ['Presencia', 'obpres.php', 'clients'], ['APPCC', 'appcc.php', 'apunt'], ['Fabricació', 'obfab.php', 'article'],   // 25/11/2026: APPCC fet · 2.54: Fabricació havia quedat dins el comentari
-    ['Comanda Compra', 'obcompra.php?t=com', 'proveidors'], ['ETIQUETA', null, 'etiqueta'], ['Albarans de Compra', 'obcompra.php?t=alb', 'compra'],
+    ['Comanda Compra', 'obcompra.php?t=com', 'proveidors'], ['ETIQUETA', 'obetiq.php', 'etiqueta'], ['Albarans de Compra', 'obcompra.php?t=alb', 'compra'],
     ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', 'encarrecs_display.php', 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
     ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],
     ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['Magatzem', 'materia.php', 'compra'], ['Repartiment', 'obrepart.php', 'viatge'],   // 1.92: Magatzem = matèries en ús (com FACWIN Alm2)
