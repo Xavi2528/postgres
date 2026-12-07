@@ -150,5 +150,8 @@ header.amblogo{padding-top:10px;padding-bottom:10px}header.amblogo h1{font-size:
    a l'última pàgina «Confirmar Encàrrec» va gran, en una fila pròpia damunt del cistell. Només canvia el color, no es mou. */
 @keyframes segparpa{0%,100%{background:#f39a4b;box-shadow:0 0 0 0 rgba(243,154,75,0)}50%{background:#ffe0bd;box-shadow:0 0 0 4px #f39a4b}}
 #seg:not(:disabled){animation:segparpa 2.8s ease-in-out infinite}
-.ultim .peu{flex-wrap:wrap}.ultim #seg{order:-1;flex:1 0 100%;padding:19px 18px;font-size:22px}
-.ultim main{padding-bottom:210px}
+.ultim .peu{flex-wrap:wrap}.ultim #seg{order:-1;flex:1 0 100%;padding:22px 12px;font-size:min(29px,7.6vw);line-height:1.2}
+/* 2.557 (l'usuari: «més altes les lletres i que vagi de carbassa a verd i al revés») */
+@keyframes confparpa{0%,100%{background:#f39a4b}50%{background:#5fd077}}
+.ultim #seg:not(:disabled){animation-name:confparpa}
+.ultim main{padding-bottom:225px}
