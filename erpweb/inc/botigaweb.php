@@ -410,7 +410,7 @@ function bw_gravar(array $in, bool $prova = false): array {
             $pdo->commit();
             try { registre('encarrec_web', ($prova ? 'PROVA · ' : '') . "botiga $t · nº $doc · $f · " . bw_e2($tot) . ' €', 'WEB'); } catch (Throwable $e) {}
             $r = ['tienda' => $t, 'doc' => $doc, 'barres' => bw_barres_html('ENC' . $doc), 'total' => bw_e2($tot), 'botiga' => $bots[$t], 'dia' => date('d/m/Y', strtotime($f)), 'hora' => $hora, 'nom' => $nom, 'tel' => $tel,
-                    'bizum_tel' => $ambBizum ? trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')) : '', 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'ENC ' . $t . '-' . $doc,
+                    'bizum_tel' => $ambBizum ? trim(chunk_split(preg_replace('/\D/', '', $c['bizum_tel']), 3, ' ')) : '', 'bizum_nom' => $c['bizum_nom'], 'concepte' => 'T' . $t . ' E' . $doc,   /* 2.561 (l'usuari): T + número de botiga, E + número d'encàrrec */
                     'pagar' => date('d/m/Y', strtotime($pagar)), 'obs' => trim((string)($in['obs'] ?? '')),
                     'lin' => array_map(fn($x) => [$x[1], $x[0]['nom'], bw_e2($x[3])], $ls)];
             // el correu no ha d'impedir l'encàrrec: si falla, l'encàrrec ja és gravat

@@ -1118,7 +1118,7 @@ if ($a === 'encw_cerca') {
     $s = trim((string)($_GET['q'] ?? '')); if (mb_strlen($s) < 2 && !ctype_digit($s)) json_out([]);
     try { $B = encw_base(); } catch (Throwable $e) { json_out([]); }
     $t = (int)($_SESSION['tienda_cod'] ?? 0);
-    if (preg_match('/^(?:ENC\s*)?(\d{1,4})\s*[-\/ ]\s*(\d{1,7})$/i', $s, $m)) { $w = 'w.tienda = ? AND w.tpv_doc = ?'; $p = [(int)$m[1], (int)$m[2]]; }   // concepte del Bizum «ENC 1-57»
+    if (preg_match('/^(?:ENC\s*)?(\d{1,4})\s*[-\/ ]\s*(\d{1,7})$/i', $s, $m) || preg_match('/^T\s*(\d{1,4})\s*[-\/]?\s*E\s*(\d{1,7})$/i', $s, $m)) { $w = 'w.tienda = ? AND w.tpv_doc = ?'; $p = [(int)$m[1], (int)$m[2]]; }   // concepte del Bizum «ENC 1-57»
     else {
         $w = 'e.tpv_nomc LIKE ?'; $p = ['%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%'];
         $dig = preg_replace('/\D/', '', $s);
