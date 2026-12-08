@@ -126,13 +126,17 @@ function etp_text_qr(array $f, array $ale, string $ing): string {
 /** 2.552 (l'usuari: «el botón que haga etiqueta QR o etiqueta 128»): les 18 xifres de la 1a línia en Code 128 (joc C, dues xifres per símbol).
  *  134 mòduls + 10 de marge a cada banda = 154. Només hi va el codi: la caducitat i els al·lèrgens, impresos. La Caixa el llegeix igual que el QR. */
 const ETP_128_MOD = 154;
-function etp_128_svg(string $c, string $estil = 'width:100%;height:100%'): string {
+function etp_128_svg(string $c, string $estil = 'width:100%;height:100%'): string { return etp_128_dibuix(array_merge([105], array_map('intval', str_split($c, 2))), $estil); }
+/** 2.628: qualsevol text (lletres, xifres i punts) en Code 128, joc B: l'etiqueta dels sacs «A123.2.26». */
+function etp_128b_svg(string $c, string $estil = 'width:100%;height:100%'): string { return etp_128_dibuix(array_merge([104], array_map(fn($x) => ord($x) - 32, str_split($c))), $estil); }
+function etp_128b_moduls(string $c): int { return (strlen($c) + 2) * 11 + 13 + 20; }
+/** $v = valors dels símbols, amb el d'inici; s'hi afegeixen el control i el final. 10 mòduls de marge a cada banda. */
+function etp_128_dibuix(array $v, string $estil): string {
     $P = explode(' ', '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232');
-    $v = [105]; foreach (str_split($c, 2) as $x) $v[] = (int)$x;
-    $s = 105; foreach ($v as $i => $x) if ($i) $s += $i * $x;
+    $n = (count($v) + 1) * 11 + 13 + 20; $s = $v[0]; foreach ($v as $i => $x) if ($i) $s += $i * $x;
     $v[] = $s % 103; $x = 10; $d = '';
     foreach (str_split(implode('', array_map(fn($k) => $P[$k], $v)) . '2331112') as $i => $w) { if ($i % 2 === 0) $d .= "M$x 0h{$w}v10h-{$w}z"; $x += (int)$w; }
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . ETP_128_MOD . ' 10" preserveAspectRatio="none" shape-rendering="crispEdges" style="display:block;' . $estil . '"><path fill="#fff" d="M0 0h' . ETP_128_MOD . 'v10H0z"/><path d="' . $d . '"/></svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $n . ' 10" preserveAspectRatio="none" shape-rendering="crispEdges" style="display:block;' . $estil . '"><path fill="#fff" d="M0 0h' . $n . 'v10H0z"/><path d="' . $d . '"/></svg>';
 }
 /** Pàgina de l'etiqueta (65 × 45 mm), a punt per imprimir. $c128 = amb codi de barres 128 en lloc del QR. */
 function etp_pagina(array $f, bool $imprimir, bool $c128 = false): string {

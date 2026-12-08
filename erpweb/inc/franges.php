@@ -29,7 +29,7 @@ const FRANGES = [
         'Repartiment' => ['produccio.php?m=rep', 'fabricacio.php?m=car', 'repart.php?m=rep', 'repart.php?m=com'],
         'Fórmules' => ['formula.php', 'formula_llistat.php', 'formula_info.php', 'formula_despeses.php', 'formula_est.php', 'formula_grups.php', 'mesures.php'],
         'Etiquetes' => ['etiquetes.php'],
-        'Magatzem' => ['materia.php', 'fitxes_tpv.php?t=galm', 'inventari.php', 'estoc.php?m=stock', 'estoc.php?m=mov', 'lots.php?m=lot', 'lots.php?m=traz'],
+        'Magatzem' => ['materia.php', 'fitxes_tpv.php?t=galm', 'inventari.php', 'estoc.php?m=stock', 'estoc.php?m=mov', 'lots.php?m=cerca', 'lots.php?m=lot', 'lots.php?m=traz'],
         'APPCC' => ['appcc.php?m=conf', 'appcc.php?m=cat', 'appcc.php?m=llist']],
     'Comptabilitat' => [
         'Assentaments' => ['apunts.php', 'predefinits.php', 'utilapunts.php', 'diari.php', 'comptes.php?m=major', 'subcomptes.php', 'doccompta.php', 'extracte.php'],

@@ -53,7 +53,7 @@ const MENUS = [
                    ['Albarans de Compra', 'compra.php?t=alb'], ['Llistat Albarans', 'llistalb.php?doc=albc'], ['Incidències Articles Compra', 'incidencies.php'], ['Estadística Compra Anual', 'compranu.php'], '-',
                    ['Magatzem', 'materia.php'], ['Fitxa Magatzems', 'fitxes_tpv.php?t=galm', 'nova'], '-',
                    ['Inventari', 'inventari.php'], ['Iniciar Stock', 'inventari.php'], ['Llistat Stock Actual', 'estoc.php?m=stock'], ['Llistat Moviments Magatzem', 'estoc.php?m=mov'], '-',
-                   ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', 'llistfab.php'], '-',
+                   ['Traçabilitat d\'un lot', 'lots.php?m=cerca'], ['Llistat Lot', 'lots.php?m=lot'], ['Llistat Traçabilitat', 'lots.php?m=traz'], ['Llistat Fabricació', 'llistfab.php'], '-',
                    ['Generar Factures Compra', null]],
     // 1.75: Gestió Cobrament-Pagament, per l'entrada (icones); els pagaments, amb el filtre Pagament de dins
     // 2.114 (l'usuari no el trobava com «Llistats Llibre Diari»): Llistat d'Apunts entre dates
@@ -701,7 +701,7 @@ const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; n
     ['Presencia', 'obpres.php', 'clients'], ['APPCC', 'appcc.php', 'apunt'], ['Fabricació', 'obfab.php', 'article'],   // 25/11/2026: APPCC fet · 2.54: Fabricació havia quedat dins el comentari
     ['Comanda Compra', 'obcompra.php?t=com', 'proveidors'], ['ETIQUETA', 'obetiq.php', 'etiqueta'], ['Albarans de Compra', 'obcompra.php?t=alb', 'compra'],
     ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', 'encarrecs_display.php', 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
-    ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Treballs a fer', 'treballs_fer.php', 'major'],
+    ['Buscar Lot', 'lots.php?m=cerca', 'calendari'], ['Recollir dades', null, 'euro'], ['Treballs a fer', 'treballs_fer.php', 'major'],
     ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['Magatzem', 'materia.php', 'compra'], ['Repartiment', 'obrepart.php', 'viatge'],   // 1.92: Magatzem = matèries en ús (com FACWIN Alm2)
     ['', '', ''], ['', '', ''], ['', '', '']];   // 2.204 (l'usuari): fora el botó SORTIR: cadascú surt tocant el seu nom a dalt a la dreta (usuaris actius)   // 2.59 (25/11/2026, l'usuari): botó Repartiment (obrepart.php: Picking i Packing, encara no fets); SORTIR a baix a la dreta
 /** 2.205 (l'usuari: «igual que al TPV»): TREBALLADORS ACTIUS de l'Obrador.

@@ -6,6 +6,7 @@
   var $ = function (id) { return document.getElementById(id); }, es = document.documentElement.lang === 'es';
   var GR = window.OB_GRUPS || [], BOT = window.OB_BOTONS || {};
   var prov = null, grup = null, pag = 1, sub = null, linies = [], sel = -1, qua = '', neg = false, ref = '', docSel = null;
+  var alb = arrel.dataset.t === 'alb', MP = {}; (window.OB_MP || []).forEach(function (a) { MP[a] = 1; });
   function num(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; }
   function q3(x) { return x ? String(Math.round(x * 1000) / 1000).replace('.', ',') : ''; }
   function avis(t, err) { var a = $('obavis'); a.textContent = t || ''; a.className = 'obavis' + (err ? ' err' : ''); }
@@ -60,8 +61,15 @@
   // ---- Línies i teclat ----
   function pintaLinies() { var tb = $('oblins'); tb.innerHTML = '';
     linies.forEach(function (l, i) { var tr = document.createElement('tr'); tr.dataset.i = i; if (i === sel) tr.className = 'sel';
-      [l.d, q3(l.uni), q3(l.env), q3(l.can)].forEach(function (v, j) { var td = document.createElement('td'); td.textContent = v; if (j) td.className = 'n'; tr.appendChild(td); }); tb.appendChild(tr); });
+      [l.d, q3(l.uni), q3(l.env), q3(l.can)].forEach(function (v, j) { var td = document.createElement('td'); td.textContent = v; if (j) td.className = 'n'; tr.appendChild(td); });
+      // 2.628: el lot i la caducitat sota el nom; la matèria primera que no en té, en vermell
+      if (alb) { var fa = MP[l.a] && l.can > 0 && (!l.lot || !l.cad); if (fa || l.lot || l.cad) { var s = document.createElement('small'); s.className = 'olot' + (fa ? ' fa' : '');
+        s.textContent = (l.lot ? (es ? 'Lote ' : 'Lot ') + l.lot : (es ? 'FALTA EL LOTE' : 'FALTA EL LOT')) + (l.cad ? ' · cad. ' + F360lot.dma(l.cad) : (es ? ' · sin caducidad' : ' · sense caducitat')); tr.firstChild.appendChild(s); } }
+      tb.appendChild(tr); });
     var on = tb.querySelector('tr.sel'); if (on) on.scrollIntoView({ block: 'nearest' }); }
+  // 2.628: LOT I CADUCITAT de la línia triada (la mateixa per a tots els sacs)
+  if ($('oblot')) $('oblot').addEventListener('click', function () { var l = linies[sel]; if (!l) { avis(es ? 'Toca primero la línea.' : 'Toca primer la línia.', true); return; }
+    F360lot.demana(l.d, l.lot, l.cad).then(function (r) { if (!r) return; l.lot = r.lot; l.cad = r.cad; avis(''); pintaLinies(); }); });
   function mostra() { $('obqua').textContent = (neg ? '-' : '') + (qua || ''); $('obref').textContent = ref ? 'Ref.: ' + ref : ''; }
   $('oblins').addEventListener('click', function (ev) { var tr = ev.target.closest('tr'); if (!tr) return; sel = +tr.dataset.i; pintaLinies(); });
   document.querySelector('#obcomp .keys').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
@@ -80,9 +88,9 @@
   //   SORTIR: «Desar» / «Sortir sense desar» i torna al menú de l'Obrador. Sense línies no es pregunta res.
   function desa(despres) {
     if (!prov) { avis(es ? 'Elige un proveedor (grupo).' : 'Tria un proveïdor (grup).', true); return; }
-    post('', { dades: JSON.stringify({ prov: prov.c, fec: $('obfec').value, fecf: $('obfecf').value, serie: $('obserie').value, ref: ref, ls: linies.map(function (l) { return { a: l.a, uni: l.uni, can: l.can }; }) }) })
+    post('', { dades: JSON.stringify({ prov: prov.c, fec: $('obfec').value, fecf: $('obfecf').value, serie: $('obserie').value, ref: ref, ls: linies.map(function (l) { return { a: l.a, uni: l.uni, can: l.can, lot: l.lot || '', cad: l.cad || '' }; }) }) })
       .then(function (d) { if (d.error) { avis(d.error, true); return; }
-        location = despres === 'menu' ? 'inici.php' : 'obcompra.php?t=' + arrel.dataset.t + '&nou=1&desat=' + encodeURIComponent(d.msg); })
+        location = despres === 'menu' && !d.etq ? 'inici.php' : 'obcompra.php?t=' + arrel.dataset.t + '&nou=1&desat=' + encodeURIComponent(d.msg) + (d.etq ? '&etq=' + encodeURIComponent(d.k) + (despres === 'menu' ? '&fi=1' : '') : ''); })
       .catch(function () { avis(es ? 'No se ha podido grabar.' : 'No s\'ha pogut desar.', true); });
   }
   $('obdesar').addEventListener('click', function () {
@@ -94,5 +102,10 @@
     window.erpSortida().then(function (r) { if (r === 'desar') desa('menu'); else if (r === 'sortir') location = 'inici.php'; });
   });
   var u = new URLSearchParams(location.search); if (u.get('nou')) $('obnou').click(); if (u.get('desat')) avis(u.get('desat'));
+  // 2.628: albarà amb lots acabat de desar → les etiquetes dels sacs
+  if (u.get('etq')) window.addEventListener('load', function () { var k = u.get('etq'), fi = u.get('fi'); try { history.replaceState(null, '', 'obcompra.php?t=alb'); } catch (e) {}
+    window.erpPregunta((es ? '¿Imprimir las etiquetas de los sacos del albarán ' : 'Imprimir les etiquetes dels sacs de l\'albarà ') + k + '?').then(function (si) {
+      if (!si) { if (fi) location = 'inici.php'; return; }
+      var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = 'lot_etiq.php?y=' + window.OB_ANY + '&k=' + encodeURIComponent(k); a.dataset.titol = es ? 'Etiquetas de los sacos' : 'Etiquetes dels sacs'; document.body.appendChild(a); a.click(); a.remove(); }); });
   mostra(); posaInfo();
 })();

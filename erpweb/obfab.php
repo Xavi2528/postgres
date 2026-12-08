@@ -10,12 +10,14 @@
 //     Les línies van al MAGATZEM de l'obrador (proveed.g_alm); si no en té, al de cada article.
 //   ACABAR: es posa quantes peces han sortit de cada producte d'aquesta fórmula (articles.art_ctai = la fórmula): són les línies de la fabricació
 //     (en positiu, al cost de l'article) i entren a l'estoc. Es pot tornar a ACABAR per corregir-ho (es reescriu, no se suma).
-//   L'estoc de l'Oficina ja es calcula amb entrades (albml) − sortides (alblin). No fan factura ni comptabilitat. Lots i traçabilitat: Fase 2.
+//   L'estoc de l'Oficina ja es calcula amb entrades (albml) − sortides (alblin). No fan factura ni comptabilitat.
+//   2.628: cada matèria PESADA surt del SAC ACTIU de l'obrador i en queda guardat el lot (inc/lots.php). Botó LOT = llegir el sac que s'obre.
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/obrador.php';   // proveïdors d'obrador: sèrie F obligatòria, sense factures, magatzem
 require __DIR__ . '/inc/botiga_pont.php';   // des de la caixa (TPV): magatzem i stock de la botiga
 require __DIR__ . '/inc/envas.php';         // 1.97: ACABAR per envasos (safates, caixes...) i consum dels envasos de compra
+require_once __DIR__ . '/inc/lots.php';     // 2.628: sacs actius i lots de cada fabricació
 require_login();
 prov_alm_columna();
 $any = any_actual();
@@ -118,8 +120,12 @@ function fab_doc(int $any, string $k, string $serie, int $num, int $prov, string
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {
-        fab_taula();
+        fab_taula(); lot_taules();   // abans de cap transacció
         $f = (string)($_GET['f'] ?? '');
+        if (strncmp($f, 'sac_', 4) === 0) {   // 2.628: llegir, activar i desfer un sac mentre es pesa
+            $o = prov_obrador(fab_obrador_sessio() ?: (int)($_POST['ob'] ?? 0));
+            json_out(lot_accio(substr($f, 4), $any, $o ? $o['cod'] : 0, botiga_alm() ?: ($o ? $o['alm'] : 0), $_POST) ?? ['error' => 'f?']);
+        }
         // (2.20) les accions sobre una fabricació concreta: només les de l'obrador de la sessió
         $kP = (string)($_POST['k'] ?? ''); if ($kP === '' && isset($_POST['dades'])) $kP = (string)((json_decode((string)$_POST['dades'], true) ?: [])['k'] ?? '');
         if ($kP !== '' && in_array($f, ['linies', 'productes', 'acabar', 'bloca', 'tancar', 'inicia', 'esborrar', ''], true)) fab_meva($any, $kP);
@@ -306,6 +312,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             foreach (array_filter([$k, $x['cons_clave']]) as $kk) {
                 if (botiga_sessio()) botiga_stock(botiga_diferencia(botiga_doc_quant($any, $kk), []));   // des de la caixa: es desfà el que havia mogut al stock
                 ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $kk]); ex('DELETE FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $kk]); }
+            lot_consum($any, $k, 0, []);   // 2.628: el que havia gastat torna als seus sacs
             ex('DELETE FROM fab_envas WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
             ex('DELETE FROM fab_pesada WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
             ex('DELETE FROM fabricacio WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
@@ -361,9 +368,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         // (2.20) l'estat de PESADA de cada línia de matèria (es pot pesar en una o dues vegades; fins que totes estan en verd no es comença a fabricar)
         ex('DELETE FROM fab_pesada WHERE `any` = ? AND fab_clave = ?', [$any, $k]);
         foreach ($mat as $i => $m) ex('INSERT INTO fab_pesada (`any`, fab_clave, lin, art, pes, treb, pesat) VALUES (?, ?, ?, ?, ?, ?, ?)', [$any, $k, $i + 1, $m['a'], $m['pes'], $m['pes'] ? $m['pt'] : null, $m['pes'] ? $m['pm'] : null]);
+        // 2.628: de quin sac (lot) surt cada matèria pesada; si no hi ha sac actiu NO s'atura: s'avisa en vermell i queda sense lot
+        $pl = []; foreach ($mat as $i => $m) if ($m['pes']) $pl[] = ['lin' => $i + 1, 'a' => $m['a'], 'd' => $m['d'], 'can' => -$m['can']];
+        $avL = lot_text_avis(lot_consum($any, $k, $prov, $pl, (int)($d['seg'] ?? 0)));
         db()->commit();
-        registre('fab_desar', "Fabricació $k (consum $kc): {$fc['for_des']} × $masses, " . count($mat) . ' matèries');
-        json_out(['ok' => 1, 'k' => $k, 'msg' => t('Fabricació desada') . ': ' . $serieF . $num . ' · ' . t('DOC.') . ' ' . $kc . ' (' . count($mat) . ' ' . t('matèries') . ')']);
+        registre('fab_desar', "Fabricació $k (consum $kc): {$fc['for_des']} × $masses, " . count($mat) . ' matèries' . ($avL !== '' ? ' · ' . mb_substr($avL, 0, 120) : ''));
+        json_out(['ok' => 1, 'k' => $k, 'avisLot' => $avL, 'msg' => t('Fabricació desada') . ': ' . $serieF . $num . ' · ' . t('DOC.') . ' ' . $kc . ' (' . count($mat) . ' ' . t('matèries') . ')']);
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb obfab: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
 }
 $obs = []; try { $obs = prov_obradors(); } catch (Throwable $e) { error_log('erpweb obfab: ' . $e->getMessage()); }
@@ -387,7 +397,7 @@ head('Fabricació');
   data-msg-tria="<?= h(t('Tria una fórmula.')) ?>" data-msg-codi="<?= h(t('Codi de l\'article:')) ?>" data-msg-busca="<?= h(t('Número de fabricació:')) ?>" data-msg-nohi="<?= h(t('No és a la llista.')) ?>"
   data-msg-nomat="<?= h(t('Aquest terminal no té pantalla de compra (matèries): posa-la a Empresa > Terminal.')) ?>"
   data-msg-canvi="<?= h(t('Canviar «%s» per «%n»? (no n\'hi ha)')) ?>" data-msg-sensepes="<?= h(t('Hi ha matèries sense pesar (no estan en verd). Desar igualment?')) ?>"
-  data-msg-acabada="<?= h(t('Acabada')) ?>" data-msg-hora="<?= h(t('HORA')) ?>" data-nou="<?= h(t('Nova')) ?>">
+  data-msg-acabada="<?= h(t('Acabada')) ?>" data-msg-hora="<?= h(t('HORA')) ?>" data-nou="<?= h(t('Nova')) ?>" data-any="<?= $any ?>">
  <!-- 1) Llista (com la pantalla de Fabricació del FACWIN) -->
  <div class="obinici">
   <div class="obbar fbar">
@@ -414,7 +424,7 @@ head('Fabricació');
    </div>
   </div>
   <div class="obbar">
-   <button type="button" class="fx off" disabled title="<?= h(t('Fase 2: lots')) ?>"><?= h(t('ETIQUETA Venda Traçabilitat')) ?></button>
+   <button type="button" class="fx" id="fTraz" style="color:#000"><span class="ic">🔗</span><?= h(t('TRAÇABILITAT')) ?></button><?php // 2.628: els lots de matèria de la fabricació triada ?>
    <button type="button" class="fx off" disabled title="<?= h(t('Fase 2: lots')) ?>"><span class="ic">▥</span><?= h(t('Etiq. OBRADOR')) ?></button>
    <button type="button" class="fx" id="fBusca"><span class="ic">🔍</span><?= h(t('BUSCAR')) ?></button>
    <button type="button" class="fx faca" id="fAca"><span class="ic">📦</span><?= h(t('ACABAR')) ?></button><?php // (l'usuari) ACABAR, a la barra de baix ?>
@@ -447,7 +457,7 @@ head('Fabricació');
   <div class="grid5" id="fGraella"></div>
   <div class="bottom b5">
    <button class="fx" type="button" id="fMode"><span class="ic">🧺</span><span id="fModeB"><?= h(t('MATÈRIES')) ?></span></button>
-   <button class="fx off" type="button" disabled><?= h(t('LOT')) ?></button>
+   <button class="fx" type="button" id="fLot" style="color:#000"><span class="ic">🏷️</span><?= h(t('LLEGIR SAC')) ?></button>
    <button class="fx" type="button" id="fMes"><span class="ic">▶</span><?= h(t('Més')) ?></button>
    <button class="fx total" type="button" id="fDesar">✔ <?= h(t('ACCEPTAR')) ?></button>
    <button class="fx" type="button" id="fSortirE"><span class="ic">🚪</span><?= h(t('SORTIR')) ?></button>
@@ -549,6 +559,7 @@ head('Fabricació');
 .obfabr .fcerca input{width:100%;font-size:17px;padding:6px 8px;box-sizing:border-box}
 .obfabr .grid5{grid-auto-rows:78px;align-content:start}.obfabr .grid5 .bt.on{background:linear-gradient(#f3d98a,#e6c15c)}
 .obfabr .tkt tr.noart td{color:#b3261e}
+.obfabr small.slot{display:block;font:600 13px system-ui;color:#1b5e20}.obfabr small.slot.fa{color:#b3261e;font-weight:800}.obfabr .fprep tr.sel small.slot{color:#fff}
 /* 2.358: kg → peces → llaunes dels productes de pes */
 .fpeces{background:#fff6c2;border:2px solid #e0b000;border-radius:6px;padding:6px 10px;font:700 18px system-ui,sans-serif;color:#000;margin:4px 0}
 .fpeces[hidden]{display:none}.fpeces div + div{margin-top:2px}
@@ -590,5 +601,6 @@ head('Fabricació');
 </style>
 <form id="fob" method="post" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"></form>
 <script>window.FAB_MAT = <?= json_encode(['g' => $mgrups, 'b' => $mbotons], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<script src="assets/lot.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <script src="assets/obfab.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <?php foot();

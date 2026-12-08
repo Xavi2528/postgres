@@ -6,7 +6,7 @@
 //   - el STOCK del TPV de la botiga (t80alm, base de l'empresa, columna tienda) suma el que es compra i el que es fabrica i resta el que es consumeix.
 declare(strict_types=1);
 
-const BOTIGA_PERMESES = ['obfab.php', 'obcompra.php', 'index.php', 'inici.php', 'pont.php', 'salir.php'];
+const BOTIGA_PERMESES = ['obfab.php', 'obcompra.php', 'lot_etiq.php', 'index.php', 'inici.php', 'pont.php', 'salir.php'];
 
 /** Botiga de la sessió (0 = no és una sessió de botiga). */
 function botiga_sessio(): int { return (int)($_SESSION['botiga'] ?? 0); }

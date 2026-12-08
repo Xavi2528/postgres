@@ -13,6 +13,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/estoc.php';
 require __DIR__ . '/inc/obrador.php';
+require_once __DIR__ . '/inc/lots.php';   // 2.628: lot i caducitat de la mercaderia que entra
 $err = ''; $ok = '';
 const PDA_INACTIU = 3600;   // 1 hora sense fer res: surt
 $pda = (int)($_SESSION['pda'] ?? 0) ?: (!empty($_SESSION['pda_mestra']) ? -1 : 0);
@@ -62,6 +63,9 @@ function pda_taules(): void {
         treb INT NULL, upd DATETIME NULL, PRIMARY KEY (tip, `any`, k, n, a)) DEFAULT CHARSET=utf8mb4');
     ex('CREATE TABLE IF NOT EXISTS pda_doc (tip CHAR(3) NOT NULL, `any` INT NOT NULL, k VARCHAR(20) NOT NULL, estat CHAR(1) NOT NULL DEFAULT \'M\', alb VARCHAR(20) NULL,
         treb INT NULL, upd DATETIME NULL, PRIMARY KEY (tip, `any`, k)) DEFAULT CHARSET=utf8mb4');
+    // 2.628: el lot i la caducitat de cada línia. Si d'un article n'arriben dos lots, el segon va en una línia a part (n negatiu)
+    if (!q1("SHOW COLUMNS FROM pda_rebut LIKE 'lot'")) ex('ALTER TABLE pda_rebut ADD COLUMN lot VARCHAR(35) NULL, ADD COLUMN cad DATE NULL');
+    lot_taules();
 }
 if ($pda && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array($_POST['acc'] ?? '', ['reb', 'bar'], true)) {
     csrf_check();
@@ -85,21 +89,34 @@ if ($pda && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array($_POST['ac
         $n = (int)($d['n'] ?? 0); $a = (int)($d['a'] ?? 0); $can = round($N($d['can'] ?? 0), 4);
         if (($e = q1('SELECT estat FROM pda_doc WHERE tip = ? AND `any` = ? AND k = ?', [$tip, $any, $k])) && $e['estat'] === 'T') throw new RuntimeException('Aquest document ja està tancat.');
         if (!q1($tip === 'com' ? 'SELECT 1 x FROM albmped WHERE `any` = ? AND alb_clave = ?' : 'SELECT 1 x FROM albmc WHERE `any` = ? AND alb_clave = ?', [$any, $k])) throw new RuntimeException('Aquest document no existeix.');
+        $lot = lot_net($d['lot'] ?? ''); $cad = lot_data($d['cad'] ?? '');
+        if (empty($d['set']) && $lot !== '') {   // la línia ja té un ALTRE lot: línia a part, amb el seu
+            $fs = q('SELECT n, lot, can FROM pda_rebut WHERE tip = ? AND `any` = ? AND k = ? AND a = ?', [$tip, $any, $k, $a]); $xoc = false; $mateix = null;
+            foreach ($fs as $r) { if ((int)$r['n'] === $n && trim((string)$r['lot']) !== '' && trim((string)$r['lot']) !== $lot) $xoc = true; if (trim((string)$r['lot']) === $lot) $mateix = (int)$r['n']; }
+            if (!$xoc && $tip === 'alb' && $n > 0 && !array_filter($fs, fn($r) => (int)$r['n'] === $n)) { $o = lot_de_compra($any, $k)[$n]['lot'] ?? ''; $xoc = $o !== '' && $o !== $lot; }
+            if ($xoc && $mateix === null && $tip === 'alb') foreach (lot_de_compra($any, $k) as $nl => $o) if ($o['lot'] === $lot && q1('SELECT 1 x FROM albml WHERE `any` = ? AND lin_clave = ? AND lin_num = ? AND lin_art = ?', [$any, $k, $nl, $a])) $mateix = $nl;   // ja és en una altra línia de l'albarà
+            if ($xoc) $n = $mateix ?? min(0, ...array_map(fn($r) => (int)$r['n'], $fs), ...[0]) - 1;
+        }
         if (!empty($d['set'])) ex('INSERT INTO pda_rebut (tip, `any`, k, n, a, can, treb, upd) VALUES (?,?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE can = VALUES(can), treb = VALUES(treb), upd = NOW()', [$tip, $any, $k, $n, $a, $can, $treb]);
         else ex('INSERT INTO pda_rebut (tip, `any`, k, n, a, can, treb, upd) VALUES (?,?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE can = can + VALUES(can), treb = VALUES(treb), upd = NOW()', [$tip, $any, $k, $n, $a, $can, $treb]);
         $nou = (float)(q1('SELECT can FROM pda_rebut WHERE tip = ? AND `any` = ? AND k = ? AND n = ? AND a = ?', [$tip, $any, $k, $n, $a])['can'] ?? 0);
+        if ($lot !== '' || $cad || !empty($d['set'])) ex('UPDATE pda_rebut SET ' . (empty($d['set']) ? 'lot = COALESCE(?, lot), cad = COALESCE(?, cad)' : 'lot = ?, cad = ?') . ' WHERE tip = ? AND `any` = ? AND k = ? AND n = ? AND a = ?', [$lot ?: null, $cad, $tip, $any, $k, $n, $a]);
         if (abs($nou) < 0.00001) ex('DELETE FROM pda_rebut WHERE tip = ? AND `any` = ? AND k = ? AND n = ? AND a = ?', [$tip, $any, $k, $n, $a]);
         ex("INSERT INTO pda_doc (tip, `any`, k, estat, treb, upd) VALUES (?,?,?,'M',?,NOW()) ON DUPLICATE KEY UPDATE treb = VALUES(treb), upd = NOW()", [$tip, $any, $k, $treb]);
-        json_out(['ok' => 1, 'can' => $nou]);
+        json_out(['ok' => 1, 'can' => $nou, 'n' => $n, 'lot' => $lot, 'cad' => $cad]);
     } catch (Throwable $e) { error_log('erpweb pda: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
 }
 if ($pda && isset($_GET['f'])) {   // consultes del mòbil (JSON)
     try {
         if ($_GET['f'] === 'art') {
+            $g1 = lot_gs1((string)($_GET['c'] ?? ''));   // 2.628: codi de fàbrica amb l'article, el lot i la caducitat
             $a = pda_article((string)($_GET['c'] ?? ''), (int)($_GET['prov'] ?? 0));
+            if (!$a && $g1 && $g1['gtin'] !== '') { $a = pda_article($g1['gtin'], (int)($_GET['prov'] ?? 0)) ?? pda_article(ltrim($g1['gtin'], '0'), (int)($_GET['prov'] ?? 0));
+                if (!$a) json_out(['error' => t('No trobo cap article amb aquest codi') . ': ' . ltrim($g1['gtin'], '0')]); }
             if (!$a) json_out(['error' => t('No trobo cap article amb aquest codi') . ': ' . (string)($_GET['c'] ?? '')]);
             $o = ['a' => (int)$a['art_cod'], 'd' => trim((string)$a['art_des']), 'm' => (float)($a['med'] ?? 0) > 0 ? t('Caixa de') . ' ' . rtrim(rtrim(number_format((float)$a['med'], 2, ',', ''), '0'), ',') : ''];
             if (($alm = (int)($_GET['alm'] ?? 0)) > 0) { inv_taules(); $st = estoc_magatzem($alm, date('Y-m-d')); $o['st'] = $st ? ($st[(int)$a['art_cod']] ?? 0) : null; }
+            $o['mp'] = in_array($o['a'], lot_materies(), true) ? 1 : 0; $o['lot'] = $g1['lot'] ?? ''; $o['cad'] = $g1['cad'] ?? '';
             json_out(['ok' => 1] + $o);
         }
         // 2.340 (l'usuari: «después nos saldrán dos iconos, pedidos o albaranes; una lista para entrar al número de albarán, y nos enseñará
@@ -124,13 +141,14 @@ if ($pda && isset($_GET['f'])) {   // consultes del mòbil (JSON)
             $c = q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); if (!$c) json_out(['error' => t('Aquest document no existeix.')]);
             $pd = q1('SELECT estat FROM pda_doc WHERE tip = ? AND `any` = ? AND k = ?', [$tip, $any, $k]);
             $tanc = ($pd['estat'] ?? '') === 'T' || ($com ? trim((string)($c['alb_fact'] ?? '')) !== '' : strtoupper((string)($c['alb_cont'] ?? '')) === 'S');
-            $reb = []; foreach (q('SELECT n, a, can FROM pda_rebut WHERE tip = ? AND `any` = ? AND k = ?', [$tip, $any, $k]) as $r) $reb[(int)$r['n'] . '/' . (int)$r['a']] = (float)$r['can'];
+            $reb = []; $rl = []; $lc = $com ? [] : lot_de_compra($any, $k); $mp = array_flip(lot_materies()); foreach (q('SELECT n, a, can, lot, cad FROM pda_rebut WHERE tip = ? AND `any` = ? AND k = ?', [$tip, $any, $k]) as $r) { $reb[(int)$r['n'] . '/' . (int)$r['a']] = (float)$r['can']; $rl[(int)$r['n'] . '/' . (int)$r['a']] = $r; }
             $ls = [];
             foreach (q("SELECT l.lin_num n, l.lin_art a, l.lin_des d, l.lin_can can, a.art_bar bar FROM `$tl` l LEFT JOIN articles a ON a.art_cod = l.lin_art WHERE l.`any` = ? AND l.lin_clave = ? ORDER BY l.lin_num", [$any, $k]) as $r)
-                $ls[] = ['n' => (int)$r['n'], 'a' => (int)$r['a'], 'd' => trim((string)$r['d']), 'dem' => (float)$r['can'], 'can' => $reb[(int)$r['n'] . '/' . (int)$r['a']] ?? 0, 'bar' => trim((string)($r['bar'] ?? '')) !== '' ? 1 : 0];
+                $ls[] = ['n' => (int)$r['n'], 'a' => (int)$r['a'], 'd' => trim((string)$r['d']), 'dem' => (float)$r['can'], 'can' => $reb[(int)$r['n'] . '/' . (int)$r['a']] ?? 0, 'bar' => trim((string)($r['bar'] ?? '')) !== '' ? 1 : 0,
+                         'mp' => isset($mp[(int)$r['a']]) ? 1 : 0, 'lot' => (string)($rl[(int)$r['n'] . '/' . (int)$r['a']]['lot'] ?? $lc[(int)$r['n']]['lot'] ?? ''), 'cad' => (string)($rl[(int)$r['n'] . '/' . (int)$r['a']]['cad'] ?? $lc[(int)$r['n']]['cad'] ?? '')];
             // articles que han arribat i no hi eren
-            foreach (q('SELECT r.a, r.can, a.art_des d, a.art_bar bar FROM pda_rebut r LEFT JOIN articles a ON a.art_cod = r.a WHERE r.tip = ? AND r.`any` = ? AND r.k = ? AND r.n = 0', [$tip, $any, $k]) as $r)
-                $ls[] = ['n' => 0, 'a' => (int)$r['a'], 'd' => trim((string)$r['d']), 'dem' => null, 'can' => (float)$r['can'], 'bar' => trim((string)($r['bar'] ?? '')) !== '' ? 1 : 0];
+            foreach (q('SELECT r.n, r.lot, r.cad, r.a, r.can, a.art_des d, a.art_bar bar FROM pda_rebut r LEFT JOIN articles a ON a.art_cod = r.a WHERE r.tip = ? AND r.`any` = ? AND r.k = ? AND r.n <= 0 ORDER BY r.n DESC', [$tip, $any, $k]) as $r)
+                $ls[] = ['n' => (int)$r['n'], 'mp' => isset($mp[(int)$r['a']]) ? 1 : 0, 'lot' => (string)($r['lot'] ?? ''), 'cad' => (string)($r['cad'] ?? ''), 'a' => (int)$r['a'], 'd' => trim((string)$r['d']), 'dem' => null, 'can' => (float)$r['can'], 'bar' => trim((string)($r['bar'] ?? '')) !== '' ? 1 : 0];
             json_out(['ok' => 1, 'ref' => trim((string)($com ? '' : ($c['alb_veh'] ?? ''))), 'tanc' => $tanc ? 1 : 0, 'ls' => $ls]);
         }
         if ($_GET['f'] === 'prov') {
@@ -182,7 +200,8 @@ if ($pda && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array($_POST['ac
         $amb = function (array $r, float $can): array { $r['lin_can'] = $can; $r['lin_imp'] = round($can * (float)$r['lin_pre'] * (1 - (float)($r['lin_dto'] ?? 0) / 100), 2); return $r; };
         // línies que envia el mòbil: n = número de línia del document (0 = nova), a = article, can = quantitat
         pda_taules();   // abans de la transacció (CREATE TABLE la tancaria)
-        $env = []; foreach ((array)($d['ls'] ?? []) as $l) $env[] = ['n' => (int)($l['n'] ?? 0), 'a' => (int)($l['a'] ?? 0), 'can' => round($N($l['can'] ?? 0), 4)];
+        $env = []; foreach ((array)($d['ls'] ?? []) as $l) $env[] = ['n' => max(0, (int)($l['n'] ?? 0)), 'a' => (int)($l['a'] ?? 0), 'can' => round($N($l['can'] ?? 0), 4), 'x' => ['ant' => max(0, (int)($l['n'] ?? 0)), 'lot' => (string)($l['lot'] ?? ''), 'cad' => (string)($l['cad'] ?? '')]];
+        $X = [];   // 2.628: el lot i la caducitat de cada línia que es desa, en el mateix ordre que $L
         db()->beginTransaction();
         if ($dt === 'alb') {   // corregir un albarà que ja existeix
             $any = $dAny; $cab = q1('SELECT * FROM albmc WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $dK]);
@@ -191,8 +210,8 @@ if ($pda && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array($_POST['ac
             $orig = []; foreach (q('SELECT * FROM albml WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $dK]) as $r) $orig[(int)$r['lin_num']] = $r;
             $L = [];
             foreach ($env as $l) {
-                if ($l['n'] && isset($orig[$l['n']])) $L[] = $amb($orig[$l['n']], $l['can']);
-                elseif (!$l['n'] && $l['a'] && ($r = $nova($l['a'], $l['can']))) $L[] = $r;
+                if ($l['n'] && isset($orig[$l['n']])) { $L[] = $amb($orig[$l['n']], $l['can']); $X[] = $l['x']; }
+                elseif (!$l['n'] && $l['a'] && ($r = $nova($l['a'], $l['can']))) { $L[] = $r; $X[] = $l['x']; }
             }
             $k = $dK; $serie = (string)$cab['alb_serie']; $num = (int)$cab['alb_num']; $fec = (string)$cab['alb_fec'];
         } else {   // albarà nou (buit o a partir d'una comanda)
@@ -206,8 +225,8 @@ if ($pda && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array($_POST['ac
             $L = [];
             foreach ($env as $l) {
                 if ($l['can'] == 0.0) continue;
-                if ($l['n'] && isset($orig[$l['n']])) { $r = array_intersect_key($orig[$l['n']], array_flip($LIN)); if ($almP) $r['lin_alm'] = $almP; $L[] = $amb($r, $l['can']); }
-                elseif (!$l['n'] && $l['a'] && ($r = $nova($l['a'], $l['can']))) $L[] = $r;
+                if ($l['n'] && isset($orig[$l['n']])) { $r = array_intersect_key($orig[$l['n']], array_flip($LIN)); if ($almP) $r['lin_alm'] = $almP; $L[] = $amb($r, $l['can']); $X[] = $l['x']; }
+                elseif (!$l['n'] && $l['a'] && ($r = $nova($l['a'], $l['can']))) { $L[] = $r; $X[] = $l['x']; }
             }
             if (!$L) throw new RuntimeException('No hi ha cap article.');
             $any = (int)date('Y'); $fec = date('Y-m-d'); $serie = prov_obrador($prov) ? SERIE_OBRADOR : 'A';
@@ -232,13 +251,16 @@ if ($pda && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array($_POST['ac
         $tot['alb_veh'] = $ref;
         $ss = []; $vv = []; foreach ($tot as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
         ex('UPDATE albmc SET ' . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
+        $X = array_values($X); foreach ($X as $i => &$x) { $x['num'] = $i + 1; if ($dt !== 'alb') $x['ant'] = 0; } unset($x);
+        if ($dt === 'alb') $X = lot_numera($any, $k, $X);   // amb lots, cada línia conserva el número (és a l'etiqueta dels sacs)
         ex('DELETE FROM albml WHERE `any` = ? AND lin_clave = ?', [$any, $k]);
-        $n = 0;
-        foreach ($L as $l) {
-            $l = array_merge($l, ['any' => $any, 'lin_clave' => $k, 'lin_num' => ++$n, 'lin_serie' => $serie, 'lin_doc' => $num, 'lin_cli' => $prov]); $l['lin_fec'] ??= $fec;
+        foreach ($L as $i => $l) {
+            $l = array_merge($l, ['any' => $any, 'lin_clave' => $k, 'lin_num' => $X[$i]['num'], 'lin_serie' => $serie, 'lin_doc' => $num, 'lin_cli' => $prov]); $l['lin_fec'] ??= $fec;
             if ($dt !== 'alb') $l['lin_fec'] = $fec;
             ex('INSERT INTO albml (`' . implode('`,`', array_keys($l)) . '`) VALUES (' . implode(',', array_fill(0, count($l), '?')) . ')', array_values($l));
+            $X[$i] += ['art' => (int)($l['lin_art'] ?? 0), 'des' => (string)($l['lin_des'] ?? ''), 'uni' => $l['lin_uni'] ?? null, 'env' => $l['lin_env'] ?? null, 'can' => $l['lin_can']];
         }
+        lot_desa_compra($any, $k, $X);
         if ($dt === 'com' || $dt === 'alb') {   // document tancat (vermell): ja no es pot anar entrant
             [$pt, $pa, $pk] = $dt === 'com' ? ['com', $dAny, $dK] : ['alb', $any, $k];
             ex("INSERT INTO pda_doc (tip, `any`, k, estat, alb, treb, upd) VALUES (?,?,?,'T',?,?,NOW()) ON DUPLICATE KEY UPDATE estat = 'T', alb = VALUES(alb), treb = VALUES(treb), upd = NOW()", [$pt, $pa, $pk, $k, $treb]);
@@ -268,7 +290,7 @@ input.pwd{-webkit-text-security:disc;text-security:disc}
 .bt.verd{background:#c8e6c9;border-color:#2e7d32}.bt.gran{padding:26px 14px;font-size:24px}
 .err{background:#ffcdd2;border:1px solid #c62828;padding:10px;border-radius:6px;margin:8px 0}.ok{background:#c8e6c9;border:1px solid #2e7d32;padding:10px;border-radius:6px;margin:8px 0}
 .lect{display:flex;gap:6px}.lect input{font-size:22px;letter-spacing:1px}.lect button{flex:none;padding:0 14px;border:2px solid #8a5a1f;border-radius:6px;background:#fff6e6;font-size:24px}
-.art{background:#fff;border:2px solid #2e7d32;border-radius:8px;padding:10px;margin:10px 0}.art b{font-size:20px}.art .q{display:flex;gap:6px;margin-top:8px}.art .q input{font-size:24px;text-align:right}.art .q button{flex:none;padding:0 18px;border:2px solid #2e7d32;border-radius:6px;background:#c8e6c9;font-weight:700}
+.lots{display:flex;gap:6px;margin-top:6px}.lots label{flex:1;margin:0;font-size:14px}.lots.fa input{background:#ffe0b2}.fl{color:#b3261e;font-weight:700}.art{background:#fff;border:2px solid #2e7d32;border-radius:8px;padding:10px;margin:10px 0}.art b{font-size:20px}.art .q{display:flex;gap:6px;margin-top:8px}.art .q input{font-size:24px;text-align:right}.art .q button{flex:none;padding:0 18px;border:2px solid #2e7d32;border-radius:6px;background:#c8e6c9;font-weight:700}
 table{width:100%;border-collapse:collapse;background:#fff;margin-top:8px}td,th{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left}td.n{text-align:right;white-space:nowrap}td.x button{border:1px solid #c62828;background:#ffcdd2;border-radius:4px;padding:2px 8px}
 .mut{color:#555;font-size:15px}#cam{width:100%;max-height:260px;background:#000;border-radius:8px;display:none;margin-top:8px}
 .llis button{display:block;width:100%;text-align:left;padding:10px;margin:4px 0;border:1px solid #a08560;border-radius:6px;background:#fff;color:#000}
@@ -316,12 +338,14 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6p
    <div class="lect"><input id="codi" autocomplete="off" placeholder="<?= h(t('Llegeix o escriu el codi i Enter')) ?>"><button type="button" id="bcam" hidden title="<?= h(t('Càmera')) ?>">📷</button></div>
    <video id="cam" playsinline muted></video>
    <div id="art" class="art" hidden><b id="anom"></b><div class="mut" id="ainf"></div>
+    <div class="lots" id="alots" hidden><label><?= h(t('Lot')) ?><input id="alot" maxlength="120" autocomplete="off" autocapitalize="characters"></label><label><?= h(t('Caducitat')) ?><input id="acad" type="date"></label></div>
     <div class="q"><input id="acan" inputmode="decimal" autocomplete="off"><button type="button" id="aok"><?= h(t('Afegir')) ?></button></div></div>
    <table><tbody id="llista"></tbody></table>
    <button type="button" class="bt verd" id="bdesar"></button>
   </div>
   <button type="button" class="bt" id="btorna">⬅ <?= h(t('Tornar')) ?></button>
  </div>
+<script src="assets/lot.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <script>
 (function () {
   if (!Element.prototype.closest) Element.prototype.closest = function (s) { var e = this, m = e.matches || e.webkitMatchesSelector || e.msMatchesSelector; while (e && e.nodeType === 1) { if (m.call(e, s)) return e; e = e.parentElement; } return null; };
@@ -332,10 +356,17 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6p
     seg: <?= $J('Segur que vols desar?') ?>, segT: <?= $J('Tancar l\'albarà? Ja no s\'hi podrà entrar res més.') ?>, falta: <?= $J('Hi ha línies que no han arribat del tot.') ?>, buidar: <?= $J('Hi ha articles sense desar. Sortir igualment?') ?>,
     reb: <?= $J('Rebut') ?>, de: <?= $J('de') ?>, falten: <?= $J('falten') ?>, dem: <?= $J('demanat') ?>, nova: <?= $J('no era al document') ?>, sense: <?= $J('sense codi') ?>, entra: <?= $J('Entrada') ?>, canvia: <?= $J('Canviar') ?>, afegir: <?= $J('Afegir') ?>,
     nou: <?= $J('Albarà nou') ?>, cap2: <?= $J('No n\'hi ha cap.') ?>, linies: <?= $J('línies') ?>, tancat: <?= $J('Tancat: només es pot mirar.') ?>, canviar: <?= $J('canviar') ?>,
-    llegeixBar: <?= $J('Llegeix el codi de barres de') ?>, pend: <?= $J('Si és d\'un article de la llista, toca 🏷 a la seva línia i s\'hi posarà aquest codi.') ?>, carrega: <?= $J('Carregant…') ?>, sensecon: <?= $J('Sense connexió amb el servidor.') ?>};
+    llegeixBar: <?= $J('Llegeix el codi de barres de') ?>, pend: <?= $J('Si és d\'un article de la llista, toca 🏷 a la seva línia i s\'hi posarà aquest codi.') ?>, carrega: <?= $J('Carregant…') ?>, sensecon: <?= $J('Sense connexió amb el servidor.') ?>,
+    lot: <?= $J('Lot') ?>, senselot: <?= $J('FALTA EL LOT') ?>, sensecad: <?= $J('sense caducitat') ?>};
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
   var num = function (v) { return parseFloat(String(v).replace(',', '.')) || 0; };
   var fx = function (v) { return String(Math.round(v * 1000) / 1000).replace('.', ','); };
+  // 2.628: lot i caducitat (la matèria primera que no en té, en vermell). Al camp Lot també s'hi pot llegir el codi de fàbrica (GS1)
+  var dma = function (f) { return f ? String(f).slice(0, 10).split('-').reverse().join('/') : ''; };
+  var lotTxt = function (l) { if (mode !== 'alb') return ''; var fa = l.mp && l.can > 0 && (!l.lot || !l.cad); if (!fa && !l.lot && !l.cad) return '';
+    return '<span class="' + (fa ? 'fl' : '') + '">' + esc((l.lot ? TX.lot + ' ' + l.lot : TX.senselot) + (l.cad ? ' · ' + dma(l.cad) : ' · ' + TX.sensecad)) + '</span>'; };
+  function llegeixLot() { var g = window.F360lot && F360lot.gs1($('alot').value); if (!g) return false; $('alot').value = g.lot; if (g.cad) $('acad').value = g.cad; colLot(); return true; }
+  function colLot() { $('alots').className = 'lots' + (actual && actual.mp && (!$('alot').value.trim() || !$('acad').value) ? ' fa' : ''); }
   var enDoc = function () { return mode === 'alb' && pas === 'doc' && doc && doc.t !== 'nou'; };
   function msg(t, ok) { $('msg').innerHTML = t ? '<div class="' + (ok ? 'ok' : 'err') + '">' + esc(t) + '</div>' : ''; }
   function post(acc, dades) { var fd = new FormData(); fd.append('csrf', CSRF); fd.append('acc', acc); fd.append('dades', JSON.stringify(dades));
@@ -355,6 +386,7 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6p
     $('llista').innerHTML = ls.length ? ls.map(function (l, i) {
       var inf = d ? (l.dem != null ? TX.reb + ' <b>' + fx(l.can) + '</b> ' + TX.de + ' ' + fx(l.dem) + (l.can + 0.00001 < l.dem ? ' · ' + TX.falten + ' ' + fx(l.dem - l.can) : '') : TX.reb + ' <b>' + fx(l.can) + '</b> · ' + TX.nova) : '';
       if (d && l.a && !l.bar) inf += ' · <span class="sc">' + esc(TX.sense) + '</span>';
+      var lt = lotTxt(l); if (lt) inf += (inf ? ' · ' : '') + lt;
       return '<tr data-i="' + i + '" class="' + (d ? 'l-' + colLin(l) : '') + '"><td>' + esc(l.d) + (inf ? '<br><span class="mut">' + inf + '</span>' : '') + '</td>' + (d ? '' : '<td class="n"><b>' + fx(l.can) + '</b></td>') +
         '<td class="x">' + (d && l.a && !l.bar && !doc.tanc ? '<button type="button" data-b="' + i + '" title="' + esc(TX.llegeixBar) + '">🏷</button> ' : '') + (doc && doc.tanc ? '' : '<button type="button" data-x="' + i + '">✖</button>') + '</td></tr>'; }).join('') : '<tr><td class="mut">' + esc(TX.cap) + '</td></tr>';
     $('bdesar').textContent = '✔ ' + (d ? TX.tanca : TX[mode]) + (ls.length && !d ? ' (' + ls.length + ')' : '');
@@ -432,12 +464,14 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6p
     }).catch(function () { msg(TX.sensecon); });
   }
   // entrada d'una línia d'una comanda / albarà: es desa al servidor al moment (es pot sortir i tornar-hi)
-  function entra(i, a, d, q, set) {
+  function entra(i, a, d, q, set, lot, cad, mp) {
     var l = i >= 0 ? ls[i] : null;
-    post('reb', {tip: doc.t, any: doc.any, k: doc.k, n: l ? l.n : 0, a: l ? l.a : a, can: q, set: set ? 1 : 0}).then(function (j) {
+    post('reb', {tip: doc.t, any: doc.any, k: doc.k, n: l ? l.n : 0, a: l ? l.a : a, can: q, set: set ? 1 : 0, lot: lot || '', cad: cad || ''}).then(function (j) {
       if (j.error) { msg(j.error); return; }
-      if (l) l.can = j.can; else if (j.can) ls.push({n: 0, a: a, d: d, dem: null, can: j.can, bar: 1});
-      if (l && l.n === 0 && !j.can) ls.splice(i, 1);
+      if (l && l.n !== j.n) { i = -1; mp = l.mp; a = l.a; d = l.d; l = null; ls.forEach(function (x, z) { if (x.a === a && x.n === j.n) { l = x; i = z; } }); }   // un altre lot: línia a part
+      if (l) l.can = j.can; else if (j.can) { l = {n: j.n, a: a, d: d, dem: null, can: j.can, bar: 1, mp: mp}; ls.push(l); i = ls.length - 1; }
+      if (l && (j.lot || j.cad || set)) { l.lot = j.lot || (set ? '' : l.lot || ''); l.cad = j.cad || (set ? '' : l.cad || ''); }
+      if (l && l.n <= 0 && !j.can) ls.splice(i, 1);
       pinta(); if (navigator.vibrate) navigator.vibrate(60);
       var x = l || ls[ls.length - 1]; if (x) msg(x.d + ': ' + TX.reb + ' ' + fx(x.can) + (x.dem != null ? ' ' + TX.de + ' ' + fx(x.dem) : ''), true);
     }).catch(function () { msg(TX.sensecon); });
@@ -455,6 +489,8 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6p
       inf = [o.m, (o.st != null ? TX.st + ': ' + fx(o.st) : ''), (ja ? '✔ ' + <?= $J('ja comptat') ?> + ': ' + fx(ja.can) : '')];
       $('acan').value = mode === 'alb' ? '1' : ''; $('aok').textContent = TX.afegir; }
     if (o.m && enDoc()) inf.push(o.m);
+    var lv = enDoc() && o.i >= 0 && o.set ? ls[o.i] : null;   // en corregir, el lot que ja té; en entrar-ne més, el del codi llegit
+    $('alots').hidden = mode !== 'alb'; $('alot').value = o.lot || (lv && lv.lot) || ''; $('acad').value = o.cad || (lv && lv.cad) || ''; colLot();
     $('ainf').textContent = inf.filter(Boolean).join(' · '); $('art').hidden = false; $('acan').focus(); $('acan').select();
   }
   // lectura del codi («5*codi» o «5x codi» = n'entren 5 de cop)
@@ -466,23 +502,26 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6p
     fetch('pda.php?f=art&c=' + encodeURIComponent(c) + (mode === 'alb' ? '&prov=' + prov : '&alm=' + encodeURIComponent($('alm').value)), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
       if (j.error) { if (enDoc()) { codiPend = c; msg(j.error + '. ' + TX.pend); } else msg(j.error); $('art').hidden = true; $('codi').focus(); if (navigator.vibrate) navigator.vibrate([80, 60, 80]); return; }
       if (enDoc()) { var i = cerca(j.a);
-        if (qd !== null) { entra(i, j.a, j.d, qd, false); $('art').hidden = true; $('codi').focus(); return; }
-        targeta({a: j.a, d: j.d, m: j.m, i: i, set: false}); }
-      else if (qd !== null) { afegeixQ(j.a, j.d, qd); }
-      else targeta({a: j.a, d: j.d, m: j.m, st: j.st, i: -1});
+        if (qd !== null) { entra(i, j.a, j.d, qd, false, j.lot, j.cad, j.mp); $('art').hidden = true; $('codi').focus(); return; }
+        targeta({a: j.a, d: j.d, m: j.m, i: i, set: false, lot: j.lot, cad: j.cad, mp: j.mp}); }
+      else if (qd !== null) { afegeixQ(j.a, j.d, qd, j.lot, j.cad, j.mp); }
+      else targeta({a: j.a, d: j.d, m: j.m, st: j.st, i: -1, lot: j.lot, cad: j.cad, mp: j.mp});
       if (navigator.vibrate) navigator.vibrate(60);
     }).catch(function () { msg(TX.sensecon); });
   }
   $('codi').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); busca(this.value); } });
-  function afegeixQ(a, d, q) { var l = ls.filter(function (x) { return x.a === a; })[0];
-    if (l) l.can = Math.round((l.can + q) * 10000) / 10000; else ls.unshift({a: a, d: d, can: q}); pinta(); msg(d + ': ' + fx(l ? l.can : q), true); $('codi').focus(); }
+  function afegeixQ(a, d, q, lot, cad, mp) { lot = mode === 'alb' ? lot || '' : ''; var l = ls.filter(function (x) { return x.a === a && (mode !== 'alb' || !lot || !x.lot || x.lot === lot); })[0];   // un altre lot = una altra línia
+    if (l) { l.can = Math.round((l.can + q) * 10000) / 10000; if (lot) l.lot = lot; if (cad) l.cad = cad; } else ls.unshift({a: a, d: d, can: q, lot: lot, cad: cad || '', mp: mp}); pinta(); msg(d + ': ' + fx(l ? l.can : q), true); $('codi').focus(); }
   function afegeix() {
     if (!actual) return; var v = $('acan').value.trim(); if (v === '') { $('acan').focus(); return; }
+    llegeixLot(); var lot = $('alot').value.trim().slice(0, 35), cad = $('acad').value;
     var q = num(v), o = actual; actual = null; $('art').hidden = true;
-    if (enDoc()) entra(o.i, o.a, o.d, q, o.set); else afegeixQ(o.a, o.d, q);
+    if (enDoc()) entra(o.i, o.a, o.d, q, o.set, lot, cad, o.mp); else afegeixQ(o.a, o.d, q, lot, cad, o.mp);
     $('codi').focus();
   }
-  $('aok').onclick = afegeix; $('acan').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); afegeix(); } });
+  $('aok').onclick = afegeix; $('alot').addEventListener('change', function () { llegeixLot(); colLot(); }); $('acad').addEventListener('change', colLot);
+  $('alot').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); if (llegeixLot() && $('acad').value) $('acan').focus(); else $('acad').focus(); } });
+  $('acan').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); afegeix(); } });
   $('llista').onclick = function (e) {
     var b = e.target.closest('button'), tr = e.target.closest('tr[data-i]');
     if (b && b.getAttribute('data-x') !== null) { var i = +b.getAttribute('data-x');
@@ -490,14 +529,14 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6p
     if (b && b.getAttribute('data-b') !== null) { var k = +b.getAttribute('data-b');
       if (codiPend) { posaCodi(k, codiPend); return; }
       posaBar = k; msg(TX.llegeixBar + ': ' + ls[k].d, true); $('codi').focus(); return; }
-    if (tr && enDoc() && !doc.tanc) { var n = +tr.getAttribute('data-i'); targeta({a: ls[n].a, d: ls[n].d, i: n, set: true}); }
+    if (tr && enDoc() && !doc.tanc) { var n = +tr.getAttribute('data-i'); targeta({a: ls[n].a, d: ls[n].d, i: n, set: true, mp: ls[n].mp}); }
   };
   $('bdesar').onclick = function () {
     if (!ls.length) { msg(TX.cap); return; } if (mode === 'alb' && !prov) { msg(TX.prov); return; }
     var d = enDoc(), mitges = d && ls.some(function (l) { return l.dem != null && l.can + 0.00001 < l.dem; });
     if (!confirm((mitges ? TX.falta + '\n' : '') + (d ? TX.segT : TX.seg))) return;
     $('bdesar').disabled = true;
-    post(mode, {alm: +$('alm').value, prov: prov, ref: $('ref').value, doc: doc ? {t: doc.t, any: doc.any, k: doc.k} : {t: 'nou'}, ls: ls.map(function (l) { return {n: l.n || 0, a: l.a, can: l.can}; })}).then(function (j) {
+    post(mode, {alm: +$('alm').value, prov: prov, ref: $('ref').value, doc: doc ? {t: doc.t, any: doc.any, k: doc.k} : {t: 'nou'}, ls: ls.map(function (l) { return {n: l.n || 0, a: l.a, can: l.can, lot: l.lot || '', cad: l.cad || ''}; })}).then(function (j) {
       $('bdesar').disabled = false;
       if (j.error) { msg(j.error); return; }
       ls = []; if (mode === 'alb') { doc = null; $('ref').value = ''; if (tipDocs) carregaDocs(tipDocs); else pas = 'tria'; }

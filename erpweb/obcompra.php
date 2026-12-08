@@ -7,6 +7,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/obrador.php';   // proveïdors d'obrador (sèrie F) i magatzem de cada proveïdor
 require __DIR__ . '/inc/botiga_pont.php';   // des de la caixa (TPV): magatzem i stock de la botiga
+require_once __DIR__ . '/inc/lots.php';     // 2.628: lot i caducitat de cada matèria que entra
 require_login();
 prov_alm_columna();
 $any = any_actual();
@@ -42,9 +43,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $m = ob_materia($prov, (int)($l['a'] ?? 0)); if (!$m) continue;
             if ($almP) $m['alm'] = $almP;
             $can = $N($l['can'] ?? 0); $uni = $N($l['uni'] ?? 0); $fab ??= $m['fab'];
-            $ls[] = $m + ['num' => ++$n, 'can' => $can, 'uni' => $uni ?: null, 'imp' => round($can * $m['pre'] * (1 - $m['dto'] / 100), 2)];
+            $ls[] = $m + ['lot' => (string)($l['lot'] ?? ''), 'cad' => (string)($l['cad'] ?? ''), 'num' => ++$n, 'can' => $can, 'uni' => $uni ?: null, 'imp' => round($can * $m['pre'] * (1 - $m['dto'] / 100), 2)];
         }
         if (!$ls) throw new RuntimeException('No hi ha cap línia.');
+        if ($t === 'alb') lot_taules();   // abans de la transacció
         db()->beginTransaction();
         $num = (int)(q1("SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM `$tc` WHERE `any` = ? AND alb_serie = ? FOR UPDATE", [$any, $serie])['n'] ?? 1); $k = $serie . $num;
         $per = []; foreach ($ls as $l) { $iv = (string)$l['iva']; $per[$iv] ??= 0.0; $per[$iv] += $l['imp']; } ksort($per, SORT_NUMERIC);
@@ -57,12 +59,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         ex("INSERT INTO `$tc` (`" . implode('`,`', array_keys($cab)) . '`) VALUES (' . implode(',', array_fill(0, count($cab), '?')) . ')', array_values($cab));
         foreach ($ls as $l) ex("INSERT INTO `$tl` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                                [$any, $k, $l['num'], $serie, $num, $l['art'], mb_substr($l['des'], 0, 35), $l['uni'], $l['env'] ?: null, $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm']]);
+        $ambLot = 0; if ($t === 'alb') { lot_desa_compra($any, $k, $ls); foreach ($ls as $l) if (lot_net($l['lot']) !== '' || lot_data($l['cad'])) $ambLot++; }
         if (botiga_sessio()) {                                     // des de la caixa: de quina botiga és la compra i, si és un albarà, al seu stock
             try { ex("UPDATE `$tl` SET lin_ten = ? WHERE `any` = ? AND lin_clave = ?", [botiga_sessio(), $any, $k]); } catch (Throwable $e) { error_log('erpweb obcompra lin_ten: ' . $e->getMessage()); }
             if ($t === 'alb') { $q = []; foreach ($ls as $l) $q[(int)$l['art']] = ($q[(int)$l['art']] ?? 0) + (float)$l['can']; botiga_stock($q); }
         }
         db()->commit();
-        json_out(['ok' => 1, 'msg' => t($t === 'com' ? 'Comanda desada' : 'Albarà desat') . ': ' . $serie . '-' . $num]);
+        json_out(['ok' => 1, 'k' => $k, 'etq' => $ambLot ? 1 : 0, 'msg' => t($t === 'com' ? 'Comanda desada' : 'Albarà desat') . ': ' . $serie . '-' . $num]);
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb obcompra: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
 }
 // ---- Pantalla del terminal: grups = proveïdors, botons = matèries ----
@@ -123,11 +126,14 @@ head($titol);
   <div class="hdr"><span><?= h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) ?></span><b><?= h(t($titol)) ?></b><span><?= date('d/m/Y') ?></span></div>
   <div class="groups" id="obgrups"><?php foreach ($grups as $g) echo '<button type="button" class="bt" data-g="' . $g['g'] . '"><span class="t"><span>' . h($g['d']) . '</span></span></button>'; ?></div>
   <div class="grid5" id="obgraella"></div>
-  <div class="bottom"><button class="fx" type="button" id="obmes"><span class="ic">▶</span><?= h(t('Més')) ?></button></div>
+  <div class="bottom"><?php if ($t === 'alb'): ?><button class="fx" type="button" id="oblot" style="grid-column:span 2;color:#000"><span class="ic">🏷️</span><?= h(t('LOT I CADUCITAT')) ?></button><?php endif; ?><button class="fx" type="button" id="obmes"><span class="ic">▶</span><?= h(t('Més')) ?></button></div>
  </section>
  <p class="obavis" id="obavis" role="status"></p>
 </div>
 <form id="fob" method="post" hidden><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"></form>
+<style>.obcompra small.olot{display:block;font:600 13px system-ui;color:#1b5e20}.obcompra small.olot.fa{color:#b3261e}.obcompra tr.sel small.olot{color:#fff}</style>
+<script>window.OB_MP = <?= json_encode($t === 'alb' ? lot_materies() : []) ?>; window.OB_ANY = <?= $any ?>;</script>
+<script src="assets/lot.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <script>window.OB_GRUPS = <?= json_encode($grups, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>; window.OB_BOTONS = <?= json_encode($botons, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <script src="assets/obcompra.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <script>

@@ -15,6 +15,7 @@ $url = 'compra.php?t=' . $t;
 if ($t === 'fac') { require_once __DIR__ . '/inc/compres.php'; furgo_columnes(); }   // 2.92: furgoneta de les factures de manteniment (alb_fur)
 if ($t === 'alb') { require_once __DIR__ . '/inc/compres.php'; compra_pv_columna(); }   // 2.374: P. Verd amb 6 decimals
 require_once __DIR__ . '/inc/compres.php';   // 2.376: compra_fila_mu (preu per caixa)
+if ($t === 'alb') { require_once __DIR__ . '/inc/lots.php'; lot_taules(); }   // 2.628: lot i caducitat de cada línia (matèria primera) i etiqueta dels sacs
 $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 if ($k === '' && isset($_GET['n'])) { $sn = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A'; $r = q1("SELECT alb_clave k FROM `$tc` WHERE `any` = ? AND alb_serie = ? AND alb_num = ?", [$any, $sn, (int)$_GET['n']]); $k = $r ? (string)$r['k'] : ''; }
 $msg = ''; $err = '';
@@ -25,6 +26,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
     try { db()->beginTransaction(); $c = q1("SELECT alb_cont FROM `$tc` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
         if (!$c) throw new RuntimeException('Aquest document no existeix.'); if (strtoupper((string)$c['alb_cont']) === 'S') throw new RuntimeException('Ja està comptabilitzat: no es pot esborrar.');
         if ($t === 'fac') { venc_esborrar($any, $k, true); require_once __DIR__ . '/inc/comptabilitat.php'; cont_esborrar($any, '0/' . $k); }   // 2.88: i el seu assentament automàtic
+        if ($t === 'alb') lot_esborra_compra($any, $k);   // 2.628: també els seus lots (si ja se n'han obert sacs, no es pot)
         if ($t === 'alb') ex("UPDATE albmped SET alb_fact = NULL WHERE `any` = ? AND alb_fact = ?", [$any, $k]);   // les comandes passades a aquest albarà tornen a quedar pendents
         ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]); ex("DELETE FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]); db()->commit();
         header("Location: $url&esborrat=" . rawurlencode($k)); exit; }
@@ -95,7 +97,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             $ls[] = ['num' => ++$n, 'art' => $art ?: null, 'numc' => $numc,'des' => mb_substr(trim((string)($l['des'] ?? '')), 0, 35), 'uni' => $uni ?: null, 'env' => $N($l['env'] ?? 0) ?: null, 'can' => $can, 'pre' => $pre,
                      'dto' => $dl, 'pv' => $pvl ?: null, 'imp' => round($base * $pre * (1 - $dl / 100) + $base * $pvl, 2), 'iva' => $N($l['iva'] ?? 0), 'req' => (float)($a['tpcr'] ?? 0),
                      'alm' => $almP ?: ((int)($l['alm'] ?? 0) ?: 1), 'ten' => (int)($l['ten'] ?? 0) ?: null, 'gru' => $a['art_gru'] ?? null,
-                     'irpf' => $irpf, 'pdfk' => (string)($l['pdfk'] ?? ''), 'pdfref' => mb_substr(trim((string)($l['pdfref'] ?? '')), 0, 20)];   // 2.83: concepte del PDF d'on ve la línia (per aprendre'n l'article)
+                     'irpf' => $irpf, 'pdfk' => (string)($l['pdfk'] ?? ''), 'pdfref' => mb_substr(trim((string)($l['pdfref'] ?? '')), 0, 20),
+                     'ant' => (int)($l['n'] ?? 0), 'lot' => (string)($l['lot'] ?? ''), 'cad' => (string)($l['cad'] ?? '')];   // 2.83: concepte del PDF d'on ve la línia (per aprendre'n l'article)
         }
         $pdo = db(); $pdo->beginTransaction();
         $serie = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['alb_serie'] ?? 'A'))) ?: 'A';
@@ -147,9 +150,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             if (!(int)($cab['alb_pago'] ?? 0) || (int)$cab['alb_cli'] !== $prov) $set['alb_pago'] = (int)(q1('SELECT cli_for FROM proveed WHERE g_cod = ?', [$prov])['cli_for'] ?? 0) ?: null; }
         $ss = []; $vv = []; foreach ($set as $c => $v) { $ss[] = "`$c` = ?"; $vv[] = $v; }
         ex("UPDATE `$tc` SET " . implode(', ', $ss) . ' WHERE `any` = ? AND alb_clave = ?', array_merge($vv, [$any, $k]));
+        if ($t === 'alb') $ls = lot_numera($any, $k, $ls);   // 2.628: amb lots, cada línia conserva el número (és a l'etiqueta dels sacs)
         ex("DELETE FROM `$tl` WHERE `any` = ? AND lin_clave = ?", [$any, $k]);
         foreach ($ls as $l) ex("INSERT INTO `$tl` (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_numc, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv, lin_imp2)
                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$any, $k, $l['num'], $cab['alb_serie'], $cab['alb_num'], $l['art'], $l['numc'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'], $l['ten'], $l['pv'], $l['irpf'] ?: null]);
+        if ($t === 'alb') lot_desa_compra($any, $k, $ls);
         if ($t === 'fac') venc_crear($any, q1("SELECT * FROM `$tc` WHERE `any` = ? AND alb_clave = ?", [$any, $k]), true);   // venciments (Gestió Pagament) i entregues a compte
         if ($t === 'alb')   // comandes passades a l'albarà: queden marcades amb l'albarà (alb_fact), com FACWIN, i ja no surten com a pendents
             foreach (array_filter(explode(',', preg_replace('/[^A-Za-z0-9,]/', '', (string)($_POST['comandes'] ?? '')))) as $kc)
@@ -184,6 +189,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 
             else $e = pdf_desar_pujat($u, (int)$any, ($t === 'fac' ? pdf_noms_factura_compra($cab) : pdf_noms_albara_compra($cab))[0], false);
             if ($e !== '') { error_log('erpweb compra: document de ' . $k . ': ' . $e); $avisCont = trim($avisCont . ' ' . t('La factura s\'ha desat, però el document no') . ': ' . $e); }
         }
+        // 2.628 (l'usuari: «toda la materia prima debe entrar con lote y caducidad»): s'avisa del que falta, sense aturar res
+        if ($t === 'alb' && !$obr) { $mp = array_flip(lot_materies()); $sl = count(array_filter($ls, fn($l) => $l['art'] && $l['can'] > 0 && isset($mp[$l['art']]) && (trim($l['lot']) === '' || !lot_data($l['cad']))));
+            if ($sl) $avisCont = trim($avisCont . ' ' . sprintf(t('Matèries primeres sense lot o caducitat: %d.'), $sl)); }
         if (!empty($_POST['sortir'])) { header('Location: inici.php'); exit; }   // Sortir → Desar: desa i surt
         header('Location: ' . $url . (!empty($_POST['seguent']) ? '&nou=1&desat=' : '&k=' . rawurlencode($k) . '&desat=') . rawurlencode($nom) . '&dk=' . rawurlencode($k) . ($avisCont !== '' ? '&avisc=' . rawurlencode($avisCont) : '')); exit;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb compra: ' . $e->getMessage()); $err = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -213,6 +221,7 @@ finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ...($t === 'com' ? [['copiar', 'Copiar comandes', 'href:compra_copiar.php' . ($nou ? '' : '?k=' . rawurlencode($k))], ['com_pend', 'Comprovar mínims', 'href:compra_minims.php']] : []),   // 2.610 (l'usuari): de comandes ja fetes, comandes noves · 2.611: el que s'ha de demanar
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir', 'id:bimprang'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document (PDF o foto)', $pdfUrl ? 'pdf:' . $pdfUrl : null],
+    ...($t === 'alb' ? [['etiqueta', 'Etiquetes dels sacs (lot i caducitat)', $nou ? null : 'pdf:lot_etiq.php?y=' . $any . '&k=' . rawurlencode($k)]] : []),   // 2.628
 ], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA (PDF o foto)', 'id:bllegiria'], ['llegirxml', 'Llegir factura electrònica (XML)', 'id:bllegirxml']]
  : ($t === 'alb' && $nou ? [['llegirpdf', 'Llegir PDF de l\'albarà', 'id:bllegirpdf'], ['llegiria', 'Llegir l\'albarà amb IA (PDF o foto)', 'id:bllegiria']] : []), [['sortir', 'Sortir', 'href:inici.php']]), $avis);
 echo imp_rang_dades('c' . $t, $nou ? null : $cab);   // 2.151: Imprimir amb filtres (compra_imp.php)
@@ -252,7 +261,7 @@ if ($difs) {
   data-msg-caixa="<?= h(t('Preu per caixa (Càlcul per Caixes)')) ?>"
   data-reqs="<?php $rqs = []; try { foreach (q('SELECT tpci, tpcr FROM tiva WHERE tpci IS NOT NULL') as $r) $rqs[(string)(float)$r['tpci']] = (float)$r['tpcr']; } catch (Throwable $e) {} echo h(json_encode($rqs)); /* 2.377: totals al moment (R.Equiv. de cada IVA) */ ?>"
   data-tt="<?= h(json_encode(['brut' => t('Total Brut'), 'base' => t('Base Imp.'), 'dte' => t('Descompte'), 'iva' => t('I.V.A.'), 'req' => t('R. Equiv.'), 'tot' => t('Total')], JSON_UNESCAPED_UNICODE)) ?>"
-  data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
+  <?php if ($t === 'alb') echo 'data-mp="' . h(json_encode(lot_materies())) . '" data-msg-mp="' . h(t('Matèria primera: falta el lot o la caducitat')) . '"'; ?> data-msg-nocodi="<?= h(t('No hi ha codi d\'article.')) ?>" data-msg-si="<?= h(t('Sí')) ?>" data-msg-no="<?= h(t('No')) ?>" data-msg-artp="<?= h(t('Articles del proveïdor')) ?>" data-msg-arts="<?= h(t('Tots els articles')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="comandes" id="comandes" value=""><input type="hidden" name="num_nou" value="<?= $numNou ?: '' ?>"><input type="hidden" name="seguent" id="seguent" value=""><input type="hidden" name="sortir" id="sortir" value="">
 <?php if ($t !== 'com' && $nou): require_once __DIR__ . '/inc/ia.php'; $esAlb = $t === 'alb'; ?><input type="file" name="pdf_llegit" id="pdf_llegit" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" hidden data-ia="<?= ia_disponible() ? '1' : '' ?>" data-csrf="<?= h(csrf()) ?>" data-msg="<?= h(json_encode([
   // 2.374 (l'usuari): també als albarans de compra, i FOTOS (només amb la IA)
@@ -325,7 +334,7 @@ if ($difs) {
   </div>
 </div>
 <?php endif; ?>
-<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Art. Compra')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th>
+<div class="rej linies" oncontextmenu="return false"><table id="linies"><thead><tr><th><?= h(t('Art. Compra')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n"><?= h(t('Caixa')) ?></th><th class="n"><?= h(t('Env.')) ?></th><th class="n"><?= h(t('Quantitat')) ?></th><?php if ($t === 'alb') echo '<th>' . h(t('Lot')) . '</th><th>' . h(t('Caducitat')) . '</th>'; ?>
   <th class="n"><?= h(t('Preu')) ?></th><th class="n"><?= h(t('Dte')) ?></th><th class="n"><?= h(t('P. Verd')) ?></th><th class="n"><?= h(t('Import')) ?></th><th class="n"><?= h(t('Iva')) ?></th><th class="n"><?= h(t('Alm')) ?></th><th class="n"><?= h(t('Botiga')) ?></th></tr></thead><tbody>
 <?php
 // 2.83: preu net pactat de la fila del proveïdor de cada línia (per l'avís vermell / verd de les factures)
@@ -334,15 +343,19 @@ if ($t === 'fac') foreach ($lin as $l) if ((int)($l['lin_art'] ?? 0) && (int)($l
     $r = q1('SELECT art_pvf, art_fec1, art_fec2 FROM artprov WHERE art_cod = ? AND art_num = ?', [(int)$l['lin_art'], (int)$l['lin_numc']]);
     if ($r && (float)$r['art_pvf'] > 0) $pacs[$l['lin_art'] . '/' . $l['lin_numc']] = $r;
 }
-$fila = function (int $i, array $l) use ($bloc, $fv, $pacs): string {
+$lots = $t === 'alb' && !$nou ? lot_de_compra($any, $k) : [];   // 2.628
+$fila = function (int $i, array $l) use ($bloc, $fv, $pacs, $t, $lots): string {
     $ro = $bloc ? ' readonly' : ''; $p = 'l[' . $i . ']';
     $in = fn($c, $cls, $v, $w, $extra = '') => '<td><input name="' . $p . '[' . $c . ']" class="' . $cls . '" value="' . h($v) . '" style="width:' . $w . 'ch"' . $ro . $extra . '></td>';
     $codi = (string)($l['lin_art'] ?? '') . ((int)($l['lin_numc'] ?? 0) ? '/' . (int)$l['lin_numc'] : '');
     $pc = $pacs[$codi] ?? null;
     $mu = (int)($l['lin_art'] ?? 0) && compra_fila_mu((int)$l['lin_art'], (int)($l['lin_numc'] ?? 0) ?: null, (int)($l['lin_cli'] ?? 0));   // 2.376: preu per caixa
     $tr = '<tr' . ($pc ? ' data-pac="' . h((string)(float)$pc['art_pvf']) . '" data-pacd="' . h((string)$pc['art_fec1']) . '" data-paca="' . h((string)$pc['art_fec2']) . '"' : '') . ($mu ? ' data-mu="1" title="' . h(t('Preu per caixa (Càlcul per Caixes)')) . '"' : '') . '>';
+    $lt = $lots[(int)($l['lin_num'] ?? 0)] ?? null; $mes = ($lt['n'] ?? 0) > 1 ? ' readonly title="' . h(t('Aquesta línia té diversos lots (de FACWIN).')) . '"' : '';
+    $ctl = $t !== 'alb' ? '' : '<td><input type="hidden" name="' . $p . '[n]" value="' . h((string)($l['lin_num'] ?? '')) . '"><input name="' . $p . '[lot]" class="llot" maxlength="' . ($mes ? 200 : 120) . '" autocomplete="off" value="' . h((string)($lt['lot'] ?? '')) . '" style="width:13ch"' . $ro . $mes . '></td>'
+         . '<td><input type="date" name="' . $p . '[cad]" class="lcad" value="' . h((string)($lt['cad'] ?? '')) . '"' . $ro . ($mes ? ' readonly' : '') . '></td>';
     return $tr . $in('art', 'n art', $codi, 10, ' data-cerca="artcompra"') . $in('des', 'des', (string)($l['lin_des'] ?? ''), 30, ' maxlength="35"')
-         . $in('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $in('env', 'n env', $fv($l['lin_env'] ?? '', 2), 6) . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8)
+         . $in('uni', 'n uni', $fv($l['lin_uni'] ?? '', 0), 5) . $in('env', 'n env', $fv($l['lin_env'] ?? '', 2), 6) . $in('can', 'n can', $fv($l['lin_can'] ?? '', 3), 8) . $ctl
          . $in('pre', 'n pre', $fv($l['lin_pre'] ?? '', 3), 8) . $in('dto', 'n dto', $fv($l['lin_dto'] ?? '', 2), 5) . $in('pv', 'n pv', ($l['lin_pv'] ?? '') === '' || $l['lin_pv'] === null ? '' : rtrim(rtrim(number_format((float)$l['lin_pv'], 5, '.', ''), '0'), '.'), 10)
          . '<td class="n imp">' . h($fv($l['lin_imp'] ?? '', 2)) . '</td>' . $in('iva', 'n iva', $fv($l['lin_iva'] ?? '', 0), 4, ' tabindex="-1"') . $in('alm', 'n', (string)($l['lin_alm'] ?? ''), 3, ' tabindex="-1"') . $in('ten', 'n', (string)($l['lin_ten'] ?? ''), 4, ' tabindex="-1"') . '</tr>';
 };
@@ -364,6 +377,7 @@ if ((float)($cab['alb_des2'] ?? 0) != 0.0) {
 }
 echo '</div>'; ?>
 </form>
+<?php if ($t === 'alb'): ?><style>#linies tr.falot .llot,#linies tr.falot .lcad{background:#ffe0b2}</style><script src="assets/lot.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script><?php endif; ?>
 <script src="assets/compra.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script>
 <?php if ($t !== 'com' && $nou): ?><script src="assets/llegirpdf.js?v=<?= h(rawurlencode(ERP_VERSION)) ?>"></script><?php endif; ?>
 <?php finestra_fi(); foot();

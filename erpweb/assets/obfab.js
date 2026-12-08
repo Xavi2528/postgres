@@ -100,7 +100,7 @@
   function triaOb(fer) { despresOb = fer; document.querySelectorAll('#fObrL .entusu').forEach(function (b) { b.classList.toggle('on', +b.dataset.c === ob); }); $('fObrD').showModal(); }
   $('fObrL').addEventListener('click', function (ev) { var b = ev.target.closest('.entusu'); if (!b) return; ob = +b.dataset.c;
     try { localStorage.setItem('erp_fab_ob', ob); } catch (e) {}
-    $('fObrD').close(); if (fab && !fab.k) { fab.prov = ob; pintaFab(); } var f = despresOb; despresOb = null; if (f) f(); });
+    $('fObrD').close(); if (fab && !fab.k) { fab.prov = ob; pintaFab(); estatSacs(); } var f = despresOb; despresOb = null; if (f) f(); });
   $('fObrX').addEventListener('click', function () { despresOb = null; $('fObrD').close(); });
   $('fObr').addEventListener('click', function () { if (fab && !fab.k) triaOb(null); });   // una fabricació ja desada es queda amb el seu obrador
   function modificar() { var x = docs[docSel]; if (!x || blocada(x)) return;
@@ -114,8 +114,17 @@
   // Dreta: FÓRMULES (primer el grup i després les fórmules; en triar-ne una es demana la quantitat a fabricar) o MATÈRIES (botons de la pantalla de compra).
   // Esquerra: PREPARAR, com un tiquet: tocar una línia = pesada i validada (verd); amb una línia triada, un botó de matèria la CANVIA (si no n'hi ha).
   var mode = 'for', grupMat = null, MAT = window.FAB_MAT || { g: [], b: {} };
+  // 2.628: SACS. Botó LLEGIR SAC (o el lector, sense tocar res): el sac queda actiu i l'anterior acabat; sota cada matèria, el lot d'on sortirà
+  var sacs = {}, t0 = 0;   // sacs: article → {lot, cad, resta} o {cal}; t0: quan s'ha començat a pesar
+  var SAC = F360lot.sac({ post: function (f, d) { return post('sac_' + f, d); }, avis: avis, fet: function () { estatSacs(); }, obr: function () { return (fab && fab.prov) || ob || 0; } });
+  function estatSacs() { var f = fab; if (!f || !linies.length) return; post('sac_estat', { ob: f.prov || ob || 0, arts: linies.map(function (l) { return l.a; }).join(',') }).then(function (d) { if (d.error || fab !== f) return; sacs = d.e || {}; pintaLinies(); }); }
+  SAC.escolta(function () { return !arrel.classList.contains('inici') && !arrel.classList.contains('acabar'); });
+  $('fLot').addEventListener('click', function () { if (!((fab && fab.prov) || ob)) { triaOb(function () { SAC.finestra(); }); return; } SAC.finestra(); });
+  $('fTraz').addEventListener('click', function () { var x = docs[docSel]; if (!x) return; var a = document.createElement('a'); a.href = '#'; a.dataset.pdf = 'traca_imp.php?y=' + D.any + '&q=' + encodeURIComponent(x.k); a.dataset.titol = (es ? 'Trazabilidad ' : 'Traçabilitat ') + x.s + x.n; document.body.appendChild(a); a.click(); a.remove(); });
+  function peuSac(c, l) { var s = sacs[l.a]; if (!s || (!('resta' in s) && !+s.cal)) return; var e = document.createElement('small'), hi = 'resta' in s; e.className = 'slot' + (!hi || !s.lot ? ' fa' : '');
+    e.textContent = hi ? (s.lot ? (es ? 'Lote ' : 'Lot ') + s.lot : (es ? 'Saco SIN LOTE' : 'Sac SENSE LOT')) + (s.cad ? ' · cad. ' + F360lot.dma(s.cad) : '') + (es ? ' · quedan ' : ' · queden ') + F360lot.q3(s.resta) : (es ? 'Sin saco activo' : 'Sense sac actiu'); c.appendChild(e); }
   function kgFab() { return fab && fab.c ? (fab.t > 0 ? fab.m * fab.t : fab.m) : 0; }
-  function entrada() { vista(''); buf = ''; avis(''); if (!fab.c) { mode = 'for'; grupSel = null; $('fQ').value = ''; } pag = 0; pintaFab(); pintaLinies(); mostra(); carregaFormules(); }
+  function entrada() { t0 = Date.now(); sacs = {}; estatSacs(); vista(''); buf = ''; avis(''); if (!fab.c) { mode = 'for'; grupSel = null; $('fQ').value = ''; } pag = 0; pintaFab(); pintaLinies(); mostra(); carregaFormules(); }
   // 2.358 (l'usuari: «si demanem 1 kg, l'article pesa 25 grams: seran 40 unitats, i a l'ordre de fabricació posarà que 40 unitats són 1,25 llaunes»):
   // els productes de pes de la fórmula (fitxa › Pes) amb el seu envàs: kg → peces → llaunes
   var pecesF = {};
@@ -193,14 +202,14 @@
       var r = m / (fab.m || 1); linies.forEach(function (l) { l.can = Math.round(l.can * r * 10000) / 10000; l.pes = 0; }); fab.m = m; canvis = true; pintaFab(); pintaLinies(); return; }
     post('formula', { c: f.c, m: m }).then(function (d) { if (d.error) { avis(d.error, true); return; }
       fab.c = d.c; fab.d = d.d; fab.m = m; fab.t = +f.t || 0; $('fRef').value = d.d;
-      linies = d.ls.map(function (l) { return { a: l.a, d: l.d, can: l.can, env: l.env, ok: l.ok, pes: 0 }; }); sel = -1; canvis = true;
+      linies = d.ls.map(function (l) { return { a: l.a, d: l.d, can: l.can, env: l.env, ok: l.ok, pes: 0 }; }); sel = -1; canvis = true; estatSacs();
       mode = 'mat'; pag = 0; pintaFab(); pintaLinies(); pintaDreta();      // al costat, les matèries (pantalla de l'obrador)
       var no = d.ls.filter(function (l) { return !l.ok; }).length; avis(no ? '⚠ ' + no + (es ? ' materias no están en los artículos' : ' matèries no són als articles') : '', !!no); }); });
 
   // PREPARAR
   function pintaLinies() { var tb = $('fLins'), np = 0; tb.innerHTML = '';
     linies.forEach(function (l, i) { var tr = document.createElement('tr'); tr.dataset.i = i; tr.className = (i === sel ? 'sel ' : '') + (l.pes ? 'pes ' : '') + (l.ok === 0 ? 'noart' : '');
-      td(tr, '', 'ok'); td(tr, l.d); td(tr, l.env > 0 ? q3(Math.round(l.can / l.env * 100) / 100) : '', 'n'); td(tr, q3(Math.round(l.can * 1000) / 1000), 'n can'); tb.appendChild(tr); if (l.pes) np++; });
+      td(tr, '', 'ok'); peuSac(td(tr, l.d), l); td(tr, l.env > 0 ? q3(Math.round(l.can / l.env * 100) / 100) : '', 'n'); td(tr, q3(Math.round(l.can * 1000) / 1000), 'n can'); tb.appendChild(tr); if (l.pes) np++; });
     if (!linies.length) buit(tb, 4, D.msgTria);
     $('fTot').textContent = linies.length ? np + ' / ' + linies.length + (es ? ' pesadas' : ' pesades') : '';
     $('fBand').classList.toggle('tot', linies.length > 0 && np === linies.length);
@@ -216,8 +225,8 @@
     post('art', { a: a }).then(function (d) { if (d.error) { avis(d.error, true); return; }
       if (sel >= 0 && linies[sel]) { var l = linies[sel]; if (l.a === d.a) return;
         pregunta(D.msgCanvi.replace('%s', l.d).replace('%n', d.d)).then(function (si) { if (!si) return;
-          linies[sel] = { a: d.a, d: d.d, can: l.can, env: num(d.env), ok: 1, pes: 0 }; canvis = true; pintaLinies(); avis((es ? 'Cambiada: ' : 'Canviada: ') + l.d + ' → ' + d.d); }); return; }
-      linies.push({ a: d.a, d: d.d, can: num(buf), env: num(d.env), ok: 1, pes: 0 }); sel = linies.length - 1; buf = ''; canvis = true; mostra(); pintaLinies(); }); }
+          linies[sel] = { a: d.a, d: d.d, can: l.can, env: num(d.env), ok: 1, pes: 0 }; canvis = true; pintaLinies(); estatSacs(); avis((es ? 'Cambiada: ' : 'Canviada: ') + l.d + ' → ' + d.d); }); return; }
+      linies.push({ a: d.a, d: d.d, can: num(buf), env: num(d.env), ok: 1, pes: 0 }); sel = linies.length - 1; buf = ''; canvis = true; mostra(); pintaLinies(); estatSacs(); }); }
   function mostra() { $('fBuf').textContent = buf || '0'; }
   arrel.querySelector('section.L .keys').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
     if (/^\d$/.test(k)) { if (buf.length < 8) buf += k; }
@@ -228,11 +237,11 @@
     else if (k === 'treu') { if (sel < 0 || !linies[sel]) return;
       pregunta(D.msgTreu.replace('%s', linies[sel].d)).then(function (si) { if (!si) return; linies.splice(sel, 1); sel = -1; canvis = true; pintaLinies(); }); }
     mostra(); });
-  function desa() { return post('', { dades: JSON.stringify({ k: fab.k, prov: fab.prov, c: fab.c, m: fab.m, treb: fab.treb || 0, ref: $('fRef').value, fec: $('fFec').value, ls:linies.map(function (l) { return { a: l.a, can: l.can, pes: l.pes ? 1 : 0, ts: l.pes ? (l.ts || segell()) : '', t: l.pes ? (l.t || fab.treb || 0) : 0 }; }) }) }); }
+  function desa() { return post('', { dades: JSON.stringify({ seg: t0 ? Math.round((Date.now() - t0) / 1000) : 0, k: fab.k, prov: fab.prov, c: fab.c, m: fab.m, treb: fab.treb || 0, ref: $('fRef').value, fec: $('fFec').value, ls:linies.map(function (l) { return { a: l.a, can: l.can, pes: l.pes ? 1 : 0, ts: l.pes ? (l.ts || segell()) : '', t: l.pes ? (l.t || fab.treb || 0) : 0 }; }) }) }); }
   function tornaLlista(msg, k) { vista('inici'); carrega().then(function () { if (k) { var i = docs.findIndex(function (x) { return x.k === k; }); if (i >= 0) { docSel = i; pintaDocs(); } } if (msg) avis(msg); }); }
   // 25/11/2026 (l'usuari): NORMA GENERAL de totes les pantalles. ✔ ACCEPTAR: «Desar» / «No desar» i fabricació NOVA.
   //   SORTIR: «Desar» / «Sortir sense desar» i torna al menú de l'Obrador. Sense res per desar no es pregunta.
-  function novaFab(msg) { canvis = false; carrega(); $('fNou').click(); if (msg) avis(msg); }
+  function novaFab(msg, lot) { canvis = false; carrega(); $('fNou').click(); if (msg) avis(msg + (lot ? ' — ⚠ ' + lot : ''), !!lot); }
   $('fDesar').addEventListener('click', function () {
     if (!fab || !fab.c || !linies.length) { novaFab(); return; }
     window.erpSortida(true).then(function (r) { if (r === 'desar') acceptar(); else if (r === 'sortir') novaFab(); });
@@ -240,7 +249,7 @@
   function acceptar() {
     if (!fab.k && !fab.prov) { triaOb(acceptar); return; }   // sense obrador: primer es tria
     var desaJa = function () { var b = $('fDesar'); b.disabled = true;
-      desa().then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } novaFab(d.msg); }); };
+      desa().then(function (d) { b.disabled = false; if (d.error) { avis(d.error, true); return; } novaFab(d.msg, d.avisLot); }); };
     // (l'usuari, 2.20) amb les quantitats pesades, també es demana QUI ho ha fet (treballador ACTIU, per a estadístiques)
     var fer = function () { post('trebs').then(function (d) { if (d.error) { avis(d.error, true); return; }
       trebs = (d.trebs || []).map(function (t) { return { c: +t.c, d: t.d }; }); if (!trebUlt) trebUlt = +d.treb || 0;
@@ -252,7 +261,8 @@
   $('fSortirE').addEventListener('click', function () {
     if (!fab || !fab.c || !linies.length) { location = 'inici.php'; return; }
     window.erpSortida().then(function (r) {
-      if (r === 'desar') desa().then(function (d) { if (d.error) { avis(d.error, true); return; } canvis = false; location = 'inici.php'; });
+      if (r === 'desar') desa().then(function (d) { if (d.error) { avis(d.error, true); return; } canvis = false; if (!d.avisLot) { location = 'inici.php'; return; }
+        window.erpPregunta('⚠ ' + d.avisLot, true).then(function () { location = 'inici.php'; }); });
       else if (r === 'sortir') location = 'inici.php'; }); });
 
   // ============ ACABAR: peces fabricades ============

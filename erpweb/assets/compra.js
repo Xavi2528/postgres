@@ -13,7 +13,18 @@
   // 2.374 (l'usuari, com FACWIN): l'import porta el punt verd (quantitat × P. Verd)
   // 2.376 (l'usuari, com FACWIN): fila amb «Càlcul per Caixes» (data-mu) → preu i punt verd per CAIXA: import = caixes × (preu + P. Verd)
   function recalcula(tr) { if (!tr || !q(tr, 'can')) return; var c = num(q(tr, 'can').value), u = num(q(tr, 'uni').value); if (tr.dataset.mu === '1' && u && c) c = u;
-    var i = c * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100) + c * num(q(tr, 'pv').value); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); pacte(tr); avisPactes(); totals(); }
+    var i = c * num(q(tr, 'pre').value) * (1 - num(q(tr, 'dto').value) / 100) + c * num(q(tr, 'pv').value); q(tr, 'imp').textContent = buida(tr) ? '' : i.toFixed(2); pacte(tr); avisPactes(); totals(); faltaLot(tr); }
+  // ---- 2.628 (l'usuari: «toda la materia prima debe entrar con lote y caducidad»): als albarans, la matèria primera sense lot o caducitat, en taronja (avisa, no atura) ----
+  var MP = {}; try { JSON.parse(form.dataset.mp || '[]').forEach(function (a) { MP[a] = 1; }); } catch (e) {}
+  function camp(tr, c) { return tr.querySelector('input[name$="[' + c + ']"]'); }
+  function faltaLot(tr) { var l = camp(tr, 'lot'); if (!l) return; var f = !!MP[parseInt(q(tr, 'art').value, 10)] && num(q(tr, 'can').value) > 0 && (!l.value.trim() || !camp(tr, 'cad').value);
+    tr.classList.toggle('falot', f); if (!l.readOnly) l.title = f ? form.dataset.msgMp || '' : ''; }
+  // codi de fàbrica (GS1) llegit al Lot: en surten el lot i la caducitat. Intro: lot → caducitat → lot de la línia següent
+  function gs1(tr) { var l = camp(tr, 'lot'), g = window.F360lot && window.F360lot.gs1(l.value); if (!g) return false; l.value = g.lot; if (g.cad) camp(tr, 'cad').value = g.cad; faltaLot(tr); return !!(g.lot && g.cad); }
+  tbody.addEventListener('change', function (ev) { if (ev.target.classList.contains('llot')) gs1(ev.target.closest('tr')); if (/\b(llot|lcad)\b/.test(ev.target.className)) faltaLot(ev.target.closest('tr')); });
+  tbody.addEventListener('keydown', function (ev) { var i = ev.target, m = /\b(llot|lcad)\b/.exec(i.className || ''); if (ev.key !== 'Enter' || !m) return; var tr = i.closest('tr'); ev.preventDefault(); ev.stopPropagation();
+    if (m[1] === 'llot' && !gs1(tr)) { camp(tr, 'cad').focus(); return; }
+    var d = tr.nextElementSibling; if (!d) d = afegeix(); if (buida(d)) { enfoca(d); return; } actual = d; var x = camp(d, 'lot'); x.focus(); x.select(); });
   // ---- 2.377 (l'usuari): els TOTALS es calculen al moment (abans de desar), igual que en desar (compra_totals de compra.php) ----
   var reqs = {}, TT = {}; try { reqs = JSON.parse(form.dataset.reqs || '{}'); TT = JSON.parse(form.dataset.tt || '{}'); } catch (e) {}
   var tempsTot = null;
@@ -283,7 +294,7 @@
     });
   });
   // 2.83: avís del pactat en obrir la factura i quan canvia la Data Fra (el pactat va per períodes)
-  Array.prototype.forEach.call(tbody.rows, pacte); avisPactes();
+  Array.prototype.forEach.call(tbody.rows, pacte); avisPactes(); Array.prototype.forEach.call(tbody.rows, faltaLot);
   var dff = form.querySelector('input[name="alb_fecf"]'); if (dff) dff.addEventListener('change', function () { Array.prototype.forEach.call(tbody.rows, pacte); avisPactes(); });
   // 2.81: per a «Llegir PDF» (llegirpdf.js)
   window.erpCompra = { posaLinies: posaLinies, api: api, pregunta: pregunta, prov: prov, buida: buida, tbody: tbody,
