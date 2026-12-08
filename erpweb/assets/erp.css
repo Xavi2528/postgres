@@ -219,6 +219,8 @@ body.dins main:has(> .finestra){padding:4px;display:flex;flex-direction:column;o
 body.dins main > .finestra{flex:1;min-height:0;display:flex;flex-direction:column}
 .finestra > .fcos{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
 .finestra > .fcos > form{flex:1;min-height:0;display:flex;flex-direction:column}
+/* 2.602 (l'usuari, captura de Llistat Missatge Caixa: «hay que arreglarla»): una fila de filtres és una fila a dalt; abans s'estirava fins a baix i la llista quedava al fons */
+.finestra > .fcos > form.fila,.finestra > .fcos > form.regfil{flex:none;flex-flow:row wrap}
 .finestra .pest:not([hidden]){flex:1;min-height:0;overflow:auto}
 .finestra .pest .rej{max-height:none}
 .finestra input,.finestra select{padding:1px 4px;font-size:13px;border-radius:2px}
