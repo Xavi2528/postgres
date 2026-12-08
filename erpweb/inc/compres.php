@@ -133,3 +133,87 @@ function compra_diferencies_comanda(int $any, string $k): array {
     foreach ($arr as $a => $r) $o[$a] = ['dem' => 0.0, 'arr' => (float)$r['q'], 'des' => (string)$r['des']];   // arribat sense demanar
     return $o;
 }
+
+/** Totals d'un document de compra: fins a 3 tipus d'IVA; base = suma d'imports - dte general; IVA i recàrrec a sobre. */
+function compra_totals(array $ls, float $dto, bool $re): array {
+    $per = []; foreach ($ls as $l) { $iv = (string)(float)$l['iva']; $per[$iv] ??= ['b' => 0.0, 'req' => (float)$l['req']]; $per[$iv]['b'] += (float)$l['imp']; }
+    ksort($per, SORT_NUMERIC); $t = ['alb_pts' => 0.0, 'alb_des' => 0.0]; $i = 0;
+    foreach ($per as $iv => $x) { if (++$i > 3) throw new RuntimeException('Un document no pot tenir més de 3 tipus d\'IVA.');
+        $des = round($x['b'] * $dto / 100, 2); $base = round($x['b'] - $des, 2); $quota = round($base * (float)$iv / 100, 2); $rq = $re ? round($base * $x['req'] / 100, 2) : 0.0;
+        $t["alb_bru$i"] = round($x['b'], 2); $t["alb_bim$i"] = $base; $t["alb_iva$i"] = $quota; $t["alb_tiva$i"] = (float)$iv; $t["alb_req$i"] = $rq; $t["alb_treq$i"] = $re ? $x['req'] : 0;
+        $t['alb_pts'] += $base + $quota + $rq; $t['alb_des'] += $des; }
+    for ($j = $i + 1; $j <= 3; $j++) foreach (['bru', 'bim', 'iva', 'tiva', 'req', 'treq'] as $c) $t["alb_$c$j"] = 0;
+    $t['alb_pts'] = round($t['alb_pts'], 2); return $t;
+}
+
+// ---- 2.610 (08/12/2026, l'usuari: «en comanda de compras has de hacer pantalla copiar comandas»): compra_copiar.php ----
+/** La capçalera d'una comanda de compra amb el nom i la baixa del proveïdor (provd, vcod, g_baj). La sèrie privada, només amb el permís. */
+function compra_comanda_origen(int $any, string $k): ?array {
+    $c = q1('SELECT a.*, v.g_cod vcod, v.g_des provd, v.g_baj FROM albmped a LEFT JOIN proveed v ON v.g_cod = a.alb_cli WHERE a.`any` = ? AND a.alb_clave = ?', [$any, $k]);
+    return $c && (veu_serie() || strtoupper(trim((string)$c['alb_serie'])) !== SERIE_PRIVADA) ? $c : null;
+}
+/** Les línies d'una comanda per copiar-les: les de la comanda i, al costat, el preu, dte, P. Verd i IVA actuals (com api.php «preucompra»).
+ *  estat: '' = bé · 'no' = l'article ja no existeix · 'baixa' = de baixa, ell o la seva fila d'aquest proveïdor (motiu = el text). */
+function compra_linies_copia(array $c): array {
+    $prov = (int)$c['alb_cli']; $avui = date('Y-m-d'); $o = [];
+    $baixa = fn($d): bool => !empty($d) && (string)$d <= $avui;
+    foreach (q('SELECT * FROM albmlp WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [(int)$c['any'], (string)$c['alb_clave']]) as $l) {
+        $art = (int)($l['lin_art'] ?? 0);
+        $x = ['art' => $art, 'numc' => null, 'des' => trim((string)$l['lin_des']), 'uni' => (float)$l['lin_uni'] ?: null, 'env' => (float)$l['lin_env'] ?: null, 'can' => (float)$l['lin_can'], 'pre' => (float)$l['lin_pre'], 'dto' => (float)$l['lin_dto'],
+              'pv' => (float)$l['lin_pv'], 'iva' => (float)$l['lin_iva'], 'alm' => (int)($l['lin_alm'] ?? 0), 'ten' => (int)($l['lin_ten'] ?? 0) ?: null, 'req' => 0.0, 'gru' => null, 'mu' => false, 'estat' => '', 'motiu' => ''];
+        $x['pre_act'] = $x['pre']; $x['dto_act'] = $x['dto']; $x['pv_act'] = $x['pv']; $x['iva_act'] = $x['iva'];
+        if ($art) {
+            $a = q1('SELECT a.art_gru, a.art_pcom, a.art_baj, t.tpci, t.tpcr FROM articles a LEFT JOIN tiva t ON t.g_cod = a.art_iva WHERE a.art_cod = ?', [$art]);
+            if (!$a) { $x['estat'] = 'no'; $x['motiu'] = t('L\'article ja no existeix'); $o[] = $x; continue; }
+            // la fila del proveïdor de la línia; si no en té (o ja no hi és), la primera activa d'aquest proveïdor
+            $n = (int)($l['lin_numc'] ?? 0); $cols = 'art_num, art_prov, art_en, art_dto, art_pp, art_mu, art_baj';
+            $f = ($n ? q1("SELECT $cols FROM artprov WHERE art_cod = ? AND art_num = ?", [$art, $n]) : null)
+              ?? q1("SELECT $cols FROM artprov WHERE art_cod = ? AND art_prov = ? ORDER BY (art_baj IS NOT NULL AND art_baj <= ?), art_num LIMIT 1", [$art, $prov, $avui]);
+            $x['numc'] = $f ? (int)$f['art_num'] : null; $x['gru'] = $a['art_gru']; $x['req'] = (float)($a['tpcr'] ?? 0); $x['mu'] = !empty($f['art_mu']);
+            if ((float)($f['art_en'] ?? 0) > 0) { $x['pre_act'] = (float)$f['art_en']; $x['dto_act'] = (float)$f['art_dto']; $x['pv_act'] = (float)$f['art_pp']; }
+            elseif (!$f && (float)$a['art_pcom'] > 0) { $x['pre_act'] = (float)$a['art_pcom']; $x['dto_act'] = 0.0; $x['pv_act'] = 0.0; }
+            if ($a['tpci'] !== null) $x['iva_act'] = (float)$a['tpci'];
+            if ($baixa($a['art_baj'])) { $x['estat'] = 'baixa'; $x['motiu'] = t('Article de baixa'); }
+            elseif ($f && $baixa($f['art_baj'])) { $x['estat'] = 'baixa'; $x['motiu'] = t('De baixa amb aquest proveïdor'); }
+        }
+        $o[] = $x;
+    }
+    return $o;
+}
+/** Fa una comanda nova amb les línies de $c (compra_comanda_origen), com el COPIAR de FACWIN (PedVer.pas): mateix proveïdor i sèrie, número següent i data $fec.
+ *  No s'hi porta alb_fact (l'albarà amb què es va rebre), l'estat ni el document del proveïdor. Dins de la transacció de qui la crida.
+ *  Torna ['k', 'nom', 'nlin', 'tot', 'avisos' => [...]]; si no es pot copiar, RuntimeException (sense haver gravat res). */
+function compra_copiar_comanda(array $c, int $any, string $fec, bool $actuals, bool $ambBaixes): array {
+    $prov = (int)$c['alb_cli'];
+    if (empty($c['vcod'])) throw new RuntimeException('El proveïdor no existeix');
+    if (!empty($c['g_baj']) && (string)$c['g_baj'] <= date('Y-m-d')) throw new RuntimeException('Proveïdor de baixa');
+    $almP = prov_alm($prov); $ls = []; $av = [];
+    foreach (compra_linies_copia($c) as $l) {
+        if ($l['estat'] !== '') {
+            $copia = $l['estat'] === 'baixa' && $ambBaixes;
+            $av[] = $l['art'] . ' ' . $l['des'] . ': ' . $l['motiu'] . ' (' . t($copia ? 'copiat igualment' : 'no copiat') . ')';
+            if (!$copia) continue;
+        }
+        if ($actuals) {
+            foreach (['pre', 'dto', 'pv', 'iva'] as $q) $l[$q] = $l[$q . '_act'];
+            if ($l['mu'] && !$l['uni'] && $l['env'] && $l['can']) $l['uni'] = round($l['can'] / $l['env'], 3);   // preu per caixa: calen les caixes (com compra.js)
+        }
+        // 2.374 / 2.376: el mateix import que en desar a compra.php (punt verd, i per caixes si la fila té «Càlcul per Caixes»)
+        $b = $l['mu'] && $l['uni'] && $l['can'] != 0.0 ? $l['uni'] : $l['can'];
+        $l['imp'] = round($b * $l['pre'] * (1 - $l['dto'] / 100) + $b * $l['pv'], 2);
+        $ls[] = $l;
+    }
+    if (!$ls) throw new RuntimeException($av ? 'Tots els articles són de baixa' : 'Sense línies');
+    $dto = (float)($c['alb_dto'] ?? 0); $re = !empty($c['alb_re']); $tot = compra_totals($ls, $dto, $re);
+    // la referència «Pendent albarà A-12» lliga la comanda amb aquell albarà (compra.php): no es copia
+    $ref = trim((string)($c['alb_ref'] ?? '')); foreach (['Pendent albarà', 'Pendiente albarán', t('Pendent albarà')] as $x) if (mb_stripos($ref, $x) === 0) $ref = '';
+    $serie = strtoupper(trim((string)$c['alb_serie'])) ?: 'A';
+    $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmped WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1); $k = $serie . $num;
+    $cab = ['any' => $any, 'alb_clave' => $k, 'alb_num' => $num, 'alb_serie' => $serie, 'alb_cli' => $prov, 'alb_fec' => $fec, 'alb_fecf' => $fec, 'alb_tip' => $c['alb_tip'] ?: 'F', 'alb_mon' => $c['alb_mon'], 'alb_ref' => $ref ?: null,
+            'alb_pago' => $c['alb_pago'], 'alb_cen' => $c['alb_cen'], 'alb_re' => $re ? 1 : 0, 'alb_dto' => $dto] + $tot;
+    ex('INSERT INTO albmped (`' . implode('`,`', array_keys($cab)) . '`) VALUES (' . implode(',', array_fill(0, count($cab), '?')) . ')', array_values($cab));
+    foreach ($ls as $i => $l)
+        ex('INSERT INTO albmlp (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_numc, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+           [$any, $k, $i + 1, $serie, $num, $l['art'] ?: null, $l['numc'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'] ?: ($almP ?: 1), $l['ten'], $l['pv'] ?: null]);
+    return ['k' => $k, 'nom' => "$serie-$num", 'nlin' => count($ls), 'tot' => $tot['alb_pts'], 'avisos' => $av];
+}

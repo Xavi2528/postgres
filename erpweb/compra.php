@@ -20,18 +20,6 @@ if ($k === '' && isset($_GET['n'])) { $sn = strtoupper(preg_replace('/[^A-Za-z0-
 $msg = ''; $err = '';
 $N = fn($v) => (float)str_replace(',', '.', trim((string)$v));
 
-/** Totals d'un document de compra: fins a 3 tipus d'IVA; base = suma d'imports - dte general; IVA i recàrrec a sobre. */
-function compra_totals(array $ls, float $dto, bool $re): array {
-    $per = []; foreach ($ls as $l) { $iv = (string)(float)$l['iva']; $per[$iv] ??= ['b' => 0.0, 'req' => (float)$l['req']]; $per[$iv]['b'] += (float)$l['imp']; }
-    ksort($per, SORT_NUMERIC); $t = ['alb_pts' => 0.0, 'alb_des' => 0.0]; $i = 0;
-    foreach ($per as $iv => $x) { if (++$i > 3) throw new RuntimeException('Un document no pot tenir més de 3 tipus d\'IVA.');
-        $des = round($x['b'] * $dto / 100, 2); $base = round($x['b'] - $des, 2); $quota = round($base * (float)$iv / 100, 2); $rq = $re ? round($base * $x['req'] / 100, 2) : 0.0;
-        $t["alb_bru$i"] = round($x['b'], 2); $t["alb_bim$i"] = $base; $t["alb_iva$i"] = $quota; $t["alb_tiva$i"] = (float)$iv; $t["alb_req$i"] = $rq; $t["alb_treq$i"] = $re ? $x['req'] : 0;
-        $t['alb_pts'] += $base + $quota + $rq; $t['alb_des'] += $des; }
-    for ($j = $i + 1; $j <= 3; $j++) foreach (['bru', 'bim', 'iva', 'tiva', 'req', 'treq'] as $c) $t["alb_$c$j"] = 0;
-    $t['alb_pts'] = round($t['alb_pts'], 2); return $t;
-}
-
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['util'] ?? '') === 'esborrar') {
     csrf_check();
     try { db()->beginTransaction(); $c = q1("SELECT alb_cont FROM `$tc` WHERE `any` = ? AND alb_clave = ? FOR UPDATE", [$any, $k]);
@@ -222,6 +210,7 @@ $avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="'
           ? '<span class="okmsg cauto">' . h(t('Comptabilitzada automàticament')) . (($ap = q1('SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras = ? LIMIT 1', [$any, '0/' . $k])) ? ' · ' . h(t('Apunt')) . ' ' . h((string)$ap['lin_clave']) : '') . '</span>' : '');
 finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
+    ...($t === 'com' ? [['copiar', 'Copiar comandes', 'href:compra_copiar.php' . ($nou ? '' : '?k=' . rawurlencode($k))]] : []),   // 2.610 (l'usuari): de comandes ja fetes, comandes noves
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir', 'id:bimprang'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document (PDF o foto)', $pdfUrl ? 'pdf:' . $pdfUrl : null],
 ], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA (PDF o foto)', 'id:bllegiria'], ['llegirxml', 'Llegir factura electrònica (XML)', 'id:bllegirxml']]
