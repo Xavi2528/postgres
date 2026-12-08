@@ -27,6 +27,7 @@ $LLOC = $dins ? (isset($_GET['tie']) ? (int)$_GET['tie'] : appcc_tie_terminal())
 $QUE = $dins ? 'CTA' : ((string)($ter['em_fque'] ?? '') ?: 'CTA');
 $POS = $dins ? [] : tb_pos($ter['em_fpos'] ?? '');   // 2.609: de quins llocs de preparació rep comandes (buit = tots)
 $PERS = !$dins && ($ter['em_fmode'] ?? '') === 'M';
+$MON = !$dins && ent_es_monitor($ter); $TIT = $MON ? '🍳 ' . t('Monitor') : '📋 ' . t('Treballs a fer');   // 2.612: monitor de cuina o cafeteria
 $ON = $LLOC ? ($LLOCS[$LLOC] ?? (string)$LLOC) : t('Tots els llocs');
 $ONT = trim((string)preg_replace('/^🏭 /u', '', $ON)) . ' · Terminal ' . ($dins ? (int)($_SESSION['term'] ?? 0) : (int)$ter['em_ter']);
 if ($POS && strpos($QUE, 'C') !== false) { try { tb_taules(); if ($np = array_intersect_key(tb_prep(), array_flip($POS))) $ON = implode(', ', $np) . ' · ' . $ON; } catch (Throwable $e) {} }
@@ -126,7 +127,7 @@ $entra = $PERS && !$JO; $jo = $dins ? (int)($_SESSION['treb'] ?? 0) : 0;
 $TX = []; foreach (['taula' => 'Taula nº', 'tiq' => 'Tiquet', 'min' => 'min', 'totfet' => 'Tot fet', 'anul' => 'ANUL·LAT', 'tard' => 'TARD', 'urg' => 'URGENT', 'marxa' => 'En marxa', 'fets' => 'Fets', 'no' => 'No s\'ha pogut fer', 'per' => 'Per a',
     'cap' => 'No hi ha res per fer.', 'comandes' => 'Comandes', 'treballs' => 'Treballs', 'xarxa' => 'SENSE CONNEXIÓ: la llista no està al dia', 'com' => 'Escriu al comentari per què no s\'ha pogut fer.', 'err' => 'Sense connexió: no s\'ha desat. Torna-ho a provar.'] as $k => $v) $TX[$k] = t($v);
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h(t('Treballs a fer')) ?> · fleca360</title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?> · fleca360</title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2">
 <style>
 *{box-sizing:border-box}body{margin:0;font:18px/1.3 system-ui,Arial,sans-serif;background:#f3efe8;color:#000}button,input,select{font:inherit;color:#000}[hidden]{display:none!important}
 .cap{position:sticky;top:0;z-index:5;background:#e8d6b8;border-bottom:2px solid #8a5a1f;padding:8px 12px;display:flex;align-items:center;flex-wrap:wrap}
@@ -155,7 +156,7 @@ label{display:block;margin:8px 0 3px;font-weight:700}input,select{width:100%;pad
 @media (max-width:400px){.cap .tit{display:none}}
 @media (max-width:400px),(max-height:480px){body{font-size:16px}.l .d{font-size:18px}.l .nt{font-size:17px}.t .nom{font-size:18px}.tec button{padding:6px 0;font-size:18px}.fin .fc{padding:6px 8px}label{margin:4px 0 2px}input,select{padding:6px}.bs button{padding:9px 5px}}
 </style></head><body>
-<div class="cap"><b>📋 <span class="tit"><?= h(t('Treballs a fer')) ?></span></b><span class="on"><?= h($ON) ?><?= $JO ? ' · 👤 ' . h($JO['nom']) : '' ?></span><?php if (!$entra): ?><span class="hora" id="hora"><?= date('H:i') ?></span><button type="button" id="so" title="<?= h(t('So quan arriba una comanda')) ?>">🔔</button><?php endif; ?>
+<div class="cap"><b><?= h(strtok($TIT, ' ')) ?> <span class="tit"><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?></span></b><span class="on"><?= h($ON) ?><?= $JO ? ' · 👤 ' . h($JO['nom']) : '' ?></span><?php if (!$entra): ?><span class="hora" id="hora"><?= date('H:i') ?></span><button type="button" id="so" title="<?= h(t('So quan arriba una comanda')) ?>">🔔</button><?php endif; ?>
 <?php if ($dins): ?><a href="<?= !empty($_SESSION['obrador']) ? 'inici.php' : 'treballs.php' ?>" id="enrere">⬅ <?= h(t('Tornar')) ?></a><?php elseif ($JO): ?><a href="treballs_fer.php?sortir=1"><?= h(t('Sortir')) ?></a><?php else: ?><a href="../adeu.php" onclick="return confirm(this.getAttribute('data-p'))" data-p="<?= h(t('Vols sortir? Per tornar a entrar caldrà el número i la contrasenya del terminal.')) ?>"><?= h(t('Sortir')) ?></a><?php endif; ?></div>
 <?php
 $selTreb = function (string $id) use ($trebs, $jo): void { echo '<select name="treb" id="' . $id . '" required><option value="">—</option>'; foreach ($trebs as $x) echo '<option value="' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === $jo ? ' selected' : '') . '>' . h(trim((string)$x['g_des'])) . '</option>'; echo '</select>'; };

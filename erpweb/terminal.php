@@ -40,7 +40,9 @@ const CAMPS_TERM = ['em_des' => ['t', 20], 'em_usu' => ['t', 40], 'em_emp' => ['
                     // 2.413 (l'usuari: «Sí, bloquéalo»): només s'hi entra amb el programa fleca360 del seu ordinador (llave + pase), mai des del navegador
                     'em_nomesprog' => ['b'],
                     // 2.608: PDA, mòbil o tauleta de Treballs a fer: lloc, què rep i si és a la paret o d'una persona
-                    'em_flloc' => ['n'], 'em_fque' => ['t', 5], 'em_fmode' => ['t', 1], 'em_fpos' => ['t', 120]];
+                    'em_flloc' => ['n'], 'em_fque' => ['t', 5], 'em_fmode' => ['t', 1], 'em_fpos' => ['t', 120],
+                    // 2.612: quin aparell és (ordinador, tauleta, mòbil o PDA)
+                    'em_apar' => ['t', 1]];
 /** Comprova la part de caixa de botiga i deixa un sol terminal mare per botiga. */
 function term_validar_tpv(int $c): void {
     if (empty($_POST['em_tpv'])) return;
@@ -205,6 +207,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         // 2.469 (l'usuari: «si haces Caixa, Oficina y Obrador no se pueden activar» · «si marcas Obrador no se podrá marcar ni Caixa ni Oficina»):
         // · «si marcas Oficina se puede marcar Caixa y Obrador»: sense Oficina (ni Administrador), Caixa i Obrador no van junts
         if (empty($_POST['em_adm']) && empty($_POST['em_ofi']) && !empty($_POST['em_tpv'])) $_POST['em_obr'] = '';
+        // 2.612 (08/12/2026, l'usuari: «cuando demos de alta el terminal le ponemos Caixa, en la segunda fila ordenador, tablet, móvil o PDA… y si es cocina,
+        // la dirección de cocina»): Caixa + Monitor de cuina = un aparell que només rep les comandes de la Caixa d'aquella botiga (ent_es_monitor)
+        if (!empty($_POST['em_tpv']) && ($_POST['cus'] ?? '') === 'M') {
+            if (trim((string)($_POST['em_tie'] ?? '')) === '') throw new RuntimeException(t('Monitor de cuina: tria la botiga.'));
+            if (empty($_POST['mp'])) throw new RuntimeException(t('Monitor de cuina: marca quines comandes rep (cuina, cafeteria...).'));
+            foreach (['em_tpv', 'em_ofi', 'em_adm', 'em_obr', 'em_pan', 'em_tser', 'fqT', 'fqA'] as $k) $_POST[$k] = '';
+            $_POST['em_pda'] = $_POST['fqC'] = '1'; $_POST['em_flloc'] = (string)(int)$_POST['em_tie']; $_POST['em_fmode'] = 'P'; $_POST['fp'] = (array)$_POST['mp'];
+        }
         // 2.608: PDA, mòbil o tauleta de Treballs a fer: va sol (ni Caixa ni Obrador)
         $_POST['em_fque'] = implode('', array_filter(['C', 'T', 'A'], fn($k) => !empty($_POST['fq' . $k]))); $_POST['em_fmode'] = ($_POST['em_fmode'] ?? '') === 'M' ? 'M' : 'P';
         $fp = array_intersect(array_keys($PREP), array_map('intval', (array)($_POST['fp'] ?? []))); $_POST['em_fpos'] = count($fp) === count($PREP) ? '' : implode(',', $fp);   // 2.609: tots o cap = tots
@@ -230,6 +240,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             ex('UPDATE terminal SET em_disp = NULL WHERE em_disp = ? AND em_ter <> ?', [$envS['disp'], $c]);   // un aparell = un terminal
             ex('UPDATE terminal SET em_disp = ?, em_tipo = ?, em_ip = ?, em_ult = ? WHERE em_ter = ?', [$envS['disp'], $envS['tipo'], $envS['ip'], $envS['data'], $c]);
             if (!empty($envS['pc'])) ex('UPDATE terminal SET em_pc = COALESCE(em_pc, ?) WHERE em_ter = ?', [$envS['pc'], $c]);
+            if (!empty($envS['mida'])) ex('UPDATE terminal SET em_mida = ? WHERE em_ter = ?', [$envS['mida'], $c]);   // 2.612
             ex("UPDATE terminal_sol SET estat = 'A', resolt = ?, per = ? WHERE id = ?", [date('Y-m-d H:i:s'), mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), (int)$envS['id']]);
         }
         db()->commit();
@@ -282,7 +293,13 @@ if ($entF && !$err) {
 }
 // si s'ha tornat amb error, que no es perdi el que s'havia escrit
 if ($err && ($_POST['accio'] ?? '') !== 'esborrar') foreach (CAMPS_TERM as $k => $d) $f[$k] = $_POST[$k] ?? (in_array($d[0], ['b'], true) ? 0 : ($f[$k] ?? null));
+// 2.612: un monitor de cuina surt a la fitxa com es dona d'alta: Caixa + Monitor
+$monF = ent_es_monitor($f) || ($err && ($_POST['cus'] ?? '') === 'M' && !empty($f['em_tpv']));
+if ($monF) { if (ent_es_monitor($f)) $f['em_tie'] = (int)($f['em_flloc'] ?? 0); $f['em_tpv'] = 1; $f['em_pda'] = $f['em_ofi'] = $f['em_adm'] = $f['em_obr'] = 0; }
+$aparF = trim((string)($f['em_apar'] ?? '')) ?: ent_aparell_de((string)($solF['tipo'] ?? ($f['em_tipo'] ?? ''))); $midaF = trim((string)($solF['mida'] ?? '')) ?: trim((string)($f['em_mida'] ?? ''));
 $usos = []; try { foreach (q('SELECT * FROM terminal') as $x) {
+    if (ent_es_monitor($x) && (int)$x['em_ofi'] !== 1 && (int)$x['em_tpv'] !== 1) { $pM = array_intersect_key($PREP, array_flip(tb_pos($x['em_fpos'] ?? ''))) ?: $PREP;
+        $usos[(int)$x['em_ter']] = '🍳 Monitor · ' . implode(', ', $pM) . ' · ' . ((int)$x['em_flloc'] === 0 ? t('Totes les botigues') : t('Botiga') . ' ' . (int)$x['em_flloc']); continue; }
     $u = []; if ((int)$x['em_tpv'] === 1) $u[] = ((int)$x['em_tie'] === 0 ? 'Totes les botigues' : 'Botiga ' . (int)$x['em_tie']) . ' · T' . (int)$x['em_tnum']; if (term_es_obrador($x)) $u[] = 'Obrador';
     if ((int)$x['em_ofi'] === 1 || (!$u && (int)$x['em_pda'] !== 1)) $u[] = 'Oficina'; if ((int)$x['em_pda'] === 1) $u[] = trim((string)($x['em_fque'] ?? '')) !== '' ? t('Treballs a fer') : 'PDA';
     $usos[(int)$x['em_ter']] = implode(', ', $u); } } catch (Throwable $e) {}
@@ -412,7 +429,7 @@ if ($pendDalt): $totsT = terminals(); ?>
  <?php // 2.282 (01/12/2026, l'usuari: «no me deja modificar el número de terminal» · «la oficina abre la ficha con el código que quiere»): a la petició
        // només el codi que vulguem → s'obre la fitxa del terminal amb aquest codi; s'omple (empresa, botiga u obrador...) i en desar s'envia a l'aparell ?>
  <form class="solent" id="<?= $fid ?>" autocomplete="off" onsubmit="return false">
-  <div class="sl1"><b>📨 <?= h(trim((string)$s['nom']) ?: t('Aparell')) ?></b> <small class="mut"><?= h(date('d/m/Y H:i', strtotime((string)$s['data']))) ?> · <?= h((string)$s['tipo']) ?> · IP <?= h((string)$s['ip']) ?><?= $s['pc'] ? ' · ' . h($s['pc']) : '' ?></small></div>
+  <div class="sl1"><b>📨 <?= h(trim((string)$s['nom']) ?: t('Aparell')) ?></b> <small class="mut"><?= h(date('d/m/Y H:i', strtotime((string)$s['data']))) ?> · <?= h((string)$s['tipo']) ?> · IP <?= h((string)$s['ip']) ?><?= $s['pc'] ? ' · ' . h($s['pc']) : '' ?><?= !empty($s['mida']) ? ' · 🖥 ' . h($s['mida']) : '' ?></small></div>
   <div class="sl2">
    <label><b><?= h(t('Codi del terminal')) ?></b> <input name="num" inputmode="numeric" maxlength="4" style="width:8ch;font-size:18px;font-weight:800;text-align:right" autocomplete="off" data-lpignore="true" data-1p-ignore value="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>"<?= $demF && (int)$demF['id'] === (int)$s['id'] ? ' autofocus onfocus="this.select()"' : '' ?>></label>
    <button type="button" class="obrF" style="font-weight:800;font-size:16px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:6px;padding:8px 16px">📝 <?= h(t('Obrir la fitxa amb aquest codi')) ?></button>
@@ -539,9 +556,18 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
     <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga', $f) ?><?= f_chk('em_pda', '📋 PDA, mòbil o tauleta (Treballs a fer)', $f) ?>
      <?= f_chk('em_adm', '⭐ Administrador (menú general)', $f) ?><?= f_txt('em_clau', 'Contrasenya del terminal', $f, 9, 8, ' inputmode="numeric"' . ($solF ? ' autofocus onfocus="this.select()"' : '')) ?></div>
     <p class="mut"><?= h(t('Entrada: a la primera pantalla s\'escriu el número del terminal i la seva contrasenya (4 xifres). El terminal va sol on toca: Botiga → caixa, Obrador → Obrador, Oficina → usuari i clau; Administrador → menú general.')) ?></p>
-    <div id="tcaixa"><div class="fila"><?= f_sel('em_tie', 'Botiga', $f, ['0' => t('Totes les botigues')] + $botigues, true) ?><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>
-     <?= f_chk('em_tser', 'Terminal mare (servidor)', $f) ?><?= f_chk('em_rcie', 'Sense tancament de caixa (1 Z)', $f) ?></div>
-    <p class="mut"><?= h(t('Caixa de botiga: el «Terminal a la botiga» és el número que queda a cada línia de tiquet. Els terminals amb el mateix calaix comparteixen la Z. Cada botiga té un sol terminal mare. «Totes les botigues»: entra a la caixa de qualsevol botiga amb aquest número (que cap botiga no pot tenir), sense ser mai el mare.')) ?></p></div>
+    <?php // 2.612 (l'usuari): Caixa → quin aparell és i la seva pantalla → per a què serveix (vendre o monitor de cuina) → botiga i quines comandes rep ?>
+    <style>.tria{align-items:center;gap:6px 8px;margin:6px 0}.tria>b{min-width:9.5em}.tria label{display:inline-flex;align-items:center;gap:6px;border:2px solid #c9a46b;border-radius:8px;padding:7px 12px;background:#fff;color:#000;font-weight:700;cursor:pointer}.tria label:has(input:checked){background:#ffe3b0;border-color:#c94a05}#cven{display:contents}#cven[hidden],.tria[hidden]{display:none}</style>
+    <div id="tcaixa">
+     <div class="fila tria"><b><?= h(t('Aparell')) ?></b><?php foreach (ENT_APARELLS as $k => $v) echo '<label><input type="radio" name="em_apar" value="' . $k . '"' . ($aparF === $k ? ' checked' : '') . '> ' . h(t($v)) . '</label>'; ?>
+      <span><?= h(t('Pantalla')) ?>: <?= $midaF !== '' ? '<b>' . h($midaF) . '</b>' : '<span class="mut">' . h(t('sortirà quan l\'aparell entri')) . '</span>' ?></span></div>
+     <div class="fila tria"><b><?= h(t('Per a què serveix')) ?></b><?php foreach (['V' => '🛒 Vendre', 'M' => '🍳 Monitor de cuina o cafeteria'] as $k => $v) echo '<label><input type="radio" name="cus" id="cus' . $k . '" value="' . $k . '"' . (($k === 'M') === $monF ? ' checked' : '') . '> ' . h(t($v)) . '</label>'; ?></div>
+     <div class="fila"><?= f_sel('em_tie', 'Botiga', $f, ['0' => t('Totes les botigues')] + $botigues, true) ?><span id="cven"><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>
+     <?= f_chk('em_tser', 'Terminal mare (servidor)', $f) ?><?= f_chk('em_rcie', 'Sense tancament de caixa (1 Z)', $f) ?></span></div>
+     <div class="fila tria" id="cmon"><b><?= h(t('Comandes que rep')) ?></b><?php $mpF = $err ? array_map('intval', (array)($_POST['mp'] ?? [])) : ($monF ? (tb_pos($f['em_fpos'] ?? '') ?: array_keys($PREP)) : []);
+       foreach ($PREP as $k => $v) echo '<label><input type="checkbox" name="mp[]" value="' . $k . '"' . (in_array($k, $mpF, true) ? ' checked' : '') . '> ' . h($v) . '</label>'; ?></div>
+     <p class="mut" id="cmonp"><?= h(t('Monitor: no ven. Ensenya el que la Caixa d\'aquesta botiga envia a preparar en aparcar un tiquet, per ordre d\'arribada. A la fitxa de cada article (Dades Caixa › Demanar a) es diu on va.')) ?></p>
+    <p class="mut" id="cvenp"><?= h(t('Caixa de botiga: el «Terminal a la botiga» és el número que queda a cada línia de tiquet. Els terminals amb el mateix calaix comparteixen la Z. Cada botiga té un sol terminal mare. «Totes les botigues»: entra a la caixa de qualsevol botiga amb aquest número (que cap botiga no pot tenir), sense ser mai el mare.')) ?></p></div>
     <?php // 2.608 (l'usuari: «eso lo decidiremos en el momento que abrimos el terminal, para qué servirá»)
       $fq = trim((string)($f['em_fque'] ?? '')) ?: 'CTA'; $fm = ($f['em_fmode'] ?? '') === 'M' ? 'M' : 'P'; $fl = (int)($f['em_flloc'] ?? 0); ?>
     <div id="tfei"><div class="fila"><label class="c"><span><?= h(t('Lloc')) ?></span><select name="em_flloc"><option value="0"><?= h(t('Tots els llocs')) ?></option><?php foreach (appcc_botigues() as $k => $v) echo '<option value="' . (int)$k . '"' . ((int)$k === $fl ? ' selected' : '') . '>' . h($v) . '</option>'; ?></select></label>
@@ -574,14 +600,18 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
   // 2.469 (l'usuari: «si haces Caixa, Oficina y Obrador no se pueden activar, y solo enseñará las opciones de Caixa»; l'Administrador ho pot tenir tot)
   (function () {
     var tpv = document.getElementById('em_tpv'), adm = document.getElementById('em_adm'), ofi = document.getElementById('em_ofi'), obr = document.getElementById('em_obr'),
-        cx = document.getElementById('tcaixa'), ob = document.getElementById('tobr'), of = document.getElementById('tofi'), pda = document.getElementById('em_pda'), fe = document.getElementById('tfei');
+        cx = document.getElementById('tcaixa'), cusM = document.getElementById('cusM'), cusV = document.getElementById('cusV'), ob = document.getElementById('tobr'), of = document.getElementById('tofi'), pda = document.getElementById('em_pda'), fe = document.getElementById('tfei');
     if (!tpv || !ofi || !obr) return;
     // + «si marcas Obrador no se podrá marcar ni Caixa ni Oficina y solo saldrá la ficha de Obrador»
     // + «si marcas Oficina se puede marcar Caixa y Obrador, y solo ficha de Aparato»: amb Oficina (o Administrador) tot lliure; sense, Caixa o Obrador, un sol
     // 2.608: PDA, mòbil o tauleta de Treballs a fer va sol: en marcar-lo es treuen els altres
     var tres = [tpv, obr, ofi, pda];
     pda.addEventListener('change', function () { if (pda.checked) [tpv, obr, ofi, adm].forEach(function (c) { if (c) c.checked = false; }); });
+    // 2.612: el monitor de cuina va sol: en triar-lo es treuen Oficina, Obrador i Administrador; si es tornen a marcar, la Caixa és per vendre
+    [cusM, cusV].forEach(function (r) { r.addEventListener('change', function () { if (cusM.checked) [obr, ofi, adm, pda].forEach(function (c) { if (c) c.checked = false; }); posa(); }); });
+    [ofi, adm].forEach(function (c) { if (c) c.addEventListener('change', function () { if (c.checked) cusV.checked = true; }); });
     function posa() {
+      var mon = cusM.checked; ['cven', 'cvenp'].forEach(function (i) { document.getElementById(i).hidden = mon; }); ['cmon', 'cmonp'].forEach(function (i) { document.getElementById(i).hidden = !mon; });
       var lliure = (adm && adm.checked) || ofi.checked;
       if (!lliure && tpv.checked && obr.checked) obr.checked = false;   // fitxes d'abans
       var tria = lliure ? null : (pda.checked ? pda : (tpv.checked ? tpv : (obr.checked ? obr : null)));

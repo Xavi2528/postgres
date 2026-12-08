@@ -137,6 +137,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $usosS = $tieS !== null ? ['TPV'] : ($cen === 'obr' ? ['OBR'] : ($cen === 'ofi' ? ['OFI'] : []));
             terminal_demanar('ENT', $tieS, null, $nom !== '' ? $nom : mb_substr(aparell_tipus(), 0, 20), $pc, '', $usosS);
             ex("UPDATE terminal_sol SET emp = ?, adm = ? WHERE disp = ? AND tipus = 'ENT' AND estat = 'P'", [$emp !== '' ? $emp : null, $cen === 'adm' ? 1 : 0, $disp]);
+            // 08/12/2026 (l'usuari: «y miraremos qué pantalla tiene»): la pantalla de l'aparell ja surt a la petició
+            $mida = mb_substr((string)preg_replace('/[^0-9×x·,. a-zA-Zàèéíòóú]/u', '', (string)($_POST['pant'] ?? '')), 0, 60);
+            if ($mida !== '') { try { ex("UPDATE terminal_sol SET mida = ? WHERE disp = ? AND tipus = 'ENT' AND estat = 'P'", [$mida, $disp]); } catch (Throwable $e) { error_log('erpweb sol mida: ' . $e->getMessage()); } }
             // 2.276 (l'usuari: «cuando llegue al terminal, borra la información anterior y pone la nueva»): en demanar entrada, fora el número
             // de terminal i el pas d'avui que tenia aquest aparell; quan l'Oficina l'envia, s'hi posen els nous (ent_marcar en entrar)
             foreach (['f360_term', 'f360_ent'] as $ck) { setcookie($ck, '', ['expires' => time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); unset($_COOKIE[$ck]); }

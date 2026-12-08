@@ -1735,4 +1735,18 @@ return [
     'Demanat = comandes sense rebre dels últims %d dies. Les més velles no compten.' => 'Pedido = pedidos sin recibir de los últimos %d días. Los más viejos no cuentan.',
     'L\'estoc és el de l\'últim inventari + entrades − sortides. Si un magatzem no té cap inventari, el seu estoc no baixa amb el consum: fes-lo a Iniciar Stock / Inventari.' => 'El stock es el del último inventario + entradas − salidas. Si un almacén no tiene ningún inventario, su stock no baja con el consumo: hazlo en Iniciar Stock / Inventario.',
     'Canvia les quantitats que vulguis (Intro baixa a la següent) i toca «Crear comandes»: se\'n fa una per proveïdor, amb els preus actuals. No s\'envia res al proveïdor.' => 'Cambia las cantidades que quieras (Intro baja a la siguiente) y toca «Crear pedidos»: se hace uno por proveedor, con los precios actuales. No se envía nada al proveedor.',
+    // 2.612: monitor de cuina a la fitxa del terminal
+    'Aparell' => 'Aparato',
+    '🖥 Ordinador' => '🖥 Ordenador',
+    '📱 Tauleta' => '📱 Tablet',
+    '📞 Mòbil' => '📞 Móvil',
+    '📟 PDA' => '📟 PDA',
+    '🛒 Vendre' => '🛒 Vender',
+    '🍳 Monitor de cuina o cafeteria' => '🍳 Monitor de cocina o cafetería',
+    'Monitor' => 'Monitor',
+    'Comandes que rep' => 'Pedidos que recibe',
+    'sortirà quan l\'aparell entri' => 'saldrá cuando el aparato entre',
+    'Monitor de cuina: tria la botiga.' => 'Monitor de cocina: elige la tienda.',
+    'Monitor de cuina: marca quines comandes rep (cuina, cafeteria...).' => 'Monitor de cocina: marca qué pedidos recibe (cocina, cafetería...).',
+    'Monitor: no ven. Ensenya el que la Caixa d\'aquesta botiga envia a preparar en aparcar un tiquet, per ordre d\'arribada. A la fitxa de cada article (Dades Caixa › Demanar a) es diu on va.' => 'Monitor: no vende. Enseña lo que la Caja de esta tienda envía a preparar al aparcar un ticket, por orden de llegada. En la ficha de cada artículo (Datos Caja › Pedir en) se dice adónde va.',
 ];

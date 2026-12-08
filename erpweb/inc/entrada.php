@@ -24,7 +24,7 @@ function ent_taules(): void {
     try { ex('UPDATE terminal SET em_pant = NULL WHERE em_pant IS NOT NULL AND em_pant NOT IN (SELECT g_cod FROM t15pant)'); }
     catch (Throwable $e) { error_log('erpweb ent_taules em_pant: ' . $e->getMessage()); }
     // 2.236: «Demanar terminal» diu l'empresa i si és per a Administració
-    try { ex('ALTER TABLE terminal_sol ADD COLUMN IF NOT EXISTS emp VARCHAR(6) NULL, ADD COLUMN IF NOT EXISTS adm TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS nova TINYINT(1) NULL'); }
+    try { ex('ALTER TABLE terminal_sol ADD COLUMN IF NOT EXISTS emp VARCHAR(6) NULL, ADD COLUMN IF NOT EXISTS adm TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS nova TINYINT(1) NULL, ADD COLUMN IF NOT EXISTS mida VARCHAR(60) NULL'); }
     catch (Throwable $e) { error_log('erpweb ent_taules sol: ' . $e->getMessage()); }
     try { ex('CREATE TABLE IF NOT EXISTS terminal_cfg (k VARCHAR(30) NOT NULL, v VARCHAR(100) NULL, canviat DATETIME NULL, per VARCHAR(40) NULL, PRIMARY KEY (k)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci'); }
     catch (Throwable $e) { error_log('erpweb ent_taules cfg: ' . $e->getMessage()); }
@@ -145,9 +145,18 @@ function ent_consumir(): void {
  *  2.609: em_fpos llocs de preparació de les comandes que rep («1,2»; en blanc = tots). */
 function ent_fei_cols(): void {
     static $fet = false; if ($fet) return; $fet = true;
-    try { q('SELECT em_flloc, em_fque, em_fmode, em_fpos FROM terminal LIMIT 1'); return; } catch (Throwable $e) {}
-    try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_flloc INT NULL, ADD COLUMN IF NOT EXISTS em_fque VARCHAR(5) NULL, ADD COLUMN IF NOT EXISTS em_fmode CHAR(1) NULL, ADD COLUMN IF NOT EXISTS em_fpos VARCHAR(120) NULL'); }
+    try { q('SELECT em_flloc, em_fque, em_fmode, em_fpos, em_apar FROM terminal LIMIT 1'); return; } catch (Throwable $e) {}
+    try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_flloc INT NULL, ADD COLUMN IF NOT EXISTS em_fque VARCHAR(5) NULL, ADD COLUMN IF NOT EXISTS em_fmode CHAR(1) NULL, ADD COLUMN IF NOT EXISTS em_fpos VARCHAR(120) NULL, ADD COLUMN IF NOT EXISTS em_apar CHAR(1) NULL'); }
     catch (Throwable $e) { error_log('erpweb ent_fei_cols: ' . $e->getMessage()); }
+}
+/** Quin aparell és (08/12/2026, l'usuari: «en la segunda fila: ordenador, PC, tablet, móvil o PDA»): terminal.em_apar. */
+const ENT_APARELLS = ['O' => '🖥 Ordinador', 'T' => '📱 Tauleta', 'M' => '📞 Mòbil', 'P' => '📟 PDA'];
+/** L'aparell segons el que ha dit el navegador (em_tipo: «Tauleta · Android · Chrome»), o ''. */
+function ent_aparell_de(string $tipo): string { foreach (['Ordinador' => 'O', 'Tauleta' => 'T', 'Mòbil' => 'M'] as $n => $k) if (mb_stripos($tipo, $n) === 0) return $k; return ''; }
+/** MONITOR DE CUINA O CAFETERIA (l'usuari: es dona d'alta com a Caixa i es diu que és de cuina): un aparell de la paret que només rep les comandes
+ *  de la Caixa d'una botiga. Per dins és el mateix terminal de Treballs a fer (em_pda + em_fque = 'C'). */
+function ent_es_monitor(array $t): bool {
+    return (int)($t['em_pda'] ?? 0) === 1 && trim((string)($t['em_fque'] ?? '')) === 'C' && ($t['em_fmode'] ?? '') !== 'M' && (int)($t['em_flloc'] ?? 0) >= 0;
 }
 /** On va el terminal: 'adm' (menú general), 'tpv' (caixa), 'obr' (Obrador), 'ofi' (Oficina), '' (no té res marcat). */
 function ent_tipus(array $t): string {
