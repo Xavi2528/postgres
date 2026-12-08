@@ -683,14 +683,18 @@ function marc_fi(): void {
     try {
       await fetch("avis_term.php", {credentials: "same-origin"}).then(function (r) { return r.json(); }).then(pinta);
       for (var i = 0; i < llista.length; i++) {
-        var si = await window.erpPregunta(llista[i].txt);
+        // 2.605: terminal nou demanat a l\'entrada: s\'obre la petició per posar-hi el codi (abans preguntava i no obria res)
+        if (llista[i].obre) { var fp = document.getElementById("pantalla"), cv = false; try { cv = fp.contentWindow.erpCanvis && fp.contentWindow.erpCanvis(); } catch (e) {}
+          if (!cv || await window.erpPregunta(' . json_encode(t('Hi ha dades sense desar a la pantalla oberta. Vols deixar-les i obrir la fitxa del terminal?')) . ')) fp.src = llista[i].obre;
+          ocupat = false; return; }
+        var si = await window.erpPregunta(llista[i].txt, false, null); if (si === null) break;   // 2.605: Esc = ho deixa pendent (abans rebutjava l\'aparell)
         var fd = new FormData(); fd.append("csrf", CS); fd.append("id", llista[i].id); fd.append("r", si ? "si" : "no");
         var j = await fetch("avis_term.php", {method: "POST", body: fd, credentials: "same-origin"}).then(function (r) { return r.json(); });
         if (j.error) { await window.erpPregunta(j.error, true); break; }
       }
     } catch (e) {}
     ocupat = false; mira();
-    try { var f = document.getElementById("pantalla"); if (f && /terminal\.php/.test(f.contentWindow.location.pathname)) f.contentWindow.location.reload(); } catch (e) {}
+    try { var f = document.getElementById("pantalla"); if (f && /terminal\.php/.test(f.contentWindow.location.pathname) && !(f.contentWindow.erpCanvis && f.contentWindow.erpCanvis())) f.contentWindow.location.replace("terminal.php"); } catch (e) {}
   }
   b.addEventListener("click", resol);
   setInterval(mira, 5000);   // 1.39 (l\'usuari: «l\'alta tarda a sortir»): cada 5 s

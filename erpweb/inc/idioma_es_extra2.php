@@ -1552,4 +1552,5 @@ return [
     'Toca un dia per copiar-ne les quantitats a la data nova.' => 'Toca un día para copiar sus cantidades a la fecha nueva.',
     'Festa' => 'Fiesta',
     'Enrere' => 'Atrás',
+    'Hi ha dades sense desar a la pantalla oberta. Vols deixar-les i obrir la fitxa del terminal?' => 'Hay datos sin grabar en la pantalla abierta. ¿Quieres dejarlos y abrir la ficha del terminal?',
 ];

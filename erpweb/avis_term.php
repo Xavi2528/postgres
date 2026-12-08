@@ -22,6 +22,8 @@ $n = terminals_pendents();
 $l = [];
 foreach (q("SELECT s.*, t.em_nom FROM terminal_sol s LEFT JOIN t49ten t ON t.em_cod = s.tienda WHERE s.estat = 'P' ORDER BY s.data") as $s) {
     if ((string)$s['tipus'] === 'HUE') { $l[] = ['id' => (int)$s['id'], 'txt' => tc_text_sol($s)]; continue; }   // 2.411
+    // 2.605 (08/12/2026, l'usuari: «la fitxa de l'oficina no l'obre, es queda penjat»): petició de l'entrada → l'avís obre la petició, s'hi escriu el codi que es vulgui i s'obre la fitxa
+    if ((string)$s['tipus'] === 'ENT') { $l[] = ['id' => (int)$s['id'], 'txt' => '', 'obre' => 'terminal.php?dem=' . (int)$s['id']]; continue; }
     $on = sol_usos_txt($s);   // 2.58: tots els usos marcats (Caixa de botiga 2, Oficina, Obrador)
     if ((string)$s['tipus'] === 'INS') { $l[] = ['id' => (int)$s['id'], 'txt' => sprintf(t('Crear el terminal de l\'ordinador «%s» per a %s? (%s)'), trim((string)($s['pc'] ?: $s['nom'])) ?: '?', $on, date('d/m H:i', strtotime((string)$s['data'])))]; continue; }   // 2.391
     $l[] = ['id' => (int)$s['id'], 'txt' => sprintf(t('Autoritzar l\'aparell «%s» com a %s? (%s · IP %s · %s)'), trim((string)($s['pc'] ?: $s['nom'])) ?: '?', $on, (string)$s['tipo'], (string)$s['ip'], date('d/m H:i', strtotime((string)$s['data'])))];

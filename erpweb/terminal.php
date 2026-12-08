@@ -251,7 +251,13 @@ if (!$nou && $cDem > 0 && $cDem <= 9999 && !isset($llista[$cDem]) && !q1('SELECT
 $f = (!$nou && $c) ? (q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]) ?? null) : null;
 if (!$f && !$nou && $llista) { $c = (int)array_key_first($llista); $f = q1('SELECT * FROM terminal WHERE em_ter = ?', [$c]); }
 $f = $f ?? ['em_ter' => $c ?: 1, 'em_emp' => empresa_actual(), 'em_any' => (string)any_actual(), 'em_ser' => 'A', 'em_ser1' => 'A', 'em_bal' => 0, 'em_ofi' => 1, 'em_cal' => 1, 'em_rcie' => 1, 'em_clau' => ent_atzar(4)];
+$solSel = (int)($_GET['sol'] ?? ($_POST['enviar_sol'] ?? 0)); $solF = array_values(array_filter($pendents, fn($s) => (int)$s['id'] === $solSel && (string)$s['tipus'] === 'ENT'))[0] ?? null;
+// 2.605 (l'usuari: «el botó que serveix és obrir terminal amb aquest codi, i deixar ficar el número que ens interessi; després la contrasenya»):
+// ?dem=N (l'avís de dalt) = només la petició i la llista, sense cap fitxa a sota
+$demF = array_values(array_filter($pendents, fn($s) => (int)$s['id'] === (int)($_GET['dem'] ?? 0) && (string)$s['tipus'] === 'ENT'))[0] ?? null;
 if ($nou && !empty($_GET['sol']) && !$err) $f['em_ofi'] = 0;   // 2.282: fitxa per a un aparell que espera: es marca on entra (Botiga, Obrador...)
+// 2.605 (08/12/2026, l'usuari, captura «Posa el nom.»): la fitxa per a un aparell que espera surt amb el nom posat (es pot canviar)
+if ($nou && $solF && !$err) { $f['em_des'] = terminal_nom_unic(mb_substr(trim((string)($solF['pc'] ?? '')) ?: 'Terminal ' . $c, 0, 17), $c); if (!empty($solF['pc'])) $f['em_pc'] = $solF['pc']; }
 // 2.236: des de l'entrada amb la llau mestra, la fitxa surt amb l'empresa i el centre de treball triats
 if ($entF && !$err) {
     if (($entF['emp'] ?? '') !== '') $f['em_emp'] = (string)$entF['emp'];
@@ -303,8 +309,8 @@ if ($vLlista) finestra('Terminal', 'eines', array_values(array_filter([['txt', '
 // 25/11/2026 (l'usuari): fora la icona verda de Desar (no feia res: es desa amb el botó de la fitxa) i la darrera icona, «Veure terminals» (la llista d'aparells)
 // 2.266 (30/11/2026, l'usuari: «en cangirabent no me deja grabar el terminal: se ha de sacar el más y poner el aceptar»): fora el + (Alta Terminal;
 // l'alta es fa escrivint un número nou o des de l'entrada) i, al seu lloc, ✔ Acceptar que desa la fitxa
-else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal nou', $entF ? null : 'id:bnouT'], ['desar', 'Acceptar (desar el terminal)', 'submit:desar'],['esborrar', 'Esborrar', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
-    ['imprimir', 'Impressores del terminal', ($f && !$nou && isset($llista[(int)$f['em_ter']])) ? 'id:bimpter' : null],   // 2.159 (l'usuari): una pantalla on hi càpiga tot
+else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal nou', $entF ? null : 'id:bnouT'], $demF ? null : ['desar', 'Acceptar (desar el terminal)', 'submit:desar'],['esborrar', 'Esborrar', ($f && !$nou && !$demF && isset($llista[(int)$f['em_ter']])) ? 'id:besb' : null], '|',
+    ['imprimir', 'Impressores del terminal', ($f && !$nou && !$demF && isset($llista[(int)$f['em_ter']])) ? 'id:bimpter' : null],   // 2.159 (l'usuari): una pantalla on hi càpiga tot
     $bActius, es_administrador() ? ['clau_term', 'Contrasenya mestra dels terminals', 'id:bmestraT'] : null,
     $entF ? null : ['pc_nou', 'Clau per activar un terminal', 'id:bcodiInst'],
     ['llistat', 'Veure terminals', 'href:terminal.php?llista=1'], ['sortir', 'Sortir', $entF ? 'href:entrada.php?sortir_fitxa=1' : 'href:inici.php']])), $avis);
@@ -378,9 +384,11 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
 })();
 </script>
 <style>.solent{border:2px solid #c9a46b;border-radius:8px;background:#fffaf0;padding:8px 10px;margin:6px 0}.solent>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:3px 0}.solent label{display:inline-flex;align-items:center;gap:6px;color:#000}.solent label.us{border:1px solid #c9a46b;border-radius:6px;padding:4px 10px;background:#fff;cursor:pointer}.solent label.us:has(input:checked){background:#ffe3b0;border-color:#c94a05}.solent label[hidden]{display:none}</style>
-<?php if ($pendents): $totsT = terminals(); ?>
-<fieldset class="caixeta solt"><legend><b>⚠ <?= h(t('Aparells esperant autorització')) ?> (<?= count($pendents) ?>)</b></legend>
-<?php foreach ($pendents as $s): $fid = 'sol' . (int)$s['id'];
+<?php // 2.605: amb la fitxa oberta per a un aparell, la seva petició ja no surt a dalt (semblava que la fitxa no s'obria)
+$pendDalt = $solF ? array_values(array_filter($pendents, fn($s) => (int)$s['id'] !== $solSel)) : $pendents;
+if ($pendDalt): $totsT = terminals(); ?>
+<fieldset class="caixeta solt"><legend><b>⚠ <?= h(t('Aparells esperant autorització')) ?> (<?= count($pendDalt) ?>)</b></legend>
+<?php foreach ($pendDalt as $s): $fid = 'sol' . (int)$s['id'];
       $jaT = (int)(q1('SELECT em_ter FROM terminal WHERE em_disp = ? ORDER BY em_ter LIMIT 1', [$s['disp']])['em_ter'] ?? 0);   // l'aparell ja és un terminal
       // 2.272 (01/12/2026, l'usuari: «el número de terminal lo dará la oficina»): les peticions de l'entrada (ENT) surten com a «Terminal nou»
       // amb el número següent lliure ja escrit; l'Oficina el pot canviar o triar un terminal existent
@@ -394,7 +402,7 @@ else finestra('Terminal', 'eines', array_values(array_filter([['nou', 'Terminal 
  <form class="solent" id="<?= $fid ?>" autocomplete="off" onsubmit="return false">
   <div class="sl1"><b>📨 <?= h(trim((string)$s['nom']) ?: t('Aparell')) ?></b> <small class="mut"><?= h(date('d/m/Y H:i', strtotime((string)$s['data']))) ?> · <?= h((string)$s['tipo']) ?> · IP <?= h((string)$s['ip']) ?><?= $s['pc'] ? ' · ' . h($s['pc']) : '' ?></small></div>
   <div class="sl2">
-   <label><b><?= h(t('Codi del terminal')) ?></b> <input name="num" inputmode="numeric" maxlength="4" style="width:8ch;font-size:18px;font-weight:800;text-align:right" autocomplete="off" data-lpignore="true" data-1p-ignore value="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>"></label>
+   <label><b><?= h(t('Codi del terminal')) ?></b> <input name="num" inputmode="numeric" maxlength="4" style="width:8ch;font-size:18px;font-weight:800;text-align:right" autocomplete="off" data-lpignore="true" data-1p-ignore value="<?= (int)(max(array_keys($totsT) ?: [0]) + 1) ?>"<?= $demF && (int)$demF['id'] === (int)$s['id'] ? ' autofocus onfocus="this.select()"' : '' ?>></label>
    <button type="button" class="obrF" style="font-weight:800;font-size:16px;background:#c8efc9;color:#000;border:2px solid #2e9d3a;border-radius:6px;padding:8px 16px">📝 <?= h(t('Obrir la fitxa amb aquest codi')) ?></button>
    <span style="flex:1"></span>
    <button type="button" class="sec rebT">✖ <?= h(t('Rebutjar')) ?></button>
@@ -487,18 +495,18 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
   </tbody></table></div>
   <p class="mut"><?= h(t('✔ = el terminal amb què has entrat. Cada ordinador tria el seu terminal a l\'entrada.')) ?></p>
  </div>
- <form method="post" id="fitxa" class="fitxa" action="terminal.php?c=<?= (int)$f['em_ter'] ?>" data-msg="<?= h((int)$f['em_ter'] === (int)($_SESSION['term'] ?? 0)
+ <form method="post" id="fitxa" class="fitxa"<?= $demF ? ' data-no-pregunta style="display:none"' : '' ?> action="terminal.php?c=<?= (int)$f['em_ter'] ?>" data-msg="<?= h((int)$f['em_ter'] === (int)($_SESSION['term'] ?? 0)
       ? t('És el terminal amb què has entrat: si l\'esborres, sortiràs de l\'Oficina i per tornar a entrar des d\'aquest ordinador caldrà la llau mestra o demanar l\'alta. Esborrar el terminal') . ' ' . (int)$f['em_ter'] . '?'
       : t('Esborrar el terminal') . ' ' . (int)$f['em_ter'] . '?') ?>">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="accio" id="accio" value="desar">
   <?php // 2.238 (30/11/2026, l'usuari: «en la ficha del terminal tiene que haber la empresa»): l'Empresa a dalt de tot, obligatòria
         $f['em_emp'] = trim((string)($f['em_emp'] ?? '')) ?: empresa_actual(); ?>
-  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input name="em_ter" value="<?= (int)$f['em_ter'] ?>" class="n" style="width:6ch"<?= $nou ? ' autofocus' : ' readonly' ?>></label>
+  <div class="fila"><label class="c"><span><?= h(t('Codi')) ?></span><input name="em_ter" value="<?= (int)$f['em_ter'] ?>" class="n" style="width:6ch"<?= $nou ? ($solF ? '' : ' autofocus') : ' readonly' ?>></label>
    <label class="c"><span><b><?= h(t('Empresa')) ?></b></span><select name="em_emp" id="em_emp" required style="font-weight:700"><?php foreach ($emps as $k => $v) echo '<option value="' . h((string)$k) . '"' . ((string)$k === $f['em_emp'] ? ' selected' : '') . '>' . h($v) . '</option>'; ?></select></label></div>
   <?php // 2.275 (01/12/2026, l'usuari: «terminal nuevo: pedirá el código, rellenaremos la ficha y se la enviaremos con un letrero al terminal que está
         // esperando: eres el terminal nº X y tu contraseña para entrar es XXXX»): aparells que esperen (han tocat «Demanar entrada») → s'hi envia en desar
         $espEnv = array_values(array_filter($pendents, fn($s) => (string)$s['tipus'] === 'ENT'));
-        $solSel = (int)($_GET['sol'] ?? ($_POST['enviar_sol'] ?? 0));   // 2.282: ve de «Obrir la fitxa amb aquest codi» d'una petició
+        // $solSel (2.282): ve de «Obrir la fitxa amb aquest codi» d'una petició o de l'avís de dalt (2.605)
         if ($espEnv && ($nou || empty($f['em_disp']) || $solSel)): $selEnv = $solSel ?: (count($espEnv) === 1 ? (int)$espEnv[0]['id'] : 0); ?>
   <div class="fila" style="background:#fff8ea;border:2px solid #c9a46b;border-radius:6px;padding:6px 8px;margin:4px 0">
    <label class="c" style="flex:1"><span><b>📨 <?= h(t('Enviar a l\'aparell que espera')) ?></b></span><select name="enviar_sol" style="font-weight:700"><option value=""><?= h(t('— cap (només desar) —')) ?></option>
@@ -512,12 +520,12 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
   <div class="tcarp"><button type="button" class="on" data-t="tabFitxa">📝 <?= h(t('Terminal')) ?></button><button type="button" data-t="dimpter"><?= icona_f('imprimir', 16) ?> <?= h(t('Impressores')) ?></button></div>
   <?php endif; ?>
   <div id="tabFitxa">
-  <?= f_txt('em_des', 'Nom', $f, 20, 30, $nou ? '' : ' autofocus') ?>
+  <?= f_txt('em_des', 'Nom', $f, 20, 30, $nou || $solF ? '' : ' autofocus') ?>
   <?= f_txt('em_usu', 'Usuari', $f, 40, 40) ?>
   <div class="fila"><?= f_txt('em_any', 'Any', $f, 5, 6) ?></div>
   <fieldset class="caixeta"><legend><b><u><?= h(t('Ús del terminal')) ?></u></b></legend>
     <div class="fila"><?= f_chk('em_ofi', 'Oficina', $f) ?><?= f_chk('em_obr', 'Obrador', $f) ?><?= f_chk('em_tpv', 'Caixa de botiga', $f) ?><?= f_chk('em_pda', 'PDA', $f) ?>
-     <?= f_chk('em_adm', '⭐ Administrador (menú general)', $f) ?><?= f_txt('em_clau', 'Contrasenya del terminal', $f, 9, 8, ' inputmode="numeric"') ?></div>
+     <?= f_chk('em_adm', '⭐ Administrador (menú general)', $f) ?><?= f_txt('em_clau', 'Contrasenya del terminal', $f, 9, 8, ' inputmode="numeric"' . ($solF ? ' autofocus onfocus="this.select()"' : '')) ?></div>
     <p class="mut"><?= h(t('Entrada: a la primera pantalla s\'escriu el número del terminal i la seva contrasenya (4 xifres). El terminal va sol on toca: Botiga → caixa, Obrador → Obrador, Oficina → usuari i clau; Administrador → menú general.')) ?></p>
     <div id="tcaixa"><div class="fila"><?= f_sel('em_tie', 'Botiga', $f, ['0' => t('Totes les botigues')] + $botigues, true) ?><?= f_num('em_tnum', 'Terminal a la botiga', $f, 5) ?><?= f_num('em_cal', 'Calaix', $f, 5) ?>
      <?= f_chk('em_tser', 'Terminal mare (servidor)', $f) ?><?= f_chk('em_rcie', 'Sense tancament de caixa (1 Z)', $f) ?></div>
@@ -679,7 +687,7 @@ if ($tImp):
   })();
   </script>
 <?php endif; ?>
-  <p class="fila"><button name="desar" value="1"><?= h(t('Desar (Ctrl+S)')) ?></button></p>
+  <?php // 2.605 (l'usuari: «el botó de desar de sota la pantalla, l'has d'anul·lar»): es desa amb la ✔ de dalt ?>
  </form>
 </div>
 <script>

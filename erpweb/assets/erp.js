@@ -89,6 +89,7 @@
     window.addEventListener('pointerdown', foto, true); window.addEventListener('keydown', foto, true);
     ['input', 'change'].forEach(function (n) { document.addEventListener(n, function (ev) { if (ev.isTrusted && ev.target.id !== 'codi' && (!ev.target.form || ev.target.form.id === 'fitxa') && !(ev.target.closest && ev.target.closest('dialog'))) tocat = true; }, true); });
     function canviats() { return (abans || []).filter(function (p) { return p[0].isConnected && dades(p[0]) !== p[1]; }).map(function (p) { return p[0]; }); }
+    window.erpCanvis = function () { return tocat || canviats().length > 0; };   // 2.605: l'avís de terminals no tanca una pantalla a mig omplir
     function enrere() { var p = pilaLlegeix(); return p.length > 1 ? p[p.length - 2].u : 'inici.php'; }
     function ves() { location = enrere(); }
     function tornada(doc) { try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', enrere()); if (doc) sessionStorage.setItem('erp_sortir_doc', '1'); } catch (x) {} }
@@ -345,7 +346,8 @@
   }
   // ---- Pregunta Sí/No (o avís amb D'acord) al mig de la pantalla, com els missatges de FACWIN. Retorna una promesa (true = Sí).
   //      Enter = Sí (o D'acord), Esc = No.
-  window.erpPregunta = function (text, nomesAvis, escSi) {   // escSi (2.604): Esc = Sí
+  window.erpPregunta = function (text, nomesAvis, escSi) {   // escSi (2.604): true = Esc és Sí; null (2.605) = Esc no respon ni Sí ni No
+    var vEsc = escSi === null ? null : !!(nomesAvis || escSi);
     return new Promise(function (resol) {
       var es = document.documentElement.lang === 'es';
       var d = document.createElement('dialog'); d.className = 'dpregunta';
@@ -357,10 +359,10 @@
       function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
       d.querySelector('.si').addEventListener('click', function () { fi(true); });
       if (!nomesAvis) d.querySelector('.no').addEventListener('click', function () { fi(false); });
-      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(!!(nomesAvis || escSi)); });
+      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(vEsc); });
       d.addEventListener('keydown', function (ev) {
         ev.stopPropagation();
-        if (ev.key === 'Escape') { ev.preventDefault(); if (!ev.repeat) fi(!!(nomesAvis || escSi)); return; }   // 2.604: Esc mantingut no compta
+        if (ev.key === 'Escape') { ev.preventDefault(); if (!ev.repeat) fi(vEsc); return; }   // 2.604: Esc mantingut no compta
         if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { var bs = d.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement); bs[(i + 1) % bs.length].focus(); }
       });
       document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
