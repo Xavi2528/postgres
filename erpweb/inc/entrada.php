@@ -141,11 +141,12 @@ function ent_consumir(): void {
     // 2.254 (l'usuari: «mejor que la contraseña del terminal se desactive a las 12 como lo habías hecho»): ja no es gasta en entrar; val fins a mitjanit
 }
 /** 2.608 (08/12/2026, l'usuari: «PDA, móvil o tablet, eso lo decidiremos en el momento que abrimos el terminal, para qué servirá»): columnes de
- *  Treballs a fer: em_flloc lloc (0 = tots), em_fque què rep (C comandes de la Caixa, T treballs, A APPCC), em_fmode P paret / M una persona. */
+ *  Treballs a fer: em_flloc lloc (0 = tots), em_fque què rep (C comandes de la Caixa, T treballs, A APPCC), em_fmode P paret / M una persona.
+ *  2.609: em_fpos llocs de preparació de les comandes que rep («1,2»; en blanc = tots). */
 function ent_fei_cols(): void {
     static $fet = false; if ($fet) return; $fet = true;
-    try { q('SELECT em_flloc, em_fque, em_fmode FROM terminal LIMIT 1'); return; } catch (Throwable $e) {}
-    try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_flloc INT NULL, ADD COLUMN IF NOT EXISTS em_fque VARCHAR(5) NULL, ADD COLUMN IF NOT EXISTS em_fmode CHAR(1) NULL'); }
+    try { q('SELECT em_flloc, em_fque, em_fmode, em_fpos FROM terminal LIMIT 1'); return; } catch (Throwable $e) {}
+    try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_flloc INT NULL, ADD COLUMN IF NOT EXISTS em_fque VARCHAR(5) NULL, ADD COLUMN IF NOT EXISTS em_fmode CHAR(1) NULL, ADD COLUMN IF NOT EXISTS em_fpos VARCHAR(120) NULL'); }
     catch (Throwable $e) { error_log('erpweb ent_fei_cols: ' . $e->getMessage()); }
 }
 /** On va el terminal: 'adm' (menú general), 'tpv' (caixa), 'obr' (Obrador), 'ofi' (Oficina), '' (no té res marcat). */

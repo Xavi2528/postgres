@@ -116,7 +116,7 @@ function pintaGrid() {
   const mas = !!confBy[scr.tip + '|' + scr.cai + '|' + (scr.n + 1)]; let h = '';
   for (let i = 1; i <= 24; i++) { const r = slot[i]; if (!r) { h += '<div></div>'; continue; }
     const [, , , , art, , d, d1, d2, bmp, col, bold, flat] = r; const gris = art && puesto(art);
-    h += `<button type="button" class="bt ${flat === 1 ? 'flat' : ''}${gris ? ' anul' : ''}" data-i="${i}" ${gris ? 'title="Ya regularizado hoy"' : ''}>${img(bmp)}<div class="t" style="color:${gris ? '#fff' : dcol(col)};font-weight:${gris || bold ? 700 : 400}">${[d, d1, d2].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div></button>`; }
+    h += `<button type="button" class="bt ${flat === 1 ? 'flat' : ''}${r[5] ? ' sub' : ''}${gris ? ' anul' : ''}" data-i="${i}" ${gris ? 'title="Ya regularizado hoy"' : ''}>${img(bmp)}<div class="t" style="color:${gris ? '#fff' : dcol(col)};font-weight:${gris || bold ? 700 : 400}">${[d, d1, d2].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div></button>`; }
   h += (mas || scr.n > 1) ? `<button type="button" class="bt" data-mas="1" style="color:#1d56a5;font-weight:700">${mas ? 'MÉS ▸' : '◂ 1'}</button>` : '<div></div>';
   $('grid').innerHTML = h;
 }

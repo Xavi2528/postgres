@@ -40,7 +40,7 @@ const CAMPS_TERM = ['em_des' => ['t', 20], 'em_usu' => ['t', 40], 'em_emp' => ['
                     // 2.413 (l'usuari: «Sí, bloquéalo»): només s'hi entra amb el programa fleca360 del seu ordinador (llave + pase), mai des del navegador
                     'em_nomesprog' => ['b'],
                     // 2.608: PDA, mòbil o tauleta de Treballs a fer: lloc, què rep i si és a la paret o d'una persona
-                    'em_flloc' => ['n'], 'em_fque' => ['t', 5], 'em_fmode' => ['t', 1]];
+                    'em_flloc' => ['n'], 'em_fque' => ['t', 5], 'em_fmode' => ['t', 1], 'em_fpos' => ['t', 120]];
 /** Comprova la part de caixa de botiga i deixa un sol terminal mare per botiga. */
 function term_validar_tpv(int $c): void {
     if (empty($_POST['em_tpv'])) return;
@@ -83,6 +83,7 @@ function term_un_mare(int $c): void {
 }
 terminal_subst_col();   // 2.277
 ent_fei_cols(); require_once __DIR__ . '/inc/appcc.php';   // 2.608
+require_once __DIR__ . '/inc/treballs.php'; $PREP = []; try { tb_taules(); $PREP = tb_prep(); } catch (Throwable $e) { error_log('erpweb terminal prep: ' . $e->getMessage()); }   // 2.609
 $c = (int)($_GET['c'] ?? ($_SESSION['term'] ?? 0)); $msg = ''; $err = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
@@ -206,6 +207,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (empty($_POST['em_adm']) && empty($_POST['em_ofi']) && !empty($_POST['em_tpv'])) $_POST['em_obr'] = '';
         // 2.608: PDA, mòbil o tauleta de Treballs a fer: va sol (ni Caixa ni Obrador)
         $_POST['em_fque'] = implode('', array_filter(['C', 'T', 'A'], fn($k) => !empty($_POST['fq' . $k]))); $_POST['em_fmode'] = ($_POST['em_fmode'] ?? '') === 'M' ? 'M' : 'P';
+        $fp = array_intersect(array_keys($PREP), array_map('intval', (array)($_POST['fp'] ?? []))); $_POST['em_fpos'] = count($fp) === count($PREP) ? '' : implode(',', $fp);   // 2.609: tots o cap = tots
         if (!empty($_POST['em_pda']) && empty($_POST['em_adm']) && empty($_POST['em_ofi'])) {
             $_POST['em_tpv'] = $_POST['em_obr'] = $_POST['em_pan'] = '';
             if ($_POST['em_fque'] === '') throw new RuntimeException(t('Treballs a fer: marca què rep aquest aparell.'));
@@ -544,6 +546,8 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
       $fq = trim((string)($f['em_fque'] ?? '')) ?: 'CTA'; $fm = ($f['em_fmode'] ?? '') === 'M' ? 'M' : 'P'; $fl = (int)($f['em_flloc'] ?? 0); ?>
     <div id="tfei"><div class="fila"><label class="c"><span><?= h(t('Lloc')) ?></span><select name="em_flloc"><option value="0"><?= h(t('Tots els llocs')) ?></option><?php foreach (appcc_botigues() as $k => $v) echo '<option value="' . (int)$k . '"' . ((int)$k === $fl ? ' selected' : '') . '>' . h($v) . '</option>'; ?></select></label>
       <b><?= h(t('Què rep')) ?>:</b><?php foreach (['C' => 'Comandes de la Caixa (tiquets aparcats)', 'T' => 'Treballs de l\'Oficina', 'A' => 'Tasques d\'APPCC'] as $k => $v) echo '<label class="k"><input type="checkbox" name="fq' . $k . '" value="1"' . (strpos($fq, $k) !== false ? ' checked' : '') . '> ' . h(t($v)) . '</label>'; ?></div>
+     <?php // 2.609 (l'usuari: cafeteria, cuina, magatzem, rebotiga): de quins llocs de preparació rep les comandes ?>
+     <div class="fila"><b><?= h(t('Comandes de')) ?>:</b><?php $fp = tb_pos($f['em_fpos'] ?? ''); foreach ($PREP as $k => $v) echo '<label class="k"><input type="checkbox" name="fp[]" value="' . $k . '"' . (!$fp || in_array($k, $fp, true) ? ' checked' : '') . '> ' . h($v) . '</label>'; ?></div>
      <div class="fila"><b><?= h(t('Com es fa servir')) ?>:</b><?php foreach (['P' => 'A la paret: es veu tot i cadascú firma amb la seva clau', 'M' => 'El porta una persona: hi entra amb la seva clau'] as $k => $v) echo '<label class="k"><input type="radio" name="em_fmode" value="' . $k . '"' . ($fm === $k ? ' checked' : '') . '> ' . h(t($v)) . '</label>'; ?></div></div>
   </fieldset>
   <?php // 2.469 (l'usuari: «que se llamará Oficina, que son las condiciones para entrar») ?>

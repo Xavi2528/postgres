@@ -424,15 +424,22 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // surt a la tauleta, PDA o mòbil de Treballs a fer (erpweb/inc/treballs.php). Sense cap aparell que ho rebi, aparcar és com sempre.
 if ($a === 'feina') {
     try { if (($B = feina_base()) !== '' && tb_com_actiu($B, (int)($_SESSION['tienda_cod'] ?? 0))) { tb_taules($B);
-        $no = array_map('intval', array_column(q("SELECT art FROM {$B}treball_art WHERE env = 0"), 'art'));
-        json_out(['act' => 1, 'notes' => array_column(q("SELECT txt FROM {$B}treball_nota ORDER BY id"), 'txt'), 'no' => $no]); }
+        // 4.34: els llocs de preparació d'aquesta botiga (cafeteria, cuina...), les condicions i a quin lloc es demana cada article
+        $ll = tb_com_llocs($B, (int)($_SESSION['tienda_cod'] ?? 0)); $cond = []; $arts = []; $ids = array_slice(array_filter(array_map('intval', explode(',', (string)($_GET['arts'] ?? '')))), 0, 300);
+        foreach (q("SELECT g_des, g_prep FROM {$B}gcond ORDER BY g_cod") as $x) $cond[] = ['p' => (int)$x['g_prep'], 't' => trim(str_replace(',', ' ', (string)$x['g_des']))];   // la coma separa les condicions
+        if ($ids) foreach (q("SELECT art_cod, art_prep FROM {$B}articles WHERE art_prep > 0 AND art_cod IN (" . implode(',', $ids) . ')') as $x) $arts[(int)$x['art_cod']] = (int)$x['art_prep'];
+        json_out(['act' => $ll ? 1 : 0, 'llocs' => array_map(fn($c, $n) => ['c' => $c, 'n' => $n], array_keys($ll), array_values($ll)), 'cond' => $cond, 'arts' => (object)$arts,
+                  'notes' => array_column($cond, 't'), 'no' => []]); }   // notes i no: per a una Caixa que encara té oberta la pantalla de la 4.33
     } catch (Throwable $e) { error_log('tpvweb feina: ' . $e->getMessage()); }
     json_out(['act' => 0]);
 }
 if ($a === 'parking') {
     $taules = [];
-    try { if (($B = feina_base()) !== '') foreach (q("SELECT z, doc, MAX(taula) taula, SUM(estat IN ('P', 'E')) falta, SUM(estat = 'F') fet FROM {$B}treball_com WHERE tie = ? AND viu = 1 GROUP BY z, doc", [(int)($_SESSION['tienda_cod'] ?? 0)]) as $x) $taules[$x['z'] . '|' . $x['doc']] = $x; } catch (Throwable $e) {}   // encara no hi ha la taula
-    json_out(array_map(fn($x) => $x + ['taula' => (string)($taules[$x['z'] . '|' . $x['doc']]['taula'] ?? ''), 'falta' => (int)($taules[$x['z'] . '|' . $x['doc']]['falta'] ?? 0), 'fet' => (int)($taules[$x['z'] . '|' . $x['doc']]['fet'] ?? 0)], q('SELECT c.tpv_z z, c.tpv_doc doc, c.tpv_hor h, c.tpv_fec f, c.tpv_nom n, c.tpv_cli cli, c.tpv_tot t, c.tpv_ser tar, (SELECT COUNT(*) FROM t22plin l WHERE l.tpv_z = c.tpv_z AND l.tpv_doc = c.tpv_doc) nl FROM t22pcab c ORDER BY c.tpv_z DESC, c.tpv_doc DESC LIMIT 60')));
+    try { if (($B = feina_base()) !== '') { $np = [];
+        foreach (q("SELECT * FROM {$B}treball_com WHERE tie = ? AND viu = 1 ORDER BY id", [(int)($_SESSION['tienda_cod'] ?? 0)]) as $x) {
+            $k = $x['z'] . '|' . $x['doc']; $taules[$k] ??= ['taula' => '', 'prep' => []]; if ((string)$x['taula'] !== '') $taules[$k]['taula'] = (string)$x['taula']; if ($x['estat'] === 'A') continue;
+            $np = $np ?: tb_prep($B); $po = (int)($x['pos'] ?? 0); $taules[$k]['prep'][$po] ??= ['n' => $np[$po] ?? '', 'f' => 0]; if ($x['estat'] !== 'F') $taules[$k]['prep'][$po]['f']++; } } } catch (Throwable $e) {}   // encara no hi ha la taula
+    json_out(array_map(fn($x) => $x + ['taula' => (string)($taules[$x['z'] . '|' . $x['doc']]['taula'] ?? ''), 'prep' => array_values($taules[$x['z'] . '|' . $x['doc']]['prep'] ?? [])], q('SELECT c.tpv_z z, c.tpv_doc doc, c.tpv_hor h, c.tpv_fec f, c.tpv_nom n, c.tpv_cli cli, c.tpv_tot t, c.tpv_ser tar, (SELECT COUNT(*) FROM t22plin l WHERE l.tpv_z = c.tpv_z AND l.tpv_doc = c.tpv_doc) nl FROM t22pcab c ORDER BY c.tpv_z DESC, c.tpv_doc DESC LIMIT 60')));
 }
 if ($a === 'parking_ver') {
     $z = (int)($_GET['z'] ?? 0); $d = (int)($_GET['doc'] ?? 0);
@@ -473,12 +480,13 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!empty($in['reemplaza']['doc'])) { $rz = (int)($in['reemplaza']['z'] ?? 0); $rd = (int)$in['reemplaza']['doc']; ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); }
             $pdo->commit();
             $env = 0; $feErr = 0;   // el tiquet ja està aparcat: si l'enviament falla, només s'avisa
-            try { $tie = (int)($_SESSION['tienda_cod'] ?? 0);
+            try { $tie = (int)($_SESSION['tienda_cod'] ?? 0); $fei = array_filter((array)($in['feina'] ?? []), 'is_array');
                 if (($B = feina_base()) !== '' && tb_com_actiu($B, $tie)) {
                     $qa = []; $na = []; foreach ($ls as $x) { $ka = (int)$x[0]['art_cod']; $qa[$ka] = round(($qa[$ka] ?? 0) + $x[1], 3); $na[$ka] = trim((string)$x[0]['art_des']); }
                     $env = tb_com_aparca($B, $tie, $z, $doc, !empty($in['reemplaza']['doc']) ? [(int)($in['reemplaza']['z'] ?? 0), (int)$in['reemplaza']['doc']] : null, $qa, $na,
-                        array_filter((array)($in['feina'] ?? []), 'is_array'), (array)($in['no'] ?? []), (string)($in['taula'] ?? ''), trim((string)$caj['g_des']), !empty($in['parcial']));
+                        $fei, (string)($in['taula'] ?? ''), trim((string)$caj['g_des']), !empty($in['parcial']));
                 }
+                if ($env < count($fei)) $feErr = 1;   // 4.34: alguna línia no té cap aparell que la rebi
             } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina: ' . $e->getMessage()); }
             json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'env' => $env, 'feErr' => $feErr]);
         } catch (PDOException $e) {

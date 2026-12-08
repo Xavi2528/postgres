@@ -309,6 +309,8 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
 <section id="tp" class="pest" role="tabpanel" hidden><div class="dues"><div>
   <div class="fila"><?= f_chk('art_pts', 'PVP Lliure', $f) ?><?= f_chk('art_pes', 'Pes', $f) ?><?= f_chk('art_cdia', 'Stock Diari', $f) ?></div>
   <?= f_sel('art_tpv', 'Grup Caixa', $f, f_opciones('cen_t32cai')) ?>
+  <?php // 2.609 (l'usuari: «en el artículo hemos de poner una marca que es pedir en cocina o en cafetería»): inc/treballs.php ?>
+  <?= f_sel('art_prep', 'Demanar a', $f, f_opciones('gprep')) ?>
   <?php // 2.576 (l'usuari: «es diu per hores»): control d'encàrrecs, inc/enc_hores.php ?>
   <fieldset class="caixeta"><?= f_chk('art_ed', 'Control d\'encàrrecs per hores', $f) ?>
   <?= f_num('art_ho', 'Hores abans del dia d\'entrega', $f, 6) ?><p class="mut" id="hoex" style="margin:4px 0 0"></p>

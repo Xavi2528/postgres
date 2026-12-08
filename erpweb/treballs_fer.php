@@ -25,9 +25,11 @@ if (!$ter) {
 $LLOCS = appcc_botigues();
 $LLOC = $dins ? (isset($_GET['tie']) ? (int)$_GET['tie'] : appcc_tie_terminal()) : (int)($ter['em_flloc'] ?? 0);   // 0 = tots
 $QUE = $dins ? 'CTA' : ((string)($ter['em_fque'] ?? '') ?: 'CTA');
+$POS = $dins ? [] : tb_pos($ter['em_fpos'] ?? '');   // 2.609: de quins llocs de preparació rep comandes (buit = tots)
 $PERS = !$dins && ($ter['em_fmode'] ?? '') === 'M';
 $ON = $LLOC ? ($LLOCS[$LLOC] ?? (string)$LLOC) : t('Tots els llocs');
 $ONT = trim((string)preg_replace('/^🏭 /u', '', $ON)) . ' · Terminal ' . ($dins ? (int)($_SESSION['term'] ?? 0) : (int)$ter['em_ter']);
+if ($POS && strpos($QUE, 'C') !== false) { try { tb_taules(); if ($np = array_intersect_key(tb_prep(), array_flip($POS))) $ON = implode(', ', $np) . ' · ' . $ON; } catch (Throwable $e) {} }
 
 // ---- Mode persona: qui és ----
 $err = ''; $JO = null;
@@ -73,7 +75,7 @@ if (($_GET['f'] ?? '') === 'll') {
     try {
         $o = ['ok' => 1, 'h' => date('H:i'), 'csrf' => $csrf, 'com' => [], 'tre' => [], 'apc' => []];
         $nl = fn($l) => $LLOC || !$l ? '' : ($LLOCS[(int)$l] ?? (string)$l);
-        if (strpos($QUE, 'C') !== false && $LLOC >= 0) $o['com'] = array_map(fn($c) => $c + ['lloc' => $nl($c['tie'])], tb_com_llista($LLOC));
+        if (strpos($QUE, 'C') !== false && $LLOC >= 0) $o['com'] = array_map(fn($c) => $c + ['lloc' => $nl($c['tie'])], tb_com_llista($LLOC, $POS));
         if (strpos($QUE, 'T') !== false) { [$w, $p] = $filtre();
             foreach (tb_ara($w, $p) as $t) $o['tre'][] = ['id' => (int)$t['id'], 'dia' => $t['dia'], 'n' => $t['nom'], 'ins' => (string)$t['descr'], 'urg' => (int)$t['urg'], 'h' => (string)$t['hora'], 'e' => $t['e'], 'tard' => $t['tard'] ? 1 : 0,
                 'dt' => $t['dia'] !== date('Y-m-d') ? date('d/m', strtotime($t['dia'])) : '', 'per' => trim((string)$t['treb_nom']), 'lloc' => $nl($t['lloc']),
@@ -102,7 +104,7 @@ if ($jsonP) {
             $ids = array_slice(array_filter(array_map('intval', explode(',', (string)($_POST['ids'] ?? '')))), 0, 100); $e = (string)($_POST['e'] ?? '');
             if (!$ids || !in_array($e, ['P', 'E', 'F'], true)) throw new RuntimeException('Dades incorrectes.');
             $ara = date('Y-m-d H:i:s'); $qui = mb_substr($JO['nom'] ?? ($dins ? (string)($_SESSION['usuari'] ?? '') : 'Terminal ' . (int)$ter['em_ter']), 0, 40);
-            ex('UPDATE treball_com SET estat = ?, ini = ' . ($e === 'P' ? 'NULL' : 'COALESCE(ini, ?)') . ', fi = ?, qui = ? WHERE id IN (' . implode(',', $ids) . ") AND estat <> 'A'" . ($LLOC ? ' AND tie = ' . $LLOC : ''),
+            ex('UPDATE treball_com SET estat = ?, ini = ' . ($e === 'P' ? 'NULL' : 'COALESCE(ini, ?)') . ', fi = ?, qui = ? WHERE id IN (' . implode(',', $ids) . ") AND estat <> 'A'" . ($LLOC ? ' AND tie = ' . $LLOC : '') . ($POS ? ' AND (pos IS NULL OR pos IN (' . implode(',', $POS) . '))' : ''),
                array_merge([$e], $e === 'P' ? [] : [$ara], [$e === 'F' ? $ara : null, $qui]));
             json_out(['ok' => 1]);
         }
@@ -137,7 +139,7 @@ button.t{display:block;text-align:left;padding:12px;cursor:pointer;min-height:88
 .t .tc{display:flex;align-items:center;padding:8px 10px;background:#f4e8d2;font-weight:800}.t .tc .tau{font-size:26px;flex:1}.t .tc .mi{font-size:20px}
 .t .l{display:flex;width:100%;text-align:left;padding:10px;border:0;border-top:1px solid #ddd;background:#fff;cursor:pointer;align-items:flex-start}
 .l .q{font-weight:800;font-size:24px;min-width:38px}.l .d{flex:1;font-size:21px;font-weight:700}.l .nt{display:block;background:#fff2a8;border-radius:5px;padding:2px 7px;margin-top:3px;font-size:20px}
-.l .m{font-size:24px;min-width:30px;text-align:right}.l.eE{background:#ffe1b8}.l.eF{background:#d5efd6}.l.eF .d>span:first-child{text-decoration:line-through}.l.eA{background:#ffd9dc;cursor:default}.l.eA .d>span{text-decoration:line-through}
+.l .ps{display:block}.l .m{font-size:24px;min-width:30px;text-align:right}.l.eE{background:#ffe1b8}.l.eF{background:#d5efd6}.l.eF .d>span:first-child{text-decoration:line-through}.l.eA{background:#ffd9dc;cursor:default}.l.eA .d>span{text-decoration:line-through}
 .t .tf{display:block;width:100%;padding:12px;border:0;border-top:2px solid #2e7d32;background:#c8e6c9;font-weight:800;font-size:20px;cursor:pointer}
 .t small{font-size:15px;font-weight:600;color:#222}.t .nom{font-size:21px;font-weight:800;display:block;margin:2px 0}.et{display:inline-block;border-radius:5px;padding:1px 7px;font-weight:800;font-size:15px;margin-right:5px;border:1px solid #000}
 .tar{border-color:#e07b00;background-color:#fff3e0}.ver{border-color:#c62828;background-color:#ffe3e5}.tar .tc{background:#ffd8a8}.ver .tc{background:#ffb9bf}.vrd{border-color:#2e7d32;background-color:#dff3e0}
@@ -197,7 +199,7 @@ if ($entra): ?>
   function comanda(c) {
     var col = !c.obert ? 'vrd' : (c.min >= 10 ? 'ver' : (c.min >= 5 ? 'tar' : '')), ids = c.ls.filter(function (l) { return l.e === 'P' || l.e === 'E'; }).map(function (l) { return l.id; });
     return '<div class="t ' + col + '"><div class="tc"><span class="tau">' + (c.taula ? '🍽 ' + esc(TX.taula) + ' ' + esc(c.taula) : '🧾 ' + esc(TX.tiq) + ' ' + c.tic) + '</span><span class="mi">' + (c.obert ? c.min + ' ' + esc(TX.min) : '✔') + '</span></div><div style="padding:2px 10px"><small>' + esc(c.h) + ' · ' + esc(c.de) + (c.taula ? ' · ' + esc(TX.tiq) + ' ' + c.tic : '') + (c.lloc ? ' · ' + esc(c.lloc) : '') + '</small></div>'
-      + c.ls.map(function (l) { return '<button type="button" class="l e' + l.e + '" data-com="' + l.id + '" data-e="' + l.e + '"' + (l.e === 'A' ? ' disabled' : '') + '><span class="q">' + String(l.can).replace('.', ',') + '</span><span class="d"><span>' + esc(l.d) + '</span>' + (l.nota ? '<span class="nt">✎ ' + esc(l.nota) + '</span>' : '') + '</span><span class="m">' + ({P: '', E: '▶', F: '✔', A: '<small>' + esc(TX.anul) + '</small>'}[l.e]) + '</span></button>'; }).join('')
+      + c.ls.map(function (l) { return '<button type="button" class="l e' + l.e + '" data-com="' + l.id + '" data-e="' + l.e + '"' + (l.e === 'A' ? ' disabled' : '') + '><span class="q">' + String(l.can).replace('.', ',') + '</span><span class="d"><span>' + esc(l.d) + '</span>' + (l.nota ? '<span class="nt">✎ ' + esc(l.nota) + '</span>' : '') + (l.p ? '<small class="ps">' + esc(l.p) + '</small>' : '') + '</span><span class="m">' + ({P: '', E: '▶', F: '✔', A: '<small>' + esc(TX.anul) + '</small>'}[l.e]) + '</span></button>'; }).join('')
       + (ids.length ? '<button type="button" class="tf" data-tot="' + ids.join(',') + '">✔ ' + esc(TX.totfet) + '</button>' : '') + '</div>';
   }
   function treball(x, k, i) {

@@ -13,6 +13,8 @@ require __DIR__ . '/inc/form.php';
 require __DIR__ . '/inc/obrador.php';   // proveed.g_alm (magatzem del proveïdor): ha d'existir per a la fitxa de Magatzems
 require_login();
 prov_alm_columna();
+require_once __DIR__ . '/inc/treballs.php'; require_once __DIR__ . '/inc/entrada.php';
+if (in_array($_GET['t'] ?? '', ['prep', 'cond'], true)) { try { ent_fei_cols(); tb_taules(); } catch (Throwable $e) { error_log('erpweb fitxes_tpv prep: ' . $e->getMessage()); } }   // 2.609
 $ivas = []; try { foreach (q('SELECT g_cod, tpci FROM tiva ORDER BY g_cod') as $r) $ivas[(int)$r['g_cod']] = rtrim(rtrim(number_format((float)$r['tpci'], 2, ',', ''), '0'), ',') . ' %'; } catch (Throwable $e) {}
 // camp => [tipus, etiqueta, mida]   tipus: n (número), t (text), h (hora), s (desplegable) · usos: [taula, columna, què és] que fan servir el codi
 // 1.49 (l'usuari): també les fitxes de General > Grups Generals de FACWIN (codi i nom; taules de l'Oficina, no de cada botiga: 'bot' => false)
@@ -64,6 +66,13 @@ const FT = [
     'torn' => ['titol' => 'Torn', 'ic' => '🕘', 'grup' => 'tpv', 'bot' => true, 'taula' => 't49turno', 'cen' => 'cen_t49turno', 'clau' => ['g_cod'], 'auto' => 'g_cod',
                'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 25], 'g_hori' => ['h', 'Hora Inicial', 0], 'g_horf' => ['h', 'Hora Final', 0]],
                'usos' => [['t21cab', 'tpv_tur', 'tiquets'], ['t21lin', 'tpv_tur', 'línies de tiquets'], ['t22pcab', 'tpv_tur', 'tiquets aparcats'], ['t22plin', 'tpv_tur', 'línies aparcades']]],
+    // 2.609 (l'usuari: «los sitios que pueden haber en la tienda: cafetería, cocina, almacén o trastienda… dejarlo abierto» · «crear condiciones de los artículos»): inc/treballs.php
+    'prep' => FG + ['titol' => 'Llocs de preparació', 'taula' => 'gprep', 'ic' => '🍳', 'grup' => 'tpv',
+               'ajuda' => 'On es prepara el que es demana a la Caixa: cafeteria, cuina, magatzem... A la fitxa de l\'article, «Demanar a» diu a quin lloc va; a la del terminal, de quins llocs rep comandes cada aparell.',
+               'usos' => [['articles', 'art_prep', 'articles'], ['gcond', 'g_prep', 'condicions'], ['terminal', 'em_fpos', 'terminals', null, 'llista'], ['treball_com', 'pos', 'comandes per fer', "estat IN ('P', 'E') AND creat > NOW() - INTERVAL 16 HOUR"]]],
+    'cond' => ['titol' => 'Condicions dels articles', 'taula' => 'gcond', 'ic' => '☕', 'grup' => 'tpv', 'cen' => null, 'clau' => ['g_cod'], 'auto' => 'g_cod', 'bot' => false,
+               'ajuda' => 'El que demana el client: amb sucre, sense sucre, poc fet... Surten com a botons a la Caixa en enviar l\'article a preparar. Amb lloc de preparació, només surten per als articles d\'aquell lloc; en blanc, per a tots. A la Caixa també es pot escriure a mà.',
+               'camps' => ['g_cod' => ['n', 'Codi', 6], 'g_des' => ['t', 'Nom', 30], 'g_prep' => ['f:gprep', 'Lloc de preparació', 0]], 'usos' => []],
 ];
 // sense ?t=: ÍNDEX amb les icones (com el submenú de FACWIN General > Grups Generals, i a sota Grups Generals Caixa)
 if (!isset(FT[$_GET['t'] ?? ''])) {
@@ -94,14 +103,14 @@ function ft_botigues(string $tb): array {
     }
     return [];
 }
-/** On es fa servir un codi: [«12 articles de l'Oficina», ...] (les taules que no hi són, es salten). */
+/** On es fa servir un codi: [«12 articles de l'Oficina», ...] (les taules que no hi són, es salten). 5è element = la columna és una llista «1,2». */
 function ft_usos(array $usos, int $cod): array {
     $o = [];
-    foreach ($usos as $u) { [$tb, $col, $que] = $u; $mes = isset($u[3]) ? ' AND ' . $u[3] : ''; try { $n = (int)(q1("SELECT COUNT(*) n FROM `$tb` WHERE `$col` = ?$mes", [$cod])['n'] ?? 0); if ($n) $o[] = $n . ' ' . t($que); } catch (Throwable $e) {} }
+    foreach ($usos as $u) { [$tb, $col, $que] = $u; $mes = isset($u[3]) ? ' AND ' . $u[3] : ''; $on = isset($u[4]) ? "FIND_IN_SET(?, `$col`)" : "`$col` = ?"; try { $n = (int)(q1("SELECT COUNT(*) n FROM `$tb` WHERE $on$mes", [$cod])['n'] ?? 0); if ($n) $o[] = $n . ' ' . t($que); } catch (Throwable $e) {} }
     return $o;
 }
 /** Passa tot el que fa servir el codi $de al codi $a. */
-function ft_passar(array $usos, int $de, int $a): void { foreach ($usos as $u) { [$tb, $col] = $u; $mes = isset($u[3]) ? ' AND ' . $u[3] : ''; try { ex("UPDATE `$tb` SET `$col` = ? WHERE `$col` = ?$mes", [$a, $de]); } catch (PDOException $e) { if (!in_array((int)($e->errorInfo[1] ?? 0), [1146, 1054], true)) throw $e; } } }
+function ft_passar(array $usos, int $de, int $a): void { foreach ($usos as $u) { [$tb, $col] = $u; $mes = isset($u[3]) ? ' AND ' . $u[3] : ''; try { if (isset($u[4])) ex("UPDATE `$tb` SET `$col` = TRIM(BOTH ',' FROM REPLACE(CONCAT(',', `$col`, ','), ?, ?)) WHERE FIND_IN_SET(?, `$col`)", [",$de,", ",$a,", $de]); else ex("UPDATE `$tb` SET `$col` = ? WHERE `$col` = ?$mes", [$a, $de]); } catch (PDOException $e) { if (!in_array((int)($e->errorInfo[1] ?? 0), [1146, 1054], true)) throw $e; } } }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_check();
     try {

@@ -12,7 +12,7 @@ const CAMPS_ART = [
     // cost
     'art_pcom' => ['m'], 'art_pcom1' => ['m'], 'art_cos' => ['m'], 'art_cos1' => ['m'], 'art_req' => ['b'],
     // dades TPV
-    'art_pts' => ['b'], 'art_pes' => ['b'], 'art_cdia' => ['b'], 'art_tpv' => ['k'], 'art_ed' => ['b'],
+    'art_pts' => ['b'], 'art_pes' => ['b'], 'art_cdia' => ['b'], 'art_tpv' => ['k'], 'art_prep' => ['k'], 'art_ed' => ['b'],
     'art_e1' => ['b'], 'art_e2' => ['b'], 'art_e3' => ['b'], 'art_e4' => ['b'], 'art_e5' => ['b'], 'art_e6' => ['b'], 'art_e7' => ['b'], 'art_ho' => ['m'], 'art_ptot' => ['m'], 'art_pten' => ['m'],
     'art_bmp' => ['t', 50], 'art_tex' => ['t', 50], 'art_memo' => ['x'], 'art_texe' => ['b'], 'art_enva' => ['n'], 'art_codf' => ['n'], 'art_imp' => ['n'], 'art_bl' => ['n'],
     // traçabilitat
@@ -44,6 +44,9 @@ function art_etif_columna(): void {
     // 2.577 (l'usuari: «opció tant per cent a l'article, a la fitxa de Dades Caixa: % del total, tant per cent de tenda»): inc/enc_hores.php
     try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'articles' AND column_name = 'art_pten'")) db()->exec('ALTER TABLE articles ADD COLUMN IF NOT EXISTS art_ptot DECIMAL(6,2) NULL, ADD COLUMN IF NOT EXISTS art_pten DECIMAL(6,2) NULL'); }
     catch (Throwable $e) { error_log('erpweb art_ptot: ' . $e->getMessage()); }
+    // 2.609: on es demana l'article des de la Caixa (cafeteria, cuina...): taula gprep, inc/treballs.php
+    try { require_once __DIR__ . '/treballs.php'; tb_taules(); if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'articles' AND column_name = 'art_prep'")) db()->exec('ALTER TABLE articles ADD COLUMN IF NOT EXISTS art_prep INT NULL'); }
+    catch (Throwable $e) { error_log('erpweb art_prep: ' . $e->getMessage()); }
 }
 /** Copia a art_memo els textos dels .RTF (tpv_textos) dels articles que encara no en tenen. Torna quants. */
 function art_memo_passar(): int {
@@ -62,5 +65,5 @@ function art_memo_antic(string $artTex): string {
 // Camps que són el codi d'una altra taula (desplegables de la fitxa): [taula (g_cod, g_des), nom]. L'Excel hi posa una llista per triar
 // ("codi - nom") i en tornar-lo a entrar es comprova que el codi existeix.
 const ART_TAULES = ['art_iva' => ['tiva', 'IVA'], 'art_gru' => ['gart', 'Grup Article'], 'art_prod' => ['gprod', 'Grup Producció'], 'art_cfab' => ['gfab', 'Centre Fabricació'],
-                    'art_mod' => ['gtipo', 'Tipus Article'], 'art_med' => ['gmed', 'Mesura'], 'art_alm' => ['almacen', 'Magatzem'], 'art_tpv' => ['cen_t32cai', 'Grup Caixa'],
+                    'art_mod' => ['gtipo', 'Tipus Article'], 'art_med' => ['gmed', 'Mesura'], 'art_alm' => ['almacen', 'Magatzem'], 'art_tpv' => ['cen_t32cai', 'Grup Caixa'], 'art_prep' => ['gprep', 'Demanar a'],
                     'art_eti' => ['gimpres', 'Etiqueta Venda'], 'art_etif' => ['gimpres', 'Etiqueta Fabricació'], 'art_eti1' => ['gimpres', 'Etiqueta']];

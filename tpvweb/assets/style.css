@@ -147,3 +147,14 @@ input.pwd{-webkit-text-security:disc;text-security:disc;font-family:Verdana,sans
   .tkt{min-height:60px}.band{height:28px;font-size:17px}
   .bottom{height:60px}.groups .bt{min-height:50px}.grid5{grid-auto-rows:minmax(50px,1fr)}.bt img{max-height:34px}
 }
+/* 4.34 (08/12/2026, l'usuari: «los menús de arriba en otro color para que se vea que son menús, y los submenús también» · «los cuadrados un pelín redondeados»):
+   menús (grups) en blau, submenús (botons que obren una altra pantalla) en verd, el menú obert en groc i els articles com sempre */
+.R .bt,.pos .fx,.pos .k{border-radius:9px}
+.pos .tkt,.pos .band{border-radius:7px}
+.R .groups,.R .grid5,.pos .bottom{gap:3px;border:0;background:transparent}
+.pos .bottom .fx{border-width:1px}
+.R .price{border-radius:5px}
+.R .groups .bt{background:linear-gradient(#e6f0fd,#b9d3f3);border-color:#7f9fcf}.R .groups .bt .t{color:#000;font-weight:700}
+.R .groups .bt.on{background:linear-gradient(#ffe9a6,#f0c34d);border:2px solid #a87b10}
+.R .grid5 .bt.sub{background:linear-gradient(#e9f7e6,#bfe3ba);border-color:#6ea768}
+.R .groups .bt:active,.R .grid5 .bt.sub:active{background:var(--ac2)}
