@@ -143,7 +143,7 @@ $TX = []; foreach (['taula' => 'Taula nº', 'tiq' => 'Tiquet', 'curs' => 'Tiquet
 main{padding:6px}h2{margin:10px 6px 2px;font-size:19px}.files{display:flex;flex-wrap:wrap;align-items:flex-start}
 .t{background:#fff;border:3px solid #a08560;border-radius:12px;margin:6px;width:calc(33.33% - 12px);min-width:260px;overflow:hidden}
 button.t{display:block;text-align:left;padding:12px;cursor:pointer;min-height:88px}
-.t .tc{display:flex;align-items:center;padding:8px 10px;background:#f4e8d2;font-weight:800}.t .tc .tau{font-size:26px;flex:1}.t .tc .mi{font-size:20px}
+.t .tc{display:flex;align-items:center;padding:8px 10px;background:#f4e8d2;font-weight:800}.t .tc .tau{font-size:26px;flex:1;min-width:0;overflow-wrap:anywhere}.t .tc .mi{font-size:20px}
 .t .l{display:flex;width:100%;text-align:left;padding:10px;border:0;border-top:1px solid #ddd;background:#fff;cursor:pointer;align-items:flex-start}
 .l .q{font-weight:800;font-size:24px;min-width:38px}.l .d{flex:1;font-size:21px;font-weight:700}.l .nt{display:block;background:#fff2a8;border-radius:5px;padding:2px 7px;margin-top:3px;font-size:20px}
 .l .ps{display:block}.l .m{font-size:24px;min-width:30px;text-align:right}.l.eP{background:#ffd3d6}.l.eE{background:#ffe1b8}.vrd .tc{background:#b9e0bb}.l.eF{background:#d5efd6}.l.eF .d>span:first-child{text-decoration:line-through}.l.eA{background:#ffd9dc;cursor:default}.l.eA .d>span{text-decoration:line-through}
@@ -211,7 +211,7 @@ if ($entra): ?>
   // ---- pintar ----
   function comanda(c) {
     var col = c.obert ? 'ver' : 'vrd', ids = c.ls.filter(function (l) { return l.e === 'P' || l.e === 'E'; }).map(function (l) { return l.id; });
-    return '<div class="t ' + col + '"><div class="tc"><span class="tau">' + (c.taula ? '🍽 ' + esc(TX.taula) + ' ' + esc(c.taula) : '🧾 ' + (c.tic ? esc(TX.tiq) + ' ' + c.tic : esc(TX.curs))) + '</span><span class="mi">' + (c.obert ? c.min + ' ' + esc(TX.min) : '✔') + '</span></div><div style="padding:2px 10px"><small>' + esc(c.h) + ' · ' + esc(c.de) + (c.taula && c.tic ? ' · ' + esc(TX.tiq) + ' ' + c.tic : '') + (c.lloc ? ' · ' + esc(c.lloc) : '') + '</small></div>'
+    return '<div class="t ' + col + '"><div class="tc"><span class="tau">' + (c.nom ? '👤 ' + esc(c.nom) : c.taula ? '🍽 ' + esc(TX.taula) + ' ' + esc(c.taula) : '🧾 ' + (c.tic ? esc(TX.tiq) + ' ' + c.tic : esc(TX.curs))) + '</span><span class="mi">' + (c.obert ? c.min + ' ' + esc(TX.min) : '✔') + '</span></div><div style="padding:2px 10px"><small>' + esc(c.h) + ' · ' + esc(c.de) + (c.nom && c.taula ? ' · ' + esc(TX.taula) + ' ' + esc(c.taula) : '') + ((c.nom || c.taula) && c.tic ? ' · ' + esc(TX.tiq) + ' ' + c.tic : '') + (c.lloc ? ' · ' + esc(c.lloc) : '') + '</small></div>'
       + c.ls.map(function (l) { return '<button type="button" class="l e' + l.e + '" data-com="' + l.id + '" data-e="' + l.e + '"' + (l.e === 'A' ? ' disabled' : '') + '><span class="q">' + String(l.can).replace('.', ',') + '</span><span class="d"><span>' + esc(l.d) + '</span>' + (l.nota ? '<span class="nt">✎ ' + esc(l.nota) + '</span>' : '') + (l.p ? '<small class="ps">' + esc(l.p) + '</small>' : '') + '</span><span class="m">' + ({P: '', E: '▶', F: '✔', A: '<small>' + esc(TX.anul) + '</small>'}[l.e]) + '</span></button>'; }).join('')
       + (ids.length ? '<button type="button" class="tf" data-tot="' + ids.join(',') + '">✔ ' + esc(TX.totfet) + '</button>' : '') + '</div>';
   }
@@ -251,7 +251,7 @@ if ($entra): ?>
     fetch(URL0 + 'f=ant', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
       if (fora(j)) return; if (j.error) { $('aLl').innerHTML = '<div class="err">' + esc(j.error) + '</div>'; return; }
       $('aLl').innerHTML = j.com.map(function (c) { var ids = c.ls.filter(function (l) { return l.e === 'F'; }).map(function (l) { return l.id; });
-        return '<div class="antf"><span class="ah">' + esc(c.fi || c.h) + '</span><span class="at">' + (c.taula ? esc(TX.taula) + ' ' + esc(c.taula) + '<br>' : '') + (c.tic ? esc(TX.tiq) + ' ' + c.tic : esc(TX.curs)) + (c.lloc ? '<br><small>' + esc(c.lloc) + '</small>' : '') + '</span><span class="al">'
+        return '<div class="antf"><span class="ah">' + esc(c.fi || c.h) + '</span><span class="at">' + (c.nom ? '👤 ' + esc(c.nom) + '<br>' : '') + (c.taula ? esc(TX.taula) + ' ' + esc(c.taula) + '<br>' : '') + (c.tic ? esc(TX.tiq) + ' ' + c.tic : esc(TX.curs)) + (c.lloc ? '<br><small>' + esc(c.lloc) + '</small>' : '') + '</span><span class="al">'
           + c.ls.map(function (l) { var x = '<b>' + String(l.can).replace('.', ',') + '</b> ' + esc(l.d) + (l.nota ? ' ✎ ' + esc(l.nota) : ''); return l.e === 'A' ? '<s>' + x + '</s> <small>' + esc(TX.anul) + '</small>' : x; }).join('<br>') + '</span>'
           + (ids.length ? '<button type="button" class="atorna" data-torna="' + ids.join(',') + '">↩ ' + esc(TX.torna) + '</button>' : '') + '</div>'; }).join('') || '<div class="buit">' + esc(TX.capant) + '</div>';
     }).catch(function () { $('aLl').innerHTML = '<div class="err">' + esc(TX.xarxa) + '</div>'; });

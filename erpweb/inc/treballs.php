@@ -21,7 +21,9 @@ const TB_COND = [1 => ['Leche caliente', 'Leche fría', 'Leche templada', 'Con a
 /** Taules. Fora de cap transacció (CREATE fa commit). */
 function tb_taules(string $B = ''): void {
     static $fet = []; if (isset($fet[$B])) return; $fet[$B] = true;
-    $lin = function () use ($B): void { try { q("SELECT lin FROM {$B}treball_com LIMIT 1"); } catch (Throwable $e) { ex("ALTER TABLE {$B}treball_com ADD COLUMN IF NOT EXISTS lin INT NULL"); } };   // 2.615: quina línia del tiquet en curs és
+    $lin = function () use ($B): void { try { q("SELECT lin FROM {$B}treball_com LIMIT 1"); } catch (Throwable $e) { ex("ALTER TABLE {$B}treball_com ADD COLUMN IF NOT EXISTS lin INT NULL"); }
+        try { q("SELECT nom FROM {$B}treball_com LIMIT 1"); } catch (Throwable $e) { ex("ALTER TABLE {$B}treball_com ADD COLUMN IF NOT EXISTS nom VARCHAR(30) NULL"); } };   // 2.617: a qui s'ha d'avisar
+      // 2.615: quina línia del tiquet en curs és
     $hi = true; try { q("SELECT g_cod FROM {$B}gcond LIMIT 1"); } catch (Throwable $e) { $hi = false; } if ($hi) { $lin(); return; }   // gcond és l'última que es crea
     $e = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci';
     ex("CREATE TABLE IF NOT EXISTS {$B}treball (id INT NOT NULL AUTO_INCREMENT, nom VARCHAR(80) NOT NULL, descr TEXT NULL, urg TINYINT NOT NULL DEFAULT 0, treb INT NULL, lloc INT NULL,
@@ -120,7 +122,7 @@ function tb_com_mapa(string $B, array $llocs, ?array $ids = null): array {
  *  $lot = identificador que hi posa la Caixa; $ls = tot el que s'ha de preparar ara mateix [['k' => línia,'art','can','pos','nota']]. Es pot repetir: només es
  *  canvia el que és diferent. El que ja està fet no es toca. $doc > 0 = s'ha cobrat ($viu 0) o aparcat ($viu 1) amb aquest número, i ja no es pot canviar més.
  *  Torna ['no' => línies que ningú no rep, 'tard' => línies que ja estaven fetes quan se n'han canviat les condicions]. */
-function tb_com_viva(string $B, int $tie, string $lot, array $ls, string $taula, string $caixer, int $z = 0, int $doc = 0, int $viu = 0): array {
+function tb_com_viva(string $B, int $tie, string $lot, array $ls, string $taula, string $caixer, int $z = 0, int $doc = 0, int $viu = 0, string $nom = ''): array {
     $o = ['no' => 0, 'tard' => []]; if (!preg_match('/^[0-9a-f]{12}$/', $lot)) return $o; tb_taules($B);
     $ls = array_values(array_filter($ls, fn($l) => is_array($l) && (int)($l['k'] ?? 0) > 0 && (float)($l['can'] ?? 0) > 0));
     $files = q("SELECT * FROM {$B}treball_com WHERE lot = ? AND tie = ? ORDER BY id", [$lot, $tie]); if (!$ls && !$files) return $o;
@@ -144,15 +146,15 @@ function tb_com_viva(string $B, int $tie, string $lot, array $ls, string $taula,
             if ($x >= (float)$r['can']) $treu($r); else ex("UPDATE {$B}treball_com SET can = can - ? WHERE id = ? AND estat IN ('P', 'E')", [$x, $r['id']]); }
     }
     foreach ($per as $te) foreach ($te as $r) if ($r['estat'] !== 'F') $treu($r);
-    ex("UPDATE {$B}treball_com SET taula = ? WHERE lot = ? AND tie = ?", [$taula, $lot, $tie]);
+    ex("UPDATE {$B}treball_com SET taula = ?, nom = ? WHERE lot = ? AND tie = ?", [$taula, mb_substr(trim($nom), 0, 30) ?: null, $lot, $tie]);   // nom (2.617): per avisar la persona
     if ($doc > 0) ex("UPDATE {$B}treball_com SET z = ?, doc = ?, viu = ? WHERE lot = ? AND tie = ?", [$z, $doc, $viu, $lot, $tie]);
     return $o;
 }
 /** El que ja s'ha enviat d'un tiquet aparcat: ['taula' => '5', 'env' => [article => quantitat]]. */
 function tb_com_tiquet(string $B, int $tie, int $z, int $doc): array {
-    $o = ['taula' => '', 'env' => []];
-    foreach (q("SELECT taula, art, can, cob, estat FROM {$B}treball_com WHERE tie = ? AND z = ? AND doc = ? AND viu = 1 ORDER BY id", [$tie, $z, $doc]) as $r) {
-        if ((string)$r['taula'] !== '') $o['taula'] = (string)$r['taula'];
+    $o = ['taula' => '', 'nom' => '', 'env' => []]; tb_taules($B);
+    foreach (q("SELECT taula, nom, art, can, cob, estat FROM {$B}treball_com WHERE tie = ? AND z = ? AND doc = ? AND viu = 1 ORDER BY id", [$tie, $z, $doc]) as $r) {
+        if ((string)$r['taula'] !== '') $o['taula'] = (string)$r['taula']; if ((string)$r['nom'] !== '') $o['nom'] = (string)$r['nom'];
         if ($r['estat'] !== 'A') $o['env'][(int)$r['art']] = round(($o['env'][(int)$r['art']] ?? 0) + (float)$r['can'] - (float)$r['cob'], 3);
     }
     return $o;
@@ -225,7 +227,7 @@ function tb_com_llista(int $lloc, array $pos = []): array {
     $o = [];
     foreach ($ll as $r) {
         $k = (string)$r['lot'];
-        $o[$k] ??= ['lot' => $k, 'taula' => (string)$r['taula'], 'tic' => (int)$r['doc'], 'tie' => (int)$r['tie'], 'h' => substr((string)$r['creat'], 11, 5), 'min' => max(0, intdiv(time() - strtotime((string)$r['creat']), 60)), 'de' => (string)$r['caixer'], 'obert' => 0, 'nou' => 0, 'fi' => '', 'ls' => []];
+        $o[$k] ??= ['lot' => $k, 'nom' => (string)($r['nom'] ?? ''), 'taula' => (string)$r['taula'], 'tic' => (int)$r['doc'], 'tie' => (int)$r['tie'], 'h' => substr((string)$r['creat'], 11, 5), 'min' => max(0, intdiv(time() - strtotime((string)$r['creat']), 60)), 'de' => (string)$r['caixer'], 'obert' => 0, 'nou' => 0, 'fi' => '', 'ls' => []];
         if (in_array($r['estat'], ['P', 'E'], true)) $o[$k]['obert'] = 1;
         // 2.615 (l'usuari: «cuando todo esté verde ese ticket se borra de la tablet»): uns segons en verd (si era un error, es torna a tocar) i desapareix
         if ($r['estat'] === 'F') { $o[$k]['fets'] = 1; if (strtotime((string)$r['fi']) > time() - 4) $o[$k]['nou'] = 1; }
@@ -240,7 +242,7 @@ function tb_com_llista(int $lloc, array $pos = []): array {
 function tb_com_anteriors(int $lloc, array $pos = []): array {
     tb_taules(); $w = ($lloc ? ' AND tie = ' . $lloc : '') . ($pos ? ' AND (pos IS NULL OR pos IN (' . implode(',', array_map('intval', $pos)) . '))' : ''); $o = [];
     foreach (q("SELECT * FROM treball_com WHERE creat >= ?$w ORDER BY id", [date('Y-m-d 00:00:00')]) as $r) {
-        $k = (string)$r['lot']; $o[$k] ??= ['taula' => (string)$r['taula'], 'tic' => (int)$r['doc'], 'tie' => (int)$r['tie'], 'h' => substr((string)$r['creat'], 11, 5), 'obert' => 0, 'fi' => '', 'ls' => []];
+        $k = (string)$r['lot']; $o[$k] ??= ['nom' => (string)($r['nom'] ?? ''), 'taula' => (string)$r['taula'], 'tic' => (int)$r['doc'], 'tie' => (int)$r['tie'], 'h' => substr((string)$r['creat'], 11, 5), 'obert' => 0, 'fi' => '', 'ls' => []];
         if (in_array($r['estat'], ['P', 'E'], true)) $o[$k]['obert'] = 1;
         $o[$k]['fi'] = max($o[$k]['fi'], (string)$r['fi']);
         $o[$k]['ls'][] = ['id' => (int)$r['id'], 'can' => (float)$r['can'], 'd' => trim((string)$r['des']), 'nota' => (string)$r['nota'], 'e' => (string)$r['estat']];

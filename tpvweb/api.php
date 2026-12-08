@@ -442,7 +442,7 @@ if ($a === 'feina_viva' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 function feina_viva(string $B, array $v, int $z = 0, int $doc = 0, int $viu = 0): array {
     $s = fn($k) => is_string($v[$k] ?? null) ? $v[$k] : '';
-    return tb_com_viva($B, (int)($_SESSION['tienda_cod'] ?? 0), $s('lot'), array_slice(is_array($v['ls'] ?? null) ? $v['ls'] : [], 0, 200), $s('taula'), $s('de'), $z, $doc, $viu);
+    return tb_com_viva($B, (int)($_SESSION['tienda_cod'] ?? 0), $s('lot'), array_slice(is_array($v['ls'] ?? null) ? $v['ls'] : [], 0, 200), $s('taula'), $s('de'), $z, $doc, $viu, $s('nom'));
 }
 /** El que hi ha en un tiquet aparcat: [article => quantitat]. */
 function parking_quant(int $z, int $doc): array { $o = []; foreach (q('SELECT tpv_art a, SUM(tpv_can) n FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? GROUP BY tpv_art', [$z, $doc]) as $r) $o[(int)$r['a']] = (float)$r['n']; return $o; }
@@ -459,8 +459,8 @@ if ($a === 'parking_ver') {
     $c = q1('SELECT tpv_cli, tpv_ser, tpv_tot FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$z, $d]);
     if (!$c) json_out(['error' => 'Ticket no encontrado (quizá ya se cobró).'], 404);
     $cn = $c['tpv_cli'] ? q1('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_cod = ?', [(int)$c['tpv_cli']]) : null;
-    $fe = ['taula' => '', 'env' => []]; try { if (($B = feina_base()) !== '') $fe = tb_com_tiquet($B, (int)($_SESSION['tienda_cod'] ?? 0), $z, $d); } catch (Throwable $e) {}
-    json_out(['taula' => $fe['taula'], 'env' => (object)$fe['env'], 'cli' => $cn, 'tar' => max(1, (int)$c['tpv_ser']), 'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_ser tar FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $d])]);
+    $fe = ['taula' => '', 'nom' => '', 'env' => []]; try { if (($B = feina_base()) !== '') $fe = tb_com_tiquet($B, (int)($_SESSION['tienda_cod'] ?? 0), $z, $d); } catch (Throwable $e) {}
+    json_out(['taula' => $fe['taula'], 'nom' => $fe['nom'], 'env' => (object)$fe['env'], 'cli' => $cn, 'tar' => max(1, (int)$c['tpv_ser']), 'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_ser tar FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $d])]);
 }
 if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
