@@ -140,7 +140,7 @@ button.t{display:block;text-align:left;padding:12px;cursor:pointer;min-height:88
 .t .tc{display:flex;align-items:center;padding:8px 10px;background:#f4e8d2;font-weight:800}.t .tc .tau{font-size:26px;flex:1}.t .tc .mi{font-size:20px}
 .t .l{display:flex;width:100%;text-align:left;padding:10px;border:0;border-top:1px solid #ddd;background:#fff;cursor:pointer;align-items:flex-start}
 .l .q{font-weight:800;font-size:24px;min-width:38px}.l .d{flex:1;font-size:21px;font-weight:700}.l .nt{display:block;background:#fff2a8;border-radius:5px;padding:2px 7px;margin-top:3px;font-size:20px}
-.l .ps{display:block}.l .m{font-size:24px;min-width:30px;text-align:right}.l.eE{background:#ffe1b8}.l.eF{background:#d5efd6}.l.eF .d>span:first-child{text-decoration:line-through}.l.eA{background:#ffd9dc;cursor:default}.l.eA .d>span{text-decoration:line-through}
+.l .ps{display:block}.l .m{font-size:24px;min-width:30px;text-align:right}.l.eP{background:#ffd3d6}.l.eE{background:#ffe1b8}.vrd .tc{background:#b9e0bb}.l.eF{background:#d5efd6}.l.eF .d>span:first-child{text-decoration:line-through}.l.eA{background:#ffd9dc;cursor:default}.l.eA .d>span{text-decoration:line-through}
 .t .tf{display:block;width:100%;padding:12px;border:0;border-top:2px solid #2e7d32;background:#c8e6c9;font-weight:800;font-size:20px;cursor:pointer}
 .t small{font-size:15px;font-weight:600;color:#222}.t .nom{font-size:21px;font-weight:800;display:block;margin:2px 0}.et{display:inline-block;border-radius:5px;padding:1px 7px;font-weight:800;font-size:15px;margin-right:5px;border:1px solid #000}
 .tar{border-color:#e07b00;background-color:#fff3e0}.ver{border-color:#c62828;background-color:#ffe3e5}.tar .tc{background:#ffd8a8}.ver .tc{background:#ffb9bf}.vrd{border-color:#2e7d32;background-color:#dff3e0}
@@ -198,7 +198,7 @@ if ($entra): ?>
   document.addEventListener('click', obreSo, true);
   // ---- pintar ----
   function comanda(c) {
-    var col = !c.obert ? 'vrd' : (c.min >= 10 ? 'ver' : (c.min >= 5 ? 'tar' : '')), ids = c.ls.filter(function (l) { return l.e === 'P' || l.e === 'E'; }).map(function (l) { return l.id; });
+    var col = c.obert ? 'ver' : 'vrd', ids = c.ls.filter(function (l) { return l.e === 'P' || l.e === 'E'; }).map(function (l) { return l.id; });
     return '<div class="t ' + col + '"><div class="tc"><span class="tau">' + (c.taula ? '🍽 ' + esc(TX.taula) + ' ' + esc(c.taula) : '🧾 ' + esc(TX.tiq) + ' ' + c.tic) + '</span><span class="mi">' + (c.obert ? c.min + ' ' + esc(TX.min) : '✔') + '</span></div><div style="padding:2px 10px"><small>' + esc(c.h) + ' · ' + esc(c.de) + (c.taula ? ' · ' + esc(TX.tiq) + ' ' + c.tic : '') + (c.lloc ? ' · ' + esc(c.lloc) : '') + '</small></div>'
       + c.ls.map(function (l) { return '<button type="button" class="l e' + l.e + '" data-com="' + l.id + '" data-e="' + l.e + '"' + (l.e === 'A' ? ' disabled' : '') + '><span class="q">' + String(l.can).replace('.', ',') + '</span><span class="d"><span>' + esc(l.d) + '</span>' + (l.nota ? '<span class="nt">✎ ' + esc(l.nota) + '</span>' : '') + (l.p ? '<small class="ps">' + esc(l.p) + '</small>' : '') + '</span><span class="m">' + ({P: '', E: '▶', F: '✔', A: '<small>' + esc(TX.anul) + '</small>'}[l.e]) + '</span></button>'; }).join('')
       + (ids.length ? '<button type="button" class="tf" data-tot="' + ids.join(',') + '">✔ ' + esc(TX.totfet) + '</button>' : '') + '</div>';
@@ -209,11 +209,11 @@ if ($entra): ?>
       + [x.e === 'E' ? '▶ ' + TX.marxa + ': ' + x.qui + ' ' + x.qh : '', x.e === 'F' ? '✔ ' + x.qui + ' ' + x.qh : '', x.e === 'N' ? '✖ ' + TX.no + ' · ' + x.qui + ' ' + x.qh : '', x.per && !f ? TX.per + ' ' + x.per : '', x.lloc, x.e ? x.com : ''].filter(Boolean).map(esc).join(' · ') + '</small></button>';
   }
   function pinta() {
-    var ob = [], fe = [], tr = [], tf = [];
-    D.com.forEach(function (c) { if (c.obert || c.nou) ob.push(comanda(c)); else fe.push(comanda(c)); });
+    var ob = [], fe = [], tr = [], tf = [], no = 0;
+    D.com.forEach(function (c) { if (c.obert) no++; if (c.obert || c.nou) ob.push(comanda(c)); else fe.push(comanda(c)); });
     ['tre', 'apc'].forEach(function (k) { D[k].forEach(function (x, i) { (x.e === 'F' || x.e === 'N' ? tf : tr).push([k === 'apc' ? (x.urg ? 1 : 3) : (x.tard || x.urg ? 0 : 2), treball(x, k, i)]); }); });
     tr = tr.map(function (x, i) { return [x[0], i, x[1]]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; }); tf = tf.map(function (x) { return x[1]; });
-    var h = (ob.length ? '<h2>' + esc(TX.comandes) + ' (' + ob.length + ')</h2><div class="files">' + ob.join('') + '</div>' : '') + (tr.length ? '<h2>' + esc(TX.treballs) + ' (' + tr.length + ')</h2><div class="files">' + tr.join('') + '</div>' : '');
+    var h = (ob.length ? '<h2>' + esc(TX.comandes) + ' (' + no + ')</h2><div class="files">' + ob.join('') + '</div>' : '') + (tr.length ? '<h2>' + esc(TX.treballs) + ' (' + tr.length + ')</h2><div class="files">' + tr.join('') + '</div>' : '');
     if (!h) h = '<div class="buit">✔ ' + esc(TX.cap) + '</div>';
     if (fe.length + tf.length) h += '<button type="button" class="mes" id="mes">' + (veureFets ? '▲ ' : '▼ ') + esc(TX.fets) + ' (' + (fe.length + tf.length) + ')</button>' + (veureFets ? '<div class="files">' + fe.reverse().join('') + tf.join('') + '</div>' : '');
     if (h !== txt) { txt = h; $('ll').innerHTML = h; }
@@ -237,8 +237,8 @@ if ($entra): ?>
   $('ll').onclick = function (ev) {
     var b = ev.target.closest('button'); if (!b || b.disabled) return;
     if (b.id === 'mes') { veureFets = !veureFets; pinta(); return; }
-    // una línia de comanda: per fer → en marxa → feta → (per error) un altre cop per fer
-    if (b.getAttribute('data-com')) { envia({a: 'com', ids: b.getAttribute('data-com'), e: {P: 'E', E: 'F', F: 'P'}[b.getAttribute('data-e')]}, avisa); return; }
+    // una línia de comanda: vermella (per fer) → verda (feta) → si ha estat per error, un altre cop per fer (2.614, l'usuari: «se clicará para decir que ya está, de rojo pasa a verde»)
+    if (b.getAttribute('data-com')) { envia({a: 'com', ids: b.getAttribute('data-com'), e: b.getAttribute('data-e') === 'F' ? 'P' : 'F'}, avisa); return; }
     if (b.getAttribute('data-tot')) { envia({a: 'com', ids: b.getAttribute('data-tot'), e: 'F'}, avisa); return; }
     var k = b.getAttribute('data-k'); if (!k) return; cur = {k: k, x: D[k][+b.getAttribute('data-i')]};
     $('fT').textContent = cur.x.n; $('fI').textContent = cur.x.ins; $('fI').hidden = !cur.x.ins; $('fE').textContent = cur.x.e === 'E' ? '▶ ' + TX.marxa + ': ' + cur.x.qui + ' ' + cur.x.qh : ''; $('fTem').hidden = !cur.x.tem; $('tem').value = ''; $('com').value = ''; if (clau) clau.value = '';

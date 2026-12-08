@@ -433,6 +433,8 @@ if ($a === 'feina') {
     } catch (Throwable $e) { error_log('tpvweb feina: ' . $e->getMessage()); }
     json_out(['act' => 0]);
 }
+/** El que hi ha en un tiquet aparcat: [article => quantitat]. */
+function parking_quant(int $z, int $doc): array { $o = []; foreach (q('SELECT tpv_art a, SUM(tpv_can) n FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? GROUP BY tpv_art', [$z, $doc]) as $r) $o[(int)$r['a']] = (float)$r['n']; return $o; }
 if ($a === 'parking') {
     $taules = [];
     try { if (($B = feina_base()) !== '') { $np = [];
@@ -465,6 +467,7 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $imp = round($can * $pre, 2); $tot += $imp; $ls[] = [$art, $can, $pre, $imp, max(1, (int)($l['tar'] ?? 1))];
     }
     $tot = round($tot, 2); $tarT = (string)max(1, (int)($in['tarifa'] ?? 1));
+    $jaP = !empty($in['parcial']) && !empty($in['reemplaza']['doc']) ? parking_quant((int)($in['reemplaza']['z'] ?? 0), (int)$in['reemplaza']['doc']) : [];   // 4.36
     $hms = date('H:i:s'); $tur = 1; foreach (q('SELECT g_cod, g_hori, g_horf FROM t49turno ORDER BY g_cod') as $t) if ($hms >= $t['g_hori'] && $hms <= $t['g_horf']) $tur = (int)$t['g_cod'];
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
@@ -482,6 +485,8 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $env = 0; $feErr = 0;   // el tiquet ja està aparcat: si l'enviament falla, només s'avisa
             try { $tie = (int)($_SESSION['tienda_cod'] ?? 0); $fei = array_filter((array)($in['feina'] ?? []), 'is_array');
                 if (($B = feina_base()) !== '' && tb_com_actiu($B, $tie)) {
+                    // 4.36: cobrament parcial: el que queda aparcat i encara no s'havia demanat es prepara ara, com el que es cobra
+                    if (!empty($in['parcial'])) $fei = tb_com_auto($B, $tie, array_map(fn($k, $x) => ['art' => (int)$x[0]['art_cod'], 'can' => $x[1], 'nota' => is_string($in['prep'][$k]['n'] ?? null) ? $in['prep'][$k]['n'] : ''], array_keys($ls), $ls), $jaP);
                     $qa = []; $na = []; foreach ($ls as $x) { $ka = (int)$x[0]['art_cod']; $qa[$ka] = round(($qa[$ka] ?? 0) + $x[1], 3); $na[$ka] = trim((string)$x[0]['art_des']); }
                     $env = tb_com_aparca($B, $tie, $z, $doc, !empty($in['reemplaza']['doc']) ? [(int)($in['reemplaza']['z'] ?? 0), (int)$in['reemplaza']['doc']] : null, $qa, $na,
                         $fei, (string)($in['taula'] ?? ''), trim((string)$caj['g_des']), !empty($in['parcial']));
@@ -972,6 +977,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     require_once __DIR__ . '/inc/vf_caixa.php';   // 4.19: VeriFactu (apagat)
     try { $vfT = vfc_ences(); } catch (Throwable $e) { error_log('tpvweb verifactu: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? err_msg($e) : $e->getMessage()], 500); }
     require_once __DIR__ . '/inc/prep_fab.php'; $prepF = prepfab_arts();   // 4.35
+    $jaC = $park ? parking_quant($park['z'], $park['doc']) : [];   // 4.36: el que ja era al tiquet aparcat ja es va decidir si s'enviava
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         if ($uuid !== '' && $try > 0) tic_uuid_ja($uuid);   // dues peticions del mateix tiquet alhora: l'altra ja l'ha gravat
@@ -1010,9 +1016,16 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
             vfc_registra($vfT, $z, $doc, $fec, $lineas, $sinImp ? 0.0 : $tot);
             $pdo->commit();
+            // 4.36: el que es cobra i s'ha de preparar (cafeteria, cuina...) surt a l'aparell. Ni encàrrecs, ni devolucions, ni tiquets fets sense connexió. Mai no para la venda
+            $feErr = 0;
+            if (!$enc && !$dev && !$off) { try { if (($B = feina_base()) !== '') {
+                $tieF = (int)($_SESSION['tienda_cod'] ?? 0); $lsF = []; $noF = [];
+                foreach ($lineas as $k => $x) { $ka = (int)$x[0]['art_cod']; $pk = is_array($in['prep'][$k] ?? null) ? $in['prep'][$k] : []; $lsF[] = ['art' => $ka, 'can' => $x[1], 'nota' => is_string($pk['n'] ?? null) ? $pk['n'] : '']; $noF[$ka] = trim((string)$x[0]['art_des']); $jaC[$ka] = ($jaC[$ka] ?? 0) + max(0.0, (float)($pk['ja'] ?? 0)); }
+                if ($envF = tb_com_auto($B, $tieF, $lsF, $jaC)) tb_com_cobrat($B, $tieF, $z, $doc, $envF, $noF, $park ? tb_com_tiquet($B, $tieF, $park['z'], $park['doc'])['taula'] : '', $nom);
+            } } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina cobrar: ' . $e->getMessage()); } }
             if ($park && ($B = feina_base()) !== '') tb_com_tanca($B, (int)($_SESSION['tienda_cod'] ?? 0), $park['z'], $park['doc'], false);   // 4.33: el que falta per preparar es queda a la llista
             prepfab_venda(array_map(fn($l) => (int)$l[0]['art_cod'], $lineas), $z, $fec);   // 4.35: la fabricació del dia de la botiga (cafès, entrepans...)
-            json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev ? round(-$tot, 2) : 0]);
+            json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev ? round(-$tot, 2) : 0, 'feErr' => $feErr]);
         } catch (PDOException $e) {
             $pdo->rollBack();
             if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo grabar: ' . err_msg($e)], 500);

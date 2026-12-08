@@ -1025,13 +1025,16 @@ $('parcOk').onclick = async () => {
   const si = parcU.filter(u => u.ok), no = parcU.filter(u => !u.ok);
   if (!si.length) { $('parcErr').textContent = 'Marca al menos una línea.'; return; }
   const junta = us => { const m = new Map(); us.forEach(u => { const k = u.l.art + '|' + u.l.pre + '|' + u.l.tar + '|' + u.l.man; const x = m.get(k); if (x) x.can = r2(x.can + u.can); else m.set(k, {...u.l, can: u.can}); }); return [...m.values()]; };
+  const jaQ = {...(parkRef && parkEnv && parkEnv.qt || {})};   // 4.36: el que ja era al tiquet aparcat; primer compta per al que queda aparcat i la resta és del que es cobra
   if (no.length) {
     if (encRef) { $('parcErr').textContent = 'Un encargo se cobra entero.'; return; }
-    const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, parcial: 1, taula: parkRef && parkEnv ? parkEnv.taula : '', lineas: junta(no).map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
+    const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, parcial: 1, taula: parkRef && parkEnv ? parkEnv.taula : '', prep: junta(no).map(l => ({n: l.nota || ''})), lineas: junta(no).map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
     if (j.error) { $('parcErr').textContent = j.error; return; }
     parkRef = null; refrescaParking(); toast('Lo restante queda aparcado (nº ' + j.doc + ', ' + es(j.total) + ' €)');
   }
-  lines = junta(si); sel = lines.length - 1; buf = ''; pintaTicket(); shut('mParc');
+  lines = junta(si);
+  if (no.length) { no.forEach(u => { jaQ[u.l.art] = (+jaQ[u.l.art] || 0) - u.can; }); lines.forEach(l => { const d = Math.min(l.can, Math.max(0, +jaQ[l.art] || 0)); l.ja = d; jaQ[l.art] = (+jaQ[l.art] || 0) - d; }); }
+  sel = lines.length - 1; buf = ''; pintaTicket(); shut('mParc');
   if (no.length) setTimeout(() => $('btnTotal').click(), 100);
 };
 
@@ -1961,7 +1964,7 @@ $('parkList').onclick = async e => {
   const j = await (await fetch('api.php?a=parking_ver&z=' + b.dataset.z + '&doc=' + b.dataset.d)).json();
   if (j.error) { listaParking(j.error); return; }
   setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
-  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = ''; parkRef = {z: +b.dataset.z, doc: +b.dataset.d}; parkEnv = {taula: j.taula || '', env: j.env || {}};
+  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = ''; parkRef = {z: +b.dataset.z, doc: +b.dataset.d}; parkEnv = {taula: j.taula || '', env: j.env || {}, qt: {}}; lines.forEach(l => { parkEnv.qt[l.art] = (parkEnv.qt[l.art] || 0) + l.can; });
   pintaTicket(); shut('mPark'); toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
 };
 
@@ -2459,6 +2462,7 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   const sig = JSON.stringify([body.cliente, body.tarifa, body.cobro, body.parking, body.enc, body.lineas, body.devol || null]);   // l'efectiu entregat no compta: és el mateix tiquet
   if (!ticUuid || ticUuid.sig !== sig) ticUuid = {sig, id: nouUuid()};
   body.uuid = ticUuid.id;
+  body.prep = lines.map(l => ({n: l.nota || '', ja: l.ja || 0}));   // 4.36: per a la tauleta de cafeteria o cuina (fora de sig: no canvia el tiquet)
   // ja sense connexió: s'espera poc (si el servidor no contesta en 4 s, es guarda a la caixa)
   let resp; try { resp = await fetchT('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)}, senseXarxa ? 4000 : 20000); }
   catch (e) {
@@ -2481,6 +2485,7 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   if (!r.tornat) visorFi(+r.pagar, cobro === null ? +r.cambio : 0, cobro === null ? r2(+efectivo || 0) : null);
   netejaTicket();
   toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? ' · DEVOLUCIÓ: TORNAR ' + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);
+  if (r.feErr) avis('El ticket está cobrado (nº ' + r.doc + '), pero NO se ha podido enviar a preparar. Avisa de palabra.');
   seguentDependenta();
   if (cuaLlegeix().length) enviaCua();   // si n'hi ha de guardats sense connexió, ara que hi ha connexió
   return '';

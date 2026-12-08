@@ -566,7 +566,7 @@ document.querySelectorAll('.treuap').forEach(function (b) { b.addEventListener('
      <?= f_chk('em_tser', 'Terminal mare (servidor)', $f) ?><?= f_chk('em_rcie', 'Sense tancament de caixa (1 Z)', $f) ?></span></div>
      <div class="fila tria" id="cmon"><b><?= h(t('Comandes que rep')) ?></b><?php $mpF = $err ? array_map('intval', (array)($_POST['mp'] ?? [])) : ($monF ? (tb_pos($f['em_fpos'] ?? '') ?: array_keys($PREP)) : []);
        foreach ($PREP as $k => $v) echo '<label><input type="checkbox" name="mp[]" value="' . $k . '"' . (in_array($k, $mpF, true) ? ' checked' : '') . '> ' . h($v) . '</label>'; ?></div>
-     <p class="mut" id="cmonp"><?= h(t('Monitor: no ven. Ensenya el que la Caixa d\'aquesta botiga envia a preparar en aparcar un tiquet, per ordre d\'arribada. A la fitxa de cada article (Dades Caixa › Demanar a) es diu on va.')) ?></p>
+     <p class="mut" id="cmonp"><?= h(t('Monitor: no ven. Ensenya el que la Caixa d\'aquesta botiga envia a preparar en cobrar o aparcar un tiquet, per ordre d\'arribada. A la fitxa de cada article (Dades Caixa › Demanar a) es diu on va.')) ?></p>
     <p class="mut" id="cvenp"><?= h(t('Caixa de botiga: el «Terminal a la botiga» és el número que queda a cada línia de tiquet. Els terminals amb el mateix calaix comparteixen la Z. Cada botiga té un sol terminal mare. «Totes les botigues»: entra a la caixa de qualsevol botiga amb aquest número (que cap botiga no pot tenir), sense ser mai el mare.')) ?></p></div>
     <?php // 2.608 (l'usuari: «eso lo decidiremos en el momento que abrimos el terminal, para qué servirá»)
       $fq = trim((string)($f['em_fque'] ?? '')) ?: 'CTA'; $fm = ($f['em_fmode'] ?? '') === 'M' ? 'M' : 'P'; $fl = (int)($f['em_flloc'] ?? 0); ?>

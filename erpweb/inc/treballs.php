@@ -146,6 +146,26 @@ function tb_com_aparca(string $B, int $tie, int $z, int $doc, ?array $vell, arra
         ex("INSERT INTO {$B}treball_com (tie, z, doc, lot, taula, art, des, can, creat, estat) VALUES (?,?,?,?,?,0,'',0,?,'A')", [$tie, $z, $doc, $lot, $taula, $ara]);
     return $n;
 }
+/** Caixa 4.36 (08/12/2026, l'usuari: «cuando acabamos, el ticket cobrado se pone en cafetería… cuando clicas total»): el que s'ha de preparar d'unes línies sense
+ *  que ningú ho triï: cada article va al lloc de la seva fitxa (art_prep), si algun aparell de la botiga el rep. $ls = [['art','can','nota']],
+ *  $ja = [article => quantitat] que ja es va decidir en aparcar (enviada o no): no es torna a enviar. Torna línies com les de tb_com_aparca. */
+function tb_com_auto(string $B, int $tie, array $ls, array $ja = []): array {
+    if (!$ls || !tb_com_actiu($B, $tie)) return []; tb_taules($B);
+    $llocs = tb_com_llocs($B, $tie); $pos = []; $o = [];
+    foreach (q("SELECT art_cod, art_prep FROM {$B}articles WHERE art_prep > 0 AND art_cod IN (" . implode(',', array_map(fn($l) => (int)$l['art'], $ls)) . ')') as $r) if (isset($llocs[(int)$r['art_prep']])) $pos[(int)$r['art_cod']] = (int)$r['art_prep'];
+    foreach ($ls as $l) {
+        $a = (int)$l['art']; $can = (float)$l['can']; if ($can <= 0) continue;
+        $d = min($can, max(0.0, (float)($ja[$a] ?? 0))); if ($d > 0) $ja[$a] -= $d; $can = round($can - $d, 3);
+        if ($can > 0 && isset($pos[$a])) $o[] = ['art' => $a, 'can' => $can, 'nota' => (string)($l['nota'] ?? ''), 'pos' => $pos[$a]];
+    }
+    return $o;
+}
+/** Envia a l'aparell les línies $env (tb_com_auto) del tiquet ja cobrat $z/$doc. viu = 0: no és cap tiquet aparcat. */
+function tb_com_cobrat(string $B, int $tie, int $z, int $doc, array $env, array $noms, string $taula, string $caixer): void {
+    $lot = bin2hex(random_bytes(6)); $ara = date('Y-m-d H:i:s');
+    foreach ($env as $l) ex("INSERT INTO {$B}treball_com (tie, z, doc, viu, lot, taula, art, des, can, nota, caixer, creat, pos) VALUES (?,?,?,0,?,?,?,?,?,?,?,?,?)",
+        [$tie, $z, $doc, $lot, $taula !== '' ? mb_substr($taula, 0, 12) : null, $l['art'], mb_substr((string)($noms[$l['art']] ?? ''), 0, 40), $l['can'], mb_substr(trim($l['nota']), 0, 160) ?: null, mb_substr($caixer, 0, 40), $ara, $l['pos']]);
+}
 /** El tiquet aparcat s'ha cobrat (el que falta per preparar continua) o s'ha eliminat ($anula: el que no s'havia començat s'anul·la). Mai no para la Caixa. */
 function tb_com_tanca(string $B, int $tie, int $z, int $doc, bool $anula): void {
     try {
@@ -165,6 +185,7 @@ function tb_com_llista(int $lloc, array $pos = []): array {
         $o[$k] ??= ['lot' => $k, 'taula' => (string)$r['taula'], 'tic' => (int)$r['doc'], 'tie' => (int)$r['tie'], 'h' => substr((string)$r['creat'], 11, 5), 'min' => max(0, intdiv(time() - strtotime((string)$r['creat']), 60)), 'de' => (string)$r['caixer'], 'obert' => 0, 'nou' => 0, 'fi' => '', 'ls' => []];
         if (in_array($r['estat'], ['P', 'E'], true)) $o[$k]['obert'] = 1;
         if ($r['estat'] === 'A' && strtotime((string)$r['fi']) > time() - 600) $o[$k]['nou'] = 1;   // anul·lada fa menys de 10 minuts: que es vegi ratllada
+        if ($r['estat'] === 'F' && strtotime((string)$r['fi']) > time() - 60) $o[$k]['nou'] = 1;   // 2.614: acabada de fer, un minut en verd (si s'ha tocat per error, es torna a tocar)
         $o[$k]['fi'] = max($o[$k]['fi'], (string)$r['fi']);
         $o[$k]['ls'][] = ['id' => (int)$r['id'], 'can' => (float)$r['can'], 'd' => trim((string)$r['des']), 'nota' => (string)$r['nota'], 'e' => (string)$r['estat'], 'p' => $np[(int)($r['pos'] ?? 0)] ?? ''];
     }

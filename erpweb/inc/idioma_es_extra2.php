@@ -1748,7 +1748,7 @@ return [
     'sortirà quan l\'aparell entri' => 'saldrá cuando el aparato entre',
     'Monitor de cuina: tria la botiga.' => 'Monitor de cocina: elige la tienda.',
     'Monitor de cuina: marca quines comandes rep (cuina, cafeteria...).' => 'Monitor de cocina: marca qué pedidos recibe (cocina, cafetería...).',
-    'Monitor: no ven. Ensenya el que la Caixa d\'aquesta botiga envia a preparar en aparcar un tiquet, per ordre d\'arribada. A la fitxa de cada article (Dades Caixa › Demanar a) es diu on va.' => 'Monitor: no vende. Enseña lo que la Caja de esta tienda envía a preparar al aparcar un ticket, por orden de llegada. En la ficha de cada artículo (Datos Caja › Pedir en) se dice adónde va.',
+    'Monitor: no ven. Ensenya el que la Caixa d\'aquesta botiga envia a preparar en cobrar o aparcar un tiquet, per ordre d\'arribada. A la fitxa de cada article (Dades Caixa › Demanar a) es diu on va.' => 'Monitor: no vende. Enseña lo que la Caja de esta tienda envía a preparar al cobrar o aparcar un ticket, por orden de llegada. En la ficha de cada artículo (Datos Caja › Pedir en) se dice adónde va.',
     // 2.613
     'Es prepara a la botiga' => 'Se prepara en la tienda',
     'En cobrar-lo, les matèries de la seva fórmula es resten del magatzem de la botiga (una fabricació per dia).' => 'Al cobrarlo, las materias de su fórmula se restan del almacén de la tienda (una fabricación por día).',
