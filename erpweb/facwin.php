@@ -434,7 +434,7 @@ if ($api) {
                         $nou = []; foreach ($falten as $fl) { $k = fw_clau($fl, $pk); if ($k !== null) $nou[$k] = true; }
                         foreach ($bons as $fl) {
                             $k = fw_clau($fl, $pk); if ($k === null || isset($nou[$k])) continue;   // les noves ja han entrat
-                            $set = array_values(array_diff(array_keys($fl), $pk)); if (!$set) continue;
+                            $set = array_values(array_diff(array_keys($fl), $pk, FW_NO_MATXACAR[$q] ?? [])); if (!$set) continue;
                             $pp = []; foreach ($set as $c) $pp[] = $fl[$c] ?? null; foreach ($pk as $c) $pp[] = $fl[$c];
                             $actualitzades += ex("UPDATE `$q` SET " . implode(', ', array_map(fn($c) => "`$c` = ?", $set)) . ' WHERE ' . implode(' AND ', array_map(fn($c) => "`$c` = ?", $pk)), $pp);
                         }
@@ -833,7 +833,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
         + '<div class="botons" style="flex-wrap:wrap"><button type="button" data-v="0">✚ ' + esc(<?= json_encode(t('Només dades noves'), JSON_UNESCAPED_UNICODE) ?>) + '</button>'
         + '<button type="button" data-v="1" style="background:#ffd6d1;color:#000;border:2px solid #b3261e">⟳ ' + esc(<?= json_encode(t('Matxacar (posar les del paquet)'), JSON_UNESCAPED_UNICODE) ?>) + '</button>'
         + '<button type="button" class="sec" data-v="x">' + esc(<?= json_encode(t('Cancel·lar'), JSON_UNESCAPED_UNICODE) ?>) + '</button></div>'
-        + '<p class="mut" style="font-size:13px">' + esc(<?= json_encode(t('El diari (apunts) no es matxaca: entren els nous, i els canviats es trien un per un.'), JSON_UNESCAPED_UNICODE) ?>) + '</p>';
+        + '<p class="mut" style="font-size:13px">' + esc(<?= json_encode(t('El diari (apunts) no es matxaca: entren els nous, i els canviats es trien un per un.'), JSON_UNESCAPED_UNICODE) ?>) + '<br>' + esc(<?= json_encode(t('Dels treballadors no es canvien ni la contrasenya ni els permisos.'), JSON_UNESCAPED_UNICODE) ?>) + '</p>';
       var fi = function (v) { d.close(); d.remove(); ok(v); };
       d.addEventListener('click', function (e) { var b = e.target.closest('button[data-v]'); if (b) fi(b.dataset.v === 'x' ? null : b.dataset.v === '1'); });
       d.addEventListener('cancel', function (e) { e.preventDefault(); fi(null); });

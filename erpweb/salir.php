@@ -70,7 +70,16 @@ body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4e
   function pinta() { v.textContent = c.replace(/./g, '●'); h.value = c; }
   document.getElementById('tec').addEventListener('click', function (e) { var b = e.target.closest('button[data-k]'); if (!b) return; var k = b.dataset.k;
     if (k === 'X') c = c.slice(0, -1); else if (k === 'C') c = ''; else if (c.length < 40) c += k; pinta(); });
-  document.addEventListener('keydown', function (e) { if (e.target.tagName === 'SELECT') return; if (/^\d$/.test(e.key)) { c += e.key; pinta(); } else if (e.key === 'Backspace') { c = c.slice(0, -1); pinta(); } });
+  // 2.593 (08/12/2026, l'usuari: «con mi código me dice clave incorrecta»): Intro tornava a prémer l'última xifra tocada (una de més) i no enviava.
+  // Ara Intro = Sortir, el teclat de la pantalla no es queda el focus, i amb el desplegable actiu les xifres també van a la Clau
+  document.getElementById('tec').addEventListener('mousedown', function (e) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    var sel = e.target.tagName === 'SELECT', bot = e.target.closest && e.target.closest('.peu');
+    if (e.key === 'Enter') { if (bot || (sel && !c)) return; e.preventDefault(); if (c && !e.repeat) document.querySelector('#sor .peu button').click(); }
+    else if (/^\d$/.test(e.key) || (!sel && /^[!-~]$/.test(e.key))) { e.preventDefault(); if (c.length < 40) c += e.key; pinta(); }   // lletres: la llave mestra
+    else if (e.key === 'Backspace') { e.preventDefault(); c = c.slice(0, -1); pinta(); }
+  });
   // dins del marc de l'Oficina: la pantalla de sortir ocupa tota la finestra
   try { if (window.top !== window) { try { window.top.__deixaSortir(); } catch (x) {} window.top.location.replace(location.href); } } catch (e) {}
 })();

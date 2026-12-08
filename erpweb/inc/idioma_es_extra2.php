@@ -1486,4 +1486,5 @@ return [
     'Llistat Previsió Botigues' => 'Listado Previsión Tiendas',
     'Previsió Oficina' => 'Previsión Oficina',
     'Proposta de previsió' => 'Propuesta de previsión',
+    'Dels treballadors no es canvien ni la contrasenya ni els permisos.' => 'De los trabajadores no se cambian ni la contraseña ni los permisos.',
 ];
