@@ -1418,4 +1418,18 @@ return [
     'Les dades no es toquen: només canvia el número. Les fotos i els PDF antics de la carpeta del servidor no es mouen.' => 'Los datos no se tocan: solo cambia el número. Las fotos y los PDF antiguos de la carpeta del servidor no se mueven.',
     'El número d\'empresa ha de ser de l\'1 al 999.' => 'El número de empresa tiene que ser del 1 al 999.',
     'Ja hi ha una empresa amb aquest número.' => 'Ya hay una empresa con ese número.',
+    // 2.589: FACWIN, apunts canviats
+    'apunts amb el mateix número i dades diferents' => 'apuntes con el mismo número y datos diferentes',
+    'Apunts amb el mateix número i dades diferents' => 'Apuntes con el mismo número y datos diferentes',
+    'Aquests apunts de FACWIN tenen un número que ja hi és, però les dades no són iguals. Mira\'ls i tria què se\'n fa.' => 'Estos apuntes de FACWIN tienen un número que ya existe, pero los datos no son iguales. Míralos y elige qué se hace.',
+    'A fleca360 ara' => 'En fleca360 ahora',
+    'A FACWIN' => 'En FACWIN',
+    'Canviar-lo pel de FACWIN' => 'Cambiarlo por el de FACWIN',
+    'És un altre apunt: entrar-lo amb número nou' => 'Es otro apunte: entrarlo con número nuevo',
+    'Deixar-lo com està' => 'Dejarlo como está',
+    'Falta triar:' => 'Falta elegir:',
+    'Deixar com estan els que no he triat' => 'Dejar como están los que no he elegido',
+    'Apunts canviats' => 'Apuntes cambiados',
+    'Apunts amb número nou' => 'Apuntes con número nuevo',
+    'El diari (apunts) no es matxaca: entren els nous, i els canviats es trien un per un.' => 'El diario (apuntes) no se machaca: entran los nuevos, y los cambiados se eligen uno por uno.',
 ];
