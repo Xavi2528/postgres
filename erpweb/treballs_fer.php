@@ -130,7 +130,7 @@ if ($jsonP) {
 }
 $trebs = []; if (!$JO) { try { $trebs = q('SELECT g_cod, g_des FROM trabajo WHERE g_baja IS NULL OR g_baja > CURDATE() ORDER BY g_des'); } catch (Throwable $e) { $err = motivo_bd($e); } }
 $entra = $PERS && !$JO; $jo = $dins ? (int)($_SESSION['treb'] ?? 0) : 0;
-$TX = []; foreach (['taula' => 'Taula nº', 'curs' => 'Tiquet en curs', 'capant' => 'Avui encara no hi ha cap tiquet acabat.', 'torna' => 'Tornar a fer', 'min' => 'min', 'totfet' => 'Tot fet', 'anul' => 'ANUL·LAT', 'tard' => 'TARD', 'urg' => 'URGENT', 'marxa' => 'En marxa', 'fets' => 'Fets', 'no' => 'No s\'ha pogut fer', 'per' => 'Per a',
+$TX = []; foreach (['taula' => 'Taula nº', 'curs' => 'T en curs', 'capant' => 'Avui encara no hi ha cap tiquet acabat.', 'torna' => 'Tornar a fer', 'min' => 'min', 'totfet' => 'Tot fet', 'anul' => 'ANUL·LAT', 'tard' => 'TARD', 'urg' => 'URGENT', 'marxa' => 'En marxa', 'fets' => 'Fets', 'no' => 'No s\'ha pogut fer', 'per' => 'Per a',
     'cap' => 'No hi ha res per fer.', 'comandes' => 'Comandes', 'treballs' => 'Treballs', 'xarxa' => 'SENSE CONNEXIÓ: la llista no està al dia', 'com' => 'Escriu al comentari per què no s\'ha pogut fer.', 'err' => 'Sense connexió: no s\'ha desat. Torna-ho a provar.'] as $k => $v) $TX[$k] = t($v);
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?> · fleca360</title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2">
@@ -209,11 +209,12 @@ if ($entra): ?>
   $('so').onclick = function () { so = !so; try { localStorage.setItem('tf_so', so ? '1' : '0'); } catch (e) {} obreSo(); pintaSo(); sona(); }; pintaSo();
   document.addEventListener('click', obreSo, true);
   // ---- pintar ----
+  // 2.620 (l'usuari: «estás enviando la dependienta»): la dependenta no hi surt, només qui ho demana
   // 2.619 (l'usuari: «el nombre al lado del ticket 19; con T es suficiente»): T 19 MARIA. Sense nom, la taula; encara sense cobrar, només T
   function titol(c, tau) { var n = c.nom ? esc(c.nom) : tau && c.taula ? esc(TX.taula) + ' ' + esc(c.taula) : ''; return c.tic ? 'T ' + c.tic + (n ? ' ' + n : '') : n ? 'T ' + n : esc(TX.curs); }
   function comanda(c) {
     var col = c.obert ? 'ver' : 'vrd', ids = c.ls.filter(function (l) { return l.e === 'P' || l.e === 'E'; }).map(function (l) { return l.id; });
-    return '<div class="t ' + col + '"><div class="tc"><span class="tau">' + titol(c, true) + '</span><span class="mi">' + (c.obert ? c.min + ' ' + esc(TX.min) : '✔') + '</span></div><div style="padding:2px 10px"><small>' + esc(c.h) + ' · ' + esc(c.de) + (c.nom && c.taula ? ' · ' + esc(TX.taula) + ' ' + esc(c.taula) : '') + '' + (c.lloc ? ' · ' + esc(c.lloc) : '') + '</small></div>'
+    return '<div class="t ' + col + '"><div class="tc"><span class="tau">' + titol(c, true) + '</span><span class="mi">' + (c.obert ? c.min + ' ' + esc(TX.min) : '✔') + '</span></div><div style="padding:2px 10px"><small>' + esc(c.h) + (c.nom && c.taula ? ' · ' + esc(TX.taula) + ' ' + esc(c.taula) : '') + '' + (c.lloc ? ' · ' + esc(c.lloc) : '') + '</small></div>'
       + c.ls.map(function (l) { return '<button type="button" class="l e' + l.e + '" data-com="' + l.id + '" data-e="' + l.e + '"' + (l.e === 'A' ? ' disabled' : '') + '><span class="q">' + String(l.can).replace('.', ',') + '</span><span class="d"><span>' + esc(l.d) + '</span>' + (l.nota ? '<span class="nt">✎ ' + esc(l.nota) + '</span>' : '') + (l.p ? '<small class="ps">' + esc(l.p) + '</small>' : '') + '</span><span class="m">' + ({P: '', E: '▶', F: '✔', A: '<small>' + esc(TX.anul) + '</small>'}[l.e]) + '</span></button>'; }).join('')
       + (ids.length ? '<button type="button" class="tf" data-tot="' + ids.join(',') + '">✔ ' + esc(TX.totfet) + '</button>' : '') + '</div>';
   }

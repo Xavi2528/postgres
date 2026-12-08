@@ -1755,7 +1755,7 @@ return [
     'Falta la Fórmula Base (pestanya General): sense fórmula no es resta res.' => 'Falta la Fórmula Base (pestaña General): sin fórmula no se resta nada.',
     'Botigues sense magatzem a la fitxa, on no es resta res:' => 'Tiendas sin almacén en la ficha, donde no se resta nada:',
     // 2.615
-    'Tiquet en curs' => 'Ticket en curso',
+    'T en curs' => 'T en curso',
     'Treure pantalla completa' => 'Quitar pantalla completa',
     // 2.616
     'Tiquets anteriors' => 'Tickets anteriores',
