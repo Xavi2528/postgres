@@ -5,9 +5,9 @@
 //   trabajo.g_incid  1 verd / 0 vermell; NULL (encara no s'ha tocat) = verd si pot entrar a Empresa › Treballadors (on ja les veia)
 //   incid_treb.per   codis dels treballadors a qui va («3,7»); buit = tots els que les tenen en verd · de = qui l'ha feta (0 = llave mestra)
 //   incid_llegit     qui l'ha llegida i fins a quina resposta (ures): una resposta nova d'un altre la torna a fer parpellejar
-//   incid_resp       les respostes
+//   incid_resp       les respostes · per = enviada a aquests treballadors (2.607): només els parpelleja a ells
 //   incid_hist       traçabilitat (l'usuari: «saber qui ho ha llegit i on ho ha llegit»): cada cosa que s'hi fa, amb qui, on (lloc i terminal) i quan:
-//                    C creada · L llegida · R contestada · T resolta · A anul·lada. Només s'hi afegeix.
+//                    C creada · L llegida · R contestada · E enviada a un altre · T resolta · A anul·lada. Només s'hi afegeix.
 // Una incidència per a algú concret li surt SEMPRE (encara que el tingui en vermell), i a qui l'ha feta, les respostes.
 // El fan servir l'Oficina i l'Obrador (incid_api.php) i la Caixa (tpvweb/api.php?a=incid). Només necessita q(), q1() i ex().
 // $B = base de l'empresa amb punt («`emp`.»), o '' des de l'Oficina.
@@ -21,7 +21,7 @@ function incid_sql_verd(string $a): string {
 /** Taules i columnes. Fora de cap transacció (CREATE i ALTER fan commit). */
 function incid_taules(string $B = ''): void {
     static $fet = []; if (isset($fet[$B])) return; $fet[$B] = true;
-    try { q("SELECT per, de, estat, conc FROM {$B}incid_treb LIMIT 1"); q("SELECT ures FROM {$B}incid_llegit LIMIT 1"); q("SELECT lloc FROM {$B}incid_resp LIMIT 1"); q("SELECT acc FROM {$B}incid_hist LIMIT 1"); q("SELECT g_incid FROM {$B}trabajo LIMIT 1"); return; } catch (Throwable $e) {}
+    try { q("SELECT per, de, estat, conc FROM {$B}incid_treb LIMIT 1"); q("SELECT ures FROM {$B}incid_llegit LIMIT 1"); q("SELECT lloc, per FROM {$B}incid_resp LIMIT 1"); q("SELECT acc FROM {$B}incid_hist LIMIT 1"); q("SELECT g_incid FROM {$B}trabajo LIMIT 1"); return; } catch (Throwable $e) {}
     foreach (["CREATE TABLE IF NOT EXISTS {$B}incid_treb (id INT NOT NULL AUTO_INCREMENT, conc VARCHAR(4) NULL, tip VARCHAR(4) NOT NULL, cod INT NULL, nom VARCHAR(80) NULL,
                data_ini DATE NULL, data_fi DATE NULL, descr TEXT NULL, creat DATETIME NULL, usuari VARCHAR(40) NULL, cjor INT NULL, estat CHAR(1) NULL, tancat DATETIME NULL,
                PRIMARY KEY (id), KEY (data_fi)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -29,8 +29,9 @@ function incid_taules(string $B = ''): void {
                ADD COLUMN IF NOT EXISTS per VARCHAR(2000) NULL, ADD COLUMN IF NOT EXISTS de INT NULL",
               "CREATE TABLE IF NOT EXISTS {$B}incid_llegit (inc INT NOT NULL, treb INT NOT NULL, nom VARCHAR(60) NULL, llegit DATETIME NULL, lloc VARCHAR(100) NULL, ures INT NOT NULL DEFAULT 0,
                PRIMARY KEY (inc, treb)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-              "CREATE TABLE IF NOT EXISTS {$B}incid_resp (id INT NOT NULL AUTO_INCREMENT, inc INT NOT NULL, treb INT NOT NULL, nom VARCHAR(60) NULL, lloc VARCHAR(100) NULL, data DATETIME NULL, txt TEXT NULL,
+              "CREATE TABLE IF NOT EXISTS {$B}incid_resp (id INT NOT NULL AUTO_INCREMENT, inc INT NOT NULL, treb INT NOT NULL, nom VARCHAR(60) NULL, lloc VARCHAR(100) NULL, data DATETIME NULL, txt TEXT NULL, per VARCHAR(2000) NULL,
                PRIMARY KEY (id), KEY (inc)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+              "ALTER TABLE {$B}incid_resp ADD COLUMN IF NOT EXISTS per VARCHAR(2000) NULL",
               "CREATE TABLE IF NOT EXISTS {$B}incid_hist (id INT NOT NULL AUTO_INCREMENT, inc INT NOT NULL, treb INT NOT NULL, nom VARCHAR(60) NULL, lloc VARCHAR(100) NULL, data DATETIME NULL, acc CHAR(1) NOT NULL,
                PRIMARY KEY (id), KEY (inc)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
               "ALTER TABLE {$B}trabajo ADD COLUMN IF NOT EXISTS g_incid TINYINT NULL"] as $s)
@@ -54,12 +55,12 @@ function incid_jo(): ?array {
 /** Les incidències actives del treballador $c (o només la $id), les no llegides primer. «no» = sense llegir (o amb una resposta nova). */
 function incid_files(array $c, int $id = 0): array {
     $B = $c['B']; $t = (int)$c['treb']; incid_taules($B);
-    $r = q("SELECT i.*, l.inc li, l.ures, (SELECT MAX(x.id) FROM {$B}incid_resp x WHERE x.inc = i.id) ut, (SELECT MAX(y.id) FROM {$B}incid_resp y WHERE y.inc = i.id AND y.treb <> ?) ua
+    $r = q("SELECT i.*, l.inc li, l.ures, (SELECT MAX(x.id) FROM {$B}incid_resp x WHERE x.inc = i.id) ut, (SELECT MAX(y.id) FROM {$B}incid_resp y WHERE y.inc = i.id AND y.treb <> ? AND (COALESCE(y.per, '') = '' OR FIND_IN_SET(?, y.per))) ua
             FROM {$B}incid_treb i LEFT JOIN {$B}incid_llegit l ON l.inc = i.id AND l.treb = ?
             WHERE (i.data_ini IS NULL OR i.data_ini <= CURDATE())
               AND (((i.data_fi IS NULL OR i.data_fi >= CURDATE()) AND COALESCE(i.estat, '') = '') OR (i.de = ? AND i.estat = 'R' AND i.tancat > DATE_SUB(NOW(), INTERVAL 15 DAY)))
-              AND ((COALESCE(i.per, '') = '' AND 1 = ?) OR FIND_IN_SET(?, i.per) OR i.de = ?)" . ($id ? ' AND i.id = ' . $id : '') . "
-            ORDER BY FIELD(COALESCE(i.conc, ''), 'urg', 'imp', 'avis', 'inf', ''), i.data_ini DESC, i.id DESC LIMIT 300", [$t, $t, $t, incid_verd($t, $B) ? 1 : 0, $t, $t]);
+              AND ((COALESCE(i.per, '') = '' AND 1 = ?) OR FIND_IN_SET(?, i.per) OR i.de = ? OR EXISTS (SELECT 1 FROM {$B}incid_resp z WHERE z.inc = i.id AND FIND_IN_SET(?, z.per)))" . ($id ? ' AND i.id = ' . $id : '') . "
+            ORDER BY FIELD(COALESCE(i.conc, ''), 'urg', 'imp', 'avis', 'inf', ''), i.data_ini DESC, i.id DESC LIMIT 300", [$t, $t, $t, $t, incid_verd($t, $B) ? 1 : 0, $t, $t, $t]);
     $si = []; $no = [];
     foreach ($r as $x) {
         $x['no'] = $x['li'] === null || (int)$x['ua'] > (int)$x['ures'];
@@ -83,21 +84,29 @@ function incid_marca(array $c, int $id, int $ur, bool $apunta = true): void {
     $B = $c['B']; $t = (int)$c['treb']; $ur = max(0, $ur);
     if ($apunta) {
         $v = q1("SELECT ures FROM {$B}incid_llegit WHERE inc = ? AND treb = ?", [$id, $t]);
-        if (!$v || q1("SELECT 1 x FROM {$B}incid_resp WHERE inc = ? AND treb <> ? AND id > ? AND id <= ? LIMIT 1", [$id, $t, (int)$v['ures'], $ur])) incid_apunta($c, $id, 'L');
+        if (!$v || q1("SELECT 1 x FROM {$B}incid_resp WHERE inc = ? AND treb <> ? AND id > ? AND id <= ? AND (COALESCE(per, '') = '' OR FIND_IN_SET(?, per)) LIMIT 1", [$id, $t, (int)$v['ures'], $ur, $t])) incid_apunta($c, $id, 'L');
     }
     ex("INSERT INTO {$B}incid_llegit (inc, treb, nom, llegit, lloc, ures) VALUES (?,?,?,NOW(),?,?) ON DUPLICATE KEY UPDATE llegit = NOW(), nom = VALUES(nom), lloc = VALUES(lloc), ures = GREATEST(ures, VALUES(ures))",
        [$id, $t, mb_substr((string)$c['nom'], 0, 60), incid_on($c), $ur]);
 }
 /** Acabada de fer: queda qui l'ha feta i on, i per a ell ja és llegida. */
 function incid_creada(array $c, int $id): void { incid_apunta($c, $id, 'C'); incid_marca($c, $id, 0, false); }
-function incid_contesta(array $c, int $id, string $txt, string $acc = 'R'): void {
-    ex("INSERT INTO {$c['B']}incid_resp (inc, treb, nom, lloc, data, txt) VALUES (?,?,?,?,NOW(),?)", [$id, (int)$c['treb'], mb_substr((string)$c['nom'], 0, 60), incid_on($c), mb_substr($txt, 0, 4000)]);
+function incid_contesta(array $c, int $id, string $txt, string $acc = 'R', ?string $per = null): void {
+    ex("INSERT INTO {$c['B']}incid_resp (inc, treb, nom, lloc, data, txt, per) VALUES (?,?,?,?,NOW(),?,?)", [$id, (int)$c['treb'], mb_substr((string)$c['nom'], 0, 60), incid_on($c), mb_substr($txt, 0, 4000), $per]);
     incid_apunta($c, $id, $acc);
 }
-/** Treballadors actius: [codi => nom]. */
-function incid_trebs(string $B = ''): array {
-    $o = []; foreach (q("SELECT g_cod, g_des FROM {$B}trabajo WHERE g_cod > 0 AND (g_baja IS NULL OR g_baja > CURDATE()) ORDER BY g_des, g_cod") as $r) $o[(int)$r['g_cod']] = trim((string)$r['g_des']);
+/** Treballadors actius: [codi => nom]. $verds: només els que tenen Incidències en verd al semàfor. */
+function incid_trebs(string $B = '', bool $verds = false): array {
+    $o = []; foreach (q("SELECT w.g_cod, w.g_des FROM {$B}trabajo w WHERE w.g_cod > 0 AND (w.g_baja IS NULL OR w.g_baja > CURDATE())" . ($verds ? ' AND ' . incid_sql_verd('w') . ' = 1' : '') . " ORDER BY g_des, g_cod") as $r) $o[(int)$r['g_cod']] = trim((string)$r['g_des']);
     return $o;
+}
+/** 2.607 (l'usuari: «enviar-li a un altre treballador, dels que tenen el semàfor verd»): a qui la pot enviar $c, [codi => nom]. */
+function incid_grup(array $c): array { $g = incid_trebs($c['B'], true); unset($g[(int)$c['treb']]); return $g; }
+/** Envia la incidència, amb un comentari (o sense), a un o uns quants del grup. false = cap de vàlid. */
+function incid_envia(array $c, int $id, $per, string $txt, int $ur): bool {
+    $g = incid_grup($c); $v = array_values(array_unique(array_filter(array_map('intval', is_array($per) ? $per : explode(',', (string)$per)), fn($x) => isset($g[$x]))));
+    $s = implode(',', $v); if ($s === '' || strlen($s) > 2000) return false;
+    incid_marca($c, $id, $ur); incid_contesta($c, $id, $txt, 'E', $s); return true;
 }
 /** Codis nets de «Per a qui» (només treballadors actius): «3,7». */
 function incid_per($v, string $B = ''): string {
@@ -106,9 +115,12 @@ function incid_per($v, string $B = ''): string {
 }
 /** Les respostes i qui l'ha llegida: ['rs' => [id => [...]], 'qui' => [id => [...]]]. */
 function incid_fil(array $ids, string $B = ''): array {
-    $o = ['rs' => [], 'qui' => []]; $ids = array_values(array_filter(array_map('intval', $ids))); if (!$ids) return $o; $in = implode(',', $ids);
-    foreach (q("SELECT * FROM {$B}incid_resp WHERE inc IN ($in) ORDER BY id") as $r)
-        $o['rs'][(int)$r['inc']][] = ['treb' => (int)$r['treb'], 'n' => (string)$r['nom'], 'lloc' => (string)$r['lloc'], 'd' => date('d/m H:i', strtotime((string)$r['data'])), 'txt' => (string)$r['txt']];
+    $o = ['rs' => [], 'qui' => []]; $ids = array_values(array_filter(array_map('intval', $ids))); if (!$ids) return $o; $in = implode(',', $ids); $tb = null;
+    foreach (q("SELECT * FROM {$B}incid_resp WHERE inc IN ($in) ORDER BY id") as $r) {
+        $a = array_filter(explode(',', (string)($r['per'] ?? '')), 'strlen'); if ($a) $tb ??= incid_trebs($B);
+        $o['rs'][(int)$r['inc']][] = ['treb' => (int)$r['treb'], 'n' => (string)$r['nom'], 'lloc' => (string)$r['lloc'], 'd' => date('d/m H:i', strtotime((string)$r['data'])), 'txt' => (string)$r['txt'],
+            'a' => array_values(array_map(fn($k) => $tb[(int)$k] ?? (string)$k, $a))];
+    }
     foreach (q("SELECT inc, nom, lloc, llegit FROM {$B}incid_llegit WHERE inc IN ($in) ORDER BY llegit") as $r) $o['qui'][(int)$r['inc']][] = trim((string)$r['nom']) . ' (' . trim((string)$r['lloc']) . ', ' . date('d/m H:i', strtotime((string)$r['llegit'])) . ')';
     return $o;
 }
@@ -124,7 +136,8 @@ function incid_peticio(array $c, string $f, array $in, ?callable $fotos = null):
                 'd' => $r['creat'] ? date('d/m/Y H:i', strtotime((string)$r['creat'])) : date('d/m/Y', strtotime((string)$r['data_ini'])), 'fi' => $r['data_fi'] ? date('d/m/Y', strtotime((string)$r['data_fi'])) : '',
                 'per' => array_values(array_map(fn($k) => $tb[(int)$k] ?? (string)$k, array_filter(explode(',', (string)$r['per']), 'strlen'))), 'txt' => (string)$r['descr'], 'no' => $r['no'], 'ur' => (int)$r['ut'],
                 'res' => (string)($r['estat'] ?? '') !== '', 'fotos' => $fotos ? (int)$fotos($id) : 0, 'rs' => $x['rs'][$id] ?? [], 'qui' => $x['qui'][$id] ?? []]; }
-        return ['ok' => 1, 'jo' => (string)$c['nom'], 'l' => $l, 'n' => count(array_filter($l, fn($z) => $z['no']))];
+        $g = []; foreach (incid_grup($c) as $k => $n) $g[] = ['c' => $k, 'n' => $n];
+        return ['ok' => 1, 'jo' => (string)$c['nom'], 'l' => $l, 'grup' => $g, 'n' => count(array_filter($l, fn($z) => $z['no']))];
     }
     if ($f === 'nova') {
         $txt = trim((string)($in['txt'] ?? '')); $conc = (string)($in['conc'] ?? ''); $per = incid_per((string)($in['per'] ?? ''), $B);
@@ -149,6 +162,10 @@ function incid_peticio(array $c, string $f, array $in, ?callable $fotos = null):
     if ($f === 'resp') {
         if ($txt === '') return ['error' => 'Escriu la resposta.'];
         incid_marca($c, $id, $ur); incid_contesta($c, $id, $txt); return ['ok' => 1];
+    }
+    if ($f === 'env') {
+        if (!incid_envia($c, $id, (string)($in['per'] ?? ''), $txt, $ur)) return ['error' => 'Tria a quin treballador l\'envies.'];
+        return ['ok' => 1];
     }
     if ($f === 'tanca') {
         if (!ex("UPDATE {$B}incid_treb SET estat = 'R', tancat = NOW(), data_fi = CURDATE() WHERE id = ? AND COALESCE(estat, '') = ''", [$id])) return ['error' => 'Aquesta incidència ja no està oberta.'];

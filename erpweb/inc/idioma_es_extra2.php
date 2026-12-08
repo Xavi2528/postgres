@@ -1553,4 +1553,11 @@ return [
     'Festa' => 'Fiesta',
     'Enrere' => 'Atrás',
     'Hi ha dades sense desar a la pantalla oberta. Vols deixar-les i obrir la fitxa del terminal?' => 'Hay datos sin grabar en la pantalla abierta. ¿Quieres dejarlos y abrir la ficha del terminal?',
+    'Enviar a un altre treballador' => 'Enviar a otro trabajador',
+    'Enviada a' => 'Enviada a',
+    'A qui l\'envies?' => '¿A quién se la envías?',
+    'Enviada' => 'Enviada',
+    'Tria a quin treballador l\'envies.' => 'Elige a qué trabajador se la envías.',
+    'Cap altre treballador té Incidències en verd al semàfor.' => 'Ningún otro trabajador tiene Incidencias en verde en el semáforo.',
+    'Marca\'n un o uns quants i prem Desar' => 'Marca uno o varios y pulsa Guardar',
 ];

@@ -59,10 +59,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $descr = trim((string)($_POST['descr'] ?? '')); if ($descr === '') throw new RuntimeException('Escriu la descripció del problema.');
         $cjor = (int)($_POST['cjor'] ?? 0) ?: null;
         $per = incid_per((array)($_POST['per'] ?? [])) ?: null;
+        $env = array_map('intval', (array)($_POST['env'] ?? [])); $envt = trim((string)($_POST['envtxt'] ?? ''));   // 2.607: enviar-la a un altre treballador
+        if (($env || $envt !== '') && $id && $JO && !array_intersect($env, array_keys(incid_grup($JO)))) throw new RuntimeException('Tria a quin treballador l\'envies.');
         if ($id) ex('UPDATE incid_treb SET conc = ?, tip = ?, cod = ?, nom = ?, data_ini = ?, data_fi = ?, cjor = ?, descr = ?, per = ? WHERE id = ?', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $cjor, $descr, $per, $id]);
         else { ex('INSERT INTO incid_treb (conc, tip, cod, nom, data_ini, data_fi, cjor, descr, creat, usuari, per, de) VALUES (?,?,?,?,?,?,?,?,NOW(),?,?,?)', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $cjor, $descr, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), $per, $JO ? $JO['treb'] : null]);
                $id = (int)db()->lastInsertId(); if ($JO) incid_creada($JO, $id); }
         $rsp = trim((string)($_POST['resposta'] ?? '')); if ($rsp !== '' && $JO) { incid_marca($JO, $id, (int)($_POST['ur'] ?? 0)); incid_contesta($JO, $id, $rsp); }
+        if ($env && $JO && !empty($_POST['id'])) incid_envia($JO, $id, $env, $envt, (int)($_POST['ur'] ?? 0));
         // les fotos (fins a 4): vénen reduïdes del navegador en JPEG (base64); treu[n] = treure-la
         for ($n = 1; $n <= 4; $n++) {
             $b64 = (string)($_POST['foto'][$n] ?? '');
@@ -142,10 +145,14 @@ if (!$fitxa):
   <details class="caixeta iper"<?= $perA ? ' open' : '' ?>><summary><b><?= h(t('Per a qui és?')) ?></b> <span class="mut"><?= h(t('Cap marcat = tots els que tenen Incidències en verd al semàfor')) ?></span></summary>
    <div class="iperl"><?php foreach ($TRB as $k => $n) echo '<label><input type="checkbox" name="per[]" value="' . $k . '"' . (in_array($k, $perA, true) ? ' checked' : '') . '> ' . h($n) . '</label>'; ?></div></details>
   <?php if ($id): ?><input type="hidden" name="ur" value="<?= $UR ?>">
-  <?php foreach ($FIL['rs'][$id] ?? [] as $r) echo '<div class="irs"><small><b>' . h($r['n']) . '</b> · ' . h($r['lloc']) . ' · ' . h($r['d']) . '</small>' . h($r['txt']) . '</div>'; ?>
-  <?php if ($JO && (string)($f['estat'] ?? '') === ''): ?><label class="ilin ides"><span><?= h(t('Contestar')) ?></span><textarea name="resposta" rows="3" maxlength="4000" placeholder="<?= h(t('Escriu la resposta i prem Desar')) ?>"><?= h((string)($_POST['resposta'] ?? '')) ?></textarea></label><?php endif; ?>
+  <?php foreach ($FIL['rs'][$id] ?? [] as $r) echo '<div class="irs"><small><b>' . h($r['n']) . '</b> · ' . h($r['lloc']) . ' · ' . h($r['d']) . ($r['a'] ? ' · ➜ ' . h(t('Enviada a')) . ' <b>' . h(implode(', ', $r['a'])) . '</b>' : '') . '</small>' . h($r['txt']) . '</div>'; ?>
+  <?php if ($JO && (string)($f['estat'] ?? '') === ''): ?><label class="ilin ides"><span><?= h(t('Contestar')) ?></span><textarea name="resposta" rows="3" maxlength="4000" placeholder="<?= h(t('Escriu la resposta i prem Desar')) ?>"><?= h((string)($_POST['resposta'] ?? '')) ?></textarea></label>
+  <?php $GRP = []; try { $GRP = incid_grup($JO); } catch (Throwable $e) {} $envA = array_map('intval', (array)($_POST['env'] ?? [])); $envT = (string)($_POST['envtxt'] ?? ''); ?>
+  <details class="caixeta iper"<?= $envA || $envT !== '' ? ' open' : '' ?>><summary><b>➜ <?= h(t('Enviar a un altre treballador')) ?></b> <span class="mut"><?= h(t('Marca\'n un o uns quants i prem Desar')) ?></span></summary>
+   <div class="iperl"><?php foreach ($GRP as $k => $n) echo '<label><input type="checkbox" name="env[]" value="' . $k . '"' . (in_array($k, $envA, true) ? ' checked' : '') . '> ' . h($n) . '</label>'; if (!$GRP) echo '<span class="mut">' . h(t('Cap altre treballador té Incidències en verd al semàfor.')) . '</span>'; ?></div>
+   <?php if ($GRP): ?><label class="ilin ides"><span><?= h(t('Comentari')) ?></span><textarea name="envtxt" rows="3" maxlength="4000"><?= h($envT) ?></textarea></label><?php endif; ?></details><?php endif; ?>
   <fieldset class="caixeta"><legend><b><?= h(t('Traçabilitat')) ?></b></legend><table class="ihist"><thead><tr><th><?= h(t('Data')) ?></th><th><?= h(t('Què')) ?></th><th><?= h(t('Qui')) ?></th><th><?= h(t('On')) ?></th></tr></thead><tbody>
-  <?php $AC = ['C' => '➕ ' . t('Creada'), 'L' => '👁 ' . t('Llegida'), 'R' => '↩ ' . t('Contestada'), 'T' => '✔ ' . t('Resolta'), 'A' => '✖ ' . t('Anul·lada')];
+  <?php $AC = ['C' => '➕ ' . t('Creada'), 'L' => '👁 ' . t('Llegida'), 'R' => '↩ ' . t('Contestada'), 'E' => '➜ ' . t('Enviada'), 'T' => '✔ ' . t('Resolta'), 'A' => '✖ ' . t('Anul·lada')];
     foreach ($HIST as $r) echo '<tr><td>' . h(date('d/m/Y H:i', strtotime((string)$r['data']))) . '</td><td>' . h($AC[$r['acc']] ?? $r['acc']) . '</td><td>' . h((string)$r['nom']) . '</td><td>' . h((string)$r['lloc']) . '</td></tr>';
     if (!$HIST) echo '<tr><td colspan="4" class="mut">' . h(t('Encara no l\'ha llegida ningú.')) . '</td></tr>'; ?></tbody></table></fieldset>
   <?php endif; ?>

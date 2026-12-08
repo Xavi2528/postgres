@@ -433,7 +433,8 @@ function avis_inc_js(): string {
     if (avis_inc_boto() === '') return '';
     $tx = []; foreach (['Incidències', 'Incidències sense llegir', 'Sense connexió amb el servidor.', 'Hi ha un text sense enviar. Torna a prémer Tancar per sortir sense enviar-lo.', 'Urgent', 'Important', 'Avís', 'Informe', 'Núm.', 'Per a', 'Sense llegir',
         'Llegida per', 'Escriu la resposta', 'Enviar la resposta', 'Resolta', 'Deixar-ho', 'Llegida', 'Contestar o resoldre', 'Per a qui és?', 'Tots els que reben incidències', 'Concepte', 'Descripció del problema', 'Enviar la incidència',
-        'No tens cap incidència oberta.', 'Nova incidència', 'Totes llegides', 'Tancar', 'No s\'ha pogut desar.', 'Primer envia la resposta que tens a mitges (o prem Deixar-ho).', 'Escriu la resposta.', 'Tria per a qui és.', 'Escriu la descripció del problema.'] as $s) $tx[$s] = t($s);
+        'No tens cap incidència oberta.', 'Nova incidència', 'Totes llegides', 'Tancar', 'No s\'ha pogut desar.', 'Primer envia la resposta que tens a mitges (o prem Deixar-ho).', 'Escriu la resposta.', 'Tria per a qui és.', 'Escriu la descripció del problema.',
+        'Enviar a un altre treballador', 'Enviada a', 'A qui l\'envies?', 'Comentari', 'Enviar', 'Tria a quin treballador l\'envies.', 'Cap altre treballador té Incidències en verd al semàfor.'] as $s) $tx[$s] = t($s);
     // qui: a l'Obrador canvia amb «Qui treballa ara?» (obTreb, el posa posaCur)
     return '<script src="../tpvweb/assets/incid.js?v=' . rawurlencode(ERP_VERSION) . '"></script><script>(function () { if (!window.F360Incid) return; window.obTreb = window.obTreb || ' . (int)($_SESSION['treb'] ?? 0) . ';
   window.erpIncid = F360Incid({ btn: document.getElementById("avisInc"), url: function (f) { return "incid_api.php?f=" + f; }, qui: function () { return window.obTreb; }, csrf: function () { return ' . json_encode(csrf()) . '; },
