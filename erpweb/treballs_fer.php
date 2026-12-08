@@ -70,6 +70,12 @@ $llocsApc = function () use ($LLOC): array {
     return array_map('intval', array_column(q('SELECT DISTINCT g_tie FROM t61apc WHERE g_tie IS NOT NULL'), 'g_tie'));
 };
 
+// ---- Tiquets anteriors (JSON) ----
+if (($_GET['f'] ?? '') === 'ant') {
+    session_write_close();
+    try { json_out(['ok' => 1, 'com' => strpos($QUE, 'C') !== false && $LLOC >= 0 ? array_map(fn($c) => $c + ['lloc' => $LLOC ? '' : (string)($LLOCS[$c['tie']] ?? '')], tb_com_anteriors($LLOC, $POS)) : []]); }
+    catch (Throwable $e) { error_log('erpweb treballs_fer: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : t($e->getMessage())]); }
+}
 // ---- La llista (JSON, cada pocs segons) ----
 if (($_GET['f'] ?? '') === 'll') {
     $csrf = csrf(); session_write_close();
@@ -124,7 +130,7 @@ if ($jsonP) {
 }
 $trebs = []; if (!$JO) { try { $trebs = q('SELECT g_cod, g_des FROM trabajo WHERE g_baja IS NULL OR g_baja > CURDATE() ORDER BY g_des'); } catch (Throwable $e) { $err = motivo_bd($e); } }
 $entra = $PERS && !$JO; $jo = $dins ? (int)($_SESSION['treb'] ?? 0) : 0;
-$TX = []; foreach (['taula' => 'Taula nº', 'tiq' => 'Tiquet', 'curs' => 'Tiquet en curs', 'min' => 'min', 'totfet' => 'Tot fet', 'anul' => 'ANUL·LAT', 'tard' => 'TARD', 'urg' => 'URGENT', 'marxa' => 'En marxa', 'fets' => 'Fets', 'no' => 'No s\'ha pogut fer', 'per' => 'Per a',
+$TX = []; foreach (['taula' => 'Taula nº', 'tiq' => 'Tiquet', 'curs' => 'Tiquet en curs', 'capant' => 'Avui encara no hi ha cap tiquet acabat.', 'torna' => 'Tornar a fer', 'min' => 'min', 'totfet' => 'Tot fet', 'anul' => 'ANUL·LAT', 'tard' => 'TARD', 'urg' => 'URGENT', 'marxa' => 'En marxa', 'fets' => 'Fets', 'no' => 'No s\'ha pogut fer', 'per' => 'Per a',
     'cap' => 'No hi ha res per fer.', 'comandes' => 'Comandes', 'treballs' => 'Treballs', 'xarxa' => 'SENSE CONNEXIÓ: la llista no està al dia', 'com' => 'Escriu al comentari per què no s\'ha pogut fer.', 'err' => 'Sense connexió: no s\'ha desat. Torna-ho a provar.'] as $k => $v) $TX[$k] = t($v);
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?> · fleca360</title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2">
@@ -150,13 +156,14 @@ button.t{display:block;text-align:left;padding:12px;cursor:pointer;min-height:88
 label{display:block;margin:8px 0 3px;font-weight:700}input,select{width:100%;padding:9px;border:1px solid #a08560;border-radius:6px;background:#fff}input.pwd{-webkit-text-security:disc;text-security:disc;letter-spacing:.2em}
 .tec{display:flex;flex-wrap:wrap;margin:6px -3px 0}.tec button{width:calc(33.33% - 6px);margin:3px;padding:9px 0;border:1px solid #a08560;border-radius:8px;background:#fff6e6;font-weight:800;font-size:21px;cursor:pointer}
 .bs{display:flex;flex-wrap:wrap;margin:8px -4px 0}.bs button{flex:1 1 40%;margin:4px;padding:13px 8px;border:2px solid #8a5a1f;border-radius:10px;background:#fff6e6;font-weight:800;cursor:pointer}.bs .si{background:#c8e6c9;border-color:#2e7d32}.bs .en{background:#ffe1b8;border-color:#e07b00}.bs .ko{background:#ffd9dc;border-color:#c62828}
+.atanca,.atorna{border:2px solid #8a5a1f;border-radius:8px;background:#fff6e6;font-weight:700;padding:8px 14px;cursor:pointer}.antf{display:flex;align-items:center;padding:8px 14px;border-top:1px solid #ddd}.antf .ah{width:64px;font-weight:800}.antf .at{width:150px;font-weight:700}.antf .al{flex:1;min-width:0;padding-right:8px}.antf s{color:#444}
 .err{background:#ffcdd2;border:1px solid #c62828;padding:8px;border-radius:6px;margin:8px 0;font-weight:700}
 @media (max-width:1000px){.t{width:calc(50% - 12px)}}
 @media (max-width:620px){.t{width:100%;min-width:0;margin:4px 0}.cap{padding:5px 8px}.cap b{font-size:17px;margin-right:6px}.cap .hora{font-size:17px;margin:0 4px}.cap .on{font-size:14px}.cap a,.cap button{padding:4px 8px;font-size:15px}h2{margin:6px 2px 0;font-size:16px}button.t{min-height:0;padding:9px}.fons{padding:4px}}
 @media (max-width:400px){.cap .tit{display:none}}
 @media (max-width:400px),(max-height:480px){body{font-size:16px}.l .d{font-size:18px}.l .nt{font-size:17px}.t .nom{font-size:18px}.tec button{padding:6px 0;font-size:18px}.fin .fc{padding:6px 8px}label{margin:4px 0 2px}input,select{padding:6px}.bs button{padding:9px 5px}}
 </style></head><body>
-<div class="cap"><b><?= h(strtok($TIT, ' ')) ?> <span class="tit"><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?></span></b><span class="on"><?= h($ON) ?><?= $JO ? ' · 👤 ' . h($JO['nom']) : '' ?></span><button type="button" id="pc" hidden>⛶ <?= h(t('Pantalla completa')) ?></button><?php if (!$entra): ?><span class="hora" id="hora"><?= date('H:i') ?></span><button type="button" id="so" title="<?= h(t('So quan arriba una comanda')) ?>">🔔</button><?php endif; ?>
+<div class="cap"><b><?= h(strtok($TIT, ' ')) ?> <span class="tit"><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?></span></b><span class="on"><?= h($ON) ?><?= $JO ? ' · 👤 ' . h($JO['nom']) : '' ?></span><button type="button" id="pc" hidden>⛶ <?= h(t('Pantalla completa')) ?></button><?php if (!$entra): ?><span class="hora" id="hora"><?= date('H:i') ?></span><?php if (strpos($QUE, 'C') !== false): ?><button type="button" id="ant">🧾 <?= h(t('Tiquets anteriors')) ?></button><?php endif; ?><button type="button" id="so" title="<?= h(t('So quan arriba una comanda')) ?>">🔔</button><?php endif; ?>
 <?php if ($dins): ?><a href="<?= !empty($_SESSION['obrador']) ? 'inici.php' : 'treballs.php' ?>" id="enrere">⬅ <?= h(t('Tornar')) ?></a><?php elseif ($JO): ?><a href="treballs_fer.php?sortir=1">🚪 <?= h(t('Sortir')) ?></a><?php else: ?><a href="../adeu.php" onclick="return confirm(this.getAttribute('data-p'))" data-p="<?= h(t('Vols sortir? Per tornar a entrar caldrà el número i la contrasenya del terminal.')) ?>">🚪 <?= h(t('Sortir')) ?></a><?php endif; ?></div>
 <?php
 $selTreb = function (string $id) use ($trebs, $jo): void { echo '<select name="treb" id="' . $id . '" required><option value="">—</option>'; foreach ($trebs as $x) echo '<option value="' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === $jo ? ' selected' : '') . '>' . h(trim((string)$x['g_des'])) . '</option>'; echo '</select>'; };
@@ -170,6 +177,7 @@ if ($entra): ?>
   <div class="bs"><button class="si"><?= h(t('Entrar')) ?></button></div></form></div></div></main>
 <?php else: ?>
 <div id="xarxa" hidden></div><main id="ll"></main>
+<div class="fons" id="fAnt" hidden><div class="fin" style="max-width:900px"><div class="ft" style="display:flex;align-items:center"><span style="flex:1">🧾 <?= h(t('Tiquets anteriors')) ?> · <?= h(t('Avui')) ?></span><button type="button" id="aNo" class="atanca"><?= h(t('Tancar')) ?></button></div><div id="aLl"></div></div></div>
 <div class="fons" id="fons" hidden><div class="fin"><div class="ft" id="fT"></div><div class="fc">
  <div class="ins" id="fI"></div><p id="fE" style="margin:6px 0"></p>
  <div id="fTem"><label for="tem"><?= h(t('Temperatura (º)')) ?></label><input id="tem" inputmode="decimal" autocomplete="off"></div>
@@ -213,13 +221,13 @@ if ($entra): ?>
       + [x.e === 'E' ? '▶ ' + TX.marxa + ': ' + x.qui + ' ' + x.qh : '', x.e === 'F' ? '✔ ' + x.qui + ' ' + x.qh : '', x.e === 'N' ? '✖ ' + TX.no + ' · ' + x.qui + ' ' + x.qh : '', x.per && !f ? TX.per + ' ' + x.per : '', x.lloc, x.e ? x.com : ''].filter(Boolean).map(esc).join(' · ') + '</small></button>';
   }
   function pinta() {
-    var ob = [], fe = [], tr = [], tf = [], no = 0;
-    D.com.forEach(function (c) { if (c.obert) no++; if (c.obert || c.nou) ob.push(comanda(c)); else fe.push(comanda(c)); });
+    var ob = [], tr = [], tf = [], no = 0;
+    D.com.forEach(function (c) { if (c.obert) no++; ob.push(comanda(c)); });
     ['tre', 'apc'].forEach(function (k) { D[k].forEach(function (x, i) { (x.e === 'F' || x.e === 'N' ? tf : tr).push([k === 'apc' ? (x.urg ? 1 : 3) : (x.tard || x.urg ? 0 : 2), treball(x, k, i)]); }); });
     tr = tr.map(function (x, i) { return [x[0], i, x[1]]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; }); tf = tf.map(function (x) { return x[1]; });
     var h = (ob.length ? '<h2>' + esc(TX.comandes) + ' (' + no + ')</h2><div class="files">' + ob.join('') + '</div>' : '') + (tr.length ? '<h2>' + esc(TX.treballs) + ' (' + tr.length + ')</h2><div class="files">' + tr.join('') + '</div>' : '');
     if (!h) h = '<div class="buit">✔ ' + esc(TX.cap) + '</div>';
-    if (fe.length + tf.length) h += '<button type="button" class="mes" id="mes">' + (veureFets ? '▲ ' : '▼ ') + esc(TX.fets) + ' (' + (fe.length + tf.length) + ')</button>' + (veureFets ? '<div class="files">' + fe.reverse().join('') + tf.join('') + '</div>' : '');
+    if (tf.length) h += '<button type="button" class="mes" id="mes">' + (veureFets ? '▲ ' : '▼ ') + esc(TX.fets) + ' (' + tf.length + ')</button>' + (veureFets ? '<div class="files">' + tf.join('') + '</div>' : '');
     if (h !== txt) { txt = h; $('ll').innerHTML = h; }
   }
   function mira() {
@@ -237,6 +245,20 @@ if ($entra): ?>
     fetch(URL0, {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) { ocupat = false; if (fora(j)) return; fi(j.error || ''); mira(); }).catch(function () { ocupat = false; fi(TX.err); });
   }
   function avisa(e) { if (e) { $('xarxa').textContent = e; $('xarxa').hidden = false; } }
+  // ---- tiquets anteriors ----
+  function antObre() {
+    $('aLl').innerHTML = ''; $('fAnt').hidden = false;
+    fetch(URL0 + 'f=ant', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+      if (fora(j)) return; if (j.error) { $('aLl').innerHTML = '<div class="err">' + esc(j.error) + '</div>'; return; }
+      $('aLl').innerHTML = j.com.map(function (c) { var ids = c.ls.filter(function (l) { return l.e === 'F'; }).map(function (l) { return l.id; });
+        return '<div class="antf"><span class="ah">' + esc(c.fi || c.h) + '</span><span class="at">' + (c.taula ? esc(TX.taula) + ' ' + esc(c.taula) + '<br>' : '') + (c.tic ? esc(TX.tiq) + ' ' + c.tic : esc(TX.curs)) + (c.lloc ? '<br><small>' + esc(c.lloc) + '</small>' : '') + '</span><span class="al">'
+          + c.ls.map(function (l) { var x = '<b>' + String(l.can).replace('.', ',') + '</b> ' + esc(l.d) + (l.nota ? ' ✎ ' + esc(l.nota) : ''); return l.e === 'A' ? '<s>' + x + '</s> <small>' + esc(TX.anul) + '</small>' : x; }).join('<br>') + '</span>'
+          + (ids.length ? '<button type="button" class="atorna" data-torna="' + ids.join(',') + '">↩ ' + esc(TX.torna) + '</button>' : '') + '</div>'; }).join('') || '<div class="buit">' + esc(TX.capant) + '</div>';
+    }).catch(function () { $('aLl').innerHTML = '<div class="err">' + esc(TX.xarxa) + '</div>'; });
+  }
+  if ($('ant')) $('ant').onclick = antObre;
+  $('aNo').onclick = function () { $('fAnt').hidden = true; };
+  $('aLl').onclick = function (ev) { var b = ev.target.closest('[data-torna]'); if (b) envia({a: 'com', ids: b.getAttribute('data-torna'), e: 'P'}, function (e) { $('fAnt').hidden = true; avisa(e); }); };   // acabat per error: torna a la pantalla en vermell
   // ---- tocar ----
   $('ll').onclick = function (ev) {
     var b = ev.target.closest('button'); if (!b || b.disabled) return;
@@ -257,7 +279,7 @@ if ($entra): ?>
     if (clau) { d.treb = $('treb').value; d.clau = clau.value; }
     envia(d, function (er) { if (er) { $('fErr').textContent = er; $('fErr').hidden = false; if (clau) clau.value = ''; } else tanca(); });
   };
-  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (!$('fons').hidden) tanca(); else if ($('enrere')) $('enrere').click(); });   // Esc = una pantalla enrere
+  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (!$('fAnt').hidden) $('fAnt').hidden = true; else if (!$('fons').hidden) tanca(); else if ($('enrere')) $('enrere').click(); });   // Esc = una pantalla enrere
   mira(); setInterval(mira, 3000);
   // la tauleta de la paret no s'ha d'apagar (si el navegador ho sap fer)
   function desperta() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }

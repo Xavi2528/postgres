@@ -227,12 +227,24 @@ function tb_com_llista(int $lloc, array $pos = []): array {
         $k = (string)$r['lot'];
         $o[$k] ??= ['lot' => $k, 'taula' => (string)$r['taula'], 'tic' => (int)$r['doc'], 'tie' => (int)$r['tie'], 'h' => substr((string)$r['creat'], 11, 5), 'min' => max(0, intdiv(time() - strtotime((string)$r['creat']), 60)), 'de' => (string)$r['caixer'], 'obert' => 0, 'nou' => 0, 'fi' => '', 'ls' => []];
         if (in_array($r['estat'], ['P', 'E'], true)) $o[$k]['obert'] = 1;
-        // 2.615 (l'usuari: «cuando todo esté verde ese ticket se borra de la tablet»): uns segons en verd i desapareix (queda a Fets per si era un error)
+        // 2.615 (l'usuari: «cuando todo esté verde ese ticket se borra de la tablet»): uns segons en verd (si era un error, es torna a tocar) i desapareix
         if ($r['estat'] === 'F') { $o[$k]['fets'] = 1; if (strtotime((string)$r['fi']) > time() - 4) $o[$k]['nou'] = 1; }
         if ($r['estat'] === 'A' && strtotime((string)$r['fi']) > time() - 120) $o[$k]['anu'] = 1;   // tot anul·lat fa menys de 2 minuts: que es vegi ratllat
         $o[$k]['fi'] = max($o[$k]['fi'], (string)$r['fi']);
         $o[$k]['ls'][] = ['id' => (int)$r['id'], 'can' => (float)$r['can'], 'd' => trim((string)$r['des']), 'nota' => (string)$r['nota'], 'e' => (string)$r['estat'], 'p' => $np[(int)($r['pos'] ?? 0)] ?? ''];
     }
     foreach ($o as $k => $c) if (!empty($c['anu']) && empty($c['fets'])) $o[$k]['nou'] = 1;
-    return array_values($o);
+    return array_values(array_filter($o, fn($c) => $c['obert'] || $c['nou']));   // 2.616 (l'usuari: «cuan s'han acabat desapareixen»): són a Tiquets anteriors
+}
+/** 2.616 (l'usuari: «una icona a dalt, tiquets anteriors, i veure com una llista»): les comandes d'avui que ja no tenen res per fer, l'última acabada primer. */
+function tb_com_anteriors(int $lloc, array $pos = []): array {
+    tb_taules(); $w = ($lloc ? ' AND tie = ' . $lloc : '') . ($pos ? ' AND (pos IS NULL OR pos IN (' . implode(',', array_map('intval', $pos)) . '))' : ''); $o = [];
+    foreach (q("SELECT * FROM treball_com WHERE creat >= ?$w ORDER BY id", [date('Y-m-d 00:00:00')]) as $r) {
+        $k = (string)$r['lot']; $o[$k] ??= ['taula' => (string)$r['taula'], 'tic' => (int)$r['doc'], 'tie' => (int)$r['tie'], 'h' => substr((string)$r['creat'], 11, 5), 'obert' => 0, 'fi' => '', 'ls' => []];
+        if (in_array($r['estat'], ['P', 'E'], true)) $o[$k]['obert'] = 1;
+        $o[$k]['fi'] = max($o[$k]['fi'], (string)$r['fi']);
+        $o[$k]['ls'][] = ['id' => (int)$r['id'], 'can' => (float)$r['can'], 'd' => trim((string)$r['des']), 'nota' => (string)$r['nota'], 'e' => (string)$r['estat']];
+    }
+    $o = array_values(array_filter($o, fn($c) => !$c['obert'])); usort($o, fn($a, $b) => strcmp($b['fi'], $a['fi']));
+    return array_map(fn($c) => ['fi' => substr($c['fi'], 11, 5)] + $c, array_slice($o, 0, 300));
 }

@@ -127,6 +127,21 @@
       if (bs.length === 1 && /^\W*(desar|desa|gravar|grabar|guardar)(\s|$)/i.test((bs[0].textContent || bs[0].value || '').trim())) { demana(function () { tornada(); bs[0].dataset.directe = '1'; bs[0].click(); }); return; }
       window.erpPregunta(es ? 'Hay datos sin grabar. ¿Salir sin grabarlos?' : 'Hi ha dades sense desar. Vols sortir sense desar-les?', false, true).then(function (si) { if (si) ves(); });
     };
+    // 2.616 (l'usuari, Articles: «si ens movem amb les fletxes i hem tocat alguna cosa, pregunta gravar sí/no i segueix movent-se»): fletxes d'una fitxa.
+    // Grabar = desa i va a l'altra fitxa; si no s'ha pogut desar, es queda aquí amb l'error. No = hi va sense desar. Esc = es queda
+    document.addEventListener('click', function (ev) {
+      var a = ev.target.closest && ev.target.closest('.navega a[href]'), form = document.querySelector('form#fitxa'); if (!a || ev.ctrlKey || ev.shiftKey || ev.metaKey) return;
+      if (!form || form.method !== 'post' || form.hasAttribute('data-buida') || form.hasAttribute('data-no-pregunta')) return;
+      var b = document.querySelector('.finestra .feines button.fb[form="fitxa"]');
+      if (!b || !(tocat || canviats().indexOf(form) >= 0 || document.querySelector('.favis .err, .err[role=alert]'))) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      window.erpSortida(true).then(function (r) {
+        if (r === 'sortir') { location = a.href; return; }
+        if (r !== 'desar' || !form.reportValidity()) return;
+        try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', a.getAttribute('href')); } catch (x) {}
+        b.dataset.directe = '1'; b.click();
+      });
+    }, true);
     // Esc tanca primer el que hi hagi obert (finestreta, menú, desplegable, buscador escrit): només si no ha fet res, una pantalla enrere
     window.addEventListener('keydown', function (ev) {
       buida = false; if (mira) { mira.disconnect(); mira = null; }

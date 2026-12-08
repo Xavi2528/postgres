@@ -1757,4 +1757,8 @@ return [
     // 2.615
     'Tiquet en curs' => 'Ticket en curso',
     'Treure pantalla completa' => 'Quitar pantalla completa',
+    // 2.616
+    'Tiquets anteriors' => 'Tickets anteriores',
+    'Avui encara no hi ha cap tiquet acabat.' => 'Hoy todavía no hay ningún ticket terminado.',
+    'Tornar a fer' => 'Volver a hacer',
 ];
