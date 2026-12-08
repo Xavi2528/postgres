@@ -98,11 +98,50 @@ $tots = function () use (&$fecNova, &$fecOri, &$plant, $setm, $COM, $bots, $orig
         }
         foreach ($origens() as $o) {
             if ($COM && isset($bots[$o['cli']]) && trim((string)$o['via']) === '') $o['via'] = '1';   // la previsió d'una botiga sempre té viatge
-            $r[] = $o + ['fec' => $fecNova];
+            $r[] = $o + ['fec' => $fecNova, 'pl' => $plant];
         }
     }
     [$fecNova, $fecOri, $plant] = [$n0, $o0, $p0];
     return $r;
+};
+/** 2.603 (l'usuari: «salían los días de la semana y debajo las cantidades que pedían, para poder copiar el día a día»): la plantilla de cada client i
+ *  viatge, article × dia. $estat["cli|via"][dia] = '' (es farà) o el motiu; $dates[dia] = la data que es farà amb aquell dia. */
+$graella = function (array $estat, array $dates) use (&$cliI, &$cliF, $gcli, $COM, $bots, $setm): string {
+    $w = 'l.lin_can <> 0 AND MONTH(c.alb_fec) BETWEEN 1 AND 8'; $pp = [];
+    if ($cliI) { $w .= ' AND c.alb_cli >= ?'; $pp[] = $cliI; } if ($cliF) { $w .= ' AND c.alb_cli <= ?'; $pp[] = $cliF; }
+    if ($gcli !== '') { $w .= ' AND cl.cli_gcli = ?'; $pp[] = $gcli; }
+    $g = []; $de = []; $festa = isset($dates[8]);
+    foreach (q("SELECT c.alb_clave k, c.alb_cli cli, cl.cli_raz raz, c.alb_via via, MONTH(c.alb_fec) dia, l.lin_art art, l.lin_des des, l.lin_can can
+                FROM albplanc c JOIN albplanl l ON l.lin_clave = c.alb_clave LEFT JOIN clients cl ON cl.cli_cod = c.alb_cli
+                WHERE $w ORDER BY c.alb_cli, CAST(c.alb_via AS UNSIGNED), c.alb_via, c.alb_num, l.lin_num", $pp) as $r) {
+        $cli = (int)$r['cli']; $via = (string)$r['via']; $d = (int)$r['dia'];
+        if ($COM && isset($bots[$cli]) && trim($via) === '') $via = '1';
+        $k = $cli . '|' . $via; $de[$k][$d] ??= $r['k']; if ($de[$k][$d] !== $r['k']) continue;   // dues plantilles del mateix dia: només es fa la primera
+        $g[$k] ??= ['cli' => $cli, 'raz' => (string)$r['raz'], 'via' => $via, 'arts' => []];
+        $a = (int)$r['art'] ? (string)(int)$r['art'] : 'x' . $r['des'];
+        $g[$k]['arts'][$a] ??= ['art' => (int)$r['art'], 'des' => trim((string)$r['des']), 'q' => []];
+        $g[$k]['arts'][$a]['q'][$d] = ($g[$k]['arts'][$a]['q'][$d] ?? 0) + (float)$r['can']; if ($d === 8) $festa = true;
+    }
+    if (!$g) return '';
+    $dies = [1 => 'Dilluns', 2 => 'Dimarts', 3 => 'Dimecres', 4 => 'Dijous', 5 => 'Divendres', 6 => 'Dissabte', 7 => 'Diumenge'] + ($festa ? [8 => 'Festa'] : []);
+    $on = fn(int $d): string => isset($dates[$d]) ? ' gon' : '';
+    $o = '<div class="rej gsetm"><table><thead><tr><th class="n">' . h(t('Codi')) . '</th><th>' . h(t('Descripció')) . '</th>';
+    foreach ($dies as $d => $n) {
+        $tx = h(t($n)) . (isset($dates[$d]) ? '<small>→ ' . h(date('d/m', strtotime($dates[$d]))) . '</small>' : '');
+        $o .= '<th class="n' . $on($d) . '">' . ($setm ? $tx : '<button type="button" data-pl="' . $d . '" aria-pressed="' . (isset($dates[$d]) ? 'true' : 'false') . '">' . $tx . '</button>') . '</th>';
+    }
+    $o .= '</tr></thead><tbody>';
+    foreach ($g as $k => $x) {
+        $o .= '<tr class="gcap"><td colspan="2"><a href="plantilles.php?cli=' . $x['cli'] . '&amp;via=' . max(1, (int)$x['via']) . '" title="' . h(t('Plantilles i Viatges')) . '">' . h($x['cli'] . ' ' . $x['raz']) . '</a> · ' . h(t('Viatge') . ' ' . $x['via']) . '</td>';
+        foreach ($dies as $d => $_) { $e = isset($dates[$d]) ? ($estat[$k][$d] ?? null) : null; $o .= '<td class="gest' . $on($d) . ($e === null ? '' : ($e === '' ? ' gsi' : ' gmal')) . '">' . ($e === null ? '' : ($e === '' ? '✔ ' . h(t('Es farà')) : '✖ ' . h($e))) . '</td>'; }
+        $o .= '</tr>';
+        foreach ($x['arts'] as $l) {
+            $o .= '<tr><td class="n">' . ($l['art'] ?: '') . '</td><td>' . h($l['des']) . '</td>';
+            foreach ($dies as $d => $_) $o .= '<td class="n' . $on($d) . '">' . (empty($l['q'][$d]) ? '' : rtrim(rtrim(number_format($l['q'][$d], 3, ',', ''), '0'), ',')) . '</td>';
+            $o .= '</tr>';
+        }
+    }
+    return $o . '</tbody></table></div>';
 };
 $nomDia = fn(string $d): string => t(['', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'][(int)date('N', strtotime($d))]) . ' ' . date('d/m', strtotime($d));
 
@@ -116,18 +155,24 @@ if (isset($_GET['veure'])) {
     header('Content-Type: text/html; charset=utf-8');
     try {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecNova)) { echo '<p class="mut">' . h(t('Posa les dates.')) . '</p>'; exit; }
-        $os = $tots(); $fa = 0; $files = ''; $vist = [];
+        $os = $tots(); $fa = 0; $files = ''; $vist = []; $estat = []; $nova0 = $fecNova;
         foreach ($os as $o) {
             $fecNova = $o['fec']; [$mot, $cl] = $motiu($o);
             $kv = $o['cli'] . '|' . $o['fec'] . '|' . $o['via'] . '|' . $o['tip'];   // 2.596: dos del mateix client i viatge: en generar, el segon no es fa
             if ($mot === '' && isset($vist[$kv])) $mot = t($COM ? 'ja té previsió aquest dia i viatge' : 'ja té albarà aquest dia i viatge');
             if ($mot === '') { $fa++; $vist[$kv] = 1; }
+            if ($tipus === 'plantilla') { $ke = $o['cli'] . '|' . $o['via']; if (($estat[$ke][$o['pl']] ?? 'x') !== '') $estat[$ke][$o['pl']] = $mot; continue; }   // 2.603
             $arts = implode(' · ', array_map(fn($l) => trim(($l['art'] ? $l['art'] . ' ' : '') . mb_substr(trim((string)$l['des']), 0, 22)) . ' × ' . rtrim(rtrim(number_format((float)$l['can'], 3, ',', ''), '0'), ','), $o['ls']));
             $files .= '<tr class="' . ($mot === '' ? 'gfa' : 'gno') . '">' . ($COM ? '<td class="gdia">' . h($nomDia($o['fec'])) . '</td>' : '') . '<td>' . h($o['nom']) . '</td><td>' . h($o['cli'] . ' ' . ($cl['cli_raz'] ?? '')) . '</td><td class="n">' . h((string)($o['via'] ?? '')) . '</td><td class="garts">' . h($arts) . '</td><td>' . ($mot === '' ? '✔ ' . h(t('Es farà')) : '✖ ' . h($mot)) . '</td></tr>';
         }
-        if (!$os) { echo '<p class="mut">' . h(t('No hi ha res a copiar amb aquests filtres.')) . '</p>'; exit; }
-        echo '<h3>' . h(t('Es generaran')) . ': ' . $fa . ' ' . h(t($COM ? ($fa === 1 ? 'previsió' : 'previsions') : ($fa === 1 ? 'albarà' : 'albarans'))) . ($fa < count($os) ? ' · ' . h(t('No generats')) . ': ' . (count($os) - $fa) : '') . '</h3>'
-           . '<div class="rej"><table><thead><tr>' . ($COM ? '<th>' . h(t('Dia')) . '</th>' : '') . '<th>' . h(t('Origen')) . '</th><th>' . h(t('Client')) . '</th><th class="n">' . h(t('Viatge')) . '</th><th>' . h(t('Articles')) . '</th><th>' . h(t('Estat')) . '</th></tr></thead><tbody>' . $files . '</tbody></table></div>';
+        $sg = '';
+        if ($tipus === 'plantilla') {                                    // 2.603: els dies de la setmana i, a sota, les quantitats
+            $dates = []; if ($setm) for ($i = 0; $i < 7; $i++) { $dx = date('Y-m-d', strtotime("$nova0 +$i days")); $dates[(int)date('N', strtotime($dx))] = $dx; } else $dates[$plant] = $nova0;
+            $sg = $graella($estat, $dates);
+        }
+        if (!$os && $sg === '') { echo '<p class="mut">' . h(t('No hi ha res a copiar amb aquests filtres.')) . '</p>'; exit; }
+        echo '<h3>' . h(t('Es generaran')) . ': ' . $fa . ' ' . h(t($COM ? ($fa === 1 ? 'previsió' : 'previsions') : ($fa === 1 ? 'albarà' : 'albarans'))) . ($fa < count($os) ? ' · ' . h(t('No generats')) . ': ' . (count($os) - $fa) : '') . ($sg !== '' && !$setm ? ' <small>' . h(t('Toca un dia per copiar-ne les quantitats a la data nova.')) . '</small>' : '') . '</h3>'
+           . ($sg !== '' ? $sg : '<div class="rej"><table><thead><tr>' . ($COM ? '<th>' . h(t('Dia')) . '</th>' : '') . '<th>' . h(t('Origen')) . '</th><th>' . h(t('Client')) . '</th><th class="n">' . h(t('Viatge')) . '</th><th>' . h(t('Articles')) . '</th><th>' . h(t('Estat')) . '</th></tr></thead><tbody>' . $files . '</tbody></table></div>');
     } catch (Throwable $e) { error_log('erpweb generar veure: ' . $e->getMessage()); echo '<p class="err">' . h($e instanceof PDOException ? motivo_bd($e) : $e->getMessage()) . '</p>'; }
     exit;
 }
@@ -248,7 +293,7 @@ finestra($COM ? 'Generar Previsió' : 'Generar Albarans', $COM ? 'compra' : 'alb
 (function () {
   var f = document.querySelector('form.generar'); if (!f) return;
   function mostra() { var pl = f.tipus.value === 'plantilla'; f.classList.toggle('sensetipus', !f.tipus.value);   // 2.64: res a la vista fins que es tria
-    f.querySelector('.perdata').classList.toggle('apagat', pl); f.querySelector('.perplant').classList.toggle('apagat', !pl); setmana(); }
+    f.querySelector('.perdata').classList.toggle('apagat', pl); f.querySelector('.perplant').classList.toggle('apagat', !pl); f.classList.toggle('perpl', pl); setmana(); }
   // 2.596 (Generar Previsió): 7 dies seguits; en triar-ho proposa el dilluns que ve i copiar la setmana d'abans
   var dia0 = [f.fec_nova.value, f.fec_ori.value];
   function mes(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -279,6 +324,8 @@ finestra($COM ? 'Generar Previsió' : 'Generar Albarans', $COM ? 'compra' : 'alb
     setmana();
     veure();
   });
+  // 2.603: a la graella de la plantilla, tocar un dia el tria (la data nova no canvia)
+  if (vv) vv.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-pl]'); if (!b) return; f.plantilla.value = b.dataset.pl; veure(); });
   mostra(); veure();
   var enviant = false;
   f.addEventListener('submit', function (ev) {

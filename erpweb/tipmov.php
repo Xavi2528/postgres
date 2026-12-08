@@ -114,7 +114,8 @@ $fila = function (string $k, array $r, bool $nou) use ($tips, $opPassar): string
 <p class="mut"><?= h(t('Per donar d\'alta un tipus nou, omple la darrera fila (codi buit = el següent) i desa.')) ?> <?= h(t('El codi es pot canviar (el que el feia servir passa al nou); ✖ = treure-la (si està en ús, tria a quin passar-ho tot).')) ?></p>
 </form>
 <p class="mut"><?= h(t('✖ = anul·lar o canviar (si està en ús, tria a quin passar-ho). 🚫 = que no surti als llocs (caixes de les botigues); es pot tornar a treure i surt com estava.')) ?></p>
-<style>tr.tmver input,tr.tmver select,tr.tmver label{pointer-events:none}tr.tmver{cursor:pointer}tr.tmver:hover td{background:#fff3c4}
+<style>.finestra > .fcos > form#fitxa{flex:none}   /* 2.603: la nota, just a sota de la llista */
+tr.tmver input,tr.tmver select,tr.tmver label{pointer-events:none}tr.tmver{cursor:pointer}tr.tmver:hover td{background:#fff3c4}
 tr.tmver input:not([type=checkbox]),tr.tmver select{border-color:transparent;background:transparent;color:inherit;-webkit-appearance:none;appearance:none}
 tr.tmedit td{background:#ffe08a!important}tr.tmnou td{background:#e8f5e9!important}
 .tmchk{width:1%;padding:2px 3px!important;text-align:center;font-size:11px;line-height:1.1;white-space:normal;max-width:9ch}

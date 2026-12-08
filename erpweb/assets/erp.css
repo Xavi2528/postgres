@@ -221,6 +221,8 @@ body.dins main > .finestra{flex:1;min-height:0;display:flex;flex-direction:colum
 .finestra > .fcos > form{flex:1;min-height:0;display:flex;flex-direction:column}
 /* 2.602 (l'usuari, captura de Llistat Missatge Caixa: «hay que arreglarla»): una fila de filtres és una fila a dalt; abans s'estirava fins a baix i la llista quedava al fons */
 .finestra > .fcos > form.fila,.finestra > .fcos > form.regfil{flex:none;flex-flow:row wrap}
+/* 2.603 (l'usuari: «que no queden en blanco en medio»): uns filtres (o un formulari buit) amb la llista a sota no s'estiren mai */
+.finestra > .fcos > form:not(:has(.pest,.rej)):has(~ div:not([hidden]),~ table,~ section){flex:none}
 .finestra .pest:not([hidden]){flex:1;min-height:0;overflow:auto}
 .finestra .pest .rej{max-height:none}
 .finestra input,.finestra select{padding:1px 4px;font-size:13px;border-radius:2px}
@@ -300,7 +302,7 @@ body.visorbuit{display:block;padding:20px;background:#f4f6fb}
 .finestra .rej.plgraella{flex:1;min-height:150px;max-height:none;margin-top:8px}
 .rej.plgraella th{background:#4f5f7f}
 .rej.plgraella td.des{white-space:nowrap;min-width:22ch}
-.rej.plgraella input.q{width:100%;min-width:8ch}
+.rej.plgraella input.q{width:100%!important;min-width:8ch}   /* 2.603: cada quantitat, just a sota del seu dia */
 .rej.plgraella tr.sel td{background:#fff3c4}
 .pltot{display:flex;gap:40px;align-items:center;flex:none;border:1px solid var(--line);background:#fff;padding:5px 14px;margin-top:6px;color:#1d3c8f}
 .pltot b{color:#1d3c8f}.pltot .vermell{color:#c00}
@@ -825,7 +827,19 @@ body .finestra form.generar .dtcal{font-size:1.25em}
 .gentipus .gtip:has(input:focus-visible){outline:3px solid #1f6fe0}
 .genveure{margin-top:10px}.genveure h3{margin:6px 0}.genveure .rej{max-height:46vh;overflow:auto}
 .genveure tr.gfa td:last-child{color:#1b6a24;font-weight:700}.genveure tr.gno{color:#888}.genveure tr.gno td:last-child{color:#b00;font-weight:700}
-.genveure td.garts{font-size:12px;max-width:520px}/* 2.64 Generar Albarans: en entrar, res fins que es tria Còpia o Plantilla */
+.genveure td.garts{font-size:12px;max-width:520px}
+/* 2.603 Plantilla: article × dia de la setmana; en verd, el dia (o els dies) que es farà */
+body .finestra form.generar .gen2 fieldset.apagat{display:none!important}
+.finestra > .fcos > form.generar.perpl{flex-flow:row wrap;align-content:flex-start;align-items:center;column-gap:34px}.generar.perpl .genveure,.generar.perpl .nota{flex:0 0 100%;min-width:0;margin:4px 0}
+.generar.perpl .gentipus{margin-bottom:10px}.generar.perpl .gentipus .gtip{font-size:clamp(19px,1.45vw,28px);min-width:clamp(150px,12vw,230px)}
+.generar.perpl .gen2{display:flex;flex-wrap:wrap}@media (min-width:1000px){body .finestra form.generar.perpl .gen2 fieldset{display:grid;grid-auto-flow:column;justify-content:start;align-items:center;gap:.3em 1.2em}}.gsetm th:nth-child(n+3){width:9.5%}.generar.perpl .gen3{margin:8px 0}.generar.perpl .gen2 label.c{grid-template-columns:auto auto}
+.generar .genveure .gsetm{max-height:max(300px,calc(100vh - 330px))}.genveure h3 small{font-weight:400;margin-left:1em}
+.generar .gsetm th{color:#000;vertical-align:bottom;z-index:1}.gsetm th small{display:block;font-weight:400}.generar .gsetm th.gon,.generar .gsetm th.gon button{background:#a9e5b0}
+.generar .gsetm th button{display:block;width:100%;font:inherit;color:#000;text-align:right;background:#eef3fb;border:1px solid #9fb3d6;border-radius:8px;padding:.2em .5em;cursor:pointer}
+.generar .gsetm td{color:#000}.generar .gsetm td.gon{background:#e6f7e8}.generar .gsetm td.n.gon{font-weight:700}
+.generar .gsetm tr.gcap td{background:#dfe8f6;font-weight:700;border-top:2px solid #9fb3d6}.generar .gsetm tr.gcap a{color:#000}
+.generar .gsetm tr.gcap td.gest{font-size:.8em;text-align:right}.generar .gsetm tr.gcap td.gsi{background:#a9e5b0;color:#000}.generar .gsetm tr.gcap td.gmal{background:#ffd9d6;color:#8e1b1b}
+/* 2.64 Generar Albarans: en entrar, res fins que es tria Còpia o Plantilla */
 .generar .gentria{display:none;font:700 18px Tahoma,Arial;color:#555;margin:8px 2px}
 .generar.sensetipus .gentria{display:block}
 .generar.sensetipus .gen2,.generar.sensetipus .gen3,.generar.sensetipus .nota,.generar.sensetipus .genveure{display:none}/* 2.66 botó EXIT verd (pantalles on sortir no pregunta, p. ex. Generar Albarans) */
