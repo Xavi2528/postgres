@@ -95,7 +95,8 @@ function menus(): array {
     return ['Empresa' => array_merge([['Fitxa de la societat', 'empresa.php?fitxa=1', 'nova']], MENUS['Empresa']),
         'Facturació' => [['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Factures Emeses', 'factura.php'], ['Llistat Factures', 'llistalb.php?doc=fac'], '-', ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures Rebudes', 'llistalb.php?doc=facc']],
         'Comptabilitat' => $net($treu(MENUS['Comptabilitat'], ['recollides.php', 'llibreiva.php', 'irpf.php', 'llistgen.php', 'compra.php', 'llistalb.php'])),
-        'Impostos' => [['Llibre Registre Factures', 'llibreiva.php'], ['Llistat Factures IRPF', 'irpf.php'], ['Llistat General Factures', 'llistgen.php']],
+        'Grup' => [['Operacions del grup', 'holding_ops.php', 'nova'], ['Balanç del grup', 'holding_grup.php', 'nova']],   // 2.627
+        'Impostos' => [['Resum per al gestor', 'holding_fiscal.php', 'nova'], '-', ['Llibre Registre Factures', 'llibreiva.php'], ['Llistat Factures IRPF', 'irpf.php'], ['Llistat General Factures', 'llistgen.php']],
         'Utilitats' => $net($treu(MENUS['Utilitats'], ['pantalles.php', 'imatges.php']))];
 }
 /** La barra d'icones de l'empresa amb què es treballa. */
@@ -299,7 +300,7 @@ function menu_nodes(): array {
 }
 /** El treballador que ha entrat pot obrir aquesta pàgina? (semàfor) */
 /** 2.600: Incidències (abans només una icona de Treballadors) surt al menú de qui pot entrar a Treballadors. 2.608: i Treballs a fer. */
-function pot_entrar(?string $pagina): bool { if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
+function pot_entrar(?string $pagina): bool { if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; $pagina = ['holding_ops.php' => 'apunts.php', 'holding_grup.php' => 'comptes.php', 'holding_fiscal.php' => 'llibreiva.php'][(string)$pagina] ?? $pagina; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
 /** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
 function llistat_botons(): array {
     return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['guardar', 'Guardar com', 'id:bgua'], ['sortir', 'Sortir', 'href:inici.php']];
@@ -457,6 +458,7 @@ const ICONES_MENU = [
     'Magatzem' => '<path d="M3 9l9-5 9 5v12H3z"/><path d="M7 21v-8h10v8M7 17h10"/>',
     'Comptabilitat' => '<path d="M3 9l9-5 9 5z"/><path d="M5 9v9M10 9v9M14 9v9M19 9v9M3 21h18"/>',
     'Botigues Caixa' => '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 11v10h14V11M10 21v-5h4v5"/>',
+    'Grup' => '<rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/>',
     'Utilitats' => '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
     'Formulació' => '<path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2l-5-10V3"/><path d="M7 15h10"/>',
 ];

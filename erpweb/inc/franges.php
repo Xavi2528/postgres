@@ -35,8 +35,9 @@ const FRANGES = [
         'Assentaments' => ['apunts.php', 'predefinits.php', 'utilapunts.php', 'diari.php', 'comptes.php?m=major', 'subcomptes.php', 'doccompta.php', 'extracte.php'],
         'Balanç' => ['comptes.php?m=sumes', 'informes.php?m=tes', 'analitica.php', 'tancament.php'],
         'Cobrar i pagar' => ['cobpag.php', 'cobrament.php', 'recollides.php'],
-        'Impostos' => ['llibreiva.php', 'llistgen.php', 'irpf.php'],
-        'Altres' => ['predefinits.php?llistat=1', 'modmajor.php', 'conceptes.php']],
+        'Impostos' => ['llibreiva.php', 'llistgen.php', 'irpf.php', 'holding_fiscal.php'],
+        'Altres' => ['predefinits.php?llistat=1', 'modmajor.php', 'conceptes.php'],
+        'Grup' => ['holding_ops.php', 'holding_grup.php']],   // 2.627: només surt a una societat holding
     'Estadística' => [
         'Vendes' => ['resum.php', 'costos.php?m=ll', 'costos.php?m=res', 'infanu.php'],
         'Botigues' => ['informes_vendes.php?inf=art', 'informes_vendes.php?inf=artdia', 'informes_vendes.php?inf=hor', 'informes_vendes.php?inf=horset', 'informes_vendes.php?inf=ben', 'informes_vendes.php?inf=anual', 'vendev.php', 'informes_vendes.php?inf=esttiq', 'informes_vendes.php?inf=caixer'],
@@ -62,7 +63,7 @@ const FRANGES_ICONES = [
     'recollides.php' => 'euro', 'llibreiva.php' => 'llibre_jornada', 'modmajor.php' => 'major', 'conceptes.php' => 'concepte_jornada', 'resum.php' => 'estadistica', 'costos.php' => 'estadistica', 'infanu.php' => 'estadistica', 'vendev.php' => 'estadistica',
     'compranu.php' => 'estadistica', 'setmana.php' => 'calendari', 'articles.php' => 'article', 'clients.php' => 'clients', 'proveidors.php' => 'proveidors', 'treballadors.php' => 'treb_actius', 'fitxes_tpv.php' => 'eines', 'empresa.php' => 'tresoreria',
     'actius.php' => 'treb_actius', 'avisos_inc.php' => 'incid_treb', 'treballs.php' => 'llibre_jornada', 'registre.php' => 'llibre_jornada', 'terminal.php' => 'pantalla', 'terminal.php?codiinst=1' => 'pc_nou', 'impressores.php' => 'imprimir', 'formats.php' => 'imprimir', 'menus_imp.php' => 'imprimir',
-    'facwin.php' => 'refrescar', 'tpvwin.php' => 'ftp', 'pdfs.php' => 'pdf', 'espai.php' => 'eines',
+    'holding_ops.php' => 'cobrament', 'holding_grup.php' => 'tresoreria', 'holding_fiscal.php' => 'llibre_jornada', 'facwin.php' => 'refrescar', 'tpvwin.php' => 'ftp', 'pdfs.php' => 'pdf', 'espai.php' => 'eines',
 ];
 
 /** Totes les opcions fetes dels menús de l'empresa: pàgina => text (la primera vegada que surt). Sense «Sortir» (és l'Esc). */

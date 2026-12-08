@@ -133,7 +133,7 @@ if ($cab) {
     if ($teAlb && !$linAlb) $linAlb = fac_linies_albarans($any, $k);   // factura d'abans de la web: les dels albarans
 }
 $serieNova = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['s'] ?? 'A'))) ?: 'A';   // 2.523: la sèrie triada en donar d'alta un número
-$cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => '', 'alb_dto' => 0, 'alb_ref' => ''];
+$cab = $cab ?? ['alb_serie' => $serieNova, 'alb_num' => $numNou ?: '', 'alb_fec' => date('Y') == $any ? date('Y-m-d') : "$any-01-01", 'alb_cli' => $nou && (int)($_GET['cli'] ?? 0) > 0 ? (int)$_GET['cli'] : '', 'alb_dto' => 0, 'alb_ref' => ''];
 if ($nou && $rect) {   // 2.547: la rectificativa surt amb totes les línies en negatiu; es treu o es canvia el que no s'ha de tornar
     $rNum = $rect['alb_serie'] . '-' . $rect['alb_num']; $numNou = 0; $serieNova = FAC_SERIE_RECT;
     $cab = ['alb_serie' => FAC_SERIE_RECT, 'alb_num' => '', 'alb_fec' => date('Y-m-d'), 'alb_cli' => $rect['alb_cli'], 'alb_dto' => $rect['alb_dto'], 'alb_ref' => 'Rectifica ' . $rNum, 'alb_tip' => $rect['alb_tip']];

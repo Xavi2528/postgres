@@ -110,7 +110,7 @@ function cont_factura_rebuda(int $any, string $k): string {
     foreach ($ls as $l) {
         $imp = (float)$l['lin_imp']; if ($imp == 0.0) continue;
         $art = (int)($l['lin_art'] ?? 0); $cta = ''; $cen = $centre0; $irc = '';
-        if (!$art) $cta = $emCta;
+        if (!$art) { $cta = $emCta; if (es_holding()) { $cta = trim((string)($p['g_par'] ?? '')); if ($cta === '') return t('El proveïdor no té subcompta de despesa a la fitxa: la factura no s\'ha comptabilitzat.'); } }   // 2.627: a la holding, la Text Lliure és la dels serveis que factura
         else {
             $r = (int)($l['lin_ten'] ?? 0) ? q1('SELECT art_cta, art_va, art_cen, NULL art_irc FROM artcli WHERE art_cod = ? AND art_cli = ?', [$art, (int)$l['lin_ten']]) : null;
             if (!$r && (int)($l['lin_numc'] ?? 0)) $r = q1('SELECT art_cta, art_va, art_cen, art_irc FROM artprov WHERE art_cod = ? AND art_num = ?', [$art, (int)$l['lin_numc']]);

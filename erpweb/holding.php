@@ -2,9 +2,10 @@
 // 2.588 (08/12/2026, l'usuari: «al dar de alta le decimos Sociedad Holding, la ficha de la empresa cambia completamente, pedirá qué empresas están
 // para controlar y solo habrá contabilidad e impuestos»): FITXA de la societat holding (empresa.em_tipo = 'H', es tria a tpvweb/nueva_empresa.php).
 // empresa.php?fitxa=1 ve aquí quan l'empresa és una holding. Socis: taula hold_soci · Empreses controlades: taula hold_emp (com el diari, valen per a
-// tota la base: la holding té la seva pròpia base). De les empreses controlades, de moment, només es guarden les dades: no es llegeix la seva base.
+// tota la base: la holding té la seva pròpia base). 2.627: les operacions són a holding_ops.php i el balanç de les controlades, a holding_grup.php.
 require __DIR__ . '/inc/app.php';
 require_once __DIR__ . '/inc/verifactu.php';
+require_once __DIR__ . '/inc/holding.php';   // 2.627: taules, números i la resta de la holding
 require_login();
 if (!pot_entrar('empresa.php')) { http_response_code(403); exit(h(t('No tens permís per entrar aquí.'))); }
 $emp = preg_replace('/\D/', '', (string)($_GET['e'] ?? empresa_actual())) ?: (string)empresa_actual(); if (!emp_permesa($emp)) $emp = (string)empresa_actual();
@@ -20,21 +21,6 @@ const HO_GRAELLES = [
     'hold_soci' => ['socis', 'Socis', ['nom' => ['t', 'Soci', 30], 'nif' => ['nif', 'NIF', 12], 'pct' => ['p', '% capital', 8], 'data' => ['d', 'Des de', 0]]],
 ];
 
-function ho_taules(): void {
-    ex('CREATE TABLE IF NOT EXISTS hold_emp (id INT NOT NULL AUTO_INCREMENT, nom VARCHAR(80) NOT NULL, nif VARCHAR(20) NULL, pct DECIMAL(7,4) NULL, data DATE NULL, cost DECIMAL(14,2) NULL, baixa DATE NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
-    ex('CREATE TABLE IF NOT EXISTS hold_soci (id INT NOT NULL AUTO_INCREMENT, nom VARCHAR(80) NOT NULL, nif VARCHAR(20) NULL, pct DECIMAL(7,4) NULL, data DATE NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
-}
-/** «1.234,56», «1234.56» o «100.000» → número en text; null si és buit, false si no és un número. Als percentatges, un punt sol és sempre decimal. */
-function ho_num(string $s, bool $pct) {
-    $s = (string)preg_replace('/[\s€%]/u', '', $s); if ($s === '') return null;
-    if (str_contains($s, ',')) { if (!preg_match('/^(\d+|\d{1,3}(\.\d{3})+),\d*$/', $s)) return false; $s = str_replace(['.', ','], ['', '.'], $s); }
-    elseif (!$pct && preg_match('/^\d{1,3}(\.\d{3})+$/', $s)) $s = str_replace('.', '', $s);
-    return preg_match('/^\d{1,12}(\.\d*)?$/', $s) ? rtrim($s, '.') : false;
-}
-function ho_data(string $s) {
-    $s = trim($s); if ($s === '') return null;
-    return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $s, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1]) ? $s : false;
-}
 function ho_nif_ok(string $n): bool { try { vf_nif($n); return true; } catch (InvalidArgumentException $e) { return false; } }
 /** Comprova les files d'una graella: [[id, esborrar?, valors], ...]. Les files noves en blanc no compten. */
 function ho_files(array $def): array {
@@ -77,6 +63,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desar'])) {
             ex('UPDATE empresa SET ' . implode(', ', array_map(fn($c) => "`$c` = ?", array_keys($set))) . ' WHERE em_cod = ? AND em_any = ?', array_merge(array_values($set), [$emp, (string)$any]));
             ex('UPDATE empresa SET em_idi = ? WHERE em_cod = ?', [$idi, $emp]);
             foreach ($gr as $tb => $files) foreach ($files as [$id, $x, $v]) {
+                if ($x && q1('SELECT 1 x FROM hold_op WHERE ' . ($tb === 'hold_emp' ? 'emp_id' : 'soci_id') . ' = ? LIMIT 1', [$id])) throw new RuntimeException(t('No es pot esborrar: té operacions del grup.'));   // 2.627
                 if ($x) { ex("DELETE FROM `$tb` WHERE id = ?", [$id]); registre('holding_esborrar', $tb . ' ' . $id); continue; }
                 $cs = array_keys($v);
                 if ($id) ex("UPDATE `$tb` SET " . implode(', ', array_map(fn($c) => "`$c` = ?", $cs)) . ' WHERE id = ?', array_merge(array_values($v), [$id]));
