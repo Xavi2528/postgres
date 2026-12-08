@@ -228,7 +228,8 @@ if ($entra): ?>
     D.com.forEach(function (c) { if (c.obert) no++; ob.push(comanda(c)); });
     ['tre', 'apc'].forEach(function (k) { D[k].forEach(function (x, i) { (x.e === 'F' || x.e === 'N' ? tf : tr).push([k === 'apc' ? (x.urg ? 1 : 3) : (x.tard || x.urg ? 0 : 2), treball(x, k, i)]); }); });
     tr = tr.map(function (x, i) { return [x[0], i, x[1]]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; }); tf = tf.map(function (x) { return x[1]; });
-    var h = (ob.length ? '<h2>' + esc(TX.comandes) + ' (' + no + ')</h2><div class="files">' + ob.join('') + '</div>' : '') + (tr.length ? '<h2>' + esc(TX.treballs) + ' (' + tr.length + ')</h2><div class="files">' + tr.join('') + '</div>' : '');
+    // 2.621 (l'usuari): a cafeteria, sense el rètol «Comandes»; només surt si a l'aparell també hi ha treballs, per separar-los
+    var h = (ob.length ? (tr.length ? '<h2>' + esc(TX.comandes) + ' (' + no + ')</h2>' : '') + '<div class="files">' + ob.join('') + '</div>' : '') + (tr.length ? '<h2>' + esc(TX.treballs) + ' (' + tr.length + ')</h2><div class="files">' + tr.join('') + '</div>' : '');
     if (!h) h = '<div class="buit">✔ ' + esc(TX.cap) + '</div>';
     if (tf.length) h += '<button type="button" class="mes" id="mes">' + (veureFets ? '▲ ' : '▼ ') + esc(TX.fets) + ' (' + tf.length + ')</button>' + (veureFets ? '<div class="files">' + tf.join('') + '</div>' : '');
     if (h !== txt) { txt = h; $('ll').innerHTML = h; }
