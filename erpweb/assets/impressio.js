@@ -245,10 +245,10 @@
     var bar = document.querySelector('.eines'); if (!bar || bar.querySelector('#f360sel')) return;
     var doc = docDe(window);
     fetch(API + '?a=llista&doc=' + encodeURIComponent(doc), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d || !d.agents || !d.agents.some(function (a) { return a.imps.length; })) return;
+      if (!d) return; d.agents = d.agents || [];   // 2.584: sense cap impressora coneguda també surt, amb la finestra del navegador
       var s = document.createElement('select'); s.id = 'f360sel'; s.title = 'Impressora';
       s.style.cssText = 'font:14px Arial;padding:5px 6px;margin-right:8px;max-width:42vw;color:#000;background:#fff';
-      var o = document.createElement('option'); o.value = 'nav'; o.textContent = 'Finestra del navegador (triar a mà)'; s.appendChild(o);
+      var o = document.createElement('option'); o.value = 'nav'; o.textContent = document.documentElement.lang === 'es' ? 'Ventana del navegador (elegir a mano)' : 'Finestra del navegador (triar a mà)'; s.appendChild(o);
       var mapa = {};
       d.agents.forEach(function (a) { if (!a.imps.length) return;
         var g = document.createElement('optgroup'); g.label = a.pc + (+a.con ? '' : ' · no connectat');
@@ -256,7 +256,7 @@
           var op = document.createElement('option'); op.value = k; op.textContent = '🖨️ ' + imp + (d.def && +d.def.ag === +a.ag && d.def.imp === imp ? ' ★' : ''); g.appendChild(op); });
         s.appendChild(g); });
       var def = d.def ? d.def.ag + '|' + d.def.imp : 'nav'; s.value = mapa[def] ? def : 'nav';
-      var posa = function () { window.__f360tria = s.value === 'nav' ? 'nav' : (s.value === def && d.def ? null : mapa[s.value]); };
+      var posa = function () { if (!Object.keys(mapa).length) return; window.__f360tria = s.value === 'nav' ? 'nav' : (s.value === def && d.def ? null : mapa[s.value]); };
       s.addEventListener('change', posa); posa();
       var b = bar.querySelector('button[onclick*="print"]') || bar.querySelector('button');
       if (b) bar.insertBefore(s, b); else bar.appendChild(s);

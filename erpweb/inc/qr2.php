@@ -413,12 +413,12 @@ function qr2_pagina(array $r, string $titol): string {
          . '@media print{body{background:#fff}.pag{margin:0;box-shadow:none}.eines{display:none}}';
     // 2.106 (l'usuari): «a tots els llistats, quan surten per pantalla, falta pàgina primera, final, següent i anterior»
     $np = count($r['pagines']);
-    $nav = $np > 1 ? '<span class="lnav"><button type="button" data-pg="first" title="' . h(t('Primera pàgina')) . ' (Inici)">⏮</button><button type="button" data-pg="prev" title="' . h(t('Pàgina anterior')) . ' (RePàg)">◀</button>'
+    $nav = $np > 0 ? '<span class="lnav"><button type="button" data-pg="first" title="' . h(t('Primera pàgina')) . ' (Inici)">⏮</button><button type="button" data-pg="prev" title="' . h(t('Pàgina anterior')) . ' (RePàg)">◀</button>'
          . '<span id="lpgn">' . h(t('Pàg')) . ' 1 / ' . $np . '</span><button type="button" data-pg="next" title="' . h(t('Pàgina següent')) . ' (AvPàg)">▶</button><button type="button" data-pg="last" title="' . h(t('Darrera pàgina')) . ' (Fi)">⏭</button></span>' : '';
     $h = '<!doctype html><html lang="' . idioma() . '" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>' . h($titol) . '</title><style>' . $css . '</style>' . imp_script() . '</head><body>'
        . '<div class="eines">' . $nav . '<button type="button" onclick="window.print()">' . h(t('Imprimir')) . '</button></div>';
     foreach ($r['pagines'] as $p) $h .= '<div class="pag">' . $p . '</div>';
-    if ($np > 1) $h .= '<script>(function(){var ps=[].slice.call(document.querySelectorAll(".pag")),txt=document.getElementById("lpgn"),cur=0,eines=document.querySelector(".eines");'
+    if ($np > 0) $h .= '<script>(function(){var ps=[].slice.call(document.querySelectorAll(".pag")),txt=document.getElementById("lpgn"),cur=0,eines=document.querySelector(".eines");'
         . 'function actual(){var top=(eines?eines.offsetHeight:0)+20,best=0;ps.forEach(function(p,i){if(p.getBoundingClientRect().top<=top+5)best=i;});cur=best;txt.textContent=' . json_encode(t('Pàg')) . '+" "+(cur+1)+" / "+ps.length;}'
         . 'function va(i){i=Math.max(0,Math.min(ps.length-1,i));var y=ps[i].getBoundingClientRect().top+window.pageYOffset-(eines?eines.offsetHeight:0)-10;window.scrollTo(0,y);actual();}'
         . 'document.querySelectorAll(".lnav [data-pg]").forEach(function(b){b.addEventListener("click",function(){actual();var a=b.dataset.pg;va(a==="first"?0:a==="last"?ps.length-1:a==="prev"?cur-1:cur+1);});});'
