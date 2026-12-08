@@ -4,6 +4,7 @@
 require __DIR__ . '/inc/app.php';
 require_once __DIR__ . '/inc/central.php';
 
+empw_alta_atura();   // 4.43: solo la empresa madre
 function admin_ok(): bool { return es_local() || !empty($_SESSION['superadmin']); }
 function volver(string $q = '', string $msg = ''): void { if ($msg !== '') $_SESSION['multi_msg'] = $msg; header('Location: multi.php' . ($q !== '' ? '?' . $q : '')); exit; }
 

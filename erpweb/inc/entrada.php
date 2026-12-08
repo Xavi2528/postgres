@@ -93,10 +93,11 @@ function ent_fix_aparell(): ?array {
     if ($t && tc_te_clau($t) && !tc_pase_ok($t)) return null;   // 2.411: amb llave d'ordinador, només entra sol amb el pase del programa
     return $t && ent_tipus($t) !== '' ? $t : null;
 }
-/** 2.623: a l'entrada, quina empresa és i un botó per a cada una de les altres d'aquesta web ('' si només n'hi ha una). */
+/** 2.623: a l'entrada, quina empresa és ('' si la web només en té una). 2.624: i, només als aparells de l'empresa mare, un botó per a cada una de les altres. */
 function ent_tria_empresa(string $pag): string {
     try { $l = empw_llista(); } catch (Throwable $e) { error_log('erpweb ent_tria_empresa: ' . $e->getMessage()); return ''; }
     if (count($l) < 2) return '';
+    if (!empw_mare()) $l = array_filter($l, fn($e) => $e['v'] === empw_ara());
     $qs = $_GET; unset($qs['w']); $o = '<nav aria-label="Empresa" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px">';
     foreach ($l as $e) {
         $st = 'font:700 19px system-ui,sans-serif;padding:10px 16px;border-radius:8px;color:#000;text-decoration:none;';

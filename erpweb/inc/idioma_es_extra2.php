@@ -1770,5 +1770,8 @@ return [
     'Obre l\'alta: demana la llave maestra, el nom i si és Empresa normal o Societat Holding.' => 'Abre el alta: pide la llave maestra, el nombre y si es Empresa normal o Sociedad Holding.',
     'Ja hi ha el màxim d\'empreses. Es canvia al servidor: max_empresas, a erpweb/config.local.php.' => 'Ya hay el máximo de empresas. Se cambia en el servidor: max_empresas, en erpweb/config.local.php.',
     'els passos per donar d\'alta una altra empresa, normal o societat holding, en aquesta mateixa web.' => 'los pasos para dar de alta otra empresa, normal o sociedad holding, en esta misma web.',
-    'cada una té els seus treballadors, terminals, clients i comptabilitat. Per passar-hi cal un usuari i una contrasenya d\'aquella empresa.' => 'cada una tiene sus trabajadores, terminales, clientes y contabilidad. Para pasar hace falta un usuario y una contraseña de esa empresa.',
+    // 2.624: empresa mare i unitàries
+    'només els terminals d\'Oficina o Administrador de l\'empresa mare veuen les altres. Els terminals de les altres només poden entrar a la seva. Per passar-hi cal un usuari i una contrasenya d\'aquella empresa.' => 'solo los terminales de Oficina o Administrador de la empresa madre ven las demás. Los terminales de las otras solo pueden entrar en la suya. Para pasar hace falta un usuario y una contraseña de esa empresa.',
+    'Adreça per als terminals nous' => 'Dirección para los terminales nuevos',
+    'Obre-la la primera vegada a cada tauleta o ordinador; després l\'aparell ja només entra a la seva empresa.' => 'Ábrela la primera vez en cada tableta u ordenador; después el aparato ya solo entra en su empresa.',
 ];

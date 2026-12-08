@@ -98,6 +98,27 @@ $fetDe = function (array $t, string $via) use ($botigues): array {
     $tieNom = ''; foreach ($botigues as $b) if ((int)$b['em_cod'] === $tie) $tieNom = (int)$b['em_cod'] . ' ' . trim((string)$b['em_nom']);
     return ['ter' => (int)$t['em_ter'], 'nom' => trim((string)$t['em_des']), 'prog' => $prog, 'tie' => $tie, 'tie_nom' => $tieNom, 'emp' => trim((string)($t['em_emp'] ?? '')), 'desti' => ent_desti($tip), 'via' => $via];
 };
+// 2.624: web amb diverses empreses i ordinador nou: el codi de 6 xifres diu de quina és (no surt cap nom ni cap botiga); la llave maestra = l'empresa mare
+if (empw_max() > 1 && (string)($_COOKIE['f360_web'] ?? '') === '' && !empw_fixat() && !empw_mare()) {
+    $errE = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['codiemp'])) {
+        csrf_check(); $c = trim((string)$_POST['codiemp']); $v = null;
+        if (es_maestra($c)) $v = '0';
+        elseif (freno_bloqueado('term')) $errE = 'Demasiados intentos. Espera 15 minutos o escribe la llave maestra.';
+        else { try { $v = empw_de_codi($c); } catch (Throwable $e) { error_log('erpweb instal_term empresa: ' . $e->getMessage()); }
+               if ($v === null) { freno_fallo('term'); usleep(600000); $errE = 'El código no es correcto o ha caducado.'; } }
+        if ($v !== null) { freno_ok('term'); empw_galeta($v); header('Location: instal_term.php?' . http_build_query(array_filter(['pc' => $pc, 'prog' => $prog, 'nova' => $nova ? 1 : null]))); exit; }
+    }
+    ?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Instalar el terminal - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= ERP_APP_HEAD ?></head>
+<body style="height:auto;min-height:100vh;margin:0;background:#f6f4ef;color:#000;font:19px system-ui,sans-serif"><form method="post" autocomplete="off" style="max-width:560px;margin:30px auto;padding:20px 24px;background:#fff;border:2px solid #e3d3b8;border-radius:12px;box-sizing:border-box">
+<h1 style="margin:0 0 10px;font-size:26px;color:#c94a05">🖥 ¿De qué empresa es este ordenador?</h1><p>Escribe el código de 6 cifras que da la Oficina de esa empresa (Empresa › Terminal › Clave para activar un terminal).</p>
+<?php if ($errE) echo '<p role="alert" style="background:#fde7e5;border:1px solid #b3261e;border-radius:6px;padding:8px 10px;font-weight:700">' . h($errE) . '</p>'; ?>
+<input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="pc" value="<?= h($pc) ?>"><input type="hidden" name="prog" value="<?= h($prog) ?>">
+<input type="text" class="pwd" name="codiemp" aria-label="Código de la Oficina" autofocus autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="font-size:32px;padding:8px 12px;width:12ch;max-width:100%;box-sizing:border-box;border:2px solid #9db6dc;border-radius:8px">
+<button style="display:block;width:100%;margin-top:14px;font:800 22px system-ui,sans-serif;padding:12px;border-radius:10px;border:2px solid #2e9d3a;background:#c8efc9;color:#000;cursor:pointer">Seguir ⏎</button>
+<p style="font-size:16px"><a href="entrada.php" style="color:#000">← Volver a la entrada</a></p></form></body></html><?php
+    exit;
+}
 if (isset($_GET['mira'])) {   // l'ordinador que espera pregunta cada 4 s
     $s = $solIns();
     json_out(['estat' => $s ? ($s['estat'] === 'A' && ent_fix_aparell() ? 'A' : (string)$s['estat']) : '']);

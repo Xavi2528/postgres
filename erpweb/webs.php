@@ -6,6 +6,7 @@
 // Cada matí el Plesk (Tasques programades) obre webs.php?cron=<clau> (terminal_cfg 'webs_clau', surt a la pantalla) i s'envia sol.
 require __DIR__ . '/inc/app.php';
 require_once __DIR__ . '/inc/entrada.php';
+if (!in_array(empw_ara(), ['', '0'], true)) { http_response_code(403); exit('Només des de l\'empresa mare.'); }   // 2.624: les webs són cosa de la mare
 @set_time_limit(90);
 ent_taules();
 $cfgW = function (string $k): string { try { return (string)(q1('SELECT v FROM terminal_cfg WHERE k = ?', [$k])['v'] ?? ''); } catch (Throwable $e) { return ''; } };

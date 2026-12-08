@@ -158,6 +158,8 @@ function sel(string $c, array $f): string {
 }
 function pendent(string $etq): string { return '<label class="k off" title="Pendent de saber a quin camp de FACWIN va"><input type="checkbox" disabled> ' . h($etq) . ' <small>(pendent)</small></label>'; }
 
+// 2.624: web amb diverses empreses: l'alta, només des de la mare; les altres, només als aparells de la mare
+$potNova = empw_max() < 2 || empw_ara() === '0'; $esMare = empw_mare();
 head('Empresa');
 $fitxa = isset($_GET['fitxa']) || isset($_POST['desar']);
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
@@ -165,7 +167,7 @@ $qs = 'e=' . rawurlencode($emp) . '&a=' . $any;
 
 if (!$fitxa):   // ---- 1) Seleccionar empresa (com FACWIN, sense la llista d'anys: decidit per l'usuari 19/11/2026); ✔, doble clic o Enter per entrar ----
 finestra('Empresa', 'clients', [
-    ['esborrar', 'Esborrar', 'id:besb'], ['nou', 'Nova empresa', 'id:bnova'], ['eines', 'Crear Any / Modificar', 'id:bmod'], ['ok', 'Seleccionar', 'submit:triar'], ['inf', 'INF', 'id:einfb'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['esborrar', 'Esborrar', 'id:besb'], ...($potNova ? [['nou', 'Nova empresa', 'id:bnova']] : []), ['eines', 'Crear Any / Modificar', 'id:bmod'], ['ok', 'Seleccionar', 'submit:triar'], ['inf', 'INF', 'id:einfb'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 ?>
 <?php // 2.510 (l'usuari: «a la pantalla d'Empresa falta la icona INF»): manual de la pantalla ?>
@@ -174,8 +176,9 @@ finestra('Empresa', 'clients', [
  <ul>
   <li><b><?= h(t('Seleccionar')) ?></b>: <?= h(t('tria l\'empresa a la llista i prem ✔, doble clic o Intro per treballar-hi.')) ?></li>
   <li><b><?= h(t('Crear Any / Modificar')) ?></b>: <?= h(t('obre la fitxa de l\'empresa: dades, configuració, comptabilitat, caixa, còpies, sèries i tipus d\'IVA.')) ?></li>
-  <li><b><?= h(t('Nova empresa')) ?></b>: <?= h(t(empw_max() > 1 ? 'els passos per donar d\'alta una altra empresa, normal o societat holding, en aquesta mateixa web.' : 'els passos per donar d\'alta una empresa, normal o societat holding, a la seva pròpia web.')) ?></li>
-<?php if (empw_max() > 1): ?>   <li><b><?= h(t('Altres empreses d\'aquesta web')) ?></b>: <?= h(t('cada una té els seus treballadors, terminals, clients i comptabilitat. Per passar-hi cal un usuari i una contrasenya d\'aquella empresa.')) ?></li>
+  <?php if ($potNova): ?><li><b><?= h(t('Nova empresa')) ?></b>: <?= h(t(empw_max() > 1 ? 'els passos per donar d\'alta una altra empresa, normal o societat holding, en aquesta mateixa web.' : 'els passos per donar d\'alta una empresa, normal o societat holding, a la seva pròpia web.')) ?></li><?php endif; ?>
+
+<?php if ($esMare): ?>   <li><b><?= h(t('Altres empreses d\'aquesta web')) ?></b>: <?= h(t('només els terminals d\'Oficina o Administrador de l\'empresa mare veuen les altres. Els terminals de les altres només poden entrar a la seva. Per passar-hi cal un usuari i una contrasenya d\'aquella empresa.')) ?></li>
 <?php endif; ?>  <li><b><?= h(t('Esborrar')) ?></b>: <?= h(t('treu l\'empresa de la llista (només la fitxa, no s\'esborra cap dada); demana la contrasenya per esborrar.')) ?></li>
  </ul>
 </div>
@@ -187,10 +190,16 @@ finestra('Empresa', 'clients', [
 </tbody></table></div>
 </form>
 <?php // 2.623: les altres empreses d'aquesta web (cada una amb la seva base): es tanca aquesta i es va a l'entrada de l'altra
-$altres = []; $hiCap = false; $hiHa = 0; if (empw_max() > 1) { try { $altres = array_filter(empw_llista(), fn($x) => $x['v'] !== empw_ara()); $hiHa = empw_hi_ha(); $hiCap = $hiHa < empw_max(); } catch (Throwable $e) { error_log('erpweb empresa altres: ' . $e->getMessage()); } }
+$altres = []; $hiCap = false; $hiHa = 0; if (empw_max() > 1) { try { $altres = $esMare ? array_filter(empw_llista(), fn($x) => $x['v'] !== empw_ara()) : []; $hiHa = empw_hi_ha(); $hiCap = $hiHa < empw_max(); } catch (Throwable $e) { error_log('erpweb empresa altres: ' . $e->getMessage()); } }
 if ($altres): ?><fieldset style="margin-top:12px;border:1px solid #c9a46b;border-radius:8px;color:#000"><legend><b><?= h(t('Altres empreses d\'aquesta web')) ?></b></legend>
 <p style="margin:0 0 8px"><?= h(t('Es tanca aquesta empresa i s\'obre l\'entrada de l\'altra, que demana el seu terminal i la contrasenya d\'un treballador seu.')) ?></p>
-<?php foreach ($altres as $x) echo '<a class="bt" target="_top" href="canvi_empresa.php?w=' . h($x['v']) . '" style="display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border:2px solid #c9a46b;border-radius:8px;background:#fff8ea;color:#000;font-weight:700;text-decoration:none">➜ ' . h($x['nom']) . '</a>'; ?></fieldset><?php endif; ?>
+<?php foreach ($altres as $x) echo '<a class="bt" target="_top" href="canvi_empresa.php?w=' . h($x['v']) . '" style="display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border:2px solid #c9a46b;border-radius:8px;background:#fff8ea;color:#000;font-weight:700;text-decoration:none">➜ ' . h($x['nom']) . '</a>'; ?></fieldset><?php endif;
+// 2.624: un terminal nou d'una empresa unitària hi arriba per la seva adreça (o, al programa, amb el codi de 6 xifres de la seva Oficina)
+$adr = ($HTTPS ? 'https://' : 'http://') . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/erpweb/empresa.php'), '/\\') . '/entrada.php?w=';
+$lAdr = []; if (empw_max() > 1) { try { $lAdr = array_filter(empw_llista(), fn($x) => $x['v'] !== '0' && ($esMare || $x['v'] === empw_ara())); } catch (Throwable $e) {} }
+if ($lAdr): ?><fieldset style="margin-top:12px;border:1px solid #c9a46b;border-radius:8px;color:#000"><legend><b><?= h(t('Adreça per als terminals nous')) ?></b></legend>
+<p style="margin:0 0 6px"><?= h(t('Obre-la la primera vegada a cada tauleta o ordinador; després l\'aparell ja només entra a la seva empresa.')) ?></p>
+<?php foreach ($lAdr as $x) echo '<p style="margin:0 0 4px;overflow-wrap:anywhere"><b>' . h($x['nom']) . '</b>: <span style="user-select:all">' . h($adr . $x['v']) . '</span></p>'; ?></fieldset><?php endif; ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var box = document.getElementById('emps'), f = document.getElementById('fitxa'), e = <?= json_encode($emp) ?>;
@@ -217,7 +226,8 @@ document.addEventListener('DOMContentLoaded', function () {
   box.focus();
 });
 </script>
-<?php if (empw_max() > 1): // 2.623: l'empresa nova es fa en aquesta mateixa web ?>
+<?php if (!$potNova) { finestra_fi(); foot(); exit; }
+if (empw_max() > 1): // 2.623: l'empresa nova es fa en aquesta mateixa web ?>
 <dialog id="dnova" class="dpregunta" style="color:#000"><p><b><?= h(t('Nova empresa')) ?></b> · <?= h(sprintf(t('en aquesta web n\'hi ha %1$d i n\'hi pot haver %2$d'), $hiHa, empw_max())) ?></p>
  <p><?= h(t('Cada empresa té les seves bases i és independent. Les dades d\'aquesta empresa no es toquen.')) ?></p>
  <?php if ($hiCap): ?><ol style="text-align:left"><li><?= h(t('A Plesk: crea dues bases buides amb el mateix usuari (per exemple, nom002 i nom002_tpv).')) ?></li><li><?= h(t('Obre l\'alta: demana la llave maestra, el nom i si és Empresa normal o Societat Holding.')) ?></li></ol>

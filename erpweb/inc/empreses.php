@@ -4,6 +4,9 @@
 //  - Quantes n'hi pot haver: 'max_empresas' => 3 a erpweb/config.local.php (o tpvweb/config.local.php). Sense dir res, 1: tot és com sempre.
 //  - Cada empresa té la SEVA base (taula `empresas` de la central, la mateixa de la Caixa): treballadors, terminals, clients, comptabilitat, impostos.
 //    La primera («0») és la de 'base' de config.local.php.
+//  - MARE i UNITÀRIES (2.624, l'usuari: «los terminales pueden ser empresa madre, que lo ve todo, o empresa unitaria; la unitaria la da de alta la madre y
+//    sus terminales solo pueden entrar en su empresa, no ven nada»): la mare és la primera. Només els seus terminals d'Oficina o Administrador veuen les altres
+//    i hi poden passar (empw_mare). Qualsevol altre terminal queda fixat a la seva empresa (empw_fixat) i no en veu ni el nom de les altres.
 //  - Quina toca: la galeta f360_web (la posa l'entrada); els programes i les pàgines sense galeta, per la seva clau o per ?w= a l'adreça.
 //  - Una sessió només val a la seva empresa (EmpwSessio) i el pas d'entrada també (seg_emp, tpvweb/inc/seguretat.php).
 // No depèn de res més que de seguretat.php: el carreguen erpweb/inc/app.php, tpvweb i index.php.
@@ -69,6 +72,37 @@ function empw_posar(string $base, bool $galeta = true): void {
     try { $e = empw_de_base($base); } catch (Throwable $x) { error_log('fleca360 empreses: ' . $x->getMessage()); return; }
     if (!$e) return;
     empw_ara($e['v']); if ($galeta) empw_galeta($e['v']);
+}
+
+/** 2.624: aquest aparell és de l'EMPRESA MARE? = terminal d'Oficina o Administrador a la base de la primera empresa (pel seu número secret d'aparell o pel pase
+ *  del programa), o ara mateix hi té oberta l'Oficina. Es mira sempre a la base: si la mare li treu l'aparell, deixa de ser-ho. */
+function empw_mare(): bool {
+    static $m = null; if ($m !== null) return $m;
+    if (empw_max() < 2) return $m = false;
+    if (empw_ara() === '0' && session_name() === 'erpweb' && !empty($_SESSION['ok']) && empty($_SESSION['botiga']) && empty($_SESSION['obrador'])) return $m = true;
+    $b = (string)empw_cfg()['base']; if (!empw_base_ok($b)) return $m = false;
+    $d = is_string($_COOKIE['tpv_disp'] ?? null) ? $_COOKIE['tpv_disp'] : ''; $p = is_string($_COOKIE['f360_pase'] ?? null) ? $_COOKIE['f360_pase'] : '';
+    try {
+        foreach ([['em_disp', preg_match('/^[a-f0-9]{32}$/D', $d) ? $d : ''], ['em_pase_h', preg_match('/^[a-f0-9]{64}$/D', $p) ? hash('sha256', $p) : '']] as [$col, $v])
+            if ($v !== '' && empw_qt("SELECT 1 x FROM `$b`.terminal WHERE $col = ? AND (em_ofi = 1 OR em_adm = 1) LIMIT 1", [$v])) return $m = true;
+    } catch (Throwable $e) { error_log('fleca360 empreses mare: ' . $e->getMessage()); }
+    return $m = false;
+}
+/** Aquest aparell ja és un terminal d'una empresa (hi ha entrat): només en canvia si és de la mare o amb la llave maestra. */
+function empw_fixat(): bool { return (string)($_COOKIE['f360_term'] ?? '') !== '' || (string)($_COOKIE['f360_ent'] ?? '') !== ''; }
+/** Donar d'alta i administrar empreses: només la mare (des d'un aparell d'una empresa unitària, no; ni amb la llave maestra). */
+function empw_pot_alta(): bool { return empw_max() < 2 || in_array((string)($_COOKIE['f360_web'] ?? ''), ['', '0'], true) || empw_mare(); }
+function empw_alta_atura(): void {
+    if (empw_pot_alta()) return;
+    http_response_code(403); header('Content-Type: text/html; charset=utf-8');
+    exit('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>fleca360</title><p style="font:20px system-ui;padding:40px;text-align:center;color:#000">Las empresas se dan de alta solo desde la empresa madre.</p></html>');
+}
+/** L'empresa que té donat aquest codi d'instal·lar (Empresa › Terminal, 6 xifres, 30 minuts); null = cap o més d'una. */
+function empw_de_codi(string $codi): ?string {
+    if (!preg_match('/^\d{6}$/D', $codi)) return null; $o = [];
+    foreach (empw_llista() as $e) { $v = (string)(empw_qt("SELECT v FROM `{$e['base']}`.terminal_cfg WHERE k = 'codi_inst'")[0]['v'] ?? '');
+        if (preg_match('/^(\d{6})\|(\d+)$/D', $v, $m) && (int)$m[2] >= time() && hash_equals($m[1], $codi)) $o[] = $e['v']; }
+    return count($o) === 1 ? $o[0] : null;
 }
 
 /** Programes sense galeta: de quina empresa és la clau que porten (null = de cap). */

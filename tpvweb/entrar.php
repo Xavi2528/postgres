@@ -46,6 +46,11 @@ try {
     if ($emp && empty($fija)) $tiendas = central_tiendas_alta_oficina($emp, $tiendas);   // 3.38: les botigues noves de l'Oficina
     if ($emp) { $emp = central_nom_oficina($emp); $tiendas = central_tiendas_nom_oficina($emp, $tiendas); }   // 3.29: noms de l'empresa i de les botigues = els de les seves fitxes a l'Oficina
 } catch (Throwable $e) { $err = 'No se puede abrir la base central: ' . err_msg($e); }
+// 4.43 (l'usuari: «los terminales solo pueden entrar en su empresa»): un terminal no obre la Caixa d'una altra empresa de la web, si no és de la mare
+if ($emp && empw_max() > 1 && empw_fixat() && !empw_mare()) {
+    $vE = null; $prop = null; try { $prop = empw_de((string)($_COOKIE['f360_web'] ?? '') ?: '0'); $vE = empw_de_base((string)($emp['base_datos'] ?? '')); } catch (Throwable $e) { error_log('tpvweb entrar empresa fixa: ' . $e->getMessage()); }
+    if (!$prop || strcasecmp($prop['base'], (string)($emp['base_datos'] ?? '')) !== 0) { header('Location: ' . $base . '../erpweb/canvi_empresa.php?w=' . rawurlencode($vE['v'] ?? 'x')); exit; }
+}
 if ($emp) empw_posar((string)($emp['base_datos'] ?? ''), !isset($_GET['visor']));   // 4.42: el pas d'entrada ha de ser el d'aquesta empresa
 if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni tienda activa con el nombre «' . $slug . '».';
 // 3.58 (30/11/2026, l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): primer la pantalla de l'entrada per número de terminal

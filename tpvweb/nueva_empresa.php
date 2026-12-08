@@ -21,6 +21,7 @@ const NE_NO_HOLDING = ['gart', 'gprod', 'gtipo', 'gfab', 'gmed', 'gform', 'gcliv
 /** Datos personales de la ficha de empresa que NO pasan de la empresa de origen (4.28: tampoco el nombre fiscal, el IBAN, VeriFactu ni el SII). */
 const NE_EMP_BUIDA = ['em_dir', 'em_pob', 'em_pos', 'em_pro', 'em_te1', 'em_te2', 'em_fax', 'em_dni', 'em_mail', 'em_cc', 'g_imag', 'em_firma', 'em_cb', 'em_pdf', 'em_dir1', 'em_dir2', 'em_fec', 'em_fec1', 'em_raz', 'em_iban', 'em_verif', 'em_sii'];
 
+empw_alta_atura();   // 4.43: solo la empresa madre da de alta las demás
 $err = ''; $fet = [];
 // ---- entrada con la llave maestra ----
 if (!es_local() && empty($_SESSION['superadmin'])) {
@@ -174,7 +175,7 @@ $estat = function (string $b, string $tipus) use ($bases, $usadas, $candDatos, $
 <div class="card"><h2>Empresa creada</h2><ul class="ok"><?php foreach ($ok as $x) echo '<li>' . h($x) . '</li>'; ?></ul>
 <?php $ocupada = $baseOfi !== $okBd && (int)($bases[$baseOfi]['emp'] ?? 0) > 0;   // 4.28: la Oficina de esta web ya trabaja con otra empresa: no se le cambia la base
 $okW = null; try { $okW = empw_de_base($okBd); } catch (Throwable $e) {}
-if ($okW && $okW['v'] !== '0') echo '<p>La empresa nueva está en esta misma web, separada de las demás. En la entrada sale su nombre: tócalo y entra.</p>';
+if ($okW && $okW['v'] !== '0') echo '<p>La empresa nueva está en esta misma web, separada de las demás. Sus terminales solo entrarán en ella: la primera vez, abre en cada uno esta dirección: <b>' . h($raiz . '/erpweb/entrada.php?w=' . $okW['v']) . '</b></p>';
 elseif ($ocupada) echo '<p class="err"><b>Atención:</b> la Oficina de esta web ya trabaja con otra empresa (base «' . h($baseOfi) . '»). No le cambies la base: la empresa nueva necesita su propia web, con <code>\'base\' => \'' . h($okBd) . '\'</code> en su <code>erpweb/config.local.php</code>.</p>';
 elseif ($baseOfi !== $okBd) echo '<p class="err"><b>Atención:</b> la Oficina de este servidor usa la base «' . h($baseOfi ?: '—') . '». Pon <code>\'base\' => \'' . h($okBd) . '\'</code> en <code>erpweb/config.local.php</code>.</p>'; ?>
 <h3>Ahora</h3><ol><li>Entra en la Oficina con la llave maestra: <a href="<?= h($raiz . '/erpweb/' . ($okW ? 'entrada.php?w=' . $okW['v'] : 'login.php')) ?>"><?= h($raiz . '/erpweb/') ?></a></li>
