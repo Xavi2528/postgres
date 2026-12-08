@@ -6,7 +6,7 @@
 const FW_SALTA = ['empresa', 'terminal', 'aviso', 'avisog', 'avisot'];         // taules que aquí no s'actualitzen
 // 2.593 (08/12/2026, l'usuari: «con mi código me dice clave incorrecta»): amb «Matxacar», la fitxa de FACWIN també trepitjava la contrasenya i els permisos
 // dels treballadors. Aquestes columnes, als que ja hi són, són sempre les d'aquí (els nous entren sencers)
-const FW_NO_MATXACAR = ['trabajo' => ['g_cla', 'g_clw', 'g_ac', 'g_acc', 'g_ofi', 'g_ob', 'g_vser'], 't13tra' => ['g_cla', 'g_acc']];
+const FW_NO_MATXACAR = ['trabajo' => ['g_cla', 'g_clw', 'g_ac', 'g_acc', 'g_ofi', 'g_ob', 'g_vser', 'g_incid'], 't13tra' => ['g_cla', 'g_acc']];
 const FW_DOCS = ['facrec', 'facrem', 'lotes', 'horcab', 'horlin', 'jornada', 't42mov', 't23sal', 't44cre', 't61apc3', 't70encl'];  // documents sense columna `any` que també van per data
 const FW_DATES = ['alb_fec', 'lin_fec', 'cob_fec', 'tpv_fec', 'num_fec', 'g_fec'];
 // 2.156: paquets de les caixes (R....MMM, tpvweb/inc/envio.php i tpvwin): taula del paquet → taula de la base (com FACWIN Recibe1)

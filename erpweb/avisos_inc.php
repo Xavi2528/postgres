@@ -24,6 +24,7 @@ catch (Throwable $e) { error_log('erpweb incidencies taula: ' . $e->getMessage()
 try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'cjor'")) ex('ALTER TABLE incid_treb ADD COLUMN cjor INT NULL'); } catch (Throwable $e) { error_log('erpweb incid_treb cjor: ' . $e->getMessage()); }
 try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'estat'")) ex('ALTER TABLE incid_treb ADD COLUMN estat CHAR(1) NULL, ADD COLUMN tancat DATETIME NULL'); } catch (Throwable $e) { error_log('erpweb incid_treb estat: ' . $e->getMessage()); }   // 2.321: R resolta / A anul·lada (des de la pantalla)
 try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'conc'")) ex('ALTER TABLE incid_treb ADD COLUMN conc VARCHAR(4) NULL AFTER id'); } catch (Throwable $e) { error_log('erpweb incid_treb conc: ' . $e->getMessage()); }
+require_once __DIR__ . '/inc/incid.php'; incid_taules(); $JO = incid_jo();   // 2.601: per a qui, respostes i traçabilitat
 // 2.351: les incidències dels missatges no llegits (avís de la nit dels dies ja acabats)
 try { require_once __DIR__ . '/inc/missatges.php'; msg_revisar_dies(); } catch (Throwable $e) { error_log('erpweb missatges avís: ' . $e->getMessage()); }
 
@@ -37,7 +38,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
         $id = (int)($_POST['id'] ?? 0);
         if (isset($_POST['esborrar']) && $id) {
-            ex('DELETE FROM incid_treb WHERE id = ?', [$id]); for ($n = 1; $n <= 4; $n++) if (is_file(inc_foto($id, $n))) @unlink(inc_foto($id, $n));
+            ex('DELETE FROM incid_treb WHERE id = ?', [$id]); foreach (['incid_llegit', 'incid_resp', 'incid_hist'] as $tb) ex("DELETE FROM $tb WHERE inc = ?", [$id]); for ($n = 1; $n <= 4; $n++) if (is_file(inc_foto($id, $n))) @unlink(inc_foto($id, $n));
             registre('incidencia', "esborrar $id"); header('Location: avisos_inc.php?esb=1'); exit;
         }
         $conc = (string)($_POST['conc'] ?? ''); if (!isset(INC_CONC[$conc])) throw new RuntimeException('Tria el concepte: Urgent, Important, Avís o Informe.');
@@ -57,9 +58,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($df && $df < $di) throw new RuntimeException('La data final no pot ser abans de la d\'inici.');
         $descr = trim((string)($_POST['descr'] ?? '')); if ($descr === '') throw new RuntimeException('Escriu la descripció del problema.');
         $cjor = (int)($_POST['cjor'] ?? 0) ?: null;
-        if ($id) ex('UPDATE incid_treb SET conc = ?, tip = ?, cod = ?, nom = ?, data_ini = ?, data_fi = ?, cjor = ?, descr = ? WHERE id = ?', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $cjor, $descr, $id]);
-        else { ex('INSERT INTO incid_treb (conc, tip, cod, nom, data_ini, data_fi, cjor, descr, creat, usuari) VALUES (?,?,?,?,?,?,?,?,NOW(),?)', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $cjor, $descr, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40)]);
-               $id = (int)db()->lastInsertId(); }
+        $per = incid_per((array)($_POST['per'] ?? [])) ?: null;
+        if ($id) ex('UPDATE incid_treb SET conc = ?, tip = ?, cod = ?, nom = ?, data_ini = ?, data_fi = ?, cjor = ?, descr = ?, per = ? WHERE id = ?', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $cjor, $descr, $per, $id]);
+        else { ex('INSERT INTO incid_treb (conc, tip, cod, nom, data_ini, data_fi, cjor, descr, creat, usuari, per, de) VALUES (?,?,?,?,?,?,?,?,NOW(),?,?,?)', [$conc, $tip, $cod, mb_substr($nom, 0, 80), $di, $df, $cjor, $descr, mb_substr((string)($_SESSION['usuari'] ?? ''), 0, 40), $per, $JO ? $JO['treb'] : null]);
+               $id = (int)db()->lastInsertId(); if ($JO) incid_creada($JO, $id); }
+        $rsp = trim((string)($_POST['resposta'] ?? '')); if ($rsp !== '' && $JO) { incid_marca($JO, $id, (int)($_POST['ur'] ?? 0)); incid_contesta($JO, $id, $rsp); }
         // les fotos (fins a 4): vénen reduïdes del navegador en JPEG (base64); treu[n] = treure-la
         for ($n = 1; $n <= 4; $n++) {
             $b64 = (string)($_POST['foto'][$n] ?? '');
@@ -75,6 +78,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 if (isset($_GET['ok'])) $msg = 'Desat.'; if (isset($_GET['esb'])) $msg = 'Incidència esborrada.';
 $f = []; if ($id) { $f = q1('SELECT * FROM incid_treb WHERE id = ?', [$id]) ?? []; if (!$f) { $id = 0; $err = $err ?: t('Aquesta incidència no existeix.'); } }
 $fitxa = $id || $nou;
+$FIL = ['rs' => [], 'qui' => []]; $HIST = []; $UR = 0;
+if ($id) try {   // 2.601: en obrir-la queda llegida per a qui la mira
+    $UR = (int)(q1('SELECT MAX(id) m FROM incid_resp WHERE inc = ?', [$id])['m'] ?? 0); if ($JO) incid_marca($JO, $id, $UR);
+    $FIL = incid_fil([$id]); $HIST = incid_hist($id);
+} catch (Throwable $e) { error_log('erpweb incidencies fil: ' . $e->getMessage()); }
 if (isset($_GET['menu'])) $_SESSION['inc_menu'] = 1; elseif (isset($_GET['treb'])) unset($_SESSION['inc_menu']);   // 2.600: Sortir torna d'on s'ha obert (el menú o Treballadors)
 head('Incidències');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h($err) . '</span>' : '');
@@ -128,6 +136,19 @@ if (!$fitxa):
   <label class="ilin"><span><?= h(t('Concepte')) ?></span><select name="cjor"><option value="">—</option>
    <?php foreach ($cjs as $k => $v) echo '<option value="' . $k . '"' . ($k === $cjv ? ' selected' : '') . '>' . $k . ' · ' . h($v) . '</option>'; ?></select></label>
   <label class="ilin ides"><span><?= h(t('Comentari')) ?></span><textarea name="descr" rows="10" required placeholder="<?= h(t('Descripció del problema')) ?>"><?= h((string)($_POST['descr'] ?? $f['descr'] ?? '')) ?></textarea></label>
+  <?php // 2.601 (l'usuari): per a un treballador concret, respostes i traçabilitat (qui l'ha llegida i on)
+    $TRB = []; try { $TRB = incid_trebs(); } catch (Throwable $e) {}
+    $perA = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? array_map('intval', (array)($_POST['per'] ?? [])) : array_map('intval', array_filter(explode(',', (string)($f['per'] ?? '')), 'strlen')); ?>
+  <details class="caixeta iper"<?= $perA ? ' open' : '' ?>><summary><b><?= h(t('Per a qui és?')) ?></b> <span class="mut"><?= h(t('Cap marcat = tots els que tenen Incidències en verd al semàfor')) ?></span></summary>
+   <div class="iperl"><?php foreach ($TRB as $k => $n) echo '<label><input type="checkbox" name="per[]" value="' . $k . '"' . (in_array($k, $perA, true) ? ' checked' : '') . '> ' . h($n) . '</label>'; ?></div></details>
+  <?php if ($id): ?><input type="hidden" name="ur" value="<?= $UR ?>">
+  <?php foreach ($FIL['rs'][$id] ?? [] as $r) echo '<div class="irs"><small><b>' . h($r['n']) . '</b> · ' . h($r['lloc']) . ' · ' . h($r['d']) . '</small>' . h($r['txt']) . '</div>'; ?>
+  <?php if ($JO && (string)($f['estat'] ?? '') === ''): ?><label class="ilin ides"><span><?= h(t('Contestar')) ?></span><textarea name="resposta" rows="3" maxlength="4000" placeholder="<?= h(t('Escriu la resposta i prem Desar')) ?>"><?= h((string)($_POST['resposta'] ?? '')) ?></textarea></label><?php endif; ?>
+  <fieldset class="caixeta"><legend><b><?= h(t('Traçabilitat')) ?></b></legend><table class="ihist"><thead><tr><th><?= h(t('Data')) ?></th><th><?= h(t('Què')) ?></th><th><?= h(t('Qui')) ?></th><th><?= h(t('On')) ?></th></tr></thead><tbody>
+  <?php $AC = ['C' => '➕ ' . t('Creada'), 'L' => '👁 ' . t('Llegida'), 'R' => '↩ ' . t('Contestada'), 'T' => '✔ ' . t('Resolta'), 'A' => '✖ ' . t('Anul·lada')];
+    foreach ($HIST as $r) echo '<tr><td>' . h(date('d/m/Y H:i', strtotime((string)$r['data']))) . '</td><td>' . h($AC[$r['acc']] ?? $r['acc']) . '</td><td>' . h((string)$r['nom']) . '</td><td>' . h((string)$r['lloc']) . '</td></tr>';
+    if (!$HIST) echo '<tr><td colspan="4" class="mut">' . h(t('Encara no l\'ha llegida ningú.')) . '</td></tr>'; ?></tbody></table></fieldset>
+  <?php endif; ?>
  </div>
  <?php // 2.227 (l'usuari): a la dreta «+ Foto» i hi caben 4 ?>
  <div class="icol ifotoc">
@@ -206,6 +227,10 @@ if (!$fitxa):
 .ifmarc{position:relative}.ifmarc .iftreu{position:absolute;top:4px;right:4px;padding:1px 7px;background:#fff;color:#000;border:1px solid #888;border-radius:4px;cursor:pointer}
 .ifmes{padding:6px 14px;background:linear-gradient(#e9f7ea,#c8e9cb);color:#000;border:2px solid #2e7d32;border-radius:8px;font:700 15px system-ui}.ifmes.off{opacity:.5}
 .ifitxa .icol{display:flex;flex-direction:column;gap:8px}
+/* 2.601 */
+.iper summary{cursor:pointer}.iperl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px 10px;max-height:220px;overflow:auto;margin-top:6px}.iperl label{display:flex;gap:6px;align-items:center}
+.irs{border-left:4px solid #9cc2e5;padding:4px 10px;white-space:pre-line;overflow-wrap:anywhere}.irs small{display:block;color:#333}
+.ihist{width:100%;border-collapse:collapse}.ihist th,.ihist td{text-align:left;padding:3px 8px;border-bottom:1px solid #ddd}
 .iqui{display:flex;gap:8px;flex-wrap:wrap}
 .iqui button{display:flex;align-items:center;gap:6px;padding:7px 14px;background:linear-gradient(#fff,#ece6d7);color:#000;border:2px solid #cfc8b3;border-radius:10px;font:700 15px system-ui;cursor:pointer}
 .iqui button .ic{font-size:22px}.iqui button.on{background:linear-gradient(#e9f7ea,#c8e9cb);border-color:#2e7d32}

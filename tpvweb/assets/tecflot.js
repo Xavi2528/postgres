@@ -63,7 +63,7 @@
     try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {}
   }
   function esBuscador(el) {
-    if (!el || el.tagName !== 'INPUT' || el.readOnly || el.disabled) return false;
+    if (!el || !/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.readOnly || el.disabled) return false;   // 4.30: també els textos llargs que porten data-tecflot (incidències)
     if (el.hasAttribute('data-tecflot')) return true;
     return el.type === 'search';
   }
@@ -73,7 +73,7 @@
   });
   // en TOCAR el buscador (encara que ja tingués el cursor): surt el teclat
   document.addEventListener('pointerdown', function (e) {
-    var el = e.target.closest ? e.target.closest('input') : null;
+    var el = e.target.closest ? e.target.closest('input, textarea') : null;
     if (!esBuscador(el)) return;
     if (!sempre && e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
     if (T && !T.hidden && camp === el) return;

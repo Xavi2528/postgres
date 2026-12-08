@@ -369,7 +369,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     // Avís parpellejant a la primera fila (22/11/2026, l'usuari): aparells que esperen autorització; clic → Sí / No (avis_term.php). Només a qui pot obrir Empresa > Terminal.
     $pend = $target && pot_entrar('terminal.php') ? terminals_pendents() : 0;
     $avis = $target && pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
-    if ($target) $avis .= avis_web_boto();
+    if ($target) $avis .= avis_web_boto() . avis_inc_boto();
     // 2.432 (l'usuari: «a dalt a l'esquerra surt el rètol fleca360, treu-lo que em confon»): l'Oficina ja no el porta
     echo '<header class="titol"><b>' . h($nomEmp . capcalera_qui()) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>' . ($target ? boto_disseny() : '')
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
@@ -427,6 +427,18 @@ function avis_web_boto(): string {
     if (!pot_entrar('encarrecs.php') || es_holding()) return '';
     return '<button type="button" class="avis-term avis-web" id="avisWeb" hidden>🌐 ' . h(t('Encàrrecs nous per internet')) . ': <span id="avisWebN">0</span></button>';
 }
+/** 2.601 (l'usuari): avís parpellejant de les incidències sense llegir de qui hi ha ara (Oficina i Obrador); sense cap pendent, el botó es queda quiet per crear-ne o mirar-les. */
+function avis_inc_boto(): string { return !empty($_SESSION['treb']) || !empty($_SESSION['mestra']) ? '<button type="button" class="incbtn" id="avisInc" hidden></button>' : ''; }
+function avis_inc_js(): string {
+    if (avis_inc_boto() === '') return '';
+    $tx = []; foreach (['Incidències', 'Incidències sense llegir', 'Sense connexió amb el servidor.', 'Hi ha un text sense enviar. Torna a prémer Tancar per sortir sense enviar-lo.', 'Urgent', 'Important', 'Avís', 'Informe', 'Núm.', 'Per a', 'Sense llegir',
+        'Llegida per', 'Escriu la resposta', 'Enviar la resposta', 'Resolta', 'Deixar-ho', 'Llegida', 'Contestar o resoldre', 'Per a qui és?', 'Tots els que reben incidències', 'Concepte', 'Descripció del problema', 'Enviar la incidència',
+        'No tens cap incidència oberta.', 'Nova incidència', 'Totes llegides', 'Tancar', 'No s\'ha pogut desar.', 'Primer envia la resposta que tens a mitges (o prem Deixar-ho).', 'Escriu la resposta.', 'Tria per a qui és.', 'Escriu la descripció del problema.'] as $s) $tx[$s] = t($s);
+    // qui: a l'Obrador canvia amb «Qui treballa ara?» (obTreb, el posa posaCur)
+    return '<script src="../tpvweb/assets/incid.js?v=' . rawurlencode(ERP_VERSION) . '"></script><script>(function () { if (!window.F360Incid) return; window.obTreb = window.obTreb || ' . (int)($_SESSION['treb'] ?? 0) . ';
+  window.erpIncid = F360Incid({ btn: document.getElementById("avisInc"), url: function (f) { return "incid_api.php?f=" + f; }, qui: function () { return window.obTreb; }, csrf: function () { return ' . json_encode(csrf()) . '; },
+    foto: function (id, n) { return "incid_api.php?f=foto&id=" + id + "&n=" + n; }, txt: ' . json_encode($tx, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . ' }); })();</script>';
+}
 function peu(): void {
     // (l'avís d'aparells esperant autorització ara és a la primera fila, parpellejant: capcalera())
     echo '<footer class="estat"><span id="data">' . date('d/m/Y') . '</span><span id="hora">' . date('G:i:s') . '</span>' . (!empty($_SESSION['term']) ? '<span>' . h(t('Terminal')) . ' ' . (int)$_SESSION['term'] . '</span>' : '') . '<span>' . treb_foto_img((int)($_SESSION['treb'] ?? 0), 14) . h(t('Usuari')) . ' ' . h($_SESSION['usuari'] ?? '') . '</span><span>' . h(base_nom()) . '</span><span>v' . h(ERP_VERSION) . '</span></footer>';
@@ -474,7 +486,7 @@ function marc_nou(string $p): void {
     $f = null; try { $f = ficha_empresa(); } catch (Throwable $e) {}
     $pend = pot_entrar('terminal.php') ? terminals_pendents() : 0;
     $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
-    $avis .= avis_web_boto();
+    $avis .= avis_web_boto() . avis_inc_boto();
     echo '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . boto_disseny() . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     $menus = ['Inici' => null] + array_filter(menus(), fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
@@ -659,6 +671,7 @@ function marc_fi(): void {
   });
   mira(); setInterval(mira, 30000);
 })();</script>';
+    echo avis_inc_js();   // 2.601
     // Avís de la primera fila: es mira cada 5 s; clic → una pregunta Sí / No per cada aparell que espera (Sí = autoritzar, No = rebutjar)
     if (pot_entrar('terminal.php')) echo '<script>(function () {
   var b = document.getElementById("avisTerm"), n = document.getElementById("avisTermN"), CS = ' . json_encode(csrf()) . ', ocupat = false, llista = [];
@@ -730,7 +743,7 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
     ningu: ' . $T('No hi ha ningú dins. Fitxa l\'entrada a Presència.') . ', surtP: ' . $T('Sortir del programa') . ', obert: ' . $T('Primer tanca la pantalla oberta (botó ⌂ Botons).') . ', err: ' . $T('No s\'ha pogut fitxar.') . ' };
   var llista = [], cur = 0, obligat = false, qui = null, clau = "";
   function surtPrograma() { try { top.__deixaSortir(); } catch (e) {} top.location.href = "salir.php"; }
-  function posaCur(c) { cur = c; var x = llista.filter(function (y) { return y.c === c; })[0]; B.textContent = "👤 " + (x ? x.n : "—"); }
+  function posaCur(c) { cur = c; if (window.obTreb !== c) { window.obTreb = c; if (window.erpIncid) window.erpIncid.mira(); } var x = llista.filter(function (y) { return y.c === c; })[0]; B.textContent = "👤 " + (x ? x.n : "—"); }
   function carrega() { return fetch("obpres.php?dins=1", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.l) { llista = d.l; posaCur(d.cur); } return llista; }).catch(function () { return llista; }); }
   function tria(c) { var fd = new FormData(); fd.append("a", "tria"); fd.append("csrf", B.dataset.csrf); fd.append("c", c);
     return fetch("obpres.php", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) { posaCur(d.cur); if (typeof d.acob === "string") document.querySelectorAll(".obbotons .obt[data-i]").forEach(function (b) { b.classList.toggle("nop", d.acob.charAt(+b.dataset.i) === "1"); }); } else if (d.error) window.erpPregunta(d.error, true); return d; }); }
@@ -808,7 +821,7 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
     // el nombre del obrador solo en la línea de arriba, al lado de terminal»): fora el títol gran; el nom de l'obrador, a la barra
     $obN = ''; if (!empty($_SESSION['obr'])) { try { $obN = trim((string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$_SESSION['obr']])['g_des'] ?? '')); } catch (Throwable $e) {} }
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . ($obN !== '' ? ' · 🏭 <b>' . h($obN) . '</b>' : '') . '</span><span class="sp"></span>'
-       . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a>'
+       . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a>' . avis_inc_boto()
        . '<button type="button" class="obcur" id="obCur" data-csrf="' . h(csrf()) . '" title="' . h(t('Treballadors actius')) . '">👤 ' . h((string)($_SESSION['usuari'] ?? '—')) . '</button></header>';
     echo '<div class="obbotons">';   // 2.298: sense el títol gran (h2.obnom); el nom de l'obrador és a la barra de dalt
     // 2.230 (l'usuari): Accés Obrador de la fitxa del treballador (trabajo.g_acob: '1' = no, per posició)
@@ -826,6 +839,7 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
     echo '<script>(function () { var fr = document.getElementById("pantalla"); fr.addEventListener("load", function () { var u = ""; try { u = fr.contentWindow.location.pathname; } catch (e) {} document.body.classList.toggle("obert", !/inici\.php$/.test(u)); }); })();</script>';
+    echo avis_inc_js();   // 2.601
     obrador_usuaris();   // 2.204: després del marc (#pantalla), perquè s'actualitzi en carregar cada pantalla
     echo '<script src="assets/erp.js?v=' . rawurlencode(ERP_VERSION) . '"></script>'
        . '<script src="../tpvweb/assets/tecflot.js?v=' . rawurlencode(ERP_VERSION) . (!empty($_SESSION['obrador']) ? '&amp;s=1' : '') . '" defer></script></body></html>';   // 2.255: a l'Obrador, sempre   // 2.253: teclat flotant als buscadors de lletres (Obrador / tàctils)

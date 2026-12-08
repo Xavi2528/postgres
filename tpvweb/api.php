@@ -82,6 +82,24 @@ if ($a === 'missatges' || $a === 'missatge_llegit' || $a === 'missatge_adj') {
     json_out(['ok' => true]);
 }
 
+// 4.30 (08/12/2026, l'usuari): INCIDÈNCIES de qui atén (avís parpellejant, contestar, enviar-ne una a un altre treballador): erpweb/inc/incid.php
+if ($a === 'incid') {
+    if (!directa_oficina() || ($Bi = base_empresa()) === '') json_out(['ok' => 1, 'n' => 0, 'l' => [], 'ningu' => 1]);   // botiga que no treballa a la base de l'empresa
+    $f = (string)($_GET['f'] ?? ''); $treb = (int)($_GET['t'] ?? 0);
+    if (!in_array($f, ['n', 'llista', 'treb'], true)) { if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'Método no válido.'], 405); csrf_check(); }
+    $cj = lista_cajeros(); $jo = array_values(array_filter($cj, fn($x) => (int)$x['c'] === $treb)); if ($treb <= 0 || !$jo) json_out(['error' => 'Dependienta no válida.'], 400);
+    require_once dirname(__DIR__) . '/erpweb/inc/incid.php';
+    $c = ['treb' => $treb, 'nom' => trim((string)$jo[0]['n']), 'tip' => 'tie', 'cod' => (int)($_SESSION['tienda_cod'] ?? 0), 'lloc' => trim((string)($_SESSION['tienda_nom'] ?? '')) ?: 'Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0),
+          'ter' => (int)(term_actual()['ter_cod'] ?? 0), 'B' => "`$Bi`."];
+    session_write_close();
+    try {
+        $r = incid_peticio($c, $f, $_POST);
+        // «¿Quién atiende?»: les que han fitxat i en tenen sense llegir també parpellegen
+        if ($f === 'n') { $p = []; foreach ($cj as $x) if ((int)$x['a'] && (int)$x['c'] !== $treb && ($k = incid_pendents(['treb' => (int)$x['c']] + $c))) $p[(int)$x['c']] = $k; if ($r['n']) $p[$treb] = $r['n']; $r['pend'] = (object)$p; }
+        json_out($r);
+    } catch (Throwable $e) { error_log('tpvweb incid: ' . $e->getMessage()); json_out(['error' => 'No s\'ha pogut desar.'], 500); }
+}
+
 // Todo lo que necesita la pantalla de caja, en una sola llamada.
 if ($a === 'caja') {
     articles_oficina();   // botiga directa: articles i preus de l'Oficina (com a molt un cop per minut)

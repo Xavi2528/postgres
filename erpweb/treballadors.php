@@ -7,6 +7,7 @@ require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/form.php';
 require_login();
 treb_taula();   // columnes g_clw i g_emps (2.109)
+require_once __DIR__ . '/inc/incid.php'; incid_taules();   // 2.601: g_incid
 try { if (!q1("SHOW COLUMNS FROM trabajo LIKE 'g_vser'")) ex('ALTER TABLE trabajo ADD COLUMN g_vser TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e) { error_log('erpweb g_vser: ' . $e->getMessage()); }
 // 2.208 (l'usuari): targeta RFID del treballador (el lector la «escriu» com un teclat): fitxa sense posar la clau
 // 2.230 (l'usuari): pestanya Accés Obrador
@@ -191,6 +192,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             // permisos: una xifra 0/1 per node
             $ac = preg_replace('/[^01]/', '', (string)($_POST['g_ac'] ?? ''));
             if ($ac !== '') ex('UPDATE trabajo SET g_ac = ? WHERE g_cod = ?', [substr($ac, 0, 254), $cod]);
+            // 2.601: Incidències (última línia del semàfor): columna pròpia, que les posicions de g_ac no es poden moure
+            if (in_array($_POST['g_incid'] ?? '', ['0', '1'], true)) ex('UPDATE trabajo SET g_incid = ? WHERE g_cod = ?', [(int)$_POST['g_incid'], $cod]);
             // contrasenyes: només si se n'escriu una de nova
             foreach (['g_pw', 'g_pw1'] as $c) { $v = (string)($_POST[$c] ?? ''); if ($v !== '' && !$priv && !empty(q1('SELECT g_vser FROM trabajo WHERE g_cod = ?', [$cod])['g_vser'])) throw new RuntimeException('No pots canviar la clau d\'aquest treballador.'); if ($v !== '') ex("UPDATE trabajo SET `$c` = ? WHERE g_cod = ?", [mb_substr($v, 0, 50), $cod]); }
             db()->commit();
@@ -354,10 +357,14 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   <?php // 2.230 (l'usuari): el correu de l'Oficina passa a la pestanya E-mail ?>
 </div><div>
   <div class="semafor-eines"><button type="button" class="sec" id="psi">✔ <?= h(t('Sí')) ?></button><button type="button" class="sec" id="pno">⛔ <?= h(t('No')) ?></button><span class="mut"><?= h(t('Tria una opció i prem Sí o No (o doble clic)')) ?></span></div>
+  <input type="hidden" name="g_incid" id="g_incid" value="">
   <input type="hidden" name="g_ac" id="g_ac" value="<?= h((string)($f['g_ac'] ?? '')) ?>">
   <ul class="semafor" id="semafor" role="tree">
   <?php $ac = (string)($f['g_ac'] ?? ''); foreach (menu_nodes() as $i => $nd) { $no = ($ac[$i] ?? '0') === '1';
-      echo '<li role="treeitem" tabindex="-1" class="n' . $nd['nivell'] . ($no ? ' no' : '') . '" data-i="' . $i . '"><span class="llum"></span>' . h(t($nd['t'])) . '</li>'; } ?>
+      echo '<li role="treeitem" tabindex="-1" class="n' . $nd['nivell'] . ($no ? ' no' : '') . '" data-i="' . $i . '"><span class="llum"></span>' . h(t($nd['t'])) . '</li>'; }
+    // 2.601 (l'usuari: «al semàfor hi ha d'haver les incidències: en verd li surten amb un avís parpellejant a l'Oficina, a l'Obrador o a la botiga»)
+    $vInc = !empty($f['g_cod']) && incid_verd((int)$f['g_cod']);
+    echo '<li role="treeitem" tabindex="-1" class="n0' . ($vInc ? '' : ' no') . '" data-incid="1" title="' . h(t('En verd, les incidències li surten amb un avís parpellejant a l\'Oficina, a l\'Obrador i a la Caixa. Les que van al seu nom li surten sempre.')) . '"><span class="llum"></span>⚠ ' . h(t('Incidències (avís parpellejant)')) . '</li>'; ?>
   </ul>
 </div></div></section>
 
@@ -691,7 +698,8 @@ $hhmm = fn($v) => $v ? substr((string)$v, 0, 5) : '';
   var ul = document.getElementById('semafor'), ac = document.getElementById('g_ac'); if (!ul) return;
   var sel = null;
   var orig = ac.value;   // les xifres de més enllà dels nostres menús (opcions de FACWIN que encara no hi són) es conserven
-  function desa() { var s = ''; ul.querySelectorAll('li').forEach(function (li) { s += li.classList.contains('no') ? '1' : '0'; }); ac.value = s + orig.substr(s.length); }
+  var inc = ul.querySelector('li[data-incid]');
+  function desa() { document.getElementById('g_incid').value = inc.classList.contains('no') ? '0' : '1'; var s = ''; ul.querySelectorAll('li[data-i]').forEach(function (li) { s += li.classList.contains('no') ? '1' : '0'; }); ac.value = s + orig.substr(s.length); }
   function posa(no) { if (!sel) return; var li = [sel];
     if (sel.classList.contains('n0')) { var x = sel.nextElementSibling; while (x && x.classList.contains('n1')) { li.push(x); x = x.nextElementSibling; } }   // un menú: també les seves opcions
     li.forEach(function (l) { l.classList.toggle('no', no); }); desa(); }

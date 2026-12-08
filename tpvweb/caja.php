@@ -37,7 +37,7 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     </div>
   </section>
   <section class="R">
-    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button>
+    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button><button type="button" id="btnInc" hidden></button>
     <b class="hdrBase" title="Botiga i base de dades amb què treballa aquesta Caixa (per vigilar-ho)"><?php
       // 2.71 (l'usuari): a la dreta de la primera fila, la botiga i la base de dades on treballa (la de l'empresa, si la botiga hi és; si no, la seva)
       if (es_multi()) { $bE = !empty($_SESSION['en_empresa']) ? base_empresa() : ''; echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($bE !== '' ? $bE : ($_SESSION['tienda_db'] ?? '?')) . (cfg('real') ? '' : ' · PROVES')); }
@@ -501,6 +501,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 <script src="assets/teclado.js"></script>
 <script src="assets/cashdro.js?v=3.54"></script>
 <script src="assets/balanza.js?v=2"></script>
+<script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
 <div class="toast" id="toast"></div>
 
@@ -597,6 +598,7 @@ setInterval(miraCanvis, 75000);
 // queda a l'Oficina i no li torna a sortir; MÉS TARD l'amaga 15 minuts.
 // 3.94 (l'usuari: «un llegit, una resposta o una enquesta»): m.tip L = només LLEGIT · R = ha d'escriure la resposta · E = tria opcions (m.multi: diverses).
 // El botó 📩 Missatges de dalt (si n'hi ha avui per a qui atén) els torna a obrir tots, també els llegits: a l'enquesta s'hi pot canviar el vot.
+const INC = {pend: {}, w: null};   // 4.30: incidències sense llegir de cada treballador que ha fitxat
 const MSG = {l: [], i: 0, treb: null, despres: {}, revisa: false, vots: [], pdfOk: {}};
 // 3.97 (l'usuari: «quan diu tancar es torna verd el botó dels missatges i el treballador al color normal» · «amb verd no parpalleja res»):
 // els missatges TANCATS per cada treballador (en aquest aparell): ja no surten sols ni fan pampallugues; el botó 📩 queda verd
@@ -626,9 +628,10 @@ function pintaPendents() {
   $('btnCaj').classList.toggle('msgparpa', !!jo); $('btnMsg').classList.toggle('msgparpa', !!jo);
   $('btnMsg').classList.toggle('msgverd', !jo);   // tot llegit o tancat: verd, sense pampallugues
   $('btnMsg').textContent = '📩 Missatges' + (jo ? ' (' + jo + ' sense llegir)' : '');
-  document.querySelectorAll('#cajList [data-c]').forEach(b => b.classList.toggle('msgparpa', !!n(b.dataset.c)));
+  document.querySelectorAll('#cajList [data-c]').forEach(b => b.classList.toggle('msgparpa', !!n(b.dataset.c) || !!(INC.pend || {})[b.dataset.c]));   // 4.30: o amb incidències sense llegir
 }
 async function miraMissatges(forca) {
+  if (forca && INC.w) INC.w.mira();   // 4.30: ha canviat qui atén
   if (senseXarxa || !D || !window.cajero) { if ($('btnMsg')) $('btnMsg').hidden = true; return; }
   if (!forca && (lines.length || document.querySelector('.modal.on'))) return;
   if ($('mMsg').classList.contains('on')) return;
@@ -722,6 +725,14 @@ $('msgDesp').onclick = () => { const m = MSG.l[MSG.i]; if (m) MSG.despres[MSG.tr
 // 3.97: TANCAR = els que no ha llegit queden tancats (ja no surten sols ni fan pampallugues; el botó 📩 es torna verd)
 $('msgTanc').onclick = () => { msgTanca(MSG.treb, MSG.l.filter(m => !m.ll).map(m => m.id)); MSG.pdfVeure = null; shut('mMsg'); pintaPendents(); };
 setInterval(() => miraMissatges(false), 120000);
+// 4.30 (08/12/2026, l'usuari: «les incidències, amb un avís parpellejant a l'Oficina, a l'Obrador o a la botiga» · «s'han de contestar»): assets/incid.js
+// la marca .modal.on (invisible) fa que el lector de codis no entri articles mentre la finestra és oberta
+function incEngega() {
+  if (INC.w || !window.F360Incid) return;
+  INC.w = F360Incid({btn: $('btnInc'), cada: 60000, qui: () => window.cajero && !senseXarxa ? cajero.c : null, csrf: () => CSRF, url: (f, t) => 'api.php?a=incid&f=' + f + '&t=' + encodeURIComponent(t),
+    rebut: j => { if (j.pend) { INC.pend = j.pend; pintaPendents(); } },
+    obert: on => { let m = $('incMarca'); if (on && !m) { m = document.createElement('span'); m.id = 'incMarca'; m.className = 'modal on'; m.style.cssText = 'display:none!important'; document.body.appendChild(m); } else if (!on && m) m.remove(); }});
+}
 
 // ---------- carga ----------
 async function init() {
@@ -740,6 +751,7 @@ async function init() {
     if (act.length) { cajero = act[0]; sessionStorage.setItem('tpv_cajero', cajero.c); }
   }
   $('cajNom').textContent = cajero ? cajero.n : '—';
+  incEngega();
   if (!cajero) abreCajeros(true);
   else setTimeout(() => miraMissatges(true), 1500);   // 3.93: missatges de l'Oficina
   // 3.54: CASHDRO, si el programa fleca360 Impressió (1.8) d'aquest ordinador en té un de configurat; un cobrament a mitges es recupera

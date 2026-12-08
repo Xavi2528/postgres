@@ -138,7 +138,7 @@ function pt_dades(): array {
     try {
         $tieTreb = []; try { foreach (q('SELECT g_cod, MIN(g_tie) t FROM t13ten GROUP BY g_cod') as $r) $tieTreb[(int)$r['g_cod']] = (int)$r['t']; } catch (Throwable $x) {}
         pt_inc_cols();
-        foreach (q("SELECT id, conc, tip, cod, nom, data_ini FROM incid_treb WHERE data_ini <= ? AND (data_fi IS NULL OR data_fi >= ?) AND COALESCE(estat, '') = ''
+        foreach (q("SELECT id, conc, tip, cod, nom, data_ini FROM incid_treb WHERE data_ini <= ? AND (data_fi IS NULL OR data_fi >= ?) AND COALESCE(estat, '') = '' AND COALESCE(per, '') = ''
                     ORDER BY FIELD(COALESCE(conc, 'avis'), 'urg', 'imp', 'avis', 'inf'), data_ini DESC LIMIT 200", [$avui, $avui]) as $r) {
             $tip = (string)$r['tip']; $bot = '';
             if ($tip === 'tie') $bot = pt_nomB((int)$r['cod']);
@@ -308,17 +308,18 @@ function pt_encarrec(string $k): array {
 // 2.321 (l'usuari): una incidència es pot donar per RESOLTA o ANUL·LAR des de la pantalla: data final = avui, estat R/A, i ja no surt
 function pt_inc_cols(): void {
     static $ok = false; if ($ok) return; $ok = true;
-    try { if (!q1("SHOW COLUMNS FROM incid_treb LIKE 'estat'")) ex('ALTER TABLE incid_treb ADD COLUMN estat CHAR(1) NULL, ADD COLUMN tancat DATETIME NULL'); } catch (Throwable $x) { error_log('pantalla incid estat: ' . $x->getMessage()); }
+    require_once __DIR__ . '/inc/incid.php'; incid_taules();
 }
 function pt_inc_tancar(int $id, string $e): array {
     if (!in_array($e, ['R', 'A'], true)) return ['error' => 'Acció no vàlida.'];
     pt_inc_cols();
-    ex("UPDATE incid_treb SET estat = ?, tancat = NOW(), data_fi = CURDATE() WHERE id = ? AND COALESCE(estat, '') = ''", [$e, $id]);
+    if (ex("UPDATE incid_treb SET estat = ?, tancat = NOW(), data_fi = CURDATE() WHERE id = ? AND COALESCE(estat, '') = '' AND COALESCE(per, '') = ''", [$e, $id]))
+        try { incid_contesta(['nom' => trim((string)($_SESSION['usuari'] ?? '')) ?: 'Pantalla', 'treb' => (int)($_SESSION['treb'] ?? -1), 'lloc' => 'Pantalla', 'ter' => (int)($_SESSION['term'] ?? 0), 'B' => ''], $id, $e === 'R' ? '✔ Resolta' : '✖ Anul·lada', $e === 'R' ? 'T' : 'A'); } catch (Throwable $x) { error_log('pantalla incid hist: ' . $x->getMessage()); }   // 2.601: traçabilitat
     return ['ok' => 1];
 }
 function pt_incidencia(int $id): array {
     pt_inc_cols();
-    $r = q1("SELECT * FROM incid_treb WHERE id = ? AND data_ini <= ? AND (data_fi IS NULL OR data_fi >= ?) AND COALESCE(estat, '') = ''", [$id, date('Y-m-d'), date('Y-m-d')]);
+    $r = q1("SELECT * FROM incid_treb WHERE id = ? AND data_ini <= ? AND (data_fi IS NULL OR data_fi >= ?) AND COALESCE(estat, '') = '' AND COALESCE(per, '') = ''", [$id, date('Y-m-d'), date('Y-m-d')]);
     if (!$r) return ['error' => 'Aquesta incidència ja no està oberta.'];
     $c = PT_CONC[(string)$r['conc']] ?? PT_CONC['avis'];
     $tips = ['treb' => 'Treballador', 'cli' => 'Client', 'prov' => 'Proveïdor', 'tie' => 'Tenda', 'obr' => 'Obrador', 'ofi' => 'Oficina'];
