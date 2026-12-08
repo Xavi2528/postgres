@@ -447,10 +447,13 @@ const ICONES_MENU = [
     'Formulació' => '<path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2l-5-10V3"/><path d="M7 15h10"/>',
 ];
 function disseny_nou(): bool { return ($_COOKIE['erp_disseny'] ?? '') === 'nou'; }
-/** Botó de la capçalera per passar d'un disseny a l'altre (index.php?disseny=nou|vell). */
+/** 2.594 (l'usuari): menú central per franges, en proves (inc/franges.php). Mai a l'Obrador ni a la sessió de botiga. */
+function menu_franges(): bool { return ($_COOKIE['erp_disseny'] ?? '') === 'franges' && empty($_SESSION['obrador']) && empty($_SESSION['botiga']); }
+/** Botó de la capçalera per passar d'un disseny a l'altre (index.php?disseny=nou|franges|vell). */
 function boto_disseny(): string {
+    if (menu_franges()) return '<a class="bdisseny" href="index.php?disseny=vell" target="_top" title="' . h(t('Tornar al menú d\'abans')) . '">' . h(t('Menú d\'abans')) . '</a>';   // 2.594
     $nou = disseny_nou();
-    return '<a class="bdisseny" href="index.php?disseny=' . ($nou ? 'vell' : 'nou') . '" target="_top" title="' . h(t($nou ? 'Tornar al disseny d\'abans' : 'Provar el disseny nou')) . '">' . h(t($nou ? 'Disseny antic' : 'Provar disseny nou')) . '</a>';
+    return ($nou ? '' : '<a class="bdisseny" href="index.php?disseny=franges" target="_top" title="' . h(t('Menú al mig de la pantalla, amb números')) . '">' . h(t('Provar menú per franges')) . '</a>') . '<a class="bdisseny" href="index.php?disseny=' . ($nou ? 'vell' : 'nou') . '" target="_top" title="' . h(t($nou ? 'Tornar al disseny d\'abans' : 'Provar el disseny nou')) . '">' . h(t($nou ? 'Disseny antic' : 'Provar disseny nou')) . '</a>';
 }
 /** Les opcions d'un menú a la columna esquerra (els submenús, com a títol amb les seves opcions a sota). */
 function columna_ops(array $ops, string $actual): void {
@@ -598,6 +601,11 @@ JS;
 /** El marco (index.php) con la pantalla $p dentro. */
 function marc(string $p): void {
     if (disseny_nou()) { marc_nou($p); return; }
+    if (menu_franges()) {   // 2.594: si el menú en proves fallés, es torna sol al d'abans
+        ob_start();
+        try { require_once __DIR__ . '/franges.php'; franges(); marc_franges($p); ob_end_flush(); return; }
+        catch (Throwable $e) { ob_end_clean(); error_log('erpweb franges: ' . $e->getMessage()); }
+    }
     html_inici('Oficina', 'marc');
     capcalera((string)strtok($p, '?'), 'pantalla', $p);
     echo '<iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
@@ -618,7 +626,7 @@ function marc_fi(): void {
   // 2.462 (l\'usuari: «cuando está en las líneas no puede salir el foco fuera de la pantalla»): res de fora la pantalla es pot tocar
   // (menús, columna, capçalera, peu), només els avisos (dialog) i les icones de la mateixa pantalla (aspecte modern); i el focus hi torna sempre
   var fpant = document.getElementById("pantalla");
-  function permes(t) { return t.closest("dialog, #pantalla, .dicones, .dtornaic, .dtcalp"); }
+  function permes(t) { return t.closest("dialog, #pantalla, .dicones, .dtornaic, .dtcalp, .fresc"); }
   ["click", "pointerdown", "mousedown", "dblclick", "contextmenu"].forEach(function (tp) { document.addEventListener(tp, function (ev) {
     if (!document.body.classList.contains("docobert") || !ev.target.closest || permes(ev.target)) return;
     ev.preventDefault(); ev.stopImmediatePropagation();

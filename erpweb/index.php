@@ -10,8 +10,8 @@ if (en_marc()) {   // p. ex. després de canviar d'empresa: es torna a carregar 
 }
 // 2.196: disseny nou en proves (index.php?disseny=nou) o tornar al d'abans (?disseny=vell); es recorda en aquest navegador
 if (isset($_GET['disseny'])) {
-    $nou = $_GET['disseny'] === 'nou';
-    setcookie('erp_disseny', $nou ? 'nou' : '', ['expires' => $nou ? time() + 400 * 86400 : time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
+    $nou = in_array($_GET['disseny'], ['nou', 'franges'], true);   // 2.594: franges = menú central per franges, en proves
+    setcookie('erp_disseny', $nou ? (string)$_GET['disseny'] : '', ['expires' => $nou ? time() + 400 * 86400 : time() - 3600, 'path' => '/', 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
     header('Location: index.php'); exit;
 }
 $p = (string)($_GET['p'] ?? '');

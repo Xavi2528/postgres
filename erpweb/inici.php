@@ -42,6 +42,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['acc'] ?? '') === '
           <button class="bcopia"><?= icona_f('ok', 16) ?> <?= h(t('Sí, ja està fet (passa a l\'any que ve)')) ?></button>
           <button type="button" class="bcopia" onclick="this.closest('.avisseg').remove()"><?= icona_f('esborrar', 16) ?> <?= h(t('No, encara no')) ?></button></form></div><?php endforeach; } ?>
 <?php endif; ?>
+<?php if (menu_franges()) { try { require_once __DIR__ . '/inc/franges.php'; franges_menu(); } catch (Throwable $e) { error_log('erpweb franges: ' . $e->getMessage()); } }   // 2.594: el menú central per franges, sota els avisos ?>
 <?php // 2.519: els PDF de la carpeta d'abans es van copiant sols a la base (uns segons cada vegada) fins que no en queda cap
 if (!$err && $f && empty($_SESSION['pdf_copiat'][empresa_actual()]) && pot_entrar('pdfs.php')) {
     try { require_once __DIR__ . '/inc/pdf.php';

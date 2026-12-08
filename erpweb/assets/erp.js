@@ -47,6 +47,71 @@
     ofereixPC();
     document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) setTimeout(ofereixPC, 300); });
   }
+  // ---- 2.594 (08/12/2026, l'usuari: «la tecla ESC siempre vuelve al menú general, y desde el menú general el salir»): només amb el menú per franges
+  var FR = false; try { FR = dins && parent.document.body.classList.contains('franges'); } catch (e) {}
+  window.erpFranges = FR;
+  if (FR) escFranges();
+  function escFranges() {
+    var abans = null, tocat = false, mira = null, vist = [], buida = false;
+    function dades(f) { var s = []; try { new FormData(f).forEach(function (v, k) { s.push(k + '=' + (typeof v === 'string' ? v : v.name + ':' + v.size)); }); } catch (e) {} return s.join('\n'); }
+    function formularis() { return Array.prototype.filter.call(document.querySelectorAll('form'), function (f) { return f.method === 'post' && !f.hasAttribute('data-llistat') && !f.hasAttribute('data-no-pregunta') && !f.closest('dialog'); }); }
+    // com eren els formularis abans de tocar res (les pantalles n'acaben d'omplir en carregar)
+    function foto() { if (!abans) abans = formularis().map(function (f) { return [f, dades(f)]; }); }
+    window.addEventListener('pointerdown', foto, true); window.addEventListener('keydown', foto, true);
+    ['input', 'change'].forEach(function (n) { document.addEventListener(n, function (ev) { if (ev.isTrusted && ev.target.id !== 'codi' && (!ev.target.form || ev.target.form.id === 'fitxa') && !(ev.target.closest && ev.target.closest('dialog'))) tocat = true; }, true); });
+    function ves() { location = 'inici.php'; }
+    window.erpEscMenu = function () {
+      if (document.querySelector('dialog[open]')) return;
+      var x = document.querySelector('.finestra > .ftitol a.ftancar'), form = document.querySelector('form#fitxa');
+      if (window.__sortidaDoc) { if (x) x.click(); else ves(); return; }                       // documents: ja pregunten a la seva manera
+      if (!form || form.hasAttribute('data-no-pregunta')) { if (!canvis()) { if (x) x.click(); else ves(); return; } }   // pantalles amb el seu propi Sortir
+      var fitxa = form && form.method === 'post' && !form.hasAttribute('data-llistat') && !form.hasAttribute('data-no-pregunta') && !form.hasAttribute('data-buida');
+      var err = fitxa && document.querySelector('.favis .err, .err[role=alert]');             // no s'ha pogut desar: les dades encara són aquí
+      if (!canvis() && !(fitxa && tocat) && !err) { ves(); return; }
+      var b = fitxa && document.querySelector('.finestra .feines button.fb[form="fitxa"]');
+      if (!b) { window.erpPregunta(document.documentElement.lang === 'es' ? 'Hay datos sin grabar. ¿Salir sin grabarlos?' : 'Hi ha dades sense desar. Vols sortir sense desar-les?').then(function (si) { if (si) ves(); }); return; }
+      window.erpSortida().then(function (r) {
+        if (r === 'sortir') { ves(); return; }
+        if (r !== 'desar') return;
+        try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', 'inici.php'); } catch (x) {}
+        var s = form.querySelector('input[name="sortir"]'); if (!s) { s = document.createElement('input'); s.type = 'hidden'; s.name = 'sortir'; form.appendChild(s); } s.value = '1';
+        b.dataset.directe = '1'; b.click();
+      });
+    };
+    function canvis() { return (abans || []).some(function (p) { return p[0].isConnected && dades(p[0]) !== p[1]; }); }
+    // Esc tanca primer el que hi hagi obert (finestreta, menú, desplegable, buscador escrit): només si no ha fet res, al menú general
+    window.addEventListener('keydown', function (ev) {
+      buida = false; if (mira) { mira.disconnect(); mira = null; }
+      if (ev.key !== 'Escape') return;
+      var t = ev.target, obert = false; try { obert = !!(t.matches && t.matches('select:open')); } catch (e) {}
+      if (ev.repeat || obert || document.querySelector('dialog[open]') || (t.type === 'search' && t.value)) return;
+      buida = true; vist = []; mira = new MutationObserver(function (l) { vist = vist.concat(l); });   // els canvis arriben entre un «keydown» i l'altre
+      mira.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeOldValue: true });
+    }, true);
+    window.addEventListener('keydown', function (ev) {
+      if (window.erpMenuTecla) { if (!ev.defaultPrevented && !document.querySelector('dialog[open]') && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName || '') && window.erpMenuTecla(ev)) ev.preventDefault(); return; }
+      if (ev.key !== 'Escape' || !buida) return;
+      var fet = vist.concat(mira.takeRecords()).some(function (r) { return r.type !== 'attributes' || r.oldValue !== r.target.getAttribute(r.attributeName); });
+      mira.disconnect(); mira = null; buida = false;
+      if (ev.defaultPrevented || fet) return;
+      ev.preventDefault(); window.erpEscMenu();
+    });
+  }
+  // el marc: tecles amb el focus fora de la pantalla, botó «Esc Menú general» i pantalles sense aquest fitxer
+  if (!dins && document.body.classList.contains('franges')) (function () {
+    var p = document.getElementById('pantalla');
+    function esc() { var w = p.contentWindow; try { w.focus(); if (w.erpEscMenu && !w.erpMenuTecla) w.erpEscMenu(); else if (!w.erpMenuTecla) p.src = 'inici.php'; } catch (e) { p.src = 'inici.php'; } }
+    document.getElementById('fresc').addEventListener('click', esc);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.defaultPrevented || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
+      var w = p.contentWindow, menu = null; try { menu = w.erpMenuTecla; } catch (e) {}
+      if (menu) { if (menu(ev)) ev.preventDefault(); } else if (ev.key === 'Escape' && !ev.repeat) { ev.preventDefault(); esc(); }
+    });
+    p.addEventListener('load', function () { try { var w = p.contentWindow; if (w.erpFranges !== undefined) return;
+      w.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !ev.repeat && !ev.defaultPrevented && !w.document.querySelector('dialog[open]')) { ev.preventDefault(); p.src = 'inici.php'; } }); } catch (e) {} });
+    // a pantalla completa, l'Esc curt és del programa (Chrome i Edge); per sortir-ne, Esc mantingut
+    document.addEventListener('fullscreenchange', function () { try { if (navigator.keyboard && navigator.keyboard.lock) { if (document.fullscreenElement) navigator.keyboard.lock(['Escape']).catch(function () {}); else navigator.keyboard.unlock(); } } catch (e) {} });
+  })();
   // ---- Document d'un altre any (22/11/2026, l'usuari): si la data no és de l'exercici de treball, dues preguntes i la contrasenya
   //      del treballador (o la llau mestra) abans de gravar. El servidor ho torna a comprovar (control_any_doc).
   (function () {
@@ -293,7 +358,7 @@
     });
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]') || (opc.ocupat && opc.ocupat())) return;
-      ev.preventDefault(); surt('nou');
+      ev.preventDefault(); surt(FR ? 'inici.php' : 'nou');   // 2.594: amb el menú per franges, Esc = menú general
     });
   };
 
@@ -748,7 +813,7 @@
   // ---- Fitxes (Articles, Clients, Proveïdors), com FACWIN: Esc → si hi ha canvis pregunta si es desen
   //      (Sí = desar, No = sortir sense desar) i torna a la fitxa en blanc (data-blanc). data-oblig = camp obligatori per desar.
   (function () {
-    var f = document.querySelector('form#fitxa[data-blanc]'); if (!f) return;
+    var f = document.querySelector('form#fitxa[data-blanc]'); if (!f || FR) return;   // 2.594: amb el menú per franges, escFranges
     var brut = f.dataset.nou === '1';
     var marca = function (ev) { if (ev.target.id !== 'codi') brut = true; };
     f.addEventListener('input', marca); f.addEventListener('change', marca);

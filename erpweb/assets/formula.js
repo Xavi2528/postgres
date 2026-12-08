@@ -97,7 +97,7 @@
   document.addEventListener('keydown', function (ev) {
     if (document.querySelector('dialog[open]')) return;
     if (ev.key === 'F8') { ev.preventDefault(); esborra(); } else if (ev.key === 'Insert') { ev.preventDefault(); insereix(); }
-    else if (ev.key === 'Escape' && document.getElementById('for_des').value.trim()) {
+    else if (ev.key === 'Escape' && !window.erpFranges && document.getElementById('for_des').value.trim()) {
       ev.preventDefault(); pregunta(form.dataset.msgEsc).then(function (si) { if (si) { document.getElementById('seguent').value = '1'; form.submit(); } });
     }
   });
