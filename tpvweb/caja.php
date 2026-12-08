@@ -1983,7 +1983,9 @@ function feNomObre() {
   FL.nomD = true; const i = $('feNomI'); i.value = FL.nom || (cli ? String(cli.n || '').trim().slice(0, 30) : ''); open('mFeNom');
   i.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'touch'})); i.focus(); i.select();   // com si es toqués: surt el teclat de lletres
 }
-function feNomFi(n) { FL.nom = n.replace(/\s+/g, ' ').trim(); shut('mFeNom'); $('feNomI').blur(); }
+function feNomFi(n) { FL.nom = n.replace(/\s+/g, ' ').trim(); shut('mFeNom'); $('feNomI').blur(); feAra(); }
+/** 4.40 (l'usuari: «cuando haya nombre ha de reescribir el pedido a cafetería»): s'envia ara mateix, sense esperar que s'acabi de tocar. */
+async function feAra() { if (FL.oc) await FL.oc; if (!FEI) return; FL.prev = feSig(feCos()); feMira(); }
 $('feNomSi').onclick = () => feNomFi($('feNomI').value); $('feNomNo').onclick = () => feNomFi('');
 $('feNomI').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); feNomFi($('feNomI').value); } else if (e.key === 'Escape') { e.stopPropagation(); feNomFi(''); } };
 /** Falta triar on es prepara alguna cosa: obre la finestra i torna true. */
@@ -2018,7 +2020,7 @@ $('feNotes').onclick = e => {
 $('feTec').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = $('feTaula'), k = b.textContent; i.value = k === 'C' ? '' : (k === '⌫' ? i.value.slice(0, -1) : (i.value + k).slice(0, 12)); FL.taula = i.value.trim(); };
 $('feNomL').oninput = () => { FL.nom = $('feNomL').value.replace(/\s+/g, ' ').trim(); FL.nomD = true; };
 $('feTaula').oninput = () => { FL.taula = $('feTaula').value.trim(); };
-$('feEnv').onclick = () => { shut('mFe'); FE = null; pintaTicket(); };
+$('feEnv').onclick = () => { shut('mFe'); FE = null; pintaTicket(); feAra(); };
 async function listaParking(msg) {
   const l = await refrescaParking(); $('parkMsg').textContent = msg || '';
   $('parkList').innerHTML = l.length ? l.map(t => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" data-z="${t.z}" data-d="${t.doc}" class="sec" style="flex:1;text-align:left">${t.taula ? '<b>🍽 Mesa ' + esc(t.taula) + '</b> · ' : ''}#${t.doc} · ${esc(t.h)} · ${esc(t.n || '')}<br><small>${t.nl} líneas${t.cli ? ' · cliente ' + t.cli : ''}${(t.prep || []).map(p => ' · ' + (p.f ? '⏳ ' + esc(p.n || 'Preparar') + ': falta ' + p.f : '✔ ' + esc(p.n || 'Preparado'))).join('')}</small> <b style="float:right">${es(t.t)} €</b></button><button type="button" class="bad" data-del="1" data-z="${t.z}" data-d="${t.doc}" title="Eliminar">🗑</button></div>`).join('') : '<p>No hay tickets aparcados.</p>';

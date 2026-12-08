@@ -117,7 +117,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
   var $ = function (i) { return document.getElementById(i); };
   var eu = function (v) { return (+v || 0).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
-  function cap(t) { return '<b>Tiquet ' + t.d + '</b> · ' + esc(t.h) + ' · ' + esc(t.nom) + ' · ' + esc(t.cob || 'Efectiu') + '<br>Client: <b>' + (t.cli ? esc(t.clin || '') + ' #' + t.cli : '—') + '</b>'; }
+  function cap(t) { return '<b>T ' + t.d + (t.avis ? ' ' + esc(t.avis) : '') + '</b> · ' + esc(t.h) + ' · ' + esc(t.nom) + ' · ' + esc(t.cob || 'Efectiu') + '<br>Client: <b>' + (t.cli ? esc(t.clin || '') + ' #' + t.cli : '—') + '</b>'; }
   function tria(i) {
     if (i < 0 || i >= T.length) return;
     sel = i; var t = T[i];
@@ -127,7 +127,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
     var n = ++req;
     fetch('anteriores.php?f=lin&doc=' + t.d).then(function (r) { return r.json(); }).then(function (j) {
       if (n !== req) return;
-      if (!j.error && (j.nom || j.taula)) $('cap').innerHTML = cap(t) + '<br>' + (j.nom ? '👤 <b>' + esc(j.nom) + '</b> ' : '') + (j.taula ? '🍽 Mesa <b>' + esc(j.taula) + '</b>' : '');
+      if (!j.error && (j.nom || j.taula)) { t.avis = j.nom; $('cap').innerHTML = cap(t) + (j.taula ? '<br>🍽 Mesa <b>' + esc(j.taula) + '</b>' : ''); }   // 4.40: el nom, al costat del número
       $('lins').innerHTML = j.error ? '<tr><td colspan="4">' + esc(j.error) + '</td></tr>' : j.ls.map(function (l) {
         var x = j.arts[l.a];
         return '<tr' + (x ? ' class="pr" style="--c:' + x.col + '"' : '') + '><td>' + esc(l.d) + (x ? '<br><small><b>' + esc(x.p) + '</b>' + (x.f === 1 ? ' ✔ hecho' : x.f === 0 ? ' ⏳ por hacer' : '') + (x.n.length ? ' · ✎ ' + esc(x.n.join(' / ')) : '') + '</small>' : '') + '</td><td class="n">' + (+l.c).toLocaleString('es-ES', {maximumFractionDigits: 3}) + '</td><td class="n">' + eu(l.p) + '</td><td class="n">' + eu(l.i) + '</td></tr>';
