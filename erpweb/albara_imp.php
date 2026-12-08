@@ -8,7 +8,7 @@ $k = preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['k'] ?? ''));
 // ?f=NOM.QR2 = provar un format concret. Si el format no s'ha pujat, es fa servir la impressió senzilla de sota.
 $avisMotor = '';
 // 2.151: ?t=com = comandes de venda (comcab/comlin, amb el format d'albarà del client)
-[$TC, $TL, $NOMDOC] = ($_GET['t'] ?? '') === 'com' ? ['comcab', 'comlin', t('Comanda')] : ['albcab', 'alblin', t('Albarà')];
+[$TC, $TL, $NOMDOC] = ($_GET['t'] ?? '') === 'com' ? ['comcab', 'comlin', t('Previsió')] : ['albcab', 'alblin', t('Albarà')];
 if (empty($_GET['senzill'])) {
     try {
         require_once __DIR__ . '/inc/imprimir.php';

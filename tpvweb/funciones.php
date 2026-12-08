@@ -22,7 +22,7 @@ $tiles = [
     ['TIQUETS ANTERIORS', '🎫', 'anteriores.php', 22], ['MISSATGE CENTRAL', '💬', null, 0], ['TASQUES CENTRAL', '📅', null, 0], ['DEVOLUCIONS', '🛒', 'regul.php?m=dev', 35],
     ['TANCAR Torn/Calaix', '🧰', 'torn.php?m=tancar', 17], ['CREAR MISSATGE', '✏️', null, 0], ['REPARAR', '🔧', null, 3], ['MODIFICAR ARTICLES', '🧮', 'articulos.php', 31],
     ['ETIQUETA/MODIFICAR', '🏷️', null, 0], ['E-MAIL', '✉️', null, 0], ['OBRADOR<br>FACWIN', '', null, 0], ['RESUM VENDES', '📊', 'index.php', 18],
-    ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], ['COMANDA OFICINA', '📦', 'previsio.php?m=com', 33],
+    ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], ['PREVISIÓ OFICINA', '📦', 'previsio.php?m=com', 33],
     ['FABRICACIÓ', '🏭', 'oficina.php?a=fab', 35], ['COMPRES', '🛒', 'oficina.php?a=com', 35],
     ['MOVIMENTS', '👛', 'caja.php?mov=1', 0],   // 25/11/2026 (l'usuari): abans era un botó de la pantalla de la caixa
     'SORTIR',   // 2.98: comanda de venda a l'Oficina · 24/11/2026: Fabricació i Compres (pantalles de l'Obrador) a la botiga
@@ -35,7 +35,7 @@ foreach ($tiles as &$tl) {
 }
 unset($tl);
 // 4.18 (l'usuari: «previsió = comanda»): amb l'Oficina, un sol botó fa la previsió / comanda (la mateixa proposta que Vendes)
-if (previsio_oficina()) $tiles = array_values(array_filter(array_map(fn($x) => is_array($x) && $x[2] === 'previsio.php' ? ['PREVISIÓ / COMANDA', '🧺', 'previsio.php?m=com', 33] : $x, $tiles), fn($x) => !is_array($x) || $x[0] !== 'COMANDA OFICINA'));
+if (previsio_oficina()) $tiles = array_values(array_filter(array_map(fn($x) => is_array($x) && $x[2] === 'previsio.php' ? ['PREVISIÓ', '🧺', 'previsio.php?m=com', 33] : $x, $tiles), fn($x) => !is_array($x) || $x[0] !== 'PREVISIÓ OFICINA'));
 ?>
 <?= MENU_CSS ?>
 <?php // Sin línea de arriba: la llave maestra sale en una ventana al tocar un botón sin permiso (o si hay un aviso)

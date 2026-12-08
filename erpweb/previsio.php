@@ -46,7 +46,7 @@ if ($api) {
             csrf_check();
             [$tda, $dia, $via, $tip] = prv_clau($in);
             $r = prv_desar(db(), $tda, $dia, (string)$via, $tip, (array)($in['l'] ?? []), (string)($_SESSION['usuari'] ?? ''), 'O', !empty($in['nou']));
-            $nd = t('comanda') . ' ' . $r['num'];
+            $nd = t('Previsió') . ' ' . $r['num'];
             registre('Previsió', "botiga $tda, $dia, viatge $via, " . ($tip === 'R' ? 'revenda' : 'producció') . ' → comanda ' . $r['num']);
             if (($in['doc'] ?? '') === 'A') {
                 db()->beginTransaction();
@@ -81,14 +81,14 @@ if ($api) {
 $bots = prv_botigues();
 $grups = f_opciones('gart');
 $DIES = array_map('t', ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte']);
-$TX = ['dies' => $DIES, 'cap' => t('No hi ha vendes aquest dia de la setmana els últims 6 mesos.'), 'nou' => t('Proposta nova: revisa les quantitats i fes la previsió / comanda.'), 'altre' => t('Aquest dia ja té comanda al viatge'),
-       'doc' => t('PREVISIÓ / COMANDA'), 'per' => t('per'), 'com' => t('passada a'), 'alb' => t('albarà'),
-       'segur' => t('Esborrar aquesta previsió i la seva comanda?'), 'setm' => t('setmanes'), 'cap_r' => t('No hi ha vendes d\'articles de revenda els últims 6 mesos.'),
+$TX = ['dies' => $DIES, 'cap' => t('No hi ha vendes aquest dia de la setmana els últims 6 mesos.'), 'nou' => t('Proposta nova: revisa les quantitats i fes la previsió.'), 'altre' => t('Aquest dia ja té previsió al viatge'),
+       'doc' => t('PREVISIÓ'), 'per' => t('per'), 'com' => t('passada a'), 'alb' => t('albarà'),
+       'segur' => t('Esborrar aquesta previsió?'), 'setm' => t('setmanes'), 'cap_r' => t('No hi ha vendes d\'articles de revenda els últims 6 mesos.'),
        'hP' => [t('Mitjana 6 mesos'), t('Devol. 4 dies')], 'hR' => [t('Mitjana setmanal 6 mesos'), t('Devol. 4 setmanes (per setmana)')], 'ultset' => t('Última setmana'), 'qvia' => t('Quin viatge?'), 'prep' => t('Preparat: la línia es posa en verd'), 'basat' => t('dies'), 'ultim' => t('últim'), 'llau' => t('llaunes'),
        'mitj' => t('Mitjana'), 'mitjs' => t('Mitjana setmanal'), 'mesos' => t('mesos'), 'qA' => t("Fer l'ALBARÀ de la botiga amb aquestes quantitats?"),
        'fet' => t('Fet:')];
-head('Previsió');
-finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|', ['inf', 'INF', 'id:pinfb'], ['sortir', 'Sortir', 'href:inici.php']]);
+head('Proposta de previsió');
+finestra('Proposta de previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|', ['inf', 'INF', 'id:pinfb'], ['sortir', 'Sortir', 'href:inici.php']]);
 ?>
 <style>
 .prv{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
@@ -137,9 +137,9 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
   </ul>
   <p><?= h(t('Només surten els articles marcats amb «Article de Producció» a la fitxa de l\'article.')) ?></p>
   <p><b>🛒 <?= h(t('Revenda (per setmana)')) ?></b>: <?= h(t('els articles sense «Article de Producció». Mira tota la setmana: mitjana setmanal dels 6 mesos, l\'última setmana, devolucions de les 4 últimes setmanes i els encàrrecs manuals dels 7 dies que comencen el dia triat.')) ?></p>
-  <p><?= h(t('En fer la previsió / comanda es demana el viatge.')) ?></p>
+  <p><?= h(t('En fer la previsió es demana el viatge.')) ?></p>
   <p><?= h(t('Cada article venut se suma al seu «Equiv. Producció» (fitxa de l\'article). La mitjana és el total venut partit pels dies; només els articles de pes (casella «Pes» de la fitxa) porten decimals.')) ?></p>
-  <p><?= h(t('«Fer previsió / comanda» fa la comanda de la botiga (client: Botigues › Equiv. Client). És la mateixa que veu la botiga a la caixa (Funcions › PREVISIÓ / COMANDA): es pot modificar des dels dos llocs fins que passa a albarà. «Fer albarà» fa la comanda i la passa a albarà.')) ?></p>
+  <p><?= h(t('«Fer previsió» fa la previsió de la botiga (client: Botigues › Equiv. Client). És la mateixa que veu la botiga a la caixa (Funcions › PREVISIÓ): es pot modificar des dels dos llocs fins que passa a albarà. «Fer albarà» fa la previsió i la passa a albarà.')) ?></p>
   <p><?= h(t('Els mesos de les columnes de mitjana es posen a Empresa › Caixa › Proposta de previsió (fins a 3 columnes).')) ?></p>
  </div>
  <div class="bar tips" id="ptip"><button type="button" data-tip="P" class="on">🍞 <?= h(t('Producció (per dia)')) ?></button><button type="button" data-tip="R">🛒 <?= h(t('Revenda (per setmana)')) ?></button></div>
@@ -154,7 +154,7 @@ finestra('Previsió', 'tresoreria', [['refrescar', 'Refrescar', 'id:pref'], '|',
  <div class="taula"><table id="ptau"><colgroup><col class="c"><col class="d"><col class="x"><col class="x"><col class="x"><col class="x"><col class="p"><col class="b"></colgroup><thead><tr><th class="n"><?= h(t('Art.')) ?></th><th><?= h(t('Descripció')) ?></th><th class="n" id="thm"><?= h(t('Mitjana 6 mesos')) ?></th><th class="n m2" id="thm2"></th><th class="n m3" id="thm3"></th>
    <th class="n" id="thult"><?= h(t('Últim')) ?></th><th class="n" id="thv"><?= h(t('Devol. 4 dies')) ?></th><th class="n"><?= h(t('Encàrrecs manuals')) ?></th><th class="n"><?= h(t('Proposta')) ?></th><th><?= h(t('Preparat')) ?></th></tr></thead>
    <tbody id="pcos"></tbody><tfoot><tr><td></td><td><?= h(t('Total')) ?></td><td class="n" id="tm"></td><td class="n m2" id="tm2"></td><td class="n m3" id="tm3"></td><td class="n" id="tu"></td><td class="n" id="tv"></td><td class="n" id="te"></td><td class="n" id="tc"></td><td class="n" id="tp"></td></tr></tfoot></table></div>
- <div class="acc"><button type="button" class="ok" id="pok">✔ <?= h(t('Fer previsió / comanda')) ?></button><button type="button" class="fer" id="palb">📄 <?= h(t('Fer albarà')) ?></button><button type="button" class="del" id="pdel" hidden>🗑 <?= h(t('Esborrar la previsió')) ?></button>
+ <div class="acc"><button type="button" class="ok" id="pok">✔ <?= h(t('Fer previsió')) ?></button><button type="button" class="fer" id="palb">📄 <?= h(t('Fer albarà')) ?></button><button type="button" class="del" id="pdel" hidden>🗑 <?= h(t('Esborrar la previsió')) ?></button>
   <span class="err" id="perr" role="status"></span></div>
  <dialog id="dvia"><div class="dcap"><h3><?= h(t('Quin viatge?')) ?></h3></div><div class="vs" id="lvia"></div><div class="vs"><button type="button" id="cvia" style="font-size:15px;background:#fff">✖ <?= h(t('Cancel·lar')) ?></button></div></dialog>
 </div>

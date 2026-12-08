@@ -12,7 +12,7 @@ if (!$val && !$com && previsio_oficina()) { header('Location: previsio.php?m=com
 if (!puede($val ? 34 : 33)) { header('Location: funciones.php?no=' . ($val ? 34 : 33)); exit; }
 require_once __DIR__ . '/inc/envio.php';
 $emp = trim((string)(tiquet_fila()['em_nom'] ?? ''));
-head($val ? 'Valoració' : ($com ? 'Previsió / Comanda' : 'Previsió forn'), 'funciones.php', true, true);
+head($val ? 'Valoració' : ($com ? 'Previsió' : 'Previsió forn'), 'funciones.php', true, true);
 ?>
 <style>
 body{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#f0f0f0}
@@ -51,7 +51,7 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
 #mTot .box{text-align:center;color:#000}#mTot .g{display:block;width:100%;margin-top:12px;padding:18px 24px;font:700 22px system-ui;cursor:pointer;color:#000;border:1px solid #999;background:#fff}#mTot .g.si{background:linear-gradient(#efffef,#a8e8a8);border:2px solid #2a2}
 @media print{.R,.keys,.disp,.bot,.av,.tips{display:none}.pv{display:block}.ls{border:0}}
 </style>
-<div class="top"><span><?= $val ? 'VALORACIO' : ($com ? 'PREVISIÓ / COMANDA' : 'PREVISIO FORN') ?></span><span><?= h(envio_tienda()) ?> - <?= h($emp) ?></span><span id="tit"></span><small><?= date('d/m/Y') ?></small></div>
+<div class="top"><span><?= $val ? 'VALORACIO' : ($com ? 'PREVISIÓ' : 'PREVISIO FORN') ?></span><span><?= h(envio_tienda()) ?> - <?= h($emp) ?></span><span id="tit"></span><small><?= date('d/m/Y') ?></small></div>
 <div class="pv<?= $com ? ' com' : '' ?>">
   <div class="L">
     <?php if ($com): ?><div class="tips" id="tips"><button type="button" data-tip="P" class="on">🍞 PRODUCCIÓ (per dia)</button><button type="button" data-tip="R">🛒 REVENDA (per setmana)</button></div><?php endif; ?>
@@ -81,7 +81,7 @@ main.wide{flex:1;display:flex;flex-direction:column;min-height:0;margin:2px 6px}
   <div id="fDe" style="display:none">Copiar del dia <input type="date" id="fDeIn"></div>
   <p style="display:flex;gap:10px"><button type="button" id="fOk" style="font-size:20px;padding:8px 24px">✔ ACEPTAR</button><button type="button" id="fNo" style="font-size:20px;padding:8px 18px">✖</button></p></div></div>
 <div class="modal" id="mVia"><div class="box">VIATGE<div class="vb" id="vb"></div><button type="button" onclick="this.closest('.modal').classList.remove('on')">✖</button></div></div>
-<div class="modal" id="mTot"><div class="box"><div id="tTx" style="font-size:20px;white-space:pre-line"></div><button type="button" class="g si" id="tSi">✔ FER PREVISIÓ / COMANDA</button><button type="button" class="g" id="tNo">SENSE FER-LA</button><button type="button" class="g" id="tX">✖ TORNAR</button></div></div>
+<div class="modal" id="mTot"><div class="box"><div id="tTx" style="font-size:20px;white-space:pre-line"></div><button type="button" class="g si" id="tSi">✔ FER PREVISIÓ</button><button type="button" class="g" id="tNo">SENSE FER-LA</button><button type="button" class="g" id="tX">✖ TORNAR</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const VAL = <?= $val ? 'true' : 'false' ?>, COM = <?= $com ? 'true' : 'false' ?>;   // COM: previsió / comanda de l'Oficina (api com / com_guardar)
@@ -105,8 +105,8 @@ async function cargaCom() {
   let j; try { j = await get('com', '&fec=' + fec + '&via=' + via + '&tip=' + tip); } catch (e) { j = {error: 'Sense connexió amb l\'Oficina.'}; }
   if (n !== nReq) return; if (j.error) { $('av').textContent = j.error; return; }
   J = j; tocat = false; L = j.l.map(liniaCom).filter(l => l.can); L.vias = j.vias; bloq = !!j.bloq;
-  $('av').textContent = bloq ? 'NO MODIFICABLE !\nPASSADA A L\'ALBARÀ ' + j.bloq : j.com ? 'Comanda ' + j.com.num + ' · ' + (+j.com.total).toFixed(2).replace('.', ',') + ' €'
-    : j.vias.length ? 'Aquest dia ja té comanda al viatge ' + j.vias.join(', ') + '. Aquest viatge és nou.' : L.length ? 'PROPOSTA: revisa les quantitats i fes TOTAL' : 'Sense proposta: toca els articles i fes TOTAL';
+  $('av').textContent = bloq ? 'NO MODIFICABLE !\nPASSADA A L\'ALBARÀ ' + j.bloq : j.com ? 'Previsió ' + j.com.num + ' · ' + (+j.com.total).toFixed(2).replace('.', ',') + ' €'
+    : j.vias.length ? 'Aquest dia ja té previsió al viatge ' + j.vias.join(', ') + '. Aquest viatge és nou.' : L.length ? 'PROPOSTA: revisa les quantitats i fes TOTAL' : 'Sense proposta: toca els articles i fes TOTAL';
   sel = L.length ? 0 : -1; pinta();
 }
 async function carga() {
@@ -114,7 +114,7 @@ async function carga() {
   const j = await get('prev', '&fec=' + fec + '&via=' + via); if (j.error) { toast(j.error); return; }
   L = j.lineas; L.vias = j.vias; buf = ''; titulo();
   bloq = !VAL && (j.enviat || j.magatzem);
-  $('av').textContent = bloq ? 'NO MODIFICABLE !\n' + (j.enviat ? 'COMANDA ENVIADA' : 'MAGATZEM') : (j.de ? 'Previsió del ' + j.de.split('-').reverse().join('/') : '');
+  $('av').textContent = bloq ? 'NO MODIFICABLE !\n' + (j.enviat ? 'PREVISIÓ ENVIADA' : 'MAGATZEM') : (j.de ? 'Previsió del ' + j.de.split('-').reverse().join('/') : '');
   sel = VAL ? L.findIndex(l => !l.alb) : L.length; if (sel < 0) sel = L.length - 1;
   pinta();
 }
@@ -197,7 +197,7 @@ function pintaGrid() {
   $('grid').innerHTML = h;
 }
 function tocaArt(art) {
-  if (bloq) { toast('Comanda NO MODIFICABLE'); return; }
+  if (bloq) { toast('Previsió NO MODIFICABLE'); return; }
   const v = cantidad(); if (v === null) return;
   if (COM) {   // com la proposta: la línia va a l'article de producció (Equiv. Producció)
     if (!J) return; const q = J.eq[art]; let nom = q ? q[1] : P.arts[art]; if (q) art = q[0]; if (nom === undefined) { toast('L\'article ' + art + ' no existeix'); return; }
@@ -242,14 +242,14 @@ let fent = false;
 async function ferComanda() {
   if (fent || !J || bloq) return false; fent = true; let j;
   try { j = await post('com_guardar', {fec, via, tip, nou: J.com ? 0 : 1, l: L.map(l => ({a: l.art, d: l.d, m: l.x.m, u: l.x.u, v: l.x.v, e: l.x.e, p: l.x.p, c: l.can}))}); }
-  catch (e) { j = {error: 'Sense connexió amb l\'Oficina: la comanda NO s\'ha fet.'}; }
+  catch (e) { j = {error: 'Sense connexió amb l\'Oficina: la previsió NO s\'ha fet.'}; }
   fent = false; if (j.error) { toast(j.error); $('av').textContent = j.error; return false; }
-  tocat = false; toast(j.num ? '✔ PREVISIÓ / COMANDA ' + j.num + ' feta' : 'Comanda esborrada'); return true;
+  tocat = false; toast(j.num ? '✔ PREVISIÓ ' + j.num + ' feta' : 'Previsió esborrada'); return true;
 }
 function preguntaTotal(surt) {   // surt = què fer després (Sortir, canviar de dia o viatge): llavors també es pot marxar sense fer-la
   const d = new Date(fec + 'T12:00'), u = L.reduce((s, l) => s + l.can, 0);
-  $('tTx').textContent = (surt ? 'Has modificat el tiquet i no has fet la comanda.\n' : '') + DIES[d.getDay()] + ' ' + fec.split('-').reverse().join('/') + ' · VIATGE ' + via + '\n' + L.length + ' articles · ' + num(u) + ' unitats';
-  $('tSi').textContent = L.length ? '✔ FER PREVISIÓ / COMANDA' : '🗑️ ESBORRAR LA COMANDA'; $('tNo').style.display = surt ? '' : 'none'; $('mTot').classList.add('on');
+  $('tTx').textContent = (surt ? 'Has modificat el tiquet i no has fet la previsió.\n' : '') + DIES[d.getDay()] + ' ' + fec.split('-').reverse().join('/') + ' · VIATGE ' + via + '\n' + L.length + ' articles · ' + num(u) + ' unitats';
+  $('tSi').textContent = L.length ? '✔ FER PREVISIÓ' : '🗑️ ESBORRAR LA PREVISIÓ'; $('tNo').style.display = surt ? '' : 'none'; $('mTot').classList.add('on');
   $('tSi').onclick = async () => { if (await ferComanda()) { $('mTot').classList.remove('on'); if (surt) surt(); else carga(); } else if (!fent) $('mTot').classList.remove('on'); };
   $('tNo').onclick = () => { $('mTot').classList.remove('on'); tocat = false; surt(); };
 }
@@ -267,10 +267,10 @@ function pideFecha(tit, def, cb, conDe) {
 }
 $('fNo').onclick = () => $('mFec').classList.remove('on');
 function elegirFecha() {
-  pideFecha(VAL ? 'Data del albarà' : (COM ? 'Data d\'entrega de la comanda' : 'Data de la comanda (com a aviat demà)'), fec, v => {
+  pideFecha(VAL ? 'Data del albarà' : (COM ? 'Data d\'entrega de la previsió' : 'Data de la previsió (com a aviat demà)'), fec, v => {
     if (!v) return;
-    if (COM && v < iso(hoy)) { toast('La comanda no pot ser d\'un dia passat.'); v = iso(hoy); }
-    if (!VAL && !COM && v <= iso(hoy)) { toast('No es pot fer la comanda per avui: el forn no té temps de fer-la.'); v = iso(manana); }
+    if (COM && v < iso(hoy)) { toast('La previsió no pot ser d\'un dia passat.'); v = iso(hoy); }
+    if (!VAL && !COM && v <= iso(hoy)) { toast('No es pot fer la previsió per avui: el forn no té temps de fer-la.'); v = iso(manana); }
     if (VAL && v > iso(hoy)) { toast('Aquest albarà encara no ha arribat.'); v = iso(hoy); }
     fec = v; via = '1'; if (COM) { cargaCom().then(() => { if (J && !J.com && J.vias.length) { via = J.vias[0]; cargaCom(); } }); return; }
     carga().then(() => { if (L.vias && L.vias.length && !L.vias.includes(via)) { via = L.vias[0]; carga(); } });
@@ -278,7 +278,7 @@ function elegirFecha() {
 }
 $('bSor').onclick = () => abans(() => { location = 'funciones.php'; });
 $('bAce').onclick = async () => {
-  if (COM) { if (bloq) { toast('Comanda NO MODIFICABLE'); return; } if (!J) return; if (!L.length && !J.com) { toast('El tiquet és buit.'); return; } preguntaTotal(null); return; }
+  if (COM) { if (bloq) { toast('Previsió NO MODIFICABLE'); return; } if (!J) return; if (!L.length && !J.com) { toast('El tiquet és buit.'); return; } preguntaTotal(null); return; }
   if (await guardar()) { toast('Guardat.'); elegirFecha(); } };
 $('bVia').onclick = async () => {
   if (COM) { abans(triaVia); return; }
@@ -293,16 +293,16 @@ $('vb').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return;
 $('bImp').onclick = () => window.print();
 $('bCop').onclick = () => {
   if (COM) {   // porta al tiquet les quantitats d'un altre dia (mateix viatge); no es fa res fins al TOTAL
-    if (bloq || !J) { toast('Comanda NO MODIFICABLE'); return; }
-    pideFecha('COPIAR la comanda d\'un altre dia a ' + fec.split('-').reverse().join('/'), '', async de => {
+    if (bloq || !J) { toast('Previsió NO MODIFICABLE'); return; }
+    pideFecha('COPIAR la previsió d\'un altre dia a ' + fec.split('-').reverse().join('/'), '', async de => {
       if (!de) return; let j; try { j = await get('com', '&fec=' + de + '&via=' + via + '&tip=' + tip); } catch (e) { j = {error: 'Sense connexió amb l\'Oficina.'}; }
-      if (j.error) { toast(j.error); return; } if (!j.doc) { toast('El ' + de.split('-').reverse().join('/') + ' no hi ha comanda al viatge ' + via + '.'); return; }
+      if (j.error) { toast(j.error); return; } if (!j.doc) { toast('El ' + de.split('-').reverse().join('/') + ' no hi ha previsió al viatge ' + via + '.'); return; }
       const v = L.vias; L = j.l.map(liniaCom).filter(l => l.can).map(l => ({...l, x: J.l.find(x => x.a === l.art) || {a: l.art, d: l.d, m: 0, u: 0, v: 0, e: 0, p: 0}})); L.vias = v;
       tocat = true; sel = L.length ? 0 : -1; buf = ''; pinta(); toast(L.length + ' línies copiades. Falta fer TOTAL.');
     }, true); return;
   }
-  if (L.length) { toast('Para copiar, la comanda tiene que estar vacía.'); return; }
-  pideFecha('COPIAR una comanda d\'un altre dia a ' + fec.split('-').reverse().join('/'), '', async de => {
+  if (L.length) { toast('Para copiar, la previsión tiene que estar vacía.'); return; }
+  pideFecha('COPIAR una previsió d\'un altre dia a ' + fec.split('-').reverse().join('/'), '', async de => {
     const j = await post('prev_copiar', {fec, de}); if (j.error) { toast(j.error); return; }
     toast(j.n + ' línies copiades.'); carga();
   }, true);

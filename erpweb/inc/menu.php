@@ -14,7 +14,7 @@ const MENUS = [
     // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals) · 1.49: fitxes de grups (com FACWIN) · els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],
     // 1.60: comanda → albarà → factura → cobrament, com les compres · 1.71: els cobraments, també a la icona «Cobrament Pagament»
-    'Vendes' => [['Comandes de Venda', 'comanda.php?nou=1', 'nova'], '-',   // 2.526 (l'usuari): Comandes pendents, fora del menú: icona a dalt de Comandes de Venda
+    'Vendes' => [['Previsió', 'comanda.php?nou=1', 'nova'], '-',   // 2.526 (l'usuari): Comandes pendents, fora del menú: icona a dalt de Comandes de Venda
                  ['Albarans de Venda', 'albara.php?nou=1'], ['Generar Albarans', 'generar.php'], ['Proposta de previsió (botigues)', 'previsio.php', 'nova'], ['Llistat Albarans', 'llistalb.php'], ['Comprovació Albarans', 'comprova.php'], ['Ordre d\'Entrega', 'ordre.php'], ['Impressió de la nit', 'nit.php', 'nova'], '-',   // 2.567
                  ['Plantilles i Viatges', 'plantilles.php'], ['Llistat Plantilles', 'llistplan.php', 'nova'], '-',
                  ['Factures Emeses', 'factura.php'], ['Generar Factures', 'generar_fac.php?m=pend', '', 'amagat'], ['Llistat Factures', 'llistalb.php?doc=fac', '', 'amagat'], '-',   // 2.529 (l'usuari): són icones a dalt de Factures Emeses (amagades: el permís segueix)
@@ -30,7 +30,7 @@ const MENUS = [
                                             ['Informe Caixa', 'informes_vendes.php?inf=caixa', 'nova'], ['Llistat d\'IVA', 'informes_vendes.php?inf=iva', 'nova'], ['Informe Moviments Caixa', 'informes_vendes.php?inf=mov', 'nova'], ['Informe Benefici', 'informes_vendes.php?inf=ben', 'nova'], ['Informe Anual Venda', 'informes_vendes.php?inf=anual', 'nova'], '-',
                                             ['Imprimir Tiquets', 'informes_vendes.php?inf=tiq', 'nova'], ['Estadística Tiquets', 'informes_vendes.php?inf=esttiq', 'nova'], ['Informe Caixer/a', 'informes_vendes.php?inf=caixer', 'nova']], 'nova'],
                        ['Informe Stock Actual', 'informes_vendes.php?inf=stock', 'nova'], ['Llistat Devolucions', 'fabricacio.php?m=dev', 'nova'], ['Llistat Albarans Magatzem', 'informes_vendes.php?inf=albmag', 'nova'], ['Llistat Encàrrecs', 'encarrecs.php', 'nova'], ['Llistat Encàrrecs amb condicions', 'encarrecs_llistat.php', 'nova'],['Llistat Articles Diada (fabricar)', 'diada_llistat.php', 'nova'],['Botiga web (encàrrecs per internet)', 'botiga_web.php', 'nova'],['Llistat Despeses Botigues', 'llistdesp.php', 'nova'], '-',
-                       ['Llistat Previsió-Comanda', 'prevbotigues.php', 'nova'], '-',   // 2.528 (l'usuari): la proposta, a Vendes i a Funcions de la caixa
+                       ['Llistat Previsió Botigues', 'prevbotigues.php', 'nova'], '-',   // 2.528 (l'usuari): la proposta, a Vendes i a Funcions de la caixa
                        ['Informe Presència', 'informes_vendes.php?inf=pres', 'nova'], ['Modificar Presència', 'presencia.php', 'nova'], '-',
                        // 2.348 (03/12/2026, l'usuari): missatges als treballadors (surten a la caixa; PDF o foto, Llegit i resposta)
                        ['Missatge Caixer/a', 'missatges.php?nou=1', 'nova'], ['Llistat Missatge Caixa', 'missatges.php', 'nova'], ['Llistat Respostes missatges', 'missatges.php?m=resp', 'nova'], '-',

@@ -25,25 +25,25 @@ function comanda_taula(): void {
  *  Dins d'una transacció. */
 function comanda_a_albara(int $any, string $kc, string $fec = ''): string {
     $c = q1('SELECT * FROM comcab WHERE `any` = ? AND alb_clave = ? FOR UPDATE', [$any, $kc]);
-    if (!$c) throw new RuntimeException("La comanda $kc no existeix.");
+    if (!$c) throw new RuntimeException("La previsió $kc no existeix.");
     $nom = $c['alb_serie'] . '-' . $c['alb_num'];
-    if (trim((string)$c['alb_fact']) !== '') throw new RuntimeException("La comanda $nom ja està passada a l'albarà " . $c['alb_fact'] . '.');
+    if (trim((string)$c['alb_fact']) !== '') throw new RuntimeException("La previsió $nom ja està passada a l'albarà " . $c['alb_fact'] . '.');
     $cl = q1('SELECT cli_cod, cli_for, cli_serie FROM clients WHERE cli_cod = ?', [(int)$c['alb_cli']]);
-    if (!$cl) throw new RuntimeException("El client de la comanda $nom no existeix.");
+    if (!$cl) throw new RuntimeException("El client de la previsió $nom no existeix.");
     $ls = [];
     foreach (q('SELECT * FROM comlin WHERE `any` = ? AND lin_clave = ? ORDER BY lin_num', [$any, $kc]) as $l)
         $ls[] = ['art' => (int)$l['lin_art'] ?: null, 'des' => (string)$l['lin_des'], 'can' => (float)$l['lin_can'], 'dev' => (float)$l['lin_dev'], 'pre' => (float)$l['lin_pre'],
                  'iva' => (float)$l['lin_iva'], 'dto' => (float)$l['lin_dto'], 'artp' => (int)$l['lin_artp'] ?: null, 'alm' => (int)$l['lin_alm'] ?: null,
                  'cfab' => (int)$l['lin_cfab'] ?: null, 'mod' => (int)$l['lin_mod'] ?: null, 'gru' => $l['lin_gru1'],
                  'uni' => $l['lin_uni'], 'en1' => $l['lin_en1'], 'lot' => $l['lin_lot']];   // 2.523
-    if (!$ls) throw new RuntimeException("La comanda $nom no té cap línia.");
+    if (!$ls) throw new RuntimeException("La previsió $nom no té cap línia.");
     if ($fec === '') $fec = (int)substr((string)$c['alb_fec'], 0, 4) === $any ? (string)$c['alb_fec'] : (date('Y') == $any ? date('Y-m-d') : "$any-01-01");
     if ((int)substr($fec, 0, 4) !== $any) throw new RuntimeException("La data de l'albarà ha de ser de l'exercici $any.");
     $serie = strtoupper(trim((string)($cl['cli_serie'] ?? ''))) ?: ((string)$c['alb_serie'] ?: 'A');
     $via = $c['alb_via'] !== null && $c['alb_via'] !== '' ? (string)$c['alb_via'] : null;
     $k = alb_crear($any, $serie, (int)$c['alb_cli'], $fec, $via, $ls, $cl['cli_for'] !== null && $cl['cli_for'] !== '' ? (int)$cl['cli_for'] : null, (float)$c['alb_dto']);
     $ref = trim((string)($c['alb_ref'] ?? ''));
-    ex('UPDATE albcab SET alb_ref = ? WHERE `any` = ? AND alb_clave = ?', [mb_substr($ref !== '' ? $ref : 'COMANDA ' . $nom, 0, 40), $any, $k]);
+    ex('UPDATE albcab SET alb_ref = ? WHERE `any` = ? AND alb_clave = ?', [mb_substr($ref !== '' ? $ref : 'PREVISIÓ ' . $nom, 0, 40), $any, $k]);
     ex('UPDATE comcab SET alb_fact = ? WHERE `any` = ? AND alb_clave = ?', [$k, $any, $kc]);
     return $k;
 }

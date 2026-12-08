@@ -99,7 +99,7 @@ function comt_cab(PDO $pd, int $tie, string $fec, string $via, bool $bloca = fal
 /** Desa la comanda d'aquell dia i viatge (substitueix les línies). Sense línies: s'esborra. Torna ['k', 'num', 'total'].
  *  4.18: $tip P producció · R revenda; $ori 'T' feta a la botiga · 'O' a l'Oficina. La crida erpweb/inc/previsio_com.php (prv_desar), des dels dos llocs. */
 function comt_guardar(PDO $pd, int $tie, string $fec, string $via, array $lineas, string $tip = 'P', string $ori = 'T'): array {
-    if ($ori === 'T' && $fec < date('Y-m-d')) throw new RuntimeException('La comanda no puede ser de un día pasado.');
+    if ($ori === 'T' && $fec < date('Y-m-d')) throw new RuntimeException('La previsión no puede ser de un día pasado.');
     $cli = comt_client($pd, $tie);
     if (!empty($cli['cli_baj']) && $cli['cli_baj'] <= date('Y-m-d')) throw new RuntimeException('El cliente equivalente de la tienda está de baja en la Oficina.');
     $any = (int)substr($fec, 0, 4);
@@ -112,7 +112,7 @@ function comt_guardar(PDO $pd, int $tie, string $fec, string $via, array $lineas
     $pd->beginTransaction();
     try {
         $c = comt_cab($pd, $tie, $fec, $via, true, $tip);
-        if ($c && trim((string)$c['alb_fact']) !== '') throw new RuntimeException('Esta comanda ya se ha pasado al albarán ' . $c['alb_fact'] . ' en la Oficina: NO MODIFICABLE.');
+        if ($c && trim((string)$c['alb_fact']) !== '') throw new RuntimeException('Esta previsión ya se ha pasado al albarán ' . $c['alb_fact'] . ' en la Oficina: NO MODIFICABLE.');
         if (!$lin) {                                                    // comanda buida: fora
             if ($c) { albt_ex($pd, 'DELETE FROM comlin WHERE `any` = ? AND lin_clave = ?', [$any, $c['alb_clave']]); albt_ex($pd, 'DELETE FROM comcab WHERE `any` = ? AND alb_clave = ?', [$any, $c['alb_clave']]); }
             $pd->commit(); return ['k' => null, 'num' => null, 'total' => 0];
@@ -136,7 +136,7 @@ function comt_guardar(PDO $pd, int $tie, string $fec, string $via, array $lineas
             $iv = (string)(float)$l['iva']; $per[$iv] = ($per[$iv] ?? 0) + $l['imp'];
         }
         // totals (preus amb IVA, com alb_totals de l'Oficina amb alb_tip 'T' i sense descompte general)
-        ksort($per, SORT_NUMERIC); if (count($per) > 3) throw new RuntimeException('Una comanda no puede tener más de 3 tipos de IVA.');
+        ksort($per, SORT_NUMERIC); if (count($per) > 3) throw new RuntimeException('Una previsión no puede tener más de 3 tipos de IVA.');
         $t = ['alb_pts' => 0.0, 'alb_des' => 0.0]; $i = 0;
         foreach ($per as $iva => $brut) { $i++; $iv = (float)$iva; $base = round($brut / (1 + $iv / 100), 2);
             $t["alb_bru$i"] = round($brut, 2); $t["alb_bim$i"] = $base; $t["alb_iva$i"] = round($brut - $base, 2); $t["alb_tiva$i"] = $iv; $t["alb_req$i"] = 0; $t["alb_treq$i"] = 0; $t['alb_pts'] += $brut; }

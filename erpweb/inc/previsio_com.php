@@ -190,8 +190,8 @@ function prv_carregar(PDO $pd, string $emp, int $tda, string $dia, string $via, 
  *  $ori 'O' Oficina · 'T' botiga. $nou: la pantalla la dona per nova (si aquell viatge ja té comanda, no la trepitja). Torna ['k','num','total']. */
 function prv_desar(PDO $pd, int $tda, string $dia, string $via, string $tip, array $ls, string $usuari, string $ori, bool $nou): array {
     $e = prv_estat($pd, $tda, $dia, $via, $tip);
-    if ($e['bloq'] !== '') throw new RuntimeException("Aquesta comanda ja està passada a l'albarà " . $e['bloq'] . ': no es pot canviar.');
-    if ($nou && $e['com']) throw new RuntimeException("El viatge $via d'aquest dia ja té la comanda " . $e['com']['alb_serie'] . '-' . $e['com']['alb_num'] . ": tria aquest viatge per modificar-la.");
+    if ($e['bloq'] !== '') throw new RuntimeException("Aquesta previsió ja està passada a l'albarà " . $e['bloq'] . ': no es pot canviar.');
+    if ($nou && $e['com']) throw new RuntimeException("El viatge $via d'aquest dia ja té la previsió " . $e['com']['alb_serie'] . '-' . $e['com']['alb_num'] . ": tria aquest viatge per modificar-la.");
     $ls = array_values(array_filter($ls, fn($l) => is_array($l) && (int)($l['a'] ?? 0) > 0 && round((float)($l['c'] ?? 0), 3) != 0.0));
     if (!$ls) throw new RuntimeException('Cap article amb quantitat.');
     $r = comt_guardar($pd, $tda, $dia, $via, array_map(fn($l) => ['art' => (int)$l['a'], 'can' => (float)$l['c']], $ls), $tip, $ori);
@@ -220,7 +220,7 @@ function prv_desar(PDO $pd, int $tda, string $dia, string $via, string $tip, arr
 /** Esborra la previsió i la seva comanda (si no ha passat a albarà). */
 function prv_esborrar(PDO $pd, int $tda, string $dia, string $via, string $tip, string $ori): void {
     $e = prv_estat($pd, $tda, $dia, $via, $tip);
-    if ($e['bloq'] !== '') throw new RuntimeException("Aquesta comanda ja està passada a l'albarà " . $e['bloq'] . ': no es pot canviar.');
+    if ($e['bloq'] !== '') throw new RuntimeException("Aquesta previsió ja està passada a l'albarà " . $e['bloq'] . ': no es pot canviar.');
     if (!$e['doc'] && !$e['com']) throw new RuntimeException('No hi ha previsió.');
     if ($e['com']) comt_guardar($pd, $tda, $dia, $via, [], $tip, $ori);   // sense línies = s'esborra
     if ($e['doc']) { albt_ex($pd, 'DELETE FROM prvlin WHERE cab = ?', [(int)$e['doc']['id']]); albt_ex($pd, 'DELETE FROM prvcab WHERE id = ?', [(int)$e['doc']['id']]); }

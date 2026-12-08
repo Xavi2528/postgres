@@ -7,7 +7,7 @@ $err = ''; $ok = '';
 // carpeta IMPRESSORES: la impressora de cada document de la Botiga per a AQUEST terminal. Les mateixes dades que l'Oficina
 // (Terminal › Impressores i Utilitats › Impressores, erpweb/inc/impressores.php): `<base empresa>`.imp_assign, ter = em_ter del terminal.
 const TI_DOCS = ['tpv_gen' => 'General de la Botiga', 'tpv_tiquet' => 'Tiquet de venda', 'tpv_albtic' => 'Albarà del tiquet', 'tpv_z' => 'Tancament de caixa (Z)',
-                 'tpv_parcial' => 'Caixa parcial', 'tpv_previsio' => 'Previsió / Comanda Oficina', 'tpv_regul' => 'Regularització / Devolucions', 'tpv_altres' => 'Altres documents de la caixa'];   // = IMP_DOCS 'TPV' de l'Oficina
+                 'tpv_parcial' => 'Caixa parcial', 'tpv_previsio' => 'Previsió Oficina', 'tpv_regul' => 'Regularització / Devolucions', 'tpv_altres' => 'Altres documents de la caixa'];   // = IMP_DOCS 'TPV' de l'Oficina
 $tiB = term_oficina() !== '' ? base_empresa() : '';
 $tiTer = $tiB !== '' ? (int)(term_actual()['em_ter'] ?? 0) : 0;
 if ($tiTer && ($_POST['a'] ?? '') === 'imp_desar') {

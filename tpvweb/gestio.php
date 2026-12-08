@@ -130,7 +130,7 @@ tabs.forEach(b => b.addEventListener('click', () => ver(b.dataset.t)));
 ver(<?= json_encode($tab) ?>);
 // TPV 3.31 (27/11/2026): Configuració IMPRESORA = per on surt cada document d'aquesta caixa (es tria a l'Oficina › Utilitats › Impressores)
 document.getElementById('bImpCfg').addEventListener('click', async () => {
-  const D = [['tpv_tiquet', 'Ticket de venta'], ['tpv_albtic', 'Albarán del ticket'], ['tpv_z', 'Cierre de caja (Z)'], ['tpv_parcial', 'Caja parcial'], ['tpv_previsio', 'Previsión / Pedido Oficina'], ['tpv_regul', 'Regularización / Devoluciones'], ['tpv_altres', 'Otros documentos']];
+  const D = [['tpv_tiquet', 'Ticket de venta'], ['tpv_albtic', 'Albarán del ticket'], ['tpv_z', 'Cierre de caja (Z)'], ['tpv_parcial', 'Caja parcial'], ['tpv_previsio', 'Previsión Oficina'], ['tpv_regul', 'Regularización / Devoluciones'], ['tpv_altres', 'Otros documentos']];
   let m = document.getElementById('mImpCfg');
   if (!m) { m = document.createElement('div'); m.id = 'mImpCfg'; m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:90';
     m.addEventListener('click', e => { if (e.target === m || e.target.closest('.tanca')) m.remove(); }); document.body.appendChild(m); }

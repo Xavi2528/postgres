@@ -18,7 +18,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $sel = array_values(array_filter((array)($_POST['sel'] ?? []), fn($x) => preg_match('/^[A-Za-z0-9]{1,12}$/', (string)$x)));
     $fecA = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['fec'] ?? '')) ? (string)$_POST['fec'] : '';
     $fets = []; $errs = [];
-    if (!$sel) $err = 'Marca alguna comanda.';
+    if (!$sel) $err = 'Marca alguna previsió.';
     foreach ($sel as $kc) {   // una transacció per comanda: si una no es pot passar, les altres sí
         try { db()->beginTransaction(); $fets[] = comanda_a_albara($any, $kc, $fecA); db()->commit(); }
         catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('erpweb comandes passar ' . $kc . ': ' . $e->getMessage()); $errs[] = $e instanceof PDOException ? motivo_bd($e) : $e->getMessage(); }
@@ -38,10 +38,10 @@ try {
              FROM comcab a LEFT JOIN clients c ON c.cli_cod = a.alb_cli WHERE ' . implode(' AND ', $w) . ' ORDER BY a.alb_fec, a.alb_via, a.alb_serie, a.alb_num LIMIT 1000', $p);
 } catch (Throwable $e) { error_log('erpweb comandes: ' . $e->getMessage()); $err = $err ?: motivo_bd($e); }
 $bots = []; try { foreach (q('SELECT em_cod, em_nom FROM t49ten ORDER BY em_cod') as $r) $bots[(int)$r['em_cod']] = trim((string)$r['em_nom']) ?: t('Botiga') . ' ' . (int)$r['em_cod']; } catch (Throwable $e) {}
-head('Comandes de Venda');
-finestra('Comandes de Venda', 'compra', [
+head('Previsió');
+finestra('Previsió', 'compra', [
     // 2.199 (l'usuari): Impressora i Pantalla (el llistat amb els filtres de dalt) i, obert des de la comanda, Tornar
-    ['ok', 'Mostrar', 'id:bmostra'], ['nou', 'Comanda nova', 'href:comanda.php?nou=1'], ['albara', 'Passar a albarà', 'id:bpassar'], '|',
+    ['ok', 'Mostrar', 'id:bmostra'], ['nou', 'Previsió nova', 'href:comanda.php?nou=1'], ['albara', 'Passar a albarà', 'id:bpassar'], '|',
     ['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ...(boto_tornar() ? ['|', boto_tornar()] : []), ['sortir', 'Sortir', 'href:inici.php'],
 ],($msg ? '<span class="okmsg">' . h($msg) . '</span>' : '') . ($err ? '<span class="err">' . h(t($err)) . '</span>' : ''));
 $m = fn($x) => number_format((float)$x, 2, ',', '.');
@@ -55,10 +55,10 @@ $m = fn($x) => number_format((float)$x, 2, ',', '.');
     <?php foreach ($bots as $c => $n) echo '<option value="' . $c . '"' . ($tie === $c ? ' selected' : '') . '>' . h($c . ' - ' . $n) . '</option>'; ?></select></label>
   <label class="c"><span><?= h(t('Viatge')) ?></span><select name="via"><option value=""></option><?php for ($i = 1; $i <= 9; $i++) echo '<option' . ($via === (string)$i ? ' selected' : '') . '>' . $i . '</option>'; ?></select></label>
 </form>
-<form method="post" id="fpas" action="comandes.php?<?= h(http_build_query($g)) ?>" data-msg="<?= h(t('Es farà un albarà de cada comanda marcada (amb els preus de la comanda). És correcte?')) ?>" data-msg-cap="<?= h(t('Marca alguna comanda.')) ?>">
+<form method="post" id="fpas" action="comandes.php?<?= h(http_build_query($g)) ?>" data-msg="<?= h(t('Es farà un albarà de cada previsió marcada (amb els preus de la previsió). És correcte?')) ?>" data-msg-cap="<?= h(t('Marca alguna previsió.')) ?>">
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-<p class="fila"><label class="c" title="<?= h(t('Buida: la data de cada comanda')) ?>"><span><?= h(t('Data dels albarans')) ?></span><input type="date" name="fec"></label> <span class="mut"><?= h(t('Buida: la data de cada comanda.')) ?></span></p>
-<div class="rej" style="max-height:62vh"><table><thead><tr><th><input type="checkbox" id="tots" title="<?= h(t('Marcar tots')) ?>"></th><th><?= h(t('Comanda')) ?></th><th><?= h(t('Data')) ?></th><th class="n"><?= h(t('Viatge')) ?></th><th class="n"><?= h(t('Client')) ?></th><th><?= h(t('Raó Social')) ?></th>
+<p class="fila"><label class="c" title="<?= h(t('Buida: la data de cada previsió')) ?>"><span><?= h(t('Data dels albarans')) ?></span><input type="date" name="fec"></label> <span class="mut"><?= h(t('Buida: la data de cada previsió.')) ?></span></p>
+<div class="rej" style="max-height:62vh"><table><thead><tr><th><input type="checkbox" id="tots" title="<?= h(t('Marcar tots')) ?>"></th><th><?= h(t('Previsió')) ?></th><th><?= h(t('Data')) ?></th><th class="n"><?= h(t('Viatge')) ?></th><th class="n"><?= h(t('Client')) ?></th><th><?= h(t('Raó Social')) ?></th>
   <th><?= h(t('Botiga')) ?></th><th><?= h(t('Referència')) ?></th><th class="n"><?= h(t('Lín.')) ?></th><th class="n"><?= h(t('Total')) ?></th><th><?= h(t('Albarà')) ?></th></tr></thead><tbody>
 <?php $tot = 0.0;
 foreach ($rs as $r) { $tot += (float)$r['alb_pts']; $pas = trim((string)$r['alb_fact']) !== '';
@@ -67,7 +67,7 @@ foreach ($rs as $r) { $tot += (float)$r['alb_pts']; $pas = trim((string)$r['alb_
        . '<td>' . h($r['com_tie'] ? ($bots[(int)$r['com_tie']] ?? t('Botiga') . ' ' . (int)$r['com_tie']) : t('Oficina')) . '</td><td>' . h((string)$r['alb_ref']) . '</td><td class="n">' . (int)$r['nlin'] . '</td><td class="n">' . $m($r['alb_pts']) . '</td>'
        . '<td>' . ($pas ? '<a href="albara.php?k=' . h(rawurlencode((string)$r['alb_fact'])) . '">' . h((string)$r['alb_fact']) . '</a>' : '') . '</td></tr>'; }
 if (!$rs) echo '<tr><td colspan="11" class="mut">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr>'; ?>
-</tbody><tfoot><tr><th colspan="9"><?= count($rs) ?> <?= h(t('comandes')) ?><?= count($rs) >= 1000 ? ' · ' . h(t('(només les 1.000 primeres: afina els filtres)')) : '' ?></th><th class="n"><?= $m($tot) ?></th><th></th></tr></tfoot></table></div>
+</tbody><tfoot><tr><th colspan="9"><?= count($rs) ?> <?= h(t('previsions')) ?><?= count($rs) >= 1000 ? ' · ' . h(t('(només les 1.000 primeres: afina els filtres)')) : '' ?></th><th class="n"><?= $m($tot) ?></th><th></th></tr></tfoot></table></div>
 </form>
 <script>
 (function () {
