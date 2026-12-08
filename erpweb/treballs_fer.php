@@ -78,9 +78,11 @@ if (($_GET['f'] ?? '') === 'ant') {
 }
 // ---- La llista (JSON, cada pocs segons) ----
 if (($_GET['f'] ?? '') === 'll') {
+    // 2.622: la tauleta oberta tot el dia es quedava amb la pantalla d'abans. La d'abans de la 2.622 no envia v: «fora» la fa tornar a carregar
+    if (!$dins && !isset($_GET['v'])) json_out(['fora' => 1]);
     $csrf = csrf(); session_write_close();
     try {
-        $o = ['ok' => 1, 'h' => date('H:i'), 'csrf' => $csrf, 'com' => [], 'tre' => [], 'apc' => []];
+        $o = ['ok' => 1, 'v' => strtok(ERP_VERSION, ' '), 'h' => date('H:i'), 'csrf' => $csrf, 'com' => [], 'tre' => [], 'apc' => []];
         $nl = fn($l) => $LLOC || !$l ? '' : ($LLOCS[(int)$l] ?? (string)$l);
         if (strpos($QUE, 'C') !== false && $LLOC >= 0) $o['com'] = array_map(fn($c) => $c + ['lloc' => $nl($c['tie'])], tb_com_llista($LLOC, $POS));
         if (strpos($QUE, 'T') !== false) { [$w, $p] = $filtre();
@@ -200,6 +202,7 @@ if ($entra): ?>
   if (!$('ll')) return;
   var TX = <?= json_encode($TX, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, CSRF = <?= json_encode(csrf()) ?>, URL0 = 'treballs_fer.php<?= $dins ? '?tie=' . $LLOC . '&' : '?' ?>', D = null, cur = null, txt = '', veureFets = false, ocupat = false, vistos = null, quan = 0;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
+  var VER = <?= json_encode(strtok(ERP_VERSION, ' ')) ?>, ini = Date.now();
   var fora = function (j) { if (j && j.fora) { location.href = 'treballs_fer.php'; return true; } return false; };
   // ---- so: el navegador només el deixa sonar després de tocar la pantalla una vegada ----
   var ac = null, so = true; try { so = localStorage.getItem('tf_so') !== '0'; } catch (e) {}
@@ -236,8 +239,9 @@ if ($entra): ?>
   }
   function mira() {
     if (ocupat) return; var n = ++quan;
-    fetch(URL0 + 'f=ll' + (n % 12 === 1 || !D ? '&g=1' : ''), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+    fetch(URL0 + 'f=ll&v=' + VER + (n % 12 === 1 || !D ? '&g=1' : ''), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
       if (fora(j) || n !== quan) return;
+      if (j.v && j.v !== VER && $('fAnt').hidden && $('fons').hidden && Date.now() - ini > 60000) { location.reload(); return; }   // programa nou, sense cap finestra oberta
       if (j.error) { $('xarxa').textContent = j.error; $('xarxa').hidden = false; return; }
       $('xarxa').hidden = true; D = j; CSRF = j.csrf; $('hora').textContent = j.h;
       var ara = {}, nou = false; j.com.forEach(function (c) { c.ls.forEach(function (l) { var k = 'c' + l.id; ara[k] = 1; if (vistos && !vistos[k] && l.e === 'P') nou = true; }); }); j.tre.forEach(function (x) { var k = 't' + x.id + x.dia; ara[k] = 1; if (vistos && !vistos[k] && !x.e) nou = true; });

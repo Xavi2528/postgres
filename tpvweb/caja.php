@@ -1928,11 +1928,22 @@ const feNota = l => l.te.concat(l.txt.replace(/\s+/g, ' ').trim() || []).join(',
 const feMil = n => Math.round(n * 1000) / 1000;
 async function feCarrega() {
   if (senseXarxa) return;
-  try { const j = await (await fetchT('api.php?a=feina&tot=1', {}, 8000)).json(); if (j && 'act' in j) FEI = j.act ? j : null; } catch (e) { return; }
+  try { const j = await (await fetchT('api.php?a=feina&tot=1', {}, 8000)).json(); if (j && 'act' in j) { FEI = j.act ? j : null; verNova = j.v && j.v !== VER ? j.v : ''; } } catch (e) { return; }
   // la Caixa s'ha tornat a carregar amb un tiquet a mig fer: aquell tiquet ja no hi és i el que no s'ha fet es treu de la tauleta
   if (FEI && feVell && CSRF) { const v = feVell; feVell = ''; if (v !== FL.lot) apiPost('feina_viva', {lot: v, ls: []}); }
 }
 setTimeout(feCarrega, 1200); setInterval(feCarrega, 60000);
+// 4.41 (l'usuari: «sigue sin salir el nombre del que pide»): una Caixa oberta tot el dia es quedava amb el programa d'abans. Quan n'hi ha un de nou, es torna a
+// carregar sola, només amb la caixa lliure (res a mig fer) i 10 segons sense tocar-la. Un sol intent per versió cada 10 minuts
+const VER = <?= json_encode(strtok(VERSION, ' ')) ?>; let verNova = '', tocT = Date.now();
+['pointerdown', 'keydown'].forEach(n => document.addEventListener(n, () => { tocT = Date.now(); }, true));
+setInterval(() => {
+  if (!verNova || !D || senseXarxa || cobrant || lines.length || buf || cli || parkRef || encRef || encModo() || planRef || FL.oc || Date.now() - tocT < 10000 || document.querySelector('.modal.on')) return;
+  let p = []; try { p = JSON.parse(sessionStorage.getItem('tpv_vernova') || '[]'); } catch (e) {}
+  if (p[0] === verNova && Date.now() - p[1] < 600000) return;
+  try { sessionStorage.setItem('tpv_vernova', JSON.stringify([verNova, Date.now()])); } catch (e) { return; }
+  location.replace('caja.php');
+}, 3000);
 function fePors() {   // totes les parts que s'han de preparar d'aquest tiquet. El que ja era al tiquet aparcat ja es va enviar
   if (!FEI || encRef || encModo() || planRef) { lines.forEach(l => { if (l.fe) l.fe = []; }); return []; }
   const q = Object.assign({}, parkRef && parkEnv ? parkEnv.qt : {});
@@ -1947,7 +1958,7 @@ function fePors() {   // totes les parts que s'han de preparar d'aquest tiquet. 
 }
 function feEtq(l) {   // sota el nom de l'article: on s'ha demanat i amb quines condicions
   if (!FEI || !l.fe || !l.fe.length) return '';
-  return l.fe.map(x => { const p = FEI.llocs.find(y => y.c === x.pos), n = p ? feNota(x) : ''; return '<br><small style="font-weight:700;background:' + (x.pos < 0 ? '#ffd3d6' : '#fff2a8') + ';border-radius:4px;padding:0 5px">' + (l.fe.length > 1 ? String(x.can).replace('.', ',') + ' ' : '') + '➜ ' + (p ? esc(p.n) : (x.pos < 0 ? '¿Dónde se prepara?' : 'No enviar')) + (n ? ' ✎ ' + esc(n) : '') + '</small>'; }).join('');
+  return l.fe.map(x => { const p = FEI.llocs.find(y => y.c === x.pos), n = p ? feNota(x) : ''; return '<br><small style="font-weight:700;color:#000;background:' + (x.pos < 0 ? '#ffd3d6' : '#fff2a8') + ';border-radius:4px;padding:0 5px">' + (l.fe.length > 1 ? String(x.can).replace('.', ',') + ' ' : '') + '➜ ' + (p ? esc(p.n) : (x.pos < 0 ? '¿Dónde se prepara?' : 'No enviar')) + (n ? ' ✎ ' + esc(n) : '') + '</small>'; }).join('');
 }
 const feCos = () => ({lot: FL.lot || (FL.lot = nouUuid().replace(/-/g, '').slice(0, 12)), ant: FL.ant, taula: FL.taula, nom: FL.nom, de: cajero ? cajero.n : '', ls: fePors().filter(x => x.pos > 0).map(x => ({k: x.k, art: x.art, can: x.can, pos: x.pos, nota: feNota(x)}))});
 const feSig = c => JSON.stringify([c.ls, c.taula, c.nom]);
@@ -1967,7 +1978,7 @@ async function feMira() {
 async function feEnvia(M, c, sig) {
   try { sessionStorage.setItem('tpv_felot', c.lot); } catch (e) {}
   let j = null; try { j = await (await fetchT('api.php?a=feina_viva', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(c)}, 5000)).json(); } catch (e) {}
-  if (!j || !j.ok) { M.esp = Date.now() + 4000; M.env = M.env || c.ls.length > 0; return; }   // es torna a provar; en cobrar s'envia igualment
+  if (!j || !j.ok) { if (j && j.error && !M.dit) { M.dit = true; toast('⚠ Tablet: ' + j.error, 6000); } M.esp = Date.now() + 4000; M.env = M.env || c.ls.length > 0; return; }   // es torna a provar; en cobrar s'envia igualment
   M.sig = sig; M.env = c.ls.length > 0;
   const t = (j.tard || []).filter(k => !M.tard.has(k)); t.forEach(k => M.tard.add(k));
   if (t.length) avis('Ya estaba hecho cuando has cambiado las condiciones. Avisa de palabra.');

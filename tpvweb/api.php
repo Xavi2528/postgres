@@ -430,9 +430,9 @@ if ($a === 'feina') {
         // 4.37: tot=1 → tots els articles que es preparen (la Caixa s'ho guarda); -1 = el lloc s'ha de triar
         $arts = !empty($_GET['tot']) ? tb_com_mapa($B, $ll) : array_filter(tb_com_mapa($B, $ll, $ids), fn($p) => $p > 0);
         json_out(['act' => $ll ? 1 : 0, 'llocs' => array_map(fn($c, $n) => ['c' => $c, 'n' => $n], array_keys($ll), array_values($ll)), 'cond' => $cond, 'arts' => (object)$arts,
-                  'notes' => array_column($cond, 't'), 'no' => []]); }   // notes i no: per a una Caixa que encara té oberta la pantalla de la 4.33
+                  'notes' => array_column($cond, 't'), 'no' => [], 'v' => strtok(VERSION, ' ')]); }   // notes i no: per a una Caixa que encara té oberta la pantalla de la 4.33
     } catch (Throwable $e) { error_log('tpvweb feina: ' . $e->getMessage()); }
-    json_out(['act' => 0]);
+    json_out(['act' => 0, 'v' => strtok(VERSION, ' ')]);   // 4.41: v = la versió del programa
 }
 // 4.37: el tiquet EN CURS cap a la tauleta de cafeteria o cuina, a mesura que es marquen els articles (inc/treballs.php, tb_com_viva)
 if ($a === 'feina_viva' && $_SERVER['REQUEST_METHOD'] === 'POST') {
