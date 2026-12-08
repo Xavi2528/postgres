@@ -75,7 +75,9 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const num = v => v === null || v === undefined || v === '' ? '' : (Number.isInteger(+v) ? String(+v) : (+v).toFixed(2).replace('.', ','));
 const fec = '<?= date('Y-m-d') ?>';   // la fecha del servidor
 const DEV = <?= $dev ? 'true' : 'false' ?>;   // DEVOLUCIONS: se puede repetir y corregir todo; sin columna +/−
-let L = [], sel = 0, buf = '', CSRF = '', P = null, scr = null;
+let L = [], sel = 0, buf = '', CSRF = '', P = null, scr = null, L0 = '[]', escSurt = false;
+const escL = () => JSON.stringify(L.map(l => [l.art, +l.can]));   // 4.31: Esc pregunta si hi ha línies sense guardar (assets/esc.js)
+window.escDades = {hi: () => escL() !== L0, desa: () => { escSurt = true; $('bAce').click(); }};
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2800); }
 async function get(a, q = '') { const r = await fetch('api.php?a=' + a + q); return r.json(); }
 async function post(a, d) { const r = await fetch('api.php?a=' + a, {method: 'POST', headers: {'X-CSRF': CSRF, 'Content-Type': 'application/json'}, body: JSON.stringify(d)}); return r.json(); }
@@ -87,7 +89,7 @@ function pinta() {
   $('buf').textContent = buf; const r = $('lin').querySelector('tr.sel'); if (r) r.scrollIntoView({block: 'nearest'});
   if (P && scr) pintaGrid();
 }
-async function carga() { const j = await get(DEV ? 'dev' : 'regul', '&fec=' + fec); if (j.error) { toast(j.error); return; } L = j.lineas; sel = L.length; buf = ''; pinta(); }
+async function carga() { const j = await get(DEV ? 'dev' : 'regul', '&fec=' + fec); if (j.error) { toast(j.error); return; } L = j.lineas; L0 = escL(); sel = L.length; buf = ''; pinta(); }
 const cantidad = () => { if (buf === '') return null; const v = parseFloat(buf.replace(',', '.')); return isNaN(v) ? null : v; };
 document.querySelector('.keys').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
@@ -155,7 +157,7 @@ $('bAce').onclick = async () => {
   }
   const nuevas = L.filter(l => !l.ya); if (!nuevas.length) { location = 'funciones.php'; return; }
   const j = await post('regul_guardar', {fec, lineas: nuevas.map(l => ({art: l.art, can: l.can}))});
-  if (j.error) { toast(j.error); return; } toast(j.n + ' artícles regularitzats.'); carga();
+  if (j.error) { escSurt = false; toast(j.error); return; } toast(j.n + ' artícles regularitzats.'); if (escSurt) { location = 'funciones.php'; return; } carga();
 };
 </script>
 <?php foot();

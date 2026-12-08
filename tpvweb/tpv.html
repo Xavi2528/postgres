@@ -71,6 +71,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     catch (e) { lock = null; avisa((e && e.name ? e.name + ' ' : '') + (e && e.message ? e.message : '')); }
   }
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, pide, true));
+// 4.31: Esc amb el focus fora de la pantalla (assets/esc.js)
+document.addEventListener('keydown', e => { if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return; try { const w = app.contentWindow; w.focus(); if (w.f360Esc) { e.preventDefault(); w.f360Esc(); } } catch (x) {} });
   // Los toques dentro del marco (todas las pantallas del TPV) también cuentan (por si el navegador la soltó)
   app.addEventListener('load', () => { try { const d = app.contentDocument; ['pointerdown', 'keydown'].forEach(ev => d.addEventListener(ev, pide, true)); } catch (e) {} pide(); });
   document.addEventListener('visibilitychange', pide);   // al volver a la pestaña o encender la pantalla, se vuelve a pedir

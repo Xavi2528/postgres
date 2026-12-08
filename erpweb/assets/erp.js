@@ -47,39 +47,86 @@
     ofereixPC();
     document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) setTimeout(ofereixPC, 300); });
   }
-  // ---- 2.594 (08/12/2026, l'usuari: «la tecla ESC siempre vuelve al menú general, y desde el menú general el salir»): només amb el menú per franges
-  var FR = false; try { FR = dins && parent.document.body.classList.contains('franges'); } catch (e) {}
-  window.erpFranges = FR;
-  if (FR) escFranges();
-  function escFranges() {
-    var abans = null, tocat = false, mira = null, vist = [], buida = false;
-    function dades(f) { var s = []; try { new FormData(f).forEach(function (v, k) { s.push(k + '=' + (typeof v === 'string' ? v : v.name + ':' + v.size)); }); } catch (e) {} return s.join('\n'); }
-    function formularis() { return Array.prototype.filter.call(document.querySelectorAll('form'), function (f) { return f.method === 'post' && !f.hasAttribute('data-llistat') && !f.hasAttribute('data-no-pregunta') && !f.closest('dialog'); }); }
+  // ---- 2.604 (08/12/2026, l'usuari: «la tecla escape en todas las pantallas tira una pantalla hacia atrás. Si hay algo para grabar, pregunta
+  //      sí o no y sale. Todas las pantallas con el escape funcionan igual»): amb qualsevol menú, a l'Oficina i a l'Obrador.
+  //      1) tanca el que hi hagi obert; 2) si hi ha res per desar, pregunta (un altre Esc = sortir sense desar); 3) pantalla anterior.
+  //      Al menú general de l'Oficina, Esc = sortir del programa (amb la pregunta de sempre).
+  var DIR = false, OBR = false, FE = null;
+  try { FE = window.frameElement; DIR = dins && !!FE && FE.id === 'pantalla'; OBR = DIR && parent.document.body.classList.contains('obrador'); } catch (e) {}
+  window.erpEsc = true;
+  if (DIR) escEnrere();
+  else if (dins && FE) window.addEventListener('keydown', function (ev) {   // pantalla dins d'una finestreta (visor de llistats): Esc la tanca
+    if (ev.key !== 'Escape' || ev.repeat || ev.defaultPrevented || document.querySelector('dialog[open]')) return;
+    var d = FE.closest('dialog[open]'); if (d) { ev.preventDefault(); d.close(); }
+  });
+  // «Una pantalla enrere»: la llista de pantalles per on s'ha passat des del menú (sessionStorage). Una mateixa pantalla amb un altre filtre
+  // o un altre codi no és un pas nou; de la llista a la fitxa, sí.
+  function pilaLlegeix() { try { return JSON.parse(sessionStorage.getItem('erp_pila') || '[]') || []; } catch (e) { return []; } }
+  function pilaClau(u) {
+    var p = new URLSearchParams(u.search), s = u.pathname.split('/').pop(), doc = /^(albara|comanda|compra|factura|apunts|formula)\.php$/.test(s), m = [], r = [], te = function (k) { return (p.get(k) || '') !== ''; };
+    ['m', 't', 'tip', 'tipus', 'inf', 'doc'].forEach(function (k) { if (te(k)) m.push(k + '=' + p.get(k)); });
+    if (['c', 'k', 'id', 'num', 'cod'].some(te) || (!doc && ['nou', 'nova', 'alta'].some(te))) r.push('R');
+    ['n', 'e', 'fitxa', 'veure', 'llista', 'llistat'].forEach(function (k) { if (te(k)) r.push(k); });
+    return [s + '|' + m.join('&'), r.join(',')];
+  }
+  function pilaPosa() {
+    var s = location.pathname.split('/').pop(), p = pilaLlegeix(), c = pilaClau(location), q = new URLSearchParams(location.search), i;
+    if (s === 'inici.php' || s === '') { try { sessionStorage.removeItem('erp_pila'); } catch (e) {} return; }
+    // el que només val una vegada (avisos de «desat», imprimir...) no es repeteix en tornar-hi
+    ['desat', 'desada', 'ok', 'fet', 'esborrat', 'esborrada', 'esborrats', 'copiat', 'copiats', 'duplicat', 'apunt_esb', 'autoritzat', 'imprimir', 'impcua', 'avisc', 'tret', 'rebutjat', 'err', 'recalc', 'decom', 'pendent', 'dk', 'copia'].forEach(function (k) { q.delete(k); });
+    var nova = { b: c[0], r: c[1], u: s + (q.toString() ? '?' + q.toString() : '') }, dalt = p[p.length - 1];
+    for (i = 0; i < p.length; i++) if (p[i].b === nova.b && p[i].r === nova.r) break;
+    if (i < p.length) p = p.slice(0, i);
+    else if (dalt && dalt.b === nova.b && dalt.r !== '' && nova.r === '') p.pop();   // desada la fitxa, torna en blanc: no és un pas nou
+    p.push(nova); try { sessionStorage.setItem('erp_pila', JSON.stringify(p.slice(-20))); } catch (e) {}
+  }
+  function escEnrere() {
+    var abans = null, tocat = false, mira = null, vist = [], buida = false, es = document.documentElement.lang === 'es';
+    function dades(f) { var s = [], c = document.getElementById('codi'); try { new FormData(f).forEach(function (v, k) { if (c && c.form === f && c.name === k) return; s.push(k + '=' + (typeof v === 'string' ? v : v.name + ':' + v.size)); }); } catch (e) {} return s.join('\n'); }
+    function formularis() { var d = window.__sortidaOpc; return Array.prototype.filter.call(document.querySelectorAll('form'), function (f) { return (d && f === d.form) || (f.method === 'post' && !f.hasAttribute('data-llistat') && !f.hasAttribute('data-no-pregunta') && !f.closest('dialog')); }); }
     // com eren els formularis abans de tocar res (les pantalles n'acaben d'omplir en carregar)
     function foto() { if (!abans) abans = formularis().map(function (f) { return [f, dades(f)]; }); }
     window.addEventListener('pointerdown', foto, true); window.addEventListener('keydown', foto, true);
     ['input', 'change'].forEach(function (n) { document.addEventListener(n, function (ev) { if (ev.isTrusted && ev.target.id !== 'codi' && (!ev.target.form || ev.target.form.id === 'fitxa') && !(ev.target.closest && ev.target.closest('dialog'))) tocat = true; }, true); });
-    function ves() { location = 'inici.php'; }
+    function canviats() { return (abans || []).filter(function (p) { return p[0].isConnected && dades(p[0]) !== p[1]; }).map(function (p) { return p[0]; }); }
+    function enrere() { var p = pilaLlegeix(); return p.length > 1 ? p[p.length - 2].u : 'inici.php'; }
+    function ves() { location = enrere(); }
+    function tornada(doc) { try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', enrere()); if (doc) sessionStorage.setItem('erp_sortir_doc', '1'); } catch (x) {} }
+    function camp(form) { var s = form.querySelector('input[name="sortir"]'); if (!s) { s = document.createElement('input'); s.type = 'hidden'; s.name = 'sortir'; form.appendChild(s); } s.value = '1'; }
+    function demana(desar) { window.erpSortida().then(function (r) { if (r === 'desar') desar(); else if (r === 'sortir') ves(); }); }
+    function visible(e) { if (!e || e.disabled || !e.getClientRects().length) return false; var r = e.getBoundingClientRect(), q = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !q || e.contains(q); }
     window.erpEscMenu = function () {
       if (document.querySelector('dialog[open]')) return;
-      var x = document.querySelector('.finestra > .ftitol a.ftancar'), form = document.querySelector('form#fitxa');
-      if (window.__sortidaDoc) { if (x) x.click(); else ves(); return; }                       // documents: ja pregunten a la seva manera
-      if (!form || form.hasAttribute('data-no-pregunta')) { if (!canvis()) { if (x) x.click(); else ves(); return; } }   // pantalles amb el seu propi Sortir
-      var fitxa = form && form.method === 'post' && !form.hasAttribute('data-llistat') && !form.hasAttribute('data-no-pregunta') && !form.hasAttribute('data-buida');
-      var err = fitxa && document.querySelector('.favis .err, .err[role=alert]');             // no s'ha pogut desar: les dades encara són aquí
-      if (!canvis() && !(fitxa && tocat) && !err) { ves(); return; }
-      var b = fitxa && document.querySelector('.finestra .feines button.fb[form="fitxa"]');
-      if (!b) { window.erpPregunta(document.documentElement.lang === 'es' ? 'Hay datos sin grabar. ¿Salir sin grabarlos?' : 'Hi ha dades sense desar. Vols sortir sense desar-les?').then(function (si) { if (si) ves(); }); return; }
-      window.erpSortida().then(function (r) {
-        if (r === 'sortir') { ves(); return; }
-        if (r !== 'desar') return;
-        try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', 'inici.php'); } catch (x) {}
-        var s = form.querySelector('input[name="sortir"]'); if (!s) { s = document.createElement('input'); s.type = 'hidden'; s.name = 'sortir'; form.appendChild(s); } s.value = '1';
-        b.dataset.directe = '1'; b.click();
-      });
+      if (/(^|\/)(inici\.php)?$/.test(location.pathname)) { var u = OBR ? null : parent.document.getElementById('busuari'); if (u) u.click(); return; }
+      // Obrador: el Sortir de cada pantalla (ja pregunta i ja sap on torna)
+      var propi = ['vSortirE', 'fSortirE', 'obsortir', 'vCliSortir', 'vSortir', 'fSortir', 'obinisortir', 'mSortir'].map(function (id) { return document.getElementById(id); }).filter(visible)[0];
+      if (propi) { propi.click(); return; }
+      var err = document.querySelector('.favis .err, .err[role=alert]');   // no s'ha pogut desar: les dades encara són aquí
+      // documents: un de nou amb contingut sempre es pregunta; un de desat, només si s'ha canviat
+      var d = window.__sortidaOpc;
+      if (d) {
+        if (d.ocupat && d.ocupat()) return;
+        var q = new URLSearchParams(location.search), nou = !q.get('k') && !q.get('n');
+        if (!d.potDesar || !d.teContingut() || !(nou || tocat || err || canviats().length)) { ves(); return; }
+        demana(function () { tornada(true); camp(d.form); d.form.submit(); }); return;
+      }
+      var form = document.querySelector('form#fitxa'), x = document.querySelector('.finestra > .ftitol a.ftancar'), ch = canviats();
+      if (form && form.method === 'post' && !form.hasAttribute('data-llistat') && !form.hasAttribute('data-no-pregunta') && !form.hasAttribute('data-buida')) {
+        var b = document.querySelector('.finestra .feines button.fb[form="fitxa"]');
+        if (b && (ch.indexOf(form) >= 0 || tocat || err)) { demana(function () { tornada(); camp(form); b.dataset.directe = '1'; b.click(); }); return; }
+      } else if (x) {
+        // pantalles amb la seva pròpia pregunta a la X: es fa aquella; si no en té, l'Esc torna a la pantalla anterior
+        var seva = false, prova = function (ev) { seva = ev.defaultPrevented; ev.preventDefault(); };
+        window.addEventListener('click', prova); x.click(); window.removeEventListener('click', prova);
+        if (seva) return;
+      }
+      if (!ch.length) { ves(); return; }
+      // un altre formulari escrit: només es prem el seu botó si és de desar (mai un d'acció)
+      var bs = ch.length === 1 ? Array.prototype.filter.call(ch[0].elements, function (e) { return e.type === 'submit' && !e.disabled; }) : [];
+      if (bs.length === 1 && /^\W*(desar|desa|gravar|grabar|guardar)(\s|$)/i.test((bs[0].textContent || bs[0].value || '').trim())) { demana(function () { tornada(); bs[0].dataset.directe = '1'; bs[0].click(); }); return; }
+      window.erpPregunta(es ? 'Hay datos sin grabar. ¿Salir sin grabarlos?' : 'Hi ha dades sense desar. Vols sortir sense desar-les?', false, true).then(function (si) { if (si) ves(); });
     };
-    function canvis() { return (abans || []).some(function (p) { return p[0].isConnected && dades(p[0]) !== p[1]; }); }
-    // Esc tanca primer el que hi hagi obert (finestreta, menú, desplegable, buscador escrit): només si no ha fet res, al menú general
+    // Esc tanca primer el que hi hagi obert (finestreta, menú, desplegable, buscador escrit): només si no ha fet res, una pantalla enrere
     window.addEventListener('keydown', function (ev) {
       buida = false; if (mira) { mira.disconnect(); mira = null; }
       if (ev.key !== 'Escape') return;
@@ -97,17 +144,18 @@
       ev.preventDefault(); window.erpEscMenu();
     });
   }
-  // el marc: tecles amb el focus fora de la pantalla, botó «Esc Menú general» i pantalles sense aquest fitxer
-  if (!dins && document.body.classList.contains('franges')) (function () {
-    var p = document.getElementById('pantalla');
+  // el marc: Esc amb el focus fora de la pantalla, botó «Esc Enrere» (menú per franges) i pantalles sense aquest fitxer
+  if (!dins && document.body.classList.contains('marc') && document.getElementById('pantalla')) (function () {
+    var p = document.getElementById('pantalla'), be = document.getElementById('fresc');
     function esc() { var w = p.contentWindow; try { w.focus(); if (w.erpEscMenu && !w.erpMenuTecla) w.erpEscMenu(); else if (!w.erpMenuTecla) p.src = 'inici.php'; } catch (e) { p.src = 'inici.php'; } }
-    document.getElementById('fresc').addEventListener('click', esc);
+    if (be) be.addEventListener('click', esc);
+    document.addEventListener('click', function (ev) { var a = ev.target.closest && ev.target.closest('a[target="pantalla"]'); if (a && !ev.defaultPrevented) try { sessionStorage.removeItem('erp_pila'); } catch (e) {} });   // opció del menú: es comença de nou
     document.addEventListener('keydown', function (ev) {
-      if (ev.defaultPrevented || document.querySelector('dialog[open]') || (!ev.ctrlKey && /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName))) return;
+      if (ev.defaultPrevented || document.querySelector('dialog[open], .menu.abierto') || (!ev.ctrlKey && /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName))) return;
       var w = p.contentWindow, menu = null; try { menu = w.erpMenuTecla; } catch (e) {}
       if (menu) { if (menu(ev)) ev.preventDefault(); } else if (ev.key === 'Escape' && !ev.repeat) { ev.preventDefault(); esc(); }
     });
-    p.addEventListener('load', function () { try { var w = p.contentWindow; if (w.erpFranges !== undefined) return;
+    p.addEventListener('load', function () { try { var w = p.contentWindow; if (w.erpEsc !== undefined) return;
       w.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !ev.repeat && !ev.defaultPrevented && !w.document.querySelector('dialog[open]')) { ev.preventDefault(); p.src = 'inici.php'; } }); } catch (e) {} });
     // a pantalla completa, l'Esc curt és del programa (Chrome i Edge); per sortir-ne, Esc mantingut
     document.addEventListener('fullscreenchange', function () { try { if (navigator.keyboard && navigator.keyboard.lock) { if (document.fullscreenElement) navigator.keyboard.lock(['Escape']).catch(function () {}); else navigator.keyboard.unlock(); } } catch (e) {} });
@@ -297,7 +345,7 @@
   }
   // ---- Pregunta Sí/No (o avís amb D'acord) al mig de la pantalla, com els missatges de FACWIN. Retorna una promesa (true = Sí).
   //      Enter = Sí (o D'acord), Esc = No.
-  window.erpPregunta = function (text, nomesAvis) {
+  window.erpPregunta = function (text, nomesAvis, escSi) {   // escSi (2.604): Esc = Sí
     return new Promise(function (resol) {
       var es = document.documentElement.lang === 'es';
       var d = document.createElement('dialog'); d.className = 'dpregunta';
@@ -309,40 +357,46 @@
       function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
       d.querySelector('.si').addEventListener('click', function () { fi(true); });
       if (!nomesAvis) d.querySelector('.no').addEventListener('click', function () { fi(false); });
-      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(!!nomesAvis); });
+      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(!!(nomesAvis || escSi)); });
       d.addEventListener('keydown', function (ev) {
         ev.stopPropagation();
+        if (ev.key === 'Escape') { ev.preventDefault(); if (!ev.repeat) fi(!!(nomesAvis || escSi)); return; }   // 2.604: Esc mantingut no compta
         if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { var bs = d.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement); bs[(i + 1) % bs.length].focus(); }
       });
       document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
     });
   };
 
-  // ---- Sortir d'un document (icona Sortir, X o Esc): Desar o Sortir sense desar. Esc a la pregunta = continuar al document.
+  // ---- Sortir d'un document (icona Sortir, X o Esc): Desar o Sortir sense desar, o continuar aquí.
+  //      2.604 (l'usuari: «si volvemos a darle escape, saldremos de la pantalla»): Esc a la pregunta = sortir sense desar (a la ✓ verda, continuar).
   //      Retorna una promesa: 'desar', 'sortir' o null.
   //      acceptar = true: la pregunta de la ✓ verde («Desar» / «No desar»).
-  window.erpSortida = function (acceptar) {
+  window.erpSortida = function (acceptar, escQueda) {
     return new Promise(function (resol) {
       var es = document.documentElement.lang === 'es';
       var d = document.createElement('dialog'); d.className = 'dpregunta';
-      d.innerHTML = '<p></p><div class="botons"><button type="button" class="si"></button><button type="button" class="no sec"></button></div>';
+      d.innerHTML = '<p></p><div class="botons"><button type="button" class="si"></button><button type="button" class="no sec"></button></div>' + (acceptar ? '' : '<button type="button" class="queda" style="display:block;margin:14px auto 0;background:none;border:0;box-shadow:none;color:#000;text-decoration:underline;font-size:15px;min-height:0;cursor:pointer"></button>');
+      var vEsc = acceptar || escQueda ? null : 'sortir', bq = d.querySelector('.queda'); if (bq) bq.textContent = 'Continuar aquí';
       d.querySelector('p').textContent = acceptar ? (es ? '¿Quieres grabar los cambios?' : 'Vols desar els canvis?') : (es ? '¿Quieres grabar los cambios antes de salir?' : 'Vols desar els canvis abans de sortir?');
       // 2.487 (l'usuari: «és Desar i sortir o Sortir sense desar»)
-      d.querySelector('.si').textContent = acceptar ? (es ? 'Grabar' : 'Desar') : (es ? 'Grabar y salir' : 'Desar i sortir');
-      d.querySelector('.no').textContent = acceptar ? (es ? 'No grabar' : 'No desar') : (es ? 'Salir sin grabar' : 'Sortir sense desar');
+      d.querySelector('.si').textContent = acceptar ? (es ? 'Grabar' : 'Desar') : (es ? 'Sí, grabar y salir' : 'Sí, desar i sortir');
+      d.querySelector('.no').textContent = acceptar ? (es ? 'No grabar' : 'No desar') : (es ? 'No, salir sin grabar' : 'No, sortir sense desar');
       var fet = false; function fi(v) { if (fet) return; fet = true; d.close(); d.remove(); resol(v); }
       d.querySelector('.si').addEventListener('click', function () { fi('desar'); });
       d.querySelector('.no').addEventListener('click', function () { fi('sortir'); });
-      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(null); });
+      d.addEventListener('cancel', function (ev) { ev.preventDefault(); fi(vEsc); });
+      if (bq) bq.addEventListener('click', function () { fi(null); });
       d.addEventListener('keydown', function (ev) { ev.stopPropagation();
+        if (ev.key === 'Escape') { ev.preventDefault(); if (!ev.repeat) fi(vEsc); return; }   // 2.604: Esc mantingut no compta
         if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { var bs = d.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement); bs[(i + 1) % bs.length].focus(); } });
       document.body.appendChild(d); d.showModal(); d.querySelector('.si').focus();
     });
   };
-  /** Documents (comandes, albarans, factures): Sortir/X/Esc sempre pregunten. opc: { form, teContingut(), urlNou, potDesar }.
-   *  Desar: Esc → desa i document nou (camp seguent); icona → desa i a la pantalla principal (camp sortir). Sortir: no es desa res. */
+  /** Documents (comandes, albarans, factures): Sortir i X sempre pregunten (Esc: escEnrere, 2.604). opc: { form, teContingut(), urlNou, potDesar }.
+   *  Desar: desa i a la pantalla principal (camp sortir). Sortir: no es desa res. */
   window.erpSortidaDocument = function (opc) {
     window.__sortidaDoc = true;   // aquesta pantalla ja pregunta a la seva manera (la norma general de sota no s'hi aplica)
+    window.__sortidaOpc = opc;
     window.__urlNou = opc.urlNou;  // la ✓ verde amb «No desar» hi va (document nou)
     var form = opc.form;
     function vesA(desti) { location = desti === 'nou' ? opc.urlNou : desti; }
@@ -356,10 +410,6 @@
     document.querySelectorAll('.finestra .feines a[href="inici.php"], .finestra .ftancar[href="inici.php"]' + (opc.totSortir ? ', .finestra .feines a.fsortir:not([href="inici.php"])' : '')).forEach(function (a) {   // 2.513: totSortir = també el Sortir que torna a una altra pantalla
       a.addEventListener('click', function (ev) { ev.preventDefault(); surt(a.getAttribute('href')); });
     });
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]') || (opc.ocupat && opc.ocupat())) return;
-      ev.preventDefault(); surt(FR ? 'inici.php' : 'nou');   // 2.594: amb el menú per franges, Esc = menú general
-    });
   };
 
   // ---- 25/11/2026 (l'usuari): NORMA GENERAL: en sortir de qualsevol fitxa (icona Sortir o la X de la finestra) es pregunta sempre
@@ -369,7 +419,8 @@
   if (tSortir && !document.body.classList.contains('marc')) {   // tornada després de desar per sortir (com a molt 30 s): si no hi ha cap error, a la pantalla principal
     sessionStorage.removeItem('erp_sortir');
     var dSortir = sessionStorage.getItem('erp_sortir_url') || 'inici.php'; sessionStorage.removeItem('erp_sortir_url');   // 2.94: on anava el Sortir
-    if (Date.now() - tSortir < 30000 && !document.querySelector('.favis .err, .err[role=alert]') && location.href.indexOf(dSortir) < 0) { location = dSortir; return; }
+    var docS = sessionStorage.getItem('erp_sortir_doc'), araS = location.pathname.split('/').pop(); sessionStorage.removeItem('erp_sortir_doc');   // 2.604: document desat amb Esc: el servidor torna a inici.php només si s'ha desat bé
+    if (Date.now() - tSortir < 30000 && !document.querySelector('.favis .err, .err[role=alert]') && (!docS || araS === 'inici.php') && araS + location.search !== dSortir) { location = dSortir; return; }
   }
   // ---- 25/11/2026 (l'usuari): NORMA GENERAL de la ✓ VERDA (Desar) a totes les pantalles: pregunta «Desar» / «No desar»
   //      i després la pantalla queda en blanc per fer una entrada nova (Sortir fa el mateix però torna al menú).
@@ -380,6 +431,7 @@
     sessionStorage.removeItem('erp_nou');
     if (Date.now() - (+nouDesat.t || 0) < 30000 && nouDesat.url && !document.querySelector('.favis .err, .err[role=alert]')) { location = nouDesat.url; return; }
   }
+  if (DIR) pilaPosa();   // 2.604: pantalla per on s'ha passat (Esc = una enrere)
   window.addEventListener('load', function () {
     var form = document.querySelector('form#fitxa'); if (!form || form.hasAttribute('data-llistat') || form.hasAttribute('data-no-pregunta')) return;
     // on es fa l'entrada nova: el document nou, la fitxa en blanc o, a les pantalles d'un sol registre (Empresa, APPCC...), la mateixa pantalla
@@ -395,7 +447,7 @@
         ev.preventDefault(); ev.stopImmediatePropagation();
         if (unica && !form.hasAttribute('data-desar-directe')) {
           var desti = (aSortir && aSortir.getAttribute('href')) || 'inici.php';
-          window.erpSortida().then(function (r) {
+          window.erpSortida(false, true).then(function (r) {
             if (r === 'sortir') { location = desti; return; }
             if (r !== 'desar') return;
             try { sessionStorage.setItem('erp_sortir', String(Date.now())); sessionStorage.setItem('erp_sortir_url', desti); } catch (x) {}
@@ -610,6 +662,8 @@
           + '<form method="dialog"><button class="ftancar" aria-label="Tancar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><iframe title="PDF"></iframe>';
         document.body.appendChild(d);
         d.addEventListener('close', function () { d.querySelector('iframe').src = 'about:blank'; });
+        // 2.604: Esc amb el focus dins del llistat també tanca el visor (els PDF del navegador no deixen llegir la tecla)
+        d.querySelector('iframe').addEventListener('load', function () { try { var w = this.contentWindow; if (w.erpEsc === undefined) w.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !ev.repeat && !ev.defaultPrevented && !w.document.querySelector('dialog[open]')) { ev.preventDefault(); d.close(); } }); } catch (e) {} });
       }
       d.querySelector('b').textContent = el.dataset.titol || 'PDF';
       var o = d.querySelector('.obrepdf'); o.href = el.dataset.pdf; o.textContent = document.documentElement.lang === 'es' ? 'Abrir aparte' : 'Obrir a part';
@@ -808,26 +862,6 @@
     var f = document.querySelector('form#fitxa[data-buida]'); if (!f) return;
     f.querySelectorAll('input, select, textarea').forEach(function (e) { if (e.id !== 'codi' && e.type !== 'hidden') e.disabled = true; });
     var c = document.getElementById('codi'); if (c) c.focus();
-  })();
-
-  // ---- Fitxes (Articles, Clients, Proveïdors), com FACWIN: Esc → si hi ha canvis pregunta si es desen
-  //      (Sí = desar, No = sortir sense desar) i torna a la fitxa en blanc (data-blanc). data-oblig = camp obligatori per desar.
-  (function () {
-    var f = document.querySelector('form#fitxa[data-blanc]'); if (!f || FR) return;   // 2.594: amb el menú per franges, escFranges
-    var brut = f.dataset.nou === '1';
-    var marca = function (ev) { if (ev.target.id !== 'codi') brut = true; };
-    f.addEventListener('input', marca); f.addEventListener('change', marca);
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]')) return;
-      ev.preventDefault();
-      if (!brut) { location = f.dataset.blanc; return; }
-      window.erpPregunta(f.dataset.msgEsc).then(function (si) {
-        if (!si) { brut = false; location = f.dataset.blanc; return; }
-        var o = f.dataset.oblig && f.querySelector('[name="' + f.dataset.oblig + '"]'); if (o && !o.value.trim()) { o.focus(); return; }
-        var s = f.querySelector('[name=seguent]'); if (s) s.value = '1';
-        var b = document.createElement('input'); b.type = 'hidden'; b.name = 'desar'; b.value = '1'; f.appendChild(b); f.submit();
-      });
-    });
   })();
 
   // ---- 1.64 (l'usuari): NORMA GENERAL dels camps de SUBCOMPTA: l'asterisc s'omple amb zeros fins als dígits de la subcompta

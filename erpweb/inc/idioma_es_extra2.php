@@ -1551,4 +1551,5 @@ return [
     'Tria el concepte: Urgent, Important, Avís o Informe.' => 'Elige el concepto: Urgente, Importante, Aviso o Informe.',
     'Toca un dia per copiar-ne les quantitats a la data nova.' => 'Toca un día para copiar sus cantidades a la fecha nueva.',
     'Festa' => 'Fiesta',
+    'Enrere' => 'Atrás',
 ];
