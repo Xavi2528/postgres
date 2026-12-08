@@ -210,7 +210,7 @@ $avis = ($msg ? '<span class="okmsg">' . ($dk !== '' && $dk !== $k ? '<a href="'
           ? '<span class="okmsg cauto">' . h(t('Comptabilitzada automàticament')) . (($ap = q1('SELECT lin_clave FROM diario WHERE `any` = ? AND lin_tras = ? LIMIT 1', [$any, '0/' . $k])) ? ' · ' . h(t('Apunt')) . ' ' . h((string)$ap['lin_clave']) : '') . '</span>' : '');
 finestra($titol, $t === 'fac' ? 'compra' : 'albara', array_merge([
     ['menys', 'Esborrar línia (F8)', $bloc ? null : 'id:bf8'], ['mes', 'Inserir línia (Ins)', $bloc ? null : 'id:bins'], '|',
-    ...($t === 'com' ? [['copiar', 'Copiar comandes', 'href:compra_copiar.php' . ($nou ? '' : '?k=' . rawurlencode($k))]] : []),   // 2.610 (l'usuari): de comandes ja fetes, comandes noves
+    ...($t === 'com' ? [['copiar', 'Copiar comandes', 'href:compra_copiar.php' . ($nou ? '' : '?k=' . rawurlencode($k))], ['com_pend', 'Comprovar mínims', 'href:compra_minims.php']] : []),   // 2.610 (l'usuari): de comandes ja fetes, comandes noves · 2.611: el que s'ha de demanar
     ['llistat', 'Llistat'], ['imprimir', 'Imprimir', 'id:bimprang'], ['esborrar', 'Esborrar el document', ($nou || $bloc) ? null : 'id:besb'],
     ['desar', 'Desar (Ctrl+S)', $bloc ? null : 'submit:desar'], ['cercar', 'Cercar (F2)', 'id:bcerca'], ['pdf', 'Document (PDF o foto)', $pdfUrl ? 'pdf:' . $pdfUrl : null],
 ], $t === 'fac' && $nou ? [['llegirpdf', 'Llegir PDF de la factura', 'id:bllegirpdf'], ['llegiria', 'Llegir la factura amb IA (PDF o foto)', 'id:bllegiria'], ['llegirxml', 'Llegir factura electrònica (XML)', 'id:bllegirxml']]

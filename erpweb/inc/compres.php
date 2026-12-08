@@ -198,22 +198,29 @@ function compra_copiar_comanda(array $c, int $any, string $fec, bool $actuals, b
             foreach (['pre', 'dto', 'pv', 'iva'] as $q) $l[$q] = $l[$q . '_act'];
             if ($l['mu'] && !$l['uni'] && $l['env'] && $l['can']) $l['uni'] = round($l['can'] / $l['env'], 3);   // preu per caixa: calen les caixes (com compra.js)
         }
-        // 2.374 / 2.376: el mateix import que en desar a compra.php (punt verd, i per caixes si la fila té «Càlcul per Caixes»)
-        $b = $l['mu'] && $l['uni'] && $l['can'] != 0.0 ? $l['uni'] : $l['can'];
-        $l['imp'] = round($b * $l['pre'] * (1 - $l['dto'] / 100) + $b * $l['pv'], 2);
         $ls[] = $l;
     }
     if (!$ls) throw new RuntimeException($av ? 'Tots els articles són de baixa' : 'Sense línies');
-    $dto = (float)($c['alb_dto'] ?? 0); $re = !empty($c['alb_re']); $tot = compra_totals($ls, $dto, $re);
     // la referència «Pendent albarà A-12» lliga la comanda amb aquell albarà (compra.php): no es copia
     $ref = trim((string)($c['alb_ref'] ?? '')); foreach (['Pendent albarà', 'Pendiente albarán', t('Pendent albarà')] as $x) if (mb_stripos($ref, $x) === 0) $ref = '';
-    $serie = strtoupper(trim((string)$c['alb_serie'])) ?: 'A';
+    foreach ($ls as &$l) $l['alm'] = $l['alm'] ?: ($almP ?: 1); unset($l);
+    return compra_crear_comanda($any, strtoupper(trim((string)$c['alb_serie'])) ?: 'A', $prov, $fec, ['alb_tip' => $c['alb_tip'] ?: 'F', 'alb_mon' => $c['alb_mon'], 'alb_ref' => $ref ?: null, 'alb_pago' => $c['alb_pago'], 'alb_cen' => $c['alb_cen'],
+        'alb_re' => !empty($c['alb_re']) ? 1 : 0, 'alb_dto' => (float)($c['alb_dto'] ?? 0)], $ls) + ['avisos' => $av];
+}
+/** 2.611: grava una comanda de compra nova amb el número següent de la sèrie. Línies: art, numc, des, uni, env, can, pre, dto, pv, iva, req, gru, alm, ten i mu (preu per caixa).
+ *  Dins de la transacció de qui la crida. Torna ['k', 'nom', 'nlin', 'tot']; amb més de 3 tipus d'IVA, RuntimeException (sense haver gravat res). */
+function compra_crear_comanda(int $any, string $serie, int $prov, string $fec, array $extra, array $ls): array {
+    foreach ($ls as &$l) {
+        // 2.374 / 2.376: el mateix import que en desar a compra.php (punt verd, i per caixes si la fila té «Càlcul per Caixes»)
+        $b = $l['mu'] && $l['uni'] && $l['can'] != 0.0 ? $l['uni'] : $l['can'];
+        $l['imp'] = round($b * $l['pre'] * (1 - $l['dto'] / 100) + $b * $l['pv'], 2);
+    } unset($l);
+    $tot = compra_totals($ls, (float)($extra['alb_dto'] ?? 0), !empty($extra['alb_re']));
     $num = (int)(q1('SELECT COALESCE(MAX(alb_num), 0) + 1 n FROM albmped WHERE `any` = ? AND alb_serie = ? FOR UPDATE', [$any, $serie])['n'] ?? 1); $k = $serie . $num;
-    $cab = ['any' => $any, 'alb_clave' => $k, 'alb_num' => $num, 'alb_serie' => $serie, 'alb_cli' => $prov, 'alb_fec' => $fec, 'alb_fecf' => $fec, 'alb_tip' => $c['alb_tip'] ?: 'F', 'alb_mon' => $c['alb_mon'], 'alb_ref' => $ref ?: null,
-            'alb_pago' => $c['alb_pago'], 'alb_cen' => $c['alb_cen'], 'alb_re' => $re ? 1 : 0, 'alb_dto' => $dto] + $tot;
+    $cab = ['any' => $any, 'alb_clave' => $k, 'alb_num' => $num, 'alb_serie' => $serie, 'alb_cli' => $prov, 'alb_fec' => $fec, 'alb_fecf' => $fec] + $extra + ['alb_tip' => 'F'] + $tot;
     ex('INSERT INTO albmped (`' . implode('`,`', array_keys($cab)) . '`) VALUES (' . implode(',', array_fill(0, count($cab), '?')) . ')', array_values($cab));
-    foreach ($ls as $i => $l)
+    foreach (array_values($ls) as $i => $l)
         ex('INSERT INTO albmlp (`any`, lin_clave, lin_num, lin_serie, lin_doc, lin_art, lin_numc, lin_des, lin_uni, lin_env, lin_can, lin_pre, lin_iva, lin_dto, lin_imp, lin_fec, lin_cli, lin_gru1, lin_alm, lin_ten, lin_pv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-           [$any, $k, $i + 1, $serie, $num, $l['art'] ?: null, $l['numc'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'] ?: ($almP ?: 1), $l['ten'], $l['pv'] ?: null]);
-    return ['k' => $k, 'nom' => "$serie-$num", 'nlin' => count($ls), 'tot' => $tot['alb_pts'], 'avisos' => $av];
+           [$any, $k, $i + 1, $serie, $num, $l['art'] ?: null, $l['numc'], $l['des'], $l['uni'], $l['env'], $l['can'], $l['pre'], $l['iva'], $l['dto'], $l['imp'], $fec, $prov, $l['gru'], $l['alm'], $l['ten'], $l['pv'] ?: null]);
+    return ['k' => $k, 'nom' => "$serie-$num", 'nlin' => count($ls), 'tot' => $tot['alb_pts']];
 }
