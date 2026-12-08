@@ -1,4 +1,4 @@
-// 2.594: menú central per franges (inc/franges.php): Ctrl + números (franja, carpeta, opció), ⌫ = un pas enrere, Esc = menú net i, si ja ho era, sortir.
+// 2.594: menú central per franges (inc/franges.php): Ctrl + números (franja, carpeta, opció), ⌫ = un pas enrere (o clic al títol), Esc = menú net i, si ja ho era, sortir.
 (function () {
   'use strict';
   var M = document.getElementById('frmenu'); if (!M) return;
@@ -6,11 +6,12 @@
   function franja(n) { return M.querySelector('.fr[data-f="' + n + '"]'); }
   function pinta() {
     M.querySelectorAll('.fr').forEach(function (s) {
-      var on = +s.dataset.f === f; s.classList.toggle('on', on);
+      var on = +s.dataset.f === f, t = on && c ? s.querySelector('.frc[data-c="' + c + '"] span') : null; s.classList.toggle('on', on);
+      s.querySelector('.frruta') && (s.querySelector('.frruta').textContent = t ? '› ' + t.textContent : '');
       s.querySelectorAll('.frc').forEach(function (b) { b.setAttribute('aria-expanded', on && +b.dataset.c === c ? 'true' : 'false'); });
       s.querySelectorAll('.frops').forEach(function (d) { d.hidden = !(on && +d.dataset.c === c); });
     });
-    if (f) franja(f).scrollIntoView({ block: 'nearest' });
+    M.classList.toggle('sub', !!f); M.classList.toggle('car', !!c); if (f) window.scrollTo(0, 0);   // 2.597: el submenú sol, gros i al mig
   }
   function net() { f = c = 0; pinta(); }
   function numero(n) {

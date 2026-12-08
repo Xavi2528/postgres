@@ -1,6 +1,8 @@
 <?php
 // 2.594 (08/12/2026, l'usuari, dibuix: «trabajamos con el menú central, al abrir menús esta pantalla se llena»): MENÚ PER FRANGES, en proves.
 // Franja → carpeta → opció, i cada una amb el seu número («un acceso de teclado abreviado»; 2.595: «con ctrl i números»): Ctrl + 1-2-1 = Vendes › Albarà › Albarans de Venda.
+// 2.597 (l'usuari: «cuando estemos en submenús, todo en medio con menús más grandes»): en obrir una franja o una carpeta només es veu aquell submenú, al mig,
+//   amb les icones grosses i, a la cantonada, quantes pantalles queden fins al programa (carpeta = 2, opció = 1).
 // Esc, a qualsevol pantalla, torna al menú general; al menú general, Esc = sortir del programa (assets/franges.js i erp.js).
 // Es tria amb el botó de la capçalera (galeta erp_disseny = franges). Els altres menús no es toquen.
 declare(strict_types=1);
@@ -47,6 +49,22 @@ const FRANGES = [
         'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php']],
 ];
 
+// 2.597: la icona gran de cada opció als submenús (ICONES_F o ICONOS d'inc/menu.php), per pàgina. La que no hi és: 'llistat'.
+const FRANGES_ICONES = [
+    'comanda.php' => 'compra', 'generar_com.php' => 'calendari', 'previsio.php' => 'estadistica', 'plantilles.php' => 'viatge', 'albara.php' => 'albara', 'generar.php' => 'copiar', 'ordre.php' => 'proveidors', 'nit.php' => 'imprimir',
+    'factura.php' => 'factura', 'generar_fac.php' => 'copiar', 'cobrament.php' => 'cobrament', 'botigues.php' => 'tresoreria', 'botiga.php' => 'clients', 'pantalles.php' => 'pantalla', 'imatges.php' => 'obrir', 'prevbotigues.php' => 'com_pend',
+    'encarrecs.php' => 'calendari', 'encarrecs_display.php' => 'pantalla', 'botiga_web.php' => 'ftp', 'cobbotigues.php' => 'cobrament', 'tresoreria.php' => 'euro', 'missatges.php' => 'email', 'presencia.php' => 'treb_actius',
+    'informes_vendes.php?inf=pres' => 'treb_actius', 'informes_vendes.php' => 'estadistica', 'compra.php' => 'compra', 'compra.php?t=alb' => 'albara', 'compra.php?t=fac' => 'factura', 'incidencies.php' => 'incid_treb',
+    'produccio.php' => 'article', 'produccio.php?m=rep' => 'proveidors', 'fabricacio.php' => 'article', 'fabricacio.php?m=inc' => 'incid_treb', 'fabricacio.php?m=car' => 'proveidors', 'repart.php' => 'proveidors',
+    'formula.php' => 'article', 'formula_est.php' => 'estadistica', 'formula_despeses.php' => 'euro', 'formula_grups.php' => 'obrir', 'mesures.php' => 'eines', 'etiquetes.php' => 'etiqueta', 'materia.php' => 'article', 'inventari.php' => 'albara',
+    'estoc.php' => 'estadistica', 'lots.php' => 'qr', 'appcc.php' => 'ok', 'apunts.php' => 'apunt', 'predefinits.php' => 'apunt', 'predefinits.php?llistat=1' => 'llistat', 'utilapunts.php' => 'eines', 'diari.php' => 'llibre_jornada',
+    'comptes.php' => 'major', 'subcomptes.php' => 'major', 'doccompta.php' => 'copiar', 'extracte.php' => 'cobrament', 'informes.php' => 'tresoreria', 'analitica.php' => 'estadistica', 'tancament.php' => 'clau_term', 'cobpag.php' => 'cobrament',
+    'recollides.php' => 'euro', 'llibreiva.php' => 'llibre_jornada', 'modmajor.php' => 'major', 'conceptes.php' => 'concepte_jornada', 'resum.php' => 'estadistica', 'costos.php' => 'estadistica', 'infanu.php' => 'estadistica', 'vendev.php' => 'estadistica',
+    'compranu.php' => 'estadistica', 'setmana.php' => 'calendari', 'articles.php' => 'article', 'clients.php' => 'clients', 'proveidors.php' => 'proveidors', 'treballadors.php' => 'treb_actius', 'fitxes_tpv.php' => 'eines', 'empresa.php' => 'tresoreria',
+    'actius.php' => 'treb_actius', 'registre.php' => 'llibre_jornada', 'terminal.php' => 'pantalla', 'terminal.php?codiinst=1' => 'pc_nou', 'impressores.php' => 'imprimir', 'formats.php' => 'imprimir', 'menus_imp.php' => 'imprimir',
+    'facwin.php' => 'refrescar', 'tpvwin.php' => 'ftp', 'pdfs.php' => 'pdf', 'espai.php' => 'eines',
+];
+
 /** Totes les opcions fetes dels menús de l'empresa: pàgina => text (la primera vegada que surt). Sense «Sortir» (és l'Esc). */
 function franges_pagines(array $ops, array &$pg): void {
     foreach ($ops as $o) {
@@ -72,21 +90,22 @@ function franges_menu(): void {
     $k = fn(int $n): string => '<kbd>' . ($n <= 9 ? $n : '·') . '</kbd>';
     $carp = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 6h7l2 2h11v12H2z" fill="#f3cf7a" stroke="#8a5a1f" stroke-width="1.3" stroke-linejoin="round"/></svg>';
     echo '<link rel="stylesheet" href="assets/franges.css?v=' . rawurlencode(ERP_VERSION) . '"><nav class="frmenu" id="frmenu" aria-label="' . h(t('Menú general')) . '">';
+    $q = fn(int $n): string => '<small class="frq">' . $n . ' ' . h(t($n === 1 ? 'pantalla' : 'pantalles')) . '</small>';
     $i = 0;
     foreach (franges() as $franja => $carpetes) {
         $i++; $j = 0; $caps = ''; $cos = '';
         foreach ($carpetes as $carpeta => $ops) {
             $j++; $n = 0;
-            $caps .= '<button type="button" class="frc" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $carp . '<span>' . h(t($carpeta)) . '</span></button>';
+            $caps .= '<button type="button" class="frc" data-c="' . $j . '" aria-expanded="false">' . $k($j) . $q(2) . $carp . '<span>' . h(t($carpeta)) . '</span></button>';
             $cos .= '<div class="frops" data-c="' . $j . '" hidden>';
             foreach ($ops as [$txt, $p]) {
-                $n++;
-                $cos .= pot_entrar($p) ? '<a class="fro" data-o="' . $n . '" href="' . h($p) . '">' . $k($n) . '<span>' . h(t($txt)) . '</span></a>'
-                                       : '<span class="fro off" data-o="' . $n . '" title="' . h(t('Sense permís')) . '">' . $k($n) . '<span>' . h(t($txt)) . '</span></span>';
+                $n++; $ic = $q(1) . icona_f(FRANGES_ICONES[$p] ?? FRANGES_ICONES[(string)strtok($p, '?')] ?? 'llistat', 48);
+                $cos .= pot_entrar($p) ? '<a class="fro" data-o="' . $n . '" href="' . h($p) . '">' . $k($n) . $ic . '<span>' . h(t($txt)) . '</span></a>'
+                                       : '<span class="fro off" data-o="' . $n . '" title="' . h(t('Sense permís')) . '">' . $k($n) . $ic . '<span>' . h(t($txt)) . '</span></span>';
             }
             $cos .= '</div>';
         }
-        echo '<section class="fr" data-f="' . $i . '"><button type="button" class="frnom">' . $k($i) . '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="ico">' . (ICONES_MENU[$franja === 'Botigues' ? 'Botigues Caixa' : $franja] ?? ICONOS[['Compres' => 'compra', 'Estadística' => 'estadistica'][$franja] ?? ''] ?? '') . '</svg><span>' . h(t($franja)) . '</span></button><div class="frcar">' . $caps . '</div>' . $cos . '</section>';
+        echo '<section class="fr" data-f="' . $i . '"><button type="button" class="frnom">' . $k($i) . '<b class="frtor" title="' . h(t('Tornar')) . '">←</b><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="ico">' . (ICONES_MENU[$franja === 'Botigues' ? 'Botigues Caixa' : $franja] ?? ICONOS[['Compres' => 'compra', 'Estadística' => 'estadistica'][$franja] ?? ''] ?? '') . '</svg><span>' . h(t($franja)) . '</span><span class="frruta"></span></button><div class="frcar">' . $caps . '</div>' . $cos . '</section>';
     }
     echo '<div class="fr buida" aria-hidden="true"></div></nav>'   // 2.595 (l'usuari): una franja buida de reserva, i fora la línia de tecles de sota
        . '<script src="assets/franges.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';

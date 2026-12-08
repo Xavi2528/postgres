@@ -24,6 +24,24 @@ main > .benvinguda{flex:none}
 .fro{background:#fff;border:2px solid var(--v);border-radius:22px;padding:5px 14px 5px 10px;min-height:42px;box-sizing:border-box;font-size:clamp(16px,min(2.6vh,1.35vw),26px);line-height:1.15}
 a.fro:hover,a.fro:focus-visible{background:var(--c)}
 .fro.off{color:#8d867a;border-color:#cfc8bb;background:#f3f0ea;cursor:default}
+/* 2.597 (l'usuari: «en submenús todo en medio con menús más grandes»): només el submenú obert, rajoles grosses al mig; .frq = pantalles que queden */
+.frq,.frtor,.frc svg + svg,.frmenu:not(.sub) .frruta{display:none}
+main:has(> .frmenu.sub) > .benvinguda{display:none}
+.frmenu.sub{margin-top:0}
+.frmenu.sub .fr:not(.on){display:none}
+.frmenu.sub .fr.on{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-items:stretch;align-content:stretch;background:color-mix(in srgb,var(--c) 18%,#fff);border:0}
+.frmenu.sub .frnom{justify-content:center;gap:12px;padding:8px 12px;font-size:clamp(22px,min(5vh,2.4vw),46px);background:color-mix(in srgb,var(--c) 55%,#fff)}
+.frmenu.sub .frnom kbd{display:none}.frmenu.sub .frtor{display:inline}
+.frmenu.sub .frcar,.frmenu.sub .frops:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;align-content:center;align-items:stretch;gap:clamp(10px,2.4vh,26px) clamp(10px,1.3vw,24px);padding:12px}
+.frmenu.sub.car .frcar{display:none}
+.frmenu.sub .frc,.frmenu.sub .fro{position:relative;flex-direction:column;justify-content:center;gap:clamp(4px,1.4vh,14px);box-sizing:border-box;width:clamp(150px,17.4vw,360px);min-height:clamp(140px,35vh,330px);padding:34px 10px 12px;background:#fff;border:3px solid var(--v);border-radius:26px;text-align:center;font-size:clamp(17px,min(3.7vh,1.6vw),32px);font-weight:700;line-height:1.15;box-shadow:none}
+.frmenu.sub .frc{background:var(--c)}
+.frmenu.sub .frc:hover,.frmenu.sub a.fro:hover,.frmenu.sub a.fro:focus-visible{background:color-mix(in srgb,var(--c) 55%,#fff)}
+.frmenu.sub .frc svg,.frmenu.sub .fro svg{width:clamp(52px,min(14vh,6.4vw),130px);height:clamp(52px,min(14vh,6.4vw),130px);flex:none}
+.frmenu.sub .frc kbd,.frmenu.sub .fro kbd{position:absolute;top:8px;left:10px}
+.frmenu.sub .frq{display:block;position:absolute;top:9px;right:12px;font-size:clamp(13px,min(2.2vh,1vw),19px);font-weight:700;color:#000}
+.frmenu.sub .fro.off{color:#6d675c;border-color:#cfc8bb;background:#f3f0ea}.frmenu.sub .fro.off svg{opacity:.4}
+.frmenu.sub .frc > span,.frmenu.sub .fro > span{max-width:100%;overflow-wrap:break-word}
 .frbar .sp{flex:1}
 .frbar small{font-size:13px;color:#000}
 .benvinguda ~ .frmenu{margin-top:10px}
@@ -33,4 +51,4 @@ body.franges.obert .frbar{display:none}
 header.titol .fresc{display:none;background:#fff;color:#000;border:1px solid #bdb4a2;padding:2px 10px;font-weight:700;margin-right:6px;white-space:nowrap}
 body.franges.obert header.titol .fresc{display:inline-block}
 body.franges.obert header.titol .bdisseny{display:none}
-@media (max-width:700px){.fr{grid-template-columns:1fr}.frnom{padding:10px 12px 2px}.frcar{padding-left:12px}.frops{grid-template-columns:1fr}}
+@media (max-width:700px){.fr{grid-template-columns:1fr}.frnom{padding:10px 12px 2px}.frcar{padding-left:12px}.frops{grid-template-columns:1fr}.frmenu.sub .frc,.frmenu.sub .fro{width:calc(50% - 8px);min-height:130px}}
