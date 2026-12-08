@@ -442,7 +442,10 @@ if ($a === 'feina_viva' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 function feina_viva(string $B, array $v, int $z = 0, int $doc = 0, int $viu = 0): array {
     $s = fn($k) => is_string($v[$k] ?? null) ? $v[$k] : '';
-    return tb_com_viva($B, (int)($_SESSION['tienda_cod'] ?? 0), $s('lot'), array_slice(is_array($v['ls'] ?? null) ? $v['ls'] : [], 0, 200), $s('taula'), $s('de'), $z, $doc, $viu, $s('nom'));
+    $r = tb_com_viva($B, (int)($_SESSION['tienda_cod'] ?? 0), $s('lot'), array_slice(is_array($v['ls'] ?? null) ? $v['ls'] : [], 0, 200), $s('taula'), $s('de'), $z, $doc, $viu, $s('nom'));
+    // 4.39: cobrament parcial: el que ja era a la tauleta agafa el número del tiquet que es cobra
+    if ($doc > 0 && !$viu) foreach (array_slice(is_array($v['ant'] ?? null) ? $v['ant'] : [], 0, 20) as $l) if (is_string($l) && preg_match('/^[0-9a-f]{12}$/', $l)) ex("UPDATE {$B}treball_com SET z = ?, doc = ?, viu = 0 WHERE lot = ? AND tie = ? AND doc = 0", [$z, $doc, $l, (int)($_SESSION['tienda_cod'] ?? 0)]);
+    return $r;
 }
 /** El que hi ha en un tiquet aparcat: [article => quantitat]. */
 function parking_quant(int $z, int $doc): array { $o = []; foreach (q('SELECT tpv_art a, SUM(tpv_can) n FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? GROUP BY tpv_art', [$z, $doc]) as $r) $o[(int)$r['a']] = (float)$r['n']; return $o; }
@@ -502,7 +505,7 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     $qa = []; $na = []; foreach ($ls as $x) { $ka = (int)$x[0]['art_cod']; $qa[$ka] = round(($qa[$ka] ?? 0) + $x[1], 3); $na[$ka] = trim((string)$x[0]['art_des']); }
                     $env = tb_com_aparca($B, $tie, $z, $doc, !empty($in['reemplaza']['doc']) ? [(int)($in['reemplaza']['z'] ?? 0), (int)$in['reemplaza']['doc']] : null, $qa, $na,
                         $fei, (string)($in['taula'] ?? ''), trim((string)$caj['g_des']), !empty($in['parcial']));
-                    if ($viv && feina_viva($B, $viv, $z, $doc, empty($in['parcial']) ? 1 : 0)['no']) $feErr = 1;
+                    if ($viv && (empty($in['parcial']) ? feina_viva($B, $viv, $z, $doc, 1) : feina_viva($B, $viv))['no']) $feErr = 1;
                 }
                 if ($env < count($fei)) $feErr = 1;   // 4.34: alguna línia no té cap aparell que la rebi
             } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina: ' . $e->getMessage()); }
@@ -1038,7 +1041,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($lineas as $k => $x) { $ka = (int)$x[0]['art_cod']; $pk = is_array($in['prep'][$k] ?? null) ? $in['prep'][$k] : []; $lsF[] = ['art' => $ka, 'can' => $x[1], 'nota' => is_string($pk['n'] ?? null) ? $pk['n'] : '']; $noF[$ka] = trim((string)$x[0]['art_des']); $jaC[$ka] = ($jaC[$ka] ?? 0) + max(0.0, (float)($pk['ja'] ?? 0)); }
                 if ($envF = tb_com_auto($B, $tieF, $lsF, $jaC)) tb_com_cobrat($B, $tieF, $z, $doc, $envF, $noF, $park ? tb_com_tiquet($B, $tieF, $park['z'], $park['doc'])['taula'] : '', $nom);
             } } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina cobrar: ' . $e->getMessage()); } }
-            if ($park && ($B = feina_base()) !== '') tb_com_tanca($B, (int)($_SESSION['tienda_cod'] ?? 0), $park['z'], $park['doc'], false);   // 4.33: el que falta per preparar es queda a la llista
+            if ($park && ($B = feina_base()) !== '') tb_com_tanca($B, (int)($_SESSION['tienda_cod'] ?? 0), $park['z'], $park['doc'], false, $z, $doc);   // 4.33: el que falta per preparar es queda a la llista
             prepfab_venda(array_map(fn($l) => (int)$l[0]['art_cod'], $lineas), $z, $fec);   // 4.35: la fabricació del dia de la botiga (cafès, entrepans...)
             json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev ? round(-$tot, 2) : 0, 'feErr' => $feErr]);
         } catch (PDOException $e) {

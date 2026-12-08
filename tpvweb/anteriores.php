@@ -11,7 +11,12 @@ if ($ajax) {
     $doc = (int)($_GET['doc'] ?? 0);
     $c = q1('SELECT tpv_doc, tpv_cli, tpv_fec, tpv_hor, tpv_cai, tpv_nom, tpv_tot, tpv_efe, tpv_can, tpv_cob FROM t21cab WHERE tpv_z = ? AND tpv_doc = ?', [$z, $doc]);
     if (!$c) json_out(['error' => 'Aquest tiquet no és de la Z oberta.'], 404);
-    if ($_GET['f'] === 'lin') json_out(['ok' => 1, 'ls' => q('SELECT tpv_des d, tpv_can c, tpv_pre p, tpv_imp i FROM t21lin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $doc])]);
+    if ($_GET['f'] === 'lin') {
+        $ls = q('SELECT tpv_art a, tpv_des d, tpv_can c, tpv_pre p, tpv_imp i FROM t21lin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $doc]); $pr = ['nom' => '', 'taula' => '', 'arts' => []];
+        // 4.39 (l'usuari: «la línea de cafetería o cocina en color diferente»): què s'ha preparat, on, com i per a qui
+        try { if (($B = feina_base()) !== '') $pr = tb_com_detall($B, (int)($_SESSION['tienda_cod'] ?? 0), $z, $doc, (string)$c['tpv_fec'], array_map('intval', array_column($ls, 'a'))); } catch (Throwable $e) { error_log('tpvweb anteriores prep: ' . $e->getMessage()); }
+        json_out(['ok' => 1, 'ls' => $ls, 'nom' => $pr['nom'], 'taula' => $pr['taula'], 'arts' => (object)$pr['arts']]);
+    }
     if ($_GET['f'] === 'cli' && $_SERVER['REQUEST_METHOD'] === 'POST') {         // CLIENT: canvia el client al tiquet, a les línies i al crèdit si en té
         csrf_check();
         $in = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -73,6 +78,7 @@ head('Tiquets anteriors', 'funciones.php', true, true);
 .ant td{padding:8px 6px;border-bottom:1px solid #e3dcc0;font-size:16px}
 .ant .n{text-align:right;font-variant-numeric:tabular-nums}
 .ant #tics tr{cursor:pointer}.ant #tics tr.on td{background:#d96c00;color:#fff}
+.ant #lins tr.pr td{background:var(--c);color:#000}
 .ant .cap{padding:6px 8px;background:#fff;border-bottom:1px solid #ddd;font-size:15px}
 .ant .det{display:flex;flex-direction:column;border:1px solid #bbb;background:#fff;min-height:0}
 .ant .det .ll{flex:1;border:0}
@@ -121,8 +127,10 @@ head('Tiquets anteriors', 'funciones.php', true, true);
     var n = ++req;
     fetch('anteriores.php?f=lin&doc=' + t.d).then(function (r) { return r.json(); }).then(function (j) {
       if (n !== req) return;
+      if (!j.error && (j.nom || j.taula)) $('cap').innerHTML = cap(t) + '<br>' + (j.nom ? '👤 <b>' + esc(j.nom) + '</b> ' : '') + (j.taula ? '🍽 Mesa <b>' + esc(j.taula) + '</b>' : '');
       $('lins').innerHTML = j.error ? '<tr><td colspan="4">' + esc(j.error) + '</td></tr>' : j.ls.map(function (l) {
-        return '<tr><td>' + esc(l.d) + '</td><td class="n">' + (+l.c).toLocaleString('es-ES', {maximumFractionDigits: 3}) + '</td><td class="n">' + eu(l.p) + '</td><td class="n">' + eu(l.i) + '</td></tr>';
+        var x = j.arts[l.a];
+        return '<tr' + (x ? ' class="pr" style="--c:' + x.col + '"' : '') + '><td>' + esc(l.d) + (x ? '<br><small><b>' + esc(x.p) + '</b>' + (x.f === 1 ? ' ✔ hecho' : x.f === 0 ? ' ⏳ por hacer' : '') + (x.n.length ? ' · ✎ ' + esc(x.n.join(' / ')) : '') + '</small>' : '') + '</td><td class="n">' + (+l.c).toLocaleString('es-ES', {maximumFractionDigits: 3}) + '</td><td class="n">' + eu(l.p) + '</td><td class="n">' + eu(l.i) + '</td></tr>';
       }).join('');
     }).catch(function () { if (n === req) $('lins').innerHTML = '<tr><td colspan="4">Sense connexió amb el servidor.</td></tr>'; });
   }

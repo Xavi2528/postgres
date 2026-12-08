@@ -97,6 +97,8 @@ function tb_com_actiu(string $B, int $tie): bool {
 }
 /** Els llocs de preparació: [codi => nom]. */
 function tb_prep(string $B = ''): array { $o = []; foreach (q("SELECT g_cod, g_des FROM {$B}gprep ORDER BY g_cod") as $r) $o[(int)$r['g_cod']] = trim((string)$r['g_des']); return $o; }
+/** 2.618 (l'usuari: «la línea de cafetería o cocina en color diferente»): el color de cada lloc de preparació (clar, amb la lletra negra). */
+function tb_color(int $pos): string { return $pos > 0 ? ['#ffd9a0', '#bfe0fb', '#d3ecc2', '#e6d2f5', '#fbd0dc'][($pos - 1) % 5] : ''; }   // 1 cafeteria taronja, 2 cuina blau
 /** «1,2» → [1, 2] */
 function tb_pos($s): array { return array_values(array_unique(array_filter(array_map('intval', explode(',', (string)$s))))); }
 /** Els llocs de preparació que té la botiga = els que rep algun dels seus aparells. */
@@ -163,7 +165,7 @@ function tb_com_tiquet(string $B, int $tie, int $z, int $doc): array {
  *  $env = línies per preparar [['art','can','nota','pos' => lloc de preparació]]. $parcial: el que falta s'ha cobrat (no s'anul·la). */
 function tb_com_aparca(string $B, int $tie, int $z, int $doc, ?array $vell, array $ls, array $noms, array $env, string $taula, string $caixer, bool $parcial): int {
     tb_taules($B); $ara = date('Y-m-d H:i:s'); $taula = mb_substr(trim($taula), 0, 12);
-    if (!$vell || $vell !== [$z, $doc]) ex("UPDATE {$B}treball_com SET viu = 0 WHERE tie = ? AND z = ? AND doc = ? AND viu = 1", [$tie, $z, $doc]);   // el número es torna a fer servir
+    if (!$vell || $vell !== [$z, $doc]) ex("UPDATE {$B}treball_com SET viu = 0, z = 0, doc = 0 WHERE tie = ? AND z = ? AND doc = ? AND viu = 1", [$tie, $z, $doc]);   // el número es torna a fer servir
     if ($vell) {
         ex("UPDATE {$B}treball_com SET z = ?, doc = ? WHERE tie = ? AND z = ? AND doc = ? AND viu = 1", [$z, $doc, $tie, $vell[0], $vell[1]]);
         // el que ja s'havia enviat i ja no és al tiquet: anul·lat si encara no s'havia començat; si s'ha cobrat a part, només es descompta
@@ -211,11 +213,24 @@ function tb_com_cobrat(string $B, int $tie, int $z, int $doc, array $env, array 
     foreach ($env as $l) ex("INSERT INTO {$B}treball_com (tie, z, doc, viu, lot, taula, art, des, can, nota, caixer, creat, pos) VALUES (?,?,?,0,?,?,?,?,?,?,?,?,?)",
         [$tie, $z, $doc, $lot, $taula !== '' ? mb_substr($taula, 0, 12) : null, $l['art'], mb_substr((string)($noms[$l['art']] ?? ''), 0, 40), $l['can'], mb_substr(trim($l['nota']), 0, 160) ?: null, mb_substr($caixer, 0, 40), $ara, $l['pos']]);
 }
+/** 2.618: què es va preparar d'un tiquet cobrat, per a la pantalla Tiquets anteriors de la Caixa: ['nom', 'taula', 'arts' => [article => ['p' => lloc, 'col', 'n' => condicions, 'f' => tot fet]]].
+ *  Els articles que no hi van arribar a sortir (sense connexió, encàrrec) també tenen el color del seu lloc. */
+function tb_com_detall(string $B, int $tie, int $z, int $doc, string $fec, array $ids): array {
+    tb_taules($B); $np = tb_prep($B); $o = ['nom' => '', 'taula' => '', 'arts' => []];
+    foreach (q("SELECT * FROM {$B}treball_com WHERE tie = ? AND z = ? AND doc = ? AND viu = 0 AND estat <> 'A' AND creat >= ? ORDER BY id", [$tie, $z, $doc, date('Y-m-d', strtotime($fec . ' -1 day'))]) as $r) {
+        $o['nom'] = (string)$r['nom'] ?: $o['nom']; $o['taula'] = (string)$r['taula'] ?: $o['taula']; $a = (int)$r['art'];
+        $x = $o['arts'][$a] ?? ['p' => $np[(int)$r['pos']] ?? '', 'col' => tb_color((int)$r['pos']), 'n' => [], 'f' => 1];
+        if ((string)$r['nota'] !== '') $x['n'][] = (float)$r['can'] . ' ' . $r['nota']; if ($r['estat'] !== 'F') $x['f'] = 0; $o['arts'][$a] = $x;
+    }
+    if ($ids) foreach (q("SELECT art_cod, art_prep FROM {$B}articles WHERE art_prep > 0 AND art_cod IN (" . implode(',', array_map('intval', $ids)) . ')') as $r)
+        if (isset($np[(int)$r['art_prep']])) $o['arts'][(int)$r['art_cod']] ??= ['p' => $np[(int)$r['art_prep']], 'col' => tb_color((int)$r['art_prep']), 'n' => [], 'f' => -1];
+    return $o;
+}
 /** El tiquet aparcat s'ha cobrat (el que falta per preparar continua) o s'ha eliminat ($anula: el que no s'havia començat s'anul·la). Mai no para la Caixa. */
-function tb_com_tanca(string $B, int $tie, int $z, int $doc, bool $anula): void {
+function tb_com_tanca(string $B, int $tie, int $z, int $doc, bool $anula, int $nz = 0, int $nd = 0): void {   // $nz/$nd (2.618) = el tiquet cobrat: el número d'aparcat ja no val
     try {
         if ($anula) ex("UPDATE {$B}treball_com SET estat = 'A', fi = ? WHERE tie = ? AND z = ? AND doc = ? AND viu = 1 AND estat = 'P'", [date('Y-m-d H:i:s'), $tie, $z, $doc]);
-        ex("UPDATE {$B}treball_com SET viu = 0 WHERE tie = ? AND z = ? AND doc = ? AND viu = 1", [$tie, $z, $doc]);
+        ex("UPDATE {$B}treball_com SET viu = 0, z = ?, doc = ? WHERE tie = ? AND z = ? AND doc = ? AND viu = 1", [$nz, $nd, $tie, $z, $doc]);
     } catch (Throwable $e) {}   // la taula encara no hi és: ningú no en fa servir
 }
 /** Les comandes per a l'aparell del lloc $lloc (0 = totes les botigues): les que falten, per ordre d'arribada, i les acabades o anul·lades fa poc.
@@ -240,13 +255,22 @@ function tb_com_llista(int $lloc, array $pos = []): array {
 }
 /** 2.616 (l'usuari: «una icona a dalt, tiquets anteriors, i veure com una llista»): les comandes d'avui que ja no tenen res per fer, l'última acabada primer. */
 function tb_com_anteriors(int $lloc, array $pos = []): array {
-    tb_taules(); $w = ($lloc ? ' AND tie = ' . $lloc : '') . ($pos ? ' AND (pos IS NULL OR pos IN (' . implode(',', array_map('intval', $pos)) . '))' : ''); $o = [];
+    tb_taules(); $w = ($lloc ? ' AND tie = ' . $lloc : '') . ($pos ? ' AND (pos IS NULL OR pos IN (' . implode(',', array_map('intval', $pos)) . '))' : ''); $o = []; $np = tb_prep();
     foreach (q("SELECT * FROM treball_com WHERE creat >= ?$w ORDER BY id", [date('Y-m-d 00:00:00')]) as $r) {
-        $k = (string)$r['lot']; $o[$k] ??= ['nom' => (string)($r['nom'] ?? ''), 'taula' => (string)$r['taula'], 'tic' => (int)$r['doc'], 'tie' => (int)$r['tie'], 'h' => substr((string)$r['creat'], 11, 5), 'obert' => 0, 'fi' => '', 'ls' => []];
+        $k = (string)$r['lot']; $o[$k] ??= ['nom' => (string)($r['nom'] ?? ''), 'taula' => (string)$r['taula'], 'tic' => (int)$r['doc'], 'z' => (int)$r['z'], 'viu' => (int)$r['viu'], 'tie' => (int)$r['tie'], 'h' => substr((string)$r['creat'], 11, 5), 'obert' => 0, 'fi' => '', 'arts' => [], 'ls' => []];
         if (in_array($r['estat'], ['P', 'E'], true)) $o[$k]['obert'] = 1;
         $o[$k]['fi'] = max($o[$k]['fi'], (string)$r['fi']);
-        $o[$k]['ls'][] = ['id' => (int)$r['id'], 'can' => (float)$r['can'], 'd' => trim((string)$r['des']), 'nota' => (string)$r['nota'], 'e' => (string)$r['estat']];
+        $o[$k]['ls'][] = ['id' => (int)$r['id'], 'can' => (float)$r['can'], 'd' => trim((string)$r['des']), 'nota' => (string)$r['nota'], 'e' => (string)$r['estat'], 'p' => $np[(int)$r['pos']] ?? '', 'col' => tb_color((int)$r['pos'])];
+        if ($r['estat'] !== 'A') $o[$k]['arts'][(int)$r['art']] = 1;
     }
-    $o = array_values(array_filter($o, fn($c) => !$c['obert'])); usort($o, fn($a, $b) => strcmp($b['fi'], $a['fi']));
-    return array_map(fn($c) => ['fi' => substr($c['fi'], 11, 5)] + $c, array_slice($o, 0, 300));
+    $o = array_values(array_filter($o, fn($c) => !$c['obert'])); usort($o, fn($a, $b) => strcmp($b['fi'], $a['fi'])); $o = array_slice($o, 0, 300);
+    // 2.618 (l'usuari: «los tickets anteriores tendrían que salir de la ficha de tickets anteriores»): el tiquet sencer de la Caixa; el que no es prepara aquí, a sota
+    $per = []; foreach ($o as $i => $c) if ($c['tic'] > 0 && !$c['viu']) $per[$c['tie'] . '|' . $c['z'] . '|' . $c['tic']][] = $i;
+    if ($per) { try {
+        foreach (q('SELECT l.tienda, l.tpv_z, l.tpv_doc, l.tpv_art, l.tpv_des, l.tpv_can, a.art_prep FROM t21lin l LEFT JOIN articles a ON a.art_cod = l.tpv_art WHERE l.tpv_fec >= ?' . ($lloc ? ' AND l.tienda = ' . $lloc : '')
+            . ' AND l.tpv_doc IN (' . implode(',', array_unique(array_column($o, 'tic'))) . ') ORDER BY l.tpv_doc, l.tpv_num', [date('Y-m-d')]) as $r)
+            if ($ii = $per[(int)$r['tienda'] . '|' . (int)$r['tpv_z'] . '|' . (int)$r['tpv_doc']] ?? null) { $i = $ii[0]; foreach ($ii as $x) if (isset($o[$x]['arts'][(int)$r['tpv_art']])) continue 2;
+                $p = (int)$r['art_prep']; $o[$i]['ls'][] = ['id' => 0, 'can' => (float)$r['tpv_can'], 'd' => trim((string)$r['tpv_des']), 'nota' => '', 'e' => '', 'p' => $np[$p] ?? '', 'col' => isset($np[$p]) ? tb_color($p) : '']; }
+    } catch (Throwable $e) { error_log('tb_com_anteriors: ' . $e->getMessage()); } }   // sense els tiquets de la Caixa, surt només el que s'ha preparat
+    return array_map(function ($c) { unset($c['arts'], $c['viu'], $c['z']); $c['fi'] = substr($c['fi'], 11, 5); return $c; }, $o);
 }

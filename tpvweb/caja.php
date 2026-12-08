@@ -1038,7 +1038,7 @@ $('parcOk').onclick = async () => {
     if (j.error) { $('parcErr').textContent = j.error; return; }
     parkRef = null; refrescaParking(); toast('Lo restante queda aparcado (nº ' + j.doc + ', ' + es(j.total) + ' €)');
   }
-  if (no.length) { lines = junta(si); lines.forEach(l => { delete l.fe; }); if (viva) feDeixa(); }
+  if (no.length) { lines = junta(si); lines.forEach(l => { delete l.fe; }); if (viva) { const a = viva.ant.concat(viva.lot), n = FL.nom; feDeixa(); FL.ant = a; FL.nom = n; FL.nomD = !!n; } }
   if (viva) lines.forEach(l => { l.ja = l.can; });
   else if (no.length) { no.forEach(u => { jaQ[u.l.art] = (+jaQ[u.l.art] || 0) - u.can; }); lines.forEach(l => { const d = Math.min(l.can, Math.max(0, +jaQ[l.art] || 0)); l.ja = d; jaQ[l.art] = (+jaQ[l.art] || 0) - d; }); }
   sel = lines.length - 1; buf = ''; pintaTicket(); shut('mParc');
@@ -1922,7 +1922,7 @@ async function aparca(mes) {
 // FEI = llocs, condicions i articles que es preparen. l.fe = les parts d'una línia (2 cafès, un amb sacarina), cadascuna amb el seu número k.
 // FL = el que hi ha a la tauleta d'aquest tiquet. Cada mig segon es mira si ha canviat (feMira) i s'envia sencer: el servidor només toca el que és diferent
 let parkOc = false, parkEnv = null, FE = null, FEI = null, feK = 0, feVell = '';
-const feNet = () => ({lot: '', nom: '', nomD: false, taula: '', sig: '', prev: '', env: false, oc: null, esp: 0, tard: new Set()});
+const feNet = () => ({ant: [], lot: '', nom: '', nomD: false, taula: '', sig: '', prev: '', env: false, oc: null, esp: 0, tard: new Set()});
 let FL = feNet(); try { feVell = sessionStorage.getItem('tpv_felot') || ''; } catch (e) {}
 const feNota = l => l.te.concat(l.txt.replace(/\s+/g, ' ').trim() || []).join(', '), feCond = p => FE.cond.filter(c => !c.p || c.p === p).map(c => c.t);
 const feMil = n => Math.round(n * 1000) / 1000;
@@ -1949,7 +1949,7 @@ function feEtq(l) {   // sota el nom de l'article: on s'ha demanat i amb quines 
   if (!FEI || !l.fe || !l.fe.length) return '';
   return l.fe.map(x => { const p = FEI.llocs.find(y => y.c === x.pos), n = p ? feNota(x) : ''; return '<br><small style="font-weight:700;background:' + (x.pos < 0 ? '#ffd3d6' : '#fff2a8') + ';border-radius:4px;padding:0 5px">' + (l.fe.length > 1 ? String(x.can).replace('.', ',') + ' ' : '') + '➜ ' + (p ? esc(p.n) : (x.pos < 0 ? '¿Dónde se prepara?' : 'No enviar')) + (n ? ' ✎ ' + esc(n) : '') + '</small>'; }).join('');
 }
-const feCos = () => ({lot: FL.lot || (FL.lot = nouUuid().replace(/-/g, '').slice(0, 12)), taula: FL.taula, nom: FL.nom, de: cajero ? cajero.n : '', ls: fePors().filter(x => x.pos > 0).map(x => ({k: x.k, art: x.art, can: x.can, pos: x.pos, nota: feNota(x)}))});
+const feCos = () => ({lot: FL.lot || (FL.lot = nouUuid().replace(/-/g, '').slice(0, 12)), ant: FL.ant, taula: FL.taula, nom: FL.nom, de: cajero ? cajero.n : '', ls: fePors().filter(x => x.pos > 0).map(x => ({k: x.k, art: x.art, can: x.can, pos: x.pos, nota: feNota(x)}))});
 const feSig = c => JSON.stringify([c.ls, c.taula, c.nom]);
 async function feMira() {
   if (!D || !FEI || FL.oc) return;
