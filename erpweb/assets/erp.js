@@ -1147,3 +1147,50 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicia); else inicia();
 })();
+
+// ---- 2.599 (l'usuari: «en las pantallas que ocupamos 1/3 de pantalla haz la letra más grande; si ocupas 1/4, como en previsión / copia») ----
+//      En obrir la pantalla es mesura quant ocupa el contingut: fins a 1/4, tan gran com Generar Previsió (erp.css, form.generar); fins a 1/3, entremig.
+//      Només les pantalles de filtres dels llistats (data-llistat) i les petites de PAG; mai fitxes, documents ni pantalles que s'omplen soles.
+//      No fa mai sortir barres de desplaçament: si no hi cap, es fa menys gran. Si després el contingut creix, torna enrere.
+(function () {
+  'use strict';
+  var PAG = /\/(artcopi|pdfs|generar_fac|inventari|exportar|formats|incidencies)\.php$/;
+  function inicia() {
+    var C = document.querySelector('.finestra > .fcos'); if (!C || !document.body.classList.contains('dins') || innerWidth < 700) return;
+    if (!C.querySelector('form[data-llistat]') && !PAG.test(location.pathname)) return;
+    if (!window.CSS || !CSS.supports('zoom', '1.5')) return;
+    var z = 1;
+    // el rectangle que ocupa el que es veu (textos i caselles), sense els marges buits dels requadres
+    function caixa() {
+      var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9, w = document.createTreeWalker(C, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+        return n.nodeType === 1 && /^(DIALOG|SCRIPT|STYLE|OPTION|TEMPLATE)$/.test(n.tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } }), n, r = document.createRange();
+      while ((n = w.nextNode())) {
+        var rs;
+        if (n.nodeType === 3) { if (!n.data.trim()) continue; r.selectNodeContents(n); rs = r.getClientRects(); }
+        else if (/^(INPUT|SELECT|TEXTAREA|BUTTON|IMG|svg)$/.test(n.tagName) && !n.classList.contains('dtamagat')) rs = n.getClientRects();
+        else continue;
+        for (var i = 0; i < rs.length; i++) { var b = rs[i]; if (b.width < 2 || b.height < 2) continue; x1 = Math.min(x1, b.left); y1 = Math.min(y1, b.top); x2 = Math.max(x2, b.right); y2 = Math.max(y2, b.bottom); }
+      }
+      return x2 < x1 ? null : { w: x2 - x1, h: y2 - y1, x2: x2, y2: y2 };
+    }
+    function posa(v) { z = v; C.style.zoom = v > 1 ? v : ''; C.style.setProperty('--zinv', String(1 / v)); C.classList.toggle('lletragran', v > 1); }
+    function hiCap() {
+      var b = caixa(), c = C.getBoundingClientRect(); if (!b || b.x2 > c.right - 4 || b.y2 > c.bottom - 4) return false;
+      return ![C].concat(Array.prototype.slice.call(C.querySelectorAll('form,fieldset,.rej'))).some(function (e) { return e.scrollWidth > e.clientWidth + 2 && e.clientWidth > 0 && getComputedStyle(e).overflowX !== 'visible' || e === C && e.scrollHeight > e.clientHeight + 2; });
+    }
+    function mesura(max) {
+      posa(1); var b = caixa(), c = C.getBoundingClientRect(); if (!b || !c.width || !c.height) return;
+      var part = b.w * b.h / (c.width * c.height), gran = Math.min(25, Math.max(17, innerWidth * 0.013)) / 13;   // la lletra de form.generar / els 13 px d'ara
+      var v = part <= 0.255 ? gran : part <= 0.34 ? 1 + (gran - 1) * 0.6 : 1; v = Math.min(v, max);
+      for (; v > 1.05; v -= 0.06) { posa(Math.round(v * 100) / 100); if (hiCap()) return; }
+      posa(1);
+    }
+    mesura(9);
+    addEventListener('resize', function () { mesura(9); });
+    // el contingut ha canviat (una altra opció, un resultat): mai creix, només s'encongeix si ja no hi cap
+    var t = 0; function canvi() { clearTimeout(t); t = setTimeout(function () { if (z > 1 && !hiCap()) mesura(z); }, 60); }
+    new MutationObserver(canvi).observe(C, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'open'] });
+    C.addEventListener('change', canvi);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicia); else inicia();
+})();

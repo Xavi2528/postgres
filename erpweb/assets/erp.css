@@ -796,6 +796,8 @@ body.dins .finestra > .ftitol{display:none}
 .gentipus .gtip:has(input:checked){background:#a9e5b0;border-style:inset;color:#000;outline:3px solid #1b6a24}.gentipus .gtip:has(input:checked) small{color:#000}
 /* 2.596 Generar Previsió: un dia o una setmana */
 .genper .gtip{min-width:150px;padding:7px 18px;font-size:17px}.generar.sensetipus .genper{display:none}.gfins{align-self:center;font-weight:700}.gfins[hidden],.gen2 select[hidden]{display:none}.genveure td.gdia{white-space:nowrap}
+/* 2.599: pantalles que ocupen poc, amb el contingut ampliat (erp.js, al final); les finestres que s'hi obren, a la mida de sempre */
+.fcos.lletragran dialog{zoom:var(--zinv)}
 /* 2.598 (l'usuari: «estos menús los podrías hacer más grandes»): Generar Albarans i Generar Previsió, lletra, caselles i botons grossos (Segoe UI, com la resta) */
 body .finestra form.generar{font-size:clamp(17px,1.3vw,25px);color:#000}
 body .finestra form.generar input:not([type=checkbox]):not([type=radio]),body .finestra form.generar select{font-size:1em;padding:.28em .5em;height:auto;border-radius:8px;box-sizing:content-box;max-width:none}
