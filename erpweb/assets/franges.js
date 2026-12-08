@@ -26,6 +26,9 @@
     var nf = +b.closest('.fr').dataset.f, nc = +(b.dataset.c || 0), ja = nf === f && nc === c;
     f = ja ? 0 : nf; c = ja ? 0 : nc; pinta(); b.blur();
   });
+  // Esc i la icona Sortir (2.626): d'un submenú, al menú general; del menú general, sortir del programa (ho pregunta)
+  function surt() { if (f) net(); else { var u = null; try { u = parent.document.getElementById('busuari'); } catch (e) {} if (u) u.click(); } }
+  window.erpMenuSortir = surt;
   // erp.js el crida amb les tecles d'aquí i amb les del marc (si el focus era fora). Torna true si la tecla era del menú.
   window.erpMenuTecla = function (ev) {
     if (ev.altKey || ev.metaKey) return false;
@@ -33,8 +36,7 @@
     if (ev.ctrlKey) { if (!/^[1-9]$/.test(ev.key)) return false; if (!ev.repeat) numero(+ev.key); return true; }
     if (ev.key === 'Escape') {
       if (ev.repeat) return true;
-      if (f) net(); else { var u = null; try { u = parent.document.getElementById('busuari'); } catch (e) {} if (u) u.click(); }
-      return true;
+      surt(); return true;
     }
     if (ev.key === 'Backspace') { if (c) c = 0; else f = 0; pinta(); return true; }
     return false;

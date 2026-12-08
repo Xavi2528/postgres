@@ -23,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desbloquear'])) {    
 vista:
 ?><!doctype html><html lang="es" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entrar</title><link rel="stylesheet" href="assets/style.css?v=<?= h(rawurlencode(VERSION)) ?>"><?= APP_HEAD ?></head><body class="login">
+<a href="../adeu.php?l=es" target="_top" style="position:fixed;top:8px;right:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;text-decoration:none;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</a>
 <form method="post" class="card"><h1><?= h(cfg('nombre')) ?></h1>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; if ($okDesb) echo '<p class="okmsg" role="status"><b>✔ ' . h($okDesb) . '</b></p>';
 if (!is_file(__DIR__ . '/config.local.php') && !is_file(__DIR__ . '/data/instalado.lock') && is_file(__DIR__ . '/install.php')) echo '<p class="err">Este TPV aún no está instalado: <a href="install.php">INSTALAR</a></p>'; ?>

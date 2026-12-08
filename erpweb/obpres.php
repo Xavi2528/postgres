@@ -143,7 +143,7 @@ if (isset($_GET['sortir'])) {
  <?php foreach ($dins as $x) echo '<button type="button" class="ptreb' . ((int)$x['g_cod'] === $jo ? ' jo' : '') . '" data-c="' . (int)$x['g_cod'] . '" data-n="' . h(trim((string)$x['g_des'])) . '"><span class="ic">🟢</span>' . h(trim((string)$x['g_des']) ?: '#' . (int)$x['g_cod'])
      . '<small>' . h(t('Dins des de les')) . ' ' . h(substr((string)$x['g_hore'], 0, 5)) . ((string)$x['g_fec'] !== date('Y-m-d') ? ' (' . h(date('d/m', strtotime((string)$x['g_fec']))) . ')' : '') . '</small></button>'; ?>
  </div>
- <div class="peu"><a class="btn sec" href="salir.php" target="_top"><?= h(t('Sortir sense fitxar')) ?></a> <a class="btn sec" href="index.php" target="_top"><?= h(t('Cancel·lar')) ?></a></div>
+ <div class="peu"><a class="bsurt" href="salir.php" target="_top"><?= icona_f('sortir', 26) ?><span><?= h(t('Sortir sense fitxar')) ?></span></a> <a class="btn sec" href="index.php" target="_top"><?= h(t('Cancel·lar')) ?></a></div>
 </div>
 <dialog id="pClauD" aria-label="<?= h(t('Clau')) ?>">
  <div class="cap" id="pClauT"></div>

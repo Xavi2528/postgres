@@ -819,7 +819,8 @@ header.titol .obcur{display:flex;align-items:center;gap:6px;margin-left:10px;bac
     $obN = ''; if (!empty($_SESSION['obr'])) { try { $obN = trim((string)(q1('SELECT g_des FROM proveed WHERE g_cod = ?', [(int)$_SESSION['obr']])['g_des'] ?? '')); } catch (Throwable $e) {} }
     echo '<header class="titol"><span class="logo">fleca360</span><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '') . ' - ' . any_actual()) . '</b><span class="term">' . h(t('Terminal') . ' ' . (int)($_SESSION['term'] ?? 0) . ' ' . ($tr['em_des'] ?? '')) . ($obN !== '' ? ' · 🏭 <b>' . h($obN) . '</b>' : '') . '</span><span class="sp"></span>'
        . '<a href="inici.php" target="pantalla" id="obtorna" class="obtorna">⌂ ' . h(t('Botons')) . '</a>' . avis_inc_boto()
-       . '<button type="button" class="obcur" id="obCur" data-csrf="' . h(csrf()) . '" title="' . h(t('Treballadors actius')) . '">👤 ' . h((string)($_SESSION['usuari'] ?? '—')) . '</button></header>';
+       . '<button type="button" class="obcur" id="obCur" data-csrf="' . h(csrf()) . '" title="' . h(t('Treballadors actius')) . '">👤 ' . h((string)($_SESSION['usuari'] ?? '—')) . '</button>'
+       . '<button type="button" class="bsurt" style="margin-left:10px" onclick="document.getElementById(\'obCur\').click()" title="' . h(t('Sortir')) . '">' . icona_f('sortir', 26) . '<span>' . h(t('Sortir')) . '</span></button></header>';   // 2.626: obre els treballadors actius, on cadascú fitxa la sortida
     echo '<div class="obbotons">';   // 2.298: sense el títol gran (h2.obnom); el nom de l'obrador és a la barra de dalt
     // 2.230 (l'usuari): Accés Obrador de la fitxa del treballador (trabajo.g_acob: '1' = no, per posició)
     $acob = ''; try { $acob = (string)(q1('SELECT g_acob FROM trabajo WHERE g_cod = ?', [(int)($_SESSION['treb'] ?? 0)])['g_acob'] ?? ''); } catch (Throwable $e) {}

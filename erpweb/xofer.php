@@ -132,7 +132,7 @@ button.salta{width:64px;flex:0 0 64px;margin-top:12px;padding:0;font-size:30px;b
 #dades[hidden]{display:none}.info{margin:10px 0 0;color:#555;font-size:16px}
 .err{background:#ffd9d6;color:#b71c1c;padding:10px;border-radius:8px;margin:10px 0}.ok{background:#d8f3dc;color:#1b5e20;padding:14px;border-radius:8px;margin:10px 0;font-size:22px;text-align:center}
 </style></head><body>
-<div class="cap"><b><?= h(t('Mòbil')) ?> · ⛽ <?= h(t('Gasoil')) ?></b><?= $xof ? '<span>' . h((string)($_SESSION['xofer_nom'] ?? '')) . ' · <a href="xofer.php?sortir=1">' . h(t('Sortir')) . '</a></span>' : '' ?></div>
+<div class="cap"><b><?= h(t('Mòbil')) ?> · ⛽ <?= h(t('Gasoil')) ?></b><?= $xof ? '<span>' . h((string)($_SESSION['xofer_nom'] ?? '')) . ' · <a href="xofer.php?sortir=1">🚪 ' . h(t('Sortir')) . '</a></span>' : '<a href="../adeu.php">🚪 ' . h(t('Sortir')) . '</a>' ?></div>
 <main>
 <?= $err ? '<div class="err">' . h(t($err)) . '</div>' : '' ?>
 <?php if ($ok && !$xof): // 2.100: càrrega desada i sortida feta: es tanca (si el mòbil ho deixa) ?>

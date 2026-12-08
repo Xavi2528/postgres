@@ -546,6 +546,9 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
   document.addEventListener('focusin', function () { setTimeout(mira, 0); }); document.addEventListener('focusout', function () { setTimeout(mira, 250); });
 })();
 </script>
+<?php if (!$emp || in_array($gate, ['nom', 'espera'], true)): // 4.44 (l'usuari): Salir a totes les entrades (les altres ja el porten al teclat numèric) ?>
+<button type="button" onclick="window.tpvSortir()" style="position:fixed;top:8px;right:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</button>
+<?php endif; ?>
 <?php if (!$emp): ?>
 <form method="get" action="entrar.php" class="card" data-enter-envia><h1>tpvweb</h1>
 <?php if ($err) echo '<p class="aviso" role="alert">⚠️ ' . h($err) . '</p>'; ?>
@@ -614,7 +617,7 @@ document.querySelector('input[name=clau]').addEventListener('keydown', function 
 <?= ($_POST['pas'] ?? '') === 'clau' ? "document.getElementById('clauBox').hidden = false;" : '' ?></script>
 <p class="mut" style="text-align:center;font-size:13px;margin:12px 0 0"><a href="entrar.php?e=<?= h(rawurlencode($slug)) ?>&amp;visor=1">🖥 Visor</a> · Versión <?= h(VERSION) ?></p></form>
 <?php if ($gate === 'botiga'): ?>
-<div class="pin-k ent-pin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button><button type="button" data-k="salir" class="sec ksortir">⏻ Salir</button></div>
+<div class="pin-k ent-pin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button><button type="button" data-k="salir" class="sec ksortir">🚪 Salir</button></div>
 <script>
 (function () {   // teclat numèric per al codi de botiga (tauletes)
   const c0 = document.querySelector('input[name=botiga_cod]'), box = document.getElementById('clauBox');
@@ -846,7 +849,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 <div class="lrow"><label>Llave maestra<input type="text" class="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore name="maestra" inputmode="numeric" required autofocus></label>
 <button>🔓 Desbloquear</button></div></form>
 <?php endif; ?>
-<div class="pin-k ent-pin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button><button type="button" data-k="salir" class="sec ksortir">⏻ Salir</button></div>
+<div class="pin-k ent-pin" id="entPin"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="del" class="sec">⌫ Borrar</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="okk">Aceptar ⏎</button><button type="button" data-k="salir" class="sec ksortir">🚪 Salir</button></div>
 <script>
 // Teclado numérico del trabajador: escribe en la última casilla tocada (código, contraseña o llave maestra).
 // Aceptar pasa a la casilla siguiente; en la última, entra.

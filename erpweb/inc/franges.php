@@ -121,11 +121,13 @@ function marc_franges(string $p): void {
        . '<button type="button" class="fresc" id="fresc"><kbd>Esc</kbd> ' . h(t('Enrere')) . '</button>'
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     echo '<div class="frbar"><b>' . h(t('Menú general')) . '</b><small>Ctrl + ' . h(t('número')) . '</small><span class="sp"></span>' . boto_usuari()
+       . '<button type="button" class="bsurt" id="frsurt" title="' . h(t('Sortir')) . ' (Esc)">' . icona_f('sortir', 26) . '<span>' . h(t('Sortir')) . '</span></button>'   // 2.626 (l'usuari): a tots els menús, una icona de Sortir (fa el mateix que Esc)
        . '<form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>' . h(t('Exercici')) . '<select name="cambiar_any" onchange="this.form.submit()">';
     $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}
     if (!in_array(any_actual(), $anys, true)) array_unshift($anys, any_actual());
     foreach ($anys as $a) echo '<option' . ($a === any_actual() ? ' selected' : '') . '>' . $a . '</option>';
     echo '</select></label></form></div><iframe name="pantalla" id="pantalla" title="Pantalla" src="' . h($p) . '"></iframe>';
     peu();
+    echo '<script>document.getElementById("frsurt").addEventListener("click", function () { var f = null; try { f = document.getElementById("pantalla").contentWindow.erpMenuSortir; } catch (e) {} if (f) f(); else document.getElementById("busuari").click(); });</script>';
     marc_fi();
 }

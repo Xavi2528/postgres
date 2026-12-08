@@ -61,7 +61,7 @@ body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f4e
   <label><?= h(t('Treballador')) ?><select name="treb" required><option value=""></option><?php foreach ($trebs as $x) echo '<option value="' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === ((int)($_POST['treb'] ?? 0) ?: $jo) ? ' selected' : '') . '>' . h(trim((string)$x['g_des'])) . '</option>'; ?></select></label>
   <div><b><?= h(t('La seva Clau')) ?></b><div class="vis" id="vis"></div></div>
   <div class="tec" id="tec"><?php foreach ([7, 8, 9, 4, 5, 6, 1, 2, 3] as $k) echo '<button type="button" data-k="' . $k . '">' . $k . '</button>'; ?><button type="button" data-k="X">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="C">C</button></div>
-  <div class="peu"><a class="btn sec" href="index.php" target="_top"><?= h(t('Cancel·lar')) ?></a><button><?= h(t('Sortir')) ?></button></div>
+  <div class="peu"><a class="btn sec" href="index.php" target="_top"><?= h(t('Cancel·lar')) ?></a><button class="bsurt"><?= icona_f('sortir', 26) ?><span><?= h(t('Sortir')) ?></span></button></div>
  </div>
 </form>
 <script>

@@ -287,7 +287,7 @@ main{padding:5px}label{margin:5px 0 2px;font-size:14px}input,select{padding:5px}
 td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6px;margin:2px 0}#cam{max-height:160px}
 }
 </style></head><body>
-<div class="cap"><b>📦 PDA · <?= h(t('Magatzem')) ?></b><?php if ($pda) { ?><span><?= h((string)($_SESSION['pda_nom'] ?? '')) ?> · <a href="pda.php?sortir=1"><?= h(t('Sortir')) ?></a></span><?php } else { ?><a href="../index.php"><?= h(t('Portada')) ?></a><?php } ?></div>
+<div class="cap"><b>📦 PDA · <?= h(t('Magatzem')) ?></b><?php if ($pda) { ?><span><?= h((string)($_SESSION['pda_nom'] ?? '')) ?> · <a href="pda.php?sortir=1">🚪 <?= h(t('Sortir')) ?></a></span><?php } else { ?><span><a href="../index.php"><?= h(t('Portada')) ?></a> · <a href="../adeu.php">🚪 <?= h(t('Sortir')) ?></a></span><?php } ?></div>
 <main>
 <?php if ($err) echo '<div class="err">' . h(t($err)) . '</div>'; ?>
 <?php if (!$pda) { ?>
