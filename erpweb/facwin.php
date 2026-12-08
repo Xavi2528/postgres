@@ -10,6 +10,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/facwin_mmm.php';
 require __DIR__ . '/inc/facwin_taules.php';   // 2.307: FW_SALTA, FW_DOCS, FW_DATES, FW_TRAS, fw_desti, fw_clau, fw_falten
+require_once __DIR__ . '/inc/facwin_sobra.php';   // 2.629: albarans i línies que ja no són a FACWIN
 
 $api = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 require_login($api);
@@ -383,6 +384,24 @@ if ($api) {
             if ($alt) registre('facwin_renum', $nomP . ': ' . $alt . ' apunts amb número nou');
             json_out(['ok' => 1, 'canviats' => $can, 'nous' => $alt, 'linies' => $lin, 'avisos' => $av]);
         }
+        if ($a === 'sobra' || $a === 'esborrar_sobra') {   // 2.629: albarans de venda que hi ha aquí i no són al paquet (esborrar_…: la contrasenya la demana csrf_check)
+            if ($botiga !== null) throw new RuntimeException(t('El paquet no porta els albarans de venda.'));
+            $fs = [];
+            foreach (['fc' => 'albcab', 'fl' => 'alblin'] as $c => $q) {
+                $f = basename((string)($_POST[$c] ?? '')); $rf = $carp . '/' . $f;
+                if (!preg_match('/\.db$/i', $f) || !is_file($rf)) throw new RuntimeException(t('Torna a obrir el paquet.'));
+                if (fw_desti($f, null)[0] !== $q) throw new RuntimeException(t('El paquet no porta els albarans de venda.'));
+                $fs[] = $rf;
+            }
+            $any = (int)($_POST['any'] ?? 0); if ($any < 1990 || $any > 2100) throw new RuntimeException(t('Posa l\'any del paquet.'));
+            if ($a === 'sobra') {
+                $des = (string)($_POST['des'] ?? ''); if ($des !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $des)) $des = '';
+                [$o] = fw_sobra($fs[0], $fs[1], $any, $des);
+                json_out(['ok' => 1, 'total' => count($o), 'sobra' => array_slice($o, 0, FW_SOBRA_MAX)]);
+            }
+            $tria = json_decode((string)($_POST['tria'] ?? ''), true); if (!is_array($tria) || !$tria) throw new RuntimeException(t('No has marcat res.'));
+            json_out(['ok' => 1] + fw_sobra_esborra($fs[0], $fs[1], $any, $tria));
+        }
         if ($a === 'mirar' || $a === 'entrar') {
             $f = basename((string)($_POST['f'] ?? '')); $rf = $carp . '/' . $f;
             if (!preg_match('/\.db$/i', $f) || !is_file($rf)) throw new RuntimeException(t('Torna a obrir el paquet.'));
@@ -653,6 +672,10 @@ $dema = date('Y-m-d', strtotime('+1 day'));
  .fwapdos{display:flex;flex-wrap:wrap;gap:6px 18px}.fwapc{flex:1 1 400px;min-width:0;overflow-x:auto}.fwapc table{border-collapse:collapse;width:100%;font-size:13px}.fwapc td{padding:2px 6px;border-bottom:1px solid #e6e1d8}.fwapc td.n{text-align:right;white-space:nowrap}.fwapc td.dif{background:#ffe9a8;font-weight:700}
  .fwapo{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}.fwapo label{cursor:pointer}dialog.dpregunta p.fwapf{margin:0 0 8px;color:#b3261e;font-weight:700}
  .fwfet{display:inline-block;margin:4px 8px 4px 0;padding:8px 16px;border-radius:8px;background:#c8f0cc;border:2px solid #2e7d32;color:#000;font-weight:700;font-size:16px}</style>
+<div id="fwsobra"></div><?php // 2.629: el que hi ha aquí i ja no és a FACWIN ?>
+<style>#fwsobra{color:#000}#fwsobra .fwsq{border:2px solid #b45309;border-radius:10px;background:#fffaf0;padding:8px 12px;margin:10px 0}#fwsobra h3{margin:0 0 4px}#fwsobra .fwsl{max-height:46vh;overflow:auto;margin:6px 0}
+ #fwsobra table{border-collapse:collapse;width:100%;font-size:14px;background:#fff}#fwsobra td,#fwsobra th{border-bottom:1px solid #e6e1d8;padding:4px 8px;text-align:left;vertical-align:top;color:#000}#fwsobra tr.bloc td{background:#f3f0ea}#fwsobra td:first-child input{width:20px;height:20px}
+ #fwsobra button{color:#000}#fwsobra .fwsesb{background:#ffd6d1;border:2px solid #b3261e;border-radius:8px;padding:6px 16px;font-weight:700;cursor:pointer}#fwsobra .fwsesb:disabled{opacity:.5;cursor:default}</style>
 <div id="fwllista" class="fwllista"></div>
 </form>
 <script>
@@ -718,7 +741,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   });
   // 1. Pujar i obrir cada paquet triat
   async function pujaFitxers(llf) {
-    paquets = []; ll.innerHTML = ''; pas(1); if (!llf.length) return; ocupat(true);
+    paquets = []; ll.innerHTML = ''; document.getElementById('fwsobra').innerHTML = ''; pas(1); if (!llf.length) return; ocupat(true);
     try {
       for (var i = 0; i < llf.length; i++) {
         var fl = llf[i], tros = 1024 * 1024, n = Math.max(1, Math.ceil(fl.size / tros));
@@ -755,7 +778,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   var marcats = function () { return [].map.call(rb.querySelectorAll('.fwrb:checked'), function (c) { return c.value; }); };
   async function instalaRebuts(noms) {
     if (!noms.length) { avisa(T.cap, true); return; }
-    paquets = []; ll.innerHTML = ''; pas(1); ocupat(true);
+    paquets = []; ll.innerHTML = ''; document.getElementById('fwsobra').innerHTML = ''; pas(1); ocupat(true);
     try {
       for (var nom of noms) {
         avisa(T.obre + ' ' + nom + '…');
@@ -818,9 +841,48 @@ $dema = date('Y-m-d', strtotime('+1 day'));
     }
     return suma;
   }
+  // 2.629 (l'usuari va comparar la producció: la web tenia albarans i línies ja esborrats a FACWIN): el que hi ha aquí i no és al paquet.
+  // Res surt marcat: es tria i s'esborra amb la contrasenya (la demana erp.js perquè l'acció comença per «esborrar»)
+  var S = <?= json_encode(['tit' => t('Albarans que ja no són a FACWIN'), 'exp' => t('Són aquí i no són al paquet. Marca els que vols esborrar. Alerta: també hi pot sortir un albarà fet o canviat directament a fleca360.'),
+            'nou' => t('Fes-ho només amb el paquet més nou de FACWIN.'), 'alb' => t('Albarà sencer'), 'lin' => t('Línies de més'), 'tots' => t('Tots'), 'albara' => t('Albarà'), 'data' => t('Data'), 'client' => t('Client'), 'sobra' => t('Què sobra'),
+            'esb' => t('Esborrar els marcats'), 'fet' => t('Esborrat'), 'albs' => t('albarans'), 'lins' => t('línies'), 'mes' => t('Se n\'ensenyen %d de %d: esborra aquests i torna a mirar.'), 'cap' => t('No has marcat res.'), 'dev' => t('dev.'), 'sense' => t('sense línies')], JSON_UNESCAPED_UNICODE) ?>;
+  var sb = document.getElementById('fwsobra'), sobraLl = [];
+  var sobraN = function (x) { return x.toLocaleString('es-ES', { maximumFractionDigits: 3 }); };
+  function sobraPaquet(p) { var b = function (d) { return p.taules.filter(function (t) { return t.desti === d; })[0]; }; var c = b('albcab'), l = b('alblin'); return p.botiga == null && c && l ? { p: p, fc: c.f, fl: l.f } : null; }
+  async function miraSobra(nota) {
+    sb.innerHTML = ''; sobraLl = []; var h = '';
+    for (var p of paquets) {
+      var q = sobraPaquet(p); if (!q) continue;
+      avisa(T.mira + ' ' + S.tit + '…');
+      q.any = document.getElementById('fwany').value;
+      var j = await post({ a: 'sobra', nom: p.nom, fc: q.fc, fl: q.fl, any: q.any, des: document.getElementById('fwdes').value });
+      if (!j.sobra.length) continue;
+      q.l = j.sobra; var i = sobraLl.push(q) - 1;
+      h += '<div class="fwsq" data-i="' + i + '"><h3>⚠ ' + esc(S.tit) + ': ' + j.total + '</h3><p>' + esc(S.exp) + ' <b>' + esc(S.nou) + '</b></p>' + (j.total > j.sobra.length ? '<p><b>' + esc(S.mes.replace('%d', j.sobra.length).replace('%d', j.total)) + '</b></p>' : '')
+        + '<div class="fwsl"><table><thead><tr><th><input type="checkbox" class="fwstots" title="' + esc(S.tots) + '"></th><th>' + esc(S.albara) + '</th><th>' + esc(S.data) + '</th><th>' + esc(S.client) + '</th><th>' + esc(S.sobra) + '</th></tr></thead><tbody>'
+        + j.sobra.map(function (a, n) { return '<tr class="' + (a.bloc ? 'bloc' : '') + '"><td>' + (a.bloc ? '🔒' : '<input type="checkbox" class="fwsx" value="' + n + '">') + '</td><td><b>' + esc(a.ser + '-' + a.num) + '</b></td><td>' + esc(a.fec.split('-').reverse().join('/')) + '</td><td>' + a.cli + ' ' + esc(a.nom) + '</td><td><b>' + esc(a.tipus === 'alb' ? S.alb : S.lin) + '</b>'
+            + (a.bloc ? ' · <b style="color:#b3261e">' + esc(a.bloc) + '</b>' : '') + '<br>' + (a.ls.map(function (l) { return sobraN(l.can) + ' × ' + (l.art || '') + ' ' + esc(l.des) + (l.dev ? ' (' + esc(S.dev) + ' ' + sobraN(l.dev) + ')' : ''); }).join('<br>') || esc(S.sense)) + '</td></tr>'; }).join('')
+        + '</tbody></table></div><button type="button" class="fwsesb">🗑 ' + esc(S.esb) + '</button></div>';
+    }
+    sb.innerHTML = (nota ? '<div class="fwfet">' + esc(nota) + '</div>' : '') + h;
+  }
+  sb.addEventListener('change', function (e) { if (e.target.classList.contains('fwstots')) e.target.closest('.fwsq').querySelectorAll('.fwsx').forEach(function (c) { c.checked = e.target.checked; }); });
+  sb.addEventListener('click', async function (e) {
+    var b = e.target.closest('.fwsesb'); if (!b) return;
+    var d = b.closest('.fwsq'), q = sobraLl[+d.dataset.i], tria = {}, n = 0;
+    d.querySelectorAll('.fwsx:checked').forEach(function (c) { var a = q.l[+c.value]; tria[a.k] = a.ls.map(function (l) { return l.n; }); n++; });
+    if (!n) { avisa(S.cap, true); return; }
+    b.disabled = true;
+    try {
+      var j = await post({ a: 'esborrar_sobra', nom: q.p.nom, fc: q.fc, fl: q.fl, any: q.any, tria: JSON.stringify(tria) });
+      var tx = S.fet + ': ' + j.albarans + ' ' + S.albs + ' · ' + j.linies + ' ' + S.lins;
+      ocupat(true); await miraSobra('✔ ' + tx); avisa(tx + (j.avisos.length ? ' · ⚠ ' + j.avisos.join(' · ') : ''), !!j.avisos.length);
+    } catch (er) { avisa(T.error + ': ' + er.message, true); }
+    b.disabled = false; ocupat(false);
+  });
   document.getElementById('fwmirar').addEventListener('click', async function () {
     if (!paquets.length) { avisa(T.cap, true); return; } ocupat(true);
-    try { var s = await recorre('mirar'), fa = 0, re = 0, da = 0; paquets.forEach(function (p) { p.taules.forEach(function (t) { fa += t.falten || 0; re += t.rep || 0; da += t.difap || 0; }); });
+    try { var s = await recorre('mirar'); await miraSobra(); var fa = 0, re = 0, da = 0; paquets.forEach(function (p) { p.taules.forEach(function (t) { fa += t.falten || 0; re += t.rep || 0; da += t.difap || 0; }); });
       avisa(s ? fa + ' ' + <?= json_encode(t('files falten')) ?> + (re ? ' · ' + re + ' ' + T.rep : '') + (da ? ' · ' + da + ' ' + T.difap : '') : T.res); pas(s ? 3 : 4); } catch (e) { avisa(T.error + ': ' + e.message, true); }
     ocupat(false);
   });
@@ -908,6 +970,7 @@ $dema = date('Y-m-d', strtotime('+1 day'));
       for (var p of paquets) await post({ a: 'fet', nom: p.nom, resum: e + ' files · des de ' + (document.getElementById('fwdes').value || 'tot') });
       var rl = null; for (var p2 of paquets) if (p2.rebut) rl = (await post({ a: 'rec_fet', nom: p2.nom })).llista;   // 2.156: instal·lat → fora de la llista
       if (rl) pintaRebuts(rl);
+      await miraSobra();   // 2.629
       avisa(<?= json_encode(t('Entrades')) ?> + ': ' + e + apTx, !!avA.length); pas(4);
     } catch (e) { avisa(T.error + ': ' + e.message, true); }
     ocupat(false);
