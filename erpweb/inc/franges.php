@@ -9,7 +9,7 @@ declare(strict_types=1);
 // L'ordre d'aquí fa els números: si es canvia, canvien les dreceres. Una opció nova de MENUS que no sigui aquí surt sola a General › Altres.
 const FRANGES = [
     'Vendes' => [
-        'Previsió' => ['comanda.php?nou=1', 'previsio.php', 'plantilles.php', 'llistplan.php'],
+        'Previsió' => ['comanda.php?nou=1', 'generar_com.php', 'previsio.php', 'plantilles.php', 'llistplan.php'],
         'Albarà' => ['albara.php?nou=1', 'generar.php', 'llistalb.php', 'comprova.php', 'ordre.php', 'nit.php'],
         'Factura' => ['factura.php', 'generar_fac.php?m=pend', 'llistalb.php?doc=fac', 'cobrament.php']],
     'Botigues' => [

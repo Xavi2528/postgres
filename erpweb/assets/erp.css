@@ -793,7 +793,9 @@ body.dins .finestra > .ftitol{display:none}
 .gentipus .gtip{display:flex;align-items:center;gap:12px;min-width:230px;padding:10px 18px;background:#f0f0f0;border:2px outset #fff;box-shadow:1px 1px 0 #888;cursor:pointer;font:700 20px Tahoma,Arial;color:#111;position:relative;user-select:none}
 .gentipus .gtip input{position:absolute;opacity:0;width:0;height:0}
 .gentipus .gtip span{display:flex;flex-direction:column}.gentipus .gtip small{font:400 13px Tahoma,Arial;color:#444}
-.gentipus .gtip:has(input:checked){background:#2e9b3a;border-style:inset;color:#fff;outline:3px solid #1b6a24}.gentipus .gtip:has(input:checked) small{color:#e6ffe6}
+.gentipus .gtip:has(input:checked){background:#a9e5b0;border-style:inset;color:#000;outline:3px solid #1b6a24}.gentipus .gtip:has(input:checked) small{color:#000}
+/* 2.596 Generar Previsió: un dia o una setmana */
+.genper .gtip{min-width:150px;padding:7px 18px;font-size:17px}.generar.sensetipus .genper{display:none}.gfins{align-self:center;font-weight:700}.gfins[hidden],.gen2 select[hidden]{display:none}.genveure td.gdia{white-space:nowrap}
 .gentipus .gtip:has(input:focus-visible){outline:3px solid #1f6fe0}
 .genveure{margin-top:10px}.genveure h3{margin:6px 0}.genveure .rej{max-height:46vh;overflow:auto}
 .genveure tr.gfa td:last-child{color:#1b6a24;font-weight:700}.genveure tr.gno{color:#888}.genveure tr.gno td:last-child{color:#b00;font-weight:700}

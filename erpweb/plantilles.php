@@ -108,7 +108,7 @@ head('Plantilles i Viatges');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h(t($err)) . '</span>' : '');
 finestra('Plantilles i Viatges', 'viatge', [
     ['mes', 'Afegir article (Ins)', $client ? 'id:bins' : null], ['esborrar', 'Treure l\'article (F8)', $client ? 'id:bf8' : null],
-    ['llistat', 'Llistat Plantilles', 'href:llistplan.php'], ['albara', 'Generar Albarans', 'href:generar.php'], ['desar', 'Desar (Ctrl+S)', $client ? 'submit:desar' : null], ['cercar', 'Cercar client (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['llistat', 'Llistat Plantilles', 'href:llistplan.php'], ['calendari', 'Generar Previsió', 'href:generar_com.php'], ['albara', 'Generar Albarans', 'href:generar.php'], ['desar', 'Desar (Ctrl+S)', $client ? 'submit:desar' : null], ['cercar', 'Cercar client (F2)', 'id:bcerca'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 finestra_cerca('Cercar client', 'api.php?f=clients', 'plantilles.php?via=' . $via . '&cli=', 'Codi, nom, NIF, telèfon...');
 ?>
