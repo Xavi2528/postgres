@@ -124,7 +124,7 @@ if ($jsonP) {
 }
 $trebs = []; if (!$JO) { try { $trebs = q('SELECT g_cod, g_des FROM trabajo WHERE g_baja IS NULL OR g_baja > CURDATE() ORDER BY g_des'); } catch (Throwable $e) { $err = motivo_bd($e); } }
 $entra = $PERS && !$JO; $jo = $dins ? (int)($_SESSION['treb'] ?? 0) : 0;
-$TX = []; foreach (['taula' => 'Taula nº', 'tiq' => 'Tiquet', 'min' => 'min', 'totfet' => 'Tot fet', 'anul' => 'ANUL·LAT', 'tard' => 'TARD', 'urg' => 'URGENT', 'marxa' => 'En marxa', 'fets' => 'Fets', 'no' => 'No s\'ha pogut fer', 'per' => 'Per a',
+$TX = []; foreach (['taula' => 'Taula nº', 'tiq' => 'Tiquet', 'curs' => 'Tiquet en curs', 'min' => 'min', 'totfet' => 'Tot fet', 'anul' => 'ANUL·LAT', 'tard' => 'TARD', 'urg' => 'URGENT', 'marxa' => 'En marxa', 'fets' => 'Fets', 'no' => 'No s\'ha pogut fer', 'per' => 'Per a',
     'cap' => 'No hi ha res per fer.', 'comandes' => 'Comandes', 'treballs' => 'Treballs', 'xarxa' => 'SENSE CONNEXIÓ: la llista no està al dia', 'com' => 'Escriu al comentari per què no s\'ha pogut fer.', 'err' => 'Sense connexió: no s\'ha desat. Torna-ho a provar.'] as $k => $v) $TX[$k] = t($v);
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?> · fleca360</title><link rel="icon" href="../tpvweb/assets/fleca360.ico?v=2">
@@ -156,8 +156,8 @@ label{display:block;margin:8px 0 3px;font-weight:700}input,select{width:100%;pad
 @media (max-width:400px){.cap .tit{display:none}}
 @media (max-width:400px),(max-height:480px){body{font-size:16px}.l .d{font-size:18px}.l .nt{font-size:17px}.t .nom{font-size:18px}.tec button{padding:6px 0;font-size:18px}.fin .fc{padding:6px 8px}label{margin:4px 0 2px}input,select{padding:6px}.bs button{padding:9px 5px}}
 </style></head><body>
-<div class="cap"><b><?= h(strtok($TIT, ' ')) ?> <span class="tit"><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?></span></b><span class="on"><?= h($ON) ?><?= $JO ? ' · 👤 ' . h($JO['nom']) : '' ?></span><?php if (!$entra): ?><span class="hora" id="hora"><?= date('H:i') ?></span><button type="button" id="so" title="<?= h(t('So quan arriba una comanda')) ?>">🔔</button><?php endif; ?>
-<?php if ($dins): ?><a href="<?= !empty($_SESSION['obrador']) ? 'inici.php' : 'treballs.php' ?>" id="enrere">⬅ <?= h(t('Tornar')) ?></a><?php elseif ($JO): ?><a href="treballs_fer.php?sortir=1"><?= h(t('Sortir')) ?></a><?php else: ?><a href="../adeu.php" onclick="return confirm(this.getAttribute('data-p'))" data-p="<?= h(t('Vols sortir? Per tornar a entrar caldrà el número i la contrasenya del terminal.')) ?>"><?= h(t('Sortir')) ?></a><?php endif; ?></div>
+<div class="cap"><b><?= h(strtok($TIT, ' ')) ?> <span class="tit"><?= h($MON ? t('Monitor') : t('Treballs a fer')) ?></span></b><span class="on"><?= h($ON) ?><?= $JO ? ' · 👤 ' . h($JO['nom']) : '' ?></span><button type="button" id="pc" hidden>⛶ <?= h(t('Pantalla completa')) ?></button><?php if (!$entra): ?><span class="hora" id="hora"><?= date('H:i') ?></span><button type="button" id="so" title="<?= h(t('So quan arriba una comanda')) ?>">🔔</button><?php endif; ?>
+<?php if ($dins): ?><a href="<?= !empty($_SESSION['obrador']) ? 'inici.php' : 'treballs.php' ?>" id="enrere">⬅ <?= h(t('Tornar')) ?></a><?php elseif ($JO): ?><a href="treballs_fer.php?sortir=1">🚪 <?= h(t('Sortir')) ?></a><?php else: ?><a href="../adeu.php" onclick="return confirm(this.getAttribute('data-p'))" data-p="<?= h(t('Vols sortir? Per tornar a entrar caldrà el número i la contrasenya del terminal.')) ?>">🚪 <?= h(t('Sortir')) ?></a><?php endif; ?></div>
 <?php
 $selTreb = function (string $id) use ($trebs, $jo): void { echo '<select name="treb" id="' . $id . '" required><option value="">—</option>'; foreach ($trebs as $x) echo '<option value="' . (int)$x['g_cod'] . '"' . ((int)$x['g_cod'] === $jo ? ' selected' : '') . '>' . h(trim((string)$x['g_des'])) . '</option>'; echo '</select>'; };
 $teclat = '<div class="tec" id="tec">'; foreach (['7', '8', '9', '4', '5', '6', '1', '2', '3', '⌫', '0', 'C'] as $k) $teclat .= '<button type="button" data-k="' . $k . '">' . $k . '</button>'; $teclat .= '</div>';
@@ -184,6 +184,10 @@ if ($entra): ?>
   if (!Element.prototype.closest) Element.prototype.closest = function (s) { var e = this, m = e.matches || e.webkitMatchesSelector || e.msMatchesSelector; while (e && e.nodeType === 1) { if (m.call(e, s)) return e; e = e.parentElement; } return null; };
   var $ = function (i) { return document.getElementById(i); }, clau = $('clau');
   if (clau && !(window.CSS && CSS.supports && (CSS.supports('-webkit-text-security', 'disc') || CSS.supports('text-security', 'disc')))) clau.type = 'password';   // navegador antic que no sap amagar-ho
+  // 2.615 (l'usuari): pantalla completa, amb el botó (el navegador no deixa fer-ho sol); un altre toc i se'n surt
+  var de = document.documentElement, pcE = function () { return document.fullscreenElement || document.webkitFullscreenElement; }, pcO = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (pcO) { $('pc').hidden = false; $('pc').onclick = function () { var r = pcE() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : pcO.call(de); if (r && r.catch) r.catch(function () {}); };
+    var pcT = $('pc').textContent, pcP = function () { $('pc').textContent = pcE() ? <?= json_encode('🗗 ' . t('Treure pantalla completa'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?> : pcT; }; document.addEventListener('fullscreenchange', pcP); document.addEventListener('webkitfullscreenchange', pcP); }
   if ($('tec')) $('tec').onclick = function (ev) { var b = ev.target.closest('button'); if (!b) return; var k = b.getAttribute('data-k'); clau.value = k === 'C' ? '' : (k === '⌫' ? clau.value.slice(0, -1) : clau.value + k); };
   if (!$('ll')) return;
   var TX = <?= json_encode($TX, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, CSRF = <?= json_encode(csrf()) ?>, URL0 = 'treballs_fer.php<?= $dins ? '?tie=' . $LLOC . '&' : '?' ?>', D = null, cur = null, txt = '', veureFets = false, ocupat = false, vistos = null, quan = 0;
@@ -199,7 +203,7 @@ if ($entra): ?>
   // ---- pintar ----
   function comanda(c) {
     var col = c.obert ? 'ver' : 'vrd', ids = c.ls.filter(function (l) { return l.e === 'P' || l.e === 'E'; }).map(function (l) { return l.id; });
-    return '<div class="t ' + col + '"><div class="tc"><span class="tau">' + (c.taula ? '🍽 ' + esc(TX.taula) + ' ' + esc(c.taula) : '🧾 ' + esc(TX.tiq) + ' ' + c.tic) + '</span><span class="mi">' + (c.obert ? c.min + ' ' + esc(TX.min) : '✔') + '</span></div><div style="padding:2px 10px"><small>' + esc(c.h) + ' · ' + esc(c.de) + (c.taula ? ' · ' + esc(TX.tiq) + ' ' + c.tic : '') + (c.lloc ? ' · ' + esc(c.lloc) : '') + '</small></div>'
+    return '<div class="t ' + col + '"><div class="tc"><span class="tau">' + (c.taula ? '🍽 ' + esc(TX.taula) + ' ' + esc(c.taula) : '🧾 ' + (c.tic ? esc(TX.tiq) + ' ' + c.tic : esc(TX.curs))) + '</span><span class="mi">' + (c.obert ? c.min + ' ' + esc(TX.min) : '✔') + '</span></div><div style="padding:2px 10px"><small>' + esc(c.h) + ' · ' + esc(c.de) + (c.taula && c.tic ? ' · ' + esc(TX.tiq) + ' ' + c.tic : '') + (c.lloc ? ' · ' + esc(c.lloc) : '') + '</small></div>'
       + c.ls.map(function (l) { return '<button type="button" class="l e' + l.e + '" data-com="' + l.id + '" data-e="' + l.e + '"' + (l.e === 'A' ? ' disabled' : '') + '><span class="q">' + String(l.can).replace('.', ',') + '</span><span class="d"><span>' + esc(l.d) + '</span>' + (l.nota ? '<span class="nt">✎ ' + esc(l.nota) + '</span>' : '') + (l.p ? '<small class="ps">' + esc(l.p) + '</small>' : '') + '</span><span class="m">' + ({P: '', E: '▶', F: '✔', A: '<small>' + esc(TX.anul) + '</small>'}[l.e]) + '</span></button>'; }).join('')
       + (ids.length ? '<button type="button" class="tf" data-tot="' + ids.join(',') + '">✔ ' + esc(TX.totfet) + '</button>' : '') + '</div>';
   }
@@ -224,7 +228,7 @@ if ($entra): ?>
       if (fora(j) || n !== quan) return;
       if (j.error) { $('xarxa').textContent = j.error; $('xarxa').hidden = false; return; }
       $('xarxa').hidden = true; D = j; CSRF = j.csrf; $('hora').textContent = j.h;
-      var ara = {}, nou = false; j.com.forEach(function (c) { ara[c.lot] = 1; if (vistos && !vistos[c.lot] && c.obert) nou = true; }); j.tre.forEach(function (x) { var k = 't' + x.id + x.dia; ara[k] = 1; if (vistos && !vistos[k] && !x.e) nou = true; });
+      var ara = {}, nou = false; j.com.forEach(function (c) { c.ls.forEach(function (l) { var k = 'c' + l.id; ara[k] = 1; if (vistos && !vistos[k] && l.e === 'P') nou = true; }); }); j.tre.forEach(function (x) { var k = 't' + x.id + x.dia; ara[k] = 1; if (vistos && !vistos[k] && !x.e) nou = true; });
       vistos = ara; pinta(); if (nou) sona();
     }).catch(function () { $('xarxa').textContent = '⚠ ' + TX.xarxa; $('xarxa').hidden = false; });
   }
@@ -254,7 +258,7 @@ if ($entra): ?>
     envia(d, function (er) { if (er) { $('fErr').textContent = er; $('fErr').hidden = false; if (clau) clau.value = ''; } else tanca(); });
   };
   document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (!$('fons').hidden) tanca(); else if ($('enrere')) $('enrere').click(); });   // Esc = una pantalla enrere
-  mira(); setInterval(mira, 5000);
+  mira(); setInterval(mira, 3000);
   // la tauleta de la paret no s'ha d'apagar (si el navegador ho sap fer)
   function desperta() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
   desperta(); document.addEventListener('visibilitychange', function () { desperta(); if (document.visibilityState === 'visible') mira(); });

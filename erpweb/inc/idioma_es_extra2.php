@@ -1754,4 +1754,7 @@ return [
     'En cobrar-lo, les matèries de la seva fórmula es resten del magatzem de la botiga (una fabricació per dia).' => 'Al cobrarlo, las materias de su fórmula se restan del almacén de la tienda (una fabricación por día).',
     'Falta la Fórmula Base (pestanya General): sense fórmula no es resta res.' => 'Falta la Fórmula Base (pestaña General): sin fórmula no se resta nada.',
     'Botigues sense magatzem a la fitxa, on no es resta res:' => 'Tiendas sin almacén en la ficha, donde no se resta nada:',
+    // 2.615
+    'Tiquet en curs' => 'Ticket en curso',
+    'Treure pantalla completa' => 'Quitar pantalla completa',
 ];

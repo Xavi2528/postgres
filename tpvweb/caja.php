@@ -101,15 +101,15 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <p id="devErr" class="err"></p>
   <p><button type="button" id="devOk" style="font-size:20px;padding:12px 24px">💶 TORNAR</button> <button type="button" id="devImpB" style="font-size:20px;padding:12px 24px">🖨 TORNAR I IMPRIMIR</button> <button class="sec" type="button" data-close style="font-size:20px;padding:12px 24px">CANCEL·LAR</button></p></div></div>
 <div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
-<?php // 4.33: aparcar i enviar a preparar a la tauleta, PDA o mòbil de Treballs a fer ?>
+<?php // 4.33: condicions del que es prepara a la tauleta, PDA o mòbil de Treballs a fer · 4.37: s'obre tocant la línia del tiquet ?>
 <style>#mFe .box{width:min(940px,98vw);max-width:none;max-height:97vh;overflow:auto;color:#000}#mFe button{color:#000}.fecos{display:flex;gap:14px;flex-wrap:wrap}.fee{flex:3 1 380px;min-width:0}.fet{flex:1 1 200px}
 #feLs{max-height:32vh;overflow:auto;border:1px solid #bbb;border-radius:8px;background:#fff}.fel{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid #ddd;font-size:20px;cursor:pointer}.fel.on{background:#fff3c4}.fel.no .fed{color:#666}.fel .fep{font-size:16px;font-weight:700;border:1px solid #2e7d32;background:#dff3e0;border-radius:6px;padding:3px 8px}.fel.no .fep{border-color:#aaa;background:#eee}.fel button{font-size:17px;padding:6px 10px;background:#f3efe4;border:1px solid #aaa;border-radius:6px}.fed{flex:1}.fed small{display:block;font-weight:700;background:#fff2a8;border-radius:4px;padding:1px 6px}
 #fePos,#feNotes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#feTxt{width:100%;font-size:19px;padding:8px;margin-top:8px}#fePos button,#feNotes button{font-size:17px;font-weight:700;padding:10px 12px;background:#f3efe4;border:2px solid #bbb;border-radius:8px}#fePos button.on,#feNotes button.on{background:#c8e9cb;border-color:#2e7d32}
 #feTaula{width:100%;font-size:30px;font-weight:800;text-align:center;padding:6px;box-sizing:border-box}#feTec{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}#feTec button{font-size:22px;font-weight:800;padding:10px 0;background:#f3efe4;border:1px solid #aaa;border-radius:8px}
 .feb{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.feb button{flex:1 1 200px;font-size:20px;font-weight:800;padding:14px;background:#f3efe4;border:2px solid #999;border-radius:10px}.feb #feEnv{background:#c8e9cb;border-color:#2e7d32}.feb button:disabled{opacity:.45}</style>
-<div class="modal" id="mFe"><div class="box"><h2>Aparcar y enviar a preparar</h2><div class="fecos"><div class="fee"><div id="feLs"></div><div id="fePos"></div><input id="feTxt" maxlength="80" autocomplete="off" data-tecflot placeholder="✎ Escribe lo que pide el cliente"><div id="feNotes"></div></div>
+<div class="modal" id="mFe"><div class="box"><h2 id="feTit"></h2><div class="fecos"><div class="fee"><div id="feLs"></div><div id="fePos"></div><input id="feTxt" maxlength="80" autocomplete="off" data-tecflot placeholder="✎ Escribe lo que pide el cliente"><div id="feNotes"></div></div>
   <div class="fet"><label for="feTaula"><b>Mesa</b></label><input id="feTaula" maxlength="12" autocomplete="off"><div id="feTec"><?php foreach ([7, 8, 9, 4, 5, 6, 1, 2, 3, 'C', 0, '⌫'] as $k) echo '<button type="button">' . $k . '</button>'; ?></div></div></div>
-  <div class="feb"><button type="button" id="feEnv">✔ Aparcar y enviar</button><button type="button" id="feNo">🅿️ Aparcar sin enviar</button><button type="button" data-close>Volver al ticket</button></div></div></div>
+  <div class="feb"><button type="button" id="feEnv">✔ Aceptar</button></div></div></div>
 <?php // 2.99 (l'usuari): COBROS (abans Crèdit), com Cobraments i Pagaments: TIQUETS fiats, ALBARANS i FACTURES; ENTRAR DADES demana el client
       // i surt el que té per cobrar; es marca, l'import i la forma de cobrament. ?>
 <div class="modal" id="mCre"><div class="box" style="width:min(900px,96vw);max-width:none"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cobros</h2>
@@ -824,9 +824,10 @@ $('grid').onclick = e => {
 // Selecció: tocar el nom = tota la línia; tocar la QUANTITAT o el PREU = només aquesta casella (selCampo 'can' / 'pre')
 let selCampo = null, selCampoI = -1;
 function pintaTicket() {
+  fePors();   // 4.37: el que s'ha de preparar, al dia amb les línies
   if (selCampo && selCampoI !== sel) selCampo = null;           // s'ha canviat de línia per un altre camí (article nou, esborrar...)
   const sc = (i, c) => i === sel && selCampo === c ? ' selc' : '';
-  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel && !selCampo ? 'sel' : ''}"><td>${l.pk ? '<span style="color:#888">&nbsp;&nbsp;└ </span>' : ''}${esc(l.d)}${l.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(l.nota) + '</small>' : ''}</td><td class="n${sc(i, 'can')}" data-c="can">${l.can}</td><td class="n${sc(i, 'pre')}" data-c="pre">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
+  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel && !selCampo ? 'sel' : ''}"><td>${l.pk ? '<span style="color:#888">&nbsp;&nbsp;└ </span>' : ''}${esc(l.d)}${l.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(l.nota) + '</small>' : ''}${feEtq(l)}</td><td class="n${sc(i, 'can')}" data-c="can">${l.can}</td><td class="n${sc(i, 'pre')}" data-c="pre">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
     + (encRef && encRef.efe > 0 && lines.length ? `<tr style="color:#0a0;font-weight:700" title="Encàrrec nº ${encRef.doc}"><td>DINERS A COMPTE</td><td></td><td></td><td class="n">-${es(encRef.efe)}</td></tr>` : '')   // com la línia 'E' del tpvwin
     + (encRef && encRef.mod && encRef.efe > 0 && lines.length ? `<tr style="font-weight:700;color:${total() < encRef.efe - 0.004 ? '#c00' : '#00c'}"><td>${total() < encRef.efe - 0.004 ? 'SALDO NEGATIU: TORNA A POSAR ARTICLES' : 'SALDO (falta per pagar)'}</td><td></td><td></td><td class="n">${es(total() - encRef.efe)}</td></tr>` : '')
     + '<tr class="vacia"><td colspan="4"></td></tr>';
@@ -852,7 +853,7 @@ $('lines').onclick = async e => {
     const l = lines[i], t = await demana('NOTA per a «' + l.d + '»\n(buit = treure-la)', l.nota || '', 'text', 60);
     if (t !== null) l.nota = t.replace(/\s+/g, ' ').trim().slice(0, 60);
   }
-  sel = i; pintaTicket();
+  sel = i; pintaTicket(); feObre(lines[i]);   // 4.37: tocar la línia d'un cafè = les seves condicions
 };
 function pintaTarifa() {
   const t = D.tarifas.find(x => x.c === tarifa);
@@ -1026,14 +1027,17 @@ $('parcOk').onclick = async () => {
   if (!si.length) { $('parcErr').textContent = 'Marca al menos una línea.'; return; }
   const junta = us => { const m = new Map(); us.forEach(u => { const k = u.l.art + '|' + u.l.pre + '|' + u.l.tar + '|' + u.l.man; const x = m.get(k); if (x) x.can = r2(x.can + u.can); else m.set(k, {...u.l, can: u.can}); }); return [...m.values()]; };
   const jaQ = {...(parkRef && parkEnv && parkEnv.qt || {})};   // 4.36: el que ja era al tiquet aparcat; primer compta per al que queda aparcat i la resta és del que es cobra
+  if (no.length && feTria()) { shut('mParc'); return; }
+  const viva = no.length ? await feTanca() : null;   // 4.37: tot ja és a la tauleta: ni el que es cobra ni el que queda aparcat no s'hi torna a enviar
   if (no.length) {
     if (encRef) { $('parcErr').textContent = 'Un encargo se cobra entero.'; return; }
-    const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, parcial: 1, taula: parkRef && parkEnv ? parkEnv.taula : '', prep: junta(no).map(l => ({n: l.nota || ''})), lineas: junta(no).map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
+    const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, parcial: 1, viva, taula: FL.taula || (parkRef && parkEnv ? parkEnv.taula : ''), prep: junta(no).map(l => ({n: l.nota || ''})), lineas: junta(no).map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
     if (j.error) { $('parcErr').textContent = j.error; return; }
     parkRef = null; refrescaParking(); toast('Lo restante queda aparcado (nº ' + j.doc + ', ' + es(j.total) + ' €)');
   }
-  lines = junta(si);
-  if (no.length) { no.forEach(u => { jaQ[u.l.art] = (+jaQ[u.l.art] || 0) - u.can; }); lines.forEach(l => { const d = Math.min(l.can, Math.max(0, +jaQ[l.art] || 0)); l.ja = d; jaQ[l.art] = (+jaQ[l.art] || 0) - d; }); }
+  if (no.length) { lines = junta(si); lines.forEach(l => { delete l.fe; }); if (viva) feDeixa(); }
+  if (viva) lines.forEach(l => { l.ja = l.can; });
+  else if (no.length) { no.forEach(u => { jaQ[u.l.art] = (+jaQ[u.l.art] || 0) - u.can; }); lines.forEach(l => { const d = Math.min(l.can, Math.max(0, +jaQ[l.art] || 0)); l.ja = d; jaQ[l.art] = (+jaQ[l.art] || 0) - d; }); }
   sel = lines.length - 1; buf = ''; pintaTicket(); shut('mParc');
   if (no.length) setTimeout(() => $('btnTotal').click(), 100);
 };
@@ -1894,9 +1898,8 @@ $('btnPark').onclick = async () => {
   if (lines.length) {                                   // con líneas: aparca
     if (parkOc) return; parkOc = true;
     try {
-      let f = null; try { f = await (await fetchT('api.php?a=feina&arts=' + [...new Set(lines.map(l => +l.art))].join(','), {}, 4000)).json(); } catch (e) {}
-      const vell = parkRef && parkEnv ? parkEnv : {taula: '', env: {}};
-      if (f && f.act && feNoves(vell.env, f).length) feObre(f, vell); else await aparca({taula: vell.taula});
+      if (!FEI) await feCarrega(); if (feTria()) return;
+      await aparca({taula: FL.taula || (parkRef && parkEnv ? parkEnv.taula : ''), viva: await feTanca()});   // 4.37: sense finestra; el que s'ha de preparar ja hi ha anat
     } finally { parkOc = false; }
     return;
   }
@@ -1905,36 +1908,90 @@ $('btnPark').onclick = async () => {
 async function aparca(mes) {
   const j = await apiPost('aparcar', Object.assign({cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))}, mes));
   if (j.error) { toast(j.error); return false; }
-  lines = []; sel = -1; buf = ''; parkRef = null; setCli(null); pintaTicket(); refrescaParking();
+  feDeixa(); lines = []; sel = -1; buf = ''; parkRef = null; setCli(null); pintaTicket(); refrescaParking();
   if (j.feErr) avis('El ticket está aparcado (nº ' + j.doc + '), pero NO se ha podido enviar todo a preparar. Avisa de palabra.');
   else toast('Ticket aparcado nº ' + j.doc + (mes.taula ? ' · Mesa ' + mes.taula : '') + ' (' + es(j.total) + ' €)' + (j.env ? ' · enviado a preparar' : ''));
   return true;
 }
-// 4.33: ENVIAR A PREPARAR. Només les línies noves (el que ja es va enviar en aparcar-lo abans no es torna a enviar)
-// 4.34 (l'usuari: «pedir en cocina o en cafetería» · «condiciones… y que pudiesen escribir manualmente lo que pide el cliente»): cada línia va al lloc
-// que diu la fitxa de l'article (Demanar a); es pot canviar. Els botons són les condicions d'aquell lloc i les generals; la casella, el que s'escriu a mà
-let parkOc = false, parkEnv = null, FE = null;
-function feNoves(env, f) {
-  const q = Object.assign({}, env), o = [];
-  lines.forEach(l => { if (l.can <= 0) return; const ja = Math.min(l.can, Math.max(0, +q[l.art] || 0)); q[l.art] = (+q[l.art] || 0) - ja; const can = Math.round((l.can - ja) * 1000) / 1000, p = +f.arts[l.art] || 0;
-    if (can > 0) o.push({art: +l.art, d: l.d, can, pos: f.llocs.some(x => x.c === p) ? p : 0, te: [], txt: l.nota || ''}); });
-  return o;
-}
+// 4.33–4.34: ENVIAR A PREPARAR. Cada línia va al lloc que diu la fitxa de l'article (Demanar a); es pot canviar. Els botons són les condicions d'aquell lloc i
+// les generals; la casella, el que s'escriu a mà.
+// 4.37 (l'usuari: «si pedimos un café automáticamente sale en cafetería; si le damos a la línea del ticket nos pedirá sus condiciones y rellenará el pedido»):
+// FEI = llocs, condicions i articles que es preparen. l.fe = les parts d'una línia (2 cafès, un amb sacarina), cadascuna amb el seu número k.
+// FL = el que hi ha a la tauleta d'aquest tiquet. Cada mig segon es mira si ha canviat (feMira) i s'envia sencer: el servidor només toca el que és diferent
+let parkOc = false, parkEnv = null, FE = null, FEI = null, feK = 0, feVell = '';
+const feNet = () => ({lot: '', taula: '', sig: '', prev: '', env: false, oc: null, esp: 0, tard: new Set()});
+let FL = feNet(); try { feVell = sessionStorage.getItem('tpv_felot') || ''; } catch (e) {}
 const feNota = l => l.te.concat(l.txt.replace(/\s+/g, ' ').trim() || []).join(', '), feCond = p => FE.cond.filter(c => !c.p || c.p === p).map(c => c.t);
-function feObre(f, vell) { FE = {llocs: f.llocs, cond: f.cond, ls: feNoves(vell.env, f), i: 0}; FE.i = Math.max(0, FE.ls.findIndex(l => l.pos)); $('feTaula').value = vell.taula || ''; pintaFe(); open('mFe'); }
+const feMil = n => Math.round(n * 1000) / 1000;
+async function feCarrega() {
+  if (senseXarxa) return;
+  try { const j = await (await fetchT('api.php?a=feina&tot=1', {}, 8000)).json(); if (j && 'act' in j) FEI = j.act ? j : null; } catch (e) { return; }
+  // la Caixa s'ha tornat a carregar amb un tiquet a mig fer: aquell tiquet ja no hi és i el que no s'ha fet es treu de la tauleta
+  if (FEI && feVell && CSRF) { const v = feVell; feVell = ''; if (v !== FL.lot) apiPost('feina_viva', {lot: v, ls: []}); }
+}
+setTimeout(feCarrega, 1200); setInterval(feCarrega, 60000);
+function fePors() {   // totes les parts que s'han de preparar d'aquest tiquet. El que ja era al tiquet aparcat ja es va enviar
+  if (!FEI || encRef || encModo() || planRef) { lines.forEach(l => { if (l.fe) l.fe = []; }); return []; }
+  const q = Object.assign({}, parkRef && parkEnv ? parkEnv.qt : {});
+  return lines.flatMap(l => {
+    const p = +FEI.arts[l.art] || 0; if (!p && !(l.fe && l.fe.length)) return [];
+    const can = Math.max(0, l.can), ja = Math.min(can, l.ja || 0), d = Math.min(can - ja, Math.max(0, +q[l.art] || 0)); q[l.art] = (+q[l.art] || 0) - d;
+    const fe = l.fe = l.fe || []; let dif = feMil(can - ja - d - fe.reduce((s, x) => s + x.can, 0));
+    if (dif > 0) { const u = fe[fe.length - 1]; if (u && !feNota(u)) u.can = feMil(u.can + dif); else fe.push({k: ++feK, art: +l.art, d: l.d, can: dif, pos: p, te: [], txt: l.nota || ''}); }
+    while (dif < 0 && fe.length) { const u = fe[fe.length - 1], x = Math.min(u.can, -dif); u.can = feMil(u.can - x); dif = feMil(dif + x); if (u.can <= 0) fe.pop(); }
+    return fe;
+  });
+}
+function feEtq(l) {   // sota el nom de l'article: on s'ha demanat i amb quines condicions
+  if (!FEI || !l.fe || !l.fe.length) return '';
+  return l.fe.map(x => { const p = FEI.llocs.find(y => y.c === x.pos), n = p ? feNota(x) : ''; return '<br><small style="font-weight:700;background:' + (x.pos < 0 ? '#ffd3d6' : '#fff2a8') + ';border-radius:4px;padding:0 5px">' + (l.fe.length > 1 ? String(x.can).replace('.', ',') + ' ' : '') + '➜ ' + (p ? esc(p.n) : (x.pos < 0 ? '¿Dónde se prepara?' : 'No enviar')) + (n ? ' ✎ ' + esc(n) : '') + '</small>'; }).join('');
+}
+const feCos = () => ({lot: FL.lot || (FL.lot = nouUuid().replace(/-/g, '').slice(0, 12)), taula: FL.taula, de: cajero ? cajero.n : '', ls: fePors().filter(x => x.pos > 0).map(x => ({k: x.k, art: x.art, can: x.can, pos: x.pos, nota: feNota(x)}))});
+const feSig = c => JSON.stringify([c.ls, c.taula]);
+async function feMira() {
+  if (!D || !FEI || FL.oc) return;
+  if ($('mFe').classList.contains('on')) return;   // s'estan triant les condicions: s'envia en tancar
+  if (FE) { FE = null; pintaTicket(); }
+  if (senseXarxa) return;
+  const M = FL, c = feCos(), sig = feSig(c); if (!lines.length && M.taula) M.taula = c.taula = '';
+  if (sig === M.sig || (!c.ls.length && !M.env)) return;
+  if (sig !== M.prev) { M.prev = sig; return; }   // encara s'està tocant
+  if (Date.now() < M.esp) return;
+  M.oc = feEnvia(M, c, sig); await M.oc; M.oc = null;
+}
+async function feEnvia(M, c, sig) {
+  try { sessionStorage.setItem('tpv_felot', c.lot); } catch (e) {}
+  let j = null; try { j = await (await fetchT('api.php?a=feina_viva', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(c)}, 5000)).json(); } catch (e) {}
+  if (!j || !j.ok) { M.esp = Date.now() + 4000; M.env = M.env || c.ls.length > 0; return; }   // es torna a provar; en cobrar s'envia igualment
+  M.sig = sig; M.env = c.ls.length > 0;
+  const t = (j.tard || []).filter(k => !M.tard.has(k)); t.forEach(k => M.tard.add(k));
+  if (t.length) avis('Ya estaba hecho cuando has cambiado las condiciones. Avisa de palabra.');
+}
+setInterval(feMira, 500);
+/** El que s'ha d'enviar amb el cobrament o en aparcar (null = no hi ha cap tauleta). */
+async function feTanca() { if (!FEI) return null; if (FL.oc) await FL.oc; return feCos(); }
+/** Tiquet acabat: el que hi ha a la tauleta s'hi queda fins que el facin. */
+function feDeixa() { FL = feNet(); try { sessionStorage.removeItem('tpv_felot'); } catch (e) {} }
+/** Falta triar on es prepara alguna cosa: obre la finestra i torna true. */
+function feTria() { fePors(); const l = lines.find(x => (x.fe || []).some(y => y.pos < 0)); if (l) feObre(l); return !!l; }
+function feObre(l) {
+  if (!FEI || !l || !l.fe || encRef || encModo() || planRef) return;
+  if (!l.fe.length) { if (FEI.arts[l.art] && l.can > 0) toast('Ya se ha pedido: las condiciones no se pueden cambiar'); return; }
+  FE = {llocs: FEI.llocs, cond: FEI.cond, ls: l.fe, i: 0}; $('feTit').textContent = l.d; $('feTaula').value = FL.taula || (parkRef && parkEnv ? parkEnv.taula : ''); pintaFe(); open('mFe');
+}
 function pintaFeLs() {
-  $('feLs').innerHTML = FE.ls.map((l, i) => { const p = FE.llocs.find(x => x.c === l.pos), n = p ? feNota(l) : ''; return `<div class="fel${i === FE.i ? ' on' : ''}${p ? '' : ' no'}" data-i="${i}"><span class="fed"><b>${String(l.can).replace('.', ',')}</b> ${esc(l.d)}${n ? '<small>✎ ' + esc(n) + '</small>' : ''}</span>${Number.isInteger(l.can) && l.can > 1 && l.can <= 20 ? '<button type="button" data-sep="1" title="Una línea para cada uno, para poner condiciones diferentes">Separar</button>' : ''}<span class="fep">${p ? esc(p.n) : 'No enviar'}</span></div>`; }).join('');
-  $('feEnv').disabled = !FE.ls.some(l => l.pos);
+  $('feLs').innerHTML = FE.ls.map((l, i) => { const p = FE.llocs.find(x => x.c === l.pos), n = p ? feNota(l) : ''; return `<div class="fel${i === FE.i ? ' on' : ''}${p ? '' : ' no'}" data-i="${i}"><span class="fed"><b>${String(l.can).replace('.', ',')}</b> ${esc(l.d)}${n ? '<small>✎ ' + esc(n) + '</small>' : ''}</span>${Number.isInteger(l.can) && l.can > 1 && l.can <= 20 ? '<button type="button" data-sep="1" title="Una línea para cada uno, para poner condiciones diferentes">Separar</button>' : ''}<span class="fep">${p ? esc(p.n) : (l.pos < 0 ? '¿Dónde?' : 'No enviar')}</span></div>`; }).join('');
+  $('feEnv').disabled = FE.ls.some(l => l.pos < 0);
 }
 function pintaFe() {
   const l = FE.ls[FE.i]; pintaFeLs();
   $('fePos').innerHTML = [{c: 0, n: 'No enviar'}].concat(FE.llocs).map(x => `<button type="button" data-p="${x.c}" class="${x.c === l.pos ? 'on' : ''}">${x.c ? '➜ ' : ''}${esc(x.n)}</button>`).join('');
-  $('feTxt').style.display = $('feNotes').style.display = l.pos ? '' : 'none'; $('feTxt').value = l.txt;
+  $('feTxt').style.display = $('feNotes').style.display = l.pos > 0 ? '' : 'none'; $('feTxt').value = l.txt;
   $('feNotes').innerHTML = feCond(l.pos).map(n => `<button type="button" data-n="${esc(n)}" class="${l.te.includes(n) ? 'on' : ''}">${esc(n)}</button>`).join('');
 }
 $('feLs').onclick = e => {
   const r = e.target.closest('[data-i]'); if (!r) return; const i = +r.dataset.i, l = FE.ls[i]; FE.i = i;
-  if (e.target.closest('[data-sep]')) FE.ls.splice(i, 1, ...Array.from({length: l.can}, () => Object.assign({}, l, {can: 1, te: l.te.slice()})));
+  if (e.target.closest('[data-sep]')) FE.ls.splice(i, 1, ...Array.from({length: l.can}, (_, n) => Object.assign({}, l, {can: 1, te: l.te.slice(), k: n ? ++feK : l.k})));
   pintaFe();
 };
 $('fePos').onclick = e => { const b = e.target.closest('button'); if (!b) return; const l = FE.ls[FE.i]; l.pos = +b.dataset.p; const c = feCond(l.pos); l.te = l.te.filter(n => c.includes(n)); pintaFe(); };
@@ -1944,15 +2001,9 @@ $('feNotes').onclick = e => {
   if (k >= 0) l.te.splice(k, 1); else { l.te.push(n); if (feNota(l).length > 160) { l.te.pop(); toast('No caben más condiciones en esta línea'); } }
   pintaFe();
 };
-$('feTec').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = $('feTaula'), k = b.textContent; i.value = k === 'C' ? '' : (k === '⌫' ? i.value.slice(0, -1) : (i.value + k).slice(0, 12)); };
-async function feAparca(env) {
-  if (parkOc) return; parkOc = true;
-  try {
-    const t = $('feTaula').value.trim();
-    if (await aparca(env ? {taula: t, feina: FE.ls.filter(l => l.pos).map(l => ({art: l.art, can: l.can, pos: l.pos, nota: feNota(l)}))} : {taula: t})) shut('mFe');
-  } finally { parkOc = false; }
-}
-$('feEnv').onclick = () => feAparca(true); $('feNo').onclick = () => feAparca(false);
+$('feTec').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = $('feTaula'), k = b.textContent; i.value = k === 'C' ? '' : (k === '⌫' ? i.value.slice(0, -1) : (i.value + k).slice(0, 12)); FL.taula = i.value.trim(); };
+$('feTaula').oninput = () => { FL.taula = $('feTaula').value.trim(); };
+$('feEnv').onclick = () => { shut('mFe'); FE = null; pintaTicket(); };
 async function listaParking(msg) {
   const l = await refrescaParking(); $('parkMsg').textContent = msg || '';
   $('parkList').innerHTML = l.length ? l.map(t => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" data-z="${t.z}" data-d="${t.doc}" class="sec" style="flex:1;text-align:left">${t.taula ? '<b>🍽 Mesa ' + esc(t.taula) + '</b> · ' : ''}#${t.doc} · ${esc(t.h)} · ${esc(t.n || '')}<br><small>${t.nl} líneas${t.cli ? ' · cliente ' + t.cli : ''}${(t.prep || []).map(p => ' · ' + (p.f ? '⏳ ' + esc(p.n || 'Preparar') + ': falta ' + p.f : '✔ ' + esc(p.n || 'Preparado'))).join('')}</small> <b style="float:right">${es(t.t)} €</b></button><button type="button" class="bad" data-del="1" data-z="${t.z}" data-d="${t.doc}" title="Eliminar">🗑</button></div>`).join('') : '<p>No hay tickets aparcados.</p>';
@@ -1964,7 +2015,7 @@ $('parkList').onclick = async e => {
   const j = await (await fetch('api.php?a=parking_ver&z=' + b.dataset.z + '&doc=' + b.dataset.d)).json();
   if (j.error) { listaParking(j.error); return; }
   setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
-  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = ''; parkRef = {z: +b.dataset.z, doc: +b.dataset.d}; parkEnv = {taula: j.taula || '', env: j.env || {}, qt: {}}; lines.forEach(l => { parkEnv.qt[l.art] = (parkEnv.qt[l.art] || 0) + l.can; });
+  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = ''; parkRef = {z: +b.dataset.z, doc: +b.dataset.d}; parkEnv = {taula: j.taula || '', env: j.env || {}, qt: {}}; lines.forEach(l => { parkEnv.qt[l.art] = (parkEnv.qt[l.art] || 0) + l.can; }); FL.taula = parkEnv.taula;
   pintaTicket(); shut('mPark'); toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
 };
 
@@ -2307,6 +2358,7 @@ $('btnTotal').onclick = () => {
   cliCobro = null;
   if (encRef && encRef.mod && encRef.efe > 0 && total() < encRef.efe - 0.004) { toast('El total (' + es(total()) + ' €) no pot ser menor que el que ja s\'ha donat a compte (' + es(encRef.efe) + ' €).'); return; }
   if (encModo()) { if (!cajero) { abreCajeros(true); return; } abreEncForm(); return; }   // encàrrec: el TOTAL obre la fitxa en lloc del cobrament
+  if (feTria()) return;   // 4.37: falta dir on es prepara
   const t = aPagar();
   if (cli && cli.ext && cli.ext.o === 'F') { if (!cajero) { abreCajeros(true); return; } albaraClient(); return; }   // 2.80: client de facturació → ALBARÀ
   if (t < 0) { if (!cajero) { abreCajeros(true); return; } abreDev(); return; }   // tiquet en negatiu: devolució amb moviment de sortida
@@ -2463,6 +2515,7 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   if (!ticUuid || ticUuid.sig !== sig) ticUuid = {sig, id: nouUuid()};
   body.uuid = ticUuid.id;
   body.prep = lines.map(l => ({n: l.nota || '', ja: l.ja || 0}));   // 4.36: per a la tauleta de cafeteria o cuina (fora de sig: no canvia el tiquet)
+  const viva = await feTanca(); if (viva) body.viva = viva;   // 4.37
   // ja sense connexió: s'espera poc (si el servidor no contesta en 4 s, es guarda a la caixa)
   let resp; try { resp = await fetchT('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(body)}, senseXarxa ? 4000 : 20000); }
   catch (e) {
@@ -2483,7 +2536,7 @@ async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   shut('mPay'); shut('mForma'); last = r;
   if (w) w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1';
   if (!r.tornat) visorFi(+r.pagar, cobro === null ? +r.cambio : 0, cobro === null ? r2(+efectivo || 0) : null);
-  netejaTicket();
+  feDeixa(); netejaTicket();
   toast('Z' + r.z + ' · tiquet nº ' + r.doc + (r.tornat ? ' · DEVOLUCIÓ: TORNAR ' + es(r.tornat) + ' €' : ' · ' + es(r.pagar) + ' €' + (cobro === null && r.cambio > 0 ? ' · CANVI ' + es(r.cambio) + ' €' : '')), 5000);
   if (r.feErr) avis('El ticket está cobrado (nº ' + r.doc + '), pero NO se ha podido enviar a preparar. Avisa de palabra.');
   seguentDependenta();
@@ -2515,7 +2568,8 @@ async function albaraClient() {
   const j = await apiPost('albara_cli', {cajero: cajero.c, cliext: ext, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre}))});
   albFent = false;
   if (!j || j.error) { await avis((j && j.error) || 'No se pudo hacer el albarán.'); return; }
-  netejaTicket();
+  const vA = await feTanca(); if (vA && feSig(vA) !== FL.sig && (vA.ls.length || FL.env)) await feEnvia(FL, vA, feSig(vA));   // 4.37: els clients de facturació també prenen cafè
+  feDeixa(); netejaTicket();
   const ref = j.serie + '-' + j.num;
   await albaraCobra(j, ref, nom, ext);
   // 2.88 (l'usuari): en acabar, imprimir l'albarà com un tiquet de la botiga, amb el nom del client
@@ -2569,7 +2623,8 @@ function guardaOffline(body, cobro, efectivo, w) {
   ticUuid = null; shut('mPay'); shut('mForma'); last = {off: e};
   if (w) imprimeOffline(w, e);
   visorFi(t, o ? 0 : e.camb, o ? null : efe);
-  netejaTicket(); pintaCua();
+  if (body.viva && body.viva.ls.length && feSig(body.viva) !== FL.sig) avis('Sin conexión: lo que hay que preparar no ha llegado a la tablet. Avisa de palabra.');   // 4.37
+  feDeixa(); netejaTicket(); pintaCua();
   toast('SIN CONEXIÓN · ticket guardado ' + ref + ' · ' + es(t) + ' €' + (!o && e.camb > 0 ? ' · CAMBIO ' + es(e.camb) + ' €' : '') + ' · se enviará al volver la conexión', 6000);
   seguentDependenta();
   return '';

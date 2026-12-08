@@ -425,13 +425,24 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($a === 'feina') {
     try { if (($B = feina_base()) !== '' && tb_com_actiu($B, (int)($_SESSION['tienda_cod'] ?? 0))) { tb_taules($B);
         // 4.34: els llocs de preparació d'aquesta botiga (cafeteria, cuina...), les condicions i a quin lloc es demana cada article
-        $ll = tb_com_llocs($B, (int)($_SESSION['tienda_cod'] ?? 0)); $cond = []; $arts = []; $ids = array_slice(array_filter(array_map('intval', explode(',', (string)($_GET['arts'] ?? '')))), 0, 300);
+        $ll = tb_com_llocs($B, (int)($_SESSION['tienda_cod'] ?? 0)); $cond = []; $ids = array_slice(array_filter(array_map('intval', explode(',', (string)($_GET['arts'] ?? '')))), 0, 300);
         foreach (q("SELECT g_des, g_prep FROM {$B}gcond ORDER BY g_cod") as $x) $cond[] = ['p' => (int)$x['g_prep'], 't' => trim(str_replace(',', ' ', (string)$x['g_des']))];   // la coma separa les condicions
-        if ($ids) foreach (q("SELECT art_cod, art_prep FROM {$B}articles WHERE art_prep > 0 AND art_cod IN (" . implode(',', $ids) . ')') as $x) $arts[(int)$x['art_cod']] = (int)$x['art_prep'];
+        // 4.37: tot=1 → tots els articles que es preparen (la Caixa s'ho guarda); -1 = el lloc s'ha de triar
+        $arts = !empty($_GET['tot']) ? tb_com_mapa($B, $ll) : array_filter(tb_com_mapa($B, $ll, $ids), fn($p) => $p > 0);
         json_out(['act' => $ll ? 1 : 0, 'llocs' => array_map(fn($c, $n) => ['c' => $c, 'n' => $n], array_keys($ll), array_values($ll)), 'cond' => $cond, 'arts' => (object)$arts,
                   'notes' => array_column($cond, 't'), 'no' => []]); }   // notes i no: per a una Caixa que encara té oberta la pantalla de la 4.33
     } catch (Throwable $e) { error_log('tpvweb feina: ' . $e->getMessage()); }
     json_out(['act' => 0]);
+}
+// 4.37: el tiquet EN CURS cap a la tauleta de cafeteria o cuina, a mesura que es marquen els articles (inc/treballs.php, tb_com_viva)
+if ($a === 'feina_viva' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    try { if (($B = feina_base()) === '') json_out(['error' => 'Sin Oficina.']); json_out(['ok' => true] + feina_viva($B, $in)); }
+    catch (Throwable $e) { error_log('tpvweb feina_viva: ' . $e->getMessage()); json_out(['error' => 'No se ha podido enviar a preparar.']); }
+}
+function feina_viva(string $B, array $v, int $z = 0, int $doc = 0, int $viu = 0): array {
+    $s = fn($k) => is_string($v[$k] ?? null) ? $v[$k] : '';
+    return tb_com_viva($B, (int)($_SESSION['tienda_cod'] ?? 0), $s('lot'), array_slice(is_array($v['ls'] ?? null) ? $v['ls'] : [], 0, 200), $s('taula'), $s('de'), $z, $doc, $viu);
 }
 /** El que hi ha en un tiquet aparcat: [article => quantitat]. */
 function parking_quant(int $z, int $doc): array { $o = []; foreach (q('SELECT tpv_art a, SUM(tpv_can) n FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? GROUP BY tpv_art', [$z, $doc]) as $r) $o[(int)$r['a']] = (float)$r['n']; return $o; }
@@ -486,10 +497,12 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             try { $tie = (int)($_SESSION['tienda_cod'] ?? 0); $fei = array_filter((array)($in['feina'] ?? []), 'is_array');
                 if (($B = feina_base()) !== '' && tb_com_actiu($B, $tie)) {
                     // 4.36: cobrament parcial: el que queda aparcat i encara no s'havia demanat es prepara ara, com el que es cobra
-                    if (!empty($in['parcial'])) $fei = tb_com_auto($B, $tie, array_map(fn($k, $x) => ['art' => (int)$x[0]['art_cod'], 'can' => $x[1], 'nota' => is_string($in['prep'][$k]['n'] ?? null) ? $in['prep'][$k]['n'] : ''], array_keys($ls), $ls), $jaP);
+                    $viv = is_array($in['viva'] ?? null) ? $in['viva'] : null;   // 4.37: el que ja ha anat sortint a la tauleta mentre es feia el tiquet
+                    if (!empty($in['parcial']) && !$viv) $fei = tb_com_auto($B, $tie, array_map(fn($k, $x) => ['art' => (int)$x[0]['art_cod'], 'can' => $x[1], 'nota' => is_string($in['prep'][$k]['n'] ?? null) ? $in['prep'][$k]['n'] : ''], array_keys($ls), $ls), $jaP);
                     $qa = []; $na = []; foreach ($ls as $x) { $ka = (int)$x[0]['art_cod']; $qa[$ka] = round(($qa[$ka] ?? 0) + $x[1], 3); $na[$ka] = trim((string)$x[0]['art_des']); }
                     $env = tb_com_aparca($B, $tie, $z, $doc, !empty($in['reemplaza']['doc']) ? [(int)($in['reemplaza']['z'] ?? 0), (int)$in['reemplaza']['doc']] : null, $qa, $na,
                         $fei, (string)($in['taula'] ?? ''), trim((string)$caj['g_des']), !empty($in['parcial']));
+                    if ($viv && feina_viva($B, $viv, $z, $doc, empty($in['parcial']) ? 1 : 0)['no']) $feErr = 1;
                 }
                 if ($env < count($fei)) $feErr = 1;   // 4.34: alguna línia no té cap aparell que la rebi
             } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina: ' . $e->getMessage()); }
@@ -1018,7 +1031,9 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->commit();
             // 4.36: el que es cobra i s'ha de preparar (cafeteria, cuina...) surt a l'aparell. Ni encàrrecs, ni devolucions, ni tiquets fets sense connexió. Mai no para la venda
             $feErr = 0;
-            if (!$enc && !$dev && !$off) { try { if (($B = feina_base()) !== '') {
+            $vivC = !$enc && !$off && is_array($in['viva'] ?? null) ? $in['viva'] : null;   // 4.37: ja ha anat sortint a la tauleta mentre es feia el tiquet; ara se li posa el número
+            if ($vivC) { try { if (($B = feina_base()) !== '' && feina_viva($B, $vivC, $z, $doc)['no']) $feErr = 1; } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina cobrar: ' . $e->getMessage()); } }
+            if (!$vivC && !$enc && !$dev && !$off) { try { if (($B = feina_base()) !== '') {
                 $tieF = (int)($_SESSION['tienda_cod'] ?? 0); $lsF = []; $noF = [];
                 foreach ($lineas as $k => $x) { $ka = (int)$x[0]['art_cod']; $pk = is_array($in['prep'][$k] ?? null) ? $in['prep'][$k] : []; $lsF[] = ['art' => $ka, 'can' => $x[1], 'nota' => is_string($pk['n'] ?? null) ? $pk['n'] : '']; $noF[$ka] = trim((string)$x[0]['art_des']); $jaC[$ka] = ($jaC[$ka] ?? 0) + max(0.0, (float)($pk['ja'] ?? 0)); }
                 if ($envF = tb_com_auto($B, $tieF, $lsF, $jaC)) tb_com_cobrat($B, $tieF, $z, $doc, $envF, $noF, $park ? tb_com_tiquet($B, $tieF, $park['z'], $park['doc'])['taula'] : '', $nom);
