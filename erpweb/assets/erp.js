@@ -570,10 +570,18 @@
     if ((bb = document.getElementById('bimp'))) bb.addEventListener('click', function () { obreLl('&imprimir=1'); });
     // E-mail: s'obre el llistat a pantalla amb la casella del correu, així es veu el que s'envia
     if ((bb = document.getElementById('bmail'))) bb.addEventListener('click', function () { obreLl('&mail=1'); });
-    // Excel / CSV: es descarrega el fitxer amb els mateixos filtres
-    var baixa = function (extra) { var a = document.createElement('a'); a.href = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString() + extra; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); };
-    if ((bb = document.getElementById('bxls'))) bb.addEventListener('click', function () { baixa('&excel=1'); });
-    if ((bb = document.getElementById('bcsv'))) bb.addEventListener('click', function () { baixa('&csv=1'); });
+    // 2.585 (l'usuari: «el Excel tendría que ser guardar y elegir qué formato quieres»): un sol botó que pregunta PDF, Excel o CSV
+    if ((bb = document.getElementById('bgua'))) bb.addEventListener('click', function () {
+      var es = document.documentElement.lang === 'es', d = document.createElement('dialog');
+      d.setAttribute('style', 'border:1px solid #888;border-radius:10px;padding:18px 22px;font:16px system-ui,Arial,sans-serif;color:#000;background:#fff');
+      d.innerHTML = '<p style="margin:0 0 14px;font-weight:700">💾 ' + (es ? '¿En qué formato lo quieres guardar?' : 'En quin format el vols guardar?') + '</p><div style="display:flex;gap:10px">'
+        + [['pdf', '📄', 'PDF'], ['excel', '📊', 'Excel'], ['csv', '🧾', 'CSV']].map(function (f) { return '<button type="button" data-f="' + f[0] + '" style="font:700 16px Arial;color:#000;background:#fbf5ea;border:1px solid #c9a46b;border-radius:8px;padding:12px 22px;cursor:pointer"><span style="display:block;font-size:28px">' + f[1] + '</span>' + f[2] + '</button>'; }).join('')
+        + '</div><div style="text-align:right;margin-top:14px"><button type="button" data-f="" style="font:15px Arial;color:#000;padding:6px 14px;cursor:pointer">' + (es ? 'Cancelar' : 'Cancel·lar') + '</button></div>';
+      d.addEventListener('close', function () { d.remove(); });
+      d.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-f]'); if (!b) return; var f = b.dataset.f; d.close(); if (!f) return;
+        var u = fl.dataset.llistat + '?' + new URLSearchParams(new FormData(fl)).toString(); F360imp.desa(document.title.replace(/ - Oficina$/, ''), f === 'excel' ? 'xlsx' : f, f === 'pdf' ? { pag: u } : { url: u + '&' + f + '=1' }); });
+      document.body.appendChild(d); d.showModal();
+    });
     document.addEventListener('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && /^[sp]$/i.test(ev.key) && !document.querySelector('dialog[open]')) { ev.preventDefault(); obreLl(ev.key.toLowerCase() === 'p' ? '&imprimir=1' : ''); } });
   }
 

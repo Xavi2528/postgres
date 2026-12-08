@@ -133,6 +133,7 @@ const ICONES_F = [
     'excel' => '<rect x="3" y="2.5" width="18" height="19" rx="1.5" fill="#1d6f42"/><path d="M8 7l8 10M16 7L8 17" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>',
     'xlsbaixar' => '<rect x="1.5" y="2.5" width="14" height="15" rx="1.2" fill="#1d6f42"/><path d="M5 6l6 8M11 6l-6 8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="17.5" r="5.5" fill="#fff" stroke="#1e66c8" stroke-width="1.4"/><path d="M18 14v6M15.5 17.8L18 20.3l2.5-2.5" fill="none" stroke="#1e66c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
     'xlspujar' => '<rect x="1.5" y="2.5" width="14" height="15" rx="1.2" fill="#1d6f42"/><path d="M5 6l6 8M11 6l-6 8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="17.5" r="5.5" fill="#fff" stroke="#d35400" stroke-width="1.4"/><path d="M18 21v-6M15.5 17.2L18 14.7l2.5 2.5" fill="none" stroke="#d35400" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    'guardar' => '<path d="M3 3h15l3 3v15H3z" fill="#5b8def" stroke="#2f5fb3" stroke-width="1.2"/><rect x="7" y="3.6" width="9" height="6" fill="#fff"/><rect x="12.6" y="4.6" width="2" height="4" fill="#2f5fb3"/><rect x="6" y="12.5" width="12" height="8" fill="#fff"/><path d="M8 15h8M8 18h8" stroke="#888" stroke-width="1.2"/>',
     'csv' =>'<rect x="3" y="2.5" width="18" height="19" rx="1.5" fill="#fff" stroke="#666"/><text x="12" y="15.5" font-size="7" font-family="Arial" font-weight="700" text-anchor="middle" fill="#1d6f42">CSV</text>',
     'pantalla' => '<rect x="2.5" y="3" width="19" height="13" rx="1" fill="#5fa8e8" stroke="#2e6da4"/><path d="M9 21h6M12 16v5" stroke="#555" stroke-width="2"/>',
     'ant' => '<path d="M15.5 3.5L7 12l8.5 8.5" fill="none" stroke="#1e66c8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -278,7 +279,7 @@ function menu_nodes(): array {
 function pot_entrar(?string $pagina): bool { return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
 /** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
 function llistat_botons(): array {
-    return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['excel', 'Excel', 'id:bxls'], ['csv', 'CSV', 'id:bcsv'], ['sortir', 'Sortir', 'href:inici.php']];
+    return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['guardar', 'Guardar com', 'id:bgua'], ['sortir', 'Sortir', 'href:inici.php']];
 }
 /** 2.199 (l'usuari): l'usuari actiu (foto i nom) a la dreta del menú; en clicar-hi, «Vols sortir del programa?» (marc_fi). */
 function boto_usuari(): string {

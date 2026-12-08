@@ -263,6 +263,61 @@
     }).catch(function () {});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', triador); else triador();
+  // ---- 2.585 (l'usuari: «guardar y elegir qué formato quieres en todas las impresiones por pantalla: PDF, Excel o CSV»): «Guardar com» a les
+  // pàgines amb la barra .eines que no són llistats (els llistats ja el porten: inc/llistat.php). Ho fa assets/llistat_pdf.js amb el que es veu.
+  // desa(titol, f, o): f = pdf | xlsx | csv. Primer es pregunta ON i amb quin nom (finestra de Windows; l'usuari: «pide en qué formato y dónde»);
+  // si el navegador no en té (mòbils, Firefox), a Descàrregues. o.url = l'Excel / CSV el fa el servidor; o.pag = el PDF d'una altra pàgina (marc amagat).
+  var TIPUS = { pdf: ['PDF', 'application/pdf'], xlsx: ['Excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], csv: ['CSV', 'text/csv'] };
+  function motor(w) {
+    if (w.F360taula) return Promise.resolve(w);
+    return new Promise(function (ok, no) { var sc = w.document.createElement('script'); sc.src = new URL('llistat_pdf.js' + (me ? new URL(me.src).search : ''), me ? me.src : location.href).href;
+      sc.onload = function () { ok(w); }; sc.onerror = function () { no(new Error('llistat_pdf.js')); }; w.document.head.appendChild(sc); });
+  }
+  function desa(titol, f, o) {
+    o = o || {}; var es = document.documentElement.lang === 'es', d = new Date(), z = function (x) { return ('0' + x).slice(-2); }, marcP = null;
+    var nom = (String(titol).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || 'fleca360') + ' ' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.' + f;
+    var on = Promise.resolve(null);
+    if (window.showSaveFilePicker) {
+      var ac = {}; ac[TIPUS[f][1]] = ['.' + f];
+      try { on = window.showSaveFilePicker({ id: 'fleca360', startIn: 'documents', suggestedName: nom, types: [{ description: TIPUS[f][0], accept: ac }] }).catch(function (e) { if (e && e.name === 'AbortError') return 'no'; return null; }); } catch (e) {}
+    }
+    return on.then(function (h) {
+      if (h === 'no') return false;   // Cancel·lar
+      avis(window, '⏳ ' + (es ? 'Guardando ' : 'Guardant ') + TIPUS[f][0] + '...');
+      var b;
+      if (f !== 'pdf' && o.url) b = fetch(o.url, { credentials: 'same-origin' }).then(function (r) { if (!r.ok || !/attachment/i.test(r.headers.get('Content-Disposition') || '')) throw new Error(es ? 'el servidor no ha dado el archivo' : 'el servidor no ha donat el fitxer'); return r.blob(); });
+      else if (o.pag) b = new Promise(function (ok, no) {
+        marcP = document.createElement('iframe'); marcP.dataset.f360ocult = '1'; marcP.setAttribute('aria-hidden', 'true'); marcP.tabIndex = -1; marcP.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:1160px;border:0;opacity:0;pointer-events:none';
+        marcP.addEventListener('load', function () { var w = marcP.contentWindow; try { if (!w.document.querySelector('div.pag,.full')) { no(new Error(es ? 'el listado no ha salido' : 'el llistat no ha sortit')); return; } } catch (e) { no(e); return; } motor(w).then(function () { return w.F360pdf(titol); }).then(ok, no); });
+        marcP.src = o.pag; document.body.appendChild(marcP);
+      });
+      else b = motor(window).then(function (w) { return f === 'pdf' ? w.F360pdf(titol) : w.F360taula(f === 'csv'); });
+      return b.then(function (bl) {
+        if (h) return h.createWritable().then(function (w) { return w.write(bl).then(function () { return w.close(); }); }).then(function () { return h.name; });
+        var a = document.createElement('a'), u = URL.createObjectURL(bl); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+        return nom + (es ? ' (Descargas)' : ' (Descàrregues)');
+      }).then(function (n) { avis(window, '✔ ' + (es ? 'Guardado: ' : 'Guardat: ') + n, false, 4000); return true; });
+    }).catch(function (e) { avis(window, '✗ ' + (es ? 'No se ha podido guardar: ' : 'No s\'ha pogut guardar: ') + (e && e.message || e), true, 9000); return false; })
+      .then(function (r) { if (marcP) marcP.remove(); return r; });
+  }
+  function guardar() {
+    try { if (window.frameElement && window.frameElement.dataset.f360ocult) return; } catch (e) {}
+    if (/\/tpvweb\//.test(location.pathname)) return;
+    var bar = document.querySelector('.eines'); if (!bar || document.getElementById('blgua')) return;
+    var es = document.documentElement.lang === 'es', s = document.createElement('span'); s.style.cssText = 'position:relative;display:inline-block;margin-left:6px';
+    s.innerHTML = '<button type="button" id="blgua" aria-haspopup="true" aria-expanded="false">💾 ' + (es ? 'Guardar como' : 'Guardar com') + ' ▾</button><span id="lgmenu" style="display:none;position:absolute;left:0;top:100%;z-index:50;margin-top:3px;min-width:100%;background:#fff;border:1px solid #888;border-radius:6px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.4)">'
+      + [['pdf', '📄 PDF'], ['xlsx', '📊 Excel'], ['csv', '🧾 CSV']].map(function (f) { return '<button type="button" data-f="' + f[0] + '" style="display:block;width:100%;margin:0;border:0;border-bottom:1px solid #ddd;border-radius:0;background:#fff;color:#000;text-align:left;padding:10px 16px;white-space:nowrap">' + f[1] + '</button>'; }).join('') + '</span>';
+    bar.appendChild(s);
+    var b = s.firstChild, m = s.lastChild, obre = function (o) { m.style.display = o ? 'block' : 'none'; b.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+    b.addEventListener('click', function (e) { e.stopPropagation(); obre(m.style.display === 'none'); });
+    document.addEventListener('click', function () { obre(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && m.style.display !== 'none') { e.preventDefault(); obre(false); b.focus(); } });
+    m.addEventListener('click', function (e) {
+      var x = e.target.closest('button[data-f]'); if (!x) return;
+      obre(false); b.disabled = true; desa(document.title, x.dataset.f).then(function () { b.disabled = false; });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', guardar); else guardar();
   // Finestres noves en blanc que s'omplen amb document.write i s'imprimeixen (tiquet sense connexió, etiquetes, producció):
   // agafen el document de la pàgina que les obre, o window.__f360docFinestra si la pàgina en diu un altre.
   var obre = window.open;
@@ -323,5 +378,5 @@
       });
     }).catch(function (e) { return { estat: 'E', on: on, error: String(e && e.message || e) }; });
   }
-  window.F360imp = { docDe: docDe, mira: mira, marc: marc, prepara: prepara, lloc: lloc };
+  window.F360imp = { desa: desa, docDe: docDe, mira: mira, marc: marc, prepara: prepara, lloc: lloc };
 })();

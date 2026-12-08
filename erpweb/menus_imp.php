@@ -20,7 +20,7 @@ function mi_llista(array $ops, string $pre): string {
 }
 $hora = date('d/m/Y H:i');
 ?><!doctype html><html lang="<?= idioma() ?>" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
-<title><?= h(t('Menús de l\'Oficina')) ?></title>
+<title><?= h(t('Menús de l\'Oficina')) ?></title><?= imp_script() ?>
 <style>
 @page{size:A4 landscape;margin:10mm}
 *{box-sizing:border-box}
