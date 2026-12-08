@@ -241,7 +241,7 @@ try { $encs = q("SELECT w.*, e.tpv_nomc, e.tpv_fec, e.tpv_hor, e.tpv_tic FROM we
 // 2.494: fitxes dels clients de la web (un per telèfon)
 $clis = []; try { $clis = q('SELECT * FROM web_cli ORDER BY ultim DESC LIMIT 300'); } catch (Throwable $e) {}
 $falls = []; try { $falls = q('SELECT * FROM web_fall ORDER BY id DESC LIMIT 100'); } catch (Throwable $e) {}
-$host = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs';
+$host = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs' . empw_w();
 $diades = bwp_diades();
 // 2.503: els articles (compost) de cada diada, per editar-los a la seva fitxa
 $comp = []; if ($diades) { try { foreach (q('SELECT m.id, m.art_cod, m.art_codm, m.art_can, COALESCE(a.art_des, m.art_des) des FROM cen_t11artm m LEFT JOIN articles a ON a.art_cod = m.art_codm WHERE m.art_cod IN (' . implode(',', array_map(fn($x) => (int)$x['art_cod'], $diades)) . ') ORDER BY m.id') as $r) $comp[(int)$r['art_cod']][] = $r; } catch (Throwable $e) { error_log('erpweb botiga_web compost: ' . $e->getMessage()); } }

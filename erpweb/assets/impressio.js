@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.__f360imp) return; window.__f360imp = true;
-  var me = document.currentScript, API = new URL('../imp_envia.php', me ? me.src : location.href).href;
+  var me = document.currentScript, API = new URL('../imp_envia.php', me ? me.src : location.href).href, IW = /[?&]w=([a-z0-9-]+)/.exec(me ? me.src : ''), IQ = IW ? '&' : '?'; if (IW) API += '?w=' + IW[1];   // 2.623: l'empresa de la pàgina
   // Quin document és cada pàgina
   var PAG = {
     'ticket.php': 'tpv_tiquet', 'caja.php': 'tpv_tiquet', 'albtic.php': 'tpv_albtic', 'cerrar.php': 'tpv_z', 'parcial.php': 'tpv_parcial',
@@ -22,7 +22,7 @@
   }
   var cache = {}, sabut = {};
   function mira(doc) {
-    if (!cache[doc]) cache[doc] = fetch(API + '?a=mira&doc=' + encodeURIComponent(doc), { credentials: 'same-origin' })
+    if (!cache[doc]) cache[doc] = fetch(API + IQ + 'a=mira&doc=' + encodeURIComponent(doc), { credentials: 'same-origin' })
       .then(function (r) { return r.json(); }).catch(function () { return { cap: 1 }; })
       .then(function (m) { sabut[doc] = m; return m; });
     return cache[doc];
@@ -106,7 +106,7 @@
     (function torna() {
       if (++n > 40) { avis(w, '⏳ ' + on + ': encara no ha dit res. Mira que l\'ordinador estigui engegat.', true, 8000); return; }
       setTimeout(function () {
-        fetch(API + '?a=estat&id=' + id, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (e) {
+        fetch(API + IQ + 'a=estat&id=' + id, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (e) {
           if (e.estat === 'F') avis(w, '✔ Imprès a ' + on, false, 3500);
           else if (e.estat === 'E') avis(w, '✗ ' + on + ': ' + (e.error || 'error'), true, 10000);
           else torna();
@@ -244,7 +244,7 @@
     if (/\/tpvweb\//.test(location.pathname)) return;
     var bar = document.querySelector('.eines'); if (!bar || bar.querySelector('#f360sel')) return;
     var doc = docDe(window);
-    fetch(API + '?a=llista&doc=' + encodeURIComponent(doc), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(API + IQ + 'a=llista&doc=' + encodeURIComponent(doc), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d) return; d.agents = d.agents || [];   // 2.584: sense cap impressora coneguda també surt, amb la finestra del navegador
       var s = document.createElement('select'); s.id = 'f360sel'; s.title = 'Impressora';
       s.style.cssText = 'font:14px Arial;padding:5px 6px;margin-right:8px;max-width:42vw;color:#000;background:#fff';
@@ -372,7 +372,7 @@
         if (!r.ok) return { estat: 'E', on: on, error: r.error || 'error' };
         return new Promise(function (ok) { var n = 0; (function torna() {
           if (++n > 120) { ok({ estat: 'P', on: on }); return; }
-          setTimeout(function () { fetch(API + '?a=estat&id=' + r.id, { credentials: 'same-origin' }).then(function (q) { return q.json(); }).then(function (e) {
+          setTimeout(function () { fetch(API + IQ + 'a=estat&id=' + r.id, { credentials: 'same-origin' }).then(function (q) { return q.json(); }).then(function (e) {
             if (e.estat === 'F') ok({ estat: 'F', on: on }); else if (e.estat === 'E') ok({ estat: 'E', on: on, error: e.error || 'error' }); else torna(); }).catch(torna); }, 1000);
         })(); });
       });

@@ -174,8 +174,9 @@ finestra('Empresa', 'clients', [
  <ul>
   <li><b><?= h(t('Seleccionar')) ?></b>: <?= h(t('tria l\'empresa a la llista i prem ✔, doble clic o Intro per treballar-hi.')) ?></li>
   <li><b><?= h(t('Crear Any / Modificar')) ?></b>: <?= h(t('obre la fitxa de l\'empresa: dades, configuració, comptabilitat, caixa, còpies, sèries i tipus d\'IVA.')) ?></li>
-  <li><b><?= h(t('Nova empresa')) ?></b>: <?= h(t('els passos per donar d\'alta una empresa, normal o societat holding, a la seva pròpia web.')) ?></li>
-  <li><b><?= h(t('Esborrar')) ?></b>: <?= h(t('treu l\'empresa de la llista (només la fitxa, no s\'esborra cap dada); demana la contrasenya per esborrar.')) ?></li>
+  <li><b><?= h(t('Nova empresa')) ?></b>: <?= h(t(empw_max() > 1 ? 'els passos per donar d\'alta una altra empresa, normal o societat holding, en aquesta mateixa web.' : 'els passos per donar d\'alta una empresa, normal o societat holding, a la seva pròpia web.')) ?></li>
+<?php if (empw_max() > 1): ?>   <li><b><?= h(t('Altres empreses d\'aquesta web')) ?></b>: <?= h(t('cada una té els seus treballadors, terminals, clients i comptabilitat. Per passar-hi cal un usuari i una contrasenya d\'aquella empresa.')) ?></li>
+<?php endif; ?>  <li><b><?= h(t('Esborrar')) ?></b>: <?= h(t('treu l\'empresa de la llista (només la fitxa, no s\'esborra cap dada); demana la contrasenya per esborrar.')) ?></li>
  </ul>
 </div>
 <script>document.getElementById('einfb').onclick = function (e) { e.preventDefault(); var p = document.getElementById('einf'); p.hidden = !p.hidden; };</script>
@@ -185,6 +186,11 @@ finestra('Empresa', 'clients', [
 <?php foreach ($llista as $l) echo '<tr role="option" data-e="' . h($l['em_cod']) . '"' . ((string)$l['em_cod'] === $emp ? ' class="on" aria-selected="true"' : '') . '><td class="n">' . h($l['em_cod']) . '</td><td>' . h($l['em_nom'] ?: '(sense nom)') . '</td></tr>'; ?>
 </tbody></table></div>
 </form>
+<?php // 2.623: les altres empreses d'aquesta web (cada una amb la seva base): es tanca aquesta i es va a l'entrada de l'altra
+$altres = []; $hiCap = false; $hiHa = 0; if (empw_max() > 1) { try { $altres = array_filter(empw_llista(), fn($x) => $x['v'] !== empw_ara()); $hiHa = empw_hi_ha(); $hiCap = $hiHa < empw_max(); } catch (Throwable $e) { error_log('erpweb empresa altres: ' . $e->getMessage()); } }
+if ($altres): ?><fieldset style="margin-top:12px;border:1px solid #c9a46b;border-radius:8px;color:#000"><legend><b><?= h(t('Altres empreses d\'aquesta web')) ?></b></legend>
+<p style="margin:0 0 8px"><?= h(t('Es tanca aquesta empresa i s\'obre l\'entrada de l\'altra, que demana el seu terminal i la contrasenya d\'un treballador seu.')) ?></p>
+<?php foreach ($altres as $x) echo '<a class="bt" target="_top" href="canvi_empresa.php?w=' . h($x['v']) . '" style="display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border:2px solid #c9a46b;border-radius:8px;background:#fff8ea;color:#000;font-weight:700;text-decoration:none">➜ ' . h($x['nom']) . '</a>'; ?></fieldset><?php endif; ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var box = document.getElementById('emps'), f = document.getElementById('fitxa'), e = <?= json_encode($emp) ?>;
@@ -211,6 +217,18 @@ document.addEventListener('DOMContentLoaded', function () {
   box.focus();
 });
 </script>
+<?php if (empw_max() > 1): // 2.623: l'empresa nova es fa en aquesta mateixa web ?>
+<dialog id="dnova" class="dpregunta" style="color:#000"><p><b><?= h(t('Nova empresa')) ?></b> · <?= h(sprintf(t('en aquesta web n\'hi ha %1$d i n\'hi pot haver %2$d'), $hiHa, empw_max())) ?></p>
+ <p><?= h(t('Cada empresa té les seves bases i és independent. Les dades d\'aquesta empresa no es toquen.')) ?></p>
+ <?php if ($hiCap): ?><ol style="text-align:left"><li><?= h(t('A Plesk: crea dues bases buides amb el mateix usuari (per exemple, nom002 i nom002_tpv).')) ?></li><li><?= h(t('Obre l\'alta: demana la llave maestra, el nom i si és Empresa normal o Societat Holding.')) ?></li></ol>
+ <?php else: ?><p><b><?= h(t('Ja hi ha el màxim d\'empreses. Es canvia al servidor: max_empresas, a erpweb/config.local.php.')) ?></b></p><?php endif; ?>
+ <div class="botons"><?php if ($hiCap): ?><button type="button" id="novaobre" style="color:#000;background:#d8f0d8;border:1px solid #2e7d32"><?= h(t('Obrir l\'alta')) ?></button> <?php endif; ?><button type="button" class="sec" id="novano" style="color:#000"><?= h(t('Cancel·lar')) ?></button></div></dialog>
+<script>(function () { var d = document.getElementById('dnova'), o = document.getElementById('novaobre');
+  document.getElementById('bnova').addEventListener('click', function (e) { e.preventDefault(); d.showModal(); });
+  document.getElementById('novano').addEventListener('click', function () { d.close(); });
+  if (o) o.addEventListener('click', function () { window.open('../tpvweb/nueva_empresa.php', '_blank', 'noopener'); d.close(); });
+})();</script>
+<?php finestra_fi(); foot(); exit; endif; ?>
 <?php // 2.588: cada empresa té la seva web i les seves bases (el diari no porta empresa): l'alta es fa a la web nova, amb la llave maestra ?>
 <dialog id="dnova" class="dpregunta" style="color:#000"><p><b><?= h(t('Nova empresa')) ?></b></p>
  <p><?= h(t('Cada empresa té la seva pròpia web i les seves bases. Les dades d\'aquesta empresa no es toquen.')) ?></p>

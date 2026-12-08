@@ -18,6 +18,8 @@ $controlAparell = terminal_te_us();                                     // sense
 // 2.243 (l'usuari: empresa nova en bucle): sense cap terminal encara no es controla l'aparell; sense terminals ni treballadors, s'entra sense contrasenya
 if ($controlAparell && ent_sense_terminals()) $controlAparell = false;
 $arrencada = ent_arrencada();
+// 2.623: a les altres empreses de la web s'hi arriba des de l'entrada de qualsevol: el primer treballador es crea amb la llave maestra, mai sense contrasenya
+$arrMestra = $arrencada && !in_array(empw_ara(), ['', '0'], true); if ($arrMestra) $arrencada = false;
 if ($arrencada && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['primer'])) {
     csrf_check(); session_regenerate_id(true);
     $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => 'Inicial', 'emp' => empresa_entrada(), 'nega' => [], 'mestra' => 1];
@@ -202,12 +204,13 @@ if (!$controlAparell || $aparell) {
 <p style="margin:12px 0 0;padding:8px 10px;background:#fff4cc;border:1px solid #e0b400;border-radius:4px">⚠️ <b>No sortiu del programa amb la X de la pantalla.</b> Així el programa no sap que heu sortit i la sessió queda oberta. Sortiu sempre amb el botó <b>SORTIR</b>.</p></form></div>
 <?php endif; ?>
 <form method="post" class="caixa<?= $usus || ($obs && (!$controlAparell || $aparell)) ? ' ambusus' : '' ?><?= $m === 'obrador' ? ' entobrador' : '' ?>" autocomplete="off">
-<h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?><?php /* 2.373 (l'usuari): el domini a l'entrada i a la sortida */ ?> <small class="domini" style="font-weight:400;color:#555">· <?= h(domini_web()) ?><?php
+<h1><?= $m === 'obrador' ? 'Obrador' : 'Oficina' ?><?php /* 2.373 (l'usuari): el domini a l'entrada i a la sortida */ ?> <small class="domini" style="font-weight:400;color:#555">· <?= h(empw_ara() !== '' ? base_nom() : domini_web()) ?><?php
   // 2.414 (l'usuari: «a l'entrada, al costat de l'empresa, ha de sortir el terminal»): el terminal d'aquest aparell
   $tEnt = null; try { $tEnt = q1('SELECT em_ter, em_des FROM terminal WHERE em_disp = ? ORDER BY COALESCE(em_fix, 0) DESC, em_ter LIMIT 1', [disp_token()]); } catch (Throwable $e) {}
   if ($tEnt) echo ' · <b style="color:#000">🖥 Terminal ' . (int)$tEnt['em_ter'] . ' ' . h(trim((string)$tEnt['em_des'])) . '</b>'; ?></small></h1><input type="hidden" name="m" value="<?= h($m) ?>">
 <?php if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>'; ?>
 <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+<?php if ($arrMestra): ?><p style="border:2px solid #2e7d32;background:#eef8ee;border-radius:10px;padding:10px 14px;color:#000"><b>🆕 Empresa nova: encara no hi ha cap treballador.</b><br>Posa la llave maestra a «Clau» per entrar i crear el primer.</p><?php endif; ?>
 <?php if ($arrencada): // 2.243: empresa nova, sense cap treballador ni terminal ?>
 <div style="border:2px solid #2e7d32;background:#eef8ee;border-radius:10px;padding:10px 14px;margin:6px 0 12px;color:#000">
  <b>🆕 Empresa nova: encara no hi ha cap treballador.</b><br>Entra sense contrasenya per crear el primer (posa-li una clau i marca «Oficina»). Després, a Empresa › Terminal, dona d'alta els terminals.

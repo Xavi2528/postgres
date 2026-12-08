@@ -59,8 +59,8 @@ function ne_usadas(): array {
     return $u;
 }
 
-$srv = null; $bases = []; $usadas = [];
-try { $srv = pdo_mysql(''); $bases = ne_bases($srv); $usadas = ne_usadas(); } catch (Throwable $e) { $err = err_msg($e); }
+$srv = null; $bases = []; $usadas = []; $hiCap = true;
+try { $srv = pdo_mysql(''); $bases = ne_bases($srv); $usadas = ne_usadas(); $hiCap = empw_hi_cap(); } catch (Throwable $e) { $err = err_msg($e); }
 // candidatas: base de datos = sin empresa con filas (vacía o con solo las tablas de las tiendas); vistas = sin ninguna tabla; origen = con empresa y datos
 $candDatos = array_keys(array_filter($bases, fn($x, $b) => !isset($usadas[$b]) && !$x['emp'], ARRAY_FILTER_USE_BOTH));
 $candVistas = array_keys(array_filter($bases, fn($x, $b) => !isset($usadas[$b]) && $x['n'] === 0, ARRAY_FILTER_USE_BOTH));
@@ -72,6 +72,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['crear']) && $
     csrf_check();
     $eid = 0; $nova = false;
     try {
+        if (!$hiCap) throw new RuntimeException(empw_ple_txt());   // 4.42: 'max_empresas' de config.local.php
         $nom = trim((string)($_POST['nombre'] ?? '')); if ($nom === '') throw new RuntimeException('Falta el nombre de la empresa.');
         $slug = slug_de($nom); if (!slug_ok($slug)) throw new RuntimeException('Con ese nombre no se puede hacer la dirección de entrada: usa letras y números.');
         $bd = (string)($_POST['bd'] ?? ''); $bv = (string)($_POST['bv'] ?? ''); $src = (string)($_POST['src'] ?? '');
@@ -144,6 +145,8 @@ foreach ($candVistas as $b) if ($b !== $selBd && preg_match('/_tpv$|tpv/i', $b))
 $pref = (string)preg_replace('/_central$/', '', central_nombre());
 if ($pref === central_nombre() || $pref === '' || $pref === 'tpvweb') $pref = (string)preg_replace('/[^a-z0-9_]/', '', explode('.', strtolower((string)($_SERVER['HTTP_HOST'] ?? '')))[0]);
 $defBd = $pref . '001'; $defBv = $pref . '_tpv';
+// 4.42: la segona empresa de la misma web y siguientes: nombre002 y nombre002_tpv, nombre003…
+for ($i = 2; $i < 100 && (isset($usadas[$defBd]) || (int)($bases[$defBd]['emp'] ?? 0) > 0); $i++) { $defBd = $pref . sprintf('%03d', $i); $defBv = $defBd . '_tpv'; }
 $defSrc = isset($origens['seva001']) && !in_array('seva001', [$defBd, $defBv], true) ? 'seva001' : (string)(array_key_first($origens) ?? 'seva001');
 $selBd = $_POST['bd'] ?? $defBd; $selBv = $_POST['bv'] ?? $defBv; $selSrc = $_POST['src'] ?? $defSrc;
 /** Estado de una base para la pantalla: [ok, texto]. */
@@ -170,12 +173,15 @@ $estat = function (string $b, string $tipus) use ($bases, $usadas, $candDatos, $
 <?php if ($ok): ?>
 <div class="card"><h2>Empresa creada</h2><ul class="ok"><?php foreach ($ok as $x) echo '<li>' . h($x) . '</li>'; ?></ul>
 <?php $ocupada = $baseOfi !== $okBd && (int)($bases[$baseOfi]['emp'] ?? 0) > 0;   // 4.28: la Oficina de esta web ya trabaja con otra empresa: no se le cambia la base
-if ($ocupada) echo '<p class="err"><b>Atención:</b> la Oficina de esta web ya trabaja con otra empresa (base «' . h($baseOfi) . '»). No le cambies la base: la empresa nueva necesita su propia web, con <code>\'base\' => \'' . h($okBd) . '\'</code> en su <code>erpweb/config.local.php</code>.</p>';
+$okW = null; try { $okW = empw_de_base($okBd); } catch (Throwable $e) {}
+if ($okW && $okW['v'] !== '0') echo '<p>La empresa nueva está en esta misma web, separada de las demás. En la entrada sale su nombre: tócalo y entra.</p>';
+elseif ($ocupada) echo '<p class="err"><b>Atención:</b> la Oficina de esta web ya trabaja con otra empresa (base «' . h($baseOfi) . '»). No le cambies la base: la empresa nueva necesita su propia web, con <code>\'base\' => \'' . h($okBd) . '\'</code> en su <code>erpweb/config.local.php</code>.</p>';
 elseif ($baseOfi !== $okBd) echo '<p class="err"><b>Atención:</b> la Oficina de este servidor usa la base «' . h($baseOfi ?: '—') . '». Pon <code>\'base\' => \'' . h($okBd) . '\'</code> en <code>erpweb/config.local.php</code>.</p>'; ?>
-<h3>Ahora</h3><ol><li>Entra en la Oficina con la llave maestra: <a href="<?= h($raiz . '/erpweb/login.php') ?>"><?= h($raiz . '/erpweb/') ?></a></li>
+<h3>Ahora</h3><ol><li>Entra en la Oficina con la llave maestra: <a href="<?= h($raiz . '/erpweb/' . ($okW ? 'entrada.php?w=' . $okW['v'] : 'login.php')) ?>"><?= h($raiz . '/erpweb/') ?></a></li>
 <?php if (($_SESSION['ne_tipo'] ?? '') === 'H'): ?><li>En <b>Empresa › Ficha de la sociedad</b>, pon los datos, las empresas controladas y los socios, y da de alta los <b>Trabajadores</b>.</li>
 <?php else: ?><li>Completa la ficha de la empresa (NIF, dirección…) en <b>Empresa</b>, y da de alta los <b>Treballadors</b>.</li>
 <li>Las tiendas se dan de alta desde el programa.</li><?php endif; ?></ol></div>
+<?php elseif (!$hiCap): ?><div class="card"><h2>No se puede crear otra empresa</h2><p><?= h(empw_ple_txt()) ?></p></div>
 <?php else: ?>
 <form method="post" class="card"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="crear" value="1">
 <div class="paso"><span class="num">1</span><div><h2 style="margin:4px 0">Nombre de la empresa</h2>

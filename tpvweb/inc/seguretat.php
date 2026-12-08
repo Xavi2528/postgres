@@ -49,15 +49,23 @@ function seg_canvi_servidor(array $vell, array $nou): bool {
 }
 
 // ---- Pas d'entrada del terminal: «tipus.terminal.hora.signatura», lligat a l'aparell (tpv_disp). Val fins a mitjanit, com abans. ----
+/** ERP 2.623: l'empresa d'aquesta petició quan la web en té diverses (erpweb/inc/empreses.php); '' = la primera o l'única. El terminal 1 d'una empresa no és
+ *  el terminal 1 d'una altra: el pas es signa amb l'empresa. Si ningú no l'ha dit encara (portada), la de la galeta. */
+function seg_emp(?string $posa = null): string {
+    static $e = null; if ($posa !== null) $e = $posa;
+    if ($e === null) { $c = is_string($_COOKIE['f360_web'] ?? null) ? $_COOKIE['f360_web'] : ''; $e = preg_match('/^[a-z0-9-]{2,40}$/D', $c) ? $c : ''; }
+    return $e;
+}
+function seg_pas_us(): string { return seg_emp() === '' ? 'pas' : 'pas@' . seg_emp(); }
 function seg_pas_fes(string $tip, int $ter, string $disp): string {
     $b = $tip . '.' . $ter . '.' . time();
-    return $b . '.' . substr(seg_hmac('pas', $b . '|' . $disp), 0, 40);
+    return $b . '.' . substr(seg_hmac(seg_pas_us(), $b . '|' . $disp), 0, 40);
 }
 /** ['tip' => adm|tpv|obr|ofi|fei (2.608: treballs a fer), 'ter' => número] si la galeta és bona, d'avui i d'aquest aparell; si no, null. */
 function seg_pas(): ?array {
     if (!preg_match('/^((adm|tpv|obr|ofi|fei)\.(\d{1,4})\.(\d{9,11}))\.([a-f0-9]{40})$/D', (string)($_COOKIE['f360_ent'] ?? ''), $m)) return null;
     $disp = (string)($_COOKIE['tpv_disp'] ?? ''); if ($disp === '') return null;
-    if (!hash_equals(substr(seg_hmac('pas', $m[1] . '|' . $disp), 0, 40), $m[5])) return null;
+    if (!hash_equals(substr(seg_hmac(seg_pas_us(), $m[1] . '|' . $disp), 0, 40), $m[5])) return null;
     return date('Y-m-d', (int)$m[4]) === date('Y-m-d') ? ['tip' => $m[2], 'ter' => (int)$m[3]] : null;
 }
 

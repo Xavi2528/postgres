@@ -93,6 +93,18 @@ function ent_fix_aparell(): ?array {
     if ($t && tc_te_clau($t) && !tc_pase_ok($t)) return null;   // 2.411: amb llave d'ordinador, només entra sol amb el pase del programa
     return $t && ent_tipus($t) !== '' ? $t : null;
 }
+/** 2.623: a l'entrada, quina empresa és i un botó per a cada una de les altres d'aquesta web ('' si només n'hi ha una). */
+function ent_tria_empresa(string $pag): string {
+    try { $l = empw_llista(); } catch (Throwable $e) { error_log('erpweb ent_tria_empresa: ' . $e->getMessage()); return ''; }
+    if (count($l) < 2) return '';
+    $qs = $_GET; unset($qs['w']); $o = '<nav aria-label="Empresa" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px">';
+    foreach ($l as $e) {
+        $st = 'font:700 19px system-ui,sans-serif;padding:10px 16px;border-radius:8px;color:#000;text-decoration:none;';
+        $o .= $e['v'] === empw_ara() ? '<b aria-current="true" style="' . $st . 'background:#ffe3b0;border:3px solid #c94a05">✔ ' . h($e['nom']) . '</b>'
+            : '<a href="' . h($pag . '?' . http_build_query(['w' => $e['v']] + $qs)) . '" style="' . $st . 'background:#fff;border:2px solid #c9a46b">' . h($e['nom']) . '</a>';
+    }
+    return $o . '</nav>';
+}
 /** Xifres a l'atzar ($n xifres). */
 function ent_atzar(int $n = 4): string { return str_pad((string)random_int(0, 10 ** $n - 1), $n, '0', STR_PAD_LEFT); }
 /** Contrasenya mestra dels terminals (la primera vegada se'n fa una de 6 xifres a l'atzar). */
@@ -211,6 +223,7 @@ function ent_marcar(array $t, string $agentPc = '', string $emp = '', string $ce
     // 2.270: definició de pantalla que envia l'entrada (camp «pant», p. ex. «1280×800 · finestra 1280×690 · tàctil»)
     $pant = preg_replace('/[^0-9×x·,. a-zA-Zàèéíòóú]/u', '', (string)($_POST['pant'] ?? ''));
     if ($pant !== '') { try { ent_taules(); ex('UPDATE terminal SET em_mida = ? WHERE em_ter = ?', [mb_substr($pant, 0, 60), $n]); } catch (Throwable $e) { error_log('erpweb em_mida: ' . $e->getMessage()); } }   // 2.296: em_mida (no em_pant)
+    if (empw_ara() !== '') empw_galeta(empw_ara());   // 2.623: l'empresa d'aquest aparell queda dita (la Caixa hi va també)
     $sec = !empty($_SERVER['HTTPS']);
     // 2.241 (30/11/2026, l'usuari: «aun me sale esta pantalla»): el pas val 30 minuts i porta l'hora («tip.num.hora»); les galetes
     // d'abans («tip.num», fins a mitjanit) ja no valen i es torna a demanar el terminal i la contrasenya

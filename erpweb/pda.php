@@ -340,7 +340,7 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6p
   function msg(t, ok) { $('msg').innerHTML = t ? '<div class="' + (ok ? 'ok' : 'err') + '">' + esc(t) + '</div>' : ''; }
   function post(acc, dades) { var fd = new FormData(); fd.append('csrf', CSRF); fd.append('acc', acc); fd.append('dades', JSON.stringify(dades));
     return fetch('pda.php', {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }); }
-  function desa() { try { localStorage.setItem('pda_' + mode, JSON.stringify({ls: enDoc() ? [] : ls, prov: prov, provn: $('provt').textContent, alm: $('alm').value, ref: $('ref').value, pas: pas, doc: doc, tipDocs: tipDocs})); } catch (e) {} }
+  function desa() { try { localStorage.setItem('pda_' + <?= json_encode(empw_w('')) ?> + mode, JSON.stringify({ls: enDoc() ? [] : ls, prov: prov, provn: $('provt').textContent, alm: $('alm').value, ref: $('ref').value, pas: pas, doc: doc, tipDocs: tipDocs})); } catch (e) {} }
   function veu() {
     var alb = mode === 'alb';
     $('provq').hidden = $('provs').hidden = !(alb && pas === 'prov'); $('provt').hidden = !(alb && pas !== 'prov');
@@ -362,7 +362,7 @@ td,th{padding:3px 2px;font-size:14px}.mut{font-size:12px}.llis button{padding:6p
   }
   function obre(m) {
     mode = m; $('menu').hidden = true; $('feina').hidden = false; $('cinv').hidden = m !== 'inv'; $('calb').hidden = m !== 'alb';
-    var s = null; try { s = JSON.parse(localStorage.getItem('pda_' + m) || 'null'); } catch (e) {}
+    var s = null; try { s = JSON.parse(localStorage.getItem('pda_' + <?= json_encode(empw_w('')) ?> + m) || 'null'); } catch (e) {}
     ls = s && s.ls || []; prov = s && s.prov || 0; if (s && s.alm) $('alm').value = s.alm; $('ref').value = s && s.ref || '';
     doc = null; pas = 'prov'; tipDocs = s && s.tipDocs || '';
     if (m === 'alb' && prov) { $('provt').textContent = s.provn; pas = s.pas || 'tria'; doc = s.doc || null; if (pas === 'doc' && !doc) pas = 'tria'; }

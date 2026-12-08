@@ -138,7 +138,7 @@ document.getElementById('bImpCfg').addEventListener('click', async () => {
     + '<p style="font-size:14px;color:#555">Se cambian en la Oficina › Utilitats › Impressores (el ordenador de la impresora necesita el programa «fleca360 Impressió»).</p><p style="text-align:right"><button type="button" class="tanca" style="font-size:17px;padding:8px 22px">Cerrar</button></p></div>';
   const t = m.querySelector('#tImpCfg');
   for (const [k, n] of D) {
-    let r = {}; try { r = await (await fetch('../erpweb/imp_envia.php?a=mira&doc=' + k, {credentials: 'same-origin'})).json(); } catch (e) { r = {cap: 1}; }
+    let r = {}; try { r = await (await fetch('../erpweb/imp_envia.php?<?= IMP_W !== '' ? 'w=' . IMP_W . '&' : '' ?>a=mira&doc=' + k, {credentials: 'same-origin'})).json(); } catch (e) { r = {cap: 1}; }
     const tr = document.createElement('tr'); tr.innerHTML = '<td style="padding:5px 8px;border-bottom:1px solid #eee"></td><td style="padding:5px 8px;border-bottom:1px solid #eee"></td>';
     tr.cells[0].textContent = n;
     tr.cells[1].textContent = r.imp ? r.imp + ' · ' + r.pc + (+r.connectat ? ' ●' : ' (no conectado)') : 'Ventana del navegador';

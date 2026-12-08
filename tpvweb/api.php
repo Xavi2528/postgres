@@ -224,7 +224,7 @@ if ($a === 'sortida_desti') {
         if (preg_match('/^[a-f0-9]{32}$/', $tk) && $B !== '') {
             // 4.16 (l'usuari: «només ha de tornar al menú la versió Oficina»): de la Caixa només el terminal Administrador torna al menú
             $t = q1("SELECT em_ter FROM `$B`.terminal WHERE em_disp = ? AND COALESCE(em_adm, 0) = 1 LIMIT 1", [$tk]);
-            if ($t) { $adm = 1; setcookie('f360_ent', seg_pas_fes('adm', (int)$t['em_ter'], $tk), ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); }
+            if ($t) { $adm = 1; empw_posar($B); setcookie('f360_ent', seg_pas_fes('adm', (int)$t['em_ter'], $tk), ['expires' => strtotime('tomorrow'), 'path' => '/', 'samesite' => 'Lax', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS'])]); }
         }
     } catch (Throwable $e) { error_log('tpvweb sortida_desti: ' . $e->getMessage()); }
     json_out(['adm' => $adm]);

@@ -21,6 +21,7 @@ if (abs(time() - (int)($x['ts'] ?? 0)) > 120) $no("L'enllaç ha caducat. Torna-h
 if ((string)($x['b'] ?? '') !== (string)cfg('base')) $no("Aquesta Oficina és d'una altra empresa.");
 $tie = (int)($x['t'] ?? 0);
 $bot = q1('SELECT em_cod, em_nom FROM t49ten WHERE em_cod = ?', [$tie]); if (!$bot) $no('Aquesta botiga no és a la fitxa de Botigues de l\'Oficina.');
+if (empw_ara() !== '') empw_galeta(empw_ara());   // 2.623: la signatura és bona: aquest aparell és d'aquesta empresa
 session_regenerate_id(true);
 $_SESSION = ['ok' => 1, 'vist' => time(), 'usuari' => mb_substr(trim((string)($x['n'] ?? '')) ?: 'Botiga ' . $tie, 0, 20), 'emp' => (string)cfg('empresa'), 'nega' => [],
              'botiga' => $tie, 'botiga_nom' => trim((string)$bot['em_nom']), 'botiga_caj' => (int)($x['c'] ?? 0), 'obrador' => 1];

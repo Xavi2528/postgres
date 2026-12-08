@@ -1761,4 +1761,14 @@ return [
     'Tiquets anteriors' => 'Tickets anteriores',
     'Avui encara no hi ha cap tiquet acabat.' => 'Hoy todavía no hay ningún ticket terminado.',
     'Tornar a fer' => 'Volver a hacer',
+    // 2.623: diverses empreses a la mateixa web
+    'Altres empreses d\'aquesta web' => 'Otras empresas de esta web',
+    'Es tanca aquesta empresa i s\'obre l\'entrada de l\'altra, que demana el seu terminal i la contrasenya d\'un treballador seu.' => 'Se cierra esta empresa y se abre la entrada de la otra, que pide su terminal y la contraseña de un trabajador suyo.',
+    'en aquesta web n\'hi ha %1$d i n\'hi pot haver %2$d' => 'en esta web hay %1$d y puede haber %2$d',
+    'Cada empresa té les seves bases i és independent. Les dades d\'aquesta empresa no es toquen.' => 'Cada empresa tiene sus bases y es independiente. Los datos de esta empresa no se tocan.',
+    'A Plesk: crea dues bases buides amb el mateix usuari (per exemple, nom002 i nom002_tpv).' => 'En Plesk: crea dos bases vacías con el mismo usuario (por ejemplo, nombre002 y nombre002_tpv).',
+    'Obre l\'alta: demana la llave maestra, el nom i si és Empresa normal o Societat Holding.' => 'Abre el alta: pide la llave maestra, el nombre y si es Empresa normal o Sociedad Holding.',
+    'Ja hi ha el màxim d\'empreses. Es canvia al servidor: max_empresas, a erpweb/config.local.php.' => 'Ya hay el máximo de empresas. Se cambia en el servidor: max_empresas, en erpweb/config.local.php.',
+    'els passos per donar d\'alta una altra empresa, normal o societat holding, en aquesta mateixa web.' => 'los pasos para dar de alta otra empresa, normal o sociedad holding, en esta misma web.',
+    'cada una té els seus treballadors, terminals, clients i comptabilitat. Per passar-hi cal un usuari i una contrasenya d\'aquella empresa.' => 'cada una tiene sus trabajadores, terminales, clientes y contabilidad. Para pasar hace falta un usuario y una contraseña de esa empresa.',
 ];

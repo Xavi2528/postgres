@@ -11,6 +11,10 @@ $slug = strtolower(trim((string)($_GET['e'] ?? $_POST['e'] ?? '')));
 // 2.58: «Cambiar tienda» i «Otra empresa» només per a un ADMINISTRADOR (responsable de l'empresa) o amb la llave maestra (demanat per l'usuari):
 // es demana el codi i la contrasenya i, si val, durant 5 minuts aquest aparell pot canviar de botiga o d'empresa
 $adminOk = !empty($_SESSION['admin_canvi']) && time() - (int)$_SESSION['admin_canvi'] < 300;
+// 4.42 (08/12/2026): web amb diverses empreses: la que s'ha triat a l'entrada passa davant de la darrera que recordava la Caixa
+if ($slug === '' && !($adminOk && isset($_GET['otra'])) && empw_max() > 1 && is_string($_COOKIE['f360_web'] ?? null)) {
+    try { if ($eW = empw_de($_COOKIE['f360_web'])) $slug = (string)(qc1('SELECT slug FROM empresas WHERE base_datos = ? AND estado = 1 ORDER BY id LIMIT 1', [$eW['base']])['slug'] ?? ''); } catch (Throwable $e) { error_log('tpvweb entrar empresa web: ' . $e->getMessage()); }
+}
 // L'empresa només es demana la primera vegada (21/11/2026): després, aquest aparell va directe a la darrera (enllaç «Otra empresa» = ?otra=1)
 if ($slug === '' && !($adminOk && isset($_GET['otra']))) { $u0 = (string)($_COOKIE['tpv_ult'] ?? ''); if (preg_match('/^[a-z0-9_-]{2,64}$/', $u0)) $slug = $u0; }
 // 25/11/2026 (l'usuari: «em demana l'empresa»): si l'aparell encara no en recorda cap, l'empresa del domini (cangirabent.es → cangirabent)
@@ -42,6 +46,7 @@ try {
     if ($emp && empty($fija)) $tiendas = central_tiendas_alta_oficina($emp, $tiendas);   // 3.38: les botigues noves de l'Oficina
     if ($emp) { $emp = central_nom_oficina($emp); $tiendas = central_tiendas_nom_oficina($emp, $tiendas); }   // 3.29: noms de l'empresa i de les botigues = els de les seves fitxes a l'Oficina
 } catch (Throwable $e) { $err = 'No se puede abrir la base central: ' . err_msg($e); }
+if ($emp) empw_posar((string)($emp['base_datos'] ?? ''), !isset($_GET['visor']));   // 4.42: el pas d'entrada ha de ser el d'aquesta empresa
 if (!$emp && $err === '') $err = $slug === '' ? '' : 'No hay ninguna empresa ni tienda activa con el nombre «' . $slug . '».';
 // 3.58 (30/11/2026, l'usuari: «cuando entramos nos ha de pedir terminal y contraseña»): primer la pantalla de l'entrada per número de terminal
 // (erpweb/entrada.php; galeta f360_ent fins a mitjanit), quan està activada a l'Oficina (terminal_cfg 'entrada_oblig', com erpweb/inc/entrada.php
@@ -709,7 +714,7 @@ if ($tTit && ($deps || $altresDeps)) echo '<p class="tit-tie" style="margin:2px 
 <button>Entrar</button>
 </div>
 <?php // 4.21 (l'usuari: que cadascú es faci la seva contrasenya): amb el mòbil, sense tocar la caixa ?>
-<p class="mut" style="font-size:14px;margin:4px 0">🔑 ¿No tienes contraseña o no la recuerdas? Con tu móvil: <b style="color:#000"><?= h((string)preg_replace('/[^a-z0-9.:-]/', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? '')))) ?>/contrasenya</b></p>
+<p class="mut" style="font-size:14px;margin:4px 0">🔑 ¿No tienes contraseña o no la recuerdas? Con tu móvil: <b style="color:#000"><?= h((string)preg_replace('/[^a-z0-9.:-]/', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? '')))) ?>/contrasenya<?= h(empw_w()) ?></b></p>
 <?php if (!$deps && $depsMotiu !== '') echo '<p class="mut" style="font-size:12px;margin:4px 0">Dependientas: ' . h($depsMotiu) . '</p>'; ?>
 <?php if ($grid): ?>
 <?php $totesDeps = $deps + $altresDeps; asort($totesDeps, SORT_NATURAL | SORT_FLAG_CASE); ?>

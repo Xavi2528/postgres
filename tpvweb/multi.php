@@ -57,6 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $slug = strtolower(trim((string)$_POST['slug'])); $nom = trim((string)$_POST['nombre']);
             if (!slug_ok($slug)) throw new RuntimeException('El nombre de la dirección solo puede tener letras minúsculas, números y guiones (2 a 40), y no puede ser una palabra reservada.');
             if ($nom === '') throw new RuntimeException('Falta el nombre de la empresa.');
+            if (!empw_hi_cap()) throw new RuntimeException(empw_ple_txt());   // 4.42
             if (qc1('SELECT 1 x FROM empresas WHERE slug = ?', [$slug])) throw new RuntimeException('Ya hay una empresa con la dirección «' . $slug . '».');
             exc('INSERT INTO empresas (slug, nombre, cif, email, telefono, direccion, estado, creada) VALUES (?,?,?,?,?,?,1,NOW())',
                 [$slug, mb_substr($nom, 0, 100), mb_substr(trim((string)$_POST['cif']), 0, 20) ?: null, mb_substr(trim((string)$_POST['email']), 0, 120) ?: null,

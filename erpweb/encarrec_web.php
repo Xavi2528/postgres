@@ -103,7 +103,7 @@ header('Cache-Control: no-store');
 </head><body>
 <?php // 2.559: el logo i el missatge de la diada (fitxa de l'article › Compost Caixa) passen davant dels generals
 $lv = (int)(actl_web()[$mareD]['v'] ?? 0); $logo = $lv ? ['v' => $lv] : bw_logo();
-$llarg = mb_strlen($titolD !== '' ? $titolD : $titol) > 24; ?><header class="<?= $logo ? 'amblogo' : '' ?><?= $llarg ? ' llarg' : '' ?>"><?php if ($logo): ?><span class="logo"><img src="<?= h($api) ?>?f=logo<?= $lv ? '&amp;art=' . $mareD : '' ?>&amp;v=<?= (int)$logo['v'] ?>" alt="<?= h($empresa) ?>"></span><?php else: ?><span class="ic">🥐</span><?php endif; ?><div><h1><?= h($titolD !== '' ? $titolD : $titol) ?></h1><p><?= h($titolD !== '' ? 'Encàrrec per internet' . ($empresa !== '' ? ' · ' . $empresa : '') : $empresa) ?></p></div>
+$llarg = mb_strlen($titolD !== '' ? $titolD : $titol) > 24; ?><header class="<?= $logo ? 'amblogo' : '' ?><?= $llarg ? ' llarg' : '' ?>"><?php if ($logo): ?><span class="logo"><img src="<?= h($api) ?>?f=logo<?= h($prova ? '&prova=1' : empw_w('&')) ?><?= $lv ? '&amp;art=' . $mareD : '' ?>&amp;v=<?= (int)$logo['v'] ?>" alt="<?= h($empresa) ?>"></span><?php else: ?><span class="ic">🥐</span><?php endif; ?><div><h1><?= h($titolD !== '' ? $titolD : $titol) ?></h1><p><?= h($titolD !== '' ? 'Encàrrec per internet' . ($empresa !== '' ? ' · ' . $empresa : '') : $empresa) ?></p></div>
 <?php // 2.490 (l'usuari: «un botó de sortir, i pregunta: vols sortir sense fer l'encàrrec? sí o no») · 2.493 (l'usuari: «el botó de sortir no va a baix, només a dalt, però s'ha de veure sempre») ?>
 <?php if ($obert): ?><button type="button" class="bsortir" data-sortir>✖ Sortir</button><?php endif; ?></header>
 <main id="app">
@@ -157,7 +157,7 @@ $llarg = mb_strlen($titolD !== '' ? $titolD : $titol) > 24; ?><header class="<?=
   <button type="button" class="gran" id="seg" disabled>Següent ▶</button>
   <?php // 2.558 (l'usuari: «quan estem per seleccionar el producte, fletxa cap avall i fletxa cap amunt»): només a la pàgina dels articles ?>
   <div class="fletxes" id="fletxes" hidden><button type="button" id="famunt">▲ Amunt</button><button type="button" id="favall">▼ Avall</button></div></div>
-<script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova, 'bot' => max(0, (int)($_GET['botiga'] ?? 0)), 'biz' => $ambBizum, 'dpag' => BW_DIES_PAGAR], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
+<script>window.F360ENC = <?= json_encode(['api' => $api, 'bmp' => $bmp, 'prova' => $prova, 'w' => $prova ? '' : empw_w(''), 'bot' => max(0, (int)($_GET['botiga'] ?? 0)), 'biz' => $ambBizum, 'dpag' => BW_DIES_PAGAR], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= h($dir) ?>/assets/encarrec_web.js?v=<?= $v ?>"></script>
 <?php endif; ?>
 </body></html>

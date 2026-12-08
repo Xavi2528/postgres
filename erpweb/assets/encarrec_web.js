@@ -13,7 +13,7 @@
   var ICG = ['🥐', '🎂', '🥖', '🍰', '🍪', '🥧'];
   var MESOS = ['Gener', 'Febrer', 'Març', 'Abril', 'Maig', 'Juny', 'Juliol', 'Agost', 'Setembre', 'Octubre', 'Novembre', 'Desembre'];
   var est = {p: 1, bot: 0, dia: '', q: {}, arts: {}, gi: {}, paga: C.biz ? '' : 'botiga'}, D = null, rh = -1, rm = 0;
-  function url(f) { return API + '?f=' + f + (C.prova ? '&prova=1' : ''); }
+  function url(f) { return API + '?f=' + f + (C.prova ? '&prova=1' : '') + (C.w ? '&' + C.w : ''); }
   function err(t) { $('err').textContent = t || ''; if (t) $('err').scrollIntoView({behavior: 'smooth', block: 'center'}); }
   function tancat() { $('app').innerHTML = '<div class="pas tancat"><div class="ic">🔒</div><p>Ara mateix no es poden fer encàrrecs per internet.<br>Pots fer-lo a la botiga o per telèfon.</p></div>'; var p = $('peu'); if (p) p.remove(); }
   function carrega(d, fet) {

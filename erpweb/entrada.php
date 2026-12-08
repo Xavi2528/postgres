@@ -19,7 +19,7 @@ $terDe = fn(int $n): ?array => $n > 0 ? q1('SELECT * FROM terminal WHERE em_ter 
 // una ventana al terminal con el código de terminal y la contraseña para que entren»)
 // 2.236: «Sortir» de la fitxa oberta amb la llau mestra → torna a l'entrada (es tanca aquella sessió)
 // 2.243: empresa nova sense cap terminal → directament a l'Oficina (allà es crea el primer treballador i després els terminals)
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !$_GET && ent_sense_terminals()) { header('Location: login.php?m=oficina'); exit; }
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !$_GET && ent_sense_terminals() && in_array(empw_ara(), ['', '0'], true)) { header('Location: login.php?m=oficina'); exit; }
 if (isset($_GET['sortir_fitxa'])) { if (!empty($_SESSION['ent_fitxa'])) $_SESSION = []; header('Location: entrada.php'); exit; }
 // 2.387 (04/12/2026, l'usuari: «cuando el terminal entre solo pedirá usuario y contraseña» · «para cualquier cambio del terminal se hará desde la
 // oficina»): l'ordinador instal·lat amb el programa fleca360 (instal_term.php, em_fix) entra sol al seu terminal, sense número ni contrasenya.
@@ -185,8 +185,9 @@ $esWin = stripos((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'Windows') !== fal
 ?><!doctype html><html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entrada - fleca360</title><link rel="stylesheet" href="assets/erp.css?v=<?= h(rawurlencode(ERP_VERSION)) ?>"><?= str_replace('href="manifest.webmanifest"', 'href="../app.webmanifest"', ERP_APP_HEAD) /* 2.431: l'app fleca360 per a Android (tota la web) */ ?>
 <style>
-body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;background:#f6f4ef;padding:14px;box-sizing:border-box}
-.entbox{background:#fff;border:2px solid #e3d3b8;border-radius:12px;box-shadow:0 8px 26px rgba(120,70,10,.15);padding:18px 22px;width:min(760px,98vw);box-sizing:border-box}
+/* 2.623: height:auto, que si no el que no hi cap surt per dalt i no s'hi pot pujar */
+body.entter{height:auto;min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;background:#f6f4ef;padding:14px;box-sizing:border-box}
+.entbox{background:#fff;border:2px solid #e3d3b8;border-radius:12px;box-shadow:0 8px 26px rgba(120,70,10,.15);padding:18px 22px;width:min(760px,98vw);max-width:100%;box-sizing:border-box}
 .entbox h1{margin:0 0 10px;font-size:26px;color:#c94a05;display:flex;align-items:center;gap:10px}
 .entcols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
 .entcols label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:17px;margin-bottom:10px;color:#000}
@@ -271,6 +272,8 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
 <?php endif; ?>
 <?php if (!$fitxa): // ---- PANTALLA D'ENTRADA ---- ?>
  <?php if (!$espera): ?><h1><img src="../tpvweb/assets/icon-192.png?v=2" alt="" width="40" height="40" style="border-radius:8px"> Entrada</h1><?php endif; ?>
+ <?= ent_tria_empresa('entrada.php') ?>
+ <?php if (ent_sense_terminals()): // 2.623: segona empresa de la web acabada de crear ?><p class="entok">🆕 Empresa nova, encara sense terminals. <a href="login.php?m=oficina" style="color:#000;font-weight:800">➜ Entrar a l'Oficina amb la llave maestra</a></p><?php endif; ?>
  <?php if ($err) echo '<p class="enterr" role="alert">' . h($err) . '</p>'; ?>
  <?php if ($sol && $sol['estat'] === 'R') echo '<p class="enterr">L\'Oficina no ha acceptat la petició de terminal.</p>'; ?>
  <form method="post" autocomplete="off" id="entF">
@@ -325,7 +328,9 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
    function obre(i) { marca(i); if (!lletres) i.setAttribute('inputmode', 'none'); pin.classList.add('toc'); pin.classList.remove('amagat');
      if (innerWidth > 700) { pin.classList.remove('flot'); document.body.style.paddingBottom = ''; return; }   // 2.273: a la dreta, al seu lloc
      pin.classList.add('flot');
-     document.body.style.paddingBottom = (pin.offsetHeight + 12) + 'px'; i.scrollIntoView({block: 'center'}); }
+     document.body.style.paddingBottom = (pin.offsetHeight + 12) + 'px'; i.scrollIntoView({block: 'center'});
+     // 2.623: amb diverses empreses, que es vegi quina és, si la casella no queda sota el teclat
+     var ne = document.querySelector('nav[aria-label=Empresa]'); if (ne) { ne.scrollIntoView(); if (i.getBoundingClientRect().bottom > pin.getBoundingClientRect().top) i.scrollIntoView({block: 'center'}); } }
    function tanca() { pin.classList.add('amagat'); document.body.style.paddingBottom = ''; }
    // tocar el camp amb el dit obre el teclat numèric; ✖ el tanca
    [ter, cl].forEach(function (i) { i.addEventListener(PD, function (e) { if (e.pointerType === 'mouse' || (PD === 'mousedown' && !toc) || lletres) return; obre(i); }); });

@@ -205,6 +205,7 @@ body.it{min-height:100vh;margin:0;display:flex;align-items:center;justify-conten
  })();</script>
 <?php else: ?>
  <h1>🖥 Terminal de este ordenador</h1>
+ <?= ent_tria_empresa('instal_term.php') ?>
  <p class="mut" style="margin:0"><?= $pc !== '' ? 'Ordenador ' . h($pc) . ' · ' : '' ?>se pide el terminal a Oficina; cuando lo acepten, el ordenador entra solo.</p>
  <?php if ($ja): ?><p class="mut" style="background:#fff3cd;border:1px solid #e0b000;border-radius:8px;padding:8px 10px">Este ordenador ya es el terminal <b><?= (int)$ja['em_ter'] ?> · <?= h(trim((string)$ja['em_des'])) ?></b>. Si sigues, se cambia donde entra.</p><?php endif; ?>
  <?php if ($sol && $sol['estat'] === 'R') echo '<p class="err">Oficina no ha aceptado la petición.</p>'; ?>

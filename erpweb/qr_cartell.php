@@ -6,7 +6,7 @@
 require __DIR__ . '/inc/app.php';
 require __DIR__ . '/inc/qr.php';
 require_login();
-$url = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs';
+$url = 'https://' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/encarrecs' . empw_w();
 $art = (int)($_GET['art'] ?? 0); $nom = '';
 if ($art) { try { $nom = trim((string)(q1('SELECT art_des FROM articles WHERE art_cod = ?', [$art])['art_des'] ?? '')); } catch (Throwable $e) {} }
 $empresa = ''; try { $empresa = trim((string)(q1('SELECT em_nom FROM empresa WHERE em_cod = ? ORDER BY em_any DESC LIMIT 1', [empresa_actual()])['em_nom'] ?? '')); } catch (Throwable $e) {}

@@ -73,7 +73,7 @@ function act_clau_mal(string $k): string {
     return '';
 }
 function act_host(): string { return (string)preg_replace('/[^a-z0-9.:-]/', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'fleca360.com'))); }
-function act_adreca(): string { return act_host() . '/contrasenya'; }
+function act_adreca(): string { return act_host() . '/contrasenya' . empw_w(); }
 
 /** Envia el número a l'e-mail personal de la fitxa. El que passa queda al registre d'activitat (a la pàgina no es diu mai). */
 function act_envia(array $w): void {

@@ -23,6 +23,8 @@ $domini = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP
 $domini = (string)preg_replace('/^www\./', '', $domini);
 $domini = preg_match('/^([a-z0-9-]{1,60})(\.[a-z0-9.-]+)?$/', $domini, $m) && !in_array($m[1], ['localhost', '127'], true) ? $m[1] : '';
 if ($domini !== '' && $domini !== 'fleca360') $domini = ucfirst($domini);
+require_once __DIR__ . '/erpweb/inc/empreses.php';   // 2.623: web amb diverses empreses: el nom de la d'aquest terminal
+if (empw_max() > 1) { try { $domini = empw_de(seg_emp() ?: '0')['nom'] ?? $domini; } catch (Throwable $e) { error_log('fleca360 portada: ' . $e->getMessage()); } }
 ?><!doctype html>
 <html lang="ca" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>fleca360</title>

@@ -368,12 +368,13 @@ button.on{background:#ffd9a3;border-color:#e07b00}
 .tile.tot{border-color:#e07b00;background:#fff3e0}
 /* 2.477 (l'usuari): la botiga triada en verd, Z tancada vermella transparent, la triada amb la Z tancada meitat verd meitat vermell; clic = tiquets d'aquella botiga */
 .tile{cursor:pointer;color:#000}
-.tile.tz{background:rgba(229,57,53,.28);border-color:rgba(198,40,40,.6)}
-.tile.sel{background:#a5d6a7;border-color:#2e7d32}
-.tile.sel.tz{background:linear-gradient(90deg,#a5d6a7 50%,rgba(229,57,53,.45) 50%);border-color:#2e7d32}
-.tile.tot.sel{background:#a5d6a7;border-color:#2e7d32}
+/* 2.623 (l'usuari): totes les de Z tancada amb els dos colors (verd i vermell) igual; l'activa, amb el color més fort */
+.tile.tz{background:linear-gradient(90deg,#dcefdc 50%,#fbd9d7 50%);border-color:#c9a9a7}
+.tile.sel{background:#7ccf80;border-color:#1b5e20;box-shadow:inset 0 0 0 2px #1b5e20}
+.tile.sel.tz{background:linear-gradient(90deg,#66c46b 50%,#f47c78 50%);border-color:#1b5e20}
+.tile.tot.sel{background:#7ccf80;border-color:#1b5e20}
 .tile.bu{background:#ffcc80;border-color:#ef8f00}
-.tile.sel.bu{background:linear-gradient(90deg,#a5d6a7 50%,#ffcc80 50%);border-color:#2e7d32}
+.tile.sel.bu{background:linear-gradient(90deg,#66c46b 50%,#ffb74d 50%);border-color:#1b5e20}
 .tile .zq{font-weight:700;font-size:.9em}
 .tile{position:relative}
 .tile .zdb{position:absolute;top:.25em;right:.25em;width:1.9em;height:1.9em;border-radius:50%;border:2px solid #b3261e;background:#fff;color:#b3261e;font-weight:900;font-size:.95em;padding:0;line-height:1;cursor:pointer}
@@ -479,7 +480,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
 <dialog id="ddet"><div class="dcap"><h3 id="dtit"></h3><button type="button" id="dtan"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos" id="dcos"></div></dialog>
 <dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos">
  <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>; a Empresa › Caixa › <b>Comparativa de caixa</b> es pot posar la mitjana dels últims 4, 6… mateixos dies de la setmana.</p>
- <p><b>Colors dels quadres</b>: clica el quadre d'una botiga (o TOTAL) i a l'esquerra surten els seus tiquets. Verd = la botiga triada · vermell clar = avui ja ha fet la Z (només el mateix dia) · meitat verd i meitat vermell = la triada amb la Z tancada.</p>
+ <p><b>Colors dels quadres</b>: clica el quadre d'una botiga (o TOTAL) i a l'esquerra surten els seus tiquets. Verd fort = la botiga activa · meitat verd i meitat vermell = avui ja ha fet la Z (només el mateix dia): suau a totes i amb el color fort a l'activa.</p>
  <p><b>Tiquets</b> (esquerra): en obrir surt la primera botiga; la botiga (o totes) es tria clicant el quadre o amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
  <p><b>Encàrrecs</b> (dreta): de la botiga activa (la mateixa dels tiquets),<b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i amb les fletxes ◀ ▶ del costat del títol es passa al dia anterior o al següent. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
@@ -582,11 +583,12 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     $('etot').innerHTML = '<span class="chip cp">' + d.ec.p + '</span> <span class="chip cpr">' + d.ec.pr + '</span> <span class="chip cs">' + d.ec.s + '</span>';
     botons();
   }
+  var PW = <?= json_encode(empw_w('&')) ?>;   // 2.623: l'empresa d'aquesta pantalla
   var carregant = false;
   function carrega() {
     if (carregant) return; carregant = true;
     var q = '?f=dades&tt=' + encodeURIComponent(est.tt) + '&te=' + encodeURIComponent(est.tt) + '&man=' + est.man + '&de=' + est.de;
-    return fetch(q, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    return fetch(q + PW, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { $('err').textContent = d.error; return; }
       $('err').textContent = '';
       // 2.592: en obrir, la primera botiga (el primer quadre); es torna a demanar ja amb els seus tiquets i encàrrecs
@@ -597,7 +599,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   }
   function detall(url) {
     $('dtit').textContent = '…'; $('dcos').innerHTML = ''; if (!$('ddet').hasAttribute('open')) $('ddet').showModal();
-    fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(url + PW, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { $('dtit').textContent = 'Avís'; $('dcos').innerHTML = '<p>' + esc(d.error) + '</p>'; return; }
       $('dtit').textContent = d.tit;
       var h = '<dl>' + d.cap.map(function (c) { return '<dt>' + esc(c[0]) + '</dt><dd>' + esc(c[1]) + '</dd>'; }).join('') + '</dl>';
@@ -615,12 +617,12 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   document.addEventListener('click', function (ev) {
     var bi = ev.target.closest('[data-inctanc]');
     if (bi) { if (!confirm(bi.dataset.inctanc === 'R' ? 'Donar la incidència per resolta?' : 'Anul·lar la incidència?')) return; bi.disabled = true;
-      fetch('?f=inctanc&id=' + encodeURIComponent(bi.dataset.id) + '&e=' + bi.dataset.inctanc, { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); })
+      fetch('?f=inctanc&id=' + encodeURIComponent(bi.dataset.id) + '&e=' + bi.dataset.inctanc + PW, { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); })
         .then(function (d) { if (d.error) { $('dcos').insertAdjacentHTML('beforeend', '<p>' + esc(d.error) + '</p>'); return; } $('ddet').close(); carrega(); })
         .catch(function () { bi.disabled = false; $('dcos').insertAdjacentHTML('beforeend', '<p>Sense connexió amb el servidor.</p>'); }); return; }
     var bt = ev.target.closest('[data-treu]');
     if (bt) { bt.disabled = true;
-      fetch('?f=treu&k=' + encodeURIComponent(bt.dataset.treu), { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); })
+      fetch('?f=treu&k=' + encodeURIComponent(bt.dataset.treu) + PW, { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); })
         .then(function (d) { if (d.error) { $('dcos').innerHTML = '<p>' + esc(d.error) + '</p>'; return; } $('ddet').close(); carrega(); })
         .catch(function () { bt.disabled = false; $('dcos').insertAdjacentHTML('beforeend', '<p>Sense connexió amb el servidor.</p>'); }); return; }
     // 2.477: clic al quadre d'una botiga (o TOTAL) = els tiquets d'aquella botiga

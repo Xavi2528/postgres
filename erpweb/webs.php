@@ -91,7 +91,7 @@ finestra($titol, 'eines', [['refrescar', 'Tornar a mirar', 'href:webs.php'], ['s
     ($avisW ? '<span class="okmsg" role="status">' . h($avisW) . '</span>' : '') . ($errW ? '<span class="err" role="alert">' . h($errW) . '</span>' : ''));
 $mal = 0; foreach ($res as $r) if (!$r['ok'] || $r['erp'] !== $jo) $mal++;
 $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
-$urlCron = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/erpweb/webs.php'), '/\\') . '/webs.php?cron=' . $cfgW('webs_clau');
+$urlCron = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/erpweb/webs.php'), '/\\') . '/webs.php?cron=' . $cfgW('webs_clau') . empw_w('&');
 ?>
 <div class="webs">
  <p class="wres <?= $mal ? 'wmal' : 'wbe' ?>"><?= $mal ? '⚠ ' . h(sprintf(t('%d web(s) amb problemes o amb una altra versió'), $mal)) : '✔ ' . h(t('Totes les webs funcionen i tenen la mateixa versió')) ?> · <?= h(t('Versió d\'aquesta')) ?>: <b><?= h($jo) ?></b> · <?= date('d/m/Y H:i') ?></p>

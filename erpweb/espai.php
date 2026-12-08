@@ -42,6 +42,10 @@ try {
                  : ((int)$tb['en_empresa'] ? [false, $nom . ': ' . t('ja treballa a la base de l\'empresa (aquesta és la base antiga)')] : [true, $nom . ': ' . t('la caixa hi treballa')]);
     }
 } catch (Throwable $e) { error_log('erpweb espai central: ' . $e->getMessage()); }
+if (empw_ara() !== '') {   // 2.623: web amb diverses empreses: només les bases d'aquesta (i la central)
+    $meves = [$base => 1, $central => 1]; try { foreach (q("SELECT e.base_tpv b FROM `$central`.empresas e WHERE e.base_datos = ? UNION SELECT t.db_nombre FROM `$central`.tiendas t JOIN `$central`.empresas e ON e.id = t.empresa_id WHERE e.base_datos = ?", [$base, $base]) as $x) $meves[(string)$x['b']] = 1; } catch (Throwable $e) {}
+    $bases = array_values(array_filter($bases ?? [], fn($b) => isset($meves[(string)$b['base']])));
+}
 // ---- disc ----
 $web = dirname(__DIR__);                                    // la carpeta del programa (fleca360-web / httpdocs)
 $total = @disk_total_space($web); $lliure = @disk_free_space($web);
