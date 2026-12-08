@@ -1432,4 +1432,14 @@ return [
     'Apunts canviats' => 'Apuntes cambiados',
     'Apunts amb número nou' => 'Apuntes con número nuevo',
     'El diari (apunts) no es matxaca: entren els nous, i els canviats es trien un per un.' => 'El diario (apuntes) no se machaca: entran los nuevos, y los cambiados se eligen uno por uno.',
+    // 2.590: apunts repetits
+    'Apunts repetits' => 'Apuntes repetidos',
+    'Repetits gairebé segur' => 'Repetidos casi seguro',
+    'Canviats a FACWIN després del traspàs: hi ha el vell i el nou. Sobra el vell (en vermell); el nou s\'ha de quedar.' => 'Cambiados en FACWIN después del traspaso: están el viejo y el nuevo. Sobra el viejo (en rojo); el nuevo se tiene que quedar.',
+    'Dubtosos' => 'Dudosos',
+    'Tenien el mateix número a FACWIN i s\'assemblen, però poden ser dos apunts diferents. Mira\'ls.' => 'Tenían el mismo número en FACWIN y se parecen, pero pueden ser dos apuntes diferentes. Míralos.',
+    'Iguals del tot' => 'Iguales del todo',
+    'Mateixa data, subcomptes i imports. Pot ser correcte (dos ingressos iguals el mateix dia).' => 'Misma fecha, subcuentas e importes. Puede ser correcto (dos ingresos iguales el mismo día).',
+    'Aquesta llista només és per mirar: no esborra res. Toca el número per obrir l\'apunt.' => 'Esta lista es solo para mirar: no borra nada. Toca el número para abrir el apunte.',
+    'sobra' => 'sobra',
 ];

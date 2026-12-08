@@ -81,6 +81,34 @@ function fw_apunt_tancat(int $any, array $linies): bool {
     if ($fi !== '') foreach ($linies as $l) if (!empty($l['lin_fec']) && substr((string)$l['lin_fec'], 0, 10) <= substr($fi, 0, 10)) return true;
     return false;
 }
+/** 2.590 (08/12/2026, l'usuari: llista dels apunts que ja han entrat dues vegades abans de la 2.589). Només consulta.
+ *  segurs / dubtosos: un apunt de FACWIN que va entrar amb número nou i s'assembla al que ja hi havia amb el seu número.
+ *  iguals: apunts amb la mateixa data, subcomptes i imports (pot ser correcte: dos ingressos iguals el mateix dia). */
+function fw_repetits(int $any): array {
+    fw_renum_taula();
+    $veu = fn(array $ls) => veu_serie() || !array_filter($ls, fn($l) => (string)($l['lin_ser'] ?? '') === SERIE_PRIVADA);
+    $curt = fn(string $k, array $ls) => ['k' => $k, 'l' => array_map(fn($l) => ['fec' => substr((string)($l['lin_fec'] ?? ''), 0, 10), 'cta' => (string)($l['lin_cta'] ?? ''), 'des' => (string)($l['lin_des'] ?? ''), 'deb' => round((float)($l['lin_deb'] ?? 0), 2), 'hab' => round((float)($l['lin_hab'] ?? 0), 2)], $ls)];
+    $o = ['segurs' => [], 'dubtosos' => [], 'iguals' => []]; $vist = [];
+    $ren = q('SELECT orig, nova FROM fw_renum WHERE `any` = ? ORDER BY creat, orig', [$any]);
+    $b = fw_apunts_base($any, array_values(array_unique(array_merge(array_column($ren, 'orig'), array_column($ren, 'nova')))));
+    foreach ($ren as $r) {
+        $v = $b[(string)$r['orig']] ?? []; $n = $b[(string)$r['nova']] ?? []; if (!$v || !$n || !$veu($v) || !$veu($n)) continue;
+        $p = fw_apunt_proposta($v, $n); if ($p === 'alt') continue;
+        $o[$p === 'can' ? 'segurs' : 'dubtosos'][] = [$curt((string)$r['orig'], $v), $curt((string)$r['nova'], $n)]; $vist[$r['orig'] . '|' . $r['nova']] = true;
+    }
+    ex('SET SESSION group_concat_max_len = 1000000');   // un apunt llarg no es pot tallar: sortirien iguals dos que no ho són
+    $gs = q("SELECT GROUP_CONCAT(k ORDER BY doc SEPARATOR ',') ks FROM (SELECT lin_clave k, MIN(lin_doc) doc, MIN(lin_ser) ser,
+                MD5(GROUP_CONCAT(CONCAT_WS('|', COALESCE(lin_fec, ''), COALESCE(lin_cta, ''), ROUND(COALESCE(lin_deb, 0), 2), ROUND(COALESCE(lin_hab, 0), 2)) ORDER BY lin_cta, lin_deb, lin_hab SEPARATOR ';')) sig
+                FROM diario WHERE `any` = ? AND COALESCE(lin_tip, 0) NOT IN (9, 10, 11) GROUP BY lin_clave HAVING SUM(ABS(COALESCE(lin_deb, 0)) + ABS(COALESCE(lin_hab, 0))) > 0) x
+             GROUP BY ser, sig HAVING COUNT(*) > 1 ORDER BY MIN(doc)", [$any]);
+    $ks = array_map(fn($g) => explode(',', (string)$g['ks']), $gs); $b = $ks ? fw_apunts_base($any, array_merge(...$ks)) : [];
+    foreach ($ks as $g) {
+        if (count($g) === 2 && (isset($vist[$g[0] . '|' . $g[1]]) || isset($vist[$g[1] . '|' . $g[0]]))) continue;
+        $x = []; foreach ($g as $k) if (!empty($b[$k]) && $veu($b[$k])) $x[] = $curt($k, $b[$k]);
+        if (count($x) > 1) $o['iguals'][] = $x;
+    }
+    return $o;
+}
 function fw_apunt_posa(array $linies, string $clau): int {
     $n = 0;
     foreach ($linies as $l) {
@@ -143,6 +171,12 @@ if ($api && in_array((string)($_POST['a'] ?? ''), ['ftp_desar', 'ftp_provar'], t
         if ($_POST['a'] === 'ftp_provar') json_out(['ok' => 1, 'clau' => $clauDesada, 'msg' => fw_ftp_provar($c)]);
         json_out(['ok' => 1, 'clau' => $clauDesada, 'msg' => t('Desat.') . ($clauDesada ? ' ' . t('Clau desada.') : ' ' . t('Sense clau.'))]);
     } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 400); }
+}
+
+if ($api && ($_POST['a'] ?? '') === 'repetits') {   // 2.590: carpeta «Apunts repetits» (només consulta)
+    csrf_check(); @set_time_limit(120);
+    try { json_out(['ok' => 1, 'any' => any_actual()] + fw_repetits(any_actual())); }
+    catch (Throwable $e) { error_log('erpweb facwin repetits: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? motivo_bd($e) : $e->getMessage()], 400); }
 }
 
 // ---- 2.156 (l'usuari: «enviar o recibir archivos como tiene el facwin, con recoger i recoger e instalar»; «borrarlos como FACWIN»).
@@ -426,7 +460,7 @@ $fc = fw_ftp_cfg();
 ?>
 <?php // 2.155: carpetes «Paquets» i «Connexió FACWIN» (la fitxa FTP) ?>
 <?php // 2.264 (30/11/2026, l'usuari: «les carpetes: una és l'FTP i després les altres són Enviar i Recollir»): FTP · Enviar · Recollir ?>
-<div class="fwcarp" role="tablist"><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" data-c="paq">⬇ <?= h(t('Recollir')) ?></button><button type="button" data-c="cop">📂 <?= h(t('Entrar còpies')) ?></button></div><?php // 2.291 (01/12/2026, l'usuari: «la entrada de estos archivos está en la pantalla principal, ponla en una carpeta Entrar còpies»): els paquets de còpia de FACWIN (FAC…MMM) tenen la seva carpeta ?>
+<div class="fwcarp" role="tablist"><button type="button" data-c="ftp"><?= icona_f('ftp', 16) ?> <?= h(t('Connexió FTP')) ?></button><button type="button" data-c="env">⬆ <?= h(t('Enviar')) ?></button><button type="button" data-c="paq">⬇ <?= h(t('Recollir')) ?></button><button type="button" data-c="cop">📂 <?= h(t('Entrar còpies')) ?></button><button type="button" data-c="rep">🔍 <?= h(t('Apunts repetits')) ?></button></div><?php // 2.291 (01/12/2026, l'usuari: «la entrada de estos archivos está en la pantalla principal, ponla en una carpeta Entrar còpies»): els paquets de còpia de FACWIN (FAC…MMM) tenen la seva carpeta ?>
 <?php // 2.157: ENVIAR DADES A LES BOTIGUES (com FACWIN): botigues, què s'envia (selector), període de tarifa, dates dels albarans, missatges
 require_once __DIR__ . '/inc/facwin_enviar.php';
 $eTen = []; try { $eTen = q('SELECT em_cod, em_nom, em_baja FROM t49ten ORDER BY em_cod'); } catch (Throwable $e) {}
@@ -508,6 +542,29 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   });
 })();
 </script>
+<?php // 2.590: APUNTS REPETITS: llista de consulta; cada número obre l'apunt (esborrar, allà, com sempre) ?>
+<div id="fwrep" class="fitxa" hidden><div id="fwrepl"></div></div>
+<style>#fwrep{color:#000}#fwrep h3{margin:14px 0 2px}#fwrep .fwrg{border:1px solid #c9a46b;border-radius:8px;padding:6px 10px;margin:6px 0;background:#fff}#fwrep table{border-collapse:collapse;width:100%;font-size:13px}#fwrep td{padding:2px 6px;border-bottom:1px solid #e6e1d8}
+ #fwrep td.n{text-align:right;white-space:nowrap;width:11ch}#fwrep td.k{width:13ch;font-weight:700;vertical-align:top}#fwrep td.f,#fwrep td.c{width:11ch;white-space:nowrap}#fwrep tr.p td{border-top:2px solid #c9a46b}#fwrep tr.sobra td{background:#ffe3df}</style>
+<script>
+(function () {
+  var T = <?= json_encode(['mira' => t('Mirant'), 'cap' => t('Cap'), 'any' => t('Exercici'), 's' => t('Repetits gairebé segur'), 'st' => t('Canviats a FACWIN després del traspàs: hi ha el vell i el nou. Sobra el vell (en vermell); el nou s\'ha de quedar.'),
+    'd' => t('Dubtosos'), 'dt' => t('Tenien el mateix número a FACWIN i s\'assemblen, però poden ser dos apunts diferents. Mira\'ls.'), 'i' => t('Iguals del tot'), 'it' => t('Mateixa data, subcomptes i imports. Pot ser correcte (dos ingressos iguals el mateix dia).'),
+    'nota' => t('Aquesta llista només és per mirar: no esborra res. Toca el número per obrir l\'apunt.'), 'sobra' => t('sobra')], JSON_UNESCAPED_UNICODE) ?>, cs = <?= json_encode(csrf()) ?>, L = document.getElementById('fwrepl');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var eur = function (x) { return x ? x.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }) : ''; };
+  function grup(g, vell) { return '<div class="fwrg"><table>' + g.map(function (a, n) { var so = vell && n === 0; return a.l.map(function (x, i) {
+      return '<tr class="' + (i === 0 && n ? 'p ' : '') + (so ? 'sobra' : '') + '"><td class="k">' + (i ? '' : '<a href="apunts.php?s=' + encodeURIComponent(a.k.charAt(0)) + '&amp;n=' + a.k.replace(/\D/g, '') + '">' + esc(a.k) + '</a>' + (so ? ' ' + esc(T.sobra) : '')) + '</td><td class="f">' + esc(x.fec.split('-').reverse().join('/')) + '</td><td class="c">' + esc(x.cta) + '</td><td>' + esc(x.des) + '</td><td class="n">' + eur(x.deb) + '</td><td class="n">' + eur(x.hab) + '</td></tr>'; }).join(''); }).join('') + '</table></div>'; }
+  function part(tit, txt, l, vell) { return '<h3>' + esc(tit) + ': ' + (l.length || esc(T.cap)) + '</h3>' + (l.length ? '<p class="mut">' + esc(txt) + '</p>' + l.map(function (g) { return grup(g, vell); }).join('') : ''); }
+  window.fwRepetits = function () {
+    L.textContent = T.mira + '…'; var fd = new FormData(); fd.append('csrf', cs); fd.append('a', 'repetits');
+    fetch('facwin.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { error: 'HTTP ' + r.status }; }); }).catch(function () { return { error: 'Sense connexió' }; }).then(function (j) {
+      if (j.error) { L.textContent = '✗ ' + j.error; return; }
+      L.innerHTML = '<p><b>' + esc(T.any) + ' ' + j.any + '</b> · ' + esc(T.nota) + '</p>' + part(T.s, T.st, j.segurs, true) + part(T.d, T.dt, j.dubtosos) + part(T.i, T.it, j.iguals);
+    });
+  };
+})();
+</script>
 <form id="fwftp" class="fitxa fwftp" hidden onsubmit="return false" autocomplete="off">
  <p class="nota"><?= h(t('La connexió Caixa de FACWIN: el FTP on FACWIN i les caixes deixen i recullen els paquets. És la mateixa fitxa que la caixa (Funcions › Gestió › Comunicacions › Configuració FTP): el que canviïs aquí també val per a la caixa.')) ?></p>
  <div class="fwgrid">
@@ -533,10 +590,12 @@ $dema = date('Y-m-d', strtotime('+1 day'));
   var cs = <?= json_encode(csrf()) ?>, fp = document.getElementById('fwftp'), est = document.getElementById('fwftpest');
   function carpeta(c) { document.querySelectorAll('.fwcarp button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === c); });
     fp.hidden = c !== 'ftp'; document.getElementById('fwenv').hidden = c !== 'env'; document.getElementById('fitxa').hidden = c !== 'paq' && c !== 'cop';
+    document.getElementById('fwrep').hidden = c !== 'rep'; try { history.replaceState(null, '', c === 'rep' ? '#rep' : location.pathname + location.search); } catch (e) {} if (c === 'rep') window.fwRepetits();   // 2.590 (#rep: en tornar de l'apunt, la llista)
     // 2.291: Recollir = de l'FTP; Entrar còpies = els fitxers de còpia de FACWIN (abans, «De la xarxa» dins de Recollir)
     var cop = c === 'cop'; document.querySelector('.fwori').hidden = cop; document.getElementById('fwrebuts').hidden = cop; document.getElementById('fwxar').hidden = !cop; }
   document.querySelector('.fwcarp').addEventListener('click', function (e) { var b = e.target.closest('button[data-c]'); if (b) carpeta(b.dataset.c); });
   document.getElementById('fwftpb').addEventListener('click', function () { carpeta('ftp'); });
+  if (location.hash === '#rep') document.addEventListener('DOMContentLoaded', function () { carpeta('rep'); });
   fp.addEventListener('click', function (e) {
     var b = e.target.closest('button[data-f]'); if (!b) return;
     var fd = new FormData(fp); fd.append('csrf', cs); fd.append('a', b.dataset.f); est.textContent = '…'; est.className = 'fwestat treballa';
