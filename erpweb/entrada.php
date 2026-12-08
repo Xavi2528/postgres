@@ -337,18 +337,18 @@ body.entter{min-height:100vh;margin:0;display:flex;align-items:center;justify-co
    // 2.280 (l'usuari: «solo pide entrada»): sense preguntes; s'envia la petició directament i l'Oficina hi posa terminal, empresa i botiga/obrador
    var dem = document.getElementById('entDem'); if (dem) dem.onclick = function () { dem.disabled = true; var fd = document.querySelector('#entDemD form'); fd.querySelector('[name=emp]').required = false; fd.querySelector('[name=cen]').required = false; fd.querySelector('[name=emp]').value = ''; fd.querySelector('[name=cen]').value = ''; fd.submit(); };
    <?php if ($espera): ?>
-   // esperant: es pregunta cada 5 s si l'Oficina ja ha acceptat
+   // esperant: es pregunta cada 2 s si l'Oficina ja ha acceptat (2.606, l'usuari: «al moment d'acceptar, el terminal ha d'entrar automàticament»)
    var fin = document.getElementById('entFin');
    (function mira() {
      fetch('entrada.php?mira=1', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
        if (d.estat === 'A' && d.ter) { document.getElementById('entFinT').textContent = d.ter + (d.nom ? ' · ' + d.nom : ''); document.getElementById('entFinC').textContent = d.clau; fin.hidden = false;
          var entra = function () { ter.value = d.ter; cl.value = d.clau; f.submit(); };
          document.getElementById('entFinB').onclick = entra;
-         // 2.236 (l'usuari: «si está abierto el programa entraremos directamente»): entra sol al cap de 8 segons (temps per apuntar-se la contrasenya)
-         var seg = 8, bt = document.getElementById('entFinB'), tic = function () { if (seg <= 0) { entra(); return; } bt.textContent = 'Entrar ⏎ (' + seg + ')'; seg--; setTimeout(tic, 1000); }; tic(); return; }
+         // 2.236 (l'usuari: «si está abierto el programa entraremos directamente»): entra sol al cap de 3 segons (2.606; abans 8): la contrasenya la posa l'Oficina
+         var seg = 3, bt = document.getElementById('entFinB'), tic = function () { if (seg <= 0) { entra(); return; } bt.textContent = 'Entrar ⏎ (' + seg + ')'; seg--; setTimeout(tic, 1000); }; tic(); return; }
        if (d.estat === 'R' || d.estat === 'C' || d.estat === 'A0') { location.reload(); return; }
-       setTimeout(mira, 5000);
-     }).catch(function () { setTimeout(mira, 10000); });
+       setTimeout(mira, 2000);
+     }).catch(function () { setTimeout(mira, 4000); });
    })();
    <?php endif; ?>
  })();
