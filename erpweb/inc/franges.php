@@ -1,10 +1,10 @@
 <?php
-// 2.594 (08/12/2026, l'usuari, dibuix: «trabajamos con el menú central, al abrir menús esta pantalla se llena»): MENÚ PER FRANGES, en proves.
+// 2.594 (08/12/2026, l'usuari, dibuix: «trabajamos con el menú central, al abrir menús esta pantalla se llena»): MENÚ PER FRANGES.
 // Franja → carpeta → opció, i cada una amb el seu número («un acceso de teclado abreviado»; 2.595: «con ctrl i números»): Ctrl + 1-2-1 = Vendes › Albarà › Albarans de Venda.
 // 2.597 (l'usuari: «cuando estemos en submenús, todo en medio con menús más grandes»): en obrir una franja o una carpeta només es veu aquell submenú, al mig,
 //   amb les icones grosses i, a la cantonada, quantes pantalles queden fins al programa (carpeta = 2, opció = 1).
 // Esc, a qualsevol pantalla, torna una pantalla enrere (2.604); al menú general, Esc = sortir del programa (assets/franges.js i erp.js).
-// Es tria amb el botó de la capçalera (galeta erp_disseny = franges). Els altres menús no es toquen.
+// 2.625: és el menú de tothom (ja no es tria). El d'abans només surt si aquest fallés (marc, inc/menu.php).
 declare(strict_types=1);
 
 // Cada opció és la pàgina tal com és a MENUS (el text surt d'allà) o 'pàgina|text' si se'n vol un altre. Com a molt 9 per nivell.
@@ -118,7 +118,7 @@ function marc_franges(string $p): void {
     $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
     echo '<link rel="stylesheet" href="assets/franges.css?v=' . rawurlencode(ERP_VERSION) . '">'
        . '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . avis_web_boto() . avis_inc_boto() . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
-       . '<button type="button" class="fresc" id="fresc"><kbd>Esc</kbd> ' . h(t('Enrere')) . '</button>' . boto_disseny()
+       . '<button type="button" class="fresc" id="fresc"><kbd>Esc</kbd> ' . h(t('Enrere')) . '</button>'
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     echo '<div class="frbar"><b>' . h(t('Menú general')) . '</b><small>Ctrl + ' . h(t('número')) . '</small><span class="sp"></span>' . boto_usuari()
        . '<form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>' . h(t('Exercici')) . '<select name="cambiar_any" onchange="this.form.submit()">';

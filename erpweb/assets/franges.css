@@ -50,5 +50,4 @@ main:has(> .frmenu.sub) > .benvinguda{display:none}
 body.franges.obert .frbar{display:none}
 header.titol .fresc{display:none;background:#fff;color:#000;border:1px solid #bdb4a2;padding:2px 10px;font-weight:700;margin-right:6px;white-space:nowrap}
 body.franges.obert header.titol .fresc{display:inline-block}
-body.franges.obert header.titol .bdisseny{display:none}
 @media (max-width:700px){.fr{grid-template-columns:1fr}.frnom{padding:10px 12px 2px}.frcar{padding-left:12px}.frops{grid-template-columns:1fr}.frmenu.sub .frc,.frmenu.sub .fro{width:calc(50% - 8px);min-height:130px}}

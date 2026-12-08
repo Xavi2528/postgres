@@ -371,7 +371,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     $avis = $target && pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
     if ($target) $avis .= avis_web_boto() . avis_inc_boto();
     // 2.432 (l'usuari: «a dalt a l'esquerra surt el rètol fleca360, treu-lo que em confon»): l'Oficina ja no el porta
-    echo '<header class="titol"><b>' . h($nomEmp . capcalera_qui()) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>' . ($target ? boto_disseny() : '')
+    echo '<header class="titol"><b>' . h($nomEmp . capcalera_qui()) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
     echo '<nav class="menus" aria-label="Menú">';
     foreach (menus() as $nom => $ops) {
@@ -446,7 +446,7 @@ function peu(): void {
 }
 // ---- 2.196 (29/11/2026, l'usuari, captura de Dolibarr): DISSENY NOU en proves ----
 // A dalt, els menús com a icona + text; a l'esquerra, un buscador i les opcions del menú triat; la pantalla a la dreta.
-// Es tria amb el botó de la capçalera (galeta erp_disseny = nou) i es torna al d'abans amb el mateix botó: el disseny antic no es toca.
+// 2.625: ja no es pot triar (el menú és el de franges); marc_nou queda sense ús.
 const ICONES_MENU = [
     'Inici' => '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     'Empresa' => '<path d="M4 21V5l8-2v18"/><path d="M12 8h8v13"/><path d="M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2M2 21h20"/>',
@@ -460,15 +460,8 @@ const ICONES_MENU = [
     'Utilitats' => '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
     'Formulació' => '<path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2l-5-10V3"/><path d="M7 15h10"/>',
 ];
-function disseny_nou(): bool { return ($_COOKIE['erp_disseny'] ?? '') === 'nou'; }
-/** 2.594 (l'usuari): menú central per franges, en proves (inc/franges.php). Mai a l'Obrador ni a la sessió de botiga. */
-function menu_franges(): bool { return ($_COOKIE['erp_disseny'] ?? '') === 'franges' && empty($_SESSION['obrador']) && empty($_SESSION['botiga']); }
-/** Botó de la capçalera per passar d'un disseny a l'altre (index.php?disseny=nou|franges|vell). */
-function boto_disseny(): string {
-    if (menu_franges()) return '<a class="bdisseny" href="index.php?disseny=vell" target="_top" title="' . h(t('Tornar al menú d\'abans')) . '">' . h(t('Menú d\'abans')) . '</a>';   // 2.594
-    $nou = disseny_nou();
-    return ($nou ? '' : '<a class="bdisseny" href="index.php?disseny=franges" target="_top" title="' . h(t('Menú al mig de la pantalla, amb números')) . '">' . h(t('Provar menú per franges')) . '</a>') . '<a class="bdisseny" href="index.php?disseny=' . ($nou ? 'vell' : 'nou') . '" target="_top" title="' . h(t($nou ? 'Tornar al disseny d\'abans' : 'Provar el disseny nou')) . '">' . h(t($nou ? 'Disseny antic' : 'Provar disseny nou')) . '</a>';
-}
+/** 2.625 (l'usuari: «deja el último menú»): el menú central per franges (inc/franges.php) és el de tothom, sense botó per canviar. Mai a l'Obrador ni a la sessió de botiga. */
+function menu_franges(): bool { return empty($_SESSION['obrador']) && empty($_SESSION['botiga']); }
 /** Les opcions d'un menú a la columna esquerra (els submenús, com a títol amb les seves opcions a sota). */
 function columna_ops(array $ops, string $actual): void {
     foreach ($ops as $o) {
@@ -489,7 +482,7 @@ function marc_nou(string $p): void {
     $avis = pot_entrar('terminal.php') ? '<button type="button" class="avis-term" id="avisTerm"' . ($pend ? '' : ' hidden') . '>⚠ ' . h(t('Aparells esperant autorització')) . ': <span id="avisTermN">' . $pend . '</span></button>' : '';
     $avis .= avis_web_boto() . avis_inc_boto();
     echo '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
-       . boto_disseny() . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
+       . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
     $menus = ['Inici' => null] + array_filter(menus(), fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
     // barra de dalt: icona + text de cada menú; a la dreta, l'exercici i Sortir
     echo '<nav class="dmenus" aria-label="Menú">';
@@ -614,7 +607,6 @@ JS;
 }
 /** El marco (index.php) con la pantalla $p dentro. */
 function marc(string $p): void {
-    if (disseny_nou()) { marc_nou($p); return; }
     if (menu_franges()) {   // 2.594: si el menú en proves fallés, es torna sol al d'abans
         ob_start();
         try { require_once __DIR__ . '/franges.php'; franges(); marc_franges($p); ob_end_flush(); return; }
