@@ -1,6 +1,6 @@
 <?php
 // 2.594 (08/12/2026, l'usuari, dibuix: «trabajamos con el menú central, al abrir menús esta pantalla se llena»): MENÚ PER FRANGES, en proves.
-// Franja → carpeta → opció, i cada una amb el seu número («un acceso de teclado abreviado»): 1-2-1 = Vendes › Albarà › Albarans de Venda.
+// Franja → carpeta → opció, i cada una amb el seu número («un acceso de teclado abreviado»; 2.595: «con ctrl i números»): Ctrl + 1-2-1 = Vendes › Albarà › Albarans de Venda.
 // Esc, a qualsevol pantalla, torna al menú general; al menú general, Esc = sortir del programa (assets/franges.js i erp.js).
 // Es tria amb el botó de la capçalera (galeta erp_disseny = franges). Els altres menús no es toquen.
 declare(strict_types=1);
@@ -88,8 +88,7 @@ function franges_menu(): void {
         }
         echo '<section class="fr" data-f="' . $i . '"><button type="button" class="frnom">' . $k($i) . '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="ico">' . (ICONES_MENU[$franja === 'Botigues' ? 'Botigues Caixa' : $franja] ?? ICONOS[['Compres' => 'compra', 'Estadística' => 'estadistica'][$franja] ?? ''] ?? '') . '</svg><span>' . h(t($franja)) . '</span></button><div class="frcar">' . $caps . '</div>' . $cos . '</section>';
     }
-    echo '</nav><p class="frpeu" id="frpeu" role="status" data-f="' . h(t('Número de la franja')) . '" data-c="' . h(t('Número de la carpeta')) . '" data-o="' . h(t('Número de l\'opció')) . '" data-no="' . h(t('Sense permís')) . '">'
-       . '<span>' . h(t('Tecles')) . ': <kbd>_</kbd><kbd>_</kbd><kbd>_</kbd></span><b></b><span class="sp"></span><span><kbd>⌫</kbd> ' . h(t('Un pas enrere')) . '</span><span><kbd>Esc</kbd> ' . h(t('Menú general / Sortir')) . '</span></p>'
+    echo '<div class="fr buida" aria-hidden="true"></div></nav>'   // 2.595 (l'usuari): una franja buida de reserva, i fora la línia de tecles de sota
        . '<script src="assets/franges.js?v=' . rawurlencode(ERP_VERSION) . '"></script>';
 }
 /** El marc: la línia de l'empresa, l'usuari i l'exercici (amb una pantalla oberta només queda la línia de l'empresa) i la zona central. */
@@ -102,7 +101,7 @@ function marc_franges(string $p): void {
        . '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . avis_web_boto() . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . '<button type="button" class="fresc" id="fresc"><kbd>Esc</kbd> ' . h(t('Menú general')) . '</button>' . boto_disseny()
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
-    echo '<div class="frbar"><b>' . h(t('Menú general')) . '</b><span class="sp"></span>' . boto_usuari()
+    echo '<div class="frbar"><b>' . h(t('Menú general')) . '</b><small>Ctrl + ' . h(t('número')) . '</small><span class="sp"></span>' . boto_usuari()
        . '<form class="exercici" method="post" action="index.php" target="_top"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="p" id="pactual" value="' . h($p) . '"><label>' . h(t('Exercici')) . '<select name="cambiar_any" onchange="this.form.submit()">';
     $anys = []; try { $anys = anys_empresa(empresa_actual()); } catch (Throwable $e) {}
     if (!in_array(any_actual(), $anys, true)) array_unshift($anys, any_actual());

@@ -1488,12 +1488,6 @@ return [
     'Proposta de previsió' => 'Propuesta de previsión',
     'Dels treballadors no es canvien ni la contrasenya ni els permisos.' => 'De los trabajadores no se cambian ni la contraseña ni los permisos.',
     'Menú general' => 'Menú general',
-    'Número de la franja' => 'Número de la franja',
-    'Número de la carpeta' => 'Número de la carpeta',
-    'Número de l\'opció' => 'Número de la opción',
-    'Tecles' => 'Teclas',
-    'Un pas enrere' => 'Un paso atrás',
-    'Menú general / Sortir' => 'Menú general / Salir',
     'Tornar al menú d\'abans' => 'Volver al menú de antes',
     'Menú d\'abans' => 'Menú de antes',
     'Menú al mig de la pantalla, amb números' => 'Menú en el centro de la pantalla, con números',
@@ -1505,4 +1499,5 @@ return [
     'Fitxes' => 'Fichas',
     'Terminals' => 'Terminales',
     'Proposta de previsió (botigues)' => 'Propuesta de previsión (tiendas)',
+    'número' => 'número',
 ];

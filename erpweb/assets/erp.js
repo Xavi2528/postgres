@@ -89,7 +89,7 @@
       mira.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeOldValue: true });
     }, true);
     window.addEventListener('keydown', function (ev) {
-      if (window.erpMenuTecla) { if (!ev.defaultPrevented && !document.querySelector('dialog[open]') && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName || '') && window.erpMenuTecla(ev)) ev.preventDefault(); return; }
+      if (window.erpMenuTecla) { if (!ev.defaultPrevented && !document.querySelector('dialog[open]') && (ev.ctrlKey || !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName || '')) && window.erpMenuTecla(ev)) ev.preventDefault(); return; }
       if (ev.key !== 'Escape' || !buida) return;
       var fet = vist.concat(mira.takeRecords()).some(function (r) { return r.type !== 'attributes' || r.oldValue !== r.target.getAttribute(r.attributeName); });
       mira.disconnect(); mira = null; buida = false;
@@ -103,7 +103,7 @@
     function esc() { var w = p.contentWindow; try { w.focus(); if (w.erpEscMenu && !w.erpMenuTecla) w.erpEscMenu(); else if (!w.erpMenuTecla) p.src = 'inici.php'; } catch (e) { p.src = 'inici.php'; } }
     document.getElementById('fresc').addEventListener('click', esc);
     document.addEventListener('keydown', function (ev) {
-      if (ev.defaultPrevented || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
+      if (ev.defaultPrevented || document.querySelector('dialog[open]') || (!ev.ctrlKey && /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName))) return;
       var w = p.contentWindow, menu = null; try { menu = w.erpMenuTecla; } catch (e) {}
       if (menu) { if (menu(ev)) ev.preventDefault(); } else if (ev.key === 'Escape' && !ev.repeat) { ev.preventDefault(); esc(); }
     });
