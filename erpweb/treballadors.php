@@ -221,7 +221,7 @@ finestra('Treballadors', 'clients', array_values(array_filter([
     '|', ['treb_actius', 'Treballadors actius: on són i a quina hora han entrat', 'href:actius.php?v=treb&de=treballadors'],
     // 2.220 (l'usuari): el Llibre registre de jornada i els Conceptes de jornada, aquí (abans al menú Empresa)
     ['llibre_jornada', 'Llibre registre de jornada', 'href:registre_jornada.php'], ['concepte_jornada', 'Conceptes de jornada', 'href:concepte_jornada.php'],
-    ['incid_treb', 'Incidències (treballador, client, proveïdor, tenda, oficina)', 'href:avisos_inc.php'],   // 2.224 es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=treballadors'] : null,
+    ['incid_treb', 'Incidències (treballador, client, proveïdor, tenda, oficina)', 'href:avisos_inc.php?treb=1'],   // 2.224 es_administrador() ? ['clients', 'Usuaris actius (Botiga / Oficina / Obrador)', 'href:actius.php?de=treballadors'] : null,
     ['sortir', 'Sortir', 'href:inici.php'],
 ])), $avis);
 finestra_cerca('Cercar treballador', 'api.php?f=treballadors', 'treballadors.php?c=', 'Codi o nom...');

@@ -1514,4 +1514,5 @@ return [
     'Els preus són els de la tarifa actual de cada client. No es fa cap previsió si el client ja en té (o ja té albarà) aquell dia i viatge.' => 'Los precios son los de la tarifa actual de cada cliente. No se hace ninguna previsión si el cliente ya tiene una (o ya tiene albarán) ese día y viaje.',
     'pantalla' => 'pantalla',
     'pantalles' => 'pantallas',
+    'Incidències' => 'Incidencias',
 ];

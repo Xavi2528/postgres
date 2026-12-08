@@ -44,7 +44,7 @@ const FRANGES = [
         'Producció' => ['setmana.php', 'formula_est.php']],
     'General' => [
         'Fitxes' => ['articles.php', 'clients.php', 'proveidors.php', 'treballadors.php', 'fitxes_tpv.php'],
-        'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1'],
+        'Empresa' => ['empresa.php', 'actius.php?v=treb', 'registre.php', 'empresa.php?fitxa=1', 'avisos_inc.php?menu=1'],
         'Terminals' => ['terminal.php', 'terminal.php?codiinst=1', 'impressores.php', 'formats.php'],
         'Utilitats' => ['facwin.php', 'tpvwin.php', 'facwin.php|Actualitzar dades de FACWIN', 'pdfs.php', 'espai.php', 'menus_imp.php']],
 ];
@@ -61,7 +61,7 @@ const FRANGES_ICONES = [
     'comptes.php' => 'major', 'subcomptes.php' => 'major', 'doccompta.php' => 'copiar', 'extracte.php' => 'cobrament', 'informes.php' => 'tresoreria', 'analitica.php' => 'estadistica', 'tancament.php' => 'clau_term', 'cobpag.php' => 'cobrament',
     'recollides.php' => 'euro', 'llibreiva.php' => 'llibre_jornada', 'modmajor.php' => 'major', 'conceptes.php' => 'concepte_jornada', 'resum.php' => 'estadistica', 'costos.php' => 'estadistica', 'infanu.php' => 'estadistica', 'vendev.php' => 'estadistica',
     'compranu.php' => 'estadistica', 'setmana.php' => 'calendari', 'articles.php' => 'article', 'clients.php' => 'clients', 'proveidors.php' => 'proveidors', 'treballadors.php' => 'treb_actius', 'fitxes_tpv.php' => 'eines', 'empresa.php' => 'tresoreria',
-    'actius.php' => 'treb_actius', 'registre.php' => 'llibre_jornada', 'terminal.php' => 'pantalla', 'terminal.php?codiinst=1' => 'pc_nou', 'impressores.php' => 'imprimir', 'formats.php' => 'imprimir', 'menus_imp.php' => 'imprimir',
+    'actius.php' => 'treb_actius', 'avisos_inc.php' => 'incid_treb', 'registre.php' => 'llibre_jornada', 'terminal.php' => 'pantalla', 'terminal.php?codiinst=1' => 'pc_nou', 'impressores.php' => 'imprimir', 'formats.php' => 'imprimir', 'menus_imp.php' => 'imprimir',
     'facwin.php' => 'refrescar', 'tpvwin.php' => 'ftp', 'pdfs.php' => 'pdf', 'espai.php' => 'eines',
 ];
 

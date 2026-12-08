@@ -9,7 +9,7 @@ declare(strict_types=1);
 const MENUS = [
     // 2.228 (l'usuari): fora Copiar, Sense Fons i Configurar TPV (no fets)
     'Empresa' => [['Seleccionar', 'empresa.php'], '-',   // 2.508: Sèries i Tipus d'IVA, ara carpetes de la fitxa d'Empresa
-                  ['Treballadors', 'treballadors.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], '-',
+                  ['Treballadors', 'treballadors.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Incidències', 'avisos_inc.php?menu=1', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], '-',
                   ['Terminal', 'terminal.php'], ['Clau per activar un terminal', 'terminal.php?codiinst=1', 'nova'], '-', ['Sortir', 'salir.php']],   // 2.390 (l'usuari: «falta pedir la clave para activar el terminal»)
     // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals) · 1.49: fitxes de grups (com FACWIN) · els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],
@@ -298,7 +298,8 @@ function menu_nodes(): array {
     return $n;
 }
 /** El treballador que ha entrat pot obrir aquesta pàgina? (semàfor) */
-function pot_entrar(?string $pagina): bool { return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
+/** 2.600: Incidències (abans només una icona de Treballadors) surt al menú de qui pot entrar a Treballadors. */
+function pot_entrar(?string $pagina): bool { if ($pagina && strtok($pagina, '?') === 'avisos_inc.php') $pagina = 'treballadors.php'; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
 /** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
 function llistat_botons(): array {
     return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['guardar', 'Guardar com', 'id:bgua'], ['sortir', 'Sortir', 'href:inici.php']];

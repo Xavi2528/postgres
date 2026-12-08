@@ -75,6 +75,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 if (isset($_GET['ok'])) $msg = 'Desat.'; if (isset($_GET['esb'])) $msg = 'Incidència esborrada.';
 $f = []; if ($id) { $f = q1('SELECT * FROM incid_treb WHERE id = ?', [$id]) ?? []; if (!$f) { $id = 0; $err = $err ?: t('Aquesta incidència no existeix.'); } }
 $fitxa = $id || $nou;
+if (isset($_GET['menu'])) $_SESSION['inc_menu'] = 1; elseif (isset($_GET['treb'])) unset($_SESSION['inc_menu']);   // 2.600: Sortir torna d'on s'ha obert (el menú o Treballadors)
 head('Incidències');
 $avis = ($msg ? '<span class="okmsg" role="status">' . h(t($msg)) . '</span>' : '') . ($err ? '<span class="err" role="alert">' . h($err) . '</span>' : '');
 finestra('Incidències', 'clients', array_values(array_filter([
@@ -82,7 +83,7 @@ finestra('Incidències', 'clients', array_values(array_filter([
     $fitxa ? ['desar', 'Desar (Ctrl+S)', 'submit:desar'] : null,
     $id ? ['esborrar', 'Esborrar', 'id:besb'] : null,
     $fitxa ? ['llistat', 'Llista d\'incidències', 'href:avisos_inc.php'] : null,
-    ['sortir', 'Sortir', 'href:treballadors.php'],
+    ['sortir', 'Sortir', 'href:' . (!empty($_SESSION['inc_menu']) ? 'inici.php' : 'treballadors.php')],
 ])), $avis);
 $avui = date('Y-m-d');
 if (!$fitxa):
