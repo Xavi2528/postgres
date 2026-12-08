@@ -544,6 +544,7 @@ return [
     // Comptabilitat
     'Sumes i Saldos' => 'Sumas y Saldos', 'Compte de Pèrdues i Guanys' => 'Cuenta de Pérdidas y Ganancias', 'Balanç de Situació' => 'Balance de Situación', 'Llibre Major' => 'Libro Mayor',
     'Fins a' => 'Hasta', 'Treure les que tenen saldo 0' => 'Quitar las que tienen saldo 0', 'per subcompta' => 'por subcuenta', 'També les subcomptes sense moviments' => 'También las subcuentas sin movimientos',
+    'dígits del compte' => 'dígitos de la cuenta',
     'Detall' => 'Detalle', 'Grups' => 'Grupos', 'Apartats' => 'Apartados', 'Comptes' => 'Cuentas', 'Treure les línies a 0' => 'Quitar las líneas a 0', 'Incloure regularització i tancament' => 'Incluir regularización y cierre',
     'Deure' => 'Debe', 'Haver' => 'Haber', 'Saldo anterior' => 'Saldo anterior', 'Saldo Deutor' => 'Saldo Deudor', 'Saldo Creditor' => 'Saldo Acreedor', 'ACTIU' => 'ACTIVO', 'PASSIU' => 'PASIVO',
     'DEURE (Despeses)' => 'DEBE (Gastos)', 'HAVER (Ingressos)' => 'HABER (Ingresos)', 'RESULTAT: BENEFICI' => 'RESULTADO: BENEFICIO', 'RESULTAT: PÈRDUA' => 'RESULTADO: PÉRDIDA',

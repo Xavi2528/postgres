@@ -28,7 +28,7 @@ finestra($titol, 'major', llistat_botons());
     <label class="c"><span><?= h(t('Inicial')) ?></span><input name="cta_i" style="width:11ch" data-cerca="subctes"></label><label class="c"><span><?= h(t('Final')) ?></span><input name="cta_f" style="width:11ch" data-cerca="subctes"></label></fieldset>
   <?php endif; ?>
   <?php if ($m === 'sumes'): ?>
-  <fieldset class="caixeta fila"><legend><?= h(t('Nivell')) ?></legend><?php foreach ([3, 4, 5, 9] as $n) echo '<label class="k"><input type="radio" name="niv" value="' . $n . '"' . ($n === 9 ? ' checked' : '') . '> ' . $n . '</label>'; ?></fieldset>
+  <fieldset class="caixeta fila"><legend><?= h(t('Nivell')) ?></legend><?php foreach (range(3, 9) as $n) echo '<label class="k"><input type="radio" name="niv" value="' . $n . '"' . ($n === 9 ? ' checked' : '') . '> ' . $n . '</label>'; ?></fieldset>
   <label class="k"><input type="checkbox" name="zero" value="1" checked> <?= h(t('Treure les que tenen saldo 0')) ?></label>
   <?php elseif ($m === 'major'): ?>
   <label class="k"><input type="checkbox" name="salt" value="1"> <?= h(t('Salt de Pàgina')) ?> (<?= h(t('per subcompta')) ?>)</label>
@@ -42,6 +42,8 @@ finestra($titol, 'major', llistat_botons());
   <p class="mut"><?= h(t('Surten només les subcomptes on el saldo comptable no coincideix amb els venciments pendents (previsió).')) ?></p>
   <?php else: ?>
   <fieldset class="caixeta fila"><legend><?= h(t('Detall')) ?></legend><?php foreach ([2 => 'Grups', 3 => 'Apartats', 5 => 'Comptes'] as $n => $tx) echo '<label class="k"><input type="radio" name="niv" value="' . $n . '"' . ($n === 5 ? ' checked' : '') . '> ' . h(t($tx)) . '</label>'; ?></fieldset>
+  <?php // 2.583 (l'usuari: «faltan los dígitos para el filtro por cuentas»): com FACWIN, Nivell 4 a 9; se'n poden marcar uns quants ?>
+  <fieldset class="caixeta fila"><legend><?= h(t('Nivell')) ?> (<?= h(t('dígits del compte')) ?>)</legend><?php foreach (range(4, 9) as $n) echo '<label class="k"><input type="checkbox" name="dig' . $n . '" value="1"> ' . $n . '</label>'; ?></fieldset>
   <label class="k"><input type="checkbox" name="zero" value="1" checked> <?= h(t('Treure les línies a 0')) ?></label>
   <?php if ($m === 'pig'): ?><p class="mut"><?= h(t('Es pot posar qualsevol data, també d\'altres anys o uns quants anys junts.')) ?></p><?php endif; ?>
   <?php endif; ?>
