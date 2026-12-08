@@ -15,9 +15,9 @@ if (!$ent) { header('Location: erpweb/entrada.php'); exit; }
 $entTip = $ent['tip'];
 // 2.287 (01/12/2026, l'usuari: «cuando salimos de oficina ha de ir al menú de entrada y si no tiene permiso de tienda, obrador estarán desactivados»):
 // en sortir de l'Oficina (?menu=1) es veu aquest menú; els botons que el terminal no pot obrir surten apagats (f360_usos, ent_marcar)
-$usos = preg_match('/^[atob]{1,3}$/', (string)($_COOKIE['f360_usos'] ?? '')) ? (string)$_COOKIE['f360_usos'] : ['adm' => 'a', 'tpv' => 't', 'obr' => 'b', 'ofi' => 'o'][$entTip];
+$usos = preg_match('/^[atob]{1,3}$/', (string)($_COOKIE['f360_usos'] ?? '')) ? (string)$_COOKIE['f360_usos'] : ['adm' => 'a', 'tpv' => 't', 'obr' => 'b', 'ofi' => 'o', 'fei' => ''][$entTip];
 $pot = fn(string $l): bool => strpos($usos, 'a') !== false || strpos($usos, $l) !== false;
-if ($entTip !== 'adm' && !isset($_GET['menu'])) { header('Location: ' . ['tpv' => 'tpvweb/entrar.php', 'obr' => 'erpweb/login.php?m=obrador', 'ofi' => 'erpweb/login.php?m=oficina'][$entTip]); exit; }
+if ($entTip === 'fei' || ($entTip !== 'adm' && !isset($_GET['menu']))) { header('Location: ' . ['tpv' => 'tpvweb/entrar.php', 'obr' => 'erpweb/login.php?m=obrador', 'ofi' => 'erpweb/login.php?m=oficina', 'fei' => 'erpweb/treballs_fer.php'][$entTip]); exit; }
 // 24/11/2026 (l'usuari): el nom del domini (29/11/2026: al mig, gran i verd) sense www ni l'extensió: fleca360.com → «fleca360», cangirabent.es → «Cangirabent»
 $domini = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
 $domini = (string)preg_replace('/^www\./', '', $domini);

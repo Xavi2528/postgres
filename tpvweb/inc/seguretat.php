@@ -53,9 +53,9 @@ function seg_pas_fes(string $tip, int $ter, string $disp): string {
     $b = $tip . '.' . $ter . '.' . time();
     return $b . '.' . substr(seg_hmac('pas', $b . '|' . $disp), 0, 40);
 }
-/** ['tip' => adm|tpv|obr|ofi, 'ter' => número] si la galeta és bona, d'avui i d'aquest aparell; si no, null. */
+/** ['tip' => adm|tpv|obr|ofi|fei (2.608: treballs a fer), 'ter' => número] si la galeta és bona, d'avui i d'aquest aparell; si no, null. */
 function seg_pas(): ?array {
-    if (!preg_match('/^((adm|tpv|obr|ofi)\.(\d{1,4})\.(\d{9,11}))\.([a-f0-9]{40})$/D', (string)($_COOKIE['f360_ent'] ?? ''), $m)) return null;
+    if (!preg_match('/^((adm|tpv|obr|ofi|fei)\.(\d{1,4})\.(\d{9,11}))\.([a-f0-9]{40})$/D', (string)($_COOKIE['f360_ent'] ?? ''), $m)) return null;
     $disp = (string)($_COOKIE['tpv_disp'] ?? ''); if ($disp === '') return null;
     if (!hash_equals(substr(seg_hmac('pas', $m[1] . '|' . $disp), 0, 40), $m[5])) return null;
     return date('Y-m-d', (int)$m[4]) === date('Y-m-d') ? ['tip' => $m[2], 'ter' => (int)$m[3]] : null;

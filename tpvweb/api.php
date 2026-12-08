@@ -420,15 +420,27 @@ if ($a === 'mover' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     json_out(['ok' => true, 'caja' => round($caja + ((int)$tp['g_tip'] === 1 ? -$imp : ((int)$tp['g_tip'] === 0 ? $imp : 0)), 2)]);
 }
 // ---------- PARKING: tickets aparcados (T22PCAB / T22PLIN) ----------
+// 4.33 (08/12/2026, l'usuari: «un cafè amb llet, llet calenta i sacarina, taula 5, que és el tiquet que s'ha aparcat»): en aparcar, el que s'ha de preparar
+// surt a la tauleta, PDA o mòbil de Treballs a fer (erpweb/inc/treballs.php). Sense cap aparell que ho rebi, aparcar és com sempre.
+if ($a === 'feina') {
+    try { if (($B = feina_base()) !== '' && tb_com_actiu($B, (int)($_SESSION['tienda_cod'] ?? 0))) { tb_taules($B);
+        $no = array_map('intval', array_column(q("SELECT art FROM {$B}treball_art WHERE env = 0"), 'art'));
+        json_out(['act' => 1, 'notes' => array_column(q("SELECT txt FROM {$B}treball_nota ORDER BY id"), 'txt'), 'no' => $no]); }
+    } catch (Throwable $e) { error_log('tpvweb feina: ' . $e->getMessage()); }
+    json_out(['act' => 0]);
+}
 if ($a === 'parking') {
-    json_out(q('SELECT c.tpv_z z, c.tpv_doc doc, c.tpv_hor h, c.tpv_fec f, c.tpv_nom n, c.tpv_cli cli, c.tpv_tot t, c.tpv_ser tar, (SELECT COUNT(*) FROM t22plin l WHERE l.tpv_z = c.tpv_z AND l.tpv_doc = c.tpv_doc) nl FROM t22pcab c ORDER BY c.tpv_z DESC, c.tpv_doc DESC LIMIT 60'));
+    $taules = [];
+    try { if (($B = feina_base()) !== '') foreach (q("SELECT z, doc, MAX(taula) taula, SUM(estat IN ('P', 'E')) falta, SUM(estat = 'F') fet FROM {$B}treball_com WHERE tie = ? AND viu = 1 GROUP BY z, doc", [(int)($_SESSION['tienda_cod'] ?? 0)]) as $x) $taules[$x['z'] . '|' . $x['doc']] = $x; } catch (Throwable $e) {}   // encara no hi ha la taula
+    json_out(array_map(fn($x) => $x + ['taula' => (string)($taules[$x['z'] . '|' . $x['doc']]['taula'] ?? ''), 'falta' => (int)($taules[$x['z'] . '|' . $x['doc']]['falta'] ?? 0), 'fet' => (int)($taules[$x['z'] . '|' . $x['doc']]['fet'] ?? 0)], q('SELECT c.tpv_z z, c.tpv_doc doc, c.tpv_hor h, c.tpv_fec f, c.tpv_nom n, c.tpv_cli cli, c.tpv_tot t, c.tpv_ser tar, (SELECT COUNT(*) FROM t22plin l WHERE l.tpv_z = c.tpv_z AND l.tpv_doc = c.tpv_doc) nl FROM t22pcab c ORDER BY c.tpv_z DESC, c.tpv_doc DESC LIMIT 60')));
 }
 if ($a === 'parking_ver') {
     $z = (int)($_GET['z'] ?? 0); $d = (int)($_GET['doc'] ?? 0);
     $c = q1('SELECT tpv_cli, tpv_ser, tpv_tot FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$z, $d]);
     if (!$c) json_out(['error' => 'Ticket no encontrado (quizá ya se cobró).'], 404);
     $cn = $c['tpv_cli'] ? q1('SELECT cli_cod c, cli_nom n, cli_tarf t FROM t12cli WHERE cli_cod = ?', [(int)$c['tpv_cli']]) : null;
-    json_out(['cli' => $cn, 'tar' => max(1, (int)$c['tpv_ser']), 'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_ser tar FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $d])]);
+    $fe = ['taula' => '', 'env' => []]; try { if (($B = feina_base()) !== '') $fe = tb_com_tiquet($B, (int)($_SESSION['tienda_cod'] ?? 0), $z, $d); } catch (Throwable $e) {}
+    json_out(['taula' => $fe['taula'], 'env' => (object)$fe['env'], 'cli' => $cn, 'tar' => max(1, (int)$c['tpv_ser']), 'lineas' => q('SELECT tpv_art art, tpv_des d, tpv_can can, tpv_pre pre, tpv_ser tar FROM t22plin WHERE tpv_z = ? AND tpv_doc = ? ORDER BY tpv_num', [$z, $d])]);
 }
 if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -459,7 +471,16 @@ if ($a === 'aparcar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                    [$z, $doc, $k + 1, (string)$tar, date('Y-m-d'), (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cliId, date('G:i'), $art['art_ven'], $art['art_cai'], 'A', (int)(term_actual()['ter_cod'] ?? 0) ?: null, $tur]);
             // si venía de un ticket ya aparcado, se sustituye por esta versión
             if (!empty($in['reemplaza']['doc'])) { $rz = (int)($in['reemplaza']['z'] ?? 0); $rd = (int)$in['reemplaza']['doc']; ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$rz, $rd]); }
-            $pdo->commit(); json_out(['ok' => true, 'doc' => $doc, 'total' => $tot]);
+            $pdo->commit();
+            $env = 0; $feErr = 0;   // el tiquet ja està aparcat: si l'enviament falla, només s'avisa
+            try { $tie = (int)($_SESSION['tienda_cod'] ?? 0);
+                if (($B = feina_base()) !== '' && tb_com_actiu($B, $tie)) {
+                    $qa = []; $na = []; foreach ($ls as $x) { $ka = (int)$x[0]['art_cod']; $qa[$ka] = round(($qa[$ka] ?? 0) + $x[1], 3); $na[$ka] = trim((string)$x[0]['art_des']); }
+                    $env = tb_com_aparca($B, $tie, $z, $doc, !empty($in['reemplaza']['doc']) ? [(int)($in['reemplaza']['z'] ?? 0), (int)$in['reemplaza']['doc']] : null, $qa, $na,
+                        array_filter((array)($in['feina'] ?? []), 'is_array'), (array)($in['no'] ?? []), (string)($in['taula'] ?? ''), trim((string)$caj['g_des']), !empty($in['parcial']));
+                }
+            } catch (Throwable $e) { $feErr = 1; error_log('tpvweb feina: ' . $e->getMessage()); }
+            json_out(['ok' => true, 'doc' => $doc, 'total' => $tot, 'env' => $env, 'feErr' => $feErr]);
         } catch (PDOException $e) {
             $pdo->rollBack();
             if (!in_array((string)($e->errorInfo[0] ?? $e->getCode()), ['23000', '40001'], true) || $try === 4) json_out(['error' => 'No se pudo aparcar: ' . err_msg($e)], 500);
@@ -471,6 +492,7 @@ if ($a === 'parking_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); $in = json_decode(file_get_contents('php://input'), true) ?: [];
     ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [(int)($in['z'] ?? 0), (int)($in['doc'] ?? 0)]);
     ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [(int)($in['z'] ?? 0), (int)($in['doc'] ?? 0)]);
+    if (($B = feina_base()) !== '') tb_com_tanca($B, (int)($_SESSION['tienda_cod'] ?? 0), (int)($in['z'] ?? 0), (int)($in['doc'] ?? 0), true);
     json_out(['ok' => true]);
 }
 
@@ -979,6 +1001,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($park) { ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [$park['z'], $park['doc']]); }
             vfc_registra($vfT, $z, $doc, $fec, $lineas, $sinImp ? 0.0 : $tot);
             $pdo->commit();
+            if ($park && ($B = feina_base()) !== '') tb_com_tanca($B, (int)($_SESSION['tienda_cod'] ?? 0), $park['z'], $park['doc'], false);   // 4.33: el que falta per preparar es queda a la llista
             json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev ? round(-$tot, 2) : 0]);
         } catch (PDOException $e) {
             $pdo->rollBack();

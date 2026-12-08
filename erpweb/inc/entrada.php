@@ -140,6 +140,14 @@ function ent_pas(): string {
 function ent_consumir(): void {
     // 2.254 (l'usuari: «mejor que la contraseña del terminal se desactive a las 12 como lo habías hecho»): ja no es gasta en entrar; val fins a mitjanit
 }
+/** 2.608 (08/12/2026, l'usuari: «PDA, móvil o tablet, eso lo decidiremos en el momento que abrimos el terminal, para qué servirá»): columnes de
+ *  Treballs a fer: em_flloc lloc (0 = tots), em_fque què rep (C comandes de la Caixa, T treballs, A APPCC), em_fmode P paret / M una persona. */
+function ent_fei_cols(): void {
+    static $fet = false; if ($fet) return; $fet = true;
+    try { q('SELECT em_flloc, em_fque, em_fmode FROM terminal LIMIT 1'); return; } catch (Throwable $e) {}
+    try { ex('ALTER TABLE terminal ADD COLUMN IF NOT EXISTS em_flloc INT NULL, ADD COLUMN IF NOT EXISTS em_fque VARCHAR(5) NULL, ADD COLUMN IF NOT EXISTS em_fmode CHAR(1) NULL'); }
+    catch (Throwable $e) { error_log('erpweb ent_fei_cols: ' . $e->getMessage()); }
+}
 /** On va el terminal: 'adm' (menú general), 'tpv' (caixa), 'obr' (Obrador), 'ofi' (Oficina), '' (no té res marcat). */
 function ent_tipus(array $t): string {
     if ((int)($t['em_adm'] ?? 0) === 1) return 'adm';
@@ -149,11 +157,12 @@ function ent_tipus(array $t): string {
     if ((int)($t['em_tpv'] ?? 0) === 1) return 'tpv';
     if ((int)($t['em_obr'] ?? 0) === 1 || (int)($t['em_pan'] ?? 0) > 0) return 'obr';
     if ((int)($t['em_ofi'] ?? 0) === 1) return 'ofi';
+    if ((int)($t['em_pda'] ?? 0) === 1 && trim((string)($t['em_fque'] ?? '')) !== '') return 'fei';   // 2.608: PDA, mòbil o tauleta de Treballs a fer
     return '';
 }
 /** Adreça on entra (des de la carpeta erpweb/). */
 function ent_desti(string $tip): string {
-    return ['adm' => '../index.php', 'tpv' => '../tpvweb/entrar.php', 'obr' => 'login.php?m=obrador', 'ofi' => 'login.php?m=oficina'][$tip] ?? '';
+    return ['adm' => '../index.php', 'tpv' => '../tpvweb/entrar.php', 'obr' => 'login.php?m=obrador', 'ofi' => 'login.php?m=oficina', 'fei' => 'treballs_fer.php'][$tip] ?? '';
 }
 /** 2.236 (30/11/2026, l'usuari: «ha de pedir empresa y centro de trabajo y número de terminal»): les empreses [codi => «codi - nom»]. */
 function ent_empreses(): array {

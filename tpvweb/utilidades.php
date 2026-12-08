@@ -8,6 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $acc = $_POST['acc'] ?? '';
     if ($acc === 'parking') {
         ex('DELETE FROM t22plin WHERE tpv_z = ? AND tpv_doc = ?', [(int)$_POST['z'], (int)$_POST['doc']]); ex('DELETE FROM t22pcab WHERE tpv_z = ? AND tpv_doc = ?', [(int)$_POST['z'], (int)$_POST['doc']]);
+        if (($B = feina_base()) !== '') tb_com_tanca($B, (int)($_SESSION['tienda_cod'] ?? 0), (int)$_POST['z'], (int)$_POST['doc'], true);
         $msg = 'Ticket aparcado anulado.';
     } elseif ($acc === 'pres') {
         ex('UPDATE t13tra SET g_act = 0 WHERE g_cod = ?', [(int)$_POST['cod']]);

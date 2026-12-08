@@ -9,7 +9,7 @@ declare(strict_types=1);
 const MENUS = [
     // 2.228 (l'usuari): fora Copiar, Sense Fons i Configurar TPV (no fets)
     'Empresa' => [['Seleccionar', 'empresa.php'], '-',   // 2.508: Sèries i Tipus d'IVA, ara carpetes de la fitxa d'Empresa
-                  ['Treballadors', 'treballadors.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Incidències', 'avisos_inc.php?menu=1', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], '-',
+                  ['Treballadors', 'treballadors.php'], ['Treballadors actius', 'actius.php?v=treb', 'nova'], ['Incidències', 'avisos_inc.php?menu=1', 'nova'], ['Treballs a fer', 'treballs.php', 'nova'], ['Registre d\'activitat', 'registre.php', 'nova'], '-',
                   ['Terminal', 'terminal.php'], ['Clau per activar un terminal', 'terminal.php?codiinst=1', 'nova'], '-', ['Sortir', 'salir.php']],   // 2.390 (l'usuari: «falta pedir la clave para activar el terminal»)
     // 2.94 (l'usuari): Envasos fora del menú (és a Arxius Generals) · 1.49: fitxes de grups (com FACWIN) · els llistats i l'Excel, des de la barra de cada fitxa (22/11/2026)
     'General' => [['Articles', 'articles.php'], ['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Arxius Generals', 'fitxes_tpv.php', 'nova']],
@@ -298,8 +298,8 @@ function menu_nodes(): array {
     return $n;
 }
 /** El treballador que ha entrat pot obrir aquesta pàgina? (semàfor) */
-/** 2.600: Incidències (abans només una icona de Treballadors) surt al menú de qui pot entrar a Treballadors. */
-function pot_entrar(?string $pagina): bool { if ($pagina && strtok($pagina, '?') === 'avisos_inc.php') $pagina = 'treballadors.php'; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
+/** 2.600: Incidències (abans només una icona de Treballadors) surt al menú de qui pot entrar a Treballadors. 2.608: i Treballs a fer. */
+function pot_entrar(?string $pagina): bool { if ($pagina && in_array(strtok($pagina, '?'), ['avisos_inc.php', 'treballs.php'], true)) $pagina = 'treballadors.php'; return !$pagina || !in_array((string)strtok($pagina, '?'), (array)($_SESSION['nega'] ?? []), true); }
 /** Botons dels llistats: Impressora, Pantalla, E-mail i Sortir (el formulari #fitxa porta data-llistat="pagina_imp.php"). */
 function llistat_botons(): array {
     return [['imprimir', 'Impressora', 'id:bimp'], ['pantalla', 'Pantalla', 'id:bpant'], ['email', 'E-mail', 'id:bmail'], ['guardar', 'Guardar com', 'id:bgua'], ['sortir', 'Sortir', 'href:inici.php']];
@@ -707,7 +707,7 @@ const BOTONS_OBRADOR = [   // com la pantalla d'obrador de FACWIN (3 columnes; n
     ['Presencia', 'obpres.php', 'clients'], ['APPCC', 'appcc.php', 'apunt'], ['Fabricació', 'obfab.php', 'article'],   // 25/11/2026: APPCC fet · 2.54: Fabricació havia quedat dins el comentari
     ['Comanda Compra', 'obcompra.php?t=com', 'proveidors'], ['ETIQUETA', 'obetiq.php', 'etiqueta'], ['Albarans de Compra', 'obcompra.php?t=alb', 'compra'],
     ['Albarà Venda', 'obalb.php', 'albara'], ['Encarrecs Botigues', 'encarrecs_display.php', 'tresoreria'], ['Factura Venda', 'factura.php', 'factura'],
-    ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Gestió del treball', null, 'major'],
+    ['Buscar Lot', 'lots.php?m=lot', 'calendari'], ['Recollir dades', null, 'euro'], ['Treballs a fer', 'treballs_fer.php', 'major'],
     ['Mov. Magatzem', 'estoc.php?m=mov', 'etiqueta'], ['Magatzem', 'materia.php', 'compra'], ['Repartiment', 'obrepart.php', 'viatge'],   // 1.92: Magatzem = matèries en ús (com FACWIN Alm2)
     ['', '', ''], ['', '', ''], ['', '', '']];   // 2.204 (l'usuari): fora el botó SORTIR: cadascú surt tocant el seu nom a dalt a la dreta (usuaris actius)   // 2.59 (25/11/2026, l'usuari): botó Repartiment (obrepart.php: Picking i Packing, encara no fets); SORTIR a baix a la dreta
 /** 2.205 (l'usuari: «igual que al TPV»): TREBALLADORS ACTIUS de l'Obrador.

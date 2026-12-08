@@ -37,8 +37,9 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
     </div>
   </section>
   <section class="R">
-    <div class="hdr"><span><span id="hdrEmp"></span> <small style="color:#888">v<?= h(VERSION) ?></small></span><span>Any treball: <b id="hdrAny"></b></span><span id="hdrHora"></span><button type="button" id="btnBuscar">🔍 Buscar artículo</button><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button><button type="button" id="btnInc" hidden></button>
-    <b class="hdrBase" title="Botiga i base de dades amb què treballa aquesta Caixa (per vigilar-ho)"><?php
+    <?php // 4.33 (l'usuari: «arriba solo ha de quedar Visor, Mensajes e Incidencias, y Sin cliente · Tarifa general»): la resta queda amagada; buscar un article, amb F2 ?>
+    <div class="hdr"><span><span hidden><span id="hdrEmp"></span> <b id="hdrAny"></b> <span id="hdrHora"></span></span></span><button type="button" id="btnVisor" title="Visor de cliente: USB o pantalla / tableta">🖥 Visor</button><button type="button" id="btnMsg" style="color:#000;font-weight:700;margin-left:4px;background:#fff3c4" title="Missatges de l'Oficina d'avui (també els ja llegits: s'hi pot canviar el vot de l'enquesta)" hidden>📩 Missatges</button><button type="button" id="btnInc" hidden></button>
+    <b class="hdrBase" hidden title="Botiga i base de dades amb què treballa aquesta Caixa (per vigilar-ho)"><?php
       // 2.71 (l'usuari): a la dreta de la primera fila, la botiga i la base de dades on treballa (la de l'empresa, si la botiga hi és; si no, la seva)
       if (es_multi()) { $bE = !empty($_SESSION['en_empresa']) ? base_empresa() : ''; echo h('Botiga ' . (int)($_SESSION['tienda_cod'] ?? 0) . ' · base ' . ($bE !== '' ? $bE : ($_SESSION['tienda_db'] ?? '?')) . (cfg('real') ? '' : ' · PROVES')); }
       else echo h('base ' . (cfg('db_name') ?: cfg('db_prefix') . year()));
@@ -100,6 +101,15 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <p id="devErr" class="err"></p>
   <p><button type="button" id="devOk" style="font-size:20px;padding:12px 24px">💶 TORNAR</button> <button type="button" id="devImpB" style="font-size:20px;padding:12px 24px">🖨 TORNAR I IMPRIMIR</button> <button class="sec" type="button" data-close style="font-size:20px;padding:12px 24px">CANCEL·LAR</button></p></div></div>
 <div class="modal" id="mPark"><div class="box"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Tickets aparcados</h2><div id="parkList"></div><p id="parkMsg"></p></div></div>
+<?php // 4.33: aparcar i enviar a preparar a la tauleta, PDA o mòbil de Treballs a fer ?>
+<style>#mFe .box{width:min(940px,98vw);max-width:none;max-height:97vh;overflow:auto;color:#000}#mFe button{color:#000}.fecos{display:flex;gap:14px;flex-wrap:wrap}.fee{flex:3 1 380px;min-width:0}.fet{flex:1 1 200px}
+#feLs{max-height:38vh;overflow:auto;border:1px solid #bbb;border-radius:8px;background:#fff}.fel{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid #ddd;font-size:20px;cursor:pointer}.fel.on{background:#fff3c4}.fel.no .fed{color:#777}.fel button{font-size:17px;padding:6px 10px;background:#f3efe4;border:1px solid #aaa;border-radius:6px}.fel [data-ok]{font-size:26px;line-height:1;padding:4px 9px}.fed{flex:1}.fed small{display:block;font-weight:700;background:#fff2a8;border-radius:4px;padding:1px 6px}
+#feNotes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#feNotes button{font-size:17px;font-weight:700;padding:10px 12px;background:#f3efe4;border:2px solid #bbb;border-radius:8px}#feNotes button.on{background:#c8e9cb;border-color:#2e7d32}
+#feTaula{width:100%;font-size:30px;font-weight:800;text-align:center;padding:6px;box-sizing:border-box}#feTec{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}#feTec button{font-size:22px;font-weight:800;padding:10px 0;background:#f3efe4;border:1px solid #aaa;border-radius:8px}
+.feb{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.feb button{flex:1 1 200px;font-size:20px;font-weight:800;padding:14px;background:#f3efe4;border:2px solid #999;border-radius:10px}.feb #feEnv{background:#c8e9cb;border-color:#2e7d32}.feb button:disabled{opacity:.45}</style>
+<div class="modal" id="mFe"><div class="box"><h2>Aparcar y enviar a preparar</h2><div class="fecos"><div class="fee"><div id="feLs"></div><div id="feNotes"></div></div>
+  <div class="fet"><label for="feTaula"><b>Mesa</b></label><input id="feTaula" maxlength="12" autocomplete="off"><div id="feTec"><?php foreach ([7, 8, 9, 4, 5, 6, 1, 2, 3, 'C', 0, '⌫'] as $k) echo '<button type="button">' . $k . '</button>'; ?></div></div></div>
+  <div class="feb"><button type="button" id="feEnv">✔ Aparcar y enviar</button><button type="button" id="feNo">🅿️ Aparcar sin enviar</button><button type="button" data-close>Volver al ticket</button></div></div></div>
 <?php // 2.99 (l'usuari): COBROS (abans Crèdit), com Cobraments i Pagaments: TIQUETS fiats, ALBARANS i FACTURES; ENTRAR DADES demana el client
       // i surt el que té per cobrar; es marca, l'import i la forma de cobrament. ?>
 <div class="modal" id="mCre"><div class="box" style="width:min(900px,96vw);max-width:none"><div class="sortir"><button type="button" data-close>🚪 SORTIR</button></div><h2>Cobros</h2>
@@ -1017,7 +1027,7 @@ $('parcOk').onclick = async () => {
   const junta = us => { const m = new Map(); us.forEach(u => { const k = u.l.art + '|' + u.l.pre + '|' + u.l.tar + '|' + u.l.man; const x = m.get(k); if (x) x.can = r2(x.can + u.can); else m.set(k, {...u.l, can: u.can}); }); return [...m.values()]; };
   if (no.length) {
     if (encRef) { $('parcErr').textContent = 'Un encargo se cobra entero.'; return; }
-    const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: junta(no).map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
+    const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, parcial: 1, taula: parkRef && parkEnv ? parkEnv.taula : '', lineas: junta(no).map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
     if (j.error) { $('parcErr').textContent = j.error; return; }
     parkRef = null; refrescaParking(); toast('Lo restante queda aparcado (nº ' + j.doc + ', ' + es(j.total) + ' €)');
   }
@@ -1879,15 +1889,63 @@ $('btnPark').onclick = async () => {
   if (lines.length && encRef) { toast('Un encargo no se puede aparcar: cóbralo o vacía el ticket'); return; }
   if (planRef) { toast('Estàs fent una plantilla: prem el TOTAL per desar-la o sortir'); return; }
   if (lines.length) {                                   // con líneas: aparca
-    const j = await apiPost('aparcar', {cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))});
-    if (j.error) { toast(j.error); return; }
-    lines = []; sel = -1; buf = ''; parkRef = null; setCli(null); pintaTicket(); refrescaParking(); toast('Ticket aparcado nº ' + j.doc + ' (' + es(j.total) + ' €)'); return;
+    if (parkOc) return; parkOc = true;
+    try {
+      let f = null; try { f = await (await fetchT('api.php?a=feina', {}, 4000)).json(); } catch (e) {}
+      const vell = parkRef && parkEnv ? parkEnv : {taula: '', env: {}};
+      if (f && f.act && feNoves(vell.env, f).length) feObre(f, vell); else await aparca({taula: vell.taula});
+    } finally { parkOc = false; }
+    return;
   }
   await listaParking();                                  // sin líneas: muestra los aparcados
 };
+async function aparca(mes) {
+  const j = await apiPost('aparcar', Object.assign({cajero: cajero.c, cliente: cli ? cli.c : null, tarifa, reemplaza: parkRef, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar}))}, mes));
+  if (j.error) { toast(j.error); return false; }
+  lines = []; sel = -1; buf = ''; parkRef = null; setCli(null); pintaTicket(); refrescaParking();
+  if (j.feErr) avis('El ticket está aparcado (nº ' + j.doc + '), pero NO se ha podido enviar a preparar. Avisa de palabra.');
+  else toast('Ticket aparcado nº ' + j.doc + (mes.taula ? ' · Mesa ' + mes.taula : '') + ' (' + es(j.total) + ' €)' + (j.env ? ' · enviado a preparar' : ''));
+  return true;
+}
+// 4.33: ENVIAR A PREPARAR. Només les línies noves (el que ja es va enviar en aparcar-lo abans no es torna a enviar); la marca recorda l'última vegada de cada article
+let parkOc = false, parkEnv = null, FE = null;
+function feNoves(env, f) {
+  const q = Object.assign({}, env), o = [];
+  lines.forEach(l => { if (l.can <= 0) return; const ja = Math.min(l.can, Math.max(0, +q[l.art] || 0)); q[l.art] = (+q[l.art] || 0) - ja; const can = Math.round((l.can - ja) * 1000) / 1000;
+    if (can > 0) o.push({art: +l.art, d: l.d, can, nota: l.nota || '', ok: !f.no.includes(+l.art)}); });
+  return o;
+}
+function feObre(f, vell) { FE = {notes: f.notes, ls: feNoves(vell.env, f), i: 0}; FE.i = Math.max(0, FE.ls.findIndex(l => l.ok)); $('feTaula').value = vell.taula || ''; pintaFe(); open('mFe'); }
+function pintaFe() {
+  $('feLs').innerHTML = FE.ls.map((l, i) => `<div class="fel${i === FE.i ? ' on' : ''}${l.ok ? '' : ' no'}" data-i="${i}"><button type="button" data-ok="1" title="Enviar a preparar">${l.ok ? '☑' : '☐'}</button><span class="fed"><b>${String(l.can).replace('.', ',')}</b> ${esc(l.d)}${l.nota ? '<small>✎ ' + esc(l.nota) + '</small>' : ''}</span>${Number.isInteger(l.can) && l.can > 1 && l.can <= 20 ? '<button type="button" data-sep="1" title="Una línea para cada uno, para poner notas diferentes">Separar</button>' : ''}</div>`).join('');
+  const te = (FE.ls[FE.i].nota || '').split(', ');
+  $('feNotes').innerHTML = FE.notes.map((n, i) => `<button type="button" data-n="${i}" class="${te.includes(n) ? 'on' : ''}">${esc(n)}</button>`).join('') + '<button type="button" data-altra="1">✎ Otra nota</button>';
+  $('feEnv').disabled = !FE.ls.some(l => l.ok);
+}
+$('feLs').onclick = e => {
+  const r = e.target.closest('[data-i]'); if (!r) return; const i = +r.dataset.i, l = FE.ls[i]; FE.i = i;
+  if (e.target.closest('[data-ok]')) l.ok = !l.ok;
+  else if (e.target.closest('[data-sep]')) FE.ls.splice(i, 1, ...Array.from({length: l.can}, () => Object.assign({}, l, {can: 1})));
+  pintaFe();
+};
+$('feNotes').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; const l = FE.ls[FE.i];
+  if (b.dataset.altra) { const t = await demana('Nota para «' + l.d + '»', l.nota, 'text', 160); if (t === null) return; l.nota = t.replace(/\s+/g, ' ').trim(); }
+  else { const n = FE.notes[+b.dataset.n], te = l.nota ? l.nota.split(', ') : [], k = te.indexOf(n); if (k >= 0) te.splice(k, 1); else te.push(n); if (te.join(', ').length > 160) return; l.nota = te.join(', '); }
+  l.ok = true; pintaFe();
+};
+$('feTec').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = $('feTaula'), k = b.textContent; i.value = k === 'C' ? '' : (k === '⌫' ? i.value.slice(0, -1) : (i.value + k).slice(0, 12)); };
+async function feAparca(env) {
+  if (parkOc) return; parkOc = true;
+  try {
+    const t = $('feTaula').value.trim(), ok = FE.ls.filter(l => l.ok), si = new Set(ok.map(l => l.art));
+    if (await aparca(env ? {taula: t, feina: ok.map(l => ({art: l.art, can: l.can, nota: l.nota})), no: FE.ls.filter(l => !l.ok && !si.has(l.art)).map(l => l.art)} : {taula: t})) shut('mFe');
+  } finally { parkOc = false; }
+}
+$('feEnv').onclick = () => feAparca(true); $('feNo').onclick = () => feAparca(false);
 async function listaParking(msg) {
   const l = await refrescaParking(); $('parkMsg').textContent = msg || '';
-  $('parkList').innerHTML = l.length ? l.map(t => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" data-z="${t.z}" data-d="${t.doc}" class="sec" style="flex:1;text-align:left">#${t.doc} · ${esc(t.h)} · ${esc(t.n || '')}<br><small>${t.nl} líneas${t.cli ? ' · cliente ' + t.cli : ''}</small> <b style="float:right">${es(t.t)} €</b></button><button type="button" class="bad" data-del="1" data-z="${t.z}" data-d="${t.doc}" title="Eliminar">🗑</button></div>`).join('') : '<p>No hay tickets aparcados.</p>';
+  $('parkList').innerHTML = l.length ? l.map(t => `<div class="mrow" style="display:flex;gap:8px;align-items:center"><button type="button" data-z="${t.z}" data-d="${t.doc}" class="sec" style="flex:1;text-align:left">${t.taula ? '<b>🍽 Mesa ' + esc(t.taula) + '</b> · ' : ''}#${t.doc} · ${esc(t.h)} · ${esc(t.n || '')}<br><small>${t.nl} líneas${t.cli ? ' · cliente ' + t.cli : ''}${t.falta ? ' · ⏳ falta preparar ' + t.falta : (t.fet ? ' · ✔ preparado' : '')}</small> <b style="float:right">${es(t.t)} €</b></button><button type="button" class="bad" data-del="1" data-z="${t.z}" data-d="${t.doc}" title="Eliminar">🗑</button></div>`).join('') : '<p>No hay tickets aparcados.</p>';
   open('mPark');
 }
 $('parkList').onclick = async e => {
@@ -1896,7 +1954,7 @@ $('parkList').onclick = async e => {
   const j = await (await fetch('api.php?a=parking_ver&z=' + b.dataset.z + '&doc=' + b.dataset.d)).json();
   if (j.error) { listaParking(j.error); return; }
   setCli(j.cli ? {c: +j.cli.c, n: j.cli.n, t: j.cli.t ? +j.cli.t : 1} : null); tarifa = j.tar; pintaTarifa();
-  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = ''; parkRef = {z: +b.dataset.z, doc: +b.dataset.d};
+  lines = j.lineas.map(l => ({art: +l.art, d: l.d, can: +l.can, pre: +l.pre, tar: +l.tar || tarifa, man: 1})); sel = lines.length - 1; buf = ''; parkRef = {z: +b.dataset.z, doc: +b.dataset.d}; parkEnv = {taula: j.taula || '', env: j.env || {}};
   pintaTicket(); shut('mPark'); toast('Ticket recuperado. Cóbralo o vuelve a aparcarlo.');
 };
 
@@ -2215,7 +2273,9 @@ function busModo(tec) {
   $('mBus').classList.toggle('tec', tec); $('mBus').querySelector('.tecw').style.display = tec ? '' : 'none'; $('busLupa').classList.toggle('on', tec);
   $('busQ').placeholder = tec ? "Nom o codi de l'article" : "Codi de l'article"; $('busQ').focus();
 }
-$('btnBuscar').onclick = () => { $('busQ').value = ''; $('busRes').innerHTML = BUS_AJ; open('mBus'); setTimeout(() => busModo(false), 50); };
+const obreBus = () => { $('busQ').value = ''; $('busRes').innerHTML = BUS_AJ; open('mBus'); setTimeout(() => busModo(false), 50); };
+// 4.33: sense botó a dalt; F2 busca, com a l'Oficina
+document.addEventListener('keydown', e => { if (e.key === 'F2' && !document.querySelector('.modal.on')) { e.preventDefault(); obreBus(); } });
 $('busQ').oninput = busBusca;
 $('busLupa').onclick = () => busModo(!$('mBus').classList.contains('tec'));
 $('busQ').addEventListener('pointerdown', () => { if (!$('mBus').classList.contains('tec')) setTimeout(() => busModo(true), 0); });   // 3.74: tocar la casella = teclat sencer

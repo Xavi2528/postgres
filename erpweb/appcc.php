@@ -20,8 +20,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') === 'fe
     csrf_check();
     try {
         $doc = (int)($_POST['doc'] ?? 0); $sn = ($_POST['sn'] ?? '') === 'N' ? 'N' : 'S';
-        $v = q1("SELECT * FROM t61apc3 WHERE tienda = ? AND g_doc = ? AND g_sn = 'C'", [$tie, $doc]);
-        if (!$v) throw new RuntimeException(t('Aquesta tasca ja no està per fer.'));
         $c = (int)($_POST['treb'] ?? 0); $clau = $N($_POST['clau'] ?? '');
         $tr = $c ? q1('SELECT g_cod, g_des, g_cla FROM trabajo WHERE g_cod = ?', [$c]) : null;
         if (!$tr) throw new RuntimeException(t('Tria qui ha fet la tasca.'));
@@ -32,13 +30,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['a'] ?? '') === 'fe
             if (!seg_clau_treb($c, $cla, $clau)) { $_SESSION['apc_fre'] = ['n' => $fre['n'] + 1, 't' => time()]; usleep(600000); throw new RuntimeException(t('Clau incorrecta.')); }
         }
         $_SESSION['apc_fre'] = ['n' => 0, 't' => 0];
-        $tem = str_replace(',', '.', $N($_POST['tem'] ?? '')); if ($tem !== '' && !is_numeric($tem)) throw new RuntimeException(t('La temperatura ha de ser un número.'));
-        $conf = q1('SELECT g_tem FROM t61apc WHERE g_tie = ? AND g_cod = ? LIMIT 1', [$tie, (int)$v['g_cod']]);
-        if (($conf['g_tem'] ?? '') === 'S' && $sn === 'S' && $tem === '') throw new RuntimeException(t('Posa la temperatura.'));
-        ex('UPDATE t61apc3 SET g_sn = ?, g_fec = ?, g_hor = ?, g_caj = ?, g_nomj = ?, g_ntem = ?, g_com = ? WHERE tienda = ? AND g_doc = ?',
-           [$sn, date('Y-m-d'), date('H:i:s'), (int)$tr['g_cod'], mb_substr(trim((string)$tr['g_des']), 0, 20), $tem === '' ? null : $tem, mb_substr($N($_POST['com'] ?? ''), 0, 40) ?: null, $tie, $doc]);
-        registre('appcc', ($sn === 'S' ? 'feta' : 'no feta') . ': ' . $v['g_des'] . ($tem !== '' ? ' · ' . $tem . 'º' : '') . ' · ' . $tr['g_des']);
-        json_out(['ok' => 1, 'msg' => ($sn === 'S' ? '✔ ' : '✖ ') . $v['g_des'] . ' · ' . trim((string)$tr['g_des'])]);
+        json_out(['ok' => 1, 'msg' => appcc_fer($tie, $doc, $sn, $N($_POST['tem'] ?? ''), $N($_POST['com'] ?? ''), $tr)]);
     } catch (Throwable $e) { error_log('erpweb appcc fer: ' . $e->getMessage()); json_out(['error' => $e instanceof RuntimeException ? $e->getMessage() : motivo_bd($e)]); }
 }
 // ---- Oficina: desar la configuració d'una botiga ----

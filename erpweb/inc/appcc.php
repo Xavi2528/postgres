@@ -85,6 +85,19 @@ function appcc_per_fer(int $tie, string $est = ''): array {
     if ($est === '') $w .= " AND g_est NOT IN ('3', '4')"; elseif ($est !== 'tot') { $w .= ' AND g_est = ?'; $p[] = $est; }
     return q("SELECT * FROM t61apc3 WHERE $w ORDER BY g_z, g_est, g_fecf, g_doc", $p);
 }
+/** Apunta la tasca $doc com a feta (S) o no feta (N). $tr = el treballador que signa (la clau ja s'ha comprovat). Torna el text de l'avís.
+ *  2.608: la fan servir appcc.php i Treballs a fer (treballs_fer.php). */
+function appcc_fer(int $tie, int $doc, string $sn, string $tem, string $com, array $tr): string {
+    $v = q1("SELECT * FROM t61apc3 WHERE tienda = ? AND g_doc = ? AND g_sn = 'C'", [$tie, $doc]);
+    if (!$v) throw new RuntimeException(t('Aquesta tasca ja no està per fer.'));
+    $tem = str_replace(',', '.', trim($tem)); if ($tem !== '' && !is_numeric($tem)) throw new RuntimeException(t('La temperatura ha de ser un número.'));
+    $conf = q1('SELECT g_tem FROM t61apc WHERE g_tie = ? AND g_cod = ? LIMIT 1', [$tie, (int)$v['g_cod']]);
+    if (($conf['g_tem'] ?? '') === 'S' && $sn === 'S' && $tem === '') throw new RuntimeException(t('Posa la temperatura.'));
+    ex('UPDATE t61apc3 SET g_sn = ?, g_fec = ?, g_hor = ?, g_caj = ?, g_nomj = ?, g_ntem = ?, g_com = ? WHERE tienda = ? AND g_doc = ?',
+       [$sn, date('Y-m-d'), date('H:i:s'), (int)$tr['g_cod'], mb_substr(trim((string)$tr['g_des']), 0, 20), $tem === '' ? null : $tem, mb_substr(trim($com), 0, 40) ?: null, $tie, $doc]);
+    registre('appcc', ($sn === 'S' ? 'feta' : 'no feta') . ': ' . $v['g_des'] . ($tem !== '' ? ' · ' . $tem . 'º' : '') . ' · ' . $tr['g_des']);
+    return ($sn === 'S' ? '✔ ' : '✖ ') . $v['g_des'] . ' · ' . trim((string)$tr['g_des']);
+}
 /** Treballadors que poden apuntar tasques: els d'obrador (o d'Oficina si no n'hi ha), sense baixa. */
 function appcc_treballadors(): array {
     $w = '(g_baja IS NULL OR g_baja > CURDATE())';
