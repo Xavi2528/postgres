@@ -311,6 +311,12 @@ $i = 0; foreach (array_merge($filProv, $blanques) as $r): $n = "prv[$i]"; $e = !
   <?= f_sel('art_tpv', 'Grup Caixa', $f, f_opciones('cen_t32cai')) ?>
   <?php // 2.609 (l'usuari: «en el artículo hemos de poner una marca que es pedir en cocina o en cafetería»): inc/treballs.php ?>
   <?= f_sel('art_prep', 'Demanar a', $f, f_opciones('gprep')) ?>
+  <?php // 2.613 (l'usuari: «si hacemos un café, ¿de dónde descontamos la materia prima?… del almacén de la tienda»): tpvweb/inc/prep_fab.php
+    $senseM = []; try { $senseM = array_map(fn($x) => trim((string)$x['em_nom']), q('SELECT em_nom FROM t49ten WHERE COALESCE(em_alm, 0) = 0 ORDER BY em_cod')); } catch (Throwable $e) {} ?>
+  <fieldset class="caixeta"><?= f_chk('art_pfab', 'Es prepara a la botiga', $f) ?>
+  <p class="mut" style="margin:4px 0 0"><?= h(t('En cobrar-lo, les matèries de la seva fórmula es resten del magatzem de la botiga (una fabricació per dia).')) ?></p>
+  <?php if (!empty($f['art_pfab']) && trim((string)($f['art_ctai'] ?? '')) === '') echo '<p style="margin:4px 0 0"><b>⚠ ' . h(t('Falta la Fórmula Base (pestanya General): sense fórmula no es resta res.')) . '</b></p>'; ?>
+  <?php if (!empty($f['art_pfab']) && $senseM) echo '<p style="margin:4px 0 0"><b>⚠ ' . h(t('Botigues sense magatzem a la fitxa, on no es resta res:')) . ' ' . h(implode(', ', $senseM)) . '</b></p>'; ?></fieldset>
   <?php // 2.576 (l'usuari: «es diu per hores»): control d'encàrrecs, inc/enc_hores.php ?>
   <fieldset class="caixeta"><?= f_chk('art_ed', 'Control d\'encàrrecs per hores', $f) ?>
   <?= f_num('art_ho', 'Hores abans del dia d\'entrega', $f, 6) ?><p class="mut" id="hoex" style="margin:4px 0 0"></p>

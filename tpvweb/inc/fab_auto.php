@@ -15,9 +15,9 @@ function fabauto_actiu(): bool {
 /** Articles de la botiga que es fabriquen (tenen fórmula i pes a la fitxa de l'Oficina): la caixa només pregunta per aquests. */
 function fabauto_arts(): array {
     if (!fabauto_actiu()) return [];
-    $B = base_empresa();
-    try { return array_map(fn($r) => (int)$r['art_cod'], q("SELECT a.art_cod FROM `$B`.articles a JOIN t11art t ON t.art_cod = a.art_cod
-                                                               WHERE TRIM(COALESCE(a.art_ctai, '')) <> '' AND COALESCE(a.art_pf, 0) > 0")); }
+    $B = base_empresa(); require_once __DIR__ . '/prep_fab.php';   // 4.35: els que es preparen a la botiga es fabriquen sols en cobrar, sense pregunta
+    try { return array_values(array_diff(array_map(fn($r) => (int)$r['art_cod'], q("SELECT a.art_cod FROM `$B`.articles a JOIN t11art t ON t.art_cod = a.art_cod
+                                                               WHERE TRIM(COALESCE(a.art_ctai, '')) <> '' AND COALESCE(a.art_pf, 0) > 0")), array_keys(prepfab_arts()))); }
     catch (Throwable $e) { error_log('tpvweb fabauto_arts: ' . $e->getMessage()); return []; }
 }
 /** Quant en falta per vendre $can (0 = n'hi ha prou). L'estoc el porta l'article d'Equiv. Stock, si en té. */

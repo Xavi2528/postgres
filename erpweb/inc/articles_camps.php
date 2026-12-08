@@ -12,7 +12,7 @@ const CAMPS_ART = [
     // cost
     'art_pcom' => ['m'], 'art_pcom1' => ['m'], 'art_cos' => ['m'], 'art_cos1' => ['m'], 'art_req' => ['b'],
     // dades TPV
-    'art_pts' => ['b'], 'art_pes' => ['b'], 'art_cdia' => ['b'], 'art_tpv' => ['k'], 'art_prep' => ['k'], 'art_ed' => ['b'],
+    'art_pts' => ['b'], 'art_pes' => ['b'], 'art_cdia' => ['b'], 'art_tpv' => ['k'], 'art_prep' => ['k'], 'art_pfab' => ['b'], 'art_ed' => ['b'],
     'art_e1' => ['b'], 'art_e2' => ['b'], 'art_e3' => ['b'], 'art_e4' => ['b'], 'art_e5' => ['b'], 'art_e6' => ['b'], 'art_e7' => ['b'], 'art_ho' => ['m'], 'art_ptot' => ['m'], 'art_pten' => ['m'],
     'art_bmp' => ['t', 50], 'art_tex' => ['t', 50], 'art_memo' => ['x'], 'art_texe' => ['b'], 'art_enva' => ['n'], 'art_codf' => ['n'], 'art_imp' => ['n'], 'art_bl' => ['n'],
     // traçabilitat
@@ -47,6 +47,9 @@ function art_etif_columna(): void {
     // 2.609: on es demana l'article des de la Caixa (cafeteria, cuina...): taula gprep, inc/treballs.php
     try { require_once __DIR__ . '/treballs.php'; tb_taules(); if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'articles' AND column_name = 'art_prep'")) db()->exec('ALTER TABLE articles ADD COLUMN IF NOT EXISTS art_prep INT NULL'); }
     catch (Throwable $e) { error_log('erpweb art_prep: ' . $e->getMessage()); }
+    // 2.613: es prepara a la botiga → en cobrar-lo gasta la fórmula del magatzem de la botiga (tpvweb/inc/prep_fab.php)
+    try { if (!q1("SELECT 1 x FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'articles' AND column_name = 'art_pfab'")) db()->exec('ALTER TABLE articles ADD COLUMN IF NOT EXISTS art_pfab TINYINT(1) NULL'); }
+    catch (Throwable $e) { error_log('erpweb art_pfab: ' . $e->getMessage()); }
 }
 /** Copia a art_memo els textos dels .RTF (tpv_textos) dels articles que encara no en tenen. Torna quants. */
 function art_memo_passar(): int {

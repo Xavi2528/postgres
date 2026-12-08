@@ -971,6 +971,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     require_once __DIR__ . '/inc/vf_caixa.php';   // 4.19: VeriFactu (apagat)
     try { $vfT = vfc_ences(); } catch (Throwable $e) { error_log('tpvweb verifactu: ' . $e->getMessage()); json_out(['error' => $e instanceof PDOException ? err_msg($e) : $e->getMessage()], 500); }
+    require_once __DIR__ . '/inc/prep_fab.php'; $prepF = prepfab_arts();   // 4.35
     $pdo = db();
     for ($try = 0; $try < 5; $try++) {
         if ($uuid !== '' && $try > 0) tic_uuid_ja($uuid);   // dues peticions del mateix tiquet alhora: l'altra ja l'ha gravat
@@ -993,7 +994,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($lineas as $k => [$art, $can, $pre, $imp, $tar])
                 ex('INSERT INTO t21lin (tpv_z, tpv_doc, tpv_num, tpv_ser, tpv_fec, tpv_art, tpv_des, tpv_can, tpv_pre, tpv_imp, tpv_cai, tpv_cli, tpv_hor, tpv_gru, tpv_gcai, tpv_ten, tpv_term, tpv_tur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                    [$z, $doc, $k + 1, (string)$tar, $fec, (int)$art['art_cod'], mb_substr((string)$art['art_des'], 0, 30), $can, $pre, $imp, (int)$caj['g_cod'], $cli ? (int)$cli['cli_cod'] : null, $horTic, $art['art_ven'], $art['art_cai'], 'A', $nTerm, $tur]);
-            stock_venta($lineas);   // con Control stock, lo vendido se descuenta del magatzem (T80ALM)
+            stock_venta(array_filter($lineas, fn($l) => !isset($prepF[(int)$l[0]['art_cod']])));   // 4.35: el que es prepara a la botiga gasta matèries (inc/prep_fab.php), no estoc seu · con Control stock, lo vendido se descuenta del magatzem (T80ALM)
             // 2.95 (l'usuari): la descripció del cobrament del tiquet, com a Moviments: número del tiquet i nom del client
             $nomCliT = trim((string)($cli['cli_nom'] ?? ($cliExt['n'] ?? '')));
             $descT = mb_substr('TIQ. ' . $doc . ($nomCliT !== '' ? ' · ' . $nomCliT : ''), 0, 30);
@@ -1010,6 +1011,7 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             vfc_registra($vfT, $z, $doc, $fec, $lineas, $sinImp ? 0.0 : $tot);
             $pdo->commit();
             if ($park && ($B = feina_base()) !== '') tb_com_tanca($B, (int)($_SESSION['tienda_cod'] ?? 0), $park['z'], $park['doc'], false);   // 4.33: el que falta per preparar es queda a la llista
+            prepfab_venda(array_map(fn($l) => (int)$l[0]['art_cod'], $lineas), $z, $fec);   // 4.35: la fabricació del dia de la botiga (cafès, entrepans...)
             json_out(['ok' => true, 'z' => $z, 'doc' => $doc, 'total' => $tot, 'pagar' => $deb, 'cambio' => $camb, 'tornat' => $dev ? round(-$tot, 2) : 0]);
         } catch (PDOException $e) {
             $pdo->rollBack();
