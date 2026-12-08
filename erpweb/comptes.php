@@ -45,6 +45,25 @@ finestra($titol, 'major', llistat_botons());
   <?php // 2.583 (l'usuari: «faltan los dígitos para el filtro por cuentas»): com FACWIN, Nivell 4 a 9; se'n poden marcar uns quants ?>
   <fieldset class="caixeta fila"><legend><?= h(t('Nivell')) ?> (<?= h(t('dígits del compte')) ?>)</legend><?php foreach (range(4, 9) as $n) echo '<label class="k"><input type="checkbox" name="dig' . $n . '" value="1"> ' . $n . '</label>'; ?></fieldset>
   <label class="k"><input type="checkbox" name="zero" value="1" checked> <?= h(t('Treure les línies a 0')) ?></label>
+  <?php // 2.587 (l'usuari, com FACWIN): comparar amb un altre exercici o unes altres dates (de la mateixa empresa)
+    $anysC = anys_empresa(empresa_actual()); $anyC = $any - 1; if (!in_array($anyC, $anysC, true)) { $anysC[] = $anyC; rsort($anysC); } ?>
+  <fieldset class="caixeta" id="fcmp"><legend><label class="k"><input type="checkbox" name="cmp" value="1"> <?= h(t('Comparar amb')) ?></label></legend>
+    <label class="c"><span><?= h(t('Exercici')) ?></span><select id="cmpany"><?php foreach ($anysC as $a) echo '<option' . ($a === $anyC ? ' selected' : '') . '>' . (int)$a . '</option>'; ?></select></label>
+    <?php if ($m === 'pig'): ?><label class="c"><span><?= h(t('Inicial')) ?></span><input type="date" name="des2" value="<?= $anyC ?>-01-01"></label><?php endif; ?>
+    <label class="c"><span><?= h(t($m === 'pig' ? 'Final' : 'Fins a')) ?></span><input type="date" name="fin2" value="<?= $anyC ?>-12-31"></label></fieldset>
+  <script>(function () { var f = document.getElementById('fitxa'), c = f.elements.cmp, s = document.getElementById('cmpany'), aMa = false;
+    var posa = function (n, v) { var i = f.elements[n]; if (!i) return; i.value = v; };
+    // les mateixes dates de dalt portades a l'exercici triat (si en agafen uns quants, també); 29/02 = últim de febrer
+    var dates = function () {
+      var fi = f.elements.fin.value; if (!fi) return; var dif = s.value - fi.slice(0, 4);
+      var mou = function (v) { var a = +v.slice(0, 4) + dif, md = v.slice(4); if (md === '-02-29' && new Date(a, 1, 29).getMonth() !== 1) md = '-02-28'; return a + md; };
+      posa('fin2', mou(fi)); if (f.elements.des && f.elements.des.value) posa('des2', mou(f.elements.des.value));
+    };
+    s.addEventListener('change', function () { aMa = false; dates(); c.checked = true; });
+    c.addEventListener('change', function () { if (c.checked && !aMa) dates(); });
+    ['des', 'fin'].forEach(function (n) { if (f.elements[n]) f.elements[n].addEventListener('change', function () { if (!aMa) dates(); }); });
+    // dates posades a mà: es respecten
+    ['des2', 'fin2'].forEach(function (n) { if (f.elements[n]) f.elements[n].addEventListener('change', function () { aMa = true; c.checked = true; }); }); })();</script>
   <?php if ($m === 'pig'): ?><p class="mut"><?= h(t('Es pot posar qualsevol data, també d\'altres anys o uns quants anys junts.')) ?></p><?php endif; ?>
   <?php endif; ?>
   <?php if ($m !== 'dif' && veu_serie()): ?>

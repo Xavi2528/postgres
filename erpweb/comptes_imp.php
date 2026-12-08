@@ -121,57 +121,80 @@ try {
         if (in_array(9, $digits, true)) foreach (q('SELECT g_cod, MAX(g_des) d FROM subcta GROUP BY g_cod') as $x) $noms[(string)$x['g_cod']] ??= (string)$x['d'];   // subcomptes d'altres anys
         // Pèrdues i Guanys de data a data (21/11/2026, demanat per l'usuari: per veure altres anys o uns quants junts): no es limita a l'exercici.
         // Sense regularització ni tancament (per defecte), les despeses i ingressos de cada any no es barregen.
-        $saldos = []; foreach (($pig ? q("SELECT lin_cta, SUM(COALESCE(lin_deb,0)) - SUM(COALESCE(lin_hab,0)) s FROM diario WHERE lin_fec BETWEEN ? AND ? $tips GROUP BY lin_cta", [$des, $fin])
-                                     : q("SELECT lin_cta, SUM(COALESCE(lin_deb,0)) - SUM(COALESCE(lin_hab,0)) s FROM diario WHERE `any` = ? AND lin_fec <= ? $tips GROUP BY lin_cta", [$any, $fin])) as $x) $saldos[(string)$x['lin_cta']] = (float)$x['s'];
-        $perPrefix = fn(string $pre) => array_sum(array_filter($saldos, fn($k) => str_starts_with((string)$k, $pre), ARRAY_FILTER_USE_KEY));
-        $cols = '<colgroup><col><col style="width:30mm"><col style="width:30mm"></colgroup><thead><tr><th>' . h(t('Concepte')) . '</th><th class="n">' . h(t('Import')) . '</th><th class="n">' . h(t('Total')) . '</th></tr></thead>';
-        $cap = fn($n) => $capBase($n, ($pig ? $dd($des) . ' ' . t('a') . ' ' . $dd($fin) : t('Fins a') . ' ' . $dd($fin)) . ($digits ? ' · ' . t('Nivell') . ' ' . implode(', ', $digits) : ''), $cols);
-        $perDigits = function (string $pre, int $signe) use ($saldos, $digits): array {      // compte => import, ordenat (6280, 62800, 628000001...)
-            $o = [];
-            foreach ($saldos as $c => $s) { $c = (string)$c; if (!str_starts_with($c, $pre)) continue;
-                foreach ($digits as $n) if ($n > strlen($pre) && strlen($c) >= $n) { $k = substr($c, 0, $n); $o[$k] = ($o[$k] ?? 0.0) + $signe * $s; } }
-            ksort($o, SORT_STRING); return $o;
+        $llegeix = function (int $a, string $d, string $f) use ($pig, $tips): array {
+            $o = []; foreach (($pig ? q("SELECT lin_cta, SUM(COALESCE(lin_deb,0)) - SUM(COALESCE(lin_hab,0)) s FROM diario WHERE lin_fec BETWEEN ? AND ? $tips GROUP BY lin_cta", [$d, $f])
+                                    : q("SELECT lin_cta, SUM(COALESCE(lin_deb,0)) - SUM(COALESCE(lin_hab,0)) s FROM diario WHERE `any` = ? AND lin_fec <= ? $tips GROUP BY lin_cta", [$a, $f])) as $x) $o[(string)$x['lin_cta']] = (float)$x['s'];
+            return $o;
         };
+        // 2.587 (l'usuari, «Empresa a Comparar» de FACWIN): comparar amb un altre exercici o unes altres dates. Cada base té la comptabilitat d'UNA empresa
+        // (diario no porta empresa): per això només d'aquesta mateixa empresa.
+        $cmp = !empty($g['cmp']); $saldos = [$llegeix($any, $des, $fin)];
+        $data = fn($k, $def) => is_string($g[$k] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $g[$k]) ? $g[$k] : $def;
+        $des2 = $data('des2', ($any - 1) . '-01-01'); $fin2 = $data('fin2', ($any - 1) . '-12-31');
+        if ($cmp) $saldos[] = $llegeix((int)substr($fin2, 0, 4), $des2, $fin2);
+        $P = array_keys($saldos); $nc = $cmp ? 5 : 3;
+        $rang = fn($d, $f) => $pig ? $dd($d) . ' ' . t('a') . ' ' . $dd($f) : t('Fins a') . ' ' . $dd($f);
+        $perPrefix = fn(array $s, string $pre) => array_sum(array_filter($s, fn($k) => str_starts_with((string)$k, $pre), ARRAY_FILTER_USE_KEY));
+        if ($cmp) {
+            $curt = fn($d) => date('d/m/y', strtotime($d)); $thP = fn($d, $f) => '<th class="n">' . h($pig ? $curt($d) . '-' . $curt($f) : $dd($f)) . '</th>';
+            $cols = '<colgroup><col><col style="width:26mm"><col style="width:26mm"><col style="width:25mm"><col style="width:15mm"></colgroup><thead><tr><th>' . h(t('Concepte')) . '</th>' . $thP($des, $fin) . $thP($des2, $fin2) . '<th class="n">' . h(t('Diferència')) . '</th><th class="n">%</th></tr></thead>';
+        } else $cols = '<colgroup><col><col style="width:30mm"><col style="width:30mm"></colgroup><thead><tr><th>' . h(t('Concepte')) . '</th><th class="n">' . h(t('Import')) . '</th><th class="n">' . h(t('Total')) . '</th></tr></thead>';
+        $cap = fn($n) => $capBase($n, $rang($des, $fin) . ($digits ? ' · ' . t('Nivell') . ' ' . implode(', ', $digits) : ''), $cols);
+        $perDigits = function (array $sal, string $pre, int $signe) use ($digits): array {   // compte => import (6280, 62800, 628000001...)
+            $o = [];
+            foreach ($sal as $c => $s) { $c = (string)$c; if (!str_starts_with($c, $pre)) continue;
+                foreach ($digits as $n) if ($n > strlen($pre) && strlen($c) >= $n) { $k = substr($c, 0, $n); $o[$k] = ($o[$k] ?? 0.0) + $signe * $s; } }
+            return $o;
+        };
+        // Una fila: $v = [import] o [import, import a comparar]; $total = a la columna Total (títols i totals)
+        $fila = function (string $txt, float $mm, array $v, bool $total, string $cl = '', bool $neg = false) use ($cmp, $en): string {
+            [$b1, $b2] = $neg ? ['<b>', '</b>'] : ['', '']; $n = fn($x) => '<td class="n">' . $b1 . $x . $b2 . '</td>';
+            if ($cmp) { $d = $v[0] - $v[1]; $xs = $n($en($v[0])) . $n($en($v[1])) . $n($en($d)) . $n(abs($v[1]) < 0.005 ? '' : number_format($d / abs($v[1]) * 100, 1, '.', ',')); }
+            else $xs = $total ? '<td></td>' . $n($en($v[0])) : $n($en($v[0])) . '<td></td>';
+            return '<tr' . ($cl !== '' ? ' class="' . $cl . '"' : '') . '><td' . ($mm > 0 ? ' style="padding-left:' . $mm . 'mm"' : '') . '>' . $b1 . h($txt) . $b2 . '</td>' . $xs . '</tr>';
+        };
+        $buida = fn(array $v) => !empty($g['zero']) && !array_filter($v, fn($x) => abs($x) >= 0.005);
         $res = [];
         foreach ([$tA, $tB] as $tip) {
             $ls = q('SELECT bal_cod, bal_nom, bal_cta, bal_for, bal_niv FROM balance WHERE bal_tip = ? AND COALESCE(bal_mod, 1) = 1 ORDER BY id', [$tip]);
             $signe = in_array($tip, ['12', '22'], true) ? -1 : 1;
-            $vals = []; foreach ($ls as $i => $l) if ($l['bal_cta'] !== null && $l['bal_cta'] !== '') $vals[$i] = $signe * $perPrefix((string)$l['bal_cta']);
+            $vals = []; foreach ($ls as $i => $l) if ($l['bal_cta'] !== null && $l['bal_cta'] !== '') foreach ($P as $p) $vals[$i][$p] = $signe * $perPrefix($saldos[$p], (string)$l['bal_cta']);
             // 2.586, com FACWIN: al Balanç de Situació, un compte que és a l'actiu i al passiu (473, 550-555) només surt al costat on el saldo és positiu
             $altre = [];
             if (!$pig) {
                 $dos = array_map('strval', array_column(q('SELECT DISTINCT bal_cta FROM balance WHERE bal_tip = ? AND COALESCE(bal_mod, 1) = 1 AND COALESCE(bal_cta, \'\') <> \'\'', [$tip === $tA ? $tB : $tA]), 'bal_cta'));
-                foreach ($vals as $i => $v) if ($v < 0 && in_array((string)$ls[$i]['bal_cta'], $dos, true)) { $vals[$i] = 0.0; $altre[$i] = true; }
+                foreach ($vals as $i => $vp) foreach ($vp as $p => $v) if ($v < 0 && in_array((string)$ls[$i]['bal_cta'], $dos, true)) { $vals[$i][$p] = 0.0; $altre[$i][$p] = true; }
             }
-            $tot = array_sum($vals); $res[$tip] = $tot;
-            $files[] = '<tr class="lgrup"><td colspan="3">' . h(t(['11' => 'ACTIU', '12' => 'PASSIU', '21' => 'DEURE (Despeses)', '22' => 'HAVER (Ingressos)'][$tip])) . '</td></tr>';
+            foreach ($P as $p) $res[$tip][$p] = array_sum(array_column($vals, $p));
+            $files[] = '<tr class="lgrup"><td colspan="' . $nc . '">' . h(t(['11' => 'ACTIU', '12' => 'PASSIU', '21' => 'DEURE (Despeses)', '22' => 'HAVER (Ingressos)'][$tip])) . '</td></tr>';
             foreach ($ls as $i => $l) {
-                $nv = (int)$l['bal_niv'];
+                $nv = (int)$l['bal_niv']; if ($nv > $niv) continue;
                 if ($l['bal_cta'] === null || $l['bal_cta'] === '') {                       // títol: suma el que penja del seu codi
-                    $pre = (string)($l['bal_for'] ?: $l['bal_cod']); $v = 0.0;
-                    foreach ($ls as $j => $l2) if (isset($vals[$j]) && str_starts_with((string)$l2['bal_cod'], $pre)) $v += $vals[$j];
-                    if ($nv > $niv || (!empty($g['zero']) && abs($v) < 0.005)) continue;
-                    $files[] = '<tr class="' . ($nv <= 2 ? 'lsub' : '') . '"><td style="padding-left:' . (($nv - 1) * 4) . 'mm">' . h((string)$l['bal_nom']) . '</td><td></td><td class="n">' . $en($v) . '</td></tr>';
+                    $pre = (string)($l['bal_for'] ?: $l['bal_cod']); $v = array_fill_keys($P, 0.0);
+                    foreach ($ls as $j => $l2) if (isset($vals[$j]) && str_starts_with((string)$l2['bal_cod'], $pre)) foreach ($P as $p) $v[$p] += $vals[$j][$p];
+                    if (!$buida($v)) $files[] = $fila((string)$l['bal_nom'], ($nv - 1) * 4, $v, true, $nv <= 2 ? 'lsub' : '');
                 } else {
-                    if ($nv > $niv || (!empty($g['zero']) && abs($vals[$i]) < 0.005)) continue;
-                    $sub = $digits && empty($altre[$i]) ? $perDigits((string)$l['bal_cta'], $signe) : []; [$b1, $b2] = $sub ? ['<b>', '</b>'] : ['', ''];
-                    $files[] = '<tr><td style="padding-left:' . (($nv - 1) * 4) . 'mm">' . $b1 . h($l['bal_cta'] . ' ' . $l['bal_nom']) . $b2 . '</td><td class="n">' . $b1 . $en($vals[$i]) . $b2 . '</td><td></td></tr>';
+                    if ($buida($vals[$i])) continue;
+                    $sub = []; if ($digits) foreach ($P as $p) if (empty($altre[$i][$p])) foreach ($perDigits($saldos[$p], (string)$l['bal_cta'], $signe) as $c => $v) { $sub[$c] ??= array_fill_keys($P, 0.0); $sub[$c][$p] = $v; }
+                    ksort($sub, SORT_STRING);
+                    $files[] = $fila($l['bal_cta'] . ' ' . $l['bal_nom'], ($nv - 1) * 4, $vals[$i], false, '', (bool)$sub);
                     foreach ($sub as $c => $v) {
-                        $c = (string)$c; if (!empty($g['zero']) && abs($v) < 0.005) continue;
+                        $c = (string)$c; if ($buida($v)) continue;
                         $pas = array_search(strlen($c), $digits, true) + 1;                  // un pas més endins per cada nivell marcat
-                        $files[] = '<tr><td style="padding-left:' . (($nv - 1 + $pas) * 4) . 'mm">' . h($c . ' ' . (strlen($c) >= 9 ? ($noms[$c] ?? '') : $nomCompte($c))) . '</td><td class="n">' . $en($v) . '</td><td></td></tr>';
+                        $files[] = $fila($c . ' ' . (strlen($c) >= 9 ? ($noms[$c] ?? '') : $nomCompte($c)), ($nv - 1 + $pas) * 4, $v, false);
                     }
                 }
             }
-            $files[] = '<tr class="ltot"><td>' . h(t('TOTAL')) . '</td><td></td><td class="n">' . $en($tot) . '</td></tr>';
+            $files[] = $fila(t('TOTAL'), 0, $res[$tip], true, 'ltot');
         }
-        $r = $pig ? $res['22'] - $res['21'] : $res['11'] - $res['12'];
-        $files[] = '<tr class="ltot"><td>' . h($pig ? ($r >= 0 ? t('RESULTAT: BENEFICI') : t('RESULTAT: PÈRDUA')) : t('Diferència (resultat de l\'exercici sense regularitzar)')) . '</td><td></td><td class="n">' . $en($r) . '</td></tr>';
+        $r = []; foreach ($P as $p) $r[$p] = $pig ? $res['22'][$p] - $res['21'][$p] : $res['11'][$p] - $res['12'][$p];
+        $files[] = $fila($pig ? ($cmp ? t('RESULTAT') : ($r[0] >= 0 ? t('RESULTAT: BENEFICI') : t('RESULTAT: PÈRDUA'))) : t('Diferència (resultat de l\'exercici sense regularitzar)'), 0, $r, true, 'ltot');
+        if ($cmp && !$saldos[1]) $files[] = '<tr><td colspan="' . $nc . '"><b>' . h(t('No hi ha apunts en les dates a comparar.')) . '</b></td></tr>';
     }
 } catch (Throwable $e) { error_log('erpweb comptes: ' . $e->getMessage()); $err = motivo_bd($e); }
 $blocs = [[]]; foreach ($files as $f) { if ($f === '__SALT__') { $blocs[] = []; continue; } $blocs[count($blocs) - 1][] = $f; }
 $pagines = [];
 if ($err || !$cap) $pagines = ['<div class="lfull"><p>' . h($err ?: t('No hi ha Dades entre aquests valors')) . '</p></div>'];
 elseif (!$files) $pagines = ['<div class="lfull">' . $cap(1) . '<tr><td colspan="6">' . h(t('No hi ha Dades entre aquests valors')) . '</td></tr></tbody></table></div>'];
-else foreach ($blocs as $b) foreach (llistat_pagines(fn($k) => $cap(count($pagines) + $k), $b, 54) as $pg) $pagines[] = $pg;
+else foreach ($blocs as $b) foreach (llistat_pagines(fn($k) => $cap(count($pagines) + $k), $b, empty($cmp) ? 54 : 50) as $pg) $pagines[] = $pg;
 llistat_sortida($pagines, $titol);
