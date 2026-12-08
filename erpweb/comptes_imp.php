@@ -137,6 +137,12 @@ try {
             $ls = q('SELECT bal_cod, bal_nom, bal_cta, bal_for, bal_niv FROM balance WHERE bal_tip = ? AND COALESCE(bal_mod, 1) = 1 ORDER BY id', [$tip]);
             $signe = in_array($tip, ['12', '22'], true) ? -1 : 1;
             $vals = []; foreach ($ls as $i => $l) if ($l['bal_cta'] !== null && $l['bal_cta'] !== '') $vals[$i] = $signe * $perPrefix((string)$l['bal_cta']);
+            // 2.586, com FACWIN: al Balanç de Situació, un compte que és a l'actiu i al passiu (473, 550-555) només surt al costat on el saldo és positiu
+            $altre = [];
+            if (!$pig) {
+                $dos = array_map('strval', array_column(q('SELECT DISTINCT bal_cta FROM balance WHERE bal_tip = ? AND COALESCE(bal_mod, 1) = 1 AND COALESCE(bal_cta, \'\') <> \'\'', [$tip === $tA ? $tB : $tA]), 'bal_cta'));
+                foreach ($vals as $i => $v) if ($v < 0 && in_array((string)$ls[$i]['bal_cta'], $dos, true)) { $vals[$i] = 0.0; $altre[$i] = true; }
+            }
             $tot = array_sum($vals); $res[$tip] = $tot;
             $files[] = '<tr class="lgrup"><td colspan="3">' . h(t(['11' => 'ACTIU', '12' => 'PASSIU', '21' => 'DEURE (Despeses)', '22' => 'HAVER (Ingressos)'][$tip])) . '</td></tr>';
             foreach ($ls as $i => $l) {
@@ -148,7 +154,7 @@ try {
                     $files[] = '<tr class="' . ($nv <= 2 ? 'lsub' : '') . '"><td style="padding-left:' . (($nv - 1) * 4) . 'mm">' . h((string)$l['bal_nom']) . '</td><td></td><td class="n">' . $en($v) . '</td></tr>';
                 } else {
                     if ($nv > $niv || (!empty($g['zero']) && abs($vals[$i]) < 0.005)) continue;
-                    $sub = $digits ? $perDigits((string)$l['bal_cta'], $signe) : []; [$b1, $b2] = $sub ? ['<b>', '</b>'] : ['', ''];
+                    $sub = $digits && empty($altre[$i]) ? $perDigits((string)$l['bal_cta'], $signe) : []; [$b1, $b2] = $sub ? ['<b>', '</b>'] : ['', ''];
                     $files[] = '<tr><td style="padding-left:' . (($nv - 1) * 4) . 'mm">' . $b1 . h($l['bal_cta'] . ' ' . $l['bal_nom']) . $b2 . '</td><td class="n">' . $b1 . $en($vals[$i]) . $b2 . '</td><td></td></tr>';
                     foreach ($sub as $c => $v) {
                         $c = (string)$c; if (!empty($g['zero']) && abs($v) < 0.005) continue;
