@@ -37,6 +37,7 @@ catch (Throwable $e) { error_log('erpweb empresa em_prv: ' . $e->getMessage()); 
 $emp = preg_replace('/\D/', '', (string)($_GET['e'] ?? empresa_actual())) ?: empresa_actual();
 if (!emp_permesa($emp)) $emp = empresa_actual();   // 2.109: un treballador limitat només veu i tria les seves empreses
 $any = (int)($_GET['a'] ?? any_actual());
+if ((isset($_GET['fitxa']) || isset($_POST['desar'])) && !isset($_POST['renumero']) && es_holding($emp)) { header('Location: holding.php?e=' . rawurlencode($emp) . '&a=' . $any); exit; }   // 2.588: la holding té la seva fitxa
 $msg = ''; $err = '';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['desar'])) {
@@ -164,7 +165,7 @@ $qs = 'e=' . rawurlencode($emp) . '&a=' . $any;
 
 if (!$fitxa):   // ---- 1) Seleccionar empresa (com FACWIN, sense la llista d'anys: decidit per l'usuari 19/11/2026); ✔, doble clic o Enter per entrar ----
 finestra('Empresa', 'clients', [
-    ['esborrar', 'Esborrar', 'id:besb'], ['nou', 'Nova empresa'], ['eines', 'Crear Any / Modificar', 'id:bmod'], ['ok', 'Seleccionar', 'submit:triar'], ['inf', 'INF', 'id:einfb'], ['sortir', 'Sortir', 'href:inici.php'],
+    ['esborrar', 'Esborrar', 'id:besb'], ['nou', 'Nova empresa', 'id:bnova'], ['eines', 'Crear Any / Modificar', 'id:bmod'], ['ok', 'Seleccionar', 'submit:triar'], ['inf', 'INF', 'id:einfb'], ['sortir', 'Sortir', 'href:inici.php'],
 ], $avis);
 ?>
 <?php // 2.510 (l'usuari: «a la pantalla d'Empresa falta la icona INF»): manual de la pantalla ?>
@@ -173,7 +174,7 @@ finestra('Empresa', 'clients', [
  <ul>
   <li><b><?= h(t('Seleccionar')) ?></b>: <?= h(t('tria l\'empresa a la llista i prem ✔, doble clic o Intro per treballar-hi.')) ?></li>
   <li><b><?= h(t('Crear Any / Modificar')) ?></b>: <?= h(t('obre la fitxa de l\'empresa: dades, configuració, comptabilitat, caixa, còpies, sèries i tipus d\'IVA.')) ?></li>
-  <li><b><?= h(t('Nova empresa')) ?></b>: <?= h(t('crea una empresa nova.')) ?></li>
+  <li><b><?= h(t('Nova empresa')) ?></b>: <?= h(t('els passos per donar d\'alta una empresa, normal o societat holding, a la seva pròpia web.')) ?></li>
   <li><b><?= h(t('Esborrar')) ?></b>: <?= h(t('treu l\'empresa de la llista (només la fitxa, no s\'esborra cap dada); demana la contrasenya per esborrar.')) ?></li>
  </ul>
 </div>
@@ -210,6 +211,19 @@ document.addEventListener('DOMContentLoaded', function () {
   box.focus();
 });
 </script>
+<?php // 2.588: cada empresa té la seva web i les seves bases (el diari no porta empresa): l'alta es fa a la web nova, amb la llave maestra ?>
+<dialog id="dnova" class="dpregunta" style="color:#000"><p><b><?= h(t('Nova empresa')) ?></b></p>
+ <p><?= h(t('Cada empresa té la seva pròpia web i les seves bases. Les dades d\'aquesta empresa no es toquen.')) ?></p>
+ <ol style="text-align:left"><li><?= h(t('A Plesk: crea el subdomini i les tres bases buides (nom_central, nom001 i nom_tpv).')) ?></li><li><?= h(t('Posa-hi el config.local.php, com a les altres webs.')) ?></li><li><?= h(t('Escriu aquí la web nova i obre l\'alta: allà es tria Empresa normal o Societat Holding.')) ?></li></ol>
+ <p><label><?= h(t('Web nova')) ?> <input id="novaweb" placeholder="nom.fleca360.com" autocomplete="off" spellcheck="false" style="width:26ch"></label></p>
+ <div class="botons"><button type="button" id="novaobre" style="color:#000;background:#d8f0d8;border:1px solid #2e7d32"><?= h(t('Obrir l\'alta')) ?></button> <button type="button" class="sec" id="novano" style="color:#000"><?= h(t('Cancel·lar')) ?></button></div></dialog>
+<script>(function () { var d = document.getElementById('dnova'), w = document.getElementById('novaweb');
+  document.getElementById('bnova').addEventListener('click', function (e) { e.preventDefault(); d.showModal(); w.focus(); });
+  document.getElementById('novano').addEventListener('click', function () { d.close(); });
+  function obre() { var x = w.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(x)) { w.focus(); w.select(); return; } window.open('https://' + x + '/tpvweb/nueva_empresa.php', '_blank', 'noopener'); d.close(); }
+  document.getElementById('novaobre').addEventListener('click', obre);
+  w.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); obre(); } });
+})();</script>
 <?php finestra_fi(); foot(); exit; endif;
 
 // ---- 2) Fitxa de l'empresa (Crear Any / Modificar) ----

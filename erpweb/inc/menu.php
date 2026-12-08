@@ -80,6 +80,28 @@ const BARRA = [
     ['Clients', 'clients.php', 'clients'], ['Proveïdors', 'proveidors.php', 'proveidors'], ['Factures Rebudes', 'compra.php?t=fac', 'compra'], ['Cobrament Pagament', 'cobpag.php', 'cobrament'],   // 1.72: una sola pantalla (icones Tiquets, Albarans, Factures, Pagaments)
     ['Apunt Comptable', 'apunts.php', 'apunt'], ['Llibre Major', 'comptes.php?m=major', 'major'], ['Botigues Tresoreria', 'tresoreria.php', 'tresoreria'], ['Botigues Desquadrament', 'tresoreria.php?m=des', 'euro'],
 ];
+// ---- 2.588 (l'usuari): SOCIETAT HOLDING: només comptabilitat i impostos (i les factures que li calen). El semàfor de permisos és el mateix (va per pàgina).
+/** L'empresa és una societat holding? (empresa.em_tipo = 'H', es tria en donar-la d'alta; les bases d'abans no tenen la columna: no ho són). */
+function es_holding(?string $emp = null): bool {
+    static $c = []; $emp ??= empresa_actual();
+    if (!isset($c[$emp])) { try { $c[$emp] = (q1('SELECT * FROM empresa WHERE em_cod = ? ORDER BY CAST(em_any AS UNSIGNED) DESC LIMIT 1', [$emp])['em_tipo'] ?? '') === 'H'; } catch (Throwable $e) { return false; } }
+    return $c[$emp];
+}
+/** Els menús de l'empresa amb què es treballa. */
+function menus(): array {
+    if (!es_holding()) return MENUS;
+    $treu = fn(array $ops, array $pgs) => array_values(array_filter($ops, fn($o) => $o === '-' || (is_string($o[1] ?? null) && !in_array((string)strtok($o[1], '?'), $pgs, true))));
+    $net = function (array $ops): array { $o = []; foreach ($ops as $x) if ($x !== '-' || ($o && end($o) !== '-')) $o[] = $x; while ($o && end($o) === '-') array_pop($o); return $o; };   // sense ratlles repetides
+    return ['Empresa' => array_merge([['Fitxa de la societat', 'empresa.php?fitxa=1', 'nova']], MENUS['Empresa']),
+        'Facturació' => [['Clients', 'clients.php'], ['Proveïdors', 'proveidors.php'], '-', ['Factures Emeses', 'factura.php'], ['Llistat Factures', 'llistalb.php?doc=fac'], '-', ['Factures Rebudes', 'compra.php?t=fac'], ['Llistat Factures Rebudes', 'llistalb.php?doc=facc']],
+        'Comptabilitat' => $net($treu(MENUS['Comptabilitat'], ['recollides.php', 'llibreiva.php', 'irpf.php', 'llistgen.php', 'compra.php', 'llistalb.php'])),
+        'Impostos' => [['Llibre Registre Factures', 'llibreiva.php'], ['Llistat Factures IRPF', 'irpf.php'], ['Llistat General Factures', 'llistgen.php']],
+        'Utilitats' => $net($treu(MENUS['Utilitats'], ['pantalles.php', 'imatges.php']))];
+}
+/** La barra d'icones de l'empresa amb què es treballa. */
+function barra(): array {
+    return es_holding() ? array_values(array_filter(BARRA, fn($b) => in_array((string)strtok((string)$b[1], '?'), ['factura.php', 'clients.php', 'proveidors.php', 'compra.php', 'cobpag.php', 'apunts.php', 'comptes.php'], true))) : BARRA;
+}
 // Iconos sencillos (trazo), para no depender de imágenes
 const ICONOS = [
     'estadistica' => '<path d="M4 20h16"/><path d="M7 20v-6M12 20V8M17 20V11"/>',   // 2.360: barres (Llistat de Producció com a estadística)
@@ -351,7 +373,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
     echo '<header class="titol"><b>' . h($nomEmp . capcalera_qui()) . '</b>' . $avis .'<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>' . ($target ? boto_disseny() : '')
        . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';   // 22/11/2026 (l'usuari): per vigilar a quina base es treballa
     echo '<nav class="menus" aria-label="Menú">';
-    foreach (MENUS as $nom => $ops) {
+    foreach (menus() as $nom => $ops) {
         echo '<div class="menu"><button type="button" class="mb" aria-haspopup="true" aria-expanded="false">' . h(t($nom)) . '</button><div class="drop" role="menu">';
         if (!$ops) echo '<span class="op off">' . h(t('(pendent)')) . '</span>';
         $nofet = h(t('Encara no està fet'));
@@ -371,7 +393,7 @@ function capcalera(string $actual, string $target = '', string $p = ''): void {
         echo '</div></div>';
     }
     echo ($target ? '<span class="sp"></span>' . boto_usuari() : '') . '</nav><div class="barra">';
-    foreach (BARRA as [$t, $pg, $ic]) {
+    foreach (barra() as [$t, $pg, $ic]) {
         $in = icono($ic) . '<span>' . h(t($t)) . '</span>';
         if ($pg && !pot_entrar($pg)) { echo '<span class="bt off" title="' . h(t('Sense permís')) . '">' . $in . '</span>'; continue; }
         echo $pg ? '<a class="bt" href="' . h($pg) . '"' . $tg . '>' . $in . '</a>' : '<span class="bt off" title="' . h(t('Encara no està fet')) . '">' . $in . '</span>';
@@ -401,7 +423,7 @@ function capcalera_qui(): string {
 }
 /** 2.410 (l'usuari: «encàrrec per web → avís a l'Oficina, parpellejant fins que el miren»): botó verd de la primera fila (el script, a marc_fi). */
 function avis_web_boto(): string {
-    if (!pot_entrar('encarrecs.php')) return '';
+    if (!pot_entrar('encarrecs.php') || es_holding()) return '';
     return '<button type="button" class="avis-term avis-web" id="avisWeb" hidden>🌐 ' . h(t('Encàrrecs nous per internet')) . ': <span id="avisWebN">0</span></button>';
 }
 function peu(): void {
@@ -415,6 +437,7 @@ const ICONES_MENU = [
     'Inici' => '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     'Empresa' => '<path d="M4 21V5l8-2v18"/><path d="M12 8h8v13"/><path d="M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2M2 21h20"/>',
     'General' => '<path d="M3 6h7l2 2h9v11H3z"/><path d="M3 10h18"/>',
+    'Facturació' => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>', 'Impostos' => '<circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/><path d="M19 5L5 19"/>',   // 2.588
     'Vendes' => '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
     'Producció' => '<path d="M3 21V10l5 3V10l5 3V10l5 3V4h3v17z"/><path d="M7 17h2M12 17h2"/>',
     'Magatzem' => '<path d="M3 9l9-5 9 5v12H3z"/><path d="M7 21v-8h10v8M7 17h10"/>',
@@ -450,7 +473,7 @@ function marc_nou(string $p): void {
     $avis .= avis_web_boto();
     echo '<header class="titol"><b>' . h(empresa_actual() . ' - ' . ($f['em_nom'] ?? '(sense empresa)') . ' - ' . any_actual() . capcalera_qui()) . '</b>' . $avis . '<span class="sp"></span><span class="ptitol" id="ptitol" hidden></span>'
        . boto_disseny() . '<span class="hbase" title="' . h(t('Base de dades amb què treballa aquesta Oficina') . ': ' . (string)cfg('base')) . '">' . h(base_nom()) . (web_real() ? '' : ' · ' . h(t('PROVES'))) . '</span></header>';
-    $menus = ['Inici' => null] + array_filter(MENUS, fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
+    $menus = ['Inici' => null] + array_filter(menus(), fn($o, $k) => !in_array($k, ['Ventana', '?'], true), ARRAY_FILTER_USE_BOTH);
     // barra de dalt: icona + text de cada menú; a la dreta, l'exercici i Sortir
     echo '<nav class="dmenus" aria-label="Menú">';
     $i = 0;
@@ -471,7 +494,7 @@ function marc_nou(string $p): void {
         echo '<div class="drop dpanel" data-m="' . $i++ . '" hidden><h3>' . h(t($nom)) . '</h3>';
         if ($ops === null) {   // Inici: la pantalla principal i els accessos de la barra d'icones de sempre
             echo '<a class="op dacc' . ($actual === 'inici.php' ? ' on' : '') . '" href="inici.php" target="pantalla">' . '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="ico">' . ICONES_MENU['Inici'] . '</svg>' . h(t('Pantalla principal')) . '</a><hr>';
-            foreach (BARRA as [$t, $pg, $ic]) {
+            foreach (barra() as [$t, $pg, $ic]) {
                 if ($pg && !pot_entrar($pg)) { echo '<span class="op off dacc" title="' . h(t('Sense permís')) . '">' . icono($ic, 20) . h(t($t)) . '</span>'; continue; }
                 echo '<a class="op dacc' . (strtok($pg, '?') === $actual ? ' on' : '') . '" href="' . h($pg) . '" target="pantalla">' . icono($ic, 20) . h(t($t)) . '</a>';
             }

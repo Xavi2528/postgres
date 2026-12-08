@@ -16,8 +16,10 @@ require_once __DIR__ . '/inc/central.php';
 const NE_CONFIG = ['tiva', 'gserie', 'fpago', 'gtipoimp', 'gart', 'gprod', 'gtipo', 'gfab', 'gmed', 'gform', 'gclien', 'gcliven', 'gfact', 'gruta',
     'gcentro', 'gdepar', 'gproye', 'gseccio', 'gconce', 'gdivisa', 'gjornada', 'almacen', 'gimpres', 'avisot', 'avisog', 'balance', 'btitulo', 'bdiario',
     't15cp', 't15gp', 'prede', 'predelin', 'cen_t32cai', 'cen_t11alerg', 'cen_t52alerg', 'formats_qr2'];
-/** Datos personales de la ficha de empresa que NO pasan de la empresa de origen. */
-const NE_EMP_BUIDA = ['em_dir', 'em_pob', 'em_pos', 'em_pro', 'em_te1', 'em_te2', 'em_fax', 'em_dni', 'em_mail', 'em_cc', 'g_imag', 'em_firma', 'em_cb', 'em_pdf', 'em_dir1', 'em_dir2', 'em_fec', 'em_fec1'];
+/** 4.28 (l'usuari): una SOCIEDAD HOLDING solo lleva contabilidad e impuestos: estas (artículos, obrador, rutas, almacén, caja) no se copian. */
+const NE_NO_HOLDING = ['gart', 'gprod', 'gtipo', 'gfab', 'gmed', 'gform', 'gcliven', 'gruta', 'gseccio', 'almacen', 't15cp', 't15gp', 'cen_t32cai', 'cen_t11alerg', 'cen_t52alerg'];
+/** Datos personales de la ficha de empresa que NO pasan de la empresa de origen (4.28: tampoco el nombre fiscal, el IBAN, VeriFactu ni el SII). */
+const NE_EMP_BUIDA = ['em_dir', 'em_pob', 'em_pos', 'em_pro', 'em_te1', 'em_te2', 'em_fax', 'em_dni', 'em_mail', 'em_cc', 'g_imag', 'em_firma', 'em_cb', 'em_pdf', 'em_dir1', 'em_dir2', 'em_fec', 'em_fec1', 'em_raz', 'em_iban', 'em_verif', 'em_sii'];
 
 $err = ''; $fet = [];
 // ---- entrada con la llave maestra ----
@@ -73,6 +75,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['crear']) && $
         $nom = trim((string)($_POST['nombre'] ?? '')); if ($nom === '') throw new RuntimeException('Falta el nombre de la empresa.');
         $slug = slug_de($nom); if (!slug_ok($slug)) throw new RuntimeException('Con ese nombre no se puede hacer la dirección de entrada: usa letras y números.');
         $bd = (string)($_POST['bd'] ?? ''); $bv = (string)($_POST['bv'] ?? ''); $src = (string)($_POST['src'] ?? '');
+        $tipo = (string)($_POST['tipo'] ?? ''); if (!in_array($tipo, ['N', 'H'], true)) throw new RuntimeException('Elige el tipo de empresa: normal o sociedad holding.');
         if (!in_array($bd, $candDatos, true)) throw new RuntimeException('Elige la base de datos de la empresa (vacía).');
         if (!in_array($bv, $candVistas, true)) throw new RuntimeException('Elige la base de vistas (vacía).');
         if ($bd === $bv) throw new RuntimeException('La base de datos y la de vistas tienen que ser distintas.');
@@ -102,7 +105,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['crear']) && $
         // 4) configuración básica
         $cols = function (string $b, string $t) use ($srv): array { $s = $srv->prepare('SELECT column_name FROM information_schema.columns WHERE table_schema = ? AND table_name = ?'); $s->execute([$b, $t]); return $s->fetchAll(PDO::FETCH_COLUMN); };
         $cfg = [];
-        foreach (NE_CONFIG as $t) {
+        foreach ($tipo === 'H' ? array_diff(NE_CONFIG, NE_NO_HOLDING) : NE_CONFIG as $t) {
             $c = array_values(array_intersect($cols($src, $t), $cols($bd, $t))); if (!$c) continue;
             if ((int)$srv->query("SELECT COUNT(*) FROM `$bd`.`$t`")->fetchColumn() > 0) continue;
             $l = implode(', ', array_map(fn($x) => "`$x`", $c));
@@ -112,15 +115,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['crear']) && $
         // 5) ficha de la empresa (código 1, este año) con la configuración de la de origen y sin sus datos personales
         if ((int)$srv->query("SELECT COUNT(*) FROM `$bd`.`empresa`")->fetchColumn() === 0) {
             $f = $srv->query("SELECT * FROM `$src`.`empresa` ORDER BY CAST(em_any AS UNSIGNED) DESC, CAST(em_cod AS UNSIGNED) LIMIT 1")->fetch() ?: [];
+            if ($tipo === 'H') $srv->exec("ALTER TABLE `$bd`.`empresa` ADD COLUMN IF NOT EXISTS em_tipo CHAR(1) NULL");   // 'H' = sociedad holding (erpweb es_holding)
             unset($f['id']); foreach (NE_EMP_BUIDA as $k) if (array_key_exists($k, $f)) $f[$k] = null;
-            $f = array_replace($f, ['em_cod' => '1', 'em_any' => (string)date('Y'), 'em_nom' => mb_substr($nom, 0, 30), 'em_tit' => mb_substr($nom, 0, 30)]);
+            $f = array_replace($f, ['em_cod' => '1', 'em_any' => (string)date('Y'), 'em_nom' => mb_substr($nom, 0, 30), 'em_tit' => mb_substr($nom, 0, 30), 'em_tipo' => $tipo === 'H' ? 'H' : null, 'g_fei' => date('Y') . '-01-01', 'g_fef' => date('Y') . '-12-31']);
             $f = array_intersect_key($f, array_flip($cols($bd, 'empresa')));
             $s = $srv->prepare("INSERT INTO `$bd`.`empresa` (`" . implode('`,`', array_keys($f)) . '`) VALUES (' . implode(',', array_fill(0, count($f), '?')) . ')'); $s->execute(array_values($f));
-            $fet[] = 'Ficha de la Oficina: empresa 1 «' . mb_substr($nom, 0, 30) . '», año ' . date('Y') . '.';
+            $fet[] = 'Ficha de la Oficina: empresa 1 «' . mb_substr($nom, 0, 30) . '», año ' . date('Y') . ($tipo === 'H' ? ', SOCIEDAD HOLDING (solo contabilidad e impuestos)' : '') . '.';
         }
         $srv->exec('SET FOREIGN_KEY_CHECKS = 1');
         central_log('empresa_nueva_hecha', "$bd / $bv / de $src", $eid);
-        $_SESSION['ne_fet'] = $fet; $_SESSION['ne_bd'] = $bd; header('Location: nueva_empresa.php?ok=1'); exit;
+        $_SESSION['ne_fet'] = $fet; $_SESSION['ne_bd'] = $bd; $_SESSION['ne_tipo'] = $tipo; header('Location: nueva_empresa.php?ok=1'); exit;
     } catch (Throwable $e) {
         // si no se ha podido preparar la base, la empresa no se queda a medias en la central (las bases sí se pueden volver a usar)
         if ($eid && $nova && !qc1("SELECT 1 x FROM empresas WHERE id = ? AND COALESCE(base_datos, '') <> ''", [$eid])) { try { exc('DELETE FROM empresas WHERE id = ?', [$eid]); } catch (Throwable $x) {} }
@@ -165,15 +169,20 @@ $estat = function (string $b, string $tipus) use ($bases, $usadas, $candDatos, $
 <?php if ($err) echo '<p class="err"><b>' . h($err) . '</b></p>'; ?>
 <?php if ($ok): ?>
 <div class="card"><h2>Empresa creada</h2><ul class="ok"><?php foreach ($ok as $x) echo '<li>' . h($x) . '</li>'; ?></ul>
-<?php if ($baseOfi !== $okBd) echo '<p class="err"><b>Atención:</b> la Oficina de este servidor usa la base «' . h($baseOfi ?: '—') . '». Pon <code>\'base\' => \'' . h($okBd) . '\'</code> en <code>erpweb/config.local.php</code>.</p>'; ?>
+<?php $ocupada = $baseOfi !== $okBd && (int)($bases[$baseOfi]['emp'] ?? 0) > 0;   // 4.28: la Oficina de esta web ya trabaja con otra empresa: no se le cambia la base
+if ($ocupada) echo '<p class="err"><b>Atención:</b> la Oficina de esta web ya trabaja con otra empresa (base «' . h($baseOfi) . '»). No le cambies la base: la empresa nueva necesita su propia web, con <code>\'base\' => \'' . h($okBd) . '\'</code> en su <code>erpweb/config.local.php</code>.</p>';
+elseif ($baseOfi !== $okBd) echo '<p class="err"><b>Atención:</b> la Oficina de este servidor usa la base «' . h($baseOfi ?: '—') . '». Pon <code>\'base\' => \'' . h($okBd) . '\'</code> en <code>erpweb/config.local.php</code>.</p>'; ?>
 <h3>Ahora</h3><ol><li>Entra en la Oficina con la llave maestra: <a href="<?= h($raiz . '/erpweb/login.php') ?>"><?= h($raiz . '/erpweb/') ?></a></li>
-<li>Completa la ficha de la empresa (NIF, dirección…) en <b>Empresa</b>, y da de alta los <b>Treballadors</b>.</li>
-<li>Las tiendas se dan de alta desde el programa.</li></ol></div>
+<?php if (($_SESSION['ne_tipo'] ?? '') === 'H'): ?><li>En <b>Empresa › Ficha de la sociedad</b>, pon los datos, las empresas controladas y los socios, y da de alta los <b>Trabajadores</b>.</li>
+<?php else: ?><li>Completa la ficha de la empresa (NIF, dirección…) en <b>Empresa</b>, y da de alta los <b>Treballadors</b>.</li>
+<li>Las tiendas se dan de alta desde el programa.</li><?php endif; ?></ol></div>
 <?php else: ?>
 <form method="post" class="card"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="crear" value="1">
 <div class="paso"><span class="num">1</span><div><h2 style="margin:4px 0">Nombre de la empresa</h2>
  <?php $nomDef = (string)($_POST['nombre'] ?? (cfg('nombre') !== 'TPV' ? cfg('nombre') : '')); // 3.63: el 'nombre' de config.local.php ?>
- <label><input name="nombre" required maxlength="100" autofocus placeholder="p. ej. Forn Riera" value="<?= h($nomDef) ?>"></label></div></div>
+ <label><input name="nombre" required maxlength="100" autofocus placeholder="p. ej. Forn Riera" value="<?= h($nomDef) ?>"></label>
+ <?php // 4.28 (08/12/2026, l'usuari: «al dar de alta le decimos Sociedad Holding») ?>
+ <fieldset style="border:1px solid #ccc;border-radius:8px;max-width:460px;color:#000"><legend><b>Tipo de empresa</b></legend><?php foreach (['N' => ['Empresa normal', 'tiendas, obrador, ventas, compras y contabilidad'], 'H' => ['Sociedad Holding', 'controla otras empresas: solo contabilidad e impuestos']] as $k => [$a, $b]) echo '<label style="flex-direction:row;align-items:center;gap:8px"><input type="radio" name="tipo" value="' . $k . '" required' . (($_POST['tipo'] ?? '') === $k ? ' checked' : '') . '><span><b>' . $a . '</b> <span class="mut">(' . $b . ')</span></span></label>'; ?></fieldset></div></div>
 <div class="paso"><span class="num">2</span><div><h2 style="margin:4px 0">Bases de datos</h2>
  <?php // 3.62/3.63 (30/11/2026, l'usuari): central / 001 / tpv ja escrites segons el nom; «✏ Modificar» deixa canviar-les
  if (!$srv) echo '<p class="err">No se puede entrar en MariaDB: revisa <code>\'user\'</code> y <code>\'password\'</code> en <code>tpvweb/config.local.php</code> (los del usuario de Plesk › Bases de datos).</p>';

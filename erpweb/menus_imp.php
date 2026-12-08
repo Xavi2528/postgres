@@ -44,10 +44,10 @@ li.sub>b{font-weight:700}
 <div class="cap"><h1>📋 <?= h(t('Menús de l\'Oficina')) ?></h1><span class="mut"><?= h(empresa_actual()) ?> · <?= h($hora) ?> · v<?= h(ERP_VERSION) ?></span>
  <span class="eines"><button type="button" onclick="window.print()">🖨 <?= h(t('Imprimir')) ?></button></span></div>
 <div class="menus">
-<?php $m = 0; foreach (MENUS as $nom => $ops): $m++; ?>
+<?php $m = 0; foreach (menus() as $nom => $ops): $m++; ?>
  <section class="menu"><h2><?= $m ?>. <?= h(t($nom)) ?></h2><?= mi_llista($ops, $m . '.') ?></section>
 <?php endforeach; ?>
- <section class="menu"><h2><?= ++$m ?>. <?= h(t('Barra d\'icones (accessos)')) ?></h2><?= mi_llista(array_map(fn($b) => [$b[0], $b[1]], BARRA), $m . '.') ?></section>
+ <section class="menu"><h2><?= ++$m ?>. <?= h(t('Barra d\'icones (accessos)')) ?></h2><?= mi_llista(array_map(fn($b) => [$b[0], $b[1]], barra()), $m . '.') ?></section>
 </div>
 <p class="peu"><?= h(t('Les ratlles de punts són les separacions del menú. En gris, les opcions que encara no estan fetes. › = submenú.')) ?></p>
 </body></html>
