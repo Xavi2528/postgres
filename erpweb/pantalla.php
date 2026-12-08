@@ -479,7 +479,7 @@ dialog[open]{display:block;position:fixed;top:6vh;left:0;right:0;margin:0 auto;z
 <dialog id="dinf"><div class="dcap"><h3>Pantalla <?= h(PANTALLES[$v]) ?></h3><button type="button" onclick="this.closest('dialog').close()"><?= h(t('✖ Tancar')) ?></button></div><div class="dcos">
  <p><b>Vendes d'avui</b> (a dalt): el que porta venut cada botiga, tiquets i hora de l'últim; el % compara amb el mateix dia de la setmana passada <b>fins a la mateixa hora</b>; a Empresa › Caixa › <b>Comparativa de caixa</b> es pot posar la mitjana dels últims 4, 6… mateixos dies de la setmana.</p>
  <p><b>Colors dels quadres</b>: clica el quadre d'una botiga (o TOTAL) i a l'esquerra surten els seus tiquets. Verd = la botiga triada · vermell clar = avui ja ha fet la Z (només el mateix dia) · meitat verd i meitat vermell = la triada amb la Z tancada.</p>
- <p><b>Tiquets</b> (esquerra): la botiga (o totes) es tria clicant el quadre o amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
+ <p><b>Tiquets</b> (esquerra): en obrir surt la primera botiga; la botiga (o totes) es tria clicant el quadre o amb el botó 🏪 de dalt. Clica un tiquet per veure'n la capçalera i les línies. Quan es tanca una Z surt una línia grisa <b>🔒 Z tancada</b> (hora, tiquets i total) a sobre de l'últim tiquet d'aquella Z; els tiquets nous van sortint a sobre. Clica-la per veure la Z sencera: saldo anterior, efectiu, cada moviment de caixa, total, sortida, canvi i el desquadrament si n'hi ha.</p>
  <p><b>Incidències</b> (al mig): les obertes de Treballadors › Incidències, amb el nom, la botiga i el color (vermell urgent, taronja important, groc avís, blau informe). A sota, els avisos automàtics (Z d'ahir que no consta, diades i ofertes). Clica-les per veure la descripció.</p>
  <p><b>Encàrrecs</b> (dreta): de la botiga activa (la mateixa dels tiquets),<b>Tots</b> (també els de plantilla), <b>Pendents</b> (els que encara no s'han servit), <b>Servits</b> o <b>Manuals</b> (fets a la caixa), i amb les fletxes ◀ ▶ del costat del títol es passa al dia anterior o al següent. Clica un encàrrec per veure el títol i les línies. Colors: blau pendent, taronja preparat, verd servit.</p>
  <p>Cada columna es desplaça amb la roda del ratolí. Es refresca sola cada 10 segons (el cercle del costat del rellotge s'omple fins al refresc). Només surt el primer nom del client: aquesta pantalla la pot veure qualsevol que tingui l'enllaç.</p>
@@ -498,10 +498,10 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   var ST = { p: ['cp', 'pendent'], pr: ['cpr', 'preparat'], s: ['cs', 'servit'] };
   var ls = function (k, d) { try { var v = localStorage.getItem('f360pant_' + k); return v == null ? d : v; } catch (e) { return d; } };
   var lsSet = function (k, v) { try { localStorage.setItem('f360pant_' + k, v); } catch (e) {} };
-  var est = { tt: ls('tt', '0'), te: ls('te', '0'), man: ls('man', '0'), de: 0 };
+  var est = { tt: '0', te: '0', man: ls('man', '0'), de: 0 };
   // 2.305 (l'usuari: «la dirección para ver la tienda 1»): /pantalla/oficina?botiga=1 obre les dues columnes amb aquesta botiga
   var pb = (location.search.match(/[?&]botiga=(\d+)/) || [])[1]; if (pb && /^\d+$/.test(pb)) { est.tt = pb; est.te = pb; }
-  // 2.306 (l'usuari: «se puede llamar solo pantalla/oficina y pedir la tienda»): en obrir-la es demana la botiga (o Totes)
+  // 2.592 (08/12/2026, l'usuari: «no hace falta pedir qué tienda quieres, siempre que salga con la primera y después puedes cambiar»): ja no es demana (2.306)
   var triada = !!(pb && /^\d+$/.test(pb)), darrersBots = [], darrersV = [];
   function nomBot(t) { if (t === '0') return 'Totes les botigues'; for (var i = 0; i < darrersBots.length; i++) if (String(darrersBots[i].t) === t) return darrersBots[i].n; return 'Botiga ' + t; }
   function obreBots() {
@@ -541,7 +541,6 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     var compT = d.compn > 1 ? 'mitjana ' + d.compn + ' setm.' : 'setm. passada';   // 2.492: Empresa › Caixa › Comparativa de caixa
     selectors(d.bots);
     darrersBots = d.bots; darrersV = d.v || []; $('nbot').textContent = nomBot(est.tt);
-    if (!triada) obreBots();
     var h = '';
     d.v.forEach(function (b) {
       h += '<div class="tile' + (String(b.t) === String(est.tt) ? ' sel' : '') + (b.tz ? ' tz' : '') + (b.bu ? ' bu' : '') + '" data-tile="' + b.t + '" title="' + (b.bu ? 'Sense tiquets' : b.tz ? 'Z tancada' : 'Z oberta') + '"><div class="bn">' + esc(b.n) + '</div>'
@@ -586,9 +585,13 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   function carrega() {
     if (carregant) return; carregant = true;
     var q = '?f=dades&tt=' + encodeURIComponent(est.tt) + '&te=' + encodeURIComponent(est.tt) + '&man=' + est.man + '&de=' + est.de;
-    fetch(q, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    return fetch(q, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { $('err').textContent = d.error; return; }
-      $('err').textContent = ''; pinta(d);
+      $('err').textContent = '';
+      // 2.592: en obrir, la primera botiga (el primer quadre); es torna a demanar ja amb els seus tiquets i encàrrecs
+      var b1 = !triada && ((d.v || [])[0] || (d.bots || [])[0]);
+      if (b1) { triada = true; est.tt = est.te = String(b1.t); carregant = false; return carrega(); }
+      pinta(d);
     }).catch(function () { $('err').textContent = 'Sense connexió amb el servidor.'; }).then(function () { carregant = false; });
   }
   function detall(url) {
@@ -623,7 +626,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
     var zdb = ev.target.closest('[data-zdies]');
     if (zdb) { ev.stopPropagation(); detall('?f=zdies&k=' + encodeURIComponent(zdb.dataset.zdies)); return; }
     var ti = ev.target.closest('[data-tile]');
-    if (ti) { est.tt = ti.dataset.tile; lsSet('tt', est.tt); triada = true; $('nbot').textContent = nomBot(est.tt);
+    if (ti) { est.tt = ti.dataset.tile; triada = true; $('nbot').textContent = nomBot(est.tt);
       Array.prototype.forEach.call(document.querySelectorAll('[data-tile]'), function (x) { x.classList.toggle('sel', x === ti); }); carrega(); return; }
     var f = ev.target.closest('[data-tiq],[data-enc],[data-inc],[data-av],[data-z]'); if (!f) return;
     if (f.dataset.z) { detall('?f=z&k=' + encodeURIComponent(f.dataset.z)); return; }
@@ -640,7 +643,7 @@ Array.prototype.forEach.call(document.getElementsByTagName('dialog'), function (
   $('bbot').onclick = obreBots;
   $('lbots').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-bot]'); if (!b) return;
-    est.tt = est.te = b.dataset.bot; lsSet('tt', est.tt); lsSet('te', est.te); triada = true;
+    est.tt = est.te = b.dataset.bot; triada = true;
     $('nbot').textContent = nomBot(est.tt);
     $('dbot').close(); carrega();
   });

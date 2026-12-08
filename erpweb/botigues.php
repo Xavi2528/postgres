@@ -225,7 +225,6 @@ finestra('Dia a dia Botigues', 'tresoreria', [['txt', 'Pantalla', 'href:botigues
     if (com === 'dia') qs += '&data=' + encodeURIComponent($('ddia').value);
     else if (com !== 'act' && curZ) qs += '&any=' + curZ.y + '&z=' + curZ.z + (com === -1 || com === 1 ? '&dir=' + com : '');
     var n = ++req; if (!sol) $('derr').textContent = '';
-    try { localStorage.setItem('erp_diadia_t', tda); } catch (e) {}
     get(qs).then(function (j) {
       if (n !== req) return;
       if (j.error) { $('derr').textContent = j.error; return; }
@@ -323,8 +322,8 @@ finestra('Dia a dia Botigues', 'tresoreria', [['txt', 'Pantalla', 'href:botigues
   $('ddia').onchange = function () { carrega('dia'); };
   $('dzant').onclick = function () { carrega(-1); }; $('dzseg').onclick = function () { carrega(1); }; $('dzact').onclick = function () { carrega('act'); };
   if ($('bref')) $('bref').onclick = function () { carrega('mateixa'); };
-  var ult = 0; try { ult = +localStorage.getItem('erp_diadia_t') || 0; } catch (e) {}
-  var b0 = document.querySelector('#dbots button[data-t="' + ult + '"]') || document.querySelector('#dbots button[data-t]');
+  // 2.592 (l'usuari): sempre s'obre amb la primera botiga (abans, l'última que s'havia mirat)
+  var b0 = document.querySelector('#dbots button[data-t]');
   if (b0) b0.click();
 })();
 </script>
