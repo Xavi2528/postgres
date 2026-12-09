@@ -10,7 +10,10 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
 .band b.modeb{font-size:15px;font-weight:800;letter-spacing:.08em;padding:1px 10px;border-radius:4px;color:#fff}.band b.modeb.proves{background:#c00}.band b.modeb.real{background:#1b7a1b}</style>
 <div class="pos" id="pos">
   <section class="L">
-    <div class="info" id="info">Sin cliente · Tarifa GENERAL</div>
+    <?php // 4.45 (09/12/2026, l'usuari: «en la caixa no me pone arriba a la izquierda qué tienda es»): la botiga, davant del client i la tarifa
+      $tieCx = es_multi() ? trim((string)($_SESSION['tienda_nom'] ?? '')) : trim((string)cfg('nombre')); $tieCod = (int)($_SESSION['tienda_cod'] ?? 0);
+      $tieCx = trim(($tieCod > 0 ? $tieCod . ' · ' : '') . $tieCx, ' ·'); ?>
+    <div class="info"><?php if ($tieCx !== ''): ?><b style="color:#000">🏪 <?= h($tieCx) ?></b> · <?php endif; ?><span id="info">Sin cliente · Tarifa GENERAL</span></div>
     <div class="tkt"><table><thead><tr><th>DESCRIPCIÓ</th><th class="n">QUANT</th><th class="n">P.V.P</th><th class="n">TOTAL</th></tr></thead><tbody id="lines"></tbody></table></div>
     <div class="band"><small id="bandLbl"></small><?php if ($modeBotiga): ?><b class="modeb <?= $modeBotiga ?>" title="<?= $modeBotiga === 'proves' ? 'La botiga ven amb FACWIN: aquests tiquets són de proves' : 'La botiga ven amb la web' ?>"><?= $modeBotiga === 'proves' ? 'PROVES' : 'REAL' ?></b><?php endif; ?><span id="buf"></span></div>
     <div class="rowtot">
