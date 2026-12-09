@@ -548,6 +548,8 @@ body.login.teclat .entdreta input[name=codigo],body.login.teclat .entdreta input
 </script>
 <?php if (!$emp || in_array($gate, ['nom', 'espera'], true)): // 4.44 (l'usuari): Salir a totes les entrades (les altres ja el porten al teclat numèric) ?>
 <button type="button" onclick="window.tpvSortir()" style="position:fixed;top:8px;right:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</button>
+<?php else: // 4.47 (09/12/2026, l'usuari: «al salir se queda en usuarios y además no hay botón de salir»): també a la pantalla de les dependentes, a dalt a l'esquerra ?>
+<button type="button" onclick="window.tpvSortir()" style="position:fixed;top:8px;left:8px;z-index:60;font:700 18px system-ui;padding:8px 16px;background:#ffd6d1;color:#000;border:2px solid #b3261e;border-radius:10px">🚪 Salir</button>
 <?php endif; ?>
 <?php if (!$emp): ?>
 <form method="get" action="entrar.php" class="card" data-enter-envia><h1>tpvweb</h1>
