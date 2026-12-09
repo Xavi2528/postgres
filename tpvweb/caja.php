@@ -2473,6 +2473,7 @@ async function caixa(imp) {
   const v = efeVal(); if (Number.isNaN(v)) { $('payErr').textContent = "L'efectiu no és un import vàlid."; return; }
   cobImp = imp; let e = v === null ? cob.t : v;
   if (cdUsa() && e >= cob.t - 0.004 && !cdJa && !CashDro.pend && !encRef && cajero) { cdqPosa(imp); return; }   // 4.51: tot en efectiu → a la cua; la caixa segueix
+  if (cdUsa() && e > 0 && e < cob.t - 0.004) e = baix5(e);   // 4.55 (l'usuari: «lo que se cobra con la CashDro siempre se ha de redondear»): també la part en efectiu d'un pagament mixt (la resta, exacta amb l'altra forma)
   if (cdUsa() && e > 0) {
     // 3.54 CASHDRO: la màquina cobra l'efectiu (el total, o la part teclejada si és menys) i torna el canvi; no hi ha 1r/2n CAIXA
     $('payErr').textContent = '';
