@@ -77,10 +77,15 @@ function qr2_llegir(string $txt): array {
             [$k, $v] = [$m[1], $m[2]];
             if ($v === '(') {                                            // llista ( ... )
                 $items = [];
-                while ($i < $n) { $x = trim($ls[$i++]); $fi = str_ends_with($x, ')'); if ($fi) $x = substr($x, 0, -1);
-                    if ($x !== '') { while (str_ends_with($x, '+') && $i < $n) $x = rtrim(substr($x, 0, -1)) . trim($ls[$i++]); $items[] = ($x[0] === "'" || $x[0] === '#') ? qr2_str($x) : $x; }
+                while ($i < $n) { $x = trim($ls[$i++]);
+                    while (str_ends_with($x, '+') && $i < $n) $x = rtrim(substr($x, 0, -1)) . trim($ls[$i++]);   // línia partida amb «+»: el «)» pot ser a la següent
+                    $fi = str_ends_with($x, ')'); if ($fi) $x = substr($x, 0, -1);
+                    if ($x !== '') $items[] = ($x[0] === "'" || $x[0] === '#') ? qr2_str($x) : $x;
                     if ($fi) break; }
                 $o['p'][$k] = $items;
+            } elseif ($v === '<') {                                      // col·lecció < item ... end item ... end>: els «end» de cada item no tanquen l'objecte
+                while ($i < $n) { $x = trim($ls[$i++]); if (preg_match('/^end\s*>$/i', $x)) break; }
+                $o['p'][$k] = '';
             } elseif ($v === '{') {                                      // dades binàries en hexadecimal (imatges)
                 $hex = ''; while ($i < $n) { $x = trim($ls[$i++]); $fi = str_ends_with($x, '}'); $hex .= rtrim($x, '}'); if ($fi) break; }
                 $o['p'][$k] = $hex;
