@@ -544,6 +544,17 @@ if ($a === 'parking_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     json_out(['ok' => true]);
 }
 
+/** 4.56 (l'usuari: «si es un cobro de crédito o tiquets ya hechos, se cuadra con un movimiento de caja en negativo, como una salida, CashDro en
+ *  comentario»): els cèntims que el CashDro ha arrodonit en cobrar un deute surten de la caixa amb un moviment de SORTIDA (el tipus de sortida
+ *  que es digui CASHDRO o REDONDEO, si n'hi ha; si no, el primer). Torna false si la botiga no té cap tipus de sortida. */
+function cd_arrod_mov(int $z, float $arr, string $ref, array $caj, ?int $cli, string $nomC): bool {
+    $tp = q1("SELECT g_cod, g_des FROM t41tip WHERE g_sal = 1 AND g_tip = 1 ORDER BY UPPER(g_des) LIKE '%CASHDRO%' DESC, (UPPER(g_des) LIKE '%REDON%' OR UPPER(g_des) LIKE '%ARRODON%') DESC, g_cod LIMIT 1");
+    if (!$tp) return false;
+    ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+       [$z, null, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr('CASHDRO REDONDEO ' . $ref, 0, 30), round($arr, 2),
+        $cli, $nomC !== '' ? mb_substr($nomC, 0, 30) : null, (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), 1]);
+    return true;
+}
 // ---------- CRÈDIT: cobrar lo fiado a clientes (T44CRE) ----------
 if ($a === 'cred_clientes') {
     json_out(['clientes' => q('SELECT g_cli c, g_nomc n, SUM(g_sal) s, COUNT(*) k FROM ' . tcre() . " WHERE g_pag IS NULL OR g_pag <> 'C' GROUP BY g_cli, g_nomc ORDER BY g_nomc"),
@@ -580,7 +591,9 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $movs[] = [$z, (int)$cr['g_doc'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr(fecha_es($cr['g_fec']) . ' Z ' . (int)$cr['g_numz'] . ' TIQ. ' . (int)$cr['g_doc'], 0, 30), $parte, $cliId, $cr['g_nomc'], (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $tipMov, 'C', $cr['g_tra']];
         }
         if ($cnt === 0) throw new RuntimeException('Nada que cobrar.');
-        if ($arr > 0) { $kM = 0; foreach ($movs as $k => $m) if ($m[7] > $movs[$kM][7]) $kM = $k; if ($movs[$kM][7] > $arr) $movs[$kM][7] = round($movs[$kM][7] - $arr, 2); else $arr = 0.0; }
+        if ($arr > 0 && !cd_arrod_mov($z, $arr, 'TIQ. ' . implode(',', array_map(fn($m) => $m[1], $movs)), $caj, $cliId, (string)$movs[0][9])) {   // sense cap tipus de sortida: es treu del moviment més gran
+            $kM = 0; foreach ($movs as $k => $m) if ($m[7] > $movs[$kM][7]) $kM = $k; if ($movs[$kM][7] > $arr) $movs[$kM][7] = round($movs[$kM][7] - $arr, 2); else $arr = 0.0;
+        }
         foreach ($movs as $m) ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag, g_tra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', $m);
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => err_msg($e)], 400); }
@@ -641,6 +654,7 @@ if ($a === 'cob_docs_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         // 4.54: en efectiu amb el CashDro (arrodonit a 5 cèntims a la baixa), el moviment més gran porta el que ha entrat de debò
         $arr = !$forma ? round((float)($in['arrod5'] ?? 0), 2) : 0.0; if ($arr < 0 || $arr > 0.04) $arr = 0.0;
         $kM = null; if ($arr > 0) foreach ($aplic as $k => [, $p]) if ($p > $arr && ($kM === null || $p > $aplic[$kM][1])) $kM = $k;
+        if ($arr > 0 && cd_arrod_mov($z, $arr, 'COB. ' . implode(',', array_map(fn($x) => preg_replace(['/^ALB /', '/^FRA /'], ['', 'F'], (string)$x[0]['ref']), $aplic)), $caj, null, $nomC)) $kM = null;   // 4.56: amb una sortida
         foreach ($aplic as $k => [$d, $p]) {                   // un moviment de caixa per document: es veu què s'ha cobrat
             $ref = 'COB. ' . preg_replace(['/^ALB /', '/^FRA /'], ['ALB ', 'F'], (string)$d['ref']);
             ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
