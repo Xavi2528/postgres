@@ -67,6 +67,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .fi{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;font-size:6vmin;text-align:center}
 .fi .c{font-size:12vmin;font-weight:800;color:var(--ok)}
 .fi .g{font-size:5vmin;color:var(--ac)}
+#cdb{display:none;position:fixed;left:2vw;right:2vw;bottom:3vh;z-index:50;background:#fff7d6;color:#000;border:4px solid #e0a800;border-radius:18px;padding:2vh 3vw;box-shadow:0 10px 40px rgba(0,0,0,.35);text-align:center;font-family:system-ui,sans-serif}
+#cdb.on{display:block}#cdb.f{background:#e7f8e7;border-color:#2e9d3a}#cdb.x{background:#ffe5e5;border-color:#c00}
+#cdb .g{font-size:clamp(22px,6vmin,64px);font-weight:800}#cdb .n{font-size:clamp(30px,10vmin,110px);font-weight:800;color:#1d56a5;font-variant-numeric:tabular-nums}#cdb.f .n{color:#1b5e20}#cdb .s{font-size:clamp(16px,3.6vmin,36px);font-weight:600}
 #peu{position:fixed;left:8px;bottom:4px;font-size:11px;color:#0000002e;text-decoration:none}
 </style></head><body>
 <div id="pant"><div id="app"></div><div id="pub"></div></div><div id="espera"></div>
@@ -83,7 +86,20 @@ const qn = v => String(+(+v).toFixed(3)).replace('.', ',');
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 let ult = '', st = {};
 // 3.91 (l'usuari): els textos en l'idioma de l'empresa (st.idi el diu la caixa: 'ca' / 'es')
-const TX = {ca: {des: 'DESCRIPCIÓ', can: 'QUANT', pag: 'A PAGAR', ent: 'Entregat', camb: 'Canvi', gr: 'Gràcies!'}, es: {des: 'DESCRIPCIÓN', can: 'CANT', pag: 'A PAGAR', ent: 'Entregado', camb: 'Cambio', gr: '¡Gracias!'}};
+const TX = {ca: {des: 'DESCRIPCIÓ', can: 'QUANT', pag: 'A PAGAR', ent: 'Entregat', camb: 'Canvi', gr: 'Gràcies!', cdP: 'Pagui al CashDro', cdF: 'Falta', cdC: 'Reculli el canvi', cdG: 'Pagat. Gràcies!', cdX: 'Pagament cancel·lat'},
+            es: {des: 'DESCRIPCIÓN', can: 'CANT', pag: 'A PAGAR', ent: 'Entregado', camb: 'Cambio', gr: '¡Gracias!', cdP: 'Pague en el CashDro', cdF: 'Falta', cdC: 'Recoja el cambio', cdG: 'Pagado. ¡Gracias!', cdX: 'Pago cancelado'}};
+// 4.52: franja del CashDro (la caixa la posa a st.cd mentre el client paga a la màquina)
+function pintaCd(cd) {
+  let b = document.getElementById('cdb');
+  if (!b) { b = el('div'); b.id = 'cdb'; document.body.append(b); }
+  const k = JSON.stringify(cd || null); if (b.dataset.k === k) return; b.dataset.k = k;
+  b.className = cd ? (cd.can ? 'on x' : cd.fi ? 'on f' : 'on') : ''; b.textContent = '';
+  if (!cd) return;
+  if (cd.can) { b.append(el('div', 'g', '✖ ' + T('cdX'))); return; }
+  if (cd.fi) { b.append(el('div', 'g', +cd.canvi > 0 ? T('cdC') : T('cdG'))); if (+cd.canvi > 0) b.append(el('div', 'n', eu(cd.canvi) + ' €')); return; }
+  b.append(el('div', 'g', '💶 ' + T('cdP')), el('div', 'n', eu(cd.imp) + ' €'));
+  if (+cd.ent > 0) b.append(el('div', 's', T('ent') + ' ' + eu(cd.ent) + ' € · ' + T('cdF') + ' ' + eu(cd.falta) + ' €'));
+}
 const T = k => (TX[st.idi] || TX.ca)[k];
 function pinta(s) {
   st = s || {};
@@ -91,6 +107,7 @@ function pinta(s) {
   const apagat = !!st.tancat || (typeof st._edat === 'number' && st._edat > 180);
   document.getElementById('apagat').classList.toggle('on', apagat);
   const m = !st.m || apagat ? 'idle' : st.m;
+  pintaCd(apagat ? null : st.cd);   // 4.52
   pintaPub(apagat ? 'apagat' : m);
   const clau =JSON.stringify([m, st.ls, st.sel, st.tot, st.camb, st.ent, st.nom, st.m1, st.m2, st.l && st.l.d]);
   if (clau === ult && m !== 'idle') return; ult = clau;

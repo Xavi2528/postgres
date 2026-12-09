@@ -2568,19 +2568,23 @@ async function cdqTreballa() {
   cdqFent = true;
   try {
     if (x.estat !== 'gravant') {
-      const pas = o => { if (o.entrat !== undefined) { x.entrat = o.entrat; x.tornat = o.tornat; } x.msg = o.msg || ''; cdqPinta(); };
+      const pas = o => { if (o.entrat !== undefined) { x.entrat = o.entrat; x.tornat = o.tornat; } x.msg = o.msg || ''; cdqPinta();
+        visorCd({imp: x.imp, ent: x.entrat || 0, falta: Math.max(0, r2(x.imp - (x.entrat || 0)))}); };   // 4.52: al visor de client
+      visorCd({imp: x.imp, ent: x.entrat || 0, falta: Math.max(0, r2(x.imp - (x.entrat || 0)))});
       const r = x.id ? await CashDro.esperaFons(x.id, x.imp, pas, x.remot)
         : await CashDro.cobraFons(x.imp, {qui: x.qui, alias: 'T' + (D.term || 0), pas, id: (id, remot) => { x.id = id; x.remot = remot; x.estat = 'cobrant'; cdqDesa(); }});
       if (r.cancel) return cdqProblema(x, 'El client ha cancel·lat: no ha pagat res. El tiquet NO està cobrat.', null);
       if (r.error) return cdqProblema(x, r.error + ' · El tiquet NO està cobrat.', null);
       if (r.net < x.imp - 0.025) return cdqProblema(x, 'Només han entrat ' + es(r.net) + ' € de ' + es(x.imp) + ' €. Toca RECUPERAR per cobrar la resta.', r);
       x.res = r; x.estat = 'gravant'; x.body.efectivo = r2(x.imp + r.tornat); cdqDesa();
+      visorCd({imp: x.imp, ent: r.entrat, canvi: r.tornat, fi: 1});
       if (r.nodisp > 0) cdqAvis('EL CASHDRO NO HA POGUT TORNAR ' + es(r.nodisp) + ' € de canvi (tiquet de ' + es(x.imp) + ' €): cal donar-los al client.');
     }
     await cdqGrava(x);
   } finally { cdqFent = false; if (CDQ.some(y => y.estat === 'cua' || y.estat === 'cobrant')) setTimeout(cdqTreballa, 300); else if (CDQ.some(y => y.estat === 'gravant')) setTimeout(cdqTreballa, 15000); }
 }
 function cdqProblema(x, motiu, res) {
+  if (VIS && VIS.cd && VIS.cd.imp === x.imp && !VIS.cd.fi) visorCd({imp: x.imp, can: 1});   // 4.52
   x.estat = 'problema'; x.motiu = motiu; x.res = res; cdqDesa();
   const w = cdqW[x.k]; if (w) { try { w.close(); } catch (e) {} delete cdqW[x.k]; }
   cdqAvis('Tiquet de ' + es(x.imp) + ' €' + (x.qui ? ' (' + x.qui + ')' : '') + ': ' + motiu);
@@ -2902,6 +2906,7 @@ async function visorConnecta(demanar) {
 if ('serial' in navigator) navigator.serial.addEventListener('disconnect', e => { if (e.target === VIS.port) { VIS.port = null; VIS.w = null; VIS.txt = ''; } });
 // Les dues línies del visor USB, a partir de l'estat
 function visorLinies(s) {
+  if (s.cd && (!s.m || s.m === 'idle')) return s.cd.can ? ['PAGO CANCELADO', ''] : s.cd.fi ? ['CASHDRO', s.cd.canvi > 0 ? 'CAMBIO : ' + es(s.cd.canvi) : 'GRACIAS'] : ['PAGUE EN CASHDRO', 'FALTA : ' + es(s.cd.falta)];   // 4.52
   if (s.m === 'lin' && s.l) return [s.l.d, visNum(s.l.can) + ' * ' + es(s.l.pre) + '= ' + es(s.l.imp)];
   if (s.m === 'tot') return ['TOTAL : ' + es(s.tot), ''];
   if (s.m === 'fi') return ['TOTAL : ' + es(s.tot), s.camb > 0 ? 'CAMBIO : ' + es(s.camb) : 'GRACIAS'];
@@ -2919,8 +2924,16 @@ async function visorUsb(s) {
 function visorEstat(s) {
   if (!D || !VIS) return;
   const v = D.visor || {};
-  VIS.st = Object.assign({nom: D.nombre || '', m1: v.m1 || '', m2: v.m2 || '', media: v.media || [], idi: v.idi || 'ca', t: Date.now()}, s);   // media: imatges/vídeos de l'Oficina (2.52)
+  VIS.st = Object.assign({nom: D.nombre || '', m1: v.m1 || '', m2: v.m2 || '', media: v.media || [], idi: v.idi || 'ca', t: Date.now(), cd: VIS.cd || null}, s);   // media: imatges/vídeos de l'Oficina (2.52)
   visorEnvia();
+}
+// 4.52 (l'usuari: «enviar un missatge al CashDro mentre espera»: la màquina no en deixa posar cap): al visor de client, una franja amb el
+// cobrament que fa el CashDro (pagui a la màquina · entrat · falta / reculli el canvi / cancel·lat). cd = {imp, ent, falta, canvi, fi, can} o null
+function visorCd(cd) {
+  if (!D || !VIS) return;
+  clearTimeout(VIS.cdT); VIS.cd = cd;
+  if (cd && (cd.fi || cd.can)) VIS.cdT = setTimeout(() => visorCd(null), 7000);
+  if (VIS.st) { VIS.st = Object.assign({}, VIS.st, {cd, t: Date.now()}); VIS.ultEnv = 0; visorEnvia(); } else visorEstat({m: 'idle'});
 }
 function visorEnvia() {
   if (!VIS.st) return;
