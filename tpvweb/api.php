@@ -29,6 +29,25 @@ function tarifes_caixa(): array {
     return $o ?: array_map(fn($c, $d) => ['c' => $c, 'd' => $d], array_keys($noms), $noms);
 }
 
+// 4.49 CASHDRO DES D'UNA TAULETA (inc/cashdro_remot.php): la tauleta cobra l'efectiu amb el CashDro de la caixa que en té un
+if (str_starts_with($a, 'cdr_')) {
+    require_once __DIR__ . '/inc/cashdro_remot.php';
+    $post = $_SERVER['REQUEST_METHOD'] === 'POST';
+    if ($post) csrf_check();
+    $in = $post ? (json_decode((string)file_get_contents('php://input'), true) ?: []) : $_GET;
+    session_write_close();
+    try {
+        if ($a === 'cdr_hi_ha') { $m = cdr_mare(); json_out(['actiu' => $m && (int)$m['ter'] !== cdr_ter() ? 1 : 0, 'nom' => (string)($m['nom'] ?? ''), 'ter' => (int)($m['ter'] ?? 0)]); }
+        if ($a === 'cdr_llista') { $m = cdr_mare(); json_out(['ok' => 1, 'ter' => cdr_ter(), 'mare' => $m ? ['ter' => (int)$m['ter'], 'nom' => (string)($m['nom'] ?? ''), 'fa' => time() - (int)$m['ts']] : null, 'llista' => cdr_llista()]); }
+        if ($a === 'cdr_estat') json_out(cdr_estat((string)($in['id'] ?? '')));
+        if ($post && $a === 'cdr_mare') json_out(['ok' => 1, 'feina' => cdr_mare_feina(array_values(array_filter(array_map('strval', (array)($in['fets'] ?? [])), 'cdr_id_ok')))]);
+        if ($post && $a === 'cdr_posa') json_out(cdr_mare_posa($in));
+        if ($post && $a === 'cdr_demana') json_out(cdr_demana((int)($in['imp'] ?? 0), (string)($in['qui'] ?? '')));
+        if ($post && $a === 'cdr_cancela') json_out(cdr_cancela((string)($in['id'] ?? '')));
+        if ($post && $a === 'cdr_fet') json_out(cdr_fet((string)($in['id'] ?? '')));
+        json_out(['error' => 'Petició no vàlida.'], 400);
+    } catch (Throwable $e) { error_log('tpvweb cashdro remot: ' . $e->getMessage()); json_out(['error' => $e->getMessage()]); }
+}
 // VISOR DE CLIENT (visor_dir / visor_clau: inc/app.php)
 if ($a === 'visor_estat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); session_write_close();

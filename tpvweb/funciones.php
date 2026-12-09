@@ -25,6 +25,7 @@ $tiles = [
     ['PRESENCIA', '🕒', 'presencia.php', 24], ['TECNICO SIAC', '', null, 0], ['PREVISIÓ OFICINA', '📦', 'previsio.php?m=com', 33],
     ['FABRICACIÓ', '🏭', 'oficina.php?a=fab', 35], ['COMPRES', '🛒', 'oficina.php?a=com', 35],
     ['MOVIMENTS', '👛', 'caja.php?mov=1', 0],   // 25/11/2026 (l'usuari): abans era un botó de la pantalla de la caixa
+    ['CASHDRO', '💶', 'cashdro.php', 0],   // 4.49 (l'usuari: «el control de cashdro tendrá de ir en un icono nuevo en Funciones, CashDro»)
     'SORTIR',   // 2.98: comanda de venda a l'Oficina · 24/11/2026: Fabricació i Compres (pantalles de l'Obrador) a la botiga
 ];
 // Terminals (tpvwin TpvFun.FormActivate): si no és el terminal mare no rep ni envia; amb "1 Z" tampoc tanca caixa ni canvia torn/calaix
