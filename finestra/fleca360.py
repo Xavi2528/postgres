@@ -15,7 +15,7 @@ import ctypes
 import os
 import sys
 
-VERSIO = '1.20'   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
+VERSIO = '1.21'   # 1.21: CashDro, el menú de Funcions › CASHDRO: comptar (nivells), avisos, pagar, carregar canvi i retirar   # 1.20: pont del CashDro dins del programa (com el de fleca360 Impressió) i Ctrl+D per configurar-lo   # 1.19: un accés directe per cada empresa (entrades separades, cada una amb la seva web, terminal, llave i galetes)   # 1.18: imprimir a doble cara (el document ho diu: doble=1; ERP 2.466)   # 1.17: si no sap quin terminal és, ho pregunta a la web (i demana la llave a l'Oficina); la pàgina d'instal·lar espera el programa   # 1.16: SEGURETAT: llave pròpia de l'ordinador (xifrada amb el Windows), huella de l'ordinador i pase del dia per entrar sol (erpweb/term_pase.php)   # 1.15: les descàrregues de la web (imatge del QR...) van a la carpeta Descàrregues (abans el pywebview les cancel·lava)   # 1.14: en instal·lar, fora les còpies descarregades (i el descarregat en tancar-se)   # 1.13: «Volver al inicio» i «Salir» a totes les pantalles d'instal·lar   # 1.12: en instal·lar, fora els accessos directes d'abans (només queda el nou)   # 1.11: en eliminar, també els fleca360_<web>.exe descarregats   # 1.10: «Eliminar el programa» esborra també el terminal (web, llau mestra) i sense finestra negra   # 1.9: en instal·lar-se, demana el codi de l'Oficina (o la llau mestra) i la botiga: crea el terminal i l'ordinador hi entra sol   # 1.8: s'instal·la sol (web + TPV/Obrador/Oficina, accés directe a l'escriptori) i dona d'alta les impressores de l'ordinador   # 1.7: 1.7: imprimeix ell mateix a les impressores d'aquest ordinador (més de pressa) i sap on treballa (Ctrl+I)   # 1.6: visor de client a la pantalla HDMI (api.visor), a pantalla completa al 2n monitor   # 1.5: la pantalla de sortida es veu 3 s abans de tancar   # 1.4: arreglat l'error «no s'ha pogut engegar el WebView2» de la 1.3   # 1.3: en sortir (adeu.php) el programa es tanca sol; F11 també dins del marc del TPV   # 1.2: la finestra ja no és dins de l'Api (es penjava a l'entrada)   # 1.1: les peticions de la pàgina ja no passen pel Python (anava lent i es penjava)
 WEB = 'https://fleca360.com/'
 BASE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'fleca360-finestra')
 # 1.19 (06/12/2026, l'usuari: «¿no puede haber un acceso directo por cada empresa?»): la primera entrada és a BASE, com sempre (id ''); les
@@ -621,7 +621,7 @@ def cd_atendre(ordre, q):
     if c is None:
         return {'error': "Aquest ordinador no té cap CashDro configurat (al programa fleca360, Ctrl+D)."}
     ident = str(q.get('id') or '').strip()
-    if ordre not in ('prova', 'venda', 'pendents') and not (ident.isdigit() and int(ident) > 0):
+    if ordre not in ('prova', 'venda', 'pendents', 'nivells', 'alertes', 'diagnosi', 'paga', 'carrega', 'retira') and not (ident.isdigit() and int(ident) > 0):
         return {'error': "Falta el número d'operació."}
     pc = (os.environ.get('COMPUTERNAME') or '')[:50]
     if ordre == 'prova':
@@ -702,6 +702,83 @@ def cd_atendre(ordre, q):
                 if v is not None:
                     ids.append(str(v).strip())
         return {'ok': 1, 'ids': ids}
+    # ---- 1.21 (09/12/2026, l'usuari: «un menú de todo lo que puede hacer el CashDro: retirar dinero, pagar, contar lo que hay»; manual v4.19) ----
+    if ordre in ('paga', 'carrega', 'retira'):   # 5.2 pagament (type=3), 5.7 càrrega (type=1), 5.9 retirada sense la pantalla del CashDro (type=2)
+        ex = {'type': {'paga': '3', 'carrega': '1', 'retira': '2'}[ordre], 'posid': pc, 'posuser': str(q.get('qui') or '')[:50]}
+        if q.get('alias'):
+            ex['aliasid'] = str(q['alias'])[:50]
+        imp = 0
+        if ordre == 'paga':
+            imp = _cd_num(q.get('import'))
+            if imp <= 0 or imp > 10000000:
+                return {'error': 'Import incorrecte.'}
+            ex['parameters'] = json.dumps({'amount': str(imp)}, separators=(',', ':'))
+        r = cd_crida(c, 'startOperation', ex)
+        if _cd_codi(r) != 1:
+            return {'error': _cd_error(r)}
+        sid = _cd_busca(r, 'operationId')
+        sid = '' if sid is None else str(sid).strip()
+        if not sid and r.get('data') is not None and not isinstance(r.get('data'), (dict, list)):
+            sid = str(r['data']).strip()
+        if not sid:
+            return {'error': "El CashDro no ha donat número d'operació."}
+        a = cd_crida(c, 'acknowledgeOperationId', {'operationId': sid})
+        if _cd_codi(a) != 1:
+            return {'error': _cd_error(a)}
+        cd_registre('%s%s · operació %s · %s' % (ordre, (' %.2f €' % (imp / 100.0)) if imp else '', sid, ex['posuser']))
+        return {'ok': 1, 'id': sid}
+    if ordre == 'retira_fes':   # 5.9.4: finishOperation type=4 amb la llista de peces (textos en castellà, com diu el manual)
+        try:
+            ll = json.loads(str(q.get('peces') or '[]'))
+        except Exception:
+            return {'error': 'Llista de peces incorrecta.'}
+        pz = []
+        for x in (ll if isinstance(ll, list) else [])[:40]:
+            v, n = _cd_num((x or {}).get('valor')), _cd_num((x or {}).get('nivell'))
+            if v > 0 and n > 0:
+                pz.append({'valor': str(v), 'nivel': str(n), 'isBillete': 'true' if (x or {}).get('bitllet') else 'false'})
+        if not pz:
+            return {'error': 'No hi ha cap peça per retirar.'}
+        pr = json.dumps({'Piezas': {'pieza': pz}, 'PiezasCasete': {'pieza': []}}, separators=(',', ':'))
+        r = cd_crida(c, 'finishOperation', {'operationId': ident, 'type': '4', 'params': pr})
+        if _cd_codi(r) != 1:
+            return {'error': _cd_error(r)}
+        cd_registre("retirada de l'operació " + ident + ' · ' + pr)
+        return {'ok': 1}
+    if ordre == 'retira_cancela':
+        r = cd_crida(c, 'finishOperation', {'operationId': ident, 'type': '3'})
+        return {'ok': 1} if _cd_codi(r) == 1 else {'error': _cd_error(r)}
+    if ordre == 'nivells':   # 6.3: què hi ha de cada bitllet i moneda
+        r = cd_crida(c, 'getPiecesCurrency', {'currencyId': 'EUR', 'includeImages': '0', 'includeLevels': '1'})
+        if _cd_codi(r) != 1:
+            return {'error': _cd_error(r)}
+        o, _ = _cd_operacio(r)
+        ps = _cd_des((o or {}).get('pieces')) if isinstance(o, dict) else None
+        if not isinstance(ps, list):
+            ps = _cd_des(_cd_busca(r, 'pieces'))
+        out = []
+        for x in ps if isinstance(ps, list) else []:
+            if isinstance(x, dict):
+                g = lambda k: _cd_num(_cd_busca(x, k))
+                out.append({'valor': g('Value'), 'tipus': g('Type'), 'recicl': g('LevelRecycler'), 'casete': g('LevelCasete'),
+                            'estat': _cd_num(_cd_busca(x, 'State') if _cd_busca(x, 'State') is not None else -1), 'desti': g('Destination'),
+                            'min': g('MinLevel'), 'max': g('MaxLevel')})
+        return {'ok': 1, 'peces': out}
+    if ordre == 'alertes':   # 6.4
+        r = cd_crida(c, 'getAlerts')
+        if _cd_codi(r) != 1:
+            return {'error': _cd_error(r)}
+        o, _ = _cd_operacio(r)
+        al = _cd_des((o or {}).get('alerts')) if isinstance(o, dict) else None
+        if not isinstance(al, list):
+            al = _cd_des(_cd_busca(r, 'alerts'))
+        return {'ok': 1, 'alertes': [{'valor': _cd_num(_cd_busca(x, 'Value')), 'origen': _cd_num(_cd_busca(x, 'Source')), 'tipus': _cd_num(_cd_busca(x, 'Type'))}
+                                     for x in (al if isinstance(al, list) else []) if isinstance(x, dict)]}
+    if ordre == 'diagnosi':   # 6.5
+        r = cd_crida(c, 'getDiagnosis')
+        if _cd_codi(r) != 1:
+            return {'error': _cd_error(r)}
+        return {'ok': 1, 'error_maquina': str(_cd_busca(r, 'WithError')).strip().lower() == 'true'}
     return {'error': 'Ordre desconeguda: ' + ordre}
 
 

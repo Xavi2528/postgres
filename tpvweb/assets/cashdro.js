@@ -283,7 +283,10 @@
           const j = await srv('cdr_mare', {fets: [...CD.fent]}, 8000);
           for (const f of (j && j.feina) || []) {
             if (CD.fent.has(f.id)) continue;
-            if (f.fer === 'importa') { CD.fent.add(f.id); crida('importa', 'id=' + f.op, 8000).then(r => { if (r && r.ok) return posa({id: f.id, importat: 1}); }).catch(() => null).finally(() => CD.fent.delete(f.id)); continue; }
+            if (f.fer === 'importa') {   // 4.50: si el CashDro no la troba (5 intents), es dona per feta: si no, es tornaria a provar per sempre
+              CD.fent.add(f.id); CD.fimp = CD.fimp || {};
+              crida('importa', 'id=' + f.op, 8000).then(r => { if (r && r.ok || (CD.fimp[f.id] = (CD.fimp[f.id] || 0) + 1) >= 5) return posa({id: f.id, importat: 1}); }).catch(() => null).finally(() => CD.fent.delete(f.id)); continue;
+            }
             CD.fent.add(f.id); cobraPer(f);
           }
         } catch (e) {}

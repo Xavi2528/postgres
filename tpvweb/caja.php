@@ -517,7 +517,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc .pfcop button.on::before{content:'✔ '}
 </style>
 <script src="assets/teclado.js"></script>
-<script src="assets/cashdro.js?v=4.49"></script>
+<script src="assets/cashdro.js?v=4.50"></script>
 <script src="assets/balanza.js?v=2"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>

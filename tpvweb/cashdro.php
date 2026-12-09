@@ -5,7 +5,11 @@
 //  - Quina caixa té el CashDro i atén les tauletes (inc/cashdro_remot.php). Mentre aquesta pantalla és oberta a la caixa del CashDro,
 //    també les atén (CashDro.detecta → CashDro.serveix).
 //  - Els darrers cobraments fets des de les tauletes.
+//  - 4.50: OPERACIONS (assets/cashdro_menu.js): comptar, pagar, carregar canvi i retirar (programa fleca360 1.21).
 require __DIR__ . '/inc/app.php'; require_login();
+$cdmCaj = (int)($_SESSION['func_caj'] ?? 0);
+$cdmNom = (string)(q1('SELECT g_des FROM t13tra WHERE g_cod = ?', [$cdmCaj])['g_des'] ?? '');
+$cdmPot = puede(6) || puede(37);   // TANCAR CAIXA o GESTIÓ (la llave maestra les obre totes)
 head('CashDro', 'funciones.php');
 ?>
 <style>
@@ -15,6 +19,7 @@ head('CashDro', 'funciones.php');
 .cd button{font-size:18px;padding:10px 18px;margin:4px 8px 4px 0;border-radius:8px;border:1px solid #999;background:#f3f3f3;color:#000;cursor:pointer}
 .cd button.on{background:#2e9b2e;border-color:#1b7a1b;color:#000}.cd button.off{background:#e05050;border-color:#b00020;color:#000}
 .cd table{width:100%;border-collapse:collapse;font-size:16px}.cd td,.cd th{padding:6px 8px;border-bottom:1px solid #ddd;text-align:left}
+.cd h3{margin:4px 0 10px;font-size:20px}.cd input,.cd select{color:#000;background:#fff;border:1px solid #999;border-radius:6px}.cd button:disabled{opacity:.5}
 .cd td.n{text-align:right}.cd .msg{min-height:1.4em;margin-top:6px}.cd .mut{color:#666;font-size:15px}
 </style>
 <div class="cd">
@@ -30,6 +35,10 @@ head('CashDro', 'funciones.php');
     <div id="msg" class="msg"></div>
   </div>
 
+  <div id="opsBox" style="display:none"><h2>Operacions</h2>
+  <div class="cx"><div id="opsBtns"><button type="button" id="oCom">💶 COMPTAR / QUÈ HI HA</button><button type="button" id="oPag">➖ PAGAR</button><button type="button" id="oCar">➕ CARREGAR CANVI</button><button type="button" id="oRet">🏧 RETIRAR</button></div>
+    <div id="opPanel" style="margin-top:10px"></div></div></div>
+
   <h2>Caixa del CashDro de la botiga</h2>
   <div class="cx"><div id="mare" class="est gr">...</div>
     <div class="mut">Les tauletes cobren l'efectiu amb el CashDro de la caixa (Windows) que el té. Aquesta caixa ha d'estar oberta (pantalla de la Caixa o aquesta pantalla).</div></div>
@@ -41,7 +50,9 @@ head('CashDro', 'funciones.php');
   <div class="cx"><div id="pend"></div><div class="mut">Cobraments acabats a la màquina que la Caixa encara no ha donat per gravats. En obrir la Caixa es pregunta si el tiquet hi és.</div></div></div>
 </div>
 <script>window.CSRF = <?= json_encode(csrf()) ?>;</script>
-<script src="assets/cashdro.js?v=4.49"></script>
+<script>window.CDM = <?= json_encode(['pot' => $cdmPot, 'caj' => $cdmCaj, 'nom' => $cdmNom], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script>
+<script src="assets/cashdro.js?v=4.50"></script>
+<script src="assets/cashdro_menu.js?v=4.50"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id), CD = window.CashDro; CD.csrf = window.CSRF;
@@ -54,14 +65,14 @@ head('CashDro', 'funciones.php');
     $('bOnOff').textContent = apagat() ? '⛔ APAGAT EN AQUEST APARELL (tocar per activar)' : '✅ ACTIVAT EN AQUEST APARELL (tocar per apagar)';
     $('bOnOff').className = apagat() ? 'off' : 'on';
     if (apagat()) { $('est').textContent = 'CashDro apagat en aquest aparell'; $('est').className = 'est no'; $('det').textContent = "En cobrar en efectiu no es farà servir el CashDro."; $('bProva').style.display = 'none'; return; }
-    $('bProva').style.display = '';
+    $('bProva').style.display = ''; CDMenu.mostra(false);
     let loc = false; try { loc = await CD.detectaLocal(); } catch (e) {}
     $('bConf').style.display = CD.local() === 'exe' ? '' : 'none';
     if (loc) {
       CD.remot = false; CD.serveix();
       $('est').textContent = '✅ Aquest ordinador té el CashDro'; $('est').className = 'est ok';
       $('det').textContent = 'Adreça ' + (CD.ip || '?') + ' · a través de ' + (CD.local() === 'exe' ? 'el programa fleca360 (Ctrl+D per canviar-la)' : 'fleca360 Impressió') + ' · atén també els cobraments de les tauletes.';
-      pendents();
+      pendents(); CDMenu.mostra(true);
       return;
     }
     let rem = false; try { rem = await CD.detectaRemot(); } catch (e) {}
