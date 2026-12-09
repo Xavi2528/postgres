@@ -52,7 +52,7 @@ head('CashDro', 'funciones.php');
 <script>window.CSRF = <?= json_encode(csrf()) ?>;</script>
 <script>window.CDM = <?= json_encode(['pot' => $cdmPot, 'caj' => $cdmCaj, 'nom' => $cdmNom], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script>
 <script src="assets/cashdro.js?v=4.50"></script>
-<script src="assets/cashdro_menu.js?v=4.50"></script>
+<script src="assets/cashdro_menu.js?v=4.50b"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id), CD = window.CashDro; CD.csrf = window.CSRF;

@@ -19,7 +19,8 @@
   const err = t => '<p class="no"><b>❌ ' + h(t) + '</b></p>';
   function errProg(e) {
     const t = (e && (e.error || e.message)) || 'Sense resposta';
-    return /desconeguda/i.test(t) ? "Cal la versió nova del programa fleca360 (1.21): torna'l a instal·lar des de la pàgina d'instal·lar (/recoger/xavi/install)." : t;
+    return /desconeguda|falta el número d'operació/i.test(t) ?   // el programa 1.20 contesta «Falta el número d'operació» a les ordres noves
+      "Cal la versió nova del programa fleca360 (1.21): torna'l a instal·lar des de la pàgina d'instal·lar (/recoger/xavi/install)." : t;
   }
   function botons(on) { document.querySelectorAll('#opsBtns button').forEach(b => { b.disabled = !on; }); ocupat = !on; }
   async function crida(o, q, ms) { try { return await CD.crida(o, q || '', ms || 20000); } catch (e) { return {error: e.message}; } }
