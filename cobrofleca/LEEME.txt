@@ -1,0 +1,26 @@
+COBROFLECA - cobro con CashDro desde fleca360
+=============================================
+
+1. Copia esta carpeta a C:\cashpro\cobrofleca
+2. Abre cobrofleca.ini con el Bloc de notas y pon la clave real del CashDro.
+3. Prueba:      cobrofleca test
+   Debe decir:  OK conexion y usuario correctos
+
+COBRAR
+   cobrofleca cobrar 18,25
+   cobrofleca cobrar 18,25 V0005 Maria     (referencia y vendedor opcionales)
+
+RESULTADO
+   Una linea en pantalla y en cobrofleca_resultado.txt:
+     COBRADO importe=18,25 metido=20,00 devuelto=1,75 operacion=452
+     CANCELADO importe=...
+     ERROR ...
+   Codigo de salida (ERRORLEVEL): 0 = cobrado, 1 = cancelado, 2 = error
+   Historial en cobrofleca.log
+
+   Si en espera_segundos (300 por defecto) no se completa el pago,
+   se cancela y el CashDro devuelve lo introducido.
+
+SI cobrofleca.exe NO ARRANCA
+   Haz doble clic en compilar.bat: vuelve a crear cobrofleca.exe
+   con el compilador que ya trae Windows.
