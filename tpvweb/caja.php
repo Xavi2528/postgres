@@ -517,7 +517,7 @@ tr.wnou td{background:#c8f7d0!important;font-weight:800}
 #mEnc .pfcop button.on::before{content:'✔ '}
 </style>
 <script src="assets/teclado.js"></script>
-<script src="assets/cashdro.js?v=4.50"></script>
+<script src="assets/cashdro.js?v=4.51"></script>
 <script src="assets/balanza.js?v=2"></script>
 <script src="assets/incid.js?v=<?= rawurlencode(VERSION) ?>"></script>
 <div class="modal" id="mSor"><div class="box"><h2>Sortir</h2><div id="sorBody"></div><p id="sorFin" style="display:none"></p><p><button class="sec" type="button" data-close>Volver a la caja</button></p></div></div>
@@ -773,7 +773,7 @@ async function init() {
   if (!cajero) abreCajeros(true);
   else setTimeout(() => miraMissatges(true), 1500);   // 3.93: missatges de l'Oficina
   // 3.54: CASHDRO, si el programa fleca360 Impressió (1.8) d'aquest ordinador en té un de configurat; un cobrament a mitges es recupera
-  if (window.CashDro) CashDro.detecta().then(a => { if (a) CashDro.recupera(t => dlg(t, {ok: 'EL TIQUET JA HI ÉS', no: 'EL TORNARÉ A FER'})); });
+  if (window.CashDro) CashDro.detecta().then(a => { if (a) CashDro.recupera(t => dlg(t, {ok: 'EL TIQUET JA HI ÉS', no: 'EL TORNARÉ A FER'})); cdqPinta(); if (a) cdqTreballa(); else if (CDQ.some(y => y.estat !== 'fet' && y.estat !== 'problema')) cdqAvis("Hi ha cobraments a la llista d'espera però ara no hi ha connexió amb el CashDro."); });   // 4.51: la cua d'espera
   refrescaParking();
   if (D.grupos.length) scr = {tip: 'C', cai: String(D.grupos[0].c), n: 1};
   pintaGrupos(); pintaGrid(); pintaTicket(); pintaTarifa();
@@ -2446,6 +2446,7 @@ async function caixa(imp) {
   if (cobrant) return;
   const v = efeVal(); if (Number.isNaN(v)) { $('payErr').textContent = "L'efectiu no és un import vàlid."; return; }
   cobImp = imp; let e = v === null ? cob.t : v;
+  if (cdUsa() && e >= cob.t - 0.004 && !cdJa && !CashDro.pend && !encRef && cajero) { cdqPosa(imp); return; }   // 4.51: tot en efectiu → a la cua; la caixa segueix
   if (cdUsa() && e > 0) {
     // 3.54 CASHDRO: la màquina cobra l'efectiu (el total, o la part teclejada si és menys) i torna el canvi; no hi ha 1r/2n CAIXA
     $('payErr').textContent = '';
@@ -2511,6 +2512,118 @@ function cdFi(err, errEl) {   // el tiquet s'ha gravat → el CashDro la dona pe
   if (err) { errEl.textContent = err + ' · Els diners ja són al CashDro: torna a tocar CAIXA (no es tornaran a demanar).'; return; }
   cdJa = null; CashDro.importa(p.id);
 }
+// ---- 4.51 CASHDRO EN ESPERA (l'usuari: «al cobrar, la pantalla tiene de quedarse escondida para seguir cobrando, como una lista de espera,
+// y si hay un problema avisar por pantalla del error» · «no ha de quedar esperando la respuesta») ----
+// CAIXA amb tot en efectiu: el tiquet (cosTicket) va a la cua i la pantalla queda neta per al següent. La cua fa els cobraments al CashDro d'un en un,
+// sense finestra (CashDro.cobraFons), i quan el client ha pagat grava el tiquet (api cobrar, amb el seu uuid: mai dos cops). Es desa a l'aparell
+// (tpv_cdq): si la caixa es tanca o es recarrega, se segueix. Si el client cancel·la, no paga tot o hi ha un error: avís vermell a dalt i el tiquet
+// queda a la cua amb RECUPERAR (torna a la pantalla; el que ja hagi entrat es fa servir) o TREURE.
+const CDQ_LS = 'tpv_cdq', cdqW = {};
+let CDQ = (() => { try { return (JSON.parse(localStorage.getItem(CDQ_LS) || '[]') || []).filter(y => y.estat !== 'fet'); } catch (e) { return []; } })(), cdqFent = false;
+function cdqDesa() { try { localStorage.setItem(CDQ_LS, JSON.stringify(CDQ)); } catch (e) {} cdqPinta(); }
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '#cdq{position:fixed;left:8px;bottom:8px;z-index:900;display:flex;flex-direction:column;gap:6px;max-width:min(520px,60vw)}'
+    + '#cdq .q{background:#fff;color:#000;border:3px solid #2e7d32;border-radius:10px;padding:8px 10px;font:600 17px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center;flex-wrap:wrap}'
+    + '#cdq .q.p{border-color:#c00;background:#ffecec}#cdq .q.f{border-color:#999;opacity:.8}#cdq .q b{font-size:20px}#cdq .q .t{flex:1;min-width:160px}'
+    + '#cdq .q button{font:700 15px system-ui,sans-serif;padding:8px 12px;border-radius:8px;border:2px solid #999;background:linear-gradient(#fff,#e6e6e6);color:#000;cursor:pointer}'
+    + '#cdqAv{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9700;display:flex;flex-direction:column;gap:8px;width:min(760px,94vw)}'
+    + '#cdqAv .a{background:#c00;color:#fff;border-radius:12px;padding:14px 18px;font:700 24px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.45);display:flex;gap:12px;align-items:center;animation:cdqPa 1s ease-in-out 4}'
+    + '#cdqAv .a span{flex:1;white-space:pre-line}#cdqAv .a button{font:700 20px system-ui,sans-serif;padding:10px 18px;border-radius:10px;border:0;background:#fff;color:#000;cursor:pointer}'
+    + '@keyframes cdqPa{50%{background:#ff5a1f}}';
+  document.head.appendChild(st);
+  const q = document.createElement('div'); q.id = 'cdq'; document.body.appendChild(q);
+  const a = document.createElement('div'); a.id = 'cdqAv'; document.body.appendChild(a);
+  q.onclick = cdqClic; a.onclick = e => { const b = e.target.closest('button'); if (b) b.parentElement.remove(); };
+})();
+function cdqAvis(t) { const d = document.createElement('div'); d.className = 'a'; d.innerHTML = '<span></span><button type="button">ENTESOS</button>'; d.firstChild.textContent = '💶 CASHDRO: ' + t; $('cdqAv').appendChild(d); }
+function cdqPinta() {
+  $('cdq').innerHTML = CDQ.map((x, i) => {
+    const p = x.estat === 'problema', f = x.estat === 'fet';
+    const txt = f ? '✔ Tiquet nº ' + x.doc + ' gravat' + (x.canvi > 0 ? ' · canvi ' + es(x.canvi) + ' €' : '')
+      : p ? '⚠ ' + (x.motiu || 'Problema')
+      : x.estat === 'gravant' ? 'Pagat · gravant el tiquet...' + (x.err ? ' ⚠ ' + x.err : '')
+      : x.estat === 'cua' ? (i && CDQ.slice(0, i).some(y => y.estat === 'cua' || y.estat === 'cobrant') ? 'En espera (el CashDro està cobrant un altre)' : 'Començant...')
+      : (x.msg ? x.msg + ' · ' : '') + 'Entrat ' + es(x.entrat || 0) + ' € · falta ' + es(Math.max(0, r2(x.imp - (x.entrat || 0)))) + ' €';
+    const bt = p ? '<button type="button" data-r="' + x.k + '">↩ RECUPERAR</button><button type="button" data-t="' + x.k + '">✖ TREURE</button>'
+      : (x.estat === 'cobrant' || x.estat === 'cua') ? '<button type="button" data-c="' + x.k + '">✖ CANCEL·LAR</button>' : '';
+    return '<div class="q' + (p ? ' p' : f ? ' f' : '') + '"><b>💶 ' + es(x.imp) + ' €</b><span class="t">' + esc(txt) + (x.qui ? ' <small>(' + esc(x.qui) + ')</small>' : '') + '</span>' + bt + '</div>';
+  }).join('');
+}
+async function cdqPosa(imp) {
+  const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (després el navegador la bloquejaria)
+  const body = cosTicket(null, 0, {}); body.uuid = nouUuid(); body.prep = lines.map(l => ({n: l.nota || '', ja: l.ja || 0}));
+  const viva = await feTanca(); if (viva) body.viva = viva;
+  const x = {k: body.uuid, imp: cob.t, body, estat: 'cua', qui: cajero ? cajero.n : '', ts: Date.now(),
+             snap: {lines: JSON.parse(JSON.stringify(lines)), cli, tarifa, parkRef, encRef, ofertaClau}};
+  if (w) { cdqW[x.k] = w; try { w.document.write('<p style="font:20px system-ui">Esperant el pagament al CashDro...</p>'); } catch (e) {} }
+  CDQ.push(x); cdqDesa();
+  ticUuid = null; shut('mPay'); visorFi(cob.t, 0, null); feDeixa(); netejaTicket();
+  toast('💶 ' + es(x.imp) + ' € al CashDro: el client paga a la màquina. Ja pots seguir cobrant.', 4000);
+  seguentDependenta(); cdqTreballa();
+}
+async function cdqTreballa() {
+  if (cdqFent || !window.CashDro || !CashDro.actiu) return;
+  const x = CDQ.find(y => y.estat === 'cobrant') || CDQ.find(y => y.estat === 'cua') || CDQ.find(y => y.estat === 'gravant'); if (!x) return;   // els cobraments primer: un tiquet que no es pot gravar no atura els altres
+  cdqFent = true;
+  try {
+    if (x.estat !== 'gravant') {
+      const pas = o => { if (o.entrat !== undefined) { x.entrat = o.entrat; x.tornat = o.tornat; } x.msg = o.msg || ''; cdqPinta(); };
+      const r = x.id ? await CashDro.esperaFons(x.id, x.imp, pas, x.remot)
+        : await CashDro.cobraFons(x.imp, {qui: x.qui, alias: 'T' + (D.term || 0), pas, id: (id, remot) => { x.id = id; x.remot = remot; x.estat = 'cobrant'; cdqDesa(); }});
+      if (r.cancel) return cdqProblema(x, 'El client ha cancel·lat: no ha pagat res. El tiquet NO està cobrat.', null);
+      if (r.error) return cdqProblema(x, r.error + ' · El tiquet NO està cobrat.', null);
+      if (r.net < x.imp - 0.025) return cdqProblema(x, 'Només han entrat ' + es(r.net) + ' € de ' + es(x.imp) + ' €. Toca RECUPERAR per cobrar la resta.', r);
+      x.res = r; x.estat = 'gravant'; x.body.efectivo = r2(x.imp + r.tornat); cdqDesa();
+      if (r.nodisp > 0) cdqAvis('EL CASHDRO NO HA POGUT TORNAR ' + es(r.nodisp) + ' € de canvi (tiquet de ' + es(x.imp) + ' €): cal donar-los al client.');
+    }
+    await cdqGrava(x);
+  } finally { cdqFent = false; if (CDQ.some(y => y.estat === 'cua' || y.estat === 'cobrant')) setTimeout(cdqTreballa, 300); else if (CDQ.some(y => y.estat === 'gravant')) setTimeout(cdqTreballa, 15000); }
+}
+function cdqProblema(x, motiu, res) {
+  x.estat = 'problema'; x.motiu = motiu; x.res = res; cdqDesa();
+  const w = cdqW[x.k]; if (w) { try { w.close(); } catch (e) {} delete cdqW[x.k]; }
+  cdqAvis('Tiquet de ' + es(x.imp) + ' €' + (x.qui ? ' (' + x.qui + ')' : '') + ': ' + motiu);
+}
+async function cdqGrava(x) {   // el client ha pagat: es grava el tiquet (si el servidor falla, es torna a provar sol cada 15 s: el uuid evita dos tiquets)
+  let r = null;
+  try { const resp = await fetchT('api.php?a=cobrar', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF}, body: JSON.stringify(x.body)}, 20000); r = await resp.json().catch(() => ({error: 'Error del servidor (' + resp.status + ')'})); }
+  catch (e) { x.err = 'sense connexió, es torna a provar'; cdqDesa(); return; }
+  if (!r.ok) {
+    const m = r.oferta ? "és una diada / oferta plena i cal el codi d'administrador" : (r.error || 'Error');
+    return cdqProblema(x, "Ha pagat " + es(x.res.net) + " € al CashDro però el tiquet NO s'ha gravat: " + m + '. Toca RECUPERAR i torna a tocar CAIXA (els diners no es tornaran a demanar).', x.res);
+  }
+  CashDro.importa(x.res.id);
+  const w = cdqW[x.k]; if (w) { try { w.location = 'ticket.php?z=' + r.z + '&doc=' + r.doc + '&print=1'; } catch (e) {} delete cdqW[x.k]; }
+  last = r; x.estat = 'fet'; x.doc = r.doc; x.canvi = +r.cambio || 0; delete x.body; delete x.snap; cdqDesa();
+  if (r.feErr) cdqAvis('El tiquet nº ' + r.doc + " està cobrat, però NO s'ha pogut enviar a preparar. Avisa de paraula.");
+  setTimeout(() => { CDQ = CDQ.filter(y => y !== x); cdqDesa(); }, 6000);
+}
+async function cdqClic(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  const x = CDQ.find(y => y.k === (b.dataset.r || b.dataset.t || b.dataset.c)); if (!x) return;
+  if (b.dataset.c) {
+    if (!x.id) {   // encara no ha començat: si és el que s'està engegant, s'espera el número d'operació
+      if (cdqFent && (CDQ.find(y => y.estat === 'cobrant') || CDQ.find(y => y.estat === 'cua')) === x) { toast("S'està començant al CashDro: torna a tocar CANCEL·LAR d'aquí a un moment.", 4000); return; }
+      cdqProblema(x, 'Cancel·lat a la caixa abans de començar.', null); return;
+    }
+    b.disabled = true; const r = await CashDro.cancelaFons(x.id, x.remot); if (r && r.error && !/ja no s'est/i.test(r.error)) { b.disabled = false; toast('CASHDRO: ' + r.error, 5000); }
+    return;
+  }
+  if (b.dataset.r) {
+    if (lines.length) { toast('Acaba (o aparca) primer el tiquet de la pantalla i torna a tocar RECUPERAR.', 5000); return; }
+    const s = x.snap || {}; lines = s.lines || []; sel = -1; buf = ''; setCli(s.cli || null); tarifa = s.tarifa || tarifa; parkRef = s.parkRef || null; encRef = s.encRef || null; ofertaClau = s.ofertaClau || '';
+    pintaTicket(); pintaTarifa();
+    if (x.res && x.res.net > 0) { CashDro.pend = x.res; toast('Els ' + es(x.res.net) + ' € que ja han entrat al CashDro es faran servir en tocar CAIXA.', 6000); }
+    CDQ = CDQ.filter(y => y !== x); cdqDesa(); return;
+  }
+  if (b.dataset.t) {
+    const din = x.res && x.res.net > 0;
+    if (!await siNo((din ? 'ATENCIÓ: hi ha ' + es(x.res.net) + ' € d\'aquest tiquet dins del CashDro sense tiquet.\n\n' : '') + 'Treure de la llista el tiquet de ' + es(x.imp) + ' €?')) return;
+    if (din) CashDro.importa(x.res.id);
+    CDQ = CDQ.filter(y => y !== x); cdqDesa();
+  }
+}
 // DEVOLUCIÓ (tiquet en negatiu): es tria el tipus de moviment de sortida (els del botó Moviment) i el motiu
 let devTipo = null;
 async function abreDev() {
@@ -2541,9 +2654,12 @@ function nouUuid() {
   const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
   return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
 }
+function cosTicket(cobro, efectivo, extra) {   // 4.51: el tiquet de la pantalla, per enviar-lo (també des de la cua del CashDro)
+  return Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, clave_ofer: ofertaClau || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
+}
 async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   const w = w0 || (imp ? window.open('', '_blank') : null);   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
-  const body = Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, clave_ofer: ofertaClau || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
+  const body = cosTicket(cobro, efectivo, extra);
   const sig = JSON.stringify([body.cliente, body.tarifa, body.cobro, body.parking, body.enc, body.lineas, body.devol || null]);   // l'efectiu entregat no compta: és el mateix tiquet
   if (!ticUuid || ticUuid.sig !== sig) ticUuid = {sig, id: nouUuid()};
   body.uuid = ticUuid.id;

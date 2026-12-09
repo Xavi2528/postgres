@@ -159,6 +159,49 @@
         await dorm(450);
       }
     },
+    // ---------------- 4.51 COBRAMENT EN ESPERA (l'usuari: «la pantalla tiene que quedarse escondida para seguir cobrando, como una lista de espera;
+    // si hay un problema, avisar por pantalla» · «no ha de quedar esperando la respuesta») ----------------
+    // Sense la finestra: o.pas({estat, entrat, tornat, msg, err}) diu com va; o.id(id, remot) en començar. Torna el mateix que cobra().
+    async cobraFons(imp, o) {
+      o = o || {}; let j;
+      if (CD.remot) {
+        try { j = await srv('cdr_demana', {imp: Math.round(imp * 100), qui: o.qui || ''}, 10000); } catch (e) { return {error: 'Sense connexió amb el servidor (' + e.message + ')'}; }
+        if (!j || j.error || !j.id) return {error: (j && j.error) || "No s'ha pogut enviar el cobrament a la caixa del CashDro."};
+        if (o.id) o.id(String(j.id), true);
+        return CD.esperaFons(String(j.id), imp, o.pas, true);
+      }
+      try { j = await crida('venda', 'import=' + Math.round(imp * 100) + '&qui=' + encodeURIComponent(o.qui || '') + '&alias=' + encodeURIComponent(o.alias || ''), 20000); }
+      catch (e) { return {error: 'No es pot parlar amb el programa fleca360 (' + e.message + ')'}; }
+      if (!j || j.error || !j.id) return {error: (j && j.error) || 'El CashDro no ha començat el cobrament.'};
+      if (o.id) o.id(String(j.id), false);
+      return CD.esperaFons(String(j.id), imp, o.pas, false);
+    },
+    async esperaFons(id, imp, pas, remot) {
+      pas = pas || (() => {}); let errs = 0;
+      while (true) {
+        let o; try { o = remot ? await srvGet('cdr_estat', 'id=' + id, 8000) : await crida('mira', 'id=' + id, 9000); } catch (e) { o = {error: e.message}; }
+        if (o && o.ok) {
+          errs = 0;
+          if (remot && o.estat === 'C') return {cancel: true, id};
+          if (remot && o.estat === 'X') return {error: o.error || 'La caixa del CashDro no ha pogut fer el cobrament.'};
+          const fi = remot ? o.estat === 'F' : o.state === 'F', ent = (+o.totalin || 0) / 100, tor = (+o.totalout || 0) / 100;
+          const tx = (o.msgs || []).map(n => MSGS[n] || ('Avís ' + n)).join(' · ');
+          pas({estat: remot && o.estat === 'P' ? 'P' : (o.state || 'E'), entrat: ent, tornat: tor, err: !!(o.witherror || o.avis || o.error),
+               msg: o.witherror ? '⚠ El CashDro té un error (mira la pantalla de la màquina)' + (tx ? ' · ' + tx : '') : (o.avis || o.error || (remot && o.estat === 'P' ? 'Esperant la caixa del CashDro' : (o.state === 'Q' ? 'En cua al CashDro' : tx)))});
+          if (fi) {
+            const res = {ok: true, id, imp, entrat: r2(ent), tornat: r2(tor), nodisp: r2((+o.nodisp || 0) / 100), net: r2(ent - tor), remot: !!remot};
+            if (res.net <= 0.004) { await CD.importa(id); return {cancel: true, id}; }
+            return res;
+          }
+        } else {
+          if (o && /no trobat/i.test(o.error || '')) return {error: o.error};
+          if (++errs % 8 === 0) pas({msg: (o && o.error) || 'Sense resposta del CashDro', err: true});
+        }
+        await dorm(remot ? 700 : 500);
+      }
+    },
+    cancelaFons(id, remot) { return (remot ? srv('cdr_cancela', {id}) : crida('cancela', 'id=' + id, 10000)).catch(e => ({error: e.message})); },
+
     /** El tiquet ja és gravat: el CashDro la dona per importada. */
     async importa(id) {
       CD.oblida(id); if (CD.pend && String(CD.pend.id) === String(id)) CD.pend = null;
