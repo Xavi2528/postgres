@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12', architecture: '${{ matrix.arch }}' }
       - run: python -m pip install pywebview==6.2.1 pythonnet==3.2.1 pyinstaller
-      - run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --name fleca360${{ matrix.bits }} --icon escriptori\fleca360.ico --distpath dist --workpath build --specpath build finestra\fleca360.py
+      - run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --name fleca360${{ matrix.bits }} --icon "$PWD\escriptori\fleca360.ico" --distpath dist --workpath build --specpath build finestra\fleca360.py
       - run: Copy-Item dist\fleca360${{ matrix.bits }}.exe ${{ matrix.fitxer }}
       - uses: actions/upload-artifact@v4
         with: { name: 'exe${{ matrix.bits }}', path: '${{ matrix.fitxer }}' }
