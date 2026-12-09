@@ -547,7 +547,7 @@ if ($a === 'parking_borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------- CRÈDIT: cobrar lo fiado a clientes (T44CRE) ----------
 if ($a === 'cred_clientes') {
     json_out(['clientes' => q('SELECT g_cli c, g_nomc n, SUM(g_sal) s, COUNT(*) k FROM ' . tcre() . " WHERE g_pag IS NULL OR g_pag <> 'C' GROUP BY g_cli, g_nomc ORDER BY g_nomc"),
-              'tipos' => q('SELECT g_cod c, g_des d FROM t41tip WHERE g_cob = 1 ORDER BY g_des')]);
+              'tipos' => q('SELECT g_cod c, g_des d, g_tip t FROM t41tip WHERE g_cob = 1 ORDER BY g_des')]);
 }
 if ($a === 'cred_lista') {
     $c = (int)($_GET['c'] ?? 0); $n = (string)($_GET['n'] ?? '');
@@ -559,8 +559,11 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $tp = q1('SELECT g_cod, g_des, g_tip FROM t41tip WHERE g_cod = ? AND g_cob = 1', [(int)($in['tipo'] ?? 0)]); if (!$tp) json_out(['error' => 'Forma de cobro no válida.'], 400);
     $items = is_array($in['items'] ?? null) ? $in['items'] : []; if (!$items) json_out(['error' => 'Marca qué tickets se cobran.'], 400);
     $pagar = round((float)($in['importe'] ?? 0), 2); if ($pagar <= 0) json_out(['error' => 'Importe no válido.'], 400);
+    // 4.54: en efectiu amb el CashDro, el client ha pagat l'import arrodonit a 5 cèntims a la baixa: el deute queda pagat sencer i el
+    // moviment de caixa (el més gran) porta el que ha entrat de debò
+    $arr = (int)$tp['g_tip'] === 0 ? round((float)($in['arrod5'] ?? 0), 2) : 0.0; if ($arr < 0 || $arr > 0.04) $arr = 0.0;
     $zr = z_abierto(); $z = (int)($zr['num_z'] ?? 0); if (!$z) json_out(['error' => 'No hay un Z abierto.'], 500);
-    $pdo = db(); $rest = $pagar; $cobrado = 0.0; $cliId = null; $cnt = 0;
+    $pdo = db(); $rest = $pagar; $cobrado = 0.0; $cliId = null; $cnt = 0; $movs = [];
     try {
         $pdo->beginTransaction();
         foreach ($items as $it) {
@@ -574,14 +577,15 @@ if ($a === 'cred_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             else { $parte = $rest; ex('UPDATE ' . tcre() . ' SET g_sal = ? WHERE g_numz = ? AND g_doc = ? AND g_any = ?', [round($sal - $rest, 2), $cr['g_numz'], $cr['g_doc'], $cr['g_any']]); }
             $rest = round($rest - $parte, 2); $cobrado = round($cobrado + $parte, 2); $cnt++;
             $tipMov = (int)$tp['g_tip'] === 1 ? 2 : (int)$tp['g_tip'];       // si "resta", pasa a neutro (como el original)
-            ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag, g_tra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$z, (int)$cr['g_doc'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr(fecha_es($cr['g_fec']) . ' Z ' . (int)$cr['g_numz'] . ' TIQ. ' . (int)$cr['g_doc'], 0, 30), $parte, $cliId, $cr['g_nomc'], (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $tipMov, 'C', $cr['g_tra']]);
+            $movs[] = [$z, (int)$cr['g_doc'], date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr(fecha_es($cr['g_fec']) . ' Z ' . (int)$cr['g_numz'] . ' TIQ. ' . (int)$cr['g_doc'], 0, 30), $parte, $cliId, $cr['g_nomc'], (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), $tipMov, 'C', $cr['g_tra']];
         }
         if ($cnt === 0) throw new RuntimeException('Nada que cobrar.');
+        if ($arr > 0) { $kM = 0; foreach ($movs as $k => $m) if ($m[7] > $movs[$kM][7]) $kM = $k; if ($movs[$kM][7] > $arr) $movs[$kM][7] = round($movs[$kM][7] - $arr, 2); else $arr = 0.0; }
+        foreach ($movs as $m) ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_pag, g_tra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', $m);
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_out(['error' => err_msg($e)], 400); }
     if ($cliId) cli_varis_revisa($cliId);                 // un VARIS que ja no deu res deixa de sortir a clients
-    json_out(['ok' => true, 'cobrado' => $cobrado, 'cambio' => round($pagar - $cobrado, 2), 'z' => $z]);
+    json_out(['ok' => true, 'cobrado' => $cobrado, 'cambio' => round($pagar - $cobrado, 2), 'z' => $z, 'arrod' => $arr]);
 }
 // ---------- 2.99 (l'usuari): COBROS (abans Crèdit) com Cobraments i Pagaments: TIQUETS (el fiat de la botiga, cred_*), ALBARANS i
 // FACTURES del client de facturació de l'Oficina (els pendents de mov_pendents). Es cobren amb les formes dels albarans (albara_formes):
@@ -634,10 +638,13 @@ if ($a === 'cob_docs_cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         albt_cob_taula($pdB);                                  // abans de la transacció (CREATE fa commit)
         $pdo->beginTransaction(); $pdB->beginTransaction();
         albt_aplica_docs($pdB, $aplic, $cta, $cliF, $tie);
-        foreach ($aplic as [$d, $p]) {                         // un moviment de caixa per document: es veu què s'ha cobrat
+        // 4.54: en efectiu amb el CashDro (arrodonit a 5 cèntims a la baixa), el moviment més gran porta el que ha entrat de debò
+        $arr = !$forma ? round((float)($in['arrod5'] ?? 0), 2) : 0.0; if ($arr < 0 || $arr > 0.04) $arr = 0.0;
+        $kM = null; if ($arr > 0) foreach ($aplic as $k => [, $p]) if ($p > $arr && ($kM === null || $p > $aplic[$kM][1])) $kM = $k;
+        foreach ($aplic as $k => [$d, $p]) {                   // un moviment de caixa per document: es veu què s'ha cobrat
             $ref = 'COB. ' . preg_replace(['/^ALB /', '/^FRA /'], ['ALB ', 'F'], (string)$d['ref']);
             ex('INSERT INTO t42mov (g_numz, g_doc, g_fec, g_hor, g_cod, g_des, g_nom, g_imp, g_cli, g_nomc, g_caj, g_nomj, g_tip, g_any) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               [$z, null, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $p, null, mb_substr($nomC, 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], null]);
+               [$z, null, date('Y-m-d'), date('G:i'), (int)$tp['g_cod'], mb_substr((string)$tp['g_des'], 0, 20), mb_substr($ref, 0, 30), $k === $kM ? round($p - $arr, 2) : $p, null, mb_substr($nomC, 0, 30), (int)$caj['g_cod'], mb_substr((string)$caj['g_des'], 0, 20), (int)$tp['g_tip'], null]);
         }
         $pdo->commit(); $pdB->commit();
     } catch (RuntimeException $e) { if ($pdo->inTransaction()) $pdo->rollBack(); if ($pdB && $pdB->inTransaction()) $pdB->rollBack(); json_out(['error' => $e->getMessage()], 400); }
@@ -945,8 +952,6 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $po = ofer_preu((int)$art['art_cod'], date('Y-m-d'), $tar); if ($po !== null) $pre = round($po, 4);   // 3.13/3.18: preu de l'oferta d'avui (el de l'article mare)
         }
         $imp = round($can * $pre, 2);
-        // 4.53: amb el CashDro, cada línia pesada (article a pes o quantitat amb decimals) baixa als 5 cèntims (com fa la caixa, impL)
-        if (!empty($in['arrod5']) && !$manual && $imp > 0 && ((int)$art['art_pes'] === 1 || abs(fmod($can, 1.0)) > 0.0005)) $imp = floor(round($imp * 100) / 5) * 5 / 100;
         $tot += $imp;
         $lineas[] = [$art, $can, $pre, $imp, $tar];
     }
@@ -979,6 +984,20 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($caja0 + $tot < -0.004) json_out(['error' => 'NO HAY SUFICIENTE EFECTIVO EN CAJA para devolver ' . number_format(-$tot, 2, ',', '.') . ' € (en caja: ' . number_format($caja0, 2, ',', '.') . ' €).'], 400);
     }
     $deb = round(max(0.0, $tot - $efeEnc), 2);          // lo que queda por pagar
+    // 4.54: cobrat sencer amb el CashDro → el que es paga baixa als 5 cèntims. La diferència (0,01-0,04) es treu d'una línia (la pesada més gran,
+    // si n'hi ha; si no, la més gran), perquè el tiquet, la Z i l'efectiu de la caixa quadrin. Amb targeta o altres formes: el tiquet sencer.
+    if (!empty($in['arrod5']) && !$cob && !$off && $tot > 0 && $deb > 0) {
+        $arr = round($deb - floor(round($deb * 100) / 5) * 5 / 100, 2);
+        if ($arr > 0) {
+            $kA = null; $mA = -1.0; $pA = false;
+            foreach ($lineas as $k => [$art0, $can0, , $imp0]) {
+                if ($imp0 < $arr) continue;
+                $pes0 = (int)$art0['art_pes'] === 1 || abs(fmod($can0, 1.0)) > 0.0005;
+                if (($pes0 && !$pA) || ($pes0 === $pA && $imp0 > $mA)) { $kA = $k; $mA = $imp0; $pA = $pes0; }
+            }
+            if ($kA !== null) { $lineas[$kA][3] = round($lineas[$kA][3] - $arr, 2); $tot = round($tot - $arr, 2); $deb = round($deb - $arr, 2); }
+        }
+    }
     // Como TpvGen del tpvwin: con una forma de cobro, lo que se da en efectivo va a caja y EL RESTO a esa forma
     // (CRÈDIT = deuda del cliente en T44CRE; las otras = movimiento en T42 con el ticket y el cliente: así se ve dónde está el dinero).
     // g_val = "tiquet a 0" (invitación...): no admite efectivo y el ticket no suma importe.

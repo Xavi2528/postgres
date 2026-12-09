@@ -850,12 +850,12 @@ function pintaTicket() {
   if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];
   visorTicket(); setTimeout(feNomObre, 0);   // 4.38
 }
-// 4.53 (l'usuari: «cuando hacemos pesadas de productos, si se tiene CashDro, todo se ha de redondear a 5 céntimos siempre a la baja»):
-// amb el CashDro (aquest aparell o la caixa mare), l'import de cada línia pesada (article «a pes» o quantitat amb decimals) baixa als 5 cèntims.
-// El pes i el preu/kg no canvien. El servidor fa el mateix (api cobrar, arrod5).
-const arrod5 = () => !!(window.CashDro && CashDro.actiu);
-const pesada = l => { const A = D && D.arts ? D.arts[l.art] : null; return !l.man && !(A && A[2]) && (!!(A && A[1]) || Math.abs(+l.can % 1) > 0.0005); };
-const impL = l => { const v = r2(l.can * l.pre); return v > 0 && arrod5() && pesada(l) ? Math.floor(Math.round(v * 100) / 5) * 5 / 100 : v; };
+// 4.54 (l'usuari: «se pesa todo bien; si se paga con tarjeta u otra forma de pago es ticket entero; cuando lo hace con la CashDro, en ese momento
+// redondeas» · «si cobramos alguna deuda o crédito con CashDro redondearemos al múltiplo de 5» · «los demás casos se hace el ticket que salga»):
+// les línies són sempre exactes; NOMÉS el que es cobra sencer amb el CashDro baixa als 5 cèntims (baix5). El servidor treu la diferència
+// d'una línia del tiquet (api cobrar, arrod5) o del moviment del cobrament (cred_cobrar / cob_docs_cobrar), perquè la caixa quadri.
+const baix5 = v => Math.floor(Math.round(v * 100) / 5) * 5 / 100;
+const impL = l => r2(l.can * l.pre);
 const total = () => r2(lines.reduce((s, l) => s + impL(l), 0));
 // En un ENCÀRREC, tocar la línia que ja està marcada = posar-li una NOTA («sense sucre», «escriure FELICITATS»...)
 $('lines').onclick = async e => {
@@ -2093,7 +2093,7 @@ async function creMostra() {
   let files = [];
   if (creK === 'T') {
     const [l, d] = await Promise.all([api('cob_tiq', '&c=' + cod), creFor.T ? Promise.resolve(null) : (await fetch('api.php?a=cred_clientes')).json()]);
-    if (d) creFor.T = d.tipos.map(t => ({c: t.c, d: t.d}));
+    if (d) creFor.T = d.tipos.map(t => ({c: t.c, d: t.d, t: +t.t}));
     creTiq = l || [];
     files = creTiq.map(x => ({k: JSON.stringify({z: x.z, d: x.d, y: x.y}), s: x.s, r: 'TIQ. ' + esc(x.d), f: x.f, t: x.t || '', tot: x.tot}));
   } else {
@@ -2123,13 +2123,33 @@ $('creTipos').onclick = async e => {
   const imp = parseFloat($('creImp').value.replace(',', '.'));
   if (!marc.length) { $('creErr').textContent = 'Marca lo que paga.'; return; }
   if (!(imp > 0)) { $('creErr').textContent = 'Importe no válido.'; return; }
-  if (!await siNo('Cobrar ' + es(imp) + ' € a ' + creCli.n + ' (' + b.textContent + ')?')) return;
+  // 4.54: en EFECTIU amb el CashDro, el client paga a la màquina l'import arrodonit a 5 cèntims a la baixa (el deute queda pagat sencer)
+  const fo = (creK === 'T' ? (creFor.T || []) : (creFor.D || [])).find(t => +t.c === +b.dataset.t);
+  const cd = !!(window.CashDro && CashDro.actiu && !senseXarxa && (creK === 'T' ? fo && fo.t === 0 : +b.dataset.t === 0));
+  const i5 = cd ? baix5(imp) : imp;
+  if (cd && !(i5 > 0)) { $('creErr').textContent = 'Amb el CashDro, com a mínim 0,05 €.'; return; }
+  if (!await siNo(cd ? 'Cobrar ' + es(i5) + ' € a ' + creCli.n + ' amb el CASHDRO' + (i5 < imp - 0.004 ? ' (deute ' + es(imp) + ' €, arrodonit a 5 cèntims)' : '') + '?'
+                     : 'Cobrar ' + es(imp) + ' € a ' + creCli.n + ' (' + b.textContent + ')?')) return;
+  let pagat = imp, arr = 0, r = null;
+  if (cd) {
+    const p = CashDro.pend;   // ja cobrat a la màquina (el servidor va fallar): no es tornen a demanar els diners
+    if (p && p === creCd && Math.abs(p.imp - i5) < 0.005) r = p;
+    else r = await CashDro.cobra(i5, {qui: cajero ? cajero.n : ''});
+    if (r.error) { $('creErr').textContent = 'CASHDRO: ' + r.error; return; }
+    if (r.cancel) { $('creErr').textContent = "Cobrament cancel·lat al CashDro (no s'ha quedat res)."; return; }
+    CashDro.pend = r; creCd = r;
+    if (r.nodisp > 0) await avisGran('EL CASHDRO NO HA POGUT TORNAR\n' + es(r.nodisp) + ' €\nCal donar-los al client');
+    if (r.net >= i5 - 0.025) arr = r2(imp - i5);           // pagat: la diferència de l'arrodoniment es perdona
+    else { pagat = r.net; if (!(pagat > 0)) { $('creErr').textContent = 'Al CashDro no ha entrat res.'; return; } toast('CASHDRO: només han entrat ' + es(pagat) + ' €: es cobra això.', 6000); }
+  }
   const j = creK === 'T'
-    ? await apiPost('cred_cobrar', {cajero: cajero.c, tipo: +b.dataset.t, importe: imp, items: marc.map(k => JSON.parse(k))})
-    : await apiPost('cob_docs_cobrar', {cajero: cajero.c, cli: creCli.ext ? creCli.ext.c : 0, forma: +b.dataset.t, importe: imp, docs: marc});
-  if (j.error) { $('creErr').textContent = j.error; return; }
-  shut('mCre'); toast('Cobrado ' + es(j.cobrado) + ' €' + (j.cambio > 0 ? ' · devolver ' + es(j.cambio) + ' €' : ''));
-};// Moviments: entradas y salidas de efectivo (cambio, pagos a proveedores, retiradas...)
+    ? await apiPost('cred_cobrar', {cajero: cajero.c, tipo: +b.dataset.t, importe: pagat, arrod5: arr, items: marc.map(k => JSON.parse(k))})
+    : await apiPost('cob_docs_cobrar', {cajero: cajero.c, cli: creCli.ext ? creCli.ext.c : 0, forma: +b.dataset.t, importe: pagat, arrod5: arr, docs: marc});
+  if (j.error) { $('creErr').textContent = j.error + (r ? ' · Els diners ja són al CashDro: torna a cobrar (no es tornaran a demanar).' : ''); return; }
+  if (r) { creCd = null; CashDro.importa(r.id); }
+  shut('mCre'); toast('Cobrado ' + es(r ? r.net : j.cobrado) + ' €' + (r ? (r.tornat > 0 ? ' · canvi ' + es(r.tornat) + ' € (el CashDro)' : '') : (j.cambio > 0 ? ' · devolver ' + es(j.cambio) + ' €' : '')));
+};
+let creCd = null;   // 4.54: cobrament del CashDro d'un deute que el servidor encara no ha gravat// Moviments: entradas y salidas de efectivo (cambio, pagos a proveedores, retiradas...)
 let movTipo = null;
 async function abreMov() {
   if (!cajero) { abreCajeros(true); return; }
@@ -2410,7 +2430,7 @@ let cob = null, cobImp = false, formSel = null, cobrant = false, cliCobro = null
 const efeVal = () => { const s = $('efe').value.trim(); if (s === '') return null; const v = parseFloat(s.replace(',', '.')); return isNaN(v) ? NaN : r2(v); };
 function abreCobro(o) {
   cob = o; cdJa = null; $('payLbl').textContent = o.lbl; $('payTot').textContent = es(o.t);
-  $('paySub').textContent = (o.sub || '') + (cdUsa() ? (o.sub ? ' · ' : '') + "💶 L'efectiu es cobra amb el CashDro" : '');
+  $('paySub').textContent = (o.sub || '') + (cdUsa() ? (o.sub ? ' · ' : '') + "💶 L'efectiu es cobra amb el CashDro" + (o.t > 0 && baix5(o.t) < o.t - 0.004 ? ': ' + es(baix5(o.t)) + ' € (arrodonit a 5 cèntims)' : '') : '');
   // com el tpvwin: l'EFECTIU surt ple amb el total (CAIXA = acabar); la primera tecla el substitueix (p. ex. 0 + CAIXA = modes de cobrament)
   $('efe').value = String(o.t.toFixed(2)).replace('.', ','); efeNou = true; cobMarcat = false; $('payErr').textContent = ''; pintaCobro(); open('mPay');
   visorTotal(o.t, o.t, 0);
@@ -2456,9 +2476,10 @@ async function caixa(imp) {
   if (cdUsa() && e > 0) {
     // 3.54 CASHDRO: la màquina cobra l'efectiu (el total, o la part teclejada si és menys) i torna el canvi; no hi ha 1r/2n CAIXA
     $('payErr').textContent = '';
-    cobrant = true; const r = await cdCobra(Math.min(e, cob.t), $('payErr')); cobrant = false; if (!r) return;
-    if (r.net >= cob.t - 0.025) {   // pagat (el CashDro pot arrodonir uns cèntims a favor del client, si no té monedes petites)
-      cobrant = true; const err = await cob.paga(null, r2(cob.t + r.tornat), imp); cobrant = false;   // CANVI del tiquet = el que ha tornat la màquina
+    const sencer = e >= cob.t - 0.004, t5 = sencer && cob.t > 0 ? baix5(cob.t) : cob.t;   // 4.54: tot amb el CashDro → arrodonit a 5 cèntims a la baixa
+    cobrant = true; const r = await cdCobra(sencer ? t5 : e, $('payErr')); cobrant = false; if (!r) return;
+    if (r.net >= t5 - 0.025) {   // pagat (el CashDro pot arrodonir uns cèntims a favor del client, si no té monedes petites)
+      cobrant = true; const err = await cob.paga(null, r2(t5 + r.tornat), imp, t5 < cob.t - 0.004 ? {arrod5: 1} : undefined); cobrant = false;   // CANVI del tiquet = el que ha tornat la màquina
       cdFi(err, $('payErr')); return;
     }
     e = r.net; $('efe').value = String(e.toFixed(2)).replace('.', ','); efeNou = false; cobMarcat = false; pintaCobro();   // ha entrat menys: la resta, amb una altra forma
@@ -2558,13 +2579,14 @@ function cdqPinta() {
 }
 async function cdqPosa(imp) {
   const w = imp ? window.open('', '_blank') : null;   // s'obre ara, amb el clic (després el navegador la bloquejaria)
-  const body = cosTicket(null, 0, {}); body.uuid = nouUuid(); body.prep = lines.map(l => ({n: l.nota || '', ja: l.ja || 0}));
+  const t5 = cob.t > 0 ? baix5(cob.t) : cob.t;   // 4.54: amb el CashDro, a 5 cèntims a la baixa
+  const body = cosTicket(null, 0, t5 < cob.t - 0.004 ? {arrod5: 1} : {}); body.uuid = nouUuid(); body.prep = lines.map(l => ({n: l.nota || '', ja: l.ja || 0}));
   const viva = await feTanca(); if (viva) body.viva = viva;
-  const x = {k: body.uuid, imp: cob.t, body, estat: 'cua', qui: cajero ? cajero.n : '', ts: Date.now(),
+  const x = {k: body.uuid, imp: t5, body, estat: 'cua', qui: cajero ? cajero.n : '', ts: Date.now(),
              snap: {lines: JSON.parse(JSON.stringify(lines)), cli, tarifa, parkRef, encRef, ofertaClau}};
   if (w) { cdqW[x.k] = w; try { w.document.write('<p style="font:20px system-ui">Esperant el pagament al CashDro...</p>'); } catch (e) {} }
   CDQ.push(x); cdqDesa();
-  ticUuid = null; shut('mPay'); visorFi(cob.t, 0, null); feDeixa(); netejaTicket();
+  ticUuid = null; shut('mPay'); visorFi(t5, 0, null); feDeixa(); netejaTicket();
   toast('💶 ' + es(x.imp) + ' € al CashDro: el client paga a la màquina. Ja pots seguir cobrant.', 4000);
   seguentDependenta(); cdqTreballa();
 }
@@ -2665,7 +2687,7 @@ function nouUuid() {
   return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
 }
 function cosTicket(cobro, efectivo, extra) {   // 4.51: el tiquet de la pantalla, per enviar-lo (també des de la cua del CashDro)
-  return Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, clave_ofer: ofertaClau || '', arrod5: arrod5() ? 1 : 0, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
+  return Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, clave_ofer: ofertaClau || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
 }
 async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   const w = w0 || (imp ? window.open('', '_blank') : null);   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
