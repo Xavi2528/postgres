@@ -96,7 +96,7 @@ head('CashDro', 'funciones.php');
     try { const r = await CD.crida('prova', '', 15000); if (r && r.ok) msg('✅ El CashDro contesta (' + (CD.ip || '') + ').'); else msg('❌ ' + ((r && r.error) || 'No contesta'), true); }
     catch (e) { msg('❌ ' + (CD.local() === 'exe' ? 'El programa fleca360 no contesta' : 'No es troba fleca360 Impressió en aquest ordinador') + ' (' + e.message + ')', true); }
   };
-  $('bConf').onclick = async () => { if (!await CD.configura()) msg('Això només es pot fer dins del programa fleca360 d\'aquest ordinador (Ctrl+D).', true); else msg('Després de desar la configuració, torna a entrar a aquesta pantalla.'); };
+  $('bConf').onclick = async () => { if (!await CD.configura()) msg('Això només es pot fer dins del programa fleca360 d\'aquest ordinador (Ctrl+D).', true); else { msg('Posa-hi les dades i toca «Desar»: aquesta pantalla ho veurà sola en uns segons.'); let n = 0; const t = setInterval(async () => { await mira(); if (CD.actiu && !CD.remot || ++n > 60) clearInterval(t); }, 3000); } };
   $('bOnOff').onclick = () => { try { if (apagat()) localStorage.removeItem('tpv_cashdro'); else localStorage.setItem('tpv_cashdro', '0'); } catch (e) {} msg(''); mira(); };
   mira(); llista(); setInterval(llista, 3000);
 })();
