@@ -835,7 +835,7 @@ function pintaTicket() {
   fePors();   // 4.37: el que s'ha de preparar, al dia amb les línies
   if (selCampo && selCampoI !== sel) selCampo = null;           // s'ha canviat de línia per un altre camí (article nou, esborrar...)
   const sc = (i, c) => i === sel && selCampo === c ? ' selc' : '';
-  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel && !selCampo ? 'sel' : ''}"><td>${l.pk ? '<span style="color:#888">&nbsp;&nbsp;└ </span>' : ''}${esc(l.d)}${l.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(l.nota) + '</small>' : ''}${feEtq(l)}</td><td class="n${sc(i, 'can')}" data-c="can">${l.can}</td><td class="n${sc(i, 'pre')}" data-c="pre">${es(l.pre)}</td><td class="n">${es(l.can * l.pre)}</td></tr>`).join('')
+  $('lines').innerHTML = lines.map((l, i) => `<tr data-i="${i}" class="${i === sel && !selCampo ? 'sel' : ''}"><td>${l.pk ? '<span style="color:#888">&nbsp;&nbsp;└ </span>' : ''}${esc(l.d)}${l.nota ? '<br><small style="color:#7a00c0;font-weight:700">✎ ' + esc(l.nota) + '</small>' : ''}${feEtq(l)}</td><td class="n${sc(i, 'can')}" data-c="can">${l.can}</td><td class="n${sc(i, 'pre')}" data-c="pre">${es(l.pre)}</td><td class="n">${es(impL(l))}</td></tr>`).join('')
     + (encRef && encRef.efe > 0 && lines.length ? `<tr style="color:#0a0;font-weight:700" title="Encàrrec nº ${encRef.doc}"><td>DINERS A COMPTE</td><td></td><td></td><td class="n">-${es(encRef.efe)}</td></tr>` : '')   // com la línia 'E' del tpvwin
     + (encRef && encRef.mod && encRef.efe > 0 && lines.length ? `<tr style="font-weight:700;color:${total() < encRef.efe - 0.004 ? '#c00' : '#00c'}"><td>${total() < encRef.efe - 0.004 ? 'SALDO NEGATIU: TORNA A POSAR ARTICLES' : 'SALDO (falta per pagar)'}</td><td></td><td></td><td class="n">${es(total() - encRef.efe)}</td></tr>` : '')
     + '<tr class="vacia"><td colspan="4"></td></tr>';
@@ -850,7 +850,13 @@ function pintaTicket() {
   if (!buf && planRef) $('bandLbl').textContent = '📅 PLANTILLA · ' + planRef.n + ' · ' + PDIES[planRef.dia];
   visorTicket(); setTimeout(feNomObre, 0);   // 4.38
 }
-const total = () => r2(lines.reduce((s, l) => s + r2(l.can * l.pre), 0));
+// 4.53 (l'usuari: «cuando hacemos pesadas de productos, si se tiene CashDro, todo se ha de redondear a 5 céntimos siempre a la baja»):
+// amb el CashDro (aquest aparell o la caixa mare), l'import de cada línia pesada (article «a pes» o quantitat amb decimals) baixa als 5 cèntims.
+// El pes i el preu/kg no canvien. El servidor fa el mateix (api cobrar, arrod5).
+const arrod5 = () => !!(window.CashDro && CashDro.actiu);
+const pesada = l => { const A = D && D.arts ? D.arts[l.art] : null; return !l.man && !(A && A[2]) && (!!(A && A[1]) || Math.abs(+l.can % 1) > 0.0005); };
+const impL = l => { const v = r2(l.can * l.pre); return v > 0 && arrod5() && pesada(l) ? Math.floor(Math.round(v * 100) / 5) * 5 / 100 : v; };
+const total = () => r2(lines.reduce((s, l) => s + impL(l), 0));
 // En un ENCÀRREC, tocar la línia que ja està marcada = posar-li una NOTA («sense sucre», «escriure FELICITATS»...)
 $('lines').onclick = async e => {
   const tr = e.target.closest('tr[data-i]'); if (!tr) return; const i = +tr.dataset.i;
@@ -2659,7 +2665,7 @@ function nouUuid() {
   return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
 }
 function cosTicket(cobro, efectivo, extra) {   // 4.51: el tiquet de la pantalla, per enviar-lo (també des de la cua del CashDro)
-  return Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, clave_ofer: ofertaClau || '', lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
+  return Object.assign({cajero: cajero.c, cliente: cli && !cli.ext ? cli.c : null, cliext: cli && cli.ext ? cli.ext : null, tarifa, cobro, efectivo, parking: parkRef, enc: encRef ? encRef.doc : null, clave_ofer: ofertaClau || '', arrod5: arrod5() ? 1 : 0, lineas: lines.map(l => ({art: l.art, can: l.can, pre: l.pre, tar: l.tar, man: l.man}))}, extra || {});
 }
 async function cobraTicket(cobro, efectivo, imp, extra, w0) {
   const w = w0 || (imp ? window.open('', '_blank') : null);   // s'obre ara, amb el clic (si s'obre després d'esperar el servidor, el navegador la bloqueja)
@@ -2770,7 +2776,7 @@ function guardaOffline(body, cobro, efectivo, w) {
   n++; const ref = 'T' + (D.term || 0) + '-OFF-' + String(n).padStart(4, '0');
   const t = total(), o = cobro ? D.cobros.find(c => +c.c === +cobro) : null, efe = r2(+efectivo || 0);
   const e = {uuid: body.uuid, ref, fec, hor, botiga: D.botiga || '', t, efe, camb: o ? 0 : r2(efe - t), cob: o ? o.n : '', caj: cajero ? cajero.n : '', cli: cli ? (cli.n || '') : '',
-             lin: lines.map(l => ({d: l.d, can: l.can, pre: l.pre})), body: Object.assign({}, body, {offline: {fec, hor, ref}})};
+             lin: lines.map(l => ({d: l.d, can: l.can, pre: l.pre, imp: impL(l)})), body: Object.assign({}, body, {offline: {fec, hor, ref}})};
   try { const l = cuaLlegeix(); l.push(e); cuaDesa(l); localStorage.setItem(CUA_N, String(n)); }
   catch (x) { if (w) w.close(); return 'Sin conexión y este aparato no puede guardar el ticket (' + x.message + '). El ticket NO se ha guardado.'; }
   ticUuid = null; shut('mPay'); shut('mForma'); last = {off: e};
@@ -2785,7 +2791,7 @@ function guardaOffline(body, cobro, efectivo, w) {
 // El mateix paper que ticket.php, fet aquí (sense servidor). Capçalera i peu: la Configuració Tiquet (D.tic, de la còpia).
 function imprimeOffline(w, e) {
   const T = D.tic || {}, q = v => String(+(+v).toFixed(3)).replace('.', ',');
-  const lin = e.lin.map(l => `<tr><td colspan="2">${esc(l.d)}</td></tr><tr><td>${q(l.can)} x ${imp2(l.pre)}</td><td class="r">${imp2(l.can * l.pre)}</td></tr>`).join('');
+  const lin = e.lin.map(l => `<tr><td colspan="2">${esc(l.d)}</td></tr><tr><td>${q(l.can)} x ${imp2(l.pre)}</td><td class="r">${imp2(l.imp !== undefined ? l.imp : l.can * l.pre)}</td></tr>`).join('');
   const peu = (T.pie && T.pie.length ? T.pie : ['IVA incluido · Gracias por su visita']).map(esc).join('<br>');
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ticket ${esc(e.ref)}</title>
 <style>body{font:13px/1.35 "Courier New",monospace;width:72mm;margin:6px auto;color:#000}h1{font-size:16px;text-align:center;margin:0 0 4px}.c{text-align:center}hr{border:0;border-top:1px dashed #000}table{width:100%;border-collapse:collapse}td{padding:1px 0;vertical-align:top}.r{text-align:right;white-space:nowrap}.t{font-size:17px;font-weight:bold}@media print{.np{display:none}}</style></head>
@@ -2956,11 +2962,11 @@ function visorTicket() {
   VIS.fiFins = 0;
   if (visorAmagat()) { visorEstat({m: 'idle'}); return; }
   const iSel = sel >= 0 && sel < lines.length ? sel : lines.length - 1, l = lines[iSel];
-  visorEstat({m: 'lin', sel: iSel, l: {d: l.d, can: l.can, pre: l.pre, imp: r2(l.can * l.pre)}, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)})), tot: total()});
+  visorEstat({m: 'lin', sel: iSel, l: {d: l.d, can: l.can, pre: l.pre, imp: impL(l)}, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: impL(x)})), tot: total()});
 }
 function visorTotal(t, ent, camb) {
   if (visorAmagat()) return;
-  visorEstat({m: 'tot', tot: t, ent: ent === undefined ? null : ent, camb: camb || 0, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: r2(x.can * x.pre)}))});
+  visorEstat({m: 'tot', tot: t, ent: ent === undefined ? null : ent, camb: camb || 0, ls: lines.map(x => ({d: x.d, can: x.can, pre: x.pre, imp: impL(x)}))});
 }
 function visorFi(tot, camb, ent) {
   if (visorAmagat()) { visorEstat({m: 'idle'}); return; }

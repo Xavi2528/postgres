@@ -944,7 +944,10 @@ if ($a === 'cobrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pre <= 0) $pre = round(max(0.0, (float)($l['pre'] ?? 0)), 2);   // sin precio en tarifa: usa el tecleado
             $po = ofer_preu((int)$art['art_cod'], date('Y-m-d'), $tar); if ($po !== null) $pre = round($po, 4);   // 3.13/3.18: preu de l'oferta d'avui (el de l'article mare)
         }
-        $imp = round($can * $pre, 2); $tot += $imp;
+        $imp = round($can * $pre, 2);
+        // 4.53: amb el CashDro, cada línia pesada (article a pes o quantitat amb decimals) baixa als 5 cèntims (com fa la caixa, impL)
+        if (!empty($in['arrod5']) && !$manual && $imp > 0 && ((int)$art['art_pes'] === 1 || abs(fmod($can, 1.0)) > 0.0005)) $imp = floor(round($imp * 100) / 5) * 5 / 100;
+        $tot += $imp;
         $lineas[] = [$art, $can, $pre, $imp, $tar];
     }
     $tot = round($tot, 2);
