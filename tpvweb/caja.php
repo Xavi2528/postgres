@@ -12,6 +12,8 @@ $modeBotiga = (directa_oficina() && !web_real()) ?(botiga_proves() ? 'proves' : 
   <section class="L">
     <?php // 4.45 (09/12/2026, l'usuari: «en la caixa no me pone arriba a la izquierda qué tienda es»): la botiga, davant del client i la tarifa
       $tieCx = es_multi() ? trim((string)($_SESSION['tienda_nom'] ?? '')) : trim((string)cfg('nombre')); $tieCod = (int)($_SESSION['tienda_cod'] ?? 0);
+      // 4.46 (l'usuari: «en la tienda 5 no me pone el nombre de la tienda, me pone el de la empresa»): el nom de la fitxa Botigues de l'Oficina
+      if ($tieCod > 0 && ($bCx = base_empresa()) !== '') { try { $rCx = q1("SELECT em_nom FROM `$bCx`.t49ten WHERE em_cod = ?", [$tieCod]); if ($rCx && trim((string)$rCx['em_nom']) !== '') $tieCx = trim((string)$rCx['em_nom']); } catch (Throwable $e) { error_log('tpvweb caja nom botiga: ' . $e->getMessage()); } }
       $tieCx = trim(($tieCod > 0 ? $tieCod . ' · ' : '') . $tieCx, ' ·'); ?>
     <div class="info"><?php if ($tieCx !== ''): ?><b style="color:#000">🏪 <?= h($tieCx) ?></b> · <?php endif; ?><span id="info">Sin cliente · Tarifa GENERAL</span></div>
     <div class="tkt"><table><thead><tr><th>DESCRIPCIÓ</th><th class="n">QUANT</th><th class="n">P.V.P</th><th class="n">TOTAL</th></tr></thead><tbody id="lines"></tbody></table></div>
