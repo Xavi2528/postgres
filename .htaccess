@@ -14,7 +14,7 @@ DirectoryIndex index.php
     # La carpeta .git (si la hubiera) y cualquier otra carpeta o archivo oculto
     RewriteRule (^|/)\. - [F,L]
     # 07/12/2026 (revisió de seguretat): codi font i programes de Windows, mai des d'internet (el de FACWIN es podia baixar)
-    RewriteRule ^(FUENTES|finestra|impressio|tpvwin_sync)(/|$) - [F,L,NC]
+    RewriteRule ^(FUENTES|finestra|impressio|tpvwin_sync|cobrofleca)(/|$) - [F,L,NC]   # 09/12/2026: i cobrofleca (programa del CashDro, porta la configuració)
     # ERP 2.578 (07/12/2026, l'usuari: «solo falta que alguien pruebe esta entrada»): /install i /nuevo ja no existeixen (l'adreça nova surt
     # a l'Oficina, Empresa › Terminal) i els programes només es baixen des d'allà, no directament
     RewriteRule ^(install|nuevo)(/|$) - [R=404,L,NC]
